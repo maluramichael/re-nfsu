@@ -20,7 +20,7 @@ Kompletter Reverse von Need for Speed Underground (PC, `Speed.exe` 1.4, md5 `95a
 | Ghidra | 12.1.4 unter `C:/tools/ghidra_12.1.4_PUBLIC`, headless über `support/analyzeHeadless.bat` |
 | Ghidra-Projekt | `.local/ghidra/NFSU.gpr`, Programm `Speed14` (gitignored, wird von `ghidra/build.ps1` erzeugt) |
 | Skripte | `ghidra/` (Java-GhidraScripts und `build.ps1`), `tools/` (Python) |
-| Symbole | `symbols.txt` (Hand, belegt), `imports.txt` (erzeugt von `tools/imports.py`) |
+| Symbole | `symbols.txt` (belegt), `symbols_gc.txt` (abgeleitet per Reihenfolge aus der GameCube-Fassung, `tools/align_gc.py`), `imports.txt` (erzeugt von `tools/imports.py`), `callsites.txt` (aufgelöste Importaufrufe, `tools/resolve_stubs.py`) |
 | Notizen | `docs/` |
 | System-DLLs von usagi | `.local/usagi-dlls/` (für `tools/imports.py`, per `tools\usagi.ps1 get` aus xp-gamefixes geholt) |
 
