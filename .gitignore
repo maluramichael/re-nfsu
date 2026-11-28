@@ -6,3 +6,4 @@
 .local/
 ghidra/*.rep/
 ghidra/*.gpr
+ghidra-db
