@@ -7,3 +7,4 @@
 ghidra/*.rep/
 ghidra/*.gpr
 ghidra-db
+__pycache__/
