@@ -1,0 +1,8 @@
+*.exe
+*.dat
+*.bin
+*.big
+*.dmp
+.local/
+ghidra/*.rep/
+ghidra/*.gpr
