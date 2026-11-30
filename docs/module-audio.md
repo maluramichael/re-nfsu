@@ -10,7 +10,7 @@ Karte #3253, Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_aud
 - Ausgabe über DirectSound 8: ein Ringpuffer von 500 ms, ein Mischfaden füllt ihn alle 10 ms rund 100 ms vor dem Abspielzeiger. Fällt das Gerät aus, läuft das Spiel stumm weiter (`try_open_audio`).
 - WAV-Schreiber zum Anhören dekodierter Ströme.
 
-Auf beast geprüft: Menülied 19 (Strom 20) und die Motorschleife C0U0 laufen hörbar über DirectSound (Test `audio_device_live`: 3,32 s in 3 s gemischt, keine Unterläufe, kein Fehler). Spektrogramm des dekodierten Menülieds: `~/.claude/screenshots/re-nfsu/3253/audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte).
+Auf beast gemessen (Test `audio_device_live` mit Menülied 19 = Strom 20 und Motorschleife C0U0): DirectSound-Puffer in 3 s mit 3,32 s Ton gefüllt, keine Unterläufe, kein DirectSound-Fehler. Angehört hat es noch niemand, das steht aus. Spektrogramm des dekodierten Menülieds: `~/.claude/screenshots/re-nfsu/3253/audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte; Rauschen sähe gleichmäßig grau aus).
 
 ## API
 
@@ -41,6 +41,7 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | c1 = {0, 0.9375, 1.796875, 1.53125} (0x6eac18), c2 = {0, 0, -0.8125, -0.859375} (0x6eac28) | Speicherabbild `dump/1/image.bin` |
 | Schritttabelle 0x6eac38: 16 x 16 float, Zeile s = Nibble mit Vorzeichen * 2^(12 - s) für s = 0..12, Zeilen 13..15 null | Speicherabbild, jeder der 256 Werte gegen die Formel geprüft |
 | Kopfbyte 0xEE: Rohrahmen, Verlauf aus Byte 1..2 (letzte) und 3..4 (vorletzte), dann 28 Proben, alles 16 Bit big-endian, 61 Byte | 0x65f930 |
+| Nach einem Rohrahmen überschreibt das Spiel die Ausgabeproben 26 und 27 mit dem gespeicherten Verlauf (vorletzte, letzte) | 0x65fad0 direkt nach dem Aufruf von 0x65f930 |
 | SCDl-Block: +8 Probenzahl (Bit 31 ausgeblendet), +0xc je Kanal u32-Offset, Kanaldaten ab +0xc + 4 * Kanäle + Offset | 0x6505f0 |
 | AST: SCHl, SCCl, SCDl..., SCEl, dazwischen nur Nullfüllung; Stromzahlen Musik 27, Stereo-Umgebung 320, Mono 102, Sonderströme 33, Sprache 277; Musik 97 min | Caliko06 `docs/re/sound.md` Abschnitt 1, `tools/re/ast.py` |
 | ABKC: +0x10 Modulnummer, +0x14 Dateigröße, +0x20/+0x24 Bank; BNKl: u16 Version, u16 Plätze, u32 Größe, ab +0x10 selbstrelative Offsets auf PT-Köpfe; 106 Dateien, 94 mit Bank, 469 Proben, 6,7 min | Caliko06 `tools/re/abkbank.py`, sound.md Abschnitt 1 |
@@ -54,7 +55,8 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 - Je Strom ist die Summe der SCDl-Probenzahlen gleich Tag 0x85, und der Wert im SCCl gleich der Zahl der SCDl.
 - Bänke: 365 Proben mit Codec 8, 104 ohne Tag (EA-XA); alle einkanalig; 149 mit Schleife (Tags 0x86/0x87, 0x87 ist die letzte Probe einschließlich). Codec 8 ist little-endian: Glätte (mittlerer Probenabstand / RMS) 0,22 bei LE gegen ein Vielfaches bei BE.
 - In der Musik kommen nur Faktorindizes 0..3 und Verschiebungen 0..12 vor.
-- Rohrahmen 0xEE: der gespeicherte Verlauf ist nicht immer gleich den letzten beiden Rohproben (Beispiel Musik Block 0x30, Rahmen 2: Verlauf 171/333, Rohproben 187/336). Der Dekoder übernimmt ihn deshalb wie das Spiel.
+- Rohrahmen 0xEE: in 71 von 204 Rohrahmen der Musik ist der gespeicherte Verlauf nicht gleich den letzten beiden Rohproben (Beispiel Block 0x30, Rahmen 2: Verlauf 171/333, Rohproben 187/336). Das Spiel gibt an Position 26/27 den Verlauf aus (siehe oben), der Dekoder ebenso; so schließt der folgende ADPCM-Rahmen ohne Sprung an.
+- `Global/` enthält keine Tondaten: keine Kennung SCHl, ABKC, BNKl oder SCDl in den Dateien (nur zwei zufällige Bytefolgen "PT\0\0" in INGAMEB.BUN). Die `.lzc`-Dateien sind JDLZ-komprimiert und wurden nicht entpackt geprüft. `Sound/GLOBAL/` ist in den 106 Bänken enthalten.
 - Musikverzeichnis in `Sound/STRMBANK/STRM_Music_UG0_MB.abk` liegt bei +0x1e0 (nicht +0x1d0). Beide Verzeichnisse (Musik, deutsche Sprache) stimmen mit den Positionen aus dem Chunk-Lauf überein. Der Code braucht sie nicht, der Test nutzt sie als Gegenprobe.
 - Dekodierte Musik: Strom 0 ohne begrenzte Proben, L/R-Korrelation 0,993; Strom 20 zwölf begrenzte von 11,7 Mio. Proben, Korrelation 0,703, Glätte 0,22 (Rauschen läge bei etwa 1,4). Bänke: 103 begrenzte von 4,2 Mio. EA-XA-Proben.
 
@@ -63,7 +65,7 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | Fall | prüft |
 |---|---|
 | `audio_pt_header` | Vorgaben, Füllbyte, lange Länge, Rate über 0x7fff, abgeschnittener Kopf wirft |
-| `audio_ea_xa_frames` | Nibble-Reihenfolge, Rohrahmen, Verlauf aus dem Rohrahmen, Faktorindex > 3 wirft |
+| `audio_ea_xa_frames` | Nibble-Reihenfolge, Rohrahmen, Proben 26/27 = Verlauf, Verlauf wirkt im Folgerahmen, Faktorindex > 3 wirft |
 | `audio_stream_banks` | Stromzahlen, lückenlose Abdeckung, Längen, SCCl, Codec, Raten, Musik 97 min, Strom 0 = 30 s |
 | `audio_strmbank_directory` | STRMBANK-Verzeichnisse = SCHl-Positionen |
 | `audio_music_decode` | zwei Musikströme komplett: Länge, Übersteuerung, RMS, L/R-Korrelation, Glätte |
@@ -84,7 +86,9 @@ XP-Tauglichkeit: `dumpbin /imports nfsu_test.exe` zeigt DSOUND.dll nur mit Ordin
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf beast nicht spürbar, auf usagi mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.
-- Auf usagi (XP, echte Hardware) noch nicht gelaufen.
+- Auf usagi (XP, echte Hardware) noch nicht gelaufen, und auf beast noch nicht angehört.
+- `Mixer::render` dekodiert unter der Sperre und liest aus der eingeblendeten Datei. Ein Seitenfehler auf usagis Festplatte, während die Stadt vom selben Laufwerk streamt, könnte länger als die 100 ms Vorlauf dauern. Ausweg, falls es knackt: Ströme in einem eigenen Faden vorausdekodieren oder den Vorlauf erhöhen.
+- `engine/CMakeLists.txt`: die Zeile `target_link_libraries(nfsu_engine PUBLIC d3d9 dsound)` ändern vermutlich auch andere Pakete (etwa `dinput8`), beim Zusammenführen auf Konflikt achten.
 - `gfx/com_ptr.h` wird hier nicht benutzt (eigene Freigabe in `AudioDevice`), weil `audio` nicht von `gfx` abhängen soll. Gehört der ComPtr nach `core/`, kann `device.cpp` ihn übernehmen.
 
 ## Integrationsnotiz für app/main.cpp

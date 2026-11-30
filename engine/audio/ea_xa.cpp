@@ -48,12 +48,15 @@ size_t EaXaDecoder::decode_frame(ByteView src, size_t offset, float (&frame)[kEa
     const uint8_t head = src.read<uint8_t>(offset);
     if (head == 0xEE) {
         // 0x65f930: Verlauf aus Byte 1..2 (letzte) und 3..4 (vorletzte), dann 28 Rohproben.
-        // Gemessen an der Musik: der Verlauf ist nicht immer gleich den letzten beiden Rohproben,
-        // deshalb wird er wie im Spiel ausdrücklich übernommen.
         src.sub(offset, kEaXaRawFrameBytes);
         hist1_ = read_be16(src, offset + 1);
         hist2_ = read_be16(src, offset + 3);
         for (size_t i = 0; i < kEaXaFrameSamples; ++i) frame[i] = read_be16(src, offset + 5 + 2 * i);
+        // 0x65fad0 schreibt nach dem Rohrahmen den Verlauf über die Ausgabeproben 26 (vorletzte) und
+        // 27 (letzte). Gemessen an der Musik weicht der gespeicherte Verlauf in 71 von 204 Rohrahmen
+        // von den Rohproben ab; die Ausgabe folgt wie im Spiel dem Verlauf.
+        frame[kEaXaFrameSamples - 2] = hist2_;
+        frame[kEaXaFrameSamples - 1] = hist1_;
         return kEaXaRawFrameBytes;
     }
     const unsigned coef = head >> 4;
