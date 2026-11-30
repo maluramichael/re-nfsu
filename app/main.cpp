@@ -101,7 +101,10 @@ int run() {
         const float dt = static_cast<float>((std::min)(now - last, 0.1));
         last = now;
         if (opt.quit_after > 0 && now > opt.quit_after) break;
-        if (window.take_resized()) device.resize(window.width(), window.height());
+        if (window.take_resized()) {
+            mode->release_device_resources();  // D3DPOOL_DEFAULT-Ziele (Cubemap, Spiegelung, Unschärfe) vor dem Reset
+            device.resize(window.width(), window.height());
+        }
 
         mode->update(dt);
         if (auto r = mode->take_request()) {
@@ -110,6 +113,8 @@ int run() {
             continue;
         }
 
+        // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame setzt es zurück, vorher müssen die Ziele weg.
+        if (device.get()->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) mode->release_device_resources();
         if (!device.begin_frame(mode->clear_color())) {
             Sleep(50);
             continue;

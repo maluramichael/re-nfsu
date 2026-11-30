@@ -19,8 +19,13 @@ $runs = @(
 	@{ Name = "menu"; Args = @("-mode", "menu", "-shot-at", "4"); Limit = 60 },
 	@{ Name = "menu-track"; Args = @("-mode", "menu", "-keys", "accept,accept", "-shot-at", "5"); Limit = 60 },
 	@{ Name = "default"; Args = @("-shot-at", "4"); Limit = 60 },
+	@{ Name = "race-countdown"; Args = @("-mode", "race", "-shot-at", "1.2"); Limit = 120 },
 	@{ Name = "race-start"; Args = @("-mode", "race", "-shot-at", "6"); Limit = 120 },
+	@{ Name = "car-8s"; Args = @("-mode", "car", "-car", "GOLF", "-shot-at", "8"); Limit = 60 },
+	@{ Name = "race-drive-10"; Args = @("-mode", "race", "-autodrive", "-shot-at", "10"); Limit = 180 },
 	@{ Name = "race-drive"; Args = @("-mode", "race", "-autodrive", "-shot-at", "25"); Limit = 180 },
+	@{ Name = "race-drive-45"; Args = @("-mode", "race", "-autodrive", "-shot-at", "45"); Limit = 180 },
+	@{ Name = "race-drive-70"; Args = @("-mode", "race", "-autodrive", "-shot-at", "70"); Limit = 180 },
 	@{ Name = "menu-race"; Args = @("-mode", "menu", "-keys", "accept,accept,accept", "-autodrive", "-shot-at", "20"); Limit = 180 },
 	@{ Name = "track-walls"; Args = @("-mode", "track", "-track", "1102", "-walls", "-cam", "1478,-258,72,-139,-22", "-shot-at", "4"); Limit = 120 },
 	@{ Name = "race-1102"; Args = @("-mode", "race", "-track", "1102", "-autodrive", "-shot-at", "40"); Limit = 180 }

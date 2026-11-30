@@ -43,6 +43,9 @@ public:
     virtual void update(float dt) = 0;
     virtual void draw() = 0;
     virtual D3DCOLOR clear_color() const { return D3DCOLOR_XRGB(0, 0, 0); }
+    // Vor IDirect3DDevice9::Reset (Fenstergröße, verlorenes Gerät): alle D3DPOOL_DEFAULT-Ressourcen freigeben.
+    // Der Modus legt sie beim nächsten draw selbst neu an.
+    virtual void release_device_resources() {}
 
     std::optional<ModeRequest> take_request() {
         std::optional<ModeRequest> r = std::move(request_);
