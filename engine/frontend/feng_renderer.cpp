@@ -247,6 +247,9 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, i
     d->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
     d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
     d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    // Einfaches MODULATE mit voller Vertexfarbe. WHITE16X16 hat Texel 0x80808080 (GLOBALB.BUN), die Leisten
+    // werden dadurch dunkel. Das passt zur Originaldarstellung: in Caliko06 docs/media/garage.png hat die
+    // obere Leiste von MU_HorizontalBrowserBack etwa RGB (15, 51, 68); mit MODULATE2X käme (0, 128, 193).
     d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
     d->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
     d->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
