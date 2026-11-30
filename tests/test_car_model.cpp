@@ -214,10 +214,11 @@ NFSU_TEST(car_assemble_rx7) {
         slots.insert(static_cast<int>(p.slot));
         if (p.slot == CarSlot::Exhaust) ++exhausts;
         if (p.slot == CarSlot::LicensePlate) ++plates;
-        if (p.slot == CarSlot::Wheel) {
+        if (p.slot == CarSlot::Wheel && p.wheel >= 0) {
             // Felgenseite des Rad-Solids (lokal y = 0) landet auf der Spur, die Rückwand (y = 0.184) innen.
-            const float y = p.local.m[3][1];
-            const float inner = 0.184f * p.local.m[1][1] + p.local.m[3][1];
+            const Mat4 m = car_wheel_matrix(p, a.wheel_mounts[p.wheel], CarWheelPose());
+            const float y = m.m[3][1];
+            const float inner = 0.184f * m.m[1][1] + m.m[3][1];
             if (std::fabs(inner) >= std::fabs(y)) back_outside = true;
             if (y > left_wheel_y) left_wheel_y = y;
             if (y < right_wheel_y) right_wheel_y = y;

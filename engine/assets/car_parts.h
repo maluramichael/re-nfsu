@@ -135,8 +135,9 @@ struct CarMaterial {
     std::string name;
     Vec3 diffuse_min;     // rgb(+0x34) * (+0x30)
     Vec3 diffuse_range;   // rgb(+0x44) * (+0x40) - diffuse_min
-    float alpha = 1;      // +0x50
-    Vec3 specular_min;    // rgb(+0x60) * (+0x5c)
+    float alpha = 1;      // +0x50, DiffuseMin.w
+    float alpha_range = 0;  // (+0x54) - (+0x50), DiffuseRange.w
+    Vec3 specular_min;   // rgb(+0x60) * (+0x5c)
     Vec3 specular_range;  // rgb(+0x70) * (+0x6c) - specular_min
     float specular_power = 0;  // (+0x58), im Spiel noch mal globalem Faktor [0x7070d4]
     float envmap_power = 0;    // +0x7c

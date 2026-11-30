@@ -180,6 +180,7 @@ std::vector<CarMaterial> load_materials(const ChunkFile& globalb) {
         m.diffuse_min = scale(read_vec3(p, 0x34), p.read<float>(0x30));
         m.diffuse_range = scale(read_vec3(p, 0x44), p.read<float>(0x40)) - m.diffuse_min;
         m.alpha = p.read<float>(0x50);
+        m.alpha_range = p.read<float>(0x54) - m.alpha;  // 0x40fae0: DiffuseRange.w = +0x54 - +0x50
         m.specular_power = p.read<float>(0x58);
         m.specular_min = scale(read_vec3(p, 0x60), p.read<float>(0x5c));
         m.specular_range = scale(read_vec3(p, 0x70), p.read<float>(0x6c)) - m.specular_min;

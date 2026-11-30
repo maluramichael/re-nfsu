@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d9.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -11,11 +12,14 @@
 #include "assets/solid.h"
 #include "assets/texture_pack.h"
 #include "core/math.h"
+#include "gfx/car_lighting.h"
 #include "gfx/surface_look.h"
 
 namespace nfsu {
 
+class CarEnvironment;
 class CarMesh;
+class ShaderProgram;
 class TextureCache;
 
 // Gemeinsame Daten aller Autos: Teile-Datenbank, CarTypeInfo und Materialien aus Global/GLOBALB.BUN,
@@ -57,12 +61,26 @@ struct CarOptions {
     int traffic_skin = 1;                     // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
 };
 
+// Materialkonstanten für car.efx aus einem Material-Record wie 0x40fae0 (vor der Flag-Regel).
+// Ohne Material (Gruppe mit Materialindex 0xff) nimmt das Spiel ein Vorgabematerial (Zeiger 0x6f3df0, nicht gelesen);
+// hier: DiffuseMin 1, sonst 0 (vermutet).
+CarMaterialConstants car_material_constants(const CarMaterial* material);
+
 // Ein platziertes Solid: Matrix Teil -> Auto (Zeilenvektor wie D3D) und je Mesh-Gruppe das Aussehen.
+// Räder: local ist nur der feste Teil (Breite, Spiegelung der Seite); Nabe, Lenkung, Drehung und Federweg kommen beim
+// Zeichnen dazu (CarModel::wheel_matrix).
 struct CarPiece {
     size_t solid = 0;  // Index in CarAssembly::solids
     CarSlot slot = CarSlot::Base;
     Mat4 local = Mat4::identity();
+    int wheel = -1;    // 0..3 für Räder (Reihenfolge wie CarTypeInfo: vorn links, vorn rechts, hinten rechts, hinten links)
     std::vector<SurfaceLook> looks;
+};
+
+// Befestigung eines Rads am Auto (CarTypeInfo und Render 0x56dc30, Schleife ab 0x56e8xx).
+struct CarWheelMount {
+    Vec3 hub;            // Nabe: x und z, y bleibt 0 (Render nullt die y-Verschiebung der Radmatrix)
+    float lateral = 0;   // Querversatz nach der Radmatrix (Spur und halbe Breite)
 };
 
 // Ein fertig zusammengesetztes Auto, nur CPU-Daten (ohne Gerät testbar).
@@ -70,18 +88,57 @@ struct CarAssembly {
     std::string car;
     bool traffic = false;
     float ground_offset = 0;   // Fahrzeugursprung liegt so weit über dem Boden (Radius minus Nabenhöhe)
+    Vec3 bounds_min, bounds_max;  // Hüllquader aller Teile in Autokoordinaten, um 0.1 erweitert (0x56a130)
     std::vector<Solid> solids;
     std::vector<CarPiece> pieces;
+    std::array<CarWheelMount, 4> wheel_mounts{};
     std::vector<TextureImage> textures;        // eigenes Paket, erzeugte Lackhaut, Felgen- und Kennzeichenpakete
     std::vector<uint32_t> missing_textures;    // nach der Umleitung in keinem geladenen Paket
     std::vector<std::string> problems;         // fehlende Teileordner oder Marker, lesbar
     // Teile, deren Solid-Hashes in keiner Datei stehen (z. B. Serienspoiler vieler Autos). Das Spiel zeichnet dort
     // ebenfalls nichts: CarRenderInfo 0x56a130 bekommt von Solid_FindInAllLists 0x540680 dann 0.
     std::vector<std::string> absent_parts;
+    uint32_t shadow_texture = 0;               // <AUTO>_SHADOWIG (Rennen) bzw. _SHADOWFE (Frontend), 0x56a130
+    uint32_t shadow_texture_front_end = 0;
 };
 
 // Baut ein Serienauto aus der Teile-Datenbank. Wirft bei unbekanntem Auto oder Lack-/Felgennamen.
 CarAssembly assemble_car(const CarCatalog& catalog, const std::string& car, const CarOptions& options = CarOptions());
+
+// Zustand eines Rads, geliefert von der Fahrdynamik (im Spiel kommen die Radmatrizen aus dem Fahrzeug, FUN_0042a120
+// kopiert sie für DrawRaceCarList 0x571050). Achsen: Lenkung um z (positiv = nach links), Drehung um die Radachse y
+// (positiv = rollt vorwärts), Einfederung nach oben in Metern (positiv = Rad näher an der Karosserie). Eigene
+// Schnittstelle, die Bedeutung der Werte im Spiel ist nicht gelesen.
+struct CarWheelPose {
+    float steer = 0;
+    float spin = 0;
+    float compression = 0;
+};
+
+struct CarPose {
+    Mat4 body = Mat4::identity();  // Auto -> Welt (Zeilen vorn, links, oben, Position)
+    std::array<CarWheelPose, 4> wheels{};
+};
+
+// Was je Bild für alle Autos gleich ist.
+struct CarScene {
+    Mat4 view = Mat4::identity();
+    Mat4 projection = Mat4::identity();
+    // Lichttabelle: Frontend (Garage, Spielzustand 3) oder Rennen (CarRender_LitBodyPathB 0x542e40).
+    CarLightingScene lighting = CarLightingScene::InGame;
+    // Umgebungs-Cubemap; nullptr = Grafikstufe 0 ([0x700e74] = 0): Envmap-Terme 0 (0x40fae0).
+    const CarEnvironment* environment = nullptr;
+    bool shadow = true;  // Schatten unter dem Auto (Option [0x700e7c], Render 0x56dc30)
+
+    // Ansicht und Projektion vom Gerät (D3DTS_VIEW, D3DTS_PROJECTION), für Aufrufer ohne eigene Szene.
+    static CarScene from_device(IDirect3DDevice9* device);
+    Vec3 eye() const;      // Kameraposition in der Welt
+    Vec3 forward() const;  // Blickrichtung in der Welt
+};
+
+// Matrix Rad -> Auto: fester Teil (Breite, Seite) * Radmatrix (Drehung, Lenkung, Nabe) * Querversatz.
+// Reihenfolge wie Render 0x56dc30: Skalier-/Versatzmatrix * Spiegelung * Radmatrix (y = 0) * Querversatz * Auto.
+Mat4 car_wheel_matrix(const CarPiece& piece, const CarWheelMount& mount, const CarWheelPose& pose);
 
 // Ein Auto auf der GPU.
 class CarModel {
@@ -92,7 +149,10 @@ public:
     CarModel(const CarModel&) = delete;
     CarModel& operator=(const CarModel&) = delete;
 
-    // Zeichnet erst alle undurchsichtigen, dann alle durchsichtigen Gruppen. Setzt die Zustände danach zurück.
+    // Zeichnet erst Schatten, dann alle undurchsichtigen, dann alle durchsichtigen Gruppen mit car.efx.
+    // Setzt die Zustände danach zurück.
+    void draw(IDirect3DDevice9* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
+    // Alte Schnittstelle: Ansicht vom Gerät, Rennlicht, keine Cubemap, Räder in Ruhe.
     void draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const;
 
     const std::string& car() const { return car_; }
@@ -101,11 +161,17 @@ public:
 private:
     struct Piece {
         const CarMesh* mesh;
-        Mat4 local;
-        std::vector<SurfaceLook> looks;
+        CarPiece info;
     };
+    void draw_shadow(IDirect3DDevice9* device, const TextureCache& textures, const CarScene& scene,
+                     const CarPose& pose) const;
+
     std::string car_;
     float ground_offset_ = 0;
+    Vec3 bounds_min_, bounds_max_;
+    uint32_t shadow_texture_ = 0, shadow_texture_front_end_ = 0;
+    std::array<CarWheelMount, 4> wheel_mounts_{};
+    std::unique_ptr<ShaderProgram> program_;
     std::vector<std::unique_ptr<CarMesh>> meshes_;
     std::vector<Piece> pieces_;
 };
