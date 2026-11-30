@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "assets/chunk.h"
@@ -20,10 +21,29 @@ struct TextureMaterial {
     uint32_t hash = 0;
     bool alpha_test = false;  // +0x55 == 1: ALPHATESTENABLE, ALPHAREF 0xaa (0x40f436..0x40f441)
     TextureBlend blend = TextureBlend::None;  // +0x56
-    uint8_t scroll = 0;       // +0x52 UV-Verschiebung (3 = feste Offsets +0x5e/+0x60), noch nicht umgesetzt
+    // UV-Verschiebung (0x40f590..0x40f681, 0x40ec20, 0x40ec90; Formel in scene/world_effects.h texture_scroll):
+    uint8_t scroll = 0;           // +0x52: 0 keine, 3 feste Verschiebung, 2 in Stufen, sonst gleitend
+    int16_t scroll_step = 0;      // +0x58: Stufenlänge in 1/256 s (Art 2)
+    int16_t scroll_speed_u = 0;   // +0x5a: 32768 = eine Texturbreite je Sekunde
+    int16_t scroll_speed_v = 0;   // +0x5c
+    int16_t scroll_static_u = 0;  // +0x5e: Art 3, mal -1/32768
+    int16_t scroll_static_v = 0;  // +0x60
 };
 
 // Alle Texturrecords einer Datei (auch ohne Pixeldaten).
 std::vector<TextureMaterial> load_texture_materials(const ChunkFile& file);
+
+// Texturanimation (Chunk 0xb0300100 in den STREAM-Dateien; Satz 0x30300102 je 0x34 Byte, Bilder 0x30300103 je
+// 16 Byte). Satz: +0x00 Name, +0x18 Hash, +0x1c Bildzahl, +0x20 Bilder je Sekunde, +0x24 Zeitquelle (1 = zweiter
+// Zähler [0x6f0888], sonst [0x6f08a0], beide in 1/60 s), +0x28.. Laufzeitfelder. Bild: +0x00 Texturhash.
+// TexAnim::Update 0x545ea0 dreht die Texturen aller Bilder eines Satzes reihum (siehe texture_anim_frame).
+struct TextureAnimation {
+    std::string name;
+    uint32_t hash = 0;
+    int frames_per_second = 0;
+    int clock = 0;
+    std::vector<uint32_t> frames;  // Texturhashes in Reihenfolge
+};
+std::vector<TextureAnimation> load_texture_animations(const ChunkFile& file);
 
 }  // namespace nfsu

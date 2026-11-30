@@ -2,19 +2,25 @@
 #include <d3d9.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "assets/scenery_flares.h"
 #include "assets/scenery_lod.h"
+#include "assets/texture_material.h"
 #include "assets/track_stream.h"
 #include "core/math.h"
 #include "gfx/model.h"
+#include "scene/world_effects.h"
+#include "scene/world_view.h"
 
 namespace nfsu {
 
 class TextureCache;
+class WorldShaders;
 
 // Eine Ansicht auf die Stadt.
 struct CityView {
@@ -22,9 +28,25 @@ struct CityView {
     Vec3 forward;           // normiert, Blickrichtung
     Mat4 view;              // wie an D3DTS_VIEW übergeben
     Mat4 projection;        // wie an D3DTS_PROJECTION übergeben
-    float viewport_width = 0;  // Bildpunkte, für die projizierte Größe (Detailstufen)
+    float viewport_width = 0;  // Bildpunkte, für die projizierte Größe (Detailstufen) und Flares
     uint32_t flags = 0x1a;  // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
     float max_distance = 0; // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
+
+    // Grafikoptionen des Spiels, Standard Stufe 3 (alles an).
+    WorldRenderOptions options;
+    // Sekunden für UV-Verschiebung und Texturanimation; < 0: eigene Uhr der Stadt (GetTickCount).
+    float time = -1;
+    // Weltmatrix des Spielerautos (Zeilen vorn, links, oben, Position wie Vehicle::world_matrix). Ohne Auto
+    // kein Scheinwerfer (im Spiel schaltet 0x408410 Ansicht 8 nur im Rennen mit Spieleransicht ein).
+    const Mat4* headlight_car = nullptr;
+    // Bei road_reflection >= 2 zeichnet das Spiel die Autos auch in die Spiegelung (0x409580: RenderFrame_DrawCars,
+    // DrawShowcaseCarList für Ansicht 0x7405e0). Wird aufgerufen, während das Spiegelziel gebunden ist und
+    // D3DTS_VIEW/PROJECTION gesetzt sind; die Weltmatrix spiegelt man mit reflected_placement_matrix.
+    std::function<void(IDirect3DDevice9*)> draw_reflected_cars;
+    // Autos der Spieleransicht. RenderFrameMain 0x409580 zeichnet sie nach der Welt und vor den Lampen-Flares;
+    // gesetzt ruft draw sie an dieser Stelle (feste Pipeline aktiv, VIEW/PROJECTION gesetzt). Ohne Rückruf
+    // zeichnet der Aufrufer die Autos nach draw, dann liegen sie über den Flares.
+    std::function<void(IDirect3DDevice9*)> draw_cars;
 };
 
 // Was das letzte draw gezeichnet hat (für Tests und das Protokoll).
@@ -36,14 +58,25 @@ struct CityDrawStats {
     size_t culled_frustum = 0;
     size_t culled_mask = 0; // Ansichtsflags (0x445ec0)
     bool sky = false;
+    size_t reflected_placements = 0;  // in der Straßenspiegelung gezeichnet
+    size_t headlight_placements = 0;  // im Scheinwerferkegel (Flag 0x200)
+    size_t groups_by_effect[7] = {};  // gezeichnete Gruppen je Effektplatz (WorldEffect)
+    size_t flares = 0;                // Flare-Vierecke in der Spieleransicht
+    size_t reflected_flares = 0;      // Flare-Vierecke in der Spiegelung
 };
 
 // Die Stadt einer Strecke aus den STREAM-Dateien, gezeichnet nach den Regeln des Spiels:
 //  - Sektionswahl je Kameraposition über die Grenzpolygone (0x446400),
 //  - Ansichtsflags je Platzierung, Detailstufe nach projizierter Größe (0x445ec0, 0x445e10),
 //  - Sichtpyramide je Platzierungsquader (das Spiel testet über den Hüllbaum 0x34104, gleiches Ergebnis),
-//  - Material je Textur (Alphatest, Mischen; 0x40f3d0), kein Rückseiten-Culling (world*.efx),
+//  - Effekt je Mesh (0x40c890, 0x40c910) mit den Shadern aus world*.efx, Material je Textur (0x40f3d0),
+//  - Straßenspiegelung: eigene Ansicht 320 x 240 mit gleicher Kamera, Ansichtsflags 0x858, Detailstufe 4 und
+//    nach unten geklappten Modellen (0x408410, 0x40a890, 0x445ec0); die Straße liest sie in Bildschirmposition,
+//  - Scheinwerfer des Spielerautos (Ansicht 8, 0x40a140, 0x4100a0) auf alle Platzierungen in seinem Kegel,
+//  - Lampen-Flares der Strecke (0x544f30) in der Spieleransicht und gestreckt in der Spiegelung,
+//  - UV-Verschiebung (0x40f3d0) und Texturanimation (0x545ea0),
 //  - Himmel SKYDOME eigens zuerst (der Sektionslader 0x4457c0 nimmt ihn aus der Welt, 0x44590b).
+// Reihenfolge wie RenderFrameMain 0x409580: Spiegelung, dann Spieleransicht (Welt, dann Flares ohne Tiefe).
 // Alle Blöcke, die die Strecke braucht, werden beim Erzeugen geladen (wie der Ladebildschirm, der
 // 0x445100 abwartet); nachgeladen und verdrängt wird nicht (offen, siehe docs/module-world_render.md).
 class City {
@@ -53,15 +86,29 @@ public:
     City(IDirect3DDevice9* device, TextureCache& textures, const std::string& stream_path);
 
     // Mit Strecke: Region aus GLOBALB.BUN (0x34201), Streamingtabellen aus Tracks/TRACKB<id>.lzc,
-    // Blöcke aus Tracks/STREAM<region>.BUN und STREAM<region>_<id>.BUN, Himmel aus TEX<id>TRACK.BIN.
+    // Blöcke aus Tracks/STREAM<region>.BUN und STREAM<region>_<id>.BUN, Himmel aus TEX<id>TRACK.BIN,
+    // Lampen-Flares aus TRACKB (0x80135100).
     City(IDirect3DDevice9* device, TextureCache& textures, const std::string& data_dir, int track_id);
+    ~City();
+    City(const City&) = delete;
+    City& operator=(const City&) = delete;
 
-    // Setzt D3DTS_VIEW und D3DTS_PROJECTION aus view; sie bleiben danach gesetzt (für das Auto).
+    // Setzt D3DTS_VIEW und D3DTS_PROJECTION aus view; sie bleiben danach gesetzt (für das Auto). Danach ist
+    // wieder die feste Pipeline aktiv (keine Shader, Stufen 1..3 ohne Textur).
     void draw(IDirect3DDevice9* device, const TextureCache& textures, const CityView& view);
 
     // Bisherige Schnittstelle: Ansicht und Projektion vom Gerät (GetTransform), Spieleransicht vorwärts.
     // max_distance gilt für den nächsten Punkt des Platzierungsquaders.
     void draw(IDirect3DDevice9* device, const TextureCache& textures, Vec3 eye, float max_distance);
+
+    // Vor IDirect3DDevice9::Reset aufrufen (Fenstergröße, verlorenes Gerät): gibt das Spiegelziel in
+    // D3DPOOL_DEFAULT frei; das nächste draw legt es neu an.
+    void release_device_resources();
+
+    // Ohne Aufruf (Standard) gibt draw das Spiegelziel am Ende jedes Bilds wieder frei, damit ein
+    // Device::resize oder Reset zwischen zwei Bildern nicht an einer D3DPOOL_DEFAULT-Ressource scheitert.
+    // Wer vor jedem Reset release_device_resources aufruft, kann es mit true über Bilder hinweg behalten.
+    void keep_device_resources(bool keep) { keep_device_resources_ = keep; }
 
     // Grobe Bodenhöhe: Oberkante des flachsten Weltkoordinaten-Stücks (Straße) über p, sonst die
     // Höhe der nächsten Platzierung. Für Kamerastart und Tests, bis die Kollision da ist.
@@ -78,6 +125,10 @@ public:
     bool has_track() const { return has_track_; }
     const TrackStream& stream() const { return stream_; }
     const CityDrawStats& last_stats() const { return stats_; }
+    size_t lamp_count() const;
+    size_t texture_animation_count() const { return animations_.size(); }
+    // Spiegelziel des letzten Bilds (für Bildbelege), nullptr ohne Spiegelung.
+    IDirect3DTexture9* reflection_texture() const;
 
 private:
     struct Slot {
@@ -90,6 +141,7 @@ private:
         uint16_t slot = 0;
         uint16_t flags = 0;
         Mat4 world;
+        Mat4 reflected;  // 0x445ec0 für Ansichten mit 0x800
         Vec3 position;  // +0x10, Bezug der Detailstufe auch bei Weltkoordinaten-Stücken
         Vec3 lo, hi;    // Quader in Weltkoordinaten (+0x00, +0x06)
     };
@@ -101,13 +153,32 @@ private:
     struct DrawItem {
         const Model* model;
         const Mat4* world;
+        bool in_headlight;
     };
+    struct Lamp {
+        LampFlareInput input;
+    };
+    struct LampSection {
+        int16_t id = 0;
+        Vec3 lo, hi;
+        std::vector<Lamp> lamps;
+    };
+    struct FrameState;
 
     void load_block(IDirect3DDevice9* device, TextureCache& textures, const ChunkFile& file);
     void resolve_models();
     void count_missing_textures(const TextureCache& textures);
     bool section_wanted(int16_t id) const;
-    void draw_sky(IDirect3DDevice9* device, const TextureCache& textures, const CityView& view);
+    void load_lamps(const ChunkFile& trackb);
+    void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
+                 const Frustum& frustum, const Frustum* headlight, float focal,
+                 std::vector<DrawItem>& out, size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
+    void draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items,
+                    WorldPass pass, bool reflection_pass);
+    void draw_sky(IDirect3DDevice9* device, const FrameState& f, const CityView& view);
+    size_t draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int boundary, int mode);
+    void update_texture_animation(float seconds);
+    void restore_fixed_pipeline(IDirect3DDevice9* device);
 
     std::unordered_map<uint32_t, std::unique_ptr<Model>> models_;
     std::unordered_map<int16_t, Section> sections_;
@@ -123,8 +194,15 @@ private:
     Mat4 sky_world_ = Mat4::identity();
     bool sky_found_ = false;
 
+    std::unique_ptr<WorldShaders> shaders_;
+    std::vector<TextureAnimation> animations_;
+    std::unordered_map<uint32_t, uint32_t> texture_remap_;  // Texturanimation: Hash -> gezeigter Hash
+    std::vector<LampSection> lamp_sections_;
+    uint32_t start_ticks_ = 0;
+    bool keep_device_resources_ = false;
+
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
-    std::vector<DrawItem> items_;
+    std::vector<DrawItem> items_, reflected_items_;
     CityDrawStats stats_;
 };
 
