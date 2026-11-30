@@ -33,7 +33,7 @@ Wichtigste Aufrufe:
 ```cpp
 City city(d3d, textures, data_dir, 1001);   // Strecke laden (wirft mit lesbarer Meldung)
 CityView v;                                 // eye, forward, view, projection, viewport_width, flags
-city.draw(d3d, textures, v);                // Himmel, Undurchsichtiges, Gemischtes; setzt Zustände zurück
+city.draw(d3d, textures, v);                // setzt VIEW/PROJECTION; Himmel, Undurchsichtiges, Gemischtes; Zustände zurück
 city.last_stats();                          // Grenzpolygon, Sektionen, gezeichnete und verworfene Platzierungen
 City::clear_color();                        // schwarz wie das Spiel
 ```
@@ -91,7 +91,8 @@ Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in
 
 ### 5. Himmel und Nebel (V, Zeichnen in der Spieleransicht I)
 
-- Der Sektionslader 0x4457c0 löst die Slot-Hashes 0xbe43edbb ("SKYDOME") und 0x72923c81 ("SKYDOME_ENVMAP") nicht auf (0x44590b, 0x445917). FUN_005715d0 holt das Solid und übernimmt die Matrix seiner Platzierung (Sections__FindSectionBySolid, Placement__UnpackMatrix). Die Kuppel steht in Sektion 2600 bei (-692, 2132, 0), Radius 6.256 m. Außer dieser Funktion und dem Zurücksetzen in 0x5716b0 schreibt im Dekompilat nichts in die Matrizen 0x73c1e0/0x73c220: die Kuppel folgt der Kamera nicht.
+- Der Sektionslader 0x4457c0 löst die Slot-Hashes 0xbe43edbb ("SKYDOME") und 0x72923c81 ("SKYDOME_ENVMAP") nicht auf (0x44590b, 0x445917). FUN_005715d0 holt das Solid und übernimmt die Matrix seiner Platzierung (Sections__FindSectionBySolid, Placement__UnpackMatrix). Die Kuppel steht in Sektion 2600 bei (-692, 2132, 0), Radius 6.256 m (V, Daten).
+- Dass die Kuppel der Kamera nicht folgt, ist I: im Dekompilat ist außer 0x5715d0 und dem Zurücksetzen in 0x5716b0 kein weiterer Schreiber der Matrizen 0x73c1e0/0x73c220 gefunden. Die Suche geht nur über feste Adressen, Schreibzugriffe über Zeiger sieht sie nicht. Außerdem passen die Adressen bei der Anmeldung (Halter 0x73c1b8, Matrix 0x73c210) nicht genau zu denen beim Zeichnen (0x73c1b0/0x73c1e0, 0x73c1c8/0x73c220).
 - Gezeichnet wird sie hier zuerst, ohne Tiefentest, mit eigener Projektion (fern 20.000 m). Ob das Spiel sie in der Spieleransicht zeichnet, hängt in CarOverlays_QueueByView 0x571870 an `[0x6eef60]` (I).
 - Löschfarbe schwarz: RenderFrame 0x40a76a ruft Clear(0, 0, 7, esi = 0, 1.0, 0) (esi ist bei 0x40a6d7 auf 0 gesetzt).
 - Nebel gibt es im PC-Spiel nicht: einziges FOGENABLE ist 0 in 0x408bb0 (render_pc.md Punkt 2). TrackSkyInfo 0x34202 (GLOBALB) hat für PARKLAND (Hash 0xb05e7f4c, Streckentabelle +0x74) nur zweimal den Vektor (-3900, 650, 1300) und keine Farben.
@@ -99,7 +100,7 @@ Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in
 ### 6. Culling und Spiegelung (V)
 
 - Alle Techniken in `world.efx`, `worldreflect.efx`, `worldheadlight.efx` setzen `CullMode = NONE`; 0x40f3d0 setzt CULL nur für den Auto-Effekt (2 für gemischte, 1 sonst). Die Stadt wird also ohne Rückseiten-Culling gezeichnet, "richtig herum" heißt hier: gar nicht.
-- Das Bild war spiegelverkehrt: SGN_SPEEDLIMIT45 erschien mit `Mat4::look_at` gespiegelt (`world_render-1001-schild45-gespiegelt-mit-look_at.png`). Die Welt ist rechtshändig mit z oben, `look_at` legt aber x = up x vorn (zeigt nach links). `world_view_matrix` dreht die x-Achse um; das Schild liest sich dann richtig (`world_render-1001-schild45-nicht-gespiegelt.png`, Texturvergleich mit dem dekodierten SGN_SPEEDLIMIT45).
+- Das Bild war spiegelverkehrt: SGN_SPEEDLIMIT45 erschien mit `Mat4::look_at` gespiegelt (`world_render-1001-schild45-gespiegelt-mit-look_at.png`). Die Welt ist rechtshändig mit z oben, `look_at` legt aber x = up x vorn (zeigt nach links). `world_view_matrix` baut die Basis mit x = vorn x up (rechts); das Schild liest sich dann richtig (`world_render-1001-schild45-nicht-gespiegelt.png`, Texturvergleich mit dem dekodierten SGN_SPEEDLIMIT45).
 
 ### 7. Zweite Textur der Weltdraws ist kein Lightmap (V)
 
@@ -152,14 +153,12 @@ if (city) {
     cv.projection = Mat4::perspective(0.9f, float(device.width()) / float(device.height()), 0.5f, 3000.0f);
     cv.viewport_width = float(device.width());
     cv.flags = player_view_flags(false);          // Rückwärtsrennen: true
-    d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&cv.view));
-    d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&cv.projection));
-    city->draw(d3d, textures, cv);                // setzt danach ZWRITE/Mischen/Alphatest zurück
+    city->draw(d3d, textures, cv);                // setzt VIEW/PROJECTION aus cv, danach ZWRITE/Mischen/Alphatest zurück
 }
 for (const auto& m : car) m->draw(d3d, textures, car_world);
 ```
 
-3. Spiegelung grundsätzlich beheben (nicht mein Paket): `FreeCamera::view()` und die Kreiskamera im Automodus nutzen `Mat4::look_at` und sind spiegelverkehrt. Entweder dort `world_view_matrix` verwenden oder in `core/math.h` `Mat4::look_at` für die Z-oben-Welt ändern: `Vec3 x = normalize(cross(z, up));` statt `cross(up, z)`, `y = cross(x, z)` statt `cross(z, x)`. Das ist dieselbe Matrix wie `world_view_matrix`.
+3. Spiegelung grundsätzlich beheben (nicht mein Paket): `FreeCamera::view()` und die Kreiskamera im Automodus nutzen `Mat4::look_at` und sind spiegelverkehrt. Entweder dort `world_view_matrix` verwenden oder in `core/math.h` `Mat4::look_at` für die Z-oben-Welt ändern: `Vec3 x = normalize(cross(z, up));` statt `cross(up, z)`, `y = cross(x, z)` statt `cross(z, x)`. Das ist dieselbe Matrix wie `world_view_matrix`, die ihre Basis selbst baut und von `look_at` nicht abhängt (Test `world_view_rules`: Punkt rechts vom Betrachter hat Ansichts-x > 0).
 
 4. Die Fernebene 1500 m von main.cpp schneidet Hochhäuser ab. Die Stufenwahl verwirft ohnehin, was zu klein ist; 3000 m reichen für L1RA (Annahme, der Wert des Spiels ist nicht nachgelesen). Der Himmel hat seine eigene Projektion.
 

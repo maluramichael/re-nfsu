@@ -226,6 +226,9 @@ void City::draw_sky(IDirect3DDevice9* device, const TextureCache& textures, cons
 
 void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const CityView& view) {
     stats_ = CityDrawStats{};
+    // Gezeichnet wird mit genau den Matrizen, nach denen auch ausgewählt wird.
+    device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
+    device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
 
     // Sektionswahl (0x446400). Ohne Streckendaten: alles Geladene.
     std::vector<int16_t> ids;

@@ -56,6 +56,7 @@ public:
     // Blöcke aus Tracks/STREAM<region>.BUN und STREAM<region>_<id>.BUN, Himmel aus TEX<id>TRACK.BIN.
     City(IDirect3DDevice9* device, TextureCache& textures, const std::string& data_dir, int track_id);
 
+    // Setzt D3DTS_VIEW und D3DTS_PROJECTION aus view; sie bleiben danach gesetzt (für das Auto).
     void draw(IDirect3DDevice9* device, const TextureCache& textures, const CityView& view);
 
     // Bisherige Schnittstelle: Ansicht und Projektion vom Gerät (GetTransform), Spieleransicht vorwärts.
