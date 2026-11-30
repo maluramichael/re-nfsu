@@ -224,7 +224,7 @@ NFSU_TEST(car_assemble_rx7) {
         }
         for (const SurfaceLook& l : p.looks) {
             if (l.translucent) ++translucent;
-            if (l.texture == string_hash("RX7_SKIN1")) ++painted;
+            if (l.texture == string_hash("RX7_SKIN1_GLOSS_L1_COLOR05")) ++painted;
         }
     }
     // Serienteile RX7 (Teile-DB): Grundteil, Stoßstangen, Spiegel, Karosserie, Dach, Haube, Kofferraum, Schweller,
@@ -234,16 +234,31 @@ NFSU_TEST(car_assemble_rx7) {
     check(exhausts >= 1, "RX7: Auspuff am Marker RIGHT_EXHAUST (" + n(exhausts) + ")");
     check(plates == 1, "RX7: Kennzeichen am Marker REAR_LICENSE_PLATE (" + n(plates) + ")");
     check(translucent > 0, "RX7: durchsichtige Gruppen (Fenster, Scheinwerferglas): " + n(translucent));
-    check(painted > 0, "RX7: Gruppen mit Lackhaut RX7_SKIN1: " + n(painted));
+    check(painted > 0, "RX7: Gruppen mit Lackhaut RX7_SKIN1 -> RX7_SKIN1_GLOSS_L1_COLOR05: " + n(painted));
     // Radmitte = Spur 0.86 - Breite 0.225 / 2 = 0.7475, Außenkante = Spur ±0.86 (Render 0x56dc30, FUN_0056c250).
     check(!back_outside, "RX7: Rückwand der Räder liegt innen");
     check(std::fabs(left_wheel_y - 0.86f) < 1e-3f && std::fabs(right_wheel_y + 0.86f) < 1e-3f,
           "RX7: Radaußenkanten bei y = ±0.86 (" + std::to_string(left_wheel_y) + ", " + std::to_string(right_wheel_y) + ")");
     bool skin = false;
     for (const TextureImage& t : a.textures)
-        if (t.hash == string_hash("RX7_SKIN1") && t.width == 512 && t.pixels.size() == mip_chain_bytes(t.format, 512, 512, t.mip_count))
+        if (t.hash == string_hash("RX7_SKIN1_GLOSS_L1_COLOR05") && t.width == 512 && t.pixels.size() == mip_chain_bytes(t.format, 512, 512, t.mip_count))
             skin = true;
     check(skin, "RX7: Lackhaut 512x512 mit allen Mip-Stufen erzeugt");
+}
+
+NFSU_TEST(car_two_paints) {
+    // Zwei RX7 mit verschiedenem Lack: die Lackhaut-Gruppen zeigen auf verschiedene Texturen (eigener Hash je Lack).
+    CarOptions red, blue;
+    red.paint = "GLOSS_L1_COLOR05";
+    blue.paint = "GLOSS_L1_COLOR03";
+    const CarAssembly a = assemble_car(catalog(game_dir), "RX7", red);
+    const CarAssembly b = assemble_car(catalog(game_dir), "RX7", blue);
+    auto skin_of = [](const CarAssembly& x) {
+        for (const CarPiece& p : x.pieces)
+            if (p.slot == CarSlot::Body) return p.looks.front().texture;
+        return 0u;
+    };
+    check(skin_of(a) != 0 && skin_of(a) != skin_of(b), "RX7 rot und blau: verschiedene Lackhaut-Texturen");
 }
 
 NFSU_TEST(car_assemble_rim) {

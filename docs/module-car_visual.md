@@ -8,7 +8,7 @@ Quellen: Caliko06-Klon `D:/development/projects/_extern/nfsu-browser`, Commit `7
 
 - Alle 35 Autos aus CarTypeInfo bauen ohne Lücke: 20 Tuner und 15 Verkehrsautos, je Karosserie, vier Räder, alle Texturen nach der Umleitung vorhanden (Test `car_assemble_all`).
 - Tuner: Grundteil, Stoßstangen, Spiegel, Karosserie, Dach, Haube, Kofferraum, Schweller, Spoiler, Motorraum, Scheinwerfer, Rücklichter, Auspuff an den Auspuffmarkern, Kennzeichen am Kennzeichenmarker, Serienrad aus der eigenen GEOMETRY.BIN.
-- Lackfarbe aus einem Lackteil (Slot 30), Standard `GLOSS_L1_COLOR05` (Rot). Die Lackhaut `<AUTO>_SKIN1` wird erzeugt: Lackfarbe, darüber `<AUTO>_DOORLINE`.
+- Lackfarbe aus einem Lackteil (Slot 30), Standard `GLOSS_L1_COLOR05` (Rot). Für `<AUTO>_SKIN1` wird eine Lackhaut `<AUTO>_SKIN1_<LACK>` erzeugt (Lackfarbe, darüber `<AUTO>_DOORLINE`) und der Schlüssel darauf umgeleitet; so färben sich zwei gleiche Autos mit verschiedenem Lack nicht gegenseitig um (Test `car_two_paints`).
 - Fenster (`WINDOW`), Fahrerfigur (`DRIVER_MALE`), Scheinwerfer `_ON`, Rücklichter `_OFF` oder `_ON` beim Bremsen.
 - Durchsichtige Gruppen (Fenster, Scheinwerferglas, Abziehbilder) in einem zweiten Durchgang mit Alphablending, 1-Bit-Alpha (Rad-Rückwand) ausgestanzt.
 - Felgen aus `Cars/WHEELS` statt Serienrad, z. B. `BBS_STYLE01_17_23`.
@@ -65,6 +65,12 @@ car.ground_offset();                          // Ursprung liegt so weit über de
 | TPK-Record +0x56 != 0: Alphablending, kein Tiefenschreiben | 0x40c910 und 0x40f3d0 lesen das Byte am Texturobjekt |
 | Spielwelt ist rechtshändig: x vorn, y links (Marker `LEFT_HEADLIGHT` bei y = +0.58), z oben | Marker RX7, Bild TAXI (Schrift lesbar erst mit gespiegelter Bild-x-Achse) |
 
+## Abweichungen vom Auftragstext
+
+- Radpositionen kommen nicht aus Markern: keine Autodatei hat Radmarker. Die Marker des Grundteils sind Spiegel und Fenster (`LEFT_SIDE_MIRROR`, `REAR_WINDOW`, ...), das Rad-Solid trägt nur `MARKER_BRAKE`. Die Positionen stehen in CarTypeInfo (Nabe, Breite, Spur), so wie CarRenderInfo 0x56a130 und FUN_0056c250 sie lesen. Marker werden für Auspuff und Kennzeichen benutzt.
+- Serienräder liegen in der GEOMETRY.BIN des Autos (`RX7_KIT00_WHEEL_A`, `TAXI_TIRE_FRONT_A`); die Teile-DB verweist dorthin. Cars/WHEELS enthält die Zubehörfelgen und wird nur über `CarOptions::rim` geladen.
+- Der Farbton kommt nicht aus dem Material: die Lackmaterialien (z. B. REGPAINTRED) haben fast weiße Diffusfarben und bestimmen nur die Schattierung. Der Farbton steht in den Attributen RED/GREEN/BLUE des Lackteils und geht über die erzeugte Lackhaut ein.
+
 ## Vermutet (im Code als Annahme markiert)
 
 - Lackhaut: Lackfarbe aus RED/GREEN/BLUE (die liest belegt nur der Farbwähler GetPartColor 0x4d77a0), darüber `<AUTO>_DOORLINE` mit dessen Alpha. Wie das Spiel `<AUTO>_SKIN1` wirklich zusammensetzt, ist bei Caliko06 offen (car_assets.md Abschnitt 5).
@@ -99,6 +105,7 @@ CarOptions car_options;                      // Serienteile; Lack/Felge z. B. au
 // car_options.paint = "GLOSS_L1_COLOR03";   // Namen aus Slot 30: GLOSS_L1_COLOR01.., METAL_L2_COLOR01.., PEARL1_PAINT..
 // car_options.rim = "BBS_STYLE01_17_23";    // Solidname einer Felge aus Cars/WHEELS ohne _A
 const CarModel car(d3d, textures, assemble_car(car_catalog, opt.car, car_options));
+// Mehrere Autos: einfach mehrere CarModel, Lackhäute haben je Lack einen eigenen Hash.
 
 // Strecke: Ursprung des Autos liegt ground_offset() über dem Boden (RX7 0.196)
 car_world.m[3][2] = start.z + car.ground_offset();

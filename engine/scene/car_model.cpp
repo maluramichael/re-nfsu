@@ -121,12 +121,12 @@ const TextureImage* find_texture(const std::vector<TextureImage>& list, uint32_t
     return nullptr;
 }
 
-// Lackhaut <AUTO>_SKIN1: liegt in keinem Paket, das Spiel setzt sie zur Laufzeit zusammen (car_assets.md Abschnitt 5,
+// Lackhaut für <AUTO>_SKIN1: liegt in keinem Paket, das Spiel setzt sie zur Laufzeit zusammen (car_assets.md Abschnitt 5,
 // Ablauf NICHT belegt). Ersatz: Lackfarbe aus den Attributen RED/GREEN/BLUE des Lackteils (GetPartColor 0x4d77a0),
 // darüber <AUTO>_DOORLINE mit seinem Alpha (Record +0x56 = 1, also eine Überlagerung; gleicher UV-Atlas wie SKIN1).
-TextureImage make_paint_skin(const std::string& car, uint32_t r, uint32_t g, uint32_t b, const TextureImage* doorline) {
+TextureImage make_paint_skin(const std::string& name, uint32_t r, uint32_t g, uint32_t b, const TextureImage* doorline) {
     TextureImage skin;
-    skin.name = car + "_SKIN1";
+    skin.name = name;
     skin.pack = "erzeugt";
     skin.hash = string_hash(skin.name);
     skin.format = PixelFormat::A8R8G8B8;
@@ -222,6 +222,12 @@ private:
 
     void build_texture_remap() {
         const std::string car = info_.name;
+        // Lackhaut je Auto und Lack unter eigenem Hash, damit zwei gleiche Autos mit verschiedenem Lack sich nicht
+        // gegenseitig umfärben (der TextureCache überschreibt gleiche Hashes).
+        if (paint_) {
+            skin_name_ = car + "_SKIN1_" + paint_->name;
+            remap(string_hash(car + "_SKIN1"), string_hash(skin_name_));
+        }
         if (info_.is_traffic() && options_.traffic_skin > 1)
             remap(string_hash(car + "_SKIN1"), string_hash(car + "_SKIN" + std::to_string(options_.traffic_skin)));
         for (const char* key : kWindowKeys) remap(string_hash(key), string_hash("WINDOW"));
@@ -269,7 +275,7 @@ private:
 
     bool texture_known(uint32_t hash) const {
         if (catalog_.has_texture(hash)) return true;
-        if (hash == string_hash(info_.name + "_SKIN1") && paint_) return true;  // wird erzeugt
+        if (!skin_name_.empty() && hash == string_hash(skin_name_)) return true;  // wird erzeugt
         for (const auto& s : sources_)
             if (s.second.alpha.count(hash)) return true;
         return false;
@@ -419,7 +425,7 @@ private:
             const uint32_t g = paint_->attribute_or(car_attr::Green, 128);
             const uint32_t b = paint_->attribute_or(car_attr::Blue, 128);
             const TextureImage* doorline = find_texture(out_.textures, string_hash(info_.name + "_DOORLINE"));
-            out_.textures.push_back(make_paint_skin(info_.name, r & 0xff, g & 0xff, b & 0xff, doorline));
+            out_.textures.push_back(make_paint_skin(skin_name_, r & 0xff, g & 0xff, b & 0xff, doorline));
         }
     }
 
@@ -430,6 +436,7 @@ private:
     std::unordered_map<uint32_t, PartSource> sources_;  // Autohash -> Ordner
     std::array<const CarPart*, kGeometrySlotCount> slots_{};
     const CarPart* paint_ = nullptr;
+    std::string skin_name_;  // erzeugte Lackhaut "<AUTO>_SKIN1_<LACK>", leer bei Verkehrsautos
     std::unordered_map<uint32_t, uint32_t> texture_remap_;
     std::unordered_map<uint32_t, uint32_t> material_remap_;
     std::unordered_map<uint32_t, size_t> solid_index_;
