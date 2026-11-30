@@ -97,7 +97,7 @@ Mat4 game_look_at(Vec3 eye, Vec3 target, Vec3 up) {
     return t * r;
 }
 
-Mat4 game_projection(uint16_t fov, float aspect, float h_stretch, float near_z, float far_z) {
+Mat4 game_projection_ydown(uint16_t fov, float aspect, float h_stretch, float near_z, float far_z) {
     const int half_h = ftol(float(fov) * h_stretch * 0.5f);  // 0x40de30..0x40de3c
     const int half_v = ftol(float(fov) * aspect * 0.5f);     // 0x40de41..0x40de4b
     const float q = far_z / (far_z - near_z);                 // 0x40de52..0x40de65
@@ -120,7 +120,7 @@ HeadlightProjector headlight_projector(const Mat4& car_world) {
     h.direction = normalize(forward - Vec3{0, 0, 0.1f});                 // 0x40a408..0x40a436
     h.view = game_look_at(h.eye, h.eye + h.direction, {0, 0, 1});        // 0x40a473
     const uint16_t fov = uint16_t(ftol(2.5f * 10430.378f));             // 0x40a4bd..0x40a4c9
-    h.projection = game_projection(fov, 0.6002401f, 1.0f, 1.0f, 100.0f);  // Typ 8: 0x40de0f..0x40de1b
+    h.projection = game_projection_ydown(fov, 0.6002401f, 1.0f, 1.0f, 100.0f);  // Typ 8: 0x40de0f..0x40de1b
     h.view_projection = h.view * h.projection;
     return h;
 }

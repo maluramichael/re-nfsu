@@ -73,7 +73,9 @@ Mat4 game_look_at(Vec3 eye, Vec3 target, Vec3 up);
 //   m00 = cot(halb_h), m11 = -cot(halb_v), m22 = q = fern / (fern - nah), m23 = 1, m32 = -q * nah, m33 = 0.
 // Verhältnis = Höhe / Breite des Ziels; Spieleransichten (Typ 1, 2, 4, 5) mal 1.1 / 0.9090909 und
 // h_streckung 1.1, Typ 8 und 9 fest 0.6002401 (0x6cccf0).
-Mat4 game_projection(uint16_t fov, float aspect, float h_stretch, float near_z, float far_z);
+// Rohform für den Ansichtsraum des Spiels (y unten, game_look_at). Die Spieleransicht mit y oben baut
+// scene/camera_view game_projection aus denselben Winkeln.
+Mat4 game_projection_ydown(uint16_t fov, float aspect, float h_stretch, float near_z, float far_z);
 
 // Der Scheinwerfer des Spielerautos als Ansicht 8 (0x740760; Kamera 0x78ccd0, gebaut von 0x40a140 im Rennen):
 //   Auge = Position + 0.0 * vorn + 0.75 * oben (0x6b7c98, 0x6b7c9c), Richtung = normalize(vorn - (0, 0, 0.1))

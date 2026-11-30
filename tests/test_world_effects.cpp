@@ -253,7 +253,7 @@ NFSU_TEST(world_lamp_flares_1001) {
     v.right = {1, 0, 0};
     v.up = {0, 0, 1};
     const Mat4 view = game_look_at(v.eye, lamp.position, {0, 0, 1});
-    v.view_projection = view * game_projection(12000, 0.75f, 1.0f, 0.5f, 3000.0f);
+    v.view_projection = view * game_projection_ydown(12000, 0.75f, 1.0f, 0.5f, 3000.0f);
     v.focal = 640.0f;
     FlareQuad q[2];
     check(lamp_flare_quads(lamp, v, 0, 1.0f, q) == 1, "Typ 9: eine Lage (0x6f4150 + 9 * 8: {0x6f40d8, 0})");
