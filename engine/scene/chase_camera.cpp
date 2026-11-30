@@ -3,27 +3,10 @@
 #include <cmath>
 
 #include "physics/ground.h"
+#include "physics/track_collision.h"
 #include "physics/vehicle.h"
 
 namespace nfsu {
-namespace {
-
-constexpr float kPi = 3.14159265f;
-constexpr float kAngle16ToRad = 2 * kPi / 65536.0f;  // 0x6cc980
-
-// Blickkurve 0x705b20 -> Daten 0x705b10: (8 m/s, 0), (13 m/s, 1), außen geklemmt (0x583f20).
-constexpr float kBlendStart = 8.0f;
-constexpr float kBlendFull = 13.0f;
-constexpr float kLevelSeconds = 2.0f;  // (now - cut) * 0.00025 / 2.0 (0x6cca38, 0x6b6e2c)
-constexpr float kSmoothRate = 10.0f;   // 0x48afd0 legt Glätter mit 10.0 an; als Rate 1/s gedeutet (vermutet)
-constexpr float kEyeClearance = 0.5f;  // vermutet
-
-// FOV-Tabelle 0x6fbdf4, s16 je POV, 65536 = 360 Grad: 0, 1, 4 = 0x32dc (71.5 Grad), 2, 3 = 0x4000 (90 Grad).
-constexpr int kFovTable[5] = {0x32dc, 0x32dc, 0x4000, 0x4000, 0x32dc};
-
-bool is_chase(int pov) { return pov == 0 || pov == 1 || pov == 4; }
-
-}  // namespace
 
 ChaseTarget chase_target_of(const Vehicle& vehicle) {
     ChaseTarget t;
@@ -32,104 +15,132 @@ ChaseTarget chase_target_of(const Vehicle& vehicle) {
     t.left = vehicle.left();
     t.up = vehicle.up();
     t.velocity = vehicle.velocity();
+    t.speed = vehicle.speed();
+    int grounded = 0;
+    for (int i = 0; i < 4; ++i) grounded += vehicle.wheel(i).grounded ? 1 : 0;
+    t.wheels_on_ground = grounded;
+    const CarInfo& info = vehicle.info();
+    t.mass = info.mass;
+    t.downforce = info.aero[0] + info.aero[1];
+    for (size_t i = 0; i < 4; ++i) {
+        const CarWheelInfo& w = info.wheels[i];
+        t.wheel_bottoms[i] = {w.position.x, w.position.y, w.position.z - w.radius};
+    }
+    const float half_length = std::fabs(info.dimensions.x) * 0.5f;
+    const float half_width = std::fabs(info.dimensions.y) * 0.5f;
+    t.half_extent = half_length > half_width ? half_length : half_width;
     return t;
 }
 
-ChaseCamera::ChaseCamera(const CarInfo& car) : rows_(car.camera_rows) {}
-
-CameraRow ChaseCamera::row_for(int pov) const {
-    for (const CameraRow& r : rows_)
-        if (r.pov == pov) return r;
-    // Rückfall wie Fernkamera des RX7 (camera.md Abschnitt 4).
-    CameraRow r;
-    r.pov = static_cast<int16_t>(pov);
-    r.distance = -5.8f;
-    r.height = 1.7f;
-    return r;
-}
+ChaseCamera::ChaseCamera(const CarInfo& car) : mover_(car) {}
 
 void ChaseCamera::set_pov(int pov) {
     if (pov < 0 || pov > 4) pov = 0;
-    if (pov != pov_) {
-        pov_ = pov;
-        cut();
-    }
+    mover_.set_pov(pov);
+    for (int i = 0; i < 4; ++i)
+        if (slots_[static_cast<size_t>(i)] == pov) slot_ = i;
 }
 
 void ChaseCamera::cycle_pov() {
-    static const int order[5] = {0, 1, 4, 2, 3};
-    int i = 0;
-    while (i < 5 && order[i] != pov_) ++i;
-    set_pov(order[(i + 1) % 5]);
+    // 0x42e020: Platz der jetzigen Ansicht suchen (der letzte passende gewinnt), eins weiter, über 3 auf 0.
+    int index = -1;
+    for (int i = 0; i < 4; ++i)
+        if (slots_[static_cast<size_t>(i)] == mover_.pov()) index = i;
+    ++index;
+    if (index > 3) index = 0;
+    if (!fourth_slot_ && index == 3) index = 0;
+    int code = slots_[static_cast<size_t>(index)];
+    if (code > 5 || code < 0 || code == 3) code = 0;
+    slot_ = index;
+    mover_.set_pov(code);
 }
 
-void ChaseCamera::cut() {
-    fresh_ = true;
-    since_cut_ = 0;
+void ChaseCamera::set_ground(const GroundSource* ground) {
+    ground_ = ground;
+    collision_ = dynamic_cast<const TrackCollision*>(ground);
 }
 
-void ChaseCamera::update(const ChaseTarget& t, float dt) {
-    const CameraRow row = row_for(pov_);
-    since_cut_ += dt;
-    if (!is_chase(pov_)) {
-        // Haube und Stoßstange: fest am Auto, Neigung aus aux.
-        eye_ = t.position + t.forward * row.distance + t.left * row.lateral + t.up * row.height;
-        const float pitch = -static_cast<float>(row.aux) * kAngle16ToRad;
-        target_ = eye_ + t.forward * (10.0f * std::cos(pitch)) + t.up * (10.0f * std::sin(pitch));
-        look_dir_ = t.forward;
-        fresh_ = false;
-        return;
+void ChaseCamera::notify_vehicle_impact(float impulse) {
+    if (have_last_ && jump_.on_vehicle_impact(impulse, last_, ground_, collision_)) {
+        view_ = jump_.view();
+        look_target_ = view_.target;
+    }
+}
+
+void ChaseCamera::cut() { pending_cut_ = true; }
+
+Mat4 ChaseCamera::projection(float width, float height) const {
+    return game_projection(view_.fov, width, height, view_.near_plane, view_.far_plane);
+}
+
+void ChaseCamera::update(const ChaseTarget& target, float dt) {
+    ChaseTarget car = target;
+    // car+0x80 wie 0x426930: (v - v_vorher) / dt, nur wenn dt > 0.
+    if (!car.has_acceleration) {
+        car.acceleration = (have_velocity_ && dt > 0) ? (car.velocity - last_velocity_) * (1.0f / dt) : Vec3{};
+        car.has_acceleration = true;
+    }
+    last_velocity_ = car.velocity;
+    have_velocity_ = true;
+    if (car.surface < 0) {
+        car.surface = 0;
+        SurfaceHit hit;
+        if (collision_ && collision_->surface_below(car.position, hit)) car.surface = hit.surface;
+    }
+    car.crashed = car.crashed || jump_.crashed();
+    if (pending_cut_) {
+        // Schnitt: Sonderkamera aus, Verfolger neu und ohne Übernahme (springt), Beschleunigung neu.
+        pending_cut_ = false;
+        const int level = jump_.level();
+        jump_ = JumpCamera{};
+        jump_.set_level(level);
+        mover_.restart();
+        car.acceleration = {};
+        have_prev_ = false;
     }
 
-    // 0x48b530: Blick = Mischung aus Fahrzeugachse und Fahrtrichtung, Gewicht der Fahrtrichtung f².
-    Vec3 dir = t.forward;
-    const float speed = std::sqrt(dot(t.velocity, t.velocity));
-    if (speed > 0.01f) {
-        Vec3 vel = t.velocity * (1 / speed);
-        if (dot(vel, t.forward) < 0) vel = vel * -1.0f;  // rückwärts: Richtung gespiegelt (camera_chase.md)
-        float f = (speed - kBlendStart) / (kBlendFull - kBlendStart);
-        f = f < 0 ? 0 : (f > 1 ? 1 : f);
-        dir = vel * (f * f) + t.forward * (1 - f * f);
-    }
-    // Neigung wird nach einem Schnitt über 2 s auf null gezogen: danach blickt die Kamera waagrecht.
-    float level = 1 - since_cut_ / kLevelSeconds;
-    level = level < 0 ? 0 : (level > 1 ? 1 : level);
-    dir.z *= level;
-    dir = normalize(dir);
+    // Stoß (0x575200 im Rennablauf 0x420fd2, Ablauf 0x574eb0).
+    shake_.update(dt);
+    shake_.on_acceleration(car.acceleration, jump_.mode() == JumpCamera::Landing, mover_.pov() == kPovBumper);
 
-    if (fresh_) {
-        look_dir_ = dir;
-        fresh_ = false;
+    const bool jump_was_active = jump_.active();
+    const bool ended = jump_.update(car, dt, ground_, collision_);
+    if (ended || (jump_was_active && !jump_.active())) {
+        // 0x42ddc0 -> 0x42c670: neue Verfolgerkamera, die aus der Sprungansicht übernimmt (ab 20 m springt sie).
+        CameraHandover h;
+        h.eye = view_.eye;
+        h.eye_velocity = eye_velocity_;
+        h.target = view_.target;
+        h.target_velocity = target_velocity_;
+        h.fov = static_cast<float>(view_.fov);
+        mover_.restart(h);
+    }
+
+    if (jump_.active()) {
+        view_ = jump_.view();
+        look_target_ = view_.target;
     } else {
-        const float k = 1 - std::exp(-kSmoothRate * dt);
-        look_dir_ = normalize(look_dir_ + (dir - look_dir_) * k);
+        mover_.update(car, dt, collision_);
+        view_ = mover_.view();
+        // CubicCameraMover::Update 0x48c17c: ApplyCameraShake auf die fertige Ansicht.
+        view_.view = shake_.apply(view_.view, time_scale());
+        // Blickachse der gedrehten Ansicht (Spalte 2 der Ansichtsmatrix) als Blickpunkt.
+        const Vec3 d = view_.target - view_.eye;
+        const float dist = std::sqrt(dot(d, d));
+        const Vec3 axis = {view_.view.m[0][2], view_.view.m[1][2], view_.view.m[2][2]};
+        look_target_ = view_.eye + axis * (dist > 1e-3f ? dist : 1.0f);
     }
 
-    // Auge: Richtung * Entfernung (negativ = hinten) + Höhe, seitlich über die waagrechte Linke.
-    const Vec3 up = {0, 0, 1};
-    const Vec3 side = normalize(cross(up, look_dir_));
-    eye_ = t.position + look_dir_ * row.distance + up * row.height + side * row.lateral;
-    // Ziel (camera_speed.md §1): z = d * tan(a) + h über dem Auto, a aus dem Neigungswort aux.
-    const float a = static_cast<float>(row.aux) * kAngle16ToRad;
-    target_ = t.position + up * (row.distance * std::tan(a) + row.height);
-
-    if (ground_) {
-        GroundHit hit;
-        if (ground_->query({eye_.x, eye_.y, eye_.z + 2.0f}, hit) && !hit.is_wall && eye_.z < hit.height + kEyeClearance)
-            eye_.z = hit.height + kEyeClearance;
+    // Camera::SetCameraMatrix 0x47d070: Geschwindigkeit von Auge und Blickpunkt für Übernahmen.
+    if (have_prev_ && dt > 0) {
+        eye_velocity_ = (view_.eye - prev_eye_) * (1.0f / dt);
+        target_velocity_ = (view_.target - prev_target_) * (1.0f / dt);
     }
-}
-
-Mat4 ChaseCamera::view() const {
-    Vec3 target = target_;
-    const Vec3 d = target - eye_;
-    if (dot(d, d) < 1e-6f) target = eye_ + look_dir_;
-    return Mat4::look_at(eye_, target, {0, 0, 1});
-}
-
-float ChaseCamera::fov_y() const {
-    const float horizontal = static_cast<float>(kFovTable[pov_ < 0 || pov_ > 4 ? 0 : pov_]) * kAngle16ToRad;
-    return 2 * std::atan(std::tan(horizontal * 0.5f) * 0.75f);
+    prev_eye_ = view_.eye;
+    prev_target_ = view_.target;
+    have_prev_ = true;
+    last_ = car;
+    have_last_ = true;
 }
 
 }  // namespace nfsu

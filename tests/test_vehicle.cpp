@@ -367,16 +367,18 @@ NFSU_TEST(chase_camera_follow) {
     }
     const Vec3 d = v.position() - cam.eye();
     const float back = d.x * v.forward().x + d.y * v.forward().y;
-    check(std::fabs(back - 5.8f) < 0.1f, fmt("Kamera 0: %.2f m hinter dem Auto (Zeile -5.8)", back));
+    // Zeile -5.8 plus Nachziehen beim Beschleunigen: -0.15 * Längsbeschleunigung, höchstens 1.5 m (CubicPovData v1..v3).
+    check(back > 5.8f && back < 7.3f, fmt("Kamera 0: %.2f m hinter dem Auto (Zeile -5.8, plus Beschleunigung)", back));
     check(std::fabs(cam.eye().z - v.position().z - 1.7f) < 0.05f, fmt("Kamera 0: %.2f m über dem Auto (Zeile 1.7)", cam.eye().z - v.position().z));
     // Nach 4 s blickt die Kamera waagrecht (Nivellierung nach 2 s).
     const Vec3 look = cam.look_target() - cam.eye();
     check(std::fabs(look.z) < 1e-3f, fmt("Blick waagrecht (dz %.4f)", look.z));
     const float fov_deg = cam.fov_y() * 57.29578f;
-    check(std::fabs(fov_deg - 56.7f) < 0.2f, fmt("vertikales Sichtfeld %.2f Grad (camera_speed.md 56.7)", fov_deg));
+    // BuildProjection 0x40dd00 bei 4:3: senkrecht ftol(0x32dc * 0.75 * 1.21 / 2) * 2 Einheiten = 64.9 Grad.
+    check(std::fabs(fov_deg - 64.89f) < 0.05f, fmt("vertikales Sichtfeld %.2f Grad (0x40dd00: 64.89)", fov_deg));
     cam.set_pov(2);
     cam.update(chase_target_of(v), kDt);
-    check(std::fabs(cam.fov_y() * 57.29578f - 73.74f) < 0.5f, fmt("Haube: 90 Grad waagrecht, vertikal %.1f Grad", cam.fov_y() * 57.29578f));
+    check(std::fabs(cam.fov_y() * 57.29578f - 81.67f) < 0.05f, fmt("Haube: 0x4000, vertikal %.2f Grad (0x40dd00: 81.67)", cam.fov_y() * 57.29578f));
 }
 
 namespace {
