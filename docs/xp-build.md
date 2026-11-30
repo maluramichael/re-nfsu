@@ -171,16 +171,16 @@ Je Bild davor: Eingabe, Simulation mit `dt * time_scale()` (Zeitlupe 0.4 der Son
 
 Weitere Abweichungen der Integration: In die Cubemap-Seiten kommt die Welt ohne Straßenspiegelung und Scheinwerfer und ohne Partikel und Schein (im Original laut 0x409580 Welt, Partikel und Lichtschein). Gespiegelte Autos haben keinen Schatten. Schaltlicht nur ohne Automatik (Spieler +0x23). Der Fenstertitel zeigt nur noch die Strecke, der Stand steht weiter alle 5 s in `nfsu.log`, dazu die mittlere Bildzeit.
 
-Bilder: `C:/Users/Michael/.claude/screenshots/re-nfsu/3253/runde2-integration-*.png` (car, car-skyline, car-golf-8s, track, track-walls, menu, menu-track, default, race-countdown, race-start, race-drive-10, -25, -45, -70, menu-race, race-1102), erzeugt mit `pwsh -File tools/shots.ps1`.
+Bilder: `C:/Users/Michael/.claude/screenshots/re-nfsu/3253/runde2-integration-*.png` (car, car-skyline, car-golf-8s, track, track-walls, menu, menu-track, default, race-countdown, race-start, race-drive-10, -25, -45, -70, menu-race, race-1102, qualm-1102-17s, qualm-1102-19s). Bilder der Paket-Worktrees vor dem Entfernen gesichert unter `runde2-worktree-shots/paket1..6/`, erzeugt mit `pwsh -File tools/shots.ps1`.
 
 ## Prüfung
 
 | Prüfung | Ergebnis (30.11.2026, beast, Stand Runde 2) |
 |---|---|
 | `pwsh -File tools/build.ps1` | baut `nfsu.exe`, `nfsu_test.exe`, `nfsu_validate.exe` unter `/W4 /WX`, nach jedem Merge gebaut (effects und hud zusammen) |
-| `nfsu_test.exe .local/game` | BESTANDEN: 140 Fälle, 962 Prüfungen, 0 Fehler. Darin die KI-Rennen 1001 und 1102 bis ins Ziel und 150 s Kamerafahrt auf 1001 (13 Kamerastöße, keine Sprungkamera) |
+| `nfsu_test.exe .local/game` | BESTANDEN: 140 Fälle, 962 Prüfungen, 0 Fehler. Darin die KI-Rennen 1001 (`race_sim_1001_circuit`) und 1102 (`race_sim_1102_sprint`) bis ins Ziel und 150 s Kamerafahrt auf 1001 (`camera_race_sim_1001`: 13 Kamerastöße, keine Sprungkamera, aber Ruck Auge-Auto bis 1,56 m, siehe offene Punkte) |
 | `pwsh -File tools/validate.ps1` (8 Instanzen, 10 s) | 254 Dateien, 360 Bilder, 2 Fehler (beide bekannt: `STREAML1RX.BUN` TRN_GUARDRAIL_01, Strecke 1099), 49 Warnungen, gleich wie Runde 1. `nfsu_validate` zeichnet Autos noch über gfx/Model ohne car.efx |
-| `pwsh -File tools/shots.ps1` | alle 17 Läufe Exit 0 mit Bild, angesehen: Countdown "2" in der Mitte, Rennen mit `-autodrive` nach 10, 25, 45 und 70 s (Spiegelung der Autos auf nasser Straße, Scheinwerferkegel, Lampen-Flares, Rennanzeige mit Karte), 1102 im Drift mit sichtbarem Wanken und Spiegelung der Stadt in der Heckscheibe |
+| `pwsh -File tools/shots.ps1` | alle 17 Läufe Exit 0 mit Bild, angesehen: Countdown "2" in der Mitte, Rennen mit `-autodrive` nach 10, 25, 45 und 70 s (Spiegelung der Autos auf nasser Straße, Scheinwerferkegel, Lampen-Flares, Rennanzeige mit Karte), 1102 im Drift mit sichtbarem Wanken und Spiegelung der Stadt in der Heckscheibe, 1102 nach 17 und 19 s mit Reifenqualm (Qualmstärke im Log bis 0.55, Schlupf bis 53 m/s) und WRONG WAY. Die helle Fläche der Karte ist kein Zustandsleck: über der Füllfarbe des HUD-Tests (0xff203040) vor `hud->draw` sieht die Anzeige aus wie `runde2-hud-drive1.png` |
 | Bildzeit im Rennen | 25 bis 29 ms auf beast mit VSync (Runde 1: 17 bis 24 ms); die sechs Cubemap-Seiten kosten je einen Stadtdurchlauf |
 | Menü → Rennen → Menü | `nfsu.exe -mode menu -keys accept,accept,accept -autodrive -laps 1`: ECLIPSE 2:29.77, FOCUS 2:32.74, RX7 2:37.46, CIVIC 2:39.68, danach zurück ins Hauptmenü, Exit 0 |
 
@@ -218,6 +218,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Bildzeit: Sektionswahl und Zeichenaufrufe nicht optimiert (Hüllbaum 0x34104 ungenutzt).
 
 **Kamera**
+- Rückschritt durch dynamics: `camera_race_sim_1001` meldet einen Ruck Auge-Auto bis 1,56 m (21 Bilder über 5 cm) bei t = 77 s und 9 bis 10 km/h; ohne Wandprüfung 0,05 m. Im camera-Paket (altes Fahrmodell) waren es höchstens 8 cm. Ursache ist die Wandprüfung 0x4838e0 mit der neuen Bewegung des Autos; der Test gibt den Wert nur aus und prüft ihn nicht. `module-camera.md` nennt noch den alten Wert.
 - Standpunkt und Sichtfeld der Sprungkamera vermutet (Straßenbreiten der Routenknoten nicht geladen), TrackCarCameraMover 0x485c00 fehlt, Rückspiegel 0x485300 fehlt.
 
 **Anzeige, Eingabe, Oberfläche**
