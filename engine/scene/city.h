@@ -43,6 +43,10 @@ struct CityView {
     // DrawShowcaseCarList für Ansicht 0x7405e0). Wird aufgerufen, während das Spiegelziel gebunden ist und
     // D3DTS_VIEW/PROJECTION gesetzt sind; die Weltmatrix spiegelt man mit reflected_placement_matrix.
     std::function<void(IDirect3DDevice9*)> draw_reflected_cars;
+    // Autos der Spieleransicht. RenderFrameMain 0x409580 zeichnet sie nach der Welt und vor den Lampen-Flares;
+    // gesetzt ruft draw sie an dieser Stelle (feste Pipeline aktiv, VIEW/PROJECTION gesetzt). Ohne Rückruf
+    // zeichnet der Aufrufer die Autos nach draw, dann liegen sie über den Flares.
+    std::function<void(IDirect3DDevice9*)> draw_cars;
 };
 
 // Was das letzte draw gezeichnet hat (für Tests und das Protokoll).

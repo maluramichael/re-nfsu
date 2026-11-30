@@ -391,7 +391,9 @@ NFSU_TEST(world_night_shots) {
                 view.options.headlights = 0;
                 view.options.road_reflection = 0;
                 view.options.light_glow = 0;
-            } else {
+            }
+            view.draw_cars = [&](IDirect3DDevice9* dev) { car.draw(dev, textures, car_world); };
+            if (!plain) {
                 view.headlight_car = &car_world;
                 view.draw_reflected_cars = [&](IDirect3DDevice9* dev) {
                     car.draw(dev, textures, reflected_placement_matrix(car_world));
@@ -405,7 +407,6 @@ NFSU_TEST(world_night_shots) {
             }
             setup_fixed_function(d3d);
             city.draw(d3d, textures, view);
-            car.draw(d3d, textures, car_world);
             d3d->EndScene();
             const std::string base = path_join(dir, "nacht_" + std::to_string(spec.track) + "_" + std::to_string(node) +
                                                         (plain ? "_stufe0" : ""));
@@ -420,6 +421,29 @@ NFSU_TEST(world_night_shots) {
                       str(st.groups_by_effect[0]) + "/" + str(st.groups_by_effect[1]) + "/" +
                       str(st.groups_by_effect[2]) + "/" + str(st.groups_by_effect[3]) + "/" +
                       str(st.groups_by_effect[4]) + ", Flares " + str(st.flares) + " + " + str(st.reflected_flares));
+
+            // NFSU_SHOT_BENCH=1: 200 Bilder mit und ohne Freigabe des Spiegelziels je Bild (City::draw Ende).
+            const char* bench = std::getenv("NFSU_SHOT_BENCH");
+            if (bench && *bench == '1') {
+                for (int keep = 1; keep >= (plain ? 1 : 0); --keep) {
+                    city.keep_device_resources(keep != 0);
+                    LARGE_INTEGER fq, t0, t1;
+                    QueryPerformanceFrequency(&fq);
+                    QueryPerformanceCounter(&t0);
+                    for (int k = 0; k < 200; ++k) {
+                        window.pump_messages();
+                        if (!device.begin_frame(City::clear_color())) break;
+                        setup_fixed_function(d3d);
+                        city.draw(d3d, textures, view);
+                        device.end_frame();
+                    }
+                    QueryPerformanceCounter(&t1);
+                    const double ms = double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) / 200.0;
+                    std::printf("     Bildzeit %s: %.3f ms (%s)\n", base.c_str(), ms,
+                                keep ? "Spiegelziel behalten" : "Spiegelziel je Bild neu");
+                }
+                city.keep_device_resources(true);
+            }
         }
     }
 }
