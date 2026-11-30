@@ -1,0 +1,230 @@
+# Paket race: Rennablauf, Streckendaten, KI-Fahrer
+
+Karte #3253, XP-Engine. Stand 30.11.2026.
+
+Das Paket liest alles, was ein Rennen braucht (Route, Zonen, Startmarker aus `TRACKB<id>.lzc`, die Streckenliste aus `Global/GLOBALB.BUN`, die Karriere-Events aus `FrontEnd/FrontB.lzc`), und baut daraus den Rennablauf von Speed.exe nach: Startaufstellung, Countdown, Grenzen (Start, Zwischenzeiten, Ziel), Rundenzählung, Platzierung, Falschfahrt, Rücksetzzonen und Zurücksetzen auf die Route. Dazu kommt ein einfacher KI-Fahrer, der der Route folgt. Das Paket kennt kein Fahrzeugmodell und kein D3D: Autos werden über `VehicleState` (Position, Richtung, Geschwindigkeit) gemeldet, die KI gibt `DriveControls` zurück.
+
+Markierung wie in den Caliko06-Notizen: **V** = im Code von Speed.exe gelesen (Adresse) oder in den Dateien nachgemessen, **I** = abgeleitet, **U** = offen. Gelesen wurden das Dekompilat von Caliko06 (`census/ghidra/decomp_*.c`, Klon `../_extern/nfsu-browser`, Commit 78f6fc3) und zur Prüfung das Speicherabbild `xp-gamefixes/.local/nfsu/dump/1/image.bin` (Konstanten, Zeichenketten, Disassembly mit capstone 5.0.1).
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `engine/assets/track_data.h/.cpp` | `TrackData` (Route, Knoten, Zonen, Marker), `TrackInfo` (Streckenliste), `CareerEvent` (Karriere). Nur Leser, keine Logik. |
+| `engine/game/route.h/.cpp` | `Route`: Projektion auf die Route (Strecke, Anteil, Richtung, Querabstand), Punkt bei Strecke, Rundkurs-Wicklung, Rückwärts. `RouteCursor` wie `TrackPath::UpdateCursor`. |
+| `engine/game/vehicle_state.h` | Schnittstelle zum Fahrzeug: `VehicleState`, `DriveControls`. |
+| `engine/game/race.h/.cpp` | `Race`: Zustandsmaschine Grid, Countdown, Running, Finished, Ereignisse. |
+| `engine/game/ai_driver.h/.cpp` | `AiDriver` (Linie folgen, Kurvengeschwindigkeit, Festfahren lösen, Rücksetzzonen meiden) und `KinematicCar` (Einspurmodell als Test- und Platzhalterauto). |
+| `tests/test_race.cpp` | 16 Testfälle gegen die echten Dateien, siehe unten. |
+
+## API in Kürze
+
+```cpp
+// Daten
+std::vector<TrackInfo> load_track_infos(const ChunkFile& globalb);      // 31 Zeilen
+const TrackInfo* find_track(const std::vector<TrackInfo>&, int id);
+TrackData load_track_data(const ChunkFile& trackb);                      // wirft bei fehlender Route
+std::vector<CareerEvent> load_career_events(const ChunkFile& frontb);    // 116 Events
+
+// Route
+Route route(track, /*reverse*/ false);
+RouteSample s = route.project(pos);      // s.distance, s.fraction, s.tangent, s.lateral, s.off_route
+RouteSample p = route.at(distance, lateral);        // Polylinie, wie 0x443c90
+RouteSample q = route.smooth_at(distance, lateral); // Catmull-Rom, für die KI-Linie
+
+// Rennen
+Race race(track, RaceConfig::for_track(info, laps, reverse), ground /* GroundSource* oder nullptr */);
+std::vector<StartPose> grid = race.grid(n);
+int i = race.add_racer("Spieler", true);
+race.start();
+race.update(dt, states);                 // states[i] je Teilnehmer, jedes Bild
+for (const RaceEvent& e : race.take_events()) ...   // Countdown, Go, Checkpoint, LapCompleted, Finished,
+                                                    // WrongWayOn/Off, Reset (mit Pose)
+race.racer(i).display_lap(race.lap_target());       // "Runde x / n"
+race.standings();                                   // Indizes nach Platz
+race.request_reset(i, state);                       // Taste oder KI festgefahren
+
+// KI
+AiDriver ai(race.route(), settings, &track);        // track optional: weicht Rücksetzzonen aus
+DriveControls c = ai.update(state, dt, race.state() == RaceState::Running);
+```
+
+`DriveControls::steer` ist über den Kurswinkel festgelegt: positiv vergrößert `atan2(y, x)` (gegen den Uhrzeigersinn von +z gesehen). Links und rechts sind absichtlich nicht benannt, weil die Händigkeit der Darstellung in dieser Engine noch nicht geprüft ist (`Mat4::look_at` ist linkshändig, die Welt z-oben). Test `race_ai_steer_sign` belegt die Richtung mit `KinematicCar`.
+
+## Belegte Formatfakten
+
+### Route 0x80034147 (TRACKB)
+
+Container mit drei Kindern 0x34148, 0x34149, 0x3414a in dieser Reihenfolge (V `TrackPath__Parse` 0x4434d0, Disassembly: Größen werden durch 40, 20 und 180 geteilt).
+
+| Feld | Bedeutung | Beleg |
+|---|---|---|
+| 0x34148 +1 u8 | Rundkurs | V 0x443920, 0x443d60; F: 1001..1008 = 1, 1102..1109 = 0, passt bei allen 16 Rennstrecken zu TrackInfo +0x69 (Test `race_all_tracks_load`) |
+| +2 / +4 s16 | erster Knoten, Ende exklusiv | V 0x443630 |
+| +6 s16 | Splinepunkte | V 0x4432a0 |
+| +8 / +0x10 f32 | Strecke = t * (+0x10) + (+8) | V 0x443a10; F: in allen Dateien 0 und 1 |
+| +0xc f32 | Länge in Metern | V 0x4432a0; F: 2910,5 (1006) bis 8236,1 m (1107) |
+| 0x34149 +0/+4 f32 | x, y | V 0x443630 |
+| +8 u8 | Index der Route | V 0x443920 |
+| **+0xa/+0xc/+0xe s16** | weitere Nachbarknoten, -1 = keiner | **V 0x443a10** (Schleife über Versatz 10, 12, 14). Neu gegenüber track.md, dort "+9..+0x13 U" |
+| **+0x10 f32** | Strecke ab Routenanfang in Metern | **V 0x4437e0** (liest Knoten +0x10 als Strecke und vergleicht mit einer Streckenangabe); F: steigt in allen 31 Dateien streng monoton. Neu gegenüber track.md |
+| Abschlussknoten | Bei Rundkursen liegt nach `end` ein Knoten, der den ersten wiederholt und Strecke 0 trägt | F: TRACKB1001 Knoten 99 = Knoten 0 |
+
+Das Streckenmaß der Knoten ist die Splinelänge, nicht die Polylinie (1001: 4410,57 m gegen 4398,3 m Sehnensumme). `Route` interpoliert linear zwischen den Knoten, übernimmt aber deren Strecke, damit Prozentwerte und Zonenstrecken zum Original passen.
+
+Manager der Route: Der Lader 0x4441f0 übergibt `push 0x7372a0` an 0x4434d0, und 0x443450 schreibt +8 Anzahl Routen, +0xc Routen, +0x10 Anzahl Knoten, +0x14 Knoten, +0x18 Anzahl Zonen, +0x1c Zonen, ab +0x20 erste Zeile je Typ (V Disassembly). Die Basis ist also 0x7372a0, nicht 0x7372b0 wie in track.md; die Feldversätze dort stimmen. Zone_Find wird ebenfalls mit `ecx = 0x7372a0` gerufen (0x430e50).
+
+### Zonen 0x3414a (0xb4 Byte)
+
+| Feld | Bedeutung | Beleg |
+|---|---|---|
+| +0 s32 | Typ, Zeilen nach Typ sortiert | V 0x443450 (erste Zeile je Typ 0..10) |
+| +4/+8 | Ziel x, y (Typ 3) | V 0x427ed0 |
+| +0xc/+0x10 | Richtung | V 0x430e00 (Typ 1), 0x427ed0 (Typ 3) |
+| +0x14 f32 | z-Grenze: 0 = immer, sonst nur, wenn das Auto tiefer ist | V 0x427ed0 (Disassembly 0x427ed9..0x427ef4) |
+| +0x18 s8 | Auswahl: -1 = immer, sonst Vergleich mit `[0x78a2ec]` | V 0x443710 und 0x430e38. I: Fahrtrichtung, weil TRACKB1001 Zone 21/22 als Paar mit Auswahl 1/0 und Gegenrichtung vorliegt |
+| +0x1c..+0x24 f32 | Strecken auf der Route (Mitte, Anfang, Ende) | I: passen in 1001 und 1102 genau zu den Knotenstrecken, an denen die Route vorbeiführt; 0x4435e0 spiegelt sie rückwärts |
+| +0x28..+0x34 | Hüllrechteck | V 0x4436d0 |
+| +0x38 / +0x3c | Eckenzahl, bis zu 8 xy-Paare | V 0x443752 |
+
+Typen (V wenn nicht anders vermerkt): 0 keine Falschfahrt (0x430e9e), 1 Richtung ersetzt die Route (0x430ea4), 2 Zurücksetzen auf die Route (0x427f53 setzt car+0x87c, `Car__ServiceResetRequest` 0x4264d0 ruft dann `Player__ResetToRoute` 0x4314a0), 3 Zurücksetzen auf Ziel und Richtung (0x427efc), 10 Streaming (track.md). Typen 4, 5, 8, 9 werden hier nicht ausgewertet (U). Sowohl der Spieler (0x430e00, aus 0x430730) als auch KI-Rennfahrer (0x44b630: Typ 2, dann 3) prüfen die Rücksetzzonen.
+
+### Marker 0x34146 (0x30 Byte, ab 16-Byte-Grenze)
+
+Zeilen beginnen an `(Kopf + 0x17) & ~0xf` (V 0x441ed0). +8 Namenshash, +0xc Ordnungszahl (Ganzzahl), +0x10 xyz, +0x20 u16 Winkel (race_setup.md, V 0x422580). Die Namen stehen in Speed.exe als Zeichenketten (V Abbild, Ladebefehle in 0x434810 und 0x422580):
+
+| Name | Hash | Adresse der Zeichenkette | TRACKB1001 |
+|---|---|---|---|
+| ForwardStartingPosition | 0x8e55c895 | 0x6cae20 | 8 Plätze, 17,1 Grad |
+| BackwardStartingPosition | 0x8f90f7bf | 0x6cae04 | 8 Plätze, 197,1 Grad |
+| ForwardStartLine | 0x6a56b90a | 0x6ca560 | 1 |
+| BackwardStartLine | 0xeec70374 | 0x6ca4fc | 1 |
+| SplitTimeBoundary1 / 2 / 3 | 0xe5fae1cf / d0 / d1 | 0x6ca54c / 538 / 524 | 1 / 1 / 0 |
+| ForwardFinishLine / BackwardFinishLine | 0xc96cd7fd / 0xdbe66fa7 | 0x6ca510 / 0x6ca4e8 | nur Sprints |
+| MARKER_DIRECTION_AID | 0x67dc1f2e | in 0x431020 | 0 |
+
+Alle 20 Marker von 1001 haben einen dieser Namen (Test `race_markers_1001`). Winkel: `atan2(y, x) = Winkel * 2pi / 65536`; die Startplätze von 1001 zeigen damit in beiden Richtungen höchstens 2,2 Grad neben die Routenrichtung, und auf allen 16 Rennstrecken führt die Fahrt ab Startplatz 1 in beiden Richtungen ins Ziel (`race_all_tracks_drive`).
+
+### Streckenliste 0x34201 (GLOBALB, 0xfc Byte, 31 Zeilen)
+
+| Feld | Bedeutung | Beleg |
+|---|---|---|
+| +0x00 char[0x20] | Name, "CT1 - Market St." | I (F) |
+| +0x20 char[0x20] | "Location1\Track_1001" | I (F) |
+| +0x40 char[8] | Region "L1RA" (STREAML1RA.BUN) | I (F, 0x4496a0 baut TRACKS\STREAM%s.BUN) |
+| +0x48 char[0x20] | "Location1\RegionA" | I (F) |
+| +0x69 u8 | offene Route (Sprint, Drag) | V 0x4b4ac5 schreibt `[0x78a318]`, 0x434810 wählt damit das Ziel |
+| +0x6c s16 | Strecken-id | V 0x441fe0 |
+| +0x74 u32 | 0x71 Rundkurs, 0x24 Sprint, 0x02 Drag, 0x08 Drift | U, roh übernommen |
+| +0xa8 s16[8] | KI-Startsektion je Richtung und Fahrzeugklasse | V 0x435d30 (race_setup.md) |
+| +0xc0 s8[8] | Verkehrsmenge | V traffic.md |
+| +0xdc char[0x20] | Anzeigename | I (F) |
+
+### Karriere 0x34a02 (FrontB, 0x14c Byte)
+
+Feldtabelle aus Caliko06 `tools/re/events.py` und race_setup.md (V 0x5a2350, 0x4b5df0): +0 id, +8 Modus, +0x78 acht Etappen (u16 Strecke, u8 Runden, u8 Richtung), +0x98 Anzahl, +0xd4 drei Gegner zu 0x1c Byte, +0x128 Anzahl Gegner. Test: 116 Events, 142 Etappen, jede Strecken-id steht in der Streckenliste.
+
+## Rennablauf (nachgebaut)
+
+| Schritt | Verhalten | Beleg |
+|---|---|---|
+| Rundenziel | `laps`, offene Strecken immer 1 | V 0x434270 |
+| Grenzen vorwärts | Start (Marker oder 5 %), Split 1 (+33), Split 2 (+66), Split 3 nur mit Marker, Ziel: offen Marker oder Start + 95, Rundkurs = Start | V 0x434810, Konstanten 0x6ccd84 = 33, 0x6ccd80 = 66, 0x6ccd7c = 95 |
+| Grenzen rückwärts | BackwardStartLine (mit Zielauswahl `[0x78a340]`), Split 3, Split 2 (+33), Split 1 (+66), BackwardFinishLine | V 0x434902..0x4349aa |
+| Grenze aus Marker | Marker auf die Route projiziert, Prozent; Werte über 100 werden um 100 verringert | V 0x434640 |
+| Überfahrt | beide Abstände zur Grenze auf Rundkursen nach ±50 gewickelt; verworfen, wenn der neue Abstand über 25 liegt; vorwärts: vorher < 0, jetzt >= 0 | V 0x433650, 0x6ccabc = -50, 0x6cc93c = 50, 0x6ccb18 = 25 |
+| Runden | Ziel vorwärts: Runde +1, bei neuem Höchstwert neue Runde; Ziel rückwärts: Runde -1, Höchstwert bleibt; Checkpoint = Grenze + Runde * 5 | V 0x4338c0 (Disassembly 0x433958..0x433999) |
+| Startwerte | Runde -1, Höchstwert 0; bei GO Checkpoint-Höchstwert 0, offene Strecken Runde 0 | V 0x4333c0, 0x434b50 |
+| Folge | Rundkurs mit n Runden braucht n + 1 Überfahrten der Linie (Startplätze stehen dahinter); Sprint endet an der ersten Zielüberfahrt | Test `race_laps_closed_1001`, `race_sprint_synthetic` |
+| Fortschritt | Runde + Anteil seit der Ziellinie (in [0, 1)) | V 0x434a10, 0x4338c0 Ende |
+| Platzierung | beide im Ziel: nach Zielplatz, sonst nach Fortschritt | V 0x434ed0 |
+| Countdown | 3, 2, 1 je 0,9 s (1,0 s bei `[0x78a368]`), dann GO | V 0x434d10, 0x6b79e0 = 0.9, 0x6cc7ac = 3 |
+| Startaufstellung | Marker mit Ordnungszahl 0..n-1; fehlt einer: Reihen bei 100 + 17 * (k / 2) m, seitlich +3 / -3 entlang (ty, -tx); Bodenabfrage ersetzt z | V 0x422580, 0x443c90, 0x6b7c34/2c/30 |
+| Falschfahrt | Zonen 0..3 zuerst; Kurs mehr als 110 Grad neben der Routenrichtung (10 Grad Zuschlag, solange schon falsch); über 10 mph muss auch die Bewegungsrichtung abweichen, darunter bleibt der Zustand | V 0x430e00, 0x6b7b08 = 110, 0x6b7b10 = 10, 0x6cc9f0 = 2.237, 0x6b7b14 = 10; Zustand des letzten Bildes kommt aus player+0x4ac (V 0x430737) |
+| Zurücksetzen | nächster Routenknoten, unter dem der Boden ab z = 99999 getroffen wird, Richtung = Route am Auto | V 0x4314a0 (Zweig ohne Straßennetz), 0x47c34f8d |
+
+## Abweichungen vom Original
+
+- Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom, I).
+- `RouteCursor` sucht wie 0x443a10 nur in der Nachbarschaft, fällt aber zusätzlich auf die globale Suche zurück, wenn der Treffer am Fensterrand liegt (das Spiel geht je Bild höchstens einen Knoten weiter).
+- `reset_pose` überspringt Knoten in Rücksetzzonen (sonst folgt im Modell ohne Kollision sofort der nächste Reset).
+- Nach einem Reset ist der Teilnehmer 2 s gegen weitere Zonen-Resets gesperrt (I aus 0x6b7b5c = 2.0, das 0x4314a0 in car+0x888 schreibt).
+- Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
+- KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
+- Drag, Drift, Knockout, Zeitrennen und Aufholhilfe sind nicht nachgebaut.
+
+## Tests (`tests/test_race.cpp`, alle bestanden)
+
+`race_track_infos` (31 Strecken, +0x69), `race_all_tracks_load` (alle 31 TRACKB, Routen, Knotenstrecke, Zonen, Startaufstellung), `race_markers_1001` (Namen, Winkel, Startplätze hinter der Linie, Grenzen 0,25 / 35,90 / 66,43 %), `race_route_wrap_1001` (Länge 4410,57 m, stetig über Knoten 0, rückwärts), `race_laps_closed_1001` (Countdown, 2 Runden = 3 Überfahrten, Rundenzeit, Checkpoints 1 2 5 6 7 10), `race_backward_crossing_1001`, `race_jump_not_counted_1001` (25-%-Fenster), `race_sprint_synthetic` (Standardgrenzen 5 / 38 / 71 / 100, Rückfall-Aufstellung), `race_wrong_way_1001`, `race_ranking_1001`, `race_reset_pose_1001`, `race_ai_steer_sign`, `race_ai_lap_1001` (zwei KI-Autos, eine Runde), `race_all_tracks_drive` (16 Strecken, beide Richtungen, Fahrt auf der Route bis ins Ziel), `race_ai_all_tracks` (KI auf 16 Strecken, 79 bis 198 s je Rennen), `race_career_events`.
+
+## Offene Punkte
+
+- **Rücksetzzonen auf der Route.** Auf mehreren Strecken schneidet die Route Ecken von Typ-2-Zonen (bis 2 m neben der Sehne), auf TRACKB1102 liegt Knoten 12 und auf TRACKB1107 Knoten 54 mitten in einer. Der Code (0x430e00, 0x44b630, 0x427ed0) setzt jedes Auto zurück, das hineinfährt. Vermutung (I): Die Zonen liegen im Spiel hinter Absperrungen der Kollision, und Spieler wie KI (Straßennetz) fahren nicht über die Routenknoten. Prüfen, sobald die Kollision da ist. Bis dahin `RaceConfig::zone_resets = false` setzen oder die KI mit `&track` bauen (weicht bis 20 m aus; auf 1107 bleibt ein Reset).
+- Bedeutung von `[0x78a2ec]` (Auswahl der Zonen) ist nur aus den Daten erschlossen.
+- Zonentypen 4, 5, 8, 9; TrackInfo +0x68, +0x6a, +0x74, +0x7c..+0x98.
+- Zeitmessung des Spiels (Ticks zu 0,25 ms, 0x6cca38) ist durch Sekunden ersetzt; Zwischenzeit-Vergleich mit Bestzeiten fehlt.
+- Bodenhöhe: Ohne `GroundSource` behalten Startplätze die Markerhöhe und Rücksetzungen die Autohöhe. Die Route selbst ist eben (z = 0), daher kennt die KI keine Höhe.
+
+## Integration in app/main.cpp
+
+Benötigt nichts aus anderen Paketen außer optional einem `GroundSource` (Kollision) und später dem Fahrzeug. Die Chunk-IDs dieses Pakets stehen lokal in `track_data.cpp`; wer mag, verschiebt sie nach `chunk_ids.h`. `assets/track.h` (`load_track_path`) bleibt unberührt und kann nach der Integration entfallen, `TrackData::nodes` enthält dieselben Punkte.
+
+```cpp
+#include "assets/track_data.h"
+#include "game/ai_driver.h"
+#include "game/race.h"
+
+// Einmal beim Laden der Strecke (opt.track = "1001"):
+const std::vector<TrackInfo> tracks = load_track_infos(ChunkFile::load(path_join(opt.data_dir, "Global\\GLOBALB.BUN")));
+const TrackInfo* info = find_track(tracks, std::atoi(opt.track.c_str()));
+if (!info) throw std::runtime_error("Strecke " + opt.track + " fehlt in der Streckenliste");
+const TrackData track = load_track_data(ChunkFile::load(path_join(opt.data_dir, info->trackb_path())));
+
+RaceConfig config = RaceConfig::for_track(*info, /*laps*/ 2, /*reverse*/ false);
+config.zone_resets = false;  // bis die Kollision Autos an Absperrungen aufhält
+const GroundSource* ground = nullptr;  // später: Kollisionspaket
+Race race(track, config, ground);
+
+const int opponents = 3;
+const std::vector<StartPose> grid = race.grid(1 + opponents);
+const int player = race.add_racer("Spieler", true);
+// Spielerauto auf grid[0] stellen (Fahrzeugpaket), Kurs = grid[0].heading.
+std::vector<KinematicCar> ai_cars;  // Platzhalter, bis das Fahrzeugpaket Autos liefert
+std::vector<AiDriver> ai;
+for (int k = 1; k <= opponents; ++k) {
+    race.add_racer("KI " + std::to_string(k), false);
+    ai_cars.emplace_back(grid[k].position, grid[k].heading);
+    AiSettings s;
+    s.lane_offset = (k % 2 ? 1.5f : -1.5f);
+    ai.emplace_back(race.route(), s, &track);
+}
+race.start();
+
+// Jedes Bild:
+std::vector<VehicleState> states;
+states.push_back(player_state);  // aus dem Fahrzeugpaket: Position, Blickrichtung, Geschwindigkeit
+for (const KinematicCar& c : ai_cars) states.push_back(c.state());
+race.update(dt, states);
+for (const RaceEvent& e : race.take_events()) {
+    switch (e.type) {
+    case RaceEventType::Countdown: log_line("Countdown %d", e.value); break;  // später HUD
+    case RaceEventType::Go: break;  // Eingabe freigeben
+    case RaceEventType::LapCompleted: log_line("%d: Runde %d in %.2f s", e.racer, e.value, e.time); break;
+    case RaceEventType::Finished: log_line("%d: Platz %d nach %.2f s", e.racer, e.value, e.time); break;
+    case RaceEventType::Reset:
+        if (e.racer == player) { /* Spielerauto auf e.pose setzen, Geschwindigkeit 0 */ }
+        else { ai_cars[e.racer - 1].place(e.pose.position, e.pose.heading); ai[e.racer - 1].notify_reset(); }
+        break;
+    default: break;
+    }
+}
+const bool running = race.state() == RaceState::Running;
+for (size_t k = 0; k < ai.size(); ++k) {
+    const DriveControls c = ai[k].update(states[k + 1], dt, running);
+    ai_cars[k].step(c, dt);  // später: Fahrzeugpaket bekommt c
+    if (ai[k].wants_reset()) race.request_reset(int(k) + 1, states[k + 1]);
+}
+// HUD: race.racer(player).display_lap(race.lap_target()), .position, .wrong_way, race.race_time()
+```
+
+Hinweise: `Race` ist nicht kopierbar (die KI hält `race.route()`), also als lokale Variable oder per `std::unique_ptr` halten. `KinematicCar` hat keine Höhe; z der Startplätze bleibt erhalten. Der Spieler kann bis zum `Go`-Ereignis gesperrt werden (`race.state() != RaceState::Running`).

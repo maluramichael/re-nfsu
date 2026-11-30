@@ -97,6 +97,9 @@ class Race {
 public:
     // ground darf nullptr sein; dann behalten Startplätze die Markerhöhe und Rücksetzungen die Autohöhe.
     Race(const TrackData& track, const RaceConfig& config, const GroundSource* ground = nullptr);
+    // Nicht kopier- oder verschiebbar: AiDriver halten eine Referenz auf route().
+    Race(const Race&) = delete;
+    Race& operator=(const Race&) = delete;
 
     const Route& route() const { return route_; }
     const RaceConfig& config() const { return config_; }
