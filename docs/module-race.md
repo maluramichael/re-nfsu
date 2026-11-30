@@ -15,7 +15,7 @@ Markierung wie in den Caliko06-Notizen: **V** = im Code von Speed.exe gelesen (A
 | `engine/game/vehicle_state.h` | Schnittstelle zum Fahrzeug: `VehicleState`, `DriveControls`. |
 | `engine/game/race.h/.cpp` | `Race`: Zustandsmaschine Grid, Countdown, Running, Finished, Ereignisse. |
 | `engine/game/ai_driver.h/.cpp` | `AiDriver` (Linie folgen, Kurvengeschwindigkeit, Festfahren lösen, Rücksetzzonen meiden) und `KinematicCar` (Einspurmodell als Test- und Platzhalterauto). |
-| `tests/test_race.cpp` | 16 Testfälle gegen die echten Dateien, siehe unten. |
+| `tests/test_race.cpp` | 17 Testfälle gegen die echten Dateien, siehe unten. |
 
 ## API in Kürze
 
@@ -87,7 +87,7 @@ Manager der Route: Der Lader 0x4441f0 übergibt `push 0x7372a0` an 0x4434d0, und
 | +0x28..+0x34 | Hüllrechteck | V 0x4436d0 |
 | +0x38 / +0x3c | Eckenzahl, bis zu 8 xy-Paare | V 0x443752 |
 
-Typen (V wenn nicht anders vermerkt): 0 keine Falschfahrt (0x430e9e), 1 Richtung ersetzt die Route (0x430ea4), 2 Zurücksetzen auf die Route (0x427f53 setzt car+0x87c, `Car__ServiceResetRequest` 0x4264d0 ruft dann `Player__ResetToRoute` 0x4314a0), 3 Zurücksetzen auf Ziel und Richtung (0x427efc), 10 Streaming (track.md). Typen 4, 5, 8, 9 werden hier nicht ausgewertet (U). Sowohl der Spieler (0x430e00, aus 0x430730) als auch KI-Rennfahrer (0x44b630: Typ 2, dann 3) prüfen die Rücksetzzonen.
+Typen (V wenn nicht anders vermerkt): 0 keine Falschfahrt (0x430e9e), 1 Richtung ersetzt die Route (0x430ea4), 2 Zurücksetzen auf die Route (0x427f53 setzt car+0x87c, `Car__ServiceResetRequest` 0x4264d0 ruft dann `Player__ResetToRoute` 0x4314a0), 3 Zurücksetzen auf Ziel und Richtung (0x427efc), 10 Streaming (track.md). Typen 4, 5, 8, 9 werden hier nicht ausgewertet (U). Sowohl der Spieler (0x430e00, aus 0x430730) als auch KI-Rennfahrer prüfen die Rücksetzzonen (V 0x44b631 Typ 2, 0x44b64b Typ 3; die Auswahl kommt bei der KI aus dem virtuellen Aufruf +0x40 des Fahrers, Bedeutung U).
 
 ### Marker 0x34146 (0x30 Byte, ab 16-Byte-Grenze)
 
@@ -100,10 +100,9 @@ Zeilen beginnen an `(Kopf + 0x17) & ~0xf` (V 0x441ed0). +8 Namenshash, +0xc Ordn
 | ForwardStartLine | 0x6a56b90a | 0x6ca560 | 1 |
 | BackwardStartLine | 0xeec70374 | 0x6ca4fc | 1 |
 | SplitTimeBoundary1 / 2 / 3 | 0xe5fae1cf / d0 / d1 | 0x6ca54c / 538 / 524 | 1 / 1 / 0 |
-| ForwardFinishLine / BackwardFinishLine | 0xc96cd7fd / 0xdbe66fa7 | 0x6ca510 / 0x6ca4e8 | nur Sprints |
-| MARKER_DIRECTION_AID | 0x67dc1f2e | in 0x431020 | 0 |
+| ForwardFinishLine / BackwardFinishLine | 0xc96cd7fd / 0xdbe66fa7 | 0x6ca510 / 0x6ca4e8 | 0 (Sprints haben sie: 1102 Ziel bei 86,3 %, nicht beim Rückfallwert 97,5 %) |
 
-Alle 20 Marker von 1001 haben einen dieser Namen (Test `race_markers_1001`). Winkel: `atan2(y, x) = Winkel * 2pi / 65536`; die Startplätze von 1001 zeigen damit in beiden Richtungen höchstens 2,2 Grad neben die Routenrichtung, und auf allen 16 Rennstrecken führt die Fahrt ab Startplatz 1 in beiden Richtungen ins Ziel (`race_all_tracks_drive`).
+Alle 20 Marker von 1001 haben einen dieser Namen (Test `race_markers_1001`). `MARKER_DIRECTION_AID` (0x431020) ist kein Positionsmarker, sondern der Name eines Solids (I: Richtungspfeil; Liste 0x743c70, `Solid_FindInAllLists`). Winkel: `atan2(y, x) = Winkel * 2pi / 65536`; die Startplätze von 1001 zeigen damit in beiden Richtungen höchstens 2,2 Grad neben die Routenrichtung, und auf allen 16 Rennstrecken führt die Fahrt ab Startplatz 1 in beiden Richtungen ins Ziel (`race_all_tracks_drive`).
 
 ### Streckenliste 0x34201 (GLOBALB, 0xfc Byte, 31 Zeilen)
 
@@ -148,19 +147,20 @@ Feldtabelle aus Caliko06 `tools/re/events.py` und race_setup.md (V 0x5a2350, 0x4
 - Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom, I).
 - `RouteCursor` sucht wie 0x443a10 nur in der Nachbarschaft, fällt aber zusätzlich auf die globale Suche zurück, wenn der Treffer am Fensterrand liegt (das Spiel geht je Bild höchstens einen Knoten weiter).
 - `reset_pose` überspringt Knoten in Rücksetzzonen (sonst folgt im Modell ohne Kollision sofort der nächste Reset).
-- Nach einem Reset ist der Teilnehmer 2 s gegen weitere Zonen-Resets gesperrt (I aus 0x6b7b5c = 2.0, das 0x4314a0 in car+0x888 schreibt).
+- Nach einem Reset ist der Teilnehmer 2 s gegen weitere Resets gesperrt, aus Zonen wie über `request_reset` (I aus 0x6b7b5c = 2.0, das 0x4314a0 in car+0x888 schreibt). `request_reset` meldet dann `false`.
+- `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
 - KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
 - Drag, Drift, Knockout, Zeitrennen und Aufholhilfe sind nicht nachgebaut.
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 
-`race_track_infos` (31 Strecken, +0x69), `race_all_tracks_load` (alle 31 TRACKB, Routen, Knotenstrecke, Zonen, Startaufstellung), `race_markers_1001` (Namen, Winkel, Startplätze hinter der Linie, Grenzen 0,25 / 35,90 / 66,43 %), `race_route_wrap_1001` (Länge 4410,57 m, stetig über Knoten 0, rückwärts), `race_laps_closed_1001` (Countdown, 2 Runden = 3 Überfahrten, Rundenzeit, Checkpoints 1 2 5 6 7 10), `race_backward_crossing_1001`, `race_jump_not_counted_1001` (25-%-Fenster), `race_sprint_synthetic` (Standardgrenzen 5 / 38 / 71 / 100, Rückfall-Aufstellung), `race_wrong_way_1001`, `race_ranking_1001`, `race_reset_pose_1001`, `race_ai_steer_sign`, `race_ai_lap_1001` (zwei KI-Autos, eine Runde), `race_all_tracks_drive` (16 Strecken, beide Richtungen, Fahrt auf der Route bis ins Ziel), `race_ai_all_tracks` (KI auf 16 Strecken, 79 bis 198 s je Rennen), `race_career_events`.
+`race_track_infos` (31 Strecken, +0x69), `race_all_tracks_load` (alle 31 TRACKB, Routen, Knotenstrecke, Zonen, Startaufstellung), `race_markers_1001` (Namen, Winkel, Startplätze hinter der Linie, Grenzen 0,25 / 35,90 / 66,43 %), `race_route_wrap_1001` (Länge 4410,57 m, stetig über Knoten 0, rückwärts), `race_laps_closed_1001` (Countdown, 2 Runden = 3 Überfahrten, Rundenzeit, Checkpoints 1 2 5 6 7 10), `race_backward_crossing_1001`, `race_jump_not_counted_1001` (25-%-Fenster), `race_sprint_synthetic` (Standardgrenzen 5 / 38 / 71 / 100, Rückfall-Aufstellung), `race_wrong_way_1001`, `race_ranking_1001`, `race_reset_pose_1001`, `race_ai_lost_reset_1001` (Meldung nach 1 s, Sperre, Ruhe nach dem Umsetzen), `race_ai_steer_sign`, `race_ai_lap_1001` (zwei KI-Autos, eine Runde), `race_all_tracks_drive` (16 Strecken, beide Richtungen, Fahrt auf der Route bis ins Ziel), `race_ai_all_tracks` (KI auf 16 Strecken mit Spur +1,5 oder -1,5 und `wants_reset` wie in der Integrationsnotiz verdrahtet, 80 bis 198 s je Rennen; je ein Zonen-Reset auf 1006 und 1107), `race_career_events`.
 
 ## Offene Punkte
 
-- **Rücksetzzonen auf der Route.** Auf mehreren Strecken schneidet die Route Ecken von Typ-2-Zonen (bis 2 m neben der Sehne), auf TRACKB1102 liegt Knoten 12 und auf TRACKB1107 Knoten 54 mitten in einer. Der Code (0x430e00, 0x44b630, 0x427ed0) setzt jedes Auto zurück, das hineinfährt. Vermutung (I): Die Zonen liegen im Spiel hinter Absperrungen der Kollision, und Spieler wie KI (Straßennetz) fahren nicht über die Routenknoten. Prüfen, sobald die Kollision da ist. Bis dahin `RaceConfig::zone_resets = false` setzen oder die KI mit `&track` bauen (weicht bis 20 m aus; auf 1107 bleibt ein Reset).
-- Bedeutung von `[0x78a2ec]` (Auswahl der Zonen) ist nur aus den Daten erschlossen.
+- **Rücksetzzonen auf der Route.** Auf mehreren Strecken schneidet die Route Ecken von Typ-2-Zonen (bis 2 m neben der Sehne), auf TRACKB1102 liegt Knoten 12 und auf TRACKB1107 Knoten 54 mitten in einer. Der Code (0x430e00, 0x44b631, 0x427ed0) setzt jedes Auto zurück, das hineinfährt. Vermutung (I): Die Zonen liegen im Spiel hinter Absperrungen der Kollision, und Spieler wie KI (Straßennetz) fahren nicht über die Routenknoten. Prüfen, sobald die Kollision da ist. Bis dahin `RaceConfig::zone_resets = false` setzen oder die KI mit `&track` bauen (weicht bis 20 m aus; auf 1006 und 1107 bleibt je ein Reset).
+- Bedeutung von `[0x78a2ec]` (Auswahl der Zonen beim Spieler) und des KI-Gegenstücks (virtueller Aufruf +0x40) ist nur aus den Daten erschlossen (Richtung).
 - Zonentypen 4, 5, 8, 9; TrackInfo +0x68, +0x6a, +0x74, +0x7c..+0x98.
 - Zeitmessung des Spiels (Ticks zu 0,25 ms, 0x6cca38) ist durch Sekunden ersetzt; Zwischenzeit-Vergleich mit Bestzeiten fehlt.
 - Bodenhöhe: Ohne `GroundSource` behalten Startplätze die Markerhöhe und Rücksetzungen die Autohöhe. Die Route selbst ist eben (z = 0), daher kennt die KI keine Höhe.
