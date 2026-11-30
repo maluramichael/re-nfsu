@@ -91,7 +91,7 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 
 ## Annahmen (nicht belegt, am Bild geprüft)
 
-- Farbreihenfolge im Datenblock B, G, R, A. Die Leisten mit (192, 128, 0) sind im Spiel blau (Caliko06 `docs/media/garage.png`, Originaldarstellung); in FUN_004f48b0 landet das erste Dword allerdings im Rot-Byte eines D3DCOLOR. Der PC-Renderer (0x514530) ist nicht gelesen.
+- Farbreihenfolge im Datenblock B, G, R, A und einfaches MODULATE mit voller Vertexfarbe. Gegenprobe am Bild: Caliko06 `docs/media/garage.png` (Originalcode im Browser) zeigt dieselbe obere Leiste aus MU_HorizontalBrowserBack.fng mit etwa RGB (14, 52, 74) bei (600, 20); unsere Streckenwahl hat dort (11, 50, 71). Mit MODULATE2X (weil WHITE16X16 Texel 0x80808080 hat) käme (0, 126, 190), mit R, G, B statt B, G, R orange. Offen bleibt, warum FUN_004f48b0 das erste Dword ins Rot-Byte legt und die Farbe halbiert; der PC-Renderer (0x514530) ist nicht gelesen.
 - Ursprung des 640 x 480-Schirms in der Mitte, y nach unten, ohne Perspektive. Die Blickmatrix (cFEng::GetViewTransformation 0x4f5660) fehlt im Dekompilat.
 - Zeichenreihenfolge: größte Tiefe zuerst, bei Gleichstand das spätere Objekt zuerst. Mit der umgekehrten Richtung läge der Hintergrund MenuScreen (z 119) über allem.
 - Gruppenfarbe und Gruppen-Size wirken auf die Kinder (sonst wären alle sechs Leuchtbalken sichtbar).
@@ -128,9 +128,9 @@ if (menu) {
     menu->update(dt);
     if (auto r = menu->take_race_request()) {
         log_line("Rennen: Modus %d, Strecke %d", int(r->mode), r->track_id);
-        opt.track = std::to_string(r->track_id);
         menu.reset();
-        // hier den Streckenaufbau aus dem Zweig opt.mode == "track" aufrufen (in eine Funktion ziehen)
+        // opt ist const: den Streckenaufbau aus dem Zweig opt.mode == "track" in eine Funktion ziehen,
+        // z. B. load_track(d3d, textures, opt.data_dir, std::to_string(r->track_id), city, camera, car_world)
     }
 }
 
