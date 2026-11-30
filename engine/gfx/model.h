@@ -50,11 +50,13 @@ public:
     // Autos und Teile ohne Materialtabelle: Licht über Normalen, kein Alphatest.
     void draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const;
 
-    // Stadt nach world.efx: Farbe = Textur * Vertexfarbe * 2, Alpha = Texturalpha * Vertexalpha * 2
-    // (world_fixed: ColorOp/AlphaOp Modulate2x), Alphatest und Mischen je Textur aus materials.
-    // Zeichnet nur die Gruppen, die zum Durchgang passen.
-    void draw_world(IDirect3DDevice9* device, const TextureCache& textures, const MaterialTable& materials,
-                    const Mat4& world, WorldPass pass) const;
+    // Für die Stadt (scene/city.cpp zeichnet mit den Shadern aus gfx/world_shaders.h): Puffer binden, dann je
+    // Gruppe draw_group. Vertexdeklaration und Shader setzt der Aufrufer.
+    void bind_buffers(IDirect3DDevice9* device) const;
+    void draw_group(IDirect3DDevice9* device, const MeshGroup& g) const;
+    const std::vector<MeshGroup>& groups() const { return groups_; }
+    uint32_t group_texture(const MeshGroup& g) const;
+    bool skinned() const { return stride_ == 60; }
 
     uint32_t mesh_flags() const { return mesh_flags_; }
     uint32_t vertex_stride() const { return stride_; }
@@ -62,7 +64,6 @@ public:
 
 private:
     void bind(IDirect3DDevice9* device, const Mat4& world) const;
-    uint32_t group_texture(const MeshGroup& g) const;
 
     ComPtr<IDirect3DVertexBuffer9> vertices_;
     ComPtr<IDirect3DIndexBuffer9> indices_;

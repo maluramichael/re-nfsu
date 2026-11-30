@@ -13,9 +13,6 @@ constexpr uint32_t kCarStride = 36;
 constexpr uint32_t kWorldStride = 24;
 constexpr uint32_t kSkinnedStride = 60;
 
-// RenderQueue_BindMaterial 0x40f43c: mov esi, 0xaa als ALPHAREF, wenn Texturrecord +0x55 == 1.
-constexpr DWORD kWorldAlphaRef = 0xaa;
-
 // Erste 36 Byte des 60-Byte-Formats wie beim Auto; Gewichte (+36) und Indizes (+48) bleiben ungenutzt.
 const D3DVERTEXELEMENT9 kSkinnedElements[] = {
     {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
@@ -104,36 +101,14 @@ void Model::draw(IDirect3DDevice9* device, const TextureCache& textures, const M
     }
 }
 
-void Model::draw_world(IDirect3DDevice9* device, const TextureCache& textures, const MaterialTable& materials,
-                       const Mat4& world, WorldPass pass) const {
-    bool bound = false;
-    for (const MeshGroup& g : groups_) {
-        const uint32_t hash = group_texture(g);
-        const TextureMaterial* m = materials.find(hash);
-        const TextureBlend blend = m ? m->blend : TextureBlend::None;
-        if ((blend != TextureBlend::None) != (pass == WorldPass::Blended)) continue;
-        if (!bound) {
-            bind(device, world);
-            // world.efx world_fixed: ColorOp und AlphaOp Modulate2x (Textur, Vertexfarbe).
-            // Zuschauer (worldbone.efx) werden im Original per Kugelflächenfunktionen beleuchtet,
-            // hier mit dem festen Licht wie die Autos (Annahme, gleicher Eindruck).
-            device->SetTextureStageState(0, D3DTSS_COLOROP, lit_ ? D3DTOP_MODULATE : D3DTOP_MODULATE2X);
-            device->SetTextureStageState(0, D3DTSS_ALPHAOP, lit_ ? D3DTOP_SELECTARG1 : D3DTOP_MODULATE2X);
-            device->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-            bound = true;
-        }
-        device->SetRenderState(D3DRS_ALPHATESTENABLE, m && m->alpha_test ? TRUE : FALSE);
-        device->SetRenderState(D3DRS_ALPHAREF, kWorldAlphaRef);
-        if (pass == WorldPass::Blended) {
-            // 0x40f4ab..0x40f4cc: SrcBlend 5 (SRCALPHA), DestBlend 6 (INVSRCALPHA) oder 2 (ONE).
-            device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-            device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-            device->SetRenderState(D3DRS_DESTBLEND,
-                                   blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
-        }
-        device->SetTexture(0, textures.find(hash));
-        device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, vertex_count_, g.start_index, g.index_count / 3);
-    }
+void Model::bind_buffers(IDirect3DDevice9* device) const {
+    device->SetStreamSource(0, vertices_.get(), 0, stride_);
+    device->SetIndices(indices_.get());
+}
+
+void Model::draw_group(IDirect3DDevice9* device, const MeshGroup& g) const {
+    // RenderQueue_Flush 0x40ed70: DrawIndexedPrimitive(TRIANGLELIST, 0, 0, Vertexzahl, Start, Anzahl / 3).
+    device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, vertex_count_, g.start_index, g.index_count / 3);
 }
 
 void setup_fixed_function(IDirect3DDevice9* device) {
