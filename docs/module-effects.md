@@ -61,6 +61,7 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 
 ## Vermutet (nicht belegt)
 
+- Achsen der Kameramatrix 0x78d270 (blur.md lässt Richtung und Vorzeichen offen): hier gleich den eigenen Ansichtsachsen (x rechts, y oben, z vorn), also c > 0 bei Vorwärtsfahrt; das Bild zeigt dann einen Zoom aus der Mitte heraus.
 - Bedeutung und Einheit von car+0x374 (Schlupf je Rad): hier Längsschlupf `WheelState::slip_speed` und Quergeschwindigkeit des Aufstandspunkts, in m/s.
 - Einheiten von Impuls und Schließgeschwindigkeit im Stoß (0x465830) und die Ausrichtung des Stoß-Emitters (Hochachse = Wandnormale).
 - Positionslisten des Autos (car+0x62c + Art * 8): Räder (Listen 5..8) sind hier die Aufstandspunkte, die Listen 1 und 10 (Nitro, NOS-Abblasen) die Auspuffmarker. Spritzer nur an den Hinterrädern (das Spiel nimmt Rad 0 und 1 aus, welche das sind, ist offen).
@@ -75,13 +76,15 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 
 ## Nicht im PC-Spiel (gesucht, nicht gefunden)
 
-- Farbfilter oder Bildschirmtönung: `filter.efx` hat nur die Abgriff-Summe für die Unschärfe, die anderen sechs .efx sind Welt/Auto. Kein weiterer Vollbild-Durchgang in 0x409580/0x40a580.
-- Sonnen- oder Linsenreflex: kein Aufrufer für eine Sonnen-Textur, die einzige Sonnenposition [0x735518] nutzt CarShadow_SunVector 0x56d700 für Schatten (render_pc.md). Das Spiel spielt nachts.
+- Farbfilter oder Bildschirmtönung: `filter.efx` hat nur die Abgriff-Summe für die Unschärfe, die anderen sechs .efx sind Welt/Auto. Die beiden einzigen weiteren Bildschirmvierecke in RenderFrameMain 0x409580 (DrawScreenQuadTextured mit [0x7364ac] und [0x7364b0], im Dekompilat gelesen) gehören zur Nebenansicht 0x740580: Texturen "RVM" und "RVM_MASK" (RVM_LookupTextures 0x408610), die zweite mit COLORWRITEENABLE 8 (nur Alpha). Das ist der Rückspiegel, kein Farbfilter. In 0x40a580 folgt nach der Szenenkopie nur noch das HUD.
+- Sonnen- oder Linsenreflex: in den Namenslisten (`census/names*.tsv`) gibt es keinen Eintrag für Sonnen- oder Linsenreflex; die einzige Sonnenposition [0x735518] nutzt CarShadow_SunVector 0x56d700 für Schatten (render_pc.md). Im Code gesucht ist das nicht. Das Spiel spielt nachts.
 - Nebel (FOGENABLE nur 0 in 0x408bb0) und Tiefenunschärfe (render_pc.md, blur.md).
 
 ## Offen
 
+- Nicht auf usagi (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf beast vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
 - LIGHTSTREAKS ([0x700e9c], Stufe 3, Pfad 0x409b70, eigenes Ziel [0x71aba4]): nicht nachgebaut.
+- Rückspiegel (Nebenansicht 0x740580 mit RVM/RVM_MASK) gehört nicht zu diesem Paket, fehlt ganz.
 - Weltemitter (Instanzen 0x35020, Ein/Aus-Takt 0x402bd0/0x403a60, System A [0x78e980] mit 1/60 s aus 0x40a580), Smokeables und Requisiten-Emitter.
 - Aufsetzen (Zeile 4, Federwege car+0x330..0x33c), Schäden (Arten 6..9, 14..28), Belagtyp je Rad (immer ROAD, die Kollision kennt keinen Belag).
 - Partikel und Schein in Spiegelungs- und Würfelansichten (Modus 2), Sichtbarkeitsmaske je Ansicht (owner+0x534) und das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
@@ -89,7 +92,9 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 
 ## Integrationsnotiz für app/race_mode
 
-Getestet mit genau diesem Code als vorübergehender Änderung (danach zurückgesetzt, `app/` unverändert). Die Prüfschalter über die Umgebungsvariable `NFSU_FX` (noblur, special, front) waren nur für die Bilder und gehören nicht hinein.
+Auf diesem Zweig zeigt `nfsu.exe` noch keine Effekte: `app/` ist unverändert, die Effekte kommen erst mit diesen Zeilen ins Rennen. Getestet mit genau diesem Code als vorübergehender Änderung (danach zurückgesetzt).
+
+Namen in Caliko06 `census/names.tsv` für einige Adressen weichen ab: 0x402d30 heißt dort Particles_UpdateEmitter, 0x4286a0 Car::UpdateTireSurfaceEffects, 0x465830 Collision::AddContactImpulse; 0x5443f0 ("Render_AdjustLighting") und 0x544e90 ("Render_QueueShadows") sind nach dem Disassemblat Lichtschein-Lage bzw. Lampen einer Sektion. Die Prüfschalter über die Umgebungsvariable `NFSU_FX` (noblur, special, front) waren nur für die Bilder und gehören nicht hinein.
 
 `app/race_mode.h`: `#include "fx/race_effects.h"`, Mitglied `std::unique_ptr<fx::RaceEffects> fx_;`
 
@@ -152,7 +157,7 @@ Weitere Haken, die außerhalb dieses Pakets fehlen:
 - `pwsh -File tools/build.ps1`: gebaut unter /W4 /WX, `nfsu_test` BESTANDEN. Fälle `effects_*`: Shader-Versionen, Unschärfeformel (60 m/s: t 0.35, Verschiebung 0.002625, Blendfaktor 133; 200 m/s: 0.65 / 248; Sonderkamera nach 5 Bildern), Filtervierecke, 90 Definitionen mit Schlüsseln und Kurven, Ausstoß (Stärke 1 bei Rate 1 = zwei Partikel, Gruppenwechsel je Träger, Zeitbetrieb 10/s), Leben und Steigen des Qualms, Qualmstärke nach 1 s (0.714 * 0.5), Scheingröße (1.44 m bei 10 m, Laterne 2.93 m), 425 Laternen in TRACKB1001.
 - Rennen 1001 mit `-autodrive` und vorübergehend eingebauter Integration, Bilder unter `C:/Users/Michael/.claude/screenshots/re-nfsu/3253/`:
   - `runde2-effects-reifenqualm.png`, `-reifenqualm-wand.png`: Qualm der durchdrehenden Räder (Spieler-Schlupf bis 48 m/s, Stärke bis 0.88).
-  - `runde2-effects-unschaerfe-133kmh.png` (Auge rund 37 m/s, t 0.12, Blendfaktor 45: schwach, wie im Original bei diesem Tempo) und `-ohne-unschaerfe.png` (gleiche Stelle, MOTIONBLUR aus).
+  - `runde2-effects-unschaerfe-133kmh.png` (Auge rund 37 m/s, t 0.12, Blendfaktor 45: schwach, wie im Original bei diesem Tempo) und `-ohne-unschaerfe.png` (ungefähr gleiche Stelle, eigener Lauf mit MOTIONBLUR aus; die Läufe sind nicht bildgenau gleich).
   - `runde2-effects-unschaerfe-pruefschalter-t065.png`: Prüfschalter Sonderkamera (n = 1, t = 0.65), im Rennen nicht Original, zeigt die ganze Durchgangskette (strahlenförmig, Autos scharf).
   - `runde2-effects-scheinwerfer-schein.png` (Prüfkamera vor dem Startfeld), `-laternen-start.png`, `-ruecklicht-qualm.png`.
 - Log je Sekunde (`Effekte: Auge ... m/s, Unschärfe t ..., Partikel ..., Schlupf ..., Lichtschein ...`). Bei vier Autos füllt sich der Gruppen-Pool (400) wie im Spiel zu erwarten, weil die Oberflächen-Emitter geteilt sind.
