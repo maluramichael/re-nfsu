@@ -16,8 +16,8 @@ struct ChaseTarget {
     Vec3 left{0, 1, 0};     // car+0xa0 Zeile 1 (vermutet "links" wie die Physik)
     Vec3 up{0, 0, 1};       // car+0xb0 Zeile 2
     Vec3 velocity;       // car+0x70, m/s (dreidimensional)
-    // Vehicle führt die Senkrechte getrennt (vertical_speed_) und liefert velocity() waagrecht. Ist das gesetzt,
-    // ergänzt die Kamera velocity.z aus der Höhenänderung je Bild (eigene Ergänzung, im Spiel ist car+0x70 3D).
+    // Für Quellen, die nur die waagrechte Geschwindigkeit kennen: Ist das gesetzt, ergänzt die Kamera velocity.z
+    // aus der Höhenänderung je Bild (eigene Ergänzung, im Spiel ist car+0x70 3D). Vehicle liefert 3D, also aus.
     bool velocity_horizontal_only = false;
     // car+0x80: (v - v_vorher) / dt, je Bild gebildet (0x426930). Ohne Angabe bildet die Kamera sie selbst.
     Vec3 acceleration;

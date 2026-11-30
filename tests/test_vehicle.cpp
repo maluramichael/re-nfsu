@@ -380,10 +380,12 @@ NFSU_TEST(chase_camera_follow) {
     const float back = d.x * v.forward().x + d.y * v.forward().y;
     // Zeile -5.8 plus Nachziehen beim Beschleunigen: -0.15 * Längsbeschleunigung, höchstens 1.5 m (CubicPovData v1..v3).
     check(back > 5.8f && back < 7.3f, fmt("Kamera 0: %.2f m hinter dem Auto (Zeile -5.8, plus Beschleunigung)", back));
-    check(std::fabs(cam.eye().z - v.position().z - 1.7f) < 0.05f, fmt("Kamera 0: %.2f m über dem Auto (Zeile 1.7)", cam.eye().z - v.position().z));
-    // Nach 4 s blickt die Kamera waagrecht (Nivellierung nach 2 s).
+    // Seit dynamics nickt die Karosserie beim Beschleunigen. Am Boden bleibt die Neigung der Blickrichtung (Mischung
+    // aus Fahrzeugachse und Fahrtrichtung, 0x48b530; abgebaut wird sie nur in der Luft), der Kamerarahmen kippt mit.
     const Vec3 look = cam.look_target() - cam.eye();
-    check(std::fabs(look.z) < 1e-3f, fmt("Blick waagrecht (dz %.4f)", look.z));
+    const float pitch = std::asin(look.z / std::sqrt(dot(look, look)));
+    check(std::fabs(pitch) < 0.035f, fmt("Blick fast waagrecht (Neigung %.2f Grad, Nicken der Karosserie)", pitch * 57.29578f));
+    check(std::fabs(cam.eye().z - v.position().z - 1.7f) < 0.1f, fmt("Kamera 0: %.2f m über dem Auto (Zeile 1.7, gekippt)", cam.eye().z - v.position().z));
     const float fov_deg = cam.fov_y() * 57.29578f;
     // BuildProjection 0x40dd00 bei 4:3: senkrecht ftol(0x32dc * 0.75 * 1.21 / 2) * 2 Einheiten = 64.9 Grad.
     check(std::fabs(fov_deg - 64.89f) < 0.05f, fmt("vertikales Sichtfeld %.2f Grad (0x40dd00: 64.89)", fov_deg));
