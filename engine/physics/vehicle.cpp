@@ -4,627 +4,1278 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "physics/dynamics_tables.h"
+
+// Nachbau des PhysicsMover von Speed.exe 1.4. Jede Funktion nennt ihre Originaladresse(n). Konstanten stehen
+// mit Fundort im Abbild (dump/2/image.bin) daneben. Was der Code des Originals nicht hergibt, ist als
+// "vermutet" markiert und in docs/module-dynamics.md aufgelistet.
+
 namespace nfsu {
 namespace {
 
 constexpr float kPi = 3.14159265f;
-constexpr float kDegToRad = kPi / 180.0f;
-constexpr float kRadPerSecToRpm = 9.549304f;  // 0x6ccb78 (60/2pi), 0x46cff0
+constexpr float kTwoPi = 6.28318531f;            // 0x6cc978
+constexpr float kRadPerSecToRpm = 9.5493f;       // 0x6ccb78
+constexpr float kRpmToRadPerSec = 0.10472f;      // 0x6ccab4
+constexpr float kMph = 2.237f;                   // 0x6cc9f0
+constexpr float kRadToDeg = 57.2958f;            // 0x6cc9f4
+constexpr float kGravity = 9.8f;                 // 0x7000ac (RigidBody 0x585810), 0x6ccce0 (0x477100)
 
-// --- Werte aus Speed.exe (Abbild 1.4, Adresse = Fundort, gelesen mit Caliko06-Notizen als Wegweiser) ---
-constexpr float kGravity = 9.8f;              // 0x7000ac, wird mit der Masse +0x110 multipliziert
-constexpr float kBaseGrip = 0.85f;            // 0x6ffdd8: this+0x78 * 0.85 auf allen vier Rädern (0x4774a0, Rundkurs/Sprint)
-constexpr float kAssistCap = 0.35f;           // 0x6ffdd4 (physics.md a)
-constexpr float kAssistSpeed = 30.0f;         // v/30 in 0x4773f0 (physics.md a)
-constexpr float kAssistMinSpeed = 1.0f;       // 0x6b72dc: Schräglauf zählt erst ab 1 m/s Vorwärtsfahrt
-constexpr float kAssistHandbrakeSlip = 20.0f * kDegToRad;  // physics.md a: keine Hilfe bei Handbremse > 0.5 und |slip| < 20 Grad
-constexpr float kRampUp = 1.0f;               // 0x6b70fc: this+0x7c steigt 1/s
-constexpr float kRampDown = 20.0f;            // 0x6b7100: fällt 20/s bei Handbremse >= 0.5
-constexpr float kRampMin = 0.5f;              // 0x6b7104
-constexpr float kHandbrakeBoostAbove = 0.2f;  // 0x6cc960: Handbremseingang > 0.2 bekommt +0.5 (0x4774a0)
-constexpr float kBrakeFactor = 4.0f;          // 0x6f0784
-constexpr float kHandbrakeFactor = 10.0f;     // 0x6f0788
-constexpr float kLockFactor = 1.2f;           // 0x6f078c (Wheel::LockTest 0x587220)
-constexpr float kSlideSpeed = 0.5f;           // 0x6f0780: Gleitzweig ab |r*omega - v| > 0.5 m/s
-constexpr float kDriveBoost = 1.5f;           // 0x6f0878: Antriebskraft zählt im Reibkreis 1.5-fach (0x587830)
-constexpr float kLateralGain = 2.5f;          // 0x6f086c
-constexpr float kLateralLoad = 0.8f;          // 0x6f0870
-constexpr float kTorqueBoost = 1.05f;         // 0x700024 (Engine+0x74 gesetzt; accel.md rechnet es dem Spieler zu)
-constexpr float kLimiterMargin = 50.0f;       // 0x6b7214: Begrenzer greift ab max_rpm - 50
-constexpr float kLimiterCut = 0.05f;          // 0x700004: Unterbrechung 0.05 s (Index 0 der Tabelle, vermutet Spieler)
-constexpr float kShiftScanStep = 50.0f;       // 0x6b7244 (0x46d1c0)
-constexpr float kShiftFallback = 100.0f;      // 0x6cc9f8: ohne Treffer redline - 100
-constexpr float kClutchOpen = 3.0f;           // 0x700034[0] = -3: Kupplung öffnet mit 3 * Rate
-constexpr float kClutchClose = 1.5f;          // 0x70003c = 1.5: schließt mit 1.5 * Rate
-constexpr float kIdleThrottle = 0.3f;         // DriveTrain::Idling 0x46e540: Gas < 0.3 und Drehzahl <= Leerlauf
+// RigidBody (0x584cd0, 0x584e30, 0x585410, 0x585810)
+constexpr float kForceClamp = 1200.0f;           // 0x6b5b44: je Kraftbeitrag
+constexpr float kTorqueClamp = 100.0f;           // 0x6b5b48: je Momentbeitrag
+constexpr float kImpulseClamp = 1000.0f;         // 0x6b5b4c
+constexpr float kAngularImpulseClamp = 10.0f;    // 0x6b5b50
+constexpr float kRestSpeed = 4.0f;               // 0x6b5b6c
+constexpr float kRestSpin = 2.0f;                // 0x6b5b70
+constexpr float kRestRise = 0.1f;                // 0x6b5b7c
+constexpr float kRestFall = 10.0f;               // 0x6b5b80
+constexpr float kRestDampLinear = 8.0f;          // 0x6b5b74
+constexpr float kRestDampAngular = 2.0f;         // 0x6b5b78
+constexpr float kMaxSpeed = 200.0f;              // 0x6f0904
+constexpr float kMaxSpin = 250.0f;               // 0x6b5b88
 
-// Seitenkraft-Tabellen (Zeiger 0x6f084c..0x6f0864, Daten 0x6f07bc..): Index = Schräglauf / Spitze * 6,
-// je 6 Stützstellen über x = 0.8 * Last / tire[+4] von 0 bis 10 (UniformTable 0x583ea0, geklemmt).
-constexpr float kLateralTables[7][6] = {
-    {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {0.0f, 1.2f, 2.3f, 3.0f, 3.0f, 2.8f},
-    {0.0f, 1.7f, 3.2f, 4.3f, 5.1f, 5.2f},
-    {0.0f, 1.8f, 3.5f, 4.9f, 5.8f, 6.1f},
-    {0.0f, 1.83f, 3.6f, 5.0f, 5.96f, 6.4f},
-    {0.0f, 1.86f, 3.7f, 5.1f, 6.13f, 6.7f},
-    {0.0f, 1.9f, 3.8f, 5.2f, 6.3f, 7.1f},
-};
+// PhysicsMover 0x4774a0, 0x477100, 0x4773f0
+constexpr float kBaseGrip = 0.85f;               // 0x6ffdd8
+constexpr float kAssistCap = 0.35f;              // 0x6ffdd4
+constexpr float kAssistSpeed = 30.0f;            // 0x4773f0
+constexpr float kAssistHandbrake = 0.5f;         // 0x6ffddc
+constexpr float kAssistHandbrakeSlip = 20.0f * 0.0174533f;  // 0x6ffde0 * 0x6cca50
+constexpr float kAssistMinSpeed = 1.0f;          // 0x6b72dc
+constexpr float kRampUp = 1.0f;                  // 0x6b70fc
+constexpr float kRampDown = 20.0f;               // 0x6b7100
+constexpr float kRampMin = 0.5f;                 // 0x6b7104
+constexpr float kHandbrakeRear[4] = {0, 0, 1, 1};  // 0x6ffe28
+constexpr float kHandbrakeBoostAbove = 0.2f;     // 0x6cc960
+constexpr float kHandbrakeBoost = 0.5f;          // 0x6cc7dc
+constexpr float kPedalCleanup = 0.5f;            // 0x6cc7dc
+constexpr float kBurnoutThrottle = 0.8f;         // 0x6cc95c
+constexpr float kBurnoutSpeedMph = 10.0f;        // 0x6cca94
+constexpr float kBurnoutBrake = 0.05f;           // 0x6cc964
+constexpr float kWheelInertia = 0.01f;           // 0x6f076c
 
-// Größter Radeinschlag in Grad über der Vorwärtsgeschwindigkeit 0..160 (car+0x3d0 = CarState+0x390, m/s):
-// UniformTable 0x705f48, Daten 0x700178 (tuning.md "steering", Lenkbegrenzer 0x460a80).
-constexpr float kSteerLimit[10] = {45.0f, 23.0f, 11.0f, 5.5f, 4.0f, 3.1f, 2.9f, 2.9f, 2.9f, 2.9f};
+// Wheel 0x586f10, 0x587170, 0x587220, 0x587330, 0x587740, 0x587830, 0x586da0
+constexpr float kAlignGain = 4.0f;               // 0x6cc908
+constexpr float kAlignOffset = 3.0f;             // 0x6cc7ac
+constexpr float kAlignMin = 0.3f;                // 0x6cc7b4
+constexpr float kWheelDrag = 0.002f;             // 0x6b5b34 * Belag 0x6ef2fc (Asphalt 1.0)
+constexpr float kMinStep = 0.001f;               // 0x6cc8bc
+constexpr float kSlideSpeed = 0.5f;              // 0x6f0780
+constexpr float kBrakeFactor = 4.0f;             // 0x6f0784
+constexpr float kHandbrakeFactor = 10.0f;        // 0x6f0788
+constexpr float kLockFactor = 1.2f;              // 0x6f078c
+constexpr float kLockSpin = 0.1f;                // 0x6f0790
+constexpr float kAntiLock = 0.15f;               // 0x6cca10
+constexpr float kDriveBoost = 1.5f;              // 0x6f0878
+constexpr float kLateralLoad = 0.8f;             // 0x6f0870
+constexpr float kLateralGain = 2.5f;             // 0x6f086c
+constexpr float kSlideDrag = 0.5f;               // 0x6cc7dc (0x587830)
+constexpr float kSurfaceStatic = 1.0f;           // 0x6ef2f4, Belag 0 (Asphalt)
+constexpr float kSurfaceSliding = 1.0f;          // 0x6ef2f8, Belag 0
+constexpr float kWheelAngleWrap = 628.318f;      // 0x6ccbc8
+constexpr float kSpinEpsilon = 1e-5f;            // 0x6ccb7c
 
-// --- Eigene Annahmen (vermutet), wo die Notizen nichts belegen ---
-constexpr float kCgHeight = 0.45f;        // Schwerpunkthöhe für die Lastverlagerung (Original: Federung 0x588580)
-constexpr float kAccelFilter = 0.05f;     // Zeitkonstante der Lastverlagerung in s
-constexpr float kWheelInertia = 0.0012f;  // Rad in t*m²
-constexpr float kSlipRelax = 20.0f;       // Abbau des Radschlupfs im Haftzweig, 1/s
-constexpr float kSlipFloorSpeed = 2.0f;   // untere Grenze von |v_längs| im Schräglaufwinkel (Stabilität bei Schritttempo)
-constexpr float kSlideFloor = 0.3f;       // untere Grenze des Gleitvektors (weich statt Vorzeichensprung)
-constexpr float kBrakeRampSpeed = 0.5f;   // Bremskraft läuft unter 0.5 m/s linear aus
-constexpr float kRolling = 0.015f;        // Rollwiderstand je kN Last
-constexpr float kSteerRate = 4.0f;        // Lenkgeschwindigkeit, Vollausschlag je s (Original 0x460de0 nicht nachgebaut)
-constexpr float kSteerReturn = 6.0f;      // Rückstellung zur Mitte
-constexpr float kDownShift = 0.75f;       // Rückschalten unter 75 % der Drehzahl nach dem Hochschalten
-constexpr float kFreeRevRate = 8.0f;      // Annäherung der freien Motordrehzahl, 1/s
-constexpr float kProbeUp = 0.6f;          // Bodenabfrage so weit über dem Aufstandspunkt (größte Stufe)
-constexpr float kGroundSnap = 0.05f;      // bis zu diesem Abstand gilt das Auto als aufliegend
+// Suspension 0x588580, 0x588ab0
+constexpr float kNoGroundCos = 0.001f;           // 0x6cc8bc
+constexpr float kNoGround = -100.0f;             // 0x6ccd64
+constexpr float kRateMinStep = 0.0001f;          // 0x6ccab0
+constexpr float kBottomOut = 0.2f;               // 0x6f073c
 
-float clamp(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
-float sign(float v) { return v < 0 ? -1.0f : 1.0f; }
+// Engine 0x46cff0, 0x46ca90
+constexpr float kTorqueBoost = 1.05f;            // 0x700024 (Engine+0x74 gesetzt, vermutet für alle Autos)
+constexpr float kLimiterMargin = 50.0f;          // 0x6b7214
+constexpr float kLimiterBrake = 4.0f;            // 0x6b7210
+constexpr float kNeutralBrake = 0.85f;           // 0x6b723c
 
-// UniformTable::Lookup 0x583ea0: n Stützstellen gleichmäßig von x0 bis x1, linear, an beiden Enden geklemmt.
-float uniform_lookup(const float* data, int n, float x0, float x1, float x) {
-    if (!(x > x0)) return data[0];
-    if (x >= x1) return data[n - 1];
-    const float t = (x - x0) / (x1 - x0) * static_cast<float>(n - 1);
-    const int i = static_cast<int>(t);
-    if (i >= n - 1) return data[n - 1];
-    return data[i] + (data[i + 1] - data[i]) * (t - static_cast<float>(i));
-}
+// DriveTrain 0x46db60, 0x46dfa0, 0x46e020, 0x46e270, 0x46e360, 0x46e440, 0x46e540, 0x46e580, 0x46e5b0
+constexpr float kClutchRate[4] = {-3.0f, 0.0f, 1.5f, 0.0f};  // 0x700034 je Zustand
+constexpr float kClutchSlipClamp = 300.0f;       // 0x6fff28
+constexpr float kClutchFlipRpm = 2000.0f;        // 0x6ccaa4
+constexpr float kClutchFlip = 0.3f;              // 0x6b7248
+constexpr float kDiffLock = 0.35f;               // 0x700044
+constexpr float kLockRange = 50.0f;              // 0x700070
+constexpr float kEnginePull = 0.04f;             // 0x6ccc1c
+constexpr float kIdleThrottle = 0.3f;            // 0x6cc7b4
+constexpr float kDriveThrottle = 0.2f;           // 0x6cc960
+constexpr float kEngagedScale = 0.7f;            // 0x6cca04
+constexpr float kSplitMin = 0.001f;              // 0x6cc8bc
+constexpr float kSplitMax = 0.999f;              // 0x6cc96c
+constexpr float kSyncAverageMph = 40.0f;         // 0x6ccb50
+constexpr float kShiftScanStep = 50.0f;          // 0x6b7244
+constexpr float kShiftFallback = 100.0f;         // 0x6cc9f8
+constexpr float kDownShiftMargin = 200.0f;       // 0x6ccb70
+constexpr float kUpShiftSlip = 4.0f;             // 0x6cc908
 
-// Wheel::LateralForceCurve 0x587740 (Zweig [0x6f0868] = 1, im Abbild gesetzt).
-float lateral_force(float slip_abs, float load, const TireInfo& tire) {
-    const float x = kLateralLoad * load / tire.load_scale;
-    const float index = slip_abs / kDegToRad / tire.peak_slip_deg * 6.0f;
-    float v;
-    if (index >= 6.0f) {
-        v = uniform_lookup(kLateralTables[6], 6, 0.0f, 10.0f, x);
-    } else {
-        const int i = static_cast<int>(index);
-        const float a = uniform_lookup(kLateralTables[i], 6, 0.0f, 10.0f, x);
-        const float b = uniform_lookup(kLateralTables[i + 1], 6, 0.0f, 10.0f, x);
-        v = a + (b - a) * (index - static_cast<float>(i));
+// Pedale 0x461a60
+constexpr float kReverseLatchBrake = 0.6f;       // 0x6cca0c
+constexpr float kForwardSpeed = 0.5f;            // 0x7003a4
+constexpr float kReverseFast = -30.0f;           // 0x7003a8
+constexpr float kReverseLatchSpeed = -2.0f;      // 0x7003ac
+
+// Lenkung 0x460970, 0x460a80, 0x460de0
+constexpr float kSteerThrottleMix = 0.8f;        // 0x6b7384
+constexpr float kCounterOnDeg = 7.0f;            // 0x70013c
+constexpr float kCounterOffDeg = 5.0f;           // 0x700140
+constexpr float kCounterOnSpeed = 13.4108f;      // 0x700148
+constexpr float kCounterOffSpeed = 17.8811f;     // 0x70014c
+constexpr float kSteerMaxDeg = 45.0f;            // 0x6cc948
+constexpr float kSteerRateBase = 110.0f;         // 0x6b7380
+constexpr float kSteerDeadDeg = 1.0f;            // 0x6b7390
+
+float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+float length(Vec3 v) { return std::sqrt(dot(v, v)); }
+
+// Atan2ToAngle16 0x564db0 mit der Faltung aus 0x587330/0x587830: Winkel der Geschwindigkeit gegen die Radachse,
+// bei Rückwärtsfahrt um pi gedreht, Ergebnis in (-pi, pi].
+float folded_slip_angle(float v_long, float v_lat) {
+    float a = std::atan2(v_lat, v_long);
+    if (a < 0) a += kTwoPi;                      // Angle16 ist vorzeichenlos
+    if (a > kPi) a -= kTwoPi;
+    if (v_long < 0) {
+        a += kPi;
+        if (a > kPi) a -= kTwoPi;
     }
-    return v * tire.lateral_scale * kLateralGain;
+    return a;
 }
 
-float wrap_angle(float a) {
-    while (a > kPi) a -= 2 * kPi;
-    while (a <= -kPi) a += 2 * kPi;
+float wrap_pi(float a) {
+    while (a > kPi) a -= kTwoPi;
+    while (a <= -kPi) a += kTwoPi;
     return a;
+}
+
+// RigidBody::AddClampedForceAt 0x584cd0: Kraft und Moment r x F je Beitrag auf 1200 bzw. 100 begrenzt.
+void add_force_at(Vec3& force, Vec3& torque, Vec3 f, Vec3 r) {
+    const float fl = length(f);
+    if (fl > kForceClamp) f = f * (kForceClamp / fl);
+    force = force + f;
+    Vec3 t = cross(r, f);
+    const float tl = length(t);
+    if (tl > kTorqueClamp) t = t * (kTorqueClamp / tl);
+    torque = torque + t;
+}
+
+// 3x3-Inverse wie 0x565060 (Adjunkte durch Determinante).
+void invert3(const float m[3][3], float out[3][3]) {
+    const float c00 = m[1][1] * m[2][2] - m[2][1] * m[1][2];
+    const float c01 = m[1][0] * m[2][2] - m[2][0] * m[1][2];
+    const float c02 = m[1][0] * m[2][1] - m[2][0] * m[1][1];
+    const float inv = 1.0f / (m[0][0] * c00 - m[0][1] * c01 + m[0][2] * c02);
+    out[0][0] = c00 * inv;
+    out[0][1] = -(m[0][1] * m[2][2] - m[2][1] * m[0][2]) * inv;
+    out[0][2] = (m[0][1] * m[1][2] - m[1][1] * m[0][2]) * inv;
+    out[1][0] = -c01 * inv;
+    out[1][1] = (m[0][0] * m[2][2] - m[2][0] * m[0][2]) * inv;
+    out[1][2] = -(m[0][0] * m[1][2] - m[1][0] * m[0][2]) * inv;
+    out[2][0] = c02 * inv;
+    out[2][1] = -(m[0][0] * m[2][1] - m[2][0] * m[0][1]) * inv;
+    out[2][2] = (m[0][0] * m[1][1] - m[1][0] * m[0][1]) * inv;
 }
 
 }  // namespace
 
+// ---------------------------------------------------------------------------------------------------------------
+// Aufbau
+
+// PhysicsMover::PhysicsMover 0x476840, Wheel::Wheel 0x5868e0, Suspension::Suspension 0x5883e0,
+// Engine::Engine 0x46c7c0, DriveTrain::DriveTrain 0x46d390, RigidBody::SetMassInertia 0x584b10.
 Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info), ground_(ground) {
     torque_curve_ = info_.effective_torque();
     const TransmissionInfo& t = info_.transmission;
-    // accel.md §1.3: fd = split * [0x1bc] + (1 - split) * [0x1b8].
-    final_drive_ = t.rear_drive_split * t.final_drive_rear + (1 - t.rear_drive_split) * t.final_drive_front;
+    if (!(info_.mass > 0) || t.gear_count < 1 || t.gear_count > 6)
+        throw std::runtime_error("Auto " + info_.name + ": Masse oder Gangzahl unplausibel");
 
-    float fx = 0, rx = 0, ly = 0, ry = 0, wheel_z = 0, radius = 0;
-    int nf = 0, nr = 0, nl = 0, nrt = 0;
+    // Körper: Masse phys+0x110, Inverse der Trägheit phys+0x120 (body+0x150) und dieselbe mit Izz * phys+0x160
+    // (body+0x190, gilt mit Bodenkontakt).
+    body_.mass = info_.mass;
+    body_.inv_mass = 1.0f / info_.mass;
+    float inertia[3][3];
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c) inertia[r][c] = info_.inertia_matrix[static_cast<size_t>(r * 4 + c)];
+    invert3(inertia, body_.inv_inertia);
+    inertia[2][2] *= info_.ground_yaw_inertia;
+    invert3(inertia, body_.inv_inertia_ground);
+
+    // Räder 0..3 in Datenreihenfolge (+x+y, +x-y, -x-y, -x+y). Reifen und Feder: phys+0xd0/+0x170 + (i/2)*0x20.
     for (size_t i = 0; i < 4; ++i) {
+        Wheel& w = w_[i];
         const CarWheelInfo& wi = info_.wheels[i];
-        WheelState& w = wheels_[i];
-        w.front = wi.position.x > 0;
-        w.left = wi.position.y > 0;
-        if (w.front) fx += wi.position.x, ++nf;
-        else rx += wi.position.x, ++nr;
-        if (w.left) ly += wi.position.y, ++nl;
-        else ry += wi.position.y, ++nrt;
-        wheel_z += wi.position.z;
-        radius += wi.radius;
-        // Antrieb: Achsanteil aus phys+0x1c0, je Rad die Hälfte (0x46e020 teilt je Achspaar 0.5).
-        w.drive_share = 0.5f * (w.front ? 1 - t.rear_drive_split : t.rear_drive_split);
+        w.radius = wi.radius;
+        w.inertia = kWheelInertia;
+        w.tire = i < 2 ? &info_.front_tire : &info_.rear_tire;
+        w.susp = &info_.suspension[i / 2];
+        w.partner = static_cast<int>(i ^ 1u);  // 0x476840: Paare (0, 1) und (2, 3)
+        w.steer_index = i < 2 ? static_cast<int>(i) : -1;
+        WheelState& v = view_[i];
+        v.front = wi.position.x > 0;
+        v.left = wi.position.y > 0;
+        v.drive_share = 0.5f * (i < 2 ? 1 - t.rear_drive_split : t.rear_drive_split);
     }
-    if (nf != 2 || nr != 2 || nl != 2 || nrt != 2)
-        throw std::runtime_error("Auto " + info_.name + ": Radpositionen ergeben nicht 2 vorn, 2 hinten, 2 links, 2 rechts");
-    front_x_ = fx / 2;
-    rear_x_ = rx / 2;
-    track_ = ly / 2 - ry / 2;
-    front_axle_share_ = -rear_x_ / (front_x_ - rear_x_);
-    ride_height_ = radius / 4 - wheel_z / 4;
-    if (!(info_.mass > 0) || !(info_.inertia.z > 0) || !(front_x_ > rear_x_) || !(track_ > 0))
-        throw std::runtime_error("Auto " + info_.name + ": Masse, Trägheit oder Radstand unplausibel");
-    compute_shift_points();
+
+    // Antriebsstrang: Zeile der Antriebsart (0x476840 über phys+0x1c0), Schalttabelle 0x46d1c0.
+    const float split = t.rear_drive_split;
+    drivetrain_.row = dyn::kDriveRows[split < 0.2f ? 0 : (split <= 0.8f ? 1 : 2)];
+    const EngineInfo& e = info_.engine;
+    const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
+    const int n = t.gear_count;
+    drivetrain_.up_rpm[1] = (e.redline_rpm - e.idle_rpm) * t.launch_fraction + e.idle_rpm;
+    for (int g = 2; g < n + 1; ++g) {
+        const float r = t.ratios[static_cast<size_t>(g)];
+        const float r_next = t.ratios[static_cast<size_t>(g + 1)];
+        // 0x46d1c0 mit [0x700030] = 1: ab (idle + redline) / 2 in 50er-Schritten bis zum ersten Punkt, an dem das
+        // Radmoment im nächsten Gang größer ist; ohne Treffer redline - 100.
+        float x = (e.redline_rpm + e.idle_rpm) * 0.5f;
+        bool found = false;
+        while (x < e.redline_rpm) {
+            const float here = curve(x);
+            float next = 0;
+            if (std::fabs(r) > kSpinEpsilon) {
+                const float k = 1.0f / r;
+                next = curve(k * x * r_next) * k * r_next;
+            }
+            if (here < next) {
+                found = true;
+                break;
+            }
+            x += kShiftScanStep;
+        }
+        if (!found) x = e.redline_rpm - kShiftFallback;
+        drivetrain_.up_rpm[static_cast<size_t>(g)] = x;
+        drivetrain_.down_rpm[static_cast<size_t>(g + 1)] = std::fabs(r) > kSpinEpsilon ? (r_next / r) * x : 0.0f;
+    }
+    drivetrain_.up_rpm[static_cast<size_t>(n + 1)] = e.redline_rpm;
+    drivetrain_.up_rpm[1] *= drivetrain_.row[23];  // 0x46d390: [+0x84] *= Zeile[+0x5c]
+    // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
+    uint32_t seed = 0x2d0;
+    for (char ch : info_.name) seed = seed * 33u + static_cast<unsigned char>(ch);
+    rng_ = seed;
+    random_offsets();
+
     reset({0, 0, 0}, 0);
 }
 
-void Vehicle::compute_shift_points() {
-    // DriveTrain::DriveTrain -> 0x46d1c0 (accel.md §1.6): ab (idle+redline)/2 in 50er-Schritten bis zur
-    // Drehzahl, bei der das Radmoment im nächsten Gang größer ist; sonst redline - 100. Letzter Gang: redline.
-    const EngineInfo& e = info_.engine;
-    const int n = info_.transmission.gear_count;
-    shift_up_.fill(e.redline_rpm);
-    auto curve = [&](float rpm) { return uniform_lookup(torque_curve_.data(), 9, e.idle_rpm, e.max_rpm, rpm); };
-    for (int g = 1; g < n; ++g) {
-        const float q = gear_ratio(g + 1) / gear_ratio(g);
-        float found = e.redline_rpm - kShiftFallback;
-        for (float rpm = (e.idle_rpm + e.redline_rpm) * 0.5f; rpm < e.redline_rpm; rpm += kShiftScanStep) {
-            if (curve(rpm) < curve(rpm * q) * q) {
-                found = rpm;
-                break;
-            }
+// DriveTrain 0x46d760: Schaltpunkte zufällig um [-100, 0] verschieben (+0xc8..+0xd4 aus 0x6fff30/0x6b71ec..).
+void Vehicle::random_offsets() {
+    auto next = [this](float lo, float hi) {
+        const uint32_t u = rng_;
+        const uint32_t v = u ^ 0x1d872b41u;
+        const uint32_t w = (v >> 5) ^ v;
+        rng_ = (w << 27) ^ w ^ v;
+        return static_cast<float>(u % 0x7fffffffu) * 4.65661e-10f * (hi - lo) + lo;  // 0x6b5e7c
+    };
+    drivetrain_.up_offset = next(-100.0f, 0.0f);
+    drivetrain_.down_offset = next(-100.0f, 0.0f);
+}
+
+// Setzt das Auto auf den Boden. Entspricht ChildBody::SetPlacement 0x584b80 und PhysicsMover::InitWheelParams
+// 0x4782c0 mit ruhendem CarState (Federn bei 0, Räder stehen, Motor im Leerlauf, 1. Gang).
+void Vehicle::reset(Vec3 position, float heading) {
+    const float c = std::cos(heading), s = std::sin(heading);
+    body_.axis[0] = {c, s, 0};
+    body_.axis[1] = {-s, c, 0};
+    body_.axis[2] = {0, 0, 1};
+    float ground_z = position.z;
+    GroundHit hit;
+    if (ground_.query(position + Vec3{0, 0, 1.0f}, hit) && !hit.is_wall) ground_z = hit.height;
+    // Modellursprung so, dass die Radunterkanten den Boden berühren (Einfederung 0 = Ruhelage mit Vorspannung).
+    float wheel_bottom = 0;
+    for (const CarWheelInfo& wi : info_.wheels) wheel_bottom += (wi.position.z - wi.radius) * 0.25f;
+    const Vec3 origin = {position.x, position.y, ground_z - wheel_bottom};
+    Vec3 cg;
+    to_world(info_.cg_offset, cg);
+    body_.pos = origin + cg;
+    body_.momentum = body_.ang_momentum = body_.vel = body_.omega = body_.force = body_.torque = Vec3{};
+    body_.rest = 0;
+    for (size_t i = 0; i < 4; ++i) {
+        Wheel& w = w_[i];
+        w.angle = w.omega = w.torque = w.avg_torque = w.fx = w.fy = w.slip = w.slip_hold = 0;
+        w.x = w.x_rate = w.spring_force = 0;
+        w.locked = 0;
+        w.direction = 1;
+        w.attach = info_.wheels[i].position - info_.cg_offset;
+        w.normal = {0, 0, 1};
+    }
+    engine_ = Engine{};
+    engine_.omega = info_.engine.idle_rpm * kRpmToRadPerSec;
+    drivetrain_.clutch = 1;
+    drivetrain_.gear = drivetrain_.target = 2;
+    drivetrain_.state = 3;
+    drivetrain_.pending = 0;
+    drivetrain_.last_slip_rpm = 0;
+    drivetrain_.launch = 0;
+    drivetrain_.idle_brake = drivetrain_.row[24];
+    handbrake_ramp_ = 1;
+    steer_deg_ = 0;
+    steer_input_prev_ = 0;
+    countersteer_ = false;
+    gear_request_ = -1;
+    reverse_latch_ = false;
+    throttle_ = brake_ = handbrake_ = 0;
+    forward_speed_ = 0;
+    h_ = 0;
+    frame_setup(0);
+    aux_all();
+    post_step();
+    refresh_state();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bild
+
+// PhysicsMover::StepAndSetWheelScales 0x4774a0 (Fahrer-Teil RealDriver::Update 0x461650 davor).
+void Vehicle::step(const VehicleControls& c, float dt) {
+    if (!(dt > 0)) return;
+    time_ += dt;
+
+    // RealDriver 0x461a60: Pedale. Unter 0.5 m/s wird die Bremse zum Rückwärtsgas und fordert R an.
+    const float v = forward_speed_;
+    float gas = clampf(c.throttle, 0, 1);
+    const float brake_in = clampf(c.brake, 0, 1);
+    handbrake_ = clampf(c.handbrake, 0, 1);
+    if (brake_in > kReverseLatchBrake) reverse_latch_ = true;
+    else if (v > kReverseLatchSpeed) reverse_latch_ = false;
+    float reverse = 0;
+    if (v > kForwardSpeed) {
+        brake_ = brake_in;
+    } else {
+        brake_ = 0;
+        if (v < kReverseFast || (reverse_latch_ && v < kReverseLatchSpeed)) {
+            brake_ = gas;
+            gas = 0;
         }
-        shift_up_[static_cast<size_t>(g)] = found;
+        reverse = brake_in;
+    }
+    reverse = std::min(reverse + reverse, 1.0f);
+    if (gas + kDriveThrottle < reverse) {
+        throttle_ = reverse;
+        gear_request_ = 0;
+    } else {
+        throttle_ = clampf(gas, 0, 1);
+        // RealDriver::SetLowGear 0x4615b0 über vtable+0x34: zurück auf Automatik (-1) bzw. 1. Gang (2).
+        if (gear_request_ == 0) gear_request_ = c.automatic ? -1 : 2;
+    }
+    // Handschaltung (vermutet): Anforderung = aktueller Gang +- 1 über RealDriver+0x1d4.
+    if (!c.automatic) {
+        if (gear_request_ < 0) gear_request_ = drivetrain_.target;
+        if (c.shift != 0 && gear_request_ != 0)
+            gear_request_ = std::clamp(gear_request_ + c.shift, 1, info_.transmission.gear_count + 1);
+    } else if (gear_request_ > 0) {
+        gear_request_ = -1;
+    }
+
+    steering(c, dt);
+
+    // 0x4774a0: Pedale bereinigen (car+0x3d8 != 1).
+    if (throttle_ <= brake_ || throttle_ <= handbrake_) {
+        if (throttle_ < kPedalCleanup) throttle_ = 0;
+    } else {
+        if (brake_ < kPedalCleanup) brake_ = 0;
+        if (handbrake_ < kPedalCleanup) handbrake_ = 0;
+    }
+    engine_.throttle = throttle_;
+    // Getriebe: DriveTrain 0x46e5b0 mit der Anforderung des Fahrers (vtable+0x24 / +0x2c).
+    auto_gearbox(gear_request_);
+
+    frame_setup(dt);
+
+    // Teilschritte: n = int(dt / 0.0044) + 1 (0x477d56).
+    const int n = static_cast<int>(dt / kSubstepTarget) + 1;
+    const float h = dt / static_cast<float>(n);
+    for (int i = 0; i < n; ++i) integrate(h);
+    refresh_state();
+}
+
+// 0x4774a0 vor den Teilschritten: Masse und Vorspannung (0x477100), Körperschalter, Griffwerte je Rad.
+void Vehicle::frame_setup(float dt) {
+    // PhysicsMover::SetMassAndInertia 0x477100: Vorspannung = Gewicht plus Abtrieb, nach Achslast geteilt.
+    const float cgx = info_.cg_offset.x;  // 0x6ffde4 = 1
+    const float xf = info_.wheels[0].position.x, xr = info_.wheels[2].position.x;
+    const float rear_half = ((xf - cgx) / ((xf - cgx) - (xr - cgx))) * 0.5f;
+    const float aero = (info_.aero[0] + info_.aero[1]) * std::max(forward_speed_, 0.0f);
+    const float weight = aero * info_.aero[2] + kGravity * body_.mass;
+    for (size_t i = 0; i < 4; ++i) {
+        w_[i].preload = i < 2 ? weight * (0.5f - rear_half) : weight * rear_half;  // Car::UpdatePosition 0x588520
+        w_[i].inertia = kWheelInertia;
+    }
+
+    // car+0x38 == 0: Schalter body+0x130/+0x134/+0x138 an; ohne Radkontakt +0x138 aus.
+    body_.rest_damping = true;
+    body_.damp_spin = true;
+    body_.use_ground_inertia = wheels_on_ground_ != 0;
+    body_.yaw_cap = info_.yaw_limit;  // body+0x1e0 = phys+0x288 (CarState+0x3c0 == 0)
+
+    // Grundgriff 0.85 außerhalb von Drift- und Dragrennen (0x6ffdd8).
+    float grip = kBaseGrip;
+    const float mph = forward_speed_ * kMph;
+    if (handbrake_ < kPedalCleanup) handbrake_ramp_ = std::min(kRampUp * dt + handbrake_ramp_, 1.0f);
+    else handbrake_ramp_ = std::max(handbrake_ramp_ - kRampDown * dt, kRampMin);
+
+    const float slip = forward_speed_ >= kAssistMinSpeed ? slip_angle() : 0.0f;
+    const float share = info_.brakes.front_share;  // phys+0x27c
+    for (size_t i = 0; i < 4; ++i) {
+        Wheel& w = w_[i];
+        // Bremse: im Rennen (Zustand 4) 2 * Anteil * Bremse; hinten bei Gas > 0.8, Bremse > 0.5, < 10 mph nur
+        // mph * 0.05 (Burnout). Vorn gilt 1 - phys+0x27c, hinten phys+0x27c.
+        if (throttle_ <= kBurnoutThrottle || brake_ <= kPedalCleanup || mph >= kBurnoutSpeedMph || i < 2) {
+            const float s = i < 2 ? 1.0f - share : share;
+            w.brake = (s + s) * brake_;
+        } else {
+            w.brake = mph * kBurnoutBrake;
+        }
+        // Handbremse nur hinten (0x6ffe28), über 0.2 plus 0.5.
+        float hb = kHandbrakeRear[i] * handbrake_;
+        if (hb > kHandbrakeBoostAbove) hb += kHandbrakeBoost;
+        w.handbrake = hb;
+        // Wheel::RearGripAssist 0x4773f0 auf die Hinterräder, über die Schleife aufsummiert (Rad 3 doppelt).
+        if (i >= 2) {
+            float assist = 1.0f + std::fabs(body_.axis[0].z);
+            if (!(w.handbrake > kAssistHandbrake && std::fabs(slip) < kAssistHandbrakeSlip)) {
+                const float k = info_.rear_assist_base + info_.rear_assist_gain;
+                assist += std::min(kAssistCap, k * (speed() / kAssistSpeed) * std::fabs(slip));
+            }
+            grip = ((assist - 1.0f) * handbrake_ramp_ + 1.0f) * grip;
+        }
+        w.grip_scale = grip;
     }
 }
+
+// PhysicsSystem::IntegrateStep 0x46aa40: Ableitungen, Euler, Nachrechnen (0x4772e0), PostStep 0x4783c0.
+void Vehicle::integrate(float h) {
+    h_ = h;  // 0x6f0738
+    // 1. Ableitungen in Listenreihenfolge.
+    Vec3 dpos, daxis[3], dp, dl;
+    float drest = 0;
+    derivative_body(dpos, daxis, dp, dl, drest);
+    float dangle[4], domega[4];
+    for (size_t i = 0; i < 4; ++i) {
+        // Wheel::GetDerivative 0x587170.
+        Wheel& w = w_[i];
+        dangle[i] = w.omega;
+        w.avg_torque = ((w.torque - w.radius * w.fx) + w.avg_torque) * 0.5f;
+        float d = (w.avg_torque - kWheelDrag * w.omega) / w.inertia;
+        if (w.locked) d = 0;
+        if (!w.sliding && h_ > kMinStep) d -= w.slip / (w.radius * h_);
+        domega[i] = d;
+    }
+    // Engine::GetDerivative 0x46cf80.
+    const float t_engine = engine_torque_now();
+    engine_torque_ = t_engine;
+    const float denginge = (t_engine + engine_.reaction) / info_.engine.inertia;
+    // DriveTrain::GetDerivative 0x46dfa0 ([+0x60] != 3, [+0x68] = 0, [+0xdc] = 1).
+    float rate = info_.transmission.clutch_rate;
+    if (drivetrain_.launch > 0) rate *= drivetrain_.launch + 1.0f;
+    else if (drivetrain_.launch < 0 && drivetrain_.target >= 3) rate *= 0.35f;  // 0x6b7204
+    const float dclutch = rate * kClutchRate[drivetrain_.state];
+
+    // 2. Euler.
+    body_.pos = body_.pos + dpos * h;
+    for (int k = 0; k < 3; ++k) body_.axis[k] = body_.axis[k] + daxis[k] * h;
+    body_.momentum = body_.momentum + dp * h;
+    body_.ang_momentum = body_.ang_momentum + dl * h;
+    body_.rest += drest * h;
+    for (size_t i = 0; i < 4; ++i) {
+        w_[i].angle += dangle[i] * h;
+        w_[i].omega += domega[i] * h;
+    }
+    engine_.omega += denginge * h;
+    drivetrain_.clutch += dclutch * h;
+    // eOrthonormalizeMatrix 0x40bd40 nach jedem Teilschritt (Reihenfolge vorn, links, oben vermutet).
+    body_.axis[0] = normalize(body_.axis[0]);
+    body_.axis[1] = normalize(cross(body_.axis[2], body_.axis[0]));
+    body_.axis[2] = cross(body_.axis[0], body_.axis[1]);
+
+    // 3. Nachrechnen, Anschlagstöße.
+    aux_all();
+    bottom_out();
+    // 4. Kräfte für den nächsten Teilschritt.
+    post_step();
+}
+
+// RigidBody::GetDerivative 0x585410. Die Höchstgeschwindigkeitsbremse (+0x1e4 != 0) entfällt: phys+0x290 ist
+// bei allen Serienautos 0.
+void Vehicle::derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const {
+    dpos = body_.vel;
+    // RigidBody::SkewTimesMatrix 0x585360: d(Achse)/dt = omega x Achse.
+    for (int k = 0; k < 3; ++k) daxis[k] = cross(body_.omega, body_.axis[k]);
+    dp = body_.force;
+    dl = body_.torque;
+    const float spin = length(body_.omega);
+    if (body_.damp_spin) dl = dl - body_.ang_momentum * dyn::kSpinDamp(spin);
+    const float metric = std::max(length(body_.vel) / kRestSpeed, spin / kRestSpin);
+    drest = dyn::kRest(metric) <= body_.rest ? -kRestFall : kRestRise;
+    if (body_.rest_damping) {
+        dl = dl - body_.ang_momentum * (kRestDampAngular * body_.rest);
+        dp = dp - body_.momentum * (kRestDampLinear * body_.rest);
+    }
+    // Giermoment begrenzen (body+0x1e0 = phys+0x288 = 17).
+    if (body_.yaw_cap != 0) {
+        if (body_.torque.z > body_.yaw_cap) dl.z = body_.yaw_cap;
+        else if (body_.torque.z < -body_.yaw_cap) dl.z = -body_.yaw_cap;
+    }
+}
+
+// PhysicsSystem::ComputeAuxiliaries 0x46abd0 in Listenreihenfolge.
+void Vehicle::aux_all() {
+    aux_body();
+    for (Wheel& w : w_) {
+        aux_wheel(w);
+        aux_suspension(w);
+    }
+    aux_engine();
+    aux_drivetrain();
+}
+
+void Vehicle::to_world(Vec3 l, Vec3& out) const {
+    out = body_.axis[0] * l.x + body_.axis[1] * l.y + body_.axis[2] * l.z;
+}
+
+// omega = R * I^-1 * R^T * L (0x585810), mit der Bodeninversen body+0x190 bei body+0x138.
+Vec3 Vehicle::omega_from(Vec3 l) const {
+    const float(*inv)[3] = body_.use_ground_inertia ? body_.inv_inertia_ground : body_.inv_inertia;
+    const float local[3] = {dot(l, body_.axis[0]), dot(l, body_.axis[1]), dot(l, body_.axis[2])};
+    Vec3 out;
+    for (int r = 0; r < 3; ++r) {
+        const float wl = inv[r][0] * local[0] + inv[r][1] * local[1] + inv[r][2] * local[2];
+        out = out + body_.axis[r] * wl;
+    }
+    return out;
+}
+
+// RigidBody::UpdateDerivedState 0x585810.
+void Vehicle::aux_body() {
+    body_.vel = body_.momentum * body_.inv_mass;
+    const float v = length(body_.vel);
+    if (v > kMaxSpeed) {
+        body_.momentum = body_.momentum * (kMaxSpeed / v);
+        body_.vel = body_.momentum * body_.inv_mass;
+    }
+    body_.omega = omega_from(body_.ang_momentum);
+    const float w = length(body_.omega);
+    if (w > kMaxSpin) body_.omega = body_.omega * (kMaxSpin / w);
+    if (body_.rest < 0) body_.rest = 0;
+    body_.force = body_.torque = Vec3{};
+    // Schwerkraft am Schwerpunkt (body+0x140 gesetzt).
+    add_force_at(body_.force, body_.torque, {0, 0, -kGravity * body_.mass}, {});
+}
+
+// Wheel 0x586da0 (Nachrechnen): Kräfte zurücksetzen, Drehwinkel falten, Drehrichtungssperre.
+void Vehicle::aux_wheel(Wheel& w) {
+    w.fx = w.fy = w.torque = w.slip = 0;
+    if (w.angle > kWheelAngleWrap) {
+        w.angle -= kWheelAngleWrap;
+        if (w.angle > 10 * kWheelAngleWrap) w.angle = 0;
+    } else if (w.angle < -kWheelAngleWrap) {
+        w.angle += kWheelAngleWrap;
+        if (w.angle < -10 * kWheelAngleWrap) w.angle = 0;
+    }
+    // +0x110: kein Vorzeichenwechsel der Drehzahl innerhalb eines Teilschritts.
+    if (w.direction == 0 && w.omega < 0) w.omega = 0;
+    else if (w.direction == 2 && w.omega > 0) w.omega = 0;
+    if (w.omega > kSpinEpsilon) w.direction = 0;
+    else if (w.omega < -kSpinEpsilon) w.direction = 2;
+    else w.direction = 1;
+}
+
+// Suspension::Update 0x588580 mit Suspension::FindGround 0x587070 und TwoWheelAckermanSteering 0x588240.
+void Vehicle::aux_suspension(Wheel& w) {
+    const SuspensionInfo& s = *w.susp;
+    Vec3 attach_world;
+    to_world(w.attach, attach_world);
+    const Vec3 p = body_.pos + attach_world;
+    // Abstand der Fahrbahnebene entlang der Hochachse: t = ((h - p.z) * n.z) / (up . n).
+    float t = kNoGround;
+    GroundHit hit;
+    if (ground_.query(p, hit) && !hit.is_wall) {
+        w.normal = hit.normal;
+        const float c = dot(body_.axis[2], hit.normal);
+        if (!(c < kNoGroundCos)) t = ((hit.height - p.z) * hit.normal.z) / c;
+    }
+    const float raw = t + w.radius;
+    const float old = w.x;
+    if (raw > s.max_travel) {
+        w.x = s.max_travel;
+        w.spring_contact = true;
+    } else if (raw >= s.min_travel) {
+        w.x = raw;
+        w.spring_contact = true;
+    } else {
+        w.x = s.min_travel;
+        w.spring_contact = false;
+    }
+    if (h_ > kRateMinStep) w.x_rate = (w.x - old) / h_;
+
+    // Radachsen: Lenkmatrix (Ackermann), dann Radmitte = Anlenkpunkt + (0, 0, x).
+    float steer = 0;
+    if (w.steer_index >= 0) {
+        // 0x588240: Lenkwinkel a aus dem Lenk-short, kurveninneres Rad a, äußeres L*a / (a*T + L).
+        const int16_t raw_short = static_cast<int16_t>(static_cast<int>(steer_deg_ * 65536.0f) / 360);
+        float a = static_cast<float>(static_cast<uint16_t>(raw_short)) * (kTwoPi / 65536.0f);
+        if (a > kPi) a -= kTwoPi;
+        const bool positive = a >= 0;
+        const float aa = std::fabs(a);
+        const float wheelbase = info_.wheels[0].position.x - info_.wheels[2].position.x;
+        const float track = info_.wheels[0].position.y - info_.wheels[1].position.y;
+        const float outer = wheelbase * aa / (aa * track + wheelbase);
+        const float m0 = positive ? aa : -outer;
+        const float m1 = positive ? outer : -aa;
+        steer = w.steer_index == 0 ? m0 : m1;
+    }
+    const float cs = std::cos(steer), sn = std::sin(steer);
+    w.local_axis[0] = {cs, sn, 0};
+    w.local_axis[1] = {-sn, cs, 0};
+    w.local_axis[2] = {0, 0, 1};
+    for (int k = 0; k < 3; ++k) to_world(w.local_axis[k], w.world_axis[k]);
+    const Vec3 hub_local = w.attach + Vec3{0, 0, w.x};
+    Vec3 r;
+    to_world(hub_local, r);
+    w.hub = body_.pos + r;
+    w.hub_velocity = body_.vel + cross(body_.omega, r);
+
+    // Federkraft: (max(x,0)*k0 + 1)*k1*x + Dämpfer + Vorspannung + Stabilisator, nie negativ.
+    if (w.spring_contact) {
+        float f = (std::max(w.x, 0.0f) * s.progressive + 1.0f) * s.spring * w.x +
+                  (w.x_rate > 0 ? s.bump : s.rebound) * w.x_rate + w.preload;
+        f += (w.x - w_[static_cast<size_t>(w.partner)].x) * s.anti_roll;  // + [0x734538] * Überhub, im Abbild 0
+        w.spring_force = f < 0 ? 0 : f;
+    } else {
+        w.spring_force = 0;
+    }
+}
+
+// Engine 0x46ca90: Drehzahl in [idle, max] halten, Begrenzer setzen und lösen.
+void Vehicle::aux_engine() {
+    const EngineInfo& e = info_.engine;
+    engine_.omega = clampf(engine_.omega, e.idle_rpm * kRpmToRadPerSec, e.max_rpm * kRpmToRadPerSec);
+    engine_.reaction = 0;
+    const float rpm = engine_.omega * kRadPerSecToRpm;
+    if (engine_.limiter_until == 0) {
+        if (e.max_rpm - kLimiterMargin < rpm)
+            engine_.limiter_until = time_ + dyn::kLimiterCut[std::clamp(drivetrain_.gear, 0, 7)];
+    } else if (engine_.limiter_until < time_) {
+        engine_.limiter_until = 0;
+    }
+}
+
+// Engine::ComputeTorque 0x46cff0 (ohne Nitro, ohne Drag-Start).
+float Vehicle::engine_torque_now() const {
+    const EngineInfo& e = info_.engine;
+    const float rpm = engine_.omega * kRadPerSecToRpm;
+    const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
+    const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
+    const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
+    const float drive = curve(rpm) * kTorqueBoost * thr;
+    float drag = -((1.0f - thr) * brake(rpm));
+    if (engine_.limiter_until > 0 && drivetrain_.gear != 1) drag *= kLimiterBrake;
+    float t = drag + drive;
+    if (t < 0 && drivetrain_.gear == 1) t *= kNeutralBrake;
+    return t;
+}
+
+// DriveTrain 0x46d680: Wellendrehzahl aus den angetriebenen Rädern.
+float Vehicle::shaft_speed() const {
+    const TransmissionInfo& t = info_.transmission;
+    float s = 0;
+    if (t.rear_drive_split >= kSplitMin) s = (w_[3].omega + w_[2].omega) * 0.5f * t.final_drive_rear;
+    if (t.rear_drive_split < kSplitMax) {
+        s = (w_[1].omega + w_[0].omega) * 0.5f * t.final_drive_front + s;
+        if (t.rear_drive_split >= kSplitMin) s *= 0.5f;
+    }
+    return s * t.ratios[static_cast<size_t>(drivetrain_.gear)];
+}
+
+// DriveTrain::GetDifferentialAngularAcceleration 0x46d9f0.
+float Vehicle::shaft_accel() const {
+    const TransmissionInfo& t = info_.transmission;
+    auto acc = [](const Wheel& w) { return (w.torque - w.radius * w.fx) / w.inertia; };
+    float s = 0;
+    if (t.rear_drive_split >= kSplitMin) s = (acc(w_[2]) + acc(w_[3])) * 0.5f * t.final_drive_rear;
+    if (t.rear_drive_split < kSplitMax) {
+        s = (acc(w_[0]) + acc(w_[1])) * 0.5f * t.final_drive_front + s;
+        if (t.rear_drive_split >= kSplitMin) s *= 0.5f;
+    }
+    return s * t.ratios[static_cast<size_t>(drivetrain_.gear)];
+}
+
+// DriveTrain::GetDifferentialAngularVelocity 0x46d830: mittlerer Längsschlupf der angetriebenen Räder.
+float Vehicle::driven_slip() const {
+    const float split = info_.transmission.rear_drive_split;
+    float s = 0;
+    int n = 0;
+    if (split >= kSplitMin) s = w_[3].slip_hold + w_[2].slip_hold, n = 2;
+    if (split < kSplitMax) s = w_[1].slip_hold + w_[0].slip_hold + s, n += 2;
+    return n ? s / static_cast<float>(n) : 0.0f;
+}
+
+// DriveTrain::Idling 0x46e540.
+bool Vehicle::idling() const {
+    return engine_.throttle < kIdleThrottle &&
+           drivetrain_.shaft_omega <= info_.engine.idle_rpm * kRpmToRadPerSec + kRateMinStep;
+}
+
+// DriveTrain 0x46d8b0: angetriebene Räder auf die Motordrehzahl setzen.
+void Vehicle::sync_wheels_to_engine(float engine_omega) {
+    const TransmissionInfo& t = info_.transmission;
+    const float base = shaft_speed();
+    const bool slow = speed() * kMph < kSyncAverageMph;
+    const float ratio = t.ratios[static_cast<size_t>(drivetrain_.gear)];
+    auto axle = [&](Wheel& a, Wheel& b, float fd) {
+        const bool avg = slow || (!a.in_contact && !b.in_contact);
+        const float d = (engine_omega - base) / (ratio * fd);
+        if (avg) {
+            const float m = (a.omega + b.omega) * 0.5f;
+            a.omega = m + d;
+            b.omega = m + d;
+        } else {
+            a.omega += d;
+            b.omega += d;
+        }
+    };
+    if (t.rear_drive_split >= kSplitMin) axle(w_[2], w_[3], t.final_drive_rear);
+    if (t.rear_drive_split < kSplitMax) axle(w_[0], w_[1], t.final_drive_front);
+}
+
+// DriveTrain::Update 0x46db60 (Zweig [+0x60] != 3).
+void Vehicle::aux_drivetrain() {
+    DriveTrain& d = drivetrain_;
+    d.shaft_omega = shaft_speed();
+    switch (d.state) {
+    case 3:
+        d.idle_brake = d.row[24];
+        engine_.throttle_scale = 1;
+        if (d.gear != 1) {
+            const float diff = d.shaft_omega - engine_.omega;
+            if (engine_.throttle > kDriveThrottle && driven_slip() > 0) {
+                d.shaft_omega = engine_.omega;
+                sync_wheels_to_engine(engine_.omega);
+            } else if (diff > 0) {
+                engine_.omega += diff * kEnginePull;  // [0x6fff2c] = 1: nur nach oben ziehen
+            }
+            if (idling()) d.state = 0;
+        }
+        if (d.gear != d.target) {
+            d.pending = 1;
+            d.state = 0;
+            if (d.gear == 1 && d.target == 2) d.idle_brake = d.row[26];
+        }
+        break;
+    case 2:
+        engine_.throttle_scale = kEngagedScale;
+        if (d.clutch >= 1) {
+            d.clutch = 1;
+            if (std::fabs(engine_.omega - d.shaft_omega) <= kLockRange || d.gear == 1) d.state = 3;  // 0x46e580
+        }
+        if (idling() && d.gear != 1) d.state = 0;
+        break;
+    case 0:
+        engine_.throttle_scale = 0;
+        if (d.clutch <= 0) {
+            d.clutch = 0;
+            d.state = 1;
+        }
+        break;
+    default:  // 1
+        engine_.throttle_scale = 0;
+        d.gear = d.target;
+        if (d.pending != 0 || !idling()) {
+            d.pending = 0;
+            d.state = 2;
+            random_offsets();
+        }
+        break;
+    }
+}
+
+// PhysicsMover 0x477300 mit Suspension 0x588ab0: Stoß, wenn ein Federbein am oberen Anschlag in den Boden fährt;
+// danach alles mit Schritt 0 nachrechnen. Vermutet: 0x47ac00 liefert im Rennen 0.
+void Vehicle::bottom_out() {
+    bool any = false;
+    for (Wheel& w : w_) {
+        if (w.x != w.susp->max_travel) continue;
+        Vec3 r;
+        to_world(w.attach + Vec3{0, 0, w.x}, r);
+        const Vec3 vp = body_.vel + cross(body_.omega, r);
+        const float into = -dot(w.normal, vp);
+        if (into < 0) continue;
+        const float j = kBottomOut * into * body_.mass;
+        // RigidBody 0x584e30: Impuls und Drehimpuls, je auf 1000 bzw. 10 begrenzt.
+        Vec3 imp = w.normal * j;
+        const float il = length(imp);
+        if (il > kImpulseClamp) imp = imp * (kImpulseClamp / il);
+        body_.momentum = body_.momentum + imp;
+        Vec3 ang = cross(r, imp);
+        const float al = length(ang);
+        if (al > kAngularImpulseClamp) ang = ang * (kAngularImpulseClamp / al);
+        body_.ang_momentum = body_.ang_momentum + ang;
+        any = true;
+    }
+    if (any) {
+        const float h = h_;
+        h_ = 0;
+        aux_all();
+        h_ = h;
+    }
+}
+
+// PhysicsMover::PostStep 0x4783c0 (ohne Drift-Gierdämpfung 0x479350, ohne 0x479c30 und 0x42a860).
+void Vehicle::post_step() {
+    // Wheel::SetContactAndLoad 0x586f10: Aufstandspunkt und Last aus der Federkraft.
+    for (Wheel& w : w_) {
+        w.in_contact = w.spring_contact;
+        if (w.in_contact) w.contact = w.hub - w.normal * w.radius;
+        if (w.spring_force > 0) {
+            const Vec3 lat = w.world_axis[1];
+            const Vec3 c = cross(lat, w.normal);
+            const float a = std::max(dot(cross(c, lat), w.normal) * kAlignGain - kAlignOffset, kAlignMin);
+            w.load = a * w.spring_force;
+        } else {
+            w.load = 0;
+        }
+    }
+    solve_contacts();
+    for (Wheel& w : w_)
+        if (w.spring_contact) add_force_at(body_.force, body_.torque, w.world_force, w.contact - body_.pos);
+    // Car::UpdateSpeed 0x4791f0: Drehdämpfung, solange weniger als zwei Räder aufliegen.
+    if (wheels_on_ground_ < 2) {
+        const float k = -dyn::kAirSpin(length(body_.omega)) * body_.mass;
+        body_.torque = body_.torque + body_.omega * k;
+    }
+}
+
+// DriveTrain::ApplyClutchTorque 0x46e020: Moment über Getriebe und Achsdifferenziale auf die Räder.
+void Vehicle::apply_clutch_torque(float torque) {
+    DriveTrain& d = drivetrain_;
+    if (d.gear == 1) return;
+    d.clutch_torque += torque;
+    engine_.reaction -= torque;
+    const TransmissionInfo& t = info_.transmission;
+    const float out = torque * t.ratios[static_cast<size_t>(d.gear)];
+    const float front = (1.0f - t.rear_drive_split) * t.final_drive_front * out;
+    const float rear = out * t.final_drive_rear * t.rear_drive_split;
+    auto share_of = [](const Wheel& a, const Wheel& b) {
+        const float p = (a.in_contact && b.in_contact) ? kDiffLock : 0.5f;
+        // CarState+0x3c8 (Startimpuls) = 0: Aufteilung nach Raddrehzahl, Sperre bei p.
+        const float sum = a.omega + b.omega;
+        float s = 0.5f;
+        if (std::fabs(sum) > kSpinEpsilon) {
+            s = b.omega / sum;
+            if (s < p) s = 1.0f - kDiffLock * 0.5f;
+            else if (1.0f - p < s) s = kDiffLock * 0.5f;
+        }
+        return s;
+    };
+    const float sf = share_of(w_[0], w_[1]);
+    if (!w_[0].locked) w_[0].torque += (1.0f - sf) * front;
+    if (!w_[1].locked) w_[1].torque += sf * front;
+    // Hinten: Anteil von Rad 2 = omega2 / (omega2 + omega3).
+    const float sr = share_of(w_[3], w_[2]);
+    if (!w_[2].locked) w_[2].torque += sr * rear;
+    if (!w_[3].locked) w_[3].torque += (1.0f - sr) * rear;
+}
+
+// DriveTrain 0x46e270: Kupplungsmoment zu Beginn der Reifenrechnung.
+void Vehicle::clutch_torques() {
+    DriveTrain& d = drivetrain_;
+    d.clutch_torque = 0;
+    if (d.state == 0 || d.state == 2) {
+        const float delta = clampf(engine_.omega - d.shaft_omega, -kClutchSlipClamp, kClutchSlipClamp);
+        float k = info_.transmission.clutch_stiffness;
+        const float slip_rpm = (d.shaft_omega - engine_.omega) * kRadPerSecToRpm;
+        if (d.last_slip_rpm != 0 && slip_rpm * d.last_slip_rpm < 0 && std::fabs(slip_rpm) > kClutchFlipRpm &&
+            std::fabs(d.last_slip_rpm) > kClutchFlipRpm)
+            k *= kClutchFlip;
+        d.last_slip_rpm = slip_rpm;
+        apply_clutch_torque(k * d.clutch * delta);
+    } else if (d.state == 3) {
+        apply_clutch_torque(engine_torque_now());
+    }
+}
+
+// DriveTrain 0x46e360: bei geschlossener Kupplung Motor und Welle gleich beschleunigen.
+void Vehicle::clutch_iteration() {
+    DriveTrain& d = drivetrain_;
+    if (d.state != 3) return;
+    const TransmissionInfo& t = info_.transmission;
+    const float ie = info_.engine.inertia;
+    const float engine_acc = (engine_torque_now() + engine_.reaction) / ie;
+    const float shaft_acc = shaft_accel();
+    const float ratio = t.ratios[static_cast<size_t>(d.gear)];
+    float inv = 1.0f / ie;
+    if (t.rear_drive_split < kSplitMax) {
+        const float k = ratio * t.final_drive_front;
+        inv = ((1.0f - t.rear_drive_split) / w_[0].inertia) * k * k * 0.5f + inv;
+    }
+    if (t.rear_drive_split >= kSplitMin) {
+        const float k = ratio * t.final_drive_rear;
+        inv = (k / w_[2].inertia) * k * t.rear_drive_split * 0.5f + inv;
+    }
+    apply_clutch_torque((engine_acc - shaft_acc) / inv);
+}
+
+// DriveTrain 0x46e440 ([0x6fff2c] = 1): Schub und Motorbremse begrenzen.
+void Vehicle::engine_drag_limit() {
+    DriveTrain& d = drivetrain_;
+    if (d.gear != 1 && d.state == 3) {
+        const float lag = d.shaft_omega - engine_.omega;
+        if ((engine_.throttle <= kDriveThrottle || driven_slip() <= 0) && lag < 0) {
+            const float t2 = std::fabs(engine_torque_now() * 2.0f);
+            engine_.reaction += clampf(lag * info_.transmission.clutch_stiffness, -t2, t2);
+        }
+    }
+    const float t = engine_torque_now();
+    const float sum = engine_.reaction + t;
+    if (engine_.reaction < t && sum < 0) engine_.reaction += dyn::kIdleBrake(sum) * d.idle_brake * sum;
+}
+
+// PhysicsMover::SolveWheelContacts 0x478570.
+void Vehicle::solve_contacts() {
+    clutch_torques();
+    for (Wheel& w : w_) tire_forces(w);
+    const Vec3 fb = {dot(body_.force, body_.axis[0]), dot(body_.force, body_.axis[1]), 0};
+    const float inv_izz = body_.inv_inertia[2][2];  // body+0x178
+    for (int iter = 0; iter < 5; ++iter) {
+        float fx[4], fy[4];
+        float sx = fb.x, sy = fb.y, yaw = 0;
+        for (size_t i = 0; i < 4; ++i) {
+            const Wheel& w = w_[i];
+            fx[i] = w.fx * w.local_axis[0].x + w.local_axis[1].x * w.fy;
+            fy[i] = w.local_axis[1].y * w.fy + w.local_axis[0].y * w.fx;
+            sx += fx[i];
+            sy += fy[i];
+            yaw += fy[i] * w.attach.x - fx[i] * w.attach.y;
+        }
+        const float ax = sx * body_.inv_mass, ay = sy * body_.inv_mass;
+        yaw *= inv_izz;
+        // Je haftendes Rad: Längskraft so nachführen, dass Raddrehung und Bodenbewegung zusammenpassen.
+        for (Wheel& w : w_) {
+            if (w.sliding || w.locked) continue;
+            const float a_long =
+                (ax - yaw * w.attach.y) * w.local_axis[0].x + (yaw * w.attach.x + ay) * w.local_axis[0].y;
+            w.fx = ((((w.torque - w.radius * w.fx) / w.inertia) * w.radius - a_long) / w.radius) * w.inertia + w.fx;
+        }
+        clutch_iteration();
+    }
+    for (Wheel& w : w_) tire_clamp(w);
+    engine_drag_limit();
+}
+
+// Wheel::LockTest 0x587220.
+void Vehicle::lock_test(Wheel& w, float limit) {
+    const float b = (info_.brakes.brake_torque * w.brake * kBrakeFactor +
+                     info_.brakes.handbrake_torque * w.handbrake * kHandbrakeFactor) *
+                    kLockFactor;
+    if (b <= w.radius * limit + std::fabs(w.omega) * kLockSpin) {
+        w.locked = 0;
+    } else if (b > 1.0f) {
+        w.locked = 1;
+        w.omega = 0;
+    } else {
+        w.locked = 0;
+        w.omega = 0;
+    }
+}
+
+// Wheel::LateralForceCurve 0x587740 (Zweig [0x6f0868] = 1).
+float Vehicle::lateral_curve(const Wheel& w, float load, float slip_abs) const {
+    const TireInfo& t = *w.tire;
+    const float idx = ((slip_abs * kRadToDeg) / t.peak_slip_deg) * 12.0f * 0.5f;  // 0x6ccbb4 = 12
+    const int i = static_cast<int>(idx);
+    const float x = (kLateralLoad * load) / t.load_scale;
+    if (i > 5) return dyn::kLateral[6](x) * t.lateral_scale * kLateralGain;
+    const float a = dyn::kLateral[i](x);
+    const float b = dyn::kLateral[i + 1](x);
+    return ((b - a) * (idx - static_cast<float>(i)) + a) * t.lateral_scale * kLateralGain;
+}
+
+// Wheel::ForceKineticAndLateral 0x587330.
+void Vehicle::tire_forces(Wheel& w) {
+    const BrakeInfo& br = info_.brakes;
+    const float bt = br.brake_torque * w.brake * kBrakeFactor;
+    const float ht = br.handbrake_torque * w.handbrake * kHandbrakeFactor;
+    if (!w.locked) w.torque += w.omega > 0 ? -bt : bt;
+    if (!w.locked) w.torque += w.omega > 0 ? -ht : ht;
+    const float vx = dot(w.hub_velocity, w.world_axis[0]);
+    const float vy = dot(w.hub_velocity, w.world_axis[1]);
+    const float alpha = folded_slip_angle(vx, vy);
+    w.slip_angle = alpha;
+    w.slip = w.radius * w.omega - vx;
+    w.slip_hold = w.slip;
+    // Bremsmoment bei rückwärts schlupfendem Rad ohne Handbremse auf 15 % (Schalter car+0x3c->+0x1c vermutet 0).
+    if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
+    const float s = std::sqrt(w.slip * w.slip + vy * vy);
+    if (s != 0 && (vy != 0 || vx != 0)) {
+        float mu = kSurfaceSliding * w.tire->sliding_friction * w.grip_scale;
+        const float k = (1.0f / s) * mu * w.load;
+        lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
+        if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
+            // Gleiten: Kraft entlang des Schlupfvektors mit der Gleitgrenze. tire[+0] (Grad) gegen alpha (rad)
+            // wie im Original, greift also praktisch nie.
+            w.sliding = true;
+            w.fx = w.slip * k;
+            w.fy = -(k * vy);
+            if (forward_speed_ * kMph < 1.0f && mu > 0.1f) {
+                mu = 1.0f / mu;
+                w.fx *= mu;
+                w.fy *= mu;
+            }
+            return;
+        }
+    }
+    w.sliding = false;
+    w.fx = w.torque / w.radius;
+    const float sv = vx <= 0 ? -1.0f : 1.0f;
+    const float sa = alpha <= 0 ? 1.0f : -1.0f;
+    w.fy = lateral_curve(w, w.load, std::fabs(alpha)) * sa * sv;
+}
+
+// Wheel::ForceClampAndWorld 0x587830.
+void Vehicle::tire_clamp(Wheel& w) {
+    bool boost = false;
+    if (w.torque > 0 && !w.locked) {
+        boost = true;
+        w.fx *= kDriveBoost;
+    }
+    const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
+    const float limit = kSurfaceStatic * w.tire->static_friction * w.grip_scale * w.load;
+    if (f <= limit || f <= kMinStep) {
+        if (boost) w.fx /= kDriveBoost;
+    } else {
+        w.fx *= limit / f;
+        w.fy *= limit / f;
+    }
+    w.grip_use = (limit <= kMinStep || f / limit > 1.0f) ? 1.0f : f / limit;
+    if (w.sliding || w.locked) w.grip_use = 1;
+    if (!w.in_contact) w.grip_use = 0;
+    // Ein Teil der Seitenkraft schiebt nach vorn: Fx -= 0.5 * sin(alpha) * Fy, sobald |v_längs| > 1.
+    const float vx = dot(w.hub_velocity, w.world_axis[0]);
+    const float vy = dot(w.hub_velocity, w.world_axis[1]);
+    const float alpha = folded_slip_angle(vx, vy);
+    if (std::fabs(vx) > 1.0f) w.fx -= std::sin(alpha) * w.fy * kSlideDrag;
+    w.world_force = w.world_axis[0] * w.fx + w.world_axis[1] * w.fy + w.world_axis[2] * w.load;
+}
+
+// DriveTrain 0x46e5b0: Automatik (-1) oder Gangwunsch (0 = R, 2.. = Gang).
+void Vehicle::auto_gearbox(int request) {
+    DriveTrain& d = drivetrain_;
+    const TransmissionInfo& t = info_.transmission;
+    const EngineInfo& e = info_.engine;
+    if (request != -1) {
+        if (request == d.gear || request == d.target) return;
+        d.target = request;
+        return;
+    }
+    const int g = d.gear;
+    const float rpm = engine_.omega * kRadPerSecToRpm;
+    if (g < 2) {
+        d.target = 2;
+        return;
+    }
+    if (d.state != 3) return;
+    auto up = [&](int gear) {  // 0x46d700
+        return std::min(d.up_offset + d.up_rpm[static_cast<size_t>(gear)], e.redline_rpm);
+    };
+    const float up_here = up(g);
+    float down = d.down_offset + d.down_rpm[static_cast<size_t>(g)];
+    float floor_rpm = 0;
+    if (g == 2) {
+        down = engine_.throttle >= kDriveThrottle ? 0.0f : e.idle_rpm + kShiftFallback;
+    } else {
+        floor_rpm = (t.ratios[static_cast<size_t>(g)] / t.ratios[static_cast<size_t>(g - 1)]) * up(g - 1) -
+                    kDownShiftMargin;
+    }
+    if (rpm < up_here || t.gear_count + 1 <= g) {
+        if (rpm <= down && rpm <= floor_rpm) d.target = g - 1;
+    } else {
+        bool all = true;
+        for (const Wheel& w : w_) all = all && w.in_contact && w.slip < kUpShiftSlip;
+        if (all) d.target = g + 1;
+    }
+}
+
+// Driver::SteerUpdate 0x460970 mit SteerLimitFromSpeed 0x460a80 und SteerRateLimit 0x460de0.
+void Vehicle::steering(const VehicleControls& c, float dt) {
+    const float input = clampf(c.steer, -1, 1);
+    const float v = forward_speed_;
+    // 0x460a80: Grenzwinkel aus Geschwindigkeit, Pedalen und Eingabe.
+    const float pedals = 1.0f - ((throttle_ + 1.0f) - (handbrake_ + brake_) * 0.5f) * 0.5f;
+    float limit = dyn::kSteerInput(std::fabs(input)) * ((pedals * dyn::kSteerSpeed(v) * kSteerThrottleMix + 1.0f) *
+                                                        dyn::kSteerMax(v));
+    const float slip = v >= kAssistMinSpeed ? slip_angle() : 0.0f;
+    const float slip_deg = std::fabs(slip * kRadToDeg);
+    const float sp = speed();
+    if (!countersteer_) {
+        if (slip_deg > kCounterOnDeg && sp >= kCounterOnSpeed) countersteer_ = true;
+    } else if (slip_deg < kCounterOffDeg || sp < kCounterOffSpeed) {
+        countersteer_ = false;
+    }
+    if (input * slip * kRadToDeg < 0 && (countersteer_ || slip_deg > limit)) {
+        // Gegenlenken: Grenze folgt dem Schwimmwinkel (Tabelle 0x705f34, außerhalb des Driftmodus).
+        const float f = dyn::kCounterSteer(std::fabs(input));
+        limit = std::min(f * slip_deg, f * kSteerMaxDeg);
+    }
+    if (limit >= kSteerMaxDeg) limit = kSteerMaxDeg;
+    steer_limit_prev_ = limit;
+
+    // 0x460970: Zielwinkel = Grenze * Eingabe * phys+0x270, oben bei 45 gekappt.
+    float target = limit * input * info_.steering_ratio;
+    if (!(target < kSteerMaxDeg)) target = kSteerMaxDeg;
+    // 0x460de0: Lenkgeschwindigkeit in Grad/s. Vermutet: der Verlauf (SteerHistory 0x584500) ist durch den
+    // Einzelwert ersetzt.
+    const float in_rate = dt > 0 ? std::fabs((input - steer_input_prev_) / dt) : 0.0f;
+    const float rate = dyn::kSteerRateInput(std::fabs(input)) *
+                       (dyn::kSteerRate(in_rate) * dyn::kSteerSpeed(v) * kSteerRateBase);
+    steer_input_prev_ = input;
+    const float step = rate * dt;
+    const float prev = steer_deg_;
+    float next = target;
+    if (next > prev + step) next = prev + step;
+    if (next < prev - step) next = prev - step;
+    if (std::fabs(next) < kSteerDeadDeg) next = 0;
+    // Driver+0x70 ist ein short (65536 = 360 Grad).
+    const int units = static_cast<int>(next * 65536.0f) / 360;
+    steer_deg_ = static_cast<float>(static_cast<int16_t>(units)) * (360.0f / 65536.0f);
+}
+
+// PhysicsMover::RefreshCarState 0x4789d0 und die Darstellungswerte.
+void Vehicle::refresh_state() {
+    forward_speed_ = dot(body_.vel, body_.axis[0]);
+    int on = 0;
+    for (size_t i = 0; i < 4; ++i) {
+        const Wheel& w = w_[i];
+        on += w.in_contact ? 1 : 0;
+        WheelState& v = view_[i];
+        v.contact = w.contact;
+        v.hub = w.hub;
+        v.grounded = w.in_contact;
+        v.load = w.load;
+        v.compression = w.x;
+        v.steer = std::atan2(w.local_axis[0].y, w.local_axis[0].x);
+        v.slip_angle = w.slip_angle;
+        v.slip_speed = w.slip;
+        v.spin_rate = w.omega;
+        v.spin_angle = w.angle;
+        v.grip_scale = w.grip_scale;
+        v.grip_use = w.grip_use;
+        v.sliding = w.sliding;
+        v.locked = w.locked != 0;
+        v.force_x = w.fx;
+        v.force_y = w.fy;
+        // CarState+0x384/+0x388: max |Längsschlupf| / 6 (0x6ffe50), höchstens 1.
+        v.skid = w.in_contact ? std::min(std::fabs(w.slip) / 6.0f, 1.0f) : 0.0f;
+    }
+    wheels_on_ground_ = on;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Abfragen
+
+Vec3 Vehicle::position() const {
+    Vec3 cg;
+    to_world(info_.cg_offset, cg);
+    return body_.pos - cg;
+}
+
+float Vehicle::heading() const { return std::atan2(body_.axis[0].y, body_.axis[0].x); }
+
+float Vehicle::speed() const { return length(body_.vel); }
+
+float Vehicle::forward_speed() const { return dot(body_.vel, body_.axis[0]); }
+
+// CarState::GetSlipAngle 0x464ed0: Blickrichtung minus Richtung der Geschwindigkeit, in (-pi, pi].
+float Vehicle::slip_angle() const {
+    if (body_.vel.x == 0 && body_.vel.y == 0) return 0;
+    return wrap_pi(heading() - std::atan2(body_.vel.y, body_.vel.x));
+}
+
+float Vehicle::rpm() const { return engine_.omega * kRadPerSecToRpm; }
 
 float Vehicle::shift_up_rpm(int gear) const {
-    if (gear < 1 || gear > info_.transmission.gear_count) return info_.engine.redline_rpm;
-    return shift_up_[static_cast<size_t>(gear)];
-}
-
-float Vehicle::down_shift_rpm(int gear) const {
-    // vermutet: Drehzahl direkt nach dem Hochschalten in diesen Gang, davon 75 %.
-    if (gear <= 1) return 0;
-    return shift_up_rpm(gear - 1) * gear_ratio(gear) / gear_ratio(gear - 1) * kDownShift;
-}
-
-float Vehicle::gear_ratio(int gear) const {
-    // Index 0 = Rückwärts, 1 = Leerlauf, 2.. = Gänge (0x46d9f0: info+0x20+gear*4).
-    const int i = gear + 1;
-    if (i < 0 || i >= static_cast<int>(info_.transmission.ratios.size())) return 0;
-    return info_.transmission.ratios[static_cast<size_t>(i)];
-}
-
-void Vehicle::reset(Vec3 position, float heading) {
-    position_ = position;
-    heading_ = heading;
-    velocity_ = {};
-    yaw_rate_ = 0;
-    vertical_speed_ = 0;
-    steer_angle_ = steer_input_ = 0;
-    handbrake_ramp_ = 1;
-    accel_long_ = accel_lat_ = 0;
-    gear_ = shift_target_ = 1;
-    clutch_ = 1;
-    rpm_ = info_.engine.idle_rpm;
-    limiter_time_ = 0;
-    for (WheelState& w : wheels_) {
-        w.slip_speed = w.slip_angle = w.grip_use = w.force_x = w.force_y = w.spin_angle = 0;
-        w.sliding = w.locked = false;
-    }
-    // Auf den Boden setzen: so tun, als käme das Auto von genau hier.
-    GroundHit hit;
-    if (ground_.query({position.x, position.y, position.z + kProbeUp}, hit) && !hit.is_wall)
-        position_.z = hit.height + ride_height_;
-    grounded_ = true;
-    follow_ground(position_, kSubstep);
-    vertical_speed_ = 0;
-}
-
-void Vehicle::resolve_contact(Vec3 normal, float depth) {
-    Vec3 n = {normal.x, normal.y, 0};
-    const float len = std::sqrt(dot(n, n));
-    if (len < 0.1f || depth <= 0) return;
-    n = n * (1 / len);
-    position_.x += n.x * depth;
-    position_.y += n.y * depth;
-    const float into = velocity_.x * n.x + velocity_.y * n.y;
-    if (into < 0) {
-        // Vermutet: kaum Abprallen (0.2), Reibung an der Wand nimmt 10 % der Gleitgeschwindigkeit je Kontakt.
-        constexpr float kBounce = 0.2f, kScrape = 0.9f;
-        Vec3 along = {velocity_.x - n.x * into, velocity_.y - n.y * into, 0};
-        velocity_.x = along.x * kScrape - n.x * into * kBounce;
-        velocity_.y = along.y * kScrape - n.y * into * kBounce;
-        yaw_rate_ *= 0.7f;
-    }
-    for (WheelState& w : wheels_) {
-        w.contact.x += n.x * depth;
-        w.contact.y += n.y * depth;
-    }
-}
-
-float Vehicle::speed() const { return std::sqrt(velocity_.x * velocity_.x + velocity_.y * velocity_.y); }
-
-float Vehicle::forward_speed() const { return velocity_.x * std::cos(heading_) + velocity_.y * std::sin(heading_); }
-
-float Vehicle::slip_angle() const {
-    // CarState::GetSlipAngle 0x464ed0: Richtung minus atan2(v). Hier Fahrt minus Blick, damit positiv = Heck links.
-    if (speed() < 0.1f) return 0;
-    return wrap_angle(std::atan2(velocity_.y, velocity_.x) - heading_);
-}
-
-void Vehicle::step(const VehicleControls& controls, float dt) {
-    if (!(dt > 0)) return;
-    const int n = std::max(1, static_cast<int>(std::ceil(dt / kSubstep - 1e-4f)));
-    const float h = dt / static_cast<float>(n);
-    VehicleControls c = controls;
-    for (int i = 0; i < n; ++i) {
-        substep(c, h);
-        c.shift = 0;  // Schaltwunsch nur einmal
-    }
-}
-
-void Vehicle::update_steering(const VehicleControls& c, float dt) {
-    const float target = clamp(c.steer, -1, 1);
-    const float rate = (std::fabs(target) < std::fabs(steer_input_) || target * steer_input_ < 0) ? kSteerReturn : kSteerRate;
-    const float d = target - steer_input_;
-    steer_input_ += clamp(d, -rate * dt, rate * dt);
-    const float limit = uniform_lookup(kSteerLimit, 10, 0.0f, 160.0f, std::fabs(forward_speed()));
-    steer_angle_ = steer_input_ * limit * kDegToRad;
-}
-
-void Vehicle::request_gear(int gear) {
-    const int n = info_.transmission.gear_count;
-    gear = std::max(-1, std::min(n, gear));
-    if (gear != gear_) shift_target_ = gear;
-}
-
-void Vehicle::update_gearbox(const VehicleControls& c, float throttle, float brake, float coupled_rpm, float dt) {
-    const float rate = info_.transmission.clutch_rate;
-    if (shift_target_ != gear_) {
-        // DriveTrain::GetDerivative 0x46dfa0: Kupplung auf, Gang wechseln, Kupplung zu.
-        clutch_ -= kClutchOpen * rate * dt;
-        if (clutch_ <= 0) {
-            clutch_ = 0;
-            gear_ = shift_target_;
-        }
-        return;
-    }
-    if (clutch_ < 1) {
-        clutch_ = std::min(1.0f, clutch_ + kClutchClose * rate * dt);
-        return;
-    }
-    const int n = info_.transmission.gear_count;
-    const float fs = forward_speed();
-    if (!c.automatic) {
-        if (c.shift != 0) request_gear(gear_ + c.shift);
-        return;
-    }
-    // Automatik (vermutet, der Originalablauf ist nicht nachgezeichnet; Schaltpunkte selbst aus 0x46d1c0).
-    if (gear_ == 0) {
-        request_gear(1);
-    } else if (gear_ == -1) {
-        if (c.throttle > 0.1f && c.brake < 0.05f && fs > -0.5f) request_gear(1);
-    } else if (brake > 0.1f && throttle < 0.05f && std::fabs(fs) < 0.5f && speed() < 0.5f) {
-        request_gear(-1);
-    } else if (gear_ < n && rpm_ >= shift_up_rpm(gear_) && throttle > 0 && grounded_) {
-        request_gear(gear_ + 1);
-    } else if (gear_ > 1 && coupled_rpm < down_shift_rpm(gear_)) {
-        request_gear(gear_ - 1);
-    }
-}
-
-float Vehicle::engine_torque(float throttle) const {
-    // Engine::ComputeTorque 0x46cff0: Kurve(rpm) * Skala * Gas [* 1.05], Motorbremse -(1 - Gas) * Kurve3(rpm).
-    const EngineInfo& e = info_.engine;
-    const float thr = limiter_time_ > 0 ? 0.0f : throttle;
-    const float drive = uniform_lookup(torque_curve_.data(), 9, e.idle_rpm, e.max_rpm, rpm_) * kTorqueBoost * thr;
-    const float braking = uniform_lookup(e.engine_brake.data(), 3, e.idle_rpm, e.max_rpm, rpm_);
-    return drive - (1 - thr) * braking;
-}
-
-void Vehicle::substep(const VehicleControls& c, float dt) {
-    const EngineInfo& e = info_.engine;
-    float throttle = clamp(c.throttle, 0, 1);
-    float brake = clamp(c.brake, 0, 1);
-    if (c.automatic && gear_ == -1) std::swap(throttle, brake);  // vermutet: im Rückwärtsgang gibt "Bremse" Gas
-    const float handbrake = clamp(c.handbrake, 0, 1);
-
-    update_steering(c, dt);
-    // this+0x7c (physics.md a): fällt 20/s ab Handbremse 0.5, steigt 1/s, Bereich 0.5..1.
-    handbrake_ramp_ = handbrake < 0.5f ? std::min(1.0f, handbrake_ramp_ + kRampUp * dt)
-                                       : std::max(kRampMin, handbrake_ramp_ - kRampDown * dt);
-
-    // --- Motor und Antrieb ---
-    float wheel_omega = 0;  // mittlere Winkelgeschwindigkeit der angetriebenen Räder, gewichtet
-    const float cos_h = std::cos(heading_), sin_h = std::sin(heading_);
-    const float vx = velocity_.x * cos_h + velocity_.y * sin_h;
-    const float vy = -velocity_.x * sin_h + velocity_.y * cos_h;
-    for (size_t i = 0; i < 4; ++i) {
-        const WheelState& w = wheels_[i];
-        const CarWheelInfo& wi = info_.wheels[i];
-        const float cvx = vx - yaw_rate_ * wi.position.y;
-        const float cvy = vy + yaw_rate_ * wi.position.x;
-        const float sa = w.front ? steer_angle_ : 0.0f;
-        const float v_long = cvx * std::cos(sa) + cvy * std::sin(sa);
-        wheel_omega += w.drive_share * (v_long + w.slip_speed) / wi.radius;
-    }
-    const float total_ratio = gear_ratio(gear_) * final_drive_;
-    const float coupled_rpm = std::fabs(wheel_omega * total_ratio) * kRadPerSecToRpm;
-
-    update_gearbox(c, throttle, brake, coupled_rpm, dt);
-
-    const float ratio_now = gear_ratio(gear_) * final_drive_;
-    // DriveTrain::Idling 0x46e540: wenig Gas und Antrieb nicht über Leerlauf -> Kupplung trennt.
-    const bool idling = gear_ == 0 || (throttle < kIdleThrottle && coupled_rpm <= e.idle_rpm);
-    const float engaged = idling ? 0.0f : clutch_;
-    // Freie Drehzahl (vermutet): Leerlauf bis max nach Gas. Anfahrdrehzahl idle + [phys+0x1b0]*(redline-idle) (0x46d1c0 Eintrag 1, vermutet).
-    const float free_target = e.idle_rpm + throttle * (e.max_rpm - e.idle_rpm);
-    const float launch = e.idle_rpm + info_.transmission.launch_fraction * (e.redline_rpm - e.idle_rpm) * throttle;
-    const float free_rpm = rpm_ + (free_target - rpm_) * std::min(1.0f, kFreeRevRate * dt);
-    const float wheel_rpm = std::fabs(wheel_omega * ratio_now) * kRadPerSecToRpm;
-    // Anfahrdrehzahl nur beim Anfahren (1. Gang, Rückwärts); in höheren Gängen hängt der Motor an den Rädern.
-    const bool starting_off = gear_ == 1 || gear_ == -1;
-    const float floor_rpm = starting_off ? std::max(launch, e.idle_rpm) : e.idle_rpm;
-    const float tied_rpm = std::max(wheel_rpm, floor_rpm);
-    rpm_ = engaged * tied_rpm + (1 - engaged) * free_rpm;
-    rpm_ = clamp(rpm_, e.idle_rpm, e.max_rpm);  // 0x46ca90 klemmt die Motordrehzahl auf idle..max
-    limiter_time_ = std::max(0.0f, limiter_time_ - dt);
-    if (rpm_ > e.max_rpm - kLimiterMargin) limiter_time_ = kLimiterCut;  // 0x46ca90
-    engine_output_ = engine_torque(throttle);
-    // Schleifende Kupplung (Motor über der Raddrehzahl) überträgt nur Moment in Fahrtrichtung, keine Motorbremse
-    // (vermutet; die Kupplungsmomente von DriveTrain::ApplyClutchTorque 0x46e020 sind nicht nachgebaut).
-    const bool clutch_slipping = wheel_rpm < floor_rpm;
-    const float transmitted = clutch_slipping ? std::max(0.0f, engine_output_) : engine_output_;
-    const float axle_torque = transmitted * ratio_now * engaged;
-
-    // --- Lasten ---
-    const float m = info_.mass;
-    const float weight = m * kGravity * (grounded_ ? std::max(0.0f, ground_normal_.z) : 0.0f);
-    const float wheelbase = front_x_ - rear_x_;
-    const float d_long = m * accel_long_ * kCgHeight / wheelbase * 0.5f;
-
-    // Hinterachshilfe 0x4773f0 (physics.md a), Rundkurs/Sprint: 1 + |body+0x38| + min(0.35, (p280+p284)*(v/30)*|slip|).
-    const float car_slip = forward_speed() >= kAssistMinSpeed ? std::fabs(slip_angle()) : 0.0f;
-    const float pitch_term = std::fabs(forward_.z);  // body+0x38, vermutet z der Vorwärtsachse
-
-    float fx_sum = 0, fy_sum = 0, torque = 0;
-    for (size_t i = 0; i < 4; ++i) {
-        WheelState& w = wheels_[i];
-        const CarWheelInfo& wi = info_.wheels[i];
-        const TireInfo& tire = w.front ? info_.front_tire : info_.rear_tire;
-        const float axle_share = w.front ? front_axle_share_ : 1 - front_axle_share_;
-        float load = weight * axle_share * 0.5f + (w.front ? -d_long : d_long);
-        load += (w.left ? -1.0f : 1.0f) * m * accel_lat_ * kCgHeight / track_ * axle_share;
-        w.load = (grounded_ && w.grounded) ? std::max(0.0f, load) : 0.0f;
-        w.steer = w.front ? steer_angle_ : 0.0f;
-        w.force_x = w.force_y = 0;
-        const float r = wi.radius;
-        if (w.load <= 0) {
-            w.sliding = w.locked = false;
-            w.grip_use = 0;
-            w.slip_speed *= std::max(0.0f, 1 - kSlipRelax * dt);
-            continue;
-        }
-
-        const float cvx = vx - yaw_rate_ * wi.position.y;
-        const float cvy = vy + yaw_rate_ * wi.position.x;
-        const float cs = std::cos(w.steer), sn = std::sin(w.steer);
-        const float v_long = cvx * cs + cvy * sn;
-        const float v_lat = -cvx * sn + cvy * cs;
-
-        // Griffskala wheel+0x178 (0x4774a0): 0.85 überall; hinten zusätzlich ((Hilfe - 1) * Rampe + 1).
-        // Abweichung: Im Original wirkt der Faktor kumulativ auf das zweite Hinterrad (physics.md a, "RR gets it twice").
-        // Hier symmetrisch, damit links und rechts gleich fahren.
-        float scale = kBaseGrip;
-        if (!w.front) {
-            const float hb_in = handbrake > kHandbrakeBoostAbove ? handbrake + 0.5f : handbrake;
-            float assist = 1 + pitch_term;
-            if (!(hb_in > 0.5f && car_slip < kAssistHandbrakeSlip))
-                assist += std::min(kAssistCap,
-                                   (info_.rear_assist_base + info_.rear_assist_gain) * (speed() / kAssistSpeed) * car_slip);
-            scale *= (assist - 1) * handbrake_ramp_ + 1;
-        }
-        w.grip_scale = scale;
-        const float limit_static = tire.static_friction * scale * w.load;   // 0x587830 (Belag 1.0, 0x6ef2f4)
-        const float limit_slide = tire.sliding_friction * scale * w.load;   // 0x587330 (Belag 1.0, 0x6ef2f8)
-
-        // Bremsmomente (0x4774a0, 0x587330).
-        const float share = info_.brakes.front_share;
-        const float brake_in = 2 * (w.front ? share : 1 - share) * brake;
-        float hb_in = w.front ? 0.0f : handbrake;  // Tabelle 0x6ffe28: vorn 0, hinten 1
-        if (hb_in > kHandbrakeBoostAbove) hb_in += 0.5f;
-        const float brake_torque = info_.brakes.brake_torque * kBrakeFactor * brake_in +
-                                   info_.brakes.handbrake_torque * kHandbrakeFactor * hb_in;
-        const float drive_torque = axle_torque * w.drive_share;
-
-        // Effektive Trägheit: Rad plus über die Übersetzung gespiegelter Motor (vermutet).
-        const float inertia =
-            kWheelInertia + (w.drive_share > 0 ? e.inertia * ratio_now * ratio_now * engaged * w.drive_share : 0.0f);
-        const float omega = (v_long + w.slip_speed) / r;
-
-        // Wheel::LockTest 0x587220: blockiert, wenn 1.2 * Bremsmoment > Radius * Gleitgrenze.
-        w.locked = brake_torque > 0 && brake_torque * kLockFactor > r * limit_slide;
-        if (w.locked) w.slip_speed = -v_long;
-        w.sliding = w.locked || std::fabs(w.slip_speed) > kSlideSpeed;
-
-        float fx, fy;
-        if (w.sliding) {
-            // Gleitzweig 0x587330: Gleitgrenze entlang des Schlupfvektors (r*omega - v, v_quer).
-            const float mag = std::max(kSlideFloor, std::sqrt(w.slip_speed * w.slip_speed + v_lat * v_lat));
-            fx = limit_slide * w.slip_speed / mag;
-            fy = -limit_slide * v_lat / mag;
-            w.grip_use = 1;
-            w.slip_angle = std::atan2(v_lat, std::max(std::fabs(v_long), kSlipFloorSpeed));
-            if (!w.locked) {
-                const float brake_dir = omega > 0 ? -1.0f : (omega < 0 ? 1.0f : 0.0f);
-                const float net = (drive_torque + brake_dir * brake_torque) / r - fx;
-                const float before = w.slip_speed;
-                w.slip_speed += dt * r * r / inertia * net;
-                if (before * w.slip_speed < 0) w.slip_speed = 0;  // nicht über Null hinaus schwingen
-            }
-        } else {
-            // Haftzweig: Längskraft = Moment / Radius, Seitenkraft aus den Tabellen.
-            const float ramp = clamp(v_long / kBrakeRampSpeed, -1, 1);
-            fx = drive_torque / r - brake_torque / r * ramp - kRolling * w.load * ramp;
-            w.slip_angle = std::atan2(v_lat, std::max(std::fabs(v_long), kSlipFloorSpeed));
-            fy = -sign(v_lat) * lateral_force(std::fabs(w.slip_angle), w.load, tire);
-            // Reibkreis 0x587830: positive Antriebskraft zählt 1.5-fach; wird gekürzt, bleibt der Faktor drin.
-            const bool boost = drive_torque > 0 && fx > 0;
-            const float fx_test = boost ? fx * kDriveBoost : fx;
-            const float mag = std::sqrt(fx_test * fx_test + fy * fy);
-            const float wanted = fx;
-            if (mag > limit_static) {
-                const float k = limit_static / mag;
-                fx = fx_test * k;
-                fy *= k;
-            }
-            if (std::fabs(wanted) > std::fabs(fx) && wanted * fx >= 0) {
-                // Überschüssiges Moment dreht das Rad hoch bzw. runter (vermutet, ersetzt die Radintegration).
-                w.slip_speed += dt * r * r / inertia * (wanted - fx);
-            } else {
-                w.slip_speed *= std::max(0.0f, 1 - kSlipRelax * dt);
-            }
-            w.grip_use = limit_static > 0 ? std::min(1.0f, mag / limit_static) : 0.0f;
-        }
-        w.slip_speed = clamp(w.slip_speed, -60.0f, 60.0f);
-        w.force_x = fx * cs - fy * sn;
-        w.force_y = fx * sn + fy * cs;
-        fx_sum += w.force_x;
-        fy_sum += w.force_y;
-        torque += wi.position.x * w.force_y - wi.position.y * w.force_x;
-        w.spin_angle = wrap_angle(w.spin_angle + omega * dt);
-    }
-
-    // Gierbegrenzung body+0x1e0 = phys+0x288 (0x585410); physics.md nennt es eine Grenze des Giermoments.
-    if (info_.yaw_limit > 0) torque = clamp(torque, -info_.yaw_limit, info_.yaw_limit);
-
-    // --- Integration (halbimplizit wie 0x46aa40, dort explizit Euler je Teilschritt) ---
-    float ax = (fx_sum * cos_h - fy_sum * sin_h) / m;
-    float ay = (fx_sum * sin_h + fy_sum * cos_h) / m;
-    if (grounded_) {
-        // Hangabtrieb: waagrechter Anteil von g in der Bodenebene.
-        ax += kGravity * ground_normal_.z * ground_normal_.x;
-        ay += kGravity * ground_normal_.z * ground_normal_.y;
-    }
-    // Luftwiderstand k * v² mit k = phys+0x260 (accel.md §1.4: Stock phys+0x290 = 0, die Portierung nutzt 0x260; vermutet).
-    const float v = speed();
-    ax -= info_.drag * v * velocity_.x / m;
-    ay -= info_.drag * v * velocity_.y / m;
-
-    const float a_long = fx_sum / m, a_lat = fy_sum / m;
-    const float f = std::min(1.0f, dt / kAccelFilter);
-    accel_long_ += (a_long - accel_long_) * f;
-    accel_lat_ += (a_lat - accel_lat_) * f;
-
-    velocity_.x += ax * dt;
-    velocity_.y += ay * dt;
-    if (grounded_) yaw_rate_ += torque / info_.inertia.z * dt;
-    heading_ = wrap_angle(heading_ + yaw_rate_ * dt);
-
-    const Vec3 previous = position_;
-    position_.x += velocity_.x * dt;
-    position_.y += velocity_.y * dt;
-    follow_ground(previous, dt);
-}
-
-void Vehicle::follow_ground(Vec3 previous, float dt) {
-    const float cos_h = std::cos(heading_), sin_h = std::sin(heading_);
-    const Vec3 fh = {cos_h, sin_h, 0}, lh = {-sin_h, cos_h, 0};
-    const float contact_z = position_.z - ride_height_;
-
-    float heights[4] = {};
-    bool has[4] = {};
-    bool blocked = false;
-    Vec3 wall_normal = {};
-    for (size_t i = 0; i < 4; ++i) {
-        const Vec3 local = info_.wheels[i].position;
-        const Vec3 p = position_ + fh * local.x + lh * local.y;
-        GroundHit hit;
-        if (ground_.query({p.x, p.y, contact_z + kProbeUp}, hit)) {
-            if (hit.is_wall) {
-                blocked = true;
-                wall_normal = hit.normal;
-            } else {
-                has[i] = true;
-                heights[i] = hit.height;
-            }
-        }
-        wheels_[i].contact = {p.x, p.y, has[i] ? hit.height : contact_z};
-    }
-    // Steile Bodenfläche (GroundHit::is_wall, eigene Regel des Kollisionsmoduls): Die echten Wände (Flag 2) löst
-    // der Aufrufer über resolve_contact. Hier nur zurück auf die alte Stelle, wenn das Auto in den Hang hinein fährt.
-    // Fährt es davon weg (bergab über eine steile Kante), zählt das Rad als ohne Boden; sonst bliebe das Auto
-    // für immer an der alten Stelle stehen (Integration, TRACKB1001 bei (1414, -925)).
-    Vec3 n = {wall_normal.x, wall_normal.y, 0};
-    const float len = std::sqrt(dot(n, n));
-    if (len > 0.1f) n = n * (1 / len);
-    const float into = velocity_.x * n.x + velocity_.y * n.y;
-    if (blocked && grounded_ && len > 0.1f && into < 0) {
-        position_.x = previous.x;
-        position_.y = previous.y;
-        velocity_.x -= into * n.x * 1.2f;
-        velocity_.y -= into * n.y * 1.2f;
-        yaw_rate_ *= 0.5f;
-        update_orientation();
-        return;
-    }
-
-    // Ebene aus den Radhöhen; fehlende Räder übernehmen die Höhe des Gegenübers.
-    float front = 0, rear = 0, left = 0, right = 0;
-    int nf = 0, nr = 0, nl = 0, nrt = 0;
-    for (size_t i = 0; i < 4; ++i) {
-        wheels_[i].grounded = false;
-        if (!has[i]) continue;
-        if (wheels_[i].front) front += heights[i], ++nf;
-        else rear += heights[i], ++nr;
-        if (wheels_[i].left) left += heights[i], ++nl;
-        else right += heights[i], ++nrt;
-    }
-    const int count = nf + nr;
-    if (count == 0) {
-        // Kein Boden: frei fallen.
-        grounded_ = false;
-        vertical_speed_ -= kGravity * dt;
-        position_.z += vertical_speed_ * dt;
-        update_orientation();
-        return;
-    }
-    if (nf) front /= static_cast<float>(nf);
-    if (nr) rear /= static_cast<float>(nr);
-    if (nl) left /= static_cast<float>(nl);
-    if (nrt) right /= static_cast<float>(nrt);
-    if (!nf) front = rear;
-    if (!nr) rear = front;
-    if (!nl) left = right;
-    if (!nrt) right = left;
-
-    const float ground_center = rear + (front - rear) * (0 - rear_x_) / (front_x_ - rear_x_);
-    const float target = ground_center + ride_height_;
-    if (!grounded_) vertical_speed_ -= kGravity * dt;
-    const float predicted = position_.z + vertical_speed_ * dt;
-    if (predicted <= target + kGroundSnap) {
-        vertical_speed_ = grounded_ ? (target - position_.z) / dt : 0.0f;  // Landung verliert die Fallgeschwindigkeit
-        position_.z = target;
-        grounded_ = true;
-        slope_long_ = front - rear;
-        slope_lat_ = left - right;
-        for (size_t i = 0; i < 4; ++i) wheels_[i].grounded = has[i];
-    } else {
-        position_.z = predicted;
-        grounded_ = false;
-    }
-    update_orientation();
-}
-
-void Vehicle::update_orientation() {
-    const float cos_h = std::cos(heading_), sin_h = std::sin(heading_);
-    const Vec3 fh = {cos_h, sin_h, 0}, lh = {-sin_h, cos_h, 0};
-    const Vec3 f = normalize(fh * (front_x_ - rear_x_) + Vec3{0, 0, slope_long_});
-    const Vec3 l = normalize(lh * track_ + Vec3{0, 0, slope_lat_});
-    up_ = normalize(cross(f, l));
-    forward_ = f;
-    left_ = cross(up_, forward_);
-    if (grounded_) ground_normal_ = up_;
+    const int g = gear + 1;
+    if (g < 1 || g > info_.transmission.gear_count + 1) return 0;
+    return drivetrain_.up_rpm[static_cast<size_t>(g)];
 }
 
 Mat4 Vehicle::world_matrix() const {
     Mat4 m = Mat4::identity();
-    const Vec3 rows[3] = {forward_, left_, up_};
     for (int r = 0; r < 3; ++r) {
-        m.m[r][0] = rows[r].x;
-        m.m[r][1] = rows[r].y;
-        m.m[r][2] = rows[r].z;
+        m.m[r][0] = body_.axis[r].x;
+        m.m[r][1] = body_.axis[r].y;
+        m.m[r][2] = body_.axis[r].z;
     }
-    m.m[3][0] = position_.x;
-    m.m[3][1] = position_.y;
-    m.m[3][2] = position_.z;
+    const Vec3 p = position();
+    m.m[3][0] = p.x;
+    m.m[3][1] = p.y;
+    m.m[3][2] = p.z;
     return m;
+}
+
+Mat4 Vehicle::wheel_matrix(int i) const {
+    const Wheel& w = w_[static_cast<size_t>(i)];
+    Mat4 m = Mat4::identity();
+    for (int r = 0; r < 3; ++r) {
+        m.m[r][0] = w.world_axis[r].x;
+        m.m[r][1] = w.world_axis[r].y;
+        m.m[r][2] = w.world_axis[r].z;
+    }
+    m.m[3][0] = w.hub.x;
+    m.m[3][1] = w.hub.y;
+    m.m[3][2] = w.hub.z;
+    return m;
+}
+
+// Eigenes Modell (Wandreaktion des Originals über 0x440e00/0x440d30 nicht nachgebaut): waagrecht herausschieben,
+// dann ein Stoß am Karosseriepunkt, der am tiefsten in der Wand steckt (Ecken des Quaders phys+0x114, gleich
+// tiefe Ecken gemittelt). Stoßzahl 0.2, Gleitreibung 0.3 entlang der Wand. Der Stoß am Eckpunkt dreht das Auto
+// an der Wand entlang, statt es stehen zu lassen.
+void Vehicle::resolve_contact(Vec3 normal, float depth) {
+    Vec3 n = {normal.x, normal.y, 0};
+    const float len = length(n);
+    if (len < 0.1f || depth <= 0) return;
+    n = n * (1 / len);
+    body_.pos.x += n.x * depth;
+    body_.pos.y += n.y * depth;
+    for (Wheel& w : w_) {
+        w.hub = w.hub + n * depth;
+        w.contact = w.contact + n * depth;
+    }
+    // Berührpunkt relativ zum Schwerpunkt, in Höhe des Schwerpunkts.
+    const float hl = info_.dimensions.x * 0.5f, hw = info_.dimensions.y * 0.5f;
+    const Vec3 corners[4] = {{hl, hw, 0}, {hl, -hw, 0}, {-hl, -hw, 0}, {-hl, hw, 0}};
+    float depth_of[4];
+    float least = 1e9f;
+    for (int k = 0; k < 4; ++k) {
+        Vec3 r;
+        to_world(corners[k] - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0}, r);
+        depth_of[k] = dot(r, n);
+        least = std::min(least, depth_of[k]);
+    }
+    Vec3 local;
+    int count = 0;
+    for (int k = 0; k < 4; ++k)
+        if (depth_of[k] < least + 0.05f) local = local + corners[k], ++count;
+    local = local * (1.0f / static_cast<float>(count)) - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0};
+    Vec3 r;
+    to_world(local, r);
+    const Vec3 vp = body_.vel + cross(body_.omega, r);
+    const float vn = dot(vp, n);
+    if (vn < 0) {
+        constexpr float kBounce = 0.2f, kFriction = 0.3f;
+        auto inv_eff = [&](Vec3 dir) { return body_.inv_mass + dot(dir, cross(omega_from(cross(r, dir)), r)); };
+        const float j = -(1.0f + kBounce) * vn / inv_eff(n);
+        Vec3 impulse = n * j;
+        Vec3 t = vp - n * vn;
+        t.z = 0;
+        const float vt = length(t);
+        if (vt > 1e-4f) {
+            t = t * (1.0f / vt);
+            const float jt = std::min(kFriction * j, vt / inv_eff(t));
+            impulse = impulse - t * jt;
+        }
+        body_.momentum = body_.momentum + impulse;
+        body_.ang_momentum = body_.ang_momentum + cross(r, impulse);
+        body_.vel = body_.momentum * body_.inv_mass;
+        body_.omega = omega_from(body_.ang_momentum);
+    }
+    refresh_state();
 }
 
 }  // namespace nfsu
