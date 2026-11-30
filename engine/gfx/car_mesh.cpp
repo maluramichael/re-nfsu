@@ -1,18 +1,25 @@
 #include "gfx/car_mesh.h"
 
-#include <algorithm>
 #include <cstring>
+#include <memory>
 #include <stdexcept>
 
+#include "gfx/shader.h"
 #include "gfx/texture_cache.h"
+#include "shaders/car_ps.h"
+#include "shaders/car_vs.h"
 
 namespace nfsu {
 namespace {
 
 // 36-Byte-Vertex: float3 Position, float3 Normale, D3DCOLOR, float2 UV (Caliko06 car_assets.md Abschnitt 3).
-// Die Vertexfarbe nutzt car.efx nicht; hier ebenso (Materialfarbe statt Vertexfarbe).
+// Gleiches FVF wie car.efx (FVF = XYZ | NORMAL | DIFFUSE | TEX1); die Vertexfarbe liest car.efx nicht.
 constexpr DWORD kFvf = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX1;
 constexpr uint32_t kStride = 36;
+
+// Register von shaders/car.vs.hlsl und car.ps.hlsl.
+constexpr UINT kVsWorldView = 4, kVsLocalEye = 8, kVsHarmonic = 9, kVsDiffuseMin = 19, kVsPowers = 25;
+constexpr UINT kPsEnvmapMin = 0;
 
 template <typename T>
 void upload(T* buffer, const void* data, size_t bytes) {
@@ -22,14 +29,11 @@ void upload(T* buffer, const void* data, size_t bytes) {
     buffer->Unlock();
 }
 
-D3DCOLORVALUE color(Vec3 v, float a = 1) { return {v.x, v.y, v.z, a}; }
-
-DWORD to_argb(Vec3 v) {
-    auto c = [](float f) { return static_cast<DWORD>(std::min(std::max(f, 0.0f), 1.0f) * 255.0f + 0.5f); };
-    return D3DCOLOR_ARGB(255, c(v.x), c(v.y), c(v.z));
-}
-
 }  // namespace
+
+std::unique_ptr<ShaderProgram> make_car_program(IDirect3DDevice9* device) {
+    return std::make_unique<ShaderProgram>(device, g_car_vs, g_car_ps);
+}
 
 bool CarMesh::supports(const Solid& s) {
     return s.vertex_stride == kStride && s.vertex_count > 0 && !s.indices.empty();
@@ -48,23 +52,44 @@ CarMesh::CarMesh(IDirect3DDevice9* device, const Solid& solid) : vertex_count_(s
     upload(indices_.get(), solid.indices.data(), ib_bytes);
 }
 
-void CarMesh::draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world,
+void CarMesh::draw(IDirect3DDevice9* device, const TextureCache& textures, const CarDrawParams& p,
                    const std::vector<SurfaceLook>& looks, bool translucent_pass) const {
     if (looks.size() != groups_.size()) throw std::logic_error("CarMesh::draw: je Gruppe genau ein SurfaceLook");
-    device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&world));
+    bool any = false;
+    for (const SurfaceLook& l : looks) any = any || l.translucent == translucent_pass;
+    if (!any) return;
+
+    // 0x410400: WorldViewProj = Welt * ViewProj, WorldView = Welt * View.
+    const Mat4 world_view = p.world * p.view;
+    set_vs_matrix(device, 0, world_view * p.projection);
+    set_vs_matrix(device, kVsWorldView, world_view);
+    // 0x40f7c0: LocalEyePos (w = 1) und HarmonicCoeff[10].
+    set_vs_vector(device, kVsLocalEye, p.rig.local_eye.x, p.rig.local_eye.y, p.rig.local_eye.z, 1.0f);
+    device->SetVertexShaderConstantF(kVsHarmonic, &p.rig.harmonic.c[0][0], 10);
+
     device->SetFVF(kFvf);
     device->SetStreamSource(0, vertices_.get(), 0, kStride);
     device->SetIndices(indices_.get());
     for (size_t i = 0; i < groups_.size(); ++i) {
         const SurfaceLook& look = looks[i];
         if (look.translucent != translucent_pass) continue;
-        D3DMATERIAL9 m = {};
-        m.Diffuse = color(look.diffuse, look.alpha);
-        m.Ambient = color(look.ambient);
-        m.Specular = color(look.specular);
-        m.Power = look.specular_power;
-        device->SetMaterial(&m);
-        device->SetRenderState(D3DRS_TEXTUREFACTOR, to_argb(look.reflection));
+        // 0x40fae0: Materialkonstanten nach der Flag-Regel.
+        const CarMaterialConstants m = gate_car_material(look.material, look.mesh_flags, p.reflections);
+        const float block[6][4] = {
+            {m.diffuse_min[0], m.diffuse_min[1], m.diffuse_min[2], m.diffuse_min[3]},
+            {m.diffuse_range[0], m.diffuse_range[1], m.diffuse_range[2], m.diffuse_range[3]},
+            {m.specular_min[0], m.specular_min[1], m.specular_min[2], m.specular_min[3]},
+            {m.specular_range[0], m.specular_range[1], m.specular_range[2], m.specular_range[3]},
+            {m.envmap_min[0], m.envmap_min[1], m.envmap_min[2], m.envmap_min[3]},
+            {m.envmap_range[0], m.envmap_range[1], m.envmap_range[2], m.envmap_range[3]}};
+        device->SetVertexShaderConstantF(kVsDiffuseMin, &block[0][0], 6);
+        set_vs_vector(device, kVsPowers, m.specular_power, m.envmap_power, 0, 0);
+        device->SetPixelShaderConstantF(kPsEnvmapMin, &block[4][0], 2);
+
+        // RenderQueue_BindMaterial 0x40f3d0 für den Auto-Effekt (Slot 5): durchsichtig -> Alphablending (0x410550),
+        // CULL 2 (CW), Tiefe schreiben; sonst CULL 1 (NONE), Tiefe schreiben.
+        device->SetRenderState(D3DRS_ALPHABLENDENABLE, look.translucent ? TRUE : FALSE);
+        device->SetRenderState(D3DRS_CULLMODE, look.translucent ? D3DCULL_CW : D3DCULL_NONE);
         device->SetRenderState(D3DRS_ALPHATESTENABLE, look.alpha_test ? TRUE : FALSE);
         device->SetTexture(0, textures.find(look.texture));
         const MeshGroup& g = groups_[i];
@@ -72,50 +97,37 @@ void CarMesh::draw(IDirect3DDevice9* device, const TextureCache& textures, const
     }
 }
 
-void begin_car_pass(IDirect3DDevice9* device, bool translucent_pass) {
-    device->SetRenderState(D3DRS_LIGHTING, TRUE);
-    device->SetRenderState(D3DRS_SPECULARENABLE, TRUE);
-    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    device->SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_MATERIAL);
-    device->SetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_MATERIAL);
-    device->SetRenderState(D3DRS_SPECULARMATERIALSOURCE, D3DMCS_MATERIAL);
-    // Stufe 0: Textur * Licht, Alpha = Texturalpha * Materialalpha.
-    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-    device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-    device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-    // Stufe 1: + Texturalpha * Spiegelungsersatz (car.efx: Texturalpha ist die Reflexionsmaske).
-    device->SetTexture(1, nullptr);
-    device->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATEALPHA_ADDCOLOR);
-    device->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
-    device->SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-    device->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-    device->SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
-    device->SetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
-    device->SetTextureStageState(2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    // Durchsichtige Gruppen wie RenderQueue_BindMaterial 0x40f3d0: Alphablending an, Tiefe nicht schreiben.
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, translucent_pass ? TRUE : FALSE);
+void begin_car_pass(IDirect3DDevice9* device, const ShaderProgram& program, IDirect3DCubeTexture9* environment) {
+    program.bind(device);
+    device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+    device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+    // BaseSrcBlend/BaseDestBlend setzt 0x410550 aus Registern, deren Werte nicht gelesen sind: übliches Mischen (vermutet).
     device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
     device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, translucent_pass ? FALSE : TRUE);
+    // car.efx sampler samp: WRAP, LINEAR (MIP, MIN, MAG).
+    device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
+    device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    for (D3DSAMPLERSTATETYPE s : {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER})
+        device->SetSamplerState(0, s, D3DTEXF_LINEAR);
+    // envmap_sampler: CLAMP, LINEAR.
+    device->SetTexture(1, environment);
+    device->SetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+    device->SetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    device->SetSamplerState(1, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+    for (D3DSAMPLERSTATETYPE s : {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER})
+        device->SetSamplerState(1, s, D3DTEXF_LINEAR);
 }
 
 void end_car_pass(IDirect3DDevice9* device) {
-    device->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-    device->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-    device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-    device->SetRenderState(D3DRS_SPECULARENABLE, FALSE);
+    unbind_shaders(device);
+    device->SetTexture(1, nullptr);
+    device->SetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
+    device->SetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    device->SetSamplerState(1, D3DSAMP_ADDRESSW, D3DTADDRESS_WRAP);
+    device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
     device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    D3DMATERIAL9 white = {};
-    white.Diffuse = {1, 1, 1, 1};
-    white.Ambient = {1, 1, 1, 1};
-    device->SetMaterial(&white);
 }
 
 }  // namespace nfsu
