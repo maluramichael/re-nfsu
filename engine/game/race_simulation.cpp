@@ -1,0 +1,211 @@
+#include "game/race_simulation.h"
+
+#include <algorithm>
+#include <stdexcept>
+
+#include "assets/chunk.h"
+#include "core/file.h"
+
+namespace nfsu {
+namespace {
+
+// KI-Befehle auf die Fahrphysik: gleiche Lenkrichtung (beide positiv = Kurswinkel wächst = links, y links).
+// Rückwärts: Mit Automatik legt Vehicle bei Stillstand und Bremse den Rückwärtsgang ein und tauscht dann
+// Gas und Bremse (vehicle.cpp update_gearbox), also kommt der Gaswunsch auf die Bremse.
+VehicleControls to_vehicle(const DriveControls& d) {
+    VehicleControls v;
+    v.steer = std::clamp(d.steer, -1.0f, 1.0f);
+    if (d.reverse) {
+        v.brake = d.throttle;
+    } else {
+        v.throttle = d.throttle;
+        v.brake = d.brake;
+    }
+    v.automatic = true;
+    return v;
+}
+
+}  // namespace
+
+RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& setup) {
+    const ChunkFile globalb = ChunkFile::load(path_join(path_join(data_dir, "Global"), "GLOBALB.BUN"));
+    const std::vector<TrackInfo> tracks = load_track_infos(globalb);
+    const TrackInfo* info = find_track(tracks, setup.track_id);
+    if (!info)
+        throw std::runtime_error("Strecke " + std::to_string(setup.track_id) + " fehlt in der Streckenliste (GLOBALB 0x34201)");
+    info_ = *info;
+    car_infos_ = load_car_infos(globalb);
+
+    const ChunkFile trackb = ChunkFile::load(path_join(data_dir, info_.trackb_path()));
+    track_ = load_track_data(trackb);
+    collision_ = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
+    race_ = std::make_unique<Race>(track_, RaceConfig::for_track(info_, setup.laps, setup.reverse), collision_.get());
+
+    std::vector<std::string> cars = {setup.player_car};
+    cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
+    const std::vector<StartPose> grid = race_->grid(int(cars.size()));
+    for (size_t k = 0; k < cars.size(); ++k) {
+        const bool human = k == 0;
+        race_->add_racer(human ? "Spieler" : cars[k], human);
+        SimRacer r;
+        r.car = cars[k];
+        r.vehicle = std::make_unique<Vehicle>(find_car_info(car_infos_, cars[k]), *collision_);
+        r.vehicle->reset(grid[k].position, grid[k].heading);
+        if (!human || setup.autodrive) {
+            AiSettings s;
+            s.lane_offset = human ? 0.0f : (k % 2 ? 1.5f : -1.5f);
+            // Eigene Werte für das Physikauto: Der Wechsel in den Rückwärtsgang dauert (Kupplung, Automatik),
+            // 1,3 s aus ai_stuck.md reichen dann nicht zum Freikommen.
+            s.recover_time = 2.5f;
+            s.stuck_time = 1.0f;
+            s.recover_cooldown = 4.0f;
+            r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
+            const TrackCollision* walls = collision_.get();
+            // Fahrbare Linie: Punkte mit Boden und 1,6 m Abstand zu Wänden (halbe Autobreite plus Rand),
+            // Höhe aus der Kollision. Erreichbar heißt: keine Wand auf der Strecke dazwischen.
+            auto at_ground = [walls](Vec3 p, float& z) { return walls->ground_height_at(p.x, p.y, z); };
+            std::vector<SphereContact> probe;
+            r.ai->build_line(
+                [&](Vec3 p) {
+                    float z = 0;
+                    if (!at_ground(p, z)) return false;
+                    return walls->sphere_contacts({p.x, p.y, z + 0.8f}, 1.6f, polygon_kind::Wall, probe) == 0;
+                },
+                [&](Vec3 a, Vec3 b) {
+                    float za = 0, zb = 0;
+                    if (!at_ground(a, za) || !at_ground(b, zb)) return false;
+                    SegmentHit hit;
+                    return !walls->sweep({a.x, a.y, za + 0.7f}, {b.x, b.y, zb + 0.7f}, polygon_kind::Wall, hit);
+                });
+            r.ai->set_visibility([walls](Vec3 from, Vec3 to) {
+                // Zwei Linien im Abstand der Autobreite, 0,7 m über dem Bezugspunkt; nur Flag-2-Wände.
+                const Vec3 d = normalize(Vec3{to.x - from.x, to.y - from.y, 0});
+                const Vec3 side = Vec3{-d.y, d.x, 0} * 0.9f;
+                const Vec3 up{0, 0, 0.7f};
+                SegmentHit hit;
+                return !walls->sweep(from + side + up, to + side + up, polygon_kind::Wall, hit) &&
+                       !walls->sweep(from - side + up, to - side + up, polygon_kind::Wall, hit);
+            });
+        }
+        racers_.push_back(std::move(r));
+    }
+    race_->start();
+}
+
+VehicleState RaceSimulation::state_of(size_t i) const {
+    const Vehicle& v = *racers_.at(i).vehicle;
+    VehicleState s;
+    s.position = v.position();
+    s.forward = v.forward();
+    s.velocity = v.velocity();
+    return s;
+}
+
+void RaceSimulation::set_player_controls(const VehicleControls& c) {
+    const int shift = player_controls_.shift != 0 ? player_controls_.shift : c.shift;
+    player_controls_ = c;
+    player_controls_.shift = shift;
+}
+
+void RaceSimulation::request_player_reset() { race_->request_reset(0, state_of(0)); }
+
+void RaceSimulation::resolve_walls(Vehicle& v) {
+    // Eigene Regel: zwei Kugeln (vorn, hinten), ein Auto ist rund 4,4 m lang. Nur Flag-2-Wände; Flag-8-Flächen
+    // zeigen meist nach unten (Unterseiten, module-collision.md) und würden das Auto in den Boden drücken.
+    const Vec3 up = v.up() * 0.6f;
+    for (const float along : {1.3f, -1.3f}) {
+        const Vec3 center = v.position() + v.forward() * along + up;
+        if (collision_->sphere_contacts(center, 1.0f, polygon_kind::Wall, contacts_) == 0) continue;
+        // Nur den tiefsten Kontakt auflösen: an jeder Naht melden zwei Nachbarvierecke (module-collision.md).
+        const SphereContact* deepest = &contacts_[0];
+        for (const SphereContact& c : contacts_)
+            if (c.depth > deepest->depth) deepest = &c;
+        v.resolve_contact(deepest->normal, deepest->depth);
+        ++wall_contacts_;
+    }
+}
+
+void RaceSimulation::physics_step(bool running) {
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        SimRacer& r = racers_[i];
+        VehicleControls c;
+        if (r.ai) {
+            c = to_vehicle(r.ai->update(state_of(i), kStep, running));
+        } else {
+            c = player_controls_;
+            player_controls_.shift = 0;
+        }
+        if (!running) {
+            // Eigene Regel: im Countdown mit der Handbremse festhalten. Bremse allein würde bei Stillstand den
+            // Rückwärtsgang einlegen (Automatik in vehicle.cpp) und das Auto rückwärts fahren lassen.
+            c.throttle = 0;
+            c.brake = 0;
+            c.handbrake = 1;
+            c.shift = 0;
+        }
+        r.vehicle->step(c, kStep);
+        resolve_walls(*r.vehicle);
+    }
+}
+
+void RaceSimulation::handle_events() {
+    for (const RaceEvent& e : race_->take_events()) {
+        if (e.type == RaceEventType::Reset && e.racer >= 0 && size_t(e.racer) < racers_.size()) {
+            SimRacer& r = racers_[size_t(e.racer)];
+            r.vehicle->reset(e.pose.position, e.pose.heading);
+            if (r.ai) r.ai->notify_reset();
+            r.stuck_for = 0;
+            r.anchor = e.pose.position;
+        }
+        events_.push_back(e);
+    }
+}
+
+void RaceSimulation::update(float dt) {
+    const bool running = race_->state() == RaceState::Running;
+    accumulator_ = (std::min)(accumulator_ + dt, 0.25f);
+    while (accumulator_ >= kStep) {
+        physics_step(running);
+        accumulator_ -= kStep;
+    }
+
+    std::vector<VehicleState> states;
+    for (size_t i = 0; i < racers_.size(); ++i) states.push_back(state_of(i));
+    race_->update(dt, states);
+    handle_events();
+
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        SimRacer& r = racers_[i];
+        if (!r.ai || !running || race_->racer(i).finished) {  // der Spieler darf stehen bleiben
+            r.stuck_for = 0;
+            r.anchor = states[i].position;
+            continue;
+        }
+        // Eigene Regel: kommt ein KI-Auto kStuckReset Sekunden lang nicht kStuckDistance weit, wird es zurückgesetzt,
+        // und zwar auf den Routenknoten kurz voraus. Der nächste Knoten (0x4314a0) läge oft genau an der Stelle,
+        // an der es hängt (Mittelstreifen, Hausecke).
+        const Vec3 moved = states[i].position - r.anchor;
+        if (dot(moved, moved) > kStuckDistance * kStuckDistance) {
+            r.anchor = states[i].position;
+            r.stuck_for = 0;
+        } else {
+            r.stuck_for += dt;
+        }
+        if (r.ai->wants_reset() && race_->request_reset(int(i), states[i])) continue;
+        if (r.stuck_for > kStuckReset) {
+            VehicleState ahead = states[i];
+            const Vec3 p = race_->route().smooth_at(race_->racer(i).sample.distance + 30.0f).point;
+            ahead.position = {p.x, p.y, states[i].position.z};
+            if (race_->request_reset(int(i), ahead)) r.stuck_for = 0;
+        }
+    }
+    handle_events();
+}
+
+std::vector<RaceEvent> RaceSimulation::take_events() {
+    std::vector<RaceEvent> out;
+    out.swap(events_);
+    return out;
+}
+
+}  // namespace nfsu

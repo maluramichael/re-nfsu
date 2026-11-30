@@ -4,7 +4,7 @@
 load track 1001
 load car RX7
 expect route_nodes >= 22          # Caliko06 track.md: 22..100 Knoten je Route
-expect city_sections == 423       # Caliko06 track.md: 423 Sektionen in STREAML1RA.BUN
+expect city_sections == 406       # 423 Sektionen in STREAML1RA.BUN (Caliko06 track.md) ohne die 17 Rennüberlagerungen 2601..2699, die scene/city ohne Strecke weglässt
 expect car_parts > 0
 
 camera node 0

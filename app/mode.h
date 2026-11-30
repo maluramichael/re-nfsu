@@ -1,0 +1,63 @@
+#pragma once
+// Spielmodi von nfsu.exe. Die Hauptschleife (main.cpp) kennt nur diese Schnittstelle: je Bild update, dann
+// draw zwischen begin_frame und end_frame. Ein Modus wechselt in einen anderen über request(); main.cpp
+// zerstört dann den alten Modus (Texturen, Stadt) und baut den neuen über make_mode.
+#include <d3d9.h>
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "options.h"
+
+namespace nfsu {
+class Device;
+class Window;
+}  // namespace nfsu
+
+namespace nfsu::app {
+
+class GameAudio;
+
+// Was alle Modi teilen. Lebt so lange wie die Hauptschleife.
+struct Context {
+    const Options& options;
+    Window& window;
+    Device& device;
+    GameAudio& audio;
+    std::vector<std::string> menu_keys;  // -keys, das erste Menü arbeitet sie ab
+};
+
+struct ModeRequest {
+    std::string mode;  // menu, race, track, car
+    std::string track;
+    bool reverse = false;
+    bool from_menu = false;  // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück
+};
+
+class Mode {
+public:
+    virtual ~Mode() = default;
+    virtual const char* name() const = 0;
+    virtual void update(float dt) = 0;
+    virtual void draw() = 0;
+    virtual D3DCOLOR clear_color() const { return D3DCOLOR_XRGB(0, 0, 0); }
+
+    std::optional<ModeRequest> take_request() {
+        std::optional<ModeRequest> r = std::move(request_);
+        request_.reset();
+        return r;
+    }
+
+protected:
+    void request(ModeRequest r) { request_ = std::move(r); }
+
+private:
+    std::optional<ModeRequest> request_;
+};
+
+// Baut den gewünschten Modus. Wirft, wenn Daten fehlen.
+std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r);
+
+}  // namespace nfsu::app

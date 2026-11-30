@@ -22,6 +22,7 @@ constexpr float kMaxHorizon = 220.0f;      // m
 constexpr float kAvoidStep = 2.0f;         // m zwischen den Einträgen der Ausweichtabelle
 constexpr float kAvoidMargin = 3.0f;       // m Abstand zu Rücksetzzonen (halbe Autobreite plus Spur)
 constexpr int kAvoidMaxShift = 20;         // m größte seitliche Verschiebung (Routenknoten liegen bis 12 m in Zonen)
+constexpr float kLineMaxShift = 40.0f;     // m: Die Route schneidet Kurven um Parks bis rund 35 m ab (1001 bei 2100..2240 m)
 constexpr float kAvoidSpread = 24.0f;      // m: so früh vor und so lange nach einer Zone wird schon verschoben
 
 }  // namespace
@@ -37,8 +38,10 @@ void AiDriver::build_avoidance(const TrackData& track) {
     const int selector = route_.reverse() ? 1 : 0;  // wie Race::test_wrong_way (I)
     std::vector<const TrackZone*> zones;
     for (const TrackZone& z : track.zones)
-        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) && (z.selector == -1 || z.selector == selector))
+        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) && (z.selector == -1 || z.selector == selector)) {
             zones.push_back(&z);
+            zones_.push_back(z);
+        }
     if (zones.empty()) return;
 
     auto blocked = [&](const RouteSample& s) {
@@ -74,6 +77,42 @@ void AiDriver::build_avoidance(const TrackData& track) {
             else if (j < 0 || j >= int(n)) continue;
             if (std::fabs(raw[j]) > std::fabs(avoid_[i])) avoid_[i] = raw[j];
         }
+}
+
+void AiDriver::build_line(const std::function<bool(Vec3)>& free_at, const Visibility& reachable) {
+    auto in_zone = [&](Vec3 p) {
+        for (const TrackZone& z : zones_)
+            if (z.contains(p.x, p.y)) return true;
+        return false;
+    };
+    const size_t n = size_t(route_.length() / kAvoidStep) + 1;
+    std::vector<float> line(n, 0.0f);
+    float prev_shift = 0;
+    Vec3 prev = route_.smooth_at(0, settings_.lane_offset).point;
+    for (size_t i = 0; i < n; ++i) {
+        const float d = float(i) * kAvoidStep;
+        // Kandidaten nach Abstand zur vorigen Verschiebung, erst links, dann rechts, bis kLineMaxShift.
+        bool found = false;
+        for (int step = 0; step <= 2 * kLineMaxShift && !found; ++step) {
+            for (const int sign : {1, -1}) {
+                if (step == 0 && sign < 0) continue;
+                const float shift = std::clamp(prev_shift + float(sign * step), -kLineMaxShift, kLineMaxShift);
+                const Vec3 p = route_.smooth_at(d, settings_.lane_offset + shift).point;
+                if (in_zone(p) || !free_at(p) || (i > 0 && !reachable(prev, p))) continue;
+                line[i] = shift;
+                prev_shift = shift;
+                prev = p;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {  // nichts frei: Linie wie bisher, vorigen Punkt mitnehmen
+            line[i] = prev_shift;
+            prev = route_.smooth_at(d, settings_.lane_offset + prev_shift).point;
+        }
+    }
+    avoid_ = std::move(line);
+    line_built_ = true;
 }
 
 float AiDriver::avoid_offset(float distance) const {
@@ -123,11 +162,15 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     // Ausweichen gilt für die ganze Strecke bis zum Zielpunkt, sonst schneidet das Auto die Zonenecke auf dem Weg dorthin.
     const float aim = here.distance + lookahead;
     float shift = 0;
-    for (float x = here.distance; x <= aim; x += kAvoidStep) {
-        const float o = avoid_offset(x);
-        if (std::fabs(o) > std::fabs(shift)) shift = o;
+    if (line_built_) {
+        shift = avoid_offset(aim);  // fahrbare Linie (build_line) ist schon stetig
+    } else {
+        for (float x = here.distance; x <= aim; x += kAvoidStep) {
+            const float o = avoid_offset(x);
+            if (std::fabs(o) > std::fabs(shift)) shift = o;
+        }
     }
-    target_ = route_.smooth_at(aim, settings_.lane_offset + shift).point;
+    target_ = visible_target(car, here.distance, settings_.lane_offset + shift, lookahead);
     const Vec3 fwd = normalize({car.forward.x, car.forward.y, 0.0f});
     const Vec3 to = {target_.x - car.position.x, target_.y - car.position.y, 0.0f};
     const float error = std::atan2(fwd.x * to.y - fwd.y * to.x, dot(fwd, to));  // > 0: Ziel gegen den Uhrzeigersinn
@@ -160,6 +203,25 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
         stuck_for_ = 0;
     }
     return c;
+}
+
+Vec3 AiDriver::visible_target(const VehicleState& car, float distance, float lateral, float lookahead) const {
+    const Vec3 full = route_.smooth_at(distance + lookahead, lateral).point;
+    if (!visible_) return full;
+    // Die Route ist eben (z = 0): geprüft wird in Höhe des Autos.
+    auto at_car_height = [&](Vec3 p) { return Vec3{p.x, p.y, car.position.z}; };
+    if (visible_(car.position, at_car_height(full))) return full;
+    for (const float f : {0.7f, 0.45f, 0.25f}) {
+        const Vec3 p = route_.smooth_at(distance + lookahead * f, lateral).point;
+        if (visible_(car.position, at_car_height(p))) return p;
+    }
+    for (const float side : {3.0f, -3.0f, 6.0f, -6.0f, 9.0f, -9.0f, 12.0f, -12.0f}) {
+        for (const float f : {1.0f, 0.5f}) {
+            const Vec3 p = route_.smooth_at(distance + lookahead * f, lateral + side).point;
+            if (visible_(car.position, at_car_height(p))) return p;
+        }
+    }
+    return full;
 }
 
 KinematicCar::KinematicCar(Vec3 position, float heading, Params params) : p_(params), pos_(position), heading_(heading) {}
