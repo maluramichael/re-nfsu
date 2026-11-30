@@ -297,9 +297,11 @@ void Vehicle::reset(Vec3 position, float heading) {
     }
     engine_ = Engine{};
     engine_.omega = info_.engine.idle_rpm * kRpmToRadPerSec;
-    drivetrain_.clutch = 1;
-    drivetrain_.gear = drivetrain_.target = 2;
-    drivetrain_.state = 3;
+    // Vermutet: Start im Leerlauf mit offener Kupplung (CarState+0x398 vor dem ersten Bild unbekannt); die
+    // Automatik 0x46e5b0 legt den 1. Gang ein, die Kupplung schließt mit dem ersten Gas.
+    drivetrain_.clutch = 0;
+    drivetrain_.gear = drivetrain_.target = 1;
+    drivetrain_.state = 1;
     drivetrain_.pending = 0;
     drivetrain_.last_slip_rpm = 0;
     drivetrain_.launch = 0;
