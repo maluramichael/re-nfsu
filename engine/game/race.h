@@ -133,8 +133,9 @@ public:
     // Ereignisse seit dem letzten Aufruf.
     std::vector<RaceEvent> take_events();
 
-    // Zurücksetzen auf die Route (Taste, KI festgefahren): erzeugt ein Reset-Ereignis mit der Pose.
-    void request_reset(int racer, const VehicleState& state);
+    // Zurücksetzen auf die Route (Taste, KI verloren): erzeugt ein Reset-Ereignis mit der Pose.
+    // false, wenn der letzte Reset dieses Teilnehmers weniger als 2 s her ist (dann kein Ereignis).
+    bool request_reset(int racer, const VehicleState& state);
     // Pose wie Player__ResetToRoute 0x4314a0: nächster Routenknoten mit Boden, Richtung der Route.
     StartPose reset_pose(const VehicleState& state) const;
 

@@ -89,6 +89,7 @@ void AiDriver::notify_reset() {
     stuck_for_ = 0;
     recover_left_ = 0;
     lost_ = false;
+    lost_for_ = 0;
 }
 
 // Höchste Geschwindigkeit, mit der man jetzt fahren darf, um alle Kurven bis zum Bremshorizont zu schaffen.
@@ -108,8 +109,13 @@ float AiDriver::corner_speed(float distance, float speed) const {
 
 DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_running) {
     const RouteSample here = cursor_.update(route_, car.position);
-    // Verloren: zu weit neben der eigenen Linie (Spur plus Ausweichen), nicht neben der Route selbst.
-    lost_ = std::fabs(here.lateral - settings_.lane_offset - avoid_offset(here.distance)) > settings_.lost_distance;
+    // Verloren: weit neben der Route und neben der eigenen Linie (Spur plus Ausweichen), und das eine Weile lang.
+    // Nur die eigene Linie zu messen, würde direkt nach einem Reset auf einen Routenknoten in einer
+    // Ausweichstrecke sofort wieder auslösen.
+    const float from_line = std::fabs(here.lateral - settings_.lane_offset - avoid_offset(here.distance));
+    if (std::min(from_line, here.off_route) > settings_.lost_distance) lost_for_ += dt;
+    else lost_for_ = 0;
+    lost_ = lost_for_ >= settings_.lost_time;
     const float speed = car.forward_speed();
 
     // Lenken: Vorausschaupunkt auf der eigenen Spur.

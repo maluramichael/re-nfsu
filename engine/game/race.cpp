@@ -383,11 +383,14 @@ StartPose Race::reset_pose(const VehicleState& state) const {
     return pose;
 }
 
-void Race::request_reset(int racer, const VehicleState& state) {
+bool Race::request_reset(int racer, const VehicleState& state) {
+    // Gleiche Sperre wie bei Zonen-Resets, damit ein noch nicht umgesetztes Auto nicht mehrfach zurückgesetzt wird.
+    if (clock_ - last_reset_.at(size_t(racer)) < kResetHold) return false;
     const StartPose pose = reset_pose(state);
-    last_reset_.at(size_t(racer)) = clock_;
-    cursors_.at(size_t(racer)).reset();
+    last_reset_[size_t(racer)] = clock_;
+    cursors_[size_t(racer)].reset();
     emit(RaceEventType::Reset, racer, 0, race_time_, pose);
+    return true;
 }
 
 std::vector<RaceEvent> Race::take_events() {

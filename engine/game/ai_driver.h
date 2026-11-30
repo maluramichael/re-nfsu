@@ -27,7 +27,8 @@ struct AiSettings {
     float stuck_time = 1.5f;          // s (eigene Wahl statt 0,4 s, ai_stuck.md belegt Fehlauslösungen)
     float recover_time = 1.3f;        // s rückwärts (0x462ae0)
     float recover_cooldown = 6.0f;    // s (0x462aa0)
-    float lost_distance = 20.0f;      // m neben der Route -> wants_reset (0x6b7690)
+    float lost_distance = 20.0f;      // m neben Route und eigener Linie -> wants_reset (0x6b7690)
+    float lost_time = 1.0f;           // s so lange, bevor wants_reset gilt (eigene Wahl)
 };
 
 class AiDriver {
@@ -43,7 +44,8 @@ public:
     Vec3 target_point() const { return target_; }
     float target_speed() const { return target_speed_; }
     bool recovering() const { return recover_left_ > 0; }
-    // Mehr als lost_distance neben der Route: der Integrator sollte Race::request_reset aufrufen.
+    // Seit lost_time mehr als lost_distance neben Route und eigener Linie: der Integrator sollte
+    // Race::request_reset aufrufen (das Rennen sperrt Wiederholungen 2 s lang).
     bool wants_reset() const { return lost_; }
     // Nach einem Reset aufrufen, damit Cursor und Festgefahren-Zeit neu beginnen.
     void notify_reset();
@@ -68,6 +70,7 @@ private:
     float cooldown_left_ = 0;
     float recover_steer_ = 0;
     bool lost_ = false;
+    float lost_for_ = 0;
 };
 
 // Einfaches Fahrzeug nach dem Einspurmodell, ohne Reifen und Kollision. Für Tests der KI und des Rennablaufs

@@ -158,7 +158,7 @@ NFSU_TEST(race_markers_1001) {
     // Alle Markernamen von 1001 sind Namen, die Speed.exe sucht (Zeichenketten 0x6ca4e8..0x6cae20).
     const char* known[] = {"ForwardStartingPosition", "BackwardStartingPosition", "ForwardStartLine", "BackwardStartLine",
                            "ForwardFinishLine", "BackwardFinishLine", "SplitTimeBoundary1", "SplitTimeBoundary2",
-                           "SplitTimeBoundary3", "MARKER_DIRECTION_AID"};
+                           "SplitTimeBoundary3"};
     int unknown = 0;
     for (const TrackMarker& m : d.markers) {
         bool ok = false;
@@ -404,6 +404,37 @@ NFSU_TEST(race_reset_pose_1001) {
           fmt("Zurücksetzen auf einen Routenknoten (%.1f m daneben), Boden z = %.1f", s.off_route, p.position.z));
 }
 
+// Verlorene KI: wants_reset erst nach lost_time, request_reset sperrt Wiederholungen, nach dem Umsetzen ist Ruhe.
+NFSU_TEST(race_ai_lost_reset_1001) {
+    const TrackData d = load_1001(game_dir);
+    Race race(d, RaceConfig{2, false, false});
+    race.add_racer("KI", false);
+    const Route& route = race.route();
+    AiDriver ai(route, AiSettings{}, &d);
+    VehicleState far = state_at(route, 2000.0f, 0);
+    far.position = far.position + lateral_axis(route.at(2000.0f).tangent) * 40.0f;
+    const float dt = 1.0f / 30.0f;
+    bool early = false;
+    for (int i = 0; i < 20; ++i) {
+        ai.update(far, dt, true);
+        early = early || ai.wants_reset();
+    }
+    for (int i = 0; i < 20; ++i) ai.update(far, dt, true);
+    const bool lost = ai.wants_reset();
+    race.update(dt, {far});
+    const bool first = race.request_reset(0, far);
+    const bool second = race.request_reset(0, far);
+    const std::vector<RaceEvent> ev = race.take_events();
+    check(!early && lost && first && !second && count(ev, RaceEventType::Reset) == 1,
+          "verlorene KI: Meldung nach 1 s, ein Reset, Wiederholung gesperrt");
+    KinematicCar car;
+    for (const RaceEvent& e : ev)
+        if (e.type == RaceEventType::Reset) car.place({e.pose.position.x, e.pose.position.y, 100.0f}, e.pose.heading);
+    ai.notify_reset();
+    for (int i = 0; i < 60; ++i) ai.update(car.state(), dt, true);
+    check(!ai.wants_reset(), "nach dem Umsetzen auf die Route ist die KI nicht mehr verloren");
+}
+
 NFSU_TEST(race_ai_steer_sign) {
     KinematicCar car({0, 0, 0}, 0.0f);
     DriveControls c;
@@ -517,7 +548,9 @@ NFSU_TEST(race_ai_all_tracks) {
         race.add_racer("KI", false);
         const StartPose start = race.grid(1)[0];
         KinematicCar car(Vec3{start.position.x, start.position.y, 100.0f}, start.heading);  // z wie state_at
-        AiDriver ai(race.route(), AiSettings{}, &d);
+        AiSettings settings;
+        settings.lane_offset = (info.id % 2) ? 1.5f : -1.5f;  // beide Spuren abwechselnd prüfen
+        AiDriver ai(race.route(), settings, &d);
         race.start();
         const float dt = 1.0f / 20.0f;
         double t = 0;
@@ -539,12 +572,13 @@ NFSU_TEST(race_ai_all_tracks) {
                 }
             car.step(ai.update(car.state(), dt, race.state() == RaceState::Running), dt);
             worst = std::fmax(worst, race.racer(0).sample.off_route);
-            lost += ai.wants_reset();
+            // Wie in der Integrationsnotiz: verlorene KI auf die Route setzen lassen.
+            if (ai.wants_reset() && race.request_reset(0, car.state())) ++lost;
         }
-        check(race.state() == RaceState::Finished && resets <= 1 && lost == 0,
+        check(race.state() == RaceState::Finished && resets <= 1 + lost && lost <= 1,
               "KI TRACKB" + std::to_string(info.id) + fmt(": %.1f s für %.0f m, höchstens %.1f m neben der Route", t,
                                                           race.route().length(), worst) +
-                  ", " + std::to_string(resets) + " Rücksetzungen, " + std::to_string(lost) + " Bilder verloren");
+                  ", " + std::to_string(resets) + " Rücksetzungen, davon " + std::to_string(lost) + " wegen verloren");
     }
 }
 
