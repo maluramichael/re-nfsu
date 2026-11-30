@@ -1,0 +1,9 @@
+# Drag 1301 (Region L1RB): andere STREAM-Datei als die Rundkurse, Auto am Start.
+load track 1301
+load car SKYLINE
+expect city_sections > 0
+camera node 0
+shot start
+camera orbit 160 10 1.4
+shot auto
+expect coverage > 5

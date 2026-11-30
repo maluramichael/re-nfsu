@@ -1,0 +1,26 @@
+# Sprint 1102: Kamerafahrt in Zehntelschritten entlang der Route, jedes Bild muss Stadt zeigen.
+load track 1102
+camera route 0
+shot r000
+expect coverage > 10
+camera route 10
+shot r010
+camera route 20
+shot r020
+camera route 30
+shot r030
+camera route 40
+shot r040
+camera route 50
+shot r050
+camera route 60
+shot r060
+camera route 70
+shot r070
+camera route 80
+shot r080
+camera route 90
+shot r090
+camera route 100
+shot r100
+expect coverage > 10
