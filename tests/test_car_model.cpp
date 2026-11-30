@@ -305,11 +305,9 @@ NFSU_TEST(car_model_screenshots) {
             setup_fixed_function(d3d);
             const float dist = 5.2f;
             const Vec3 eye = {std::cos(s.yaw) * dist, std::sin(s.yaw) * dist, 1.3f};
-            // Spielwelt ist rechtshändig (x vorn, y links, z oben: Marker LEFT_HEADLIGHT liegt bei +y), look_at ist
-            // linkshändig wie D3DX: Bild-x spiegeln, sonst erscheint das Auto seitenverkehrt.
-            Mat4 mirror = Mat4::identity();
-            mirror.m[0][0] = -1;
-            const Mat4 view = Mat4::look_at(eye, {0, 0, 0.3f}, {0, 0, 1}) * mirror;
+            // Spielwelt ist rechtshändig (x vorn, y links, z oben: Marker LEFT_HEADLIGHT liegt bei +y),
+            // Mat4::look_at bildet das seitenrichtig ab.
+            const Mat4 view = Mat4::look_at(eye, {0, 0, 0.3f}, {0, 0, 1});
             const Mat4 proj = Mat4::perspective(0.8f, 1024.0f / 768.0f, 0.1f, 100.0f);
             d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
             d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&proj));

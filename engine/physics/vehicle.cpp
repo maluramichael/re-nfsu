@@ -206,6 +206,28 @@ void Vehicle::reset(Vec3 position, float heading) {
     vertical_speed_ = 0;
 }
 
+void Vehicle::resolve_contact(Vec3 normal, float depth) {
+    Vec3 n = {normal.x, normal.y, 0};
+    const float len = std::sqrt(dot(n, n));
+    if (len < 0.1f || depth <= 0) return;
+    n = n * (1 / len);
+    position_.x += n.x * depth;
+    position_.y += n.y * depth;
+    const float into = velocity_.x * n.x + velocity_.y * n.y;
+    if (into < 0) {
+        // Vermutet: kaum Abprallen (0.2), Reibung an der Wand nimmt 10 % der Gleitgeschwindigkeit je Kontakt.
+        constexpr float kBounce = 0.2f, kScrape = 0.9f;
+        Vec3 along = {velocity_.x - n.x * into, velocity_.y - n.y * into, 0};
+        velocity_.x = along.x * kScrape - n.x * into * kBounce;
+        velocity_.y = along.y * kScrape - n.y * into * kBounce;
+        yaw_rate_ *= 0.7f;
+    }
+    for (WheelState& w : wheels_) {
+        w.contact.x += n.x * depth;
+        w.contact.y += n.y * depth;
+    }
+}
+
 float Vehicle::speed() const { return std::sqrt(velocity_.x * velocity_.x + velocity_.y * velocity_.y); }
 
 float Vehicle::forward_speed() const { return velocity_.x * std::cos(heading_) + velocity_.y * std::sin(heading_); }
@@ -515,24 +537,19 @@ void Vehicle::follow_ground(Vec3 previous, float dt) {
         }
         wheels_[i].contact = {p.x, p.y, has[i] ? hit.height : contact_z};
     }
-    if (blocked && grounded_) {
-        // Vorläufige Wand (bis das Kollisionsmodul Wände liefert): zurück auf die alte Stelle,
-        // Geschwindigkeit in die Wand hinein wegnehmen.
+    // Steile Bodenfläche (GroundHit::is_wall, eigene Regel des Kollisionsmoduls): Die echten Wände (Flag 2) löst
+    // der Aufrufer über resolve_contact. Hier nur zurück auf die alte Stelle, wenn das Auto in den Hang hinein fährt.
+    // Fährt es davon weg (bergab über eine steile Kante), zählt das Rad als ohne Boden; sonst bliebe das Auto
+    // für immer an der alten Stelle stehen (Integration, TRACKB1001 bei (1414, -925)).
+    Vec3 n = {wall_normal.x, wall_normal.y, 0};
+    const float len = std::sqrt(dot(n, n));
+    if (len > 0.1f) n = n * (1 / len);
+    const float into = velocity_.x * n.x + velocity_.y * n.y;
+    if (blocked && grounded_ && len > 0.1f && into < 0) {
         position_.x = previous.x;
         position_.y = previous.y;
-        Vec3 n = {wall_normal.x, wall_normal.y, 0};
-        const float len = std::sqrt(dot(n, n));
-        if (len > 0.1f) {
-            n = n * (1 / len);
-            const float into = velocity_.x * n.x + velocity_.y * n.y;
-            if (into < 0) {
-                velocity_.x -= into * n.x * 1.2f;
-                velocity_.y -= into * n.y * 1.2f;
-            }
-        } else {
-            velocity_.x *= -0.2f;
-            velocity_.y *= -0.2f;
-        }
+        velocity_.x -= into * n.x * 1.2f;
+        velocity_.y -= into * n.y * 1.2f;
         yaw_rate_ *= 0.5f;
         update_orientation();
         return;

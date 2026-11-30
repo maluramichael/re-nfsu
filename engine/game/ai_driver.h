@@ -7,6 +7,7 @@
 //   - Festgefahren-Befreiung rückwärts 1,3 s, danach 6 s Sperre (ai_stuck.md: Dauer 0x462ae0, Sperre 0x462aa0)
 //   - mehr als 20 m neben der Linie gilt als verloren (ai_stuck.md: 0x6b7690 = 20.0), hier: Zurücksetzen
 // Schnittstelle: VehicleState rein, DriveControls raus (game/vehicle_state.h). Kein Fahrzeugmodell.
+#include <functional>
 #include <vector>
 
 #include "assets/track_data.h"
@@ -50,6 +51,20 @@ public:
     // Nach einem Reset aufrufen, damit Cursor und Festgefahren-Zeit neu beginnen.
     void notify_reset();
 
+    // Optional (Integration, eigene Regel): Sichtprüfung gegen Wände. Liefert visible(von, nach) false, sucht der
+    // Fahrer einen frei sichtbaren Zielpunkt: erst kürzere Vorausschau, dann seitlich versetzt. Nötig, weil die
+    // Route an Kreuzungen Hausecken schneidet und auf geteilten Straßen über den Mittelstreifen läuft
+    // (docs/module-collision.md); die Spiel-KI fährt stattdessen auf dem Straßennetz 0x34121/22.
+    using Visibility = std::function<bool(Vec3 from, Vec3 to)>;
+    void set_visibility(Visibility visible) { visible_ = std::move(visible); }
+
+    // Optional (Integration, eigene Regel): fahrbare Linie um Wände herum. free_at(p) sagt, ob an p (Route eben,
+    // z wird vom Aufrufer bestimmt) Platz für ein Auto ist, reachable(a, b), ob man ohne Wand von a nach b kommt.
+    // Baut die Ausweichtabelle neu: je 2 m die kleinste seitliche Änderung gegenüber dem vorigen Eintrag, bei der der
+    // Punkt frei, vom vorigen erreichbar und außerhalb der Rücksetzzonen ist. Die Routenknoten liegen an Kurven
+    // oft auf dem Gehweg hinter der Wand (Kurvenschnitt des Splines), auf geteilten Straßen auf dem Mittelstreifen.
+    void build_line(const std::function<bool(Vec3)>& free_at, const Visibility& reachable);
+
     const AiSettings& settings() const { return settings_; }
 
     // Seitliche Verschiebung der Linie bei dieser Strecke, um Rücksetzzonen zu meiden (0 ohne track).
@@ -59,9 +74,14 @@ private:
     float corner_speed(float distance, float speed) const;
     void build_avoidance(const TrackData& track);
 
+    Vec3 visible_target(const VehicleState& car, float distance, float lateral, float lookahead) const;
+
     const Route& route_;
     AiSettings settings_;
+    Visibility visible_;
     std::vector<float> avoid_;  // je 2 m Strecke
+    bool line_built_ = false;
+    std::vector<TrackZone> zones_;  // Rücksetzzonen (Typ 2/3) dieser Fahrtrichtung, für build_line
     RouteCursor cursor_;
     Vec3 target_;
     float target_speed_ = 0;

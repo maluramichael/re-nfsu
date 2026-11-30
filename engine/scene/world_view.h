@@ -71,7 +71,7 @@ std::vector<int16_t> select_sections(const TrackStream& stream, int boundary_ind
 std::vector<int16_t> wanted_sections(const TrackStream& stream, int boundary_index, bool first_round);
 
 // Blickmatrix für die Spielwelt. Die Welt ist rechtshändig mit z oben (Kollision x/y eben, z Höhe;
-// FreeCamera::right = (sin, -cos, 0)), D3D-Ansichtsraum ist linkshändig. Mat4::look_at legt x = up x vorn
+// FreeCamera::right = (sin, -cos, 0)), D3D-Ansichtsraum ist linkshändig. D3DXMatrixLookAtLH legt x = up x vorn
 // und spiegelt das Bild deshalb links/rechts (Beleg: SGN_SPEEDLIMIT45 erscheint spiegelverkehrt).
 // Hier zeigt x = vorn x up nach rechts, y = x x vorn nach oben; die Matrix hat Determinante -1, die
 // Dreieckswicklung kehrt sich um, was ohne Rückseiten-Culling (world*.efx CullMode NONE) keine Rolle spielt.

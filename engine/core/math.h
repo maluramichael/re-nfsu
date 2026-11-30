@@ -27,11 +27,15 @@ struct Mat4 {
         return r;
     }
 
-    // Linkshändige Kamera wie D3DXMatrixLookAtLH.
+    // Kamera für die Spielwelt. Die Welt ist rechtshändig (x vorn, y links, z oben; Kollision x/y eben),
+    // der D3D-Ansichtsraum linkshändig. Deshalb x = vorn x up (rechts im Bild), y = x x vorn (oben) statt
+    // D3DXMatrixLookAtLH (x = up x vorn), das das Bild links/rechts spiegelt (Beleg: SGN_SPEEDLIMIT45,
+    // docs/module-world_render.md). Determinante -1: die Dreieckswicklung kehrt sich um; die Welt zeichnet
+    // ohne Rückseiten-Culling (world*.efx), das Auto ebenso (setup_fixed_function).
     static Mat4 look_at(Vec3 eye, Vec3 target, Vec3 up) {
         Vec3 z = normalize(target - eye);
-        Vec3 x = normalize(cross(up, z));
-        Vec3 y = cross(z, x);
+        Vec3 x = normalize(cross(z, up));
+        Vec3 y = cross(x, z);
         Mat4 r = identity();
         r.m[0][0] = x.x; r.m[1][0] = x.y; r.m[2][0] = x.z;
         r.m[0][1] = y.x; r.m[1][1] = y.y; r.m[2][1] = y.z;

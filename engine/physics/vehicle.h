@@ -57,6 +57,11 @@ public:
     // Ein Zeitschritt. Bei festem dt und gleichen Eingaben bitgenau wiederholbar.
     void step(const VehicleControls& controls, float dt);
 
+    // Kontakt mit einer Wand von außen (Streckenkollision, TrackCollision::sphere_contacts): schiebt das Auto
+    // waagrecht um depth entlang normal heraus und nimmt die Geschwindigkeit in die Wand hinein weg.
+    // Eigenes Modell: Wie Speed.exe auf Wände reagiert (Aufrufer von 0x440e00/0x440d30), ist nicht verfolgt.
+    void resolve_contact(Vec3 normal, float depth);
+
     // Zustand
     Vec3 position() const { return position_; }  // Bezugspunkt (Ursprung der Radpositionen) in der Welt
     float heading() const { return heading_; }
