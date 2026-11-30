@@ -162,6 +162,22 @@ NFSU_TEST(vehicle_acceleration) {
         const float t100 = time_to_speed(v, 27.78f);
         check(t100 > 3.0f && t100 < 12.0f, fmt("GOLF 0-100 km/h in %.2f s (Frontantrieb)", t100));
     }
+    {
+        // Nach dem Hochschalten hängt die Drehzahl an den Rädern: rpm etwa Schaltpunkt * i2 / i1.
+        const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+        Vehicle v(rx7, ground);
+        VehicleControls c;
+        c.throttle = 1;
+        int frames_in_2 = 0;
+        float rpm_after = 0;
+        for (int i = 0; i < 600 && frames_in_2 < 3; ++i) {
+            v.step(c, kDt);
+            if (v.gear() == 2 && v.clutch() >= 1.0f && !v.shifting()) rpm_after = v.rpm(), ++frames_in_2;
+        }
+        const float expected = v.shift_up_rpm(1) * rx7.transmission.ratios[3] / rx7.transmission.ratios[2];
+        check(std::fabs(rpm_after - expected) < 400,
+              fmt("RX7 nach 1->2: %.0f U/min (erwartet etwa %.0f)", rpm_after, expected));
+    }
 }
 
 NFSU_TEST(vehicle_top_speed) {
