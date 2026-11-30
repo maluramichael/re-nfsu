@@ -182,7 +182,9 @@ void CubicCameraMover::clip_against_world(const ChaseTarget& car, const TrackCol
         const float d = hit.t * len - kSweepTrim;
         eye = from + span * ((d > 0 ? d : 0) / len);
     }
-    // 0x4838e0: bis zu 3 Durchgänge, je Durchgang Mittel der Herausschiebungen um (0.7 - Abstand) * Normale.
+    // 0x4838e0: bis zu 3 Durchgänge. Ein Polygon zählt, wenn das Auge senkrecht über seiner Fläche liegt
+    // (PointInShaft 0x440200) und der Abstand zur Ebene in [0, 0.7) ist; geschoben wird um (0.7 - Abstand)
+    // längs der Polygonnormale (+0x70), gemittelt über alle Treffer.
     std::vector<SphereContact> contacts;
     const auto& polygons = collision.data().polygons();
     for (int pass = 0; pass < kPushPasses; ++pass) {
@@ -190,9 +192,15 @@ void CubicCameraMover::clip_against_world(const ChaseTarget& car, const TrackCol
         Vec3 push;
         int n = 0;
         for (const SphereContact& c : contacts) {
-            const int surface = c.polygon < polygons.size() ? polygons[c.polygon].surface : 0;
-            if (!camera::surface_blocks_camera(surface)) continue;
-            push = push + c.normal * c.depth;
+            if (c.polygon >= polygons.size()) continue;
+            const CollisionPolygon& p = polygons[c.polygon];
+            if (!camera::surface_blocks_camera(p.surface)) continue;
+            const float s = dot(p.normal, eye) - p.plane_d;
+            if (!(s >= 0 && s < kWallGap)) continue;
+            const Vec3 foot = eye - p.normal * s;  // Fußpunkt in der Ebene
+            const Vec3 off = foot - c.point;       // 0, wenn der Fußpunkt in der Fläche liegt
+            if (dot(off, off) > 1e-6f) continue;
+            push = push + p.normal * (kWallGap - s);
             ++n;
         }
         if (n == 0) break;

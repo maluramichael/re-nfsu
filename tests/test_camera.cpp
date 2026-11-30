@@ -9,7 +9,9 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/race_simulation.h"
 #include "physics/car_info.h"
+#include "physics/vehicle.h"
 #include "physics/ground.h"
 #include "scene/camera_cubic.h"
 #include "scene/camera_cubic_mover.h"
@@ -409,4 +411,87 @@ NFSU_TEST(camera_jump_prediction_and_trigger) {
     j.wheels_on_ground = 0;
     for (int i = 0; i < 16; ++i) off.update(j, kDt);
     check(off.special_mode() == 0, "Stufe 0: keine Sprungkamera");
+}
+
+NFSU_TEST(camera_race_sim_1001) {
+    // Echte Fahrt (Fahrphysik, Kollision, KI am Steuer) auf 1001: Wie oft springen Sonderkamera und Stoß an,
+    // und wie ruhig bleibt das Auge relativ zum Auto?
+    RaceSetup setup;
+    setup.track_id = 1001;
+    setup.laps = 1;
+    setup.autodrive = true;
+    setup.opponent_cars = {"FOCUS"};
+    RaceSimulation sim(game_dir, setup);
+    const Vehicle& player = *sim.racer(0).vehicle;
+    ChaseCamera cam(player.info());
+    cam.set_ground(&sim.collision());
+    cam.cut();
+    ChaseCamera free_cam(player.info());  // ohne Kollision: zeigt, welcher Ruck von der Wandprüfung kommt
+    free_cam.set_jump_camera_level(0);
+    float worst_free = 0;
+    int jerky_free = 0;
+    Vec3 f_prev, f_prev2;
+    const float dt = RaceSimulation::kStep;
+    int jump_starts = 0, shake_starts = 0, frames = 0, air_frames = 0;
+    bool was_jump = false, was_shake = false;
+    float worst_rel = 0;
+    Vec3 rel_prev, rel_prev2;
+    int since_cut = 0, jerky_frames = 0;
+    for (double t = 0; t < 150.0 && sim.race().state() != RaceState::Finished; t += dt) {
+        sim.update(dt);
+        for (const RaceEvent& e : sim.take_events())
+            if (e.type == RaceEventType::Reset && e.racer == 0) {
+                cam.cut();
+                free_cam.cut();
+                since_cut = 0;
+            }
+        const ChaseTarget target = chase_target_of(player);
+        cam.update(target, dt);
+        free_cam.update(target, dt);
+        ++frames;
+        if (target.wheels_on_ground == 0) ++air_frames;
+        const bool jump = cam.special_mode() != 0, shake = cam.shake().active();
+        if (jump && !was_jump) {
+            ++jump_starts;
+            std::printf("     Sprungkamera bei t=%.1f s, (%.0f, %.0f, %.1f), %.0f km/h, Höhe %.2f, Flug %.2f s\n", t,
+                        target.position.x, target.position.y, target.position.z, player.speed() * 3.6f,
+                        cam.jump().last_prediction().max_height, cam.jump().last_prediction().flight_time);
+        }
+        if (shake && !was_shake) {
+            ++shake_starts;
+            std::printf("     Kamerastoß bei t=%.1f s, Stärke %.3f\n", t, cam.shake().strength());
+        }
+        was_jump = jump;
+        was_shake = shake;
+        const Vec3 rel = cam.eye() - target.position;
+        if (++since_cut > 3 && !jump) {
+            const Vec3 jerk = rel - rel_prev * 2.0f + rel_prev2;
+            const float j = std::sqrt(dot(jerk, jerk));
+            if (j > 0.05f) {
+                ++jerky_frames;
+                if (j > 0.3f) {
+                    const Vec3 unclipped = cam.mover().view().eye;
+                    std::printf("     Ruck %.3f m bei t=%.2f s, %.0f km/h, Räder %d, Auge (%.1f, %.1f, %.1f) rel (%.2f, %.2f, %.2f)%s\n", j, t,
+                                player.speed() * 3.6f, target.wheels_on_ground, unclipped.x, unclipped.y, unclipped.z, rel.x, rel.y,
+                                rel.z, shake ? " Stoß" : "");
+                }
+            }
+            worst_rel = (std::max)(worst_rel, j);
+        }
+        rel_prev2 = rel_prev;
+        rel_prev = rel;
+        const Vec3 frel = free_cam.eye() - target.position;
+        if (since_cut > 3) {
+            const Vec3 jerk = frel - f_prev * 2.0f + f_prev2;
+            const float j = std::sqrt(dot(jerk, jerk));
+            if (j > 0.05f) ++jerky_free;
+            worst_free = (std::max)(worst_free, j);
+        }
+        f_prev2 = f_prev;
+        f_prev = frel;
+    }
+    std::printf("     1001: %d Bilder, %d ohne Bodenkontakt, %d Sprungkameras, %d Kamerastöße, Ruck Auge-Auto %.4f m, %d Bilder über 5 cm\n",
+                frames, air_frames, jump_starts, shake_starts, worst_rel, jerky_frames);
+    std::printf("     ohne Wandprüfung: Ruck %.4f m, %d Bilder über 5 cm\n", worst_free, jerky_free);
+    check(jump_starts == 0, say("1001 (eben): keine Sprungkamera (%d)", jump_starts));
 }

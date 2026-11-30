@@ -14,7 +14,7 @@ Karte #3253, Runde 2. Auftrag: Kamera exakt wie das Original. Quellen: Ghidra-De
 | `engine/scene/camera_view.*` | Ausgabe einer Ansicht, Projektion des Spiels | `0x40dd00`, Kamera-Objekt `+0xbc/+0xc0/+0xc4` |
 | `engine/scene/camera_target.h` | Eingaben vom Auto (Offsets `car+0x..`) | |
 | `engine/scene/chase_camera.*` | Fassade für die App: setzt alles zusammen, Ansicht wechseln `0x42e020`, Rückblick | |
-| `tests/test_camera.cpp` | 13 Fälle gegen Werte aus Abbild und Dekompilat | |
+| `tests/test_camera.cpp` | 13 Fälle gegen Werte aus Abbild und Dekompilat, einer davon eine echte Fahrt auf 1001 | |
 
 ## Exakt wie im Original
 
@@ -46,7 +46,9 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 
 **Rückblick.** Ereignis 0x76 setzt `mover+0x45` solange gehalten (`0x431ad8` -> vtable+0x14 `0x483370`); das Update spiegelt x und y von Auge und Blickpunkt im Rahmen, ohne Übergang.
 
-**Wände.** Nur in den Verfolgeransichten (`0x48c1b5`): Strecke Auto -> Auge, Auge 0.01 vor das erste Polygon (`0x441030`), dann bis zu 3 Durchgänge Herausschieben auf 0.7 m Abstand (`0x4838e0`, `0x6b6c98`/`0x6b6c88`), Polygone von Glas, Pflanzen, Pfosten, Gittern, Autos usw. übergangen (Byte `+0xd` der Oberflächentabelle), zuletzt Mindestabstand zum Auto.
+**Wände.** Nur in den Verfolgeransichten (`0x48c1b5`): Strecke Auto -> Auge, Auge 0.01 vor das erste Polygon (`0x441030`), dann bis zu 3 Durchgänge Herausschieben auf 0.7 m Abstand (`0x4838e0`, `0x6b6c98`/`0x6b6c88`): ein Polygon zählt nur, wenn das Auge senkrecht über seiner Fläche liegt (PointInShaft `0x440200`) und der Ebenenabstand in [0, 0.7) ist, geschoben wird längs der Polygonnormale. Polygone von Glas, Pflanzen, Pfosten, Gittern, Autos usw. werden übergangen (Byte `+0xd` der Oberflächentabelle), zuletzt Mindestabstand zum Auto.
+
+**Projektion geprüft.** Die Faktoren 1.1 und 1.21 gelten nur für Ansichten mit `[view+4]` in {1, 2, 4, 5} (`0x40dde0`). Die Ansichtstabelle `0x740450 + i * 0x60` (Basis-ctor `0x4834e0`) hat in beiden Abbildern `[view+4] = i`; die Spieleransicht ist 1 (im Abbild 2 aktiv, `+8 = 1`), also gelten die Faktoren.
 
 **Kamerastoß.** `MaybeCameraShake 0x575200` je Bild mit der Beschleunigung, gewichtet (0.7, 0.5, 2.0): ab 250 bis 600 Stärke 0.08..0.16, Dauer 0.3..0.7 s, nur wenn stärker als der laufende; in der Landeansicht 0.8 / 1.2. Ablauf `0x574eb0`, Hüllkurve `0x6f1390`. Anwendung `0x575040` aus dem Update: Takt 17 je Dauer, bei ungeradem Takt 0, Drehung um die Kamera-x mit `-1200 * (y + z)` und um y mit `2000 * x` (1/65536), nur bei Zeitfaktor >= 1.
 
@@ -69,6 +71,7 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 | Wandprüfung | `TrackCollision::sweep` und `sphere_contacts` | Polygon-Schacht `0x440200` | eigene Kollisionsabfragen |
 | Reihenfolge Stoß/Wand | Wand vor dem Look-at, Stoß danach | Stoß, dann Wand mit Neuaufbau des Look-at | nur reine Drehung, Unterschied vernachlässigbar |
 | Sinus | `std::sin` | Taylorreihe `0x564b10` | Fehler unter 1e-6 |
+| Senkrechte Geschwindigkeit | `chase_target_of` markiert `velocity` als waagrecht, die Kamera ergänzt z aus der Höhenänderung je Bild | `car+0x70` ist dreidimensional | `Vehicle::velocity()` ist waagrecht (`vertical_speed_` getrennt). Ohne z blieb der Kamerarahmen bergab waagrecht, das Auge lag unter der Straße und die Wandprüfung zog es jedes Bild ans Auto (Ruck bis 1.4 m auf 1001 bei 59..61 s) |
 
 **Kamerarauschen `Camera::ApplyNoise 0x483640`.** Läuft im Original jedes Bild, ist im Rennen aber stumm: Die Parametertabelle `0x6b6eb8` hat an Index 16 den Faktor 0.0, alle Amplituden (`0x47d840`: `p16 * p17 * p[8..15]`) sind damit 0. Nur mit `[0x78a334]` oder `[0x7361a0]` nimmt das Spiel `0x6b6f08` (Faktor 1.0). Nicht nachgebaut.
 
@@ -82,15 +85,31 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 - Rückspiegel (`RearViewMirrorCameraMover 0x485300`, Sichtfeld `0x4e20`).
 - Zweiter Zeilensatz (`Datensatz+0xbb0`, wenn `[0x7364a0] == 3`).
 
+## Echte Fahrt auf 1001 (Test `camera_race_sim_1001`)
+
+RaceSimulation ohne Grafik, Spieler per KI, 150 s bei dt = 1/60, Kamera mit Streckenkollision:
+
+| Messung | Ergebnis |
+|---|---|
+| Sprungkamera | 0 Starts (1001 hat keinen Sprung, kein Bild ohne Bodenkontakt) |
+| Kamerastöße | 12 in 150 s, Stärke 0.09..0.16 |
+| zweite Differenz Auge minus Auto | höchstens 0.081 m, 37 Bilder über 5 cm; ohne Wandprüfung gleich |
+
+Die Kamerastöße kommen von senkrechten Beschleunigungsspitzen der Bodenführung in `Vehicle` (Gewicht 2.0 auf z, Schwelle 250): `vertical_speed_ = (Ziel - z) / dt` beim Aufsetzen. Ob das Original auf derselben Strecke ähnlich oft stößt, ist nicht gemessen.
+
 ## Prüfung
 
 - `tests/test_camera.cpp`: Hermite-Schritte gegen Handrechnung, alle Tabellenwerte je Ansicht, Mittelwert, Blick- und Sprungkurven, Fahrbahnrauschen, Projektionswinkel 7161/5907, Ruhelage hinter dem Auto, Beschleunigungsversatz -6.4 und Klemmung +1.25, Crash * 1.3, Nivellierung in der Luft, kein Ruckeln bei festem dt (zweite Differenz 0.0029 m = reine Kreisbewegung), Ansichtswechsel, Rückblick, Haube, Kamerastoß (Schwellen, Takt, Hüllkurve, Landeansicht), Shake-Daten aus INGAMEB.BUN, Flugvorhersage und Sprungkamera bis zum Aufsetzen.
 - `tests/test_vehicle.cpp` `chase_camera_follow`: Erwartungen auf die Projektion des Spiels (64.89 und 81.67 Grad senkrecht bei 4:3) und das Nachziehen beim Beschleunigen angepasst.
-- Bilder: `C:/Users/Michael/.claude/screenshots/re-nfsu/3253/runde2-camera-race-*.png` (`nfsu.exe -mode race -autodrive -shot-at 10/16/22`).
+- Bilder: `C:/Users/Michael/.claude/screenshots/re-nfsu/3253/runde2-camera-v2-race-*.png` (`nfsu.exe -mode race -autodrive -shot-at 10/16/22/60`, 60 s ist das Gefälle von 1001), erste Fassung ohne z-Geschwindigkeit `runde2-camera-race-*.png`.
 
 ## Integrationsnotiz für app/
 
-`app/race_mode.cpp` läuft ohne Änderung weiter (gleiche Schnittstelle `ChaseCamera`, `chase_target_of`, `eye`, `look_target`, `fov_y`, `cycle_pov`, `cut`). Damit die Kamera ganz wie das Original wirkt, braucht es in `app/`:
+`app/race_mode.cpp` läuft ohne Änderung weiter (gleiche Schnittstelle `ChaseCamera`, `chase_target_of`, `eye`, `look_target`, `fov_y`, `cycle_pov`, `cut`). Schon ohne Änderung aktiv: Nachführer, Nachziehen, Wandprüfung, Kamerastoß (im Blickpunkt enthalten) und die Sprungkamera (die Fassade schaltet selbst auf den Sprungstandpunkt, nur die Zeitlupe fehlt bis Punkt 2).
+
+Außerhalb des Pakets geändert: `tests/test_vehicle.cpp`, Fall `chase_camera_follow` (Paket vehicle). Abstand jetzt 5.8..7.3 m statt 5.8 +- 0.1 (Nachziehen beim Beschleunigen), senkrechtes Sichtfeld 64.89 statt 56.7 Grad, Haube 81.67 statt 73.74 Grad (Projektion 0x40dd00).
+
+Damit die Kamera ganz wie das Original wirkt, braucht es in `app/`:
 
 1. **Projektion:** in `RaceSession::draw` statt `city_view(..., chase_->fov_y(), ...)` mit `Mat4::perspective` die Matrix `chase_->projection(width, height)` und `chase_->view()` verwenden (waagrechtes Feld fest wie 0x40dd00, enthält Kamerastoß und Auto-oben der Haubenansicht). `fov_y()` stimmt nur bei 4:3.
 2. **Zeitlupe:** `sim_->update(dt * chase_->time_scale())` und `chase_->update(..., dt * chase_->time_scale())` (Spielzeit), sonst läuft die Sprungkamera ohne Zeitlupe.
