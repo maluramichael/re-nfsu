@@ -1,7 +1,10 @@
 #include "gfx/device.h"
 
+#include <cstdio>
+#include <cstring>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "core/log.h"
 
@@ -54,6 +57,45 @@ bool Device::begin_frame(uint32_t clear_argb) {
 void Device::end_frame() {
     device_->EndScene();
     device_->Present(nullptr, nullptr, nullptr, nullptr);
+}
+
+bool Device::save_screenshot(const std::string& path) {
+    ComPtr<IDirect3DSurface9> back, copy;
+    if (FAILED(device_->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
+    D3DSURFACE_DESC desc;
+    back->GetDesc(&desc);
+    if (desc.Format != D3DFMT_X8R8G8B8 && desc.Format != D3DFMT_A8R8G8B8) return false;
+    if (FAILED(device_->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
+                                                    nullptr)) ||
+        FAILED(device_->GetRenderTargetData(back.get(), copy.get())))
+        return false;
+    D3DLOCKED_RECT lr;
+    if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
+
+    const uint32_t w = desc.Width, h = desc.Height, row = (w * 3 + 3) & ~3u;
+    std::vector<uint8_t> bmp(54 + size_t(row) * h);
+    auto put32 = [&](size_t at, uint32_t v) { std::memcpy(&bmp[at], &v, 4); };
+    bmp[0] = 'B';
+    bmp[1] = 'M';
+    put32(2, uint32_t(bmp.size()));
+    put32(10, 54);
+    put32(14, 40);
+    put32(18, w);
+    put32(22, h);
+    bmp[26] = 1;
+    bmp[28] = 24;
+    for (uint32_t y = 0; y < h; ++y) {
+        const uint8_t* src = static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch;
+        uint8_t* dst = &bmp[54 + size_t(h - 1 - y) * row];  // BMP läuft von unten nach oben
+        for (uint32_t x = 0; x < w; ++x) std::memcpy(dst + x * 3, src + x * 4, 3);
+    }
+    copy->UnlockRect();
+
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return false;
+    const bool ok = std::fwrite(bmp.data(), 1, bmp.size(), f) == bmp.size();
+    std::fclose(f);
+    return ok;
 }
 
 void Device::resize(int width, int height) {
