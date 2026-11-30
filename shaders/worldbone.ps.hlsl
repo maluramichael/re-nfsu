@@ -1,8 +1,7 @@
-// Nachbau von fx/worldbone.efx, Technik "world" (ps_1_1), als ps_2_0:
-//   Farbe = Licht * Textur * 2, Alpha = Texturalpha * Lichtalpha * 2.
-sampler diffuse : register(s0);
+// Figuren mit Knochen, Pixelteil: Licht mal Texel, verdoppelt; im Alpha ebenso.
+sampler skin : register(s0);
 
-float4 main(float4 color : COLOR0, float4 t0 : TEXCOORD0) : COLOR0 {
-    float4 tex = tex2D(diffuse, t0.xy);
-    return float4(color.rgb * tex.rgb * 2, tex.a * color.a * 2);
+float4 main(float4 light : COLOR0, float4 uv : TEXCOORD0) : COLOR0 {
+    const float4 texel = tex2D(skin, uv.xy);
+    return float4(light.rgb * texel.rgb * 2, texel.a * light.a * 2);
 }

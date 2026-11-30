@@ -1,14 +1,17 @@
-// Nachbau von pixel_shader4 aus fx/filter.efx: Summe von vier Abgriffen, je mit FilterWeights[i] gewichtet.
-// Die .efx hat pixel_shader1..4 für 1..4 Abgriffe (Pass p0..p3); das Spiel setzt bei weniger Abgriffen die
-// übrigen Gewichte auf 0 (0x40d090, 0x40d370, 0x40d6e0), deshalb rechnet hier immer die Fassung mit vier.
-// Sampler wie filter_sampler0..3: CLAMP, LINEAR (setzt fx/post_process).
-float4 FilterWeights[4] : register(c0);
-sampler filter0 : register(s0);
-sampler filter1 : register(s1);
-sampler filter2 : register(s2);
-sampler filter3 : register(s3);
+// Bildfilter, Pixelteil: gewichtete Summe aus vier Abgriffen (c0..c3 je ein Gewicht als float4).
+// Das Spiel hat Fassungen für ein bis vier Abgriffe; bei weniger Abgriffen setzt es die übrigen Gewichte auf 0
+// (0x40d090, 0x40d370, 0x40d6e0), deshalb genügt hier die Fassung mit vier. Sampler CLAMP, LINEAR
+// (setzt engine/fx/post_process).
+float4 TapWeight[4] : register(c0);
+sampler source0 : register(s0);
+sampler source1 : register(s1);
+sampler source2 : register(s2);
+sampler source3 : register(s3);
 
-float4 main(float2 t0 : TEXCOORD0, float2 t1 : TEXCOORD1, float2 t2 : TEXCOORD2, float2 t3 : TEXCOORD3) : COLOR0 {
-    return tex2D(filter0, t0) * FilterWeights[0] + tex2D(filter1, t1) * FilterWeights[1] +
-           tex2D(filter2, t2) * FilterWeights[2] + tex2D(filter3, t3) * FilterWeights[3];
+float4 main(float2 tap[4] : TEXCOORD0) : COLOR0 {
+    float4 acc = tex2D(source0, tap[0]) * TapWeight[0];
+    acc += tex2D(source1, tap[1]) * TapWeight[1];
+    acc += tex2D(source2, tap[2]) * TapWeight[2];
+    acc += tex2D(source3, tap[3]) * TapWeight[3];
+    return acc;
 }

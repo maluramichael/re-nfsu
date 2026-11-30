@@ -1,9 +1,7 @@
-// Nachbau von fx/world.efx, Technik "world" (ps_1_1), als ps_2_0:
-//   Farbe = Textur * Vertexfarbe * 2, Alpha = Texturalpha * Vertexalpha * 2.
-// s0 = diffusemap (WRAP, linear mit Mip).
-sampler diffuse : register(s0);
+// Stadt, einfache Flächen, Pixelteil: Texel mal Eckenfarbe, verdoppelt (Farbe und Alpha).
+// s0: Flächentextur (WRAP, linear mit Mip).
+sampler surface : register(s0);
 
-float4 main(float4 color : COLOR0, float4 tex : TEXCOORD0) : COLOR0 {
-    float4 d = tex2D(diffuse, tex.xy) * color * 2;
-    return d;
+float4 main(float4 rgba : COLOR0, float4 uv : TEXCOORD0) : COLOR0 {
+    return tex2D(surface, uv.xy) * rgba * 2;
 }
