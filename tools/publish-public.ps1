@@ -5,7 +5,8 @@
 # "Snapshot <datum>", dessen Baum der Baum von HEAD ist, abzüglich der Pfade aus tools/public/exclude.txt.
 # Vorher sucht git grep im bereinigten Baum nach den Mustern aus tools/public/deny.txt (private Adressen,
 # Rechnernamen, Pfade), in Inhalten und in Dateinamen; jeder Treffer bricht ab. deny.txt selbst ist ausgeschlossen.
-# Ausnahme: LICENSE darf den Namen des Rechteinhabers tragen (Muster mit "michael" gelten dort nicht).
+# Ausnahmen je Muster: hinter dem Muster folgen nach " !" Pfade, für die es nicht gilt (z. B. LICENSE mit dem
+# Namen des Rechteinhabers), mehrere durch Leerzeichen getrennt.
 # Remote, Name und Mail für die öffentlichen Commits stehen in .local/machine.json:
 #   "public_remote": "github", "public_name": "...", "public_email": "<id>+<login>@users.noreply.github.com"
 # -DryRun baut den Commit, zeigt die Dateiliste und pusht nicht.
@@ -29,11 +30,14 @@ try {
 		foreach ($e in $exclude) { git rm --cached -r -q --ignore-unmatch -- $e | Out-Null }
 		$fileList = @(git -c core.quotepath=off ls-files)
 		$hits = @()
-		foreach ($d in $deny) {
+		foreach ($line in $deny) {
+			$d, $allowed = $line -split " !", 2
+			$d = $d.Trim()
+			$skip = @(if ($allowed) { $allowed.Trim() -split "\s+" })
 			$grepArgs = @("grep", "--cached", "-n", "-I", "-i", "-E", "-e", $d, "--", ".")
-			if ($d -match "michael") { $grepArgs += ":(exclude)LICENSE" }
+			foreach ($s in $skip) { $grepArgs += ":(exclude)$s" }
 			$hits += @(& git @grepArgs)
-			$hits += @($fileList | Where-Object { $_ -match "(?i)$d" } | ForEach-Object { "Dateiname: $_ ($d)" })
+			$hits += @($fileList | Where-Object { $_ -match "(?i)$d" -and $skip -notcontains $_ } | ForEach-Object { "Dateiname: $_ ($d)" })
 		}
 		$hits = @($hits | Where-Object { $_ } | Sort-Object -Unique)
 		if ($hits.Count) {

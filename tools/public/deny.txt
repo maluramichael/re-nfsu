@@ -1,7 +1,7 @@
 # Muster (erweiterte Regex, ohne Rücksicht auf Groß/klein) für git grep: jeder Treffer im öffentlichen Baum
 # (Inhalt oder Dateiname) bricht tools/publish-public.ps1 ab. Diese Datei selbst wird nicht veröffentlicht.
-# Muster mit "michael" gelten nicht für LICENSE (Copyright-Zeile). Zeilen mit "#" am Anfang sind Kommentare,
-# deshalb steht ein führendes "#" im Muster als "[#]".
+# Hinter " !" stehen Pfade, für die ein Muster nicht gilt (LICENSE trägt den Namen des Rechteinhabers).
+# Zeilen mit "#" am Anfang sind Kommentare, deshalb steht ein führendes "#" im Muster als "[#]".
 #
 # Private Adressbereiche
 192\.168\.
@@ -28,7 +28,7 @@ start-my-day
 private-re-
 karte #
 [#]32[0-9][0-9]\b
-\bmichael
+\bmichael !LICENSE
 # Speicherabbilder der Original-Exe (nur als allgemeine Angabe erlaubt)
 image\.bin
 dump/[12]
