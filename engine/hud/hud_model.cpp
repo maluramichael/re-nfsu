@@ -1,0 +1,342 @@
+#include "hud/hud_model.h"
+
+#include <cstdio>
+
+#include "core/hash.h"
+#include "frontend/feng_hash.h"
+#include "hud/hud_formulas.h"
+
+namespace nfsu::hud {
+namespace {
+
+std::string fmt(const char* f, int v) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), f, v);
+    return buf;
+}
+
+constexpr float kTick = 0.00025f;  // 0x6cca38
+
+}  // namespace
+
+HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
+    HudMask m;
+    if (s.race_over) {
+        // 0x42e620: Player +0x58 gesetzt und Spielzustand 4: 0x40004 (Rennende-Meldung), ohne Wrong-Way-Bit.
+        m.lo = 0x40004;
+    } else {
+        // Fall Player +0x20 == 0 (normales Rennen).
+        uint32_t lo = 0x140000;
+        if (set.saved_map_mode != 6) lo |= 1;  // Karte, Modus aus 0x78a3f6
+        const uint32_t f = set.features;
+        if (f & 0x100) lo |= 0x508;  // Rundenzähler
+        if (f & 0x4) lo |= 0x80;     // Zwischenzeit
+        if (f & 0x10) lo |= 0x200;   // Platz
+        // 0x800000 (Rangliste) braucht zusätzlich die Option 0x78a3f9 und kein Spezialkamera-Abklingen.
+        if (set.rear_view) lo |= 0x1000;
+        // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.
+        if (s.racers <= 1) lo &= ~0x200u;
+        // Tacho: Player::GetGaugeMode 0x42ebb0 liefert 0x40 in den Kameraansichten 1, 0x11, 0x13..0x16
+        // (hier angenommen); dann hi = 0x40000 (Nitro).
+        if (f & 0x40) {
+            lo |= 0x40;
+            m.hi = 0x40000;
+        }
+        lo |= 0x4000;  // Falschfahrt (0x42eb34 ff.)
+        m.lo = lo;
+    }
+    if (set.countdown_widget) m.hi |= 0x20000;  // DAT_00700e8c == 0
+    return m;
+}
+
+int HudModel::reg(Widget& w, const char* name) { return reg_hash(w, frontend::feng_hash(name)); }
+
+int HudModel::reg_hash(Widget& w, uint32_t hash) {
+    const int o = screen_.find_hash(hash);
+    if (o >= 0) w.objects.push_back(o);
+    return o;
+}
+
+HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& settings)
+    : screen_(package), settings_(settings) {
+    // HudManager 0x4a8e40: ohne Drag erst alle Objekte des Pakets unsichtbar (0x4f6a10 mit 0).
+    for (size_t i = 0; i < screen_.object_count(); ++i) screen_.set_visible(int(i), false);
+
+    // HudTach 0x4a03d0 (Einzelspieler: Shift_light statt PulseGreen-Variante)
+    tach_.mask_lo = 0x10000060;
+    needle_ = reg(tach_, "3rdPersonNeedle");
+    dial_ = reg(tach_, "3rdPersonTach");
+    rpm_fill_ = reg(tach_, "rpm_fill");
+    speed_ = reg(tach_, "3rdPersonSpeed");
+    units_ = reg(tach_, "3rdPersonSpeedUnits");
+    reg(tach_, "3rdPersonShiftUp");
+    gear_ = reg(tach_, "3rdPersonGear");
+    for (const char* n : {"OptimalRPM", "GearBkg", "PerfectShift", "MissedShift"}) reg(tach_, n);
+    redline_ = reg(tach_, "Redline");
+    shift_light_ = reg(tach_, "Shift_light");
+    for (int i = 1; i <= 10; ++i) reg(tach_, fmt("RPM_%d", i).c_str());
+    for (const char* n : {"RPM_bar", "RPM45Corner_Left", "RPM45Corner_Right", "Shift_light_back"}) reg(tach_, n);
+
+    // HudTurbo 0x4a1290
+    turbo_.mask_lo = 0x10000060;
+    for (const char* n : {"3rdperson_Turbofill", "3rdperson_Turbolines", "3rdperson_TurboDial", "3rdperson_TurboRed_1",
+                          "3rdperson_TurboRed_2", "TurboPSI", "TurboPSI_2", "TurboPlus", "TurboMinus"}) {
+        const int o = reg(turbo_, n);
+        if (o >= 0) turbo_parts_.push_back(o);
+    }
+    turbo_dial_ = screen_.find("3rdperson_TurboDial");
+
+    // HudPosition 0x4a00c0
+    position_.mask_lo = 0x200;
+    pos_number_ = reg(position_, "RacePositionNumber");
+    pos_nth_ = reg(position_, "RacePositionNth");
+    pos_racers_ = reg(position_, "NumberRacers");
+    race_time_ = reg(position_, "RaceTime");
+    reg(position_, "TimeText");
+    reg(position_, "PositionBacking");
+
+    // HudNos 0x4a5ca0
+    nos_.mask_hi = 0x40000;
+    reg(nos_, "nos_lines");
+    reg(nos_, "nos_fill");
+    nos_text_ = reg(nos_, "SR_NOS_Text");
+    for (int i = 1; i <= 6; ++i) nos_bars6_[i - 1] = reg(nos_, fmt("NOS_bar_6_%d", i).c_str());
+    for (int i = 1; i <= 4; ++i) reg(nos_, fmt("NOS_bar_4_%d", i).c_str());
+    for (int i = 1; i <= 2; ++i) reg(nos_, fmt("NOS_bar_2_%d", i).c_str());
+
+    // HudLapCounter 0x4a1580
+    laps_.mask_lo = 0x508;
+    lap_number_ = reg(laps_, "LapNumber");
+    lap_total_ = reg(laps_, "NumberLaps");
+    best_lap_ = reg(laps_, "BestLapTime");
+    current_lap_ = reg(laps_, "CurrentLapTime");
+    for (const char* n : {"BestLapTimeText", "CurrentLapTimeText", "LapText"}) reg(laps_, n);
+    for (int i = 1; i <= 8; ++i)
+        if (reg(laps_, fmt("LapCounterBacking_%d", i).c_str()) < 0) break;
+
+    // HudWrongWay 0x4a3ba0
+    wrong_way_.mask_lo = 0x4000;
+    ww_text_ = reg(wrong_way_, "WrongWayText");
+    ww_image_ = reg(wrong_way_, "WrongWayImage");
+    ww_countdown_ = reg(wrong_way_, "WrongWay_CountDown");
+
+    // HudRaceOver 0x4a7c90
+    race_over_.mask_lo = 4;
+    ro_message_ = reg(race_over_, "RaceOverMessage");
+    ro_backing_ = reg(race_over_, "RaceOverBacking");
+    for (const char* n : {"TopVignette", "TopVignetteLine", "BottomVignette", "BottomVignetteLine"}) reg(race_over_, n);
+
+    // HudTimedMessage 0x4a7f90: Objekt-Hash 0x2da220aa = "321_Go"
+    countdown_.mask_hi = 0x20000;
+    countdown_text_ = reg_hash(countdown_, 0x2da220aa);
+
+    // Nur registriert (Inhalt nicht nachgebaut), damit die Masken sie wie im Spiel schalten.
+    track_map_.mask_lo = 1;
+    for (const char* n : {"track_map_placeholder", "TrackMapStart", "TrackMapFinish"}) reg(track_map_, n);
+    split_.mask_lo = 0x80;
+    for (const char* n : {"SplitTimeText", "SplitTimeLapTime"}) reg(split_, n);
+    leaderboard_.mask_lo = 0x800000;
+    for (int i = 1; i <= 4; ++i)
+        for (const char* f : {"LBData_%d", "LeaderText_%d", "LBBacking_%d", "LBTextBacking_%d"})
+            reg(leaderboard_, fmt(f, i).c_str());
+    style_.mask_lo = 0x20000;
+    for (const char* n : {"Style_Points_Title", "SP_DATA", "SP_Trick_Point", "SP_Trick_Type", "Style_Point_Backing",
+                          "Style_Point_Backing_02"})
+        reg(style_, n);
+
+    // HudManager 0x4a8e40 endet mit SetFlags(0xffffffff, 0) und SetFlags(0, 0).
+    set_flags({0xffffffffu, 0});
+    set_flags({0, 0});
+}
+
+void HudModel::choose_tach_faces(float max_rpm, float redline_rpm, const std::function<bool(uint32_t)>& has_texture) {
+    const TachFaces f = tach_faces(max_rpm, redline_rpm);
+    const uint32_t lines = string_hash(f.lines);
+    tach_face_missing_ = !has_texture(lines);
+    if (!tach_face_missing_) screen_.set_texture(dial_, lines);
+    if (!f.red.empty()) screen_.set_texture(redline_, string_hash(f.red));
+}
+
+void HudModel::set_widget_visible(const Widget& w, const HudMask& m) {
+    // HudWidget::SetVisible 0x49fec0
+    const bool on = w.active(m);
+    for (int o : w.objects) {
+        if (on) screen_.show_widget_object(o);
+        else screen_.set_visible(o, false);
+    }
+}
+
+void HudModel::set_flags(const HudMask& in) {
+    HudMask m = in;
+    m.lo &= 0xfdfbffffu;  // 0x4a9540: Bits 0x2000000 und 0x40000 fallen weg
+    const uint32_t changed_lo = mask_.lo ^ m.lo, changed_hi = mask_.hi ^ m.hi;
+    if (changed_lo & 0x40) {
+        set_widget_visible(tach_, m);
+        set_widget_visible(turbo_, m);
+    }
+    if (changed_lo & 0x200) set_widget_visible(position_, m);
+    if (changed_hi & 0x40000) set_widget_visible(nos_, m);
+    if (changed_lo & 4) set_widget_visible(race_over_, m);
+    if (changed_lo & 1) set_widget_visible(track_map_, m);
+    if (changed_lo & 0x400) set_widget_visible(laps_, m);
+    if (changed_lo & 0x800000) set_widget_visible(leaderboard_, m);
+    if (changed_lo & 0x80) set_widget_visible(split_, m);
+    if (changed_lo & 0x20000) set_widget_visible(style_, m);
+    if (changed_lo & 0x4000) set_widget_visible(wrong_way_, m);
+    if (changed_hi & 0x20000) set_widget_visible(countdown_, m);
+    mask_ = m;
+}
+
+void HudModel::update(const HudState& s, float dt_seconds) {
+    const HudMask m = compute_hud_mask(s, settings_);
+    // Player::UpdateFrame 0x430b90: SetHudFlags nur bei Änderung, dann HudManager::Update 0x4a9440.
+    if (!mask_valid_ || (m.lo & 0xfdfbffffu) != mask_.lo || m.hi != mask_.hi) {
+        set_flags(m);
+        mask_valid_ = true;
+    }
+    if (tach_.active(mask_)) update_tach(s);
+    if (turbo_.active(mask_)) update_turbo(s);
+    if (position_.active(mask_)) update_position(s);
+    if (nos_.active(mask_)) update_nos(s);
+    if (race_over_.active(mask_)) update_race_over(s);
+    if (laps_.active(mask_)) update_laps(s);
+    if (wrong_way_.active(mask_)) update_wrong_way(s);
+    if (countdown_.active(mask_)) update_countdown(s);
+    screen_.update(dt_seconds * 1000.0f);
+}
+
+void HudModel::update_tach(const HudState& s) {
+    // HudTach::Update 0x4a0f50
+    screen_.set_label(units_, s.metric ? 0x8569a25f : 0x8569ab44);  // Sprachtext km/h bzw. mph
+    screen_.set_text(speed_, fmt("%3d", speed_display(s.speed, s.metric)));
+    screen_.set_rotation_z(needle_, tach_needle_degrees(s.rpm, s.max_rpm));  // Einzelspieler (0x78a320 == 1)
+    const int game_gear = game_gear_from(s.gear);
+    screen_.set_text(gear_, std::string(1, gear_char(game_gear)));
+    screen_.set_color(gear_, s.shift_pending ? 0xff0080c0u : 0xffff8040u);
+    screen_.set_visible(shift_light_,
+                        shift_light_on(s.rpm, s.shift_up_rpm, s.shift_class, game_gear, s.shift_light_mode));
+    if (tach_face_missing_) {
+        screen_.set_visible(dial_, false);
+        screen_.set_visible(redline_, false);
+    }
+}
+
+void HudModel::update_turbo(const HudState& s) {
+    // HudTurbo::Update 0x4a13a0: Teile ein/aus (0x4a14d0, Bedingung vermutet: Auto hat Turbo), Nadel 30..219.
+    for (int o : turbo_parts_) screen_.set_visible(o, s.has_turbo);
+    if (s.has_turbo) screen_.set_rotation_z(turbo_dial_, turbo_needle_degrees(s.turbo_boost));
+}
+
+void HudModel::update_position(const HudState& s) {
+    // HudPosition::Update 0x4a01a0 (offline)
+    screen_.set_text(pos_number_, fmt("%d", s.position));
+    screen_.set_label(pos_nth_, position_suffix_hash(s.position));
+    screen_.set_text(pos_racers_, fmt("/%d", s.racers));
+    if (s.finished) finish_hold_ = s.clock_ticks;  // racer+0x1c -> +0xd
+    if (float(s.clock_ticks - finish_hold_) * kTick >= 3.0f) shown_race_ticks_ = s.race_ticks;
+    screen_.set_text(race_time_, format_race_time(shown_race_ticks_, 0));
+}
+
+void HudModel::update_nos(const HudState& s) {
+    // HudNos::Update 0x4a67a0: Text bei Nitrovorrat > 0, Balkenstufe 6 sichtbar, 4 und 2 aus.
+    const bool has = s.nitro_seconds > 0.0f;
+    screen_.set_visible(nos_text_, has);
+    for (int o : nos_bars6_) screen_.set_visible(o, has);
+    for (int i = 1; i <= 4; ++i) screen_.set_visible(screen_.find(fmt("NOS_bar_4_%d", i).c_str()), false);
+    for (int i = 1; i <= 2; ++i) screen_.set_visible(screen_.find(fmt("NOS_bar_2_%d", i).c_str()), false);
+    // NitrousGauge::SetStageAvailability 0x4a64b0 (Färbung je Stufe) nicht nachgebaut.
+}
+
+void HudModel::update_laps(const HudState& s) {
+    // HudLapCounter::Update 0x4a1820
+    int lap = s.laps_done;
+    if (s.open_route) {
+        screen_.set_visible(lap_total_, false);
+        if (lap > 98) lap = 98;  // 0x62
+        // LapText rückt rechts neben LapNumber (+10, 0x6cca94); nicht nachgebaut.
+    } else {
+        screen_.set_text(lap_total_, fmt("/%2d", s.laps_total));
+        screen_.set_visible(lap_total_, true);
+    }
+    screen_.set_text(lap_number_, fmt("%2d", lap + 1));
+    if (s.lap_start_ticks == kNoTime || s.lap_start_ticks == 0x7fffffff) {
+        screen_.set_label(current_lap_, 0x61c9b7a2);
+    } else {
+        if (s.finished) {
+            lap_hold_ = s.clock_ticks;
+            shown_lap_ticks_ = s.last_lap_ticks;
+        }
+        if (float(s.clock_ticks - lap_hold_) * kTick > 3.0f) shown_lap_ticks_ = s.clock_ticks - s.lap_start_ticks;
+        screen_.set_text(current_lap_, format_race_time(shown_lap_ticks_, kTimeZeros));
+    }
+    if (float(s.best_lap_ticks) * kTick == 0.0f) screen_.set_text(best_lap_, "--:--:--");
+    else screen_.set_text(best_lap_, format_race_time(s.best_lap_ticks, kTimeZeros));
+}
+
+void HudModel::update_wrong_way(const HudState& s) {
+    // HudWrongWay::Update 0x4a3c60 (offline): Zähler aus, Text "Wrong Way" (0x49a8afc).
+    screen_.set_visible(ww_countdown_, false);
+    screen_.set_label(ww_text_, 0x049a8afc);
+    if (s.wrong_way) {
+        if (!ww_text_on_ && !screen_.script_running(ww_text_, "FadeIn")) {
+            screen_.set_visible(ww_text_, true);
+            screen_.run_script(ww_text_, "FadeIn");
+            ww_text_on_ = true;
+        }
+        if (!ww_image_on_ && !screen_.script_running(ww_image_, "FadeIn")) {
+            screen_.set_visible(ww_image_, true);
+            screen_.run_script(ww_image_, "FadeIn");
+            ww_image_on_ = true;
+        }
+        if (ww_text_on_ && !screen_.script_running(ww_text_, "FadeIn") && !screen_.script_running(ww_text_, "Blink"))
+            screen_.run_script(ww_text_, "Blink");
+        if (ww_image_on_ && !screen_.script_running(ww_image_, "FadeIn") && !screen_.script_running(ww_image_, "Blink"))
+            screen_.run_script(ww_image_, "Blink");
+        return;
+    }
+    if (ww_text_on_ && !screen_.script_running(ww_text_, "FadeOut")) {
+        screen_.run_script(ww_text_, "FadeOut");
+        ww_text_on_ = false;
+    }
+    if (ww_image_on_ && !screen_.script_running(ww_image_, "FadeOut")) {
+        screen_.run_script(ww_image_, "FadeOut");
+        ww_image_on_ = false;
+    }
+    if (ww_text_on_) return;
+    if (!screen_.script_running(ww_text_, "FadeOut")) screen_.set_visible(ww_text_, false);
+    // 0x4a3ed2: das Bild hängt ebenfalls am Merker des Textes (+0x2c).
+    if (ww_text_on_) return;
+    if (!screen_.script_running(ww_image_, "FadeOut")) screen_.set_visible(ww_image_, false);
+}
+
+void HudModel::update_race_over(const HudState& s) {
+    // HudRaceOver::Update 0x4a7d60
+    if (!screen_.script_running(ro_message_, "Animate") && !ro_animated_) {
+        screen_.run_script(ro_message_, "Animate");
+        screen_.run_script(ro_backing_, "Animate");
+        ro_animated_ = true;
+    }
+    if (s.racer_state == 3) screen_.set_label(ro_message_, 0xc246a543);  // "You were knocked out!" ("%s")
+    else screen_.set_label(ro_message_, 0x1f98f615);  // "Race Over"
+}
+
+void HudModel::update_countdown(const HudState& s) {
+    // HudTimedMessage::Update 0x4a8000
+    const int32_t since_cd = s.countdown_begin != kNoTime ? s.clock_ticks - s.countdown_begin : -1;
+    const int32_t since_start = s.race_begin != kNoTime ? s.clock_ticks - s.race_begin : -1;
+    const int n = countdown_number(since_cd, since_start, s.countdown_step);
+    if (n == 0) {
+        screen_.set_visible(countdown_text_, false);
+        return;
+    }
+    screen_.set_visible(countdown_text_, true);
+    if (n == 4) screen_.set_label(countdown_text_, kCountdownGoLabel);
+    else screen_.set_text(countdown_text_, fmt("%d", n));
+    const float p = countdown_progress(since_cd, since_start, s.countdown_step);
+    const uint32_t a = uint32_t(countdown_alpha(p)) & 0xff;
+    screen_.set_color(countdown_text_, a << 24 | (screen_.color(countdown_text_) & 0xffffff));
+    const float size = countdown_scale(p);
+    screen_.set_size(countdown_text_, size, size);  // Text: Size ist der Faktor (0x4f74f0 / 0x4f7430 Typ 2)
+}
+
+}  // namespace nfsu::hud

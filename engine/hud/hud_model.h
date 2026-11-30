@@ -1,0 +1,115 @@
+#pragma once
+// Logik der Rennanzeige ohne D3D: HudManager 0x4a8e40 mit seinen Widgets über dem Paket HUD_SingleRace.fng
+// (Global/INGAMEB.BUN). Jedes Widget merkt sich beim Bau seine FEng-Objekte (HudWidget::RegisterString
+// 0x49fdb0, HudElement::RegisterImage 0x49fe10), HudManager::SetFlags 0x4a9540 blendet sie je Maskenbit ein
+// oder aus (HudWidget::SetVisible 0x49fec0), HudManager::Update 0x4a9440 schreibt die Werte.
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "hud/hud_screen.h"
+#include "hud/hud_state.h"
+
+namespace nfsu::hud {
+
+// 64-Bit-Maske von Player::ComputeHudFlags 0x42e620 (lo = eax, hi = edx).
+struct HudMask {
+    uint32_t lo = 0, hi = 0;
+    bool operator==(const HudMask& o) const { return lo == o.lo && hi == o.hi; }
+    bool operator!=(const HudMask& o) const { return !(*this == o); }
+};
+
+// Spielerschalter Player +0x30 (Anzeigeoptionen) und Optionen, die 0x42e620 liest. Die Vorgaben stammen
+// nicht aus dem Dekompilat (Schreiber von +0x30 nicht gefunden): alle Anzeigen an (vermutet).
+struct HudSettings {
+    uint32_t features = 0x100 | 0x40 | 0x10 | 0x4;  // Runden, Tacho, Platz, Zwischenzeit
+    int saved_map_mode = 1;                          // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
+    bool rear_view = false;                          // 0x78a3f4 (Rückspiegel, Bit 0x1000)
+    bool countdown_widget = true;                    // 0x700e8c == 0 setzt hi 0x20000
+};
+
+// Player::ComputeHudFlags 0x42e620 für ein Einzelrennen (Fall Player +0x20 == 0, ein Mensch, kein Drift,
+// kein Drag, nicht online). Nach dem Ziel (Rennen beendet, Zustand 4) gilt der Zweig 0x40004.
+HudMask compute_hud_mask(const HudState& state, const HudSettings& settings);
+
+class HudModel {
+public:
+    HudModel(const frontend::FengPackage& package, const HudSettings& settings = {});
+
+    // Ein Bild: Maske rechnen, bei Änderung SetFlags, dann die Updates, dann FEng-Skripte weiterschalten.
+    void update(const HudState& state, float dt_seconds);
+
+    const HudScreen& screen() const { return screen_; }
+    HudScreen& screen() { return screen_; }
+    HudMask mask() const { return mask_; }
+    const HudSettings& settings() const { return settings_; }
+
+    // Für den Bau: Zifferblatt nach dem Auto wählen (HudTach-Konstruktor 0x4a03d0 -> 0x432a30).
+    // has_texture meldet, ob eine Textur mit diesem bStringHash geladen ist; fehlt das Zifferblatt,
+    // blendet das Spiel 3rdPersonTach und Redline jedes Bild aus (Merker +0x98).
+    void choose_tach_faces(float max_rpm, float redline_rpm, const std::function<bool(uint32_t)>& has_texture);
+
+    struct Widget {
+        uint32_t mask_lo = 0, mask_hi = 0;  // +0x10 / +0x14
+        std::vector<int> objects;           // Liste ab +0
+        bool active(const HudMask& m) const { return (mask_lo & m.lo) != 0 || (mask_hi & m.hi) != 0; }
+    };
+
+private:
+    void set_flags(const HudMask& m);  // HudManager::SetFlags 0x4a9540
+    void set_widget_visible(const Widget& w, const HudMask& m);
+    int reg(Widget& w, const char* name);
+    int reg_hash(Widget& w, uint32_t hash);
+
+    void update_tach(const HudState& s);
+    void update_turbo(const HudState& s);
+    void update_position(const HudState& s);
+    void update_nos(const HudState& s);
+    void update_laps(const HudState& s);
+    void update_wrong_way(const HudState& s);
+    void update_race_over(const HudState& s);
+    void update_countdown(const HudState& s);
+
+    HudScreen screen_;
+    HudSettings settings_;
+    HudMask mask_;
+    bool mask_valid_ = false;
+
+    // HudTach 0x4a03d0 (Maske 0x10000060)
+    Widget tach_;
+    int needle_ = -1, dial_ = -1, rpm_fill_ = -1, speed_ = -1, units_ = -1, gear_ = -1, redline_ = -1,
+        shift_light_ = -1;
+    bool tach_face_missing_ = false;  // +0x98
+    // HudTurbo 0x4a1290 (Maske 0x10000060)
+    Widget turbo_;
+    int turbo_dial_ = -1;
+    std::vector<int> turbo_parts_;
+    // HudPosition 0x4a00c0 (0x200)
+    Widget position_;
+    int pos_number_ = -1, pos_nth_ = -1, pos_racers_ = -1, race_time_ = -1;
+    int32_t finish_hold_ = 0, shown_race_ticks_ = 0;  // +0x40 / +0x44
+    // HudNos 0x4a5ca0 (hi 0x40000)
+    Widget nos_;
+    int nos_text_ = -1;
+    int nos_bars6_[6] = {-1, -1, -1, -1, -1, -1};
+    // HudLapCounter 0x4a1580 (0x508)
+    Widget laps_;
+    int lap_number_ = -1, lap_total_ = -1, best_lap_ = -1, current_lap_ = -1;
+    int32_t lap_hold_ = 0, shown_lap_ticks_ = 0;  // +0x44 / +0x48
+    // HudWrongWay 0x4a3ba0 (0x4000)
+    Widget wrong_way_;
+    int ww_text_ = -1, ww_image_ = -1, ww_countdown_ = -1;
+    bool ww_text_on_ = false, ww_image_on_ = false;  // +0x2c / +0x2d
+    // HudRaceOver 0x4a7c90 (4)
+    Widget race_over_;
+    int ro_message_ = -1, ro_backing_ = -1;
+    bool ro_animated_ = false;  // +0x28
+    // HudTimedMessage 0x4a7f90 (hi 0x20000): Countdown "321_Go" (Hash 0x2da220aa)
+    Widget countdown_;
+    int countdown_text_ = -1;
+    // HudTrackMap 0x4a8140 (1), weitere nur registriert und damit ausgeblendet
+    Widget track_map_, split_, leaderboard_, style_, heat_, drift_, smoke_;
+};
+
+}  // namespace nfsu::hud
