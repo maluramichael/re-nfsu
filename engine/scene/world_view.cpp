@@ -41,8 +41,18 @@ std::vector<int16_t> wanted_sections(const TrackStream& stream, int boundary_ind
 }
 
 Mat4 world_view_matrix(Vec3 eye, Vec3 target) {
-    Mat4 r = Mat4::look_at(eye, target, {0, 0, 1});
-    for (int row = 0; row < 4; ++row) r.m[row][0] = -r.m[row][0];  // x-Achse des Ansichtsraums umdrehen
+    // Eigene Basis, damit eine spätere Änderung an Mat4::look_at nichts doppelt umdreht.
+    const Vec3 up{0, 0, 1};
+    const Vec3 z = normalize(target - eye);  // vorn
+    const Vec3 x = normalize(cross(z, up));  // rechts in der rechtshändigen Welt
+    const Vec3 y = cross(x, z);              // oben
+    Mat4 r = Mat4::identity();
+    r.m[0][0] = x.x; r.m[1][0] = x.y; r.m[2][0] = x.z;
+    r.m[0][1] = y.x; r.m[1][1] = y.y; r.m[2][1] = y.z;
+    r.m[0][2] = z.x; r.m[1][2] = z.y; r.m[2][2] = z.z;
+    r.m[3][0] = -dot(x, eye);
+    r.m[3][1] = -dot(y, eye);
+    r.m[3][2] = -dot(z, eye);
     return r;
 }
 

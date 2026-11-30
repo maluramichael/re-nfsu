@@ -175,6 +175,12 @@ NFSU_TEST(world_view_rules) {
     const bool two[6] = {true, true, false, false, true, true};
     check(choose_lod(th, two, 100) == 0 && choose_lod(th, two, 30) == 1, "Stufe 0 ab 60, Stufe 1 ab 16");
     check(choose_lod(th, two, 10) == -1 && choose_lod(th, two, 1) == -1, "unter 16 und unter 2 nichts");
+    // Blickmatrix: Blick entlang +y, ein Punkt bei +x liegt in der rechtshändigen Z-oben-Welt rechts
+    // (Ansichtsraum x > 0) und ein Punkt darüber oben (y > 0). Mat4::look_at liefert x < 0 (gespiegelt).
+    const Mat4 v = world_view_matrix({0, 0, 0}, {0, 1, 0});
+    auto view_x = [&](Vec3 p) { return p.x * v.m[0][0] + p.y * v.m[1][0] + p.z * v.m[2][0] + v.m[3][0]; };
+    auto view_y = [&](Vec3 p) { return p.x * v.m[0][1] + p.y * v.m[1][1] + p.z * v.m[2][1] + v.m[3][1]; };
+    check(view_x({1, 1, 0}) > 0 && view_y({0, 1, 1}) > 0, "Blickmatrix: rechts ist rechts, oben ist oben");
     const bool gap[6] = {false, true, false, true, false, false};
     const int16_t th2[6] = {100, 0, 16, 0, 0, 0};
     check(choose_lod(th2, gap, 5) == 1, "fehlende Stufe 0 wird übersprungen");
@@ -307,8 +313,6 @@ NFSU_TEST(world_render_shots) {
                 return;
             }
             setup_fixed_function(d3d);
-            d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
-            d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
             city.draw(d3d, textures, view);
             d3d->EndScene();
             const std::string path = path_join(dir, "world_" + std::to_string(spec.track) + "_" + label + ".bmp");
