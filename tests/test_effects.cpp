@@ -1,0 +1,313 @@
+// Paket effects: Rechnungen gegen Werte aus dem Dekompilat und dem Speicherabbild (dump/2/image.bin), Daten aus
+// Global/GLOBALB.BUN. Erwartungswerte von Hand aus den Formeln von 0x40cd40, 0x402d30, 0x403a60, 0x404110,
+// 0x4286a0, 0x5443f0 gerechnet (Rechnung im Kommentar).
+#include <windows.h>
+
+#include <cmath>
+#include <cstring>
+#include <string>
+
+#include "assets/chunk.h"
+#include "core/file.h"
+#include "core/hash.h"
+#include "fx/car_effects.h"
+#include "fx/filter_quad.h"
+#include "fx/lamp_flares.h"
+#include "fx/particle_defs.h"
+#include "fx/particle_system.h"
+#include "fx/speed_blur.h"
+#include "check.h"
+#include "shaders/filter_ps.h"
+#include "shaders/filter_vs.h"
+#include "shaders/particle_ps.h"
+#include "shaders/particle_vs.h"
+
+using nfsu::test::check;
+using namespace nfsu;
+using namespace nfsu::fx;
+
+namespace {
+
+bool near_eq(float a, float b, float eps = 1e-5f) { return std::fabs(a - b) <= eps; }
+
+std::vector<ParticleEmitterDef> load_defs(const std::string& game_dir) {
+    return load_particle_defs(ChunkFile::load(path_join(path_join(game_dir, "Global"), "GLOBALB.BUN")));
+}
+
+const ParticleEmitterDef* find_def(const std::vector<ParticleEmitterDef>& defs, const std::string& name) {
+    for (const auto& d : defs)
+        if (d.name == name) return &d;
+    return nullptr;
+}
+
+}  // namespace
+
+NFSU_TEST(effects_shader_bytecode) {
+    DWORD t[4] = {};
+    std::memcpy(&t[0], g_filter_vs, 4);
+    std::memcpy(&t[1], g_filter_ps, 4);
+    std::memcpy(&t[2], g_particle_vs, 4);
+    std::memcpy(&t[3], g_particle_ps, 4);
+    check(t[0] == 0xFFFE0200u && t[2] == 0xFFFE0200u, "filter.vs/particle.vs: vs_2_0");
+    check(t[1] == 0xFFFF0200u && t[3] == 0xFFFF0200u, "filter.ps/particle.ps: ps_2_0");
+}
+
+NFSU_TEST(effects_speed_blur_formula) {
+    // Konstanten wie im Abbild: 0x702a38 = 25, 125, 0.65, 0.00625, 0.2, 0.1; 0x6cccf8 = 1.1 (double).
+    check(speed_blur_const::kSpeedStart == 25.0f && speed_blur_const::kSpeedFull == 125.0f, "Rampe 25..125");
+    check(near_eq(speed_blur_const::kMaxStrength, 0.65f) && near_eq(speed_blur_const::kStreakPerTap, 0.00625f),
+          "Deckel 0.65, Streifen 0.00625");
+
+    // Unter 25 m/s: nichts.
+    check(!evaluate_speed_blur({0, 0, 20}, 20, 0).active, "20 m/s: keine Unschärfe");
+
+    // 60 m/s geradeaus (Ansichtsraum z): t = (60-25)/100 = 0.35, s = 0.00625 * 0.35 = 0.0021875,
+    // v = (a+c, b+c, a-c, b-c) = (1, 1, -1, -1), mal s * 1.2 = 0.002625; zweiter Durchgang * 4;
+    // w = min(1.5 * 0.35, 1) = 0.525 -> 0.525 * 255 = 133.875 -> 133 (abgeschnitten).
+    const SpeedBlurFrame f = evaluate_speed_blur({0, 0, 60}, 60, 0);
+    check(f.active && near_eq(f.strength, 0.35f), "60 m/s: t = 0.35");
+    check(near_eq(f.pass1[0], 0.002625f) && near_eq(f.pass1[1], 0.002625f) && near_eq(f.pass1[2], -0.002625f) &&
+              near_eq(f.pass1[3], -0.002625f),
+          "60 m/s: Verschiebungen 0.002625");
+    check(near_eq(f.pass2[0], 0.0105f), "zweiter Durchgang mal 4");
+    check(f.blend == 133, "60 m/s: BLENDFACTOR 133, ist " + std::to_string(f.blend));
+
+    // 200 m/s: t = 0.65 (Deckel), w = 0.975 -> 248.6 -> 248.
+    const SpeedBlurFrame g = evaluate_speed_blur({0, 0, 200}, 200, 0);
+    check(near_eq(g.strength, 0.65f) && g.blend == 248, "200 m/s: t 0.65, BLENDFACTOR 248");
+
+    // Sonderkamera: n läuft je Bild +0.2 hoch, nach 5 Bildern 1.0; im Stand t = 1.1 n -> 0.65.
+    float n = 0;
+    for (int i = 0; i < 5; ++i) n = step_special_ramp(n, true);
+    check(near_eq(n, 1.0f, 1e-4f), "Sonderkamera: n nach 5 Bildern 1");
+    check(near_eq(step_special_ramp(n, true), n), "n bleibt bei 1 (|n - 1| < 1/255)");
+    check(near_eq(evaluate_speed_blur({}, 0, n).strength, 0.65f), "Sonderkamera im Stand: t = 0.65");
+    check(near_eq(step_special_ramp(1.0f, false), 0.9f), "ohne Sonderkamera: -0.1 je Bild");
+
+    // Zustand über Bilder: Auge fährt 1 m in 1/60 s = 60 m/s.
+    SpeedBlur blur;
+    const Mat4 view = Mat4::look_at({0, 0, 1}, {10, 0, 1}, {0, 0, 1});
+    blur.update({0, 0, 1}, view, 1.0f / 60);
+    const SpeedBlurFrame s = blur.update({1, 0, 1}, view, 1.0f / 60);
+    check(near_eq(s.speed, 60.0f, 1e-2f) && s.active, "Augengeschwindigkeit aus der Positionsänderung");
+    check(near_eq(s.pass1[0], 0.002625f, 1e-5f), "vorwärts: c = 1 im Ansichtsraum");
+}
+
+NFSU_TEST(effects_filter_quads) {
+    // Tabelle 0x7024b8 = 0.25, -0.5, -0.5 | 0.25, 0.5, -0.5 | 0.25, -0.5, 0.5 | 0.25, 0.5, 0.5 (Abbild).
+    check(kDownsampleTaps[1].weight == 0.25f && kDownsampleTaps[1].dx == 0.5f && kDownsampleTaps[1].dy == -0.5f,
+          "Abgriff 1 der Verkleinerung");
+    const FilterQuad d = downsample_quad(800, 600);
+    check(near_eq(d[0].uv[0][0], -0.5f / 800) && near_eq(d[0].uv[0][1], -0.5f / 600), "Abgriff 0 oben links");
+    check(near_eq(d[2].uv[3][0], 1 + 0.5f / 800) && near_eq(d[2].uv[3][1], 1 + 0.5f / 600), "Abgriff 3 unten rechts");
+    check(d[1].x == 1 && d[1].y == 1 && d[3].x == -1 && d[3].y == -1, "Ecken im Clipraum wie im Spiel");
+    const FilterQuad s = streak_quad({0.01f, 0.02f, -0.01f, -0.02f});
+    // Abgriff 3: oben links (-3 v0, -3 v1), unten rechts (1 - 3 v2, 1 - 3 v3)
+    check(near_eq(s[0].uv[3][0], -0.03f) && near_eq(s[0].uv[3][1], -0.06f), "Streifen Abgriff 3 oben links");
+    check(near_eq(s[2].uv[3][0], 1.03f) && near_eq(s[2].uv[3][1], 1.06f), "Streifen Abgriff 3 unten rechts");
+    check(s[0].uv[0][0] == 0 && s[2].uv[0][1] == 1, "Abgriff 0 unverschoben");
+}
+
+NFSU_TEST(effects_particle_defs) {
+    const auto defs = load_defs(game_dir);
+    check(defs.size() == 90, "GLOBALB: 90 Partikel-Definitionen (Chunk 0x35021), ist " + std::to_string(defs.size()));
+    bool keys_ok = true;
+    for (const auto& d : defs) keys_ok = keys_ok && d.key == string_hash(d.name) && d.texture_hash == string_hash(d.texture_name);
+    check(keys_ok, "Schlüssel +0x08 = bStringHash(Name), +0x0c = bStringHash(Texturname)");
+
+    const ParticleEmitterDef* smoke = find_def(defs, "XETT_RoadSk_SmkA");
+    check(smoke != nullptr, "XETT_RoadSk_SmkA vorhanden");
+    if (!smoke) return;
+    check(smoke->group == "XETT_ROAD_SK" && smoke->texture_name == "SMOKE_CS", "Reifenqualm: Gruppe und Textur");
+    check(smoke->rate == 1 && smoke->life == 4 && near_eq(smoke->life_var, 0.3f), "Reifenqualm: Rate 1, Leben 4 +-0.3");
+    check(near_eq(smoke->speed, 0.5f) && near_eq(smoke->gravity, -0.1f) && near_eq(smoke->drag, 0.2f),
+          "Reifenqualm: Tempo 0.5, steigt (-0.1), Widerstand 0.2");
+    // Kurven gehen durch die erste und letzte Stütze: Farbe (150,150,175,0) -> (130,130,175,0), Größe 0.2 -> 7.
+    const auto c0 = evaluate_curve(smoke->color_curve, 0), c1 = evaluate_curve(smoke->color_curve, 1);
+    check(near_eq(c0[0], smoke->color_keys[0], 1e-3f) && near_eq(c0[2], 175, 1e-3f), "Farbkurve bei t = 0");
+    check(near_eq(c1[0], smoke->color_keys[12], 0.05f) && near_eq(c1[3], smoke->color_keys[15], 0.05f),
+          "Farbkurve bei t = 1 = letzte Stütze");
+    check(near_eq(evaluate_curve(smoke->size_curve, 0)[0], 0.2f, 1e-4f) &&
+              near_eq(evaluate_curve(smoke->size_curve, 1)[0], 7.0f, 0.01f),
+          "Größenkurve 0.2 -> 7 m");
+
+    const ParticleEmitterDef* spray = find_def(defs, "XETT_RoadSDr_SprayA");
+    check(spray && spray->key == 0xccf7bd61u, "nie gezeichnete Definition (0x4041f0) hat den Schlüssel 0xccf7bd61");
+
+    const ParticleEmitterDef* nos = find_def(defs, "XES_NOS_FlameA");
+    check(nos && nos->group == "CARFX_NITRO" && nos->follow_owner == 1 && nos->position_kind == 10,
+          "Nitroflamme: Gruppe CARFX_NITRO, folgt dem Auto, Position 10");
+}
+
+NFSU_TEST(effects_particle_emission) {
+    const auto defs = load_defs(game_dir);
+    const ParticleEmitterDef* smoke = find_def(defs, "XETT_RoadSk_SmkA");
+    if (!smoke) return check(false, "XETT_RoadSk_SmkA fehlt");
+
+    // Zufall wie 0x402dbb..0x402dd0: x ^= x<<17; x ^= x>>13; x ^= x<<5.
+    // 1 -> 0x20001 -> ^ (>>13) 0x20011 -> ^ (<<5) 0x420231
+    check(ParticleSystem::next_random(1) == 0x420231u, "Xorshift 17/13/5 von 1 = 0x420231");
+
+    ParticleSystem sys;
+    sys.set_viewers({{0, 0, 0}});
+    Emitter e;
+    e.def = smoke;
+    // Autoeffekt Stärke 1 bei Rate 1: Abstand anfangs 0 -> Partikel, Abstand 1/1 = 1, Rest 1 >= 1 -> zweiter.
+    sys.emit(e, -1.0f, 1);
+    check(sys.particle_count() == 2, "Stärke 1, Rate 1: zwei Partikel, ist " + std::to_string(sys.particle_count()));
+    check(e.accumulator == 0, "Autoeffekt: Restzeit danach 0 (0x4039e7)");
+    sys.emit(e, -0.5f, 1);
+    check(sys.particle_count() == 3, "Stärke 0.5: ein Partikel");
+    check(sys.group_count() == 1, "gleicher Emitter und Träger: eine Gruppe");
+    sys.emit(e, -0.5f, 2);
+    check(sys.group_count() == 2, "anderer Träger: neue Gruppe (0x402ea2..0x402ead)");
+
+    // Außer Reichweite (+0x80 = 200 m): nichts.
+    Emitter distant = e;
+    distant.group = -1;
+    distant.transform.m[3][0] = 500;
+    sys.emit(distant, -1.0f, 1);
+    check(sys.particle_count() == 4, "außer Reichweite kein Partikel");
+
+    // Weltemitter mit Zeit: 10 Partikel je Sekunde bei Rate 10.
+    ParticleSystem world;
+    world.set_viewers({{0, 0, 0}});
+    ParticleEmitterDef ten = *smoke;
+    ten.rate = 10;
+    ten.rate_var = 0;
+    Emitter we;
+    we.def = &ten;
+    for (int i = 0; i < 60; ++i) world.emit(we, 1.0f / 60, 0);
+    check(world.particle_count() == 10 || world.particle_count() == 11,
+          "Zeitbetrieb: 10/s, ist " + std::to_string(world.particle_count()));
+
+    // Bewegung: Qualm steigt (Schwerkraft -0.1), Leben in 1/1024 s: 4 s * 0.7..1 -> nach 4.1 s alles weg.
+    // Alter t = 1 - Leben / Leben der Definition (0x404410): wer kürzer lebt (2.8..4 s), beginnt schon bei t > 0
+    // und ist sofort sichtbar; ein Partikel mit vollem Leben hat t = 0 und Alpha 0 (0x40464f überspringt ihn).
+    check(std::fabs(evaluate_curve(smoke->color_curve, 0)[3]) < 1e-3f, "t = 0: Alpha-Stütze 0");
+    for (int i = 0; i < 60; ++i) sys.update(1.0f / 60);
+    const auto after = sys.build({1, 0, 0}, {0, 0, 1});
+    check(!after.empty() && !after[0].vertices.empty(), "nach 1 s sichtbar");
+    if (!after.empty() && !after[0].vertices.empty()) {
+        const ParticleVertex& v = after[0].vertices[0];
+        check((v.color >> 24) > 0 && (v.color >> 24) <= 127, "Alpha halbiert (höchstens 127)");
+        const float zmid = (after[0].vertices[0].z + after[0].vertices[2].z) * 0.5f;
+        check(zmid > 0, "Qualm über dem Ausstoßort");
+    }
+    for (int i = 0; i < 250; ++i) sys.update(1.0f / 60);
+    check(sys.particle_count() == 0, "nach über 4 s alle Partikel tot, ist " + std::to_string(sys.particle_count()));
+    check(sys.group_count() == 0, "leere Gruppen werden frei");
+}
+
+NFSU_TEST(effects_car_skid_smoke) {
+    // Anlauf 0x4287..: 0.15/0.7/2/4 s -> 0, 0.25, 0.5, 0.75, 1.
+    check(skid_ramp(0.1f) == 0 && skid_ramp(0.5f) == 0.25f && skid_ramp(1.0f) == 0.5f && skid_ramp(3.0f) == 0.75f &&
+              skid_ramp(5.0f) == 1.0f,
+          "Qualm-Anlauf");
+    check(std::string(kSurfaceEffects[surface::Road].name) == "ROAD" &&
+              std::string(kSurfaceEffects[surface::Road].rows[2].group) == "XETT_ROAD_SK" &&
+              kSurfaceEffects[surface::Road].rows[2].min == 5 && kSurfaceEffects[surface::Road].rows[2].max == 40,
+          "Tabelle 0x6ef2d0: ROAD Qualm XETT_ROAD_SK 5..40");
+    check(std::string(car_fx_name(CarFx::Nitro)) == "CARFX_NITRO", "Namen 0x6f1bc8");
+
+    const auto defs = load_defs(game_dir);
+    ParticleSystem sys;
+    sys.set_viewers({{0, 0, 0}});
+    CarEffects fx(defs, sys);
+    CarFxInput car;
+    car.id = 1;
+    for (int i = 0; i < 4; ++i) {
+        car.wheels[size_t(i)].grounded = true;
+        car.wheels[size_t(i)].slip_x = 30;  // (30 - 5) / 35 = 0.714
+        car.wheels[size_t(i)].position = {float(i), 0, 0};
+    }
+    for (int i = 0; i < 60; ++i) fx.update(car, 1.0f / 60);  // 1 s rutschen -> Anlauf 0.5
+    check(near_eq(fx.skid_level(1, 0), (25.0f / 35.0f) * 0.5f, 1e-4f),
+          "Qualmstärke nach 1 s = 0.714 * 0.5, ist " + std::to_string(fx.skid_level(1, 0)));
+    check(sys.particle_count() > 100, "Reifenqualm erzeugt Partikel, ist " + std::to_string(sys.particle_count()));
+
+    // Kein Schlupf: Rutschzeit 0, kein neuer Qualm.
+    ParticleSystem quiet;
+    quiet.set_viewers({{0, 0, 0}});
+    CarEffects calm(defs, quiet);
+    CarFxInput rolling = car;
+    for (auto& w : rolling.wheels) w.slip_x = 2;
+    for (int i = 0; i < 60; ++i) calm.update(rolling, 1.0f / 60);
+    check(quiet.particle_count() == 0, "Schlupf unter 5: kein Qualm");
+}
+
+NFSU_TEST(effects_lamp_flares) {
+    // Abbild 0x6f3ef8: Stern innen a 0..64, Farbe (100,120,170,80), Exponent 1.45, Zug 0.8, k 0.01..0.015.
+    check(kFlareLayers[0].alpha1 == 64 && kFlareLayers[0].color1[2] == 170 && kFlareLayers[2].color1[0] == 128,
+          "Lagen 0x6f3ef8..");
+    check(kFlareTextureHashes[2] == string_hash("HEADLIGHTGLOW") &&
+              kFlareTextureHashes[0] == string_hash("HEADLIGHTFLAREINNER") &&
+              kFlareTextureHashes[1] == string_hash("HEADLIGHTFLAREOUTER"),
+          "Texturen 0x6f3ee8 = HEADLIGHTFLAREINNER/OUTER/GLOW");
+    check(flare_distance_fade(1000, 0) == 1 && near_eq(flare_distance_fade(36000, 0), 0.5f) &&
+              flare_distance_fade(40001, 0) < 0,
+          "Ausblenden 32000..40000 (Abstand²)");
+
+    // Scheinwerfer zeigt aufs Auge, 10 m entfernt, Brennweite 512 Pixel: k = 10/512 = 0.0195 -> 0.015 (kmax).
+    // Lage 0: x = 1, a = 64, halbe Kante = 64 * 0.015 * 1.5 = 1.44 m; Farbe (100,120,170,80).
+    FlareLight l;
+    l.position = {10, 0, 0};
+    l.direction = {-1, 0, 0};
+    l.type = 0;
+    FlareView v;
+    v.eye = {0, 0, 0};
+    v.forward = {1, 0, 0};
+    v.right = {0, -1, 0};
+    v.up = {0, 0, 1};
+    v.focal_pixels = 512;
+    std::vector<FlareQuad> q;
+    build_flare(l, v, q);
+    check(q.size() == 2, "Typ 0: zwei Lagen");
+    if (q.size() == 2) {
+        const float half = (q[0].corners[1].z - q[0].corners[2].z) * 0.5f;
+        check(near_eq(half, 1.44f, 1e-3f), "halbe Kante 1.44 m, ist " + std::to_string(half));
+        check(q[0].corners[0].color == 0x506478aau, "Farbe ARGB 80,100,120,170");
+        check(near_eq(q[0].corners[0].x, 10 - 0.8f, 1e-4f), "Mitte 0.8 m zum Auge gezogen");
+    }
+    // Von hinten: einseitig, f = 0 -> Lage 0 a = 0 (nichts), Lage 1 a = 28 bleibt (a0 = a1).
+    l.direction = {1, 0, 0};
+    q.clear();
+    build_flare(l, v, q);
+    check(q.size() == 1 && q[0].texture == 1, "von hinten nur der Ring (a0 = a1 = 28)");
+    check(car_light_intensity(0, 0, false) == 1.0f && near_eq(car_light_intensity(1, 0, false), 0.7f) &&
+              car_light_intensity(1, 1, false) == 1.0f,
+          "Stärken 0x56d8d0: Scheinwerfer 1, Rücklicht 0.7, gebremst 1");
+}
+
+NFSU_TEST(effects_street_lamps) {
+    // TRACKB1001.lzc: Chunk 0x135102 mit 425 Laternen, alle Typ 9 (Lage 0x6f40d8), Achse nach unten.
+    const ChunkFile f = ChunkFile::load(path_join(path_join(game_dir, "Tracks"), "TRACKB1001.lzc"));
+    const std::vector<FlareLight> lamps = load_lamp_flares(f);
+    check(lamps.size() == 425, "1001: 425 Laternen, ist " + std::to_string(lamps.size()));
+    bool all9 = !lamps.empty();
+    for (const FlareLight& l : lamps) all9 = all9 && l.type == 9 && l.direction.z < -0.99f;
+    check(all9, "alle Typ 9, Achse nach unten (z < -0.99; drei leicht geneigt)");
+    if (!lamps.empty())
+        check(near_eq(lamps[0].position.x, 1519.589f, 1e-2f) && near_eq(lamps[0].position.z, 71.685f, 1e-2f),
+              "erste Laterne bei (1519.6, -248.8, 71.7)");
+    // Unter der Laterne, 10 m tiefer: f = 1, a = 100, k = 10 / 512 = 0.0195 (in 0.001..0.1), halbe Kante
+    // 100 * 0.0195 * 1.5 = 2.93 m, Farbe (110, 100, 75), Alpha 150.
+    FlareView v;
+    v.eye = {0, 0, 0};
+    v.forward = {0, 0, 1};
+    v.right = {1, 0, 0};
+    v.up = {0, 1, 0};
+    v.focal_pixels = 512;
+    FlareLight l;
+    l.position = {0, 0, 10};
+    l.direction = {0, 0, -1};
+    l.type = 9;
+    std::vector<FlareQuad> q;
+    build_flare(l, v, q);
+    check(q.size() == 1 && q[0].texture == 2, "Typ 9: eine Lage mit HEADLIGHTGLOW");
+    if (!q.empty()) {
+        const float half = (q[0].corners[1].x - q[0].corners[0].x) * 0.5f;
+        check(near_eq(half, 100 * (10.0f / 512) * 1.5f, 1e-3f), "Laterne: halbe Kante 2.93 m");
+        check(q[0].corners[0].color == 0x966e644bu, "Laterne: ARGB 150,110,100,75");
+    }
+}
