@@ -1,0 +1,52 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "assets/chunk.h"
+
+namespace nfsu::frontend {
+
+// Ein Zeichen einer FEng-Schrift (Eintrag der Glyphentabelle im FNTF-Block).
+// Felder nach dem Zeichnen eines Zeichens FUN_004f4790 und der Breitenmessung FUN_004f4d00:
+// +0 u16 Zeichen, +2 u8 Breite, +3 u8 Höhe, +4 u16 u, +6 u16 v (Pixel in der Schrifttextur),
+// +9 s8 Versatz x, +0xa s8 Versatz y, +0xe s16 Vorschub.
+struct Glyph {
+    char16_t code = 0;
+    uint8_t width = 0;
+    uint8_t height = 0;
+    uint16_t u = 0;
+    uint16_t v = 0;
+    int8_t x_offset = 0;
+    int8_t y_offset = 0;
+    int16_t advance = 0;
+};
+
+// FEng-Schrift (Chunk 0x30201, Lader FEngFont_Load 0x4f4420 / FEngFont_Init 0x4f44c0):
+//   +0x000 Schriftname, +0x100 Name der Textur, +0x200 FNTF-Block:
+//   FNTF +0x0a u16 Zeichenanzahl, +0x0c Flags (0x40000: Einträge 16 statt 12 Byte), +0x12/+0x13 zwei Bytes,
+//   deren Summe die Zeilenhöhe ist (Knoten +0x24), +0x14 Offset der Glyphentabelle.
+// Schlüssel: feng_hash(Schriftname) bzw. feng_hash(Texturname), die Textur steht in einem TPK
+// (GLOBALA.BUN, Languages/LanguageTextures.bin).
+struct Font {
+    std::string name;
+    std::string texture_name;
+    uint32_t hash = 0;
+    uint32_t texture_hash = 0;
+    float line_height = 0;
+    std::vector<Glyph> glyphs;  // nach Zeichen sortiert
+
+    const Glyph* find(char16_t c) const;
+    // Breite einer Zeile in Pixeln der Schrift (Summe der Vorschübe, FUN_004f4d00 ohne Kerning).
+    float line_width(std::u16string_view line) const;
+};
+
+// Alle Schriften einer Datei (Languages/<Sprache>.bin, Global/GLOBALA.BUN).
+std::vector<Font> load_fonts(const ChunkFile& file);
+
+// Schriftsuche wie FUN_004f43d0: zuerst nach Hash, dann über die Ersatztabelle in Speed.exe 0x6f9490
+// (ein Paar: FONT_CONDUITMDITCTT38BI 0x9583aa1a -> CONDUITMDITC_TT21I 0x5b9d88b9). nullptr, wenn nicht da.
+const Font* find_font(const std::vector<Font>& fonts, uint32_t hash);
+
+}  // namespace nfsu::frontend

@@ -1,0 +1,133 @@
+// Menüablauf und Skriptwiedergabe ohne Grafik, dazu (nur mit NFSU_FRONTEND_SHOT=<ordner>) Bilder der
+// drei Menüs über ein echtes Fenster mit D3D9-Gerät.
+#include <cmath>
+#include <cstdlib>
+#include <string>
+
+#include "check.h"
+#include "core/file.h"
+#include "frontend/feng_hash.h"
+#include "frontend/front_end.h"
+#include "frontend/front_end_flow.h"
+#include "gfx/device.h"
+#include "platform/window.h"
+
+using namespace nfsu;
+using namespace nfsu::frontend;
+using nfsu::test::check;
+
+namespace {
+float alpha_of(const PackagePlayer& p, int object) { return float(p.state(object).data.i(data_offset::Color + 3)); }
+std::string name_of(const PackagePlayer& p, int object) {
+    return object >= 0 ? p.package().objects[object].name : std::string("(keiner)");
+}
+}  // namespace
+
+NFSU_TEST(frontend_scripts) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    const PackagePlayer& p = flow.player();
+    const int qr = p.package().find_object(0xde511657);
+    const int stats = p.package().find_object(0xf20e404a);
+    check(qr >= 0 && stats >= 0, "MU_Main_PC: QuickRace und STATISTICS da");
+    if (qr < 0 || stats < 0) return;
+    // Init blendet die Knopftexte in 1400 ms ein (Alpha 455 - 455 = 0 am Anfang, 455 - 200 = 255 am Ende).
+    check(alpha_of(p, stats) == 0, "STATISTICS am Anfang unsichtbar (Alpha " + std::to_string(alpha_of(p, stats)) + ")");
+    flow.update(3000);
+    check(alpha_of(p, stats) == 255, "STATISTICS nach 3 s sichtbar (Alpha " + std::to_string(alpha_of(p, stats)) + ")");
+    // Fokus auf QuickRace: dessen HighLight-Skript schickt 0xabc08912 an hightlight02, dessen Gruppe wird sichtbar.
+    check(p.focus() == qr, "Fokus startet auf QuickRace (Caliko06 frontend_menu.md)");
+    const int bar = p.package().find_guid(0xd30ee);
+    check(bar >= 0 && alpha_of(p, bar) == 255, "hightlight02 nach HighLight sichtbar (Alpha " +
+                                                     (bar >= 0 ? std::to_string(alpha_of(p, bar)) : std::string("?")) + ")");
+    const int other_bar = p.package().find_guid(0xd324e);  // hightlight06 gehört zu STATISTICS
+    check(other_bar >= 0 && alpha_of(p, other_bar) == 0, "hightlight06 bleibt unsichtbar");
+    // MenuScreen fährt per Init-Skript an seine Endlage (Grundwert, letzte Abweichung 0).
+    const int screen = p.package().find_object(feng_hash("MenuScreen"));
+    const WorldTransform w = p.world(screen);
+    check(std::fabs(w.origin_x + 5.6f) < 0.01f && std::fabs(w.origin_y + 111.155f) < 0.01f,
+          "MenuScreen nach Init bei (-5.6, -111.155)");
+}
+
+NFSU_TEST(frontend_navigation) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.update(3000);
+    const PackagePlayer* p = &flow.player();
+    // Knöpfe von oben nach unten: GO UNDERGROUND -141, QUICK RACE -99, STATISTICS -58, CUSTOMIZE -16, ...
+    flow.press(MenuKey::Down);
+    check(name_of(*p, p->focus()) == "STATISTICS", "Pfeil runter: QuickRace -> " + name_of(*p, p->focus()));
+    flow.press(MenuKey::Up);
+    flow.press(MenuKey::Up);
+    check(name_of(*p, p->focus()) == "UndergroundMode", "zweimal hoch: -> " + name_of(*p, p->focus()));
+    flow.press(MenuKey::Up);
+    check(name_of(*p, p->focus()) == "Online", "oben weiter: springt ans Ende -> " + name_of(*p, p->focus()));
+    flow.press(MenuKey::Down);
+    flow.press(MenuKey::Down);
+    check(name_of(*p, p->focus()) == "QuickRace", "zurück auf QuickRace");
+
+    flow.press(MenuKey::Accept);
+    flow.update(16);
+    check(flow.screen() == FrontEndFlow::Screen::ModeSelect, "Enter auf QUICK RACE: Modusauswahl");
+    p = &flow.player();
+    check(name_of(*p, p->focus()) == "Mode_1", "Modusauswahl: Fokus auf Mode_1");
+    const int m1 = p->package().find_object(feng_hash("Mode_1"));
+    check(m1 >= 0 && p->state(m1).label_hash == 0xd14b7fcd, "Mode_1 zeigt QUICKRACE_MODE_CIRCUIT");
+    const int m7 = p->package().find_object(feng_hash("Mode_7"));
+    check(m7 >= 0 && !p->state(m7).visible, "Mode_7 ausgeblendet");
+    flow.press(MenuKey::Down);
+    check(name_of(*p, p->focus()) == "Mode_2", "Pfeil runter: Mode_2 (Sprint)");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == FrontEndFlow::Screen::MainMenu, "Rücktaste: zurück ins Hauptmenü");
+    flow.press(MenuKey::Accept);
+    p = &flow.player();
+    flow.press(MenuKey::Accept);  // Circuit
+    check(flow.screen() == FrontEndFlow::Screen::TrackSelect && flow.mode() == RaceMode::Circuit,
+          "Enter auf CIRCUIT: Streckenwahl im Modus Circuit");
+    check(flow.track_ids().size() == 8 && flow.track_id() == 1001,
+          "Circuit: 8 Strecken, erste 1001 (" + std::to_string(flow.track_ids().size()) + ")");
+    flow.press(MenuKey::Right);
+    check(flow.track_id() == 1002, "Pfeil rechts: Strecke 1002");
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Left);
+    check(flow.track_id() == 1008, "zweimal links: umlaufend auf 1008");
+    check(!flow.take_race_request(), "noch kein Rennwunsch");
+    flow.press(MenuKey::Accept);
+    const auto r = flow.take_race_request();
+    check(r && r->mode == RaceMode::Circuit && r->track_id == 1008, "Enter: RaceRequest Circuit 1008");
+    check(!flow.take_race_request(), "Rennwunsch wird nur einmal geliefert");
+}
+
+// Bilder der Menüs für Belege. Nur mit NFSU_FRONTEND_SHOT=<ordner>, öffnet ein Fenster.
+NFSU_TEST(frontend_screenshots) {
+    const char* dir = std::getenv("NFSU_FRONTEND_SHOT");
+    if (!dir || !*dir) return;
+    Window window("nfsu frontend test", 1024, 768);
+    Device device(window.handle(), window.width(), window.height());
+    FrontEnd menu(device.get(), game_dir);
+    auto run = [&](float seconds, const char* file) {
+        for (float t = 0; t < seconds; t += 1.0f / 60) {
+            window.pump_messages();
+            menu.update(1.0f / 60);
+            if (device.begin_frame(0xff000000)) {
+                menu.draw(device.width(), device.height());
+                device.end_frame();
+            }
+        }
+        if (file) {
+            const bool ok = device.save_screenshot(path_join(dir, file));
+            check(ok, std::string("Bild ") + file);
+        }
+    };
+    run(3, "frontend_main.bmp");
+    menu.press(MenuKey::Down);
+    run(1, "frontend_main_statistics.bmp");
+    menu.press(MenuKey::Up);
+    menu.press(MenuKey::Accept);
+    run(3, "frontend_mode.bmp");
+    menu.press(MenuKey::Accept);
+    run(3, "frontend_track.bmp");
+    menu.press(MenuKey::Right);
+    run(0.5f, "frontend_track_next.bmp");
+    menu.press(MenuKey::Accept);
+    const auto r = menu.take_race_request();
+    check(r.has_value(), "Bilderlauf endet mit RaceRequest");
+}

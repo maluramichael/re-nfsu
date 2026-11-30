@@ -1,0 +1,151 @@
+# Modul frontend: Hauptmenü aus den FEng-Paketen
+
+Paket "frontend" für Meilenstein 6 (Karte #3253). Das Modul zeigt das Hauptmenü `MU_Main_PC.fng` mit Originalgrafik, Originalschrift und Sprachtexten, spielt die Skripte der Pakete ab (Einblenden, Leuchtbalken, blinkende Pfeile), wählt mit den Pfeiltasten und führt über Quick Race und die Modusauswahl in die Streckenwahl. Bestätigen dort liefert ein `RaceRequest` (Modus, Strecke) nach außen.
+
+Belegbilder (1024 x 768, aus `nfsu_test` mit `NFSU_FRONTEND_SHOT`), unter `~/.claude/screenshots/re-nfsu/3253/`:
+
+| Bild | Inhalt |
+|---|---|
+| `20261130-frontend_main.png` | Hauptmenü nach 3 s, Fokus auf QUICK RACE |
+| `20261130-frontend_main_statistics.png` | nach Pfeil runter: STATISTICS hervorgehoben |
+| `20261130-frontend_mode.png` | Modusauswahl (CIRCUIT bis FREE RUN) mit Beschreibung |
+| `20261130-frontend_track.png`, `..._track_next.png` | Streckenwahl Market Street, nach Pfeil rechts Stadium |
+
+## Dateien
+
+Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_renderer` und `front_end` zeichnen.
+
+| Datei | Inhalt |
+|---|---|
+| `feng_hash.h` | `feng_hash` (FEng::HashName), Nachrichten- und Skript-Hashes |
+| `feng_package.h/.cpp` | Leser für FEng-Pakete (Chunks 0x30203, 0x30210): Ressourcen, Objekte, Skripte, Nachrichtenantworten |
+| `language.h/.cpp` | Sprachtexte (Chunk 0x39000) |
+| `font.h/.cpp` | FEng-Schriften (Chunk 0x30201, FNTF) |
+| `track_table.h/.cpp` | Streckentabelle (Chunk 0x34201), Modusmasken |
+| `feng_player.h/.cpp` | Abspielen: Init-Skripte, Spuren, Skriptereignisse, Antworten, Knopfauswahl, Weltlage |
+| `feng_renderer.h/.cpp` | Zeichnen als 2D-Vierecke mit D3D9 (Bilder, CBV-Bilder, Text) |
+| `front_end_flow.h/.cpp` | Menüablauf ohne Grafik: Hauptmenü, Modusauswahl, Streckenwahl, `RaceRequest` |
+| `front_end.h/.cpp` | fertiges Modul: lädt Texturen/Schriften, Tasten mit Flankenerkennung, zeichnet |
+
+Tests: `tests/test_frontend.cpp` (Leser gegen FrontB.lzc, English.bin, GLOBALA/B, alle 184 Pakete aus FrontB.lzc, GLOBALB.BUN, InGameB.lzc lesen und 5 s abspielen), `tests/test_frontend_flow.cpp` (Skriptwerte, Navigation, ganzer Ablauf bis `RaceRequest`; mit `NFSU_FRONTEND_SHOT=<ordner>` zusätzlich Fenster und Bilder).
+
+## API
+
+```cpp
+namespace nfsu::frontend {
+struct RaceRequest { RaceMode mode; int track_id; bool reverse; };
+enum class MenuKey { Up, Down, Left, Right, Accept, Back };
+
+class FrontEnd {
+public:
+    FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
+    void handle_input(const Window& window);   // Pfeile, Enter, Rücktaste (Flanken)
+    void press(MenuKey key);
+    void update(float dt_seconds);
+    void draw(int width, int height);          // zwischen Device::begin_frame und end_frame
+    std::optional<RaceRequest> take_race_request();
+    const FrontEndFlow& flow() const;
+};
+}
+```
+
+`RaceMode` hat die Werte des Spiels (0 Circuit, 1 Sprint, 2 Lap KO, 3 Free Run, 4 Multiplayer, 5 Drag, 6 Drift). Unterhalb von `FrontEnd` sind `FrontEndFlow` (testbar ohne Fenster), `PackagePlayer` und `FengRenderer` einzeln nutzbar, z. B. für andere FEng-Bildschirme (Ladebildschirm, HUD-Pakete aus InGameB.lzc).
+
+## Belegte Formatfakten
+
+Quellen: Caliko06-Klon `../_extern/nfsu-browser` (Commit 78f6fc3), Dekompilat `census/ghidra/decomp_0x4a6800_0x54c000.c` (Adressen = Speed.exe 1.4), Spieldaten. Konstanten aus Speed.exe gelesen im Abbild `xp-gamefixes/.local/nfsu/dump/1/image.bin` (Datei-Offset = Adresse - 0x400000).
+
+### Pakete (Chunks 0x30203 und 0x30210)
+
+- 0x30210: u32 Paket-Hash, dann JDLZ-Strom der `.fng` (FrontB.lzc: 147 Pakete, alle JDLZ). MU_Main_PC.fng hat den Hash 0x5b543f80 wie in `frontend_menu.md`. 0x30203: meist die rohe `.fng`, in GLOBALB.BUN stecken in drei 0x30203-Chunks stattdessen 0x30210-Chunks (Daten).
+- `.fng`: u32 0xe76e4546, u32 Größe, Unterchunks {u32 Kennung, u32 Größe}. `PkHd`: Version >= 0x20000 an Dateioffset 0x10 (FUN_00500eb0 0x500eb0), Name ab PkHd +0x18. `TypS`: Typ -> Datengröße (Image 0x54, Group 0x44, String 0x44, CBV Image 0x94). `TLs`+0xf4 nennt die Felder je Typ mit Namen und Vorgabe (Color, Pivot, Position, Rotation, Size, Upper Left, Lower Right, vier Eckfarben).
+- `Res`+0xcc: `RsNm` Namen, `RsRq` u32 Anzahl + je 6 Dwords {Hash, Namensoffset, Art, 0, 0, 0} (FUN_005011e0 0x5011e0). Art 1 = Textur, 2 = Schrift. Der Hash ist `feng_hash` des vollen Pfads (`\SPEED\WORLD\...\WHITE16X16.BMP` -> 0x4658b4b0, geprüft). Die Textur im TPK heißt wie der Dateiname ohne Endung, groß (`WHITE16X16`, `NFSU_LOGO`).
+- `Obj`+0xcc: `Butn` (Anzahl Knöpfe), je Objekt `FOb`+0xea mit `ObjD`, `Scrp`, `MsgR` (FEPackage::LoadObjects 0x5013a0). Felder darin {u16 Kennung, u16 Länge}.
+- `ObjD` (FUN_005017d0 0x5017d0): `Ot` Typ, `On` Name, `OP` {guid, Hash, Flags, s16 Ressource}, `PA` guid des Elternobjekts, `SA` Datenblock (Länge/4 Dwords nach obj+0x2c), `If` Bildflags. String-Felder (FUN_00501ac0): `St` UTF-16, `SH` Sprachtext-Hash, `Sj` Ausrichtung, `Sl` Zeilenabstand, `Sw` Breite, `Sb` Puffer, `SL` Labelname.
+- Flags: Bit 0 unsichtbar (FEObject::SetInvisible setzt 0x400001, SetVisible löscht Bit 0, Dekompilat Zeile 59094 ff.), Bit 28 Knopf (kommt in die Knopfliste +0x84, Fall `OP`).
+- Datenblock: Color 4 x int, Pivot, Position, Rotation (Quaternion), Size, UV, Eckfarben. Position und Size: FEObject::GetTopLeft 0x4f6d10 rechnet oben links = Position - Size * 0.5 (0.5 = Speed.exe 0x6cc7dc, im Abbild gelesen). Bilder sind also um die Position zentriert.
+- Skripte (FEObject::LoadScripts 0x501ea0): `Sn` Name, `Sh` {Hash, Länge ms, Flags, Spuranzahl}, je Spur `FI` (Byte 0 Art, 1 Größe, 2 Interpolation, 3 Aktion, 24 Bit Länge), `To` Dword-Offset, `Kd` Schlüssel je {u32 Zeit, Wert}: der erste ist der Grundwert, die übrigen Abweichungen davon. Beispiel QuickRace Init: Alpha 455, Abweichung -455 bei 0 ms und 1320 ms, -200 bei 1400 ms: der Text erscheint nach 1,32 s und ist bei 1,4 s mit 255 voll da. `EV` je 12 Byte {Nachricht, Ziel-guid, Zeit}.
+- Init-Skript: Hash 0x1744b3, FEPackage::LoadObjects sucht genau diesen Wert.
+- Nachrichten (gameflow.md Abschnitt 4): 0x0c407210 Accept, 0x911ab364 Back, 0xabc08912 Highlight, 0x55d1e635 Unhighlight. cFEng::SetCurrentButton 0x4f5ed0 schickt Unhighlight an den alten und Highlight an den neuen Knopf. `MsgR`: `Mi` Nachricht, je Antwort `Ri` Art, `Ru` Wert, `Rt` Ziel. In den Daten: Art 0 startet Skript `Ru`, Art 2 reicht Nachricht `Ru` an den Bildschirmcode.
+- Leuchtbalken kommen aus den Daten: das HighLight-Skript von QuickRace hat ein `EV` 0xabc08912 an guid 0xd30ee (`hightlight02`), dessen `MsgR` startet dort HighLight. Nichts davon ist im Code fest verdrahtet.
+- Tiefe: FUN_004f5d80 sortiert nach transformiertem z (Pivot + Position), Radixsort FUN_004f16d0 aufsteigend, stabil. Objekte mit Alpha 0 werden übergangen.
+
+### Schriften (Chunk 0x30201)
+
+- FEngFont_Init 0x4f44c0: Schriftname bei +0, Texturname bei +0x100, FNTF-Block bei +0x200. Schlüssel `feng_hash(Name)`, Textur `feng_hash(Texturname)`. Zeilenhöhe = FNTF Byte +0x12 + Byte +0x13 (Knoten +0x24).
+- Glyphentabelle: Anzahl FNTF +0xa, Offset +0x14, Eintrag 16 Byte bei Flag 0x40000 (FUN_004f4d00). Felder laut FUN_004f4790: +0 Zeichen, +2 Breite, +3 Höhe, +4 u, +6 v, +9 s8 x, +0xa s8 y, +0xe s16 Vorschub. Viereck mindestens 4 breit (0x6cc908 = 4.0), UV mit einem Texel Rand.
+- Ersatztabelle Speed.exe 0x6f9490: 0x9583aa1a (FONT_CONDUITMDITCTT38BI) -> 0x5b9d88b9 (CONDUITMDITC_TT21I), gelesen im Abbild, ausgewertet in FUN_004f43d0.
+- Fundorte: Languages/English.bin hat sechs Schriften (u. a. conduitmditc_tt14i, 202 Zeichen, Zeilenhöhe 20), `conduitmditc_tt21i` (Zeilenhöhe 27) steht in Global/GLOBALA.BUN. Texturen: CONDUITMDITC_TT14I in LanguageTextures.bin, CONDUITMDITC_TT21I in GLOBALA.BUN.
+- Ausrichtung (FUN_004f48b0, FUN_004f5000, FUN_004f5030; -0.5 = 0x6cc920): Bit 0 waagrecht mittig, Bit 1 rechts, Bit 2 senkrecht mittig, Bit 3 unten. `^` und `\n` brechen um, `$$` ist ein `$`, ein einzelnes `$` ohne vorheriges `$$` beendet den Text.
+
+### Sprachtexte (Chunk 0x39000)
+
+Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, Offset} sortiert, Texte. English.bin: 3846 Texte, `MU_MAIN_UNDERGROUND` 0xc6fd2991 = "GO UNDERGROUND" (Test).
+
+### Modusauswahl und Strecken
+
+- SetupModeButtons 0x4b70c0: blendet Mode_1..Mode_7 aus und vergibt sie der Reihe nach (AddModeButton 0x4b6fe0 setzt den Sprachtext): CIRCUIT 0xd14b7fcd, SPRINT 0x817e429a, DRAG 0x8d9a96d8, DRIFT 0x40ed9413, LAP KNOCKOUT 0x7019fb10, FREE RUN 0xcc4e72b1, je mit Beschreibungstext für `Description`.
+- Streckentabelle 0x34201 in GLOBALB.BUN: 31 Zeilen zu 0xfc Byte, +0x6c Nummer, +0x74 Modusmaske. FUN_004ab470: Modus 0 -> Bit 1, 1 -> 4, 2 -> 0x40, 3 -> 0x10, 4 -> 0x20, 5 -> 2, 6 -> 8. Daten: Rundkurse 0x71, Sprints 0x24, Drag 2, Drift 8, Teststrecke 1099 0.
+- Streckenname: Sprachtext `TRACK_NAME_<id>` (1001 = "Market Street"). Vorschaubilder `TRACK_<id>_ICON` (128 x 64) in FrontB.lzc.
+- Registry 0x6f94d8 (gelesen im Abbild): MU_QuickRaceTrackSelect.fng hat Merker 1, daher liegt MU_HorizontalBrowserBack.fng darunter (gameflow.md Abschnitt 4).
+
+## Annahmen (nicht belegt, am Bild geprüft)
+
+- Farbreihenfolge im Datenblock B, G, R, A. Die Leisten mit (192, 128, 0) sind im Spiel blau (Caliko06 `docs/media/garage.png`, Originaldarstellung); in FUN_004f48b0 landet das erste Dword allerdings im Rot-Byte eines D3DCOLOR. Der PC-Renderer (0x514530) ist nicht gelesen.
+- Ursprung des 640 x 480-Schirms in der Mitte, y nach unten, ohne Perspektive. Die Blickmatrix (cFEng::GetViewTransformation 0x4f5660) fehlt im Dekompilat.
+- Zeichenreihenfolge: größte Tiefe zuerst, bei Gleichstand das spätere Objekt zuerst. Mit der umgekehrten Richtung läge der Hintergrund MenuScreen (z 119) über allem.
+- Gruppenfarbe und Gruppen-Size wirken auf die Kinder (sonst wären alle sechs Leuchtbalken sichtbar).
+- `Sh`-Flag Bit 0 = Schleife ("pulse" blinkt).
+- Bit 31 der Objektflags = vom Code eingeblendet (ControllerMessageBG wäre sonst ein schwarzer Vollbild-Kasten).
+- Knöpfe ohne `MsgR` (Mode_N) bekommen beim Fokuswechsel direkt ihr Skript "Highlight"/"Unhighlight" (Namen FEObject::FireHighlight 0x4f8dd0, nicht gelesen).
+- Navigation: nächster sichtbarer Knopf in Pfeilrichtung, am Ende umlaufend. Das Original sucht in FUN_004fa140 (nicht gelesen). Startfokus QuickRace wie in Caliko06 beobachtet.
+- Alle Quick-Race-Modi gelten als freigeschaltet.
+
+## Offen
+
+- Antwortarten 1, 0x301 und 0x501 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
+- Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
+- Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge und Bestzeit, kein Rückwärts, keine Mehrstreckenliste. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
+- Andere Hauptmenüknöpfe (Underground, Statistik, Optionen, Online, Customize) haben kein Ziel.
+- Escape schließt das Fenster (`Window::handle_message`), daher ist "Zurück" die Rücktaste.
+- Maus, DirectInput, Ton (`NotifySoundMessage`) fehlen.
+- Objekttypen außer 1, 2, 5, 9 (Film, Modell, Multi-Image) werden nicht gezeichnet; Objekte mit Flag 0x100000 (Bibliotheksverweis, FUN_00502840) werden wie normale gelesen.
+
+## Integrationsnotiz für app/main.cpp
+
+`app/main.cpp` ist nicht geändert. Vorschlag: neuer Modus `-mode menu` (Vorgabe für das fertige Spiel), das Menü läuft, bis es ein `RaceRequest` liefert, dann wird wie bisher der Streckenmodus mit `r->track_id` aufgebaut.
+
+```cpp
+#include "frontend/front_end.h"
+
+// in run(), nach TextureCache textures(d3d):
+std::unique_ptr<frontend::FrontEnd> menu;
+if (opt.mode == "menu") menu = std::make_unique<frontend::FrontEnd>(d3d, opt.data_dir);
+
+// in der Hauptschleife, vor begin_frame:
+if (menu) {
+    menu->handle_input(window);
+    menu->update(dt);
+    if (auto r = menu->take_race_request()) {
+        log_line("Rennen: Modus %d, Strecke %d", int(r->mode), r->track_id);
+        opt.track = std::to_string(r->track_id);
+        menu.reset();
+        // hier den Streckenaufbau aus dem Zweig opt.mode == "track" aufrufen (in eine Funktion ziehen)
+    }
+}
+
+// nach begin_frame:
+if (menu) {
+    menu->draw(device.width(), device.height());
+    device.end_frame();
+    continue;  // Screenshot-Logik (-shot) vorher wie bisher behandeln
+}
+```
+
+Hinweise für den Einbau:
+
+- `draw` setzt eigene Zustände (Z aus, Culling aus, Alpha-Blending, Clamp) und stellt Z, Culling CCW, Blending aus und Wrap danach zurück. Die 3D-Szene ruft ohnehin `setup_fixed_function` je Bild.
+- Texturen liegen in D3DPOOL_MANAGED (eigener `TextureCache` im Modul) und überstehen ein Reset.
+- Geladen werden FrontB.lzc (4 MB JDLZ, einmal für Pakete und einmal für Texturen), GLOBALA.BUN, GLOBALB.BUN (zweimal: Texturen und Streckentabelle), LanguageTextures.bin und die Sprachdatei. Ladezeit nicht gemessen.
+- Für "Zurück" mit Escape müsste `Window` Escape nicht mehr selbst in WM_CLOSE übersetzen (Modul platform, nicht Teil dieses Pakets).
+- Einen Lauf mit Bildern liefert: `$env:NFSU_FRONTEND_SHOT="<ordner>"; .local/bin/nfsu_test.exe <spieldaten> frontend_screenshots`.
