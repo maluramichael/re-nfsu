@@ -1,40 +1,31 @@
-// Prüft die Asset-Leser auf echten Spieldateien.
-// Aufruf: nfsu_test.exe <Spielverzeichnis>   (z. B. .local/game mit Cars/RX7 und Tracks/TRACKB1001.lzc)
-#include <cstdio>
-#include <exception>
+// Asset-Leser gegen echte Spieldateien (Cars/RX7, Tracks/TRACKB1001.lzc) und die Zahlen aus Caliko06.
 #include <string>
 
 #include "assets/chunk.h"
 #include "assets/solid.h"
 #include "assets/texture_pack.h"
+#include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
 
 using namespace nfsu;
+using nfsu::test::check;
 
-namespace {
-
-int g_failures = 0;
-
-void check(bool ok, const std::string& what) {
-    std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str());
-    if (!ok) ++g_failures;
-}
-
-void test_hash() {
+NFSU_TEST(hash_string) {
     // Aufeinanderfolgende LOD-Buchstaben ergeben aufeinanderfolgende Hashes (Caliko06 car_assets.md).
     check(string_hash("RX7_STYLE19_SPOILER_A") + 1 == string_hash("RX7_STYLE19_SPOILER_B"), "Hash: LOD A/B benachbart");
     check(string_hash("") == 0xFFFFFFFFu, "Hash: leer = Startwert");
     check(string_hash("a") == 0x40u, "Hash: ein Zeichen ((-1) * 33 + 97 = 64)");
 }
 
-size_t count_chunks(const ChunkFile& f) {
+static size_t count_chunks(const ChunkFile& f) {
     size_t n = 0;
     f.walk([&](const Chunk&, int) { ++n; });  // wirft, wenn Kinder ihren Container nicht genau füllen
     return n;
 }
 
-void test_chunks(const std::string& game) {
+NFSU_TEST(chunks_tile_exactly) {
+    const std::string& game = game_dir;
     for (const char* rel : {"Cars/RX7/GEOMETRY.BIN", "Cars/RX7/TEXTURES.BIN", "Tracks/TRACKB1001.lzc"}) {
         const std::string path = path_join(game, rel);
         if (!file_exists(path)) {
@@ -47,7 +38,8 @@ void test_chunks(const std::string& game) {
     }
 }
 
-void test_textures(const std::string& game) {
+NFSU_TEST(texture_pack_rx7) {
+    const std::string& game = game_dir;
     ChunkFile f = ChunkFile::load(path_join(game, "Cars/RX7/TEXTURES.BIN"));
     std::vector<TextureImage> tex = load_texture_packs(f);
     // Caliko06 car_assets.md: RX7/TEXTURES.BIN hat 112 Texturen.
@@ -62,7 +54,8 @@ void test_textures(const std::string& game) {
     check(bad_hash == 0, "RX7-Texturen: Hash = string_hash(Name) bei ungekürzten Namen (" + std::to_string(bad_hash) + " falsch)");
 }
 
-void test_solids(const std::string& game) {
+NFSU_TEST(solids_rx7) {
+    const std::string& game = game_dir;
     ChunkFile f = ChunkFile::load(path_join(game, "Cars/RX7/GEOMETRY.BIN"));
     std::vector<Solid> solids = load_solids(f);
     // Caliko06 car_assets.md: RX7 hat 399 Solids.
@@ -78,20 +71,4 @@ void test_solids(const std::string& game) {
     check(bad_hash == 0, "RX7-Solids: Hash = string_hash(Name) bei ungekürzten Namen (" + std::to_string(bad_hash) + " falsch)");
     check(bad_stride == 0, "RX7-Solids: Vertex 36 Byte (" + std::to_string(bad_stride) + " anders)");
     check(bad_tex == 0, "RX7-Solids: Texturslots gültig (" + std::to_string(bad_tex) + " falsch)");
-}
-
-}  // namespace
-
-int main(int argc, char** argv) {
-    const std::string game = argc > 1 ? argv[1] : ".local/game";
-    try {
-        test_hash();
-        test_chunks(game);
-        test_textures(game);
-        test_solids(game);
-    } catch (const std::exception& e) {
-        check(false, std::string("Ausnahme: ") + e.what());
-    }
-    std::printf("%s (%d Fehler)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN", g_failures);
-    return g_failures ? 1 : 0;
 }

@@ -29,4 +29,13 @@ constexpr uint32_t MeshVertices = 0x00134b01;
 constexpr uint32_t MeshGroups = 0x00134b02;
 constexpr uint32_t MeshIndices = 0x00134b03;
 
+// Stadt-Sektionen (STREAM*.BUN)
+constexpr uint32_t ScenerySection = 0x80034100;
+constexpr uint32_t SceneryHeader = 0x00034101;
+constexpr uint32_t SceneryModelSlots = 0x00034102;
+constexpr uint32_t SceneryInstances = 0x00034103;
+
+// Strecke (TRACKB*.lzc)
+constexpr uint32_t TrackPathNodes = 0x00034149;
+
 }  // namespace nfsu::chunk_id
