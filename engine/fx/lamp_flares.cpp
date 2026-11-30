@@ -103,6 +103,29 @@ float car_light_intensity(int type, float brake, bool traffic) {
     return v > 1.0f ? 1.0f : v;
 }
 
+std::vector<FlareLight> load_lamp_flares(const ChunkFile& track_file) {
+    constexpr uint32_t kRecords = 0x135102;
+    constexpr size_t kRecordSize = 0x50;
+    std::vector<FlareLight> out;
+    const ByteView bytes = track_file.bytes();
+    track_file.walk([&](const Chunk& c, int) {
+        if (c.id != kRecords) return;
+        const ByteView data = c.aligned_payload(bytes, 16);
+        for (size_t at = 0; at + kRecordSize <= data.size; at += kRecordSize) {
+            const ByteView r = data.sub(at, kRecordSize);
+            if (r.read<uint8_t>(0xc) == 0) continue;
+            FlareLight l;
+            l.type = r.read<uint8_t>(0xd);
+            l.two_sided = (r.read<uint16_t>(0xe) & 1) != 0;
+            l.position = {r.read<float>(0x10), r.read<float>(0x14), r.read<float>(0x18)};
+            l.direction = {r.read<float>(0x20), r.read<float>(0x24), r.read<float>(0x28)};
+            l.intensity = 1.0f;
+            out.push_back(l);
+        }
+    });
+    return out;
+}
+
 bool is_car_light(uint32_t marker_hash, int* type) {
     switch (marker_hash) {
         case 0x9db90133u:  // LEFT_HEADLIGHT

@@ -37,6 +37,9 @@ struct EffectsOptions {
     bool particles = true;    // [0x700ea8], ab Stufe 1
     bool flares = true;       // [0x700ea0], immer 1
     bool low_detail = false;  // [0x700eb0] < 2: jeder zweite Partikel fällt weg (Stufen 0 und 1)
+    // Prüfschalter, nicht Original im Rennen: Marke "Sonderkamera aktiv" ([0x73654c]) dauerhaft setzen, damit
+    // die Unschärfe auch im Stand mit t = 0.65 läuft (wie im Spiel bei Sprungkamera und Zonenvorschau).
+    bool force_special_camera = false;
 };
 
 // Ein Auto, wie es die Effekte je Bild brauchen.
@@ -55,6 +58,10 @@ public:
     // Lichter und Auspuffmarker eines Autos (Index wie in update) aus Cars/<car>/GEOMETRY.BIN, nur Marker der
     // Solids in solid_hashes (die Teile des zusammengebauten Autos; leer = alle). Fehlende Datei: keine Lichter.
     void add_car(size_t index, const std::string& car, const std::vector<uint32_t>& solid_hashes);
+
+    // Straßenlampen der Strecke aus Tracks/TRACKB<id>.lzc (Chunk 0x135102). Ohne Datei: keine Lampen.
+    void set_track(int track_id);
+    size_t lamp_count() const { return lamps_.size(); }
 
     // Ein Bild. Intern feste Weltschritte von 1/60 s wie RaceSimulation::kStep (vermutet: der Weltschritt
     // 0x420b40 des Spiels läuft ebenso fest).
@@ -82,6 +89,7 @@ private:
         std::vector<Mat4> exhausts;
     };
     CarFxInput car_input(size_t index, const EffectsCar& car, Vec3 eye) const;
+    void log_status(float dt);  // jede Sekunde eine Zeile ins Log (Tempo, Unschärfe, Partikel, Schlupf, Schein)
 
     IDirect3DDevice9* device_;
     EffectsOptions options_;
@@ -94,8 +102,11 @@ private:
     SpeedBlur blur_;
     SpeedBlurFrame frame_;
     std::vector<CarMarkers> markers_;
+    std::vector<FlareLight> lamps_;
+    std::string data_dir_;
     std::vector<EffectsCar> cars_;  // Stand des letzten update (für die Lichter)
     float step_accumulator_ = 0;
+    float log_timer_ = 0;
     bool scene_active_ = false;
     size_t flare_quads_ = 0;
 };
