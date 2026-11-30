@@ -12,7 +12,7 @@ namespace nfsu {
 // Boden = (flags & 0x0a) == 0, danach Flag 2, danach Flag 8.
 namespace polygon_kind {
 constexpr unsigned Ground = 1;   // befahrbar
-constexpr unsigned Wall = 2;     // Flag 2, in den Daten senkrecht (Test collision_flags_all)
+constexpr unsigned Wall = 2;     // Flag 2, in den Daten senkrecht (Test collision_polygons_all)
 constexpr unsigned Flag8 = 4;    // Flag 8, in den Daten meist nach unten gerichtet (Decken, Unterseiten)
 constexpr unsigned Solid = Wall | Flag8;
 constexpr unsigned All = Ground | Wall | Flag8;
