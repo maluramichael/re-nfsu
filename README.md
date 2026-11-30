@@ -1,20 +1,8 @@
 # re-nfsu
 
-Kompletter Reverse von Need for Speed Underground (PC, `Speed.exe` 1.4, md5 `95a0cba2466306469a33171e34995d05`, SafeDisc 2). Ziel: die Exe nach und nach verstehen, Funktionen benennen und dokumentieren, langfristig so weit, dass man das Spiel nachbauen oder tiefgreifend reparieren kann.
+Eigene Engine für Need for Speed Underground (PC, 2003) in C++ für Windows XP. Sie liest die Spieldaten einer gekauften Installation (Ordner `Cars`, `Tracks`, `FrontEnd`, `Global` usw.) und zeichnet mit Direct3D 9.
 
-Privat (eigener Server), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Exe und keine Speicherabbilder einchecken.
+Privat (eigener Server). Keine Spieldateien, keine Exe im Repo. Das Formatwissen stammt aus [Caliko06/need-for-speed-underground-browser](https://github.com/Caliko06/need-for-speed-underground-browser) (Commit `78f6fc3`, ohne Lizenz), deshalb nie öffentlich.
 
-## Ausgangslage
-
-- Fix-Pack [xp-gamefixes](https://github.com/maluramichael/xp-gamefixes): `games/nfsu/README.md` erklärt jede bisher gepatchte Stelle, `games/nfsu/symbols.txt` hat alle belegten Adressen (`Name 0xADRESSE f|l`).
-- Speicherabbilder nach dem Entpacken (SafeDisc): auf Build-Rechner unter `.local\nfsu\dump\1` und `\2` (`image.bin`, Datei-Offset = RVA, Basis `0x400000`), gezogen mit `tools/dumper` aus xp-gamefixes.
-- Werkzeuge: `tools/analysis/retool.py` in xp-gamefixes, Ghidra headless `C:\tools\ghidra_12.1.4_PUBLIC`.
-- Quellen: Decompilation `nfsug` (GameCube, mit Symbolen) von dbalatoni13, NFSU-XtendedInput, NFSUExOpts (Adressen für die PC-Exe). Fremden Code nur lesen.
-
-## Aufbau (geplant)
-
-- `ghidra/`: Projekt-Export bzw. Skripte, die das Projekt aus dem Abbild neu aufbauen.
-- `symbols.txt`: gemeinsame Symbolliste (wächst aus xp-gamefixes und eigener Analyse).
-- `docs/`: Notizen je Subsystem (Renderer, Frontend, Eingabe, Physik, Dateiformate).
-
-Tickets: Kanboard-Board "RE NFSU".
+- Plan und Stand: [docs/xp-build.md](docs/xp-build.md)
+- Bauen: `pwsh -File tools/build.ps1` (Visual Studio 2022 mit v141_xp)
