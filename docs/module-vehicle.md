@@ -110,7 +110,7 @@ Standardtasten (0x702c98): Gas Pfeil hoch/Num 8, Bremse Pfeil runter/Num 5, Lenk
 | Radträgheit | 0.0012 t·m² plus gespiegelte Motorträgheit (phys+0x1fc, Bedeutung vermutet) | Radintegration des Originals nicht nachgebaut |
 | Radschlupf im Haftzweig | baut sich mit 20/s ab, wächst nur bei gekapptem Moment | ersetzt die Integration der Raddrehung |
 | Schräglaufwinkel | `atan2(v_quer, max(|v_längs|, 2 m/s))` | Stabilität im Schritttempo |
-| Motordrehzahl | starr an den Rädern, mit Anfahrdrehzahl als Untergrenze; schleifende Kupplung überträgt keine Motorbremse | Kupplungsmomente 0x46e020 nicht nachgebaut |
+| Motordrehzahl | starr an den Rädern; nur im 1. Gang und rückwärts gilt die Anfahrdrehzahl als Untergrenze (schleifende Kupplung), dann überträgt die Kupplung keine Motorbremse | Kupplungsmomente 0x46e020 nicht nachgebaut |
 | Automatik | Rückschalten unter 75 % der Drehzahl nach dem Hochschalten; Bremse im Stand legt R ein, im R tauschen Gas und Bremse | Ablauf des Originals nicht gefunden |
 | Lenkung | Rate 4/s, Rückstellung 6/s; ohne Gegenlenk-Sonderfälle von 0x460a80 | 0x460de0 nicht ausgewertet |
 | Luftwiderstand | k·v² mit phys+0x260 | im Original ist phys+0x290 = 0, 0x585410 rechnet dann keinen Widerstand; ohne Widerstand begrenzt nur der Drehzahlbegrenzer |
@@ -126,11 +126,12 @@ Standardtasten (0x702c98): Gas Pfeil hoch/Num 8, Bremse Pfeil runter/Num 5, Lenk
 | Fall | Ergebnis |
 |---|---|
 | SKYLINE 0 bis 60 mph | 3.25 s (accel.md: Modell 3.56 s ohne Schaltverlust, Originallauf mit Teilen 3.1 bis 3.3 s) |
-| RX7 0 bis 100 km/h | 3.80 s |
-| GOLF 0 bis 100 km/h | 8.42 s |
+| RX7 0 bis 100 km/h | 4.07 s |
+| RX7 Drehzahl nach 1→2 | 4560 U/min (Schaltpunkt 7900 · 2.02 / 3.48 = 4586) |
+| GOLF 0 bis 100 km/h | 8.18 s |
 | RX7 nach 60 s Vollgas | 273 km/h im 5. Gang |
 | RX7 Vollbremsung 100 bis 0 | 31.5 m, 2.28 s, Kurs unverändert (Räder blockieren, keine ABS-Logik im Original belegt) |
-| Kreisfahrt 60 km/h, Lenkung 0.6 | Gierrate ±0.968 rad/s links und rechts gleich, Schwimmwinkel 0.006 rad, Schwankung 0.009 rad/s |
+| Kreisfahrt 60 km/h, Lenkung 0.6 | Gierrate ±0.969 rad/s links und rechts gleich, Schwimmwinkel 0.006 rad, Schwankung 0.009 rad/s |
 | Stillstand 10 s mit Volleinschlag | 0 m Weg |
 | Schritttempo mit Volleinschlag | bis 1.6 m/s, Gierrate springt höchstens 0.013 rad/s je Frame |
 | Handbremse bei 72 km/h | nur Hinterräder blockiert, Heck bricht aus |
@@ -150,6 +151,7 @@ Standardtasten (0x702c98): Gas Pfeil hoch/Num 8, Bremse Pfeil runter/Num 5, Lenk
 - Lenkbegrenzer 0x460a80 vollständig (Gegenlenken im Drift, zweite Tabelle 0x705f5c, Faktortabellen 0x705f70/0x705f84, Rate 0x460de0).
 - Upgrades (RebuildPhysicsInfo 0x57f2b0, Tabellen ab phys+0x2b0): `CarInfo` hält nur den Serienstand plus Turbokurve.
 - Driftmodus (Gierdämpfung 0x479350) und Dragmodus.
+- Wände wirken nur, solange das Auto aufliegt; in der Luft fliegt es durch (follow_ground prüft Wände nur mit grounded).
 - Belag je Fläche: die Reibfaktoren 0x6ef2f4/0x6ef2f8 hängen am Flächentyp. `GroundHit` liefert noch keinen.
 - Kamera: Mathematik von 0x48ec00 (gleitender Mittelwert), Augenfaktor 1.3 bei Bodenkontakt (0x6b6eb0), Kollision 0x483430/0x483b90, Kamerawackeln 0x575040.
 - DirectInput 8 als zweite `InputSource` (Aktionstabellen, EZ-Wheel-Achsen, hud_input.md).

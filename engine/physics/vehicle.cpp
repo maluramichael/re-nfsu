@@ -326,7 +326,9 @@ void Vehicle::substep(const VehicleControls& c, float dt) {
     const float launch = e.idle_rpm + info_.transmission.launch_fraction * (e.redline_rpm - e.idle_rpm) * throttle;
     const float free_rpm = rpm_ + (free_target - rpm_) * std::min(1.0f, kFreeRevRate * dt);
     const float wheel_rpm = std::fabs(wheel_omega * ratio_now) * kRadPerSecToRpm;
-    const float floor_rpm = std::max(launch, e.idle_rpm);
+    // Anfahrdrehzahl nur beim Anfahren (1. Gang, Rückwärts); in höheren Gängen hängt der Motor an den Rädern.
+    const bool starting_off = gear_ == 1 || gear_ == -1;
+    const float floor_rpm = starting_off ? std::max(launch, e.idle_rpm) : e.idle_rpm;
     const float tied_rpm = std::max(wheel_rpm, floor_rpm);
     rpm_ = engaged * tied_rpm + (1 - engaged) * free_rpm;
     rpm_ = clamp(rpm_, e.idle_rpm, e.max_rpm);  // 0x46ca90 klemmt die Motordrehzahl auf idle..max
