@@ -155,7 +155,9 @@ NFSU_TEST(audio_ea_xa_frames) {
     const size_t used = dec.decode(ByteView(all.data(), all.size()), 0, 84, out, 1);
     check(used == 15 + 61 + 15, "EA-XA: Rahmen 15 Byte, Rohrahmen 61 Byte");
     check(out[0] == 1 && out[1] == -1 && out[27] == -1, "EA-XA: Nibbles mit Vorzeichen, oberes zuerst");
-    check(out[28] == 0 && out[29] == 10 && out[55] == 270, "EA-XA: Rohproben big-endian");
+    check(out[28] == 0 && out[29] == 10 && out[53] == 250, "EA-XA: Rohproben big-endian");
+    // 0x65fad0: Proben 26/27 des Rohrahmens sind der gespeicherte Verlauf (vorletzte, letzte).
+    check(out[54] == 50 && out[55] == 100, "EA-XA: Rohrahmen endet mit dem Verlauf (50, 100)");
     check(out[56] == 93 && out[57] == 87, "EA-XA: Verlauf aus dem Rohrahmen (100 * 0.9375 = 93.75)");
     // Ein Faktorindex über 3 würde die Nachbartabelle lesen: wird abgelehnt.
     uint8_t bad[15] = {0x4C};
