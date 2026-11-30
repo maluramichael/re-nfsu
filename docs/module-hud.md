@@ -83,6 +83,7 @@ public:
 ### Meldungen
 
 - Falschfahrt (HudWrongWay::Update 0x4a3c60, offline): Zähler `WrongWay_CountDown` aus, Text Label 0x049a8afc "WRONG WAY". An: FadeIn, danach Blink (Test 0x4f6ce0 "läuft Skript X"). Aus: FadeOut, danach unsichtbar; das Bild hängt dabei wie im Original am Merker des Textes (+0x2c, 0x4a3ed2).
+- Zielflagge: `HUD_SingleRace.fng` enthält keine Flaggengrafik; das Ziel zeigt das Spiel über das Rennende-Widget.
 - Rennende (HudRaceOver::Update 0x4a7d60): einmal Skript "Animate" auf Meldung und Balken; Zustand 3 (ausgeschieden) Text 0xc246a543 "You were knocked out!", sonst Label 0x1f98f615 "Race Over".
 - Nitro (HudNos::Update 0x4a67a0): `SR_NOS_Text` und die sechs Balken `NOS_bar_6_n` bei Nitrovorrat > 0, Stufen 4 und 2 aus.
 
@@ -134,9 +135,9 @@ const Vehicle& v = player_vehicle;
 s.rpm = v.rpm(); s.max_rpm = ...; s.redline_rpm = ...; s.idle_rpm = ...;
 s.speed = v.speed(); s.gear = v.gear(); s.shift_pending = v.shifting();
 s.shift_up_rpm = v.shift_up_rpm(v.gear()); s.shift_light_mode = false;  // Automatik: Licht aus wie im Spiel
-const RacerStatus& r = race.status(player);
-s.laps_done = r.max_lap (bzw. display_lap - 1); s.laps_total = config.laps; s.open_route = config.open;
-s.position = r.position; s.racers = race.racer_count(); s.finished = r.finished; s.wrong_way = r.wrong_way;
+const RacerStatus& r = race.racer(player_index);                         // game/race.h
+s.laps_done = <abgeschlossene Runden, etwa r.display_lap(ziel) - 1>; s.laps_total = config.laps; s.open_route = config.open;
+s.position = r.position; s.racers = int(race.racer_count()); s.finished = r.finished; s.wrong_way = r.wrong_way;
 s.clock_ticks = int32_t(clock_seconds * 4000);                         // eine Uhr ab Rennaufbau
 s.countdown_begin = <Uhr beim Countdownstart in Ticks, nicht 0>;        // Rennen +8
 s.race_begin = <Uhr beim GO in Ticks, 0 bis dahin>;                    // Rennen +4
@@ -146,7 +147,7 @@ s.lap_start_ticks = <Uhr beim Beginn der laufenden Runde>; s.best_lap_ticks = in
 s.last_lap_ticks = r.lap_times.empty() ? 0 : int32_t(r.lap_times.back() * 4000);
 s.race_over = <Spieler im Ziel und Rennzustand "Ende">;
 for (alle Autos) s.cars.push_back({x, y, heading, human, followed = (ist Spieler)});
-s.camera_heading = chase_camera.heading();
+s.camera_heading = <Kurs der Kamera, atan2(Blick.y, Blick.x); ChaseCamera hat dafür noch keinen Zugriff>;
 s.has_start_line = true; s.start_x/start_y/start_heading = Startpose der Strecke;
 hud_->update(s, dt);
 
@@ -156,6 +157,8 @@ hud_->draw(device.width(), device.height());
 
 Hinweise:
 
+- Die Uhr (`clock_ticks`) darf nicht bei 0 beginnen: `countdown_begin`, `race_begin` und `lap_start_ticks` gelten mit dem Wert 0 als "nicht gesetzt" (wie 0 und 0x7fffffff im Spiel). Die Uhr also z. B. bei 1 starten.
+- `hud_->set_car(car_info.engine.max_rpm, car_info.engine.redline_rpm)` nutzt `CarInfo::engine` aus `physics/car_info.h`.
 - `draw` setzt eigene Zustände (Z aus, Culling aus, Alpha-Blending, Clamp, keine Shader) und stellt Z, Culling CCW, Blending aus und Wrap zurück, wie das Frontend.
 - Geladen werden INGAMEB.BUN (Pakete und Texturen), DYNTEX.BIN, HUDTEX.BIN, GLOBALA.BUN, LanguageTextures.bin, English.bin, GLOBALB.BUN (Kartenrahmen) und TEX<id>TRACK.BIN (Karte; die Stadt lädt dieselbe Datei schon einmal, ein gemeinsamer TextureCache würde das sparen).
 - Der Fenstertitel mit Runde/Platz/Zeit wird damit überflüssig.
