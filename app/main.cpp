@@ -1,6 +1,7 @@
 // nfsu.exe: eigenständige Engine für Need for Speed Underground.
 // Liegt im Spielverzeichnis (statt Speed.exe) oder bekommt es per -data <pfad>.
 //   nfsu.exe [-data <spielverzeichnis>] [-mode track|car] [-track 1001] [-car RX7] [-quit <sekunden>]
+//            [-shot <datei.bmp> [-shot-at <sekunden>]]   Bild speichern und beenden (für Tests ohne Bildschirmfoto)
 // track: Stadt aus Tracks/STREAML1RA.BUN, freie Kamera am Start der Route (W/A/S/D, Q/E, Pfeile, Umschalt).
 // car:   ein Auto zum Ansehen, Kamera kreist (Pfeile drehen und zoomen).
 #include <windows.h>
@@ -36,6 +37,8 @@ struct Options {
     std::string track = "1001";
     std::string car = "RX7";
     double quit_after = 0;  // 0 = nie
+    std::string shot_path;
+    double shot_at = 5;
 };
 
 Options parse_options() {
@@ -48,6 +51,8 @@ Options parse_options() {
         else if (a == "-track") o.track = __argv[++i];
         else if (a == "-car") o.car = __argv[++i];
         else if (a == "-quit") o.quit_after = std::atof(__argv[++i]);
+        else if (a == "-shot") o.shot_path = __argv[++i];
+        else if (a == "-shot-at") o.shot_at = std::atof(__argv[++i]);
     }
     return o;
 }
@@ -151,6 +156,10 @@ int run() {
         }
         for (const auto& m : car) m->draw(d3d, textures, car_world);
         device.end_frame();
+        if (!opt.shot_path.empty() && now >= opt.shot_at) {
+            log_line("Bild %s: %s", opt.shot_path.c_str(), device.save_screenshot(opt.shot_path) ? "gespeichert" : "FEHLER");
+            break;
+        }
     }
     log_line("nfsu: beendet");
     return 0;
