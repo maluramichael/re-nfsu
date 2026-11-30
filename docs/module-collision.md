@@ -117,10 +117,13 @@ Im Streckenmodus die TRACKB-Datei einmal laden, Route und Kollision daraus bauen
 ```cpp
 #include "physics/track_collision.h"
 
-// in run(), im Zweig opt.mode == "track":
+// in run(), neben std::unique_ptr<City> city; (lebt bis zum Ende der Hauptschleife, im Automodus leer):
+std::unique_ptr<TrackCollision> collision;
+
+// im Zweig opt.mode == "track":
 const ChunkFile trackb = ChunkFile::load(path_join(tracks, "TRACKB" + opt.track + ".lzc"));
 const std::vector<Vec3> route = load_track_path(trackb);
-auto collision = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
+collision = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
 log_line("Kollision: %u Polygone", unsigned(collision->data().polygons().size()));
 if (route.size() >= 2) {
     Vec3 start = route[0];
@@ -128,13 +131,19 @@ if (route.size() >= 2) {
     // ... car_world und Kamera wie bisher
 }
 
-// Fahrphysik (anderes Paket) bekommt nur den Vertrag:
+// Fahrphysik (anderes Paket) bekommt nur den Vertrag, nur wenn collision gesetzt ist:
 const GroundSource& ground = *collision;   // ground.query(rad_position, hit)
 
-// Wandkontakt je Schritt, zum Beispiel für den Wagenkasten als Kugel:
+// Wandkontakt je Schritt, zum Beispiel für den Wagenkasten als Kugel. Nur den tiefsten Kontakt auflösen:
+// Eine Wand besteht aus vielen schmalen Vierecken, an jeder Naht melden zwei benachbarte Polygone denselben
+// Kontakt (TRACKB1001 Polygone 11767 und 11768), eine Summe schöbe doppelt so weit.
 std::vector<SphereContact> contacts;
-collision->sphere_contacts(car_center, 1.2f, polygon_kind::Solid, contacts);
-for (const SphereContact& c : contacts) car_position = car_position + c.normal * c.depth;
+if (collision->sphere_contacts(car_center, 1.2f, polygon_kind::Solid, contacts) > 0) {
+    const SphereContact* deepest = &contacts[0];
+    for (const SphereContact& c : contacts)
+        if (c.depth > deepest->depth) deepest = &c;
+    car_position = car_position + deepest->normal * deepest->depth;
+}
 ```
 
 Fällt ein Rad durch (query liefert false), kann die Physik wie der zweite Durchgang von 0x440a40 `ground_height_at` fragen und das Auto auf die höchste Fläche setzen.
