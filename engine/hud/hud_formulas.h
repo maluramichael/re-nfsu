@@ -1,6 +1,6 @@
 #pragma once
 // Reine Rechnungen der Rennanzeige, ohne Grafik, je Funktion mit Originaladresse (Speed.exe 1.4).
-// Konstanten aus dem Abbild xp-gamefixes/.local/nfsu/dump/2/image.bin gelesen (Datei-Offset = Adresse - 0x400000).
+// Konstanten aus dem Speicherabbild der eigenen Installation gelesen (Datei-Offset = Adresse - 0x400000).
 #include <cstdint>
 #include <string>
 

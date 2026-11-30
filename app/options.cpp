@@ -18,7 +18,7 @@ Options parse_options(int argc, char** argv) {
     Options o;
     o.data_dir = exe_directory();
     for (int i = 1; i < argc; ++i) {
-        // "--walls" gilt wie "-walls" (Agenten und Menschen schreiben beides).
+        // "--walls" gilt wie "-walls" (beide Schreibweisen sind üblich).
         std::string a = argv[i];
         if (a.size() > 2 && a[0] == '-' && a[1] == '-') a.erase(0, 1);
         auto value = [&]() -> std::string {

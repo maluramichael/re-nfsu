@@ -19,7 +19,10 @@ $exe = Join-Path $repo ".local/bin/nfsu_validate.exe"
 if (-not (Test-Path $exe)) { throw "nfsu_validate.exe fehlt, erst bauen: pwsh -File tools/build.ps1" }
 if (-not $Game) {
 	$Game = Join-Path $repo ".local/game"
-	if (-not (Test-Path $Game)) { $Game = "D:/development/projects/re/re-nfsu/.local/game" }
+	if (-not (Test-Path $Game)) {
+		. (Join-Path $PSScriptRoot "machine.ps1")
+		$Game = Join-Path (Get-MainWorktree $repo) ".local/game"
+	}
 }
 if (-not $Out) { $Out = Join-Path $repo ".local/validate" }
 if ($Jobs -lt 1) { $Jobs = 1 }

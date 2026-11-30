@@ -1,6 +1,6 @@
 # Modul camera: Kamera im Rennen nach Speed.exe
 
-Karte #3253, Runde 2. Auftrag: Kamera exakt wie das Original. Quellen: Ghidra-Dekompilat im Caliko06-Klon (`census/ghidra/decomp_*.c`, Namen `census/names_camera.tsv`), Notizen `docs/re/camera*.md` dort, und eigener Maschinencode-Abgleich mit capstone auf dem Abbild `xp-gamefixes/.local/nfsu/dump/2/image.bin` (Datei-Offset = Adresse - 0x400000). Konstanten stehen mit Adresse im Code. Datenadressen in `.data` liegen in Caliko06s Dekompilat um 8 oder 0x10 höher als im Abbild (Beispiel: Ghidra `0x78a345` = Abbild `0x78a335`, `0x73b220` = `0x73b210`); Code und `.rdata` stimmen überein.
+Runde 2. Auftrag: Kamera exakt wie das Original. Quellen: Ghidra-Dekompilat im Caliko06-Klon (`census/ghidra/decomp_*.c`, Namen `census/names_camera.tsv`), Notizen `docs/re/camera*.md` dort, und eigener Maschinencode-Abgleich mit capstone auf dem Abbild der eigenen Installation (Datei-Offset = Adresse - 0x400000). Konstanten stehen mit Adresse im Code. Datenadressen in `.data` liegen in Caliko06s Dekompilat um 8 oder 0x10 höher als im Abbild (Beispiel: Ghidra `0x78a345` = Abbild `0x78a335`, `0x73b220` = `0x73b210`); Code und `.rdata` stimmen überein.
 
 ## Dateien
 
@@ -101,7 +101,7 @@ Die Kamerastöße kommen von senkrechten Beschleunigungsspitzen der Bodenführun
 
 - `tests/test_camera.cpp`: Hermite-Schritte gegen Handrechnung, alle Tabellenwerte je Ansicht, Mittelwert, Blick- und Sprungkurven, Fahrbahnrauschen, Projektionswinkel 7161/5907, Ruhelage hinter dem Auto, Beschleunigungsversatz -6.4 und Klemmung +1.25, Crash * 1.3, Nivellierung in der Luft, kein Ruckeln bei festem dt (zweite Differenz 0.0029 m = reine Kreisbewegung), Ansichtswechsel, Rückblick, Haube, Kamerastoß (Schwellen, Takt, Hüllkurve, Landeansicht), Shake-Daten aus INGAMEB.BUN, Flugvorhersage und Sprungkamera bis zum Aufsetzen.
 - `tests/test_vehicle.cpp` `chase_camera_follow`: Erwartungen auf die Projektion des Spiels (64.89 und 81.67 Grad senkrecht bei 4:3) und das Nachziehen beim Beschleunigen angepasst.
-- Bilder: `C:/Users/Michael/.claude/screenshots/re-nfsu/3253/runde2-camera-v2-race-*.png` (`nfsu.exe -mode race -autodrive -shot-at 10/16/22/60`, 60 s ist das Gefälle von 1001), erste Fassung ohne z-Geschwindigkeit `runde2-camera-race-*.png`.
+- Bilder: `runde2-camera-v2-race-*.png` (`nfsu.exe -mode race -autodrive -shot-at 10/16/22/60`, 60 s ist das Gefälle von 1001), erste Fassung ohne z-Geschwindigkeit `runde2-camera-race-*.png`.
 
 ## Integrationsnotiz für app/
 

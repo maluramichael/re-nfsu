@@ -2,7 +2,7 @@
 
 > Runde 2: Die Fahrphysik (Federung, Radlast, Raddrehung, Motor, Kupplung, Automatik, Lenkung) ist jetzt nach dem Original nachgebaut, siehe `docs/module-dynamics.md`. Die Abschnitte "Vermutet" und "Messwerte" unten beschreiben das alte eigene Modell; Datenformat, Tastatur und Kamera gelten weiter.
 
-Karte #3253, Meilenstein 3/4. Das Paket liefert das fahrbare Spielerauto: Fahrzeugdaten aus `GLOBALB.BUN`, Fahrphysik nach dem PhysicsMover von `Speed.exe`, Tastatureingabe mit der Originalbelegung und die Verfolgerkamera. `app/main.cpp` ist nicht verdrahtet, siehe Integrationsnotiz am Ende.
+Meilenstein 3/4. Das Paket liefert das fahrbare Spielerauto: Fahrzeugdaten aus `GLOBALB.BUN`, Fahrphysik nach dem PhysicsMover von `Speed.exe`, Tastatureingabe mit der Originalbelegung und die Verfolgerkamera. `app/main.cpp` ist nicht verdrahtet, siehe Integrationsnotiz am Ende.
 
 Kennzeichnung wie in den übrigen Notizen: **belegt** heißt, die Aussage steht in Caliko06-Notizen und wurde in den Daten oder im Abbild nachgelesen (Adresse genannt). **Vermutet** heißt, eigenes Modell oder eigene Deutung ohne Beleg.
 
@@ -77,7 +77,7 @@ CarTypeInfo, Chunk `0x34600` in `Global/GLOBALB.BUN`: Datensätze ab `(chunk + 0
 | Gierbegrenzung | phys+0x288 | 17 | physics.md, 0x585410 |
 | Kamerazeilen | Datensatz+0xb60, 5 × 16 Byte; Satz 2 +0xbb0 | 0: −5.8/1.7, 4: −5.8/3.45 aux 3040 | camera.md Abschnitt 4; Zähler 5/5 bei +0xb50 |
 
-Konstanten aus dem Abbild (`dump/1/image.bin`, Datei-Offset = Adresse − 0x400000):
+Konstanten aus dem Abbild (Speicherabbild der eigenen Installation, Datei-Offset = Adresse − 0x400000):
 
 | Wert | Adresse | Verwendung |
 |---|---|---|

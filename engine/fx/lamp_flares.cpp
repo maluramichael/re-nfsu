@@ -13,7 +13,7 @@ int ftol(float v) { return static_cast<int>(v); }
 
 }  // namespace
 
-// Werte aus dem Abbild (dump/2/image.bin), je 15 Wörter ab 0x6f3ef8.
+// Werte aus dem Speicherabbild, je 15 Wörter ab 0x6f3ef8.
 const std::array<FlareLayer, 9> kFlareLayers = {{
     {0, 64, {0, 0, 0, 0}, {100, 120, 170, 80}, 1.45f, 0.8f, 0.01f, 0.015f, 0},        // 0x6f3ef8 Stern innen
     {28, 28, {0, 0, 0, 0}, {100, 120, 140, 20}, 3.0f, 0.8f, 0.01f, 0.015f, 1},        // 0x6f3f34 Ring außen

@@ -92,8 +92,9 @@ std::vector<std::string> list_files(const std::string& dir, const std::string& p
 Options parse_options(int argc, char** argv) {
     Options o;
     const std::string exe = exe_directory();
-    // Neben der Exe liegt das Spiel (wie bei nfsu.exe), sonst die gemeinsame Kopie des Hauptarbeitsbaums.
-    o.data_dir = file_exists(path_join(exe, "Tracks/TRACKB1001.lzc")) ? exe : "D:/development/projects/re/re-nfsu/.local/game";
+    // Neben der Exe liegt das Spiel (wie bei nfsu.exe), sonst die lokale Kopie .local/game neben .local/bin.
+    // Worktrees ohne eigene Kopie: tools/validate.ps1 übergibt -data mit der Kopie des Hauptarbeitsbaums.
+    o.data_dir = file_exists(path_join(exe, "Tracks/TRACKB1001.lzc")) ? exe : path_join(parent_dir(exe), "game");
     o.out_dir = path_join(parent_dir(exe), "validate");  // .local/bin -> .local/validate
     o.scenario_dir = path_join(parent_dir(parent_dir(exe)), "validate/scenarios");  // Quellbaum: validate/scenarios
     for (int i = 1; i < argc; ++i) {

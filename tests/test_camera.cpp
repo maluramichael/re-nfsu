@@ -1,5 +1,5 @@
 // Kamera (scene/camera_*, scene/chase_camera) gegen Werte aus Speed.exe: Tabellen und Konstanten aus dem
-// Abbild (dump/2), Rechenwege aus dem Dekompilat. Siehe docs/module-camera.md.
+// Speicherabbild, Rechenwege aus dem Dekompilat. Siehe docs/module-camera.md.
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>

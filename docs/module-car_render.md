@@ -1,8 +1,8 @@
 # Modul car_render: Auto-Darstellung nach car.efx
 
-Karte #3253, zweite Runde. Ersetzt die Näherung in der festen Pipeline aus car_visual (Glanz und Spiegelung mit Sichtfaktoren 0.25 und 0.35, konstante Spiegelfarbe) durch die Rechnung des Spiels: Vertex- und Pixelshader nach `fx/car.efx`, Licht aus Kugelflächenfunktionen wie Speed.exe sie auf der CPU baut, Materialkonstanten wie 0x40fae0, Umgebungs-Cubemap, Lackhaut mit GLOSS als Spiegelmaske, Schatten unter dem Auto und Räder mit Lenkung, Drehung und Einfederung. Zusammenbau der Teile (Teile-DB, Marker, Texturumleitung) steht weiter in `module-car_visual.md`.
+zweite Runde. Ersetzt die Näherung in der festen Pipeline aus car_visual (Glanz und Spiegelung mit Sichtfaktoren 0.25 und 0.35, konstante Spiegelfarbe) durch die Rechnung des Spiels: Vertex- und Pixelshader nach `fx/car.efx`, Licht aus Kugelflächenfunktionen wie Speed.exe sie auf der CPU baut, Materialkonstanten wie 0x40fae0, Umgebungs-Cubemap, Lackhaut mit GLOSS als Spiegelmaske, Schatten unter dem Auto und Räder mit Lenkung, Drehung und Einfederung. Zusammenbau der Teile (Teile-DB, Marker, Texturumleitung) steht weiter in `module-car_visual.md`.
 
-Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur gelesen, entschlüsselt nach `.local/fx/`), Dekompilat Caliko06 `census/ghidra/decomp_0x401000_0x4a6800.c`, `decomp_0x4a6800_0x54c000.c`, `decomp_0x54c000_0x5f1800.c`, dazu eigenes Disassembly des Speicherabbilds `xp-gamefixes/.local/nfsu/dump/2/image.bin` (capstone, `.local/tools/dis.py`).
+Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur gelesen, entschlüsselt nach `.local/fx/`), Dekompilat Caliko06 `census/ghidra/decomp_0x401000_0x4a6800.c`, `decomp_0x4a6800_0x54c000.c`, `decomp_0x54c000_0x5f1800.c`, dazu eigenes Disassembly des Speicherabbilds der eigenen Installation (capstone, `.local/tools/dis.py`).
 
 **Adressen der Laufzeitvariablen nur aus dem Disassembly.** Ghidra nennt für .bss-Variablen teils um 0x10 verschobene Adressen: der Vergleich bei 0x542eaa liest `[0x77a910]` (Ghidra: 0x77a920), der Lichtrahmen liegt bei 0x78ea30 (Ghidra: 0x78ea40, die Bytes `40 ea 78` kommen im Code nicht vor, `30 ea 78` sechzehnmal). Konstanten in .rdata (0x6b..., 0x6c...) stimmen überein.
 
@@ -69,7 +69,7 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 
 ## Bilder
 
-`C:/Users/Michael/.claude/screenshots/re-nfsu/3253/runde2-car_render-*.png` (beast, 1024x768):
+`runde2-car_render-*.png` (Entwicklungsrechner, 1024x768):
 - `garage_RX7/SKYLINE/GOLF.png`: Frontend-Licht ohne Cubemap (Grafikstufe 0).
 - `garage_*_env.png`: dieselben mit Cubemap aus der Stadt (Start Strecke 1001) als Umgebung; die Garage des Spiels ist nicht nachgebaut.
 - `track_*.png`: Strecke 1001 am Start, Rennlicht, Cubemap aus der Stadt, Schatten.

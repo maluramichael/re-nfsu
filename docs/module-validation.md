@@ -1,6 +1,6 @@
 # Modul validation: Massenprüfung und Offscreen-Rendering
 
-Karte #3253, Paket "validation". `nfsu_validate.exe` lädt jede Chunk-Datei der Installation mit den vorhandenen Lesern, rendert jedes Auto und jede Strecke offscreen in PNG-Bilder, führt Szenario-Dateien aus und schreibt einen Bericht (`report.html` mit Bildergalerie, Befunden und Zahlen, dazu `report.json`). Mehrere Instanzen teilen sich die Arbeit über `--shard i/n`, `tools/validate.ps1` startet sie parallel und führt die Ergebnisse zusammen.
+Paket "validation". `nfsu_validate.exe` lädt jede Chunk-Datei der Installation mit den vorhandenen Lesern, rendert jedes Auto und jede Strecke offscreen in PNG-Bilder, führt Szenario-Dateien aus und schreibt einen Bericht (`report.html` mit Bildergalerie, Befunden und Zahlen, dazu `report.json`). Mehrere Instanzen teilen sich die Arbeit über `--shard i/n`, `tools/validate.ps1` startet sie parallel und führt die Ergebnisse zusammen.
 
 ## Aufbau
 
@@ -32,7 +32,7 @@ pwsh -File tools/validate.ps1 [-Jobs 8]         # alles, parallel, Bericht nach 
 .local/bin/nfsu_validate.exe --merge --out .local/validate
 ```
 
-Optionen: `-data <spiel>` (Standard: Exe-Ordner, sonst `D:/development/projects/re/re-nfsu/.local/game`), `--out <ordner>` (Standard `.local/validate` neben `.local/bin`), `--shard i/n`, `--only files,cars,tracks,scenarios`, `--filter <text>` (Teilstring der Schritt-Id, etwa `track:11`), `--size 640x480`, `--views 4` (Autoansichten rundum, dazu eine von oben), `--points 4` (Kamerapunkte entlang der Route, dazu eine Gesamtansicht), `--scenarios <ordner>`, `--scenario <datei>`, `--list`, `--help`.
+Optionen: `-data <spiel>` (Standard: Exe-Ordner, sonst `game` neben dem Exe-Ordner, also `.local/game` zu `.local/bin`), `--out <ordner>` (Standard `.local/validate` neben `.local/bin`), `--shard i/n`, `--only files,cars,tracks,scenarios`, `--filter <text>` (Teilstring der Schritt-Id, etwa `track:11`), `--size 640x480`, `--views 4` (Autoansichten rundum, dazu eine von oben), `--points 4` (Kamerapunkte entlang der Route, dazu eine Gesamtansicht), `--scenarios <ordner>`, `--scenario <datei>`, `--list`, `--help`.
 
 Arbeitsschritte: `file:<pfad>` je Chunk-Datei, `car:<ordner>` je `Cars/*/GEOMETRY.BIN`, `track:<id>` je `Tracks/TRACKB<id>.lzc`, `scenario:<name>` je `*.txt` im Szenario-Ordner. Schritt k gehört Scheibe k mod n; gefiltert wird vorher, damit jede Scheibe dieselbe Liste sieht.
 
@@ -95,7 +95,7 @@ Erweiterungspunkte: neue Szenario-Befehle über `ScenarioRunner::add_command` (E
 | `GLOBAL_SKIN1` = 0xdda11455 (von BRAKES und EXHAUST benutzt, in keinem Paket) | `string_hash("GLOBAL_SKIN1")`, Name aus der Wortliste der Caliko06-Docs |
 | Chunk-Zahlen je Id stimmen für 99 von 116 Ids genau mit Caliko06 überein; die übrigen 17 (Solid-Familie, Füllung) unterscheiden sich genau um eine Datei: `NFSU20MEG.bin` (21.192.256 Byte, gleiche Größe wie `Cars/WHEELS/GEOMETRY.BIN`, 1.476 Solids) fehlt in der lokalen Kopie | Vergleich `report.json` gegen Caliko06 `census/chunks.json` und `census/game_files.json`; außerdem fehlen lokal `Global/Street.bin` und `Tracks/Racer.bin` (je 128 Byte) |
 
-## Lauf über alle Daten (30.11.2026, beast)
+## Lauf über alle Daten (30.11.2026, Entwicklungsrechner)
 
 `pwsh -File tools/validate.ps1 -Jobs 8`: 10 bis 11 s; eine Instanz allein: 55 s, gleiche Zahlen.
 
@@ -110,7 +110,7 @@ Erweiterungspunkte: neue Szenario-Befehle über `ScenarioRunner::add_command` (E
 | Bilder | 360 (640x480 PNG, zusammen 51 MB) |
 | Fehler / Warnungen | 2 / 49 |
 
-Bericht: `.local/validate/report.html`. Belegbilder: `~/.claude/screenshots/re-nfsu/3253/validate-*.png`.
+Bericht: `.local/validate/report.html`. Belegbilder: `validate-*.png`.
 
 ## Befunde in anderen Modulen (nicht hier behoben)
 

@@ -4,7 +4,7 @@ file(GLOB_RECURSE NFSU_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_D
 # Shader: shaders/<name>.vs.hlsl und shaders/<name>.ps.hlsl werden beim Bauen mit fxc aus dem Windows 10 SDK
 # zu Bytecode-Headern (vs_2_0 / ps_2_0, Einstieg main) übersetzt: <build>/shaders/<name>_vs.h mit
 # "const BYTE g_<name>_vs[]". Zur Laufzeit braucht es damit weder D3DX noch einen Compiler (XP-tauglich).
-# fxc kann kein ps_1_x mehr; vs_2_0/ps_2_0 laufen auf jeder DirectX-9-Karte mit Shader Model 2 (usagi: GeForce 7800).
+# fxc kann kein ps_1_x mehr; vs_2_0/ps_2_0 laufen auf jeder DirectX-9-Karte mit Shader Model 2 (XP-Testrechner: GeForce 7800).
 find_program(NFSU_FXC fxc
   HINTS "C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x86"
   PATHS "C:/Program Files (x86)/Windows Kits/10/bin"

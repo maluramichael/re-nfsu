@@ -2,9 +2,9 @@
 
 Stand Runde 2: Die Darstellung (Shader, Licht, Glanz, Spiegelung, Lackhaut, Schatten, Radstellung) steht jetzt in `module-car_render.md`. Überholt sind hier der Punkt "Licht und Glanz in der festen Pipeline" unter "Vermutet", die Lackhaut ohne GLOSS-Alpha und "Rad-Drehung und Lenkeinschlag: die Radmatrizen sind statisch".
 
-Karte #3253. Ersetzt die KIT00-Heuristik in `app/main.cpp` (Namensfilter `<AUTO>_KIT00_*_A`, weiße Karosserie, keine Räder) durch ein Auto, das so zusammengesetzt wird wie in Speed.exe: Teile je Slot aus der Teile-Datenbank in GLOBALB.BUN, Räder an den Radpositionen aus CarTypeInfo, Auspuff und Kennzeichen an den Markern der Solids, Lack aus dem Lackteil, Fenster und Lichter über die Texturumleitung des Spiels.
+Ersetzt die KIT00-Heuristik in `app/main.cpp` (Namensfilter `<AUTO>_KIT00_*_A`, weiße Karosserie, keine Räder) durch ein Auto, das so zusammengesetzt wird wie in Speed.exe: Teile je Slot aus der Teile-Datenbank in GLOBALB.BUN, Räder an den Radpositionen aus CarTypeInfo, Auspuff und Kennzeichen an den Markern der Solids, Lack aus dem Lackteil, Fenster und Lichter über die Texturumleitung des Spiels.
 
-Quellen: Caliko06-Klon `D:/development/projects/_extern/nfsu-browser`, Commit `78f6fc3`: `docs/re/car_assets.md`, `garage.md`, `tuning.md`, `assets.md`, `render_pc.md`, `docs/flare_re.md`, `tools/re/carinfo.py`, Dekompilat `census/ghidra/decomp_0x54c000_0x5f1800.c` (CarRenderInfo) und `decomp_0x401000_0x4a6800.c` (Render-Queue). Einzelne Konstanten aus dem Speicherabbild von Speed.exe (`xp-gamefixes/.local/nfsu/dump/1/image.bin`, nur gelesen).
+Quellen: Caliko06-Klon (Commit `78f6fc3`): `docs/re/car_assets.md`, `garage.md`, `tuning.md`, `assets.md`, `render_pc.md`, `docs/flare_re.md`, `tools/re/carinfo.py`, Dekompilat `census/ghidra/decomp_0x54c000_0x5f1800.c` (CarRenderInfo) und `decomp_0x401000_0x4a6800.c` (Render-Queue). Einzelne Konstanten aus dem Speicherabbild von Speed.exe (der eigenen Installation, nur gelesen).
 
 ## Was geht
 
@@ -17,7 +17,7 @@ Quellen: Caliko06-Klon `D:/development/projects/_extern/nfsu-browser`, Commit `7
 - Verkehrsautos mit Haut `<AUTO>_SKIN1..8` aus `Cars/TEXTURES.BIN`.
 - Detailstufen A bis D (Spiegel nur bis B wie im Spiel).
 
-Bilder (Testlauf `car_model_screenshots`, 1024x768, beast): `~/.claude/screenshots/re-nfsu/3253/car_model-RX7.png` (Serie, Rot), `car_model-SKYLINE.png` (Blau, Heck mit Auspuff und Kennzeichen "UNDRGND"), `car_model-GOLF.png` (Gelb, BBS-Felgen aus Cars/WHEELS), `car_model-TAXI.png` (Verkehrsauto).
+Bilder (Testlauf `car_model_screenshots`, 1024x768, Entwicklungsrechner): `car_model-RX7.png` (Serie, Rot), `car_model-SKYLINE.png` (Blau, Heck mit Auspuff und Kennzeichen "UNDRGND"), `car_model-GOLF.png` (Gelb, BBS-Felgen aus Cars/WHEELS), `car_model-TAXI.png` (Verkehrsauto).
 
 ## Dateien und API
 
