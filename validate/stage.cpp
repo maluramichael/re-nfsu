@@ -1,0 +1,358 @@
+#include "stage.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+
+#include "assets/chunk.h"
+#include "assets/solid.h"
+#include "assets/texture_pack.h"
+#include "assets/track.h"
+#include "core/file.h"
+#include "core/hash.h"
+#include "offscreen.h"
+#include "validation/inventory.h"
+
+namespace nfsu::validate {
+namespace {
+
+constexpr float kPi = 3.14159265f;
+constexpr float kFovY = 0.9f;  // wie app/main.cpp
+constexpr uint32_t kClear = 0x1e222c;
+constexpr size_t kMaxLibraryParts = 64;
+
+bool starts_with(const std::string& s, const std::string& p) { return s.compare(0, p.size(), p) == 0; }
+bool ends_with(const std::string& s, const std::string& p) {
+    return s.size() >= p.size() && s.compare(s.size() - p.size(), p.size(), p) == 0;
+}
+
+// Serienauto: Grundteil und alle Teile von KIT00 in Detailstufe A, ohne Räder.
+// Übernommen aus app/main.cpp (is_stock_part), dort im anonymen Namensraum und deshalb hier wiederholt.
+bool is_stock_part(const std::string& car, const std::string& name) {
+    if (name == car + "_BASE_A") return true;
+    return starts_with(name, car + "_KIT00_") && ends_with(name, "_A") && name.find("WHEEL") == std::string::npos;
+}
+
+// Positionen sind in beiden Vertexformaten (24 und 36 Byte) die ersten 12 Byte (gfx/model.cpp).
+Bounds solid_bounds(const Solid& s) {
+    Bounds b;
+    if (s.vertex_stride < 12) return b;
+    for (size_t off = 0; off + 12 <= s.vertices.size(); off += s.vertex_stride) {
+        Vec3 p;
+        std::memcpy(&p, s.vertices.data() + off, 12);
+        b.add(p);
+    }
+    return b;
+}
+
+Mat4 translation(Vec3 t) {
+    Mat4 m = Mat4::identity();
+    m.m[3][0] = t.x;
+    m.m[3][1] = t.y;
+    m.m[3][2] = t.z;
+    return m;
+}
+
+std::string hex(uint32_t v) {
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "0x%08x", v);
+    return buf;
+}
+
+}  // namespace
+
+void Bounds::add(Vec3 p) {
+    min = {std::min(min.x, p.x), std::min(min.y, p.y), std::min(min.z, p.z)};
+    max = {std::max(max.x, p.x), std::max(max.y, p.y), std::max(max.z, p.z)};
+}
+
+float Bounds::radius() const {
+    const Vec3 d = max - min;
+    return 0.5f * std::sqrt(dot(d, d));
+}
+
+Stage::Stage(Offscreen& gfx, std::string game_dir, StageEvents events)
+    : gfx_(gfx), game_dir_(std::move(game_dir)), events_(std::move(events)) {}
+
+Stage::~Stage() = default;
+
+void Stage::unload() {
+    reset();
+    city_.reset();
+    world_textures_.reset();
+    city_path_.clear();
+}
+
+void Stage::reset() {
+    car_.clear();
+    car_textures_.reset();
+    car_texture_hashes_.clear();
+    car_world_ = Mat4::identity();
+    overlay_.reset();
+    city_active_ = false;
+    track_id_.clear();
+    route_.clear();
+    camera_at({8, 8, 4}, {0, 0, 0.5f});
+    near_ = 0.5f;
+    far_ = 1500.0f;
+    draw_distance_ = 600.0f;
+}
+
+void Stage::load_car(const std::string& car) {
+    car_.clear();
+    car_texture_hashes_.clear();
+    car_textures_ = std::make_unique<TextureCache>(gfx_.d3d());
+    const std::string cars = path_join(game_dir_, "Cars");
+    const std::string dir = path_join(cars, car);
+    if (!file_exists(path_join(dir, "GEOMETRY.BIN"))) throw std::runtime_error("Auto fehlt: Cars/" + car + "/GEOMETRY.BIN");
+
+    // Eigene Texturen und das gemeinsame Paket Cars/TEXTURES.BIN (Lacke der Verkehrsautos, Logos,
+    // Caliko06 docs/re/car_assets.md Zeile 13).
+    for (const std::string& pack : {path_join(dir, "TEXTURES.BIN"), path_join(cars, "TEXTURES.BIN")}) {
+        if (!file_exists(pack)) continue;
+        const std::vector<TextureImage> images = load_texture_packs(ChunkFile::load(pack));
+        for (const TextureImage& t : images) car_texture_hashes_.insert(t.hash);
+        car_textures_->add_all(images);
+    }
+
+    const std::vector<Solid> solids = load_solids(ChunkFile::load(path_join(dir, "GEOMETRY.BIN")));
+    std::vector<const Solid*> chosen;
+    const bool library = validation::is_part_library(car);
+    if (!library)
+        for (const Solid& s : solids)
+            if (is_stock_part(car, s.name)) chosen.push_back(&s);
+    if (chosen.empty()) {
+        for (const Solid& s : solids)
+            if (ends_with(s.name, "_A")) chosen.push_back(&s);
+        if (chosen.empty())
+            for (const Solid& s : solids) chosen.push_back(&s);
+        if (!library)
+            events_.issue("info", "keine Serienteile " + car + "_KIT00_*_A, zeige alle " + std::to_string(chosen.size()) +
+                                      " Solids mit Endung _A");
+    }
+    if (library && chosen.size() > kMaxLibraryParts) chosen.resize(kMaxLibraryParts);
+
+    size_t unsupported = 0;
+    std::unordered_set<uint32_t> missing;
+    for (const Solid* s : chosen) {
+        if (!Model::supports(*s)) {
+            ++unsupported;
+            continue;
+        }
+        Part p;
+        p.model = std::make_unique<Model>(gfx_.d3d(), *s);
+        p.local = Mat4::identity();
+        p.bounds = solid_bounds(*s);
+        for (const MeshGroup& g : s->groups)
+            if (g.texture_slot < s->texture_hashes.size() && !car_texture_hashes_.count(s->texture_hashes[g.texture_slot]))
+                missing.insert(s->texture_hashes[g.texture_slot]);
+        car_.push_back(std::move(p));
+    }
+    if (library) {
+        // Teilebibliothek: Teile im Raster nebeneinander statt alle im Ursprung.
+        float cell = 0.5f;
+        for (const Part& p : car_)
+            if (p.bounds.valid()) cell = std::max(cell, 2.2f * p.bounds.radius());
+        const int columns = std::max(1, int(std::ceil(std::sqrt(double(car_.size())))));
+        for (size_t k = 0; k < car_.size(); ++k) {
+            Part& p = car_[k];
+            const Vec3 c = p.bounds.valid() ? p.bounds.center() : Vec3{};
+            const Vec3 slot = {float(int(k) % columns) * cell, float(int(k) / columns) * cell, 0};
+            p.local = translation(slot - c);
+            if (p.bounds.valid()) p.bounds = Bounds{p.bounds.min + (slot - c), p.bounds.max + (slot - c)};
+        }
+    }
+    events_.stat("car_parts", std::to_string(car_.size()));
+    events_.stat("car_textures", std::to_string(car_texture_hashes_.size()));
+    if (unsupported) events_.issue("warnung", std::to_string(unsupported) + " Solids mit Vertexformat, das gfx/model nicht kennt");
+    if (!missing.empty()) {
+        // Bekannt: <AUTO>_SKIN1 setzt das Spiel zur Laufzeit zusammen (Caliko06 car_assets.md Abschnitt 5);
+        // GLOBAL_SKIN1 benutzen BRAKES und EXHAUST (Hash 0xdda11455, gefunden per string_hash).
+        const uint32_t skin = string_hash(car + "_SKIN1");
+        const uint32_t global_skin = string_hash(std::string("GLOBAL_SKIN1"));  // zur Laufzeit, sonst MSVC C4307
+        auto name_of = [&](uint32_t h) {
+            return h == skin ? car + "_SKIN1" : h == global_skin ? std::string("GLOBAL_SKIN1") : std::string();
+        };
+        std::string list;
+        size_t shown = 0;
+        for (uint32_t h : missing) {
+            if (shown++ == 6) {
+                list += ", ...";
+                break;
+            }
+            list += (list.empty() ? "" : ", ") + (name_of(h).empty() ? hex(h) : name_of(h));
+        }
+        events_.stat("textures_missing", std::to_string(missing.size()));
+        for (uint32_t h : missing) events_.missing_texture(h, name_of(h));
+        const bool only_skin = missing.size() == 1 && missing.count(skin);
+        events_.issue(only_skin ? "info" : "warnung",
+                      std::to_string(missing.size()) + " Texturen der gezeigten Teile in keinem geladenen Paket: " + list);
+    }
+    place_car();
+}
+
+void Stage::load_track(const std::string& id) {
+    const validation::TrackFiles files = validation::resolve_track(game_dir_, id);
+    if (files.stream.empty())
+        throw std::runtime_error("keine STREAM*.BUN mit " + std::to_string(files.stream_size) + " Byte (TRACKB" + id +
+                                 " 0x34108) gefunden");
+    overlay_.reset();
+    city_active_ = false;
+    if (files.stream != city_path_ || !city_) {
+        // Cache erst nach erfolgreichem Laden wieder gültig: scheitert City, darf die nächste Strecke
+        // mit derselben Datei nicht auf einen leeren Zeiger treffen.
+        city_path_.clear();
+        city_.reset();
+        world_textures_ = std::make_unique<TextureCache>(gfx_.d3d());
+        city_ = std::make_unique<City>(gfx_.d3d(), *world_textures_, files.stream);
+        city_path_ = files.stream;
+    }
+    // Streckeneigene Texturen kommen in denselben Cache wie die der Stadt (TextureCache kennt keine Ebenen);
+    // gleiche Hashes überschreibt die zuletzt geladene Strecke. Fehler hier kosten nur diesen Teil.
+    try {
+        if (!files.textures.empty()) world_textures_->add_all(load_texture_packs(ChunkFile::load(files.textures)));
+    } catch (const std::exception& e) {
+        events_.issue("fehler", "TEX" + id + "TRACK.BIN: " + e.what());
+    }
+    try {
+        if (!files.stream_overlay.empty())
+            overlay_ = std::make_unique<City>(gfx_.d3d(), *world_textures_, files.stream_overlay);
+    } catch (const std::exception& e) {
+        events_.issue("fehler", "Streckenteil " + files.stream_overlay.substr(files.stream_overlay.find_last_of("\\/") + 1) +
+                                    ": " + e.what());
+    }
+    route_ = load_track_path(ChunkFile::load(files.trackb));
+    track_id_ = id;
+    city_active_ = true;
+
+    events_.stat("stream", files.stream.substr(files.stream.find_last_of("\\/") + 1));
+    events_.stat("city_models", std::to_string(city_->model_count()));
+    events_.stat("city_placements", std::to_string(city_->placement_count()));
+    events_.stat("route_nodes", std::to_string(route_.size()));
+    if (overlay_) events_.stat("overlay_placements", std::to_string(overlay_->placement_count()));
+    place_car();
+}
+
+Vec3 Stage::route_point(size_t index) const {
+    Vec3 p = route_.at(index);
+    p.z = city_active_ ? city_->height_near(p) : 0.0f;  // Route hat nur x/y (Caliko06 track.md "Structures")
+    return p;
+}
+
+void Stage::place_car() {
+    car_world_ = Mat4::identity();
+    if (car_.empty() || route_.size() < 2) return;
+    const Vec3 start = route_point(0);
+    const Vec3 dir = normalize(route_[1] - route_[0]);
+    // Auto entlang der Route drehen (x vorn angenommen, wie app/main.cpp ohne Drehung; nicht belegt).
+    car_world_ = Mat4::identity();
+    car_world_.m[0][0] = dir.x;
+    car_world_.m[0][1] = dir.y;
+    car_world_.m[1][0] = -dir.y;
+    car_world_.m[1][1] = dir.x;
+    car_world_.m[3][0] = start.x;
+    car_world_.m[3][1] = start.y;
+    car_world_.m[3][2] = start.z;
+}
+
+Bounds Stage::car_world_bounds() const {
+    Bounds b;
+    for (const Part& p : car_) {
+        if (!p.bounds.valid()) continue;
+        for (int corner = 0; corner < 8; ++corner) {
+            const Vec3 c = {corner & 1 ? p.bounds.max.x : p.bounds.min.x, corner & 2 ? p.bounds.max.y : p.bounds.min.y,
+                            corner & 4 ? p.bounds.max.z : p.bounds.min.z};
+            const Mat4& w = car_world_;
+            b.add({c.x * w.m[0][0] + c.y * w.m[1][0] + c.z * w.m[2][0] + w.m[3][0],
+                   c.x * w.m[0][1] + c.y * w.m[1][1] + c.z * w.m[2][1] + w.m[3][1],
+                   c.x * w.m[0][2] + c.y * w.m[1][2] + c.z * w.m[2][2] + w.m[3][2]});
+        }
+    }
+    return b;
+}
+
+void Stage::camera_node(int index) {
+    if (route_.size() < 2) throw std::runtime_error("keine Route geladen (load track)");
+    if (index < 0 || size_t(index) >= route_.size())
+        throw std::runtime_error("Knoten " + std::to_string(index) + " außerhalb 0.." + std::to_string(route_.size() - 1));
+    const size_t i = size_t(index);
+    const size_t a = i + 1 < route_.size() ? i : i - 1;
+    const Vec3 dir = normalize(route_[a + 1] - route_[a]);
+    const Vec3 at = route_point(i);
+    // Wie app/main.cpp: 12 m hinter dem Knoten, 4 m hoch.
+    camera_at(at - dir * 12.0f + Vec3{0, 0, 4.0f}, at + dir * 6.0f + Vec3{0, 0, 1.0f});
+    near_ = 0.5f;
+    far_ = 1500.0f;
+    draw_distance_ = 600.0f;
+}
+
+void Stage::camera_route(double percent) {
+    if (route_.size() < 2) throw std::runtime_error("keine Route geladen (load track)");
+    const double p = std::min(100.0, std::max(0.0, percent));
+    camera_node(int(std::lround(p / 100.0 * double(route_.size() - 1))));
+}
+
+void Stage::camera_orbit(float yaw_deg, float pitch_deg, float distance_factor) {
+    Bounds b = car_world_bounds();
+    if (!b.valid()) {
+        if (route_.empty()) throw std::runtime_error("nichts geladen, um das die Kamera kreisen kann");
+        const Vec3 p = route_point(0);
+        b.add(p - Vec3{5, 5, 0});
+        b.add(p + Vec3{5, 5, 3});
+    }
+    const float r = std::max(0.5f, b.radius());
+    const float dist = r / std::sin(kFovY * 0.5f) * 0.8f * distance_factor;
+    const float yaw = yaw_deg * kPi / 180.0f, pitch = pitch_deg * kPi / 180.0f;
+    const Vec3 c = b.center();
+    camera_at(c + Vec3{std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)} * dist, c);
+    near_ = std::max(0.05f, dist - 3.0f * r) * 0.5f;
+    far_ = city_active_ ? 1500.0f : dist + 4.0f * r + 50.0f;
+    draw_distance_ = 600.0f;
+}
+
+void Stage::camera_overview() {
+    if (route_.empty()) throw std::runtime_error("keine Route geladen (load track)");
+    Bounds b;
+    for (size_t i = 0; i < route_.size(); ++i) b.add(route_point(i));
+    const Vec3 c = b.center();
+    const float extent = std::max(50.0f, std::max(b.max.x - b.min.x, b.max.y - b.min.y));
+    // Schräg von oben (Blick genau senkrecht würde den Oben-Vektor (0, 0, 1) entarten lassen).
+    camera_at(c + Vec3{0, -extent * 0.55f, extent * 0.85f}, c);
+    near_ = 2.0f;
+    far_ = extent * 4.0f;
+    draw_distance_ = 1e9f;
+}
+
+void Stage::camera_at(Vec3 eye, Vec3 target) {
+    eye_ = eye;
+    target_ = target;
+}
+
+void Stage::render() {
+    IDirect3DDevice9* d3d = gfx_.d3d();
+    if (!gfx_.begin(kClear)) throw std::runtime_error("D3D9-Gerät nicht bereit (verloren?)");
+    setup_fixed_function(d3d);
+    const Mat4 view = Mat4::look_at(eye_, target_, {0, 0, 1});
+    const Mat4 proj = Mat4::perspective(kFovY, float(gfx_.width()) / float(gfx_.height()), near_, far_);
+    d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
+    d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&proj));
+    if (city_active_) city_->draw(d3d, *world_textures_, eye_, draw_distance_);
+    if (overlay_) overlay_->draw(d3d, *world_textures_, eye_, draw_distance_);
+    for (const Part& p : car_) p.model->draw(d3d, *car_textures_, p.local * car_world_);
+    gfx_.end();
+}
+
+bool Stage::metric(const std::string& name, double& out) const {
+    if (name == "textures") out = double((world_textures_ ? world_textures_->size() : 0) + (car_textures_ ? car_textures_->size() : 0));
+    else if (name == "car_parts") out = double(car_.size());
+    else if (name == "city_models") out = city_active_ ? double(city_->model_count()) : 0;
+    else if (name == "city_placements") out = city_active_ ? double(city_->placement_count()) : 0;
+    else if (name == "city_sections") out = city_active_ ? double(city_->section_count()) : 0;
+    else if (name == "route_nodes") out = double(route_.size());
+    else return false;
+    return true;
+}
+
+}  // namespace nfsu::validate
