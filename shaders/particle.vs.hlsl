@@ -1,25 +1,16 @@
-// Partikel und Lichtschein zeichnet das Spiel mit dem Welt-Effekt (Slot 0, fx/world.efx; Particles_DrawSystem
-// 0x404316 wählt 0x71abb8, der Lichtschein läuft über die Renderqueue mit Weltmatrix = Einheit).
-// Rechnung wie vertex_shader in world.efx: Position mal WorldViewProj, Farbe und uv durchreichen
-// (TextureOffset ist für diese Texturen 0 und fehlt hier).
+// Partikel und Lichtschein. Das Spiel zeichnet beides mit seinem Welt-Effekt (Slot 0; Particles_DrawSystem
+// 0x404316 wählt 0x71abb8, der Lichtschein läuft über die Renderqueue mit Einheits-Weltmatrix). Die UV-Verschiebung
+// des Welt-Effekts ist für diese Texturen 0 und entfällt, damit ist es dieselbe Rechnung wie flat.vs.hlsl.
 #include "common.hlsli"
 
-struct VsIn {
-    float4 position : POSITION;
-    float4 color : COLOR0;
+struct Sprite {
+    float4 pos : POSITION;
+    float4 rgba : COLOR0;
     float2 uv : TEXCOORD0;
 };
 
-struct VsOut {
-    float4 position : POSITION;
-    float4 color : COLOR0;
-    float2 uv : TEXCOORD0;
-};
-
-VsOut main(VsIn i) {
-    VsOut o;
-    o.position = mul(i.position, WorldViewProj);
-    o.color = i.color;
-    o.uv = i.uv;
-    return o;
+Sprite main(Sprite s) {
+    Sprite r = s;
+    r.pos = mul(s.pos, ObjToClip);
+    return r;
 }

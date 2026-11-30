@@ -11,7 +11,7 @@ const char* usage() {
     return "nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-opponents 3] [-reverse]\n"
            "          [-autodrive] [-mute] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
-           "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]]";
+           "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -51,6 +51,7 @@ Options parse_options(int argc, char** argv) {
         else if (a == "-quit") o.quit_after = std::atof(value().c_str());
         else if (a == "-shot") o.shot_path = value();
         else if (a == "-shot-at") o.shot_at = std::atof(value().c_str());
+        else if (a == "-fixed-dt") o.fixed_dt = std::atof(value().c_str());
         else if (a == "-keys") {
             const std::string list = value();
             size_t start = 0;
