@@ -1,0 +1,103 @@
+#pragma once
+// Alle Effekte eines Rennens hinter einer Schnittstelle für app/race_mode (siehe docs/module-effects.md,
+// Integrationsnotiz). Reihenfolge eines Bildes wie RenderFrameMain 0x409580 (Spieleransicht):
+//
+//   fx.update(dt, cars, eye, view);          // Weltschritte: Partikel bewegen (0x403a60), Autoeffekte (0x4286a0)
+//   fx.begin_scene(clear);                   // Szene ins Render-Target (0x40a890 / SceneRTSelect 0x40abd0)
+//   ... Welt (City) ...
+//   fx.after_world();                        // Geschwindigkeitsunschärfe 0x40cd40
+//   ... Autos ...
+//   fx.draw_overlays(view, projection, w);   // Partikel 0x404110, dann Lichtschein 0x56d8d0/0x5447c0
+//   fx.end_scene();                          // Szene -> Bildpuffer (0x40a580)
+#include <d3d9.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/math.h"
+#include "fx/car_effects.h"
+#include "fx/lamp_flares.h"
+#include "fx/particle_defs.h"
+#include "fx/particle_system.h"
+#include "fx/post_process.h"
+#include "fx/speed_blur.h"
+
+namespace nfsu {
+class Vehicle;
+}
+
+namespace nfsu::fx {
+
+class EffectsRenderer;
+
+// Schalter (alle an = Grafikstufe 3 des Originals, GraphicsQuality_Set 0x410ed0).
+struct EffectsOptions {
+    bool motion_blur = true;  // [0x700e98] MOTIONBLUR, nur Stufe 3
+    bool particles = true;    // [0x700ea8], ab Stufe 1
+    bool flares = true;       // [0x700ea0], immer 1
+    bool low_detail = false;  // [0x700eb0] < 2: jeder zweite Partikel fällt weg (Stufen 0 und 1)
+};
+
+// Ein Auto, wie es die Effekte je Bild brauchen.
+struct EffectsCar {
+    const Vehicle* vehicle = nullptr;
+    float brake = 0;      // Bremseingabe 0..1 (Rücklicht-Schein)
+    bool nitro = false;   // Nitro aktiv (fehlt in physics/vehicle, deshalb von außen)
+    bool human = false;   // Spielerauto (Fehlzündung nur dort)
+};
+
+class RaceEffects {
+public:
+    RaceEffects(IDirect3DDevice9* device, const std::string& data_dir, EffectsOptions options = {});
+    ~RaceEffects();
+
+    // Lichter und Auspuffmarker eines Autos (Index wie in update) aus Cars/<car>/GEOMETRY.BIN, nur Marker der
+    // Solids in solid_hashes (die Teile des zusammengebauten Autos; leer = alle). Fehlende Datei: keine Lichter.
+    void add_car(size_t index, const std::string& car, const std::vector<uint32_t>& solid_hashes);
+
+    // Ein Bild. Intern feste Weltschritte von 1/60 s wie RaceSimulation::kStep (vermutet: der Weltschritt
+    // 0x420b40 des Spiels läuft ebenso fest).
+    void update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye, const Mat4& view);
+    void camera_cut() { blur_.cut(); }
+
+    // Stoß eines Autos (0x465830). Einheiten vermutet: impulse in t*m/s, closing_speed in m/s.
+    void contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity, float impulse, float closing_speed,
+                 int surface = surface::SolidWall);
+
+    bool begin_scene(uint32_t clear_argb);
+    void after_world();
+    void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width);
+    void end_scene();
+    void release_device_objects() { post_.release(); }  // vor IDirect3DDevice9::Reset
+
+    const SpeedBlurFrame& blur_frame() const { return frame_; }
+    const ParticleSystem& particles() const { return system_; }
+    const std::vector<ParticleEmitterDef>& defs() const { return defs_; }
+    size_t flare_quads() const { return flare_quads_; }
+
+private:
+    struct CarMarkers {
+        std::vector<CarLightMarker> lights;
+        std::vector<Mat4> exhausts;
+    };
+    CarFxInput car_input(size_t index, const EffectsCar& car, Vec3 eye) const;
+
+    IDirect3DDevice9* device_;
+    EffectsOptions options_;
+    std::string car_dir_;
+    std::vector<ParticleEmitterDef> defs_;
+    ParticleSystem system_;
+    std::unique_ptr<CarEffects> car_fx_;
+    std::unique_ptr<EffectsRenderer> renderer_;
+    PostProcess post_;
+    SpeedBlur blur_;
+    SpeedBlurFrame frame_;
+    std::vector<CarMarkers> markers_;
+    std::vector<EffectsCar> cars_;  // Stand des letzten update (für die Lichter)
+    float step_accumulator_ = 0;
+    bool scene_active_ = false;
+    size_t flare_quads_ = 0;
+};
+
+}  // namespace nfsu::fx
