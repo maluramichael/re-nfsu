@@ -39,7 +39,9 @@ void read_mesh(const ChunkFile& file, const Chunk& mesh, Solid& s) {
             default: break;
         }
     }
-    if (s.vertex_count == 0 || vertices.size % s.vertex_count != 0)
+    // 57 Meshes in STREAML1RA haben keine Vertices (Platzhalter, z. B. "__DELETEME").
+    if (s.vertex_count == 0) return;
+    if (vertices.size % s.vertex_count != 0)
         throw std::runtime_error(s.name + ": Vertexdaten passen nicht zur Vertexzahl");
     s.vertex_stride = static_cast<uint32_t>(vertices.size / s.vertex_count);
     s.vertices.assign(vertices.begin(), vertices.end());
@@ -69,13 +71,16 @@ Solid read_solid(const ChunkFile& file, const Chunk& solid) {
     size_t texture_count = 0, material_count = 0;
     for (const Chunk& c : file.children(solid.payload)) {
         switch (c.id) {
-            case SolidHeader:
+            case SolidHeader: {
+                // 16-Byte-ausgerichtet (davor 0x11-Füllung, in STREAML1RA häufig, in GEOMETRY.BIN selten).
                 // +0x10 Namens-Hash, +0x19 Texturzahl, +0x1a Materialzahl, Name ab +0x94.
-                s.hash = c.payload.read<uint32_t>(0x10);
-                texture_count = c.payload.read<uint8_t>(0x19);
-                material_count = c.payload.read<uint8_t>(0x1a);
-                s.name = c.payload.read_string(0x94, c.payload.size - 0x94);
+                const ByteView h = c.aligned_payload(file.bytes(), 0x10);
+                s.hash = h.read<uint32_t>(0x10);
+                texture_count = h.read<uint8_t>(0x19);
+                material_count = h.read<uint8_t>(0x1a);
+                s.name = h.read_string(0x94, h.size - 0x94);
                 break;
+            }
             case SolidTextures: s.texture_hashes = read_hash_table(c.payload, texture_count); break;
             case SolidMaterials: s.material_hashes = read_hash_table(c.payload, material_count); break;
             case SolidMesh: read_mesh(file, c, s); break;
