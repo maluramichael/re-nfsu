@@ -1,0 +1,102 @@
+#include "hud/hud.h"
+
+#include <stdexcept>
+
+#include "assets/chunk.h"
+#include "assets/texture_pack.h"
+#include "core/file.h"
+#include "core/hash.h"
+#include "core/log.h"
+
+namespace nfsu::hud {
+namespace {
+
+// Texturen: INGAMEB.BUN (HUD-Bilder, CAR_MARKER, START_LINE), DYNTEX.BIN (Zifferblätter 3RDPERSON_<n>LINES/RED),
+// HUDTEX.BIN, GLOBALA.BUN und LanguageTextures.bin (Schriften), Tracks/TEX<id>TRACK.BIN (TRACK<id>_MAP).
+TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir, int track_id) {
+    TextureCache cache(device);
+    const std::string files[] = {"Global\\GLOBALA.BUN", "Languages\\LanguageTextures.bin", "Global\\INGAMEB.BUN",
+                                 "Global\\HUDTEX.BIN", "Global\\DYNTEX.BIN",
+                                 "Tracks\\TEX" + std::to_string(track_id) + "TRACK.BIN"};
+    for (const std::string& rel : files) {
+        const std::string path = path_join(data_dir, rel);
+        if (!file_exists(path)) {
+            log_line("HUD: %s fehlt", rel.c_str());
+            continue;
+        }
+        cache.add_all(load_texture_packs(ChunkFile::load(path)));
+    }
+    return cache;
+}
+
+std::vector<frontend::Font> load_all_fonts(const std::string& data_dir, const std::string& language) {
+    std::vector<frontend::Font> fonts =
+        frontend::load_fonts(ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin")));
+    for (frontend::Font& f : frontend::load_fonts(ChunkFile::load(path_join(data_dir, "Global\\GLOBALA.BUN"))))
+        fonts.push_back(std::move(f));
+    return fonts;
+}
+
+}  // namespace
+
+std::vector<frontend::FengPackage> load_ingame_packages(const std::string& data_dir) {
+    return frontend::load_feng_packages(ChunkFile::load(path_join(data_dir, "Global\\INGAMEB.BUN")));
+}
+
+const frontend::FengPackage& single_race_package(const std::vector<frontend::FengPackage>& packages) {
+    // Player-Konstruktor 0x42b0d0 baut HudManager 0x4a8e40 mit "HUD_SingleRace.fng" (0x6ca92c) im Einzelspiel.
+    const frontend::FengPackage* p = frontend::find_package(packages, "HUD_SingleRace.fng");
+    if (!p) throw std::runtime_error("INGAMEB.BUN: HUD_SingleRace.fng fehlt");
+    return *p;
+}
+
+Hud::Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, const HudSettings& settings,
+         const std::string& language)
+    : device_(device),
+      textures_(load_textures(device, data_dir, track_id)),
+      fonts_(load_all_fonts(data_dir, language)),
+      language_(frontend::LanguageTable::load(ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin")))),
+      packages_(load_ingame_packages(data_dir)),
+      renderer_(device),
+      map_renderer_(device) {
+    model_ = std::make_unique<HudModel>(single_race_package(packages_), settings);
+    // TrackMap 0x58e540: Textur bStringHash("TRACK%d_MAP"), Rahmen aus der Streckenliste, Platzhalter aus dem Paket.
+    map_texture_ = string_hash("TRACK" + std::to_string(track_id) + "_MAP");
+    TrackMapBounds bounds;
+    const HudScreen& screen = model_->screen();
+    const int placeholder = screen.find("track_map_placeholder");
+    if (placeholder >= 0 &&
+        load_track_map_bounds(ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN")), track_id, bounds)) {
+        const WorldTransform w = screen.world(placeholder);
+        const frontend::ObjectData d = screen.data(placeholder);
+        // map+0x68 = Position x + 320 (0x6cc910), +0x6c = y + 240 (0x6cc91c), +0x70/+0x74 = Size * 0.5.
+        map_ = std::make_unique<TrackMapView>(bounds, select_map_mode(settings.saved_map_mode), w.origin_x + 320.0f,
+                                              w.origin_y + 240.0f, d.f(frontend::data_offset::Size) * 0.5f,
+                                              d.f(frontend::data_offset::Size + 1) * 0.5f);
+    } else {
+        log_line("HUD: keine Karte für Strecke %d", track_id);
+    }
+    log_line("HUD: %u Texturen, %u Schriften, Karte %s", unsigned(textures_.size()), unsigned(fonts_.size()),
+             map_ ? "da" : "fehlt");
+}
+
+void Hud::set_car(float max_rpm, float redline_rpm) {
+    IDirect3DTexture9* const fallback = textures_.find(0);
+    model_->choose_tach_faces(max_rpm, redline_rpm, [&](uint32_t h) { return textures_.find(h) != fallback; });
+}
+
+void Hud::update(const HudState& state, float dt_seconds) {
+    model_->update(state, dt_seconds);
+    if (map_) map_->update(state, dt_seconds);
+    last_ = state;
+}
+
+void Hud::draw(int width, int height) {
+    const frontend::FengAssets assets{&textures_, &fonts_, &language_};
+    renderer_.draw(model_->screen(), assets, width, height);
+    // TrackMap::Draw 0x58e810 läuft nur mit Kartenobjekt (+0xbc), Textur gefunden (+0xbc = 0 sonst) und Bit 1.
+    if (map_ && (model_->mask().lo & 1) && textures_.find(map_texture_) != textures_.find(0))
+        map_renderer_.draw(*map_, last_, textures_, map_texture_, width, height);
+}
+
+}  // namespace nfsu::hud

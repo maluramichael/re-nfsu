@@ -1,0 +1,57 @@
+#pragma once
+// Rennanzeige als fertiges Modul: lädt HUD_SingleRace.fng, Texturen, Schriften, Sprachtexte und die
+// Streckenkarte, nimmt pro Bild einen HudState und zeichnet (Hud::RenderPass 0x409cd0: FEng-Paket,
+// danach TrackMap::Draw 0x58e810).
+//
+//   hud::Hud hud(d3d, data_dir, 1001);
+//   hud.set_car(max_rpm, redline_rpm);          // einmal je Auto (Zifferblatt, 0x432a30)
+//   jedes Bild: hud.update(state, dt); ... Szene ...; hud.draw(w, h);  (zwischen begin_frame und end_frame)
+#include <d3d9.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "frontend/feng_package.h"
+#include "frontend/feng_renderer.h"
+#include "frontend/font.h"
+#include "frontend/language.h"
+#include "gfx/texture_cache.h"
+#include "hud/hud_model.h"
+#include "hud/hud_renderer.h"
+#include "hud/track_map.h"
+
+namespace nfsu::hud {
+
+class Hud {
+public:
+    Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, const HudSettings& settings = {},
+        const std::string& language = "English");
+
+    void set_car(float max_rpm, float redline_rpm);
+    void update(const HudState& state, float dt_seconds);
+    void draw(int width, int height);
+
+    const HudModel& model() const { return *model_; }
+    const TrackMapView* map() const { return map_.get(); }
+    const frontend::LanguageTable& language() const { return language_; }
+
+private:
+    IDirect3DDevice9* device_;
+    TextureCache textures_;
+    std::vector<frontend::Font> fonts_;
+    frontend::LanguageTable language_;
+    std::vector<frontend::FengPackage> packages_;
+    std::unique_ptr<HudModel> model_;
+    std::unique_ptr<TrackMapView> map_;
+    uint32_t map_texture_ = 0;
+    HudRenderer renderer_;
+    TrackMapRenderer map_renderer_;
+    HudState last_;
+};
+
+// Lädt die FEng-Pakete von Global/INGAMEB.BUN und gibt HUD_SingleRace.fng zurück (ohne D3D, für Tests).
+std::vector<frontend::FengPackage> load_ingame_packages(const std::string& data_dir);
+const frontend::FengPackage& single_race_package(const std::vector<frontend::FengPackage>& packages);
+
+}  // namespace nfsu::hud
