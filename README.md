@@ -6,3 +6,5 @@ Privat (vault). Keine Spieldateien, keine Exe im Repo. Das Formatwissen stammt a
 
 - Plan und Stand: [docs/xp-build.md](docs/xp-build.md)
 - Bauen: `pwsh -File tools/build.ps1` (Visual Studio 2022 mit v141_xp)
+- Starten: `.local/bin/nfsu.exe -data <spielverzeichnis>` (Hauptmenü), `-mode race|track|car` für einzelne Teile, Optionen in [docs/xp-build.md](docs/xp-build.md#nfsuexe)
+- Prüfen: `pwsh -File tools/validate.ps1` (alle Daten, Bericht), `pwsh -File tools/shots.ps1` (jeder Modus als Bild)
