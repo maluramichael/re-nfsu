@@ -15,7 +15,7 @@ ChaseTarget chase_target_of(const Vehicle& vehicle) {
     t.left = vehicle.left();
     t.up = vehicle.up();
     t.velocity = vehicle.velocity();
-    t.velocity_horizontal_only = true;
+    t.velocity_horizontal_only = false;  // seit dynamics ist velocity() die 3D-Geschwindigkeit des Körpers (car+0x70)
     t.speed = vehicle.speed();
     int grounded = 0;
     for (int i = 0; i < 4; ++i) grounded += vehicle.wheel(i).grounded ? 1 : 0;
