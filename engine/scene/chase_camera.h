@@ -1,65 +1,103 @@
 #pragma once
-// Verfolgerkamera nach CubicCameraMover (Typ 0x11, Standard im Rennen, Update 0x48bcb0).
-// Quellen: Caliko06 docs/re/camera.md (Abschnitte 4, 5, 7), camera_chase.md, camera_speed.md.
-// Belegt: Zeilen je Auto (Entfernung, Höhe, seitlich, Neigungswort), FOV-Tabelle 0x6fbdf4, Blickrichtung als
-// Mischung aus Fahrzeugachse und Fahrtrichtung über die Kurve 0x705b20 (8..13 m/s, Gewicht f²),
-// Nivellierung der Neigung über 2 s nach einem Schnitt. Vermutet: Glättung (die 10.0 aus 0x48afd0 als Rate),
-// Bodenabstand des Auges (MinGapTopology 0x483b90 ist nicht nachgerechnet).
+// Die Kamera im Rennen, zusammengesetzt wie in Speed.exe:
+//   - CubicCameraMover (scene/camera_cubic_mover.h): Verfolger-, Hauben- und Stoßstangenkamera, Typ 0x11.
+//   - ImpactShake (scene/camera_shake.h): Stoß bei harten Schlägen, 0x575200 / 0x575040.
+//   - JumpCamera (scene/camera_jump.h): Sprung- und Crashkamera, Sonderkameras 6 und 7.
+//   - Ansicht wechseln wie Player::CyclePOV 0x42e020, Rückblick wie Ereignis 0x76 (0x431ad8).
+// Eingaben: Fahrzeugzustand (ChaseTarget) und Spielzeit dt. Ausgaben: Ansicht (eye, look_target, view),
+// Sichtfeld (fov16, fov_y, projection) und der Zeitfaktor der Zeitlupe (time_scale).
+//
+// Ein Sichtfeld abhängig vom Tempo gibt es im Original nicht: Ziel des Sichtfelds ist allein die Tabelle
+// 0x6fbdf4 je Ansicht (0x48bbed), das Sichtfeld gleitet beim Ansichtswechsel über 0.75 s (fov_time).
 #include <array>
+#include <cstdint>
 
 #include "core/math.h"
 #include "physics/car_info.h"
+#include "scene/camera_cubic_mover.h"
+#include "scene/camera_jump.h"
+#include "scene/camera_shake.h"
+#include "scene/camera_target.h"
+#include "scene/camera_view.h"
 
 namespace nfsu {
 
 class GroundSource;
-class Vehicle;
-
-// Was die Kamera vom Auto braucht. Entkoppelt von Vehicle, damit auch KI-Autos oder Wiederholungen gehen.
-struct ChaseTarget {
-    Vec3 position;
-    Vec3 forward{1, 0, 0};
-    Vec3 left{0, 1, 0};
-    Vec3 up{0, 0, 1};
-    Vec3 velocity;
-};
-
-ChaseTarget chase_target_of(const Vehicle& vehicle);
+class TrackCollision;
 
 class ChaseCamera {
 public:
     explicit ChaseCamera(const CarInfo& car);
 
-    // POV-Code 0 fern, 1 nah, 2 Haube, 3 Stoßstange, 4 hoch (camera.md Abschnitt 4, Namen vermutet).
+    // Ansicht direkt setzen (Codes siehe CameraPov). Ungültige Codes werden 0.
     void set_pov(int pov);
-    int pov() const { return pov_; }
-    void cycle_pov();  // 0 -> 1 -> 4 -> 2 -> 3 -> 0 (Reihenfolge vermutet; Original: Optionen 0x758938)
+    int pov() const { return mover_.pov(); }
+    // Player::CyclePOV 0x42e020: vier Plätze aus den Optionen (0x758928 im Abbild: 0, 1, 2, 4), der vierte nur,
+    // wenn [0x78a345] oder [0x7361a4] gesetzt ist (set_fourth_pov_slot); Code 3 wird zu 0.
+    void cycle_pov();
+    void set_fourth_pov_slot(bool on) { fourth_slot_ = on; }
+    void set_pov_slots(const std::array<int, 4>& slots) { slots_ = slots; }
 
-    // Optional: Boden, damit das Auge nicht darunter rutscht.
-    void set_ground(const GroundSource* ground) { ground_ = ground; }
+    // Boden und Wände: Ist ground eine TrackCollision, prüft die Kamera auch Wände und Oberflächen.
+    void set_ground(const GroundSource* ground);
 
-    // Kameraschnitt: Glättung neu, Neigung baut sich über 2 s ab (mover[0x13] = Uhr, camera_chase.md).
+    // Rückblick, solange gehalten (mover+0x45).
+    void set_look_back(bool on) { mover_.set_look_back(on); }
+    // Sprungkamera: Stufe 0..255 ([0x78a3fa], 0x80 Standard, 0 aus).
+    void set_jump_camera_level(int level) { jump_.set_level(level); }
+    // Stoß gegen ein anderes Auto (Impuls). Startet ab 35 die Crashkamera, ab 30 gilt das Auto als verunfallt.
+    void notify_vehicle_impact(float impulse);
+
+    // Kameraschnitt (Zurücksetzen, Rennstart): Die Verfolgerkamera wird neu angelegt und springt ans Ziel,
+    // laufende Sonderkameras enden.
     void cut();
 
     void update(const ChaseTarget& target, float dt);
 
-    Vec3 eye() const { return eye_; }
-    Vec3 look_target() const { return target_; }
-    Mat4 view() const;
-    // Vertikales Sichtfeld in rad. Die Tabelle 0x6fbdf4 gilt waagrecht bei 4:3 (camera_speed.md); wie das
-    // PC-Spiel (Hor+) bleibt das vertikale Feld bei breiteren Bildern gleich.
-    float fov_y() const;
+    Vec3 eye() const { return view_.eye; }
+    // Blickpunkt. Enthält den Kamerastoß (der Punkt liegt dann auf der gedrehten Blickachse), damit ein
+    // Look-at aus eye() und look_target() dasselbe Bild zeigt wie view() bis auf die Rollachse.
+    Vec3 look_target() const { return look_target_; }
+    Vec3 up() const { return view_.up; }
+    Mat4 view() const { return view_.view; }
+    uint16_t fov16() const { return view_.fov; }
+    // Vertikales Sichtfeld (rad) bei 4:3 nach BuildProjection 0x40dd00.
+    float fov_y() const { return vertical_fov(view_.fov, 4.0f, 3.0f); }
+    // Projektion wie das Spiel für ein Bild der Größe width x height (waagrechtes Feld fest).
+    Mat4 projection(float width, float height) const;
+    float near_plane() const { return view_.near_plane; }
+    float far_plane() const { return view_.far_plane; }
+
+    // Zeitlupe der Sonderkameras: Faktor für die Spielzeit (1 normal, 0.4 im Sprung).
+    float time_scale() const { return jump_.time_scale(); }
+    int special_mode() const { return jump_.mode(); }
+    const CameraView& camera_view() const { return view_; }
+    const CubicCameraMover& mover() const { return mover_; }
+    const ImpactShake& shake() const { return shake_; }
+    const JumpCamera& jump() const { return jump_; }
 
 private:
-    CameraRow row_for(int pov) const;
-
-    std::array<CameraRow, 5> rows_{};
-    int pov_ = 0;
+    CubicCameraMover mover_;
+    ImpactShake shake_;
+    JumpCamera jump_;
     const GroundSource* ground_ = nullptr;
-    bool fresh_ = true;
-    float since_cut_ = 0;
-    Vec3 look_dir_{1, 0, 0};
-    Vec3 eye_, target_;
+    const TrackCollision* collision_ = nullptr;
+
+    std::array<int, 4> slots_ = {0, 1, 2, 4};  // 0x758928
+    int slot_ = 0;                              // 0x758938
+    bool fourth_slot_ = false;
+
+    ChaseTarget last_;
+    bool have_last_ = false;
+    Vec3 last_velocity_;
+    bool have_velocity_ = false;
+    bool pending_cut_ = true;
+
+    CameraView view_;
+    Vec3 look_target_;
+    Vec3 prev_eye_, prev_target_;
+    bool have_prev_ = false;
+    Vec3 eye_velocity_, target_velocity_;
 };
 
 }  // namespace nfsu
