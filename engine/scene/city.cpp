@@ -10,6 +10,7 @@
 #include "assets/solid.h"
 #include "assets/texture_material.h"
 #include "assets/texture_pack.h"
+#include "assets/track_data.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "gfx/texture_cache.h"
@@ -75,7 +76,7 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
     const ChunkFile globalb = load_first(path_join(data_dir, "Global"), {"GLOBALB.BUN", "GlobalB.lzc"});
     std::string region;
     for (const TrackInfo& t : load_track_infos(globalb))
-        if (t.track_id == track_id) region = t.region;
+        if (t.id == track_id) region = t.region;
     if (region.empty()) throw std::runtime_error("Strecke " + id + " steht nicht in GLOBALB (0x34201)");
 
     stream_ = load_track_stream(ChunkFile::load(path_join(tracks, "TRACKB" + id + ".lzc")), track_id);

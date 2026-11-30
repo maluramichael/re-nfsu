@@ -51,14 +51,6 @@ struct TrackStream {
 // Liest 0x34107 und 0x80034150 aus einer TRACKB-Datei. track_id wählt die 0x34154-Zeile.
 TrackStream load_track_stream(const ChunkFile& trackb, int track_id);
 
-// Streckenbeschreibung (0x34201 in GLOBALB.BUN, 0xfc Byte je Strecke, 31 Strecken).
-struct TrackInfo {
-    std::string name;      // +0x00 char[0x20], z. B. "CT1 - Market St."
-    std::string region;    // +0x40 char[8], z. B. "L1RA": Dateien TRACKS\STREAM<region>.BUN (Format 0x6c9b88)
-    int16_t track_id = 0;  // +0x6c
-    uint32_t sky_hash = 0; // +0x74, Name-Hash der TrackSkyInfo-Zeile 0x34202 (Annahme: gleicher Wert wie dort +4, PARKLAND)
-};
-
-std::vector<TrackInfo> load_track_infos(const ChunkFile& globalb);
+// Die Streckenliste (0x34201: Region, Strecken-id) liest assets/track_data.h (load_track_infos).
 
 }  // namespace nfsu
