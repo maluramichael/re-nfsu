@@ -35,6 +35,15 @@ RaceEffects::RaceEffects(IDirect3DDevice9* device, const std::string& data_dir, 
     car_fx_ = std::make_unique<CarEffects>(defs_, system_);
     renderer_ = std::make_unique<EffectsRenderer>(device, data_dir);
     car_dir_ = path_join(data_dir, "Cars");
+    data_dir_ = data_dir;
+}
+
+void RaceEffects::set_track(int track_id) {
+    lamps_.clear();
+    const std::string path = path_join(path_join(data_dir_, "Tracks"), "TRACKB" + std::to_string(track_id) + ".lzc");
+    if (!file_exists(path)) return;
+    lamps_ = load_lamp_flares(ChunkFile::load(path));
+    log_line("Effekte: Strecke %d mit %u Lampen (0x135102)", track_id, unsigned(lamps_.size()));
 }
 
 RaceEffects::~RaceEffects() = default;
@@ -106,8 +115,13 @@ CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) c
 }
 
 void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye, const Mat4& view) {
+    // Reset des Geräts (Größenänderung, verlorenes Gerät) scheitert, solange die D3DPOOL_DEFAULT-Ziele leben.
+    // update läuft auch in Bildern, in denen begin_frame ausfällt: hier freigeben, begin_scene legt sie neu an.
+    if (device_->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) post_.release();
+
     cars_ = cars;
-    frame_ = blur_.update(eye, view, dt);
+    frame_ = blur_.update(eye, view, dt, options_.force_special_camera);
+    log_status(dt);
     if (!options_.particles) return;
     system_.set_viewers({eye});
     // Weltschritt 0x420b40: erst System B bewegen (0x421012), dann je Auto die Effekte (0x4210e3).
@@ -125,6 +139,28 @@ void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye
         }
     }
     if (steps == 8) step_accumulator_ = 0;
+}
+
+void RaceEffects::log_status(float dt) {
+    log_timer_ -= dt;
+    if (log_timer_ > 0) return;
+    log_timer_ = 1.0f;
+    float max_slip = 0, max_level = 0;
+    if (!cars_.empty() && cars_[0].vehicle) {
+        const CarFxInput in = car_input(0, cars_[0], {});
+        for (int i = 0; i < 4; ++i) {
+            const CarFxWheel& w = in.wheels[size_t(i)];
+            const float s = std::sqrt(w.slip_x * w.slip_x + w.slip_y * w.slip_y);
+            if (s > max_slip) max_slip = s;
+            const float l = car_fx_->skid_level(1, i);
+            if (l > max_level) max_level = l;
+        }
+    }
+    log_line("Effekte: Auge %.1f m/s, Unschärfe t %.3f Blendfaktor %u (%s), Partikel %u in %u Gruppen, "
+             "Schlupf Spieler max %.1f m/s, Qualm %.2f, Lichtschein %u Vierecke, Unschärfe-Durchläufe %d",
+             frame_.speed, frame_.strength, unsigned(frame_.blend), frame_.active ? "an" : "aus",
+             unsigned(system_.particle_count()), unsigned(system_.group_count()), max_slip, max_level,
+             unsigned(flare_quads_), post_.blur_passes());
 }
 
 void RaceEffects::contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity, float impulse, float closing_speed,
@@ -172,6 +208,9 @@ void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float 
             build_flare(l, fv, quads);
         }
     }
+    // LampFlares_Draw 0x544f30 für die Spieleransicht (Modus 0). Das Spiel geht nur die Lampen der Sektionen des
+    // Grenzpolygons um die Kamera durch (0x544e90); hier alle der Strecke, die Abstandsgrenze (200 m) blendet aus.
+    for (const FlareLight& lamp : lamps_) build_flare(lamp, fv, quads);
     flare_quads_ = quads.size();
     renderer_->draw_flares(device_, quads, view_proj);
 }

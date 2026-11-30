@@ -278,3 +278,36 @@ NFSU_TEST(effects_lamp_flares) {
               car_light_intensity(1, 1, false) == 1.0f,
           "Stärken 0x56d8d0: Scheinwerfer 1, Rücklicht 0.7, gebremst 1");
 }
+
+NFSU_TEST(effects_street_lamps) {
+    // TRACKB1001.lzc: Chunk 0x135102 mit 425 Laternen, alle Typ 9 (Lage 0x6f40d8), Achse nach unten.
+    const ChunkFile f = ChunkFile::load(path_join(path_join(game_dir, "Tracks"), "TRACKB1001.lzc"));
+    const std::vector<FlareLight> lamps = load_lamp_flares(f);
+    check(lamps.size() == 425, "1001: 425 Laternen, ist " + std::to_string(lamps.size()));
+    bool all9 = !lamps.empty();
+    for (const FlareLight& l : lamps) all9 = all9 && l.type == 9 && l.direction.z < -0.99f;
+    check(all9, "alle Typ 9, Achse nach unten (z < -0.99; drei leicht geneigt)");
+    if (!lamps.empty())
+        check(near_eq(lamps[0].position.x, 1519.589f, 1e-2f) && near_eq(lamps[0].position.z, 71.685f, 1e-2f),
+              "erste Laterne bei (1519.6, -248.8, 71.7)");
+    // Unter der Laterne, 10 m tiefer: f = 1, a = 100, k = 10 / 512 = 0.0195 (in 0.001..0.1), halbe Kante
+    // 100 * 0.0195 * 1.5 = 2.93 m, Farbe (110, 100, 75), Alpha 150.
+    FlareView v;
+    v.eye = {0, 0, 0};
+    v.forward = {0, 0, 1};
+    v.right = {1, 0, 0};
+    v.up = {0, 1, 0};
+    v.focal_pixels = 512;
+    FlareLight l;
+    l.position = {0, 0, 10};
+    l.direction = {0, 0, -1};
+    l.type = 9;
+    std::vector<FlareQuad> q;
+    build_flare(l, v, q);
+    check(q.size() == 1 && q[0].texture == 2, "Typ 9: eine Lage mit HEADLIGHTGLOW");
+    if (!q.empty()) {
+        const float half = (q[0].corners[1].x - q[0].corners[0].x) * 0.5f;
+        check(near_eq(half, 100 * (10.0f / 512) * 1.5f, 1e-3f), "Laterne: halbe Kante 2.93 m");
+        check(q[0].corners[0].color == 0x966e644bu, "Laterne: ARGB 150,110,100,75");
+    }
+}

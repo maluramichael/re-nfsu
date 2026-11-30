@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "assets/chunk.h"
 #include "core/math.h"
 #include "fx/particle_system.h"
 
@@ -88,5 +89,13 @@ struct CarLightMarker {
 // Verkehrsautos (Typ 3): Scheinwerfer 0, Rücklicht 0.85 (0x6b5da4).
 float car_light_intensity(int type, float brake, bool traffic);
 bool is_car_light(uint32_t marker_hash, int* type);
+
+// Straßenlampen einer Strecke: Chunk 0x135102 (LampFlareRecords, 0x50 Byte je Eintrag, Daten ab der 16-Byte-Grenze)
+// im Container 0x80135100 von Tracks/TRACKB<id>.lzc (nicht in STREAML1RA.BUN). Felder wie die Autolichter aus
+// 0x56cc40: +0x8 Namenshash, +0xc an (Byte), +0xd Typ (Strecke 1001: alle 425 Typ 9 = Lage 0x6f40d8), +0xe Flags,
+// +0x10 Position, +0x1c Bodenhöhe-Zwischenspeicher (999.0 = noch nicht gesucht, nur für die Spiegelung, 0x544860),
+// +0x20 Lichtachse (bei Laternen (0, 0, -1)), ab +0x2c Name ("EF_StreetlightAtoE_35"). Nur Einträge mit +0xc != 0
+// (0x5447c0 prüft param_2+0xc). Gezeichnet mit Stärke 1.0 (0x544e90 übergibt 0x3f800000).
+std::vector<FlareLight> load_lamp_flares(const ChunkFile& track_file);
 
 }  // namespace nfsu::fx
