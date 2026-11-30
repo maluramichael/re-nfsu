@@ -1,8 +1,8 @@
 # Modul hud: Rennanzeige
 
-Paket "hud" (Karte #3253, zweite Runde). Die Rennanzeige ist das Original-Paket `HUD_SingleRace.fng` aus `Global/INGAMEB.BUN` mit Originaltexturen und Originalschriften. Darüber liegt die Logik der HUD-Widgets aus Speed.exe 1.4, Funktion für Funktion nach dem Ghidra-Dekompilat (Caliko06-Klon `census/ghidra/decomp_*.c`), mit Disassembly (capstone) dort, wo Ghidra Argumente verlor. Konstanten stammen aus dem Abbild `xp-gamefixes/.local/nfsu/dump/2/image.bin` (Datei-Offset = Adresse - 0x400000). Caliko06s eigene Änderungen (`host/*.c`, Remaster, `RN_MAP`-Varianten aus `docs/re_minimap.md`) sind nicht übernommen.
+Paket "hud" (zweite Runde). Die Rennanzeige ist das Original-Paket `HUD_SingleRace.fng` aus `Global/INGAMEB.BUN` mit Originaltexturen und Originalschriften. Darüber liegt die Logik der HUD-Widgets aus Speed.exe 1.4, Funktion für Funktion nach dem Ghidra-Dekompilat (Caliko06-Klon `census/ghidra/decomp_*.c`), mit Disassembly (capstone) dort, wo Ghidra Argumente verlor. Konstanten stammen aus dem Abbild der eigenen Installation (Datei-Offset = Adresse - 0x400000). Caliko06s eigene Änderungen (`host/*.c`, Remaster, `RN_MAP`-Varianten aus `docs/re_minimap.md`) sind nicht übernommen.
 
-Belegbilder (1024 x 768, `nfsu_test` mit `NFSU_HUD_SHOT`), unter `~/.claude/screenshots/re-nfsu/3253/`:
+Belegbilder (1024 x 768, `nfsu_test` mit `NFSU_HUD_SHOT`), im Bilderordner (nicht im Repo):
 
 | Bild | Inhalt |
 |---|---|
@@ -165,7 +165,7 @@ Hinweise:
 
 ## Prüfung
 
-| Prüfung | Ergebnis (30.11.2026, Build-Rechner) |
+| Prüfung | Ergebnis (30.11.2026, Entwicklungsrechner) |
 |---|---|
 | `pwsh -File tools/build.ps1` | baut unter `/W4 /WX`, `nfsu_test` BESTANDEN |
 | `nfsu_test hud_` | Formeln (Nadel, Turbo, Sinusreihe, Zifferblatt, Gang, Tempo, Schaltlicht), 12 Zeitformate, Countdown, Sprachtexte (KM/H, MPH, st, nd, GO, WRONG WAY, Race Over, ...), Widgetablauf (Maske, Nadel 129.5 Grad, 3 -> GO -> weg, FadeIn -> Blink -> FadeOut, Rennende), Kartenrahmen 1001, Beschneidung |

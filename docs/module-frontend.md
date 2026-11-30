@@ -1,8 +1,8 @@
 # Modul frontend: Hauptmenü aus den FEng-Paketen
 
-Paket "frontend" für Meilenstein 6 (Karte #3253). Das Modul zeigt das Hauptmenü `MU_Main_PC.fng` mit Originalgrafik, Originalschrift und Sprachtexten, spielt die Skripte der Pakete ab (Einblenden, Leuchtbalken, blinkende Pfeile), wählt mit den Pfeiltasten und führt über Quick Race und die Modusauswahl in die Streckenwahl. Bestätigen dort liefert ein `RaceRequest` (Modus, Strecke) nach außen.
+Paket "frontend" für Meilenstein 6. Das Modul zeigt das Hauptmenü `MU_Main_PC.fng` mit Originalgrafik, Originalschrift und Sprachtexten, spielt die Skripte der Pakete ab (Einblenden, Leuchtbalken, blinkende Pfeile), wählt mit den Pfeiltasten und führt über Quick Race und die Modusauswahl in die Streckenwahl. Bestätigen dort liefert ein `RaceRequest` (Modus, Strecke) nach außen.
 
-Belegbilder (1024 x 768, aus `nfsu_test` mit `NFSU_FRONTEND_SHOT`), unter `~/.claude/screenshots/re-nfsu/3253/`:
+Belegbilder (1024 x 768, aus `nfsu_test` mit `NFSU_FRONTEND_SHOT`), im Bilderordner (nicht im Repo):
 
 | Bild | Inhalt |
 |---|---|
@@ -53,7 +53,7 @@ public:
 
 ## Belegte Formatfakten
 
-Quellen: Caliko06-Klon `../_extern/nfsu-browser` (Commit 78f6fc3), Dekompilat `census/ghidra/decomp_0x4a6800_0x54c000.c` (Adressen = Speed.exe 1.4), Spieldaten. Konstanten aus Speed.exe gelesen im Abbild `xp-gamefixes/.local/nfsu/dump/1/image.bin` (Datei-Offset = Adresse - 0x400000).
+Quellen: Caliko06-Klon (Commit 78f6fc3), Dekompilat `census/ghidra/decomp_0x4a6800_0x54c000.c` (Adressen = Speed.exe 1.4), Spieldaten. Konstanten aus Speed.exe gelesen im Abbild der eigenen Installation (Datei-Offset = Adresse - 0x400000).
 
 ### Pakete (Chunks 0x30203 und 0x30210)
 

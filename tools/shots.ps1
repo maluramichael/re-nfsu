@@ -1,6 +1,6 @@
 # Startet nfsu.exe in jedem Modus mit -shot und legt PNG-Bilder und Logs nach .local/shots.
 #   pwsh -File tools/shots.ps1 [-Only race,menu] [-Copy <ordner>]
-# Läuft auf Build-Rechner (Windows 11) ohne Bildschirmfoto: -shot speichert den D3D9-Bildpuffer.
+# Läuft auf dem Entwicklungsrechner ohne Bildschirmfoto: -shot speichert den D3D9-Bildpuffer.
 param([string[]]$Only = @(), [string]$Copy = "", [string]$Game = "")
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing

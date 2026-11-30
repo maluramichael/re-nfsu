@@ -7,7 +7,7 @@
 #include "physics/dynamics_tables.h"
 
 // Nachbau des PhysicsMover von Speed.exe 1.4. Jede Funktion nennt ihre Originaladresse(n). Konstanten stehen
-// mit Fundort im Abbild (dump/2/image.bin) daneben. Was der Code des Originals nicht hergibt, ist als
+// mit Fundort im Speicherabbild daneben. Was der Code des Originals nicht hergibt, ist als
 // "vermutet" markiert und in docs/module-dynamics.md aufgelistet.
 
 namespace nfsu {

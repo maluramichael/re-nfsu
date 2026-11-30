@@ -1,5 +1,5 @@
 # Baut nfsu.exe und nfsu_test.exe (Release, Win32, v141_xp) nach .local/bin und lässt den Test laufen.
-#   pwsh -File tools/build.ps1 [-NoTest]
+#   pwsh -File tools/build.ps1 [-NoTest] [-Game <spielverzeichnis>]
 # Braucht Visual Studio 2022 mit "MSVC v141 x86/x64 (14.16)" und "C++ Windows XP Support for VS 2017 (v141)".
 param([switch]$NoTest, [string]$Game = "")
 $ErrorActionPreference = "Stop"
@@ -7,7 +7,10 @@ $repo = Split-Path -Parent $PSScriptRoot
 # Spieldaten: eigene .local/game, sonst die des Hauptarbeitsbaums (Worktrees haben keine Kopie).
 if (-not $Game) {
 	$Game = Join-Path $repo ".local/game"
-	if (-not (Test-Path $Game)) { $Game = "../re/re-nfsu/.local/game" }
+	if (-not (Test-Path $Game)) {
+		. (Join-Path $PSScriptRoot "machine.ps1")
+		$Game = Join-Path (Get-MainWorktree $repo) ".local/game"
+	}
 }
 $build = Join-Path $repo ".local/build"
 $bin = Join-Path $repo ".local/bin"

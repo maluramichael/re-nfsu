@@ -12,7 +12,7 @@
 //      Auge = Zeile (Abstand, seitlich, Höhe) + Beschleunigung * v1 (geklemmt v2..v3), Blickpunkt = über dem
 //      Auto in Höhe Abstand * tan(Neigung) + Höhe + Beschleunigung * v4 (geklemmt v5..v6), alles im Rahmen.
 //   4. Auge und Blickpunkt in die Welt, Rückblick spiegelt x und y, Wandprüfung, Look-at.
-// Belegt im Dekompilat und im Maschinencode (capstone auf dump/2), Abweichungen stehen an der Stelle.
+// Belegt im Dekompilat und im Maschinencode (capstone auf dem Speicherabbild), Abweichungen stehen an der Stelle.
 #include <array>
 #include <optional>
 

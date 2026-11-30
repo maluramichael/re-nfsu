@@ -44,7 +44,7 @@ coll.sphere_contacts(center, radius, polygon_kind::Solid, cs);  // alle eindring
 
 ## Formatfakten
 
-Quellen: Caliko06 `docs/re/track.md` (Abschnitte "Structures" und "Flow" Punkt 5), `docs/re/assets.md` (Tabelle "Chunk ids"), Dekompilat `census/ghidra/decomp_0x401000_0x4a6800.c`. Konstanten aus dem Speicherabbild `image.bin` (Datei-Offset = Adresse - 0x400000).
+Quellen: Caliko06 `docs/re/track.md` (Abschnitte "Structures" und "Flow" Punkt 5), `docs/re/assets.md` (Tabelle "Chunk ids"), Dekompilat `census/ghidra/decomp_0x401000_0x4a6800.c`. Konstanten aus dem Speicherabbild (Datei-Offset = Adresse - 0x400000).
 
 ### Belegt durch Speed.exe (Dekompilat, Konstanten)
 

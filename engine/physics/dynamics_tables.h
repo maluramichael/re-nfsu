@@ -1,6 +1,6 @@
 #pragma once
 // Tabellen und Nachschlagefunktionen der Fahrphysik, Werte aus dem Abbild von Speed.exe 1.4
-// (dump/2/image.bin, Datei-Offset = Adresse - 0x400000). Jede Tabelle mit Kopf- und Datenadresse.
+// (Speicherabbild der eigenen Installation, Datei-Offset = Adresse - 0x400000). Jede Tabelle mit Kopf- und Datenadresse.
 #include <cmath>
 
 namespace nfsu::dyn {

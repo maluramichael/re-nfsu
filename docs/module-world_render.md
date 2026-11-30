@@ -1,15 +1,15 @@
 # Modul world_render: Stadt zeichnen
 
-Karte #3253, Paket "world_render". Ziel: die Stadt so zeichnen, wie das Spiel es tut. Runde 1: Straße sichtbar, Texturen vollständig, Sektionen nach Kameraposition, Detailstufen, Himmel, Culling. Runde 2 (der Autor: "Grafik super schlecht, keine Effekte"): die Weltdarstellung exakt nach `world.efx`, `worldreflect.efx`, `worldheadlight*.efx`, `worldbone.efx`, mit nasser Straße, Scheinwerfer, Lampen-Flares, UV-Verschiebung und Texturanimation.
+Paket "world_render". Ziel: die Stadt so zeichnen, wie das Spiel es tut. Runde 1: Straße sichtbar, Texturen vollständig, Sektionen nach Kameraposition, Detailstufen, Himmel, Culling. Runde 2 (Befund: Grafik schwach, keine Effekte): die Weltdarstellung exakt nach `world.efx`, `worldreflect.efx`, `worldheadlight*.efx`, `worldbone.efx`, mit nasser Straße, Scheinwerfer, Lampen-Flares, UV-Verschiebung und Texturanimation.
 
-Marken wie bei Caliko06: **V** = im Code, in der Disassembly des Abbilds (`.local/nfsu/dump/2/image.bin`) oder in den Daten nachgelesen (Adresse oder Datei genannt), **I** = gefolgert/vermutet, **U** = offen.
+Marken wie bei Caliko06: **V** = im Code, in der Disassembly des Abbilds (der eigenen Installation) oder in den Daten nachgelesen (Adresse oder Datei genannt), **I** = gefolgert/vermutet, **U** = offen.
 
 Vorsicht beim Nachlesen: das Abbild ist ein anderer Build als Caliko06s Dekompilat. Code-Adressen stimmen, aber Teile von `.data`/`.bss` liegen im Abbild 0x8 bis 0x10 Byte tiefer (Dekompilat `0x7405e0`, Abbild `0x7405d0`; `0x73ad34` gegen `0x73ad24`; Gerät `0x73636c` gegen `0x736364`). `.rdata`-Konstanten (z. B. `0x6b7c9c`, `0x7010ac`) stimmen. Im Zweifel gilt die Disassembly des Abbilds.
 
 ## Runde 2: was jetzt wie im Original ist
 
 Bildbelege (alle bei Nacht, Spielerauto RX7 auf dem Routenknoten, Kamera dahinter, erzeugt mit `world_night_shots`):
-`~/.claude/screenshots/re-nfsu/3253/runde2-world_render-1001-knoten00.png`, `-knoten40.png`, `-knoten80.png` (Strecke 1001, drei Stellen), `-1201-knoten05.png` (L1RB, Spiegelung von Auto und Hochhäusern auf der nassen Straße), `-1301-knoten30.png` (L1RC Hafen), `-1001-knoten00-spiegelziel-320x240.png` (Inhalt des Spiegelziels), `-1001-knoten80-stufe0-vergleich.png` (gleiche Stelle mit Stufe 0: ohne Spiegelung, Scheinwerfer, Flares), `-nfsu-race-1001.png` (`nfsu.exe -mode race`, App unverändert: Spiegelung und Flares, noch ohne Scheinwerfer, siehe Integrationsnotiz).
+`runde2-world_render-1001-knoten00.png`, `-knoten40.png`, `-knoten80.png` (Strecke 1001, drei Stellen), `-1201-knoten05.png` (L1RB, Spiegelung von Auto und Hochhäusern auf der nassen Straße), `-1301-knoten30.png` (L1RC Hafen), `-1001-knoten00-spiegelziel-320x240.png` (Inhalt des Spiegelziels), `-1001-knoten80-stufe0-vergleich.png` (gleiche Stelle mit Stufe 0: ohne Spiegelung, Scheinwerfer, Flares), `-nfsu-race-1001.png` (`nfsu.exe -mode race`, App unverändert: Spiegelung und Flares, noch ohne Scheinwerfer, siehe Integrationsnotiz).
 
 ### R1. Shader statt fester Pipeline (V)
 
@@ -72,7 +72,7 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - Undurchsichtig vor gemischt (Runde 1): das Spiel zeichnet nach Effekt sortiert in Warteschlangenreihenfolge. Bleibt so, weil gemischte Flächen keine Tiefe schreiben.
 - Flag 0x200 über die Scheinwerferpyramide statt über eine eigene Liste von Ansicht 8 (R4).
 - Während das Spiegelziel gezeichnet wird, liest ein spiegelnder Effekt darin statt des Ziels eine leere Textur (schwarz, also wie `world`). Im Spiel wäre das Ziel zugleich Quelle; vorkommen kann es nur bei 0x240/0x260-Platzierungen mit Straßenmesh.
-- Das Spiegelziel liegt in D3DPOOL_DEFAULT. Damit `Device::resize` (Reset) nicht scheitert, gibt `City::draw` es am Ende jedes Bilds frei, solange der Aufrufer nicht `keep_device_resources(true)` setzt (Integrationsnotiz). Gemessen mit `NFSU_SHOT_BENCH=1` (200 Bilder, Build-Rechner, VSync an): 1001 Knoten 0 24,46 ms behalten gegen 24,53 ms neu, Knoten 40 19,53 gegen 20,63, Knoten 80 19,41 gegen 19,21, 1201/5 23,08 gegen 24,21, 1301/30 19,35 gegen 19,53. Der Unterschied liegt unter 1,2 ms. Stufe 0 (ohne Spiegelung, Scheinwerfer, Flares) braucht an 1001/0 und /40 20,36 und 17,66 ms: die Effekte kosten 2 bis 4 ms, der Rest ist Sektionswahl und Zeichenaufrufe wie in Runde 1.
+- Das Spiegelziel liegt in D3DPOOL_DEFAULT. Damit `Device::resize` (Reset) nicht scheitert, gibt `City::draw` es am Ende jedes Bilds frei, solange der Aufrufer nicht `keep_device_resources(true)` setzt (Integrationsnotiz). Gemessen mit `NFSU_SHOT_BENCH=1` (200 Bilder, Entwicklungsrechner, VSync an): 1001 Knoten 0 24,46 ms behalten gegen 24,53 ms neu, Knoten 40 19,53 gegen 20,63, Knoten 80 19,41 gegen 19,21, 1201/5 23,08 gegen 24,21, 1301/30 19,35 gegen 19,53. Der Unterschied liegt unter 1,2 ms. Stufe 0 (ohne Spiegelung, Scheinwerfer, Flares) braucht an 1001/0 und /40 20,36 und 17,66 ms: die Effekte kosten 2 bis 4 ms, der Rest ist Sektionswahl und Zeichenaufrufe wie in Runde 1.
 - `worldbone`: Knochen in Ruhehaltung (Einheitsmatrizen), Licht als gleichmäßiges Grau 0.5 (Annahme, I). Wer HarmonicCoeff, DiffuseMin und DiffuseRange für die Welt setzt, ist nicht nachgelesen (U).
 
 ## Was das Modul kann (Stand Runde 1, weiter gültig)
@@ -84,7 +84,7 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - Zeichnet die Himmelskuppel SKYDOME vor allem anderen.
 - Liefert eine Blickmatrix für die rechtshändige Z-oben-Welt (`world_view_matrix`).
 
-Bilder Runde 1: `~/.claude/screenshots/re-nfsu/3253/world_render-vorher-1001-start.png`, `world_render-1001-knoten00-start.png`, `-knoten33.png`, `-knoten66.png`, `world_render-1201-knoten03-L1RB.png`.
+Bilder Runde 1: `world_render-vorher-1001-start.png`, `world_render-1001-knoten00-start.png`, `-knoten33.png`, `-knoten66.png`, `world_render-1201-knoten03-L1RB.png`.
 
 ## Dateien und API
 

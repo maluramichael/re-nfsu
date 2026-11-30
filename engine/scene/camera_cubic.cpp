@@ -5,7 +5,7 @@ namespace {
 
 // tTable<CubicPovData>: je Ansicht 2 Einträge zu 32 floats (8 Vierergruppen v0..v7). Adressen aus der
 // Zeigertabelle 0x705c70 (Schrittweite 20: Anzahl 2, Minimum 0, Maximum 1, Skala 1, Zeiger).
-// Werte aus dump/2 (gleich in dump/1).
+// Werte aus dem Speicherabbild (in zwei Abbildern gleich).
 using PovRow = std::array<std::array<float, 4>, 8>;
 struct PovTable {
     PovRow entry[2];

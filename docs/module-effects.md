@@ -1,6 +1,6 @@
 # Modul effects: Unschärfe, Partikel, Lichtschein
 
-Karte #3253, Paket "effects", zweite Runde ("exakt wie das Original"). Code unter `engine/fx/`, Shader `shaders/filter.*` und `shaders/particle.*`, Tests in `tests/test_effects.cpp`. Quelle für jede Rechnung: Ghidra-Dekompilat von Speed.exe im Klon von Caliko06 (`census/ghidra/decomp_*.c`), nachgeprüft am Disassemblat des Speicherabbilds `dump/2/image.bin` (capstone); Konstanten aus `.data` im Abbild gelesen. Kein Code aus dem Dekompilat übernommen, nur Ablauf, Formeln und Werte.
+Paket "effects", zweite Runde ("exakt wie das Original"). Code unter `engine/fx/`, Shader `shaders/filter.*` und `shaders/particle.*`, Tests in `tests/test_effects.cpp`. Quelle für jede Rechnung: Ghidra-Dekompilat von Speed.exe im Klon von Caliko06 (`census/ghidra/decomp_*.c`), nachgeprüft am Disassemblat des Speicherabbilds der eigenen Installation (capstone); Konstanten aus `.data` im Abbild gelesen. Kein Code aus dem Dekompilat übernommen, nur Ablauf, Formeln und Werte.
 
 Hinweis zu Adressen: Codeadressen stimmen zwischen Abbild und Dekompilat überein. Globale Variablen in `.bss` liegen im Abbild teils 8 oder 0x10 Byte tiefer als bei Caliko06 (z. B. Sonderkamera-Rampe `[0x736414]` im Abbild, `[0x73641c]` im Dekompilat). Hier stehen die Namen aus dem Dekompilat.
 
@@ -82,7 +82,7 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 
 ## Offen
 
-- Nicht auf XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf Build-Rechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
+- Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
 - LIGHTSTREAKS ([0x700e9c], Stufe 3, Pfad 0x409b70, eigenes Ziel [0x71aba4]): nicht nachgebaut.
 - Rückspiegel (Nebenansicht 0x740580 mit RVM/RVM_MASK) gehört nicht zu diesem Paket, fehlt ganz.
 - Weltemitter (Instanzen 0x35020, Ein/Aus-Takt 0x402bd0/0x403a60, System A [0x78e980] mit 1/60 s aus 0x40a580), Smokeables und Requisiten-Emitter.
@@ -152,10 +152,10 @@ Weitere Haken, die außerhalb dieses Pakets fehlen:
 - Nitro: `physics/vehicle` hat keins; `EffectsCar::nitro` wartet darauf.
 - Bremse der KI-Autos für den Rücklicht-Schein.
 
-## Prüfung (30.11.2026, Build-Rechner)
+## Prüfung (30.11.2026, Entwicklungsrechner)
 
 - `pwsh -File tools/build.ps1`: gebaut unter /W4 /WX, `nfsu_test` BESTANDEN. Fälle `effects_*`: Shader-Versionen, Unschärfeformel (60 m/s: t 0.35, Verschiebung 0.002625, Blendfaktor 133; 200 m/s: 0.65 / 248; Sonderkamera nach 5 Bildern), Filtervierecke, 90 Definitionen mit Schlüsseln und Kurven, Ausstoß (Stärke 1 bei Rate 1 = zwei Partikel, Gruppenwechsel je Träger, Zeitbetrieb 10/s), Leben und Steigen des Qualms, Qualmstärke nach 1 s (0.714 * 0.5), Scheingröße (1.44 m bei 10 m, Laterne 2.93 m), 425 Laternen in TRACKB1001.
-- Rennen 1001 mit `-autodrive` und vorübergehend eingebauter Integration, Bilder unter `%USERPROFILE%/.claude/screenshots/re-nfsu/3253/`:
+- Rennen 1001 mit `-autodrive` und vorübergehend eingebauter Integration, Bilder im Bilderordner (nicht im Repo):
   - `runde2-effects-reifenqualm.png`, `-reifenqualm-wand.png`: Qualm der durchdrehenden Räder (Spieler-Schlupf bis 48 m/s, Stärke bis 0.88).
   - `runde2-effects-unschaerfe-133kmh.png` (Auge rund 37 m/s, t 0.12, Blendfaktor 45: schwach, wie im Original bei diesem Tempo) und `-ohne-unschaerfe.png` (ungefähr gleiche Stelle, eigener Lauf mit MOTIONBLUR aus; die Läufe sind nicht bildgenau gleich).
   - `runde2-effects-unschaerfe-pruefschalter-t065.png`: Prüfschalter Sonderkamera (n = 1, t = 0.65), im Rennen nicht Original, zeigt die ganze Durchgangskette (strahlenförmig, Autos scharf).

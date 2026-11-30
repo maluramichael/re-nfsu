@@ -1,8 +1,8 @@
 #pragma once
 // Geschwindigkeitsunschärfe wie SpeedBlurPass 0x40cd40 (Speed.exe), ohne D3D: hier steht nur die Rechnung, die
 // Durchgänge selbst macht fx/post_process. Quelle: Ghidra-Dekompilat und Disassemblat von 0x40cd40 (Caliko06
-// census/ghidra/decomp_0x401000_0x4a6800.c, docs/re/blur.md); alle Konstanten aus .data, gelesen im Speicherabbild
-// (dump/2/image.bin), jede wird nur von 0x40cd40 gelesen (blur.md, Gegenprobe per Ghidra-Querverweis).
+// census/ghidra/decomp_0x401000_0x4a6800.c, docs/re/blur.md); alle Konstanten aus .data, gelesen im Speicherabbild,
+// jede wird nur von 0x40cd40 gelesen (blur.md, Gegenprobe per Ghidra-Querverweis).
 //
 // Ablauf je Bild (0x40cd40):
 //   1. n (Sonderkamera-Rampe, [0x73641c]) läuft auf die Marke "Sonderkamera aktiv" ([0x73654c]) zu:

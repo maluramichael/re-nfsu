@@ -1,16 +1,16 @@
 # XP-Build: eigene Engine für NFSU
 
-Karte #3253. Auftrag von der Autor (30.11.2026): eine eigene Engine in C++ nur für Windows XP, aufgebaut auf dem Wissen aus dem Browser-Port von Caliko06. Der frühere Weg (SafeDisc-Analyse, Hook-DLL, Ghidra-Projekt) ist aufgegeben und aus dem Repo entfernt (Commit "Neuanfang"), er steht nur noch in der Git-History.
+Auftrag (30.11.2026): eine eigene Engine in C++ nur für Windows XP, aufgebaut auf dem Wissen aus dem Browser-Port von Caliko06. Ein früherer Ansatz, der direkt an der Original-Exe ansetzte, ist aufgegeben und nicht Teil dieses Repos.
 
 ## Ziel
 
-Ein eigenständiges Spiel: `nfsu.exe` startet auf XP-Testrechner (XP SP3) aus dem Spielverzeichnis, lädt die Original-Spieldaten und zeigt mindestens das Hauptmenü und ein fahrbares Rennen. Kein Code aus `Speed.exe` läuft, keine Hooks, keine Original-DLLs. Am Ende reicht es, `nfsu.exe` ins Spielverzeichnis zu legen (oder `Speed.exe` damit zu ersetzen) oder sie über einen Launcher mit `-data <spielverzeichnis>` zu starten.
+Ein eigenständiges Spiel: `nfsu.exe` startet auf dem XP-Testrechner (XP SP3) aus dem Spielverzeichnis, lädt die Original-Spieldaten und zeigt mindestens das Hauptmenü und ein fahrbares Rennen. Kein Code aus `Speed.exe` läuft, keine Hooks, keine Original-DLLs. Am Ende reicht es, `nfsu.exe` ins Spielverzeichnis zu legen (oder `Speed.exe` damit zu ersetzen) oder sie über einen Launcher mit `-data <spielverzeichnis>` zu starten.
 
-Anspruch an den Code (der Autor): gut wartbar, sauber, modern. Klare Module mit festen Grenzen, RAII für alle Ressourcen, Fehler als Ausnahmen mit lesbarer Meldung, jede Formatannahme mit Herkunft im Kommentar.
+Anspruch an den Code: gut wartbar, sauber, modern. Klare Module mit festen Grenzen, RAII für alle Ressourcen, Fehler als Ausnahmen mit lesbarer Meldung, jede Formatannahme mit Herkunft im Kommentar.
 
 ## Grundlage
 
-Caliko06 hat `Speed.exe` statisch nach C übersetzt und dabei die Formate und Abläufe dokumentiert. Davon übernehmen wir nur das Wissen, nicht den übersetzten Code (der ist Maschinencode in C-Form und würde wieder die Exe brauchen). Klon: `../_extern/nfsu-browser`, Commit `78f6fc3`.
+Caliko06 hat `Speed.exe` statisch nach C übersetzt und dabei die Formate und Abläufe dokumentiert. Davon übernehmen wir nur das Wissen, nicht den übersetzten Code (der ist Maschinencode in C-Form und würde wieder die Exe brauchen). Gelesen im Klon von [Caliko06/need-for-speed-underground-browser](https://github.com/Caliko06/need-for-speed-underground-browser), Commit `78f6fc3`.
 
 | Bereich | Quelle bei Caliko06 |
 |---|---|
@@ -61,7 +61,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `validate/` | `nfsu_validate.exe`: Offscreen-Rendering aller Autos und Strecken, Szenarien, Bericht | `module-validation.md` |
 | `shaders/` | HLSL-Nachbauten der Original-Effekte (car, world*, filter, particle, flat), beim Bauen mit fxc zu vs/ps_2_0 | |
 | `tests/` | `nfsu_test.exe`: alle Leser und Module gegen die echten Dateien | |
-| `tools/` | `build.ps1`, `validate.ps1`, `shots.ps1` (jeder Modus mit `-shot`, PNG), `fetch-game.ps1`, `run-XP-Testrechner.ps1` | |
+| `tools/` | `build.ps1`, `validate.ps1`, `shots.ps1` (jeder Modus mit `-shot`, PNG), `fetch-game.ps1`, `run-xp.ps1` | |
 
 ## nfsu.exe
 
@@ -83,31 +83,31 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 ## Meilensteine
 
-Jeder Meilenstein endet mit einem Lauf auf XP-Testrechner und einem Screenshot unter `~/.claude/screenshots/re-nfsu/3253/`.
+Jeder Meilenstein endet mit einem Lauf auf dem XP-Testrechner und einem Screenshot. Die in den Dokus genannten Bilder liegen im eigenen Bilderordner, nicht im Repo (sie zeigen Spielgrafik).
 
 | Nr | Inhalt | Fertig, wenn |
 |---|---|---|
-| 1 | Fenster, D3D9-Gerät, Chunk-Leser, JDLZ, TPK, ein Auto-Modell mit Texturen, Kamera dreht um das Auto | RX7 steht texturiert im Fenster auf XP-Testrechner |
+| 1 | Fenster, D3D9-Gerät, Chunk-Leser, JDLZ, TPK, ein Auto-Modell mit Texturen, Kamera dreht um das Auto | RX7 steht texturiert im Fenster auf dem XP-Testrechner |
 | 2 | Strecke: Sektionen aus `STREAML1RA.BUN` (0x80034100) mit Platzierungen und Solids, freie Kamera | ein Stück Olympic Square ist zu sehen |
 | 3 | Kollision (0x34130..34), Auto fährt mit einfacher Physik auf dem Boden, Verfolgerkamera | Auto lässt sich mit der Tastatur über die Strecke fahren |
 | 4 | Physik nach `physics.md`, Route und Runden (0x34148/49), Zeitmessung | eine Runde wird gezählt |
 | 5 | Ton (Motor), DirectInput, Gegner auf der Ideallinie | Rennen gegen KI bis zum Ziel |
 | 6 | Hauptmenü aus den FEng-Paketen (0x30203/0x30210), Streckenwahl, Rennen starten | vom Menü ins Rennen und zurück |
 
-## Stand Runde 1 (30.11.2026, Integration der acht Pakete auf Build-Rechner)
+## Stand Runde 1 (30.11.2026, Integration der acht Pakete auf dem Entwicklungsrechner)
 
-Alle Läufe dieses Stands auf Build-Rechner (Windows 11, RTX 3090). Auf XP-Testrechner (XP) ist der Stand nach der Integration noch nicht gelaufen; die XP-Tauglichkeit ist nur über die Importe und den PE-Kopf geprüft.
+Alle Läufe dieses Stands auf dem Entwicklungsrechner (Windows 11, RTX 3090). Auf dem XP-Testrechner (XP) ist der Stand nach der Integration noch nicht gelaufen; die XP-Tauglichkeit ist nur über die Importe und den PE-Kopf geprüft.
 
 | Nr | Stand |
 |---|---|
-| 1 | erledigt, auf XP-Testrechner gelaufen (Screenshot `nfsu-20261130-153153.png`). Seit car_visual: Serienauto aus der Teile-Datenbank mit Rädern, Lack aus Lackteil und DOORLINE, Fenster und Lichter über die Texturumleitung (`20261130-165722-nfsu-car.png`) |
-| 2 | erledigt auf Build-Rechner: Stadt mit Streckendaten (Sektionswahl über Grenzpolygone 0x446400, Detailstufen, Himmel, Straße mit richtigem Alpha), seitenrichtig (`20261130-165722-nfsu-track.png`). XP-Testrechner offen |
-| 3 | erledigt auf Build-Rechner: Streckenkollision aus TRACKB, Fahrphysik nach PhysicsMover, Verfolgerkamera, Wände über Kugelkontakte (`20261130-165722-nfsu-race-start.png`, `-race-1102.png`). Mit der Tastatur auf Build-Rechner nicht gefahren (Läufe ohne Tastatur), Fahrt über `-autodrive` |
-| 4 | erledigt auf Build-Rechner: Runden und Ziel werden gezählt. Headless (`race_sim_1001_circuit`): vier Autos fahren eine Runde 1001 ohne Rücksetzung, Ziel nach 152 bis 202 s. Im Spiel (`nfsu.exe -mode menu -keys accept,accept,accept -autodrive -laps 1`): ECLIPSE 2:31.89, CIVIC 2:37.64, FOCUS 2:41.14, RX7 3:22.36 |
+| 1 | erledigt, auf dem XP-Testrechner gelaufen (Screenshot `nfsu-20261130-153153.png`). Seit car_visual: Serienauto aus der Teile-Datenbank mit Rädern, Lack aus Lackteil und DOORLINE, Fenster und Lichter über die Texturumleitung (`20261130-165722-nfsu-car.png`) |
+| 2 | erledigt auf dem Entwicklungsrechner: Stadt mit Streckendaten (Sektionswahl über Grenzpolygone 0x446400, Detailstufen, Himmel, Straße mit richtigem Alpha), seitenrichtig (`20261130-165722-nfsu-track.png`). XP-Testrechner offen |
+| 3 | erledigt auf dem Entwicklungsrechner: Streckenkollision aus TRACKB, Fahrphysik nach PhysicsMover, Verfolgerkamera, Wände über Kugelkontakte (`20261130-165722-nfsu-race-start.png`, `-race-1102.png`). Mit der Tastatur auf dem Entwicklungsrechner nicht gefahren (Läufe ohne Tastatur), Fahrt über `-autodrive` |
+| 4 | erledigt auf dem Entwicklungsrechner: Runden und Ziel werden gezählt. Headless (`race_sim_1001_circuit`): vier Autos fahren eine Runde 1001 ohne Rücksetzung, Ziel nach 152 bis 202 s. Im Spiel (`nfsu.exe -mode menu -keys accept,accept,accept -autodrive -laps 1`): ECLIPSE 2:31.89, CIVIC 2:37.64, FOCUS 2:41.14, RX7 3:22.36 |
 | 5 | teilweise: Rennen gegen drei KI-Gegner bis ins Ziel (siehe 4), Motorschleife mit Tonhöhe nach Drehzahl und Rennlied über DirectSound (Log `Ton: Motor Familie 1`), noch nicht angehört. DirectInput fehlt. Die KI ist eine eigene Routen-KI, nicht die Straßennetz-KI des Spiels |
-| 6 | erledigt auf Build-Rechner: Hauptmenü → QUICK RACE → CIRCUIT → Market Street → Rennen 1001 → nach dem Ziel zurück ins Hauptmenü, belegt im Log `20261130-nfsu-menu-race-menu.log` und den Bildern `-menu.png`, `-menu-track.png`, `-menu-race.png` |
+| 6 | erledigt auf dem Entwicklungsrechner: Hauptmenü → QUICK RACE → CIRCUIT → Market Street → Rennen 1001 → nach dem Ziel zurück ins Hauptmenü, belegt im Log `20261130-nfsu-menu-race-menu.log` und den Bildern `-menu.png`, `-menu-track.png`, `-menu-race.png` |
 
-Bilder dieses Stands: `%USERPROFILE%/.claude/screenshots/re-nfsu/3253/20261130-165722-nfsu-*.png` (car, car-skyline, track, track-walls, menu, menu-track, default, race-start, race-drive, race-1102, menu-race), erzeugt mit `pwsh -File tools/shots.ps1 -Copy <ordner>`.
+Bilder dieses Stands: `20261130-165722-nfsu-*.png` (car, car-skyline, track, track-walls, menu, menu-track, default, race-start, race-drive, race-1102, menu-race), erzeugt mit `pwsh -File tools/shots.ps1 -Copy <ordner>`.
 
 ## Integration Runde 1 (30.11.2026)
 
@@ -127,7 +127,7 @@ Eigene Regeln der Integration (nicht aus Speed.exe) stehen in `engine/game/race_
 
 ## Runde 2: Nachbau nach dem Original (30.11.2026)
 
-des Autors Ziel: Fahrgefühl, rollende Bewegungen, Grafik und Effekte exakt wie im Original, nach dem Dekompilat von Caliko06 (`census/ghidra/decomp_*.c`), eigenem Disassembly des Speicherabbilds und den entschlüsselten Original-Shadern (`.local/game/fx/*.efx`, XOR 0xAA, nicht im Repo). Sechs Pakete aus parallelen Worktrees, nacheinander mit `git merge --no-ff` auf master: dynamics (`9671335`), camera (`f113eac`), car_render (`c347eb6`), world_render (`5b7e4d8`), effects (`f7151bf`), hud (`2b851d4`); verdrahtet in `956bb47`. Einzelheiten, Belege und Vermutetes je Paket: `module-dynamics.md`, `module-camera.md`, `module-car_render.md`, `module-world_render.md`, `module-effects.md`, `module-hud.md`.
+Ziel: Fahrgefühl, rollende Bewegungen, Grafik und Effekte exakt wie im Original, nach dem Dekompilat von Caliko06 (`census/ghidra/decomp_*.c`), eigenem Disassembly des Speicherabbilds und den entschlüsselten Original-Shadern (`.local/game/fx/*.efx`, XOR 0xAA, nicht im Repo). Sechs Pakete aus parallelen Worktrees, nacheinander mit `git merge --no-ff` auf master: dynamics (`9671335`), camera (`f113eac`), car_render (`c347eb6`), world_render (`5b7e4d8`), effects (`f7151bf`), hud (`2b851d4`); verdrahtet in `956bb47`. Einzelheiten, Belege und Vermutetes je Paket: `module-dynamics.md`, `module-camera.md`, `module-car_render.md`, `module-world_render.md`, `module-effects.md`, `module-hud.md`.
 
 ### Bruchstellen beim Zusammenführen
 
@@ -171,17 +171,17 @@ Je Bild davor: Eingabe, Simulation mit `dt * time_scale()` (Zeitlupe 0.4 der Son
 
 Weitere Abweichungen der Integration: In die Cubemap-Seiten kommt die Welt ohne Straßenspiegelung und Scheinwerfer und ohne Partikel und Schein (im Original laut 0x409580 Welt, Partikel und Lichtschein). Gespiegelte Autos haben keinen Schatten. Schaltlicht nur ohne Automatik (Spieler +0x23). Der Fenstertitel zeigt nur noch die Strecke, der Stand steht weiter alle 5 s in `nfsu.log`, dazu die mittlere Bildzeit.
 
-Bilder: `%USERPROFILE%/.claude/screenshots/re-nfsu/3253/runde2-integration-*.png` (car, car-skyline, car-golf-8s, track, track-walls, menu, menu-track, default, race-countdown, race-start, race-drive-10, -25, -45, -70, menu-race, race-1102, qualm-1102-17s, qualm-1102-19s). Bilder der Paket-Worktrees vor dem Entfernen gesichert unter `runde2-worktree-shots/paket1..6/`, erzeugt mit `pwsh -File tools/shots.ps1`.
+Bilder: `runde2-integration-*.png` (car, car-skyline, car-golf-8s, track, track-walls, menu, menu-track, default, race-countdown, race-start, race-drive-10, -25, -45, -70, menu-race, race-1102, qualm-1102-17s, qualm-1102-19s). Bilder der Paket-Worktrees vor dem Entfernen gesichert unter `runde2-worktree-shots/paket1..6/`, erzeugt mit `pwsh -File tools/shots.ps1`.
 
 ## Prüfung
 
-| Prüfung | Ergebnis (30.11.2026, Build-Rechner, Stand Runde 2) |
+| Prüfung | Ergebnis (30.11.2026, Entwicklungsrechner, Stand Runde 2) |
 |---|---|
 | `pwsh -File tools/build.ps1` | baut `nfsu.exe`, `nfsu_test.exe`, `nfsu_validate.exe` unter `/W4 /WX`, nach jedem Merge gebaut (effects und hud zusammen) |
 | `nfsu_test.exe .local/game` | BESTANDEN: 140 Fälle, 962 Prüfungen, 0 Fehler. Darin die KI-Rennen 1001 (`race_sim_1001_circuit`) und 1102 (`race_sim_1102_sprint`) bis ins Ziel und 150 s Kamerafahrt auf 1001 (`camera_race_sim_1001`: 13 Kamerastöße, keine Sprungkamera, aber Ruck Auge-Auto bis 1,56 m, siehe offene Punkte) |
 | `pwsh -File tools/validate.ps1` (8 Instanzen, 10 s) | 254 Dateien, 360 Bilder, 2 Fehler (beide bekannt: `STREAML1RX.BUN` TRN_GUARDRAIL_01, Strecke 1099), 49 Warnungen, gleich wie Runde 1. `nfsu_validate` zeichnet Autos noch über gfx/Model ohne car.efx |
 | `pwsh -File tools/shots.ps1` | alle 17 Läufe Exit 0 mit Bild, angesehen: Countdown "2" in der Mitte, Rennen mit `-autodrive` nach 10, 25, 45 und 70 s (Spiegelung der Autos auf nasser Straße, Scheinwerferkegel, Lampen-Flares, Rennanzeige mit Karte), 1102 im Drift mit sichtbarem Wanken und Spiegelung der Stadt in der Heckscheibe, 1102 nach 17 und 19 s mit Reifenqualm (Qualmstärke im Log bis 0.55, Schlupf bis 53 m/s) und WRONG WAY. Die helle Fläche der Karte ist kein Zustandsleck: über der Füllfarbe des HUD-Tests (0xff203040) vor `hud->draw` sieht die Anzeige aus wie `runde2-hud-drive1.png` |
-| Bildzeit im Rennen | 25 bis 29 ms auf Build-Rechner mit VSync (Runde 1: 17 bis 24 ms); die sechs Cubemap-Seiten kosten je einen Stadtdurchlauf |
+| Bildzeit im Rennen | 25 bis 29 ms auf dem Entwicklungsrechner mit VSync (Runde 1: 17 bis 24 ms); die sechs Cubemap-Seiten kosten je einen Stadtdurchlauf |
 | Menü → Rennen → Menü | `nfsu.exe -mode menu -keys accept,accept,accept -autodrive -laps 1`: ECLIPSE 2:29.77, FOCUS 2:32.74, RX7 2:37.46, CIVIC 2:39.68, danach zurück ins Hauptmenü, Exit 0 |
 
 ### XP-Prüfung
@@ -194,14 +194,14 @@ Bilder: `%USERPROFILE%/.claude/screenshots/re-nfsu/3253/runde2-integration-*.png
 | `nfsu_test.exe` | `d3d9.dll`, `DSOUND.dll`, `KERNEL32.dll`, `USER32.dll` | 5.01 / 5.01, Konsole |
 | `nfsu_validate.exe` | `d3d9.dll`, `KERNEL32.dll`, `USER32.dll` | 5.01 / 5.01, Konsole |
 
-Die 110 importierten Funktionen von `nfsu.exe` enthalten keine der geprüften Vista-Funktionen (GetTickCount64, SRW-Locks, Condition Variables, `*Ex`-Varianten von CreateEvent, InitializeCriticalSection, CompareString, FlsAlloc, LocaleName-Funktionen). Shader sind vs/ps_2_0; XP-Testrechner (GeForce 7800) kann das, gelaufen ist der Stand dort nicht.
+Die 110 importierten Funktionen von `nfsu.exe` enthalten keine der geprüften Vista-Funktionen (GetTickCount64, SRW-Locks, Condition Variables, `*Ex`-Varianten von CreateEvent, InitializeCriticalSection, CompareString, FlsAlloc, LocaleName-Funktionen). Shader sind vs/ps_2_0; der XP-Testrechner (GeForce 7800) kann das, gelaufen ist der Stand dort nicht.
 
 ## Offene Punkte
 
 Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Lauf auf XP**
-- Runde 1 und Runde 2 sind auf XP-Testrechner nicht gelaufen (`tools/run-XP-Testrechner.ps1`): ps_2_0 auf der GeForce 7800, D3DRS_BLENDFACTOR (Fähigkeit D3DPBLENDCAPS_BLENDFACTOR wird nicht geprüft), Bildzeit mit Cubemap, Ton.
+- Runde 1 und Runde 2 sind auf dem XP-Testrechner nicht gelaufen (`tools/run-xp.ps1`): ps_2_0 auf der GeForce 7800, D3DRS_BLENDFACTOR (Fähigkeit D3DPBLENDCAPS_BLENDFACTOR wird nicht geprüft), Bildzeit mit Cubemap, Ton.
 - Reset bei Größenänderung und verlorenem Gerät ist verdrahtet, aber nicht ausgelöst worden.
 
 **Fahren und KI**

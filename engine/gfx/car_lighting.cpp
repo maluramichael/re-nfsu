@@ -33,7 +33,7 @@ constexpr float kRgbNorm = 1.0f;
 constexpr float kAlphaNorm = 0.8f;
 constexpr bool kNormalizeRgb = false;
 
-// Tabellen 0x6f3e18 (Frontend) und 0x6f3e78 (Rennen), je sieben Einträge ab +0xc (Speicherabbild dump/2).
+// Tabellen 0x6f3e18 (Frontend) und 0x6f3e78 (Rennen), je sieben Einträge ab +0xc (Speicherabbild).
 const std::array<StudioLight, 7> kFrontEndLights = {{{40, 30, 221.82f}, {295, 15, 144.59f}, {180, 50, 67.66f}}};
 const std::array<StudioLight, 7> kInGameLights = {{{40, 30, 172}, {295, 15, 123}, {180, 50, 141}}};
 

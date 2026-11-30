@@ -1,6 +1,6 @@
 # Modul dynamics: Fahrphysik nach dem PhysicsMover von Speed.exe
 
-Karte #3253, Runde 2. Ersetzt die eigenen Modelle aus `docs/module-vehicle.md` (quasistatische Lastverlagerung, Radträgheit, Automatik, Kupplung) durch die Logik des Originals. Quelle ist das Ghidra-Dekompilat im Caliko06-Klon (`census/ghidra/decomp_*.c`), wo es fehlte die Disassemblierung des Abbilds (`dump/2/image.bin`, Datei-Offset = Adresse − 0x400000), Konstanten und Tabellen aus demselben Abbild. Caliko06s Patches (`carsmooth.c`, `patches_*.py`) sind nicht benutzt.
+Runde 2. Ersetzt die eigenen Modelle aus `docs/module-vehicle.md` (quasistatische Lastverlagerung, Radträgheit, Automatik, Kupplung) durch die Logik des Originals. Quelle ist das Ghidra-Dekompilat im Caliko06-Klon (`census/ghidra/decomp_*.c`), wo es fehlte die Disassemblierung des Abbilds (Speicherabbild der eigenen Installation, Datei-Offset = Adresse − 0x400000), Konstanten und Tabellen aus demselben Abbild. Caliko06s Patches (`carsmooth.c`, `patches_*.py`) sind nicht benutzt.
 
 **Belegt** heißt: im Dekompilat oder in der Disassemblierung gelesen, Adresse genannt. **Vermutet** heißt: der Code gibt es nicht her, eigene Entscheidung.
 
@@ -101,7 +101,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Determinismus | zwei Läufe bitgleich (Position, Wanken, Raddrehwinkel) |
 | Rennen 1001 und 1102 (KI, Autodrive) | alle Autos im Ziel |
 
-Belegbilder: `~/.claude/screenshots/re-nfsu/3253/runde2-dynamics-*.png` (Rundkurs 1001, RX7 mit Autodrive: Wanken in der Kurve, Gieren).
+Belegbilder: `runde2-dynamics-*.png` (Rundkurs 1001, RX7 mit Autodrive: Wanken in der Kurve, Gieren).
 
 ## API für die Darstellung
 

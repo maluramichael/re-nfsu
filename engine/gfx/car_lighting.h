@@ -6,7 +6,7 @@
 // Ablauf im Spiel je Auto und Bild (CarRenderInfo::Render 0x56dc30):
 //   1. CarRender_LitBodyPathB 0x542e40 ohne Automatrix: Lichter in Weltkoordinaten -> Koeffizienten (Welt).
 //   2. 0x544390 -> 0x542400: Koeffizienten in Autokoordinaten drehen (0x541c90), 0x542c20: LocalEyePos.
-// Quellen: Disassembly des Speicherabbilds (xp-gamefixes dump/2, capstone), Dekompilat Caliko06
+// Quellen: Disassembly des Speicherabbilds (Speicherabbild, capstone), Dekompilat Caliko06
 // census/ghidra/decomp_0x4a6800_0x54c000.c. Adressen der Laufzeitvariablen nur aus dem Disassembly: Ghidra nennt dort
 // für .bss-Variablen teils um 0x10 verschobene Adressen (0x77a920 statt 0x77a910, 0x78ea40 statt 0x78ea30).
 #include <array>

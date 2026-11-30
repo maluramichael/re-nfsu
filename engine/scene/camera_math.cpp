@@ -6,7 +6,7 @@ namespace nfsu::camera {
 namespace {
 
 // Oberflächentabelle 0x6ef2d0 (Schrittweite 0x94): +0x18 Frequenz, +0x1c Stärke des Fahrbahnrauschens,
-// +0xd "von der Kamera übergangen". Gelesen aus dump/2, gleich in dump/1.
+// +0xd "von der Kamera übergangen". Gelesen aus dem Speicherabbild, in zwei Abbildern gleich.
 struct SurfaceCameraInfo {
     float frequency;  // +0x18
     float amplitude;  // +0x1c

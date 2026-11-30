@@ -1,7 +1,7 @@
 #pragma once
 // Rechenhilfen der Kamera aus Speed.exe: Winkel in 16 Bit (65536 = 360 Grad), stückweise lineare Kurven,
 // Rauschen der Fahrbahn. Jede Funktion nennt ihr Vorbild; Konstanten aus dem Abbild
-// (xp-gamefixes dump/2/image.bin, Datei-Offset = Adresse - 0x400000), Werte im Kommentar.
+// (Speicherabbild der eigenen Installation, Datei-Offset = Adresse - 0x400000), Werte im Kommentar.
 #include <cstddef>
 #include <cstdint>
 

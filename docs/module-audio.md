@@ -1,6 +1,6 @@
 # Modul audio: Ton über DirectSound 8
 
-Karte #3253, Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`.
+Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`.
 
 ## Was das Modul kann
 
@@ -10,7 +10,7 @@ Karte #3253, Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_aud
 - Ausgabe über DirectSound 8: ein Ringpuffer von 500 ms, ein Mischfaden füllt ihn alle 10 ms rund 100 ms vor dem Abspielzeiger. Fällt das Gerät aus, läuft das Spiel stumm weiter (`try_open_audio`).
 - WAV-Schreiber zum Anhören dekodierter Ströme.
 
-Auf Build-Rechner gemessen (Test `audio_device_live` mit Menülied 19 = Strom 20 und Motorschleife C0U0): DirectSound-Puffer in 3 s mit 3,32 s Ton gefüllt, keine Unterläufe, kein DirectSound-Fehler. Angehört hat es noch niemand, das steht aus. Spektrogramm des dekodierten Menülieds: `~/.claude/screenshots/re-nfsu/3253/audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte; Rauschen sähe gleichmäßig grau aus).
+Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 = Strom 20 und Motorschleife C0U0): DirectSound-Puffer in 3 s mit 3,32 s Ton gefüllt, keine Unterläufe, kein DirectSound-Fehler. Angehört hat es noch niemand, das steht aus. Spektrogramm des dekodierten Menülieds: `audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte; Rauschen sähe gleichmäßig grau aus).
 
 ## API
 
@@ -38,7 +38,7 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | Codec-Schalter: 8 -> Platz 1, 9 -> 0, 10 -> 2, 4 -> 3, 0x16 -> 4, 0x10 -> 5, 0x17 -> 6 in der Tabelle 0x716474 (Stride 12) | 0x6565d0, Tabelle aus dem Speicherabbild |
 | Codec 10 (Platz 2: 0x6594e0/0x659740) nutzt den Dekoder 0x65fbd0 -> 0x65fad0 | Dekompilat |
 | EA-XA-Rahmen: Kopfbyte (oben Faktorindex, unten Verschiebung), 14 Byte Nibbles, oberes zuerst, 28 Proben; Probe = letzte * c1 + Schritt + vorletzte * c2, in float, ohne Begrenzung des Verlaufs | 0x65fad0 |
-| c1 = {0, 0.9375, 1.796875, 1.53125} (0x6eac18), c2 = {0, 0, -0.8125, -0.859375} (0x6eac28) | Speicherabbild `dump/1/image.bin` |
+| c1 = {0, 0.9375, 1.796875, 1.53125} (0x6eac18), c2 = {0, 0, -0.8125, -0.859375} (0x6eac28) | Speicherabbild |
 | Schritttabelle 0x6eac38: 16 x 16 float, Zeile s = Nibble mit Vorzeichen * 2^(12 - s) für s = 0..12, Zeilen 13..15 null | Speicherabbild, jeder der 256 Werte gegen die Formel geprüft |
 | Kopfbyte 0xEE: Rohrahmen, Verlauf aus Byte 1..2 (letzte) und 3..4 (vorletzte), dann 28 Proben, alles 16 Bit big-endian, 61 Byte | 0x65f930 |
 | Nach einem Rohrahmen überschreibt das Spiel die Ausgabeproben 26 und 27 mit dem gespeicherten Verlauf (vorletzte, letzte) | 0x65fad0 direkt nach dem Aufruf von 0x65f930 |
@@ -85,8 +85,8 @@ XP-Tauglichkeit: `dumpbin /imports nfsu_test.exe` zeigt DSOUND.dll nur mit Ordin
 - Lautstärken: die neun Regler (Caliko06 `docs/re_audio_default.md`, Grundwert 0.9) sind noch nicht angebunden; `Mixer::set_master_volume` und `Voice::set_volume` sind die Stellen dafür.
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
-- Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf Build-Rechner nicht spürbar, auf XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.
-- Auf XP-Testrechner (XP, echte Hardware) noch nicht gelaufen, und auf Build-Rechner noch nicht angehört.
+- Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.
+- Auf dem XP-Testrechner (XP, echte Hardware) noch nicht gelaufen, und auf dem Entwicklungsrechner noch nicht angehört.
 - `Mixer::render` dekodiert unter der Sperre und liest aus der eingeblendeten Datei. Ein Seitenfehler auf XP-Testrechners Festplatte, während die Stadt vom selben Laufwerk streamt, könnte länger als die 100 ms Vorlauf dauern. Ausweg, falls es knackt: Ströme in einem eigenen Faden vorausdekodieren oder den Vorlauf erhöhen.
 - `engine/CMakeLists.txt`: die Zeile `target_link_libraries(nfsu_engine PUBLIC d3d9 dsound)` ändern vermutlich auch andere Pakete (etwa `dinput8`), beim Zusammenführen auf Konflikt achten.
 - `gfx/com_ptr.h` wird hier nicht benutzt (eigene Freigabe in `AudioDevice`), weil `audio` nicht von `gfx` abhängen soll. Gehört der ComPtr nach `core/`, kann `device.cpp` ihn übernehmen.

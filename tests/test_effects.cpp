@@ -1,4 +1,4 @@
-// Paket effects: Rechnungen gegen Werte aus dem Dekompilat und dem Speicherabbild (dump/2/image.bin), Daten aus
+// Paket effects: Rechnungen gegen Werte aus dem Dekompilat und dem Speicherabbild, Daten aus
 // Global/GLOBALB.BUN. Erwartungswerte von Hand aus den Formeln von 0x40cd40, 0x402d30, 0x403a60, 0x404110,
 // 0x4286a0, 0x5443f0 gerechnet (Rechnung im Kommentar).
 #include <windows.h>

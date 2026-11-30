@@ -1,10 +1,10 @@
 # Paket race: Rennablauf, Streckendaten, KI-Fahrer
 
-Karte #3253, XP-Engine. Stand 30.11.2026.
+XP-Engine. Stand 30.11.2026.
 
 Das Paket liest alles, was ein Rennen braucht (Route, Zonen, Startmarker aus `TRACKB<id>.lzc`, die Streckenliste aus `Global/GLOBALB.BUN`, die Karriere-Events aus `FrontEnd/FrontB.lzc`), und baut daraus den Rennablauf von Speed.exe nach: Startaufstellung, Countdown, Grenzen (Start, Zwischenzeiten, Ziel), Rundenzählung, Platzierung, Falschfahrt, Rücksetzzonen und Zurücksetzen auf die Route. Dazu kommt ein einfacher KI-Fahrer, der der Route folgt. Das Paket kennt kein Fahrzeugmodell und kein D3D: Autos werden über `VehicleState` (Position, Richtung, Geschwindigkeit) gemeldet, die KI gibt `DriveControls` zurück.
 
-Markierung wie in den Caliko06-Notizen: **V** = im Code von Speed.exe gelesen (Adresse) oder in den Dateien nachgemessen, **I** = abgeleitet, **U** = offen. Gelesen wurden das Dekompilat von Caliko06 (`census/ghidra/decomp_*.c`, Klon `../_extern/nfsu-browser`, Commit 78f6fc3) und zur Prüfung das Speicherabbild `xp-gamefixes/.local/nfsu/dump/1/image.bin` (Konstanten, Zeichenketten, Disassembly mit capstone 5.0.1).
+Markierung wie in den Caliko06-Notizen: **V** = im Code von Speed.exe gelesen (Adresse) oder in den Dateien nachgemessen, **I** = abgeleitet, **U** = offen. Gelesen wurden das Dekompilat von Caliko06 (`census/ghidra/decomp_*.c`, Klon bei Commit 78f6fc3) und zur Prüfung das Speicherabbild der eigenen Installation (Konstanten, Zeichenketten, Disassembly mit capstone 5.0.1).
 
 ## Dateien
 
