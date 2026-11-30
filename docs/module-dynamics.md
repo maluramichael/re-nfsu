@@ -1,0 +1,121 @@
+# Modul dynamics: Fahrphysik nach dem PhysicsMover von Speed.exe
+
+Karte #3253, Runde 2. Ersetzt die eigenen Modelle aus `docs/module-vehicle.md` (quasistatische Lastverlagerung, Radträgheit, Automatik, Kupplung) durch die Logik des Originals. Quelle ist das Ghidra-Dekompilat im Caliko06-Klon (`census/ghidra/decomp_*.c`), wo es fehlte die Disassemblierung des Abbilds (`dump/2/image.bin`, Datei-Offset = Adresse − 0x400000), Konstanten und Tabellen aus demselben Abbild. Caliko06s Patches (`carsmooth.c`, `patches_*.py`) sind nicht benutzt.
+
+**Belegt** heißt: im Dekompilat oder in der Disassemblierung gelesen, Adresse genannt. **Vermutet** heißt: der Code gibt es nicht her, eigene Entscheidung.
+
+## Aufbau wie im Original
+
+Konstruktor 0x476840 baut eine Liste von Bauteilen; `Vehicle` hält sie als Strukturen:
+
+| Original | Nachbau | Zustand (integriert) |
+|---|---|---|
+| RigidBody 0x584800 (body+0x20 Position, +0x30 Achsen, +0x70 Impuls, +0x80 Drehimpuls, +0x90 Ruhe) | `Body` | Position, Achsen, Impuls, Drehimpuls, Ruhemaß |
+| Wheel 0x5868e0 (+0x24 Winkel, +0x28 Drehzahl) | `Wheel` (Radteil) | Drehwinkel, Drehzahl |
+| Suspension 0x5883e0 (+0x1c Einfederung, +0x20 Rate) | `Wheel` (Federteil) | keiner: Ableitung 0x588a90 liefert 0, Einfederung kommt aus der Bodenabfrage |
+| Engine 0x46c7c0 (+0x14) | `Engine` | Motordrehzahl |
+| DriveTrain 0x46d390 (+0x14) | `DriveTrain` | Kupplung |
+
+Je Bild (0x4774a0): Pedale (RealDriver 0x461a60), Lenkung (0x460970), Pedale bereinigen, Getriebe 0x46e5b0, Masse und Vorspannung 0x477100, Bremse/Handbremse/Griff je Rad, dann `n = int(dt / 0.0044) + 1` Teilschritte (0x6ffe14). Je Teilschritt (0x46aa40):
+
+1. Ableitungen in Listenreihenfolge: Körper 0x585410, Rad 0x587170 (mit Glättung +0x114), Motor 0x46cf80, Antriebsstrang 0x46dfa0.
+2. Euler-Schritt auf alle Zustände, Achsen orthonormieren (0x40bd40).
+3. Nachrechnen 0x46abd0: Körper 0x585810 (v = P/m, omega über die Inverse der Trägheit, Kräfte löschen, Schwerkraft), je Rad 0x586da0 und Feder 0x588580, Motor 0x46ca90, Antriebsstrang 0x46db60; Anschlagstoß 0x477300/0x588ab0.
+4. PostStep 0x4783c0: Radlast 0x586f10, Reifenrechnung 0x478570, Reifenkräfte am Aufstandspunkt an den Körper (0x584cd0), Luftdrehdämpfung 0x4791f0.
+
+Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an vier Punkten, die Reifenkräfte greifen am Aufstandspunkt an. Es gibt keine Lastverlagerungsformel und keine Schwerpunkthöhe als Parameter mehr.
+
+## Was exakt wie im Original ist
+
+| Teil | Adresse | Inhalt |
+|---|---|---|
+| Körper-Ableitung | 0x585410, 0x585360 | dAchse = omega × Achse; Drehdämpfung Tabelle 0x704478 über abs(omega); Ruhemaß +0.1/s bzw. −10/s gegen Tabelle 0x70448c über max(v/4, omega/2); Ruhedämpfung Impuls·8·Ruhe, Drehimpuls·2·Ruhe; Giermoment auf ±phys+0x288 (17) geklemmt |
+| Körper nachrechnen | 0x585810, 0x584b10 | v ≤ 200, omega ≤ 250; Inverse der Trägheit phys+0x120, mit Bodenkontakt die zweite Inverse mit Izz·phys+0x160 (2.0 beim RX7); Schwerkraft 9.8 (0x7000ac) |
+| Kraft und Stoß | 0x584cd0, 0x584e30 | je Beitrag Kraft ≤ 1200, Moment ≤ 100; Stoß ≤ 1000, Drehstoß ≤ 10 |
+| Federbein | 0x588580, 0x587070 | Abstand zur Fahrbahnebene entlang der Hochachse, Einfederung x = t + r, geklemmt auf phys+0x184/+0x188 (vorn) bzw. +0x1a4/+0x1a8; Kraft (max(x,0)·k0 + 1)·k1·x + Dämpfer (Einfedern [+8], Ausfedern [+0xc]) + Vorspannung + Stabilisator·(x − x Partner), nie negativ |
+| Vorspannung, Abtrieb | 0x477100, 0x588520 | Gewicht 9.8·m plus (phys+0x264 + phys+0x268)·v_vorwärts·phys+0x26c, nach Radstand und Schwerpunkt phys+0x0 geteilt; Anlenkpunkt = Radposition − Schwerpunkt |
+| Ackermann | 0x588240 | inneres Rad voller Winkel a, äußeres L·a / (a·T + L) |
+| Radlast | 0x586f10 | Last = max(0.3, 4·((lat × n) × lat)·n − 3) · Federkraft |
+| Reifen | 0x587330, 0x587220, 0x587740, 0x587830 | Brems- und Handbremsmoment (·4, ·10), Blockiertest (·1.2, 0.1·abs(omega)), Gleiten ab 0.5 m/s Längsschlupf, Seitenkraft aus 7 Tabellen, Reibkreis mit Antrieb ·1.5, Rückschub Fx −= 0.5·sin(alpha)·Fy ab 1 m/s, Bremsmoment ·0.15 bei Rückwärtsschlupf ohne Handbremse |
+| Raddrehung | 0x587170, 0x586da0 | geglättetes Moment, Rollwiderstand 0.002·omega, im Haftzweig −Schlupf/(r·dt); keine Vorzeichenumkehr der Drehzahl innerhalb eines Teilschritts (+0x110) |
+| Längskräfte | 0x478570 | 5 Durchgänge: Fx je haftendem Rad so, dass Radbeschleunigung und Bodenbewegung (inkl. Gieren) zusammenpassen, dazwischen 0x46e360 |
+| Motor | 0x46cff0, 0x46ca90 | Kurve (+ Turbo) ·1.05, Gas·Faktor +0x80, Motorbremse −(1 − Gas)·Kurve, Begrenzer ab max − 50 für 0x700004[Gang] s, dabei Motorbremse ·4, im Leerlauf negativ ·0.85 |
+| Kupplung und Strang | 0x46dfa0, 0x46db60, 0x46e270, 0x46e360, 0x46e440, 0x46e020, 0x46d680, 0x46d830, 0x46d8b0, 0x46d9f0, 0x46e540, 0x46e580 | Zustände 0 öffnet (−3·Rate), 1 offen, 2 schließt (1.5·Rate, Gas ·0.7), 3 geschlossen; Kupplungsmoment 0.04·c·Δomega (Δ ≤ 300, ·0.3 bei Vorzeichenwechsel über 2000 U/min); Achsaufteilung mit Sperre 0.35; Motorzug bei geschlossener Kupplung; Schubbegrenzung Tabelle 0x705ea0 |
+| Schaltpunkte | 0x46d1c0, 0x46d760 | Suche ab (idle + redline)/2 in 50er-Schritten, Zufallsversatz [−100, 0] je Schaltung (Xorshift wie 0x46d760) |
+| Automatik | 0x46e5b0 | hoch ab Schaltdrehzahl, wenn alle vier Räder aufliegen und Schlupf < 4; runter unter Drehzahl nach dem Hochschalten (+Versatz) und unter (i/i−1)·Schaltpunkt(g−1) − 200 |
+| Pedale | 0x461a60, 0x4615b0 | Rückwärts unter 0.5 m/s: Bremse·2 wird Gas, Gang R; zurück auf Automatik, sobald Gas überwiegt |
+| Griff | 0x4774a0, 0x4773f0 | Grundgriff 0.85; Hinterachshilfe kumulativ über Rad 2 und 3 (Datenrad 3 bekommt den Faktor doppelt); Handbremse hinten (0x6ffe28), über 0.2 plus 0.5; Rampe this+0x7c |
+| Lenkung | 0x460970, 0x460a80, 0x460de0 | Grenzwinkel aus Tabellen 0x705f48/0x705f84/0x705f70, Pedale; Gegenlenken nach Schwimmwinkel (Tabelle 0x705f34, Schalter 7°/5°, 30/40 mph); Ziel = Grenze·Eingabe·phys+0x270, nur nach oben bei 45° gekappt; Lenkgeschwindigkeit 110·Tabellen 0x705f98/0x705f84/0x705fac; unter 1° null; als short gespeichert |
+
+Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
+
+## Eigenheiten des Originals, die so bleiben
+
+- **Links und rechts verschieden.** Die Hinterachshilfe wirkt auf Datenrad 3 (−x, +y, hinten links) doppelt. In Rechtskurven trägt dieses Rad außen und das Auto bleibt stabil, in Linkskurven bricht das Heck unter Teilgas eher aus. `test_vehicle` prüft deshalb keine Symmetrie mehr.
+- **Lenkwinkel rechts bis −51.7°.** 0x460970 kappt nur positive Werte bei 45° (`fcomp 45; test ah,5; jnp`), negative Werte bleiben Grenze·Eingabe·1.15.
+- **Seitenkraft schiebt nach vorn.** 0x587830 zieht 0.5·sin(alpha)·Fy von Fx ab; da Fy dem Schlupf entgegen wirkt, hebt das einen Teil des Kurvenwiderstands auf.
+- **Gleitzweig über den Schräglauf greift nie.** 0x587330 vergleicht tire[+0] (12, Grad) mit alpha im Bogenmaß.
+- **Stillstand.** Bei v nahe 0 springt der Schräglaufwinkel, die Seitenkraft zittert; die Ruhedämpfung hält das Auto fast fest (Rest um 0.03 m/s). Am Hang bremst dieselbe Dämpfung das Anrollen stark.
+- **Rückwärts mit Radschlupf** läuft der Motor nur knapp über der Wellendrehzahl: 0x46e440 und 0x46db60 prüfen den mittleren Schlupf vorzeichenbehaftet, Rückwärtsschlupf zählt dort als Schub.
+
+## Vermutet oder bewusst abweichend
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Rundung `_ftol_nocw` | schneidet ab | Bruchteil wird in 0x583ea0 separat mit Float_Truncate gebildet |
+| Orthonormieren 0x40bd40 | vorn normieren, links = oben × vorn, oben = vorn × links | Reihenfolge nicht gelesen |
+| Spielzustände | immer Rennen (`*DAT_0073619c == 4`), Rundkurs/Sprint (keine Drift-/Dragschalter), CarState+0x3c0 = 0, car+0x38 = 0, car+0x86c = 0 | Werte zur Laufzeit |
+| Engine+0x74 | gesetzt (·1.05 für alle Autos) | Quelle car+0xd8 nicht verfolgt |
+| Bremsschalter car+0x3c→+0x1c | 0 (Bremsmoment ·0.15 bei Rückwärtsschlupf aktiv) | Wert unbekannt |
+| 0x47ac00 vor den Anschlagstößen | liefert 0 | nicht gelesen |
+| Startzustand | Leerlauf, Kupplung offen; Motor im Leerlauf | CarState+0x398/+0x3a0 vor dem ersten Bild unbekannt |
+| Zufall 0x46d760 | eigener Zustand je Auto aus dem Namen | Original global; so sind Läufe wiederholbar |
+| Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
+| Lenkverlauf SteerHistory 0x584500 | Einzelwerte: Driver+0x14 = abs(Eingabe), Driver+0x48 = Tabelle 0x705f98 des aktuellen Werts | Fenstergröße nicht gelesen |
+| Kollisionsstempel in 0x460a80 | entfällt | Wandmodell fehlt |
+| Belag | Asphalt (0x6ef2f4/0x6ef2f8/0x6ef2fc = 1), kein Fahrbahnrauschen 0x441d80 | `GroundHit` liefert keinen Belag |
+| Wände | eigenes Modell in `resolve_contact`: herausschieben, Stoß am tiefsten Eckpunkt (Stoßzahl 0.2, Reibung 0.3) | Reaktion über 0x440e00/0x440d30 nicht nachgebaut; `GroundHit::is_wall` zählt nur als "kein Boden" |
+| Handschaltung | Gangwunsch = aktueller Zielgang ± 1 über RealDriver+0x1d4 | Tastenhandler 0x461e10 ff. nicht gelesen |
+
+## Offen
+
+- Drift- und Dragmodus: Gierdämpfung 0x479350/0x479510, 0x479290, Startassistent 0x47a090, Drag-Getriebe (+0x60 = 3, 0x46e940).
+- Startimpuls und Schaltgriff 0x479640 (vermutlich ein Teil der Lücke SKYLINE 0-60: 4.38 s gegen 3.56 s ohne Schaltverlust plus 0.25 bis 0.4 s je Schaltung laut accel.md).
+- Nitro 0x479e20, 0x465430, Engine+0x84/+0x88.
+- Lenkhilfskraft 0x42a860 und 0x479c30 (Frontantrieb, langsam): Aufrufbedingungen hängen an Objekten car+0x30/+0x34.
+- Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
+- Höchstgeschwindigkeitsbremse body+0x1e4 (phys+0x290, bei Serienautos 0).
+- Upgrades (RebuildPhysicsInfo 0x57f2b0), Gummiband 0x479160 (Faktor fest 1).
+
+## Messwerte (nfsu_test, FlatGround, dt 1/60)
+
+| Fall | Ergebnis |
+|---|---|
+| RX7, SKYLINE, GOLF in Ruhe | Summe der Radlasten = m·g auf 0.1 %, Einfederung < 0.5 mm |
+| RX7 Rechtskreis 15 m/s, Lenkung −0.25 | Querbeschleunigung 13.6 m/s², Wanken 1.80°, Federrechnung (k + 2·Stabi)·T²/2 ergibt 1.76° |
+| RX7 Anfahren / Bremsen | Nase +0.013 / −0.022 (Nicken), Vorderfeder beim Bremsen 24 mm eingefedert |
+| SKYLINE 0-60 mph | 4.38 s, Schaltpunkt 1→2 7900 U/min wie accel.md |
+| RX7 0-100 km/h, Bremsweg 100-0 | 4.63 s, 38.3 m |
+| Rückwärts mit Bremse aus dem Stand | Gang R, −5.6 m/s nach 2 s |
+| Determinismus | zwei Läufe bitgleich (Position, Wanken, Raddrehwinkel) |
+| Rennen 1001 und 1102 (KI, Autodrive) | alle Autos im Ziel |
+
+Belegbilder: `~/.claude/screenshots/re-nfsu/3253/runde2-dynamics-*.png` (Rundkurs 1001, RX7 mit Autodrive: Wanken in der Kurve, Gieren).
+
+## API für die Darstellung
+
+`Vehicle` behält die bisherige Schnittstelle (`position`, `forward/left/up`, `velocity`, `speed`, `gear`, `rpm`, `reset`, `step`, `resolve_contact`, `world_matrix`). Neu oder geändert:
+
+- `world_matrix()`: Zeilen vorn, links, oben der Karosserie inklusive Wanken, Nicken, Einfedern; Ursprung ist der Modellursprung (Schwerpunkt minus phys+0x0).
+- `wheel_matrix(i)`: Zeilen vorn (mit Lenkwinkel), links, oben, Ursprung Radmitte; ohne Raddrehung. Raddrehung um die Querachse mit `wheel(i).spin_angle`.
+- `WheelState`: `hub` (Radmitte), `contact`, `compression` (m), `steer`, `spin_angle`, `spin_rate`, `slip_speed`, `slip_angle`, `skid` (0..1, |Längsschlupf|/6 wie CarState+0x384), `sliding`, `locked`, `load`, `grounded`.
+- `center_of_mass()`, `angular_velocity()`, `wheels_on_ground()`.
+- `VehicleControls` unverändert; `brake` im Stand ist Rückwärtsgas (0x461a60).
+- Entfallen: `Vehicle::kSubstep` (jetzt `kSubstepTarget` = 0.0044 wie 0x6ffe14).
+
+## Integrationsnotiz für app/
+
+- `app/race_mode.cpp` zeichnet das Auto mit `world_matrix()`; Wanken und Nicken sind damit sofort sichtbar. Räder einzeln (Paket car_visual): je Rad `wheel_matrix(i)` mit einer Drehung um die Radachse (y) um `wheel(i).spin_angle` davor; linke Räder (`wheel(i).left`) im Modell gespiegelt wie bisher.
+- Qualm und Spuren: `wheel(i).skid > 0.3` und `wheel(i).grounded`, Ort `wheel(i).contact`.
+- `engine/game/race_simulation.cpp`: keine Änderung nötig. Der Countdown hält das Auto mit Handbremse 1; Rückwärts über `brake` wie bisher.
+- Kamera (`chase_camera.cpp`): unverändert über `position/forward/left/up/velocity`. Die Karosserie wankt jetzt; wer die Kamera ruhig will, nimmt `velocity` und die Waagrechte von `forward`.
