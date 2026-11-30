@@ -15,6 +15,7 @@ ChaseTarget chase_target_of(const Vehicle& vehicle) {
     t.left = vehicle.left();
     t.up = vehicle.up();
     t.velocity = vehicle.velocity();
+    t.velocity_horizontal_only = true;
     t.speed = vehicle.speed();
     int grounded = 0;
     for (int i = 0; i < 4; ++i) grounded += vehicle.wheel(i).grounded ? 1 : 0;
@@ -75,6 +76,8 @@ Mat4 ChaseCamera::projection(float width, float height) const {
 
 void ChaseCamera::update(const ChaseTarget& target, float dt) {
     ChaseTarget car = target;
+    if (car.velocity_horizontal_only && have_last_ && dt > 0 && !pending_cut_)
+        car.velocity.z = (car.position.z - last_.position.z) / dt;
     // car+0x80 wie 0x426930: (v - v_vorher) / dt, nur wenn dt > 0.
     if (!car.has_acceleration) {
         car.acceleration = (have_velocity_ && dt > 0) ? (car.velocity - last_velocity_) * (1.0f / dt) : Vec3{};
