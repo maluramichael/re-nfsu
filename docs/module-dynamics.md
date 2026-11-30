@@ -84,6 +84,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 - Nitro 0x479e20, 0x465430, Engine+0x84/+0x88.
 - Lenkhilfskraft 0x42a860 und 0x479c30 (Frontantrieb, langsam): Aufrufbedingungen hängen an Objekten car+0x30/+0x34.
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
+- Wandreaktion: Im Dekompilat ruft 0x440e00 (GroundQuery::SweepSegment) 0x440d30 und sich selbst, sonst nur 0x493c70 (ZonePreviewCameraMover::BuildPathSpline). Ein direkter Aufrufer aus der Fahrphysik steht nicht im Text; der Weg führt vermutlich über einen Funktionszeiger. Nächster Schritt: Querverweise auf 0x440e00 in der Disassemblierung (call über Register, Tabellen).
 - Höchstgeschwindigkeitsbremse body+0x1e4 (phys+0x290, bei Serienautos 0).
 - Upgrades (RebuildPhysicsInfo 0x57f2b0), Gummiband 0x479160 (Faktor fest 1).
 
