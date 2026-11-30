@@ -52,8 +52,12 @@ bool Window::take_resized() {
 
 LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_NCCREATE) {
+        // Handle sofort merken: CreateWindowEx kehrt erst nach WM_NCCREATE/WM_CREATE zurück,
+        // DefWindowProc braucht es aber schon hier (sonst scheitert die Erzeugung).
         auto* cs = reinterpret_cast<CREATESTRUCTA*>(lp);
-        SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+        auto* created = static_cast<Window*>(cs->lpCreateParams);
+        created->hwnd_ = hwnd;
+        SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(created));
     }
     auto* self = reinterpret_cast<Window*>(GetWindowLongPtrA(hwnd, GWLP_USERDATA));
     if (self) return self->handle_message(msg, wp, lp);

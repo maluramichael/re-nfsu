@@ -70,4 +70,5 @@ Jeder Meilenstein endet mit einem Lauf auf XP-Testrechner und einem Screenshot u
 
 | Nr | Stand |
 |---|---|
-| 1 | Gerüst steht, Test besteht auf Build-Rechner (30.11.2026). nfsu.exe lädt RX7 (Serienteile KIT00, LOD A) mit Texturen. Offen: Lauf auf XP-Testrechner mit Screenshot |
+| 1 | erledigt (30.11.2026): Test besteht auf Build-Rechner, nfsu.exe läuft auf XP-Testrechner (GeForce 7800 GTX, `tools/run-XP-Testrechner.ps1`) und zeigt das RX7 (13 Serienteile KIT00, LOD A, 112 Texturen), Screenshot `nfsu-20261130-153153.png`. Karosserie weiß: `RX7_SKIN1` steht in keinem Paket, das Spiel setzt es zur Laufzeit aus Lack, Türlinie und Vinyl zusammen (car_assets.md Abschnitt 5, offen). Räder fehlen noch (Positionen aus den Markern 0x13401a) |
+| 2 | nächster Schritt: `Tracks/STREAML1RA.BUN` (rund 92 MB) holen, Sektionen 0x80034100 lesen (Kopf 0x34101, Modellslots 0x34102, Platzierungen 0x34103, track.md und assets.md), Weltmodelle haben 24-Byte-Vertices (car_draw_census.txt), freie Kamera |
