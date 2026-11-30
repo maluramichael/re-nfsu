@@ -1,0 +1,33 @@
+#pragma once
+// Lackhaut <AUTO>_SKIN1: liegt in keinem Paket, das Spiel setzt sie zur Laufzeit auf der CPU zusammen
+// (CompositeSkin 0x5a9ce0, Mischschleife 0x5a8a50 für 32-Bit-Häute, 0x5a8e90 für 8-Bit-Häute).
+//  1. Grundfarbe des Lackteils (Slot 30): (GLOSS << 24) | (BLUE << 16) | (GREEN << 8) | RED aus den Attributen
+//     (0x5a9d46..0x5a9da9, Namen an 0x6c3ce0, 0x6c7a28, 0x6c7a30, 0x6c7a38), in 0x5a8a50 auf ARGB umsortiert.
+//     Das Alpha der Haut ist damit GLOSS, in car.efx die Spiegelmaske.
+//  2. Ebenen: 0 Haube/Spoiler (GetHoodSpoilerHash 0x5a9930), 1..4 Vinyls (Slots 31..34), 5 Türlinie
+//     (GetDoorLineHash 0x5a96b0: _DOORLINE, _DOORLINE_KIT, _DOORLINE_WIDEBODY). Je Ebene eine Textur und eine Maske
+//     (Hash der Textur mit "_MASK" weitergehasht, String 0x6b7e14); fehlt eine davon, entfällt die Ebene.
+//  3. Je Pixel: Maske (unteres Byte) >= 0x80 ersetzt durch die Ebene, 1..0x7f mischt (0x5a8640), 0 lässt stehen.
+// Ohne D3D, testbar.
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "assets/texture_pack.h"
+
+namespace nfsu {
+
+struct SkinLayer {
+    const TextureImage* image = nullptr;
+    const TextureImage* mask = nullptr;
+};
+
+// ARGB-Wert der Grundfarbe aus den Attributen des Lackteils (Bytes 0..255).
+uint32_t car_paint_argb(uint32_t red, uint32_t green, uint32_t blue, uint32_t gloss);
+
+// Setzt eine Haut der Größe width x height mit mip_count Stufen zusammen (A8R8G8B8). Ebenen, deren Textur oder Maske
+// nicht A8R8G8B8 in genau dieser Größe ist, werden übersprungen und in skipped gezählt.
+TextureImage composite_car_skin(const std::string& name, uint32_t paint_argb, const std::vector<SkinLayer>& layers,
+                                uint16_t width, uint16_t height, uint8_t mip_count, size_t* skipped = nullptr);
+
+}  // namespace nfsu
