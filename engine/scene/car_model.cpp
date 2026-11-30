@@ -397,7 +397,7 @@ private:
             Mat4 local = scaling(1, width * (1.0f / kWheelModelWidth), 1) * translation({0, -width * kWheelHalf, 0});
             // Das Rad-Solid hat die Felgenseite bei y = 0 und die Rückwand (PLAINNOTHING/TIREBACK) bei y = max:
             // so steht es rechts richtig, links wird es um z gedreht (Daten RX7_KIT00_WHEEL_A, TAXI_TIRE_FRONT_A).
-            // Im Spiel steckt diese Drehung vermutlich in der Matrix local_950 vor der Radmatrix (nicht gelesen).
+            // Im Spiel steckt diese Drehung vermutlich in der Matrix, die Render vor die Radmatrix setzt (nicht gelesen).
             if (side > 0) local = local * turn_around_z();
             CarWheelMount& mount = out_.wheel_mounts[i];
             mount.hub = {w.hub.x, 0, w.hub.z};

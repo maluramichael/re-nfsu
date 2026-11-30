@@ -62,7 +62,7 @@ struct CarOptions {
 };
 
 // Materialkonstanten für car.efx aus einem Material-Record wie 0x40fae0 (vor der Flag-Regel).
-// Ohne Material (Gruppe mit Materialindex 0xff) nimmt das Spiel ein Vorgabematerial (PTR_DAT_006f3df0, nicht gelesen);
+// Ohne Material (Gruppe mit Materialindex 0xff) nimmt das Spiel ein Vorgabematerial (Zeiger 0x6f3df0, nicht gelesen);
 // hier: DiffuseMin 1, sonst 0 (vermutet).
 CarMaterialConstants car_material_constants(const CarMaterial* material);
 
@@ -137,7 +137,7 @@ struct CarScene {
 };
 
 // Matrix Rad -> Auto: fester Teil (Breite, Seite) * Radmatrix (Drehung, Lenkung, Nabe) * Querversatz.
-// Reihenfolge wie Render 0x56dc30: afStack_7d0 * Spiegelung * Radmatrix (y = 0) * Querversatz * Auto.
+// Reihenfolge wie Render 0x56dc30: Skalier-/Versatzmatrix * Spiegelung * Radmatrix (y = 0) * Querversatz * Auto.
 Mat4 car_wheel_matrix(const CarPiece& piece, const CarWheelMount& mount, const CarWheelPose& pose);
 
 // Ein Auto auf der GPU.
