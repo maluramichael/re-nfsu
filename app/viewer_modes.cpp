@@ -10,6 +10,8 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "gfx/device.h"
+#include "gfx/model.h"
+#include "scene/world_effects.h"
 #include "physics/track_collision.h"
 #include "platform/window.h"
 #include "scene_util.h"
@@ -33,6 +35,7 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
     const Options& opt = ctx.options;
     const int id = std::atoi(track.c_str());
     city_ = std::make_unique<City>(ctx.device.get(), textures_, opt.data_dir, id);
+    city_->keep_device_resources(true);  // release_device_resources() vor jedem Reset
     car_ = load_car(ctx, textures_);
 
     // Start: erster Routenknoten, Richtung zum zweiten, Höhe aus der Kollision (Rückfall: Schätzung der Stadt,
@@ -60,12 +63,59 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
 
 void TrackViewer::update(float dt) { camera_.update(ctx_.window, dt); }
 
+void TrackViewer::release_device_resources() {
+    environment_.reset();
+    city_->release_device_resources();
+}
+
 void TrackViewer::draw() {
     IDirect3DDevice9* d3d = ctx_.device.get();
-    const CityView view = city_view(ctx_.device, camera_.position, camera_.position + camera_.forward(), 0.9f, false);
+    CityView view = city_view(ctx_.device, camera_.position, camera_.position + camera_.forward(), 0.9f, false);
+    view.headlight_car = &car_world_;  // Scheinwerfer des stehenden Autos (Ansicht 8, 0x40a140)
+
+    CarScene scene;
+    scene.view = view.view;
+    scene.projection = view.projection;
+    scene.lighting = CarLightingScene::InGame;
+    if (!environment_) {
+        try {
+            environment_ = std::make_unique<CarEnvironment>(d3d);
+        } catch (const std::exception& e) {
+            log_line("Strecke: keine Cubemap (%s)", e.what());
+        }
+    }
+    if (environment_) {
+        environment_->render(d3d, view.eye, view.view, [&](const Mat4& v, const Mat4& p, int) {
+            setup_fixed_function(d3d);
+            CityView face = view;
+            face.view = v;
+            face.projection = p;
+            face.forward = normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
+            face.viewport_width = float(CarEnvironment::kEdge);
+            face.headlight_car = nullptr;
+            face.options.road_reflection = 0;
+            face.options.headlights = 0;
+            city_->draw(d3d, textures_, face);
+        }, clear_color());
+        scene.environment = environment_.get();
+        setup_fixed_function(d3d);
+    }
+    const CarPose pose = car_pose_at(car_world_);
+    view.draw_reflected_cars = [&](IDirect3DDevice9* d) {
+        CarScene mirror = CarScene::from_device(d);
+        mirror.shadow = false;
+        car_->draw(d, textures_, mirror, car_pose_at(reflected_placement_matrix(car_world_)));
+    };
+    view.draw_cars = [&](IDirect3DDevice9* d) { car_->draw(d, textures_, scene, pose); };
     city_->draw(d3d, textures_, view);
-    car_->draw(d3d, textures_, car_world_);
-    if (walls_) walls_->draw(d3d, camera_.position, 150.0f);
+    d3d->SetVertexShader(nullptr);
+    d3d->SetPixelShader(nullptr);
+    setup_fixed_function(d3d);
+    if (walls_) {
+        d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
+        d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
+        walls_->draw(d3d, camera_.position, 150.0f);
+    }
 }
 
 CarViewer::CarViewer(Context& ctx) : ctx_(ctx), textures_(ctx.device.get()) { car_ = load_car(ctx, textures_); }
@@ -83,9 +133,11 @@ void CarViewer::draw() {
     const Vec3 eye = {std::cos(yaw_) * distance_, std::sin(yaw_) * distance_, distance_ * 0.3f};
     const Mat4 view = Mat4::look_at(eye, {0, 0, 0.5f}, {0, 0, 1});
     const Mat4 proj = Mat4::perspective(0.9f, float(ctx_.device.width()) / float(ctx_.device.height()), 0.1f, 500.0f);
-    d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
-    d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&proj));
-    car_->draw(d3d, textures_, Mat4::identity());
+    CarScene scene;
+    scene.view = view;
+    scene.projection = proj;
+    scene.lighting = CarLightingScene::FrontEnd;  // Garage: Lichttabelle 0x6f3e18, Schatten _SHADOWFE
+    car_->draw(d3d, textures_, scene, car_pose_at(Mat4::identity()));
 }
 
 }  // namespace nfsu::app

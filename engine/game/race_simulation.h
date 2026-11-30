@@ -35,6 +35,7 @@ struct SimRacer {
     std::unique_ptr<AiDriver> ai;  // Gegner; beim Spieler nur mit autodrive
     float stuck_for = 0;           // Sekunden ohne kStuckDistance Fortschritt (nur KI)
     Vec3 anchor;                   // Ort, an dem diese Zeit begann
+    VehicleControls last_controls; // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
 };
 
 class RaceSimulation {

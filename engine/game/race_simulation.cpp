@@ -143,6 +143,7 @@ void RaceSimulation::physics_step(bool running) {
             c.handbrake = 1;
             c.shift = 0;
         }
+        r.last_controls = c;
         r.vehicle->step(c, kStep);
         resolve_walls(*r.vehicle);
     }

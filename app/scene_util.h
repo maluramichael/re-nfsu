@@ -4,6 +4,8 @@
 
 #include "core/math.h"
 #include "gfx/device.h"
+#include "physics/vehicle.h"
+#include "scene/car_model.h"
 #include "scene/city.h"
 #include "scene/world_view.h"
 
@@ -31,6 +33,29 @@ inline CityView city_view(const Device& device, Vec3 eye, Vec3 target, float fov
     v.viewport_width = float(device.width());
     v.flags = player_view_flags(reverse);
     return v;
+}
+
+// Darstellungspose eines Autos aus der Fahrphysik: Karosserie mit Wanken, Nicken und Einfedern
+// (Vehicle::world_matrix), je Rad Lenkwinkel, Drehwinkel und Einfederung. Die Reihenfolge der Räder legt
+// car_render fest (vorn links, vorn rechts, hinten rechts, hinten links); zugeordnet wird über die Lage des
+// Rads, nicht über den Index. Vorzeichen stimmen überein: Lenkung positiv = links, Drehung positiv = vorwärts,
+// Einfederung positiv = Rad näher an der Karosserie.
+inline CarPose car_pose_of(const Vehicle& vehicle) {
+    CarPose pose;
+    pose.body = vehicle.world_matrix();
+    for (int i = 0; i < 4; ++i) {
+        const WheelState& w = vehicle.wheel(i);
+        const size_t slot = w.front ? (w.left ? 0u : 1u) : (w.left ? 3u : 2u);
+        pose.wheels[slot] = {w.steer, w.spin_angle, w.compression};
+    }
+    return pose;
+}
+
+// Stehendes Auto: Räder in Ruhe.
+inline CarPose car_pose_at(const Mat4& world) {
+    CarPose pose;
+    pose.body = world;
+    return pose;
 }
 
 }  // namespace nfsu::app

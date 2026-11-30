@@ -1,10 +1,13 @@
 #pragma once
-// -mode track: Stadt einer Strecke mit freier Kamera, das Spielerauto steht am Start.
-// -mode car:   ein Auto zum Ansehen, die Kamera kreist (Pfeile drehen und zoomen).
+// -mode track: Stadt einer Strecke mit freier Kamera, das Spielerauto steht am Start. Welt und Auto wie im Rennen:
+//              Spiegelung, Scheinwerfer, Lampen-Flares, car.efx mit Rennlicht und Cubemap aus der Stadt.
+// -mode car:   ein Auto zum Ansehen, die Kamera kreist (Pfeile drehen und zoomen). Frontend-Licht (Lichttabelle
+//              0x6f3e18, Schatten _SHADOWFE), ohne Cubemap (keine Garage als Welt, entspricht Grafikstufe 0).
 #include <memory>
 #include <string>
 
 #include "core/math.h"
+#include "gfx/car_environment.h"
 #include "gfx/texture_cache.h"
 #include "mode.h"
 #include "wall_overlay.h"
@@ -20,6 +23,7 @@ public:
     const char* name() const override { return "track"; }
     void update(float dt) override;
     void draw() override;
+    void release_device_resources() override;
     D3DCOLOR clear_color() const override { return City::clear_color(); }
 
 private:
@@ -27,6 +31,7 @@ private:
     TextureCache textures_;
     std::unique_ptr<City> city_;
     std::unique_ptr<CarModel> car_;
+    std::unique_ptr<CarEnvironment> environment_;
     Mat4 car_world_ = Mat4::identity();
     FreeCamera camera_;
     std::unique_ptr<WallOverlay> walls_;
