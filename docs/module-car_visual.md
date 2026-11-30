@@ -1,5 +1,7 @@
 # Modul car_visual: Serienauto aus der Teile-Datenbank
 
+Stand Runde 2: Die Darstellung (Shader, Licht, Glanz, Spiegelung, Lackhaut, Schatten, Radstellung) steht jetzt in `module-car_render.md`. Überholt sind hier der Punkt "Licht und Glanz in der festen Pipeline" unter "Vermutet", die Lackhaut ohne GLOSS-Alpha und "Rad-Drehung und Lenkeinschlag: die Radmatrizen sind statisch".
+
 Karte #3253. Ersetzt die KIT00-Heuristik in `app/main.cpp` (Namensfilter `<AUTO>_KIT00_*_A`, weiße Karosserie, keine Räder) durch ein Auto, das so zusammengesetzt wird wie in Speed.exe: Teile je Slot aus der Teile-Datenbank in GLOBALB.BUN, Räder an den Radpositionen aus CarTypeInfo, Auspuff und Kennzeichen an den Markern der Solids, Lack aus dem Lackteil, Fenster und Lichter über die Texturumleitung des Spiels.
 
 Quellen: Caliko06-Klon `../_extern/nfsu-browser`, Commit `78f6fc3`: `docs/re/car_assets.md`, `garage.md`, `tuning.md`, `assets.md`, `render_pc.md`, `docs/flare_re.md`, `tools/re/carinfo.py`, Dekompilat `census/ghidra/decomp_0x54c000_0x5f1800.c` (CarRenderInfo) und `decomp_0x401000_0x4a6800.c` (Render-Queue). Einzelne Konstanten aus dem Speicherabbild von Speed.exe (`xp-gamefixes/.local/nfsu/dump/1/image.bin`, nur gelesen).
