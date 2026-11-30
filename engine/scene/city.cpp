@@ -644,6 +644,15 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const Ci
     draw_items(device, f, items_, WorldPass::Opaque, false);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     draw_items(device, f, items_, WorldPass::Blended, false);
+    // 0x409580: nach der Welt die Autos (DrawRaceCarList, DrawShowcaseCarList), dann Emitter und Partikel, zuletzt
+    // die Flares. Zeichnet der Aufrufer die Autos erst nach draw, verdecken sie Flares davor.
+    if (view.draw_cars) {
+        restore_fixed_pipeline(device);
+        view.draw_cars(device);
+        device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+    }
+    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     stats_.flares = draw_lamp_flares(device, f, b, 0);
 
     // Zustand für nachfolgende Zeichner (Auto) zurücksetzen.

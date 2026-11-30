@@ -49,6 +49,7 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - `BuildProjection 0x40dd00` (aus der Disassembly): halb_h = ftol(fov * h_streckung / 2), halb_v = ftol(fov * Verhältnis / 2), m00 = cot(halb_h), m11 = -cot(halb_v), m22 = fern / (fern - nah), m32 = -m22 * nah. Typ 8 hat Verhältnis 0.6002401 (`0x6cccf0`) und h_streckung 1 (Spieleransichten 1.1, `0x6b7c70`). Ergebnis: halb_h 13037, halb_v 7825 Einheiten (Test `world_headlight_projector`).
 - `Effect_SetObjectParams 0x4100a0`: HeadlightWVP = Welt * VP(Ansicht 8) * T(0.5, 0.5, 0) (Disassembly `0x4100c0..0x410138`). HeadlightColor (0.8, 0.8, 0.9, 0) aus `0x7010ac` (nur dort gelesen). Kegeltextur `HEADLIGHTS` (Hash 0x28eefa9c, GLOBALB) über `0x40e740`/`0x40e900`.
 - Rampe `RampTexture_Create 0x40e560`: 64 x 1, Texel 0..32 schwarz, 33..48 weiß, 49..62 0xef.. bis 0x1f.., 63 schwarz; gelesen bei w * 0.005 + 0.5: Licht ab 3,1 m, voll bis 53 m, aus bei 100 m.
+- Richtung der Kegeltextur geprüft: die Disassembly von `0x40b780` (`fsubp st(1)` = DE E9 bei `0x40b7d8`, `0x40b7e8`, `0x40b7fa`) ergibt s = f x oben (rechts) und u = f x s (unten); mit m11 < 0 liegt die obere Texturhälfte von HEADLIGHTS (128 x 64 A8R8G8B8, GLOBALB; zwei helle Lappen oben in der Mitte, Rand rundum schwarz, Bild `runde2-world_render-textur-HEADLIGHTS-4x.png`) auf der Straße unter der Achse, die schwächere breite untere Hälfte über der Achse. Weil der Rand schwarz ist, verschmiert CLAMP nichts. Der helle Keil an Bäumen und Fassaden über der Straße (`nacht_1201_30`) ist dieser obere Streulichtanteil innerhalb von 100 m, also Verhalten des Originals (V für die Rechnung, I für das Aussehen im Spiel).
 - Welche Platzierungen den Scheinwerfer-Effekt bekommen: `0x409580` ruft bei HEADLIGHTS `0x4468a0` mit dem Rückruf `0x409090`, der in jeder Platzierung der Liste Flag 0x200 (+0x2e) setzt; `0x446730` setzt es nach dem Einreihen zurück. Hier: Platzierungsquader schneidet die Scheinwerferpyramide (I: die Liste von Ansicht 8 entsteht genauso über Pyramide und Stufe).
 
 ### R5. Lampen-Flares (V, Modus 2 teilweise I)
@@ -57,6 +58,7 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - `LampFlares_Draw 0x544f30`: Grenzpolygon der Kamera, dessen Sichtliste, je Sektion mit id % 100 < 10 einmal (`0x544e90`), Sektionsquader gegen die Pyramide. Außerhalb aller Polygone keine Lampen.
 - `LampFlare_ProjectAndFade 0x5447c0`: Modus 0 Punkt im Sichtkörper (`0x40dc60`); d² = |Auge - Lampe|², über 40000 nichts, ab 32000 ausgeblendet (`0x6b6350/54`, Modus 2 `0x6b6358/5c`); Ausrichtung a = dot(normalize(Auge - Lampe), Richtung), negativ 0 (Bit 0: Betrag); k = Tiefe / Brennweite.
 - Viereck `0x5443f0` mit der Beschreibung aus `0x6f4150` (Typ 9: `0x6f40d8` = Größe 30..100, Farbe (110, 100, 75), Alpha 110..150, Exponent 1, Zug 4 m zur Kamera, k 0.001..0.1, Textur 2): x = min(1, a^exp * Stärke), halbe Kante = Größe * clamp(k) * 1.5 (`0x6b633c`; nicht im Modus 2), Farbe lerp, Alpha mal Ausblendung, Kanäle höchstens 255, Ecken c ± R ± U mit den Kameraachsen, UV (0,0) (1,0) (1,1) (0,1). `0x40c300` legt die Farbe als A, R, G, B ab und zeichnet einen Fächer mit `world.efx`, Einheitsmatrix und dem Mischzustand der Textur (HEADLIGHTGLOW: +0x56 = 2 additiv). In der Spieleransicht ohne Tiefe schreiben (`0x409580` um `LampFlares_Draw`).
+- Reihenfolge (`0x409580`): Welt, Autos, Emitter, Partikel, dann Flares. `CityView::draw_cars` ruft die Autos an dieser Stelle; ohne Rückruf zeichnet der Aufrufer sie nach `draw` und sie liegen über den Flares.
 - Spiegelung (Modus 2): Mitte auf der gespiegelten Höhe g - (z - g) (Boden g über `GroundQuery__FindSurfaceBelow 0x440a40`, hier `TrackCollision::surface_below`; unter 0,05 m Abstand keine), z-Anteile von R und U mal 10 (`0x6f3df4`): die langen Lichtstreifen auf der nassen Straße. Der Sichtkörpertest im Modus 2 ist im Spiel ein Quader (`0x40db20`), hier der Punkt (I).
 
 ### R6. UV-Verschiebung und Texturanimation (V)
@@ -70,7 +72,7 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - Undurchsichtig vor gemischt (Runde 1): das Spiel zeichnet nach Effekt sortiert in Warteschlangenreihenfolge. Bleibt so, weil gemischte Flächen keine Tiefe schreiben.
 - Flag 0x200 über die Scheinwerferpyramide statt über eine eigene Liste von Ansicht 8 (R4).
 - Während das Spiegelziel gezeichnet wird, liest ein spiegelnder Effekt darin statt des Ziels eine leere Textur (schwarz, also wie `world`). Im Spiel wäre das Ziel zugleich Quelle; vorkommen kann es nur bei 0x240/0x260-Platzierungen mit Straßenmesh.
-- Das Spiegelziel liegt in D3DPOOL_DEFAULT. Damit `Device::resize` (Reset) nicht scheitert, gibt `City::draw` es am Ende jedes Bilds frei, solange der Aufrufer nicht `keep_device_resources(true)` setzt (Integrationsnotiz).
+- Das Spiegelziel liegt in D3DPOOL_DEFAULT. Damit `Device::resize` (Reset) nicht scheitert, gibt `City::draw` es am Ende jedes Bilds frei, solange der Aufrufer nicht `keep_device_resources(true)` setzt (Integrationsnotiz). Gemessen mit `NFSU_SHOT_BENCH=1` (200 Bilder, beast, VSync an): 1001 Knoten 0 24,46 ms behalten gegen 24,53 ms neu, Knoten 40 19,53 gegen 20,63, Knoten 80 19,41 gegen 19,21, 1201/5 23,08 gegen 24,21, 1301/30 19,35 gegen 19,53. Der Unterschied liegt unter 1,2 ms. Stufe 0 (ohne Spiegelung, Scheinwerfer, Flares) braucht an 1001/0 und /40 20,36 und 17,66 ms: die Effekte kosten 2 bis 4 ms, der Rest ist Sektionswahl und Zeichenaufrufe wie in Runde 1.
 - `worldbone`: Knochen in Ruhehaltung (Einheitsmatrizen), Licht als gleichmäßiges Grau 0.5 (Annahme, I). Wer HarmonicCoeff, DiffuseMin und DiffuseRange für die Welt setzt, ist nicht nachgelesen (U).
 
 ## Was das Modul kann (Stand Runde 1, weiter gültig)
@@ -98,7 +100,7 @@ Bilder Runde 1: `~/.claude/screenshots/re-nfsu/3253/world_render-vorher-1001-sta
 | `engine/scene/world_view.h/.cpp` | `player_view_flags`, `placement_visible`, `projected_size`, `choose_lod`, `select_sections`, `wanted_sections`, `Frustum`, `world_view_matrix` |
 | `engine/scene/city.h/.cpp` | `City`: Laden und Zeichnen (Spiegelung, Spieleransicht, Flares), `CityView`, `CityDrawStats` |
 | `engine/gfx/model.h/.cpp` | `Model`: Puffer und Gruppen (`bind_buffers`, `draw_group`), `Model::draw` (feste Pipeline, nfsu_validate), `MaterialTable` |
-| `tests/test_world_effects.cpp` | 7 Fälle gegen Abbild-Konstanten und Daten, dazu `world_night_shots` (Bildbelege, nur mit `NFSU_SHOT_DIR`) |
+| `tests/test_world_effects.cpp` | 7 Fälle gegen Abbild-Konstanten und Daten, dazu `world_night_shots` (Bildbelege, mit `NFSU_SHOT_BENCH=1` auch Bildzeiten; nur mit `NFSU_SHOT_DIR`) |
 | `tests/test_world_render.cpp` | Runde 1: 7 Fälle, `world_render_shots` |
 
 Bildbelege erzeugen:
@@ -204,6 +206,15 @@ city_->draw(d3d, textures_, view);
 ```
 
 `TrackViewer::draw()` genauso mit `view.headlight_car = &car_world_;` (das stehende Auto am Start).
+
+Autos vor den Flares (`0x409580`: Welt, Autos, Emitter, Flares): statt die Autos nach `city_->draw` zu zeichnen, sie in `view.draw_cars` übergeben:
+
+```cpp
+view.draw_cars = [&](IDirect3DDevice9* d) {
+    for (size_t k = 0; k < models_.size(); ++k) models_[k]->draw(d, textures_, sim_->racer(k).vehicle->world_matrix());
+};
+city_->draw(d3d, textures_, view);   // danach keine Autos mehr zeichnen
+```
 
 Reset und Fenstergröße: das Spiegelziel liegt in D3DPOOL_DEFAULT. Standardmäßig gibt `City::draw` es am Ende jedes Bilds frei und legt es im nächsten neu an, damit `Device::resize` nicht scheitert. Sauberer ist: vor `device.resize(...)` bzw. vor jedem `Reset` in `Device::try_restore` für alle lebenden Städte `city->release_device_resources()` aufrufen (z. B. über eine neue `Mode::release_device_resources()`), dann einmalig `city->keep_device_resources(true)` setzen.
 
