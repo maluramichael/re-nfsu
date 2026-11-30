@@ -1,10 +1,58 @@
 # re-nfsu
 
-Eigene Engine für Need for Speed Underground (PC, 2003) in C++ für Windows XP. Sie liest die Spieldaten einer gekauften Installation (Ordner `Cars`, `Tracks`, `FrontEnd`, `Global` usw.) und zeichnet mit Direct3D 9.
+[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-nfsu)
+[![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-nfsu)
 
-Privat (vault). Keine Spieldateien, keine Exe im Repo. Das Formatwissen stammt aus [Caliko06/need-for-speed-underground-browser](https://github.com/Caliko06/need-for-speed-underground-browser) (Commit `78f6fc3`, ohne Lizenz), deshalb nie öffentlich.
+A new engine for Need for Speed Underground (PC, 2003), written from scratch in C++17 with Direct3D 9 and built to run on Windows XP. It reads the data files of an original installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.
 
-- Plan und Stand: [docs/xp-build.md](docs/xp-build.md)
-- Bauen: `pwsh -File tools/build.ps1` (Visual Studio 2022 mit v141_xp)
-- Starten: `.local/bin/nfsu.exe -data <spielverzeichnis>` (Hauptmenü), `-mode race|track|car` für einzelne Teile, Optionen in [docs/xp-build.md](docs/xp-build.md#nfsuexe)
-- Prüfen: `pwsh -File tools/validate.ps1` (alle Daten, Bericht), `pwsh -File tools/shots.ps1` (jeder Modus als Bild)
+You need your own copy of the game. No game data is included in this repository.
+
+## Status
+
+`nfsu.exe` has four modes:
+
+| Mode | What it does |
+|---|---|
+| `menu` (default) | Main menu from the original FrontEnd packages with original art, fonts and language strings. QUICK RACE, mode and track selection lead into a race and back to the menu afterwards |
+| `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics, chase camera, motion blur, tyre smoke, the race HUD, up to three AI opponents, countdown, laps, position, wrong-way detection, engine and music |
+| `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
+| `car` | One car on display with a rotating camera |
+
+Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): car-to-car collision, drift and drag modes, nitro, DirectInput, the car and options menus, vinyls, and more.
+
+Plan, sources and findings per module (in German): [`docs/xp-build.md`](docs/xp-build.md) and the `docs/module-*.md` files. Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
+
+## Building
+
+- Visual Studio 2022 with the "MSVC v141" toolset and "C++ Windows XP Support for VS 2017 (v141)"
+- CMake
+- A Windows 10/11 SDK (for `fxc`, which compiles the shaders to vs/ps_2_0)
+
+```
+pwsh -File tools/build.ps1     # configures Win32 / v141_xp, builds, runs the tests against .local/game
+```
+
+Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files. `pwsh -File tools/validate.ps1` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
+
+## Running
+
+```
+.local/bin/nfsu.exe -data <game directory>                       # main menu
+.local/bin/nfsu.exe -data <game directory> -mode race -track 1001 -car RX7
+.local/bin/nfsu.exe -data <game directory> -mode track -walls
+.local/bin/nfsu.exe -data <game directory> -mode car -car SKYLINE
+```
+
+Or place `nfsu.exe` in the game directory. All options are listed in [`docs/xp-build.md`](docs/xp-build.md#nfsuexe).
+
+## Layout
+
+`engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `shaders/`, `app/` (the executable), `tests/`, `validate/` (data validation tool).
+
+## Credits
+
+File formats, names and much of the game's behaviour were learned from the documentation and notes in [Caliko06/need-for-speed-underground-browser](https://github.com/Caliko06/need-for-speed-underground-browser), a browser port of the game. The code here is my own; the sources for each format and rule are named in the code comments and in `docs/`.
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). This project is not affiliated with or endorsed by Electronic Arts. Need for Speed is a trademark of Electronic Arts Inc.
