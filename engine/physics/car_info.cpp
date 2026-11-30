@@ -49,6 +49,7 @@ CarInfo parse_record(const ByteView& r) {
     c.tuner = r.read<uint32_t>(0xc54) == 0;
 
     const ByteView p = r.sub(kPhys, kRecordSize - kPhys);
+    c.cg_offset = read_vec3(p, 0x0);
     for (size_t i = 0; i < 4; ++i) {
         const size_t o = 0x10 + i * 0x30;
         c.wheels[i].position = read_vec3(p, o);
@@ -60,6 +61,19 @@ CarInfo parse_record(const ByteView& r) {
     c.mass = p.read<float>(0x110);
     c.dimensions = read_vec3(p, 0x114);
     c.inertia = {p.read<float>(0x120), p.read<float>(0x134), p.read<float>(0x148)};
+    c.inertia_matrix = read_floats<16>(p, 0x120);
+    c.ground_yaw_inertia = p.read<float>(0x160);
+    for (size_t i = 0; i < 2; ++i) {
+        SuspensionInfo& s = c.suspension[i];
+        const size_t o = 0x170 + i * 0x20;
+        s.progressive = p.read<float>(o + 0x0);
+        s.spring = p.read<float>(o + 0x4);
+        s.bump = p.read<float>(o + 0x8);
+        s.rebound = p.read<float>(o + 0xc);
+        s.anti_roll = p.read<float>(o + 0x10);
+        s.max_travel = p.read<float>(o + 0x14);
+        s.min_travel = p.read<float>(o + 0x18);
+    }
 
     TransmissionInfo& t = c.transmission;
     t.launch_fraction = p.read<float>(0x1b0);
@@ -67,6 +81,7 @@ CarInfo parse_record(const ByteView& r) {
     t.final_drive_rear = p.read<float>(0x1bc);
     t.rear_drive_split = p.read<float>(0x1c0);
     t.gear_count = p.read<int32_t>(0x1c8);
+    t.clutch_stiffness = p.read<float>(0x1c4);
     t.clutch_rate = p.read<float>(0x1cc);
     t.ratios = read_floats<8>(p, 0x1d0);
 
@@ -81,12 +96,15 @@ CarInfo parse_record(const ByteView& r) {
 
     c.drag = p.read<float>(0x260);
     c.aero = read_floats<3>(p, 0x264);
+    c.steering_ratio = p.read<float>(0x270);
     c.brakes.brake_torque = p.read<float>(0x274);
     c.brakes.handbrake_torque = p.read<float>(0x278);
     c.brakes.front_share = p.read<float>(0x27c);
     c.rear_assist_base = p.read<float>(0x280);
     c.rear_assist_gain = p.read<float>(0x284);
     c.yaw_limit = p.read<float>(0x288);
+    c.yaw_limit_alt = p.read<float>(0x28c);
+    c.top_speed_limit = p.read<float>(0x290);
 
     for (size_t i = 0; i < 5; ++i) {
         c.camera_rows[i] = read_camera_row(r, 0xb60 + i * 16);
