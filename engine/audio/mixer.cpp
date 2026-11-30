@@ -1,0 +1,169 @@
+#include "audio/mixer.h"
+
+#include <algorithm>
+#include <cstring>
+#include <stdexcept>
+
+namespace nfsu::audio {
+namespace {
+constexpr size_t kInputFrames = 1024;  // Eingabeblock je Stimme
+}
+
+// --- SampleSource ----------------------------------------------------------------------------
+
+SampleSource::SampleSource(std::shared_ptr<const PcmSound> sound, bool loop) : sound_(std::move(sound)), loop_(loop) {
+    if (!sound_ || sound_->channels < 1) throw std::invalid_argument("SampleSource: leere Probe");
+    loop_end_ = sound_->frames();
+    if (sound_->looped) {
+        loop_start_ = sound_->loop_start;
+        loop_end_ = std::min<size_t>(size_t(sound_->loop_end) + 1, sound_->frames());  // Tag 0x87 ist einschließlich
+    }
+}
+
+size_t SampleSource::pull(int16_t* out, size_t frames) {
+    const int ch = sound_->channels;
+    size_t done = 0;
+    while (done < frames) {
+        const size_t end = loop_ ? loop_end_ : sound_->frames();
+        if (pos_ >= end) {
+            if (!loop_ || loop_end_ <= loop_start_) break;
+            pos_ = loop_start_;
+        }
+        const size_t n = std::min(frames - done, end - pos_);
+        std::memcpy(out + done * ch, sound_->samples.data() + pos_ * ch, n * ch * sizeof(int16_t));
+        pos_ += n;
+        done += n;
+    }
+    return done;
+}
+
+// --- StreamSource ----------------------------------------------------------------------------
+
+StreamSource::StreamSource(std::shared_ptr<StreamBank> bank, size_t stream_index, bool loop)
+    : bank_(std::move(bank)), decoder_(bank_->data(), bank_->stream(stream_index)), loop_(loop) {}
+
+size_t StreamSource::pull(int16_t* out, size_t frames) {
+    size_t n = decoder_.read(out, frames);
+    if (n == 0 && loop_ && decoder_.length() > 0) {
+        decoder_.rewind();
+        n = decoder_.read(out, frames);
+    }
+    return n;
+}
+
+// --- Voice -----------------------------------------------------------------------------------
+
+Voice::Voice(std::unique_ptr<PcmSource> source) : source_(std::move(source)) {
+    if (!source_) throw std::invalid_argument("Voice ohne Quelle");
+    if (source_->channels() < 1 || source_->channels() > 2)
+        throw std::runtime_error("Stimme: nur ein oder zwei Kanäle, Quelle hat " + std::to_string(source_->channels()));
+    if (source_->rate() == 0) throw std::runtime_error("Stimme: Abtastrate 0");
+    input_.resize(kInputFrames * source_->channels());
+}
+
+bool Voice::next_input(float (&frame)[2]) {
+    if (input_pos_ == input_len_) {
+        input_len_ = source_->pull(input_.data(), kInputFrames);
+        input_pos_ = 0;
+        if (input_len_ == 0) return false;
+    }
+    if (source_->channels() == 1) {
+        frame[0] = frame[1] = input_[input_pos_];
+    } else {
+        frame[0] = input_[input_pos_ * 2];
+        frame[1] = input_[input_pos_ * 2 + 1];
+    }
+    ++input_pos_;
+    return true;
+}
+
+void Voice::mix_into(float* out, size_t frames, uint32_t out_rate) {
+    if (finished_) return;
+    if (stop_) {
+        finished_ = true;
+        return;
+    }
+    if (!primed_) {
+        if (!next_input(cur_)) {
+            finished_ = true;
+            return;
+        }
+        prev_[0] = prev_[1] = 0;  // weicher Einsatz aus der Stille
+        primed_ = true;
+    }
+    const float volume = volume_;
+    const float pan = std::max(-1.0f, std::min(1.0f, float(pan_)));
+    const float gain_l = volume * (pan > 0 ? 1.0f - pan : 1.0f);
+    const float gain_r = volume * (pan < 0 ? 1.0f + pan : 1.0f);
+    const double step = double(source_->rate()) * std::max(0.01f, float(pitch_)) / out_rate;
+
+    // Lineare Interpolation zwischen der vorigen und der aktuellen Eingabeprobe.
+    for (size_t i = 0; i < frames; ++i) {
+        const float f = static_cast<float>(frac_);
+        out[2 * i] += (prev_[0] + (cur_[0] - prev_[0]) * f) * gain_l;
+        out[2 * i + 1] += (prev_[1] + (cur_[1] - prev_[1]) * f) * gain_r;
+        frac_ += step;
+        while (frac_ >= 1.0) {
+            frac_ -= 1.0;
+            prev_[0] = cur_[0];
+            prev_[1] = cur_[1];
+            if (source_ended_) {
+                finished_ = true;
+                return;
+            }
+            if (!next_input(cur_)) {
+                source_ended_ = true;  // noch bis zur Stille ausklingen lassen
+                cur_[0] = cur_[1] = 0;
+            }
+        }
+    }
+}
+
+// --- Mixer -----------------------------------------------------------------------------------
+
+Mixer::Mixer(uint32_t rate) : rate_(rate) {
+    if (rate == 0) throw std::invalid_argument("Mixer: Rate 0");
+}
+
+std::shared_ptr<Voice> Mixer::play(std::unique_ptr<PcmSource> source, float volume) {
+    auto v = std::make_shared<Voice>(std::move(source));
+    v->set_volume(volume);
+    ScopedLock lock(lock_);
+    voices_.push_back(v);
+    return v;
+}
+
+void Mixer::stop_all() {
+    ScopedLock lock(lock_);
+    for (auto& v : voices_) v->stop();
+}
+
+size_t Mixer::voice_count() {
+    ScopedLock lock(lock_);
+    return voices_.size();
+}
+
+void Mixer::render(int16_t* out, size_t frames) {
+    ScopedLock lock(lock_);
+    mix_.assign(frames * 2, 0.0f);
+    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_);
+    voices_.erase(std::remove_if(voices_.begin(), voices_.end(), [](const std::shared_ptr<Voice>& v) { return v->finished(); }),
+                  voices_.end());
+    const float master = master_;
+    uint64_t clipped = 0;
+    for (size_t i = 0; i < frames * 2; ++i) {
+        const float s = mix_[i] * master;
+        if (s > 32767.0f) {
+            out[i] = 32767;
+            ++clipped;
+        } else if (s < -32768.0f) {
+            out[i] = -32768;
+            ++clipped;
+        } else {
+            out[i] = static_cast<int16_t>(s);
+        }
+    }
+    clipped_ += clipped;
+}
+
+}  // namespace nfsu::audio
