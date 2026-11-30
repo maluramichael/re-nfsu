@@ -11,13 +11,11 @@ constexpr uint32_t kStreamRows = 0x00034107;
 constexpr uint32_t kBoundaryPolygons = 0x00034151;
 constexpr uint32_t kVisibleSets = 0x00034152;
 constexpr uint32_t kAlwaysOn = 0x00034154;
-constexpr uint32_t kTrackInfos = 0x00034201;
 
 constexpr size_t kRowSize = 0x38;
 constexpr size_t kPolygonSize = 0x8c;
 constexpr size_t kVisibleSize = 0x94;
 constexpr size_t kAlwaysSize = 0x20;
-constexpr size_t kTrackInfoSize = 0xfc;
 
 constexpr int kMaxPolygonPoints = 16;  // (0x8c - 0xc) / 8
 constexpr int kMaxVisible = 64;        // (0x94 - 0x14) / 2
@@ -105,23 +103,6 @@ TrackStream load_track_stream(const ChunkFile& trackb, int track_id) {
         }
         if (!v.xy.empty()) out.boundaries.push_back(std::move(v));
     }
-    return out;
-}
-
-std::vector<TrackInfo> load_track_infos(const ChunkFile& globalb) {
-    std::vector<TrackInfo> out;
-    globalb.walk([&](const Chunk& c, int) {
-        if (c.id != kTrackInfos) return;
-        for (size_t k = 0; k + kTrackInfoSize <= c.payload.size; k += kTrackInfoSize) {
-            const ByteView r = c.payload.sub(k, kTrackInfoSize);
-            TrackInfo t;
-            t.name = r.read_string(0x00, 0x20);
-            t.region = r.read_string(0x40, 0x08);
-            t.track_id = r.read<int16_t>(0x6c);
-            t.sky_hash = r.read<uint32_t>(0x74);
-            out.push_back(t);
-        }
-    });
     return out;
 }
 

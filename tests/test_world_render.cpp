@@ -18,6 +18,7 @@
 #include "assets/scenery_lod.h"
 #include "assets/texture_material.h"
 #include "assets/track.h"
+#include "assets/track_data.h"
 #include "assets/track_stream.h"
 #include "check.h"
 #include "core/file.h"
@@ -107,7 +108,7 @@ NFSU_TEST(world_track_infos) {
     // assets.md: TrackInfoTable 0x34201 mit 31 Strecken.
     check(t.size() == 31, "GLOBALB: " + str(t.size()) + " Strecken (erwartet 31)");
     std::map<int, std::string> region;
-    for (const TrackInfo& i : t) region[i.track_id] = i.region;
+    for (const TrackInfo& i : t) region[i.id] = i.region;
     check(region[1001] == "L1RA", "GLOBALB: 1001 liegt in L1RA (" + region[1001] + ")");
     check(region[1201] == "L1RB", "GLOBALB: 1201 liegt in L1RB (" + region[1201] + ")");
     check(region[1099] == "L1RX", "GLOBALB: 1099 (Teststrecke) liegt in L1RX (" + region[1099] + ")");
