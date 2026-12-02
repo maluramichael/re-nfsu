@@ -53,6 +53,7 @@ struct WheelState {
     float spin_rate = 0;      // rad/s (wheel+0x28)
     float spin_angle = 0;     // Drehwinkel für die Darstellung, rad (wheel+0x24)
     float grip_scale = 1;     // wheel+0x178
+    int surface = 0;          // Belag unter dem Rad (wheel+0x150)
     float grip_use = 0;       // |F| / Haftgrenze, 0..1 (wheel+0x168)
     float skid = 0;           // Schlupf für Qualm und Spuren, 0..1: |slip| / 6 (wie CarState+0x384 in 0x4789d0)
     bool sliding = false;     // Gleitzweig von 0x587330 (wheel+0x154)
@@ -109,6 +110,7 @@ public:
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
     int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
     float performance_measure() const { return perf_measure_; }  // RideInfo+0x428, Integral der Klasse
+    float theoretical_top_speed() const { return top_speed_; }  // m/s, wo der Luftwiderstand die Beschleunigung einholt
     int launch_pulses() const { return pulse_.count; }
     // Nitro (CarState+0x3b0..+0x3bc, Ticks zu 4000 je s): brennt gerade bzw. Vorrat und Rest in Sekunden.
     bool nitrous_on() const { return nitro_.start != 0; }
@@ -172,7 +174,8 @@ private:
         float grip_use = 0;            // +0x168
         float brake = 0, handbrake = 0;  // +0x170, +0x174
         float grip_scale = 1;          // +0x178
-        float slide_scale = 1;         // +0x180: Driftfaktor der Hinterräder (0x479350), sonst 1
+        float slide_scale = 1;         // +0x180
+        int surface = 0;               // +0x150 Belag (Tabelle 0x6ef2f0): Driftfaktor der Hinterräder (0x479350), sonst 1
         float slip_angle = 0;
         Vec3 local_axis[3];            // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
         Vec3 world_axis[3];            // +0x70
@@ -283,6 +286,7 @@ private:
     float forward_speed_ = 0;
     int perf_class_ = 3;      // RideInfo+0x424
     float perf_measure_ = 0;  // RideInfo+0x428
+    float top_speed_ = 0;
     static constexpr float kNitroTick = 0.00025f;  // 0x6cca38
     struct NitroTank {        // CarState+0x3b0..+0x3bc
         int32_t total = 0;      // +0x3b0

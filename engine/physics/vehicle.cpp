@@ -78,8 +78,12 @@ constexpr float kDriveBoost = 1.5f;              // 0x6f0878
 constexpr float kLateralLoad = 0.8f;             // 0x6f0870
 constexpr float kLateralGain = 2.5f;             // 0x6f086c
 constexpr float kSlideDrag = 0.5f;               // 0x6cc7dc (0x587830)
-constexpr float kSurfaceStatic = 1.0f;           // 0x6ef2f4, Belag 0 (Asphalt)
-constexpr float kSurfaceSliding = 1.0f;          // 0x6ef2f8, Belag 0
+// Reibwerte je Belag (wheel+0x150): Tabelle 0x6ef2f0 mit 0x94 Byte je Belag, Haftung +4, Gleiten +8 (0x587546).
+// Belag 0..7, 10, 11 haben 1.0; 8 und 9 weniger. Weitere Spalten der Tabelle sind nicht übernommen.
+constexpr float kSurfaceGrip[12][2] = {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1},
+                                       {0.97f, 0.957875f}, {0.99f, 0.9813f}, {1, 1}, {1, 1}};
+float surface_static(int s) { return s >= 0 && s < 12 ? kSurfaceGrip[s][0] : 1.0f; }
+float surface_sliding(int s) { return s >= 0 && s < 12 ? kSurfaceGrip[s][1] : 1.0f; }
 constexpr float kWheelAngleWrap = 628.318f;      // 0x6ccbc8
 constexpr float kSpinEpsilon = 1e-5f;            // 0x6ccb7c
 
@@ -212,8 +216,9 @@ constexpr dyn::PairTable kPulseGrip{6, kPulseGripPts};
 // der Widerstand gewinnt und vergleicht mit 0x6b5bd8. Verkehrsautos (Datensatz+0xc54 != 0) haben Klasse 3.
 // Upgrades und die Drift/Drag-Anpassungen davor (Tuningzeilen) fehlen: Serienauto im Straßenrennen.
 int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque, const std::array<float, 10>& up_rpm,
-                              float& integral) {
+                              float& integral, float& top_speed) {
     integral = 0;
+    top_speed = 0;
     if (!info.tuner) return 3;
     const TransmissionInfo& t = info.transmission;
     const float split = t.rear_drive_split;                                                // phys+0x1c0
@@ -246,6 +251,7 @@ int compute_performance_class(const CarInfo& info, const std::array<float, 9>& t
     for (float v = 0; v < kAccelSpeedMax; v += kAccelSpeedStep) {
         const float a = table(v);
         const float drag = v * info.drag * v / info.mass;  // ride+0x2c0 = phys+0x260, ride+0x170 = phys+0x110
+        top_speed = v;  // RideInfo::GetTheoreticalTopSpeed 0x580240 (vermutet: Ende der Integration)
         if (a < drag) break;
         integral += (a - drag) * kAccelSpeedStep;
     }
@@ -324,7 +330,7 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         drivetrain_.down_rpm[static_cast<size_t>(g + 1)] = std::fabs(r) > kSpinEpsilon ? (r_next / r) * x : 0.0f;
     }
     drivetrain_.up_rpm[static_cast<size_t>(n + 1)] = e.redline_rpm;
-    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm, perf_measure_);  // vor dem Faktor auf Eintrag 1
+    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm, perf_measure_, top_speed_);  // vor dem Faktor auf Eintrag 1
     drivetrain_.up_rpm[1] *= drivetrain_.row[23];  // 0x46d390: [+0x84] *= Zeile[+0x5c]
     // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
     uint32_t seed = 0x2d0;
@@ -796,6 +802,7 @@ void Vehicle::aux_suspension(Wheel& w) {
     GroundHit hit;
     if (ground_.query(p, hit) && !hit.is_wall) {
         w.normal = hit.normal;
+        w.surface = hit.surface;
         const float c = dot(body_.axis[2], hit.normal);
         if (!(c < kNoGroundCos)) t = ((hit.height - p.z) * hit.normal.z) / c;
     }
@@ -1245,7 +1252,7 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = kSurfaceSliding * w.tire->sliding_friction * w.slide_scale * w.grip_scale * power_scale_;  // +0x17c
+        float mu = surface_sliding(w.surface) * w.tire->sliding_friction * w.slide_scale * w.grip_scale * power_scale_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1277,7 +1284,7 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = kSurfaceStatic * w.tire->static_friction * w.slide_scale * w.grip_scale * power_scale_ * w.load;
+    const float limit = surface_static(w.surface) * w.tire->static_friction * w.slide_scale * w.grip_scale * power_scale_ * w.load;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
     } else {
@@ -1391,6 +1398,7 @@ void Vehicle::refresh_state() {
         v.contact = w.contact;
         v.hub = w.hub;
         v.grounded = w.in_contact;
+        v.surface = w.surface;
         v.load = w.load;
         v.compression = w.x;
         v.steer = std::atan2(w.local_axis[0].y, w.local_axis[0].x);

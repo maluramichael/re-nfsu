@@ -13,7 +13,8 @@ Nachbau der Drift-Wertung von Speed.exe: `engine/game/drift_scoring.{h,cpp}`, ei
 - Eigene Annahmen: Wandstöße zählen als Kollisionsart 3 (Stoß aus `Vehicle::resolve_contact`), Auto gegen Auto als Art 0;
   Gegnernamen sind die Autonamen; E (Event-Faktor) = 1.0; Uhr der Wertung ist die Simulationsuhr; der Rangliste fehlen die
   wechselnden Ansichten 0x4a34c0/0x4a3690/0x4a37d0; Text "GAIN X%d WITH" nach dem Vorgabetext des Pakets.
-- Fehlt: Belag 3 je Rad (die Kollision liefert noch keinen Belag), daher B = 1; Zusatzposten 1..10 (Bonusbelag, Wand, Pendeln,
+- Belag je Rad kommt aus der Kollision (wheel+0x150), Belag 3 liegt auf allen Driftstrecken (Test `drift_bonus_surface`); die theoretische Höchstgeschwindigkeit ist das Ende der Integration der Leistungsklasse (vermutet).
+- Fehlt: Zusatzposten 1..10 (Bonusbelag, Wand, Pendeln,
   Meilensteine; nur Stil-Summe); die zweite Zählung 0x42f650; Platz je Runde; Online.
 
 ## Spezifikation
