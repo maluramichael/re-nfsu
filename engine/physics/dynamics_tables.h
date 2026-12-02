@@ -92,13 +92,24 @@ inline constexpr float kLimiterCut[8] = {0.05f, 0.04f, 0.055f, 0.06f, 0.07f, 0.0
 inline constexpr float kSteerMaxData[10] = {45, 23, 11, 5.5f, 4, 3.1f, 2.9f, 2.9f, 2.9f, 2.9f};       // 0x705f48 -> 0x700178
 inline constexpr float kSteerSpeedData[10] = {1, 0.92f, 0.78f, 0.64f, 0.54f, 0.48f, 0.42f, 0.38f, 0.34f, 0.32f};  // 0x705f84 -> 0x700150
 inline constexpr float kSteerInputData[6] = {1, 1.1f, 1.2f, 1.25f, 1.35f, 1.45f};                   // 0x705f70 -> 0x700220
+// Gegenlenken 0x460a80: Driftmodus (0x4607a0) Tabelle 0x705f34, sonst 0x705f20.
 inline constexpr float kCounterSteerData[5] = {0.525f, 0.55f, 0.575f, 0.6f, 1};                      // 0x705f34 -> 0x7001dc
+inline constexpr float kCounterSteerStreetData[5] = {0.65f, 0.7f, 0.74f, 0.77f, 0.9f};               // 0x705f20 -> 0x7001c8
 inline constexpr float kSteerRateData[6] = {1, 1.1f, 2.2f, 3.1f, 3.7f, 4.5f};                       // 0x705f98 -> 0x7001f0
 inline constexpr float kSteerRateInputData[6] = {1, 1.1f, 1.25f, 1.4f, 1.5f, 1.65f};                // 0x705fac -> 0x700208
 inline constexpr UniformTable kSteerMax{10, 0, 160, kSteerMaxData};
 inline constexpr UniformTable kSteerSpeed{10, 0, 160, kSteerSpeedData};
 inline constexpr UniformTable kSteerInput{6, 0, 1, kSteerInputData};
 inline constexpr UniformTable kCounterSteer{5, 0, 1, kCounterSteerData};
+inline constexpr UniformTable kCounterSteerStreet{5, 0, 1, kCounterSteerStreetData};
+
+// Drift-Gierdämpfung 0x479350: Anteil über |Schräglauf| in rad (Paartabelle, in der eigenen Exe 0x779aa4 mit
+// Punkten ab 0x779b60, gebaut zur Laufzeit), ab 90 Grad 0.
+inline constexpr float kDriftYawPts[5][2] = {{0, 0}, {0.785398f, 0.7f}, {1.308997f, 0.9f}, {1.553343f, 1}, {1.570796f, 0}};
+inline constexpr PairTable kDriftYaw{5, kDriftYawPts};
+// Gleitfaktor der Hinterräder (wheel+0x180) über 0.55 |Gierrate| + 0.45 |Schräglauf|, Tabelle 0x705e1c -> 0x6ffe6c.
+inline constexpr float kDriftSlideData[10] = {1.1f, 0.93f, 0.86f, 0.82f, 0.8f, 0.792f, 0.78f, 0.77f, 0.765f, 0.76f};
+inline constexpr UniformTable kDriftSlide{10, 0, 1, kDriftSlideData};
 inline constexpr UniformTable kSteerRate{6, 0, 10, kSteerRateData};
 inline constexpr UniformTable kSteerRateInput{6, 0, 1, kSteerRateInputData};
 

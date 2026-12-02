@@ -115,7 +115,12 @@ public:
     // PhysicsMover 0x479160 mit car+0x404: Faktor auf das Motormoment (Engine+0xa0) und auf Gleit- und Haftgrenze
     // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
     void set_power_scale(float s) { power_scale_ = s; }
-    float power_scale() const { return power_scale_; }  // CarState+0x3c8, Takte des Startimpulses (0x479640)
+    float power_scale() const { return power_scale_; }
+    // Rennart und Schwierigkeit [0x78a3fc] (0 leicht bis 2 schwer, Spalte der Drift-Gierdämpfung). Schaltet
+    // Grundgriff, Heckhilfe, Gegenlenktabelle, Drift-Gierdämpfung 0x479350 und die Drag-Teile von 0x4774a0,
+    // 0x46cff0 und 0x479290. Die Fahrdaten für den Drift baut upgraded(..., DriveMode::Drift).
+    void set_mode(DriveMode mode, int difficulty);
+    DriveMode mode() const { return mode_; }
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
     const CarInfo& info() const { return info_; }
@@ -165,6 +170,7 @@ private:
         float grip_use = 0;            // +0x168
         float brake = 0, handbrake = 0;  // +0x170, +0x174
         float grip_scale = 1;          // +0x178
+        float slide_scale = 1;         // +0x180: Driftfaktor der Hinterräder (0x479350), sonst 1
         float slip_angle = 0;
         Vec3 local_axis[3];            // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
         Vec3 world_axis[3];            // +0x70
@@ -235,6 +241,9 @@ private:
     void random_offsets();
     void steering(const VehicleControls& c, float dt);
     void launch_pulse(float dt);
+    void drift_yaw_damping();
+    void drag_pitch();
+    bool drag_nitro_kick() const;
     void nitrous_update(bool press);
     void nitrous_stop();
     int64_t ticks() const { return int64_t(time_ * 4000.0); }
@@ -279,6 +288,14 @@ private:
         int64_t start = 0;      // +0x3bc: Uhr beim Zünden, 0 = aus
     } nitro_;
     float power_scale_ = 1;   // car+0x404 (Gummiband)
+    DriveMode mode_ = DriveMode::Street;
+    int difficulty_ = 1;      // [0x78a3fc]
+    Vec3 vel_prev_;           // Geschwindigkeit am Ende des letzten Bilds
+    float forward_accel_ = 0; // Car::GetForwardAcceleration 0x429cc0: car+0x80 (0x426930) mal car+0x90
+    // Stand am Bildende (CarState 0x4789d0, Car-Matrix), gilt in den Teilschritten des nächsten Bilds.
+    float frame_slip_ = 0;    // CarState::GetSlipAngle 0x464ed0
+    float frame_yaw_ = 0;     // CarState+0x98
+    Vec3 frame_axis_[3];      // car+0x90, +0xa0, +0xb0
     struct LaunchPulse {      // CarState+0x3c8..+0x3d4 (0x479640)
         int count = 0;        // +0x3c8: verbleibende Takte
         float timer = 0;      // +0x3cc: Restzeit des Takts

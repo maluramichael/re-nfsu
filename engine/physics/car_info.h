@@ -140,10 +140,19 @@ struct UpgradeSpec {
     }
 };
 
-// CompleatCarPhysicsInfo::BuildCarPhysicsInfo 0x575960 mit 0x575a10, 0x575a90, 0x575b30, 0x575bc0, 0x576360 und
-// BuildBodyInfo 0x576250: Serienblock kopieren, je Pfad die Zeile der Stufe ersetzen oder addieren, Masse und
-// Trägheit neu.
-CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec);
+// Rennart für die Fahrphysik: Drag [0x78a344], Drift [0x78a345] (in der eigenen Exe 0x78a334/0x78a335), sonst
+// Straßenrennen (Rundkurs, Sprint, Knockout, freie Fahrt).
+enum class DriveMode : uint8_t { Street, Drag, Drift };
+
+// RideInfo::RebuildPhysicsInfo 0x57f2b0 bis vor die Beschleunigungstabelle:
+// 1. CompleatCarPhysicsInfo::BuildCarPhysicsInfo 0x575960 mit 0x575a10, 0x575a90, 0x575b30, 0x575bc0, 0x576360
+//    und BuildBodyInfo 0x576250: Serienblock kopieren, je Pfad die Zeile der Stufe ersetzen oder addieren, Masse
+//    und Trägheit neu.
+// 2. Nur im Driftrennen: die Zeile der Antriebsart (0x473fc0 über +0x1c0) zieht Masse, Bodenträgheit und
+//    Reifengriff anteilig zur Serie zurück und rastet die Antriebsaufteilung +0x1c0 ein (auch beim Serienauto).
+// 3. Abtrieb +0x264..+0x26c plus (Satz+0x7d0 + Satz+0x800) * (Gewicht + Fahrwerk + Reifen) / 9, im Drift mal
+//    Zeile[17].
+CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec, DriveMode mode = DriveMode::Street);
 
 // Liest alle CarTypeInfo-Datensätze aus GLOBALB.BUN. Wirft, wenn der Chunk fehlt oder die Größe nicht passt.
 std::vector<CarInfo> load_car_infos(const ChunkFile& globalb);
