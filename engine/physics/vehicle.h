@@ -78,8 +78,9 @@ public:
     void resolve_contact(Vec3 normal, float depth);
 
     // Auto gegen Auto: Quader-Überlappung in der Ebene, Stoß nach Contact::ResolveImpulse 0x46bae0 zwischen zwei
-    // CarCollisionBody. true, wenn sich die Autos berührt haben.
-    static bool collide(Vehicle& a, Vehicle& b);
+    // CarCollisionBody. true, wenn sich die Autos berührt haben; impulse bekommt den Betrag des Stoßes (0, wenn sie
+    // auseinanderfahren), wie ihn 0x465830 an die Crashkamera 0x465d00 weitergibt.
+    static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
 
     // Zustand
     Vec3 position() const;        // Modellursprung in der Welt
