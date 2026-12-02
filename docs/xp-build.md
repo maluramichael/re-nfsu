@@ -218,7 +218,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Lichtschein der Autos: Flare-Typ je Marker und Textur-Tabelle 0x72fa14 ungeklärt. LIGHTSTREAKS 0x409b70, Weltemitter (0x35020) und Smokeables fehlen.
 - Autos: Vinyls, Abziehbilder, Neon fehlen; Laternen der Strecke (LightTree 0x5413e0) wirken nicht aufs Autolicht; Radmatrizen des Spiels (FUN_0042a120) nicht gelesen.
 - Cubemap-Seiten ohne Partikel und Schein; Seitenkameras (0x40ad60) nicht gegen das Original geprüft.
-- Zuschauer ohne Knochenanimation, kein echtes Streaming, Strecke 1001 vermisst 3 Texturen, 1201 60; `STREAML1RX.BUN` (1099) lädt nicht.
+- Zuschauer ohne Knochenanimation, kein echtes Streaming, Strecke 1001 vermisst 3 Texturen, 1201 60. Die Teststrecke 1099 lädt mit dem Streckenlader (39 Blöcke, Himmel, Start; 02.12.2026); nur das Laden der ganzen `STREAML1RX.BUN` über den alten Weg scheitert an TRN_GUARDRAIL_01.
 - Bildzeit: Sektionswahl und Zeichenaufrufe nicht optimiert (Hüllbaum 0x34104 ungenutzt). Das Original zeichnet die sechs Cubemap-Seiten auch in jedem Bild (alle Ansichten fest aktiv, RenderViews_InitLists 0x40ac80). Echte Zahlen kommen erst vom XP-Testrechner.
 
 **Kamera**
