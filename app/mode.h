@@ -4,6 +4,7 @@
 // zerstört dann den alten Modus (Texturen, Stadt) und baut den neuen über make_mode.
 #include <d3d9.h>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -35,6 +36,9 @@ struct ModeRequest {
     bool reverse = false;
     bool from_menu = false;  // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück
     std::string event;       // Rennart wie -event; leer = aus den Optionen
+    std::string car;         // Spielerauto aus der Autowahl; leer = -car
+    bool has_levels = false; // Leistungsstufen aus dem Tuning (sonst -tune)
+    std::array<int, 11> levels{};
 };
 
 class Mode {

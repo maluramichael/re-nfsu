@@ -72,7 +72,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
 ```
 
-`-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Eine Garage zum Auswählen fehlt.
+`-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Im Menü wählt man nach der Strecke das Auto (MU_QuickRaceCarSelect.fng über GarageMain.fng, Auto in 3D mit Frontend-Licht) und mit C die Stufen der neun Leistungspfade (MU_PerformanceStats.fng); Auto und Stufen gehen ins Rennen, die KI übernimmt die Stufen.
 
 `-fixed-dt` setzt eine feste Schrittweite: Die Zeit zählt Bilder mal Schritt statt Uhrzeit, so liefern Läufe mit `-shot` Bild für Bild dasselbe (Pixelvergleich nach Shader-Änderungen).
 
@@ -228,7 +228,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 **Anzeige, Eingabe, Oberfläche**
 - HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
 - DirectInput 8 fehlt (Lenkrad, Pad). Pause ohne Optionen (MU_PauseOptions_PC.fng), Ergebnis ohne PostRaceMenu/PostRaceStats.
-- Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte, Auto- und Optionsmenüs fehlen.
+- Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte, Optionsmenüs fehlen. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: die Listen, Vorschaubilder, Markenlogos, Wertebalken und Preise baut das Spiel im Code (GarageMainScreen 0x4af620, GaragePerfTuner 0x50a5d0), das ist nicht nachgebaut; die optischen Teile der Garage (Karosserie, Felgen, Lack, Vinyls, Abziehbilder) fehlen.
 
 **Ton**
 - Nicht angehört. Motor ist eine Schleife mit Tonhöhe statt der vier Stimmketten.

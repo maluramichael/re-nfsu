@@ -41,9 +41,10 @@ FrontEnd::FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const 
       renderer_(device) {}
 
 void FrontEnd::handle_input(const Window& window) {
-    const int vk[6] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
-    const MenuKey key[6] = {MenuKey::Up, MenuKey::Down, MenuKey::Left, MenuKey::Right, MenuKey::Accept, MenuKey::Back};
-    for (int i = 0; i < 6; ++i) {
+    const int vk[7] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C'};
+    const MenuKey key[7] = {MenuKey::Up,     MenuKey::Down, MenuKey::Left,     MenuKey::Right,
+                            MenuKey::Accept, MenuKey::Back, MenuKey::Customize};
+    for (int i = 0; i < 7; ++i) {
         const bool down = window.key_down(vk[i]);
         if (down && !keys_[i]) flow_.press(key[i]);
         keys_[i] = down;

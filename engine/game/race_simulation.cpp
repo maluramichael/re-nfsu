@@ -54,9 +54,11 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         SimRacer r;
         r.car = cars[k];
         const CarInfo& stock = find_car_info(car_infos_, cars[k]);
-        const bool rebuild = setup.tune > 0 || setup.mode == DriveMode::Drift;
-        r.vehicle = std::make_unique<Vehicle>(
-            rebuild ? upgraded(stock, UpgradeSpec::all(setup.tune), setup.mode) : stock, *collision_);
+        const UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
+        bool tuned = false;
+        for (int l : spec.level) tuned = tuned || l > 0;
+        const bool rebuild = tuned || setup.mode == DriveMode::Drift;
+        r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->reset(grid[k].position, grid[k].heading);
         if (!human || setup.autodrive) {

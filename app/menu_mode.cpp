@@ -1,5 +1,6 @@
 #include "menu_mode.h"
 
+#include <cmath>
 #include <string>
 #include <utility>
 
@@ -30,13 +31,15 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
     else if (name == "right") out = MenuKey::Right;
     else if (name == "accept" || name == "enter") out = MenuKey::Accept;
     else if (name == "back") out = MenuKey::Back;
+    else if (name == "customize") out = MenuKey::Customize;
     else return false;
     return true;
 }
 
 }  // namespace
 
-MenuMode::MenuMode(Context& ctx) : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir) {
+MenuMode::MenuMode(Context& ctx)
+    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), car_textures_(ctx.device.get()) {
     keys_ = std::move(ctx.menu_keys);
     ctx.menu_keys.clear();
     ctx.audio.play_menu_music();
@@ -62,6 +65,7 @@ void MenuMode::update(float dt) {
     press_scripted(dt);
     menu_.handle_input(ctx_.window);
     menu_.update(dt);
+    update_car(dt);
     if (auto r = menu_.take_race_request()) {
         log_line("Menü: Rennen Modus %d, Strecke %d%s", int(r->mode), r->track_id, r->reverse ? ", rückwärts" : "");
         ModeRequest next;
@@ -70,10 +74,47 @@ void MenuMode::update(float dt) {
         next.reverse = r->reverse;
         next.from_menu = true;
         next.event = event_name(r->mode);
+        next.car = r->car;
+        next.has_levels = true;
+        next.levels = r->levels;
         request(next);
     }
 }
 
-void MenuMode::draw() { menu_.draw(ctx_.device.width(), ctx_.device.height()); }
+// Autowahl: das gewählte Auto laden (Serienlack, Serienrad) und langsam drehen.
+void MenuMode::update_car(float dt) {
+    const frontend::FrontEndFlow& flow = menu_.flow();
+    if (!flow.shows_car() || flow.car().empty()) return;
+    car_yaw_ += dt * 0.4f;
+    if (flow.car() == car_name_ && car_) return;
+    try {
+        if (!catalog_) {
+            catalog_ = std::make_unique<CarCatalog>(ctx_.options.data_dir);
+            catalog_->upload_textures(car_textures_);
+        }
+        car_ = std::make_unique<CarModel>(ctx_.device.get(), car_textures_, assemble_car(*catalog_, flow.car()));
+    } catch (const std::exception& e) {
+        log_line("Menü: Auto %s nicht ladbar (%s)", flow.car().c_str(), e.what());
+        car_.reset();
+    }
+    car_name_ = flow.car();
+}
+
+void MenuMode::draw() {
+    if (menu_.flow().shows_car() && car_) {
+        IDirect3DDevice9* d3d = ctx_.device.get();
+        const float distance = 6.0f;
+        const Vec3 eye = {std::cos(car_yaw_) * distance, std::sin(car_yaw_) * distance, 1.6f};
+        CarScene scene;
+        scene.view = Mat4::look_at(eye, {0, 0, 0.6f}, {0, 0, 1});
+        scene.projection =
+            Mat4::perspective(0.9f, float(ctx_.device.width()) / float(ctx_.device.height()), 0.1f, 100.0f);
+        scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
+        car_->draw(d3d, car_textures_, scene, CarPose{});
+        d3d->SetVertexShader(nullptr);
+        d3d->SetPixelShader(nullptr);
+    }
+    menu_.draw(ctx_.device.width(), ctx_.device.height());
+}
 
 }  // namespace nfsu::app

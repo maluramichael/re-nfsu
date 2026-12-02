@@ -27,7 +27,8 @@ namespace nfsu::app {
 
 class RaceSession final : public Mode {
 public:
-    RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu, const std::string& event);
+    // request: Strecke, Richtung, Rennart und Auto schon aufgelöst (make_mode).
+    RaceSession(Context& ctx, const ModeRequest& request);
     ~RaceSession() override;
     const char* name() const override { return "race"; }
     void update(float dt) override;
@@ -51,6 +52,7 @@ private:
     bool reverse_ = false;
     bool from_menu_ = false;
     std::string event_;
+    ModeRequest request_;  // für Restart
     bool paused_ = false;
     bool results_ = false;
     bool keys_[256];  // Stand der Tasten im letzten Bild, anfangs alle gedrückt (Taste aus dem Menü loslassen)
