@@ -61,7 +61,10 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
     if (opt.walls) walls_ = std::make_unique<WallOverlay>(collision);
 }
 
-void TrackViewer::update(float dt) { camera_.update(ctx_.window, dt); }
+void TrackViewer::update(float dt) {
+    clock_ += dt;
+    camera_.update(ctx_.window, dt);
+}
 
 void TrackViewer::release_device_resources() {
     environment_.reset();
@@ -71,6 +74,7 @@ void TrackViewer::release_device_resources() {
 void TrackViewer::draw() {
     IDirect3DDevice9* d3d = ctx_.device.get();
     CityView view = city_view(ctx_.device, camera_.position, camera_.position + camera_.forward(), 0.9f, false);
+    view.time = float(clock_);
     view.headlight_car = &car_world_;  // Scheinwerfer des stehenden Autos (Ansicht 8, 0x40a140)
 
     CarScene scene;
