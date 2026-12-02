@@ -26,6 +26,7 @@ const std::array<FlareLayer, 9> kFlareLayers = {{
     {30, 100, {110, 100, 75, 110}, {110, 100, 75, 150}, 1.0f, 4.0f, 0.001f, 0.1f, 2}, // 0x6f40d8
 }};
 
+// Typ -> Lagen, Tabelle 0x6f4150 (je zwei Zeiger auf die Lagen oben).
 const std::array<FlareType, 10> kFlareTypes = {{
     {0, 1}, {2, -1}, {3, -1}, {4, -1}, {5, -1}, {6, -1}, {7, -1}, {0, 1}, {0, 1}, {8, -1},
 }};

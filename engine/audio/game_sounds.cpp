@@ -43,7 +43,7 @@ std::string exhaust_bank_path(const std::string& game_dir, int family, int level
 }
 
 int engine_family_for_car(int car_index) {
-    // Caliko06 sound.md Abschnitt 4 "Bank choice": Fahrzeugindex -> Familie.
+    // Caliko06 sound.md Abschnitt 4 "Bank choice": Fahrzeugindex -> Familie, Tabelle 0x6f8100.
     static const int kFamily[20] = {2, 0, 0, 0, 0, 0, 2, 2, 1, 3, 2, 2, 3, 2, 2, 3, 1, 0, 2, 1};
     return car_index >= 0 && car_index < 20 ? kFamily[car_index] : -1;
 }
