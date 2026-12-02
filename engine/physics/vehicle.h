@@ -106,7 +106,11 @@ public:
     float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
     int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
-    int launch_pulses() const { return pulse_.count; }  // CarState+0x3c8, Takte des Startimpulses (0x479640)
+    int launch_pulses() const { return pulse_.count; }
+    // PhysicsMover 0x479160 mit car+0x404: Faktor auf das Motormoment (Engine+0xa0) und auf Gleit- und Haftgrenze
+    // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
+    void set_power_scale(float s) { power_scale_ = s; }
+    float power_scale() const { return power_scale_; }  // CarState+0x3c8, Takte des Startimpulses (0x479640)
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
     const CarInfo& info() const { return info_; }
@@ -259,6 +263,7 @@ private:
     int wheels_on_ground_ = 0;
     float forward_speed_ = 0;
     int perf_class_ = 3;      // RideInfo+0x424
+    float power_scale_ = 1;   // car+0x404 (Gummiband)
     struct LaunchPulse {      // CarState+0x3c8..+0x3d4 (0x479640)
         int count = 0;        // +0x3c8: verbleibende Takte
         float timer = 0;      // +0x3cc: Restzeit des Takts
