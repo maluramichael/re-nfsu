@@ -154,7 +154,8 @@ NFSU_TEST(vehicle_acceleration) {
         const float t100 = time_to_speed(v, 27.78f);
         check(t100 > 3.0f && t100 < 9.0f, fmt("RX7 0-100 km/h in %.2f s, Gang %.0f", t100, v.gear()));
         check(v.gear() >= 2, "RX7 hat beim Beschleunigen hochgeschaltet");
-        check(std::fabs(v.position().y) < 0.5f && std::fabs(v.heading()) < 0.02f,
+        // Startimpuls 0x479640: beim Anfahren hat eine Seite bis zu 1 s Griff mal 0.667 (RX7), daher bis 1 m.
+        check(std::fabs(v.position().y) < 1.0f && std::fabs(v.heading()) < 0.02f,
               fmt("RX7 fährt geradeaus (y %.3f m, Kurs %.4f rad)", v.position().y, v.heading()));
     }
     {

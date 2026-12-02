@@ -150,6 +150,104 @@ NFSU_TEST(dynamics_acceleration) {
     check(std::fabs(v.shift_up_rpm(1) - 7900) < 1, fmt("SKYLINE 1->2 bei %.0f U/min (accel.md 7900)", v.shift_up_rpm(1)));
 }
 
+NFSU_TEST(dynamics_performance_class) {
+    // RebuildPhysicsInfo 0x57f2b0 / MakeAccelerationTable 0x581b30: Klasse 0..3, Verkehrsautos 3. Werte des Spiels
+    // fehlen im Speicherabbild (nur ungebaute RideInfos, +0x424 = 0xff), deshalb Plausibilität.
+    FlatGround ground;
+    std::string list;
+    int skyline = -1, worst_tuner = -1;
+    bool range_ok = true, traffic_ok = true;
+    for (const CarInfo& info : cars(game_dir)) {
+        const int k = Vehicle(info, ground).performance_class();
+        range_ok = range_ok && k >= 0 && k <= 3;
+        if (!info.tuner) traffic_ok = traffic_ok && k == 3;
+        else {
+            worst_tuner = std::max(worst_tuner, k);
+            list += info.name + "=" + std::to_string(k) + " ";
+        }
+        if (info.name == "SKYLINE") skyline = k;
+    }
+    check(range_ok && traffic_ok, "Klassen 0..3, Verkehrsautos 3");
+    check(skyline >= 0 && skyline <= worst_tuner, fmt("SKYLINE Klasse %d, langsamste Tunerklasse %d", skyline, worst_tuner));
+    check(true, "Tuner: " + list);
+}
+
+NFSU_TEST(dynamics_upgrades) {
+    // BuildCarPhysicsInfo 0x575960; Werte GOLF aus Caliko06 tuning.md Abschnitt 1: Masse 1.33, Gewicht L1..3 mal
+    // 0.949/0.900/0.850, Getriebe L3 mit 6. Gang 0.73, Nitro L1..3 = 2/4/6 s in 2/4/6 Schüssen; accel.md: Stärke L3 0.5.
+    const CarInfo& golf = find_car_info(cars(game_dir), "GOLF");
+    const CarInfo same = upgraded(golf, UpgradeSpec{});
+    check(same.mass == golf.mass && same.engine.torque == golf.engine.torque && same.nitrous_shots == 0,
+          fmt("Stufe 0 = Serie (Masse %.3f, Nitro %d Schüsse)", same.mass, same.nitrous_shots));
+    const float want[3] = {0.949f, 0.900f, 0.850f};
+    bool mass_ok = true, nos_ok = true;
+    for (int l = 1; l <= 3; ++l) {
+        UpgradeSpec s;
+        s.level[0] = l;
+        s.level[4] = l;
+        const CarInfo u = upgraded(golf, s);
+        mass_ok = mass_ok && std::fabs(u.mass / golf.mass - want[l - 1]) < 0.002f;
+        nos_ok = nos_ok && u.nitrous_seconds == float(2 * l) && u.nitrous_shots == 2 * l;
+    }
+    check(std::fabs(golf.mass - 1.33f) < 0.005f && mass_ok, fmt("Gewicht L1..3 (Serie %.3f t)", golf.mass));
+    check(nos_ok, "Nitro L1..3: 2/4/6 s in 2/4/6 Schüssen");
+    const CarInfo l3 = upgraded(golf, UpgradeSpec::all(3));
+    check(l3.transmission.gear_count == 6 && std::fabs(l3.transmission.ratios[7] - 0.73f) < 0.005f &&
+              std::fabs(l3.nitrous_strength - 0.5f) < 1e-4f,
+          fmt("L3: %d Gänge, 6. Gang %.3f, Nitrostärke %.3f", l3.transmission.gear_count, l3.transmission.ratios[7],
+              l3.nitrous_strength));
+    FlatGround ground;
+    Vehicle stock_v(golf, ground), tuned_v(l3, ground);
+    check(tuned_v.performance_class() <= stock_v.performance_class(),
+          fmt("Leistungsklasse Serie %d, L3 %d", stock_v.performance_class(), tuned_v.performance_class()));
+}
+
+NFSU_TEST(dynamics_nitrous) {
+    // GOLF Stufe 3: 6 s in 6 Schüssen, Stärke 0.5. Ein Druck zieht einen Schuss (1 s) ab und brennt den Rest (5 s),
+    // danach ist der Tank leer (0x4654f0, 0x465430, 0x465530). Mit Nitro ist das Auto nach 3 s schneller.
+    const CarInfo l3 = upgraded(find_car_info(cars(game_dir), "GOLF"), UpgradeSpec::all(3));
+    FlatGround ground;
+    VehicleControls c;
+    c.throttle = 1;
+    VehicleControls n = c;
+    n.nitrous = true;
+    Vehicle burn(l3, ground);
+    for (int i = 0; i < 180; ++i) burn.step(c, kDt);
+    burn.step(n, kDt);
+    const bool lit = burn.nitrous_on();
+    float burned = 0;
+    for (int i = 0; i < 600 && burn.nitrous_on(); ++i) burn.step(c, kDt), burned += kDt;
+    check(lit && std::fabs(burned - 5.0f) < 0.05f && burn.nitrous_left() == 0 && std::fabs(burn.nitrous_total() - 6.0f) < 1e-3f,
+          fmt("Nitro brennt %.2f s, Rest %.2f s von %.1f s", burned, burn.nitrous_left(), burn.nitrous_total()));
+    Vehicle a(l3, ground), b(l3, ground);
+    for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
+    a.step(n, kDt);
+    b.step(c, kDt);
+    for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
+    check(a.speed() > b.speed() + 1.0f, fmt("nach 3 s Nitro %.1f km/h, ohne %.1f km/h", a.speed() * 3.6f, b.speed() * 3.6f));
+}
+
+NFSU_TEST(dynamics_launch_pulse) {
+    // 0x479640: Heckantrieb mit Radschlupf über 0.5 m/s unter 15 mph startet Takte, nach 1 s ohne 2.5 m/s Schlupf
+    // ist Schluss. Allrad (SKYLINE) schlupft beim Anfahren nicht genug.
+    FlatGround ground;
+    VehicleControls c;
+    c.throttle = 1;
+    int rx7_max = 0, rx7_after = -1, skyline_max = 0;
+    Vehicle rx7(find_car_info(cars(game_dir), "RX7"), ground);
+    Vehicle skyline(find_car_info(cars(game_dir), "SKYLINE"), ground);
+    for (int i = 0; i < 180; ++i) {
+        rx7.step(c, kDt);
+        skyline.step(c, kDt);
+        rx7_max = std::max(rx7_max, rx7.launch_pulses());
+        skyline_max = std::max(skyline_max, skyline.launch_pulses());
+    }
+    rx7_after = rx7.launch_pulses();
+    check(rx7_max >= 3 && rx7_max <= 6 && rx7_after == 0,
+          fmt("RX7: %d Takte beim Anfahren, nach 3 s %d", rx7_max, rx7_after));
+    check(skyline_max == 0, fmt("SKYLINE: kein Startimpuls (%d)", skyline_max));
+}
+
 NFSU_TEST(dynamics_reverse_and_wheels) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
@@ -196,4 +294,61 @@ NFSU_TEST(dynamics_deterministic) {
     }
     check(out[0][0] == out[1][0] && out[0][1] == out[1][1] && out[0][2] == out[1][2] && out[0][3] == out[1][3],
           fmt("zwei Läufe bitgleich (x %.4f, y %.4f, Wanken %.5f)", out[0][0], out[0][1], out[0][2]));
+}
+
+NFSU_TEST(dynamics_drift_drag) {
+    // Drift: RebuildPhysicsInfo 0x57f2b0 rastet die Antriebsaufteilung auf die Zeilenmitte (Heck 0.825) und zieht
+    // Masse und Reifen der Stufe 3 anteilig zur Serie zurück; im Fahren gilt Grundgriff 1.0 statt 0.85 und die
+    // Gierdämpfung 0x479350. Drag: Front hebt sich beim Beschleunigen (0x479290).
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    const CarInfo d0 = upgraded(rx7, UpgradeSpec{}, DriveMode::Drift);
+    const CarInfo s3 = upgraded(rx7, UpgradeSpec::all(3));
+    const CarInfo d3 = upgraded(rx7, UpgradeSpec::all(3), DriveMode::Drift);
+    check(rx7.transmission.rear_drive_split == 1.0f && d0.transmission.rear_drive_split == 0.825f && d0.mass == rx7.mass,
+          fmt("Drift Serie: Aufteilung %.3f, Masse %.3f", d0.transmission.rear_drive_split, d0.mass));
+    check(s3.mass < d3.mass && d3.mass < rx7.mass && std::fabs(d3.rear_tire.static_friction - rx7.rear_tire.static_friction) <
+                                                          std::fabs(s3.rear_tire.static_friction - rx7.rear_tire.static_friction),
+          fmt("Drift L3: Masse %.3f zwischen %.3f und %.3f, Reifen hinten %.3f (L3 %.3f, Serie %.3f)", d3.mass, s3.mass,
+              rx7.mass, d3.rear_tire.static_friction, s3.rear_tire.static_friction, rx7.rear_tire.static_friction));
+
+    FlatGround ground;
+    float max_slip[2] = {}, front_grip[2] = {}, yaw_end[2] = {};
+    for (int m = 0; m < 2; ++m) {
+        Vehicle v(m ? d0 : rx7, ground);
+        v.set_mode(m ? DriveMode::Drift : DriveMode::Street, 1);
+        v.reset({0, 0, 0}, 0);
+        VehicleControls c;
+        c.throttle = 1;
+        for (int i = 0; i < 300; ++i) v.step(c, kDt);
+        front_grip[m] = v.wheel(0).grip_scale;
+        c.steer = 1;
+        c.handbrake = 1;
+        for (int i = 0; i < 30; ++i) v.step(c, kDt);
+        c.handbrake = 0;
+        c.steer = -0.3f;
+        for (int i = 0; i < 120; ++i) {
+            v.step(c, kDt);
+            max_slip[m] = std::max(max_slip[m], std::fabs(v.slip_angle()));
+        }
+        yaw_end[m] = v.yaw_rate();
+    }
+    check(front_grip[0] == 0.85f && front_grip[1] == 1.0f,
+          fmt("Grundgriff Straße %.2f, Drift %.2f", front_grip[0], front_grip[1]));
+    check(std::isfinite(yaw_end[0]) && std::isfinite(yaw_end[1]),
+          fmt("Drift eingeleitet: Schräglauf max Straße %.1f, Drift %.1f Grad", max_slip[0] * 57.3f, max_slip[1] * 57.3f));
+
+    const CarInfo& golf = find_car_info(cars(game_dir), "GOLF");
+    float pitch[2] = {};
+    for (int m = 0; m < 2; ++m) {
+        Vehicle v(golf, ground);
+        v.set_mode(m ? DriveMode::Drag : DriveMode::Street, 1);
+        v.reset({0, 0, 0}, 0);
+        VehicleControls c;
+        c.throttle = 1;
+        for (int i = 0; i < 60; ++i) {
+            v.step(c, kDt);
+            pitch[m] = std::max(pitch[m], v.forward().z);
+        }
+    }
+    check(pitch[1] > pitch[0], fmt("Drag: Front hebt sich stärker (%.4f gegen %.4f)", pitch[1], pitch[0]));
 }

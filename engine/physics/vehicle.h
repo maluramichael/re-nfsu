@@ -34,6 +34,7 @@ struct VehicleControls {
     float handbrake = 0;  // 0..1
     int shift = 0;        // +1 hoch, -1 runter: einmalige Anforderung je Tastendruck (nur ohne Automatik)
     bool automatic = true;
+    bool nitrous = false; // Nitrotaste gedrückt (einmal je Druck): 0x431900 -> CarState::StartNitrous 0x4654f0
 };
 
 // Darstellungs- und Effektwerte eines Rads, nach jedem step() aktuell.
@@ -77,6 +78,11 @@ public:
     // heraus und nimmt die Geschwindigkeit in die Wand hinein weg. Eigenes Modell, siehe docs/module-dynamics.md.
     void resolve_contact(Vec3 normal, float depth);
 
+    // Auto gegen Auto: Quader-Überlappung in der Ebene, Stoß nach Contact::ResolveImpulse 0x46bae0 zwischen zwei
+    // CarCollisionBody. true, wenn sich die Autos berührt haben; impulse bekommt den Betrag des Stoßes (0, wenn sie
+    // auseinanderfahren), wie ihn 0x465830 an die Crashkamera 0x465d00 weitergibt.
+    static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
+
     // Zustand
     Vec3 position() const;        // Modellursprung in der Welt
     Vec3 center_of_mass() const { return body_.pos; }
@@ -100,6 +106,21 @@ public:
     float clutch() const { return drivetrain_.clutch; }
     float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
+    int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
+    int launch_pulses() const { return pulse_.count; }
+    // Nitro (CarState+0x3b0..+0x3bc, Ticks zu 4000 je s): brennt gerade bzw. Vorrat und Rest in Sekunden.
+    bool nitrous_on() const { return nitro_.start != 0; }
+    float nitrous_total() const { return float(nitro_.total) * kNitroTick; }
+    float nitrous_left() const { return float(nitro_.remaining) * kNitroTick; }
+    // PhysicsMover 0x479160 mit car+0x404: Faktor auf das Motormoment (Engine+0xa0) und auf Gleit- und Haftgrenze
+    // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
+    void set_power_scale(float s) { power_scale_ = s; }
+    float power_scale() const { return power_scale_; }
+    // Rennart und Schwierigkeit [0x78a3fc] (0 leicht bis 2 schwer, Spalte der Drift-Gierdämpfung). Schaltet
+    // Grundgriff, Heckhilfe, Gegenlenktabelle, Drift-Gierdämpfung 0x479350 und die Drag-Teile von 0x4774a0,
+    // 0x46cff0 und 0x479290. Die Fahrdaten für den Drift baut upgraded(..., DriveMode::Drift).
+    void set_mode(DriveMode mode, int difficulty);
+    DriveMode mode() const { return mode_; }
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
     const CarInfo& info() const { return info_; }
@@ -149,6 +170,7 @@ private:
         float grip_use = 0;            // +0x168
         float brake = 0, handbrake = 0;  // +0x170, +0x174
         float grip_scale = 1;          // +0x178
+        float slide_scale = 1;         // +0x180: Driftfaktor der Hinterräder (0x479350), sonst 1
         float slip_angle = 0;
         Vec3 local_axis[3];            // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
         Vec3 world_axis[3];            // +0x70
@@ -218,6 +240,18 @@ private:
     void auto_gearbox(int request);
     void random_offsets();
     void steering(const VehicleControls& c, float dt);
+    void launch_pulse(float dt);
+    void drift_yaw_damping();
+    void drag_pitch();
+    bool drag_nitro_kick() const;
+    void nitrous_update(bool press);
+    void nitrous_stop();
+    int64_t ticks() const { return int64_t(time_ * 4000.0); }
+    float collision_inv_mass() const;
+    float collision_term(Vec3 r, Vec3 n) const;
+    void apply_collision_impulse(Vec3 r, Vec3 impulse);
+    void shift_horizontal(Vec3 d);
+    std::array<Vec3, 4> box_corners() const;
     void refresh_state();
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;
@@ -245,6 +279,29 @@ private:
     float engine_torque_ = 0;
     int wheels_on_ground_ = 0;
     float forward_speed_ = 0;
+    int perf_class_ = 3;      // RideInfo+0x424
+    static constexpr float kNitroTick = 0.00025f;  // 0x6cca38
+    struct NitroTank {        // CarState+0x3b0..+0x3bc
+        int32_t total = 0;      // +0x3b0
+        int32_t per_shot = 0;   // +0x3b4
+        int32_t remaining = 0;  // +0x3b8
+        int64_t start = 0;      // +0x3bc: Uhr beim Zünden, 0 = aus
+    } nitro_;
+    float power_scale_ = 1;   // car+0x404 (Gummiband)
+    DriveMode mode_ = DriveMode::Street;
+    int difficulty_ = 1;      // [0x78a3fc]
+    Vec3 vel_prev_;           // Geschwindigkeit am Ende des letzten Bilds
+    float forward_accel_ = 0; // Car::GetForwardAcceleration 0x429cc0: car+0x80 (0x426930) mal car+0x90
+    // Stand am Bildende (CarState 0x4789d0, Car-Matrix), gilt in den Teilschritten des nächsten Bilds.
+    float frame_slip_ = 0;    // CarState::GetSlipAngle 0x464ed0
+    float frame_yaw_ = 0;     // CarState+0x98
+    Vec3 frame_axis_[3];      // car+0x90, +0xa0, +0xb0
+    struct LaunchPulse {      // CarState+0x3c8..+0x3d4 (0x479640)
+        int count = 0;        // +0x3c8: verbleibende Takte
+        float timer = 0;      // +0x3cc: Restzeit des Takts
+        float factor = 1;     // +0x3d0: Griff der gepulsten Seite
+        float calm = 0;       // +0x3d4: Zeit ohne durchdrehendes Rad
+    } pulse_;
     uint32_t rng_ = 0x2d0;    // Zufallszustand wie DAT_007361f8+0x2d0, je Auto fest
 };
 

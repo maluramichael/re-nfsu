@@ -37,6 +37,14 @@ constexpr float kMaxSpin = 250.0f;               // 0x6b5b88
 
 // PhysicsMover 0x4774a0, 0x477100, 0x4773f0
 constexpr float kBaseGrip = 0.85f;               // 0x6ffdd8
+constexpr float kDragNitroKick = 0.5f;           // 0x70002c: Sekunden nach dem Zünden (Engine+0x88)
+constexpr float kDragNitroGrip = 0.6f;           // 0x6b7120
+constexpr float kDragNitroTorque = 1.5f;         // 0x6b7238
+constexpr float kDragPitchGain = 1.5f;           // 0x6ffe58
+constexpr float kDragPitchMax = 4.0f;            // 0x6ffe5c, mit Nitro 0x6ffe64 = 7
+constexpr float kDragPitchMaxNitro = 7.0f;
+constexpr float kDragPitchMin = -3.0f;           // 0x6ffe60 / 0x6ffe68
+constexpr float kDragPitchSlipDeg = 5.0f;        // 0x6b712c
 constexpr float kAssistCap = 0.35f;              // 0x6ffdd4
 constexpr float kAssistSpeed = 30.0f;            // 0x4773f0
 constexpr float kAssistHandbrake = 0.5f;         // 0x6ffddc
@@ -174,6 +182,77 @@ void invert3(const float m[3][3], float out[3][3]) {
 
 }  // namespace
 
+// Leistungsklasse (RideInfo::RebuildPhysicsInfo 0x57f2b0, MakeAccelerationTable 0x581b30)
+constexpr int kAccelSteps = 75;                  // 0x581c28: Zwischentabelle 0x78efa8
+constexpr float kAccelSpeedStep = 1.341082f;     // 0x6ba014 = 0x6b5bd4 (3 mph)
+constexpr float kAccelSpeedMax = 98.346f;        // 0x6ba018
+constexpr int kRideAccelPoints = 64;             // RideInfo+0x410, Konstruktor 0x417510 (Tabelle ab +0x310)
+constexpr float kClassThreshold[4] = {0.0f, 280.0f, 390.0f, 500.0f};  // 0x6b5bd8
+
+// Startimpuls (Wheel::LaunchPulseAndShiftGrip 0x479640)
+constexpr float kPulseMaxMph = 15.0f;            // 0x6fff00
+constexpr float kPulseLoadShare = 1.0f / 3.0f;   // 0x6cc7bc / 0x6ffefc
+constexpr float kPulseMinSlip = 0.5f;            // 0x6cc7dc
+constexpr float kPulseCountBase = 1.5f;          // 0x6ccc0c
+constexpr int kPulseCountScale = 6;              // 0x6fff08
+constexpr float kPulsePeriod = 0.5f;             // 0x6fff04
+constexpr float kPulseMaxYaw = 0.3f;             // 0x6ffef4
+constexpr float kPulseSpinSlip = 2.5f;           // 0x6ffef0
+constexpr float kPulseCalmTime = 1.0f;           // 0x6ffef8
+constexpr float kPulseBaseScale = 1.0f;          // 0x6ffeec: Faktor auf alle Räder, im Abbild 1
+// PairTable 0x705e44 (Daten 0x6ffebc): stärkster Schlupf in m/s -> Griff der gepulsten Räder.
+constexpr float kPulseGripPts[6][2] = {{0.0f, 1.0f}, {5.0f, 0.8f}, {9.0f, 0.9f}, {12.6f, 0.833f}, {17.1f, 0.72f}, {25.0f, 0.65f}};
+constexpr dyn::PairTable kPulseGrip{6, kPulseGripPts};
+
+// Leistungsklasse 0..3 (RideInfo+0x424, 0 = schnellste) wie am Ende von RebuildPhysicsInfo 0x57f2b0.
+// MakeAccelerationTable 0x581b30: Beschleunigung über die Geschwindigkeit in Schritten von 3 mph, je Schritt
+// höchstens ein Gangwechsel, sobald die Drehzahl die Schaltdrehzahl 0x46d1c0 erreicht (die Drehzahl des Schritts
+// bleibt die des alten Gangs); der letzte gerechnete Wert wird mit genullt (rep stosd ab Index n - 1). Danach
+// auf 64 Punkte über 0..98.3 m/s umgetastet. Die Klasse integriert (Beschleunigung - Luftwiderstand k v² / m) bis
+// der Widerstand gewinnt und vergleicht mit 0x6b5bd8. Verkehrsautos (Datensatz+0xc54 != 0) haben Klasse 3.
+// Upgrades und die Drift/Drag-Anpassungen davor (Tuningzeilen) fehlen: Serienauto im Straßenrennen.
+int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque, const std::array<float, 10>& up_rpm) {
+    if (!info.tuner) return 3;
+    const TransmissionInfo& t = info.transmission;
+    const float split = t.rear_drive_split;                                                // phys+0x1c0
+    const float radius = split * info.wheels[2].radius + (1.0f - split) * info.wheels[0].radius;  // +0x80, +0x20
+    const float inv_radius = 1.0f / radius;
+    const float final_drive = (1.0f - split) * t.final_drive_front + split * t.final_drive_rear;
+    const dyn::UniformTable curve{9, info.engine.idle_rpm, info.engine.max_rpm, torque.data()};
+
+    std::array<float, kAccelSteps> accel{};
+    int count = 0;
+    int gear = 2;
+    float speed = 0;
+    do {
+        const float rpm = inv_radius * speed * t.ratios[size_t(gear)] * final_drive * kRadPerSecToRpm;
+        if (!(rpm < up_rpm[size_t(gear)])) {
+            ++gear;
+            if (gear >= t.gear_count + 2) break;
+        }
+        accel[size_t(count++)] = curve(rpm) * t.ratios[size_t(gear)] * final_drive * inv_radius / info.mass;
+        speed += kAccelSpeedStep;
+    } while (count < kAccelSteps);
+    for (int i = std::max(count - 1, 0); i < kAccelSteps; ++i) accel[size_t(i)] = 0;
+
+    const dyn::UniformTable sampled{kAccelSteps, 0.0f, kAccelSpeedMax, accel.data()};
+    std::array<float, kRideAccelPoints> ride{};
+    for (int i = 0; i < kRideAccelPoints; ++i)
+        ride[size_t(i)] = sampled(kAccelSpeedMax * float(i) / float(kRideAccelPoints - 1));
+    const dyn::UniformTable table{kRideAccelPoints, 0.0f, kAccelSpeedMax, ride.data()};
+
+    float integral = 0;
+    for (float v = 0; v < kAccelSpeedMax; v += kAccelSpeedStep) {
+        const float a = table(v);
+        const float drag = v * info.drag * v / info.mass;  // ride+0x2c0 = phys+0x260, ride+0x170 = phys+0x110
+        if (a < drag) break;
+        integral += (a - drag) * kAccelSpeedStep;
+    }
+    for (int i = 3; i >= 0; --i)
+        if (kClassThreshold[i] < integral) return 3 - i;
+    return 3;  // ponytail: ohne Treffer bleibt im Spiel der alte Wert (0xff); Klasse 3 als Rückfall
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Aufbau
 
@@ -244,6 +323,7 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         drivetrain_.down_rpm[static_cast<size_t>(g + 1)] = std::fabs(r) > kSpinEpsilon ? (r_next / r) * x : 0.0f;
     }
     drivetrain_.up_rpm[static_cast<size_t>(n + 1)] = e.redline_rpm;
+    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm);  // vor dem Faktor auf Eintrag 1
     drivetrain_.up_rpm[1] *= drivetrain_.row[23];  // 0x46d390: [+0x84] *= Zeile[+0x5c]
     // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
     uint32_t seed = 0x2d0;
@@ -297,8 +377,10 @@ void Vehicle::reset(Vec3 position, float heading) {
     }
     engine_ = Engine{};
     engine_.omega = info_.engine.idle_rpm * kRpmToRadPerSec;
-    // Vermutet: Start im Leerlauf mit offener Kupplung (CarState+0x398 vor dem ersten Bild unbekannt); die
-    // Automatik 0x46e5b0 legt den 1. Gang ein, die Kupplung schließt mit dem ersten Gas.
+    // Leerlauf (+0x38 = +0x3c = 1) und Kupplung 0 (+0x14) wie DriveTrain::DriveTrain 0x46d390. Der Konstruktor setzt
+    // den Zustand +0x44 auf 2 (schließt); hier 1 (offen), weil der Stand beim GO nach dem Countdown im Spiel
+    // unbekannt ist und 2 mit dem eigenen Countdown (Handbremse) schlechtere Starts gibt (SKYLINE 0-60 mph 4.65 statt
+    // 4.38 s, Rennen 1102 mit 51 Rücksetzungen, Messung 02.12.2026). Die Automatik 0x46e5b0 legt den 1. Gang ein.
     drivetrain_.clutch = 0;
     drivetrain_.gear = drivetrain_.target = 1;
     drivetrain_.state = 1;
@@ -306,6 +388,17 @@ void Vehicle::reset(Vec3 position, float heading) {
     drivetrain_.last_slip_rpm = 0;
     drivetrain_.launch = 0;
     drivetrain_.idle_brake = drivetrain_.row[24];
+    pulse_ = LaunchPulse{};
+    // CarState-Reset 0x464c80: Tank nur füllen, wenn er leer ist (+0x3b0 == 0): Gesamt = Rest = ftol(s * 4000 +
+    // 0.5), je Schuss s / Schüsse * 4000 (vermutet mit derselben Rundung), ohne Schüsse 0.
+    if (nitro_.total == 0 && info_.nitrous_seconds > 0) {
+        nitro_.total = nitro_.remaining = static_cast<int32_t>(info_.nitrous_seconds * 4000.0f + 0.5f);
+        nitro_.per_shot = info_.nitrous_shots < 1 ? 0
+            : static_cast<int32_t>(info_.nitrous_seconds / float(info_.nitrous_shots) * 4000.0f + 0.5f);
+    }
+    nitro_.start = 0;
+    vel_prev_ = {};
+    forward_accel_ = 0;
     handbrake_ramp_ = 1;
     steer_deg_ = 0;
     steer_input_prev_ = 0;
@@ -366,6 +459,7 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     }
 
     steering(c, dt);
+    nitrous_update(c.nitrous);
 
     // 0x4774a0: Pedale bereinigen (car+0x3d8 != 1).
     if (throttle_ <= brake_ || throttle_ <= handbrake_) {
@@ -385,6 +479,19 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     const float h = dt / static_cast<float>(n);
     for (int i = 0; i < n; ++i) integrate(h);
     refresh_state();
+    // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
+    forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);
+    vel_prev_ = body_.vel;
+}
+
+void Vehicle::set_mode(DriveMode mode, int difficulty) {
+    mode_ = mode;
+    difficulty_ = std::clamp(difficulty, 0, 2);
+}
+
+// 0x4774a0 und 0x46cff0 im Drag: Engine+0x84 (Nitro an) und Uhr < Engine+0x88 (Zündzeit) + 0.5 s.
+bool Vehicle::drag_nitro_kick() const {
+    return mode_ == DriveMode::Drag && nitro_.start != 0 && float(ticks() - nitro_.start) * kNitroTick < kDragNitroKick;
 }
 
 // 0x4774a0 vor den Teilschritten: Masse und Vorspannung (0x477100), Körperschalter, Griffwerte je Rad.
@@ -406,8 +513,8 @@ void Vehicle::frame_setup(float dt) {
     body_.use_ground_inertia = wheels_on_ground_ != 0;
     body_.yaw_cap = info_.yaw_limit;  // body+0x1e0 = phys+0x288 (CarState+0x3c0 == 0)
 
-    // Grundgriff 0.85 außerhalb von Drift- und Dragrennen (0x6ffdd8).
-    float grip = kBaseGrip;
+    // Grundgriff this+0x78 (1.0) mal 0.85 (0x6ffdd8), außer im Drift (im Drag gilt er, 0x4774a0).
+    float grip = mode_ == DriveMode::Drift ? 1.0f : kBaseGrip;
     const float mph = forward_speed_ * kMph;
     if (handbrake_ < kPedalCleanup) handbrake_ramp_ = std::min(kRampUp * dt + handbrake_ramp_, 1.0f);
     else handbrake_ramp_ = std::max(handbrake_ramp_ - kRampDown * dt, kRampMin);
@@ -428,8 +535,9 @@ void Vehicle::frame_setup(float dt) {
         float hb = kHandbrakeRear[i] * handbrake_;
         if (hb > kHandbrakeBoostAbove) hb += kHandbrakeBoost;
         w.handbrake = hb;
-        // Wheel::RearGripAssist 0x4773f0 auf die Hinterräder, über die Schleife aufsummiert (Rad 3 doppelt).
-        if (i >= 2) {
+        // Wheel::RearGripAssist 0x4773f0 auf die Hinterräder, über die Schleife aufsummiert (Rad 3 doppelt);
+        // nicht im Drift.
+        if (i >= 2 && mode_ != DriveMode::Drift) {
             float assist = 1.0f + std::fabs(body_.axis[0].z);
             if (!(w.handbrake > kAssistHandbrake && std::fabs(slip) < kAssistHandbrakeSlip)) {
                 const float k = info_.rear_assist_base + info_.rear_assist_gain;
@@ -438,7 +546,105 @@ void Vehicle::frame_setup(float dt) {
             grip = ((assist - 1.0f) * handbrake_ramp_ + 1.0f) * grip;
         }
         w.grip_scale = grip;
+        if (drag_nitro_kick()) w.grip_scale *= kDragNitroGrip;
     }
+    launch_pulse(dt);
+}
+
+// Wheel::LaunchPulseAndShiftGrip 0x479640, je Bild am Ende der Radschleife von 0x4774a0. Spalte = Zeile der
+// Antriebsart [19 + Leistungsklasse] (0x6f100c).
+// 1. DriveTrain+0x68 > 0: alle Räder Griff mal 1 + min(Wert / Spalte, 1). Wer +0x68 schreibt, ist offen
+//    (Caliko06 physics.md "U"); hier bleibt es 0.
+// 2. Startimpuls (CarState+0x3c8..+0x3d4) für Rennautos (Car+0x24 1..3) mit v vorwärts > 0 und ohne
+//    Rücksetz-Schonzeit 0x4280a0 (hier nicht nachgebaut, das Zurücksetzen startet stehend):
+//    Ruhe: im Rennen (Zustand 4, hier immer) unter 15 mph je Rad m = min(Schlupf, Last / 3 * Schlupf), das größte
+//    m (erstes bei Gleichstand) über 0.5 startet: Faktor = Tabelle 0x705e44(m) / Spalte, Zahl der Takte
+//    = ftol((1.5 - Tabelle) * 6 + (Rad & 1)), Takt 0.5 s.
+//    Aktiv: Schräglauf über 0.3 rad beendet ihn. Dreht ein Rad mit 2.5 m/s Schlupf durch, läuft der Takt ab und
+//    zählt herunter; sonst beendet 1 s ohne Durchdrehen ihn.
+//    Solange Takte übrig sind: ungerade Zahl -> Räder 0 und 3, gerade -> Räder 1 und 2 (Datenreihenfolge, also
+//    linke bzw. rechte Seite) Griff mal Faktor.
+void Vehicle::launch_pulse(float dt) {
+    const float column = drivetrain_.row[19 + perf_class_];
+    if (drivetrain_.launch > 0) {
+        const float boost = std::min(drivetrain_.launch * (1.0f / column), 1.0f) + 1.0f;
+        for (Wheel& w : w_) w.grip_scale *= boost;
+    }
+    if (!(forward_speed_ > 0)) return;
+
+    LaunchPulse& p = pulse_;
+    if (p.count == 0) {
+        if (forward_speed_ * kMph < kPulseMaxMph) {
+            int pick = 0;
+            float best = 0;
+            for (int i = 0; i < 4; ++i) {
+                const Wheel& w = w_[size_t(i)];
+                const float m = std::min(w.slip, w.load * kPulseLoadShare * w.slip);
+                if (m > best) {
+                    best = m;
+                    pick = i;
+                }
+            }
+            if (best > kPulseMinSlip) {
+                const float grip = kPulseGrip(best);
+                p.factor = (1.0f / column) * grip;
+                p.count = static_cast<int>((kPulseCountBase - grip) * float(kPulseCountScale) + float(pick & 1));
+                p.timer = kPulsePeriod;
+                p.calm = 0;
+            }
+        }
+    } else {
+        const float yaw = forward_speed_ >= kAssistMinSpeed ? slip_angle() : 0.0f;
+        if (std::fabs(yaw) <= kPulseMaxYaw) {
+            bool spinning = false;
+            for (const Wheel& w : w_) spinning = spinning || w.slip >= kPulseSpinSlip;
+            if (spinning) {
+                p.calm = 0;
+                p.timer -= dt;
+                if (p.timer < 0) {
+                    --p.count;
+                    p.timer = kPulsePeriod;
+                }
+            } else {
+                p.calm += dt;
+                if (p.calm > kPulseCalmTime) p.count = 0;
+            }
+        } else {
+            p.count = 0;
+        }
+    }
+    if (p.count != 0) {
+        const bool odd = p.count % 2 == 1;  // wie im Spiel: negative Zahlen treffen keine der beiden Seiten
+        const bool even = p.count % 2 == 0;
+        for (int i = 0; i < 4; ++i) {
+            Wheel& w = w_[size_t(i)];
+            w.grip_scale *= kPulseBaseScale;
+            if ((i == 0 || i == 3) ? odd : even) w.grip_scale *= p.factor;
+        }
+    }
+}
+
+// Nitro. Zünden (Taste, 0x431900 -> 0x465490 verfügbar: Rest > 0 und nicht am Brennen; 0x4654f0): Uhr merken und
+// einen Schuss vom Rest abziehen. Brennen, solange die Zeit seit dem Zünden den Rest nicht übersteigt (0x4286a0,
+// 0x465430); danach Stop 0x465530: Rest = ftol(max(Rest - Zeit, 0) * 4000 + 0.5), Schuss 0. Losgelassene Taste
+// stoppt nur mit dem Cheat [0x7000e8]. Aus dem Code gelesen heißt das: ein Druck brennt den ganzen Rest nach Abzug
+// eines Schusses (Wirkung im Spiel nicht nachgeprüft).
+void Vehicle::nitrous_update(bool press) {
+    if (press && nitro_.start == 0 && nitro_.remaining > 0) {
+        nitro_.start = (std::max)(ticks(), int64_t(1));
+        nitro_.remaining -= nitro_.per_shot;
+    }
+    if (nitro_.start == 0) return;
+    const float elapsed = float(ticks() - nitro_.start) * kNitroTick;
+    if (elapsed > float(nitro_.remaining) * kNitroTick) nitrous_stop();
+}
+
+void Vehicle::nitrous_stop() {
+    const float elapsed = float(ticks() - nitro_.start) * kNitroTick;
+    const float left = (std::max)(float(nitro_.remaining) * kNitroTick - elapsed, 0.0f);
+    nitro_.remaining = static_cast<int32_t>(left * 4000.0f + 0.5f);
+    nitro_.per_shot = 0;
+    nitro_.start = 0;
 }
 
 // PhysicsSystem::IntegrateStep 0x46aa40: Ableitungen, Euler, Nachrechnen (0x4772e0), PostStep 0x4783c0.
@@ -665,7 +871,11 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
-    const float drive = curve(rpm) * kTorqueBoost * thr;
+    float drive = curve(rpm) * kTorqueBoost * power_scale_ * thr;  // Engine+0xa0 = car+0x404
+    if (nitro_.start != 0) {
+        drive += curve(rpm) * info_.nitrous_strength;  // Engine+0x84: Kurve mal phys+0x2ac
+        if (drag_nitro_kick()) drive *= kDragNitroTorque;
+    }
     float drag = -((1.0f - thr) * brake(rpm));
     if (engine_.limiter_until > 0 && drivetrain_.gear != 1) drag *= kLimiterBrake;
     float t = drag + drive;
@@ -818,7 +1028,7 @@ void Vehicle::bottom_out() {
     }
 }
 
-// PhysicsMover::PostStep 0x4783c0 (ohne Drift-Gierdämpfung 0x479350, ohne 0x479c30 und 0x42a860).
+// PhysicsMover::PostStep 0x4783c0 (ohne 0x479c30, 0x42a860 und die dritte Art 0x479510).
 void Vehicle::post_step() {
     // Wheel::SetContactAndLoad 0x586f10: Aufstandspunkt und Last aus der Federkraft.
     for (Wheel& w : w_) {
@@ -841,6 +1051,35 @@ void Vehicle::post_step() {
         const float k = -dyn::kAirSpin(length(body_.omega)) * body_.mass;
         body_.torque = body_.torque + body_.omega * k;
     }
+    if (mode_ == DriveMode::Drag) drag_pitch();
+    if (mode_ == DriveMode::Drift) drift_yaw_damping();
+}
+
+// 0x479290 im Drag, wenn Car+0x3cc >= 4 (Rennen läuft, hier immer), Car+0x38 == 0 und |Schräglauf| < 5 Grad:
+// Moment -k um die Linksachse (car+0xa0) mit k = Vorwärtsbeschleunigung * 1.5, begrenzt auf -3..4 (mit Nitro 7).
+// Hebt beim Beschleunigen die Front. Schräglauf und Achse aus CarState/Car, also Stand am Bildanfang.
+void Vehicle::drag_pitch() {
+    if (!(std::fabs(frame_slip_ * kRadToDeg) < kDragPitchSlipDeg)) return;
+    float k = forward_accel_ * kDragPitchGain;
+    const float hi = nitro_.start != 0 ? kDragPitchMaxNitro : kDragPitchMax;
+    if (k > hi) k = hi;
+    else if (k < kDragPitchMin) k = kDragPitchMin;
+    body_.torque = body_.torque - frame_axis_[1] * k;
+}
+
+// DriftMode::YawDamping 0x479350 (Drift, Spieler und KI). Dämpft nur Gieren, das den Schräglauf vergrößert
+// (Schräglauf * Gierrate > 0): Moment um die Hochachse car+0xb0 = Zeile[Schwierigkeit] * g(|Schräglauf|) *
+// Gierrate, Zeile nach Antriebsart (-14/-11/-7 Front, -9/-7.5/-5 Allrad, -10/-9/-8 Heck). Dazu Gleitfaktor der
+// Hinterräder aus Zeile[3] * |Gierrate| + (1 - Zeile[3]) * |Schräglauf|.
+void Vehicle::drift_yaw_damping() {
+    const float* row = drivetrain_.row;
+    const float slip = frame_slip_, yaw = frame_yaw_;
+    if (slip * yaw > 0) {
+        const float k = row[difficulty_] * dyn::kDriftYaw(std::fabs(slip)) * yaw;
+        body_.torque = body_.torque + frame_axis_[2] * k;
+    }
+    const float s = dyn::kDriftSlide(std::fabs(yaw) * row[3] + (1.0f - row[3]) * std::fabs(slip));
+    w_[2].slide_scale = w_[3].slide_scale = s;
 }
 
 // DriveTrain::ApplyClutchTorque 0x46e020: Moment über Getriebe und Achsdifferenziale auf die Räder.
@@ -1005,7 +1244,7 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = kSurfaceSliding * w.tire->sliding_friction * w.grip_scale;
+        float mu = kSurfaceSliding * w.tire->sliding_friction * w.slide_scale * w.grip_scale * power_scale_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1037,7 +1276,7 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = kSurfaceStatic * w.tire->static_friction * w.grip_scale * w.load;
+    const float limit = kSurfaceStatic * w.tire->static_friction * w.slide_scale * w.grip_scale * power_scale_ * w.load;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
     } else {
@@ -1110,8 +1349,8 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
         countersteer_ = false;
     }
     if (input * slip * kRadToDeg < 0 && (countersteer_ || slip_deg > limit)) {
-        // Gegenlenken: Grenze folgt dem Schwimmwinkel (Tabelle 0x705f34, außerhalb des Driftmodus).
-        const float f = dyn::kCounterSteer(std::fabs(input));
+        // Gegenlenken: Grenze folgt dem Schwimmwinkel (Drift 0x705f34, sonst 0x705f20).
+        const float f = (mode_ == DriveMode::Drift ? dyn::kCounterSteer : dyn::kCounterSteerStreet)(std::fabs(input));
         limit = std::min(f * slip_deg, f * kSteerMaxDeg);
     }
     if (limit >= kSteerMaxDeg) limit = kSteerMaxDeg;
@@ -1140,6 +1379,9 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
 // PhysicsMover::RefreshCarState 0x4789d0 und die Darstellungswerte.
 void Vehicle::refresh_state() {
     forward_speed_ = dot(body_.vel, body_.axis[0]);
+    frame_slip_ = slip_angle();
+    frame_yaw_ = body_.omega.z;  // CarState+0x98
+    for (int k = 0; k < 3; ++k) frame_axis_[k] = body_.axis[k];
     int on = 0;
     for (size_t i = 0; i < 4; ++i) {
         const Wheel& w = w_[i];
@@ -1224,60 +1466,176 @@ Mat4 Vehicle::wheel_matrix(int i) const {
     return m;
 }
 
-// Eigenes Modell (Wandreaktion des Originals über 0x440e00/0x440d30 nicht nachgebaut): waagrecht herausschieben,
-// dann ein Stoß am Karosseriepunkt, der am tiefsten in der Wand steckt (Ecken des Quaders phys+0x114, gleich
-// tiefe Ecken gemittelt). Stoßzahl 0.2, Gleitreibung 0.3 entlang der Wand. Der Stoß am Eckpunkt dreht das Auto
-// an der Wand entlang, statt es stehen zu lassen.
+// Stoß wie Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody:
+//   Stoßzahl max(0.1, 0.1) (vtable+0x6c, 0x466900 -> 0x6cc7b8), j = -(1 + e) vn / Summe der Körperterme
+//   1/m + n·((I⁻¹(r×n))×r) (CarCollisionBody 0x46a080: 1/m höchstens 1/1.85 (0x6b727c), 0x46a0c0: I⁻¹ mal 0.4
+//   (0x6b7280); Streckenpolygon 0), mindestens 0.3 / größtes 1/m (0x70009c). Reibung max(0.3, 0.3) (0x466910 ->
+//   0x6cc7b4) mal j gegen die Gleitrichtung, unter 1 m/s Gleiten (0x7000a8) anteilig, unter 1e-5 (0x6ccb7c) keine.
+//   Gegen Streckenpolygone (Typ 1) senkrechter Anteil mal 0.25 (0x6b7268), nicht nach unten.
+//   Nicht nachgebaut: Sonderfall Reibung 0.1 (0x46c09b), Wiederholung über mehrere Kontaktpunkte, Streifen (nur
+//   gegen Körpertyp 3, 0x46c620).
+namespace {
+constexpr float kRestitution = 0.1f;        // 0x6cc7b8
+constexpr float kCollisionFriction = 0.3f;  // 0x6cc7b4
+constexpr float kMinMass = 1.85f;           // 0x6b727c
+constexpr float kInertiaScale = 0.4f;       // 0x6b7280 (1.0 nach einem Unfall, car+0x38 == 1)
+constexpr float kMinDeltaV = 0.3f;          // 0x70009c
+constexpr float kFullFrictionSpeed = 1.0f;  // 0x7000a8
+constexpr float kNoFrictionSpeed = 1e-5f;   // 0x6ccb7c
+constexpr float kVerticalScale = 0.25f;     // 0x6b7268
+
+// Stoß aus Normalgeschwindigkeit vn (< 0), Tangente t, Nenner und größtem 1/m.
+Vec3 contact_impulse(Vec3 n, float vn, Vec3 t, float denom, float max_inv_mass) {
+    const float j = std::max(-(1.0f + kRestitution) * vn / denom, kMinDeltaV / max_inv_mass);
+    Vec3 impulse = n * j;
+    const float vt = length(t);
+    if (vt > kNoFrictionSpeed) {
+        float jt = kCollisionFriction * j;
+        if (vt < kFullFrictionSpeed) jt = jt / kFullFrictionSpeed * vt;
+        impulse = impulse + t * (-1.0f / vt * jt);
+    }
+    return impulse;
+}
+}  // namespace
+
+float Vehicle::collision_inv_mass() const { return std::min(body_.inv_mass, 1.0f / kMinMass); }
+
+float Vehicle::collision_term(Vec3 r, Vec3 n) const {
+    return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * kInertiaScale, r));
+}
+
+// CarCollisionBody::ApplyImpulse 0x46a260: Impuls mal min(1, (1/1.85) / (1/m)), dann RigidBody 0x584f60: Impuls auf
+// 1000 begrenzt, Drehstoß r × J auf 10 begrenzt und mal 0.4.
+void Vehicle::apply_collision_impulse(Vec3 r, Vec3 impulse) {
+    impulse = impulse * (collision_inv_mass() / body_.inv_mass);
+    const float il = length(impulse);
+    if (il > kImpulseClamp) impulse = impulse * (kImpulseClamp / il);
+    Vec3 ang = cross(r, impulse);
+    const float al = length(ang);
+    if (al > kAngularImpulseClamp) ang = ang * (kAngularImpulseClamp / al);
+    body_.momentum = body_.momentum + impulse;
+    body_.ang_momentum = body_.ang_momentum + ang * kInertiaScale;
+    body_.vel = body_.momentum * body_.inv_mass;
+    body_.omega = omega_from(body_.ang_momentum);
+}
+
+void Vehicle::shift_horizontal(Vec3 d) {
+    d.z = 0;
+    body_.pos = body_.pos + d;
+    for (Wheel& w : w_) {
+        w.hub = w.hub + d;
+        w.contact = w.contact + d;
+    }
+}
+
+// Ecken des Karosseriequaders (phys+0x114) relativ zum Schwerpunkt in Weltrichtung, in Höhe des Schwerpunkts.
+// Reihenfolge vorn links, vorn rechts, hinten rechts, hinten links.
+std::array<Vec3, 4> Vehicle::box_corners() const {
+    const float hl = info_.dimensions.x * 0.5f, hw = info_.dimensions.y * 0.5f;
+    const Vec3 local[4] = {{hl, hw, 0}, {hl, -hw, 0}, {-hl, -hw, 0}, {-hl, hw, 0}};
+    std::array<Vec3, 4> out;
+    for (size_t k = 0; k < 4; ++k) to_world(local[k] - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0}, out[k]);
+    return out;
+}
+
+// Wand (eigene Kontaktsuche, das Original findet Kontakte über GJK und Aufprallzeit, CollisionBodyWitness 0x467700,
+// 0x471de0): waagrecht herausschieben, Berührpunkt = tiefste Karosserie-Ecke (gleich tiefe gemittelt), dann Stoß
+// gegen ein Streckenpolygon (Masse 0).
 void Vehicle::resolve_contact(Vec3 normal, float depth) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return;
     n = n * (1 / len);
-    body_.pos.x += n.x * depth;
-    body_.pos.y += n.y * depth;
-    for (Wheel& w : w_) {
-        w.hub = w.hub + n * depth;
-        w.contact = w.contact + n * depth;
-    }
-    // Berührpunkt relativ zum Schwerpunkt, in Höhe des Schwerpunkts.
-    const float hl = info_.dimensions.x * 0.5f, hw = info_.dimensions.y * 0.5f;
-    const Vec3 corners[4] = {{hl, hw, 0}, {hl, -hw, 0}, {-hl, -hw, 0}, {-hl, hw, 0}};
-    float depth_of[4];
+    shift_horizontal(n * depth);
+    const std::array<Vec3, 4> corners = box_corners();
     float least = 1e9f;
-    for (int k = 0; k < 4; ++k) {
-        Vec3 r;
-        to_world(corners[k] - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0}, r);
-        depth_of[k] = dot(r, n);
-        least = std::min(least, depth_of[k]);
-    }
-    Vec3 local;
-    int count = 0;
-    for (int k = 0; k < 4; ++k)
-        if (depth_of[k] < least + 0.05f) local = local + corners[k], ++count;
-    local = local * (1.0f / static_cast<float>(count)) - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0};
+    for (const Vec3& c : corners) least = std::min(least, dot(c, n));
     Vec3 r;
-    to_world(local, r);
+    int count = 0;
+    for (const Vec3& c : corners)
+        if (dot(c, n) < least + 0.05f) r = r + c, ++count;
+    r = r * (1.0f / static_cast<float>(count));
     const Vec3 vp = body_.vel + cross(body_.omega, r);
     const float vn = dot(vp, n);
     if (vn < 0) {
-        constexpr float kBounce = 0.2f, kFriction = 0.3f;
-        auto inv_eff = [&](Vec3 dir) { return body_.inv_mass + dot(dir, cross(omega_from(cross(r, dir)), r)); };
-        const float j = -(1.0f + kBounce) * vn / inv_eff(n);
-        Vec3 impulse = n * j;
-        Vec3 t = vp - n * vn;
-        t.z = 0;
-        const float vt = length(t);
-        if (vt > 1e-4f) {
-            t = t * (1.0f / vt);
-            const float jt = std::min(kFriction * j, vt / inv_eff(t));
-            impulse = impulse - t * jt;
-        }
-        body_.momentum = body_.momentum + impulse;
-        body_.ang_momentum = body_.ang_momentum + cross(r, impulse);
-        body_.vel = body_.momentum * body_.inv_mass;
-        body_.omega = omega_from(body_.ang_momentum);
+        Vec3 impulse = contact_impulse(n, vn, vp - n * vn, collision_term(r, n), collision_inv_mass());
+        impulse.z = std::max(impulse.z * kVerticalScale, 0.0f);
+        apply_collision_impulse(r, impulse);
     }
     refresh_state();
+}
+
+// Auto gegen Auto: Überlappung der Karosseriequader in der Ebene (eigene Suche, Trennachsen der vier Kanten),
+// je zur Hälfte auseinanderschieben, Berührpunkt = Mittel der Ecken, die im anderen Quader liegen. Stoß zwischen
+// zwei CarCollisionBody wie oben, ohne den senkrechten Faktor (gilt nur gegen Streckenpolygone).
+bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
+    if (impulse_out) *impulse_out = 0;
+    const std::array<Vec3, 4> ca = a.box_corners(), cb = b.box_corners();
+    Vec3 pa[4], pb[4];
+    for (size_t k = 0; k < 4; ++k) {
+        pa[k] = a.body_.pos + ca[k];
+        pb[k] = b.body_.pos + cb[k];
+        pa[k].z = pb[k].z = 0;
+    }
+    const Vec3 axes[4] = {a.body_.axis[0], a.body_.axis[1], b.body_.axis[0], b.body_.axis[1]};
+    float best = 1e9f;
+    Vec3 n;
+    for (Vec3 ax : axes) {
+        ax.z = 0;
+        const float l = length(ax);
+        if (l < 1e-4f) continue;
+        ax = ax * (1.0f / l);
+        float amin = 1e9f, amax = -1e9f, bmin = 1e9f, bmax = -1e9f;
+        for (int k = 0; k < 4; ++k) {
+            amin = std::min(amin, dot(pa[k], ax));
+            amax = std::max(amax, dot(pa[k], ax));
+            bmin = std::min(bmin, dot(pb[k], ax));
+            bmax = std::max(bmax, dot(pb[k], ax));
+        }
+        const float overlap = std::min(amax, bmax) - std::max(amin, bmin);
+        if (overlap <= 0) return false;
+        if (overlap < best) {
+            best = overlap;
+            n = (amin + amax) > (bmin + bmax) ? ax : ax * -1.0f;  // von b nach a
+        }
+    }
+    // Berührpunkt: Ecken, die im anderen Quader liegen (Halbebenen der vier Kanten, Umlaufsinn egal).
+    auto inside = [](const Vec3& p, const Vec3 q[4]) {
+        int sign = 0;
+        for (int k = 0; k < 4; ++k) {
+            const Vec3 e = q[(k + 1) % 4] - q[k];
+            const float side = e.x * (p.y - q[k].y) - e.y * (p.x - q[k].x);
+            const int s = side > 0 ? 1 : -1;
+            if (sign == 0) sign = s;
+            else if (s != sign) return false;
+        }
+        return true;
+    };
+    Vec3 point;
+    int count = 0;
+    for (int k = 0; k < 4; ++k) {
+        if (inside(pa[k], pb)) point = point + pa[k], ++count;
+        if (inside(pb[k], pa)) point = point + pb[k], ++count;
+    }
+    point = count ? point * (1.0f / float(count)) : (a.body_.pos + b.body_.pos) * 0.5f;
+    point.z = (a.body_.pos.z + b.body_.pos.z) * 0.5f;
+
+    a.shift_horizontal(n * (best * 0.5f));
+    b.shift_horizontal(n * (-best * 0.5f));
+    const Vec3 ra = point - a.body_.pos, rb = point - b.body_.pos;
+    const Vec3 vrel = (a.body_.vel + cross(a.body_.omega, ra)) - (b.body_.vel + cross(b.body_.omega, rb));
+    const float vn = dot(vrel, n);
+    if (vn < 0) {
+        const float denom = a.collision_term(ra, n) + b.collision_term(rb, n);
+        const float max_inv = std::max(a.collision_inv_mass(), b.collision_inv_mass());
+        const Vec3 impulse = contact_impulse(n, vn, vrel - n * vn, denom, max_inv);
+        if (impulse_out) *impulse_out = length(impulse);
+        a.apply_collision_impulse(ra, impulse);
+        b.apply_collision_impulse(rb, impulse * -1.0f);
+    }
+    a.refresh_state();
+    b.refresh_state();
+    return true;
 }
 
 }  // namespace nfsu

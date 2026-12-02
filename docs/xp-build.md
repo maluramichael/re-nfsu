@@ -67,10 +67,12 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 
 ```
 nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]
-         [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-opponents 3] [-reverse]
+         [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]
          [-autodrive] [-mute] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
 ```
+
+`-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Eine Garage zum Auswählen fehlt.
 
 `-fixed-dt` setzt eine feste Schrittweite: Die Zeit zählt Bilder mal Schritt statt Uhrzeit, so liefern Läufe mit `-shot` Bild für Bild dasselbe (Pixelvergleich nach Shader-Änderungen).
 
@@ -161,7 +163,7 @@ Je Bild davor: Eingabe, Simulation mit `dt * time_scale()` (Zeitlupe 0.4 der Son
 
 | Modus | Nach dem Original (Adressen in Speed.exe 1.4) | Eigenes oder vermutet |
 |---|---|---|
-| `race` Fahren | PhysicsMover 0x4774a0 mit n = int(dt / 0.0044) + 1 Teilschritten (0x46aa40), starrer Körper mit Impuls und Drehimpuls (0x585410, 0x585810), vier Federbeine mit Bodenabfrage, Feder, Dämpfer, Stabilisator und Vorspannung (0x588580, 0x477100), Radlast 0x586f10, Raddrehung 0x587170, Reifen mit Haft- und Gleitzweig, Seitenkrafttabellen und Reibkreis (0x587330, 0x587740, 0x587830), Längskräfte 0x478570, Motor mit Begrenzer (0x46cff0, 0x46ca90), Antriebsstrang mit Kupplung, Sperrdifferenzial und Automatik (0x46db60, 0x46e5b0), Pedale mit Rückwärtsgang 0x461a60, Ackermann-Lenkung und Lenkgrenzen (0x588240, 0x460a80, 0x460de0). Wanken, Nicken und Einfedern entstehen aus der Physik (Wanken in der Kurve 1,80 Grad, aus Federn und Stabilisator gerechnet 1,76 Grad) | Wandreaktion (Stoß am Eckpunkt, Stoßzahl 0.2, Reibung 0.3), Startzustand Leerlauf mit offener Kupplung, Belag immer Asphalt, kein Nitro, kein Drift/Drag |
+| `race` Fahren | PhysicsMover 0x4774a0 mit n = int(dt / 0.0044) + 1 Teilschritten (0x46aa40), starrer Körper mit Impuls und Drehimpuls (0x585410, 0x585810), vier Federbeine mit Bodenabfrage, Feder, Dämpfer, Stabilisator und Vorspannung (0x588580, 0x477100), Radlast 0x586f10, Raddrehung 0x587170, Reifen mit Haft- und Gleitzweig, Seitenkrafttabellen und Reibkreis (0x587330, 0x587740, 0x587830), Längskräfte 0x478570, Motor mit Begrenzer (0x46cff0, 0x46ca90), Antriebsstrang mit Kupplung, Sperrdifferenzial und Automatik (0x46db60, 0x46e5b0), Pedale mit Rückwärtsgang 0x461a60, Ackermann-Lenkung und Lenkgrenzen (0x588240, 0x460a80, 0x460de0). Wanken, Nicken und Einfedern entstehen aus der Physik (Wanken in der Kurve 1,80 Grad, aus Federn und Stabilisator gerechnet 1,76 Grad) | Wandreaktion (Stoß am Eckpunkt, Stoßzahl 0.2, Reibung 0.3), Startzustand Leerlauf mit offener Kupplung, Belag immer Asphalt |
 | `race` Autos | car.efx Technik `car` als vs/ps_2_0, Kugelflächen-Licht aus den sieben Studiolichtern der Renntabelle 0x6f3e78 (0x5416e0, 0x541bf0, 0x541fc0, 0x542e40) mit Lichtrahmen aus 0x40b780, Materialkonstanten 0x40fae0 mit Flag-Regel 0x80/0x100, Zustände 0x40f3d0, Cubemap 128 A8R8G8B8 / D24S8 (0x40b340) aus der Stadt, Lackhaut mit GLOSS-Maske und Türlinie (0x5a9ce0), Schatten <AUTO>_SHADOWIG als 4x4-Gitter (0x56dc30). Räder aus der Physik: Lenkwinkel je Rad, Drehwinkel (wheel+0x24), Einfederung (Suspension+0x1c); Karosserie aus `Vehicle::world_matrix` | Radachsen der Schnittstelle (FUN_0042a120 nicht gelesen), Mischgewichte der Lackhaut, Schatten auf einer Ebene statt Bodenabfrage, keine Vinyls, keine Laternen im Autolicht |
 | `race` Welt | world*.efx Technik 0 (0x40e180), Effektwahl je Mesh (0x40c890, 0x40c910), Straßenspiegelung 320 x 240 mit Flags 0x858 und Autos, Scheinwerferkegel mit Textur HEADLIGHTS und Rampe (0x40e560), Lampen-Flares mit Ausblendung 32000..40000 (0x5447c0, 0x5443f0), UV-Verschiebung (0x40ec20, 0x40ec90), Texturanimation 0x545ea0 | Zuschauer ohne Knochenanimation, Zeitbasis der Animation vermutet |
 | `race` Kamera | CubicCameraMover 0x48bcb0 mit Hermite-Nachführern 0x593d40 für Sichtfeld, Auge, Blickpunkt und Blickrichtung, Zeiten aus tTable 0x705c70, Nachziehen beim Beschleunigen (über 4 Bilder gemittelt, 0x48ec00), Nachhängen in Kurven (0x705b20), Nivellierung in der Luft, Wandprüfung 0x4838e0, Projektion 0x40dd00 mit festem waagrechtem Feld (4:3: 64,9 Grad senkrecht), Kamerastoß 0x575200/0x575040, Sprung- und Crashkamera mit Zeitlupe (0x426930, 0x429cf0, 0x42da40), Rückblick (Ereignis 0x76, Taste B oder Strg), Ansichtswechsel fern, nah, Haube (0x42e020) | Standpunkt und Sichtfeld der Sprungkamera, Crashkamera ohne Stoßimpuls zwischen Autos |
@@ -183,7 +185,7 @@ Bilder: `runde2-integration-*.png` (car, car-skyline, car-golf-8s, track, track-
 | `nfsu_test.exe .local/game` | BESTANDEN: 140 Fälle, 962 Prüfungen, 0 Fehler. Darin die KI-Rennen 1001 (`race_sim_1001_circuit`) und 1102 (`race_sim_1102_sprint`) bis ins Ziel und 150 s Kamerafahrt auf 1001 (`camera_race_sim_1001`: 13 Kamerastöße, keine Sprungkamera, aber Ruck Auge-Auto bis 1,56 m, siehe offene Punkte) |
 | `pwsh -File tools/validate.ps1` (8 Instanzen, 10 s) | 254 Dateien, 360 Bilder, 2 Fehler (beide bekannt: `STREAML1RX.BUN` TRN_GUARDRAIL_01, Strecke 1099), 49 Warnungen, gleich wie Runde 1. `nfsu_validate` zeichnet Autos noch über gfx/Model ohne car.efx |
 | `pwsh -File tools/shots.ps1` | alle 17 Läufe Exit 0 mit Bild, angesehen: Countdown "2" in der Mitte, Rennen mit `-autodrive` nach 10, 25, 45 und 70 s (Spiegelung der Autos auf nasser Straße, Scheinwerferkegel, Lampen-Flares, Rennanzeige mit Karte), 1102 im Drift mit sichtbarem Wanken und Spiegelung der Stadt in der Heckscheibe, 1102 nach 17 und 19 s mit Reifenqualm (Qualmstärke im Log bis 0.55, Schlupf bis 53 m/s) und WRONG WAY. Die helle Fläche der Karte ist kein Zustandsleck: über der Füllfarbe des HUD-Tests (0xff203040) vor `hud->draw` sieht die Anzeige aus wie `runde2-hud-drive1.png` |
-| Bildzeit im Rennen | 25 bis 29 ms auf dem Entwicklungsrechner mit VSync (Runde 1: 17 bis 24 ms); die sechs Cubemap-Seiten kosten je einen Stadtdurchlauf |
+| Bildzeit im Rennen | CPU je Bild (02.12.2026, Messung in der Hauptschleife): Update 0,2 ms, Zeichnen 2 ms, Cubemap davon rund 1 ms. Die 22 bis 26 ms stecken ganz im Present: Die Sitzung läuft über einen Remote-Anzeigeadapter mit 32 Hz, VSync bremst auch das Menü (0,15 ms Zeichnen) auf 22 ms. Die Bildzeit im Log taugt auf dem Entwicklungsrechner so nicht als Leistungsmaß |
 | Menü → Rennen → Menü | `nfsu.exe -mode menu -keys accept,accept,accept -autodrive -laps 1`: ECLIPSE 2:29.77, FOCUS 2:32.74, RX7 2:37.46, CIVIC 2:39.68, danach zurück ins Hauptmenü, Exit 0 |
 
 ### XP-Prüfung
@@ -207,8 +209,8 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Reset bei Größenänderung und verlorenem Gerät ist verdrahtet, aber nicht ausgelöst worden.
 
 **Fahren und KI**
-- Wandreaktion des Originals unbekannt (nur 0x440e00 ruft 0x440d30, vermutlich über Funktionszeiger aus der Fahrphysik). Keine Kollision zwischen Autos, deshalb auch keine Crashkamera und keine Stoßfunken.
-- Drift- und Dragmodus (0x479350, 0x479510, 0x479290, 0x47a090), Startimpuls 0x479640 (SKYLINE 0-60 mph 4,38 s statt etwa 3,9 s), Nitro 0x479e20, Upgrades 0x57f2b0, Gummiband 0x479160, Lenkhilfskraft 0x42a860, Motorwackeln 0x46ccc0 fehlen.
+- Wandstoß nach Contact::ResolveImpulse 0x46bae0 (Werte von CarCollisionBody), die Kontaktsuche ist eigen (Kugeln statt GJK, `module-dynamics.md`). Autos stoßen sich mit demselben Stoß (Kontaktsuche eigen); Crashkamera ab Stoß 35 angeschlossen, Stoßfunken fehlen.
+- Gummiband der KI nachgebaut (0x44bd10, 0x44c010, Tabelle RacerAITuning 0x34b00, Wirkung 0x479160 auf Motormoment und Reifengrenzen; `engine/game/rubber_band.h`), Können der KI fest 4. Nitro mit Tuning-Stufe (`-tune`, Taste Leertaste oder N): Tank CarState+0x3b0..+0x3bc, Zünden 0x4654f0, Brennen bis zum Rest (0x4286a0), Zuschlag Kurve mal Stärke im Motor 0x46cff0; die KI zündet nach 0x44cac0 (vier Räder am Boden, ab Gang 2, Wartezeit je Können aus RacerAITuning). Drift- und Dragphysik nach Rennart (`-event drift|drag`, aus dem Menü durchgereicht, `-difficulty 0..2`): Mischzeile 0x473fc0 in 0x57f2b0, Gierdämpfung 0x479350, Drag-Nicken 0x479290, Nitrostoß im Drag, Gegenlenktabelle je Art. Lenkhilfskraft 0x42a860, Motorwackeln 0x46ccc0 fehlen. Startimpuls 0x479640 und Leistungsklasse (RideInfo+0x424) sind nachgebaut (`module-dynamics.md`); die Lücke SKYLINE 0-60 mph (4,38 s) bleibt, der Impuls greift beim Allrad nicht.
 - Startzustand in `Vehicle::reset` (Leerlauf, Kupplung offen) ist vermutet; Rennen 1102 hängt daran. Die KI ist eine eigene Routen-KI, noch auf das alte Fahrmodell abgestimmt (fährt auf 1001 durch den Park).
 - Im Stillstand ein Zittern von etwa 0,03 m/s, Belag immer Asphalt.
 
@@ -217,7 +219,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Autos: Vinyls, Abziehbilder, Neon fehlen; Laternen der Strecke (LightTree 0x5413e0) wirken nicht aufs Autolicht; Radmatrizen des Spiels (FUN_0042a120) nicht gelesen.
 - Cubemap-Seiten ohne Partikel und Schein; Seitenkameras (0x40ad60) nicht gegen das Original geprüft. Track-Modus mit `Mat4::perspective` statt 0x40dd00.
 - Zuschauer ohne Knochenanimation, kein echtes Streaming, Strecke 1001 vermisst 3 Texturen, 1201 60; `STREAML1RX.BUN` (1099) lädt nicht.
-- Bildzeit: Sektionswahl und Zeichenaufrufe nicht optimiert (Hüllbaum 0x34104 ungenutzt).
+- Bildzeit: Sektionswahl und Zeichenaufrufe nicht optimiert (Hüllbaum 0x34104 ungenutzt). Das Original zeichnet die sechs Cubemap-Seiten auch in jedem Bild (alle Ansichten fest aktiv, RenderViews_InitLists 0x40ac80). Echte Zahlen kommen erst vom XP-Testrechner.
 
 **Kamera**
 - Rückschritt durch dynamics: `camera_race_sim_1001` meldet einen Ruck Auge-Auto bis 1,56 m (21 Bilder über 5 cm) bei t = 77 s und 9 bis 10 km/h; ohne Wandprüfung 0,05 m. Im camera-Paket (altes Fahrmodell) waren es höchstens 8 cm. Ursache ist die Wandprüfung 0x4838e0 mit der neuen Bewegung des Autos; der Test gibt den Wert nur aus und prüft ihn nicht. `module-camera.md` nennt noch den alten Wert.

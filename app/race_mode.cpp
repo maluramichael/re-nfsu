@@ -62,7 +62,8 @@ Vec3 view_forward(const Mat4& v) { return normalize(Vec3{v.m[0][2], v.m[1][2], v
 
 }  // namespace
 
-RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu)
+RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu,
+                         const std::string& event)
     : ctx_(ctx), track_id_(std::atoi(track.c_str())), reverse_(reverse), from_menu_(from_menu),
       textures_(ctx.device.get()) {
     const Options& opt = ctx.options;
@@ -76,6 +77,12 @@ RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, b
     setup.player_car = opt.car;
     setup.opponent_cars = pick_opponents(catalog, opt.car, opt.opponents);
     setup.autodrive = opt.autodrive;
+    setup.tune = opt.tune;
+    setup.difficulty = opt.difficulty;
+    // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
+    if (event == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
+    if (event == "drift") setup.mode = DriveMode::Drift;
+    log_line("Rennen: Art %s, Schwierigkeit %d", event.c_str(), setup.difficulty);
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
 
     city_ = std::make_unique<City>(d3d, textures_, opt.data_dir, track_id_);
@@ -170,6 +177,7 @@ void RaceSession::update(float dt) {
     controls_ = input_.controls();
     sim_->set_player_controls(controls_);
     sim_->update(game_dt);
+    if (const float j = sim_->take_player_impact(); j > 0) chase_->notify_vehicle_impact(j);  // 0x465d00
     clock_ += game_dt;
     log_events();
 
@@ -218,6 +226,8 @@ void RaceSession::update_hud(float dt) {
     s.gear = v.gear();
     s.shift_pending = v.shifting();
     s.shift_up_rpm = v.gear() >= 1 ? v.shift_up_rpm(v.gear()) : 0.0f;
+    s.shift_class = v.performance_class();
+    s.nitro_seconds = v.nitrous_total();  // car+0x3f0 = CarState+0x3b0
     s.shift_light_mode = !input_.automatic();  // Schaltlicht nur mit Schaltgetriebe (Spieler +0x23)
 
     s.laps_done = (std::max)(0, me.display_lap(race.lap_target()) - 1);

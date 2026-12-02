@@ -27,7 +27,7 @@ namespace nfsu::app {
 
 class RaceSession final : public Mode {
 public:
-    RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu);
+    RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu, const std::string& event);
     ~RaceSession() override;
     const char* name() const override { return "race"; }
     void update(float dt) override;

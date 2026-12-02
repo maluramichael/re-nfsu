@@ -106,7 +106,7 @@ Quellen: Caliko06 `docs/re/track.md` (Abschnitte "Structures" und "Flow" Punkt 5
 
 - Bedeutung von Flag 1 (in 0x440a40 nur als "kein schneller Treffer") und von Flag 8 im Spiel (Decken nach Daten).
 - Oberflächenart (Byte +2): in 1001, 1102, 1201 und 1301 Werte 0x00 bis 0x1b, Wände haben dort 0x14. Wer sie liest (Grip, Ton, Funken), ist nicht verfolgt.
-- Wandreaktion des Spiels: Aufrufer von 0x440e00 und 0x440d30 sind nicht verfolgt (track.md "Open"). `sweep` und `sphere_contacts` liefern Punkt, Normale und Tiefe; die Antwort (Abprallen, Gleiten) muss die Physik festlegen.
+- Wandreaktion: Stoß wie 0x46bae0 in `Vehicle::resolve_contact` (`module-dynamics.md`). 0x440e00 gehört zur Kamera (einziger Aufrufer 0x493fbe), die Autos nutzen das Körpersystem mit GJK (0x4655f0..0x46a930), dessen Kontaktsuche hier nicht nachgebaut ist.
 - `is_wall` per Neigungsgrenze ist eine Annahme.
 - Debug-Zeichnen der Polygone (`engine/scene/collision_debug.*`) fehlt.
 

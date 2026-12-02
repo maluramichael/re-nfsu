@@ -45,7 +45,9 @@ Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an 
 | Automatik | 0x46e5b0 | hoch ab Schaltdrehzahl, wenn alle vier Räder aufliegen und Schlupf < 4; runter unter Drehzahl nach dem Hochschalten (+Versatz) und unter (i/i−1)·Schaltpunkt(g−1) − 200 |
 | Pedale | 0x461a60, 0x4615b0 | Rückwärts unter 0.5 m/s: Bremse·2 wird Gas, Gang R; zurück auf Automatik, sobald Gas überwiegt |
 | Griff | 0x4774a0, 0x4773f0 | Grundgriff 0.85; Hinterachshilfe kumulativ über Rad 2 und 3 (Datenrad 3 bekommt den Faktor doppelt); Handbremse hinten (0x6ffe28), über 0.2 plus 0.5; Rampe this+0x7c |
-| Lenkung | 0x460970, 0x460a80, 0x460de0 | Grenzwinkel aus Tabellen 0x705f48/0x705f84/0x705f70, Pedale; Gegenlenken nach Schwimmwinkel (Tabelle 0x705f34, Schalter 7°/5°, 30/40 mph); Ziel = Grenze·Eingabe·phys+0x270, nur nach oben bei 45° gekappt; Lenkgeschwindigkeit 110·Tabellen 0x705f98/0x705f84/0x705fac; unter 1° null; als short gespeichert |
+| Startimpuls | 0x479640, 0x454f30 (Tabelle 0x705e44) | unter 15 mph startet der größte Längsschlupf m = min(s, Last/3·s) über 0.5 m/s Takte: Faktor = Tabelle(m) / Spalte [19 + Klasse] der Antriebsartzeile, Zahl = ftol((1.5 − Tabelle)·6 + (Rad & 1)), Takt 0.5 s, zählt nur bei 2.5 m/s Schlupf herunter, Schluss nach 1 s ohne Durchdrehen oder ab 0.3 rad Schräglauf. Gerade Zahl: Räder 1 und 2, ungerade: 0 und 3 (Datenreihenfolge, also je eine Seite; Caliko06 nennt die Räder FL, FR, RL, RR ohne Beleg, dann wären es Diagonalen) |
+| Leistungsklasse | 0x57f2b0, 0x581b30 | Beschleunigungstabelle in 3-mph-Schritten (ein Gangwechsel je Schritt, letzter Wert genullt), auf 64 Punkte über 0..98.3 m/s umgetastet, Integral über (a − k·v²/m) bis der Widerstand gewinnt, Schwellen 0x6b5bd8 {0, 280, 390, 500} → Klasse 3..0, Verkehrsautos 3. Serie: RX7 und SKYLINE 2, sonst 3 |
+| Lenkung | 0x460970, 0x460a80, 0x460de0 | Grenzwinkel aus Tabellen 0x705f48/0x705f84/0x705f70, Pedale; Gegenlenken nach Schwimmwinkel (Tabelle 0x705f20, im Drift 0x705f34 über IsDriftModeActive 0x4607a0; Schalter 7°/5°, 30/40 mph); Ziel = Grenze·Eingabe·phys+0x270, nur nach oben bei 45° gekappt; Lenkgeschwindigkeit 110·Tabellen 0x705f98/0x705f84/0x705fac; unter 1° null; als short gespeichert |
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 
@@ -64,7 +66,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 |---|---|---|
 | Rundung `_ftol_nocw` | schneidet ab | Bruchteil wird in 0x583ea0 separat mit Float_Truncate gebildet |
 | Orthonormieren 0x40bd40 | vorn normieren, links = oben × vorn, oben = vorn × links | Reihenfolge nicht gelesen |
-| Spielzustände | immer Rennen (`*DAT_0073619c == 4`), Rundkurs/Sprint (keine Drift-/Dragschalter), CarState+0x3c0 = 0, car+0x38 = 0, car+0x86c = 0 | Werte zur Laufzeit |
+| Spielzustände | immer Rennen (`*DAT_0073619c == 4`), Rennart über `Vehicle::set_mode` (Straße, Drag, Drift statt der Schalter [0x78a344]/[0x78a345]), CarState+0x3c0 = 0, car+0x38 = 0, car+0x86c = 0 | Werte zur Laufzeit |
 | Engine+0x74 | gesetzt (·1.05 für alle Autos) | Quelle car+0xd8 nicht verfolgt |
 | Bremsschalter car+0x3c→+0x1c | 0 (Bremsmoment ·0.15 bei Rückwärtsschlupf aktiv) | Wert unbekannt |
 | 0x47ac00 vor den Anschlagstößen | liefert 0 | nicht gelesen |
@@ -79,14 +81,18 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 
 ## Offen
 
-- Drift- und Dragmodus: Gierdämpfung 0x479350/0x479510, 0x479290, Startassistent 0x47a090, Drag-Getriebe (+0x60 = 3, 0x46e940).
-- Startimpuls und Schaltgriff 0x479640 (vermutlich ein Teil der Lücke SKYLINE 0-60: 4.38 s gegen 3.56 s ohne Schaltverlust plus 0.25 bis 0.4 s je Schaltung laut accel.md).
-- Nitro 0x479e20, 0x465430, Engine+0x84/+0x88.
+- Drift- und Dragmodus (`DriveMode`, Test `dynamics_drift_drag`):
+  - Drift: `upgraded(..., DriveMode::Drift)` mischt nach 0x57f2b0 Masse (Zeile[9 + Gewicht]), Bodenträgheit +0x160 (Zeile[13 + Gewicht]) und Reifengriff (vorn 1 - Zeile[4], hinten Zeile[4], je mal Zeile[5 + Reifen]) zur Serie zurück und rastet +0x1c0 auf Zeile[18] (Heck 0.825). Die Schleife über die Reifen läuft laut Maschinencode genau einmal. Im Fahren: Grundgriff 1.0 statt 0.85, keine Heckhilfe 0x4773f0, Gegenlenktabelle 0x705f34, Gierdämpfung 0x479350 je Teilschritt mit Stand vom Bildanfang (Spalte = Schwierigkeit, Paartabelle 0x779aa4 in der eigenen Exe), Gleitfaktor wheel+0x180 der Hinterräder aus 0x705e1c.
+  - Drag: Grundgriff 0.85 und Heckhilfe bleiben. 0x479290 hebt die Front: Moment -k um die Linksachse, k = Vorwärtsbeschleunigung (car+0x80 nach 0x426930) mal 1.5, begrenzt auf -3..4, mit Nitro 7, nur unter 5° Schräglauf. In den ersten 0.5 s Nitro (Engine+0x88 = Zündzeit, gesetzt in 0x4774a0) Motormoment mal 1.5 (0x46cff0) und Griff mal 0.6.
+  - Offen: die dritte Art [0x78a346] mit fester Dämpfung -25 (0x479510, Schalter ungeklärt), Motorhitze Engine+0x8c im Drag (über 0.7 weniger Moment), Drag-Getriebe (+0x60 = 3, 0x46e940). 0x47a090 ist kein Startassistent, sondern eine Messfahrt fürs Debugging (Schalter 0x735fb0, 0-60-Messung) und wird nicht gebraucht.
+- Startimpuls 0x479640: Teil 1 (Griff mal 1 + DriveTrain+0x68 / Spalte) ist nachgebaut, aber wer DriveTrain+0x68 schreibt, ist offen (bleibt 0). Rücksetz-Schonzeit 0x4280a0 und Rennzustand 0x736194 == 4 sind nicht abgefragt (gilt immer). Die Lücke SKYLINE 0-60 (4.38 s gegen 3.56 s plus Schaltverlust) erklärt er nicht: Allrad schlupft beim Anfahren nicht genug, der Impuls startet nicht.
+- Leistungsklasse: Werte des Spiels zum Abgleich liegen im Speicherabbild nicht vor.
+- Nitro: Tank, Zünden, Stop und Motorzuschlag nachgebaut (`Vehicle::nitrous_update`, Test `dynamics_nitrous`). Aus dem Code gelesen brennt ein Druck den ganzen Rest nach Abzug eines Schusses; ob das Spiel sich so anfühlt, ist ungeprüft. 0x479e20 ist kein Nitro, sondern eine verschleierte Tempoprüfung (XOR-Werte gegen die theoretische Höchstgeschwindigkeit). Offen: Flammen.
 - Lenkhilfskraft 0x42a860 und 0x479c30 (Frontantrieb, langsam): Aufrufbedingungen hängen an Objekten car+0x30/+0x34.
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
-- Wandreaktion: Im Dekompilat ruft 0x440e00 (GroundQuery::SweepSegment) 0x440d30 und sich selbst, sonst nur 0x493c70 (ZonePreviewCameraMover::BuildPathSpline). Ein direkter Aufrufer aus der Fahrphysik steht nicht im Text; der Weg führt vermutlich über einen Funktionszeiger. Nächster Schritt: Querverweise auf 0x440e00 in der Disassemblierung (call über Register, Tabellen).
+- Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, senkrecht mal 0.25, Anwendung 0x46a260/0x584f60). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Offen: Kontaktsuche über GJK und Aufprallzeit (0x467700, 0x471de0) statt unserer Kugeln, Wiederholung über mehrere Punkte, Sonderfall Reibung 0.1. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über Quader-Überlappung in der Ebene (eigen), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
 - Höchstgeschwindigkeitsbremse body+0x1e4 (phys+0x290, bei Serienautos 0).
-- Upgrades (RebuildPhysicsInfo 0x57f2b0), Gummiband 0x479160 (Faktor fest 1).
+- Upgrades: `upgraded(stock, UpgradeSpec)` baut BuildCarPhysicsInfo 0x575960 nach (alle elf Pfade und Junkman-Teile, Test `dynamics_upgrades` gegen die GOLF-Werte aus tuning.md). Danach wie 0x57f2b0 die Driftmischung (siehe oben) und der Abtriebszuschlag (Satz+0x7d0 + Satz+0x800) mal (Gewicht + Fahrwerk + Reifen) / 9. Gummiband: `Vehicle::set_power_scale` (car+0x404 über 0x479160) wirkt auf Motormoment und Gleit-/Haftgrenze; der Sonderfall mal 0.4 (car+0x86c) und der Luftwiderstand (body+0x1e8, bei Serie 0) fehlen.
 
 ## Messwerte (nfsu_test, FlatGround, dt 1/60)
 

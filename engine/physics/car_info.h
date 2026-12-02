@@ -112,6 +112,12 @@ struct CarInfo {
     float yaw_limit = 0;         // phys+0x288: Begrenzung des Giermoments body+0x1e0 (17.0, 0x585410)
     float yaw_limit_alt = 0;     // phys+0x28c: dasselbe bei CarState+0x3c0 == 1 (0x4774a0)
     float top_speed_limit = 0;   // phys+0x290: body+0x1e4, 0 bei allen Serienautos (0x585410 rechnet dann nichts)
+    // Nitro (phys+0x2a0..+0x2ac, Pfad 4 kopiert die Zeile, tuning.md Abschnitt 1): Serie 0 s, 0 Schüsse.
+    float nitrous_seconds = 0;   // +0x2a0
+    int nitrous_shots = 0;       // +0x2a4
+    float nitrous_strength = 0;  // +0x2ac: Faktor auf die Drehmomentkurve, solange Nitro brennt (0x46cff0)
+
+    std::vector<uint8_t> record;  // ganzer Datensatz (0xc90 Byte) für die Tuning-Tabellen
 
     std::array<CameraRow, 5> camera_rows{};      // Datensatz+0xb60 (Satz 1)
     std::array<CameraRow, 5> camera_rows_alt{};  // Datensatz+0xbb0 (Satz 2, wenn [0x7364a0] == 3)
@@ -120,6 +126,33 @@ struct CarInfo {
     std::array<float, 9> effective_torque() const;
     const CameraRow* camera_row(int pov) const;
 };
+
+// PhysicsUpgradeSpecification (RideInfo+8): Stufe 0..3 je Leistungspfad und Junkman-Teil je Pfad.
+// Pfade: 0 Gewicht, 1 Fahrwerk, 2 Motor, 3 Turbo, 4 Nitro, 5 ECU, 6 Getriebe, 7 Reifen, 8 Bremsen, 9 Spoiler,
+// 10 Bodeneffekt (tuning.md Abschnitt 1).
+struct UpgradeSpec {
+    std::array<int, 11> level{};
+    std::array<bool, 11> junkman{};
+    static UpgradeSpec all(int level) {
+        UpgradeSpec s;
+        s.level.fill(level);
+        return s;
+    }
+};
+
+// Rennart für die Fahrphysik: Drag [0x78a344], Drift [0x78a345] (in der eigenen Exe 0x78a334/0x78a335), sonst
+// Straßenrennen (Rundkurs, Sprint, Knockout, freie Fahrt).
+enum class DriveMode : uint8_t { Street, Drag, Drift };
+
+// RideInfo::RebuildPhysicsInfo 0x57f2b0 bis vor die Beschleunigungstabelle:
+// 1. CompleatCarPhysicsInfo::BuildCarPhysicsInfo 0x575960 mit 0x575a10, 0x575a90, 0x575b30, 0x575bc0, 0x576360
+//    und BuildBodyInfo 0x576250: Serienblock kopieren, je Pfad die Zeile der Stufe ersetzen oder addieren, Masse
+//    und Trägheit neu.
+// 2. Nur im Driftrennen: die Zeile der Antriebsart (0x473fc0 über +0x1c0) zieht Masse, Bodenträgheit und
+//    Reifengriff anteilig zur Serie zurück und rastet die Antriebsaufteilung +0x1c0 ein (auch beim Serienauto).
+// 3. Abtrieb +0x264..+0x26c plus (Satz+0x7d0 + Satz+0x800) * (Gewicht + Fahrwerk + Reifen) / 9, im Drift mal
+//    Zeile[17].
+CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec, DriveMode mode = DriveMode::Street);
 
 // Liest alle CarTypeInfo-Datensätze aus GLOBALB.BUN. Wirft, wenn der Chunk fehlt oder die Größe nicht passt.
 std::vector<CarInfo> load_car_infos(const ChunkFile& globalb);
