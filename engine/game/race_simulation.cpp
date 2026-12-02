@@ -178,6 +178,18 @@ void RaceSimulation::physics_step(bool running) {
         }
         r.last_controls = c;
         if (running && r.ai && i != 0) update_rubber_band(i);
+        // Nitro der KI (0x44cac0 mit Wartezeit 0x462b30): alle vier Räder am Boden (+0x3cc == 4), mindestens Gang 2
+        // ([0x700784] im Straßenrennen), Wartezeit des Könnens abgelaufen. Nicht nachgebaut: die Wandprüfung je
+        // Kontakt (0x466500), 0x44cb90 und 0x44cca0 (Inhalt offen) und die Freigabe auf der letzten Geraden.
+        if (running && r.ai) {
+            r.nitro_wait += kStep;
+            const Vehicle& v = *r.vehicle;
+            if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
+                r.nitro_wait >= ai_tuning_.nitro_wait(ai_skill_)) {
+                c.nitrous = true;
+                r.nitro_wait = 0;
+            }
+        }
         r.vehicle->step(c, kStep);
         resolve_walls(*r.vehicle);
     }

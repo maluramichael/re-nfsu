@@ -24,6 +24,10 @@ struct RacerAiTuning {
     std::array<float, 523> v{};
 
     float period() const { return v[521]; }  // 0x77a49c: Sekunden zwischen zwei Aktualisierungen
+    // Satz je Können (0x779ff8 + 0x54 * Können), Feld +0x34: Wartezeit zwischen zwei Nitroschüssen der KI in s
+    // (0x462b30 laut Caliko06 race_ai.md). Daten: 35 bei Können 0, 30 bei Können 9; race_ai.md nennt 35 bis 17 und
+    // vermischt damit +0x34 mit +0x38 (rivals.md: 35/30 und 17/15). Bedeutung als Nitro-Wartezeit vermutet.
+    float nitro_wait(int skill) const { return v[224 + size_t(skill < 0 ? 0 : skill > 9 ? 9 : skill) * 21 + 13]; }
 };
 
 // Wirft, wenn GLOBALB den Chunk 0x34b00 nicht in der erwarteten Größe hat.
