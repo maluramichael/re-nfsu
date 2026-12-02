@@ -78,6 +78,7 @@ bool TrackCollision::query(const Vec3& p, GroundHit& out) const {
     out.height = hit.height;
     out.normal = hit.normal;
     out.is_wall = hit.normal.z < kSteepNormalZ;
+    out.surface = hit.surface;
     return true;
 }
 
