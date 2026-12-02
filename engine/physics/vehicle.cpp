@@ -381,6 +381,14 @@ void Vehicle::reset(Vec3 position, float heading) {
     drivetrain_.launch = 0;
     drivetrain_.idle_brake = drivetrain_.row[24];
     pulse_ = LaunchPulse{};
+    // CarState-Reset 0x464c80: Tank nur füllen, wenn er leer ist (+0x3b0 == 0): Gesamt = Rest = ftol(s * 4000 +
+    // 0.5), je Schuss s / Schüsse * 4000 (vermutet mit derselben Rundung), ohne Schüsse 0.
+    if (nitro_.total == 0 && info_.nitrous_seconds > 0) {
+        nitro_.total = nitro_.remaining = static_cast<int32_t>(info_.nitrous_seconds * 4000.0f + 0.5f);
+        nitro_.per_shot = info_.nitrous_shots < 1 ? 0
+            : static_cast<int32_t>(info_.nitrous_seconds / float(info_.nitrous_shots) * 4000.0f + 0.5f);
+    }
+    nitro_.start = 0;
     handbrake_ramp_ = 1;
     steer_deg_ = 0;
     steer_input_prev_ = 0;
@@ -441,6 +449,7 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     }
 
     steering(c, dt);
+    nitrous_update(c.nitrous);
 
     // 0x4774a0: Pedale bereinigen (car+0x3d8 != 1).
     if (throttle_ <= brake_ || throttle_ <= handbrake_) {
@@ -588,6 +597,29 @@ void Vehicle::launch_pulse(float dt) {
             if ((i == 0 || i == 3) ? odd : even) w.grip_scale *= p.factor;
         }
     }
+}
+
+// Nitro. Zünden (Taste, 0x431900 -> 0x465490 verfügbar: Rest > 0 und nicht am Brennen; 0x4654f0): Uhr merken und
+// einen Schuss vom Rest abziehen. Brennen, solange die Zeit seit dem Zünden den Rest nicht übersteigt (0x4286a0,
+// 0x465430); danach Stop 0x465530: Rest = ftol(max(Rest - Zeit, 0) * 4000 + 0.5), Schuss 0. Losgelassene Taste
+// stoppt nur mit dem Cheat [0x7000e8]. Aus dem Code gelesen heißt das: ein Druck brennt den ganzen Rest nach Abzug
+// eines Schusses (Wirkung im Spiel nicht nachgeprüft).
+void Vehicle::nitrous_update(bool press) {
+    if (press && nitro_.start == 0 && nitro_.remaining > 0) {
+        nitro_.start = (std::max)(ticks(), int64_t(1));
+        nitro_.remaining -= nitro_.per_shot;
+    }
+    if (nitro_.start == 0) return;
+    const float elapsed = float(ticks() - nitro_.start) * kNitroTick;
+    if (elapsed > float(nitro_.remaining) * kNitroTick) nitrous_stop();
+}
+
+void Vehicle::nitrous_stop() {
+    const float elapsed = float(ticks() - nitro_.start) * kNitroTick;
+    const float left = (std::max)(float(nitro_.remaining) * kNitroTick - elapsed, 0.0f);
+    nitro_.remaining = static_cast<int32_t>(left * 4000.0f + 0.5f);
+    nitro_.per_shot = 0;
+    nitro_.start = 0;
 }
 
 // PhysicsSystem::IntegrateStep 0x46aa40: Ableitungen, Euler, Nachrechnen (0x4772e0), PostStep 0x4783c0.
@@ -814,7 +846,8 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
-    const float drive = curve(rpm) * kTorqueBoost * power_scale_ * thr;  // Engine+0xa0 = car+0x404
+    float drive = curve(rpm) * kTorqueBoost * power_scale_ * thr;  // Engine+0xa0 = car+0x404
+    if (nitro_.start != 0) drive += curve(rpm) * info_.nitrous_strength;  // Engine+0x84: Kurve mal phys+0x2ac
     float drag = -((1.0f - thr) * brake(rpm));
     if (engine_.limiter_until > 0 && drivetrain_.gear != 1) drag *= kLimiterBrake;
     float t = drag + drive;

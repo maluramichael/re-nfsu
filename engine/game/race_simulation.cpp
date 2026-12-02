@@ -108,8 +108,10 @@ VehicleState RaceSimulation::state_of(size_t i) const {
 
 void RaceSimulation::set_player_controls(const VehicleControls& c) {
     const int shift = player_controls_.shift != 0 ? player_controls_.shift : c.shift;
+    const bool nitrous = player_controls_.nitrous || c.nitrous;  // bis zum nächsten Physikschritt halten
     player_controls_ = c;
     player_controls_.shift = shift;
+    player_controls_.nitrous = nitrous;
 }
 
 void RaceSimulation::request_player_reset() { race_->request_reset(0, state_of(0)); }
@@ -163,6 +165,7 @@ void RaceSimulation::physics_step(bool running) {
         } else {
             c = player_controls_;
             player_controls_.shift = 0;
+            player_controls_.nitrous = false;
         }
         if (!running) {
             // Eigene Regel: im Countdown mit der Handbremse festhalten. Bremse allein würde bei Stillstand den
@@ -171,6 +174,7 @@ void RaceSimulation::physics_step(bool running) {
             c.brake = 0;
             c.handbrake = 1;
             c.shift = 0;
+            c.nitrous = false;
         }
         r.last_controls = c;
         if (running && r.ai && i != 0) update_rubber_band(i);

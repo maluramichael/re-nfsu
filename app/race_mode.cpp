@@ -221,6 +221,7 @@ void RaceSession::update_hud(float dt) {
     s.shift_pending = v.shifting();
     s.shift_up_rpm = v.gear() >= 1 ? v.shift_up_rpm(v.gear()) : 0.0f;
     s.shift_class = v.performance_class();
+    s.nitro_seconds = v.nitrous_total();  // car+0x3f0 = CarState+0x3b0
     s.shift_light_mode = !input_.automatic();  // Schaltlicht nur mit Schaltgetriebe (Spieler +0x23)
 
     s.laps_done = (std::max)(0, me.display_lap(race.lap_target()) - 1);

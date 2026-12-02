@@ -202,6 +202,31 @@ NFSU_TEST(dynamics_upgrades) {
           fmt("Leistungsklasse Serie %d, L3 %d", stock_v.performance_class(), tuned_v.performance_class()));
 }
 
+NFSU_TEST(dynamics_nitrous) {
+    // GOLF Stufe 3: 6 s in 6 Schüssen, Stärke 0.5. Ein Druck zieht einen Schuss (1 s) ab und brennt den Rest (5 s),
+    // danach ist der Tank leer (0x4654f0, 0x465430, 0x465530). Mit Nitro ist das Auto nach 3 s schneller.
+    const CarInfo l3 = upgraded(find_car_info(cars(game_dir), "GOLF"), UpgradeSpec::all(3));
+    FlatGround ground;
+    VehicleControls c;
+    c.throttle = 1;
+    VehicleControls n = c;
+    n.nitrous = true;
+    Vehicle burn(l3, ground);
+    for (int i = 0; i < 180; ++i) burn.step(c, kDt);
+    burn.step(n, kDt);
+    const bool lit = burn.nitrous_on();
+    float burned = 0;
+    for (int i = 0; i < 600 && burn.nitrous_on(); ++i) burn.step(c, kDt), burned += kDt;
+    check(lit && std::fabs(burned - 5.0f) < 0.05f && burn.nitrous_left() == 0 && std::fabs(burn.nitrous_total() - 6.0f) < 1e-3f,
+          fmt("Nitro brennt %.2f s, Rest %.2f s von %.1f s", burned, burn.nitrous_left(), burn.nitrous_total()));
+    Vehicle a(l3, ground), b(l3, ground);
+    for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
+    a.step(n, kDt);
+    b.step(c, kDt);
+    for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
+    check(a.speed() > b.speed() + 1.0f, fmt("nach 3 s Nitro %.1f km/h, ohne %.1f km/h", a.speed() * 3.6f, b.speed() * 3.6f));
+}
+
 NFSU_TEST(dynamics_launch_pulse) {
     // 0x479640: Heckantrieb mit Radschlupf über 0.5 m/s unter 15 mph startet Takte, nach 1 s ohne 2.5 m/s Schlupf
     // ist Schluss. Allrad (SKYLINE) schlupft beim Anfahren nicht genug.
