@@ -52,7 +52,9 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         race_->add_racer(human ? "Spieler" : cars[k], human);
         SimRacer r;
         r.car = cars[k];
-        r.vehicle = std::make_unique<Vehicle>(find_car_info(car_infos_, cars[k]), *collision_);
+        const CarInfo& stock = find_car_info(car_infos_, cars[k]);
+        r.vehicle = std::make_unique<Vehicle>(setup.tune > 0 ? upgraded(stock, UpgradeSpec::all(setup.tune)) : stock,
+                                              *collision_);
         r.vehicle->reset(grid[k].position, grid[k].heading);
         if (!human || setup.autodrive) {
             AiSettings s;

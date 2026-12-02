@@ -76,6 +76,7 @@ RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, b
     setup.player_car = opt.car;
     setup.opponent_cars = pick_opponents(catalog, opt.car, opt.opponents);
     setup.autodrive = opt.autodrive;
+    setup.tune = opt.tune;
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
 
     city_ = std::make_unique<City>(d3d, textures_, opt.data_dir, track_id_);

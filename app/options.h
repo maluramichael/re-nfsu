@@ -14,6 +14,7 @@ struct Options {
     std::string rim;              // Felge aus Cars/WHEELS, leer = Serienrad
     int laps = 2;
     int opponents = 3;            // KI-Gegner im Rennen, 0..3
+    int tune = 0;  // Leistungsstufe 0..3 für alle Pfade (UpgradeSpec::all), Spieler und KI
     bool reverse = false;
     bool autodrive = false;       // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
     bool mute = false;

@@ -33,6 +33,9 @@ struct RaceSetup {
     // Können der KI 0..9 (Schnellrennen mittel: 3..5 nach 0x77a428, vermutet die Mitte) und Gummiband an
     // ([0x78a400], Optionsbyte des Schnellrennens +0x1f).
     int ai_skill = 4;
+    // Leistungsstufe 0..3 aller Pfade (BuildCarPhysicsInfo 0x575960). Die KI übernimmt die Stufen des Spielers
+    // (Gegner mit Wertung -1, Caliko06 rivals.md).
+    int tune = 0;
     bool catch_up = true;
 };
 

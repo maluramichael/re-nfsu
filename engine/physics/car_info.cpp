@@ -1,6 +1,8 @@
 #include "physics/car_info.h"
 
+#include <cstring>
 #include <stdexcept>
+#include <utility>
 
 #include "assets/chunk.h"
 
@@ -105,6 +107,10 @@ CarInfo parse_record(const ByteView& r) {
     c.yaw_limit = p.read<float>(0x288);
     c.yaw_limit_alt = p.read<float>(0x28c);
     c.top_speed_limit = p.read<float>(0x290);
+    c.nitrous_seconds = p.read<float>(0x2a0);
+    c.nitrous_shots = p.read<int32_t>(0x2a4);
+    c.nitrous_strength = p.read<float>(0x2ac);
+    c.record.assign(r.data, r.data + r.size);
 
     for (size_t i = 0; i < 5; ++i) {
         c.camera_rows[i] = read_camera_row(r, 0xb60 + i * 16);
@@ -119,6 +125,105 @@ CarInfo parse_record(const ByteView& r) {
 }
 
 }  // namespace
+
+CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec) {
+    if (stock.record.size() != kRecordSize) throw std::runtime_error("CarInfo ohne Datensatz: " + stock.name);
+    std::vector<uint8_t> rec = stock.record;
+    // Tabellen ab Datensatz+0x110 (Serie, unverändert) und Ausgabeblock (Kopie von 0xac dwords, 0x575960).
+    const std::vector<uint8_t> table(stock.record.begin() + kPhys, stock.record.end());
+    auto tf = [&](size_t off) {
+        float v;
+        std::memcpy(&v, &table[off], 4);
+        return v;
+    };
+    uint8_t* out = rec.data() + kPhys;
+    auto of = [&](size_t off) -> float& { return *reinterpret_cast<float*>(out + off); };
+    auto copy = [&](size_t dst, size_t src, size_t dwords) { std::memcpy(out + dst, &table[src], dwords * 4); };
+    auto lv = [&](int path) {
+        const int l = spec.level[size_t(path)];
+        return l > 0 && l < 4 ? l : 0;
+    };
+
+    // 0x575a10 Fahrwerk (Pfad 1): Zeile l*0x50 + 0x6e0, Federn vorn/hinten ersetzen, Radhöhen und Schwerpunkt.
+    if (int l = lv(1)) {
+        const size_t row = size_t(l) * 0x50 + 0x6e0;
+        copy(0x170, row, 8);
+        copy(0x190, row + 0x20, 8);
+        of(0x18) += tf(row + 0x44);
+        of(0x48) += tf(row + 0x44);
+        of(0x78) += tf(row + 0x48);
+        of(0xa8) += tf(row + 0x48);
+        of(0x8) -= tf(row + 0x40);
+    }
+    // 0x575a90 Reifen (Pfad 7): Zeile l*0x40 + 0x570, beide Reifenblöcke ersetzen; Junkman addiert vier Werte.
+    if (int l = lv(7)) {
+        copy(0xd0, size_t(l) * 0x40 + 0x570, 8);
+        copy(0xf0, size_t(l) * 0x40 + 0x590, 8);
+    }
+    if (spec.junkman[7]) {
+        of(0xdc) += tf(0x830);
+        of(0xe0) += tf(0x838);
+        of(0xfc) += tf(0x834);
+        of(0x100) += tf(0x83c);
+    }
+    // 0x575b30 Bodeneffekt (Pfad 10, Zeile (l+0x6c)*0x10) und Spoiler (Pfad 9, (l+0x69)*0x10): Abtrieb addieren.
+    for (const auto& [path, base] : {std::pair<int, size_t>{10, 0x6c}, {9, 0x69}})
+        if (int l = lv(path))
+            for (size_t k = 0; k < 3; ++k) of(0x264 + 4 * k) += tf((size_t(l) + base) * 0x10 + 4 * k);
+    // Bremsen (Pfad 8, in 0x575960): Zeile (l+0x6f)*0x10 ersetzt +0x274..+0x27c; Junkman addiert auf +0x274.
+    if (int l = lv(8)) copy(0x274, (size_t(l) + 0x6f) * 0x10, 3);
+    if (spec.junkman[8]) of(0x274) += tf(0x82c);
+    // 0x575bc0 Motor (Pfad 2, l*0x40+0x360) und ECU (Pfad 5, l*0x40+0x420): 13 Werte ab +0x1f0 und 3 ab +0x248
+    // addieren; Turbo (Pfad 3, l*0x30+0x4f0) ersetzt die Turbokurve +0x224.
+    for (const auto& [path, base] : {std::pair<int, size_t>{2, 0x360}, {5, 0x420}}) {
+        if (int l = lv(path)) {
+            const size_t row = size_t(l) * 0x40 + base;
+            for (size_t k = 0; k < 13; ++k) of(0x1f0 + 4 * k) += tf(row + 4 * k);
+            for (size_t k = 0; k < 3; ++k) of(0x248 + 4 * k) += tf(row + 0x34 + 4 * k);
+        }
+    }
+    if (int l = lv(3)) copy(0x224, size_t(l) * 0x30 + 0x4f0, 9);
+    // Danach addiert das Spiel die Turbokurve in die Drehmomentkurve; CarInfo hält beide getrennt
+    // (effective_torque). Junkman Motor (0x840) und ECU (0x864) gehen auf die Kurve, Turbo (0x888) im Spiel auf
+    // Kurve und Turbokurve, getrennt gehalten also nur auf die Turbokurve.
+    for (size_t k = 0; k < 9; ++k) {
+        if (spec.junkman[2]) of(0x200 + 4 * k) += tf(0x840 + 4 * k);
+        if (spec.junkman[5]) of(0x200 + 4 * k) += tf(0x864 + 4 * k);
+        if (spec.junkman[3]) of(0x224 + 4 * k) += tf(0x888 + 4 * k);
+    }
+    // Nitro (Pfad 4): Zeile (l+0x66)*0x10 nach +0x2a0..+0x2ac; Junkman addiert die Stärke (0x828).
+    if (int l = lv(4)) copy(0x2a0, (size_t(l) + 0x66) * 0x10, 4);
+    if (spec.junkman[4]) of(0x2ac) += tf(0x828);
+    // 0x576360 Getriebe (Pfad 6): Zeile l*0x40+0x2a0, +0x1b0..+0x1c4, +0x1cc und 8 Übersetzungen ab +0x1d0;
+    // Gangzahl = Übersetzungen ab Index 2 bis zur ersten 0. Junkman setzt die Antriebsaufteilung (+0x1c0, 0x824).
+    if (int l = lv(6)) {
+        const size_t row = size_t(l) * 0x40 + 0x2a0;
+        copy(0x1b0, row, 6);
+        copy(0x1cc, row + 0x1c, 1);
+        copy(0x1d0, row + 0x20, 8);
+        int32_t gears = 0;
+        for (size_t k = 2; k < 8 && tf(row + 0x20 + 4 * k) != 0.0f; ++k) ++gears;
+        std::memcpy(out + 0x1c8, &gears, 4);
+    }
+    if (spec.junkman[6]) copy(0x1c0, 0x824, 1);
+    // BuildBodyInfo 0x576250 (Pfad 0): Faktor aus Zeile (l+0x2a)*0x10, Schwerpunkt x addieren, +0x160 ersetzen;
+    // Junkman zieht 0x820 vom Faktor ab. Masse = Faktor * Serienmasse, Trägheit als Quader m/12 (b² + c²) (0x6cca6c).
+    float factor = 1.0f;
+    if (int l = lv(0)) {
+        const size_t row = (size_t(l) + 0x2a) * 0x10;
+        factor = tf(row);
+        of(0x0) += tf(row + 4);
+        of(0x160) = tf(row + 8);
+    }
+    if (spec.junkman[0]) factor -= tf(0x820);
+    of(0x110) = factor * tf(0x110);
+    const float m = of(0x110), a = of(0x114), b = of(0x118), c = of(0x11c);
+    for (size_t k = 0; k < 16; ++k) of(0x120 + 4 * k) = (k % 5 == 0) ? 1.0f : 0.0f;
+    of(0x120) = (c * c + b * b) * m * (1.0f / 12.0f);
+    of(0x134) = (c * c + a * a) * m * (1.0f / 12.0f);
+    of(0x148) = (b * b + a * a) * m * (1.0f / 12.0f);
+    return parse_record(ByteView{rec.data(), rec.size()});
+}
 
 std::array<float, 9> CarInfo::effective_torque() const {
     std::array<float, 9> t{};
