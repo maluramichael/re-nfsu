@@ -3,51 +3,85 @@
 #include <stdexcept>
 
 namespace nfsu {
+namespace {
+
+// Acht Steuerbits aus einem Byte, das niedrigste zuerst. Über den Bits liegt eine 1 als Endmarke: Ist nur sie
+// übrig, ist das Register leer und das nächste Byte des Stroms lädt es neu.
+class ControlBits {
+public:
+    bool empty() const { return bits_ == 1u; }
+    void load(uint8_t value) { bits_ = 0x100u | value; }
+    bool take() {
+        const bool set = (bits_ & 1u) != 0;
+        bits_ >>= 1;
+        return set;
+    }
+
+private:
+    uint32_t bits_ = 1u;
+};
+
+// Gepackte Bytes nach dem Kopf, mit Grenzprüfung.
+class Source {
+public:
+    explicit Source(ByteView data) : data_(data) {}
+    bool has_more() const { return pos_ < data_.size; }
+    uint8_t next() {
+        if (pos_ >= data_.size) throw std::runtime_error("JDLZ-Strom zu kurz");
+        return data_.data[pos_++];
+    }
+
+private:
+    ByteView data_;
+    size_t pos_ = 16;  // hinter dem Kopf
+};
+
+struct Match {
+    size_t length;
+    size_t distance;
+};
+
+// Rückverweis aus zwei Bytes. Nahe Form: oberes Halbbyte und zweites Byte geben 12 Bit Länge (ab 3), unteres
+// Halbbyte den Abstand (1..16). Ferne Form: obere 3 Bit und zweites Byte geben 11 Bit Abstand (ab 17), untere
+// 5 Bit die Länge (3..34).
+Match decode_match(uint8_t first, uint8_t second, bool near_form) {
+    if (near_form) return {((size_t(first >> 4) << 8) | second) + 3, size_t(first & 0x0Fu) + 1};
+    return {size_t(first & 0x1Fu) + 3, ((size_t(first >> 5) << 8) | second) + 17};
+}
+
+}  // namespace
 
 bool is_jdlz(ByteView d) {
     return d.size >= 16 && d.data[0] == 'J' && d.data[1] == 'D' && d.data[2] == 'L' && d.data[3] == 'Z';
 }
 
-// Zwei Flag-Bytes steuern den Strom: flags1 Bit = Literal (0) oder Rückverweis (1),
-// flags2 Bit wählt beim Rückverweis die kurze (12 Bit Länge, 4 Bit Abstand) oder lange Form
-// (5 Bit Länge, 11 Bit Abstand ab 17). Jedes Flag-Byte wird mit 0x100 als Endmarke geladen.
+// Zwei Steuerregister: "kind" sagt je Schritt Literal oder Rückverweis, "form" je Rückverweis nahe oder ferne
+// Form. Am Anfang jedes Schritts wird jedes leere Register aus dem Strom nachgeladen, kind vor form, auch wenn
+// der Schritt dann ein Literal ist.
 std::vector<uint8_t> jdlz_decompress(ByteView d) {
     if (!is_jdlz(d)) throw std::runtime_error("kein JDLZ-Kopf");
-    const uint32_t unpacked = d.read<uint32_t>(8);
+    const size_t target = d.read<uint32_t>(8);
     std::vector<uint8_t> out;
-    out.reserve(unpacked);
+    out.reserve(target);
 
-    size_t ip = 16;
-    uint32_t flags1 = 1, flags2 = 1;
-    auto byte = [&](size_t at) -> uint8_t {
-        if (at >= d.size) throw std::runtime_error("JDLZ-Strom zu kurz");
-        return d.data[at];
-    };
-
-    while (ip < d.size && out.size() < unpacked) {
-        if (flags1 == 1) flags1 = byte(ip++) | 0x100u;
-        if (flags2 == 1) flags2 = byte(ip++) | 0x100u;
-        if (flags1 & 1) {
-            const uint8_t a = byte(ip), b = byte(ip + 1);
-            size_t length, dist;
-            if (flags2 & 1) {
-                length = (b | ((a & 0xF0u) << 4)) + 3;
-                dist = (a & 0x0Fu) + 1;
-            } else {
-                dist = (b | ((a & 0xE0u) << 3)) + 17;
-                length = (a & 0x1Fu) + 3;
-            }
-            ip += 2;
-            if (dist > out.size()) throw std::runtime_error("JDLZ-Rückverweis vor den Anfang");
-            for (size_t i = 0; i < length; ++i) out.push_back(out[out.size() - dist]);
-            flags2 >>= 1;
-        } else {
-            out.push_back(byte(ip++));
+    Source src(d);
+    ControlBits kind, form;
+    while (out.size() < target && src.has_more()) {
+        if (kind.empty()) kind.load(src.next());
+        if (form.empty()) form.load(src.next());
+        if (!kind.take()) {
+            out.push_back(src.next());
+            continue;
         }
-        flags1 >>= 1;
+        const uint8_t first = src.next();
+        const uint8_t second = src.next();
+        const Match m = decode_match(first, second, form.take());
+        if (m.distance > out.size()) throw std::runtime_error("JDLZ-Rückverweis vor den Anfang");
+        const size_t from = out.size() - m.distance;
+        for (size_t n = 0; n < m.length; ++n) out.push_back(out[from + n]);  // Quelle darf das Ziel überlappen
     }
-    if (out.size() < unpacked) throw std::runtime_error("JDLZ-Strom endet vor der angegebenen Größe");
-    out.resize(unpacked);
+    if (out.size() < target) throw std::runtime_error("JDLZ-Strom endet vor der angegebenen Größe");
+    out.resize(target);
     return out;
 }
 
