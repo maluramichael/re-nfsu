@@ -130,6 +130,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
 
     input_.add_source(std::make_unique<KeyboardSource>(ctx.window));
+    input_.add_source(std::make_unique<JoystickSource>(ctx.window.handle()));
     ctx.audio.start_race(track_id_ % 19, catalog.car(opt.car).index);
     SetWindowTextA(ctx.window.handle(), ("nfsu  |  " + sim_->track_info().name).c_str());
     log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
