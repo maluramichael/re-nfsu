@@ -34,6 +34,7 @@ struct VehicleControls {
     float handbrake = 0;  // 0..1
     int shift = 0;        // +1 hoch, -1 runter: einmalige Anforderung je Tastendruck (nur ohne Automatik)
     bool automatic = true;
+    bool nitrous = false; // Nitrotaste gedrückt (einmal je Druck): 0x431900 -> CarState::StartNitrous 0x4654f0
 };
 
 // Darstellungs- und Effektwerte eines Rads, nach jedem step() aktuell.
@@ -107,6 +108,10 @@ public:
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
     int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
     int launch_pulses() const { return pulse_.count; }
+    // Nitro (CarState+0x3b0..+0x3bc, Ticks zu 4000 je s): brennt gerade bzw. Vorrat und Rest in Sekunden.
+    bool nitrous_on() const { return nitro_.start != 0; }
+    float nitrous_total() const { return float(nitro_.total) * kNitroTick; }
+    float nitrous_left() const { return float(nitro_.remaining) * kNitroTick; }
     // PhysicsMover 0x479160 mit car+0x404: Faktor auf das Motormoment (Engine+0xa0) und auf Gleit- und Haftgrenze
     // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
     void set_power_scale(float s) { power_scale_ = s; }
@@ -230,6 +235,9 @@ private:
     void random_offsets();
     void steering(const VehicleControls& c, float dt);
     void launch_pulse(float dt);
+    void nitrous_update(bool press);
+    void nitrous_stop();
+    int64_t ticks() const { return int64_t(time_ * 4000.0); }
     float collision_inv_mass() const;
     float collision_term(Vec3 r, Vec3 n) const;
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
@@ -263,6 +271,13 @@ private:
     int wheels_on_ground_ = 0;
     float forward_speed_ = 0;
     int perf_class_ = 3;      // RideInfo+0x424
+    static constexpr float kNitroTick = 0.00025f;  // 0x6cca38
+    struct NitroTank {        // CarState+0x3b0..+0x3bc
+        int32_t total = 0;      // +0x3b0
+        int32_t per_shot = 0;   // +0x3b4
+        int32_t remaining = 0;  // +0x3b8
+        int64_t start = 0;      // +0x3bc: Uhr beim Zünden, 0 = aus
+    } nitro_;
     float power_scale_ = 1;   // car+0x404 (Gummiband)
     struct LaunchPulse {      // CarState+0x3c8..+0x3d4 (0x479640)
         int count = 0;        // +0x3c8: verbleibende Takte

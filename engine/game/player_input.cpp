@@ -67,6 +67,7 @@ VehicleControls PlayerInput::controls() const {
     c.automatic = automatic_;
     if (pressed(GameAction::ShiftUp)) c.shift = 1;
     else if (pressed(GameAction::ShiftDown)) c.shift = -1;
+    c.nitrous = pressed(GameAction::Nitrous);
     return c;
 }
 
