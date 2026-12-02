@@ -24,6 +24,7 @@ struct SimResult {
     int laps_counted = 0;
     double time = 0;
     int walls = 0;
+    int cars = 0;
 };
 
 SimResult run_race(const std::string& game_dir, int track, int laps, double limit) {
@@ -56,13 +57,15 @@ SimResult run_race(const std::string& game_dir, int track, int laps, double limi
         }
     }
     r.walls = sim.wall_contacts();
+    r.cars = sim.car_contacts();
     return r;
 }
 
 void report(int track, const SimResult& r, size_t n) {
     for (size_t i = 0; i < n; ++i)
         std::printf("     %d Teilnehmer %u: Ziel %.1f s, %d Rücksetzungen\n", track, unsigned(i), r.finish[i], r.resets[i]);
-    std::printf("     %d: %.0f s simuliert, %d Wandkontakte, %d Runden gezählt\n", track, r.time, r.walls, r.laps_counted);
+    std::printf("     %d: %.0f s simuliert, %d Wandkontakte, %d Autokontakte, %d Runden gezählt\n", track, r.time, r.walls,
+                r.cars, r.laps_counted);
 }
 
 }  // namespace
@@ -85,6 +88,29 @@ NFSU_TEST(race_sim_1102_sprint) {
     int finished = 0;
     for (double f : r.finish) finished += f > 0;
     check(finished == int(r.finish.size()), "1102: alle Autos im Ziel (" + std::to_string(finished) + ")");
+}
+
+NFSU_TEST(vehicle_collide_cars) {
+    // Auffahren: RX7 mit Fahrt von hinten auf ein stehendes RX7. Nach dem Stoß (0x46bae0, Stoßzahl 0.1, gleiche
+    // Stoßmasse) fahren beide fast gleich schnell, der Schwerpunkt behält die Fahrt, die Quader überlappen nicht mehr.
+    FlatGround flat(0);
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const CarInfo& rx7 = find_car_info(infos, "RX7");
+    Vehicle front(rx7, flat), back(rx7, flat);
+    front.reset({10, 0, 0}, 0);
+    back.reset({0, 0, 0}, 0);
+    VehicleControls gas;
+    gas.throttle = 1;
+    for (int i = 0; i < 240 && back.position().x < 10.0f - rx7.dimensions.x + 0.2f; ++i) back.step(gas, 1.0f / 60.0f);
+    const float v0 = back.velocity().x;
+    const bool hit = Vehicle::collide(back, front);
+    const float vb = back.velocity().x, vf = front.velocity().x;
+    check(hit && v0 > 3, "collide: Autos berühren sich (" + std::to_string(v0) + " m/s)");
+    check(vf > 0.4f * v0 && vb < 0.6f * v0 && std::fabs((vb + vf) - v0) < 0.15f * v0,
+          "collide: Fahrt geht auf das vordere Auto über (hinten " + std::to_string(vb) + ", vorn " +
+              std::to_string(vf) + ")");
+    check(!Vehicle::collide(back, front) || front.position().x - back.position().x > 4.0f,
+          "collide: nach dem Auseinanderschieben keine Überlappung");
 }
 
 NFSU_TEST(vehicle_resolve_contact) {

@@ -77,6 +77,10 @@ public:
     // heraus und nimmt die Geschwindigkeit in die Wand hinein weg. Eigenes Modell, siehe docs/module-dynamics.md.
     void resolve_contact(Vec3 normal, float depth);
 
+    // Auto gegen Auto: Quader-Überlappung in der Ebene, Stoß nach Contact::ResolveImpulse 0x46bae0 zwischen zwei
+    // CarCollisionBody. true, wenn sich die Autos berührt haben.
+    static bool collide(Vehicle& a, Vehicle& b);
+
     // Zustand
     Vec3 position() const;        // Modellursprung in der Welt
     Vec3 center_of_mass() const { return body_.pos; }
@@ -221,6 +225,11 @@ private:
     void random_offsets();
     void steering(const VehicleControls& c, float dt);
     void launch_pulse(float dt);
+    float collision_inv_mass() const;
+    float collision_term(Vec3 r, Vec3 n) const;
+    void apply_collision_impulse(Vec3 r, Vec3 impulse);
+    void shift_horizontal(Vec3 d);
+    std::array<Vec3, 4> box_corners() const;
     void refresh_state();
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;

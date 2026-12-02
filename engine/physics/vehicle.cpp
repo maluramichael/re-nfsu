@@ -1371,83 +1371,174 @@ Mat4 Vehicle::wheel_matrix(int i) const {
     return m;
 }
 
-// Kontakt (eigen): waagrecht herausschieben, Berührpunkt = Karosserie-Ecke, die am tiefsten in der Wand steckt
-// (Quader phys+0x114, gleich tiefe Ecken gemittelt). Das Original findet Kontakte über GJK und Zeitpunkt des
-// Aufpralls (CollisionBodyWitness 0x467700, 0x471de0); das ist nicht nachgebaut.
-// Stoß wie Contact::ResolveImpulse 0x46bae0 für Auto gegen Streckenpolygon (Körpertyp 1, Masse 0):
-//   Stoßzahl max(0.1, 0.1) (vtable+0x6c, 0x466900 -> 0x6cc7b8), j = -(1 + e) vn / (1/m + n·((I⁻¹(r×n))×r)) mit den
-//   Stoßwerten des Autos (CarCollisionBody 0x46a080: 1/m höchstens 1/1.85 (0x6b727c), 0x46a0c0: I⁻¹ mal 0.4
-//   (0x6b7280)), mindestens 0.3 / (1/m) (0x70009c). Reibung 0.3 (0x466910 -> 0x6cc7b4) mal j gegen die Gleitrichtung,
-//   unter 1 m/s Gleiten (0x7000a8) anteilig, unter 1e-5 (0x6ccb7c) keine. Senkrechter Anteil mal 0.25 (0x6b7268),
-//   nicht nach unten. Der Stoß wirkt auf den echten Körper (Impuls und Drehimpuls).
-//   Nicht nachgebaut: Sonderfall Reibung 0.1 (0x46c09b), Wiederholung über mehrere Kontaktpunkte.
+// Stoß wie Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody:
+//   Stoßzahl max(0.1, 0.1) (vtable+0x6c, 0x466900 -> 0x6cc7b8), j = -(1 + e) vn / Summe der Körperterme
+//   1/m + n·((I⁻¹(r×n))×r) (CarCollisionBody 0x46a080: 1/m höchstens 1/1.85 (0x6b727c), 0x46a0c0: I⁻¹ mal 0.4
+//   (0x6b7280); Streckenpolygon 0), mindestens 0.3 / größtes 1/m (0x70009c). Reibung max(0.3, 0.3) (0x466910 ->
+//   0x6cc7b4) mal j gegen die Gleitrichtung, unter 1 m/s Gleiten (0x7000a8) anteilig, unter 1e-5 (0x6ccb7c) keine.
+//   Gegen Streckenpolygone (Typ 1) senkrechter Anteil mal 0.25 (0x6b7268), nicht nach unten.
+//   Nicht nachgebaut: Sonderfall Reibung 0.1 (0x46c09b), Wiederholung über mehrere Kontaktpunkte, Streifen (nur
+//   gegen Körpertyp 3, 0x46c620).
+namespace {
+constexpr float kRestitution = 0.1f;        // 0x6cc7b8
+constexpr float kCollisionFriction = 0.3f;  // 0x6cc7b4
+constexpr float kMinMass = 1.85f;           // 0x6b727c
+constexpr float kInertiaScale = 0.4f;       // 0x6b7280 (1.0 nach einem Unfall, car+0x38 == 1)
+constexpr float kMinDeltaV = 0.3f;          // 0x70009c
+constexpr float kFullFrictionSpeed = 1.0f;  // 0x7000a8
+constexpr float kNoFrictionSpeed = 1e-5f;   // 0x6ccb7c
+constexpr float kVerticalScale = 0.25f;     // 0x6b7268
+
+// Stoß aus Normalgeschwindigkeit vn (< 0), Tangente t, Nenner und größtem 1/m.
+Vec3 contact_impulse(Vec3 n, float vn, Vec3 t, float denom, float max_inv_mass) {
+    const float j = std::max(-(1.0f + kRestitution) * vn / denom, kMinDeltaV / max_inv_mass);
+    Vec3 impulse = n * j;
+    const float vt = length(t);
+    if (vt > kNoFrictionSpeed) {
+        float jt = kCollisionFriction * j;
+        if (vt < kFullFrictionSpeed) jt = jt / kFullFrictionSpeed * vt;
+        impulse = impulse + t * (-1.0f / vt * jt);
+    }
+    return impulse;
+}
+}  // namespace
+
+float Vehicle::collision_inv_mass() const { return std::min(body_.inv_mass, 1.0f / kMinMass); }
+
+float Vehicle::collision_term(Vec3 r, Vec3 n) const {
+    return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * kInertiaScale, r));
+}
+
+// CarCollisionBody::ApplyImpulse 0x46a260: Impuls mal min(1, (1/1.85) / (1/m)), dann RigidBody 0x584f60: Impuls auf
+// 1000 begrenzt, Drehstoß r × J auf 10 begrenzt und mal 0.4.
+void Vehicle::apply_collision_impulse(Vec3 r, Vec3 impulse) {
+    impulse = impulse * (collision_inv_mass() / body_.inv_mass);
+    const float il = length(impulse);
+    if (il > kImpulseClamp) impulse = impulse * (kImpulseClamp / il);
+    Vec3 ang = cross(r, impulse);
+    const float al = length(ang);
+    if (al > kAngularImpulseClamp) ang = ang * (kAngularImpulseClamp / al);
+    body_.momentum = body_.momentum + impulse;
+    body_.ang_momentum = body_.ang_momentum + ang * kInertiaScale;
+    body_.vel = body_.momentum * body_.inv_mass;
+    body_.omega = omega_from(body_.ang_momentum);
+}
+
+void Vehicle::shift_horizontal(Vec3 d) {
+    d.z = 0;
+    body_.pos = body_.pos + d;
+    for (Wheel& w : w_) {
+        w.hub = w.hub + d;
+        w.contact = w.contact + d;
+    }
+}
+
+// Ecken des Karosseriequaders (phys+0x114) relativ zum Schwerpunkt in Weltrichtung, in Höhe des Schwerpunkts.
+// Reihenfolge vorn links, vorn rechts, hinten rechts, hinten links.
+std::array<Vec3, 4> Vehicle::box_corners() const {
+    const float hl = info_.dimensions.x * 0.5f, hw = info_.dimensions.y * 0.5f;
+    const Vec3 local[4] = {{hl, hw, 0}, {hl, -hw, 0}, {-hl, -hw, 0}, {-hl, hw, 0}};
+    std::array<Vec3, 4> out;
+    for (size_t k = 0; k < 4; ++k) to_world(local[k] - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0}, out[k]);
+    return out;
+}
+
+// Wand (eigene Kontaktsuche, das Original findet Kontakte über GJK und Aufprallzeit, CollisionBodyWitness 0x467700,
+// 0x471de0): waagrecht herausschieben, Berührpunkt = tiefste Karosserie-Ecke (gleich tiefe gemittelt), dann Stoß
+// gegen ein Streckenpolygon (Masse 0).
 void Vehicle::resolve_contact(Vec3 normal, float depth) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return;
     n = n * (1 / len);
-    body_.pos.x += n.x * depth;
-    body_.pos.y += n.y * depth;
-    for (Wheel& w : w_) {
-        w.hub = w.hub + n * depth;
-        w.contact = w.contact + n * depth;
-    }
-    // Berührpunkt relativ zum Schwerpunkt, in Höhe des Schwerpunkts.
-    const float hl = info_.dimensions.x * 0.5f, hw = info_.dimensions.y * 0.5f;
-    const Vec3 corners[4] = {{hl, hw, 0}, {hl, -hw, 0}, {-hl, -hw, 0}, {-hl, hw, 0}};
-    float depth_of[4];
+    shift_horizontal(n * depth);
+    const std::array<Vec3, 4> corners = box_corners();
     float least = 1e9f;
-    for (int k = 0; k < 4; ++k) {
-        Vec3 r;
-        to_world(corners[k] - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0}, r);
-        depth_of[k] = dot(r, n);
-        least = std::min(least, depth_of[k]);
-    }
-    Vec3 local;
-    int count = 0;
-    for (int k = 0; k < 4; ++k)
-        if (depth_of[k] < least + 0.05f) local = local + corners[k], ++count;
-    local = local * (1.0f / static_cast<float>(count)) - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0};
+    for (const Vec3& c : corners) least = std::min(least, dot(c, n));
     Vec3 r;
-    to_world(local, r);
+    int count = 0;
+    for (const Vec3& c : corners)
+        if (dot(c, n) < least + 0.05f) r = r + c, ++count;
+    r = r * (1.0f / static_cast<float>(count));
     const Vec3 vp = body_.vel + cross(body_.omega, r);
     const float vn = dot(vp, n);
     if (vn < 0) {
-        constexpr float kRestitution = 0.1f;       // 0x6cc7b8
-        constexpr float kFriction = 0.3f;          // 0x6cc7b4
-        constexpr float kMinMass = 1.85f;          // 0x6b727c
-        constexpr float kInertiaScale = 0.4f;      // 0x6b7280 (1.0 nach einem Unfall, car+0x38 == 1)
-        constexpr float kMinDeltaV = 0.3f;         // 0x70009c
-        constexpr float kFullFrictionSpeed = 1.0f; // 0x7000a8
-        constexpr float kNoFrictionSpeed = 1e-5f;  // 0x6ccb7c
-        constexpr float kVerticalScale = 0.25f;    // 0x6b7268
-        const float inv_mass = std::min(body_.inv_mass, 1.0f / kMinMass);
-        const Vec3 rn = cross(r, n);
-        const float denom = inv_mass + dot(n, cross(omega_from(rn) * kInertiaScale, r));
-        const float j = std::max(-(1.0f + kRestitution) * vn / denom, kMinDeltaV / inv_mass);
-        Vec3 impulse = n * j;
-        const Vec3 t = vp - n * vn;
-        const float vt = length(t);
-        if (vt > kNoFrictionSpeed) {
-            float jt = kFriction * j;
-            if (vt < kFullFrictionSpeed) jt = jt / kFullFrictionSpeed * vt;
-            impulse = impulse + t * (-1.0f / vt * jt);
-        }
+        Vec3 impulse = contact_impulse(n, vn, vp - n * vn, collision_term(r, n), collision_inv_mass());
         impulse.z = std::max(impulse.z * kVerticalScale, 0.0f);
-        // CarCollisionBody::ApplyImpulse 0x46a260: Impuls mal min(1, (1/1.85) / (1/m)), dann RigidBody 0x584f60:
-        // Impuls auf 1000 begrenzt, Drehstoß r × J auf 10 begrenzt und mal 0.4.
-        impulse = impulse * (inv_mass / body_.inv_mass);
-        const float il = length(impulse);
-        if (il > kImpulseClamp) impulse = impulse * (kImpulseClamp / il);
-        Vec3 ang = cross(r, impulse);
-        const float al = length(ang);
-        if (al > kAngularImpulseClamp) ang = ang * (kAngularImpulseClamp / al);
-        body_.momentum = body_.momentum + impulse;
-        body_.ang_momentum = body_.ang_momentum + ang * kInertiaScale;
-        body_.vel = body_.momentum * body_.inv_mass;
-        body_.omega = omega_from(body_.ang_momentum);
+        apply_collision_impulse(r, impulse);
     }
     refresh_state();
+}
+
+// Auto gegen Auto: Überlappung der Karosseriequader in der Ebene (eigene Suche, Trennachsen der vier Kanten),
+// je zur Hälfte auseinanderschieben, Berührpunkt = Mittel der Ecken, die im anderen Quader liegen. Stoß zwischen
+// zwei CarCollisionBody wie oben, ohne den senkrechten Faktor (gilt nur gegen Streckenpolygone).
+bool Vehicle::collide(Vehicle& a, Vehicle& b) {
+    const std::array<Vec3, 4> ca = a.box_corners(), cb = b.box_corners();
+    Vec3 pa[4], pb[4];
+    for (size_t k = 0; k < 4; ++k) {
+        pa[k] = a.body_.pos + ca[k];
+        pb[k] = b.body_.pos + cb[k];
+        pa[k].z = pb[k].z = 0;
+    }
+    const Vec3 axes[4] = {a.body_.axis[0], a.body_.axis[1], b.body_.axis[0], b.body_.axis[1]};
+    float best = 1e9f;
+    Vec3 n;
+    for (Vec3 ax : axes) {
+        ax.z = 0;
+        const float l = length(ax);
+        if (l < 1e-4f) continue;
+        ax = ax * (1.0f / l);
+        float amin = 1e9f, amax = -1e9f, bmin = 1e9f, bmax = -1e9f;
+        for (int k = 0; k < 4; ++k) {
+            amin = std::min(amin, dot(pa[k], ax));
+            amax = std::max(amax, dot(pa[k], ax));
+            bmin = std::min(bmin, dot(pb[k], ax));
+            bmax = std::max(bmax, dot(pb[k], ax));
+        }
+        const float overlap = std::min(amax, bmax) - std::max(amin, bmin);
+        if (overlap <= 0) return false;
+        if (overlap < best) {
+            best = overlap;
+            n = (amin + amax) > (bmin + bmax) ? ax : ax * -1.0f;  // von b nach a
+        }
+    }
+    // Berührpunkt: Ecken, die im anderen Quader liegen (Halbebenen der vier Kanten, Umlaufsinn egal).
+    auto inside = [](const Vec3& p, const Vec3 q[4]) {
+        int sign = 0;
+        for (int k = 0; k < 4; ++k) {
+            const Vec3 e = q[(k + 1) % 4] - q[k];
+            const float side = e.x * (p.y - q[k].y) - e.y * (p.x - q[k].x);
+            const int s = side > 0 ? 1 : -1;
+            if (sign == 0) sign = s;
+            else if (s != sign) return false;
+        }
+        return true;
+    };
+    Vec3 point;
+    int count = 0;
+    for (int k = 0; k < 4; ++k) {
+        if (inside(pa[k], pb)) point = point + pa[k], ++count;
+        if (inside(pb[k], pa)) point = point + pb[k], ++count;
+    }
+    point = count ? point * (1.0f / float(count)) : (a.body_.pos + b.body_.pos) * 0.5f;
+    point.z = (a.body_.pos.z + b.body_.pos.z) * 0.5f;
+
+    a.shift_horizontal(n * (best * 0.5f));
+    b.shift_horizontal(n * (-best * 0.5f));
+    const Vec3 ra = point - a.body_.pos, rb = point - b.body_.pos;
+    const Vec3 vrel = (a.body_.vel + cross(a.body_.omega, ra)) - (b.body_.vel + cross(b.body_.omega, rb));
+    const float vn = dot(vrel, n);
+    if (vn < 0) {
+        const float denom = a.collision_term(ra, n) + b.collision_term(rb, n);
+        const float max_inv = std::max(a.collision_inv_mass(), b.collision_inv_mass());
+        const Vec3 impulse = contact_impulse(n, vn, vrel - n * vn, denom, max_inv);
+        a.apply_collision_impulse(ra, impulse);
+        b.apply_collision_impulse(rb, impulse * -1.0f);
+    }
+    a.refresh_state();
+    b.refresh_state();
+    return true;
 }
 
 }  // namespace nfsu

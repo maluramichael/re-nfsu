@@ -147,6 +147,10 @@ void RaceSimulation::physics_step(bool running) {
         r.vehicle->step(c, kStep);
         resolve_walls(*r.vehicle);
     }
+    // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.
+    for (size_t i = 0; i < racers_.size(); ++i)
+        for (size_t k = i + 1; k < racers_.size(); ++k)
+            if (Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle)) ++car_contacts_;
 }
 
 void RaceSimulation::handle_events() {
