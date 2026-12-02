@@ -10,6 +10,7 @@
 // auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI.
 // Aus Speed.exe: Gummiband der KI (game/rubber_band.h, 0x44bd10) und Stoß Auto gegen Auto (Vehicle::collide).
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,8 @@ struct RaceSetup {
     // Leistungsstufe 0..3 aller Pfade (BuildCarPhysicsInfo 0x575960). Die KI übernimmt die Stufen des Spielers
     // (Gegner mit Wertung -1, Caliko06 rivals.md).
     int tune = 0;
+    // Stufen je Pfad aus der Garage; gesetzt ersetzt es tune (für Spieler und KI).
+    std::optional<UpgradeSpec> upgrades;
     bool catch_up = true;
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
     int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14

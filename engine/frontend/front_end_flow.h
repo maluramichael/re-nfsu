@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,18 +18,30 @@ struct RaceRequest {
     RaceMode mode = RaceMode::Circuit;
     int track_id = 0;
     bool reverse = false;
+    std::string car;                // CarTypeInfo-Name, leer = Vorgabe
+    std::array<int, 11> levels{};   // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
 };
 
-enum class MenuKey { Up, Down, Left, Right, Accept, Back };
+// Customize: Taste für "Customize Car" in der Autowahl (im Spiel JOY_EVENT_FENG_BUTTON1).
+enum class MenuKey { Up, Down, Left, Right, Accept, Back, Customize };
 
-// Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Streckenwahl -> RaceRequest.
+// Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
+struct MenuCar {
+    std::string name;
+    std::string label;
+};
+
+// Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Streckenwahl -> Autowahl (mit Tuning) ->
+// RaceRequest. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: das Spiel baut die Listen dort im
+// Code (MU_QuickRaceCarSelect, MU_GaragePerformanceTuner); hier wechseln die Pfeiltasten Auto, Pfad und Stufe.
 // Lädt die Pakete aus FrontEnd/FrontB.lzc, Sprachtexte aus Languages/<Sprache>.bin und die
 // Streckentabelle aus Global/GLOBALB.BUN.
 class FrontEndFlow {
 public:
-    enum class Screen { MainMenu, ModeSelect, TrackSelect };
+    enum class Screen { MainMenu, ModeSelect, TrackSelect, CarSelect, Tuning };
 
-    FrontEndFlow(std::vector<FengPackage> packages, LanguageTable language, std::vector<TrackInfo> tracks);
+    FrontEndFlow(std::vector<FengPackage> packages, LanguageTable language, std::vector<TrackInfo> tracks,
+                 std::vector<MenuCar> cars = {});
     static FrontEndFlow load(const std::string& data_dir, const std::string& language = "English");
 
     void press(MenuKey key);
@@ -48,11 +61,21 @@ public:
 
     std::optional<RaceRequest> take_race_request();
 
+    // Autowahl und Tuning zeigen das gewählte Auto in 3D hinter dem Paket.
+    bool shows_car() const { return screen_ == Screen::CarSelect || screen_ == Screen::Tuning; }
+    const std::string& car() const;
+    const std::array<int, 11>& levels() const { return levels_; }
+    int tuning_row() const { return tuning_row_; }
+
 private:
     void show(Screen screen);
     void setup_mode_select();
     void setup_track_select();
     void show_track();
+    void setup_garage_back();
+    void show_car();
+    void show_tuning();
+    void change_level(int step);
     void on_focus_changed();
     void hide_named(const std::string& prefix);
     void on_accept(uint32_t object_hash);
@@ -71,6 +94,12 @@ private:
     size_t track_index_ = 0;
     std::vector<int> thumbs_;  // track_thumb-Objekte der Vorschaureihe, von links nach rechts
     std::optional<RaceRequest> request_;
+    std::vector<MenuCar> cars_;
+    size_t car_index_ = 0;
+    std::array<int, 11> levels_{};
+    int tuning_row_ = 0;
+    std::array<std::u16string, 9> tuning_labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
+    bool tuning_labels_ready_ = false;
 };
 
 }  // namespace nfsu::frontend

@@ -91,8 +91,21 @@ NFSU_TEST(frontend_navigation) {
     check(flow.track_id() == 1008, "zweimal links: umlaufend auf 1008");
     check(!flow.take_race_request(), "noch kein Rennwunsch");
     flow.press(MenuKey::Accept);
+    check(!flow.take_race_request() && flow.screen() == FrontEndFlow::Screen::CarSelect && !flow.car().empty(),
+          "Enter: Autowahl mit " + flow.car());
+    // Autowahl: rechts nächstes Auto, C Tuning, dort Motor (erste Zeile, Pfad 2) auf Stufe 2, Rücktaste zurück.
+    const std::string first = flow.car();
+    flow.press(MenuKey::Right);
+    check(flow.car() != first, "Pfeil rechts: " + first + " -> " + flow.car());
+    flow.press(MenuKey::Customize);
+    flow.press(MenuKey::Right);
+    flow.press(MenuKey::Right);
+    check(flow.screen() == FrontEndFlow::Screen::Tuning && flow.levels()[2] == 2, "Tuning: Motor Stufe 2");
+    flow.press(MenuKey::Back);
+    flow.press(MenuKey::Accept);
     const auto r = flow.take_race_request();
-    check(r && r->mode == RaceMode::Circuit && r->track_id == 1008, "Enter: RaceRequest Circuit 1008");
+    check(r && r->mode == RaceMode::Circuit && r->track_id == 1008 && r->car == flow.car() && r->levels[2] == 2,
+          "Enter: RaceRequest Circuit 1008 mit Auto und Motor Stufe 2");
     check(!flow.take_race_request(), "Rennwunsch wird nur einmal geliefert");
 }
 

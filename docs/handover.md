@@ -45,7 +45,7 @@ Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `
 ## Offen, in dieser Reihenfolge
 
 1. **Abnahme auf dem XP-Testrechner** zurückgestellt: Der Rechner ist laut der Autor (02.12.2026) einige Wochen außer Betrieb, so lange ohne ihn weiterarbeiten. Danach: `pwsh -File tools/run-xp.ps1 -Seconds 45 "-ExtraArgs:-mode race -track 1001 -autodrive"`, dazu ein Vergleichsbild der Minimap im Original.
-2. **Spiel:** Kontaktsuche über GJK statt der eigenen Kugeln (0x467700, 0x471de0), Nitro-Prüfungen der KI 0x44cb90/0x44cca0, Lücke SKYLINE 0-60 mph (4,38 s), Autopilot fährt langsam und lenkt in den Absperrkeil auf 1102, Garage zum Wählen der Tuning-Stufen. Bildzeit nur auf dem XP-Testrechner messen.
+2. **Spiel:** Kontaktsuche über GJK statt der eigenen Kugeln (0x467700, 0x471de0), Nitro-Prüfungen der KI 0x44cb90/0x44cca0, Lücke SKYLINE 0-60 mph (4,38 s), Autopilot fährt langsam und lenkt in den Absperrkeil auf 1102. Bildzeit nur auf dem XP-Testrechner messen.
 3. Eigene Rücksetzregeln in `RaceSimulation` (Stillstand, kein Fortschritt 15 s, freier Fall): Ursache des Durchfallens ist die rein waagrechte Kontaktsuche an Wänden; Autos können sich in Ecken festfahren und langsam einsinken (1102 bei 1490, 667).
 
 ## Entscheidungen von der Autor (30.11.2026)

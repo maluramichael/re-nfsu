@@ -44,7 +44,7 @@ private:
     std::vector<Font> fonts_;
     FrontEndFlow flow_;
     FengRenderer renderer_;
-    bool keys_[6] = {};
+    bool keys_[7] = {};
 };
 
 }  // namespace nfsu::frontend
