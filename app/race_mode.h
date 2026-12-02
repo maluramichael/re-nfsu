@@ -40,11 +40,20 @@ private:
     void update_status(float dt);
     void update_hud(float dt);
     void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
+    void pause();
+    void update_pause();
+    void show_results();
+    void update_results();
+    bool key_pressed(int vk);  // Flanke einer Taste (Window meldet nur gedrückt oder nicht)
 
     Context& ctx_;
     int track_id_ = 0;
     bool reverse_ = false;
     bool from_menu_ = false;
+    std::string event_;
+    bool paused_ = false;
+    bool results_ = false;
+    bool keys_[256];  // Stand der Tasten im letzten Bild, anfangs alle gedrückt (Taste aus dem Menü loslassen)
 
     TextureCache textures_;
     std::unique_ptr<City> city_;

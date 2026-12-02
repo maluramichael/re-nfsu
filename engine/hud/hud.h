@@ -32,6 +32,11 @@ public:
     void update(const HudState& state, float dt_seconds);
     void draw(int width, int height);
 
+    // Bildschirm über der Anzeige aus INGAMEB.BUN (MU_Pause_PC.fng, PostRaceResults.fng): spielt das Paket ab und
+    // zeichnet es nach der Anzeige. "" schließt ihn. Der Aufrufer setzt Texte und Fokus über den Rückgabewert.
+    frontend::PackagePlayer* show_screen(const std::string& package);
+    frontend::PackagePlayer* screen() { return screen_.get(); }
+
     const HudModel& model() const { return *model_; }
     const TrackMapView* map() const { return map_.get(); }
     const frontend::LanguageTable& language() const { return language_; }
@@ -47,6 +52,8 @@ private:
     uint32_t map_texture_ = 0;
     HudRenderer renderer_;
     TrackMapRenderer map_renderer_;
+    std::unique_ptr<frontend::PackagePlayer> screen_;
+    frontend::FengRenderer screen_renderer_;
     HudState last_;
 };
 

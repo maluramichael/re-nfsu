@@ -83,7 +83,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 | `track` | Stadt einer Strecke mit freier Kamera, Spielerauto steht am Start. `-walls` zeichnet die Kollisionswände, `-cam` setzt die Kamera | W/A/S/D, Q/E, Pfeile, Umschalt |
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
 
-`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s. Beides dient Läufen ohne Tastatur. Escape schließt das Fenster (platform/window). Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
+`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s. Beides dient Läufen ohne Tastatur. Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options fehlt noch), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
 
 ## Meilensteine
 
@@ -226,12 +226,12 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Standpunkt und Sichtfeld der Sprungkamera vermutet (Straßenbreiten der Routenknoten nicht geladen), TrackCarCameraMover 0x485c00 fehlt, Rückspiegel 0x485300 fehlt.
 
 **Anzeige, Eingabe, Oberfläche**
-- HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Nitroanzeige und Rangliste fehlen, Ziellinien-Symbol für Sprints fehlt.
-- DirectInput 8 fehlt (Lenkrad, Pad). Escape schließt das Fenster statt Pause, kein Ergebnisbildschirm.
+- HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
+- DirectInput 8 fehlt (Lenkrad, Pad). Pause ohne Optionen (MU_PauseOptions_PC.fng), Ergebnis ohne PostRaceMenu/PostRaceStats.
 - Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte, Auto- und Optionsmenüs fehlen.
 
 **Ton**
 - Nicht angehört. Motor ist eine Schleife mit Tonhöhe statt der vier Stimmketten.
 
 **Prüfwerkzeuge**
-- `nfsu_validate` rendert Autos über gfx/Model und Strecken über die alte `City`-Schnittstelle, prüft also car.efx und die Weltdarstellung von Runde 2 nicht.
+- `nfsu_validate` zeichnet Rennautos über `assemble_car`/`CarModel` (car.efx) und Strecken mit Nummer wie das Rennen (Streamingtabellen, world*.efx); Teilebibliotheken und Strecken ohne Nummer gehen den alten Weg (gfx/Model, ganze STREAM-Datei). Kennzahlen `car_render`, `world_render`, `car_position`. Die Bodenhöhe des Autos kommt weiter aus `City::height_near` (1001: 71.0 statt 63.7 im Rennen).

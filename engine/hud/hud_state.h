@@ -70,6 +70,9 @@ struct HudState {
     bool has_start_line = false;  // Startlinie Rennen +0x554/+0x558 (START_LINE-Symbol)
     float start_x = 0, start_y = 0;
     float start_heading = 0;      // Fahrtrichtung an der Startlinie, atan2(y, x)
+    bool has_finish_line = false; // Ziellinie Rennen +0x55c/+0x560, nur auf offenen Routen ([0x78a318])
+    float finish_x = 0, finish_y = 0;
+    float finish_heading = 0;
 };
 
 }  // namespace nfsu::hud
