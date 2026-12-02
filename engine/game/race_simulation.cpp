@@ -35,6 +35,9 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         throw std::runtime_error("Strecke " + std::to_string(setup.track_id) + " fehlt in der Streckenliste (GLOBALB 0x34201)");
     info_ = *info;
     car_infos_ = load_car_infos(globalb);
+    ai_tuning_ = load_racer_ai_tuning(globalb);
+    ai_skill_ = setup.ai_skill;
+    catch_up_ = setup.catch_up;
 
     const ChunkFile trackb = ChunkFile::load(path_join(data_dir, info_.trackb_path()));
     track_ = load_track_data(trackb);
@@ -125,6 +128,30 @@ void RaceSimulation::resolve_walls(Vehicle& v) {
     }
 }
 
+// RacerAI::UpdateRubberBand 0x44bd10 je KI-Auto alle 0.3 s (Tabelle [521]), Ziel ist der Spieler (Teilnehmer 0).
+// car+0x404 = max(Skala, 1) (0x44bff5); der Rohwert (ctx+0x4b8, Wunschtempo der Original-KI) hat bei der eigenen
+// Routen-KI keinen Empfänger.
+void RaceSimulation::update_rubber_band(size_t i) {
+    SimRacer& r = racers_[i];
+    r.rubber_timer += kStep;
+    if (r.rubber_timer <= ai_tuning_.period()) return;
+    r.rubber_timer = 0;
+    if (!catch_up_) return;
+    const RacerStatus& ai = race_->racer(i);
+    const RacerStatus& player = race_->racer(0);
+    RubberBandInput in;
+    in.skill = ai_skill_;
+    in.race_seconds = float(race_->race_time());
+    in.gap_m = (ai.progress - player.progress) * race_->route().length();
+    in.speed_ai = r.vehicle->speed();
+    in.speed_player = racers_[0].vehicle->speed();
+    in.place_ai = ai.position;
+    in.place_player = player.position;
+    in.laps = race_->config().laps;
+    in.open_route = race_->config().open;
+    r.vehicle->set_power_scale((std::max)(rubber_band_scale(ai_tuning_, in), 1.0f));
+}
+
 void RaceSimulation::physics_step(bool running) {
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
@@ -144,6 +171,7 @@ void RaceSimulation::physics_step(bool running) {
             c.shift = 0;
         }
         r.last_controls = c;
+        if (running && r.ai && i != 0) update_rubber_band(i);
         r.vehicle->step(c, kStep);
         resolve_walls(*r.vehicle);
     }
@@ -184,10 +212,31 @@ void RaceSimulation::update(float dt) {
 
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
+        // Eigene Regel: Fällt ein Auto (auch der Spieler) senkrecht schneller als kFallSpeed, ist es durch die
+        // Welt gefallen (die eigene Kontaktsuche ist nur waagrecht): zurück auf die Route.
+        if (running && !race_->racer(i).finished && r.vehicle->velocity().z < -kFallSpeed &&
+            r.vehicle->wheels_on_ground() == 0 && race_->request_reset(int(i), states[i]))
+            continue;
         if (!r.ai || !running || race_->racer(i).finished) {  // der Spieler darf stehen bleiben
             r.stuck_for = 0;
             r.anchor = states[i].position;
+            r.best_progress = race_->racer(i).progress;
+            r.no_progress_for = 0;
             continue;
+        }
+        // Eigene Regel: kommt ein KI-Auto kNoProgressTime Sekunden lang auf der Route nicht kNoProgressDistance
+        // weiter (zum Beispiel hin und her in einer Ecke), wird es wie beim Stillstand voraus zurückgesetzt.
+        const float progress_m = race_->racer(i).progress * race_->route().length();
+        if (progress_m > r.best_progress * race_->route().length() + kNoProgressDistance) {
+            r.best_progress = race_->racer(i).progress;
+            r.no_progress_for = 0;
+        } else {
+            r.no_progress_for += dt;
+        }
+        if (r.no_progress_for > kNoProgressTime) {
+            r.stuck_for = kStuckReset + 1;
+            r.no_progress_for = 0;
+            r.best_progress = race_->racer(i).progress;
         }
         // Eigene Regel: kommt ein KI-Auto kStuckReset Sekunden lang nicht kStuckDistance weit, wird es zurückgesetzt,
         // und zwar auf den Routenknoten kurz voraus. Der nächste Knoten (0x4314a0) läge oft genau an der Stelle,

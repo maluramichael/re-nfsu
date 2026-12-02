@@ -812,7 +812,7 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
-    const float drive = curve(rpm) * kTorqueBoost * thr;
+    const float drive = curve(rpm) * kTorqueBoost * power_scale_ * thr;  // Engine+0xa0 = car+0x404
     float drag = -((1.0f - thr) * brake(rpm));
     if (engine_.limiter_until > 0 && drivetrain_.gear != 1) drag *= kLimiterBrake;
     float t = drag + drive;
@@ -1152,7 +1152,7 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = kSurfaceSliding * w.tire->sliding_friction * w.grip_scale;
+        float mu = kSurfaceSliding * w.tire->sliding_friction * w.grip_scale * power_scale_;  // wheel+0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1184,7 +1184,7 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = kSurfaceStatic * w.tire->static_friction * w.grip_scale * w.load;
+    const float limit = kSurfaceStatic * w.tire->static_friction * w.grip_scale * power_scale_ * w.load;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
     } else {

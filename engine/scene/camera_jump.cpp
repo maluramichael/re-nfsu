@@ -61,7 +61,10 @@ FlightPrediction predict_flight(const ChaseTarget& car, float lookahead, const G
         start = start + (car.position + car.forward * w.x + car.left * w.y + car.up * w.z) * 0.25f;
 
     const int n = camera::ftol(speed * kSamplesPerMeter * lookahead);
-    const float h0 = start.z - ground_below(&ground, start, start.z);
+    // Eigene Annahme: Lücken im Kollisionsboden (module-collision.md) mit der zuletzt gefundenen Bodenhöhe
+    // überbrücken. Im Spiel findet GroundQuery dort Boden; ohne Überbrückung meldete die Vorhersage 1000 m Höhe.
+    float last_ground = ground_below(&ground, start, start.z);
+    const float h0 = start.z - last_ground;
     float height_sum = h0 >= 0 ? h0 : 0.0f;
     out.max_height = height_sum;
     out.flight_time = 0;
@@ -70,7 +73,8 @@ FlightPrediction predict_flight(const ChaseTarget& car, float lookahead, const G
         const float t = static_cast<float>(i) * lookahead / static_cast<float>(n);
         const Vec3 p = {start.x + car.velocity.x * t, start.y + car.velocity.y * t,
                         start.z + (car.velocity.z - g * t * 0.5f) * t};
-        const float h = p.z - ground_below(&ground, p, p.z - 1000.0f);
+        last_ground = ground_below(&ground, p, last_ground);
+        const float h = p.z - last_ground;
         if (h <= 0) break;  // param_4 = 1: Abbruch beim Aufsetzen
         height_sum += h;
         if (out.max_height <= h) out.max_height = h;

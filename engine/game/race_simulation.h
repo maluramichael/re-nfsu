@@ -6,7 +6,9 @@
 //   assets/track_data (Route, Zonen, Marker), physics/track_collision (GroundSource, Wände),
 //   physics/vehicle (PhysicsMover 0x4774a0), game/race (RaceManager), game/ai_driver.
 // Eigene Regeln der Integration (nicht aus Speed.exe), im Code markiert: Wandkontakt mit zwei Kugeln je Auto,
-// Festhalten im Countdown über die Handbremse, Zurücksetzen festgefahrener KI-Autos, Sichtprüfung der KI.
+// Festhalten im Countdown über die Handbremse, Zurücksetzen festgefahrener KI-Autos (Stillstand, kein Fortschritt
+// auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI.
+// Aus Speed.exe: Gummiband der KI (game/rubber_band.h, 0x44bd10) und Stoß Auto gegen Auto (Vehicle::collide).
 #include <memory>
 #include <string>
 #include <vector>
@@ -14,6 +16,7 @@
 #include "assets/track_data.h"
 #include "game/ai_driver.h"
 #include "game/race.h"
+#include "game/rubber_band.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
@@ -27,6 +30,10 @@ struct RaceSetup {
     std::string player_car = "RX7";
     std::vector<std::string> opponent_cars;  // je Eintrag ein KI-Gegner
     bool autodrive = false;                  // Spielerauto fährt die KI
+    // Können der KI 0..9 (Schnellrennen mittel: 3..5 nach 0x77a428, vermutet die Mitte) und Gummiband an
+    // ([0x78a400], Optionsbyte des Schnellrennens +0x1f).
+    int ai_skill = 4;
+    bool catch_up = true;
 };
 
 struct SimRacer {
@@ -36,6 +43,9 @@ struct SimRacer {
     float stuck_for = 0;           // Sekunden ohne kStuckDistance Fortschritt (nur KI)
     Vec3 anchor;                   // Ort, an dem diese Zeit begann
     VehicleControls last_controls; // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
+    float rubber_timer = 0;        // Zeit seit der letzten Gummiband-Rechnung (ctx+0x420)
+    float best_progress = 0;       // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
+    float no_progress_for = 0;     // Sekunden ohne kNoProgressDistance Gewinn
 };
 
 class RaceSimulation {
@@ -44,6 +54,10 @@ public:
     // Eigene Regel: Steht ein Auto im laufenden Rennen so lange, wird es auf die Route zurückgesetzt.
     static constexpr float kStuckReset = 8.0f;
     static constexpr float kStuckDistance = 10.0f;
+    // Eigene Regeln: Fortschritt auf der Route und freier Fall (siehe update).
+    static constexpr float kNoProgressTime = 15.0f;
+    static constexpr float kNoProgressDistance = 20.0f;
+    static constexpr float kFallSpeed = 25.0f;
 
     // Lädt Global/GLOBALB.BUN (Streckenliste, CarTypeInfo) und Tracks/TRACKB<id>.lzc. Wirft bei fehlenden Daten.
     RaceSimulation(const std::string& data_dir, const RaceSetup& setup);
@@ -92,6 +106,10 @@ private:
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
     float player_impact_ = 0;
+    RacerAiTuning ai_tuning_;
+    int ai_skill_ = 4;
+    bool catch_up_ = true;
+    void update_rubber_band(size_t i);
 };
 
 }  // namespace nfsu
