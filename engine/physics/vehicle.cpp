@@ -1371,10 +1371,16 @@ Mat4 Vehicle::wheel_matrix(int i) const {
     return m;
 }
 
-// Eigenes Modell (Wandreaktion des Originals über 0x440e00/0x440d30 nicht nachgebaut): waagrecht herausschieben,
-// dann ein Stoß am Karosseriepunkt, der am tiefsten in der Wand steckt (Ecken des Quaders phys+0x114, gleich
-// tiefe Ecken gemittelt). Stoßzahl 0.2, Gleitreibung 0.3 entlang der Wand. Der Stoß am Eckpunkt dreht das Auto
-// an der Wand entlang, statt es stehen zu lassen.
+// Kontakt (eigen): waagrecht herausschieben, Berührpunkt = Karosserie-Ecke, die am tiefsten in der Wand steckt
+// (Quader phys+0x114, gleich tiefe Ecken gemittelt). Das Original findet Kontakte über GJK und Zeitpunkt des
+// Aufpralls (CollisionBodyWitness 0x467700, 0x471de0); das ist nicht nachgebaut.
+// Stoß wie Contact::ResolveImpulse 0x46bae0 für Auto gegen Streckenpolygon (Körpertyp 1, Masse 0):
+//   Stoßzahl max(0.1, 0.1) (vtable+0x6c, 0x466900 -> 0x6cc7b8), j = -(1 + e) vn / (1/m + n·((I⁻¹(r×n))×r)) mit den
+//   Stoßwerten des Autos (CarCollisionBody 0x46a080: 1/m höchstens 1/1.85 (0x6b727c), 0x46a0c0: I⁻¹ mal 0.4
+//   (0x6b7280)), mindestens 0.3 / (1/m) (0x70009c). Reibung 0.3 (0x466910 -> 0x6cc7b4) mal j gegen die Gleitrichtung,
+//   unter 1 m/s Gleiten (0x7000a8) anteilig, unter 1e-5 (0x6ccb7c) keine. Senkrechter Anteil mal 0.25 (0x6b7268),
+//   nicht nach unten. Der Stoß wirkt auf den echten Körper (Impuls und Drehimpuls).
+//   Nicht nachgebaut: Sonderfall Reibung 0.1 (0x46c09b), Wiederholung über mehrere Kontaktpunkte.
 void Vehicle::resolve_contact(Vec3 normal, float depth) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
@@ -1407,20 +1413,37 @@ void Vehicle::resolve_contact(Vec3 normal, float depth) {
     const Vec3 vp = body_.vel + cross(body_.omega, r);
     const float vn = dot(vp, n);
     if (vn < 0) {
-        constexpr float kBounce = 0.2f, kFriction = 0.3f;
-        auto inv_eff = [&](Vec3 dir) { return body_.inv_mass + dot(dir, cross(omega_from(cross(r, dir)), r)); };
-        const float j = -(1.0f + kBounce) * vn / inv_eff(n);
+        constexpr float kRestitution = 0.1f;       // 0x6cc7b8
+        constexpr float kFriction = 0.3f;          // 0x6cc7b4
+        constexpr float kMinMass = 1.85f;          // 0x6b727c
+        constexpr float kInertiaScale = 0.4f;      // 0x6b7280 (1.0 nach einem Unfall, car+0x38 == 1)
+        constexpr float kMinDeltaV = 0.3f;         // 0x70009c
+        constexpr float kFullFrictionSpeed = 1.0f; // 0x7000a8
+        constexpr float kNoFrictionSpeed = 1e-5f;  // 0x6ccb7c
+        constexpr float kVerticalScale = 0.25f;    // 0x6b7268
+        const float inv_mass = std::min(body_.inv_mass, 1.0f / kMinMass);
+        const Vec3 rn = cross(r, n);
+        const float denom = inv_mass + dot(n, cross(omega_from(rn) * kInertiaScale, r));
+        const float j = std::max(-(1.0f + kRestitution) * vn / denom, kMinDeltaV / inv_mass);
         Vec3 impulse = n * j;
-        Vec3 t = vp - n * vn;
-        t.z = 0;
+        const Vec3 t = vp - n * vn;
         const float vt = length(t);
-        if (vt > 1e-4f) {
-            t = t * (1.0f / vt);
-            const float jt = std::min(kFriction * j, vt / inv_eff(t));
-            impulse = impulse - t * jt;
+        if (vt > kNoFrictionSpeed) {
+            float jt = kFriction * j;
+            if (vt < kFullFrictionSpeed) jt = jt / kFullFrictionSpeed * vt;
+            impulse = impulse + t * (-1.0f / vt * jt);
         }
+        impulse.z = std::max(impulse.z * kVerticalScale, 0.0f);
+        // CarCollisionBody::ApplyImpulse 0x46a260: Impuls mal min(1, (1/1.85) / (1/m)), dann RigidBody 0x584f60:
+        // Impuls auf 1000 begrenzt, Drehstoß r × J auf 10 begrenzt und mal 0.4.
+        impulse = impulse * (inv_mass / body_.inv_mass);
+        const float il = length(impulse);
+        if (il > kImpulseClamp) impulse = impulse * (kImpulseClamp / il);
+        Vec3 ang = cross(r, impulse);
+        const float al = length(ang);
+        if (al > kAngularImpulseClamp) ang = ang * (kAngularImpulseClamp / al);
         body_.momentum = body_.momentum + impulse;
-        body_.ang_momentum = body_.ang_momentum + cross(r, impulse);
+        body_.ang_momentum = body_.ang_momentum + ang * kInertiaScale;
         body_.vel = body_.momentum * body_.inv_mass;
         body_.omega = omega_from(body_.ang_momentum);
     }
