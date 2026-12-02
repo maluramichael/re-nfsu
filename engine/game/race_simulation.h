@@ -15,6 +15,7 @@
 
 #include "assets/track_data.h"
 #include "game/ai_driver.h"
+#include "game/drift_scoring.h"
 #include "game/race.h"
 #include "game/rubber_band.h"
 #include "physics/car_info.h"
@@ -88,6 +89,8 @@ public:
     int wall_contacts() const { return wall_contacts_; }
     int car_contacts() const { return car_contacts_; }
     // Größter Stoß eines Autos gegen den Spieler (Teilnehmer 0) seit dem letzten Abruf, für die Crashkamera.
+    // Drift-Wertung, nur im Driftrennen (sonst nullptr).
+    const DriftScoring* drift() const { return drift_.get(); }
     float take_player_impact() {
         const float j = player_impact_;
         player_impact_ = 0;
@@ -96,7 +99,8 @@ public:
 
 private:
     void physics_step(bool running);
-    void resolve_walls(Vehicle& v);
+    float resolve_walls(Vehicle& v);  // größter Wandstoß
+    void update_drift();
     void handle_events();
 
     TrackInfo info_;
@@ -112,6 +116,10 @@ private:
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
     float player_impact_ = 0;
+    float step_impact_ = 0;     // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
+    bool step_wall_ = false;
+    double clock_ = 1;          // Uhr der Drift-Wertung in s
+    std::unique_ptr<DriftScoring> drift_;
     RacerAiTuning ai_tuning_;
     int ai_skill_ = 4;
     bool catch_up_ = true;

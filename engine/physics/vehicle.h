@@ -76,7 +76,8 @@ public:
 
     // Wandkontakt von außen (TrackCollision::sphere_contacts): schiebt das Auto waagrecht um depth entlang normal
     // heraus und nimmt die Geschwindigkeit in die Wand hinein weg. Eigenes Modell, siehe docs/module-dynamics.md.
-    void resolve_contact(Vec3 normal, float depth);
+    // Gibt den Betrag des Stoßes zurück (0, wenn das Auto sich schon von der Wand wegbewegt).
+    float resolve_contact(Vec3 normal, float depth);
 
     // Auto gegen Auto: Quader-Überlappung in der Ebene, Stoß nach Contact::ResolveImpulse 0x46bae0 zwischen zwei
     // CarCollisionBody. true, wenn sich die Autos berührt haben; impulse bekommt den Betrag des Stoßes (0, wenn sie
@@ -107,6 +108,7 @@ public:
     float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
     int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
+    float performance_measure() const { return perf_measure_; }  // RideInfo+0x428, Integral der Klasse
     int launch_pulses() const { return pulse_.count; }
     // Nitro (CarState+0x3b0..+0x3bc, Ticks zu 4000 je s): brennt gerade bzw. Vorrat und Rest in Sekunden.
     bool nitrous_on() const { return nitro_.start != 0; }
@@ -280,6 +282,7 @@ private:
     int wheels_on_ground_ = 0;
     float forward_speed_ = 0;
     int perf_class_ = 3;      // RideInfo+0x424
+    float perf_measure_ = 0;  // RideInfo+0x428
     static constexpr float kNitroTick = 0.00025f;  // 0x6cca38
     struct NitroTank {        // CarState+0x3b0..+0x3bc
         int32_t total = 0;      // +0x3b0

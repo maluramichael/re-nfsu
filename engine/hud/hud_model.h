@@ -27,6 +27,7 @@ struct HudSettings {
     int saved_map_mode = 1;                          // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
     bool rear_view = false;                          // 0x78a3f4 (Rückspiegel, Bit 0x1000)
     bool countdown_widget = true;                    // 0x700e8c == 0 setzt hi 0x20000
+    bool drift = false;                              // Driftrennen: Paket HUD_Drift.fng
 };
 
 // Player::ComputeHudFlags 0x42e620 für ein Einzelrennen (Fall Player +0x20 == 0, ein Mensch, kein Drift,
@@ -66,6 +67,8 @@ private:
     void update_turbo(const HudState& s);
     void update_position(const HudState& s);
     void update_nos(const HudState& s);
+    void update_drift(const HudState& s, float dt);
+    void update_leaderboard(const HudState& s);
     void update_laps(const HudState& s);
     void update_wrong_way(const HudState& s);
     void update_race_over(const HudState& s);
@@ -110,6 +113,12 @@ private:
     int countdown_text_ = -1;
     // HudTrackMap 0x4a8140 (1), weitere nur registriert und damit ausgeblendet
     Widget track_map_, split_, leaderboard_, style_, heat_, drift_, smoke_;
+    int driftometer_ = -1, drift_angle_ = -1, drift_total_ = -1, drift_total_title_ = -1, drift_trick2_ = -1,
+        drift_mult_ = -1, drift_gate_ = -1, drift_next_ = -1, drift_slow_ = -1, drift_comment_ = -1,
+        drift_points_ = -1, drift_title_ = -1;
+    int drift_mult_shown_ = 1;
+    float drift_blink_ = 0, drift_red_for_ = 0;
+    bool drift_blink_on_ = true;
 };
 
 }  // namespace nfsu::hud

@@ -211,7 +211,9 @@ constexpr dyn::PairTable kPulseGrip{6, kPulseGripPts};
 // auf 64 Punkte über 0..98.3 m/s umgetastet. Die Klasse integriert (Beschleunigung - Luftwiderstand k v² / m) bis
 // der Widerstand gewinnt und vergleicht mit 0x6b5bd8. Verkehrsautos (Datensatz+0xc54 != 0) haben Klasse 3.
 // Upgrades und die Drift/Drag-Anpassungen davor (Tuningzeilen) fehlen: Serienauto im Straßenrennen.
-int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque, const std::array<float, 10>& up_rpm) {
+int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque, const std::array<float, 10>& up_rpm,
+                              float& integral) {
+    integral = 0;
     if (!info.tuner) return 3;
     const TransmissionInfo& t = info.transmission;
     const float split = t.rear_drive_split;                                                // phys+0x1c0
@@ -241,7 +243,6 @@ int compute_performance_class(const CarInfo& info, const std::array<float, 9>& t
         ride[size_t(i)] = sampled(kAccelSpeedMax * float(i) / float(kRideAccelPoints - 1));
     const dyn::UniformTable table{kRideAccelPoints, 0.0f, kAccelSpeedMax, ride.data()};
 
-    float integral = 0;
     for (float v = 0; v < kAccelSpeedMax; v += kAccelSpeedStep) {
         const float a = table(v);
         const float drag = v * info.drag * v / info.mass;  // ride+0x2c0 = phys+0x260, ride+0x170 = phys+0x110
@@ -323,7 +324,7 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         drivetrain_.down_rpm[static_cast<size_t>(g + 1)] = std::fabs(r) > kSpinEpsilon ? (r_next / r) * x : 0.0f;
     }
     drivetrain_.up_rpm[static_cast<size_t>(n + 1)] = e.redline_rpm;
-    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm);  // vor dem Faktor auf Eintrag 1
+    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm, perf_measure_);  // vor dem Faktor auf Eintrag 1
     drivetrain_.up_rpm[1] *= drivetrain_.row[23];  // 0x46d390: [+0x84] *= Zeile[+0x5c]
     // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
     uint32_t seed = 0x2d0;
@@ -1541,10 +1542,10 @@ std::array<Vec3, 4> Vehicle::box_corners() const {
 // Wand (eigene Kontaktsuche, das Original findet Kontakte über GJK und Aufprallzeit, CollisionBodyWitness 0x467700,
 // 0x471de0): waagrecht herausschieben, Berührpunkt = tiefste Karosserie-Ecke (gleich tiefe gemittelt), dann Stoß
 // gegen ein Streckenpolygon (Masse 0).
-void Vehicle::resolve_contact(Vec3 normal, float depth) {
+float Vehicle::resolve_contact(Vec3 normal, float depth) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
-    if (len < 0.1f || depth <= 0) return;
+    if (len < 0.1f || depth <= 0) return 0;
     n = n * (1 / len);
     shift_horizontal(n * depth);
     const std::array<Vec3, 4> corners = box_corners();
@@ -1557,12 +1558,15 @@ void Vehicle::resolve_contact(Vec3 normal, float depth) {
     r = r * (1.0f / static_cast<float>(count));
     const Vec3 vp = body_.vel + cross(body_.omega, r);
     const float vn = dot(vp, n);
+    float j = 0;
     if (vn < 0) {
         Vec3 impulse = contact_impulse(n, vn, vp - n * vn, collision_term(r, n), collision_inv_mass());
         impulse.z = std::max(impulse.z * kVerticalScale, 0.0f);
         apply_collision_impulse(r, impulse);
+        j = length(impulse);
     }
     refresh_state();
+    return j;
 }
 
 // Auto gegen Auto: Überlappung der Karosseriequader in der Ebene (eigene Suche, Trennachsen der vier Kanten),

@@ -3,6 +3,7 @@
 // Feldnamen nach unserer Bedeutung, dahinter die Quelle im Original (Speed.exe 1.4, Ghidra-Dekompilat bei
 // Caliko06, census/ghidra). Zeiten wie im Spiel als Ticks zu 1/4000 s (0x6cca38 = 0.00025, Zähler 0x73ad34).
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace nfsu::hud {
@@ -70,6 +71,23 @@ struct HudState {
     bool has_start_line = false;  // Startlinie Rennen +0x554/+0x558 (START_LINE-Symbol)
     float start_x = 0, start_y = 0;
     float start_heading = 0;      // Fahrtrichtung an der Startlinie, atan2(y, x)
+    // --- Drift (HudSpeedTrapDrift 0x4a6f10/0x4a7660, Rangliste 0x4a3420) ---
+    bool drift = false;            // Driftrennen: HUD_Drift.fng, Maskenbit 0x80000000
+    int drift_multiplier = 1;      // DriftManager+0x18
+    int drift_threshold = 0;       // +0x1c, 0 bei x5
+    int drift_current = 0;         // laufende Driftpunkte
+    int drift_total = 0;           // gutgeschriebene Driftpunkte
+    bool drift_banked = false;     // Bild der Gutschrift
+    bool drift_dropped = false;    // Bild des Verfalls
+    bool drift_losing = false;     // +0x12 LosingMult
+    bool drift_too_slow = false;   // +0x13 TooSlowToGain
+    float drift_angle = 0;         // |Schräglauf| in Grad, höchstens 90 (0x4a7b00)
+    struct BoardRow {
+        std::string name;
+        int points = 0;
+        bool human = false;
+    };
+    std::vector<BoardRow> board;   // Rangliste absteigend (leer = aus)
     bool has_finish_line = false; // Ziellinie Rennen +0x55c/+0x560, nur auf offenen Routen ([0x78a318])
     float finish_x = 0, finish_y = 0;
     float finish_heading = 0;
