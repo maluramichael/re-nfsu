@@ -21,7 +21,7 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 ## Offen, in dieser Reihenfolge
 
 1. **Abnahme auf dem XP-Testrechner** zurückgestellt: Der Rechner ist laut Michael (02.12.2026) einige Wochen außer Betrieb, so lange ohne ihn weiterarbeiten. Danach: `pwsh -File tools/run-xp.ps1 -Seconds 45 "-ExtraArgs:-mode race -track 1001 -autodrive"`, dazu ein Vergleichsbild der Minimap im Original.
-2. **Spiel:** Wandreaktion: Stoß nach 0x46bae0 ist drin, Kontaktsuche (GJK) und Auto gegen Auto fehlen; Drift-/Dragmodus, Nitro (setzt vermutlich DriveTrain+0x68, dann greift Teil 1 von 0x479640), Lücke SKYLINE 0-60, Autopilot fährt langsam und teils falsch herum, Garage-Hintergrund in `-mode car`, Bildzeit (Cubemap zeichnet die Stadt sechsmal).
+2. **Spiel:** Wandreaktion: Stoß nach 0x46bae0 ist drin, Auto gegen Auto ebenso (Kontakt eigen), Kontaktsuche über GJK, Unfallzustand und Crashkamera fehlen; Drift-/Dragmodus, Nitro (setzt vermutlich DriveTrain+0x68, dann greift Teil 1 von 0x479640), Lücke SKYLINE 0-60, Autopilot fährt langsam und teils falsch herum, Garage-Hintergrund in `-mode car`, Bildzeit (Cubemap zeichnet die Stadt sechsmal).
 3. Doppelte Flare-Logik: `scene/world_effects` (`lamp_flare_quads`) und `fx/lamp_flares` (`build_flare`) rechnen dasselbe, eine Fassung reicht.
 
 ## Entscheidungen von Michael (30.11.2026)

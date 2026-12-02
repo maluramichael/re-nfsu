@@ -66,6 +66,7 @@ public:
     const SimRacer& racer(size_t i) const { return racers_.at(i); }
     VehicleState state_of(size_t i) const;
     int wall_contacts() const { return wall_contacts_; }
+    int car_contacts() const { return car_contacts_; }
 
 private:
     void physics_step(bool running);
@@ -83,6 +84,7 @@ private:
     std::vector<RaceEvent> events_;
     float accumulator_ = 0;
     int wall_contacts_ = 0;
+    int car_contacts_ = 0;
 };
 
 }  // namespace nfsu
