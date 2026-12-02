@@ -7,6 +7,19 @@ A new engine for Need for Speed Underground (PC, 2003), written from scratch in 
 
 You need your own copy of the game. No game data is included in this repository.
 
+## Screenshots
+
+Taken from the current build on the development machine, 1024x768.
+
+| | |
+|---|---|
+| ![Race on Olympic Square](docs/screenshots/race_1003.jpg) | ![Drift race with scoring HUD](docs/screenshots/drift_1301.jpg) |
+| Circuit race on DT1 Olympic Square, AI driving the player car | Drift race with points, multiplier, angle gauge and leaderboard |
+| ![Main menu](docs/screenshots/menu.jpg) | ![Pause menu](docs/screenshots/pause.jpg) |
+| Main menu from the original FrontEnd packages | Pause menu during a race |
+| ![Race results](docs/screenshots/results.jpg) | |
+| Results after the finish | |
+
 ## Status
 
 `nfsu.exe` has four modes:
@@ -14,11 +27,11 @@ You need your own copy of the game. No game data is included in this repository.
 | Mode | What it does |
 |---|---|
 | `menu` (default) | Main menu from the original FrontEnd packages with original art, fonts and language strings. QUICK RACE, mode and track selection lead into a race and back to the menu afterwards |
-| `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics, chase camera, motion blur, tyre smoke, the race HUD, up to three AI opponents, countdown, laps, position, wrong-way detection, engine and music |
+| `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics with collisions, nitrous and performance upgrades (`-tune`), chase and crash cameras, motion blur, tyre smoke, the race HUD, up to three AI opponents with catch-up, countdown, laps, position, wrong-way detection, pause menu, results screen, engine and music. Drift races (`-event drift`) with the drift handling and scoring; drag races (`-event drag`) so far with the drag handling only |
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
 
-Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): car-to-car collision, drift and drag modes, nitro, DirectInput, the car and options menus, vinyls, and more.
+Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): the drag race rules (lane changes, manual shifting, engine heat), DirectInput, the car, garage and options menus, vinyls, and more.
 
 Plan, sources and findings per module (in German): [`docs/xp-build.md`](docs/xp-build.md) and the `docs/module-*.md` files. Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
 
