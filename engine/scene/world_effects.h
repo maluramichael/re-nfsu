@@ -122,9 +122,7 @@ int texture_anim_frame(int frames_per_second, int frame_count, float seconds);
 
 // --- Lampen-Flares ------------------------------------------------------------------------------------------
 
-// Lagen je Typ aus der Tabelle 0x6f4150 (nullptr, wenn der Platz leer ist). Lagen, Typen und Texturhashes stehen
-// einmal in fx/lamp_flares.h (kFlareLayers, kFlareTypes, kFlareTextureHashes). Lampen haben Typ 9: 0x6f40d8.
-const fx::FlareLayer* flare_descriptor(int type, int layer);
+// Lagen, Typen und Texturhashes der Flares: fx/lamp_flares.h (kFlareLayers, kFlareTypes, kFlareTextureHashes).
 
 // Ein gezeichnetes Flare-Viereck (0x5443f0 baut es und gibt es über 0x40c300 als Fächer aus 2 Dreiecken mit
 // world.efx, Einheitsmatrix 0x78bcc0 und dem Mischzustand des Texturrecords aus).
