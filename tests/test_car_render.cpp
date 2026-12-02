@@ -170,6 +170,8 @@ NFSU_TEST(car_render_skin) {
 NFSU_TEST(car_render_cube_faces) {
     // Jede Seite der Cubemap zeigt genau die Richtung, die texCUBE mit demselben Vektor im Ansichtsraum liest
     // (D3D-Regeln: +X sc = -z, tc = -y; -X sc = z; +Y sc = x, tc = z; -Y tc = -z; +Z sc = x; -Z sc = -x).
+    // Herkunft der Seitenwahl: Tabelle "Cube Map Texture Selection" der OpenGL-Spezifikation, Direct3D 9 ordnet die
+    // Seiten gleich zu. Allgemeines Grafikwissen, nicht aus Caliko06.
     const Mat4 view = Mat4::look_at({3, 4, 1}, {10, -2, 0}, {0, 0, 1});
     const Mat4 proj = CarEnvironment::face_projection();
     const Vec3 eye = {3, 4, 1};

@@ -16,10 +16,6 @@ int ftol(float x) { return static_cast<int>(x); }
 
 float frac_toward_zero(float x) { return x - float(ftol(x)); }
 
-// Beschreibungen aus dem Abbild (0x6f3ef8, 0x6f3f34, 0x6f3f70, 0x6f40d8; je 14 float + Texturindex).
-constexpr FlareDescriptor kCarHeadInner = {0, 64, {0, 0, 0, 0}, {100, 120, 170, 80}, 1.45f, 0.8f, 0.01f, 0.015f, 0};
-constexpr FlareDescriptor kCarHeadOuter = {28, 28, {0, 0, 0, 0}, {100, 120, 140, 20}, 3.0f, 0.8f, 0.01f, 0.015f, 1};
-constexpr FlareDescriptor kLamp = {30, 100, {110, 100, 75, 110}, {110, 100, 75, 150}, 1.0f, 4.0f, 0.001f, 0.1f, 2};
 
 }  // namespace
 
@@ -160,12 +156,10 @@ int texture_anim_frame(int fps, int count, float seconds) {
     return ftol(float(fps) * seconds) % count;  // 0x545f27..0x545f35
 }
 
-const FlareDescriptor* flare_descriptor(int type, int layer) {
-    // 0x6f4150: Typen 0..8 zeigen auf {0x6f3ef8, 0x6f3f34} (Autolichter, aus dem Abbild für 0, 7, 8 gelesen),
-    // Typ 9 (Lampen) auf {0x6f40d8, 0}. Andere Typen sind hier nicht nachgelesen.
-    if (type == 9) return layer == 0 ? &kLamp : nullptr;
-    if (type == 0 || type == 7 || type == 8) return layer == 0 ? &kCarHeadInner : &kCarHeadOuter;
-    return nullptr;
+const fx::FlareLayer* flare_descriptor(int type, int layer) {
+    if (type < 0 || size_t(type) >= fx::kFlareTypes.size()) return nullptr;
+    const int index = layer == 0 ? fx::kFlareTypes[size_t(type)].first : fx::kFlareTypes[size_t(type)].second;
+    return index < 0 ? nullptr : &fx::kFlareLayers[size_t(index)];
 }
 
 bool lamp_mirror_height(float lamp_z, float ground_z, float& mirror_z) {
@@ -212,12 +206,12 @@ int lamp_flare_quads(const LampFlareInput& lamp, const FlareView& view, int mode
 
     int n = 0;
     for (int layer = 0; layer < 2; ++layer) {
-        const FlareDescriptor* d = flare_descriptor(lamp.type, layer);
+        const fx::FlareLayer* d = flare_descriptor(lamp.type, layer);
         if (!d) continue;
         // 0x544413..0x54442e: x = min(1, pow(a, exp) * Stärke)
         float x = std::pow(facing, d->exponent) * intensity;
         if (x > 1.0f) x = 1.0f;
-        const float size = (d->size1 - d->size0) * x + d->size0;  // 0x544436..0x54443d
+        const float size = (d->alpha1 - d->alpha0) * x + d->alpha0;  // 0x544436..0x54443d
         if (!(size > 0.0f)) continue;                              // 0x54443f..0x54444a
         const Vec3 center = pos + to_eye * d->pull;                // 0x544450..0x544472
         const float k = std::min(std::max(k_raw, d->k_min), d->k_max);  // 0x544476..0x544494
@@ -245,7 +239,7 @@ int lamp_flare_quads(const LampFlareInput& lamp, const FlareView& view, int mode
         }
         const auto byte = [](float f) { return uint32_t(uint8_t(ftol(f))); };
         q.argb = byte(c[3]) << 24 | byte(c[0]) << 16 | byte(c[1]) << 8 | byte(c[2]);
-        q.texture_hash = kFlareTextureHashes[d->texture];
+        q.texture_hash = fx::kFlareTextureHashes[size_t(d->texture)];
     }
     return n;
 }
