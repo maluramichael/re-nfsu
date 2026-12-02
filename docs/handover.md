@@ -29,7 +29,7 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 ## Offen, in dieser Reihenfolge
 
 1. **Abnahme auf dem XP-Testrechner** zurückgestellt: Der Rechner ist laut Michael (02.12.2026) einige Wochen außer Betrieb, so lange ohne ihn weiterarbeiten. Danach: `pwsh -File tools/run-xp.ps1 -Seconds 45 "-ExtraArgs:-mode race -track 1001 -autodrive"`, dazu ein Vergleichsbild der Minimap im Original.
-2. **Spiel:** Wandreaktion: Stoß nach 0x46bae0 ist drin, Auto gegen Auto ebenso (Kontakt eigen), Kontaktsuche über GJK, Unfallzustand und Crashkamera angeschlossen (Stoß ab 30 bzw. 35); Drift-/Dragmodus, Nitro der KI (Spieler-Nitro und Tuning-Stufen sind drin, `-tune`), Lücke SKYLINE 0-60, Autopilot fährt langsam und teils falsch herum, Garage-Hintergrund in `-mode car`, Bildzeit nur auf dem XP-Testrechner messen (Entwicklungsrechner hängt an 32-Hz-VSync der Fernsitzung, CPU 2 ms je Bild).
+2. **Spiel:** Drift- und Dragmodus (0x479350, 0x479510, 0x479290, 0x47a090, Mischzeile 0x473fc0), Kontaktsuche über GJK statt der eigenen Kugeln (0x467700, 0x471de0), Nitro-Prüfungen der KI 0x44cb90/0x44cca0, Lücke SKYLINE 0-60 mph (4,38 s), Autopilot fährt langsam und lenkt in den Absperrkeil auf 1102, Garage-Hintergrund (FrontEnd/FRONTA.BUN lokal leer), Garage zum Wählen der Tuning-Stufen. Bildzeit nur auf dem XP-Testrechner messen.
 3. Eigene Rücksetzregeln in `RaceSimulation` (Stillstand, kein Fortschritt 15 s, freier Fall): Ursache des Durchfallens ist die rein waagrechte Kontaktsuche an Wänden; Autos können sich in Ecken festfahren und langsam einsinken (1102 bei 1490, 667).
 
 ## Entscheidungen von Michael (30.11.2026)
