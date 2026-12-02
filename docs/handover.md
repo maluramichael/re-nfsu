@@ -18,6 +18,14 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 - Leistungsklasse RideInfo+0x424 (0x57f2b0/0x581b30) und Startimpuls 0x479640 nachgebaut, HUD-Schaltlicht nutzt die Klasse. Die Lücke SKYLINE 0-60 mph (4,38 s) erklärt der Impuls nicht (Allrad löst ihn nicht aus).
 - Minimap-Kasten untersucht: Rechnung entspricht world.efx, Textur ist deckend dunkelblau; ohne Vergleichsbild vom Original kein Fehler belegt (`module-hud.md`).
 
+## Erledigt am 02.12.2026 nachmittags und abends (ohne XP-Testrechner)
+
+- Wandstoß und Auto gegen Auto nach Contact::ResolveImpulse 0x46bae0, Crashkamera ab Stoß 35.
+- Gummiband der KI (0x44bd10, Tabelle RacerAITuning 0x34b00), eigene Rücksetzregeln gegen Durchfallen und Festfahren.
+- Tuning-Stufen (`-tune 0..3`, BuildCarPhysicsInfo 0x575960), Nitro für Spieler (Leertaste, N) und KI, N2O-Ring im HUD.
+- Eine Flare-Logik (Stadt nutzt fx::build_flare), Bildzeit geklärt (32-Hz-VSync der Fernsitzung).
+- Werkzeuge zum Lesen des Speicherabbilds liegen lokal in `.local/`: `peek.py` (Werte), `dis.py` (Disassemblierung, braucht capstone über `uv run --with capstone`), `xref.py` (Aufrufe und Zeiger auf eine Adresse). Nicht ins Repo, sie lesen `.local/memdump`.
+
 ## Offen, in dieser Reihenfolge
 
 1. **Abnahme auf dem XP-Testrechner** zurückgestellt: Der Rechner ist laut der Autor (02.12.2026) einige Wochen außer Betrieb, so lange ohne ihn weiterarbeiten. Danach: `pwsh -File tools/run-xp.ps1 -Seconds 45 "-ExtraArgs:-mode race -track 1001 -autodrive"`, dazu ein Vergleichsbild der Minimap im Original.
