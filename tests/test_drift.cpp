@@ -1,0 +1,122 @@
+// Drift-Wertung (game/drift_scoring) gegen die Spezifikation in docs/module-drift.md.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+#include "assets/chunk.h"
+#include "assets/track_data.h"
+#include "check.h"
+#include "core/file.h"
+#include "game/drift_scoring.h"
+#include "game/race_simulation.h"
+#include "game/rubber_band.h"
+
+using namespace nfsu;
+using nfsu::test::check;
+
+namespace {
+
+DriftFrame drifting(double now, float progress, float slip) {
+    DriftFrame f;
+    f.dt = 1.0f / 60.0f;
+    f.now = now;
+    f.speed = f.forward_speed = 20.0f;
+    f.slip = slip;
+    f.yaw_rate = slip > 0 ? 0.5f : 0.0f;  // gleiches Vorzeichen: kein Gegendrehen
+    f.progress = progress;
+    f.x = f.y = 1e6f;  // außerhalb aller Zonen
+    return f;
+}
+
+}  // namespace
+
+NFSU_TEST(drift_scoring) {
+    const ChunkFile globalb = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
+    const StyleItemDesc d = load_style_item(globalb, 0);
+    check(d.continuous && std::fabs(d.min_time - 0.1f) < 1e-6f && std::fabs(d.abort_time - 0.3f) < 1e-6f &&
+              d.limit == 50.0f && d.cap == 0.0f && d.rate == 120.0f,
+          "Driftposten aus 0x34a07: fortlaufend, 0.1 s, 0.3 s, Grenze 50, Rate 120");
+    const RacerAiTuning t = load_racer_ai_tuning(globalb);
+    check(std::fabs(t.v[224 + 17] - 0.025f) < 1e-6f && std::fabs(t.v[224 + 21 * 9 + 18] - 1.1f) < 1e-6f &&
+              std::fabs(t.v[482] - 0.3f) < 1e-6f && std::fabs(t.v[482 + 20 + 7] - 0.75f) < 1e-6f,
+          "Skill-Spanne lo/hi und Verteilung aus RacerAITuning (0.025, 1.1, 0.3, 0.75)");
+
+    // Gleichmäßige Drift, Klasse 0: I = (20 / 10.0833)^2 * 0.4 = 1.574, Rohsumme 188.8 je s, gültig nach 0.27 s,
+    // x2 ab 350 Punkten der laufenden Drift.
+    DriftScoring s(d, t, 0, 400, 1, {}, 0, {"A", "B", "C"}, 1);
+    double now = 1;
+    float progress = 0;
+    int frames_to_x2 = 0;
+    for (int i = 0; i < 180; ++i) {
+        now += 1.0 / 60.0;
+        progress += 0.0005f;
+        s.update(drifting(now, progress, 0.4f));
+        if (s.multiplier() == 2 && !frames_to_x2) frames_to_x2 = i + 1;
+    }
+    const float running = s.current();
+    check(s.valid() && running > 700 && running < 850 && frames_to_x2 > 100 && frames_to_x2 < 130,
+          "3 s Drift: gültig, " + std::to_string(running) + " Punkte, x2 nach " + std::to_string(frames_to_x2) + " Bildern");
+    for (int i = 0; i < 30; ++i) {
+        now += 1.0 / 60.0;
+        progress += 0.0005f;
+        s.update(drifting(now, progress, 0.0f));
+    }
+    check(std::fabs(s.total() - running) < 30 && s.current() == 0,
+          "Ende nach 0.3 s: gutgeschrieben " + std::to_string(s.total()));
+    // Neue Drift, dann Stoß: verfällt, Multiplikator 1, Summe bleibt.
+    const float before = s.total();
+    for (int i = 0; i < 60; ++i) {
+        now += 1.0 / 60.0;
+        progress += 0.0005f;
+        s.update(drifting(now, progress, 0.4f));
+    }
+    DriftFrame hit = drifting(now += 1.0 / 60.0, progress += 0.0005f, 0.4f);
+    hit.impact = 10;
+    s.update(hit);
+    check(s.dropped() && s.multiplier() == 1 && s.total() == before, "Stoß: Drift verfällt, x1, Summe bleibt");
+
+    // Gegner punkten in den Zonen Typ 6 von 1301, einmal je Runde.
+    const TrackData td = load_track_data(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1301.lzc")));
+    const TrackZone* zone = nullptr;
+    int zones6 = 0;
+    for (const TrackZone& z : td.zones)
+        if (z.type == DriftScoring::kDriftZone) {
+            ++zones6;
+            if (!zone && z.selector <= 0 && z.tail[6] > 0) zone = &z;
+        }
+    check(zones6 >= 3 && zone, "TRACKB1301: " + std::to_string(zones6) + " Zonen Typ 6");
+    if (!zone) return;
+    DriftScoring z(d, t, 0, 400, 1, td.zones, 0, {"A", "B", "C"}, 7);
+    DriftFrame in = drifting(2, 0.1f, 0);
+    in.x = in.y = 0;
+    for (const Vec3& p : zone->polygon) in.x += p.x / float(zone->polygon.size()), in.y += p.y / float(zone->polygon.size());
+    check(zone->contains(in.x, in.y), "Mitte der Zone liegt in der Zone");
+    in.lap = 0;
+    z.update(in);
+    const float first = z.leaderboard()[0].points;
+    z.update(in);
+    check(first > 0 && z.leaderboard()[0].points == first && z.player_place() == 4,
+          "Zone in Runde 0: Gegner führen mit " + std::to_string(first) + ", kein zweites Mal je Runde");
+}
+
+NFSU_TEST(drift_race_sim) {
+    RaceSetup setup;
+    setup.track_id = 1301;
+    setup.laps = 1;
+    setup.autodrive = true;
+    setup.mode = DriveMode::Drift;
+    setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+    RaceSimulation sim(game_dir, setup);
+    float best = 0;
+    for (int i = 0; i < 60 * 90 && !sim.race().racer(0).finished; ++i) {
+        sim.update(1.0f / 60.0f);
+        best = std::max(best, sim.drift()->current());
+    }
+    const DriftScoring* d = sim.drift();
+    std::printf("     1301 Drift: Ziel %d, Punkte %.0f, beste laufende %.0f, Platz %d, Gegner %.0f / %.0f / %.0f\n",
+                int(sim.race().racer(0).finished), d->total(), best, d->player_place(), d->leaderboard()[0].points,
+                d->leaderboard()[1].points, d->leaderboard()[2].points);
+    check(sim.racer_count() == 1 && d->leaderboard().size() == 4, "Drift: allein auf der Strecke, 4 Wertungssätze");
+    check(d->leaderboard()[0].points > 0, "Drift: Wertungsgegner haben Punkte aus den Zonen");
+}

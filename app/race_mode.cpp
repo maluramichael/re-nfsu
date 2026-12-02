@@ -118,7 +118,9 @@ RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, b
     chase_->cut();
     chase_->update(chase_target_of(player), 0);
 
-    hud_ = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_);
+    hud::HudSettings hud_settings;
+    hud_settings.drift = sim_->drift() != nullptr;
+    hud_ = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_, hud_settings);
     hud_->set_car(player.info().engine.max_rpm, player.info().engine.redline_rpm);
     countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
 
@@ -240,10 +242,23 @@ void RaceSession::show_results() {
         const std::string n = std::to_string(row);
         hide("PointEarned_" + n);
         hide("TotalPoints_" + n);
-        if (size_t(row) > order.size()) {
+        const size_t rows = sim_->drift() ? sim_->drift()->leaderboard().size() : order.size();
+        if (size_t(row) > rows) {
             for (const char* f : {"Name", "Pos", "Time", "Lead"}) hide(f + n);
             for (const char* f : {"CarModel_", "BestLap_", "Position_", "RacerColor_", "CarColor_", "Back_", "Corner_"})
                 hide(f + n);
+            continue;
+        }
+        if (const DriftScoring* d = sim_->drift()) {
+            // Driftrennen: Rangliste der Wertung, Punkte statt Zeit (Endplatz = Rang nach der letzten Runde).
+            if (size_t(row) > d->leaderboard().size()) continue;
+            const DriftScore& e = d->leaderboard()[size_t(row - 1)];
+            text("Name" + n, e.name);
+            text("CarModel_" + n, e.human ? sim_->racer(0).car : e.name);
+            text("Pos" + n, n);
+            text("Time" + n, std::to_string(int(e.points)));
+            text("Lead" + n, "");
+            text("BestLap_" + n, e.human && d->best() > 0 ? "Best " + std::to_string(int(d->best())) : "");
             continue;
         }
         const size_t k = order[size_t(row - 1)];
@@ -357,6 +372,22 @@ void RaceSession::update_hud(float dt) {
     s.wrong_way = me.wrong_way;
     s.race_over = me.finished;
 
+    if (const DriftScoring* d = sim_->drift()) {
+        s.drift = true;
+        s.drift_multiplier = d->multiplier();
+        s.drift_threshold = d->next_threshold();
+        s.drift_current = int(d->current());
+        s.drift_total = int(d->total());
+        s.drift_banked = d->banked();
+        s.drift_dropped = d->dropped();
+        s.drift_losing = d->losing_multiplier();
+        s.drift_too_slow = d->too_slow_to_gain();
+        // DriftGauge 0x4a7b00: |Schräglauf| in Grad, 0 bei Rückwärtsfahrt, höchstens 90.
+        s.drift_angle = v.forward_speed() < 0 ? 0.0f : (std::min)(90.0f, std::fabs(v.slip_angle()) * 57.29578f);
+        for (const DriftScore& r : d->leaderboard()) s.board.push_back({r.name, int(r.points), r.human});
+        s.position = d->player_place();
+        s.racers = int(d->leaderboard().size());
+    }
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         const Vehicle& c = *sim_->racer(k).vehicle;
         s.cars.push_back({c.position().x, c.position().y, c.heading(), k == 0, k == 0});

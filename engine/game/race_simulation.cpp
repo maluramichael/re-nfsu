@@ -45,7 +45,8 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     race_ = std::make_unique<Race>(track_, RaceConfig::for_track(info_, setup.laps, setup.reverse), collision_.get());
 
     std::vector<std::string> cars = {setup.player_car};
-    cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
+    // Im Drift keine Gegner auf der Strecke (EventDesc +0x128 im Drift 0, rivals.md); sie punkten nur in der Wertung.
+    if (setup.mode != DriveMode::Drift) cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
     const std::vector<StartPose> grid = race_->grid(int(cars.size()));
     for (size_t k = 0; k < cars.size(); ++k) {
         const bool human = k == 0;
@@ -96,6 +97,12 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         }
         racers_.push_back(std::move(r));
     }
+    if (setup.mode == DriveMode::Drift) {
+        const Vehicle& me = *racers_[0].vehicle;
+        drift_ = std::make_unique<DriftScoring>(load_style_item(globalb, 0), ai_tuning_, me.performance_class(),
+                                                me.performance_measure(), setup.difficulty, track_.zones,
+                                                setup.reverse ? 1 : 0, setup.opponent_cars, uint32_t(setup.track_id));
+    }
     race_->start();
 }
 
@@ -118,7 +125,8 @@ void RaceSimulation::set_player_controls(const VehicleControls& c) {
 
 void RaceSimulation::request_player_reset() { race_->request_reset(0, state_of(0)); }
 
-void RaceSimulation::resolve_walls(Vehicle& v) {
+float RaceSimulation::resolve_walls(Vehicle& v) {
+    float impact = 0;
     // Eigene Regel: zwei Kugeln (vorn, hinten), ein Auto ist rund 4,4 m lang. Nur Flag-2-Wände; Flag-8-Flächen
     // zeigen meist nach unten (Unterseiten, module-collision.md) und würden das Auto in den Boden drücken.
     const Vec3 up = v.up() * 0.6f;
@@ -129,9 +137,10 @@ void RaceSimulation::resolve_walls(Vehicle& v) {
         const SphereContact* deepest = &contacts_[0];
         for (const SphereContact& c : contacts_)
             if (c.depth > deepest->depth) deepest = &c;
-        v.resolve_contact(deepest->normal, deepest->depth);
+        impact = (std::max)(impact, v.resolve_contact(deepest->normal, deepest->depth));
         ++wall_contacts_;
     }
+    return impact;
 }
 
 // RacerAI::UpdateRubberBand 0x44bd10 je KI-Auto alle 0.3 s (Tabelle [521]), Ziel ist der Spieler (Teilnehmer 0).
@@ -193,15 +202,46 @@ void RaceSimulation::physics_step(bool running) {
             }
         }
         r.vehicle->step(c, kStep);
-        resolve_walls(*r.vehicle);
+        const float wall = resolve_walls(*r.vehicle);
+        if (i == 0 && wall > step_impact_) step_impact_ = wall, step_wall_ = true;
     }
     // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.
     for (size_t i = 0; i < racers_.size(); ++i)
         for (size_t k = i + 1; k < racers_.size(); ++k)
             if (float j = 0; Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
-                if (i == 0) player_impact_ = (std::max)(player_impact_, j);
+                if (i == 0) {
+                    player_impact_ = (std::max)(player_impact_, j);
+                    if (j > step_impact_) step_impact_ = j, step_wall_ = false;
+                }
             }
+    clock_ += kStep;
+    if (drift_) update_drift();
+    step_impact_ = 0;
+}
+
+// Ein Bild der Drift-Wertung mit dem Stand des Spielers (game/drift_scoring.h).
+void RaceSimulation::update_drift() {
+    const Vehicle& v = *racers_[0].vehicle;
+    const RacerStatus& me = race_->racer(0);
+    DriftFrame f;
+    f.dt = kStep;
+    f.now = clock_;
+    f.speed = v.speed();
+    f.forward_speed = v.forward_speed();
+    f.slip = f.forward_speed < 1.0f ? 0.0f : v.slip_angle();  // 0x464ea0
+    f.yaw_rate = v.yaw_rate();
+    f.progress = me.progress;
+    f.lap = (std::max)(me.max_lap, 0);
+    f.wrong_way = me.wrong_way;
+    f.impact = step_impact_;
+    f.wall = step_wall_;
+    f.x = v.position().x;
+    f.y = v.position().y;
+    f.finished = me.finished;
+    // Bonusbelag (Belag 3) fehlt: die Kollision liefert noch keinen Belag je Rad.
+    drift_->update(f);
+    if (drift_->take_reset_request()) request_player_reset();
 }
 
 void RaceSimulation::handle_events() {
