@@ -92,6 +92,23 @@ NFSU_TEST(race_sim_1102_sprint) {
     check(finished == int(r.finish.size()), "1102: alle Autos im Ziel (" + std::to_string(finished) + ")");
 }
 
+NFSU_TEST(race_sim_ai_nitrous) {
+    // Mit Stufe 3 haben alle Autos Nitro; die KI zündet nach der Wartezeit ihres Könnens (35 s bei Können 0).
+    RaceSetup setup;
+    setup.track_id = 1001;
+    setup.tune = 3;
+    setup.ai_skill = 0;
+    setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+    RaceSimulation sim(game_dir, setup);
+    int fired = 0;
+    for (int i = 0; i < 60 * 50; ++i) sim.update(1.0f / 60.0f);
+    for (size_t i = 1; i < sim.racer_count(); ++i) {
+        const Vehicle& v = *sim.racer(i).vehicle;
+        if (v.nitrous_left() < v.nitrous_total() - 0.5f) ++fired;
+    }
+    check(fired >= 2, "KI-Nitro: " + std::to_string(fired) + " von 3 Gegnern haben nach 50 s gezündet");
+}
+
 NFSU_TEST(vehicle_collide_cars) {
     // Auffahren: RX7 mit Fahrt von hinten auf ein stehendes RX7. Nach dem Stoß (0x46bae0, Stoßzahl 0.1, gleiche
     // Stoßmasse) fahren beide fast gleich schnell, der Schwerpunkt behält die Fahrt, die Quader überlappen nicht mehr.

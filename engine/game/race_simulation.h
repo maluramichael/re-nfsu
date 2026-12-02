@@ -47,6 +47,7 @@ struct SimRacer {
     Vec3 anchor;                   // Ort, an dem diese Zeit begann
     VehicleControls last_controls; // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
     float rubber_timer = 0;        // Zeit seit der letzten Gummiband-Rechnung (ctx+0x420)
+    float nitro_wait = 0;          // Zeit seit dem letzten Nitroschuss der KI
     float best_progress = 0;       // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
     float no_progress_for = 0;     // Sekunden ohne kNoProgressDistance Gewinn
 };

@@ -34,4 +34,6 @@ NFSU_TEST(rubber_band_tuning) {
     in.skill = 4;
     in.race_seconds = 1;
     check(rubber_band_scale(t, in) == 1.0f, "neutral in den ersten Sekunden (Satz +0x4c)");
+    check(t.nitro_wait(0) == 35.0f && t.nitro_wait(9) == 30.0f,
+          "Nitro-Wartezeit der KI: " + std::to_string(t.nitro_wait(0)) + " / " + std::to_string(t.nitro_wait(9)) + " s");
 }
