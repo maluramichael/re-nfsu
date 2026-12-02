@@ -100,6 +100,7 @@ public:
     float clutch() const { return drivetrain_.clutch; }
     float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
+    int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
     const CarInfo& info() const { return info_; }
@@ -245,6 +246,7 @@ private:
     float engine_torque_ = 0;
     int wheels_on_ground_ = 0;
     float forward_speed_ = 0;
+    int perf_class_ = 3;      // RideInfo+0x424
     uint32_t rng_ = 0x2d0;    // Zufallszustand wie DAT_007361f8+0x2d0, je Auto fest
 };
 

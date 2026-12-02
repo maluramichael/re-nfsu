@@ -174,6 +174,77 @@ void invert3(const float m[3][3], float out[3][3]) {
 
 }  // namespace
 
+// Leistungsklasse (RideInfo::RebuildPhysicsInfo 0x57f2b0, MakeAccelerationTable 0x581b30)
+constexpr int kAccelSteps = 75;                  // 0x581c28: Zwischentabelle 0x78efa8
+constexpr float kAccelSpeedStep = 1.341082f;     // 0x6ba014 = 0x6b5bd4 (3 mph)
+constexpr float kAccelSpeedMax = 98.346f;        // 0x6ba018
+constexpr int kRideAccelPoints = 64;             // RideInfo+0x410, Konstruktor 0x417510 (Tabelle ab +0x310)
+constexpr float kClassThreshold[4] = {0.0f, 280.0f, 390.0f, 500.0f};  // 0x6b5bd8
+
+// Startimpuls (Wheel::LaunchPulseAndShiftGrip 0x479640)
+constexpr float kPulseMaxMph = 15.0f;            // 0x6fff00
+constexpr float kPulseLoadShare = 1.0f / 3.0f;   // 0x6cc7bc / 0x6ffefc
+constexpr float kPulseMinSlip = 0.5f;            // 0x6cc7dc
+constexpr float kPulseCountBase = 1.5f;          // 0x6ccc0c
+constexpr int kPulseCountScale = 6;              // 0x6fff08
+constexpr float kPulsePeriod = 0.5f;             // 0x6fff04
+constexpr float kPulseMaxYaw = 0.3f;             // 0x6ffef4
+constexpr float kPulseSpinSlip = 2.5f;           // 0x6ffef0
+constexpr float kPulseCalmTime = 1.0f;           // 0x6ffef8
+constexpr float kPulseBaseScale = 1.0f;          // 0x6ffeec: Faktor auf alle Räder, im Abbild 1
+// PairTable 0x705e44 (Daten 0x6ffebc): stärkster Schlupf in m/s -> Griff der gepulsten Räder.
+constexpr float kPulseGripPts[6][2] = {{0.0f, 1.0f}, {5.0f, 0.8f}, {9.0f, 0.9f}, {12.6f, 0.833f}, {17.1f, 0.72f}, {25.0f, 0.65f}};
+constexpr dyn::PairTable kPulseGrip{6, kPulseGripPts};
+
+// Leistungsklasse 0..3 (RideInfo+0x424, 0 = schnellste) wie am Ende von RebuildPhysicsInfo 0x57f2b0.
+// MakeAccelerationTable 0x581b30: Beschleunigung über die Geschwindigkeit in Schritten von 3 mph, je Schritt
+// höchstens ein Gangwechsel, sobald die Drehzahl die Schaltdrehzahl 0x46d1c0 erreicht (die Drehzahl des Schritts
+// bleibt die des alten Gangs); der letzte gerechnete Wert wird mit genullt (rep stosd ab Index n - 1). Danach
+// auf 64 Punkte über 0..98.3 m/s umgetastet. Die Klasse integriert (Beschleunigung - Luftwiderstand k v² / m) bis
+// der Widerstand gewinnt und vergleicht mit 0x6b5bd8. Verkehrsautos (Datensatz+0xc54 != 0) haben Klasse 3.
+// Upgrades und die Drift/Drag-Anpassungen davor (Tuningzeilen) fehlen: Serienauto im Straßenrennen.
+int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque, const std::array<float, 10>& up_rpm) {
+    if (!info.tuner) return 3;
+    const TransmissionInfo& t = info.transmission;
+    const float split = t.rear_drive_split;                                                // phys+0x1c0
+    const float radius = split * info.wheels[2].radius + (1.0f - split) * info.wheels[0].radius;  // +0x80, +0x20
+    const float inv_radius = 1.0f / radius;
+    const float final_drive = (1.0f - split) * t.final_drive_front + split * t.final_drive_rear;
+    const dyn::UniformTable curve{9, info.engine.idle_rpm, info.engine.max_rpm, torque.data()};
+
+    std::array<float, kAccelSteps> accel{};
+    int count = 0;
+    int gear = 2;
+    float speed = 0;
+    do {
+        const float rpm = inv_radius * speed * t.ratios[size_t(gear)] * final_drive * kRadPerSecToRpm;
+        if (!(rpm < up_rpm[size_t(gear)])) {
+            ++gear;
+            if (gear >= t.gear_count + 2) break;
+        }
+        accel[size_t(count++)] = curve(rpm) * t.ratios[size_t(gear)] * final_drive * inv_radius / info.mass;
+        speed += kAccelSpeedStep;
+    } while (count < kAccelSteps);
+    for (int i = std::max(count - 1, 0); i < kAccelSteps; ++i) accel[size_t(i)] = 0;
+
+    const dyn::UniformTable sampled{kAccelSteps, 0.0f, kAccelSpeedMax, accel.data()};
+    std::array<float, kRideAccelPoints> ride{};
+    for (int i = 0; i < kRideAccelPoints; ++i)
+        ride[size_t(i)] = sampled(kAccelSpeedMax * float(i) / float(kRideAccelPoints - 1));
+    const dyn::UniformTable table{kRideAccelPoints, 0.0f, kAccelSpeedMax, ride.data()};
+
+    float integral = 0;
+    for (float v = 0; v < kAccelSpeedMax; v += kAccelSpeedStep) {
+        const float a = table(v);
+        const float drag = v * info.drag * v / info.mass;  // ride+0x2c0 = phys+0x260, ride+0x170 = phys+0x110
+        if (a < drag) break;
+        integral += (a - drag) * kAccelSpeedStep;
+    }
+    for (int i = 3; i >= 0; --i)
+        if (kClassThreshold[i] < integral) return 3 - i;
+    return 3;  // ponytail: ohne Treffer bleibt im Spiel der alte Wert (0xff); Klasse 3 als Rückfall
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Aufbau
 
@@ -244,6 +315,7 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         drivetrain_.down_rpm[static_cast<size_t>(g + 1)] = std::fabs(r) > kSpinEpsilon ? (r_next / r) * x : 0.0f;
     }
     drivetrain_.up_rpm[static_cast<size_t>(n + 1)] = e.redline_rpm;
+    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm);  // vor dem Faktor auf Eintrag 1
     drivetrain_.up_rpm[1] *= drivetrain_.row[23];  // 0x46d390: [+0x84] *= Zeile[+0x5c]
     // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
     uint32_t seed = 0x2d0;
