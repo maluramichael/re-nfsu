@@ -5,6 +5,7 @@
 #include "core/math.h"
 #include "gfx/device.h"
 #include "physics/vehicle.h"
+#include "scene/camera_view.h"
 #include "scene/car_model.h"
 #include "scene/city.h"
 #include "scene/world_view.h"
@@ -23,13 +24,14 @@ inline Mat4 pose_matrix(Vec3 position, float heading) {
     return m;
 }
 
-// Ansicht auf die Stadt aus Auge und Blickziel, Projektion mit vertikalem Sichtfeld fov_y.
-inline CityView city_view(const Device& device, Vec3 eye, Vec3 target, float fov_y, bool reverse) {
+// Ansicht auf die Stadt aus Auge und Blickziel, Projektion wie BuildProjection 0x40dd00 mit dem Sichtfeld fov
+// (65536 = Vollkreis, Vorgabe der Spielansicht 0x32dc).
+inline CityView city_view(const Device& device, Vec3 eye, Vec3 target, bool reverse, uint16_t fov = CameraView{}.fov) {
     CityView v;
     v.eye = eye;
     v.forward = normalize(target - eye);
     v.view = Mat4::look_at(eye, target, {0, 0, 1});
-    v.projection = Mat4::perspective(fov_y, float(device.width()) / float(device.height()), 0.5f, 3000.0f);
+    v.projection = game_projection(fov, float(device.width()), float(device.height()), 0.5f, 3000.0f);
     v.viewport_width = float(device.width());
     v.flags = player_view_flags(reverse);
     return v;
