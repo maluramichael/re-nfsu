@@ -45,6 +45,8 @@ Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an 
 | Automatik | 0x46e5b0 | hoch ab Schaltdrehzahl, wenn alle vier Räder aufliegen und Schlupf < 4; runter unter Drehzahl nach dem Hochschalten (+Versatz) und unter (i/i−1)·Schaltpunkt(g−1) − 200 |
 | Pedale | 0x461a60, 0x4615b0 | Rückwärts unter 0.5 m/s: Bremse·2 wird Gas, Gang R; zurück auf Automatik, sobald Gas überwiegt |
 | Griff | 0x4774a0, 0x4773f0 | Grundgriff 0.85; Hinterachshilfe kumulativ über Rad 2 und 3 (Datenrad 3 bekommt den Faktor doppelt); Handbremse hinten (0x6ffe28), über 0.2 plus 0.5; Rampe this+0x7c |
+| Startimpuls | 0x479640, 0x454f30 (Tabelle 0x705e44) | unter 15 mph startet der größte Längsschlupf m = min(s, Last/3·s) über 0.5 m/s Takte: Faktor = Tabelle(m) / Spalte [19 + Klasse] der Antriebsartzeile, Zahl = ftol((1.5 − Tabelle)·6 + (Rad & 1)), Takt 0.5 s, zählt nur bei 2.5 m/s Schlupf herunter, Schluss nach 1 s ohne Durchdrehen oder ab 0.3 rad Schräglauf. Gerade Zahl: Räder 1 und 2, ungerade: 0 und 3 (Datenreihenfolge, also je eine Seite; Caliko06 nennt die Räder FL, FR, RL, RR ohne Beleg, dann wären es Diagonalen) |
+| Leistungsklasse | 0x57f2b0, 0x581b30 | Beschleunigungstabelle in 3-mph-Schritten (ein Gangwechsel je Schritt, letzter Wert genullt), auf 64 Punkte über 0..98.3 m/s umgetastet, Integral über (a − k·v²/m) bis der Widerstand gewinnt, Schwellen 0x6b5bd8 {0, 280, 390, 500} → Klasse 3..0, Verkehrsautos 3. Serie: RX7 und SKYLINE 2, sonst 3 |
 | Lenkung | 0x460970, 0x460a80, 0x460de0 | Grenzwinkel aus Tabellen 0x705f48/0x705f84/0x705f70, Pedale; Gegenlenken nach Schwimmwinkel (Tabelle 0x705f34, Schalter 7°/5°, 30/40 mph); Ziel = Grenze·Eingabe·phys+0x270, nur nach oben bei 45° gekappt; Lenkgeschwindigkeit 110·Tabellen 0x705f98/0x705f84/0x705fac; unter 1° null; als short gespeichert |
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
@@ -80,7 +82,8 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 ## Offen
 
 - Drift- und Dragmodus: Gierdämpfung 0x479350/0x479510, 0x479290, Startassistent 0x47a090, Drag-Getriebe (+0x60 = 3, 0x46e940).
-- Startimpuls und Schaltgriff 0x479640 (vermutlich ein Teil der Lücke SKYLINE 0-60: 4.38 s gegen 3.56 s ohne Schaltverlust plus 0.25 bis 0.4 s je Schaltung laut accel.md).
+- Startimpuls 0x479640: Teil 1 (Griff mal 1 + DriveTrain+0x68 / Spalte) ist nachgebaut, aber wer DriveTrain+0x68 schreibt, ist offen (bleibt 0). Rücksetz-Schonzeit 0x4280a0 und Rennzustand 0x736194 == 4 sind nicht abgefragt (gilt immer). Die Lücke SKYLINE 0-60 (4.38 s gegen 3.56 s plus Schaltverlust) erklärt er nicht: Allrad schlupft beim Anfahren nicht genug, der Impuls startet nicht.
+- Leistungsklasse: Upgrades und die Tuningzeilen für Drift/Drag in 0x57f2b0 fehlen; Werte des Spiels zum Abgleich liegen im Speicherabbild nicht vor.
 - Nitro 0x479e20, 0x465430, Engine+0x84/+0x88.
 - Lenkhilfskraft 0x42a860 und 0x479c30 (Frontantrieb, langsam): Aufrufbedingungen hängen an Objekten car+0x30/+0x34.
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).

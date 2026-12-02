@@ -208,7 +208,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Fahren und KI**
 - Wandreaktion des Originals unbekannt (nur 0x440e00 ruft 0x440d30, vermutlich über Funktionszeiger aus der Fahrphysik). Keine Kollision zwischen Autos, deshalb auch keine Crashkamera und keine Stoßfunken.
-- Drift- und Dragmodus (0x479350, 0x479510, 0x479290, 0x47a090), Startimpuls 0x479640 (SKYLINE 0-60 mph 4,38 s statt etwa 3,9 s), Nitro 0x479e20, Upgrades 0x57f2b0, Gummiband 0x479160, Lenkhilfskraft 0x42a860, Motorwackeln 0x46ccc0 fehlen.
+- Drift- und Dragmodus (0x479350, 0x479510, 0x479290, 0x47a090), Nitro 0x479e20, Upgrades 0x57f2b0, Gummiband 0x479160, Lenkhilfskraft 0x42a860, Motorwackeln 0x46ccc0 fehlen. Startimpuls 0x479640 und Leistungsklasse (RideInfo+0x424) sind nachgebaut (`module-dynamics.md`); die Lücke SKYLINE 0-60 mph (4,38 s) bleibt, der Impuls greift beim Allrad nicht.
 - Startzustand in `Vehicle::reset` (Leerlauf, Kupplung offen) ist vermutet; Rennen 1102 hängt daran. Die KI ist eine eigene Routen-KI, noch auf das alte Fahrmodell abgestimmt (fährt auf 1001 durch den Park).
 - Im Stillstand ein Zittern von etwa 0,03 m/s, Belag immer Asphalt.
 
