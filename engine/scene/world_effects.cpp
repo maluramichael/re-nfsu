@@ -156,12 +156,6 @@ int texture_anim_frame(int fps, int count, float seconds) {
     return ftol(float(fps) * seconds) % count;  // 0x545f27..0x545f35
 }
 
-const fx::FlareLayer* flare_descriptor(int type, int layer) {
-    if (type < 0 || size_t(type) >= fx::kFlareTypes.size()) return nullptr;
-    const int index = layer == 0 ? fx::kFlareTypes[size_t(type)].first : fx::kFlareTypes[size_t(type)].second;
-    return index < 0 ? nullptr : &fx::kFlareLayers[size_t(index)];
-}
-
 bool lamp_mirror_height(float lamp_z, float ground_z, float& mirror_z) {
     if (std::fabs(ground_z - lamp_z) < 0.05f) return false;  // 0x544897..0x5448ab
     mirror_z = ground_z - (lamp_z - ground_z);                // 0x5448b4..0x5448bc
@@ -185,61 +179,34 @@ int lamp_flare_quads(const LampFlareInput& lamp, const FlareView& view, int mode
                      pos.z * view.view_projection.m[2][3] + view.view_projection.m[3][3];
     if (cw <= 0 || cx < -cw || cx > cw || cy < -cw || cy > cw || cz < 0 || cz > cw) return 0;
 
-    // Abstand (0x544a80..0x544b61: v = Auge - Lampe, dot(v, v)) und Ausblendung (0x544b66..0x544bdd).
-    const Vec3 v = view.eye - pos;
-    const float d2 = dot(v, v);
-    const float fade_start = 32000.0f, fade_end = 40000.0f;  // Modus 0 0x6b6350/54, Modus 2 0x6b6358/5c
-    if (d2 > fade_end) return 0;
-    const float fade = d2 > fade_start ? 1.0f - (d2 - fade_start) / (fade_end - fade_start) : 1.0f;
-
-    // Ausrichtung (0x544be5..0x544cbb): Richtung (Lampen: Einheitsmatrix 0x78bcc0) gegen normalize(v).
-    const Vec3 to_eye = normalize(v);
-    float facing = dot(to_eye, normalize(lamp.direction));
-    if (lamp.flags & 1)
-        facing = std::fabs(facing);
-    else if (facing < 0)
-        facing = 0;
-
-    // Tiefe durch Brennweite (0x544cbb..: z des Punkts im Ansichtsraum / [view+0xc]).
-    const float depth = dot(pos - view.eye, view.forward);
-    const float k_raw = view.focal > 0 ? depth / view.focal : 0.0f;
-
+    // Ab hier wie die Autolichter: fx::build_flare (Abstand, Ausrichtung, Lagen 0x5443f0, Tabelle 0x6f4150).
+    fx::FlareLight light;
+    light.position = pos;
+    light.direction = normalize(lamp.direction);
+    light.type = lamp.type;
+    light.two_sided = (lamp.flags & 1) != 0;
+    light.intensity = intensity;
+    fx::FlareView fv;
+    fv.eye = view.eye;
+    fv.right = view.right;
+    fv.up = view.up;
+    fv.forward = view.forward;
+    fv.focal_pixels = view.focal > 0 ? view.focal : 1e30f;  // ohne Brennweite k = 0 wie bisher
+    fv.mode = mode;
+    std::vector<fx::FlareQuad> quads;
+    fx::build_flare(light, fv, quads);
     int n = 0;
-    for (int layer = 0; layer < 2; ++layer) {
-        const fx::FlareLayer* d = flare_descriptor(lamp.type, layer);
-        if (!d) continue;
-        // 0x544413..0x54442e: x = min(1, pow(a, exp) * Stärke)
-        float x = std::pow(facing, d->exponent) * intensity;
-        if (x > 1.0f) x = 1.0f;
-        const float size = (d->alpha1 - d->alpha0) * x + d->alpha0;  // 0x544436..0x54443d
-        if (!(size > 0.0f)) continue;                              // 0x54443f..0x54444a
-        const Vec3 center = pos + to_eye * d->pull;                // 0x544450..0x544472
-        const float k = std::min(std::max(k_raw, d->k_min), d->k_max);  // 0x544476..0x544494
-        float half = size * k;
-        if (mode != 2) half *= 1.5f;  // 0x5444a9: [0x6b633c]
-        float c[4];
-        for (int i = 0; i < 4; ++i) c[i] = (d->color1[i] - d->color0[i]) * x + d->color0[i];
-        c[3] *= fade;  // 0x5444f8
-        for (float& ch : c)
-            if (ch > 255.0f) ch = 255.0f;  // 0x6f41a4
-        Vec3 r = view.right * half, u = view.up * half;
-        if (mode == 2) {  // 0x5445a9..0x5445b3: z-Anteile mal 10 (0x6f3df4)
-            r.z *= 10.0f;
-            u.z *= 10.0f;
-        }
+    for (const fx::FlareQuad& fq : quads) {
+        if (n == 2) break;
         FlareQuad& q = out[n++];
-        q.corner[0] = center - r + u;
-        q.corner[1] = center + r + u;
-        q.corner[2] = center + r - u;
-        q.corner[3] = center - r - u;
-        const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-        for (int i = 0; i < 4; ++i) {
-            q.uv[i][0] = uv[i][0];
-            q.uv[i][1] = uv[i][1];
+        for (size_t i = 0; i < 4; ++i) {
+            const fx::ParticleVertex& c = fq.corners[i];
+            q.corner[i] = {c.x, c.y, c.z};
+            q.uv[i][0] = c.u;
+            q.uv[i][1] = c.v;
         }
-        const auto byte = [](float f) { return uint32_t(uint8_t(ftol(f))); };
-        q.argb = byte(c[3]) << 24 | byte(c[0]) << 16 | byte(c[1]) << 8 | byte(c[2]);
-        q.texture_hash = fx::kFlareTextureHashes[size_t(d->texture)];
+        q.argb = fq.corners[0].color;
+        q.texture_hash = fx::kFlareTextureHashes[size_t(fq.texture)];
     }
     return n;
 }

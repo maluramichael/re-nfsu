@@ -23,7 +23,6 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 1. **Abnahme auf dem XP-Testrechner** zurückgestellt: Der Rechner ist laut der Autor (02.12.2026) einige Wochen außer Betrieb, so lange ohne ihn weiterarbeiten. Danach: `pwsh -File tools/run-xp.ps1 -Seconds 45 "-ExtraArgs:-mode race -track 1001 -autodrive"`, dazu ein Vergleichsbild der Minimap im Original.
 2. **Spiel:** Wandreaktion: Stoß nach 0x46bae0 ist drin, Auto gegen Auto ebenso (Kontakt eigen), Kontaktsuche über GJK, Unfallzustand und Crashkamera angeschlossen (Stoß ab 30 bzw. 35); Drift-/Dragmodus, Nitro der KI (Spieler-Nitro und Tuning-Stufen sind drin, `-tune`), Lücke SKYLINE 0-60, Autopilot fährt langsam und teils falsch herum, Garage-Hintergrund in `-mode car`, Bildzeit nur auf dem XP-Testrechner messen (Entwicklungsrechner hängt an 32-Hz-VSync der Fernsitzung, CPU 2 ms je Bild).
 3. Eigene Rücksetzregeln in `RaceSimulation` (Stillstand, kein Fortschritt 15 s, freier Fall): Ursache des Durchfallens ist die rein waagrechte Kontaktsuche an Wänden; Autos können sich in Ecken festfahren und langsam einsinken (1102 bei 1490, 667).
-4. Doppelte Flare-Logik: `scene/world_effects` (`lamp_flare_quads`) und `fx/lamp_flares` (`build_flare`) rechnen dasselbe, eine Fassung reicht.
 
 ## Entscheidungen von der Autor (30.11.2026)
 
