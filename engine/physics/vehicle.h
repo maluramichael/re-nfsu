@@ -101,6 +101,7 @@ public:
     float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
     int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
+    int launch_pulses() const { return pulse_.count; }  // CarState+0x3c8, Takte des Startimpulses (0x479640)
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
     const CarInfo& info() const { return info_; }
@@ -219,6 +220,7 @@ private:
     void auto_gearbox(int request);
     void random_offsets();
     void steering(const VehicleControls& c, float dt);
+    void launch_pulse(float dt);
     void refresh_state();
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;
@@ -247,6 +249,12 @@ private:
     int wheels_on_ground_ = 0;
     float forward_speed_ = 0;
     int perf_class_ = 3;      // RideInfo+0x424
+    struct LaunchPulse {      // CarState+0x3c8..+0x3d4 (0x479640)
+        int count = 0;        // +0x3c8: verbleibende Takte
+        float timer = 0;      // +0x3cc: Restzeit des Takts
+        float factor = 1;     // +0x3d0: Griff der gepulsten Seite
+        float calm = 0;       // +0x3d4: Zeit ohne durchdrehendes Rad
+    } pulse_;
     uint32_t rng_ = 0x2d0;    // Zufallszustand wie DAT_007361f8+0x2d0, je Auto fest
 };
 

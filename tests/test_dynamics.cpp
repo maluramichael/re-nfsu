@@ -172,6 +172,27 @@ NFSU_TEST(dynamics_performance_class) {
     check(true, "Tuner: " + list);
 }
 
+NFSU_TEST(dynamics_launch_pulse) {
+    // 0x479640: Heckantrieb mit Radschlupf über 0.5 m/s unter 15 mph startet Takte, nach 1 s ohne 2.5 m/s Schlupf
+    // ist Schluss. Allrad (SKYLINE) schlupft beim Anfahren nicht genug.
+    FlatGround ground;
+    VehicleControls c;
+    c.throttle = 1;
+    int rx7_max = 0, rx7_after = -1, skyline_max = 0;
+    Vehicle rx7(find_car_info(cars(game_dir), "RX7"), ground);
+    Vehicle skyline(find_car_info(cars(game_dir), "SKYLINE"), ground);
+    for (int i = 0; i < 180; ++i) {
+        rx7.step(c, kDt);
+        skyline.step(c, kDt);
+        rx7_max = std::max(rx7_max, rx7.launch_pulses());
+        skyline_max = std::max(skyline_max, skyline.launch_pulses());
+    }
+    rx7_after = rx7.launch_pulses();
+    check(rx7_max >= 3 && rx7_max <= 6 && rx7_after == 0,
+          fmt("RX7: %d Takte beim Anfahren, nach 3 s %d", rx7_max, rx7_after));
+    check(skyline_max == 0, fmt("SKYLINE: kein Startimpuls (%d)", skyline_max));
+}
+
 NFSU_TEST(dynamics_reverse_and_wheels) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");

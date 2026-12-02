@@ -378,6 +378,7 @@ void Vehicle::reset(Vec3 position, float heading) {
     drivetrain_.last_slip_rpm = 0;
     drivetrain_.launch = 0;
     drivetrain_.idle_brake = drivetrain_.row[24];
+    pulse_ = LaunchPulse{};
     handbrake_ramp_ = 1;
     steer_deg_ = 0;
     steer_input_prev_ = 0;
@@ -510,6 +511,80 @@ void Vehicle::frame_setup(float dt) {
             grip = ((assist - 1.0f) * handbrake_ramp_ + 1.0f) * grip;
         }
         w.grip_scale = grip;
+    }
+    launch_pulse(dt);
+}
+
+// Wheel::LaunchPulseAndShiftGrip 0x479640, je Bild am Ende der Radschleife von 0x4774a0. Spalte = Zeile der
+// Antriebsart [19 + Leistungsklasse] (0x6f100c).
+// 1. DriveTrain+0x68 > 0: alle Räder Griff mal 1 + min(Wert / Spalte, 1). Wer +0x68 schreibt, ist offen
+//    (Caliko06 physics.md "U"); hier bleibt es 0.
+// 2. Startimpuls (CarState+0x3c8..+0x3d4) für Rennautos (Car+0x24 1..3) mit v vorwärts > 0 und ohne
+//    Rücksetz-Schonzeit 0x4280a0 (hier nicht nachgebaut, das Zurücksetzen startet stehend):
+//    Ruhe: im Rennen (Zustand 4, hier immer) unter 15 mph je Rad m = min(Schlupf, Last / 3 * Schlupf), das größte
+//    m (erstes bei Gleichstand) über 0.5 startet: Faktor = Tabelle 0x705e44(m) / Spalte, Zahl der Takte
+//    = ftol((1.5 - Tabelle) * 6 + (Rad & 1)), Takt 0.5 s.
+//    Aktiv: Schräglauf über 0.3 rad beendet ihn. Dreht ein Rad mit 2.5 m/s Schlupf durch, läuft der Takt ab und
+//    zählt herunter; sonst beendet 1 s ohne Durchdrehen ihn.
+//    Solange Takte übrig sind: ungerade Zahl -> Räder 0 und 3, gerade -> Räder 1 und 2 (Datenreihenfolge, also
+//    linke bzw. rechte Seite) Griff mal Faktor.
+void Vehicle::launch_pulse(float dt) {
+    const float column = drivetrain_.row[19 + perf_class_];
+    if (drivetrain_.launch > 0) {
+        const float boost = std::min(drivetrain_.launch * (1.0f / column), 1.0f) + 1.0f;
+        for (Wheel& w : w_) w.grip_scale *= boost;
+    }
+    if (!(forward_speed_ > 0)) return;
+
+    LaunchPulse& p = pulse_;
+    if (p.count == 0) {
+        if (forward_speed_ * kMph < kPulseMaxMph) {
+            int pick = 0;
+            float best = 0;
+            for (int i = 0; i < 4; ++i) {
+                const Wheel& w = w_[size_t(i)];
+                const float m = std::min(w.slip, w.load * kPulseLoadShare * w.slip);
+                if (m > best) {
+                    best = m;
+                    pick = i;
+                }
+            }
+            if (best > kPulseMinSlip) {
+                const float grip = kPulseGrip(best);
+                p.factor = (1.0f / column) * grip;
+                p.count = static_cast<int>((kPulseCountBase - grip) * float(kPulseCountScale) + float(pick & 1));
+                p.timer = kPulsePeriod;
+                p.calm = 0;
+            }
+        }
+    } else {
+        const float yaw = forward_speed_ >= kAssistMinSpeed ? slip_angle() : 0.0f;
+        if (std::fabs(yaw) <= kPulseMaxYaw) {
+            bool spinning = false;
+            for (const Wheel& w : w_) spinning = spinning || w.slip >= kPulseSpinSlip;
+            if (spinning) {
+                p.calm = 0;
+                p.timer -= dt;
+                if (p.timer < 0) {
+                    --p.count;
+                    p.timer = kPulsePeriod;
+                }
+            } else {
+                p.calm += dt;
+                if (p.calm > kPulseCalmTime) p.count = 0;
+            }
+        } else {
+            p.count = 0;
+        }
+    }
+    if (p.count != 0) {
+        const bool odd = p.count % 2 == 1;  // wie im Spiel: negative Zahlen treffen keine der beiden Seiten
+        const bool even = p.count % 2 == 0;
+        for (int i = 0; i < 4; ++i) {
+            Wheel& w = w_[size_t(i)];
+            w.grip_scale *= kPulseBaseScale;
+            if ((i == 0 || i == 3) ? odd : even) w.grip_scale *= p.factor;
+        }
     }
 }
 
