@@ -37,6 +37,14 @@ constexpr float kMaxSpin = 250.0f;               // 0x6b5b88
 
 // PhysicsMover 0x4774a0, 0x477100, 0x4773f0
 constexpr float kBaseGrip = 0.85f;               // 0x6ffdd8
+constexpr float kDragNitroKick = 0.5f;           // 0x70002c: Sekunden nach dem Zünden (Engine+0x88)
+constexpr float kDragNitroGrip = 0.6f;           // 0x6b7120
+constexpr float kDragNitroTorque = 1.5f;         // 0x6b7238
+constexpr float kDragPitchGain = 1.5f;           // 0x6ffe58
+constexpr float kDragPitchMax = 4.0f;            // 0x6ffe5c, mit Nitro 0x6ffe64 = 7
+constexpr float kDragPitchMaxNitro = 7.0f;
+constexpr float kDragPitchMin = -3.0f;           // 0x6ffe60 / 0x6ffe68
+constexpr float kDragPitchSlipDeg = 5.0f;        // 0x6b712c
 constexpr float kAssistCap = 0.35f;              // 0x6ffdd4
 constexpr float kAssistSpeed = 30.0f;            // 0x4773f0
 constexpr float kAssistHandbrake = 0.5f;         // 0x6ffddc
@@ -389,6 +397,8 @@ void Vehicle::reset(Vec3 position, float heading) {
             : static_cast<int32_t>(info_.nitrous_seconds / float(info_.nitrous_shots) * 4000.0f + 0.5f);
     }
     nitro_.start = 0;
+    vel_prev_ = {};
+    forward_accel_ = 0;
     handbrake_ramp_ = 1;
     steer_deg_ = 0;
     steer_input_prev_ = 0;
@@ -469,6 +479,19 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     const float h = dt / static_cast<float>(n);
     for (int i = 0; i < n; ++i) integrate(h);
     refresh_state();
+    // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
+    forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);
+    vel_prev_ = body_.vel;
+}
+
+void Vehicle::set_mode(DriveMode mode, int difficulty) {
+    mode_ = mode;
+    difficulty_ = std::clamp(difficulty, 0, 2);
+}
+
+// 0x4774a0 und 0x46cff0 im Drag: Engine+0x84 (Nitro an) und Uhr < Engine+0x88 (Zündzeit) + 0.5 s.
+bool Vehicle::drag_nitro_kick() const {
+    return mode_ == DriveMode::Drag && nitro_.start != 0 && float(ticks() - nitro_.start) * kNitroTick < kDragNitroKick;
 }
 
 // 0x4774a0 vor den Teilschritten: Masse und Vorspannung (0x477100), Körperschalter, Griffwerte je Rad.
@@ -490,8 +513,8 @@ void Vehicle::frame_setup(float dt) {
     body_.use_ground_inertia = wheels_on_ground_ != 0;
     body_.yaw_cap = info_.yaw_limit;  // body+0x1e0 = phys+0x288 (CarState+0x3c0 == 0)
 
-    // Grundgriff 0.85 außerhalb von Drift- und Dragrennen (0x6ffdd8).
-    float grip = kBaseGrip;
+    // Grundgriff this+0x78 (1.0) mal 0.85 (0x6ffdd8), außer im Drift (im Drag gilt er, 0x4774a0).
+    float grip = mode_ == DriveMode::Drift ? 1.0f : kBaseGrip;
     const float mph = forward_speed_ * kMph;
     if (handbrake_ < kPedalCleanup) handbrake_ramp_ = std::min(kRampUp * dt + handbrake_ramp_, 1.0f);
     else handbrake_ramp_ = std::max(handbrake_ramp_ - kRampDown * dt, kRampMin);
@@ -512,8 +535,9 @@ void Vehicle::frame_setup(float dt) {
         float hb = kHandbrakeRear[i] * handbrake_;
         if (hb > kHandbrakeBoostAbove) hb += kHandbrakeBoost;
         w.handbrake = hb;
-        // Wheel::RearGripAssist 0x4773f0 auf die Hinterräder, über die Schleife aufsummiert (Rad 3 doppelt).
-        if (i >= 2) {
+        // Wheel::RearGripAssist 0x4773f0 auf die Hinterräder, über die Schleife aufsummiert (Rad 3 doppelt);
+        // nicht im Drift.
+        if (i >= 2 && mode_ != DriveMode::Drift) {
             float assist = 1.0f + std::fabs(body_.axis[0].z);
             if (!(w.handbrake > kAssistHandbrake && std::fabs(slip) < kAssistHandbrakeSlip)) {
                 const float k = info_.rear_assist_base + info_.rear_assist_gain;
@@ -522,6 +546,7 @@ void Vehicle::frame_setup(float dt) {
             grip = ((assist - 1.0f) * handbrake_ramp_ + 1.0f) * grip;
         }
         w.grip_scale = grip;
+        if (drag_nitro_kick()) w.grip_scale *= kDragNitroGrip;
     }
     launch_pulse(dt);
 }
@@ -847,7 +872,10 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
     float drive = curve(rpm) * kTorqueBoost * power_scale_ * thr;  // Engine+0xa0 = car+0x404
-    if (nitro_.start != 0) drive += curve(rpm) * info_.nitrous_strength;  // Engine+0x84: Kurve mal phys+0x2ac
+    if (nitro_.start != 0) {
+        drive += curve(rpm) * info_.nitrous_strength;  // Engine+0x84: Kurve mal phys+0x2ac
+        if (drag_nitro_kick()) drive *= kDragNitroTorque;
+    }
     float drag = -((1.0f - thr) * brake(rpm));
     if (engine_.limiter_until > 0 && drivetrain_.gear != 1) drag *= kLimiterBrake;
     float t = drag + drive;
@@ -1000,7 +1028,7 @@ void Vehicle::bottom_out() {
     }
 }
 
-// PhysicsMover::PostStep 0x4783c0 (ohne Drift-Gierdämpfung 0x479350, ohne 0x479c30 und 0x42a860).
+// PhysicsMover::PostStep 0x4783c0 (ohne 0x479c30, 0x42a860 und die dritte Art 0x479510).
 void Vehicle::post_step() {
     // Wheel::SetContactAndLoad 0x586f10: Aufstandspunkt und Last aus der Federkraft.
     for (Wheel& w : w_) {
@@ -1023,6 +1051,35 @@ void Vehicle::post_step() {
         const float k = -dyn::kAirSpin(length(body_.omega)) * body_.mass;
         body_.torque = body_.torque + body_.omega * k;
     }
+    if (mode_ == DriveMode::Drag) drag_pitch();
+    if (mode_ == DriveMode::Drift) drift_yaw_damping();
+}
+
+// 0x479290 im Drag, wenn Car+0x3cc >= 4 (Rennen läuft, hier immer), Car+0x38 == 0 und |Schräglauf| < 5 Grad:
+// Moment -k um die Linksachse (car+0xa0) mit k = Vorwärtsbeschleunigung * 1.5, begrenzt auf -3..4 (mit Nitro 7).
+// Hebt beim Beschleunigen die Front. Schräglauf und Achse aus CarState/Car, also Stand am Bildanfang.
+void Vehicle::drag_pitch() {
+    if (!(std::fabs(frame_slip_ * kRadToDeg) < kDragPitchSlipDeg)) return;
+    float k = forward_accel_ * kDragPitchGain;
+    const float hi = nitro_.start != 0 ? kDragPitchMaxNitro : kDragPitchMax;
+    if (k > hi) k = hi;
+    else if (k < kDragPitchMin) k = kDragPitchMin;
+    body_.torque = body_.torque - frame_axis_[1] * k;
+}
+
+// DriftMode::YawDamping 0x479350 (Drift, Spieler und KI). Dämpft nur Gieren, das den Schräglauf vergrößert
+// (Schräglauf * Gierrate > 0): Moment um die Hochachse car+0xb0 = Zeile[Schwierigkeit] * g(|Schräglauf|) *
+// Gierrate, Zeile nach Antriebsart (-14/-11/-7 Front, -9/-7.5/-5 Allrad, -10/-9/-8 Heck). Dazu Gleitfaktor der
+// Hinterräder aus Zeile[3] * |Gierrate| + (1 - Zeile[3]) * |Schräglauf|.
+void Vehicle::drift_yaw_damping() {
+    const float* row = drivetrain_.row;
+    const float slip = frame_slip_, yaw = frame_yaw_;
+    if (slip * yaw > 0) {
+        const float k = row[difficulty_] * dyn::kDriftYaw(std::fabs(slip)) * yaw;
+        body_.torque = body_.torque + frame_axis_[2] * k;
+    }
+    const float s = dyn::kDriftSlide(std::fabs(yaw) * row[3] + (1.0f - row[3]) * std::fabs(slip));
+    w_[2].slide_scale = w_[3].slide_scale = s;
 }
 
 // DriveTrain::ApplyClutchTorque 0x46e020: Moment über Getriebe und Achsdifferenziale auf die Räder.
@@ -1187,7 +1244,7 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = kSurfaceSliding * w.tire->sliding_friction * w.grip_scale * power_scale_;  // wheel+0x17c
+        float mu = kSurfaceSliding * w.tire->sliding_friction * w.slide_scale * w.grip_scale * power_scale_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1219,7 +1276,7 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = kSurfaceStatic * w.tire->static_friction * w.grip_scale * power_scale_ * w.load;
+    const float limit = kSurfaceStatic * w.tire->static_friction * w.slide_scale * w.grip_scale * power_scale_ * w.load;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
     } else {
@@ -1292,8 +1349,8 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
         countersteer_ = false;
     }
     if (input * slip * kRadToDeg < 0 && (countersteer_ || slip_deg > limit)) {
-        // Gegenlenken: Grenze folgt dem Schwimmwinkel (Tabelle 0x705f34, außerhalb des Driftmodus).
-        const float f = dyn::kCounterSteer(std::fabs(input));
+        // Gegenlenken: Grenze folgt dem Schwimmwinkel (Drift 0x705f34, sonst 0x705f20).
+        const float f = (mode_ == DriveMode::Drift ? dyn::kCounterSteer : dyn::kCounterSteerStreet)(std::fabs(input));
         limit = std::min(f * slip_deg, f * kSteerMaxDeg);
     }
     if (limit >= kSteerMaxDeg) limit = kSteerMaxDeg;
@@ -1322,6 +1379,9 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
 // PhysicsMover::RefreshCarState 0x4789d0 und die Darstellungswerte.
 void Vehicle::refresh_state() {
     forward_speed_ = dot(body_.vel, body_.axis[0]);
+    frame_slip_ = slip_angle();
+    frame_yaw_ = body_.omega.z;  // CarState+0x98
+    for (int k = 0; k < 3; ++k) frame_axis_[k] = body_.axis[k];
     int on = 0;
     for (size_t i = 0; i < 4; ++i) {
         const Wheel& w = w_[i];

@@ -37,6 +37,8 @@ struct RaceSetup {
     // (Gegner mit Wertung -1, Caliko06 rivals.md).
     int tune = 0;
     bool catch_up = true;
+    DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
+    int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14
 };
 
 struct SimRacer {

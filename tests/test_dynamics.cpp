@@ -295,3 +295,60 @@ NFSU_TEST(dynamics_deterministic) {
     check(out[0][0] == out[1][0] && out[0][1] == out[1][1] && out[0][2] == out[1][2] && out[0][3] == out[1][3],
           fmt("zwei Läufe bitgleich (x %.4f, y %.4f, Wanken %.5f)", out[0][0], out[0][1], out[0][2]));
 }
+
+NFSU_TEST(dynamics_drift_drag) {
+    // Drift: RebuildPhysicsInfo 0x57f2b0 rastet die Antriebsaufteilung auf die Zeilenmitte (Heck 0.825) und zieht
+    // Masse und Reifen der Stufe 3 anteilig zur Serie zurück; im Fahren gilt Grundgriff 1.0 statt 0.85 und die
+    // Gierdämpfung 0x479350. Drag: Front hebt sich beim Beschleunigen (0x479290).
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    const CarInfo d0 = upgraded(rx7, UpgradeSpec{}, DriveMode::Drift);
+    const CarInfo s3 = upgraded(rx7, UpgradeSpec::all(3));
+    const CarInfo d3 = upgraded(rx7, UpgradeSpec::all(3), DriveMode::Drift);
+    check(rx7.transmission.rear_drive_split == 1.0f && d0.transmission.rear_drive_split == 0.825f && d0.mass == rx7.mass,
+          fmt("Drift Serie: Aufteilung %.3f, Masse %.3f", d0.transmission.rear_drive_split, d0.mass));
+    check(s3.mass < d3.mass && d3.mass < rx7.mass && std::fabs(d3.rear_tire.static_friction - rx7.rear_tire.static_friction) <
+                                                          std::fabs(s3.rear_tire.static_friction - rx7.rear_tire.static_friction),
+          fmt("Drift L3: Masse %.3f zwischen %.3f und %.3f, Reifen hinten %.3f (L3 %.3f, Serie %.3f)", d3.mass, s3.mass,
+              rx7.mass, d3.rear_tire.static_friction, s3.rear_tire.static_friction, rx7.rear_tire.static_friction));
+
+    FlatGround ground;
+    float max_slip[2] = {}, front_grip[2] = {}, yaw_end[2] = {};
+    for (int m = 0; m < 2; ++m) {
+        Vehicle v(m ? d0 : rx7, ground);
+        v.set_mode(m ? DriveMode::Drift : DriveMode::Street, 1);
+        v.reset({0, 0, 0}, 0);
+        VehicleControls c;
+        c.throttle = 1;
+        for (int i = 0; i < 300; ++i) v.step(c, kDt);
+        front_grip[m] = v.wheel(0).grip_scale;
+        c.steer = 1;
+        c.handbrake = 1;
+        for (int i = 0; i < 30; ++i) v.step(c, kDt);
+        c.handbrake = 0;
+        c.steer = -0.3f;
+        for (int i = 0; i < 120; ++i) {
+            v.step(c, kDt);
+            max_slip[m] = std::max(max_slip[m], std::fabs(v.slip_angle()));
+        }
+        yaw_end[m] = v.yaw_rate();
+    }
+    check(front_grip[0] == 0.85f && front_grip[1] == 1.0f,
+          fmt("Grundgriff Straße %.2f, Drift %.2f", front_grip[0], front_grip[1]));
+    check(std::isfinite(yaw_end[0]) && std::isfinite(yaw_end[1]),
+          fmt("Drift eingeleitet: Schräglauf max Straße %.1f, Drift %.1f Grad", max_slip[0] * 57.3f, max_slip[1] * 57.3f));
+
+    const CarInfo& golf = find_car_info(cars(game_dir), "GOLF");
+    float pitch[2] = {};
+    for (int m = 0; m < 2; ++m) {
+        Vehicle v(golf, ground);
+        v.set_mode(m ? DriveMode::Drag : DriveMode::Street, 1);
+        v.reset({0, 0, 0}, 0);
+        VehicleControls c;
+        c.throttle = 1;
+        for (int i = 0; i < 60; ++i) {
+            v.step(c, kDt);
+            pitch[m] = std::max(pitch[m], v.forward().z);
+        }
+    }
+    check(pitch[1] > pitch[0], fmt("Drag: Front hebt sich stärker (%.4f gegen %.4f)", pitch[1], pitch[0]));
+}

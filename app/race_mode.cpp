@@ -62,7 +62,8 @@ Vec3 view_forward(const Mat4& v) { return normalize(Vec3{v.m[0][2], v.m[1][2], v
 
 }  // namespace
 
-RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu)
+RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu,
+                         const std::string& event)
     : ctx_(ctx), track_id_(std::atoi(track.c_str())), reverse_(reverse), from_menu_(from_menu),
       textures_(ctx.device.get()) {
     const Options& opt = ctx.options;
@@ -77,6 +78,11 @@ RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, b
     setup.opponent_cars = pick_opponents(catalog, opt.car, opt.opponents);
     setup.autodrive = opt.autodrive;
     setup.tune = opt.tune;
+    setup.difficulty = opt.difficulty;
+    // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
+    if (event == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
+    if (event == "drift") setup.mode = DriveMode::Drift;
+    log_line("Rennen: Art %s, Schwierigkeit %d", event.c_str(), setup.difficulty);
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
 
     city_ = std::make_unique<City>(d3d, textures_, opt.data_dir, track_id_);

@@ -11,6 +11,17 @@
 namespace nfsu::app {
 namespace {
 
+// Quick-Race-Modus als Rennart wie -event (freie Fahrt und Mehrspieler fahren wie ein Rundkurs).
+const char* event_name(frontend::RaceMode m) {
+    switch (m) {
+        case frontend::RaceMode::Sprint: return "sprint";
+        case frontend::RaceMode::LapKnockout: return "knockout";
+        case frontend::RaceMode::Drag: return "drag";
+        case frontend::RaceMode::Drift: return "drift";
+        default: return "circuit";
+    }
+}
+
 bool parse_key(const std::string& name, frontend::MenuKey& out) {
     using frontend::MenuKey;
     if (name == "up") out = MenuKey::Up;
@@ -58,6 +69,7 @@ void MenuMode::update(float dt) {
         next.track = std::to_string(r->track_id);
         next.reverse = r->reverse;
         next.from_menu = true;
+        next.event = event_name(r->mode);
         request(next);
     }
 }

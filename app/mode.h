@@ -34,6 +34,7 @@ struct ModeRequest {
     std::string track;
     bool reverse = false;
     bool from_menu = false;  // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück
+    std::string event;       // Rennart wie -event; leer = aus den Optionen
 };
 
 class Mode {

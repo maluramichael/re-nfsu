@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "assets/chunk.h"
+#include "physics/dynamics_tables.h"
 
 namespace nfsu {
 namespace {
@@ -126,7 +127,7 @@ CarInfo parse_record(const ByteView& r) {
 
 }  // namespace
 
-CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec) {
+CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec, DriveMode mode) {
     if (stock.record.size() != kRecordSize) throw std::runtime_error("CarInfo ohne Datensatz: " + stock.name);
     std::vector<uint8_t> rec = stock.record;
     // Tabellen ab Datensatz+0x110 (Serie, unverändert) und Ausgabeblock (Kopie von 0xac dwords, 0x575960).
@@ -222,6 +223,25 @@ CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec) {
     of(0x120) = (c * c + b * b) * m * (1.0f / 12.0f);
     of(0x134) = (c * c + a * a) * m * (1.0f / 12.0f);
     of(0x148) = (b * b + a * a) * m * (1.0f / 12.0f);
+
+    // 0x57f2b0 nach dem Bau. Die Schleife über die Reifen läuft einmal (Zähler 0, Schritt 2): vorn mit 1 - Zeile[4],
+    // hinten mit Zeile[4]. Die Trägheit bleibt die der ungemischten Masse.
+    auto blend = [&](size_t off, float k) { of(off) = (of(off) - tf(off)) * k + tf(off); };
+    float aero_scale = 1.0f;
+    if (mode == DriveMode::Drift) {
+        const float split = of(0x1c0);
+        const float* row = dyn::kDriveRows[split < 0.2f ? 0 : (split <= 0.8f ? 1 : 2)];
+        blend(0x110, row[9 + lv(0)]);
+        blend(0x160, row[13 + lv(0)]);
+        const float tires = row[5 + lv(7)];
+        for (size_t o : {size_t(0xdc), size_t(0xe0)}) blend(o, (1.0f - row[4]) * tires);
+        for (size_t o : {size_t(0xfc), size_t(0x100)}) blend(o, row[4] * tires);
+        aero_scale = row[17];
+        of(0x1c0) = row[18];
+    }
+    const float aero_levels = float(lv(0) + lv(1) + lv(7)) * (1.0f / 9.0f);  // 0x6ccb88
+    for (size_t k = 0; k < 3; ++k)
+        of(0x264 + 4 * k) += (tf(0x6c0 + 4 * k) + tf(0x6f0 + 4 * k)) * aero_levels * aero_scale;
     return parse_record(ByteView{rec.data(), rec.size()});
 }
 

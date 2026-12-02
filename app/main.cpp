@@ -33,7 +33,8 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
     log_line("Modus %s%s%s", r.mode.c_str(), r.mode == "race" || r.mode == "track" ? ", Strecke " : "",
              r.mode == "race" || r.mode == "track" ? track.c_str() : "");
     if (r.mode == "menu") return std::make_unique<MenuMode>(ctx);
-    if (r.mode == "race") return std::make_unique<RaceSession>(ctx, track, r.reverse, r.from_menu);
+    if (r.mode == "race") return std::make_unique<RaceSession>(ctx, track, r.reverse, r.from_menu,
+                                                              r.event.empty() ? ctx.options.event : r.event);
     if (r.mode == "track") return std::make_unique<TrackViewer>(ctx, track);
     if (r.mode == "car") return std::make_unique<CarViewer>(ctx);
     throw std::runtime_error("Unbekannter Modus " + r.mode);
