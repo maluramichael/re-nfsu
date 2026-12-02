@@ -1,0 +1,199 @@
+// Paket dynamics: Fahrphysik nach PhysicsMover 0x4774a0. Prüft Kennzahlen aus dem Original (Daten aus GLOBALB.BUN,
+// Konstanten aus dem Abbild) gegen das Verhalten des Nachbaus.
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+
+#include "assets/chunk.h"
+#include "check.h"
+#include "core/file.h"
+#include "physics/car_info.h"
+#include "physics/dynamics_tables.h"
+#include "physics/vehicle.h"
+
+using namespace nfsu;
+using namespace nfsu::test;
+
+namespace {
+
+constexpr float kDt = 1.0f / 60.0f;
+
+std::string fmt(const char* f, ...) {
+    char buf[256];
+    va_list a;
+    va_start(a, f);
+    std::vsnprintf(buf, sizeof(buf), f, a);
+    va_end(a);
+    return buf;
+}
+
+const std::vector<CarInfo>& cars(const std::string& game_dir) {
+    static std::vector<CarInfo> c = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    return c;
+}
+
+float roll_of(const Vehicle& v) { return std::asin(v.left().z); }  // positiv = linke Seite oben
+
+}  // namespace
+
+NFSU_TEST(dynamics_tables) {
+    // UniformTable 0x583ea0 mit den Lenktabellen (Abbild 0x705f48 -> 0x700178): 45 Grad im Stand, 23 bei 17.8 m/s.
+    check(dyn::kSteerMax(0) == 45.0f && std::fabs(dyn::kSteerMax(160.0f / 9.0f) - 23.0f) < 1e-4f,
+          fmt("Lenkgrenze 0x705f48: %.2f / %.2f Grad", dyn::kSteerMax(0), dyn::kSteerMax(160.0f / 9.0f)));
+    check(std::fabs(dyn::kSteerMax(1000) - 2.9f) < 1e-6f, "Lenkgrenze am Ende geklemmt");
+    // PairTable 0x454f30 mit 0x705ea0: (-3.5, 0.925) .. (-0.3, 0.875).
+    check(std::fabs(dyn::kIdleBrake(-1.9f) - 0.9f) < 1e-4f, fmt("Schubtabelle 0x705ea0 bei -1.9: %.4f", dyn::kIdleBrake(-1.9f)));
+    check(dyn::kIdleBrake(-20) == 1.0f && dyn::kIdleBrake(0) == 0.0f, "Schubtabelle flach außerhalb");
+}
+
+NFSU_TEST(dynamics_car_data) {
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    // Belegt in GLOBALB.BUN (phys+0x0, +0x160, +0x170, +0x190, +0x1c4, +0x270).
+    check(std::fabs(rx7.cg_offset.x - 0.3f) < 1e-5f && std::fabs(rx7.cg_offset.z - 0.24f) < 1e-5f,
+          fmt("RX7 Schwerpunkt (%.2f, %.2f, %.2f)", rx7.cg_offset.x, rx7.cg_offset.y, rx7.cg_offset.z));
+    const SuspensionInfo& f = rx7.suspension[0];
+    const SuspensionInfo& r = rx7.suspension[1];
+    check(f.spring == 40 && f.anti_roll == 38 && f.max_travel == 0.125f && f.min_travel == -0.13f,
+          fmt("RX7 Feder vorn %.1f, Stabi %.1f, Weg %.3f..%.3f", f.spring, f.anti_roll, f.min_travel, f.max_travel));
+    check(r.spring == 35 && r.bump == 5.3f && r.rebound == 5.5f,
+          fmt("RX7 Feder hinten %.1f, Dämpfer %.1f/%.1f", r.spring, r.bump, r.rebound));
+    check(rx7.ground_yaw_inertia == 2 && rx7.transmission.clutch_stiffness == 0.04f && rx7.steering_ratio == 1.15f,
+          fmt("RX7 Gierträgheit x%.2f, Kupplung %.3f, Lenkfaktor %.2f", rx7.ground_yaw_inertia,
+              rx7.transmission.clutch_stiffness, rx7.steering_ratio));
+}
+
+NFSU_TEST(dynamics_static_equilibrium) {
+    // Vorspannung 0x477100 = statische Radlast: in Ruhe tragen die Federn m*g bei Einfederung 0.
+    FlatGround ground;
+    for (const char* name : {"RX7", "SKYLINE", "GOLF"}) {
+        const CarInfo& info = find_car_info(cars(game_dir), name);
+        Vehicle v(info, ground);
+        VehicleControls c;
+        for (int i = 0; i < 120; ++i) v.step(c, kDt);
+        float sum = 0, max_x = 0;
+        for (int k = 0; k < 4; ++k) {
+            sum += v.wheel(k).load;
+            max_x = std::fmax(max_x, std::fabs(v.wheel(k).compression));
+        }
+        const float weight = info.mass * 9.8f;
+        // Restbewegung: bei v nahe 0 springt der Schräglaufwinkel (0x587330 ohne Sonderfall für Stillstand), die
+        // Seitenkraftkurve zittert; die Ruhedämpfung body+0x90 hält das klein.
+        check(std::fabs(sum - weight) < 0.02f * weight && max_x < 0.005f && v.speed() < 0.06f,
+              fmt("%s in Ruhe: Lasten %.3f kN (m*g %.3f), Einfederung max %.4f m, v %.4f", name, sum, weight, max_x, v.speed()));
+    }
+}
+
+NFSU_TEST(dynamics_roll_in_corner) {
+    // Wanken aus den Originalfedern: je Achse Rollsteifigkeit (k + 2*Stabi) * Spur² / 2, Moment m * a_y * h
+    // mit h = Schwerpunkt über Boden (Reifenkräfte greifen am Aufstandspunkt an).
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    VehicleControls c;
+    c.throttle = 1;
+    for (int i = 0; i < 600 && v.forward_speed() < 15; ++i) v.step(c, kDt);
+    c.steer = -0.25f;  // rechts herum (stabile Richtung, siehe test_vehicle)
+    float roll = 0, ay = 0;
+    for (int i = 0; i < 240; ++i) {
+        const float e = 15 - v.forward_speed();
+        c.throttle = e > 0 ? std::fmin(1.0f, e * 0.5f) : 0.0f;
+        v.step(c, kDt);
+        if (i >= 180) {
+            roll += roll_of(v) / 60.0f;
+            ay += v.forward_speed() * v.yaw_rate() / 60.0f;
+        }
+    }
+    const float track = rx7.wheels[0].position.y - rx7.wheels[1].position.y;
+    const float stiff = ((rx7.suspension[0].spring + 2 * rx7.suspension[0].anti_roll) +
+                         (rx7.suspension[1].spring + 2 * rx7.suspension[1].anti_roll)) *
+                        track * track * 0.5f;
+    const float height = rx7.cg_offset.z + (rx7.wheels[0].radius - rx7.wheels[0].position.z);
+    const float expect = rx7.mass * ay * height / stiff;  // Rechtskurve: ay < 0, die kurvenäußere linke Seite taucht ein
+    check(std::fabs(ay) > 3, fmt("Kreisfahrt: Querbeschleunigung %.2f m/s²", ay));
+    check(roll * expect > 0 && std::fabs(roll) > 0.5f * std::fabs(expect) && std::fabs(roll) < 1.6f * std::fabs(expect),
+          fmt("Wanken %.2f Grad, Federrechnung %.2f Grad (Steifigkeit %.0f kN*m/rad)", roll * 57.3f, expect * 57.3f, stiff));
+}
+
+NFSU_TEST(dynamics_pitch) {
+    // Nicken: beim Anfahren hebt sich die Nase, beim Bremsen taucht sie ein (Vorderräder federn ein).
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    VehicleControls c;
+    c.throttle = 1;
+    for (int i = 0; i < 20; ++i) v.step(c, kDt);
+    const float squat = v.forward().z;
+    for (int i = 0; i < 300; ++i) v.step(c, kDt);
+    c.throttle = 0;
+    c.brake = 1;
+    for (int i = 0; i < 20; ++i) v.step(c, kDt);
+    const float dive = v.forward().z;
+    const float front_x = v.wheel(0).compression;
+    check(squat > 0.002f && dive < -0.002f && front_x > 0,
+          fmt("Nase beim Anfahren %.4f, beim Bremsen %.4f, Vorderfeder %.3f m", squat, dive, front_x));
+}
+
+NFSU_TEST(dynamics_acceleration) {
+    // accel.md: SKYLINE Serie 0-60 mph 3.56 s im Modell ohne Schaltverlust, 0.25..0.4 s je Schaltvorgang dazu.
+    FlatGround ground;
+    Vehicle v(find_car_info(cars(game_dir), "SKYLINE"), ground);
+    VehicleControls c;
+    c.throttle = 1;
+    float t = 0;
+    while (v.forward_speed() < 26.82f && t < 20) {
+        v.step(c, kDt);
+        t += kDt;
+    }
+    check(t > 3.4f && t < 5.0f, fmt("SKYLINE 0-60 mph in %.2f s (accel.md 3.56 s ohne Schaltverlust)", t));
+    // Schaltpunkt-Suche 0x46d1c0.
+    check(std::fabs(v.shift_up_rpm(1) - 7900) < 1, fmt("SKYLINE 1->2 bei %.0f U/min (accel.md 7900)", v.shift_up_rpm(1)));
+}
+
+NFSU_TEST(dynamics_reverse_and_wheels) {
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    VehicleControls c;
+    c.brake = 1;  // 0x461a60: unter 0.5 m/s wird die Bremse zum Rückwärtsgas und fordert R an
+    for (int i = 0; i < 120; ++i) v.step(c, kDt);
+    check(v.gear() == -1 && v.forward_speed() < -2, fmt("Rückwärts: Gang %d, v %.2f m/s", v.gear(), v.forward_speed()));
+    // Darstellungswerte je Rad: Radmitte über dem Aufstandspunkt, Lenkwinkel nur vorn, Ackermann.
+    c.brake = 0;
+    c.throttle = 1;
+    c.steer = 1;
+    for (int i = 0; i < 120; ++i) v.step(c, kDt);
+    bool ok = true;
+    for (int k = 0; k < 4; ++k) {
+        const WheelState& w = v.wheel(k);
+        ok = ok && std::fabs((w.hub.z - w.contact.z) - rx7.wheels[static_cast<size_t>(k)].radius) < 0.05f;
+        ok = ok && (k < 2 ? std::fabs(w.steer) > 0.01f : w.steer == 0);
+    }
+    check(ok, "Räder: Radmitte einen Radius über dem Aufstandspunkt, nur vorn gelenkt");
+    check(v.wheel(0).steer > v.wheel(1).steer,
+          fmt("Ackermann 0x588240 links herum: innen %.3f > außen %.3f rad", v.wheel(0).steer, v.wheel(1).steer));
+}
+
+NFSU_TEST(dynamics_deterministic) {
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    float out[2][4] = {};
+    for (int run = 0; run < 2; ++run) {
+        Vehicle v(rx7, ground);
+        v.reset({5, -3, 0}, 1.1f);
+        for (int i = 0; i < 900; ++i) {
+            VehicleControls c;
+            c.throttle = (i / 70) % 3 == 0 ? 1.0f : 0.5f;
+            c.steer = std::sin(static_cast<float>(i) * 0.013f);
+            c.brake = (i / 150) % 5 == 4 ? 0.8f : 0.0f;
+            c.handbrake = i > 600 && i < 640 ? 1.0f : 0.0f;
+            v.step(c, kDt);
+        }
+        out[run][0] = v.position().x;
+        out[run][1] = v.position().y;
+        out[run][2] = roll_of(v);
+        out[run][3] = v.wheel(2).spin_angle;
+    }
+    check(out[0][0] == out[1][0] && out[0][1] == out[1][1] && out[0][2] == out[1][2] && out[0][3] == out[1][3],
+          fmt("zwei Läufe bitgleich (x %.4f, y %.4f, Wanken %.5f)", out[0][0], out[0][1], out[0][2]));
+}

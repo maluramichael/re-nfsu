@@ -1,0 +1,73 @@
+#pragma once
+// -mode race: Rennen auf einer Strecke. Die Simulation (Kollision, Fahrphysik, Rennablauf, KI) steckt in
+// engine/game/race_simulation; hier kommen Darstellung, Eingabe, Kamera, Effekte, Anzeige und Ton dazu:
+//   Welt:      scene/city mit Streckendaten (Sektionswahl, Himmel, Spiegelung, Scheinwerfer, Lampen-Flares)
+//   Autos:     scene/car_model mit car.efx, Pose (Karosserie, Räder) aus physics/vehicle, Cubemap gfx/car_environment
+//   Kamera:    scene/chase_camera (CubicCameraMover), Eingabe game/player_input, Ton über GameAudio
+//   Effekte:   fx/race_effects (Unschärfe, Partikel, Lichtschein der Autos)
+//   Anzeige:   hud/hud (HUD_SingleRace.fng)
+// Bildreihenfolge wie RenderFrame 0x40a580 / RenderFrameMain 0x409580, siehe draw().
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "fx/race_effects.h"
+#include "game/player_input.h"
+#include "game/race_simulation.h"
+#include "gfx/car_environment.h"
+#include "gfx/texture_cache.h"
+#include "hud/hud.h"
+#include "mode.h"
+#include "scene/car_model.h"
+#include "scene/chase_camera.h"
+#include "scene/city.h"
+#include "wall_overlay.h"
+
+namespace nfsu::app {
+
+class RaceSession final : public Mode {
+public:
+    RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu);
+    ~RaceSession() override;
+    const char* name() const override { return "race"; }
+    void update(float dt) override;
+    void draw() override;
+    void release_device_resources() override;
+    D3DCOLOR clear_color() const override { return City::clear_color(); }
+
+private:
+    void log_events();
+    void update_status(float dt);
+    void update_hud(float dt);
+    void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
+
+    Context& ctx_;
+    int track_id_ = 0;
+    bool reverse_ = false;
+    bool from_menu_ = false;
+
+    TextureCache textures_;
+    std::unique_ptr<City> city_;
+    std::unique_ptr<RaceSimulation> sim_;
+    std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
+    std::unique_ptr<CarEnvironment> environment_;    // D3DPOOL_DEFAULT, wird nach einem Reset neu angelegt
+    std::unique_ptr<ChaseCamera> chase_;
+    std::unique_ptr<fx::RaceEffects> fx_;
+    std::unique_ptr<hud::Hud> hud_;
+    std::unique_ptr<WallOverlay> walls_;
+    PlayerInput input_;
+    VehicleControls controls_;
+
+    // Uhr der Anzeige in Sekunden (0x73ad34 * 0.00025). Beginnt über 0, weil 0 dort "nicht gesetzt" heißt.
+    double clock_ = 1.0;
+    double countdown_begin_ = 0;
+    double race_begin_ = 0;
+
+    float finished_for_ = 0;
+    float log_timer_ = 0;
+    int frames_ = 0;
+    float frame_seconds_ = 0;
+    bool back_held_ = true;  // Rücktaste erst nach dem Loslassen werten (kam evtl. aus dem Menü)
+};
+
+}  // namespace nfsu::app

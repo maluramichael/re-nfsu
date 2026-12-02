@@ -1,0 +1,77 @@
+#include "options.h"
+
+#include <cstdlib>
+#include <stdexcept>
+
+#include "core/file.h"
+
+namespace nfsu::app {
+
+const char* usage() {
+    return "nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
+           "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-opponents 3] [-reverse]\n"
+           "          [-autodrive] [-mute] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
+           "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]";
+}
+
+Options parse_options(int argc, char** argv) {
+    Options o;
+    o.data_dir = exe_directory();
+    for (int i = 1; i < argc; ++i) {
+        // "--walls" gilt wie "-walls" (beide Schreibweisen sind üblich).
+        std::string a = argv[i];
+        if (a.size() > 2 && a[0] == '-' && a[1] == '-') a.erase(0, 1);
+        auto value = [&]() -> std::string {
+            if (i + 1 >= argc) throw std::runtime_error(a + " ohne Wert\n" + usage());
+            return argv[++i];
+        };
+        if (a == "-data") o.data_dir = value();
+        else if (a == "-mode") o.mode = value();
+        else if (a == "-track") o.track = value();
+        else if (a == "-car") o.car = value();
+        else if (a == "-paint") o.paint = value();
+        else if (a == "-rim") o.rim = value();
+        else if (a == "-laps") o.laps = std::atoi(value().c_str());
+        else if (a == "-opponents") o.opponents = std::atoi(value().c_str());
+        else if (a == "-reverse") o.reverse = true;
+        else if (a == "-autodrive") o.autodrive = true;
+        else if (a == "-mute") o.mute = true;
+        else if (a == "-walls") o.walls = true;
+        else if (a == "-cam") {
+            const std::string list = value();
+            size_t start = 0;
+            while (start < list.size()) {
+                o.cam.push_back(float(std::atof(list.c_str() + start)));
+                const size_t comma = list.find(',', start);
+                if (comma == std::string::npos) break;
+                start = comma + 1;
+            }
+            if (o.cam.size() != 5) throw std::runtime_error("-cam braucht x,y,z,kurs,neigung\n" + std::string(usage()));
+        }
+        else if (a == "-quit") o.quit_after = std::atof(value().c_str());
+        else if (a == "-shot") o.shot_path = value();
+        else if (a == "-shot-at") o.shot_at = std::atof(value().c_str());
+        else if (a == "-fixed-dt") o.fixed_dt = std::atof(value().c_str());
+        else if (a == "-keys") {
+            const std::string list = value();
+            size_t start = 0;
+            while (start <= list.size()) {
+                const size_t comma = list.find(',', start);
+                const std::string k = list.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+                if (!k.empty()) o.keys.push_back(k);
+                if (comma == std::string::npos) break;
+                start = comma + 1;
+            }
+        } else {
+            throw std::runtime_error("Unbekannte Option " + a + "\n" + usage());
+        }
+    }
+    if (!o.mode.empty() && o.mode != "menu" && o.mode != "race" && o.mode != "track" && o.mode != "car")
+        throw std::runtime_error("Unbekannter Modus " + o.mode + "\n" + usage());
+    if (o.laps < 1) o.laps = 1;
+    if (o.opponents < 0) o.opponents = 0;
+    if (o.opponents > 3) o.opponents = 3;
+    return o;
+}
+
+}  // namespace nfsu::app

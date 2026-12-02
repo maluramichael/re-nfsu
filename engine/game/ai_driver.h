@@ -1,0 +1,128 @@
+#pragma once
+// Einfacher KI-Fahrer: folgt der Rennroute mit Vorausschaupunkt, wählt die Geschwindigkeit nach der
+// Krümmung voraus und befreit sich rückwärts, wenn er feststeckt.
+//
+// Das ist bewusst nicht die KI von Speed.exe. Die fährt auf dem Straßennetz (0x34121/22, Caliko06
+// docs/re/race_ai.md, traffic.md) mit Aktionen wie Pass, Block, Draft. Übernommen sind nur einzelne Werte:
+//   - Festgefahren-Befreiung rückwärts 1,3 s, danach 6 s Sperre (ai_stuck.md: Dauer 0x462ae0, Sperre 0x462aa0)
+//   - mehr als 20 m neben der Linie gilt als verloren (ai_stuck.md: 0x6b7690 = 20.0), hier: Zurücksetzen
+// Schnittstelle: VehicleState rein, DriveControls raus (game/vehicle_state.h). Kein Fahrzeugmodell.
+#include <functional>
+#include <vector>
+
+#include "assets/track_data.h"
+#include "game/route.h"
+#include "game/vehicle_state.h"
+
+namespace nfsu {
+
+struct AiSettings {
+    float lane_offset = 0;            // seitlicher Versatz zur Route (m, entlang lateral_axis), je Gegner verschieden
+    float max_speed = 55.0f;          // m/s (rund 200 km/h)
+    float lateral_accel = 9.0f;       // m/s², bestimmt die Kurvengeschwindigkeit v = sqrt(a / Krümmung)
+    float brake_decel = 10.0f;        // m/s², wie früh vor Kurven gebremst wird
+    float lookahead_min = 8.0f;       // m
+    float lookahead_time = 0.55f;     // s, Vorausschau wächst mit der Geschwindigkeit
+    float full_steer_angle = 0.5f;    // rad Kursfehler, bei dem voll eingelenkt wird
+    float stuck_speed = 2.0f;         // m/s, darunter zählt die Festgefahren-Zeit (eigene Wahl, ai_stuck.md nennt 5.0)
+    float stuck_time = 1.5f;          // s (eigene Wahl statt 0,4 s, ai_stuck.md belegt Fehlauslösungen)
+    float recover_time = 1.3f;        // s rückwärts (0x462ae0)
+    float recover_cooldown = 6.0f;    // s (0x462aa0)
+    float lost_distance = 20.0f;      // m neben Route und eigener Linie -> wants_reset (0x6b7690)
+    float lost_time = 1.0f;           // s so lange, bevor wants_reset gilt (eigene Wahl)
+};
+
+class AiDriver {
+public:
+    // route muss den Fahrer überleben (üblich: Race::route()). track ist optional: mit ihm weicht die Linie
+    // den Rücksetzzonen (Typ 2/3) aus, die die Route an Kreuzungen anschneidet; danach wird er nicht mehr gebraucht.
+    explicit AiDriver(const Route& route, AiSettings settings = {}, const TrackData* track = nullptr);
+
+    // Ein Bild. race_running = false hält das Auto an (Countdown) und zählt kein Festfahren.
+    DriveControls update(const VehicleState& car, float dt, bool race_running);
+
+    // Zum Anzeigen und Prüfen.
+    Vec3 target_point() const { return target_; }
+    float target_speed() const { return target_speed_; }
+    bool recovering() const { return recover_left_ > 0; }
+    // Seit lost_time mehr als lost_distance neben Route und eigener Linie: der Integrator sollte
+    // Race::request_reset aufrufen (das Rennen sperrt Wiederholungen 2 s lang).
+    bool wants_reset() const { return lost_; }
+    // Nach einem Reset aufrufen, damit Cursor und Festgefahren-Zeit neu beginnen.
+    void notify_reset();
+
+    // Optional (Integration, eigene Regel): Sichtprüfung gegen Wände. Liefert visible(von, nach) false, sucht der
+    // Fahrer einen frei sichtbaren Zielpunkt: erst kürzere Vorausschau, dann seitlich versetzt. Nötig, weil die
+    // Route an Kreuzungen Hausecken schneidet und auf geteilten Straßen über den Mittelstreifen läuft
+    // (docs/module-collision.md); die Spiel-KI fährt stattdessen auf dem Straßennetz 0x34121/22.
+    using Visibility = std::function<bool(Vec3 from, Vec3 to)>;
+    void set_visibility(Visibility visible) { visible_ = std::move(visible); }
+
+    // Optional (Integration, eigene Regel): fahrbare Linie um Wände herum. free_at(p) sagt, ob an p (Route eben,
+    // z wird vom Aufrufer bestimmt) Platz für ein Auto ist, reachable(a, b), ob man ohne Wand von a nach b kommt.
+    // Baut die Ausweichtabelle neu: je 2 m die kleinste seitliche Änderung gegenüber dem vorigen Eintrag, bei der der
+    // Punkt frei, vom vorigen erreichbar und außerhalb der Rücksetzzonen ist. Die Routenknoten liegen an Kurven
+    // oft auf dem Gehweg hinter der Wand (Kurvenschnitt des Splines), auf geteilten Straßen auf dem Mittelstreifen.
+    void build_line(const std::function<bool(Vec3)>& free_at, const Visibility& reachable);
+
+    const AiSettings& settings() const { return settings_; }
+
+    // Seitliche Verschiebung der Linie bei dieser Strecke, um Rücksetzzonen zu meiden (0 ohne track).
+    float avoid_offset(float distance) const;
+
+private:
+    float corner_speed(float distance, float speed) const;
+    void build_avoidance(const TrackData& track);
+
+    Vec3 visible_target(const VehicleState& car, float distance, float lateral, float lookahead) const;
+
+    const Route& route_;
+    AiSettings settings_;
+    Visibility visible_;
+    std::vector<float> avoid_;  // je 2 m Strecke
+    bool line_built_ = false;
+    std::vector<TrackZone> zones_;  // Rücksetzzonen (Typ 2/3) dieser Fahrtrichtung, für build_line
+    RouteCursor cursor_;
+    Vec3 target_;
+    float target_speed_ = 0;
+    float stuck_for_ = 0;
+    float recover_left_ = 0;
+    float cooldown_left_ = 0;
+    float recover_steer_ = 0;
+    bool lost_ = false;
+    float lost_for_ = 0;
+};
+
+// Einfaches Fahrzeug nach dem Einspurmodell, ohne Reifen und Kollision. Für Tests der KI und des Rennablaufs
+// und als Platzhalter, solange das Fahrzeugpaket fehlt. Lenkung wie DriveControls::steer (positiv = Kurswinkel wächst).
+class KinematicCar {
+public:
+    struct Params {
+        float wheelbase = 2.6f;      // m
+        float max_wheel_angle = 0.6f;  // rad bei steer = 1
+        float accel = 6.0f;          // m/s² bei Vollgas
+        float brake = 12.0f;         // m/s² bei Vollbremsung
+        float reverse_accel = 3.0f;  // m/s²
+        float drag = 0.0012f;        // 1/m: Verzögerung = drag * v²
+        float roll = 0.3f;           // m/s² Rollwiderstand
+    };
+
+    KinematicCar() = default;
+    KinematicCar(Vec3 position, float heading, Params params);
+    KinematicCar(Vec3 position, float heading) : KinematicCar(position, heading, Params{}) {}
+
+    void step(const DriveControls& c, float dt);
+    VehicleState state() const;
+    void place(Vec3 position, float heading);  // Reset: steht danach
+
+    float heading() const { return heading_; }
+    float speed() const { return speed_; }  // vorzeichenbehaftet entlang der Fahrzeugachse
+
+private:
+    Params p_;
+    Vec3 pos_;
+    float heading_ = 0;
+    float speed_ = 0;
+};
+
+}  // namespace nfsu

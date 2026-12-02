@@ -1,0 +1,34 @@
+#pragma once
+// Kommandozeile von nfsu.exe.
+#include <string>
+#include <vector>
+
+namespace nfsu::app {
+
+struct Options {
+    std::string data_dir;         // Spielverzeichnis, Standard: Verzeichnis der Exe
+    std::string mode;             // menu, race, track, car; leer = menu, Rückfall race
+    std::string track = "1001";
+    std::string car = "RX7";
+    std::string paint;            // Lackteil (Slot 30), leer = Serienlack aus car_visual
+    std::string rim;              // Felge aus Cars/WHEELS, leer = Serienrad
+    int laps = 2;
+    int opponents = 3;            // KI-Gegner im Rennen, 0..3
+    bool reverse = false;
+    bool autodrive = false;       // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
+    bool mute = false;
+    bool walls = false;           // Kollisionswände als Linien zeichnen (track, race)
+    std::vector<float> cam;       // track: Kamera x, y, z, Kurs, Neigung (Grad)
+    double quit_after = 0;        // Sekunden, 0 = nie
+    std::string shot_path;        // Bild speichern und beenden
+    double shot_at = 5;
+    double fixed_dt = 0;          // > 0: feste Schrittweite, Zeit = Bilder * Schritt (Läufe mit gleichem Ergebnis)
+    std::vector<std::string> keys;  // Menütasten nacheinander: up, down, left, right, accept, back
+};
+
+Options parse_options(int argc, char** argv);
+
+// Kurzhilfe für Fehlermeldungen.
+const char* usage();
+
+}  // namespace nfsu::app

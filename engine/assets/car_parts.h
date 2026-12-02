@@ -1,0 +1,150 @@
+#pragma once
+// Auto-Datenbanken aus Global/GLOBALB.BUN: Teile-Datenbank (0x80034602), CarTypeInfo (0x34600), Materialien (0x135200).
+// Quellen: Caliko06 docs/re/car_assets.md Abschnitte 2 und 3, docs/re/tuning.md Abschnitt 1, docs/re/assets.md
+// (Tabelle "Chunk ids"), tools/re/carinfo.py (Layout der Teile-Records). Nur Lesen, kein D3D.
+#include <array>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "assets/chunk.h"
+#include "core/hash.h"
+#include "core/math.h"
+
+namespace nfsu {
+
+// Slot eines Teils = Typbyte CarPart+0x10 = Index in RideInfo+0x44c (Caliko06 car_assets.md Abschnitt 2,
+// Namenstabelle Speed.exe 0x6f0970; garage.md "Slot index = part type byte").
+enum class CarSlot : uint8_t {
+    Base = 0,
+    FrontBumper = 1,
+    RearBumper = 2,
+    LeftMirror = 3,
+    RightMirror = 4,
+    Body = 5,
+    WideBody = 6,
+    Roof = 7,
+    Hood = 8,
+    Trunk = 9,
+    Skirt = 10,
+    Spoiler = 11,
+    Engine = 12,
+    Headlight = 13,
+    Brakelight = 14,
+    Exhaust = 15,
+    Brake = 16,
+    Wheel = 17,
+    LicensePlate = 18,
+    BasePaint = 30,
+    WindowTint = 115,
+    Neon = 116,
+    CollisionVolume = 119,
+};
+
+// CarRenderInfo 0x56a130 und Render 0x56dc30 behandeln die Slots 0..0x1d als Geometrie.
+constexpr int kGeometrySlotCount = 0x1e;
+
+// Attributschlüssel (bStringHash des Namens, Werte aus den Spieldaten; Caliko06 car_assets.md Abschnitt 2).
+// Als Zahlen geschrieben, weil v141 string_hash im constexpr-Kontext als Überlauf warnt; test_car_model prüft die Namen.
+namespace car_attr {
+constexpr uint32_t Material = 0x6ba02c05;     // Materialhash (Lack, Scheibentönung), Render 0x56dc30
+constexpr uint32_t HideSlot = 0xe80a3b62;     // blendet einen Slot aus, RideInfo::UpdatePartsEnabled 0x57ea80
+constexpr uint32_t TextureName = 0x10c98090;  // "TEXTURE_NAME", gelesen in GetUsedCarTextureInfo 0x580b00
+constexpr uint32_t InnerRadius = 0xeb0101e2;  // "INNER_RADIUS", Felgengröße in Zoll, CarRenderInfo 0x56a130
+constexpr uint32_t OuterRadius = 0xce7d8db5;  // "OUTER_RADIUS"
+constexpr uint32_t Red = 0x0000d99a;          // "RED", Lackfarbe, GetPartColor 0x4d77a0
+constexpr uint32_t Green = 0x02ddc8f0;        // "GREEN"
+constexpr uint32_t Blue = 0x00136707;         // "BLUE"
+}  // namespace car_attr
+
+// Ein Record der Teile-Datenbank, 0x30 Byte (Caliko06 tools/re/carinfo.py parts(), car_assets.md Abschnitt 2):
+// +0 Namensoffset, +4 Autohash, +8 Teilehash, +0xc Markenhash, +0x10 Typ (= Slot), +0x11 Stufe, +0x12 Unterindex,
+// +0x14 erster Attributindex, +0x1c Attributzahl (u16), +0x20..+0x2c Solid-Hash je LOD A..D (0 = keins).
+struct CarPart {
+    std::string name;
+    uint32_t car_hash = 0;
+    uint32_t part_hash = 0;
+    uint32_t brand_hash = 0;
+    uint8_t slot = 0;
+    uint8_t level = 0;
+    uint8_t sub = 0;
+    std::array<uint32_t, 4> lod_solids{};
+    std::vector<std::pair<uint32_t, uint32_t>> attributes;
+
+    // Wert eines Attributs; false, wenn das Teil es nicht hat.
+    bool attribute(uint32_t key, uint32_t& value) const;
+    uint32_t attribute_or(uint32_t key, uint32_t fallback) const;
+
+    // Solid-Hash für eine Detailstufe (0 = A). Fehlt A, nimmt das Spiel B (CarRenderInfo 0x56a130, Rückfall auf +0x24).
+    uint32_t solid_for_lod(int lod) const;
+};
+
+class CarPartDatabase {
+public:
+    static CarPartDatabase load(const ChunkFile& globalb);
+
+    const std::vector<CarPart>& parts() const { return parts_; }
+    uint32_t declared_attribute_count() const { return declared_attributes_; }
+
+    // Alle Teile eines Autos (Autohash) für einen Slot.
+    std::vector<const CarPart*> parts_for(uint32_t car_hash, CarSlot slot) const;
+    // Serienteil: Stufe 0 und Unterindex 0. nullptr, wenn das Auto in diesem Slot nichts hat.
+    // Wirft, wenn mehrere Records passen (dann wäre die Regel falsch).
+    const CarPart* stock_part(uint32_t car_hash, CarSlot slot) const;
+    // Teil über seinen Namen im Stringpool (z. B. "GLOSS_L1_COLOR05"), nur im angegebenen Slot.
+    const CarPart* find_by_name(CarSlot slot, const std::string& name) const;
+
+private:
+    std::vector<CarPart> parts_;
+    uint32_t declared_attributes_ = 0;
+};
+
+// Rad aus CarPhysicsInfo (CarTypeInfo+0x110), je Rad 0x30 Byte ab +0x10 (Caliko06 tuning.md Abschnitt 1:
+// Fahrwerk senkt "wheel y +0x18/0x48/0x78/0xa8"; CarRenderInfo 0x56a130 liest die Kopie RideInfo+0x70/+0xa0/+0xd0/+0x100;
+// FUN_0056c250 liest +0x24 Breite und +0x2c/+0x30 Spur aus CarTypeInfo+0x134/+0x13c/+0x140).
+struct CarWheel {
+    Vec3 hub;               // +0x00 Nabe relativ zum Fahrzeugursprung (x vorn, y links, z oben)
+    float radius = 0;       // +0x10
+    float width = 0;        // +0x14, Render 0x56dc30 skaliert das Rad-Solid in y mit width / 0.184
+    float track = 0;        // +0x1c, äußere Radebene (mit Vorzeichen der Seite), Serienkarosserie
+    float wide_track = 0;   // +0x20, dasselbe mit Breitbau (Slot 6 belegt)
+};
+
+// CarTypeInfo, 0xc90 Byte je Auto, 35 Autos (Lader 0x57c8b0; Caliko06 tuning.md Abschnitt 1, carinfo.py cars()).
+struct CarTypeInfo {
+    int index = 0;
+    std::string name;            // +0x00, z. B. "RX7", Ordner unter Cars/
+    std::string geometry_path;   // +0x40, "CARS\RX7\GEOMETRY.BIN"
+    std::string maker;           // +0xc0
+    uint32_t usage = 0;          // +0xc54: 0 Tuner, 2 Verkehr
+    std::array<CarWheel, 4> wheels{};  // Reihenfolge der Daten: vorn links, vorn rechts, hinten rechts, hinten links
+
+    bool is_traffic() const { return usage == 2; }
+    uint32_t hash() const { return string_hash(name); }
+    // Abstand Ursprung zu Boden (positiv): Radius minus Nabenhöhe, gemittelt über die Räder.
+    float ground_offset() const;
+};
+
+std::vector<CarTypeInfo> load_car_types(const ChunkFile& globalb);
+
+// Material (Shaderparameter) aus Chunk 0x135200, 160 Byte: Hash +0xc, Name +0x14, Farbparameter ab +0x30.
+// Umrechnung in Shaderkonstanten wie Speed.exe 0x40fae0 (Caliko06 car_assets.md Abschnitt 3).
+struct CarMaterial {
+    uint32_t hash = 0;
+    std::string name;
+    Vec3 diffuse_min;     // rgb(+0x34) * (+0x30)
+    Vec3 diffuse_range;   // rgb(+0x44) * (+0x40) - diffuse_min
+    float alpha = 1;      // +0x50, DiffuseMin.w
+    float alpha_range = 0;  // (+0x54) - (+0x50), DiffuseRange.w
+    Vec3 specular_min;   // rgb(+0x60) * (+0x5c)
+    Vec3 specular_range;  // rgb(+0x70) * (+0x6c) - specular_min
+    float specular_power = 0;  // (+0x58), im Spiel noch mal globalem Faktor [0x7070d4]
+    float envmap_power = 0;    // +0x7c
+    Vec3 envmap_min;      // rgb(+0x84) * (+0x80) * 0.5
+    Vec3 envmap_range;    // rgb(+0x94) * (+0x90) * 0.5 - envmap_min
+};
+
+std::vector<CarMaterial> load_materials(const ChunkFile& globalb);
+
+}  // namespace nfsu

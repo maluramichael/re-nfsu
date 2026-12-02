@@ -1,0 +1,17 @@
+# Rennstart auf Strecke 1001 (Rundkurs in Olympic Square): Stadt und Route laden, RX7 an den ersten
+# Routenknoten, Kamera dahinter, kurz laufen lassen, Bilder aufnehmen und Zahlen prüfen.
+# Sobald Physik und Verfolgerkamera da sind, registrieren sie eigene Befehle (siehe docs/module-validation.md).
+load track 1001
+load car RX7
+expect route_nodes >= 22          # Caliko06 track.md: 22..100 Knoten je Route
+expect city_sections == 406       # 423 Sektionen in STREAML1RA.BUN (Caliko06 track.md) ohne die 17 Rennüberlagerungen 2601..2699, die scene/city ohne Strecke weglässt
+expect car_parts > 0
+
+camera node 0
+wait 1
+shot start
+expect coverage > 20
+
+camera orbit 200 12 1.5
+shot auto_am_start
+expect coverage > 5

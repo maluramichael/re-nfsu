@@ -1,0 +1,251 @@
+#pragma once
+// Fahrphysik eines Autos, nachgebaut nach dem PhysicsMover von Speed.exe (0x4774a0 und alle Aufgerufenen).
+//
+// Aufbau wie im Original (Konstruktor 0x476840): ein starrer Körper (RigidBody, Impuls und Drehimpuls als
+// Zustand), vier Räder (Wheel, Drehwinkel und Drehzahl als Zustand), vier Federbeine (Suspension), ein Motor
+// (Engine, Drehzahl) und ein Antriebsstrang (DriveTrain, Kupplung). Je Bild teilt 0x4774a0 den Schritt in
+// n = int(dt / 0.0044) + 1 Teilschritte. Jeder Teilschritt (PhysicsSystem::IntegrateStep 0x46aa40):
+//   1. Ableitungen aller Bauteile in Listenreihenfolge (Körper, Rad 0, Feder 0, ..., Motor, Antriebsstrang),
+//   2. ein Euler-Schritt auf alle Zustände,
+//   3. Nachrechnen je Bauteil (0x46abd0: Körper 0x585810, Rad 0x586da0, Feder 0x588580, Motor 0x46ca90,
+//      Antriebsstrang 0x46db60), Anschlagstöße 0x477300,
+//   4. PostStep 0x4783c0: Radlast 0x586f10, Reifenkräfte 0x478570, Kräfte an den Körper für den nächsten Schritt.
+// Wanken, Nicken und Einfedern entstehen daraus von selbst: die Reifenkräfte greifen am Aufstandspunkt an,
+// die Federn tragen den Körper.
+//
+// Koordinaten: Welt Z oben. Fahrzeug x vorn, y links, z oben. Der Körper sitzt im Schwerpunkt, der laut
+// phys+0x0 gegenüber dem Modellursprung versetzt ist; position() und world_matrix() geben den Modellursprung.
+// Einheiten wie im Spiel: Masse t, Kraft kN, Moment kN*m, dann ist kN/t = m/s².
+#include <array>
+#include <cstdint>
+
+#include "core/math.h"
+#include "physics/car_info.h"
+#include "physics/ground.h"
+
+namespace nfsu {
+
+// Eingaben eines Fahrers als Pedale und Lenkung (RealDriver +0x294 Gas, +0x29c Bremse, +0x2ac Handbremse,
+// +0x28c Lenkung). Die Pedallogik 0x461a60 macht daraus Gas, Bremse und Rückwärtswunsch.
+struct VehicleControls {
+    float throttle = 0;   // 0..1
+    float brake = 0;      // 0..1; im Stand wird sie zum Rückwärtsgas (0x461a60)
+    float steer = 0;      // -1..1, positiv = links
+    float handbrake = 0;  // 0..1
+    int shift = 0;        // +1 hoch, -1 runter: einmalige Anforderung je Tastendruck (nur ohne Automatik)
+    bool automatic = true;
+};
+
+// Darstellungs- und Effektwerte eines Rads, nach jedem step() aktuell.
+struct WheelState {
+    Vec3 contact;             // Aufstandspunkt in der Welt (wheel+0x130)
+    Vec3 hub;                 // Radmitte in der Welt (wheel+0xa0)
+    bool front = false;       // Klassifikation über das Vorzeichen der Radposition
+    bool left = false;
+    float drive_share = 0;    // Anteil am Antriebsmoment ohne Sperrwirkung (0.5 * Achsanteil)
+    bool grounded = false;    // Bodenkontakt (wheel+0x155)
+    float load = 0;           // Radlast in kN (wheel+0x158)
+    float compression = 0;    // Einfederung in m (Suspension+0x1c), > 0 eingefedert
+    float steer = 0;          // Lenkwinkel des Rads in rad (TwoWheelAckermanSteering 0x588240)
+    float slip_angle = 0;     // Schräglaufwinkel in rad
+    float slip_speed = 0;     // r*omega - v_längs in m/s (wheel+0x160)
+    float spin_rate = 0;      // rad/s (wheel+0x28)
+    float spin_angle = 0;     // Drehwinkel für die Darstellung, rad (wheel+0x24)
+    float grip_scale = 1;     // wheel+0x178
+    float grip_use = 0;       // |F| / Haftgrenze, 0..1 (wheel+0x168)
+    float skid = 0;           // Schlupf für Qualm und Spuren, 0..1: |slip| / 6 (wie CarState+0x384 in 0x4789d0)
+    bool sliding = false;     // Gleitzweig von 0x587330 (wheel+0x154)
+    bool locked = false;      // blockiert durch Bremse (wheel+0x10c)
+    float force_x = 0, force_y = 0;  // Reifenkraft im Radsystem, kN (wheel+0x118/+0x11c)
+};
+
+class Vehicle {
+public:
+    static constexpr float kSubstepTarget = 0.0044f;  // 0x6ffe14: n = int(dt / 0.0044) + 1 (0x4774a0)
+
+    // Kopiert info. ground muss das Fahrzeug überleben.
+    Vehicle(const CarInfo& info, const GroundSource& ground);
+
+    // Setzt das Auto stehend auf den Boden unter position (Modellursprung), Blickrichtung heading
+    // (rad, 0 = +x, gegen den Uhrzeiger), und lässt die Federn einschwingen.
+    void reset(Vec3 position, float heading);
+
+    // Ein Bild. Bei gleichem dt und gleichen Eingaben bitgenau wiederholbar.
+    void step(const VehicleControls& controls, float dt);
+
+    // Wandkontakt von außen (TrackCollision::sphere_contacts): schiebt das Auto waagrecht um depth entlang normal
+    // heraus und nimmt die Geschwindigkeit in die Wand hinein weg. Eigenes Modell, siehe docs/module-dynamics.md.
+    void resolve_contact(Vec3 normal, float depth);
+
+    // Zustand
+    Vec3 position() const;        // Modellursprung in der Welt
+    Vec3 center_of_mass() const { return body_.pos; }
+    float heading() const;        // atan2 der Vorwärtsachse
+    Vec3 velocity() const { return body_.vel; }
+    Vec3 angular_velocity() const { return body_.omega; }
+    float yaw_rate() const { return body_.omega.z; }
+    float speed() const;          // |v| in m/s (CarState+0x394)
+    float forward_speed() const;  // v entlang der Fahrzeugachse (CarState+0x390)
+    float slip_angle() const;     // Blickrichtung minus Fahrtrichtung, rad (CarState::GetSlipAngle 0x464ed0)
+    Vec3 forward() const { return body_.axis[0]; }
+    Vec3 left() const { return body_.axis[1]; }
+    Vec3 up() const { return body_.axis[2]; }
+    bool grounded() const { return wheels_on_ground_ > 0; }
+    int wheels_on_ground() const { return wheels_on_ground_; }  // CarState+0x38c
+
+    int gear() const { return drivetrain_.gear - 1; }  // -1 R, 0 N, 1..n (intern 0 R, 1 N, 2.. wie 0x46d9f0)
+    bool shifting() const { return drivetrain_.target != drivetrain_.gear || drivetrain_.state != 3; }
+    float rpm() const;
+    float engine_output() const { return engine_torque_; }  // Motormoment des letzten Schritts, kN*m
+    float clutch() const { return drivetrain_.clutch; }
+    float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
+    float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
+
+    const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
+    const CarInfo& info() const { return info_; }
+
+    // Weltmatrix des Modells (Zeilenvektoren wie D3D): Zeilen vorn, links, oben, Modellursprung.
+    // Enthält Wanken, Nicken und Einfedern der Karosserie.
+    Mat4 world_matrix() const;
+    // Weltmatrix eines Rads: Zeilen vorn (mit Lenkwinkel), links, oben, Radmitte; ohne Raddrehung.
+    Mat4 wheel_matrix(int i) const;
+
+private:
+    static constexpr float kDegToRad = 3.14159265f / 180.0f;
+
+    struct Body {  // RigidBody 0x584800
+        Vec3 pos;                    // +0x20
+        Vec3 axis[3];                // +0x30: Zeilen vorn, links, oben (Welt)
+        Vec3 momentum;               // +0x70
+        Vec3 ang_momentum;           // +0x80
+        float rest = 0;              // +0x90
+        Vec3 vel, omega;             // +0xa0, +0xc0
+        Vec3 force, torque;          // +0x110, +0x120
+        float mass = 0, inv_mass = 0;  // +0x144, +0x148
+        float inv_inertia[3][3] = {};         // +0x150
+        float inv_inertia_ground[3][3] = {};  // +0x190
+        bool use_ground_inertia = true;  // +0x138
+        bool damp_spin = true;           // +0x134
+        bool rest_damping = true;        // +0x130
+        float yaw_cap = 0;               // +0x1e0
+    };
+    struct Wheel {  // Wheel 0x5868e0 und Suspension 0x5883e0 zusammen
+        // Rad
+        float angle = 0, omega = 0;    // +0x24, +0x28 (Zustand)
+        float radius = 0, inertia = 0;  // tire+0x10, +0x2c
+        float torque = 0;              // +0x108
+        int locked = 0;                // +0x10c
+        int direction = 1;             // +0x110: 0 nur vorwärts, 1 frei, 2 nur rückwärts
+        float avg_torque = 0;          // +0x114
+        float fx = 0, fy = 0;          // +0x118, +0x11c
+        Vec3 world_force;              // +0x120
+        Vec3 contact;                  // +0x130
+        Vec3 normal{0, 0, 1};          // +0x140
+        bool sliding = false;          // +0x154
+        bool in_contact = false;       // +0x155
+        float load = 0;                // +0x158
+        float slip = 0;                // +0x160 (je Teilschritt zurückgesetzt)
+        float slip_hold = 0;           // +0x164 (bleibt stehen, DriveTrain 0x46d830)
+        float grip_use = 0;            // +0x168
+        float brake = 0, handbrake = 0;  // +0x170, +0x174
+        float grip_scale = 1;          // +0x178
+        float slip_angle = 0;
+        Vec3 local_axis[3];            // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
+        Vec3 world_axis[3];            // +0x70
+        Vec3 hub;                      // +0xa0
+        Vec3 hub_velocity;             // +0xf0
+        const TireInfo* tire = nullptr;  // +0x18
+        // Federbein
+        const SuspensionInfo* susp = nullptr;  // +0x14
+        int partner = 0;               // +0x18 (Stabilisator)
+        Vec3 attach;                   // +0x90: Radposition minus Schwerpunkt
+        float preload = 0;             // +0x88
+        float x = 0, x_rate = 0;       // +0x1c, +0x20
+        float spring_force = 0;        // +0x24
+        bool spring_contact = false;   // +0x80
+        int steer_index = -1;          // +0xac: Lenkmatrix 0 oder 1, -1 = ungelenkt
+    };
+    struct Engine {  // Engine 0x46c7c0
+        float omega = 0;        // +0x14 (Zustand)
+        float throttle = 0;     // +0x78
+        float reaction = 0;     // +0x7c Gegenmoment der Kupplung
+        float throttle_scale = 1;  // +0x80
+        float limiter_until = 0;   // +0x9c
+    };
+    struct DriveTrain {  // DriveTrain 0x46d390
+        float clutch = 1;       // +0x14 (Zustand)
+        int target = 2;         // +0x38
+        int gear = 2;           // +0x3c
+        int state = 3;          // +0x44: 0 öffnet, 1 offen, 2 schließt, 3 geschlossen
+        int pending = 0;        // +0x48
+        float shaft_omega = 0;  // +0x4c
+        float last_slip_rpm = 0;  // +0x58
+        float launch = 0;       // +0x68
+        float clutch_torque = 0;  // +0x70
+        float up_offset = 0, down_offset = 0;  // +0x78, +0x7c
+        std::array<float, 10> up_rpm{};    // +0x80
+        std::array<float, 10> down_rpm{};  // +0xa4
+        float idle_brake = 0;   // +0xe4
+        const float* row = nullptr;  // +0x1c: Zeile der Tabelle 0x6f0fc0 nach Antriebsart
+    };
+
+    void frame_setup(float dt);
+    void integrate(float h);
+    void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const;
+    void aux_all();
+    void aux_body();
+    void aux_wheel(Wheel& w);
+    void aux_suspension(Wheel& w);
+    void aux_engine();
+    void aux_drivetrain();
+    void bottom_out();
+    void post_step();
+    void solve_contacts();
+    void tire_forces(Wheel& w);
+    void tire_clamp(Wheel& w);
+    void lock_test(Wheel& w, float limit);
+    float lateral_curve(const Wheel& w, float load, float slip_abs) const;
+    float engine_torque_now() const;
+    float shaft_speed() const;
+    float shaft_accel() const;
+    float driven_slip() const;
+    void apply_clutch_torque(float t);
+    void clutch_torques();
+    void clutch_iteration();
+    void engine_drag_limit();
+    bool idling() const;
+    void sync_wheels_to_engine(float engine_omega);
+    void auto_gearbox(int request);
+    void random_offsets();
+    void steering(const VehicleControls& c, float dt);
+    void refresh_state();
+    void to_world(Vec3 local, Vec3& out) const;
+    Vec3 omega_from(Vec3 l) const;
+
+    CarInfo info_;
+    const GroundSource& ground_;
+    std::array<float, 9> torque_curve_{};
+
+    Body body_;
+    std::array<Wheel, 4> w_{};
+    Engine engine_;
+    DriveTrain drivetrain_;
+    std::array<WheelState, 4> view_{};
+
+    float time_ = 0;          // eigene Uhr statt DAT_0073ad34 * 0.00025 (Begrenzer)
+    float h_ = 0;             // laufender Teilschritt (0x6f0738)
+    float handbrake_ramp_ = 1;  // this+0x7c
+    float steer_deg_ = 0;     // Driver+0x70 als Grad
+    float steer_input_prev_ = 0;
+    bool countersteer_ = false;  // Driver+4
+    float steer_limit_prev_ = 0;  // Driver+0x74
+    int gear_request_ = -1;   // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
+    bool reverse_latch_ = false;  // RealDriver+0x2b0
+    float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0
+    float engine_torque_ = 0;
+    int wheels_on_ground_ = 0;
+    float forward_speed_ = 0;
+    uint32_t rng_ = 0x2d0;    // Zufallszustand wie DAT_007361f8+0x2d0, je Auto fest
+};
+
+}  // namespace nfsu

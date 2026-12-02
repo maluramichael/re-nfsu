@@ -1,0 +1,50 @@
+#pragma once
+#include <d3d9.h>
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "frontend/feng_renderer.h"
+#include "frontend/font.h"
+#include "frontend/front_end_flow.h"
+#include "gfx/texture_cache.h"
+
+namespace nfsu {
+class Window;
+}
+
+namespace nfsu::frontend {
+
+// Das Hauptmenü als fertiges Modul: lädt Pakete, Texturen, Schriften und Sprachtexte aus dem
+// Spielverzeichnis, nimmt Tasten an, spielt die Skripte ab und zeichnet. Nach außen nur RaceRequest.
+//
+//   FrontEnd menu(d3d, data_dir);
+//   jedes Bild: menu.handle_input(window); menu.update(dt); menu.draw(w, h);
+//               if (auto r = menu.take_race_request()) { ... Rennen r->track_id im Modus r->mode ... }
+//
+// Tasten: Pfeile wählen, Enter bestätigt, Rücktaste geht zurück (Escape schließt in Window das Fenster).
+class FrontEnd {
+public:
+    FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
+
+    // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt).
+    void handle_input(const Window& window);
+    void press(MenuKey key) { flow_.press(key); }
+    void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
+    // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).
+    void draw(int width, int height);
+
+    std::optional<RaceRequest> take_race_request() { return flow_.take_race_request(); }
+    const FrontEndFlow& flow() const { return flow_; }
+
+private:
+    IDirect3DDevice9* device_;
+    TextureCache textures_;
+    std::vector<Font> fonts_;
+    FrontEndFlow flow_;
+    FengRenderer renderer_;
+    bool keys_[6] = {};
+};
+
+}  // namespace nfsu::frontend

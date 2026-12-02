@@ -1,0 +1,223 @@
+#include "fx/race_effects.h"
+
+#include <cmath>
+
+#include "assets/chunk.h"
+#include "assets/solid_markers.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "fx/effects_renderer.h"
+#include "physics/vehicle.h"
+
+namespace nfsu::fx {
+namespace {
+
+constexpr float kWorldStep = 1.0f / 60.0f;
+
+bool is_exhaust(uint32_t h) {
+    return h == marker_hash::Exhaust || h == marker_hash::LeftExhaust || h == marker_hash::RightExhaust ||
+           h == marker_hash::CentreExhaust || h == marker_hash::ExhaustLeft || h == marker_hash::ExhaustRight;
+}
+
+Vec3 row(const Mat4& m, int r) { return {m.m[r][0], m.m[r][1], m.m[r][2]}; }
+
+Vec3 to_world_point(const Mat4& m, Vec3 p) { return row(m, 0) * p.x + row(m, 1) * p.y + row(m, 2) * p.z + row(m, 3); }
+Vec3 to_world_dir(const Mat4& m, Vec3 d) { return row(m, 0) * d.x + row(m, 1) * d.y + row(m, 2) * d.z; }
+
+}  // namespace
+
+RaceEffects::RaceEffects(IDirect3DDevice9* device, const std::string& data_dir, EffectsOptions options)
+    : device_(device), options_(options), post_(device) {
+    const std::string globalb = path_join(path_join(data_dir, "Global"), "GLOBALB.BUN");
+    if (file_exists(globalb)) defs_ = load_particle_defs(ChunkFile::load(globalb));
+    log_line("Effekte: %u Partikel-Definitionen aus GLOBALB", unsigned(defs_.size()));
+    system_.set_low_detail(options_.low_detail);
+    car_fx_ = std::make_unique<CarEffects>(defs_, system_);
+    renderer_ = std::make_unique<EffectsRenderer>(device, data_dir);
+    car_dir_ = path_join(data_dir, "Cars");
+    data_dir_ = data_dir;
+}
+
+void RaceEffects::set_track(int track_id) {
+    lamps_.clear();
+    const std::string path = path_join(path_join(data_dir_, "Tracks"), "TRACKB" + std::to_string(track_id) + ".lzc");
+    if (!file_exists(path)) return;
+    lamps_ = load_lamp_flares(ChunkFile::load(path));
+    log_line("Effekte: Strecke %d mit %u Lampen (0x135102)", track_id, unsigned(lamps_.size()));
+}
+
+RaceEffects::~RaceEffects() = default;
+
+void RaceEffects::add_car(size_t index, const std::string& car, const std::vector<uint32_t>& solid_hashes) {
+    if (markers_.size() <= index) markers_.resize(index + 1);
+    CarMarkers& out = markers_[index];
+    out = {};
+    const std::string path = path_join(path_join(car_dir_, car), "GEOMETRY.BIN");
+    if (!file_exists(path)) return;
+    const auto all = load_solid_markers(ChunkFile::load(path));
+    // 0x56cc40 geht die 30 Teile des Autos durch; je Markername zählt hier der erste Fund.
+    auto consider = [&](const std::vector<SolidMarker>& list) {
+        for (const SolidMarker& m : list) {
+            int type = 0;
+            if (is_car_light(m.hash, &type)) {
+                bool seen = false;
+                for (const CarLightMarker& l : out.lights) seen = seen || l.hash == m.hash;
+                if (!seen) out.lights.push_back({m.hash, type, m.position(), row(m.matrix, 2)});
+            } else if (is_exhaust(m.hash)) {
+                out.exhausts.push_back(m.matrix);
+            }
+        }
+    };
+    if (solid_hashes.empty()) {
+        for (const auto& kv : all) consider(kv.second);
+    } else {
+        for (uint32_t h : solid_hashes) {
+            auto it = all.find(h);
+            if (it != all.end()) consider(it->second);
+        }
+    }
+    log_line("Effekte: %s mit %u Lichtern, %u Auspuffmarkern", car.c_str(), unsigned(out.lights.size()),
+             unsigned(out.exhausts.size()));
+}
+
+CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) const {
+    const Vehicle& v = *c.vehicle;
+    CarFxInput in;
+    in.id = int(index) + 1;
+    in.world = v.world_matrix();
+    in.velocity = v.velocity();
+    in.speed = v.speed();
+    const Vec3 to_eye = eye - v.position();
+    in.camera_distance = std::sqrt(dot(to_eye, to_eye));
+    in.human = c.human;
+    in.nitro = c.nitro;
+    in.gear = float(v.gear()) + (v.shifting() ? 0.5f : 0.0f);
+    in.rpm = v.rpm();
+    in.idle_rpm = v.info().engine.idle_rpm;
+    in.max_rpm = v.info().engine.max_rpm;
+    for (int i = 0; i < 4; ++i) {
+        const WheelState& w = v.wheel(i);
+        CarFxWheel& o = in.wheels[size_t(i)];
+        o.position = w.contact;
+        o.grounded = w.grounded;
+        o.front = w.front;
+        // Schlupf: längs wheel+0x160 (Radumfang - Fahrt), quer = Geschwindigkeit des Aufstandspunkts entlang der
+        // Radquerachse (vermutet als Bedeutung von car+0x374).
+        const Vec3 r = w.contact - v.position();
+        const Vec3 point_velocity = v.velocity() + cross(v.up() * v.yaw_rate(), r);
+        const float c_ = std::cos(w.steer), s_ = std::sin(w.steer);
+        const Vec3 wheel_left = v.left() * c_ - v.forward() * s_;
+        o.slip_x = w.slip_speed;
+        o.slip_y = dot(point_velocity, wheel_left);
+    }
+    if (index < markers_.size()) in.exhausts = markers_[index].exhausts;
+    return in;
+}
+
+void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye, const Mat4& view) {
+    // Reset des Geräts (Größenänderung, verlorenes Gerät) scheitert, solange die D3DPOOL_DEFAULT-Ziele leben.
+    // update läuft auch in Bildern, in denen begin_frame ausfällt: hier freigeben, begin_scene legt sie neu an.
+    if (device_->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) post_.release();
+
+    cars_ = cars;
+    frame_ = blur_.update(eye, view, dt, options_.force_special_camera);
+    log_status(dt);
+    if (!options_.particles) return;
+    system_.set_viewers({eye});
+    // Weltschritt 0x420b40: erst System B bewegen (0x421012), dann je Auto die Effekte (0x4210e3).
+    step_accumulator_ += dt;
+    int steps = 0;
+    while (step_accumulator_ >= kWorldStep && steps < 8) {
+        step_accumulator_ -= kWorldStep;
+        ++steps;
+        system_.update(kWorldStep);
+        for (size_t i = 0; i < cars.size(); ++i) {
+            if (!cars[i].vehicle) continue;
+            const CarFxInput in = car_input(i, cars[i], eye);
+            if (in.camera_distance > 150.0f) continue;  // 0x421080: nur Autos unter 150 m (0x6b7c54)
+            car_fx_->update(in, kWorldStep);
+        }
+    }
+    if (steps == 8) step_accumulator_ = 0;
+}
+
+void RaceEffects::log_status(float dt) {
+    log_timer_ -= dt;
+    if (log_timer_ > 0) return;
+    log_timer_ = 1.0f;
+    float max_slip = 0, max_level = 0;
+    if (!cars_.empty() && cars_[0].vehicle) {
+        const CarFxInput in = car_input(0, cars_[0], {});
+        for (int i = 0; i < 4; ++i) {
+            const CarFxWheel& w = in.wheels[size_t(i)];
+            const float s = std::sqrt(w.slip_x * w.slip_x + w.slip_y * w.slip_y);
+            if (s > max_slip) max_slip = s;
+            const float l = car_fx_->skid_level(1, i);
+            if (l > max_level) max_level = l;
+        }
+    }
+    log_line("Effekte: Auge %.1f m/s, Unschärfe t %.3f Blendfaktor %u (%s), Partikel %u in %u Gruppen, "
+             "Schlupf Spieler max %.1f m/s, Qualm %.2f, Lichtschein %u Vierecke, Unschärfe-Durchläufe %d",
+             frame_.speed, frame_.strength, unsigned(frame_.blend), frame_.active ? "an" : "aus",
+             unsigned(system_.particle_count()), unsigned(system_.group_count()), max_slip, max_level,
+             unsigned(flare_quads_), post_.blur_passes());
+}
+
+void RaceEffects::contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity, float impulse, float closing_speed,
+                          int surf) {
+    if (!options_.particles) return;
+    car_fx_->contact(int(car) + 1, position, normal, velocity, surf, impulse, closing_speed);
+}
+
+bool RaceEffects::begin_scene(uint32_t clear_argb) {
+    scene_active_ = options_.motion_blur && post_.begin_scene_target(clear_argb);
+    return scene_active_;
+}
+
+void RaceEffects::after_world() {
+    if (scene_active_) post_.apply_speed_blur(frame_);
+}
+
+void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width) {
+    const Mat4 view_proj = view * projection;
+    const Vec3 right{view.m[0][0], view.m[1][0], view.m[2][0]};
+    const Vec3 up{view.m[0][1], view.m[1][1], view.m[2][1]};
+    const Vec3 forward{view.m[0][2], view.m[1][2], view.m[2][2]};
+    if (options_.particles) renderer_->draw_particles(device_, system_.build(right, up), view_proj);
+
+    flare_quads_ = 0;
+    if (!options_.flares) return;
+    FlareView fv;
+    // Auge aus der Blickmatrix zurückrechnen: eye = -(t * R^T).
+    const Vec3 t{view.m[3][0], view.m[3][1], view.m[3][2]};
+    fv.eye = (right * t.x + up * t.y + forward * t.z) * -1.0f;
+    fv.right = right;
+    fv.up = up;
+    fv.forward = forward;
+    fv.focal_pixels = projection.m[0][0] * viewport_width * 0.5f;  // [Ansicht+0xc] (0x40dd00)
+    std::vector<FlareQuad> quads;
+    for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
+        if (!cars_[i].vehicle) continue;
+        const Mat4 world = cars_[i].vehicle->world_matrix();
+        for (const CarLightMarker& m : markers_[i].lights) {
+            FlareLight l;
+            l.position = to_world_point(world, m.position);
+            l.direction = normalize(to_world_dir(world, m.direction));
+            l.type = m.type;
+            l.intensity = car_light_intensity(m.type, cars_[i].brake, false);
+            build_flare(l, fv, quads);
+        }
+    }
+    // LampFlares_Draw 0x544f30 für die Spieleransicht (Modus 0). Das Spiel geht nur die Lampen der Sektionen des
+    // Grenzpolygons um die Kamera durch (0x544e90); hier alle der Strecke, die Abstandsgrenze (200 m) blendet aus.
+    for (const FlareLight& lamp : lamps_) build_flare(lamp, fv, quads);
+    flare_quads_ = quads.size();
+    renderer_->draw_flares(device_, quads, view_proj);
+}
+
+void RaceEffects::end_scene() {
+    if (scene_active_) post_.apply_post();
+    scene_active_ = false;
+}
+
+}  // namespace nfsu::fx
