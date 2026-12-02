@@ -5,6 +5,7 @@
 #include <string>
 
 #include "assets/chunk.h"
+#include "assets/collision.h"
 #include "assets/track_data.h"
 #include "check.h"
 #include "core/file.h"
@@ -119,4 +120,21 @@ NFSU_TEST(drift_race_sim) {
                 d->leaderboard()[1].points, d->leaderboard()[2].points);
     check(sim.racer_count() == 1 && d->leaderboard().size() == 4, "Drift: allein auf der Strecke, 4 Wertungssätze");
     check(d->leaderboard()[0].points > 0, "Drift: Wertungsgegner haben Punkte aus den Zonen");
+}
+
+NFSU_TEST(drift_bonus_surface) {
+    // Belag je Bodenpolygon der Driftstrecken; Belag 3 gibt den Bonus (0x43e6e0, docs/module-drift.md 3.3).
+    int with3 = 0;
+    for (int id = 1301; id <= 1308; ++id) {
+        const CollisionData c = CollisionData::load(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB" + std::to_string(id) + ".lzc")));
+        int count[256] = {};
+        for (const CollisionPolygon& p : c.polygons())
+            if (p.is_ground()) ++count[p.surface];
+        std::printf("     %d Belag:", id);
+        for (int s = 0; s < 256; ++s)
+            if (count[s]) std::printf(" %d:%d", s, count[s]);
+        std::printf("\n");
+        with3 += count[3] > 0;
+    }
+    check(with3 > 0, "Belag 3 kommt auf " + std::to_string(with3) + " von 8 Driftstrecken vor");
 }

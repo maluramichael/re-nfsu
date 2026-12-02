@@ -1,5 +1,7 @@
 #include "game/player_input.h"
 
+#include <cmath>
+
 #include <utility>
 
 #include "platform/window.h"
@@ -54,6 +56,33 @@ void PlayerInput::update() {
     previous_ = current_;
     current_ = ActionState{};
     for (const auto& s : sources_) s->poll(current_);
+}
+
+void map_joystick(const JoystickState& j, ActionState& state) {
+    constexpr float kDead = 0.1f;
+    auto live = [&](float v) { return v > kDead ? (v - kDead) / (1.0f - kDead) : 0.0f; };
+    if (std::fabs(j.x) > kDead) {
+        state.steer_axis = -(j.x > 0 ? live(j.x) : -live(-j.x));
+        state.has_steer_axis = true;
+    }
+    state.raise(GameAction::Throttle, live(-j.y));
+    state.raise(GameAction::Brake, live(j.y));
+    constexpr GameAction kButtons[7] = {GameAction::Nitrous,  GameAction::Handbrake, GameAction::ShiftDown,
+                                        GameAction::ShiftUp,  GameAction::LookBack,  GameAction::Camera,
+                                        GameAction::Respot};
+    for (int i = 0; i < 7; ++i)
+        if (j.buttons & (1u << i)) state.raise(kButtons[i], 1.0f);
+    // Steuerkreuz links/rechts wie die Pfeiltasten (90 Grad = rechts, 270 Grad = links).
+    if (j.pov >= 0) {
+        const int deg = j.pov / 100;
+        if (deg > 45 && deg < 135) state.raise(GameAction::Right, 1.0f);
+        if (deg > 225 && deg < 315) state.raise(GameAction::Left, 1.0f);
+    }
+}
+
+void JoystickSource::poll(ActionState& state) {
+    JoystickState j;
+    if (joystick_.poll(j)) map_joystick(j, state);
 }
 
 VehicleControls PlayerInput::controls() const {

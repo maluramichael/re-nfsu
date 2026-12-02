@@ -212,13 +212,13 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Wandstoß nach Contact::ResolveImpulse 0x46bae0 (Werte von CarCollisionBody), die Kontaktsuche ist eigen (Kugeln statt GJK, `module-dynamics.md`). Autos stoßen sich mit demselben Stoß (Kontaktsuche eigen); Crashkamera ab Stoß 35 angeschlossen, Stoßfunken fehlen.
 - Gummiband der KI nachgebaut (0x44bd10, 0x44c010, Tabelle RacerAITuning 0x34b00, Wirkung 0x479160 auf Motormoment und Reifengrenzen; `engine/game/rubber_band.h`), Können der KI fest 4. Nitro mit Tuning-Stufe (`-tune`, Taste Leertaste oder N): Tank CarState+0x3b0..+0x3bc, Zünden 0x4654f0, Brennen bis zum Rest (0x4286a0), Zuschlag Kurve mal Stärke im Motor 0x46cff0; die KI zündet nach 0x44cac0 (vier Räder am Boden, ab Gang 2, Wartezeit je Können aus RacerAITuning). Drift-Wertung (DriftManager 0x43e310, Driftposten, Rangliste mit drei Wertungsgegnern über die Zonen Typ 6, HUD_Drift.fng, Ergebnis; ohne Belag 3 und Zusatzposten, `module-drift.md`). Drift- und Dragphysik nach Rennart (`-event drift|drag`, aus dem Menü durchgereicht, `-difficulty 0..2`): Mischzeile 0x473fc0 in 0x57f2b0, Gierdämpfung 0x479350, Drag-Nicken 0x479290, Nitrostoß im Drag, Gegenlenktabelle je Art. Lenkhilfskraft 0x42a860, Motorwackeln 0x46ccc0 fehlen. Startimpuls 0x479640 und Leistungsklasse (RideInfo+0x424) sind nachgebaut (`module-dynamics.md`); die Lücke SKYLINE 0-60 mph (4,38 s) bleibt, der Impuls greift beim Allrad nicht.
 - Startzustand in `Vehicle::reset` (Leerlauf, Kupplung offen) ist vermutet; Rennen 1102 hängt daran. Die KI ist eine eigene Routen-KI, noch auf das alte Fahrmodell abgestimmt (fährt auf 1001 durch den Park).
-- Im Stillstand ein Zittern von etwa 0,03 m/s, Belag immer Asphalt.
+- Im Stillstand ein Zittern von etwa 0,03 m/s (Ruhedämpfung wie im Original, Vergleich auf dem XP-Testrechner offen). Belag je Rad aus der Kollision mit den Reibwerten der Tabelle 0x6ef2f0 (nur Belag 8 und 9 weichen von 1 ab).
 
 **Grafik**
 - Lichtschein der Autos: Flare-Typ je Marker und Textur-Tabelle 0x72fa14 ungeklärt. LIGHTSTREAKS 0x409b70, Weltemitter (0x35020) und Smokeables fehlen.
 - Autos: Vinyls, Abziehbilder, Neon fehlen; Laternen der Strecke (LightTree 0x5413e0) wirken nicht aufs Autolicht; Radmatrizen des Spiels (FUN_0042a120) nicht gelesen.
-- Cubemap-Seiten ohne Partikel und Schein; Seitenkameras (0x40ad60) nicht gegen das Original geprüft. Track-Modus mit `Mat4::perspective` statt 0x40dd00.
-- Zuschauer ohne Knochenanimation, kein echtes Streaming, Strecke 1001 vermisst 3 Texturen, 1201 60; `STREAML1RX.BUN` (1099) lädt nicht.
+- Cubemap-Seiten ohne Partikel und Schein; Seitenkameras (0x40ad60) nicht gegen das Original geprüft.
+- Zuschauer ohne Knochenanimation, kein echtes Streaming, Strecke 1001 vermisst 3 Texturen, 1201 60. Die Teststrecke 1099 lädt mit dem Streckenlader (39 Blöcke, Himmel, Start; 02.12.2026); nur das Laden der ganzen `STREAML1RX.BUN` über den alten Weg scheitert an TRN_GUARDRAIL_01.
 - Bildzeit: Sektionswahl und Zeichenaufrufe nicht optimiert (Hüllbaum 0x34104 ungenutzt). Das Original zeichnet die sechs Cubemap-Seiten auch in jedem Bild (alle Ansichten fest aktiv, RenderViews_InitLists 0x40ac80). Echte Zahlen kommen erst vom XP-Testrechner.
 
 **Kamera**
@@ -227,7 +227,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Anzeige, Eingabe, Oberfläche**
 - HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
-- DirectInput 8 fehlt (Lenkrad, Pad). Pause ohne Optionen (MU_PauseOptions_PC.fng), Ergebnis ohne PostRaceMenu/PostRaceStats.
+- DirectInput 8 (`platform/joystick`, `JoystickSource`): erstes Spielgerät wie EZWheel 0x418e10/0x419220, Belegung eigen (X lenkt, Y Gas/Bremse, Knöpfe 0..6, Steuerkreuz), ohne Kraftrückmeldung und ohne Menüsteuerung; mangels Gerät auf dem Entwicklungsrechner nur die Zuordnung getestet (`input_joystick_mapping`). Exe importiert dafür DINPUT8.dll (auf XP vorhanden). Pause ohne Optionen (MU_PauseOptions_PC.fng), Ergebnis ohne PostRaceMenu/PostRaceStats.
 - Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte, Optionsmenüs fehlen. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: die Listen, Vorschaubilder, Markenlogos, Wertebalken und Preise baut das Spiel im Code (GarageMainScreen 0x4af620, GaragePerfTuner 0x50a5d0), das ist nicht nachgebaut; die optischen Teile der Garage (Karosserie, Felgen, Lack, Vinyls, Abziehbilder) fehlen.
 
 **Ton**

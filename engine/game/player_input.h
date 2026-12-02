@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "physics/vehicle.h"
+#include "platform/joystick.h"
 
 namespace nfsu {
 
@@ -73,6 +74,21 @@ public:
 private:
     const Window& window_;
     std::vector<KeyBinding> bindings_;
+};
+
+// Belegung eines DirectInput-Geräts. Eigene Vorgabe, weil die Achsenbelegung der Geräteplätze (+0x244..+0x268) nicht
+// gelesen ist: X lenkt (RealDriver::JoyHandler_Steer 0x461840, Mitte 0, rechts negativ), Y nach vorn Gas, nach hinten
+// Bremse, Totzone 0.1; Knöpfe 0 Nitro, 1 Handbremse, 2 runter, 3 hoch, 4 Rückblick, 5 Kamera, 6 Zurücksetzen.
+void map_joystick(const JoystickState& j, ActionState& state);
+
+class JoystickSource final : public InputSource {
+public:
+    explicit JoystickSource(HWND window) : joystick_(window) {}
+    void poll(ActionState& state) override;
+    const Joystick& joystick() const { return joystick_; }
+
+private:
+    Joystick joystick_;
 };
 
 class PlayerInput {

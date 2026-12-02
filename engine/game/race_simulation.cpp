@@ -241,7 +241,9 @@ void RaceSimulation::update_drift() {
     f.x = v.position().x;
     f.y = v.position().y;
     f.finished = me.finished;
-    // Bonusbelag (Belag 3) fehlt: die Kollision liefert noch keinen Belag je Rad.
+    // Bonusbelag: Räder auf Belag 3 (CarState+0x314, 0x43e6e0).
+    for (int k = 0; k < 4; ++k) f.bonus_wheels += v.wheel(k).grounded && v.wheel(k).surface == 3;
+    f.top_speed = v.theoretical_top_speed();
     drift_->update(f);
     if (drift_->take_reset_request()) request_player_reset();
 }
