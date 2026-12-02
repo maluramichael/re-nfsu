@@ -13,6 +13,7 @@
 #include "core/file.h"
 #include "core/hash.h"
 #include "offscreen.h"
+#include "scene/world_view.h"
 #include "validation/inventory.h"
 
 namespace nfsu::validate {
@@ -87,6 +88,8 @@ void Stage::unload() {
 
 void Stage::reset() {
     car_.clear();
+    car_model_.reset();
+    car_part_count_ = 0;
     car_textures_.reset();
     car_texture_hashes_.clear();
     car_world_ = Mat4::identity();
@@ -100,10 +103,37 @@ void Stage::reset() {
     draw_distance_ = 600.0f;
 }
 
+// Rennauto wie im Rennen: Teile aus der Datenbank, Lack, Räder, car.efx. false, wenn das Auto dort fehlt.
+bool Stage::load_car_model(const std::string& car) {
+    try {
+        if (!catalog_) catalog_ = std::make_unique<CarCatalog>(game_dir_);
+        const CarAssembly assembly = assemble_car(*catalog_, car);
+        catalog_->upload_textures(*car_textures_);
+        car_model_ = std::make_unique<CarModel>(gfx_.d3d(), *car_textures_, assembly);
+        car_model_bounds_ = Bounds{};
+        car_model_bounds_.add(assembly.bounds_min);
+        car_model_bounds_.add(assembly.bounds_max);
+        car_part_count_ = assembly.pieces.size();
+        events_.stat("car_parts", std::to_string(car_part_count_));
+        events_.stat("car_render", "car.efx");
+        return true;
+    } catch (const std::exception& e) {
+        car_model_.reset();
+        events_.issue("info", car + ": nicht als Rennauto baubar (" + e.what() + "), zeige die Solids über gfx/Model");
+        return false;
+    }
+}
+
 void Stage::load_car(const std::string& car) {
     car_.clear();
+    car_model_.reset();
+    car_part_count_ = 0;
     car_texture_hashes_.clear();
     car_textures_ = std::make_unique<TextureCache>(gfx_.d3d());
+    if (!validation::is_part_library(car) && load_car_model(car)) {
+        place_car();
+        return;
+    }
     const std::string cars = path_join(game_dir_, "Cars");
     const std::string dir = path_join(cars, car);
     if (!file_exists(path_join(dir, "GEOMETRY.BIN"))) throw std::runtime_error("Auto fehlt: Cars/" + car + "/GEOMETRY.BIN");
@@ -164,7 +194,9 @@ void Stage::load_car(const std::string& car) {
             if (p.bounds.valid()) p.bounds = Bounds{p.bounds.min + (slot - c), p.bounds.max + (slot - c)};
         }
     }
+    car_part_count_ = car_.size();
     events_.stat("car_parts", std::to_string(car_.size()));
+    events_.stat("car_render", "gfx/model");
     events_.stat("car_textures", std::to_string(car_texture_hashes_.size()));
     if (unsupported) events_.issue("warnung", std::to_string(unsupported) + " Solids mit Vertexformat, das gfx/model nicht kennt");
     if (!missing.empty()) {
@@ -200,14 +232,27 @@ void Stage::load_track(const std::string& id) {
                                  " 0x34108) gefunden");
     overlay_.reset();
     city_active_ = false;
-    if (files.stream != city_path_ || !city_) {
+    // Strecke mit Nummer: wie im Rennen (Region, Streamingtabellen, Himmel, world*.efx). Sonst die ganze
+    // STREAM-Datei über die alte Schnittstelle.
+    const bool numeric = !id.empty() && id.find_first_not_of("0123456789") == std::string::npos;
+    const std::string key = numeric ? "track:" + id : files.stream;
+    if (key != city_path_ || !city_) {
         // Cache erst nach erfolgreichem Laden wieder gültig: scheitert City, darf die nächste Strecke
         // mit derselben Datei nicht auf einen leeren Zeiger treffen.
         city_path_.clear();
         city_.reset();
         world_textures_ = std::make_unique<TextureCache>(gfx_.d3d());
-        city_ = std::make_unique<City>(gfx_.d3d(), *world_textures_, files.stream);
-        city_path_ = files.stream;
+        if (numeric) {
+            try {
+                city_ = std::make_unique<City>(gfx_.d3d(), *world_textures_, game_dir_, std::stoi(id));
+            } catch (const std::exception& e) {
+                events_.issue("warnung", "Strecke " + id + " nicht wie im Rennen ladbar (" + e.what() +
+                                             "), nehme die ganze STREAM-Datei");
+                world_textures_ = std::make_unique<TextureCache>(gfx_.d3d());
+            }
+        }
+        if (!city_) city_ = std::make_unique<City>(gfx_.d3d(), *world_textures_, files.stream);
+        city_path_ = city_->has_track() ? key : files.stream;
     }
     // Streckeneigene Texturen kommen in denselben Cache wie die der Stadt (TextureCache kennt keine Ebenen);
     // gleiche Hashes überschreibt die zuletzt geladene Strecke. Fehler hier kosten nur diesen Teil.
@@ -217,7 +262,7 @@ void Stage::load_track(const std::string& id) {
         events_.issue("fehler", "TEX" + id + "TRACK.BIN: " + e.what());
     }
     try {
-        if (!files.stream_overlay.empty())
+        if (!city_->has_track() && !files.stream_overlay.empty())
             overlay_ = std::make_unique<City>(gfx_.d3d(), *world_textures_, files.stream_overlay);
     } catch (const std::exception& e) {
         events_.issue("fehler", "Streckenteil " + files.stream_overlay.substr(files.stream_overlay.find_last_of("\\/") + 1) +
@@ -228,6 +273,7 @@ void Stage::load_track(const std::string& id) {
     city_active_ = true;
 
     events_.stat("stream", files.stream.substr(files.stream.find_last_of("\\/") + 1));
+    events_.stat("world_render", city_->has_track() ? "world.efx" : "alt");
     events_.stat("city_models", std::to_string(city_->model_count()));
     events_.stat("city_placements", std::to_string(city_->placement_count()));
     events_.stat("route_nodes", std::to_string(route_.size()));
@@ -243,7 +289,7 @@ Vec3 Stage::route_point(size_t index) const {
 
 void Stage::place_car() {
     car_world_ = Mat4::identity();
-    if (car_.empty() || route_.size() < 2) return;
+    if ((car_.empty() && !car_model_) || route_.size() < 2) return;
     const Vec3 start = route_point(0);
     const Vec3 dir = normalize(route_[1] - route_[0]);
     // Auto entlang der Route drehen (x vorn angenommen, wie app/main.cpp ohne Drehung; nicht belegt).
@@ -255,15 +301,21 @@ void Stage::place_car() {
     car_world_.m[3][0] = start.x;
     car_world_.m[3][1] = start.y;
     car_world_.m[3][2] = start.z;
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.1f %.1f %.1f", start.x, start.y, start.z);
+    events_.stat("car_position", buf);
 }
 
 Bounds Stage::car_world_bounds() const {
     Bounds b;
-    for (const Part& p : car_) {
-        if (!p.bounds.valid()) continue;
+    std::vector<Bounds> parts;
+    for (const Part& p : car_) parts.push_back(p.bounds);
+    if (car_model_) parts.push_back(car_model_bounds_);
+    for (const Bounds& pb : parts) {
+        if (!pb.valid()) continue;
         for (int corner = 0; corner < 8; ++corner) {
-            const Vec3 c = {corner & 1 ? p.bounds.max.x : p.bounds.min.x, corner & 2 ? p.bounds.max.y : p.bounds.min.y,
-                            corner & 4 ? p.bounds.max.z : p.bounds.min.z};
+            const Vec3 c = {corner & 1 ? pb.max.x : pb.min.x, corner & 2 ? pb.max.y : pb.min.y,
+                            corner & 4 ? pb.max.z : pb.min.z};
             const Mat4& w = car_world_;
             b.add({c.x * w.m[0][0] + c.y * w.m[1][0] + c.z * w.m[2][0] + w.m[3][0],
                    c.x * w.m[0][1] + c.y * w.m[1][1] + c.z * w.m[2][1] + w.m[3][1],
@@ -338,15 +390,39 @@ void Stage::render() {
     const Mat4 proj = Mat4::perspective(kFovY, float(gfx_.width()) / float(gfx_.height()), near_, far_);
     d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
     d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&proj));
-    if (city_active_) city_->draw(d3d, *world_textures_, eye_, draw_distance_);
-    if (overlay_) overlay_->draw(d3d, *world_textures_, eye_, draw_distance_);
-    for (const Part& p : car_) p.model->draw(d3d, *car_textures_, p.local * car_world_);
+    CarScene scene;
+    scene.view = view;
+    scene.projection = proj;
+    CarPose pose;
+    pose.body = car_world_;
+    auto draw_car = [&](IDirect3DDevice9* d) {
+        if (car_model_) car_model_->draw(d, *car_textures_, scene, pose);
+        for (const Part& p : car_) p.model->draw(d, *car_textures_, p.local * car_world_);
+    };
+    if (city_active_ && city_->has_track()) {
+        // Wie das Rennen: Weltdarstellung nach world*.efx, Autos an der Stelle von RenderFrameMain 0x409580.
+        CityView v;
+        v.eye = eye_;
+        v.forward = normalize(target_ - eye_);
+        v.view = view;
+        v.projection = proj;
+        v.viewport_width = float(gfx_.width());
+        v.flags = player_view_flags(false);
+        v.max_distance = draw_distance_ < 1e8f ? draw_distance_ : 0.0f;
+        v.time = 0;
+        v.draw_cars = draw_car;
+        city_->draw(d3d, *world_textures_, v);
+    } else {
+        if (city_active_) city_->draw(d3d, *world_textures_, eye_, draw_distance_);
+        if (overlay_) overlay_->draw(d3d, *world_textures_, eye_, draw_distance_);
+        draw_car(d3d);
+    }
     gfx_.end();
 }
 
 bool Stage::metric(const std::string& name, double& out) const {
     if (name == "textures") out = double((world_textures_ ? world_textures_->size() : 0) + (car_textures_ ? car_textures_->size() : 0));
-    else if (name == "car_parts") out = double(car_.size());
+    else if (name == "car_parts") out = double(car_part_count_);
     else if (name == "city_models") out = city_active_ ? double(city_->model_count()) : 0;
     else if (name == "city_placements") out = city_active_ ? double(city_->placement_count()) : 0;
     else if (name == "city_sections") out = city_active_ ? double(city_->section_count()) : 0;

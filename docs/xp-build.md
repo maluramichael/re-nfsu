@@ -48,7 +48,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `engine/core/` | `bytes.h`, `hash.h` (bStringHash), `file`, `log`, `math.h` (Vec3, Mat4 wie D3D) | |
 | `engine/assets/` | Chunk-Baum, JDLZ, TPK, Solids, Sektionen (`scenery`, `scenery_lod`), Streaming-Tabellen (`track_stream`), Rennroute, Zonen, Marker, Streckenliste und Karriere (`track_data`), Kollision (`collision`), Teile-Datenbank (`car_parts`), Marker (`solid_markers`), Texturflags und Material | `module-race.md`, `module-collision.md`, `module-car_visual.md`, `module-world_render.md` |
 | `engine/physics/` | `ground.h` (Vertrag GroundSource), `track_collision` (GroundSource, Wände, Kugelkontakte), `car_info` (CarTypeInfo 0x34600), `vehicle` (PhysicsMover 0x4774a0 mit RigidBody, Wheel, Suspension, Engine, DriveTrain), `dynamics_tables.h` | `module-collision.md`, `module-dynamics.md` |
-| `engine/game/` | `route`, `race` (RaceManager), `ai_driver`, `player_input`, `race_simulation` (Integration ohne Grafik) | `module-race.md`, `module-vehicle.md` |
+| `engine/game/` | `route`, `race` (RaceManager), `ai_driver`, `player_input`, `race_simulation` (Integration ohne Grafik), `rubber_band`, `drift_scoring` (Drift-Wertung) | `module-race.md`, `module-vehicle.md`, `module-drift.md` |
 | `engine/scene/` | `city` (Stadt nach den Regeln des Spiels), `world_view`, `world_effects` (Spiegelung, Scheinwerfer, Flares ohne D3D), `car_model` (car.efx, CarScene, CarPose), `chase_camera` mit `camera_*` (CubicCameraMover, Stoß, Sprungkamera), `free_camera` | `module-world_render.md`, `module-car_render.md`, `module-camera.md` |
 | `engine/gfx/` | `device`, `texture_cache`, `shader`, `model` (Welt), `world_shaders`, `car_mesh`, `car_lighting` (Kugelflächen-Licht), `car_environment` (Cubemap), `car_skin` (Lackhaut) | `module-car_render.md`, `module-world_render.md` |
 | `engine/fx/` | Geschwindigkeitsunschärfe, Postprocess, Partikel, Autoeffekte, Lichtschein, `race_effects` als Schnittstelle | `module-effects.md` |
@@ -83,7 +83,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 | `track` | Stadt einer Strecke mit freier Kamera, Spielerauto steht am Start. `-walls` zeichnet die Kollisionswände, `-cam` setzt die Kamera | W/A/S/D, Q/E, Pfeile, Umschalt |
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
 
-`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s. Beides dient Läufen ohne Tastatur. Escape schließt das Fenster (platform/window). Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
+`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s. Beides dient Läufen ohne Tastatur. Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options fehlt noch), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
 
 ## Meilensteine
 
@@ -210,7 +210,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Fahren und KI**
 - Wandstoß nach Contact::ResolveImpulse 0x46bae0 (Werte von CarCollisionBody), die Kontaktsuche ist eigen (Kugeln statt GJK, `module-dynamics.md`). Autos stoßen sich mit demselben Stoß (Kontaktsuche eigen); Crashkamera ab Stoß 35 angeschlossen, Stoßfunken fehlen.
-- Gummiband der KI nachgebaut (0x44bd10, 0x44c010, Tabelle RacerAITuning 0x34b00, Wirkung 0x479160 auf Motormoment und Reifengrenzen; `engine/game/rubber_band.h`), Können der KI fest 4. Nitro mit Tuning-Stufe (`-tune`, Taste Leertaste oder N): Tank CarState+0x3b0..+0x3bc, Zünden 0x4654f0, Brennen bis zum Rest (0x4286a0), Zuschlag Kurve mal Stärke im Motor 0x46cff0; die KI zündet nach 0x44cac0 (vier Räder am Boden, ab Gang 2, Wartezeit je Können aus RacerAITuning). Drift- und Dragphysik nach Rennart (`-event drift|drag`, aus dem Menü durchgereicht, `-difficulty 0..2`): Mischzeile 0x473fc0 in 0x57f2b0, Gierdämpfung 0x479350, Drag-Nicken 0x479290, Nitrostoß im Drag, Gegenlenktabelle je Art. Lenkhilfskraft 0x42a860, Motorwackeln 0x46ccc0 fehlen. Startimpuls 0x479640 und Leistungsklasse (RideInfo+0x424) sind nachgebaut (`module-dynamics.md`); die Lücke SKYLINE 0-60 mph (4,38 s) bleibt, der Impuls greift beim Allrad nicht.
+- Gummiband der KI nachgebaut (0x44bd10, 0x44c010, Tabelle RacerAITuning 0x34b00, Wirkung 0x479160 auf Motormoment und Reifengrenzen; `engine/game/rubber_band.h`), Können der KI fest 4. Nitro mit Tuning-Stufe (`-tune`, Taste Leertaste oder N): Tank CarState+0x3b0..+0x3bc, Zünden 0x4654f0, Brennen bis zum Rest (0x4286a0), Zuschlag Kurve mal Stärke im Motor 0x46cff0; die KI zündet nach 0x44cac0 (vier Räder am Boden, ab Gang 2, Wartezeit je Können aus RacerAITuning). Drift-Wertung (DriftManager 0x43e310, Driftposten, Rangliste mit drei Wertungsgegnern über die Zonen Typ 6, HUD_Drift.fng, Ergebnis; ohne Belag 3 und Zusatzposten, `module-drift.md`). Drift- und Dragphysik nach Rennart (`-event drift|drag`, aus dem Menü durchgereicht, `-difficulty 0..2`): Mischzeile 0x473fc0 in 0x57f2b0, Gierdämpfung 0x479350, Drag-Nicken 0x479290, Nitrostoß im Drag, Gegenlenktabelle je Art. Lenkhilfskraft 0x42a860, Motorwackeln 0x46ccc0 fehlen. Startimpuls 0x479640 und Leistungsklasse (RideInfo+0x424) sind nachgebaut (`module-dynamics.md`); die Lücke SKYLINE 0-60 mph (4,38 s) bleibt, der Impuls greift beim Allrad nicht.
 - Startzustand in `Vehicle::reset` (Leerlauf, Kupplung offen) ist vermutet; Rennen 1102 hängt daran. Die KI ist eine eigene Routen-KI, noch auf das alte Fahrmodell abgestimmt (fährt auf 1001 durch den Park).
 - Im Stillstand ein Zittern von etwa 0,03 m/s, Belag immer Asphalt.
 
@@ -226,12 +226,12 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Standpunkt und Sichtfeld der Sprungkamera vermutet (Straßenbreiten der Routenknoten nicht geladen), TrackCarCameraMover 0x485c00 fehlt, Rückspiegel 0x485300 fehlt.
 
 **Anzeige, Eingabe, Oberfläche**
-- HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Nitroanzeige und Rangliste fehlen, Ziellinien-Symbol für Sprints fehlt.
-- DirectInput 8 fehlt (Lenkrad, Pad). Escape schließt das Fenster statt Pause, kein Ergebnisbildschirm.
+- HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
+- DirectInput 8 fehlt (Lenkrad, Pad). Pause ohne Optionen (MU_PauseOptions_PC.fng), Ergebnis ohne PostRaceMenu/PostRaceStats.
 - Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte, Auto- und Optionsmenüs fehlen.
 
 **Ton**
 - Nicht angehört. Motor ist eine Schleife mit Tonhöhe statt der vier Stimmketten.
 
 **Prüfwerkzeuge**
-- `nfsu_validate` rendert Autos über gfx/Model und Strecken über die alte `City`-Schnittstelle, prüft also car.efx und die Weltdarstellung von Runde 2 nicht.
+- `nfsu_validate` zeichnet Rennautos über `assemble_car`/`CarModel` (car.efx) und Strecken mit Nummer wie das Rennen (Streamingtabellen, world*.efx); Teilebibliotheken und Strecken ohne Nummer gehen den alten Weg (gfx/Model, ganze STREAM-Datei). Kennzahlen `car_render`, `world_render`, `car_position`. Die Bodenhöhe des Autos kommt weiter aus `City::height_near` (1001: 71.0 statt 63.7 im Rennen).

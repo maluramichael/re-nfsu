@@ -69,7 +69,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN:
             keys_[wp & 0xff] = true;
-            if (wp == VK_ESCAPE) PostMessageA(hwnd_, WM_CLOSE, 0, 0);
+            if (wp == VK_ESCAPE && escape_closes_) PostMessageA(hwnd_, WM_CLOSE, 0, 0);
             return 0;
         case WM_KEYUP:
         case WM_SYSKEYUP:

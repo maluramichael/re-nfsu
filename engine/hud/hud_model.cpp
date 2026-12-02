@@ -35,12 +35,15 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         // 0x800000 (Rangliste) braucht zusätzlich die Option 0x78a3f9 und kein Spezialkamera-Abklingen.
         if (set.rear_view) lo |= 0x1000;
         // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.
-        if (s.racers <= 1) lo &= ~0x200u;
+        if (s.racers <= 1 && !s.drift) lo &= ~0x200u;
+        // Rangliste: Option 0x78a3f9 plus Player+0x30 & 0x200; hier an, sobald es eine Rangliste gibt (Drift).
+        if (!s.board.empty()) lo |= 0x800000;
         // Tacho: Player::GetGaugeMode 0x42ebb0 liefert 0x40 in den Kameraansichten 1, 0x11, 0x13..0x16
         // (hier angenommen); dann hi = 0x40000 (Nitro).
         if (f & 0x40) {
             lo |= 0x40;
             m.hi = 0x40000;
+            if (s.drift) lo |= 0x80000000u;  // IsDriftMode 0x41f600: HudSpeedTrapDrift
         }
         lo |= 0x4000;  // Falschfahrt (0x42eb34 ff.)
         m.lo = lo;
@@ -144,6 +147,24 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
                           "Style_Point_Backing_02"})
         reg(style_, n);
 
+    // HudSpeedTrapDrift 0x4a6f10 (Objektnamen aus dem Konstruktor, Caliko06-Klon und Abbild).
+    drift_.mask_lo = 0x80000000u;
+    driftometer_ = reg(drift_, "3rdperson_driftometer");
+    for (const char* n : {"3rdperson_DriftAngle_Filler", "3rdperson_DriftAngle_Meter", "3rdperson_Angle_degrees",
+                          "90Degrees", "45Degrees", "0Degrees", "Angle_degrees"})
+        reg(drift_, n);
+    drift_angle_ = reg(drift_, "Angle_Indicator_DATA");
+    drift_total_ = reg(drift_, "SP_DRIFT_TOTAL");
+    drift_total_title_ = reg(drift_, "Style_TotalDrift_Title");
+    drift_trick2_ = reg(drift_, "SP_Trick_Point_02");
+    drift_mult_ = reg(drift_, "drift_multiplier_text");
+    drift_gate_ = reg(drift_, "SpeedTrap_Speed_DATA");
+    drift_next_ = reg(drift_, "NextSpeeed_Trap_Indicator");
+    drift_slow_ = reg(drift_, "SlowMessage");
+    drift_comment_ = reg(drift_, "Comment_DATA");
+    drift_points_ = reg(drift_, "SP_Drift_Point");
+    drift_title_ = reg(drift_, "SP_Drift_Title");
+
     // HudManager 0x4a8e40 endet mit SetFlags(0xffffffff, 0) und SetFlags(0, 0).
     set_flags({0xffffffffu, 0});
     set_flags({0, 0});
@@ -182,6 +203,7 @@ void HudModel::set_flags(const HudMask& in) {
     if (changed_lo & 0x800000) set_widget_visible(leaderboard_, m);
     if (changed_lo & 0x80) set_widget_visible(split_, m);
     if (changed_lo & 0x20000) set_widget_visible(style_, m);
+    if (changed_lo & 0x80000000u) set_widget_visible(drift_, m);
     if (changed_lo & 0x4000) set_widget_visible(wrong_way_, m);
     if (changed_hi & 0x20000) set_widget_visible(countdown_, m);
     mask_ = m;
@@ -198,6 +220,8 @@ void HudModel::update(const HudState& s, float dt_seconds) {
     if (turbo_.active(mask_)) update_turbo(s);
     if (position_.active(mask_)) update_position(s);
     if (nos_.active(mask_)) update_nos(s);
+    if (drift_.active(mask_)) update_drift(s, dt_seconds);
+    if (leaderboard_.active(mask_)) update_leaderboard(s);
     if (race_over_.active(mask_)) update_race_over(s);
     if (laps_.active(mask_)) update_laps(s);
     if (wrong_way_.active(mask_)) update_wrong_way(s);
@@ -235,6 +259,77 @@ void HudModel::update_position(const HudState& s) {
     if (s.finished) finish_hold_ = s.clock_ticks;  // racer+0x1c -> +0xd
     if (float(s.clock_ticks - finish_hold_) * kTick >= 3.0f) shown_race_ticks_ = s.race_ticks;
     screen_.set_text(race_time_, format_race_time(shown_race_ticks_, 0));
+}
+
+// HudSpeedTrapDrift::Update 0x4a7660 (Regeln docs/module-drift.md Abschnitt 6).
+void HudModel::update_drift(const HudState& s, float dt) {
+    screen_.set_rotation_z(driftometer_, s.drift_angle + 90.0f);
+    screen_.set_text(drift_angle_, fmt("%d", int(s.drift_angle)));
+    screen_.set_visible(drift_trick2_, false);
+    screen_.set_visible(drift_comment_, false);  // Meilensteine (Posten 4..10) nicht nachgebaut
+    // Multiplikator "X%d", Highlight beim Steigen (0x4a7990).
+    screen_.set_text(drift_mult_, fmt("X%d", s.drift_multiplier));
+    if (s.drift_multiplier > drift_mult_shown_) screen_.run_script(drift_mult_, "Highlight");
+    drift_mult_shown_ = s.drift_multiplier;
+    // Schwelle +0x1c, bei x5 "----"; unter der Schwelle blinkt sie gelb/rot, Takt min(0.5, N / c * 0.05) s.
+    const int n = s.drift_threshold, c = s.drift_current;
+    screen_.set_text(drift_gate_, n > 0 ? fmt("%d", n) : std::string("----"));
+    if (c >= n) {
+        screen_.set_color(drift_gate_, 0xffffff00);
+    } else {
+        const float period = c <= 0 ? 0.5f : std::min(0.5f, float(n) / float(c) * 0.05f);
+        drift_blink_ += dt;
+        if (drift_blink_ >= period) drift_blink_ = 0, drift_blink_on_ = !drift_blink_on_;
+        screen_.set_color(drift_gate_, drift_blink_on_ ? 0xffffff00 : 0xff962020);
+    }
+    // Text-Hash 0x4bd1d224 mit m + 1 ("GAIN X%d WITH", vermutet wie der Vorgabetext), bei x5 0x7dd83946.
+    if (s.drift_multiplier >= 5) screen_.set_label(drift_next_, 0x7dd83946);
+    else screen_.set_text(drift_next_, fmt("GAIN X%d WITH", s.drift_multiplier + 1));
+    // SlowMessage: Skript LosingMult oder TooSlowToGain, sonst unsichtbar (0x4a7b80).
+    if (s.drift_losing || s.drift_too_slow) {
+        screen_.set_visible(drift_slow_, true);
+        const char* script = s.drift_losing ? "LosingMult" : "TooSlowToGain";
+        if (!screen_.script_running(drift_slow_, script)) screen_.run_script(drift_slow_, script);
+    } else {
+        screen_.set_visible(drift_slow_, false);
+    }
+    // Gesamtsumme nur im Bild der Gutschrift, mit Highlight.
+    if (s.drift_banked) {
+        screen_.set_text(drift_total_, fmt("%d", s.drift_total));
+        screen_.run_script(drift_total_, "Highlight");
+        screen_.run_script(drift_total_title_, "Highlight");
+    }
+    // Laufende Drift (HudStylePoints 0x4a83c0): Zahl ohne Stufe, rot bei Verfall und noch 1 s stehen (0x6b6b78).
+    // Sichtbarkeit und Farbe außerhalb dieser Fälle vermutet.
+    if (s.drift_dropped) drift_red_for_ = 1.0f;
+    if (drift_red_for_ > 0) {
+        drift_red_for_ -= dt;
+        screen_.set_color(drift_points_, 0xff800000);
+    } else if (c > 0) {
+        screen_.set_color(drift_points_, 0xffffffff);
+        screen_.set_text(drift_points_, fmt("%d", c));
+    }
+    const bool show = c > 0 || drift_red_for_ > 0;
+    screen_.set_visible(drift_points_, show);
+    screen_.set_visible(drift_title_, show);
+}
+
+// HudLeaderboard 0x4a1f40 / 0x4a3440: bis zu vier Sätze "Platz:" und "Name Punkte". Die drei wechselnden Ansichten
+// (0x4a34c0, 0x4a3690, 0x4a37d0) sind nicht nachgebaut, hier bleibt die Punkteansicht stehen.
+void HudModel::update_leaderboard(const HudState& s) {
+    for (int i = 1; i <= 4; ++i) {
+        const bool on = size_t(i) <= s.board.size();
+        const int data = screen_.find(fmt("LBData_%d", i).c_str()), text = screen_.find(fmt("LeaderText_%d", i).c_str());
+        screen_.set_visible(data, on);
+        screen_.set_visible(text, on);
+        screen_.set_visible(screen_.find(fmt("LBBacking_%d", i).c_str()), on);
+        screen_.set_visible(screen_.find(fmt("LBTextBacking_%d", i).c_str()), on);
+        if (!on) continue;
+        const HudState::BoardRow& r = s.board[size_t(i - 1)];
+        screen_.set_text(text, fmt("%d:", i));
+        screen_.set_text(data, r.name + " " + fmt("%d", r.points));
+        screen_.set_color(data, r.human ? 0xffffff00 : 0xffffffff);
+    }
 }
 
 void HudModel::update_nos(const HudState& s) {
