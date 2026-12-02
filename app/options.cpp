@@ -9,7 +9,7 @@ namespace nfsu::app {
 
 const char* usage() {
     return "nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
-           "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-opponents 3] [-reverse]\n"
+           "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]\n"
            "          [-autodrive] [-mute] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
            "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]";
 }
@@ -35,6 +35,7 @@ Options parse_options(int argc, char** argv) {
         else if (a == "-opponents") o.opponents = std::atoi(value().c_str());
         else if (a == "-reverse") o.reverse = true;
         else if (a == "-autodrive") o.autodrive = true;
+        else if (a == "-tune") o.tune = std::atoi(value().c_str());
         else if (a == "-mute") o.mute = true;
         else if (a == "-walls") o.walls = true;
         else if (a == "-cam") {
@@ -71,6 +72,7 @@ Options parse_options(int argc, char** argv) {
     if (o.laps < 1) o.laps = 1;
     if (o.opponents < 0) o.opponents = 0;
     if (o.opponents > 3) o.opponents = 3;
+    if (o.tune < 0 || o.tune > 3) o.tune = 0;
     return o;
 }
 

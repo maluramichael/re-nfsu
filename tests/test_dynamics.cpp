@@ -172,6 +172,36 @@ NFSU_TEST(dynamics_performance_class) {
     check(true, "Tuner: " + list);
 }
 
+NFSU_TEST(dynamics_upgrades) {
+    // BuildCarPhysicsInfo 0x575960; Werte GOLF aus Caliko06 tuning.md Abschnitt 1: Masse 1.33, Gewicht L1..3 mal
+    // 0.949/0.900/0.850, Getriebe L3 mit 6. Gang 0.73, Nitro L1..3 = 2/4/6 s in 2/4/6 Schüssen; accel.md: Stärke L3 0.5.
+    const CarInfo& golf = find_car_info(cars(game_dir), "GOLF");
+    const CarInfo same = upgraded(golf, UpgradeSpec{});
+    check(same.mass == golf.mass && same.engine.torque == golf.engine.torque && same.nitrous_shots == 0,
+          fmt("Stufe 0 = Serie (Masse %.3f, Nitro %d Schüsse)", same.mass, same.nitrous_shots));
+    const float want[3] = {0.949f, 0.900f, 0.850f};
+    bool mass_ok = true, nos_ok = true;
+    for (int l = 1; l <= 3; ++l) {
+        UpgradeSpec s;
+        s.level[0] = l;
+        s.level[4] = l;
+        const CarInfo u = upgraded(golf, s);
+        mass_ok = mass_ok && std::fabs(u.mass / golf.mass - want[l - 1]) < 0.002f;
+        nos_ok = nos_ok && u.nitrous_seconds == float(2 * l) && u.nitrous_shots == 2 * l;
+    }
+    check(std::fabs(golf.mass - 1.33f) < 0.005f && mass_ok, fmt("Gewicht L1..3 (Serie %.3f t)", golf.mass));
+    check(nos_ok, "Nitro L1..3: 2/4/6 s in 2/4/6 Schüssen");
+    const CarInfo l3 = upgraded(golf, UpgradeSpec::all(3));
+    check(l3.transmission.gear_count == 6 && std::fabs(l3.transmission.ratios[7] - 0.73f) < 0.005f &&
+              std::fabs(l3.nitrous_strength - 0.5f) < 1e-4f,
+          fmt("L3: %d Gänge, 6. Gang %.3f, Nitrostärke %.3f", l3.transmission.gear_count, l3.transmission.ratios[7],
+              l3.nitrous_strength));
+    FlatGround ground;
+    Vehicle stock_v(golf, ground), tuned_v(l3, ground);
+    check(tuned_v.performance_class() <= stock_v.performance_class(),
+          fmt("Leistungsklasse Serie %d, L3 %d", stock_v.performance_class(), tuned_v.performance_class()));
+}
+
 NFSU_TEST(dynamics_launch_pulse) {
     // 0x479640: Heckantrieb mit Radschlupf über 0.5 m/s unter 15 mph startet Takte, nach 1 s ohne 2.5 m/s Schlupf
     // ist Schluss. Allrad (SKYLINE) schlupft beim Anfahren nicht genug.

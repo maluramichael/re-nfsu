@@ -67,10 +67,12 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 
 ```
 nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]
-         [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-opponents 3] [-reverse]
+         [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]
          [-autodrive] [-mute] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
 ```
+
+`-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Eine Garage zum Auswählen fehlt.
 
 `-fixed-dt` setzt eine feste Schrittweite: Die Zeit zählt Bilder mal Schritt statt Uhrzeit, so liefern Läufe mit `-shot` Bild für Bild dasselbe (Pixelvergleich nach Shader-Änderungen).
 
