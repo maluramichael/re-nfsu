@@ -1,37 +1,34 @@
-// Nachbau von fx/worldheadlightreflect.efx, Technik "world" (vs_1_1), als vs_2_0.
-// c5..c8 HeadlightWVP. Keine UV-Verschiebung (t0 = texcoord). t3 = Bildschirmposition für die Spiegeltextur.
+// Nasse Straße im Scheinwerferkegel, Vertexteil (nachgebildet nach fx/worldheadlightreflect.efx, dort vs_1_1).
+// c5..c8: Objekt -> Scheinwerferprojektion wie in worldheadlight.vs.hlsl. Ohne UV-Verschiebung; dazu die
+// Bildschirmposition für die Spiegeltextur.
 #include "common.hlsli"
 
-float4x4 HeadlightWVP : register(c5);
+float4x4 ObjToLamp : register(c5);
 
-struct VsIn {
-    float4 position : POSITION;
-    float4 color : COLOR0;
-    float4 texcoord : TEXCOORD0;
+struct CityVertex {
+    float4 pos : POSITION;
+    float4 rgba : COLOR0;
+    float4 uv : TEXCOORD0;
 };
 
-struct VsOut {
-    float4 position : POSITION;
-    float4 color : COLOR0;
-    float4 t0 : TEXCOORD0;
-    float4 t1 : TEXCOORD1;
-    float4 t2 : TEXCOORD2;
-    float4 t3 : TEXCOORD3;
+struct WetLamped {
+    float4 clip : POSITION;
+    float4 rgba : COLOR0;
+    float4 uv : TEXCOORD0;
+    float4 cone : TEXCOORD1;
+    float4 ramp : TEXCOORD2;
+    float4 mirrorUv : TEXCOORD3;
 };
 
-VsOut main(VsIn i) {
-    VsOut o;
-    float4 p = mul(i.position, WorldViewProj);
-    o.position = p;
-    float4 tp = mul(i.position, HeadlightWVP);
-    o.t0 = i.texcoord;
-    o.t1 = tp;
-    o.t2 = float4(0.0, 0.0, 1.0, 1.0);
-    o.t2.x = tp.w * 0.005 + 0.5;
-    p.y = -p.y;
-    p.xy += p.w;
-    p.xy *= 0.5;
-    o.t3 = p;
-    o.color = i.color;
-    return o;
+WetLamped main(CityVertex v) {
+    const float4 clip = mul(v.pos, ObjToClip);
+    const float4 lamp = mul(v.pos, ObjToLamp);
+    WetLamped r;
+    r.clip = clip;
+    r.rgba = v.rgba;
+    r.uv = v.uv;
+    r.cone = lamp;
+    r.ramp = ramp_coord(lamp.w);
+    r.mirrorUv = screen_uv(clip);
+    return r;
 }

@@ -1,92 +1,67 @@
-// Vertexshader der Autos: Rechnung von fx/car.efx, Technik "car" (vertex_shader, im Spiel vs_1_1), Zeile für Zeile.
-// Eingaben je Material und Auto setzt engine/gfx/car_mesh.cpp (Registerbelegung siehe dort), die Werte kommen aus
-// Speed.exe 0x40fae0 (Material), 0x40f7c0 (HarmonicCoeff, LocalEyePos) und 0x410400 (Matrizen).
-// Die Farbausgaben COLOR0/COLOR1 klemmen auf [0, 1] wie in vs_1_1; deshalb halbiert car.efx hier und verdoppelt im
-// Pixelshader.
+// Autolack, Vertexteil. Bildet die Rechnung des Auto-Effekts des Spiels nach (fx/car.efx, Technik "car",
+// dort vs_1_1). Werte setzt engine/gfx/car_mesh.cpp je Material und Auto; sie stammen aus Speed.exe 0x40fae0
+// (Material), 0x40f7c0 (Lichtkoeffizienten, Auge im Objektraum) und 0x410400 (Matrizen).
+//
+// Ablauf: Blickwinkel zur Fläche -> drei Blendkurven (Grundfarbe, Glanz, Umgebung); Grundfarbe aus dem
+// Lichtpolynom an der Normale, Glanz aus demselben Polynom am Spiegelvektor. Weil vs_1_1 die Farbausgänge auf
+// [0, 1] begrenzt, gehen beide Farben halbiert hinaus und der Pixelteil verdoppelt sie wieder.
 #include "common.hlsli"
 
-float4x4 WorldView : register(c4);
-float4 LocalEyePos : register(c8);
-float4 HarmonicCoeff[10] : register(c9);
-float4 DiffuseMin : register(c19);
-float4 DiffuseRange : register(c20);
-float4 SpecularMin : register(c21);
-float4 SpecularRange : register(c22);
-float4 EnvmapMin : register(c23);
-float4 EnvmapRange : register(c24);
-float4 Powers : register(c25);  // x = SpecularPower, y = EnvmapPower
+float4x4 ObjToView : register(c4);
+float4 EyeInObject : register(c8);
+float4 LightPoly[10] : register(c9);
+float4 BaseLow : register(c19);     // Grundfarbe bei streifendem Blick
+float4 BaseSpan : register(c20);    // Zuwachs bis zum senkrechten Blick
+float4 GlossLow : register(c21);
+float4 GlossSpan : register(c22);
+float4 EnvLow : register(c23);      // nur im Pixelteil gebraucht, Register reserviert
+float4 EnvSpan : register(c24);
+float4 Exponents : register(c25);   // x: Glanz, y: Umgebung
 
-struct VsIn {
-    float4 position : POSITION;
-    float4 normal : NORMAL;
-    float4 color : COLOR0;  // wie in car.efx ungenutzt
-    float4 texcoord : TEXCOORD0;
+struct Vertex {
+    float4 pos : POSITION;
+    float4 nrm : NORMAL;
+    float4 unused : COLOR0;
+    float4 uv : TEXCOORD0;
 };
 
-struct VsOut {
-    float4 position : POSITION;
-    float4 diffuse_color : COLOR0;
-    float4 specular_color : COLOR1;
-    float4 t0 : TEXCOORD0;  // Spiegelvektor im Ansichtsraum (Cubemap)
-    float4 t1 : TEXCOORD1;  // Textur-UV
+struct Interp {
+    float4 clip : POSITION;
+    float4 base : COLOR0;
+    float4 gloss : COLOR1;     // rgb Glanz, a Umgebungsfaktor
+    float4 reflDir : TEXCOORD0;  // Spiegelrichtung im Ansichtsraum für die Cubemap
+    float4 uv : TEXCOORD1;
 };
 
-VsOut main(VsIn i) {
-    VsOut o;
-    o.position = mul(i.position, WorldViewProj);
-    o.t1 = i.texcoord;
+Interp main(Vertex v) {
+    Interp r;
+    r.clip = mul(v.pos, ObjToClip);
+    r.uv = v.uv;
 
-    float3 n = i.normal.xyz;
-    float3 view_vector = LocalEyePos.xyz - i.position.xyz;
-    view_vector *= rsqrt(dot(view_vector, view_vector));
+    const float3 nrm = v.nrm.xyz;
+    float3 toEye = EyeInObject.xyz - v.pos.xyz;
+    toEye *= rsqrt(dot(toEye, toEye));
 
-    float vdotn = dot(view_vector, n);
-    vdotn = max(0.01f, vdotn);
-    float specvdotn = pow(vdotn, Powers.x);
-    float envvdotn = pow(vdotn, Powers.y);
+    // Blickwinkel, nach unten bei 0.01 begrenzt, und seine zwei Potenzen.
+    const float facing = max(0.01f, dot(toEye, nrm));
+    const float glossCurve = pow(facing, Exponents.x);
+    const float envCurve = pow(facing, Exponents.y);
+    const float4 baseBlend = BaseLow + facing * BaseSpan;
+    const float4 glossBlend = GlossLow + glossCurve * GlossSpan;
 
-    float4 diffuse_scale = DiffuseMin + vdotn * DiffuseRange;
-    float4 specular_scale = SpecularMin + specvdotn * SpecularRange;
+    float4 base = light_poly(LightPoly, nrm) * baseBlend;
+    base.w = baseBlend.w;
+    r.base = saturate(base * 0.5f);
 
-    // Diffus aus den Kugelflächenfunktionen der Normale.
-    float3 nn = n * n;
-    float3 nc = float3(n.x * n.y, n.z * n.x, n.y * n.z);
-    float4 diffuse = HarmonicCoeff[0];
-    diffuse += HarmonicCoeff[1] * nn.x;
-    diffuse += HarmonicCoeff[2] * nn.y;
-    diffuse += HarmonicCoeff[3] * nn.z;
-    diffuse += HarmonicCoeff[4] * nc.x;
-    diffuse += HarmonicCoeff[5] * nc.y;
-    diffuse += HarmonicCoeff[6] * nc.z;
-    diffuse += HarmonicCoeff[7] * n.x;
-    diffuse += HarmonicCoeff[8] * n.y;
-    diffuse += HarmonicCoeff[9] * n.z;
-    diffuse *= diffuse_scale;
-    diffuse.w = diffuse_scale.w;
-    o.diffuse_color = saturate(diffuse * 0.5f);
+    const float3 mirror = 2.0f * facing * nrm - toEye;
+    r.reflDir = float4(mul(float4(mirror, 0.0f), ObjToView).xyz, 1.0f);
 
-    float3 refl = 2.0f * vdotn * n - view_vector;
-    o.t0.xyz = mul(float4(refl, 0.0f), WorldView).xyz;
-    o.t0.w = 1.0f;
-
-    // Glanz aus denselben Koeffizienten am Spiegelvektor, Helligkeit aus dem w-Kanal.
-    float3 rr = refl * refl;
-    float3 rc = float3(refl.x * refl.y, refl.z * refl.x, refl.y * refl.z);
-    float4 specular = HarmonicCoeff[0];
-    specular += HarmonicCoeff[1] * rr.x;
-    specular += HarmonicCoeff[2] * rr.y;
-    specular += HarmonicCoeff[3] * rr.z;
-    specular += HarmonicCoeff[4] * rc.x;
-    specular += HarmonicCoeff[5] * rc.y;
-    specular += HarmonicCoeff[6] * rc.z;
-    specular += HarmonicCoeff[7] * refl.x;
-    specular += HarmonicCoeff[8] * refl.y;
-    specular += HarmonicCoeff[9] * refl.z;
-    specular.w = saturate(specular.w);
-    float specular_lum = pow(specular.w, Powers.x);
-
-    o.specular_color.xyz = specular.xyz * specular_lum * specular_scale.xyz * 0.5f;
-    o.specular_color.w = envvdotn;
-    o.specular_color = saturate(o.specular_color);
-    return o;
+    // Glanz: Polynom am Spiegelvektor, Stärke aus seinem Alphakanal hoch Glanzexponent.
+    const float4 atMirror = light_poly(LightPoly, mirror);
+    const float strength = pow(saturate(atMirror.w), Exponents.x);
+    float4 gloss;
+    gloss.xyz = atMirror.xyz * strength * glossBlend.xyz * 0.5f;
+    gloss.w = envCurve;
+    r.gloss = saturate(gloss);
+    return r;
 }

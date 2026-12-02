@@ -1,30 +1,26 @@
-// Nachbau von fx/worldreflect.efx, Technik "world" (vs_1_1), als vs_2_0.
-// t1 ist die Bildschirmposition des Punkts für die Spiegeltextur (320 x 240, gleiche Kamera, SceneRTCreate
-// 0x40a890): y gespiegelt, (xy + w) * 0.5, projektiv gelesen. Keine UV-Verschiebung (t0 = texcoord).
+// Nasse Straße ohne Scheinwerfer, Vertexteil (nachgebildet nach fx/worldreflect.efx, dort vs_1_1).
+// Zusätzlich zur UV die Bildschirmposition des Punkts für das Spiegelbild (320 x 240, gleiche Kamera,
+// SceneRTCreate 0x40a890), siehe screen_uv in common.hlsli. Ohne UV-Verschiebung.
 #include "common.hlsli"
 
-struct VsIn {
-    float4 position : POSITION;
-    float4 color : COLOR0;
-    float4 texcoord : TEXCOORD0;
+struct CityVertex {
+    float4 pos : POSITION;
+    float4 rgba : COLOR0;
+    float4 uv : TEXCOORD0;
 };
 
-struct VsOut {
-    float4 position : POSITION;
-    float4 color : COLOR0;
-    float4 t0 : TEXCOORD0;
-    float4 t1 : TEXCOORD1;
+struct Wet {
+    float4 clip : POSITION;
+    float4 rgba : COLOR0;
+    float4 uv : TEXCOORD0;
+    float4 mirrorUv : TEXCOORD1;
 };
 
-VsOut main(VsIn i) {
-    VsOut o;
-    float4 p = mul(i.position, WorldViewProj);
-    o.position = p;
-    o.t0 = i.texcoord;
-    o.color = i.color;
-    p.y = -p.y;
-    p.xy += p.w;
-    p.xy *= 0.5;
-    o.t1 = p;
-    return o;
+Wet main(CityVertex v) {
+    Wet r;
+    r.clip = mul(v.pos, ObjToClip);
+    r.rgba = v.rgba;
+    r.uv = v.uv;
+    r.mirrorUv = screen_uv(r.clip);
+    return r;
 }

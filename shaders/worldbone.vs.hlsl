@@ -1,63 +1,62 @@
-// Nachbau von fx/worldbone.efx, Technik "world" (vs_1_1), als vs_2_0. Zuschauer und Fahnenmädchen (Mesh-Flag 0x01,
-// Tabelle 0x701440 -> Platz 4). Vertex 60 Byte: Position, Normale, Farbe, UV, 3 Gewichte, 3 Knochenindizes (float).
-// Konstanten: c0..c3 WorldViewProj, c4 LocalEyePos (Auge im Objektraum), c5..c14 HarmonicCoeff[10],
-// c15 DiffuseMin, c16 DiffuseRange, c17.. BlendMatrices[16] (je 4 Register).
+// Stadt, Figuren mit Knochen (Zuschauer, Fahnenmädchen; Mesh-Flag 0x01, Tabelle 0x701440 -> Platz 4),
+// Vertexteil, nachgebildet nach fx/worldbone.efx (dort vs_1_1).
+// Vertex 60 Byte: Position, Normale, Farbe, UV, drei Gewichte, drei Knochenindizes (als float).
+// Register: c4 Auge im Objektraum, c5..c14 Lichtpolynom, c15/c16 Grundfarbe tief/Zuwachs, ab c17 16 Knochen
+// zu je 4 Registern.
 #include "common.hlsli"
 
-float4 LocalEyePos : register(c4);
-float4 HarmonicCoeff[10] : register(c5);
-float4 DiffuseMin : register(c15);
-float4 DiffuseRange : register(c16);
-float4x4 BlendMatrices[16] : register(c17);
+float4 EyeInObject : register(c4);
+float4 LightPoly[10] : register(c5);
+float4 BaseLow : register(c15);
+float4 BaseSpan : register(c16);
+float4x4 Bone[16] : register(c17);
 
-struct VsIn {
-    float4 position : POSITION;
-    float4 normal : NORMAL;
-    float4 color : COLOR0;
-    float4 texcoord : TEXCOORD0;
-    float4 weight : BLENDWEIGHT;
-    float4 index : BLENDINDICES;
+struct SkinVertex {
+    float4 pos : POSITION;
+    float4 nrm : NORMAL;
+    float4 unused : COLOR0;
+    float4 uv : TEXCOORD0;
+    float4 w : BLENDWEIGHT;
+    float4 bone : BLENDINDICES;
 };
 
-struct VsOut {
-    float4 position : POSITION;
-    float4 color : COLOR0;
-    float4 t0 : TEXCOORD0;
+struct Lit {
+    float4 clip : POSITION;
+    float4 rgba : COLOR0;
+    float4 uv : TEXCOORD0;
 };
 
-VsOut main(VsIn i) {
-    VsOut o;
-    float4 p = mul(i.position, BlendMatrices[i.index.x]) * i.weight.x;
-    p += mul(i.position, BlendMatrices[i.index.y]) * i.weight.y;
-    p += mul(i.position, BlendMatrices[i.index.z]) * i.weight.z;
+// Drei Knochen gewichtet aufsummiert.
+float4 skin_position(SkinVertex v) {
+    float4 sum = mul(v.pos, Bone[v.bone.x]) * v.w.x;
+    sum += mul(v.pos, Bone[v.bone.y]) * v.w.y;
+    sum += mul(v.pos, Bone[v.bone.z]) * v.w.z;
+    return sum;
+}
 
-    // Normale nur mit der ersten Matrix (wie in der .efx, transponiert gerechnet).
-    float3 n = i.normal.xxx * BlendMatrices[i.index.x][0].xyz;
-    n += i.normal.yyy * BlendMatrices[i.index.x][1].xyz;
-    n += i.normal.zzz * BlendMatrices[i.index.x][2].xyz;
+// Die Normale folgt nur dem ersten Knochen (ohne Verschiebung, Zeilen der Matrix einzeln gewichtet).
+float3 skin_normal(SkinVertex v) {
+    const float4x4 m = Bone[v.bone.x];
+    float3 n = v.nrm.xxx * m[0].xyz;
+    n += v.nrm.yyy * m[1].xyz;
+    n += v.nrm.zzz * m[2].xyz;
+    return n;
+}
 
-    float3 view_vector = LocalEyePos.xyz - p.xyz;
-    view_vector *= rsqrt(dot(view_vector, view_vector));
-    float vdotn = dot(view_vector, n);
-    float4 diffuse_scale = DiffuseMin + vdotn * DiffuseRange;
+Lit main(SkinVertex v) {
+    const float4 p = skin_position(v);
+    const float3 n = skin_normal(v);
 
-    float3 sq = n * n;
-    float3 cr = float3(n.x * n.y, n.z * n.x, n.y * n.z);
-    float4 c = HarmonicCoeff[0];
-    c += HarmonicCoeff[1] * sq.x;
-    c += HarmonicCoeff[2] * sq.y;
-    c += HarmonicCoeff[3] * sq.z;
-    c += HarmonicCoeff[4] * cr.x;
-    c += HarmonicCoeff[5] * cr.y;
-    c += HarmonicCoeff[6] * cr.z;
-    c += HarmonicCoeff[7] * n.x;
-    c += HarmonicCoeff[8] * n.y;
-    c += HarmonicCoeff[9] * n.z;
-    c *= diffuse_scale;
-    c.w = diffuse_scale.w;
-    o.color = c;
+    float3 toEye = EyeInObject.xyz - p.xyz;
+    toEye *= rsqrt(dot(toEye, toEye));
+    const float4 blend = BaseLow + dot(toEye, n) * BaseSpan;
 
-    o.position = mul(p, WorldViewProj);
-    o.t0 = i.texcoord;
-    return o;
+    float4 light = light_poly(LightPoly, n) * blend;
+    light.w = blend.w;
+
+    Lit r;
+    r.clip = mul(p, ObjToClip);
+    r.rgba = light;
+    r.uv = v.uv;
+    return r;
 }

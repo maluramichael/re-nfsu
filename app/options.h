@@ -22,6 +22,7 @@ struct Options {
     double quit_after = 0;        // Sekunden, 0 = nie
     std::string shot_path;        // Bild speichern und beenden
     double shot_at = 5;
+    double fixed_dt = 0;          // > 0: feste Schrittweite, Zeit = Bilder * Schritt (Läufe mit gleichem Ergebnis)
     std::vector<std::string> keys;  // Menütasten nacheinander: up, down, left, right, accept, back
 };
 

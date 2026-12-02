@@ -93,10 +93,14 @@ int run() {
     Context ctx{opt, window, device, audio, opt.keys};
     std::unique_ptr<Mode> mode = first_mode(ctx);
 
-    Clock clock;
-    double last = clock.seconds();
+    // -fixed-dt: Simulationszeit statt Uhrzeit, damit Läufe mit -shot Bild für Bild gleich sind.
+    Clock wall_clock;
+    double simulated = 0;
+    auto time_now = [&]() { return opt.fixed_dt > 0 ? simulated : wall_clock.seconds(); };
+    double last = time_now();
     while (window.pump_messages()) {
-        const double now = clock.seconds();
+        if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
+        const double now = time_now();
         // Nach Ladezeiten (Moduswechsel) nicht mit einem riesigen Schritt weitermachen.
         const float dt = static_cast<float>((std::min)(now - last, 0.1));
         last = now;
@@ -109,7 +113,7 @@ int run() {
         mode->update(dt);
         if (auto r = mode->take_request()) {
             mode = switch_mode(ctx, std::move(mode), *r);
-            last = clock.seconds();
+            last = time_now();
             continue;
         }
 

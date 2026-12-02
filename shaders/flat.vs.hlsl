@@ -1,23 +1,15 @@
-// Einfachster Shader als Probe der Kette fxc -> Bytecode-Header -> gfx/shader.h:
-// Position mal WorldViewProj, Vertexfarbe und UV durchreichen.
+// Einfachster Shader, auch Probe der Kette fxc -> Bytecode-Header -> gfx/shader.h:
+// Ecke in den Clipraum, Farbe und UV unverändert weiter.
 #include "common.hlsli"
 
-struct VsIn {
-    float4 position : POSITION;
-    float4 color : COLOR0;
+struct FlatVertex {
+    float4 pos : POSITION;
+    float4 rgba : COLOR0;
     float2 uv : TEXCOORD0;
 };
 
-struct VsOut {
-    float4 position : POSITION;
-    float4 color : COLOR0;
-    float2 uv : TEXCOORD0;
-};
-
-VsOut main(VsIn i) {
-    VsOut o;
-    o.position = mul(i.position, WorldViewProj);
-    o.color = i.color;
-    o.uv = i.uv;
-    return o;
+FlatVertex main(FlatVertex v) {
+    FlatVertex r = v;
+    r.pos = mul(v.pos, ObjToClip);
+    return r;
 }
