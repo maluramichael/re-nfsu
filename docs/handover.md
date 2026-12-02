@@ -29,16 +29,20 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 ## Erledigt am 02.12.2026 spät (Ziel: Karte komplett ohne XP-Abnahme)
 
 - Drift- und Dragphysik nach Rennart (`-event`, aus dem Menü), Gegenlenktabelle der Straßenrennen korrigiert (b45fb83).
+- Pausemenü (MU_Pause_PC.fng) und Ergebnis (PostRaceResults.fng), Ziellinie auf Sprints, nfsu_validate mit car.efx und world.efx.
+- Drift-Wertung (DriftManager 0x43e310) mit Rangliste, HUD_Drift.fng, Belag 3 als Bonus (`module-drift.md`).
+- Belag je Rad mit Reibwerten 0x6ef2f0; Autowahl mit 3D-Auto und Tuning der neun Leistungspfade im Menü.
+- Track-Modus mit Spielprojektion 0x40dd00, Teststrecke 1099 lädt, DirectInput 8 für Lenkrad und Pad.
+- README mit Bildern (`docs/screenshots/`, Freigabe der Autor 02.12.2026), GitHub-Fassung nach jedem großen Punkt erneuert.
+- Geprüft: Die Straßenphysik ist seit 30.11. unverändert (A/B-Messung an drei Ständen). Das "zu schnelle" Auto, das der Autor sah, war ein Testlauf mit `-fixed-dt 0.05` und Autopilot.
 
 ## Arbeitsliste bis "Karte fertig" (Reihenfolge, Zeitrahmen je Punkt)
 
-1. Drift-Wertung und Rennregeln: DriftManager 0x43e310, Intensität 0x43e540, Bonus 0x43e6e0, Multiplikator 0x43e790, Tabelle 0x43eb00, vier Wertungssätze ohne echte Gegner, Drift-HUD (etwa 3 h).
-2. Kleine Punkte: Escape pausiert, Ergebnisbild, HUD-Tabelle, Zittern im Stand, nfsu_validate auf car.efx und neue Welt (je 30 bis 60 min).
-3. Drag: Getriebe von Hand (DragDriver), Startlinie, Spurwechsel 0x45cff0/0x45d970, Motorhitze Engine+0x8c, Drag-HUD; vorher prüfen, ob die 13xx-Strecken lokal da sind.
-4. Garage: Tuning-Stufen im Menü wählen (FRONTA.BUN ist auch im Original leer, also kein fehlender Hintergrund; garage.md lesen).
-5. Weitere Planpunkte aus `xp-build.md` "Offene Punkte" (Funken, Lichtstreifen, Vinyls, LightTree, Rückspiegel, DirectInput, Sound mit vier Stimmen).
-6. GJK-Kontaktsuche (0x467700, 0x471de0) zuletzt, Wächter: race_sim_1001/1102 alle im Ziel, höchstens 8 Rücksetzungen.
-7. Nach jedem großen Punkt GitHub-Stand über `tools/publish-public.ps1` (erst `-DryRun`).
+1. Erledigt: Drift-Wertung, Pause, Ergebnis, nfsu_validate, Garage (Autowahl und Tuning), Belag, DirectInput.
+2. **Drag als Nächstes.** Strecken 1201, 1202, 1206, 1207, 1210, 1214 (Region L1RB/L1RC) liegen lokal vor. Die Spezifikation liegt halb fertig in `.local/drag_spec.md` (nicht im Repo, Agent beim Soft-Shutdown angehalten): Abschnitte 2.2 bis 4 (Handschaltung, Startlinie, Schaltbewertung 0x46e940, Motorhitze Engine+0x8c, Getriebe) sind ausgearbeitet, Rennaufbau, Spurwechsel 0x45cff0/0x45d970/0x44a1e0, KI, HUD (HudTachDrag 0x4a3f00, drag_HUD_test.fng) und Kameras fehlen. Vorgehen wie beim Drift: Spezifikation fertig, dann `engine/game/drag_*`, Test, Bild, `docs/module-drag.md`.
+3. Weitere Planpunkte aus `xp-build.md` "Offene Punkte" (Funken, Lichtstreifen, Vinyls, LightTree, Rückspiegel, Sound mit vier Stimmen, Optionsmenü, Rangliste im Straßenrennen).
+4. GJK-Kontaktsuche (0x467700, 0x471de0) zuletzt, Wächter: race_sim_1001/1102 alle im Ziel, höchstens 8 Rücksetzungen.
+5. Nach jedem großen Punkt GitHub-Stand über `tools/publish-public.ps1` (erst `-DryRun`).
 
 Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `xp-build.md`, Frage sammeln, weiter.
 
@@ -53,3 +57,11 @@ Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `
 - Eigenständiges Spiel, keine Hooks, keine Original-DLLs, alter SafeDisc-/Ghidra-Weg entfernt.
 - Exakt wie das Original nachbauen, Quelle ist das Dekompilat von Caliko06, in eigener Weise.
 - Öffentlich auf GitHub mit frischer, bereinigter History; eigener Server behält alles. Lizenz MIT, Herkunftshinweis auf Caliko06. Shader eigenständig neu, Exe-Zahlentabellen behalten.
+
+## Fragen an der Autor (gesammelt 02.12.2026)
+
+1. Lenkhilfskraft 0x42a860 und Motorwackeln 0x46ccc0: die erste hängt an Objekten car+0x30/+0x34 mit offener Bedeutung, die zweite hat keinen bekannten Verbraucher. Offen lassen oder tiefer graben?
+2. Zittern im Stand (rund 0,03 m/s): die Ruhedämpfung ist wie im Original gebaut. Ohne Vergleich auf dem XP-Testrechner nicht als Fehler belegbar, bis XP-Testrechner zurück ist offen lassen?
+3. Garage: Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen (Listen, Preise, Logos baut das Spiel im Code). Reicht das, oder soll die optische Garage (Karosserie, Felgen, Lack, Vinyls) mit in die Karte?
+4. DirectInput: Belegung ist eigen (X lenkt, Y Gas/Bremse). Hast du ein Lenkrad oder Pad zum Testen, und welche Belegung erwartest du?
+
