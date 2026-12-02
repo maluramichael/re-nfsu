@@ -150,7 +150,10 @@ void RaceSimulation::physics_step(bool running) {
     // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.
     for (size_t i = 0; i < racers_.size(); ++i)
         for (size_t k = i + 1; k < racers_.size(); ++k)
-            if (Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle)) ++car_contacts_;
+            if (float j = 0; Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
+                ++car_contacts_;
+                if (i == 0) player_impact_ = (std::max)(player_impact_, j);
+            }
 }
 
 void RaceSimulation::handle_events() {

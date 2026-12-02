@@ -67,6 +67,12 @@ public:
     VehicleState state_of(size_t i) const;
     int wall_contacts() const { return wall_contacts_; }
     int car_contacts() const { return car_contacts_; }
+    // Größter Stoß eines Autos gegen den Spieler (Teilnehmer 0) seit dem letzten Abruf, für die Crashkamera.
+    float take_player_impact() {
+        const float j = player_impact_;
+        player_impact_ = 0;
+        return j;
+    }
 
 private:
     void physics_step(bool running);
@@ -85,6 +91,7 @@ private:
     float accumulator_ = 0;
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
+    float player_impact_ = 0;
 };
 
 }  // namespace nfsu

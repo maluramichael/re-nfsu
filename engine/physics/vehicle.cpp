@@ -1473,7 +1473,8 @@ void Vehicle::resolve_contact(Vec3 normal, float depth) {
 // Auto gegen Auto: Überlappung der Karosseriequader in der Ebene (eigene Suche, Trennachsen der vier Kanten),
 // je zur Hälfte auseinanderschieben, Berührpunkt = Mittel der Ecken, die im anderen Quader liegen. Stoß zwischen
 // zwei CarCollisionBody wie oben, ohne den senkrechten Faktor (gilt nur gegen Streckenpolygone).
-bool Vehicle::collide(Vehicle& a, Vehicle& b) {
+bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
+    if (impulse_out) *impulse_out = 0;
     const std::array<Vec3, 4> ca = a.box_corners(), cb = b.box_corners();
     Vec3 pa[4], pb[4];
     for (size_t k = 0; k < 4; ++k) {
@@ -1533,6 +1534,7 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b) {
         const float denom = a.collision_term(ra, n) + b.collision_term(rb, n);
         const float max_inv = std::max(a.collision_inv_mass(), b.collision_inv_mass());
         const Vec3 impulse = contact_impulse(n, vn, vrel - n * vn, denom, max_inv);
+        if (impulse_out) *impulse_out = length(impulse);
         a.apply_collision_impulse(ra, impulse);
         b.apply_collision_impulse(rb, impulse * -1.0f);
     }

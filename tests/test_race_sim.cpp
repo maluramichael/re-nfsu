@@ -12,6 +12,8 @@
 #include "physics/car_info.h"
 #include "physics/ground.h"
 #include "physics/vehicle.h"
+#include "scene/camera_jump.h"
+#include "scene/chase_camera.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -111,6 +113,27 @@ NFSU_TEST(vehicle_collide_cars) {
               std::to_string(vf) + ")");
     check(!Vehicle::collide(back, front) || front.position().x - back.position().x > 4.0f,
           "collide: nach dem Auseinanderschieben keine Überlappung");
+}
+
+NFSU_TEST(vehicle_crash_camera) {
+    // Frontal auf ein stehendes Auto nach 6 s Vollgas: der Stoßbetrag aus collide geht an die Crashkamera
+    // (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6).
+    FlatGround flat(0);
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const CarInfo& rx7 = find_car_info(infos, "RX7");
+    Vehicle a(rx7, flat), b(rx7, flat);
+    a.reset({0, 0, 0}, 0);
+    VehicleControls gas;
+    gas.throttle = 1;
+    for (int i = 0; i < 360; ++i) a.step(gas, 1.0f / 60.0f);
+    b.reset({a.position().x + rx7.dimensions.x - 0.2f, 0, 0}, 3.14159265f);
+    float j = 0;
+    const bool hit = Vehicle::collide(a, b, &j);
+    JumpCamera cam;
+    const bool started = cam.on_vehicle_impact(j, chase_target_of(a), nullptr, nullptr);
+    check(hit && j > 0, "Crash: Stoß " + std::to_string(j) + " bei " + std::to_string(a.speed()) + " m/s danach");
+    check(started == (j >= 35.0f) && cam.crashed() == (j >= 30.0f),
+          std::string("Crash: Kamera ") + (started ? "startet" : "bleibt") + ", verunfallt " + (cam.crashed() ? "ja" : "nein"));
 }
 
 NFSU_TEST(vehicle_resolve_contact) {
