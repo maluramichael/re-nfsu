@@ -2,6 +2,7 @@
 #include <string>
 
 #include "assets/chunk.h"
+#include "assets/jdlz.h"
 #include "assets/solid.h"
 #include "assets/texture_pack.h"
 #include "check.h"
@@ -16,6 +17,22 @@ NFSU_TEST(hash_string) {
     check(string_hash("RX7_STYLE19_SPOILER_A") + 1 == string_hash("RX7_STYLE19_SPOILER_B"), "Hash: LOD A/B benachbart");
     check(string_hash("") == 0xFFFFFFFFu, "Hash: leer = Startwert");
     check(string_hash("a") == 0x40u, "Hash: ein Zeichen ((-1) * 33 + 97 = 64)");
+}
+
+NFSU_TEST(jdlz_stream) {
+    // Handgebauter Strom: Steuerbyte kind 0x1C (Literal, Literal, 3 Rückverweise, Literal), form 0x03 (nah, nah,
+    // fern). Nah Abstand 2 Länge 6 (überlappt), nah Abstand 8 Länge 12, fern Abstand 17 Länge 3.
+    const uint8_t packed[] = {'J', 'D', 'L', 'Z', 0x02, 0x10, 0, 0, 24, 0, 0, 0, 27, 0, 0, 0,
+                              0x1C, 0x03, 'a', 'b', 0x01, 0x03, 0x07, 0x09, 0x00, 0x00, 'Z'};
+    const std::vector<uint8_t> out = jdlz_decompress(ByteView{packed, sizeof(packed)});
+    check(std::string(out.begin(), out.end()) == "ababababababababababbabZ", "JDLZ: Literale, nahe und ferne Form");
+    bool threw = false;
+    try {
+        jdlz_decompress(ByteView{packed, sizeof(packed) - 1});
+    } catch (const std::exception&) {
+        threw = true;
+    }
+    check(threw, "JDLZ: abgeschnittener Strom wirft");
 }
 
 static size_t count_chunks(const ChunkFile& f) {
