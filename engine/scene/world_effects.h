@@ -8,6 +8,7 @@
 
 #include "assets/texture_material.h"
 #include "core/math.h"
+#include "fx/lamp_flares.h"
 
 namespace nfsu {
 
@@ -121,20 +122,9 @@ int texture_anim_frame(int frames_per_second, int frame_count, float seconds);
 
 // --- Lampen-Flares ------------------------------------------------------------------------------------------
 
-// Flare-Beschreibung, 0x3c Byte, Tabelle 0x6f4150 (je Typ zwei Zeiger). Lampen haben Typ 9: 0x6f40d8.
-struct FlareDescriptor {
-    float size0, size1;     // +0x00, +0x04: Größe bei x = 0 und x = 1
-    float color0[4];        // +0x08..+0x14: RGBA bei x = 0 (0..255)
-    float color1[4];        // +0x18..+0x24: RGBA bei x = 1
-    float exponent;         // +0x28
-    float pull;             // +0x2c: Mitte so viele Meter zur Kamera gezogen
-    float k_min, k_max;     // +0x30, +0x34: Grenzen von Tiefe / Brennweite
-    int texture;            // +0x38: Index in 0x72fa14 (0x544790 löst 0x6f3ee8.. auf)
-};
-// Beschreibungen für einen Typ (nullptr, wenn der Platz leer ist). Werte aus dem Abbild.
-const FlareDescriptor* flare_descriptor(int type, int layer);
-// Texturhashes der Flare-Texturen (0x6f3ee8: HEADLIGHTFLAREINNER, HEADLIGHTFLAREOUTER, HEADLIGHTGLOW).
-constexpr uint32_t kFlareTextureHashes[3] = {0x8868656f, 0x88d8e8a2, 0x3394fe62};
+// Lagen je Typ aus der Tabelle 0x6f4150 (nullptr, wenn der Platz leer ist). Lagen, Typen und Texturhashes stehen
+// einmal in fx/lamp_flares.h (kFlareLayers, kFlareTypes, kFlareTextureHashes). Lampen haben Typ 9: 0x6f40d8.
+const fx::FlareLayer* flare_descriptor(int type, int layer);
 
 // Ein gezeichnetes Flare-Viereck (0x5443f0 baut es und gibt es über 0x40c300 als Fächer aus 2 Dreiecken mit
 // world.efx, Einheitsmatrix 0x78bcc0 und dem Mischzustand des Texturrecords aus).

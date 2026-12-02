@@ -2,7 +2,7 @@
 
 zweite Runde. Ersetzt die Näherung in der festen Pipeline aus car_visual (Glanz und Spiegelung mit Sichtfaktoren 0.25 und 0.35, konstante Spiegelfarbe) durch die Rechnung des Spiels: Vertex- und Pixelshader nach `fx/car.efx`, Licht aus Kugelflächenfunktionen wie Speed.exe sie auf der CPU baut, Materialkonstanten wie 0x40fae0, Umgebungs-Cubemap, Lackhaut mit GLOSS als Spiegelmaske, Schatten unter dem Auto und Räder mit Lenkung, Drehung und Einfederung. Zusammenbau der Teile (Teile-DB, Marker, Texturumleitung) steht weiter in `module-car_visual.md`.
 
-Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur gelesen, entschlüsselt nach `.local/fx/`), Dekompilat Caliko06 `census/ghidra/decomp_0x401000_0x4a6800.c`, `decomp_0x4a6800_0x54c000.c`, `decomp_0x54c000_0x5f1800.c`, dazu eigenes Disassembly des Speicherabbilds der eigenen Installation (capstone, `.local/tools/dis.py`).
+Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur gelesen, entschlüsselt nach `.local/fx/`), Dekompilat Caliko06 `census/ghidra/decomp_0x401000_0x4a6800.c`, `decomp_0x4a6800_0x54c000.c`, `decomp_0x54c000_0x5f1800.c`, dazu eigenes Disassembly des Speicherabbilds der eigenen Installation (capstone).
 
 **Adressen der Laufzeitvariablen nur aus dem Disassembly.** Ghidra nennt für .bss-Variablen teils um 0x10 verschobene Adressen: der Vergleich bei 0x542eaa liest `[0x77a910]` (Ghidra: 0x77a920), der Lichtrahmen liegt bei 0x78ea30 (Ghidra: 0x78ea40, die Bytes `40 ea 78` kommen im Code nicht vor, `30 ea 78` sechzehnmal). Konstanten in .rdata (0x6b..., 0x6c...) stimmen überein.
 
