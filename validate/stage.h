@@ -11,6 +11,7 @@
 #include "core/math.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
+#include "scene/car_model.h"
 #include "scene/city.h"
 
 namespace nfsu::validate {
@@ -67,6 +68,7 @@ private:
         Bounds bounds;
     };
 
+    bool load_car_model(const std::string& car);
     void place_car();
     Bounds car_world_bounds() const;
     Vec3 route_point(size_t index) const;
@@ -86,6 +88,11 @@ private:
     std::unique_ptr<TextureCache> car_textures_;
     std::unordered_set<uint32_t> car_texture_hashes_;
     std::vector<Part> car_;
+    // Rennauto wie im Spiel (assemble_car, car.efx); sonst die Solids über gfx/Model (Teilebibliotheken).
+    std::unique_ptr<CarCatalog> catalog_;
+    std::unique_ptr<CarModel> car_model_;
+    Bounds car_model_bounds_;
+    size_t car_part_count_ = 0;
     Mat4 car_world_ = Mat4::identity();
 
     Vec3 eye_{8, 8, 4}, target_{0, 0, 0.5f};
