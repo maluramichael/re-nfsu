@@ -15,11 +15,13 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 - `engine/assets/jdlz.cpp` eigenständig neu, Test `jdlz_stream`.
 - Kleinigkeiten (Cubemap-Herkunft, keine eigener Server-Hashes, kein `dis.py`-Verweis, Flare-Tabelle nur in `fx/lamp_flares`), Adressen an allen behaltenen Exe-Tabellen.
 - Veröffentlicht: github.com/maluramichael/re-nfsu, ein Snapshot-Commit, 277 Dateien, Sperrliste 0 Treffer. `docs/handover.md` ist von der Veröffentlichung ausgeschlossen (`tools/public/exclude.txt`). Neue Stände nur über `pwsh -File tools/publish-public.ps1` (erst `-DryRun`).
+- Leistungsklasse RideInfo+0x424 (0x57f2b0/0x581b30) und Startimpuls 0x479640 nachgebaut, HUD-Schaltlicht nutzt die Klasse. Die Lücke SKYLINE 0-60 mph (4,38 s) erklärt der Impuls nicht (Allrad löst ihn nicht aus).
+- Minimap-Kasten untersucht: Rechnung entspricht world.efx, Textur ist deckend dunkelblau; ohne Vergleichsbild vom Original kein Fehler belegt (`module-hud.md`).
 
 ## Offen, in dieser Reihenfolge
 
-1. **Abnahme auf dem XP-Testrechner** mit dem aktuellen Stand: `pwsh -File tools/run-xp.ps1 -Seconds 45 "-ExtraArgs:-mode race -track 1001 -autodrive"`, danach ohne Argumente (Menü). Am 02.12. war der Rechner nicht erreichbar.
-2. **Spiel:** Wandreaktion des Originals, Drift-/Dragmodus, Nitro, Startimpuls 0x479640, heller Kasten der Minimap, Autopilot fährt langsam und teils falsch herum, Garage-Hintergrund in `-mode car`, Bildzeit (Cubemap zeichnet die Stadt sechsmal).
+1. **Abnahme auf dem XP-Testrechner** zurückgestellt: Der Rechner ist laut der Autor (02.12.2026) einige Wochen außer Betrieb, so lange ohne ihn weiterarbeiten. Danach: `pwsh -File tools/run-xp.ps1 -Seconds 45 "-ExtraArgs:-mode race -track 1001 -autodrive"`, dazu ein Vergleichsbild der Minimap im Original.
+2. **Spiel:** Wandreaktion des Originals, Drift-/Dragmodus, Nitro (setzt vermutlich DriveTrain+0x68, dann greift Teil 1 von 0x479640), Lücke SKYLINE 0-60, Autopilot fährt langsam und teils falsch herum, Garage-Hintergrund in `-mode car`, Bildzeit (Cubemap zeichnet die Stadt sechsmal).
 3. Doppelte Flare-Logik: `scene/world_effects` (`lamp_flare_quads`) und `fx/lamp_flares` (`build_flare`) rechnen dasselbe, eine Fassung reicht.
 
 ## Entscheidungen von der Autor (30.11.2026)
