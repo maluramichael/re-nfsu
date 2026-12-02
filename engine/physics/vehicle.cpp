@@ -369,8 +369,10 @@ void Vehicle::reset(Vec3 position, float heading) {
     }
     engine_ = Engine{};
     engine_.omega = info_.engine.idle_rpm * kRpmToRadPerSec;
-    // Vermutet: Start im Leerlauf mit offener Kupplung (CarState+0x398 vor dem ersten Bild unbekannt); die
-    // Automatik 0x46e5b0 legt den 1. Gang ein, die Kupplung schließt mit dem ersten Gas.
+    // Leerlauf (+0x38 = +0x3c = 1) und Kupplung 0 (+0x14) wie DriveTrain::DriveTrain 0x46d390. Der Konstruktor setzt
+    // den Zustand +0x44 auf 2 (schließt); hier 1 (offen), weil der Stand beim GO nach dem Countdown im Spiel
+    // unbekannt ist und 2 mit dem eigenen Countdown (Handbremse) schlechtere Starts gibt (SKYLINE 0-60 mph 4.65 statt
+    // 4.38 s, Rennen 1102 mit 51 Rücksetzungen, Messung 02.12.2026). Die Automatik 0x46e5b0 legt den 1. Gang ein.
     drivetrain_.clutch = 0;
     drivetrain_.gear = drivetrain_.target = 1;
     drivetrain_.state = 1;
