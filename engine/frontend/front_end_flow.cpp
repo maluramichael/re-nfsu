@@ -4,11 +4,13 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "assets/car_parts.h"
 #include "assets/chunk.h"
 #include "core/file.h"
 #include "core/hash.h"
 #include "core/log.h"
 #include "frontend/feng_hash.h"
+#include "frontend/feng_renderer.h"
 
 namespace nfsu::frontend {
 namespace {
@@ -17,6 +19,14 @@ constexpr const char* kMainMenu = "MU_Main_PC.fng";
 constexpr const char* kModeSelect = "MU_QuickRaceModeSelect.fng";
 constexpr const char* kTrackSelect = "MU_QuickRaceTrackSelect.fng";
 constexpr const char* kBrowserBack = "MU_HorizontalBrowserBack.fng";
+constexpr const char* kCarSelect = "MU_QuickRaceCarSelect.fng";
+constexpr const char* kTuning = "MU_PerformanceStats.fng";
+constexpr const char* kGarageMain = "GarageMain.fng";  // 3D-Bühne der Garage: Name, Wertebalken (0x4af620)
+
+// Upgrade_1..9 in MU_PerformanceStats.fng und ihr Pfad in UpgradeSpec (tuning.md Abschnitt 1: 0 Gewicht,
+// 1 Fahrwerk, 2 Motor, 3 Turbo, 4 Nitro, 5 ECU, 6 Getriebe, 7 Reifen, 8 Bremsen). Spoiler und Bodeneffekt (9, 10)
+// sind im Spiel optische Teile und hier nicht wählbar.
+constexpr int kTuningPath[9] = {2, 6, 7, 5, 3, 8, 0, 1, 4};
 constexpr uint32_t kQuickRaceButton = 0xde511657;  // Objekt "QuickRace" in MU_Main_PC (frontend_menu.md)
 
 // Modusknöpfe wie Screen_MU_QuickRaceModeSelect::SetupModeButtons 0x4b70c0: der Reihe nach Mode_1.. mit
@@ -46,8 +56,9 @@ const FengPackage& require(const std::vector<FengPackage>& pkgs, const char* nam
 
 }  // namespace
 
-FrontEndFlow::FrontEndFlow(std::vector<FengPackage> packages, LanguageTable language, std::vector<TrackInfo> tracks)
-    : packages_(std::move(packages)), language_(std::move(language)), tracks_(std::move(tracks)) {
+FrontEndFlow::FrontEndFlow(std::vector<FengPackage> packages, LanguageTable language, std::vector<TrackInfo> tracks,
+                           std::vector<MenuCar> cars)
+    : packages_(std::move(packages)), language_(std::move(language)), tracks_(std::move(tracks)), cars_(std::move(cars)) {
     require(packages_, kMainMenu);
     require(packages_, kModeSelect);
     require(packages_, kTrackSelect);
@@ -58,14 +69,29 @@ FrontEndFlow::FrontEndFlow(std::vector<FengPackage> packages, LanguageTable lang
 FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& language) {
     std::vector<FengPackage> pkgs = load_feng_packages(ChunkFile::load(path_join(data_dir, "FrontEnd\\FrontB.lzc")));
     LanguageTable lang = LanguageTable::load(ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin")));
-    std::vector<TrackInfo> tracks = load_track_table(ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN")));
-    return FrontEndFlow(std::move(pkgs), std::move(lang), std::move(tracks));
+    const ChunkFile globalb = ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN"));
+    std::vector<TrackInfo> tracks = load_track_table(globalb);
+    // Autos der Autowahl: alle Tuner (CarTypeInfo +0xc54 == 0) mit eigenem Ordner unter Cars/.
+    std::vector<MenuCar> cars;
+    for (const CarTypeInfo& t : load_car_types(globalb))
+        if (!t.is_traffic() && file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
+            cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name});
+    return FrontEndFlow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
 }
 
 int FrontEndFlow::object(const char* name) const { return player_->package().find_object(feng_hash(name)); }
 
+const std::string& FrontEndFlow::car() const {
+    static const std::string none;
+    return cars_.empty() ? none : cars_[car_index_].name;
+}
+
 void FrontEndFlow::show(Screen screen) {
-    const char* name = screen == Screen::MainMenu ? kMainMenu : screen == Screen::ModeSelect ? kModeSelect : kTrackSelect;
+    const char* name = screen == Screen::MainMenu      ? kMainMenu
+                       : screen == Screen::ModeSelect  ? kModeSelect
+                       : screen == Screen::TrackSelect ? kTrackSelect
+                       : screen == Screen::CarSelect   ? kCarSelect
+                                                       : kTuning;
     background_.reset();
     if (screen == Screen::TrackSelect) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kBrowserBack));
@@ -78,7 +104,58 @@ void FrontEndFlow::show(Screen screen) {
     log_line("Frontend: %s", name);
     if (screen == Screen::MainMenu) player_->set_focus(player_->package().find_object(kQuickRaceButton));
     else if (screen == Screen::ModeSelect) setup_mode_select();
-    else setup_track_select();
+    else if (screen == Screen::TrackSelect) setup_track_select();
+    else if (screen == Screen::CarSelect) setup_garage_back(), show_car();
+    else setup_garage_back(), show_tuning();
+}
+
+// GarageMain.fng als Hintergrund: Name des Autos in PlayerName_P1; Bank, Ruf und Stil gehören zur Karriere.
+void FrontEndFlow::setup_garage_back() {
+    const FengPackage* garage = find_package(packages_, kGarageMain);
+    if (!garage) return;
+    background_ = std::make_unique<PackagePlayer>(*garage);
+    for (const char* n : {"cashola", "Rep_X5", "Rep_X4", "Rep_X3", "Rep_X2", "Rep_X1", "INCOMING_TEXT", "Style_P1",
+                          "LoadingVinyl"})
+        background_->set_visible(background_->package().find_object(feng_hash(n)), false);
+}
+
+void FrontEndFlow::show_car() {
+    if (screen_ == Screen::CarSelect) {
+        // Hinweise der Demo-Fassung und der Hilfe-Knopf bleiben aus.
+        // Vorschaureihe (car_thumb), Markenlogo und Schloss setzt das Spiel je Auto; Bilder dafür sind nicht
+        // zugeordnet, deshalb hier aus.
+        for (const char* n : {"DemoDiscPrompt", "HelpIcon", "font_arial", "car_thumb", "SecondaryCarLogo", "LockedIcon",
+                              "locked_icon", "gradient32x3", "bla bla"})
+            hide_named(n);
+    }
+    if (!background_ || cars_.empty()) return;
+    const std::string& label = cars_[car_index_].label;
+    background_->set_text(background_->package().find_object(feng_hash("PlayerName_P1")),
+                          std::u16string(label.begin(), label.end()));
+}
+
+// MU_PerformanceStats.fng: je Zeile der Pfadname aus dem Paket plus die Stufe; die gewählte Zeile ist gelb.
+void FrontEndFlow::show_tuning() {
+    for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED"}) hide_named(n);
+    for (int i = 0; i < 9; ++i) {
+        const int o = object(("Upgrade_" + std::to_string(i + 1)).c_str());
+        if (o < 0) continue;
+        if (!tuning_labels_ready_)
+            tuning_labels_[size_t(i)] = object_text(player_->package().objects[size_t(o)], player_->state(size_t(o)), &language_);
+        const int level = levels_[size_t(kTuningPath[i])];
+        player_->set_text(o, (i == tuning_row_ ? u"> " : u"") + tuning_labels_[size_t(i)]);
+        // Stufenfelder Upgrade_<Stufe>_<Zeile> (0 = S, 4 = U für Junkman): nur das der eingebauten Stufe zeigen.
+        for (int l = 0; l <= 4; ++l)
+            player_->set_visible(object(("Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1)).c_str()), l == level);
+    }
+    tuning_labels_ready_ = true;
+    show_car();
+}
+
+void FrontEndFlow::change_level(int step) {
+    int& l = levels_[size_t(kTuningPath[tuning_row_])];
+    l = std::clamp(l + step, 0, 3);
+    show_tuning();
 }
 
 void FrontEndFlow::hide_named(const std::string& prefix) {
@@ -186,9 +263,18 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::TrackSelect:
             if (!track_ids_.empty()) {
-                request_ = RaceRequest{mode_, track_id(), false};
-                log_line("Frontend: Rennen Modus %d, Strecke %d", int(mode_), track_id());
+                if (cars_.empty()) {
+                    request_ = RaceRequest{mode_, track_id(), false, "", levels_};
+                    log_line("Frontend: Rennen Modus %d, Strecke %d", int(mode_), track_id());
+                } else {
+                    show(Screen::CarSelect);
+                }
             }
+            break;
+        case Screen::CarSelect:
+        case Screen::Tuning:
+            request_ = RaceRequest{mode_, track_id(), false, car(), levels_};
+            log_line("Frontend: Rennen Modus %d, Strecke %d, Auto %s", int(mode_), track_id(), car().c_str());
             break;
     }
 }
@@ -210,7 +296,14 @@ void FrontEndFlow::press(MenuKey key) {
         case MenuKey::Right: {
             const int dx = key == MenuKey::Left ? -1 : key == MenuKey::Right ? 1 : 0;
             const int dy = key == MenuKey::Up ? -1 : key == MenuKey::Down ? 1 : 0;
-            if (screen_ == Screen::TrackSelect) {
+            if (screen_ == Screen::CarSelect) {
+                if (cars_.empty() || dx == 0) break;
+                car_index_ = (car_index_ + cars_.size() + size_t(dx < 0 ? -1 : 1)) % cars_.size();
+                show_car();
+            } else if (screen_ == Screen::Tuning) {
+                if (dy != 0) tuning_row_ = (tuning_row_ + 9 + dy) % 9, show_tuning();
+                else change_level(dx);
+            } else if (screen_ == Screen::TrackSelect) {
                 if (track_ids_.empty()) break;
                 const int step = (dx + dy) < 0 ? -1 : 1;
                 track_index_ = (track_index_ + track_ids_.size() + size_t(step)) % track_ids_.size();
@@ -235,7 +328,8 @@ void FrontEndFlow::press(MenuKey key) {
             // Knöpfe ohne Accept-Antwort im Paket (Mode_N) und die Streckenwahl ohne Knopf: der
             // Bildschirmcode reagiert auf die Taste selbst (wie Screen_MU_QuickRaceModeSelect 0x4b7a94).
             if (!handled && screen_ == before) {
-                if (focus >= 0) on_accept(player_->package().objects[focus].hash);
+                if (screen_ == Screen::CarSelect || screen_ == Screen::Tuning) on_accept(0);
+                else if (focus >= 0) on_accept(player_->package().objects[focus].hash);
                 else if (screen_ == Screen::TrackSelect) on_accept(0);
             }
             break;
@@ -244,6 +338,11 @@ void FrontEndFlow::press(MenuKey key) {
             // Zurück 0x911ab364: Modusauswahl -> Hauptmenü (0x4b7a94), Streckenwahl -> Modusauswahl.
             if (screen_ == Screen::ModeSelect) show(Screen::MainMenu);
             else if (screen_ == Screen::TrackSelect) show(Screen::ModeSelect);
+            else if (screen_ == Screen::CarSelect) show(Screen::TrackSelect);
+            else if (screen_ == Screen::Tuning) show(Screen::CarSelect);
+            break;
+        case MenuKey::Customize:
+            if (screen_ == Screen::CarSelect) show(Screen::Tuning);
             break;
     }
 }

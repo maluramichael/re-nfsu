@@ -63,9 +63,9 @@ Vec3 view_forward(const Mat4& v) { return normalize(Vec3{v.m[0][2], v.m[1][2], v
 
 }  // namespace
 
-RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu,
-                         const std::string& event)
-    : ctx_(ctx), track_id_(std::atoi(track.c_str())), reverse_(reverse), from_menu_(from_menu), event_(event),
+RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
+    : ctx_(ctx), track_id_(std::atoi(request.track.c_str())), reverse_(request.reverse), from_menu_(request.from_menu),
+      event_(request.event), request_(request),
       textures_(ctx.device.get()) {
     const Options& opt = ctx.options;
     IDirect3DDevice9* d3d = ctx.device.get();
@@ -77,15 +77,20 @@ RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, b
     setup.track_id = track_id_;
     setup.laps = opt.laps;
     setup.reverse = reverse_;
-    setup.player_car = opt.car;
-    setup.opponent_cars = pick_opponents(catalog, opt.car, opt.opponents);
+    setup.player_car = request.car;
+    setup.opponent_cars = pick_opponents(catalog, request.car, opt.opponents);
     setup.autodrive = opt.autodrive;
     setup.tune = opt.tune;
+    if (request.has_levels) {
+        UpgradeSpec spec;
+        spec.level = request.levels;
+        setup.upgrades = spec;
+    }
     setup.difficulty = opt.difficulty;
     // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
-    if (event == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
-    if (event == "drift") setup.mode = DriveMode::Drift;
-    log_line("Rennen: Art %s, Schwierigkeit %d", event.c_str(), setup.difficulty);
+    if (event_ == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
+    if (event_ == "drift") setup.mode = DriveMode::Drift;
+    log_line("Rennen: Art %s, Schwierigkeit %d", event_.c_str(), setup.difficulty);
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
 
     city_ = std::make_unique<City>(d3d, textures_, opt.data_dir, track_id_);
@@ -95,8 +100,8 @@ RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, b
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         const SimRacer& r = sim_->racer(k);
         const bool human = k == 0;
-        const std::string paint = human ? opt.paint : kOpponentPaints[(k - 1) % 3];
-        const CarAssembly assembly = assemble(catalog, r.car, paint, human ? opt.rim : "");
+        const std::string paint = human && request.car == opt.car ? opt.paint : human ? "" : kOpponentPaints[(k - 1) % 3];
+        const CarAssembly assembly = assemble(catalog, r.car, paint, human && request.car == opt.car ? opt.rim : "");
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
         std::vector<uint32_t> solids;
         for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
@@ -206,7 +211,7 @@ void RaceSession::update_pause() {
         hud_->show_screen("");
         log_line("Rennen: weiter");
     } else if (choice == "OptionName_2") {
-        request({"race", std::to_string(track_id_), reverse_, from_menu_, event_});
+        request(request_);
     } else if (choice == "OptionName_3") {
         log_line("Rennen: Optionen im Rennen fehlen noch");
     } else if (choice == "OptionName_4") {
