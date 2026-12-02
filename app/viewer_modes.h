@@ -35,6 +35,7 @@ private:
     Mat4 car_world_ = Mat4::identity();
     FreeCamera camera_;
     std::unique_ptr<WallOverlay> walls_;
+    double clock_ = 0;  // Sekunden seit Start, für Texturanimation (wie race_mode, folgt -fixed-dt)
 };
 
 class CarViewer final : public Mode {
