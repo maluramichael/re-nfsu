@@ -150,6 +150,28 @@ NFSU_TEST(dynamics_acceleration) {
     check(std::fabs(v.shift_up_rpm(1) - 7900) < 1, fmt("SKYLINE 1->2 bei %.0f U/min (accel.md 7900)", v.shift_up_rpm(1)));
 }
 
+NFSU_TEST(dynamics_performance_class) {
+    // RebuildPhysicsInfo 0x57f2b0 / MakeAccelerationTable 0x581b30: Klasse 0..3, Verkehrsautos 3. Werte des Spiels
+    // fehlen im Speicherabbild (nur ungebaute RideInfos, +0x424 = 0xff), deshalb Plausibilität.
+    FlatGround ground;
+    std::string list;
+    int skyline = -1, worst_tuner = -1;
+    bool range_ok = true, traffic_ok = true;
+    for (const CarInfo& info : cars(game_dir)) {
+        const int k = Vehicle(info, ground).performance_class();
+        range_ok = range_ok && k >= 0 && k <= 3;
+        if (!info.tuner) traffic_ok = traffic_ok && k == 3;
+        else {
+            worst_tuner = std::max(worst_tuner, k);
+            list += info.name + "=" + std::to_string(k) + " ";
+        }
+        if (info.name == "SKYLINE") skyline = k;
+    }
+    check(range_ok && traffic_ok, "Klassen 0..3, Verkehrsautos 3");
+    check(skyline >= 0 && skyline <= worst_tuner, fmt("SKYLINE Klasse %d, langsamste Tunerklasse %d", skyline, worst_tuner));
+    check(true, "Tuner: " + list);
+}
+
 NFSU_TEST(dynamics_reverse_and_wheels) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
