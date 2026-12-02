@@ -249,6 +249,10 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
         // Startlinie quer zur Fahrtrichtung: +0x28 quer (x), +0x2c längs (y) in 0x58f640; hier quer gelegt.
         add(state.start_x, state.start_y, state.start_heading, row_->start_h * hy, row_->start_w * hx,
             string_hash("START_LINE"), kStartColor);
+        // Sprint: dasselbe Symbol ein zweites Mal an der Ziellinie (0x58e810 bei [0x78a318]).
+        if (state.has_finish_line)
+            add(state.finish_x, state.finish_y, state.finish_heading, row_->start_h * hy, row_->start_w * hx,
+                string_hash("START_LINE"), kStartColor);
     }
     const uint32_t marker = string_hash(row_->rotate_icons ? "CAR_MARKERB" : "CAR_MARKER");
     // Reihenfolge wie 0x58e810: erst Menschen (Schleife über [0x7361f8+0x1c..+0x20)), dann KI.

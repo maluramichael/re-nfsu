@@ -20,6 +20,8 @@ public:
     int width() const { return width_; }
     int height() const { return height_; }
     bool key_down(int virtual_key) const { return keys_[virtual_key & 0xff]; }
+    // Escape schließt das Fenster (Standard). Das Rennen schaltet das ab und nutzt Escape für die Pause.
+    void set_escape_closes(bool on) { escape_closes_ = on; }
 
     // true einmalig nach einer Größenänderung.
     bool take_resized();
@@ -34,6 +36,7 @@ private:
     bool resized_ = false;
     bool closed_ = false;
     bool keys_[256] = {};
+    bool escape_closes_ = true;
 };
 
 }  // namespace nfsu

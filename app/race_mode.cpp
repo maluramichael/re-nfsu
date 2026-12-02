@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "core/log.h"
+#include "frontend/feng_hash.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
@@ -19,7 +20,7 @@
 namespace nfsu::app {
 namespace {
 
-constexpr float kFinishLinger = 6.0f;  // Sekunden nach dem Ziel, bis es zurück ins Menü geht
+constexpr float kFinishLinger = 4.0f;  // Sekunden nach dem Ziel bis zum Ergebnis
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint, const std::string& rim) {
@@ -64,10 +65,12 @@ Vec3 view_forward(const Mat4& v) { return normalize(Vec3{v.m[0][2], v.m[1][2], v
 
 RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, bool from_menu,
                          const std::string& event)
-    : ctx_(ctx), track_id_(std::atoi(track.c_str())), reverse_(reverse), from_menu_(from_menu),
+    : ctx_(ctx), track_id_(std::atoi(track.c_str())), reverse_(reverse), from_menu_(from_menu), event_(event),
       textures_(ctx.device.get()) {
     const Options& opt = ctx.options;
     IDirect3DDevice9* d3d = ctx.device.get();
+    for (bool& k : keys_) k = true;
+    ctx.window.set_escape_closes(false);
 
     const CarCatalog catalog(opt.data_dir);
     RaceSetup setup;
@@ -128,7 +131,10 @@ RaceSession::RaceSession(Context& ctx, const std::string& track, bool reverse, b
              unsigned(sim_->collision().data().polygons().size()));
 }
 
-RaceSession::~RaceSession() { ctx_.audio.stop_all(); }
+RaceSession::~RaceSession() {
+    ctx_.audio.stop_all();
+    ctx_.window.set_escape_closes(true);
+}
 
 void RaceSession::release_device_resources() {
     environment_.reset();
@@ -163,7 +169,111 @@ void RaceSession::log_events() {
     }
 }
 
+bool RaceSession::key_pressed(int vk) {
+    const bool down = ctx_.window.key_down(vk);
+    const bool edge = down && !keys_[vk & 0xff];
+    keys_[vk & 0xff] = down;
+    return edge;
+}
+
+// Pausemenü wie Screen_MU_Pause_PC 0x4cd660 mit der Liste des Schnellrennens 0x4ce370: OptionName_1..4 =
+// Resume Race (0xf6601088), Restart (0x80833fc2, 0x4cdb60), Options (0xb34993c9, 0x4cda80), Leave Race (0x2086fd56).
+void RaceSession::pause() {
+    paused_ = true;
+    frontend::PackagePlayer* p = hud_->show_screen("MU_Pause_PC.fng");
+    const uint32_t labels[4] = {0xf6601088, 0x80833fc2, 0xb34993c9, 0x2086fd56};
+    for (int i = 0; i < 4; ++i) {
+        const int o = p->package().find_object(frontend::feng_hash("OptionName_" + std::to_string(i + 1)));
+        if (o >= 0) p->set_label(o, labels[i]);
+    }
+    p->set_focus(p->package().find_object(frontend::feng_hash("OptionName_1")));
+    ctx_.audio.set_engine(0, 0);
+    log_line("Rennen: Pause");
+}
+
+// Auswahl: Resume (0x4cdc40) setzt fort, Restart (0x4cdcf0) baut das Rennen neu, Leave Race (0x4cddb0) geht ins
+// Menü. Options (0x4cdca0, MU_PauseOptions_PC.fng) fehlt noch. Escape setzt fort.
+void RaceSession::update_pause() {
+    frontend::PackagePlayer* p = hud_->screen();
+    if (key_pressed(VK_UP)) p->move_focus(0, -1);
+    if (key_pressed(VK_DOWN)) p->move_focus(0, 1);
+    std::string choice;
+    if (key_pressed(VK_RETURN) && p->focus() >= 0) choice = p->package().objects[size_t(p->focus())].name;
+    if (key_pressed(VK_ESCAPE) || choice == "OptionName_1") {
+        paused_ = false;
+        hud_->show_screen("");
+        log_line("Rennen: weiter");
+    } else if (choice == "OptionName_2") {
+        request({"race", std::to_string(track_id_), reverse_, from_menu_, event_});
+    } else if (choice == "OptionName_3") {
+        log_line("Rennen: Optionen im Rennen fehlen noch");
+    } else if (choice == "OptionName_4") {
+        request({"menu", "", false, false});
+    }
+}
+
+// Ergebnis nach dem Ziel in PostRaceResults.fng: je Platz Name, Auto, Zeit, Abstand zum Ersten und beste Runde.
+// Punkte gibt es nur in der Karriere (ausgeblendet), leere Zeilen werden ausgeblendet. Enter oder Escape: Menü.
+void RaceSession::show_results() {
+    results_ = true;
+    frontend::PackagePlayer* p = hud_->show_screen("PostRaceResults.fng");
+    const Race& race = sim_->race();
+    std::vector<size_t> order;
+    for (size_t k = 0; k < sim_->racer_count(); ++k) order.push_back(k);
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        const RacerStatus &ra = race.racer(a), &rb = race.racer(b);
+        const int pa = ra.finished ? ra.finish_place : 100 + ra.position;
+        const int pb = rb.finished ? rb.finish_place : 100 + rb.position;
+        return pa < pb;
+    });
+    auto obj = [&](const std::string& name) { return p->package().find_object(frontend::feng_hash(name)); };
+    auto text = [&](const std::string& name, const std::string& t) {
+        const int o = obj(name);
+        if (o >= 0) p->set_text(o, std::u16string(t.begin(), t.end()));
+    };
+    auto hide = [&](const std::string& name) {
+        const int o = obj(name);
+        if (o >= 0) p->set_visible(o, false);
+    };
+    const double winner = race.racer(order[0]).finished ? race.racer(order[0]).finish_time : 0;
+    for (int row = 1; row <= 4; ++row) {
+        const std::string n = std::to_string(row);
+        hide("PointEarned_" + n);
+        hide("TotalPoints_" + n);
+        if (size_t(row) > order.size()) {
+            for (const char* f : {"Name", "Pos", "Time", "Lead"}) hide(f + n);
+            for (const char* f : {"CarModel_", "BestLap_", "Position_", "RacerColor_", "CarColor_", "Back_", "Corner_"})
+                hide(f + n);
+            continue;
+        }
+        const size_t k = order[size_t(row - 1)];
+        const RacerStatus& r = race.racer(k);
+        text("Name" + n, k == 0 ? "Player" : sim_->racer(k).car);
+        text("CarModel_" + n, sim_->racer(k).car);
+        text("Pos" + n, n);
+        text("Time" + n, r.finished ? format_time(r.finish_time) : "--:--.--");
+        text("Lead" + n, r.finished && row > 1 && winner > 0 ? "+" + format_time(r.finish_time - winner) : "");
+        text("BestLap_" + n, r.best_lap > 0 ? format_time(r.best_lap) : "");
+    }
+    log_line("Rennen: Ergebnis");
+}
+
+void RaceSession::update_results() {
+    if (key_pressed(VK_RETURN) || key_pressed(VK_ESCAPE)) request({"menu", "", false, false});
+}
+
 void RaceSession::update(float dt) {
+    if (paused_ || results_) {
+        if (paused_) update_pause();
+        else update_results();
+        update_hud(dt);
+        return;
+    }
+    if (key_pressed(VK_ESCAPE)) {
+        pause();
+        update_hud(dt);
+        return;
+    }
     input_.update();
     if (input_.pressed(GameAction::Camera)) chase_->cycle_pov();
     if (input_.pressed(GameAction::Respot)) sim_->request_player_reset();
@@ -202,7 +312,7 @@ void RaceSession::update(float dt) {
 
     if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished) {
         finished_for_ += dt;
-        if (from_menu_ && finished_for_ > kFinishLinger) request({"menu", "", false, false});
+        if (finished_for_ > kFinishLinger) show_results();
     }
     update_hud(dt);
     update_status(dt);
@@ -260,6 +370,14 @@ void RaceSession::update_hud(float dt) {
         s.start_x = grid[0].position.x;
         s.start_y = grid[0].position.y;
         s.start_heading = grid[0].heading;
+    }
+    // Ziellinie (Rennen +0x55c/+0x560) nur auf offenen Routen: hier das Ende der Route.
+    if (race.config().open) {
+        const RouteSample end = race.route().at(race.route().length());
+        s.has_finish_line = true;
+        s.finish_x = end.point.x;
+        s.finish_y = end.point.y;
+        s.finish_heading = std::atan2(end.tangent.y, end.tangent.x);
     }
     hud_->update(s, dt);
 }

@@ -12,11 +12,12 @@ namespace nfsu::hud {
 namespace {
 
 // Texturen: INGAMEB.BUN (HUD-Bilder, CAR_MARKER, START_LINE), DYNTEX.BIN (Zifferblätter 3RDPERSON_<n>LINES/RED),
-// HUDTEX.BIN, GLOBALA.BUN und LanguageTextures.bin (Schriften), Tracks/TEX<id>TRACK.BIN (TRACK<id>_MAP).
+// HUDTEX.BIN, GLOBALA.BUN und LanguageTextures.bin (Schriften), Tracks/TEX<id>TRACK.BIN (TRACK<id>_MAP),
+// GLOBALB.BUN (WHITE16X16, 45CORNER der Pause- und Ergebnisbildschirme).
 TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir, int track_id) {
     TextureCache cache(device);
     const std::string files[] = {"Global\\GLOBALA.BUN", "Languages\\LanguageTextures.bin", "Global\\INGAMEB.BUN",
-                                 "Global\\HUDTEX.BIN", "Global\\DYNTEX.BIN",
+                                 "Global\\HUDTEX.BIN", "Global\\DYNTEX.BIN", "Global\\GLOBALB.BUN",
                                  "Tracks\\TEX" + std::to_string(track_id) + "TRACK.BIN"};
     for (const std::string& rel : files) {
         const std::string path = path_join(data_dir, rel);
@@ -58,7 +59,8 @@ Hud::Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, co
       language_(frontend::LanguageTable::load(ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin")))),
       packages_(load_ingame_packages(data_dir)),
       renderer_(device),
-      map_renderer_(device) {
+      map_renderer_(device),
+      screen_renderer_(device) {
     model_ = std::make_unique<HudModel>(single_race_package(packages_), settings);
     // TrackMap 0x58e540: Textur bStringHash("TRACK%d_MAP"), Rahmen aus der Streckenliste, Platzhalter aus dem Paket.
     map_texture_ = string_hash("TRACK" + std::to_string(track_id) + "_MAP");
@@ -88,7 +90,17 @@ void Hud::set_car(float max_rpm, float redline_rpm) {
 void Hud::update(const HudState& state, float dt_seconds) {
     model_->update(state, dt_seconds);
     if (map_) map_->update(state, dt_seconds);
+    if (screen_) screen_->update(dt_seconds * 1000.0f);
     last_ = state;
+}
+
+frontend::PackagePlayer* Hud::show_screen(const std::string& package) {
+    screen_.reset();
+    if (package.empty()) return nullptr;
+    const frontend::FengPackage* p = frontend::find_package(packages_, package);
+    if (!p) throw std::runtime_error("INGAMEB.BUN: " + package + " fehlt");
+    screen_ = std::make_unique<frontend::PackagePlayer>(*p);
+    return screen_.get();
 }
 
 void Hud::draw(int width, int height) {
@@ -97,6 +109,7 @@ void Hud::draw(int width, int height) {
     // TrackMap::Draw 0x58e810 läuft nur mit Kartenobjekt (+0xbc), Textur gefunden (+0xbc = 0 sonst) und Bit 1.
     if (map_ && (model_->mask().lo & 1) && textures_.find(map_texture_) != textures_.find(0))
         map_renderer_.draw(*map_, last_, textures_, map_texture_, width, height);
+    if (screen_) screen_renderer_.draw(*screen_, assets, width, height);
 }
 
 }  // namespace nfsu::hud
