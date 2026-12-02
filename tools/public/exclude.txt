@@ -4,3 +4,5 @@ CLAUDE.md
 .claude
 # Sperrliste mit privaten Namen:
 tools/public/deny.txt
+# Übergabenotiz zwischen Arbeitssitzungen (interne Abläufe):
+docs/handover.md
