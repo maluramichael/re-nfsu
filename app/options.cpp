@@ -14,7 +14,8 @@ const char* usage() {
            "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2]\n"
            "          [-autodrive] [-mute] [-background] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
            "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
-           "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]";
+           "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
+           "          [-career <spielstand.txt>]";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -69,6 +70,7 @@ Options parse_options(int argc, char** argv) {
         }
         else if (a == "-integer") o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
         else if (a == "-borders") o.borders = value();
+        else if (a == "-career") o.career_file = value();
         else if (a == "-keys") {
             const std::string list = value();
             size_t start = 0;

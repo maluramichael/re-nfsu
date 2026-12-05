@@ -21,6 +21,7 @@ namespace nfsu::app {
 
 class Display;
 class GameAudio;
+struct CareerStore;
 
 // Was alle Modi teilen. Lebt so lange wie die Hauptschleife.
 struct Context {
@@ -29,6 +30,7 @@ struct Context {
     Device& device;
     GameAudio& audio;
     Display& display;  // Fenstermodus, Lage der 640x480-Oberfläche (app/display.h)
+    CareerStore* career;  // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
     std::vector<std::string> menu_keys;  // -keys, das erste Menü arbeitet sie ab
 };
 
@@ -41,6 +43,13 @@ struct ModeRequest {
     std::string car;         // Spielerauto aus der Autowahl; leer = -car
     bool has_levels = false; // Leistungsstufen aus dem Tuning (sonst -tune)
     std::array<int, 11> levels{};
+    // Karriere (game/career.h): Werte aus dem Event statt aus den Optionen. career_event < 0: kein Karriererennen.
+    int career_event = -1;
+    int difficulty = -1;     // 0..2, < 0 = -difficulty
+    int laps = 0;            // 0 = -laps
+    int opponents = -1;      // < 0 = -opponents
+    float time_limit = 0;    // Time-Trial-Ersatz: Sieg nur unter dieser Zeit (s), 0 = keine
+    bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt
 };
 
 class Mode {

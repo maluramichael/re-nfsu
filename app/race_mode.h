@@ -56,6 +56,8 @@ private:
     ModeRequest request_;  // für Restart
     bool paused_ = false;
     bool results_ = false;
+    bool career_recorded_ = false;  // Ergebnis an die Karriere gemeldet (einmal)
+    void record_career(bool leave);
     bool keys_[256];  // Stand der Tasten im letzten Bild, anfangs alle gedrückt (Taste aus dem Menü loslassen)
 
     TextureCache textures_;
