@@ -596,4 +596,21 @@ NFSU_TEST(race_career_events) {
         }
     check(stages > 0 && bad_track == 0,
           std::to_string(stages) + " Etappen, Strecken-ids alle in der Streckenliste (" + std::to_string(bad_track) + " fehlen)");
+    // ids nicht lückenlos: 0..113 ohne 85, dazu 120..122 (Spezifikation .local/career-spec.md 0.1).
+    check(!find_career_event(events, 85) && find_career_event(events, 113) && find_career_event(events, 122) &&
+              !find_career_event(events, 114),
+          "Event-ids: 85 und 114..119 fehlen, 113 und 120..122 da");
+    // Werte aus Caliko06 census/career_oracle.json bzw. race_setup.md (Event 6 Rookie Tournament, Event 7 Time-Trial).
+    const CareerEvent* e6 = find_career_event(events, 6);
+    check(e6 && e6->kind == 1 && e6->stages.size() == 3 && e6->stages[0].track == 1003 && !e6->stages[0].reverse &&
+              e6->stages[1].track == 1003 && e6->stages[1].reverse && e6->stages[2].track == 1006,
+          "Event 6: Turnier mit 1003 vorwärts, 1003 rückwärts, 1006");
+    const CareerEvent* e7 = find_career_event(events, 7);
+    check(e7 && e7->mode == 4 && e7->time_limit[0] == 115 && e7->time_limit[1] == 105 && e7->time_limit[2] == 95,
+          "Event 7: Time-Trial, Zeitlimit 115/105/95");
+    const CareerEvent* e0 = find_career_event(events, 0);
+    check(e0 && e0->forced_car == 0xffaad92a && e0->start_position == 2, "Event 0: erzwungenes Auto, Startplatz 2");
+    int with_prereq = 0;
+    for (const CareerEvent& e : events) with_prereq += !e.prerequisites.empty();
+    check(with_prereq > 90, std::to_string(with_prereq) + " Events mit Voraussetzungen");
 }

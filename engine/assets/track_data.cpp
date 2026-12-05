@@ -207,6 +207,30 @@ std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
             e.id = p.read<uint32_t>(o);
             e.kind = p.read<uint32_t>(o + 4);
             e.mode = p.read<uint32_t>(o + 8);
+            e.required_stars = p.read<uint32_t>(o + 0x18);
+            for (int d = 0; d < 3; ++d) {
+                e.time_limit[d] = p.read<float>(o + 0x1c + 4 * d);
+                e.purse[d] = p.read<float>(o + 0x28 + 4 * d);
+                e.ai_factor[d] = p.read<float>(o + 0x13c + 4 * d);
+            }
+            const uint32_t rewards = p.read<uint32_t>(o + 0x74);
+            if (rewards > 5) throw std::runtime_error(where(frontb, "Event mit mehr als 5 Belohnungen"));
+            for (uint32_t k = 0; k < rewards; ++k)
+                e.rewards.push_back({p.read<uint32_t>(o + 0x38 + 12 * k), p.read<uint32_t>(o + 0x3c + 12 * k),
+                                     p.read<uint32_t>(o + 0x40 + 12 * k)});
+            const uint16_t prereqs = p.read<uint16_t>(o + 0xaa);
+            if (prereqs > 6) throw std::runtime_error(where(frontb, "Event mit mehr als 6 Voraussetzungen"));
+            for (uint16_t k = 0; k < prereqs; ++k) e.prerequisites.push_back(p.read<int16_t>(o + 0x9c + 2 * k));
+            e.prerequisite_rule = p.read<uint16_t>(o + 0xa8);
+            e.movie_before = p.read_string(o + 0xac, 12);
+            e.movie_lost = p.read_string(o + 0xb8, 12);
+            e.movie_won = p.read_string(o + 0xc4, 12);
+            e.forced_car = p.read<uint32_t>(o + 0xd0);
+            e.rubber_band = p.read<float>(o + 0x12c);
+            e.host = p.read<uint32_t>(o + 0x130);
+            e.ai_class = p.read<uint32_t>(o + 0x134);
+            e.start_position = p.read<uint32_t>(o + 0x138);
+            e.drag_value = p.read<uint32_t>(o + 0x148);
             const uint32_t stages = p.read<uint32_t>(o + 0x98);
             if (stages > 8) throw std::runtime_error(where(frontb, "Event mit mehr als 8 Etappen"));
             for (uint32_t k = 0; k < stages; ++k) {
@@ -232,6 +256,12 @@ std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
         }
     });
     return out;
+}
+
+const CareerEvent* find_career_event(const std::vector<CareerEvent>& events, uint32_t id) {
+    for (const CareerEvent& e : events)
+        if (e.id == id) return &e;
+    return nullptr;
 }
 
 }  // namespace nfsu
