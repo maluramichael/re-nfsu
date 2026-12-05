@@ -60,6 +60,8 @@ Copy the contents of your installation (without the executables) to `.local/game
 
 Or place `nfsu.exe` in the game directory. All options are listed in [`docs/xp-build.md`](docs/xp-build.md#nfsuexe).
 
+Alt+Enter switches between a window and fullscreen (borderless, or exclusive with `-window exclusive`). Menus and the HUD keep the original 4:3 layout and are scaled by whole numbers where possible; around the menu the borders show a blurred, darkened copy of the screen (`-borders black` for plain black). The settings are saved in `nfsu.ini` next to the exe. During a race the mouse pointer is kept inside the window and hidden.
+
 <img src="docs/images/icon.png" width="64" align="left" alt="re-nfsu icon">
 
 `nfsu.exe` has its own icon with a red "re" badge, on the exe, the window and the taskbar, so it is not mistaken for the original game. It is drawn by [tools/make-icon.ps1](tools/make-icon.ps1) and uses nothing from the game.
