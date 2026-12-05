@@ -60,6 +60,11 @@ Copy the contents of your installation (without the executables) to `.local/game
 
 Or place `nfsu.exe` in the game directory. All options are listed in [`docs/xp-build.md`](docs/xp-build.md#nfsuexe).
 
+<img src="docs/images/icon.png" width="64" align="left" alt="re-nfsu icon">
+
+`nfsu.exe` has its own icon with a red "re" badge, on the exe, the window and the taskbar, so it is not mistaken for the original game. It is drawn by [tools/make-icon.ps1](tools/make-icon.ps1) and uses nothing from the game.
+<br clear="left">
+
 ## Layout
 
 `engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `shaders/`, `app/` (the executable), `tests/`, `validate/` (data validation tool).
