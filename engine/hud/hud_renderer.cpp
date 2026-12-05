@@ -43,13 +43,14 @@ D3DCOLOR to_d3d(const float c[4]) {
 
 class Mapper {
 public:
-    Mapper(const WorldTransform& w, int width, int height)
-        : w_(w), sx_(float(width) / kScreenW), sy_(float(height) / kScreenH) {}
+    // screen: Lage des virtuellen Schirms im Bildpuffer (gfx/viewport.h ui_rect, ein Faktor für beide Achsen).
+    Mapper(const WorldTransform& w, const ScreenRect& area)
+        : w_(w), ox_(area.x), oy_(area.y), sx_(area.w / kScreenW), sy_(area.h / kScreenH) {}
     void put(Vertex& v, float ox, float oy, D3DCOLOR color, float u, float t) const {
         const float x = w_.origin_x + w_.axis_x[0] * ox + w_.axis_y[0] * oy;
         const float y = w_.origin_y + w_.axis_x[1] * ox + w_.axis_y[1] * oy;
-        v.x = (x + kScreenW * 0.5f) * sx_ - 0.5f;
-        v.y = (y + kScreenH * 0.5f) * sy_ - 0.5f;
+        v.x = ox_ + (x + kScreenW * 0.5f) * sx_ - 0.5f;
+        v.y = oy_ + (y + kScreenH * 0.5f) * sy_ - 0.5f;
         v.z = 0;
         v.rhw = 1;
         v.color = color;
@@ -59,7 +60,7 @@ public:
 
 private:
     WorldTransform w_;
-    float sx_, sy_;
+    float ox_, oy_, sx_, sy_;
 };
 
 // Sichtbarkeit je Objekt, nicht über die Elternkette: HudManager 0x4a8e40 macht zuerst alle Objekte des
@@ -68,8 +69,8 @@ private:
 // unsichtbar. HudWidget::SetVisible 0x49fec0 zeigt bei Gruppen zusätzlich die Kinder (abgeleitet, vermutet).
 bool chain_visible(const HudScreen& s, int object) { return s.player().state(object).visible; }
 
-void image_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a, int width,
-                 int height, std::vector<Quad>& out) {
+void image_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
+                 const ScreenRect& area, std::vector<Quad>& out) {
     const FengObject& o = s.package().objects[i];
     const ObjectData d = s.data(i);
     IDirect3DTexture9* const fallback = a.textures->find(0);
@@ -98,7 +99,7 @@ void image_quads(const HudScreen& s, int i, const WorldTransform& w, const front
     } else {
         for (D3DCOLOR& c : col) c = to_d3d(w.color);
     }
-    const Mapper m(w, width, height);
+    const Mapper m(w, area);
     Quad q;
     q.texture = tex;
     m.put(q.v[0], -hx, -hy, col[0], u0, v0);
@@ -132,8 +133,8 @@ std::vector<std::u16string> split_lines(const std::u16string& text) {
     return lines;
 }
 
-void string_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a, int width,
-                  int height, std::vector<Quad>& out) {
+void string_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
+                 const ScreenRect& area, std::vector<Quad>& out) {
     const FengObject& o = s.package().objects[i];
     if (o.resource < 0 || size_t(o.resource) >= s.package().resources.size() || !a.fonts) return;
     const Font* font = frontend::find_font(*a.fonts, s.package().resources[o.resource].name_hash);
@@ -150,7 +151,7 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
     float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
     const float sx = d.f(off::Size), sy = d.f(off::Size + 1);
     const D3DCOLOR color = to_d3d(w.color);
-    const Mapper m(w, width, height);
+    const Mapper m(w, area);
     for (const std::u16string& line : lines) {
         const float lw = font->line_width(line);
         float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
@@ -179,7 +180,7 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
 
 }  // namespace
 
-void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& assets, int width, int height) {
+void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area) {
     if (!assets.textures) return;
     std::vector<DrawItem> items;
     for (size_t i = 0; i < screen.object_count(); ++i) {
@@ -189,8 +190,8 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
         const WorldTransform w = screen.world(int(i));
         if (w.color[3] <= 0.5f) continue;  // 0x4f5d80 übergeht Objekte mit Alpha 0
         DrawItem item{w.depth, int(i), {}};
-        if (o.type == ObjectType::String) string_quads(screen, int(i), w, assets, width, height, item.quads);
-        else image_quads(screen, int(i), w, assets, width, height, item.quads);
+        if (o.type == ObjectType::String) string_quads(screen, int(i), w, assets, area, item.quads);
+        else image_quads(screen, int(i), w, assets, area, item.quads);
         if (!item.quads.empty()) items.push_back(std::move(item));
     }
     std::sort(items.begin(), items.end(), [](const DrawItem& a, const DrawItem& b) {

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "gfx/viewport.h"
 #include "assets/chunk.h"
 #include "hud/hud_state.h"
 
@@ -115,7 +116,7 @@ class TrackMapRenderer {
 public:
     explicit TrackMapRenderer(IDirect3DDevice9* device) : device_(device) {}
     void draw(const TrackMapView& view, const HudState& state, const TextureCache& textures, uint32_t map_texture,
-              int width, int height);
+              const ScreenRect& screen);
 
 private:
     IDirect3DDevice9* device_;

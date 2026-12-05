@@ -16,6 +16,7 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "display.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
@@ -93,10 +94,14 @@ int run() {
     const Options opt = parse_options(__argc, __argv);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(), opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
 
-    Window window("Need for Speed Underground (nfsu)", 1024, 768);
+    Display display(opt);  // nfsu.ini und Anzeige-Optionen (app/display.h)
+    int win_w = 0, win_h = 0;
+    display.initial_size(win_w, win_h);
+    Window window("Need for Speed Underground (nfsu)", win_w, win_h);
     Device device(window.handle(), window.width(), window.height());
+    display.open(window, device);
     GameAudio audio(window.handle(), opt.data_dir, opt.mute);  // nach dem Fenster: wird vor ihm zerstört
-    Context ctx{opt, window, device, audio, opt.keys};
+    Context ctx{opt, window, device, audio, display, opt.keys};
     std::unique_ptr<Mode> mode = first_mode(ctx);
 
     // -fixed-dt: Simulationszeit statt Uhrzeit, damit Läufe mit -shot Bild für Bild gleich sind.
@@ -111,12 +116,17 @@ int run() {
         const float dt = static_cast<float>((std::min)(now - last, 0.1));
         last = now;
         if (opt.quit_after > 0 && now > opt.quit_after) break;
+        if (window.take_fullscreen_toggle()) {  // Alt+Enter
+            mode->release_device_resources();
+            display.toggle(window, device);
+        }
         if (window.take_resized()) {
             mode->release_device_resources();  // D3DPOOL_DEFAULT-Ziele (Cubemap, Spiegelung, Unschärfe) vor dem Reset
             device.resize(window.width(), window.height());
         }
 
         mode->update(dt);
+        window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse());
         if (auto r = mode->take_request()) {
             mode = switch_mode(ctx, std::move(mode), *r);
             last = time_now();
@@ -139,6 +149,7 @@ int run() {
             break;
         }
     }
+    display.save(window);
     log_line("nfsu: beendet");
     return 0;
 }

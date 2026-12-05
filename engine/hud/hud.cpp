@@ -106,13 +106,13 @@ frontend::PackagePlayer* Hud::show_screen(const std::string& package) {
     return screen_.get();
 }
 
-void Hud::draw(int width, int height) {
+void Hud::draw(const ScreenRect& screen) {
     const frontend::FengAssets assets{&textures_, &fonts_, &language_};
-    renderer_.draw(model_->screen(), assets, width, height);
+    renderer_.draw(model_->screen(), assets, screen);
     // TrackMap::Draw 0x58e810 läuft nur mit Kartenobjekt (+0xbc), Textur gefunden (+0xbc = 0 sonst) und Bit 1.
     if (map_ && (model_->mask().lo & 1) && textures_.find(map_texture_) != textures_.find(0))
-        map_renderer_.draw(*map_, last_, textures_, map_texture_, width, height);
-    if (screen_) screen_renderer_.draw(*screen_, assets, width, height);
+        map_renderer_.draw(*map_, last_, textures_, map_texture_, screen);
+    if (screen_) screen_renderer_.draw(*screen_, assets, screen);
 }
 
 }  // namespace nfsu::hud

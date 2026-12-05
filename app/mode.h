@@ -19,6 +19,7 @@ class Window;
 
 namespace nfsu::app {
 
+class Display;
 class GameAudio;
 
 // Was alle Modi teilen. Lebt so lange wie die Hauptschleife.
@@ -27,6 +28,7 @@ struct Context {
     Window& window;
     Device& device;
     GameAudio& audio;
+    Display& display;  // Fenstermodus, Lage der 640x480-Oberfläche (app/display.h)
     std::vector<std::string> menu_keys;  // -keys, das erste Menü arbeitet sie ab
 };
 
@@ -51,6 +53,9 @@ public:
     // Vor IDirect3DDevice9::Reset (Fenstergröße, verlorenes Gerät): alle D3DPOOL_DEFAULT-Ressourcen freigeben.
     // Der Modus legt sie beim nächsten draw selbst neu an.
     virtual void release_device_resources() {}
+    // Maus im Fenster einfangen und ausblenden, solange das Fenster vorn ist (Rennen läuft). Menü, Pause und
+    // Ansichten lassen sie frei.
+    virtual bool captures_mouse() const { return false; }
 
     std::optional<ModeRequest> take_request() {
         std::optional<ModeRequest> r = std::move(request_);

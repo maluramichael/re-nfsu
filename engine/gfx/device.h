@@ -18,7 +18,16 @@ public:
     // false, wenn das Gerät gerade verloren ist und dieses Bild ausfallen muss.
     bool begin_frame(uint32_t clear_argb);
     void end_frame();
+    // Fenster und randlos: Bildpuffer folgt der Zeichenfläche. Im exklusiven Vollbild ohne Wirkung.
     void resize(int width, int height);
+
+    // Fenstermodus des Geräts (app/display.cpp). Vorher müssen alle D3DPOOL_DEFAULT-Ressourcen frei sein.
+    // set_windowed: Fenster oder randlos, Bildpuffer width x height. set_exclusive: echter Vollbildmodus, der
+    // nächste vorhandene in X8R8G8B8 (find_mode). false: Reset abgelehnt, das Gerät ist dann wieder im Fenster.
+    bool set_windowed(int width, int height);
+    bool set_exclusive(const D3DDISPLAYMODE& mode);
+    bool find_mode(int width, int height, D3DDISPLAYMODE& out) const;
+    bool exclusive() const { return !params_.Windowed; }
 
     // Schreibt den aktuellen Bildpuffer als 24-Bit-BMP (nach end_frame aufrufen). false bei Fehler.
     bool save_screenshot(const std::string& path);

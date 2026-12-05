@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "gfx/viewport.h"
 #include "frontend/feng_package.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/font.h"
@@ -30,7 +31,7 @@ public:
 
     void set_car(float max_rpm, float redline_rpm);
     void update(const HudState& state, float dt_seconds);
-    void draw(int width, int height);
+    void draw(const ScreenRect& screen);
 
     // Bildschirm über der Anzeige aus INGAMEB.BUN (MU_Pause_PC.fng, PostRaceResults.fng): spielt das Paket ab und
     // zeichnet es nach der Anzeige. "" schließt ihn. Der Aufrufer setzt Texte und Fokus über den Rückgabewert.

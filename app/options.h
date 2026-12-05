@@ -27,6 +27,11 @@ struct Options {
     double shot_at = 5;
     double fixed_dt = 0;          // > 0: feste Schrittweite, Zeit = Bilder * Schritt (Läufe mit gleichem Ergebnis)
     std::vector<std::string> keys;  // Menütasten nacheinander: up, down, left, right, accept, back
+    // Anzeige (app/display.h), leer bzw. 0/-1 = aus nfsu.ini
+    std::string window;           // windowed, borderless, exclusive
+    int res_width = 0, res_height = 0;  // -res BxH: Zeichenfläche im Fenster
+    int integer_scale = -1;       // -integer 0|1
+    std::string borders;          // -borders blur|black
 };
 
 Options parse_options(int argc, char** argv);

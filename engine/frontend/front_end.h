@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "gfx/viewport.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/font.h"
 #include "frontend/front_end_flow.h"
@@ -33,7 +34,7 @@ public:
     void press(MenuKey key) { flow_.press(key); }
     void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
     // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).
-    void draw(int width, int height);
+    void draw(const ScreenRect& screen);
 
     std::optional<RaceRequest> take_race_request() { return flow_.take_race_request(); }
     const FrontEndFlow& flow() const { return flow_; }

@@ -12,7 +12,8 @@ const char* usage() {
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]\n"
            "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2]\n"
            "          [-autodrive] [-mute] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
-           "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]";
+           "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
+           "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -56,6 +57,16 @@ Options parse_options(int argc, char** argv) {
         else if (a == "-shot") o.shot_path = value();
         else if (a == "-shot-at") o.shot_at = std::atof(value().c_str());
         else if (a == "-fixed-dt") o.fixed_dt = std::atof(value().c_str());
+        else if (a == "-window") o.window = value();
+        else if (a == "-res") {
+            const std::string r = value();
+            const size_t x = r.find_first_of("xX");
+            o.res_width = std::atoi(r.c_str());
+            o.res_height = x == std::string::npos ? 0 : std::atoi(r.c_str() + x + 1);
+            if (o.res_width < 320 || o.res_height < 240) throw std::runtime_error("-res braucht BxH, z. B. 1280x960\n" + std::string(usage()));
+        }
+        else if (a == "-integer") o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
+        else if (a == "-borders") o.borders = value();
         else if (a == "-keys") {
             const std::string list = value();
             size_t start = 0;
@@ -72,6 +83,10 @@ Options parse_options(int argc, char** argv) {
     }
     if (!o.mode.empty() && o.mode != "menu" && o.mode != "race" && o.mode != "track" && o.mode != "car")
         throw std::runtime_error("Unbekannter Modus " + o.mode + "\n" + usage());
+    if (!o.window.empty() && o.window != "windowed" && o.window != "borderless" && o.window != "exclusive")
+        throw std::runtime_error("Unbekannter Fenstermodus " + o.window + "\n" + usage());
+    if (!o.borders.empty() && o.borders != "blur" && o.borders != "black")
+        throw std::runtime_error("-borders blur oder black\n" + std::string(usage()));
     if (o.laps < 1) o.laps = 1;
     if (o.opponents < 0) o.opponents = 0;
     if (o.opponents > 3) o.opponents = 3;

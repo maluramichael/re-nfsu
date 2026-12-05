@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "frontend/front_end.h"
+#include "gfx/border_fill.h"
 #include "gfx/texture_cache.h"
 #include "scene/car_model.h"
 #include "mode.h"
@@ -19,6 +20,7 @@ public:
     const char* name() const override { return "menu"; }
     void update(float dt) override;
     void draw() override;
+    void release_device_resources() override { border_.release(); }
 
 private:
     void press_scripted(float dt);
@@ -35,6 +37,7 @@ private:
     std::unique_ptr<CarModel> car_;
     std::string car_name_;
     float car_yaw_ = 0.6f;
+    BorderFill border_;  // Ränder um das 4:3-Menü
 };
 
 }  // namespace nfsu::app

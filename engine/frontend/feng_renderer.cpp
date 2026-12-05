@@ -39,15 +39,16 @@ D3DCOLOR to_d3d(const float c[4]) {
 
 class Mapper {
 public:
-    Mapper(const WorldTransform& w, int width, int height)
-        : w_(w), sx_(float(width) / kScreenW), sy_(float(height) / kScreenH) {}
+    // screen: Lage des virtuellen Schirms im Bildpuffer (gfx/viewport.h ui_rect, ein Faktor für beide Achsen).
+    Mapper(const WorldTransform& w, const ScreenRect& screen)
+        : w_(w), ox_(screen.x), oy_(screen.y), sx_(screen.w / kScreenW), sy_(screen.h / kScreenH) {}
 
     // Punkt im Objektraum (Pixel des virtuellen Schirms) -> Bildpuffer.
     void put(Vertex& v, float ox, float oy, D3DCOLOR color, float u, float t) const {
         const float x = w_.origin_x + w_.axis_x[0] * ox + w_.axis_y[0] * oy;
         const float y = w_.origin_y + w_.axis_x[1] * ox + w_.axis_y[1] * oy;
-        v.x = (x + kScreenW * 0.5f) * sx_ - 0.5f;
-        v.y = (y + kScreenH * 0.5f) * sy_ - 0.5f;
+        v.x = ox_ + (x + kScreenW * 0.5f) * sx_ - 0.5f;
+        v.y = oy_ + (y + kScreenH * 0.5f) * sy_ - 0.5f;
         v.z = 0;
         v.rhw = 1;
         v.color = color;
@@ -57,7 +58,7 @@ public:
 
 private:
     WorldTransform w_;
-    float sx_, sy_;
+    float ox_, oy_, sx_, sy_;
 };
 
 bool chain_visible(const PackagePlayer& player, int object) {
@@ -66,7 +67,7 @@ bool chain_visible(const PackagePlayer& player, int object) {
     return true;
 }
 
-void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a, int width, int height,
+void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a, const ScreenRect& screen,
                  std::vector<Quad>& out) {
     const FengObject& o = player.package().objects[i];
     const ObjectData& d = player.state(i).data;
@@ -95,7 +96,7 @@ void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, co
     } else {
         for (D3DCOLOR& c : col) c = to_d3d(w.color);
     }
-    const Mapper m(w, width, height);
+    const Mapper m(w, screen);
     Quad q;
     q.texture = tex;
     m.put(q.v[0], -hx, -hy, col[0], u0, v0);
@@ -158,7 +159,7 @@ std::vector<std::u16string> wrap(const std::vector<std::u16string>& lines, const
     return out;
 }
 
-void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a, int width, int height,
+void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a, const ScreenRect& screen,
                   std::vector<Quad>& out) {
     const FengObject& o = player.package().objects[i];
     const ObjectState& st = player.state(i);
@@ -178,7 +179,7 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
     float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
     const float sx = st.data.f(data_offset::Size), sy = st.data.f(data_offset::Size + 1);
     const D3DCOLOR color = to_d3d(w.color);
-    const Mapper m(w, width, height);
+    const Mapper m(w, screen);
     for (const std::u16string& line : lines) {
         const float lw = font->line_width(line);
         float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
@@ -217,7 +218,7 @@ std::u16string object_text(const FengObject& object, const ObjectState& state, c
 
 FengRenderer::FengRenderer(IDirect3DDevice9* device) : device_(device) {}
 
-void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, int width, int height) {
+void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen) {
     if (!assets.textures) return;
     std::vector<DrawItem> items;
     for (size_t i = 0; i < player.object_count(); ++i) {
@@ -227,8 +228,8 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, i
         const WorldTransform w = player.world(int(i));
         if (w.color[3] <= 0.5f) continue;  // 0x4f5d80 übergeht Objekte mit Alpha 0
         DrawItem item{w.depth, int(i), {}};
-        if (o.type == ObjectType::String) string_quads(player, int(i), w, assets, width, height, item.quads);
-        else image_quads(player, int(i), w, assets, width, height, item.quads);
+        if (o.type == ObjectType::String) string_quads(player, int(i), w, assets, screen, item.quads);
+        else image_quads(player, int(i), w, assets, screen, item.quads);
         if (!item.quads.empty()) items.push_back(std::move(item));
     }
     // Größte Tiefe zuerst; bei gleicher Tiefe zuerst das spätere Objekt (stabiler Radixsort aufsteigend,

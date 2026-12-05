@@ -1,10 +1,12 @@
 #include "menu_mode.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <utility>
 
 #include "core/log.h"
+#include "display.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "platform/window.h"
@@ -39,7 +41,7 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
 }  // namespace
 
 MenuMode::MenuMode(Context& ctx)
-    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), car_textures_(ctx.device.get()) {
+    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), car_textures_(ctx.device.get()), border_(ctx.device.get()) {
     keys_ = std::move(ctx.menu_keys);
     ctx.menu_keys.clear();
     ctx.audio.play_menu_music();
@@ -100,21 +102,33 @@ void MenuMode::update_car(float dt) {
     car_name_ = flow.car();
 }
 
+// Das ganze Menü (Auto und FEng) liegt im 4:3-Rechteck der Oberfläche, außen die Ränder (BorderFill).
 void MenuMode::draw() {
+    IDirect3DDevice9* d3d = ctx_.device.get();
+    const int sw = ctx_.device.width(), sh = ctx_.device.height();
+    const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     if (menu_.flow().shows_car() && car_) {
-        IDirect3DDevice9* d3d = ctx_.device.get();
+        // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
+        // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
+        const float x0 = std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
+        const float vw = std::min(ui.x + ui.w, float(sw)) - x0, vh = std::min(ui.y + ui.h, float(sh)) - y0;
+        const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
+        d3d->SetViewport(&vp);
+        const float fov = 2.0f * std::atan(std::tan(0.45f) * vh / ui.h);
         const float distance = 6.0f;
         const Vec3 eye = {std::cos(car_yaw_) * distance, std::sin(car_yaw_) * distance, 1.6f};
         CarScene scene;
         scene.view = Mat4::look_at(eye, {0, 0, 0.6f}, {0, 0, 1});
-        scene.projection =
-            Mat4::perspective(0.9f, float(ctx_.device.width()) / float(ctx_.device.height()), 0.1f, 100.0f);
+        scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 100.0f);
         scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
         car_->draw(d3d, car_textures_, scene, CarPose{});
         d3d->SetVertexShader(nullptr);
         d3d->SetPixelShader(nullptr);
+        const D3DVIEWPORT9 full = {0, 0, DWORD(sw), DWORD(sh), 0, 1};
+        d3d->SetViewport(&full);
     }
-    menu_.draw(ctx_.device.width(), ctx_.device.height());
+    menu_.draw(ui);
+    border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
 }
 
 }  // namespace nfsu::app
