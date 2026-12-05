@@ -15,7 +15,8 @@ bool same(const ScreenRect& r, float x, float y, float w, float h) {
 
 NFSU_TEST(viewport_ui_rect) {
     check(same(ui_rect(1024, 768, false), 0, 0, 1024, 768), "1024x768 frei: füllt den Schirm (Faktor 1,6)");
-    check(same(ui_rect(1024, 768, true), 192, 144, 640, 480), "1024x768 ganzzahlig: 2 ragte 25 % über, also 1");
+    check(same(ui_rect(1024, 768, true), 0, 0, 1024, 768), "1024x768 ganzzahlig: 2 ragte 25 % über, 1 wäre zu klein, 1,6");
+    check(same(ui_rect(2000, 855, true), 430, 0, 1140, 855), "2000x855: 1,78, abrunden auf 1 wäre unter 75 %, gebrochen");
     check(same(ui_rect(1280, 960, true), 0, 0, 1280, 960), "1280x960 ganzzahlig: genau 2");
     check(same(ui_rect(1600, 900, true), 160, -30, 1280, 960), "1600x900: 1,875 wird 2, ragt 6,7 % über");
     check(same(ui_rect(1920, 1080, true), 320, 60, 1280, 960), "1920x1080: 2,25 wird 2");
