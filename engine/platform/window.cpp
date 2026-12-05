@@ -14,6 +14,7 @@ Window::Window(const std::string& title, int width, int height) {
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = &Window::window_proc;
     wc.hInstance = inst;
+    wc.hIcon = LoadIconA(inst, MAKEINTRESOURCEA(1));  // app/nfsu.rc, fehlt in nfsu_test und nfsu_validate (dann NULL)
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = kClassName;
     RegisterClassExA(&wc);  // schlägt beim zweiten Fenster fehl, die Klasse besteht dann schon
