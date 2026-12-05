@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "career_store.h"
 #include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
@@ -40,7 +41,7 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
 
 }  // namespace
 
-MenuMode::MenuMode(Context& ctx)
+MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), car_textures_(ctx.device.get()), border_(ctx.device.get()) {
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);
@@ -48,6 +49,10 @@ MenuMode::MenuMode(Context& ctx)
         log_line("Menü: keine Hintergrundszene (%s)", e.what());
     }
     cam_from_ = cam_to_;
+    if (ctx.career && ctx.career->career) {
+        menu_.flow().set_career(ctx.career->career.get());
+        if (request.career_return) menu_.flow().open_underground_menu();
+    }
     keys_ = std::move(ctx.menu_keys);
     ctx.menu_keys.clear();
     ctx.audio.play_menu_music();
@@ -75,6 +80,11 @@ void MenuMode::update(float dt) {
     menu_.update(dt);
     update_car(dt);
     update_camera(dt);
+    if (menu_.flow().take_save_request() && ctx_.career) ctx_.career->save();
+    if (auto s = menu_.flow().take_career_start()) {
+        start_career_race(*s);
+        return;
+    }
     if (auto r = menu_.take_race_request()) {
         log_line("Menü: Rennen Modus %d, Strecke %d%s", int(r->mode), r->track_id, r->reverse ? ", rückwärts" : "");
         ModeRequest next;
@@ -96,7 +106,13 @@ void MenuMode::update_car(float dt) {
     const frontend::FrontEndFlow& flow = menu_.flow();
     const bool selecting = flow.shows_car() && !flow.car().empty();
     if (scene_) scene_->motion().update(dt, selecting ? 20.0f : 50.0f);
-    const std::string wanted = selecting ? flow.car() : std::string("SKYLINE");
+    const bool underground = flow.screen() == frontend::FrontEndFlow::Screen::UgMenu ||
+                             flow.screen() == frontend::FrontEndFlow::Screen::UgMap ||
+                             flow.screen() == frontend::FrontEndFlow::Screen::UgBriefing;
+    const std::string wanted = selecting ? flow.car()
+                               : underground && ctx_.career && ctx_.career->career && !ctx_.career->career->car().empty()
+                                   ? ctx_.career->career->car()
+                                   : std::string("SKYLINE");
     if (wanted == car_name_ && car_) return;
     car_name_ = wanted;
     try {
@@ -109,6 +125,37 @@ void MenuMode::update_car(float dt) {
         log_line("Menü: Auto %s nicht ladbar (%s)", wanted.c_str(), e.what());
         car_.reset();
     }
+}
+
+// Karriererennen (Career::StartEvent 0x5a0ce0 und StartRaceFromEvent 0x4b5df0): erste Etappe (Turniere fahren in
+// Meilenstein 1 nur sie), Rennart umgerechnet, Runden, Richtung, Gegnerzahl, Schwierigkeit; Time-Trial als Sprint
+// allein gegen das Zeitlimit (Ersatz bis Meilenstein 2). Spielerauto ist das Karriereauto.
+void MenuMode::start_career_race(const frontend::CareerStart& start) {
+    Career& c = *ctx_.career->career;
+    const CareerEvent* e = c.event(start.event_id);
+    if (!e || e->stages.empty()) {
+        log_line("Menü: Karriere-Event %u ohne Etappe", start.event_id);
+        return;
+    }
+    c.set_difficulty(start.difficulty);
+    c.start_event(e->id);
+    const CareerStage& stage = e->stages.front();
+    ModeRequest next;
+    next.mode = "race";
+    next.track = std::to_string(stage.track);
+    next.reverse = stage.reverse != 0;
+    next.from_menu = true;
+    next.event = career_mode_event_name(e->mode);
+    next.car = c.car();
+    next.career_event = int(e->id);
+    next.difficulty = start.difficulty;
+    next.laps = stage.laps > 0 ? stage.laps : 1;
+    next.opponents = e->mode == 4 ? 0 : int(e->opponents.size());
+    next.time_limit = e->mode == 4 ? e->time_limit[start.difficulty] : 0;
+    log_line("Menü: Karriere Event %u, Strecke %d%s, %s, %d Runde(n), %d Gegner, Schwierigkeit %d", e->id,
+             stage.track, next.reverse ? " rückwärts" : "", next.event.c_str(), next.laps, next.opponents,
+             start.difficulty);
+    request(next);
 }
 
 // Kamera: Hauptmenü fest auf Preset 0, Autowahl auf dem Standard-Orbit; Wechsel mit weichem Übergang

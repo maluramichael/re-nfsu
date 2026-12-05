@@ -17,7 +17,8 @@ namespace nfsu::app {
 
 class MenuMode final : public Mode {
 public:
-    explicit MenuMode(Context& ctx);
+    // request.career_return: gleich in den Underground-Knotenpunkt (nach einem Karriererennen).
+    MenuMode(Context& ctx, const ModeRequest& request);
     const char* name() const override { return "menu"; }
     void update(float dt) override;
     void draw() override;
@@ -27,6 +28,7 @@ private:
     void press_scripted(float dt);
     void update_car(float dt);
     void update_camera(float dt);
+    void start_career_race(const frontend::CareerStart& start);
 
     Context& ctx_;
     frontend::FrontEnd menu_;

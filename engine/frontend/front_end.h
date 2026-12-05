@@ -38,6 +38,7 @@ public:
 
     std::optional<RaceRequest> take_race_request() { return flow_.take_race_request(); }
     const FrontEndFlow& flow() const { return flow_; }
+    FrontEndFlow& flow() { return flow_; }
 
 private:
     IDirect3DDevice9* device_;

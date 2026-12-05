@@ -4,8 +4,10 @@
 #include <cstdlib>
 #include <string>
 
+#include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/career.h"
 #include "frontend/feng_hash.h"
 #include "frontend/front_end.h"
 #include "frontend/front_end_flow.h"
@@ -143,4 +145,36 @@ NFSU_TEST(frontend_screenshots) {
     menu.press(MenuKey::Accept);
     const auto r = menu.take_race_request();
     check(r.has_value(), "Bilderlauf endet mit RaceRequest");
+}
+
+// Karriere im Menü ohne Grafik: GO UNDERGROUND -> Knotenpunkt -> Karte -> Briefing -> Startwunsch, Rückwege.
+NFSU_TEST(frontend_career_flow) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
+    flow.set_career(&career);
+    check(flow.career_start_car() == "MIATA", "Startauto CarTypeInfo-Index 2: " + flow.career_start_car());
+    flow.press(MenuKey::Up);  // QuickRace -> UndergroundMode
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::UgMenu && career.active() && career.status(0) == EventStatus::Won,
+          "GO UNDERGROUND: neue Karriere (Überspring-Pfad), Knotenpunkt");
+    check(flow.take_save_request(), "neue Karriere will gespeichert werden");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::UgMap && flow.map_event() == 1, "RACE MAP: Karte, Event 1 gewählt");
+    flow.press(MenuKey::Right);
+    check(flow.map_event() == 2, "rechts blättert zu Event 2");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::UgBriefing, "Annehmen öffnet das Briefing");
+    flow.press(MenuKey::Accept);  // Fokus MEDIUM
+    const auto start = flow.take_career_start();
+    check(start && start->event_id == 2 && start->difficulty == 1, "MEDIUM startet Event 2 auf Schwierigkeit 1");
+    check(!flow.take_career_start(), "Startwunsch nur einmal");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == FrontEndFlow::Screen::UgMap, "Zurück: Briefing -> Karte");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == FrontEndFlow::Screen::UgMenu, "Zurück: Karte -> Knotenpunkt");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == FrontEndFlow::Screen::MainMenu, "Zurück: Knotenpunkt -> Hauptmenü");
+    flow.press(MenuKey::Up);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::UgMenu && !flow.take_save_request(), "zweites GO UNDERGROUND setzt fort");
 }

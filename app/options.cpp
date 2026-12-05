@@ -12,7 +12,7 @@ const char* usage() {
     return "nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]\n"
            "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2]\n"
-           "          [-autodrive] [-mute] [-background] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
+           "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
            "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-career <spielstand.txt>]";
@@ -44,6 +44,7 @@ Options parse_options(int argc, char** argv) {
         else if (a == "-difficulty") o.difficulty = std::atoi(value().c_str());
         else if (a == "-mute") o.mute = true;
         else if (a == "-background") o.background = true;
+        else if (a == "-debug") o.debug = true;
         else if (a == "-walls") o.walls = true;
         else if (a == "-cam") {
             const std::string list = value();

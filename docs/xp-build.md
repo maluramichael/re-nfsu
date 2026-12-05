@@ -79,7 +79,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 | Modus | Inhalt | Tasten |
 |---|---|---|
-| `menu` (Standard) | Hauptmenü aus `FrontB.lzc`, QUICK RACE → Modus → Strecke, Enter startet das Rennen. Nach dem Ziel (6 s) oder mit der Rücktaste geht es zurück ins Menü. Scheitert das Menü beim Laden, startet `race` | Pfeile, Enter, Rücktaste |
+| `menu` (Standard) | Hauptmenü aus `FrontB.lzc`, QUICK RACE → Modus → Strecke, Enter startet das Rennen. Nach dem Ziel (6 s) oder mit der Rücktaste geht es zurück ins Menü. GO UNDERGROUND führt in die Karriere (siehe `docs/module-race.md`, Abschnitt Karriere). Scheitert das Menü beim Laden, gibt es eine Fehlermeldung (mit `-debug` startet `race`) | Pfeile, Enter, Rücktaste |
 | `race` | Strecke mit Stadt, Himmel, Straßenspiegelung und Scheinwerfern, Autos mit car.efx und Fahrphysik nach PhysicsMover, Verfolgerkamera nach CubicCameraMover, Unschärfe, Qualm, Lichtschein, Rennanzeige (HUD), bis zu 3 KI-Gegner, Countdown, Runden, Platz, Falschfahrt, Zurücksetzen, Motor- und Musikton. Der Stand aller Autos und die Bildzeit alle 5 s in `nfsu.log` | Pfeile fahren, Umschalt Handbremse, A/Z schalten, C Kamera, B oder Strg Rückblick, R zurücksetzen (Tabelle 0x702c98) |
 | `track` | Stadt einer Strecke mit freier Kamera, Spielerauto steht am Start. `-walls` zeichnet die Kollisionswände, `-cam` setzt die Kamera | W/A/S/D, Q/E, Pfeile, Umschalt |
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
