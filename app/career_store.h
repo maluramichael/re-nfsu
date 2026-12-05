@@ -1,0 +1,24 @@
+#pragma once
+// Karriere von nfsu.exe mit Spielstand. Die Datei liegt neben der Exe (nfsu-career.txt), nie im Ordner des
+// Originals (Application Data, "NFS Underground"), damit ein echtes NFSU-Profil nie überschrieben wird.
+// -career <datei> nimmt eine andere Datei (Szenarien, Tests). Im Hintergrundmodus ohne -career wird nichts gelesen
+// und nichts geschrieben (core/background.h), Testläufe ändern so nie die Karriere des Spielers.
+#include <memory>
+#include <string>
+
+#include "game/career.h"
+
+namespace nfsu::app {
+
+struct Options;
+
+struct CareerStore {
+    std::unique_ptr<Career> career;
+    std::string path;  // leer: nicht speichern
+
+    // Events aus FrontEnd/FrontB.lzc, Spielstand aus der Datei (falls vorhanden und gültig). nullptr ohne Daten.
+    static std::unique_ptr<CareerStore> open(const Options& opt);
+    void save() const;
+};
+
+}  // namespace nfsu::app

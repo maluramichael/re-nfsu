@@ -17,6 +17,7 @@
 #include "core/file.h"
 #include "core/background.h"
 #include "core/log.h"
+#include "career_store.h"
 #include "display.h"
 #include "game_audio.h"
 #include "gfx/device.h"
@@ -102,7 +103,8 @@ int run() {
     Device device(window.handle(), window.width(), window.height());
     display.open(window, device);
     GameAudio audio(window.handle(), opt.data_dir, opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
-    Context ctx{opt, window, device, audio, display, opt.keys};
+    std::unique_ptr<CareerStore> career = CareerStore::open(opt);
+    Context ctx{opt, window, device, audio, display, career.get(), opt.keys};
     std::unique_ptr<Mode> mode = first_mode(ctx);
 
     // -fixed-dt: Simulationszeit statt Uhrzeit, damit Läufe mit -shot Bild für Bild gleich sind.

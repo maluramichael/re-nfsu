@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "core/log.h"
+#include "career_store.h"
 #include "display.h"
 #include "frontend/feng_hash.h"
 #include "game_audio.h"
@@ -76,10 +77,12 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     const CarCatalog catalog(opt.data_dir);
     RaceSetup setup;
     setup.track_id = track_id_;
-    setup.laps = opt.laps;
+    setup.laps = request.laps > 0 ? request.laps : opt.laps;
     setup.reverse = reverse_;
     setup.player_car = request.car;
-    setup.opponent_cars = pick_opponents(catalog, request.car, opt.opponents);
+    // ponytail: Karriere-Gegner noch als Zufallsautos wie Quick Race (Preset-Hash -> Auto fehlt), nur die Anzahl
+    // kommt aus dem Event.
+    setup.opponent_cars = pick_opponents(catalog, request.car, request.opponents >= 0 ? request.opponents : opt.opponents);
     setup.autodrive = opt.autodrive;
     setup.tune = opt.tune;
     if (request.has_levels) {
@@ -87,7 +90,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         spec.level = request.levels;
         setup.upgrades = spec;
     }
-    setup.difficulty = opt.difficulty;
+    setup.difficulty = request.difficulty >= 0 ? request.difficulty : opt.difficulty;
     // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
     if (event_ == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
     if (event_ == "drift") setup.mode = DriveMode::Drift;
@@ -217,7 +220,10 @@ void RaceSession::update_pause() {
     } else if (choice == "OptionName_3") {
         log_line("Rennen: Optionen im Rennen fehlen noch");
     } else if (choice == "OptionName_4") {
-        request({"menu", "", false, false});
+        record_career(true);
+        ModeRequest back{"menu", "", false, false};
+        back.career_return = request_.career_event >= 0;
+        request(back);
     }
 }
 
@@ -225,6 +231,7 @@ void RaceSession::update_pause() {
 // Punkte gibt es nur in der Karriere (ausgeblendet), leere Zeilen werden ausgeblendet. Enter oder Escape: Menü.
 void RaceSession::show_results() {
     results_ = true;
+    record_career(false);
     frontend::PackagePlayer* p = hud_->show_screen("PostRaceResults.fng");
     const Race& race = sim_->race();
     std::vector<size_t> order;
@@ -281,7 +288,29 @@ void RaceSession::show_results() {
 }
 
 void RaceSession::update_results() {
-    if (key_pressed(VK_RETURN) || key_pressed(VK_ESCAPE)) request({"menu", "", false, false});
+    if (key_pressed(VK_RETURN) || key_pressed(VK_ESCAPE)) {
+        ModeRequest back{"menu", "", false, false};
+        back.career_return = request_.career_event >= 0;
+        request(back);
+    }
+}
+
+// Karriere: Sieg = Erster (Race::DidPlayerWin 0x5a2f10, für M1 ohne Turnierpunkte: jede Etappe einzeln), beim
+// Driften Erster der Wertung, beim Time-Trial-Ersatz im Ziel unter dem Zeitlimit. Aufgeben zählt als Niederlage
+// (0x4abb50). Danach speichern wie der Autosave 0x4c96f0.
+void RaceSession::record_career(bool leave) {
+    if (career_recorded_ || request_.career_event < 0 || !ctx_.career || !ctx_.career->career) return;
+    career_recorded_ = true;
+    const RacerStatus& me = sim_->race().racer(0);
+    bool won = !leave && me.finished && me.finish_place == 1;
+    if (!leave && sim_->drift() && !sim_->drift()->leaderboard().empty()) won = sim_->drift()->leaderboard()[0].human;
+    if (!leave && request_.time_limit > 0) won = me.finished && me.finish_time <= request_.time_limit;
+    Career& c = *ctx_.career->career;
+    const uint32_t id = uint32_t(request_.career_event);
+    if (won) c.win_event(id, request_.difficulty < 0 ? c.difficulty() : request_.difficulty);
+    else c.quit_event(id);
+    log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", c.cash());
+    ctx_.career->save();
 }
 
 void RaceSession::update(float dt) {
@@ -301,7 +330,12 @@ void RaceSession::update(float dt) {
     if (input_.pressed(GameAction::Respot)) sim_->request_player_reset();
     chase_->set_look_back(input_.held(GameAction::LookBack));  // Ereignis 0x76 (0x431ad8), solange gehalten
     const bool back = ctx_.window.key_down(VK_BACK);
-    if (back && !back_held_ && from_menu_) request({"menu", "", false, false});
+    if (back && !back_held_ && from_menu_) {
+        record_career(true);  // Rücktaste verlässt das Rennen: in der Karriere eine Niederlage
+        ModeRequest menu{"menu", "", false, false};
+        menu.career_return = request_.career_event >= 0;
+        request(menu);
+    }
     back_held_ = back;
 
     // Zeitlupe der Sprung- und Crashkamera (0x42da40): die ganze Spielzeit läuft langsamer.

@@ -33,6 +33,7 @@ struct Options {
     int res_width = 0, res_height = 0;  // -res BxH: Zeichenfläche im Fenster
     int integer_scale = -1;       // -integer 0|1
     std::string borders;          // -borders blur|black
+    std::string career_file;      // -career <datei>: Spielstand der Karriere (app/career_store.h)
 };
 
 Options parse_options(int argc, char** argv);
