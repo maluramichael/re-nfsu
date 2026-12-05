@@ -23,7 +23,8 @@ constexpr int kVirtualWidth = 640, kVirtualHeight = 480;
 
 // Lage des virtuellen Schirms: ein Faktor für beide Achsen (4:3 bleibt), mittig. integer_scale: auf den nächsten
 // ganzen Faktor runden, solange das Bild höchstens rund 10 % über den Bildpuffer ragt (dann fallen nur Ränder des
-// Hintergrunds weg), sonst abrunden. Unter Faktor 1 bleibt der Faktor, wie er ist.
+// Hintergrunds weg), sonst abrunden; verkleinerte das Abrunden um mehr als ein Viertel, bleibt der Faktor gebrochen.
+// Unter Faktor 1 bleibt der Faktor, wie er ist.
 ScreenRect ui_rect(int screen_w, int screen_h, bool integer_scale, int virt_w = kVirtualWidth,
                    int virt_h = kVirtualHeight);
 
