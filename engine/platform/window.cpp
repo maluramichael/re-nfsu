@@ -56,9 +56,10 @@ Window::Window(const std::string& title, int width, int height, bool visible) {
     if (!visible) {
         // unsichtbar: nie gezeigt (Tests)
     } else if (background_mode()) {
-        // Hintergrundmodus (core/background.h): ohne Fokus ganz nach hinten, nicht minimiert (sonst keine Bilder).
-        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
-        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        // Hintergrundmodus (core/background.h): minimiert und ohne Fokus (Michael spielt nebenher). D3D9 zeichnet in
+        // den Bildpuffer weiter, -shot liest ihn; minimized() ist dafür im Hintergrundmodus false (wie re-sacredgold
+        // f287438).
+        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
     } else {
         ShowWindow(hwnd_, SW_SHOW);
     }
@@ -99,8 +100,28 @@ bool Window::take_fullscreen_toggle() {
 }
 
 void Window::place(DWORD style, int x, int y, int w, int h) {
-    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
+    if (background_mode() && IsIconic(hwnd_)) {
+        // Minimiert lassen: nur Stil und spätere Lage setzen (SetWindowPlacement), die Zeichenfläche folgt der
+        // gewünschten Größe. Kein SW_RESTORE und kein SetWindowPos, beides holte das Fenster hoch.
+        SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
+        WINDOWPLACEMENT wpl = {};
+        wpl.length = sizeof(wpl);
+        GetWindowPlacement(hwnd_, &wpl);
+        wpl.rcNormalPosition = RECT{x, y, x + w, y + h};
+        wpl.showCmd = SW_SHOWMINNOACTIVE;
+        SetWindowPlacement(hwnd_, &wpl);
+        RECT fr = {0, 0, 0, 0};
+        AdjustWindowRect(&fr, style & ~DWORD(WS_VISIBLE), FALSE);
+        const int cw = w - (fr.right - fr.left), ch = h - (fr.bottom - fr.top);
+        if (cw > 0 && ch > 0 && (cw != width_ || ch != height_)) {
+            width_ = cw;
+            height_ = ch;
+            resized_ = true;
+        }
+        return;
+    }
+    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
     // HWND_NOTOPMOST: Direct3D 9 setzt im exklusiven Modus "immer oben", das muss beim Zurückschalten weg.
     // Im Hintergrundmodus bleibt das Fenster hinten.
@@ -132,7 +153,8 @@ void Window::set_borderless() {
 
 void Window::set_popup(int w, int h) { place(WS_POPUP, 0, 0, w, h); }
 
-bool Window::minimized() const { return IsIconic(hwnd_) != FALSE; }
+// Im Hintergrundmodus ist das Fenster absichtlich minimiert und wird trotzdem gezeichnet.
+bool Window::minimized() const { return IsIconic(hwnd_) != FALSE && !background_mode(); }
 
 void Window::work_area(int& w, int& h) const {
     const RECT r = monitor_rect(hwnd_, true);
