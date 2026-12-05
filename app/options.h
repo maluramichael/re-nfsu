@@ -20,6 +20,7 @@ struct Options {
     bool reverse = false;
     bool autodrive = false;       // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
     bool mute = false;
+    bool debug = false;           // -debug: Prüfhilfen (Rückfall aufs Rennen, wenn das Menü nicht lädt)
     bool background = false;      // -background (oder -shot/-quit): Hintergrundmodus, core/background.h
     bool walls = false;           // Kollisionswände als Linien zeichnen (track, race)
     std::vector<float> cam;       // track: Kamera x, y, z, Kurs, Neigung (Grad)

@@ -4,7 +4,7 @@
 //   race:  Rennen gegen KI (Pfeile fahren, Umschalt Handbremse, C Kamera, R zurücksetzen; Belegung 0x702c98)
 //   track: Stadt einer Strecke, freie Kamera (W/A/S/D, Q/E, Pfeile, Umschalt)
 //   car:   ein Auto zum Ansehen, Kamera kreist (Pfeile)
-// Ohne -mode startet das Menü; scheitert es (fehlende FrontEnd-Daten), das Rennen.
+// Ohne -mode startet das Menü; scheitert es (fehlende FrontEnd-Daten), gibt es eine Fehlermeldung (mit -debug das Rennen).
 #include <windows.h>
 
 #include <algorithm>
@@ -35,7 +35,7 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
     const std::string track = r.track.empty() ? ctx.options.track : r.track;
     log_line("Modus %s%s%s", r.mode.c_str(), r.mode == "race" || r.mode == "track" ? ", Strecke " : "",
              r.mode == "race" || r.mode == "track" ? track.c_str() : "");
-    if (r.mode == "menu") return std::make_unique<MenuMode>(ctx);
+    if (r.mode == "menu") return std::make_unique<MenuMode>(ctx, r);
     if (r.mode == "race") {
         ModeRequest race = r;
         race.track = track;
@@ -72,7 +72,10 @@ std::unique_ptr<Mode> first_mode(Context& ctx) {
     try {
         return make_mode(ctx, {"menu", "", false, false});
     } catch (const std::exception& e) {
-        log_line("Menü geht nicht (%s), starte das Rennen", e.what());
+        // Normaler Start: das Spiel beginnt im Menü, ohne Menü gibt es eine Fehlermeldung. Der Rückfall aufs Rennen
+        // ist eine Prüfhilfe und gilt nur mit -debug (der Autor, 05.12.2026: Debug nur, wenn man es so startet).
+        if (!opt.debug) throw;
+        log_line("Menü geht nicht (%s), -debug: starte das Rennen", e.what());
         return make_mode(ctx, {"race", opt.track, opt.reverse, false});
     }
 }

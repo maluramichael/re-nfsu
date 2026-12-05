@@ -35,7 +35,7 @@ Race | Drift scoring | drift_scoring,drift_race_sim
 Race | Drag races | -
 Race | AI opponents on all tracks | race_ai_lap_1001,race_ai_all_tracks,rubber_band_tuning
 Race | Traffic | -
-Career | Go Underground career with events and unlocks | -
+Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
 Career | Story movies | -
 Career | Customisation shop (visual parts) | -
 Game | Save and load | -
