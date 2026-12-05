@@ -10,6 +10,7 @@
 #include "gfx/border_fill.h"
 #include "gfx/texture_cache.h"
 #include "scene/car_model.h"
+#include "scene/fe_scene.h"
 #include "mode.h"
 
 namespace nfsu::app {
@@ -25,6 +26,7 @@ public:
 private:
     void press_scripted(float dt);
     void update_car(float dt);
+    void update_camera(float dt);
 
     Context& ctx_;
     frontend::FrontEnd menu_;
@@ -36,7 +38,10 @@ private:
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<CarModel> car_;
     std::string car_name_;
-    float car_yaw_ = 0.6f;
+    // Hintergrundszene: Auto fährt durch den Tunnel (scene/fe_scene.h); nullptr, wenn die Daten fehlen.
+    std::unique_ptr<FrontEndScene> scene_;
+    FeCameraParams cam_from_, cam_to_ = FeCameraParams::preset0();
+    float cam_t_ = 1, cam_duration_ = 1;
     BorderFill border_;  // Ränder um das 4:3-Menü
 };
 

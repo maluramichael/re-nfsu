@@ -42,6 +42,12 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
 
 MenuMode::MenuMode(Context& ctx)
     : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), car_textures_(ctx.device.get()), border_(ctx.device.get()) {
+    try {
+        scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);
+    } catch (const std::exception& e) {
+        log_line("Menü: keine Hintergrundszene (%s)", e.what());
+    }
+    cam_from_ = cam_to_;
     keys_ = std::move(ctx.menu_keys);
     ctx.menu_keys.clear();
     ctx.audio.play_menu_music();
@@ -68,6 +74,7 @@ void MenuMode::update(float dt) {
     menu_.handle_input(ctx_.window);
     menu_.update(dt);
     update_car(dt);
+    update_camera(dt);
     if (auto r = menu_.take_race_request()) {
         log_line("Menü: Rennen Modus %d, Strecke %d%s", int(r->mode), r->track_id, r->reverse ? ", rückwärts" : "");
         ModeRequest next;
@@ -83,23 +90,40 @@ void MenuMode::update(float dt) {
     }
 }
 
-// Autowahl: das gewählte Auto laden (Serienlack, Serienrad) und langsam drehen.
+// Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),
+// in der Autowahl das gewählte Auto. Tempo der Straße: 50 km/h im Hauptmenü, 20 in der Autowahl (0x4ae222..).
 void MenuMode::update_car(float dt) {
     const frontend::FrontEndFlow& flow = menu_.flow();
-    if (!flow.shows_car() || flow.car().empty()) return;
-    car_yaw_ += dt * 0.4f;
-    if (flow.car() == car_name_ && car_) return;
+    const bool selecting = flow.shows_car() && !flow.car().empty();
+    if (scene_) scene_->motion().update(dt, selecting ? 20.0f : 50.0f);
+    const std::string wanted = selecting ? flow.car() : std::string("SKYLINE");
+    if (wanted == car_name_ && car_) return;
+    car_name_ = wanted;
     try {
         if (!catalog_) {
             catalog_ = std::make_unique<CarCatalog>(ctx_.options.data_dir);
             catalog_->upload_textures(car_textures_);
         }
-        car_ = std::make_unique<CarModel>(ctx_.device.get(), car_textures_, assemble_car(*catalog_, flow.car()));
+        car_ = std::make_unique<CarModel>(ctx_.device.get(), car_textures_, assemble_car(*catalog_, wanted));
     } catch (const std::exception& e) {
-        log_line("Menü: Auto %s nicht ladbar (%s)", flow.car().c_str(), e.what());
+        log_line("Menü: Auto %s nicht ladbar (%s)", wanted.c_str(), e.what());
         car_.reset();
     }
-    car_name_ = flow.car();
+}
+
+// Kamera: Hauptmenü fest auf Preset 0, Autowahl auf dem Standard-Orbit; Wechsel mit weichem Übergang
+// s = (sin(t/T * 180 - 90) + 1) / 2 (SelectCarCameraMover 0x4870c0, Zustand 0/2).
+void MenuMode::update_camera(float dt) {
+    const bool selecting = menu_.flow().shows_car();
+    const FeCameraParams goal = selecting ? FeCameraParams::orbit() : FeCameraParams::preset0();
+    if (goal.yaw != cam_to_.yaw || goal.fov != cam_to_.fov) {
+        const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
+        cam_from_ = FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
+        cam_to_ = goal;
+        cam_duration_ = fe_camera_transition_seconds(cam_from_, cam_to_);
+        cam_t_ = 0;
+    }
+    cam_t_ = std::min(cam_t_ + dt, cam_duration_);
 }
 
 // Das ganze Menü (Auto und FEng) liegt im 4:3-Rechteck der Oberfläche, außen die Ränder (BorderFill).
@@ -107,21 +131,33 @@ void MenuMode::draw() {
     IDirect3DDevice9* d3d = ctx_.device.get();
     const int sw = ctx_.device.width(), sh = ctx_.device.height();
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
-    if (menu_.flow().shows_car() && car_) {
+    if (scene_ || car_) {
         // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
         // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
         const float x0 = std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
         const float vw = std::min(ui.x + ui.w, float(sw)) - x0, vh = std::min(ui.y + ui.h, float(sh)) - y0;
         const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
         d3d->SetViewport(&vp);
-        const float fov = 2.0f * std::atan(std::tan(0.45f) * vh / ui.h);
-        const float distance = 6.0f;
-        const Vec3 eye = {std::cos(car_yaw_) * distance, std::sin(car_yaw_) * distance, 1.6f};
+        const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
+        const FeCameraParams cam = FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
+        // Sichtwinkel horizontal über das 4:3-Bild: tan(vertikal/2) = tan(horizontal/2) * 3/4.
+        const float half_v = std::atan(std::tan(cam.fov * 3.14159265f / 360.0f) * 0.75f);
+        const float fov = 2.0f * std::atan(std::tan(half_v) * vh / ui.h);
         CarScene scene;
-        scene.view = Mat4::look_at(eye, {0, 0, 0.6f}, {0, 0, 1});
-        scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 100.0f);
+        scene.view = fe_camera_view(cam);
+        scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
         scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
-        car_->draw(d3d, car_textures_, scene, CarPose{});
+        if (scene_) scene_->draw(d3d, scene.view, scene.projection);
+        if (car_) {
+            // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
+            // Straßenweg (Umfang 2 pi r). ponytail: Radius fest 0,32 m statt aus dem Radteil.
+            CarPose pose;
+            pose.body.m[3][2] = car_->ground_offset() + 0.02f;
+            const float spin = scene_ ? -scene_->motion().distance / 0.32f : 0.0f;
+            for (CarWheelPose& w : pose.wheels) w.spin = spin;
+            setup_fixed_function(d3d);
+            car_->draw(d3d, car_textures_, scene, pose);
+        }
         d3d->SetVertexShader(nullptr);
         d3d->SetPixelShader(nullptr);
         const D3DVIEWPORT9 full = {0, 0, DWORD(sw), DWORD(sh), 0, 1};
