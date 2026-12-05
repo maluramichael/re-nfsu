@@ -14,7 +14,7 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 - Shader eigenständig neu (Merge `wip/shader-neu`): mit `-fixed-dt` pixelgleich zu vorher, 6-Token-Überschneidung mit `fx/*.efx` höchstens 2,6 Prozent je Datei.
 - `engine/assets/jdlz.cpp` eigenständig neu, Test `jdlz_stream`.
 - Kleinigkeiten (Cubemap-Herkunft, keine eigener Server-Hashes, kein `dis.py`-Verweis, Flare-Tabelle nur in `fx/lamp_flares`), Adressen an allen behaltenen Exe-Tabellen.
-- Veröffentlicht: github.com/maluramichael/re-nfsu, ein Snapshot-Commit, 277 Dateien, Sperrliste 0 Treffer. `docs/handover.md` ist von der Veröffentlichung ausgeschlossen (`tools/public/exclude.txt`). Neue Stände nur über `pwsh -File tools/publish-public.ps1` (erst `-DryRun`).
+- Veröffentlicht: github.com/maluramichael/re-nfsu mit der normalen History (seit 05.12.2026, Karte 3341), `git push` geht an eigener Server und GitHub.
 - Leistungsklasse RideInfo+0x424 (0x57f2b0/0x581b30) und Startimpuls 0x479640 nachgebaut, HUD-Schaltlicht nutzt die Klasse. Die Lücke SKYLINE 0-60 mph (4,38 s) erklärt der Impuls nicht (Allrad löst ihn nicht aus).
 - Minimap-Kasten untersucht: Rechnung entspricht world.efx, Textur ist deckend dunkelblau; ohne Vergleichsbild vom Original kein Fehler belegt (`module-hud.md`).
 
@@ -42,7 +42,7 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 2. **Drag als Nächstes.** Strecken 1201, 1202, 1206, 1207, 1210, 1214 (Region L1RB/L1RC) liegen lokal vor. Die Spezifikation liegt halb fertig in `.local/drag_spec.md` (nicht im Repo, Agent beim Soft-Shutdown angehalten): Abschnitte 2.2 bis 4 (Handschaltung, Startlinie, Schaltbewertung 0x46e940, Motorhitze Engine+0x8c, Getriebe) sind ausgearbeitet, Rennaufbau, Spurwechsel 0x45cff0/0x45d970/0x44a1e0, KI, HUD (HudTachDrag 0x4a3f00, drag_HUD_test.fng) und Kameras fehlen. Rennaufbau, Drag-HUD, Schaltbewertung und Ergebnis stehen in `.local/drag_spec_teil_b.md` (ebenfalls lokal). Vorgehen wie beim Drift: Spezifikation zusammenführen, dann `engine/game/drag_*`, Test, Bild, `docs/module-drag.md`.
 3. Weitere Planpunkte aus `xp-build.md` "Offene Punkte" (Funken, Lichtstreifen, Vinyls, LightTree, Rückspiegel, Sound mit vier Stimmen, Optionsmenü, Rangliste im Straßenrennen).
 4. GJK-Kontaktsuche (0x467700, 0x471de0) zuletzt, Wächter: race_sim_1001/1102 alle im Ziel, höchstens 8 Rücksetzungen.
-5. Nach jedem großen Punkt GitHub-Stand über `tools/publish-public.ps1` (erst `-DryRun`).
+5. Am Ende einer Karte pushen (`git push`, geht an eigener Server und GitHub).
 
 Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `xp-build.md`, Frage sammeln, weiter.
 
@@ -56,7 +56,7 @@ Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `
 
 - Eigenständiges Spiel, keine Hooks, keine Original-DLLs, alter SafeDisc-/Ghidra-Weg entfernt.
 - Exakt wie das Original nachbauen, Quelle ist das Dekompilat von Caliko06, in eigener Weise.
-- Öffentlich auf GitHub mit frischer, bereinigter History; eigener Server behält alles. Lizenz MIT, Herkunftshinweis auf Caliko06. Shader eigenständig neu, Exe-Zahlentabellen behalten.
+- Öffentlich auf GitHub mit der normalen, am 05.12.2026 per filter-repo bereinigten History. Lizenz MIT, Herkunftshinweis auf Caliko06. Shader eigenständig neu, Exe-Zahlentabellen behalten.
 
 ## Fragen an der Autor (gesammelt 02.12.2026)
 
