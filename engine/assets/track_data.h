@@ -139,14 +139,38 @@ struct CareerOpponent {
     int16_t rating = -1;         // +0x16, -1 = automatisch
     uint8_t aggression = 0;      // +0x18, 0..2
 };
+// Belohnung eines Events (+0x38, fünf Plätze zu 12 Byte, Anzahl +0x74; Career::WinEvent 0x5a0dc0).
+struct CareerReward {
+    uint32_t kind = 0;
+    uint32_t value = 0;
+    uint32_t arg = 0;
+};
+// Felder nach Caliko06 race_setup.md "Career definitions", rivals.md 1.1 und den dort genannten Funktionen
+// (Career::StartRaceFromEvent 0x4b5df0, ArePrerequisitesDone 0x5a0fc0, WinEvent 0x5a0dc0, Briefing 0x4c5680).
 struct CareerEvent {
-    uint32_t id = 0;     // +0
-    uint32_t kind = 0;   // +4 (U)
-    uint32_t mode = 0;   // +8: 1 Drag, 3 Drift, 4 auf Zeit, 5 Knockout, sonst Standard (V 0x4b5df0)
+    uint32_t id = 0;     // +0, nicht lückenlos: 0..113 ohne 85, dazu 120..122
+    uint32_t kind = 0;   // +4: 0 normal, 1 Turnier, 2 Junkman, 3 Samantha, 4 Finale, 5, 6 Rangliste, 8 Safety Race
+    uint32_t mode = 0;   // +8 Karriere-Rennart: 0 Circuit, 1 Drag, 2 Sprint, 3 Drift, 4 Time-Trial, 5 Knockout
+    uint32_t required_stars = 0;  // +0x18 Turniere: Rufsterne des Autos
+    float time_limit[3] = {};     // +0x1c je Schwierigkeit (Time-Trial, Sekunden vermutet)
+    float purse[3] = {};          // +0x28 Preisgeld je Schwierigkeit (leicht, mittel, schwer)
+    std::vector<CareerReward> rewards;      // +0x38, Anzahl +0x74
     std::vector<CareerStage> stages;        // +0x78 acht Plätze, +0x98 Anzahl
+    std::vector<int16_t> prerequisites;     // +0x9c sechs Plätze, Anzahl +0xaa
+    uint16_t prerequisite_rule = 0;         // +0xa8: 0 alle, 1 mindestens eine
+    std::string movie_before, movie_lost, movie_won;  // +0xac, +0xb8, +0xc4 je char[12]
+    uint32_t forced_car = 0;     // +0xd0 Preset-Hash des Spielerautos (nur Event 0)
     std::vector<CareerOpponent> opponents;  // +0xd4 drei Zeilen 0x1c, +0x128 Anzahl
+    float rubber_band = 1;       // +0x12c Gummiband-Stärke
+    uint32_t host = 0;           // +0x130 Auftraggeber im Briefing (Hash), 0 = keiner
+    uint32_t ai_class = 0;       // +0x134 KI-Kurvenklasse 0..3
+    uint32_t start_position = 1; // +0x138 Startplatz des Spielers
+    float ai_factor[3] = {};     // +0x13c je Schwierigkeit
+    uint32_t drag_value = 0;     // +0x148
 };
 
 std::vector<CareerEvent> load_career_events(const ChunkFile& frontb);
+// Event mit dieser id (nicht die Position im Vektor), nullptr wenn es sie nicht gibt.
+const CareerEvent* find_career_event(const std::vector<CareerEvent>& events, uint32_t id);
 
 }  // namespace nfsu
