@@ -87,7 +87,8 @@ void Model::bind(IDirect3DDevice9* device, const Mat4& world) const {
     device->SetIndices(indices_.get());
 }
 
-void Model::draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const {
+void Model::draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world,
+                 const MaterialTable* materials, WorldPass pass) const {
     bind(device, world);
     // Auto: Alpha ist Reflexionsmaske (car_assets.md), kein Ausschneiden.
     device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
@@ -96,8 +97,31 @@ void Model::draw(IDirect3DDevice9* device, const TextureCache& textures, const M
     device->SetTextureStageState(0, D3DTSS_COLOROP, lit_ ? D3DTOP_MODULATE : D3DTOP_MODULATE2X);
     device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
     for (const MeshGroup& g : groups_) {
-        device->SetTexture(0, textures.find(group_texture(g)));
+        const uint32_t tex = group_texture(g);
+        if (materials) {
+            const TextureMaterial* m = materials->find(tex);
+            const bool blended = m && m->blend != TextureBlend::None;
+            if (blended != (pass == WorldPass::Blended)) continue;
+            // Wie RenderQueue_BindMaterial 0x40f43c: Alphatest mit ALPHAREF 0xaa, sonst Mischen nach +0x56.
+            device->SetRenderState(D3DRS_ALPHATESTENABLE, m && m->alpha_test ? TRUE : FALSE);
+            device->SetRenderState(D3DRS_ALPHAREF, 0xaa);
+            device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+            device->SetRenderState(D3DRS_ALPHABLENDENABLE, blended ? TRUE : FALSE);
+            device->SetRenderState(D3DRS_ZWRITEENABLE, blended ? FALSE : TRUE);
+            if (blended) {
+                device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+                device->SetRenderState(D3DRS_DESTBLEND,
+                                       m->blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
+            }
+            device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+        }
+        device->SetTexture(0, textures.find(tex));
         device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, vertex_count_, g.start_index, g.index_count / 3);
+    }
+    if (materials) {
+        device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+        device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+        device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
     }
 }
 

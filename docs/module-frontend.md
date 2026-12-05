@@ -164,3 +164,16 @@ Nach der Streckenwahl folgen zwei eigene Bildschirme auf Originalpaketen aus Fro
   sichtbar bleibt nur das Feld `Upgrade_<Stufe>_<Zeile>` der eingebauten Stufe (0 = S, 4 = U für Junkman, nicht wählbar).
 - Das Spiel baut diese Listen im Code (GarageMainScreen 0x4af620, ChooseGaragePerfPath 0x509dd0, GaragePerfTuner 0x50a5d0,
   Caliko06 `docs/re/garage.md`); Preise, Freischaltungen, Wertebalken und Logos sind nicht nachgebaut.
+
+## Hintergrundszene (05.12.2026)
+
+Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/scene/fe_scene.*`, eingebunden in `app/menu_mode.cpp`). Gelesen am Dekompilat des Caliko06-Klons (Commit `78f6fc3`) und an den Daten; drei Namen des Klons passen nicht zur Aufgabe der Funktion: `DrawEmitters` zeichnet die Straßensegmente, `Emitters_DrawFlares` deren Flares, `CarOverlays_QueueByView` den Himmel.
+
+- **Daten:** Solids `TRFE_ROAD02_A` und `TRFE_ROAD02_02_A` bis `_09_A` (ein Segment, 100 m lang, gemessen), `SKYDOME` aus `FrontEnd/FrontB.lzc`; Texturen und Texturrecords (Alphatest, Mischen) aus `FrontEnd/Road_Segment.bin`. Die Suffixe sind eigene Modelle je Durchgang: `_A` Hauptansicht, `_Z` nasse Straße (gespiegelt), `_Y` Umgebungskarte des Autos (Init 0x4ada60, belegt).
+- **Straße:** fünf Segmente bei x = 200 - (Weg mod 100) - k * 100, z = 0,291, Schleife 200 m; das Auto steht bei x = 0 mit der Front nach +x (0x4ae530, 0x4ae650, belegt).
+- **Tempo:** Ziel 50 km/h im Hauptmenü, 20 in Garage und Autowahl, 1 in Felgen- und Lackwahl; Annäherung 10 km/h je Sekunde; Pendeln ±(2 sin(0,125 t + 51) + 3 sin(0,2 t + 117)) km/h, ab 20 km/h voll, unter 5 km/h aus (0x4ae222..0x4ae381, belegt).
+- **Kamera** (`SelectCarCameraMover` 0x486c80, Update 0x4870c0, Matrixkette 0x487680): Parametersatz Elevation, Gier, Abstand, Roll, Sichtwinkel (horizontal), Versatz, Ziel. Hauptmenü fest auf Preset 0 (87,239°, 223,068°, 3,19, Roll 6,626°, 68,466°), Autowahl auf dem Standard-Orbit (93°, 115°, 6, 45°, Ziel (0, 0, 0,75)). Übergang kosinusförmig, Dauer (|dElevation| + |dGier| + 2 |dSichtwinkel|) * 0,0055 s, mindestens 0,3 s (belegt). Augenposition eye = Rz(-Gier) * Rx(-Elevation) * (-Versatz - (0, 0, Abstand)): Deutung vermutet; die Blickrichtung der Autowahl (schräg von hinten links) passt zum Vergleichsbild `docs/media/garage.png` im Klon.
+- **Auto:** im Hauptmenü der SKYLINE (Original: FE_SKYLINE mit DUMMY_SKIN1/DUMMY_WHEEL1), in der Autowahl das gewählte Auto; z = Bodenabstand + 0,02, Räder drehen mit dem Straßenweg (Radius hier fest 0,32 m).
+- **Kein Nebel** im Frontend (die Werte werden berechnet, aber nie gelesen).
+- **Tests:** `fe_scene_camera_and_motion` (Augenpositionen, Übergangsdauer, Annäherung, Pendeln), `fe_scene_render` (offscreen: Tunnel und Straße im Bild, Straße bewegt sich).
+- **Noch nicht:** nasse Straße mit Spiegelung (Render-Target 320x240, `_Z`, gespiegeltes Auto), Umgebungskarte mit `_Y`, Flares der Deckenlampen (Typ 9) und der Autolichter, Leerlauf-Orbit nach 30 s (9°/s), Kameras je Garagenkategorie, Ab- und Einfahrt beim Autowechsel, PLATFORM (nur im Underground-Magazin).

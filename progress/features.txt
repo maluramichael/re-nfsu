@@ -22,7 +22,7 @@ Input | Keyboard, focus loss releases keys | display_alt_enter_and_keys,player_i
 Input | Wheel and gamepad (DirectInput 8) | input_joystick_mapping
 Interface | Main menu and quick race flow | frontend_package_main,frontend_navigation
 Interface | Text without artefacts | frontend_glyph_uv
-Interface | Animated car on the road behind the menu | -
+Interface | Animated car on the road behind the menu | fe_scene_camera_and_motion,fe_scene_render
 Interface | Car selection and performance tuning | frontend_navigation
 Interface | In-race HUD and track map | hud_tach_formulas,hud_text_formulas,hud_model,hud_track_map
 Interface | Pause menu and results | -

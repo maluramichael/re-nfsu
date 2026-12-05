@@ -1,0 +1,73 @@
+#pragma once
+// Hintergrundszene des Frontends: das Auto fährt durch einen Tunnel (Hauptmenü, Autowahl, Garage).
+// Spezifikation nach dem Original (Szenenobjekt 0x746dd0, Init 0x4ada60, Straße 0x4ae530/0x4ae650, Tempo
+// 0x4ae222..0x4ae381, Kamera SelectCarCameraMover 0x486c80/0x4870c0/0x487680), am Dekompilat des Caliko06-Klons
+// (Commit 78f6fc3) gelesen; Einzelheiten in docs/module-frontend.md Abschnitt "Hintergrundszene".
+//
+// Stufe 1 des Nachbaus: Himmel, fünf Straßensegmente, Tempo mit Annäherung und Pendeln, Kamera aus dem
+// Parametersatz. Noch nicht: nasse Straße (TRFE_ROAD02_Z, Spiegelung), Umgebungskarte (TRFE_ROAD02_Y), Flares
+// der Deckenlampen, Ab- und Einfahrt beim Autowechsel.
+#include <d3d9.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/math.h"
+#include "gfx/model.h"
+#include "gfx/texture_cache.h"
+
+namespace nfsu {
+
+// Parametersatz der Frontend-Kamera (SelectCarCameraMover +0x40, 16 floats, hier die benutzten).
+struct FeCameraParams {
+    float elevation = 93;   // P0, Grad, 85..140
+    float yaw = 115;        // P1, Grad
+    float distance = 6;     // P2
+    float roll = 0;         // P3, Grad
+    float fov = 45;         // P4, Grad, horizontal (Caliko06 flare_re.md §1/§2)
+    Vec3 offset = {0, 0.75f, 0};    // P8..P10
+    Vec3 target = {0, 0, 0.75f};    // P12..P14
+
+    static FeCameraParams orbit();     // Standard der Autowahl/Garage (Konstruktor 0x486c80, .rdata 0x6b6cf4)
+    static FeCameraParams preset0();   // Hauptmenü, "dramatisch" fest (Literale im Konstruktor 0x486c80)
+    static FeCameraParams blend(const FeCameraParams& a, const FeCameraParams& b, float s);  // Winkel kürzester Weg
+};
+
+// Auge der Kamera: eye = Rz(-P1) * Rx(-P0) * (-P8, -P9, -(P10 + P2)) (Matrixkette 0x487680; Deutung vermutet,
+// Standard ergibt Augenhöhe 1,06 m bei 6,05 m Abstand). Blick auf das Ziel, um P3 gerollt.
+Vec3 fe_camera_eye(const FeCameraParams& p);
+Mat4 fe_camera_view(const FeCameraParams& p);
+// Dauer eines Kameraübergangs: (|dP0| + |dP1| + 2 |dP4|) * 0,0055 s, mindestens 0,3 s (FUN_00487ee0).
+float fe_camera_transition_seconds(const FeCameraParams& from, const FeCameraParams& to);
+
+// Tempo der Szene (km/h): nähert sich dem Ziel mit 10 km/h je Sekunde, dazu Pendeln aus zwei Sinuskurven,
+// ab 20 km/h voll, unter 5 km/h aus. Rein, ohne Gerät testbar.
+struct FeRoadMotion {
+    float speed_kmh = 0;   // geglättetes Grundtempo
+    float position = 0;    // Straßenweg in m, mod 200
+    float distance = 0;    // gesamter Weg (Räder)
+    float time = 0;
+    void update(float dt, float target_kmh);
+    float shown_kmh() const;  // mit Pendeln
+};
+
+class FrontEndScene {
+public:
+    // Solids aus FrontEnd/FrontB.lzc, Texturen aus FrontEnd/Road_Segment.bin. Wirft, wenn die Dateien fehlen.
+    FrontEndScene(IDirect3DDevice9* device, const std::string& data_dir);
+
+    FeRoadMotion& motion() { return motion_; }
+    const FeRoadMotion& motion() const { return motion_; }
+    // Himmel und Straße mit gesetzter Ansicht und Projektion (vor dem Auto zeichnen).
+    void draw(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection) const;
+
+private:
+    TextureCache textures_;
+    MaterialTable materials_;
+    std::vector<std::unique_ptr<Model>> segment_;  // TRFE_ROAD02_A, _02_A .. _09_A
+    std::unique_ptr<Model> sky_;
+    FeRoadMotion motion_;
+};
+
+}  // namespace nfsu

@@ -1,0 +1,94 @@
+// Hintergrundszene des Frontends (scene/fe_scene.h): Kamera und Bewegung als Rechnung, Szene offscreen gezeichnet.
+#include <windows.h>
+
+#include <cmath>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "core/background.h"
+#include "gfx/com_ptr.h"
+#include "gfx/device.h"
+#include "platform/window.h"
+#include "scene/fe_scene.h"
+
+using namespace nfsu;
+using nfsu::test::check;
+
+namespace {
+bool close3(Vec3 a, Vec3 b, float eps = 0.01f) {
+    return std::fabs(a.x - b.x) < eps && std::fabs(a.y - b.y) < eps && std::fabs(a.z - b.z) < eps;
+}
+}  // namespace
+
+NFSU_TEST(fe_scene_camera_and_motion) {
+    // Werte aus der Spezifikation (Standard: Augenhöhe 1,06 m, 6,05 m Abstand; Preset 0 schräg vorn links, tief).
+    check(close3(fe_camera_eye(FeCameraParams::orbit()), {-5.395f, 2.516f, 1.063f}), "Orbit 93/115/6: Auge (-5,40, 2,52, 1,06)");
+    check(close3(fe_camera_eye(FeCameraParams::preset0()), {2.743f, 1.858f, 0.765f}), "Preset 0: Auge (2,74, 1,86, 0,77)");
+    check(std::fabs(fe_camera_transition_seconds(FeCameraParams::orbit(), FeCameraParams::orbit()) - 0.3f) < 1e-6f,
+          "Übergang mindestens 0,3 s");
+    const float t = fe_camera_transition_seconds(FeCameraParams::preset0(), FeCameraParams::orbit());
+    check(std::fabs(t - (5.761f + 108.068f + 2 * 23.466f) * 0.0055f) < 0.01f, "Übergang Preset 0 -> Orbit nach Formel");
+    const FeCameraParams half = FeCameraParams::blend(FeCameraParams::preset0(), FeCameraParams::orbit(), 0.5f);
+    check(std::fabs(half.yaw - 169.03f) < 0.05f, "Gier mischt über den kürzeren Weg (223 -> 115)");
+
+    FeRoadMotion m;
+    for (int i = 0; i < 60; ++i) m.update(1.0f / 60, 50);
+    check(std::fabs(m.speed_kmh - 10) < 0.01f, "Annäherung 10 km/h je Sekunde");
+    for (int i = 0; i < 600; ++i) m.update(1.0f / 60, 50);
+    check(std::fabs(m.speed_kmh - 50) < 0.01f, "Ziel 50 km/h erreicht");
+    check(m.position >= 0 && m.position < 200, "Straßenweg bleibt in der 200-m-Schleife");
+    const float pend = std::fabs(m.shown_kmh() - m.speed_kmh);
+    check(pend <= 5.0f, "Pendeln höchstens 5 km/h");
+    FeRoadMotion slow;
+    for (int i = 0; i < 60; ++i) slow.update(1.0f / 60, 1);
+    check(slow.shown_kmh() == slow.speed_kmh, "unter 5 km/h kein Pendeln");
+}
+
+// Szene offscreen: Tunnel und Straße im Bild, die Straße bewegt sich.
+NFSU_TEST(fe_scene_render) {
+    set_background_mode();
+    Window w("nfsu test fe scene", 640, 480, false);
+    Device d(w.handle(), w.width(), w.height());
+    FrontEndScene scene(d.get(), game_dir);
+    const FeCameraParams cam = FeCameraParams::orbit();
+    const Mat4 view = fe_camera_view(cam);
+    const Mat4 proj = Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);
+    auto shot = [&](std::vector<uint32_t>& out) {
+        if (!d.begin_frame(0xff000000)) return false;
+        scene.draw(d.get(), view, proj);
+        d.end_frame();
+        ComPtr<IDirect3DSurface9> back, copy;
+        if (FAILED(d.get()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
+        D3DSURFACE_DESC desc;
+        back->GetDesc(&desc);
+        if (FAILED(d.get()->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM,
+                                                        copy.put(), nullptr)) ||
+            FAILED(d.get()->GetRenderTargetData(back.get(), copy.get())))
+            return false;
+        D3DLOCKED_RECT lr;
+        if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
+        out.resize(640 * 480);
+        for (int y = 0; y < 480; ++y)
+            std::memcpy(&out[size_t(y) * 640], static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch, 640 * 4);
+        copy->UnlockRect();
+        return true;
+    };
+    std::vector<uint32_t> a, b;
+    check(shot(a), "Szene gezeichnet und gelesen");
+    for (int i = 0; i < 120; ++i) scene.motion().update(1.0f / 60, 50);
+    check(shot(b), "zweites Bild nach 2 s Fahrt");
+    if (a.size() != 640 * 480 || b.size() != a.size()) return;
+    auto lit = [&](const std::vector<uint32_t>& img, int y0, int y1) {
+        int n = 0;
+        for (int y = y0; y < y1; y += 8)
+            for (int x = 0; x < 640; x += 8) n += (img[size_t(y) * 640 + x] & 0xffffff) != 0;
+        return n;
+    };
+    check(lit(a, 0, 160) > 400, "oberes Drittel: Tunneldecke und Himmel im Bild");
+    check(lit(a, 320, 480) > 400, "unteres Drittel: Straße im Bild");
+    int changed = 0;
+    for (size_t i = 0; i < a.size(); i += 7) changed += (a[i] != b[i]);
+    check(changed > 2000, "nach 2 s Fahrt hat sich die Straße bewegt (" + std::to_string(changed) + " Proben anders)");
+}

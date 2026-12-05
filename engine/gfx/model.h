@@ -48,7 +48,10 @@ public:
     static bool supports(const Solid& solid);
 
     // Autos und Teile ohne Materialtabelle: Licht über Normalen, kein Alphatest.
-    void draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const;
+    // Mit materials (Frontend-Szene, scene/fe_scene.h): je Gruppe Alphatest (ALPHAREF 0xaa) bzw. Mischen nach dem
+    // Texturrecord; pass wählt undurchsichtige oder gemischte Gruppen (gemischte ohne Tiefenschreiben).
+    void draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world,
+              const MaterialTable* materials = nullptr, WorldPass pass = WorldPass::Opaque) const;
 
     // Für die Stadt (scene/city.cpp zeichnet mit den Shadern aus gfx/world_shaders.h): Puffer binden, dann je
     // Gruppe draw_group. Vertexdeklaration und Shader setzt der Aufrufer.
