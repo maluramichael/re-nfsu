@@ -162,12 +162,8 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
                 // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
                 const float x0 = x + g->x_offset, y0 = y + g->y_offset;
                 const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
-                // Abweichung: einen halben Texel weniger Rand als 0x4f4790. Der Atlas legt die nächste Glyphe schon
-                // zwei Texel neben die Zelle; mit dem vollen Rand griff der bilineare Filter beim Vergrößern einen
-                // halben Texel darüber hinaus und zog Stücke des Nachbarn als helle Linien an den Zellrand. Mit
-                // u - 0,5 .. u + Breite + 0,5 treffen alle Abgriffe nur die Glyphe und ihren leeren Rand (Alpha 0).
-                const float u0 = (float(g->u) - 0.5f) / tw, v0 = (float(g->v) - 0.5f) / th;
-                const float u1 = (float(g->u) + g->width + 0.5f) / tw, v1 = (float(g->v) + g->height + 0.5f) / th;
+                const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
+                const float u0 = uv.u0, v0 = uv.v0, u1 = uv.u1, v1 = uv.v1;
                 Quad q;
                 q.texture = tex;
                 m.put(q.v[0], x0 * sx, y0 * sy, color, u0, v0);

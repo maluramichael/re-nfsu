@@ -49,4 +49,17 @@ std::vector<Font> load_fonts(const ChunkFile& file);
 // (ein Paar: FONT_CONDUITMDITCTT38BI 0x9583aa1a -> CONDUITMDITC_TT21I 0x5b9d88b9). nullptr, wenn nicht da.
 const Font* find_font(const std::vector<Font>& fonts, uint32_t hash);
 
+// Texturkoordinaten eines Zeichens auf einer Schrifttextur tw x th (Menü und HUD).
+// Abweichung von FUN_004f4790, dort (u - 1) .. (u + Breite + 1): Der Atlas legt die nächste Glyphe schon zwei
+// Texel neben die Zelle; mit dem vollen Rand griff der bilineare Filter beim Vergrößern einen halben Texel
+// darüber hinaus und zog Stücke des Nachbarn als helle Linien an den Zellrand. Mit u - 0,5 .. u + Breite + 0,5
+// treffen alle Abgriffe nur die Glyphe und ihren leeren Rand (Alpha 0). Test frontend_glyph_uv.
+struct GlyphUv {
+    float u0, v0, u1, v1;
+};
+inline GlyphUv glyph_uv(const Glyph& g, float tw, float th) {
+    return {(float(g.u) - 0.5f) / tw, (float(g.v) - 0.5f) / th, (float(g.u) + g.width + 0.5f) / tw,
+            (float(g.v) + g.height + 0.5f) / th};
+}
+
 }  // namespace nfsu::frontend

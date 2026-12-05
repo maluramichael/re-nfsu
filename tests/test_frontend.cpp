@@ -1,6 +1,7 @@
 // Frontend-Leser gegen echte Spieldateien (FrontEnd/FrontB.lzc, Languages/English.bin, Global/*.BUN) und
 // die Werte aus Caliko06 docs/re/frontend_menu.md, assets.md und tools/re/lang.py.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -164,4 +165,52 @@ NFSU_TEST(frontend_track_table) {
           "Strecke 1001: Rundkurs, kein Sprint");
     const size_t drift = std::count_if(tracks.begin(), tracks.end(), [](const TrackInfo& t) { return t.allows(RaceMode::Drift); });
     check(drift == 8, "8 Drift-Strecken (Maskenbit 8)");
+}
+
+// Schrift ohne Artefakte (Michael, 05.12.2026): Die Texturkoordinaten glyph_uv lassen jeden bilinearen Abgriff auf
+// der Glyphe und ihrem Ein-Texel-Rand, und dieser Rand ist in den echten Schrifttexturen leer (Alpha 0). Vorher
+// griff der Filter bis zu u - 2 bzw. u + Breite + 1, wo im Atlas schon die Nachbarglyphe liegt.
+NFSU_TEST(frontend_glyph_uv) {
+    std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
+    for (Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
+    std::vector<TextureImage> tex;
+    for (const char* file : {"Global/GLOBALA.BUN", "Languages/LanguageTextures.bin"})
+        for (TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, file)))) tex.push_back(t);
+    int fonts_checked = 0, glyphs = 0, footprint_bad = 0, border_bad = 0;
+    for (const Font& f : fonts) {
+        const TextureImage* t = nullptr;
+        for (const TextureImage& x : tex)
+            if (_stricmp(x.name.c_str(), f.texture_name.c_str()) == 0) t = &x;
+        if (!t || (t->format != PixelFormat::A8R8G8B8 && t->format != PixelFormat::DXT3)) continue;
+        ++fonts_checked;
+        const float tw = float(t->width), th = float(t->height);
+        // Alpha eines Texels: DXT3 = 4x4-Blöcke zu 16 Byte, zuerst 8 Byte Alpha (4 Bit je Texel, zeilenweise).
+        auto alpha = [&](int x, int y) -> int {
+            if (x < 0 || y < 0 || x >= t->width || y >= t->height) return 0;
+            if (t->format == PixelFormat::A8R8G8B8) return t->pixels[(size_t(y) * t->width + x) * 4 + 3];
+            const size_t block = (size_t(y / 4) * (t->width / 4) + size_t(x / 4)) * 16;
+            const int i = (y % 4) * 4 + (x % 4);
+            const uint8_t b = t->pixels[block + i / 2];
+            return ((i & 1) ? (b >> 4) : (b & 15)) * 17;
+        };
+        for (const Glyph& g : f.glyphs) {
+            if (g.width == 0 || g.height == 0) continue;
+            ++glyphs;
+            const GlyphUv uv = glyph_uv(g, tw, th);
+            // Bilinear: Abgriffe bei floor(c - 0,5) und +1; c liegt im Viereck zwischen u0 * B und u1 * B.
+            const int lo_u = int(std::floor(uv.u0 * tw - 0.5f + 1e-4f)), hi_u = int(std::floor(uv.u1 * tw - 0.5f - 1e-4f)) + 1;
+            const int lo_v = int(std::floor(uv.v0 * th - 0.5f + 1e-4f)), hi_v = int(std::floor(uv.v1 * th - 0.5f - 1e-4f)) + 1;
+            if (lo_u < int(g.u) - 1 || hi_u > int(g.u) + g.width || lo_v < int(g.v) - 1 || hi_v > int(g.v) + g.height)
+                ++footprint_bad;
+            int edge = 0;
+            for (int y = int(g.v) - 1; y <= int(g.v) + g.height; ++y) edge = std::max({edge, alpha(int(g.u) - 1, y), alpha(int(g.u) + g.width, y)});
+            for (int x = int(g.u) - 1; x <= int(g.u) + g.width; ++x) edge = std::max({edge, alpha(x, int(g.v) - 1), alpha(x, int(g.v) + g.height)});
+            if (edge > 0) ++border_bad;
+        }
+    }
+    check(fonts_checked >= 2, std::to_string(fonts_checked) + " Schrifttexturen geprüft (DXT3 und A8R8G8B8)");
+    check(footprint_bad == 0, std::to_string(glyphs) + " Zeichen: Abgriffe bleiben auf Glyphe und Rand (" +
+                                  std::to_string(footprint_bad) + " darüber)");
+    check(border_bad == 0, "Rand der Zellen leer: " + std::to_string(border_bad) + " von " + std::to_string(glyphs) +
+                               " Zeichen mit Alpha am Rand");
 }
