@@ -10,8 +10,9 @@
 //   integer    = 1 | 0                               Oberfläche ganzzahlig skalieren (10-%-Regel, gfx/viewport.h)
 //   borders    = blur | black                        Ränder um das Menü
 // Kommandozeile geht vor: -window, -res BxH, -integer 0|1, -borders blur|black.
-// Automatische Läufe (-shot, -quit) lesen und schreiben nfsu.ini nicht: Fenster 1024x768, integer 0, damit ihre
-// Bilder unabhängig von den Einstellungen des Spielers gleich bleiben.
+// Im Hintergrundmodus (-shot, -quit, -background, NFSU_BACKGROUND; core/background.h) wird nfsu.ini weder gelesen
+// noch geschrieben: Fenster 1024x768, integer 0, nie Vollbild, Alt+Enter wirkungslos, Maus nie eingefangen. So
+// bleiben Testbilder unabhängig von den Einstellungen des Spielers gleich.
 #include <string>
 
 #include "gfx/viewport.h"
