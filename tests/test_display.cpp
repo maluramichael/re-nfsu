@@ -252,9 +252,10 @@ NFSU_TEST(display_background_foreground) {
         Window w("nfsu test background", 320, 240);  // sichtbar, aber im Hintergrundmodus
         pump(w);
         check(GetForegroundWindow() != w.handle(), "Hintergrund: Fenster nicht vorn");
-        check(IsWindowVisible(w.handle()) && !IsIconic(w.handle()), "sichtbar und nicht verkleinert (D3D9 zeichnet)");
+        check(IsIconic(w.handle()) && !w.minimized(), "minimiert, gilt aber als nicht verkleinert (D3D9 zeichnet weiter)");
         w.set_windowed(400, 300);
-        check(GetForegroundWindow() != w.handle(), "nach Moduswechsel nicht vorn");
+        check(GetForegroundWindow() != w.handle() && IsIconic(w.handle()), "nach Moduswechsel nicht vorn, weiter minimiert");
+        check(w.width() == 400 && w.height() == 300, "Zeichenfläche folgt der gewünschten Größe");
     }
     check(GetForegroundWindow() == before, "Vordergrundfenster unverändert");
 }

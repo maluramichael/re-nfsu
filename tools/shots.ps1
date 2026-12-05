@@ -10,6 +10,9 @@ $exe = Join-Path $repo ".local/bin/nfsu.exe"
 $out = Join-Path $repo ".local/shots"
 New-Item -ItemType Directory -Force $out | Out-Null
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+# pwsh -File übergibt "-Only menu,race" als einen Text: aufteilen. Unbekannte Namen brechen ab, sonst lief das Skript
+# stumm ohne Aufnahme durch und alte Bilder blieben liegen (05.12.2026, Vergleiche gegen veraltete Dateien).
+$Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 # Name, Argumente, Zeitgrenze in Sekunden
 $runs = @(
@@ -30,6 +33,8 @@ $runs = @(
 	@{ Name = "track-walls"; Args = @("-mode", "track", "-track", "1102", "-walls", "-cam", "1478,-258,72,-139,-22", "-shot-at", "4"); Limit = 120 },
 	@{ Name = "race-1102"; Args = @("-mode", "race", "-track", "1102", "-autodrive", "-shot-at", "40"); Limit = 180 }
 )
+$unknown = @($Only | Where-Object { $n = $_; -not ($runs | Where-Object { $_.Name -eq $n }) })
+if ($unknown.Count) { throw "Unbekannte Läufe: $($unknown -join ', ') (bekannt: $(($runs | ForEach-Object { $_.Name }) -join ', '))" }
 foreach ($r in $runs) {
 	if ($Only.Count -and -not ($Only -contains $r.Name)) { continue }
 	$bmp = Join-Path $out "$($r.Name).bmp"
