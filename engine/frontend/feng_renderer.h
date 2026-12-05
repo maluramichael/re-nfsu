@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "gfx/viewport.h"
 #include "frontend/feng_player.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
@@ -32,7 +33,7 @@ class FengRenderer {
 public:
     explicit FengRenderer(IDirect3DDevice9* device);
 
-    void draw(const PackagePlayer& player, const FengAssets& assets, int width, int height);
+    void draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen);
 
 private:
     IDirect3DDevice9* device_;

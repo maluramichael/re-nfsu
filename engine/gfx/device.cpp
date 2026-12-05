@@ -1,6 +1,7 @@
 #include "gfx/device.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -99,9 +100,57 @@ bool Device::save_screenshot(const std::string& path) {
 }
 
 void Device::resize(int width, int height) {
+    if (exclusive()) return;  // das Popup-Fenster meldet WM_SIZE, der Vollbildmodus bleibt
     params_.BackBufferWidth = static_cast<UINT>(width);
     params_.BackBufferHeight = static_cast<UINT>(height);
     if (FAILED(device_->Reset(&params_))) log_line("Reset nach Größenänderung fehlgeschlagen, später erneut");
+}
+
+bool Device::set_windowed(int width, int height) {
+    params_.Windowed = TRUE;
+    params_.BackBufferFormat = D3DFMT_UNKNOWN;
+    params_.FullScreen_RefreshRateInHz = 0;
+    params_.BackBufferWidth = static_cast<UINT>(width);
+    params_.BackBufferHeight = static_cast<UINT>(height);
+    const HRESULT hr = device_->Reset(&params_);
+    if (FAILED(hr)) log_line("Reset ins Fenster %dx%d fehlgeschlagen, HRESULT %ld", width, height, long(hr));
+    return SUCCEEDED(hr);
+}
+
+bool Device::find_mode(int width, int height, D3DDISPLAYMODE& out) const {
+    const UINT n = d3d_->GetAdapterModeCount(D3DADAPTER_DEFAULT, D3DFMT_X8R8G8B8);
+    bool found = false;
+    long best = 0;
+    for (UINT i = 0; i < n; ++i) {
+        D3DDISPLAYMODE m;
+        if (FAILED(d3d_->EnumAdapterModes(D3DADAPTER_DEFAULT, D3DFMT_X8R8G8B8, i, &m))) continue;
+        // Nächster Modus nach Größe, bei Gleichstand die höchste Bildwiederholrate (wie re-sacredgold choose_mode).
+        const long cost = labs(long(m.Width) - width) + labs(long(m.Height) - height);
+        if (!found || cost < best || (cost == best && m.RefreshRate > out.RefreshRate)) {
+            out = m;
+            best = cost;
+            found = true;
+        }
+    }
+    return found;
+}
+
+bool Device::set_exclusive(const D3DDISPLAYMODE& mode) {
+    const D3DPRESENT_PARAMETERS old = params_;
+    params_.Windowed = FALSE;
+    params_.BackBufferFormat = D3DFMT_X8R8G8B8;
+    params_.BackBufferWidth = mode.Width;
+    params_.BackBufferHeight = mode.Height;
+    params_.FullScreen_RefreshRateInHz = mode.RefreshRate;
+    const HRESULT hr = device_->Reset(&params_);
+    if (SUCCEEDED(hr)) return true;
+    log_line("Vollbild %ux%u %u Hz abgelehnt, HRESULT %ld", mode.Width, mode.Height, mode.RefreshRate, long(hr));
+    params_ = old;
+    params_.Windowed = TRUE;
+    params_.BackBufferFormat = D3DFMT_UNKNOWN;
+    params_.FullScreen_RefreshRateInHz = 0;
+    device_->Reset(&params_);
+    return false;
 }
 
 }  // namespace nfsu

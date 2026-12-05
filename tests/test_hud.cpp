@@ -354,7 +354,7 @@ NFSU_TEST(hud_screenshots) {
             if (st.race_begin) st.race_ticks = clock - st.race_begin;
             hud.update(st, 1.0f / 60);
             if (device.begin_frame(0xff203040)) {
-                hud.draw(device.width(), device.height());
+                hud.draw(full_screen(device.width(), device.height()));
                 device.end_frame();
             }
         }

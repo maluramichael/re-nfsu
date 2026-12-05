@@ -5,7 +5,8 @@
 
 namespace nfsu {
 
-// Hauptfenster mit Nachrichtenschleife und Tastenzustand.
+// Hauptfenster mit Nachrichtenschleife und Tastenzustand. Den Fenstermodus stellt app/display.cpp über
+// set_windowed/set_borderless/set_popup um (Namen wie in re-sacredgold, engine/platform/window.h dort).
 class Window {
 public:
     Window(const std::string& title, int width, int height);
@@ -25,10 +26,32 @@ public:
 
     // true einmalig nach einer Größenänderung.
     bool take_resized();
+    // true einmalig nach Alt+Enter (die Eingabetaste kommt dabei nicht in key_down an).
+    bool take_fullscreen_toggle();
+
+    // Fenstermodus. Windowed: mit Rahmen, Zeichenfläche w x h, mittig auf der Arbeitsfläche des Monitors.
+    // Borderless: ohne Rahmen über den ganzen Monitor. Popup: ohne Rahmen bei (0, 0) in w x h (vor dem exklusiven
+    // Vollbild von Direct3D 9).
+    void set_windowed(int client_width, int client_height);
+    void set_borderless();
+    void set_popup(int w, int h);
+    bool minimized() const;
+    // Arbeitsfläche des Monitors, auf dem das Fenster liegt, und Breite/Höhe des Rahmens um die Zeichenfläche.
+    void work_area(int& w, int& h) const;
+    void monitor_size(int& w, int& h) const;
+    static void frame_size(int& w, int& h);
+
+    // Maus einfangen: solange want gilt und das Fenster vorn und nicht verkleinert ist, bleibt der Zeiger in der
+    // Zeichenfläche (ClipCursor) und ist dort ausgeblendet. Sonst frei. Je Bild aufrufen: holt das Einfangen nach
+    // Alt-Tab, Verschieben oder Moduswechsel nach und gibt es frei, sobald das Fenster nicht mehr vorn ist.
+    void set_mouse_capture(bool want);
+    bool mouse_captured() const { return captured_; }
 
 private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
+    void place(DWORD style, int x, int y, int w, int h);
+    void update_capture();
 
     HWND hwnd_ = nullptr;
     int width_ = 0;
@@ -37,6 +60,9 @@ private:
     bool closed_ = false;
     bool keys_[256] = {};
     bool escape_closes_ = true;
+    bool toggle_requested_ = false;
+    bool want_capture_ = false;
+    bool captured_ = false;
 };
 
 }  // namespace nfsu

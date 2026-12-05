@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "core/log.h"
+#include "display.h"
 #include "frontend/feng_hash.h"
 #include "game_audio.h"
 #include "gfx/device.h"
@@ -523,7 +524,7 @@ void RaceSession::draw() {
         d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
         walls_->draw(d3d, chase_->eye(), 120.0f);
     }
-    hud_->draw(ctx_.device.width(), ctx_.device.height());
+    hud_->draw(ctx_.display.ui_rect(ctx_.device));
 }
 
 }  // namespace nfsu::app

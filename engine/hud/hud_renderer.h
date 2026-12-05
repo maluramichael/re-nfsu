@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d9.h>
 
+#include "gfx/viewport.h"
 #include "frontend/feng_renderer.h"
 #include "hud/hud_screen.h"
 
@@ -13,7 +14,7 @@ namespace nfsu::hud {
 class HudRenderer {
 public:
     explicit HudRenderer(IDirect3DDevice9* device) : device_(device) {}
-    void draw(const HudScreen& screen, const frontend::FengAssets& assets, int width, int height);
+    void draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area);
 
 private:
     IDirect3DDevice9* device_;

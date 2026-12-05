@@ -121,7 +121,7 @@ NFSU_TEST(frontend_screenshots) {
             window.pump_messages();
             menu.update(1.0f / 60);
             if (device.begin_frame(0xff000000)) {
-                menu.draw(device.width(), device.height());
+                menu.draw(full_screen(device.width(), device.height()));
                 device.end_frame();
             }
         }

@@ -5,9 +5,33 @@
 namespace nfsu {
 namespace {
 constexpr char kClassName[] = "nfsu_window";
+constexpr DWORD kWindowedStyle = WS_OVERLAPPEDWINDOW;
+
+// Ohne DPI-Kennung skaliert Windows ab Vista das Fenster als Bitmap (unscharf) und meldet eine kleinere
+// Monitorgröße. SetProcessDPIAware gibt es erst ab Vista: über GetProcAddress, damit die Exe auf XP startet.
+void enable_dpi_awareness_once() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    HMODULE user = GetModuleHandleA("user32.dll");
+    if (!user) return;
+    using Fn = BOOL(WINAPI*)();
+    auto fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(user, "SetProcessDPIAware")));
+    if (fn) fn();
 }
 
+RECT monitor_rect(HWND hwnd, bool work) {
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    if (mon && GetMonitorInfoA(mon, &mi)) return work ? mi.rcWork : mi.rcMonitor;
+    RECT r = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    return r;
+}
+}  // namespace
+
 Window::Window(const std::string& title, int width, int height) {
+    enable_dpi_awareness_once();
     HINSTANCE inst = GetModuleHandleA(nullptr);
     WNDCLASSEXA wc = {};
     wc.cbSize = sizeof(wc);
@@ -16,22 +40,29 @@ Window::Window(const std::string& title, int width, int height) {
     wc.hInstance = inst;
     wc.hIcon = LoadIconA(inst, MAKEINTRESOURCEA(1));  // app/nfsu.rc, fehlt in nfsu_test und nfsu_validate (dann NULL)
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = kClassName;
     RegisterClassExA(&wc);  // schlägt beim zweiten Fenster fehl, die Klasse besteht dann schon
 
-    const DWORD style = WS_OVERLAPPEDWINDOW;
     RECT r = {0, 0, width, height};
-    AdjustWindowRect(&r, style, FALSE);
-    hwnd_ = CreateWindowExA(0, kClassName, title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left,
-                            r.bottom - r.top, nullptr, nullptr, inst, this);
+    AdjustWindowRect(&r, kWindowedStyle, FALSE);
+    hwnd_ = CreateWindowExA(0, kClassName, title.c_str(), kWindowedStyle, CW_USEDEFAULT, CW_USEDEFAULT,
+                            r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("CreateWindowEx fehlgeschlagen");
     width_ = width;
     height_ = height;
     ShowWindow(hwnd_, SW_SHOW);
     UpdateWindow(hwnd_);
+    RECT cr;
+    if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0) {
+        width_ = cr.right;
+        height_ = cr.bottom;
+    }
+    resized_ = false;
 }
 
 Window::~Window() {
+    if (captured_) ClipCursor(nullptr);
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
@@ -51,6 +82,89 @@ bool Window::take_resized() {
     return r;
 }
 
+bool Window::take_fullscreen_toggle() {
+    const bool r = toggle_requested_;
+    toggle_requested_ = false;
+    return r;
+}
+
+void Window::place(DWORD style, int x, int y, int w, int h) {
+    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
+    SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
+    // HWND_NOTOPMOST: Direct3D 9 setzt im exklusiven Modus "immer oben", das muss beim Zurückschalten weg.
+    SetWindowPos(hwnd_, HWND_NOTOPMOST, x, y, w, h, SWP_FRAMECHANGED);
+    RECT cr;
+    if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0 && (cr.right != width_ || cr.bottom != height_)) {
+        width_ = cr.right;
+        height_ = cr.bottom;
+        resized_ = true;
+    }
+    update_capture();
+}
+
+void Window::set_windowed(int client_width, int client_height) {
+    RECT rc = {0, 0, client_width, client_height};
+    AdjustWindowRect(&rc, kWindowedStyle, FALSE);
+    const int w = rc.right - rc.left, h = rc.bottom - rc.top;
+    const RECT work = monitor_rect(hwnd_, true);
+    // Mittig auf der Arbeitsfläche; größer als sie: Titelleiste bleibt oben links erreichbar.
+    const int mw = work.right - work.left, mh = work.bottom - work.top;
+    place(kWindowedStyle, work.left + (w < mw ? (mw - w) / 2 : 0), work.top + (h < mh ? (mh - h) / 2 : 0), w, h);
+}
+
+void Window::set_borderless() {
+    const RECT m = monitor_rect(hwnd_, false);
+    place(WS_POPUP, m.left, m.top, m.right - m.left, m.bottom - m.top);
+}
+
+void Window::set_popup(int w, int h) { place(WS_POPUP, 0, 0, w, h); }
+
+bool Window::minimized() const { return IsIconic(hwnd_) != FALSE; }
+
+void Window::work_area(int& w, int& h) const {
+    const RECT r = monitor_rect(hwnd_, true);
+    w = r.right - r.left;
+    h = r.bottom - r.top;
+}
+
+void Window::monitor_size(int& w, int& h) const {
+    const RECT r = monitor_rect(hwnd_, false);
+    w = r.right - r.left;
+    h = r.bottom - r.top;
+}
+
+void Window::frame_size(int& w, int& h) {
+    RECT r = {0, 0, 100, 100};
+    AdjustWindowRect(&r, kWindowedStyle, FALSE);
+    w = r.right - r.left - 100;
+    h = r.bottom - r.top - 100;
+}
+
+void Window::set_mouse_capture(bool want) {
+    want_capture_ = want;
+    update_capture();
+}
+
+void Window::update_capture() {
+    const bool active = want_capture_ && hwnd_ && GetForegroundWindow() == hwnd_ && !IsIconic(hwnd_);
+    if (active) {
+        RECT r;
+        GetClientRect(hwnd_, &r);
+        POINT tl = {r.left, r.top}, br = {r.right, r.bottom};
+        ClientToScreen(hwnd_, &tl);
+        ClientToScreen(hwnd_, &br);
+        const RECT clip = {tl.x, tl.y, br.x, br.y};
+        ClipCursor(&clip);  // je Bild neu: andere Programme und Windows selbst setzen die Grenze zurück
+        if (!captured_) SetCursor(nullptr);
+        captured_ = true;
+    } else if (captured_) {
+        ClipCursor(nullptr);
+        SetCursor(LoadCursor(nullptr, IDC_ARROW));
+        captured_ = false;
+    }
+}
+
 LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_NCCREATE) {
         // Handle sofort merken: CreateWindowEx kehrt erst nach WM_NCCREATE/WM_CREATE zurück,
@@ -67,8 +181,17 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
-        case WM_KEYDOWN:
         case WM_SYSKEYDOWN:
+            // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung): umschalten, nicht als Eingabetaste melden
+            // (das Menü nähme es sonst als Bestätigen) und nicht an DefWindowProc (Menümodus, Warnton).
+            if (wp == VK_RETURN && (lp & (1 << 29))) {
+                if (!(lp & (1 << 30))) toggle_requested_ = true;
+                return 0;
+            }
+            if (wp == VK_F4 && (lp & (1 << 29))) break;  // Alt+F4 schließt weiter über DefWindowProc
+            keys_[wp & 0xff] = true;
+            return 0;
+        case WM_KEYDOWN:
             keys_[wp & 0xff] = true;
             if (wp == VK_ESCAPE && escape_closes_) PostMessageA(hwnd_, WM_CLOSE, 0, 0);
             return 0;
@@ -76,24 +199,48 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_SYSKEYUP:
             keys_[wp & 0xff] = false;
             return 0;
+        case WM_SYSCHAR:
+            if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
+            break;
+        case WM_SETCURSOR:
+            // Eingefangen: in der Zeichenfläche kein Zeiger (statt ShowCursor, dessen Zähler sich verzählen kann).
+            if (captured_ && LOWORD(lp) == HTCLIENT) {
+                SetCursor(nullptr);
+                return TRUE;
+            }
+            break;
+        case WM_ACTIVATE:
+        case WM_MOVE:
+        case WM_EXITSIZEMOVE:
+            update_capture();  // Alt-Tab gibt frei, Rückkehr und Verschieben fangen neu ein
+            break;
+        case WM_KILLFOCUS:
+            // Tasten nicht festhalten, deren Loslassen ein anderes Fenster bekommt (Alt nach Alt-Tab).
+            for (bool& k : keys_) k = false;
+            update_capture();
+            break;
         case WM_SIZE:
             if (wp != SIZE_MINIMIZED && LOWORD(lp) > 0 && HIWORD(lp) > 0) {
+                if (LOWORD(lp) != width_ || HIWORD(lp) != height_) resized_ = true;
                 width_ = LOWORD(lp);
                 height_ = HIWORD(lp);
-                resized_ = true;
             }
+            update_capture();
             return 0;
         case WM_CLOSE:
             DestroyWindow(hwnd_);
             return 0;
         case WM_DESTROY:
+            if (captured_) ClipCursor(nullptr);
+            captured_ = false;
             hwnd_ = nullptr;
             closed_ = true;
             PostQuitMessage(0);
             return 0;
         default:
-            return DefWindowProcA(hwnd_, msg, wp, lp);
+            break;
     }
+    return DefWindowProcA(hwnd_, msg, wp, lp);
 }
 
 }  // namespace nfsu

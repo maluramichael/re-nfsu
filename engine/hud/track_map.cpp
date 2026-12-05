@@ -266,20 +266,20 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
 }
 
 void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, const TextureCache& textures,
-                            uint32_t map_texture, int width, int height) {
+                            uint32_t map_texture, const ScreenRect& screen) {
     struct Vertex {
         float x, y, z, rhw;
         D3DCOLOR color;
         float u, v;
     };
-    const float sx = float(width) / 640.0f, sy = float(height) / 480.0f;
+    const float sx = screen.w / 640.0f, sy = screen.h / 480.0f;
     auto emit = [&](const std::vector<MapVertex>& poly, const uint8_t bgr[3], IDirect3DTexture9* tex) {
         if (poly.size() < 3) return;
         std::vector<Vertex> v(poly.size());
         for (size_t i = 0; i < poly.size(); ++i) {
             const MapVertex& p = poly[i];
-            v[i].x = p.x * sx - 0.5f;
-            v[i].y = p.y * sy - 0.5f;
+            v[i].x = screen.x + p.x * sx - 0.5f;
+            v[i].y = screen.y + p.y * sy - 0.5f;
             v[i].z = 0;
             v[i].rhw = p.q;  // perspektivisch richtige Interpolation von u, v (projektive Koordinaten in 0x58f090)
             v[i].color = D3DCOLOR_ARGB(uint8_t(p.alpha), bgr[2], bgr[1], bgr[0]);
