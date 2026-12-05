@@ -32,6 +32,11 @@ struct RaceSetup {
     std::string player_car = "RX7";
     std::vector<std::string> opponent_cars;  // je Eintrag ein KI-Gegner
     bool autodrive = false;                  // Spielerauto fährt die KI
+    // Prüfhilfe (nicht aus Speed.exe): das Spielerauto gleitet ohne Fahrphysik auf der geglätteten KI-Linie
+    // (Route::smooth_at) mit festem Tempo um die Strecke. Gewinnt verlässlich, für schnelle Abläufe (Karriere,
+    // Menüs, Spielstand); Physik und KI prüfen die eigenen Tests.
+    bool test_pilot = false;
+    float pilot_speed = 55.0f;               // m/s, rund 200 km/h
     // Können der KI 0..9 (Schnellrennen mittel: 3..5 nach 0x77a428, vermutet die Mitte) und Gummiband an
     // ([0x78a400], Optionsbyte des Schnellrennens +0x1f).
     int ai_skill = 4;
@@ -126,6 +131,9 @@ private:
     RacerAiTuning ai_tuning_;
     int ai_skill_ = 4;
     bool catch_up_ = true;
+    bool test_pilot_ = false;
+    float pilot_speed_ = 0;
+    float pilot_distance_ = -1;  // Strecke des Test-Piloten auf der Route, < 0 = noch nicht gesetzt
     void update_rubber_band(size_t i);
 };
 

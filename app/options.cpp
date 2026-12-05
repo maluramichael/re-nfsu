@@ -15,7 +15,7 @@ const char* usage() {
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
            "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
-           "          [-career <spielstand.txt>]";
+           "          [-career <spielstand.txt>] [-testpilot] [-speed <faktor>]";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -45,6 +45,8 @@ Options parse_options(int argc, char** argv) {
         else if (a == "-mute") o.mute = true;
         else if (a == "-background") o.background = true;
         else if (a == "-debug") o.debug = true;
+        else if (a == "-testpilot") o.test_pilot = true;
+        else if (a == "-speed") o.time_scale = float(std::atof(value().c_str()));
         else if (a == "-walls") o.walls = true;
         else if (a == "-cam") {
             const std::string list = value();
@@ -95,6 +97,8 @@ Options parse_options(int argc, char** argv) {
     // Unbeaufsichtigte Läufe immer im Hintergrund; die Variable erben auch Kindprozesse.
     if (o.background || !o.shot_path.empty() || o.quit_after > 0) set_background_mode();
     o.background = background_mode();
+    if (o.time_scale < 0.1f) o.time_scale = 0.1f;
+    if (o.time_scale > 20) o.time_scale = 20;
     if (o.laps < 1) o.laps = 1;
     if (o.opponents < 0) o.opponents = 0;
     if (o.opponents > 3) o.opponents = 3;
