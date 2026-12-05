@@ -15,6 +15,7 @@
 #include <string>
 
 #include "core/file.h"
+#include "core/background.h"
 #include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
@@ -100,7 +101,7 @@ int run() {
     Window window("Need for Speed Underground (nfsu)", win_w, win_h);
     Device device(window.handle(), window.width(), window.height());
     display.open(window, device);
-    GameAudio audio(window.handle(), opt.data_dir, opt.mute);  // nach dem Fenster: wird vor ihm zerstört
+    GameAudio audio(window.handle(), opt.data_dir, opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
     Context ctx{opt, window, device, audio, display, opt.keys};
     std::unique_ptr<Mode> mode = first_mode(ctx);
 
@@ -164,7 +165,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         nfsu::log_line("Fehler: %s", e.what());
         // Automatische Läufe (-shot, -quit) dürfen nie mit einem modalen Fenster hängen bleiben:
         // nur Log (nfsu.log neben der Exe) und Exit-Code 1.
-        bool automated = false;
+        bool automated = nfsu::background_mode();
         for (int i = 1; i < __argc; ++i) {
             const std::string a = __argv[i];
             if (a.find("shot") != std::string::npos || a.find("quit") != std::string::npos) automated = true;

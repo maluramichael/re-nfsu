@@ -53,7 +53,7 @@ std::string format_display_ini(const DisplaySettings& s) {
 }
 
 Display::Display(const Options& opt) {
-    automated_ = !opt.shot_path.empty() || opt.quit_after > 0;
+    automated_ = opt.background;  // Hintergrundmodus (-shot, -quit, -background, NFSU_BACKGROUND)
     ini_path_ = path_join(exe_directory(), "nfsu.ini");
     if (automated_) {
         s_.width = 1024;
@@ -97,6 +97,7 @@ void Display::initial_size(int& w, int& h) const {
 
 void Display::open(Window& window, Device& device) {
     current_ = WindowMode::Windowed;
+    if (automated_) s_.mode = WindowMode::Windowed;  // Hintergrundmodus: nie Vollbild
     if (s_.mode != WindowMode::Windowed) apply(window, device, s_.mode);
     log_line("Anzeige: %s, Fenster %dx%d, Bildpuffer %dx%d, Oberfläche %s, Ränder %s", window_mode_name(current_),
              s_.width, s_.height, device.width(), device.height(), s_.integer_scale ? "ganzzahlig" : "frei",
@@ -131,6 +132,7 @@ void Display::apply(Window& window, Device& device, WindowMode mode) {
 }
 
 void Display::toggle(Window& window, Device& device) {
+    if (automated_) return;  // Hintergrundmodus: Alt+Enter wirkungslos
     if (current_ == WindowMode::Windowed) {
         s_.width = window.width();  // gezogene Fenstergröße für die Rückkehr merken
         s_.height = window.height();

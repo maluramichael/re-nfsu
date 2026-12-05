@@ -29,6 +29,7 @@ foreach ($exe in "app/Release/nfsu.exe", "tests/Release/nfsu_test.exe") {
 Write-Host "gebaut: $bin/nfsu.exe, $bin/nfsu_test.exe"
 
 if (-not $NoTest) {
+	$env:NFSU_BACKGROUND = "1"  # Testfenster ohne Fokus ganz hinten (engine/core/background.h)
 	& (Join-Path $bin "nfsu_test.exe") $Game
 	if ($LASTEXITCODE -ne 0) { throw "nfsu_test fehlgeschlagen" }
 }

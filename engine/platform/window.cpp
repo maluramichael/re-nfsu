@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "core/background.h"
+
 namespace nfsu {
 namespace {
 constexpr char kClassName[] = "nfsu_window";
@@ -51,7 +53,13 @@ Window::Window(const std::string& title, int width, int height) {
     if (!hwnd_) throw std::runtime_error("CreateWindowEx fehlgeschlagen");
     width_ = width;
     height_ = height;
-    ShowWindow(hwnd_, SW_SHOW);
+    if (background_mode()) {
+        // Hintergrundmodus (core/background.h): ohne Fokus ganz nach hinten, nicht minimiert (sonst keine Bilder).
+        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
+        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    } else {
+        ShowWindow(hwnd_, SW_SHOW);
+    }
     UpdateWindow(hwnd_);
     RECT cr;
     if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0) {
@@ -93,7 +101,9 @@ void Window::place(DWORD style, int x, int y, int w, int h) {
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
     // HWND_NOTOPMOST: Direct3D 9 setzt im exklusiven Modus "immer oben", das muss beim Zurückschalten weg.
-    SetWindowPos(hwnd_, HWND_NOTOPMOST, x, y, w, h, SWP_FRAMECHANGED);
+    // Im Hintergrundmodus bleibt das Fenster hinten.
+    SetWindowPos(hwnd_, background_mode() ? HWND_BOTTOM : HWND_NOTOPMOST, x, y, w, h,
+                 SWP_FRAMECHANGED | SWP_NOACTIVATE);
     RECT cr;
     if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0 && (cr.right != width_ || cr.bottom != height_)) {
         width_ = cr.right;
@@ -147,7 +157,8 @@ void Window::set_mouse_capture(bool want) {
 }
 
 void Window::update_capture() {
-    const bool active = want_capture_ && hwnd_ && GetForegroundWindow() == hwnd_ && !IsIconic(hwnd_);
+    const bool active =
+        want_capture_ && hwnd_ && !background_mode() && GetForegroundWindow() == hwnd_ && !IsIconic(hwnd_);
     if (active) {
         RECT r;
         GetClientRect(hwnd_, &r);
