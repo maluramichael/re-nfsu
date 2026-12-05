@@ -32,7 +32,7 @@ RECT monitor_rect(HWND hwnd, bool work) {
 }
 }  // namespace
 
-Window::Window(const std::string& title, int width, int height) {
+Window::Window(const std::string& title, int width, int height, bool visible) {
     enable_dpi_awareness_once();
     HINSTANCE inst = GetModuleHandleA(nullptr);
     WNDCLASSEXA wc = {};
@@ -53,7 +53,9 @@ Window::Window(const std::string& title, int width, int height) {
     if (!hwnd_) throw std::runtime_error("CreateWindowEx fehlgeschlagen");
     width_ = width;
     height_ = height;
-    if (background_mode()) {
+    if (!visible) {
+        // unsichtbar: nie gezeigt (Tests)
+    } else if (background_mode()) {
         // Hintergrundmodus (core/background.h): ohne Fokus ganz nach hinten, nicht minimiert (sonst keine Bilder).
         ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
         SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -156,16 +158,25 @@ void Window::set_mouse_capture(bool want) {
     update_capture();
 }
 
+bool Window::capture_decision(bool want, bool background, bool foreground, bool minimized, bool moving) {
+    return want && !background && foreground && !minimized && !moving;
+}
+
+RECT Window::client_screen_rect() const {
+    RECT r = {0, 0, 0, 0};
+    if (!hwnd_) return r;
+    GetClientRect(hwnd_, &r);
+    POINT tl = {r.left, r.top}, br = {r.right, r.bottom};
+    ClientToScreen(hwnd_, &tl);
+    ClientToScreen(hwnd_, &br);
+    return {tl.x, tl.y, br.x, br.y};
+}
+
 void Window::update_capture() {
-    const bool active =
-        want_capture_ && hwnd_ && !background_mode() && GetForegroundWindow() == hwnd_ && !IsIconic(hwnd_);
+    const bool active = hwnd_ && capture_decision(want_capture_, background_mode(), GetForegroundWindow() == hwnd_,
+                                                  IsIconic(hwnd_) != FALSE, moving_);
     if (active) {
-        RECT r;
-        GetClientRect(hwnd_, &r);
-        POINT tl = {r.left, r.top}, br = {r.right, r.bottom};
-        ClientToScreen(hwnd_, &tl);
-        ClientToScreen(hwnd_, &br);
-        const RECT clip = {tl.x, tl.y, br.x, br.y};
+        const RECT clip = client_screen_rect();
         ClipCursor(&clip);  // je Bild neu: andere Programme und Windows selbst setzen die Grenze zurück
         if (!captured_) SetCursor(nullptr);
         captured_ = true;
@@ -220,9 +231,13 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
                 return TRUE;
             }
             break;
+        case WM_ENTERSIZEMOVE:
+        case WM_EXITSIZEMOVE:
+            moving_ = msg == WM_ENTERSIZEMOVE;  // beim Ziehen frei, danach neu einfangen
+            update_capture();
+            break;
         case WM_ACTIVATE:
         case WM_MOVE:
-        case WM_EXITSIZEMOVE:
             update_capture();  // Alt-Tab gibt frei, Rückkehr und Verschieben fangen neu ein
             break;
         case WM_KILLFOCUS:

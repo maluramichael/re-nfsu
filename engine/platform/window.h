@@ -9,7 +9,8 @@ namespace nfsu {
 // set_windowed/set_borderless/set_popup um (Namen wie in re-sacredgold, engine/platform/window.h dort).
 class Window {
 public:
-    Window(const std::string& title, int width, int height);
+    // visible = false: unsichtbares Fenster (Tests mit D3D9-Gerät, Nachrichten per SendMessage).
+    Window(const std::string& title, int width, int height, bool visible = true);
     ~Window();
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
@@ -46,6 +47,11 @@ public:
     // Alt-Tab, Verschieben oder Moduswechsel nach und gibt es frei, sobald das Fenster nicht mehr vorn ist.
     void set_mouse_capture(bool want);
     bool mouse_captured() const { return captured_; }
+    // Entscheidung ohne Seiteneffekt (getestet in tests/test_display.cpp, dort nie ClipCursor): einfangen nur,
+    // wenn der Modus es will, nicht im Hintergrundmodus, Fenster vorn, nicht verkleinert, nicht gezogen.
+    static bool capture_decision(bool want, bool background, bool foreground, bool minimized, bool moving);
+    // Zeichenfläche in Bildschirmkoordinaten (das Rechteck für ClipCursor).
+    RECT client_screen_rect() const;
 
 private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
@@ -63,6 +69,7 @@ private:
     bool toggle_requested_ = false;
     bool want_capture_ = false;
     bool captured_ = false;
+    bool moving_ = false;  // zwischen WM_ENTERSIZEMOVE und WM_EXITSIZEMOVE
 };
 
 }  // namespace nfsu

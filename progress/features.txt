@@ -1,0 +1,44 @@
+# Funktionen des Spiels und ihr Nachweis, Grundlage für die Fortschrittsmessung (re-playbook HANDBUCH.md Abschnitt 16).
+# Vorlage: re-playbook/templates/progress/features.txt (aus re-sacredgold).
+# Je Zeile: Bereich | Funktion (englisch, erscheint so im README) | Testfälle (kommagetrennt) oder "-"
+# Eine Funktion zählt als erledigt, wenn alle genannten Fälle im letzten vollen Testlauf bestanden haben.
+# "-" heißt: noch kein Nachweis, zählt als offen. tools/progress.py fehlt noch (eigene Karte zu Abschnitt 16).
+
+Data | Read chunk files and JDLZ archives | hash_string,jdlz_stream,chunks_tile_exactly
+Data | Decode textures and models | texture_pack_rx7,solids_rx7,frontend_textures
+Data | Load all tracks and their data | race_track_infos,race_all_tracks_load,world_track_infos
+Data | Validate every data file | validation_inventory,validation_file_check
+Graphics | Direct3D 9 renderer, device reset keeps textures | display_device_reset,shader_bytecode_flat
+Graphics | City streaming, sections and scenery | world_track_stream_1001,world_stream_blocks_1001,world_section_selection_1001,world_scenery_lods
+Graphics | Road reflection, headlights, lamp flares | world_reflection_view_rules,world_headlight_projector,world_lamp_flares_1001
+Graphics | Car rendering with car.efx lighting and paint | car_render_sh_single_light,car_render_material_constants,car_render_skin,car_two_paints
+Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_particle_emission,effects_car_skid_smoke
+Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect
+Display | Window, borderless and Alt+Enter | display_window_modes,display_alt_enter_and_keys
+Display | Blurred or black borders around the menu | display_borders
+Display | Mouse kept in the window during a race | display_mouse_capture_decision
+Display | Background mode for test runs | display_background_foreground
+Input | Keyboard, focus loss releases keys | display_alt_enter_and_keys,player_input_mapping
+Input | Wheel and gamepad (DirectInput 8) | input_joystick_mapping
+Interface | Main menu and quick race flow | frontend_package_main,frontend_navigation
+Interface | Text without artefacts | frontend_glyph_uv
+Interface | Animated car on the road behind the menu | -
+Interface | Car selection and performance tuning | frontend_navigation
+Interface | In-race HUD and track map | hud_tach_formulas,hud_text_formulas,hud_model,hud_track_map
+Interface | Pause menu and results | -
+Interface | Options menu | -
+Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous
+Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
+Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,chase_camera_follow
+Race | Circuit, sprint, knockout and lap counting | race_laps_closed_1001,race_sprint_synthetic,race_ranking_1001,race_sim_1001_circuit,race_sim_1102_sprint
+Race | Drift scoring | drift_scoring,drift_race_sim
+Race | Drag races | -
+Race | AI opponents on all tracks | race_ai_lap_1001,race_ai_all_tracks,rubber_band_tuning
+Race | Traffic | -
+Career | Go Underground career with events and unlocks | -
+Career | Story movies | -
+Career | Customisation shop (visual parts) | -
+Game | Save and load | -
+Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
+Extras | Installer | -
+Extras | Online play | -
