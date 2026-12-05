@@ -1429,6 +1429,12 @@ Vec3 Vehicle::position() const {
 
 float Vehicle::heading() const { return std::atan2(body_.axis[0].y, body_.axis[0].x); }
 
+void Vehicle::glide(Vec3 position, float heading, float speed) {
+    reset(position, heading);
+    body_.vel = body_.axis[0] * speed;
+    body_.momentum = body_.vel * body_.mass;
+}
+
 float Vehicle::speed() const { return length(body_.vel); }
 
 float Vehicle::forward_speed() const { return dot(body_.vel, body_.axis[0]); }

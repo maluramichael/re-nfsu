@@ -84,6 +84,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     // kommt aus dem Event.
     setup.opponent_cars = pick_opponents(catalog, request.car, request.opponents >= 0 ? request.opponents : opt.opponents);
     setup.autodrive = opt.autodrive;
+    setup.test_pilot = opt.test_pilot;
     setup.tune = opt.tune;
     if (request.has_levels) {
         UpgradeSpec spec;

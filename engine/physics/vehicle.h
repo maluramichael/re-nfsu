@@ -71,6 +71,9 @@ public:
     // Setzt das Auto stehend auf den Boden unter position (Modellursprung), Blickrichtung heading
     // (rad, 0 = +x, gegen den Uhrzeiger), und lässt die Federn einschwingen.
     void reset(Vec3 position, float heading);
+    // Prüfhilfe Test-Pilot (game/race_simulation.h): wie reset, dazu Geschwindigkeit speed (m/s) in Blickrichtung,
+    // damit Tacho, Kamera und Rennlogik ein fahrendes Auto sehen. Keine Fahrphysik.
+    void glide(Vec3 position, float heading, float speed);
 
     // Ein Bild. Bei gleichem dt und gleichen Eingaben bitgenau wiederholbar.
     void step(const VehicleControls& controls, float dt);

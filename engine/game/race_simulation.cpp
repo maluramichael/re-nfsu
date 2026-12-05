@@ -38,6 +38,8 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     ai_tuning_ = load_racer_ai_tuning(globalb);
     ai_skill_ = setup.ai_skill;
     catch_up_ = setup.catch_up;
+    test_pilot_ = setup.test_pilot;
+    pilot_speed_ = setup.pilot_speed;
 
     const ChunkFile trackb = ChunkFile::load(path_join(data_dir, info_.trackb_path()));
     track_ = load_track_data(trackb);
@@ -61,7 +63,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->reset(grid[k].position, grid[k].heading);
-        if (!human || setup.autodrive) {
+        if (!human || (setup.autodrive && !setup.test_pilot)) {
             AiSettings s;
             s.lane_offset = human ? 0.0f : (k % 2 ? 1.5f : -1.5f);
             // Eigene Werte für das Physikauto: Der Wechsel in den Rückwärtsgang dauert (Kupplung, Automatik),
@@ -172,6 +174,23 @@ void RaceSimulation::update_rubber_band(size_t i) {
 void RaceSimulation::physics_step(bool running) {
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
+        if (i == 0 && test_pilot_ && running) {
+            // Test-Pilot: auf der geglätteten Linie weiter, Blickrichtung entlang der Route.
+            const Route& route = race_->route();
+            if (pilot_distance_ < 0) pilot_distance_ = route.project(r.vehicle->position()).distance;
+            pilot_distance_ += pilot_speed_ * kStep;
+            const RouteSample s = route.smooth_at(pilot_distance_);
+            // Die Route trägt keine Höhe: Boden unter dem Punkt, gesucht bis 3 m über dem Auto (Brücken bleiben
+            // unten), sonst der höchste Boden.
+            Vec3 p = s.point;
+            SurfaceHit hit;
+            if (collision_->surface_at(p.x, p.y, r.vehicle->position().z + 3.0f, hit)) p.z = hit.height;
+            else collision_->ground_height_at(p.x, p.y, p.z);
+            r.vehicle->glide(p, std::atan2(s.tangent.y, s.tangent.x), pilot_speed_);
+            r.last_controls = VehicleControls{};
+            r.last_controls.throttle = 1;
+            continue;
+        }
         VehicleControls c;
         if (r.ai) {
             c = to_vehicle(r.ai->update(state_of(i), kStep, running));
@@ -263,7 +282,8 @@ void RaceSimulation::handle_events() {
 
 void RaceSimulation::update(float dt) {
     const bool running = race_->state() == RaceState::Running;
-    accumulator_ = (std::min)(accumulator_ + dt, 0.25f);
+    // Höchstens ein Bild Rückstand, mindestens 0,25 s: bei Zeitraffer (-speed) geht keine Zeit verloren.
+    accumulator_ = (std::min)(accumulator_ + dt, (std::max)(0.25f, dt));
     while (accumulator_ >= kStep) {
         physics_step(running);
         accumulator_ -= kStep;

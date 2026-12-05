@@ -119,7 +119,8 @@ int run() {
         if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
         const double now = time_now();
         // Nach Ladezeiten (Moduswechsel) nicht mit einem riesigen Schritt weitermachen.
-        const float dt = static_cast<float>((std::min)(now - last, 0.1));
+        // -speed: Zeitraffer für Prüfläufe (mit -testpilot ist ein Rennen dann in Sekunden gefahren).
+        const float dt = static_cast<float>((std::min)(now - last, 0.1)) * opt.time_scale;
         last = now;
         if (opt.quit_after > 0 && now > opt.quit_after) break;
         if (window.take_fullscreen_toggle()) {  // Alt+Enter
