@@ -87,11 +87,13 @@ Befund (Karte 3492): auf 1301 findet die Stadt 257 Textur-Hashes in keinem gelad
 
 Namen aus Caliko06 `census/names_assets.tsv` (0x545900, 0x5461c0) und `census/names_carfx.tsv` (0x40c910). `City::draw_items` macht es genauso (`CityDrawStats::groups_without_texture`).
 
-**Kommen sie später per Streaming?** Nein. Alle 343 Texturen von `STREAML1RB.BUN` liegen in Blöcken, die 1301 lädt, und die 257 sind nicht darunter. Sie stehen in Paketen anderer Strecken (`STREAML1RB_1201.BUN`, `_1206`, `STREAML1RA.BUN` und weitere), die TRACKB1301 nicht nennt. `0x4496a0` baut nur `STREAM%s.BUN` und `STREAM%s_%d.BUN` mit der eigenen Strecken-id. Die Nachauflösung `0x53f9f0` (DEFAULTALPHA-Einträge nach dem Laden eines Pakets) findet also nichts.
+**Kommen sie später per Streaming?** Nein. Alle 343 Texturen von `STREAML1RB.BUN` liegen in Blöcken, die 1301 lädt, und die 257 sind nicht darunter. 256 davon stehen in Paketen anderer Strecken (`STREAML1RB_1201.BUN`, `_1206`, `STREAML1RA.BUN` und weitere), die TRACKB1301 nicht nennt, eine (0x6d37fd79, `XO_RAILWAYSTOP_1B_00`) hat keine Datei der Installation. `0x4496a0` baut nur `STREAM%s.BUN` und `STREAM%s_%d.BUN` mit der eigenen Strecken-id. Die Nachauflösung `0x53f9f0` (DEFAULTALPHA-Einträge nach dem Laden eines Pakets) findet also nichts.
 
 **Warum fällt es im Spiel nicht auf?** Die Driftstrecken haben kleine Pakete (`STREAML1RB_1301.BUN` 200 Texturen, `_1201` 402), und darin ist alles, was von der Fahrbahn aus zu sehen ist: auf 1301 bis 1308 lässt der Test an bis zu 24 Routenknoten in vier Richtungen keine Gruppe aus, und ein Rennen auf 1301 (Spieleransicht, Spiegelung, Cubemap) fragt keine der 257 an. Die Zahl 257 stammt aus der Zählung beim Laden, die jeden Hash der Szeneriemodelle prüft.
 
 **Die drei auf 1001** (alle L1RA-Strecken): 0x828dcf0b (`XO_POWERTOWER_1B_00`) und 0x74cfb820 (`XB_WH_CARGOSHED1_1B_00`) hat keine Datei der Installation, 0x2f93d9e1 (`OBJ_CONTAINER_TOPS`, an `XO_CONTAINERA_1B_00`) nur `STREAML1RE_1207.BUN`. Das sind Lücken der Spieldaten.
+
+Hashes, die keine Datei der Installation enthält (alle übrigen fehlenden stehen in Paketen anderer Strecken): L1RA 0x828dcf0b, 0x74cfb820; L1RB (1201..1214 ohne 1202 und 1207, 1301..1304) 0x6d37fd79; 1202 und 1305..1308 0x1ada161e, 0xb5185fd3; 1207 0x74cfb820, 0x0a1b0c98, 0x3eae8fc3, 0x5e449534, 0x647e15ce. Bei 1202 und 1207 sind das alle fehlenden.
 
 Fehlende Hashes je Strecke (Test `world_textures_all_tracks`, Obergrenzen):
 
@@ -135,7 +137,7 @@ Bilder Runde 1: `world_render-vorher-1001-start.png`, `world_render-1001-knoten0
 | `engine/gfx/model.h/.cpp` | `Model`: Puffer und Gruppen (`bind_buffers`, `draw_group`), `Model::draw` (feste Pipeline, nfsu_validate), `MaterialTable` |
 | `tests/test_world_effects.cpp` | 7 Fälle gegen Abbild-Konstanten und Daten, dazu `world_night_shots` (Bildbelege, mit `NFSU_SHOT_BENCH=1` auch Bildzeiten; nur mit `NFSU_SHOT_DIR`) |
 | `tests/test_world_render.cpp` | Runde 1: 7 Fälle, `world_render_shots` |
-| `tests/test_world_textures.cpp` | `world_textures_all_tracks`: alle 31 Strecken laden, fehlende Hashes gegen Obergrenzen, ausgelassene Gruppen entlang der Route (etwa 40 s) |
+| `tests/test_world_textures.cpp` | `world_textures_all_tracks`: alle 31 Strecken laden, fehlende Hashes gegen Obergrenzen, ausgelassene Gruppen entlang der Route (etwa 17 s) |
 
 Bildbelege erzeugen:
 
