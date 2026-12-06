@@ -56,7 +56,8 @@ Setup und Launcher sind Programme mit Fenster, PowerShell wartet nicht von selbs
 
 ## Geprüft (06.12.2026, Entwicklungsrechner, Windows 11)
 
-- `nfsu_test`, Fälle `game_folder_*`: 10 Prüfungen, 0 Fehler (Pflichtdateien, leere Datei, Reihenfolge der Kandidaten, Registry-Wert, echtes Spielverzeichnis).
+- `nfsu_test`, Fälle `game_folder_*`: 11 Prüfungen, 0 Fehler (Pflichtdateien, leere Datei, Reihenfolge der Kandidaten, Registry-Wert, echtes Spielverzeichnis, Stadtdatei der Strecke 1001).
+- Mit `-Version 0.1.0` gebaut: `DisplayVersion` 0.1.0, alle drei installierten Programme haben ein Icon.
 - Mit `/testroot`: leerer Ordner und fehlendes `/game` geben 3, es wird nichts angelegt. Installieren mit `/desktop` gibt 0, die drei Programme sind byte-gleich mit den gebauten, beide Verknüpfungen zeigen auf den Launcher. Deinstallieren aus der installierten Kopie gibt 0: Programme, Verknüpfungen und Testeintrag weg, `nfsu.ini`, `launcher.ini` und `nfsu-career.txt` bleiben.
 - Einmal echt ohne `/desktop`: installiert (0), der installierte Launcher fand den Spielordner über den Apps-Eintrag, `/S /uninstall` (0), danach weder Ordner noch Startmenü-Ordner noch Eintrag.
 - Nach einer Änderung an der Engine bettet der nächste Build die neue `nfsu.exe` ein.

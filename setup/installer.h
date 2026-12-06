@@ -34,4 +34,8 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
 // dann bleibt auch der Ordner.
 bool uninstall(const Layout& layout, std::wstring& error);
 
+// Läuft das Setup selbst aus dem Installationsordner, kann es seine Datei erst nach dem Ende löschen. Deshalb nach
+// einem Deinstallieren als Letztes vor dem Beenden aufrufen (nach allen Meldungsfenstern).
+void remove_own_copy(const Layout& layout);
+
 }  // namespace nfsu::setup

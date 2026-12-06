@@ -71,7 +71,7 @@ Mods gibt es nicht, die Engine hat noch keine Mod-Schnittstelle.
 - `nfsu_test`, Fälle `launcher_*`: 38 Prüfungen, 0 Fehler. Darunter die Kommandozeile mit allen 25 Schaltern, mit `CommandLineToArgvW` zerlegt und mit `parse_options` der Engine gelesen. Gegenprobe: ein zusätzlicher Schalter in `app/options.cpp` lässt den Abdeckungstest fehlschlagen.
 - Alle drei Reiter mit `-background -shot` aufgenommen und angesehen, leer und mit geladenen Werten. Das Fenster war dabei nie im Vordergrund.
 - `-save` mit `-config`: `nfsu.ini` und `launcher.ini` wie erwartet, ein unbekannter Schlüssel blieb erhalten.
-- `-play`: Die Engine startete im Hintergrund mit den Schaltern (Rennen auf 1003, SKYLINE, 2 Gegner) und speicherte das Bild.
+- `-play`: Die Engine startete im Hintergrund mit den Schaltern (Rennen auf 1003, SKYLINE, 2 Gegner), speicherte das Bild und war nie im Vordergrund.
 - `dumpbin`: Subsystem 5.01, keine Importe von d3d9, dsound oder dinput8.
 - Nicht geprüft: Bedienung von Hand (Maus, Tastatur, "Durchsuchen...", Wechsel der Reiter per Klick), Meldungsfenster, XP.
 

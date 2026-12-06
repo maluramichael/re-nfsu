@@ -33,6 +33,7 @@ struct Args {
 };
 
 Layout g_layout;
+bool g_uninstalled = false;
 
 void note(const std::wstring& line) {
     wchar_t tmp[MAX_PATH];
@@ -82,6 +83,7 @@ bool do_install(const std::wstring& game, bool desktop, std::wstring& error) {
 bool do_uninstall(std::wstring& error) {
     note(L"Deinstallieren aus " + g_layout.install_dir);
     if (uninstall(g_layout, error)) {
+        g_uninstalled = true;
         note(L"deinstalliert");
         return true;
     }
@@ -207,6 +209,7 @@ int run() {
     else if (args.uninstall) on_uninstall(nullptr);  // Knopf "Deinstallieren" der Windows-Einstellungen
     else code = winui::run_dialog(IDD_SETUP, dialog_proc, args.test);
     note(L"Ende, Code " + std::to_wstring(code));
+    if (g_uninstalled) remove_own_copy(g_layout);  // erst hier, nach allen Meldungsfenstern
     return code;
 }
 

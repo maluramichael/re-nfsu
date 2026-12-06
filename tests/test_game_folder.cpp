@@ -7,6 +7,7 @@
 #include "check.h"
 #include "config/game_folder.h"
 #include "core/file.h"
+#include "validation/inventory.h"
 
 namespace nfsu::test {
 namespace {
@@ -77,6 +78,10 @@ NFSU_TEST(game_folder_required_files) {
 NFSU_TEST_DATA(game_folder_real_installation) {
     const GameFolderCheck c = check_game_folder(game_dir);
     check(c.ok, "echte Installation besteht die Prüfung" + (c.ok ? std::string() : " (fehlt " + c.missing + ")"));
+    // Die Pflichtliste nennt die Stadtdatei der Standardstrecke fest; hier nach der Größe aus TRACKB1001 gegengeprüft.
+    const std::string stream = validation::to_lower(validation::resolve_track(game_dir, "1001").stream);
+    check(stream.size() > 14 && stream.compare(stream.size() - 14, 14, "streaml1ra.bun") == 0,
+          "Strecke 1001 liegt in STREAML1RA.BUN: " + stream);
 }
 
 }  // namespace nfsu::test

@@ -77,24 +77,9 @@ void reg_set(HKEY key, const wchar_t* name, DWORD value) {
     RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
 }
 
-// Ein laufendes Programm kann sich nicht selbst löschen: cmd wartet kurz, löscht die Kopie und den Ordner
-// (rd ohne /s scheitert, wenn noch ini oder Spielstand drin sind, und lässt ihn dann stehen).
-void delete_after_exit(const std::wstring& file, const std::wstring& dir) {
-    const std::wstring command =
-        L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + file + L"\" & rd \"" + dir + L"\"";
-    std::vector<wchar_t> line(command.begin(), command.end());
-    line.push_back(0);
-    STARTUPINFOW si = {};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi = {};
-    // Arbeitsverzeichnis außerhalb von dir, sonst hält cmd den Ordner fest.
-    wchar_t system[MAX_PATH] = {};
-    GetSystemDirectoryW(system, MAX_PATH);
-    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, system, &si, &pi)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    }
-}
+std::wstring setup_copy(const Layout& layout) { return layout.install_dir + L"\\" + kSetupName; }
+
+bool running_from_copy(const Layout& layout) { return lstrcmpiW(self_path().c_str(), setup_copy(layout).c_str()) == 0; }
 
 }  // namespace
 
@@ -135,8 +120,8 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
         return false;
     }
     // Kopie des Setups zum Deinstallieren. Läuft das Setup schon von dort, bleibt es.
-    const std::wstring setup = dir + L"\\" + kSetupName;
-    if (lstrcmpiW(self_path().c_str(), setup.c_str()) != 0 && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
+    const std::wstring setup = setup_copy(layout);
+    if (!running_from_copy(layout) && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
         error = L"Konnte " + setup + L" nicht schreiben.";
         return false;
     }
@@ -185,14 +170,31 @@ bool uninstall(const Layout& layout, std::wstring& error) {
     DeleteFileW((layout.desktop_dir + L"\\" + kLinkName).c_str());
     RegDeleteKeyW(HKEY_CURRENT_USER, layout.apps_key.c_str());
     if (!layout.uninstall_args.empty()) RegDeleteKeyW(HKEY_CURRENT_USER, kTestKey);  // nur wenn leer
-    const std::wstring setup = dir + L"\\" + kSetupName;
-    if (lstrcmpiW(self_path().c_str(), setup.c_str()) == 0) {
-        delete_after_exit(setup, dir);
-    } else {
-        DeleteFileW(setup.c_str());
+    if (!running_from_copy(layout)) {
+        DeleteFileW(setup_copy(layout).c_str());
         RemoveDirectoryW(dir.c_str());
     }
     return true;
+}
+
+void remove_own_copy(const Layout& layout) {
+    if (!running_from_copy(layout)) return;
+    // Ein laufendes Programm kann sich nicht selbst löschen: cmd wartet kurz, löscht die Kopie und den Ordner
+    // (rd ohne /s scheitert, wenn noch ini oder Spielstand drin sind, und lässt ihn dann stehen).
+    const std::wstring command = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + setup_copy(layout) +
+                                 L"\" & rd \"" + layout.install_dir + L"\"";
+    std::vector<wchar_t> line(command.begin(), command.end());
+    line.push_back(0);
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    // Arbeitsverzeichnis außerhalb des Ordners, sonst hält cmd ihn fest.
+    wchar_t system[MAX_PATH] = {};
+    GetSystemDirectoryW(system, MAX_PATH);
+    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, system, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
 }
 
 }  // namespace nfsu::setup
