@@ -25,9 +25,10 @@ Recorded by `tools/shots.ps1` from the current build.
 | | |
 |---|---|
 | ![Main menu from the original FrontEnd packages](docs/images/menu.jpg)<br>Main menu from the original FrontEnd packages | ![Circuit race on a wet night street, AI driving the player](docs/images/race.jpg)<br>Circuit race on a wet night street, AI driving the player |
-| ![Event briefing with three difficulties](docs/images/briefing.jpg)<br>Event briefing with three difficulties | ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard |
-| ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections | ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D |
-| ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path | ![Results after the finish](docs/images/results.jpg)<br>Results after the finish |
+| ![Career race map with the city plan of the chosen event](docs/images/career.jpg)<br>Career race map with the city plan of the chosen event | ![Event briefing with three difficulties](docs/images/briefing.jpg)<br>Event briefing with three difficulties |
+| ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard | ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections |
+| ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D | ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |
+| ![Results after the finish](docs/images/results.jpg)<br>Results after the finish |  |
 <!-- gallery:end -->
 
 ## Status

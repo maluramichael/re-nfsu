@@ -1,6 +1,7 @@
 # Galerie im README: name | Bildunterschrift (englisch) | Argumente von nfsu.exe (tools/shots.ps1)
 menu     | Main menu from the original FrontEnd packages              | -mode menu -shot-at 4
 race     | Circuit race on a wet night street, AI driving the player  | -mode race -track 1003 -autodrive -shot-at 25
+career   | Career race map with the city plan of the chosen event      | -mode menu -career ../shots/gallery-career.txt -keys up,accept,accept -shot-at 6
 briefing | Event briefing with three difficulties                     | -mode menu -career ../shots/gallery-career.txt -keys up,accept,accept,accept -shot-at 7
 drift    | Drift race with points, multiplier and leaderboard         | -mode race -event drift -track 1301 -autodrive -shot-at 20
 sprint   | Sprint through downtown with nitrous and reflections       | -mode race -event sprint -track 1102 -autodrive -tune 3 -shot-at 12
