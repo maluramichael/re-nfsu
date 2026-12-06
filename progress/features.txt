@@ -36,7 +36,7 @@ Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide
 Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,chase_camera_follow
 Race | Circuit, sprint, knockout and lap counting | race_laps_closed_1001,race_sprint_synthetic,race_ranking_1001,race_sim_1001_circuit,race_sim_1102_sprint
 Race | Drift scoring | drift_scoring,drift_race_sim
-Race | Drag races | -
+Race | Drag races | drag_shift_rules,drag_launch,drag_manual_shift,drag_engine_blows,drag_setup,drag_lane_change,drag_player_race,drag_ai_race,drag_career_pilot,drag_hud_model
 Race | AI opponents on all tracks | race_ai_lap_1001,race_ai_all_tracks,rubber_band_tuning
 Race | Traffic | -
 Race | Time trial mode with records | -

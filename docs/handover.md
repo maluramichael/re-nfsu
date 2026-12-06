@@ -39,7 +39,7 @@ Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 ## Arbeitsliste bis "Karte fertig" (Reihenfolge, Zeitrahmen je Punkt)
 
 1. Erledigt: Drift-Wertung, Pause, Ergebnis, nfsu_validate, Garage (Autowahl und Tuning), Belag, DirectInput.
-2. **Drag als Nächstes.** Strecken 1201, 1202, 1206, 1207, 1210, 1214 (Region L1RB/L1RC) liegen lokal vor. Die Spezifikation liegt halb fertig in `.local/drag_spec.md` (nicht im Repo, Agent beim Soft-Shutdown angehalten): Abschnitte 2.2 bis 4 (Handschaltung, Startlinie, Schaltbewertung 0x46e940, Motorhitze Engine+0x8c, Getriebe) sind ausgearbeitet, Rennaufbau, Spurwechsel 0x45cff0/0x45d970/0x44a1e0, KI, HUD (HudTachDrag 0x4a3f00, drag_HUD_test.fng) und Kameras fehlen. Rennaufbau, Drag-HUD, Schaltbewertung und Ergebnis stehen in `.local/drag_spec_teil_b.md` (ebenfalls lokal). Vorgehen wie beim Drift: Spezifikation zusammenführen, dann `engine/game/drag_*`, Test, Bild, `docs/module-drag.md`.
+2. Erledigt (06.12.2026): Drag-Rennen spielbar, Stand, Abweichungen und Offenes in `module-drag.md` (Querverkehr, Streckenlinie, Drag-Kameras fehlen).
 3. Weitere Planpunkte aus `xp-build.md` "Offene Punkte" (Funken, Lichtstreifen, Vinyls, LightTree, Rückspiegel, Sound mit vier Stimmen, Optionsmenü, Rangliste im Straßenrennen).
 4. GJK-Kontaktsuche (0x467700, 0x471de0) zuletzt, Wächter: race_sim_1001/1102 alle im Ziel, höchstens 8 Rücksetzungen.
 5. Am Ende einer Karte pushen (`git push`, geht an eigener Server und GitHub).
@@ -64,4 +64,4 @@ Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `
 2. Zittern im Stand (rund 0,03 m/s): die Ruhedämpfung ist wie im Original gebaut. Ohne Vergleich auf dem XP-Testrechner nicht als Fehler belegbar, bis XP-Testrechner zurück ist offen lassen?
 3. Garage: Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen (Listen, Preise, Logos baut das Spiel im Code). Reicht das, oder soll die optische Garage (Karosserie, Felgen, Lack, Vinyls) mit in die Karte?
 4. DirectInput: Belegung ist eigen (X lenkt, Y Gas/Bremse). Hast du ein Lenkrad oder Pad zum Testen, und welche Belegung erwartest du?
-5. Drag: Die Schaltfenster je Leistungsklasse und Gang stehen in der Exe-Tabelle 0x6fff60 (4 x 9 = 36 Werte). Darf sie wie die anderen Fahrtabellen in den Code (Regel: über 16 Werte nur nach Rückfrage)?
+5. Drag: Die Schaltfenster je Leistungsklasse und Gang stehen in der Exe-Tabelle 0x6fff60 (4 x 9 = 36 Werte). Darf sie wie die anderen Fahrtabellen in den Code (Regel: über 16 Werte nur nach Rückfrage)? Bis dahin rechnet der Drag mit einer Näherung (`drag::shift_window`). Das Schaltlicht der Straßenrennen enthält die Tabelle schon (`engine/hud/hud_formulas.cpp`, `shift_light_margin`): behalten oder auch ersetzen?
