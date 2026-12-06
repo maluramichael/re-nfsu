@@ -51,6 +51,8 @@ DriveControls c = ai.update(state, dt, race.state() == RaceState::Running);
 
 `DriveControls::steer` ist über den Kurswinkel festgelegt: positiv vergrößert `atan2(y, x)` (gegen den Uhrzeigersinn von +z gesehen). Links und rechts sind absichtlich nicht benannt, weil die Händigkeit der Darstellung in dieser Engine noch nicht geprüft ist (`Mat4::look_at` ist linkshändig, die Welt z-oben). Test `race_ai_steer_sign` belegt die Richtung mit `KinematicCar`.
 
+`race.retire(i, grund)` lässt einen Teilnehmer ausscheiden (Drag: 6 Motorschaden, 7 Totalschaden): er gilt als im Ziel, bekommt den letzten freien Platz, steht in der Rangfolge hinten, `RacerStatus::retired` trägt den Grund, Ereignis `RaceEventType::Retired`.
+
 ## Belegte Formatfakten
 
 ### Route 0x80034147 (TRACKB)
@@ -223,7 +225,7 @@ Test: `race_time_trials` (Standard Event 7; `NFSU_TEST_TIME_TRIALS=all` fährt a
 - `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
 - KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
-- Zeitfahrten fahren als Sprint allein, ohne Verkehr und ohne Restzeitanzeige (siehe oben, ebenso Lap Knock Out). Drift, Drag und Aufholhilfe: `module-drift.md`, `module-dynamics.md`, `rubber_band.h`.
+- Knockout und Zeitrennen sind nicht nachgebaut. Drag und Drift stehen in `module-drag.md` und `module-drift.md`, die Aufholhilfe in `game/rubber_band`.
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 

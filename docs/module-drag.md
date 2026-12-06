@@ -3,6 +3,11 @@
 Nachbau des Dragrennens von Speed.exe. Aufruf `nfsu.exe -mode race -event drag -track 1201` (Strecken 1201, 1202, 1206,
 1207, 1210, 1214) oder aus dem Menü.
 
+Bedienung: Pfeil links und rechts wählen die Spur (kurz antippen: eine Spur, halten: weiter), A / Einfg schaltet hoch,
+Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
+
+## Stand des Nachbaus
+
 | Datei | Inhalt |
 |---|---|
 | `engine/game/drag_shift.{h,cpp}` | Regeln ohne Zustand: Schaltfenster, Schaltgüte, Meldung, Schaltlicht, Motorhitze, Schub |
@@ -11,87 +16,214 @@ Nachbau des Dragrennens von Speed.exe. Aufruf `nfsu.exe -mode race -event drag -
 | `engine/game/drag_race.{h,cpp}` | Startaufstellung, Spurwahl, Gegner, Ausscheiden, Zähler für HUD und Ergebnis |
 | `engine/hud/hud_drag.cpp` | Schaltlicht, Schaltmeldung, Motorhitze, Nadel über `drag_HUD_test.fng` |
 | `app/race_mode.cpp` | Handschaltung, HUD-Werte, Rangliste und Statistik (`PostRaceStats.fng`) |
-| `tests/test_drag.cpp`, `test_drag_race.cpp`, `test_drag_hud.cpp` | `drag_shift_rules`, `drag_launch`, `drag_manual_shift`, `drag_engine_blows`, `drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_hud_model` |
 
-Bedienung: Pfeil links und rechts wählen die Spur (kurz antippen: eine Spur, halten: weiter), A / Einfg schaltet hoch,
-Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
+Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_shift`, `drag_engine_blows`),
+`tests/test_drag_race.cpp` (`drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_ai_setups`,
+`drag_career_pilot`), `tests/test_drag_hud.cpp` (`drag_hud_model`).
 
-## Herkunft
+## Spezifikation
 
-Ghidra-Dekompilat des Caliko06-Klons (Commit `78f6fc3`, `census/ghidra/decomp_*.c`, `census/names.tsv`,
-`docs/re/race_setup.md`, `docs/re/rivals.md`, `docs/re/traffic.md`), nachgelesen am Speicherabbild der eigenen
-Installation. Kein Code übernommen. Markierung: **V** am Maschinencode oder an den Daten geprüft, **I** gefolgert.
+Quellen: Ghidra-Dekompilat des Caliko06-Klons (Commit `78f6fc3`, `census/ghidra/decomp_*.c`, `census/names.tsv`,
+`docs/re/race_setup.md`, `docs/re/rivals.md`, `docs/re/hud_input.md`, `docs/re/traffic.md`), nachgelesen am
+Speicherabbild der eigenen Installation. Kein Code übernommen.
 
-## Antrieb
+Markierung: **V** = am Maschinencode oder an den Daten geprüft, **I** = gefolgert, **U** = offen, **F** = an den
+Spieldateien gemessen.
 
-- **Handschaltung** (V 0x4b56ac, 0x461e70, 0x461f40): Im Drag fährt der Mensch immer mit Handschaltung. Hoch und runter
-  ändern den Gangwunsch um eins; aus N führt "runter" nicht in R.
-- **Startlinie** (V 0x4607f0, 0x4616b4, 0x461510): Bis Grün stehen Leerlauf und Bremse 1, das Gas ist frei. Bei Grün
-  legt das Spiel den ersten Gang ein. Das ist ein Hochschalten und wird bewertet: die Startdrehzahl zählt gegen die
-  Anfahrdrehzahl `up_rpm[1]`. Ein Frühstart ist damit nicht möglich.
-- **Schaltgüte** (V 0x46e940), bei jedem Hochschalten, auch der Gegner (0x46e72c), mit u = Hochschaltdrehzahl und
-  W = Fenster:
+Globale Variablen stehen mit der Abbild-Adresse, die Ghidra-Adresse in Klammern.
 
-  | Drehzahl | Güte | Meldung (V 0x4a4a50) |
-  |---|---|---|
-  | u bis u + 0.05 W | 1.0 | Perfect Shift! |
-  | u - 0.475 W bis u | 0.85 | Perfect Shift! |
-  | u - 0.95 W bis u - 0.475 W | 0.5 | Good Shift! |
-  | darunter | 0 | Short Shift! |
-  | ab u + 0.05 W | -1 | Over Rev! |
+| Abbild | Ghidra | Bedeutung |
+|---|---|---|
+| 0x78a334 | 0x78a344 | Dragrennen (Karriere und Schnellrennen), V 0x42fdac |
+| 0x7361a0 | 0x7361a8 | Dragrennen, zweiter Schalter, V 0x42fdb8 (I: online) |
+| 0x78a3ec | 0x78a3fc | Schwierigkeit 0..2, V 0x476d97 |
+| 0x78a377 + 0x38 p | 0x78a387 + 0x38 p | Getriebe je Spieler (0 Automatik, 1 Hand), V 0x460324, 0x4b56ac |
+| 0x777b3c | 0x777b4c | Hauptmenü (1 Karriere, 2 Schnellrennen), V 0x476d8f |
+| 0x736084 | 0x73608c | freies Lenken im Drag (Entwicklerschalter, 0), V 0x4605e0 |
+| 0x73ad24 | 0x73ad34 | Uhr in Ticks, 4000 je Sekunde, V 0x46cb27 |
 
-- **Fensterfaktor** (V 0x476d97): Mensch im Schnellrennen 3.0 / 1.5 / 1.0 je Schwierigkeit, in der Karriere 1.0.
-  Gegner: Kupplungsfaktor 0.4 / 0.8 / 1.0 (V 0x476dcc).
-- **Wirkung** (V 0x46dfa0, 0x46dc98, 0x46df05, 0x479640): gute Güte kuppelt schneller, gibt mehr Griff und einen
-  Gasfaktor `1 + (0.5 - t) / 0.5 * q * 2`. t läuft ab dem Schaltwunsch (der erste Schritt mit geschlossener Kupplung
-  setzt die Uhr), nicht erst ab dem Einkuppeln. Güte -1 kuppelt ab dem zweiten Gang mit Faktor 0.35.
-- **Motorhitze** (V 0x46ca90, 0x46cff0): ab der Redline +0.35 je s, darunter -0.1 je s, vor Grün und im ersten Gang mit
-  gutem Start steht sie. Über 0.7 sinkt das Moment auf `(1 - (h - 0.7) / 0.3) / 1.1`, bei 0.95 länger als 1 s ist der
-  Motor kaputt.
-- **Gegner** (V 0x476e02, 0x46d700): zufällige Schaltpunkte aus RacerAITuning je Können, Grenze ist der Begrenzer.
+`car+0x28 == 1` heißt "volle Physik" (0x426110), nicht "Mensch". Im Drag haben auch die Gegner diese Art (V 0x425150),
+Hitze, Schaltbewertung und Ausscheiden gelten also für alle vier Autos.
 
-## Rennen
+### 0. Aufbau und Ablauf
 
-- **Startplätze** (V 0x4b55b0, 0x4b4610, 0x4b6300): vier Plätze nebeneinander (Marker 0..3), Spieler auf Platz 4,
-  Gegner 1..3; im Schnellrennen tauscht der Spieler mit einem zufälligen Teilnehmer, in der Karriere steht er auf
-  Platz 1.
-- **Ziel** (F): Marker `ForwardFinishLine`, 1609 bis 1684 m hinter der Startlinie, eine Runde (V 0x434270).
-- **Spuren** (V 0x456e90, F): Straßennetz 0x34121, Sektionskopf 0x27c (+0x270 sechs Schalter je Seite), Knoten 0x88
-  Byte (+0xc / +0x14 Richtung je Seite, +0x52 / +0x5e Querablagen s16 in 1/256 m entlang (dy, -dx)). Auf allen sechs
-  Strecken fallen die vier Startplätze genau auf vier dieser Spuren.
-- **Spurwahl** (V 0x4605e0, 0x45d800, 0x45d970, 0x45d920): erst ab 2 m/s. Solange die Taste gedrückt ist, zielt das Auto
-  auf die fernste erreichbare Spur der Richtung; losgelassen auf die nächste Spur jenseits der Ausgangsspur.
-- **Ausscheiden** (V 0x43577c, 0x465d9c): Motorschaden ("Blown Engine") oder ein Stoß ab 35 ("Totaled!", Hitze 1.5)
-  geben den letzten freien Platz. Das gilt für jedes Auto, auch für Gegner.
-- **Ergebnis** (V 0x49cc70, 0x433d45): Rangliste (`PostRaceResults.fng`), mit Enter die Statistik
-  (`PostRaceStats.fng`): Zielzeit, Rückstand, Höchsttempo, perfekte Schaltungen und ihr Anteil. Perfekt heißt Güte
-  über 0.5. Links und rechts blättern durch die Fahrer.
+- Der Fahrer des Menschen ist ein `DragDriver` (Controller 2, V 0x45d660, ctor 0x4602c0). Er enthält einen `RealDriver`
+  (vtable 0x6c8ad0, bei +0x250) für Pedale und Getriebe und leitet an ihn weiter (V 0x460230..0x4602b0). Den Spurwunsch
+  führt der `DragController`.
+- Gegner fahren mit dem KI-Controller 3 (V Tabelle 0x4260f8), nach dem Ziel auch das Spielerauto (Aktion 0x11).
+- Rennzustand 3 ist der Countdown (drei Schritte zu 0.9 s, 0x6b79e0), 4 das Rennen.
+
+### 1. Rennaufbau
+
+`QuickRace::SetupDrag` 0x4b55b0 (V): Drag-Schalter, Rennunterart 1, Handschaltung für den Menschen, Startplätze 4 und 3
+für die Menschen, danach Gegner (0x4b4040), Verkehr (0x4b3ac0) und Tausch der Startplätze (0x4b4610).
+
+- **Startplätze** (V 0x4b55b0, 0x4b4610, 0x4b6300): vier nebeneinander (Marker `ForwardStartingPosition` 0..3), Spieler
+  auf Platz 4, Gegner 1..3. Im Schnellrennen tauscht der Spieler mit einem zufälligen Teilnehmer, in der Karriere steht
+  er auf Platz 1.
+- **Ziel** (F): Marker `ForwardFinishLine`, 1609 bis 1684 m hinter der Startlinie, eine Runde (V 0x434270). Die Strecke
+  ist offen.
+- **Spuren** (V 0x456e90, F): Straßennetz 0x34121, Sektionskopf 0x27c Byte (+0x10 Knotenzahl, +0x270 sechs Schalter je
+  Seite), Knoten 0x88 Byte (+0 Position, +0xc / +0x14 Richtung je Seite, +0x52 / +0x5e sechs Querablagen s16 in 1/256 m
+  entlang (dy, -dx)). Auf allen sechs Strecken fallen die vier Startplätze genau auf vier dieser Spuren.
+
+### 2. Eingabe
+
+#### 2.1 Spurwahl
+
+Tasten sind die Ereignisse 0xa6..0xa9 (V 0x4604d0, Auswertung 0x4605e0). Sie wirken erst ab 2 m/s (V, 0x70031c).
+`DragController` 0x45d800 und `ChangeTrafficLane` 0x45d970: solange die Taste gedrückt ist, zielt das Auto auf die
+fernste erreichbare Spur der Richtung, losgelassen auf die nächste Spur jenseits der Ausgangsspur (0x45d920). Ein
+Antippen wechselt also um eine Spur.
+
+Zwei Adressen aus dem Auftrag sind nicht Teil der Spurwahl des Menschen: 0x45cff0 plant die Spur der KI
+(`AIAction::PlanTrafficLaneRoute`), 0x44a1e0 gibt nur den Zeiger 0x6c9a68 zurück.
+
+#### 2.2 Handschaltung
+
+Im Drag fährt der Mensch immer mit Handschaltung (V 0x4b56ac, in der Karriere 0x4b6057). Es ist Getriebeart 1, nicht die
+Art 3 mit Kupplungspedal.
+
+| RealDriver | Bedeutung |
+|---|---|
+| +0x1d4 | Gangwunsch: -1 Automatik, 0 R, 1 N, ab 2 die Gänge |
+| +0x1dc / +0x1e4 | Gas / Bremse |
+| +0x278 | Zustand "an der Startlinie" |
+| +0x284 | Getriebeart (0 Automatik, 1 Hand, 2 Sport, 3 Hand mit Kupplung) |
+
+Hoch (0x461e70) und runter (0x461f40) ändern den Gangwunsch beim Drücken um eins, gerechnet vom Wunsch aus. Aus N führt
+"runter" nicht in R. "Missed Shift!" gibt es im Drag nicht (nur Art 3, V 0x46e894).
+
+#### 2.3 Startlinie (V 0x4607f0, 0x4616b4, 0x461510, 0x4615b0)
+
+```
+vor Grün:  EnableStartLineState: +0x278 = 1; je Bild Gangwunsch = N und Bremse = 1, Gas frei
+bei Grün:  DisableStartLineState: +0x278 = 0; SetLowGear: Gangwunsch = erster Gang
+```
+
+N nach 1 ist ein Hochschalten und wird bewertet: die Drehzahl im Moment von Grün zählt gegen die Anfahrdrehzahl
+`up_rpm[1]`. Ein Frühstart ist nicht möglich, eine Strafe dafür wurde nicht gefunden (U).
+
+### 3. Schalten (DriveTrain)
+
+| DriveTrain | Bedeutung |
+|---|---|
+| +0x38 / +0x3c | Zielgang / eingelegter Gang |
+| +0x44 | Kupplung: 0 lösen, 1 offen, 2 schließen, 3 geschlossen |
+| +0x64 | Beginn des Schaltschubs in s, 0 = keiner |
+| +0x68 | Schaltgüte q |
+| +0x80 + 4 g | Hochschaltdrehzahl `up_rpm[g]` |
+| +0xd8 / +0xdc | Fensterfaktor Mensch / Kupplungsfaktor Gegner |
+| +0xe0 | Leistungsklasse 0..3 |
+
+#### 3.1 Schaltgüte (0x46e940, V)
+
+Bei jedem Hochschalten, auch N nach 1 und auch bei den Gegnern (0x46e72c). u ist die Hochschaltdrehzahl, W das Fenster
+aus Tabelle 0x6fff60 (Leistungsklasse mal Gang) mal Fensterfaktor.
+
+| Drehzahl | q | Meldung (V 0x4a4a50) | Sprachtext |
+|---|---|---|---|
+| u bis u + 0.05 W | 1.0 | Perfect Shift! | 0x0598b065 |
+| u - 0.475 W bis u | 0.85 | Perfect Shift! | 0x0598b065 |
+| u - 0.95 W bis u - 0.475 W | 0.5 | Good Shift! | 0x27d2dd45 |
+| darunter | 0 | Short Shift! | 0x2303d76c |
+| ab u + 0.05 W | -1 | Over Rev! | 0x27d75cd8 |
+
+Fensterfaktor (V 0x476d97): Mensch im Schnellrennen 3.0 / 1.5 / 1.0 je Schwierigkeit, in der Karriere 1.0. Gegner:
+Kupplungsfaktor 0.4 / 0.8 / 1.0 (V 0x476dcc).
+
+#### 3.2 Wirkung von q (V)
+
+- **Kupplung** (0x46dfa0): q > 0 kuppelt um (1 + q) schneller, q < 0 ab dem zweiten Gang mit Faktor 0.35.
+- **Schub** (0x46dc98, 0x46df05): Gasfaktor `1 + (0.5 - t) / 0.5 * q * 2`, solange positiv. t läuft ab dem
+  Schaltwunsch (der erste Schritt mit geschlossener Kupplung setzt die Uhr). Nach 0.5 s enden Schub und Güte.
+- **Griff** (0x479640): q > 0 gibt allen Rädern mehr Griff (`module-dynamics.md`).
+- **Hitze**: im ersten Gang mit q > 0 steht die Hitzeuhr.
+
+Die Automatik der Gegner schaltet bei `min(up_rpm[g] + Versatz, Begrenzer)` (V 0x46d700). Der Versatz ist je Gang ein
+Zufall aus den Grenzen in RacerAITuning je Können (V 0x476e02, 0x46d760); Können 0 wird nicht übernommen.
+
+### 4. Motorhitze (0x46ca90, V)
+
+| Engine | Bedeutung |
+|---|---|
+| +0x8c | Hitze h, 0..1 (nach einem Unfall 1.5) |
+| +0x90 | Zeit der letzten Rechnung |
+| +0x94 | Motorschaden |
+| +0x98 | seit wann h >= 0.95 |
+
+```
+nur im Drag und ohne Motorschaden:
+    vor Grün oder (erster Gang und q > 0): Uhr steht
+    r = Drehzahl >= Redline ? 0.35 : -0.1                  // je s, Nitro heizt nicht
+    wenn r < 0 oder h < 1: h += r * dt;  h = max(h, 0)
+    wenn h < 0.95: Merker löschen
+    sonst nach mehr als 1 s über 0.95: Motorschaden
+```
+
+Über h = 0.7 wird der Antriebsanteil des Moments mal `(1 - (h - 0.7) / 0.3) / 1.1` genommen (V 0x46cff0): knapp über 0.7
+sind das 0.909, bei 1.0 null. Von 0 bis zum Schaden sind es gut 3.7 s an der Redline.
+
+### 5. Ausscheiden und Ergebnis
+
+- (V 0x43577c, 0x465d9c) Je Bild: Totalschaden gibt Status 7 "Totaled!" (0xe1279c38), sonst Motorschaden Status 6
+  "Blown Engine" (0xa4c878f6). Ausgeschiedene bekommen von hinten den ersten freien Platz.
+- Totalschaden: Stoß (|Δv|, höchstens 50) ab 35 (0x6b72c8), gegen die Modelle 0x24cebc53 und 0x427a6453 schon ab 15
+  (U welche, I Verkehr). Dabei h = 1.5.
+- Ergebnis (V 0x49cc70): "FINISH TIME" 0xf9d7f4c2, "TIME BEHIND" 0xab44ed8b, "TOP SPEED" 0x5d304669, "PERFECT SHIFTS"
+  0x680ac597 als `%d/%d`, "PERFECT SHIFT %" 0x50b14e9. Gezählt wird jede Hochschaltung, perfekt heißt q > 0.5
+  (V 0x433d45).
+
+### 6. Gegner (V, soweit nachgebaut)
+
+Gasgrenze 0.93 / 0.97 / 1.0 je Schwierigkeit (0x6b7c20), ab Hitze 0.7 kein Gas und kein Nitro (0x45ffb0). Wie die
+Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist nicht nachgebaut.
+
+### 7. HUD (Paket `drag_HUD_test.fng`, V 0x42b3e4)
+
+- HudTachDrag 0x4a3f00 / 0x4a4a50: Nadel aus Drehzahl durch Höchstdrehzahl, Gangzeichen, "Blink" auf der Redline bei
+  q < 0, Schaltmeldung mit Skript "ZoomIn".
+- Schaltlicht: sichtbar ab `u - 0.95 W`; ab `u - 0.475 W - 1500` "PulseBlue", ab `u - 0.475 W` grün "PulseGreen", über
+  `u + 0.05 W` rot "PulseRed".
+- HudEngineHeat 0x4a5860 / 0x4a5b60: `heat_1..heat_n` mit n = h * 8, über 4 blinkt die Warnung.
 
 ## Abweichungen und eigene Regeln
 
-- **Schaltfenster W ist eine eigene Näherung.** Das Spiel liest W aus der Exe-Tabelle 0x6fff60 (Leistungsklasse mal
-  Gang, mehr als 16 Werte, nicht ohne Freigabe einchecken). Hier: `u * 0.1 * (1 + Klasse / 3) / Gang`. Die echte Tabelle
-  gehört in `drag::shift_window` (`game/drag_shift.cpp`), Bewertung, Schaltlicht und HUD nehmen sie von dort. Hinweis:
-  Das Schaltlicht der Straßenrennen benutzt die Tabelle schon seit früher (`hud/hud_formulas.cpp`).
+- **Schaltfenster W ist eine eigene Näherung.** Die Exe-Tabelle 0x6fff60 hat mehr als 16 Werte und wird nicht ohne
+  Freigabe eingecheckt. Hier: `u * 0.1 * (1 + Klasse / 3) / Gang`. Die echte Tabelle gehört in `drag::shift_window`
+  (`game/drag_shift.cpp`), Bewertung, Schaltlicht und HUD nehmen sie von dort. Das Schaltlicht der Straßenrennen
+  benutzt die Tabelle schon seit früher (`hud/hud_formulas.cpp`).
 - **Spurfolger:** Lenkung auf einen Punkt der Spur voraus mit Gierdämpfung und Sockel gegen die Totzone der Lenkung.
-  Das Spiel hat dafür den DragController auf dem Straßennetz.
-- **Spuren** werden nicht dem Pfad des Autos entlang gesucht, sondern alle auf die Rennroute projiziert. Ob ein Wechsel
-  erlaubt ist, entscheidet ein Strahltest gegen die Wände statt der Verbotstabelle 0x6ee1e8 (Strecken 1206, 1214).
-- **Gegner:** weichen Wänden und Autos aus, indem sie die Spur mit der längsten freien Fahrt nehmen, und bremsen ohne
-  Lücke. An der Linie halten sie die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte. Gas höchstens 0.93 / 0.97 / 1.0
-  (V 0x6b7c20), ab Hitze 0.7 kein Gas und kein Nitro (V 0x45ffb0). Zusätzlich bleiben sie im höchsten Gang knapp unter
-  der Redline: bei uns fällt die Drehzahl nach dem Gaswegnehmen auf der Meile zu langsam, die Motoren gingen kaputt.
+- **Spuren** werden alle auf die Rennroute projiziert statt dem Pfad des Autos entlang gesucht. Ob ein Wechsel erlaubt
+  ist, entscheidet ein Strahltest gegen die Wände statt der Verbotstabelle 0x6ee1e8 (Strecken 1206, 1214).
+- **Gegner** nehmen die Spur mit der längsten freien Fahrt (Wände und Autos) und bremsen ohne Lücke. An der Linie halten
+  sie die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte. Unter 8 m/s geben sie Vollgas (mit 0.93 und Kupplungsfaktor
+  0.4 würgen GOLF und CIVIC ab). Im höchsten Gang bleiben sie knapp unter der Redline, sonst gehen auf der Meile die
+  Motoren kaputt. Hängende Gegner werden wie im Straßenrennen zurückgesetzt.
 - **Nadel:** Bogen von -45 bis +45 Grad um den Drehpunkt, an den Zifferblättern abgemessen. Die Wahl der Bilder
-  `3RDPERSONDRAG_*` nach den Schwellen des runden Tachos ist gefolgert.
-- **HUD:** nur die nachgebauten Teile sind sichtbar (das Spiel blendet im Drag nicht erst alles aus).
+  `3RDPERSONDRAG_*` nach den Schwellen des runden Tachos ist gefolgert, ebenso die Farben des Schaltlichts.
+- **HUD:** nur die nachgebauten Teile sind sichtbar.
 - **Hitze** bleibt über ein Zurücksetzen erhalten (im Spiel offen). Beim Zurücksetzen kommt das Auto auf seine Spur.
-- Die Faktoren der Karriere hängen nur an "Karriere ja/nein"; EventDesc +0x148 (Gasgrenze 0.93 auf vier Events) wird
-  nicht gelesen.
+- Die Faktoren der Karriere hängen nur an "Karriere ja oder nein"; EventDesc +0x148 (Gasgrenze 0.93 auf vier Events)
+  wird nicht gelesen.
+
+## Zuverlässigkeit der Gegner
+
+Gemessen am 06.12.2026 mit 216 Läufen ohne Bild (sechs Strecken, drei Fahrzeugsätze, drei Schwierigkeiten, Karriere und
+drei Schnellrennen-Startaufstellungen, auch das Spielerauto von der KI gefahren). In 22 Läufen schied mindestens ein
+Auto durch Totalschaden aus: 5 von 36 auf 1207, 17 von 36 auf 1214, keiner auf 1201, 1202, 1206 und 1210. Kein
+Motorschaden, kein hängendes Auto.
+
+Die Läufe reagieren auf winzige Unterschiede: im vollen Testlauf weichen einzelne Zeiten um Hundertstel vom Einzellauf
+ab (Ursache nicht untersucht). `drag_ai_race` verlangt deshalb auf 1207 nur drei und auf 1214 nur zwei Autos im Ziel.
+
+Ausprobiert und verworfen: eine beim Laden berechnete Linie um die Hindernisse (Commit 7e8f799, 39 von 216 Läufen mit
+Ausfall).
 
 ## Offen
 
-- Querverkehr und die beweglichen Hindernisse (CrossTrafficEmitter), damit auch die Aktions-KI zum Ausweichen.
+- Gegner auf 1207 und 1214.
+- Querverkehr und die beweglichen Hindernisse (CrossTrafficEmitter).
 - Streckenanzeige als senkrechte Linie (`track_map_line`), Drag-Kameras (0x13..0x15, `DragCameras.bin`).
-- Auf dem XP-Testrechner und gegen das Original ungeprüft: Zeiten, Spielgefühl des Spurwechsels, ob Motoren im
-  höchsten Gang auch im Original so heiß werden. Von Hand gefahren ist noch niemand: geprüft sind Testfahrer, Gegner
-  und Hintergrundläufe.
+- Auf dem XP-Testrechner und gegen das Original ungeprüft: Zeiten, Spielgefühl des Spurwechsels, ob Motoren im höchsten
+  Gang auch im Original so heiß werden. Von Hand gefahren ist noch niemand.
