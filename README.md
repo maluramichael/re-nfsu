@@ -64,7 +64,7 @@ Copy the contents of your installation (without the executables) to `.local/game
 
 Or place `nfsu.exe` in the game directory. All options are listed in [`docs/xp-build.md`](docs/xp-build.md#nfsuexe).
 
-Alt+Enter switches between a window and fullscreen (borderless, or exclusive with `-window exclusive`). Menus and the HUD keep the original 4:3 layout and are scaled by whole numbers where possible; around the menu the borders show a blurred, darkened copy of the screen (`-borders black` for plain black). The settings are saved in `nfsu.ini` next to the exe. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` asks for them). The engine cannot play the original `.mad` movies yet. During a race the mouse pointer is kept inside the window and hidden.
+Alt+Enter switches between a window and fullscreen (borderless, or exclusive with `-window exclusive`). Menus and the HUD keep the original 4:3 layout and are scaled by whole numbers where possible; around the menu the borders show a blurred, darkened copy of the screen (`-borders black` for plain black). The settings are saved in `nfsu.ini` next to the exe. The engine decodes the original `.mad` movies itself. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` plays them), story movies play before and after career races, and Escape, Enter or a mouse click skips a movie. `-movie <name>` plays a single one. During a race the mouse pointer is kept inside the window and hidden.
 
 <img src="docs/images/icon.png" width="64" align="left" alt="re-nfsu icon">
 
@@ -81,7 +81,7 @@ Both are built by `tools/build.ps1`; there is no published release yet.
 
 ## Layout
 
-`engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `engine/config` (settings file, game folder), `shaders/`, `app/` (the executable), `launcher/`, `setup/`, `winui/` (window code shared by those two), `tests/`, `validate/` (data validation tool).
+`engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `engine/media` (movie demuxer and decoder), `shaders/`, `app/` (the executable), `tests/`, `validate/` (data validation tool).
 
 ## Credits
 

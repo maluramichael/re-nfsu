@@ -41,7 +41,7 @@ Wo die Notizen nicht reichen, liegt das komplette Ghidra-Dekompilat im Klon (`ce
 
 ## Aufbau
 
-Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `game`, `scene`, `audio` → `physics`, `gfx`, `platform` → `assets` → `core`. `assets` und `physics` kennen kein D3D, `gfx` kennt keine Dateiformate, `game/race_simulation` läuft ohne Grafik.
+Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `game`, `scene`, `audio` → `physics`, `gfx`, `platform` → `assets` → `core`. `assets` und `physics` kennen kein D3D, `gfx` kennt keine Dateiformate, `game/race_simulation` läuft ohne Grafik. `media` (Filme) nutzt nur `audio` (EA-XA, Tonkopf) und `core`.
 
 | Ort | Inhalt | Doku |
 |---|---|---|
@@ -55,6 +55,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `engine/hud/` | Rennanzeige aus HUD_SingleRace.fng, Widgets, Zeitformat, Streckenkarte | `module-hud.md` |
 | `engine/frontend/` | FEng-Pakete, Abspieler, Renderer, Schriften, Sprachtexte, Ablauf Hauptmenü → Quick Race → Strecke | `module-frontend.md` |
 | `engine/audio/` | EA-XA, Strom- und Soundbänke, Mischer, DirectSound-Ausgabe | `module-audio.md` |
+| `engine/media/` | Filme: EA-Behälter, MAD-Decoder, Takt, Dateinamen (ohne Windows und D3D) | `module-movies.md` |
 | `engine/validation/` | D3D-freie Teile von `nfsu_validate` (Bestand, Dateiprüfung, Szenarien, PNG, Bericht) | `module-validation.md` |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten) | |
 | `engine/config/` | `settings` (`nfsu.ini`), `game_folder` (Spielordner prüfen und finden), geteilt von Spiel, Launcher, Setup und Test | `installer.md` |
@@ -75,6 +76,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
          [-autodrive] [-testpilot] [-speed 0.1..20] [-turbo] [-debug] [-career <datei>] [-mute] [-background] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]
+         [-skipintro | -intro] [-movie <name>]
 ```
 
 `-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Im Menü wählt man nach der Strecke das Auto (MU_QuickRaceCarSelect.fng über GarageMain.fng, Auto in 3D mit Frontend-Licht) und mit C die Stufen der neun Leistungspfade (MU_PerformanceStats.fng); Auto und Stufen gehen ins Rennen, die KI übernimmt die Stufen.
@@ -87,6 +89,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 | `race` | Strecke mit Stadt, Himmel, Straßenspiegelung und Scheinwerfern, Autos mit car.efx und Fahrphysik nach PhysicsMover, Verfolgerkamera nach CubicCameraMover, Unschärfe, Qualm, Lichtschein, Rennanzeige (HUD), bis zu 3 KI-Gegner, Countdown, Runden, Platz, Falschfahrt, Zurücksetzen, Motor- und Musikton. Der Stand aller Autos und die Bildzeit alle 5 s in `nfsu.log` | Pfeile fahren, Umschalt Handbremse, A/Z schalten, C Kamera, B oder Strg Rückblick, R zurücksetzen (Tabelle 0x702c98) |
 | `track` | Stadt einer Strecke mit freier Kamera, Spielerauto steht am Start. `-walls` zeichnet die Kollisionswände, `-cam` setzt die Kamera | W/A/S/D, Q/E, Pfeile, Umschalt |
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
+| `movie` | Filme aus `Movies/` (Vorspann, Story, `-movie <name>`), danach der Folgemodus (`module-movies.md`) | Esc, Enter, Mausklick überspringen |
 
 `-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s. Beides dient Läufen ohne Tastatur.
 
@@ -102,7 +105,7 @@ Gleiches Verhalten wie in den anderen Nachbauten (re-playbook HANDBUCH.md Abschn
 - **Oberfläche:** Menü, HUD und Streckenkarte rechnen auf dem virtuellen 640x480-Schirm des Originals. Er liegt mit einem Faktor für beide Achsen mittig im Bildpuffer (`ui_rect` in `engine/gfx/viewport.cpp`, Test `viewport_ui_rect`). Ganzzahlig (Vorgabe): auf den nächsten ganzen Faktor runden, solange höchstens etwa 10 % über den Rand ragen, sonst abrunden; würde das Abrunden um mehr als ein Viertel verkleinern, bleibt der Faktor gebrochen (25-%-Grenze). 1920x1080 ergibt 2 (1280x960), 1600x900 ergibt 2 (ragt 30 Zeilen oben und unten über), 1024x768 bleibt bei 1,6. Die 3D-Welt im Rennen zeichnet immer in voller Auflösung.
 - **Ränder:** Das Menü liegt ganz im 4:3-Rechteck, auch das Auto der Autowahl (Viewport auf den sichtbaren Teil, Sichtwinkel im Verhältnis kleiner). Außen unscharf (sichtbarer Teil über 160x120 auf 32x24 verkleinert, gestreckt, mit Grau 96 abgedunkelt) oder schwarz (`engine/gfx/border_fill.*`, eigene Festlegung wie re-sacredgold). Im Rennen gibt es keine Ränder.
 - **Maus:** Im Rennen (nicht in Pause und Ergebnis) bleibt der Zeiger in der Zeichenfläche (`ClipCursor`, je Bild neu) und ist dort ausgeblendet (`WM_SETCURSOR`). Frei in Menü und Ansichten, bei Alt-Tab, Verkleinern und Fokusverlust (`Window::set_mouse_capture`, `Mode::captures_mouse`).
-- **nfsu.ini** neben der Exe: `window` (Modus beim Start), `fullscreen` (wohin Alt+Enter schaltet), `width`/`height` (Fenster), `integer`, `borders`, `skip_intro` (Intro-Filme überspringen, Vorgabe 1; Schalter `-skipintro` bzw. `-intro`). Das Lesen und Schreiben liegt in `engine/config/settings.cpp`, unbekannte Schlüssel bleiben erhalten. Das Spiel schreibt die Anzeigewerte beim Umschalten und Beenden. Intro-Filme (`.mad`) kann die Engine noch nicht abspielen (kein Decoder), die Einstellung ist dafür schon da. Ohne Datei: Fenster mit dem größten Vielfachen von 640x480, das auf die Arbeitsfläche passt (1080p: 1280x960). Die Kommandozeile geht vor.
+- **nfsu.ini** neben der Exe: `window` (Modus beim Start), `fullscreen` (wohin Alt+Enter schaltet), `width`/`height` (Fenster), `integer`, `borders`, `skip_intro` (Intro-Filme überspringen, Vorgabe 1; Schalter `-skipintro` bzw. `-intro`). Das Lesen und Schreiben liegt in `engine/config/settings.cpp`, unbekannte Schlüssel bleiben erhalten. Das Spiel schreibt die Anzeigewerte beim Umschalten und Beenden. Mit `skip_intro = 0` läuft vor dem Menü der Vorspann (`module-movies.md`). Ohne Datei: Fenster mit dem größten Vielfachen von 640x480, das auf die Arbeitsfläche passt (1080p: 1280x960). Die Kommandozeile geht vor.
 - **Hintergrundmodus** (`NFSU_BACKGROUND=1`, `-background`, immer bei `-shot` und `-quit`; `engine/core/background.h`): Fenster minimiert ohne Fokus (D3D9 zeichnet in den Bildpuffer weiter, `-shot` liest ihn; Moduswechsel über `SetWindowPlacement`, nie `SW_RESTORE`), kein Vollbild, Alt+Enter wirkungslos, Maus nie eingefangen, kein Ton, keine Meldungsfenster, `nfsu.ini` weder gelesen noch geschrieben (Fenster 1024x768, Oberfläche nicht ganzzahlig, damit Testbilder gleich bleiben). `tools/build.ps1` setzt ihn für `nfsu_test`.
 - **Automatische Tests** (`tests/test_display.cpp`, re-playbook HANDBUCH.md Abschnitt 22, unsichtbare Fenster, Eingaben per PostMessage, nie ClipCursor, nie exklusives Vollbild, synthetischer Inhalt ohne Spieldaten): `display_scale_table` (Faktortabelle mit 10-%-Regel und 25-%-Grenze), `display_window_modes` (Stil, Lage gleich rcMonitor, zurück mit alter Zeichenfläche, Moduswahl ohne Wechsel), `display_alt_enter_and_keys` (einmal umschalten, gehalten nicht, Enter keine Taste, WM_SYSCHAR verschluckt, Enter allein bleibt Taste, Fokusverlust löscht alle Tasten), `display_mouse_capture_decision` (Mausfang als reine Entscheidung `Window::capture_decision`, frei beim Ziehen), `display_borders` (Bildkante bei x=320, unscharf getönt und dunkler, schwarz 0), `display_device_reset` (Textur nach Reset im Bild), `display_background_foreground` (Vordergrund unverändert). Schrift: `frontend_glyph_uv` (alle 985 Zeichen: Abgriffe nur auf Glyphe und leerem Rand). Nicht zutreffend: Maus zurückrechnen, Mausrad, Kamera mit der Maus (die Oberfläche hat keine Maus). Nur von Hand prüfbar: exklusives Vollbild am echten Monitor, XP.
 

@@ -1,0 +1,84 @@
+# Modul media: Filme
+
+Stand 06.12.2026 (Karte 3444). Die Engine spielt `Movies/*.mad` mit eigenem Demuxer und Decoder. Gebaut nach den Beschreibungen im MultimediaWiki ("Electronic Arts MAD", "EA ADPCM", "Electronic Arts Formats"); ffmpeg 7.1.1 (`eamad.c`, `eaidct.c`, `electronicarts.c`, `adpcm.c`, LGPL) wurde nur gelesen und dient als Vergleich, Code ist keiner übernommen.
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `engine/media/ea_movie.{h,cpp}` | Behälter: Chunks, Bildliste, Tonkopf und Tonblöcke, Länge |
+| `engine/media/mad_decoder.{h,cpp}` | Bilddecoder (Intra, Bewegung, IDCT), Ausgabe YUV 4:2:0 |
+| `engine/media/bit_reader.h`, `mpeg1_ac.{h,cpp}` | Bitstrom und die Huffman-Codes aus ISO 11172-2 |
+| `engine/media/yuv.{h,cpp}` | YUV (Videobereich, BT.601) nach BGRA |
+| `engine/media/movie_player.{h,cpp}` | Takt: welches Bild bei welcher Zeit, Abgleich mit dem Ton |
+| `engine/media/movie_names.{h,cpp}` | Grundname zu Dateiname je Sprache, Liste des Vorspanns |
+| `engine/audio/scdl.{h,cpp}` | Tonblock `SCDl`, gemeinsam mit den Musikströmen (`stream_bank`) |
+| `engine/gfx/video_surface.{h,cpp}` | Textur je Bild und ein Rechteck |
+| `app/movie_mode.{h,cpp}` | Modus `movie`, `with_movies` (erst Filme, dann der Folgemodus) |
+
+`engine/media` hat keine Windows- und keine D3D-Abhängigkeit.
+
+## Format
+
+Eine Datei ist eine Folge von Chunks `{Kennung, u32 Größe samt Kopf, Daten}`: Bilder `MADk` (Intra), `MADm` (mit Bezug) und `MADe` (mit Bezug, selbst nie Bezug), dazwischen der Ton `SCHl` (Kopf `PT`), `SCCl`, `SCDl` (Blöcke), `SCEl` (Ende). Der Aufbau eines Bildes steht in `mad_decoder.h`, der eines Tonblocks in `scdl.h`.
+
+Die Filme des Spiels (deutsche Installation, 22 Dateien, 12124 Bilder): 512 x 256 oder 512 x 512, Ton EA-XA Stereo mit 44100 Hz (`logo_ger.mad`: 48000 Hz).
+
+Zwei Befunde, die nicht in der Beschreibung stehen:
+
+- **Bildrate 30000/1001.** Der Bildkopf nennt 33 ms. Die Tonspur ist aber bei 17 der 22 Filme auf die Millisekunde so lang wie Bildzahl * 1001/30000 s (`e3_title.mad`: 2426 Bilder, 80,948 s Ton). Mit 33 ms liefe der Titelfilm dem Ton um 0,9 s davon. 33 gilt deshalb als 29,97 Bilder je Sekunde.
+- **Bilder hinter `SCEl`.** `GR07_GOD.mad` hat zwei Bilder hinter dem Tonende. ffmpeg verwirft sie, die Engine zeigt sie (365 statt 363).
+
+Bei `THX_logo.mad` ist der Ton 1 s länger als das Bild (6,0 s zu 5,0 s), das letzte Bild bleibt so lange stehen.
+
+## Prüfung gegen ffmpeg
+
+`tests/data/movie_video_ref.txt` und `movie_audio_ref.txt` enthalten nur Prüfsummen (ffmpeg 7.1.1), die Kommandos stehen im Kopf der Dateien. `tests/test_movie.cpp`:
+
+| Fall | Prüft | Ergebnis |
+|---|---|---|
+| `movie_video_matches_reference` | Adler-32 über Y, U, V je Bild | alle 12122 Bilder von ffmpeg bitgleich |
+| `movie_audio_matches_reference` | Blöcke des Demuxers, ganzzahlig dekodiert wie bei ffmpeg: CRC32 gesamt und je Sekunde | alle 22 Filme bitgleich |
+| | Ausgabe der Engine gegen diese Ganzzahlfassung | Mittel 23,9 Stufen, 57 von 35,8 Mio. Proben mehr als 64 daneben, größte Abweichung 4337 |
+| `movie_decoder_synthetic`, `movie_yuv_video_range`, `movie_file_names`, `movie_skip_keys` | ohne Spieldaten | |
+| `movie_player_timing` | Takt und Abgleich mit dem Ton an `THX_logo.mad` | |
+
+**Abweichung beim Ton, Absicht.** Die Engine dekodiert die Filme mit `audio::EaXaDecoder`, also wie das Spiel (0x65fad0: Gleitkomma, Verlauf unbegrenzt). ffmpeg rechnet ganzzahlig:
+
+1. Es schneidet jede Probe ab (`>> 8` ohne Rundung). Im rückgekoppelten Filter läuft der Fehler auf und verschiebt die Ausgabe um bis zu rund 50 Stufen nach unten. Dieselbe Ganzzahlrechnung mit Rundung liegt im Mittel nur etwa 2,5 Stufen von der Spielfassung entfernt (gemessen mit einem Wegwerfskript).
+2. Es begrenzt den Verlauf auf 16 Bit. Nach einer Übersteuerung (eine Stelle in `GR17_MET.mad`) laufen beide für einige Dutzend Proben weit auseinander; daher die 4337.
+
+Außerdem dekodiert ffmpeg nur ganze Rahmen zu 28 Proben und lässt am Ende jedes Films weniger als 28 Proben weg.
+
+## Wiedergabe
+
+Der Modus `movie` bekommt eine Liste von Dateien und den Folgemodus. Je Film: Datei laden, Tonspur in einem Stück dekodieren und an den Mischer geben, Bilder nach der verstrichenen Zeit dekodieren. Weicht die Uhr um mehr als 0,25 s vom hörbaren Ton ab (Ruckler, gezogenes Fenster), folgt das Bild dem Ton.
+
+- **Bildlage:** das 4:3-Rechteck der Oberfläche ohne Ganzzahlregel, außen schwarz. Die Filmobjekte der Pakete (`LS_EAlogo.fng`, `MU_UG_NewCareerFMV.fng`) sind 640 x 480, auch 512 x 256 wird darauf gezogen; die schwarzen Balken sind Teil des Bildes. `LS_THXMovie.fng` nennt 640 x 512, das ist nicht nachgebaut.
+- **Überspringen:** Esc, Eingabe, linke oder rechte Maustaste, immer nur der laufende Film. Ausgelöst wird beim Loslassen (`Window::take_release`), damit die Taste nicht im Menü ankommt; was beim Filmbeginn schon gedrückt war, zählt nicht. Alt+Enter überspringt nicht.
+- **Fehlt eine Datei oder ist sie kaputt,** steht das in `nfsu.log` und es geht mit dem nächsten Film oder dem Folgemodus weiter.
+
+## Welche Filme wann
+
+**Dateinamen** sind lokalisiert (`MoviePlayer::BuildPath` 0x4f57a0, `GetLocalizedLogoMovie` 0x59fd70). Die Tabelle des Spiels ist nicht übernommen, `movie_names.cpp` bildet ihr Muster nach: `logo_eng` wird `logo_ger`, `logo_fre` usw.; Story- und Erklärfilme bekommen in vier Sprachen ein Kürzel (`GR`, `FR`, `IT`, `SP`), bei zwei Unterstrichen fallen diese weg (`02_FAN_S` wird `GR02FANS`). Genommen wird die erste Datei, die es gibt.
+
+**Vorspann** (nur wenn `skip_intro` aus ist, `-intro`, und ohne `-mode` oder mit `-mode menu`):
+
+1. EA-Logo `logo_<Sprache>` (`LS_EAlogo.fng`, 0x4deaa0)
+2. `thx_logo` (`LS_THXMovie.fng`)
+3. Titelfilm `e3_title` (`LS_IntroFMV.fng`)
+
+Beleg: Der Bildschirmablauf (Konstruktor 0x4de1e0) nimmt aus der Zeigertabelle ab 0x6fa1a4 je nach `[0x6f21ac]` eine von zwei Folgen. Im Abbild steht dort 1, also DiscError, EAlogo, THXMovie, Disclaimer_PC, IntroFMV, Splash_PC. Die andere Folge (Werte 0 und 5, vermutlich Nordamerika, Annahme) spielt `na_boot` und `psa`; diese Dateien gibt es in der deutschen Installation nicht. Der Hinweisbildschirm zwischen THX und Titelfilm (`LS_Disclaimer_PC.fng`) ist kein Film und fehlt noch.
+
+**Story-Filme** der Karriere aus den Eventdaten (`CareerEvent::movie_before/lost/won`): vor dem Rennstart `movie_before`, beim Verlassen des Rennens (Ergebnis, Aufgeben) `movie_won` oder `movie_lost`. Die Events 7, 15, 16, 78, 92, 111, 112 und 113 haben solche Filme.
+
+Offen oder anders als im Original:
+
+- Bei den Events 7, 15 und 92 spielt das Original den Film schon vor dem Briefing, hier kommt er nach dem Bestätigen vor dem Rennen.
+- Event 0 (Prolog mit `01_DAY`, `02_FAN`) fährt die Karriere noch nicht, der Film beim ersten Garagenbesuch (`04_GUM_S`) fehlt.
+- Untertitel (`MovieSubtitles`, im Original nur für Sprache 5 bis 8) fehlen.
+- Die Erklärfilme `drag` und `drift` sind abspielbar (`-movie drift`), aber nirgends angebunden.
+
+## Aufwand
+
+Auf dem Entwicklungsrechner (Release, Win32): Dekodieren eines Bildes im Mittel 0,7 bis 0,9 ms (Test über alle Filme), mit Farbwandlung und Textur im Spiel 0,3 bis 2,1 ms je nach Film. Auf dem XP-Testrechner nicht gemessen, dort auch nicht gelaufen. Den Ton hat noch niemand angehört (Läufe nur im Hintergrund, stumm).

@@ -27,9 +27,7 @@ Interface | Car selection and performance tuning | frontend_navigation
 Interface | In-race HUD and track map | hud_tach_formulas,hud_text_formulas,hud_model,hud_track_map
 Interface | Pause menu and results | -
 Interface | Options menu | -
-Interface | Control remapping | -
-Interface | Player profiles and name entry | -
-Interface | Rear view mirror | -
+Interface | Intro movies, skippable | movie_video_matches_reference,movie_player_timing,movie_skip_keys
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
 Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,chase_camera_follow
@@ -42,26 +40,9 @@ Race | Time trial mode with records | -
 Race | Sparks, light trails and damage-free scrapes | -
 Race | Split screen | -
 Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
-Career | Tournaments with stage points, overall standings and next race | career_tournament_points,career_single_event_win,career_post_race_screens,career_tournament_drive
-Career | Opponents drive the preset cars, skills and rubber band of each event | career_opponent_presets
-Career | Performance part shop, reward unlocks, tournament lock and safety races | career_rewards_and_unlocks,career_locks_and_safety_race,career_shop_and_dialog_screens
-Career | Career logic runs from a new game to the finale, every stage loads and finishes | career_playthrough,career_playthrough_with_losses,career_all_stages_drive
-Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
-Career | Reputation stars and unique parts | -
-Career | Rankings, magazines and statistics screens | -
-Race | Lap knock out elimination | -
-Career | Story movies | -
-Career | Prologue and story sequence | -
-Career | Tournaments over all stages | -
-Career | Rivals with their own cars | -
-Career | Rewards, reputation stars and unlock screens | -
-Career | Magazine and DVD covers | -
-Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
-Customise | Body kits, spoilers, hoods and roof scoops | -
-Customise | Rims and tyres | -
-Customise | Paint and body parts colours | car_two_paints
-Customise | Vinyls and decals | -
-Customise | Neon, window tint, lights and exhaust tips | -
+Career | Story movies before and after career races | movie_video_matches_reference,movie_audio_matches_reference,movie_file_names
+Career | Prologue and garage movies | -
+Career | Customisation shop (visual parts) | -
 Game | Save and load | -
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
 Audio | Tyres, wind, collisions and menu sounds | -
