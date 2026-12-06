@@ -229,14 +229,57 @@ for (size_t k = 0; k < ai.size(); ++k) {
 
 Hinweise: `Race` ist nicht kopierbar (die KI hält `race.route()`), also als lokale Variable oder per `std::unique_ptr` halten. `KinematicCar` hat keine Höhe; z der Startplätze bleibt erhalten. Der Spieler kann bis zum `Go`-Ereignis gesperrt werden (`race.state() != RaceState::Running`).
 
-## Karriere (Meilenstein 1, 05.12.2026, Karte 3367)
+## Karriere (Meilensteine 1 und 2, Karte 3367)
 
-GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, am Dekompilat des Caliko06-Klons (Commit `78f6fc3`) gelesen, Prüfstein ist dessen Orakel `census/career_oracle.json` (eine Karriere, immer das kleinste offene Event gewonnen).
+GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, am Dekompilat des Caliko06-Klons (Commit `78f6fc3`) und am eigenen Speicherabbild gelesen. Prüfstein für die Freischaltfolge ist dessen Orakel `census/career_oracle.json` (eine Karriere, immer das kleinste offene Event gewonnen).
 
-- **Daten** (`engine/assets/track_data.*`, `load_career_events`): 116 Events aus `FrontEnd/FrontB.lzc` (Chunk 0x34a02, 0x14c Byte), Felder nach Caliko06 `race_setup.md` und `rivals.md` 1.1. Die ids sind nicht lückenlos (0..113 ohne 85, dazu 120..122); alles läuft über die id (`find_career_event`).
-- **Logik** (`engine/game/career.*`, ohne Grafik): Status je Event (0 gesperrt, 1 offen, 2 gewonnen, 3 gestartet, 5 verloren). Voraussetzungen nach Career::ArePrerequisitesDone 0x5a0fc0 (nie Event 0 und Safety Races, Junkman und Samantha zählen auch verloren, Regel alle oder eine). Öffnen ist faul (OpenAvailableEvents 0x5a1100): erst beim Aufbau der Karte, höchstens 12 Events (RefreshOpenEvents 0x5a2270). Nur der Sieg zahlt Preisgeld je Schwierigkeit (WinEvent 0x5a0dc0). Test `career_oracle_run`: gleiche Folge wie das Orakel, 113 Siege, 207250 Preisgeld insgesamt.
-- **Ablauf** (`engine/frontend/front_end_flow.*`, Originalpakete): GO UNDERGROUND (0x4b3240, Pfad 0x4b3513): ist Event 0 gewonnen, geht es weiter; sonst der Überspring-Pfad des Originals: neue Karriere, Event 0 gewonnen, Startauto CarTypeInfo-Index 2 (MIATA). Dann `MU_UG_UndergroundMenu.fng` (Bargeld, RACE MAP, SAVE), `MU_UG_MapScreen.fng` mit `MU_TrackMapScroller.fng` (offene Events, links/rechts, Titel `EVENT_%d_TITLE`, Rennart, Runden, Prozent fertig), `MU_UG_EventBriefing.fng` (Titel, Beschreibung `EVENT_%d_DESCRIPTION`, drei Preisgelder; EASY/MEDIUM/HARD starten, DECLINE zurück). Test `frontend_career_flow`.
-- **Rennen** (`app/menu_mode.cpp`, `app/race_mode.cpp`): erste Etappe des Events (Strecke, Runden, Richtung), Rennart umgerechnet (Circuit, Drag, Sprint, Drift, Knockout), Gegnerzahl aus dem Event, Spielerauto ist das Karriereauto. Sieg = Erster, beim Driften Erster der Wertung. Aufgeben in der Pause oder mit der Rücktaste ist eine Niederlage (0x4abb50). Danach speichern und zurück in den Knotenpunkt.
-- **Spielstand** (`app/career_store.*`): `nfsu-career.txt` neben der Exe, eigenes Textformat mit Version und Prüfsumme (Status je Event, Bargeld, verdient, Auto, Schwierigkeit). Nie im Ordner des Originals (Application Data, "NFS Underground"), damit ein echtes Profil unberührt bleibt. `-career <datei>` nimmt eine andere Datei; im Hintergrundmodus ohne `-career` wird nichts gelesen oder geschrieben.
-- **Prüflauf** (`-testpilot -speed 8`, siehe `docs/xp-build.md`): das Spielerauto gleitet ohne Physik auf der geglätteten Route und gewinnt; so läuft GO UNDERGROUND → Karte → Briefing → Rennen → Sieg → Speichern unbeaufsichtigt in Sekunden durch. Beleg Event 1: Sieg in 2:03.82, Status von Event 1 auf 2, Bargeld 10500.
-- **Bewusste Abweichungen in Meilenstein 1:** kein Prolog und keine Filme (`.mad` hat noch keinen Decoder); Time-Trial als Sprint allein, Sieg nur unter dem Zeitlimit; Turniere fahren nur die erste Etappe; Gegnerautos zufällig wie im Quick Race (Preset-Hash auf Auto fehlt), nur ihre Anzahl stammt aus dem Event; Safety Races öffnen noch nie; Knotenpunkt-Knöpfe außer RACE MAP und SAVE ohne Ziel; Belohnungen, Rufsterne und Turnier-Sperren fehlen.
+### Schichten
+
+| Teil | Dateien | Inhalt |
+|---|---|---|
+| Daten | `assets/track_data` (Events 0x34a02, Preise 0x34a01), `assets/car_presets` (0x30220) | nur Lesen |
+| Karriere | `game/career` | Status je Event, Freischaltung, Geld, Leistungsteile, Sperren, Safety Races, Spielstand |
+| Laufendes Event | `game/career_run` | Etappen, Ergebniszeilen, Punkte, Gesamtwertung, Sieg, Knöpfe nach dem Rennen |
+| Rennbrücke | `game/career_race` | `RaceSetup` aus dem Event, Ergebniszeilen aus der Simulation |
+| Bildschirme | `frontend/career_screens`, `career_shop`, `post_race_screens` | Originalpakete füllen |
+| App | `app/menu_mode`, `app/post_race`, `app/career_store` | Moduswechsel, Tasten, Datei |
+
+### Daten und Regeln
+
+- **Events:** 116 Sätze zu 0x14c Byte (Caliko06 `race_setup.md`, `rivals.md` 1.1). Die ids sind nicht lückenlos (0..113 ohne 85, dazu 120..122); alles läuft über die id.
+- **Öffnen** (ArePrerequisitesDone 0x5a0fc0, OpenAvailableEvents 0x5a1100, RefreshOpenEvents 0x5a2270): beim Aufbau der Karte, aufsteigend nach id mit sofort geschriebenem Status, höchstens 12 Events. Junkman- und Samantha-Events zählen auch verloren als erledigt, werden aber im selben Durchgang zuerst wieder geöffnet (0x5a12b7..0x5a1332); der Nachfolger wartet dann wie vorher.
+- **Turniere** (kind 1): alle Etappen mit denselben Gegnern. Punkte je Platz 8, 6, 4, 2 (0x6ee3c4, Leser 0x5a29c0). Gesamtwertung stabil sortiert (0x5a2ab0), bei Gleichstand steht der Spieler vorn, weil er zuerst angemeldet ist. Sieg (DidPlayerWin 0x5a2f10): jede Etappe beendet und vorn in den Punkten. Gespeichert und verbucht wird erst beim Verlassen; mitten im Turnier aufzugeben verliert das Event.
+- **Andere Events:** in jeder Etappe Erster. Time-Trial: Zeit echt kleiner als `+0x1c[Schwierigkeit]`; die Einheit ist Sekunden (0x4b5fe9 rechnet mit 4000 Ticks je Sekunde um).
+- **Gegner:** der Preset-Hash der Gegnerzeile wählt eine Zeile aus 0x30220 (alle 313 Zeilen treffen, 20 Automodelle). Das Auto trägt Lack und Anbauteile des Presets, bekommt das Können `skill[Schwierigkeit]`, Gummiband S (`+0x12c`) und beim Driften den Punktefaktor `+0x13c`. Die Leistungsstufen übernimmt es vom Spieler.
+- **Geld:** neue Karriere = Preisgeld von Event 0 (10000) minus Startauto (MIATA, CarTypeInfo `+0xc7c` = 9500). Nur der Sieg zahlt.
+- **Leistungsteile:** neun Pfade, drei Stufen, jede Stufe einzeln. Kategorie je Pfad 0x5a0350, Preis aus 0x34a01, frei erst nach dem Event, das die Stufe als Belohnung nennt (0x5a1550). Turniere verlangen alle freien Stufen (0x5a1fa0, Meldung 0xc00999e5).
+- **Safety Races** (120..122): sind nur Turniere offen und die fehlenden Teile teurer als das Bargeld (0x5a2040), öffnet die Karte eines davon (0x5a1850), mit Preisgeld nach Fortschritt (0x5a1b10: 225/300/375, 525/700/825, 2250/3000/3750). Solange es offen ist, sind die anderen Events gesperrt (Meldung 0x9837c6f6; der Schreiber des Merkers hinter 0x4c5f80 ist nicht gelesen, vermutet).
+- **Autos und Strecken:** im Schnellrennen gesperrt, bis das belohnende Event gewonnen ist (0x5a1630, 0x5a16f0). Das gilt erst, wenn eine Karriere begonnen wurde; ohne Spielstand ist alles frei.
+
+### Bildschirme
+
+- `MU_UG_UndergroundMenu.fng`: Bargeld, RACE MAP, CUSTOMIZE, SAVE. RANKINGS, MAGAZINES und STATISTICS sind abgeblendet. Nach dem Finale sind auch RACE MAP, SAVE und CUSTOMIZE gesperrt, mit der Meldung 0xb0e803e8.
+- `MU_UG_MapScreen.fng`: offene Events mit Rennart, Titel, Runden, Prozent fertig. Der Cursor steht auf einem offenen Safety Race.
+- `MU_UG_EventBriefing.fng`: Beschreibung (bei Time-Trial mit Zeitlimit), drei Preisgelder, Auftraggeber mit Porträt (`+0x130` ist der Texturhash `HEAD_*`).
+- CUSTOMIZE: eigene Darstellung auf `MU_PerformanceStats.fng` (hoch/runter Pfad, links/rechts Stufe, Enter kauft oder baut ein). Das Original führt über Garage, Marke und Rückfrage.
+- Nach dem Rennen: `PostRaceResults.fng`, im Turnier erst die Etappenwertung, dann die Gesamtwertung (0x49ab60, 0x49af90), danach `PostRaceMenu.fng` mit den Knöpfen aus 0x496240. Welcher Knopf anfangs gewählt ist, ist vermutet (Next Race, sonst Continue).
+
+### Spielstand
+
+`nfsu-career.txt` neben der Exe, eigenes Textformat mit Version und Prüfsumme (Status je Event, Bargeld, Auto, Schwierigkeit, gekaufte und eingebaute Teile). Stände aus Meilenstein 1 ohne Teile laden weiter. Nie im Ordner des Originals. `-career <datei>` nimmt eine andere Datei; im Hintergrundmodus ohne `-career` wird nichts gelesen oder geschrieben.
+
+### Prüfen
+
+- Tests: `career_oracle_run`, `career_playthrough` (neue Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen), `career_playthrough_with_losses`, `career_all_stages_drive` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
+- Im Programm: `-testpilot -speed 8 -keys ...`. Der Prüfpilot fährt das Rennen, die Seiten nach dem Rennen laufen nach 2 s Spielzeit allein weiter, die Tastenfolge läuft im nächsten Menü weiter. Beim Driften verliert der Prüfpilot (er sammelt keine Punkte).
+
+### Bewusste Abweichungen und offen
+
+- Kein Prolog und keine Filme; neue Karriere über den Überspring-Pfad des Originals.
+- Time-Trial fährt als Sprint allein. Lap Knock Out scheidet niemanden aus, gewonnen ist, wer als Erster ankommt.
+- Rufsterne der Turniere (`+0x18`) werden nicht geprüft: Ruf entsteht nur aus Optikteilen (0x5a05b0), die man noch nicht kaufen kann.
+- Keine Optikteile, keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha-, Magazin- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
+- Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.
+- Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
+- Kein Autotausch, nur ein Karriereauto. Rankings, Magazine, Statistik und Profilwahl fehlen.
+- Die KI ist auf mehreren Sprintstrecken langsam oder bleibt hängen (Messung mit `-autodrive`: 1104, 1106, 1107, 1109 nicht im Ziel). Das macht diese Rennen leichter, blockiert aber nichts.

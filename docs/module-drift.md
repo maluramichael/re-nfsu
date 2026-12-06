@@ -11,7 +11,8 @@ Nachbau der Drift-Wertung von Speed.exe: `engine/game/drift_scoring.{h,cpp}`, ei
   0x4361b0, Rearm 0x436600, Merker +0x34 bei Verfall), Wertungssätze 0x43de90 mit Skill-Wurf 0x4b4590, Gegnerpunkte über die
   Zonen Typ 6 in 0x43eb00, Rennende 0x4337a0 (Gutschrift/Verfall), HUD-Felder aus 0x4a7660, Rangliste.
 - Eigene Annahmen: Wandstöße zählen als Kollisionsart 3 (Stoß aus `Vehicle::resolve_contact`), Auto gegen Auto als Art 0;
-  Gegnernamen sind die Autonamen; E (Event-Faktor) = 1.0; Uhr der Wertung ist die Simulationsuhr; der Rangliste fehlen die
+  Gegnernamen sind im Schnellrennen die Autonamen; E (Event-Faktor) = 1.0 im Schnellrennen, in der Karriere
+  `EventDesc+0x13c[Schwierigkeit]` mit dem Können der Gegnerzeilen (`game/career_race`); Uhr der Wertung ist die Simulationsuhr; der Rangliste fehlen die
   wechselnden Ansichten 0x4a34c0/0x4a3690/0x4a37d0; Text "GAIN X%d WITH" nach dem Vorgabetext des Pakets.
 - Belag je Rad kommt aus der Kollision (wheel+0x150), Belag 3 liegt auf allen Driftstrecken (Test `drift_bonus_surface`); die theoretische Höchstgeschwindigkeit ist das Ende der Integration der Leistungsklasse (vermutet).
 - Fehlt: Zusatzposten 1..10 (Bonusbelag, Wand, Pendeln,

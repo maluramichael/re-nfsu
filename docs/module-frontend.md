@@ -24,7 +24,12 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `track_table.h/.cpp` | Streckentabelle (Chunk 0x34201), Modusmasken |
 | `feng_player.h/.cpp` | Abspielen: Init-Skripte, Spuren, Skriptereignisse, Antworten, Knopfauswahl, Weltlage |
 | `feng_renderer.h/.cpp` | Zeichnen als 2D-Vierecke mit D3D9 (Bilder, CBV-Bilder, Text) |
-| `front_end_flow.h/.cpp` | Menüablauf ohne Grafik: Hauptmenü, Modusauswahl, Streckenwahl, `RaceRequest` |
+| `front_end_flow.h/.cpp` | Menüablauf ohne Grafik: Hauptmenü, Modusauswahl, Streckenwahl, `RaceRequest`; reicht die Karrierebildschirme weiter |
+| `screen.h` | Liste der Bildschirme |
+| `career_screens.h/.cpp` | Karriere: Knotenpunkt, Karte, Briefing mit Auftraggeber und Sperrmeldungen (`docs/module-race.md`, Abschnitt Karriere) |
+| `career_shop.h/.cpp`, `tuning_rows.h` | CUSTOMIZE der Karriere: Leistungsteile auf `MU_PerformanceStats.fng` |
+| `post_race_screens.h/.cpp` | `PostRaceResults.fng` und `PostRaceMenu.fng` aus `INGAMEB.BUN` |
+| `feng_text.h` | Helfer für Texte im Code. Wichtig: `$$` ist das Dollarzeichen, ein einzelnes `$` beendet den Text |
 | `front_end.h/.cpp` | fertiges Modul: lädt Texturen/Schriften, Tasten mit Flankenerkennung, zeichnet |
 
 Tests: `tests/test_frontend.cpp` (Leser gegen FrontB.lzc, English.bin, GLOBALA/B, alle 184 Pakete aus FrontB.lzc, GLOBALB.BUN, InGameB.lzc lesen und 5 s abspielen), `tests/test_frontend_flow.cpp` (Skriptwerte, Navigation, ganzer Ablauf bis `RaceRequest`; mit `NFSU_FRONTEND_SHOT=<ordner>` zusätzlich Fenster und Bilder).
