@@ -38,10 +38,11 @@ Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. D
 | Developer | Time scale, Camera, Menu keys, Movie, Save file | `-speed`, `-cam`, `-keys`, `-movie`, `-career` |
 | Developer | Background mode, Screenshot to, at second | `-background`, `-shot`, `-shot-at` |
 | Developer | Quit after, Fixed time step, Turbo | `-quit`, `-fixed-dt`, `-turbo` |
+| Developer | Career event, Auto career | `-event-id`, `-autocareer` |
 
 "Skip intro movies" betrifft nur die Filme vor dem Hauptmenü, die Story-Filme der Karriere laufen immer (`docs/module-movies.md`). Die Auswahlfelder für Strecke und Auto füllt der Launcher aus dem Spielordner (`engine/validation/inventory`), man kann auch frei tippen. "(Default)" und leere Felder erzeugen keinen Schalter. Unten auf dem Reiter steht die Kommandozeile, die "Play" bauen würde. Sind Entwicklerschalter gesetzt, nennt der Reiter "Game" sie, damit ein gespeicherter Schalter nicht unbemerkt mitläuft.
 
-Mit `-background`, `-shot`, `-quit` oder `-turbo` liest die Engine `nfsu.ini` nicht (feste Anzeige für Testbilder). Dafür gibt es den Haken "Also pass display and intro settings as switches": dann hängen `-window`, `-res`, `-integer`, `-borders` und `-skipintro` bzw. `-intro` mit an.
+Mit `-background`, `-shot`, `-quit` oder `-turbo` liest die Engine `nfsu.ini` nicht (feste Anzeige für Testbilder). Dafür gibt es den Haken "Pass display and intro too": dann hängen `-window`, `-res`, `-integer`, `-borders` und `-skipintro` bzw. `-intro` mit an.
 
 Werte werden vor dem Speichern und Starten geprüft. Zahlen dürfen ein Komma haben, die Engine bekommt einen Punkt.
 

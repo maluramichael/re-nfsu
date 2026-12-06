@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <numeric>
 
+#include "career_direct.h"
 #include "career_store.h"
 #include "core/log.h"
 #include "frontend/post_race_screens.h"
@@ -15,6 +16,7 @@ namespace nfsu::app {
 namespace {
 
 constexpr float kPilotPage = 2.0f;  // Sekunden Spielzeit je Seite im Prüflauf
+constexpr float kAutoPage = 0.1f;   // -autocareer
 
 std::string format_time(double s) {
     char buf[32];
@@ -104,6 +106,8 @@ ModeRequest leave_career_race(Context& ctx) {
     ctx.career->run.reset();
     log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", career.cash());
     ctx.career->save();
+    // -event-id, -autocareer: kein Menü, keine Filme.
+    if (career_direct(ctx.options)) return continue_career_direct(ctx, event, won);
     back.career_return = true;
     // Zurück in den Knotenpunkt über den Sieg- oder Niederlagenfilm (MU_UG_NewCareerExtroFMV).
     return with_movies(ctx.options.data_dir, {won ? event.movie_won : event.movie_lost}, back);
@@ -113,7 +117,19 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     : ctx_(ctx), hud_(hud), sim_(sim), request_(request) {
     if (request.career && ctx.career) run_ = ctx.career->run.get();
     if (run_) {
-        run_->record_stage(career_stage_rows(sim, *run_));
+        std::vector<StageRow> rows = career_stage_rows(sim, *run_);
+        // Prüfschalter: Drift und Time-Trial kann der Prüfpilot nicht (sicher) gewinnen.
+        const uint32_t mode = run_->event().mode;
+        if (ctx.options.autocareer > 0 && ctx.options.test_pilot && (mode == 3 || mode == 4) &&
+            !career_stage_won(*run_, rows)) {
+            for (const StageRow& r : rows)
+                if (r.id == 0)
+                    log_line("Autocareer: Etappe %d von Event %u als Sieg gewertet (gefahren: Platz %d, %.1f s%s)",
+                             run_->stage_index() + 1, run_->event().id, r.place, r.time, r.finished ? "" : ", nicht im Ziel");
+            rows = career_forced_win(*run_, std::move(rows));
+            ctx.career->direct.event_forced = true;
+        }
+        run_->record_stage(std::move(rows));
         for (const StageRow& r : run_->rows(run_->stage_index())) {
             const CareerEntrant* e = run_->entrant(r.id);
             log_line("Karriere: Platz %d %s (%s)%s, Punkte %d, gesamt %d", r.place, e ? e->name.c_str() : "?",
@@ -167,7 +183,8 @@ std::optional<ModeRequest> PostRace::choose(PostRaceAction action) {
 
 std::optional<ModeRequest> PostRace::update(const PostRaceKeys& keys, float dt) {
     shown_for_ += dt;
-    const bool pilot = ctx_.options.test_pilot && shown_for_ > kPilotPage;
+    const bool pilot = ctx_.options.autocareer > 0 ? shown_for_ > kAutoPage
+                                                  : ctx_.options.test_pilot && shown_for_ > kPilotPage;
     if (page_ != Page::Menu) {
         if (!keys.accept && !keys.back && !pilot) return std::nullopt;
         if (!run_) return ModeRequest{"menu", "", false, false};

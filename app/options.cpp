@@ -16,7 +16,8 @@ const char* usage() {
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-skipintro | -intro] [-movie <name>]\n"
-           "          [-career <savegame.txt>] [-testpilot] [-speed <factor>] [-turbo]";
+           "          [-career <savegame.txt>] [-testpilot] [-speed <factor>] [-turbo]\n"
+           "          [-event-id <career event> | -autocareer <count>]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -103,6 +104,8 @@ Options parse_options(int argc, char** argv) {
         else if (a == "-intro") o.skip_intro = 0;  // Filme wie im Original (Orakel- und Vergleichsläufe)
         else if (a == "-movie") o.movie = value();
         else if (a == "-career") o.career_file = value();
+        else if (a == "-event-id") o.event_id = std::atoi(value().c_str());
+        else if (a == "-autocareer") o.autocareer = std::atoi(value().c_str());
         else if (a == "-keys") {
             const std::string list = value();
             size_t start = 0;
@@ -123,6 +126,13 @@ Options parse_options(int argc, char** argv) {
         throw std::runtime_error("Unknown window mode " + o.window + "\n" + usage());
     if (!o.borders.empty() && o.borders != "blur" && o.borders != "black")
         throw std::runtime_error("-borders takes blur or black\n" + std::string(usage()));
+    if (o.event_id < -1 || o.event_id > 255) throw std::runtime_error("-event-id takes 0..255\n" + std::string(usage()));
+    if (o.autocareer < 0) throw std::runtime_error("-autocareer takes a count of at least 1\n" + std::string(usage()));
+    if (o.event_id >= 0 && o.autocareer > 0)
+        throw std::runtime_error("-event-id and -autocareer exclude each other\n" + std::string(usage()));
+    // Ohne -career ginge das Ergebnis in den echten Spielstand neben der exe.
+    if ((o.event_id >= 0 || o.autocareer > 0) && o.career_file.empty())
+        throw std::runtime_error("-event-id and -autocareer need -career <savegame.txt>\n" + std::string(usage()));
     // Unbeaufsichtigte Läufe immer im Hintergrund; die Variable erben auch Kindprozesse.
     if (o.background || o.turbo || !o.shot_path.empty() || o.quit_after > 0) set_background_mode();
     if (o.turbo && o.fixed_dt <= 0) o.fixed_dt = 1.0 / 60;  // Schritt wie ein flüssiges Spiel, nur ohne Warten

@@ -273,6 +273,15 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 - Tests: `career_oracle_run`, `career_playthrough` (Karrierelogik von einer neuen Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen; die Rennergebnisse sind vorgegeben), `career_playthrough_with_losses`, `career_all_stages_drive` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
 - Im Programm: `-testpilot -speed 8 -keys ...`. Der Prüfpilot fährt das Rennen, die Seiten nach dem Rennen laufen nach 2 s Spielzeit allein weiter, die Tastenfolge läuft im nächsten Menü weiter. Beim Driften verliert der Prüfpilot (er sammelt keine Punkte).
 
+### Speed-Modus zum Iterieren (`app/career_direct`)
+
+- `-event-id <n>`: Karriererennen n ohne Menü mit Spielstand aus `-career` und `-difficulty` (auch wenn es noch nicht offen ist). Alle Etappen, Ergebnis verbuchen und speichern, dann Programmende. Ohne `-testpilot` fährt man selbst, mit Pausemenü und den Knöpfen nach dem Rennen.
+- `-autocareer <anzahl>`: bis zu so viele Events nacheinander in der Reihenfolge von `Career::next_event` (offenes Safety Race zuerst, sonst das kleinste offene; Teile für Turniere werden gekauft). Je Event eine Logzeile, am Ende eine Zusammenfassung. Der Lauf endet auch, wenn nichts mehr fahrbar ist oder dasselbe Event zweimal verloren ging.
+- Mit `-testpilot` gelten Drift- und Zeitfahr-Etappen, die der Prüfpilot nicht gewinnt, als Sieg. Im Log steht dann "als Sieg gewertet" mit dem gefahrenen Ergebnis. Das ist nur eine Prüfhilfe, ohne `-testpilot` oder ohne `-autocareer` passiert es nie.
+- Beide Schalter verlangen `-career`, damit nie der echte Spielstand beschrieben wird.
+- Beispiel: `nfsu.exe -autocareer 20 -testpilot -turbo -speed 8 -career .local/auto.txt`. Story-Filme laufen in beiden Fällen nicht.
+- Gemessen am 06.12.2026 (Schwierigkeit 1, Beispielzeile oben mit 300): 112 Events bis zum Finale in 8,5 Minuten, kein Hänger, keine Niederlage. 19 Drift-Events (21 Etappen) nur als Sieg gewertet, der Prüfpilot driftet nicht und wird Letzter. Zeitfahrten, Drag und Knock Out gewinnt er selbst. Das belegt, dass die Karriere nicht bricht, nicht dass die Rennen für Menschen passend schwer sind.
+
 ### Bewusste Abweichungen und offen
 
 - Kein Prolog; neue Karriere über den Überspring-Pfad des Originals. Die Story-Filme vor dem ersten Rennen eines Events und nach Sieg oder Niederlage laufen (`app/movie_mode`, `module-movies.md`).

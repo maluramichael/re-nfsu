@@ -83,7 +83,8 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
             cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
-    if (types.size() > 2) flow.career_start_car_ = types[2].name, flow.career_start_price_ = types[2].price;
+    if (int(types.size()) > kCareerStartCar)
+        flow.career_start_car_ = types[kCareerStartCar].name, flow.career_start_price_ = types[kCareerStartCar].price;
     else if (!flow.cars_.empty()) flow.career_start_car_ = flow.cars_.front().name;
     return flow;
 }

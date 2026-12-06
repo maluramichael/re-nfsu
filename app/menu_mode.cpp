@@ -5,11 +5,11 @@
 #include <string>
 #include <utility>
 
+#include "career_direct.h"
 #include "career_store.h"
 #include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
-#include "game/career_race.h"
 #include "gfx/device.h"
 #include "movie_mode.h"
 #include "platform/window.h"
@@ -137,11 +137,8 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
         log_line("Menü: Karriere-Event %u ohne Etappe", start.event_id);
         return;
     }
-    c.set_difficulty(start.difficulty);
-    c.start_event(e->id);
-    ctx_.career->run = std::make_unique<CareerRun>(*e, start.difficulty, career_entrants(*e, c.car(), ctx_.career->presets));
     // Story-Film vor dem Rennen (nur vor der ersten Etappe).
-    request(with_movies(ctx_.options.data_dir, {e->movie_before}, career_race_request(*ctx_.career)));
+    request(with_movies(ctx_.options.data_dir, {e->movie_before}, begin_career_event(*ctx_.career, e->id, start.difficulty)));
 }
 
 // Kamera: Hauptmenü fest auf Preset 0, Autowahl auf dem Standard-Orbit; Wechsel mit weichem Übergang

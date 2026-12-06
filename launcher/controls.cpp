@@ -24,6 +24,7 @@ const Binding kBindings[] = {
     {"keys", IDC_SW_KEYS},           {"career", IDC_SW_CAREER},         {"background", IDC_SW_BACKGROUND},
     {"shot", IDC_SW_SHOT},           {"shot-at", IDC_SW_SHOT_AT},       {"quit", IDC_SW_QUIT},
     {"fixed-dt", IDC_SW_FIXED_DT},   {"turbo", IDC_SW_TURBO},           {"movie", IDC_SW_MOVIE},
+    {"event-id", IDC_SW_EVENT_ID},   {"autocareer", IDC_SW_AUTOCAREER},
 };
 
 // Beschriftung der Werte in den Auswahllisten (sonst der Wert selbst).

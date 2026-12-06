@@ -111,6 +111,8 @@ const std::vector<SwitchInfo>& engine_switches() {
         {"cam", SwitchKind::Camera, "", 0, 0},
         {"keys", SwitchKind::Keys, "", 0, 0},
         {"career", SwitchKind::Text, "", 0, 0},
+        {"event-id", SwitchKind::Whole, "", 0, 255},
+        {"autocareer", SwitchKind::Whole, "", 1, 9999},
         {"background", SwitchKind::Flag, "", 0, 0},
         {"shot", SwitchKind::Text, "", 0, 0},
         {"shot-at", SwitchKind::Number, "", 0, 86400},

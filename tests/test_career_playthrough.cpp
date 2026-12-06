@@ -51,34 +51,16 @@ std::vector<StageRow> rows_with_player_at(const CareerRun& run, int place) {
     return rows;
 }
 
-// Kauft alle freien, fehlenden Teile; false, wenn das Geld nicht für alle reicht (dann wird gekauft, was geht).
-bool buy_all(Career& c) {
-    bool all = true;
-    for (int path = 0; path < kUpgradePaths; ++path)
-        for (int level = 1; level <= kUpgradeLevels; ++level)
-            if (c.upgrade_unlocked(path, level) && !c.upgrade_bought(path, level))
-                all = c.buy_upgrade(path, level) == Purchase::Bought && all;
-    return all;
-}
-
 struct Playthrough {
     int races = 0, stages = 0, safety = 0, lowest_cash = 1 << 30, bad_setups = 0;
     std::string stopped;  // leer = bis zum Finale
 };
 
-// Spielt die Karriere: immer das kleinste fahrbare Event, ein Safety Race, wenn eines offen ist.
+// Spielt die Karriere in der Reihenfolge von Career::next_event (dieselbe wie -autocareer).
 Playthrough play(const CareerData& data, Career& c, int difficulty, const std::set<std::string>& cars) {
     Playthrough p;
     while (!c.finished() && p.races < 400) {
-        c.refresh_open_events();
-        uint32_t chosen = 0;
-        for (uint32_t id : c.open_events())
-            if (c.event(id)->kind == 8) chosen = id;
-        for (size_t i = 0; !chosen && i < c.open_events().size(); ++i) {
-            const uint32_t id = c.open_events()[i];
-            if (c.entry_lock(id) == EntryLock::Upgrades) buy_all(c);
-            if (c.entry_lock(id) == EntryLock::None) chosen = id;
-        }
+        const uint32_t chosen = c.next_event();
         if (!chosen) {
             p.stopped = "kein fahrbares Event, offen " + std::to_string(c.open_events().size()) + ", Bargeld " +
                         std::to_string(int(c.cash()));
@@ -147,15 +129,7 @@ NFSU_TEST_DATA(career_playthrough_with_losses) {
     std::set<uint32_t> tried;
     int losses = 0;
     while (!c.finished() && int(tried.size()) < 200) {
-        c.refresh_open_events();
-        uint32_t chosen = 0;
-        for (uint32_t id : c.open_events()) {
-            if (c.entry_lock(id) == EntryLock::Upgrades) buy_all(c);
-            if (c.entry_lock(id) == EntryLock::None) {
-                chosen = id;
-                break;
-            }
-        }
+        const uint32_t chosen = c.next_event();
         if (!chosen) break;
         const CareerEvent& e = *c.event(chosen);
         c.start_event(chosen);
@@ -224,4 +198,33 @@ NFSU_TEST_DATA(career_all_stages_drive) {
     }
     check(broken.empty(), std::to_string(driven) + " von " + std::to_string(combos.size()) +
                               " Etappenarten laden und kommen ins Ziel" + broken);
+}
+
+// Reihenfolge und Käufe von -autocareer, und die Wertung als Sieg für den Prüfschalter.
+NFSU_TEST_DATA(career_next_event_and_forced_win) {
+    const CareerData data = load_data(game_dir);
+    Career c(data.events, data.prices);
+    c.new_game(data.start_car, 1, data.start_price);
+    check(c.next_event() == 1, "neue Karriere: zuerst Event 1");
+    for (uint32_t id = 1; id <= 8; ++id) c.start_event(id), c.win_event(id, 1);
+    const float cash = c.cash();
+    check(c.next_event() == 9 && c.cash() == cash - 1500 && c.all_unlocked_upgrades_bought(),
+          "vor dem Turnier 9 kauft next_event die drei Teile");
+    for (uint32_t id = 1; id <= 113; ++id)
+        if (c.event(id)) c.start_event(id), c.win_event(id, 1);
+    check(c.next_event() == 0, "nach dem Finale ist nichts mehr offen");
+
+    for (uint32_t id : {3u, 7u}) {  // Drift und Time-Trial
+        const CareerEvent& e = *find_career_event(data.events, id);
+        CareerRun run(e, 1, career_entrants(e, data.start_car, data.presets));
+        std::vector<StageRow> rows = rows_with_player_at(run, run.entrants().size() > 1 ? 2 : 1);
+        for (StageRow& r : rows)
+            if (r.id == 0 && e.mode == 4) r.time = 500;
+        check(!career_stage_won(run, rows), "Event " + std::to_string(id) + ": so nicht gewonnen");
+        rows = career_forced_win(run, rows);
+        check(career_stage_won(run, rows) && rows.size() == run.entrants().size() && rows.back().place == int(rows.size()),
+              "als Sieg gewertet, Plätze lückenlos");
+        run.record_stage(rows);
+        check(run.player_won(), "Event " + std::to_string(id) + " zählt als gewonnen");
+    }
 }

@@ -35,7 +35,7 @@ struct Context {
 };
 
 struct ModeRequest {
-    std::string mode;  // menu, race, track, car, movie
+    std::string mode;  // menu, race, track, car, movie; quit = Programmende (career_direct.h)
     std::string track;
     bool reverse = false;
     bool from_menu = false;  // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück

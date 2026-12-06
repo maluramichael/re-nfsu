@@ -42,6 +42,8 @@ struct Options {
     int skip_intro = -1;          // -skipintro (1) / -intro (0): Intro-Filme; -1 = aus nfsu.ini, sonst Vorgabe an
     std::string movie;            // -movie <name>: einen Film aus Movies/ spielen, dann Menü (app/movie_mode.h)
     std::string career_file;      // -career <datei>: Spielstand der Karriere (app/career_store.h)
+    int event_id = -1;            // -event-id <n>: Karriererennen n ohne Menü, dann Ende (app/career_direct.h)
+    int autocareer = 0;           // -autocareer <n>: bis zu n Events nacheinander ohne Menü
 };
 
 Options parse_options(int argc, char** argv);

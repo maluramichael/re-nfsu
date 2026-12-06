@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "assets/car_presets.h"
+#include "career_direct.h"
 #include "game/career.h"
 #include "game/career_run.h"
 
@@ -20,6 +21,7 @@ struct CareerStore {
     std::vector<CarPreset> presets;  // Autos der Gegner (FrontB 0x30220)
     std::string path;  // leer: nicht speichern
     std::unique_ptr<CareerRun> run;  // laufendes Event, überlebt die Moduswechsel zwischen den Etappen
+    DirectRun direct;                // -event-id, -autocareer
 
     // Events aus FrontEnd/FrontB.lzc, Spielstand aus der Datei (falls vorhanden und gültig). nullptr ohne Daten.
     static std::unique_ptr<CareerStore> open(const Options& opt);

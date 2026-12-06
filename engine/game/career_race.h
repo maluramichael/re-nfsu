@@ -33,4 +33,10 @@ std::vector<StageRow> career_drift_rows(const std::vector<DriftScore>& board, co
 // Je nach Rennart eine der beiden.
 std::vector<StageRow> career_stage_rows(const RaceSimulation& sim, const CareerRun& run);
 
+// Hat der Spieler diese Etappe gewonnen (Time-Trial: im Ziel unter dem Limit, sonst Erster)?
+bool career_stage_won(const CareerRun& run, const std::vector<StageRow>& rows);
+// Nur Prüfschalter (-autocareer mit -testpilot): dieselben Zeilen mit dem Spieler als Erstem im Ziel, beim
+// Time-Trial knapp unter dem Limit.
+std::vector<StageRow> career_forced_win(const CareerRun& run, std::vector<StageRow> rows);
+
 }  // namespace nfsu

@@ -19,6 +19,7 @@
 #include "core/frame_clock.h"
 #include "core/background.h"
 #include "core/log.h"
+#include "career_direct.h"
 #include "career_store.h"
 #include "display.h"
 #include "game_audio.h"
@@ -73,6 +74,11 @@ private:
 
 std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     const Options& opt = ctx.options;
+    // -event-id, -autocareer: ohne Menü und Filme ins Karriererennen. nullptr: nichts zu fahren.
+    if (career_direct(opt)) {
+        const ModeRequest r = start_career_direct(ctx);
+        return r.mode == "quit" ? nullptr : make_mode(ctx, r);
+    }
     // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
     const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
     if (!opt.movie.empty() || intro) {
@@ -101,7 +107,7 @@ std::unique_ptr<Mode> switch_mode(Context& ctx, std::unique_ptr<Mode> current, c
         return make_mode(ctx, r);
     } catch (const std::exception& e) {
         log_line("Wechsel %s -> %s gescheitert: %s", from.c_str(), r.mode.c_str(), e.what());
-        if (r.mode == "menu") throw;
+        if (r.mode == "menu" || career_direct(ctx.options)) throw;
         return make_mode(ctx, {"menu", "", false, false});
     }
 }
@@ -130,7 +136,7 @@ int run() {
     double simulated = 0;
     auto time_now = [&]() { return opt.fixed_dt > 0 ? simulated : wall_clock.seconds(); };
     FrameClock frame_clock(time_now(), opt.time_scale);  // die eine Zeitquelle (core/frame_clock.h)
-    while (window.pump_messages()) {
+    while (mode && window.pump_messages()) {
         if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
         const double now = time_now();
         // -speed: Zeitraffer für Prüfläufe (mit -testpilot ist ein Rennen dann in Sekunden gefahren).
@@ -148,6 +154,7 @@ int run() {
         mode->update(dt);
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse());
         if (auto r = mode->take_request()) {
+            if (r->mode == "quit") break;
             mode = switch_mode(ctx, std::move(mode), *r);
             frame_clock.jump(time_now());  // die eine Stelle für Sprünge
             continue;

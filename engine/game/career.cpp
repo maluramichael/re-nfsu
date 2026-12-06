@@ -184,6 +184,26 @@ EntryLock Career::entry_lock(uint32_t id) const {
     return EntryLock::None;
 }
 
+int Career::buy_unlocked_upgrades() {
+    int bought = 0;
+    for (int path = 0; path < kUpgradePaths; ++path)
+        for (int level = 1; level <= kUpgradeLevels; ++level)
+            if (upgrade_unlocked(path, level) && !upgrade_bought(path, level))
+                bought += buy_upgrade(path, level) == Purchase::Bought;
+    return bought;
+}
+
+uint32_t Career::next_event() {
+    refresh_open_events();
+    for (uint32_t id : open_)
+        if (const CareerEvent* e = event(id); e && e->kind == 8) return id;
+    for (uint32_t id : open_) {
+        if (entry_lock(id) == EntryLock::Upgrades) buy_unlocked_upgrades();
+        if (entry_lock(id) == EntryLock::None) return id;
+    }
+    return 0;
+}
+
 void Career::start_event(uint32_t id) {
     if (id < 256) status_[id] = uint8_t(EventStatus::Started);
 }

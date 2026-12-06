@@ -24,6 +24,7 @@ namespace nfsu::app {
 namespace {
 
 constexpr float kFinishLinger = 4.0f;  // Sekunden nach dem Ziel bis zum Ergebnis
+constexpr double kAutoRaceLimit = 900;  // -autocareer: ein Rennen ohne Ziel wird nach dieser Rennzeit gewertet
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint, const std::string& rim,
@@ -284,7 +285,8 @@ void RaceSession::update(float dt) {
     const float throttle = sim_->racer(0).ai ? 0.7f : controls_.throttle;
     ctx_.audio.set_engine((player.rpm() - e.idle_rpm) / (std::max)(1.0f, e.max_rpm - e.idle_rpm), throttle);
 
-    if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished) {
+    const bool given_up = ctx_.options.autocareer > 0 && sim_->race().race_time() > kAutoRaceLimit;
+    if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished || given_up) {
         finished_for_ += dt;
         if (finished_for_ > kFinishLinger) post_ = std::make_unique<PostRace>(ctx_, *hud_, *sim_, request_);
     }

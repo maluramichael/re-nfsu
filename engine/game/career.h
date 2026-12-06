@@ -26,6 +26,8 @@ enum class EventStatus : uint8_t { Locked = 0, Open = 1, Won = 2, Started = 3, U
 // 5 ECU, 6 Getriebe, 7 Reifen, 8 Bremsen (9, 10 sind Optikteile und zählen hier nicht, 0x5a1fa0 überspringt sie).
 constexpr int kUpgradePaths = 9;
 constexpr int kUpgradeLevels = 3;
+// Startauto einer neuen Karriere: CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2)).
+constexpr int kCareerStartCar = 2;
 // Pfad -> Kategorie der Preisliste und der Belohnungen (0x5a0350), -1 für andere Pfade.
 int upgrade_category(int path);
 
@@ -68,6 +70,12 @@ public:
     // 0x5a2040: kein offenes Event außer Turnieren, und die fehlenden Teile sind teurer als das Bargeld.
     bool stuck() const;
     EntryLock entry_lock(uint32_t id) const;
+    // Kauft alle freien, fehlenden Leistungsteile, soweit das Geld reicht; liefert die Zahl der gekauften.
+    int buy_unlocked_upgrades();
+    // Nächstes Event für unbeaufsichtigtes Durchspielen (-autocareer, Tests): Karte neu aufbauen; ein offenes Safety
+    // Race zuerst (wie der Cursor der Karte), sonst das kleinste offene ohne Sperre. Fehlen einem Turnier nur Teile,
+    // werden sie gekauft. 0 = nichts mehr fahrbar.
+    uint32_t next_event();
 
     // Freischaltungen: frei, wenn kein Event die Sache als Belohnung nennt, sonst wenn das erste solche Event
     // gewonnen ist (nach dem Finale ist alles frei).

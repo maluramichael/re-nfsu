@@ -108,8 +108,19 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     v["fixed-dt"] = "0.02";
     v["turbo"] = "1";
     v["movie"] = "THX_logo";
+    v["event-id"] = "6";
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
-    check(v.size() == engine_switches().size(), "der Test setzt jeden Schalter");
+    // -event-id und -autocareer schließen sich aus: der zweite wird unten für sich geprüft.
+    check(v.size() + 1 == engine_switches().size(), "der Test setzt jeden Schalter");
+    check(parse_command_line(engine_arguments("D:\\x", {{"autocareer", "20"}, {"career", "a.txt"}})).autocareer == 20,
+          "-autocareer");
+    bool refused = false;
+    try {
+        parse_command_line(engine_arguments("D:\\x", {{"autocareer", "20"}}));
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    check(refused, "-autocareer ohne -career wird abgelehnt (echter Spielstand)");
 
     const std::string data = "C:\\Spiele\\NFS Underground\\";  // Backslash vor dem Anführungszeichen
     const nfsu::app::Options o = parse_command_line(engine_arguments(data, v));
@@ -120,6 +131,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(o.reverse && o.autodrive && o.test_pilot && o.mute && o.debug && o.walls && o.background, "alle Haken");
     check(o.time_scale == 2.5f, "-speed 2,5 kommt als 2.5 an");
     check(o.turbo && o.movie == "THX_logo", "-turbo und -movie");
+    check(o.event_id == 6 && o.autocareer == 0, "-event-id");
     check(o.cam.size() == 5 && o.cam[2] == 3.5f && o.cam[4] == -10.0f, "-cam");
     check(o.keys.size() == 3 && o.keys[1] == "accept", "-keys");
     check(o.career_file == v["career"] && o.shot_path == v["shot"], "Pfade mit Leerzeichen und Anführungszeichen");
