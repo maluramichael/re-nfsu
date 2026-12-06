@@ -22,6 +22,7 @@ add_compile_definitions(NFSU_VERSION="${NFSU_VERSION}")
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
 include(cmake/ReCheck.cmake)
 
+add_subdirectory(common)  # gemeinsamer Code der re-Projekte (tools/sync-common.ps1), hier nie ändern
 add_subdirectory(engine)
 add_subdirectory(winui)
 add_subdirectory(app)

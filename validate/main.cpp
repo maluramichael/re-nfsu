@@ -23,7 +23,7 @@
 #include "core/log.h"
 #include "offscreen.h"
 #include "stage.h"
-#include "../tests/mem_limit.h"
+#include "re/mem_limit.h"
 #include "validation/file_check.h"
 #include "validation/inventory.h"
 #include "validation/png.h"
@@ -427,7 +427,7 @@ int run(int argc, char** argv) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    limit_test_memory();  // harte Speichergrenze (Handbuch 18), NFSU_TEST_MEM_MB
+    re::limit_memory("NFSU_TEST_MEM_MB");  // harte Speichergrenze (Handbuch 18)
     // Keine Fehlerdialoge: ein Absturz in einem Modul darf parallele Läufe nicht an einem Fenster festhalten.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     try {

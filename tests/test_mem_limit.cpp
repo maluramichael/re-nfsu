@@ -1,4 +1,4 @@
-// Prüft die harte Speichergrenze des Testprogramms (tests/mem_limit.h, re-playbook HANDBUCH.md Abschnitt 18):
+// Prüft die harte Speichergrenze des Testprogramms (re/mem_limit.h, re-playbook HANDBUCH.md Abschnitt 18):
 // Der Prozess steckt in einem Job Object mit JOB_OBJECT_LIMIT_PROCESS_MEMORY in der Höhe von NFSU_TEST_MEM_MB.
 #include <windows.h>
 

@@ -13,14 +13,12 @@
 #include <windows.h>
 
 #include <cstdlib>
-#include <cstring>
+
+#include "re/background.h"
 
 namespace nfsu {
 
-inline bool background_mode() {
-    const char* v = std::getenv("NFSU_BACKGROUND");
-    return v && *v && std::strcmp(v, "0") != 0;
-}
+inline bool background_mode() { return re::background_mode("NFSU_BACKGROUND"); }
 
 inline void set_background_mode() {
     SetEnvironmentVariableA("NFSU_BACKGROUND", "1");  // für Kindprozesse (CreateProcess erbt die Win32-Umgebung)
