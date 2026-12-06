@@ -4,10 +4,10 @@ Karte 3332. Vorgaben: re-playbook `HANDBUCH.md` Abschnitte 12, 14 und 18. Übern
 
 ## Was das Setup tut
 
-Ein Win32-Programm mit einem Dialog, gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Es enthält `nfsu.exe` (`RCDATA` 2000) und `re-nfsu-launcher.exe` (`RCDATA` 2001), keine Spieldateien.
+Ein Win32-Programm mit einem englischen Dialog (`HANDBUCH.md` Abschnitt 2), gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Es enthält `nfsu.exe` (`RCDATA` 2000) und `re-nfsu-launcher.exe` (`RCDATA` 2001), keine Spieldateien.
 
-1. Spielordner: vorbelegt aus dem eigenen Apps-Eintrag (letzte Installation), sonst aus dem Eintrag von EA (`HKLM\SOFTWARE\EA GAMES\Need For Speed Underground`, Wert `Install Dir`, als 32-Bit-Programm unter `WOW6432Node`), sonst "Durchsuchen...".
-2. Prüfung der Pflichtdateien (`engine/config/game_folder.cpp`, derselbe Code wie im Launcher und im Test). Fehlt eine oder ist sie leer, nennt das Fenster sie und "Installieren" bleibt aus.
+1. Spielordner: vorbelegt aus dem eigenen Apps-Eintrag (letzte Installation), sonst aus dem Eintrag von EA (`HKLM\SOFTWARE\EA GAMES\Need For Speed Underground`, Wert `Install Dir`, als 32-Bit-Programm unter `WOW6432Node`), sonst "Browse...".
+2. Prüfung der Pflichtdateien (`engine/config/game_folder.cpp`, derselbe Code wie im Launcher und im Test). Fehlt eine oder ist sie leer, nennt das Fenster sie und "Install" bleibt aus.
 3. Installieren nach `%LOCALAPPDATA%\Programs\re-nfsu`, ohne Adminrechte: `nfsu.exe`, `re-nfsu-launcher.exe`, eine Kopie des Setups, Verknüpfung "re-nfsu" auf den Launcher im Startmenü und auf Wunsch auf dem Desktop, Apps-Eintrag unter `HKCU\...\Uninstall\re-nfsu` (Wert `GameDir` merkt den Spielordner). Der Ordner des Spiels wird nur gelesen.
 4. Deinstallieren (Knopf im Setup oder Apps-Eintrag): Engine, Launcher, Setup-Kopie, Logs, Verknüpfungen und Apps-Eintrag weg. `nfsu.ini`, `launcher.ini` und der Spielstand `nfsu-career.txt` bleiben, dann bleibt auch der Ordner. Die Setup-Kopie löscht sich über ein kurz wartendes `cmd`.
 

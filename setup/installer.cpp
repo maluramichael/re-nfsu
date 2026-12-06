@@ -111,34 +111,34 @@ bool is_installed(const Layout& layout) { return exists(engine_path(layout)); }
 bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, std::wstring& error) {
     const std::wstring& dir = layout.install_dir;
     if (!make_directory(dir)) {
-        error = L"Der Ordner " + dir + L" ließ sich nicht anlegen.";
+        error = L"Could not create the folder " + dir + L".";
         return false;
     }
     const std::wstring engine = engine_path(layout), launcher = launcher_path(layout);
     if (!write_payload(IDR_ENGINE, engine) || !write_payload(IDR_LAUNCHER, launcher)) {
-        error = L"Konnte nicht nach " + dir + L" schreiben. Laufen das Spiel oder der Launcher noch?";
+        error = L"Could not write to " + dir + L". Is the game or the launcher still running?";
         return false;
     }
     // Kopie des Setups zum Deinstallieren. Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = setup_copy(layout);
     if (!running_from_copy(layout) && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
-        error = L"Konnte " + setup + L" nicht schreiben.";
+        error = L"Could not write " + setup + L".";
         return false;
     }
     if (!make_directory(layout.start_menu_dir) ||
         !make_link(layout.start_menu_dir + L"\\" + kLinkName, launcher, dir)) {
-        error = L"Die Verknüpfung im Startmenü ließ sich nicht anlegen.";
+        error = L"Could not create the Start menu shortcut.";
         return false;
     }
     if (desktop && (!make_directory(layout.desktop_dir) ||
                     !make_link(layout.desktop_dir + L"\\" + kLinkName, launcher, dir))) {
-        error = L"Die Verknüpfung auf dem Desktop ließ sich nicht anlegen.";
+        error = L"Could not create the desktop shortcut.";
         return false;
     }
     HKEY key;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, layout.apps_key.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) !=
         ERROR_SUCCESS) {
-        error = L"Der Apps-Eintrag ließ sich nicht schreiben.";
+        error = L"Could not write the Apps entry.";
         return false;
     }
     reg_set(key, L"DisplayName", L"re-nfsu");
@@ -160,7 +160,7 @@ bool uninstall(const Layout& layout, std::wstring& error) {
     for (const wchar_t* name : {kEngineName, kLauncherName}) {
         const std::wstring exe = dir + L"\\" + name;
         if (exists(exe) && !DeleteFileW(exe.c_str())) {
-            error = L"Konnte " + exe + L" nicht entfernen. Laufen das Spiel oder der Launcher noch?";
+            error = L"Could not remove " + exe + L". Is the game or the launcher still running?";
             return false;
         }
     }

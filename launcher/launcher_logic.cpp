@@ -74,15 +74,15 @@ bool valid(const SwitchInfo& info, const std::string& v) {
 std::string expected(const SwitchInfo& info) {
     char buf[160];
     switch (info.kind) {
-        case SwitchKind::Choice: return std::string("einer von ") + info.choices;
+        case SwitchKind::Choice: return std::string("one of ") + info.choices;
         case SwitchKind::Whole:
         case SwitchKind::Number:
-            std::snprintf(buf, sizeof(buf), "%s von %g bis %g", info.kind == SwitchKind::Whole ? "eine ganze Zahl" : "eine Zahl",
-                          info.min, info.max);
+            std::snprintf(buf, sizeof(buf), "%s from %g to %g",
+                          info.kind == SwitchKind::Whole ? "a whole number" : "a number", info.min, info.max);
             return buf;
-        case SwitchKind::Camera: return "x,y,z,kurs,neigung (fünf Zahlen mit Punkt als Dezimalzeichen)";
-        case SwitchKind::Keys: return "up, down, left, right, accept, back, customize, mit Komma getrennt";
-        default: return "eine Zeile Text";
+        case SwitchKind::Camera: return "x,y,z,yaw,pitch (five numbers with a decimal point)";
+        case SwitchKind::Keys: return "up, down, left, right, accept, back, customize, separated by commas";
+        default: return "a single line of text";
     }
 }
 
@@ -137,7 +137,7 @@ std::string check_switches(const SwitchValues& values) {
         if (it == values.end()) continue;
         const std::string v = normalized(info, it->second);
         if (!v.empty() && !valid(info, v))
-            return std::string("-") + info.name + ": \"" + v + "\" geht nicht, erwartet wird " + expected(info) + ".";
+            return std::string("-") + info.name + ": \"" + v + "\" is not valid, expected " + expected(info) + ".";
     }
     return "";
 }
@@ -214,7 +214,7 @@ LauncherConfig parse_launcher_config(const std::string& text) {
 }
 
 std::string format_launcher_config(const LauncherConfig& config) {
-    std::string out = "# re-nfsu launcher. Die Einstellungen des Spiels stehen in nfsu.ini.\n";
+    std::string out = "# re-nfsu launcher. The settings of the game itself are in nfsu.ini.\n";
     if (!config.game_dir.empty()) out += "game_dir = " + config.game_dir + "\n";
     if (config.display_as_switches) out += "display_as_switches = 1\n";
     for (const SwitchInfo& info : engine_switches()) {

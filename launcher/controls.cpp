@@ -33,13 +33,13 @@ struct Label {
     const wchar_t* text;
 };
 const Label kLabels[] = {
-    {"mode", "menu", L"Menü"},         {"mode", "race", L"Rennen"},        {"mode", "track", L"Stadt ansehen"},
-    {"mode", "car", L"Auto ansehen"},  {"event", "circuit", L"Rundkurs"},  {"event", "sprint", L"Sprint"},
-    {"event", "knockout", L"Knockout"}, {"event", "drag", L"Drag"},        {"event", "drift", L"Drift"},
-    {"difficulty", "0", L"leicht"},    {"difficulty", "1", L"mittel"},     {"difficulty", "2", L"schwer"},
+    {"mode", "menu", L"Menu"},          {"mode", "race", L"Race"},          {"mode", "track", L"City viewer"},
+    {"mode", "car", L"Car viewer"},     {"event", "circuit", L"Circuit"},   {"event", "sprint", L"Sprint"},
+    {"event", "knockout", L"Knockout"}, {"event", "drag", L"Drag"},         {"event", "drift", L"Drift"},
+    {"difficulty", "0", L"Easy"},       {"difficulty", "1", L"Medium"},     {"difficulty", "2", L"Hard"},
 };
 
-const wchar_t* const kDefaultEntry = L"(Standard)";
+const wchar_t* const kDefaultEntry = L"(Default)";
 
 int control_of(const char* name) {
     for (const Binding& b : kBindings)
@@ -90,10 +90,11 @@ bool setup_controls(HWND, HWND video_page, HWND dev_page) {
         for (const std::string& value : choices_of(info)) add_entry(dev_page, id, label_of(info.name, value).c_str());
         select(dev_page, id, 0);
     }
-    for (const wchar_t* text : {L"Fenster", L"Randloses Vollbild", L"Exklusives Vollbild"})
+    for (const wchar_t* text : {L"Window", L"Borderless fullscreen", L"Exclusive fullscreen"})
         add_entry(video_page, IDC_WINDOW, text);
-    for (const wchar_t* text : {L"randlos", L"exklusiv"}) add_entry(video_page, IDC_FULLSCREEN, text);
-    for (const wchar_t* text : {L"unscharf", L"schwarz"}) add_entry(video_page, IDC_BORDERS, text);
+    for (const wchar_t* text : {L"Borderless fullscreen", L"Exclusive fullscreen"})
+        add_entry(video_page, IDC_FULLSCREEN, text);
+    for (const wchar_t* text : {L"Blurred", L"Black"}) add_entry(video_page, IDC_BORDERS, text);
     return all;
 }
 

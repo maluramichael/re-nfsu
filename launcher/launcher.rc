@@ -1,5 +1,5 @@
-// Dialoge, Icon und Manifest von re-nfsu-launcher.exe (docs/launcher.md). Datei bleibt reines ASCII, Umlaute stehen
-// als \x-Folgen mit vier Stellen in L"..." (HANDBUCH.md Abschnitt 14).
+// Dialoge, Icon und Manifest von re-nfsu-launcher.exe (docs/launcher.md). Texte der Oberfläche sind englisch
+// (re-playbook HANDBUCH.md Abschnitt 2), die Zeilen unter den Kommentaren bleiben reines ASCII (Abschnitt 14).
 #include <windows.h>
 #include <commctrl.h>
 #include "resource.h"
@@ -13,10 +13,10 @@ CAPTION "re-nfsu Launcher"
 FONT 8, "MS Shell Dlg", 400, 0, 1
 BEGIN
     CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP, 6, 6, 360, 280
-    LTEXT           "", IDC_MESSAGE, 8, 296, 180, 10, SS_NOPREFIX
-    DEFPUSHBUTTON   "Spielen", IDOK, 192, 293, 62, 16
-    PUSHBUTTON      "Speichern", IDC_SAVE, 258, 293, 52, 16
-    PUSHBUTTON      "Beenden", IDCANCEL, 314, 293, 52, 16
+    LTEXT           "", IDC_MESSAGE, 8, 288, 180, 25, SS_NOPREFIX
+    DEFPUSHBUTTON   "Play", IDOK, 192, 293, 62, 16
+    PUSHBUTTON      "Save", IDC_SAVE, 258, 293, 52, 16
+    PUSHBUTTON      "Exit", IDCANCEL, 314, 293, 52, 16
 END
 
 IDD_PAGE_GAME DIALOGEX 0, 0, 354, 262
@@ -24,12 +24,12 @@ STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 EXSTYLE WS_EX_CONTROLPARENT
 FONT 8, "MS Shell Dlg", 400, 0, 1
 BEGIN
-    LTEXT           "Spielordner (die Installation mit Global, Tracks und Cars):", -1, 8, 10, 338, 10
+    LTEXT           "Game folder (the installation with Global, Tracks and Cars):", -1, 8, 10, 338, 10
     EDITTEXT        IDC_GAME, 8, 22, 280, 14, ES_AUTOHSCROLL
-    PUSHBUTTON      "Durchsuchen...", IDC_BROWSE, 292, 21, 54, 16
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 292, 21, 54, 16
     LTEXT           "", IDC_GAME_STATUS, 8, 40, 338, 20, SS_NOPREFIX
-    AUTOCHECKBOX    L"Intro-Filme \x00fcberspringen", IDC_SKIP_INTRO, 8, 70, 200, 12
-    LTEXT           "Die Engine kann die Filme des Originals noch nicht abspielen. Die Einstellung greift, sobald sie es kann.", -1, 20, 84, 326, 20
+    AUTOCHECKBOX    "Skip intro movies", IDC_SKIP_INTRO, 8, 70, 200, 12
+    LTEXT           "Only the movies before the main menu. Story movies still play in the career. Escape, Enter or a mouse click skips any movie.", -1, 20, 84, 326, 20
     LTEXT           "", IDC_EXTRA, 8, 116, 338, 70, SS_NOPREFIX
 END
 
@@ -38,19 +38,19 @@ STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 EXSTYLE WS_EX_CONTROLPARENT
 FONT 8, "MS Shell Dlg", 400, 0, 1
 BEGIN
-    LTEXT           "Fenstermodus", -1, 8, 12, 80, 10
+    LTEXT           "Window mode", -1, 8, 12, 80, 10
     COMBOBOX        IDC_WINDOW, 92, 10, 150, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Vollbild mit Alt+Enter", -1, 8, 30, 80, 10
+    LTEXT           "Alt+Enter switches to", -1, 8, 30, 80, 10
     COMBOBOX        IDC_FULLSCREEN, 92, 28, 150, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           L"Fenster: Breite x H\x00f6he", -1, 8, 48, 80, 10
+    LTEXT           "Window size (w x h)", -1, 8, 48, 80, 10
     EDITTEXT        IDC_WIDTH, 92, 46, 40, 14, ES_AUTOHSCROLL | ES_NUMBER
     LTEXT           "x", -1, 137, 48, 8, 10
     EDITTEXT        IDC_HEIGHT, 147, 46, 40, 14, ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "leer = automatisch", -1, 192, 48, 100, 10
-    AUTOCHECKBOX    L"Oberfl\x00e4che ganzzahlig skalieren (scharfe Pixel)", IDC_INTEGER, 8, 68, 220, 12
-    LTEXT           L"R\x00e4nder um das Men\x00fc", -1, 8, 88, 80, 10
+    LTEXT           "empty = automatic", -1, 192, 48, 100, 10
+    AUTOCHECKBOX    "Whole-number interface scaling (sharp pixels)", IDC_INTEGER, 8, 68, 220, 12
+    LTEXT           "Borders around menu", -1, 8, 88, 80, 10
     COMBOBOX        IDC_BORDERS, 92, 86, 150, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           L"Gespeichert in nfsu.ini neben nfsu.exe. Das Spiel schreibt Modus und Fenstergr\x00f6\x00dfe beim Beenden selbst zur\x00fcck.", -1, 8, 112, 338, 20
+    LTEXT           "Saved to nfsu.ini next to nfsu.exe. The game writes the window mode and size back when it closes.", -1, 8, 112, 338, 20
 END
 
 IDD_PAGE_DEV DIALOGEX 0, 0, 354, 262
@@ -58,58 +58,61 @@ STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 EXSTYLE WS_EX_CONTROLPARENT
 FONT 8, "MS Shell Dlg", 400, 0, 1
 BEGIN
-    GROUPBOX        "Direktstart", -1, 3, 1, 348, 84
-    LTEXT           "Modus", -1, 9, 14, 46, 10
+    GROUPBOX        "Direct start", -1, 3, 1, 348, 84
+    LTEXT           "Mode", -1, 9, 14, 46, 10
     COMBOBOX        IDC_SW_MODE, 57, 12, 60, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Strecke", -1, 123, 14, 46, 10
+    LTEXT           "Track", -1, 123, 14, 46, 10
     COMBOBOX        IDC_SW_TRACK, 171, 12, 58, 120, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Auto", -1, 235, 14, 46, 10
+    LTEXT           "Car", -1, 235, 14, 46, 10
     COMBOBOX        IDC_SW_CAR, 283, 12, 62, 140, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Rennart", -1, 9, 32, 46, 10
+    LTEXT           "Event", -1, 9, 32, 46, 10
     COMBOBOX        IDC_SW_EVENT, 57, 30, 60, 90, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Runden", -1, 123, 32, 46, 10
+    LTEXT           "Laps", -1, 123, 32, 46, 10
     EDITTEXT        IDC_SW_LAPS, 171, 30, 58, 14, ES_AUTOHSCROLL
-    LTEXT           "Gegner", -1, 235, 32, 46, 10
+    LTEXT           "Opponents", -1, 235, 32, 46, 10
     COMBOBOX        IDC_SW_OPPONENTS, 283, 30, 62, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Schwierigkeit", -1, 9, 50, 46, 10
+    LTEXT           "Difficulty", -1, 9, 50, 46, 10
     COMBOBOX        IDC_SW_DIFFICULTY, 57, 48, 60, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "Tuning", -1, 123, 50, 46, 10
     COMBOBOX        IDC_SW_TUNE, 171, 48, 58, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX    L"r\x00fcckw\x00e4rts", IDC_SW_REVERSE, 235, 49, 100, 12
-    LTEXT           "Lack", -1, 9, 68, 46, 10
+    AUTOCHECKBOX    "Reverse", IDC_SW_REVERSE, 235, 49, 100, 12
+    LTEXT           "Paint", -1, 9, 68, 46, 10
     EDITTEXT        IDC_SW_PAINT, 57, 66, 117, 14, ES_AUTOHSCROLL
-    LTEXT           "Felge", -1, 180, 68, 30, 10
+    LTEXT           "Rims", -1, 180, 68, 30, 10
     EDITTEXT        IDC_SW_RIM, 212, 66, 133, 14, ES_AUTOHSCROLL
 
-    GROUPBOX        "Fahren, Ton, Ansicht", -1, 3, 87, 348, 66
-    AUTOCHECKBOX    L"KI f\x00e4hrt", IDC_SW_AUTODRIVE, 9, 99, 52, 12
-    AUTOCHECKBOX    "Test-Pilot", IDC_SW_TESTPILOT, 69, 99, 54, 12
-    AUTOCHECKBOX    "Ton aus", IDC_SW_MUTE, 131, 99, 46, 12
+    GROUPBOX        "Driving, sound, view", -1, 3, 87, 348, 66
+    AUTOCHECKBOX    "AI drives", IDC_SW_AUTODRIVE, 9, 99, 52, 12
+    AUTOCHECKBOX    "Test pilot", IDC_SW_TESTPILOT, 69, 99, 54, 12
+    AUTOCHECKBOX    "Mute", IDC_SW_MUTE, 131, 99, 46, 12
     AUTOCHECKBOX    "Debug", IDC_SW_DEBUG, 187, 99, 40, 12
-    AUTOCHECKBOX    L"Kollisionsw\x00e4nde zeigen", IDC_SW_WALLS, 235, 99, 110, 12
-    LTEXT           "Zeitraffer", -1, 9, 118, 46, 10
+    AUTOCHECKBOX    "Show collision walls", IDC_SW_WALLS, 235, 99, 110, 12
+    LTEXT           "Time scale", -1, 9, 118, 46, 10
     EDITTEXT        IDC_SW_SPEED, 57, 116, 30, 14, ES_AUTOHSCROLL
-    LTEXT           "Kamera x,y,z,kurs,neigung", -1, 99, 118, 90, 10
+    LTEXT           "Camera x,y,z,yaw,pitch", -1, 99, 118, 90, 10
     EDITTEXT        IDC_SW_CAM, 191, 116, 154, 14, ES_AUTOHSCROLL
-    LTEXT           L"Men\x00fctasten", -1, 9, 136, 46, 10
-    EDITTEXT        IDC_SW_KEYS, 57, 134, 117, 14, ES_AUTOHSCROLL
-    LTEXT           "Spielstand", -1, 180, 136, 36, 10
-    EDITTEXT        IDC_SW_CAREER, 218, 134, 127, 14, ES_AUTOHSCROLL
+    LTEXT           "Menu keys", -1, 9, 136, 46, 10
+    EDITTEXT        IDC_SW_KEYS, 57, 134, 48, 14, ES_AUTOHSCROLL
+    LTEXT           "Movie", -1, 109, 136, 22, 10
+    EDITTEXT        IDC_SW_MOVIE, 132, 134, 52, 14, ES_AUTOHSCROLL
+    LTEXT           "Save file", -1, 189, 136, 31, 10
+    EDITTEXT        IDC_SW_CAREER, 222, 134, 123, 14, ES_AUTOHSCROLL
 
-    GROUPBOX        L"Pr\x00fcfl\x00e4ufe", -1, 3, 155, 348, 64
-    AUTOCHECKBOX    "Hintergrundmodus", IDC_SW_BACKGROUND, 9, 166, 90, 12
-    AUTOCHECKBOX    "Anzeige und Intro auch als Schalter mitgeben", IDC_AS_SWITCHES, 123, 166, 200, 12
-    LTEXT           "Bild speichern", -1, 9, 183, 46, 10
+    GROUPBOX        "Test runs", -1, 3, 155, 348, 64
+    AUTOCHECKBOX    "Background mode", IDC_SW_BACKGROUND, 9, 166, 90, 12
+    AUTOCHECKBOX    "Also pass display and intro settings as switches", IDC_AS_SWITCHES, 123, 166, 200, 12
+    LTEXT           "Screenshot to", -1, 9, 183, 46, 10
     EDITTEXT        IDC_SW_SHOT, 57, 181, 172, 14, ES_AUTOHSCROLL
-    LTEXT           "bei Sekunde", -1, 235, 183, 46, 10
+    LTEXT           "at second", -1, 235, 183, 46, 10
     EDITTEXT        IDC_SW_SHOT_AT, 283, 181, 62, 14, ES_AUTOHSCROLL
-    LTEXT           "Beenden nach", -1, 9, 201, 46, 10
+    LTEXT           "Quit after", -1, 9, 201, 46, 10
     EDITTEXT        IDC_SW_QUIT, 57, 199, 40, 14, ES_AUTOHSCROLL
     LTEXT           "s", -1, 100, 201, 8, 10
-    LTEXT           "Feste Schrittweite", -1, 123, 201, 60, 10
+    LTEXT           "Fixed time step", -1, 123, 201, 60, 10
     EDITTEXT        IDC_SW_FIXED_DT, 189, 199, 40, 14, ES_AUTOHSCROLL
     LTEXT           "s", -1, 232, 201, 8, 10
+    AUTOCHECKBOX    "Turbo (no drawing)", IDC_SW_TURBO, 247, 200, 98, 12
 
-    LTEXT           "Kommandozeile (bei Hintergrund, Bild oder Beenden liest die Engine nfsu.ini nicht):", -1, 4, 222, 346, 10
+    LTEXT           "Command line (with background, screenshot, quit or turbo the game ignores nfsu.ini):", -1, 4, 222, 346, 10
     EDITTEXT        IDC_CMDLINE, 3, 233, 348, 26, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
 END

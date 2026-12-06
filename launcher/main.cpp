@@ -2,7 +2,7 @@
 //   re-nfsu-launcher.exe [-data <spielordner>] [-config <ordner>] [-tab 0..2] [-save] [-play]
 //                        [-background] [-shot <bild.png>] [-quit]
 // Liest und schreibt nfsu.ini (engine/config/settings, dieselbe Datei wie das Spiel) und launcher.ini.
-// Testschalter: -tab wählt den Reiter, -save drückt "Speichern", -play drückt "Spielen", -config legt beide ini in
+// Testschalter: -tab wählt den Reiter, -save drückt "Save", -play drückt "Play", -config legt beide ini in
 // einen anderen Ordner. Im Hintergrundmodus (-background, -shot, -quit, NFSU_BACKGROUND) öffnet sich das Fenster
 // ohne Fokus ganz hinten, es gibt keine MessageBox, und ohne -config wird nichts gespeichert.
 // Aufbau nach re-sacredgold launcher/main.cpp (eigener Code desselben Autors).
@@ -22,6 +22,7 @@
 #include "core/log.h"
 #include "resource.h"
 #include "winui/dialog.h"
+#include "winui/game_status.h"
 #include "winui/text.h"
 
 namespace nfsu::launcher {
@@ -77,17 +78,10 @@ void show_error(const std::wstring& text) {
 std::wstring game_field() { return winui::trimmed(winui::item_text(game_page(), IDC_GAME)); }
 
 void check_game() {
-    const std::wstring dir = game_field();
     std::string ansi;
-    const bool ansi_ok = winui::to_ansi(dir, ansi);
-    const GameFolderCheck c = check_game_folder(ansi_ok ? ansi : std::string());
     std::wstring status;
-    if (dir.empty()) status = L"Bitte den Ordner wählen, in dem Need for Speed Underground installiert ist.";
-    else if (!ansi_ok) status = L"Der Ordnername enthält Zeichen, die die Engine nicht öffnen kann.";
-    else if (!c.ok) status = L"Hier fehlt das Spiel (" + winui::widen(c.missing) + L" fehlt oder ist leer).";
-    else status = L"Need for Speed Underground gefunden.";
+    g.game_ok = winui::describe_game_folder(game_field(), ansi, status);
     SetDlgItemTextW(game_page(), IDC_GAME_STATUS, status.c_str());
-    g.game_ok = c.ok;
     EnableWindow(GetDlgItem(g.dialog, IDOK), g.game_ok && file_exists(engine_path()));
     if (ansi != g.game_dir) {
         g.game_dir = ansi;
@@ -95,7 +89,7 @@ void check_game() {
     }
 }
 
-// Kommandozeile, wie "Spielen" sie jetzt bauen würde.
+// Kommandozeile, wie "Play" sie jetzt bauen würde.
 std::string current_arguments(const Settings& settings) {
     const bool as_switches = IsDlgButtonChecked(dev_page(), IDC_AS_SWITCHES) == BST_CHECKED;
     return engine_arguments(g.game_dir, read_switches(dev_page()), as_switches ? &settings : nullptr);
@@ -109,7 +103,7 @@ void refresh_preview() {
     const SwitchValues values = read_switches(dev_page());
     std::wstring extra;
     if (!values.empty()) {
-        extra = L"Achtung, vom Reiter Entwickler kommen beim Start dazu:";
+        extra = L"Note: these switches from the Developer tab are added at start:";
         for (const auto& kv : values) extra += L" -" + winui::widen(kv.first);
     }
     SetDlgItemTextW(game_page(), IDC_EXTRA, extra.c_str());
@@ -118,7 +112,7 @@ void refresh_preview() {
 // Liest alle Felder. false mit Meldung, wenn ein Wert nicht geht.
 bool read_form() {
     if (!read_settings(game_page(), video_page(), g.settings)) {
-        show_error(L"Breite und Höhe: beide leer lassen oder mindestens 320 x 240 angeben.");
+        show_error(L"Window size: leave both fields empty or enter at least 320 x 240.");
         return false;
     }
     g.config.switches = read_switches(dev_page());
@@ -140,10 +134,10 @@ bool save() {
     // Den Ordner nur merken, wenn er von der Vorgabe abweicht (sonst folgt der Launcher einem neuen Setup).
     g.config.game_dir = g.game_dir == find_game_folder() ? std::string() : g.game_dir;
     if (!save_settings(ini_path(), g.settings) || !save_launcher_config(config_path(), g.config)) {
-        show_error(L"Konnte nicht speichern in " + winui::widen(g.config_dir) + L".");
+        show_error(L"Could not save to " + winui::widen(g.config_dir) + L".");
         return false;
     }
-    show_message(L"Gespeichert.");
+    show_message(L"Saved.");
     return true;
 }
 
@@ -151,12 +145,12 @@ void play() {
     KillTimer(g.dialog, kGameCheckTimer);
     check_game();
     if (!g.game_ok) {
-        show_error(L"Der Spielordner ist nicht vollständig.");
+        show_error(L"The game folder is incomplete.");
         return;
     }
     const std::string exe = engine_path();
     if (!file_exists(exe)) {
-        show_error(L"nfsu.exe liegt nicht neben dem Launcher. Bitte re-nfsu neu installieren.");
+        show_error(L"nfsu.exe is not next to the launcher. Please reinstall re-nfsu.");
         return;
     }
     if (!save()) return;
@@ -168,7 +162,7 @@ void play() {
     std::string line = command;  // CreateProcessA darf den Puffer ändern
     // Im Hintergrundmodus erbt die Engine NFSU_BACKGROUND und legt ihr Fenster selbst nach hinten.
     if (!CreateProcessA(exe.c_str(), &line[0], nullptr, nullptr, FALSE, 0, nullptr, g.exe_dir.c_str(), &si, &pi)) {
-        show_error(L"nfsu.exe ließ sich nicht starten (Fehler " + std::to_wstring(GetLastError()) + L").");
+        show_error(L"Could not start nfsu.exe (error " + std::to_wstring(GetLastError()) + L").");
         return;
     }
     CloseHandle(pi.hThread);
@@ -192,7 +186,7 @@ INT_PTR CALLBACK page_proc(HWND page, UINT msg, WPARAM wp, LPARAM lp) {
 
 void create_pages(HWND dlg) {
     HWND tabs = GetDlgItem(dlg, IDC_TABS);
-    const wchar_t* const titles[3] = {L"Spiel", L"Grafik", L"Entwickler"};
+    const wchar_t* const titles[3] = {L"Game", L"Graphics", L"Developer"};
     for (int i = 0; i < 3; ++i) {
         TCITEMW item = {};
         item.mask = TCIF_TEXT;
@@ -266,7 +260,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                 case IDCANCEL: DestroyWindow(dlg); return TRUE;
                 case IDC_BROWSE: {
                     std::wstring path;
-                    if (winui::browse_folder(dlg, L"Ordner von Need for Speed Underground wählen", path))
+                    if (winui::browse_folder(dlg, L"Choose the Need for Speed Underground folder", path))
                         SetDlgItemTextW(game_page(), IDC_GAME, path.c_str());
                     return TRUE;
                 }

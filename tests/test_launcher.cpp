@@ -149,6 +149,8 @@ NFSU_TEST(launcher_rejects_bad_values) {
     check(bad("speed", "100") && bad("quit", "0") && bad("fixed-dt", "-1"), "Grenzen");
     check(bad("cam", "1,2,3") && bad("cam", "1,2,3,4,x") && bad("keys", "up,jump"), "Kamera und Tasten");
     check(check_switches({{"laps", ""}, {"speed", "  "}}).empty(), "leere Felder zählen nicht");
+    check(check_switches({{"laps", "0"}}) == "-laps: \"0\" is not valid, expected a whole number from 1 to 99.",
+          "Meldung der Oberfläche ist englisch und nennt den Schalter: " + check_switches({{"laps", "0"}}));
 
     DisplaySettings d;
     d.width = 5;

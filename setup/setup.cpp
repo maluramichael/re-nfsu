@@ -1,5 +1,5 @@
 // re-nfsu-setup.exe: installiert re-nfsu für Spieler ohne Build-Umgebung (docs/installer.md).
-//   re-nfsu-setup.exe                          Fenster: Spielordner wählen, Installieren, Deinstallieren
+//   re-nfsu-setup.exe                          Fenster: Spielordner wählen, "Install", "Uninstall"
 //   re-nfsu-setup.exe /S /game <ordner> [/desktop] [/force]   still installieren
 //   re-nfsu-setup.exe /S /uninstall            still deinstallieren
 // Exitcodes (re-playbook HANDBUCH.md Abschnitt 12): 0 ok, 1 Fehler, 3 keine Spieldaten im Ordner. 2 (unbekannte
@@ -19,6 +19,7 @@
 #include "installer.h"
 #include "resource.h"
 #include "winui/dialog.h"
+#include "winui/game_status.h"
 #include "winui/text.h"
 
 namespace nfsu::setup {
@@ -47,20 +48,10 @@ void note(const std::wstring& line) {
     fclose(f);
 }
 
-// Prüfung mit dem Code, den auch der Launcher nutzt. Leerer Text in problem: alles da.
-bool check_folder(const std::wstring& dir, std::wstring& problem) {
+// Prüfung und Text wie im Launcher (winui/game_status.h).
+bool check_folder(const std::wstring& dir, std::wstring& message) {
     std::string ansi;
-    if (dir.empty()) {
-        problem = L"Bitte den Ordner wählen, in dem Need for Speed Underground installiert ist.";
-        return false;
-    }
-    if (!winui::to_ansi(dir, ansi)) {
-        problem = L"Der Ordnername enthält Zeichen, die die Engine nicht öffnen kann.";
-        return false;
-    }
-    const GameFolderCheck c = check_game_folder(ansi);
-    if (!c.ok) problem = L"Hier fehlt das Spiel (" + winui::widen(c.missing) + L" fehlt oder ist leer).";
-    return c.ok;
+    return winui::describe_game_folder(dir, ansi, message);
 }
 
 // Meldungen nur ohne Hintergrundmodus, immer ins Protokoll.
@@ -71,33 +62,33 @@ int tell(HWND owner, const std::wstring& text, UINT flags, int unattended) {
 }
 
 bool do_install(const std::wstring& game, bool desktop, std::wstring& error) {
-    note(L"Installieren nach " + g_layout.install_dir + L", Spiel " + game);
+    note(L"Installing to " + g_layout.install_dir + L", game " + game);
     if (install(g_layout, game, desktop, error)) {
-        note(L"installiert");
+        note(L"Installed");
         return true;
     }
-    note(L"Fehler: " + error);
+    note(L"Error: " + error);
     return false;
 }
 
 bool do_uninstall(std::wstring& error) {
-    note(L"Deinstallieren aus " + g_layout.install_dir);
+    note(L"Uninstalling from " + g_layout.install_dir);
     if (uninstall(g_layout, error)) {
         g_uninstalled = true;
-        note(L"deinstalliert");
+        note(L"Uninstalled");
         return true;
     }
-    note(L"Fehler: " + error);
+    note(L"Error: " + error);
     return false;
 }
 
 std::wstring dialog_game(HWND dlg) { return winui::trimmed(winui::item_text(dlg, IDC_GAME)); }
 
 void refresh(HWND dlg) {
-    std::wstring problem;
-    const bool ok = check_folder(dialog_game(dlg), problem);
-    SetDlgItemTextW(dlg, IDC_STATUS,
-                    ok ? L"Need for Speed Underground gefunden. Bereit zum Installieren." : problem.c_str());
+    std::wstring status;
+    const bool ok = check_folder(dialog_game(dlg), status);
+    if (ok) status += L" Ready to install.";
+    SetDlgItemTextW(dlg, IDC_STATUS, status.c_str());
     EnableWindow(GetDlgItem(dlg, IDOK), ok);
     EnableWindow(GetDlgItem(dlg, IDC_UNINSTALL), is_installed(g_layout));
 }
@@ -113,7 +104,7 @@ void on_install(HWND dlg) {
     }
     refresh(dlg);
     const std::wstring done = L"re-nfsu " + winui::widen(NFSU_VERSION) +
-                              L" ist installiert. Start über das Startmenü (re-nfsu).\n\nLauncher jetzt öffnen?";
+                              L" is installed. Start it from the Start menu (re-nfsu).\n\nOpen the launcher now?";
     if (tell(dlg, done, MB_YESNO | MB_ICONINFORMATION, IDNO) == IDYES) {
         ShellExecuteW(dlg, nullptr, launcher_path(g_layout).c_str(), nullptr, g_layout.install_dir.c_str(),
                       SW_SHOWNORMAL);
@@ -122,15 +113,15 @@ void on_install(HWND dlg) {
 }
 
 void on_uninstall(HWND dlg) {
-    const std::wstring question = L"re-nfsu entfernen? Einstellungen und Spielstand in " + g_layout.install_dir +
-                                  L" bleiben erhalten.\n\nDas Originalspiel wird nicht angefasst.";
+    const std::wstring question = L"Remove re-nfsu? Your settings and career save in " + g_layout.install_dir +
+                                  L" are kept.\n\nThe original game is not touched.";
     if (tell(dlg, question, MB_YESNO | MB_ICONQUESTION, IDNO) != IDYES) return;
     std::wstring error;
     if (!do_uninstall(error)) {
         tell(dlg, error, MB_OK | MB_ICONERROR, IDOK);
         return;
     }
-    tell(dlg, L"re-nfsu wurde entfernt.", MB_OK | MB_ICONINFORMATION, IDOK);
+    tell(dlg, L"re-nfsu has been removed.", MB_OK | MB_ICONINFORMATION, IDOK);
     if (dlg) DestroyWindow(dlg);
 }
 
@@ -145,7 +136,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             const std::wstring game = g_game.empty() ? winui::widen(find_game_folder()) : g_game;
             SetDlgItemTextW(dlg, IDC_GAME, game.c_str());
             SetDlgItemTextW(dlg, IDC_TARGET,
-                            (L"Installiert nur für dich, ohne Adminrechte, nach " + g_layout.install_dir).c_str());
+                            (L"Installs for you only, without admin rights, to " + g_layout.install_dir).c_str());
             CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
             refresh(dlg);
             return background_mode() ? FALSE : TRUE;
@@ -157,7 +148,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                     return TRUE;
                 case IDC_BROWSE: {
                     std::wstring path;
-                    if (winui::browse_folder(dlg, L"Ordner von Need for Speed Underground wählen", path))
+                    if (winui::browse_folder(dlg, L"Choose the Need for Speed Underground folder", path))
                         SetDlgItemTextW(dlg, IDC_GAME, path.c_str());
                     return TRUE;
                 }
@@ -193,7 +184,7 @@ int run_quiet(const Args& args) {
     if (args.uninstall) return do_uninstall(error) ? 0 : 1;
     std::wstring problem;
     if (!check_folder(args.game, problem)) {
-        note(L"Prüfung " + args.game + L": " + problem);
+        note(L"Checked " + args.game + L": " + problem);
         return 3;
     }
     return do_install(args.game, args.desktop, error) ? 0 : 1;
@@ -203,12 +194,12 @@ int run() {
     const Args args = parse_args();
     g_layout = args.test_root.empty() ? user_layout() : test_layout(args.test_root);
     g_game = args.game;
-    note(L"re-nfsu-setup " + winui::widen(NFSU_VERSION) + L" gestartet");
+    note(L"re-nfsu-setup " + winui::widen(NFSU_VERSION) + L" started");
     int code = 0;
     if (args.quiet) code = run_quiet(args);
-    else if (args.uninstall) on_uninstall(nullptr);  // Knopf "Deinstallieren" der Windows-Einstellungen
+    else if (args.uninstall) on_uninstall(nullptr);  // Knopf "Uninstall" der Windows-Einstellungen
     else code = winui::run_dialog(IDD_SETUP, dialog_proc, args.test);
-    note(L"Ende, Code " + std::to_wstring(code));
+    note(L"Done, exit code " + std::to_wstring(code));
     if (g_uninstalled) remove_own_copy(g_layout);  // erst hier, nach allen Meldungsfenstern
     return code;
 }

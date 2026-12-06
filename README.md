@@ -75,7 +75,7 @@ Alt+Enter switches between a window and fullscreen (borderless, or exclusive wit
 
 `re-nfsu-setup.exe` installs the engine and the launcher for the current user to `%LOCALAPPDATA%\Programs\re-nfsu`, without admin rights. It asks for your game folder, which it only reads. The exe is not signed, so SmartScreen warns on the first start. Details (in German): [`docs/installer.md`](docs/installer.md).
 
-`re-nfsu-launcher.exe` has a control for every setting and command line switch of `nfsu.exe`. The launcher and installer are in German for now. Details (in German): [`docs/launcher.md`](docs/launcher.md).
+`re-nfsu-launcher.exe` has a control for every setting and command line switch of `nfsu.exe`. Details (in German): [`docs/launcher.md`](docs/launcher.md).
 
 Both are built by `tools/build.ps1`; there is no published release yet.
 

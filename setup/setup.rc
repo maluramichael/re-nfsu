@@ -1,5 +1,5 @@
 // Dialog, Icon und Manifest von re-nfsu-setup.exe. Engine und Launcher kommen aus payload-<config>.rc.
-// Datei bleibt reines ASCII, Umlaute stehen als \x-Folgen mit vier Stellen in L"...".
+// Texte der Oberfläche sind englisch (re-playbook HANDBUCH.md Abschnitt 2).
 #include <windows.h>
 #include "resource.h"
 
@@ -11,14 +11,14 @@ STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZ
 CAPTION "re-nfsu Setup"
 FONT 8, "MS Shell Dlg", 400, 0, 1
 BEGIN
-    LTEXT           L"re-nfsu ist eine neue Engine f\x00fcr Need for Speed Underground (2003). Sie braucht deine eigene Installation des Spiels und \x00e4ndert sie nicht.", -1, 10, 8, 280, 18
-    LTEXT           "Spielordner (die Installation mit Global, Tracks und Cars):", -1, 10, 32, 280, 10
+    LTEXT           "re-nfsu is a new engine for Need for Speed Underground (2003). It needs your own installed copy of the game and does not change it.", -1, 10, 8, 280, 18
+    LTEXT           "Game folder (the installation with Global, Tracks and Cars):", -1, 10, 32, 280, 10
     EDITTEXT        IDC_GAME, 10, 44, 222, 14, ES_AUTOHSCROLL
-    PUSHBUTTON      "Durchsuchen...", IDC_BROWSE, 236, 43, 54, 16
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 236, 43, 54, 16
     LTEXT           "", IDC_STATUS, 10, 64, 280, 30, SS_NOPREFIX
     LTEXT           "", IDC_TARGET, 10, 100, 280, 28, SS_NOPREFIX
-    AUTOCHECKBOX    L"Verkn\x00fcpfung auf dem Desktop anlegen", IDC_DESKTOP, 10, 136, 280, 12
-    PUSHBUTTON      "Deinstallieren", IDC_UNINSTALL, 10, 156, 64, 16
-    DEFPUSHBUTTON   "Installieren", IDOK, 164, 156, 62, 16
-    PUSHBUTTON      L"Schlie\x00dfen", IDCANCEL, 230, 156, 60, 16
+    AUTOCHECKBOX    "Create a desktop shortcut", IDC_DESKTOP, 10, 136, 280, 12
+    PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 10, 156, 64, 16
+    DEFPUSHBUTTON   "Install", IDOK, 164, 156, 62, 16
+    PUSHBUTTON      "Close", IDCANCEL, 230, 156, 60, 16
 END
