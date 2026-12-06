@@ -7,6 +7,7 @@
 #include <string>
 
 #include "game/career.h"
+#include "game/career_run.h"
 
 namespace nfsu::app {
 
@@ -15,6 +16,7 @@ struct Options;
 struct CareerStore {
     std::unique_ptr<Career> career;
     std::string path;  // leer: nicht speichern
+    std::unique_ptr<CareerRun> run;  // laufendes Event, überlebt die Moduswechsel zwischen den Etappen
 
     // Events aus FrontEnd/FrontB.lzc, Spielstand aus der Datei (falls vorhanden und gültig). nullptr ohne Daten.
     static std::unique_ptr<CareerStore> open(const Options& opt);

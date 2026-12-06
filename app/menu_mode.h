@@ -32,8 +32,6 @@ private:
 
     Context& ctx_;
     frontend::FrontEnd menu_;
-    std::vector<std::string> keys_;  // aus -keys, nur beim ersten Menü
-    size_t next_key_ = 0;
     float key_timer_ = 1.5f;
     // Auto der Autowahl, erst beim ersten Bedarf geladen.
     TextureCache car_textures_;

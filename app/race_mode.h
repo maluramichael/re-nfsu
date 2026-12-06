@@ -18,6 +18,7 @@
 #include "gfx/texture_cache.h"
 #include "hud/hud.h"
 #include "mode.h"
+#include "post_race.h"
 #include "scene/car_model.h"
 #include "scene/chase_camera.h"
 #include "scene/city.h"
@@ -34,7 +35,7 @@ public:
     void update(float dt) override;
     void draw() override;
     void release_device_resources() override;
-    bool captures_mouse() const override { return !paused_ && !results_; }
+    bool captures_mouse() const override { return !paused_ && !post_; }
     D3DCOLOR clear_color() const override { return City::clear_color(); }
 
 private:
@@ -44,8 +45,7 @@ private:
     void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
     void pause();
     void update_pause();
-    void show_results();
-    void update_results();
+    void update_results(float dt);
     bool key_pressed(int vk);  // Flanke einer Taste (Window meldet nur gedrückt oder nicht)
 
     Context& ctx_;
@@ -55,9 +55,7 @@ private:
     std::string event_;
     ModeRequest request_;  // für Restart
     bool paused_ = false;
-    bool results_ = false;
-    bool career_recorded_ = false;  // Ergebnis an die Karriere gemeldet (einmal)
-    void record_career(bool leave);
+    std::unique_ptr<PostRace> post_;  // Bildschirme nach dem Ziel
     bool keys_[256];  // Stand der Tasten im letzten Bild, anfangs alle gedrückt (Taste aus dem Menü loslassen)
 
     TextureCache textures_;

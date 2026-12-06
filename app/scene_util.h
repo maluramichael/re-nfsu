@@ -1,6 +1,9 @@
 #pragma once
 // Kleine Helfer, die mehrere Modi brauchen.
+#include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 #include "core/math.h"
 #include "gfx/device.h"
@@ -51,6 +54,20 @@ inline CarPose car_pose_of(const Vehicle& vehicle) {
         pose.wheels[slot] = {w.steer, w.spin_angle, w.compression};
     }
     return pose;
+}
+
+// Zufällige Gegner des Schnellrennens aus den Tuner-Autos der Teile-Datenbank: jedes dritte, damit das Feld
+// gemischt ist.
+inline std::vector<std::string> pick_opponents(const CarCatalog& catalog, const std::string& player, int count) {
+    std::vector<std::string> out;
+    for (int pass = 0; pass < 2; ++pass)
+        for (const CarTypeInfo& c : catalog.cars()) {
+            if (int(out.size()) >= count) return out;
+            if (c.is_traffic() || c.name == player || std::find(out.begin(), out.end(), c.name) != out.end()) continue;
+            if (pass == 0 && c.index % 3 != 1) continue;
+            out.push_back(c.name);
+        }
+    return out;
 }
 
 // Stehendes Auto: Räder in Ruhe.

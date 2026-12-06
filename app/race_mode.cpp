@@ -12,6 +12,7 @@
 #include "career_store.h"
 #include "display.h"
 #include "frontend/feng_hash.h"
+#include "game/career_race.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
@@ -36,19 +37,6 @@ CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const st
                  rim.c_str(), e.what());
         return assemble_car(catalog, car, CarOptions());
     }
-}
-
-// Gegner aus den Tuner-Autos der Teile-Datenbank: jedes dritte, damit das Feld gemischt ist.
-std::vector<std::string> pick_opponents(const CarCatalog& catalog, const std::string& player, int count) {
-    std::vector<std::string> out;
-    for (int pass = 0; pass < 2; ++pass)
-        for (const CarTypeInfo& c : catalog.cars()) {
-            if (int(out.size()) >= count) return out;
-            if (c.is_traffic() || c.name == player || std::find(out.begin(), out.end(), c.name) != out.end()) continue;
-            if (pass == 0 && c.index % 3 != 1) continue;
-            out.push_back(c.name);
-        }
-    return out;
 }
 
 std::string format_time(double s) {
@@ -76,25 +64,28 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
     const CarCatalog catalog(opt.data_dir);
     RaceSetup setup;
-    setup.track_id = track_id_;
-    setup.laps = request.laps > 0 ? request.laps : opt.laps;
-    setup.reverse = reverse_;
-    setup.player_car = request.car;
-    // ponytail: Karriere-Gegner noch als Zufallsautos wie Quick Race (Preset-Hash -> Auto fehlt), nur die Anzahl
-    // kommt aus dem Event.
-    setup.opponent_cars = pick_opponents(catalog, request.car, request.opponents >= 0 ? request.opponents : opt.opponents);
+    const CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
+    if (run) {
+        setup = career_race_setup(*run, request.levels);
+    } else {
+        setup.track_id = track_id_;
+        setup.laps = opt.laps;
+        setup.reverse = reverse_;
+        setup.player_car = request.car;
+        setup.opponent_cars = pick_opponents(catalog, request.car, opt.opponents);
+        if (request.has_levels) {
+            UpgradeSpec spec;
+            spec.level = request.levels;
+            setup.upgrades = spec;
+        }
+        setup.difficulty = opt.difficulty;
+        // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
+        if (event_ == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
+        if (event_ == "drift") setup.mode = DriveMode::Drift;
+    }
     setup.autodrive = opt.autodrive;
     setup.test_pilot = opt.test_pilot;
     setup.tune = opt.tune;
-    if (request.has_levels) {
-        UpgradeSpec spec;
-        spec.level = request.levels;
-        setup.upgrades = spec;
-    }
-    setup.difficulty = request.difficulty >= 0 ? request.difficulty : opt.difficulty;
-    // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
-    if (event_ == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
-    if (event_ == "drift") setup.mode = DriveMode::Drift;
     log_line("Rennen: Art %s, Schwierigkeit %d", event_.c_str(), setup.difficulty);
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
 
@@ -221,103 +212,24 @@ void RaceSession::update_pause() {
     } else if (choice == "OptionName_3") {
         log_line("Rennen: Optionen im Rennen fehlen noch");
     } else if (choice == "OptionName_4") {
-        record_career(true);
-        ModeRequest back{"menu", "", false, false};
-        back.career_return = request_.career_event >= 0;
-        request(back);
+        request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
     }
 }
 
-// Ergebnis nach dem Ziel in PostRaceResults.fng: je Platz Name, Auto, Zeit, Abstand zum Ersten und beste Runde.
-// Punkte gibt es nur in der Karriere (ausgeblendet), leere Zeilen werden ausgeblendet. Enter oder Escape: Menü.
-void RaceSession::show_results() {
-    results_ = true;
-    record_career(false);
-    frontend::PackagePlayer* p = hud_->show_screen("PostRaceResults.fng");
-    const Race& race = sim_->race();
-    std::vector<size_t> order;
-    for (size_t k = 0; k < sim_->racer_count(); ++k) order.push_back(k);
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-        const RacerStatus &ra = race.racer(a), &rb = race.racer(b);
-        const int pa = ra.finished ? ra.finish_place : 100 + ra.position;
-        const int pb = rb.finished ? rb.finish_place : 100 + rb.position;
-        return pa < pb;
-    });
-    auto obj = [&](const std::string& name) { return p->package().find_object(frontend::feng_hash(name)); };
-    auto text = [&](const std::string& name, const std::string& t) {
-        const int o = obj(name);
-        if (o >= 0) p->set_text(o, std::u16string(t.begin(), t.end()));
-    };
-    auto hide = [&](const std::string& name) {
-        const int o = obj(name);
-        if (o >= 0) p->set_visible(o, false);
-    };
-    const double winner = race.racer(order[0]).finished ? race.racer(order[0]).finish_time : 0;
-    for (int row = 1; row <= 4; ++row) {
-        const std::string n = std::to_string(row);
-        hide("PointEarned_" + n);
-        hide("TotalPoints_" + n);
-        const size_t rows = sim_->drift() ? sim_->drift()->leaderboard().size() : order.size();
-        if (size_t(row) > rows) {
-            for (const char* f : {"Name", "Pos", "Time", "Lead"}) hide(f + n);
-            for (const char* f : {"CarModel_", "BestLap_", "Position_", "RacerColor_", "CarColor_", "Back_", "Corner_"})
-                hide(f + n);
-            continue;
-        }
-        if (const DriftScoring* d = sim_->drift()) {
-            // Driftrennen: Rangliste der Wertung, Punkte statt Zeit (Endplatz = Rang nach der letzten Runde).
-            if (size_t(row) > d->leaderboard().size()) continue;
-            const DriftScore& e = d->leaderboard()[size_t(row - 1)];
-            text("Name" + n, e.name);
-            text("CarModel_" + n, e.human ? sim_->racer(0).car : e.name);
-            text("Pos" + n, n);
-            text("Time" + n, std::to_string(int(e.points)));
-            text("Lead" + n, "");
-            text("BestLap_" + n, e.human && d->best() > 0 ? "Best " + std::to_string(int(d->best())) : "");
-            continue;
-        }
-        const size_t k = order[size_t(row - 1)];
-        const RacerStatus& r = race.racer(k);
-        text("Name" + n, k == 0 ? "Player" : sim_->racer(k).car);
-        text("CarModel_" + n, sim_->racer(k).car);
-        text("Pos" + n, n);
-        text("Time" + n, r.finished ? format_time(r.finish_time) : "--:--.--");
-        text("Lead" + n, r.finished && row > 1 && winner > 0 ? "+" + format_time(r.finish_time - winner) : "");
-        text("BestLap_" + n, r.best_lap > 0 ? format_time(r.best_lap) : "");
-    }
-    log_line("Rennen: Ergebnis");
-}
-
-void RaceSession::update_results() {
-    if (key_pressed(VK_RETURN) || key_pressed(VK_ESCAPE)) {
-        ModeRequest back{"menu", "", false, false};
-        back.career_return = request_.career_event >= 0;
-        request(back);
-    }
-}
-
-// Karriere: Sieg = Erster (Race::DidPlayerWin 0x5a2f10, für M1 ohne Turnierpunkte: jede Etappe einzeln), beim
-// Driften Erster der Wertung, beim Time-Trial-Ersatz im Ziel unter dem Zeitlimit. Aufgeben zählt als Niederlage
-// (0x4abb50). Danach speichern wie der Autosave 0x4c96f0.
-void RaceSession::record_career(bool leave) {
-    if (career_recorded_ || request_.career_event < 0 || !ctx_.career || !ctx_.career->career) return;
-    career_recorded_ = true;
-    const RacerStatus& me = sim_->race().racer(0);
-    bool won = !leave && me.finished && me.finish_place == 1;
-    if (!leave && sim_->drift() && !sim_->drift()->leaderboard().empty()) won = sim_->drift()->leaderboard()[0].human;
-    if (!leave && request_.time_limit > 0) won = me.finished && me.finish_time <= request_.time_limit;
-    Career& c = *ctx_.career->career;
-    const uint32_t id = uint32_t(request_.career_event);
-    if (won) c.win_event(id, request_.difficulty < 0 ? c.difficulty() : request_.difficulty);
-    else c.quit_event(id);
-    log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", c.cash());
-    ctx_.career->save();
+// Nach dem Ziel übernimmt PostRace (post_race.h).
+void RaceSession::update_results(float dt) {
+    PostRaceKeys keys;
+    keys.up = key_pressed(VK_UP);
+    keys.down = key_pressed(VK_DOWN);
+    keys.accept = key_pressed(VK_RETURN);
+    keys.back = key_pressed(VK_ESCAPE);
+    if (auto next = post_->update(keys, dt)) request(*next);
 }
 
 void RaceSession::update(float dt) {
-    if (paused_ || results_) {
+    if (paused_ || post_) {
         if (paused_) update_pause();
-        else update_results();
+        else update_results(dt);
         update_hud(dt);
         return;
     }
@@ -332,10 +244,8 @@ void RaceSession::update(float dt) {
     chase_->set_look_back(input_.held(GameAction::LookBack));  // Ereignis 0x76 (0x431ad8), solange gehalten
     const bool back = ctx_.window.key_down(VK_BACK);
     if (back && !back_held_ && from_menu_) {
-        record_career(true);  // Rücktaste verlässt das Rennen: in der Karriere eine Niederlage
-        ModeRequest menu{"menu", "", false, false};
-        menu.career_return = request_.career_event >= 0;
-        request(menu);
+        // Rücktaste verlässt das Rennen: in der Karriere eine Niederlage.
+        request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
     }
     back_held_ = back;
 
@@ -369,7 +279,7 @@ void RaceSession::update(float dt) {
 
     if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished) {
         finished_for_ += dt;
-        if (finished_for_ > kFinishLinger) show_results();
+        if (finished_for_ > kFinishLinger) post_ = std::make_unique<PostRace>(ctx_, *hud_, *sim_, request_);
     }
     update_hud(dt);
     update_status(dt);

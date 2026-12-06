@@ -9,8 +9,11 @@
 #include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
+#include "game/career_race.h"
 #include "gfx/device.h"
 #include "platform/window.h"
+#include "post_race.h"
+#include "scene_util.h"
 
 namespace nfsu::app {
 namespace {
@@ -53,18 +56,17 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
         menu_.flow().set_career(ctx.career->career.get());
         if (request.career_return) menu_.flow().open_underground_menu();
     }
-    keys_ = std::move(ctx.menu_keys);
-    ctx.menu_keys.clear();
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
 }
 
 void MenuMode::press_scripted(float dt) {
-    if (next_key_ >= keys_.size()) return;
+    if (ctx_.menu_keys.empty()) return;
     key_timer_ -= dt;
     if (key_timer_ > 0) return;
     key_timer_ = 0.8f;
-    const std::string& k = keys_[next_key_++];
+    const std::string k = ctx_.menu_keys.front();
+    ctx_.menu_keys.erase(ctx_.menu_keys.begin());
     frontend::MenuKey key;
     if (!parse_key(k, key)) {
         log_line("Menü: unbekannte Taste '%s' in -keys", k.c_str());
@@ -127,9 +129,9 @@ void MenuMode::update_car(float dt) {
     }
 }
 
-// Karriererennen (Career::StartEvent 0x5a0ce0 und StartRaceFromEvent 0x4b5df0): erste Etappe (Turniere fahren in
-// Meilenstein 1 nur sie), Rennart umgerechnet, Runden, Richtung, Gegnerzahl, Schwierigkeit; Time-Trial als Sprint
-// allein gegen das Zeitlimit (Ersatz bis Meilenstein 2). Spielerauto ist das Karriereauto.
+// Karriererennen (Career::StartEvent 0x5a0ce0 und StartRaceFromEvent 0x4b5df0): das Rennobjekt anlegen und die erste
+// Etappe fahren; die weiteren Etappen startet das Menü nach dem Rennen (post_race.h). Spielerauto ist das
+// Karriereauto. Time-Trial als Sprint allein gegen das Zeitlimit (Ersatz).
 void MenuMode::start_career_race(const frontend::CareerStart& start) {
     Career& c = *ctx_.career->career;
     const CareerEvent* e = c.event(start.event_id);
@@ -139,23 +141,9 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
     }
     c.set_difficulty(start.difficulty);
     c.start_event(e->id);
-    const CareerStage& stage = e->stages.front();
-    ModeRequest next;
-    next.mode = "race";
-    next.track = std::to_string(stage.track);
-    next.reverse = stage.reverse != 0;
-    next.from_menu = true;
-    next.event = career_mode_event_name(e->mode);
-    next.car = c.car();
-    next.career_event = int(e->id);
-    next.difficulty = start.difficulty;
-    next.laps = stage.laps > 0 ? stage.laps : 1;
-    next.opponents = e->mode == 4 ? 0 : int(e->opponents.size());
-    next.time_limit = e->mode == 4 ? e->time_limit[start.difficulty] : 0;
-    log_line("Menü: Karriere Event %u, Strecke %d%s, %s, %d Runde(n), %d Gegner, Schwierigkeit %d", e->id,
-             stage.track, next.reverse ? " rückwärts" : "", next.event.c_str(), next.laps, next.opponents,
-             start.difficulty);
-    request(next);
+    const std::vector<std::string> cars = pick_opponents(CarCatalog(ctx_.options.data_dir), c.car(), career_opponent_count(*e));
+    ctx_.career->run = std::make_unique<CareerRun>(*e, start.difficulty, career_entrants(*e, c.car(), cars));
+    request(career_race_request(*ctx_.career));
 }
 
 // Kamera: Hauptmenü fest auf Preset 0, Autowahl auf dem Standard-Orbit; Wechsel mit weichem Übergang
