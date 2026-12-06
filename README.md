@@ -9,18 +9,16 @@ You need your own copy of the game. No game data is included in this repository.
 
 ## Screenshots
 
-Taken from the current build on the development machine, 1024x768.
+Recorded by `tools/shots.ps1` from the current build.
 
+<!-- gallery:start -->
 | | |
 |---|---|
-| ![Race on Olympic Square](docs/screenshots/race_1003.jpg) | ![Drift race with scoring HUD](docs/screenshots/drift_1301.jpg) |
-| Circuit race on DT1 Olympic Square, AI driving the player car | Drift race with points, multiplier, angle gauge and leaderboard |
-| ![Main menu](docs/screenshots/menu.jpg) | ![Pause menu](docs/screenshots/pause.jpg) |
-| Main menu from the original FrontEnd packages | Pause menu during a race |
-| ![Car selection](docs/screenshots/garage_carselect.jpg) | ![Performance tuning](docs/screenshots/garage_tuning.jpg) |
-| Car selection with the car in 3D | Performance upgrades per path, levels 0 to 3 |
-| ![Race results](docs/screenshots/results.jpg) | |
-| Results after the finish | |
+| ![Main menu from the original FrontEnd packages](docs/images/menu.jpg)<br>Main menu from the original FrontEnd packages | ![Circuit race on a wet night street, AI driving the player](docs/images/race.jpg)<br>Circuit race on a wet night street, AI driving the player |
+| ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard | ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections |
+| ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D | ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |
+| ![Results after the finish](docs/images/results.jpg)<br>Results after the finish | ![Car viewer with paint and rims](docs/images/paint.jpg)<br>Car viewer with paint and rims |
+<!-- gallery:end -->
 
 ## Status
 

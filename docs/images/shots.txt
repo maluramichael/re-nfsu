@@ -1,0 +1,9 @@
+# Galerie im README: name | Bildunterschrift (englisch) | Argumente von nfsu.exe (tools/shots.ps1)
+menu     | Main menu from the original FrontEnd packages              | -mode menu -shot-at 4
+race     | Circuit race on a wet night street, AI driving the player  | -mode race -track 1003 -autodrive -shot-at 25
+drift    | Drift race with points, multiplier and leaderboard         | -mode race -event drift -track 1301 -autodrive -shot-at 20
+sprint   | Sprint through downtown with nitrous and reflections       | -mode race -event sprint -track 1102 -autodrive -tune 3 -shot-at 12
+cars     | Car selection with the car in 3D                           | -mode menu -keys accept,accept,accept -shot-at 5
+tuning   | Performance upgrades per path                              | -mode menu -keys accept,accept,accept,customize,right,down,right -shot-at 8
+results  | Results after the finish                                   | -mode race -track 1001 -laps 1 -testpilot -speed 12 -shot-at 14
+paint    | Car viewer with paint and rims                             | -mode car -car SKYLINE -paint GLOSS_L1_COLOR03 -shot-at 3
