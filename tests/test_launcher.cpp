@@ -1,0 +1,173 @@
+// Logik des Launchers (launcher/launcher_logic.h): Jeder Schalter und jeder ini-Schlüssel der Engine hat ein
+// Bedienelement, die gebaute Kommandozeile liest die Engine so zurück, launcher.ini übersteht den Rundlauf.
+#include <windows.h>
+#include <shellapi.h>
+
+#include <algorithm>
+#include <fstream>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "../app/options.h"
+#include "check.h"
+#include "core/background.h"
+#include "launcher_logic.h"
+
+namespace nfsu::test {
+namespace {
+
+using namespace nfsu::launcher;
+
+// Zerlegt wie die C-Laufzeit der Engine und liest mit deren Parser.
+nfsu::app::Options parse_command_line(const std::string& arguments) {
+    const std::string line = "nfsu.exe " + arguments;
+    const std::wstring wide(line.begin(), line.end());  // Testwerte sind ASCII
+    int argc = 0;
+    wchar_t** argv = CommandLineToArgvW(wide.c_str(), &argc);
+    std::vector<std::string> parts;
+    for (int i = 0; i < argc; ++i) {
+        const std::wstring w = argv[i];
+        parts.emplace_back(w.begin(), w.end());
+    }
+    LocalFree(argv);
+    std::vector<char*> pointers;
+    for (std::string& p : parts) pointers.push_back(&p[0]);
+    // -background, -shot und -quit schalten den Hintergrundmodus des Prozesses ein: danach zurückstellen.
+    const bool was_background = background_mode();
+    const nfsu::app::Options options = nfsu::app::parse_options(int(pointers.size()), pointers.data());
+    if (!was_background) {
+        SetEnvironmentVariableA("NFSU_BACKGROUND", nullptr);
+        _putenv_s("NFSU_BACKGROUND", "");
+    }
+    return options;
+}
+
+bool known(const std::vector<const char*>& list, const std::string& name) {
+    return std::any_of(list.begin(), list.end(), [&](const char* s) { return name == s; });
+}
+
+}  // namespace
+
+NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
+    // Die Schalter stehen in app/options.cpp, Quelle liegt beim Bauen neben dem Test.
+    std::string source = __FILE__;
+    source = source.substr(0, source.find_last_of("\\/"));
+    source = source.substr(0, source.find_last_of("\\/")) + "/app/options.cpp";
+    std::ifstream file(source, std::ios::binary);
+    std::ostringstream text;
+    text << file.rdbuf();
+    const std::string code = text.str();
+    const std::regex pattern("a == \"-([a-z-]+)\"");
+    size_t found = 0;
+    std::string uncovered;
+    for (std::sregex_iterator it(code.begin(), code.end(), pattern), end; it != end; ++it) {
+        const std::string name = (*it)[1];
+        ++found;
+        const bool in_table = std::any_of(engine_switches().begin(), engine_switches().end(),
+                                          [&](const SwitchInfo& s) { return name == s.name; });
+        if (!in_table && !known(covered_switches(), name)) uncovered += " -" + name;
+    }
+    check(found >= 30, "Schalter in app/options.cpp gefunden: " + std::to_string(found));
+    check(uncovered.empty(), "jeder Schalter hat ein Bedienelement im Launcher" + uncovered);
+    check(found == engine_switches().size() + covered_switches().size(), "der Launcher kennt keinen Schalter zu viel");
+
+    std::istringstream ini(format_settings(Settings{}));
+    std::string line;
+    size_t keys = 0;
+    while (std::getline(ini, line)) {
+        const size_t eq = line.find(" = ");
+        if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+        ++keys;
+        check(known(covered_ini_keys(), line.substr(0, eq)), "ini-Schlüssel mit Bedienelement: " + line.substr(0, eq));
+    }
+    check(keys == covered_ini_keys().size(), "so viele ini-Schlüssel wie Bedienelemente");
+}
+
+NFSU_TEST(launcher_command_line_reaches_the_engine) {
+    SwitchValues v;
+    v["mode"] = "race";
+    v["track"] = "1102";
+    v["car"] = "SKYLINE";
+    v["paint"] = "GLOSS_L1_COLOR03";
+    v["rim"] = "BBS_STYLE01_17_23";
+    v["event"] = "drift";
+    v["laps"] = "4";
+    v["opponents"] = "1";
+    v["difficulty"] = "2";
+    v["tune"] = "3";
+    for (const char* flag : {"reverse", "autodrive", "testpilot", "mute", "debug", "walls", "background"}) v[flag] = "1";
+    v["speed"] = "2,5";  // deutsches Komma
+    v["cam"] = "1,-2,3.5,90,-10";
+    v["keys"] = "up,accept,back";
+    v["career"] = "C:\\Mit Leerzeichen\\stand.txt";
+    v["shot"] = "a \"b\".bmp";
+    v["shot-at"] = "7";
+    v["quit"] = "12.5";
+    v["fixed-dt"] = "0.02";
+    check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
+    check(v.size() == engine_switches().size(), "der Test setzt jeden Schalter");
+
+    const std::string data = "C:\\Spiele\\NFS Underground\\";  // Backslash vor dem Anführungszeichen
+    const nfsu::app::Options o = parse_command_line(engine_arguments(data, v));
+    check(o.data_dir == data, "-data mit Leerzeichen und Backslash am Ende: " + o.data_dir);
+    check(o.mode == "race" && o.track == "1102" && o.car == "SKYLINE", "Modus, Strecke, Auto");
+    check(o.paint == "GLOSS_L1_COLOR03" && o.rim == "BBS_STYLE01_17_23" && o.event == "drift", "Lack, Felge, Rennart");
+    check(o.laps == 4 && o.opponents == 1 && o.difficulty == 2 && o.tune == 3, "Runden, Gegner, Stufe, Tuning");
+    check(o.reverse && o.autodrive && o.test_pilot && o.mute && o.debug && o.walls && o.background, "alle Haken");
+    check(o.time_scale == 2.5f, "-speed 2,5 kommt als 2.5 an");
+    check(o.cam.size() == 5 && o.cam[2] == 3.5f && o.cam[4] == -10.0f, "-cam");
+    check(o.keys.size() == 3 && o.keys[1] == "accept", "-keys");
+    check(o.career_file == v["career"] && o.shot_path == v["shot"], "Pfade mit Leerzeichen und Anführungszeichen");
+    check(o.shot_at == 7 && o.quit_after == 12.5 && o.fixed_dt == 0.02, "Zeiten");
+    check(o.window.empty() && o.res_width == 0 && o.integer_scale == -1 && o.skip_intro == -1,
+          "ohne den Haken bleibt die Anzeige in nfsu.ini");
+
+    Settings display;
+    display.display.mode = WindowMode::Borderless;
+    display.display.width = 1600;
+    display.display.height = 900;
+    display.display.integer_scale = false;
+    display.display.blur_borders = false;
+    display.skip_intro = false;
+    const nfsu::app::Options d = parse_command_line(engine_arguments("D:\\x", {}, &display));
+    check(d.window == "borderless" && d.res_width == 1600 && d.res_height == 900 && d.integer_scale == 0 &&
+              d.borders == "black" && d.skip_intro == 0,
+          "Anzeige und Intro als Schalter");
+    display.skip_intro = true;
+    display.display.width = 0;
+    const nfsu::app::Options d2 = parse_command_line(engine_arguments("D:\\x", {}, &display));
+    check(d2.skip_intro == 1 && d2.res_width == 0, "-skipintro, automatische Größe ohne -res");
+    check(engine_arguments("D:\\x", {}) == "-data D:\\x", "ohne Schalter nur -data");
+}
+
+NFSU_TEST(launcher_rejects_bad_values) {
+    auto bad = [](const char* name, const char* value) { return !check_switches({{name, value}}).empty(); };
+    check(bad("mode", "fly") && bad("event", "x") && bad("opponents", "4"), "Auswahlwerte");
+    check(bad("laps", "0") && bad("laps", "2x") && bad("track", "abc"), "ganze Zahlen");
+    check(bad("speed", "100") && bad("quit", "0") && bad("fixed-dt", "-1"), "Grenzen");
+    check(bad("cam", "1,2,3") && bad("cam", "1,2,3,4,x") && bad("keys", "up,jump"), "Kamera und Tasten");
+    check(check_switches({{"laps", ""}, {"speed", "  "}}).empty(), "leere Felder zählen nicht");
+
+    DisplaySettings d;
+    d.width = 5;
+    check(parse_window_size("", "", d) && d.width == 0 && d.height == 0, "leer = automatisch");
+    check(parse_window_size("1280", "960", d) && d.width == 1280 && d.height == 960, "1280x960");
+    check(!parse_window_size("1280", "", d) && !parse_window_size("100", "100", d) && d.width == 1280,
+          "halbe oder zu kleine Angaben ändern nichts");
+}
+
+NFSU_TEST(launcher_config_round_trip) {
+    LauncherConfig c;
+    c.game_dir = "C:\\Spiele #1; alt\\NFSU";
+    c.display_as_switches = true;
+    c.switches = {{"mode", "race"}, {"walls", "1"}, {"laps", ""}};
+    const LauncherConfig back = parse_launcher_config(format_launcher_config(c));
+    check(back.game_dir == c.game_dir, "Pfad mit # und ; bleibt");
+    check(back.display_as_switches && back.switches.size() == 2 && back.switches.at("mode") == "race",
+          "Schalter und Haken bleiben, leere Werte nicht");
+    check(parse_launcher_config("# x\nunbekannt = 1\n\n").switches.empty(), "Unbekanntes wird übergangen");
+}
+
+}  // namespace nfsu::test

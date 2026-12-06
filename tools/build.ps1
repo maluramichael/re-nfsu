@@ -1,4 +1,4 @@
-# Baut nfsu.exe und nfsu_test.exe (Release, Win32, v141_xp) nach .local/bin und lässt den Test laufen.
+# Baut nfsu.exe, Launcher, Setup und nfsu_test.exe (Release, Win32, v141_xp) nach .local/bin und lässt den Test laufen.
 #   pwsh -File tools/build.ps1 [-NoTest] [-Version x.y.z] [-Game <spielverzeichnis>]
 # Braucht Visual Studio 2022 mit "MSVC v141 x86/x64 (14.16)" und "C++ Windows XP Support for VS 2017 (v141)".
 param([switch]$NoTest, [string]$Version = "", [string]$Game = "")
@@ -34,10 +34,11 @@ try {
 finally { $null = $slots.Release(); $slots.Dispose() }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/nfsu.exe", "tests/Release/nfsu_test.exe") {
+$built = "app/Release/nfsu.exe", "launcher/Release/re-nfsu-launcher.exe", "setup/Release/re-nfsu-setup.exe", "tests/Release/nfsu_test.exe"
+foreach ($exe in $built) {
 	Copy-Item (Join-Path $build $exe) $bin -Force
 }
-Write-Host "gebaut: $bin/nfsu.exe, $bin/nfsu_test.exe"
+Write-Host "gebaut in ${bin}: $(($built | Split-Path -Leaf) -join ', ')"
 
 if (-not $NoTest) {
 	$env:NFSU_BACKGROUND = "1"  # Testfenster ohne Fokus ganz hinten (engine/core/background.h)

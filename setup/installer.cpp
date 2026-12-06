@@ -1,0 +1,198 @@
+#include "installer.h"
+
+#include <windows.h>
+#include <objbase.h>
+#include <shlobj.h>
+
+#include <vector>
+
+#include "config/game_folder.h"
+#include "resource.h"
+#include "winui/text.h"
+
+namespace nfsu::setup {
+namespace {
+
+const wchar_t kEngineName[] = L"nfsu.exe";
+const wchar_t kLauncherName[] = L"re-nfsu-launcher.exe";
+const wchar_t kSetupName[] = L"re-nfsu-setup.exe";
+const wchar_t kLinkName[] = L"re-nfsu.lnk";  // zeigt auf den Launcher
+const wchar_t kTestKey[] = L"Software\\re-nfsu-test";
+
+std::wstring folder(int csidl) {
+    wchar_t buf[MAX_PATH] = {};
+    if (FAILED(SHGetFolderPathW(nullptr, csidl | CSIDL_FLAG_CREATE, nullptr, SHGFP_TYPE_CURRENT, buf))) return L"";
+    return buf;
+}
+
+std::wstring self_path() {
+    wchar_t buf[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, buf, MAX_PATH);
+    return buf;
+}
+
+bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+
+bool make_directory(const std::wstring& dir) {
+    return SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr) == ERROR_SUCCESS || exists(dir);
+}
+
+bool write_payload(int id, const std::wstring& path) {
+    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
+    HGLOBAL h = res ? LoadResource(nullptr, res) : nullptr;
+    const void* data = h ? LockResource(h) : nullptr;
+    const DWORD size = res ? SizeofResource(nullptr, res) : 0;
+    if (!data || !size) return false;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    const bool ok = WriteFile(f, data, size, &written, nullptr) && written == size;
+    CloseHandle(f);
+    return ok;
+}
+
+bool make_link(const std::wstring& link, const std::wstring& target, const std::wstring& workdir) {
+    IShellLinkW* sl = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
+                                reinterpret_cast<void**>(&sl))))
+        return false;
+    sl->SetPath(target.c_str());
+    sl->SetWorkingDirectory(workdir.c_str());
+    sl->SetIconLocation(target.c_str(), 0);  // eigenes Icon (app/nfsu.ico), nicht das des Originals
+    sl->SetDescription(L"Need for Speed Underground (re-nfsu)");
+    IPersistFile* file = nullptr;
+    const bool ok = SUCCEEDED(sl->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&file))) &&
+                    SUCCEEDED(file->Save(link.c_str(), TRUE));
+    if (file) file->Release();
+    sl->Release();
+    return ok;
+}
+
+void reg_set(HKEY key, const wchar_t* name, const std::wstring& value) {
+    RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                   DWORD((value.size() + 1) * sizeof(wchar_t)));
+}
+
+void reg_set(HKEY key, const wchar_t* name, DWORD value) {
+    RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
+}
+
+// Ein laufendes Programm kann sich nicht selbst löschen: cmd wartet kurz, löscht die Kopie und den Ordner
+// (rd ohne /s scheitert, wenn noch ini oder Spielstand drin sind, und lässt ihn dann stehen).
+void delete_after_exit(const std::wstring& file, const std::wstring& dir) {
+    const std::wstring command =
+        L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + file + L"\" & rd \"" + dir + L"\"";
+    std::vector<wchar_t> line(command.begin(), command.end());
+    line.push_back(0);
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    // Arbeitsverzeichnis außerhalb von dir, sonst hält cmd den Ordner fest.
+    wchar_t system[MAX_PATH] = {};
+    GetSystemDirectoryW(system, MAX_PATH);
+    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, system, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
+
+}  // namespace
+
+Layout user_layout() {
+    Layout l;
+    l.install_dir = folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-nfsu";
+    l.start_menu_dir = folder(CSIDL_PROGRAMS) + L"\\re-nfsu";
+    l.desktop_dir = folder(CSIDL_DESKTOPDIRECTORY);
+    l.apps_key = winui::widen(kAppsKey);
+    return l;
+}
+
+Layout test_layout(const std::wstring& root) {
+    Layout l;
+    l.install_dir = root + L"\\app";
+    l.start_menu_dir = root + L"\\startmenu\\re-nfsu";
+    l.desktop_dir = root + L"\\desktop";
+    l.apps_key = std::wstring(kTestKey) + L"\\Uninstall";
+    l.uninstall_args = L" /testroot \"" + root + L"\"";
+    return l;
+}
+
+std::wstring engine_path(const Layout& layout) { return layout.install_dir + L"\\" + kEngineName; }
+
+std::wstring launcher_path(const Layout& layout) { return layout.install_dir + L"\\" + kLauncherName; }
+
+bool is_installed(const Layout& layout) { return exists(engine_path(layout)); }
+
+bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, std::wstring& error) {
+    const std::wstring& dir = layout.install_dir;
+    if (!make_directory(dir)) {
+        error = L"Der Ordner " + dir + L" ließ sich nicht anlegen.";
+        return false;
+    }
+    const std::wstring engine = engine_path(layout), launcher = launcher_path(layout);
+    if (!write_payload(IDR_ENGINE, engine) || !write_payload(IDR_LAUNCHER, launcher)) {
+        error = L"Konnte nicht nach " + dir + L" schreiben. Laufen das Spiel oder der Launcher noch?";
+        return false;
+    }
+    // Kopie des Setups zum Deinstallieren. Läuft das Setup schon von dort, bleibt es.
+    const std::wstring setup = dir + L"\\" + kSetupName;
+    if (lstrcmpiW(self_path().c_str(), setup.c_str()) != 0 && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
+        error = L"Konnte " + setup + L" nicht schreiben.";
+        return false;
+    }
+    if (!make_directory(layout.start_menu_dir) ||
+        !make_link(layout.start_menu_dir + L"\\" + kLinkName, launcher, dir)) {
+        error = L"Die Verknüpfung im Startmenü ließ sich nicht anlegen.";
+        return false;
+    }
+    if (desktop && (!make_directory(layout.desktop_dir) ||
+                    !make_link(layout.desktop_dir + L"\\" + kLinkName, launcher, dir))) {
+        error = L"Die Verknüpfung auf dem Desktop ließ sich nicht anlegen.";
+        return false;
+    }
+    HKEY key;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, layout.apps_key.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) !=
+        ERROR_SUCCESS) {
+        error = L"Der Apps-Eintrag ließ sich nicht schreiben.";
+        return false;
+    }
+    reg_set(key, L"DisplayName", L"re-nfsu");
+    reg_set(key, L"DisplayVersion", winui::widen(NFSU_VERSION));
+    reg_set(key, L"Publisher", L"re-nfsu");
+    reg_set(key, L"DisplayIcon", engine);
+    reg_set(key, L"InstallLocation", dir);
+    reg_set(key, L"UninstallString", L"\"" + setup + L"\" /uninstall" + layout.uninstall_args);
+    reg_set(key, L"QuietUninstallString", L"\"" + setup + L"\" /S /uninstall" + layout.uninstall_args);
+    reg_set(key, winui::widen(kAppsGameDirValue).c_str(), game_dir);
+    reg_set(key, L"NoModify", 1);
+    reg_set(key, L"NoRepair", 1);
+    RegCloseKey(key);
+    return true;
+}
+
+bool uninstall(const Layout& layout, std::wstring& error) {
+    const std::wstring& dir = layout.install_dir;
+    for (const wchar_t* name : {kEngineName, kLauncherName}) {
+        const std::wstring exe = dir + L"\\" + name;
+        if (exists(exe) && !DeleteFileW(exe.c_str())) {
+            error = L"Konnte " + exe + L" nicht entfernen. Laufen das Spiel oder der Launcher noch?";
+            return false;
+        }
+    }
+    for (const wchar_t* log : {L"nfsu.log", L"launcher.log"}) DeleteFileW((dir + L"\\" + log).c_str());
+    DeleteFileW((layout.start_menu_dir + L"\\" + kLinkName).c_str());
+    RemoveDirectoryW(layout.start_menu_dir.c_str());
+    DeleteFileW((layout.desktop_dir + L"\\" + kLinkName).c_str());
+    RegDeleteKeyW(HKEY_CURRENT_USER, layout.apps_key.c_str());
+    if (!layout.uninstall_args.empty()) RegDeleteKeyW(HKEY_CURRENT_USER, kTestKey);  // nur wenn leer
+    const std::wstring setup = dir + L"\\" + kSetupName;
+    if (lstrcmpiW(self_path().c_str(), setup.c_str()) == 0) {
+        delete_after_exit(setup, dir);
+    } else {
+        DeleteFileW(setup.c_str());
+        RemoveDirectoryW(dir.c_str());
+    }
+    return true;
+}
+
+}  // namespace nfsu::setup

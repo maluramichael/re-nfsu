@@ -71,9 +71,17 @@ Alt+Enter switches between a window and fullscreen (borderless, or exclusive wit
 `nfsu.exe` has its own icon with a red "re" badge, on the exe, the window and the taskbar, so it is not mistaken for the original game. It is drawn by [tools/make-icon.ps1](tools/make-icon.ps1) and uses nothing from the game.
 <br clear="left">
 
+## Launcher and installer
+
+`re-nfsu-setup.exe` installs the engine and the launcher for the current user to `%LOCALAPPDATA%\Programs\re-nfsu`, without admin rights. It asks for your game folder, which it only reads. The exe is not signed, so SmartScreen warns on the first start. Details (in German): [`docs/installer.md`](docs/installer.md).
+
+`re-nfsu-launcher.exe` has a control for every setting and command line switch of `nfsu.exe`. The launcher and installer are in German for now. Details (in German): [`docs/launcher.md`](docs/launcher.md).
+
+Both are built by `tools/build.ps1`; there is no published release yet.
+
 ## Layout
 
-`engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `shaders/`, `app/` (the executable), `tests/`, `validate/` (data validation tool).
+`engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `engine/config` (settings file, game folder), `shaders/`, `app/` (the executable), `launcher/`, `setup/`, `winui/` (window code shared by those two), `tests/`, `validate/` (data validation tool).
 
 ## Credits
 

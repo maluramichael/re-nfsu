@@ -21,6 +21,9 @@ add_compile_definitions(NFSU_VERSION="${NFSU_VERSION}")
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
 
 add_subdirectory(engine)
+add_subdirectory(winui)
 add_subdirectory(app)
+add_subdirectory(launcher)
+add_subdirectory(setup)  # nach app und launcher: bettet beide ein
 add_subdirectory(tests)
 add_subdirectory(validate)

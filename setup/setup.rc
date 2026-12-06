@@ -1,0 +1,24 @@
+// Dialog, Icon und Manifest von re-nfsu-setup.exe. Engine und Launcher kommen aus payload-<config>.rc.
+// Datei bleibt reines ASCII, Umlaute stehen als \x-Folgen mit vier Stellen in L"...".
+#include <windows.h>
+#include "resource.h"
+
+1 RT_MANIFEST "../winui/dialog.manifest"
+1 ICON "../app/nfsu.ico"
+
+IDD_SETUP DIALOGEX 0, 0, 300, 178
+STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "re-nfsu Setup"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    LTEXT           L"re-nfsu ist eine neue Engine f\x00fcr Need for Speed Underground (2003). Sie braucht deine eigene Installation des Spiels und \x00e4ndert sie nicht.", -1, 10, 8, 280, 18
+    LTEXT           "Spielordner (die Installation mit Global, Tracks und Cars):", -1, 10, 32, 280, 10
+    EDITTEXT        IDC_GAME, 10, 44, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Durchsuchen...", IDC_BROWSE, 236, 43, 54, 16
+    LTEXT           "", IDC_STATUS, 10, 64, 280, 30, SS_NOPREFIX
+    LTEXT           "", IDC_TARGET, 10, 100, 280, 28, SS_NOPREFIX
+    AUTOCHECKBOX    L"Verkn\x00fcpfung auf dem Desktop anlegen", IDC_DESKTOP, 10, 136, 280, 12
+    PUSHBUTTON      "Deinstallieren", IDC_UNINSTALL, 10, 156, 64, 16
+    DEFPUSHBUTTON   "Installieren", IDOK, 164, 156, 62, 16
+    PUSHBUTTON      L"Schlie\x00dfen", IDCANCEL, 230, 156, 60, 16
+END
