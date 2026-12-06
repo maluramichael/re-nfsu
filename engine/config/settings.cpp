@@ -64,7 +64,7 @@ std::string format_settings(const Settings& s, const std::string& previous) {
     const DisplaySettings& d = s.display;
     char buf[512];
     std::snprintf(buf, sizeof(buf),
-                  "# Einstellungen von nfsu.exe. Erklärung: engine/config/settings.h\n"
+                  "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
                   "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nskip_intro = %d\n",
                   window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
                   d.blur_borders ? "blur" : "black", s.skip_intro ? 1 : 0);

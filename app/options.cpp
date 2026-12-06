@@ -9,14 +9,14 @@
 namespace nfsu::app {
 
 const char* usage() {
-    return "nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
+    return "nfsu.exe [-data <game folder>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]\n"
            "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2]\n"
-           "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
-           "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
+           "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys accept,accept,accept]\n"
+           "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-skipintro | -intro] [-movie <name>]\n"
-           "          [-career <spielstand.txt>] [-testpilot] [-speed <faktor>]";
+           "          [-career <savegame.txt>] [-testpilot] [-speed <factor>] [-turbo]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -51,7 +51,7 @@ Options parse_options(int argc, char** argv) {
         std::string a = argv[i];
         if (a.size() > 2 && a[0] == '-' && a[1] == '-') a.erase(0, 1);
         auto value = [&]() -> std::string {
-            if (i + 1 >= argc) throw std::runtime_error(a + " ohne Wert\n" + usage());
+            if (i + 1 >= argc) throw std::runtime_error(a + " needs a value\n" + usage());
             return argv[++i];
         };
         if (a == "-data") o.data_dir = value();
@@ -83,7 +83,7 @@ Options parse_options(int argc, char** argv) {
                 if (comma == std::string::npos) break;
                 start = comma + 1;
             }
-            if (o.cam.size() != 5) throw std::runtime_error("-cam braucht x,y,z,kurs,neigung\n" + std::string(usage()));
+            if (o.cam.size() != 5) throw std::runtime_error("-cam needs x,y,z,yaw,pitch\n" + std::string(usage()));
         }
         else if (a == "-quit") o.quit_after = std::atof(value().c_str());
         else if (a == "-shot") o.shot_path = value();
@@ -95,7 +95,7 @@ Options parse_options(int argc, char** argv) {
             const size_t x = r.find_first_of("xX");
             o.res_width = std::atoi(r.c_str());
             o.res_height = x == std::string::npos ? 0 : std::atoi(r.c_str() + x + 1);
-            if (o.res_width < 320 || o.res_height < 240) throw std::runtime_error("-res braucht BxH, z. B. 1280x960\n" + std::string(usage()));
+            if (o.res_width < 320 || o.res_height < 240) throw std::runtime_error("-res needs WxH, e.g. 1280x960\n" + std::string(usage()));
         }
         else if (a == "-integer") o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
         else if (a == "-borders") o.borders = value();
@@ -114,15 +114,15 @@ Options parse_options(int argc, char** argv) {
                 start = comma + 1;
             }
         } else {
-            throw std::runtime_error("Unbekannte Option " + a + "\n" + usage());
+            throw std::runtime_error("Unknown option " + a + "\n" + usage());
         }
     }
     if (!o.mode.empty() && o.mode != "menu" && o.mode != "race" && o.mode != "track" && o.mode != "car")
-        throw std::runtime_error("Unbekannter Modus " + o.mode + "\n" + usage());
+        throw std::runtime_error("Unknown mode " + o.mode + "\n" + usage());
     if (!o.window.empty() && o.window != "windowed" && o.window != "borderless" && o.window != "exclusive")
-        throw std::runtime_error("Unbekannter Fenstermodus " + o.window + "\n" + usage());
+        throw std::runtime_error("Unknown window mode " + o.window + "\n" + usage());
     if (!o.borders.empty() && o.borders != "blur" && o.borders != "black")
-        throw std::runtime_error("-borders blur oder black\n" + std::string(usage()));
+        throw std::runtime_error("-borders takes blur or black\n" + std::string(usage()));
     // Unbeaufsichtigte Läufe immer im Hintergrund; die Variable erben auch Kindprozesse.
     if (o.background || o.turbo || !o.shot_path.empty() || o.quit_after > 0) set_background_mode();
     if (o.turbo && o.fixed_dt <= 0) o.fixed_dt = 1.0 / 60;  // Schritt wie ein flüssiges Spiel, nur ohne Warten
@@ -135,7 +135,7 @@ Options parse_options(int argc, char** argv) {
     if (o.tune < 0 || o.tune > 3) o.tune = 0;
     if (o.difficulty < 0 || o.difficulty > 2) o.difficulty = 1;
     if (o.event != "circuit" && o.event != "sprint" && o.event != "knockout" && o.event != "drag" && o.event != "drift")
-        throw std::runtime_error("Unbekannte Rennart " + o.event + "\n" + usage());
+        throw std::runtime_error("Unknown event type " + o.event + "\n" + usage());
     return o;
 }
 
