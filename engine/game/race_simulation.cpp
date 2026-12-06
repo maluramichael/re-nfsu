@@ -60,7 +60,10 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         d.career = setup.career;
         d.seed = setup.seed;
         if (cars.size() > 4) cars.resize(4);
-        drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d);
+        const float metre = race_->route().length() * 0.01f;  // Grenzen sind in Prozent
+        drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d,
+                                           race_->boundaries()[size_t(race_->start_index())] * metre - 40.0f,
+                                           race_->boundaries()[size_t(race_->finish_index())] * metre + 150.0f);
     }
     std::vector<StartPose> grid = race_->grid(dragging ? 4 : int(cars.size()));
     if (dragging) {
@@ -354,7 +357,8 @@ void RaceSimulation::update(float dt) {
         if (running && !race_->racer(i).finished && r.vehicle->velocity().z < -kFallSpeed &&
             r.vehicle->wheels_on_ground() == 0 && race_->request_reset(int(i), states[i]))
             continue;
-        if (!r.ai || !running || race_->racer(i).finished) {  // der Spieler darf stehen bleiben
+        const bool computer = r.ai || (drag_ && drag_->car(i).ai);
+        if (!computer || !running || race_->racer(i).finished) {  // der Spieler darf stehen bleiben
             r.stuck_for = 0;
             r.anchor = states[i].position;
             r.best_progress = race_->racer(i).progress;
@@ -385,7 +389,7 @@ void RaceSimulation::update(float dt) {
         } else {
             r.stuck_for += dt;
         }
-        if (r.ai->wants_reset() && race_->request_reset(int(i), states[i])) continue;
+        if (r.ai && r.ai->wants_reset() && race_->request_reset(int(i), states[i])) continue;
         if (r.stuck_for > kStuckReset) {
             VehicleState ahead = states[i];
             const Vec3 p = race_->route().smooth_at(race_->racer(i).sample.distance + 30.0f).point;
