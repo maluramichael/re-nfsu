@@ -75,6 +75,39 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - Das Spiegelziel liegt in D3DPOOL_DEFAULT. Damit `Device::resize` (Reset) nicht scheitert, gibt `City::draw` es am Ende jedes Bilds frei, solange der Aufrufer nicht `keep_device_resources(true)` setzt (Integrationsnotiz). Gemessen mit `NFSU_SHOT_BENCH=1` (200 Bilder, Entwicklungsrechner, VSync an): 1001 Knoten 0 24,46 ms behalten gegen 24,53 ms neu, Knoten 40 19,53 gegen 20,63, Knoten 80 19,41 gegen 19,21, 1201/5 23,08 gegen 24,21, 1301/30 19,35 gegen 19,53. Der Unterschied liegt unter 1,2 ms. Stufe 0 (ohne Spiegelung, Scheinwerfer, Flares) braucht an 1001/0 und /40 20,36 und 17,66 ms: die Effekte kosten 2 bis 4 ms, der Rest ist Sektionswahl und Zeichenaufrufe wie in Runde 1.
 - `worldbone`: Knochen in Ruhehaltung (Einheitsmatrizen), Licht als gleichmäßiges Grau 0.5 (Annahme, I). Wer HarmonicCoeff, DiffuseMin und DiffuseRange für die Welt setzt, ist nicht nachgelesen (U).
 
+## Fehlende Texturen (V)
+
+Befund (Karte 3492): auf 1301 findet die Stadt 257 Textur-Hashes in keinem geladenen Paket, auf 1001 und 1102 nur 3. Die Ersatztextur des `TextureCache` ist deckend weiß, abseits der Fahrbahn waren davon Boden, Baumkronen und Häuser weiß.
+
+**Was das Spiel tut.** Es zeichnet solche Gruppen gar nicht:
+
+1. `TexturePack_FixEntries 0x545900` merkt sich beim Laden den Record `DEFAULTALPHA` (Hash 0x66994f4a, GLOBALB) in `[0x735514]` (`0x545998..0x5459aa`).
+2. `Solid_ResolveTextures 0x53f9b0` sucht jeden Hash der Texturtabelle mit `Texture_FindByHash 0x5461c0(h, 1, 0)`. Das liefert für Unbekanntes (und für Hash 0) eben diesen Record.
+3. `Solid_QueueGroups 0x40c910` vergleicht je Gruppe den Hash des Records (+0x24) mit `[0x78a4d0]` (statisch auf string_hash("DEFAULTALPHA") gesetzt, `0x689af0`) und reiht sie bei Gleichheit nicht ein (`0x40ca03..0x40ca0c`, Sprung nach `0x40ca60`).
+
+Namen aus Caliko06 `census/names_assets.tsv` (0x545900, 0x5461c0) und `census/names_carfx.tsv` (0x40c910). `City::draw_items` macht es genauso (`CityDrawStats::groups_without_texture`).
+
+**Kommen sie später per Streaming?** Nein. Alle 343 Texturen von `STREAML1RB.BUN` liegen in Blöcken, die 1301 lädt, und die 257 sind nicht darunter. Sie stehen in Paketen anderer Strecken (`STREAML1RB_1201.BUN`, `_1206`, `STREAML1RA.BUN` und weitere), die TRACKB1301 nicht nennt. `0x4496a0` baut nur `STREAM%s.BUN` und `STREAM%s_%d.BUN` mit der eigenen Strecken-id. Die Nachauflösung `0x53f9f0` (DEFAULTALPHA-Einträge nach dem Laden eines Pakets) findet also nichts.
+
+**Warum fällt es im Spiel nicht auf?** Die Driftstrecken haben kleine Pakete (`STREAML1RB_1301.BUN` 200 Texturen, `_1201` 402), und darin ist alles, was von der Fahrbahn aus zu sehen ist: auf 1301 bis 1308 lässt der Test an bis zu 24 Routenknoten in vier Richtungen keine Gruppe aus, und ein Rennen auf 1301 (Spieleransicht, Spiegelung, Cubemap) fragt keine der 257 an. Die Zahl 257 stammt aus der Zählung beim Laden, die jeden Hash der Szeneriemodelle prüft.
+
+**Die drei auf 1001** (alle L1RA-Strecken): 0x828dcf0b (`XO_POWERTOWER_1B_00`) und 0x74cfb820 (`XB_WH_CARGOSHED1_1B_00`) hat keine Datei der Installation, 0x2f93d9e1 (`OBJ_CONTAINER_TOPS`, an `XO_CONTAINERA_1B_00`) nur `STREAML1RE_1207.BUN`. Das sind Lücken der Spieldaten.
+
+Fehlende Hashes je Strecke (Test `world_textures_all_tracks`, Obergrenzen):
+
+| Strecken | fehlen | Texturen der Szenerie |
+|---|---|---|
+| 1001..1008, 1102..1109 | 3 | 1372 |
+| 1099 | 0 | 40 |
+| 1201 / 1210 | 60 | 728 / 719 |
+| 1202 | 2 | 609 |
+| 1206 / 1214 | 108 | 719 / 724 |
+| 1207 | 5 | 300 |
+| 1301..1304 | 257 | 728 / 729 |
+| 1305..1308 | 231 | 621 |
+
+Autos: `0x40c910` hat auch Aufrufer im Autozeichnen (`0x56f549` u. a.), dort gilt dieselbe Regel (I, nicht nachgelesen). `Model::draw` zeichnet unbekannte Hashes weiter weiß.
+
 ## Was das Modul kann (Stand Runde 1, weiter gültig)
 
 - Liest die Streamingtabellen einer Strecke aus `TRACKB<id>.lzc` (Blöcke, Grenzpolygone, Sichtlisten, Immer-Liste) und die Streckentabelle aus `GLOBALB.BUN` (Region, also welche STREAM-Datei).
@@ -102,6 +135,7 @@ Bilder Runde 1: `world_render-vorher-1001-start.png`, `world_render-1001-knoten0
 | `engine/gfx/model.h/.cpp` | `Model`: Puffer und Gruppen (`bind_buffers`, `draw_group`), `Model::draw` (feste Pipeline, nfsu_validate), `MaterialTable` |
 | `tests/test_world_effects.cpp` | 7 Fälle gegen Abbild-Konstanten und Daten, dazu `world_night_shots` (Bildbelege, mit `NFSU_SHOT_BENCH=1` auch Bildzeiten; nur mit `NFSU_SHOT_DIR`) |
 | `tests/test_world_render.cpp` | Runde 1: 7 Fälle, `world_render_shots` |
+| `tests/test_world_textures.cpp` | `world_textures_all_tracks`: alle 31 Strecken laden, fehlende Hashes gegen Obergrenzen, ausgelassene Gruppen entlang der Route (etwa 40 s) |
 
 Bildbelege erzeugen:
 
@@ -138,7 +172,7 @@ Farbe nach `world.efx` (Technik `world_fixed`): ColorOp und AlphaOp Modulate2x a
 
 Die weißen Tafeln am Start waren die Absperrungen aller Rennen zugleich. Sektionen 2601..2617 enthalten je Rennen andere Absperrungen und Startgrafiken an denselben Stellen (Python-Liste um den Start von 1001: XO_TRACKBARRIERA in 2604, 2611, 2612, 2616, 2617). Das Spiel lädt nur 2600 und die Immer-Liste der Strecke: BuildWantedSet 0x444b50 nimmt fest {2500, 2400, 2600, 2499} (Wörter bei 0x444b6e..0x444b83, track.md Flow 3) und die Zeile aus 0x34154. Für 1001 ist das nur 2601 (Test `world_track_stream_1001`). Gezeichnet werden alle geladenen 26xx (0x446400, `mov eax, 0xa28` bis `cmp eax, 0xa8c`).
 
-Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in der Datei. 19 davon liegen in GLOBALB, INGAMEB oder TEX1001TRACK.BIN (Himmel SKY_OVERCASTA und SKY_OVERCASTA_CAP). Die Stadt lädt diese Dateien jetzt mit. Für 1001 bleiben 3 übrig, siehe "Offen".
+Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in der Datei. 19 davon liegen in GLOBALB, INGAMEB oder TEX1001TRACK.BIN (Himmel SKY_OVERCASTA und SKY_OVERCASTA_CAP). Die Stadt lädt diese Dateien jetzt mit. Für 1001 bleiben 3 übrig, siehe "Fehlende Texturen".
 
 ### 3. Sektionen je Kameraposition (V)
 
@@ -181,12 +215,12 @@ Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in
 - **worldbone-Licht** (U): wer HarmonicCoeff[10], DiffuseMin, DiffuseRange und BlendMatrices der Zuschauer setzt (Kandidaten: Lichter `0x40f7c0`, Lichtbaum `0x80135000`, `CarRender_LitBodyPathA` aus 0x446730 für Meshes mit Byte +0xe & 0x40, das bei 0x4081 nicht gesetzt ist). Animation (EAGL, `0x5a4de0`) fehlt.
 - **Lichtbaum 0x80135000** (TRACKB, `LightPack_Load 0x540f10` Zweig 0x541026): gelesen wird er nicht. Er gehört vermutlich zum Autolicht (I).
 - **Autos in der Spiegelung**: wie `RenderFrame_DrawCars` die Autos für Ansicht 4 klappt, ist nicht nachgelesen; der Test nimmt die Regel von 0x445ec0 (I).
-- **Gruppenquader** (`0x40c910`: Gruppenflag Bit 0 oder Ansichtsflag 0x04, sonst `0x40db20` je Gruppe) und die Texturen mit `+0x24 == [0x78a4e0]` (dort übersprungen) sind nicht umgesetzt; jede Gruppe einer sichtbaren Platzierung wird gezeichnet.
+- **Gruppenquader** (`0x40c910`: Gruppenflag Bit 0 oder Ansichtsflag 0x04, sonst `0x40db20` je Gruppe) ist nicht umgesetzt; jede Gruppe einer sichtbaren Platzierung wird gezeichnet, außer denen ohne Textur (siehe "Fehlende Texturen").
 - **Emitter** (`DrawEmitters 0x4ae650`, `Emitters_DrawFlares 0x4ae7d0`), Partikel, Autolicht-Flares (`0x570d00`, `0x570c70`) und Lichtstreifen (`0x409b70`) sind nicht in diesem Paket.
 - **Lampen-Flares**: die neun geneigten Lampen von 1001 und andere Flare-Typen als 0, 7, 8, 9 sind nicht gegen das Spiel geprüft; der Zweig mit `[0x735550] != 0` (alle Lampenlisten ohne Grenzpolygon) ist nicht umgesetzt.
 - **Zeitbasis**: `[0x73ad24]` (UV-Verschiebung) und `[0x6f08a0]`/`[0x6f0888]` (Texturanimation) laufen im Spiel als Zähler; dass beide hier als Sekunden seit dem Laden laufen dürfen, ist I.
 - **Spielerkamera**: das Spiel baut die Projektion der Spieleransicht mit `0x40dd00` (horizontale Streckung 1.1, Verhältnis * 1.21); die App nimmt `Mat4::perspective` (nicht dieses Paket). Spiegelziel und Bild haben nur bei 4:3 dasselbe Verhältnis; bei anderem Fensterformat verschiebt sich die Spiegelung leicht, wie im Spiel auch (I).
-- Aus Runde 1 weiter offen: Nachladen und Verdrängen, Hüllbaum 0x34104, Qualitätsmodus 1, Ansichtsflag 0x01 und Flag 0x100, fehlende Texturen (1001: 3, 1201: 60), `height_near` nur Schätzung, Detailstufen an der echten Bildbreite.
+- Aus Runde 1 weiter offen: Nachladen und Verdrängen, Hüllbaum 0x34104, Qualitätsmodus 1, Ansichtsflag 0x01 und Flag 0x100, `height_near` nur Schätzung, Detailstufen an der echten Bildbreite.
 
 ## Integrationsnotiz für app/
 
