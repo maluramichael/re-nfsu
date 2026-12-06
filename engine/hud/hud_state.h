@@ -88,6 +88,14 @@ struct HudState {
         bool human = false;
     };
     std::vector<BoardRow> board;   // Rangliste absteigend (leer = aus)
+    // --- Drag (HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60) ---
+    bool drag = false;              // Dragrennen: drag_HUD_test.fng, Maskenbit 0x20000000 (Hitze)
+    float engine_heat = 0;          // Engine+0x8c
+    float shift_window = 0;         // Schaltfenster W des Gangs mal Faktor (game/drag_shift)
+    uint32_t shift_message = 0;     // Sprachtext der letzten Schaltmeldung
+    int shift_message_count = 0;    // neue Meldung, wenn der Wert steigt
+    bool over_rev = false;          // Güte < 0 über der Redline: roter Bereich blinkt
+    uint32_t race_over_label = 0;   // "Blown Engine" / "Totaled!", 0 = "Race Over"
     bool has_finish_line = false; // Ziellinie Rennen +0x55c/+0x560, nur auf offenen Routen ([0x78a318])
     float finish_x = 0, finish_y = 0;
     float finish_heading = 0;

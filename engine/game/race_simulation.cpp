@@ -269,7 +269,7 @@ void RaceSimulation::physics_step(bool running) {
             // Ausgeschiedene Gegner stoßen nicht mehr an (vermutet, sie sind nur noch ein blinkendes Bild).
             if (float j = 0; !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
-                if (drag_ && running) {
+                if (drag_ && running && !test_pilot_) {  // der Test-Pilot gleitet auch durch Autos
                     if (!race_->racer(i).finished) drag_->impact(i, j);
                     if (!race_->racer(k).finished) drag_->impact(k, j);
                 }

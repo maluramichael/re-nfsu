@@ -64,7 +64,10 @@ Hud::Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, co
     // Im Driftrennen baut der Player-Konstruktor den HudManager mit HUD_Drift.fng (Paket in INGAMEB.BUN).
     const frontend::FengPackage* drift = settings.drift ? frontend::find_package(packages_, "HUD_Drift.fng") : nullptr;
     if (settings.drift && !drift) throw std::runtime_error("INGAMEB.BUN: HUD_Drift.fng fehlt");
-    model_ = std::make_unique<HudModel>(drift ? *drift : single_race_package(packages_), settings);
+    // Im Drag drag_HUD_test.fng (Spieler-Konstruktor 0x42b3e4).
+    const frontend::FengPackage* drag = settings.drag ? frontend::find_package(packages_, "drag_HUD_test.fng") : nullptr;
+    if (settings.drag && !drag) throw std::runtime_error("INGAMEB.BUN: drag_HUD_test.fng fehlt");
+    model_ = std::make_unique<HudModel>(drift ? *drift : drag ? *drag : single_race_package(packages_), settings);
     // TrackMap 0x58e540: Textur bStringHash("TRACK%d_MAP"), Rahmen aus der Streckenliste, Platzhalter aus dem Paket.
     map_texture_ = string_hash("TRACK" + std::to_string(track_id) + "_MAP");
     TrackMapBounds bounds;

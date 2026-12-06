@@ -34,6 +34,8 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         if (f & 0x10) lo |= 0x200;   // Platz
         // 0x800000 (Rangliste) braucht zusätzlich die Option 0x78a3f9 und kein Spezialkamera-Abklingen.
         if (set.rear_view) lo |= 0x1000;
+        // Drag: keine Runden und keine Zwischenzeit.
+        if (s.drag) lo &= ~0x588u;
         // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.
         if (s.racers <= 1 && !s.drift) lo &= ~0x200u;
         // Rangliste: Option 0x78a3f9 plus Player+0x30 & 0x200; hier an, sobald es eine Rangliste gibt (Drift).
@@ -44,6 +46,7 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
             lo |= 0x40;
             m.hi = 0x40000;
             if (s.drift) lo |= 0x80000000u;  // IsDriftMode 0x41f600: HudSpeedTrapDrift
+            if (s.drag) lo |= 0x20000000u;   // 0x42e70f: Motorhitze
         }
         lo |= 0x4000;  // Falschfahrt (0x42eb34 ff.)
         m.lo = lo;
@@ -165,13 +168,20 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
     drift_points_ = reg(drift_, "SP_Drift_Point");
     drift_title_ = reg(drift_, "SP_Drift_Title");
 
+    // Eigene Abweichung im Drag: auch dort erst alles unsichtbar (das Spiel lässt es), weil nicht jedes Widget des
+    // Drag-Pakets nachgebaut ist.
+    if (settings_.drag) build_drag();
+
     // HudManager 0x4a8e40 endet mit SetFlags(0xffffffff, 0) und SetFlags(0, 0).
     set_flags({0xffffffffu, 0});
     set_flags({0, 0});
 }
 
 void HudModel::choose_tach_faces(float max_rpm, float redline_rpm, const std::function<bool(uint32_t)>& has_texture) {
-    const TachFaces f = tach_faces(max_rpm, redline_rpm);
+    TachFaces f = tach_faces(max_rpm, redline_rpm);
+    if (settings_.drag)  // eigene Zifferblätter 3RDPERSONDRAG_* mit denselben Schwellen (aus den Texturnamen gefolgert)
+        for (std::string* n : {&f.lines, &f.red})
+            if (!n->empty()) n->replace(0, 10, "3RDPERSONDRAG_");
     const uint32_t lines = string_hash(f.lines);
     tach_face_missing_ = !has_texture(lines);
     if (!tach_face_missing_) screen_.set_texture(dial_, lines);
@@ -204,6 +214,7 @@ void HudModel::set_flags(const HudMask& in) {
     if (changed_lo & 0x80) set_widget_visible(split_, m);
     if (changed_lo & 0x20000) set_widget_visible(style_, m);
     if (changed_lo & 0x80000000u) set_widget_visible(drift_, m);
+    if (changed_lo & 0x20000000u) set_widget_visible(heat_, m);
     if (changed_lo & 0x4000) set_widget_visible(wrong_way_, m);
     if (changed_hi & 0x20000) set_widget_visible(countdown_, m);
     mask_ = m;
@@ -218,6 +229,7 @@ void HudModel::update(const HudState& s, float dt_seconds) {
     }
     if (tach_.active(mask_)) update_tach(s);
     if (turbo_.active(mask_)) update_turbo(s);
+    if (settings_.drag && tach_.active(mask_)) update_drag(s);
     if (position_.active(mask_)) update_position(s);
     if (nos_.active(mask_)) update_nos(s);
     if (drift_.active(mask_)) update_drift(s, dt_seconds);
@@ -237,8 +249,10 @@ void HudModel::update_tach(const HudState& s) {
     const int game_gear = game_gear_from(s.gear);
     screen_.set_text(gear_, std::string(1, gear_char(game_gear)));
     screen_.set_color(gear_, s.shift_pending ? 0xff0080c0u : 0xffff8040u);
-    screen_.set_visible(shift_light_,
-                        shift_light_on(s.rpm, s.shift_up_rpm, s.shift_class, game_gear, s.shift_light_mode));
+    // Im Drag steuert update_drag das Schaltlicht mit dem eigenen Fenster.
+    if (!settings_.drag)
+        screen_.set_visible(shift_light_,
+                            shift_light_on(s.rpm, s.shift_up_rpm, s.shift_class, game_gear, s.shift_light_mode));
     if (tach_face_missing_) {
         screen_.set_visible(dial_, false);
         screen_.set_visible(redline_, false);
@@ -411,7 +425,8 @@ void HudModel::update_race_over(const HudState& s) {
         screen_.run_script(ro_backing_, "Animate");
         ro_animated_ = true;
     }
-    if (s.racer_state == 3) screen_.set_label(ro_message_, 0xc246a543);  // "You were knocked out!" ("%s")
+    if (s.race_over_label) screen_.set_label(ro_message_, s.race_over_label);  // Drag: ausgeschieden
+    else if (s.racer_state == 3) screen_.set_label(ro_message_, 0xc246a543);  // "You were knocked out!" ("%s")
     else screen_.set_label(ro_message_, 0x1f98f615);  // "Race Over"
 }
 

@@ -28,10 +28,13 @@ struct HudSettings {
     bool rear_view = false;                          // 0x78a3f4 (Rückspiegel, Bit 0x1000)
     bool countdown_widget = true;                    // 0x700e8c == 0 setzt hi 0x20000
     bool drift = false;                              // Driftrennen: Paket HUD_Drift.fng
+    bool drag = false;                               // Dragrennen: Paket drag_HUD_test.fng
 };
 
-// Player::ComputeHudFlags 0x42e620 für ein Einzelrennen (Fall Player +0x20 == 0, ein Mensch, kein Drift,
-// kein Drag, nicht online). Nach dem Ziel (Rennen beendet, Zustand 4) gilt der Zweig 0x40004.
+// Nadelwinkel des Drag-Tachos in Grad (hud_drag.cpp).
+float drag_needle_degrees(float rpm, float max_rpm);
+
+// Player::ComputeHudFlags 0x42e620 für ein Einzelrennen (Fall Player +0x20 == 0, ein Mensch, nicht online). Nach dem Ziel (Rennen beendet, Zustand 4) gilt der Zweig 0x40004.
 HudMask compute_hud_mask(const HudState& state, const HudSettings& settings);
 
 class HudModel {
@@ -73,6 +76,8 @@ private:
     void update_wrong_way(const HudState& s);
     void update_race_over(const HudState& s);
     void update_countdown(const HudState& s);
+    void build_drag();                          // hud_drag.cpp
+    void update_drag(const HudState& s);        // HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60
 
     HudScreen screen_;
     HudSettings settings_;
@@ -119,6 +124,12 @@ private:
     int drift_mult_shown_ = 1;
     float drift_blink_ = 0, drift_red_for_ = 0;
     bool drift_blink_on_ = true;
+    // Drag (Widget heat_)
+    int shift_back_ = -1, shift_message_ = -1, overheat_icon_ = -1;
+    int heat_bars_[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+    int shift_message_seen_ = 0;
+    int shift_light_state_ = -1;  // drag::ShiftLight, -1 = noch keins
+    bool over_rev_shown_ = false, overheat_blinking_ = false;
 };
 
 }  // namespace nfsu::hud

@@ -45,6 +45,10 @@ public:
     uint32_t color(int object) const;                 // GetHudObjectColor 0x49fc90
     void set_rotation_z(int object, float degrees);   // FEngSetRotationZ 0x4f6a70
     void set_size(int object, float sx, float sy);    // Datenblock Size (Bilder in Pixeln, Text als Faktor)
+    // Drehung um den Drehpunkt (Datenblock Pivot) statt um die Objektmitte, je Objekt eingeschaltet (Drag-Nadel).
+    void use_pivot(int object) {
+        if (object >= 0) overrides_[object].pivot = true;
+    }
 
     // FEObject::SetScript 0x4f6b70 (Name wird mit FEng::HashName gesucht) und der Test 0x4f6ce0
     // "läuft gerade das Skript mit diesem Namen".
@@ -61,6 +65,7 @@ private:
         std::optional<uint32_t> argb;
         std::optional<float> rotation;  // Grad
         std::optional<float> size_x, size_y;
+        bool pivot = false;
     };
     frontend::PackagePlayer player_;
     std::vector<Override> overrides_;

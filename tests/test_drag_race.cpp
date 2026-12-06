@@ -164,6 +164,21 @@ NFSU_TEST_DATA(drag_player_race) {
     check(car.shifts == driver.shifts + 1 && car.perfect >= driver.shifts, "Start und jede Schaltung gezählt und perfekt");
 }
 
+NFSU_TEST_DATA(drag_career_pilot) {
+    // Prüfläufe der Karriere (-testpilot) müssen auch im Drag gewinnen.
+    for (const int track : kDragTracks) {
+        RaceSetup setup = drag_setup(track);
+        setup.career = true;
+        setup.test_pilot = true;
+        RaceSimulation sim(game_dir, setup);
+        for (int i = 0; i < 60 * 60 && !sim.race().racer(0).finished; ++i) sim.update(kDt);
+        const RacerStatus& me = sim.race().racer(0);
+        check(me.finished && !me.retired && me.finish_place == 1,
+              std::to_string(track) + ": Test-Pilot gewinnt (Platz " + std::to_string(me.finish_place) + ", Grund " +
+                  std::to_string(me.retired) + ")");
+    }
+}
+
 NFSU_TEST_DATA(drag_ai_race) {
     for (const int track : kDragTracks) {
         RaceSetup setup = drag_setup(track);

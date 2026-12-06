@@ -132,6 +132,12 @@ WorldTransform HudScreen::world(int object) const {
     }
     // Neuer Punkt p' = (p.x * m00 + p.y * m10, p.x * m01 + p.y * m11), danach die Achsen des Elternteils.
     const float ax[2] = {w.axis_x[0], w.axis_x[1]}, ay[2] = {w.axis_y[0], w.axis_y[1]};
+    if (overrides_[object].pivot) {
+        const float vx = d.f(frontend::data_offset::Pivot), vy = d.f(frontend::data_offset::Pivot + 1);
+        const float ox = vx - (vx * m00 + vy * m10), oy = vy - (vx * m01 + vy * m11);
+        w.origin_x += ax[0] * ox + ay[0] * oy;
+        w.origin_y += ax[1] * ox + ay[1] * oy;
+    }
     for (int k = 0; k < 2; ++k) {
         w.axis_x[k] = m00 * ax[k] + m01 * ay[k];
         w.axis_y[k] = m10 * ax[k] + m11 * ay[k];
