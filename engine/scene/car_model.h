@@ -59,6 +59,9 @@ struct CarOptions {
                                               // "BBS_STYLE01_17_23" (Teil "BBS CH 17"); leer = Serienrad
     bool brake_lights = false;                // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
     int traffic_skin = 1;                     // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
+    // Teile eines Presets (assets/car_presets.h): (Slot, Teilhash CarPart +8). Ersetzt Serienteil, paint und rim
+    // für Geometrie-Slots und den Lack (0x4b26f0); die Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten.
+    std::vector<std::pair<uint8_t, uint32_t>> parts;
 };
 
 // Materialkonstanten für car.efx aus einem Material-Record wie 0x40fae0 (vor der Flag-Regel).

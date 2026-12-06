@@ -5,21 +5,24 @@
 #include <string>
 #include <vector>
 
+#include "assets/car_presets.h"
 #include "game/career_run.h"
 #include "game/race_simulation.h"
 
 namespace nfsu {
 
-// Gegner eines Events: Time-Trial fährt allein, Drift hat drei Wertungsgegner (0x4b5df0, ids 100..102), sonst
-// die Gegnerzeilen +0xd4 (Anzahl +0x128).
+// Gegner eines Events: die Gegnerzeilen +0xd4 (Anzahl +0x128; Drift-Events haben drei Wertungsgegner), Time-Trial
+// fährt allein.
 int career_opponent_count(const CareerEvent& event);
 
-// Teilnehmer: Spieler (id 0) und Gegner (id 100 + k) mit Namen aus der Gegnerzeile. opponent_cars: je Gegner ein
-// CarTypeInfo-Name.
+// Teilnehmer: Spieler (id 0) und Gegner (id 100 + k) mit Namen und Auto aus der Gegnerzeile: der Preset-Hash +0xc
+// wählt eine Zeile aus 0x30220 (0x4b4040). Ein unbekannter Hash gäbe im Original ein Zufallsauto (kommt in den
+// Daten nicht vor), hier das Auto des Spielers.
 std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::string& player_car,
-                                           const std::vector<std::string>& opponent_cars);
+                                           const std::vector<CarPreset>& presets);
 
-// Rennen der laufenden Etappe: Strecke, Runden, Richtung, Rennart, Autos, Leistungsstufen, Schwierigkeit.
+// Rennen der laufenden Etappe: Strecke, Runden, Richtung, Rennart, Autos, Leistungsstufen, Schwierigkeit, je Gegner
+// das Können und die Gummiband-Stärke des Events.
 RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& levels);
 
 // Ergebniszeilen aus dem Rennen: Platz nach Zieleinlauf, sonst nach Position. Teilnehmer k des Rennens ist

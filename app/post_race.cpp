@@ -84,6 +84,11 @@ ModeRequest career_race_request(const CareerStore& store) {
     log_line("Karriere: Event %u, Etappe %d von %d, Strecke %d%s, %s, %d Runde(n), %u Gegner, Schwierigkeit %d",
              run.event().id, run.stage_index() + 1, run.stage_count(), run.stage().track, next.reverse ? " rückwärts" : "",
              next.event.c_str(), int(run.stage().laps), unsigned(run.entrants().size() - 1), run.difficulty());
+    for (size_t k = 1; k < run.entrants().size(); ++k) {
+        const CarPreset* preset = find_car_preset(store.presets, run.entrants()[k].preset);
+        log_line("Karriere: Gegner %s fährt %s (Preset %s)", run.entrants()[k].name.c_str(), run.entrants()[k].car.c_str(),
+                 preset ? preset->key.c_str() : "unbekannt");
+    }
     return next;
 }
 

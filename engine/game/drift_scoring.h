@@ -63,7 +63,8 @@ public:
     // der Strecke, direction: Auswahl der Zonen (0 vorwärts, 1 rückwärts). Gegner bekommen die Namen aus names.
     DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuning, int perf_class, float perf_measure,
                  int difficulty, const std::vector<TrackZone>& zones, int direction, std::vector<std::string> names,
-                 uint32_t seed);
+                 uint32_t seed,
+                 const std::vector<int>& skills = {}, float event_factor = 1.0f);
 
     void update(const DriftFrame& f);
 

@@ -5,7 +5,9 @@
 // und nichts geschrieben (core/background.h), Testläufe ändern so nie die Karriere des Spielers.
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "assets/car_presets.h"
 #include "game/career.h"
 #include "game/career_run.h"
 
@@ -15,6 +17,7 @@ struct Options;
 
 struct CareerStore {
     std::unique_ptr<Career> career;
+    std::vector<CarPreset> presets;  // Autos der Gegner (FrontB 0x30220)
     std::string path;  // leer: nicht speichern
     std::unique_ptr<CareerRun> run;  // laufendes Event, überlebt die Moduswechsel zwischen den Etappen
 

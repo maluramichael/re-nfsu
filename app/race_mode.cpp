@@ -26,10 +26,12 @@ namespace {
 constexpr float kFinishLinger = 4.0f;  // Sekunden nach dem Ziel bis zum Ergebnis
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
-CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint, const std::string& rim) {
+CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint, const std::string& rim,
+                     const CarPreset* preset) {
     CarOptions o;
     if (!paint.empty()) o.paint = paint;
     o.rim = rim;
+    if (preset) o.parts = preset->parts;
     try {
         return assemble_car(catalog, car, o);
     } catch (const std::exception& e) {
@@ -97,7 +99,12 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         const SimRacer& r = sim_->racer(k);
         const bool human = k == 0;
         const std::string paint = human && request.car == opt.car ? opt.paint : human ? "" : kOpponentPaints[(k - 1) % 3];
-        const CarAssembly assembly = assemble(catalog, r.car, paint, human && request.car == opt.car ? opt.rim : "");
+        // Karrieregegner tragen Lack und Anbauteile ihres Presets.
+        const CarPreset* preset = run && !human && k < run->entrants().size()
+                                      ? find_car_preset(ctx.career->presets, run->entrants()[k].preset)
+                                      : nullptr;
+        const CarAssembly assembly =
+            assemble(catalog, r.car, paint, human && request.car == opt.car ? opt.rim : "", preset);
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
         std::vector<uint32_t> solids;
         for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);

@@ -64,13 +64,13 @@ StyleItemDesc load_style_item(const ChunkFile& globalb, int row) {
 // BuildLeaderBoard 0x43de90 und Init 0x43dd40 für das Einzelrennen: der Spieler und 3 Wertungsgegner.
 DriftScoring::DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuning, int perf_class, float perf_measure,
                            int difficulty, const std::vector<TrackZone>& zones, int direction,
-                           std::vector<std::string> names, uint32_t seed)
+                           std::vector<std::string> names, uint32_t seed, const std::vector<int>& skills, float event_factor)
     : desc_(drift), k_(std::clamp(perf_class, 0, 3)) {
     threshold_ = kStepPoints[k_][0];
     // P = clamp(0.35 g + 0.65, 0.65, 1) mit g = clamp((RideInfo+0x428 - 140) * 10 / 631, 0, 10) (0x57f260);
-    // E (Event-Faktor [0x78a370]) im Schnellrennen 1.0 (vermutet).
+    // E (Event-Faktor, Ghidra [0x78a380] = EventDesc +0x13c) im Schnellrennen 1.0 (vermutet).
     const float g = std::clamp((perf_measure - 140.0f) * 10.0f / (771.0f - 140.0f), 0.0f, 10.0f);
-    opponent_scale_ = std::clamp((1.0f - kOpponentMin) * g + kOpponentMin, kOpponentMin, 1.0f);
+    opponent_scale_ = std::clamp((1.0f - kOpponentMin) * g + kOpponentMin, kOpponentMin, 1.0f) * event_factor;
     board_.push_back({"Player", 0, true, 0});
     const int d = std::clamp(difficulty, 0, 2);
     for (int j = 0; j < 3; ++j) {
@@ -82,6 +82,8 @@ DriftScoring::DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuni
                 skill = i;
                 break;
             }
+        // Karriere: Können aus der Gegnerzeile statt des Wurfs.
+        if (size_t(j) < skills.size()) skill = std::clamp(skills[size_t(j)], 0, 9);
         Opponent o;
         o.id = 100 + j;
         o.lo = tuning.v[size_t(224 + 21 * skill + 17)];  // Skill-Satz +0x44

@@ -227,6 +227,25 @@ private:
             paint_ = db.find_by_name(CarSlot::BasePaint, options_.paint);
             if (!paint_) throw std::runtime_error("Lack '" + options_.paint + "' nicht in der Teile-Datenbank");
         }
+        apply_preset_parts();
+    }
+
+    // Preset-Teile einsetzen: das Teil dieses Autos mit dem Hash, sonst das eines gemeinsamen Ordners.
+    void apply_preset_parts() {
+        const uint32_t car_hash = info_.hash();
+        for (const auto& [slot, hash] : options_.parts) {
+            const bool paint = slot == static_cast<uint8_t>(CarSlot::BasePaint);
+            if (!paint && (slot >= kGeometrySlotCount || slot == static_cast<uint8_t>(CarSlot::Brake))) continue;
+            const CarPart* found = nullptr;
+            for (const CarPart& p : catalog_.parts().parts()) {
+                if (p.slot != slot || p.part_hash != hash) continue;
+                if (!found || p.car_hash == car_hash) found = &p;
+                if (p.car_hash == car_hash) break;
+            }
+            if (!found) continue;
+            if (paint) paint_ = found;
+            else slots_[slot] = found;
+        }
     }
 
     void remap(uint32_t from, uint32_t to) { texture_remap_[from] = to; }

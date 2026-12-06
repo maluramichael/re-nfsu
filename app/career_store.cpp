@@ -14,7 +14,9 @@ namespace nfsu::app {
 std::unique_ptr<CareerStore> CareerStore::open(const Options& opt) {
     auto store = std::make_unique<CareerStore>();
     try {
-        store->career = std::make_unique<Career>(load_career_events(ChunkFile::load(path_join(opt.data_dir, "FrontEnd\\FrontB.lzc"))));
+        const ChunkFile frontb = ChunkFile::load(path_join(opt.data_dir, "FrontEnd\\FrontB.lzc"));
+        store->career = std::make_unique<Career>(load_career_events(frontb));
+        store->presets = load_car_presets(frontb);
     } catch (const std::exception& e) {
         log_line("Karriere: keine Eventdaten (%s)", e.what());
         return nullptr;

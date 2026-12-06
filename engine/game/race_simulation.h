@@ -40,6 +40,10 @@ struct RaceSetup {
     // Können der KI 0..9 (Schnellrennen mittel: 3..5 nach 0x77a428, vermutet die Mitte) und Gummiband an
     // ([0x78a400], Optionsbyte des Schnellrennens +0x1f).
     int ai_skill = 4;
+    // Karriere: Können je Gegner (EventDesc Gegnerzeile +0x10 je Schwierigkeit), sonst ai_skill.
+    std::vector<int> opponent_skills;
+    float rubber_strength = 1.0f;  // S des Gummibands ([0x78a404] = EventDesc +0x12c, Schnellrennen 1.0)
+    float drift_factor = 1.0f;     // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
     // Leistungsstufe 0..3 aller Pfade (BuildCarPhysicsInfo 0x575960). Die KI übernimmt die Stufen des Spielers
     // (Gegner mit Wertung -1, Caliko06 rivals.md).
     int tune = 0;
@@ -55,6 +59,7 @@ struct SimRacer {
     std::unique_ptr<Vehicle> vehicle;
     std::unique_ptr<AiDriver> ai;  // Gegner; beim Spieler nur mit autodrive
     float stuck_for = 0;           // Sekunden ohne kStuckDistance Fortschritt (nur KI)
+    int skill = 4;                 // 0..9 (KI-Fahrer vtable+0x58)
     Vec3 anchor;                   // Ort, an dem diese Zeit begann
     VehicleControls last_controls; // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
     float rubber_timer = 0;        // Zeit seit der letzten Gummiband-Rechnung (ctx+0x420)
@@ -129,7 +134,7 @@ private:
     double clock_ = 1;          // Uhr der Drift-Wertung in s
     std::unique_ptr<DriftScoring> drift_;
     RacerAiTuning ai_tuning_;
-    int ai_skill_ = 4;
+    float rubber_strength_ = 1.0f;
     bool catch_up_ = true;
     bool test_pilot_ = false;
     float pilot_speed_ = 0;

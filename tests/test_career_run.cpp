@@ -155,12 +155,13 @@ NFSU_TEST_DATA(career_post_race_screens) {
 
 // Rookie Tournament (Event 6) aus den Daten, alle drei Etappen mit dem Prüfpiloten gefahren.
 NFSU_TEST_DATA(career_tournament_drive) {
-    Career career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    Career career(load_career_events(frontb));
     career.new_game("MIATA", 1);
     const CareerEvent* e = career.event(6);
     check(e && e->kind == 1 && e->stages.size() == 3, "Event 6: Turnier mit drei Etappen");
     if (!e) return;
-    CareerRun run(*e, 1, career_entrants(*e, "MIATA", {"CIVIC", "GOLF", "NEON"}));
+    CareerRun run(*e, 1, career_entrants(*e, "MIATA", load_car_presets(frontb)));
     career.start_event(6);
     int stages = 0;
     for (;;) {

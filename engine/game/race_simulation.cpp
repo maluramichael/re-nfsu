@@ -36,7 +36,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     info_ = *info;
     car_infos_ = load_car_infos(globalb);
     ai_tuning_ = load_racer_ai_tuning(globalb);
-    ai_skill_ = setup.ai_skill;
+    rubber_strength_ = setup.rubber_strength;
     catch_up_ = setup.catch_up;
     test_pilot_ = setup.test_pilot;
     pilot_speed_ = setup.pilot_speed;
@@ -55,6 +55,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         race_->add_racer(human ? "Spieler" : cars[k], human);
         SimRacer r;
         r.car = cars[k];
+        r.skill = !human && k - 1 < setup.opponent_skills.size() ? setup.opponent_skills[k - 1] : setup.ai_skill;
         const CarInfo& stock = find_car_info(car_infos_, cars[k]);
         const UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
         bool tuned = false;
@@ -105,7 +106,8 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         const Vehicle& me = *racers_[0].vehicle;
         drift_ = std::make_unique<DriftScoring>(load_style_item(globalb, 0), ai_tuning_, me.performance_class(),
                                                 me.performance_measure(), setup.difficulty, track_.zones,
-                                                setup.reverse ? 1 : 0, setup.opponent_cars, uint32_t(setup.track_id));
+                                                setup.reverse ? 1 : 0, setup.opponent_cars, uint32_t(setup.track_id),
+                                                setup.opponent_skills, setup.drift_factor);
     }
     race_->start();
 }
@@ -159,7 +161,8 @@ void RaceSimulation::update_rubber_band(size_t i) {
     const RacerStatus& ai = race_->racer(i);
     const RacerStatus& player = race_->racer(0);
     RubberBandInput in;
-    in.skill = ai_skill_;
+    in.skill = r.skill;
+    in.strength = rubber_strength_;
     in.race_seconds = float(race_->race_time());
     in.gap_m = (ai.progress - player.progress) * race_->route().length();
     in.speed_ai = r.vehicle->speed();
@@ -217,7 +220,7 @@ void RaceSimulation::physics_step(bool running) {
             r.nitro_wait += kStep;
             const Vehicle& v = *r.vehicle;
             if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
-                r.nitro_wait >= ai_tuning_.nitro_wait(ai_skill_)) {
+                r.nitro_wait >= ai_tuning_.nitro_wait(r.skill)) {
                 c.nitrous = true;
                 r.nitro_wait = 0;
             }

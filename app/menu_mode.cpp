@@ -13,7 +13,6 @@
 #include "gfx/device.h"
 #include "platform/window.h"
 #include "post_race.h"
-#include "scene_util.h"
 
 namespace nfsu::app {
 namespace {
@@ -141,8 +140,7 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
     }
     c.set_difficulty(start.difficulty);
     c.start_event(e->id);
-    const std::vector<std::string> cars = pick_opponents(CarCatalog(ctx_.options.data_dir), c.car(), career_opponent_count(*e));
-    ctx_.career->run = std::make_unique<CareerRun>(*e, start.difficulty, career_entrants(*e, c.car(), cars));
+    ctx_.career->run = std::make_unique<CareerRun>(*e, start.difficulty, career_entrants(*e, c.car(), ctx_.career->presets));
     request(career_race_request(*ctx_.career));
 }
 

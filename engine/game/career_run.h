@@ -19,6 +19,7 @@ struct CareerEntrant {
     int id = 0;
     std::string name;
     std::string car;  // CarTypeInfo-Name
+    uint32_t preset = 0;  // Preset-Hash der Gegnerzeile (assets/car_presets.h)
 };
 
 // Ergebniszeile einer Etappe (0x15c Byte: +0 Platz, +4 id, +8 im Ziel, +0x10 Zeit).
