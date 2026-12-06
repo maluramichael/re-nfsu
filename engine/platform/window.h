@@ -22,6 +22,11 @@ public:
     int width() const { return width_; }
     int height() const { return height_; }
     bool key_down(int virtual_key) const { return keys_[virtual_key & 0xff]; }
+    // Die Maustasten zählen mit (VK_LBUTTON, VK_RBUTTON). take_release: true einmalig, nachdem eine Taste
+    // losgelassen wurde, auch wenn Drücken und Loslassen im selben Bild kamen. forget_releases: alles davor
+    // verwerfen, auch Tasten, die jetzt noch gedrückt sind (zum Überspringen von Filmen).
+    bool take_release(int virtual_key);
+    void forget_releases();
     // Escape schließt das Fenster (Standard). Das Rennen schaltet das ab und nutzt Escape für die Pause.
     void set_escape_closes(bool on) { escape_closes_ = on; }
 
@@ -65,6 +70,9 @@ private:
     bool resized_ = false;
     bool closed_ = false;
     bool keys_[256] = {};
+    bool released_[256] = {};  // losgelassen und noch nicht abgeholt
+    bool stale_[256] = {};     // beim letzten forget_releases schon gedrückt
+    void release_key(int virtual_key);
     bool escape_closes_ = true;
     bool toggle_requested_ = false;
     bool want_capture_ = false;

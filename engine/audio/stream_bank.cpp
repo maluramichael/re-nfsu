@@ -3,6 +3,8 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "audio/scdl.h"
+
 namespace nfsu::audio {
 namespace {
 
@@ -115,17 +117,8 @@ bool StreamDecoder::decode_next_block() {
             break;
         }
         if (!tag_is(chunk, 0, "SCDl")) continue;  // SCCl
-        // Block (0x6505f0): +8 Probenzahl (Bit 31 ausgeblendet), +0xc je Kanal ein u32-Offset,
-        // Kanaldaten ab +0xc + 4 * Kanäle + Offset.
-        const size_t ch = info_.header.channels;
-        const size_t frames = chunk.read<uint32_t>(8) & 0x7fffffffu;
+        const size_t frames = decode_scdl(chunk, decoders_, block_);  // Aufbau: scdl.h
         if (frames == 0) continue;
-        block_.resize(frames * ch);
-        const size_t base = 0xc + 4 * ch;
-        for (size_t k = 0; k < ch; ++k) {
-            const size_t off = chunk.read<uint32_t>(0xc + 4 * k);
-            decoders_[k].decode(chunk, base + off, frames, block_.data() + k, ch);
-        }
         block_frames_ = frames;
         block_read_ = 0;
         return true;

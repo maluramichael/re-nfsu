@@ -223,6 +223,25 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
+void Window::release_key(int vk) {
+    // Nur was dieses Fenster auch als gedrückt gesehen hat (nicht die Eingabetaste von Alt+Enter).
+    if (keys_[vk] && !stale_[vk]) released_[vk] = true;
+    keys_[vk] = stale_[vk] = false;
+}
+
+bool Window::take_release(int virtual_key) {
+    const bool r = released_[virtual_key & 0xff];
+    released_[virtual_key & 0xff] = false;
+    return r;
+}
+
+void Window::forget_releases() {
+    for (int i = 0; i < 256; ++i) {
+        released_[i] = false;
+        stale_[i] = keys_[i];
+    }
+}
+
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_SYSKEYDOWN:
@@ -241,7 +260,21 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_KEYUP:
         case WM_SYSKEYUP:
-            keys_[wp & 0xff] = false;
+            release_key(int(wp & 0xff));
+            return 0;
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
+            keys_[VK_LBUTTON] = true;
+            return 0;
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONDBLCLK:
+            keys_[VK_RBUTTON] = true;
+            return 0;
+        case WM_LBUTTONUP:
+            release_key(VK_LBUTTON);
+            return 0;
+        case WM_RBUTTONUP:
+            release_key(VK_RBUTTON);
             return 0;
         case WM_SYSCHAR:
             if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
@@ -265,6 +298,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KILLFOCUS:
             // Tasten nicht festhalten, deren Loslassen ein anderes Fenster bekommt (Alt nach Alt-Tab).
             for (bool& k : keys_) k = false;
+            for (bool& k : stale_) k = false;
             update_capture();
             break;
         case WM_SIZE:

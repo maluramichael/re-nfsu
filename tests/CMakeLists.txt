@@ -4,5 +4,7 @@ add_executable(nfsu_test ${NFSU_TEST_SOURCES})
 target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
 # Konsolenprogramm, Subsystem-Version 5.01 für XP.
 set_target_properties(nfsu_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
+# Referenz-Prüfsummen unter tests/data (Filme gegen ffmpeg).
+target_compile_definitions(nfsu_test PRIVATE NFSU_TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 # Die Kommandozeile der App (Vorrang vor nfsu.ini) läuft im Test mit.
 target_sources(nfsu_test PRIVATE ${CMAKE_SOURCE_DIR}/app/options.cpp)
