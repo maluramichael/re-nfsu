@@ -10,9 +10,23 @@
 #include "core/log.h"
 
 namespace nfsu {
+namespace {
+
+// d3d9.dll zur Laufzeit laden statt gegen d3d9.lib zu linken (re-playbook HANDBUCH.md Abschnitt 3): Fehlt DirectX 9,
+// startet die Exe trotzdem und sagt, was fehlt. Die DLL bleibt bis zum Ende des Prozesses geladen.
+IDirect3D9* create_d3d9() {
+    HMODULE dll = LoadLibraryA("d3d9.dll");
+    if (!dll) throw std::runtime_error("d3d9.dll fehlt: bitte DirectX 9.0c installieren");
+    using Create = IDirect3D9*(WINAPI*)(UINT);
+    const auto create = reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dll, "Direct3DCreate9")));
+    if (!create) throw std::runtime_error("d3d9.dll ohne Direct3DCreate9: bitte DirectX 9.0c installieren");
+    return create(D3D_SDK_VERSION);
+}
+
+}  // namespace
 
 Device::Device(HWND window, int width, int height) {
-    d3d_ = ComPtr<IDirect3D9>(Direct3DCreate9(D3D_SDK_VERSION));
+    d3d_ = ComPtr<IDirect3D9>(create_d3d9());
     if (!d3d_) throw std::runtime_error("Direct3DCreate9 fehlgeschlagen (DirectX 9.0c installiert?)");
 
     D3DADAPTER_IDENTIFIER9 id = {};

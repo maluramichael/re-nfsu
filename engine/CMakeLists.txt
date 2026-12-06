@@ -34,4 +34,5 @@ endforeach()
 add_library(nfsu_engine STATIC ${NFSU_ENGINE_SOURCES} ${NFSU_SHADER_HEADERS})
 target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_BINARY_DIR})
 # dsound: Tonausgabe (engine/audio/device.cpp), dsound.lib aus dem Windows SDK 7.1A, XP-tauglich.
-target_link_libraries(nfsu_engine PUBLIC d3d9 dsound dinput8)
+# d3d9.dll wird zur Laufzeit geladen (gfx/device.cpp), deshalb kein d3d9.lib.
+target_link_libraries(nfsu_engine PUBLIC dsound dinput8)
