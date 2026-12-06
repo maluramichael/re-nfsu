@@ -40,6 +40,7 @@ struct Options {
     int integer_scale = -1;       // -integer 0|1
     std::string borders;          // -borders blur|black
     int skip_intro = -1;          // -skipintro (1) / -intro (0): Intro-Filme; -1 = aus nfsu.ini, sonst Vorgabe an
+    std::string movie;            // -movie <name>: einen Film aus Movies/ spielen, dann Menü (app/movie_mode.h)
     std::string career_file;      // -career <datei>: Spielstand der Karriere (app/career_store.h)
 };
 

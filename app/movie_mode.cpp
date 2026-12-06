@@ -1,0 +1,161 @@
+#include "movie_mode.h"
+
+#include <exception>
+
+#include "audio/mixer.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "game_audio.h"
+#include "gfx/device.h"
+#include "gfx/video_surface.h"
+#include "gfx/viewport.h"
+#include "media/ea_movie.h"
+#include "media/movie_names.h"
+#include "media/movie_player.h"
+#include "media/yuv.h"
+#include "platform/window.h"
+
+namespace nfsu::app {
+namespace {
+
+// So weit schreibt die Tonausgabe voraus (audio/device.h: rund 100 ms vor dem Abspielzeiger).
+constexpr double kAudioLead = 0.1;
+
+double now_seconds() {
+    LARGE_INTEGER freq, now;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&now);
+    return double(now.QuadPart) / double(freq.QuadPart);
+}
+
+}  // namespace
+
+ModeRequest with_movies(const std::string& data_dir, const std::vector<std::string>& names, ModeRequest then) {
+    std::vector<std::string> files;
+    const std::string folder = path_join(data_dir, "Movies");
+    for (const std::string& name : names) {
+        if (name.empty()) continue;
+        bool found = false;
+        for (const std::string& candidate : media::movie_name_candidates(name)) {
+            const std::string path = path_join(folder, candidate + ".mad");
+            if (!file_exists(path)) continue;
+            files.push_back(path);
+            found = true;
+            break;
+        }
+        if (!found) log_line("Film %s: keine Datei in %s", name.c_str(), folder.c_str());
+    }
+    if (files.empty()) return then;
+    ModeRequest r;
+    r.mode = "movie";
+    r.movies = std::move(files);
+    r.then = std::make_shared<const ModeRequest>(std::move(then));
+    return r;
+}
+
+MovieMode::MovieMode(Context& ctx, const ModeRequest& request) : ctx_(ctx), files_(request.movies) {
+    if (request.then) then_ = *request.then;
+    else then_.mode = "menu";
+    ctx.audio.stop_all();
+    ctx.window.set_escape_closes(false);
+    SetWindowTextA(ctx.window.handle(), "nfsu");
+    open_next();
+}
+
+MovieMode::~MovieMode() {
+    close();
+    ctx_.window.set_escape_closes(true);
+}
+
+void MovieMode::close() {
+    if (movie_ && player_) {
+        const size_t n = player_->decoded_frames();
+        log_line("Film: %u von %u Bildern, %.1f s, Dekodieren und Wandeln im Mittel %.2f ms je Bild", unsigned(n),
+                 unsigned(movie_->frame_count()), player_->seconds(), n ? decode_seconds_ * 1000.0 / double(n) : 0.0);
+    }
+    if (voice_) voice_->stop();
+    voice_.reset();
+    surface_.reset();
+    player_.reset();
+    movie_.reset();
+}
+
+bool MovieMode::open_next() {
+    close();
+    while (next_ < files_.size()) {
+        const std::string& path = files_[next_++];
+        try {
+            movie_ = std::make_unique<media::EaMovie>(read_file(path));
+            player_ = std::make_unique<media::MoviePlayer>(*movie_);
+            surface_ = std::make_unique<VideoSurface>(ctx_.device.get(), movie_->width(), movie_->height());
+            sound_started_ = false;
+            decode_seconds_ = 0;
+            ctx_.window.forget_releases();
+            log_line("Film: %s, %d x %d, %u Bilder, %.1f s", path.c_str(), movie_->width(), movie_->height(),
+                     unsigned(movie_->frame_count()), movie_->duration());
+            return true;
+        } catch (const std::exception& e) {
+            log_line("Film %s: %s", path.c_str(), e.what());
+            close();
+        }
+    }
+    return false;
+}
+
+bool MovieMode::skip_wanted() {
+    bool skip = false;
+    // Alle abholen, damit nichts für den nächsten Film liegen bleibt.
+    for (const int key : {VK_ESCAPE, VK_RETURN, VK_LBUTTON, VK_RBUTTON}) skip = ctx_.window.take_release(key) || skip;
+    return skip;
+}
+
+// Neues Bild in die Textur. Die Zeit dafür zählt zur Dekodierzeit.
+void MovieMode::upload() {
+    uint8_t* pixels = nullptr;
+    int pitch = 0;
+    if (!surface_->lock(pixels, pitch)) return;
+    media::yuv_to_bgra(*player_->frame(), pixels, pitch);
+    surface_->unlock();
+}
+
+void MovieMode::update(float dt) {
+    if (done_) return;
+    if (movie_ && skip_wanted()) {
+        log_line("Film: übersprungen");
+        open_next();
+    }
+    if (movie_) {
+        try {
+            double step = dt;
+            if (!sound_started_) {
+                // Ton und Bild zusammen beginnen; das erste dt gehört noch zum Laden.
+                if (movie_->has_audio() && ctx_.audio.available())
+                    voice_ = ctx_.audio.play_movie(std::make_shared<audio::PcmSound>(movie_->decode_audio()));
+                sound_started_ = true;
+                step = 0;
+            }
+            const double begin = now_seconds();
+            if (voice_ && !voice_->finished()) player_->follow_audio(voice_->mixed_seconds() - kAudioLead);
+            if (player_->advance(step)) {
+                upload();
+                decode_seconds_ += now_seconds() - begin;
+            }
+            if (player_->finished()) open_next();
+        } catch (const std::exception& e) {
+            log_line("Film: %s", e.what());
+            open_next();
+        }
+    }
+    if (!movie_) {
+        done_ = true;
+        request(then_);
+    }
+}
+
+void MovieMode::draw() {
+    if (!surface_ || !player_ || !player_->frame()) return;
+    // Ohne Ganzzahlregel: beim Film darf nichts über den Rand ragen, und die Quelle ist ohnehin gestreckt.
+    surface_->draw(ui_rect(ctx_.device.width(), ctx_.device.height(), false));
+}
+
+}  // namespace nfsu::app

@@ -81,6 +81,12 @@ void GameAudio::set_engine(float rpm_fraction, float throttle) {
     engine_->set_volume(0.25f + 0.2f * std::clamp(throttle, 0.0f, 1.0f));
 }
 
+std::shared_ptr<audio::Voice> GameAudio::play_movie(std::shared_ptr<const audio::PcmSound> sound) {
+    stop_all();
+    if (!device_ || !sound || sound->samples.empty()) return nullptr;
+    return device_->mixer().play(std::make_unique<audio::SampleSource>(std::move(sound), false), 1.0f);
+}
+
 void GameAudio::stop_all() {
     if (!device_) return;
     device_->mixer().stop_all();

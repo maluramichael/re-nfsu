@@ -55,7 +55,11 @@ private:
     std::string event_;
     ModeRequest request_;  // für Restart
     bool paused_ = false;
-    std::unique_ptr<PostRace> post_;  // Bildschirme nach dem Ziel
+    bool results_ = false;
+    bool career_recorded_ = false;  // Ergebnis an die Karriere gemeldet (einmal)
+    void record_career(bool leave);
+    void leave_to_menu();
+    std::string story_movie_;  // Film nach dem Karriererennen, leer = keiner
     bool keys_[256];  // Stand der Tasten im letzten Bild, anfangs alle gedrückt (Taste aus dem Menü loslassen)
 
     TextureCache textures_;

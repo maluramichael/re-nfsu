@@ -14,6 +14,7 @@
 #include "frontend/feng_hash.h"
 #include "game/career_race.h"
 #include "game_audio.h"
+#include "movie_mode.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "platform/window.h"
@@ -219,18 +220,99 @@ void RaceSession::update_pause() {
     } else if (choice == "OptionName_3") {
         log_line("Rennen: Optionen im Rennen fehlen noch");
     } else if (choice == "OptionName_4") {
-        request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
+        record_career(true);
+        leave_to_menu();
     }
 }
 
-// Nach dem Ziel übernimmt PostRace (post_race.h).
-void RaceSession::update_results(float dt) {
-    PostRaceKeys keys;
-    keys.up = key_pressed(VK_UP);
-    keys.down = key_pressed(VK_DOWN);
-    keys.accept = key_pressed(VK_RETURN);
-    keys.back = key_pressed(VK_ESCAPE);
-    if (auto next = post_->update(keys, dt)) request(*next);
+// Ergebnis nach dem Ziel in PostRaceResults.fng: je Platz Name, Auto, Zeit, Abstand zum Ersten und beste Runde.
+// Punkte gibt es nur in der Karriere (ausgeblendet), leere Zeilen werden ausgeblendet. Enter oder Escape: Menü.
+void RaceSession::show_results() {
+    results_ = true;
+    record_career(false);
+    frontend::PackagePlayer* p = hud_->show_screen("PostRaceResults.fng");
+    const Race& race = sim_->race();
+    std::vector<size_t> order;
+    for (size_t k = 0; k < sim_->racer_count(); ++k) order.push_back(k);
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        const RacerStatus &ra = race.racer(a), &rb = race.racer(b);
+        const int pa = ra.finished ? ra.finish_place : 100 + ra.position;
+        const int pb = rb.finished ? rb.finish_place : 100 + rb.position;
+        return pa < pb;
+    });
+    auto obj = [&](const std::string& name) { return p->package().find_object(frontend::feng_hash(name)); };
+    auto text = [&](const std::string& name, const std::string& t) {
+        const int o = obj(name);
+        if (o >= 0) p->set_text(o, std::u16string(t.begin(), t.end()));
+    };
+    auto hide = [&](const std::string& name) {
+        const int o = obj(name);
+        if (o >= 0) p->set_visible(o, false);
+    };
+    const double winner = race.racer(order[0]).finished ? race.racer(order[0]).finish_time : 0;
+    for (int row = 1; row <= 4; ++row) {
+        const std::string n = std::to_string(row);
+        hide("PointEarned_" + n);
+        hide("TotalPoints_" + n);
+        const size_t rows = sim_->drift() ? sim_->drift()->leaderboard().size() : order.size();
+        if (size_t(row) > rows) {
+            for (const char* f : {"Name", "Pos", "Time", "Lead"}) hide(f + n);
+            for (const char* f : {"CarModel_", "BestLap_", "Position_", "RacerColor_", "CarColor_", "Back_", "Corner_"})
+                hide(f + n);
+            continue;
+        }
+        if (const DriftScoring* d = sim_->drift()) {
+            // Driftrennen: Rangliste der Wertung, Punkte statt Zeit (Endplatz = Rang nach der letzten Runde).
+            if (size_t(row) > d->leaderboard().size()) continue;
+            const DriftScore& e = d->leaderboard()[size_t(row - 1)];
+            text("Name" + n, e.name);
+            text("CarModel_" + n, e.human ? sim_->racer(0).car : e.name);
+            text("Pos" + n, n);
+            text("Time" + n, std::to_string(int(e.points)));
+            text("Lead" + n, "");
+            text("BestLap_" + n, e.human && d->best() > 0 ? "Best " + std::to_string(int(d->best())) : "");
+            continue;
+        }
+        const size_t k = order[size_t(row - 1)];
+        const RacerStatus& r = race.racer(k);
+        text("Name" + n, k == 0 ? "Player" : sim_->racer(k).car);
+        text("CarModel_" + n, sim_->racer(k).car);
+        text("Pos" + n, n);
+        text("Time" + n, r.finished ? format_time(r.finish_time) : "--:--.--");
+        text("Lead" + n, r.finished && row > 1 && winner > 0 ? "+" + format_time(r.finish_time - winner) : "");
+        text("BestLap_" + n, r.best_lap > 0 ? format_time(r.best_lap) : "");
+    }
+    log_line("Rennen: Ergebnis");
+}
+
+void RaceSession::update_results() {
+    if (key_pressed(VK_RETURN) || key_pressed(VK_ESCAPE)) leave_to_menu();
+}
+
+// Zurück ins Menü, in der Karriere erst über den Sieg- oder Niederlagenfilm (MU_UG_NewCareerExtroFMV).
+void RaceSession::leave_to_menu() {
+    ModeRequest back{"menu", "", false, false};
+    back.career_return = request_.career_event >= 0;
+    request(with_movies(ctx_.options.data_dir, {story_movie_}, back));
+}
+
+// Karriere: Sieg = Erster (Race::DidPlayerWin 0x5a2f10, für M1 ohne Turnierpunkte: jede Etappe einzeln), beim
+// Driften Erster der Wertung, beim Time-Trial-Ersatz im Ziel unter dem Zeitlimit. Aufgeben zählt als Niederlage
+// (0x4abb50). Danach speichern wie der Autosave 0x4c96f0.
+void RaceSession::record_career(bool leave) {
+    if (career_recorded_ || request_.career_event < 0 || !ctx_.career || !ctx_.career->career) return;
+    career_recorded_ = true;
+    const RacerStatus& me = sim_->race().racer(0);
+    bool won = !leave && me.finished && me.finish_place == 1;
+    if (!leave && sim_->drift() && !sim_->drift()->leaderboard().empty()) won = sim_->drift()->leaderboard()[0].human;
+    if (!leave && request_.time_limit > 0) won = me.finished && me.finish_time <= request_.time_limit;
+    Career& c = *ctx_.career->career;
+    const uint32_t id = uint32_t(request_.career_event);
+    if (won) c.win_event(id, request_.difficulty < 0 ? c.difficulty() : request_.difficulty);
+    else c.quit_event(id);
+    if (const CareerEvent* e = c.event(id)) story_movie_ = won ? e->movie_won : e->movie_lost;
+    log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", c.cash());
+    ctx_.career->save();
 }
 
 void RaceSession::update(float dt) {
@@ -251,8 +333,8 @@ void RaceSession::update(float dt) {
     chase_->set_look_back(input_.held(GameAction::LookBack));  // Ereignis 0x76 (0x431ad8), solange gehalten
     const bool back = ctx_.window.key_down(VK_BACK);
     if (back && !back_held_ && from_menu_) {
-        // Rücktaste verlässt das Rennen: in der Karriere eine Niederlage.
-        request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
+        record_career(true);  // Rücktaste verlässt das Rennen: in der Karriere eine Niederlage
+        leave_to_menu();
     }
     back_held_ = back;
 

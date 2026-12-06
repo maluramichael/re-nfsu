@@ -67,6 +67,8 @@ public:
     void set_pitch(float p) { pitch_ = p; }    // 1 = Originaltonhöhe, 2 = Oktave höher
     void stop() { stop_ = true; }
     bool finished() const { return finished_; }
+    // Sekunden der Quelle, die schon in den Mischer gegangen sind (läuft dem Lautsprecher um den Puffer voraus).
+    double mixed_seconds() const { return double(consumed_) / source_->rate(); }
 
     // Nur vom Mischer: addiert `frames` Stereo-Zeitpunkte nach out.
     void mix_into(float* out, size_t frames, uint32_t out_rate);
@@ -88,6 +90,7 @@ private:
     std::atomic<float> pitch_{1.0f};
     std::atomic<bool> stop_{false};
     std::atomic<bool> finished_{false};
+    std::atomic<uint32_t> consumed_{0};  // gelesene Proben je Kanal
 };
 
 class Mixer {

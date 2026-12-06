@@ -10,6 +10,7 @@ namespace nfsu::audio {
 class AudioDevice;
 class StreamBank;
 class Voice;
+struct PcmSound;
 }  // namespace nfsu::audio
 
 namespace nfsu::app {
@@ -30,6 +31,8 @@ public:
     // Motor je Bild: Drehzahl 0..1 zwischen Leerlauf und Höchstdrehzahl, Gas 0..1.
     void set_engine(float rpm_fraction, float throttle);
     void stop_all();
+    // Tonspur eines Films, alles andere aus. nullptr ohne Tongerät oder ohne Ton.
+    std::shared_ptr<audio::Voice> play_movie(std::shared_ptr<const audio::PcmSound> sound);
 
 private:
     std::shared_ptr<audio::StreamBank> music_bank();

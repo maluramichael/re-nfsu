@@ -4,6 +4,7 @@
 //   race:  Rennen gegen KI (Pfeile fahren, Umschalt Handbremse, C Kamera, R zurücksetzen; Belegung 0x702c98)
 //   track: Stadt einer Strecke, freie Kamera (W/A/S/D, Q/E, Pfeile, Umschalt)
 //   car:   ein Auto zum Ansehen, Kamera kreist (Pfeile)
+//   movie: Filme (Vorspann, Story; -movie <name>), Esc/Enter/Klick überspringt
 // Ohne -mode startet das Menü; scheitert es (fehlende FrontEnd-Daten), gibt es eine Fehlermeldung (mit -debug das Rennen).
 #include <windows.h>
 
@@ -22,8 +23,10 @@
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "media/movie_names.h"
 #include "menu_mode.h"
 #include "mode.h"
+#include "movie_mode.h"
 #include "options.h"
 #include "platform/window.h"
 #include "race_mode.h"
@@ -45,6 +48,7 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
     }
     if (r.mode == "track") return std::make_unique<TrackViewer>(ctx, track);
     if (r.mode == "car") return std::make_unique<CarViewer>(ctx);
+    if (r.mode == "movie") return std::make_unique<MovieMode>(ctx, r);
     throw std::runtime_error("Unbekannter Modus " + r.mode);
 }
 
@@ -66,8 +70,15 @@ private:
     LARGE_INTEGER freq_, start_;
 };
 
-std::unique_ptr<Mode> first_mode(Context& ctx) {
+std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     const Options& opt = ctx.options;
+    // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
+    const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
+    if (!opt.movie.empty() || intro) {
+        const std::vector<std::string> names = opt.movie.empty() ? media::intro_movie_names() : std::vector<std::string>{opt.movie};
+        const ModeRequest r = with_movies(opt.data_dir, names, {"menu", "", false, false});
+        if (r.mode == "movie") return make_mode(ctx, r);
+    }
     if (!opt.mode.empty()) return make_mode(ctx, {opt.mode, opt.track, opt.reverse, false});
     try {
         return make_mode(ctx, {"menu", "", false, false});
@@ -101,8 +112,7 @@ int run() {
 
     const std::string ini = path_join(exe_directory(), "nfsu.ini");
     const Settings settings = effective_settings(opt, ini);
-    // Die Vorspannfilme (.mad) hat die Engine noch nicht: kein Decoder. Die Einstellung greift, sobald er da ist.
-    log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "gewünscht, aber noch ohne .mad-Decoder");
+    log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
     Display display(settings.display, opt.background, ini);
     int win_w = 0, win_h = 0;
     display.initial_size(win_w, win_h);
@@ -112,7 +122,7 @@ int run() {
     GameAudio audio(window.handle(), opt.data_dir, opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys};
-    std::unique_ptr<Mode> mode = first_mode(ctx);
+    std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 
     // -fixed-dt: Simulationszeit statt Uhrzeit, damit Läufe mit -shot Bild für Bild gleich sind.
     Clock wall_clock;

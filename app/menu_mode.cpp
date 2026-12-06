@@ -11,6 +11,7 @@
 #include "game_audio.h"
 #include "game/career_race.h"
 #include "gfx/device.h"
+#include "movie_mode.h"
 #include "platform/window.h"
 #include "post_race.h"
 
@@ -138,8 +139,23 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
     }
     c.set_difficulty(start.difficulty);
     c.start_event(e->id);
-    ctx_.career->run = std::make_unique<CareerRun>(*e, start.difficulty, career_entrants(*e, c.car(), ctx_.career->presets));
-    request(career_race_request(*ctx_.career));
+    const CareerStage& stage = e->stages.front();
+    ModeRequest next;
+    next.mode = "race";
+    next.track = std::to_string(stage.track);
+    next.reverse = stage.reverse != 0;
+    next.from_menu = true;
+    next.event = career_mode_event_name(e->mode);
+    next.car = c.car();
+    next.career_event = int(e->id);
+    next.difficulty = start.difficulty;
+    next.laps = stage.laps > 0 ? stage.laps : 1;
+    next.opponents = e->mode == 4 ? 0 : int(e->opponents.size());
+    next.time_limit = e->mode == 4 ? e->time_limit[start.difficulty] : 0;
+    log_line("Menü: Karriere Event %u, Strecke %d%s, %s, %d Runde(n), %d Gegner, Schwierigkeit %d", e->id,
+             stage.track, next.reverse ? " rückwärts" : "", next.event.c_str(), next.laps, next.opponents,
+             start.difficulty);
+    request(with_movies(ctx_.options.data_dir, {e->movie_before}, next));  // Story-Film vor dem Rennen
 }
 
 // Kamera: Hauptmenü fest auf Preset 0, Autowahl auf dem Standard-Orbit; Wechsel mit weichem Übergang

@@ -15,8 +15,8 @@ const char* usage() {
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
            "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
-           "          [-skipintro | -intro]\n"
-           "          [-career <spielstand.txt>] [-testpilot] [-speed <faktor>] [-turbo]";
+           "          [-skipintro | -intro] [-movie <name>]\n"
+           "          [-career <spielstand.txt>] [-testpilot] [-speed <faktor>]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -101,6 +101,7 @@ Options parse_options(int argc, char** argv) {
         else if (a == "-borders") o.borders = value();
         else if (a == "-skipintro") o.skip_intro = 1;
         else if (a == "-intro") o.skip_intro = 0;  // Filme wie im Original (Orakel- und Vergleichsläufe)
+        else if (a == "-movie") o.movie = value();
         else if (a == "-career") o.career_file = value();
         else if (a == "-keys") {
             const std::string list = value();

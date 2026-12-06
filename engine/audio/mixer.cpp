@@ -74,6 +74,7 @@ bool Voice::next_input(float (&frame)[2]) {
         frame[1] = input_[input_pos_ * 2 + 1];
     }
     ++input_pos_;
+    ++consumed_;
     return true;
 }
 
