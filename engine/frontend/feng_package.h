@@ -48,7 +48,8 @@ constexpr size_t Color = 0, Pivot = 4, Position = 7, Rotation = 10, Size = 14, U
 }
 
 // Eine Spur eines Skripts: schreibt param_size Bytes ab Dword offset in den Datenblock.
-// Schlüssel: der erste ist der Grundwert, alle weiteren sind Abweichungen davon zu einem Zeitpunkt (ms).
+// Schlüssel: der erste ist der Grundwert, alle weiteren sind Abweichungen davon zu einem Zeitpunkt (ms); bei
+// Rotationen ist die Abweichung eine Drehung, die mit dem Grundwert multipliziert wird (feng_player.cpp).
 // Beleg: FEObject::LoadScripts 0x501ea0 Fall 'Kd' (erster Eintrag in den Grundschlüssel +8, die übrigen
 // in die Liste), Werte z. B. QuickRace Init: Alpha 455, Abweichung -455 bei 0 ms, -200 bei 1400 ms.
 struct TrackKey {
@@ -57,7 +58,7 @@ struct TrackKey {
 };
 
 struct Track {
-    uint8_t param_type = 0;  // 6 = Farbe (int), sonst float
+    uint8_t param_type = 0;  // 6 = Farbe (int), 5 = Rotation (Quaternion), sonst float
     uint8_t param_size = 0;  // Bytes (4..16)
     uint8_t interpolation = 0;  // 0 = keine, 1 = linear
     uint8_t action = 0;

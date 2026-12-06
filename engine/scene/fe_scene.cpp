@@ -9,6 +9,7 @@
 #include "assets/texture_material.h"
 #include "assets/texture_pack.h"
 #include "core/file.h"
+#include "core/hash.h"
 #include "core/log.h"
 
 namespace nfsu {
@@ -115,19 +116,52 @@ FrontEndScene::FrontEndScene(IDirect3DDevice9* device, const std::string& data_d
             if (s.name == name) return &s;
         return nullptr;
     };
+    auto make = [&](const Solid& s) {
+        used_textures_.insert(used_textures_.end(), s.texture_hashes.begin(), s.texture_hashes.end());
+        return std::make_unique<Model>(device, s);
+    };
     for (int i = 0; i < 9; ++i) {
         char name[32];
         if (i == 0) std::snprintf(name, sizeof(name), "TRFE_ROAD02_A");
         else std::snprintf(name, sizeof(name), "TRFE_ROAD02_%02d_A", i + 1);
         const Solid* s = find(name);
-        if (s && Model::supports(*s)) segment_.push_back(std::make_unique<Model>(device, *s));
+        if (s && Model::supports(*s)) segment_.push_back(make(*s));
         else log_line("Frontend-Szene: %s fehlt", name);
     }
     if (const Solid* s = find("SKYDOME"))
-        if (Model::supports(*s)) sky_ = std::make_unique<Model>(device, *s);
+        if (Model::supports(*s)) sky_ = make(*s);
     if (segment_.empty()) throw std::runtime_error("Frontend-Szene: keine Straßensegmente in FrontB.lzc");
+    add_shared_textures(data_dir);
     log_line("Frontend-Szene: %zu Straßenteile, Himmel %s, %zu Texturen", segment_.size(), sky_ ? "ja" : "nein",
              textures_.size());
+}
+
+// Das Spiel sucht Texturen in allen geladenen Paketen (Solid_ResolveTextures 0x53f9b0, Texture_FindByHash 0x5461c0),
+// also auch im ständig geladenen GLOBALB.BUN: dort liegt HEADLIGHTGLOW, der Lichtschein an den Pfeilern (additiv).
+// Findet es nichts, nimmt es DEFAULTALPHA (0x735514), eine vollständig durchsichtige Textur. Ohne beides zeichnet die
+// Engine ihre weiße Ersatztextur deckend: beige Vierecke an der Decke.
+void FrontEndScene::add_shared_textures(const std::string& data_dir) {
+    const ChunkFile global = ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN"));
+    const std::vector<TextureImage> images = load_texture_packs(global);
+    const std::vector<TextureMaterial> materials = load_texture_materials(global);
+    uint32_t default_alpha = string_hash("DEFAULTALPHA");  // ohne const: sonst C4307 (v141)
+    for (uint32_t wanted : used_textures_) {
+        if (textures_.contains(wanted)) continue;
+        uint32_t source = default_alpha;
+        for (const TextureImage& image : images)
+            if (image.hash == wanted) source = wanted;
+        for (const TextureImage& image : images) {
+            if (image.hash != source) continue;
+            TextureImage copy = image;
+            copy.hash = wanted;
+            textures_.add(copy);
+        }
+        for (TextureMaterial material : materials) {
+            if (material.hash != source) continue;
+            material.hash = wanted;
+            materials_.add_all({material});
+        }
+    }
 }
 
 void FrontEndScene::draw(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection) const {

@@ -8,6 +8,7 @@
 
 #include "check.h"
 #include "core/background.h"
+#include "core/hash.h"
 #include "gfx/com_ptr.h"
 #include "gfx/device.h"
 #include "platform/window.h"
@@ -52,6 +53,16 @@ NFSU_TEST_DATA(fe_scene_render) {
     Window w("nfsu test fe scene", 640, 480, false);
     Device d(w.handle(), w.width(), w.height());
     FrontEndScene scene(d.get(), game_dir);
+    // Keine Fläche mit der weißen Ersatztextur (waren die beigen Vierecke an der Decke).
+    int untextured = 0;
+    for (uint32_t h : scene.used_textures()) untextured += !scene.textures().contains(h);
+    check(!scene.used_textures().empty() && untextured == 0,
+          "jede Textur der Szene gefunden (fehlen " + std::to_string(untextured) + ")");
+    // Lichtschein aus GLOBALB.BUN und die Textur, die es nirgends gibt (wie DEFAULTALPHA), beide additiv.
+    for (uint32_t h : {string_hash("HEADLIGHTGLOW"), 0xc2456b43u}) {
+        const TextureMaterial* m = scene.materials().find(h);
+        check(m && m->blend == TextureBlend::Additive, "Textur wird additiv gemischt: " + std::to_string(h));
+    }
     const FeCameraParams cam = FeCameraParams::orbit();
     const Mat4 view = fe_camera_view(cam);
     const Mat4 proj = Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);

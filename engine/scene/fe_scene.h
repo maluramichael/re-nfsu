@@ -54,8 +54,15 @@ struct FeRoadMotion {
 
 class FrontEndScene {
 public:
-    // Solids aus FrontEnd/FrontB.lzc, Texturen aus FrontEnd/Road_Segment.bin. Wirft, wenn die Dateien fehlen.
+    // Solids aus FrontEnd/FrontB.lzc, Texturen aus FrontEnd/Road_Segment.bin, fehlende aus Global/GLOBALB.BUN.
+    // Wirft, wenn die Dateien fehlen.
     FrontEndScene(IDirect3DDevice9* device, const std::string& data_dir);
+
+    // Texturen und Zeichenzustände der Szene (für Prüfungen).
+    const TextureCache& textures() const { return textures_; }
+    const MaterialTable& materials() const { return materials_; }
+    // Alle Texturen, die die gezeichneten Solids verlangen.
+    const std::vector<uint32_t>& used_textures() const { return used_textures_; }
 
     FeRoadMotion& motion() { return motion_; }
     const FeRoadMotion& motion() const { return motion_; }
@@ -63,8 +70,12 @@ public:
     void draw(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection) const;
 
 private:
+    // Was Road_Segment.bin nicht hat: aus GLOBALB.BUN, sonst durchsichtig (siehe .cpp).
+    void add_shared_textures(const std::string& data_dir);
+
     TextureCache textures_;
     MaterialTable materials_;
+    std::vector<uint32_t> used_textures_;
     std::vector<std::unique_ptr<Model>> segment_;  // TRFE_ROAD02_A, _02_A .. _09_A
     std::unique_ptr<Model> sky_;
     FeRoadMotion motion_;

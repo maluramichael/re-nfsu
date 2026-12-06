@@ -53,6 +53,32 @@ NFSU_TEST_DATA(frontend_scripts) {
           "MenuScreen nach Init bei (-5.6, -111.155)");
 }
 
+// Die Ringe neben dem Logo drehen sich nur: die Rotation bleibt in jedem Augenblick eine Drehung (Länge 1), sie
+// werden weder größer noch schief.
+NFSU_TEST_DATA(frontend_rotation_tracks) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    const PackagePlayer& p = flow.player();
+    int rings = 0;
+    for (size_t i = 0; i < p.object_count(); ++i)
+        if (p.package().objects[i].name.rfind("circle", 0) == 0) ++rings;
+    check(rings == 4, "MU_Main_PC hat vier Ringe (" + std::to_string(rings) + ")");
+    float worst = 0, quarter = 0;
+    for (int step = 1; step <= 48; ++step) {
+        flow.update(75);
+        for (size_t i = 0; i < p.object_count(); ++i) {
+            const FengObject& o = p.package().objects[i];
+            if (o.name.rfind("circle", 0) != 0) continue;
+            const WorldTransform w = p.world(int(i));
+            const float sx = std::hypot(w.axis_x[0], w.axis_x[1]), sy = std::hypot(w.axis_y[0], w.axis_y[1]);
+            worst = std::max(worst, std::max(std::fabs(sx - 1), std::fabs(sy - 1)));
+            // circle(60): nach 450 ms von 1800 ms eine Vierteldrehung (0 -> 900 ms ist eine halbe).
+            if (o.name == "circle(60)" && step == 6) quarter = std::fabs(w.axis_x[1]);
+        }
+    }
+    check(worst < 0.001f, "Ringe behalten ihre Größe (Abweichung " + std::to_string(worst) + ")");
+    check(quarter > 0.999f, "circle(60) steht nach 450 ms um 90 Grad gedreht (" + std::to_string(quarter) + ")");
+}
+
 NFSU_TEST_DATA(frontend_navigation) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     flow.update(3000);

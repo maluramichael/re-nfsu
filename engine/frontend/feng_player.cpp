@@ -11,6 +11,7 @@ namespace nfsu::frontend {
 namespace {
 
 constexpr uint8_t kColorTrack = 6;     // Spurart Farbe: vier int (Dump MU_Main_PC: Spur "Color" hat Art 6)
+constexpr uint8_t kQuaternionTrack = 5;  // Spurart Rotation: x, y, z, w (Dump: Spuren auf Dword 10 haben Art 5)
 constexpr uint32_t kScriptLoop = 1;    // 'Sh' +8 Bit 0 bei "pulse" (800 ms, blinkt): Schleife (Annahme)
 constexpr int kMaxMessageDepth = 16;   // Schutz gegen Nachrichtenschleifen zwischen Objekten
 // Bit 31 der Objektflags: Objekte mit diesem Bit (ControllerMessageBG, Sprint_Group in
@@ -26,6 +27,42 @@ uint32_t from_float(float f) {
     uint32_t v;
     std::memcpy(&v, &f, 4);
     return v;
+}
+
+using Quat = std::array<float, 4>;  // x, y, z, w
+
+Quat as_quat(const std::array<uint32_t, 4>& v) {
+    return {as_float(v[0]), as_float(v[1]), as_float(v[2]), as_float(v[3])};
+}
+
+// Rotationsspur (FUN_004fc100 Fall 5): zwischen zwei Schlüsseln die Kugelinterpolation auf dem kurzen Weg, ab einem
+// Skalarprodukt von 0,999 (0x6cc96c) linear mit Normieren (FUN_004fc640); das Ergebnis wird mit dem Grundwert
+// MULTIPLIZIERT (FEQuaternion_Multiply 0x4fbfc0), nicht addiert.
+Quat quat_between(Quat a, const Quat& b, float t) {
+    float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    if (dot < 0) {
+        for (float& c : a) c = -c;
+        dot = -dot;
+    }
+    float wa = 1 - t, wb = t;
+    if (dot < 0.999f) {
+        const float angle = std::acos(dot), scale = 1.0f / std::sin(angle);
+        wa = std::sin((1 - t) * angle) * scale;
+        wb = std::sin(t * angle) * scale;
+    }
+    Quat out;
+    for (int i = 0; i < 4; ++i) out[i] = a[i] * wa + b[i] * wb;
+    const float length = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3]);
+    if (length <= 1e-6f) return {0, 0, 0, 1};
+    for (float& c : out) c /= length;
+    return out;
+}
+
+Quat quat_multiply(const Quat& base, const Quat& d) {
+    return {base[3] * d[0] + d[3] * base[0] + (d[1] * base[2] - base[1] * d[2]),
+            base[3] * d[1] + d[3] * base[1] + (d[2] * base[0] - base[2] * d[0]),
+            base[3] * d[2] + d[3] * base[2] + (d[0] * base[1] - base[0] * d[1]),
+            base[3] * d[3] - (base[0] * d[0] + base[1] * d[1] + base[2] * d[2])};
 }
 
 }  // namespace
@@ -46,6 +83,11 @@ std::array<uint32_t, 4> evaluate_track(const Track& track, float t) {
     if (next > 0 && b != a && track.interpolation != 0 && k[next].time > a->time)
         w = (t - float(a->time)) / float(b->time - a->time);
 
+    if (track.param_type == kQuaternionTrack && n == 4) {
+        const Quat q = quat_multiply(as_quat(track.base.value), quat_between(as_quat(a->value), as_quat(b->value), w));
+        for (size_t i = 0; i < 4; ++i) out[i] = from_float(q[i]);
+        return out;
+    }
     for (size_t i = 0; i < n; ++i) {
         if (track.param_type == kColorTrack) {
             const float da = float(int32_t(a->value[i])), db = float(int32_t(b->value[i]));

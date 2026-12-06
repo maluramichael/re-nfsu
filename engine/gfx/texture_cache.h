@@ -19,6 +19,7 @@ public:
     void add_all(const std::vector<TextureImage>& images);
 
     IDirect3DTexture9* find(uint32_t hash) const;
+    bool contains(uint32_t hash) const { return textures_.count(hash) != 0; }
     size_t size() const { return textures_.size(); }
 
 private:
