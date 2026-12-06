@@ -11,6 +11,7 @@
 #include "core/log.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
+#include "frontend/feng_text.h"
 #include "game/career.h"
 
 namespace nfsu::frontend {
@@ -89,7 +90,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     return flow;
 }
 
-int FrontEndFlow::object(const char* name) const { return player_->package().find_object(feng_hash(name)); }
+int FrontEndFlow::object(const char* name) const { return find_named(*player_, name); }
 
 const std::string& FrontEndFlow::car() const {
     static const std::string none;
@@ -121,113 +122,12 @@ void FrontEndFlow::show(Screen screen) {
     else if (screen == Screen::ModeSelect) setup_mode_select();
     else if (screen == Screen::TrackSelect) setup_track_select();
     else if (screen == Screen::CarSelect) setup_garage_back(), show_car();
-    else if (screen == Screen::UgMenu) setup_ug_menu();
-    else if (screen == Screen::UgMap) setup_ug_map();
-    else if (screen == Screen::UgBriefing) setup_ug_briefing();
+    else if (is_career_screen(screen)) career_.setup(screen, *player_, language_);
     else setup_garage_back(), show_tuning();
 }
 
-// ---- Karriere -------------------------------------------------------------------------------------------------
-
-std::u16string FrontEndFlow::label(const std::string& name) const {
-    if (const std::u16string* s = language_.find(string_hash(name))) return *s;
-    return std::u16string(name.begin(), name.end());
-}
-
-void FrontEndFlow::set_text(const char* object_name, const std::u16string& text) {
-    const int o = object(object_name);
-    if (o >= 0) player_->set_text(o, text);
-}
-
-std::optional<CareerStart> FrontEndFlow::take_career_start() {
-    std::optional<CareerStart> r = career_start_;
-    career_start_.reset();
-    return r;
-}
-
-bool FrontEndFlow::take_save_request() {
-    const bool r = save_requested_;
-    save_requested_ = false;
-    return r;
-}
-
 void FrontEndFlow::open_underground_menu() {
-    if (career_ && career_->active()) show(Screen::UgMenu);
-}
-
-uint32_t FrontEndFlow::map_event() const {
-    if (!career_ || career_->open_events().empty()) return 0;
-    return career_->open_events()[std::min(map_index_, career_->open_events().size() - 1)];
-}
-
-// GO UNDERGROUND (Screen_MU_Main_PC 0x4b3240, Pfad 0x4b3513..0x4b35c4): Event 0 gewonnen -> Knotenpunkt
-// (Fortsetzen); sonst der Überspring-Pfad des Originals: Reset, Event 0 starten und gewinnen, Startauto kaufen,
-// Knotenpunkt. Der Prolog (MU_UG_Explained, Filme, Event 0) kommt mit Meilenstein 4.
-void FrontEndFlow::go_underground() {
-    if (!career_) {
-        log_line("Frontend: GO UNDERGROUND ohne Karrieredaten");
-        return;
-    }
-    if (!career_->active() || career_->status(0) != EventStatus::Won) {
-        career_->new_game(career_start_car_, 1);
-        log_line("Frontend: neue Karriere (Überspring-Pfad), Auto %s, Bargeld %.0f", career_start_car_.c_str(),
-                 career_->cash());
-        save_requested_ = true;
-    }
-    show(Screen::UgMenu);
-}
-
-// Knotenpunkt 0x4eabc0: Bargeld in "cashola"; aktiv sind in Meilenstein 1 nur MapScreen und SAVE.
-void FrontEndFlow::setup_ug_menu() {
-    const std::string cash = "$" + std::to_string(int(career_ ? career_->cash() : 0));
-    set_text("cashola", std::u16string(cash.begin(), cash.end()));
-    player_->set_focus(object("MapScreen"));
-}
-
-// Karte 0x4c46a0: höchstens 12 offene Events (RefreshOpenEvents 0x5a2270), links/rechts blättern (0x4c4be0).
-void FrontEndFlow::setup_ug_map() {
-    if (career_) career_->refresh_open_events();
-    if (career_ && map_index_ >= career_->open_events().size()) map_index_ = 0;
-    show_map_event();
-}
-
-void FrontEndFlow::show_map_event() {
-    const uint32_t id = map_event();
-    const CareerEvent* e = career_ && id ? career_->event(id) : nullptr;
-    if (!e) {
-        set_text("EventName", u"");
-        return;
-    }
-    // EventMap::ShowEventSummary 0x4c4c60: Titel EVENT_%d_TITLE, Modus-Text, Runden; Fortschritt 0x5a1da0.
-    static const char* const kModeText[] = {"Circuit", "Drag", "Sprint", "Drift", "Time Trial", "Lap Knock Out"};
-    std::u16string title = label("EVENT_" + std::to_string(id) + "_TITLE");
-    const std::string mode = e->kind == 1 ? "Tournament" : e->mode < 6 ? kModeText[e->mode] : "";
-    title += u"  (" + std::u16string(mode.begin(), mode.end()) + u")";
-    set_text("EventName", title);
-    const std::string laps = e->stages.empty() ? "" : std::to_string(int(e->stages[0].laps));
-    set_text("LAPSNUMBER", std::u16string(laps.begin(), laps.end()));
-    int won = 0, total = 0;
-    for (const CareerEvent& x : career_->events())
-        if (x.kind != 8) ++total, won += career_->status(x.id) == EventStatus::Won;
-    const std::string pct = std::to_string(total ? won * 100 / total : 0) + "%";
-    set_text("UNDERGROUND_PERCENTAGE_COMPLETE", std::u16string(pct.begin(), pct.end()));
-    log_line("Frontend: Karte Event %u (%zu von %zu offen)", id, map_index_ + 1, career_->open_events().size());
-}
-
-// Briefing 0x4c5680: Titel, Beschreibung EVENT_%d_DESCRIPTION, drei Preisgelder; Auftraggeber noch ausgeblendet.
-void FrontEndFlow::setup_ug_briefing() {
-    const CareerEvent* e = career_ ? career_->event(briefing_event_) : nullptr;
-    if (!e) return;
-    const std::string id = std::to_string(briefing_event_);
-    set_text("TrackName", label("EVENT_" + id + "_TITLE"));
-    set_text("EventDescBlurb", label("EVENT_" + id + "_DESCRIPTION"));
-    const char* const purse[3] = {"easy_purse", "medium_purse", "hard_purse"};
-    for (int d = 0; d < 3; ++d) {
-        const std::string s = "$" + std::to_string(int(e->purse[d]));
-        set_text(purse[d], std::u16string(s.begin(), s.end()));
-    }
-    hide_named("MessengerBlurb");
-    player_->set_focus(object("MEDIUM"));
+    if (career_.career() && career_.career()->active()) show(Screen::UgMenu);
 }
 
 // GarageMain.fng als Hintergrund: Name des Autos in PlayerName_P1; Bank, Ruf und Stil gehören zur Karriere.
@@ -247,7 +147,7 @@ void FrontEndFlow::show_car() {
         // zugeordnet, deshalb hier aus.
         for (const char* n : {"DemoDiscPrompt", "HelpIcon", "font_arial", "car_thumb", "SecondaryCarLogo", "LockedIcon",
                               "locked_icon", "gradient32x3", "bla bla"})
-            hide_named(n);
+            hide_prefixed(*player_, n);
     }
     if (!background_ || cars_.empty()) return;
     const std::string& label = cars_[car_index_].label;
@@ -257,7 +157,7 @@ void FrontEndFlow::show_car() {
 
 // MU_PerformanceStats.fng: je Zeile der Pfadname aus dem Paket plus die Stufe; die gewählte Zeile ist gelb.
 void FrontEndFlow::show_tuning() {
-    for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED"}) hide_named(n);
+    for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED"}) hide_prefixed(*player_, n);
     for (int i = 0; i < 9; ++i) {
         const int o = object(("Upgrade_" + std::to_string(i + 1)).c_str());
         if (o < 0) continue;
@@ -279,15 +179,9 @@ void FrontEndFlow::change_level(int step) {
     show_tuning();
 }
 
-void FrontEndFlow::hide_named(const std::string& prefix) {
-    const std::vector<FengObject>& objs = player_->package().objects;
-    for (size_t i = 0; i < objs.size(); ++i)
-        if (objs[i].name.compare(0, prefix.size(), prefix) == 0) player_->set_visible(int(i), false);
-}
-
 void FrontEndFlow::setup_mode_select() {
     // Kopfzeile "SPLIT-SCREEN" gilt nur für zwei Spieler ([0x777b4c] == 4, Caliko06 names_frontend.tsv).
-    hide_named("splitscreenheader");
+    hide_prefixed(*player_, "splitscreenheader");
     mode_buttons_.clear();
     for (int n = 1; n <= kModeSlots; ++n) {
         const int o = object(("Mode_" + std::to_string(n)).c_str());
@@ -327,7 +221,7 @@ void FrontEndFlow::setup_track_select() {
     // Zwei-Spieler-Kopf, Mehrstreckenliste und die Schwierigkeitsanzeige. Hier: ein Spieler, vorwärts.
     for (const char* name : {"ControllerMessage", "LockedIcon", "Track_Reverse", "SplitScreen", "MultiTrackSelect_Group",
                              "Difficulty", "Level"})
-        hide_named(name);
+        hide_prefixed(*player_, name);
     // Vorschaubilder: die fünf track_thumb-Objekte, die nach Init in der Reihe oben stehen (y = -204,
     // x = -233 .. 228; die Mitte heißt track_thumb_master). Das Spiel setzt dort die Streckenbilder ein.
     thumbs_.clear();
@@ -373,7 +267,9 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             // Screen_MU_Main_PC::NotificationMessage 0x4b3240: QuickRace -> MU_QuickRaceModeSelect.fng,
             // UndergroundMode -> Karriere.
             if (object_hash == kQuickRaceButton) show(Screen::ModeSelect);
-            else if (object_hash == feng_hash("UndergroundMode")) go_underground();
+            else if (object_hash == feng_hash("UndergroundMode")) {
+                if (const auto next = career_.enter(career_start_car_)) show(*next);
+            }
             else log_line("Frontend: Knopf %08x hat noch kein Ziel", object_hash);
             break;
         case Screen::ModeSelect:
@@ -395,26 +291,9 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             }
             break;
         case Screen::UgMenu:
-            if (object_hash == feng_hash("MapScreen")) show(Screen::UgMap);
-            else if (object_hash == feng_hash("SAVE")) save_requested_ = true, log_line("Frontend: Karriere speichern");
-            else log_line("Frontend: Knotenpunkt-Knopf %08x kommt mit späteren Meilensteinen", object_hash);
-            break;
         case Screen::UgMap:
-            if (map_event()) {
-                briefing_event_ = map_event();
-                show(Screen::UgBriefing);
-            }
-            break;
         case Screen::UgBriefing:
-            if (object_hash == feng_hash("DECLINE")) {
-                show(Screen::UgMap);
-            } else {
-                const int d = object_hash == feng_hash("EASY") ? 0 : object_hash == feng_hash("HARD") ? 2
-                              : object_hash == feng_hash("MEDIUM") ? 1 : -1;
-                if (d < 0) break;
-                career_start_ = CareerStart{briefing_event_, d};
-                log_line("Frontend: Karriere Event %u, Schwierigkeit %d", briefing_event_, d);
-            }
+            if (const auto next = career_.accept(screen_, object_hash)) show(*next);
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
@@ -449,10 +328,7 @@ void FrontEndFlow::press(MenuKey key) {
                 if (dy != 0) tuning_row_ = (tuning_row_ + 9 + dy) % 9, show_tuning();
                 else change_level(dx);
             } else if (screen_ == Screen::UgMap) {
-                const size_t n = career_ ? career_->open_events().size() : 0;
-                if (n == 0 || (dx + dy) == 0) break;
-                map_index_ = (map_index_ + n + size_t((dx + dy) < 0 ? -1 : 1)) % n;
-                show_map_event();
+                career_.step(screen_, dx + dy, *player_, language_);
             } else if (screen_ == Screen::TrackSelect) {
                 if (track_ids_.empty()) break;
                 const int step = (dx + dy) < 0 ? -1 : 1;
@@ -490,9 +366,7 @@ void FrontEndFlow::press(MenuKey key) {
             else if (screen_ == Screen::TrackSelect) show(Screen::ModeSelect);
             else if (screen_ == Screen::CarSelect) show(Screen::TrackSelect);
             else if (screen_ == Screen::Tuning) show(Screen::CarSelect);
-            else if (screen_ == Screen::UgMenu) show(Screen::MainMenu);
-            else if (screen_ == Screen::UgMap) show(Screen::UgMenu);
-            else if (screen_ == Screen::UgBriefing) show(Screen::UgMap);
+            else if (is_career_screen(screen_)) show(career_.back(screen_));
             break;
         case MenuKey::Customize:
             if (screen_ == Screen::CarSelect) show(Screen::Tuning);

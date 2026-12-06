@@ -1,0 +1,56 @@
+#pragma once
+// Die Bildschirme der Karriere ("GO UNDERGROUND") auf den Originalpaketen: Knotenpunkt, Karte, Briefing. Füllt die
+// Pakete aus game/career.h und wertet die Tasten aus; welches Paket läuft, entscheidet FrontEndFlow.
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include "frontend/feng_player.h"
+#include "frontend/language.h"
+#include "frontend/screen.h"
+
+namespace nfsu {
+class Career;
+}
+
+namespace nfsu::frontend {
+
+// Wunsch des Menüs nach einem Karriererennen (Briefing EASY/MEDIUM/HARD, Start 0x4c5df0).
+struct CareerStart {
+    uint32_t event_id = 0;
+    int difficulty = 1;
+};
+
+class CareerScreens {
+public:
+    void set_career(Career* career) { career_ = career; }
+    Career* career() const { return career_; }
+
+    // GO UNDERGROUND (Screen_MU_Main_PC 0x4b3240, Pfad 0x4b3513..0x4b35c4): Zielbildschirm, nullopt ohne Karriere.
+    std::optional<Screen> enter(const std::string& start_car);
+    // Nach dem Laden des Pakets: Texte und Fokus setzen.
+    void setup(Screen screen, PackagePlayer& player, const LanguageTable& language);
+    // Annehmen auf diesem Objekt: nächster Bildschirm oder nullopt (bleiben).
+    std::optional<Screen> accept(Screen screen, uint32_t object_hash);
+    // Zurück: Zielbildschirm.
+    Screen back(Screen screen) const;
+    // Karte blättern (0x4c4be0).
+    void step(Screen screen, int dir, PackagePlayer& player, const LanguageTable& language);
+
+    uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
+    std::optional<CareerStart> take_start();
+    bool take_save_request();  // SAVE im Knotenpunkt, neue Karriere
+
+private:
+    void setup_menu(PackagePlayer& player);
+    void show_map_event(PackagePlayer& player, const LanguageTable& language);
+    void setup_briefing(PackagePlayer& player, const LanguageTable& language);
+
+    Career* career_ = nullptr;
+    size_t map_index_ = 0;
+    uint32_t briefing_event_ = 0;
+    std::optional<CareerStart> start_;
+    bool save_requested_ = false;
+};
+
+}  // namespace nfsu::frontend

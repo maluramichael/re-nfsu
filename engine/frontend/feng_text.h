@@ -1,0 +1,44 @@
+#pragma once
+// Kleine Helfer für Bildschirme, die ihre Texte im Code setzen: Objekte über ihren Namen ansprechen.
+#include <string>
+
+#include "core/hash.h"
+#include "frontend/feng_hash.h"
+#include "frontend/feng_player.h"
+#include "frontend/language.h"
+
+namespace nfsu::frontend {
+
+inline std::u16string widen(const std::string& s) { return std::u16string(s.begin(), s.end()); }
+
+inline int find_named(const PackagePlayer& p, const std::string& name) {
+    return p.package().find_object(feng_hash(name));
+}
+
+inline void set_named_text(PackagePlayer& p, const std::string& name, const std::u16string& text) {
+    const int o = find_named(p, name);
+    if (o >= 0) p.set_text(o, text);
+}
+inline void set_named_text(PackagePlayer& p, const std::string& name, const std::string& text) {
+    set_named_text(p, name, widen(text));
+}
+
+inline void show_named(PackagePlayer& p, const std::string& name, bool visible) {
+    const int o = find_named(p, name);
+    if (o >= 0) p.set_visible(o, visible);
+}
+
+// Blendet alle Objekte aus, deren Name so beginnt.
+inline void hide_prefixed(PackagePlayer& p, const std::string& prefix) {
+    const std::vector<FengObject>& objs = p.package().objects;
+    for (size_t i = 0; i < objs.size(); ++i)
+        if (objs[i].name.compare(0, prefix.size(), prefix) == 0) p.set_visible(int(i), false);
+}
+
+// Sprachtext nach Labelname, sonst der Name selbst.
+inline std::u16string language_label(const LanguageTable& language, const std::string& name) {
+    if (const std::u16string* s = language.find(string_hash(name))) return *s;
+    return widen(name);
+}
+
+}  // namespace nfsu::frontend
