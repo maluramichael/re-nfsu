@@ -107,9 +107,7 @@ void MenuMode::update_car(float dt) {
     const frontend::FrontEndFlow& flow = menu_.flow();
     const bool selecting = flow.shows_car() && !flow.car().empty();
     if (scene_) scene_->motion().update(dt, selecting ? 20.0f : 50.0f);
-    const bool underground = flow.screen() == frontend::FrontEndFlow::Screen::UgMenu ||
-                             flow.screen() == frontend::FrontEndFlow::Screen::UgMap ||
-                             flow.screen() == frontend::FrontEndFlow::Screen::UgBriefing;
+    const bool underground = frontend::is_career_screen(flow.screen());
     const std::string wanted = selecting ? flow.car()
                                : underground && ctx_.career && ctx_.career->career && !ctx_.career->career->car().empty()
                                    ? ctx_.career->career->car()

@@ -12,6 +12,7 @@
 #include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
+#include "frontend/tuning_rows.h"
 #include "game/career.h"
 
 namespace nfsu::frontend {
@@ -27,12 +28,9 @@ constexpr const char* kGarageMain = "GarageMain.fng";
 constexpr const char* kUgMenu = "MU_UG_UndergroundMenu.fng";
 constexpr const char* kUgMap = "MU_UG_MapScreen.fng";
 constexpr const char* kUgMapBack = "MU_TrackMapScroller.fng";  // unter der Karte (ctor 0x4c46a0)
+constexpr const char* kDialog = "GenericOKDialogMedium.fng";
 constexpr const char* kUgBriefing = "MU_UG_EventBriefing.fng";  // 3D-Bühne der Garage: Name, Wertebalken (0x4af620)
 
-// Upgrade_1..9 in MU_PerformanceStats.fng und ihr Pfad in UpgradeSpec (tuning.md Abschnitt 1: 0 Gewicht,
-// 1 Fahrwerk, 2 Motor, 3 Turbo, 4 Nitro, 5 ECU, 6 Getriebe, 7 Reifen, 8 Bremsen). Spoiler und Bodeneffekt (9, 10)
-// sind im Spiel optische Teile und hier nicht wählbar.
-constexpr int kTuningPath[9] = {2, 6, 7, 5, 3, 8, 0, 1, 4};
 constexpr uint32_t kQuickRaceButton = 0xde511657;  // Objekt "QuickRace" in MU_Main_PC (frontend_menu.md)
 
 // Modusknöpfe wie Screen_MU_QuickRaceModeSelect::SetupModeButtons 0x4b70c0: der Reihe nach Mode_1.. mit
@@ -85,7 +83,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
             cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
-    if (types.size() > 2) flow.career_start_car_ = types[2].name;
+    if (types.size() > 2) flow.career_start_car_ = types[2].name, flow.career_start_price_ = types[2].price;
     else if (!flow.cars_.empty()) flow.career_start_car_ = flow.cars_.front().name;
     return flow;
 }
@@ -105,6 +103,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgMenu      ? kUgMenu
                        : screen == Screen::UgMap       ? kUgMap
                        : screen == Screen::UgBriefing  ? kUgBriefing
+                       : screen == Screen::UgShop      ? kTuning
                                                        : kTuning;
     background_.reset();
     if (screen == Screen::UgMap && find_package(packages_, kUgMapBack))
@@ -122,8 +121,36 @@ void FrontEndFlow::show(Screen screen) {
     else if (screen == Screen::ModeSelect) setup_mode_select();
     else if (screen == Screen::TrackSelect) setup_track_select();
     else if (screen == Screen::CarSelect) setup_garage_back(), show_car();
-    else if (is_career_screen(screen)) career_.setup(screen, *player_, language_);
+    else if (is_career_screen(screen)) {
+        if (screen == Screen::UgShop) setup_garage_back();
+        career_.setup(screen, *player_, background_.get(), language_);
+    }
     else setup_garage_back(), show_tuning();
+}
+
+// Schnellrennen: Autos und Strecken, die ein Karriere-Event als Belohnung nennt, sind bis zu dessen Sieg gesperrt
+// (IsCarUnlocked 0x5a1630, IsTrackUnlocked 0x5a16f0). Ohne begonnene Karriere ist alles frei (im Original gibt es
+// immer ein Profil; die Engine hat noch keins).
+bool FrontEndFlow::car_locked() const {
+    const Career* c = career_.career();
+    return c && c->active() && !cars_.empty() && !c->car_unlocked(string_hash(car()));
+}
+
+bool FrontEndFlow::track_locked() const {
+    const Career* c = career_.career();
+    return c && c->active() && !track_ids_.empty() && !c->track_unlocked(track_id(), 0);
+}
+
+void FrontEndFlow::open_dialog() {
+    const std::optional<uint32_t> message = career_.take_dialog();
+    const FengPackage* p = message ? find_package(packages_, kDialog) : nullptr;
+    if (!p) return;
+    dialog_ = std::make_unique<PackagePlayer>(*p);
+    const int text = find_named(*dialog_, "message_blurb");
+    if (text >= 0) dialog_->set_label(text, *message);
+    const int button = find_named(*dialog_, "button1");
+    if (button >= 0) dialog_->set_label(button, string_hash("OK"));  // das Paket zeigt sonst "YES"
+    dialog_->set_focus(button);
 }
 
 void FrontEndFlow::open_underground_menu() {
@@ -148,6 +175,7 @@ void FrontEndFlow::show_car() {
         for (const char* n : {"DemoDiscPrompt", "HelpIcon", "font_arial", "car_thumb", "SecondaryCarLogo", "LockedIcon",
                               "locked_icon", "gradient32x3", "bla bla"})
             hide_prefixed(*player_, n);
+        for (const char* n : {"LockedIcon", "locked_icon"}) show_named(*player_, n, car_locked());
     }
     if (!background_ || cars_.empty()) return;
     const std::string& label = cars_[car_index_].label;
@@ -252,6 +280,7 @@ void FrontEndFlow::show_track() {
     }
     const std::u16string* name = language_.find(string_hash(track_name_label(track_id())));
     player_->set_text(o, name ? *name : u"?");
+    show_named(*player_, "LockedIcon", track_locked());
     // Streckenbilder TRACK_<id>_ICON (128 x 64, FrontB.lzc): Mitte = gewählte Strecke, daneben die Nachbarn.
     const int center = int(thumbs_.size()) / 2;
     const int count = int(track_ids_.size());
@@ -268,7 +297,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             // UndergroundMode -> Karriere.
             if (object_hash == kQuickRaceButton) show(Screen::ModeSelect);
             else if (object_hash == feng_hash("UndergroundMode")) {
-                if (const auto next = career_.enter(career_start_car_)) show(*next);
+                if (const auto next = career_.enter(career_start_car_, career_start_price_)) show(*next);
             }
             else log_line("Frontend: Knopf %08x hat noch kein Ziel", object_hash);
             break;
@@ -281,7 +310,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             }
             break;
         case Screen::TrackSelect:
-            if (!track_ids_.empty()) {
+            if (!track_ids_.empty() && !track_locked()) {
                 if (cars_.empty()) {
                     request_ = RaceRequest{mode_, track_id(), false, "", levels_};
                     log_line("Frontend: Rennen Modus %d, Strecke %d", int(mode_), track_id());
@@ -293,10 +322,14 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgMenu:
         case Screen::UgMap:
         case Screen::UgBriefing:
+        case Screen::UgShop:
             if (const auto next = career_.accept(screen_, object_hash)) show(*next);
+            else if (screen_ == Screen::UgShop) career_.move(screen_, 0, 0, *player_, background_.get(), language_);
+            else open_dialog();
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
+            if (car_locked()) break;
             request_ = RaceRequest{mode_, track_id(), false, car(), levels_};
             log_line("Frontend: Rennen Modus %d, Strecke %d, Auto %s", int(mode_), track_id(), car().c_str());
             break;
@@ -313,6 +346,10 @@ void FrontEndFlow::handle_notifications() {
 }
 
 void FrontEndFlow::press(MenuKey key) {
+    if (dialog_) {
+        if (key == MenuKey::Accept || key == MenuKey::Back) dialog_.reset();
+        return;
+    }
     switch (key) {
         case MenuKey::Up:
         case MenuKey::Down:
@@ -327,8 +364,8 @@ void FrontEndFlow::press(MenuKey key) {
             } else if (screen_ == Screen::Tuning) {
                 if (dy != 0) tuning_row_ = (tuning_row_ + 9 + dy) % 9, show_tuning();
                 else change_level(dx);
-            } else if (screen_ == Screen::UgMap) {
-                career_.step(screen_, dx + dy, *player_, language_);
+            } else if (screen_ == Screen::UgMap || screen_ == Screen::UgShop) {
+                career_.move(screen_, dx, dy, *player_, background_.get(), language_);
             } else if (screen_ == Screen::TrackSelect) {
                 if (track_ids_.empty()) break;
                 const int step = (dx + dy) < 0 ? -1 : 1;
@@ -354,7 +391,9 @@ void FrontEndFlow::press(MenuKey key) {
             // Knöpfe ohne Accept-Antwort im Paket (Mode_N) und die Streckenwahl ohne Knopf: der
             // Bildschirmcode reagiert auf die Taste selbst (wie Screen_MU_QuickRaceModeSelect 0x4b7a94).
             if (!handled && screen_ == before) {
-                if (screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::UgMap) on_accept(0);
+                if (screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::UgMap ||
+                    screen_ == Screen::UgShop)
+                    on_accept(0);
                 else if (focus >= 0) on_accept(player_->package().objects[focus].hash);
                 else if (screen_ == Screen::TrackSelect) on_accept(0);
             }
@@ -376,6 +415,7 @@ void FrontEndFlow::press(MenuKey key) {
 
 void FrontEndFlow::update(float dt_ms) {
     if (background_) background_->update(dt_ms);
+    if (dialog_) dialog_->update(dt_ms);
     player_->update(dt_ms);
     handle_notifications();
 }

@@ -5,8 +5,13 @@
 //   Career::ArePrerequisitesDone 0x5a0fc0, OpenAvailableEvents 0x5a1100, RefreshOpenEvents 0x5a2270,
 //   StartEvent 0x5a0ce0, WinEvent 0x5a0dc0. Prüfstein: die Siegfolge des Orakels (census/career_oracle.json).
 //
-// Meilenstein 1 (Karte 3367): ohne Prolog und Filme; neue Karriere wie der Überspring-Pfad des Originals
-// (Event 0 gilt als gewonnen, festes Startauto). Safety Races (kind 8) öffnen noch nie (IsPlayerStuck fehlt).
+// Karte 3367: ohne Prolog und Filme; neue Karriere wie der Überspring-Pfad des Originals (Event 0 gilt als
+// gewonnen, festes Startauto). Leistungsteile, Freischaltungen, Turniersperre und Safety Races nach
+// IsUpgradeUnlocked 0x5a1550, IsCarUnlocked 0x5a1630, IsTrackUnlocked 0x5a16f0,
+// AreAllUnlockedPhysicsUpgradesPurchased 0x5a1fa0, IsPlayerStuck 0x5a2040, OpenNextCashEvent 0x5a1850,
+// ScaleCashEvent 0x5a1b10. Nicht nachgebaut: Rufsterne der Turniere (+0x18). Ruf entsteht nur aus Optikteilen
+// (CalculateRideReputationPoints 0x5a05b0), die man noch nicht kaufen kann; die Sperre bliebe für immer zu.
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -17,13 +22,25 @@ namespace nfsu {
 
 enum class EventStatus : uint8_t { Locked = 0, Open = 1, Won = 2, Started = 3, Unknown4 = 4, Lost = 5 };
 
+// Pfade der Leistungsteile in der Reihenfolge von UpgradeSpec: 0 Gewicht, 1 Fahrwerk, 2 Motor, 3 Turbo, 4 Nitro,
+// 5 ECU, 6 Getriebe, 7 Reifen, 8 Bremsen (9, 10 sind Optikteile und zählen hier nicht, 0x5a1fa0 überspringt sie).
+constexpr int kUpgradePaths = 9;
+constexpr int kUpgradeLevels = 3;
+// Pfad -> Kategorie der Preisliste und der Belohnungen (0x5a0350), -1 für andere Pfade.
+int upgrade_category(int path);
+
+enum class Purchase { Bought, Installed, Locked, NoMoney };
+// Sperre im Briefing (0x4c60a1..0x4c6175): Safety = erst ein Safety Race fahren, Upgrades = Turnier erst mit allen
+// freien Leistungsteilen.
+enum class EntryLock { None, SafetyRace, Upgrades };
+
 class Career {
 public:
-    explicit Career(std::vector<CareerEvent> events);
+    explicit Career(std::vector<CareerEvent> events, std::vector<UpgradePrice> prices = {});
 
     // Neue Karriere über den Überspring-Pfad: alles zurück, Event 0 gewonnen (sein Preisgeld auf dem Konto),
-    // Karriereauto car. Startauto des Originals ist CarTypeInfo-Index 2 (Name offen).
-    void new_game(const std::string& car, int difficulty = 1);
+    // Karriereauto car zum Preis car_price. Startauto des Originals ist CarTypeInfo-Index 2 (MIATA).
+    void new_game(const std::string& car, int difficulty = 1, int car_price = 0);
 
     bool prerequisites_done(const CareerEvent& e) const;
     // Karte aufbauen: erst alle "offen" zurück, dann alles mit erfüllten Voraussetzungen öffnen; Liste der offenen
@@ -39,6 +56,25 @@ public:
     const CareerEvent* event(uint32_t id) const { return find_career_event(events_, id); }
     const std::vector<CareerEvent>& events() const { return events_; }
     bool active() const { return active_; }
+    // Leistungsteile: Stufe 0 ist immer frei und im Besitz; jede Stufe 1..3 wird einzeln gekauft.
+    bool upgrade_unlocked(int path, int level) const;
+    bool upgrade_bought(int path, int level) const;
+    int upgrade_price(int path, int level) const;
+    // Kaufen und einbauen; eine schon gekaufte Stufe wird nur eingebaut (0x5a25a0, 0x5047d0).
+    Purchase buy_upgrade(int path, int level);
+    // Eingebaute Stufen für UpgradeSpec::level.
+    const std::array<int, 11>& levels() const { return levels_; }
+    bool all_unlocked_upgrades_bought() const;  // 0x5a1fa0
+    // 0x5a2040: kein offenes Event außer Turnieren, und die fehlenden Teile sind teurer als das Bargeld.
+    bool stuck() const;
+    EntryLock entry_lock(uint32_t id) const;
+
+    // Freischaltungen: frei, wenn kein Event die Sache als Belohnung nennt, sonst wenn das erste solche Event
+    // gewonnen ist (nach dem Finale ist alles frei).
+    bool car_unlocked(uint32_t car_hash) const;             // car_hash = bStringHash des CarTypeInfo-Namens
+    bool track_unlocked(int track, int direction) const;    // direction 0 vorwärts, 1 rückwärts (vermutet)
+
+    float spent() const { return spent_; }
     float cash() const { return cash_; }
     float earned() const { return earned_; }
     const std::string& car() const { return car_; }
@@ -51,7 +87,13 @@ public:
     bool load(const std::string& text);
 
 private:
+    bool unlocked(uint32_t kind, uint32_t value, uint32_t arg) const;
+    void open_cash_event();
+
     std::vector<CareerEvent> events_;
+    std::vector<UpgradePrice> prices_;
+    std::array<uint8_t, kUpgradePaths> bought_{};  // Bit l-1: Stufe l gekauft
+    std::array<int, 11> levels_{};
     uint8_t status_[256] = {};
     std::vector<uint32_t> open_;
     bool active_ = false;

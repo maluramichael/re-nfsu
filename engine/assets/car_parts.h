@@ -118,6 +118,7 @@ struct CarTypeInfo {
     std::string geometry_path;   // +0x40, "CARS\RX7\GEOMETRY.BIN"
     std::string maker;           // +0xc0
     uint32_t usage = 0;          // +0xc54: 0 Tuner, 2 Verkehr
+    int price = 0;               // +0xc7c Kaufpreis (Career::BuyCar 0x5a2540)
     std::array<CarWheel, 4> wheels{};  // Reihenfolge der Daten: vorn links, vorn rechts, hinten rechts, hinten links
 
     bool is_traffic() const { return usage == 2; }

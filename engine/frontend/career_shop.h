@@ -1,0 +1,39 @@
+#pragma once
+// CUSTOMIZE in der Karriere: Leistungsteile kaufen und einbauen. Das Original führt über die Garage
+// (MU_Garage -> MU_GaragePerformanceTuner -> Marke -> Kauf mit Rückfrage); hier eine Übersicht auf
+// MU_PerformanceStats.fng (eigene Darstellung): hoch/runter Pfad, links/rechts Stufe, Annehmen kauft oder baut ein.
+// Regeln und Preise aus game/career.h (0x5a1550, 0x5a25a0, 0x34a01).
+#include <array>
+#include <string>
+
+#include "frontend/feng_player.h"
+#include "frontend/language.h"
+
+namespace nfsu {
+class Career;
+}
+
+namespace nfsu::frontend {
+
+class CareerShop {
+public:
+    // garage: GarageMain.fng, dessen Namensschild das Bargeld zeigt.
+    void open(Career& career, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);
+    void move_row(int step);    // Pfad wählen
+    void move_level(int step);  // Stufe 0..3 ansehen
+    // Gewählte Stufe kaufen oder einbauen; true, wenn sich die Karriere geändert hat.
+    bool accept();
+    void show(PackagePlayer& player, PackagePlayer* garage);
+
+    int path() const;  // UpgradeSpec-Pfad der gewählten Zeile
+    int level() const { return level_; }
+
+private:
+    Career* career_ = nullptr;
+    int row_ = 0;
+    int level_ = 0;
+    std::array<std::u16string, 9> labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
+    std::u16string note_;  // Ergebnis des letzten Annehmens
+};
+
+}  // namespace nfsu::frontend

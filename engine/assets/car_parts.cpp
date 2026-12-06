@@ -151,6 +151,7 @@ std::vector<CarTypeInfo> load_car_types(const ChunkFile& globalb) {
             c.geometry_path = r.read_string(0x40, 0x20);
             c.maker = r.read_string(0xc0, 0x10);
             c.usage = r.read<uint32_t>(0xc54);
+            c.price = r.read<int32_t>(0xc7c);
             for (size_t w = 0; w < 4; ++w) {
                 const size_t o = kWheelOffset + w * kWheelStride;
                 CarWheel& wheel = c.wheels[w];

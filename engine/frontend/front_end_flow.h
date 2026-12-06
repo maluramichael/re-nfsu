@@ -55,6 +55,8 @@ public:
     // Bildschirme mit Merker 1 in der Registry 0x6f94d8 (Caliko06 gameflow.md Abschnitt 4); im Abbild von
     // Speed.exe hat MU_QuickRaceTrackSelect.fng dort Merker 1, MU_QuickRaceModeSelect.fng Merker 0.
     const PackagePlayer* background() const { return background_.get(); }
+    // Meldungsfenster über dem Bildschirm (GenericOKDialogMedium.fng) oder nullptr; Annehmen und Zurück schließen es.
+    const PackagePlayer* dialog() const { return dialog_.get(); }
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
     // Strecken des gewählten Modus (Maske +0x74) mit Namen im Sprachtext.
@@ -84,6 +86,9 @@ private:
     void show_track();
     void setup_garage_back();
     void show_car();
+    bool car_locked() const;
+    bool track_locked() const;
+    void open_dialog();
     void show_tuning();
     void change_level(int step);
     void on_focus_changed();
@@ -96,6 +101,7 @@ private:
     std::vector<TrackInfo> tracks_;
     std::unique_ptr<PackagePlayer> player_;
     std::unique_ptr<PackagePlayer> background_;
+    std::unique_ptr<PackagePlayer> dialog_;
     Screen screen_ = Screen::MainMenu;
     RaceMode mode_ = RaceMode::Circuit;
     std::vector<std::pair<int, RaceMode>> mode_buttons_;  // Objekt Mode_N -> Modus
@@ -111,6 +117,7 @@ private:
     bool tuning_labels_ready_ = false;
     CareerScreens career_;
     std::string career_start_car_;    // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
+    int career_start_price_ = 0;
 };
 
 }  // namespace nfsu::frontend

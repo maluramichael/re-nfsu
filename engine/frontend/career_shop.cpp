@@ -1,0 +1,86 @@
+#include "frontend/career_shop.h"
+
+#include <algorithm>
+
+#include "core/log.h"
+#include "frontend/feng_renderer.h"
+#include "frontend/feng_text.h"
+#include "frontend/tuning_rows.h"
+#include "game/career.h"
+
+namespace nfsu::frontend {
+
+int CareerShop::path() const { return kTuningPath[row_]; }
+
+void CareerShop::open(Career& career, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language) {
+    career_ = &career;
+    row_ = 0;
+    level_ = career.levels()[size_t(path())];
+    note_.clear();
+    for (int i = 0; i < 9; ++i) {
+        const int o = find_named(player, "Upgrade_" + std::to_string(i + 1));
+        if (o >= 0)
+            labels_[size_t(i)] = object_text(player.package().objects[size_t(o)], player.state(size_t(o)), &language);
+    }
+    show(player, garage);
+}
+
+void CareerShop::move_row(int step) {
+    if (!career_ || step == 0) return;
+    row_ = (row_ + 9 + (step < 0 ? -1 : 1)) % 9;
+    level_ = career_->levels()[size_t(path())];
+    note_.clear();
+}
+
+void CareerShop::move_level(int step) {
+    if (step == 0) return;  // nur neu zeichnen, die Meldung bleibt
+    level_ = std::clamp(level_ + step, 0, kUpgradeLevels);
+    note_.clear();
+}
+
+bool CareerShop::accept() {
+    if (!career_) return false;
+    const int before = career_->levels()[size_t(path())];
+    const Purchase r = career_->buy_upgrade(path(), level_);
+    note_ = r == Purchase::Bought      ? u"BOUGHT"
+            : r == Purchase::Installed ? u"INSTALLED"
+            : r == Purchase::Locked    ? u"LOCKED"
+                                       : u"NO CASH";
+    log_line("Frontend: Teil Pfad %d Stufe %d: %s, Bargeld %.0f", path(), level_,
+             r == Purchase::Bought      ? "gekauft"
+             : r == Purchase::Installed ? "eingebaut"
+             : r == Purchase::Locked    ? "gesperrt"
+                                        : "zu teuer",
+             career_->cash());
+    return r == Purchase::Bought || (r == Purchase::Installed && before != level_);
+}
+
+void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
+    if (!career_) return;
+    for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED"}) hide_prefixed(player, n);
+    for (int i = 0; i < 9; ++i) {
+        const int p = kTuningPath[i];
+        const bool selected = i == row_;
+        const int shown = selected ? level_ : career_->levels()[size_t(p)];
+        set_named_text(player, "Upgrade_" + std::to_string(i + 1), (selected ? u"> " : u"") + labels_[size_t(i)]);
+        if (selected) {
+            // Zustand der gewählten Stufe in der Kopfzeile, das Geld auf dem Namensschild der Garage. Längere Texte
+            // bricht das Paket um.
+            std::u16string state = note_;
+            if (state.empty()) {
+                if (!career_->upgrade_unlocked(p, level_)) state = u"LOCKED";
+                else if (level_ == career_->levels()[size_t(p)]) state = u"INSTALLED";
+                else if (career_->upgrade_bought(p, level_)) state = u"OWNED";
+                else state = money(career_->upgrade_price(p, level_));
+            }
+            const std::u16string name = level_ == 0 ? u"STOCK" : widen("LV " + std::to_string(level_));
+            set_named_text(player, "PerfStatsTitle", name + u"  " + state);
+        }
+        // Stufenfelder Upgrade_<Stufe>_<Zeile> (0 = S, 4 = U für Junkman): nur das der gezeigten Stufe.
+        for (int l = 0; l <= 4; ++l)
+            show_named(player, "Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1), l == shown);
+    }
+    if (garage) set_named_text(*garage, "PlayerName_P1", u"CASH " + money(int(career_->cash())));
+}
+
+}  // namespace nfsu::frontend

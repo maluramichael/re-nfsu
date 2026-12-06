@@ -1,12 +1,28 @@
 #include "frontend/career_screens.h"
 
 #include <algorithm>
+#include <cstdio>
 
 #include "core/log.h"
 #include "frontend/feng_text.h"
 #include "game/career.h"
 
 namespace nfsu::frontend {
+namespace {
+// Dialogtexte der Sperren (0x4c60a1..0x4c6175).
+constexpr uint32_t kNeedSafetyRace = 0x9837c6f6;
+constexpr uint32_t kNeedUpgrades = 0xc00999e5;
+
+// Beschreibung mit "%s" für das Zeitlimit (Time-Trial); Format m:ss.00 vermutet.
+std::u16string with_time_limit(std::u16string text, float seconds) {
+    const size_t at = text.find(u"%s");
+    if (at == std::u16string::npos) return text;
+    char buf[32];
+    const int m = int(seconds / 60);
+    std::snprintf(buf, sizeof(buf), "%d:%05.2f", m, seconds - float(m * 60));
+    return text.replace(at, 2, widen(buf));
+}
+}  // namespace
 
 std::optional<CareerStart> CareerScreens::take_start() {
     std::optional<CareerStart> r = start_;
@@ -27,35 +43,50 @@ uint32_t CareerScreens::map_event() const {
 
 // Event 0 gewonnen -> Knotenpunkt (Fortsetzen); sonst der Überspring-Pfad des Originals: Reset, Event 0 starten und
 // gewinnen, Startauto kaufen, Knotenpunkt. Der Prolog (MU_UG_Explained, Filme, Event 0) kommt mit den Filmen.
-std::optional<Screen> CareerScreens::enter(const std::string& start_car) {
+std::optional<Screen> CareerScreens::enter(const std::string& start_car, int start_car_price) {
     if (!career_) {
         log_line("Frontend: GO UNDERGROUND ohne Karrieredaten");
         return std::nullopt;
     }
     if (!career_->active() || career_->status(0) != EventStatus::Won) {
-        career_->new_game(start_car, 1);
+        career_->new_game(start_car, 1, start_car_price);
         log_line("Frontend: neue Karriere (Überspring-Pfad), Auto %s, Bargeld %.0f", start_car.c_str(), career_->cash());
         save_requested_ = true;
     }
     return Screen::UgMenu;
 }
 
-void CareerScreens::setup(Screen screen, PackagePlayer& player, const LanguageTable& language) {
+std::optional<uint32_t> CareerScreens::take_dialog() {
+    std::optional<uint32_t> d = dialog_;
+    dialog_.reset();
+    return d;
+}
+
+void CareerScreens::setup(Screen screen, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language) {
     if (screen == Screen::UgMenu) {
         setup_menu(player);
     } else if (screen == Screen::UgMap) {
         // Karte 0x4c46a0: höchstens 12 offene Events (RefreshOpenEvents 0x5a2270).
         if (career_) career_->refresh_open_events();
         if (career_ && map_index_ >= career_->open_events().size()) map_index_ = 0;
+        // Ist ein Safety Race offen, steht der Cursor darauf (Liste 0x4c4a60).
+        if (career_)
+            for (size_t i = 0; i < career_->open_events().size(); ++i) {
+                const CareerEvent* e = career_->event(career_->open_events()[i]);
+                if (e && e->kind == 8) map_index_ = i;
+            }
         show_map_event(player, language);
     } else if (screen == Screen::UgBriefing) {
         setup_briefing(player, language);
+    } else if (screen == Screen::UgShop && career_) {
+        shop_changed_ = false;
+        shop_.open(*career_, player, garage, language);
     }
 }
 
 // Knotenpunkt 0x4eabc0: Bargeld in "cashola".
 void CareerScreens::setup_menu(PackagePlayer& player) {
-    set_named_text(player, "cashola", "$" + std::to_string(int(career_ ? career_->cash() : 0)));
+    set_named_text(player, "cashola", money(int(career_ ? career_->cash() : 0)));
     player.set_focus(find_named(player, "MapScreen"));
 }
 
@@ -86,9 +117,11 @@ void CareerScreens::setup_briefing(PackagePlayer& player, const LanguageTable& l
     if (!e) return;
     const std::string id = std::to_string(briefing_event_);
     set_named_text(player, "TrackName", language_label(language, "EVENT_" + id + "_TITLE"));
-    set_named_text(player, "EventDescBlurb", language_label(language, "EVENT_" + id + "_DESCRIPTION"));
+    set_named_text(player, "EventDescBlurb",
+                   with_time_limit(language_label(language, "EVENT_" + id + "_DESCRIPTION"),
+                                   e->time_limit[std::clamp(career_->difficulty(), 0, 2)]));
     const char* const purse[3] = {"easy_purse", "medium_purse", "hard_purse"};
-    for (int d = 0; d < 3; ++d) set_named_text(player, purse[d], "$" + std::to_string(int(e->purse[d])));
+    for (int d = 0; d < 3; ++d) set_named_text(player, purse[d], money(int(e->purse[d])));
     hide_prefixed(player, "MessengerBlurb");
     player.set_focus(find_named(player, "MEDIUM"));
 }
@@ -97,6 +130,7 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
     switch (screen) {
         case Screen::UgMenu:
             if (object_hash == feng_hash("MapScreen")) return Screen::UgMap;
+            if (object_hash == feng_hash("CUSTOMIZE")) return Screen::UgShop;
             if (object_hash == feng_hash("SAVE")) save_requested_ = true, log_line("Frontend: Karriere speichern");
             else log_line("Frontend: Knotenpunkt-Knopf %08x kommt mit späteren Meilensteinen", object_hash);
             break;
@@ -110,26 +144,51 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
             if (object_hash == feng_hash("DECLINE")) return Screen::UgMap;
             const int d = object_hash == feng_hash("EASY") ? 0 : object_hash == feng_hash("HARD") ? 2
                           : object_hash == feng_hash("MEDIUM") ? 1 : -1;
-            if (d < 0) break;
+            if (d < 0 || !career_) break;
+            const EntryLock lock = career_->entry_lock(briefing_event_);
+            if (lock != EntryLock::None) {
+                dialog_ = lock == EntryLock::SafetyRace ? kNeedSafetyRace : kNeedUpgrades;
+                log_line("Frontend: Event %u gesperrt (%s)", briefing_event_,
+                         lock == EntryLock::SafetyRace ? "erst Safety Race" : "Leistungsteile fehlen");
+                break;
+            }
             start_ = CareerStart{briefing_event_, d};
             log_line("Frontend: Karriere Event %u, Schwierigkeit %d", briefing_event_, d);
             break;
         }
+        case Screen::UgShop:
+            if (shop_.accept()) shop_changed_ = true;
+            break;
         default: break;
     }
     return std::nullopt;
 }
 
-Screen CareerScreens::back(Screen screen) const {
+Screen CareerScreens::back(Screen screen) {
+    if (screen == Screen::UgShop) {
+        // Die Garage speichert beim Verlassen, wenn sich etwas geändert hat (0x4c9570, 0x4c96f0).
+        if (shop_changed_) save_requested_ = true;
+        return Screen::UgMenu;
+    }
     return screen == Screen::UgBriefing ? Screen::UgMap : screen == Screen::UgMap ? Screen::UgMenu : Screen::MainMenu;
 }
 
-void CareerScreens::step(Screen screen, int dir, PackagePlayer& player, const LanguageTable& language) {
-    if (screen != Screen::UgMap || !career_ || dir == 0) return;
-    const size_t n = career_->open_events().size();
-    if (n == 0) return;
-    map_index_ = (map_index_ + n + size_t(dir < 0 ? -1 : 1)) % n;
-    show_map_event(player, language);
+bool CareerScreens::move(Screen screen, int dx, int dy, PackagePlayer& player, PackagePlayer* garage,
+                         const LanguageTable& language) {
+    if (screen == Screen::UgShop) {
+        if (dy != 0) shop_.move_row(dy);
+        else shop_.move_level(dx);
+        shop_.show(player, garage);
+        return true;
+    }
+    if (screen != Screen::UgMap) return false;
+    const size_t n = career_ ? career_->open_events().size() : 0;
+    const int dir = dx + dy;
+    if (n != 0 && dir != 0) {
+        map_index_ = (map_index_ + n + size_t(dir < 0 ? -1 : 1)) % n;
+        show_map_event(player, language);
+    }
+    return true;
 }
 
 }  // namespace nfsu::frontend

@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include "frontend/career_shop.h"
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
 #include "frontend/screen.h"
@@ -27,15 +28,19 @@ public:
     Career* career() const { return career_; }
 
     // GO UNDERGROUND (Screen_MU_Main_PC 0x4b3240, Pfad 0x4b3513..0x4b35c4): Zielbildschirm, nullopt ohne Karriere.
-    std::optional<Screen> enter(const std::string& start_car);
+    std::optional<Screen> enter(const std::string& start_car, int start_car_price);
     // Nach dem Laden des Pakets: Texte und Fokus setzen.
-    void setup(Screen screen, PackagePlayer& player, const LanguageTable& language);
+    // garage: Hintergrundpaket GarageMain oder nullptr.
+    void setup(Screen screen, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);
     // Annehmen auf diesem Objekt: nächster Bildschirm oder nullopt (bleiben).
     std::optional<Screen> accept(Screen screen, uint32_t object_hash);
     // Zurück: Zielbildschirm.
-    Screen back(Screen screen) const;
-    // Karte blättern (0x4c4be0).
-    void step(Screen screen, int dir, PackagePlayer& player, const LanguageTable& language);
+    Screen back(Screen screen);
+    // Pfeiltasten: Karte blättern (0x4c4be0), in CUSTOMIZE Pfad (hoch/runter) und Stufe (links/rechts). false: nicht
+    // zuständig, der Fokus soll wandern.
+    bool move(Screen screen, int dx, int dy, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);
+    // Meldung eines gesperrten Events (Sprachtext-Hash) für GenericOKDialogMedium.fng.
+    std::optional<uint32_t> take_dialog();
 
     uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
     std::optional<CareerStart> take_start();
@@ -50,6 +55,9 @@ private:
     size_t map_index_ = 0;
     uint32_t briefing_event_ = 0;
     std::optional<CareerStart> start_;
+    std::optional<uint32_t> dialog_;
+    CareerShop shop_;
+    bool shop_changed_ = false;
     bool save_requested_ = false;
 };
 

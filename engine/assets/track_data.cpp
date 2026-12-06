@@ -17,6 +17,7 @@ constexpr uint32_t kRoutePaths = 0x00034148;     // TrackPath[] 0x28
 constexpr uint32_t kRouteNodes = 0x00034149;     // TrackPathNode[] 0x14
 constexpr uint32_t kRouteZones = 0x0003414a;     // TrackZone[] 0xb4
 constexpr uint32_t kTrackInfos = 0x00034201;     // TrackInfoTable 0xfc, Lader 0x442040
+constexpr uint32_t kUpgradePrices = 0x00034a01;
 constexpr uint32_t kCareerEvents = 0x00034a02;   // EventDesc 0x14c, Lader 0x5a00a0 -> 0x5a0060
 
 constexpr size_t kPathSize = 0x28;
@@ -253,6 +254,21 @@ std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
                 e.opponents.push_back(op);
             }
             out.push_back(e);
+        }
+    });
+    return out;
+}
+
+std::vector<UpgradePrice> load_upgrade_prices(const ChunkFile& frontb) {
+    std::vector<UpgradePrice> out;
+    frontb.walk([&](const Chunk& c, int) {
+        if (c.id != kUpgradePrices) return;
+        const ByteView p = c.payload;
+        for (size_t o = 0; o + 0x20 <= p.size; o += 0x20) {
+            UpgradePrice row;
+            row.category = p.read<uint32_t>(o);
+            for (int l = 0; l < 3; ++l) row.price[l] = p.read<int32_t>(o + 4 + 4 * size_t(l));
+            out.push_back(row);
         }
     });
     return out;

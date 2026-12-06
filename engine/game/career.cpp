@@ -17,18 +17,29 @@ uint32_t checksum(const std::string& s) {  // FNV-1a, nur gegen kaputte oder ang
 }
 }  // namespace
 
-Career::Career(std::vector<CareerEvent> events) : events_(std::move(events)) {}
+int upgrade_category(int path) {
+    static const int kCategory[kUpgradePaths] = {16, 21, 18, 22, 24, 23, 19, 20, 17};  // 0x5a0350
+    return path >= 0 && path < kUpgradePaths ? kCategory[path] : -1;
+}
 
-void Career::new_game(const std::string& car, int difficulty) {
+Career::Career(std::vector<CareerEvent> events, std::vector<UpgradePrice> prices)
+    : events_(std::move(events)), prices_(std::move(prices)) {}
+
+void Career::new_game(const std::string& car, int difficulty, int car_price) {
     std::fill(std::begin(status_), std::end(status_), uint8_t(0));
     open_.clear();
     cash_ = earned_ = spent_ = 0;
+    bought_ = {};
+    levels_ = {};
     car_ = car;
     set_difficulty(difficulty);
     active_ = true;
     // Überspring-Pfad: Event 0 direkt gewonnen (StartEvent setzt 3, WinEvent 2), sein Preisgeld kommt aufs Konto.
     start_event(0);
     win_event(0, difficulty_);
+    // Career::BuyCar 0x5a2540: Bargeld minus Preis, "ausgegeben" plus.
+    cash_ -= float(car_price);
+    spent_ += float(car_price);
 }
 
 bool Career::prerequisites_done(const CareerEvent& e) const {
@@ -55,9 +66,118 @@ void Career::refresh_open_events() {
         if (s == uint8_t(EventStatus::Open)) s = uint8_t(EventStatus::Locked);
     for (const CareerEvent& e : events_)
         if (e.id < 256 && prerequisites_done(e)) status_[e.id] = uint8_t(EventStatus::Open);
+    if (stuck()) open_cash_event();
     open_.clear();
     for (uint32_t id = 1; id < 256 && open_.size() < kMaxOpen; ++id)
         if (status_[id] == uint8_t(EventStatus::Open)) open_.push_back(id);
+}
+
+bool Career::unlocked(uint32_t kind, uint32_t value, uint32_t arg) const {
+    if (finished()) return true;
+    // Die Prüfer gehen die ids aufsteigend durch und entscheiden am ersten Treffer.
+    for (uint32_t id = 0; id < 256; ++id) {
+        const CareerEvent* e = event(id);
+        if (!e) continue;
+        for (const CareerReward& r : e->rewards)
+            if (r.kind == kind && r.value == value && (kind == 2 || r.arg == arg)) return status(id) == EventStatus::Won;
+    }
+    return true;
+}
+
+bool Career::car_unlocked(uint32_t car_hash) const { return unlocked(2, car_hash, 0); }
+
+bool Career::track_unlocked(int track, int direction) const { return unlocked(3, uint32_t(track), uint32_t(direction)); }
+
+bool Career::upgrade_unlocked(int path, int level) const {
+    const int category = upgrade_category(path);
+    if (category < 0 || level < 0 || level > kUpgradeLevels) return false;
+    return level == 0 || unlocked(0, uint32_t(category), uint32_t(level));
+}
+
+bool Career::upgrade_bought(int path, int level) const {
+    if (path < 0 || path >= kUpgradePaths || level < 0 || level > kUpgradeLevels) return false;
+    return level == 0 || (bought_[size_t(path)] & (1 << (level - 1))) != 0;
+}
+
+int Career::upgrade_price(int path, int level) const {
+    const int category = upgrade_category(path);
+    if (level < 1 || level > kUpgradeLevels) return 0;
+    for (const UpgradePrice& p : prices_)
+        if (int(p.category) == category) return p.price[level - 1];
+    return 0;
+}
+
+Purchase Career::buy_upgrade(int path, int level) {
+    if (!upgrade_unlocked(path, level)) return Purchase::Locked;
+    if (upgrade_bought(path, level)) {
+        levels_[size_t(path)] = level;
+        return Purchase::Installed;
+    }
+    const int price = upgrade_price(path, level);
+    if (cash_ < float(price)) return Purchase::NoMoney;  // CanPlayerPurchase 0x50ab90: Bargeld >= Preis
+    cash_ -= float(price);
+    spent_ += float(price);
+    bought_[size_t(path)] = uint8_t(bought_[size_t(path)] | (1 << (level - 1)));
+    levels_[size_t(path)] = level;
+    return Purchase::Bought;
+}
+
+bool Career::all_unlocked_upgrades_bought() const {
+    for (int path = 0; path < kUpgradePaths; ++path)
+        for (int level = 1; level <= kUpgradeLevels; ++level)
+            if (upgrade_unlocked(path, level) && !upgrade_bought(path, level)) return false;
+    return true;
+}
+
+bool Career::stuck() const {
+    bool tournament = false;
+    for (const CareerEvent& e : events_) {
+        if (status(e.id) != EventStatus::Open || e.kind == 8) continue;
+        if (e.kind != 1) return false;
+        tournament = true;
+    }
+    if (!tournament) return false;
+    float missing = 0;
+    for (int path = 0; path < kUpgradePaths; ++path)
+        for (int level = 1; level <= kUpgradeLevels; ++level)
+            if (upgrade_unlocked(path, level) && !upgrade_bought(path, level)) missing += float(upgrade_price(path, level));
+    return missing > cash_;
+}
+
+void Career::open_cash_event() {
+    // OpenNextCashEvent 0x5a1850: das erste Safety Race mit Status 0; ist keins mehr da, alle zurück auf 0.
+    auto next = [&]() -> CareerEvent* {
+        CareerEvent* best = nullptr;
+        for (CareerEvent& e : events_)
+            if (e.kind == 8 && status(e.id) == EventStatus::Locked && (!best || e.id < best->id)) best = &e;
+        return best;
+    };
+    CareerEvent* cash = next();
+    if (!cash) {
+        for (const CareerEvent& e : events_)
+            if (e.kind == 8 && e.id < 256) status_[e.id] = uint8_t(EventStatus::Locked);
+        cash = next();
+    }
+    if (!cash || cash->id >= 256) return;
+    status_[cash->id] = uint8_t(EventStatus::Open);
+    // ScaleCashEvent 0x5a1b10: Preisgeld nach dem kleinsten offenen anderen Event. Das Original überschreibt auch die
+    // Gegner-Skills (27 Werte); hier bleiben die aus den Daten.
+    uint32_t progress = 0;
+    for (uint32_t id = 0; id < 256 && !progress; ++id)
+        if (status(id) == EventStatus::Open && event(id) && event(id)->kind != 8) progress = id;
+    const int band = progress < 50 ? 0 : progress < 78 ? 1 : 2;
+    static const float kPurse[3][3] = {{225, 300, 375}, {525, 700, 825}, {2250, 3000, 3750}};
+    for (int d = 0; d < 3; ++d) cash->purse[d] = kPurse[band][d];
+}
+
+EntryLock Career::entry_lock(uint32_t id) const {
+    const CareerEvent* e = event(id);
+    if (!e || e->kind == 8) return EntryLock::None;
+    // 0x4c5f80 prüft ein Merkerbyte des Briefings (Schreiber nicht gelesen); gefolgert: ein Safety Race ist offen.
+    for (const CareerEvent& x : events_)
+        if (x.kind == 8 && status(x.id) == EventStatus::Open) return EntryLock::SafetyRace;
+    if (e->kind == 1 && !all_unlocked_upgrades_bought()) return EntryLock::Upgrades;
+    return EntryLock::None;
 }
 
 void Career::start_event(uint32_t id) {
@@ -82,7 +202,11 @@ std::string Career::save() const {
     std::ostringstream body;
     body << "nfsu-career " << kVersion << "\n";
     body << "cash " << cash_ << "\nearned " << earned_ << "\nspent " << spent_ << "\n";
-    body << "car " << car_ << "\ndifficulty " << difficulty_ << "\nstatus ";
+    body << "car " << car_ << "\ndifficulty " << difficulty_ << "\nbought ";
+    for (uint8_t b : bought_) body << char('0' + b);
+    body << "\nlevels ";
+    for (int l : levels_) body << char('0' + l);
+    body << "\nstatus ";
     for (uint8_t s : status_) body << char('0' + s);
     body << "\n";
     const std::string text = body.str();
@@ -100,7 +224,7 @@ bool Career::load(const std::string& text) {
     int version = 0;
     if (!(in >> key >> version) || key != "nfsu-career" || version != kVersion) return false;
     float cash = 0, earned = 0, spent = 0;
-    std::string car, status;
+    std::string car, status, bought, levels;  // bought und levels fehlen in Ständen von Meilenstein 1
     int difficulty = 1;
     while (in >> key) {
         if (key == "cash") in >> cash;
@@ -109,12 +233,24 @@ bool Career::load(const std::string& text) {
         else if (key == "car") in >> car;
         else if (key == "difficulty") in >> difficulty;
         else if (key == "status") in >> status;
+        else if (key == "bought") in >> bought;
+        else if (key == "levels") in >> levels;
     }
     if (status.size() != 256 || car.empty()) return false;
+    if (!bought.empty() && bought.size() != bought_.size()) return false;
+    if (!levels.empty() && levels.size() != levels_.size()) return false;
+    for (char c : bought)
+        if (c < '0' || c > '7') return false;
+    for (char c : levels)
+        if (c < '0' || c > '3') return false;
     for (size_t i = 0; i < 256; ++i) {
         if (status[i] < '0' || status[i] > '5') return false;
         status_[i] = uint8_t(status[i] - '0');
     }
+    bought_ = {};
+    levels_ = {};
+    for (size_t i = 0; i < bought.size(); ++i) bought_[i] = uint8_t(bought[i] - '0');
+    for (size_t i = 0; i < levels.size(); ++i) levels_[i] = levels[i] - '0';
     cash_ = cash;
     earned_ = earned;
     spent_ = spent;

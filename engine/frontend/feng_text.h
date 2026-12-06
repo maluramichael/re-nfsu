@@ -35,6 +35,10 @@ inline void hide_prefixed(PackagePlayer& p, const std::string& prefix) {
         if (objs[i].name.compare(0, prefix.size(), prefix) == 0) p.set_visible(int(i), false);
 }
 
+// Geldbetrag für ein FEng-Textobjekt: "$$" ist das Dollarzeichen, ein einzelnes "$" beendet die Ausgabe (dort steht
+// im Spiel ein Tastensymbol).
+inline std::u16string money(int amount) { return widen("$$" + std::to_string(amount)); }
+
 // Sprachtext nach Labelname, sonst der Name selbst.
 inline std::u16string language_label(const LanguageTable& language, const std::string& name) {
     if (const std::u16string* s = language.find(string_hash(name))) return *s;

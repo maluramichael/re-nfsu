@@ -1,0 +1,222 @@
+// Belohnungen, Leistungsteile, Sperren und Safety Races der Karriere (game/career.h) und die Bildschirme dazu
+// (CUSTOMIZE, Sperrmeldung im Briefing, gesperrte Autos und Strecken im Schnellrennen).
+#include <set>
+#include <string>
+
+#include "assets/car_parts.h"
+#include "assets/chunk.h"
+#include "check.h"
+#include "core/file.h"
+#include "frontend/feng_hash.h"
+#include "frontend/feng_renderer.h"
+#include "frontend/front_end_flow.h"
+#include "game/career.h"
+
+using namespace nfsu;
+using namespace nfsu::frontend;
+using nfsu::test::check;
+
+namespace {
+
+Career load_career(const std::string& game_dir) {
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    return Career(load_career_events(frontb), load_upgrade_prices(frontb));
+}
+
+void win(Career& c, uint32_t from, uint32_t to) {
+    for (uint32_t id = from; id <= to; ++id) c.start_event(id), c.win_event(id, c.difficulty());
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(career_rewards_and_unlocks) {
+    Career c = load_career(game_dir);
+    std::set<uint32_t> cars;
+    for (const CarTypeInfo& t : load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"))))
+        if (!t.is_traffic()) cars.insert(t.hash());
+    int car_rewards = 0, unknown = 0;
+    for (const CareerEvent& e : c.events())
+        for (const CareerReward& r : e.rewards)
+            if (r.kind == 2) ++car_rewards, unknown += !cars.count(r.value);
+    check(car_rewards == 20 && unknown == 0, "20 Auto-Belohnungen, alle sind CarTypeInfo-Hashes");
+
+    c.new_game("MIATA", 1, 9500);
+    check(c.cash() == 500 && c.spent() == 9500, "Startauto bezahlt: 10000 - 9500 (CarTypeInfo +0xc7c)");
+    check(c.car_unlocked(string_hash("MIATA")) && !c.car_unlocked(string_hash("FOCUS")) &&
+              !c.car_unlocked(string_hash("SKYLINE")),
+          "nach Event 0 ist die MIATA frei, FOCUS und SKYLINE nicht");
+    check(c.track_unlocked(1003, 0) && !c.track_unlocked(1301, 0), "Strecke 1003 frei, 1301 erst nach Event 3");
+    win(c, 3, 3);
+    check(c.track_unlocked(1301, 0), "Event 3 schaltet 1301 frei");
+
+    // Leistungsteile: Event 6 gibt Motor, Getriebe und Reifen Stufe 1 frei.
+    check(c.upgrade_price(2, 1) == 500 && c.upgrade_price(2, 3) == 2000 && c.upgrade_price(3, 2) == 2000,
+          "Preise aus 0x34a01");
+    check(!c.upgrade_unlocked(2, 1) && c.upgrade_unlocked(2, 0) && c.buy_upgrade(2, 1) == Purchase::Locked,
+          "vor Event 6 gesperrt");
+    check(c.all_unlocked_upgrades_bought(), "nichts frei: nichts fehlt");
+    win(c, 6, 6);
+    check(c.upgrade_unlocked(2, 1) && c.upgrade_unlocked(6, 1) && c.upgrade_unlocked(7, 1) && !c.upgrade_unlocked(3, 1) &&
+              !c.upgrade_unlocked(2, 2),
+          "nach Event 6: Motor, Getriebe, Reifen Stufe 1");
+    check(!c.all_unlocked_upgrades_bought(), "drei Teile fehlen");
+    const float before = c.cash();
+    check(c.buy_upgrade(2, 1) == Purchase::Bought && c.cash() == before - 500 && c.levels()[2] == 1, "Motor 1 gekauft");
+    check(c.buy_upgrade(2, 1) == Purchase::Installed && c.cash() == before - 500, "zweimal kaufen kostet nichts");
+    check(c.buy_upgrade(2, 0) == Purchase::Installed && c.levels()[2] == 0 && c.buy_upgrade(2, 1) == Purchase::Installed,
+          "Serie und zurück");
+
+    Career d = load_career(game_dir);
+    check(d.load(c.save()) && d.cash() == c.cash() && d.levels() == c.levels() && d.upgrade_bought(2, 1) &&
+              !d.upgrade_bought(6, 1),
+          "Spielstand behält gekaufte und eingebaute Teile");
+    Career e = load_career(game_dir);
+    e.new_game("MIATA", 1, 0);
+    std::string old = e.save();
+    // Stand ohne die Zeilen "bought" und "levels" wie aus Meilenstein 1, Prüfsumme neu.
+    for (const char* key : {"bought ", "levels "}) {
+        const size_t a = old.find(key), b = old.find('\n', a);
+        old.erase(a, b - a + 1);
+    }
+    old.erase(old.rfind("sum "));
+    uint32_t h = 2166136261u;
+    for (unsigned char ch : old) h = (h ^ ch) * 16777619u;
+    char sum[16];
+    std::snprintf(sum, sizeof(sum), "sum %08x\n", h);
+    Career f = load_career(game_dir);
+    check(f.load(old + sum) && f.active() && f.levels()[2] == 0, "Spielstand ohne Teile lädt weiter");
+}
+
+NFSU_TEST_DATA(career_locks_and_safety_race) {
+    Career c = load_career(game_dir);
+    c.new_game("MIATA", 1, 9500);
+    win(c, 1, 8);
+    c.refresh_open_events();
+    check(c.status(9) == EventStatus::Open && c.entry_lock(9) == EntryLock::Upgrades,
+          "Drag-Turnier 9 offen, aber Teile fehlen");
+    check(c.buy_upgrade(2, 1) == Purchase::Bought && c.buy_upgrade(6, 1) == Purchase::Bought &&
+              c.buy_upgrade(7, 1) == Purchase::Bought && c.entry_lock(9) == EntryLock::None,
+          "nach drei Käufen frei");
+
+    // Pleite vor einem Turnier: nichts außer dem Turnier offen, Teile teurer als das Bargeld.
+    Career p = load_career(game_dir);
+    p.new_game("MIATA", 1, 9500);
+    win(p, 1, 8);
+    std::string text = p.save();
+    const size_t at = text.find("cash ");
+    text.replace(at, text.find('\n', at) - at, "cash 100");
+    text.erase(text.rfind("sum "));
+    uint32_t h = 2166136261u;
+    for (unsigned char ch : text) h = (h ^ ch) * 16777619u;
+    char sum[16];
+    std::snprintf(sum, sizeof(sum), "sum %08x\n", h);
+    check(p.load(text + sum), "Stand mit 100 Bargeld");
+    p.refresh_open_events();
+    check(p.stuck() && p.status(120) == EventStatus::Open && p.entry_lock(9) == EntryLock::SafetyRace &&
+              p.entry_lock(120) == EntryLock::None,
+          "Safety Race 120 offen, Turnier gesperrt");
+    check(p.event(120)->purse[0] == 225 && p.event(120)->purse[1] == 300 && p.event(120)->purse[2] == 375,
+          "Preisgeld nach Fortschritt (ids unter 50)");
+    int races = 0;
+    while (p.stuck() && races < 20) {
+        const uint32_t id = p.open_events().back();
+        p.start_event(id);
+        p.win_event(id, 1);
+        p.refresh_open_events();
+        ++races;
+    }
+    // 1500 für drei Teile, 100 vorhanden, 300 je Rennen: 5 Rennen (120, 121, 122, dann wieder 120, 121).
+    check(races == 5 && !p.stuck() && p.cash() == 1600 && p.entry_lock(9) == EntryLock::Upgrades,
+          "Safety Races wiederholen sich, bis das Geld reicht: " + std::to_string(races));
+}
+
+NFSU_TEST_DATA(career_shop_and_dialog_screens) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career c = load_career(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    flow.press(MenuKey::Up);  // GO UNDERGROUND
+    flow.press(MenuKey::Accept);
+    flow.update(3000);
+    check(flow.screen() == Screen::UgMenu && c.cash() == 500, "neue Karriere: 500 Bargeld");
+    check(flow.take_save_request(), "gespeichert");
+    {
+        const int cash = flow.player().package().find_object(feng_hash("cashola"));
+        const std::u16string shown = cash < 0 ? std::u16string()
+                                              : object_text(flow.player().package().objects[size_t(cash)],
+                                                            flow.player().state(size_t(cash)), &flow.language());
+        check(shown == u"$$500", "Bargeld im Knotenpunkt mit doppeltem Dollarzeichen (ein einfaches schluckt den Text)");
+    }
+
+    auto object = [&](const char* name) { return flow.player().package().find_object(feng_hash(name)); };
+    auto text = [&](const std::string& name) {
+        const int o = flow.player().package().find_object(feng_hash(name));
+        return o < 0 ? std::u16string()
+                     : object_text(flow.player().package().objects[size_t(o)], flow.player().state(size_t(o)),
+                                   &flow.language());
+    };
+    // Knotenpunkt: von RACE MAP zu CUSTOMIZE.
+    for (int i = 0; i < 6 && flow.player().focus() != object("CUSTOMIZE"); ++i) flow.press(MenuKey::Down);
+    check(flow.player().focus() == object("CUSTOMIZE"), "CUSTOMIZE wählbar");
+    flow.press(MenuKey::Accept);
+    flow.update(500);
+    check(flow.screen() == Screen::UgShop, "CUSTOMIZE: Leistungsteile");
+    flow.press(MenuKey::Right);
+    check(text("PerfStatsTitle").find(u"LOCKED") != std::u16string::npos, "Motor Stufe 1 gesperrt");
+    win(c, 6, 6);
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Right);
+    check(text("PerfStatsTitle").find(u"$$500") != std::u16string::npos, "nach Event 6: Preis 500");
+    flow.press(MenuKey::Accept);
+    check(c.levels()[2] == 1 && c.cash() > 0 && text("PerfStatsTitle").find(u"BOUGHT") != std::u16string::npos,
+          "gekauft und eingebaut");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::UgMenu && flow.take_save_request(), "zurück: gespeichert");
+
+    // Schnellrennen: FOCUS ist erst nach Event 8 frei.
+    flow.press(MenuKey::Back);
+    flow.update(3000);
+    flow.press(MenuKey::Down);  // von UndergroundMode auf QuickRace
+    flow.press(MenuKey::Up);
+    for (int i = 0; i < 8 && flow.player().focus() != object("QuickRace"); ++i) flow.press(MenuKey::Down);
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);  // erster Modus (Circuit)
+    flow.update(500);
+    check(flow.screen() == Screen::TrackSelect, "Streckenwahl");
+    for (int i = 0; i < 20 && c.track_unlocked(flow.track_id(), 0); ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::TrackSelect, "gesperrte Strecke " + std::to_string(flow.track_id()) + " führt nicht weiter");
+    for (int i = 0; i < 20 && flow.track_id() != 1003; ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    flow.update(500);
+    check(flow.screen() == Screen::CarSelect, "Autowahl");
+    for (int i = 0; i < 40 && flow.car() != "FOCUS"; ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(!flow.take_race_request(), "gesperrter FOCUS startet kein Rennen");
+    for (int i = 0; i < 40 && flow.car() != "MIATA"; ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(flow.take_race_request().has_value(), "die MIATA fährt");
+
+    // Sperrmeldung im Briefing: Turnier 9 ohne die freien Teile.
+    FrontEndFlow lock = FrontEndFlow::load(game_dir);
+    Career t = load_career(game_dir);
+    t.new_game("MIATA", 1, 9500);
+    win(t, 1, 8);
+    lock.set_career(&t);
+    lock.open_underground_menu();
+    lock.update(3000);
+    lock.press(MenuKey::Accept);  // RACE MAP
+    for (int i = 0; i < 12 && lock.map_event() != 9; ++i) lock.press(MenuKey::Right);
+    check(lock.screen() == Screen::UgMap && lock.map_event() == 9, "Karte: Event 9");
+    lock.press(MenuKey::Accept);
+    lock.update(3000);
+    lock.press(MenuKey::Accept);  // MEDIUM
+    const PackagePlayer* dialog = lock.dialog();
+    check(dialog && !lock.take_career_start(), "Sperrmeldung statt Start");
+    if (dialog) {
+        const int m = dialog->package().find_object(feng_hash("message_blurb"));
+        check(m >= 0 && dialog->state(size_t(m)).label_hash == 0xc00999e5, "Meldung: alle Leistungsteile kaufen");
+    }
+    lock.press(MenuKey::Accept);
+    check(!lock.dialog() && lock.screen() == Screen::UgBriefing, "Meldung geschlossen, Briefing bleibt");
+}
