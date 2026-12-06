@@ -118,6 +118,7 @@ void read_resources(ByteView range, FengPackage& pkg) {
 void read_object_data(ByteView range, FengObject& o, const std::string& where) {
     for (const Field& f : fields(range, where)) {
         switch (f.tag) {
+            // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): enum class über uint32_t, jeder Wert aus der Datei passt
             case tag2('O', 't'): o.type = static_cast<ObjectType>(u32(f)); break;
             case tag2('O', 'n'): o.name = ascii(f.data); break;
             case tag2('O', 'P'):

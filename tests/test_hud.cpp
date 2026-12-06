@@ -347,6 +347,7 @@ NFSU_TEST(hud_screenshots) {
         st.speed = speed_mps;
     };
     auto run = [&](float seconds, const char* file) {
+        // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Zeitschritte im Test
         for (float t = 0; t < seconds; t += 1.0f / 60) {
             window.pump_messages();
             clock += 4000 / 60;

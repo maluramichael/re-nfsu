@@ -41,6 +41,7 @@ constexpr float kDt = 1.0f / 60.0f;
 float time_to_speed(Vehicle& v, float target, float limit = 30.0f) {
     VehicleControls c;
     c.throttle = 1;
+    // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Zeitschritte im Test
     for (float t = 0; t < limit; t += kDt) {
         v.step(c, kDt);
         if (v.forward_speed() >= target) return t + kDt;
@@ -52,6 +53,7 @@ float time_to_speed(Vehicle& v, float target, float limit = 30.0f) {
 void drive_circle(Vehicle& v, float speed, float steer, float seconds) {
     VehicleControls c;
     c.steer = steer;
+    // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Zeitschritte im Test
     for (float t = 0; t < seconds; t += kDt) {
         const float e = speed - v.forward_speed();
         c.throttle = e > 0 ? std::fmin(1.0f, e * 0.5f) : 0.0f;
@@ -226,6 +228,7 @@ NFSU_TEST_DATA(vehicle_cornering) {
         float max_slip = 0, min_yaw = 1e9f, max_yaw = -1e9f;
         VehicleControls c;
         c.steer = steer;
+        // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Zeitschritte im Test
         for (float t = 0; t < 4; t += kDt) {
             const float e = 16.7f - v.forward_speed();
             c.throttle = e > 0 ? std::fmin(1.0f, e * 0.5f) : 0.0f;

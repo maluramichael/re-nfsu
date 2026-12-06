@@ -70,6 +70,7 @@ bool make_link(const std::wstring& link, const std::wstring& target, const std::
 
 void reg_set(HKEY key, const wchar_t* name, const std::wstring& value) {
     RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                   // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): 32 Bit, size_t und DWORD sind gleich breit
                    DWORD((value.size() + 1) * sizeof(wchar_t)));
 }
 

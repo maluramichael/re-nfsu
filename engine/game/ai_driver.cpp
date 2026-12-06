@@ -135,6 +135,7 @@ void AiDriver::notify_reset() {
 float AiDriver::corner_speed(float distance, float speed) const {
     const float horizon = std::min(kMaxHorizon, speed * speed / (2.0f * settings_.brake_decel) + 30.0f);
     float allowed = settings_.max_speed;
+    // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Abtastweite, die Rundung spielt keine Rolle
     for (float x = 0; x <= horizon; x += kSampleStep) {
         const RouteSample a = route_.smooth_at(distance + x - kCurvatureWindow * 0.5f);
         const RouteSample b = route_.smooth_at(distance + x + kCurvatureWindow * 0.5f);
@@ -165,6 +166,7 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     if (line_built_) {
         shift = avoid_offset(aim);  // fahrbare Linie (build_line) ist schon stetig
     } else {
+        // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Abtastweite, die Rundung spielt keine Rolle
         for (float x = here.distance; x <= aim; x += kAvoidStep) {
             const float o = avoid_offset(x);
             if (std::fabs(o) > std::fabs(shift)) shift = o;

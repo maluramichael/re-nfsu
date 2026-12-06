@@ -38,6 +38,7 @@ struct Playback {
 };
 
 double run(Playback& p, FrameClock& source, double& now, double seconds, double hz) {
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): nie negativ
     for (int i = 0; i < int(seconds * hz + 0.5); ++i) {
         now += 1.0 / hz;
         p.frame(source.step(now), 1.0 / hz);

@@ -57,6 +57,7 @@ void collect(const std::string& root, const std::string& rel, std::vector<std::s
 }
 
 void sort_paths(std::vector<std::string>& v) {
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.Move): Verschieben innerhalb von std::sort
     std::sort(v.begin(), v.end(), [](const std::string& a, const std::string& b) { return to_lower(a) < to_lower(b); });
 }
 

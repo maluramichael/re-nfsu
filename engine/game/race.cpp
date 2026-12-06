@@ -129,6 +129,7 @@ std::vector<StartPose> Race::grid(int count) const {
     // 0x443c90 rechnet auf dem vorwärts laufenden Spline; rückwärts wird hier auf dieselbe Stelle umgerechnet. (I)
     poses.clear();
     for (int k = 0; k < count; ++k) {
+        // NOLINTNEXTLINE(bugprone-integer-division): Reihennummer, ganzzahlig gewollt
         const float forward = float(k / 2) * kGridRowGap + kGridFirst;
         const float lateral = (k % 2 == 0) ? kGridLateral : -kGridLateral;
         const RouteSample s = config_.reverse ? route_.at(route_.length() - forward, -lateral) : route_.at(forward, lateral);

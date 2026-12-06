@@ -18,6 +18,7 @@ void enable_dpi_awareness_once() {
     HMODULE user = GetModuleHandleA("user32.dll");
     if (!user) return;
     using Fn = BOOL(WINAPI*)();
+    // NOLINTNEXTLINE(bugprone-casting-through-void): Umweg über void* für GetProcAddress, sonst C4191
     auto fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(user, "SetProcessDPIAware")));
     if (fn) fn();
 }

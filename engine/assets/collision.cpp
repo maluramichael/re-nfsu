@@ -169,7 +169,9 @@ void CollisionData::collect(float min_x, float min_y, float max_x, float max_y, 
     if (!(min_x > -32768.0f && max_x < 32767.0f && min_y > -32768.0f && max_y < 32767.0f)) return;
     const float start_x = std::floor(min_x / kCellSize) * kCellSize;  // 0x441500: & 0xffe00000 in 1/65536
     const float start_y = std::floor(min_y / kCellSize) * kCellSize;
+    // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Vielfache der Zellgröße sind in float exakt
     for (float y = start_y; y <= max_y; y += kCellSize) {
+        // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Vielfache der Zellgröße sind in float exakt
         for (float x = start_x; x <= max_x; x += kCellSize) {
             const CollisionCell* cell = find_cell(x, y);
             if (!cell) continue;

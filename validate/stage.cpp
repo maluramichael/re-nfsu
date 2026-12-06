@@ -189,6 +189,7 @@ void Stage::load_car(const std::string& car) {
         for (size_t k = 0; k < car_.size(); ++k) {
             Part& p = car_[k];
             const Vec3 c = p.bounds.valid() ? p.bounds.center() : Vec3{};
+            // NOLINTNEXTLINE(bugprone-integer-division): Zeilennummer, ganzzahlig gewollt
             const Vec3 slot = {float(int(k) % columns) * cell, float(int(k) / columns) * cell, 0};
             p.local = translation(slot - c);
             if (p.bounds.valid()) p.bounds = Bounds{p.bounds.min + (slot - c), p.bounds.max + (slot - c)};
@@ -309,6 +310,7 @@ void Stage::place_car() {
 Bounds Stage::car_world_bounds() const {
     Bounds b;
     std::vector<Bounds> parts;
+    parts.reserve(car_.size() + 1);
     for (const Part& p : car_) parts.push_back(p.bounds);
     if (car_model_) parts.push_back(car_model_bounds_);
     for (const Bounds& pb : parts) {

@@ -77,6 +77,7 @@ uint32_t Model::group_texture(const MeshGroup& g) const {
 }
 
 void Model::bind(IDirect3DDevice9* device, const Mat4& world) const {
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): D3DTS_WORLD ist 256, Makro des SDK
     device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&world));
     device->SetRenderState(D3DRS_LIGHTING, lit_ ? TRUE : FALSE);
     if (declaration_)

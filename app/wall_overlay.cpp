@@ -45,6 +45,7 @@ void WallOverlay::draw(IDirect3DDevice9* device, Vec3 center, float radius) cons
     }
     if (visible.empty()) return;
     const Mat4 identity = Mat4::identity();
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): D3DTS_WORLD ist 256, Makro des SDK
     device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&identity));
     device->SetTexture(0, nullptr);
     device->SetRenderState(D3DRS_LIGHTING, FALSE);

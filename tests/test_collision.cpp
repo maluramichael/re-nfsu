@@ -121,7 +121,9 @@ NFSU_TEST_DATA(collision_polygons_all) {
         }
         for (size_t i = 1; i < d.polygons().size(); ++i) {
             const CollisionPolygon& p = d.polygons()[i];
+            // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Raster im Test
             for (float y = std::floor(p.min_y / 32) * 32; y <= p.max_y; y += 32)
+                // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Raster im Test
                 for (float x = std::floor(p.min_x / 32) * 32; x <= p.max_x; x += 32) {
                     // Quadrat um 1 cm verkleinert: Berührung genau auf der Zellgrenze zählt nicht.
                     if (!polygon_hits_square(p, x + 0.01f, y + 0.01f, x + 31.99f, y + 31.99f)) continue;

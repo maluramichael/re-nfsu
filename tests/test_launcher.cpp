@@ -31,8 +31,10 @@ nfsu::app::Options parse_command_line(const std::string& arguments) {
         std::string& part = parts.emplace_back();
         for (const wchar_t* c = argv[i]; *c; ++c) part += static_cast<char>(*c);  // ASCII, v143 warnt sonst (C4244)
     }
+    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt das Feld als HLOCAL
     LocalFree(argv);
     std::vector<char*> pointers;
+    pointers.reserve(parts.size());
     for (std::string& p : parts) pointers.push_back(&p[0]);
     // -background, -shot und -quit schalten den Hintergrundmodus des Prozesses ein: danach zurückstellen.
     const bool was_background = background_mode();

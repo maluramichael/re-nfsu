@@ -109,7 +109,6 @@ NFSU_TEST_DATA(frontend_navigation) {
     flow.press(MenuKey::Back);
     check(flow.screen() == FrontEndFlow::Screen::MainMenu, "Rücktaste: zurück ins Hauptmenü");
     flow.press(MenuKey::Accept);
-    p = &flow.player();
     flow.press(MenuKey::Accept);  // Circuit
     check(flow.screen() == FrontEndFlow::Screen::TrackSelect && flow.mode() == RaceMode::Circuit,
           "Enter auf CIRCUIT: Streckenwahl im Modus Circuit");
@@ -148,6 +147,7 @@ NFSU_TEST(frontend_screenshots) {
     Device device(window.handle(), window.width(), window.height());
     FrontEnd menu(device.get(), game_dir);
     auto run = [&](float seconds, const char* file) {
+        // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Zeitschritte im Test
         for (float t = 0; t < seconds; t += 1.0f / 60) {
             window.pump_messages();
             menu.update(1.0f / 60);

@@ -293,6 +293,7 @@ void City::load_lamps(const ChunkFile& trackb) {
             Lamp l;
             l.input.position = f.position;
             l.input.direction = f.direction;
+            // NOLINTNEXTLINE(bugprone-signed-char-misuse): der Typ ist vorzeichenbehaftet (+0x0d s8)
             l.input.type = f.type;
             l.input.flags = f.flags;
             SurfaceHit hit;

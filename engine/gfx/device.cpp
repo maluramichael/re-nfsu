@@ -18,6 +18,7 @@ IDirect3D9* create_d3d9() {
     HMODULE dll = LoadLibraryA("d3d9.dll");
     if (!dll) throw std::runtime_error("d3d9.dll is missing: please install DirectX 9.0c");
     using Create = IDirect3D9*(WINAPI*)(UINT);
+    // NOLINTNEXTLINE(bugprone-casting-through-void): Umweg über void* für GetProcAddress, sonst C4191
     const auto create = reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dll, "Direct3DCreate9")));
     if (!create) throw std::runtime_error("d3d9.dll has no Direct3DCreate9: please install DirectX 9.0c");
     return create(D3D_SDK_VERSION);

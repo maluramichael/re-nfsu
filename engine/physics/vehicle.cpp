@@ -248,6 +248,7 @@ int compute_performance_class(const CarInfo& info, const std::array<float, 9>& t
         ride[size_t(i)] = sampled(kAccelSpeedMax * float(i) / float(kRideAccelPoints - 1));
     const dyn::UniformTable table{kRideAccelPoints, 0.0f, kAccelSpeedMax, ride.data()};
 
+    // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): feste Schritte, das Ergebnis hängt an dieser Summe
     for (float v = 0; v < kAccelSpeedMax; v += kAccelSpeedStep) {
         const float a = table(v);
         const float drag = v * info.drag * v / info.mass;  // ride+0x2c0 = phys+0x260, ride+0x170 = phys+0x110
@@ -399,8 +400,10 @@ void Vehicle::reset(Vec3 position, float heading) {
     // CarState-Reset 0x464c80: Tank nur füllen, wenn er leer ist (+0x3b0 == 0): Gesamt = Rest = ftol(s * 4000 +
     // 0.5), je Schuss s / Schüsse * 4000 (vermutet mit derselben Rundung), ohne Schüsse 0.
     if (nitro_.total == 0 && info_.nitrous_seconds > 0) {
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
         nitro_.total = nitro_.remaining = static_cast<int32_t>(info_.nitrous_seconds * 4000.0f + 0.5f);
         nitro_.per_shot = info_.nitrous_shots < 1 ? 0
+            // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
             : static_cast<int32_t>(info_.nitrous_seconds / float(info_.nitrous_shots) * 4000.0f + 0.5f);
     }
     nitro_.start = 0;
@@ -649,6 +652,7 @@ void Vehicle::nitrous_update(bool press) {
 void Vehicle::nitrous_stop() {
     const float elapsed = float(ticks() - nitro_.start) * kNitroTick;
     const float left = (std::max)(float(nitro_.remaining) * kNitroTick - elapsed, 0.0f);
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
     nitro_.remaining = static_cast<int32_t>(left * 4000.0f + 0.5f);
     nitro_.per_shot = 0;
     nitro_.start = 0;

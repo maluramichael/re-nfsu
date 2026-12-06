@@ -17,6 +17,7 @@ double Image::coverage(uint32_t background_rgb) const {
     size_t drawn = 0;
     for (size_t i = 0; i + 2 < rgb.size(); i += 3)
         if (rgb[i] != r || rgb[i + 1] != g || rgb[i + 2] != b) ++drawn;
+    // NOLINTNEXTLINE(bugprone-integer-division): Pixelzahl, die Größe ist ein Vielfaches von 3
     return 100.0 * double(drawn) / double(rgb.size() / 3);
 }
 

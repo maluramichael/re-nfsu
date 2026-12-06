@@ -128,6 +128,7 @@ void on_uninstall(HWND dlg) {
 std::wstring g_game;  // Vorgabe aus /game
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
     switch (msg) {
         case WM_INITDIALOG: {
             SetWindowTextW(dlg, (std::wstring(kTitle) + L" " + winui::widen(NFSU_VERSION)).c_str());
@@ -142,6 +143,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             return background_mode() ? FALSE : TRUE;
         }
         case WM_COMMAND:
+            // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
             switch (LOWORD(wp)) {
                 case IDC_GAME:
                     if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
@@ -175,6 +177,7 @@ Args parse_args() {
         else if (lstrcmpiW(s, L"/game") == 0 && more) a.game = winui::trimmed(argv[++i]);
         else if (lstrcmpiW(s, L"/testroot") == 0 && more) a.test_root = winui::trimmed(argv[++i]);
     }
+    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt das Feld als HLOCAL
     LocalFree(argv);
     return a;
 }

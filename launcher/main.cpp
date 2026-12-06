@@ -175,6 +175,7 @@ void show_page(int index) {
 }
 
 INT_PTR CALLBACK page_proc(HWND page, UINT msg, WPARAM wp, LPARAM lp) {
+    // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
     switch (msg) {
         case WM_INITDIALOG: return FALSE;  // kein Fokus (Hintergrundmodus)
         case WM_COMMAND:
@@ -229,6 +230,7 @@ void init(HWND dlg) {
 }
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
+    // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
     switch (msg) {
         case WM_INITDIALOG:
             init(dlg);
@@ -254,6 +256,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case WM_COMMAND: {
             const int id = LOWORD(wp), code = HIWORD(wp);
+            // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
             switch (id) {
                 case IDOK: play(); return TRUE;
                 case IDC_SAVE: save(); return TRUE;
@@ -292,6 +295,7 @@ Args parse_args() {
         else if (s == L"-save") a.save = true;
         else if (s == L"-play") a.play = true;
     }
+    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt das Feld als HLOCAL
     LocalFree(argv);
     return a;
 }
