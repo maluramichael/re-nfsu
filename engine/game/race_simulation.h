@@ -16,6 +16,7 @@
 
 #include "assets/track_data.h"
 #include "game/ai_driver.h"
+#include "game/drag_race.h"
 #include "game/drift_scoring.h"
 #include "game/race.h"
 #include "game/racing_line.h"
@@ -56,6 +57,8 @@ struct RaceSetup {
     bool time_trial = false;
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
     int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14
+    bool career = false;                 // Karriere-Event (Drag: Faktoren und Startplatz, game/drag_race)
+    uint32_t seed = 1;                   // Drag: Tausch der Startplätze
 };
 
 struct SimRacer {
@@ -118,6 +121,8 @@ public:
     // Größter Stoß eines Autos gegen den Spieler (Teilnehmer 0) seit dem letzten Abruf, für die Crashkamera.
     // Drift-Wertung, nur im Driftrennen (sonst nullptr).
     const DriftScoring* drift() const { return drift_.get(); }
+    // Dragrennen (game/drag_race), sonst nullptr.
+    const DragRace* drag() const { return drag_.get(); }
     float take_player_impact() {
         const float j = player_impact_;
         player_impact_ = 0;
@@ -148,6 +153,7 @@ private:
     bool step_wall_ = false;
     double clock_ = 1;          // Uhr der Drift-Wertung in s
     std::unique_ptr<DriftScoring> drift_;
+    std::unique_ptr<DragRace> drag_;
     RacerAiTuning ai_tuning_;
     float rubber_strength_ = 1.0f;
     bool catch_up_ = true;

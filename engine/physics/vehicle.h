@@ -140,6 +140,9 @@ public:
     bool nitrous_on() const { return nitro_.start != 0; }
     float nitrous_total() const { return float(nitro_.total) * kNitroTick; }
     float nitrous_left() const { return float(nitro_.remaining) * kNitroTick; }
+    void stop_nitrous() {  // CarState::StopNitrous 0x465530 (die KI im Drag bei heißem Motor)
+        if (nitro_.start != 0) nitrous_stop();
+    }
     // PhysicsMover 0x479160 mit car+0x404: Faktor auf das Motormoment (Engine+0xa0) und auf Gleit- und Haftgrenze
     // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
     void set_power_scale(float s) { power_scale_ = s; }

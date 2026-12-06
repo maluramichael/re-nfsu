@@ -391,12 +391,25 @@ void Race::rank() {
     std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
         const RacerStatus& ra = racers_[a];
         const RacerStatus& rb = racers_[b];
-        auto group = [](const RacerStatus& r) { return r.knocked_out ? 2 : r.finished ? 0 : 1; };  // Ziel, fährt, raus
-        if (group(ra) != group(rb)) return group(ra) < group(rb);
-        if (ra.finished) return ra.finish_place < rb.finish_place;
+        if (ra.retired || rb.retired) {  // Ausgeschiedene hinten, nach ihrem Platz
+            if (ra.retired && rb.retired) return ra.finish_place < rb.finish_place;
+            return !ra.retired;
+        }
+        if (ra.finished && rb.finished) return ra.finish_place < rb.finish_place;
+        if (ra.finished != rb.finished) return ra.finished;
         return ra.progress > rb.progress;
     });
     for (size_t p = 0; p < order.size(); ++p) racers_[order[p]].position = int(p) + 1;
+}
+
+void Race::retire(int racer, int reason) {
+    RacerStatus& r = racers_.at(size_t(racer));
+    if (r.finished || state_ != RaceState::Running) return;
+    r.finished = true;
+    r.retired = reason;
+    r.finish_place = int(racers_.size()) - retired_count_++;
+    r.finish_time = race_time_;
+    emit(RaceEventType::Retired, racer, reason, race_time_);
 }
 
 StartPose Race::reset_pose(const VehicleState& state) const {

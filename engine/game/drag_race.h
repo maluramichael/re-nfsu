@@ -1,0 +1,90 @@
+#pragma once
+// Dragrennen über der Fahrphysik: Startaufstellung, Spurwahl (DragController 0x45d800), Gegner, Ausscheiden und die
+// Zahlen für HUD und Ergebnis. Eingehängt in game/race_simulation. Spezifikation: docs/module-drag.md.
+// Im Drag lenkt niemand selbst: der Fahrer wählt die Spur, das Auto fährt ihr nach.
+#include <cstdint>
+#include <vector>
+
+#include "game/drag_lanes.h"
+#include "game/route.h"
+#include "game/rubber_band.h"
+#include "physics/track_collision.h"
+#include "physics/vehicle.h"
+
+namespace nfsu {
+
+struct DragSettings {
+    int difficulty = 1;   // [0x78a3fc] 0..2
+    int skill = 4;        // Können der Gegner 0..9
+    bool career = false;  // Karriere: keine Schwierigkeitsfaktoren (0x476d97), Spieler auf der Pole
+    uint32_t seed = 1;    // Startplatz-Tausch und Streuung der Gegner
+};
+
+// Ausgeschieden (HudRaceOver, Status des Teilnehmers).
+constexpr int kDragBlownEngine = 6;  // "Blown Engine", Hash 0xa4c878f6
+constexpr int kDragTotaled = 7;      // "Totaled!", Hash 0xe1279c38
+constexpr uint32_t kBlownEngineLabel = 0xa4c878f6;
+constexpr uint32_t kTotaledLabel = 0xe1279c38;
+
+struct DragCar {
+    float lane = 0;          // Zielspur als Querablage zur Route
+    int held = 0;            // gehaltene Spurtaste: -1 links, +1 rechts, 0 keine
+    float origin = 0;        // Spur beim Tastendruck
+    int status = 0;          // 0 fährt, kDragBlownEngine, kDragTotaled
+    int shifts = 0;          // Hochschaltungen (UpdateLapCounts 0x433d45)
+    int perfect = 0;         // davon mit Güte über 0.5
+    uint32_t message = 0;    // Sprachtext der letzten Schaltmeldung
+    int message_count = 0;   // zählt je Meldung hoch
+    float top_speed = 0;     // m/s
+    bool ai = false;
+    int last_gear = 0;
+    float launch_rpm = 0;    // Gegner: Drehzahl an der Linie relativ zur Anfahrdrehzahl
+    float launch_gas = 0.3f;
+    float change_wait = 0;
+    float nitro_wait = 0;
+    bool blocked = false;    // Gegner: keine Lücke voraus, er bremst
+};
+
+class DragRace {
+public:
+    // route und walls müssen das Objekt überleben.
+    DragRace(const ChunkFile& trackb, const Route& route, const TrackCollision& walls, const RacerAiTuning& tuning,
+             const DragSettings& settings);
+
+    // Startmarker-Ordnungszahl je Teilnehmer, Teilnehmer 0 ist der Spieler (Plätze 4 / 1..3, QuickRace 0x4b4610 tauscht
+    // den Spieler mit einem zufälligen Teilnehmer, die Karriere stellt ihn auf Platz 1, 0x4b6300).
+    static std::vector<int> grid_slots(int racers, bool career, uint32_t seed);
+
+    // Teilnehmer in der Reihenfolge des Rennens, nach Vehicle::reset auf dem Startplatz. v muss weiterleben.
+    void add(Vehicle& v, bool ai);
+    // Eingaben für den nächsten Physikschritt. player gilt nur ohne ai: Gas, Bremse, Handbremse, Nitro, Schalten, und
+    // die Lenktasten als Spurwahl. done: im Ziel oder ausgeschieden, das Auto rollt aus.
+    VehicleControls controls(size_t i, const VehicleControls& player, bool running, bool done, float dt);
+    // Nach dem Physikschritt: Schaltzähler, Höchsttempo, Motorschaden.
+    void after_step(size_t i, bool racing);
+    // Stoß auf ein Auto (Wand oder Auto): ab 35 Totalschaden (0x465d00).
+    void impact(size_t i, float impulse);
+
+    const DragCar& car(size_t i) const { return cars_.at(i); }
+    const DragLanes& lanes() const { return lanes_; }
+    // Eigene Regel der Gegner (und des Autopiloten): die Spur mit der längsten freien Fahrt, ohne Wand und Auto
+    // voraus. Dem Menschen weicht niemand für ihn aus.
+    float clear_lane(size_t i) const;
+    // Freie Strecke in m, wenn Auto i auf diese Spur zieht und ihr folgt (höchstens die Sichtweite).
+    float free_distance(size_t i, float lane) const;
+
+private:
+    void choose_lane(size_t i, int key, float distance, float lateral, float look);
+    bool reachable(const Vehicle& v, float distance, float lateral) const;
+
+    const Route& route_;
+    const TrackCollision& walls_;
+    DragLanes lanes_;
+    RacerAiTuning tuning_;
+    DragSettings settings_;
+    std::vector<DragCar> cars_;
+    std::vector<Vehicle*> vehicles_;
+    uint32_t rng_;
+};
+
+}  // namespace nfsu

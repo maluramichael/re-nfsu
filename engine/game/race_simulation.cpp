@@ -51,7 +51,23 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     std::vector<std::string> cars = {setup.player_car};
     // Im Drift keine Gegner auf der Strecke (EventDesc +0x128 im Drift 0, rivals.md); sie punkten nur in der Wertung.
     if (setup.mode != DriveMode::Drift) cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
-    const std::vector<StartPose> grid = race_->grid(int(cars.size()));
+    // Drag: vier Startplätze, Spieler und Gegner werden darauf verteilt (game/drag_race).
+    const bool dragging = setup.mode == DriveMode::Drag;
+    if (dragging) {
+        DragSettings d;
+        d.difficulty = setup.difficulty;
+        d.skill = setup.ai_skill;
+        d.career = setup.career;
+        d.seed = setup.seed;
+        if (cars.size() > 4) cars.resize(4);
+        drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d);
+    }
+    std::vector<StartPose> grid = race_->grid(dragging ? 4 : int(cars.size()));
+    if (dragging) {
+        const std::vector<StartPose> marks = grid;
+        const std::vector<int> slots = DragRace::grid_slots(int(cars.size()), setup.career, setup.seed);
+        for (size_t k = 0; k < cars.size(); ++k) grid[k] = marks[size_t(slots[k])];
+    }
     for (size_t k = 0; k < cars.size(); ++k) {
         const bool human = k == 0;
         race_->add_racer(human ? "Spieler" : cars[k], human);
@@ -66,16 +82,8 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->reset(grid[k].position, grid[k].heading);
-        const bool line_pilot = human && setup.autodrive && !setup.test_pilot && setup.time_trial && info_.open;
-        if (line_pilot) {
-            const Route& route = race_->route();
-            const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
-            r.pilot = std::make_unique<LineDriver>(
-                build_racing_line(route, *collision_, track_.zones, grid[k].position,
-                                  route.project(grid[k].position).distance, to + 100.0f,
-                                  measure_line_settings(r.vehicle->info())),
-                *collision_, track_.zones, setup.reverse, to);
-        } else if (!human || (setup.autodrive && !setup.test_pilot)) {
+        if (drag_) drag_->add(*r.vehicle, !human || (setup.autodrive && !setup.test_pilot));  // statt AiDriver
+        if (!drag_ && (!human || (setup.autodrive && !setup.test_pilot))) {
             AiSettings s;
             s.lane_offset = human ? 0.0f : (k % 2 ? 1.5f : -1.5f);
             // Eigene Werte für das Physikauto: Der Wechsel in den Rückwärtsgang dauert (Kupplung, Automatik),
@@ -203,7 +211,11 @@ void RaceSimulation::physics_step(bool running) {
             continue;
         }
         VehicleControls c;
-        if (r.ai) {
+        if (drag_) {
+            r.vehicle->set_start_line(!running);
+            c = drag_->controls(i, player_controls_, running, race_->racer(i).finished, kStep);
+            if (i == 0) player_controls_.shift = 0, player_controls_.nitrous = false;
+        } else if (r.ai) {
             c = to_vehicle(r.ai->update(state_of(i), kStep, running));
         } else if (r.pilot) {
             if (running) c = r.pilot->drive(*r.vehicle);
@@ -212,7 +224,12 @@ void RaceSimulation::physics_step(bool running) {
             player_controls_.shift = 0;
             player_controls_.nitrous = false;
         }
-        if (!running) {
+        if (!running && !drag_) {
+            // Eigene Regel: im Countdown mit der Handbremse festhalten. Bremse allein würde bei Stillstand den
+            // Rückwärtsgang einlegen (Automatik in vehicle.cpp) und das Auto rückwärts fahren lassen.
+            c.throttle = 0;
+            c.brake = 0;
+            c.handbrake = 1;
             c.shift = 0;
             c.nitrous = false;
             if (r.ai || r.pilot) {
@@ -240,6 +257,11 @@ void RaceSimulation::physics_step(bool running) {
         r.vehicle->step(c, kStep);
         const float wall = resolve_walls(*r.vehicle);
         if (i == 0 && wall > step_impact_) step_impact_ = wall, step_wall_ = true;
+        if (drag_) {
+            const bool racing = running && !race_->racer(i).finished;
+            if (racing) drag_->impact(i, wall);
+            drag_->after_step(i, racing);
+        }
     }
     // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.
     for (size_t i = 0; i < racers_.size(); ++i)
@@ -247,6 +269,10 @@ void RaceSimulation::physics_step(bool running) {
             // Ausgeschiedene Gegner stoßen nicht mehr an (vermutet, sie sind nur noch ein blinkendes Bild).
             if (float j = 0; !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
+                if (drag_ && running) {
+                    if (!race_->racer(i).finished) drag_->impact(i, j);
+                    if (!race_->racer(k).finished) drag_->impact(k, j);
+                }
                 if (i == 0) {
                     player_impact_ = (std::max)(player_impact_, j);
                     if (j > step_impact_) step_impact_ = j, step_wall_ = false;
@@ -284,9 +310,16 @@ void RaceSimulation::update_drift() {
 }
 
 void RaceSimulation::handle_events() {
-    for (const RaceEvent& e : race_->take_events()) {
+    for (RaceEvent e : race_->take_events()) {
         if (e.type == RaceEventType::Reset && e.racer >= 0 && size_t(e.racer) < racers_.size()) {
             SimRacer& r = racers_[size_t(e.racer)];
+            if (drag_) {  // im Drag zurück auf die eigene Spur (0x4264d0)
+                const float lane = drag_->car(size_t(e.racer)).lane;
+                const RouteSample s = race_->route().at(race_->route().project(e.pose.position).distance, lane);
+                e.pose.position.x = s.point.x;
+                e.pose.position.y = s.point.y;
+                collision_->ground_height_at(s.point.x, s.point.y, e.pose.position.z);
+            }
             r.vehicle->reset(e.pose.position, e.pose.heading);
             if (r.ai) r.ai->notify_reset();
             r.stuck_for = 0;
@@ -308,6 +341,10 @@ void RaceSimulation::update(float dt) {
     std::vector<VehicleState> states;
     for (size_t i = 0; i < racers_.size(); ++i) states.push_back(state_of(i));
     race_->update(dt, states);
+    // Motorschaden und Totalschaden (nach der Zielwertung: wer im Ziel ist, bleibt gewertet).
+    if (drag_)
+        for (size_t i = 0; i < racers_.size(); ++i)
+            if (drag_->car(i).status) race_->retire(int(i), drag_->car(i).status);
     handle_events();
 
     for (size_t i = 0; i < racers_.size(); ++i) {

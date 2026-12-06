@@ -1,0 +1,187 @@
+// Dragrennen als Ganzes (game/race_simulation mit game/drag_race) auf den sechs Dragstrecken.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "game/drag_shift.h"
+#include "game/race_simulation.h"
+
+using namespace nfsu;
+using nfsu::test::check;
+
+namespace {
+
+constexpr float kDt = 1.0f / 60.0f;
+const int kDragTracks[6] = {1201, 1202, 1206, 1207, 1210, 1214};
+
+RaceSetup drag_setup(int track) {
+    RaceSetup s;
+    s.track_id = track;
+    s.laps = 1;
+    s.mode = DriveMode::Drag;
+    s.difficulty = 1;
+    s.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+    return s;
+}
+
+float lateral_of(const RaceSimulation& sim, size_t i) {
+    return sim.race().route().project(sim.racer(i).vehicle->position()).lateral;
+}
+
+// Spieler mit Handschaltung: Startdrehzahl halten, kurz vor der Hochschaltdrehzahl schalten.
+struct Driver {
+    float gas = 0.3f;
+    bool pressed = false;
+    int shifts = 0;
+
+    VehicleControls drive(const RaceSimulation& sim) {
+        const Vehicle& v = *sim.racer(0).vehicle;
+        VehicleControls c;
+        if (sim.race().state() != RaceState::Running) {
+            const float e = (v.shift_up_rpm(0) - 100.0f - v.rpm()) / 800.0f;
+            gas = std::clamp(gas + e * kDt * 3.0f, 0.0f, 1.0f);
+            c.throttle = std::clamp(gas + e, 0.0f, 1.0f);
+            return c;
+        }
+        const int g = v.gear();
+        // Im höchsten Gang vor der Redline vom Gas, sonst geht der Motor auf der Meile kaputt.
+        c.throttle = g >= v.info().transmission.gear_count && v.rpm() >= v.info().engine.redline_rpm - 50.0f ? 0.0f : 1.0f;
+        const bool due = g >= 1 && g < v.info().transmission.gear_count && !v.shifting() &&
+                         v.rpm() >= v.shift_up_rpm(g) - 0.2f * v.shift_window();
+        if (due && !pressed) c.shift = 1, ++shifts;
+        pressed = due;
+        // Hindernissen ausweichen wie ein Mensch: Spurtaste antippen, bis die freie Spur gewählt ist.
+        if (dodge && v.speed() > 3.0f) {
+            const float want = sim.drag()->clear_lane(0), have = sim.drag()->car(0).lane;
+            const bool tap = std::fabs(want - have) > 2.0f && --wait <= 0;
+            if (tap) hold = 6, side = want < have ? 1.0f : -1.0f, wait = 30;
+            if (hold > 0) c.steer = side, --hold;
+        }
+        return c;
+    }
+    bool dodge = false;
+    int wait = 0, hold = 0;
+    float side = 0;
+};
+
+}  // namespace
+
+NFSU_TEST_DATA(drag_setup) {
+    for (const int track : kDragTracks) {
+        RaceSimulation sim(game_dir, drag_setup(track));
+        const Race& race = sim.race();
+        const float length = race.route().length();
+        const float start = race.boundaries()[size_t(race.start_index())] * length * 0.01f;
+        const float finish = race.boundaries()[size_t(race.finish_index())] * length * 0.01f;
+        const std::vector<float> lanes = sim.drag()->lanes().at(start);
+        std::printf("     %d: Start %.0f m, Ziel %.0f m (%.0f m), Spuren am Start:", track, start, finish, finish - start);
+        for (float l : lanes) std::printf(" %.1f", l);
+        std::printf(", Autos:");
+        for (size_t i = 0; i < sim.racer_count(); ++i) std::printf(" %.1f", lateral_of(sim, i));
+        std::printf("\n");
+        // Marker ForwardFinishLine, nicht der Rückfall bei 95 %: eine Viertelmeile gibt es hier nicht.
+        check(finish - start > 1590 && finish - start < 1700 && race.lap_target() == 1,
+              std::to_string(track) + ": eine Meile bis zum Zielmarker, eine Runde");
+        check(lanes.size() >= 4, std::to_string(track) + ": mindestens vier Spuren am Start");
+        bool own = true;
+        for (size_t i = 0; i < sim.racer_count(); ++i) {
+            const float l = lateral_of(sim, i);
+            own = own && std::fabs(sim.drag()->lanes().nearest(start, l) - l) < 1.0f;
+            for (size_t k = 0; k < i; ++k) own = own && std::fabs(l - lateral_of(sim, k)) > 2.5f;
+        }
+        check(sim.racer_count() == 4 && own, std::to_string(track) + ": vier Autos, jedes auf seiner Spur");
+    }
+    // Startplätze: Karriere auf der Pole, Schnellrennen nach Zufall, immer eine Vertauschung von 0..3.
+    check(DragRace::grid_slots(4, true, 7)[0] == 0, "Karriere: Spieler auf Platz 1");
+    std::vector<int> seen(4, 0);
+    for (uint32_t seed = 1; seed < 40; ++seed) {
+        std::vector<int> s = DragRace::grid_slots(4, false, seed);
+        ++seen[size_t(s[0])];
+        std::sort(s.begin(), s.end());
+        if (s != std::vector<int>{0, 1, 2, 3}) check(false, "Startplätze doppelt belegt");
+    }
+    check(seen[0] && seen[1] && seen[2] && seen[3], "Schnellrennen: Spieler kann auf jedem Platz starten");
+}
+
+NFSU_TEST_DATA(drag_lane_change) {
+    RaceSimulation sim(game_dir, drag_setup(1201));
+    Driver driver;
+    auto step = [&](float steer) {
+        VehicleControls c = driver.drive(sim);
+        c.steer = steer;
+        sim.set_player_controls(c);
+        sim.update(kDt);
+    };
+    while (sim.race().state() != RaceState::Running) step(0);
+    for (int i = 0; i < 120; ++i) step(0);
+    const float from = lateral_of(sim, 0);
+    // Eine Spur zur freien Seite: links, wenn dort noch eine ist, sonst rechts.
+    const std::vector<float> lanes = sim.drag()->lanes().at(sim.race().racer(0).sample.distance + 30);
+    const bool has_left = !lanes.empty() && lanes.front() < from - 2.0f;
+    const float key = has_left ? 1.0f : -1.0f;  // Lenkeingabe +1 = links = kleinere Querablage
+    for (int i = 0; i < 12; ++i) step(key);
+    float peak = 0;
+    for (int i = 0; i < 150; ++i) {
+        step(0);
+        peak = std::max(peak, std::fabs(lateral_of(sim, 0) - from));
+    }
+    const float to = lateral_of(sim, 0);
+    std::printf("     1201 Spurwechsel %s: %.2f -> %.2f (Ziel %.2f), größter Weg %.2f, %.0f km/h\n", has_left ? "links" : "rechts", from,
+                to, sim.drag()->car(0).lane, peak, sim.racer(0).vehicle->speed() * 3.6f);
+    check(std::fabs(std::fabs(to - from) - 3.5f) < 0.8f && (to - from) * key < 0, "Antippen wechselt um eine Spur");
+    check(std::fabs(to - sim.drag()->car(0).lane) < 0.6f && peak < 4.6f, "das Auto schwingt nicht über");
+    check(sim.drag()->car(0).status == 0 && sim.wall_contacts() == 0, "ohne Wandkontakt");
+    // Im Countdown wirkt die Taste nicht.
+    RaceSimulation still(game_dir, drag_setup(1201));
+    const float before = still.drag()->car(0).lane;
+    for (int i = 0; i < 60; ++i) {
+        VehicleControls c;
+        c.steer = 1;
+        still.set_player_controls(c);
+        still.update(kDt);
+    }
+    check(std::fabs(still.drag()->car(0).lane - before) < 0.8f && still.racer(0).vehicle->speed() < 0.5f,
+          "an der Linie kein Spurwechsel");
+}
+
+NFSU_TEST_DATA(drag_player_race) {
+    // Der Test-Fahrer schaltet selbst und weicht mit den Spurtasten aus.
+    RaceSimulation sim(game_dir, drag_setup(1201));
+    Driver driver;
+    driver.dodge = true;
+    for (int i = 0; i < 60 * 90 && !sim.race().racer(0).finished; ++i) {
+        sim.set_player_controls(driver.drive(sim));
+        sim.update(kDt);
+    }
+    const RacerStatus& me = sim.race().racer(0);
+    const DragCar& car = sim.drag()->car(0);
+    std::printf("     1201 Spieler: Ziel %d (Grund %d), %.2f s, Platz %d, %d Schaltungen, %d perfekt, %.0f km/h\n", int(me.finished),
+                me.retired, me.finish_time, me.finish_place, car.shifts, car.perfect, car.top_speed * 3.6f);
+    check(me.finished && me.retired == 0 && me.finish_time > 20 && me.finish_time < 80, "Spieler kommt ins Ziel");
+    check(car.shifts == driver.shifts + 1 && car.perfect >= driver.shifts, "Start und jede Schaltung gezählt und perfekt");
+}
+
+NFSU_TEST_DATA(drag_ai_race) {
+    for (const int track : kDragTracks) {
+        RaceSetup setup = drag_setup(track);
+        setup.autodrive = true;
+        RaceSimulation sim(game_dir, setup);
+        for (int i = 0; i < 60 * 90 && sim.race().state() != RaceState::Finished; ++i) sim.update(kDt);
+        int home = 0, out = 0;
+        std::printf("     %d:", track);
+        for (size_t i = 0; i < sim.racer_count(); ++i) {
+            const RacerStatus& r = sim.race().racer(i);
+            const DragCar& c = sim.drag()->car(i);
+            home += r.finished && !r.retired;
+            out += r.retired != 0;
+            std::printf(" [%d. %.2f s, %d/%d, %.0f km/h, Hitze %.2f%s%s]", r.finish_place, r.finish_time, c.perfect, c.shifts,
+                        c.top_speed * 3.6f, sim.racer(i).vehicle->engine_heat(), r.retired ? " raus " : "",
+                        r.retired ? std::to_string(r.retired).c_str() : "");
+        }
+        std::printf(" Wände %d, Autos %d\n", sim.wall_contacts(), sim.car_contacts());
+        check(home == 4 && out == 0, std::to_string(track) + ": alle vier Autos im Ziel (" + std::to_string(home) + ")");
+    }
+}

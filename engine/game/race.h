@@ -57,6 +57,7 @@ enum class RaceEventType {
     WrongWayOn,
     WrongWayOff,
     Reset,         // pose = neue Position und Richtung
+    Retired,       // value = Grund (Drag: 6 Motorschaden, 7 Totalschaden)
 };
 
 struct RaceEvent {
@@ -85,6 +86,7 @@ struct RacerStatus {
     bool lap_done = false;   // +0xd: in diesem Bild eine neue Runde abgeschlossen
     int finish_place = 0;    // +0xc
     double finish_time = 0;  // Sekunden seit GO
+    int retired = 0;         // ausgeschieden mit diesem Grund; dann gilt finished, Platz von hinten
 
     double lap_start_time = 0;
     std::vector<double> lap_times;      // je abgeschlossener Runde
@@ -138,6 +140,8 @@ public:
     // Ereignisse seit dem letzten Aufruf.
     std::vector<RaceEvent> take_events();
 
+    // Ausscheiden (Drag, 0x43577c..0x43584b): bekommt den letzten freien Platz. Ohne Wirkung nach dem Ziel.
+    void retire(int racer, int reason);
     // Zurücksetzen auf die Route (Taste, KI verloren): erzeugt ein Reset-Ereignis mit der Pose.
     // false, wenn der letzte Reset dieses Teilnehmers weniger als 2 s her ist (dann kein Ereignis).
     bool request_reset(int racer, const VehicleState& state);
@@ -177,6 +181,8 @@ private:
     double clock_ = 0;      // Sekunden seit start()
     double race_time_ = 0;  // Sekunden seit GO
     int last_digit_ = 0;
+    int places_given_ = 0;
+    int retired_count_ = 0;
     std::vector<RaceEvent> events_;
 };
 
