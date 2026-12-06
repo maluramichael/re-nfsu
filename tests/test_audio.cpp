@@ -171,7 +171,7 @@ NFSU_TEST(audio_ea_xa_frames) {
     check(threw, "EA-XA: Faktorindex 4 wirft");
 }
 
-NFSU_TEST(audio_stream_banks) {
+NFSU_TEST_DATA(audio_stream_banks) {
     struct Expect {
         std::string path;
         size_t streams;
@@ -218,7 +218,7 @@ NFSU_TEST(audio_stream_banks) {
     }
 }
 
-NFSU_TEST(audio_strmbank_directory) {
+NFSU_TEST_DATA(audio_strmbank_directory) {
     // Verzeichnis in den STRMBANK-Modulen: u32 Anzahl, dann je Strom {1, Offset in der .ast, 0}.
     // Sprache: bei +0x1d0 (Caliko06 sound.md Abschnitt 6, dort für Englisch). Musik: bei +0x1e0 (gemessen).
     struct Dir {
@@ -247,7 +247,7 @@ NFSU_TEST(audio_strmbank_directory) {
     }
 }
 
-NFSU_TEST(audio_music_decode) {
+NFSU_TEST_DATA(audio_music_decode) {
     StreamBank bank(music_bank_path(game_dir));
     // Strom 0 (30 s, außerhalb der Liederliste) und das erste Menülied (Lied 19 = Strom 20).
     for (size_t index : {size_t(0), size_t(song_stream_index(kFirstMenuSong))}) {
@@ -273,7 +273,7 @@ NFSU_TEST(audio_music_decode) {
     }
 }
 
-NFSU_TEST(audio_sound_banks) {
+NFSU_TEST_DATA(audio_sound_banks) {
     std::vector<std::string> files;
     find_files(path_join(game_dir, "Sound"), ".abk", files);
     // Caliko06 sound.md Abschnitt 1: 106 Dateien, 94 mit Bank, 469 Proben, 6,7 min.
@@ -310,7 +310,7 @@ NFSU_TEST(audio_sound_banks) {
     check(looped == 149, "Soundbänke: " + std::to_string(looped) + " Proben mit Schleife (gemessen 149)");
 }
 
-NFSU_TEST(audio_engine_loop) {
+NFSU_TEST_DATA(audio_engine_loop) {
     // Motor C0U0: ENG-Bank mit drei einkanaligen Schleifen (sound.md Abschnitt "Answer").
     const SoundBank bank = SoundBank::load(engine_bank_path(game_dir, 0, 0));
     check(bank.samples().size() == 3, "C0U0 ENG: " + std::to_string(bank.samples().size()) + " Proben (erwartet 3)");

@@ -47,7 +47,7 @@ NFSU_TEST(dynamics_tables) {
     check(dyn::kIdleBrake(-20) == 1.0f && dyn::kIdleBrake(0) == 0.0f, "Schubtabelle flach außerhalb");
 }
 
-NFSU_TEST(dynamics_car_data) {
+NFSU_TEST_DATA(dynamics_car_data) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     // Belegt in GLOBALB.BUN (phys+0x0, +0x160, +0x170, +0x190, +0x1c4, +0x270).
     check(std::fabs(rx7.cg_offset.x - 0.3f) < 1e-5f && std::fabs(rx7.cg_offset.z - 0.24f) < 1e-5f,
@@ -63,7 +63,7 @@ NFSU_TEST(dynamics_car_data) {
               rx7.transmission.clutch_stiffness, rx7.steering_ratio));
 }
 
-NFSU_TEST(dynamics_static_equilibrium) {
+NFSU_TEST_DATA(dynamics_static_equilibrium) {
     // Vorspannung 0x477100 = statische Radlast: in Ruhe tragen die Federn m*g bei Einfederung 0.
     FlatGround ground;
     for (const char* name : {"RX7", "SKYLINE", "GOLF"}) {
@@ -84,7 +84,7 @@ NFSU_TEST(dynamics_static_equilibrium) {
     }
 }
 
-NFSU_TEST(dynamics_roll_in_corner) {
+NFSU_TEST_DATA(dynamics_roll_in_corner) {
     // Wanken aus den Originalfedern: je Achse Rollsteifigkeit (k + 2*Stabi) * Spur² / 2, Moment m * a_y * h
     // mit h = Schwerpunkt über Boden (Reifenkräfte greifen am Aufstandspunkt an).
     FlatGround ground;
@@ -115,7 +115,7 @@ NFSU_TEST(dynamics_roll_in_corner) {
           fmt("Wanken %.2f Grad, Federrechnung %.2f Grad (Steifigkeit %.0f kN*m/rad)", roll * 57.3f, expect * 57.3f, stiff));
 }
 
-NFSU_TEST(dynamics_pitch) {
+NFSU_TEST_DATA(dynamics_pitch) {
     // Nicken: beim Anfahren hebt sich die Nase, beim Bremsen taucht sie ein (Vorderräder federn ein).
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
@@ -134,7 +134,7 @@ NFSU_TEST(dynamics_pitch) {
           fmt("Nase beim Anfahren %.4f, beim Bremsen %.4f, Vorderfeder %.3f m", squat, dive, front_x));
 }
 
-NFSU_TEST(dynamics_acceleration) {
+NFSU_TEST_DATA(dynamics_acceleration) {
     // accel.md: SKYLINE Serie 0-60 mph 3.56 s im Modell ohne Schaltverlust, 0.25..0.4 s je Schaltvorgang dazu.
     FlatGround ground;
     Vehicle v(find_car_info(cars(game_dir), "SKYLINE"), ground);
@@ -150,7 +150,7 @@ NFSU_TEST(dynamics_acceleration) {
     check(std::fabs(v.shift_up_rpm(1) - 7900) < 1, fmt("SKYLINE 1->2 bei %.0f U/min (accel.md 7900)", v.shift_up_rpm(1)));
 }
 
-NFSU_TEST(dynamics_performance_class) {
+NFSU_TEST_DATA(dynamics_performance_class) {
     // RebuildPhysicsInfo 0x57f2b0 / MakeAccelerationTable 0x581b30: Klasse 0..3, Verkehrsautos 3. Werte des Spiels
     // fehlen im Speicherabbild (nur ungebaute RideInfos, +0x424 = 0xff), deshalb Plausibilität.
     FlatGround ground;
@@ -172,7 +172,7 @@ NFSU_TEST(dynamics_performance_class) {
     check(true, "Tuner: " + list);
 }
 
-NFSU_TEST(dynamics_upgrades) {
+NFSU_TEST_DATA(dynamics_upgrades) {
     // BuildCarPhysicsInfo 0x575960; Werte GOLF aus Caliko06 tuning.md Abschnitt 1: Masse 1.33, Gewicht L1..3 mal
     // 0.949/0.900/0.850, Getriebe L3 mit 6. Gang 0.73, Nitro L1..3 = 2/4/6 s in 2/4/6 Schüssen; accel.md: Stärke L3 0.5.
     const CarInfo& golf = find_car_info(cars(game_dir), "GOLF");
@@ -202,7 +202,7 @@ NFSU_TEST(dynamics_upgrades) {
           fmt("Leistungsklasse Serie %d, L3 %d", stock_v.performance_class(), tuned_v.performance_class()));
 }
 
-NFSU_TEST(dynamics_nitrous) {
+NFSU_TEST_DATA(dynamics_nitrous) {
     // GOLF Stufe 3: 6 s in 6 Schüssen, Stärke 0.5. Ein Druck zieht einen Schuss (1 s) ab und brennt den Rest (5 s),
     // danach ist der Tank leer (0x4654f0, 0x465430, 0x465530). Mit Nitro ist das Auto nach 3 s schneller.
     const CarInfo l3 = upgraded(find_car_info(cars(game_dir), "GOLF"), UpgradeSpec::all(3));
@@ -227,7 +227,7 @@ NFSU_TEST(dynamics_nitrous) {
     check(a.speed() > b.speed() + 1.0f, fmt("nach 3 s Nitro %.1f km/h, ohne %.1f km/h", a.speed() * 3.6f, b.speed() * 3.6f));
 }
 
-NFSU_TEST(dynamics_launch_pulse) {
+NFSU_TEST_DATA(dynamics_launch_pulse) {
     // 0x479640: Heckantrieb mit Radschlupf über 0.5 m/s unter 15 mph startet Takte, nach 1 s ohne 2.5 m/s Schlupf
     // ist Schluss. Allrad (SKYLINE) schlupft beim Anfahren nicht genug.
     FlatGround ground;
@@ -248,7 +248,7 @@ NFSU_TEST(dynamics_launch_pulse) {
     check(skyline_max == 0, fmt("SKYLINE: kein Startimpuls (%d)", skyline_max));
 }
 
-NFSU_TEST(dynamics_reverse_and_wheels) {
+NFSU_TEST_DATA(dynamics_reverse_and_wheels) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     Vehicle v(rx7, ground);
@@ -272,7 +272,7 @@ NFSU_TEST(dynamics_reverse_and_wheels) {
           fmt("Ackermann 0x588240 links herum: innen %.3f > außen %.3f rad", v.wheel(0).steer, v.wheel(1).steer));
 }
 
-NFSU_TEST(dynamics_deterministic) {
+NFSU_TEST_DATA(dynamics_deterministic) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     float out[2][4] = {};
@@ -296,7 +296,7 @@ NFSU_TEST(dynamics_deterministic) {
           fmt("zwei Läufe bitgleich (x %.4f, y %.4f, Wanken %.5f)", out[0][0], out[0][1], out[0][2]));
 }
 
-NFSU_TEST(dynamics_drift_drag) {
+NFSU_TEST_DATA(dynamics_drift_drag) {
     // Drift: RebuildPhysicsInfo 0x57f2b0 rastet die Antriebsaufteilung auf die Zeilenmitte (Heck 0.825) und zieht
     // Masse und Reifen der Stufe 3 anteilig zur Serie zurück; im Fahren gilt Grundgriff 1.0 statt 0.85 und die
     // Gierdämpfung 0x479350. Drag: Front hebt sich beim Beschleunigen (0x479290).

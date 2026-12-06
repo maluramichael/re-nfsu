@@ -12,7 +12,7 @@
 using namespace nfsu;
 using nfsu::test::check;
 
-NFSU_TEST(rubber_band_tuning) {
+NFSU_TEST_DATA(rubber_band_tuning) {
     const RacerAiTuning t = load_racer_ai_tuning(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     check(std::fabs(t.period() - 0.3f) < 1e-6f && t.v[522] == 100000.0f, "RacerAITuning: Takt 0.3 s, Grenze 100000 (0x77a49c, 0x77a4a0)");
 

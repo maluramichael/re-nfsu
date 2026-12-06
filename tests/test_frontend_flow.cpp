@@ -25,7 +25,7 @@ std::string name_of(const PackagePlayer& p, int object) {
 }
 }  // namespace
 
-NFSU_TEST(frontend_scripts) {
+NFSU_TEST_DATA(frontend_scripts) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     const PackagePlayer& p = flow.player();
     const int qr = p.package().find_object(0xde511657);
@@ -50,7 +50,7 @@ NFSU_TEST(frontend_scripts) {
           "MenuScreen nach Init bei (-5.6, -111.155)");
 }
 
-NFSU_TEST(frontend_navigation) {
+NFSU_TEST_DATA(frontend_navigation) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     flow.update(3000);
     const PackagePlayer* p = &flow.player();
@@ -148,7 +148,7 @@ NFSU_TEST(frontend_screenshots) {
 }
 
 // Karriere im Menü ohne Grafik: GO UNDERGROUND -> Knotenpunkt -> Karte -> Briefing -> Startwunsch, Rückwege.
-NFSU_TEST(frontend_career_flow) {
+NFSU_TEST_DATA(frontend_career_flow) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     Career career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
     flow.set_career(&career);

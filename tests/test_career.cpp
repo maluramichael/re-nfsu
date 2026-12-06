@@ -20,7 +20,7 @@ std::string ids(const std::vector<uint32_t>& v) {
 
 // Orakel (Caliko06 census/career_oracle.json, Schwierigkeit 1, immer die kleinste offene id gewinnen):
 // 0 -> {1..5}, nach 5 -> 6, 6 -> 7, 7 -> 8, 8 -> 9, 9 -> {10..13}; 113 Siege; 207250 Preisgeld insgesamt.
-NFSU_TEST(career_oracle_run) {
+NFSU_TEST_DATA(career_oracle_run) {
     Career c(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
     c.new_game("GOLF", 1);
     check(c.status(0) == EventStatus::Won && c.cash() == c.event(0)->purse[1], "neue Karriere: Event 0 gewonnen, sein Preisgeld");
@@ -51,7 +51,7 @@ NFSU_TEST(career_oracle_run) {
     check(no_cash_events, "Safety Races (kind 8) öffnen in M1 nicht");
 }
 
-NFSU_TEST(career_rules_and_save) {
+NFSU_TEST_DATA(career_rules_and_save) {
     Career c(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
     c.new_game("GOLF", 2);
     c.refresh_open_events();

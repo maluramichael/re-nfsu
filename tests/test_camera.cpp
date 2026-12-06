@@ -148,7 +148,7 @@ NFSU_TEST(camera_projection_angles) {
     check(close_to(p.m[2][2], 10000.0f / 9999.5f, 1e-6f) && p.m[2][3] == 1.0f, "Tiefe wie D3D linkshändig");
 }
 
-NFSU_TEST(camera_chase_steady_state) {
+NFSU_TEST_DATA(camera_chase_steady_state) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     const CameraRow* far = rx7.camera_row(0);
     check(far && close_to(far->distance, -5.8f, 1e-4f) && close_to(far->height, 1.7f, 1e-4f), "RX7 Zeile 0: -5.8 / 1.7");
@@ -176,7 +176,7 @@ NFSU_TEST(camera_chase_steady_state) {
     check(close_to(cam.eye().z, 3.45f, 1e-3f), "Ansicht 4: Augenhöhe 3.45");
 }
 
-NFSU_TEST(camera_chase_acceleration_lag) {
+NFSU_TEST_DATA(camera_chase_acceleration_lag) {
     // Längsbeschleunigung 4 m/s²: Auge -0.15 * 4 = -0.6 m weiter hinten, Blickpunkt -0.06 * 4 = -0.24 m.
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     ChaseCamera cam(rx7);
@@ -204,7 +204,7 @@ NFSU_TEST(camera_chase_acceleration_lag) {
     check(close_to(cam.mover().eye_local().target().x, -5.8f + 1.25f, 1e-4f), "Bremsen: Versatz auf +1.25 geklemmt");
 }
 
-NFSU_TEST(camera_chase_crash_and_air) {
+NFSU_TEST_DATA(camera_chase_crash_and_air) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     ChaseCamera cam(rx7);
     cam.set_jump_camera_level(0);  // Sprungkamera aus, hier zählt nur der Verfolger
@@ -241,7 +241,7 @@ NFSU_TEST(camera_chase_crash_and_air) {
               air.mover().airborne_seconds(), dz * level));
 }
 
-NFSU_TEST(camera_chase_smooth_fixed_step) {
+NFSU_TEST_DATA(camera_chase_smooth_fixed_step) {
     // Kein Ruckeln: Bei festem dt und gleichmäßiger Kurvenfahrt ändert sich die Augenbewegung je Bild nur wenig.
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     ChaseCamera cam(rx7);
@@ -280,7 +280,7 @@ NFSU_TEST(camera_chase_smooth_fixed_step) {
     check(dot(rel, left) > 0.05f, say("Auge %.3f m zur Kurveninnenseite (Nachziehen)", dot(rel, left)));
 }
 
-NFSU_TEST(camera_pov_cycle_and_look_back) {
+NFSU_TEST_DATA(camera_pov_cycle_and_look_back) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     ChaseCamera cam(rx7);
     std::vector<int> seen;
@@ -353,7 +353,7 @@ NFSU_TEST(camera_impact_shake) {
     check(!landing.active(), "Stoß endet nach seiner Dauer");
 }
 
-NFSU_TEST(camera_shake_presets_data) {
+NFSU_TEST_DATA(camera_shake_presets_data) {
     const std::string path = path_join(game_dir, "Global/INGAMEB.BUN");
     const std::vector<CameraShakePreset> p = load_camera_shake_presets(ChunkFile::load(path));
     check(p.size() == 9, say("INGAMEB.BUN 0x34492: %u Datensätze (9)", unsigned(p.size())));
@@ -370,7 +370,7 @@ NFSU_TEST(camera_shake_presets_data) {
           say("ShakeA1 Probe 0: (%.4f, %.4f)", p[0].samples[0].x, p[0].samples[0].y));
 }
 
-NFSU_TEST(camera_jump_prediction_and_trigger) {
+NFSU_TEST_DATA(camera_jump_prediction_and_trigger) {
     // Flach mit Boden 0: Auto 3 m hoch, 30 m/s waagrecht. Vorschau 2.243 s, g = 9.8 (ohne Abtrieb).
     FlatGround ground(0);
     ChaseTarget car = cruising(0, 30.0f);
@@ -413,7 +413,7 @@ NFSU_TEST(camera_jump_prediction_and_trigger) {
     check(off.special_mode() == 0, "Stufe 0: keine Sprungkamera");
 }
 
-NFSU_TEST(camera_race_sim_1001) {
+NFSU_TEST_DATA(camera_race_sim_1001) {
     // Echte Fahrt (Fahrphysik, Kollision, KI am Steuer) auf 1001: Wie oft springen Sonderkamera und Stoß an,
     // und wie ruhig bleibt das Auge relativ zum Auto?
     RaceSetup setup;

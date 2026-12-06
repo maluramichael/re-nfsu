@@ -90,7 +90,7 @@ void run_countdown(Race& race, const std::vector<VehicleState>& standing, std::v
 
 }  // namespace
 
-NFSU_TEST(race_track_infos) {
+NFSU_TEST_DATA(race_track_infos) {
     const std::vector<TrackInfo> infos = load_infos(game_dir);
     // Caliko06 assets.md: 0x34201 hat 31 Zeilen.
     check(infos.size() == 31, "GLOBALB: " + std::to_string(infos.size()) + " Strecken (erwartet 31)");
@@ -106,7 +106,7 @@ NFSU_TEST(race_track_infos) {
     check(wrong == 0, "GLOBALB: offen-Flag +0x69 passt zu Rundkurs/Sprint (" + std::to_string(wrong) + " falsch)");
 }
 
-NFSU_TEST(race_all_tracks_load) {
+NFSU_TEST_DATA(race_all_tracks_load) {
     const std::vector<TrackInfo> infos = load_infos(game_dir);
     int loaded = 0, missing = 0;
     for (const TrackInfo& info : infos) {
@@ -153,7 +153,7 @@ NFSU_TEST(race_all_tracks_load) {
     check(file_exists(path_join(game_dir, "Tracks/TRACKB1001.lzc")), "TRACKB1001.lzc vorhanden");
 }
 
-NFSU_TEST(race_markers_1001) {
+NFSU_TEST_DATA(race_markers_1001) {
     const TrackData d = load_1001(game_dir);
     // Alle Markernamen von 1001 sind Namen, die Speed.exe sucht (Zeichenketten 0x6ca4e8..0x6cae20).
     const char* known[] = {"ForwardStartingPosition", "BackwardStartingPosition", "ForwardStartLine", "BackwardStartLine",
@@ -201,7 +201,7 @@ NFSU_TEST(race_markers_1001) {
               fmt("1001: Start %.2f %%, Split 1 %.2f %%, Split 2 %.2f %%", b[0], b[1], b[2]));
 }
 
-NFSU_TEST(race_route_wrap_1001) {
+NFSU_TEST_DATA(race_route_wrap_1001) {
     const TrackData d = load_1001(game_dir);
     const Route r(d, false);
     // Länge aus +0xc (4410,57 m), nicht die Summe der Teilstücke (rund 4398 m).
@@ -224,7 +224,7 @@ NFSU_TEST(race_route_wrap_1001) {
           fmt("1001 rückwärts: Strecke %.2f = Länge - %.2f, Richtung umgekehrt", rs.distance, fs.distance));
 }
 
-NFSU_TEST(race_laps_closed_1001) {
+NFSU_TEST_DATA(race_laps_closed_1001) {
     const TrackData d = load_1001(game_dir);
     Race race(d, RaceConfig{2, false, false});
     race.add_racer("Spieler", true);
@@ -263,7 +263,7 @@ NFSU_TEST(race_laps_closed_1001) {
     check(r.display_lap(2) == 2 && !r.wrong_way, "Anzeige Runde 2/2, keine Falschfahrt");
 }
 
-NFSU_TEST(race_backward_crossing_1001) {
+NFSU_TEST_DATA(race_backward_crossing_1001) {
     const TrackData d = load_1001(game_dir);
     Race race(d, RaceConfig{3, false, false});
     race.add_racer("Spieler", true);
@@ -293,7 +293,7 @@ NFSU_TEST(race_backward_crossing_1001) {
     check(count(log, RaceEventType::LapCompleted) == 1, "kein doppeltes Rundenereignis nach Rückwärtsfahrt");
 }
 
-NFSU_TEST(race_jump_not_counted_1001) {
+NFSU_TEST_DATA(race_jump_not_counted_1001) {
     const TrackData d = load_1001(game_dir);
     Race race(d, RaceConfig{2, false, false});
     race.add_racer("Spieler", true);
@@ -341,7 +341,7 @@ NFSU_TEST(race_sprint_synthetic) {
     check(race.racer(0).finished && count(log, RaceEventType::LapCompleted) == 1, fmt("Sprint: im Ziel bei x = %.0f m", x));
 }
 
-NFSU_TEST(race_wrong_way_1001) {
+NFSU_TEST_DATA(race_wrong_way_1001) {
     const TrackData d = load_1001(game_dir);
     Race race(d, RaceConfig{2, false, false});
     race.add_racer("Spieler", true);
@@ -370,7 +370,7 @@ NFSU_TEST(race_wrong_way_1001) {
     check(!race.racer(0).wrong_way && count(race.take_events(), RaceEventType::WrongWayOff) == 1, "Falschfahrt endet nach dem Wenden");
 }
 
-NFSU_TEST(race_ranking_1001) {
+NFSU_TEST_DATA(race_ranking_1001) {
     const TrackData d = load_1001(game_dir);
     Race race(d, RaceConfig{2, false, false});
     race.add_racer("A", true);
@@ -391,7 +391,7 @@ NFSU_TEST(race_ranking_1001) {
           fmt("Platzierung nach Fortschritt: A %.3f vor B %.3f", race.racer(0).progress, race.racer(1).progress));
 }
 
-NFSU_TEST(race_reset_pose_1001) {
+NFSU_TEST_DATA(race_reset_pose_1001) {
     const TrackData d = load_1001(game_dir);
     const FlatGround ground(12.0f);
     Race race(d, RaceConfig{2, false, false}, &ground);
@@ -405,7 +405,7 @@ NFSU_TEST(race_reset_pose_1001) {
 }
 
 // Verlorene KI: wants_reset erst nach lost_time, request_reset sperrt Wiederholungen, nach dem Umsetzen ist Ruhe.
-NFSU_TEST(race_ai_lost_reset_1001) {
+NFSU_TEST_DATA(race_ai_lost_reset_1001) {
     const TrackData d = load_1001(game_dir);
     Race race(d, RaceConfig{2, false, false});
     race.add_racer("KI", false);
@@ -444,7 +444,7 @@ NFSU_TEST(race_ai_steer_sign) {
     check(car.heading() > 0.05f && car.state().position.y > 0, fmt("steer > 0 vergrößert den Kurswinkel (%.3f rad)", car.heading()));
 }
 
-NFSU_TEST(race_ai_lap_1001) {
+NFSU_TEST_DATA(race_ai_lap_1001) {
     const TrackData d = load_1001(game_dir);
     Race race(d, RaceConfig{1, false, false});
     const std::vector<StartPose> grid = race.grid(2);
@@ -491,7 +491,7 @@ NFSU_TEST(race_ai_lap_1001) {
 
 // Alle Rundkurse und Sprints in beiden Richtungen: Fahrt genau auf der Route ab Startplatz 1 bis ins Ziel.
 // Rücksetzzonen sind aus: Die Route schneidet an Kreuzungen deren Ecken (im Spiel hinter Absperrungen).
-NFSU_TEST(race_all_tracks_drive) {
+NFSU_TEST_DATA(race_all_tracks_drive) {
     for (const TrackInfo& info : load_infos(game_dir)) {
         const bool race_track = (info.id >= 1001 && info.id <= 1008) || (info.id >= 1102 && info.id <= 1109);
         const std::string path = path_join(game_dir, info.trackb_path());
@@ -538,7 +538,7 @@ NFSU_TEST(race_all_tracks_drive) {
 
 // KI auf allen Rundkursen und Sprints (vorwärts): kommt ins Ziel, höchstens ein Reset. Auf TRACKB1107 führt die Route
 // mitten durch die Rücksetzzone 20 (Knoten 54); ohne Kollision und Straßennetz bleibt dort ein Reset (offen, siehe Doku).
-NFSU_TEST(race_ai_all_tracks) {
+NFSU_TEST_DATA(race_ai_all_tracks) {
     for (const TrackInfo& info : load_infos(game_dir)) {
         const bool race_track = (info.id >= 1001 && info.id <= 1008) || (info.id >= 1102 && info.id <= 1109);
         const std::string path = path_join(game_dir, info.trackb_path());
@@ -582,7 +582,7 @@ NFSU_TEST(race_ai_all_tracks) {
     }
 }
 
-NFSU_TEST(race_career_events) {
+NFSU_TEST_DATA(race_career_events) {
     const std::string path = path_join(game_dir, "FrontEnd/FrontB.lzc");
     const std::vector<CareerEvent> events = load_career_events(ChunkFile::load(path));
     const std::vector<TrackInfo> infos = load_infos(game_dir);

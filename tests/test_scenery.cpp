@@ -12,7 +12,7 @@
 using namespace nfsu;
 using nfsu::test::check;
 
-NFSU_TEST(scenery_streaml1ra) {
+NFSU_TEST_DATA(scenery_streaml1ra) {
     const std::string path = path_join(game_dir, "Tracks/STREAML1RA.BUN");
     if (!file_exists(path)) {
         check(false, "Datei fehlt: Tracks/STREAML1RA.BUN");
@@ -39,13 +39,13 @@ NFSU_TEST(scenery_streaml1ra) {
     check(bad_matrix == 0, "STREAML1RA: Matrixzeilen endlich und unter 20 (" + std::to_string(bad_matrix) + " falsch)");
 }
 
-NFSU_TEST(track_path_1001) {
+NFSU_TEST_DATA(track_path_1001) {
     const std::vector<Vec3> nodes = load_track_path(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc")));
     // Caliko06 track.md: 22..100 Knoten je Route.
     check(nodes.size() >= 22 && nodes.size() <= 100, "TRACKB1001: " + std::to_string(nodes.size()) + " Routenknoten");
 }
 
-NFSU_TEST(solids_streaml1ra) {
+NFSU_TEST_DATA(solids_streaml1ra) {
     // Solid-Köpfe liegen hier oft hinter 0x11-Füllung (16-Byte-Ausrichtung), siehe solid.cpp.
     const std::vector<Solid> solids = load_solids(ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN")));
     size_t stride24 = 0, bad_tex = 0;

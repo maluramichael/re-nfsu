@@ -37,7 +37,7 @@ NFSU_TEST(frontend_hash) {
     check(feng_hash("WHITE16X16") == 0xe2a5c626u, "FEng-Hash WHITE16X16 = TPK-Hash 0xe2a5c626");
 }
 
-NFSU_TEST(frontend_language) {
+NFSU_TEST_DATA(frontend_language) {
     const LanguageTable en = LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
     // Caliko06 frontend_menu.md: English.bin hat 3846 Paare, MU_MAIN_UNDERGROUND 0xc6fd2991 = "GO UNDERGROUND".
     check(en.size() == 3846, "English.bin: " + std::to_string(en.size()) + " Texte (erwartet 3846)");
@@ -49,7 +49,7 @@ NFSU_TEST(frontend_language) {
     check(market && *market == u"Market Street", "TRACK_NAME_1001 = \"Market Street\"");
 }
 
-NFSU_TEST(frontend_fonts) {
+NFSU_TEST_DATA(frontend_fonts) {
     const std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
     check(fonts.size() == 6, "English.bin: " + std::to_string(fonts.size()) + " Schriften (erwartet 6)");
     const Font* tt14 = find_font(fonts, feng_hash("ConduitMdITC_TT14i"));
@@ -66,7 +66,7 @@ NFSU_TEST(frontend_fonts) {
     if (tt21) check(tt21->line_height == 27.0f, "TT21i: Zeilenhöhe 27");
 }
 
-NFSU_TEST(frontend_textures) {
+NFSU_TEST_DATA(frontend_textures) {
     // Texturen, die MU_Main_PC.fng und die Schriften brauchen.
     struct Want {
         const char* file;
@@ -90,7 +90,7 @@ NFSU_TEST(frontend_textures) {
     }
 }
 
-NFSU_TEST(frontend_package_main) {
+NFSU_TEST_DATA(frontend_package_main) {
     const std::vector<FengPackage> pkgs = load_feng_packages(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
     check(pkgs.size() > 100, "FrontB.lzc: " + std::to_string(pkgs.size()) + " FEng-Pakete");
     const FengPackage* main = find_package(pkgs, "MU_Main_PC.fng");
@@ -139,7 +139,7 @@ NFSU_TEST(frontend_package_main) {
     check(with_parent > 50, "MU_Main_PC: Kindobjekte mit aufgelöstem Elternteil: " + std::to_string(with_parent));
 }
 
-NFSU_TEST(frontend_all_packages) {
+NFSU_TEST_DATA(frontend_all_packages) {
     // Jedes Paket der drei Dateien muss sich lesen und 5 s abspielen lassen (Robustheit von Leser und Player).
     size_t total = 0, objects = 0, scripts = 0;
     for (const char* rel : {"FrontEnd/FrontB.lzc", "Global/GLOBALB.BUN", "Global/InGameB.lzc"}) {
@@ -156,7 +156,7 @@ NFSU_TEST(frontend_all_packages) {
                            " Objekte, " + std::to_string(scripts) + " Skripte)");
 }
 
-NFSU_TEST(frontend_track_table) {
+NFSU_TEST_DATA(frontend_track_table) {
     const std::vector<TrackInfo> tracks = load_track_table(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     // Caliko06 assets.md: 0x34201 hat 31 Zeilen.
     check(tracks.size() == 31, "Streckentabelle: " + std::to_string(tracks.size()) + " Zeilen (erwartet 31)");
@@ -170,7 +170,7 @@ NFSU_TEST(frontend_track_table) {
 // Schrift ohne Artefakte (der Autor, 05.12.2026): Die Texturkoordinaten glyph_uv lassen jeden bilinearen Abgriff auf
 // der Glyphe und ihrem Ein-Texel-Rand, und dieser Rand ist in den echten Schrifttexturen leer (Alpha 0). Vorher
 // griff der Filter bis zu u - 2 bzw. u + Breite + 1, wo im Atlas schon die Nachbarglyphe liegt.
-NFSU_TEST(frontend_glyph_uv) {
+NFSU_TEST_DATA(frontend_glyph_uv) {
     std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
     for (Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
     std::vector<TextureImage> tex;

@@ -207,7 +207,7 @@ NFSU_TEST(hud_text_formulas) {
 }
 
 // Sprachtexte, die die Widgets setzen, gibt es in English.bin.
-NFSU_TEST(hud_language) {
+NFSU_TEST_DATA(hud_language) {
     const frontend::LanguageTable lang =
         frontend::LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
     auto text = [&](uint32_t h) {
@@ -227,7 +227,7 @@ NFSU_TEST(hud_language) {
 }
 
 // Paket und Widgets: Sichtbarkeit nach Maske, Nadel, Countdown, Falschfahrt.
-NFSU_TEST(hud_model) {
+NFSU_TEST_DATA(hud_model) {
     const std::vector<frontend::FengPackage> pkgs = load_ingame_packages(game_dir);
     const frontend::FengPackage& pkg = single_race_package(pkgs);
     check(pkg.objects.size() > 80, "HUD_SingleRace.fng: " + std::to_string(pkg.objects.size()) + " Objekte");
@@ -279,7 +279,7 @@ NFSU_TEST(hud_model) {
     check(s.visible(ro) && !s.visible(needle), "Rennende: Meldung statt Tacho (Maske 0x40004)");
 }
 
-NFSU_TEST(hud_track_map) {
+NFSU_TEST_DATA(hud_track_map) {
     TrackMapBounds b;
     check(load_track_map_bounds(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")), 1001, b),
           "Kartenrahmen 1001");

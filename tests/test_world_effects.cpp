@@ -143,7 +143,7 @@ NFSU_TEST(world_game_camera) {
     check(approx(u.y, -1), "Weltoben -> Ansichts-y negativ (u = f x s); die Projektion negiert y wieder");
 }
 
-NFSU_TEST(world_texture_scroll_and_anim) {
+NFSU_TEST_DATA(world_texture_scroll_and_anim) {
     TextureMaterial m;
     m.scroll = 1;
     m.scroll_speed_u = 16384;
@@ -189,7 +189,7 @@ NFSU_TEST(world_texture_scroll_and_anim) {
     check(scrolling == 9, "STREAML1RA: 9 Texturen mit UV-Verschiebung (+0x52 != 0), " + str(scrolling));
 }
 
-NFSU_TEST(world_reflect_meshes_l1ra) {
+NFSU_TEST_DATA(world_reflect_meshes_l1ra) {
     // Straßenstücke tragen Mesh-Flag 0x40 (worldreflect.efx), Spiegelkopien Platzierungsflag 0x40/0x42,
     // Detailstufe 4 für die Spiegelansicht ist bei gut einem Drittel der Slots vorhanden.
     const ChunkFile stream = ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN"));
@@ -218,7 +218,7 @@ NFSU_TEST(world_reflect_meshes_l1ra) {
     check(in_reflection > 5000, "in der Spiegelansicht sichtbar: " + str(in_reflection));
 }
 
-NFSU_TEST(world_lamp_flares_1001) {
+NFSU_TEST_DATA(world_lamp_flares_1001) {
     const ChunkFile trackb = ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc"));
     const std::vector<LampFlareSection> secs = load_lamp_flares(trackb);
     size_t n = 0, type9 = 0, down = 0, bad_id = 0;

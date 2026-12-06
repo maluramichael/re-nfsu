@@ -118,7 +118,7 @@ NFSU_TEST(car_render_light_rig_constants) {
     check(approx(std::sqrt(n2), 0.8f, 1e-5f), "Helligkeitskanal: Norm " + fmt(std::sqrt(n2)));
 }
 
-NFSU_TEST(car_render_material_constants) {
+NFSU_TEST_DATA(car_render_material_constants) {
     // 0x40fae0 aus den Rohbytes eines Materials nachgerechnet (CHROME aus GLOBALB 0x135200).
     const ChunkFile globalb = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
     const std::vector<Chunk> chunks = globalb.top_level();
@@ -149,7 +149,7 @@ NFSU_TEST(car_render_material_constants) {
     check(no_car.diffuse_min[3] == 0 && no_car.envmap_min[1] == c.envmap_min[1], "0x40fae0: ohne Flag 0x80 Diffus 0");
 }
 
-NFSU_TEST(car_render_skin) {
+NFSU_TEST_DATA(car_render_skin) {
     // Lackhaut: Grundfarbe mit GLOSS als Alpha, Türlinie über ihre Maske.
     const CarAssembly a = assemble_car(render_catalog(game_dir), "RX7");
     const TextureImage* skin = nullptr;

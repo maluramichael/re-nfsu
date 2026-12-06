@@ -32,7 +32,7 @@ DriftFrame drifting(double now, float progress, float slip) {
 
 }  // namespace
 
-NFSU_TEST(drift_scoring) {
+NFSU_TEST_DATA(drift_scoring) {
     const ChunkFile globalb = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
     const StyleItemDesc d = load_style_item(globalb, 0);
     check(d.continuous && std::fabs(d.min_time - 0.1f) < 1e-6f && std::fabs(d.abort_time - 0.3f) < 1e-6f &&
@@ -101,7 +101,7 @@ NFSU_TEST(drift_scoring) {
           "Zone in Runde 0: Gegner führen mit " + std::to_string(first) + ", kein zweites Mal je Runde");
 }
 
-NFSU_TEST(drift_race_sim) {
+NFSU_TEST_DATA(drift_race_sim) {
     RaceSetup setup;
     setup.track_id = 1301;
     setup.laps = 1;
@@ -122,7 +122,7 @@ NFSU_TEST(drift_race_sim) {
     check(d->leaderboard()[0].points > 0, "Drift: Wertungsgegner haben Punkte aus den Zonen");
 }
 
-NFSU_TEST(drift_bonus_surface) {
+NFSU_TEST_DATA(drift_bonus_surface) {
     // Belag je Bodenpolygon der Driftstrecken; Belag 3 gibt den Bonus (0x43e6e0, docs/module-drift.md 3.3).
     int with3 = 0;
     for (int id = 1301; id <= 1308; ++id) {

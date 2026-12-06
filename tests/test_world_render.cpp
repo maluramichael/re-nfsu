@@ -37,7 +37,7 @@ namespace {
 std::string str(size_t v) { return std::to_string(v); }
 }  // namespace
 
-NFSU_TEST(world_track_stream_1001) {
+NFSU_TEST_DATA(world_track_stream_1001) {
     const TrackStream s = load_track_stream(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc")), 1001);
     // track.md "Structures" / barricade-Notiz: 401 Zeilen zu 0x38 Byte, 101 Grenzpolygone (Flow 3).
     check(s.rows.size() == 401, "TRACKB1001: " + str(s.rows.size()) + " Streamingzeilen (erwartet 401)");
@@ -72,7 +72,7 @@ NFSU_TEST(world_track_stream_1001) {
                                       str(inside) + ")");
 }
 
-NFSU_TEST(world_stream_blocks_1001) {
+NFSU_TEST_DATA(world_stream_blocks_1001) {
     // Jeder Block ist eine lückenlose Chunk-Folge in STREAML1RA.BUN; zusammen enthalten sie alle 423 Sektionen,
     // Block 2499 (X99) allein 85 kleine Sektionen.
     const TrackStream s = load_track_stream(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc")), 1001);
@@ -102,7 +102,7 @@ NFSU_TEST(world_stream_blocks_1001) {
     check(dup == 0, "STREAML1RA: Sektions-ids eindeutig (" + str(dup) + " doppelt)");
 }
 
-NFSU_TEST(world_track_infos) {
+NFSU_TEST_DATA(world_track_infos) {
     const ChunkFile g = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
     const std::vector<TrackInfo> t = load_track_infos(g);
     // assets.md: TrackInfoTable 0x34201 mit 31 Strecken.
@@ -114,7 +114,7 @@ NFSU_TEST(world_track_infos) {
     check(region[1099] == "L1RX", "GLOBALB: 1099 (Teststrecke) liegt in L1RX (" + region[1099] + ")");
 }
 
-NFSU_TEST(world_texture_materials) {
+NFSU_TEST_DATA(world_texture_materials) {
     std::map<uint32_t, TextureMaterial> m;
     for (const TextureMaterial& x : load_texture_materials(ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN"))))
         m[x.hash] = x;
@@ -137,7 +137,7 @@ NFSU_TEST(world_texture_materials) {
                                                      " gemischt, " + str(add) + " additiv");
 }
 
-NFSU_TEST(world_scenery_lods) {
+NFSU_TEST_DATA(world_scenery_lods) {
     const ChunkFile bun = ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN"));
     const std::vector<std::vector<SlotLod>> lods = load_scenery_lods(bun);
     const std::vector<ScenerySection> secs = load_scenery_sections(bun);
@@ -192,7 +192,7 @@ NFSU_TEST(world_view_rules) {
     check(choose_lod(th2, gap, 5) == 1, "fehlende Stufe 0 wird übersprungen");
 }
 
-NFSU_TEST(world_section_selection_1001) {
+NFSU_TEST_DATA(world_section_selection_1001) {
     const TrackStream s = load_track_stream(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc")), 1001);
     std::set<int16_t> present;
     std::vector<int16_t> all;

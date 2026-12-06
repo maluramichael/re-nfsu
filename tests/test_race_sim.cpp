@@ -72,7 +72,7 @@ void report(int track, const SimResult& r, size_t n) {
 
 }  // namespace
 
-NFSU_TEST(race_sim_1001_circuit) {
+NFSU_TEST_DATA(race_sim_1001_circuit) {
     const SimResult r = run_race(game_dir, 1001, 1, 600);
     report(1001, r, r.finish.size());
     int finished = 0, resets = 0;
@@ -84,7 +84,7 @@ NFSU_TEST(race_sim_1001_circuit) {
     check(resets <= 8, "1001: höchstens 8 Rücksetzungen (" + std::to_string(resets) + ")");
 }
 
-NFSU_TEST(race_sim_1102_sprint) {
+NFSU_TEST_DATA(race_sim_1102_sprint) {
     const SimResult r = run_race(game_dir, 1102, 1, 600);
     report(1102, r, r.finish.size());
     int finished = 0;
@@ -92,7 +92,7 @@ NFSU_TEST(race_sim_1102_sprint) {
     check(finished == int(r.finish.size()), "1102: alle Autos im Ziel (" + std::to_string(finished) + ")");
 }
 
-NFSU_TEST(race_sim_ai_nitrous) {
+NFSU_TEST_DATA(race_sim_ai_nitrous) {
     // Mit Stufe 3 haben alle Autos Nitro; die KI zündet nach der Wartezeit ihres Könnens (35 s bei Können 0).
     RaceSetup setup;
     setup.track_id = 1001;
@@ -109,7 +109,7 @@ NFSU_TEST(race_sim_ai_nitrous) {
     check(fired >= 2, "KI-Nitro: " + std::to_string(fired) + " von 3 Gegnern haben nach 50 s gezündet");
 }
 
-NFSU_TEST(vehicle_collide_cars) {
+NFSU_TEST_DATA(vehicle_collide_cars) {
     // Auffahren: RX7 mit Fahrt von hinten auf ein stehendes RX7. Nach dem Stoß (0x46bae0, Stoßzahl 0.1, gleiche
     // Stoßmasse) fahren beide fast gleich schnell, der Schwerpunkt behält die Fahrt, die Quader überlappen nicht mehr.
     FlatGround flat(0);
@@ -132,7 +132,7 @@ NFSU_TEST(vehicle_collide_cars) {
           "collide: nach dem Auseinanderschieben keine Überlappung");
 }
 
-NFSU_TEST(vehicle_crash_camera) {
+NFSU_TEST_DATA(vehicle_crash_camera) {
     // Frontal auf ein stehendes Auto nach 6 s Vollgas: der Stoßbetrag aus collide geht an die Crashkamera
     // (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6).
     FlatGround flat(0);
@@ -153,7 +153,7 @@ NFSU_TEST(vehicle_crash_camera) {
           std::string("Crash: Kamera ") + (started ? "startet" : "bleibt") + ", verunfallt " + (cam.crashed() ? "ja" : "nein"));
 }
 
-NFSU_TEST(vehicle_resolve_contact) {
+NFSU_TEST_DATA(vehicle_resolve_contact) {
     // Wandkontakt von außen: Auto fährt mit 10 m/s in +x gegen eine Wand mit Normale -x.
     FlatGround flat(0);
     const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));

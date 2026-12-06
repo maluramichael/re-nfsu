@@ -15,6 +15,9 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_compile_options(/W4 /WX /utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
 add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=0x0501 _CRT_SECURE_NO_WARNINGS)
+# Versionsnummer für Launcher und Setup (tools/build.ps1 -Version x.y.z, im Workflow Tag oder dev-<commit>).
+set(NFSU_VERSION "0.0.0" CACHE STRING "Versionsnummer von re-nfsu")
+add_compile_definitions(NFSU_VERSION="${NFSU_VERSION}")
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
 
 add_subdirectory(engine)

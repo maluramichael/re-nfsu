@@ -1,7 +1,7 @@
 # Baut nfsu.exe und nfsu_test.exe (Release, Win32, v141_xp) nach .local/bin und lässt den Test laufen.
-#   pwsh -File tools/build.ps1 [-NoTest] [-Game <spielverzeichnis>]
+#   pwsh -File tools/build.ps1 [-NoTest] [-Version x.y.z] [-Game <spielverzeichnis>]
 # Braucht Visual Studio 2022 mit "MSVC v141 x86/x64 (14.16)" und "C++ Windows XP Support for VS 2017 (v141)".
-param([switch]$NoTest, [string]$Game = "")
+param([switch]$NoTest, [string]$Version = "", [string]$Game = "")
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 # Erst die Namensprüfung: gleiche Typnamen in zwei Headern sind eine ODR-Verletzung, die der Linker nicht meldet (Handbuch 17).
@@ -17,12 +17,21 @@ if (-not $Game) {
 $build = Join-Path $repo ".local/build"
 $bin = Join-Path $repo ".local/bin"
 
-if (-not (Test-Path (Join-Path $build "CMakeCache.txt"))) {
-	cmake -S $repo -B $build -G "Visual Studio 17 2022" -A Win32 -T v141_xp
+$configure = @()
+if (-not (Test-Path (Join-Path $build "CMakeCache.txt"))) { $configure = @("-G", "Visual Studio 17 2022", "-A", "Win32", "-T", "v141_xp") }
+if ($Version) { $configure += "-DNFSU_VERSION=$Version" }
+if ($configure.Count) {
+	cmake -S $repo -B $build @configure
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
-cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarning=false
-if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
+# Höchstens zwei Builds gleichzeitig auf dem Rechner (parallele Agenten in Worktrees, der Autor spielt nebenher).
+$slots = New-Object System.Threading.Semaphore(2, 2, "re-nfsu-build")
+$null = $slots.WaitOne()
+try {
+	cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarning=false
+	if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
+}
+finally { $null = $slots.Release(); $slots.Dispose() }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
 foreach ($exe in "app/Release/nfsu.exe", "tests/Release/nfsu_test.exe") {

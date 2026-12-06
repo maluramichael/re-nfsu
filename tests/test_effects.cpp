@@ -108,7 +108,7 @@ NFSU_TEST(effects_filter_quads) {
     check(s[0].uv[0][0] == 0 && s[2].uv[0][1] == 1, "Abgriff 0 unverschoben");
 }
 
-NFSU_TEST(effects_particle_defs) {
+NFSU_TEST_DATA(effects_particle_defs) {
     const auto defs = load_defs(game_dir);
     check(defs.size() == 90, "GLOBALB: 90 Partikel-Definitionen (Chunk 0x35021), ist " + std::to_string(defs.size()));
     bool keys_ok = true;
@@ -139,7 +139,7 @@ NFSU_TEST(effects_particle_defs) {
           "Nitroflamme: Gruppe CARFX_NITRO, folgt dem Auto, Position 10");
 }
 
-NFSU_TEST(effects_particle_emission) {
+NFSU_TEST_DATA(effects_particle_emission) {
     const auto defs = load_defs(game_dir);
     const ParticleEmitterDef* smoke = find_def(defs, "XETT_RoadSk_SmkA");
     if (!smoke) return check(false, "XETT_RoadSk_SmkA fehlt");
@@ -199,7 +199,7 @@ NFSU_TEST(effects_particle_emission) {
     check(sys.group_count() == 0, "leere Gruppen werden frei");
 }
 
-NFSU_TEST(effects_car_skid_smoke) {
+NFSU_TEST_DATA(effects_car_skid_smoke) {
     // Anlauf 0x4287..: 0.15/0.7/2/4 s -> 0, 0.25, 0.5, 0.75, 1.
     check(skid_ramp(0.1f) == 0 && skid_ramp(0.5f) == 0.25f && skid_ramp(1.0f) == 0.5f && skid_ramp(3.0f) == 0.75f &&
               skid_ramp(5.0f) == 1.0f,
@@ -279,7 +279,7 @@ NFSU_TEST(effects_lamp_flares) {
           "Stärken 0x56d8d0: Scheinwerfer 1, Rücklicht 0.7, gebremst 1");
 }
 
-NFSU_TEST(effects_street_lamps) {
+NFSU_TEST_DATA(effects_street_lamps) {
     // TRACKB1001.lzc: Chunk 0x135102 mit 425 Laternen, alle Typ 9 (Lage 0x6f40d8), Achse nach unten.
     const ChunkFile f = ChunkFile::load(path_join(path_join(game_dir, "Tracks"), "TRACKB1001.lzc"));
     const std::vector<FlareLight> lamps = load_lamp_flares(f);

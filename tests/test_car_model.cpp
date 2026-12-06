@@ -57,7 +57,7 @@ NFSU_TEST(car_hash_constants) {
           "Markerhashes = string_hash(Name)");
 }
 
-NFSU_TEST(car_part_database) {
+NFSU_TEST_DATA(car_part_database) {
     const CarPartDatabase db = CarPartDatabase::load(load_globalb(game_dir));
     // Caliko06 car_assets.md Abschnitt 2 / assets.md 0x34603: 4537 Teile, 8113 Attributpaare.
     check(db.parts().size() == 4537, "Teile-DB: " + n(db.parts().size()) + " Teile (erwartet 4537)");
@@ -94,7 +94,7 @@ NFSU_TEST(car_part_database) {
     check(unreferenced == 0, "RX7: alle Solids von der Teile-DB referenziert (" + n(unreferenced) + " nicht)");
 }
 
-NFSU_TEST(car_type_info) {
+NFSU_TEST_DATA(car_type_info) {
     const std::vector<CarTypeInfo> cars = load_car_types(load_globalb(game_dir));
     size_t tuners = 0, traffic = 0, bad_dir = 0, asym = 0, bad_wheel = 0;
     for (const CarTypeInfo& c : cars) {
@@ -127,7 +127,7 @@ NFSU_TEST(car_type_info) {
     }
 }
 
-NFSU_TEST(car_materials) {
+NFSU_TEST_DATA(car_materials) {
     const std::vector<CarMaterial> mats = load_materials(load_globalb(game_dir));
     // Caliko06 car_assets.md Abschnitt 1: 139 Materialien in GLOBALB.
     check(mats.size() == 139, "Materialien: " + n(mats.size()) + " (erwartet 139)");
@@ -145,7 +145,7 @@ NFSU_TEST(car_materials) {
     check(plain && plain->diffuse_range.x == 0 && plain->diffuse_range.y == 0, "PLAINNOTHING: Diffusbereich 0");
 }
 
-NFSU_TEST(car_solid_markers) {
+NFSU_TEST_DATA(car_solid_markers) {
     const auto markers = load_solid_markers(ChunkFile::load(path_join(game_dir, "Cars/RX7/GEOMETRY.BIN")));
     auto it = markers.find(string_hash("RX7_KIT00_HEADLIGHT_A"));
     bool left = false, right = false;
@@ -165,7 +165,7 @@ NFSU_TEST(car_solid_markers) {
     check(exhaust && plate, "RX7_KIT00_REAR_BUMPER_A: Marker RIGHT_EXHAUST und REAR_LICENSE_PLATE");
 }
 
-NFSU_TEST(car_assemble_all) {
+NFSU_TEST_DATA(car_assemble_all) {
     const CarCatalog& cat = catalog(game_dir);
     size_t built = 0, no_wheels = 0, with_problems = 0, with_missing = 0, no_body = 0;
     std::string report;
@@ -203,7 +203,7 @@ NFSU_TEST(car_assemble_all) {
     check(with_missing == 0, "Zusammenbau: alle Texturen nach Umleitung vorhanden (" + n(with_missing) + " Autos)");
 }
 
-NFSU_TEST(car_assemble_rx7) {
+NFSU_TEST_DATA(car_assemble_rx7) {
     const CarCatalog& cat = catalog(game_dir);
     const CarAssembly a = assemble_car(cat, "RX7");
     std::set<int> slots;
@@ -247,7 +247,7 @@ NFSU_TEST(car_assemble_rx7) {
     check(skin, "RX7: Lackhaut 512x512 mit allen Mip-Stufen erzeugt");
 }
 
-NFSU_TEST(car_two_paints) {
+NFSU_TEST_DATA(car_two_paints) {
     // Zwei RX7 mit verschiedenem Lack: die Lackhaut-Gruppen zeigen auf verschiedene Texturen (eigener Hash je Lack).
     CarOptions red, blue;
     red.paint = "GLOSS_L1_COLOR05";
@@ -262,7 +262,7 @@ NFSU_TEST(car_two_paints) {
     check(skin_of(a) != 0 && skin_of(a) != skin_of(b), "RX7 rot und blau: verschiedene Lackhaut-Texturen");
 }
 
-NFSU_TEST(car_assemble_rim) {
+NFSU_TEST_DATA(car_assemble_rim) {
     // Felge aus Cars/WHEELS statt Serienrad: Teil "BBS CH 17" (Slot 17, Autohash WHEELS), Solid BBS_STYLE01_17_23_A.
     CarOptions opt;
     opt.rim = "BBS_STYLE01_17_23";

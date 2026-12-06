@@ -41,7 +41,7 @@ static size_t count_chunks(const ChunkFile& f) {
     return n;
 }
 
-NFSU_TEST(chunks_tile_exactly) {
+NFSU_TEST_DATA(chunks_tile_exactly) {
     const std::string& game = game_dir;
     for (const char* rel : {"Cars/RX7/GEOMETRY.BIN", "Cars/RX7/TEXTURES.BIN", "Tracks/TRACKB1001.lzc"}) {
         const std::string path = path_join(game, rel);
@@ -55,7 +55,7 @@ NFSU_TEST(chunks_tile_exactly) {
     }
 }
 
-NFSU_TEST(texture_pack_rx7) {
+NFSU_TEST_DATA(texture_pack_rx7) {
     const std::string& game = game_dir;
     ChunkFile f = ChunkFile::load(path_join(game, "Cars/RX7/TEXTURES.BIN"));
     std::vector<TextureImage> tex = load_texture_packs(f);
@@ -71,7 +71,7 @@ NFSU_TEST(texture_pack_rx7) {
     check(bad_hash == 0, "RX7-Texturen: Hash = string_hash(Name) bei ungekürzten Namen (" + std::to_string(bad_hash) + " falsch)");
 }
 
-NFSU_TEST(solids_rx7) {
+NFSU_TEST_DATA(solids_rx7) {
     const std::string& game = game_dir;
     ChunkFile f = ChunkFile::load(path_join(game, "Cars/RX7/GEOMETRY.BIN"));
     std::vector<Solid> solids = load_solids(f);

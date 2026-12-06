@@ -47,7 +47,7 @@ NFSU_TEST(fe_scene_camera_and_motion) {
 }
 
 // Szene offscreen: Tunnel und Straße im Bild, die Straße bewegt sich.
-NFSU_TEST(fe_scene_render) {
+NFSU_TEST_DATA(fe_scene_render) {
     set_background_mode();
     Window w("nfsu test fe scene", 640, 480, false);
     Device d(w.handle(), w.width(), w.height());

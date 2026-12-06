@@ -92,7 +92,7 @@ private:
 
 }  // namespace
 
-NFSU_TEST(car_info_globalb) {
+NFSU_TEST_DATA(car_info_globalb) {
     const std::vector<CarInfo>& all = cars(game_dir);
     size_t tuners = 0;
     for (const CarInfo& c : all) tuners += c.tuner ? 1 : 0;
@@ -126,7 +126,7 @@ NFSU_TEST(car_info_globalb) {
     check(tires_ok, "alle 35 Autos: Spitzenschräglauf 12 Grad, Haftgrenze > Gleitgrenze");
 }
 
-NFSU_TEST(vehicle_shift_points) {
+NFSU_TEST_DATA(vehicle_shift_points) {
     FlatGround ground;
     const CarInfo& r34 = find_car_info(cars(game_dir), "SKYLINE");
     Vehicle v(r34, ground);
@@ -141,7 +141,7 @@ NFSU_TEST(vehicle_shift_points) {
     check(ok, fmt("RX7 Schaltpunkte im Suchbereich (1->2 bei %.0f)", w.shift_up_rpm(1)));
 }
 
-NFSU_TEST(vehicle_acceleration) {
+NFSU_TEST_DATA(vehicle_acceleration) {
     FlatGround ground;
     {
         Vehicle v(find_car_info(cars(game_dir), "SKYLINE"), ground);
@@ -182,7 +182,7 @@ NFSU_TEST(vehicle_acceleration) {
     }
 }
 
-NFSU_TEST(vehicle_top_speed) {
+NFSU_TEST_DATA(vehicle_top_speed) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     Vehicle v(rx7, ground);
@@ -194,7 +194,7 @@ NFSU_TEST(vehicle_top_speed) {
     check(v.gear() == rx7.transmission.gear_count, "RX7 im höchsten Gang");
 }
 
-NFSU_TEST(vehicle_braking) {
+NFSU_TEST_DATA(vehicle_braking) {
     FlatGround ground;
     Vehicle v(find_car_info(cars(game_dir), "RX7"), ground);
     time_to_speed(v, 27.78f);
@@ -214,7 +214,7 @@ NFSU_TEST(vehicle_braking) {
     check(std::fabs(v.heading() - heading) < 0.05f, fmt("RX7 bleibt beim Bremsen in der Spur (%.4f rad)", v.heading() - heading));
 }
 
-NFSU_TEST(vehicle_cornering) {
+NFSU_TEST_DATA(vehicle_cornering) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     float yaw[2] = {};
@@ -246,7 +246,7 @@ NFSU_TEST(vehicle_cornering) {
     }
 }
 
-NFSU_TEST(vehicle_low_speed) {
+NFSU_TEST_DATA(vehicle_low_speed) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     {
@@ -288,7 +288,7 @@ NFSU_TEST(vehicle_low_speed) {
     }
 }
 
-NFSU_TEST(vehicle_handbrake) {
+NFSU_TEST_DATA(vehicle_handbrake) {
     FlatGround ground;
     Vehicle v(find_car_info(cars(game_dir), "RX7"), ground);
     time_to_speed(v, 20.0f);
@@ -307,7 +307,7 @@ NFSU_TEST(vehicle_handbrake) {
           fmt("Handbremse in der Kurve: Heck kommt (Schwimmwinkel %.3f rad)", v.slip_angle()));
 }
 
-NFSU_TEST(vehicle_deterministic) {
+NFSU_TEST_DATA(vehicle_deterministic) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     Vec3 end[2];
@@ -330,7 +330,7 @@ NFSU_TEST(vehicle_deterministic) {
           fmt("zwei Läufe bitgleich (x %.4f, y %.4f)", end[0].x, end[0].y));
 }
 
-NFSU_TEST(vehicle_ground) {
+NFSU_TEST_DATA(vehicle_ground) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     {
         FlatGround raised(5);
@@ -365,7 +365,7 @@ NFSU_TEST(vehicle_ground) {
     }
 }
 
-NFSU_TEST(chase_camera_follow) {
+NFSU_TEST_DATA(chase_camera_follow) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     Vehicle v(rx7, ground);

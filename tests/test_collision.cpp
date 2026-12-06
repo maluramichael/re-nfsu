@@ -56,7 +56,7 @@ bool polygon_hits_square(const CollisionPolygon& p, float x0, float y0, float x1
 
 }  // namespace
 
-NFSU_TEST(collision_trackb1001) {
+NFSU_TEST_DATA(collision_trackb1001) {
     const ChunkFile file = ChunkFile::load(trackb_path(game_dir, "1001"));
     const CollisionData d = CollisionData::load(file);
     // Polygonzahl = Chunkgröße >> 5 (Lader 0x441380). 0x34132 in TRACKB1001 ist 0x5fba0 Byte groß.
@@ -70,7 +70,7 @@ NFSU_TEST(collision_trackb1001) {
           "TRACKB1001: Polygon 1 dekodiert " + fmt("(%.3f %.3f %.3f)", p.v[0].x, p.v[0].y, p.v[0].z));
 }
 
-NFSU_TEST(collision_polygons_all) {
+NFSU_TEST_DATA(collision_polygons_all) {
     size_t total = 0, files = 0, bad_count = 0, bad_box = 0, bad_tri = 0, bad_wall = 0, unreachable = 0, incomplete = 0,
            off_center = 0, bad_full_wall = 0;
     for (const char* id : kTracks) {
@@ -141,7 +141,7 @@ NFSU_TEST(collision_polygons_all) {
     check(incomplete == 0, "widx vollständig: Polygon in jeder Zelle, die es schneidet (" + std::to_string(incomplete) + " fehlen)");
 }
 
-NFSU_TEST(collision_ground_every_polygon) {
+NFSU_TEST_DATA(collision_ground_every_polygon) {
     // Jede Bodenfläche wird an ihrem eigenen Schwerpunkt gefunden: Zelle, Kantentest und Ebenenhöhe zusammen.
     // Gesucht wird knapp über der Fläche, gefunden werden muss sie selbst oder etwas Höheres darunter.
     size_t ground = 0, found = 0, exact = 0, slivers = 0;
@@ -179,7 +179,7 @@ NFSU_TEST(collision_ground_every_polygon) {
                                                   ", ohne " + std::to_string(slivers) + " Splitter unter 0.05 m²)");
 }
 
-NFSU_TEST(collision_route_ground) {
+NFSU_TEST_DATA(collision_route_ground) {
     // Routenknoten (0x34149, z = 0 in der Datei) gegen den Boden. Befund: Nicht jeder Knoten liegt auf Boden.
     // Die Route ist ein Catmull-Rom-Spline durch die Knoten (Basis Spline::InitBasis 0x59c850, erste Matrix
     // 0, -0.5, 1, -0.5 ...), läuft auf geteilten Straßen aber über den Mittelstreifen (TRACKB1001 Knoten 17..19
@@ -236,7 +236,7 @@ NFSU_TEST(collision_route_ground) {
     check(lo > -130 && hi < 130, "Routenhöhen " + fmt("%.1f .. %.1f m", lo, hi) + " im Rahmen von 0x34134 (-127..127)");
 }
 
-NFSU_TEST(collision_walls_and_sweep) {
+NFSU_TEST_DATA(collision_walls_and_sweep) {
     const ChunkFile file = ChunkFile::load(trackb_path(game_dir, "1001"));
     const TrackCollision coll = TrackCollision::load(file);
     const std::vector<Vec3> route = load_track_path(file);
@@ -279,7 +279,7 @@ NFSU_TEST(collision_walls_and_sweep) {
                                        std::to_string(walls_hit) + ")");
 }
 
-NFSU_TEST(collision_wall_heights) {
+NFSU_TEST_DATA(collision_wall_heights) {
     // Wände ohne Flag 4 (0x12) haben echte Höhen, ohne Streckung: Sie reichen unter den Boden und darüber hinaus
     // (TRACKB1001 bei (1337, -633): z 61.8..76.4, Boden davor 67.1). Prüfung: Der Boden 0.5 m vor oder hinter
     // der Wand liegt innerhalb ihrer z-Spanne. Gesucht wird bis zur Oberkante, damit Brücken darüber nicht zählen.

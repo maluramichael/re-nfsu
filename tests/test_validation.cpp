@@ -85,7 +85,7 @@ NFSU_TEST(validation_png) {
     check(png.size() < rgb.size(), "PNG: kleiner als die Rohdaten (" + std::to_string(png.size()) + " Byte)");
 }
 
-NFSU_TEST(validation_inventory) {
+NFSU_TEST_DATA(validation_inventory) {
     const std::vector<std::string> files = find_chunk_files(game_dir);
     bool rx7 = false;
     for (const std::string& f : files) rx7 |= f == "Cars/RX7/GEOMETRY.BIN";
@@ -100,7 +100,7 @@ NFSU_TEST(validation_inventory) {
     check(t.stream_overlay.empty(), "TRACKB1001: STREAML1RA_1001.BUN hat 0 Byte, kein Streckenteil");
 }
 
-NFSU_TEST(validation_file_check) {
+NFSU_TEST_DATA(validation_file_check) {
     const FileCheck rx7 = check_chunk_file(game_dir, "Cars/RX7/GEOMETRY.BIN");
     check(rx7.ok() && rx7.solids == 399, "Dateiprüfung RX7: " + std::to_string(rx7.solids) + " Solids, ohne Fehler");
     const FileCheck track = check_chunk_file(game_dir, "Tracks/TRACKB1001.lzc");
