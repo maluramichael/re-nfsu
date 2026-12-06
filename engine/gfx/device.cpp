@@ -16,10 +16,10 @@ namespace {
 // startet die Exe trotzdem und sagt, was fehlt. Die DLL bleibt bis zum Ende des Prozesses geladen.
 IDirect3D9* create_d3d9() {
     HMODULE dll = LoadLibraryA("d3d9.dll");
-    if (!dll) throw std::runtime_error("d3d9.dll fehlt: bitte DirectX 9.0c installieren");
+    if (!dll) throw std::runtime_error("d3d9.dll is missing: please install DirectX 9.0c");
     using Create = IDirect3D9*(WINAPI*)(UINT);
     const auto create = reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dll, "Direct3DCreate9")));
-    if (!create) throw std::runtime_error("d3d9.dll ohne Direct3DCreate9: bitte DirectX 9.0c installieren");
+    if (!create) throw std::runtime_error("d3d9.dll has no Direct3DCreate9: please install DirectX 9.0c");
     return create(D3D_SDK_VERSION);
 }
 
@@ -27,7 +27,7 @@ IDirect3D9* create_d3d9() {
 
 Device::Device(HWND window, int width, int height) {
     d3d_ = ComPtr<IDirect3D9>(create_d3d9());
-    if (!d3d_) throw std::runtime_error("Direct3DCreate9 fehlgeschlagen (DirectX 9.0c installiert?)");
+    if (!d3d_) throw std::runtime_error("Direct3DCreate9 failed (is DirectX 9.0c installed?)");
 
     D3DADAPTER_IDENTIFIER9 id = {};
     if (SUCCEEDED(d3d_->GetAdapterIdentifier(D3DADAPTER_DEFAULT, 0, &id)))
