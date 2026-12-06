@@ -239,6 +239,12 @@ void PackagePlayer::set_enabled(int object, bool enabled) {
     if (object >= 0 && size_t(object) < states_.size()) disabled_[object] = !enabled;
 }
 
+void PackagePlayer::set_inactive(int object) {
+    if (object < 0 || size_t(object) >= states_.size()) return;
+    set_enabled(object, false);
+    states_[object].dimmed = true;
+}
+
 void PackagePlayer::set_label(int object, uint32_t label_hash) {
     if (object < 0 || size_t(object) >= states_.size()) return;
     states_[object].label_hash = label_hash;
@@ -290,6 +296,7 @@ WorldTransform PackagePlayer::world(int object) const {
         const float own = std::min(255.0f, std::max(0.0f, float(d.i(data_offset::Color + c))));
         w.color[c] = w.color[c] * own / 255.0f;
     }
+    if (states_[object].dimmed) w.color[3] *= 0.3f;
     return w;
 }
 

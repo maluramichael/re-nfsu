@@ -47,7 +47,7 @@ public:
     bool take_save_request();  // SAVE im Knotenpunkt, neue Karriere
 
 private:
-    void setup_menu(PackagePlayer& player);
+    void setup_menu(PackagePlayer& player, const LanguageTable& language);
     void show_map_event(PackagePlayer& player, const LanguageTable& language);
     void setup_briefing(PackagePlayer& player, const LanguageTable& language);
 

@@ -106,8 +106,12 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgShop      ? kTuning
                                                        : kTuning;
     background_.reset();
-    if (screen == Screen::UgMap && find_package(packages_, kUgMapBack))
+    dialog_.reset();
+    if (screen == Screen::UgMap && find_package(packages_, kUgMapBack)) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kUgMapBack));
+        // Platzhalter "Difficulty: Extreme" gehören zur Streckenwahl.
+        for (const char* n : {"Difficulty", "Level"}) hide_prefixed(*background_, n);
+    }
     if (screen == Screen::TrackSelect) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kBrowserBack));
         // "S"-Marke (Upgrade_Level_Stock.tga) gehört zum Teile-Browser der Garage; welche Seite sie zeigt,
@@ -124,6 +128,7 @@ void FrontEndFlow::show(Screen screen) {
     else if (is_career_screen(screen)) {
         if (screen == Screen::UgShop) setup_garage_back();
         career_.setup(screen, *player_, background_.get(), language_);
+        open_dialog();
     }
     else setup_garage_back(), show_tuning();
 }

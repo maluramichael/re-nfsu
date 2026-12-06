@@ -14,6 +14,7 @@ struct ObjectState {
     float time = 0;          // ms im laufenden Skript
     size_t next_event = 0;   // nächstes noch nicht ausgelöstes Ereignis des Skripts
     bool visible = true;
+    bool dimmed = false;     // vom Code abgeblendet (set_inactive)
     bool has_text = false;   // true: text ersetzt Paket- und Sprachtext (FEngPrintf / SetLabelHash im Spiel)
     std::u16string text;
     uint32_t label_hash = 0; // Sprachtext, 0 = keiner
@@ -70,6 +71,8 @@ public:
     // Eingriffe des Bildschirmcodes (wie FEng_SetObjectVisible, FEString::SetLabelHash, FEngPrintf).
     void set_visible(int object, bool visible);
     void set_enabled(int object, bool enabled);
+    // Knopf abschalten und sichtbar abblenden (eigene Darstellung für Knöpfe ohne Ziel).
+    void set_inactive(int object);
     void set_label(int object, uint32_t label_hash);
     void set_text(int object, const std::u16string& text);
     void set_texture(int object, uint32_t texture_hash);

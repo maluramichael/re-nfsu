@@ -145,7 +145,7 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
         const std::u16string shown = cash < 0 ? std::u16string()
                                               : object_text(flow.player().package().objects[size_t(cash)],
                                                             flow.player().state(size_t(cash)), &flow.language());
-        check(shown == u"$$500", "Bargeld im Knotenpunkt mit doppeltem Dollarzeichen (ein einfaches schluckt den Text)");
+        check(shown == u"Bank: $$500", "Bargeld im Knotenpunkt: \"Bank: %s\" mit doppeltem Dollarzeichen");
     }
 
     auto object = [&](const char* name) { return flow.player().package().find_object(feng_hash(name)); };
@@ -219,4 +219,57 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     }
     lock.press(MenuKey::Accept);
     check(!lock.dialog() && lock.screen() == Screen::UgBriefing, "Meldung geschlossen, Briefing bleibt");
+}
+
+// Knotenpunkt: Knöpfe ohne Ziel sind abgeschaltet, nach dem Finale auch Karte, Speichern und CUSTOMIZE.
+NFSU_TEST_DATA(career_hub_buttons) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career c = load_career(game_dir);
+    c.new_game("MIATA", 1, 9500);
+    flow.set_career(&c);
+    flow.open_underground_menu();
+    flow.update(3000);
+    auto object = [&](const char* name) { return flow.player().package().find_object(feng_hash(name)); };
+    auto enabled = [&](const char* name) {
+        for (int b : flow.player().buttons())
+            if (b == object(name)) return true;
+        return false;
+    };
+    check(enabled("MapScreen") && enabled("SAVE") && enabled("CUSTOMIZE"), "RACE MAP, SAVE und CUSTOMIZE wählbar");
+    for (const char* n : {"UGRanking", "Magazines", "STATISTICS"}) {
+        check(!enabled(n), std::string(n) + " abgeschaltet");
+        check(object(n) >= 0 && flow.player().world(object(n)).color[3] < 100, std::string(n) + " abgeblendet");
+    }
+    for (int i = 0; i < 6; ++i) {
+        flow.press(MenuKey::Down);
+        const int focus = flow.player().focus();
+        if (focus != object("MapScreen") && focus != object("SAVE") && focus != object("CUSTOMIZE"))
+            check(false, "Fokus auf einem Knopf ohne Ziel");
+    }
+
+    // Briefing: Auftraggeber mit Porträt (Event 1: Jose).
+    flow.open_underground_menu();
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);
+    flow.update(500);
+    const int portrait = object("Heads"), name = object("CharacterName");
+    check(flow.screen() == Screen::UgBriefing && portrait >= 0 && name >= 0, "Briefing von Event 1");
+    if (portrait >= 0 && name >= 0)
+        check(flow.player().state(size_t(portrait)).texture_hash == c.event(1)->host &&
+                  flow.player().state(size_t(name)).text == u"Jose",
+              "Porträt und Name des Auftraggebers");
+
+    for (uint32_t id = 1; id <= 113; ++id)
+        if (c.event(id)) c.start_event(id), c.win_event(id, 1);
+    flow.open_underground_menu();
+    flow.update(500);
+    check(c.finished() && !enabled("MapScreen") && !enabled("SAVE") && !enabled("CUSTOMIZE"),
+          "nach dem Finale alles gesperrt");
+    check(flow.dialog() != nullptr, "Glückwunschmeldung");
+    flow.press(MenuKey::Accept);
+    check(!flow.dialog() && flow.screen() == Screen::UgMenu, "Meldung zu");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::UgMenu, "kein Weg mehr auf die Karte");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::MainMenu, "zurück ins Hauptmenü");
 }

@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "core/log.h"
+#include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
 #include "game/career.h"
 
@@ -12,6 +13,28 @@ namespace {
 // Dialogtexte der Sperren (0x4c60a1..0x4c6175).
 constexpr uint32_t kNeedSafetyRace = 0x9837c6f6;
 constexpr uint32_t kNeedUpgrades = 0xc00999e5;
+// "Congratulations, you have completed Underground Mode! ..." nach dem Finale (Knotenpunkt 0x4eabc0).
+constexpr uint32_t kCareerDone = 0xb0e803e8;
+
+// Auftraggeber im Briefing (EventDesc +0x130): der Hash ist die Textur des Porträts (0x4ad7b0), der Name steht im
+// Code (Briefing::GetHostName 0x4c55f0).
+struct Host {
+    uint32_t hash;
+    const char* name;
+};
+constexpr Host kHosts[] = {{0x9dbcd681, "Jose"},   {0x9db8dfc0, "Chad"},     {0x9db972a3, "Dirt"}, {0x026cbb5b, "Klutch"},
+                           {0x1784e6a4, "TJ"},     {0x4fdc36fd, "Samantha"}, {0x54f6e4eb, "Eddie"}, {0x9dc2505b, "Todd"},
+                           {0x9dbd7c56, "Kurt"},   {0xd8fbe4de, "Melissa"}};
+
+// Der Text, den das Paket für ein Objekt vorsieht, mit "%s" durch value ersetzt; ohne "%s" nur value.
+std::u16string formatted(const PackagePlayer& player, const char* name, const LanguageTable& language,
+                         const std::u16string& value) {
+    const int o = find_named(player, name);
+    if (o < 0) return value;
+    std::u16string text = object_text(player.package().objects[size_t(o)], player.state(size_t(o)), &language);
+    const size_t at = text.find(u"%s");
+    return at == std::u16string::npos ? value : text.replace(at, 2, value);
+}
 
 // Beschreibung mit "%s" für das Zeitlimit (Time-Trial); Format m:ss.00 vermutet.
 std::u16string with_time_limit(std::u16string text, float seconds) {
@@ -64,7 +87,7 @@ std::optional<uint32_t> CareerScreens::take_dialog() {
 
 void CareerScreens::setup(Screen screen, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language) {
     if (screen == Screen::UgMenu) {
-        setup_menu(player);
+        setup_menu(player, language);
     } else if (screen == Screen::UgMap) {
         // Karte 0x4c46a0: höchstens 12 offene Events (RefreshOpenEvents 0x5a2270).
         if (career_) career_->refresh_open_events();
@@ -84,9 +107,18 @@ void CareerScreens::setup(Screen screen, PackagePlayer& player, PackagePlayer* g
     }
 }
 
-// Knotenpunkt 0x4eabc0: Bargeld in "cashola".
-void CareerScreens::setup_menu(PackagePlayer& player) {
-    set_named_text(player, "cashola", money(int(career_ ? career_->cash() : 0)));
+// Knotenpunkt 0x4eabc0: Bargeld in "cashola" ("Bank: %s"). RANKINGS, MAGAZINES und STATISTICS haben noch keinen
+// Bildschirm und sind abgeblendet. Nach dem Finale sperrt das Spiel RACE MAP, SAVE und CUSTOMIZE und meldet das.
+void CareerScreens::setup_menu(PackagePlayer& player, const LanguageTable& language) {
+    const std::u16string cash = money(int(career_ ? career_->cash() : 0));
+    set_named_text(player, "cashola", formatted(player, "cashola", language, cash));
+    for (const char* name : {"UGRanking", "Magazines", "STATISTICS"}) player.set_inactive(find_named(player, name));
+    if (career_ && career_->finished()) {
+        for (const char* name : {"MapScreen", "SAVE", "CUSTOMIZE"}) player.set_inactive(find_named(player, name));
+        dialog_ = kCareerDone;
+        player.set_focus(-1);
+        return;
+    }
     player.set_focus(find_named(player, "MapScreen"));
 }
 
@@ -95,23 +127,23 @@ void CareerScreens::show_map_event(PackagePlayer& player, const LanguageTable& l
     const CareerEvent* e = career_ && id ? career_->event(id) : nullptr;
     if (!e) {
         set_named_text(player, "EventName", std::u16string());
+        set_named_text(player, "Message_Blurb", std::u16string());
         return;
     }
     // EventMap::ShowEventSummary 0x4c4c60: Titel EVENT_%d_TITLE, Modus-Text, Runden; Fortschritt 0x5a1da0.
     static const char* const kModeText[] = {"Circuit", "Drag", "Sprint", "Drift", "Time Trial", "Lap Knock Out"};
-    std::u16string title = language_label(language, "EVENT_" + std::to_string(id) + "_TITLE");
     const std::string mode = e->kind == 1 ? "Tournament" : e->mode < 6 ? kModeText[e->mode] : "";
-    title += u"  (" + widen(mode) + u")";
-    set_named_text(player, "EventName", title);
-    set_named_text(player, "LAPSNUMBER", e->stages.empty() ? std::string() : std::to_string(int(e->stages[0].laps)));
+    set_named_text(player, "EventName", widen(mode));
+    set_named_text(player, "Message_Blurb", language_label(language, "EVENT_" + std::to_string(id) + "_TITLE"));
+    set_named_text(player, "LAPSNUMBER", e->stages.empty() ? std::string() : "Laps: " + std::to_string(int(e->stages[0].laps)));
     int won = 0, total = 0;
     for (const CareerEvent& x : career_->events())
         if (x.kind != 8) ++total, won += career_->status(x.id) == EventStatus::Won;
-    set_named_text(player, "UNDERGROUND_PERCENTAGE_COMPLETE", std::to_string(total ? won * 100 / total : 0) + "%");
+    set_named_text(player, "UNDERGROUND_PERCENTAGE_COMPLETE", std::to_string(total ? won * 100 / total : 0) + "% Complete");
     log_line("Frontend: Karte Event %u (%zu von %zu offen)", id, map_index_ + 1, career_->open_events().size());
 }
 
-// Briefing 0x4c5680: Titel, Beschreibung EVENT_%d_DESCRIPTION, drei Preisgelder; Auftraggeber noch ausgeblendet.
+// Briefing 0x4c5680: Titel, Beschreibung EVENT_%d_DESCRIPTION, drei Preisgelder, Auftraggeber.
 void CareerScreens::setup_briefing(PackagePlayer& player, const LanguageTable& language) {
     const CareerEvent* e = career_ ? career_->event(briefing_event_) : nullptr;
     if (!e) return;
@@ -122,7 +154,16 @@ void CareerScreens::setup_briefing(PackagePlayer& player, const LanguageTable& l
                                    e->time_limit[std::clamp(career_->difficulty(), 0, 2)]));
     const char* const purse[3] = {"easy_purse", "medium_purse", "hard_purse"};
     for (int d = 0; d < 3; ++d) set_named_text(player, purse[d], money(int(e->purse[d])));
-    hide_prefixed(player, "MessengerBlurb");
+    // Auftraggeber (0x4c5b3d..0x4c5b87): Porträt "Heads" mit der Textur des Hashes, Name in "CharacterName"; ohne
+    // Auftraggeber ist der Kasten weg.
+    const char* host = nullptr;
+    for (const Host& h : kHosts)
+        if (h.hash == e->host) host = h.name;
+    for (const char* n : {"MessengerBlurb", "Messenger", "CharacterName", "Heads"}) show_named(player, n, host != nullptr);
+    if (host) {
+        player.set_texture(find_named(player, "Heads"), e->host);
+        set_named_text(player, "CharacterName", std::string(host));
+    }
     player.set_focus(find_named(player, "MEDIUM"));
 }
 

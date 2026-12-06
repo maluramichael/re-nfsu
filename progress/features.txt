@@ -40,7 +40,9 @@ Career | Tournaments with stage points, overall standings and next race | career
 Career | Opponents drive the preset cars, skills and rubber band of each event | career_opponent_presets
 Career | Performance part shop, reward unlocks, tournament lock and safety races | career_rewards_and_unlocks,career_locks_and_safety_race,career_shop_and_dialog_screens
 Career | Career playable from start to finale, every event reachable and every stage drivable | career_playthrough,career_playthrough_with_losses,career_all_stages_drive
+Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
 Career | Reputation stars and unique parts | -
+Career | Rankings, magazines and statistics screens | -
 Race | Lap knock out elimination | -
 Career | Story movies | -
 Career | Customisation shop (visual parts) | -
