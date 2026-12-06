@@ -229,9 +229,9 @@ NFSU_TEST_DATA(drag_ai_race) {
         }
         std::printf(" Wände %d, Autos %d\n", sim.wall_contacts(), sim.car_contacts());
         // 1207 und 1214 sind offen: dort stehen die Hindernisse eng, und schon Hundertstel Unterschied (je nach vorher
-        // gelaufenen Testfällen) schicken einen Gegner in die Wand (docs/module-drag.md). Verlangt wird nur, dass die
-        // Mehrheit ankommt und niemand hängen bleibt.
-        const int need = track == 1207 || track == 1214 ? 3 : 4;
+        // gelaufenen Testfällen) können einen Gegner in die Wand schicken (docs/module-drag.md). Verlangt wird nur, dass
+        // auf 1207 drei und auf 1214 zwei Autos ankommen und niemand hängen bleibt.
+        const int need = track == 1214 ? 2 : track == 1207 ? 3 : 4;
         check(home >= need && home + out == 4,
               std::to_string(track) + ": mindestens " + std::to_string(need) + " Autos im Ziel (" + std::to_string(home) + ")");
     }

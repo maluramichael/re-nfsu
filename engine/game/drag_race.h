@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "game/drag_lanes.h"
-#include "game/drag_path.h"
 #include "game/route.h"
 #include "game/rubber_band.h"
 #include "physics/track_collision.h"
@@ -29,7 +28,6 @@ constexpr uint32_t kTotaledLabel = 0xe1279c38;
 
 struct DragCar {
     float lane = 0;          // Zielspur als Querablage zur Route
-    float path = 0;          // gerade angesteuerte Querablage auf dem Weg dorthin
     int held = 0;            // gehaltene Spurtaste: -1 links, +1 rechts, 0 keine
     float origin = 0;        // Spur beim Tastendruck
     int status = 0;          // 0 fährt, kDragBlownEngine, kDragTotaled
@@ -44,15 +42,14 @@ struct DragCar {
     float launch_gas = 0.3f;
     float change_wait = 0;
     float nitro_wait = 0;
-    float pass = 0;          // Gegner: Versatz zum Überholen
+    bool blocked = false;    // Gegner: keine Lücke voraus, er bremst
 };
 
 class DragRace {
 public:
-    // route und walls müssen das Objekt überleben. from/to: Strecke in m, für die die Linie um die Hindernisse
-    // berechnet wird (Start bis hinter das Ziel).
+    // route und walls müssen das Objekt überleben.
     DragRace(const ChunkFile& trackb, const Route& route, const TrackCollision& walls, const RacerAiTuning& tuning,
-             const DragSettings& settings, float from, float to);
+             const DragSettings& settings);
 
     // Startmarker-Ordnungszahl je Teilnehmer, Teilnehmer 0 ist der Spieler (Plätze 4 / 1..3, QuickRace 0x4b4610 tauscht
     // den Spieler mit einem zufälligen Teilnehmer, die Karriere stellt ihn auf Platz 1, 0x4b6300).
@@ -70,20 +67,19 @@ public:
 
     const DragCar& car(size_t i) const { return cars_.at(i); }
     const DragLanes& lanes() const { return lanes_; }
-    // Querablage, auf der man an den Hindernissen voraus vorbeikommt (game/drag_path). Die Gegner folgen ihr, dem
-    // Menschen weicht niemand für ihn aus (der Testfahrer tippt danach die Spurtasten).
+    // Eigene Regel der Gegner (und des Autopiloten): die Spur mit der längsten freien Fahrt, ohne Wand und Auto
+    // voraus. Dem Menschen weicht niemand für ihn aus.
     float clear_lane(size_t i) const;
+    // Freie Strecke in m, wenn Auto i auf diese Spur zieht und ihr folgt (höchstens die Sichtweite).
+    float free_distance(size_t i, float lane) const;
 
 private:
     void choose_lane(size_t i, int key, float distance, float lateral, float look);
-    float drive_line(size_t i, float distance, float lateral, float look, float dt);
-    bool occupied(size_t i, float distance, float lateral, float near) const;
     bool reachable(const Vehicle& v, float distance, float lateral) const;
 
     const Route& route_;
     const TrackCollision& walls_;
     DragLanes lanes_;
-    DragPath line_;
     RacerAiTuning tuning_;
     DragSettings settings_;
     std::vector<DragCar> cars_;

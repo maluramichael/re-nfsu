@@ -60,10 +60,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         d.career = setup.career;
         d.seed = setup.seed;
         if (cars.size() > 4) cars.resize(4);
-        const float metre = race_->route().length() * 0.01f;  // Grenzen sind in Prozent
-        drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d,
-                                           race_->boundaries()[size_t(race_->start_index())] * metre - 40.0f,
-                                           race_->boundaries()[size_t(race_->finish_index())] * metre + 150.0f);
+        drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d);
     }
     std::vector<StartPose> grid = race_->grid(dragging ? 4 : int(cars.size()));
     if (dragging) {
