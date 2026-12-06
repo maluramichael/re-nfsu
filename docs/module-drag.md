@@ -210,15 +210,16 @@ Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist
 ## Zuverlässigkeit der Gegner
 
 Gemessen am 06.12.2026 mit 216 Läufen ohne Bild (sechs Strecken, drei Fahrzeugsätze, drei Schwierigkeiten, Karriere und
-drei Schnellrennen-Startaufstellungen, auch das Spielerauto von der KI gefahren). In 22 Läufen schied mindestens ein
-Auto durch Totalschaden aus: 5 von 36 auf 1207, 17 von 36 auf 1214, keiner auf 1201, 1202, 1206 und 1210. Kein
-Motorschaden, kein hängendes Auto.
+drei Schnellrennen-Startaufstellungen, auch das Spielerauto von der KI gefahren), FPU auf 24 Bit wie im Spiel. In 20
+Läufen schied mindestens ein Auto durch Totalschaden aus: 5 von 36 auf 1207, 15 von 36 auf 1214, keiner auf 1201, 1202,
+1206 und 1210. Kein Motorschaden, kein hängendes Auto.
 
-Die Läufe reagieren auf winzige Unterschiede: im vollen Testlauf weichen einzelne Zeiten um Hundertstel vom Einzellauf
-ab (Ursache nicht untersucht). `drag_ai_race` verlangt deshalb auf 1207 nur drei und auf 1214 nur zwei Autos im Ziel.
+Die Läufe reagieren auf die Rechengenauigkeit: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit
+(`gfx/device.cpp`), danach rechnet das Rennen um Hundertstel anders. Die Drag-Rennfälle setzen 24 Bit selbst, damit
+sie nicht von der Reihenfolge der Tests abhängen. `drag_ai_race` verlangt auf 1214 nur zwei Autos im Ziel.
 
 Ausprobiert und verworfen: eine beim Laden berechnete Linie um die Hindernisse (Commit 7e8f799, 39 von 216 Läufen mit
-Ausfall).
+Ausfall, gemessen mit 53 Bit; die reaktive Wahl hatte dort 22).
 
 ## Offen
 

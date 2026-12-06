@@ -1,4 +1,6 @@
 // Dragrennen als Ganzes (game/race_simulation mit game/drag_race) auf den sechs Dragstrecken.
+#include <float.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -18,6 +20,10 @@ constexpr float kDt = 1.0f / 60.0f;
 const int kDragTracks[6] = {1201, 1202, 1206, 1207, 1210, 1214};
 
 RaceSetup drag_setup(int track) {
+    // Wie im Spiel: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit (gfx/device.cpp). Ohne das hängt der
+    // Rennverlauf davon ab, ob vorher ein Testfall ein Gerät angelegt hat.
+    unsigned int fpu = 0;
+    _controlfp_s(&fpu, _PC_24, _MCW_PC);
     RaceSetup s;
     s.track_id = track;
     s.laps = 1;
@@ -228,10 +234,9 @@ NFSU_TEST_DATA(drag_ai_race) {
                         r.retired ? std::to_string(r.retired).c_str() : "");
         }
         std::printf(" Wände %d, Autos %d\n", sim.wall_contacts(), sim.car_contacts());
-        // 1207 und 1214 sind offen: dort stehen die Hindernisse eng, und schon Hundertstel Unterschied (je nach vorher
-        // gelaufenen Testfällen) können einen Gegner in die Wand schicken (docs/module-drag.md). Verlangt wird nur, dass
-        // auf 1207 drei und auf 1214 zwei Autos ankommen und niemand hängen bleibt.
-        const int need = track == 1214 ? 2 : track == 1207 ? 3 : 4;
+        // 1214 ist offen: dort stehen die Hindernisse eng, im Standardrennen scheiden zwei Gegner aus
+        // (docs/module-drag.md). Verlangt wird dort nur, dass zwei Autos ankommen und niemand hängen bleibt.
+        const int need = track == 1214 ? 2 : 4;
         check(home >= need && home + out == 4,
               std::to_string(track) + ": mindestens " + std::to_string(need) + " Autos im Ziel (" + std::to_string(home) + ")");
     }
