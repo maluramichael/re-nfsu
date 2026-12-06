@@ -24,6 +24,12 @@ Taken from the current build on the development machine, 1024x768.
 
 ## Status
 
+<!-- status:start -->
+**Features: 31 of 58 (53 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 5/10, Race 6/11, Career 1/7, Customise 2/6, Game 0/1, Audio 1/4, Extras 0/3. As of 2026-12-06 21:54, details in [docs/progress.md](docs/progress.md).
+
+![Progress](docs/progress.svg)
+<!-- status:end -->
+
 `nfsu.exe` has four modes:
 
 | Mode | What it does |

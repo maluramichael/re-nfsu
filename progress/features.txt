@@ -2,7 +2,7 @@
 # Vorlage: re-playbook/templates/progress/features.txt (aus re-sacredgold).
 # Je Zeile: Bereich | Funktion (englisch, erscheint so im README) | Testfälle (kommagetrennt) oder "-"
 # Eine Funktion zählt als erledigt, wenn alle genannten Fälle im letzten vollen Testlauf bestanden haben.
-# "-" heißt: noch kein Nachweis, zählt als offen. tools/progress.py fehlt noch (eigene Karte zu Abschnitt 16).
+# "-" heißt: noch kein Nachweis, zählt als offen. Auswertung: tools/progress.py.
 
 Data | Read chunk files and JDLZ archives | hash_string,jdlz_stream,chunks_tile_exactly
 Data | Decode textures and models | texture_pack_rx7,solids_rx7,frontend_textures
@@ -27,6 +27,9 @@ Interface | Car selection and performance tuning | frontend_navigation
 Interface | In-race HUD and track map | hud_tach_formulas,hud_text_formulas,hud_model,hud_track_map
 Interface | Pause menu and results | -
 Interface | Options menu | -
+Interface | Control remapping | -
+Interface | Player profiles and name entry | -
+Interface | Rear view mirror | -
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
 Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,chase_camera_follow
@@ -35,6 +38,9 @@ Race | Drift scoring | drift_scoring,drift_race_sim
 Race | Drag races | -
 Race | AI opponents on all tracks | race_ai_lap_1001,race_ai_all_tracks,rubber_band_tuning
 Race | Traffic | -
+Race | Time trial mode with records | -
+Race | Sparks, light trails and damage-free scrapes | -
+Race | Split screen | -
 Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
 Career | Tournaments with stage points, overall standings and next race | career_tournament_points,career_single_event_win,career_post_race_screens,career_tournament_drive
 Career | Opponents drive the preset cars, skills and rubber band of each event | career_opponent_presets
@@ -45,8 +51,22 @@ Career | Reputation stars and unique parts | -
 Career | Rankings, magazines and statistics screens | -
 Race | Lap knock out elimination | -
 Career | Story movies | -
-Career | Customisation shop (visual parts) | -
+Career | Prologue and story sequence | -
+Career | Tournaments over all stages | -
+Career | Rivals with their own cars | -
+Career | Rewards, reputation stars and unlock screens | -
+Career | Magazine and DVD covers | -
+Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
+Customise | Body kits, spoilers, hoods and roof scoops | -
+Customise | Rims and tyres | -
+Customise | Paint and body parts colours | car_two_paints
+Customise | Vinyls and decals | -
+Customise | Neon, window tint, lights and exhaust tips | -
 Game | Save and load | -
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
+Audio | Tyres, wind, collisions and menu sounds | -
+Audio | Speech and race commentary | -
+Audio | Music playlist selection | -
 Extras | Installer | -
-Extras | Online play | -
+Extras | Launcher with all settings | -
+Extras | LAN and online play | -
