@@ -16,6 +16,7 @@
 #include <string>
 
 #include "core/file.h"
+#include "core/frame_clock.h"
 #include "core/background.h"
 #include "core/log.h"
 #include "career_store.h"
@@ -128,14 +129,12 @@ int run() {
     Clock wall_clock;
     double simulated = 0;
     auto time_now = [&]() { return opt.fixed_dt > 0 ? simulated : wall_clock.seconds(); };
-    double last = time_now();
+    FrameClock frame_clock(time_now(), opt.time_scale);  // die eine Zeitquelle (core/frame_clock.h)
     while (window.pump_messages()) {
         if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
         const double now = time_now();
-        // Nach Ladezeiten (Moduswechsel) nicht mit einem riesigen Schritt weitermachen.
         // -speed: Zeitraffer für Prüfläufe (mit -testpilot ist ein Rennen dann in Sekunden gefahren).
-        const float dt = static_cast<float>((std::min)(now - last, 0.1)) * opt.time_scale;
-        last = now;
+        const float dt = frame_clock.step(now);
         if (opt.quit_after > 0 && now > opt.quit_after) break;
         if (window.take_fullscreen_toggle()) {  // Alt+Enter
             mode->release_device_resources();
@@ -150,7 +149,7 @@ int run() {
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse());
         if (auto r = mode->take_request()) {
             mode = switch_mode(ctx, std::move(mode), *r);
-            last = time_now();
+            frame_clock.jump(time_now());  // die eine Stelle für Sprünge
             continue;
         }
 

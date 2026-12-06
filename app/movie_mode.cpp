@@ -129,7 +129,8 @@ void MovieMode::update(float dt) {
             double step = dt;
             if (!sound_started_) {
                 // Ton und Bild zusammen beginnen; das erste dt gehört noch zum Laden.
-                if (movie_->has_audio() && ctx_.audio.available())
+                // Im Zeitraffer stumm: der Ton liefe nicht schneller mit und zöge das Bild zurück (Handbuch 28).
+                if (movie_->has_audio() && ctx_.audio.available() && ctx_.options.time_scale == 1)
                     voice_ = ctx_.audio.play_movie(std::make_shared<audio::PcmSound>(movie_->decode_audio()));
                 sound_started_ = true;
                 step = 0;

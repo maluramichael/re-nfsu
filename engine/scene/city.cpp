@@ -119,7 +119,6 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
     load_block(device, textures, ChunkFile::load(stream_path));
     resolve_models();
     count_missing_textures(textures);
-    start_ticks_ = GetTickCount();
     log_line("Stadt %s (ohne Strecke): %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
              "%u Texturen fehlen",
              stream_path.c_str(), unsigned(sections_.size()), unsigned(models_.size()), unsigned(unsupported_),
@@ -171,7 +170,6 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
     resolve_models();
     count_missing_textures(textures);
     load_lamps(trackb);
-    start_ticks_ = GetTickCount();
     log_line("Stadt %s (Strecke %d, %s): %u Blöcke, %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
              "%u Grenzpolygone, %u Texturen fehlen, Himmel %s, %u Lampen, %u Texturanimationen",
              region.c_str(), track_id, files[1].c_str(), unsigned(blocks), unsigned(sections_.size()),
@@ -537,7 +535,7 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const Ci
     f.options = view.options;
     f.view_projection = view.view * view.projection;
     f.eye = view.eye;
-    f.seconds = view.time >= 0 ? view.time : float(GetTickCount() - start_ticks_) * 0.001f;
+    f.seconds = view.time;
     f.flare_view.eye = view.eye;
     f.flare_view.right = {view.view.m[0][0], view.view.m[1][0], view.view.m[2][0]};
     f.flare_view.up = {view.view.m[0][1], view.view.m[1][1], view.view.m[2][1]};

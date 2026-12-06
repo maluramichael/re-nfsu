@@ -34,8 +34,8 @@ struct CityView {
 
     // Grafikoptionen des Spiels, Standard Stufe 3 (alles an).
     WorldRenderOptions options;
-    // Sekunden für UV-Verschiebung und Texturanimation; < 0: eigene Uhr der Stadt (GetTickCount).
-    float time = -1;
+    // Sekunden für UV-Verschiebung und Texturanimation, vom Aufrufer aus der Zeitquelle (core/frame_clock.h).
+    float time = 0;
     // Weltmatrix des Spielerautos (Zeilen vorn, links, oben, Position wie Vehicle::world_matrix). Ohne Auto
     // kein Scheinwerfer (im Spiel schaltet 0x408410 Ansicht 8 nur im Rennen mit Spieleransicht ein).
     const Mat4* headlight_car = nullptr;
@@ -198,7 +198,6 @@ private:
     std::vector<TextureAnimation> animations_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;  // Texturanimation: Hash -> gezeigter Hash
     std::vector<LampSection> lamp_sections_;
-    uint32_t start_ticks_ = 0;
     bool keep_device_resources_ = false;
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)

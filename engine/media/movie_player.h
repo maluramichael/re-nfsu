@@ -5,6 +5,7 @@
 
 #include "media/ea_movie.h"
 #include "media/mad_decoder.h"
+#include "media/movie_clock.h"
 
 namespace nfsu::media {
 
@@ -21,15 +22,15 @@ public:
 
     const YuvFrame* frame() const { return frame_; }  // nullptr vor dem ersten advance
     size_t decoded_frames() const { return decoded_; }
-    double seconds() const { return clock_; }
-    bool finished() const { return clock_ >= movie_.duration(); }
+    double seconds() const { return clock_.seconds(); }
+    bool finished() const { return clock_.seconds() >= movie_.duration(); }
 
 private:
     const EaMovie& movie_;
     MadDecoder decoder_;
     const YuvFrame* frame_ = nullptr;
     size_t decoded_ = 0;
-    double clock_ = 0;
+    MovieClock clock_;
 };
 
 }  // namespace nfsu::media

@@ -19,6 +19,7 @@ A module only includes modules from the layers below it, or the ones named in it
 | Base | `engine/core` | Byte readers, files, maths, log, background mode | nothing |
 | Base | `engine/platform` | Window, keyboard, joystick (DirectInput 8) | core |
 | Data | `engine/assets` | Chunk files, JDLZ, textures, solids, scenery, track data, collision data | core |
+| Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
 | Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, core |
@@ -60,6 +61,10 @@ Nothing from the installation is converted or cached on disk. Files are read whe
 3. A mode asks for the next one with a `ModeRequest`. The old mode is destroyed first, so two cities are never in memory.
 
 Shared services (window, device, audio, display, career) are passed in a `Context`.
+
+## Time
+
+There is one time source, `core/frame_clock.h`, fed by the main loop with the wall clock or with fixed steps. Logic, picture and sound take their step from it; no scene reads the clock itself. Mode changes and loading go through `FrameClock::jump()`. A movie follows its sound track (`media/movie_clock.h`); in fast forward it stays silent. `tests/test_timeline.cpp` checks that sound and picture stay together after a skip, a load, a scene change, at 50 and 60 Hz and in fast forward.
 
 ## Test and capture switches
 
