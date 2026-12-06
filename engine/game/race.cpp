@@ -207,6 +207,10 @@ void Race::update(float dt, const std::vector<VehicleState>& states) {
     for (size_t i = 0; i < racers_.size(); ++i) update_racer(int(i), states[i]);
 
     if (state_ == RaceState::Running) {
+        // Reihenfolge wie 0x435570: erst die Wertung, dann Ausscheiden, dann Rundenziel.
+        rank();
+        if (config_.knockout) knock_out();
+        finish_laps();
         rank();
         if (std::all_of(racers_.begin(), racers_.end(), [](const RacerStatus& r) { return r.finished; }))
             state_ = RaceState::Finished;
@@ -217,6 +221,7 @@ void Race::update_racer(int i, const VehicleState& s) {
     RacerStatus& r = racers_[i];
     r.sample = cursors_[i].update(route_, s.position);
     r.percent = r.sample.fraction * 100.0f;
+    r.lap_done = false;
     if (!has_sample_[i]) {
         r.prev_percent = r.percent;  // 0x4333c0: +0x1c beginnt beim aktuellen Wert, keine Überfahrt
         has_sample_[i] = true;
@@ -278,16 +283,48 @@ void Race::count_crossings(int i) {
         r.lap_times.push_back(t);
         if (r.best_lap == 0 || t < r.best_lap) r.best_lap = t;
         r.lap_start_time = race_time_;
+        r.lap_done = true;
         emit(RaceEventType::LapCompleted, i, r.max_lap, t);
-        // Ende der Wertung, wenn das Rundenziel erreicht ist (0x4338c0 überspringt dann 0x4337a0,
-        // 0x4350d0 vergibt den Platz; I für die genaue Auslösung).
-        if (r.max_lap >= lap_target_) {
-            r.finished = true;
-            r.finish_place = ++places_given_;
-            r.finish_time = race_time_;
-            emit(RaceEventType::Finished, i, r.finish_place, race_time_);
+    }
+}
+
+// Lap Knock Out (0x435570, Block 0x4356dc..0x435756): Die Teilnehmer werden nach Platz durchgegangen. Hat einer in
+// diesem Bild eine Runde abgeschlossen und ist Runde + Platz gleich der Teilnehmerzahl, scheiden alle noch Fahrenden
+// hinter ihm aus, jeder mit seinem Platz. Bei vier Autos: nach Runde 1 der Vierte, nach Runde 2 der Dritte, nach
+// Runde 3 der Zweite.
+void Race::knock_out() {
+    const std::vector<int> order = standings();
+    const int n = int(order.size());
+    for (int p = 1; p <= n; ++p) {
+        const RacerStatus& trigger = racers_[order[p - 1]];
+        if (!trigger.lap_done || trigger.max_lap + p != n) continue;
+        for (int q = p + 1; q <= n; ++q) {
+            RacerStatus& out = racers_[order[q - 1]];
+            if (out.finished) continue;
+            out.knocked_out = true;
+            finish(order[q - 1], q, RaceEventType::KnockedOut);
         }
     }
+}
+
+// 0x435a17: Wer das Rundenziel erreicht hat, bekommt in Platzreihenfolge den kleinsten freien Platz (0x435bd0).
+void Race::finish_laps() {
+    for (const int i : standings()) {
+        if (racers_[i].finished || racers_[i].max_lap < lap_target_) continue;
+        int place = 1;
+        while (std::any_of(racers_.begin(), racers_.end(),
+                           [place](const RacerStatus& r) { return r.finished && r.finish_place == place; }))
+            ++place;
+        finish(i, place, RaceEventType::Finished);
+    }
+}
+
+void Race::finish(int i, int place, RaceEventType type) {
+    RacerStatus& r = racers_[i];
+    r.finished = true;
+    r.finish_place = place;
+    r.finish_time = race_time_;
+    emit(type, i, place, race_time_);
 }
 
 // Zone_Find 0x4436d0 je Typ von first bis last: erste Zone des niedrigsten Typs, die (x, y) enthält.
@@ -343,14 +380,17 @@ bool Race::test_wrong_way(int i, const VehicleState& s) {
 }
 
 // 0x434ed0: Wertung nach Zielplatz, sonst nach Fortschritt. Bei Gleichstand bleibt die Startreihenfolge.
+// Ausgeschiedene stehen hinter allen, die noch fahren (ihr Fortschritt bleibt stehen, 0x4338c0 läuft nur
+// für Zustand 0).
 void Race::rank() {
     std::vector<int> order(racers_.size());
     for (size_t i = 0; i < order.size(); ++i) order[i] = int(i);
     std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
         const RacerStatus& ra = racers_[a];
         const RacerStatus& rb = racers_[b];
-        if (ra.finished && rb.finished) return ra.finish_place < rb.finish_place;
-        if (ra.finished != rb.finished) return ra.finished;
+        auto group = [](const RacerStatus& r) { return r.knocked_out ? 2 : r.finished ? 0 : 1; };  // Ziel, fährt, raus
+        if (group(ra) != group(rb)) return group(ra) < group(rb);
+        if (ra.finished) return ra.finish_place < rb.finish_place;
         return ra.progress > rb.progress;
     });
     for (size_t p = 0; p < order.size(); ++p) racers_[order[p]].position = int(p) + 1;

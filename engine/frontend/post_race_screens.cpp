@@ -38,7 +38,9 @@ void fill_post_race_results(PackagePlayer& p, const std::vector<ResultRow>& rows
             set_named_text(p, "TotalPoints_" + n, points_text(language, kTotalPoints, r.total_points));
         } else {
             set_named_text(p, "Time" + n, r.time);
-            set_named_text(p, "Lead" + n, r.lead);
+            // Ab Zeile 2 liegt "Time<n>" im Paket außerhalb des Bildes (x = -590) und "Lead<n>" an seiner Stelle:
+            // ohne Abstand zum Ersten steht dort der Zeittext ("Knocked Out", "--:--.--", Driftpunkte).
+            set_named_text(p, "Lead" + n, row > 1 && r.lead.empty() ? r.time : r.lead);
             set_named_text(p, "BestLap_" + n, r.best);
         }
     }

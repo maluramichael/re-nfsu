@@ -27,7 +27,8 @@ std::string format_time(double s) {
 
 // Ergebnis ohne Punktwertung: je Platz Name, Auto, Zeit, Abstand zum Ersten und beste Runde; beim Driften die
 // Punkte der Rangliste statt der Zeit.
-std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const CareerRun* run) {
+std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const CareerRun* run,
+                                           const frontend::LanguageTable& language) {
     auto name_of = [&](int id, const std::string& fallback) {
         const CareerEntrant* e = run ? run->entrant(id) : nullptr;
         return e ? e->name : fallback;
@@ -51,11 +52,8 @@ std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const Care
     const Race& race = sim.race();
     std::vector<size_t> order(sim.racer_count());
     std::iota(order.begin(), order.end(), size_t(0));
-    auto key = [&](size_t k) {
-        const RacerStatus& s = race.racer(k);
-        return s.finished ? s.finish_place : 100 + s.position;
-    };
-    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return key(a) < key(b); });
+    std::stable_sort(order.begin(), order.end(),
+                     [&](size_t a, size_t b) { return race.racer(a).position < race.racer(b).position; });
     const double winner = !order.empty() && race.racer(order[0]).finished ? race.racer(order[0]).finish_time : 0;
     for (size_t place = 0; place < order.size(); ++place) {
         const size_t k = order[place];
@@ -65,7 +63,11 @@ std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const Care
         r.name = k == 0 ? "Player" : name_of(id, sim.racer(k).car);
         r.car = sim.racer(k).car;
         r.time = s.finished ? format_time(s.finish_time) : "--:--.--";
-        if (s.finished && place > 0 && winner > 0) r.lead = "+" + format_time(s.finish_time - winner);
+        if (s.finished && !s.knocked_out && place > 0 && winner > 0) r.lead = "+" + format_time(s.finish_time - winner);
+        if (s.knocked_out) {  // 0x49d5b0, Zustand 3: "Knocked Out" statt der Zeit
+            const std::u16string* text = language.find(0x5d82dba2);
+            r.time = text ? frontend::to_utf8(*text) : "Knocked Out";
+        }
         if (s.best_lap > 0) r.best = format_time(s.best_lap);
         rows.push_back(std::move(r));
     }
@@ -145,7 +147,8 @@ void PostRace::show_results() {
     shown_for_ = 0;
     frontend::PackagePlayer* p = hud_.show_screen("PostRaceResults.fng");
     const bool tournament = run_ && run_->is_tournament();
-    frontend::fill_post_race_results(*p, tournament ? frontend::tournament_rows(*run_, false) : time_rows(sim_, run_),
+    frontend::fill_post_race_results(*p, tournament ? frontend::tournament_rows(*run_, false)
+                                                : time_rows(sim_, run_, hud_.language()),
                                      hud_.language());
     log_line("Rennen: Ergebnis");
 }

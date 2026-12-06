@@ -85,6 +85,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
         if (event_ == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
         if (event_ == "drift") setup.mode = DriveMode::Drift;
+        // Lap Knock Out fährt auch im Schnellrennen immer 3 Runden (0x4b4e60).
+        if (event_ == "knockout") setup.knockout = true, setup.laps = 3;
     }
     setup.autodrive = opt.autodrive;
     setup.test_pilot = opt.test_pilot;
@@ -166,6 +168,9 @@ void RaceSession::log_events() {
             break;
         case RaceEventType::Finished:
             log_line("Rennen: %s im Ziel, Platz %d, %s", who, e.value, format_time(e.time).c_str());
+            break;
+        case RaceEventType::KnockedOut:
+            log_line("Rennen: %s ausgeschieden, Platz %d, %s", who, e.value, format_time(e.time).c_str());
             break;
         case RaceEventType::WrongWayOn: log_line("Rennen: %s Falschfahrt", who); break;
         case RaceEventType::WrongWayOff: log_line("Rennen: %s wieder richtig", who); break;
@@ -274,7 +279,7 @@ void RaceSession::update(float dt) {
     std::vector<fx::EffectsCar> fx_cars;
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         fx::EffectsCar c;
-        c.vehicle = sim_->racer(k).vehicle.get();
+        c.vehicle = sim_->car_visible(k) ? sim_->racer(k).vehicle.get() : nullptr;  // ausgeschieden: keine Effekte
         c.human = k == 0;
         c.brake = sim_->racer(k).last_controls.brake;
         fx_cars.push_back(c);
@@ -327,11 +332,14 @@ void RaceSession::update_hud(float dt) {
     s.finished = me.finished;
     s.position = me.position;
     s.racers = int(race.racer_count());
+    // Rennen +0x24 minus ausgeschiedene Fahrer (Zustand 3).
+    for (size_t k = 0; k < race.racer_count(); ++k) s.racers -= race.racer(k).knocked_out ? 1 : 0;
     s.countdown_begin = ticks(countdown_begin_);
     s.race_begin = race_begin_ > 0 ? ticks(race_begin_) : hud::kNoTime;
     s.countdown_step = race.config().countdown_step;
     s.wrong_way = me.wrong_way;
     s.race_over = me.finished;
+    s.racer_state = me.knocked_out ? 3 : 0;
 
     if (const DriftScoring* d = sim_->drift()) {
         s.drift = true;
@@ -350,6 +358,7 @@ void RaceSession::update_hud(float dt) {
         s.racers = int(d->leaderboard().size());
     }
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
+        if (!sim_->car_visible(k)) continue;
         const Vehicle& c = *sim_->racer(k).vehicle;
         s.cars.push_back({c.position().x, c.position().y, c.heading(), k == 0, k == 0});
     }
@@ -399,6 +408,7 @@ void RaceSession::update_status(float dt) {
 
 void RaceSession::draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const {
     for (size_t k = 0; k < models_.size(); ++k) {
+        if (!sim_->car_visible(k)) continue;
         CarPose pose = car_pose_of(*sim_->racer(k).vehicle);
         if (reflected) pose.body = reflected_placement_matrix(pose.body);
         models_[k]->draw(d3d, textures_, scene, pose);

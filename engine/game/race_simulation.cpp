@@ -44,7 +44,9 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     const ChunkFile trackb = ChunkFile::load(path_join(data_dir, info_.trackb_path()));
     track_ = load_track_data(trackb);
     collision_ = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
-    race_ = std::make_unique<Race>(track_, RaceConfig::for_track(info_, setup.laps, setup.reverse), collision_.get());
+    RaceConfig config = RaceConfig::for_track(info_, setup.laps, setup.reverse);
+    config.knockout = setup.knockout;
+    race_ = std::make_unique<Race>(track_, config, collision_.get());
 
     std::vector<std::string> cars = {setup.player_car};
     // Im Drift keine Gegner auf der Strecke (EventDesc +0x128 im Drift 0, rivals.md); sie punkten nur in der Wertung.
@@ -131,6 +133,12 @@ void RaceSimulation::set_player_controls(const VehicleControls& c) {
 
 void RaceSimulation::request_player_reset() { race_->request_reset(0, state_of(0)); }
 
+bool RaceSimulation::car_visible(size_t i) const {
+    if (!out_of_race(i)) return true;
+    const float t = racers_.at(i).knocked_for;
+    return t < kKnockoutFade && (int(t * 60.0f) & 1) == 0;  // 0x570b90: je Bild im Wechsel
+}
+
 float RaceSimulation::resolve_walls(Vehicle& v) {
     float impact = 0;
     // Eigene Regel: zwei Kugeln (vorn, hinten), ein Auto ist rund 4,4 m lang. Nur Flag-2-Wände; Flag-8-Flächen
@@ -177,6 +185,10 @@ void RaceSimulation::update_rubber_band(size_t i) {
 void RaceSimulation::physics_step(bool running) {
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
+        if (out_of_race(i)) {
+            r.knocked_for += kStep;
+            if (r.knocked_for >= kKnockoutFade) continue;  // verschwunden: keine Fahrphysik mehr
+        }
         if (i == 0 && test_pilot_ && running) {
             // Test-Pilot: auf der geglätteten Linie weiter, Blickrichtung entlang der Route.
             const Route& route = race_->route();
@@ -232,7 +244,8 @@ void RaceSimulation::physics_step(bool running) {
     // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.
     for (size_t i = 0; i < racers_.size(); ++i)
         for (size_t k = i + 1; k < racers_.size(); ++k)
-            if (float j = 0; Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
+            // Ausgeschiedene Gegner stoßen nicht mehr an (vermutet, sie sind nur noch ein blinkendes Bild).
+            if (float j = 0; !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
                 if (i == 0) {
                     player_impact_ = (std::max)(player_impact_, j);

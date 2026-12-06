@@ -151,6 +151,12 @@ NFSU_TEST_DATA(career_post_race_screens) {
           "Etappenwertung mit Punkten");
     check(!r.state(size_t(obj(r, "Time1"))).visible && r.state(size_t(obj(r, "TotalPoints_4"))).visible,
           "Turnierseite ohne Zeiten");
+    // Ab Zeile 2 ist "Lead<n>" das sichtbare Zeitfeld: dort steht auch "Knocked Out".
+    frontend::PackagePlayer k(*results);
+    frontend::fill_post_race_results(k, {{"a", "RX7", "1:00.00"}, {"b", "RX7", "1:01.00", "+0:01.00"},
+                                         {"c", "RX7", "Knocked Out"}}, language);
+    check(text(k, "Time1") == u"1:00.00" && text(k, "Lead2") == u"+0:01.00" && text(k, "Lead3") == u"Knocked Out",
+          "Zeit, Abstand und Knocked Out in den sichtbaren Feldern");
 }
 
 // Rookie Tournament (Event 6) aus den Daten, alle drei Etappen mit dem Prüfpiloten gefahren.

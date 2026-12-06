@@ -142,6 +142,22 @@ Feldtabelle aus Caliko06 `tools/re/events.py` und race_setup.md (V 0x5a2350, 0x4
 | Falschfahrt | Zonen 0..3 zuerst; Kurs mehr als 110 Grad neben der Routenrichtung (10 Grad Zuschlag, solange schon falsch); über 10 mph muss auch die Bewegungsrichtung abweichen, darunter bleibt der Zustand | V 0x430e00, 0x6b7b08 = 110, 0x6b7b10 = 10, 0x6cc9f0 = 2.237, 0x6b7b14 = 10; Zustand des letzten Bildes kommt aus player+0x4ac (V 0x430737) |
 | Zurücksetzen | nächster Routenknoten, unter dem der Boden ab z = 99999 getroffen wird, Richtung = Route am Auto | V 0x4314a0 (Zweig ohne Straßennetz), 0x47c34f8d |
 
+## Lap Knock Out
+
+Rennbedingung 3 (`[0x78a30c]` in der Zählung von Caliko06). Die Karriere setzt sie für die Rennart 5 (V 0x4b5df0), das Schnellrennen immer zusammen mit 3 Runden (V 0x4b4e60). Alle Karriere-Events dieser Art haben 3 Runden und 3 Gegner (F: FrontB, Events 5, 10, 24, 31, 39, 49, 58, 60, 72, 84, 91, 103).
+
+| Schritt | Verhalten | Beleg |
+|---|---|---|
+| Auslöser | Nach der Wertung des Bildes: Hat ein Teilnehmer gerade eine neue Runde abgeschlossen (Rekord +0xd) und ist Runde + Platz gleich der Teilnehmerzahl, ist das Feld hinter ihm dran | V 0x435570, Block 0x4356dc..0x435756 |
+| Ausscheiden | Jeder noch Fahrende hinter ihm: Zustand 3, Platz = aktueller Platz | V 0x435750, 0x4350d0 |
+| Folge bei vier Autos | Runde 1: der Vierte, sobald der Dritte über die Linie ist. Runde 2: der Dritte. Runde 3: der Zweite, der Führende hat das Rundenziel und bekommt den kleinsten freien Platz | V 0x435a17, 0x435bd0 |
+| Spieler scheidet aus | Meldung "You were knocked out!" (0xc246a543), Eingabe aus, Rennende; in der Ergebnisliste steht "Knocked Out" (0x5d82dba2) statt der Zeit; verloren | V 0x4350d0, 0x49d5b0 |
+| Gegner scheidet aus | Blinkt 2 s (car+0x888 = 2.0 aus 0x6b7b58) und wird dann nicht mehr gezeichnet (car+0x8a8, Zeichenfilter 0x570b90) | V 0x4350d0, 0x570b90 |
+
+Eigene Annahmen: Ausgeschiedene Gegner stoßen sofort nicht mehr an, nach den 2 s ruht ihre Fahrphysik, und sie fehlen auf der Karte. In der Wertung stehen sie hinter allen Fahrenden. Die Platzzahl im HUD zählt nur die Verbliebenen (V Rennen +0x24 minus Zustand 3).
+
+Tests: `race_lap_knockout` (Reihenfolge, Plätze, eingefrorene Runden, Karrierewertung), `race_lap_knockout_sim` (Event 103 mit Fahrphysik: drei scheiden aus, einer gewinnt).
+
 ## Abweichungen vom Original
 
 - Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom, I).
@@ -151,7 +167,7 @@ Feldtabelle aus Caliko06 `tools/re/events.py` und race_setup.md (V 0x5a2350, 0x4
 - `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
 - KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
-- Lap Knock Out (Ausscheiden je Runde) und Zeitrennen als eigene Rennart sind nicht nachgebaut. Drift, Drag und Aufholhilfe: `module-drift.md`, `module-dynamics.md`, `rubber_band.h`.
+- Zeitrennen als eigene Rennart ist nicht nachgebaut (Lap Knock Out: siehe oben). Drift, Drag und Aufholhilfe: `module-drift.md`, `module-dynamics.md`, `rubber_band.h`.
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 
@@ -161,6 +177,7 @@ Feldtabelle aus Caliko06 `tools/re/events.py` und race_setup.md (V 0x5a2350, 0x4
 
 - **Rücksetzzonen auf der Route.** Auf mehreren Strecken schneidet die Route Ecken von Typ-2-Zonen (bis 2 m neben der Sehne), auf TRACKB1102 liegt Knoten 12 und auf TRACKB1107 Knoten 54 mitten in einer. Der Code (0x430e00, 0x44b631, 0x427ed0) setzt jedes Auto zurück, das hineinfährt. Vermutung (I): Die Zonen liegen im Spiel hinter Absperrungen der Kollision, und Spieler wie KI (Straßennetz) fahren nicht über die Routenknoten. Prüfen, sobald die Kollision da ist. Bis dahin `RaceConfig::zone_resets = false` setzen oder die KI mit `&track` bauen (weicht bis 20 m aus; auf 1006 und 1107 bleibt je ein Reset).
 - Bedeutung von `[0x78a2ec]` (Auswahl der Zonen beim Spieler) und des KI-Gegenstücks (virtueller Aufruf +0x40) ist nur aus den Daten erschlossen (Richtung).
+- **KI auf 1003 rückwärts sehr langsam** (Lap Knock Out, Events 5 und 10): im Kopflos-Lauf brauchte der Dritte 198 s für die erste Runde (3318 m, 17 m/s), nach 600 s waren die Führenden erst in Runde 2. Die Knock-Out-Regel greift trotzdem, aber das Rennen ist so für Menschen sehr leicht.
 - Zonentypen 4, 5, 8, 9; TrackInfo +0x68, +0x6a, +0x74, +0x7c..+0x98.
 - Zeitmessung des Spiels (Ticks zu 0,25 ms, 0x6cca38) ist durch Sekunden ersetzt; Zwischenzeit-Vergleich mit Bestzeiten fehlt.
 - Bodenhöhe: Ohne `GroundSource` behalten Startplätze die Markerhöhe und Rücksetzungen die Autohöhe. Die Route selbst ist eben (z = 0), daher kennt die KI keine Höhe.
@@ -286,7 +303,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 ### Bewusste Abweichungen und offen
 
 - Kein Prolog; neue Karriere über den Überspring-Pfad des Originals. Die Story-Filme vor dem ersten Rennen eines Events und nach Sieg oder Niederlage laufen (`app/movie_mode`, `module-movies.md`).
-- Time-Trial fährt als Sprint allein. Lap Knock Out scheidet niemanden aus, gewonnen ist, wer als Erster ankommt.
+- Time-Trial fährt als Sprint allein.
 - Rufsterne der Turniere (`+0x18`) werden nicht geprüft: Ruf entsteht nur aus Optikteilen (0x5a05b0), die man noch nicht kaufen kann, und die Rechnung braucht die Exe-Tabelle 0x6ee3d8 (16 Zeilen zu 3 Werten, über der Tabellenregel, nur mit Freigabe).
 - Keine Optikteile, keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha-, Magazin- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
 - Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.

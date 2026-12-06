@@ -50,6 +50,7 @@ struct RaceSetup {
     // Stufen je Pfad aus der Garage; gesetzt ersetzt es tune (für Spieler und KI).
     std::optional<UpgradeSpec> upgrades;
     bool catch_up = true;
+    bool knockout = false;               // Lap Knock Out (RaceConfig::knockout)
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
     int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14
 };
@@ -66,6 +67,7 @@ struct SimRacer {
     float nitro_wait = 0;          // Zeit seit dem letzten Nitroschuss der KI
     float best_progress = 0;       // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
     float no_progress_for = 0;     // Sekunden ohne kNoProgressDistance Gewinn
+    float knocked_for = 0;         // Sekunden seit dem Ausscheiden (Lap Knock Out, nur Gegner)
 };
 
 class RaceSimulation {
@@ -78,6 +80,9 @@ public:
     static constexpr float kNoProgressTime = 15.0f;
     static constexpr float kNoProgressDistance = 20.0f;
     static constexpr float kFallSpeed = 25.0f;
+    // Ein ausgeschiedener Gegner blinkt so lange und verschwindet dann (0x4350d0: car+0x888 = 2.0 aus 0x6b7b58,
+    // car+0x8a8 = 1; 0x570b90 lässt das Zeichnen danach aus).
+    static constexpr float kKnockoutFade = 2.0f;
 
     // Lädt Global/GLOBALB.BUN (Streckenliste, CarTypeInfo) und Tracks/TRACKB<id>.lzc. Wirft bei fehlenden Daten.
     RaceSimulation(const std::string& data_dir, const RaceSetup& setup);
@@ -99,6 +104,8 @@ public:
     size_t racer_count() const { return racers_.size(); }
     const SimRacer& racer(size_t i) const { return racers_.at(i); }
     VehicleState state_of(size_t i) const;
+    // false: ausgeschiedener Gegner, in diesem Bild nicht zeichnen (blinkt, danach weg).
+    bool car_visible(size_t i) const;
     int wall_contacts() const { return wall_contacts_; }
     int car_contacts() const { return car_contacts_; }
     // Größter Stoß eines Autos gegen den Spieler (Teilnehmer 0) seit dem letzten Abruf, für die Crashkamera.
@@ -115,6 +122,7 @@ private:
     float resolve_walls(Vehicle& v);  // größter Wandstoß
     void update_drift();
     void handle_events();
+    bool out_of_race(size_t i) const { return i != 0 && race_->racer(i).knocked_out; }  // ausgeschiedener Gegner
 
     TrackInfo info_;
     TrackData track_;

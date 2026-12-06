@@ -32,6 +32,7 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
     setup.difficulty = run.difficulty();
     if (e.mode == 1) setup.mode = DriveMode::Drag, setup.laps = 1;  // Drag fährt eine Runde (0x434270)
     if (e.mode == 3) setup.mode = DriveMode::Drift;
+    setup.knockout = e.mode == 5;  // 0x4b5df0: [0x78a30c] = 3
     setup.player_car = run.entrants().front().car;
     for (size_t k = 1; k < run.entrants().size(); ++k) {
         setup.opponent_cars.push_back(run.entrants()[k].car);
@@ -51,11 +52,9 @@ std::vector<StageRow> career_stage_rows(const Race& race, const std::vector<Care
     const size_t n = (std::min)(race.racer_count(), entrants.size());
     std::vector<size_t> order(n);
     std::iota(order.begin(), order.end(), size_t(0));
-    auto key = [&](size_t k) {
-        const RacerStatus& r = race.racer(k);
-        return r.finished ? r.finish_place : 100 + r.position;
-    };
-    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return key(a) < key(b); });
+    // Race::rank: im Ziel nach Zielplatz, dann die Fahrenden, Ausgeschiedene zuletzt.
+    std::stable_sort(order.begin(), order.end(),
+                     [&](size_t a, size_t b) { return race.racer(a).position < race.racer(b).position; });
     std::vector<StageRow> rows;
     for (size_t place = 0; place < order.size(); ++place) {
         const RacerStatus& r = race.racer(order[place]);

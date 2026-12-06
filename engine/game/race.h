@@ -5,7 +5,8 @@
 // Die Abläufe sind aus dem Dekompilat nachgebaut, die Adressen stehen an den jeweiligen Stellen in race.cpp:
 //   0x422580 Startaufstellung, 0x434270/0x434810/0x434640 Grenzen, 0x434d10 Countdown,
 //   0x433650 Überfahrt, 0x4338c0 Runden und Fortschritt, 0x434ed0 Platzierung,
-//   0x430e00 Falschfahrt, 0x427ed0 Rücksetzzonen, 0x4314a0 Zurücksetzen auf die Route.
+//   0x430e00 Falschfahrt, 0x427ed0 Rücksetzzonen, 0x4314a0 Zurücksetzen auf die Route,
+//   0x435570 Lap Knock Out, 0x4350d0 Ziel und Ausscheiden, 0x435bd0 kleinster freier Platz.
 // Das Modul kennt kein Fahrzeug: Der Integrator meldet je Bild VehicleState und setzt Autos bei
 // RaceEvent::Reset selbst um.
 #include <string>
@@ -27,6 +28,7 @@ struct RaceConfig {
     // Rücksetzzonen (Typ 2/3) auswerten. Die Route schneidet an Kreuzungen Ecken solcher Zonen, die im Spiel
     // hinter Absperrungen liegen. Solange keine Kollision Autos aufhält, kann der Integrator sie abschalten.
     bool zone_resets = true;
+    bool knockout = false;        // Lap Knock Out ([0x78a30c] = 3): je Runde scheidet der Letzte aus
 
     // Übernimmt open aus der Streckenliste.
     static RaceConfig for_track(const TrackInfo& info, int laps, bool reverse);
@@ -51,6 +53,7 @@ enum class RaceEventType {
     Checkpoint,    // value = neuer Checkpoint (Grenze + Runde * 5, 0x4338c0)
     LapCompleted,  // value = abgeschlossene Runde (1-basiert), time = Rundenzeit
     Finished,      // value = Platz, time = Gesamtzeit
+    KnockedOut,    // value = Platz, time = Rennzeit beim Ausscheiden (Lap Knock Out)
     WrongWayOn,
     WrongWayOff,
     Reset,         // pose = neue Position und Richtung
@@ -77,7 +80,9 @@ struct RacerStatus {
     float prev_percent = 0;  // +0x1c, Wert des letzten Bildes
     float progress = 0;      // +0x14/+0x20: Runde + Anteil seit der Ziellinie (0x434a10), für die Platzierung
     int position = 0;        // +0xa: Platz 1..n
-    bool finished = false;
+    bool finished = false;   // Rennen für diesen Teilnehmer vorbei (Zustand +0x10 ungleich 0)
+    bool knocked_out = false;  // Zustand +0x10 = 3: ausgeschieden, hat verloren
+    bool lap_done = false;   // +0xd: in diesem Bild eine neue Runde abgeschlossen
     int finish_place = 0;    // +0xc
     double finish_time = 0;  // Sekunden seit GO
 
@@ -144,6 +149,9 @@ private:
     void setup_boundaries();
     void update_racer(int i, const VehicleState& s);
     void count_crossings(int i);
+    void knock_out();    // 0x4356dc..0x435756
+    void finish_laps();  // 0x435a17: Rundenziel erreicht
+    void finish(int i, int place, RaceEventType type);
     bool test_wrong_way(int i, const VehicleState& s);
     const TrackZone* find_zone(int first_type, int last_type, float x, float y) const;
     void rank();
@@ -169,7 +177,6 @@ private:
     double clock_ = 0;      // Sekunden seit start()
     double race_time_ = 0;  // Sekunden seit GO
     int last_digit_ = 0;
-    int places_given_ = 0;
     std::vector<RaceEvent> events_;
 };
 
