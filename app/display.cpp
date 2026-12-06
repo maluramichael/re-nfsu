@@ -2,83 +2,14 @@
 
 #include <windows.h>
 
-#include <cstdio>
-#include <cstdlib>
-#include <fstream>
-#include <sstream>
 
-#include "core/file.h"
 #include "core/log.h"
 #include "gfx/device.h"
-#include "options.h"
 #include "platform/window.h"
 
 namespace nfsu::app {
-namespace {
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return {};
-    return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
-}
-}  // namespace
-
-void parse_display_ini(const std::string& text, DisplaySettings& s) {
-    std::istringstream in(text);
-    std::string line;
-    while (std::getline(in, line)) {
-        const size_t c = line.find_first_of("#;");
-        if (c != std::string::npos) line.erase(c);
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
-        WindowMode m;
-        if (key == "window" && parse_window_mode(value, m)) s.mode = m;
-        else if (key == "fullscreen" && parse_window_mode(value, m) && m != WindowMode::Windowed) s.fullscreen = m;
-        else if (key == "width" && std::atoi(value.c_str()) >= 320) s.width = std::atoi(value.c_str());
-        else if (key == "height" && std::atoi(value.c_str()) >= 240) s.height = std::atoi(value.c_str());
-        else if (key == "integer" && (value == "0" || value == "1")) s.integer_scale = value == "1";
-        else if (key == "borders" && (value == "blur" || value == "black")) s.blur_borders = value == "blur";
-    }
-    if (s.mode != WindowMode::Windowed) s.fullscreen = s.mode;
-}
-
-std::string format_display_ini(const DisplaySettings& s) {
-    char buf[512];
-    std::snprintf(buf, sizeof(buf),
-                  "# Anzeige von nfsu.exe, schreibt das Spiel selbst (Alt+Enter, Beenden). Erklärung: app/display.h\n"
-                  "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\n",
-                  window_mode_name(s.mode), window_mode_name(s.fullscreen), s.width, s.height, s.integer_scale ? 1 : 0,
-                  s.blur_borders ? "blur" : "black");
-    return buf;
-}
-
-Display::Display(const Options& opt) {
-    automated_ = opt.background;  // Hintergrundmodus (-shot, -quit, -background, NFSU_BACKGROUND)
-    ini_path_ = path_join(exe_directory(), "nfsu.ini");
-    if (automated_) {
-        s_.width = 1024;
-        s_.height = 768;
-        s_.integer_scale = false;
-    } else {
-        std::ifstream f(ini_path_, std::ios::binary);
-        if (f) {
-            std::ostringstream text;
-            text << f.rdbuf();
-            parse_display_ini(text.str(), s_);
-        }
-    }
-    // Kommandozeile geht vor
-    WindowMode m;
-    if (!opt.window.empty() && parse_window_mode(opt.window, m)) {
-        s_.mode = m;
-        if (m != WindowMode::Windowed) s_.fullscreen = m;
-    }
-    if (opt.res_width > 0 && opt.res_height > 0) {
-        s_.width = opt.res_width;
-        s_.height = opt.res_height;
-    }
-    if (opt.integer_scale >= 0) s_.integer_scale = opt.integer_scale != 0;
-    if (!opt.borders.empty()) s_.blur_borders = opt.borders == "blur";
+Display::Display(const DisplaySettings& settings, bool automated, const std::string& ini_path)
+    : s_(settings), automated_(automated), ini_path_(ini_path) {
     if (s_.width <= 0 || s_.height <= 0) {
         // Vorgabe: größtes Vielfaches von 640x480 auf der Arbeitsfläche des Hauptmonitors (das Fenster gibt es noch
         // nicht, es entsteht dort).
@@ -155,9 +86,10 @@ void Display::save(const Window& window) {
         s_.height = window.height();
     }
     s_.mode = current_;
-    std::ofstream f(ini_path_, std::ios::binary | std::ios::trunc);
-    if (f) f << format_display_ini(s_);
-    else log_line("Anzeige: %s nicht schreibbar", ini_path_.c_str());
+    Settings file;
+    load_settings(ini_path_, file);  // der Rest der Datei (z. B. skip_intro) bleibt, wie er dort steht
+    file.display = s_;
+    if (!save_settings(ini_path_, file)) log_line("Anzeige: %s nicht schreibbar", ini_path_.c_str());
 }
 
 }  // namespace nfsu::app

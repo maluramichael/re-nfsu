@@ -1,0 +1,41 @@
+#pragma once
+// Einstellungen von nfsu.ini. Spiel, Test und später der Launcher lesen und schreiben die Datei mit diesem Code
+// (re-playbook HANDBUCH.md Abschnitt 10 und 11).
+//
+// Format: Zeilen "schlüssel = wert", # oder ; leitet einen Kommentar ein. Unbekannte Schlüssel bleiben beim
+// Schreiben erhalten, ungültige Werte ändern nichts.
+//   window     = windowed | borderless | exclusive   Modus beim Start
+//   fullscreen = borderless | exclusive              wohin Alt+Enter aus dem Fenster schaltet
+//   width, height                                    Zeichenfläche im Fenster (fehlt: größtes Vielfaches von 640x480)
+//   integer    = 1 | 0                               Oberfläche ganzzahlig skalieren (gfx/viewport.h)
+//   borders    = blur | black                        Ränder um das Menü
+//   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
+#include <string>
+
+#include "gfx/viewport.h"
+
+namespace nfsu {
+
+struct DisplaySettings {
+    WindowMode mode = WindowMode::Windowed;
+    WindowMode fullscreen = WindowMode::Borderless;
+    int width = 0, height = 0;  // 0: Vorgabe nach Monitor
+    bool integer_scale = true;
+    bool blur_borders = true;
+};
+
+struct Settings {
+    DisplaySettings display;
+    bool skip_intro = true;
+};
+
+void parse_settings(const std::string& text, Settings& s);
+// Text der ini. "previous" ist der alte Dateiinhalt: Zeilen mit unbekannten Schlüsseln werden übernommen.
+std::string format_settings(const Settings& s, const std::string& previous = "");
+
+// false, wenn die Datei fehlt (s bleibt dann unverändert).
+bool load_settings(const std::string& path, Settings& s);
+// false, wenn die Datei nicht schreibbar ist.
+bool save_settings(const std::string& path, const Settings& s);
+
+}  // namespace nfsu

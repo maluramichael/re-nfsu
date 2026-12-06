@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "config/settings.h"
+
 namespace nfsu::app {
 
 struct Options {
@@ -36,10 +38,15 @@ struct Options {
     int res_width = 0, res_height = 0;  // -res BxH: Zeichenfläche im Fenster
     int integer_scale = -1;       // -integer 0|1
     std::string borders;          // -borders blur|black
+    int skip_intro = -1;          // -skipintro (1) / -intro (0): Intro-Filme; -1 = aus nfsu.ini, sonst Vorgabe an
     std::string career_file;      // -career <datei>: Spielstand der Karriere (app/career_store.h)
 };
 
 Options parse_options(int argc, char** argv);
+
+// Gültige Einstellungen für diesen Lauf: Kommandozeile vor nfsu.ini vor Vorgabe. Hintergrundläufe lesen die ini
+// nicht (feste Anzeige, damit Testbilder gleich bleiben).
+Settings effective_settings(const Options& opt, const std::string& ini_path);
 
 // Kurzhilfe für Fehlermeldungen.
 const char* usage();

@@ -15,7 +15,32 @@ const char* usage() {
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]\n"
            "          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
+           "          [-skipintro | -intro]\n"
            "          [-career <spielstand.txt>] [-testpilot] [-speed <faktor>]";
+}
+
+Settings effective_settings(const Options& opt, const std::string& ini_path) {
+    Settings s;
+    if (opt.background) {
+        s.display.width = 1024;
+        s.display.height = 768;
+        s.display.integer_scale = false;
+    } else {
+        load_settings(ini_path, s);
+    }
+    WindowMode m;
+    if (!opt.window.empty() && parse_window_mode(opt.window, m)) {
+        s.display.mode = m;
+        if (m != WindowMode::Windowed) s.display.fullscreen = m;
+    }
+    if (opt.res_width > 0 && opt.res_height > 0) {
+        s.display.width = opt.res_width;
+        s.display.height = opt.res_height;
+    }
+    if (opt.integer_scale >= 0) s.display.integer_scale = opt.integer_scale != 0;
+    if (!opt.borders.empty()) s.display.blur_borders = opt.borders == "blur";
+    if (opt.skip_intro >= 0) s.skip_intro = opt.skip_intro != 0;
+    return s;
 }
 
 Options parse_options(int argc, char** argv) {
@@ -73,6 +98,8 @@ Options parse_options(int argc, char** argv) {
         }
         else if (a == "-integer") o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
         else if (a == "-borders") o.borders = value();
+        else if (a == "-skipintro") o.skip_intro = 1;
+        else if (a == "-intro") o.skip_intro = 0;  // Filme wie im Original (Orakel- und Vergleichsläufe)
         else if (a == "-career") o.career_file = value();
         else if (a == "-keys") {
             const std::string list = value();

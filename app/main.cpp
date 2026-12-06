@@ -99,7 +99,11 @@ int run() {
     const Options opt = parse_options(__argc, __argv);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(), opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
 
-    Display display(opt);  // nfsu.ini und Anzeige-Optionen (app/display.h)
+    const std::string ini = path_join(exe_directory(), "nfsu.ini");
+    const Settings settings = effective_settings(opt, ini);
+    // Die Vorspannfilme (.mad) hat die Engine noch nicht: kein Decoder. Die Einstellung greift, sobald er da ist.
+    log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "gewünscht, aber noch ohne .mad-Decoder");
+    Display display(settings.display, opt.background, ini);
     int win_w = 0, win_h = 0;
     display.initial_size(win_w, win_h);
     Window window("Need for Speed Underground (nfsu)", win_w, win_h);

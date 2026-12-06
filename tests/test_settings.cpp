@@ -1,0 +1,59 @@
+// nfsu.ini und Kommandozeile (re-playbook HANDBUCH.md Abschnitt 10, 11 und 25): Reihenfolge Kommandozeile vor ini
+// vor Vorgabe, Hintergrundläufe lesen die ini nicht, unbekannte Schlüssel bleiben beim Schreiben erhalten.
+#include <windows.h>
+
+#include <vector>
+
+#include "check.h"
+#include "config/settings.h"
+#include "core/file.h"
+#include "../app/options.h"
+
+namespace nfsu::test {
+
+NFSU_TEST(settings_ini_and_command_line) {
+    using nfsu::app::Options;
+    Settings s;
+    check(s.skip_intro, "Vorgabe: Intro-Filme überspringen");
+    parse_settings("skip_intro = 0\n", s);
+    check(!s.skip_intro, "ini skip_intro = 0 schaltet die Filme ein");
+    parse_settings("skip_intro = 7 ; ungültig\n", s);
+    check(!s.skip_intro, "ungültiger Wert ändert nichts");
+
+    const std::string text = format_settings(s, "# alt\nwindow = borderless\nmod_dir = mods\nskip_intro = 1\n");
+    Settings back;
+    parse_settings(text, back);
+    check(!back.skip_intro && back.display.mode == WindowMode::Windowed, "bekannte Werte kommen aus s, nicht aus der alten Datei");
+    check(text.find("mod_dir = mods") != std::string::npos, "unbekannter Schlüssel bleibt erhalten");
+
+    auto parse = [](std::vector<const char*> args) {
+        args.insert(args.begin(), "nfsu.exe");
+        return nfsu::app::parse_options(static_cast<int>(args.size()), const_cast<char**>(args.data()));
+    };
+    check(parse({"-skipintro"}).skip_intro == 1, "-skipintro setzt 1");
+    check(parse({"-intro"}).skip_intro == 0, "-intro setzt 0");
+    check(parse({}).skip_intro == -1, "ohne Schalter: aus ini oder Vorgabe");
+
+    // Reihenfolge an einer echten Datei
+    char dir[MAX_PATH] = {};
+    GetTempPathA(MAX_PATH, dir);
+    const std::string ini = path_join(dir, "nfsu_test_settings.ini");
+    Settings file;
+    file.skip_intro = false;
+    file.display.width = 1280;
+    file.display.height = 960;
+    check(save_settings(ini, file), "ini geschrieben");
+    Options o;
+    Settings e = nfsu::app::effective_settings(o, ini);
+    check(!e.skip_intro && e.display.width == 1280, "ini geht vor der Vorgabe");
+    o.skip_intro = 1;
+    check(nfsu::app::effective_settings(o, ini).skip_intro, "Kommandozeile geht vor der ini");
+    o.skip_intro = -1;
+    o.background = true;
+    e = nfsu::app::effective_settings(o, ini);
+    check(e.skip_intro && e.display.width == 1024 && !e.display.integer_scale,
+          "Hintergrundlauf liest die ini nicht (1024x768, frei skaliert)");
+    DeleteFileA(ini.c_str());
+}
+
+}  // namespace nfsu::test

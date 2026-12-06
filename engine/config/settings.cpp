@@ -1,0 +1,95 @@
+#include "config/settings.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+
+namespace nfsu {
+namespace {
+
+std::string trim(const std::string& s) {
+    const size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return {};
+    return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
+}
+
+// Zerlegt eine Zeile in Schlüssel und Wert ohne Kommentar; false bei Leer- und Kommentarzeilen.
+bool split_line(std::string line, std::string& key, std::string& value) {
+    const size_t c = line.find_first_of("#;");
+    if (c != std::string::npos) line.erase(c);
+    const size_t eq = line.find('=');
+    if (eq == std::string::npos) return false;
+    key = trim(line.substr(0, eq));
+    value = trim(line.substr(eq + 1));
+    return !key.empty();
+}
+
+bool is_known_key(const std::string& k) {
+    return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
+           k == "skip_intro";
+}
+
+std::string read_text(const std::string& path, bool& found) {
+    std::ifstream f(path, std::ios::binary);
+    found = static_cast<bool>(f);
+    std::ostringstream text;
+    if (f) text << f.rdbuf();
+    return text.str();
+}
+
+}  // namespace
+
+void parse_settings(const std::string& text, Settings& s) {
+    DisplaySettings& d = s.display;
+    std::istringstream in(text);
+    std::string line, key, value;
+    while (std::getline(in, line)) {
+        if (!split_line(line, key, value)) continue;
+        const int number = std::atoi(value.c_str());
+        const bool flag = value == "0" || value == "1";
+        WindowMode m;
+        if (key == "window" && parse_window_mode(value, m)) d.mode = m;
+        else if (key == "fullscreen" && parse_window_mode(value, m) && m != WindowMode::Windowed) d.fullscreen = m;
+        else if (key == "width" && number >= 320) d.width = number;
+        else if (key == "height" && number >= 240) d.height = number;
+        else if (key == "integer" && flag) d.integer_scale = value == "1";
+        else if (key == "borders" && (value == "blur" || value == "black")) d.blur_borders = value == "blur";
+        else if (key == "skip_intro" && flag) s.skip_intro = value == "1";
+    }
+    if (d.mode != WindowMode::Windowed) d.fullscreen = d.mode;
+}
+
+std::string format_settings(const Settings& s, const std::string& previous) {
+    const DisplaySettings& d = s.display;
+    char buf[512];
+    std::snprintf(buf, sizeof(buf),
+                  "# Einstellungen von nfsu.exe. Erklärung: engine/config/settings.h\n"
+                  "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nskip_intro = %d\n",
+                  window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
+                  d.blur_borders ? "blur" : "black", s.skip_intro ? 1 : 0);
+    std::string out = buf;
+    std::istringstream in(previous);
+    std::string line, key, value;
+    while (std::getline(in, line))
+        if (split_line(line, key, value) && !is_known_key(key)) out += trim(line) + "\n";
+    return out;
+}
+
+bool load_settings(const std::string& path, Settings& s) {
+    bool found = false;
+    const std::string text = read_text(path, found);
+    if (found) parse_settings(text, s);
+    return found;
+}
+
+bool save_settings(const std::string& path, const Settings& s) {
+    bool found = false;
+    const std::string previous = read_text(path, found);
+    std::ofstream f(path, std::ios::binary | std::ios::trunc);
+    if (!f) return false;
+    f << format_settings(s, previous);
+    return static_cast<bool>(f);
+}
+
+}  // namespace nfsu
