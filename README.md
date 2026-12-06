@@ -7,6 +7,16 @@ A new engine for Need for Speed Underground (PC, 2003), written from scratch in 
 
 You need your own copy of the game. No game data is included in this repository.
 
+## Install
+
+1. Download `re-nfsu-setup.exe` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest).
+2. Run it and pick your Need for Speed Underground folder. The setup installs for the current user, needs no admin rights and only reads the game folder. The exe is not signed, so SmartScreen warns on the first start.
+3. Start "re-nfsu" from the start menu.
+
+The launcher has a control for every setting and command line switch: window mode and scaling, skipping the intro movies, and a developer tab with direct starts and fast test runs.
+
+<img src="docs/images/launcher.png" width="420" alt="re-nfsu launcher, graphics tab">
+
 ## Screenshots
 
 Recorded by `tools/shots.ps1` from the current build.
@@ -15,24 +25,24 @@ Recorded by `tools/shots.ps1` from the current build.
 | | |
 |---|---|
 | ![Main menu from the original FrontEnd packages](docs/images/menu.jpg)<br>Main menu from the original FrontEnd packages | ![Circuit race on a wet night street, AI driving the player](docs/images/race.jpg)<br>Circuit race on a wet night street, AI driving the player |
-| ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard | ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections |
-| ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D | ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |
-| ![Results after the finish](docs/images/results.jpg)<br>Results after the finish | ![Car viewer with paint and rims](docs/images/paint.jpg)<br>Car viewer with paint and rims |
+| ![Event briefing with three difficulties](docs/images/briefing.jpg)<br>Event briefing with three difficulties | ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard |
+| ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections | ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D |
+| ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path | ![Results after the finish](docs/images/results.jpg)<br>Results after the finish |
 <!-- gallery:end -->
 
 ## Status
 
 <!-- status:start -->
-**Features: 31 of 58 (53 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 5/10, Race 6/11, Career 1/7, Customise 2/6, Game 0/1, Audio 1/4, Extras 0/3. As of 2026-12-06 21:54, details in [docs/progress.md](docs/progress.md).
+**Features: 40 of 66 (61 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 6/11, Race 6/12, Career 8/13, Customise 2/6, Game 0/1, Audio 1/4, Extras 1/3. As of 2026-12-06 23:32, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-`nfsu.exe` has four modes:
+`nfsu.exe` has these modes:
 
 | Mode | What it does |
 |---|---|
-| `menu` (default) | Main menu from the original FrontEnd packages with original art, fonts and language strings. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards |
+| `menu` (default) | Main menu from the original FrontEnd packages with original art, fonts and language strings. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards. GO UNDERGROUND: the career with race map, briefings, tournaments, prize money, parts and unlocks; every one of its 112 events can be played through to the final (checked by an automated run) |
 | `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics with collisions, nitrous and performance upgrades (`-tune`), chase and crash cameras, motion blur, tyre smoke, the race HUD, up to three AI opponents with catch-up, countdown, laps, position, wrong-way detection, pause menu, results screen, engine and music. Drift races (`-event drift`) with the drift handling and scoring; drag races (`-event drag`) so far with the drag handling only |
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
@@ -64,7 +74,7 @@ Copy the contents of your installation (without the executables) to `.local/game
 
 Or place `nfsu.exe` in the game directory. All options are listed in [`docs/xp-build.md`](docs/xp-build.md#nfsuexe).
 
-Alt+Enter switches between a window and fullscreen (borderless, or exclusive with `-window exclusive`). Menus and the HUD keep the original 4:3 layout and are scaled by whole numbers where possible; around the menu the borders show a blurred, darkened copy of the screen (`-borders black` for plain black). The settings are saved in `nfsu.ini` next to the exe. The engine decodes the original `.mad` movies itself. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` plays them), story movies play before and after career races, and Escape, Enter or a mouse click skips a movie. `-movie <name>` plays a single one. During a race the mouse pointer is kept inside the window and hidden.
+Alt+Enter switches between a window and fullscreen (borderless, or exclusive with `-window exclusive`). Menus and the HUD keep the original 4:3 layout and are scaled by whole numbers where possible; around the menu the borders show a blurred, darkened copy of the screen (`-borders black` for plain black). The settings are saved in `nfsu.ini` next to the exe. The engine decodes the original `.mad` movies itself. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` plays them), story movies play before and after career races, and Escape, Enter or a mouse click skips a movie. `-movie <name>` plays a single one. For testing, `-turbo` runs without drawing and `-autocareer <n>` with `-testpilot` drives through career events on its own. During a race the mouse pointer is kept inside the window and hidden.
 
 <img src="docs/images/icon.png" width="64" align="left" alt="re-nfsu icon">
 
@@ -73,11 +83,7 @@ Alt+Enter switches between a window and fullscreen (borderless, or exclusive wit
 
 ## Launcher and installer
 
-`re-nfsu-setup.exe` installs the engine and the launcher for the current user to `%LOCALAPPDATA%\Programs\re-nfsu`, without admin rights. It asks for your game folder, which it only reads. The exe is not signed, so SmartScreen warns on the first start. Details (in German): [`docs/installer.md`](docs/installer.md).
-
-`re-nfsu-launcher.exe` has a control for every setting and command line switch of `nfsu.exe`. Details (in German): [`docs/launcher.md`](docs/launcher.md).
-
-Both are built by `tools/build.ps1`; there is no published release yet.
+Both are built by `tools/build.ps1`; a tag `v*` builds them on GitHub and publishes a release. Details (in German): [`docs/installer.md`](docs/installer.md), [`docs/launcher.md`](docs/launcher.md).
 
 ## Layout
 
