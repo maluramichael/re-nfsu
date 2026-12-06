@@ -85,6 +85,7 @@ private:
     void setup_track_select();
     void show_track();
     void setup_garage_back();
+    void show_map_track();
     void show_car();
     bool car_locked() const;
     bool track_locked() const;

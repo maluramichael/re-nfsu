@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "core/log.h"
+#include "frontend/career_map.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
 #include "game/career.h"
@@ -136,6 +137,15 @@ void CareerScreens::show_map_event(PackagePlayer& player, const LanguageTable& l
     set_named_text(player, "EventName", widen(mode));
     set_named_text(player, "Message_Blurb", language_label(language, "EVENT_" + std::to_string(id) + "_TITLE"));
     set_named_text(player, "LAPSNUMBER", e->stages.empty() ? std::string() : "Laps: " + std::to_string(int(e->stages[0].laps)));
+    // Runden zeigt das Spiel nur bei Rundkurs, Drift und Knockout (0x4c4d3b..).
+    show_named(player, "LAPSNUMBER", e->mode == 0 || e->mode == 3 || e->mode == 5);
+    // Liste 0x4c4a60: je offenem Event ein Symbol der Rennart, das gewählte in der Mitte.
+    std::vector<std::string> icons;
+    for (uint32_t open : career_->open_events()) {
+        const CareerEvent* x = career_->event(open);
+        icons.push_back(x ? mode_icon_name(x->mode, x->kind == 1) : std::string());
+    }
+    show_event_thumbs(player, icons, std::min(map_index_, icons.size() - 1));
     int won = 0, total = 0;
     for (const CareerEvent& x : career_->events())
         if (x.kind != 8) ++total, won += career_->status(x.id) == EventStatus::Won;

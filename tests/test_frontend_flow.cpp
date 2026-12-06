@@ -1,13 +1,16 @@
 // Menüablauf und Skriptwiedergabe ohne Grafik, dazu (nur mit NFSU_FRONTEND_SHOT=<ordner>) Bilder der
 // drei Menüs über ein echtes Fenster mit D3D9-Gerät.
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
 
 #include "assets/chunk.h"
+#include "assets/texture_pack.h"
 #include "check.h"
 #include "core/file.h"
 #include "game/career.h"
+#include "frontend/career_map.h"
 #include "frontend/feng_hash.h"
 #include "frontend/front_end.h"
 #include "frontend/front_end_flow.h"
@@ -145,6 +148,78 @@ NFSU_TEST(frontend_screenshots) {
     menu.press(MenuKey::Accept);
     const auto r = menu.take_race_request();
     check(r.has_value(), "Bilderlauf endet mit RaceRequest");
+}
+
+// RACE MAP: was der Spielcode füllt. Streckenkarte im Hintergrund, Symbole der Rennarten statt der Platzhalter.
+NFSU_TEST_DATA(frontend_race_map) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
+    flow.set_career(&career);
+    flow.press(MenuKey::Up);
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);
+    flow.update(500);
+    check(flow.screen() == FrontEndFlow::Screen::UgMap && flow.background(), "RACE MAP mit Hintergrundpaket");
+    if (!flow.background()) return;
+    const PackagePlayer& back = *flow.background();
+    const PackagePlayer& map = flow.player();
+    auto shown = [](const PackagePlayer& p, const char* name) {
+        const int o = p.package().find_object(feng_hash(name));
+        return o >= 0 && p.state(size_t(o)).visible;
+    };
+    auto texture = [](const PackagePlayer& p, const char* name) {
+        const int o = p.package().find_object(feng_hash(name));
+        return o >= 0 ? p.state(size_t(o)).texture_hash : 0u;
+    };
+    const CareerEvent* first = career.event(flow.map_event());
+    check(first && !first->stages.empty() && first->mode == 0, "Event 1 ist ein Rundkurs");
+    if (!first || first->stages.empty()) return;
+    const std::string id = std::to_string(first->stages[0].track);
+    check(shown(back, "TrackImage") && shown(back, "TrackEffect") && !shown(back, "SprintImage") &&
+              !shown(back, "SprintEffect"),
+          "Rundkurs: TrackImage und TrackEffect, kein Sprintbild");
+    check(texture(back, "TrackImage") == feng_hash("TRACK_" + id) &&
+              texture(back, "TrackEffect") == feng_hash("TRACK_" + id + "_SPLINE"),
+          "Karte und Linie der Strecke " + id);
+
+    check(!shown(map, "master_thumb"), "Platzhalter master_thumb aus");
+    int visible = 0, centred = 0, placeholders = 0;
+    for (size_t i = 0; i < map.object_count(); ++i) {
+        if (map.package().objects[i].hash != feng_hash("thumb") || !map.state(i).visible) continue;
+        ++visible;
+        const ObjectState& s = map.state(i);
+        placeholders += s.texture_hash == 0;
+        if (std::fabs(s.data.f(data_offset::Position)) < 1) {
+            ++centred;
+            check(s.texture_hash == feng_hash("MODE_ICON_CIRCUIT"), "gewähltes Symbol: MODE_ICON_CIRCUIT");
+            check(std::fabs(s.data.f(data_offset::Size) - 128) < 0.1f && alpha_of(map, int(i)) == 255,
+                  "gewähltes Symbol in voller Größe nach 500 ms (Skript überschreibt die Lage nicht)");
+        } else {
+            check(std::fabs(std::fabs(s.data.f(data_offset::Position)) - 128) < 0.1f && alpha_of(map, int(i)) == 55,
+                  "Nachbarn 128 daneben, verkleinert und blass");
+        }
+    }
+    check(centred == 1 && visible >= 2 && visible <= 3 && placeholders == 0,
+          "Symbolreihe: " + std::to_string(visible) + " sichtbar, ohne Platzhalter");
+
+    // Kartennamen (0x4b92a0) und Symbole gibt es in den Daten für jedes Event.
+    std::vector<uint32_t> maps, icons;
+    for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "Global/DYNTEX.BIN"))))
+        if (is_track_map_texture(t.name)) maps.push_back(t.hash);
+    for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))))
+        icons.push_back(t.hash);
+    auto has = [](const std::vector<uint32_t>& v, const std::string& name) {
+        return std::find(v.begin(), v.end(), feng_hash(name)) != v.end();
+    };
+    int missing = 0;
+    for (const CareerEvent& e : career.events()) {
+        for (const CareerStage& s : e.stages) {
+            if (!has(maps, track_map_background(s.track))) ++missing;
+            if (!has(maps, "TRACK_" + std::to_string(s.track) + "_SPLINE")) ++missing;
+        }
+        if (!e.stages.empty() && !has(icons, mode_icon_name(e.mode, e.kind == 1))) ++missing;
+    }
+    check(missing == 0, "alle Karten, Linien und Symbole der Events vorhanden (fehlen " + std::to_string(missing) + ")");
 }
 
 // Karriere im Menü ohne Grafik: GO UNDERGROUND -> Knotenpunkt -> Karte -> Briefing -> Startwunsch, Rückwege.

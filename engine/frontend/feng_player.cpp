@@ -261,6 +261,17 @@ void PackagePlayer::set_texture(int object, uint32_t texture_hash) {
     if (object >= 0 && size_t(object) < states_.size()) states_[object].texture_hash = texture_hash;
 }
 
+void PackagePlayer::place(int object, float x, float y, float width, float height, int alpha) {
+    if (object < 0 || size_t(object) >= states_.size()) return;
+    ObjectState& s = states_[object];
+    s.script = nullptr;
+    s.data.set_f(data_offset::Position, x);
+    s.data.set_f(data_offset::Position + 1, y);
+    s.data.set_f(data_offset::Size, width);
+    s.data.set_f(data_offset::Size + 1, height);
+    s.data.d[data_offset::Color + 3] = uint32_t(alpha);
+}
+
 WorldTransform PackagePlayer::world(int object) const {
     WorldTransform w;
     const FengObject& o = package_->objects[object];

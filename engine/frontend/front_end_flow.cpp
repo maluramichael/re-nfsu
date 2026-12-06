@@ -9,6 +9,7 @@
 #include "core/file.h"
 #include "core/hash.h"
 #include "core/log.h"
+#include "frontend/career_map.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
@@ -112,6 +113,7 @@ void FrontEndFlow::show(Screen screen) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kUgMapBack));
         // Platzhalter "Difficulty: Extreme" gehören zur Streckenwahl.
         for (const char* n : {"Difficulty", "Level"}) hide_prefixed(*background_, n);
+        hide_track_map(*background_);
     }
     if (screen == Screen::TrackSelect) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kBrowserBack));
@@ -129,6 +131,7 @@ void FrontEndFlow::show(Screen screen) {
     else if (is_career_screen(screen)) {
         if (screen == Screen::UgShop) setup_garage_back();
         career_.setup(screen, *player_, background_.get(), language_);
+        show_map_track();
         open_dialog();
     }
     else setup_garage_back(), show_tuning();
@@ -157,6 +160,16 @@ void FrontEndFlow::open_dialog() {
     const int button = find_named(*dialog_, "button1");
     if (button >= 0) dialog_->set_label(button, string_hash("OK"));  // das Paket zeigt sonst "YES"
     dialog_->set_focus(button);
+}
+
+// Karte der Strecke des gewählten Events (erste Etappe, Event +0x78; 0x4c4c8a..0x4c4c98).
+void FrontEndFlow::show_map_track() {
+    if (screen_ != Screen::UgMap || !background_ || !career_.career()) return;
+    const CareerEvent* e = career_.career()->event(career_.map_event());
+    if (!e || e->stages.empty()) return;
+    const int id = e->stages[0].track;
+    for (const TrackInfo& t : tracks_)
+        if (t.id == id) show_track_map(*background_, id, t.allows(RaceMode::Sprint));
 }
 
 void FrontEndFlow::open_underground_menu() {
@@ -372,6 +385,7 @@ void FrontEndFlow::press(MenuKey key) {
                 else change_level(dx);
             } else if (screen_ == Screen::UgMap || screen_ == Screen::UgShop) {
                 career_.move(screen_, dx, dy, *player_, background_.get(), language_);
+                show_map_track();
             } else if (screen_ == Screen::TrackSelect) {
                 if (track_ids_.empty()) break;
                 const int step = (dx + dy) < 0 ? -1 : 1;

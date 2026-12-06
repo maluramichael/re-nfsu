@@ -27,6 +27,7 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `front_end_flow.h/.cpp` | Menüablauf ohne Grafik: Hauptmenü, Modusauswahl, Streckenwahl, `RaceRequest`; reicht die Karrierebildschirme weiter |
 | `screen.h` | Liste der Bildschirme |
 | `career_screens.h/.cpp` | Karriere: Knotenpunkt, Karte, Briefing mit Auftraggeber und Sperrmeldungen (`docs/module-race.md`, Abschnitt Karriere) |
+| `career_map.h/.cpp` | RACE MAP: Streckenkarte und Symbolreihe (Abschnitt "RACE MAP") |
 | `career_shop.h/.cpp`, `tuning_rows.h` | CUSTOMIZE der Karriere: Leistungsteile auf `MU_PerformanceStats.fng` |
 | `post_race_screens.h/.cpp` | `PostRaceResults.fng` und `PostRaceMenu.fng` aus `INGAMEB.BUN` |
 | `feng_text.h` | Helfer für Texte im Code. Wichtig: `$$` ist das Dollarzeichen, ein einzelnes `$` beendet den Text |
@@ -169,6 +170,19 @@ Nach der Streckenwahl folgen zwei eigene Bildschirme auf Originalpaketen aus Fro
   sichtbar bleibt nur das Feld `Upgrade_<Stufe>_<Zeile>` der eingebauten Stufe (0 = S, 4 = U für Junkman, nicht wählbar).
 - Das Spiel baut diese Listen im Code (GarageMainScreen 0x4af620, ChooseGaragePerfPath 0x509dd0, GaragePerfTuner 0x50a5d0,
   Caliko06 `docs/re/garage.md`); Preise, Freischaltungen, Wertebalken und Logos sind nicht nachgebaut.
+
+## RACE MAP (06.12.2026)
+
+`MU_UG_MapScreen.fng` liegt über `MU_TrackMapScroller.fng`. Beide Pakete enthalten nur Platzhalter, den Inhalt setzt der Spielcode. Ohne ihn stand ein gelber Verlauf über dem Bild (die gelb getönten Linienobjekte `TrackEffect`/`SprintEffect` ohne Textur) und oben Sternchen (`GenericPlaceholder.tga`). Gelesen an der Disassembly des eigenen Abbilds und am Dekompilat des Caliko06-Klons (Commit `78f6fc3`, `census/ghidra/decomp_0x4a6800_0x54c000.c`).
+
+- **Kartentexturen** liegen in `Global/DYNTEX.BIN`. Geladen werden nur die Namen mit `TRACK_`, `SPRINT_TRACKS_BACK` und `DRIFT_TRACKS_BACK`.
+- **Welches Bild** (0x4b92a0): Strecke unter 1100 und 1200 bis 1299 `TRACK_<id>`; Sprints 1101, 1102, 1106 bis 1109 `SPRINT_TRACKS_BACK2`, die übrigen 11xx `SPRINT_TRACKS_BACK`; Drift 1300 bis 1304 `DRIFT_TRACKS_BACK`, ab 1305 `DRIFT_TRACKS_BACK2`. Die Linie ist immer `TRACK_<id>_SPLINE` (0x4bbd3d).
+- **Welche Objekte** (0x4bb5d0, 0x4bba40, 0x4bb8f0, 0x4bb980): anfangs sind alle vier aus; Strecken mit Modusmaske Bit 2 (Sprint) zeigen `SprintImage` und `SprintEffect`, alle anderen `TrackImage` und `TrackEffect`; die Linie spielt "Pulse". Strecke ist die erste Etappe des gewählten Events (Event +0x78).
+- **Symbolreihe** (Liste 0x4c4a60, FEListBox 0x4f8370 bis 0x4f8b80): `master_thumb` und alle `thumb` sind aus, je offenem Event trägt ein `thumb` das Bild `MODE_ICON_<Art>` bzw. `..._TOURNAMENT` (0x4c4920). Das gewählte steht an der Stelle von `master_thumb`, die Nachbarn eine Breite (128) daneben. Größe 1 - |x| / 320, Unterkante fest, Alpha mal Größe hoch drei, sichtbar nur bis |x| = 200.
+- **Runden** nur bei Rundkurs, Drift und Knockout (0x4c4c60).
+- "Incoming Message" und "Accept Message" unten wechseln aus den Paketskripten, das ist so vorgesehen (Handler 0x4c4f50 startet dieselben Skripte).
+- **Noch nicht:** weiches Rollen der Reihe und das Pulsieren des gewählten Symbols (0x4f89d0), Cash und Eintrittsgeld (Objekte fehlen im PC-Paket), die Streckenwahl im Quick Race nutzt die Karte noch nicht.
+- **Tests:** `frontend_race_map`.
 
 ## Hintergrundszene (05.12.2026)
 

@@ -4,6 +4,7 @@
 #include "assets/texture_pack.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "frontend/career_map.h"
 #include "platform/window.h"
 
 namespace nfsu::frontend {
@@ -22,6 +23,14 @@ TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir
         cache.add_all(images);
         log_line("Frontend: %u Texturen aus %s", unsigned(images.size()), rel);
     }
+    // Streckenkarten der RACE MAP; der Rest von DYNTEX (Ladetipps, Drehzahlmesser) gehört nicht ins Menü.
+    unsigned maps = 0;
+    for (const TextureImage& image : load_texture_packs(ChunkFile::load(path_join(data_dir, "Global\\DYNTEX.BIN")))) {
+        if (!is_track_map_texture(image.name)) continue;
+        cache.add(image);
+        ++maps;
+    }
+    log_line("Frontend: %u Streckenkarten aus Global\\DYNTEX.BIN", maps);
     return cache;
 }
 
