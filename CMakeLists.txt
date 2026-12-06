@@ -3,7 +3,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(nfsu LANGUAGES CXX)
 
-if(NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+# Die Prüf-Builds von tools/check.ps1 (RE_CHECK, v143 mit Ninja) sind die einzige Ausnahme.
+if(NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))
   message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.ps1)")
 endif()
 
@@ -19,6 +20,7 @@ add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=
 set(NFSU_VERSION "0.0.0" CACHE STRING "Versionsnummer von re-nfsu")
 add_compile_definitions(NFSU_VERSION="${NFSU_VERSION}")
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
+include(cmake/ReCheck.cmake)
 
 add_subdirectory(engine)
 add_subdirectory(winui)

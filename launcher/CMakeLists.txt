@@ -8,6 +8,8 @@ target_link_libraries(nfsu_launcher_logic PUBLIC nfsu_engine)
 
 add_executable(re_nfsu_launcher WIN32 main.cpp controls.cpp controls.h resource.h launcher.rc
                ${CMAKE_SOURCE_DIR}/winui/dialog.manifest)
+# Das Manifest steckt schon in der .rc; Ninja (tools/check.ps1) bettete es sonst doppelt ein (CVT1100).
+set_source_files_properties(${CMAKE_SOURCE_DIR}/winui/dialog.manifest PROPERTIES HEADER_FILE_ONLY ON)
 set_target_properties(re_nfsu_launcher PROPERTIES OUTPUT_NAME re-nfsu-launcher
                       LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO")
 # uxtheme: Hintergrund der Reiterseiten (ab XP).

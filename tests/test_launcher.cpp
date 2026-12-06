@@ -28,8 +28,8 @@ nfsu::app::Options parse_command_line(const std::string& arguments) {
     wchar_t** argv = CommandLineToArgvW(wide.c_str(), &argc);
     std::vector<std::string> parts;
     for (int i = 0; i < argc; ++i) {
-        const std::wstring w = argv[i];
-        parts.emplace_back(w.begin(), w.end());
+        std::string& part = parts.emplace_back();
+        for (const wchar_t* c = argv[i]; *c; ++c) part += static_cast<char>(*c);  // ASCII, v143 warnt sonst (C4244)
     }
     LocalFree(argv);
     std::vector<char*> pointers;
