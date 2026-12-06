@@ -64,8 +64,12 @@ void Career::refresh_open_events() {
     // OpenAvailableEvents 0x5a1100: faul, erst jedes "offen" zurück auf 0, dann neu öffnen.
     for (uint8_t& s : status_)
         if (s == uint8_t(EventStatus::Open)) s = uint8_t(EventStatus::Locked);
-    for (const CareerEvent& e : events_)
-        if (e.id < 256 && prerequisites_done(e)) status_[e.id] = uint8_t(EventStatus::Open);
+    // Aufsteigend nach id und mit sofort geschriebenem Status wie 0x5a12b7..0x5a1332: ein verlorenes
+    // Junkman-Event ist schon wieder "offen", wenn sein Nachfolger geprüft wird.
+    for (uint32_t id = 0; id < 256; ++id) {
+        const CareerEvent* e = event(id);
+        if (e && prerequisites_done(*e)) status_[id] = uint8_t(EventStatus::Open);
+    }
     if (stuck()) open_cash_event();
     open_.clear();
     for (uint32_t id = 1; id < 256 && open_.size() < kMaxOpen; ++id)
