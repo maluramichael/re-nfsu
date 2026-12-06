@@ -43,7 +43,7 @@ private:
 // Rennen der laufenden Etappe des Karriere-Events als Moduswunsch (ctx.career->run muss gesetzt sein).
 ModeRequest career_race_request(const CareerStore& store);
 // Karriere-Event verlassen (auch mitten drin: Niederlage, 0x4abb50), speichern wie der Autosave 0x4c96f0 und zurück
-// in den Knotenpunkt.
+// in den Knotenpunkt, davor der Story-Film des Events für Sieg oder Niederlage.
 ModeRequest leave_career_race(Context& ctx);
 
 }  // namespace nfsu::app

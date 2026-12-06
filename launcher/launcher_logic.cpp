@@ -116,6 +116,8 @@ const std::vector<SwitchInfo>& engine_switches() {
         {"shot-at", SwitchKind::Number, "", 0, 86400},
         {"quit", SwitchKind::Number, "", 0.1, 86400},
         {"fixed-dt", SwitchKind::Number, "", 0.001, 0.1},
+        {"turbo", SwitchKind::Flag, "", 0, 0},
+        {"movie", SwitchKind::Text, "", 0, 0},
     };
     return switches;
 }

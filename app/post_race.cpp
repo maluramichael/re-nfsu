@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "frontend/post_race_screens.h"
 #include "game/career_race.h"
+#include "movie_mode.h"
 #include "options.h"
 
 namespace nfsu::app {
@@ -97,13 +98,15 @@ ModeRequest leave_career_race(Context& ctx) {
     ModeRequest back{"menu", "", false, false};
     if (!ctx.career || !ctx.career->career || !ctx.career->run) return back;
     Career& career = *ctx.career->career;
-    const uint32_t id = ctx.career->run->event().id;
+    const CareerEvent event = ctx.career->run->event();
+    const uint32_t id = event.id;
     const bool won = finish_career_run(career, *ctx.career->run);
     ctx.career->run.reset();
     log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", career.cash());
     ctx.career->save();
     back.career_return = true;
-    return back;
+    // Zurück in den Knotenpunkt über den Sieg- oder Niederlagenfilm (MU_UG_NewCareerExtroFMV).
+    return with_movies(ctx.options.data_dir, {won ? event.movie_won : event.movie_lost}, back);
 }
 
 PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request)

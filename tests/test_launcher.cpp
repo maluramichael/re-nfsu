@@ -106,6 +106,8 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     v["shot-at"] = "7";
     v["quit"] = "12.5";
     v["fixed-dt"] = "0.02";
+    v["turbo"] = "1";
+    v["movie"] = "THX_logo";
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
     check(v.size() == engine_switches().size(), "der Test setzt jeden Schalter");
 
@@ -117,6 +119,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(o.laps == 4 && o.opponents == 1 && o.difficulty == 2 && o.tune == 3, "Runden, Gegner, Stufe, Tuning");
     check(o.reverse && o.autodrive && o.test_pilot && o.mute && o.debug && o.walls && o.background, "alle Haken");
     check(o.time_scale == 2.5f, "-speed 2,5 kommt als 2.5 an");
+    check(o.turbo && o.movie == "THX_logo", "-turbo und -movie");
     check(o.cam.size() == 5 && o.cam[2] == 3.5f && o.cam[4] == -10.0f, "-cam");
     check(o.keys.size() == 3 && o.keys[1] == "accept", "-keys");
     check(o.career_file == v["career"] && o.shot_path == v["shot"], "Pfade mit Leerzeichen und Anführungszeichen");

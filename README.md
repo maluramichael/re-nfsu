@@ -81,7 +81,7 @@ Both are built by `tools/build.ps1`; there is no published release yet.
 
 ## Layout
 
-`engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `engine/media` (movie demuxer and decoder), `shaders/`, `app/` (the executable), `tests/`, `validate/` (data validation tool).
+`engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `engine/config` (settings file, game folder), `engine/media` (movie demuxer and decoder), `shaders/`, `app/` (the executable), `launcher/`, `setup/`, `winui/` (window code shared by those two), `tests/`, `validate/` (data validation tool).
 
 ## Credits
 
