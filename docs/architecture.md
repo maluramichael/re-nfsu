@@ -7,7 +7,7 @@ re-nfsu is a static engine library (`engine/`) with a few small programs on top 
 | Target | Folder | Purpose |
 |---|---|---|
 | `nfsu.exe` | `app/` | The game: main loop, one class per mode |
-| `nfsu_test.exe` | `tests/` | All tests; cases that need game data are marked and skipped without it |
+| `nfsu_test.exe` | `tests/` | All tests (`NFSU_TEST`, `NFSU_TEST_DATA`; runner from `common/`); cases that need game data are marked and skipped without it |
 | `nfsu_validate.exe` | `validate/` | Loads every data file and renders every car and track offscreen |
 
 ## Layers
@@ -16,14 +16,15 @@ A module only includes modules from the layers below it, or the ones named in it
 
 | Layer | Module | Content | Includes |
 |---|---|---|---|
-| Base | `engine/core` | Byte readers, files, maths, log, background mode | nothing |
+| Shared | `common/` | Code shared with the sister projects, namespace `re`: log, background mode, scaling, memory limit, leak check, test runner | nothing |
+| Base | `engine/core` | Byte readers, files, maths; log and background mode forward to `common/` | common |
 | Base | `engine/platform` | Window, keyboard, joystick (DirectInput 8) | core |
 | Data | `engine/assets` | Chunk files, JDLZ, textures, solids, scenery, track data, collision data | core |
 | Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
 | Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, core |
-| Drawing | `engine/gfx` | Direct3D 9 device, shaders, textures, car materials, UI rectangle | assets, core |
+| Drawing | `engine/gfx` | Direct3D 9 device, shaders, textures, car materials, UI rectangle | assets, core, common (scaling) |
 | Drawing | `engine/fx` | Particles, flares, speed blur | gfx, physics, assets, core |
 | Drawing | `engine/scene` | City streaming, car models, cameras | gfx, fx, physics, platform, assets, core |
 | Interface | `engine/frontend` | The original menu packages (FEng), fonts, language, menu flow | gfx, game, platform, assets, core |
@@ -35,6 +36,8 @@ Two rules follow from the table:
 
 - `engine/game` and `engine/physics` never include drawing code. A whole race runs headless in the tests (`game/race_simulation.h`), and the career can be played through without a window.
 - Programs hold only glue: reading options, creating the window and device, wiring input to the simulation and the simulation to the renderers. Logic that two programs need lives in `engine/`.
+
+`common/` is an embedded copy, fetched with `tools/sync-common.ps1` (`common/VERSION` names the source commit, `common/MANIFEST` holds the checksums). Never edit it here; the format step of `tools/check.ps1` fails if it differs from the manifest.
 
 ## Data flow
 
@@ -71,6 +74,21 @@ There is one time source, `core/frame_clock.h`, fed by the main loop with the wa
 `-event-id <n>` starts career event n without the menu, applies and saves the result and exits; `-autocareer <count>` drives the next open events one after another (with `-testpilot -turbo` in seconds per event) and logs a summary (`app/career_direct.h`).
 
 Unattended runs never take focus, never go fullscreen and make no sound (`core/background.h`, `NFSU_BACKGROUND`). `-shot` saves the back buffer, `-keys` feeds the menu, `-autodrive` and `-testpilot` drive the player car, `-fixed-dt` makes runs repeatable. `-turbo` runs the fixed step as fast as the CPU allows and draws only the frames needed for `-shot` (a 100 second race takes about 14 s, about 4 s with `-speed 4`).
+
+## Checks
+
+`pwsh -File tools/build.ps1` is the shipping build (`v141_xp`). `pwsh -File tools/check.ps1` checks the own code with the tools of Visual Studio 2022, in separate Ninja and v143 builds under `.local/build-check` (CMake variable `RE_CHECK`, binaries in `.local/bin-asan` and `.local/bin-leak`):
+
+| Step | What it does |
+|---|---|
+| `format` | clang-format over all own code without changing it (`.clang-format`), and the `common/` manifest |
+| `tidy` | clang-tidy (`.clang-tidy`: bugs and performance, no style) over the changed `.cpp` files, `-All` for every file |
+| `asan` | the tests under AddressSanitizer |
+| `leak` | a debug build where every test case runs twice; memory left over by the second run is a failure. Test cases must be repeatable |
+
+Without arguments it runs `format`, `tidy` and `asan`; `-Only <steps>` picks steps. The tests run without game data unless `-Full` is given, which also adds `leak`. Each test process is limited to 3 GB (`NFSU_TEST_MEM_MB`). A false positive of the linter gets a `NOLINTNEXTLINE(check): reason` at the place.
+
+The code has not been reformatted in one go yet, so the `format` step still fails on most files. Until that commit exists and is listed in `.git-blame-ignore-revs`, the pre-push hook does not call `check.ps1`. CI does not run the checks.
 
 ## Where to read more
 
