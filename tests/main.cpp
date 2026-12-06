@@ -4,6 +4,7 @@
 #include <string>
 
 #include "check.h"
+#include "mem_limit.h"
 
 namespace nfsu::test {
 namespace {
@@ -18,6 +19,7 @@ void check(bool ok, const std::string& what) {
 }  // namespace nfsu::test
 
 int main(int argc, char** argv) {
+    limit_test_memory();  // harte Speichergrenze, gilt auch für Kindprozesse (Handbuch 18)
     using namespace nfsu::test;
     const std::string game = argc > 1 ? argv[1] : ".local/game";
     const std::string filter = argc > 2 ? argv[2] : "";

@@ -16,7 +16,7 @@ Eigene Engine für Need for Speed Underground (PC, 2003) in C++, nur für Window
 | | |
 |---|---|
 | Engine | `engine/` (Bibliothek: `core`, `assets`, `platform`, `gfx`), `app/` (nfsu.exe), `tests/` |
-| Bauen | `pwsh -File tools/build.ps1` (CMake, VS 2022, `-A Win32 -T v141_xp`) → `.local/bin/nfsu.exe` und `.local/bin/nfsu_test.exe`, danach läuft der Test |
+| Bauen | `pwsh -File tools/build.ps1` (CMake, VS 2022, `-A Win32 -T v141_xp`) → `.local/bin/nfsu.exe` und `.local/bin/nfsu_test.exe`, danach läuft der Test. Vorher prüft `tools/check-names.ps1` doppelte Typnamen in `engine/`; der Test steckt sich in ein Job Object mit 4 GB je Prozess (`NFSU_TEST_MEM_MB`, 0 schaltet ab), Agent-Läufe höchstens 1 GB (`NFSU_TEST_MEM_MB=1024`, der Test kommt damit aus, Handbuch 18) |
 | Test | `.local/bin/nfsu_test.exe .local/game` (Chunks, JDLZ, Texturen, Solids auf echten Dateien) |
 | Auf XP-Testrechner starten | `pwsh -File tools/run-xp.ps1` (holt das xpctl-Lock, legt die Exe ins Spielverzeichnis, Screenshot, räumt ab; Angaben aus `.local/machine.json`) |
 | Rechnerangaben | `.local/machine.json` (gitignored, Vorlage `tools/machine.example.json`): xpctl-Pfad `xpctl.py`, XP-Testrechner `192.0.2.1`, Lock `lokal`, Spielverzeichnis `C:/Games/NFS Underground`, Bilderordner. Gelesen über `tools/machine.ps1` |

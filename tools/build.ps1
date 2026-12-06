@@ -4,6 +4,8 @@
 param([switch]$NoTest, [string]$Game = "")
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
+# Erst die Namensprüfung: gleiche Typnamen in zwei Headern sind eine ODR-Verletzung, die der Linker nicht meldet (Handbuch 17).
+& (Join-Path $PSScriptRoot "check-names.ps1")
 # Spieldaten: eigene .local/game, sonst die des Hauptarbeitsbaums (Worktrees haben keine Kopie).
 if (-not $Game) {
 	$Game = Join-Path $repo ".local/game"
