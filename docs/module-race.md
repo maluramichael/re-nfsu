@@ -151,7 +151,7 @@ Feldtabelle aus Caliko06 `tools/re/events.py` und race_setup.md (V 0x5a2350, 0x4
 - `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
 - KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
-- Drag, Drift, Knockout, Zeitrennen und Aufholhilfe sind nicht nachgebaut.
+- Lap Knock Out (Ausscheiden je Runde) und Zeitrennen als eigene Rennart sind nicht nachgebaut. Drift, Drag und Aufholhilfe: `module-drift.md`, `module-dynamics.md`, `rubber_band.h`.
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 
@@ -247,7 +247,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 ### Daten und Regeln
 
 - **Events:** 116 Sätze zu 0x14c Byte (Caliko06 `race_setup.md`, `rivals.md` 1.1). Die ids sind nicht lückenlos (0..113 ohne 85, dazu 120..122); alles läuft über die id.
-- **Öffnen** (ArePrerequisitesDone 0x5a0fc0, OpenAvailableEvents 0x5a1100, RefreshOpenEvents 0x5a2270): beim Aufbau der Karte, aufsteigend nach id mit sofort geschriebenem Status, höchstens 12 Events. Junkman- und Samantha-Events zählen auch verloren als erledigt, werden aber im selben Durchgang zuerst wieder geöffnet (0x5a12b7..0x5a1332); der Nachfolger wartet dann wie vorher.
+- **Öffnen** (ArePrerequisitesDone 0x5a0fc0, OpenAvailableEvents 0x5a1100, RefreshOpenEvents 0x5a2270): beim Aufbau der Karte, aufsteigend nach id mit sofort geschriebenem Status, höchstens 12 Events. Junkman- und Samantha-Events zählen laut Prüfung auch verloren (Status 4 oder 5) als erledigt. Der Durchgang öffnet ein verlorenes Event aber zuerst wieder (0x5a12b7..0x5a1332), und die Prüfung liest dieses Statusbyte direkt (0x5a17d0). Für einen Nachfolger mit höherer id greift die Regel deshalb nie, solange niemand Status 4 schreibt (kein Schreiber gefunden): auch die sieben Zeitfahrten (7, 15, 26, 47, 68, 77, 97) muss man gewinnen.
 - **Turniere** (kind 1): alle Etappen mit denselben Gegnern. Punkte je Platz 8, 6, 4, 2 (0x6ee3c4, Leser 0x5a29c0). Gesamtwertung stabil sortiert (0x5a2ab0), bei Gleichstand steht der Spieler vorn, weil er zuerst angemeldet ist. Sieg (DidPlayerWin 0x5a2f10): jede Etappe beendet und vorn in den Punkten. Gespeichert und verbucht wird erst beim Verlassen; mitten im Turnier aufzugeben verliert das Event.
 - **Andere Events:** in jeder Etappe Erster. Time-Trial: Zeit echt kleiner als `+0x1c[Schwierigkeit]`; die Einheit ist Sekunden (0x4b5fe9 rechnet mit 4000 Ticks je Sekunde um).
 - **Gegner:** der Preset-Hash der Gegnerzeile wählt eine Zeile aus 0x30220 (alle 313 Zeilen treffen, 20 Automodelle). Das Auto trägt Lack und Anbauteile des Presets, bekommt das Können `skill[Schwierigkeit]`, Gummiband S (`+0x12c`) und beim Driften den Punktefaktor `+0x13c`. Die Leistungsstufen übernimmt es vom Spieler.
@@ -270,16 +270,17 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 
 ### Prüfen
 
-- Tests: `career_oracle_run`, `career_playthrough` (neue Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen), `career_playthrough_with_losses`, `career_all_stages_drive` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
+- Tests: `career_oracle_run`, `career_playthrough` (Karrierelogik von einer neuen Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen; die Rennergebnisse sind vorgegeben), `career_playthrough_with_losses`, `career_all_stages_drive` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
 - Im Programm: `-testpilot -speed 8 -keys ...`. Der Prüfpilot fährt das Rennen, die Seiten nach dem Rennen laufen nach 2 s Spielzeit allein weiter, die Tastenfolge läuft im nächsten Menü weiter. Beim Driften verliert der Prüfpilot (er sammelt keine Punkte).
 
 ### Bewusste Abweichungen und offen
 
 - Kein Prolog und keine Filme; neue Karriere über den Überspring-Pfad des Originals.
 - Time-Trial fährt als Sprint allein. Lap Knock Out scheidet niemanden aus, gewonnen ist, wer als Erster ankommt.
-- Rufsterne der Turniere (`+0x18`) werden nicht geprüft: Ruf entsteht nur aus Optikteilen (0x5a05b0), die man noch nicht kaufen kann.
+- Rufsterne der Turniere (`+0x18`) werden nicht geprüft: Ruf entsteht nur aus Optikteilen (0x5a05b0), die man noch nicht kaufen kann, und die Rechnung braucht die Exe-Tabelle 0x6ee3d8 (16 Zeilen zu 3 Werten, über der Tabellenregel, nur mit Freigabe).
 - Keine Optikteile, keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha-, Magazin- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
 - Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.
 - Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
 - Kein Autotausch, nur ein Karriereauto. Rankings, Magazine, Statistik und Profilwahl fehlen.
-- Die KI ist auf mehreren Sprintstrecken langsam oder bleibt hängen (Messung mit `-autodrive`: 1104, 1106, 1107, 1109 nicht im Ziel). Das macht diese Rennen leichter, blockiert aber nichts.
+- **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft, ist nicht geprüft. Nötiger Schnitt laut Streckenlänge und Limit: von rund 124 km/h (Event 7, leicht) bis 205 km/h (Event 77, schwer). Probe mit der KI am Steuer (`-autodrive`, mittel, alle freien Teile): Event 7 in 149 s bei 105 s Limit, 26 und 47 deutlich über dem Limit, 15, 68, 77 und 97 nicht im Ziel. Auch der Prüfpilot (198 km/h) schafft Event 77 auf schwer nicht. Die Junkman-Teile (Stufe 4) fehlen, was die späten Zeitfahrten schwerer macht als im Original.
+- Die KI ist auf diesen Sprintstrecken langsam oder bleibt hängen; das betrifft auch Gegner in den Sprint-Events dort (nicht einzeln gemessen).
