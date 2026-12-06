@@ -24,6 +24,7 @@ struct Options {
     bool mute = false;
     bool test_pilot = false;      // -testpilot: Spielerauto gleitet auf der KI-Linie (Prüfhilfe, game/race_simulation.h)
     float time_scale = 1;         // -speed <faktor>: Zeitraffer für Prüfläufe
+    bool turbo = false;           // -turbo: so schnell wie die CPU kann, gezeichnet wird nur für -shot (immer Hintergrund)
     bool debug = false;           // -debug: Prüfhilfen (Rückfall aufs Rennen, wenn das Menü nicht lädt)
     bool background = false;      // -background (oder -shot/-quit): Hintergrundmodus, core/background.h
     bool walls = false;           // Kollisionswände als Linien zeichnen (track, race)

@@ -144,6 +144,10 @@ int run() {
             continue;
         }
 
+        // -turbo: nicht zeichnen (kein Present, kein Warten auf VSync); nur die letzten Bilder vor -shot, damit
+        // Zustände, die erst beim Zeichnen entstehen (Unschärfe, Spiegelung), gefüllt sind.
+        if (opt.turbo && (opt.shot_path.empty() || now < opt.shot_at - 4 * opt.fixed_dt)) continue;
+
         // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame setzt es zurück, vorher müssen die Ziele weg.
         if (device.get()->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) mode->release_device_resources();
         if (!device.begin_frame(mode->clear_color())) {
@@ -160,6 +164,7 @@ int run() {
             break;
         }
     }
+    if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());
     display.save(window);
     log_line("nfsu: beendet");
     return 0;

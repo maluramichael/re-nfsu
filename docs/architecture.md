@@ -63,7 +63,7 @@ Shared services (window, device, audio, display, career) are passed in a `Contex
 
 ## Test and capture switches
 
-Unattended runs never take focus, never go fullscreen and make no sound (`core/background.h`, `NFSU_BACKGROUND`). `-shot` saves the back buffer, `-keys` feeds the menu, `-autodrive` and `-testpilot` drive the player car, `-fixed-dt` makes runs repeatable.
+Unattended runs never take focus, never go fullscreen and make no sound (`core/background.h`, `NFSU_BACKGROUND`). `-shot` saves the back buffer, `-keys` feeds the menu, `-autodrive` and `-testpilot` drive the player car, `-fixed-dt` makes runs repeatable. `-turbo` runs the fixed step as fast as the CPU allows and draws only the frames needed for `-shot` (a 100 second race takes about 14 s, about 4 s with `-speed 4`).
 
 ## Where to read more
 
