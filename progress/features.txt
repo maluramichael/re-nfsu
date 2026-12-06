@@ -7,7 +7,7 @@
 Data | Read chunk files and JDLZ archives | hash_string,jdlz_stream,chunks_tile_exactly
 Data | Decode textures and models | texture_pack_rx7,solids_rx7,frontend_textures
 Data | Load all tracks and their data | race_track_infos,race_all_tracks_load,world_track_infos
-Data | Validate every data file | validation_inventory,validation_file_check
+Data | Validate every data file | validation_inventory,validation_file_check,validate_scenario_race_start_1001,validate_scenario_sprint_1102,validate_scenario_drag_1301
 Graphics | Direct3D 9 renderer, device reset keeps textures | display_device_reset,shader_bytecode_flat
 Graphics | City streaming, sections and scenery | world_track_stream_1001,world_stream_blocks_1001,world_section_selection_1001,world_scenery_lods
 Graphics | Road reflection, headlights, lamp flares | world_reflection_view_rules,world_headlight_projector,world_lamp_flares_1001
