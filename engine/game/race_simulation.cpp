@@ -66,7 +66,16 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->reset(grid[k].position, grid[k].heading);
-        if (!human || (setup.autodrive && !setup.test_pilot)) {
+        const bool line_pilot = human && setup.autodrive && !setup.test_pilot && setup.time_trial && info_.open;
+        if (line_pilot) {
+            const Route& route = race_->route();
+            const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
+            r.pilot = std::make_unique<LineDriver>(
+                build_racing_line(route, *collision_, track_.zones, grid[k].position,
+                                  route.project(grid[k].position).distance, to + 100.0f,
+                                  measure_line_settings(r.vehicle->info())),
+                *collision_, track_.zones, setup.reverse, to);
+        } else if (!human || (setup.autodrive && !setup.test_pilot)) {
             AiSettings s;
             s.lane_offset = human ? 0.0f : (k % 2 ? 1.5f : -1.5f);
             // Eigene Werte für das Physikauto: Der Wechsel in den Rückwärtsgang dauert (Kupplung, Automatik),
@@ -139,23 +148,7 @@ bool RaceSimulation::car_visible(size_t i) const {
     return t < kKnockoutFade && (int(t * 60.0f) & 1) == 0;  // 0x570b90: je Bild im Wechsel
 }
 
-float RaceSimulation::resolve_walls(Vehicle& v) {
-    float impact = 0;
-    // Eigene Regel: zwei Kugeln (vorn, hinten), ein Auto ist rund 4,4 m lang. Nur Flag-2-Wände; Flag-8-Flächen
-    // zeigen meist nach unten (Unterseiten, module-collision.md) und würden das Auto in den Boden drücken.
-    const Vec3 up = v.up() * 0.6f;
-    for (const float along : {1.3f, -1.3f}) {
-        const Vec3 center = v.position() + v.forward() * along + up;
-        if (collision_->sphere_contacts(center, 1.0f, polygon_kind::Wall, contacts_) == 0) continue;
-        // Nur den tiefsten Kontakt auflösen: an jeder Naht melden zwei Nachbarvierecke (module-collision.md).
-        const SphereContact* deepest = &contacts_[0];
-        for (const SphereContact& c : contacts_)
-            if (c.depth > deepest->depth) deepest = &c;
-        impact = (std::max)(impact, v.resolve_contact(deepest->normal, deepest->depth));
-        ++wall_contacts_;
-    }
-    return impact;
-}
+float RaceSimulation::resolve_walls(Vehicle& v) { return resolve_wall_contacts(*collision_, v, contacts_, wall_contacts_); }
 
 // RacerAI::UpdateRubberBand 0x44bd10 je KI-Auto alle 0.3 s (Tabelle [521]), Ziel ist der Spieler (Teilnehmer 0).
 // car+0x404 = max(Skala, 1) (0x44bff5); der Rohwert (ctx+0x4b8, Wunschtempo der Original-KI) hat bei der eigenen
@@ -209,6 +202,8 @@ void RaceSimulation::physics_step(bool running) {
         VehicleControls c;
         if (r.ai) {
             c = to_vehicle(r.ai->update(state_of(i), kStep, running));
+        } else if (r.pilot) {
+            if (running) c = r.pilot->drive(*r.vehicle);
         } else {
             c = player_controls_;
             player_controls_.shift = 0;

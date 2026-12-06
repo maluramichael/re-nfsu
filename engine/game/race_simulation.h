@@ -18,6 +18,7 @@
 #include "game/ai_driver.h"
 #include "game/drift_scoring.h"
 #include "game/race.h"
+#include "game/racing_line.h"
 #include "game/rubber_band.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
@@ -51,6 +52,8 @@ struct RaceSetup {
     std::optional<UpgradeSpec> upgrades;
     bool catch_up = true;
     bool knockout = false;               // Lap Knock Out (RaceConfig::knockout)
+    // Zeitfahrt: Mit autodrive fährt der Prüffahrer (game/racing_line.h) statt der Routen-KI.
+    bool time_trial = false;
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
     int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14
 };
@@ -59,6 +62,7 @@ struct SimRacer {
     std::string car;
     std::unique_ptr<Vehicle> vehicle;
     std::unique_ptr<AiDriver> ai;  // Gegner; beim Spieler nur mit autodrive
+    std::unique_ptr<LineDriver> pilot;  // statt ai: Prüffahrer in Zeitfahrten mit autodrive
     float stuck_for = 0;           // Sekunden ohne kStuckDistance Fortschritt (nur KI)
     int skill = 4;                 // 0..9 (KI-Fahrer vtable+0x58)
     Vec3 anchor;                   // Ort, an dem diese Zeit begann

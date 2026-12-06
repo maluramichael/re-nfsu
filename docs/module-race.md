@@ -158,6 +158,57 @@ Eigene Annahmen: Ausgeschiedene Gegner stoßen sofort nicht mehr an, nach den 2 
 
 Tests: `race_lap_knockout` (Reihenfolge, Plätze, eingefrorene Runden, Karrierewertung), `race_lap_knockout_sim` (Event 103 mit Fahrphysik: drei scheiden aus, einer gewinnt).
 
+## Zeitfahrten
+
+Rennbedingung 2, Karriere-Rennart 4 (Events 7, 15, 26, 47, 68, 77, 97). Stand 07.12.2026: **Keines der Limits ist durch einen Lauf belegt.** Die Regeln sind richtig gelesen, ob die Limits mit unserer Fahrphysik zu schaffen sind, ist offen.
+
+### Regeln des Originals
+
+| Punkt | Verhalten | Beleg |
+|---|---|---|
+| Limit | `+0x1c[Schwierigkeit]` in Sekunden, gelesen mit der globalen Schwierigkeit | V 0x4b5f59, 0x4b5fe9, 0x6cc9fc = 4000 |
+| Zeit | Gesamtzeit ab GO. Sprintstrecken haben eine Runde, die Startlinie setzt die Uhr nicht zurück | V 0x434270, 0x4338c0 |
+| Sieg | Zeit echt kleiner als das Limit | V 0x5a2f10 |
+| Anzeige | Das HUD zählt die Restzeit herunter (bei uns nicht nachgebaut) | V 0x4a1820 |
+| Verkehr | `+0x134` der Eventzeile wählt die Verkehrsstufe; über 0 setzt 0x4b3ac0 auf Sprintstrecken 12 Autos. Events 15, 26, 47 und 97 haben Verkehr, 7, 68 und 77 nicht | V 0x4b5df0, 0x4b3ac0 |
+
+Verkehr fehlt bei uns. Er macht das Original schwerer, erklärt also nicht, warum unsere Zeiten zu lang sind.
+
+### Was vorher kaputt war
+
+- Startmarker von 1102 rückwärts (Event 7) liegt 5,7 m unter der Straße. Das Auto fiel bei GO und wurde zurückgesetzt. `Race::ground_z` sucht jetzt wie 0x440a40 ein zweites Mal von ganz oben, wenn unter dem Punkt nichts liegt.
+- Die Route läuft auf 1102, 1104, 1106, 1107 und 1109 bis rund 50 m neben der Straße und durch Wände. Die KI (`AiDriver`) blieb dort hängen: 15, 68, 77 und 97 kamen nicht ins Ziel, 7 brauchte 149 s.
+
+### Prüffahrer (`game/racing_line`, eigene Regel)
+
+`-autodrive` fährt in Zeitfahrten nicht mehr die KI: Eine Fahrlinie aus den Kollisionsdaten und eine Strahlsuche mit der echten Fahrphysik. Die Planung dauert rund 35 s und hält das erste Rennbild so lange auf. Er kommt auf allen sieben Strecken ohne Zurücksetzen an, fährt aber schlecht (viele Wandkontakte). Seine Zeit ist eine obere Schranke, kein Maß für einen Menschen. Die Suche reagiert auf kleinste Rechenunterschiede: Mit der FPU auf 24 Bit (so stellt Direct3D sie im Spiel ein) braucht Event 7 127,5 s, ohne 136,8 s. Im Spiel mit frischem Spielstand, also ohne Teile, sind es 138,5 s.
+
+### Zeiten und Rechnung
+
+Auto und Teile wie in der Karriere zum jeweiligen Zeitpunkt (MIATA, alle freien und bezahlbaren Stufen). Die Rechnung ist eine perfekte Fahrt auf derselben Linie: volle gemessene Quer- und Bremsbeschleunigung, Gas wie auf ebener Fläche, ohne Wände, Steigungen und Sprünge. Sie ist eine Schätzung auf wenige Prozent, keine untere Schranke.
+
+| Event | Strecke | Limit leicht / mittel / schwer | Prüffahrer | Rechnung | Rechnung mit Junkman |
+|---|---|---|---|---|---|
+| 7 | 1102 r | 115 / 105 / 95 | 127,5 | 110,5 | 110,5 |
+| 15 | 1104 | 172 / 162 / 152 | 202,2 | 166,7 | 162,7 |
+| 26 | 1105 | 170 / 156 / 144 | 184,2 | 155,5 | 151,1 |
+| 47 | 1103 r | 138 / 128 / 120 | 179,8 | 136,6 | 132,9 (RSX) |
+| 68 | 1106 | 147 / 137 / 127 | 182,5 | 140,6 | 136,2 |
+| 77 | 1107 r | 159 / 147 / 136 | 217,7 | 161,4 | 156,1 |
+| 97 | 1109 | 137 / 126 / 117 | 167,2 | 126,1 | 120,5 |
+
+- **Leicht:** rechnerisch in sechs Events möglich (bei 47 nur um 1 %), bei 77 knapp darüber. Ohne Fahrfehler bleiben dort 1 bis 9 % Luft.
+- **Mittel:** nur 26 und 97 liegen auf dem Limit, der Rest 3 bis 10 % darüber.
+- **Schwer:** nirgends, 8 bis 19 % darüber, mit Junkman noch 3 bis 16 %.
+- Ein anderes freigeschaltetes Auto hilft nicht (nur 77: RX7 160,8 s statt 161,4 s). Der MIATA hat bei uns die höchste Querbeschleunigung.
+- Junkman-Teile (Stufe 4) vergibt unser Spiel nicht. Gerechnet sind alle Belohnungen der vorher gewonnenen Events; ob man im Original je Event nur eines wählt (`MU_UG_JunkmanGiveth.fng`), ist ungeprüft.
+
+### Wo die Physik zu langsam sein kann
+
+Da ein Mensch im Original die schweren Limits trotz Verkehr schaffen soll (Annahme), fehlt uns vermutlich Tempo. Belegt ist bisher nur der Antritt: SKYLINE mit dem Teilestand aus Caliko06 `docs/re/accel.md` braucht bei uns 3,57 s auf 60 mph, der dort geloggte Lauf des Originals rund 3,1 bis 3,3 s (nach 1 s 7,9 gegen 9,9 m/s). Das ist ein Teil der Lücke, nicht die ganze. Für Kurvengriff und Bremsen, die in der Rechnung am meisten zählen, gibt es keine Messung des Originals. Auf 1109 (rund 2200 m) wirft die Landung auf einer Rampe das Auto außerdem mit bis zu 17,6 m/s nach oben (ungeprüft, ob das Original das auch tut).
+
+Test: `race_time_trials` (Standard Event 7; `NFSU_TEST_TIME_TRIALS=all` fährt alle sieben und gibt die Tabelle aus, rund 6 Minuten).
+
 ## Abweichungen vom Original
 
 - Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom, I).
@@ -167,7 +218,7 @@ Tests: `race_lap_knockout` (Reihenfolge, Plätze, eingefrorene Runden, Karrierew
 - `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
 - KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
-- Zeitrennen als eigene Rennart ist nicht nachgebaut (Lap Knock Out: siehe oben). Drift, Drag und Aufholhilfe: `module-drift.md`, `module-dynamics.md`, `rubber_band.h`.
+- Zeitfahrten fahren als Sprint allein, ohne Verkehr und ohne Restzeitanzeige (siehe oben, ebenso Lap Knock Out). Drift, Drag und Aufholhilfe: `module-drift.md`, `module-dynamics.md`, `rubber_band.h`.
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 
@@ -309,5 +360,5 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 - Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.
 - Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
 - Kein Autotausch, nur ein Karriereauto. Rankings, Magazine, Statistik und Profilwahl fehlen.
-- **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft, ist nicht geprüft. Nötiger Schnitt laut Streckenlänge und Limit: von rund 124 km/h (Event 7, leicht) bis 205 km/h (Event 77, schwer). Probe mit der KI am Steuer (`-autodrive`, mittel, alle freien Teile): Event 7 in 149 s bei 105 s Limit, 26 und 47 deutlich über dem Limit, 15, 68, 77 und 97 nicht im Ziel. Auch der Prüfpilot (198 km/h) schafft Event 77 auf schwer nicht. Die Junkman-Teile (Stufe 4) fehlen, was die späten Zeitfahrten schwerer macht als im Original.
-- Die KI ist auf diesen Sprintstrecken langsam oder bleibt hängen; das betrifft auch Gegner in den Sprint-Events dort (nicht einzeln gemessen).
+- **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft. Zahlen und Stand im Abschnitt "Zeitfahrten".
+- Die KI ist auf den Sprintstrecken 1102, 1104, 1106, 1107 und 1109 langsam oder bleibt hängen (Route neben der Straße); das betrifft auch Gegner in den Sprint-Events dort (nicht einzeln gemessen).

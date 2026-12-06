@@ -100,7 +100,10 @@ void Race::setup_boundaries() {
 
 float Race::ground_z(float x, float y, float probe_z, float fallback) const {
     GroundHit hit;
-    if (ground_ && ground_->query({x, y, probe_z}, hit)) return hit.height;
+    if (!ground_) return fallback;
+    // 0x440a40: findet sich nichts unter dem Punkt, sucht ein zweiter Durchgang ohne Höhengrenze. Nötig, weil
+    // Startmarker bis 5,5 m unter der Fahrbahn liegen (TRACKB1102 rückwärts, Event 7).
+    if (ground_->query({x, y, probe_z}, hit) || ground_->query({x, y, kResetProbeZ}, hit)) return hit.height;
     return fallback;
 }
 
