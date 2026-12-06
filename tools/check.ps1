@@ -18,8 +18,8 @@ $DataDir = ".local/game"               # Spielordner; nur mit -Full, sonst laufe
 $BackgroundEnv = "NFSU_BACKGROUND"     # Abschnitt 18
 $CmakeArgs = @()
 $BuildGate = "re-nfsu-build"            # dieselbe Sperre wie tools/build.ps1 (höchstens zwei Builds)
-# Testläufe höchstens 3 GB je Prozess (Job Object, re/mem_limit.h); ein kleinerer Wert von außen bleibt.
-if (-not $env:NFSU_TEST_MEM_MB) { $env:NFSU_TEST_MEM_MB = "3072" }
+# Testläufe höchstens 3 GB je Prozess (Job Object, re/mem_limit.h); nur ein kleinerer Wert von außen bleibt.
+if (-not $env:NFSU_TEST_MEM_MB -or [int]$env:NFSU_TEST_MEM_MB -le 0 -or [int]$env:NFSU_TEST_MEM_MB -gt 3072) { $env:NFSU_TEST_MEM_MB = "3072" }
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
