@@ -1,13 +1,23 @@
 # Übergabe
 
-Stand 02.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-build.md` lesen.
+Stand 07.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-build.md` lesen.
 
 ## Was steht (master)
 
-- Eigene Engine in C++17 für Windows XP (CMake, VS 2022, v141_xp), läuft auf dem Entwicklungsrechner und ist XP-tauglich (Importe nur d3d9, DSOUND, DINPUT8, KERNEL32, USER32, Subsystem 5.01).
-- `nfsu.exe` mit den Modi `menu`, `race`, `track`, `car`. Fahrphysik als Nachbau des PhysicsMover 0x4774a0, Autos nach car.efx, Welt nach world*.efx mit nasser Straße und Spiegelung, Kamera 0x48bcb0, Unschärfe, Partikel, Original-HUD. Moduldokus: `docs/module-*.md`.
-- Tests: `pwsh -File tools/build.ps1` (140 Fälle grün), Validierung `tools/validate.ps1`, Bilder per `-shot`.
-- Rechnerangaben stehen in `.local/machine.json` (Vorlage `tools/machine.example.json`), XP-Lauf über `tools/run-xp.ps1`.
+- Eigene Engine in C++17 für Windows XP (CMake, VS 2022, v141_xp). Aufbau: `docs/architecture.md`. Moduldokus: `docs/module-*.md`.
+- Spiel: Hauptmenü, Schnellrennen, Karriere "Go Underground" bis zum Finale, Rundkurs, Sprint, Drift, Drag, Lap Knock Out, Zeitfahrt, Filme. Launcher und Setup (englisch), Release über Tag `v*`.
+- Bauen und testen: `pwsh -File tools/build.ps1`. Prüfen (Format, Lint, ASan, Leck): `pwsh -File tools/check.ps1`. Galerie: `tools/shots.ps1`, Fortschritt: `tools/progress.py`.
+- Schnell prüfen: `-turbo`, `-testpilot`, `-speed`, `-event-id <n>` und `-autocareer <n>` (beide mit `-career <testdatei>`), alle auch im Launcher unter Developer.
+- Rechnerangaben in `.local/machine.json`, XP-Lauf über `tools/run-xp.ps1`.
+
+## Nacht 06./07.12.2026: selbst entschieden (der Autor schlief)
+
+- Zeitfahrten (Karte 3474, Tag `michael`): Limits und Physik bleiben wie belegt. Leicht in sechs von sieben schaffbar, mittel und schwer rechnerisch nicht. Es fehlt eine Messung im Original; auf dem Entwicklungsrechner startet die SafeDisc-geschützte Exe nicht, Kopierschutz wird nicht umgangen.
+- Keine neuen Exe-Tabellen über 16 Werten: Drag-Schaltfenster (36), Rufsterne (48), Beläge 0x6ef2f0 (87) sind Näherung oder offen.
+- Verkehr (Karte 3457): wie das Original, sechs Modelle, keine Busse; vereinfacht auf der Spur, Fahrphysik erst nach einem Treffer.
+- Zeitquelle: variabler Schritt (`core/frame_clock.h`) statt fester Ticks.
+- Launcher und Setup sind englisch (Playbook Abschnitt 2).
+- Die Projektseite auf malura.de ist veröffentlicht, Blogposts keine.
 
 ## Erledigt am 02.12.2026
 
