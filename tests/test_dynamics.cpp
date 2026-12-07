@@ -240,6 +240,19 @@ NFSU_TEST_DATA(dynamics_nitrous) {
     b.step(c, kDt);
     for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
     check(a.speed() > b.speed() + 1.0f, fmt("nach 3 s Nitro %.1f km/h, ohne %.1f km/h", a.speed() * 3.6f, b.speed() * 3.6f));
+    // 0x46cff0: Zuschlag = Tabelle Engine+0x60 (Daten 0x6fff34, Leerlauf bis Schaltdrehzahl) mal Stärke, nicht die
+    // Drehmomentkurve. Mitten im Brennen bei geschlossener Kupplung: Kurve + Tabelle * 0.5.
+    Vehicle m(l3, ground);
+    for (int i = 0; i < 180; ++i) m.step(c, kDt);
+    m.step(n, kDt);
+    for (int i = 0; i < 600 && (m.shifting() || m.rpm() < 5000); ++i) m.step(c, kDt);
+    const std::array<float, 9> torque = l3.effective_torque();
+    const dyn::UniformTable curve{9, l3.engine.idle_rpm, l3.engine.max_rpm, torque.data()};
+    const dyn::UniformTable boost{9, l3.engine.idle_rpm, l3.engine.redline_rpm, dyn::kNitroTorqueData};
+    const float want = curve(m.rpm()) + boost(m.rpm()) * l3.nitrous_strength;
+    check(m.nitrous_on() && std::fabs(m.engine_output() / want - 1.0f) < 0.01f,
+          fmt("Moment mit Nitro %.4f kN*m bei %.0f U/min, Kurve + Tabelle 0x6fff34 * %.2f = %.4f", m.engine_output(),
+              m.rpm(), l3.nitrous_strength, want));
 }
 
 NFSU_TEST_DATA(dynamics_launch_pulse) {

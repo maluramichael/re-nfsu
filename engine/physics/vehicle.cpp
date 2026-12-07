@@ -905,7 +905,9 @@ float Vehicle::engine_torque_now() const {
     if (info_.torque_boost) drive *= kTorqueBoost;  // Engine+0x74 (0x46d014)
     drive *= thr;
     if (nitro_.start != 0) {
-        drive += curve(rpm) * info_.nitrous_strength;  // Engine+0x84: Kurve mal phys+0x2ac
+        // Engine+0x84: Nitrotabelle Engine+0x60 (Leerlauf bis Schaltdrehzahl) mal phys+0x2ac, unabhängig vom Gas.
+        const dyn::UniformTable nitro{9, e.idle_rpm, e.redline_rpm, dyn::kNitroTorqueData};
+        drive += nitro(rpm) * info_.nitrous_strength;
         if (drag_nitro_kick()) drive *= kDragNitroTorque;
     }
     float drag = -((1.0f - thr) * brake(rpm));

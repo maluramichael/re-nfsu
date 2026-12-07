@@ -85,6 +85,11 @@ inline constexpr float kDriveRows[3][27] = {
      1.35f, 1.4f, 1.4f, 1.1f, 0, -0.7f, -0.9f},
 };
 
+// Nitro-Moment in kN*m je Einheit Nitrostärke (phys+0x2ac): Engine::Engine 0x46c7c0 legt Engine+0x60 mit 9 Punkten
+// von Leerlauf bis Schaltdrehzahl (phys Motor +0x0, +0x4) über die Daten 0x6fff34 an (0x46c842..0x46c867),
+// 0x46cff0 liest sie mit lea esi,[edi+0x60] (0x46d06c) statt der Drehmomentkurve.
+inline constexpr float kNitroTorqueData[9] = {0.3f, 0.4f, 0.45f, 0.5f, 0.55f, 0.6f, 0.7f, 1.0f, 0.7f};
+
 // Begrenzer-Unterbrechung je Gang (Index wie DriveTrain+0x3c: R, N, 1..6), 0x700004.
 inline constexpr float kLimiterCut[8] = {0.05f, 0.04f, 0.055f, 0.06f, 0.07f, 0.075f, 0.075f, 0.075f};
 

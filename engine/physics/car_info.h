@@ -119,7 +119,7 @@ struct CarInfo {
     // Nitro (phys+0x2a0..+0x2ac, Pfad 4 kopiert die Zeile, tuning.md Abschnitt 1): Serie 0 s, 0 Schüsse.
     float nitrous_seconds = 0;   // +0x2a0
     int nitrous_shots = 0;       // +0x2a4
-    float nitrous_strength = 0;  // +0x2ac: Faktor auf die Drehmomentkurve, solange Nitro brennt (0x46cff0)
+    float nitrous_strength = 0;  // +0x2ac: Faktor auf die Nitrotabelle 0x6fff34, solange Nitro brennt (0x46cff0)
 
     std::vector<uint8_t> record;  // ganzer Datensatz (0xc90 Byte) für die Tuning-Tabellen
 
