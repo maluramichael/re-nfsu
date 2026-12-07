@@ -1,12 +1,14 @@
 #pragma once
 // Menütasten aus dem Tastaturzustand (Window::key_down meldet nur gedrückt oder nicht): Flanken von Pfeilen, Enter,
-// Rücktaste, C und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
+// Rücktaste, C, D, Q und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
+// poll_front_end setzt für das Hauptmenü Namenseingabe und Escape der Profilseite darauf.
 #include <windows.h>
 
 #include <memory>
 #include <string>
 
 #include "frontend/menu_key.h"
+#include "frontend/screen.h"
 #include "game/player_input.h"
 #include "platform/joystick.h"
 
@@ -28,6 +30,10 @@ inline bool parse_menu_key(const std::string& name, MenuKey& out) {
         out = MenuKey::Back;
     else if (name == "customize")
         out = MenuKey::Customize;
+    else if (name == "delete")
+        out = MenuKey::Delete;
+    else if (name == "quit")
+        out = MenuKey::Quit;
     else
         return false;
     return true;
@@ -45,7 +51,8 @@ public:
         escaped_ = false;
     }
 
-    // true: dieses Bild gehörte dem Menü (Menütaste gedrückt oder die Belegung wartet auf eine Eingabe).
+    // true: dieses Bild gehörte dem Menü (Pfeil, Enter, Rücktaste, Escape oder die Belegung wartet auf eine Eingabe).
+    // Die Buchstaben C, D, Q zählen nicht dazu: der Spieler kann sie auch auf die Pause legen.
     template <class Keyboard, class Target>
     bool poll(const Keyboard& keyboard, Target& target) {
         escaped_ = false;
@@ -62,7 +69,7 @@ public:
             const bool edge = down && !keys_[i];
             keys_[i] = down;
             if (!edge) continue;
-            used = true;
+            used = used || i <= int(MenuKey::Back);
             target.press(static_cast<MenuKey>(i));
         }
         const bool escape = keyboard.key_down(VK_ESCAPE);
@@ -75,10 +82,10 @@ public:
     bool escaped() const { return escaped_; }
 
 private:
-    static constexpr int kKeys = 7;
+    static constexpr int kKeys = 9;
     // In der Reihenfolge von MenuKey.
-    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C'};
-    static_assert(int(MenuKey::Up) == 0 && int(MenuKey::Accept) == 4 && int(MenuKey::Customize) == kKeys - 1,
+    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C', 'D', 'Q'};
+    static_assert(int(MenuKey::Up) == 0 && int(MenuKey::Accept) == 4 && int(MenuKey::Quit) == kKeys - 1,
                   "kCodes folgt MenuKey");
 
     template <class Keyboard, class Target>
@@ -119,5 +126,33 @@ private:
     JoystickState joy_before_;
     bool joy_ready_ = false;
 };
+
+// Hauptmenü. Beim Tippen eines Profilnamens zählen die Zeichen (Keyboard::take_chars wie Window), als Tasten nur
+// links und rechts für die Schreibmarke. Sonst wirkt Escape nur auf der Profilseite und dort wie Zurück.
+// Flow: wie FrontEndFlow (typing, type_char, screen und was MenuInput::poll braucht).
+template <class Keyboard, class Flow>
+void poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
+    struct Target {
+        Flow& flow;
+        bool typing;
+        bool capturing() const { return flow.capturing(); }
+        decltype(auto) options() const { return flow.options(); }
+        void press(MenuKey key) {
+            if (!typing || key == MenuKey::Left || key == MenuKey::Right) flow.press(key);
+        }
+        void capture_key(int k) { flow.capture_key(k); }
+        void capture_joy(const JoyInput& j) { flow.capture_joy(j); }
+    };
+    // Die Zeichen jedes Bild abholen: was vor der Eingabe getippt wurde (auch das Enter, das sie öffnet,
+    // 0x7363a8), darf nicht im Namen landen.
+    const std::string chars = keyboard.take_chars();
+    Target target{flow, flow.typing()};
+    input.poll(keyboard, target);
+    if (target.typing) {
+        for (const char c : chars) flow.type_char(c);
+    } else if (input.escaped() && flow.screen() == Screen::Profile) {
+        flow.press(MenuKey::Back);
+    }
+}
 
 }  // namespace nfsu::frontend

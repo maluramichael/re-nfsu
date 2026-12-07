@@ -29,8 +29,9 @@ class FrontEnd {
 public:
     FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
 
-    // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt).
-    void handle_input(const Window& window) { input_.poll(window, flow_); }
+    // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt), bei der
+    // Namenseingabe die getippten Zeichen.
+    void handle_input(Window& window) { poll_front_end(input_, window, flow_); }
     void press(MenuKey key) { flow_.press(key); }
     void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
     // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).

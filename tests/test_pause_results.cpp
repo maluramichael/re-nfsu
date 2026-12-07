@@ -76,8 +76,14 @@ void expect_disabled(PauseMenu& menu, const std::string& what) {
 
 struct FakeKeyboard {
     std::set<int> down;
+    std::string typed;
     bool key_down(int k) const { return down.count(k) != 0; }
     HWND handle() const { return nullptr; }
+    std::string take_chars() {
+        std::string out;
+        out.swap(typed);
+        return out;
+    }
 };
 
 struct FakeTarget {
@@ -98,6 +104,13 @@ struct FakeTarget {
         waiting = false;
     }
     void capture_joy(const JoyInput&) {}
+    // Wie FrontEndFlow auf der Profilseite.
+    bool entering = false;
+    Screen shown = Screen::MainMenu;
+    std::string name;
+    bool typing() const { return entering; }
+    void type_char(char c) { name += c; }
+    Screen screen() const { return shown; }
 };
 
 // Pakete aus INGAMEB.BUN wie hud::Hud::show_screen, ohne Gerät.
@@ -169,8 +182,43 @@ NFSU_TEST(pause_menu_keys) {
     check(target.captured.back() == VK_ESCAPE && !input.escaped(), "Escape bricht nur die Aufnahme ab");
     check(!input.poll(keys, target) && !input.escaped(), "und wirkt danach nicht noch einmal");
 
+    keys.down = {'Q'};
+    target.pressed.clear();
+    check(!input.poll(keys, target) && target.pressed == std::vector<MenuKey>{MenuKey::Quit},
+          "Q geht ins Menü, bleibt aber für die belegte Pausetaste frei");
+
+    // Hauptmenü: beim Tippen zählen die Zeichen, als Tasten nur links und rechts.
+    keys.down.clear();
+    keys.typed = "x";
+    target.pressed.clear();
+    poll_front_end(input, keys, target);
+    check(target.name.empty() && target.pressed.empty(), "ohne Namenseingabe werden Zeichen verworfen");
+    target.entering = true;
+    target.shown = Screen::Profile;
+    keys.down = {'D', VK_LEFT, VK_ESCAPE};
+    keys.typed = "Dq";
+    poll_front_end(input, keys, target);
+    check(target.name == "Dq" && target.pressed == std::vector<MenuKey>{MenuKey::Left},
+          "D tippt, statt zu löschen; links bewegt die Schreibmarke");
+    target.entering = false;
+    keys.down.clear();
+    poll_front_end(input, keys, target);
+    target.pressed.clear();
+    keys.down = {VK_ESCAPE};
+    poll_front_end(input, keys, target);
+    check(target.pressed == std::vector<MenuKey>{MenuKey::Back}, "Escape auf der Profilseite wie Zurück");
+    target.shown = Screen::MainMenu;
+    keys.down.clear();
+    poll_front_end(input, keys, target);
+    target.pressed.clear();
+    keys.down = {VK_ESCAPE};
+    poll_front_end(input, keys, target);
+    check(target.pressed.empty(), "sonst gehört Escape dem Fenster");
+
     MenuKey k = MenuKey::Up;
     check(parse_menu_key("enter", k) && k == MenuKey::Accept && !parse_menu_key("pause", k), "Namen aus -keys");
+    check(parse_menu_key("delete", k) && k == MenuKey::Delete && parse_menu_key("quit", k) && k == MenuKey::Quit,
+          "Tasten der Profilseite");
 }
 
 NFSU_TEST(pause_option_effects) {
@@ -456,6 +504,16 @@ NFSU_TEST_DATA(results_quick_race) {
     }
     check(winners == 1, "ein Sieger");
     check(format_result_time(75.5) == "1:15.50", "Zeitformat");
+    int named = 0;
+    for (const ResultRow& r : race_result_rows(sim, nullptr, language, "der Autor")) named += r.name == "der Autor";
+    check(named == 1 && race_drag_stats(sim, nullptr, 0, "der Autor").name == "der Autor" &&
+              race_drag_stats(sim, nullptr, 1, "der Autor").name != "der Autor",
+          "der Profilname steht in Ergebnis und Statistik");
+    Screens profiled(game_dir);
+    ResultsFlow mine(profiled.show(), language, sim, nullptr, "der Autor");
+    bool listed = false;
+    for (int i = 1; i <= 4; ++i) listed = listed || text_of(*profiled.player, "Name" + std::to_string(i)) == "der Autor";
+    check(listed, "und auf der Ergebnisseite");
 
     // Ergebnis, Schaltstatistik (links und rechts durch die Fahrer), dann ins Menü.
     Screens screens(game_dir);

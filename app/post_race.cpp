@@ -84,8 +84,9 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
                      run->total_points(r.id));
         }
     }
-    flow_ = std::make_unique<frontend::ResultsFlow>(
-        [&hud](const std::string& package) { return hud.show_screen(package); }, hud.language(), sim, run);
+    flow_ =
+        std::make_unique<frontend::ResultsFlow>([&hud](const std::string& package) { return hud.show_screen(package); },
+                                                hud.language(), sim, run, player_name(ctx));
     flow_->set_auto_advance(ctx.options.autocareer > 0 ? kAutoPage : ctx.options.test_pilot ? kPilotPage : 0.0f);
 }
 

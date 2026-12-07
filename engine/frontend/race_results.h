@@ -17,11 +17,14 @@ namespace nfsu::frontend {
 std::string format_result_time(double seconds);
 
 // Ergebnis ohne Punktwertung: je Platz Name, Auto, Zeit, Abstand zum Ersten und beste Runde; beim Driften die Punkte
-// der Rangliste statt der Zeit. run: laufendes Karriere-Event (Namen und Autos der Gegner) oder nullptr.
-std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const LanguageTable& language);
+// der Rangliste statt der Zeit. run: laufendes Karriere-Event (Namen und Autos der Gegner) oder nullptr. player:
+// Fahrername des Spielers (das geladene Profil).
+std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const LanguageTable& language,
+                                        const std::string& player = "Player");
 
 // Schaltstatistik eines Fahrers im Dragrennen (Reihenfolge des Rennens, 0 = Spieler).
-DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer);
+DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer,
+                          const std::string& player = "Player");
 
 struct ResultsKeys {
     bool up = false, down = false, left = false, right = false, accept = false, back = false;
@@ -42,7 +45,8 @@ public:
 
     // sim, language und run gehören dem Aufrufer; die Etappe muss in run schon eingetragen sein. Zeigt die erste
     // Seite.
-    ResultsFlow(ShowScreen show, const LanguageTable& language, const RaceSimulation& sim, CareerRun* run);
+    ResultsFlow(ShowScreen show, const LanguageTable& language, const RaceSimulation& sim, CareerRun* run,
+                std::string player = "Player");
 
     // Prüfläufe: nach so vielen Sekunden je Seite allein weiter, 0 = nur mit Taste.
     void set_auto_advance(float seconds) { auto_advance_ = seconds; }
@@ -62,6 +66,7 @@ private:
     const LanguageTable& language_;
     const RaceSimulation& sim_;
     CareerRun* run_ = nullptr;  // nullptr: Schnellrennen
+    std::string player_;
     PackagePlayer* screen_ = nullptr;
     Page page_ = Page::Results;
     size_t stats_racer_ = 0;

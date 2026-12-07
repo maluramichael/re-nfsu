@@ -35,7 +35,7 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `race_results.h/.cpp` | Ergebniszeilen aus dem Rennen und Ablauf der Seiten nach dem Ziel |
 | `pause_menu.h/.cpp` | Pausemenü mit OPTIONS im Rennen (Abschnitt "Pausemenü") |
 | `options_screens.h/.cpp` | OPTIONS aus Hauptmenü und Pausemenü |
-| `menu_input.h` | Menütasten mit Flankenerkennung und die Aufnahme für die Tastenbelegung |
+| `menu_input.h` | Menütasten mit Flankenerkennung, die Aufnahme für die Tastenbelegung und im Hauptmenü die Namenseingabe |
 | `feng_text.h` | Helfer für Texte im Code. Wichtig: `$$` ist das Dollarzeichen, ein einzelnes `$` beendet den Text |
 | `front_end.h/.cpp` | fertiges Modul: lädt Texturen/Schriften, Tasten mit Flankenerkennung, zeichnet |
 

@@ -77,7 +77,7 @@ There is one time source, `core/frame_clock.h`, fed by the main loop with the wa
 
 `-event-id <n>` starts career event n without the menu, applies and saves the result and exits; `-autocareer <count>` drives the next open events one after another (with `-testpilot -turbo` in seconds per event) and logs a summary (`app/career_direct.h`).
 
-Unattended runs never take focus, never go fullscreen and make no sound (`core/background.h`, `NFSU_BACKGROUND`). `-shot` saves the back buffer, `-keys` feeds the menu and the pause menu, `-autodrive` and `-testpilot` drive the player car, `-fixed-dt` makes runs repeatable. `-turbo` runs the fixed step as fast as the CPU allows and draws only the frames needed for `-shot` (a 100 second race takes about 14 s, about 4 s with `-speed 4`).
+Unattended runs never take focus, never go fullscreen and make no sound (`core/background.h`, `NFSU_BACKGROUND`). `-shot` saves the back buffer, `-keys` feeds the menu and the pause menu, `-profiles <folder>` turns player profiles on for such a run (they are off with `-career`, with `-keys` alone and in the background), `-autodrive` and `-testpilot` drive the player car, `-fixed-dt` makes runs repeatable. `-turbo` runs the fixed step as fast as the CPU allows and draws only the frames needed for `-shot` (a 100 second race takes about 14 s, about 4 s with `-speed 4`).
 
 ## Checks
 

@@ -17,8 +17,8 @@ std::string format_result_time(double s) {
     return buf;
 }
 
-std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run,
-                                        const LanguageTable& language) {
+std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const LanguageTable& language,
+                                        const std::string& player) {
     auto name_of = [&](int id, const std::string& fallback) {
         const CareerEntrant* e = run ? run->entrant(id) : nullptr;
         return e ? e->name : fallback;
@@ -31,7 +31,7 @@ std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerR
     if (const DriftScoring* d = sim.drift()) {
         for (const DriftScore& s : d->leaderboard()) {
             ResultRow r;
-            r.name = s.human ? "Player" : name_of(s.id, s.name);
+            r.name = s.human ? player : name_of(s.id, s.name);
             r.car = s.human ? sim.racer(0).car : car_of(s.id, s.name);
             r.time = std::to_string(int(s.points));
             if (s.human && d->best() > 0) r.best = "Best " + std::to_string(int(d->best()));
@@ -50,7 +50,7 @@ std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerR
         const RacerStatus& s = race.racer(k);
         const int id = k == 0 ? 0 : 100 + int(k) - 1;
         ResultRow r;
-        r.name = k == 0 ? "Player" : name_of(id, sim.racer(k).car);
+        r.name = k == 0 ? player : name_of(id, sim.racer(k).car);
         r.car = sim.racer(k).car;
         r.time = s.finished ? format_result_time(s.finish_time) : "--:--.--";
         if (s.finished && !s.knocked_out && !s.retired && place > 0 && winner > 0)
@@ -70,7 +70,7 @@ std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerR
     return rows;
 }
 
-DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer) {
+DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer, const std::string& player) {
     const Race& race = sim.race();
     const RacerStatus& r = race.racer(racer);
     const DragCar& c = sim.drag()->car(racer);
@@ -80,7 +80,7 @@ DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_
         if (race.racer(k).finish_place == 1 && !race.racer(k).retired) winner = race.racer(k).finish_time;
 
     DragStats s;
-    s.name = racer == 0 ? "Player" : entrant ? entrant->name : sim.racer(racer).car;
+    s.name = racer == 0 ? player : entrant ? entrant->name : sim.racer(racer).car;
     const bool home = r.finished && !r.retired;
     s.place = r.finished ? r.finish_place : 0;
     if (r.retired) s.retired_label = r.retired == kDragBlownEngine ? kBlownEngineLabel : kTotaledLabel;
@@ -92,8 +92,9 @@ DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_
     return s;
 }
 
-ResultsFlow::ResultsFlow(ShowScreen show, const LanguageTable& language, const RaceSimulation& sim, CareerRun* run)
-    : show_(std::move(show)), language_(language), sim_(sim), run_(run) {
+ResultsFlow::ResultsFlow(ShowScreen show, const LanguageTable& language, const RaceSimulation& sim, CareerRun* run,
+                         std::string player)
+    : show_(std::move(show)), language_(language), sim_(sim), run_(run), player_(std::move(player)) {
     show_results();
 }
 
@@ -103,7 +104,8 @@ void ResultsFlow::show_results() {
     screen_ = show_("PostRaceResults.fng");
     const bool tournament = run_ && run_->is_tournament();
     fill_post_race_results(
-        *screen_, tournament ? tournament_rows(*run_, false) : race_result_rows(sim_, run_, language_), language_);
+        *screen_, tournament ? tournament_rows(*run_, false) : race_result_rows(sim_, run_, language_, player_),
+        language_);
     log_line("Rennen: Ergebnis");
 }
 
@@ -111,7 +113,7 @@ void ResultsFlow::show_drag_stats(size_t racer) {
     page_ = Page::DragStats;
     shown_for_ = 0;
     stats_racer_ = racer;
-    const DragStats s = race_drag_stats(sim_, run_, racer);
+    const DragStats s = race_drag_stats(sim_, run_, racer, player_);
     screen_ = show_("PostRaceStats.fng");
     fill_drag_stats(*screen_, s);
     log_line("Rennen: Statistik %s %s, Höchsttempo %d km/h, %d von %d Schaltungen perfekt",
