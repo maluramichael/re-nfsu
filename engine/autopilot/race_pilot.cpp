@@ -17,11 +17,14 @@ constexpr float kDragMargin = 12.0f;     // m Abstand zum Hindernis
 constexpr float kDragCrawl = 6.0f;       // m/s, darunter nicht bremsen (Spurwahl braucht Fahrt)
 constexpr float kHeatLift = 0.6f;        // Drag: heißer Motor, vom Gas
 constexpr float kShiftEarly = 150.0f;    // Drag: U/min vor der Schaltdrehzahl (das Über-Auto dreht schnell hoch)
+constexpr float kShiftSpin = 4.0f;       // Drag: m/s Schlupf der Antriebsräder, darüber kein Hochschalten
 // Drift je Wiederholung: Tempo (m/s), über dem er das Gas wegnimmt.
 constexpr float kDriftSpeed[] = {24.0f, 30.0f, 20.0f, 36.0f, 27.0f, 42.0f};
-// Drag je Wiederholung: Höchsttempo (m/s) und ob auch die Spur zählt, auf die das Spiel am Spurende zieht.
-constexpr DragStyle kDragStyle[] = {{1e3f, false},  {62.0f, false}, {1e3f, true},   {55.0f, true},
-                                    {50.0f, false}, {45.0f, true},  {40.0f, false}, {58.0f, true}};
+// Drag je Wiederholung: Höchsttempo (m/s), ob auch die Spur zählt, auf die das Spiel am Spurende zieht, und ob er
+// bei durchdrehenden Rädern wartet und zurückschaltet. Keine Weise gewinnt überall.
+constexpr DragStyle kDragStyle[] = {{1e3f, false, false}, {62.0f, false, false}, {1e3f, false, true},
+                                    {62.0f, false, true}, {1e3f, true, false},   {1e3f, true, true},
+                                    {55.0f, true, false}, {50.0f, false, true}};
 
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
@@ -153,10 +156,18 @@ ActionState RacePilot::drive_drag(float dt) {
     set(s, GameAction::Throttle, gas);
     set(s, GameAction::Brake, blocked);
 
-    const bool shift =
-        gear >= 1 && gear < gears && !car.shifting() && car.rpm() >= car.shift_up_rpm(gear) - kShiftEarly;
-    shift_held_ = shift && !shift_held_;
-    set(s, GameAction::ShiftUp, shift_held_);
+    // Durchdrehende Räder treiben die Drehzahl hoch: dann nicht schalten, sonst klettert der Wagen im Stand in den
+    // höchsten Gang und kriecht (mit dem Über-Auto auf 1202: 100 km/h im 5. Gang, zu langsam für die Sprünge).
+    float spin = 0;
+    for (int i = 0; style_.traction && i < 4; ++i)
+        if (car.wheel(i).drive_share > 0) spin = (std::max)(spin, car.wheel(i).slip_speed);
+    const bool shift = gear >= 1 && gear < gears && !car.shifting() &&
+                       car.rpm() >= car.shift_up_rpm(gear) - kShiftEarly && spin < kShiftSpin;
+    // Zu hoch geschaltet (Sprung, Stoß, Bremsen): wieder herunter, wie die Automatik.
+    const bool lower = style_.traction && gear >= 2 && !car.shifting() && car.rpm() < car.downshift_floor_rpm(gear);
+    shift_held_ = (shift || lower) && !shift_held_;
+    set(s, GameAction::ShiftUp, shift_held_ && shift);
+    set(s, GameAction::ShiftDown, shift_held_ && !shift);
 
     const bool boost =
         !blocked && !hot && car.nitrous_left() > 0 && !car.nitrous_on() && gear >= 2 && car.wheels_on_ground() == 4;

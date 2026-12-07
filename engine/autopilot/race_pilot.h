@@ -19,6 +19,7 @@ namespace nfsu::autopilot {
 struct DragStyle {
     float top = 1e3f;         // m/s
     bool check_next = false;  // auch die Folgespur der eigenen prüfen
+    bool traction = false;    // bei Schlupf nicht hochschalten, bei zu niedriger Drehzahl zurück
 };
 
 class RacePilot {
