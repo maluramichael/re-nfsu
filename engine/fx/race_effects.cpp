@@ -211,7 +211,7 @@ void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float 
             l.position = to_world_point(world, m.position);
             l.direction = normalize(to_world_dir(world, m.direction));
             l.type = m.type;
-            l.intensity = car_light_intensity(m.type, cars_[i].brake, false);
+            l.intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
             build_flare(l, fv, quads);
         }
     }

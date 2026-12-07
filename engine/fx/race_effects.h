@@ -45,9 +45,10 @@ struct EffectsOptions {
 // Ein Auto, wie es die Effekte je Bild brauchen.
 struct EffectsCar {
     const Vehicle* vehicle = nullptr;
-    float brake = 0;     // Bremseingabe 0..1 (Rücklicht-Schein)
-    bool nitro = false;  // Nitro aktiv (fehlt in physics/vehicle, deshalb von außen)
-    bool human = false;  // Spielerauto (Fehlzündung nur dort)
+    float brake = 0;       // Bremseingabe 0..1 (Rücklicht-Schein)
+    bool nitro = false;    // Nitro aktiv (fehlt in physics/vehicle, deshalb von außen)
+    bool human = false;    // Spielerauto (Fehlzündung nur dort)
+    bool traffic = false;  // Verkehrsauto (Typ 3): andere Lichtstärken (0x56d8d0)
 };
 
 class RaceEffects {

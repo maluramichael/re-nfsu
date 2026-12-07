@@ -73,7 +73,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     for (bool& k : keys_) k = true;
     ctx.window.set_escape_closes(false);
 
-    const CarCatalog catalog(opt.data_dir);
+    catalog_ = std::make_unique<CarCatalog>(opt.data_dir);
+    const CarCatalog& catalog = *catalog_;
     RaceSetup setup;
     const CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
     if (run) {
@@ -142,6 +143,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     // 0x544e90), deshalb hier kein set_track, sonst lägen sie doppelt im Bild.
     fx_ = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir);
     for (size_t k = 0; k < sim_->racer_count(); ++k) fx_->add_car(k, sim_->racer(k).car, car_solids[k]);
+    load_traffic(d3d);
 
     const Vehicle& player = *sim_->racer(0).vehicle;
     chase_ = std::make_unique<ChaseCamera>(player.info());
@@ -164,6 +166,42 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
              track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
              unsigned(sim_->racer_count()), unsigned(city_->section_count()),
              unsigned(sim_->collision().data().polygons().size()));
+}
+
+// Modelle aller Verkehrstypen mit allen Lacken vorab (beim Nachsetzen wechselt der Lack, 0x59b5d0) und die
+// Lichter je Verkehrsauto hinter denen der Rennautos.
+void RaceSession::load_traffic(IDirect3DDevice9* d3d) {
+    const Traffic* traffic = sim_->traffic();
+    if (!traffic) return;
+    traffic_models_ = std::make_unique<TrafficModels>(d3d, textures_, *catalog_);
+    for (size_t i = 0; i < traffic->size(); ++i) {
+        const TrafficKind& kind = traffic->kinds()[size_t(traffic->car(i).kind)];
+        for (const uint8_t paint : kind.paints) traffic_models_->model(kind.car, paint);
+        fx_->add_car(sim_->racer_count() + i, kind.car, traffic_models_->solids(kind.car, traffic->car(i).paint));
+    }
+    log_line("Rennen: Verkehr mit %u Modellen", unsigned(traffic_models_->model_count()));
+}
+
+void RaceSession::draw_traffic(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const {
+    const Traffic* traffic = sim_->traffic();
+    if (!traffic || !traffic_models_) return;
+    const Vec3 eye = chase_->eye(), forward = view_forward(chase_->view());
+    std::vector<TrafficInstance> cars;
+    for (size_t i = 0; i < traffic->size(); ++i) {
+        const TrafficCar& c = traffic->car(i);
+        if (!traffic->visible(i) || !TrafficModels::visible(c.vehicle->position(), eye, forward)) continue;
+        TrafficInstance t;
+        t.model = traffic_models_->model(traffic->kinds()[size_t(c.kind)].car, c.paint);
+        if (c.state == TrafficState::Hit) {
+            t.pose = car_pose_of(*c.vehicle);
+        } else {
+            t.pose.body = traffic->world_matrix(i);
+            for (CarWheelPose& w : t.pose.wheels) w.spin = c.wheel_angle;
+        }
+        if (reflected) t.pose.body = reflected_placement_matrix(t.pose.body);
+        cars.push_back(t);
+    }
+    traffic_models_->draw(d3d, scene, cars);
 }
 
 RaceSession::~RaceSession() {
@@ -323,6 +361,15 @@ void RaceSession::update(float dt) {
         c.brake = sim_->racer(k).last_controls.brake;
         fx_cars.push_back(c);
     }
+    if (const Traffic* traffic = sim_->traffic())
+        for (size_t i = 0; i < traffic->size(); ++i) {
+            const TrafficCar& t = traffic->car(i);
+            fx::EffectsCar c;
+            c.vehicle = traffic->visible(i) ? t.vehicle.get() : nullptr;
+            c.brake = t.state == TrafficState::Hit || t.target < t.speed - 0.5f ? 1.0f : 0.0f;
+            c.traffic = true;
+            fx_cars.push_back(c);
+        }
     fx_->update(game_dt, fx_cars, chase_->eye(), chase_->view());
 
     const EngineInfo& e = player.info().engine;
@@ -457,6 +504,23 @@ void RaceSession::update_status(float dt) {
                      v.position().z, v.speed() * 3.6f, v.gear(), s.display_lap(race.lap_target()), s.percent,
                      s.position, s.wrong_way ? ", falsch herum" : "");
         }
+        if (const Traffic* traffic = sim_->traffic()) {
+            int driving = 0, hit = 0;
+            float nearest = 0;
+            const Vehicle& me = *sim_->racer(0).vehicle;
+            for (size_t i = 0; i < traffic->size(); ++i) {
+                const TrafficCar& c = traffic->car(i);
+                if (!traffic->visible(i)) continue;
+                driving += c.state == TrafficState::Driving;
+                hit += c.state == TrafficState::Hit;
+                const Vec3 d = c.vehicle->position() - me.position();
+                const float distance = std::sqrt(dot(d, d));
+                if (nearest == 0 || distance < nearest) nearest = distance;
+            }
+            log_line("Stand %s Verkehr: %d fahren, %d getroffen, nächster %.0f m, %d Stöße, %d neu gesetzt",
+                     format_time(race.race_time()).c_str(), driving, hit, nearest, sim_->traffic_contacts(),
+                     traffic->teleports());
+        }
     }
 }
 
@@ -467,6 +531,7 @@ void RaceSession::draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool r
         if (reflected) pose.body = reflected_placement_matrix(pose.body);
         models_[k]->draw(d3d, textures_, scene, pose);
     }
+    draw_traffic(d3d, scene, reflected);
 }
 
 // Bildreihenfolge wie RenderFrame 0x40a580 und RenderFrameMain 0x409580 (Grafikstufe 3):

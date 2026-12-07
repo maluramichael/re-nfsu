@@ -22,6 +22,7 @@
 #include "scene/car_model.h"
 #include "scene/chase_camera.h"
 #include "scene/city.h"
+#include "scene/traffic_models.h"
 #include "wall_overlay.h"
 
 namespace nfsu::app {
@@ -43,6 +44,8 @@ private:
     void update_status(float dt);
     void update_hud(float dt);
     void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
+    void draw_traffic(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
+    void load_traffic(IDirect3DDevice9* d3d);
     void pause();
     void update_pause();
     void update_results(float dt);
@@ -62,6 +65,8 @@ private:
     std::unique_ptr<City> city_;
     std::unique_ptr<RaceSimulation> sim_;
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
+    std::unique_ptr<CarCatalog> catalog_;
+    std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
     std::unique_ptr<CarEnvironment> environment_;    // D3DPOOL_DEFAULT, wird nach einem Reset neu angelegt
     std::unique_ptr<ChaseCamera> chase_;
     std::unique_ptr<fx::RaceEffects> fx_;

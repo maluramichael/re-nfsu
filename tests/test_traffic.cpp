@@ -12,6 +12,8 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/route.h"
+#include "game/traffic.h"
+#include "scene/traffic_models.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -89,6 +91,35 @@ NFSU_TEST_DATA(traffic_road_networks_all_tracks) {
     check(stopped * 100 < lane_nodes, "Tempo 0 nur vereinzelt");
 }
 
+NFSU_TEST_DATA(traffic_models_assemble) {
+    // Jedes Verkehrsauto in jedem Lack: Teile, Haut <AUTO>_SKINn und Schatten sind da.
+    const CarCatalog catalog(game_dir);
+    const std::vector<TrafficKind> kinds = traffic_kinds(catalog.cars(), 1001);
+    size_t built = 0, wanted = 0;
+    std::string bad;
+    for (const TrafficKind& kind : kinds)
+        for (const uint8_t paint : kind.paints) {
+            ++wanted;
+            CarOptions options;
+            options.traffic_skin = paint;
+            const CarAssembly a = assemble_car(catalog, kind.car, options);
+            const uint32_t skin = string_hash(kind.car + "_SKIN" + std::to_string(paint));
+            bool used = false;
+            for (const CarPiece& piece : a.pieces)
+                for (const SurfaceLook& look : piece.looks) used = used || look.texture == skin;
+            if (!a.pieces.empty() && a.traffic && a.missing_textures.empty() && used && catalog.has_texture(skin))
+                ++built;
+            else
+                bad += " " + kind.car + "/" + std::to_string(paint);
+        }
+    check(kinds.size() == 6 && wanted > 20 && built == wanted,
+          n(built) + " von " + n(wanted) + " Verkehrsmodellen mit eigener Haut" + bad);
+    check(TrafficModels::visible({0, 100, 0}, {0, 0, 0}, {0, 1, 0}) &&
+              !TrafficModels::visible({0, -100, 0}, {0, 0, 0}, {0, 1, 0}) &&
+              !TrafficModels::visible({0, 400, 0}, {0, 0, 0}, {0, 1, 0}),
+          "gezeichnet wird in Reichweite vor der Kamera");
+}
+
 NFSU_TEST_DATA(traffic_road_matches_route) {
     // Die Strecke +0x38 der Knoten ist das Maß der Rennroute: Knoten auf der Route liegen dort, wo die Projektion
     // sie auch sieht.
@@ -97,16 +128,16 @@ NFSU_TEST_DATA(traffic_road_matches_route) {
         const TrackData data = load_track_data(trackb);
         const Route route(data, false);
         const RoadNetwork net = load_road_network(trackb);
-        int near = 0, good = 0;
+        int close = 0, good = 0;
         for (const RoadSection& s : net.sections)
             for (const RoadNode& node : s.nodes) {
                 const RouteSample p = route.project(node.position);
                 if (p.off_route > 8.0f) continue;
-                ++near;
+                ++close;
                 good += std::fabs(route.wrap_distance(node.route_distance, p.distance)) < 25.0f;
             }
-        check(near > 100 && good * 10 > near * 9, std::to_string(id) + ": " + std::to_string(good) + " von " +
-                                                      std::to_string(near) + " Knoten an der Route passen");
+        check(close > 100 && good * 10 > close * 9, std::to_string(id) + ": " + std::to_string(good) + " von " +
+                                                        std::to_string(close) + " Knoten an der Route passen");
     }
 }
 
