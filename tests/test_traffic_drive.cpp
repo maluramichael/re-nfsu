@@ -183,7 +183,7 @@ NFSU_TEST_DATA(traffic_start_grid) {
         const Env env(game_dir, track);
         check(env.make(0)->size() == 0, std::to_string(track) + ": Stufe 0 ohne Verkehr");
         const std::unique_ptr<Traffic> t = env.make(3);
-        const int table = env.info.traffic_count[6];
+        const int table = static_cast<unsigned char>(env.info.traffic_count[6]);
         check(t->size() > 0 && int(t->size()) <= table,
               std::to_string(track) + ": " + std::to_string(t->size()) + " von " + std::to_string(table) + " Autos");
         const float start = env.grid()[0].route_distance;
