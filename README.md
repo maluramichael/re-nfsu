@@ -26,15 +26,15 @@ Recorded by `tools/shots.ps1` from the current build.
 |---|---|
 | ![Main menu from the original FrontEnd packages](docs/images/menu.jpg)<br>Main menu from the original FrontEnd packages | ![Circuit race on a wet night street, AI driving the player](docs/images/race.jpg)<br>Circuit race on a wet night street, AI driving the player |
 | ![Career race map with the city plan of the chosen event](docs/images/career.jpg)<br>Career race map with the city plan of the chosen event | ![Event briefing with three difficulties](docs/images/briefing.jpg)<br>Event briefing with three difficulties |
-| ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard | ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections |
-| ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D | ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |
-| ![Results after the finish](docs/images/results.jpg)<br>Results after the finish |  |
+| ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard | ![Drag race with manual shifting, shift light and engine heat](docs/images/drag.jpg)<br>Drag race with manual shifting, shift light and engine heat |
+| ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections | ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D |
+| ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |  |
 <!-- gallery:end -->
 
 ## Status
 
 <!-- status:start -->
-**Features: 40 of 66 (61 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 6/11, Race 6/12, Career 8/13, Customise 2/6, Game 0/1, Audio 1/4, Extras 1/3. As of 2026-12-06 23:32, details in [docs/progress.md](docs/progress.md).
+**Features: 41 of 66 (62 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 6/11, Race 7/12, Career 8/13, Customise 2/6, Game 0/1, Audio 1/4, Extras 1/3. As of 2026-12-07 02:54, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -48,7 +48,7 @@ Recorded by `tools/shots.ps1` from the current build.
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
 
-Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): cross traffic in drag races, the options menus, the visual garage (body kits, rims, vinyls), and more.
+Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): traffic, the options menus, the visual garage (body kits, rims, vinyls), and more.
 
 How the engine is put together: [`docs/architecture.md`](docs/architecture.md). Plan, sources and findings per module (in German): [`docs/xp-build.md`](docs/xp-build.md) and the `docs/module-*.md` files. Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
 

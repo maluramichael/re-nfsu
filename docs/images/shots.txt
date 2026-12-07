@@ -4,7 +4,7 @@ race     | Circuit race on a wet night street, AI driving the player  | -mode ra
 career   | Career race map with the city plan of the chosen event      | -mode menu -career ../shots/gallery-career.txt -keys up,accept,accept -shot-at 6
 briefing | Event briefing with three difficulties                     | -mode menu -career ../shots/gallery-career.txt -keys up,accept,accept,accept -shot-at 7
 drift    | Drift race with points, multiplier and leaderboard         | -mode race -event drift -track 1301 -autodrive -shot-at 20
+drag     | Drag race with manual shifting, shift light and engine heat | -mode race -event drag -track 1201 -autodrive -shot-at 12
 sprint   | Sprint through downtown with nitrous and reflections       | -mode race -event sprint -track 1102 -autodrive -tune 3 -shot-at 12
 cars     | Car selection with the car in 3D                           | -mode menu -keys accept,accept,accept -shot-at 5
 tuning   | Performance upgrades per path                              | -mode menu -keys accept,accept,accept,customize,right,down,right -shot-at 8
-results  | Results after the finish                                   | -mode race -track 1001 -laps 1 -testpilot -speed 12 -shot-at 14
