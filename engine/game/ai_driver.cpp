@@ -415,7 +415,7 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     if (!race_running) c.brake = 1.0f;
     // Eigene Regel (Karte 3514): Reicht der volle Einschlag nicht, vom Gas. Die Fahrphysik gibt mit Gas weniger
     // Lenkwinkel frei (0x460a80, Pedalanteil in Vehicle::steering); mit Vollgas bei vollem Einschlag schob das
-    // Spielerauto (RX7) auf allen Strecken über die Linie hinaus und kam auf 48 der 73 Rücksetzungen.
+    // Spielerauto (RX7) auf allen Strecken über die Linie hinaus und kam auf 48 der 73 Rücksetzungen (FPU 53 Bit).
     if (line_built_ && std::fabs(error) > settings_.full_steer_angle && speed > 10.0f) c.throttle = 0.0f;
 
     // Festgefahren: kaum Fahrt trotz Gas. Dann kurz rückwärts mit Gegenlenkung (ai_stuck.md: Rückwärts, keine
