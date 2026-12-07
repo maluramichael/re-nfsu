@@ -1203,8 +1203,7 @@ void Vehicle::solve_contacts() {
         // Je haftendes Rad: Längskraft so nachführen, dass Raddrehung und Bodenbewegung zusammenpassen.
         for (Wheel& w : w_) {
             if (w.sliding || w.locked) continue;
-            const float a_long =
-                (ax - yaw * w.attach.y) * w.local_axis[0].x + (yaw * w.attach.x + ay) * w.local_axis[0].y;
+            const float a_long = contact_long_accel(ax, ay, yaw, w.attach, w.local_axis[0], w.local_axis[1]);
             w.fx = ((((w.torque - w.radius * w.fx) / w.inertia) * w.radius - a_long) / w.radius) * w.inertia + w.fx;
         }
         clutch_iteration();

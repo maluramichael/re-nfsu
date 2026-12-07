@@ -375,6 +375,19 @@ NFSU_TEST_DATA(dynamics_torque_boost_flag) {
               want * 1.05f));
 }
 
+NFSU_TEST(dynamics_contact_long_accel) {
+    // 0x478570 projiziert die Bodenbeschleunigung mit wheel+0xb0 und wheel+0xc0. Die Lenkmatrix aus 0x588240 hat die
+    // Zeilen (cos, sin) und (-sin, cos) (0x588343..0x58834e), +0xc0 ist also -sin: ax cos - ay sin.
+    const float a = 10.0f * 0.0174533f, c = std::cos(a), s = std::sin(a);
+    const Vec3 forward{c, s, 0}, lateral{-s, c, 0}, attach{1.2f, 0.7f, 0};
+    const float ax = 3.0f, ay = 8.0f, yaw = 0.5f;
+    const float got = contact_long_accel(ax, ay, yaw, attach, forward, lateral);
+    const float want = (ax - yaw * attach.y) * c - (yaw * attach.x + ay) * s;
+    check(std::fabs(got - want) < 1e-5f, fmt("Längsbeschleunigung am gelenkten Rad %.4f (Formel 0x478570 %.4f)", got, want));
+    check(std::fabs(contact_long_accel(ax, ay, yaw, attach, {1, 0, 0}, {0, 1, 0}) - (ax - yaw * attach.y)) < 1e-6f,
+          "ungelenkt: nur ax - Gier * y");
+}
+
 NFSU_TEST_DATA(dynamics_benchmark) {
     // Kennzahlen zum Vergleich vor und nach Korrekturen (Karte 3474), FPU auf 24 Bit wie im Spiel. Geprüft wird nur,
     // dass die Läufe enden; die Zahlen stehen in der Ausgabe. Originallauf (Caliko06 docs/re/accel.md Abschnitt 4,

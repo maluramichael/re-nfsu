@@ -61,6 +61,15 @@ struct WheelState {
     float force_x = 0, force_y = 0;  // Reifenkraft im Radsystem, kN (wheel+0x118/+0x11c)
 };
 
+// SolveWheelContacts 0x478570 (z. B. 0x4787d3..0x478829): Bodenbeschleunigung am Rad entlang der Radlängsachse,
+// so wie das Original sie bildet. Die Radmatrix wheel+0xb0 hat die Achsen als Zeilen (Längsachse +0xb0/+0xb4,
+// Querachse +0xc0/+0xc4, so summiert 0x478600 die Kräfte); für die Projektion nimmt der Code aber +0xb0 und +0xc0,
+// also die x-Komponenten beider Achsen: (ax - Gier * y) * vorn.x + (Gier * x + ay) * quer.x. Bei gelenkten Rädern
+// ist das ax cos - ay sin statt ax cos + ay sin.
+inline float contact_long_accel(float ax, float ay, float yaw, Vec3 attach, Vec3 axis_forward, Vec3 axis_lateral) {
+    return (ax - yaw * attach.y) * axis_forward.x + (yaw * attach.x + ay) * axis_lateral.x;
+}
+
 class Vehicle {
 public:
     static constexpr float kSubstepTarget = 0.0044f;  // 0x6ffe14: n = int(dt / 0.0044) + 1 (0x4774a0)
