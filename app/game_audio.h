@@ -7,6 +7,12 @@
 #include <memory>
 #include <string>
 
+#include "audio/game_sounds.h"
+#include "audio/mixer.h"
+#include "audio/music_player.h"
+#include "audio/playlist.h"
+#include "audio/race_sounds.h"
+#include "audio/sfx_player.h"
 #include "config/game_options.h"
 
 namespace nfsu::audio {
@@ -23,10 +29,10 @@ public:
     GameAudio& operator=(const GameAudio&) = delete;
 
     bool available() const { return device_ != nullptr; }
-    // Regler aus OPTIONS > AUDIO, wirkt sofort auf Musik und Motor.
+    // Die sechs Regler aus OPTIONS > AUDIO, wirken sofort, auch auf laufende Stimmen.
     void set_volumes(const GameOptions& options);
 
-    // Regler 0..1 je Gruppe (Optionsmenü), gemerkt auch ohne Tongerät; Vorgabe wie im Original 0.9.
+    // Regler 0..1 je Gruppe, gemerkt auch ohne Tongerät; Vorgabe wie im Original 0.9.
     void set_volume(audio::SoundGroup group, float volume);
     float volume(audio::SoundGroup group) const { return volumes_[static_cast<int>(group)]; }
 
@@ -51,12 +57,6 @@ public:
     std::shared_ptr<audio::Voice> play_movie(std::shared_ptr<const audio::PcmSound> sound);
 
 private:
-    std::shared_ptr<audio::StreamBank> music_bank();
-    void play_song(int song, float volume);
-
-    GameOptions options_;  // nur die Lautstärken
-    float music_level_ = 0;
-
     std::string data_dir_;
     std::unique_ptr<audio::AudioDevice> device_;
     audio::MusicPlaylist playlist_;
@@ -66,7 +66,9 @@ private:
     std::unique_ptr<audio::SfxPlayer> menu_;
     std::unique_ptr<audio::SfxPlayer> race_;
     audio::RaceSounds race_sounds_;
+    float master_ = audio::kDefaultGroupVolume;
     float volumes_[audio::kSoundGroups] = {audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
+                                           audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
                                            audio::kDefaultGroupVolume};
 };
 

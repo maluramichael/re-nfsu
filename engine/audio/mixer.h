@@ -58,10 +58,11 @@ private:
 };
 
 // Regler je Gruppe. Das Original hat neun (Caliko06 docs/re_audio_default.md: Grundwert 0.9 aus 0x4aa200,
-// Lautstärke einer Kategorie = Gesamt * Kategorie, 0x51cb70); hier drei: Musik (b1), Motor (b3) und Effekte
-// (Umgebung b2, Reifen b4, Menü). Der Gesamtregler ist Mixer::set_master_volume.
-enum class SoundGroup { Music = 0, Effects = 1, Engine = 2 };
-constexpr int kSoundGroups = 3;
+// Lautstärke einer Kategorie = Gesamt * Kategorie, 0x51cb70); hier die fünf des OPTIONS-Menüs neben dem
+// Gesamtregler (Mixer::set_master_volume): Musik (b1), Effekte (Umgebung b2, Menü), Motor (b3), Filmton und Sprache,
+// Reifen (b4).
+enum class SoundGroup { Music = 0, Effects = 1, Engine = 2, Speech = 3, Tire = 4 };
+constexpr int kSoundGroups = 5;
 constexpr float kDefaultGroupVolume = 0.9f;  // 0x4aa21e: mov eax, 0x3f666666
 
 // Eine laufende Stimme. Einstellungen dürfen aus jedem Faden gesetzt werden.

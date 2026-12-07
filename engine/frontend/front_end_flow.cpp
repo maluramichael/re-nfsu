@@ -216,7 +216,7 @@ void FrontEndFlow::show(Screen screen) {
         if (screen == Screen::UgShop) setup_garage_back();
         career_.setup(screen, *player_, background_.get(), language_);
         show_map_track();
-        open_dialog(career_.take_dialog());
+        open_career_dialog();
     } else
         setup_garage_back(), show_tuning();
 }
@@ -248,12 +248,18 @@ void FrontEndFlow::show_main_description() {
 void FrontEndFlow::press_options(MenuKey key) {
     if (const auto next = options_.press(screen_, key, *player_, language_))
         show(*next);
-    else
-        open_dialog(options_.take_dialog());
+    else if (const std::optional<uint32_t> message = options_.take_dialog())
+        open_dialog(*message, false);
 }
 
-void FrontEndFlow::open_dialog(std::optional<uint32_t> message) {
-    const FengPackage* p = message ? find_package(packages_, kDialog) : nullptr;
+void FrontEndFlow::open_career_dialog() {
+    if (const std::optional<uint32_t> message = career_.take_dialog()) open_dialog(*message, false);
+}
+
+// GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
+// Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
+void FrontEndFlow::open_dialog(uint32_t message, bool question) {
+    const FengPackage* p = find_package(packages_, kDialog);
     if (!p) return;
     dialog_ = std::make_unique<PackagePlayer>(*p);
     sounds_.push_back(UiSound::Dialog);
@@ -434,11 +440,13 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 show(Screen::Options);
             } else if (object_hash == feng_hash("Online"))
                 // Das Spiel ginge zu MU_Online_NetworkLogin.fng; die Server gibt es nicht mehr.
-                open_dialog(kServerDownText);
+                open_dialog(kServerDownText, false);
+            else if (object_hash == feng_hash("Customize") && career_.career() && !cars_.empty())
+                show(Screen::RideSelect);
             else
-                // STATISTICS (MU_UG_StatsScreen.fng, Profilzähler fehlen) und CUSTOMIZE RIDE
-                // (MU_MainMenuCarCustomize.fng) sind noch nicht gebaut.
-                open_dialog(kFeatureDisabledText);
+                // STATISTICS (MU_UG_StatsScreen.fng, Profilzähler fehlen) ist nicht gebaut; CUSTOMIZE RIDE braucht
+                // die Karrieredaten.
+                open_dialog(kFeatureDisabledText, false);
             break;
         case Screen::ModeSelect:
             for (const auto& [o, m] : mode_buttons_) {
@@ -470,7 +478,13 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             else if (screen_ == Screen::UgShop)
                 career_.move(screen_, 0, 0, *player_, background_.get(), language_);
             else
-                open_dialog(career_.take_dialog());
+                open_career_dialog();
+            break;
+        case Screen::RideSelect:
+            if (!car_locked()) open_garage(car(), false);
+            break;
+        case Screen::Garage:
+            garage_result(garage_.accept());
             break;
         case Screen::CarSelect:
         case Screen::Tuning:

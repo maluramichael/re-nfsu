@@ -28,6 +28,9 @@ struct RaceRequest {
     CarPartChoices parts;          // Optik des Autos aus CUSTOMIZE RIDE
 };
 
+// Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
+enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog };
+
 // Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
 struct MenuCar {
     std::string name;
@@ -94,8 +97,11 @@ public:
     void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
     void capture_joy(const JoyInput& input) { options_.capture_joy(input, *player_); }
 
-    // Autowahl und Tuning zeigen das gewählte Auto in 3D hinter dem Paket.
-    bool shows_car() const { return screen_ == Screen::CarSelect || screen_ == Screen::Tuning; }
+    // Autowahl, Tuning und Garage zeigen das gewählte Auto in 3D hinter dem Paket.
+    bool shows_car() const {
+        return screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::RideSelect ||
+               screen_ == Screen::Garage;
+    }
     const std::string& car() const;
     // Auto und Optikteile im Hintergrund: gewähltes Auto, Karriereauto oder leer (Hauptmenü).
     std::string shown_car() const;
@@ -117,7 +123,8 @@ private:
     void show_car();
     bool car_locked() const;
     bool track_locked() const;
-    void open_dialog(std::optional<uint32_t> message);
+    void open_career_dialog();
+    void open_dialog(uint32_t message, bool question);
     void press_options(MenuKey key);
     void show_main_description();
     void show_tuning();
@@ -150,6 +157,8 @@ private:
     bool tuning_labels_ready_ = false;
     CareerScreens career_;
     OptionsScreens options_;
+    GarageScreens garage_;
+    bool garage_career_ = false;    // Garage aus der Karriere (sonst CUSTOMIZE RIDE)
     std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;
 };

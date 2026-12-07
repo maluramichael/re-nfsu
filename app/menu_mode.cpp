@@ -59,10 +59,7 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
 }  // namespace
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
-    : ctx_(ctx),
-      menu_(ctx.device.get(), ctx.options.data_dir),
-      car_textures_(ctx.device.get()),
-      border_(ctx.device.get()) {
+    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), border_(ctx.device.get()) {
     menu_.flow().set_settings(&ctx.settings);
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);

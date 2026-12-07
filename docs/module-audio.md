@@ -11,7 +11,7 @@ Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp` und `
 - WAV-Schreiber zum Anhören dekodierter Ströme.
 - Fahrgeräusche (Reifen, Fahrtwind, Stöße, Schleifen an der Wand, Nitro, Schalten), Countdown und Menütöne.
 - EA Trax: Liedliste mit Schalter je Lied, wie im Original der Reihe nach.
-- Lautstärkeregler je Gruppe Musik, Effekte, Motor.
+- Lautstärkeregler je Gruppe Musik, Effekte, Motor, Filmton, Reifen und ein Gesamtregler.
 
 Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 = Strom 20 und Motorschleife C0U0): DirectSound-Puffer in 3 s mit 3,32 s Ton gefüllt, keine Unterläufe, kein DirectSound-Fehler. Angehört hat es noch niemand, das steht aus. Spektrogramm des dekodierten Menülieds: `audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte; Rauschen sähe gleichmäßig grau aus).
 
@@ -94,7 +94,7 @@ XP-Tauglichkeit: `dumpbin /imports nfsu_test.exe` zeigt DSOUND.dll nur mit Ordin
 
 ## Lautstärken
 
-Drei Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`. Vorgabe je 0.9 wie im Original (Konstruktor 0x4aa200). Wirksam ist Stimme mal Gruppe mal Gesamtregler (Original: Gesamt mal Kategorie, 0x51cb70). Für das Optionsmenü: `GameAudio::set_volume(group, 0..1)` und `volume(group)`, auch ohne Tongerät. Die Regler des Originals für Umgebung und Reifen fallen in `Effects`, Schaltgeräusche zählen zu `Engine`, Filmton läuft in `Effects` (im Original eigener Regler "Speech and Movie").
+Fünf Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`, `Speech`, `Tire`. Vorgabe je 0.9 wie im Original (Konstruktor 0x4aa200). Wirksam ist Stimme mal Gruppe mal Gesamtregler (Original: Gesamt mal Kategorie, 0x51cb70). Die sechs Regler unter OPTIONS, AUDIO (`nfsu.ini` `volume_*`) setzt `GameAudio::set_volumes`. Der Regler des Originals für die Umgebung fällt in `Effects`, Schaltgeräusche zählen zu `Engine`, die Reifenbänke zu `Tire`, Filmton zu `Speech`.
 
 ## EA Trax
 
@@ -134,7 +134,7 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 - Angehört hat noch niemand etwas davon; die Annahmen oben sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
 - Motorklang ist nur eine Schleife mit Tonhöhe. Das Spiel mischt vier Stimmketten über Kurven aus dem Patch-Modul (sound.md Abschnitt 5, Bedeutung I).
 - Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Sprache, Töne der anderen Autos mit Lage im Raum, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
-- Die Wahl der EA-Trax-Schalter und der Lautstärken wird noch nicht in `nfsu.ini` gespeichert.
+- Die Wahl der EA-Trax-Schalter wird noch nicht in `nfsu.ini` gespeichert, den EA-Trax-Bildschirm unter OPTIONS gibt es noch nicht.
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.

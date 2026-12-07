@@ -109,7 +109,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     // -traffic geht vor Event und nfsu.ini; traffic = off lässt nur die Autos weg.
     if (opt.traffic >= 0)
         setup.traffic_level = race_traffic_level(setup.traffic_level, setup.mode == DriveMode::Drift, opt.traffic);
-    setup.traffic_cars = opt.traffic >= 0 || ctx.traffic;
+    setup.traffic_cars = opt.traffic >= 0 || ctx.settings.traffic;
     // Zufall (Startplätze im Drag 0x4b4610, Verkehr): Prüfläufe starten fest. Der Wert kommt nicht aus der Uhr
     // (core/frame_clock.h ist die einzige Zeitquelle).
     static uint32_t races = 0;
@@ -174,7 +174,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
     input_.add_source(std::make_unique<KeyboardSource>(ctx.window, keyboard_bindings(chosen.bindings)));
     input_.add_source(std::make_unique<JoystickSource>(ctx.window.handle(), chosen.bindings));
-    ctx.audio.start_race(track_id_ % 19, catalog.car(opt.car).index);
+    const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
+    ctx.audio.start_race({catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
+                          setup.mode == DriveMode::Drift});
     SetWindowTextA(ctx.window.handle(), ("nfsu  |  " + sim_->track_info().name).c_str());
     log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
              track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
@@ -304,9 +306,15 @@ void RaceSession::update_pause() {
     if (key_pressed(VK_UP) && p->move_focus(0, -1)) ctx_.audio.menu_sound(audio::MenuSound::Up);
     if (key_pressed(VK_DOWN) && p->move_focus(0, 1)) ctx_.audio.menu_sound(audio::MenuSound::Down);
     std::string choice;
-    if (key_pressed(VK_RETURN) && p->focus() >= 0) choice = p->package().objects[size_t(p->focus())].name;
+    if (key_pressed(VK_RETURN) && p->focus() >= 0) {
+        choice = p->package().objects[size_t(p->focus())].name;
+        ctx_.audio.menu_sound(audio::MenuSound::Select);
+    }
     input_.update();
-    if (key_pressed(VK_ESCAPE) || input_.pressed(GameAction::Pause) || choice == "OptionName_1") {
+    const bool escape = key_pressed(VK_ESCAPE);
+    const bool resume = escape || input_.pressed(GameAction::Pause);  // Escape oder die belegte Pausetaste
+    if (resume) ctx_.audio.menu_sound(audio::MenuSound::Back);
+    if (resume || choice == "OptionName_1") {
         paused_ = false;
         hud_->show_screen("");
         log_line("Rennen: weiter");

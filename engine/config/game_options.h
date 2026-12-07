@@ -33,11 +33,8 @@ struct GameOptions {
     int jump_camera = 128;
     ControlBindings bindings = default_bindings();
 
-    // Wirksame Lautstärke 0..1: Gesamtregler mal Regler (0x5a4d13).
-    float gain(VolumeKind kind) const {
-        const float master = float(volume[0]) / kVolumeSteps;
-        return kind == VolumeKind::Master ? master : master * float(volume[static_cast<size_t>(kind)]) / kVolumeSteps;
-    }
+    // Stellung eines Reglers 0..1. Wirksam ist Gesamtregler mal Regler (0x5a4d13), das rechnet der Mischer.
+    float slider(VolumeKind kind) const { return float(volume[static_cast<size_t>(kind)]) / kVolumeSteps; }
 };
 
 struct OptionField {

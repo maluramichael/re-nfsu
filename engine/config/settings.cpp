@@ -27,7 +27,7 @@ bool split_line(std::string line, std::string& key, std::string& value) {
 
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
-           k == "skip_intro" || find_option_field(k) != nullptr;
+           k == "skip_intro" || k == "traffic" || find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {
@@ -63,6 +63,8 @@ void parse_settings(const std::string& text, Settings& s) {
             d.blur_borders = value == "blur";
         else if (key == "skip_intro" && flag)
             s.skip_intro = value == "1";
+        else if (key == "traffic" && (value == "original" || value == "off"))
+            s.traffic = value == "original";
         else
             set_option(s.options, key, value);  // unbekannt oder ungültig: nichts ändert sich
     }

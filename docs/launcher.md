@@ -8,7 +8,7 @@ Ein Win32-Dialog mit fünf Reitern, gebaut wie die Engine (v141_xp, statische Ru
 
 | Datei | Inhalt | Code |
 |---|---|---|
-| `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro` und die Schlüssel des OPTIONS-Menüs (`engine/config/game_options.cpp`) | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
+| `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro`, `traffic` und die Schlüssel des OPTIONS-Menüs (`engine/config/game_options.cpp`) | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
 | `launcher.ini` daneben | Spielordner (nur wenn er von der Vorgabe abweicht), die Startschalter vom Reiter "Developer", "Also pass display and intro settings as switches" | `launcher/launcher_logic.cpp` |
 
 Startschalter ohne ini-Schlüssel hängt der Launcher beim Start an. Das Fenster des Spiels schreibt Modus und Größe beim Beenden selbst in `nfsu.ini` zurück.

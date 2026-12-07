@@ -5,10 +5,13 @@
 #include <cmath>
 #include <string>
 
+#include "assets/chunk.h"
 #include "check.h"
 #include "config/settings.h"
+#include "core/file.h"
 #include "frontend/feng_hash.h"
 #include "frontend/front_end_flow.h"
+#include "game/career.h"
 #include "game/player_input.h"
 
 using namespace nfsu;
@@ -92,9 +95,9 @@ NFSU_TEST(options_settings_round_trip) {
     check(s.options.volume[0] == 9 && s.options.volume[5] == 9 && !s.options.manual_transmission &&
               s.options.track_map == TrackMapMode::ThreeD && s.options.jump_camera == 128,
           "Vorgaben");
-    check(std::fabs(s.options.gain(VolumeKind::Music) - 0.81f) < 1e-5f &&
-              std::fabs(s.options.gain(VolumeKind::Master) - 0.9f) < 1e-5f,
-          "Lautstärke = Gesamtregler mal Regler");
+    check(std::fabs(s.options.slider(VolumeKind::Music) - 0.9f) < 1e-5f &&
+              std::fabs(s.options.slider(VolumeKind::Master) - 0.9f) < 1e-5f,
+          "Reglerstellung 0..1");
     parse_settings(
         "volume_master = 5\nvolume_music = 0\ntransmission = manual\nspeed_units = mph\ntrack_map = off\n"
         "drive_camera = bumper\njump_camera = 0\nbind_throttle = W, None, Joy 8\n",
@@ -293,4 +296,27 @@ NFSU_TEST_DATA(options_screens_flow) {
     press(flow, MenuKey::Back);
     press(flow, MenuKey::Back);
     check(flow.screen() == Screen::MainMenu && focused(flow) == "Options", "zurück ins Hauptmenü auf OPTIONS");
+}
+
+// Mit Karrieredaten (wie im Spiel) führt CUSTOMIZE RIDE in die Garage, OPTIONS bleibt daneben erreichbar.
+NFSU_TEST_DATA(options_and_garage_from_main_menu) {
+    using Screen = FrontEndFlow::Screen;
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    Career career(load_career_events(frontb), load_upgrade_prices(frontb));
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.update(3000);
+    press(flow, MenuKey::Down, 2);
+    check(focused(flow) == "Customize", "Fokus auf CUSTOMIZE RIDE");
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::RideSelect && !flow.dialog(), "CUSTOMIZE RIDE: Autowahl der Garage");
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::Garage, "Enter: Garage mit " + flow.car());
+    press(flow, MenuKey::Back);
+    press(flow, MenuKey::Back);
+    check(flow.screen() == Screen::MainMenu, "zurück ins Hauptmenü");
+    press(flow, MenuKey::Down, 3);
+    check(focused(flow) == "Options", "Fokus auf OPTIONS");
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::Options, "OPTIONS öffnet");
 }

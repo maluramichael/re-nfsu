@@ -17,7 +17,9 @@ enum class Screen {
     UgShop,
     Options,
     OptionsList,
-    OptionsControls
+    OptionsControls,
+    RideSelect,  // CUSTOMIZE RIDE: Autowahl (MU_MainMenuCarCustomize)
+    Garage,      // Optik und Knoten der Garage (garage_screens.h)
 };
 
 inline bool is_career_screen(Screen s) {

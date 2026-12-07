@@ -114,7 +114,7 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 - Antwortarten 1, 0x301 und 0x501 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
 - Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
 - Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge und Bestzeit, kein Rückwärts, keine Mehrstreckenliste. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
-- Hauptmenü: STATISTICS und CUSTOMIZE RIDE melden "disabled" (Abschnitt Optionen und Hauptmenü).
+- Hauptmenü: STATISTICS meldet "disabled", PLAY ONLINE "Server down" (Abschnitt Optionen und Hauptmenü). GO UNDERGROUND steht in `module-race.md`, CUSTOMIZE RIDE in `module-garage.md`.
 - Escape schließt das Fenster (`Window::handle_message`), daher ist "Zurück" die Rücktaste.
 - Maus, DirectInput, Ton (`NotifySoundMessage`) fehlen.
 - Objekttypen außer 1, 2, 5, 9 (Film, Modell, Multi-Image) werden nicht gezeichnet; Objekte mit Flag 0x100000 (Bibliotheksverweis, FUN_00502840) werden wie normale gelesen.
@@ -213,7 +213,8 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen; Funktionsname
 |---|---|
 | OPTIONS | Optionen (unten) |
 | PLAY ONLINE | Meldung 0xd97a0791 "The master server is currently down. Please try again later." (die Server gibt es nicht mehr; Wahl des Textes ist unsere) |
-| STATISTICS, CUSTOMIZE RIDE | Meldung 0xf3bd7d4e "Sorry, this feature is currently disabled." |
+| STATISTICS | Meldung 0xf3bd7d4e "Sorry, this feature is currently disabled." |
+| CUSTOMIZE RIDE | Garage (`module-garage.md`); ohne Karrieredaten dieselbe Meldung |
 
 STATISTICS ist nicht gebaut: der Bildschirm (0x4ea210) zeigt je Rennart Starts, Siege und Stilpunkte, dazu Niederlagen, Gesamtstrecke und Totalschäden aus Zählern des Fahrerprofils (0x7681a8 ff.). Der Karrierestand der Engine hält nur den Zustand je Event, daraus ließen sich keine richtigen Zahlen rechnen.
 
@@ -223,7 +224,7 @@ Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d46
 
 | Rubrik | Zeilen (Fundstelle) | Wirkung |
 |---|---|---|
-| AUDIO (0x4d1f30) | Volume, Speech and Movie, Music, Sound Effects, Car, Tire Volume; Regler 0 bis 1 in Schritten von 0,1 auf zehn Balken, im Abbild alle 0,9 | wirksam = Gesamt mal Regler (0x5a4d13). Musik und Motor sofort, Filme mit Speech. Sound Effects und Tire sind gespeichert, die Töne dazu fehlen noch |
+| AUDIO (0x4d1f30) | Volume, Speech and Movie, Music, Sound Effects, Car, Tire Volume; Regler 0 bis 1 in Schritten von 0,1 auf zehn Balken, im Abbild alle 0,9 | wirksam = Gesamt mal Regler (0x5a4d13), sofort; je Regler eine Gruppe des Mischers (`docs/module-audio.md`) |
 | CAMERA (0x4d2700) | Favorite Drive Camera: Far, Close, Bumper Cam (Plätze 0x758928); Jump Cameras: Regler 0 bis 255, Schritt 64 | Startansicht und Stufe der Sprungkamera |
 | CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung. Stability Control gibt es in der Physik nicht (Meldung) |
 | CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Keine Kraftrückmeldung (Meldung) |
