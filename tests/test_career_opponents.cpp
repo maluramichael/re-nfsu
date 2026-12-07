@@ -82,6 +82,7 @@ NFSU_TEST_DATA(career_presets_without_paint) {
                 const uint8_t m = solid.groups[g].material_slot;
                 if (m < solid.material_hashes.size() && solid.material_hashes[m] == string_hash("CARSKIN")) {
                     ++paint_groups;
+                    // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): nur float, Bytevergleich gewollt
                     wrong += std::memcmp(&look.material, &fallback, sizeof(fallback)) != 0;
                 }
             }

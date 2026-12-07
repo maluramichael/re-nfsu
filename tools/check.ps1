@@ -13,14 +13,17 @@ $ErrorActionPreference = "Stop"
 # Projekt
 $Arch = "x86"                          # x64 für Projekte ohne XP-Ziel
 $Folders = "engine|app|launcher|setup|tests|common|winui|validate"   # eigener Code
-$Extensions = "c|cpp|h"                # z. B. "c|cpp|h|inc"
+$Extensions = "c|cpp|h"
 $TestExe = ".local/bin-{0}/nfsu_test.exe"    # {0} = asan oder leak; alle Exes der Prüf-Builds liegen dort (ReCheck.cmake)
 $DataDir = ".local/game"               # Spielordner; nur mit -Full, sonst laufen die Tests ohne Spieldaten
-$TestArgs = @("{data}")               # nfsu_test <spielordner> [filter] (common/src/test_main.cpp)
+$TestArgs = @("{data}")                # nfsu_test <spielordner> [filter] (common/src/test_main.cpp)
 $BackgroundEnv = "NFSU_BACKGROUND"     # Abschnitt 18
 $CmakeArgs = @()
-$TidyTargets = @("nfsu_shaders")       # erzeugte Header, die clang-tidy zum Lesen braucht
-$BuildGate = "re-nfsu-build"           # dieselbe Sperre wie tools/build.ps1 (höchstens zwei Builds)
+$DataEnv = ""
+$BuildTarget = ""
+$AsanOptions = ""
+$TidySkip = ""
+$TidyTargets = @("nfsu_shaders")       # erzeugte Header, die clang-tidy zum Lesen braucht (nicht in der Vorlage)
 # Testläufe höchstens 3 GB je Prozess (Job Object, re/mem_limit.h); nur ein kleinerer Wert von außen bleibt.
 if (-not $env:NFSU_TEST_MEM_MB -or [int]$env:NFSU_TEST_MEM_MB -le 0 -or [int]$env:NFSU_TEST_MEM_MB -gt 3072) { $env:NFSU_TEST_MEM_MB = "3072" }
 
@@ -64,10 +67,11 @@ function Initialize-Build([string]$mode) {
 function Invoke-Tests([string]$mode) {
 	$dir = Initialize-Build $mode
 	# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner (HANDBUCH.md Abschnitt 1).
-	$gate = [System.Threading.Semaphore]::new(2, 2, $BuildGate)
+	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 	$null = $gate.WaitOne()
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
-	try { & $script:cmakeExe --build $dir -j 4 -- -k 0 | Out-Host; $built = $LASTEXITCODE }
+	$target = if ($BuildTarget) { @("--target", $BuildTarget) } else { @() }
+	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 	finally { $null = $gate.Release(); $gate.Dispose() }
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 	Set-Item "env:$BackgroundEnv" "1"
@@ -77,10 +81,22 @@ function Invoke-Tests([string]$mode) {
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	# Fremde ASAN_OPTIONS nie übernehmen: continue_on_error=1 listet Funde und endet trotzdem mit 0.
 	Remove-Item env:ASAN_OPTIONS -ErrorAction SilentlyContinue
-	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Out-Host
+	if ($AsanOptions) { $env:ASAN_OPTIONS = $AsanOptions }
+	# Ohne -Full fehlt die Variable ganz: so werden Daten-Fälle übersprungen statt an einem leeren Ordner zu scheitern.
+	if ($DataEnv) {
+		Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue
+		if ($Full) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
+	}
+	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
 	$code = $LASTEXITCODE
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
+	if ($mode -eq "leak") {
+		# Die Zeile kommt aus re::leaked_bytes (common/include/re/leak_check.h). Fehlt sie, wurde nichts gemessen.
+		$m = $output | Select-String '^leaks: (\d+) bytes in (\d+) measurements' | Select-Object -Last 1
+		if (-not $m -or [long]$m.Matches[0].Groups[2].Value -eq 0) { throw "Leckprüfung hat nichts gemessen: das Testprogramm muss jeden Fall über re::leaked_bytes laufen lassen (HANDBUCH.md Abschnitt 26)" }
+		if ([long]$m.Matches[0].Groups[1].Value -gt 0) { throw "Leckprüfung: $($m.Matches[0].Groups[1].Value) Byte liegen geblieben" }
+	}
 }
 
 foreach ($step in $steps) {
@@ -121,11 +137,11 @@ foreach ($step in $steps) {
 				}
 			}
 			# ponytail: Header werden nur über eine geprüfte .cpp mitgeprüft; reine Header-Änderungen fängt -All.
-			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' })
+			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' -and (-not $TidySkip -or $_ -notmatch $TidySkip) })
 			if (-not $files) { Write-Host "keine geänderten .cpp"; continue }
 			$dir = Initialize-Build "asan"
-			foreach ($t in $TidyTargets) { & $script:cmakeExe --build $dir --target $t | Out-Host; if ($LASTEXITCODE -ne 0) { throw "Build ($t) fehlgeschlagen" } }
-			$db =@((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })
+			foreach ($tt in $TidyTargets) { & $script:cmakeExe --build $dir --target $tt | Out-Host; if ($LASTEXITCODE -ne 0) { throw "Build ($tt) fehlgeschlagen" } }
+			$db = @((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })
 			$files = @($files | Where-Object { $db -contains [IO.Path]::GetFullPath((Join-Path $repo $_)) })
 			if (-not $files) { Write-Host "geänderte Dateien gehören zu keinem Ziel"; continue }
 			$m = if ($Arch -eq "x86") { "--extra-arg=-m32" } else { "--extra-arg=-m64" }

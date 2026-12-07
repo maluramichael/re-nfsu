@@ -25,7 +25,7 @@ if ($configure.Count) {
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
 # Höchstens zwei Builds gleichzeitig auf dem Rechner (parallele Agenten in Worktrees, der Autor spielt nebenher).
-$slots = New-Object System.Threading.Semaphore(2, 2, "re-nfsu-build")
+$slots = New-Object System.Threading.Semaphore(2, 2, "re-build")
 $null = $slots.WaitOne()
 try {
 	cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarning=false
