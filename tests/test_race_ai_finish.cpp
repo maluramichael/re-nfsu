@@ -3,6 +3,8 @@
 // 32 Strecken Autos in Schleifen von Rücksetzungen auf denselben Routenknoten (1006 vorwärts: alle vier 53- bis 68-mal
 // auf Knoten 4), auf 1003 rückwärts brauchte der FOCUS 237 s und 10 Rücksetzungen (docs/module-race.md, Abschnitt
 // "KI über ganze Rennen").
+#include <float.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -25,11 +27,29 @@ namespace {
 
 // Grenzen der Rücksetzungen. Eine Schleife wie vorher setzt ein Auto alle 2 bis 8 s zurück, also Dutzende Male je
 // Rennen; ein Unfall dann und wann bleibt erlaubt (die Routen-KI fährt nicht auf dem Straßennetz des Originals, siehe
-// ai_driver.h). Gemessen am 07.12.2026 auf allen 32 Strecken: höchstens 4 je Auto, für alle vier zusammen höchstens 8
-// (1107, 8,2 km) bzw. 6 auf 4,7 km (1102), im Schnitt 2,3 je Rennen.
+// ai_driver.h). Gemessen am 07.12.2026 auf allen 32 Strecken (FPU 24 Bit): höchstens 3 je Auto, für alle vier zusammen
+// höchstens 8 (1107, 8,2 km) bzw. 3 auf 3,1 km (1005), im Schnitt 1,7 je Rennen.
 constexpr int kMaxResetsPerCar = 4;
 constexpr float kResetsPerKm = 1.0f;  // alle Autos zusammen, dazu kResetsSpare
 constexpr int kResetsSpare = 3;
+
+// Wie im Spiel: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit (gfx/device.cpp). Die Rennen reagieren
+// darauf (in 53 Bit andere Rücksetzungen); ohne das hinge das Ergebnis davon ab, ob vorher ein Testfall ein Gerät
+// angelegt oder die FPU umgestellt hat (race_time_trials). Danach wieder wie vorher.
+struct Fpu24 {
+    unsigned int before = 0;
+    Fpu24() {
+        unsigned int now = 0;
+        _controlfp_s(&before, 0, 0);
+        _controlfp_s(&now, _PC_24, _MCW_PC);
+    }
+    ~Fpu24() {
+        unsigned int now = 0;
+        _controlfp_s(&now, before, _MCW_PC);
+    }
+    Fpu24(const Fpu24&) = delete;
+    Fpu24& operator=(const Fpu24&) = delete;
+};
 
 struct Course {
     int id = 0;
@@ -145,6 +165,7 @@ void judge(const std::string& name, const Outcome& o, int needed) {
 
 // Alle 32 Strecken mit Richtung, je eine Runde, ohne Verkehr. Rund 100 s. NFSU_TEST_AI_TRACK=1003r fährt nur eine.
 NFSU_TEST_DATA(race_ai_finish_all_tracks) {
+    const Fpu24 fpu;
     const char* only = std::getenv("NFSU_TEST_AI_TRACK");
     for (const Course& c : race_courses(game_dir)) {
         if (only && *only && c.name() != only) continue;
@@ -156,6 +177,7 @@ NFSU_TEST_DATA(race_ai_finish_all_tracks) {
         setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
         // Diagnose: NFSU_TEST_AI_TRAFFIC=1..3 fährt mit Verkehr dieser Stufe (die Grenzen gelten für Rennen ohne).
         if (const char* level = std::getenv("NFSU_TEST_AI_TRAFFIC")) setup.traffic_level = std::atoi(level);
+        if (const char* seed = std::getenv("NFSU_TEST_AI_SEED")) setup.seed = uint32_t(std::atoi(seed));
         if (const char* car = std::getenv("NFSU_TEST_AI_CAR")) setup.player_car = car;  // anderes Spielerauto
         const Outcome o = drive(game_dir, setup, c.name());
         judge(c.name(), o, int(o.finish.size()));
@@ -165,6 +187,7 @@ NFSU_TEST_DATA(race_ai_finish_all_tracks) {
 // Lap Knock Out auf 1003 rückwärts über drei Runden wie in der Karriere (Events 5 und 10, Karte 3514): drei scheiden
 // aus, einer gewinnt, keine Schleife von Rücksetzungen. Drei Runden fahren zweimal über die Naht der KI-Linie am Start.
 NFSU_TEST_DATA(race_ai_knockout_1003r) {
+    const Fpu24 fpu;
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
     const std::vector<CareerEvent> events = load_career_events(frontb);
     const std::vector<CarPreset> presets = load_car_presets(frontb);

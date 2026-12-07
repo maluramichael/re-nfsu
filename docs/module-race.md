@@ -250,38 +250,41 @@ Vorher kamen auf 18 der 32 Strecken nicht alle ins Ziel: 1006, 1006r, 1007, 1007
 | Wandkontakt unter dem Boden. Die Kugeln (r = 1 m, 0,6 m über dem Schwerpunkt) reichen 0,4 m unter die Fahrbahn und trafen die Oberkante von Wänden der Ebene darunter | 1003 auf der Brücke bei (960, 359): Wand 34 reicht von z 38,8 bis 51,5, die Fahrbahn liegt bei 51,7, das Auto fiel in einem Bild von 127 auf 38 km/h; 1105 an der Stirnseite der Sprungrampe bei (1288, -911) | `resolve_wall_contacts` übergeht Kontakte unterhalb des Schwerpunkts. Im Spiel ist das Auto ein Körper über dem Boden (GJK, 0x4655f0..0x46a930), der solche Kanten nicht erreicht. Gilt für alle Autos |
 | Sichtprüfung in Höhe des Autos und Ausweichen bis 12 m seitlich | 1106 bei (958, 349): Ziel seitlich auf der Brücke, die Linie darunter | Mit eigener Linie wird in deren Höhe geprüft, ohne seitliches Ausweichen (dann ein Ziel nah auf der Linie) |
 | Kurventempo aus der Krümmung der Route | Die Linie liegt bis 80 m neben der Route | Krümmung der eigenen Linie |
+| Vollgas bei vollem Lenkeinschlag. Die Fahrphysik gibt mit Gas weniger Lenkwinkel frei (0x460a80, Pedalanteil in `Vehicle::steering`), das RX7 schob über die Linie hinaus und streifte Wände | 1001 bei (1845, -757): Lenkung 1,5 s auf Anschlag bei 117 km/h, 10 m neben der Linie; mit FOCUS als Spielerauto 3 statt 48 Rücksetzungen | Reicht der volle Einschlag nicht (Kursfehler über `full_steer_angle`, über 10 m/s), geht die KI vom Gas |
 
-Ergebnis am 07.12.2026, Zielzeit in s und Rücksetzungen je Auto (Spieler RX7, FOCUS, CIVIC, ECLIPSE):
+Ergebnis am 07.12.2026 (FPU 24 Bit wie im Spiel), Zielzeit in s und Rücksetzungen je Auto (Spieler RX7, FOCUS, CIVIC, ECLIPSE):
 
 | Strecke | vorwärts | rückwärts |
 |---|---|---|
-| 1001 | 185/3, 151/0, 144/0, 150/0 | 156/0, 157/0, 146/0, 151/0 |
-| 1002 | 114/1, 126/0, 115/0, 135/0 | 137/0, 134/0, 123/0, 138/0 |
-| 1003 | 109/0, 104/0, 112/0, 113/0 | 141/3, 112/0, 105/0, 114/0 |
-| 1004 | 143/1, 113/0, 123/0, 113/1 | 124/0, 113/0, 121/0, 119/0 |
-| 1005 | 100/1, 110/0, 96/0, 119/0 | 134/2, 108/0, 101/0, 108/0 |
-| 1006 | 101/1, 101/0, 94/0, 100/0 | 129/2, 98/0, 104/0, 97/0 |
-| 1007 | 102/0, 111/0, 105/0, 110/0 | 105/0, 106/0, 102/0, 107/0 |
-| 1008 | 119/1, 106/0, 108/0, 91/0 | 93/1, 100/0, 94/0, 103/0 |
-| 1102 | 179/4, 133/0, 165/1, 128/1 | 143/0, 162/1, 126/0, 159/1 |
-| 1103 | 268/4, 229/0, 203/0, 233/0 | 241/1, 202/0, 206/0, 204/1 |
-| 1104 | 267/1, 226/1, 254/1, 235/2 | 271/3, 228/1, 231/0, 235/0 |
-| 1105 | 244/1, 225/0, 264/2, 216/2 | 237/2, 238/0, 219/0, 233/0 |
-| 1106 | 245/3, 236/0, 205/0, 260/1 | 255/2, 222/1, 242/0, 226/1 |
-| 1107 | 327/3, 259/1, 292/2, 260/2 | 266/2, 266/0, 241/0, 277/0 |
-| 1108 | 216/3, 184/0, 204/0, 175/1 | 215/0, 176/0, 200/0, 193/0 |
-| 1109 | 228/1, 243/0, 207/0, 238/0 | 239/2, 210/1, 227/0, 203/0 |
+| 1001 | 171/2, 157/0, 155/0, 154/0 | 154/1, 154/0, 159/0, 158/0 |
+| 1002 | 119/0, 133/0, 123/0, 142/0 | 126/0, 146/0, 127/0, 138/0 |
+| 1003 | 117/1, 104/0, 113/0, 114/0 | 116/1, 112/0, 114/0, 119/0 |
+| 1004 | 123/1, 116/0, 127/0, 113/0 | 138/0, 119/0, 120/0, 117/0 |
+| 1005 | 122/2, 110/0, 104/1, 119/0 | 128/1, 106/0, 104/0, 108/0 |
+| 1006 | 107/1, 102/0, 97/0, 105/0 | 142/0, 100/0, 103/0, 97/0 |
+| 1007 | 110/0, 111/0, 107/0, 111/0 | 115/0, 107/0, 100/0, 107/0 |
+| 1008 | 110/0, 105/0, 110/0, 102/0 | 110/2, 101/0, 96/0, 102/0 |
+| 1102 | 189/3, 141/0, 169/1, 123/0 | 146/1, 170/1, 127/0, 176/1 |
+| 1103 | 262/2, 245/1, 207/0, 254/1 | 236/1, 209/0, 206/0, 197/0 |
+| 1104 | 281/1, 236/0, 264/1, 223/0 | 220/0, 229/1, 235/0, 235/0 |
+| 1105 | 254/0, 236/1, 256/1, 216/0 | 250/2, 241/0, 227/0, 240/0 |
+| 1106 | 257/3, 244/1, 204/0, 255/1 | 260/1, 222/1, 259/1, 206/0 |
+| 1107 | 287/2, 287/2, 291/2, 268/2 | 273/0, 275/0, 248/1, 273/0 |
+| 1108 | 218/0, 186/0, 206/0, 173/1 | 186/0, 187/0, 196/0, 185/0 |
+| 1109 | 214/1, 232/0, 203/0, 236/0 | 252/1, 209/0, 233/0, 209/1 |
 
-Zusammen 73 Rücksetzungen in 32 Rennen, höchstens 4 je Auto, 48 davon beim Spielerauto. Eine längere Vorausschau (0,8 statt 0,55 s Fahrzeit) senkte das nur auf 71, ließ das Spielerauto auf 1001 aber 25 statt 15 s von 45 s quietschen (`audio_race_drive`), darum nicht übernommen.
+Zusammen 53 Rücksetzungen in 32 Rennen, höchstens 3 je Auto, 30 davon beim Spielerauto. Ohne die Gasregel waren es 73 (48 beim Spielerauto, höchstens 4 je Auto). Eine längere Vorausschau (0,8 statt 0,55 s Fahrzeit) half kaum (71) und ließ das Spielerauto auf 1001 25 statt 15 s von 45 s quietschen (`audio_race_drive`), Lenken nach der Bewegungsrichtung statt der Wagenachse und weniger Lenkverstärkung bei Tempo machten es schlechter; nicht übernommen. Die Rennen reagieren auf die Genauigkeit der FPU, darum stellt der Test sie wie Direct3D im Spiel auf 24 Bit (`race_time_trials` stellt sie im Testlauf ebenfalls um und nicht zurück, alle späteren Fälle laufen dann in 24 Bit).
 
-Lap Knock Out, Events 5 und 10: drei scheiden aus, Sieger nach 301 bzw. 329 s, zusammen eine Rücksetzung. Vorher (Karte 3508) wurde der FOCUS auf 1003 rückwärts immer wieder auf Knoten 23 (876,4, 350,5) gesetzt.
+Lap Knock Out, Events 5 und 10: drei scheiden aus, Sieger nach 301 bzw. 304 s, zusammen zwei Rücksetzungen. Vorher (Karte 3508) wurde der FOCUS auf 1003 rückwärts immer wieder auf Knoten 23 (876,4, 350,5) gesetzt.
 
-Kosten: Die gemeinsame Linie braucht beim Laden eines Rennens 0,4 s (1008 rückwärts, gemessen) bis geschätzt 3 s (1107, 8,2 km: 2,0 s gemessen mit 70 m Suchbreite, mit 100 m sind es 1,4-mal so viele Kandidaten).
+Kosten: Die gemeinsame Linie braucht beim Laden eines Rennens 0,4 s (1008 rückwärts, gemessen) bis geschätzt 2 bis 3 s (1107, 8,2 km: 2,0 s gemessen mit 70 m Suchbreite, mit 100 m sind es 1,4-mal so viele Kandidaten, das Glätten überspringt seither unveränderte Punkte). Auf dem Entwicklungsrechner: `race_start_all_tracks` 33 statt 4 s, `career_all_stages_drive` 56 statt 26 s, `race_ai_finish_all_tracks` 87 s, der ganze Testlauf rund 340 bis 440 s statt rund 190 s (der Vergleichslauf ohne diese Karte lief mit funktionierendem Direct3D und anderem FPU-Zustand, die Zahlen sind nur ungefähr vergleichbar). Die Ladezeit auf XP-Testrechner (XP) ist nicht gemessen.
+
+Der Prüffahrer der Zeitfahrten nutzt dieselbe `build_racing_line`. Die Höhe je Zustand ändert seine Linie dort, wo eine Ebene wechselte; die Zeiten in der Tabelle "Zeiten und Rechnung" sind damit nicht neu gemessen (`race_time_trials` besteht weiter).
 
 Offen:
-- Die meisten verbliebenen Rücksetzungen hat das Spielerauto (RX7 mit `-autodrive`, ohne Gummiband). Es pendelt bei 30 bis 75 km/h mit vollem Lenkeinschlag um die Linie und streift Wände (1107 bei (2236, -526)). Lenkung und Tempo der KI sind eigene Werte und nicht abgestimmt.
+- Die meisten verbliebenen Rücksetzungen hat das Spielerauto (RX7 mit `-autodrive`, ohne Gummiband). Es pendelt bei 30 bis 120 km/h mit vollem Lenkeinschlag um die Linie und streift Wände (1107 bei (2236, -526), 1001 bei (1845, -757)). Mit FOCUS als Spielerauto sind es 3 statt 48 (vor der Gasregel). Lenkung und Tempo der KI sind eigene Werte und nicht je Auto abgestimmt (das RX7 hat laut Messfahrt die höchste Querbeschleunigung, 12,3 m/s², liegt also wohl an Lenkwinkel und Lenkgeschwindigkeit).
 - Über Lücken (Sprünge) findet `build_racing_line` keinen Anschluss und führt die Linie gerade weiter (1001 bei 3768 bis 3793 m, 1002 bei 3175 bis 3205 m, 1105 bei 2979 bis 3014 m). Ob die KI dort schnell genug für den Sprung ist, prüft nur das Ergebnis; zu langsame Autos fängt die Rücksetzzone vom Typ 3 darunter (wie im Original).
-- Mit Verkehr ist das ganze Rennen nicht gemessen (`RaceSimulation::reset_ahead` wiederholt dann weiter voraus).
+- Mit Verkehr prüft nur `traffic_race_sim` ganze Rennen (1001 und 1102, besteht); die übrigen Strecken sind mit Verkehr nicht gemessen (`NFSU_TEST_AI_TRAFFIC=2`, `NFSU_TEST_AI_SEED=n` fahren den Test mit Verkehr, die Grenzen gelten aber für Rennen ohne).
 - Belegt gegen das Original ist nur der Zweig des Zurücksetzens. Die Linie selbst ist eine eigene Regel, die KI des Spiels fährt auf dem Straßennetz (0x34121/22).
 
 ## Abweichungen vom Original
