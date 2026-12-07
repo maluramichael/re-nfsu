@@ -23,6 +23,7 @@ public:
     void update(float dt) override;
     void draw() override;
     void release_device_resources() override { border_.release(); }
+    void observe(autopilot::Scene& scene) const override;
 
 private:
     void press_scripted(float dt);

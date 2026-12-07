@@ -87,7 +87,8 @@ BEGIN
 
     GROUPBOX        "Driving, sound, view", -1, 3, 87, 348, 66
     AUTOCHECKBOX    "AI drives", IDC_SW_AUTODRIVE, 9, 99, 52, 12
-    AUTOCHECKBOX    "Test pilot", IDC_SW_TESTPILOT, 69, 99, 54, 12
+    LTEXT           "Over-car", -1, 66, 101, 30, 10
+    EDITTEXT        IDC_SW_OVERCAR, 96, 99, 30, 12, ES_AUTOHSCROLL
     AUTOCHECKBOX    "Mute", IDC_SW_MUTE, 131, 99, 46, 12
     AUTOCHECKBOX    "Debug", IDC_SW_DEBUG, 187, 99, 40, 12
     AUTOCHECKBOX    "Show collision walls", IDC_SW_WALLS, 235, 99, 110, 12
@@ -104,13 +105,11 @@ BEGIN
     LTEXT           "Profiles", -1, 280, 136, 27, 10
     EDITTEXT        IDC_SW_PROFILES, 309, 134, 36, 14, ES_AUTOHSCROLL
 
-    GROUPBOX        "Test runs", -1, 3, 155, 348, 64
+    GROUPBOX        "Test runs", -1, 3, 155, 348, 79
     AUTOCHECKBOX    "Background mode", IDC_SW_BACKGROUND, 9, 166, 74, 12
     AUTOCHECKBOX    "Pass display and intro too", IDC_AS_SWITCHES, 87, 166, 100, 12
     LTEXT           "Career event", -1, 189, 168, 44, 10
     EDITTEXT        IDC_SW_EVENT_ID, 234, 166, 26, 14, ES_AUTOHSCROLL
-    LTEXT           "Auto career", -1, 267, 168, 40, 10
-    EDITTEXT        IDC_SW_AUTOCAREER, 310, 166, 35, 14, ES_AUTOHSCROLL
     LTEXT           "Screenshot to", -1, 9, 183, 46, 10
     EDITTEXT        IDC_SW_SHOT, 57, 181, 172, 14, ES_AUTOHSCROLL
     LTEXT           "at second", -1, 235, 183, 46, 10
@@ -122,9 +121,16 @@ BEGIN
     EDITTEXT        IDC_SW_FIXED_DT, 189, 199, 40, 14, ES_AUTOHSCROLL
     LTEXT           "s", -1, 232, 201, 8, 10
     AUTOCHECKBOX    "Turbo (no drawing)", IDC_SW_TURBO, 247, 200, 98, 12
+    AUTOCHECKBOX    "Autopilot", IDC_SW_AUTOPILOT, 9, 218, 46, 12
+    AUTOCHECKBOX    "Showcase", IDC_SW_SHOWCASE, 59, 218, 47, 12
+    AUTOCHECKBOX    "Sound", IDC_SW_SHOWCASE_SOUND, 108, 218, 34, 12
+    LTEXT           "Window x,y,w,h", -1, 146, 220, 54, 10
+    EDITTEXT        IDC_SW_SHOWCASE_WINDOW, 200, 217, 74, 14, ES_AUTOHSCROLL
+    LTEXT           "Speed", -1, 280, 220, 24, 10
+    EDITTEXT        IDC_SW_SHOWCASE_SPEED, 306, 217, 39, 14, ES_AUTOHSCROLL
 
-    LTEXT           "Command line (with background, screenshot, quit or turbo the game ignores nfsu.ini):", -1, 4, 222, 346, 10
-    EDITTEXT        IDC_CMDLINE, 3, 233, 348, 26, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    LTEXT           "Command line (background, screenshot, quit, turbo and showcase ignore nfsu.ini):", -1, 4, 236, 346, 9
+    EDITTEXT        IDC_CMDLINE, 3, 245, 348, 16, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
 END
 
 IDD_PAGE_OPTIONS DIALOGEX 0, 0, 354, 262

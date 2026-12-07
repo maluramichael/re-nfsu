@@ -228,6 +228,28 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
+void Window::inject_key(int vk, bool down) {
+    injected_ = true;
+    handle_message(down ? WM_KEYDOWN : WM_KEYUP, WPARAM(vk), 0);
+    injected_ = false;
+}
+
+void Window::inject_char(char c) {
+    injected_ = true;
+    handle_message(WM_CHAR, WPARAM(static_cast<unsigned char>(c)), 0);
+    injected_ = false;
+}
+
+void Window::show_tile(int x, int y, int w, int h) {
+    SetWindowPos(hwnd_, HWND_TOP, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+    RECT cr;
+    if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0 && (cr.right != width_ || cr.bottom != height_)) {
+        width_ = cr.right;
+        height_ = cr.bottom;
+        resized_ = true;
+    }
+}
+
 void Window::release_key(int vk) {
     // Nur was dieses Fenster auch als gedrückt gesehen hat (nicht die Eingabetaste von Alt+Enter).
     if (keys_[vk] && !stale_[vk]) released_[vk] = true;
@@ -248,6 +270,11 @@ void Window::forget_releases() {
 }
 
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
+    const bool input = (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_LBUTTONDOWN && msg <= WM_RBUTTONDBLCLK);
+    if (spectator_ && input && !injected_) {
+        if (msg == WM_KEYDOWN && wp == VK_ESCAPE) PostMessageA(hwnd_, WM_CLOSE, 0, 0);
+        if (!(msg == WM_SYSKEYDOWN && wp == VK_F4)) return 0;  // Alt+F4 schließt weiter
+    }
     switch (msg) {
         case WM_SYSKEYDOWN:
             // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung): umschalten, nicht als Eingabetaste melden

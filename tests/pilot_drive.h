@@ -1,0 +1,46 @@
+#pragma once
+// Ein Rennen ohne Grafik mit dem Fahrer des Autopiloten, auf demselben Weg wie die Spielereingabe im Rennen
+// (app/race_mode: Quelle, PlayerInput, set_player_controls, "Zurücksetzen"). Für Tests, die ein Rennen zu Ende
+// fahren müssen.
+#include <memory>
+
+#include "autopilot/race_pilot.h"
+#include "game/player_input.h"
+#include "game/race_simulation.h"
+
+namespace nfsu::test {
+
+struct PilotDrive {
+    double seconds = 0;  // gefahrene Spielzeit samt Countdown
+    int respots = 0;
+};
+
+// Über-Auto, mit dem die Tests und der Autopilot fahren (tools/autopilot.ps1).
+constexpr OverCar kPilotCar = kAutopilotCar;
+
+// Wiederholungen, die ein Test dem Fahrer zugesteht (wie der Autopilot, der ein verlorenes Rennen neu startet).
+constexpr int kAttempts = 6;
+
+inline PilotDrive drive_with_pilot(RaceSimulation& sim, bool drag, double limit_seconds = 600, int attempt = 0) {
+    autopilot::RacePilot pilot(sim, attempt);
+    ActionState pad;
+    PlayerInput input;
+    input.add_source(std::make_unique<PadSource>(pad));
+    input.set_automatic(!drag);  // im Drag immer Handschaltung
+    PilotDrive out;
+    int steps = 0;
+    for (;
+         steps < int(limit_seconds * 60) && !sim.race().racer(0).finished && sim.race().state() != RaceState::Finished;
+         ++steps) {
+        pad = pilot.drive(RaceSimulation::kStep);
+        input.update();
+        if (input.pressed(GameAction::Respot)) sim.request_player_reset();
+        sim.set_player_controls(input.controls());
+        sim.update(RaceSimulation::kStep);
+    }
+    out.seconds = steps / 60.0;
+    out.respots = pilot.respots();
+    return out;
+}
+
+}  // namespace nfsu::test

@@ -1,12 +1,30 @@
 #include "options.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <stdexcept>
 
 #include "core/background.h"
 #include "core/file.h"
+#include "game/race_simulation.h"
 
 namespace nfsu::app {
+
+namespace {
+
+// "1,2,3" als Zahlen.
+std::vector<int> int_list(const std::string& list) {
+    std::vector<int> out;
+    for (size_t start = 0; start < list.size();) {
+        out.push_back(std::atoi(list.c_str() + start));
+        const size_t comma = list.find(',', start);
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+    }
+    return out;
+}
+
+}  // namespace
 
 const char* usage() {
     return "nfsu.exe [-data <game folder>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
@@ -18,13 +36,15 @@ const char* usage() {
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-skipintro | -intro] [-movie <name>]\n"
-           "          [-career <savegame.txt> | -profiles <folder>] [-testpilot] [-speed <factor>] [-turbo]\n"
-           "          [-event-id <career event> | -autocareer <count>]";
+           "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
+           "          [-overcar <power>[,<grip>]] [-autopilot | -showcase [-showcase-window x,y,w,h]\n"
+           "          [-showcase-speed <n>] [-showcase-sound]]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
     Settings s;
-    if (opt.background) {
+    // Zuschauen: nfsu.ini weder lesen noch schreiben, nie Vollbild.
+    if (opt.background || opt.showcase) {
         s.display.width = 1024;
         s.display.height = 768;
         s.display.integer_scale = false;
@@ -32,7 +52,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
         load_settings(ini_path, s);
     }
     WindowMode m;
-    if (!opt.window.empty() && parse_window_mode(opt.window, m)) {
+    if (!opt.showcase && !opt.window.empty() && parse_window_mode(opt.window, m)) {
         s.display.mode = m;
         if (m != WindowMode::Windowed) s.display.fullscreen = m;
     }
@@ -49,6 +69,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
 Options parse_options(int argc, char** argv) {
     Options o;
     o.data_dir = exe_directory();
+    bool over_car_given = false;
     for (int i = 1; i < argc; ++i) {
         // "--walls" gilt wie "-walls" (beide Schreibweisen sind üblich).
         std::string a = argv[i];
@@ -94,9 +115,25 @@ Options parse_options(int argc, char** argv) {
             o.background = true;
         else if (a == "-debug")
             o.debug = true;
-        else if (a == "-testpilot")
-            o.test_pilot = true;
-        else if (a == "-speed")
+        else if (a == "-autopilot")
+            o.autopilot = true;
+        else if (a == "-showcase")
+            o.showcase = true;
+        else if (a == "-showcase-window")
+            o.showcase_window = int_list(value());
+        else if (a == "-showcase-speed")
+            o.showcase_speed = float(std::atof(value().c_str()));
+        else if (a == "-showcase-sound")
+            o.showcase_sound = true;
+        else if (a == "-overcar") {
+            const std::string v = value();
+            const size_t comma = v.find(',');
+            o.over_power = float(std::atof(v.c_str()));
+            o.over_grip = comma == std::string::npos ? o.over_power : float(std::atof(v.c_str() + comma + 1));
+            if (!(o.over_power >= 1 && o.over_power <= 3 && o.over_grip >= 1 && o.over_grip <= 3))
+                throw std::runtime_error("-overcar takes factors from 1 to 3\n" + std::string(usage()));
+            over_car_given = true;
+        } else if (a == "-speed")
             o.time_scale = float(std::atof(value().c_str()));
         else if (a == "-turbo")
             o.turbo = true;
@@ -145,8 +182,6 @@ Options parse_options(int argc, char** argv) {
             o.profile_dir = value();
         else if (a == "-event-id")
             o.event_id = std::atoi(value().c_str());
-        else if (a == "-autocareer")
-            o.autocareer = std::atoi(value().c_str());
         else if (a == "-keys") {
             const std::string list = value();
             size_t start = 0;
@@ -170,14 +205,29 @@ Options parse_options(int argc, char** argv) {
         throw std::runtime_error("-borders takes blur or black\n" + std::string(usage()));
     if (o.event_id < -1 || o.event_id > 255)
         throw std::runtime_error("-event-id takes 0..255\n" + std::string(usage()));
-    if (o.autocareer < 0) throw std::runtime_error("-autocareer takes a count of at least 1\n" + std::string(usage()));
-    if (o.event_id >= 0 && o.autocareer > 0)
-        throw std::runtime_error("-event-id and -autocareer exclude each other\n" + std::string(usage()));
     if (!o.profile_dir.empty() && !o.career_file.empty())
         throw std::runtime_error("-career and -profiles exclude each other\n" + std::string(usage()));
     // Ohne -career ginge das Ergebnis in den echten Spielstand neben der exe.
-    if ((o.event_id >= 0 || o.autocareer > 0) && o.career_file.empty())
-        throw std::runtime_error("-event-id and -autocareer need -career <savegame.txt>\n" + std::string(usage()));
+    if (o.event_id >= 0 && o.career_file.empty())
+        throw std::runtime_error("-event-id needs -career <savegame.txt>\n" + std::string(usage()));
+    if (o.showcase) o.autopilot = true;
+    if (o.autopilot) {
+        // Der Autopilot beginnt beim Programmstart und geht den Weg eines Spielers, mit eigenen Profilen.
+        if (o.event_id >= 0 || !o.career_file.empty() || !o.mode.empty() || !o.keys.empty() || o.autodrive)
+            throw std::runtime_error("-autopilot excludes -mode, -keys, -autodrive, -career and -event-id\n" +
+                                     std::string(usage()));
+        if (o.profile_dir.empty()) o.profile_dir = path_join(exe_directory(), "nfsu-autopilot");
+        if (!over_car_given) o.over_power = kAutopilotCar.power, o.over_grip = kAutopilotCar.grip;
+    }
+    if (!o.showcase_window.empty() &&
+        (o.showcase_window.size() != 4 || o.showcase_window[2] < 320 || o.showcase_window[3] < 240))
+        throw std::runtime_error("-showcase-window needs x,y,width,height\n" + std::string(usage()));
+    if (o.showcase) {
+        o.showcase_speed = (std::min)(20.0f, (std::max)(0.5f, o.showcase_speed));
+        if (!o.showcase_sound) o.mute = true;
+    } else if (o.autopilot) {
+        set_background_mode();
+    }
     // Unbeaufsichtigte Läufe immer im Hintergrund; die Variable erben auch Kindprozesse.
     if (o.background || o.turbo || !o.shot_path.empty() || o.quit_after > 0) set_background_mode();
     if (o.turbo && o.fixed_dt <= 0) o.fixed_dt = 1.0 / 60;  // Schritt wie ein flüssiges Spiel, nur ohne Warten

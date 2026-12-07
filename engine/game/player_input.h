@@ -71,6 +71,20 @@ JoyInput detect_joy_input(const JoystickState& before, const JoystickState& now)
 // 5 Kamera, 6 Zurücksetzen. Das Steuerkreuz lenkt immer zusätzlich, solange es nicht anders belegt ist.
 void map_joystick(const JoystickState& j, ActionState& state, const ControlBindings& bindings = default_bindings());
 
+// Eingaben aus einem Zustand, den jemand anders füllt (Autopilot): wie ein weiteres Gamepad. pad muss die Quelle
+// überleben.
+class PadSource final : public InputSource {
+public:
+    explicit PadSource(const ActionState& pad) : pad_(pad) {}
+    void poll(ActionState& state) override {
+        for (size_t i = 0; i < kGameActionCount; ++i) state.raise(static_cast<GameAction>(i), pad_.value[i]);
+        if (pad_.has_steer_axis) state.steer_axis = pad_.steer_axis, state.has_steer_axis = true;
+    }
+
+private:
+    const ActionState& pad_;
+};
+
 class JoystickSource final : public InputSource {
 public:
     explicit JoystickSource(HWND window, const ControlBindings& bindings = default_bindings())

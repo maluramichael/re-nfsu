@@ -187,6 +187,10 @@ float DragRace::free_distance(size_t i, float lane) const {
     return range;
 }
 
+float DragRace::free_ahead(size_t i, float lane) const {
+    return (std::min)(free_distance(i, lane), traffic_free(i, lane, sight(vehicles_.at(i)->speed())));
+}
+
 float DragRace::traffic_free(size_t i, float lane, float range) const {
     if (!obstacles_ || obstacles_->empty()) return range;
     const Vehicle& v = *vehicles_[i];
@@ -258,8 +262,7 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
             c.change_wait -= dt;
             if (c.change_wait <= 0) {
                 c.lane = clear_lane(i);
-                c.blocked = (std::min)(free_distance(i, c.lane), traffic_free(i, c.lane, sight(v.speed()))) <
-                            v.speed() * kBrakeSeconds;
+                c.blocked = free_ahead(i, c.lane) < v.speed() * kBrakeSeconds;
                 c.change_wait = kDecideEvery;
             }
         }

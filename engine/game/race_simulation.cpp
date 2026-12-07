@@ -5,6 +5,7 @@
 
 #include "assets/chunk.h"
 #include "core/file.h"
+#include "game/ai_line.h"
 
 namespace nfsu {
 namespace {
@@ -42,8 +43,6 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     rubber_strength_ = setup.rubber_strength;
     catch_up_ = setup.catch_up;
     traffic_level_ = setup.mode == DriveMode::Drift ? 0 : setup.traffic_level;
-    test_pilot_ = setup.test_pilot;
-    pilot_speed_ = setup.mode == DriveMode::Drift ? (std::min)(setup.pilot_speed, kDriftPilotSpeed) : setup.pilot_speed;
 
     const ChunkFile trackb = ChunkFile::load(path_join(data_dir, info_.trackb_path()));
     track_ = load_track_data(trackb);
@@ -85,9 +84,11 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->reset(grid[k].position, grid[k].heading);
-        const bool computer_drives = !human || (setup.autodrive && !setup.test_pilot);
+        // Entwicklerschalter Über-Auto: nur das Spielerauto.
+        if (human) r.vehicle->set_boost(setup.over_car.power, setup.over_car.grip);
+        const bool computer_drives = !human || setup.autodrive;
         if (drag_) drag_->add(*r.vehicle, computer_drives, r.skill);  // statt AiDriver
-        const bool line_pilot = human && setup.autodrive && !setup.test_pilot && setup.time_trial && info_.open;
+        const bool line_pilot = human && setup.autodrive && setup.time_trial && info_.open;
         if (line_pilot) {
             const Route& route = race_->route();
             const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
@@ -109,16 +110,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             s.stuck_time = 1.0f;
             s.recover_cooldown = 4.0f;
             r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
-            const TrackCollision* walls = collision_.get();
-            r.ai->set_visibility([walls](Vec3 from, Vec3 to) {
-                // Zwei Linien im Abstand der Autobreite, 0,7 m über dem Bezugspunkt; nur Flag-2-Wände.
-                const Vec3 d = normalize(Vec3{to.x - from.x, to.y - from.y, 0});
-                const Vec3 side = Vec3{-d.y, d.x, 0} * 0.9f;
-                const Vec3 up{0, 0, 0.7f};
-                SegmentHit hit;
-                return !walls->sweep(from + side + up, to + side + up, polygon_kind::Wall, hit) &&
-                       !walls->sweep(from - side + up, to - side + up, polygon_kind::Wall, hit);
-            });
+            r.ai->set_visibility(ai_wall_sight(*collision_));
         }
         racers_.push_back(std::move(r));
     }
@@ -147,27 +139,15 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                       traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
         // Die eigenen Gegner weichen ihm aus (Straße: Boden nahe der Autohöhe, keine Wand).
         if (drag_) drag_->set_obstacles(&obstacles_);
-        const TrackCollision* walls = collision_.get();
         for (SimRacer& r : racers_)
-            if (r.ai)
-                r.ai->set_obstacles(&obstacles_, [walls](Vec3 p) {
-                    SurfaceHit hit;
-                    std::vector<SphereContact> probe;
-                    return walls->surface_at(p.x, p.y, p.z + 3.0f, hit) && hit.height > p.z - 3.0f &&
-                           walls->sphere_contacts({p.x, p.y, hit.height + 0.8f}, 1.2f, polygon_kind::Wall, probe) == 0;
-                });
+            if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));
     }
     setup_style(globalb, setup);
     race_->start();
 }
 
-// Eigene Regel (Karten 3514, 3522): eine fahrbare Linie für alle KI-Autos des Rennens, ab dem hintersten Startplatz
-// einmal ganz herum (Rundkurs, Ende quer am Start) bzw. bis zum Ende der Route. Suchbreite 100 m: Auf TRACKB1008
-// liegen beide Fahrbahnen bis 80 m neben der Route. 2,5 m Abstand zu Rücksetzzonen, damit ein Auto neben der Linie
-// nicht hineingerät (1006 bei 275 m). 2,4 m Abstand zu Wänden statt 1,6 m wie beim Prüffahrer: Die KI pendelt um ihre
-// Linie, mit 1,6 m streifte sie an Engstellen die Wand (alle 32 Rennen zusammen 123 statt 74 Rücksetzungen).
-// Der Start ist frei wählbar, weil der hinterste Startplatz dicht an einer Wand stehen kann (1008 rückwärts).
-// Kostet je nach Länge 0,4 bis 3 s beim Laden.
+// Eigene Regel (Karten 3514, 3522): eine fahrbare Linie für alle KI-Autos des Rennens ab dem hintersten Startplatz
+// (game/ai_line).
 void RaceSimulation::build_ai_line(const std::vector<StartPose>& grid) {
     const Route& route = race_->route();
     size_t rear = racers_.size();
@@ -179,25 +159,8 @@ void RaceSimulation::build_ai_line(const std::vector<StartPose>& grid) {
         if (rear == racers_.size() || route.wrap_distance(start_d[k], rear_d) < 0) rear = k, rear_d = start_d[k];
     }
     if (rear == racers_.size()) return;
-    LineSettings settings;
-    settings.half_width = 100.0f;
-    settings.zone_margin = 2.5f;
-    settings.clearance = 2.4f;
-    settings.end_at_start = route.closed();
-    settings.free_start = true;
-    const float to = route.closed() ? rear_d + route.length() : route.length();
-    const RacingLine corridor =
-        build_racing_line(route, *collision_, track_.zones, grid[rear].position, rear_d, to, settings);
-    const TrackCollision* walls = collision_.get();
-    std::vector<SphereContact> probe;
-    // Boden nahe der Höhe der gemeinsamen Linie (2 m darüber bis 3,5 m darunter wie build_racing_line) und 1,6 m
-    // Abstand zu Wänden.
-    const AiDriver::GroundAt free_at = [&](Vec3 p, float near_z, float& z) {
-        SurfaceHit hit;
-        if (!walls->surface_at(p.x, p.y, near_z + 2.0f, hit) || hit.height < near_z - 3.5f) return false;
-        z = hit.height;
-        return walls->sphere_contacts({p.x, p.y, z + 0.8f}, 1.6f, polygon_kind::Wall, probe) == 0;
-    };
+    const RacingLine corridor = build_ai_corridor(route, *collision_, track_.zones, grid[rear].position, rear_d);
+    const AiDriver::GroundAt free_at = ai_ground_probe(*collision_);
     for (size_t k = 0; k < racers_.size(); ++k)
         if (racers_[k].ai) racers_[k].ai->follow_line(corridor, start_d[k], free_at);
 }
@@ -241,7 +204,7 @@ std::vector<TrafficRacer> RaceSimulation::racer_view() const {
 void RaceSimulation::step_traffic(bool running) {
     traffic_->step(kStep, racer_view(), running);
     for (size_t i = 0; i < racers_.size(); ++i) {
-        if (out_of_race(i) || (i == 0 && test_pilot_)) continue;  // der Test-Pilot gleitet durch Autos
+        if (out_of_race(i)) continue;
         float j = 0;
         if (!traffic_->collide(*racers_[i].vehicle, &j)) continue;
         ++traffic_contacts_;
@@ -322,25 +285,6 @@ void RaceSimulation::physics_step(bool running) {
         // Vor dem Start hält PhysicsMover 0x477e09 jedes Auto über den Impuls fest (Vehicle::set_pre_race); der Spieler
         // kann dabei Gas geben, der Antrieb läuft frei. Vor den Fahrern setzen: der Prüffahrer plant mit einer Kopie.
         r.vehicle->set_pre_race(!running);
-        if (i == 0 && test_pilot_ && running) {
-            // Test-Pilot: auf der geglätteten Linie weiter, Blickrichtung entlang der Route.
-            const Route& route = race_->route();
-            if (pilot_distance_ < 0) pilot_distance_ = route.project(r.vehicle->position()).distance;
-            pilot_distance_ += pilot_speed_ * kStep;
-            const RouteSample s = route.smooth_at(pilot_distance_);
-            // Die Route trägt keine Höhe: Boden unter dem Punkt, gesucht bis 3 m über dem Auto (Brücken bleiben
-            // unten), sonst der höchste Boden.
-            Vec3 p = s.point;
-            SurfaceHit hit;
-            if (collision_->surface_at(p.x, p.y, r.vehicle->position().z + 3.0f, hit))
-                p.z = hit.height;
-            else
-                collision_->ground_height_at(p.x, p.y, p.z);
-            r.vehicle->glide(p, std::atan2(s.tangent.y, s.tangent.x), pilot_speed_, true);
-            r.last_controls = VehicleControls{};
-            r.last_controls.throttle = 1;
-            continue;
-        }
         VehicleControls c;
         if (drag_) {
             r.vehicle->set_start_line(!running);
@@ -402,7 +346,7 @@ void RaceSimulation::physics_step(bool running) {
             if (float j = 0;
                 !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
-                if (drag_ && running && !test_pilot_) {  // der Test-Pilot gleitet auch durch Autos
+                if (drag_ && running) {
                     if (!race_->racer(i).finished) drag_->impact(i, j);
                     if (!race_->racer(k).finished) drag_->impact(k, j);
                 }

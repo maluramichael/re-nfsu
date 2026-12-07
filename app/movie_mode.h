@@ -33,6 +33,7 @@ public:
     const char* name() const override { return "movie"; }
     void update(float dt) override;
     void draw() override;
+    void observe(autopilot::Scene& scene) const override;
 
 private:
     bool open_next();  // false: kein Film mehr

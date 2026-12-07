@@ -56,6 +56,13 @@ void set_line_speeds(RacingLine& line, const LineSettings& settings);
 RacingLine build_racing_line(const Route& route, const TrackCollision& collision, const std::vector<TrackZone>& zones,
                              Vec3 start, float from, float to, const LineSettings& settings);
 
+// Nächster Linienpunkt zu p, gesucht von 3 Punkten vor bis 8 nach from (keine Abkürzung quer). closed: die Linie
+// läuft am Ende in ihren Anfang (Rundkurs).
+int nearest_line_point(const RacingLine& line, Vec3 p, int from, bool closed = false);
+// Eingaben, um der Linie ab Punkt index zu folgen: offset m links daneben, pace Anteil am erlaubten Tempo.
+VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, int index, float offset, float pace,
+                                   bool closed = false);
+
 // Wandkontakt eines Autos mit zwei Kugeln (vorn, hinten), nur Flag-2-Wände (eigene Regel der Integration, siehe
 // race_simulation.h). Gibt den größten Stoß zurück und zählt die Kontakte.
 float resolve_wall_contacts(const TrackCollision& collision, Vehicle& car, std::vector<SphereContact>& scratch,
@@ -76,8 +83,6 @@ public:
     const RacingLine& line() const { return line_; }
 
 private:
-    int nearest(Vec3 p, int from) const;
-    VehicleControls steer(const Vehicle& car, int index, float offset, float pace) const;
     void plan(const Vehicle& start);
 
     RacingLine line_;

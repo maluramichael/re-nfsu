@@ -147,6 +147,14 @@ public:
     // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
     void set_power_scale(float s) { power_scale_ = s; }
     float power_scale() const { return power_scale_; }
+    // Entwicklerschalter Über-Auto (-overcar, nicht aus Speed.exe): Faktor auf das Motormoment und auf die Reifenkräfte
+    // (Seitenführung und Haftgrenzen). 1 = wie das Spiel.
+    void set_boost(float power, float grip) {
+        boost_power_ = power;
+        boost_grip_ = grip;
+    }
+    float boost_power() const { return boost_power_; }
+    float boost_grip() const { return boost_grip_; }
     // Rennart und Schwierigkeit [0x78a3fc] (0 leicht bis 2 schwer, Spalte der Drift-Gierdämpfung). Schaltet
     // Grundgriff, Heckhilfe, Gegenlenktabelle, Drift-Gierdämpfung 0x479350 und die Drag-Teile von 0x4774a0,
     // 0x46cff0 und 0x479290. Die Fahrdaten für den Drift baut upgraded(..., DriveMode::Drift).
@@ -342,7 +350,8 @@ private:
         int32_t remaining = 0;                     // +0x3b8
         int64_t start = 0;                         // +0x3bc: Uhr beim Zünden, 0 = aus
     } nitro_;
-    float power_scale_ = 1;  // car+0x404 (Gummiband)
+    float power_scale_ = 1;                   // car+0x404 (Gummiband)
+    float boost_power_ = 1, boost_grip_ = 1;  // Über-Auto
     DriveMode mode_ = DriveMode::Street;
     int difficulty_ = 1;       // [0x78a3fc]
     Vec3 vel_prev_;            // Geschwindigkeit am Ende des letzten Bilds

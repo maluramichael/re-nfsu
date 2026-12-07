@@ -90,24 +90,6 @@ bool career_stage_won(const CareerRun& run, const std::vector<StageRow>& rows) {
     return false;
 }
 
-std::vector<StageRow> career_forced_win(const CareerRun& run, std::vector<StageRow> rows) {
-    const double limit = run.event().time_limit[run.difficulty()];
-    StageRow me{0, 1, true, run.event().mode == 4 ? limit - 0.01 : 0};
-    std::vector<StageRow> out;
-    for (const StageRow& r : rows)
-        if (r.id == 0) {
-            if (run.event().mode != 4) me.time = r.time;
-        }
-    out.push_back(me);
-    std::stable_sort(rows.begin(), rows.end(), [](const StageRow& a, const StageRow& b) { return a.place < b.place; });
-    for (StageRow r : rows) {
-        if (r.id == 0) continue;
-        r.place = int(out.size()) + 1;
-        out.push_back(r);
-    }
-    return out;
-}
-
 std::vector<StageRow> career_stage_rows(const RaceSimulation& sim, const CareerRun& run) {
     if (sim.drift()) return career_drift_rows(sim.drift()->leaderboard(), sim.race().racer(0));
     return career_stage_rows(sim.race(), run.entrants());

@@ -40,6 +40,7 @@ public:
     void draw() override;
     void release_device_resources() override;
     bool captures_mouse() const override { return !paused_ && !post_; }
+    void observe(autopilot::Scene& scene) const override;
     D3DCOLOR clear_color() const override { return City::clear_color(); }
 
 private:

@@ -12,8 +12,7 @@
 namespace nfsu::app {
 namespace {
 
-constexpr float kPilotPage = 2.0f;  // Sekunden Spielzeit je Seite im Prüflauf
-constexpr float kAutoPage = 0.1f;   // -autocareer
+constexpr float kDirectPage = 2.0f;  // Sekunden je Seite bei -event-id mit -autodrive
 
 }  // namespace
 
@@ -55,8 +54,12 @@ ModeRequest leave_career_race(Context& ctx) {
     ctx.career->run.reset();
     log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", career.cash());
     ctx.career->save();
-    // -event-id, -autocareer: kein Menü, keine Filme.
-    if (career_direct(ctx.options)) return continue_career_direct(ctx, event, won);
+    // -event-id: kein Menü, keine Filme, danach Ende.
+    if (career_direct(ctx.options)) {
+        ModeRequest quit;
+        quit.mode = "quit";
+        return quit;
+    }
     back.career_return = true;
     // Zurück in den Knotenpunkt über den Sieg- oder Niederlagenfilm (MU_UG_NewCareerExtroFMV).
     return with_movies(ctx.options.data_dir, {won ? event.movie_won : event.movie_lost}, back);
@@ -65,20 +68,7 @@ ModeRequest leave_career_race(Context& ctx) {
 PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request) : ctx_(ctx) {
     CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
     if (run) {
-        std::vector<StageRow> rows = career_stage_rows(sim, *run);
-        // Prüfschalter: Drag, Drift und Time-Trial kann der Prüfpilot nicht (sicher) gewinnen.
-        const uint32_t mode = run->event().mode;
-        if (ctx.options.autocareer > 0 && ctx.options.test_pilot && (mode == 1 || mode == 3 || mode == 4) &&
-            !career_stage_won(*run, rows)) {
-            for (const StageRow& r : rows)
-                if (r.id == 0)
-                    log_line("Autocareer: Etappe %d von Event %u als Sieg gewertet (gefahren: Platz %d, %.1f s%s)",
-                             run->stage_index() + 1, run->event().id, r.place, r.time,
-                             r.finished ? "" : ", nicht im Ziel");
-            rows = career_forced_win(*run, std::move(rows));
-            ctx.career->direct.event_forced = true;
-        }
-        run->record_stage(std::move(rows));
+        run->record_stage(career_stage_rows(sim, *run));
         for (const StageRow& r : run->rows(run->stage_index())) {
             const CareerEntrant* e = run->entrant(r.id);
             log_line("Karriere: Platz %d %s (%s)%s, Punkte %d, gesamt %d", r.place, e ? e->name.c_str() : "?",
@@ -89,13 +79,8 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     flow_ =
         std::make_unique<frontend::ResultsFlow>([&hud](const std::string& package) { return hud.show_screen(package); },
                                                 hud.language(), sim, run, player_name(ctx));
-    flow_->set_auto_advance(ctx.options.autocareer > 0 ? kAutoPage : ctx.options.test_pilot ? kPilotPage : 0.0f);
-    // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00).
-    if (ctx.career && ctx.career->career) {
-        style_rewards_ = load_style_rewards(ChunkFile::load(path_join(ctx.options.data_dir, "Global\\GLOBALB.BUN")));
-        style_points_ = style_award(sim.style().total());
-        flow_->set_style(frontend::style_result(sim.style(), ctx.career->career->style_points(), style_rewards_));
-    }
+    // -event-id ohne Tastatur: die Seiten laufen allein weiter.
+    if (career_direct(ctx.options) && ctx.options.autodrive) flow_->set_auto_advance(kDirectPage);
 }
 
 std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, float dt) {

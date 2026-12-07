@@ -1,0 +1,39 @@
+#pragma once
+// Verbindet den Autopiloten (engine/autopilot) mit dem Programm: liest den laufenden Modus (Mode::observe), drückt
+// seine Tasten am Fenster wie eine Tastatur, hält sein Gamepad bereit (Context::pad), legt vor jedem Event eine Kopie
+// des Spielstands ab und zeichnet beim Zuschauen die Einblendung.
+#include <memory>
+#include <string>
+
+#include "autopilot/autopilot.h"
+#include "gfx/video_surface.h"
+#include "mode.h"
+
+namespace nfsu::app {
+
+class AutopilotGlue {
+public:
+    explicit AutopilotGlue(const Options& options);
+
+    const ActionState& pad() const { return pilot_.pad(); }
+    // Vor Mode::update: ansehen, entscheiden, drücken.
+    void frame(Context& ctx, const Mode& mode, float dt);
+    void mode_changed() { pilot_.mode_changed(); }
+
+    bool done() const { return pilot_.done(); }
+    // Ergebnis ins Log (einmal); Exit-Code des Programms.
+    int finish();
+    // Einblendung "Rennen n/112, Hilfen: 1" oben links.
+    void draw(IDirect3DDevice9* device);
+
+private:
+    void snapshot(const Context& ctx, uint32_t event) const;
+
+    autopilot::Autopilot pilot_;
+    int held_ = 0;  // gedrückte Taste, wird im nächsten Bild losgelassen
+    std::unique_ptr<VideoSurface> surface_;
+    std::string shown_;
+    bool reported_ = false;
+};
+
+}  // namespace nfsu::app

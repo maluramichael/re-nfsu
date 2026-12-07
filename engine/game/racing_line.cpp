@@ -345,34 +345,29 @@ float resolve_wall_contacts(const TrackCollision& collision, Vehicle& v, std::ve
     return impact;
 }
 
-LineDriver::LineDriver(RacingLine line, const TrackCollision& collision, const std::vector<TrackZone>& zones,
-                       bool reverse, float finish)
-    : line_(std::move(line)), collision_(collision), finish_(finish) {
-    for (const TrackZone& z : zones)
-        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) &&
-            (z.selector == -1 || z.selector == (reverse ? 1 : 0)))
-            zones_.push_back(z);
-}
-
-int LineDriver::nearest(Vec3 p, int from) const {
-    const int n = int(line_.points.size());
-    int best = std::max(0, from - 3);
+int nearest_line_point(const RacingLine& line, Vec3 p, int from, bool closed) {
+    const int n = int(line.points.size());
+    auto wrap = [&](int i) { return closed ? ((i % n) + n) % n : std::clamp(i, 0, n - 1); };
     auto gap = [&](int i) {
-        const Vec3 d = line_.points[size_t(i)].pos - p;
+        const Vec3 d = line.points[size_t(i)].pos - p;
         return d.x * d.x + d.y * d.y;
     };
-    for (int i = best + 1; i < std::min(n, from + 8); ++i)  // höchstens 40 m voraus: keine Abkürzung quer
-        if (gap(i) < gap(best)) best = i;
+    int best = wrap(from - 3);
+    for (int k = from - 2; k < from + 8; ++k)  // höchstens 40 m voraus: keine Abkürzung quer
+        if (gap(wrap(k)) < gap(best)) best = wrap(k);
     return best;
 }
 
-VehicleControls LineDriver::steer(const Vehicle& car, int index, float offset, float pace) const {
-    const std::vector<LinePoint>& pts = line_.points;
+VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, int index, float offset, float pace,
+                                   bool closed) {
+    const std::vector<LinePoint>& pts = line.points;
     const int n = int(pts.size());
+    auto wrap = [&](int i) { return closed ? ((i % n) + n) % n : std::clamp(i, 0, n - 1); };
     const float speed = car.forward_speed();
     // Die Linie ist schon glatt: kurz vorausschauen, sonst schneidet das Auto Ecken in die Wand.
     const float lookahead = 6.0f + std::fabs(speed) * 0.25f;
-    const int aim = std::clamp(index + std::max(1, int(std::lround(lookahead / kStation))), 1, n - 1);
+    int aim = wrap(index + std::max(1, int(std::lround(lookahead / kStation))));
+    if (aim == 0) aim = 1;
     const Vec3 ahead = pts[size_t(aim)].pos - pts[size_t(aim - 1)].pos;
     const Vec3 left = normalize({-ahead.y, ahead.x, 0.0f});
     const Vec3 target = pts[size_t(aim)].pos + left * offset;
@@ -382,7 +377,7 @@ VehicleControls LineDriver::steer(const Vehicle& car, int index, float offset, f
     VehicleControls c;
     c.steer = std::clamp(std::atan2(fwd.x * to.y - fwd.y * to.x, dot(fwd, to)) / 0.35f, -1.0f, 1.0f);
     // Erlaubtes Tempo kurz voraus (Reaktionszeit der Pedale).
-    const int react = std::min(n - 1, index + int(std::fabs(speed) * 0.2f / kStation));
+    const int react = wrap(index + int(std::fabs(speed) * 0.2f / kStation));
     const float allowed = pace * std::min(pts[size_t(index)].speed, pts[size_t(react)].speed);
     const float diff = std::max(8.0f, allowed) - speed;
     c.brake = diff < -1.0f ? std::clamp(-diff * 0.3f, 0.0f, 1.0f) : 0.0f;
@@ -391,6 +386,15 @@ VehicleControls LineDriver::steer(const Vehicle& car, int index, float offset, f
     c.nitrous = pace >= 1.0f && car.nitrous_left() > 0 && !car.nitrous_on() && car.gear() >= 2 &&
                 car.wheels_on_ground() == 4 && std::fabs(c.steer) < 0.15f && diff > 8.0f;
     return c;
+}
+
+LineDriver::LineDriver(RacingLine line, const TrackCollision& collision, const std::vector<TrackZone>& zones,
+                       bool reverse, float finish)
+    : line_(std::move(line)), collision_(collision), finish_(finish) {
+    for (const TrackZone& z : zones)
+        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) &&
+            (z.selector == -1 || z.selector == (reverse ? 1 : 0)))
+            zones_.push_back(z);
 }
 
 void LineDriver::plan(const Vehicle& start) {
@@ -431,8 +435,8 @@ void LineDriver::plan(const Vehicle& start) {
                 const float offset = kOffsets[a / kPaceCount], pace = kPaces[a % kPaceCount];
                 bool dead = false;
                 for (int k = 0; k < kHold && !dead; ++k) {
-                    r.index = nearest(r.car.position(), r.index);
-                    r.car.step(steer(r.car, r.index, offset, pace), kDt);
+                    r.index = nearest_line_point(line_, r.car.position(), r.index);
+                    r.car.step(follow_racing_line(line_, r.car, r.index, offset, pace), kDt);
                     int contacts = 0;
                     const float impact = resolve_wall_contacts(collision_, r.car, scratch, contacts);
                     r.penalty += 0.1f * float(contacts) + 0.5f * impact;
@@ -442,7 +446,7 @@ void LineDriver::plan(const Vehicle& start) {
                 for (const TrackZone& z : zones_)
                     dead = dead || ((z.z_limit == 0.0f || p.z < z.z_limit) && z.contains(p.x, p.y));
                 if (dead) continue;
-                r.index = nearest(p, r.index);
+                r.index = nearest_line_point(line_, p, r.index);
                 const LinePoint& at = line_.points[size_t(r.index)];
                 const Vec3 along = normalize(line_.points[size_t(std::min(r.index + 1, n - 1))].pos -
                                              line_.points[size_t(std::max(r.index - (r.index + 1 >= n), 0))].pos);
@@ -492,14 +496,14 @@ void LineDriver::plan(const Vehicle& start) {
     for (const int a : actions) {
         const float offset = kOffsets[a / kPaceCount], pace = kPaces[a % kPaceCount];
         for (int k = 0; k < kHold; ++k) {
-            index = nearest(car.position(), index);
-            const VehicleControls c = steer(car, index, offset, pace);
+            index = nearest_line_point(line_, car.position(), index);
+            const VehicleControls c = follow_racing_line(line_, car, index, offset, pace);
             car.step(c, kDt);
             int contacts = 0;
             resolve_wall_contacts(collision_, car, scratch, contacts);
             plan_.push_back(c);
         }
-        index = nearest(car.position(), index);
+        index = nearest_line_point(line_, car.position(), index);
     }
 }
 

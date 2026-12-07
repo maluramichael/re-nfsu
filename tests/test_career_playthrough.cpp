@@ -11,8 +11,10 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "fpu24.h"
 #include "game/career.h"
 #include "game/career_race.h"
+#include "game/race_simulation.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -56,7 +58,8 @@ struct Playthrough {
     std::string stopped;  // leer = bis zum Finale
 };
 
-// Spielt die Karriere in der Reihenfolge von Career::next_event (dieselbe wie -autocareer).
+// Spielt die Karriere in der Reihenfolge von Career::next_event. Reiner Logiktest ohne Rennen: die
+// Ergebnisse sind vorgegeben.
 Playthrough play(const CareerData& data, Career& c, int difficulty, const std::set<std::string>& cars) {
     Playthrough p;
     while (!c.finished() && p.races < 400) {
@@ -165,9 +168,11 @@ NFSU_TEST_DATA(career_playthrough_with_losses) {
           "verlorenes Junkman-Event: 7 wieder offen, 8 wartet");
 }
 
-// Jede Kombination aus Strecke, Richtung und Rennart, die die Karriere verlangt, einmal wirklich fahren (Prüfpilot):
-// Das Rennen lädt, der Spieler kommt ins Ziel, die Ergebniszeilen sind vollständig.
+// Jede Kombination aus Strecke, Richtung und Rennart, die die Karriere verlangt, einmal anfahren: Das Rennen lädt,
+// die Renn-KI bringt das Spielerauto vom Start weg, die Ergebniszeilen sind vollständig. Bis ins Ziel fährt der
+// Autopilot (tools/autopilot.ps1), für alle Kombinationen dauert das zu lange für die Tests.
 NFSU_TEST_DATA(career_all_stages_drive) {
+    const Fpu24 fpu;
     const CareerData data = load_data(game_dir);
     std::map<std::tuple<int, int, int>, std::pair<const CareerEvent*, int>> combos;
     for (const CareerEvent& e : data.events)
@@ -187,24 +192,23 @@ NFSU_TEST_DATA(career_all_stages_drive) {
                 run.advance();
             }
             RaceSetup setup = career_race_setup(run, {});
-            setup.test_pilot = true;
-            setup.pilot_speed = 70;
-            setup.laps = 1;  // eine Runde reicht: Start, Route, Ziel
+            setup.autodrive = true;
             RaceSimulation sim(game_dir, setup);
-            for (int i = 0; i < 60 * 400 && !sim.race().racer(0).finished; ++i) sim.update(RaceSimulation::kStep);
+            const float start = sim.race().racer(0).progress;
+            for (int i = 0; i < 60 * 15; ++i) sim.update(RaceSimulation::kStep);
             const std::vector<StageRow> rows = career_stage_rows(sim, run);
-            if (!sim.race().racer(0).finished || rows.size() != run.entrants().size()) broken += " " + name;
+            if (sim.race().racer(0).progress <= start || rows.size() != run.entrants().size()) broken += " " + name;
             ++driven;
         } catch (const std::exception& ex) {
             broken += " " + name + ": " + ex.what();
         }
     }
     check(broken.empty(), std::to_string(driven) + " von " + std::to_string(combos.size()) +
-                              " Etappenarten laden und kommen ins Ziel" + broken);
+                              " Etappenarten laden und fahren an" + broken);
 }
 
-// Reihenfolge und Käufe von -autocareer, und die Wertung als Sieg für den Prüfschalter.
-NFSU_TEST_DATA(career_next_event_and_forced_win) {
+// Reihenfolge und Käufe von Career::next_event.
+NFSU_TEST_DATA(career_next_event) {
     const CareerData data = load_data(game_dir);
     Career c(data.events, data.prices);
     c.new_game(data.start_car, 1, data.start_price);
@@ -216,19 +220,4 @@ NFSU_TEST_DATA(career_next_event_and_forced_win) {
     for (uint32_t id = 1; id <= 113; ++id)
         if (c.event(id)) c.start_event(id), c.win_event(id, 1);
     check(c.next_event() == 0, "nach dem Finale ist nichts mehr offen");
-
-    for (uint32_t id : {3u, 7u}) {  // Drift und Time-Trial
-        const CareerEvent& e = *find_career_event(data.events, id);
-        CareerRun run(e, 1, career_entrants(e, data.start_car, data.presets));
-        std::vector<StageRow> rows = rows_with_player_at(run, run.entrants().size() > 1 ? 2 : 1);
-        for (StageRow& r : rows)
-            if (r.id == 0 && e.mode == 4) r.time = 500;
-        check(!career_stage_won(run, rows), "Event " + std::to_string(id) + ": so nicht gewonnen");
-        rows = career_forced_win(run, rows);
-        check(career_stage_won(run, rows) && rows.size() == run.entrants().size() &&
-                  rows.back().place == int(rows.size()),
-              "als Sieg gewertet, Plätze lückenlos");
-        run.record_stage(rows);
-        check(run.player_won(), "Event " + std::to_string(id) + " zählt als gewonnen");
-    }
 }

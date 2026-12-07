@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "assets/car_presets.h"
-#include "career_direct.h"
 #include "game/career.h"
 #include "game/career_run.h"
 #include "game/profiles.h"
@@ -27,7 +26,6 @@ struct CareerStore {
     std::string path;                    // Spielstand ohne Profile, leer: nicht speichern
     std::unique_ptr<Profiles> profiles;  // nullptr: ohne Profile
     std::unique_ptr<CareerRun> run;      // laufendes Event, überlebt die Moduswechsel zwischen den Etappen
-    DirectRun direct;                    // -event-id, -autocareer
 
     // Events aus FrontEnd/FrontB.lzc, Spielstand aus der Datei (falls vorhanden und gültig). nullptr ohne Daten.
     static std::unique_ptr<CareerStore> open(const Options& opt);

@@ -24,7 +24,6 @@ struct Options {
     bool reverse = false;
     bool autodrive = false;  // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
     bool mute = false;
-    bool test_pilot = false;  // -testpilot: Spielerauto gleitet auf der KI-Linie (Prüfhilfe, game/race_simulation.h)
     float time_scale = 1;     // -speed <faktor>: Zeitraffer für Prüfläufe
     bool turbo = false;       // -turbo: so schnell wie die CPU kann, gezeichnet wird nur für -shot (immer Hintergrund)
     bool debug = false;       // -debug: Prüfhilfen (Rückfall aufs Rennen, wenn das Menü nicht lädt)
@@ -46,7 +45,14 @@ struct Options {
     std::string career_file;            // -career <datei>: Spielstand der Karriere (app/career_store.h)
     std::string profile_dir;            // -profiles <ordner>: Spielerprofile aus diesem Ordner, auch in Testläufen
     int event_id = -1;                  // -event-id <n>: Karriererennen n ohne Menü, dann Ende (app/career_direct.h)
-    int autocareer = 0;                 // -autocareer <n>: bis zu n Events nacheinander ohne Menü
+    // Über-Auto (-overcar <leistung>[,<griff>]), nur Spielerauto; Vorgabe mit -autopilot: kAutopilotCar
+    float over_power = 1, over_grip = 1;
+    bool autopilot = false;  // -autopilot: der Autopilot spielt das Spiel (engine/autopilot), immer im Hintergrund
+    // -showcase: derselbe Lauf sichtbar zum Zuschauen (re-playbook Abschnitt 31)
+    bool showcase = false;
+    std::vector<int> showcase_window;  // -showcase-window x,y,b,h: Außenmaß in Pixeln
+    float showcase_speed = 1;          // -showcase-speed <n>
+    bool showcase_sound = false;       // -showcase-sound, sonst stumm
 };
 
 Options parse_options(int argc, char** argv);

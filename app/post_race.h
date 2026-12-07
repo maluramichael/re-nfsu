@@ -16,6 +16,7 @@ public:
     PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request);
     // Liefert den Moduswechsel, wenn die Seiten durch sind.
     std::optional<ModeRequest> update(const frontend::ResultsKeys& keys, float dt);
+    const frontend::ResultsFlow* flow() const { return flow_.get(); }
 
 private:
     Context& ctx_;

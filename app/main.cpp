@@ -16,6 +16,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "autopilot_glue.h"
 #include "career_direct.h"
 #include "career_store.h"
 #include "core/background.h"
@@ -33,6 +34,7 @@
 #include "options.h"
 #include "platform/window.h"
 #include "race_mode.h"
+#include "re/mem_limit.h"
 #include "viewer_modes.h"
 
 namespace nfsu::app {
@@ -75,11 +77,8 @@ private:
 
 std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     const Options& opt = ctx.options;
-    // -event-id, -autocareer: ohne Menü und Filme ins Karriererennen. nullptr: nichts zu fahren.
-    if (career_direct(opt)) {
-        const ModeRequest r = start_career_direct(ctx);
-        return r.mode == "quit" ? nullptr : make_mode(ctx, r);
-    }
+    // -event-id: ohne Menü und Filme ins Karriererennen.
+    if (career_direct(opt)) return make_mode(ctx, start_career_direct(ctx));
     // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
     const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
     if (!opt.movie.empty() || intro) {
@@ -109,12 +108,13 @@ std::unique_ptr<Mode> switch_mode(Context& ctx, std::unique_ptr<Mode> current, c
         return make_mode(ctx, r);
     } catch (const std::exception& e) {
         log_line("Wechsel %s -> %s gescheitert: %s", from.c_str(), r.mode.c_str(), e.what());
-        if (r.mode == "menu" || career_direct(ctx.options)) throw;
+        if (r.mode == "menu" || career_direct(ctx.options) || ctx.options.autopilot) throw;
         return make_mode(ctx, {"menu", "", false, false});
     }
 }
 
 int run() {
+    int exit_code = 0;
     log_open(path_join(exe_directory(), "nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
     const Options opt = parse_options(__argc, __argv);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(),
@@ -123,19 +123,39 @@ int run() {
     const std::string ini = path_join(exe_directory(), "nfsu.ini");
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
-    Display display(settings.display, opt.background, ini);
+    // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab).
+    if (opt.autopilot) re::limit_memory("NFSU_TEST_MEM_MB", 1536);
+    // Der Autopilot spielt vom Programmstart an: Vorspann an, außer mit -skipintro.
+    if (opt.autopilot) settings.skip_intro = opt.skip_intro == 1;
+    Display display(settings.display, opt.background || opt.showcase, ini);
     int win_w = 0, win_h = 0;
     display.initial_size(win_w, win_h);
     settings.display.width = win_w;  // OPTIONS zeigt die Größe, die gilt, auch ohne Eintrag in der ini
     settings.display.height = win_h;
-    Window window("Need for Speed Underground (nfsu)", win_w, win_h);
+    // Zuschauen: erst unsichtbar anlegen, dann ohne Fokus auf die Kachel (im Hintergrundmodus bleibt es hinten).
+    const bool watched = opt.showcase && !opt.background;
+    Window window("Need for Speed Underground (nfsu)", win_w, win_h, !watched);
+    if (watched) {
+        window.set_spectator(true);
+        const std::vector<int>& t = opt.showcase_window;
+        if (t.size() == 4)
+            window.show_tile(t[0], t[1], t[2], t[3]);
+        else
+            window.show_tile(40, 40, win_w, win_h);
+        window.take_resized();
+    }
     Device device(window.handle(), window.width(), window.height());
     display.open(window, device);
     GameAudio audio(window.handle(), opt.data_dir,
-                    opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
+                    opt.mute || (opt.background && !opt.showcase_sound));  // nach dem Fenster: wird vor ihm zerstört
     audio.set_volumes(settings.options);
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings};
+    std::unique_ptr<AutopilotGlue> pilot;
+    if (opt.autopilot) {
+        pilot = std::make_unique<AutopilotGlue>(opt);
+        ctx.pad = &pilot->pad();
+    }
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
     std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 
@@ -144,10 +164,15 @@ int run() {
     double simulated = 0;
     auto time_now = [&]() { return opt.fixed_dt > 0 ? simulated : wall_clock.seconds(); };
     FrameClock frame_clock(time_now(), opt.time_scale);  // die eine Zeitquelle (core/frame_clock.h)
+    // Zuschauen: feste Schritte wie im kopflosen Lauf, so viele wie die Uhr mal -showcase-speed verlangt, dann ein
+    // Bild.
+    constexpr float kShowStep = 1.0f / 60;
+    float show_due = 0;
+    bool reported = false;
     while (mode && window.pump_messages()) {
         if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
         const double now = time_now();
-        // -speed: Zeitraffer für Prüfläufe (mit -testpilot ist ein Rennen dann in Sekunden gefahren).
+        // -speed: Zeitraffer für Prüfläufe.
         const float dt = frame_clock.step(now);
         if (opt.quit_after > 0 && now > opt.quit_after) break;
         if (window.take_fullscreen_toggle()) {  // Alt+Enter
@@ -165,12 +190,32 @@ int run() {
             device.resize(window.width(), window.height());
         }
 
-        mode->update(dt);
+        // Ein Schritt des Spiels, beim Zuschauen mehrere je Bild.
+        int steps = 1;
+        float step = dt;
+        if (opt.showcase) {
+            show_due = (std::min)(show_due + dt * opt.showcase_speed, 30 * kShowStep);
+            steps = int(show_due / kShowStep);
+            show_due -= float(steps) * kShowStep;
+            step = kShowStep;
+        }
+        std::optional<ModeRequest> next;
+        for (int i = 0; i < steps && !next; ++i) {
+            if (pilot) pilot->frame(ctx, *mode, step);
+            mode->update(step);
+            next = mode->take_request();
+        }
         audio.update();  // EA Trax: nächstes Lied, wenn eines zu Ende ist
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse());
-        if (auto r = mode->take_request()) {
-            if (r->mode == "quit") break;
-            mode = switch_mode(ctx, std::move(mode), *r);
+        if (pilot && pilot->done()) {
+            if (!reported) exit_code = pilot->finish(), reported = true;
+            // Zuschauen: "fertig" stehen lassen, bis das Fenster geschlossen wird.
+            if (!watched) break;
+        }
+        if (next) {
+            if (next->mode == "quit") break;
+            mode = switch_mode(ctx, std::move(mode), *next);
+            if (pilot) pilot->mode_changed();
             frame_clock.jump(time_now());  // die eine Stelle für Sprünge
             continue;
         }
@@ -188,6 +233,7 @@ int run() {
         // Jedes Bild: das Menü verstellt Zustände (Culling, Mischen, Z), die Welt erwartet die feste Pipeline.
         setup_fixed_function(device.get());
         mode->draw();
+        if (pilot && opt.showcase) pilot->draw(device.get());
         device.end_frame();
         if (!opt.shot_path.empty() && now >= opt.shot_at) {
             log_line("Bild %s (Modus %s): %s", opt.shot_path.c_str(), mode->name(),
@@ -196,9 +242,10 @@ int run() {
         }
     }
     if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());
+    if (pilot && !reported) exit_code = pilot->finish();
     display.save(window);
     log_line("nfsu: beendet");
-    return 0;
+    return exit_code;
 }
 
 }  // namespace

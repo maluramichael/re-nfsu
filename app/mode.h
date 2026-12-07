@@ -16,7 +16,11 @@
 namespace nfsu {
 class Device;
 class Window;
+struct ActionState;
 struct Settings;
+namespace autopilot {
+struct Scene;
+}
 }  // namespace nfsu
 
 namespace nfsu::app {
@@ -35,6 +39,7 @@ struct Context {
     CareerStore* career;                 // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
     std::vector<std::string> menu_keys;  // -keys, die Menüs arbeiten sie nacheinander ab
     Settings& settings;                  // nfsu.ini samt OPTIONS-Menü (config/settings.h), die Menüs ändern sie
+    const ActionState* pad = nullptr;    // Gamepad des Autopiloten (-autopilot, -showcase), sonst nullptr
 };
 
 struct ModeRequest {
@@ -68,6 +73,8 @@ public:
     // Maus im Fenster einfangen und ausblenden, solange das Fenster vorn ist (Rennen läuft). Menü, Pause und
     // Ansichten lassen sie frei.
     virtual bool captures_mouse() const { return false; }
+    // Nur lesen: was gerade zu sehen ist, für den Autopiloten.
+    virtual void observe(autopilot::Scene& /*scene*/) const {}
 
     std::optional<ModeRequest> take_request() {
         std::optional<ModeRequest> r = std::move(request_);

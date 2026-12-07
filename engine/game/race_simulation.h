@@ -31,6 +31,15 @@
 
 namespace nfsu {
 
+// Faktoren des Über-Autos, 1 = wie das Spiel.
+struct OverCar {
+    float power = 1.0f;
+    float grip = 1.0f;
+    bool active() const { return power != 1.0f || grip != 1.0f; }
+};
+// Das Über-Auto, mit dem der Autopilot die Karriere fährt (Vorgabe von -autopilot und -showcase).
+constexpr OverCar kAutopilotCar{1.8f, 2.2f};
+
 struct RaceSetup {
     int track_id = 1001;
     int laps = 2;
@@ -38,11 +47,8 @@ struct RaceSetup {
     std::string player_car = "RX7";
     std::vector<std::string> opponent_cars;  // je Eintrag ein KI-Gegner
     bool autodrive = false;                  // Spielerauto fährt die KI
-    // Prüfhilfe (nicht aus Speed.exe): das Spielerauto gleitet ohne Fahrphysik auf der geglätteten KI-Linie
-    // (Route::smooth_at) mit festem Tempo um die Strecke. Gewinnt verlässlich, für schnelle Abläufe (Karriere,
-    // Menüs, Spielstand); Physik und KI prüfen die eigenen Tests.
-    bool test_pilot = false;
-    float pilot_speed = 55.0f;  // m/s, rund 200 km/h
+    // Entwicklerschalter Über-Auto (-overcar) nur für das Spielerauto (Vehicle::set_boost).
+    OverCar over_car;
     // Können der KI 0..9 (Schnellrennen mittel: 3..5 nach 0x77a428, vermutet die Mitte) und Gummiband an
     // ([0x78a400], Optionsbyte des Schnellrennens +0x1f).
     int ai_skill = 4;
@@ -91,9 +97,6 @@ struct SimRacer {
 class RaceSimulation {
 public:
     static constexpr float kStep = 1.0f / 60.0f;  // fester Physikschritt (Vehicle teilt intern weiter)
-    // Eigener Wert: Höchsttempo des Prüfpiloten im Drift (54 km/h). Die Driftkurse sind eng (1301: 237 m), die
-    // Routen-KI fährt dort im Schnitt 14 m/s; mit pilot_speed wäre eine Runde in 4 s vorbei (#3496).
-    static constexpr float kDriftPilotSpeed = 15.0f;
     // Eigene Regel: Steht ein Auto im laufenden Rennen so lange, wird es auf die Route zurückgesetzt.
     static constexpr float kStuckReset = 8.0f;
     static constexpr float kStuckDistance = 10.0f;
@@ -135,6 +138,8 @@ public:
     int traffic_contacts() const { return traffic_contacts_; }
     // Drift-Wertung, nur im Driftrennen (sonst nullptr).
     const DriftScoring* drift() const { return drift_.get(); }
+    // Verkehr als Hindernisse auf der Route, Stand des letzten Physikschritts (auch für den Autopiloten).
+    const std::vector<RoadObstacle>& obstacles() const { return obstacles_; }
     // Dragrennen (game/drag_race), sonst nullptr.
     const DragRace* drag() const { return drag_.get(); }
     // Style-Punkte des Spielers (game/style_points). Abgeschlossen im ersten Physikschritt nach seinem Ziel.
@@ -208,9 +213,6 @@ private:
     RacerAiTuning ai_tuning_;
     float rubber_strength_ = 1.0f;
     bool catch_up_ = true;
-    bool test_pilot_ = false;
-    float pilot_speed_ = 0;
-    float pilot_distance_ = -1;  // Strecke des Test-Piloten auf der Route, < 0 = noch nicht gesetzt
     void update_rubber_band(size_t i);
 };
 

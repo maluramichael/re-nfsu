@@ -1,0 +1,111 @@
+// Menülogik des Autopiloten (autopilot/menu_pilot) auf den Originalpaketen ohne Grafik, nur mit Menütasten und
+// Zeichen. Reiner Logiktest, was die Rennen angeht: ihre Ergebnisse sind hier vorgegeben (win_event). Den Fahrer
+// prüfen career_tournament_drive, drag_career_pilot und drift_autopilot.
+#include <string>
+
+#include "assets/chunk.h"
+#include "autopilot/menu_pilot.h"
+#include "check.h"
+#include "config/settings.h"
+#include "core/file.h"
+#include "frontend/front_end_flow.h"
+#include "game/career.h"
+#include "game/profiles.h"
+#include "temp_folder.h"
+
+using namespace nfsu;
+using namespace nfsu::frontend;
+using nfsu::test::check;
+using nfsu::test::TempFolder;
+
+namespace {
+
+struct Menu {
+    Career career;
+    Profiles profiles;
+    Settings settings;
+    FrontEndFlow flow;
+    autopilot::MenuPilot pilot;
+    std::optional<CareerStart> start;
+    int keys = 0;
+
+    Menu(const std::string& game_dir, const std::string& folder)
+        : career(load(game_dir)), profiles(folder), flow(FrontEndFlow::load(game_dir)) {
+        flow.set_settings(&settings);
+        flow.set_career(&career);
+        flow.set_profiles(&profiles);
+        pilot.set("Autopilot", 1);
+        flow.update(3000);
+    }
+
+    static Career load(const std::string& game_dir) {
+        const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+        return Career(load_career_events(frontb), load_upgrade_prices(frontb));
+    }
+
+    // Tasten wählen und drücken, bis done gilt. false: nach limit Tasten noch nicht.
+    template <class Done>
+    bool run(Done done, int limit = 400) {
+        for (int i = 0; i < limit && !done(); ++i) {
+            const autopilot::MenuStep step = pilot.step(flow, career);
+            if (step.typed) flow.type_char(step.typed);
+            if (step.key) flow.press(*step.key), ++keys;
+            flow.update(300);
+            if (flow.take_save_request()) profiles.save(career);
+            if (auto s = flow.take_career_start()) start = s;
+            if (!pilot.problem().empty()) break;
+        }
+        return done();
+    }
+
+    // Vorgegebenes Ergebnis, nur für diesen Logiktest.
+    void win_up_to(uint32_t last) {
+        for (uint32_t id = 1; id <= last; ++id)
+            if (career.event(id)) career.start_event(id), career.win_event(id, 1);
+        career.refresh_open_events();  // wie nach einem Rennen, bevor gespeichert wird
+        profiles.save(career);
+    }
+};
+
+}  // namespace
+
+NFSU_TEST_DATA(autopilot_menus) {
+    const TempFolder dir("nfsu_test_autopilot");
+    Menu m(game_dir, dir.path());
+
+    check(m.run([&] { return m.start.has_value(); }),
+          "vom Profilbildschirm über Namenseingabe, Hauptmenü, Karte und Briefing zum ersten Rennen " +
+              m.pilot.problem());
+    check(m.profiles.current() == "Autopilot" && m.start && m.start->event_id == 1 && m.start->difficulty == 1,
+          "Profil angelegt, Event 1 auf MEDIUM");
+
+    // Nach einem Event: abmelden, Profil neu laden, gleicher Stand.
+    m.win_up_to(1);
+    m.flow.open_underground_menu();
+    m.pilot.request_reload();
+    std::optional<bool> same;
+    // Das Ergebnis lässt sich nur einmal abholen, run fragt öfter.
+    const auto answered = [&] {
+        if (!same) same = m.pilot.take_reload_result();
+        return same.has_value();
+    };
+    check(m.run(answered) && *same, "abgemeldet, neu geladen, Stand gleich");
+
+    // Vor dem Turnier 9 kauft er die freien Teile im Menü.
+    m.win_up_to(8);
+    m.start.reset();
+    const float cash = m.career.cash();
+    check(autopilot::missing_upgrade(m.career).has_value(), "nach Event 8 gibt es neue Teile");
+    m.flow.open_underground_menu();
+    check(m.run([&] { return m.start.has_value(); }) && m.start->event_id == 9,
+          "über CUSTOMIZE einkaufen, dann Event 9 " + m.pilot.problem());
+    check(m.career.cash() < cash && !autopilot::missing_upgrade(m.career) && m.career.all_unlocked_upgrades_bought(),
+          "Teile im Shop bezahlt");
+
+    // Nach dem Finale: Glückwunsch, OPTIONS, CREDITS bis zur letzten Zeile.
+    m.win_up_to(113);
+    m.flow.open_underground_menu();
+    check(m.run([&] { return m.pilot.credits_seen(); }, 6000), "Abspann erreicht " + m.pilot.problem());
+    check(m.pilot.finale_seen() && m.flow.credits().line_count() > 100,
+          "Glückwunsch gesehen, " + std::to_string(m.flow.credits().line_count()) + " Zeilen");
+}

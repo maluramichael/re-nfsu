@@ -100,8 +100,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     v["difficulty"] = "2";
     v["tune"] = "3";
     v["traffic"] = "2";
-    for (const char* flag : {"reverse", "autodrive", "testpilot", "mute", "debug", "walls", "background"})
-        v[flag] = "1";
+    for (const char* flag : {"reverse", "autodrive", "mute", "debug", "walls", "background"}) v[flag] = "1";
     v["speed"] = "2,5";  // deutsches Komma
     v["cam"] = "1,-2,3.5,90,-10";
     v["keys"] = "up,accept,back";
@@ -113,10 +112,21 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     v["turbo"] = "1";
     v["movie"] = "THX_logo";
     v["event-id"] = "6";
+    v["overcar"] = "1.5,2";
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
-    // -event-id und -autocareer schließen sich aus, ebenso -career und -profiles: je der zweite wird unten für sich
-    // geprüft.
-    check(v.size() + 2 == engine_switches().size(), "der Test setzt jeden Schalter");
+    // -career und -profiles schließen sich aus, der Autopilot und die Schaufenster-Schalter vertragen sich nicht mit
+    // dem Direktstart: sie werden unten für sich geprüft.
+    check(v.size() + 6 == engine_switches().size(), "der Test setzt jeden Schalter");
+    const nfsu::app::Options show = parse_command_line(engine_arguments(
+        "D:\\x",
+        {{"showcase", "1"}, {"showcase-window", "10,20,800,600"}, {"showcase-speed", "4"}, {"showcase-sound", "1"}}));
+    check(show.showcase && show.autopilot && show.showcase_speed == 4 && show.showcase_sound && !show.mute &&
+              show.showcase_window == std::vector<int>({10, 20, 800, 600}),
+          "-showcase mit Kachel, Tempo und Ton");
+    const nfsu::app::Options pilot = parse_command_line(engine_arguments("D:\\x", {{"autopilot", "1"}}));
+    check(pilot.autopilot && !pilot.showcase && pilot.background && !pilot.profile_dir.empty() &&
+              pilot.over_power > 1 && pilot.over_grip > 1,
+          "-autopilot: Hintergrund, eigene Profile, Über-Auto");
     check(parse_command_line(engine_arguments("D:\\x", {{"profiles", "C:\\Mit Leerzeichen\\p"}})).profile_dir ==
               "C:\\Mit Leerzeichen\\p",
           "-profiles");
@@ -130,15 +140,13 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
         both = true;
     }
     check(both, "-career und -profiles zusammen werden abgelehnt");
-    check(parse_command_line(engine_arguments("D:\\x", {{"autocareer", "20"}, {"career", "a.txt"}})).autocareer == 20,
-          "-autocareer");
     bool refused = false;
     try {
-        parse_command_line(engine_arguments("D:\\x", {{"autocareer", "20"}}));
+        parse_command_line(engine_arguments("D:\\x", {{"autopilot", "1"}, {"career", "a.txt"}}));
     } catch (const std::exception&) {
         refused = true;
     }
-    check(refused, "-autocareer ohne -career wird abgelehnt (echter Spielstand)");
+    check(refused, "-autopilot mit -career wird abgelehnt");
 
     const std::string data = "C:\\Spiele\\NFS Underground\\";  // Backslash vor dem Anführungszeichen
     const nfsu::app::Options o = parse_command_line(engine_arguments(data, v));
@@ -147,10 +155,11 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(o.paint == "GLOSS_L1_COLOR03" && o.rim == "BBS_STYLE01_17_23" && o.event == "drift", "Lack, Felge, Rennart");
     check(o.laps == 4 && o.opponents == 1 && o.difficulty == 2 && o.tune == 3, "Runden, Gegner, Stufe, Tuning");
     check(o.traffic == 2, "-traffic");
-    check(o.reverse && o.autodrive && o.test_pilot && o.mute && o.debug && o.walls && o.background, "alle Haken");
+    check(o.reverse && o.autodrive && o.mute && o.debug && o.walls && o.background, "alle Haken");
+    check(o.over_power == 1.5f && o.over_grip == 2.0f && !o.autopilot, "-overcar");
     check(o.time_scale == 2.5f, "-speed 2,5 kommt als 2.5 an");
     check(o.turbo && o.movie == "THX_logo", "-turbo und -movie");
-    check(o.event_id == 6 && o.autocareer == 0, "-event-id");
+    check(o.event_id == 6, "-event-id");
     check(o.cam.size() == 5 && o.cam[2] == 3.5f && o.cam[4] == -10.0f, "-cam");
     check(o.keys.size() == 3 && o.keys[1] == "accept", "-keys");
     check(o.career_file == v["career"] && o.shot_path == v["shot"], "Pfade mit Leerzeichen und Anführungszeichen");

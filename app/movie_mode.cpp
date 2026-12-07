@@ -3,6 +3,7 @@
 #include <exception>
 
 #include "audio/mixer.h"
+#include "autopilot/autopilot.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "game_audio.h"
@@ -102,6 +103,10 @@ bool MovieMode::open_next() {
         }
     }
     return false;
+}
+
+void MovieMode::observe(autopilot::Scene& scene) const {
+    scene.movie = true;
 }
 
 bool MovieMode::skip_wanted() {

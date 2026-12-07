@@ -73,6 +73,8 @@ public:
     float clear_lane(size_t i) const;
     // Freie Strecke in m, wenn Auto i auf diese Spur zieht und ihr folgt (höchstens die Sichtweite).
     float free_distance(size_t i, float lane) const;
+    // Wie free_distance, dazu der Verkehr: freie Strecke vor Auto i auf dieser Spur (auch für den Autopiloten).
+    float free_ahead(size_t i, float lane) const;
     // Verkehr, den die Gegner mit meiden (eigene Regel). obstacles muss das Objekt überleben.
     void set_obstacles(const std::vector<RoadObstacle>* obstacles) { obstacles_ = obstacles; }
 

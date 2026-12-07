@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#include "autopilot/autopilot.h"
 #include "career_store.h"
 #include "config/settings.h"
 #include "core/log.h"
@@ -25,7 +26,6 @@ namespace {
 
 constexpr float kScriptKeyPause = 0.8f;  // -keys: Abstand zwischen zwei Tasten wie im Menü
 constexpr float kFinishLinger = 4.0f;    // Sekunden nach dem Ziel bis zum Ergebnis
-constexpr double kAutoRaceLimit = 900;   // -autocareer: ein Rennen ohne Ziel wird nach dieser Rennzeit gewertet
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint,
@@ -96,7 +96,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     setup.autodrive = opt.autodrive;
     const GameOptions& chosen = ctx.settings.options;  // OPTIONS-Menü bzw. nfsu.ini
     input_.set_automatic(!chosen.manual_transmission);
-    setup.test_pilot = opt.test_pilot;
+    setup.over_car = {opt.over_power, opt.over_grip};  // Entwicklerschalter -overcar, nur Spielerauto
     setup.tune = opt.tune;
     // -traffic geht vor Event und nfsu.ini; traffic = off lässt nur die Autos weg.
     if (opt.traffic >= 0)
@@ -279,7 +279,17 @@ bool RaceSession::key_pressed(int vk) {
 void RaceSession::add_input_sources() {
     const ControlBindings& bindings = ctx_.settings.options.bindings;
     input_.add_source(std::make_unique<KeyboardSource>(ctx_.window, keyboard_bindings(bindings)));
-    input_.add_source(std::make_unique<JoystickSource>(ctx_.window.handle(), bindings));
+    // Mit Autopilot kommt statt eines echten Geräts sein Gamepad dazu.
+    if (ctx_.pad)
+        input_.add_source(std::make_unique<PadSource>(*ctx_.pad));
+    else
+        input_.add_source(std::make_unique<JoystickSource>(ctx_.window.handle(), bindings));
+}
+
+void RaceSession::observe(autopilot::Scene& scene) const {
+    scene.race = sim_.get();
+    scene.pause = paused_ ? pause_.get() : nullptr;
+    scene.results = post_ ? post_->flow() : nullptr;
 }
 
 // Pausemenü und OPTIONS im Rennen führt frontend/pause_menu; hier Tasten, Ton, Wirkung und Moduswechsel.
@@ -461,8 +471,7 @@ void RaceSession::update(float dt) {
     ctx_.audio.race_frame(sound_, game_dt);
     sound_ = {};  // Ereignisfelder gelten nur für ein Bild
 
-    const bool given_up = ctx_.options.autocareer > 0 && sim_->race().race_time() > kAutoRaceLimit;
-    if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished || given_up) {
+    if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished) {
         finished_for_ += dt;
         if (finished_for_ > kFinishLinger) post_ = std::make_unique<PostRace>(ctx_, *hud_, *sim_, request_);
     }

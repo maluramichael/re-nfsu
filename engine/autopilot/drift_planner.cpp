@@ -1,0 +1,119 @@
+#include "autopilot/drift_planner.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "game/racing_line.h"
+
+namespace nfsu::autopilot {
+namespace {
+
+constexpr float kReplan = 0.2f;             // s zwischen zwei Entscheidungen
+constexpr float kProbeStep = 1.0f / 60.0f;  // wie das Rennen (RaceSimulation::kStep)
+constexpr int kHoldSteps = 24;              // 0,4 s die erste Eingabe
+constexpr int kFollowSteps = 36;            // 0,6 s zurück zur Linie
+constexpr float kMinPlanSpeed = 6.0f;       // m/s, darunter nur der Linie nach
+constexpr float kMinSlip = 0.09f;           // rad, ab hier zählt die Wertung
+constexpr float kSpinSlip = 1.25f;          // rad, darüber dreht sich das Auto
+constexpr float kLineRoom = 3.0f;           // m neben der Linie ohne Abzug
+
+float wrap_angle(float a) {
+    while (a > 3.14159265f) a -= 6.28318531f;
+    while (a < -3.14159265f) a += 6.28318531f;
+    return a;
+}
+
+}  // namespace
+
+DriftPlanner::DriftPlanner(const Route& route, const TrackCollision& collision, const AiDriver& line, float max_speed)
+    : route_(route), collision_(collision), line_(line), max_speed_(max_speed) {}
+
+VehicleControls DriftPlanner::follow(const Vehicle& car) const {
+    const Vec3 p = car.position();
+    const float speed = car.speed();
+    Vec3 target;
+    float heading = 0;
+    line_.line_pose(route_.project(p).distance + 9.0f + speed * 0.45f, target, heading);
+    // Auf die Fahrtrichtung regeln, nicht auf die Blickrichtung: im Drift zeigt das Auto absichtlich daneben.
+    const Vec3 v = car.velocity();
+    const float course = speed > 3.0f ? std::atan2(v.y, v.x) : car.heading();
+    const float to = std::atan2(target.y - p.y, target.x - p.x);
+    VehicleControls c;
+    c.steer = std::clamp(wrap_angle(to - course) * 2.0f + wrap_angle(course - car.heading()) * 0.8f, -1.0f, 1.0f);
+    c.throttle = speed < max_speed_ ? 1.0f : 0.0f;
+    return c;
+}
+
+float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
+    std::vector<SphereContact> scratch;
+    int contacts = 0;
+    float score = 0;
+    float distance = route_.project(car.position()).distance;
+    VehicleControls c;
+    for (int i = 0; i < kHoldSteps + kFollowSteps; ++i) {
+        if (i == 0) {
+            c.steer = first.steer;
+            c.throttle = first.throttle;
+            c.brake = first.brake;
+            c.handbrake = first.handbrake;
+        } else if (i >= kHoldSteps && (i - kHoldSteps) % 6 == 0) {
+            c = follow(car);
+        }
+        car.step(c, kProbeStep);
+        const float hit = resolve_wall_contacts(collision_, car, scratch, contacts);
+        if (hit > 1.0f) score -= 4.0f + hit;  // ab 5 verfällt die laufende Drift (0x43fbb0)
+        const float slip = std::fabs(car.slip_angle());
+        const float speed = car.speed();
+        if (car.forward_speed() > 8.0f && slip > kMinSlip && slip < kSpinSlip)
+            score += speed * speed / 100.0f * slip * kProbeStep * 4.0f;
+        if (slip > kSpinSlip && speed > 3.0f) score -= 3.0f * kProbeStep;
+        if (!car.grounded()) score -= 2.0f * kProbeStep;
+        if (i % 12 == 11 || i + 1 == kHoldSteps + kFollowSteps) {
+            const RouteSample s = route_.project(car.position());
+            score += std::clamp(route_.wrap_distance(s.distance, distance), -20.0f, 20.0f) * 0.12f;
+            distance = s.distance;
+            Vec3 line;
+            float heading = 0;
+            line_.line_pose(s.distance, line, heading);
+            const float off = std::hypot(car.position().x - line.x, car.position().y - line.y);
+            score -= (std::max)(0.0f, off - kLineRoom) * 0.35f;
+        }
+    }
+    // Ende der Probefahrt: nicht quer oder rückwärts zur Strecke stehen.
+    const RouteSample s = route_.project(car.position());
+    const Vec3 v = car.velocity();
+    score += (v.x * s.tangent.x + v.y * s.tangent.y) * 0.08f;
+    return score;
+}
+
+VehicleControls DriftPlanner::drive(const Vehicle& car, float dt) {
+    hold_ -= dt;
+    if (hold_ > 0) return current_;
+    hold_ = kReplan - 0.001f;
+    const float speed = car.speed();
+    // Fast im Stand bewertet die Probefahrt alles gleich schlecht und bliebe bei Gas mit Handbremse stehen.
+    if (speed < kMinPlanSpeed) return current_ = follow(car);
+    Plan best{0, 1, 0, 0};
+    float best_score = -1e30f;
+    for (const float steer : {-1.0f, -0.5f, 0.0f, 0.5f, 1.0f}) {
+        for (int pedal = 0; pedal < 3; ++pedal) {
+            Plan plan{steer, 1, 0, 0};
+            if (pedal == 1) plan.handbrake = 1;
+            if (pedal == 2) plan.throttle = 0, plan.brake = speed > 12.0f ? 1.0f : 0.0f;
+            const float score = evaluate(car, plan);
+            if (score > best_score) best_score = score, best = plan;
+        }
+    }
+    // Das Folgen der Linie als weitere Möglichkeit: auf der Geraden ruhiger als jede feste Eingabe.
+    const VehicleControls f = follow(car);
+    const Plan along{f.steer, f.throttle, 0, 0};
+    if (evaluate(car, along) > best_score) best = along;
+    current_ = VehicleControls{};
+    current_.steer = best.steer;
+    current_.throttle = best.throttle;
+    current_.brake = best.brake;
+    current_.handbrake = best.handbrake;
+    return current_;
+}
+
+}  // namespace nfsu::autopilot

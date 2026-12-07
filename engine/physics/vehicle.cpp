@@ -1011,8 +1011,8 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
-    float drive = curve(rpm) * power_scale_;        // Engine+0xa0 = car+0x404
-    if (info_.torque_boost) drive *= kTorqueBoost;  // Engine+0x74 (0x46d014)
+    float drive = curve(rpm) * power_scale_ * boost_power_;  // Engine+0xa0 = car+0x404
+    if (info_.torque_boost) drive *= kTorqueBoost;           // Engine+0x74 (0x46d014)
     drive *= thr;
     if (nitro_.start != 0) {
         // Engine+0x84: Nitrotabelle Engine+0x60 (Leerlauf bis Schaltdrehzahl) mal phys+0x2ac, unabhängig vom Gas.
@@ -1394,8 +1394,8 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = surface_sliding(w.surface) * w.tire->sliding_friction * w.slide_scale * w.grip_scale *
-                   power_scale_;  // +0x17c
+        float mu = surface_sliding(w.surface) * w.tire->sliding_friction * w.slide_scale * w.grip_scale * power_scale_ *
+                   boost_grip_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1416,7 +1416,7 @@ void Vehicle::tire_forces(Wheel& w) {
     w.fx = w.torque / w.radius;
     const float sv = vx <= 0 ? -1.0f : 1.0f;
     const float sa = alpha <= 0 ? 1.0f : -1.0f;
-    w.fy = lateral_curve(w, w.load, std::fabs(alpha)) * sa * sv;
+    w.fy = lateral_curve(w, w.load, std::fabs(alpha)) * sa * sv * boost_grip_;
 }
 
 // Wheel::ForceClampAndWorld 0x587830.
@@ -1427,8 +1427,8 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit =
-        surface_static(w.surface) * w.tire->static_friction * w.slide_scale * w.grip_scale * power_scale_ * w.load;
+    const float limit = surface_static(w.surface) * w.tire->static_friction * w.slide_scale * w.grip_scale *
+                        power_scale_ * w.load * boost_grip_;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
     } else {

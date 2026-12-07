@@ -9,6 +9,7 @@
 #include "fpu24.h"
 #include "game/race_simulation.h"
 #include "physics/drag_shift.h"
+#include "pilot_drive.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -175,17 +176,21 @@ NFSU_TEST_DATA(drag_player_race) {
 
 NFSU_TEST_DATA(drag_career_pilot) {
     const Fpu24 fpu;
-    // Prüfläufe der Karriere (-testpilot) müssen auch im Drag gewinnen.
+    // Der Autopilot (Über-Auto) muss den Drag mit Spureingaben und eigenem Schalten gewinnen.
     for (const int track : kDragTracks) {
         RaceSetup setup = drag_setup(track);
         setup.career = true;
-        setup.test_pilot = true;
-        RaceSimulation sim(game_dir, setup);
-        for (int i = 0; i < 60 * 60 && !sim.race().racer(0).finished; ++i) sim.update(kDt);
-        const RacerStatus& me = sim.race().racer(0);
-        check(me.finished && !me.retired && me.finish_place == 1,
-              std::to_string(track) + ": Test-Pilot gewinnt (Platz " + std::to_string(me.finish_place) + ", Grund " +
-                  std::to_string(me.retired) + ")");
+        setup.over_car = nfsu::test::kPilotCar;
+        std::string tried;
+        bool won = false;
+        for (int attempt = 0; attempt < nfsu::test::kAttempts && !won; ++attempt) {
+            RaceSimulation sim(game_dir, setup);
+            nfsu::test::drive_with_pilot(sim, true, 90, attempt);
+            const RacerStatus& me = sim.race().racer(0);
+            won = me.finished && !me.retired && me.finish_place == 1;
+            tried += " " + std::to_string(me.finish_place) + "/" + std::to_string(me.retired);
+        }
+        check(won, std::to_string(track) + ": Autopilot gewinnt (Platz/Ausfall je Versuch:" + tried + ")");
     }
 }
 

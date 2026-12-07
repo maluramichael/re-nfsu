@@ -28,7 +28,7 @@ const Binding kBindings[] = {
     {"traffic", IDC_SW_TRAFFIC},
     {"reverse", IDC_SW_REVERSE},
     {"autodrive", IDC_SW_AUTODRIVE},
-    {"testpilot", IDC_SW_TESTPILOT},
+    {"overcar", IDC_SW_OVERCAR},
     {"speed", IDC_SW_SPEED},
     {"mute", IDC_SW_MUTE},
     {"debug", IDC_SW_DEBUG},
@@ -45,7 +45,11 @@ const Binding kBindings[] = {
     {"turbo", IDC_SW_TURBO},
     {"movie", IDC_SW_MOVIE},
     {"event-id", IDC_SW_EVENT_ID},
-    {"autocareer", IDC_SW_AUTOCAREER},
+    {"autopilot", IDC_SW_AUTOPILOT},
+    {"showcase", IDC_SW_SHOWCASE},
+    {"showcase-sound", IDC_SW_SHOWCASE_SOUND},
+    {"showcase-window", IDC_SW_SHOWCASE_WINDOW},
+    {"showcase-speed", IDC_SW_SHOWCASE_SPEED},
 };
 
 // Beschriftung der Werte in den Auswahllisten (sonst der Wert selbst).

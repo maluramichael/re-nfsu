@@ -37,6 +37,14 @@ public:
         return out;
     }
 
+    // Eingaben aus dem Programm (Autopilot) wie von der Tastatur: sie gehen durch dieselbe Nachrichtenbehandlung.
+    void inject_key(int virtual_key, bool down);
+    void inject_char(char c);
+    // Zuschauen (-showcase): echte Tasten und Maustasten ändern nichts, Escape und Schließen beenden.
+    void set_spectator(bool on) { spectator_ = on; }
+    // Fenster mit Außenmaß w x h bei (x, y) zeigen, ohne Fokus und nicht dauerhaft oben (re-playbook Abschnitt 31).
+    void show_tile(int x, int y, int w, int h);
+
     // true einmalig nach einer Größenänderung.
     bool take_resized();
     // true einmalig nach Alt+Enter (die Eingabetaste kommt dabei nicht in key_down an).
@@ -82,6 +90,8 @@ private:
     bool stale_[256] = {};     // beim letzten forget_releases schon gedrückt
     void release_key(int virtual_key);
     bool escape_closes_ = true;
+    bool spectator_ = false;
+    bool injected_ = false;  // die Nachricht kommt gerade aus inject_*
     bool toggle_requested_ = false;
     bool want_capture_ = false;
     bool captured_ = false;

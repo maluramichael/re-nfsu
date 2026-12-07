@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "autopilot/autopilot.h"
 #include "career_direct.h"
 #include "career_store.h"
 #include "config/settings.h"
@@ -54,6 +55,10 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     }
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
+}
+
+void MenuMode::observe(autopilot::Scene& scene) const {
+    scene.menu = &menu_.flow();
 }
 
 void MenuMode::press_scripted(float dt) {
