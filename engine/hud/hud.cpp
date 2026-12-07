@@ -139,6 +139,7 @@ void Hud::draw(const ScreenRect& screen) {
     if (map_ && (model_->mask().lo & 1) && textures_.find(map_texture_) != textures_.find(0))
         map_renderer_.draw(*map_, last_, textures_, map_texture_, screen);
     if (screen_) screen_renderer_.draw(*screen_, assets, screen);
+    if (chyron_.player()) screen_renderer_.draw(*chyron_.player(), assets, screen);
 }
 
 }  // namespace nfsu::hud

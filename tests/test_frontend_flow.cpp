@@ -16,6 +16,7 @@
 #include "frontend/front_end_flow.h"
 #include "game/career.h"
 #include "gfx/device.h"
+#include "hud/hud.h"
 #include "platform/window.h"
 
 using namespace nfsu;
@@ -167,7 +168,7 @@ NFSU_TEST_DATA(frontend_song_chyron) {
     check(!flow.chyron(), "nach 6,2 s weg");
 }
 
-// Bild der Liedeinblendung über dem Hauptmenü. Nur mit NFSU_FRONTEND_SHOT=<ordner>.
+// Bilder der Liedeinblendung über dem Hauptmenü und über der Rennanzeige. Nur mit NFSU_FRONTEND_SHOT=<ordner>.
 NFSU_TEST_DATA(frontend_chyron_screenshot) {
     const char* dir = std::getenv("NFSU_FRONTEND_SHOT");
     if (!dir || !*dir) return;
@@ -184,6 +185,17 @@ NFSU_TEST_DATA(frontend_chyron_screenshot) {
         }
     }
     check(device.save_screenshot(path_join(dir, "frontend_chyron.bmp")), "Bild frontend_chyron.bmp");
+    hud::Hud race(device.get(), game_dir, 1001);
+    race.show_song(audio::song_info(0).title, audio::song_info(0).artist);
+    for (int i = 0; i < 120; ++i) {
+        window.pump_messages();
+        race.update(hud::HudState{}, 1.0f / 60);
+        if (device.begin_frame(0xff000000)) {
+            race.draw(full_screen(device.width(), device.height()));
+            device.end_frame();
+        }
+    }
+    check(device.save_screenshot(path_join(dir, "race_chyron.bmp")), "Bild race_chyron.bmp");
 }
 
 // Bilder der Menüs für Belege. Nur mit NFSU_FRONTEND_SHOT=<ordner>, öffnet ein Fenster.
