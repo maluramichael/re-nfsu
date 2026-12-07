@@ -1,0 +1,16 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Need for Speed: Underground",
+  "wikidata": "Q247210",
+  "system": "PC (Windows)",
+  "type": "port",
+  "status": "in-progress",
+  "project": "re-nfsu",
+  "original": { "revision": "1.4" },
+  "targets": ["Windows"],
+  "approach": "Engine written from scratch in C++ from the game's reverse-engineered file formats and behaviour; reads the player's own copy of the game data.",
+  "notes": "Menus, driver profiles, career, quick race with circuit, sprint, drift, drag and knockout, traffic, the garage and the original movies work on Windows 11. The current state has not been run on Windows XP yet.",
+  "help": ["playtesting", "bug reports", "comparison with the original game"],
+  "tags": ["racing", "direct3d9", "windows-xp"],
+  "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }]
+}
