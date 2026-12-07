@@ -1,10 +1,9 @@
 #include "autopilot/road_planner.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
-#include <thread>
 
+#include "autopilot/parallel.h"
 #include "game/ai_line.h"
 
 namespace nfsu::autopilot {
@@ -28,7 +27,6 @@ constexpr Style kStyles[] = {{1.0f, 1.0f}, {1.6f, 1.2f}, {1.3f, 1.2f}, {1.6f, 1.
 constexpr float kYawDamping = 0.25f;
 constexpr float kSlipLift = 0.15f;  // rad Schwimmwinkel
 constexpr float kCounterSlip = 0.35f;
-constexpr unsigned kThreads = 6;  // Kerne für die Probefahrten
 
 }  // namespace
 
@@ -149,22 +147,6 @@ float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
     return travelled + fine + car.forward_speed() - penalty;  // 1 m/s am Ende zählt wie 1 m
 }
 
-// Die Probefahrten sind voneinander unabhängig und lesen nur: auf mehrere Kerne verteilt, das Ergebnis steht je
-// Probe an ihrem Platz und hängt nicht von der Reihenfolge ab.
-std::vector<float> RoadPlanner::probe_all(const Vehicle& car, const std::vector<Plan>& plans) const {
-    std::vector<float> scores(plans.size());
-    std::atomic<size_t> next{0};
-    auto work = [&] {
-        for (size_t i; (i = next++) < plans.size();) scores[i] = probe(car, index_, plans[i]);
-    };
-    std::vector<std::thread> helpers;
-    const unsigned threads = (std::min)(kThreads, (std::max)(1u, std::thread::hardware_concurrency()));
-    for (unsigned k = 1; k < threads; ++k) helpers.emplace_back(work);
-    work();
-    for (std::thread& t : helpers) t.join();
-    return scores;
-}
-
 VehicleControls RoadPlanner::drive(float dt) {
     const Vehicle& car = *sim_.racer(0).vehicle;
     index_ = nearest_line_point(line_, car.position(), index_, closed_);
@@ -178,7 +160,8 @@ VehicleControls RoadPlanner::drive(float dt) {
         plans.push_back({0, 0.45f, 0});
         if (slow_for_ > 0.5f || car.forward_speed() < -1.0f)
             for (const int steer : {-1, 1, 2}) plans.push_back({0, 1, steer});
-        const std::vector<float> scores = probe_all(car, plans);
+        std::vector<float> scores(plans.size());
+        parallel_probes(plans.size(), [&](size_t i) { scores[i] = probe(car, index_, plans[i]); });
         // Die bisherige Wahl steht vorn und hat einen kleinen Vorsprung: sonst pendelt der Fahrer zwischen gleich
         // guten.
         Plan best = plans.front();

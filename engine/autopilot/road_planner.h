@@ -29,7 +29,6 @@ private:
     VehicleControls controls(const Vehicle& car, int index, const Plan& plan) const;
     // Wert einer Probefahrt: gefahrene Meter und Tempo am Ende, abzüglich Wänden, Hindernissen und Abkommen.
     float probe(Vehicle car, int index, const Plan& plan) const;
-    std::vector<float> probe_all(const Vehicle& car, const std::vector<Plan>& plans) const;
     bool in_reset_zone(Vec3 p) const;
 
     const RaceSimulation& sim_;

@@ -3,10 +3,11 @@
 // (ActionState: Lenken, Gas, Bremse, Handbremse, Schalten, Nitro, Zurücksetzen). Er setzt keinen Zustand; die
 // Eingaben gehen über PlayerInput denselben Weg wie Tastatur und Pad des Spielers.
 //   Straße: Folgen der fahrbaren Linie mit Probefahrten (autopilot/road_planner)
-//   Drag:   Spurwahl mit den Lenktasten, Schalten an der Schaltdrehzahl (game/drag_race)
+//   Drag:   Probefahrten mit der Spurwahl des Spiels (autopilot/drag_planner)
 //   Drift:  vorausschauende Suche mit Kopien des Autos (autopilot/drift_planner)
 #include <memory>
 
+#include "autopilot/drag_planner.h"
 #include "autopilot/drift_planner.h"
 #include "autopilot/road_planner.h"
 #include "game/ai_driver.h"
@@ -14,14 +15,6 @@
 #include "game/race_simulation.h"
 
 namespace nfsu::autopilot {
-
-// Fahrweise im Drag, wechselt mit jeder Wiederholung.
-struct DragStyle {
-    float top = 1e3f;         // m/s
-    bool check_next = false;  // auch die Folgespur der eigenen prüfen
-    bool traction = false;    // bei Schlupf nicht hochschalten, bei zu niedriger Drehzahl zurück
-    float gas = 1.0f;         // Gasstellung, das Über-Auto dreht sonst durch
-};
 
 class RacePilot {
 public:
@@ -52,12 +45,9 @@ private:
     float stalled_for_ = 0;
     float respot_wait_ = 0;
     int respots_ = 0;
+    bool nitro_held_ = false;  // Straße: Nitrotaste im letzten Bild gedrückt
     // Drag
-    DragStyle style_;
-    float tap_wait_ = 0;
-    int tap_ = 0;  // gedrückte Spurtaste dieses Bildes
-    bool shift_held_ = false;
-    bool nitro_held_ = false;
+    std::unique_ptr<DragPlanner> drag_;
     float launch_gas_ = 0.3f;
 };
 

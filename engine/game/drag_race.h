@@ -67,6 +67,13 @@ public:
     void impact(size_t i, float impulse);
 
     const DragCar& car(size_t i) const { return cars_.at(i); }
+    // Kopie dieses Rennens, in der Teilnehmer 0 das Auto v fährt: für Probefahrten mit der Spurwahl des Spiels
+    // (autopilot/drag_planner). Das Original bleibt, wie es ist; v muss die Kopie überleben.
+    DragRace with_player(Vehicle& v) const {
+        DragRace copy = *this;
+        copy.vehicles_.at(0) = &v;
+        return copy;
+    }
     const DragLanes& lanes() const { return lanes_; }
     // Eigene Regel der Gegner (und des Autopiloten): die Spur mit der längsten freien Fahrt, ohne Wand und Auto
     // voraus. Dem Menschen weicht niemand für ihn aus.
