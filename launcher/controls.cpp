@@ -48,6 +48,7 @@ const Binding kBindings[] = {
     {"autopilot", IDC_SW_AUTOPILOT},
     {"showcase", IDC_SW_SHOWCASE},
     {"showcase-sound", IDC_SW_SHOWCASE_SOUND},
+    {"showcase-hold", IDC_SW_SHOWCASE_HOLD},
     {"showcase-window", IDC_SW_SHOWCASE_WINDOW},
     {"showcase-speed", IDC_SW_SHOWCASE_SPEED},
 };

@@ -11,7 +11,7 @@ pwsh -File tools/autopilot.ps1 -To 8                # bis Event 8 gewonnen ist (
 pwsh -File tools/autopilot.ps1 -From 23 -To 30      # ab Event 23 mit dem Schnappschuss des letzten Laufs
 ```
 
-Unsichtbar, ohne Fokus und Ton, im Zeitraffer (`-turbo`). Log und Profil liegen in `.local/autopilot/`. Exit 0 heißt: Ziel erreicht und außer dem Über-Auto keine Hilfe. 1: Prüfung nicht bestanden, 2: Hänger oder ein Event nach acht Versuchen nicht gewonnen, 124: äußeres Zeitlimit. Zum Zusehen `nfsu.exe -data <spiel> -showcase` (`-showcase-window x,y,b,h`, `-showcase-speed`, `-showcase-sound`).
+Unsichtbar, ohne Fokus und Ton, im Zeitraffer (`-turbo`). Log und Profil liegen in `.local/autopilot/`. Exit 0 heißt: Ziel erreicht und außer dem Über-Auto keine Hilfe. 1: Prüfung nicht bestanden, 2: Hänger oder ein Event nach acht Versuchen nicht gewonnen, 124: äußeres Zeitlimit. Zum Zusehen `nfsu.exe -data <spiel> -showcase` (`-showcase-window x,y,b,h`, `-showcase-speed`, `-showcase-sound`). Am Ende steht 10 s "fertig, Hilfen: n" (oder wo er abgebrochen hat), dann beendet sich das Programm; `-showcase-hold` lässt das Fenster offen.
 
 ## Ablauf
 

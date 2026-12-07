@@ -40,7 +40,7 @@ Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. D
 | Developer | Background mode, Screenshot to, at second | `-background`, `-shot`, `-shot-at` |
 | Developer | Quit after, Fixed time step, Turbo | `-quit`, `-fixed-dt`, `-turbo` |
 | Developer | Career event, Over-car (Leistung,Griff) | `-event-id`, `-overcar` |
-| Developer | Autopilot, Showcase, Showcase window, Showcase speed, Showcase sound | `-autopilot`, `-showcase`, `-showcase-window`, `-showcase-speed`, `-showcase-sound` |
+| Developer | Autopilot, Showcase, Showcase window, Showcase speed, Showcase sound, Showcase hold | `-autopilot`, `-showcase`, `-showcase-window`, `-showcase-speed`, `-showcase-sound`, `-showcase-hold` |
 | Sound and game | sechs Lautstärken (0 bis 10) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire` |
 | Sound and game | Transmission, Speedometer units, Track map, Drive camera, Jump camera | `transmission`, `speed_units`, `track_map`, `drive_camera`, `jump_camera` |
 | Sound and game | HUD gauges, HUD position, HUD leader board, HUD lap info | `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info` |

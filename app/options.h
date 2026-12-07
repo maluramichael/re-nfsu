@@ -53,6 +53,7 @@ struct Options {
     std::vector<int> showcase_window;  // -showcase-window x,y,b,h: Außenmaß in Pixeln
     float showcase_speed = 1;          // -showcase-speed <n>
     bool showcase_sound = false;       // -showcase-sound, sonst stumm
+    bool showcase_hold = false;        // -showcase-hold: Fenster nach dem Ende offen lassen
 };
 
 Options parse_options(int argc, char** argv);

@@ -38,7 +38,7 @@ const char* usage() {
            "          [-skipintro | -intro] [-movie <name>]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
            "          [-overcar <power>[,<grip>]] [-autopilot | -showcase [-showcase-window x,y,w,h]\n"
-           "          [-showcase-speed <n>] [-showcase-sound]]";
+           "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold]]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -125,6 +125,8 @@ Options parse_options(int argc, char** argv) {
             o.showcase_speed = float(std::atof(value().c_str()));
         else if (a == "-showcase-sound")
             o.showcase_sound = true;
+        else if (a == "-showcase-hold")
+            o.showcase_hold = true;
         else if (a == "-overcar") {
             const std::string v = value();
             const size_t comma = v.find(',');

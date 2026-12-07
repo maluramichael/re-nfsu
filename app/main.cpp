@@ -167,8 +167,10 @@ int run() {
     // Zuschauen: feste Schritte wie im kopflosen Lauf, so viele wie die Uhr mal -showcase-speed verlangt, dann ein
     // Bild.
     constexpr float kShowStep = 1.0f / 60;
+    constexpr double kShowEnd = 10;  // s nach dem Ende, in denen "fertig" stehen bleibt (re-playbook Abschnitt 31)
     float show_due = 0;
     bool reported = false;
+    double done_at = 0;
     while (mode && window.pump_messages()) {
         if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
         const double now = time_now();
@@ -208,9 +210,10 @@ int run() {
         audio.update();  // EA Trax: nächstes Lied, wenn eines zu Ende ist
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse());
         if (pilot && pilot->done()) {
-            if (!reported) exit_code = pilot->finish(), reported = true;
-            // Zuschauen: "fertig" stehen lassen, bis das Fenster geschlossen wird.
-            if (!watched) break;
+            if (!reported) exit_code = pilot->finish(), reported = true, done_at = wall_clock.seconds();
+            // Zuschauen: "fertig" eine Weile zeigen (echte Zeit, nicht -showcase-speed), dann selbst beenden; mit
+            // -showcase-hold bleibt das Fenster, bis es geschlossen wird.
+            if (!watched || (!opt.showcase_hold && wall_clock.seconds() - done_at >= kShowEnd)) break;
         }
         if (next) {
             if (next->mode == "quit") break;

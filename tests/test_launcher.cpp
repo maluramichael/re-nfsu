@@ -116,13 +116,15 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
     // -career und -profiles schließen sich aus, der Autopilot und die Schaufenster-Schalter vertragen sich nicht mit
     // dem Direktstart: sie werden unten für sich geprüft.
-    check(v.size() + 6 == engine_switches().size(), "der Test setzt jeden Schalter");
-    const nfsu::app::Options show = parse_command_line(engine_arguments(
-        "D:\\x",
-        {{"showcase", "1"}, {"showcase-window", "10,20,800,600"}, {"showcase-speed", "4"}, {"showcase-sound", "1"}}));
+    check(v.size() + 7 == engine_switches().size(), "der Test setzt jeden Schalter");
+    const nfsu::app::Options show = parse_command_line(engine_arguments("D:\\x", {{"showcase", "1"},
+                                                                                  {"showcase-window", "10,20,800,600"},
+                                                                                  {"showcase-speed", "4"},
+                                                                                  {"showcase-sound", "1"},
+                                                                                  {"showcase-hold", "1"}}));
     check(show.showcase && show.autopilot && show.showcase_speed == 4 && show.showcase_sound && !show.mute &&
-              show.showcase_window == std::vector<int>({10, 20, 800, 600}),
-          "-showcase mit Kachel, Tempo und Ton");
+              show.showcase_hold && show.showcase_window == std::vector<int>({10, 20, 800, 600}),
+          "-showcase mit Kachel, Tempo, Ton und offenem Fenster");
     const nfsu::app::Options pilot = parse_command_line(engine_arguments("D:\\x", {{"autopilot", "1"}}));
     check(pilot.autopilot && !pilot.showcase && pilot.background && !pilot.profile_dir.empty() &&
               pilot.over_power > 1 && pilot.over_grip > 1,

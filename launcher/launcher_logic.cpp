@@ -132,6 +132,7 @@ const std::vector<SwitchInfo>& engine_switches() {
         {"showcase-window", SwitchKind::Text, "", 0, 0},
         {"showcase-speed", SwitchKind::Number, "", 0.5, 20},
         {"showcase-sound", SwitchKind::Flag, "", 0, 0},
+        {"showcase-hold", SwitchKind::Flag, "", 0, 0},
         {"background", SwitchKind::Flag, "", 0, 0},
         {"shot", SwitchKind::Text, "", 0, 0},
         {"shot-at", SwitchKind::Number, "", 0, 86400},
