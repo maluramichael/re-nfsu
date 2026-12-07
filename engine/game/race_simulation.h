@@ -7,7 +7,7 @@
 //   physics/vehicle (PhysicsMover 0x4774a0), game/race (RaceManager), game/ai_driver.
 // Eigene Regeln der Integration (nicht aus Speed.exe), im Code markiert: Wandkontakt mit zwei Kugeln je Auto,
 // Festhalten im Countdown über die Handbremse, Zurücksetzen festgefahrener KI-Autos (Stillstand, kein Fortschritt
-// auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI.
+// auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI, Spur der KI vom Startplatz.
 // Aus Speed.exe: Gummiband der KI (game/rubber_band.h, 0x44bd10) und Stoß Auto gegen Auto (Vehicle::collide).
 #include <memory>
 #include <optional>

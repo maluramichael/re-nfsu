@@ -57,6 +57,23 @@ Route::Route(const TrackData& data, bool reverse, size_t path_index) : reverse_(
         if (!(s.d1 > s.d0)) s.d1 = s.d0 + s.len;
         seg_.push_back(s);
     }
+
+    // Bogenlänge der Kurve je Teilstück an kArcSamples + 1 Stellen. smooth_at sucht damit den Kurvenparameter zur
+    // Strecke: Der Parameter t läuft auf langen Teilstücken zwischen kurzen Nachbarn sehr ungleich schnell. Mit t
+    // gleich dem Streckenanteil lag der Punkt auf TRACKB1003 am Start 8 bis 12 m hinter at(), die KI zielte hinter sich
+    // (Karte 3508).
+    arc_.assign(seg_.size() * (kArcSamples + 1), 0.0f);
+    for (size_t k = 0; k < seg_.size(); ++k) {
+        float* arc = &arc_[k * (kArcSamples + 1)];
+        Vec3 prev, tan;
+        spline(k, 0.0f, prev, tan);
+        for (int j = 1; j <= kArcSamples; ++j) {
+            Vec3 p;
+            spline(k, float(j) / float(kArcSamples), p, tan);
+            arc[j] = arc[j - 1] + len_xy(p - prev);
+            prev = p;
+        }
+    }
 }
 
 float Route::to_race(float forward_distance) const {
@@ -130,10 +147,8 @@ void Route::locate(float distance, size_t& s, float& t) const {
     t = t < 0 ? 0 : (t > 1 ? 1 : t);
 }
 
-RouteSample Route::smooth_at(float distance, float lateral) const {
-    size_t s;
-    float t;
-    locate(distance, s, t);
+// Catmull-Rom (Basis wie Spline::InitBasis 0x59c850) auf Teilstück s beim Kurvenparameter t in [0, 1], vorwärts.
+void Route::spline(size_t s, float t, Vec3& pos, Vec3& tan) const {
     const Segment& g = seg_[s];
     const size_t n = pts_.size();
     // Nachbarknoten vor a und nach b; offene Enden verdoppeln den Randknoten.
@@ -141,15 +156,35 @@ RouteSample Route::smooth_at(float distance, float lateral) const {
     const size_t after = g.b + 1 < n ? g.b + 1 : (closed_ ? (g.b + 1) % n : g.b);
     const Vec3 p0 = pts_[before], p1 = pts_[g.a], p2 = pts_[g.b], p3 = pts_[after];
     const float t2 = t * t, t3 = t2 * t;
-    const Vec3 pos = (p1 * 2.0f + (p2 - p0) * t + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * t2 +
-                      (p1 * 3.0f - p0 - p2 * 3.0f + p3) * t3) *
-                     0.5f;
-    Vec3 tan = ((p2 - p0) + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * (2.0f * t) +
-                (p1 * 3.0f - p0 - p2 * 3.0f + p3) * (3.0f * t2)) *
-               0.5f;
+    pos = (p1 * 2.0f + (p2 - p0) * t + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * t2 +
+           (p1 * 3.0f - p0 - p2 * 3.0f + p3) * t3) *
+          0.5f;
+    tan = ((p2 - p0) + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * (2.0f * t) +
+           (p1 * 3.0f - p0 - p2 * 3.0f + p3) * (3.0f * t2)) *
+          0.5f;
     tan.z = 0;
     tan = len_xy(tan) > 0 ? normalize(tan) : g.dir;
-    RouteSample r = sample_segment(s, t, pos);
+}
+
+// Kurvenparameter zum Streckenanteil f auf Teilstück s, über die Bogenlängentabelle (siehe Konstruktor).
+float Route::spline_param(size_t s, float f) const {
+    const float* arc = &arc_[s * (kArcSamples + 1)];
+    const float target = f * arc[kArcSamples];
+    if (!(arc[kArcSamples] > 0)) return f;
+    int k = 0;
+    while (k + 1 < kArcSamples && arc[k + 1] < target) ++k;
+    const float span = arc[k + 1] - arc[k];
+    const float u = span > 0 ? (target - arc[k]) / span : 0.0f;
+    return (float(k) + (u < 0 ? 0 : (u > 1 ? 1 : u))) / float(kArcSamples);
+}
+
+RouteSample Route::smooth_at(float distance, float lateral) const {
+    size_t s;
+    float f;
+    locate(distance, s, f);
+    Vec3 pos, tan;
+    spline(s, spline_param(s, f), pos, tan);
+    RouteSample r = sample_segment(s, f, pos);
     r.tangent = reverse_ ? tan * -1.0f : tan;
     r.point = pos + lateral_axis(r.tangent) * lateral;
     r.lateral = lateral;

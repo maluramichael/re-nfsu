@@ -9,6 +9,8 @@
 namespace nfsu {
 namespace {
 
+constexpr float kMaxLane = 8.0f;  // m, größte Spur der KI quer zur Route (eigener Wert)
+
 // KI-Befehle auf die Fahrphysik: gleiche Lenkrichtung (beide positiv = Kurswinkel wächst = links, y links).
 // Rückwärts: Mit Automatik legt Vehicle bei Stillstand und Bremse den Rückwärtsgang ein und tauscht dann
 // Gas und Bremse (vehicle.cpp update_gearbox), also kommt der Gaswunsch auf die Bremse.
@@ -95,7 +97,11 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                              *collision_, track_.zones, setup.reverse, to);
         } else if (!drag_ && computer_drives) {
             AiSettings s;
-            s.lane_offset = human ? 0.0f : (k % 2 ? 1.5f : -1.5f);
+            // Eigene Regel: Jeder fährt auf der Spur seines Startplatzes (Abstand quer zur Route). Mit festen +1,5 m
+            // und -1,5 m teilten sich je zwei Gegner eine Spur, das Spielerauto mit autodrive lag 1,5 m daneben. Nach
+            // LOS fuhren die Nachbarn zusammen und schoben sich, auf TRACKB1106 drehte sich das Spielerauto bei
+            // 80 km/h und wurde zurückgesetzt (Karte 3508). Die Grenze fängt Startplätze weit neben der Route ab.
+            s.lane_offset = std::clamp(race_->route().project(grid[k].position).lateral, -kMaxLane, kMaxLane);
             // Eigene Werte für das Physikauto: Der Wechsel in den Rückwärtsgang dauert (Kupplung, Automatik),
             // 1,3 s aus ai_stuck.md reichen dann nicht zum Freikommen.
             s.recover_time = 2.5f;

@@ -51,6 +51,8 @@ public:
     // Wie at(), aber auf einer Catmull-Rom-Kurve durch die Knoten statt auf der Polylinie. Näher an der
     // Straßenmitte des Spiels, das ebenfalls einen Spline legt (0x4432a0; dessen Basis 0x59c850 ist nicht
     // nachgebaut, I). Für die KI-Linie; Fortschritt und Prozentwerte bleiben bei at()/project().
+    // Zwischen zwei Knoten wird nach Bogenlänge der Kurve aufgeteilt, nicht nach dem Kurvenparameter, damit der Punkt
+    // in Fahrtrichtung dort liegt, wo auch at() ihn hat.
     RouteSample smooth_at(float distance, float lateral = 0) const;
 
     // a - b, auf Rundkursen in (-length/2, length/2] gewickelt (0x443d60).
@@ -69,7 +71,10 @@ private:
         Vec3 dir;      // Vorwärtsrichtung a -> b
         float len;     // Länge in x/y
     };
+    static constexpr int kArcSamples = 16;  // Stützstellen der Bogenlängentabelle je Teilstück
     RouteSample sample_segment(size_t s, float t, Vec3 p) const;
+    void spline(size_t s, float t, Vec3& pos, Vec3& tan) const;  // Catmull-Rom auf Teilstück s, vorwärts
+    float spline_param(size_t s, float f) const;                 // Streckenanteil f -> Kurvenparameter
     float to_race(float forward_distance) const;
     // Teilstück und Parameter t für eine Strecke in Fahrtrichtung.
     void locate(float distance, size_t& segment, float& t) const;
@@ -77,6 +82,7 @@ private:
     std::vector<Vec3> pts_;
     std::vector<float> dist_;  // Vorwärtsstrecke je Knoten
     std::vector<Segment> seg_;
+    std::vector<float> arc_;  // je Teilstück kArcSamples + 1 Bogenlängen der Kurve ab dem Anfangsknoten
     float length_ = 0;
     bool closed_ = false;
     bool reverse_ = false;

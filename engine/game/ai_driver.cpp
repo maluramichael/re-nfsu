@@ -118,6 +118,23 @@ void AiDriver::build_line(const std::function<bool(Vec3)>& free_at, const Visibi
                 break;
             }
         }
+        // Sackgasse: Vom vorigen Punkt ist nichts erreichbar. Neu ansetzen an der freien Stelle, die der eigenen Spur
+        // am nächsten liegt. Ohne das blieb die Linie auf einem Punkt ohne Boden, von dem aus nie wieder etwas
+        // erreichbar ist, und lief Hunderte Meter neben der Straße weiter (TRACKB1008 rückwärts: 450 m bei +40 m bis
+        // zum Start, die Autos fuhren nach LOS gegen die Wand, Karte 3508).
+        for (int step = 0; step <= int(kLineMaxShift) && !found; ++step) {
+            for (const int sign : {1, -1}) {
+                if (step == 0 && sign < 0) continue;
+                const float shift = float(sign * step);
+                const Vec3 p = route_.smooth_at(d, settings_.lane_offset + shift).point;
+                if (in_zone(p) || !free_at(p)) continue;
+                line[i] = shift;
+                prev_shift = shift;
+                prev = p;
+                found = true;
+                break;
+            }
+        }
         if (!found) {  // nichts frei: Linie wie bisher, vorigen Punkt mitnehmen
             line[i] = prev_shift;
             prev = route_.smooth_at(d, settings_.lane_offset + prev_shift).point;

@@ -201,6 +201,8 @@ Stand nach den Physik-Korrekturen der Karte 3474 (07.12.2026), in Klammern der S
 | 77 | 1107 r | 4 s | 159 / 147 / 136 | 224,2 (217,7) | 163,5 (161,4) | 156,0 (156,1) |
 | 97 | 1109 | 6 s | 137 / 126 / 117 | 171,3 (167,2) | 129,1 (126,1) | 124,0 (120,5) |
 
+Nach Karte 3508 (`smooth_at` nach Bogenlänge, die Fahrlinie entsteht auf der geglätteten Route): Event 7 Prüffahrer 130,7 s, Rechnung 110,2 s. Die anderen sechs sind nicht neu gemessen.
+
 - **Leicht:** rechnerisch in sechs Events möglich (bei 47 nur um 0,5 %), bei 77 knapp darüber. Ohne Fahrfehler bleiben dort 0,5 bis 8 % Luft.
 - **Mittel:** keines, 0,5 bis 11 % darüber (26 und 97 am knappsten).
 - **Schwer:** nirgends, 9 bis 20 % darüber, mit Junkman noch 5 bis 17 %.
@@ -216,9 +218,23 @@ Der Antritt bleibt hinter dem geloggten Lauf aus Caliko06 `docs/re/accel.md` (na
 
 Test: `race_time_trials` (Standard Event 7; `NFSU_TEST_TIME_TRIALS=all` fährt alle sieben und gibt die Tabelle aus, rund 6 Minuten).
 
+## Start (Karte 3508)
+
+Auf 1003 vorwärts (erstes Rennen der Karriere) drehten sich nach LOS drei von vier Autos quer, fuhren rückwärts, meldeten Falschfahrt und wurden nach 8 s 30 m voraus zurückgesetzt. Der Fehler steckte schon in v0.1.0.
+
+Ausgeschlossen: Startplätze und Blickrichtung (Marker 90,0 Grad, Route 90,0 Grad), Boden (alle Räder unten, Höhe ruhig), Halten im Countdown (0,2 km/h mit Handbremse), Startlinie (Startplätze bei 39,27 %, Linie bei 39,35 %, also 2,7 m davor, wie gewollt).
+
+| Strecke | Ursache | Behebung |
+|---|---|---|
+| 1003 vorwärts | `Route::smooth_at` setzte den Kurvenparameter gleich dem Streckenanteil des Teilstücks. Auf dem 75 m langen Stück am Start zwischen kurzen Nachbarn läuft eine gleichmäßige Catmull-Rom-Kurve sehr ungleich schnell: Der Punkt lag 8 bis 12 m hinter `at()`. Bei 8 m Vorausschau lag der Zielpunkt der KI hinter dem Auto, die Lenkung stand schon im Countdown auf Anschlag. | `smooth_at` teilt jetzt nach Bogenlänge der Kurve auf (Tabelle mit 16 Stützstellen je Teilstück). Form der Kurve und Basis bleiben. Abstand in Fahrtrichtung zu `at()` vorher bis 16 m auf den Rundkursen, jetzt auf allen 16 Strecken höchstens 1,5 m. |
+| 1008 rückwärts | `AiDriver::build_line` fand rund 560 m vor dem Start keinen vom vorigen Punkt erreichbaren freien Punkt und lief mit dem letzten Versatz (+40 m) auf Punkten ohne Boden weiter. Von dort ist nichts erreichbar, die Linie fing sich erst in einer Tasche hinter der Straßenwand und lag am Start 17 m neben der Fahrbahn. Die Autos fuhren nach LOS gegen die Wand. Ebenfalls schon vor der Karte. | In einer Sackgasse setzt `build_line` neu an der freien Stelle an, die der eigenen Spur am nächsten liegt (ohne Erreichbarkeit). |
+| 1106 vorwärts | Feste Spuren +1,5 / -1,5 m: Je zwei Gegner teilten sich eine Spur, das Spielerauto mit `-autodrive` fuhr 1,5 m daneben. Nach LOS schoben sich die Nachbarn (über 170 Autokontakte in 5 s), das Spielerauto drehte sich bei 80 km/h und wurde zurückgesetzt. Vor der Karte nur zufällig gut gegangen. | Jedes KI-Auto fährt auf der Spur seines Startplatzes (Abstand quer zur Route, höchstens 8 m). |
+
+Alle drei Regeln sind eigene (die KI des Spiels fährt auf dem Straßennetz). Test `race_start_all_tracks`: 16 Strecken in beiden Richtungen mit vier Autos, je 5 s nach LOS mindestens 15 km/h und 10 m auf der Route vorwärts, in den ersten 10 s keine Falschfahrt und kein Zurücksetzen. Gemessen nach der Behebung: mindestens 24 km/h und 17 m (1008 vorwärts, enge Kurve nach dem Start), sonst meist 60 bis 100 km/h und 45 bis 75 m. Vorher scheiterten 1003 vorwärts und 1008 rückwärts. `route_smooth_follows_distance` prüft den Abstand von `smooth_at` zu `at()`. `NFSU_TEST_START_TRACE=1003` (oder `1003r`) gibt den Verlauf der ersten 20 s je Auto aus.
+
 ## Abweichungen vom Original
 
-- Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom, I).
+- Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom mit der Basis von 0x59c850, nach Bogenlänge aufgeteilt, I).
 - `RouteCursor` sucht wie 0x443a10 nur in der Nachbarschaft, fällt aber zusätzlich auf die globale Suche zurück, wenn der Treffer am Fensterrand liegt (das Spiel geht je Bild höchstens einen Knoten weiter).
 - `reset_pose` überspringt Knoten in Rücksetzzonen (sonst folgt im Modell ohne Kollision sofort der nächste Reset).
 - Nach einem Reset ist der Teilnehmer 2 s gegen weitere Resets gesperrt, aus Zonen wie über `request_reset` (I aus 0x6b7b5c = 2.0, das 0x4314a0 in car+0x888 schreibt). `request_reset` meldet dann `false`.
@@ -229,7 +245,7 @@ Test: `race_time_trials` (Standard Event 7; `NFSU_TEST_TIME_TRIALS=all` fährt a
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 
-`race_track_infos` (31 Strecken, +0x69), `race_all_tracks_load` (alle 31 TRACKB, Routen, Knotenstrecke, Zonen, Startaufstellung), `race_markers_1001` (Namen, Winkel, Startplätze hinter der Linie, Grenzen 0,25 / 35,90 / 66,43 %), `race_route_wrap_1001` (Länge 4410,57 m, stetig über Knoten 0, rückwärts), `race_laps_closed_1001` (Countdown, 2 Runden = 3 Überfahrten, Rundenzeit, Checkpoints 1 2 5 6 7 10), `race_backward_crossing_1001`, `race_jump_not_counted_1001` (25-%-Fenster), `race_sprint_synthetic` (Standardgrenzen 5 / 38 / 71 / 100, Rückfall-Aufstellung), `race_wrong_way_1001`, `race_ranking_1001`, `race_reset_pose_1001`, `race_ai_lost_reset_1001` (Meldung nach 1 s, Sperre, Ruhe nach dem Umsetzen), `race_ai_steer_sign`, `race_ai_lap_1001` (zwei KI-Autos, eine Runde), `race_all_tracks_drive` (16 Strecken, beide Richtungen, Fahrt auf der Route bis ins Ziel), `race_ai_all_tracks` (KI auf 16 Strecken mit Spur +1,5 oder -1,5 und `wants_reset` wie in der Integrationsnotiz verdrahtet, 80 bis 198 s je Rennen; je ein Zonen-Reset auf 1006 und 1107), `race_career_events`.
+`race_track_infos` (31 Strecken, +0x69), `race_all_tracks_load` (alle 31 TRACKB, Routen, Knotenstrecke, Zonen, Startaufstellung), `race_markers_1001` (Namen, Winkel, Startplätze hinter der Linie, Grenzen 0,25 / 35,90 / 66,43 %), `race_route_wrap_1001` (Länge 4410,57 m, stetig über Knoten 0, rückwärts), `race_laps_closed_1001` (Countdown, 2 Runden = 3 Überfahrten, Rundenzeit, Checkpoints 1 2 5 6 7 10), `race_backward_crossing_1001`, `race_jump_not_counted_1001` (25-%-Fenster), `race_sprint_synthetic` (Standardgrenzen 5 / 38 / 71 / 100, Rückfall-Aufstellung), `race_wrong_way_1001`, `race_ranking_1001`, `race_reset_pose_1001`, `race_ai_lost_reset_1001` (Meldung nach 1 s, Sperre, Ruhe nach dem Umsetzen), `race_ai_steer_sign`, `race_ai_lap_1001` (zwei KI-Autos, eine Runde), `race_all_tracks_drive` (16 Strecken, beide Richtungen, Fahrt auf der Route bis ins Ziel), `race_ai_all_tracks` (KI auf 16 Strecken mit Spur +1,5 oder -1,5 und `wants_reset` wie in der Integrationsnotiz verdrahtet, 80 bis 198 s je Rennen; je ein Zonen-Reset auf 1006 und 1107), `race_career_events`. In `tests/test_race_start.cpp`: `route_smooth_follows_distance`, `race_start_all_tracks` (Abschnitt "Start").
 
 ## Offene Punkte
 
