@@ -31,6 +31,7 @@ void Career::new_game(const std::string& car, int difficulty, int car_price) {
     cash_ = earned_ = spent_ = 0;
     bought_ = {};
     levels_ = {};
+    garage_.new_career();
     car_ = car;
     set_difficulty(difficulty);
     active_ = true;
@@ -110,6 +111,21 @@ bool Career::upgrade_bought(int path, int level) const {
 
 int Career::upgrade_price(int path, int level) const {
     const int category = upgrade_category(path);
+    return category < 0 ? 0 : part_price(category, level);
+}
+
+bool Career::part_unlocked(int row, int level) const {
+    return row < 0 || level <= 0 || unlocked(0, uint32_t(row), uint32_t(level));
+}
+
+bool Career::spend(int amount) {
+    if (amount < 0 || cash_ < float(amount)) return false;  // CanPlayerPurchasePart 0x508510: Bargeld >= Preis
+    cash_ -= float(amount);
+    spent_ += float(amount);
+    return true;
+}
+
+int Career::part_price(int category, int level) const {
     if (level < 1 || level > kUpgradeLevels) return 0;
     for (const UpgradePrice& p : prices_)
         if (int(p.category) == category) return p.price[level - 1];
@@ -232,13 +248,15 @@ std::string Career::save() const {
     std::ostringstream body;
     body << "nfsu-career " << kVersion << "\n";
     body << "cash " << cash_ << "\nearned " << earned_ << "\nspent " << spent_ << "\n";
-    body << "car " << car_ << "\ndifficulty " << difficulty_ << "\nbought ";
+    // Ohne begonnene Karriere gibt es nur die Autos aus CUSTOMIZE RIDE.
+    if (!active_) body << "active 0\n";
+    body << "car " << (car_.empty() ? "-" : car_) << "\ndifficulty " << difficulty_ << "\nbought ";
     for (uint8_t b : bought_) body << char('0' + b);
     body << "\nlevels ";
     for (int l : levels_) body << char('0' + l);
     body << "\nstatus ";
     for (uint8_t s : status_) body << char('0' + s);
-    body << "\n";
+    body << "\n" << garage_.save();
     const std::string text = body.str();
     char sum[32];
     std::snprintf(sum, sizeof(sum), "sum %08x\n", checksum(text));
@@ -255,9 +273,15 @@ bool Career::load(const std::string& text) {
     if (!(in >> key >> version) || key != "nfsu-career" || version != kVersion) return false;
     float cash = 0, earned = 0, spent = 0;
     std::string car, status, bought, levels;  // bought und levels fehlen in Ständen von Meilenstein 1
-    int difficulty = 1;
+    int difficulty = 1, active = 1;
+    Garage garage;
     while (in >> key) {
-        if (key == "cash")
+        bool known = false;
+        if (!garage.load_line(key, in, known)) return false;
+        if (known) continue;
+        if (key == "active")
+            in >> active;
+        else if (key == "cash")
             in >> cash;
         else if (key == "earned")
             in >> earned;
@@ -294,7 +318,9 @@ bool Career::load(const std::string& text) {
     spent_ = spent;
     car_ = car;
     set_difficulty(difficulty);
-    active_ = true;
+    active_ = active != 0;
+    if (!active_) car_.clear();
+    garage_ = std::move(garage);
     open_.clear();
     return true;
 }

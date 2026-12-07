@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "assets/track_data.h"
+#include "game/car_customization.h"
 
 namespace nfsu {
 
@@ -82,6 +83,14 @@ public:
     bool car_unlocked(uint32_t car_hash) const;           // car_hash = bStringHash des CarTypeInfo-Namens
     bool track_unlocked(int track, int direction) const;  // direction 0 vorwärts, 1 rückwärts (vermutet)
 
+    // Optikteile (game/parts_shop.h): Preis und Sperre je Zeile der Preisliste (0x5a08f0, 0x5a1550), Bezahlen wie
+    // BuyPart 0x5a2620. Zeile -1 ist kostenlos und frei.
+    int part_price(int row, int level) const;
+    bool part_unlocked(int row, int level) const;
+    bool spend(int amount);  // false: nicht genug Bargeld
+    Garage& garage() { return garage_; }
+    const Garage& garage() const { return garage_; }
+
     float spent() const { return spent_; }
     float cash() const { return cash_; }
     float earned() const { return earned_; }
@@ -108,6 +117,7 @@ private:
     float cash_ = 0, earned_ = 0, spent_ = 0;
     std::string car_;
     int difficulty_ = 1;
+    Garage garage_;
 };
 
 // Karriere-Rennart (+0x08) in die Rennart der Engine (RaceMode wie Quick Race): Circuit 0 -> 0, Drag 1 -> 5,

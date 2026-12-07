@@ -1,0 +1,96 @@
+#include "game/car_customization.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <istream>
+#include <sstream>
+
+namespace nfsu {
+namespace {
+
+std::string entry(uint64_t slot, uint32_t hash) {
+    char text[24];
+    std::snprintf(text, sizeof(text), "%u:%08x", unsigned(slot), unsigned(hash));
+    return text;
+}
+
+std::string list(const CarPartChoices& choices) {
+    std::string out;
+    for (const auto& [slot, hash] : choices) out += (out.empty() ? "" : ",") + entry(slot, hash);
+    return out;
+}
+
+// "slot:hex,slot:hex"; false bei allem anderen.
+bool parse(const std::string& text, CarPartChoices& out) {
+    std::istringstream in(text);
+    std::string item;
+    while (std::getline(in, item, ',')) {
+        const size_t colon = item.find(':');
+        if (colon == std::string::npos) return false;
+        char* end = nullptr;
+        const unsigned long slot = std::strtoul(item.c_str(), &end, 10);
+        if (end != item.c_str() + colon || slot > 0xff) return false;
+        const unsigned long hash = std::strtoul(item.c_str() + colon + 1, &end, 16);
+        if (*end != '\0' || hash == 0) return false;
+        out.emplace_back(uint8_t(slot), uint32_t(hash));
+    }
+    return true;
+}
+
+}  // namespace
+
+uint32_t part_choice(const CarPartChoices& choices, uint8_t slot) {
+    for (const auto& [s, hash] : choices)
+        if (s == slot) return hash;
+    return 0;
+}
+
+void set_part_choice(CarPartChoices& choices, uint8_t slot, uint32_t hash) {
+    choices.erase(std::remove_if(choices.begin(), choices.end(), [&](const auto& c) { return c.first == slot; }),
+                  choices.end());
+    if (hash) choices.emplace_back(slot, hash);
+    std::sort(choices.begin(), choices.end());
+}
+
+bool Garage::empty() const {
+    return career.empty() && owned.empty() &&
+           std::all_of(rides.begin(), rides.end(), [](const auto& r) { return r.second.empty(); });
+}
+
+void Garage::new_career() {
+    career.clear();
+    owned.clear();
+}
+
+std::string Garage::save() const {
+    std::string out;
+    if (!career.empty()) out += "parts " + list(career) + "\n";
+    if (!owned.empty()) {
+        std::string keys;
+        for (uint64_t k : owned) keys += (keys.empty() ? "" : ",") + entry(k >> 32, uint32_t(k));
+        out += "owned " + keys + "\n";
+    }
+    for (const auto& [car, parts] : rides)
+        if (!parts.empty()) out += "ride " + car + " " + list(parts) + "\n";
+    return out;
+}
+
+bool Garage::load_line(const std::string& key, std::istream& in, bool& known) {
+    known = key == "parts" || key == "owned" || key == "ride";
+    if (!known) return true;
+    std::string car, text;
+    if (key == "ride" && !(in >> car)) return false;
+    if (!(in >> text)) return false;
+    CarPartChoices parts;
+    if (!parse(text, parts)) return false;
+    if (key == "parts")
+        this->career = std::move(parts);
+    else if (key == "ride")
+        rides[car] = std::move(parts);
+    else
+        for (const auto& [slot, hash] : parts) owned.insert(owned_key(slot, hash));
+    return true;
+}
+
+}  // namespace nfsu
