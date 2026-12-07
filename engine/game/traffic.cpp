@@ -112,7 +112,8 @@ Traffic::Traffic(RoadNetwork network, const std::vector<TrackZone>& zones, const
         }
     }
 
-    const int count = static_cast<unsigned char>(info_.traffic_count[2 * level_ + (reverse_ ? 1 : 0)]);
+    // NOLINTNEXTLINE(bugprone-signed-char-misuse): s8 wie 0x4b3ac0, ein negativer Wert heißt keine Autos
+    const int count = info_.traffic_count[2 * level_ + (reverse_ ? 1 : 0)];
     cars_.reserve(size_t((std::max)(count, 0)));
     for (int i = 0; i < count; ++i) {
         TrafficCar car;

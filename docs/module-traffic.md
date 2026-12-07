@@ -168,6 +168,7 @@ Hintergrundläufe lesen die ini nicht, dort gilt die Vorgabe. Einen Menüpunkt i
 - Was das "Können" 9/4/0 des Verkehrsfahrers je Schwierigkeit bewirkt (V 0x59b620, 0x582f40).
 - Zustand geparkter Autos im Original (`Car_SetMode` 0x426110) und der Aufrufer von 0x583c00.
 - Der Prüffahrer der Zeitfahrten (`-autodrive`) plant im Voraus und sieht keinen Verkehr; mit ihm fährt keiner. Ob die Zeitlimits mit Verkehr zu schaffen sind, ist damit nicht geprüft.
+- Dichter Verkehr ist für die eigenen Gegner schwer: Auf 1202 mit `-traffic 3` und `-autodrive` brauchte das Spielerauto 51,3 s statt 38,6 s und hatte lange Berührungen mit Verkehr (vermutlich schiebt die Kriechregel in stehende Wracks).
 - Freies Fahren (eigene Regeln 0x598fb0, 0x59a2c0) gibt es noch nicht.
 - Auf XP noch nicht gelaufen, Bildzeit mit 22 Autos dort nicht gemessen.
 

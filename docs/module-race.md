@@ -235,6 +235,7 @@ Alle drei Regeln sind eigene (die KI des Spiels fährt auf dem Straßennetz). Te
 Nebenwirkungen (Vergleich mit dem vollen Testlauf davor): `race_sim_1001` Autokontakte 346 auf 5, Wandkontakte 938 auf 586, Spieler 199,9 auf 166,2 s; `race_sim_1102` Autokontakte 586 auf 172, Spieler 199,1 auf 147,9 s, Rücksetzungen zusammen 6 auf 8 (CIVIC 0 auf 4). Zeitfahrt Event 7 siehe dort. Kein Test prüft diese Werte.
 
 Offen:
+- **1006 vorwärts: Die KI kommt nicht ins Ziel.** Mit `-mode race -track 1006 -laps 1 -autodrive` werden alle vier Autos immer wieder auf denselben Knoten (1452,1, -278,2, 57,4) zurückgesetzt, in 200 s 114-mal, keines kommt an (gemessen am 07.12.2026 auf dem Stand vor Karte 3457). Kein Test deckt das ab. Mit Verkehr bricht die Regel `RaceSimulation::reset_ahead` die Schleife; ohne Verkehr gilt sie nicht.
 - `build_line` findet auf 1008 rückwärts rund 220 bis 520 m vor dem Start auch beim Neuansetzen keinen freien Punkt innerhalb 40 m und läuft dort ohne Boden. `free_at` nimmt außerdem die oberste Fläche in jeder Höhe (`ground_height_at`), eine Linie kann also auf einer anderen Ebene landen.
 - Der Test sieht nur die ersten 10 s. Ganze Rennen mit `RaceSimulation` gibt es nur für 1001 und 1102 (`race_sim_*`); die neuen Spuren und das Neuansetzen sind auf den übrigen Strecken über eine Runde nicht geprüft.
 - Wände (`-walls`) und die Falschfahrt-Erkennung wurden nicht eigens untersucht: Der Lenkanschlag vor LOS erklärt den Fehler auf 1003 allein, und die Falschfahrt meldete zu Recht quer stehende Autos.
