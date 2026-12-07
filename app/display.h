@@ -30,8 +30,9 @@ public:
     void open(Window& window, Device& device);
     // Alt+Enter: Fenster <-> Vollbild. Vorher müssen die D3DPOOL_DEFAULT-Ressourcen frei sein.
     void toggle(Window& window, Device& device);
-    // Neue Werte aus den Optionen. Die Oberfläche (Ganzzahl, Ränder) gilt sofort; Fenstermodus und Größe stellt die
-    // Hauptschleife mit apply_request ein, nachdem die D3DPOOL_DEFAULT-Ressourcen frei sind. Nichts im Hintergrund.
+    // Neue Werte aus den Optionen (beim Verlassen der Grafik): Ganzzahl und Ränder gelten gleich, Fenstermodus und
+    // Größe stellt die Hauptschleife mit apply_request ein, nachdem die D3DPOOL_DEFAULT-Ressourcen frei sind.
+    // Im Hintergrundmodus passiert nichts.
     void request(const DisplaySettings& wanted);
     bool pending() const { return pending_; }
     void apply_request(Window& window, Device& device);

@@ -153,11 +153,12 @@ int run() {
         if (window.take_fullscreen_toggle()) {  // Alt+Enter
             mode->release_device_resources();
             display.toggle(window, device);
-            settings.display.mode = display.settings().mode;  // OPTIONS zeigt den Modus, der gilt
+            settings.display = display.settings();  // OPTIONS zeigt Modus und Größe, die gelten
         }
         if (display.pending()) {  // OPTIONS: Fenstermodus oder Größe geändert
             mode->release_device_resources();
             display.apply_request(window, device);
+            settings.display = display.settings();
         }
         if (window.take_resized()) {
             mode->release_device_resources();  // D3DPOOL_DEFAULT-Ziele (Cubemap, Spiegelung, Unschärfe) vor dem Reset
