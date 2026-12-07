@@ -133,7 +133,7 @@ int run() {
     settings.display.width = win_w;  // OPTIONS zeigt die Größe, die gilt, auch ohne Eintrag in der ini
     settings.display.height = win_h;
     // Zuschauen: erst unsichtbar anlegen, dann ohne Fokus auf die Kachel (im Hintergrundmodus bleibt es hinten).
-    const bool watched = opt.showcase && !opt.background;
+    const bool watched = opt.showcase && !opt.background && !nfsu::background_mode();
     Window window("Need for Speed Underground (nfsu)", win_w, win_h, !watched);
     if (watched) {
         window.set_spectator(true);

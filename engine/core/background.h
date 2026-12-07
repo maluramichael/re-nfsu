@@ -6,8 +6,8 @@
 // -quit schalten ihn auch ein. set_background_mode() setzt die Variable im Prozess, damit Kindprozesse sie erben.
 //
 // Wirkung:
-// - Fenster minimiert ohne Aktivierung (SW_SHOWMINNOACTIVE); D3D9 zeichnet in den Bildpuffer weiter, -shot liest ihn.
-//   Moduswechsel am minimierten Fenster über SetWindowPlacement, nie SW_RESTORE (platform/window.cpp).
+// - Fenster außerhalb aller Bildschirme (re::kBackgroundPos), ohne Aktivierung, auch nach Moduswechseln; D3D9 zeichnet
+//   in den Bildpuffer, -shot liest ihn (platform/window.cpp, winui/dialog.cpp).
 // - Kein Vollbild, Alt+Enter wirkungslos, Maus nie einfangen (app/display.cpp).
 // - Kein Ton, keine MessageBox (Fehler ins Log und Exitcode 1), nfsu.ini weder lesen noch schreiben (app/).
 #include <windows.h>

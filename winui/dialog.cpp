@@ -96,7 +96,8 @@ int run_dialog(int resource_id, DLGPROC proc, const TestSwitches& test) {
     }
     if (background_mode()) {
         // Nicht ShowWindow: Windows ersetzt das erste durch die Startangabe des Aufrufers (HANDBUCH.md Abschnitt 18).
-        SetWindowPos(dlg, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(dlg, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, 0, 0,
+                     SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         ShowWindow(dlg, SW_SHOWNORMAL);
     }

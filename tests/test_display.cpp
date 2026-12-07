@@ -260,11 +260,13 @@ NFSU_TEST(display_background_foreground) {
         Window w("nfsu test background", 320, 240);  // sichtbar, aber im Hintergrundmodus
         pump(w);
         check(GetForegroundWindow() != w.handle(), "Hintergrund: Fenster nicht vorn");
-        check(IsIconic(w.handle()) && !w.minimized(),
-              "minimiert, gilt aber als nicht verkleinert (D3D9 zeichnet weiter)");
+        const auto offscreen = [&] { return MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL) == nullptr; };
+        check(offscreen() && IsWindowVisible(w.handle()) && !w.minimized(),
+              "außerhalb aller Bildschirme, gilt als nicht verkleinert (D3D9 zeichnet weiter)");
+        w.set_borderless();
+        check(offscreen(), "randlos bleibt außerhalb");
         w.set_windowed(400, 300);
-        check(GetForegroundWindow() != w.handle() && IsIconic(w.handle()),
-              "nach Moduswechsel nicht vorn, weiter minimiert");
+        check(GetForegroundWindow() != w.handle() && offscreen(), "nach Moduswechsel nicht vorn, weiter außerhalb");
         check(w.width() == 400 && w.height() == 300, "Zeichenfläche folgt der gewünschten Größe");
     }
     check(GetForegroundWindow() == before, "Vordergrundfenster unverändert");

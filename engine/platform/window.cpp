@@ -49,18 +49,19 @@ Window::Window(const std::string& title, int width, int height, bool visible) {
 
     RECT r = {0, 0, width, height};
     AdjustWindowRect(&r, kWindowedStyle, FALSE);
-    hwnd_ = CreateWindowExA(0, kClassName, title.c_str(), kWindowedStyle, CW_USEDEFAULT, CW_USEDEFAULT,
-                            r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, this);
+    // Hintergrundmodus: schon außerhalb aller Bildschirme anlegen (der Autor arbeitet nebenher).
+    const int pos = background_mode() ? re::kBackgroundPos : CW_USEDEFAULT;
+    hwnd_ = CreateWindowExA(0, kClassName, title.c_str(), kWindowedStyle, pos, pos, r.right - r.left, r.bottom - r.top,
+                            nullptr, nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("CreateWindowEx fehlgeschlagen");
     width_ = width;
     height_ = height;
     if (!visible) {
         // unsichtbar: nie gezeigt (Tests)
     } else if (background_mode()) {
-        // Hintergrundmodus (core/background.h): minimiert und ohne Fokus (der Autor spielt nebenher). D3D9 zeichnet in
-        // den Bildpuffer weiter, -shot liest ihn; minimized() ist dafür im Hintergrundmodus false (wie re-sacredgold
-        // f287438).
-        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
+        // Nicht ShowWindow: das erste eines Prozesses nimmt Windows aus der Startangabe des Aufrufers, das Fenster
+        // blitzte sonst auf (re-playbook HANDBUCH.md Abschnitt 18). D3D9 zeichnet auch dort, -shot liest das Bild.
+        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         ShowWindow(hwnd_, SW_SHOW);
     }
@@ -102,27 +103,8 @@ bool Window::take_fullscreen_toggle() {
 
 void Window::place(DWORD style, int x, int y, int w, int h) {
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
-    if (background_mode() && IsIconic(hwnd_)) {
-        // Minimiert lassen: nur Stil und spätere Lage setzen (SetWindowPlacement), die Zeichenfläche folgt der
-        // gewünschten Größe. Kein SW_RESTORE und kein SetWindowPos, beides holte das Fenster hoch.
-        SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
-        WINDOWPLACEMENT wpl = {};
-        wpl.length = sizeof(wpl);
-        GetWindowPlacement(hwnd_, &wpl);
-        wpl.rcNormalPosition = RECT{x, y, x + w, y + h};
-        wpl.showCmd = SW_SHOWMINNOACTIVE;
-        SetWindowPlacement(hwnd_, &wpl);
-        RECT fr = {0, 0, 0, 0};
-        AdjustWindowRect(&fr, style & ~DWORD(WS_VISIBLE), FALSE);
-        const int cw = w - (fr.right - fr.left), ch = h - (fr.bottom - fr.top);
-        if (cw > 0 && ch > 0 && (cw != width_ || ch != height_)) {
-            width_ = cw;
-            height_ = ch;
-            resized_ = true;
-        }
-        return;
-    }
-    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    if (background_mode() && IsWindowVisible(hwnd_)) x = y = re::kBackgroundPos;  // jeder Modus bleibt außerhalb
+    if (IsIconic(hwnd_) && !background_mode()) ShowWindow(hwnd_, SW_RESTORE);
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
     // HWND_NOTOPMOST: Direct3D 9 setzt im exklusiven Modus "immer oben", das muss beim Zurückschalten weg.
     // Im Hintergrundmodus bleibt das Fenster hinten.
@@ -156,7 +138,7 @@ void Window::set_popup(int w, int h) {
     place(WS_POPUP, 0, 0, w, h);
 }
 
-// Im Hintergrundmodus ist das Fenster absichtlich minimiert und wird trotzdem gezeichnet.
+// Im Hintergrundmodus wird immer gezeichnet, auch wenn etwas das Fenster verkleinert hat.
 bool Window::minimized() const {
     return IsIconic(hwnd_) != FALSE && !background_mode();
 }
