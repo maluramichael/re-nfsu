@@ -1,7 +1,9 @@
 #include "post_race.h"
 
+#include "assets/chunk.h"
 #include "career_direct.h"
 #include "career_store.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "game/career_race.h"
 #include "movie_mode.h"
@@ -88,11 +90,24 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
         std::make_unique<frontend::ResultsFlow>([&hud](const std::string& package) { return hud.show_screen(package); },
                                                 hud.language(), sim, run, player_name(ctx));
     flow_->set_auto_advance(ctx.options.autocareer > 0 ? kAutoPage : ctx.options.test_pilot ? kPilotPage : 0.0f);
+    // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00).
+    if (ctx.career && ctx.career->career) {
+        style_rewards_ = load_style_rewards(ChunkFile::load(path_join(ctx.options.data_dir, "Global\\GLOBALB.BUN")));
+        style_points_ = style_award(sim.style().total());
+        flow_->set_style(frontend::style_result(sim.style(), ctx.career->career->style_points(), style_rewards_));
+    }
 }
 
 std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, float dt) {
     const std::optional<frontend::ResultsExit> exit = flow_->update(keys, dt);
     if (!exit) return std::nullopt;
+    if (style_points_ > 0 && !flow_->restarted()) {
+        Career& career = *ctx_.career->career;
+        const size_t unlocked = book_style_points(career, style_rewards_, style_points_).size();
+        log_line("Style: +%d Punkte, jetzt %d, %u neu freigeschaltet", style_points_, career.style_points(),
+                 unsigned(unlocked));
+        ctx_.career->save();
+    }
     switch (*exit) {
         case frontend::ResultsExit::LeaveEvent:
             return leave_career_race(ctx_);

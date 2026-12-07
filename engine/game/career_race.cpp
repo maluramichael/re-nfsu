@@ -35,6 +35,7 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
     if (e.mode == 3) setup.mode = DriveMode::Drift;
     setup.knockout = e.mode == 5;    // 0x4b5df0: [0x78a30c] = 3
     setup.time_trial = e.mode == 4;  // [0x78a30c] = 2
+    if (setup.time_trial) setup.time_limit = e.time_limit[run.difficulty()];
     setup.player_car = run.entrants().front().car;
     for (size_t k = 1; k < run.entrants().size(); ++k) {
         setup.opponent_cars.push_back(run.entrants()[k].car);

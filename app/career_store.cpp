@@ -61,8 +61,9 @@ void CareerStore::save() const {
         if (career) profiles->save(*career);
         return;
     }
-    // Auch ohne Karriere: die Autos aus CUSTOMIZE RIDE.
-    if (path.empty() || !career || (!career->active() && career->garage().empty())) return;
+    // Auch ohne Karriere: die Autos aus CUSTOMIZE RIDE und die Style-Punkte aus dem Schnellrennen.
+    if (path.empty() || !career || (!career->active() && career->garage().empty() && career->style_points() == 0))
+        return;
     std::ofstream f(path, std::ios::binary | std::ios::trunc);
     if (f) f << career->save();
     log_line("Karriere: %s %s", f ? "gespeichert in" : "nicht schreibbar:", path.c_str());

@@ -23,6 +23,7 @@
 #include "game/race.h"
 #include "game/racing_line.h"
 #include "game/rubber_band.h"
+#include "game/style_points.h"
 #include "game/traffic.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
@@ -66,6 +67,7 @@ struct RaceSetup {
     // danach (0x44c0e0). traffic_cars = false (nfsu.ini traffic = off) lässt nur die Autos weg.
     int traffic_level = 0;
     bool traffic_cars = true;
+    float time_limit = 0;  // Zeitfahrt: Limit in s (EventDesc +0x1c), für den Zeitbonus der Style-Punkte
 };
 
 struct SimRacer {
@@ -135,6 +137,9 @@ public:
     const DriftScoring* drift() const { return drift_.get(); }
     // Dragrennen (game/drag_race), sonst nullptr.
     const DragRace* drag() const { return drag_.get(); }
+    // Style-Punkte des Spielers (game/style_points). Abgeschlossen im ersten Physikschritt nach seinem Ziel.
+    const StylePoints& style() const { return *style_; }
+    std::vector<StyleNotice> take_style_notices() { return style_->take_notices(); }
     float take_player_impact() {
         const float j = player_impact_;
         player_impact_ = 0;
@@ -175,6 +180,17 @@ private:
     float step_impact_ = 0;  // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
     bool step_wall_ = false;
     double clock_ = 1;  // Uhr der Drift-Wertung in s
+    // Style-Punkte (race_simulation_style.cpp)
+    void setup_style(const ChunkFile& globalb, const RaceSetup& setup);
+    void update_style();
+    std::unique_ptr<StylePoints> style_;
+    StyleMode style_mode_ = StyleMode::Circuit;
+    float style_time_limit_ = 0;
+    int style_direction_ = 0;
+    float ride_height_ = 0;
+    float step_car_hit_ = 0;  // Stoß des Spielers gegen ein Auto im laufenden Schritt, davon Verkehr
+    float step_traffic_hit_ = 0;
+    bool step_purge_ = false;  // Nitrotaste vor dem Start
     std::unique_ptr<DriftScoring> drift_;
     std::unique_ptr<DragRace> drag_;
     std::unique_ptr<Traffic> traffic_;     // nach race_ und collision_: hält Referenzen darauf

@@ -157,6 +157,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                            walls->sphere_contacts({p.x, p.y, hit.height + 0.8f}, 1.2f, polygon_kind::Wall, probe) == 0;
                 });
     }
+    setup_style(globalb, setup);
     race_->start();
 }
 
@@ -247,6 +248,7 @@ void RaceSimulation::step_traffic(bool running) {
         if (drag_ && running && !race_->racer(i).finished) drag_->impact(i, j);
         if (i == 0) {
             player_impact_ = (std::max)(player_impact_, j);
+            step_traffic_hit_ = (std::max)(step_traffic_hit_, j);
             if (j > step_impact_) step_impact_ = j, step_wall_ = false;
         }
     }
@@ -354,6 +356,7 @@ void RaceSimulation::physics_step(bool running) {
             player_controls_.nitrous = false;
         }
         if (!running) {
+            if (i == 0 && c.nitrous) step_purge_ = true;
             c.shift = 0;
             c.nitrous = false;
             if (r.ai || r.pilot) {
@@ -405,12 +408,14 @@ void RaceSimulation::physics_step(bool running) {
                 }
                 if (i == 0) {
                     player_impact_ = (std::max)(player_impact_, j);
+                    step_car_hit_ = (std::max)(step_car_hit_, j);
                     if (j > step_impact_) step_impact_ = j, step_wall_ = false;
                 }
             }
     if (traffic_) step_traffic(running);
     clock_ += kStep;
     if (drift_) update_drift();
+    update_style();
     step_impact_ = 0;
 }
 
@@ -455,6 +460,7 @@ void RaceSimulation::handle_events() {
                 r.ai->line_pose(race_->racer(size_t(e.racer)).sample.distance, e.pose.position, e.pose.heading);
             }
             r.vehicle->reset(e.pose.position, e.pose.heading);
+            if (e.racer == 0) style_->car_reset();
             // Eigene Regeln mit Verkehr: kein Verkehrsauto an der Stelle, auf die zurückgesetzt wird, und mitzählen,
             // wie oft es hintereinander dieselbe Stelle ist.
             if (traffic_) {

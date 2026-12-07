@@ -512,6 +512,10 @@ void RaceSession::update_hud(float dt) {
     s.wrong_way = me.wrong_way;
     s.race_over = me.finished;
     s.racer_state = me.knocked_out ? 3 : 0;
+    s.style = true;
+    s.style_total = sim_->style().total();
+    for (const StyleNotice& n : sim_->take_style_notices())
+        s.style_notes.push_back({n.item, n.name, int(n.points), n.level, n.continuous, n.dropped, n.banked});
 
     if (const DriftScoring* d = sim_->drift()) {
         s.drift = true;

@@ -33,6 +33,26 @@ struct DragStats {
 };
 void fill_drag_stats(PackagePlayer& player, const DragStats& stats);
 
+// Abrechnung der Style-Punkte eines Rennens (StyleAnimator.fng 0x49f8b0) und der Hinweis auf Freigeschaltetes
+// (RewardPopup.fng 0x49e9d0).
+struct StyleResult {
+    struct Row {
+        uint32_t name = 0;  // Sprachtext des Postens
+        int points = 0;
+    };
+    std::vector<Row> rows;
+    int multiplier = 1;              // Ruf des Autos, ganzzahlig
+    int before = 0;                  // Punkte im Profil vor dem Rennen
+    std::vector<int> thresholds;     // alle Schwellen der Belohnungen, für den Balken
+    std::vector<uint32_t> unlocked;  // Sprachtexte der neu erreichten Belohnungen
+    int sum() const;                 // Summe der Posten
+};
+// Anteil des Balkens: Punktestand durch die nächste Schwelle darüber (0x49f690), 1 ohne weitere.
+float style_bar_ratio(const StyleResult& style, int points);
+// shown < rows.size(): Posten shown läuft ein; sonst die Endansicht mit Faktor und Rennsumme.
+void fill_style_animator(PackagePlayer& player, const StyleResult& style, size_t shown, const std::string& name);
+void fill_reward_popup(PackagePlayer& player, uint32_t reward, const LanguageTable& language);
+
 // Zeilen der Turnierseiten: standings = false nach Platz der laufenden Etappe (0x49ab60), true nach Gesamtpunkten
 // (0x49af90, Vergleich 0x49af70).
 std::vector<ResultRow> tournament_rows(const CareerRun& run, bool standings);

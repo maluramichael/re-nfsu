@@ -43,6 +43,7 @@ Race | Time trial mode with records | -
 Race | Sparks, light trails and damage-free scrapes | -
 Race | Split screen | -
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
+Race | Style points with in-race display, summary and vinyl unlocks | style_continuous_and_single_items,style_sections_laps_and_collisions,style_near_miss_and_traffic,style_air_spin_draft_shortcut_purge,style_finish_and_modes,style_drift_extras,style_booking_and_save,style_table_from_game_data,style_race_sim,style_screens
 Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
 Career | Story movies before and after career races | movie_video_matches_reference,movie_audio_matches_reference,movie_file_names
 Career | Prologue, story sequence and garage movies | -

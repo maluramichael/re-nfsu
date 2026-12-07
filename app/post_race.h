@@ -20,6 +20,8 @@ public:
 private:
     Context& ctx_;
     std::unique_ptr<frontend::ResultsFlow> flow_;
+    std::vector<StyleReward> style_rewards_;
+    int style_points_ = 0;  // wird beim Verlassen der Seiten verbucht
 };
 
 // Fahrername des Spielers: das geladene Profil, sonst "Player".

@@ -89,6 +89,19 @@ struct HudState {
         bool human = false;
     };
     std::vector<BoardRow> board;  // Rangliste absteigend (leer = aus)
+    // --- Style-Punkte (HudStylePoints 0x4a8200, Update 0x4a83c0, Meldungen 0x4a85e0) ---
+    bool style = false;  // Anzeige an (Maskenbit 0x20000)
+    int style_total = 0;
+    struct StyleNote {
+        int item = 0;             // Zeile der Posten-Tabelle
+        uint32_t name = 0;        // Sprachtext
+        int points = 0;           // laufende bzw. gutgeschriebene Punkte
+        int level = 1;            // > 1: "x2"
+        bool continuous = false;  // läuft über die Zeit
+        bool dropped = false;     // verfallen: rot
+        bool banked = false;      // gutgeschrieben
+    };
+    std::vector<StyleNote> style_notes;  // neu seit dem letzten Bild
     // --- Drag (HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60) ---
     bool drag = false;             // Dragrennen: drag_HUD_test.fng, Maskenbit 0x20000000 (Hitze)
     float engine_heat = 0;         // Engine+0x8c

@@ -95,7 +95,7 @@ public:
     const Garage& garage() const { return garage_; }
 
     // Style-Punkte (Profil +0x210, Ghidra 0x758ad4): schalten Vinyls frei (assets/style_rewards.h). Die Rennen
-    // vergeben sie noch nicht (docs/module-garage.md "Nicht nachgebaut").
+    // vergeben sie (game/style_points.h), verbucht wird nach den Ergebnisseiten, auch im Schnellrennen.
     int style_points() const { return style_points_; }
     void add_style_points(int points) { style_points_ = style_points_ + points < 0 ? 0 : style_points_ + points; }
 

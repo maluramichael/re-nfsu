@@ -5,30 +5,19 @@
 //
 // Je Bild wie 0x430b14..0x430b82: Kollision erfassen (0x43fbb0), DriftManager::Update 0x43e310 (Rückwärts,
 // Intensität, Multiplikator, Bonusbelag, Kollision, Rangliste), dann der Driftposten (0x436940).
-// Nicht nachgebaut: Zusatzposten 1..10 (Bonusbelag, Wand, Pendeln, Meilensteine), die nur in die Stil-Summe
-// gehen und nicht in die Rangliste; die zweite Zählung 0x42f650; Online.
+// Die Zusatzposten 1..10 (Bonusbelag, Wand, Pendeln, Meilensteine) gehen nur in die Stil-Summe und nicht in die
+// Rangliste; sie führt game/style_points mit den Werten aus gaining(), bonus() und hit().
+// Nicht nachgebaut: die zweite Zählung 0x42f650; Online.
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "assets/track_data.h"
+#include "game/style_points.h"
 
 namespace nfsu {
 
-class ChunkFile;
 struct RacerAiTuning;
-
-// Zeile einer Stil-Beschreibung (Chunk 0x34a07 in GLOBALB, 0x20 Byte je Zeile).
-struct StyleItemDesc {
-    bool continuous = false;  // +6
-    float min_time = 0;       // +8: Mindestdauer in s
-    float abort_time = 0;     // +0xc: Ende nach so langer Pause
-    float limit = 0;          // +0x10: Rohsumme, ab der der Posten gilt
-    float cap = 0;            // +0x14: Deckel, 0 = keiner
-    float rate = 0;           // +0x18: Punkte je s und Stärke
-};
-// Zeile row der Stil-Beschreibungen. Wirft, wenn der Chunk fehlt.
-StyleItemDesc load_style_item(const ChunkFile& globalb, int row);
 
 struct DriftFrame {
     float dt = 0;
@@ -79,6 +68,11 @@ public:
     float best() const { return best_; }                      // beste Einzeldrift (+0x30)
     float reset_countdown() const { return countdown_; }      // +0x28, -1 ohne
     bool take_reset_request();
+    // Für die Zusatzposten der Style-Punkte, Stand des letzten update.
+    bool gaining() const { return gaining_; }  // die Drift bekam Punkte
+    int bonus() const { return bonus_; }       // +0x14: Räder auf dem Bonusbelag, sonst 1
+    float hit() const { return hit_; }         // Stoß über 5, der die Drift bricht, sonst 0
+    bool hit_wall() const { return hit_wall_; }
     // Rangliste, absteigend nach Punkten; Platz des Spielers 1..n.
     const std::vector<DriftScore>& leaderboard() const { return board_; }
     int player_place() const;
@@ -122,6 +116,10 @@ private:
     float collision_strength_ = 0;
     bool collision_wall_ = false;
     bool collision_lock_ = false;  // +0x11
+    bool gaining_ = false;
+    int bonus_ = 1;
+    float hit_ = 0;
+    bool hit_wall_ = false;
     Item item_;
     float best_ = 0;
     float opponent_scale_ = 1;  // E * P

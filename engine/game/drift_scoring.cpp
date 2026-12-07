@@ -2,17 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
 #include <utility>
 
-#include "assets/chunk.h"
 #include "game/rubber_band.h"
 
 namespace nfsu {
 namespace {
-
-constexpr uint32_t kStyleChunk = 0x34a07;
-constexpr size_t kStyleRow = 0x20;
 
 // Tempo in m/s je Leistungsklasse: Startschwelle 0x6b7880 (ohne gültige Drift oder beim Gegendrehen) und
 // Laufschwelle 0x6b7890.
@@ -41,25 +36,6 @@ float next_random(uint32_t& s) {
 }
 
 }  // namespace
-
-StyleItemDesc load_style_item(const ChunkFile& globalb, int row) {
-    for (const Chunk& c : globalb.top_level()) {
-        if (c.id != kStyleChunk) continue;
-        // Lader 0x436000: Zeilen ab 16-Byte-Ausrichtung nach dem Kopf.
-        const ByteView rows = c.aligned_payload(globalb.bytes(), 0x10);
-        const size_t o = size_t(row) * kStyleRow;
-        if (row < 0 || o + kStyleRow > rows.size) break;
-        StyleItemDesc d;
-        d.continuous = rows.read<uint8_t>(o + 6) != 0;
-        d.min_time = rows.read<float>(o + 8);
-        d.abort_time = rows.read<float>(o + 0xc);
-        d.limit = rows.read<float>(o + 0x10);
-        d.cap = rows.read<float>(o + 0x14);
-        d.rate = rows.read<float>(o + 0x18);
-        return d;
-    }
-    throw std::runtime_error(globalb.name() + ": Stil-Beschreibung " + std::to_string(row) + " (Chunk 0x34a07) fehlt");
-}
 
 // BuildLeaderBoard 0x43de90 und Init 0x43dd40 für das Einzelrennen: der Spieler und 3 Wertungsgegner.
 DriftScoring::DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuning, int perf_class, float perf_measure,
@@ -115,6 +91,9 @@ void DriftScoring::update(const DriftFrame& f) {
         collision_wall_ = f.wall;
     }
     // DriftManager::Update 0x43e310.
+    gaining_ = false;
+    hit_ = 0;
+    hit_wall_ = false;
     if (f.finished) {
         update_leaderboard(f);
         // Rennende 0x4337a0: laufende Drift gutschreiben bzw. verfallen lassen.
@@ -130,14 +109,17 @@ void DriftScoring::update(const DriftFrame& f) {
     int m = calc_multiplier(f);
     // CalcBonusZoneMult 0x43e6e0.
     const float b = f.bonus_wheels >= 2 && f.speed > kBonusTopSpeed * f.top_speed ? float(f.bonus_wheels) : 1.0f;
+    bonus_ = int(b);
     const float c = collision_intensity(f);
     if (c > kCollisionCancel) {
+        if (c > kCollisionMin) hit_ = c, hit_wall_ = collision_lock_;
         m = 1;
         // FinishItem 0x436b40: laufende oder gültige Drift verfällt.
         if (item_.state == kValid || item_.state == kRunning)
             item_.current = item_.acc = 0, item_.state = kDropped, item_.hold = true;
     } else if (i > 0) {
         item_.level = m;
+        gaining_ = true;
         // Trigger 0x436230: nicht in Zustand 3/4; fortlaufend startet aus "bereit".
         if (item_.state != kBanked && item_.state != kDropped) {
             item_.strength = i * b;

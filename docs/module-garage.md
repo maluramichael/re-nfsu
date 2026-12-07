@@ -108,6 +108,64 @@ Einzelstücke ohne Zeile in 0x34a08 (Samantha, Junkman, Magazin) werden nicht an
 | Angeboten: elf feste Marken, die Marke des Autoherstellers, nach dem Finale alle. Die übrigen kommen über Sponsorverträge | 0x511ff0, 0x51beb0 **(V)** |
 | Kostenlos | kein Aufruf einer Zahlfunktion **(V)** |
 
+## Style-Punkte (Karte 3558)
+
+Die Rennen vergeben Style-Punkte, die Vinyls freischalten. Quellen: Dekompilat `census/ghidra/decomp_0x401000_0x4a6800.c` (StyleItem 0x436070 bis 0x436ba0, MiscStyleManager 0x43f240 bis 0x43fbb0, Abrechnung 0x496f00, 0x49e9d0, 0x49f2e0, 0x49f8b0) und `decomp_0x4a6800_0x54c000.c` (HudStylePoints 0x4a8200, 0x4a83c0, 0x4a85e0, 0x4a87b0; 0x4acd20), Namen aus `census/names.tsv`, Windschatten aus `docs/re/ai_draft.md`; nachgelesen im Speicherabbild; Namen, Rennarten und Werte der Posten aus GLOBALB 0x34a07.
+
+### Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `engine/game/style_points.h/.cpp` | Posten, Auslöser, Abrechnung und Verbuchung. Ohne Grafik, gefüttert mit einem `StyleFrame` je Physikschritt |
+| `engine/game/race_simulation_style.cpp` | füllt den `StyleFrame` aus dem laufenden Rennen |
+| `engine/hud/hud_model.cpp` | Summe und Meldungen im Rennen |
+| `engine/frontend/race_results.*`, `post_race_screens.*` | Seiten `StyleAnimator.fng` und `RewardPopup.fng` |
+| `app/post_race.cpp` | verbucht beim Verlassen der Ergebnisseiten |
+| `tests/test_style.cpp` | Regeln mit eigenen Zeilen, Tabelle und ganze Rennen mit Spieldaten |
+
+### Posten
+
+31 Zeilen in GLOBALB 0x34a07, je Zeile Name, Rennarten (1 Rundkurs, 2 Drag, 4 Drift, 8 Sprint), laufend oder einmalig, Mindestdauer, Abbruchzeit, Grenze, Rate, Stufen und Höchstzahl. Die Werte liest die Engine zur Laufzeit. Die Zustandsmaschine ist die aus `module-drift.md` 4.1. Die Posten laufen in jedem Rennen, nicht nur im Drift (0x430b36 und 0x430b82 stehen außerhalb der Drift-Abfrage, **V**).
+
+| Posten | Auslöser | Mark |
+|---|---|---|
+| Powerslide | Schräglauf über 5 Grad, über 25 m/s, vier Räder am Boden; Stärke Tempo mal Schräglauf durch 20, höchstens 1 | **V** 0x43f8b0 |
+| Hang Time | kein Rad am Boden, über 0,75 m hoch; beginnen nur aufrecht (0,8) und 0,5 s nach einem Stoß | **V** 0x43f550, Höhe über dem Stand **A** |
+| 360 | zweimal 170 Grad nacheinander, Gierrate über 2 rad/s beim Beginn, dann über 1, vier Räder am Boden | **V** 0x43f9b0 |
+| Near Miss | über 45 mph, ein Auto näher als 1,5 m mit mehr als 90 mph Unterschied, wieder weg (1,875 m) ohne Berührung; Stufe steigt je Mal, ein Autokontakt setzt sie zurück | **V** 0x43f630, Abstand = Lücke zwischen den Grundflächen **A** |
+| Drafting | über 20 m/s und Windschatten über 0,25 | **V** 0x43fa90, 0x426300 |
+| Shortcut | Zone Typ 9 in Fahrtrichtung, jede einmal | **V** 0x43fb50 |
+| Hit Traffic (Abzug) | Stoß ab 5 gegen den Verkehr, Stärke Stoß durch 40 | **V** 0x43fbb0 |
+| Clean Section, Clean Lap | je Abschnitt bzw. Runde ohne Stoß über 10; nach einem Stoß setzt der nächste aus und stellt die Stufe zurück. Der Abschnitt 0, den LOS ohne Überfahrt setzt (0x434b50), zählt nicht | **V** 0x43f430 |
+| Lead Lap | Runde als Erster beendet | **V** 0x43f430 |
+| Head Start | als Erster zwischen 1,0 und 1,5 s nach dem Start, mehr als ein Fahrer | **V** 0x43fa90 |
+| NOS Purge | Nitrotaste im Countdown, nicht im Drift und im Drag | **V** 0x431c0f |
+| Clean Race | alle Runden ohne Stoß über 10 | **V** 0x43f240 |
+| Victory | Erster bei mehr als einem Fahrer; im Drift Erster der Wertung | **V** 0x43f240 |
+| Time Bonus | Zeitfahrt unter dem Limit, je gesparte Sekunde | **V** 0x43f240, 0x43f210 |
+| Totaled, Blown Engine | Drag: nimmt die ganze Summe wieder weg | **V** 0x43f240 |
+| Drift: Bonus Zone, Wall Impact, Chained Drift, sieben Meilensteine | `module-drift.md` 3.4 und 4.4 | **V** 0x43ef30, 0x43e310 |
+| Best Lap, Leapfrog (zwei Zeilen) | Rennart 0 in der Tabelle, kommen nie vor | **V** Daten |
+
+Die Stil-Summe ist die Summe der ganzzahligen Posten; der Driftposten selbst zählt nicht mit (0x43db30). Im Ziel kommen die Schlussposten, laufende gültige Posten werden gutgeschrieben, die übrigen verfallen (0x436b70).
+
+### Anzeige im Rennen
+
+`Style_Points_Title`, `SP_DATA` (Summe, blinkt bei Änderung), `SP_Trick_Point` und `SP_Trick_Type` aus den drei Rennanzeigen. Meldungen kommen nacheinander, einmalige Posten vor laufenden, Abzüge zuerst und rot, "+120x2" mit Stufe; jede steht 1 s, 0,5 s, wenn weitere warten (0x4a83c0 bis 0x4a87b0, **V**). Den Spielerschalter dafür (0x42ea07, Bit 0x400) hat der Nachbau nicht, die Anzeige ist immer an **(A)**.
+
+### Nach dem Rennen
+
+- Reihenfolge wie 0x49e100: Ergebnis, Style-Punkte, Belohnungen, PostRaceMenu. `StyleAnimator.fng` erscheint nur mit einer Summe ungleich 0 (0x49e0b0, **V**): Posten laufen nacheinander ein, dann Faktor und Rennsumme; der Balken zeigt den Punktestand durch die nächste Schwelle (0x49f690). 0,6 s je Posten **(A)**.
+- Je neuer Zeile der Belohnungstabelle erscheint `RewardPopup.fng` mit "Style Reward" und dem Text aus Zeile +0x1c (0x49e9d0, **V**).
+- Verbuchung (0x496f00, **V**): Profil += ganzzahliger Ruf (mindestens 1) mal Summe, nur wenn größer 0, in der Karriere wie im Schnellrennen, beim Verlassen der Ergebnisse. Neustart und Abbruch im Pausemenü verbuchen nichts.
+- **Faktor immer 1 (A):** Der Ruf ist die Sternwertung des Autos (0x5a05b0, über RideInfo in +0x738, 0x4b4bd0 und 0x4ace67, **V**). Ihre Rechnung braucht die Exe-Tabelle 0x6ee3d8 (siehe "Nicht nachgebaut"). Bis dahin entspricht der Nachbau einem Auto mit höchstens einem Stern.
+
+### Abweichungen
+
+- Stöße sind die Stoßbeträge der eigenen Kontaktrechnung; die Grenzen 5, 10 und 40 gelten dafür unverändert **(A)**.
+- Wird das Auto zurückgesetzt, verfällt ein laufender Sprung (eigene Regel): sonst wäre ein Sturz durch die Welt Hang Time.
+- Der zweite Auslöser für Victory beim Rennende ohne Zielankunft (0x43c2ef) ist nicht nachgebaut.
+
 ## Spielstand
 
 Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Gekauftes), `ride <Auto>` (CUSTOMIZE RIDE), Werte als `slot:hash,...`. Ohne begonnene Karriere wird mit `active 0` gespeichert, damit die Autos aus CUSTOMIZE RIDE erhalten bleiben. Farben, Vinyls und Aufkleber sind Slots in denselben Zeilen (31 bis 34, 37 bis 57, 19 bis 25, 59 bis 114). Dazu kommen `paintlevels <Bits>` (gekaufte Farbstufen, Bit 0 = Stufe 2) und `style <Punkte>`. Alte Stände ohne diese Zeilen laden unverändert. Eine neue Karriere leert Karriereauto, Gekauftes und Farbstufen; die Style-Punkte bleiben.
@@ -127,7 +185,7 @@ Jedes markierte Teil baut das Auto neu auf (Geometrie lesen, Lackhaut mischen, n
 
 ## Nicht nachgebaut
 
-- **Style-Punkte verdienen.** Das Rennen vergibt noch keine (eigenes Feature). Im normalen Spiel bleiben deshalb alle Vinyls gesperrt, wie im Original bei null Punkten; CUSTOMIZE RIDE zeigt dann keinen Vinyleintrag.
+- **Ruf als Faktor der Style-Punkte** (siehe "Style-Punkte", hängt an den Rufsternen). Die erste Freischaltung liegt bei 5000 Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
 - **Sponsormarken** bei den Aufklebern (Sponsorverträge fehlen) und die versteckten Einzelstücke (Namensliste 0x4e2680, 17 Namen, nur mit Freigabe).
 - **Bremssattelfarbe:** wird gewählt und gespeichert, aber die Bremsen (Slot 16) zeichnet der Nachbau nicht. Das Motorraumteil (Slot 12) folgt dem Tuning nicht.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.

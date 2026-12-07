@@ -92,6 +92,20 @@ DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_
     return s;
 }
 
+StyleResult style_result(const StylePoints& style, int before, const std::vector<StyleReward>& rewards,
+                         float reputation) {
+    StyleResult out;
+    for (const StyleLine& l : style.lines()) out.rows.push_back({l.name, l.points});
+    out.multiplier = int((std::max)(reputation, 1.0f));
+    out.before = before;
+    const int after = before + style_award(style.total(), reputation);
+    for (const StyleReward& r : rewards) {
+        out.thresholds.push_back(r.threshold);
+        if (r.threshold > before && r.threshold <= after) out.unlocked.push_back(r.name);
+    }
+    return out;
+}
+
 ResultsFlow::ResultsFlow(ShowScreen show, const LanguageTable& language, const RaceSimulation& sim, CareerRun* run,
                          std::string player)
     : show_(std::move(show)), language_(language), sim_(sim), run_(run), player_(std::move(player)) {
@@ -137,7 +151,34 @@ void ResultsFlow::show_menu() {
     log_line("Karriere: Menü nach dem Rennen (%u Knöpfe)", unsigned(buttons_.size()));
 }
 
+void ResultsFlow::show_style() {
+    page_ = Page::Style;
+    shown_for_ = 0;
+    style_shown_ = 0;
+    style_clock_ = 0;
+    screen_ = show_("StyleAnimator.fng");
+    fill_style_animator(*screen_, style_, style_shown_, player_);
+    log_line("Rennen: Style-Punkte %d x %d, %u Posten", style_.sum(), style_.multiplier, unsigned(style_.rows.size()));
+}
+
+void ResultsFlow::show_reward(size_t index) {
+    page_ = Page::Reward;
+    shown_for_ = 0;
+    reward_ = index;
+    screen_ = show_("RewardPopup.fng");
+    fill_reward_popup(*screen_, style_.unlocked[index], language_);
+    log_line("Rennen: Style-Belohnung %u von %u", unsigned(index + 1), unsigned(style_.unlocked.size()));
+}
+
+std::optional<ResultsExit> ResultsFlow::leave() {
+    if (!run_) return ResultsExit::Menu;
+    show_menu();
+    return std::nullopt;
+}
+
 std::optional<ResultsExit> ResultsFlow::choose(PostRaceAction action) {
+    restarted_ = action == PostRaceAction::Restart || action == PostRaceAction::RestartRace ||
+                 action == PostRaceAction::RestartEvent;
     switch (action) {
         case PostRaceAction::Continue:
         case PostRaceAction::QuitTournament:
@@ -161,6 +202,32 @@ std::optional<ResultsExit> ResultsFlow::choose(PostRaceAction action) {
 std::optional<ResultsExit> ResultsFlow::update(const ResultsKeys& keys, float dt) {
     shown_for_ += dt;
     const bool pilot = auto_advance_ > 0 && shown_for_ > auto_advance_;
+    if (page_ == Page::Style) {
+        // Posten laufen nacheinander ein, je so lange wie ihr Blinken (Skript "Flashy", vermutet 0,6 s); eine Taste
+        // springt ans Ende (0x49f7a0), die nächste blättert weiter.
+        const size_t n = style_.rows.size();
+        const bool key = keys.accept || keys.back;
+        if (style_shown_ < n) {
+            style_clock_ += dt;
+            const size_t next = key ? n : (std::min)(n, size_t(style_clock_ / 0.6f));
+            if (next != style_shown_) {
+                style_shown_ = next;
+                shown_for_ = 0;
+                fill_style_animator(*screen_, style_, style_shown_, player_);
+            }
+            return std::nullopt;
+        }
+        if (!key && !pilot) return std::nullopt;
+        if (style_.unlocked.empty()) return leave();
+        show_reward(0);
+        return std::nullopt;
+    }
+    if (page_ == Page::Reward) {
+        if (!keys.accept && !keys.back && !pilot) return std::nullopt;
+        if (reward_ + 1 >= style_.unlocked.size()) return leave();
+        show_reward(reward_ + 1);
+        return std::nullopt;
+    }
     if (page_ != Page::Menu) {
         if (page_ == Page::DragStats) {
             const size_t n = sim_.racer_count();
@@ -172,11 +239,12 @@ std::optional<ResultsExit> ResultsFlow::update(const ResultsKeys& keys, float dt
             show_drag_stats(0);
             return std::nullopt;
         }
-        if (!run_) return ResultsExit::Menu;
-        if (page_ != Page::Standings && run_->is_tournament())
+        if (run_ && page_ != Page::Standings && run_->is_tournament())
             show_standings();
+        else if (style_.sum() != 0)
+            show_style();
         else
-            show_menu();
+            return leave();
         return std::nullopt;
     }
     if (keys.up) screen_->move_focus(0, -1);

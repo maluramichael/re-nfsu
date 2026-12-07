@@ -88,8 +88,9 @@ private:
     void update_wrong_way(const HudState& s);
     void update_race_over(const HudState& s);
     void update_countdown(const HudState& s);
-    void build_drag();                    // hud_drag.cpp
-    void update_drag(const HudState& s);  // HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60
+    void update_style(const HudState& s, float dt);  // HudStylePoints 0x4a83c0
+    void build_drag();                               // hud_drag.cpp
+    void update_drag(const HudState& s);             // HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60
 
     HudScreen screen_;
     HudSettings settings_;
@@ -128,6 +129,15 @@ private:
     // HudTimedMessage 0x4a7f90 (hi 0x20000): Countdown "321_Go" (Hash 0x2da220aa)
     Widget countdown_;
     int countdown_text_ = -1;
+    // HudStylePoints 0x4a8200 (Widget style_, 0x20000)
+    int style_total_ = -1, style_title_ = -1, style_point_ = -1, style_type_ = -1;
+    uint32_t style_color_ = 0xffffffff;
+    int style_total_shown_ = 0;
+    struct StyleEntry {
+        HudState::StyleNote note;
+        float shown = 0;  // s seit der letzten Änderung auf dem Schirm
+    };
+    std::vector<StyleEntry> style_queue_;
     // HudTrackMap 0x4a8140 (1), weitere nur registriert und damit ausgeblendet
     Widget track_map_, split_, leaderboard_, style_, heat_, drift_, smoke_;
     int driftometer_ = -1, drift_angle_ = -1, drift_total_ = -1, drift_total_title_ = -1, drift_trick2_ = -1,

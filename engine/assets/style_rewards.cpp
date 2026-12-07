@@ -13,7 +13,8 @@ std::vector<StyleReward> load_style_rewards(const ChunkFile& globalb) {
         const ByteView p = c.payload;
         // Vor der ersten Zeile liegen Füllbytes zur Ausrichtung.
         for (size_t o = p.size % kRowSize; o + kRowSize <= p.size; o += kRowSize)
-            out.push_back({p.read<int32_t>(o), StyleRewardKind(p.read<uint16_t>(o + 4)), p.read<uint32_t>(o + 8)});
+            out.push_back({p.read<int32_t>(o), StyleRewardKind(p.read<uint16_t>(o + 4)), p.read<uint32_t>(o + 8),
+                           p.read<uint32_t>(o + 0x1c)});
     }
     return out;
 }

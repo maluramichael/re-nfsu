@@ -41,6 +41,8 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         if (f & 0x10) lo |= 0x200;   // Platz
         // 0x800000 (Rangliste) braucht zusätzlich die Option 0x78a3f9 und kein Spezialkamera-Abklingen.
         if (set.rear_view) lo |= 0x1000;
+        // Style-Punkte (0x42ea07: Spielerschalter 0x400, Vorgabe an vermutet).
+        if (s.style) lo |= 0x20000;
         // Drag: keine Runden und keine Zwischenzeit.
         if (s.drag) lo &= ~0x588u;
         // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.
@@ -155,9 +157,13 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
         for (const char* f : {"LBData_%d", "LeaderText_%d", "LBBacking_%d", "LBTextBacking_%d"})
             reg(leaderboard_, fmt(f, i).c_str());
     style_.mask_lo = 0x20000;
-    for (const char* n : {"Style_Points_Title", "SP_DATA", "SP_Trick_Point", "SP_Trick_Type", "Style_Point_Backing",
-                          "Style_Point_Backing_02"})
-        reg(style_, n);
+    style_title_ = reg(style_, "Style_Points_Title");
+    style_total_ = reg(style_, "SP_DATA");
+    style_point_ = reg(style_, "SP_Trick_Point");
+    style_type_ = reg(style_, "SP_Trick_Type");
+    for (const char* n : {"Style_Point_Backing", "Style_Point_Backing_02"}) reg(style_, n);
+    if (style_point_ >= 0) style_color_ = screen_.color(style_point_);
+    screen_.set_text(style_total_, "0");
 
     // HudSpeedTrapDrift 0x4a6f10 (Objektnamen aus dem Konstruktor, Caliko06-Klon und Abbild).
     drift_.mask_lo = 0x80000000u;
@@ -249,7 +255,52 @@ void HudModel::update(const HudState& s, float dt_seconds) {
     if (laps_.active(mask_)) update_laps(s);
     if (wrong_way_.active(mask_)) update_wrong_way(s);
     if (countdown_.active(mask_)) update_countdown(s);
+    if (style_.active(mask_)) update_style(s, dt_seconds);
     screen_.update(dt_seconds * 1000.0f);
+}
+
+// HudStylePoints::Update 0x4a83c0 mit der Warteschlange aus 0x4a85e0 und dem Text aus 0x4a87b0: oben die Summe,
+// darunter eine Meldung nach der anderen, einmalige Posten vor laufenden. Eine Meldung bleibt 1 s (0x6b6b78) stehen,
+// 0.5 s (0x6b6b74), wenn weitere warten.
+void HudModel::update_style(const HudState& s, float dt) {
+    if (s.style_total != style_total_shown_) {
+        style_total_shown_ = s.style_total;
+        screen_.set_text(style_total_, fmt("%d", s.style_total));
+        screen_.run_script(style_total_, "Highlight");
+        screen_.run_script(style_title_, "Highlight");
+    }
+    for (const HudState::StyleNote& n : s.style_notes) {
+        if (n.points == 0) continue;
+        bool known = false;
+        for (StyleEntry& e : style_queue_) {
+            if (e.note.item != n.item) continue;
+            const int level = e.note.level;
+            e.note = n;
+            if (n.banked) e.note.level = level;
+            e.shown = 0;
+            known = true;
+            break;
+        }
+        if (known) continue;
+        // Abzüge drängen sich vor.
+        style_queue_.insert(n.points < 0 ? style_queue_.begin() : style_queue_.end(), StyleEntry{n, 0});
+    }
+    screen_.set_visible(style_point_, !style_queue_.empty());
+    screen_.set_visible(style_type_, !style_queue_.empty());
+    if (style_queue_.empty()) return;
+    size_t at = 0;
+    while (at < style_queue_.size() && style_queue_[at].note.continuous) ++at;
+    if (at == style_queue_.size()) at = 0;
+    StyleEntry& e = style_queue_[at];
+    const bool bad = e.note.dropped || e.note.points < 0;
+    std::string text = fmt(bad ? "%d" : "+%d", e.note.points);
+    if (e.note.level > 1) text += fmt("x%d", e.note.level);
+    screen_.set_text(style_point_, text);
+    screen_.set_color(style_point_, bad ? 0xff800000 : style_color_);
+    screen_.set_color(style_type_, bad ? 0xff800000 : style_color_);
+    screen_.set_label(style_type_, e.note.name);
+    e.shown += dt;
+    if (e.shown > (style_queue_.size() > 1 ? 0.5f : 1.0f)) style_queue_.erase(style_queue_.begin() + long(at));
 }
 
 void HudModel::update_tach(const HudState& s) {

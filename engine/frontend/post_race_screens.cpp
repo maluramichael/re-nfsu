@@ -11,6 +11,10 @@ constexpr int kRows = 4;
 constexpr int kButtons = 6;
 constexpr uint32_t kPointsEarned = 0x5cf5f8bd;  // "Points Earned:" (0x49ae59)
 constexpr uint32_t kTotalPoints = 0x8cc45ab2;   // "Total Points:" (0x49af07)
+constexpr uint32_t kStyleReward = 0x6a765215;   // "Style Reward" (0x49eb40)
+constexpr uint32_t kUnlocked = 0x32f16f00;      // "Congratulations!^You have unlocked...^%s" (0x49eaea)
+constexpr float kBarLeft = -180.0f;             // 0x49f8b0 +0x18: linke Kante des Belohnungsbalkens
+constexpr float kBarWidth = 406.0f;             // +0x14
 
 std::u16string points_text(const LanguageTable& language, uint32_t label, int points) {
     const std::u16string* s = language.find(label);
@@ -72,6 +76,49 @@ void fill_drag_stats(PackagePlayer& p, const DragStats& s) {
     set_named_text(p, "Data_5", std::to_string(s.shifts ? s.perfect * 100 / s.shifts : 0) + " %");
     set_named_text(p, "RacerName", s.name);
     set_named_text(p, "RaceFinishedPosition", s.place > 0 ? std::to_string(s.place) : "-");
+}
+
+int StyleResult::sum() const {
+    return std::accumulate(rows.begin(), rows.end(), 0, [](int s, const Row& r) { return s + r.points; });
+}
+
+float style_bar_ratio(const StyleResult& style, int points) {
+    int next = 0;
+    for (const int t : style.thresholds)
+        if (t > points && (next == 0 || t < next)) next = t;
+    return next > 0 ? std::clamp(float(points) / float(next), 0.0f, 1.0f) : 1.0f;
+}
+
+void fill_style_animator(PackagePlayer& p, const StyleResult& style, size_t shown, const std::string& name) {
+    set_named_text(p, "UserName", name);
+    const bool final = shown >= style.rows.size();
+    int counted = 0;
+    for (size_t i = 0; i < style.rows.size() && (final || i <= shown); ++i) counted += style.rows[i].points;
+    if (!style.rows.empty()) {
+        const StyleResult::Row& row = style.rows[final ? style.rows.size() - 1 : shown];
+        if (const int o = find_named(p, "StyleCategory"); o >= 0) p.set_label(o, row.name);
+        set_named_text(p, "StyleCategoryPoints", std::to_string(row.points));
+    }
+    set_named_text(p, "CountingStylePoints", std::to_string(counted));
+    set_named_text(p, "StyleMultiplier", final ? std::to_string(style.multiplier) : std::string());
+    set_named_text(p, "TotalPointsAnimate", final ? std::to_string(style.multiplier * counted) : std::string());
+    if (const int o = find_named(p, "RewardStyleBar"); o >= 0) {
+        const int points = style.before + (final ? style.multiplier * counted : counted);
+        const FengObject& bar = p.package().objects[size_t(o)];
+        const float width = kBarWidth * style_bar_ratio(style, (std::max)(points, 0));
+        p.place(o, kBarLeft + width * 0.5f, bar.data.f(data_offset::Position + 1), width,
+                bar.data.f(data_offset::Size + 1), 255);
+    }
+}
+
+void fill_reward_popup(PackagePlayer& p, uint32_t reward, const LanguageTable& language) {
+    if (const int o = find_named(p, "Victory_Title"); o >= 0) p.set_label(o, kStyleReward);
+    const std::u16string* format = language.find(kUnlocked);
+    const std::u16string* what = language.find(reward);
+    std::u16string text = format ? *format : std::u16string(u"%s");
+    const size_t at = text.find(u"%s");
+    if (at != std::u16string::npos) text.replace(at, 2, what ? *what : std::u16string());
+    set_named_text(p, "RewardBlurbString", text);
 }
 
 std::vector<ResultRow> tournament_rows(const CareerRun& run, bool standings) {
