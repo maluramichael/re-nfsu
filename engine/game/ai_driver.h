@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "assets/track_data.h"
+#include "game/road_obstacle.h"
 #include "game/route.h"
 #include "game/vehicle_state.h"
 
@@ -30,6 +31,9 @@ struct AiSettings {
     float recover_cooldown = 6.0f;  // s (0x462aa0)
     float lost_distance = 20.0f;    // m neben Route und eigener Linie -> wants_reset (0x6b7690)
     float lost_time = 1.0f;         // s so lange, bevor wants_reset gilt (eigene Wahl)
+    // Ausweichen vor Hindernissen (Verkehr): eigene Maße in m.
+    float half_width = 1.0f;
+    float half_length = 2.3f;
 };
 
 class AiDriver {
@@ -65,6 +69,15 @@ public:
     // oft auf dem Gehweg hinter der Wand (Kurvenschnitt des Splines), auf geteilten Straßen auf dem Mittelstreifen.
     void build_line(const std::function<bool(Vec3)>& free_at, const Visibility& reachable);
 
+    // Optional (Integration, eigene Regel): Hindernisse auf der Route, vor jedem update aktuell (Verkehr). Der Fahrer
+    // rückt seine Linie seitlich daneben; findet er keine freie, bremst er. drivable(p) sagt, ob an p (z = Höhe des
+    // Autos) Straße ohne Wand ist. Ohne Hindernisse ändert sich am Fahren nichts.
+    void set_obstacles(const std::vector<RoadObstacle>* obstacles, std::function<bool(Vec3)> drivable = {}) {
+        obstacles_ = obstacles;
+        drivable_ = std::move(drivable);
+    }
+    float evade_offset() const { return evade_; }  // zusätzliche Querablage wegen eines Hindernisses
+
     const AiSettings& settings() const { return settings_; }
 
     // Seitliche Verschiebung der Linie bei dieser Strecke, um Rücksetzzonen zu meiden (0 ohne track).
@@ -75,7 +88,13 @@ private:
     void build_avoidance(const TrackData& track);
 
     Vec3 visible_target(const VehicleState& car, float distance, float lateral, float lookahead) const;
+    // Neue Ausweichlage und Höchsttempo wegen der Hindernisse.
+    float avoid_obstacles(const VehicleState& car, const RouteSample& here, float speed, float dt);
 
+    const std::vector<RoadObstacle>* obstacles_ = nullptr;
+    std::function<bool(Vec3)> drivable_;
+    float evade_ = 0;       // aktuelle Querablage
+    float evade_goal_ = 0;  // gewählte Ausweichlage
     const Route& route_;
     AiSettings settings_;
     Visibility visible_;

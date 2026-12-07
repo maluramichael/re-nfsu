@@ -81,6 +81,8 @@ struct SimRacer {
     float best_progress = 0;            // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
     float no_progress_for = 0;          // Sekunden ohne kNoProgressDistance Gewinn
     float knocked_for = 0;              // Sekunden seit dem Ausscheiden (Lap Knock Out, nur Gegner)
+    Vec3 last_reset;                    // Stelle der letzten Rücksetzung
+    int same_reset = 0;                 // so oft hintereinander an derselben Stelle (nur mit Verkehr gezählt)
 };
 
 class RaceSimulation {
@@ -163,12 +165,14 @@ private:
     double clock_ = 1;  // Uhr der Drift-Wertung in s
     std::unique_ptr<DriftScoring> drift_;
     std::unique_ptr<DragRace> drag_;
-    std::unique_ptr<Traffic> traffic_;  // nach race_ und collision_: hält Referenzen darauf
-    std::vector<TrafficRacer> traffic_racers_;
+    std::unique_ptr<Traffic> traffic_;     // nach race_ und collision_: hält Referenzen darauf
+    std::vector<RoadObstacle> obstacles_;  // der Verkehr, wie ihn die Gegner sehen
     int traffic_contacts_ = 0;
     int traffic_level_ = 0;
     std::vector<TrafficRacer> racer_view() const;
     void step_traffic(bool running);
+    // Rücksetzung eines hängenden Autos auf den Routenknoten bei ahead Metern voraus.
+    bool reset_ahead(size_t i, VehicleState state, float ahead);
     RacerAiTuning ai_tuning_;
     float rubber_strength_ = 1.0f;
     bool catch_up_ = true;

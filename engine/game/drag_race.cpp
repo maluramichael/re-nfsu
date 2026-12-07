@@ -187,6 +187,28 @@ float DragRace::free_distance(size_t i, float lane) const {
     return range;
 }
 
+float DragRace::traffic_free(size_t i, float lane, float range) const {
+    if (!obstacles_ || obstacles_->empty()) return range;
+    const Vehicle& v = *vehicles_[i];
+    const RouteSample here = route_.project(v.position());
+    const float transition = transition_length(v.speed(), lane - here.lateral);
+    float free = range;
+    for (const RoadObstacle& o : *obstacles_) {
+        if (std::fabs(o.height - v.position().z) > 5.0f) continue;
+        const float gap = o.distance - here.distance;
+        if (gap < -(o.half_length + 2.5f)) continue;
+        const float closing = v.speed() - o.speed;
+        // Wo Auto und Hindernis sich treffen (Gegen- und Querverkehr).
+        const float until = closing > 1.0f ? (std::min)(4.0f, (std::max)(0.0f, gap) / closing) : 0.0f;
+        const float meet = gap + o.speed * until;
+        const float there = o.lateral + o.lateral_speed * until;
+        const float mine = here.lateral + (lane - here.lateral) * std::clamp(meet / transition, 0.0f, 1.0f);
+        if (std::fabs(there - mine) >= o.half_width + kHalfWidth + 0.5f) continue;
+        free = (std::min)(free, (std::max)(0.0f, meet - o.half_length - 2.5f));
+    }
+    return free;
+}
+
 float DragRace::clear_lane(size_t i) const {
     const DragCar& c = cars_.at(i);
     const Vehicle& v = *vehicles_[i];
@@ -195,7 +217,7 @@ float DragRace::clear_lane(size_t i) const {
     const float near = (std::max)(kPassGap, v.speed() * kPassSeconds);
     // Wertung einer Spur: freie Strecke bis zur Wand oder zum Auto voraus, abzüglich des Wegs dorthin.
     auto score = [&](float lane) {
-        float free = free_distance(i, lane);
+        float free = (std::min)(free_distance(i, lane), traffic_free(i, lane, range));
         for (size_t k = 0; k < cars_.size(); ++k) {
             if (k == i) continue;
             const RouteSample o = route_.project(vehicles_[k]->position());
@@ -236,7 +258,8 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
             c.change_wait -= dt;
             if (c.change_wait <= 0) {
                 c.lane = clear_lane(i);
-                c.blocked = free_distance(i, c.lane) < v.speed() * kBrakeSeconds;
+                c.blocked = (std::min)(free_distance(i, c.lane), traffic_free(i, c.lane, sight(v.speed()))) <
+                            v.speed() * kBrakeSeconds;
                 c.change_wait = kDecideEvery;
             }
         }

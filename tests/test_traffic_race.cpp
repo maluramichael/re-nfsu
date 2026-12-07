@@ -1,0 +1,111 @@
+// Ganze Rennen mit Verkehr: Die eigenen Gegner weichen aus oder bremsen und kommen ins Ziel.
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "game/ai_driver.h"
+#include "game/race_simulation.h"
+#include "game/route.h"
+
+using namespace nfsu;
+using nfsu::test::check;
+
+namespace {
+
+struct Result {
+    int cars = 0, finished = 0, resets = 0, traffic_hits = 0;
+    double time = 0, mean_finish = 0;
+};
+
+Result run(const std::string& game_dir, int track, int level, uint32_t seed) {
+    RaceSetup setup;
+    setup.track_id = track;
+    setup.laps = 1;
+    setup.autodrive = true;
+    setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+    setup.traffic_level = level;
+    setup.seed = seed;
+    RaceSimulation sim(game_dir, setup);
+    Result r;
+    r.cars = int(sim.racer_count());
+    const float dt = RaceSimulation::kStep;
+    while (r.time < 600 && sim.race().state() != RaceState::Finished) {
+        sim.update(dt);
+        r.time += dt;
+        for (const RaceEvent& e : sim.take_events()) {
+            if (e.type == RaceEventType::Finished) ++r.finished, r.mean_finish += e.time;
+            if (e.type == RaceEventType::Reset) ++r.resets;
+        }
+    }
+    if (r.finished) r.mean_finish /= r.finished;
+    r.traffic_hits = sim.traffic() ? sim.traffic()->hits() : 0;
+    return r;
+}
+
+}  // namespace
+
+// Dragrennen mit Verkehr: Die Gegner wählen Spuren an den Autos vorbei.
+NFSU_TEST_DATA(traffic_drag_race) {
+    int home = 0, total = 0, crashed = 0, cars = 0;
+    for (const int track : {1201, 1202, 1206, 1210})
+        for (const uint32_t seed : {1u, 2u}) {
+            RaceSetup setup;
+            setup.track_id = track;
+            setup.laps = 1;
+            setup.mode = DriveMode::Drag;
+            setup.autodrive = true;
+            setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+            setup.traffic_level = 1;
+            setup.seed = seed;
+            RaceSimulation sim(game_dir, setup);
+            cars += int(sim.traffic()->size());
+            for (int i = 0; i < 60 * 90 && sim.race().state() != RaceState::Finished; ++i)
+                sim.update(RaceSimulation::kStep);
+            int here = 0, out = 0;
+            for (size_t i = 0; i < sim.racer_count(); ++i) {
+                const RacerStatus& r = sim.race().racer(i);
+                here += r.finished && !r.retired;
+                out += r.retired != 0;
+            }
+            std::printf("     %d Startwert %u: %d im Ziel, %d ausgeschieden, %d Verkehrsautos getroffen\n", track,
+                        unsigned(seed), here, out, sim.traffic()->hits());
+            home += here;
+            crashed += out;
+            total += 4;
+        }
+    check(cars > 0 && home + crashed == total, "Drag mit Verkehr: kein Auto bleibt hängen");
+    check(home * 4 >= total * 3, "Drag mit Verkehr: mindestens drei von vier im Ziel (" + std::to_string(home) +
+                                     " von " + std::to_string(total) + ")");
+}
+
+NFSU_TEST_DATA(traffic_race_sim) {
+    for (const int track : {1001, 1102}) {
+        const Result free = run(game_dir, track, 0, 1);
+        int finished = 0, cars = 0, resets = 0, hits = 0;
+        double time = 0;
+        for (const uint32_t seed : {1u, 2u, 3u}) {
+            const Result r = run(game_dir, track, 2, seed);
+            std::printf(
+                "     %d Startwert %u: %d von %d im Ziel, %d Rücksetzungen, %d Verkehrsautos getroffen, "
+                "im Schnitt %.1f s\n",
+                track, unsigned(seed), r.finished, r.cars, r.resets, r.traffic_hits, r.mean_finish);
+            finished += r.finished;
+            cars += r.cars;
+            resets += r.resets;
+            hits += r.traffic_hits;
+            time += r.mean_finish / 3;
+        }
+        std::printf("     %d ohne Verkehr: %d Rücksetzungen, im Schnitt %.1f s\n", track, free.resets,
+                    free.mean_finish);
+        const std::string id = std::to_string(track);
+        check(finished == cars,
+              id + " Stufe 2: alle " + std::to_string(cars) + " Autos im Ziel (" + std::to_string(finished) + ")");
+        check(resets <= 3 * free.resets + 9, id + ": höchstens drei Rücksetzungen mehr je Rennen (" +
+                                                 std::to_string(resets) + " gegen 3 x " + std::to_string(free.resets) +
+                                                 ")");
+        check(hits <= 18, id + ": die Gegner treffen den Verkehr selten (" + std::to_string(hits) + " Autos)");
+        check(time < free.mean_finish * 1.15, id + ": höchstens 15 % langsamer");
+    }
+}

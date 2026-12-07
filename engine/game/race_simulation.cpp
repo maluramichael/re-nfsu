@@ -160,6 +160,17 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         traffic_ =
             std::make_unique<Traffic>(load_road_network(trackb), track_.zones, info_, race_->route(), *collision_,
                                       traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
+        // Die eigenen Gegner weichen ihm aus (Straße: Boden nahe der Autohöhe, keine Wand).
+        if (drag_) drag_->set_obstacles(&obstacles_);
+        const TrackCollision* walls = collision_.get();
+        for (SimRacer& r : racers_)
+            if (r.ai)
+                r.ai->set_obstacles(&obstacles_, [walls](Vec3 p) {
+                    SurfaceHit hit;
+                    std::vector<SphereContact> probe;
+                    return walls->surface_at(p.x, p.y, p.z + 3.0f, hit) && hit.height > p.z - 3.0f &&
+                           walls->sphere_contacts({p.x, p.y, hit.height + 0.8f}, 1.2f, polygon_kind::Wall, probe) == 0;
+                });
     }
     race_->start();
 }
@@ -254,6 +265,7 @@ void RaceSimulation::update_rubber_band(size_t i) {
 }
 
 void RaceSimulation::physics_step(bool running) {
+    if (traffic_) traffic_->obstacles(obstacles_);
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
         if (out_of_race(i)) {
@@ -390,8 +402,14 @@ void RaceSimulation::handle_events() {
                 collision_->ground_height_at(s.point.x, s.point.y, e.pose.position.z);
             }
             r.vehicle->reset(e.pose.position, e.pose.heading);
-            // Eigene Regel: kein Verkehrsauto an der Stelle, auf die zurückgesetzt wird.
-            if (traffic_) traffic_->clear_around(e.pose.position, 12.0f);
+            // Eigene Regeln mit Verkehr: kein Verkehrsauto an der Stelle, auf die zurückgesetzt wird, und mitzählen,
+            // wie oft es hintereinander dieselbe Stelle ist.
+            if (traffic_) {
+                traffic_->clear_around(e.pose.position, 12.0f);
+                const Vec3 d = e.pose.position - r.last_reset;
+                r.same_reset = dot(d, d) < 100.0f ? r.same_reset + 1 : 0;
+                r.last_reset = e.pose.position;
+            }
             if (r.ai) r.ai->notify_reset();
             r.stuck_for = 0;
             r.anchor = e.pose.position;
@@ -424,7 +442,8 @@ void RaceSimulation::update(float dt) {
         // Eigene Regel: Fällt ein Auto (auch der Spieler) senkrecht schneller als kFallSpeed, ist es durch die
         // Welt gefallen (die eigene Kontaktsuche ist nur waagrecht): zurück auf die Route.
         if (running && !race_->racer(i).finished && r.vehicle->velocity().z < -kFallSpeed &&
-            r.vehicle->wheels_on_ground() == 0 && race_->request_reset(int(i), states[i]))
+            r.vehicle->wheels_on_ground() == 0 &&
+            (r.same_reset > 0 ? reset_ahead(i, states[i], 30.0f) : race_->request_reset(int(i), states[i])))
             continue;
         const bool computer = r.ai || (drag_ && drag_->car(i).ai);
         if (!computer || !running || race_->racer(i).finished) {  // der Spieler darf stehen bleiben
@@ -459,14 +478,19 @@ void RaceSimulation::update(float dt) {
             r.stuck_for += dt;
         }
         if (r.ai && r.ai->wants_reset() && race_->request_reset(int(i), states[i])) continue;
-        if (r.stuck_for > kStuckReset) {
-            VehicleState ahead = states[i];
-            const Vec3 p = race_->route().smooth_at(race_->racer(i).sample.distance + 30.0f).point;
-            ahead.position = {p.x, p.y, states[i].position.z};
-            if (race_->request_reset(int(i), ahead)) r.stuck_for = 0;
-        }
+        if (r.stuck_for > kStuckReset && reset_ahead(i, states[i], 30.0f)) r.stuck_for = 0;
     }
     handle_events();
+}
+
+bool RaceSimulation::reset_ahead(size_t i, VehicleState state, float ahead) {
+    // Eigene Regel mit Verkehr: Landet das Auto immer wieder auf demselben Knoten (die Route läuft auf manchen
+    // Sprintstrecken neben der Straße, dort bleibt es unten liegen), geht es je Wiederholung weiter voraus und sucht
+    // den Boden von weiter oben.
+    const int repeat = racers_[i].same_reset;
+    const Vec3 p = race_->route().smooth_at(race_->racer(i).sample.distance + ahead + 120.0f * float(repeat)).point;
+    state.position = {p.x, p.y, state.position.z + (repeat > 0 ? 15.0f : 0.0f)};
+    return race_->request_reset(int(i), state);
 }
 
 std::vector<RaceEvent> RaceSimulation::take_events() {

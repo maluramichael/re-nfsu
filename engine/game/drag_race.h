@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "game/drag_lanes.h"
+#include "game/road_obstacle.h"
 #include "game/route.h"
 #include "game/rubber_band.h"
 #include "physics/track_collision.h"
@@ -72,8 +73,13 @@ public:
     float clear_lane(size_t i) const;
     // Freie Strecke in m, wenn Auto i auf diese Spur zieht und ihr folgt (höchstens die Sichtweite).
     float free_distance(size_t i, float lane) const;
+    // Verkehr, den die Gegner mit meiden (eigene Regel). obstacles muss das Objekt überleben.
+    void set_obstacles(const std::vector<RoadObstacle>* obstacles) { obstacles_ = obstacles; }
 
 private:
+    // Freie Strecke bis zum ersten Verkehrsauto auf dem Weg zu dieser Spur (höchstens range).
+    float traffic_free(size_t i, float lane, float range) const;
+    const std::vector<RoadObstacle>* obstacles_ = nullptr;
     void choose_lane(size_t i, int key, float distance, float lateral, float look);
     bool reachable(const Vehicle& v, float distance, float lateral) const;
 
