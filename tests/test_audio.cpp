@@ -280,7 +280,8 @@ NFSU_TEST_DATA(audio_music_decode) {
 NFSU_TEST_DATA(audio_sound_banks) {
     std::vector<std::string> files;
     find_files(path_join(game_dir, "Sound"), ".abk", files);
-    // Caliko06 sound.md Abschnitt 1: 106 Dateien, 94 mit Bank, 469 Proben, 6,7 min.
+    // 106 Dateien, 94 mit Bank (Caliko06 sound.md Abschnitt 1). Er zählt 469 Proben, weil seine Platztabelle bei
+    // +0x10 beginnt; ab +0x14 (sound_bank.cpp) sind es je Bank eine mehr: 563 Proben, 8,7 min.
     check(files.size() == 106, "Soundbänke: " + std::to_string(files.size()) + " .abk (erwartet 106)");
     size_t with_bank = 0, samples = 0, bad = 0, looped = 0;
     std::map<int, size_t> codecs;
@@ -303,21 +304,22 @@ NFSU_TEST_DATA(audio_sound_banks) {
         }
     }
     check(with_bank == 94, "Soundbänke: " + std::to_string(with_bank) + " mit BNKl (erwartet 94)");
-    check(samples == 469, "Soundbänke: " + std::to_string(samples) + " Proben (erwartet 469)");
-    check(seconds / 60 > 6.65 && seconds / 60 < 6.75, fmt("Soundbänke: %.2f min (Caliko06: 6,7 min)", seconds / 60));
+    check(samples == 563, "Soundbänke: " + std::to_string(samples) + " Proben (erwartet 563)");
+    check(seconds / 60 > 8.7 && seconds / 60 < 8.8, fmt("Soundbänke: %.2f min (gemessen 8,74)", seconds / 60));
     check(bad == 0, "Soundbänke: jede Probe dekodiert mit Länge = Tag 0x85 (" + std::to_string(bad) + " falsch)");
-    // Gemessen: 365 PCM-Proben (Tag 0xA0 = 8), 104 EA-XA (kein Tag, Vorgabe 10).
-    check(codecs[8] == 365 && codecs[10] == 104 && codecs.size() == 2,
+    // Gemessen: 456 PCM-Proben (Tag 0xA0 = 8), 107 EA-XA (kein Tag, Vorgabe 10).
+    check(codecs[8] == 456 && codecs[10] == 107 && codecs.size() == 2,
           "Soundbänke: " + std::to_string(codecs[8]) + " PCM16, " + std::to_string(codecs[10]) + " EA-XA");
     check(double(clipped) / double(ea_samples ? ea_samples : 1) < 1e-4,
           fmt("Soundbänke: EA-XA %.0f begrenzte von %.0f Proben", double(clipped), double(ea_samples)));
-    check(looped == 149, "Soundbänke: " + std::to_string(looped) + " Proben mit Schleife (gemessen 149)");
+    check(looped == 190, "Soundbänke: " + std::to_string(looped) + " Proben mit Schleife (gemessen 190)");
 }
 
 NFSU_TEST_DATA(audio_engine_loop) {
-    // Motor C0U0: ENG-Bank mit drei einkanaligen Schleifen (sound.md Abschnitt "Answer").
+    // Motor C0U0: ENG-Bank mit vier einkanaligen Schleifen auf den Plätzen 1..4.
     const SoundBank bank = SoundBank::load(engine_bank_path(game_dir, 0, 0));
-    check(bank.samples().size() == 3, "C0U0 ENG: " + std::to_string(bank.samples().size()) + " Proben (erwartet 3)");
+    check(bank.samples().size() == 4 && bank.samples()[0].slot == 1,
+          "C0U0 ENG: " + std::to_string(bank.samples().size()) + " Proben (erwartet 4)");
     for (const BankSample& s : bank.samples()) {
         const PcmSound p = bank.decode(s);
         const SignalStats st = stats(p.samples, 1);
@@ -349,7 +351,7 @@ NFSU_TEST_DATA(audio_engine_loop) {
     if (env_set("NFSU_AUDIO_EXPORT")) {
         const std::string wav = path_join(export_dir(), "mix_engine_music.wav");
         write_wav(wav, 44100, 2, out.data() + 64 * 2, out.size() / 2 - 64);
-        write_wav(path_join(export_dir(), "engine_c0u0_slot2.wav"), loop->rate, 1, loop->samples.data(),
+        write_wav(path_join(export_dir(), "engine_c0u0_slot1.wav"), loop->rate, 1, loop->samples.data(),
                   loop->frames());
         check(true, "geschrieben: " + wav);
     }

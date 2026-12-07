@@ -21,7 +21,7 @@ A module only includes modules from the layers below it, or the ones named in it
 | Base | `engine/platform` | Window, keyboard, joystick (DirectInput 8) | core |
 | Data | `engine/assets` | Chunk files, JDLZ, textures, solids, scenery, track data, collision data | core |
 | Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
-| Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks | core |
+| Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist) | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, core |
 | Drawing | `engine/gfx` | Direct3D 9 device, shaders, textures, car materials, UI rectangle | assets, core, common (scaling) |

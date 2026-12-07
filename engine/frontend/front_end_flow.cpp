@@ -165,6 +165,7 @@ void FrontEndFlow::open_dialog() {
     const FengPackage* p = message ? find_package(packages_, kDialog) : nullptr;
     if (!p) return;
     dialog_ = std::make_unique<PackagePlayer>(*p);
+    sounds_.push_back(UiSound::Dialog);
     const int text = find_named(*dialog_, "message_blurb");
     if (text >= 0) dialog_->set_label(text, *message);
     const int button = find_named(*dialog_, "button1");
@@ -381,6 +382,17 @@ void FrontEndFlow::handle_notifications() {
 }
 
 void FrontEndFlow::press(MenuKey key) {
+    // Der Ton gehört zur Taste (FEScreenSound 0x4cd180); wo die Taste nichts tut, bleibt es still.
+    const bool arrow = key == MenuKey::Up || key == MenuKey::Down || key == MenuKey::Left || key == MenuKey::Right;
+    static_assert(int(MenuKey::Up) == int(UiSound::Up) && int(MenuKey::Down) == int(UiSound::Down) &&
+                      int(MenuKey::Left) == int(UiSound::Left) && int(MenuKey::Right) == int(UiSound::Right),
+                  "MenuKey und UiSound zählen die Pfeile gleich");
+    if (arrow && !dialog_)
+        sounds_.push_back(static_cast<UiSound>(key));
+    else if (key == MenuKey::Accept || (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_))
+        sounds_.push_back(UiSound::Select);
+    else if (key == MenuKey::Back && (dialog_ || screen_ != Screen::MainMenu))
+        sounds_.push_back(UiSound::Back);
     if (dialog_) {
         if (key == MenuKey::Accept || key == MenuKey::Back) dialog_.reset();
         return;

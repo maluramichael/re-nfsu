@@ -96,6 +96,13 @@ void MenuMode::update(float dt) {
     press_scripted(dt);
     menu_.handle_input(ctx_.window);
     menu_.update(dt);
+    static_assert(int(frontend::UiSound::Up) == int(audio::MenuSound::Up) &&
+                      int(frontend::UiSound::Right) == int(audio::MenuSound::Right) &&
+                      int(frontend::UiSound::Select) == int(audio::MenuSound::Select) &&
+                      int(frontend::UiSound::Dialog) == int(audio::MenuSound::Dialog),
+                  "frontend::UiSound und audio::MenuSound zählen gleich");
+    for (const frontend::UiSound s : menu_.flow().take_ui_sounds())
+        ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
     update_car(dt);
     update_camera(dt);
     if (menu_.flow().take_save_request() && ctx_.career) ctx_.career->save();

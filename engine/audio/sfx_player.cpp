@@ -1,0 +1,77 @@
+#include "audio/sfx_player.h"
+
+#include <exception>
+#include <stdexcept>
+
+#include "core/log.h"
+
+namespace nfsu::audio {
+namespace {
+
+SoundGroup group_of(Bank bank) {
+    return bank == Bank::Engine || bank == Bank::Shift ? SoundGroup::Engine : SoundGroup::Effects;
+}
+
+}  // namespace
+
+SfxPlayer::SfxPlayer(Mixer& mixer, BankPaths paths) : mixer_(mixer), paths_(std::move(paths)) {}
+
+std::shared_ptr<const PcmSound> SfxPlayer::sample(SampleRef ref) {
+    const size_t b = static_cast<size_t>(ref.bank);
+    const int key = int(b) * 256 + ref.slot;
+    const auto found = samples_.find(key);
+    if (found != samples_.end()) return found->second;
+    std::shared_ptr<const PcmSound> sound;
+    if (!paths_[b].empty()) {
+        try {
+            if (!banks_[b]) banks_[b] = std::make_unique<SoundBank>(SoundBank::load(paths_[b]));
+            const BankSample* s = banks_[b]->find_slot(ref.slot);
+            if (!s) throw std::runtime_error("Platz " + std::to_string(ref.slot) + " fehlt in " + paths_[b]);
+            sound = std::make_shared<PcmSound>(banks_[b]->decode(*s));
+        } catch (const std::exception& e) {
+            log_line("Ton: %s", e.what());
+        }
+    }
+    samples_[key] = sound;
+    return sound;
+}
+
+void SfxPlayer::execute(const SoundCommand& c) {
+    std::shared_ptr<Voice>& loop = loops_[static_cast<size_t>(c.channel)];
+    switch (c.op) {
+        case SoundOp::Shot:
+        case SoundOp::Start: {
+            const std::shared_ptr<const PcmSound> sound = sample(c.sample);
+            if (!sound) return;
+            const bool looping = c.op == SoundOp::Start;
+            if (looping && loop) loop->stop();
+            std::shared_ptr<Voice> v =
+                mixer_.play(std::make_unique<SampleSource>(sound, looping), c.volume, group_of(c.sample.bank));
+            v->set_pitch(c.pitch);
+            if (looping) loop = std::move(v);
+            break;
+        }
+        case SoundOp::Set:
+            if (!loop) return;
+            loop->set_volume(c.volume);
+            loop->set_pitch(c.pitch);
+            break;
+        case SoundOp::Stop:
+            if (loop) loop->stop();
+            loop.reset();
+            break;
+    }
+}
+
+void SfxPlayer::execute(const std::vector<SoundCommand>& commands) {
+    for (const SoundCommand& c : commands) execute(c);
+}
+
+void SfxPlayer::stop_loops() {
+    for (std::shared_ptr<Voice>& v : loops_) {
+        if (v) v->stop();
+        v.reset();
+    }
+}
+
+}  // namespace nfsu::audio

@@ -1,12 +1,18 @@
 #pragma once
-// Ton für die Modi: Menümusik, Rennlied und Motorschleife über engine/audio.
+// Ton für die Modi: EA Trax, Fahr- und Menügeräusche über engine/audio. Was wann klingt, entscheidet
+// engine/audio (race_sounds.h, playlist.h); hier nur Gerät, Bänke und die Lautstärkeregler.
 // Ohne Tongerät oder ohne Tondateien bleibt alles stumm, das Spiel läuft weiter (Meldung ins Log).
 #include <windows.h>
 
 #include <memory>
 #include <string>
 
+#include "audio/game_sounds.h"
 #include "audio/mixer.h"
+#include "audio/music_player.h"
+#include "audio/playlist.h"
+#include "audio/race_sounds.h"
+#include "audio/sfx_player.h"
 
 namespace nfsu::audio {
 class AudioDevice;
@@ -27,25 +33,36 @@ public:
     void set_volume(audio::SoundGroup group, float volume);
     float volume(audio::SoundGroup group) const { return volumes_[static_cast<int>(group)]; }
 
-    // Erstes Menülied (Lied 19 = Strom 20) im Kreis, alles andere aus.
+    // EA Trax: Schalter und Reihenfolge je Lied (Optionsmenü), auch ohne Tongerät.
+    audio::MusicPlaylist& playlist() { return playlist_; }
+    void preview_song(int song);
+
+    // Je Bild: nächstes Lied, wenn eines zu Ende ist.
+    void update();
+
+    // Menü: Menülieder der Liste, Fahrgeräusche aus.
     void play_menu_music();
-    // Rennen: Menümusik aus, Lied song (0..18) leiser, Motorschleife der Familie des Autos (car_index wie RideInfo+0).
-    void start_race(int song, int car_index);
-    // Motor je Bild: Drehzahl 0..1 zwischen Leerlauf und Höchstdrehzahl, Gas 0..1.
-    void set_engine(float rpm_fraction, float throttle);
+    void menu_sound(audio::MenuSound sound);
+    // Rennen: Rennlieder der Liste, Bänke für das Auto laden.
+    void start_race(const audio::RaceCarSound& car);
+    // Je Bild im Rennen (auch in der Pause, in.paused).
+    void race_frame(const audio::RaceSoundInput& in, float dt);
+    // Fahrgeräusche aus (Rennen verlassen); Musik und der letzte Menüton laufen weiter.
+    void end_race();
     void stop_all();
     // Tonspur eines Films, alles andere aus. nullptr ohne Tongerät oder ohne Ton.
     std::shared_ptr<audio::Voice> play_movie(std::shared_ptr<const audio::PcmSound> sound);
 
 private:
-    std::shared_ptr<audio::StreamBank> music_bank();
-    void play_song(int song, float volume);
-
     std::string data_dir_;
     std::unique_ptr<audio::AudioDevice> device_;
+    audio::MusicPlaylist playlist_;
     std::shared_ptr<audio::StreamBank> music_bank_;
-    std::shared_ptr<audio::Voice> music_;
-    std::shared_ptr<audio::Voice> engine_;
+    // Alle drei halten Stimmen oder den Mischer des Geräts: vor ihm abbauen.
+    std::unique_ptr<audio::MusicPlayer> music_;
+    std::unique_ptr<audio::SfxPlayer> menu_;
+    std::unique_ptr<audio::SfxPlayer> race_;
+    audio::RaceSounds race_sounds_;
     float volumes_[audio::kSoundGroups] = {audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
                                            audio::kDefaultGroupVolume};
 };

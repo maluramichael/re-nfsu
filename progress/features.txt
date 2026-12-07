@@ -62,9 +62,9 @@ Customise | Vinyls and decals | -
 Customise | Neon, window tint, lights and exhaust tips | -
 Game | Save and load | career_rules_and_save
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
-Audio | Tyres, wind, collisions and menu sounds | -
+Audio | Tyres, wind, collisions and menu sounds | audio_race_tyres,audio_race_events,audio_race_collisions,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
 Audio | Speech and race commentary | -
-Audio | Music playlist selection | -
+Audio | Music playlist selection | audio_playlist,audio_music_player
 Extras | Installer | -
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_config_round_trip
 Extras | LAN and online play | -

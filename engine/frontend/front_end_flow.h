@@ -27,6 +27,9 @@ struct RaceRequest {
 // Customize: Taste für "Customize Car" in der Autowahl (im Spiel JOY_EVENT_FENG_BUTTON1).
 enum class MenuKey { Up, Down, Left, Right, Accept, Back, Customize };
 
+// Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
+enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog };
+
 // Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
 struct MenuCar {
     std::string name;
@@ -64,6 +67,12 @@ public:
     int track_id() const { return track_ids_.empty() ? 0 : track_ids_[track_index_]; }
 
     std::optional<RaceRequest> take_race_request();
+    // Töne seit dem letzten Aufruf, in der Reihenfolge der Tasten.
+    std::vector<UiSound> take_ui_sounds() {
+        std::vector<UiSound> out;
+        out.swap(sounds_);
+        return out;
+    }
 
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
     void set_career(Career* career) { career_.set_career(career); }
@@ -110,6 +119,7 @@ private:
     size_t track_index_ = 0;
     std::vector<int> thumbs_;  // track_thumb-Objekte der Vorschaureihe, von links nach rechts
     std::optional<RaceRequest> request_;
+    std::vector<UiSound> sounds_;
     std::vector<MenuCar> cars_;
     size_t car_index_ = 0;
     std::array<int, 11> levels_{};

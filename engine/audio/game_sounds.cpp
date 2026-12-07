@@ -1,5 +1,6 @@
 #include "audio/game_sounds.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "core/file.h"
@@ -23,7 +24,36 @@ std::string streams(const std::string& game_dir, const char* file) {
     return path_join(path_join(game_dir, "SNDSTREAMS"), file);
 }
 
+std::string bank_file(const std::string& game_dir, const char* folder, const std::string& file) {
+    return path_join(path_join(path_join(game_dir, "Sound"), folder), file);
+}
+
 }  // namespace
+
+BankPaths menu_sound_paths(const std::string& game_dir) {
+    BankPaths p;
+    p[static_cast<size_t>(Bank::Common)] = bank_file(game_dir, "GLOBAL", "FE_COMMON_MB.abk");
+    return p;
+}
+
+BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car) {
+    BankPaths p = menu_sound_paths(game_dir);
+    const int family = (std::max)(0, engine_family_for_car(car.car_index));
+    const int engine = std::clamp(car.engine_level, 0, 3);
+    const char* const shift[4] = {"SHIFTING_SML_MB.abk", "SHIFTING_MED_MB.abk", "SHIFTING_MED_MB.abk",
+                                  "SHIFTING_LRG_MB.abk"};
+    const auto set = [&p](Bank bank, std::string path) { p[static_cast<size_t>(bank)] = std::move(path); };
+    set(Bank::Engine, engine_bank_path(game_dir, family, engine));
+    set(Bank::Shift, path_join(car_dir(game_dir, family, engine), shift[engine]));
+    set(Bank::Skid,
+        bank_file(game_dir, "SKIDS",
+                  std::string(car.drift ? "SKIDS_DRIFT" : "SKID_PAV") + (car.tyre_level >= 2 ? "2" : "") + "_MB.abk"));
+    set(Bank::Wind, bank_file(game_dir, "IG_GLOBAL", "WIND_00_MB.abk"));
+    set(Bank::Impact, bank_file(game_dir, "IG_GLOBAL", "IMPACT_MB.abk"));
+    set(Bank::Scrape, bank_file(game_dir, "IG_GLOBAL", "SCRAPE_MB.abk"));
+    set(Bank::Nitrous, bank_file(game_dir, "NOS", car.nitrous_level >= 2 ? "Nitrous_01_MB.abk" : "Nitrous_00_MB.abk"));
+    return p;
+}
 
 std::string music_bank_path(const std::string& game_dir) {
     return streams(game_dir, "STRM_Music_UG0_MB.ast");

@@ -17,6 +17,7 @@
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "platform/window.h"
+#include "race_sound_input.h"
 #include "scene/world_effects.h"
 #include "scene_util.h"
 
@@ -164,7 +165,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
     input_.add_source(std::make_unique<KeyboardSource>(ctx.window));
     input_.add_source(std::make_unique<JoystickSource>(ctx.window.handle()));
-    ctx.audio.start_race(track_id_ % 19, catalog.car(opt.car).index);
+    const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
+    ctx.audio.start_race({catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
+                          setup.mode == DriveMode::Drift});
     SetWindowTextA(ctx.window.handle(), ("nfsu  |  " + sim_->track_info().name).c_str());
     log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
              track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
@@ -209,7 +212,7 @@ void RaceSession::draw_traffic(IDirect3DDevice9* d3d, const CarScene& scene, boo
 }
 
 RaceSession::~RaceSession() {
-    ctx_.audio.stop_all();
+    ctx_.audio.end_race();
     ctx_.window.set_escape_closes(true);
 }
 
@@ -221,6 +224,7 @@ void RaceSession::release_device_resources() {
 
 void RaceSession::log_events() {
     for (const RaceEvent& e : sim_->take_events()) {
+        add_sound_event(sound_, e);
         const char* who =
             e.racer >= 0 && size_t(e.racer) < sim_->racer_count() ? sim_->racer(size_t(e.racer)).car.c_str() : "-";
         switch (e.type) {
@@ -281,7 +285,6 @@ void RaceSession::pause() {
         if (o >= 0) p->set_label(o, labels[i]);
     }
     p->set_focus(p->package().find_object(frontend::feng_hash("OptionName_1")));
-    ctx_.audio.set_engine(0, 0);
     log_line("Rennen: Pause");
 }
 
@@ -289,11 +292,16 @@ void RaceSession::pause() {
 // Menü. Options (0x4cdca0, MU_PauseOptions_PC.fng) fehlt noch. Escape setzt fort.
 void RaceSession::update_pause() {
     frontend::PackagePlayer* p = hud_->screen();
-    if (key_pressed(VK_UP)) p->move_focus(0, -1);
-    if (key_pressed(VK_DOWN)) p->move_focus(0, 1);
+    if (key_pressed(VK_UP) && p->move_focus(0, -1)) ctx_.audio.menu_sound(audio::MenuSound::Up);
+    if (key_pressed(VK_DOWN) && p->move_focus(0, 1)) ctx_.audio.menu_sound(audio::MenuSound::Down);
     std::string choice;
-    if (key_pressed(VK_RETURN) && p->focus() >= 0) choice = p->package().objects[size_t(p->focus())].name;
-    if (key_pressed(VK_ESCAPE) || choice == "OptionName_1") {
+    if (key_pressed(VK_RETURN) && p->focus() >= 0) {
+        choice = p->package().objects[size_t(p->focus())].name;
+        ctx_.audio.menu_sound(audio::MenuSound::Select);
+    }
+    const bool escape = key_pressed(VK_ESCAPE);
+    if (escape) ctx_.audio.menu_sound(audio::MenuSound::Back);
+    if (escape || choice == "OptionName_1") {
         paused_ = false;
         hud_->show_screen("");
         log_line("Rennen: weiter");
@@ -315,6 +323,12 @@ void RaceSession::update_results(float dt) {
     keys.right = key_pressed(VK_RIGHT);
     keys.accept = key_pressed(VK_RETURN);
     keys.back = key_pressed(VK_ESCAPE);
+    if (keys.up) ctx_.audio.menu_sound(audio::MenuSound::Up);
+    if (keys.down) ctx_.audio.menu_sound(audio::MenuSound::Down);
+    if (keys.left) ctx_.audio.menu_sound(audio::MenuSound::Left);
+    if (keys.right) ctx_.audio.menu_sound(audio::MenuSound::Right);
+    if (keys.accept) ctx_.audio.menu_sound(audio::MenuSound::Select);
+    if (keys.back) ctx_.audio.menu_sound(audio::MenuSound::Back);
     if (auto next = post_->update(keys, dt)) request(*next);
 }
 
@@ -324,6 +338,9 @@ void RaceSession::update(float dt) {
             update_pause();
         else
             update_results(dt);
+        audio::RaceSoundInput silent;
+        silent.paused = true;  // Fahrgeräusche schweigen, die Musik läuft weiter
+        ctx_.audio.race_frame(silent, dt);
         update_hud(dt);
         return;
     }
@@ -348,7 +365,8 @@ void RaceSession::update(float dt) {
     controls_ = input_.controls();
     sim_->set_player_controls(controls_);
     sim_->update(game_dt);
-    if (const float j = sim_->take_player_impact(); j > 0) chase_->notify_vehicle_impact(j);  // 0x465d00
+    const float car_impact = sim_->take_player_impact();
+    if (car_impact > 0) chase_->notify_vehicle_impact(car_impact);  // 0x465d00
     clock_ += game_dt;
     log_events();
 
@@ -376,11 +394,12 @@ void RaceSession::update(float dt) {
         }
     fx_->update(game_dt, fx_cars, chase_->eye(), chase_->view());
 
-    const EngineInfo& e = player.info().engine;
     const float throttle = sim_->drag()        ? sim_->racer(0).last_controls.throttle
                            : sim_->racer(0).ai ? 0.7f
                                                : controls_.throttle;
-    ctx_.audio.set_engine((player.rpm() - e.idle_rpm) / (std::max)(1.0f, e.max_rpm - e.idle_rpm), throttle);
+    fill_sound_input(sound_, *sim_, throttle, car_impact);
+    ctx_.audio.race_frame(sound_, game_dt);
+    sound_ = {};  // Ereignisfelder gelten nur für ein Bild
 
     const bool given_up = ctx_.options.autocareer > 0 && sim_->race().race_time() > kAutoRaceLimit;
     if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished || given_up) {

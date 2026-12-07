@@ -157,6 +157,7 @@ int run() {
         }
 
         mode->update(dt);
+        audio.update();  // EA Trax: nächstes Lied, wenn eines zu Ende ist
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse());
         if (auto r = mode->take_request()) {
             if (r->mode == "quit") break;

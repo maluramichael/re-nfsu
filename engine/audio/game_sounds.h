@@ -4,6 +4,8 @@
 // Liedwahl 0x53c3a0.
 #include <string>
 
+#include "audio/race_sounds.h"
+
 namespace nfsu::audio {
 
 // Musik: 27 Ströme. Strom 0 (30 s) gehört zu keinem Lied; Lied k (0..25) ist Strom k + 1 (0x53c3a0).
@@ -21,7 +23,7 @@ std::string ambience_mono_path(const std::string& game_dir);                    
 std::string special_stream_path(const std::string& game_dir);                            // 33 Ströme, 24 kHz
 std::string speech_bank_path(const std::string& game_dir, const std::string& language);  // 277 Ströme
 
-// Motor: 4 Familien (Car_0..3) x 4 Ausbaustufen (Eng_UG_0..3), je eine ENG- und eine EXH-Bank mit drei
+// Motor: 4 Familien (Car_0..3) x 4 Ausbaustufen (Eng_UG_0..3), je eine ENG- und eine EXH-Bank mit vier
 // einkanaligen Schleifen von rund 1,5 s (Klassen 12/13 im Namensauflöser: C<A>U<B>_M0_ENG_MB).
 std::string engine_bank_path(const std::string& game_dir, int family, int level);
 std::string exhaust_bank_path(const std::string& game_dir, int family, int level);
@@ -29,5 +31,20 @@ std::string exhaust_bank_path(const std::string& game_dir, int family, int level
 // Familie eines Autos nach Fahrzeugindex (RideInfo+0): Tabelle 0x6f8100 über den Schalter 0x520320.
 // Caliko06 markiert die Zuordnung als I (Schalterbytes nicht einzeln gelesen). -1 bei unbekanntem Index.
 int engine_family_for_car(int car_index);
+
+// Was am Auto die Wahl der Bänke bestimmt (Stufen 0..3 wie UpgradeSpec::level).
+struct RaceCarSound {
+    int car_index = 0;      // RideInfo+0, für die Motorfamilie
+    int engine_level = 0;   // Pfad 2
+    int nitrous_level = 0;  // Pfad 4
+    int tyre_level = 0;     // Pfad 7
+    bool drift = false;     // Driftrennen: eigene Reifenbänke
+};
+// Bänke eines Rennens nach der Namenstabelle 0x6f7f60 (Schalten SML, MED, MED, LRG je Motorstufe; Reifen
+// SKID_PAV bzw. SKIDS_DRIFT, ab Stufe 2 die "2"; Nitro 00 bis Stufe 1, sonst 01). Der Fahrtwind nimmt WIND_00
+// (wann das Spiel WIND_01 lädt, ist offen).
+BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car);
+// Nur die Menütöne (FE_COMMON).
+BankPaths menu_sound_paths(const std::string& game_dir);
 
 }  // namespace nfsu::audio

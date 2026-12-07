@@ -28,8 +28,11 @@ SoundBank SoundBank::load(const std::string& path) {
         throw std::runtime_error("ABKC: kein BNKl bei +0x20: " + path);
     b.bank_version_ = bank.read<uint16_t>(4);
     const uint16_t slots = bank.read<uint16_t>(6);
+    // Die Platztabelle beginnt bei +0x14 (+0x10 ist in allen Bänken null). Caliko06 liest ab +0x10 und verliert so
+    // in jeder Bank die letzte Probe (gemessen: in allen 94 Bänken folgt hinter dem Ende noch ein "PT"-Kopf). Mit
+    // +0x14 zählen die Plätze wie die Probenliste im Patch-Modul (FE_COMMON_MB: 1..12).
     for (uint32_t k = 0; k < slots; ++k) {
-        const size_t p = 0x10 + 4 * size_t(k);
+        const size_t p = 0x14 + 4 * size_t(k);
         const uint32_t rel = bank.read<uint32_t>(p);
         if (rel == 0) continue;
         BankSample s;

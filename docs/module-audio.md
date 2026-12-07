@@ -1,6 +1,6 @@
 # Modul audio: Ton über DirectSound 8
 
-Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`.
+Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp` und `tests/test_race_audio.cpp`.
 
 ## Was das Modul kann
 
@@ -9,6 +9,9 @@ Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`.
 - Eigener Software-Mischer: beliebig viele Stimmen, jede mit eigener Abtastrate, Tonhöhe, Lautstärke und Balance, lineare Interpolation, Ausgabe 16 Bit Stereo.
 - Ausgabe über DirectSound 8: ein Ringpuffer von 500 ms, ein Mischfaden füllt ihn alle 10 ms rund 100 ms vor dem Abspielzeiger. Fällt das Gerät aus, läuft das Spiel stumm weiter (`try_open_audio`).
 - WAV-Schreiber zum Anhören dekodierter Ströme.
+- Fahrgeräusche (Reifen, Fahrtwind, Stöße, Schleifen an der Wand, Nitro, Schalten), Countdown und Menütöne.
+- EA Trax: Liedliste mit Schalter je Lied, wie im Original der Reihe nach.
+- Lautstärkeregler je Gruppe Musik, Effekte, Motor.
 
 Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 = Strom 20 und Motorschleife C0U0): DirectSound-Puffer in 3 s mit 3,32 s Ton gefüllt, keine Unterläufe, kein DirectSound-Fehler. Angehört hat es noch niemand, das steht aus. Spektrogramm des dekodierten Menülieds: `audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte; Rauschen sähe gleichmäßig grau aus).
 
@@ -21,9 +24,13 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/mapped_file.h` | `MappedFile` (RAII, nur lesend eingeblendet) |
 | `audio/stream_bank.h` | `StreamBank(path)`: `stream(i)` indiziert nur bis i, `count()` die ganze Datei; `StreamDecoder(data, info)`: `read(out, frames)`, `rewind()` |
 | `audio/sound_bank.h` | `SoundBank::load(path)`, `samples()`, `find_slot()`, `decode(sample)` ergibt `PcmSound` |
-| `audio/mixer.h` | `PcmSource`, `SampleSource(sound, loop)`, `StreamSource(bank, index, loop)`, `Voice` (`set_volume`, `set_pan`, `set_pitch`, `stop`, `finished`), `Mixer` (`play`, `stop_all`, `render`, `set_master_volume`) |
+| `audio/mixer.h` | `PcmSource`, `SampleSource(sound, loop)`, `StreamSource(bank, index, loop)`, `Voice` (`set_volume`, `set_pan`, `set_pitch`, `stop`, `finished`), `Mixer` (`play(source, volume, group)`, `stop_all`, `render`, `set_master_volume`, `set_group_volume`) |
 | `audio/device.h` | `AudioDevice(HWND, rate = 44100)`, `mixer()`, `try_open_audio(HWND)` |
-| `audio/game_sounds.h` | Pfade (`music_bank_path`, `speech_bank_path`, `engine_bank_path`, ...), `song_stream_index`, `kFirstMenuSong`, `engine_family_for_car` |
+| `audio/game_sounds.h` | Pfade (`music_bank_path`, `speech_bank_path`, `engine_bank_path`, ...), `song_stream_index`, `kFirstMenuSong`, `engine_family_for_car`, `race_sound_paths`, `menu_sound_paths` |
+| `audio/race_sounds.h` | Welcher Ton wann: `RaceSounds::update(RaceSoundInput, dt)` ergibt `SoundCommand`s, `menu_command(MenuSound)`. Ohne Gerät und ohne Dateien |
+| `audio/sfx_player.h` | `SfxPlayer(mixer, BankPaths)`: führt die Befehle aus, lädt und merkt sich die Proben |
+| `audio/playlist.h` | `MusicPlaylist`: `entry`, `mode`, `set_mode`, `move`, `next(context)` |
+| `audio/music_player.h` | `MusicPlayer(mixer, playlist, factory)`: `enter(context, volume)`, `preview`, `update`, `stop` |
 | `audio/wav.h` | `write_wav(path, rate, channels, samples, frames)` |
 | `audio/lock.h` | `CriticalSection`, `ScopedLock` (keine SRW-Sperren: erst ab Vista) |
 
@@ -44,16 +51,17 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | Nach einem Rohrahmen überschreibt das Spiel die Ausgabeproben 26 und 27 mit dem gespeicherten Verlauf (vorletzte, letzte) | 0x65fad0 direkt nach dem Aufruf von 0x65f930 |
 | SCDl-Block: +8 Probenzahl (Bit 31 ausgeblendet), +0xc je Kanal u32-Offset, Kanaldaten ab +0xc + 4 * Kanäle + Offset | 0x6505f0 |
 | AST: SCHl, SCCl, SCDl..., SCEl, dazwischen nur Nullfüllung; Stromzahlen Musik 27, Stereo-Umgebung 320, Mono 102, Sonderströme 33, Sprache 277; Musik 97 min | Caliko06 `docs/re/sound.md` Abschnitt 1, `tools/re/ast.py` |
-| ABKC: +0x10 Modulnummer, +0x14 Dateigröße, +0x20/+0x24 Bank; BNKl: u16 Version, u16 Plätze, u32 Größe, ab +0x10 selbstrelative Offsets auf PT-Köpfe; 106 Dateien, 94 mit Bank, 469 Proben, 6,7 min | Caliko06 `tools/re/abkbank.py`, sound.md Abschnitt 1 |
+| ABKC: +0x10 Modulnummer, +0x14 Dateigröße, +0x20/+0x24 Bank; BNKl: u16 Version, u16 Plätze, u32 Größe, ab +0x14 selbstrelative Offsets auf PT-Köpfe (Platz 0 leer); 106 Dateien, 94 mit Bank, 563 Proben, 8,7 min | Caliko06 `tools/re/abkbank.py`, Korrektur unten |
 | Lied k ist Musikstrom k + 1, Strom 0 (30 s) außerhalb; Lieder 0..18 Rennen, 19..25 Menü | sound.md Abschnitt 3, Liedwahl 0x53c3a0, Tabelle 0x6f4d08 |
-| Motorbänke `Sound/CAR_<A>/ENG_UG_<B>/C<A>U<B>_M0_ENG_MB.abk`, drei Schleifen; Familie je Fahrzeugindex (Tabelle 0x6f8100, bei Caliko06 als I markiert) | sound.md Abschnitte 1 und 4, Namensauflöser 0x521c80 |
+| Motorbänke `Sound/CAR_<A>/ENG_UG_<B>/C<A>U<B>_M0_ENG_MB.abk`, vier Schleifen; Familie je Fahrzeugindex (Tabelle 0x6f8100, bei Caliko06 als I markiert) | sound.md Abschnitte 1 und 4, Namensauflöser 0x521c80 |
 | STRMBANK-Verzeichnis: u32 Anzahl, je Strom {1, Offset in der .ast, 0}; Sprache bei +0x1d0 | sound.md Abschnitt 6 |
 
 ## Gemessene Befunde (eigene Messung an den Spieldaten)
 
 - Alle 759 Ströme tragen keinen Tag 0xA0 (also Codec 10, EA-XA) und Version 2. Raten: Musik und Sprache 22050 Hz, Umgebung und Sonderströme 24000 Hz.
 - Je Strom ist die Summe der SCDl-Probenzahlen gleich Tag 0x85, und der Wert im SCCl gleich der Zahl der SCDl.
-- Bänke: 365 Proben mit Codec 8, 104 ohne Tag (EA-XA); alle einkanalig; 149 mit Schleife (Tags 0x86/0x87, 0x87 ist die letzte Probe einschließlich). Codec 8 ist little-endian: Glätte (mittlerer Probenabstand / RMS) 0,22 bei LE gegen ein Vielfaches bei BE.
+- Platztabelle der Bänke: Caliko06 liest ab BNKl+0x10, dann fehlt in jeder Bank die letzte Probe (469 statt 563, `SCRAPE_MB` wäre leer). Belege für +0x14: hinter dem Ende der Tabelle ab +0x10 steht in allen 94 Bänken noch ein gültiger Zeiger auf einen "PT"-Kopf, und die Probenlisten in den Modulköpfen (u32 Anzahl, je {0xff00, Platz, 0}) nennen die Plätze 1..N. Passend dazu hat das Motormodul vier Stimmketten (sound.md Abschnitt 5) und die Bank jetzt vier Schleifen.
+- Bänke: 456 Proben mit Codec 8, 107 ohne Tag (EA-XA); alle einkanalig; 190 mit Schleife (Tags 0x86/0x87, 0x87 ist die letzte Probe einschließlich). Codec 8 ist little-endian: Glätte (mittlerer Probenabstand / RMS) 0,22 bei LE gegen ein Vielfaches bei BE.
 - In der Musik kommen nur Faktorindizes 0..3 und Verschiebungen 0..12 vor.
 - Rohrahmen 0xEE: in 71 von 204 Rohrahmen der Musik ist der gespeicherte Verlauf nicht gleich den letzten beiden Rohproben (Beispiel Block 0x30, Rahmen 2: Verlauf 171/333, Rohproben 187/336). Das Spiel gibt an Position 26/27 den Verlauf aus (siehe oben), der Dekoder ebenso; so schließt der folgende ADPCM-Rahmen ohne Sprung an.
 - `Global/` enthält keine Tondaten: keine Kennung SCHl, ABKC, BNKl oder SCDl in den Dateien (nur zwei zufällige Bytefolgen "PT\0\0" in INGAMEB.BUN). Die `.lzc`-Dateien sind JDLZ-komprimiert und wurden nicht entpackt geprüft. `Sound/GLOBAL/` ist in den 106 Bänken enthalten.
@@ -69,61 +77,67 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | `audio_stream_banks` | Stromzahlen, lückenlose Abdeckung, Längen, SCCl, Codec, Raten, Musik 97 min, Strom 0 = 30 s |
 | `audio_strmbank_directory` | STRMBANK-Verzeichnisse = SCHl-Positionen |
 | `audio_music_decode` | zwei Musikströme komplett: Länge, Übersteuerung, RMS, L/R-Korrelation, Glätte |
-| `audio_sound_banks` | 106 Dateien, 94 Bänke, 469 Proben, 6,7 min, Codecs, jede Probe dekodierbar, Schleifen |
+| `audio_sound_banks` | 106 Dateien, 94 Bänke, 563 Proben, 8,7 min, Codecs, jede Probe dekodierbar, Schleifen |
 | `audio_engine_loop` | C0U0-ENG-Schleifen, Mischer offline: Schleife und Strom laufen 4 s, Stopp entfernt die Stimme |
 | `audio_device_live` | nur mit `NFSU_AUDIO_LIVE=1`: 3 s über DirectSound, Puffer wird gefüllt |
+| `audio_group_volumes` | Regler je Gruppe und Gesamtregler |
+| `audio_playlist`, `audio_music_player` | Vorgabe, Reihenfolge, Schalter, nächstes Lied, Probehören |
+| `audio_race_tyres`, `audio_race_events`, `audio_race_collisions` | Befehle der Fahrgeräusche aus künstlichen Eingaben |
+| `audio_menu_sounds`, `audio_menu_events` | Plätze der Menütöne; welche Taste im Menü welchen Ton verlangt |
+| `audio_race_banks` | alle Bänke je Auto, Stufe und Rennart haben die benutzten Plätze |
+| `audio_race_mix` | 12 s nach Drehbuch offline gemischt: Dauer, Pegel je Abschnitt, Stille danach; schreibt `.local/audio/race_sounds.wav` |
+| `audio_race_drive` | Rennen ohne Fenster auf 1001 mit der Brücke der App: Countdown, Schalten, Fahrtwind, Reifen nicht dauerhaft |
 
 `NFSU_AUDIO_EXPORT=1` schreibt Hörproben nach `.local/audio/` (Musikstrom 0 und 20, Motorschleife, Mischung).
 
 XP-Tauglichkeit: `dumpbin /imports nfsu_test.exe` zeigt DSOUND.dll nur mit Ordinal 11 (`DirectSoundCreate8`, ab DirectX 8), sonst nur KERNEL32/USER32-Funktionen, die XP SP3 hat. Kein dxguid.lib nötig (kein `QueryInterface`).
 
+## Lautstärken
+
+Drei Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`. Vorgabe je 0.9 wie im Original (Konstruktor 0x4aa200). Wirksam ist Stimme mal Gruppe mal Gesamtregler (Original: Gesamt mal Kategorie, 0x51cb70). Für das Optionsmenü: `GameAudio::set_volume(group, 0..1)` und `volume(group)`, auch ohne Tongerät. Die Regler des Originals für Umgebung und Reifen fallen in `Effects`, Schaltgeräusche zählen zu `Engine`, Filmton läuft in `Effects` (im Original eigener Regler "Speech and Movie").
+
+## EA Trax
+
+Aus Speed.exe (Adressen der eigenen Exe; Caliko06 `sound.md` Abschnitt 3 nennt um 0x10 verschobene Adressen und hält die beiden Masken vertauscht):
+
+| Fakt | Adresse |
+|---|---|
+| Liste mit 26 Einträgen {Lied, Schalter}, 8 Byte je Eintrag | 0x758b48 |
+| Schalter 0 "Off", 1 "Menu", 2 "Race", 3 "All" (Sprachtexte des EA-Trax-Bildschirms) | 0x4d5c40, Sprungtabelle 0x4d5cd4 |
+| Vorgabe: Reihenfolge der Liedtabelle, "FE" auf Menu, "IG" auf Race | 0x4aa88d |
+| Masken: 0x758920 Menü, 0x758924 Rennen, Bit = Lied + 1, aus der Liste gebaut | 0x520e90 |
+| Liedwahl: von der gemerkten Stelle der Reihe nach, abgeschaltete überspringen, nach 26 Versuchen keine Musik; `[0x77a910] == 3` nimmt die Menümaske | 0x53c3a0, 0x53cbd0 |
+| Sonderfall 99: ein gewähltes Lied (Probehören) | 0x53c58c |
+
+Nachbau: `MusicPlaylist` mit einer gemeinsamen Stelle für Menü und Rennen (Annahme), `MusicPlayer` spielt ein Lied ohne Schleife und holt danach das nächste. Beim Ortswechsel kommt das nächste Lied des neuen Orts; ein Neustart des Rennens behält das laufende. Liedtitel stehen nur in der Exe und werden nicht übernommen. Das Optionsmenü kann je Lied den Schalter setzen (`GameAudio::playlist().set_mode`), die Reihenfolge ändern (`move`) und probehören (`preview_song`). Gespeichert wird die Wahl noch nicht.
+
+## Fahr- und Menügeräusche
+
+Weg eines Tons: `RaceSimulation` -> `app/race_sound_input.cpp` füllt `RaceSoundInput` -> `RaceSounds::update` (Zeitschritt vom Modus) -> `SoundCommand` -> `SfxPlayer` -> `Mixer`. Menü: `FrontEndFlow::take_ui_sounds` -> `GameAudio::menu_sound`.
+
+Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; der ist nicht entschlüsselt.
+
+| Ton | Belegt | Annahme |
+|---|---|---|
+| Menü | FE_COMMON, Probe 0 hoch, 1 runter, 2 links, 3 rechts, 4 Auswahl, 5 zurück, 10 Meldungsfenster (`FEScreenSound_MapEventDefault` 0x4ccd20, `PlayUISoundFX` 0x51c770, Ereignisnamen `FE_SOUND_*` 0x6f8a48); Probe k auf Platz k + 1 (Probenliste) | Lautstärke 0.8; Bildschirme mit eigener Tonzeile (Garage, Karte) klingen wie die übrigen |
+| Reifen | Bänke `SKID_PAV` und `SKIDS_DRIFT`, je Reifenstufe, ab Stufe 2 die "2" (Namenstabelle 0x6f7f88); Verstärkung und Obergrenze des Schlupfs längs 1.81/11, quer 1.21/9, Anlaufzeit 0,15 s (`GenerateSkidNoise` 0x52d010); Beläge 8 und 9 sind Feldweg (Partikel `XETT_DIRTRD_DR` in der Tabelle 0x6ef2f0) | die Driftbänke gehören zum Driftrennen; Platz 1 quer, 2 längs; Totzone 2 m/s; Lautstärke wächst mit der Wurzel; auf Feldweg still |
+| Fahrtwind | Bank `WIND_00` | Platz 1; ab 15 m/s, voll bei 70 m/s; das Original rechnet Vorbeifahrgeräusche an Objekten (0x535710), die fehlen |
+| Stöße | Bank `IMPACT` mit den Klassen `IMPACT_WORLD` und `IMPACT_SMOKABLE` und zwei Probenlisten (1..29, 30..42) | die erste Liste gehört zur Welt; Wand Platz 1..3, Auto 4..6 nach Stärke 6 und 14 t*m/s, Schwelle 2, Pause 0,25 s |
+| Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s |
+| Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0) | Platz 1 Schleife, 3 Zünden, 2 Ende |
+| Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1; Lautstärke 0.4 |
+| Countdown | nichts gefunden: weder die Rennanzeige (0x4a8020) noch der Kamerawechsel (0x47ee50) noch der Rennzustand (0x434b50) rufen einen Ton | Menüton "hoch" für 3, 2, 1 und "Auswahl" für LOS |
+| Motor | Familie und Stufe wählen die Bank | eine Schleife (Platz 1) mit Tonhöhe |
+
 ## Offene Punkte
 
-- Motorklang ist nur eine Schleife mit Tonhöhe. Das Spiel mischt vier Stimmketten über Kurven aus dem Patch-Modul (sound.md Abschnitt 5, Kurven dort dumpbar, Bedeutung I). Eine Überblendung der drei Schleifen nach Drehzahl wäre eine eigene Annahme.
-- Liedtitel (Tabelle 0x6f4d08) stehen nur in der Exe; ohne sie gibt es keine Anzeige "Titel/Interpret".
-- Die Reihenfolge der Lieder (Feld 0x758b58) und die EA-Trax-Schalter kommen aus dem Spielstand; hier wählt der Aufrufer das Lied.
-- Lautstärken: die neun Regler (Caliko06 `docs/re_audio_default.md`, Grundwert 0.9) sind noch nicht angebunden; `Mixer::set_master_volume` und `Voice::set_volume` sind die Stellen dafür.
+- Angehört hat noch niemand etwas davon; die Annahmen oben sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
+- Motorklang ist nur eine Schleife mit Tonhöhe. Das Spiel mischt vier Stimmketten über Kurven aus dem Patch-Modul (sound.md Abschnitt 5, Bedeutung I).
+- Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Sprache, Töne der anderen Autos mit Lage im Raum, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
+- Die Wahl der EA-Trax-Schalter und der Lautstärken wird noch nicht in `nfsu.ini` gespeichert.
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.
-- Auf dem XP-Testrechner (XP, echte Hardware) noch nicht gelaufen, und auf dem Entwicklungsrechner noch nicht angehört.
+- Auf dem XP-Testrechner (XP, echte Hardware) noch nicht gelaufen.
 - `Mixer::render` dekodiert unter der Sperre und liest aus der eingeblendeten Datei. Ein Seitenfehler auf XP-Testrechners Festplatte, während die Stadt vom selben Laufwerk streamt, könnte länger als die 100 ms Vorlauf dauern. Ausweg, falls es knackt: Ströme in einem eigenen Faden vorausdekodieren oder den Vorlauf erhöhen.
-- `engine/CMakeLists.txt`: die Zeile `target_link_libraries(nfsu_engine PUBLIC d3d9 dsound)` ändern vermutlich auch andere Pakete (etwa `dinput8`), beim Zusammenführen auf Konflikt achten.
 - `gfx/com_ptr.h` wird hier nicht benutzt (eigene Freigabe in `AudioDevice`), weil `audio` nicht von `gfx` abhängen soll. Gehört der ComPtr nach `core/`, kann `device.cpp` ihn übernehmen.
-
-## Integrationsnotiz für app/main.cpp
-
-Das Tongerät nach dem Fenster anlegen, damit es vor dem Fenster zerstört wird. Ohne Gerät gibt `try_open_audio` nullptr zurück und das Spiel läuft stumm weiter. Fehlende Tondateien sollen das Spiel nicht beenden, deshalb steht der Aufbau in try/catch.
-
-```cpp
-#include "audio/device.h"
-#include "audio/game_sounds.h"
-#include "audio/mixer.h"
-#include "audio/sound_bank.h"
-#include "audio/stream_bank.h"
-
-// in run(), direkt nach "Window window(...)":
-std::unique_ptr<audio::AudioDevice> sound = audio::try_open_audio(window.handle());
-std::shared_ptr<audio::Voice> music, engine;
-if (sound) {
-    try {
-        auto music_bank = std::make_shared<audio::StreamBank>(audio::music_bank_path(opt.data_dir));
-        // Menü: erstes Menülied (Lied 19 = Strom 20), im Kreis.
-        music = sound->mixer().play(
-            std::make_unique<audio::StreamSource>(music_bank, audio::song_stream_index(audio::kFirstMenuSong), true), 0.6f);
-        if (opt.mode == "track") {
-            const audio::SoundBank eng = audio::SoundBank::load(audio::engine_bank_path(opt.data_dir, 0, 0));
-            auto loop = std::make_shared<audio::PcmSound>(eng.decode(eng.samples()[0]));
-            engine = sound->mixer().play(std::make_unique<audio::SampleSource>(loop, true), 0.4f);
-        }
-    } catch (const std::exception& e) {
-        log_line("Ton: %s", e.what());
-    }
-}
-
-// je Bild, sobald es eine Drehzahl gibt (0..1 von Leerlauf bis Begrenzer):
-//   if (engine) engine->set_pitch(0.6f + rpm_fraction * 1.4f);
-// Rennen statt Menü: music->stop(); dann ein Lied 0..18 mit song_stream_index(k) starten.
-```
-
-Für einen Ton beim `-shot`-Lauf ist nichts nötig: der Puffer spielt mit `DSBCAPS_GLOBALFOCUS` auch ohne Fokus, das Beenden räumt über die Destruktoren auf.

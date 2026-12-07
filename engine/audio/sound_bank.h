@@ -3,8 +3,9 @@
 // kurzen Proben. Hier werden nur die Daten gelesen.
 // Quelle: Caliko06 docs/re/sound.md Abschnitt 1, tools/re/abkbank.py:
 //   ABKC-Kopf: +0x10 Modulnummer, +0x14 Dateigröße, +0x18 Kopfgröße, +0x20/+0x24 Bank-Offset/-Größe.
-//   BNKl: u16 Version (5), u16 Platzzahl, u32 Größe; ab +0x10 je Platz ein u32-Offset relativ zum Platz
+//   BNKl: u16 Version (5), u16 Platzzahl, u32 Größe; ab +0x14 je Platz ein u32-Offset relativ zum Platz
 //   selbst (0 = leer) auf einen Tonkopf "PT" (pt_header.h). Tag 0x88 = Datenbeginn relativ zum BNKl.
+//   (Caliko06 beginnt bei +0x10, siehe sound_bank.cpp.) Platz 0 ist immer leer, Proben ab Platz 1.
 #include <cstddef>
 #include <cstdint>
 #include <memory>

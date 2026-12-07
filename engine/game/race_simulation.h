@@ -139,6 +139,16 @@ public:
         player_impact_ = 0;
         return j;
     }
+    // Wandberührung des Spielers seit dem letzten Abruf (für den Ton): ob berührt, und der größte Stoß.
+    struct WallHit {
+        bool touched = false;
+        float impact = 0;
+    };
+    WallHit take_player_wall() {
+        const WallHit hit = player_wall_;
+        player_wall_ = {};
+        return hit;
+    }
 
 private:
     void physics_step(bool running);
@@ -160,6 +170,7 @@ private:
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
     float player_impact_ = 0;
+    WallHit player_wall_;
     float step_impact_ = 0;  // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
     bool step_wall_ = false;
     double clock_ = 1;  // Uhr der Drift-Wertung in s
