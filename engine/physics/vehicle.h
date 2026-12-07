@@ -73,7 +73,9 @@ public:
     void reset(Vec3 position, float heading);
     // Prüfhilfe Test-Pilot (game/race_simulation.h): wie reset, dazu Geschwindigkeit speed (m/s) in Blickrichtung,
     // damit Tacho, Kamera und Rennlogik ein fahrendes Auto sehen. Keine Fahrphysik.
-    void glide(Vec3 position, float heading, float speed);
+    // in_gear: dazu passender Gang, Motordrehzahl und drehende Räder statt Leerlauf (ohne bleibt es beim Stand von
+    // reset, so misst game/racing_line).
+    void glide(Vec3 position, float heading, float speed, bool in_gear = false);
 
     // Ein Bild. Bei gleichem dt und gleichen Eingaben bitgenau wiederholbar.
     void step(const VehicleControls& controls, float dt);

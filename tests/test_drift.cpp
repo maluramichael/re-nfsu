@@ -122,6 +122,37 @@ NFSU_TEST_DATA(drift_race_sim) {
     check(d->leaderboard()[0].points > 0, "Drift: Wertungsgegner haben Punkte aus den Zonen");
 }
 
+// Prüfpilot (-testpilot) im Drift (#3496): vorher 198 km/h mit Gang N und Leerlaufdrehzahl, zwei Runden auf den
+// 237 m von 1301 in 9 s.
+NFSU_TEST_DATA(drift_test_pilot) {
+    RaceSetup setup;
+    setup.track_id = 1301;
+    setup.laps = 2;
+    setup.test_pilot = true;
+    setup.mode = DriveMode::Drift;
+    setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+    RaceSimulation sim(game_dir, setup);
+    const Vehicle& v = *sim.racer(0).vehicle;
+    float top = 0, wheel_error = 0;
+    int moving = 0, idling = 0;
+    for (int i = 0; i < 60 * 90 && !sim.race().racer(0).finished; ++i) {
+        sim.update(RaceSimulation::kStep);
+        if (sim.race().state() != RaceState::Running || v.speed() < 1.0f) continue;
+        ++moving;
+        top = std::max(top, v.speed());
+        idling += v.gear() < 1 || v.rpm() <= v.info().engine.idle_rpm * 1.05f;
+        wheel_error = std::max(wheel_error, std::fabs(v.wheel(2).spin_rate * v.info().wheels[2].radius - v.speed()));
+    }
+    const RacerStatus& me = sim.race().racer(0);
+    check(me.finished && me.lap_times.size() == 2, "Prüfpilot fährt beide Runden zu Ende");
+    check(top <= RaceSimulation::kDriftPilotSpeed + 0.5f, "Tempo im Drift höchstens " + std::to_string(top) + " m/s");
+    check(!me.lap_times.empty() && me.lap_times.back() > 12.0,
+          "Runde auf 1301 dauert " + std::to_string(me.lap_times.empty() ? 0.0 : me.lap_times.back()) + " s");
+    check(moving > 0 && idling == 0, std::to_string(idling) + " von " + std::to_string(moving) + " Bildern im Leerlauf");
+    check(wheel_error < 1.0f, "Räder drehen mit dem Tempo, Abweichung " + std::to_string(wheel_error) + " m/s");
+    check(sim.drift()->total() == 0, "Der Prüfpilot sammelt weiter keine Driftpunkte");
+}
+
 NFSU_TEST_DATA(drift_bonus_surface) {
     // Belag je Bodenpolygon der Driftstrecken; Belag 3 gibt den Bonus (0x43e6e0, docs/module-drift.md 3.3).
     int with3 = 0;

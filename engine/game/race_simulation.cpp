@@ -39,7 +39,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     rubber_strength_ = setup.rubber_strength;
     catch_up_ = setup.catch_up;
     test_pilot_ = setup.test_pilot;
-    pilot_speed_ = setup.pilot_speed;
+    pilot_speed_ = setup.mode == DriveMode::Drift ? (std::min)(setup.pilot_speed, kDriftPilotSpeed) : setup.pilot_speed;
 
     const ChunkFile trackb = ChunkFile::load(path_join(data_dir, info_.trackb_path()));
     track_ = load_track_data(trackb);
@@ -194,7 +194,7 @@ void RaceSimulation::physics_step(bool running) {
             SurfaceHit hit;
             if (collision_->surface_at(p.x, p.y, r.vehicle->position().z + 3.0f, hit)) p.z = hit.height;
             else collision_->ground_height_at(p.x, p.y, p.z);
-            r.vehicle->glide(p, std::atan2(s.tangent.y, s.tangent.x), pilot_speed_);
+            r.vehicle->glide(p, std::atan2(s.tangent.y, s.tangent.x), pilot_speed_, true);
             r.last_controls = VehicleControls{};
             r.last_controls.throttle = 1;
             continue;

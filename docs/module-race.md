@@ -340,6 +340,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 
 - Tests: `career_oracle_run`, `career_playthrough` (Karrierelogik von einer neuen Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen; die Rennergebnisse sind vorgegeben), `career_playthrough_with_losses`, `career_all_stages_drive` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
 - Im Programm: `-testpilot -speed 8 -keys ...`. Der Prüfpilot fährt das Rennen, die Seiten nach dem Rennen laufen nach 2 s Spielzeit allein weiter, die Tastenfolge läuft im nächsten Menü weiter. Beim Driften verliert der Prüfpilot (er sammelt keine Punkte).
+- Der Prüfpilot hat keine Fahrphysik. Er gleitet mit 55 m/s (198 km/h), im Drift mit höchstens 15 m/s (`RaceSimulation::kDriftPilotSpeed`, eigener Wert), und zeigt dazu Gang, Drehzahl und drehende Räder (`Vehicle::glide` mit `in_gear`). Vorher standen am Tacho 198 km/h bei Gang N und Leerlauf, und zwei Runden auf den 237 m von 1301 waren nach 9 s vorbei (Test `drift_test_pilot`). Die Route selbst ist richtig: 1301 bis 1308 haben je einen geschlossenen Pfad von 237 bis 1227 m auf der Bodenfläche der Strecke.
 
 ### Speed-Modus zum Iterieren (`app/career_direct`)
 

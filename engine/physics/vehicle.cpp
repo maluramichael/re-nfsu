@@ -1433,10 +1433,26 @@ Vec3 Vehicle::position() const {
 
 float Vehicle::heading() const { return std::atan2(body_.axis[0].y, body_.axis[0].x); }
 
-void Vehicle::glide(Vec3 position, float heading, float speed) {
+void Vehicle::glide(Vec3 position, float heading, float speed, bool in_gear) {
     reset(position, heading);
     body_.vel = body_.axis[0] * speed;
     body_.momentum = body_.vel * body_.mass;
+    if (!in_gear) return;
+    // Kleinster Vorwärtsgang, dessen Drehzahl unter dem Schaltpunkt liegt (Rechnung wie compute_performance_class).
+    const TransmissionInfo& t = info_.transmission;
+    const float split = t.rear_drive_split;
+    const float radius = split * info_.wheels[2].radius + (1.0f - split) * info_.wheels[0].radius;
+    const float shaft = speed / radius * ((1.0f - split) * t.final_drive_front + split * t.final_drive_rear);
+    int gear = 2;
+    while (gear < t.gear_count + 1 && shaft * t.ratios[size_t(gear)] * kRadPerSecToRpm >= drivetrain_.up_rpm[size_t(gear)])
+        ++gear;
+    drivetrain_.gear = drivetrain_.target = gear;
+    drivetrain_.state = 3;
+    drivetrain_.clutch = 1;
+    engine_.omega = clampf(shaft * t.ratios[size_t(gear)], info_.engine.idle_rpm * kRpmToRadPerSec,
+                           info_.engine.redline_rpm * kRpmToRadPerSec);
+    for (Wheel& w : w_) w.omega = speed / w.radius;
+    refresh_state();
 }
 
 float Vehicle::speed() const { return length(body_.vel); }

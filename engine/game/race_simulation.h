@@ -77,6 +77,9 @@ struct SimRacer {
 class RaceSimulation {
 public:
     static constexpr float kStep = 1.0f / 60.0f;  // fester Physikschritt (Vehicle teilt intern weiter)
+    // Eigener Wert: Höchsttempo des Prüfpiloten im Drift (54 km/h). Die Driftkurse sind eng (1301: 237 m), die
+    // Routen-KI fährt dort im Schnitt 14 m/s; mit pilot_speed wäre eine Runde in 4 s vorbei (#3496).
+    static constexpr float kDriftPilotSpeed = 15.0f;
     // Eigene Regel: Steht ein Auto im laufenden Rennen so lange, wird es auf die Route zurückgesetzt.
     static constexpr float kStuckReset = 8.0f;
     static constexpr float kStuckDistance = 10.0f;
