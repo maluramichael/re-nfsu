@@ -75,22 +75,36 @@ Hud::Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, co
     model_ = std::make_unique<HudModel>(drift ? *drift : drag ? *drag : single_race_package(packages_), settings);
     // TrackMap 0x58e540: Textur bStringHash("TRACK%d_MAP"), Rahmen aus der Streckenliste, Platzhalter aus dem Paket.
     map_texture_ = string_hash("TRACK" + std::to_string(track_id) + "_MAP");
-    TrackMapBounds bounds;
-    const HudScreen& screen = model_->screen();
-    const int placeholder = screen.find("track_map_placeholder");
-    if (placeholder >= 0 &&
-        load_track_map_bounds(ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN")), track_id, bounds)) {
-        const WorldTransform w = screen.world(placeholder);
-        const frontend::ObjectData d = screen.data(placeholder);
-        // map+0x68 = Position x + 320 (0x6cc910), +0x6c = y + 240 (0x6cc91c), +0x70/+0x74 = Size * 0.5.
-        map_ = std::make_unique<TrackMapView>(bounds, select_map_mode(settings.saved_map_mode), w.origin_x + 320.0f,
-                                              w.origin_y + 240.0f, d.f(frontend::data_offset::Size) * 0.5f,
-                                              d.f(frontend::data_offset::Size + 1) * 0.5f);
-    } else {
+    has_map_ =
+        model_->screen().find("track_map_placeholder") >= 0 &&
+        load_track_map_bounds(ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN")), track_id, map_bounds_);
+    if (has_map_)
+        build_map();
+    else
         log_line("HUD: keine Karte für Strecke %d", track_id);
-    }
     log_line("HUD: %u Texturen, %u Schriften, Karte %s", unsigned(textures_.size()), unsigned(fonts_.size()),
              map_ ? "da" : "fehlt");
+}
+
+void Hud::build_map() {
+    const HudScreen& screen = model_->screen();
+    const int placeholder = screen.find("track_map_placeholder");
+    const WorldTransform w = screen.world(placeholder);
+    const frontend::ObjectData d = screen.data(placeholder);
+    // map+0x68 = Position x + 320 (0x6cc910), +0x6c = y + 240 (0x6cc91c), +0x70/+0x74 = Size * 0.5.
+    map_ = std::make_unique<TrackMapView>(
+        map_bounds_, select_map_mode(model_->settings().saved_map_mode), w.origin_x + 320.0f, w.origin_y + 240.0f,
+        d.f(frontend::data_offset::Size) * 0.5f, d.f(frontend::data_offset::Size + 1) * 0.5f);
+}
+
+void Hud::set_options(const GameOptions& options) {
+    const int map_mode = model_->settings().saved_map_mode;
+    model_->set_options(options);
+    if (has_map_ && model_->settings().saved_map_mode != map_mode) build_map();
+}
+
+void Hud::draw_package(const frontend::PackagePlayer& player, const ScreenRect& screen) {
+    screen_renderer_.draw(player, {&textures_, &fonts_, &language_}, screen);
 }
 
 void Hud::set_car(float max_rpm, float redline_rpm) {

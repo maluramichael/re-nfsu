@@ -35,31 +35,6 @@ const char* event_name(frontend::RaceMode m) {
     }
 }
 
-bool parse_key(const std::string& name, frontend::MenuKey& out) {
-    using frontend::MenuKey;
-    if (name == "up")
-        out = MenuKey::Up;
-    else if (name == "down")
-        out = MenuKey::Down;
-    else if (name == "left")
-        out = MenuKey::Left;
-    else if (name == "right")
-        out = MenuKey::Right;
-    else if (name == "accept" || name == "enter")
-        out = MenuKey::Accept;
-    else if (name == "back")
-        out = MenuKey::Back;
-    else if (name == "customize")
-        out = MenuKey::Customize;
-    else if (name == "delete")
-        out = MenuKey::Delete;
-    else if (name == "quit")
-        out = MenuKey::Quit;
-    else
-        return false;
-    return true;
-}
-
 }  // namespace
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
@@ -101,7 +76,7 @@ void MenuMode::press_scripted(float dt) {
         return;
     }
     frontend::MenuKey key;
-    if (!parse_key(k, key)) {
+    if (!frontend::parse_menu_key(k, key)) {
         log_line("Menü: unbekannte Taste '%s' in -keys", k.c_str());
         return;
     }

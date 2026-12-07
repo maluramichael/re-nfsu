@@ -37,12 +37,19 @@ public:
     // zeichnet es nach der Anzeige. "" schließt ihn. Der Aufrufer setzt Texte und Fokus über den Rückgabewert.
     frontend::PackagePlayer* show_screen(const std::string& package);
     frontend::PackagePlayer* screen() { return screen_.get(); }
+    // Ein Paket, das der Aufrufer selbst führt (Pausemenü, frontend/pause_menu), mit den Texturen der Anzeige
+    // zeichnen. Nach draw().
+    void draw_package(const frontend::PackagePlayer& player, const ScreenRect& screen);
+    // Anzeigeoptionen im laufenden Rennen übernehmen (Karte, Tacho, Platz, Runden, Rangliste).
+    void set_options(const GameOptions& options);
 
     const HudModel& model() const { return *model_; }
     const TrackMapView* map() const { return map_.get(); }
     const frontend::LanguageTable& language() const { return language_; }
 
 private:
+    void build_map();
+
     IDirect3DDevice9* device_;
     TextureCache textures_;
     std::vector<frontend::Font> fonts_;
@@ -50,6 +57,8 @@ private:
     std::vector<frontend::FengPackage> packages_;
     std::unique_ptr<HudModel> model_;
     std::unique_ptr<TrackMapView> map_;
+    TrackMapBounds map_bounds_;
+    bool has_map_ = false;
     uint32_t map_texture_ = 0;
     HudRenderer renderer_;
     TrackMapRenderer map_renderer_;

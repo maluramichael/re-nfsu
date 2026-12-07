@@ -1,0 +1,192 @@
+#include "frontend/pause_menu.h"
+
+#include <stdexcept>
+#include <utility>
+
+#include "assets/chunk.h"
+#include "core/file.h"
+#include "core/hash.h"
+#include "core/log.h"
+#include "frontend/feng_hash.h"
+#include "frontend/feng_text.h"
+
+namespace nfsu::frontend {
+namespace {
+
+// Liste des Schnellrennens (0x4ce370): OptionName_1..4 = Resume Race (0xf6601088), Restart (0x80833fc2, 0x4cdb60),
+// Options (0xb34993c9, 0x4cda80), Leave Race (0x2086fd56). Aktionen: 0x4cdc40, 0x4cdcf0, 0x4cdca0, 0x4cddb0.
+constexpr uint32_t kListLabels[4] = {0xf6601088, 0x80833fc2, 0xb34993c9, 0x2086fd56};
+constexpr const char* kList = "MU_Pause_PC.fng";
+constexpr const char* kDialog = "GenericOKDialog.fng";
+
+struct PackageSource {
+    const char* file;
+    const char* names[3];
+};
+constexpr PackageSource kSources[] = {
+    {"Global\\INGAMEB.BUN", {"MU_Pause_PC.fng", "MU_PauseOptionsSelector.fng", "MU_PauseOptions_PC.fng"}},
+    {"FrontEnd\\FrontB.lzc", {"PC_keyboard_config.fng", "PC_joypad_config.fng", nullptr}},
+    {"Global\\GLOBALB.BUN", {kDialog, nullptr, nullptr}},
+};
+
+}  // namespace
+
+RaceOptionEffects changed_options(const GameOptions& a, const GameOptions& b) {
+    RaceOptionEffects e;
+    e.volumes = a.volume != b.volume;
+    e.camera = a.drive_camera != b.drive_camera;
+    e.jump_camera = a.jump_camera != b.jump_camera;
+    e.transmission = a.manual_transmission != b.manual_transmission;
+    e.hud = a.track_map != b.track_map || a.hud_gauges != b.hud_gauges || a.hud_position != b.hud_position ||
+            a.hud_leader_board != b.hud_leader_board || a.hud_lap_info != b.hud_lap_info;
+    e.bindings = !(a.bindings == b.bindings);
+    return e;
+}
+
+std::vector<FengPackage> PauseMenu::load_packages(const std::string& data_dir) {
+    std::vector<FengPackage> out;
+    for (const PackageSource& source : kSources) {
+        std::vector<FengPackage> all = load_feng_packages(ChunkFile::load(path_join(data_dir, source.file)));
+        for (const char* name : source.names) {
+            if (!name) continue;
+            const FengPackage* p = find_package(all, name);
+            if (!p) throw std::runtime_error(std::string(source.file) + ": " + name + " fehlt");
+            out.push_back(*p);
+        }
+    }
+    return out;
+}
+
+PauseMenu::PauseMenu(std::vector<FengPackage> packages, const LanguageTable& language, Settings& settings, bool drag)
+    : packages_(std::move(packages)), language_(language), settings_(settings) {
+    options_.set_settings(&settings_);
+    options_.set_race(true, drag);
+    open();
+}
+
+const FengPackage& PauseMenu::require(const char* name) const {
+    const FengPackage* p = find_package(packages_, name);
+    if (!p) throw std::runtime_error(std::string("FEng-Paket fehlt: ") + name);
+    return *p;
+}
+
+void PauseMenu::open() {
+    applied_ = settings_.options;
+    action_ = PauseAction::None;
+    sounds_.clear();
+    options_.take_changes();
+    show_list("OptionName_1");
+}
+
+void PauseMenu::show_list(const char* focus) {
+    screen_.reset();
+    dialog_.reset();
+    player_ = std::make_unique<PackagePlayer>(require(kList));
+    for (int i = 0; i < 4; ++i) {
+        const int o = find_named(*player_, "OptionName_" + std::to_string(i + 1));
+        if (o >= 0) player_->set_label(o, kListLabels[i]);
+    }
+    player_->set_focus(find_named(*player_, focus));
+}
+
+void PauseMenu::show(Screen screen) {
+    const char* name = options_.package(screen);
+    screen_ = screen;
+    dialog_.reset();
+    player_ = std::make_unique<PackagePlayer>(require(name));
+    options_.setup(screen, *player_, language_);
+    log_line("Pause: %s", name);
+}
+
+void PauseMenu::open_dialog(uint32_t message) {
+    dialog_ = std::make_unique<PackagePlayer>(require(kDialog));
+    sounds_.push_back(UiSound::Dialog);
+    const int text = find_named(*dialog_, "message_blurb");
+    if (text >= 0) dialog_->set_label(text, message);
+    const int button = find_named(*dialog_, "button1");
+    if (button >= 0) dialog_->set_label(button, string_hash("OK"));
+    dialog_->set_focus(button);
+}
+
+void PauseMenu::press(MenuKey key) {
+    if (dialog_) {
+        if (key == MenuKey::Accept || key == MenuKey::Back) {
+            dialog_.reset();
+            sounds_.push_back(key == MenuKey::Accept ? UiSound::Select : UiSound::Back);
+        }
+        return;
+    }
+    const bool arrow = key == MenuKey::Up || key == MenuKey::Down || key == MenuKey::Left || key == MenuKey::Right;
+    if (screen_) {
+        if (arrow)
+            sounds_.push_back(static_cast<UiSound>(key));
+        else if (key == MenuKey::Accept)
+            sounds_.push_back(UiSound::Select);
+        else if (key == MenuKey::Back)
+            sounds_.push_back(UiSound::Back);
+        const std::optional<Screen> next = options_.press(*screen_, key, *player_, language_);
+        if (next == Screen::MainMenu)  // aus der Rubrikenwahl zurück
+            show_list("OptionName_3");
+        else if (next)
+            show(*next);
+        else if (const std::optional<uint32_t> message = options_.take_dialog())
+            open_dialog(*message);
+        return;
+    }
+    // Die Liste. Die Rücktaste tut hier nichts: im laufenden Rennen verlässt sie es.
+    if (key == MenuKey::Up || key == MenuKey::Down) {
+        if (player_->move_focus(0, key == MenuKey::Up ? -1 : 1)) sounds_.push_back(static_cast<UiSound>(key));
+        return;
+    }
+    if (key != MenuKey::Accept || player_->focus() < 0) return;
+    const std::string choice = player_->package().objects[size_t(player_->focus())].name;
+    sounds_.push_back(UiSound::Select);
+    if (choice == "OptionName_1") {
+        action_ = PauseAction::Resume;
+    } else if (choice == "OptionName_2") {
+        action_ = PauseAction::Restart;
+    } else if (choice == "OptionName_3") {
+        options_.reset();
+        show(Screen::Options);
+    } else if (choice == "OptionName_4") {
+        action_ = PauseAction::Leave;
+    }
+}
+
+void PauseMenu::escape() {
+    if (dialog_ || screen_) {
+        press(MenuKey::Back);
+        return;
+    }
+    action_ = PauseAction::Resume;
+    sounds_.push_back(UiSound::Back);
+}
+
+void PauseMenu::update(float dt_ms) {
+    if (dialog_) {
+        dialog_->update(dt_ms);
+        dialog_->take_notifications();
+    }
+    player_->update(dt_ms);
+    player_->take_notifications();  // die Tasten wertet press aus
+}
+
+PauseAction PauseMenu::take_action() {
+    const PauseAction a = action_;
+    action_ = PauseAction::None;
+    return a;
+}
+
+RaceOptionEffects PauseMenu::take_effects() {
+    const RaceOptionEffects e = changed_options(applied_, settings_.options);
+    applied_ = settings_.options;
+    return e;
+}
+
+std::vector<UiSound> PauseMenu::take_sounds() {
+    std::vector<UiSound> out;
+    out.swap(sounds_);
+    return out;
+}
+
+}  // namespace nfsu::frontend

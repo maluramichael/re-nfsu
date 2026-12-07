@@ -65,14 +65,12 @@ bool valid(const SwitchInfo& info, const std::string& v) {
             return true;
         }
         case SwitchKind::Keys: {
-            // Namen wie app/menu_mode.cpp, parse_key.
-            const std::vector<std::string> names = {"up",   "down",      "left",   "right", "accept", "enter",
-                                                    "back", "customize", "delete", "quit",  "escape"};
-            for (const std::string& k : split(v, ',')) {
-                const bool typed = k.compare(0, 5, "type:") == 0 && k.size() > 5;
-                const bool captured = k.compare(0, 4, "key:") == 0 && parse_key_name(k.substr(4));
-                if (!k.empty() && !contains(names, k) && !typed && !captured) return false;
-            }
+            // Namen wie frontend/menu_input.h, parse_menu_key; "pause" hält ein Rennen an.
+            const std::vector<std::string> names = {"up",    "down", "left",      "right", "accept",
+                                                    "enter", "back", "customize", "pause"};
+            for (const std::string& k : split(v, ','))
+                if (!k.empty() && !contains(names, k) && (k.compare(0, 4, "key:") != 0 || !parse_key_name(k.substr(4))))
+                    return false;
             return true;
         }
     }
@@ -92,8 +90,7 @@ std::string expected(const SwitchInfo& info) {
         case SwitchKind::Camera:
             return "x,y,z,yaw,pitch (five numbers with a decimal point)";
         case SwitchKind::Keys:
-            return "up, down, left, right, accept, back, customize, delete, quit, escape, type:<text> or key:<name>, "
-                   "separated by commas";
+            return "up, down, left, right, accept, back, customize, pause or key:<name>, separated by commas";
         default:
             return "a single line of text";
     }

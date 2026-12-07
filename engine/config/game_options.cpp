@@ -27,6 +27,17 @@ constexpr const char* kVolumeKeys[kVolumeCount] = {"volume_master", "volume_spee
                                                    "volume_sfx",    "volume_car",    "volume_tire"};
 constexpr const char* kCameras[3] = {"far", "close", "bumper"};
 
+struct SwitchKey {
+    const char* key;
+    bool GameOptions::* value;
+};
+constexpr SwitchKey kSwitchKeys[] = {
+    {"hud_gauges", &GameOptions::hud_gauges},
+    {"hud_position", &GameOptions::hud_position},
+    {"hud_leader_board", &GameOptions::hud_leader_board},
+    {"hud_lap_info", &GameOptions::hud_lap_info},
+};
+
 bool one_of(const char* choices, const std::string& value) {
     const std::string list = std::string("|") + choices + "|";
     return !value.empty() && value.find('|') == std::string::npos && list.find("|" + value + "|") != std::string::npos;
@@ -47,6 +58,10 @@ const std::vector<OptionField>& option_fields() {
         {"track_map", "Track map", "3d|2d|off"},
         {"drive_camera", "Drive camera", "far|close|bumper"},
         {"jump_camera", "Jump camera", "0|64|128|192|255"},
+        {"hud_gauges", "HUD gauges", "on|off"},
+        {"hud_position", "HUD position", "on|off"},
+        {"hud_leader_board", "HUD leader board", "on|off"},
+        {"hud_lap_info", "HUD lap info", "on|off"},
         {"bind_steer_left", "Steering (left)", ""},
         {"bind_steer_right", "Steering (right)", ""},
         {"bind_throttle", "Throttle", ""},
@@ -80,6 +95,8 @@ std::string option_value(const GameOptions& o, const std::string& key) {
         return o.track_map == TrackMapMode::TwoD ? "2d" : o.track_map == TrackMapMode::Off ? "off" : "3d";
     if (key == "drive_camera") return kCameras[o.drive_camera >= 0 && o.drive_camera < 3 ? o.drive_camera : 0];
     if (key == "jump_camera") return std::to_string(o.jump_camera);
+    for (const SwitchKey& k : kSwitchKeys)
+        if (key == k.key) return o.*k.value ? "on" : "off";
     return {};
 }
 
@@ -100,6 +117,8 @@ bool set_option(GameOptions& o, const std::string& key, const std::string& value
         o.track_map = value == "2d" ? TrackMapMode::TwoD : value == "off" ? TrackMapMode::Off : TrackMapMode::ThreeD;
     if (key == "drive_camera") o.drive_camera = value == "close" ? 1 : value == "bumper" ? 2 : 0;
     if (key == "jump_camera") o.jump_camera = std::atoi(value.c_str());
+    for (const SwitchKey& k : kSwitchKeys)
+        if (key == k.key) o.*k.value = value == "on";
     return true;
 }
 

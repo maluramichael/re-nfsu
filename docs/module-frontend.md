@@ -32,6 +32,10 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `garage_screens.h/.cpp` | Garage: optisches Tuning (`module-garage.md`) |
 | `profile_screens.h/.cpp`, `text_entry.h` | USER PROFILE mit Namenseingabe (Abschnitt "Spielerprofile"), Liste und Spielstände in `engine/game/profiles` |
 | `post_race_screens.h/.cpp` | `PostRaceResults.fng` und `PostRaceMenu.fng` aus `INGAMEB.BUN` |
+| `race_results.h/.cpp` | Ergebniszeilen aus dem Rennen und Ablauf der Seiten nach dem Ziel |
+| `pause_menu.h/.cpp` | Pausemenü mit OPTIONS im Rennen (Abschnitt "Pausemenü") |
+| `options_screens.h/.cpp` | OPTIONS aus Hauptmenü und Pausemenü |
+| `menu_input.h` | Menütasten mit Flankenerkennung und die Aufnahme für die Tastenbelegung |
 | `feng_text.h` | Helfer für Texte im Code. Wichtig: `$$` ist das Dollarzeichen, ein einzelnes `$` beendet den Text |
 | `front_end.h/.cpp` | fertiges Modul: lädt Texturen/Schriften, Tasten mit Flankenerkennung, zeichnet |
 
@@ -277,7 +281,7 @@ Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d46
 | CAMERA (0x4d2700) | Favorite Drive Camera: Far, Close, Bumper Cam (Plätze 0x758928); Jump Cameras: Regler 0 bis 255, Schritt 64 | Startansicht und Stufe der Sprungkamera |
 | CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung. Stability Control gibt es in der Physik nicht (Meldung) |
 | CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Keine Kraftrückmeldung (Meldung) |
-| DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte und Tacho. HUD-Einrichtung und Rangliste fehlen (Meldung) |
+| DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte, Tacho und Rangliste. HUD-Einrichtung fehlt (Meldung) |
 
 Hinter "Configure Graphics Card" stehen die Anzeigeeinstellungen der Engine auf derselben Liste (Titel "GRAPHICS"): Window Mode, Resolution (die fünf Größen aus `PC_graphics.fng` und 1600x900, 1600x1200, 1920x1080), Integer Scaling, Borders. Das ist eine eigene Aufteilung: das Original wählt dort Detailstufe und Auflösung der Grafikkarte. Fenstermodus und Größe wirken beim Verlassen des Bildschirms.
 
@@ -296,9 +300,50 @@ Alles liegt in `nfsu.ini` (`engine/config/settings.cpp`, Liste in `game_options.
 - Die Sprungkamera rastet auf 0, 64, 128, 192, 255; der Regler des Spiels rechnet gleitend mit Schritt 64 und Anschlag.
 - Vorgabe der Tachoeinheit ist KM/H wie bisher.
 - Vorgabe der Verfolgerkamera ist Far wie bisher in der Engine. Im Speicherabbild steht der zweite Platz (Close, `[0x758938]` = 1); eine Stelle, die die Vorgabe setzt, ist nicht gefunden, das Abbild kann also eine Wahl des Spielers zeigen. Auch die übrigen Vorgaben (Lautstärken 0,9, Sprungkamera 128, Karte 3-D) stammen aus dem Abbild, nicht aus einem Initialisierer.
-- Das Pausemenü blendet "Options" ab, `MU_PauseOptions_PC.fng` ist nicht gebaut.
 
 ### Prüfung
 
 `nfsu_test options_` (Schreibweise der ini, Wirkung auf die Eingabe, alle Bildschirme und Meldungen auf den Originalpaketen). Bilder im Bilderordner `3517/`, aufgenommen mit `-keys` und `-shot`.
+
+## Pausemenü und Ergebnis (07.12.2026, Karte 3535)
+
+Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.BUN`; Funktionsgrenzen aus dem Dekompilat im Caliko06-Klon (Commit `78f6fc3`, `census/ghidra/decomp_0x4a6800_0x54c000.c`, ab 0x4bd900) und `docs/re/gameflow.md` Abschnitt 6.
+
+### Liste und Rubriken
+
+`frontend/pause_menu` führt `MU_Pause_PC.fng` (Resume Race, Restart, Options, Leave Race). Options öffnet `MU_PauseOptionsSelector.fng` und je Rubrik `MU_PauseOptions_PC.fng`; die Logik ist `options_screens` mit `set_race`, also dieselbe wie im Hauptmenü. Die Überschrift ist der Sprachtext `MU_PAUSE_<RUBRIK>` (0x4c0aa0). Rubriken nach dem Handler 0x4c28c0:
+
+| Rubrik | Zeilen (Fundstelle) | Hier |
+|---|---|---|
+| Audio (0x4c1b50) | Volume, Music, Speech and Movie auf den Schiebereglern 4, 5, 3 | sofort an den Mischer; Effekte, Auto und Reifen stehen nur im Hauptmenü |
+| Camera (0x4c1ca0) | Favorite Drive Camera, Jump Cameras | die Kamera wechselt schon hinter dem Menü |
+| Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control | Schaltung sofort; Schalthilfe und Stabilitätskontrolle gibt es nicht |
+| Controller (0x4c1e80) | Vibration | keine Kraftrückmeldung. Dazu "Controller Setup" (Ergänzung, siehe unten) |
+| Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort; Customize fehlt, die Spiegelzeile ist weggelassen |
+| HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | Platz, Rangliste und Runden sofort; Zwischenzeit fehlt, die Zeile Score ist weggelassen |
+
+Die Schalter der Anzeige sind Bits in `Player+0x30`, gelesen an den Zeilen-Handlern: Gauges 0x40 (0x4bf4a0), Position 0x10 (0x4bfcb0), Lap Info 0x100 (0x4bfd90), Leader Board 0x200 (0x4bfe70), Split Time 0x4 mit Auswahl der Vergleichszeit (0x4bff40). Am Tacho-Bit hängen nach der Maske 0x42e620 auch Nitro, Driftanzeige und Motorhitze: "Gauges: Off" blendet im Drift und im Drag auch diese aus.
+
+Rubrik 6 (EA Trax) hat in der Rubrikenwahl keinen Knopf, "Debug" (7) ist ausgeblendet. Was es nicht gibt, meldet `GenericOKDialog.fng` (aus `GLOBALB.BUN`) mit demselben Text wie im Hauptmenü.
+
+Neue Schlüssel in `nfsu.ini` (und damit Felder im Launcher): `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info`, je `on` oder `off`. Die Zeile "Leader Board" unter OPTIONS, DISPLAY im Hauptmenü stellt jetzt denselben Wert. Gespeichert wird nach jeder Änderung wie im Hauptmenü, nicht in Hintergrundläufen.
+
+### Bedienung
+
+Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine Ebene zurück. Escape und die belegte Pausetaste gehen auch eine Ebene zurück und setzen auf der Liste das Rennen fort. Auf der Liste selbst tut die Rücktaste nichts, weil sie im laufenden Rennen das Rennen verlässt. `-keys` wirkt jetzt auch im Rennen: `pause` hält an, die übrigen Menütasten gehen ins Pausemenü.
+
+### Ergebnis
+
+`frontend/race_results` baut die Zeilen aus der Simulation (Zeit, Abstand, beste Runde, Driftpunkte) und führt die Seiten Ergebnis, Drag-Statistik, Gesamtwertung und `PostRaceMenu`. `app/post_race` trägt nur die Etappe ein und macht aus dem Ausgang den Moduswechsel.
+
+### Annahmen und Abweichungen
+
+- **Tastenbelegung im Rennen:** Für die Rubrik Controller zeigt das gelesene Original nur "Vibration". "Controller Setup" mit `PC_keyboard_config.fng` und `PC_joypad_config.fng` (aus `FrontB.lzc`) ist eine Ergänzung. Dass der Ausgang der Belegung (0x4159a0) nach `MU_PauseOptions_PC.fng` sucht, spricht dafür, dass auch das Original sie von dort erreicht; auf welchem Weg, ist nicht gelesen.
+- Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben vier.
+- "Spiegel" zeigt das Original nur unter einer Bedingung (vermutlich Stoßstangenkamera), die Engine hat keinen Rückspiegel.
+- Das Original fragt vor Restart und Leave Race nach (`MU_PauseConfirm.fng`), hier nicht.
+
+### Prüfung
+
+`nfsu_test pause_` und `nfsu_test results_`: Menütasten, Wirkung der Änderungen, Ausblenden in der Anzeige, alle Rubriken auf den Originalpaketen, Ergebniszeilen eines gefahrenen Dragrennens und die Seitenfolge im Turnier, alles ohne D3D. Wie die Bildschirme aussehen (Lage der Regler, Hervorhebung, Meldungsfenster) und die Verdrahtung in `app/race_mode` sind nur mit Grafik prüfbar.
 

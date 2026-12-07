@@ -16,7 +16,7 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 | `engine/game/drag_race.{h,cpp}` | Startaufstellung, Spurwahl, Gegner, Ausscheiden, Zähler für HUD und Ergebnis |
 | `engine/hud/hud_drag.cpp` | Schaltlicht, Schaltmeldung, Motorhitze, Nadel über `drag_HUD_test.fng` |
 | `app/race_mode.cpp` | Handschaltung und HUD-Werte |
-| `app/post_race.cpp`, `engine/frontend/post_race_screens.cpp` | Rangliste, danach Statistik (`PostRaceStats.fng`) |
+| `engine/frontend/race_results.cpp`, `post_race_screens.cpp` | Rangliste, danach Statistik (`PostRaceStats.fng`) |
 
 Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_shift`, `drag_engine_blows`),
 `tests/test_drag_race.cpp` (`drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_ai_setups`,

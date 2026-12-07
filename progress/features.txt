@@ -25,7 +25,7 @@ Interface | Text without artefacts | frontend_glyph_uv
 Interface | Animated car on the road behind the menu | fe_scene_camera_and_motion,fe_scene_render
 Interface | Car selection and performance tuning | frontend_navigation
 Interface | In-race HUD and track map | hud_tach_formulas,hud_text_formulas,hud_model,hud_track_map
-Interface | Pause menu and results | -
+Interface | Pause menu and results | pause_menu_keys,pause_option_effects,pause_hud_options,pause_menu_flow,results_quick_race,results_tournament_pages
 Interface | Options menu | options_settings_round_trip,options_screens_flow
 Interface | Intro movies, skippable | movie_video_matches_reference,movie_player_timing,movie_skip_keys
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow

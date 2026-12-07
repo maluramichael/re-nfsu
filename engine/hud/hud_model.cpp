@@ -19,6 +19,13 @@ constexpr float kTick = 0.00025f;  // 0x6cca38
 
 }  // namespace
 
+void apply_hud_options(const GameOptions& o, HudSettings& s) {
+    // Player +0x30: 0x100 Runden, 0x40 Tacho, 0x10 Platz, 0x4 Zwischenzeit (die hat die Anzeige noch nicht).
+    s.features = 0x4u | (o.hud_lap_info ? 0x100u : 0u) | (o.hud_gauges ? 0x40u : 0u) | (o.hud_position ? 0x10u : 0u);
+    s.saved_map_mode = int(o.track_map);
+    s.leader_board = o.hud_leader_board;
+}
+
 HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
     HudMask m;
     if (s.race_over) {
@@ -39,7 +46,7 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.
         if (s.racers <= 1 && !s.drift) lo &= ~0x200u;
         // Rangliste: Option 0x78a3f9 plus Player+0x30 & 0x200; hier an, sobald es eine Rangliste gibt (Drift).
-        if (!s.board.empty()) lo |= 0x800000;
+        if (set.leader_board && !s.board.empty()) lo |= 0x800000;
         // Tacho: Player::GetGaugeMode 0x42ebb0 liefert 0x40 in den Kameraansichten 1, 0x11, 0x13..0x16
         // (hier angenommen); dann hi = 0x40000 (Nitro).
         if (f & 0x40) {

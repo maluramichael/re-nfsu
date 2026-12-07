@@ -91,11 +91,11 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
 | `movie` | Filme aus `Movies/` (Vorspann, Story, `-movie <name>`), danach der Folgemodus (`module-movies.md`) | Esc, Enter, Mausklick überspringen |
 
-`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s. Beides dient Läufen ohne Tastatur.
+`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s (im Rennen hält `pause` an, die weiteren Tasten gehen ins Pausemenü). Beides dient Läufen ohne Tastatur.
 
 `-testpilot` ist eine Prüfhilfe und kein Fahren: Das Spielerauto gleitet mit festen 55 m/s (rund 200 km/h) auf der geglätteten Route (`Route::smooth_at`), Höhe aus dem Boden der Streckenkollision, ohne Physik und ohne Wände. Es gewinnt so jedes Rundstreckenrennen, damit Karriere, Ergebnis und Freischaltung ohne Hängenbleiben laufen. `-speed` lässt die Spielzeit schneller laufen (8 heißt achtfach, die Physik rechnet weiter in festen Schritten). Mit `-testpilot` laufen die Seiten nach dem Rennen nach 2 s Spielzeit allein weiter (im Turnier "Next Race"), und die Tastenfolge aus `-keys` geht im nächsten Menü weiter. Beim Driften verliert der Prüfpilot. Beleg: `nfsu.exe -mute -testpilot -speed 8 -career .local/test-career.txt -keys up,accept,accept,accept,accept,accept,accept,accept -quit 120` startet eine neue Karriere (Bargeld 500), gewinnt die Events 1 und 2 und verbucht 1500. Ein Lauf von Event 1 mit `-autodrive` endete auf Platz 4 in 5:12. `-turbo` (ab 06.12.2026) rechnet mit festem Schritt ohne zu zeichnen und damit ohne VSync, gezeichnet wird nur für `-shot`: 100 s Spielzeit in 14 s, mit `-speed 4` 120 s in 4 s.
 
-Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options fehlt noch), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
+Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options wie in `module-frontend.md`, Abschnitt Pausemenü), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
 
 ### Anzeige
 
@@ -251,8 +251,8 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Anzeige, Eingabe, Oberfläche**
 - HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
-- DirectInput 8 (`platform/joystick`, `JoystickSource`): erstes Spielgerät wie EZWheel 0x418e10/0x419220, Belegung eigen (X lenkt, Y Gas/Bremse, Knöpfe 0..6, Steuerkreuz), ohne Kraftrückmeldung und ohne Menüsteuerung; mangels Gerät auf dem Entwicklungsrechner nur die Zuordnung getestet (`input_joystick_mapping`). Exe importiert dafür DINPUT8.dll (auf XP vorhanden). Pause ohne Optionen (MU_PauseOptions_PC.fng), Ergebnis ohne PostRaceMenu/PostRaceStats.
-- Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte, Optionsmenüs fehlen. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: die Listen, Vorschaubilder, Markenlogos, Wertebalken und Preise baut das Spiel im Code (GarageMainScreen 0x4af620, GaragePerfTuner 0x50a5d0), das ist nicht nachgebaut; die optischen Teile der Garage (Karosserie, Felgen, Lack, Vinyls, Abziehbilder) fehlen.
+- DirectInput 8 (`platform/joystick`, `JoystickSource`): erstes Spielgerät wie EZWheel 0x418e10/0x419220, Belegung eigen (X lenkt, Y Gas/Bremse, Knöpfe 0..6, Steuerkreuz), ohne Kraftrückmeldung und ohne Menüsteuerung; mangels Gerät auf dem Entwicklungsrechner nur die Zuordnung getestet (`input_joystick_mapping`). Exe importiert dafür DINPUT8.dll (auf XP vorhanden).
+- Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: die Listen, Vorschaubilder, Markenlogos, Wertebalken und Preise baut das Spiel im Code (GarageMainScreen 0x4af620, GaragePerfTuner 0x50a5d0), das ist nicht nachgebaut; die optischen Teile der Garage (Karosserie, Felgen, Lack, Vinyls, Abziehbilder) fehlen.
 
 **Ton**
 - Nicht angehört. Motor ist eine Schleife mit Tonhöhe statt der vier Stimmketten.

@@ -389,7 +389,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 | Karriere | `game/career` | Status je Event, Freischaltung, Geld, Leistungsteile, Sperren, Safety Races, Spielstand |
 | Laufendes Event | `game/career_run` | Etappen, Ergebniszeilen, Punkte, Gesamtwertung, Sieg, Knöpfe nach dem Rennen |
 | Rennbrücke | `game/career_race` | `RaceSetup` aus dem Event, Ergebniszeilen aus der Simulation |
-| Bildschirme | `frontend/career_screens`, `career_shop`, `post_race_screens` | Originalpakete füllen |
+| Bildschirme | `frontend/career_screens`, `career_shop`, `post_race_screens`, `race_results` | Originalpakete füllen, Seiten nach dem Rennen |
 | App | `app/menu_mode`, `app/post_race`, `app/career_store` | Moduswechsel, Tasten, Datei |
 
 ### Daten und Regeln

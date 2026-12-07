@@ -31,6 +31,11 @@ struct GameOptions {
     TrackMapMode track_map = TrackMapMode::ThreeD;
     int drive_camera = 0;  // 0 Far, 1 Close, 2 Bumper Cam (CameraPov 0..2)
     int jump_camera = 128;
+    // Anzeigen im Rennen aus dem Pausemenü: Display "Gauges", HUD "Position", "Leader Board", "Lap Info".
+    bool hud_gauges = true;
+    bool hud_position = true;
+    bool hud_leader_board = true;
+    bool hud_lap_info = true;
     ControlBindings bindings = default_bindings();
 
     // Stellung eines Reglers 0..1. Wirksam ist Gesamtregler mal Regler (0x5a4d13), das rechnet der Mischer.

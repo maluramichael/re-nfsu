@@ -27,8 +27,8 @@ A module only includes modules from the layers below it, or the ones named in it
 | Drawing | `engine/gfx` | Direct3D 9 device, shaders, textures, car materials, UI rectangle | assets, core, common (scaling) |
 | Drawing | `engine/fx` | Particles, flares, speed blur | gfx, physics, assets, core |
 | Drawing | `engine/scene` | City streaming, car models, cameras | gfx, fx, physics, platform, assets, core |
-| Interface | `engine/frontend` | The original menu packages (FEng), fonts, language, menu flow, options screens | gfx, game, platform, assets, config, core |
-| Interface | `engine/hud` | In-race HUD and track map | frontend, gfx, assets, core |
+| Interface | `engine/frontend` | The original menu packages (FEng), fonts, language, menu flow, options screens, pause menu, result pages | gfx, game, platform, assets, config, core |
+| Interface | `engine/hud` | In-race HUD and track map | frontend, gfx, assets, config (options), core |
 | Settings | `engine/config` | `nfsu.ini`: one reader and writer for the game, tests and launcher; options and the control bindings as plain data (`bindings.h`, `game_options.h` include no other module) | gfx/viewport (window modes) |
 | Tools | `engine/validation` | Checks and reports used by `nfsu_validate` | assets, core |
 
@@ -67,7 +67,7 @@ Traffic crosses four layers. `engine/assets/road_network` reads the road graph o
 2. `draw()`: between `begin_frame` and `end_frame`
 3. A mode asks for the next one with a `ModeRequest`. The old mode is destroyed first, so two cities are never in memory.
 
-Shared services (window, device, audio, display, career, settings) are passed in a `Context`. The options menu changes `Context::settings`; the menu mode hands volumes to `GameAudio`, window changes to `Display` (applied by the main loop after the device resources are released) and writes `nfsu.ini`.
+Shared services (window, device, audio, display, career, settings) are passed in a `Context`. The options menu changes `Context::settings`; the menu mode hands volumes to `GameAudio`, window changes to `Display` (applied by the main loop after the device resources are released) and writes `nfsu.ini`. During a race the pause menu (`frontend/pause_menu`) edits the same settings; the race mode applies what changed (`RaceOptionEffects`) to sound, camera, transmission, HUD and input, and writes `nfsu.ini`.
 
 ## Time
 
@@ -77,7 +77,7 @@ There is one time source, `core/frame_clock.h`, fed by the main loop with the wa
 
 `-event-id <n>` starts career event n without the menu, applies and saves the result and exits; `-autocareer <count>` drives the next open events one after another (with `-testpilot -turbo` in seconds per event) and logs a summary (`app/career_direct.h`).
 
-Unattended runs never take focus, never go fullscreen and make no sound (`core/background.h`, `NFSU_BACKGROUND`). `-shot` saves the back buffer, `-keys` feeds the menu, `-profiles <folder>` turns player profiles on for such a run (they are off with `-career`, with `-keys` alone and in the background), `-autodrive` and `-testpilot` drive the player car, `-fixed-dt` makes runs repeatable. `-turbo` runs the fixed step as fast as the CPU allows and draws only the frames needed for `-shot` (a 100 second race takes about 14 s, about 4 s with `-speed 4`).
+Unattended runs never take focus, never go fullscreen and make no sound (`core/background.h`, `NFSU_BACKGROUND`). `-shot` saves the back buffer, `-keys` feeds the menu and the pause menu, `-autodrive` and `-testpilot` drive the player car, `-fixed-dt` makes runs repeatable. `-turbo` runs the fixed step as fast as the CPU allows and draws only the frames needed for `-shot` (a 100 second race takes about 14 s, about 4 s with `-speed 4`).
 
 ## Checks
 

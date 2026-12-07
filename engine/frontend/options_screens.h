@@ -4,6 +4,10 @@
 // die Tasten aus und ändert dabei die Einstellungen; welches Paket läuft, entscheidet FrontEndFlow. Rubriken,
 // Zeilen, Texte und Wertfolgen nach Screen_MU_Options_PC und OptionsSelectorScreen (docs/module-frontend.md,
 // Abschnitt Optionen).
+// Im Rennen (set_race) läuft dieselbe Logik auf den Paketen des Pausemenüs (MU_PauseOptionsSelector.fng,
+// MU_PauseOptions_PC.fng aus INGAMEB.BUN) mit den Zeilen, die das Original dort anbietet (docs/module-frontend.md,
+// Abschnitt Pausemenü).
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -22,8 +26,8 @@ constexpr uint32_t kFeatureDisabledText = 0xf3bd7d4e;  // "Sorry, this feature i
 constexpr uint32_t kServerDownText = 0xd97a0791;       // "The master server is currently down. Please try again later."
 
 // Rubriken der Liste. Graphics ist der Bildschirm hinter "Configure Graphics Card" mit den Anzeigeeinstellungen
-// der Engine (Fenstermodus, Auflösung, Ganzzahl, Ränder).
-enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics };
+// der Engine (Fenstermodus, Auflösung, Ganzzahl, Ränder). Hud gibt es nur im Pausemenü.
+enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics, Hud };
 
 // Was die App nach einer Änderung tun muss.
 struct OptionsChanges {
@@ -38,6 +42,9 @@ public:
     void set_settings(Settings* settings) { external_ = settings; }
     Settings& settings() { return external_ ? *external_ : own_; }
     const Settings& settings() const { return external_ ? *external_ : own_; }
+    // Pausemenü statt Hauptmenü. Zurück aus der Rubrikenwahl liefert auch dort Screen::MainMenu (= Optionen
+    // verlassen). drag: im Dragrennen ist die Schaltung fest.
+    void set_race(bool in_race, bool drag = false) { race_ = in_race, drag_ = drag; }
 
     const char* package(Screen screen) const;
     // Nach dem Laden des Pakets: Texte, Werte und Fokus setzen.
@@ -62,17 +69,43 @@ public:
 
 private:
     enum class Kind { Choice, Volume, Knob, Action };
+    // Was eine Zeile ändert bzw. öffnet. None: gibt es nicht, die Zeile meldet "disabled".
+    enum class Setting {
+        None,
+        Volume,
+        DriveCamera,
+        JumpCamera,
+        Transmission,
+        ControllerSetup,
+        TrackMap,
+        SpeedUnits,
+        ConfigureGraphics,
+        Gauges,
+        Position,
+        LeaderBoard,
+        LapInfo,
+        WindowMode,
+        Resolution,
+        IntegerScale,
+        Borders,
+    };
     struct Row {
         std::u16string label;
         std::u16string value;
         Kind kind = Kind::Choice;
-        int level = 0;          // Volume: 0..10 Balken, Knob: 0..255
-        bool available = true;  // false: Zeile zeigt den Wert, ändern meldet "disabled"
+        Setting setting = Setting::None;
+        int level = 0;      // Volume: 0..10 Balken, Knob: 0..max
+        int max = 0;        // Knob
+        int slider = 0;     // Knob: Nummer von SliderBase_n und Slider_n im Paket
+        size_t volume = 0;  // Setting::Volume: Regler (VolumeKind)
+
+        bool available() const { return setting != Setting::None; }
     };
 
     std::vector<Row> rows(const LanguageTable& language) const;
-    void change(int step);
+    void change(const Row& row, int step);
     void setup_selector(PackagePlayer& player);
+    void forward(PackagePlayer& player, int object, uint32_t message) const;
     void setup_list(PackagePlayer& player, const LanguageTable& language);
     void show_list(PackagePlayer& player, const LanguageTable& language);
     void focus_row(PackagePlayer& player, int row);
@@ -90,6 +123,7 @@ private:
     int column_ = 0;    // Belegung: erste oder zweite Taste
     bool joypad_ = false;
     bool capturing_ = false;
+    bool race_ = false, drag_ = false;
     std::optional<uint32_t> dialog_;
     OptionsChanges changes_;
 };

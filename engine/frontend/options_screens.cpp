@@ -32,6 +32,22 @@ constexpr Entry kEntries[] = {
 constexpr int kEntryCount = int(sizeof(kEntries) / sizeof(kEntries[0]));
 constexpr int kRowSlots = 10;  // OptionName_1..10 in MU_Options_PC
 
+// Rubrikenwahl im Rennen (Handler 0x4c28c0: Rubrik 0 Audio bis 5 HUD). "Debug" (Rubrik 7) bleibt aus.
+struct RaceEntry {
+    const char* object;
+    OptionsCategory category;
+    const char* title;  // Sprachtext der Überschrift (0x4c0aa0)
+};
+constexpr RaceEntry kRaceEntries[] = {
+    {"Audio", OptionsCategory::Audio, "MU_PAUSE_AUDIO"},
+    {"Camera", OptionsCategory::Camera, "MU_PAUSE_CAMERA"},
+    {"Car", OptionsCategory::Car, "MU_PAUSE_CAR"},
+    {"Controller", OptionsCategory::Controller, "MU_PAUSE_CONTROLLER"},
+    {"Display", OptionsCategory::Display, "MU_PAUSE_DISPLAY"},
+    {"Hud", OptionsCategory::Hud, "MU_PAUSE_HUD"},
+};
+constexpr int kRaceEntryCount = int(sizeof(kRaceEntries) / sizeof(kRaceEntries[0]));
+
 // Zeilen der Belegung in der Reihenfolge des Pakets (Objekte <name>_text, <name>_map, <name>_map_2).
 struct ControlRow {
     const char* name;
@@ -90,8 +106,8 @@ OptionsChanges OptionsScreens::take_changes() {
 }
 
 const char* OptionsScreens::package(Screen screen) const {
-    if (screen == Screen::Options) return "MU_OptionsSelector_PC.fng";
-    if (screen == Screen::OptionsList) return "MU_Options_PC.fng";
+    if (screen == Screen::Options) return race_ ? "MU_PauseOptionsSelector.fng" : "MU_OptionsSelector_PC.fng";
+    if (screen == Screen::OptionsList) return race_ ? "MU_PauseOptions_PC.fng" : "MU_Options_PC.fng";
     return joypad_ ? "PC_joypad_config.fng" : "PC_keyboard_config.fng";
 }
 
@@ -113,7 +129,28 @@ std::optional<Screen> OptionsScreens::press(Screen screen, MenuKey key, PackageP
 
 // ---- Rubrikenwahl ----
 
+// PackagePlayer wertet Antworten der Art 1 (Nachricht an ein anderes Objekt) nicht selbst aus.
+void OptionsScreens::forward(PackagePlayer& player, int object, uint32_t message) const {
+    if (object < 0) return;
+    for (const MessageHandler& h : player.package().objects[size_t(object)].handlers) {
+        if (h.message != message) continue;
+        for (const Response& r : h.responses) {
+            const int target = r.kind == 1 ? player.package().find_guid(r.target) : -1;
+            if (target >= 0) player.send(target, r.param);
+        }
+    }
+}
+
 void OptionsScreens::setup_selector(PackagePlayer& player) {
+    if (race_) {
+        for (const char* n : {"Debug", "OptionsIcon", "AcceptText"}) show_named(player, n, false);
+        const int debug = find_named(player, "Debug");
+        if (debug >= 0) player.set_enabled(debug, false);
+        const int button = find_named(player, kRaceEntries[selected_].object);
+        player.set_focus(button);
+        forward(player, button, message::Highlight);
+        return;
+    }
     for (const Entry& e : kEntries) run(player, find_named(player, e.object), "Idle");
     for (const char* n : {"HelpIcon", "font_arial"}) hide_prefixed(player, n);
     const Entry& e = kEntries[selected_];
@@ -126,14 +163,17 @@ void OptionsScreens::setup_selector(PackagePlayer& player) {
 
 std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer& player) {
     if (key == MenuKey::Up || key == MenuKey::Down) {
-        run(player, find_named(player, numbered("Highlight%02d", selected_ + 1)), "UnHighLight");
-        selected_ = step_in(selected_, key == MenuKey::Up ? -1 : 1, kEntryCount);
+        if (race_)
+            forward(player, find_named(player, kRaceEntries[selected_].object), message::Unhighlight);
+        else
+            run(player, find_named(player, numbered("Highlight%02d", selected_ + 1)), "UnHighLight");
+        selected_ = step_in(selected_, key == MenuKey::Up ? -1 : 1, race_ ? kRaceEntryCount : kEntryCount);
         setup_selector(player);
     } else if (key == MenuKey::Accept) {
-        if (kEntries[selected_].category < 0) {
+        if (!race_ && kEntries[selected_].category < 0) {
             dialog_ = kFeatureDisabledText;
         } else {
-            category_ = OptionsCategory(kEntries[selected_].category);
+            category_ = race_ ? kRaceEntries[selected_].category : OptionsCategory(kEntries[selected_].category);
             row_ = 0;
             return Screen::OptionsList;
         }
@@ -145,15 +185,34 @@ std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer&
 
 // ---- Einstellungsliste ----
 
+// Hauptmenü: Screen_MU_Options_PC. Pausemenü: Screen_MU_PauseOptions_PC 0x4bd900, Zeilen je Rubrik in 0x4c1b50
+// (Audio: Volume, Music, Speech auf den Reglern 4, 5, 3), 0x4c1ca0 (Camera), 0x4c1dc0 (Car), 0x4c1e80 (Controller:
+// Vibration), 0x4c1ed0 (Display), 0x4c20e0 (HUD).
 std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& language) const {
     const Settings& s = settings();
     const GameOptions& o = s.options;
     const std::u16string on = text(language, 0x63c), off = text(language, 0xccfa);
-    auto choice = [&](uint32_t label, const std::u16string& value) {
-        return Row{text(language, label), value, Kind::Choice, 0, true};
+    auto row = [&](uint32_t label, const std::u16string& value, Kind kind, Setting setting) {
+        Row r;
+        r.label = text(language, label);
+        r.value = value;
+        r.kind = kind;
+        r.setting = setting;
+        return r;
+    };
+    auto choice = [&](uint32_t label, const std::u16string& value, Setting setting) {
+        return row(label, value, Kind::Choice, setting);
     };
     auto missing = [&](uint32_t label, const std::u16string& value, Kind kind) {
-        return Row{text(language, label), value, kind, 0, false};
+        return row(label, value, kind, Setting::None);
+    };
+    auto toggle = [&](uint32_t label, bool value, Setting setting) { return choice(label, value ? on : off, setting); };
+    auto track_map = [&] {
+        return choice(0xd67d2086,
+                      o.track_map == TrackMapMode::Off
+                          ? off
+                          : text(language, o.track_map == TrackMapMode::TwoD ? 0xeaf13f17 : 0x496817d5),
+                      Setting::TrackMap);
     };
     std::vector<Row> r;
     switch (category_) {
@@ -161,108 +220,164 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             // Volume, Speech and Movie, Music, Sound Effects, Car, Tire (0x4cf570..0x4cf7a0).
             const uint32_t labels[kVolumeCount] = {0xd677fcf8, 0x13b655c5, 0x1283f74e,
                                                    0x3d5027d5, 0xf4795683, 0x9a03c0a1};
-            for (size_t i = 0; i < kVolumeCount; ++i)
-                r.push_back({text(language, labels[i]), {}, Kind::Volume, o.volume[i], true});
+            auto volume = [&](VolumeKind kind, Kind look, int slider) {
+                const size_t i = size_t(kind);
+                Row v = row(labels[i], {}, look, Setting::Volume);
+                v.volume = i;
+                v.level = o.volume[i];
+                v.max = kVolumeSteps;
+                v.slider = slider;
+                r.push_back(v);
+            };
+            if (race_) {
+                volume(VolumeKind::Master, Kind::Knob, 4);
+                volume(VolumeKind::Music, Kind::Knob, 5);
+                volume(VolumeKind::Speech, Kind::Knob, 3);
+            } else {
+                for (size_t i = 0; i < kVolumeCount; ++i) volume(VolumeKind(i), Kind::Volume, 0);
+            }
             break;
         }
         case OptionsCategory::Camera: {
             const uint32_t cameras[3] = {0xa618, 0x029248f5, 0xf7a348fa};  // Far, Close, Bumper Cam
-            r.push_back(choice(0xcadb45d2, text(language, cameras[o.drive_camera % 3])));
-            r.push_back({text(language, 0xee3ea0d4), {}, Kind::Knob, o.jump_camera, true});
+            r.push_back(choice(0xcadb45d2, text(language, cameras[o.drive_camera % 3]), Setting::DriveCamera));
+            Row jump = row(0xee3ea0d4, {}, Kind::Knob, Setting::JumpCamera);
+            jump.level = o.jump_camera;
+            jump.max = kJumpCameraMax;
+            jump.slider = 1;
+            r.push_back(jump);
             break;
         }
         case OptionsCategory::Car:
-            r.push_back(choice(0x30003d27, text(language, o.manual_transmission ? 0x1b3a2485 : 0x61cb0720)));
+            // Im Dragrennen heißt die erste Zeile "Shift Assist" (0x4be9a0); die Engine hat keine Schalthilfe.
+            if (race_ && drag_)
+                r.push_back(missing(0x890fa231, off, Kind::Choice));
+            else
+                r.push_back(choice(0x30003d27, text(language, o.manual_transmission ? 0x1b3a2485 : 0x61cb0720),
+                                   Setting::Transmission));
             r.push_back(missing(0x15aa8262, off, Kind::Choice));  // Stability Control: die Physik hat keine
             break;
         case OptionsCategory::Controller:
-            r.push_back({text(language, 0xb1ee5266), {}, Kind::Action, 0, true});  // Controller Setup
-            r.push_back(missing(0xc4de788b, off, Kind::Choice));                   // Vibration
+            // Das Original zeigt im Pausemenü nur "Vibration"; die Tastenbelegung dort ist eine Ergänzung.
+            r.push_back(row(0xb1ee5266, {}, Kind::Action, Setting::ControllerSetup));  // Controller Setup
+            r.push_back(missing(0xc4de788b, off, Kind::Choice));                       // Vibration
             break;
         case OptionsCategory::Display:
+            if (race_) {
+                r.push_back(toggle(0x5e51cab9, o.hud_gauges, Setting::Gauges));
+                r.push_back(missing(0x111ec4d4, {}, Kind::Action));  // Customize (Lage der Anzeigen)
+                r.push_back(track_map());
+                break;
+            }
+            r.push_back(track_map());
             r.push_back(
-                choice(0xd67d2086, o.track_map == TrackMapMode::Off
-                                       ? off
-                                       : text(language, o.track_map == TrackMapMode::TwoD ? 0xeaf13f17 : 0x496817d5)));
-            r.push_back(choice(0x51735c50, text(language, o.speed_in_mph ? 0x8569ab44 : 0x8569a25f)));
-            r.push_back(missing(0x16175623, {}, Kind::Action));                    // Setup Player HUD
-            r.push_back({text(language, 0x3b35ff73), {}, Kind::Action, 0, true});  // Configure Graphics Card
-            r.push_back(missing(0xa9877c52, off, Kind::Choice));                   // Leader Board
+                choice(0x51735c50, text(language, o.speed_in_mph ? 0x8569ab44 : 0x8569a25f), Setting::SpeedUnits));
+            r.push_back(missing(0x16175623, {}, Kind::Action));                          // Setup Player HUD
+            r.push_back(row(0x3b35ff73, {}, Kind::Action, Setting::ConfigureGraphics));  // Configure Graphics Card
+            r.push_back(toggle(0xa9877c52, o.hud_leader_board, Setting::LeaderBoard));
+            break;
+        case OptionsCategory::Hud:
+            r.push_back(missing(0xe6adc177, off, Kind::Choice));  // Split Time: die Anzeige hat keine
+            r.push_back(toggle(0xb97124d2, o.hud_position, Setting::Position));
+            r.push_back(toggle(0xa9877c52, o.hud_leader_board, Setting::LeaderBoard));
+            r.push_back(toggle(0xcd432be5, o.hud_lap_info, Setting::LapInfo));
             break;
         case OptionsCategory::Graphics: {
             const DisplaySettings& d = s.display;
-            auto own = [&](const char* label, const std::u16string& value) {
-                return Row{widen(label), value, Kind::Choice, 0, true};
+            auto own = [&](const char* label, const std::u16string& value, Setting setting) {
+                Row v;
+                v.label = widen(label);
+                v.value = value;
+                v.setting = setting;
+                return v;
             };
-            r.push_back(own("Window Mode:", widen(d.mode == WindowMode::Borderless  ? "Borderless"
-                                                  : d.mode == WindowMode::Exclusive ? "Fullscreen"
-                                                                                    : "Window")));
-            r.push_back(
-                own("Resolution:", widen(d.width > 0 ? std::to_string(d.width) + " x " + std::to_string(d.height)
-                                                     : std::string("Automatic"))));
-            r.push_back(own("Integer Scaling:", d.integer_scale ? on : off));
-            r.push_back(own("Borders:", widen(d.blur_borders ? "Blur" : "Black")));
+            const char* mode = d.mode == WindowMode::Borderless  ? "Borderless"
+                               : d.mode == WindowMode::Exclusive ? "Fullscreen"
+                                                                 : "Window";
+            r.push_back(own("Window Mode:", widen(mode), Setting::WindowMode));
+            r.push_back(own("Resolution:",
+                            widen(d.width > 0 ? std::to_string(d.width) + " x " + std::to_string(d.height)
+                                              : std::string("Automatic")),
+                            Setting::Resolution));
+            r.push_back(own("Integer Scaling:", d.integer_scale ? on : off, Setting::IntegerScale));
+            r.push_back(own("Borders:", widen(d.blur_borders ? "Blur" : "Black"), Setting::Borders));
             break;
         }
     }
     return r;
 }
 
-void OptionsScreens::change(int step) {
+void OptionsScreens::change(const Row& row, int step) {
     changes_.save = true;
     Settings& s = settings();
     GameOptions& o = s.options;
-    switch (category_) {
-        case OptionsCategory::Audio: {
-            int& v = o.volume[size_t(row_)];
+    DisplaySettings& d = s.display;
+    switch (row.setting) {
+        case Setting::Volume: {
+            int& v = o.volume[row.volume];
             v = std::clamp(v + step, 0, kVolumeSteps);
             changes_.audio = true;
             break;
         }
-        case OptionsCategory::Camera:
-            if (row_ == 0) {
-                o.drive_camera = step_in(o.drive_camera, step, 3);
-            } else {
-                // Stufen 0, 64, 128, 192, 255 (Schritt 64, oben abgeschnitten).
-                const int stage = std::clamp((o.jump_camera + kJumpCameraStep / 2) / kJumpCameraStep + step, 0, 4);
-                o.jump_camera = (std::min)(stage * kJumpCameraStep, kJumpCameraMax);
-            }
+        case Setting::DriveCamera:
+            o.drive_camera = step_in(o.drive_camera, step, 3);
             break;
-        case OptionsCategory::Car:
-            o.manual_transmission = !o.manual_transmission;
-            break;
-        case OptionsCategory::Display:
-            if (row_ == 0) {
-                // Rechts: 3-D, Off, 2-D (0x4d0760).
-                const TrackMapMode order[3] = {TrackMapMode::ThreeD, TrackMapMode::Off, TrackMapMode::TwoD};
-                const int i = int(std::find(order, order + 3, o.track_map) - order) % 3;
-                o.track_map = order[step_in(i, step, 3)];
-            } else {
-                o.speed_in_mph = !o.speed_in_mph;
-            }
-            break;
-        case OptionsCategory::Graphics: {
-            DisplaySettings& d = s.display;
-            if (row_ == 0) {
-                const WindowMode modes[3] = {WindowMode::Windowed, WindowMode::Borderless, WindowMode::Exclusive};
-                const int i = int(std::find(modes, modes + 3, d.mode) - modes) % 3;
-                d.mode = modes[step_in(i, step, 3)];
-                if (d.mode != WindowMode::Windowed) d.fullscreen = d.mode;
-            } else if (row_ == 1) {
-                int i = 0;
-                for (int k = 0; k < kSizeCount; ++k)
-                    if (kSizes[k][0] == d.width && kSizes[k][1] == d.height) i = k;
-                i = step_in(i, step, kSizeCount);
-                d.width = kSizes[i][0];
-                d.height = kSizes[i][1];
-            } else if (row_ == 2) {
-                d.integer_scale = !d.integer_scale;
-            } else {
-                d.blur_borders = !d.blur_borders;
-            }
+        case Setting::JumpCamera: {
+            // Stufen 0, 64, 128, 192, 255 (Schritt 64, oben abgeschnitten).
+            const int stage = std::clamp((o.jump_camera + kJumpCameraStep / 2) / kJumpCameraStep + step, 0, 4);
+            o.jump_camera = (std::min)(stage * kJumpCameraStep, kJumpCameraMax);
             break;
         }
-        case OptionsCategory::Controller:
+        case Setting::Transmission:
+            o.manual_transmission = !o.manual_transmission;
+            break;
+        case Setting::TrackMap: {
+            // Rechts: 3-D, Off, 2-D (0x4d0760).
+            const TrackMapMode order[3] = {TrackMapMode::ThreeD, TrackMapMode::Off, TrackMapMode::TwoD};
+            const int i = int(std::find(order, order + 3, o.track_map) - order) % 3;
+            o.track_map = order[step_in(i, step, 3)];
+            break;
+        }
+        case Setting::SpeedUnits:
+            o.speed_in_mph = !o.speed_in_mph;
+            break;
+        case Setting::Gauges:
+            o.hud_gauges = !o.hud_gauges;
+            break;
+        case Setting::Position:
+            o.hud_position = !o.hud_position;
+            break;
+        case Setting::LeaderBoard:
+            o.hud_leader_board = !o.hud_leader_board;
+            break;
+        case Setting::LapInfo:
+            o.hud_lap_info = !o.hud_lap_info;
+            break;
+        case Setting::WindowMode: {
+            const WindowMode modes[3] = {WindowMode::Windowed, WindowMode::Borderless, WindowMode::Exclusive};
+            const int i = int(std::find(modes, modes + 3, d.mode) - modes) % 3;
+            d.mode = modes[step_in(i, step, 3)];
+            if (d.mode != WindowMode::Windowed) d.fullscreen = d.mode;
+            break;
+        }
+        case Setting::Resolution: {
+            int i = 0;
+            for (int k = 0; k < kSizeCount; ++k)
+                if (kSizes[k][0] == d.width && kSizes[k][1] == d.height) i = k;
+            i = step_in(i, step, kSizeCount);
+            d.width = kSizes[i][0];
+            d.height = kSizes[i][1];
+            break;
+        }
+        case Setting::IntegerScale:
+            d.integer_scale = !d.integer_scale;
+            break;
+        case Setting::Borders:
+            d.blur_borders = !d.blur_borders;
+            break;
+        case Setting::None:
+        case Setting::ControllerSetup:
+        case Setting::ConfigureGraphics:
             break;
     }
 }
@@ -277,13 +392,20 @@ void OptionsScreens::setup_list(PackagePlayer& player, const LanguageTable& lang
         for (int k = 1; k <= kVolumeSteps; ++k)
             show_named(player, "VolSlider_" + std::to_string(n) + "_" + std::to_string(k), false);
     }
+    // Leere Gruppen der Lautstärkeregler im Paket des Pausemenüs.
+    for (const char* n : {"AmbientVolSlider_1", "MusicVolSlider"}) show_named(player, n, false);
     // Fußzeile mit Tastensymbolen der Konsole.
     for (const char* n : {"HelpIcon", "help", "OptionsIcon"}) show_named(player, n, false);
     for (size_t i = 0; i < player.object_count(); ++i)
         if (player.package().objects[i].label_hash == 1334274927u) player.set_visible(int(i), false);  // "Accept"
-    static const uint32_t titles[] = {0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u, 2429576738u};
-    const int title = find_named(player, "MenuTitle");
-    if (title >= 0) player.set_label(title, titles[int(category_)]);
+    if (race_) {
+        for (const RaceEntry& e : kRaceEntries)
+            if (e.category == category_) set_named_text(player, "OptionTitle", language_label(language, e.title));
+    } else {
+        static const uint32_t titles[] = {0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u, 2429576738u};
+        const int title = find_named(player, "MenuTitle");
+        if (title >= 0) player.set_label(title, titles[int(category_)]);
+    }
 
     const std::vector<Row> list = rows(language);
     row_ = std::clamp(row_, 0, int(list.size()) - 1);
@@ -301,10 +423,12 @@ void OptionsScreens::setup_list(PackagePlayer& player, const LanguageTable& lang
             for (const char* p : {"OptionData_%d", "LeftArrow_%d", "RightArrow_%d"})
                 show_named(player, numbered(p, n), true);
         } else if (row.kind == Kind::Knob) {
-            // Der Regler der Sprungkamera ist SliderBase_1/Slider_1, er steht in der zweiten Zeile.
-            for (const char* name : {"SliderBase_1", "Slider_1"}) show_named(player, name, true);
+            // Das Paket legt jeden Regler auf seine Zeile (die Sprungkamera: Regler 1 in der zweiten).
+            for (const char* p : {"SliderBase_%d", "Slider_%d"}) show_named(player, numbered(p, row.slider), true);
+            if (row.setting == Setting::Volume)
+                for (const char* p : {"minus_%02d", "plus_%02d"}) show_named(player, numbered(p, n), true);
         }
-        if (!row.available)
+        if (!row.available())
             for (const char* p : {"OptionNametext_%d", "OptionData_%d"})
                 player.set_inactive(find_named(player, numbered(p, n)));
     }
@@ -324,12 +448,13 @@ void OptionsScreens::show_list(PackagePlayer& player, const LanguageTable& langu
                 show_named(player, "VolSlider_" + std::to_string(n) + "_" + std::to_string(k), k <= row.level);
         } else if (row.kind == Kind::Knob) {
             // Knopfmitte = linker Rand der Bahn + Anteil * Breite (Slider::Draw 0x59ee90).
-            const int base = find_named(player, "SliderBase_1"), knob = find_named(player, "Slider_1");
+            const int base = find_named(player, numbered("SliderBase_%d", row.slider));
+            const int knob = find_named(player, numbered("Slider_%d", row.slider));
             if (base < 0 || knob < 0) continue;
             const ObjectData& b = player.state(size_t(base)).data;
             const ObjectData& k = player.state(size_t(knob)).data;
             const float width = b.f(data_offset::Size);
-            const float x = b.f(data_offset::Position) - width * 0.5f + width * float(row.level) / kJumpCameraMax;
+            const float x = b.f(data_offset::Position) - width * 0.5f + width * float(row.level) / float(row.max);
             player.place(knob, x, b.f(data_offset::Position + 1), k.f(data_offset::Size), k.f(data_offset::Size + 1),
                          255);
         }
@@ -339,21 +464,16 @@ void OptionsScreens::show_list(PackagePlayer& player, const LanguageTable& langu
 // OptionName_N sind unsichtbare Knöpfe. Ihre Antworten (Art 1: Nachricht an ein anderes Objekt) bringen Balken und
 // Text zum Leuchten; PackagePlayer wertet diese Art nicht selbst aus.
 void OptionsScreens::focus_row(PackagePlayer& player, int row) {
-    auto forward = [&](int n, uint32_t message) {
-        const int button = find_named(player, numbered("OptionName_%d", n));
-        if (button < 0) return;
-        for (const MessageHandler& h : player.package().objects[size_t(button)].handlers) {
-            if (h.message != message) continue;
-            for (const Response& r : h.responses) {
-                const int target = r.kind == 1 ? player.package().find_guid(r.target) : -1;
-                if (target >= 0) player.send(target, r.param);
-            }
-        }
+    auto light = [&](int n, uint32_t message) {
+        forward(player, find_named(player, numbered("OptionName_%d", n)), message);
+        // Im Paket des Pausemenüs reichen die Knöpfe nichts weiter: die Beschriftung direkt ansprechen.
+        const int label = race_ ? find_named(player, numbered("OptionNametext_%d", n)) : -1;
+        if (label >= 0) player.send(label, message);
     };
-    if (row_ != row) forward(row_ + 1, message::Unhighlight);
+    if (row_ != row) light(row_ + 1, message::Unhighlight);
     row_ = row;
     player.set_focus(find_named(player, numbered("OptionName_%d", row + 1)));
-    forward(row + 1, message::Highlight);
+    light(row + 1, message::Highlight);
 }
 
 std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& player, const LanguageTable& language) {
@@ -368,20 +488,20 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
         case MenuKey::Left:
         case MenuKey::Right:
             if (row.kind == Kind::Action) break;
-            if (!row.available) {
+            if (!row.available()) {
                 dialog_ = kFeatureDisabledText;
                 break;
             }
-            change(key == MenuKey::Left ? -1 : 1);
+            change(row, key == MenuKey::Left ? -1 : 1);
             show_list(player, language);
             break;
         case MenuKey::Accept:
-            if (!row.available) {
+            if (!row.available()) {
                 dialog_ = kFeatureDisabledText;
-            } else if (category_ == OptionsCategory::Controller && row_ == 0) {
+            } else if (row.setting == Setting::ControllerSetup) {
                 row_ = 0, column_ = 0, joypad_ = false;
                 return Screen::OptionsControls;
-            } else if (category_ == OptionsCategory::Display && row_ == 3) {
+            } else if (row.setting == Setting::ConfigureGraphics) {
                 category_ = OptionsCategory::Graphics;
                 row_ = 0;
                 return Screen::OptionsList;

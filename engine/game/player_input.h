@@ -87,6 +87,9 @@ class PlayerInput {
 public:
     // Quellen gehören PlayerInput.
     void add_source(std::unique_ptr<InputSource> source);
+    // Neue Belegung im laufenden Rennen: Quellen weg, danach neu hinzufügen. Der letzte Stand bleibt, damit eine
+    // noch gehaltene Taste nicht als neu gedrückt gilt.
+    void clear_sources() { sources_.clear(); }
 
     // Einmal je Frame: alle Quellen abfragen, Flanken bilden.
     void update();

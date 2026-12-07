@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "config/game_options.h"
 #include "hud/hud_screen.h"
 #include "hud/hud_state.h"
 
@@ -20,16 +21,21 @@ struct HudMask {
     bool operator!=(const HudMask& o) const { return !(*this == o); }
 };
 
-// Spielerschalter Player +0x30 (Anzeigeoptionen) und Optionen, die 0x42e620 liest. Die Vorgaben stammen
-// nicht aus dem Dekompilat (Schreiber von +0x30 nicht gefunden): alle Anzeigen an (vermutet).
+// Spielerschalter Player +0x30 (Anzeigeoptionen) und Optionen, die 0x42e620 liest. Die Schalter setzt das Pausemenü
+// (Gauges 0x4bf4a0: 0x40, Position 0x4bfcb0: 0x10, Lap Info 0x4bfd90: 0x100, Leader Board 0x4bfe70: 0x200);
+// die Vorgaben stammen nicht aus dem Dekompilat: alle Anzeigen an (vermutet).
 struct HudSettings {
     uint32_t features = 0x100 | 0x40 | 0x10 | 0x4;  // Runden, Tacho, Platz, Zwischenzeit
     int saved_map_mode = 1;                         // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
     bool rear_view = false;                         // 0x78a3f4 (Rückspiegel, Bit 0x1000)
+    bool leader_board = true;                       // 0x78a3f9 (Rangliste, Bit 0x800000)
     bool countdown_widget = true;                   // 0x700e8c == 0 setzt hi 0x20000
     bool drift = false;                             // Driftrennen: Paket HUD_Drift.fng
     bool drag = false;                              // Dragrennen: Paket drag_HUD_test.fng
 };
+
+// Die Anzeigeoptionen (nfsu.ini, Pausemenü) in die Schalter der Anzeige; drift, drag und Countdown bleiben.
+void apply_hud_options(const GameOptions& options, HudSettings& settings);
 
 // Nadelwinkel des Drag-Tachos in Grad (hud_drag.cpp).
 float drag_needle_degrees(float rpm, float max_rpm);
@@ -49,6 +55,11 @@ public:
     HudScreen& screen() { return screen_; }
     HudMask mask() const { return mask_; }
     const HudSettings& settings() const { return settings_; }
+    // Anzeigeoptionen im laufenden Rennen ändern; wirkt beim nächsten update.
+    void set_options(const GameOptions& options) {
+        apply_hud_options(options, settings_);
+        mask_valid_ = false;
+    }
 
     // Für den Bau: Zifferblatt nach dem Auto wählen (HudTach-Konstruktor 0x4a03d0 -> 0x432a30).
     // has_texture meldet, ob eine Textur mit diesem bStringHash geladen ist; fehlt das Zifferblatt,

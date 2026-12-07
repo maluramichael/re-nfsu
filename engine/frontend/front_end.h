@@ -1,7 +1,6 @@
 #pragma once
 #include <d3d9.h>
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -9,13 +8,10 @@
 #include "frontend/feng_renderer.h"
 #include "frontend/font.h"
 #include "frontend/front_end_flow.h"
+#include "frontend/menu_input.h"
 #include "gfx/texture_cache.h"
 #include "gfx/viewport.h"
-#include "platform/joystick.h"
-
-namespace nfsu {
-class Window;
-}
+#include "platform/window.h"
 
 namespace nfsu::frontend {
 
@@ -33,9 +29,8 @@ class FrontEnd {
 public:
     FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
 
-    // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt), bei der
-    // Namenseingabe die getippten Zeichen.
-    void handle_input(Window& window);
+    // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt).
+    void handle_input(const Window& window) { input_.poll(window, flow_); }
     void press(MenuKey key) { flow_.press(key); }
     void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
     // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).
@@ -46,20 +41,12 @@ public:
     FrontEndFlow& flow() { return flow_; }
 
 private:
-    void capture(const Window& window);
-
     IDirect3DDevice9* device_;
     TextureCache textures_;
     std::vector<Font> fonts_;
     FrontEndFlow flow_;
     FengRenderer renderer_;
-    static constexpr int kKeys = 10;
-    bool keys_[kKeys] = {};
-    bool held_[256] = {};  // Stand beim Warten auf eine Taste
-    bool capturing_ = false;
-    std::unique_ptr<Joystick> joystick_;  // nur während der Aufnahme im Reiter Joypad
-    JoystickState joy_before_;
-    bool joy_ready_ = false;
+    MenuInput input_;
 };
 
 }  // namespace nfsu::frontend

@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "audio/race_sounds.h"
+#include "frontend/menu_input.h"
+#include "frontend/pause_menu.h"
 #include "fx/race_effects.h"
 #include "game/player_input.h"
 #include "game/race_simulation.h"
@@ -47,8 +49,12 @@ private:
     void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
     void draw_traffic(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(IDirect3DDevice9* d3d);
+    void add_input_sources();  // Tastatur und Joystick mit der Belegung aus den Einstellungen
     void pause();
-    void update_pause();
+    void resume();
+    void update_pause(float dt);
+    void apply_options(const frontend::RaceOptionEffects& changed);
+    void press_scripted(float dt);  // -keys
     void update_results(float dt);
     bool key_pressed(int vk);  // Flanke einer Taste (Window meldet nur gedrückt oder nicht)
 
@@ -59,6 +65,8 @@ private:
     std::string event_;
     ModeRequest request_;  // für Restart
     bool paused_ = false;
+    frontend::MenuInput menu_input_;  // Tasten im Pausemenü
+    float key_timer_ = 0.8f;          // -keys
     std::unique_ptr<PostRace> post_;  // Bildschirme nach dem Ziel
     bool keys_[256];  // Stand der Tasten im letzten Bild, anfangs alle gedrückt (Taste aus dem Menü loslassen)
 
@@ -72,6 +80,7 @@ private:
     std::unique_ptr<ChaseCamera> chase_;
     std::unique_ptr<fx::RaceEffects> fx_;
     std::unique_ptr<hud::Hud> hud_;
+    std::unique_ptr<frontend::PauseMenu> pause_;  // ab der ersten Pause, nach hud_ (nutzt dessen Sprachtexte)
     std::unique_ptr<WallOverlay> walls_;
     PlayerInput input_;
     VehicleControls controls_;

@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -12,7 +11,6 @@
 #include "config/settings.h"
 #include "core/log.h"
 #include "display.h"
-#include "frontend/feng_hash.h"
 #include "game/career_race.h"
 #include "game_audio.h"
 #include "gfx/device.h"
@@ -25,8 +23,9 @@
 namespace nfsu::app {
 namespace {
 
-constexpr float kFinishLinger = 4.0f;   // Sekunden nach dem Ziel bis zum Ergebnis
-constexpr double kAutoRaceLimit = 900;  // -autocareer: ein Rennen ohne Ziel wird nach dieser Rennzeit gewertet
+constexpr float kScriptKeyPause = 0.8f;  // -keys: Abstand zwischen zwei Tasten wie im Menü
+constexpr float kFinishLinger = 4.0f;    // Sekunden nach dem Ziel bis zum Ergebnis
+constexpr double kAutoRaceLimit = 900;   // -autocareer: ein Rennen ohne Ziel wird nach dieser Rennzeit gewertet
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint,
@@ -42,13 +41,6 @@ CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const st
                  rim.c_str(), e.what());
         return assemble_car(catalog, car, CarOptions());
     }
-}
-
-std::string format_time(double s) {
-    char buf[32];
-    const int m = int(s / 60);
-    std::snprintf(buf, sizeof(buf), "%d:%05.2f", m, s - m * 60);
-    return buf;
 }
 
 int32_t ticks(double seconds) {
@@ -167,13 +159,12 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     hud::HudSettings hud_settings;
     hud_settings.drift = sim_->drift() != nullptr;
     hud_settings.drag = sim_->drag() != nullptr;
-    hud_settings.saved_map_mode = int(chosen.track_map);
+    hud::apply_hud_options(chosen, hud_settings);
     hud_ = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_, hud_settings);
     hud_->set_car(player.info().engine.max_rpm, player.info().engine.redline_rpm);
     countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
 
-    input_.add_source(std::make_unique<KeyboardSource>(ctx.window, keyboard_bindings(chosen.bindings)));
-    input_.add_source(std::make_unique<JoystickSource>(ctx.window.handle(), chosen.bindings));
+    add_input_sources();
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
     ctx.audio.start_race({catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
                           setup.mode == DriveMode::Drift});
@@ -246,13 +237,15 @@ void RaceSession::log_events() {
             case RaceEventType::Checkpoint:
                 break;
             case RaceEventType::LapCompleted:
-                log_line("Rennen: %s Runde %d in %s", who, e.value, format_time(e.time).c_str());
+                log_line("Rennen: %s Runde %d in %s", who, e.value, frontend::format_result_time(e.time).c_str());
                 break;
             case RaceEventType::Finished:
-                log_line("Rennen: %s im Ziel, Platz %d, %s", who, e.value, format_time(e.time).c_str());
+                log_line("Rennen: %s im Ziel, Platz %d, %s", who, e.value,
+                         frontend::format_result_time(e.time).c_str());
                 break;
             case RaceEventType::KnockedOut:
-                log_line("Rennen: %s ausgeschieden, Platz %d, %s", who, e.value, format_time(e.time).c_str());
+                log_line("Rennen: %s ausgeschieden, Platz %d, %s", who, e.value,
+                         frontend::format_result_time(e.time).c_str());
                 break;
             case RaceEventType::WrongWayOn:
                 log_line("Rennen: %s Falschfahrt", who);
@@ -283,51 +276,104 @@ bool RaceSession::key_pressed(int vk) {
     return edge;
 }
 
-// Pausemenü wie Screen_MU_Pause_PC 0x4cd660 mit der Liste des Schnellrennens 0x4ce370: OptionName_1..4 =
-// Resume Race (0xf6601088), Restart (0x80833fc2, 0x4cdb60), Options (0xb34993c9, 0x4cda80), Leave Race (0x2086fd56).
+void RaceSession::add_input_sources() {
+    const ControlBindings& bindings = ctx_.settings.options.bindings;
+    input_.add_source(std::make_unique<KeyboardSource>(ctx_.window, keyboard_bindings(bindings)));
+    input_.add_source(std::make_unique<JoystickSource>(ctx_.window.handle(), bindings));
+}
+
+// Pausemenü und OPTIONS im Rennen führt frontend/pause_menu; hier Tasten, Ton, Wirkung und Moduswechsel.
 void RaceSession::pause() {
     paused_ = true;
-    frontend::PackagePlayer* p = hud_->show_screen("MU_Pause_PC.fng");
-    const uint32_t labels[4] = {0xf6601088, 0x80833fc2, 0xb34993c9, 0x2086fd56};
-    for (int i = 0; i < 4; ++i) {
-        const int o = p->package().find_object(frontend::feng_hash("OptionName_" + std::to_string(i + 1)));
-        if (o >= 0) p->set_label(o, labels[i]);
-    }
-    // Options im Rennen (MU_PauseOptions_PC.fng) ist nicht gebaut: abgeblendet und nicht wählbar.
-    p->set_inactive(p->package().find_object(frontend::feng_hash("OptionName_3")));
-    p->set_focus(p->package().find_object(frontend::feng_hash("OptionName_1")));
+    if (!pause_)
+        pause_ = std::make_unique<frontend::PauseMenu>(frontend::PauseMenu::load_packages(ctx_.options.data_dir),
+                                                       hud_->language(), ctx_.settings, sim_->drag() != nullptr);
+    pause_->open();
+    menu_input_.sync(ctx_.window);
     log_line("Rennen: Pause");
 }
 
-// Auswahl: Resume (0x4cdc40) setzt fort, Restart (0x4cdcf0) baut das Rennen neu, Leave Race (0x4cddb0) geht ins
-// Menü. Options (0x4cdca0, MU_PauseOptions_PC.fng) fehlt noch. Escape und die Pausetaste setzen fort.
-void RaceSession::update_pause() {
-    frontend::PackagePlayer* p = hud_->screen();
-    if (key_pressed(VK_UP) && p->move_focus(0, -1)) ctx_.audio.menu_sound(audio::MenuSound::Up);
-    if (key_pressed(VK_DOWN) && p->move_focus(0, 1)) ctx_.audio.menu_sound(audio::MenuSound::Down);
-    std::string choice;
-    if (key_pressed(VK_RETURN) && p->focus() >= 0) {
-        choice = p->package().objects[size_t(p->focus())].name;
-        ctx_.audio.menu_sound(audio::MenuSound::Select);
-    }
+void RaceSession::resume() {
+    paused_ = false;
+    // Die Taste, mit der es weitergeht, darf nicht gleich wieder pausieren oder das Rennen verlassen.
+    keys_[VK_ESCAPE] = true;
+    back_held_ = true;
+    log_line("Rennen: weiter");
+}
+
+void RaceSession::update_pause(float dt) {
+    // Die aufgenommene Taste bzw. Escape gehören dem Menü, sonst gilt die belegte Pausetaste wie Escape.
+    const bool used = menu_input_.poll(ctx_.window, *pause_);
     input_.update();
-    const bool escape = key_pressed(VK_ESCAPE);
-    const bool resume = escape || input_.pressed(GameAction::Pause);  // Escape oder die belegte Pausetaste
-    if (resume) ctx_.audio.menu_sound(audio::MenuSound::Back);
-    if (resume || choice == "OptionName_1") {
-        paused_ = false;
-        hud_->show_screen("");
-        log_line("Rennen: weiter");
-    } else if (choice == "OptionName_2") {
-        request(request_);
-    } else if (choice == "OptionName_4") {
-        request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
+    if (menu_input_.escaped() || (!used && input_.pressed(GameAction::Pause))) pause_->escape();
+    press_scripted(dt);
+    pause_->update(dt * 1000.0f);
+    for (const frontend::UiSound s : pause_->take_sounds()) ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
+    apply_options(pause_->take_effects());
+    if (pause_->take_changes().save) ctx_.display.save_options(ctx_.settings.options);
+    switch (pause_->take_action()) {
+        case frontend::PauseAction::Resume:
+            resume();
+            break;
+        case frontend::PauseAction::Restart:
+            request(request_);
+            break;
+        case frontend::PauseAction::Leave:
+            request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
+            break;
+        case frontend::PauseAction::None:
+            break;
+    }
+}
+
+// Im Pausemenü geänderte Einstellungen sofort übernehmen.
+void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
+    if (!changed.any()) return;
+    const GameOptions& o = ctx_.settings.options;
+    if (changed.volumes) ctx_.audio.set_volumes(o);
+    if (changed.jump_camera) chase_->set_jump_camera_level(o.jump_camera);
+    if (changed.camera) {
+        chase_->set_pov(o.drive_camera);
+        chase_->cut();  // die neue Ansicht schon hinter dem Menü zeigen
+        chase_->update(chase_target_of(*sim_->racer(0).vehicle), 0);
+    }
+    if (changed.transmission) input_.set_automatic(!o.manual_transmission && !sim_->drag());
+    if (changed.hud) hud_->set_options(o);
+    if (changed.bindings) {
+        input_.clear_sources();
+        add_input_sources();
+        input_.update();  // noch gehaltene Tasten gelten nicht als neu gedrückt
+    }
+}
+
+// -keys im Rennen: "pause" hält an (wie Escape), die übrigen Menütasten gehen ins Pausemenü.
+void RaceSession::press_scripted(float dt) {
+    if (ctx_.menu_keys.empty()) return;
+    key_timer_ -= dt;
+    if (key_timer_ > 0) return;
+    const std::string k = ctx_.menu_keys.front();
+    if (!paused_ && k != "pause") return;
+    key_timer_ = kScriptKeyPause;
+    ctx_.menu_keys.erase(ctx_.menu_keys.begin());
+    log_line("Rennen: Eingabe %s", k.c_str());
+    frontend::MenuKey key;
+    if (k == "pause") {
+        if (paused_)
+            pause_->escape();
+        else
+            pause();
+    } else if (k.compare(0, 4, "key:") == 0) {
+        pause_->capture_key(parse_key_name(k.substr(4)));
+    } else if (frontend::parse_menu_key(k, key)) {
+        pause_->press(key);
+    } else {
+        log_line("Rennen: unbekannte Taste '%s' in -keys", k.c_str());
     }
 }
 
 // Nach dem Ziel übernimmt PostRace (post_race.h).
 void RaceSession::update_results(float dt) {
-    PostRaceKeys keys;
+    frontend::ResultsKeys keys;
     keys.up = key_pressed(VK_UP);
     keys.down = key_pressed(VK_DOWN);
     keys.left = key_pressed(VK_LEFT);
@@ -346,7 +392,7 @@ void RaceSession::update_results(float dt) {
 void RaceSession::update(float dt) {
     if (paused_ || post_) {
         if (paused_)
-            update_pause();
+            update_pause(dt);
         else
             update_results(dt);
         audio::RaceSoundInput silent;
@@ -362,6 +408,8 @@ void RaceSession::update(float dt) {
         update_hud(dt);
         return;
     }
+    press_scripted(dt);
+    if (paused_) return;
     if (input_.pressed(GameAction::Camera)) chase_->cycle_pov();
     if (input_.pressed(GameAction::Respot)) sim_->request_player_reset();
     chase_->set_look_back(input_.held(GameAction::LookBack));  // Ereignis 0x76 (0x431ad8), solange gehalten
@@ -529,7 +577,7 @@ void RaceSession::update_status(float dt) {
     log_timer_ -= dt;
     if (log_timer_ <= 0 && race.state() == RaceState::Running) {
         log_timer_ = 5.0f;
-        log_line("Stand %s: Bildzeit %.1f ms über %d Bilder", format_time(race.race_time()).c_str(),
+        log_line("Stand %s: Bildzeit %.1f ms über %d Bilder", frontend::format_result_time(race.race_time()).c_str(),
                  frames_ ? 1000.0f * frame_seconds_ / float(frames_) : 0.0f, frames_);
         frames_ = 0;
         frame_seconds_ = 0;
@@ -537,9 +585,9 @@ void RaceSession::update_status(float dt) {
             const Vehicle& v = *sim_->racer(i).vehicle;
             const RacerStatus& s = race.racer(i);
             log_line("Stand %s %s: (%.0f, %.0f, %.1f) %.0f km/h Gang %d, Runde %d, %.1f %%, Platz %d%s",
-                     format_time(race.race_time()).c_str(), sim_->racer(i).car.c_str(), v.position().x, v.position().y,
-                     v.position().z, v.speed() * 3.6f, v.gear(), s.display_lap(race.lap_target()), s.percent,
-                     s.position, s.wrong_way ? ", falsch herum" : "");
+                     frontend::format_result_time(race.race_time()).c_str(), sim_->racer(i).car.c_str(), v.position().x,
+                     v.position().y, v.position().z, v.speed() * 3.6f, v.gear(), s.display_lap(race.lap_target()),
+                     s.percent, s.position, s.wrong_way ? ", falsch herum" : "");
         }
         if (const Traffic* traffic = sim_->traffic()) {
             int driving = 0, hit = 0;
@@ -555,8 +603,8 @@ void RaceSession::update_status(float dt) {
                 if (nearest == 0 || distance < nearest) nearest = distance;
             }
             log_line("Stand %s Verkehr: %d fahren, %d getroffen, nächster %.0f m, %d Stöße, %d neu gesetzt",
-                     format_time(race.race_time()).c_str(), driving, hit, nearest, sim_->traffic_contacts(),
-                     traffic->teleports());
+                     frontend::format_result_time(race.race_time()).c_str(), driving, hit, nearest,
+                     sim_->traffic_contacts(), traffic->teleports());
         }
     }
 }
@@ -648,7 +696,12 @@ void RaceSession::draw() {
         d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
         walls_->draw(d3d, chase_->eye(), 120.0f);
     }
-    hud_->draw(ctx_.display.ui_rect(ctx_.device));
+    const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
+    hud_->draw(ui);
+    if (paused_) {
+        hud_->draw_package(pause_->player(), ui);
+        if (const frontend::PackagePlayer* dialog = pause_->dialog()) hud_->draw_package(*dialog, ui);
+    }
 }
 
 }  // namespace nfsu::app

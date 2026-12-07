@@ -1,0 +1,82 @@
+#pragma once
+// Pausemenü des Rennens ohne Grafik: die Liste MU_Pause_PC.fng (Screen_MU_Pause_PC 0x4cd660) und dahinter OPTIONS
+// (options_screens.h mit set_race). Die App reicht Tasten herein, zeichnet player() und dialog(), spielt die Töne und
+// übernimmt die geänderten Einstellungen ins Rennen (docs/module-frontend.md, Abschnitt Pausemenü).
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "frontend/front_end_flow.h"  // UiSound
+#include "frontend/options_screens.h"
+
+namespace nfsu::frontend {
+
+enum class PauseAction { None, Resume, Restart, Leave };
+
+// Was sich an den Einstellungen geändert hat und im laufenden Rennen neu gesetzt werden muss. Die Tachoeinheit liest
+// die Anzeige jedes Bild selbst.
+struct RaceOptionEffects {
+    bool volumes = false;
+    bool camera = false;
+    bool jump_camera = false;
+    bool transmission = false;
+    bool hud = false;  // Karte, Tacho, Platz, Runden, Rangliste
+    bool bindings = false;
+
+    bool any() const { return volumes || camera || jump_camera || transmission || hud || bindings; }
+};
+RaceOptionEffects changed_options(const GameOptions& before, const GameOptions& after);
+
+class PauseMenu {
+public:
+    // Die Pakete des Pausemenüs: aus Global/INGAMEB.BUN, die Tastenbelegung aus FrontEnd/FrontB.lzc und das
+    // Meldungsfenster aus Global/GLOBALB.BUN. Ihre Texturen und Schriften hat die Rennanzeige schon geladen.
+    static std::vector<FengPackage> load_packages(const std::string& data_dir);
+
+    // language und settings gehören dem Aufrufer. drag: Dragrennen.
+    PauseMenu(std::vector<FengPackage> packages, const LanguageTable& language, Settings& settings, bool drag);
+
+    // Rennen angehalten: Liste mit Fokus auf "Resume Race".
+    void open();
+    void press(MenuKey key);
+    // Escape oder die belegte Pausetaste: eine Ebene zurück, auf der Liste geht das Rennen weiter.
+    void escape();
+    void update(float dt_ms);
+
+    const PackagePlayer& player() const { return *player_; }
+    const PackagePlayer* dialog() const { return dialog_.get(); }
+    bool in_options() const { return screen_.has_value(); }
+
+    // Tastenbelegung (wie FrontEndFlow, für MenuInput).
+    bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
+    const OptionsScreens& options() const { return options_; }
+    void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
+    void capture_joy(const JoyInput& input) { options_.capture_joy(input, *player_); }
+
+    PauseAction take_action();
+    // changes.save: nfsu.ini schreiben.
+    OptionsChanges take_changes() { return options_.take_changes(); }
+    // Seit dem letzten Aufruf (bzw. seit open) geändert.
+    RaceOptionEffects take_effects();
+    std::vector<UiSound> take_sounds();
+
+private:
+    void show_list(const char* focus);
+    void show(Screen screen);
+    void open_dialog(uint32_t message);
+    const FengPackage& require(const char* name) const;
+
+    std::vector<FengPackage> packages_;
+    const LanguageTable& language_;
+    Settings& settings_;
+    OptionsScreens options_;
+    std::optional<Screen> screen_;  // nullopt: die Liste
+    std::unique_ptr<PackagePlayer> player_;
+    std::unique_ptr<PackagePlayer> dialog_;
+    GameOptions applied_;
+    PauseAction action_ = PauseAction::None;
+    std::vector<UiSound> sounds_;
+};
+
+}  // namespace nfsu::frontend
