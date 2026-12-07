@@ -74,7 +74,7 @@ Die Zeitlimits, Gegner und Regeln sind unverändert. Der Rest des Wegs ab Event 
 
 ### Offen
 
-- **Events 73 bis 112** hat der aktuelle Fahrer noch nicht in einem Lauf von vorn gesehen.
+- **Events 73 bis 112** hat noch kein Lauf von vorn erreicht. Eine Teilstrecke ab dem Schnappschuss vor Event 72 (`-From 72`) gewann 72 bis 84 (Event 75 im zweiten Versuch, Turnier 80 mit drei Rufsternen eingeschlossen) und endete dann an ihrem Zeitlimit von sieben Minuten, ohne an einem Hindernis zu hängen. Als Nachweis für den ganzen Weg zählt sie nicht. Ab Event 85 ist mit diesem Fahrer nichts gefahren.
 - **Zeitfahrt 47** ist knapp: von den ersten drei Fahrweisen reicht erst die dritte, mit 3 s Reserve.
 - **Drift** hängt auf 1305 an einer Stelle auch nach "Zurücksetzen" wieder fest; der Straßenfahrer holt ihn meist heraus.
 - **Respots:** 195 mal "Zurücksetzen" in 100 Etappen, vor allem im Drift. Das ist eine Funktion des Spiels, aber kein sauberes Fahren.
