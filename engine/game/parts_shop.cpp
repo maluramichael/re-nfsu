@@ -100,7 +100,8 @@ ShopItem PartsShop::item(const CarPart& p) const {
     out.part = &p;
     out.level = p.level;
     // Das Serienteil steht nicht im Spielstand: Level 0 im eigenen Auto, bei Tönung und Neon der Eintrag "Stock"/"No".
-    out.choice = p.level == 0 ? 0 : p.part_hash;
+    // Beim Lack ist es der Vorgabelack: ihn zeigt das Auto ohne Wahl.
+    out.choice = p.level == 0 || p.name == kDefaultCarPaint ? 0 : p.part_hash;
     const int row = visual_price_row(p.slot);
     out.locked = !career_.part_unlocked(row, p.level);
     if (career_mode_ && out.choice && !career_.garage().owned.count(Garage::owned_key(p.slot, p.part_hash)))

@@ -186,7 +186,7 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
     switch (screen) {
         case Screen::UgMenu:
             if (object_hash == feng_hash("MapScreen")) return Screen::UgMap;
-            if (object_hash == feng_hash("CUSTOMIZE")) return Screen::UgShop;
+            if (object_hash == feng_hash("CUSTOMIZE")) break;  // Garage, übernimmt FrontEndFlow
             if (object_hash == feng_hash("SAVE"))
                 save_requested_ = true, log_line("Frontend: Karriere speichern");
             else

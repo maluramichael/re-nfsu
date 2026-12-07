@@ -53,12 +53,12 @@ private:
 };
 
 struct CarOptions {
-    int lod = 0;                             // Detailstufe 0 = A .. 3 = D
-    std::string paint = "GLOSS_L1_COLOR05";  // Name eines Lackteils (Slot 30) im Stringpool der Teile-Datenbank
-    std::string rim;                         // Felge aus Cars/WHEELS über ihr Solid ohne LOD-Buchstaben, z. B.
-                                             // "BBS_STYLE01_17_23" (Teil "BBS CH 17"); leer = Serienrad
-    bool brake_lights = false;               // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
-    int traffic_skin = 1;                    // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
+    int lod = 0;                           // Detailstufe 0 = A .. 3 = D
+    std::string paint = kDefaultCarPaint;  // Name eines Lackteils (Slot 30) im Stringpool der Teile-Datenbank
+    std::string rim;                       // Felge aus Cars/WHEELS über ihr Solid ohne LOD-Buchstaben, z. B.
+                                           // "BBS_STYLE01_17_23" (Teil "BBS CH 17"); leer = Serienrad
+    bool brake_lights = false;             // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
+    int traffic_skin = 1;                  // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
     // Teile eines Presets (assets/car_presets.h) oder aus der Garage (game/car_customization.h): (Slot, Teilhash
     // CarPart +8), dazu Scheibentönung (115) und Neon (116). Ersetzt Serienteil, paint und rim
     // für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h); die

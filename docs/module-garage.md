@@ -49,8 +49,14 @@ Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Ge
 
 - **Tönung (V, Render 0x56dc30):** Das Material `WINDSHIELD` wird durch das Material des Teils ersetzt. Das gilt auch für Presets, die Slot 115 belegen.
 - **Neon (V, 0x56a130 und 0x56f061..0x56f4xx):** Textur `<AUTO>_NEON` in einem zweiten Durchgang über das Schattengitter. Farbe aus `RED`, `GREEN`, `BLUE`, `ALPHA` des Teils, Puls zu `RED2` usw. mit |sin 4,7 t|, dazu ein Flackern der Deckkraft um eine Stufe. Mischart nach dem TPK-Record der Textur **(A)**.
+- **Gegner:** Die Presets belegen Slot 115 (102 mit Tönung) und 116 (61 mit Neon), und `ApplyToRide` schreibt die Slots 0 bis 0x78 außer 19 (0x4b2a4b..0x4b2a57, **V**). Die Gegner haben beides also auch im Original; der Nachbau zeigt es seit dieser Karte.
+- **Vorgabelack (A):** Ohne Wahl trägt ein Auto `GLOSS_L1_COLOR05`; in der Lackwahl gilt diese Farbe als eingebaut und kostenlos.
 - **Lackwahl (A):** Die Farbfelder zeigen die doppelte Teilfarbe, weil die Pakettextur halbgrau ist.
 - **Kamera (A):** vier eigene Blickwinkel (Orbit, vorn, hinten, Seite). Die Kameras je Kategorie des Spiels sind nicht gelesen.
+
+## Tempo der Vorschau
+
+Jedes markierte Teil baut das Auto neu auf (Geometrie lesen, Lackhaut mischen, neuer Texturspeicher). Gemessen auf dem Entwicklungsrechner mit der MIATA: rund 43 ms je Wechsel, beim ersten Mal 63 ms. Auf dem XP-Testrechner nicht gemessen; ruckelt das Blättern dort, hilft ein Zwischenspeicher für die Geometrie.
 
 ## Nicht nachgebaut
 
@@ -58,6 +64,7 @@ Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Ge
 - **Teilefarben** (Spoiler, Felgen, Bremssattel, Endrohr, Motorraum, Slots 37 bis 41): die Lackhaut schreibt die Platzhalterfarben noch nicht zurück (`module-car_render.md`).
 - **Breitbau und alle Teile der Stufe 4:** im Original nur als Junkman- oder Samantha-Preis zu bekommen, diese Bildschirme fehlen.
 - **Rufsterne** (0x5a05b0): die Rechnung braucht die Exe-Tabelle 0x6ee3d8 (16 Zeilen zu 3 Werten, über der Tabellenregel, nur mit Freigabe). Die Sterne sind in der Garage ausgeblendet, die Turniersperre bleibt aus.
+- CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
 - Wertebalken, "Presets", Autotausch, der Film `04_GUM` beim ersten Besuch, der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
 - Bremsscheiben (Slot 16) und Motorraumteil (Slot 12) aus dem Leistungstuning.
 - Die Straße bremst in Felgen- und Lackwahl nicht auf 1 km/h ab.

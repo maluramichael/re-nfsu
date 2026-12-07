@@ -1,6 +1,6 @@
 #pragma once
-// CUSTOMIZE in der Karriere: Leistungsteile kaufen und einbauen. Das Original führt über die Garage
-// (MU_Garage -> MU_GaragePerformanceTuner -> Marke -> Kauf mit Rückfrage); hier eine Übersicht auf
+// Leistungsteile der Karriere (Garage, Eintrag Performance). Das Original führt über
+// MU_GaragePerformanceTuner -> Marke -> Kauf mit Rückfrage; hier eine Übersicht auf
 // MU_PerformanceStats.fng (eigene Darstellung): hoch/runter Pfad, links/rechts Stufe, Annehmen kauft oder baut ein.
 // Regeln und Preise aus game/career.h (0x5a1550, 0x5a25a0, 0x34a01).
 #include <array>

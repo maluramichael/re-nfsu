@@ -125,6 +125,12 @@ NFSU_TEST_DATA(parts_shop_categories) {
               shop.items(PartCategory::Paint, paint_finish(2)).size() == 30,
           "Lack: GLOSS 60, METAL 30, PEARL 30");
 
+    const std::vector<ShopItem> gloss = shop.items(PartCategory::Paint, paint_finish(0));
+    int stock = 0;
+    for (const ShopItem& i : gloss)
+        if (i.choice == 0) stock += shop.is_installed(i) && i.price == 0;
+    check(stock == 1, "der Vorgabelack gilt als eingebaut und kostet nichts");
+
     const std::vector<const CarPart*> brands = shop.rim_brands();
     check(brands.size() == 7, "sieben Felgenmarken");
     check(d.car("MIATA").rim_outer_radius == 23 && d.car("SKYLINE").rim_outer_radius == 26,

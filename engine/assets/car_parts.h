@@ -14,6 +14,9 @@
 
 namespace nfsu {
 
+// Lack eines Tuners ohne Wahl (Vorgabe des Nachbaus, nicht aus dem Spiel gelesen).
+constexpr const char* kDefaultCarPaint = "GLOSS_L1_COLOR05";
+
 // Slot eines Teils = Typbyte CarPart+0x10 = Index in RideInfo+0x44c (Caliko06 car_assets.md Abschnitt 2,
 // Namenstabelle Speed.exe 0x6f0970; garage.md "Slot index = part type byte").
 enum class CarSlot : uint8_t {
