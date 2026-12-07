@@ -355,6 +355,31 @@ NFSU_TEST_DATA(audio_engine_loop) {
     }
 }
 
+// Regler je Gruppe: wirken nur auf ihre Stimmen, auch auf laufende, zusätzlich zum Gesamtregler.
+NFSU_TEST(audio_group_volumes) {
+    auto flat = std::make_shared<PcmSound>();
+    flat->rate = 44100;
+    flat->samples.assign(44100, 1000);
+    Mixer mixer(44100);
+    mixer.play(std::make_unique<SampleSource>(flat, true), 1.0f, SoundGroup::Music);
+    mixer.play(std::make_unique<SampleSource>(flat, true), 0.5f, SoundGroup::Engine);
+    mixer.play(std::make_unique<SampleSource>(flat, true), 0.25f);  // ohne Angabe: Effekte
+    std::vector<int16_t> out(2 * 100);
+    const auto level = [&] {
+        mixer.render(out.data(), 100);
+        return int(out[2 * 99]);
+    };
+    check(level() == 1750, "Regler: anfangs alle voll");
+    mixer.set_group_volume(SoundGroup::Music, 0);
+    check(level() == 750, "Regler: Musik aus, Motor und Effekte bleiben");
+    mixer.set_group_volume(SoundGroup::Engine, 0.5f);
+    mixer.set_group_volume(SoundGroup::Effects, 0);
+    check(level() == 250, "Regler: Motor halb, Effekte aus");
+    mixer.set_master_volume(0.5f);
+    check(level() == 125, "Regler: Gesamt mal Gruppe");
+    check(mixer.group_volume(SoundGroup::Engine) == 0.5f, "Regler: lesbar");
+}
+
 NFSU_TEST(audio_device_live) {
     if (!env_set("NFSU_AUDIO_LIVE")) {
         check(true, "Tongerät: übersprungen (NFSU_AUDIO_LIVE=1 spielt 3 s Menümusik mit Motor)");

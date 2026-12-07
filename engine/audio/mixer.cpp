@@ -53,7 +53,7 @@ size_t StreamSource::pull(int16_t* out, size_t frames) {
 
 // --- Voice -----------------------------------------------------------------------------------
 
-Voice::Voice(std::unique_ptr<PcmSource> source) : source_(std::move(source)) {
+Voice::Voice(std::unique_ptr<PcmSource> source, SoundGroup group) : source_(std::move(source)), group_(group) {
     if (!source_) throw std::invalid_argument("Voice ohne Quelle");
     if (source_->channels() < 1 || source_->channels() > 2)
         throw std::runtime_error("Stimme: nur ein oder zwei Kanäle, Quelle hat " + std::to_string(source_->channels()));
@@ -78,7 +78,7 @@ bool Voice::next_input(float (&frame)[2]) {
     return true;
 }
 
-void Voice::mix_into(float* out, size_t frames, uint32_t out_rate) {
+void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain) {
     if (finished_) return;
     if (stop_) {
         finished_ = true;
@@ -92,7 +92,7 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate) {
         prev_[0] = prev_[1] = 0;  // weicher Einsatz aus der Stille
         primed_ = true;
     }
-    const float volume = volume_;
+    const float volume = volume_ * gain;
     const float pan = std::max(-1.0f, std::min(1.0f, float(pan_)));
     const float gain_l = volume * (pan > 0 ? 1.0f - pan : 1.0f);
     const float gain_r = volume * (pan < 0 ? 1.0f + pan : 1.0f);
@@ -124,10 +124,11 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate) {
 
 Mixer::Mixer(uint32_t rate) : rate_(rate) {
     if (rate == 0) throw std::invalid_argument("Mixer: Rate 0");
+    for (std::atomic<float>& g : groups_) g = 1.0f;
 }
 
-std::shared_ptr<Voice> Mixer::play(std::unique_ptr<PcmSource> source, float volume) {
-    auto v = std::make_shared<Voice>(std::move(source));
+std::shared_ptr<Voice> Mixer::play(std::unique_ptr<PcmSource> source, float volume, SoundGroup group) {
+    auto v = std::make_shared<Voice>(std::move(source), group);
     v->set_volume(volume);
     ScopedLock lock(lock_);
     voices_.push_back(v);
@@ -147,7 +148,7 @@ size_t Mixer::voice_count() {
 void Mixer::render(int16_t* out, size_t frames) {
     ScopedLock lock(lock_);
     mix_.assign(frames * 2, 0.0f);
-    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_);
+    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_, group_volume(v->group()));
     voices_.erase(
         std::remove_if(voices_.begin(), voices_.end(), [](const std::shared_ptr<Voice>& v) { return v->finished(); }),
         voices_.end());

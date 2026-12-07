@@ -19,6 +19,12 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, bool mute) : data
         return;
     }
     device_ = audio::try_open_audio(window);
+    for (int g = 0; g < audio::kSoundGroups; ++g) set_volume(static_cast<audio::SoundGroup>(g), volumes_[g]);
+}
+
+void GameAudio::set_volume(audio::SoundGroup group, float volume) {
+    volumes_[static_cast<int>(group)] = std::clamp(volume, 0.0f, 1.0f);
+    if (device_) device_->mixer().set_group_volume(group, volumes_[static_cast<int>(group)]);
 }
 
 GameAudio::~GameAudio() {
@@ -36,8 +42,9 @@ std::shared_ptr<audio::StreamBank> GameAudio::music_bank() {
 
 void GameAudio::play_song(int song, float volume) {
     if (music_) music_->stop();
-    music_ = device_->mixer().play(
-        std::make_unique<audio::StreamSource>(music_bank(), audio::song_stream_index(song), true), volume);
+    music_ =
+        device_->mixer().play(std::make_unique<audio::StreamSource>(music_bank(), audio::song_stream_index(song), true),
+                              volume, audio::SoundGroup::Music);
 }
 
 void GameAudio::play_menu_music() {
@@ -65,7 +72,8 @@ void GameAudio::start_race(int song, int car_index) {
         const audio::SoundBank bank = audio::SoundBank::load(audio::engine_bank_path(data_dir_, family, 0));
         if (bank.samples().empty()) throw std::runtime_error("Motorbank ohne Proben");
         auto loop = std::make_shared<audio::PcmSound>(bank.decode(bank.samples()[0]));
-        engine_ = device_->mixer().play(std::make_unique<audio::SampleSource>(loop, true), 0.3f);
+        engine_ =
+            device_->mixer().play(std::make_unique<audio::SampleSource>(loop, true), 0.3f, audio::SoundGroup::Engine);
         log_line("Ton: Motor Familie %d (Auto %d)", family, car_index);
     } catch (const std::exception& e) {
         log_line("Ton: Motor: %s", e.what());

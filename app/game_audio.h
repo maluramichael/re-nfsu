@@ -6,12 +6,11 @@
 #include <memory>
 #include <string>
 
+#include "audio/mixer.h"
+
 namespace nfsu::audio {
 class AudioDevice;
-class StreamBank;
-class Voice;
-struct PcmSound;
-}  // namespace nfsu::audio
+}
 
 namespace nfsu::app {
 
@@ -23,6 +22,10 @@ public:
     GameAudio& operator=(const GameAudio&) = delete;
 
     bool available() const { return device_ != nullptr; }
+
+    // Regler 0..1 je Gruppe (Optionsmenü), gemerkt auch ohne Tongerät; Vorgabe wie im Original 0.9.
+    void set_volume(audio::SoundGroup group, float volume);
+    float volume(audio::SoundGroup group) const { return volumes_[static_cast<int>(group)]; }
 
     // Erstes Menülied (Lied 19 = Strom 20) im Kreis, alles andere aus.
     void play_menu_music();
@@ -43,6 +46,8 @@ private:
     std::shared_ptr<audio::StreamBank> music_bank_;
     std::shared_ptr<audio::Voice> music_;
     std::shared_ptr<audio::Voice> engine_;
+    float volumes_[audio::kSoundGroups] = {audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
+                                           audio::kDefaultGroupVolume};
 };
 
 }  // namespace nfsu::app

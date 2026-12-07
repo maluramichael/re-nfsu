@@ -57,10 +57,19 @@ private:
     bool loop_;
 };
 
+// Regler je Gruppe. Das Original hat neun (Caliko06 docs/re_audio_default.md: Grundwert 0.9 aus 0x4aa200,
+// Lautstärke einer Kategorie = Gesamt * Kategorie, 0x51cb70); hier drei: Musik (b1), Motor (b3) und Effekte
+// (Umgebung b2, Reifen b4, Menü). Der Gesamtregler ist Mixer::set_master_volume.
+enum class SoundGroup { Music = 0, Effects = 1, Engine = 2 };
+constexpr int kSoundGroups = 3;
+constexpr float kDefaultGroupVolume = 0.9f;  // 0x4aa21e: mov eax, 0x3f666666
+
 // Eine laufende Stimme. Einstellungen dürfen aus jedem Faden gesetzt werden.
 class Voice {
 public:
-    explicit Voice(std::unique_ptr<PcmSource> source);
+    explicit Voice(std::unique_ptr<PcmSource> source, SoundGroup group = SoundGroup::Effects);
+
+    SoundGroup group() const { return group_; }
 
     void set_volume(float v) { volume_ = v; }  // 0..1 (auch darüber, wird am Ende begrenzt)
     void set_pan(float p) { pan_ = p; }        // -1 links .. 0 Mitte .. 1 rechts
@@ -70,13 +79,14 @@ public:
     // Sekunden der Quelle, die schon in den Mischer gegangen sind (läuft dem Lautsprecher um den Puffer voraus).
     double mixed_seconds() const { return double(consumed_) / source_->rate(); }
 
-    // Nur vom Mischer: addiert `frames` Stereo-Zeitpunkte nach out.
-    void mix_into(float* out, size_t frames, uint32_t out_rate);
+    // Nur vom Mischer: addiert `frames` Stereo-Zeitpunkte nach out, gain = Regler der Gruppe.
+    void mix_into(float* out, size_t frames, uint32_t out_rate, float gain = 1.0f);
 
 private:
     bool next_input(float (&frame)[2]);
 
     std::unique_ptr<PcmSource> source_;
+    SoundGroup group_;
     std::vector<int16_t> input_;
     size_t input_len_ = 0;
     size_t input_pos_ = 0;
@@ -102,10 +112,14 @@ public:
     uint32_t rate() const { return rate_; }
 
     // Startet eine Stimme. Der Rückgabewert steuert sie; der Mischer gibt sie frei, wenn sie endet.
-    std::shared_ptr<Voice> play(std::unique_ptr<PcmSource> source, float volume = 1.0f);
+    std::shared_ptr<Voice> play(std::unique_ptr<PcmSource> source, float volume = 1.0f,
+                                SoundGroup group = SoundGroup::Effects);
     void stop_all();
     size_t voice_count();
     void set_master_volume(float v) { master_ = v; }
+    // Wirkt sofort auf alle Stimmen der Gruppe, auch auf laufende. Anfangs 1 (die App setzt ihre Werte).
+    void set_group_volume(SoundGroup g, float v) { groups_[static_cast<int>(g)] = v; }
+    float group_volume(SoundGroup g) const { return groups_[static_cast<int>(g)]; }
 
     // Mischt `frames` Zeitpunkte 16-Bit-Stereo (verschränkt) nach out.
     void render(int16_t* out, size_t frames);
@@ -115,6 +129,7 @@ public:
 private:
     uint32_t rate_;
     std::atomic<float> master_{1.0f};
+    std::atomic<float> groups_[kSoundGroups];
     CriticalSection lock_;
     std::vector<std::shared_ptr<Voice>> voices_;
     std::vector<float> mix_;
