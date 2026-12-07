@@ -402,6 +402,19 @@ NFSU_TEST(dynamics_contact_long_accel) {
           "ungelenkt: nur ax - Gier * y");
 }
 
+NFSU_TEST(dynamics_axle_share) {
+    // 0x46e020: beim Startimpuls mit CarState+0x3c8 = 1 bekommt Rad b 1 - p, mit 2 genau p (p = 0.35 mit beiden
+    // Rädern am Boden, sonst 0.5); ab 3 Takten und ohne Impuls nach Drehzahl mit Sperre.
+    check(std::fabs(axle_share(10, 30, true, 1) - 0.65f) < 1e-6f && std::fabs(axle_share(10, 30, true, 2) - 0.35f) < 1e-6f,
+          "Startimpuls 1: 0.65, 2: 0.35");
+    check(std::fabs(axle_share(10, 10, false, 1) - 0.5f) < 1e-6f, "ohne Bodenkontakt p = 0.5");
+    check(std::fabs(axle_share(10, 12, true, 3) - 12.0f / 22.0f) < 1e-6f && std::fabs(axle_share(10, 12, true, 0) - 12.0f / 22.0f) < 1e-6f,
+          "sonst nach Drehzahl");
+    check(std::fabs(axle_share(30, 10, true, 0) - 0.825f) < 1e-6f && std::fabs(axle_share(10, 30, true, 0) - 0.175f) < 1e-6f,
+          "Sperre 1 - 0.35/2 und 0.35/2");
+    check(axle_share(0, 0, true, 0) == 0.5f, "Stillstand: Hälfte");
+}
+
 NFSU_TEST_DATA(dynamics_rest_damping_switch) {
     // 0x477729: im Rennen schaltet PhysicsMover die Ruhedämpfung body+0x130 ab, sobald Gas > 0.3 (0x6cc7b4) ist, oder
     // wenn alle vier Räder aufliegen und |CarState+0x58| (vorn.z) über 0.15 (0x6b711c) liegt.

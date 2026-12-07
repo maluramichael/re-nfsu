@@ -188,6 +188,18 @@ void invert3(const float m[3][3], float out[3][3]) {
 
 }  // namespace
 
+float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_count) {
+    const float p = both_in_contact ? kDiffLock : 0.5f;
+    if (pulse_count == 1) return 1.0f - p;
+    if (pulse_count == 2) return p;
+    const float sum = omega_a + omega_b;
+    if (!(std::fabs(sum) > kSpinEpsilon)) return 0.5f;
+    const float s = omega_b / sum;
+    if (s < p) return 1.0f - kDiffLock * 0.5f;
+    if (1.0f - p < s) return kDiffLock * 0.5f;
+    return s;
+}
+
 // Leistungsklasse (RideInfo::RebuildPhysicsInfo 0x57f2b0, MakeAccelerationTable 0x581b30)
 constexpr int kAccelSteps = 75;                  // 0x581c28: Zwischentabelle 0x78efa8
 constexpr float kAccelSpeedStep = 1.341082f;     // 0x6ba014 = 0x6b5bd4 (3 mph)
@@ -1111,17 +1123,8 @@ void Vehicle::apply_clutch_torque(float torque) {
     const float out = torque * t.ratios[static_cast<size_t>(d.gear)];
     const float front = (1.0f - t.rear_drive_split) * t.final_drive_front * out;
     const float rear = out * t.final_drive_rear * t.rear_drive_split;
-    auto share_of = [](const Wheel& a, const Wheel& b) {
-        const float p = (a.in_contact && b.in_contact) ? kDiffLock : 0.5f;
-        // CarState+0x3c8 (Startimpuls) = 0: Aufteilung nach Raddrehzahl, Sperre bei p.
-        const float sum = a.omega + b.omega;
-        float s = 0.5f;
-        if (std::fabs(sum) > kSpinEpsilon) {
-            s = b.omega / sum;
-            if (s < p) s = 1.0f - kDiffLock * 0.5f;
-            else if (1.0f - p < s) s = kDiffLock * 0.5f;
-        }
-        return s;
+    auto share_of = [this](const Wheel& a, const Wheel& b) {
+        return axle_share(a.omega, b.omega, a.in_contact && b.in_contact, pulse_.count);
     };
     const float sf = share_of(w_[0], w_[1]);
     if (!w_[0].locked) w_[0].torque += (1.0f - sf) * front;

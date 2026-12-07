@@ -70,6 +70,12 @@ inline float contact_long_accel(float ax, float ay, float yaw, Vec3 attach, Vec3
     return (ax - yaw * attach.y) * axis_forward.x + (yaw * attach.x + ay) * axis_lateral.x;
 }
 
+// DriveTrain::ApplyClutchTorque 0x46e020: Anteil des Rads b am Achsmoment (vorn b = Rad 1, hinten b = Rad 2).
+// p = 0.35 (0x700044), wenn beide Räder aufliegen, sonst 0.5. Startimpuls CarState+0x3c8 = 1 gibt 1 - p, = 2 gibt p
+// (0x46e096..0x46e0b9). Sonst omega_b / (omega_a + omega_b), unter p auf 1 - 0.35/2, über 1 - p auf 0.35/2; bei
+// |Summe| unter 1e-5 die Hälfte.
+float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_count);
+
 class Vehicle {
 public:
     static constexpr float kSubstepTarget = 0.0044f;  // 0x6ffe14: n = int(dt / 0.0044) + 1 (0x4774a0)
