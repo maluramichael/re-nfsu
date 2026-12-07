@@ -23,17 +23,15 @@ using nfsu::test::check;
 
 namespace {
 
-// Rechnung (Schätzung, keine Fahrt): die Linie mit 100 % der gemessenen Quer- und Bremsbeschleunigung, Gas aus einer
-// Beschleunigungsfahrt auf ebener Fläche, Nitro als Faktor (1 + Stärke) ab dem Start. Ohne Wände, Steigungen,
-// Sprünge und Lenkfehler.
-float estimate(RacingLine line, const CarInfo& info) {
-    set_line_speeds(line, measure_line_settings(info, 1.0f));
+// Beschleunigung je 1 m/s aus einer Vollgasfahrt auf ebener Fläche, mit Nitro ab dem ersten Bild.
+std::vector<float> accel_table(const CarInfo& info, bool nitro) {
     const FlatGround flat(0);
     Vehicle car(info, flat);
     car.reset({0, 0, 0}, 0);
     VehicleControls gas;
     gas.throttle = 1;
-    std::vector<float> accel(150, 0.0f), count(150, 0.0f);  // je 1 m/s
+    gas.nitrous = nitro;
+    std::vector<float> accel(150, 0.0f), count(150, 0.0f);
     for (int i = 0; i < 60 * 90; ++i) {
         const float before = car.speed();
         car.step(gas, 1.0f / 60);
@@ -43,12 +41,26 @@ float estimate(RacingLine line, const CarInfo& info) {
     }
     float last = 8.0f;
     for (size_t k = 0; k < accel.size(); ++k) accel[k] = last = count[k] > 0 ? accel[k] / count[k] : (k < 10 ? last : 0.0f);
+    return accel;
+}
+
+// Rechnung (Schätzung, keine Fahrt): die Linie mit 100 % der gemessenen Quer- und Bremsbeschleunigung, Gas aus einer
+// Beschleunigungsfahrt auf ebener Fläche, mit Nitro aus einer zweiten Fahrt mit brennendem Nitro, solange der Vorrat
+// reicht. Ohne Wände, Steigungen, Sprünge und Lenkfehler.
+float estimate(RacingLine line, const CarInfo& info) {
+    set_line_speeds(line, measure_line_settings(info, 1.0f));
+    const std::vector<float> accel = accel_table(info, false);
+    CarInfo burn = info;  // Tank, der die ganze Messfahrt reicht (ein Druck brennt den Rest nach einem Schuss)
+    burn.nitrous_seconds = 400.0f;
+    burn.nitrous_shots = 2;
+    const std::vector<float> accel_nitro = info.nitrous_seconds > 0 ? accel_table(burn, true) : accel;
 
     float v = 0, t = 0, nitro = info.nitrous_seconds;
     for (size_t i = 1; i < line.points.size(); ++i) {
         const Vec3 d = line.points[i].pos - line.points[i - 1].pos;
         const float ds = std::sqrt(d.x * d.x + d.y * d.y);
-        const float a = std::max(0.0f, accel[std::min<size_t>(149, size_t(v))]) * (nitro > 0 ? 1.0f + info.nitrous_strength : 1.0f);
+        const size_t bin = std::min<size_t>(149, size_t(v));
+        const float a = std::max(0.0f, nitro > 0 ? accel_nitro[bin] : accel[bin]);
         const float next = std::min(line.points[i].speed, std::sqrt(v * v + 2.0f * a * ds));
         const float dt = ds / std::max(1.0f, 0.5f * (v + next));
         if (next > v) nitro -= dt;
@@ -120,9 +132,10 @@ NFSU_TEST_DATA(race_time_trials) {
                 }
                 const RacerStatus& me = sim.race().racer(0);
                 check(me.finished && resets == 0, name + ": Prüffahrer im Ziel ohne Zurücksetzen");
-                std::printf("     %s: Limit %.0f/%.0f/%.0f s, gefahren %.1f s (%s), gerechnet %.1f s", name.c_str(),
-                            double(e.time_limit[0]), double(e.time_limit[1]), double(e.time_limit[2]), me.finish_time,
-                            career.car().c_str(), double(own));
+                std::printf("     %s: Limit %.0f/%.0f/%.0f s, gefahren %.1f s (%s, Nitro %.0f s), gerechnet %.1f s",
+                            name.c_str(), double(e.time_limit[0]), double(e.time_limit[1]), double(e.time_limit[2]),
+                            me.finish_time, career.car().c_str(), double(sim.racer(0).vehicle->info().nitrous_seconds),
+                            double(own));
                 if (all)
                     std::printf(", bestes freies Auto %.1f s (%s), mit Junkman %.1f s (%s)", double(best), best_car.c_str(),
                                 double(best_junkman), best_junkman_car.c_str());

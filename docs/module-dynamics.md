@@ -38,11 +38,14 @@ Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an 
 | Radlast | 0x586f10 | Last = max(0.3, 4·((lat × n) × lat)·n − 3) · Federkraft |
 | Reifen | 0x587330, 0x587220, 0x587740, 0x587830 | Brems- und Handbremsmoment (·4, ·10), Blockiertest (·1.2, 0.1·abs(omega)), Gleiten ab 0.5 m/s Längsschlupf, Seitenkraft aus 7 Tabellen, Reibkreis mit Antrieb ·1.5, Rückschub Fx −= 0.5·sin(alpha)·Fy ab 1 m/s, Bremsmoment ·0.15 bei Rückwärtsschlupf ohne Handbremse |
 | Raddrehung | 0x587170, 0x586da0 | geglättetes Moment, Rollwiderstand 0.002·omega, im Haftzweig −Schlupf/(r·dt); keine Vorzeichenumkehr der Drehzahl innerhalb eines Teilschritts (+0x110) |
-| Längskräfte | 0x478570 | 5 Durchgänge: Fx je haftendem Rad so, dass Radbeschleunigung und Bodenbewegung (inkl. Gieren) zusammenpassen, dazwischen 0x46e360 |
-| Motor | 0x46cff0, 0x46ca90 | Kurve (+ Turbo) ·1.05, Gas·Faktor +0x80, Motorbremse −(1 − Gas)·Kurve, Begrenzer ab max − 50 für 0x700004[Gang] s, dabei Motorbremse ·4, im Leerlauf negativ ·0.85 |
-| Kupplung und Strang | 0x46dfa0, 0x46db60, 0x46e270, 0x46e360, 0x46e440, 0x46e020, 0x46d680, 0x46d830, 0x46d8b0, 0x46d9f0, 0x46e540, 0x46e580 | Zustände 0 öffnet (−3·Rate), 1 offen, 2 schließt (1.5·Rate, Gas ·0.7), 3 geschlossen; Kupplungsmoment 0.04·c·Δomega (Δ ≤ 300, ·0.3 bei Vorzeichenwechsel über 2000 U/min); Achsaufteilung mit Sperre 0.35; Motorzug bei geschlossener Kupplung; Schubbegrenzung Tabelle 0x705ea0 |
+| Längskräfte | 0x478570 | 5 Durchgänge: Fx je haftendem Rad so, dass Radbeschleunigung und Bodenbewegung (inkl. Gieren) zusammenpassen, dazwischen 0x46e360. Die Bodenbeschleunigung projiziert das Original mit wheel+0xb0 und +0xc0, also mit den x-Komponenten von Längs- und Querachse: am gelenkten Rad ax·cos − ay·sin (`contact_long_accel`) |
+| Motor | 0x46cff0, 0x46ca90 | Kurve (+ Turbo) mal Engine+0xa0 (car+0x404), mal 1.05 (0x700024) nur mit Engine+0x74; den Wert schreibt nur 0x476c30 aus CarTypeInfo+0xd8, der bei allen 35 Autos 0 ist (Datei und Speicherabbild). Gas·Faktor +0x80, Motorbremse −(1 − Gas)·Kurve, Begrenzer ab max − 50 für 0x700004[Gang] s, dabei Motorbremse ·4, im Leerlauf negativ ·0.85 |
+| Nitro-Moment | 0x46cff0, 0x46c7c0 | Zuschlag aus der Tabelle Engine+0x60: 9 Punkte von Leerlauf bis Schaltdrehzahl über 0x6fff34 (0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 1.0, 0.7), mal phys+0x2ac, unabhängig vom Gas |
+| Kupplung und Strang | 0x46dfa0, 0x46db60, 0x46e270, 0x46e360, 0x46e440, 0x46e020, 0x46d680, 0x46d830, 0x46d8b0, 0x46d9f0, 0x46e540, 0x46e580 | Zustände 0 öffnet (−3·Rate), 1 offen, 2 schließt (1.5·Rate, Gas ·0.7), 3 geschlossen; Kupplungsmoment 0.04·c·Δomega (Δ ≤ 300, ·0.3 bei Vorzeichenwechsel über 2000 U/min); Achsaufteilung mit Sperre 0.35, beim Startimpuls mit 1 bzw. 2 Takten (CarState+0x3c8) fest 1 − p bzw. p (`axle_share`); Motorzug bei geschlossener Kupplung; Schubbegrenzung Tabelle 0x705ea0 |
 | Schaltpunkte | 0x46d1c0, 0x46d760 | Suche ab (idle + redline)/2 in 50er-Schritten, Zufallsversatz [−100, 0] je Schaltung (Xorshift wie 0x46d760) |
-| Automatik | 0x46e5b0 | hoch ab Schaltdrehzahl, wenn alle vier Räder aufliegen und Schlupf < 4; runter unter Drehzahl nach dem Hochschalten (+Versatz) und unter (i/i−1)·Schaltpunkt(g−1) − 200 |
+| Automatik | 0x46e5b0, 0x46d700 | hoch ab Schaltdrehzahl, wenn alle vier Räder aufliegen und Schlupf < 4; runter unter Drehzahl nach dem Hochschalten (+Versatz) und unter (i/i−1)·min(Schaltpunkt(g−1) − 100, Schaltdrehzahl) − 200: für den Gang darunter ruft 0x46e5b0 0x46d700 mit cl = 1, dann gilt die feste Untergrenze +0xc8 (0x6fff30) statt des Zufallsversatzes |
+| Ruhedämpfung im Rennen | 0x477729 | body+0x130 aus, sobald Gas > 0.3 (0x6cc7b4) ist, oder wenn alle vier Räder aufliegen und \|vorn.z\| > 0.15 (0x6b711c) |
+| Halten vor dem Start | 0x477e09..0x477f1b | Spielzustand 2 und 3: nach jedem Teilschritt Impuls body+0x70 = 0, solange +0x68 gesetzt ist. Gas über 0.5 hält; danach Freigabe für 0.4..0.55 s (0x6b7114, 0x6b7118), höchstens zweimal (+0x6c = 2, Konstruktor 0x476f59). Motor, Kupplung und Räder laufen frei (`Vehicle::set_pre_race`) |
 | Pedale | 0x461a60, 0x4615b0 | Rückwärts unter 0.5 m/s: Bremse·2 wird Gas, Gang R; zurück auf Automatik, sobald Gas überwiegt |
 | Griff | 0x4774a0, 0x4773f0 | Grundgriff 0.85; Hinterachshilfe kumulativ über Rad 2 und 3 (Datenrad 3 bekommt den Faktor doppelt); Handbremse hinten (0x6ffe28), über 0.2 plus 0.5; Rampe this+0x7c |
 | Startimpuls | 0x479640, 0x454f30 (Tabelle 0x705e44) | unter 15 mph startet der größte Längsschlupf m = min(s, Last/3·s) über 0.5 m/s Takte: Faktor = Tabelle(m) / Spalte [19 + Klasse] der Antriebsartzeile, Zahl = ftol((1.5 − Tabelle)·6 + (Rad & 1)), Takt 0.5 s, zählt nur bei 2.5 m/s Schlupf herunter, Schluss nach 1 s ohne Durchdrehen oder ab 0.3 rad Schräglauf. Gerade Zahl: Räder 1 und 2, ungerade: 0 und 3 (Datenreihenfolge, also je eine Seite; Caliko06 nennt die Räder FL, FR, RL, RR ohne Beleg, dann wären es Diagonalen) |
@@ -66,8 +69,9 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 |---|---|---|
 | Rundung `_ftol_nocw` | schneidet ab | Bruchteil wird in 0x583ea0 separat mit Float_Truncate gebildet |
 | Orthonormieren 0x40bd40 | vorn normieren, links = oben × vorn, oben = vorn × links | Reihenfolge nicht gelesen |
-| Spielzustände | immer Rennen (`*DAT_0073619c == 4`), Rennart über `Vehicle::set_mode` (Straße, Drag, Drift statt der Schalter [0x78a344]/[0x78a345]), CarState+0x3c0 = 0, car+0x38 = 0, car+0x86c = 0 | Werte zur Laufzeit |
-| Engine+0x74 | gesetzt (·1.05 für alle Autos) | Quelle car+0xd8 nicht verfolgt |
+| Spielzustände | Rennen (`*DAT_0073619c == 4`) ab GO, davor Zustand 2/3 über `Vehicle::set_pre_race` (RaceSimulation im Countdown); Rennart über `Vehicle::set_mode` (Straße, Drag, Drift statt der Schalter [0x78a344]/[0x78a345]), CarState+0x3c0 = 0, car+0x38 = 0, car+0x86c = 0 | Werte zur Laufzeit |
+| Zufall der Startfreigabe 0x564a80 | derselbe Xorshift, Zustand des Autos statt des globalen 0x6f227c | wiederholbare Läufe |
+| Countdown für KI und Prüffahrer | Handbremse 1, kein Gas (eigene Regel in `RaceSimulation`) | ob die KI im Original vor dem Start Gas gibt, ist nicht gelesen |
 | Bremsschalter car+0x3c→+0x1c | 0 (Bremsmoment ·0.15 bei Rückwärtsschlupf aktiv) | Wert unbekannt |
 | 0x47ac00 vor den Anschlagstößen | liefert 0 | nicht gelesen |
 | Startzustand | Leerlauf, Kupplung offen; Motor im Leerlauf | CarState+0x398/+0x3a0 vor dem ersten Bild unbekannt |
@@ -85,9 +89,12 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
   - Drift: `upgraded(..., DriveMode::Drift)` mischt nach 0x57f2b0 Masse (Zeile[9 + Gewicht]), Bodenträgheit +0x160 (Zeile[13 + Gewicht]) und Reifengriff (vorn 1 - Zeile[4], hinten Zeile[4], je mal Zeile[5 + Reifen]) zur Serie zurück und rastet +0x1c0 auf Zeile[18] (Heck 0.825). Die Schleife über die Reifen läuft laut Maschinencode genau einmal. Im Fahren: Grundgriff 1.0 statt 0.85, keine Heckhilfe 0x4773f0, Gegenlenktabelle 0x705f34, Gierdämpfung 0x479350 je Teilschritt mit Stand vom Bildanfang (Spalte = Schwierigkeit, Paartabelle 0x779aa4 in der eigenen Exe), Gleitfaktor wheel+0x180 der Hinterräder aus 0x705e1c.
   - Drag: Grundgriff 0.85 und Heckhilfe bleiben. 0x479290 hebt die Front: Moment -k um die Linksachse, k = Vorwärtsbeschleunigung (car+0x80 nach 0x426930) mal 1.5, begrenzt auf -3..4, mit Nitro 7, nur unter 5° Schräglauf. In den ersten 0.5 s Nitro (Engine+0x88 = Zündzeit, gesetzt in 0x4774a0) Motormoment mal 1.5 (0x46cff0) und Griff mal 0.6.
   - Offen: die dritte Art [0x78a346] mit fester Dämpfung -25 (0x479510, Schalter ungeklärt), Motorhitze Engine+0x8c im Drag (über 0.7 weniger Moment), Drag-Getriebe (+0x60 = 3, 0x46e940). 0x47a090 ist kein Startassistent, sondern eine Messfahrt fürs Debugging (Schalter 0x735fb0, 0-60-Messung) und wird nicht gebraucht.
-- Startimpuls 0x479640: Teil 1 (Griff mal 1 + DriveTrain+0x68 / Spalte) ist nachgebaut, aber wer DriveTrain+0x68 schreibt, ist offen (bleibt 0). Rücksetz-Schonzeit 0x4280a0 und Rennzustand 0x736194 == 4 sind nicht abgefragt (gilt immer). Die Lücke SKYLINE 0-60 (4.38 s gegen 3.56 s plus Schaltverlust) erklärt er nicht: Allrad schlupft beim Anfahren nicht genug, der Impuls startet nicht.
+- Startimpuls 0x479640: Teil 1 (Griff mal 1 + DriveTrain+0x68 / Spalte) ist nachgebaut. DriveTrain+0x68 schreibt nur die Drag-Schaltbewertung 0x46e940 (0x46e968..0x46ea1c: 0, 0.5, 0.85, 1, −1), im Straßenrennen bleibt es 0. Rücksetz-Schonzeit 0x4280a0 und Rennzustand 0x736194 == 4 sind nicht abgefragt (gilt immer).
+- Anfahren (Karte 3474): Der Abstand zum geloggten Lauf aus Caliko06 `docs/re/accel.md` (SKYLINE mit Teilen nach 1 s 9.9 m/s, bei uns 7.6 m/s) bleibt. Auf Anweisungsebene stimmt die Kette: Raddrehträgheit 0.01 (0x477100 schreibt 0x6f076c je Bild nach wheel+0x2c, gelesen in 0x587170 und 0x478570), Motorträgheit phys Motor +0xc (0x46cf80, Faktor 0x6b7240 = 1.0), Kupplung 0.04·c·Δomega in rad/s (0x46e270), Haftzweig −Schlupf/(r·h). Im 1. Gang gehen damit rund 28 % des Radmoments in Rad- und Motordrehung (4 · 0.01 / r² = 0.375 t, 0.0002 · (i·fd)² / r² = 0.345 t zur Masse 1.2 t). Das Modell in accel.md, das den Lauf trifft, rechnet ohne Drehträgheit und mit 1.05; ob der Lauf mit Nitro, rollend oder mit anderen Teilen entstand, ist dort nicht belegt.
+- Kupplung im Drift: RealDriver 0x461650 setzt DriveTrain+0x74 = Handbremse > 0.6 (0x4617a0..0x4617c0), wenn Driftmodus oder Driftrennen gilt und kein Drag. Mit +0x74 bleibt die Kupplung offen (Zustand 1) und das Gas zählt voll (0x46dcaa, 0x46ddc5). Nicht nachgebaut.
+- Handbremsen-Haltezeit RealDriver+0x280 (0x461a6d..0x461ac8): solange die Zeit läuft und das Auto fast steht, ist die Handbremse 1. Wer sie setzt, ist nicht gelesen.
 - Leistungsklasse: Werte des Spiels zum Abgleich liegen im Speicherabbild nicht vor.
-- Nitro: Tank, Zünden, Stop und Motorzuschlag nachgebaut (`Vehicle::nitrous_update`, Test `dynamics_nitrous`). Aus dem Code gelesen brennt ein Druck den ganzen Rest nach Abzug eines Schusses; ob das Spiel sich so anfühlt, ist ungeprüft. 0x479e20 ist kein Nitro, sondern eine verschleierte Tempoprüfung (XOR-Werte gegen die theoretische Höchstgeschwindigkeit). Offen: Flammen.
+- Nitro: Tank, Zünden, Stop und Motorzuschlag (Tabelle 0x6fff34) nachgebaut (`Vehicle::nitrous_update`, Test `dynamics_nitrous`). Aus dem Code gelesen brennt ein Druck den ganzen Rest nach Abzug eines Schusses; ob das Spiel sich so anfühlt, ist ungeprüft. 0x479e20 ist kein Nitro, sondern eine verschleierte Tempoprüfung (XOR-Werte gegen die theoretische Höchstgeschwindigkeit). Offen: Flammen.
 - Lenkhilfskraft 0x42a860 und 0x479c30 (Frontantrieb, langsam): Aufrufbedingungen hängen an Objekten car+0x30/+0x34.
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
 - Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, senkrecht mal 0.25, Anwendung 0x46a260/0x584f60). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Offen: Kontaktsuche über GJK und Aufprallzeit (0x467700, 0x471de0) statt unserer Kugeln, Wiederholung über mehrere Punkte, Sonderfall Reibung 0.1. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über Quader-Überlappung in der Ebene (eigen), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
@@ -101,11 +108,27 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | RX7, SKYLINE, GOLF in Ruhe | Summe der Radlasten = m·g auf 0.1 %, Einfederung < 0.5 mm |
 | RX7 Rechtskreis 15 m/s, Lenkung −0.25 | Querbeschleunigung 13.6 m/s², Wanken 1.80°, Federrechnung (k + 2·Stabi)·T²/2 ergibt 1.76° |
 | RX7 Anfahren / Bremsen | Nase +0.013 / −0.022 (Nicken), Vorderfeder beim Bremsen 24 mm eingefedert |
-| SKYLINE 0-60 mph | 4.38 s, Schaltpunkt 1→2 7900 U/min wie accel.md |
-| RX7 0-100 km/h, Bremsweg 100-0 | 4.63 s, 38.3 m |
+| SKYLINE 0-60 mph | 4.57 s (vor Karte 3474 4.38 s), Schaltpunkt 1→2 7900 U/min wie accel.md |
+| RX7 0-100 km/h, Bremsweg 100-0 | 4.78 s, 33.3 m (aus 100 km/h gleitend, `dynamics_benchmark`) |
+| Kennzahlen (`dynamics_benchmark`, FPU 24 Bit) | siehe unten |
 | Rückwärts mit Bremse aus dem Stand | Gang R, −5.6 m/s nach 2 s |
 | Determinismus | zwei Läufe bitgleich (Position, Wanken, Raddrehwinkel) |
 | Rennen 1001 und 1102 (KI, Autodrive) | alle Autos im Ziel |
+
+Kennzahlen vor und nach den Korrekturen der Karte 3474 (`dynamics_benchmark`; quer = Kreisfahrt bei 35 m/s wie die Zeitfahrt-Rechnung, Bremsen = Verzögerung 35 auf 17.5 m/s):
+
+| Auto | 0-60 mph | 0-100 km/h | v nach 1 / 2 s | Endtempo | Bremsweg 100-0 | quer | Bremsen |
+|---|---|---|---|---|---|---|---|
+| SKYLINE Serie, vorher | 4.38 s | 4.58 s | 6.6 / 13.8 m/s | 337.5 km/h | 29.1 m | 16.54 m/s² | 13.46 m/s² |
+| SKYLINE Serie, nachher | 4.57 s | 4.78 s | 6.5 / 13.3 m/s | 337.6 km/h | 29.1 m | 16.58 m/s² | 13.46 m/s² |
+| SKYLINE Teile aus accel.md, vorher | 3.57 s | 3.73 s | 7.9 / 16.6 m/s | 349.5 km/h | 22.5 m | 18.42 m/s² | 17.21 m/s² |
+| SKYLINE Teile aus accel.md, nachher | 3.72 s | 3.90 s | 7.6 / 15.9 m/s | 348.9 km/h | 22.5 m | 19.04 m/s² | 17.21 m/s² |
+| MIATA Serie, vorher | 7.45 s | 8.02 s | 3.2 / 8.3 m/s | 249.0 km/h | 33.4 m | 14.55 m/s² | 11.54 m/s² |
+| MIATA Serie, nachher | 7.70 s | 8.28 s | 3.6 / 8.0 m/s | 249.0 km/h | 33.4 m | 14.42 m/s² | 11.54 m/s² |
+| RX7 Serie, vorher | 4.55 s | 4.70 s | 4.4 / 11.1 m/s | 305.4 km/h | 33.3 m | 15.53 m/s² | 11.54 m/s² |
+| RX7 Serie, nachher | 4.65 s | 4.78 s | 4.3 / 11.1 m/s | 305.1 km/h | 33.3 m | 15.36 m/s² | 11.54 m/s² |
+
+Langsamer macht der Wegfall von 1.05 (rund 4 % mehr Zeit bis 60 mph), schneller das Abschalten der Ruhedämpfung unter Gas (MIATA nach 1 s 3.6 statt 3.2 m/s). Der Originallauf aus accel.md (SKYLINE mit Teilen 9.9 / 20.0 / 25.4 / 30.5 m/s nach 1 bis 4 s) wird damit nicht erreicht, siehe "Offen".
 
 Belegbilder: `runde2-dynamics-*.png` (Rundkurs 1001, RX7 mit Autodrive: Wanken in der Kurve, Gieren).
 
@@ -124,5 +147,5 @@ Belegbilder: `runde2-dynamics-*.png` (Rundkurs 1001, RX7 mit Autodrive: Wanken i
 
 - `app/race_mode.cpp` zeichnet das Auto mit `world_matrix()`; Wanken und Nicken sind damit sofort sichtbar. Räder einzeln (Paket car_visual): je Rad `wheel_matrix(i)` mit einer Drehung um die Radachse (y) um `wheel(i).spin_angle` davor; linke Räder (`wheel(i).left`) im Modell gespiegelt wie bisher.
 - Qualm und Spuren: `wheel(i).skid > 0.3` und `wheel(i).grounded`, Ort `wheel(i).contact`.
-- `engine/game/race_simulation.cpp`: keine Änderung nötig. Der Countdown hält das Auto mit Handbremse 1; Rückwärts über `brake` wie bisher.
+- `engine/game/race_simulation.cpp`: Im Countdown gilt `set_pre_race(true)` für alle Autos (Halten über den Impuls wie 0x477e09). Der Spieler fährt dabei mit seinen Eingaben, Gas dreht nur den Antrieb; KI und Prüffahrer stehen zusätzlich mit Handbremse 1. Rückwärts über `brake` wie bisher.
 - Kamera (`chase_camera.cpp`): unverändert über `position/forward/left/up/velocity`. Die Karosserie wankt jetzt; wer die Kamera ruhig will, nimmt `velocity` und die Waagrechte von `forward`.

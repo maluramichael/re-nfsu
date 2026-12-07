@@ -75,7 +75,7 @@ struct SuspensionInfo {
 struct BrakeInfo {
     float brake_torque = 0;      // +0x4: Bremsmoment je Rad = [+4] * 4 * Radbremseingang (0x587330, 0x6f0784 = 4)
     float handbrake_torque = 0;  // +0x8: Handbremse = [+8] * 10 * Eingang (0x6f0788 = 10)
-    float front_share = 0.5f;    // +0xc: Bremsanteil vorn; Eingang vorn 2*share*Bremse, hinten 2*(1-share) (0x4774a0)
+    float front_share = 0.5f;    // +0xc: Eingang hinten 2*[+0xc]*Bremse, vorn 2*(1-[+0xc]) (0x47792a..0x47794b)
 };
 
 // Kamerazeile (Datensatz+0xb60, 5 Zeilen zu 16 Byte; camera.md Abschnitt 4).

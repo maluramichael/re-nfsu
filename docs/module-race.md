@@ -185,27 +185,32 @@ Verkehr fehlt bei uns. Er macht das Original schwerer, erklärt also nicht, waru
 
 ### Zeiten und Rechnung
 
-Auto und Teile wie in der Karriere zum jeweiligen Zeitpunkt (MIATA, alle freien und bezahlbaren Stufen). Die Rechnung ist eine perfekte Fahrt auf derselben Linie: volle gemessene Quer- und Bremsbeschleunigung, Gas wie auf ebener Fläche, ohne Wände, Steigungen und Sprünge. Sie ist eine Schätzung auf wenige Prozent, keine untere Schranke.
+Auto und Teile wie in der Karriere zum jeweiligen Zeitpunkt (MIATA, alle freien und bezahlbaren Stufen). Die Rechnung ist eine perfekte Fahrt auf derselben Linie: volle gemessene Quer- und Bremsbeschleunigung, Gas wie auf ebener Fläche (mit Nitro aus einer zweiten Messfahrt, solange der Vorrat reicht), ohne Wände, Steigungen und Sprünge. Sie ist eine Schätzung auf wenige Prozent, keine untere Schranke.
 
-| Event | Strecke | Limit leicht / mittel / schwer | Prüffahrer | Rechnung | Rechnung mit Junkman |
-|---|---|---|---|---|---|
-| 7 | 1102 r | 115 / 105 / 95 | 127,5 | 110,5 | 110,5 |
-| 15 | 1104 | 172 / 162 / 152 | 202,2 | 166,7 | 162,7 |
-| 26 | 1105 | 170 / 156 / 144 | 184,2 | 155,5 | 151,1 |
-| 47 | 1103 r | 138 / 128 / 120 | 179,8 | 136,6 | 132,9 (RSX) |
-| 68 | 1106 | 147 / 137 / 127 | 182,5 | 140,6 | 136,2 |
-| 77 | 1107 r | 159 / 147 / 136 | 217,7 | 161,4 | 156,1 |
-| 97 | 1109 | 137 / 126 / 117 | 167,2 | 126,1 | 120,5 |
+Stand nach den Physik-Korrekturen der Karte 3474 (07.12.2026), in Klammern der Stand davor:
 
-- **Leicht:** rechnerisch in sechs Events möglich (bei 47 nur um 1 %), bei 77 knapp darüber. Ohne Fahrfehler bleiben dort 1 bis 9 % Luft.
-- **Mittel:** nur 26 und 97 liegen auf dem Limit, der Rest 3 bis 10 % darüber.
-- **Schwer:** nirgends, 8 bis 19 % darüber, mit Junkman noch 3 bis 16 %.
-- Ein anderes freigeschaltetes Auto hilft nicht (nur 77: RX7 160,8 s statt 161,4 s). Der MIATA hat bei uns die höchste Querbeschleunigung.
+| Event | Strecke | Nitro | Limit leicht / mittel / schwer | Prüffahrer | Rechnung | Rechnung mit Junkman |
+|---|---|---|---|---|---|---|
+| 7 | 1102 r | 0 s | 115 / 105 / 95 | 125,9 (127,5) | 111,4 (110,5) | 111,4 (110,5) |
+| 15 | 1104 | 2 s | 172 / 162 / 152 | 205,1 (202,2) | 168,0 (166,7) | 162,5 (162,7) |
+| 26 | 1105 | 2 s | 170 / 156 / 144 | 212,7 (184,2) | 156,8 (155,5) | 150,8 (151,1) |
+| 47 | 1103 r | 2 s | 138 / 128 / 120 | 180,6 (179,8) | 137,3 (136,6) | 134,0 (132,9, RSX) |
+| 68 | 1106 | 4 s | 147 / 137 / 127 | 181,0 (182,5) | 143,0 (140,6) | 136,0 (136,2) |
+| 77 | 1107 r | 4 s | 159 / 147 / 136 | 224,2 (217,7) | 163,5 (161,4) | 156,0 (156,1) |
+| 97 | 1109 | 6 s | 137 / 126 / 117 | 171,3 (167,2) | 129,1 (126,1) | 124,0 (120,5) |
+
+- **Leicht:** rechnerisch in sechs Events möglich (bei 47 nur um 0,5 %), bei 77 knapp darüber. Ohne Fahrfehler bleiben dort 0,5 bis 8 % Luft.
+- **Mittel:** keines, 0,5 bis 11 % darüber (26 und 97 am knappsten).
+- **Schwer:** nirgends, 9 bis 20 % darüber, mit Junkman noch 5 bis 17 %.
+- Ein anderes freigeschaltetes Auto hilft nicht (nur 77: RX7 162,0 s statt 163,5 s). Der MIATA hat bei uns die höchste Querbeschleunigung.
 - Junkman-Teile (Stufe 4) vergibt unser Spiel nicht. Gerechnet sind alle Belohnungen der vorher gewonnenen Events; ob man im Original je Event nur eines wählt (`MU_UG_JunkmanGiveth.fng`), ist ungeprüft.
+- Der Prüffahrer reagiert auf kleinste Rechenunterschiede (Strahlsuche), seine Zeiten schwanken zwischen zwei Physikständen um bis zu 15 %. Für den Vergleich zählt die Rechnung.
 
 ### Wo die Physik zu langsam sein kann
 
-Da ein Mensch im Original die schweren Limits trotz Verkehr schaffen soll (Annahme), fehlt uns vermutlich Tempo. Belegt ist bisher nur der Antritt: SKYLINE mit dem Teilestand aus Caliko06 `docs/re/accel.md` braucht bei uns 3,57 s auf 60 mph, der dort geloggte Lauf des Originals rund 3,1 bis 3,3 s (nach 1 s 7,9 gegen 9,9 m/s). Das ist ein Teil der Lücke, nicht die ganze. Für Kurvengriff und Bremsen, die in der Rechnung am meisten zählen, gibt es keine Messung des Originals. Auf 1109 (rund 2200 m) wirft die Landung auf einer Rampe das Auto außerdem mit bis zu 17,6 m/s nach oben (ungeprüft, ob das Original das auch tut).
+Da ein Mensch im Original die schweren Limits trotz Verkehr schaffen soll (Annahme), fehlt uns vermutlich Tempo. Karte 3474 hat PhysicsMover 0x4774a0 und alles Gerufene auf Anweisungsebene mit dem Nachbau verglichen (Liste und Adressen in `module-dynamics.md`). Gefunden und behoben: der Faktor 1.05 gilt bei keinem Auto (CarTypeInfo+0xd8 = 0), die Ruhedämpfung ist unter Gas aus (0x477729), Längskraftprojektion am gelenkten Rad (0x478570), Achsaufteilung beim Startimpuls (0x46e020), Rückschaltgrenze (0x46e5b0), Nitro-Moment aus 0x6fff34 und das Halten vor dem Start über den Impuls (0x477e09). Zusammen machen sie unsere Physik nicht schneller: Anfahren etwas langsamer (SKYLINE mit Teilen 3,72 statt 3,57 s auf 60 mph), Kurvengriff und Bremsen praktisch gleich.
+
+Der Antritt bleibt hinter dem geloggten Lauf aus Caliko06 `docs/re/accel.md` (nach 1 s 7,6 gegen 9,9 m/s). Die Kette Rad- und Motordrehträgheit, Kupplung, Haftzweig stimmt mit dem Code überein und kostet im 1. Gang rund 28 % des Radmoments; das Modell in accel.md, das den Lauf trifft, rechnet ohne Drehträgheit. Woher der Lauf genau stammt (Nitro, rollender Start, Teile), ist dort nicht belegt. Für Kurvengriff und Bremsen, die in der Rechnung am meisten zählen, gibt es keine Messung des Originals. Auf 1109 (rund 2200 m) wirft die Landung auf einer Rampe das Auto außerdem mit bis zu 17,6 m/s nach oben (ungeprüft, ob das Original das auch tut).
 
 Test: `race_time_trials` (Standard Event 7; `NFSU_TEST_TIME_TRIALS=all` fährt alle sieben und gibt die Tabelle aus, rund 6 Minuten).
 
