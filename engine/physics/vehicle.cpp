@@ -61,6 +61,8 @@ constexpr float kBurnoutThrottle = 0.8f;         // 0x6cc95c
 constexpr float kBurnoutSpeedMph = 10.0f;        // 0x6cca94
 constexpr float kBurnoutBrake = 0.05f;           // 0x6cc964
 constexpr float kWheelInertia = 0.01f;           // 0x6f076c
+constexpr float kRestThrottle = 0.3f;            // 0x6cc7b4 (0x47773d)
+constexpr float kRestPitch = 0.15f;              // 0x6b711c (0x47775b)
 
 // Wheel 0x586f10, 0x587170, 0x587220, 0x587330, 0x587740, 0x587830, 0x586da0
 constexpr float kAlignGain = 4.0f;               // 0x6cc908
@@ -517,8 +519,11 @@ void Vehicle::frame_setup(float dt) {
         w_[i].inertia = kWheelInertia;
     }
 
-    // car+0x38 == 0: Schalter body+0x130/+0x134/+0x138 an; ohne Radkontakt +0x138 aus.
-    body_.rest_damping = true;
+    // car+0x38 == 0: Schalter body+0x130/+0x134/+0x138 an; ohne Radkontakt +0x138 aus. Im Rennen (0x477729) ist die
+    // Ruhedämpfung +0x130 aus, sobald Gas > 0.3, oder wenn alle vier Räder aufliegen und |vorn.z| > 0.15 (CarState+0x38c,
+    // +0x58 vom Bild davor).
+    body_.rest_damping =
+        !(throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch));
     body_.damp_spin = true;
     body_.use_ground_inertia = wheels_on_ground_ != 0;
     body_.yaw_cap = info_.yaw_limit;  // body+0x1e0 = phys+0x288 (CarState+0x3c0 == 0)

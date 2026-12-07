@@ -126,6 +126,7 @@ public:
     float performance_measure() const { return perf_measure_; }  // RideInfo+0x428, Integral der Klasse
     float theoretical_top_speed() const { return top_speed_; }  // m/s, wo der Luftwiderstand die Beschleunigung einholt
     int launch_pulses() const { return pulse_.count; }
+    bool rest_damping() const { return body_.rest_damping; }  // Ruhedämpfung body+0x130 im letzten Bild
     // Nitro (CarState+0x3b0..+0x3bc, Ticks zu 4000 je s): brennt gerade bzw. Vorrat und Rest in Sekunden.
     bool nitrous_on() const { return nitro_.start != 0; }
     float nitrous_total() const { return float(nitro_.total) * kNitroTick; }

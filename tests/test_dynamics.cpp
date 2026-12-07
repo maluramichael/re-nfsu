@@ -36,6 +36,20 @@ const std::vector<CarInfo>& cars(const std::string& game_dir) {
 
 float roll_of(const Vehicle& v) { return std::asin(v.left().z); }  // positiv = linke Seite oben
 
+// Schiefe Ebene z = grade * x (bergauf in +x).
+class SlopeGround final : public GroundSource {
+public:
+    explicit SlopeGround(float grade) : grade_(grade) {}
+    bool query(const Vec3& p, GroundHit& out) const override {
+        const float n = 1.0f / std::sqrt(1.0f + grade_ * grade_);
+        out = GroundHit{grade_ * p.x, {-grade_ * n, 0, n}, false};
+        return true;
+    }
+
+private:
+    float grade_;
+};
+
 }  // namespace
 
 NFSU_TEST(dynamics_tables) {
@@ -386,6 +400,32 @@ NFSU_TEST(dynamics_contact_long_accel) {
     check(std::fabs(got - want) < 1e-5f, fmt("Längsbeschleunigung am gelenkten Rad %.4f (Formel 0x478570 %.4f)", got, want));
     check(std::fabs(contact_long_accel(ax, ay, yaw, attach, {1, 0, 0}, {0, 1, 0}) - (ax - yaw * attach.y)) < 1e-6f,
           "ungelenkt: nur ax - Gier * y");
+}
+
+NFSU_TEST_DATA(dynamics_rest_damping_switch) {
+    // 0x477729: im Rennen schaltet PhysicsMover die Ruhedämpfung body+0x130 ab, sobald Gas > 0.3 (0x6cc7b4) ist, oder
+    // wenn alle vier Räder aufliegen und |CarState+0x58| (vorn.z) über 0.15 (0x6b711c) liegt.
+    FlatGround ground;
+    Vehicle v(find_car_info(cars(game_dir), "RX7"), ground);
+    VehicleControls c;
+    for (int i = 0; i < 120; ++i) v.step(c, kDt);
+    const bool idle = v.rest_damping();
+    c.throttle = 0.29f;
+    v.step(c, kDt);
+    const bool low = v.rest_damping();
+    c.throttle = 0.31f;
+    v.step(c, kDt);
+    const bool high = v.rest_damping();
+    check(idle && low && !high, fmt("Ruhedämpfung im Stand %d, Gas 0.29 %d, Gas 0.31 %d", idle, low, high));
+    // Am Hang (vorn.z = sin 10 Grad) mit allen Rädern am Boden auch ohne Gas aus.
+    const SlopeGround slope(0.1763f);
+    Vehicle h(find_car_info(cars(game_dir), "RX7"), slope);
+    h.reset({0, 0, 0}, 0);
+    VehicleControls none;
+    none.handbrake = 1;
+    for (int i = 0; i < 60; ++i) h.step(none, kDt);  // reset stellt das Auto waagrecht, erst auf den Hang sinken
+    check(h.wheels_on_ground() == 4 && std::fabs(h.forward().z) > 0.15f && !h.rest_damping(),
+          fmt("Hang: vorn.z %.3f, Räder %d, Ruhedämpfung %d", h.forward().z, h.wheels_on_ground(), h.rest_damping()));
 }
 
 NFSU_TEST_DATA(dynamics_benchmark) {
