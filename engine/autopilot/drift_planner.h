@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "game/ai_driver.h"
+#include "game/race_simulation.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
 
@@ -15,7 +16,10 @@ class DriftPlanner {
 public:
     // route, collision und line müssen den Planer überleben; line liefert die Punkte der Fahrlinie (line_pose).
     // max_speed (m/s): darüber nimmt er beim Folgen der Linie das Gas weg.
-    DriftPlanner(const Route& route, const TrackCollision& collision, const AiDriver& line, float max_speed);
+    // score: statt der eigenen Schätzung rechnet jede Probefahrt mit einer Kopie der Wertung des Rennens (sim),
+    // kennt also Multiplikator, Verfall und Bonusbelag.
+    DriftPlanner(const Route& route, const TrackCollision& collision, const AiDriver& line, float max_speed,
+                 const RaceSimulation& sim, bool score);
 
     // Eingaben für das nächste Bild. car ist das Auto, das sie ausführt.
     VehicleControls drive(const Vehicle& car, float dt);
@@ -36,6 +40,8 @@ private:
     const TrackCollision& collision_;
     const AiDriver& line_;
     float max_speed_;
+    const RaceSimulation& sim_;
+    bool score_;
     VehicleControls current_;
     float hold_ = 0;
 };

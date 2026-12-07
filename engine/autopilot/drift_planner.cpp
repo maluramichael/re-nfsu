@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/drift_scoring.h"
 #include "game/racing_line.h"
 
 namespace nfsu::autopilot {
@@ -16,6 +17,7 @@ constexpr float kMinPlanSpeed = 6.0f;       // m/s, darunter nur der Linie nach
 constexpr float kMinSlip = 0.09f;           // rad, ab hier zählt die Wertung
 constexpr float kSpinSlip = 1.25f;          // rad, darüber dreht sich das Auto
 constexpr float kLineRoom = 3.0f;           // m neben der Linie ohne Abzug
+constexpr float kPointWeight = 0.02f;       // Wertungspunkte gegen die Abzüge für Lage und Richtung
 
 float wrap_angle(float a) {
     while (a > 3.14159265f) a -= 6.28318531f;
@@ -25,8 +27,9 @@ float wrap_angle(float a) {
 
 }  // namespace
 
-DriftPlanner::DriftPlanner(const Route& route, const TrackCollision& collision, const AiDriver& line, float max_speed)
-    : route_(route), collision_(collision), line_(line), max_speed_(max_speed) {}
+DriftPlanner::DriftPlanner(const Route& route, const TrackCollision& collision, const AiDriver& line, float max_speed,
+                           const RaceSimulation& sim, bool score)
+    : route_(route), collision_(collision), line_(line), max_speed_(max_speed), sim_(sim), score_(score) {}
 
 VehicleControls DriftPlanner::follow(const Vehicle& car) const {
     const Vec3 p = car.position();
@@ -50,6 +53,18 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
     float score = 0;
     float distance = route_.project(car.position()).distance;
     VehicleControls c;
+    // Kopie der Wertung: sie läuft mit der Probefahrt weiter, das Original bleibt.
+    DriftScoring points = *sim_.drift();
+    const float banked = points.total();
+    const float pending = points.current();
+    const RacerStatus& me = sim_.race().racer(0);
+    DriftFrame f;
+    f.dt = kProbeStep;
+    f.now = sim_.drift_clock();
+    f.progress = me.progress;
+    f.lap = (std::max)(me.max_lap, 0);
+    f.top_speed = car.theoretical_top_speed();
+    float last = distance;
     for (int i = 0; i < kHoldSteps + kFollowSteps; ++i) {
         if (i == 0) {
             c.steer = first.steer;
@@ -61,11 +76,29 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
         }
         car.step(c, kProbeStep);
         const float hit = resolve_wall_contacts(collision_, car, scratch, contacts);
-        if (hit > 1.0f) score -= 4.0f + hit;  // ab 5 verfällt die laufende Drift (0x43fbb0)
         const float slip = std::fabs(car.slip_angle());
         const float speed = car.speed();
-        if (car.forward_speed() > 8.0f && slip > kMinSlip && slip < kSpinSlip)
-            score += speed * speed / 100.0f * slip * kProbeStep * 4.0f;
+        if (score_) {
+            const float at = route_.project(car.position()).distance;
+            f.progress += route_.wrap_distance(at, last) / route_.length();
+            last = at;
+            f.now += kProbeStep;
+            f.speed = speed;
+            f.forward_speed = car.forward_speed();
+            f.slip = f.forward_speed < 1.0f ? 0.0f : car.slip_angle();
+            f.yaw_rate = car.yaw_rate();
+            f.impact = hit;
+            f.wall = hit > 0;
+            f.x = car.position().x;
+            f.y = car.position().y;
+            f.bonus_wheels = 0;
+            for (int k = 0; k < 4; ++k) f.bonus_wheels += car.wheel(k).grounded && car.wheel(k).surface == 3;
+            points.update(f);
+        } else {
+            if (hit > 1.0f) score -= 4.0f + hit;  // ab 5 verfällt die laufende Drift (0x43fbb0)
+            if (car.forward_speed() > 8.0f && slip > kMinSlip && slip < kSpinSlip)
+                score += speed * speed / 100.0f * slip * kProbeStep * 4.0f;
+        }
         if (slip > kSpinSlip && speed > 3.0f) score -= 3.0f * kProbeStep;
         if (!car.grounded()) score -= 2.0f * kProbeStep;
         if (i % 12 == 11 || i + 1 == kHoldSteps + kFollowSteps) {
@@ -79,6 +112,8 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
             score -= (std::max)(0.0f, off - kLineRoom) * 0.35f;
         }
     }
+    // Gutgeschriebenes ganz, die laufende Drift zum Teil (sie kann noch verfallen).
+    if (score_) score += (points.total() - banked + 0.6f * (points.current() - pending)) * kPointWeight;
     // Ende der Probefahrt: nicht quer oder rückwärts zur Strecke stehen.
     const RouteSample s = route_.project(car.position());
     const Vec3 v = car.velocity();

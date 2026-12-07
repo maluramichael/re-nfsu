@@ -138,6 +138,7 @@ public:
     int traffic_contacts() const { return traffic_contacts_; }
     // Drift-Wertung, nur im Driftrennen (sonst nullptr).
     const DriftScoring* drift() const { return drift_.get(); }
+    double drift_clock() const { return clock_; }  // Uhr der Wertung, für Probefahrten mit einer Kopie
     // Verkehr als Hindernisse auf der Route, Stand des letzten Physikschritts (auch für den Autopiloten).
     const std::vector<RoadObstacle>& obstacles() const { return obstacles_; }
     // Dragrennen (game/drag_race), sonst nullptr.
