@@ -4,7 +4,7 @@
 #   pwsh -File tools/autopilot.ps1 -To 8                   nur bis Event 8 gewonnen ist (oder NFSU_PLAY_TO)
 #   pwsh -File tools/autopilot.ps1 -From 23 [-To 30]       ab Event 23 mit dem Schnappschuss des letzten Laufs
 #                                                          (oder NFSU_PLAY_FROM)
-#   [-TimeoutMinutes 240] [-Difficulty 0..2] [-Overcar "1.8,2.2"] [-Game <spielverzeichnis>]
+#   [-TimeoutMinutes 240] [-Difficulty 0..2] [-Overcar "3,2.2"] [-Game <spielverzeichnis>]
 #   [-Bin <ordner mit nfsu.exe>]  zum Beispiel eine Kopie, damit währenddessen gebaut werden kann
 # Vorher bauen: pwsh -File tools/build.ps1. Log und Profil liegen in .local/autopilot/.
 # Exit 0: Ziel erreicht und außer dem Über-Auto keine Hilfe. Sonst 1 (Prüfung), 2 (Hänger), 124 (Zeitlimit).

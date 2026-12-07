@@ -3,7 +3,7 @@
 // Ohne NFSU_PILOT_EVENT tut der Fall nichts.
 //   NFSU_PILOT_EVENT=7,15   Events
 //   NFSU_PILOT_ATTEMPTS=4   höchstens so viele Fahrweisen je Etappe (Vorgabe 1)
-//   NFSU_PILOT_CAR=1.8,2.2  Über-Auto Leistung,Griff (Vorgabe kAutopilotCar)
+//   NFSU_PILOT_CAR=3,2.2    Über-Auto Leistung,Griff (Vorgabe kAutopilotCar)
 //   NFSU_PILOT_TRACE=0.5    alle 0,5 s Ort, Tempo und Fortschritt (Drag: auch Spur, freie Strecke, Hitze)
 #include <chrono>
 #include <cstdio>

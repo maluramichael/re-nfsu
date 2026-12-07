@@ -16,10 +16,11 @@ Unsichtbar, ohne Fokus und Ton, im Zeitraffer (`-turbo`). Log und Profil liegen 
 ## Ablauf
 
 1. Intro mit Enter überspringen, Profil "Autopilot" mit Namenseingabe anlegen, Hauptmenü, GO UNDERGROUND.
-2. Vor jedem Event fehlende freie Teile über CUSTOMIZE, PERFORMANCE im Shop kaufen.
-3. Karte, Briefing (MEDIUM), Rennen, Seiten nach dem Rennen. Verloren: Neustart über die Knöpfe nach dem Rennen, jedes Mal mit anderer Fahrweise, höchstens acht Versuche.
-4. Nach jedem Event abmelden, Profil neu laden, Stand vergleichen, Schnappschuss für `-From` ablegen.
-5. Nach dem Finale den Glückwunsch bestätigen, OPTIONS, CREDITS bis zur letzten Zeile.
+2. Vor jedem Event fehlende freie Leistungsteile über CUSTOMIZE, PERFORMANCE kaufen.
+3. Verlangt ein offenes Turnier Rufsterne (ab Event 14), Optikteile über CUSTOMIZE, VISUAL kaufen: Karosserie, Zubehör und Felgen, jeweils das Teil mit den meisten Punkten je Dollar, mit der Rückfrage vor dem Kauf. Lack, Vinyls und Aufkleber kauft er nicht.
+4. Karte, Briefing (MEDIUM), Rennen, Seiten nach dem Rennen. Verloren: Neustart über die Knöpfe nach dem Rennen, jedes Mal mit anderer Fahrweise, höchstens acht Versuche.
+5. Nach jedem Event abmelden, Profil neu laden, Stand vergleichen, Schnappschuss für `-From` ablegen.
+6. Nach dem Finale den Glückwunsch bestätigen, OPTIONS, CREDITS bis zur letzten Zeile.
 
 Hänger erkennt er selbst (Menü 90 s ohne Änderung, Rennen 120 s ohne Fortschritt: Neustart über die Pause, 900 s Rennzeit) und schreibt Bildschirm oder Event und den Zustand ins Log.
 
@@ -29,56 +30,64 @@ Hänger erkennt er selbst (Menü 90 s ohne Änderung, Rennen 120 s ohne Fortschr
 |---|---|
 | `engine/autopilot/autopilot` | Ablauf, Zählung, Hänger, Ergebniszeile |
 | `engine/autopilot/menu_pilot` | Menütasten und Einkauf |
-| `engine/autopilot/race_pilot` | Rennen: wählt den Fahrer, Drag selbst |
-| `engine/autopilot/road_planner` | Rundkurs, Sprint, Knockout: fahrbare Linie mit Probefahrten |
-| `engine/autopilot/drift_planner` | Drift: Probefahrten mit Kopien des Autos |
+| `engine/autopilot/race_pilot` | Rennen: wählt den Fahrer, holt im Drift ein festgefahrenes Auto heraus |
+| `engine/autopilot/road_planner` | Rundkurs, Sprint, Knockout, Zeitfahrt: fahrbare Linie mit Probefahrten |
+| `engine/autopilot/drag_planner` | Drag: Probefahrten mit der Spurwahl des Spiels |
+| `engine/autopilot/drift_planner` | Drift: Probefahrten mit Kopien des Autos und der Wertung |
+| `engine/autopilot/parallel` | verteilt die Probefahrten auf höchstens sechs Kerne |
 | `app/autopilot_glue` | tippt die Tasten ins Fenster, reicht das Gamepad ins Rennen |
 
-Seit Karte 3524 verlangen zehn Turniere (ab Event 14) Rufsterne. Der Autopilot kauft nur Leistungsteile; er lässt ein gesperrtes Turnier liegen, solange andere Events offen sind, und meldet sonst "kein fahrbares Event auf der Karte". Der Logiktest `autopilot_menus` kommt nicht an diese Stelle. Seit derselben Karte gelten außerdem alle Beläge der Strecken (Zeiten oben noch ohne sie gemessen).
+### Wie er fährt
+
+Alle Fahrer arbeiten gleich: Sie kopieren das eigene Auto, fahren mit der echten Fahrphysik und den Wänden ein paar Sekunden voraus, vergleichen die Wahlen und drücken die Tasten der besten. Verkehr und Gegner denken sie mit gleichem Tempo weiter. Im Drag läuft dazu eine Kopie der Spurwahl mit (`DragRace::with_player`), im Drift eine Kopie der Wertung (`RaceSimulation::drift_clock`). Die Kopien ändern am Rennen nichts. Ein Mensch kann so nicht rechnen: Der Autopilot belegt, dass es mit den Tasten eines Spielers eine Fahrt zum Sieg gibt, nicht, wie schwer sie ist.
+
+Zwei Befunde, die den Fahrer ausmachen:
+
+- Wandberührungen darf die Probefahrt nicht extra bestrafen, das verlorene Tempo steckt schon in der Physik. Mit Strafe war er auf den Zeitfahrten bis zu 15 s langsamer.
+- Das Linientempo wird am Serienauto gemessen: Mit dem Griff des Über-Autos dreht sich das Messauto schon bei wenig Lenkung.
 
 ## Hilfen
 
-Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 1,8 und Griff mal 2,2 (`-overcar`, Faktoren 1 bis 3). Sie steht in der Ergebniszeile. Wiederholen, Neustart und Zurücksetzen sind Funktionen des Spiels; ihre Zahl steht dort auch.
+Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (`-overcar`, Faktoren 1 bis 3). Sie steht in der Ergebniszeile. Wiederholen, Neustart und Zurücksetzen sind Funktionen des Spiels; ihre Zahl steht dort auch.
 
 ## Stand
 
-Voller Lauf am 07.12.2026 (`tools/autopilot.ps1`, MEDIUM, 102 s echt für 43 Minuten Spielzeit): **6 von 112 Events, Abbruch bei Event 7.** Finale und Abspann hat noch kein Lauf erreicht.
+Lauf von vorn am 07.12.2026 mit frischem Profil (`tools/autopilot.ps1 -To 72`, MEDIUM, 38 Minuten echt für 5 Stunden 7 Minuten Spielzeit): **72 von 112 Events gewonnen.** Der Lauf endete an der vorgegebenen Grenze, nicht an einem Hindernis. Finale und Abspann hat noch kein Lauf erreicht.
 
-| Event | Art | Ergebnis |
+Ergebniszeile: 72 Events gefahren, 72 gewonnen, 9 verloren, 10 wiederholt, 100 Etappen, 195 mal zurückgesetzt, 72 mal gespeichert und neu geladen (Stand jedes Mal gleich), Hilfen: 1 (Über-Auto Leistung x3, Griff x2.2).
+
+65 Events im ersten Versuch. Mehr Versuche brauchten:
+
+| Event | Art | Versuche |
 |---|---|---|
-| 1 | Rundkurs | gewonnen, 1. Versuch |
-| 2 | Sprint | gewonnen, 2. Versuch |
-| 3 | Drift | gewonnen, 1. Versuch (18951 Punkte) |
-| 4 | Drag | gewonnen, 1. Versuch |
-| 5 | Knockout | gewonnen, 1. Versuch |
-| 6 | Turnier, 3 Etappen | gewonnen, 1. Versuch |
-| 7 | Zeitfahrt, 1102 rückwärts | **verloren nach 8 Versuchen:** beste Zeit 115,6 s, Limit 105 s (EASY 115 s) |
+| 13 | Drift | 3 |
+| 17 | Drag | 2 |
+| 29 | Drag | 2 |
+| 44 | Drift, Strecke 1305 (fährt sich einmal fest) | 3 |
+| 47 | Zeitfahrt (128,7 s und 133,7 s, dann 125,0 s bei Limit 128 s) | 3 |
+| 58 | Knockout | 2 |
+| 65 | Drift | 2 |
 
-Ergebniszeile: 7 Events gefahren, 6 gewonnen, 9 verloren, 8 wiederholt, 17 Etappen, 6 mal zurückgesetzt, 6 mal gespeichert und neu geladen (Stand jedes Mal gleich), Hilfen: 1.
+Zeitfahrten: Event 7 in 100,3 s (Limit 105), 15 in 155,4 s (162), 26 in 133,8 s (156), 47 in 125,0 s (128), 68 in 131,4 s. Für Rufsterne hat er zwölf Optikteile gekauft.
 
-Der Rest des Wegs (Einkauf im Shop, Finale, Glückwunsch, Abspann) ist nur im Logiktest `autopilot_menus` mit vorgegebenen Rennergebnissen geprüft.
+Die Zeitlimits, Gegner und Regeln sind unverändert. Der Rest des Wegs ab Event 73 (samt Finale, Glückwunsch und Abspann) ist nur im Logiktest `autopilot_menus` mit vorgegebenen Rennergebnissen geprüft. Der Test belegt auch den Einkauf nur bis zwei Rufsterne; Turnier 102 verlangt vier, und ob Karosserie, Zubehör und Felgen dafür reichen, ist nicht gemessen.
 
-### Was hinter Event 7 wartet
+### Offen
 
-Messfahrt ohne Grafik mit demselben Fahrer, nicht der Autopilot-Lauf: Das Messwerkzeug hat verlorene Events als gewonnen gezählt, um weiterzukommen, bis zu sechs Versuche je Etappe. Gemessen bis Event 49 (Stand vor dem Merge der Style-Punkte, Werkzeug nicht eingecheckt). Von den Events 8 bis 49 scheiterten:
+- **Events 73 bis 112** hat der aktuelle Fahrer noch nicht in einem Lauf von vorn gesehen.
+- **Zeitfahrt 47** ist knapp: von den ersten drei Fahrweisen reicht erst die dritte, mit 3 s Reserve.
+- **Drift** hängt auf 1305 an einer Stelle auch nach "Zurücksetzen" wieder fest; der Straßenfahrer holt ihn meist heraus.
+- **Respots:** 195 mal "Zurücksetzen" in 100 Etappen, vor allem im Drift. Das ist eine Funktion des Spiels, aber kein sauberes Fahren.
 
-| Event | Art | Befund |
-|---|---|---|
-| 15 | Zeitfahrt, 1104 | beste 196,4 s, Limit 162 s |
-| 18 | Drift, 1302 | 34274 Punkte, Sieger 37263 |
-| 20 | Turnier, 4. Etappe Drag 1206 | Totalschaden oder Motorschaden in jedem Versuch |
-| 26 | Zeitfahrt, 1105 | beste 173,2 s, Limit 156 s |
-| 35, 37 | Rundkurs, 1006 rückwärts und 1005 rückwärts | kommt in 420 s nicht ins Ziel |
-| 47 | Zeitfahrt, 1103 rückwärts | beste 164,4 s, Limit 128 s |
+## Messfahrten
 
-Aus einer älteren Messfahrt (vor den Korrekturen an Drag und Gegenlenken), seitdem nicht neu gemessen: Drift in 50 und 64 zu wenige Punkte, Drag 55 Totalschaden (nur mit Über-Auto 3,0/3,0 gewonnen). Ab Event 65 ist nichts gemessen.
+`tests/test_pilot_event.cpp` fährt einzelne Karriere-Events mit demselben Fahrer ohne Grafik und Menüs, mit Zeitschritt und Zufallswert wie das Spiel mit `-turbo`:
 
-### Offen am Fahrer
+```
+NFSU_PILOT_EVENT=7,15 NFSU_PILOT_ATTEMPTS=4 .local/bin/nfsu_test.exe <spiel> pilot_event
+```
 
-- **Zeitfahrten** sind zu langsam. Der Straßenfahrer bremst und lenkt zu vorsichtig und dreht sich mit dem Über-Auto; ein stärkeres Über-Auto allein hilft nicht (Event 7 mit Faktor 3: 113,9 bis 127 s). Der Prüffahrer der Zeitfahrten (`LineDriver`) ist ohne Über-Auto auch nicht schnell genug (133,6 s) und kommt mit ihm nicht ins Ziel.
-- **Straße:** auf 1005 und 1006 rückwärts bleibt er hängen und setzt immer wieder an derselben Stelle zurück.
-- **Drift:** die Suche schaut nur 1 s voraus und kennt den Multiplikator der Wertung nicht.
-- **Drag:** an Sprüngen und endenden Spuren kommt es zum Totalschaden.
+`NFSU_PILOT_CAR=3,2.2` wählt das Über-Auto, `NFSU_PILOT_TRACE=1` schreibt jede Sekunde Ort und Tempo. Das ist ein Messwerkzeug und kein Nachweis: Die Events davor gelten als gewonnen, Leistungsteile sind ohne Menü gekauft, und die Rufsterne werden nicht geprüft. Die Zeitlupe der Sprungkamera gibt es nur im Spiel, einzelne Zeiten weichen deshalb ab.
 
 ## Was fehlt
 
