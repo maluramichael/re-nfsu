@@ -147,6 +147,12 @@ public:
     // 0x46cff0 und 0x479290. Die Fahrdaten für den Drift baut upgraded(..., DriveMode::Drift).
     void set_mode(DriveMode mode, int difficulty);
     DriveMode mode() const { return mode_; }
+    // Vor dem Start (Spielzustand 2 und 3, PhysicsMover 0x477e09..0x477f1b): Nach jedem Teilschritt löscht das
+    // Original den Impuls body+0x70, solange PhysicsMover+0x68 gesetzt ist. Das Auto steht, Motor, Kupplung und Räder
+    // laufen frei (Gas lässt die Räder durchdrehen). Gas über 0.5 hält fest; lässt der Fahrer danach los, gibt das
+    // Original das Auto zweimal (+0x6c = 2) für 0.4 bis 0.55 s frei. Ab dem Start (Zustand 4) ohne Wirkung.
+    void set_pre_race(bool on) { pre_race_ = on; }
+    bool held_at_start() const { return pre_race_ && hold_.held; }
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
     const CarInfo& info() const { return info_; }
@@ -332,6 +338,16 @@ private:
         float calm = 0;       // +0x3d4: Zeit ohne durchdrehendes Rad
     } pulse_;
     uint32_t rng_ = 0x2d0;    // Zufallszustand wie DAT_007361f8+0x2d0, je Auto fest
+    bool pre_race_ = false;   // Spielzustand 2/3 (*[0x736194] in 2..3): Halten vor dem Start
+    struct StartHold {        // PhysicsMover+0x60..+0x6c, Konstruktor 0x476f59
+        int64_t duration = 0; // +0x60: Freigabe in Ticks (4000 je s)
+        int64_t since = 0;    // +0x64: Uhr beim Freigeben
+        bool held = true;     // +0x68
+        bool pressed = true;  // +0x69
+        int releases = 2;     // +0x6c
+    } hold_;
+    void pre_race_hold();
+    float random_range(float lo, float hi);
 };
 
 }  // namespace nfsu

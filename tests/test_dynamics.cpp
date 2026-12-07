@@ -432,6 +432,40 @@ NFSU_TEST_DATA(dynamics_downshift_floor) {
     check(ok, "RX7 Rückschaltgrenzen mit -100 aus 0x6fff30:" + list);
 }
 
+NFSU_TEST_DATA(dynamics_pre_race_hold) {
+    // PhysicsMover 0x477e09..0x477f1b vor dem Start: Impuls nach jedem Teilschritt null, solange +0x68 gesetzt ist.
+    // Konstruktor: +0x68 = 1, +0x69 = 1, +0x6c = 2. Ohne Gas gibt das erste Bild das Auto für 0.4..0.55 s frei.
+    FlatGround ground;
+    const CarInfo& info = find_car_info(cars(game_dir), "SKYLINE");
+    Vehicle v(info, ground);
+    v.set_pre_race(true);
+    VehicleControls idle;
+    v.step(idle, kDt);
+    const bool released = !v.held_at_start();
+    for (int i = 0; i < 36; ++i) v.step(idle, kDt);  // 0.6 s
+    check(released && v.held_at_start(), fmt("ohne Gas erst frei (%d), nach 0.6 s gehalten (%d)", released, v.held_at_start()));
+    // Mit Gas: gehalten, das Auto steht, der Antrieb läuft (im 1. Gang hält die Reibung der Räder den Motor bei
+    // Leerlauf: das Moment am Rad reicht nicht, um die Gleitreibung zu überwinden).
+    VehicleControls gas;
+    gas.throttle = 1;
+    const Vec3 start = v.position();
+    float max_slip = 0;
+    for (int i = 0; i < 120; ++i) {
+        v.step(gas, kDt);
+        max_slip = std::fmax(max_slip, v.wheel(0).slip_speed);
+    }
+    const Vec3 d = v.position() - start;
+    check(v.held_at_start() && std::sqrt(dot(d, d)) < 0.1f && v.gear() == 1,
+          fmt("mit Gas gehalten: %.3f m bewegt, Schlupf bis %.1f m/s, %.0f U/min", std::sqrt(dot(d, d)), max_slip, v.rpm()));
+    // Start mit durchdrehenden Rädern gegen Start aus dem Stand: Zeit bis 60 mph.
+    v.set_pre_race(false);
+    float t_rev = 0, t_cold = 0;
+    while (v.forward_speed() < 26.82f && t_rev < 20) v.step(gas, kDt), t_rev += kDt;
+    Vehicle cold(info, ground);
+    while (cold.forward_speed() < 26.82f && t_cold < 20) cold.step(gas, kDt), t_cold += kDt;
+    check(t_rev < 20 && t_cold < 20, fmt("SKYLINE 0-60 mph nach Gas im Countdown %.2f s, aus dem Stand %.2f s", t_rev, t_cold));
+}
+
 NFSU_TEST(dynamics_axle_share) {
     // 0x46e020: beim Startimpuls mit CarState+0x3c8 = 1 bekommt Rad b 1 - p, mit 2 genau p (p = 0.35 mit beiden
     // Rädern am Boden, sonst 0.5); ab 3 Takten und ohne Impuls nach Drehzahl mit Sperre.

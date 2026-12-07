@@ -63,6 +63,9 @@ constexpr float kBurnoutBrake = 0.05f;           // 0x6cc964
 constexpr float kWheelInertia = 0.01f;           // 0x6f076c
 constexpr float kRestThrottle = 0.3f;            // 0x6cc7b4 (0x47773d)
 constexpr float kRestPitch = 0.15f;              // 0x6b711c (0x47775b)
+constexpr float kHoldThrottle = 0.5f;            // 0x6cc7dc (0x477e5a)
+constexpr float kHoldReleaseMin = 0.4f;          // 0x6b7114
+constexpr float kHoldReleaseMax = 0.55f;         // 0x6b7118
 
 // Wheel 0x586f10, 0x587170, 0x587220, 0x587330, 0x587740, 0x587830, 0x586da0
 constexpr float kAlignGain = 4.0f;               // 0x6cc908
@@ -359,15 +362,36 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
 
 // DriveTrain 0x46d760: Schaltpunkte zufällig um [-100, 0] verschieben (+0xc8..+0xd4 aus 0x6fff30/0x6b71ec..).
 void Vehicle::random_offsets() {
-    auto next = [this](float lo, float hi) {
-        const uint32_t u = rng_;
-        const uint32_t v = u ^ 0x1d872b41u;
-        const uint32_t w = (v >> 5) ^ v;
-        rng_ = (w << 27) ^ w ^ v;
-        return static_cast<float>(u % 0x7fffffffu) * 4.65661e-10f * (hi - lo) + lo;  // 0x6b5e7c
-    };
-    drivetrain_.up_offset = next(-100.0f, 0.0f);
-    drivetrain_.down_offset = next(-100.0f, 0.0f);
+    drivetrain_.up_offset = random_range(-100.0f, 0.0f);
+    drivetrain_.down_offset = random_range(-100.0f, 0.0f);
+}
+
+// Xorshift wie 0x46d760 und 0x564a80 (dort mit dem globalen Zustand 0x6f227c): (u mod 0x7fffffff) * 4.65661e-10.
+float Vehicle::random_range(float lo, float hi) {
+    const uint32_t u = rng_;
+    const uint32_t v = u ^ 0x1d872b41u;
+    const uint32_t w = (v >> 5) ^ v;
+    rng_ = (w << 27) ^ w ^ v;
+    return static_cast<float>(u % 0x7fffffffu) * 4.65661e-10f * (hi - lo) + lo;  // 0x6b5e7c
+}
+
+// PhysicsMover 0x477e09..0x477f1b, nach jedem Teilschritt in den Spielzuständen 2 und 3. Uhr in Ticks wie
+// [0x73ad24]. Freigabe: Dauer = ftol((0.4 + Zufall * 0.15) * 4000 + 0.5) (0x6b7114, 0x6b7118, 0x564a80).
+void Vehicle::pre_race_hold() {
+    StartHold& s = hold_;
+    if (s.duration < ticks() - s.since) s.held = true;  // 0x477e21..0x477e49 (fcompp: Dauer < vergangen)
+    if (throttle_ > kHoldThrottle) {
+        s.pressed = true;
+        s.held = true;
+    } else if (s.pressed && s.releases != 0) {
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
+        s.duration = static_cast<int64_t>(random_range(kHoldReleaseMin, kHoldReleaseMax) * 4000.0f + 0.5f);
+        s.since = ticks();
+        s.held = false;
+        --s.releases;
+        s.pressed = false;
+    }
+    if (s.held) body_.momentum = Vec3{};
 }
 
 // Setzt das Auto auf den Boden. Entspricht ChildBody::SetPlacement 0x584b80 und PhysicsMover::InitWheelParams
@@ -502,7 +526,10 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     // Teilschritte: n = int(dt / 0.0044) + 1 (0x477d56).
     const int n = static_cast<int>(dt / kSubstepTarget) + 1;
     const float h = dt / static_cast<float>(n);
-    for (int i = 0; i < n; ++i) integrate(h);
+    for (int i = 0; i < n; ++i) {
+        integrate(h);
+        if (pre_race_) pre_race_hold();
+    }
     refresh_state();
     // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
     forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);

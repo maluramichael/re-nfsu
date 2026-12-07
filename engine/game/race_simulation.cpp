@@ -182,6 +182,9 @@ void RaceSimulation::physics_step(bool running) {
             r.knocked_for += kStep;
             if (r.knocked_for >= kKnockoutFade) continue;  // verschwunden: keine Fahrphysik mehr
         }
+        // Vor dem Start hält PhysicsMover 0x477e09 jedes Auto über den Impuls fest (Vehicle::set_pre_race); der Spieler
+        // kann dabei Gas geben, der Antrieb läuft frei. Vor den Fahrern setzen: der Prüffahrer plant mit einer Kopie.
+        r.vehicle->set_pre_race(!running);
         if (i == 0 && test_pilot_ && running) {
             // Test-Pilot: auf der geglätteten Linie weiter, Blickrichtung entlang der Route.
             const Route& route = race_->route();
@@ -210,13 +213,15 @@ void RaceSimulation::physics_step(bool running) {
             player_controls_.nitrous = false;
         }
         if (!running) {
-            // Eigene Regel: im Countdown mit der Handbremse festhalten. Bremse allein würde bei Stillstand den
-            // Rückwärtsgang einlegen (Automatik in vehicle.cpp) und das Auto rückwärts fahren lassen.
-            c.throttle = 0;
-            c.brake = 0;
-            c.handbrake = 1;
             c.shift = 0;
             c.nitrous = false;
+            if (r.ai || r.pilot) {
+                // Eigene Regel für KI und Prüffahrer: im Countdown mit der Handbremse stehen. Bremse allein würde bei
+                // Stillstand den Rückwärtsgang einlegen (0x461a60) und in den Freigaben von 0x477e09 rückwärts rollen.
+                c.throttle = 0;
+                c.brake = 0;
+                c.handbrake = 1;
+            }
         }
         r.last_controls = c;
         if (running && r.ai && i != 0) update_rubber_band(i);
