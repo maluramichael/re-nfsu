@@ -42,7 +42,7 @@ inline CarMaterialConstants gate_car_material(CarMaterialConstants c, uint32_t m
 
 // Aussehen einer Zeichengruppe eines Auto-Solids.
 struct SurfaceLook {
-    uint32_t texture = 0;          // Texturhash im TextureCache; unbekannt = weiße Ersatztextur
+    uint32_t texture = 0;          // Texturhash im TextureCache; unbekannt = Gruppe wird nicht gezeichnet
     CarMaterialConstants material; // ungeklemmte Werte nach 0x40fae0, die Regel oben wendet CarMesh beim Zeichnen an
     uint32_t mesh_flags = 0x4180;  // Netzflags des Solids
     bool translucent = false;      // TPK +0x56 != 0: Alphablending; RenderQueue_BindMaterial 0x40f3d0 setzt dann für

@@ -260,6 +260,8 @@ private:
         }
         if (info_.is_traffic() && options_.traffic_skin > 1)
             remap(string_hash(car + "_SKIN1"), string_hash(car + "_SKIN" + std::to_string(options_.traffic_skin)));
+        // Motorteile: GLOBAL_SKIN1 bekommt dieselbe Haut wie <AUTO>_SKIN1 (0x580c67..0x580c73, Eintrag 0x56a6bd).
+        remap(string_hash("GLOBAL_SKIN1"), mapped_texture(string_hash(car + "_SKIN1")));
         for (const char* key : kWindowKeys) remap(string_hash(key), string_hash("WINDOW"));
         for (uint32_t key : kWindow2Keys) remap(key, string_hash("WINDOW2"));
         // Fahrerfigur: 0x56a130 setzt für DRIVER den Wert DRIVER_MALE.
@@ -673,7 +675,10 @@ void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, cons
 void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& textures, const CarScene& scene,
                            const CarPose& pose) const {
     const bool front_end = scene.lighting == CarLightingScene::FrontEnd;
-    IDirect3DTexture9* texture = textures.find(front_end ? shadow_texture_front_end_ : shadow_texture_);
+    // Ohne Schattentextur kein Schatten: 0x56ac62 sucht sie ohne Ersatz, Render springt bei 0 vorbei (0x56f22f).
+    const uint32_t hash = front_end ? shadow_texture_front_end_ : shadow_texture_;
+    if (!textures.drawable(hash)) return;
+    IDirect3DTexture9* texture = textures.find(hash);
     // Höhe über dem Boden (im Spiel aus der Bodenabfrage) ist hier 0: Auto steht (vermutet für Sprünge).
     const float lift = 0.0f;
     const float grow = kShadowHeightGrowth * lift + 1.0f;

@@ -1,19 +1,24 @@
 // Auto aus der Teile-Datenbank: GLOBALB-Leser (Teile, CarTypeInfo, Materialien), Marker, Zusammenbau aller Autos.
 // Erwartungswerte: Caliko06 docs/re/car_assets.md, tuning.md, assets.md und die Spieldaten selbst.
 // Bilder: NFSU_CAR_SHOTS=<ordner> setzen, dann rendert car_model_screenshots drei Autos als BMP (sonst übersprungen).
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "assets/car_parts.h"
+#include "assets/car_presets.h"
 #include "assets/chunk.h"
 #include "assets/solid.h"
 #include "assets/solid_markers.h"
 #include "check.h"
+#include "core/background.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "gfx/com_ptr.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
@@ -272,6 +277,81 @@ NFSU_TEST_DATA(car_assemble_rim) {
         if (p.slot == CarSlot::Wheel && a.solids[p.solid].hash == string_hash("BBS_STYLE01_17_23_A")) ++wheels;
     check(wheels == 4, "RX7 mit BBS-Felge: 4 Räder aus Cars/WHEELS (" + n(wheels) + ")");
     check(a.problems.empty() && a.missing_textures.empty(), "RX7 mit BBS-Felge: alle Teile und Texturen gefunden");
+}
+
+// Karriere-Gegner tragen Aufkleberflächen mit den Platzhaltern DUMMY_DECAL1..8 (#3495). Das Spiel setzt dafür
+// DEFAULTALPHA ein (0x56c3d0) und reiht die Gruppen nicht ein (0x40c910): nichts davon ist zu sehen, kein Weiß.
+NFSU_TEST_DATA(car_preset_textures) {
+    const CarCatalog& cat = catalog(game_dir);
+    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    std::set<uint32_t> expected = {0xd563656d, 0x21551b25};  // zwei Lichtschlüssel ohne Ersatz, in keinem Paket
+    for (char c = '1'; c <= '8'; ++c) expected.insert(string_hash(std::string("DUMMY_DECAL") + c));
+    size_t built = 0, unexpected = 0;
+    for (const CarPreset& p : presets) {
+        CarOptions o;
+        o.parts = p.parts;
+        try {
+            const CarAssembly a = assemble_car(cat, p.car, o);
+            ++built;
+            for (const uint32_t h : a.missing_textures) unexpected += !expected.count(h);
+        } catch (const std::exception&) {  // *_BASE mit Vinyl als Lack und eine leere Zeile
+        }
+    }
+    check(built > 170 && unexpected == 0, n(built) + " Presets: nur Aufkleberplätze und zwei Lichtschlüssel ohne Textur, " +
+                                              "unerwartet " + n(unexpected) + " (GLOBAL_SKIN1 wird zur Lackhaut)");
+
+    // Gezeichnet sieht EDDIE_SKYLINE mit leeren Aufkleberplätzen aus wie ohne die Aufkleberteile (Slots 19..29).
+    const auto eddie = std::find_if(presets.begin(), presets.end(),
+                                    [](const CarPreset& p) { return p.key == "EDDIE_SKYLINE"; });
+    check(eddie != presets.end(), "Preset EDDIE_SKYLINE da");
+    if (eddie == presets.end()) return;
+    CarOptions with, without;
+    with.parts = eddie->parts;
+    for (const auto& part : eddie->parts)
+        if (part.first < 19 || part.first > 29) without.parts.push_back(part);
+    check(without.parts.size() < with.parts.size(), "EDDIE_SKYLINE hat Aufkleberteile");
+
+    set_background_mode();
+    Window window("nfsu test car presets", 320, 240, false);
+    Device device(window.handle(), window.width(), window.height());
+    IDirect3DDevice9* d3d = device.get();
+    TextureCache textures(d3d);
+    cat.upload_textures(textures);
+    auto render = [&](const CarOptions& o) {
+        const CarModel car(d3d, textures, assemble_car(cat, eddie->car, o));
+        std::vector<uint32_t> pixels;
+        if (!device.begin_frame(0xff000000)) return pixels;
+        setup_fixed_function(d3d);
+        CarScene scene;
+        scene.view = Mat4::look_at({3.2f, 4.1f, 1.8f}, {0, 0, 0.2f}, {0, 0, 1});
+        scene.projection = Mat4::perspective(0.8f, 320.0f / 240.0f, 0.1f, 100.0f);
+        scene.shadow = false;  // der Schatten richtet sich nach dem Hüllquader aller Teile
+        car.draw(d3d, textures, scene, CarPose{});
+        device.end_frame();
+        ComPtr<IDirect3DSurface9> back, copy;
+        D3DSURFACE_DESC desc;
+        D3DLOCKED_RECT lr;
+        if (FAILED(d3d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) || FAILED(back->GetDesc(&desc)) ||
+            FAILED(d3d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
+                                                    nullptr)) ||
+            FAILED(d3d->GetRenderTargetData(back.get(), copy.get())) ||
+            FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY)))
+            return pixels;
+        for (UINT y = 0; y < desc.Height; ++y) {
+            const auto* row = reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch);
+            pixels.insert(pixels.end(), row, row + desc.Width);
+        }
+        copy->UnlockRect();
+        return pixels;
+    };
+    const std::vector<uint32_t> a = render(with), b = render(without);
+    size_t lit = 0, differing = 0;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i) {
+        lit += (b[i] & 0xffffff) != 0;
+        differing += a[i] != b[i];
+    }
+    check(lit > 5000 && a.size() == b.size() && differing == 0,
+          "Auto im Bild (" + n(lit) + " Pixel), leere Aufkleberplätze unsichtbar (" + n(differing) + " Pixel anders)");
 }
 
 // Rendert drei Autos in ein Fenster und speichert BMPs. Nur mit NFSU_CAR_SHOTS=<ordner>.

@@ -43,6 +43,18 @@ car.ground_offset();                          // Ursprung liegt so weit über de
 
 `CarAssembly::problems` nennt fehlende Teileordner oder Marker, `absent_parts` Teile, deren Solid in keiner Datei steht (dann zeichnet auch das Spiel nichts), `missing_textures` Texturhashes, die nach der Umleitung in keinem Paket liegen. Alles drei ist für alle 35 Autos leer bis auf `absent_parts` (Serienspoiler vieler Autos, Kofferraum SKYLINE).
 
+### Texturen ohne Datei (Karte 3495)
+
+Bei den Preset-Autos der Karrieregegner (`FrontB` 0x30220) bleiben dagegen Hashes übrig, die in keiner Datei der Installation stehen. Vorher zeichnete die Engine sie deckend weiß, zu sehen als helle Rechtecke auf Haube, Türen und Scheiben.
+
+- **Regel (V).** Das Spiel reiht eine Gruppe mit DEFAULTALPHA nicht ein (`0x40c910`, siehe `module-world_render.md`, "Fehlende Texturen"). Vorher tauscht `0x53f540` die Records der Solid-Texturtabelle nach der Ersatztabelle des Autos aus. `CarMesh::draw` lässt solche Gruppen aus (`TextureCache::drawable`).
+- **Aufkleberplätze (V).** `DUMMY_DECAL1..8` auf den Teilen der Slots 19..29. `CarRenderInfo::UpdateDecalTextures 0x56c3d0` (Name: Caliko06 `census/names.tsv`) setzt für alle acht zuerst DEFAULTALPHA ein und trägt danach die gewählten Aufkleber des Presets ein. Leere Plätze sind also auch im Original unsichtbar. **Offen:** die gewählten Aufkleber selbst sind nicht nachgebaut, dort fehlt im Nachbau das Bild.
+- **`GLOBAL_SKIN1` (V).** Motorteile (NEON, SUPRA). `0x580b00` gibt dafür dieselbe Haut wie für `<AUTO>_SKIN1` (`0x580c67..0x580c73`, Ersatztabelle `0x56a6bd`), der Nachbau leitet sie genauso um.
+- **Zwei Lichtschlüssel (I).** `CIVIC_KIT00_BRAKELIGHT_RIGHT` (0xd563656d, Spoiler) und 0x21551b25 (`S2000_KIT06_FRONT_BUMPER_A`) bleiben ohne Ersatz und werden ausgelassen. Ob die Ersatztabelle des Spiels sie bei gewechselten Lichtteilen abdeckt, ist nicht nachgelesen.
+- **Schatten (V).** `0x56ac62` sucht `<AUTO>_SHADOWIG`/`_SHADOWFE` ohne DEFAULTALPHA-Rückfall, `0x56f22f` lässt den Schatten bei 0 aus. Betrifft nur Verkehrsautos, denen eine der beiden Texturen fehlt.
+
+Prüfung: Test `car_preset_textures`. Serienautos und die Menüszene hatten keine weißen Flächen.
+
 ## Belegte Formatfakten
 
 | Fakt | Beleg |

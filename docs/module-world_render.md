@@ -108,7 +108,7 @@ Fehlende Hashes je Strecke (Test `world_textures_all_tracks`, Obergrenzen):
 | 1301..1304 | 257 | 728 / 729 |
 | 1305..1308 | 231 | 621 |
 
-Autos: `0x40c910` hat auch Aufrufer im Autozeichnen (`0x56f549` u. a.), dort gilt dieselbe Regel (I, nicht nachgelesen). `Model::draw` zeichnet unbekannte Hashes weiter weiß.
+Autos zeichnen über dieselbe Funktion (`0x56f549` u. a.) und folgen derselben Regel, siehe `module-car_visual.md`, "Texturen ohne Datei". Die Menüszene löst ihre Lücken selbst auf (`module-frontend.md`). `Model::draw`, das nur sie benutzt, hat deshalb keine eigene Abfrage.
 
 ## Was das Modul kann (Stand Runde 1, weiter gültig)
 

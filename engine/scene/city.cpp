@@ -31,13 +31,6 @@ constexpr uint32_t kSkydomeEnvmapHash = 0x72923c81;  // "SKYDOME_ENVMAP"
 // Effect_BindHeadlightTextures 0x40e740 / 0x40e900: Texture_FindByHash("HEADLIGHTS"), liegt in GLOBALB.
 constexpr uint32_t kHeadlightsTextureHash = 0x28eefa9c;
 
-// Platzhalter für "keine Textur", Record in GLOBALB (string_hash("DEFAULTALPHA"), statisch gesetzt bei 0x689af0
-// nach [0x78a4d0]). Solid_ResolveTextures 0x53f9b0 sucht jeden Textur-Hash mit Texture_FindByHash 0x5461c0(h, 1, 0),
-// das für Unbekanntes diesen Record liefert ([0x735514], gemerkt bei 0x5459aa). Solid_QueueGroups 0x40c910 reiht
-// Gruppen mit ihm nicht ein (0x40ca03..0x40ca0c: cmp [Record +0x24], [0x78a4d0]; je): nichts davon ist zu sehen.
-// Namen: Caliko06 census/names_assets.tsv (0x545900), census/names_carfx.tsv (0x40c910).
-constexpr uint32_t kDefaultAlphaHash = 0x66994f4a;
-
 // RenderQueue_BindMaterial 0x40f43c: mov esi, 0xaa als ALPHAREF, wenn Texturrecord +0x55 == 1.
 constexpr DWORD kWorldAlphaRef = 0xaa;
 
@@ -381,7 +374,7 @@ void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::
             if ((blend != TextureBlend::None) != (pass == WorldPass::Blended)) continue;
             // Unbekannte Textur oder DEFAULTALPHA: nicht zeichnen. Geprüft wird der Hash des Solids, nicht das Bild
             // der Texturanimation (das Spiel prüft den Eintrag beim Einreihen).
-            if (hash == kDefaultAlphaHash || !f.textures->contains(hash)) {
+            if (!f.textures->drawable(hash)) {
                 ++stats_.groups_without_texture;
                 continue;
             }

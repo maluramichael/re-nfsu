@@ -72,7 +72,8 @@ void CarMesh::draw(IDirect3DDevice9* device, const TextureCache& textures, const
     device->SetIndices(indices_.get());
     for (size_t i = 0; i < groups_.size(); ++i) {
         const SurfaceLook& look = looks[i];
-        if (look.translucent != translucent_pass) continue;
+        // Unbekannte Textur (leere Aufkleberplätze) zeichnet das Spiel nicht (0x40c910, siehe kDefaultAlphaHash).
+        if (look.translucent != translucent_pass || !textures.drawable(look.texture)) continue;
         // 0x40fae0: Materialkonstanten nach der Flag-Regel.
         const CarMaterialConstants m = gate_car_material(look.material, look.mesh_flags, p.reflections);
         const float block[6][4] = {
