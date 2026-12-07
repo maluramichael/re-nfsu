@@ -20,6 +20,7 @@ enum class Screen {
     OptionsControls,
     RideSelect,  // CUSTOMIZE RIDE: Autowahl (MU_MainMenuCarCustomize)
     Garage,      // Optik und Knoten der Garage (garage_screens.h)
+    Profile,     // USER PROFILE vor dem Hauptmenü (profile_screens.h)
 };
 
 inline bool is_career_screen(Screen s) {

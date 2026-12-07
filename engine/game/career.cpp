@@ -25,6 +25,10 @@ int upgrade_category(int path) {
 Career::Career(std::vector<CareerEvent> events, std::vector<UpgradePrice> prices)
     : events_(std::move(events)), prices_(std::move(prices)) {}
 
+void Career::reset() {
+    *this = Career(std::move(events_), std::move(prices_));
+}
+
 void Career::new_game(const std::string& car, int difficulty, int car_price) {
     std::fill(std::begin(status_), std::end(status_), uint8_t(0));
     open_.clear();

@@ -1,0 +1,250 @@
+// USER PROFILE auf den Originalpaketen ohne Grafik: anlegen, laden, wechseln, löschen, Spielstand je Profil.
+#include <string>
+#include <vector>
+
+#include "assets/chunk.h"
+#include "check.h"
+#include "core/file.h"
+#include "core/hash.h"
+#include "frontend/feng_text.h"
+#include "frontend/front_end_flow.h"
+#include "game/career.h"
+#include "game/profiles.h"
+#include "temp_folder.h"
+
+using namespace nfsu;
+using namespace nfsu::frontend;
+using nfsu::test::check;
+using nfsu::test::TempFolder;
+
+namespace {
+
+constexpr uint32_t kExists = 0xe4be358d, kTooMany = 0x797e05e6, kNewLabel = 0x97a7ed57;
+
+Career load_career(const std::string& game_dir) {
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    return Career(load_career_events(frontb), load_upgrade_prices(frontb));
+}
+
+bool shown(const PackagePlayer& p, const std::string& name) {
+    const int o = find_named(p, name);
+    return o >= 0 && p.state(size_t(o)).visible;
+}
+std::string text(const PackagePlayer& p, const std::string& name) {
+    const int o = find_named(p, name);
+    if (o < 0 || !p.state(size_t(o)).has_text) return {};
+    std::string out;
+    for (const char16_t c : p.state(size_t(o)).text) out += char(c);
+    return out;
+}
+uint32_t label(const PackagePlayer& p, const std::string& name) {
+    const int o = find_named(p, name);
+    return o >= 0 && !p.state(size_t(o)).has_text ? p.state(size_t(o)).label_hash : 0;
+}
+std::string focused(const PackagePlayer& p) {
+    return p.focus() >= 0 ? p.package().objects[size_t(p.focus())].name : std::string("(keiner)");
+}
+std::string dialog_package(const FrontEndFlow& flow) {
+    return flow.dialog() ? flow.dialog()->package().name : std::string("(keins)");
+}
+void type(FrontEndFlow& flow, const std::string& s) {
+    for (const char c : s) flow.type_char(c);
+}
+// Hauptmenü -> Rückfrage -> OK.
+void log_out(FrontEndFlow& flow) {
+    flow.press(MenuKey::Back);
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(frontend_profiles) {
+    const TempFolder dir("nfsu_test_fe_profiles");
+    Career old = load_career(game_dir);
+    old.new_game("MIATA", 1, 0);
+    dir.write("alt.txt", old.save());
+
+    Career career = load_career(game_dir);
+    Profiles profiles(dir.path(), dir.file("alt.txt"));
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(&profiles);
+    flow.update(3000);
+    using Screen = FrontEndFlow::Screen;
+    check(flow.screen() == Screen::Profile && flow.player().package().name == "MU_UG_NewOrLoad_PC2.fng",
+          "ohne Profil beginnt das Menü mit MU_UG_NewOrLoad_PC2");
+    check(focused(flow.player()) == "NewProfile" && !shown(flow.player(), "Player_DATA_01"),
+          "leere Liste: NEW DRIVER PROFILE gewählt, keine Zeilen");
+    const PackagePlayer* bar = flow.middle();
+    check(bar && shown(*bar, "Quit_text") && shown(*bar, "Next_text") && shown(*bar, "DeleteProfile_text") &&
+              !shown(*bar, "Back_text") && !shown(*bar, "Customize_text") && !shown(*bar, "Default_text"),
+          "Leiste: Quit, Next, Delete Profile");
+
+    flow.press(MenuKey::Back);
+    flow.press(MenuKey::Delete);
+    check(flow.screen() == Screen::Profile && !flow.dialog(), "kein Zurück, ohne Auswahl nichts zu löschen");
+
+    type(flow, "x");
+    check(!flow.typing() && !flow.take_quit_request(), "Zeichen ohne offenes Feld gehen verloren");
+    flow.press(MenuKey::Accept);
+    check(flow.typing() && text(flow.player(), "NewProfile") == "|", "Annehmen öffnet die Namenseingabe");
+    type(flow, "Mxx1");
+    flow.press(MenuKey::Left);  // vor die 1
+    flow.press(MenuKey::Back);  // Rücktaste, zweimal: beide x weg
+    flow.press(MenuKey::Back);
+    type(flow, "a");
+    flow.update(1);
+    check(flow.typing() && text(flow.player(), "NewProfile") == "Ma|",
+          "Knopf zeigt den Text mit Schreibmarke vor der 1: " + text(flow.player(), "NewProfile"));
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::MainMenu && profiles.current() == "Ma1",
+          "Name bestätigt: Hauptmenü mit Profil " + profiles.current());
+    check(career.active() && career.car() == "MIATA", "erstes Profil hat die vorhandene Karriere");
+
+    flow.press(MenuKey::Back);
+    check(dialog_package(flow) == "GenericDialog.fng" && focused(*flow.dialog()) == "button2",
+          "Zurück im Hauptmenü fragt nach, Cancel vorgewählt: " + dialog_package(flow));
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::MainMenu && !flow.dialog(), "Cancel bleibt angemeldet");
+    flow.take_save_request();
+    log_out(flow);
+    check(flow.screen() == Screen::Profile && flow.take_save_request(), "OK meldet ab und will speichern");
+    check(focused(flow.player()) == "menubar1" && text(flow.player(), "Player_DATA_01") == "Ma1",
+          "Liste: erstes Profil gewählt");
+
+    // Zweites Profil: leerer Stand, Belohnungsstrecken und -autos gesperrt.
+    flow.press(MenuKey::Up);
+    check(focused(flow.player()) == "NewProfile", "über der Liste liegt NEW DRIVER PROFILE");
+    flow.press(MenuKey::Accept);
+    type(flow, "Eva\r");
+    check(flow.screen() == Screen::MainMenu && profiles.current() == "Eva" && !career.active() && career.cash() == 0,
+          "neues Profil Eva beginnt ohne Karriere");
+    flow.press(MenuKey::Accept);  // QUICK RACE
+    flow.press(MenuKey::Accept);  // Circuit
+    flow.press(MenuKey::Accept);  // Strecke 1001
+    check(flow.screen() == Screen::TrackSelect && flow.track_id() == 1001, "Strecke 1001 ist am Anfang gesperrt");
+    while (flow.track_id() != 1003) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::CarSelect, "1003 ist frei: Autowahl");
+    auto locked = [&] { return shown(flow.player(), "LockedIcon") || shown(flow.player(), "locked_icon"); };
+    check(!locked(), "erstes Auto ist frei (+0xc58 == 0): " + flow.car());
+    const std::string first = flow.car();
+    flow.press(MenuKey::Accept);
+    check(flow.take_race_request().has_value(), "ein neues Profil kann sofort ein Rennen fahren");
+    int taken = 0, free = 0;
+    do {
+        flow.press(MenuKey::Right);
+        locked() ? ++taken : ++free;
+    } while (flow.car() != first);
+    check(taken == 12 && free == 8, "8 Autos frei, 12 gesperrt: " + std::to_string(free) + "/" + std::to_string(taken));
+    while (!locked()) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(!flow.take_race_request(), "ein gesperrtes Auto startet nicht");
+    flow.press(MenuKey::Back);
+    flow.press(MenuKey::Back);
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::MainMenu && !flow.dialog(), "zurück im Hauptmenü");
+
+    // Eva beginnt eine Karriere, Wechsel zu Ma1 und zurück: jeder behält seinen Stand.
+    flow.press(MenuKey::Up);  // GO UNDERGROUND
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::UgMenu && career.active(), "GO UNDERGROUND im neuen Profil");
+    const float eva_cash = career.cash();
+    flow.press(MenuKey::Back);
+    set_part_choice(career.garage().rides["SKYLINE"], 30, 0x1234);
+    log_out(flow);
+    check(text(flow.player(), "Player_DATA_01") == "Eva" && text(flow.player(), "Player_DATA_02") == "Ma1",
+          "zuletzt benutzt zuerst");
+    flow.press(MenuKey::Down);
+    flow.press(MenuKey::Accept);
+    check(profiles.current() == "Ma1" && career.garage().rides.empty() && career.cash() == old.cash(),
+          "Ma1 hat wieder seinen Stand");
+    log_out(flow);
+    flow.press(MenuKey::Down);
+    flow.press(MenuKey::Accept);
+    check(profiles.current() == "Eva" && career.cash() == eva_cash &&
+              part_choice(career.garage().rides["SKYLINE"], 30) == 0x1234,
+          "Eva auch (beim Abmelden gesichert)");
+
+    // Doppelter Name, Abbruch, Löschen, Beenden.
+    log_out(flow);
+    flow.press(MenuKey::Up);
+    flow.press(MenuKey::Accept);
+    type(flow, "ma1\r");
+    check(dialog_package(flow) == "GenericOKDialog.fng" && label(*flow.dialog(), "message_blurb") == kExists,
+          "Profil gibt es schon");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::Profile && !flow.dialog() && label(flow.player(), "NewProfile") == kNewLabel,
+          "Meldung zu, Knopf heißt wieder NEW DRIVER PROFILE");
+    flow.press(MenuKey::Accept);
+    type(flow, "ab\x1b");
+    check(!flow.typing() && label(flow.player(), "NewProfile") == kNewLabel, "Escape bricht die Eingabe ab");
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Delete);
+    flow.press(MenuKey::Quit);
+    check(flow.typing() && !flow.dialog(), "beim Tippen weder Löschen noch Beenden");
+    flow.press(MenuKey::Accept);
+    check(!flow.typing() && profiles.names().size() == 2, "leerer Name legt nichts an");
+
+    flow.press(MenuKey::Down);
+    flow.press(MenuKey::Down);
+    flow.press(MenuKey::Delete);
+    check(dialog_package(flow) == "GenericDialog.fng" &&
+              text(*flow.dialog(), "message_blurb").find("named Ma1?") != std::string::npos,
+          "Löschfrage nennt das Profil");
+    flow.press(MenuKey::Accept);
+    check(profiles.names().size() == 2, "Cancel löscht nichts");
+    flow.press(MenuKey::Delete);
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(profiles.names() == std::vector<std::string>{"Eva"} && !file_exists(profiles.save_path("Ma1")) &&
+              !shown(flow.player(), "Player_DATA_02") && file_exists(dir.file("alt.txt")),
+          "OK löscht Ma1, der alte Spielstand bleibt");
+
+    flow.press(MenuKey::Quit);
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(flow.take_quit_request() && !flow.take_quit_request(), "QUIT TO WINDOWS: ein Beendewunsch");
+}
+
+// Fünf Zeilen, darunter wird geblättert; bei 30 Profilen meldet das Original die Höchstzahl.
+NFSU_TEST_DATA(frontend_profiles_list) {
+    const TempFolder dir("nfsu_test_fe_profile_list");
+    Career career = load_career(game_dir);
+    for (int i = 0; i < int(kProfileLimit); ++i) Profiles(dir.path()).create("P" + std::to_string(i), career);
+    // Neu angelegt steht vorn: P29, P28, ...
+    Profiles profiles(dir.path());
+    check(profiles.names().size() == kProfileLimit, "Liste auf der Platte hält 30 Namen");
+
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(&profiles);
+    check(text(flow.player(), "Player_DATA_01") == "P29" && text(flow.player(), "Player_DATA_05") == "P25",
+          "die ersten fünf");
+    for (int i = 0; i < 6; ++i) flow.press(MenuKey::Down);
+    check(focused(flow.player()) == "menubar5" && text(flow.player(), "Player_DATA_05") == "P23" &&
+              text(flow.player(), "Player_DATA_01") == "P27",
+          "unter der fünften Zeile rollt die Liste");
+    for (int i = 0; i < 6; ++i) flow.press(MenuKey::Up);
+    check(focused(flow.player()) == "menubar1" && text(flow.player(), "Player_DATA_01") == "P29", "und zurück");
+    for (int i = 0; i < 40; ++i) flow.press(MenuKey::Down);
+    check(text(flow.player(), "Player_DATA_05") == "P0", "unten ist Ende");
+    for (int i = 0; i < 40; ++i) flow.press(MenuKey::Up);
+    check(focused(flow.player()) == "NewProfile", "ganz oben NEW DRIVER PROFILE");
+    flow.press(MenuKey::Accept);
+    type(flow, "Neu\r");
+    check(flow.dialog() && label(*flow.dialog(), "message_blurb") == kTooMany &&
+              flow.screen() == FrontEndFlow::Screen::Profile,
+          "Höchstzahl erreicht");
+}
+
+// Ohne set_profiles (Testschalter -career, -keys, Hintergrund) bleibt alles wie vorher.
+NFSU_TEST_DATA(frontend_profiles_off) {
+    Career career = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(nullptr);
+    flow.press(MenuKey::Back);
+    check(flow.screen() == FrontEndFlow::Screen::MainMenu && !flow.dialog(), "Hauptmenü ohne Abmelden");
+}

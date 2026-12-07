@@ -36,6 +36,7 @@ const Binding kBindings[] = {
     {"cam", IDC_SW_CAM},
     {"keys", IDC_SW_KEYS},
     {"career", IDC_SW_CAREER},
+    {"profiles", IDC_SW_PROFILES},
     {"background", IDC_SW_BACKGROUND},
     {"shot", IDC_SW_SHOT},
     {"shot-at", IDC_SW_SHOT_AT},

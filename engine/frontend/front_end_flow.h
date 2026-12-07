@@ -12,6 +12,7 @@
 #include "frontend/language.h"
 #include "frontend/menu_key.h"
 #include "frontend/options_screens.h"
+#include "frontend/profile_screens.h"
 #include "frontend/screen.h"
 #include "frontend/track_table.h"
 
@@ -35,6 +36,7 @@ enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog };
 struct MenuCar {
     std::string name;
     std::string label;
+    bool always_free = false;  // CarTypeInfo +0xc58 == 0: nie gesperrt
 };
 
 // Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Streckenwahl -> Autowahl (mit Tuning) ->
@@ -61,7 +63,8 @@ public:
     const PackagePlayer* background() const { return background_.get(); }
     // Zweites Hintergrundpaket darüber (Leiste der Garage) oder nullptr.
     const PackagePlayer* middle() const { return middle_.get(); }
-    // Meldungsfenster über dem Bildschirm (GenericOKDialogMedium.fng) oder nullptr; Annehmen und Zurück schließen es.
+    // Meldungsfenster über dem Bildschirm oder nullptr. Meldungen (GenericOKDialogMedium.fng, GenericOKDialog.fng)
+    // schließen Annehmen und Zurück; Rückfragen mit zwei Knöpfen (GenericDialog.fng) wählen links und rechts.
     const PackagePlayer* dialog() const { return dialog_.get(); }
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
@@ -79,10 +82,23 @@ public:
 
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
     void set_career(Career* career) { career_.set_career(career); }
+    // Spielerprofile (game/profiles.h, profile_screens.h), nach set_career aufrufen. Ist noch keins geladen, beginnt
+    // das Menü mit USER PROFILE (Startfolge des Originals: ... LS_Splash_PC, MU_UG_NewOrLoad_PC2, Tabelle 0x6fa1a4);
+    // Zurück im Hauptmenü meldet nach Rückfrage wieder ab. Ohne diesen Aufruf gibt es keine Profile.
+    void set_profiles(Profiles* profiles);
+    // Namenseingabe: true, solange Zeichen (type_char) statt Menütasten zählen; links/rechts bewegen die Schreibmarke.
+    bool typing() const { return screen_ == Screen::Profile && !dialog_ && profiles_.typing(); }
+    void type_char(char c);
+    bool take_quit_request() {
+        const bool q = quit_;
+        quit_ = false;
+        return q;
+    }
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     bool take_save_request() {
-        const bool career = career_.take_save_request(), garage = garage_.take_save_request();
-        return career || garage;
+        const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
+        save_ = false;
+        return career || garage || asked;
     }
     void open_underground_menu();  // nach einem Karriererennen (0x4ab670, Fall 6)
     const std::string& career_start_car() const { return career_start_car_; }
@@ -125,6 +141,13 @@ private:
     bool track_locked() const;
     void open_career_dialog();
     void open_dialog(uint32_t message, bool question);
+    // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
+    enum class Question { None, DeleteProfile, LogOut, Quit };
+    void open_question(Question question, const std::u16string& text);
+    void press_dialog(MenuKey key);
+    void press_profile(MenuKey key);
+    void profile_result(const ProfileScreens::Outcome& outcome);
+    std::u16string text_of(uint32_t label) const;
     void press_options(MenuKey key);
     void show_main_description();
     void show_tuning();
@@ -158,6 +181,11 @@ private:
     CareerScreens career_;
     OptionsScreens options_;
     GarageScreens garage_;
+    ProfileScreens profiles_;
+    Question question_ = Question::None;
+    std::string question_profile_;  // Name der Löschfrage
+    bool quit_ = false;
+    bool save_ = false;
     bool garage_career_ = false;    // Garage aus der Karriere (sonst CUSTOMIZE RIDE)
     std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;

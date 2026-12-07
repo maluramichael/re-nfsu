@@ -281,6 +281,10 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_RBUTTONUP:
             release_key(VK_RBUTTON);
             return 0;
+        case WM_CHAR:
+            if (chars_.size() >= 64) chars_.erase(0, 1);
+            chars_ += static_cast<char>(wp);
+            return 0;
         case WM_SYSCHAR:
             if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
             break;

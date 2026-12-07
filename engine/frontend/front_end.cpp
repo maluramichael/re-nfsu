@@ -51,21 +51,36 @@ FrontEnd::FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const 
       flow_(FrontEndFlow::load(data_dir, language)),
       renderer_(device) {}
 
-void FrontEnd::handle_input(const Window& window) {
-    const int vk[7] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C'};
-    const MenuKey key[7] = {MenuKey::Up,     MenuKey::Down, MenuKey::Left,     MenuKey::Right,
-                            MenuKey::Accept, MenuKey::Back, MenuKey::Customize};
+void FrontEnd::handle_input(Window& window) {
+    // Escape zählt nur auf der Profilseite (dort schließt es das Fenster nicht) und wirkt wie Zurück.
+    const int vk[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C', 'D', 'Q', VK_ESCAPE};
+    const MenuKey key[kKeys] = {MenuKey::Up,   MenuKey::Down,      MenuKey::Left,   MenuKey::Right, MenuKey::Accept,
+                                MenuKey::Back, MenuKey::Customize, MenuKey::Delete, MenuKey::Quit,  MenuKey::Back};
+    // Die Zeichen jedes Bild abholen: was vor der Eingabe getippt wurde (auch das Enter, das sie öffnet,
+    // 0x7363a8), darf nicht im Namen landen.
+    const std::string chars = window.take_chars();
     if (flow_.capturing()) {
         capture(window);
         // Die aufgenommene Taste darf nicht gleich auch das Menü steuern.
-        for (int i = 0; i < 7; ++i) keys_[i] = window.key_down(vk[i]);
+        for (int i = 0; i < kKeys; ++i) keys_[i] = window.key_down(vk[i]);
         return;
     }
     capturing_ = false;
     joystick_.reset();
-    for (int i = 0; i < 7; ++i) {
+    if (flow_.typing()) {
+        // Beim Tippen zählen die Zeichen; als Tasten nur links und rechts für die Schreibmarke.
+        for (int i = 0; i < kKeys; ++i) {
+            const bool down = window.key_down(vk[i]);
+            if (down && !keys_[i] && (key[i] == MenuKey::Left || key[i] == MenuKey::Right)) flow_.press(key[i]);
+            keys_[i] = down;
+        }
+        for (const char c : chars) flow_.type_char(c);
+        return;
+    }
+    for (int i = 0; i < kKeys; ++i) {
         const bool down = window.key_down(vk[i]);
-        if (down && !keys_[i]) flow_.press(key[i]);
+        const bool escape_elsewhere = vk[i] == VK_ESCAPE && flow_.screen() != Screen::Profile;
+        if (down && !keys_[i] && !escape_elsewhere) flow_.press(key[i]);
         keys_[i] = down;
     }
 }

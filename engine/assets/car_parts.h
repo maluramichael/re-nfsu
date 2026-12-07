@@ -128,6 +128,9 @@ struct CarTypeInfo {
     std::string maker;          // +0xc0
     uint32_t usage = 0;         // +0xc54: 0 Tuner, 2 Verkehr
     int price = 0;              // +0xc7c Kaufpreis (Career::BuyCar 0x5a2540)
+    // +0xc58 (16 Bit): 0 = steht immer in den Autolisten, sonst erst nach der Freischaltung (0x4bc170, Caliko06
+    // unlock.md "State").
+    uint16_t unlock_group = 0;
     // Verkehrswahl (0x57d000, 0x57cfa0): Gewicht je Bezirk (+0xc60, 5 f32) und Lack-ids (+0xc80, Anzahl +0xd9).
     std::array<float, 5> traffic_weight{};
     std::vector<uint8_t> traffic_paints;  // Lack-id n = <AUTO>_SKINn (Zuordnung vermutet)

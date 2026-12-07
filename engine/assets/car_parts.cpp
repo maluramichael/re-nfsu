@@ -160,6 +160,7 @@ std::vector<CarTypeInfo> load_car_types(const ChunkFile& globalb) {
             c.geometry_path = r.read_string(0x40, 0x20);
             c.maker = r.read_string(0xc0, 0x10);
             c.usage = r.read<uint32_t>(0xc54);
+            c.unlock_group = r.read<uint16_t>(0xc58);
             c.price = r.read<int32_t>(0xc7c);
             c.rim_outer_radius = r.read<uint8_t>(0xdc);
             for (size_t k = 0; k < c.traffic_weight.size(); ++k) c.traffic_weight[k] = r.read<float>(0xc60 + 4 * k);

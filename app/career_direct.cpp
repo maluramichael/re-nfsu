@@ -65,7 +65,8 @@ ModeRequest begin_career_event(CareerStore& store, uint32_t id, int difficulty) 
     c.set_difficulty(difficulty);
     c.start_event(id);
     store.direct.event_forced = false;
-    store.run = std::make_unique<CareerRun>(*e, difficulty, career_entrants(*e, c.car(), store.presets));
+    store.run =
+        std::make_unique<CareerRun>(*e, difficulty, career_entrants(*e, c.car(), store.presets, store.player_name()));
     return career_race_request(store);
 }
 

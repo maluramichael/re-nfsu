@@ -29,6 +29,13 @@ public:
     void forget_releases();
     // Escape schließt das Fenster (Standard). Das Rennen schaltet das ab und nutzt Escape für die Pause.
     void set_escape_closes(bool on) { escape_closes_ = on; }
+    // Getippte Zeichen (WM_CHAR, auch 8 Rücktaste, 13 Eingabe, 27 Escape) seit dem letzten Aufruf, höchstens die
+    // letzten 64.
+    std::string take_chars() {
+        std::string out;
+        out.swap(chars_);
+        return out;
+    }
 
     // true einmalig nach einer Größenänderung.
     bool take_resized();
@@ -70,6 +77,7 @@ private:
     bool resized_ = false;
     bool closed_ = false;
     bool keys_[256] = {};
+    std::string chars_;
     bool released_[256] = {};  // losgelassen und noch nicht abgeholt
     bool stale_[256] = {};     // beim letzten forget_releases schon gedrückt
     void release_key(int virtual_key);

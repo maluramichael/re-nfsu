@@ -18,7 +18,7 @@ const char* usage() {
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-skipintro | -intro] [-movie <name>]\n"
-           "          [-career <savegame.txt>] [-testpilot] [-speed <factor>] [-turbo]\n"
+           "          [-career <savegame.txt> | -profiles <folder>] [-testpilot] [-speed <factor>] [-turbo]\n"
            "          [-event-id <career event> | -autocareer <count>]";
 }
 
@@ -141,6 +141,8 @@ Options parse_options(int argc, char** argv) {
             o.movie = value();
         else if (a == "-career")
             o.career_file = value();
+        else if (a == "-profiles")
+            o.profile_dir = value();
         else if (a == "-event-id")
             o.event_id = std::atoi(value().c_str());
         else if (a == "-autocareer")
@@ -171,6 +173,8 @@ Options parse_options(int argc, char** argv) {
     if (o.autocareer < 0) throw std::runtime_error("-autocareer takes a count of at least 1\n" + std::string(usage()));
     if (o.event_id >= 0 && o.autocareer > 0)
         throw std::runtime_error("-event-id and -autocareer exclude each other\n" + std::string(usage()));
+    if (!o.profile_dir.empty() && !o.career_file.empty())
+        throw std::runtime_error("-career and -profiles exclude each other\n" + std::string(usage()));
     // Ohne -career ginge das Ergebnis in den echten Spielstand neben der exe.
     if ((o.event_id >= 0 || o.autocareer > 0) && o.career_file.empty())
         throw std::runtime_error("-event-id and -autocareer need -career <savegame.txt>\n" + std::string(usage()));

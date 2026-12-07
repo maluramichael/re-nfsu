@@ -17,9 +17,11 @@ int career_opponent_count(const CareerEvent& event);
 
 // Teilnehmer: Spieler (id 0) und Gegner (id 100 + k) mit Namen und Auto aus der Gegnerzeile: der Preset-Hash +0xc
 // wählt eine Zeile aus 0x30220 (0x4b4040). Ein unbekannter Hash gäbe im Original ein Zufallsauto (kommt in den
-// Daten nicht vor), hier das Auto des Spielers.
+// Daten nicht vor), hier das Auto des Spielers. player_name: Name des Profils (im Original der Fahrername,
+// DriverInfo mit dem Namen aus 0x7588c4), ohne Profil "Player".
 std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::string& player_car,
-                                           const std::vector<CarPreset>& presets);
+                                           const std::vector<CarPreset>& presets,
+                                           const std::string& player_name = "Player");
 
 // Rennen der laufenden Etappe: Strecke, Runden, Richtung, Rennart, Autos, Leistungsstufen, Schwierigkeit, je Gegner
 // das Können und die Gummiband-Stärke des Events.

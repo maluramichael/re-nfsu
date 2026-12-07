@@ -10,8 +10,8 @@ int career_opponent_count(const CareerEvent& event) {
 }
 
 std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::string& player_car,
-                                           const std::vector<CarPreset>& presets) {
-    std::vector<CareerEntrant> out = {{0, "Player", player_car}};
+                                           const std::vector<CarPreset>& presets, const std::string& player_name) {
+    std::vector<CareerEntrant> out = {{0, player_name, player_car}};
     const int n = career_opponent_count(event);
     for (int k = 0; k < n; ++k) {
         const CareerOpponent& op = event.opponents[size_t(k)];

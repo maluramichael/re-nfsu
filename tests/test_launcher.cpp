@@ -114,8 +114,22 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     v["movie"] = "THX_logo";
     v["event-id"] = "6";
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
-    // -event-id und -autocareer schließen sich aus: der zweite wird unten für sich geprüft.
-    check(v.size() + 1 == engine_switches().size(), "der Test setzt jeden Schalter");
+    // -event-id und -autocareer schließen sich aus, ebenso -career und -profiles: je der zweite wird unten für sich
+    // geprüft.
+    check(v.size() + 2 == engine_switches().size(), "der Test setzt jeden Schalter");
+    check(parse_command_line(engine_arguments("D:\\x", {{"profiles", "C:\\Mit Leerzeichen\\p"}})).profile_dir ==
+              "C:\\Mit Leerzeichen\\p",
+          "-profiles");
+    check(check_switches({{"keys", "type:Max1,accept,delete,quit,escape"}}).empty() &&
+              !check_switches({{"keys", "type:"}}).empty(),
+          "Tasten der Profilseite");
+    bool both = false;
+    try {
+        parse_command_line(engine_arguments("D:\\x", {{"profiles", "p"}, {"career", "a.txt"}}));
+    } catch (const std::exception&) {
+        both = true;
+    }
+    check(both, "-career und -profiles zusammen werden abgelehnt");
     check(parse_command_line(engine_arguments("D:\\x", {{"autocareer", "20"}, {"career", "a.txt"}})).autocareer == 20,
           "-autocareer");
     bool refused = false;

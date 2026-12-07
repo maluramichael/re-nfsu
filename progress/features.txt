@@ -29,7 +29,7 @@ Interface | Pause menu and results | -
 Interface | Options menu | options_settings_round_trip,options_screens_flow
 Interface | Intro movies, skippable | movie_video_matches_reference,movie_player_timing,movie_skip_keys
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
-Interface | Player profiles and name entry | -
+Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off
 Interface | Rear view mirror | -
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact

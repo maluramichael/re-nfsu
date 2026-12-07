@@ -21,10 +21,19 @@ std::unique_ptr<CareerStore> CareerStore::open(const Options& opt) {
         log_line("Karriere: keine Eventdaten (%s)", e.what());
         return nullptr;
     }
+    const std::string own_save = path_join(exe_directory(), "nfsu-career.txt");
+    if (!opt.profile_dir.empty())
+        store->profiles = std::make_unique<Profiles>(opt.profile_dir);
+    else if (opt.career_file.empty() && opt.keys.empty() && !background_mode())
+        store->profiles = std::make_unique<Profiles>(path_join(exe_directory(), "nfsu-profiles"), own_save);
+    if (store->profiles) {
+        log_line("Karriere: Spielerprofile, %u vorhanden", unsigned(store->profiles->names().size()));
+        return store;
+    }
     if (!opt.career_file.empty())
         store->path = opt.career_file;
     else if (!background_mode())
-        store->path = path_join(exe_directory(), "nfsu-career.txt");
+        store->path = own_save;
     if (store->path.empty()) {
         log_line("Karriere: Hintergrundmodus, kein Spielstand");
         return store;
@@ -43,7 +52,15 @@ std::unique_ptr<CareerStore> CareerStore::open(const Options& opt) {
     return store;
 }
 
+std::string CareerStore::player_name() const {
+    return profiles && !profiles->current().empty() ? profiles->current() : "Player";
+}
+
 void CareerStore::save() const {
+    if (profiles) {
+        if (career) profiles->save(*career);
+        return;
+    }
     // Auch ohne Karriere: die Autos aus CUSTOMIZE RIDE.
     if (path.empty() || !career || (!career->active() && career->garage().empty())) return;
     std::ofstream f(path, std::ios::binary | std::ios::trunc);

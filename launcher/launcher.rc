@@ -100,7 +100,9 @@ BEGIN
     LTEXT           "Movie", -1, 109, 136, 22, 10
     EDITTEXT        IDC_SW_MOVIE, 132, 134, 52, 14, ES_AUTOHSCROLL
     LTEXT           "Save file", -1, 189, 136, 31, 10
-    EDITTEXT        IDC_SW_CAREER, 222, 134, 123, 14, ES_AUTOHSCROLL
+    EDITTEXT        IDC_SW_CAREER, 222, 134, 54, 14, ES_AUTOHSCROLL
+    LTEXT           "Profiles", -1, 280, 136, 27, 10
+    EDITTEXT        IDC_SW_PROFILES, 309, 134, 36, 14, ES_AUTOHSCROLL
 
     GROUPBOX        "Test runs", -1, 3, 155, 348, 64
     AUTOCHECKBOX    "Background mode", IDC_SW_BACKGROUND, 9, 166, 74, 12

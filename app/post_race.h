@@ -43,6 +43,8 @@ private:
     float shown_for_ = 0;  // -testpilot: Seiten laufen allein weiter
 };
 
+// Fahrername des Spielers: das geladene Profil, sonst "Player".
+std::string player_name(const Context& ctx);
 // Rennen der laufenden Etappe des Karriere-Events als Moduswunsch (ctx.career->run muss gesetzt sein).
 ModeRequest career_race_request(const CareerStore& store);
 // Karriere-Event verlassen (auch mitten drin: Niederlage, 0x4abb50), speichern wie der Autosave 0x4c96f0 und zurück

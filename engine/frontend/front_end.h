@@ -27,13 +27,15 @@ namespace nfsu::frontend {
 //               if (auto r = menu.take_race_request()) { ... Rennen r->track_id im Modus r->mode ... }
 //
 // Tasten: Pfeile wählen, Enter bestätigt, Rücktaste geht zurück (Escape schließt in Window das Fenster). Wartet die
-// Tastenbelegung auf eine Eingabe, geht die nächste Taste bzw. der nächste Joystick-Eingang an sie.
+// Tastenbelegung auf eine Eingabe, geht die nächste Taste bzw. der nächste Joystick-Eingang an sie. Auf USER PROFILE
+// löscht D das markierte Profil und Q beendet (nach Rückfrage).
 class FrontEnd {
 public:
     FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
 
-    // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt).
-    void handle_input(const Window& window);
+    // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt), bei der
+    // Namenseingabe die getippten Zeichen.
+    void handle_input(Window& window);
     void press(MenuKey key) { flow_.press(key); }
     void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
     // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).
@@ -51,7 +53,8 @@ private:
     std::vector<Font> fonts_;
     FrontEndFlow flow_;
     FengRenderer renderer_;
-    bool keys_[7] = {};
+    static constexpr int kKeys = 10;
+    bool keys_[kKeys] = {};
     bool held_[256] = {};  // Stand beim Warten auf eine Taste
     bool capturing_ = false;
     std::unique_ptr<Joystick> joystick_;  // nur während der Aufnahme im Reiter Joypad

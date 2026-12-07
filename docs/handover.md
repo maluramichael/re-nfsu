@@ -7,6 +7,7 @@ Stand 07.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 - Eigene Engine in C++17 für Windows XP (CMake, VS 2022, v141_xp). Aufbau: `docs/architecture.md`. Moduldokus: `docs/module-*.md`.
 - Spiel: Hauptmenü, Schnellrennen, Karriere "Go Underground" bis zum Finale, Rundkurs, Sprint, Drift, Drag, Lap Knock Out, Zeitfahrt, Filme. Launcher und Setup (englisch), Release über Tag `v*`.
 - Bauen und testen: `pwsh -File tools/build.ps1`. Prüfen (Format, Lint, ASan, Leck): `pwsh -File tools/check.ps1`. Galerie: `tools/shots.ps1`, Fortschritt: `tools/progress.py`.
+- Spielerprofile mit Namenseingabe (Karte 3534, `module-frontend.md`): vor dem Hauptmenü, Stand je Profil. Vergleich mit dem Original fehlt; Bilder mit `-profiles <testordner> -keys accept,type:Max -shot ...`.
 - Schnell prüfen: `-turbo`, `-testpilot`, `-speed`, `-event-id <n>` und `-autocareer <n>` (beide mit `-career <testdatei>`), alle auch im Launcher unter Developer.
 - Rechnerangaben in `.local/machine.json`, XP-Lauf über `tools/run-xp.ps1`.
 

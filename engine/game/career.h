@@ -44,6 +44,9 @@ public:
     // Neue Karriere über den Überspring-Pfad: alles zurück, Event 0 gewonnen (sein Preisgeld auf dem Konto),
     // Karriereauto car zum Preis car_price. Startauto des Originals ist CarTypeInfo-Index 2 (MIATA).
     void new_game(const std::string& car, int difficulty = 1, int car_price = 0);
+    // Zustand wie direkt nach dem Anlegen: keine Karriere, keine Autos aus CUSTOMIZE RIDE (Profilwechsel). Events und
+    // Preise bleiben.
+    void reset();
 
     bool prerequisites_done(const CareerEvent& e) const;
     // Karte aufbauen: erst alle "offen" zurück, dann alles mit erfüllten Voraussetzungen öffnen; Liste der offenen

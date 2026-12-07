@@ -32,6 +32,18 @@ constexpr const char* kUgMapBack = "MU_TrackMapScroller.fng";  // unter der Kart
 constexpr const char* kDialog = "GenericOKDialogMedium.fng";
 constexpr const char* kUgBriefing = "MU_UG_EventBriefing.fng";  // 3D-Bühne der Garage: Name, Wertebalken (0x4af620)
 constexpr const char* kRideSelect = "MU_MainMenuCarCustomize.fng";
+constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
+constexpr const char* kMenubar = "PC_menubar.fng";
+// Die Fenster des Originals für Rückfragen und Meldungen, aus Global/GLOBALB.BUN.
+constexpr const char* kQuestion = "GenericDialog.fng";
+constexpr const char* kNotice = "GenericOKDialog.fng";
+
+constexpr uint32_t kOkLabel = 0x639;              // "OK"
+constexpr uint32_t kCancelLabel = 0x541389e5;     // "Cancel"
+constexpr uint32_t kContinueLabel = 0xde02cf84;   // "CONTINUE"
+constexpr uint32_t kDeleteQuestion = 0x2c8ec31d;  // "Are you sure you want to delete^the profile named %s?"
+constexpr uint32_t kLogOutQuestion = 0xea9cda09;  // "Warning! This will log you out of the game! ..."
+constexpr uint32_t kQuitQuestion = 0xfd61c7e0;    // "QUIT TO WINDOWS ?"
 
 constexpr uint32_t kQuickRaceButton = 0xde511657;  // Objekt "QuickRace" in MU_Main_PC (frontend_menu.md)
 
@@ -89,13 +101,15 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     std::vector<FengPackage> pkgs = load_feng_packages(ChunkFile::load(path_join(data_dir, "FrontEnd\\FrontB.lzc")));
     LanguageTable lang = LanguageTable::load(ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin")));
     const ChunkFile globalb = ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN"));
+    for (FengPackage& p : load_feng_packages(globalb))
+        if (!find_package(pkgs, p.name)) pkgs.push_back(std::move(p));
     std::vector<TrackInfo> tracks = load_track_table(globalb);
     // Autos der Autowahl: alle Tuner (CarTypeInfo +0xc54 == 0) mit eigenem Ordner unter Cars/.
     std::vector<MenuCar> cars;
     const std::vector<CarTypeInfo> types = load_car_types(globalb);
     for (const CarTypeInfo& t : types)
         if (!t.is_traffic() && file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
-            cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name});
+            cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
     flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types);
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
@@ -173,12 +187,14 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgShop      ? kTuning
                        : screen == Screen::RideSelect  ? kRideSelect
                        : screen == Screen::Garage      ? garage_.package()
+                       : screen == Screen::Profile     ? kProfile
                                                        : kTuning;
     if (is_options_screen(screen)) name = options_.package(screen);
     const Screen from = screen_;
     background_.reset();
     middle_.reset();
     dialog_.reset();
+    question_ = Question::None;
     if (screen == Screen::UgMap && find_package(packages_, kUgMapBack)) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kUgMapBack));
         // Platzhalter "Difficulty: Extreme" gehören zur Streckenwahl.
@@ -198,6 +214,9 @@ void FrontEndFlow::show(Screen screen) {
         player_->set_focus(is_options_screen(from) ? object("Options")
                                                    : player_->package().find_object(kQuickRaceButton));
         show_main_description();
+    } else if (screen == Screen::Profile) {
+        if (const FengPackage* bar = find_package(packages_, kMenubar)) middle_ = std::make_unique<PackagePlayer>(*bar);
+        profiles_.setup(*player_, middle_.get());
     } else if (is_options_screen(screen))
         options_.setup(screen, *player_, language_);
     else if (screen == Screen::ModeSelect)
@@ -222,16 +241,141 @@ void FrontEndFlow::show(Screen screen) {
 }
 
 // Schnellrennen: Autos und Strecken, die ein Karriere-Event als Belohnung nennt, sind bis zu dessen Sieg gesperrt
-// (IsCarUnlocked 0x5a1630, IsTrackUnlocked 0x5a16f0). Ohne begonnene Karriere ist alles frei (im Original gibt es
-// immer ein Profil; die Engine hat noch keins).
+// (IsCarUnlocked 0x5a1630, IsTrackUnlocked 0x5a16f0), Autos mit +0xc58 == 0 nie (0x4bc170). Mit geladenem Profil gilt
+// das wie im Original von Anfang an; ohne Profil (Testschalter) erst mit begonnener Karriere, sonst ist alles frei.
 bool FrontEndFlow::car_locked() const {
     const Career* c = career_.career();
-    return c && c->active() && !cars_.empty() && !c->car_unlocked(string_hash(car()));
+    return c && (c->active() || profiles_.has_profile()) && !cars_.empty() && !cars_[car_index_].always_free &&
+           !c->car_unlocked(string_hash(car()));
 }
 
 bool FrontEndFlow::track_locked() const {
     const Career* c = career_.career();
-    return c && c->active() && !track_ids_.empty() && !c->track_unlocked(track_id(), 0);
+    return c && (c->active() || profiles_.has_profile()) && !track_ids_.empty() && !c->track_unlocked(track_id(), 0);
+}
+
+void FrontEndFlow::set_profiles(Profiles* profiles) {
+    profiles_.set_data(profiles, career_.career());
+    if (profiles_.enabled() && !profiles_.has_profile()) show(Screen::Profile);
+}
+
+std::u16string FrontEndFlow::text_of(uint32_t label) const {
+    const std::u16string* s = language_.find(label);
+    return s ? *s : std::u16string();
+}
+
+// Antwort der Profilseite: Meldung zeigen oder mit dem neuen Profil ins Hauptmenü.
+void FrontEndFlow::profile_result(const ProfileScreens::Outcome& outcome) {
+    if (outcome.message) {
+        const FengPackage* p = find_package(packages_, kNotice);
+        if (!p) return;
+        dialog_ = std::make_unique<PackagePlayer>(*p);
+        sounds_.push_back(UiSound::Dialog);
+        dialog_->set_label(find_named(*dialog_, "message_blurb"), outcome.message);
+        const int button = find_named(*dialog_, "button1");
+        dialog_->set_label(button, kContinueLabel);
+        dialog_->set_focus(button);
+    }
+    if (!outcome.chosen) return;
+    // Was am Stand des vorigen Profils hing, beginnt neu.
+    Career* career = career_.career();
+    career_ = CareerScreens();
+    career_.set_career(career);
+    garage_.close();
+    request_.reset();
+    car_index_ = 0;
+    levels_ = {};
+    tuning_row_ = 0;
+    mode_ = RaceMode::Circuit;
+    track_ids_.clear();
+    track_index_ = 0;
+    show(Screen::MainMenu);
+}
+
+void FrontEndFlow::open_question(Question question, const std::u16string& text) {
+    const FengPackage* p = find_package(packages_, kQuestion);
+    if (!p) return;
+    dialog_ = std::make_unique<PackagePlayer>(*p);
+    question_ = question;
+    sounds_.push_back(UiSound::Dialog);
+    dialog_->set_text(find_named(*dialog_, "message_blurb"), text);
+    dialog_->set_label(find_named(*dialog_, "button1"), kOkLabel);
+    dialog_->set_label(find_named(*dialog_, "button2"), kCancelLabel);
+    dialog_->set_focus(find_named(*dialog_, "button2"));
+}
+
+void FrontEndFlow::press_dialog(MenuKey key) {
+    if (question_ == Question::None) {
+        if (key != MenuKey::Accept && key != MenuKey::Back) return;
+        dialog_.reset();
+        if (screen_ == Screen::Garage) {
+            garage_.answer(key == MenuKey::Accept);
+            garage_result(GarageScreens::Result::Stay);
+        }
+        return;
+    }
+    if (key == MenuKey::Left || key == MenuKey::Right) {
+        dialog_->set_focus(find_named(*dialog_, key == MenuKey::Left ? "button1" : "button2"));
+        return;
+    }
+    if (key != MenuKey::Accept && key != MenuKey::Back) return;
+    const bool yes = key == MenuKey::Accept && dialog_->focus() == find_named(*dialog_, "button1");
+    const Question question = question_;
+    question_ = Question::None;
+    dialog_.reset();
+    if (!yes) return;
+    switch (question) {
+        case Question::DeleteProfile:
+            profile_result(profiles_.remove(question_profile_, *player_));
+            break;
+        case Question::LogOut:
+            save_ = true;  // das laufende Profil bleibt geladen, bis ein anderes gewählt ist
+            show(Screen::Profile);
+            break;
+        case Question::Quit:
+            quit_ = true;
+            break;
+        case Question::None:
+            break;
+    }
+}
+
+void FrontEndFlow::press_profile(MenuKey key) {
+    switch (key) {
+        case MenuKey::Up:
+        case MenuKey::Down:
+            profiles_.move(key == MenuKey::Up ? -1 : 1, *player_);
+            break;
+        case MenuKey::Left:
+        case MenuKey::Right:
+            profiles_.cursor(key == MenuKey::Left ? -1 : 1, *player_);
+            break;
+        case MenuKey::Accept:
+            profile_result(profiles_.accept(*player_));
+            break;
+        case MenuKey::Back:
+            // Die Seite hat kein Zurück (0x4183b0); beim Tippen ist es die Rücktaste.
+            if (profiles_.typing()) type_char('\b');
+            break;
+        case MenuKey::Delete: {
+            question_profile_ = profiles_.selected();
+            if (question_profile_.empty()) break;
+            std::u16string text = text_of(kDeleteQuestion);
+            const size_t at = text.find(u"%s");
+            if (at != std::u16string::npos) text.replace(at, 2, widen(question_profile_));
+            open_question(Question::DeleteProfile, text);
+            break;
+        }
+        case MenuKey::Quit:
+            if (!profiles_.typing()) open_question(Question::Quit, text_of(kQuitQuestion));
+            break;
+        case MenuKey::Customize:
+            break;
+    }
+}
+
+void FrontEndFlow::type_char(char c) {
+    if (typing()) profile_result(profiles_.type(c, *player_));
 }
 
 void FrontEndFlow::show_main_description() {
@@ -495,7 +639,8 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::Options:
         case Screen::OptionsList:
         case Screen::OptionsControls:
-            break;  // eigene Tasten (press_options)
+        case Screen::Profile:
+            break;  // eigene Tasten (press_options, press_profile)
     }
 }
 
@@ -514,20 +659,22 @@ void FrontEndFlow::press(MenuKey key) {
     static_assert(int(MenuKey::Up) == int(UiSound::Up) && int(MenuKey::Down) == int(UiSound::Down) &&
                       int(MenuKey::Left) == int(UiSound::Left) && int(MenuKey::Right) == int(UiSound::Right),
                   "MenuKey und UiSound zählen die Pfeile gleich");
-    if (arrow && !dialog_)
+    // Auf der Profilseite gibt es kein Zurück und beim Tippen keine Pfeiltöne.
+    const bool on_profile = screen_ == Screen::Profile && !dialog_;
+    const bool silent = on_profile && (key == MenuKey::Back || (arrow && profiles_.typing()));
+    if (silent) {
+    } else if (arrow && (!dialog_ || question_ != Question::None))
         sounds_.push_back(static_cast<UiSound>(key));
     else if (key == MenuKey::Accept || (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_))
         sounds_.push_back(UiSound::Select);
-    else if (key == MenuKey::Back && (dialog_ || screen_ != Screen::MainMenu))
+    else if (key == MenuKey::Back && (dialog_ || screen_ != Screen::MainMenu || profiles_.has_profile()))
         sounds_.push_back(UiSound::Back);
     if (dialog_) {
-        if (key == MenuKey::Accept || key == MenuKey::Back) {
-            dialog_.reset();
-            if (screen_ == Screen::Garage) {
-                garage_.answer(key == MenuKey::Accept);
-                garage_result(GarageScreens::Result::Stay);
-            }
-        }
+        press_dialog(key);
+        return;
+    }
+    if (screen_ == Screen::Profile) {
+        press_profile(key);
         return;
     }
     if (is_options_screen(screen_)) {
@@ -592,8 +739,11 @@ void FrontEndFlow::press(MenuKey key) {
             break;
         }
         case MenuKey::Back:
-            // Zurück 0x911ab364: Modusauswahl -> Hauptmenü (0x4b7a94), Streckenwahl -> Modusauswahl.
-            if (screen_ == Screen::ModeSelect)
+            // Zurück 0x911ab364: Modusauswahl -> Hauptmenü (0x4b7a94), Streckenwahl -> Modusauswahl, im Hauptmenü
+            // nach Rückfrage abmelden (0x4b35d1, dann MU_UG_NewOrLoad_PC2.fng bei 0x4b3399).
+            if (screen_ == Screen::MainMenu && profiles_.has_profile())
+                open_question(Question::LogOut, text_of(kLogOutQuestion));
+            else if (screen_ == Screen::ModeSelect)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::TrackSelect)
                 show(Screen::ModeSelect);
@@ -617,6 +767,9 @@ void FrontEndFlow::press(MenuKey key) {
                 garage_result(GarageScreens::Result::Stay);
             }
             break;
+        case MenuKey::Delete:
+        case MenuKey::Quit:
+            break;  // nur auf der Profilseite
     }
 }
 
@@ -625,6 +778,7 @@ void FrontEndFlow::update(float dt_ms) {
     if (middle_) middle_->update(dt_ms);
     if (dialog_) dialog_->update(dt_ms);
     player_->update(dt_ms);
+    if (screen_ == Screen::Profile) profiles_.update(dt_ms, *player_);
     handle_notifications();
 }
 

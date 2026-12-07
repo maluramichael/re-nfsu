@@ -51,6 +51,10 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
         out = MenuKey::Back;
     else if (name == "customize")
         out = MenuKey::Customize;
+    else if (name == "delete")
+        out = MenuKey::Delete;
+    else if (name == "quit")
+        out = MenuKey::Quit;
     else
         return false;
     return true;
@@ -69,6 +73,8 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     cam_from_ = cam_to_;
     if (ctx.career && ctx.career->career) {
         menu_.flow().set_career(ctx.career->career.get());
+        // Ohne geladenes Profil beginnt das Menü mit USER PROFILE; nach einem Rennen ist eines geladen.
+        menu_.flow().set_profiles(ctx.career->profiles.get());
         if (request.career_return) menu_.flow().open_underground_menu();
     }
     ctx.audio.play_menu_music();
@@ -86,6 +92,12 @@ void MenuMode::press_scripted(float dt) {
     if (k.compare(0, 4, "key:") == 0) {
         log_line("Menü: Eingabe %s", k.c_str());
         menu_.flow().capture_key(parse_key_name(k.substr(4)));
+        return;
+    }
+    // Namenseingabe: "type:der Autor" tippt den Namen, "escape" bricht ab.
+    if (k.compare(0, 5, "type:") == 0 || k == "escape") {
+        log_line("Menü: Eingabe %s", k.c_str());
+        for (const char c : k == "escape" ? std::string(1, '\x1b') : k.substr(5)) menu_.flow().type_char(c);
         return;
     }
     frontend::MenuKey key;
@@ -112,6 +124,12 @@ void MenuMode::update(float dt) {
     update_camera(dt);
     update_options();
     if (menu_.flow().take_save_request() && ctx_.career) ctx_.career->save();
+    if (menu_.flow().take_quit_request()) {  // "QUIT TO WINDOWS ?" auf der Profilseite
+        ModeRequest quit;
+        quit.mode = "quit";
+        request(quit);
+        return;
+    }
     if (auto s = menu_.flow().take_career_start()) {
         start_career_race(*s);
         return;
@@ -133,13 +151,14 @@ void MenuMode::update(float dt) {
 }
 
 // Änderungen aus OPTIONS übernehmen: Ton und nfsu.ini sofort, Fenster über die Hauptschleife beim Verlassen der
-// Grafik. In der Tastenbelegung gehört Escape dem Menü und schließt nicht das Fenster.
+// Grafik. In der Tastenbelegung und auf der Profilseite gehört Escape dem Menü und schließt nicht das Fenster.
 void MenuMode::update_options() {
     const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
     if (changes.audio) ctx_.audio.set_volumes(ctx_.settings.options);
     if (changes.display) ctx_.display.request(ctx_.settings.display);
     if (changes.save) ctx_.display.save_options(ctx_.settings.options);
-    ctx_.window.set_escape_closes(menu_.flow().screen() != frontend::Screen::OptionsControls);
+    const frontend::Screen screen = menu_.flow().screen();
+    ctx_.window.set_escape_closes(screen != frontend::Screen::OptionsControls && screen != frontend::Screen::Profile);
 }
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),

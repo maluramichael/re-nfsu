@@ -36,7 +36,7 @@ Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. D
 | Developer | Difficulty, Tuning, Reverse | `-difficulty`, `-tune`, `-reverse` |
 | Developer | Paint, Rims, Traffic (None, Light, Medium, Heavy) | `-paint`, `-rim`, `-traffic 0..3` |
 | Developer | AI drives, Test pilot, Mute, Debug, Show collision walls | `-autodrive`, `-testpilot`, `-mute`, `-debug`, `-walls` |
-| Developer | Time scale, Camera, Menu keys, Movie, Save file | `-speed`, `-cam`, `-keys`, `-movie`, `-career` |
+| Developer | Time scale, Camera, Menu keys, Movie, Save file, Profiles | `-speed`, `-cam`, `-keys`, `-movie`, `-career`, `-profiles` |
 | Developer | Background mode, Screenshot to, at second | `-background`, `-shot`, `-shot-at` |
 | Developer | Quit after, Fixed time step, Turbo | `-quit`, `-fixed-dt`, `-turbo` |
 | Developer | Career event, Auto career | `-event-id`, `-autocareer` |

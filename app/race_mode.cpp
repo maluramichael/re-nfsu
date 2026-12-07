@@ -477,7 +477,8 @@ void RaceSession::update_hud(float dt) {
         s.drift_too_slow = d->too_slow_to_gain();
         // DriftGauge 0x4a7b00: |Schräglauf| in Grad, 0 bei Rückwärtsfahrt, höchstens 90.
         s.drift_angle = v.forward_speed() < 0 ? 0.0f : (std::min)(90.0f, std::fabs(v.slip_angle()) * 57.29578f);
-        for (const DriftScore& r : d->leaderboard()) s.board.push_back({r.name, int(r.points), r.human});
+        for (const DriftScore& r : d->leaderboard())
+            s.board.push_back({r.human ? player_name(ctx_) : r.name, int(r.points), r.human});
         s.position = d->player_place();
         s.racers = int(d->leaderboard().size());
     }

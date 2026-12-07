@@ -28,7 +28,7 @@ std::string format_time(double s) {
 // Ergebnis ohne Punktwertung: je Platz Name, Auto, Zeit, Abstand zum Ersten und beste Runde; beim Driften die
 // Punkte der Rangliste statt der Zeit.
 std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const CareerRun* run,
-                                           const frontend::LanguageTable& language) {
+                                           const frontend::LanguageTable& language, const std::string& player) {
     auto name_of = [&](int id, const std::string& fallback) {
         const CareerEntrant* e = run ? run->entrant(id) : nullptr;
         return e ? e->name : fallback;
@@ -41,7 +41,7 @@ std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const Care
     if (const DriftScoring* d = sim.drift()) {
         for (const DriftScore& s : d->leaderboard()) {
             frontend::ResultRow r;
-            r.name = s.human ? "Player" : name_of(s.id, s.name);
+            r.name = s.human ? player : name_of(s.id, s.name);
             r.car = s.human ? sim.racer(0).car : car_of(s.id, s.name);
             r.time = std::to_string(int(s.points));
             if (s.human && d->best() > 0) r.best = "Best " + std::to_string(int(d->best()));
@@ -60,7 +60,7 @@ std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const Care
         const RacerStatus& s = race.racer(k);
         const int id = k == 0 ? 0 : 100 + int(k) - 1;
         frontend::ResultRow r;
-        r.name = k == 0 ? "Player" : name_of(id, sim.racer(k).car);
+        r.name = k == 0 ? player : name_of(id, sim.racer(k).car);
         r.car = sim.racer(k).car;
         r.time = s.finished ? format_time(s.finish_time) : "--:--.--";
         if (s.finished && !s.knocked_out && !s.retired && place > 0 && winner > 0)
@@ -81,6 +81,10 @@ std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const Care
 }
 
 }  // namespace
+
+std::string player_name(const Context& ctx) {
+    return ctx.career ? ctx.career->player_name() : "Player";
+}
 
 ModeRequest career_race_request(const CareerStore& store) {
     const CareerRun& run = *store.run;
@@ -156,9 +160,10 @@ void PostRace::show_results() {
     shown_for_ = 0;
     frontend::PackagePlayer* p = hud_.show_screen("PostRaceResults.fng");
     const bool tournament = run_ && run_->is_tournament();
-    frontend::fill_post_race_results(
-        *p, tournament ? frontend::tournament_rows(*run_, false) : time_rows(sim_, run_, hud_.language()),
-        hud_.language());
+    frontend::fill_post_race_results(*p,
+                                     tournament ? frontend::tournament_rows(*run_, false)
+                                                : time_rows(sim_, run_, hud_.language(), player_name(ctx_)),
+                                     hud_.language());
     log_line("Rennen: Ergebnis");
 }
 
@@ -176,7 +181,7 @@ void PostRace::show_drag_stats(size_t racer) {
         if (race.racer(k).finish_place == 1 && !race.racer(k).retired) winner = race.racer(k).finish_time;
 
     frontend::DragStats s;
-    s.name = racer == 0 ? "Player" : entrant ? entrant->name : sim_.racer(racer).car;
+    s.name = racer == 0 ? player_name(ctx_) : entrant ? entrant->name : sim_.racer(racer).car;
     const bool home = r.finished && !r.retired;
     s.place = r.finished ? r.finish_place : 0;
     if (r.retired) s.retired_label = r.retired == kDragBlownEngine ? kBlownEngineLabel : kTotaledLabel;
