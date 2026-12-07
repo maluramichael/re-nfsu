@@ -298,6 +298,7 @@ void GarageScreens::show_list(PackagePlayer& page, const LanguageTable& language
     const std::vector<Entry> list = entries();
     const size_t at = std::min(pages_.back().index, list.empty() ? 0 : list.size() - 1);
     std::vector<std::string> icons;
+    icons.reserve(list.size());
     for (const Entry& e : list) icons.push_back(e.icon);
     show_event_thumbs(page, icons, at);
     std::u16string heading;
