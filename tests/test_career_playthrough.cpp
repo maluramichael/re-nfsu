@@ -112,7 +112,8 @@ NFSU_TEST_DATA(career_playthrough) {
         for (const CareerEvent& e : data.events)
             if (e.kind != 8 && c.status(e.id) != EventStatus::Won) missing += " " + std::to_string(e.id);
         check(missing.empty(), d + "jedes Event ausser Safety Races gewonnen" + missing);
-        check(p.bad_setups == 0, d + "jede Etappe ergibt ein gültiges Rennen (" + std::to_string(p.stages) + " Etappen)");
+        check(p.bad_setups == 0,
+              d + "jede Etappe ergibt ein gültiges Rennen (" + std::to_string(p.stages) + " Etappen)");
         check(p.lowest_cash >= 0, d + "Bargeld nie negativ, tiefster Stand " + std::to_string(p.lowest_cash));
         std::printf("     %d Events, %d Etappen, %d Safety Races, Endstand %d\n", p.races, p.stages, p.safety,
                     int(c.cash()));
@@ -142,9 +143,11 @@ NFSU_TEST_DATA(career_playthrough_with_losses) {
         const bool won = finish_career_run(c, run);
         losses += !won;
         if (!won) {
-            if (c.status(chosen) != EventStatus::Lost) check(false, "Event " + std::to_string(chosen) + " nicht als verloren");
+            if (c.status(chosen) != EventStatus::Lost)
+                check(false, "Event " + std::to_string(chosen) + " nicht als verloren");
             c.refresh_open_events();
-            if (c.status(chosen) != EventStatus::Open) check(false, "verlorenes Event " + std::to_string(chosen) + " bleibt offen");
+            if (c.status(chosen) != EventStatus::Open)
+                check(false, "verlorenes Event " + std::to_string(chosen) + " bleibt offen");
         }
     }
     check(c.finished() && losses > 50, "mit " + std::to_string(losses) + " Niederlagen bis zum Finale");
@@ -222,7 +225,8 @@ NFSU_TEST_DATA(career_next_event_and_forced_win) {
             if (r.id == 0 && e.mode == 4) r.time = 500;
         check(!career_stage_won(run, rows), "Event " + std::to_string(id) + ": so nicht gewonnen");
         rows = career_forced_win(run, rows);
-        check(career_stage_won(run, rows) && rows.size() == run.entrants().size() && rows.back().place == int(rows.size()),
+        check(career_stage_won(run, rows) && rows.size() == run.entrants().size() &&
+                  rows.back().place == int(rows.size()),
               "als Sieg gewertet, Plätze lückenlos");
         run.record_stage(rows);
         check(run.player_won(), "Event " + std::to_string(id) + " zählt als gewonnen");

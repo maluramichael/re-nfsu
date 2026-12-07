@@ -63,11 +63,11 @@ private:
 
     IDirect3DDevice9* device_;
     std::unique_ptr<ShaderProgram> filter_;
-    ComPtr<IDirect3DTexture9> scene_;           // [0x736460]
-    ComPtr<IDirect3DSurface9> scene_surface_;   // [0x736464]
-    ComPtr<IDirect3DTexture9> blur_[2];         // [0x71ab9c], [0x71aba0]
-    ComPtr<IDirect3DSurface9> blur_surface_[2]; // [0x71aba8], [0x71abac]
-    ComPtr<IDirect3DSurface9> back_buffer_;     // gemerkt in begin_scene_target
+    ComPtr<IDirect3DTexture9> scene_;            // [0x736460]
+    ComPtr<IDirect3DSurface9> scene_surface_;    // [0x736464]
+    ComPtr<IDirect3DTexture9> blur_[2];          // [0x71ab9c], [0x71aba0]
+    ComPtr<IDirect3DSurface9> blur_surface_[2];  // [0x71aba8], [0x71abac]
+    ComPtr<IDirect3DSurface9> back_buffer_;      // gemerkt in begin_scene_target
     UINT width_ = 0, height_ = 0;
     bool failed_ = false;  // Anlegen ging schon einmal schief: nicht jedes Bild neu versuchen
     int blur_passes_ = 0;

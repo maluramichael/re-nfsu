@@ -40,19 +40,22 @@ HiddenWindow::~HiddenWindow() {
 }
 
 Offscreen::Offscreen(int width, int height)
-    : width_(width), height_(height), window_(width, height),
+    : width_(width),
+      height_(height),
+      window_(width, height),
       device_(std::make_unique<Device>(window_.handle(), width, height)) {}
 
 bool Offscreen::begin(uint32_t clear_rgb) {
     IDirect3DDevice9* d = d3d();
     if (d->TestCooperativeLevel() != D3D_OK) return false;
-    d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, D3DCOLOR_XRGB((clear_rgb >> 16) & 0xff, (clear_rgb >> 8) & 0xff,
-                                                                         clear_rgb & 0xff),
-             1.0f, 0);
+    d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER,
+             D3DCOLOR_XRGB((clear_rgb >> 16) & 0xff, (clear_rgb >> 8) & 0xff, clear_rgb & 0xff), 1.0f, 0);
     return SUCCEEDED(d->BeginScene());
 }
 
-void Offscreen::end() { d3d()->EndScene(); }
+void Offscreen::end() {
+    d3d()->EndScene();
+}
 
 Image Offscreen::capture() {
     IDirect3DDevice9* d = d3d();
@@ -62,10 +65,13 @@ Image Offscreen::capture() {
     D3DSURFACE_DESC desc;
     back->GetDesc(&desc);
     if (desc.Format != D3DFMT_X8R8G8B8 && desc.Format != D3DFMT_A8R8G8B8)
-        throw std::runtime_error("Bildpufferformat " + std::to_string(desc.Format) + " nicht unterstützt (erwartet X8R8G8B8)");
-    if (FAILED(d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(), nullptr)))
+        throw std::runtime_error("Bildpufferformat " + std::to_string(desc.Format) +
+                                 " nicht unterstützt (erwartet X8R8G8B8)");
+    if (FAILED(d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
+                                              nullptr)))
         throw std::runtime_error("Kopierfläche nicht anlegbar");
-    if (FAILED(d->GetRenderTargetData(back.get(), copy.get()))) throw std::runtime_error("GetRenderTargetData fehlgeschlagen");
+    if (FAILED(d->GetRenderTargetData(back.get(), copy.get())))
+        throw std::runtime_error("GetRenderTargetData fehlgeschlagen");
     D3DLOCKED_RECT lr;
     if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) throw std::runtime_error("Kopierfläche nicht sperrbar");
 

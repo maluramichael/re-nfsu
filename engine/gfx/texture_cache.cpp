@@ -10,11 +10,16 @@ namespace {
 
 D3DFORMAT to_d3d(PixelFormat f) {
     switch (f) {
-        case PixelFormat::DXT1: return D3DFMT_DXT1;
-        case PixelFormat::DXT3: return D3DFMT_DXT3;
-        case PixelFormat::DXT5: return D3DFMT_DXT5;
-        case PixelFormat::X8R8G8B8: return D3DFMT_X8R8G8B8;
-        default: return D3DFMT_A8R8G8B8;
+        case PixelFormat::DXT1:
+            return D3DFMT_DXT1;
+        case PixelFormat::DXT3:
+            return D3DFMT_DXT3;
+        case PixelFormat::DXT5:
+            return D3DFMT_DXT5;
+        case PixelFormat::X8R8G8B8:
+            return D3DFMT_X8R8G8B8;
+        default:
+            return D3DFMT_A8R8G8B8;
     }
 }
 

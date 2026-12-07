@@ -14,141 +14,150 @@ namespace nfsu {
 namespace {
 
 constexpr float kPi = 3.14159265f;
-constexpr float kTwoPi = 6.28318531f;            // 0x6cc978
-constexpr float kRadPerSecToRpm = 9.5493f;       // 0x6ccb78
-constexpr float kRpmToRadPerSec = 0.10472f;      // 0x6ccab4
-constexpr float kMph = 2.237f;                   // 0x6cc9f0
-constexpr float kRadToDeg = 57.2958f;            // 0x6cc9f4
-constexpr float kGravity = 9.8f;                 // 0x7000ac (RigidBody 0x585810), 0x6ccce0 (0x477100)
+constexpr float kTwoPi = 6.28318531f;        // 0x6cc978
+constexpr float kRadPerSecToRpm = 9.5493f;   // 0x6ccb78
+constexpr float kRpmToRadPerSec = 0.10472f;  // 0x6ccab4
+constexpr float kMph = 2.237f;               // 0x6cc9f0
+constexpr float kRadToDeg = 57.2958f;        // 0x6cc9f4
+constexpr float kGravity = 9.8f;             // 0x7000ac (RigidBody 0x585810), 0x6ccce0 (0x477100)
 
 // RigidBody (0x584cd0, 0x584e30, 0x585410, 0x585810)
-constexpr float kForceClamp = 1200.0f;           // 0x6b5b44: je Kraftbeitrag
-constexpr float kTorqueClamp = 100.0f;           // 0x6b5b48: je Momentbeitrag
-constexpr float kImpulseClamp = 1000.0f;         // 0x6b5b4c
-constexpr float kAngularImpulseClamp = 10.0f;    // 0x6b5b50
-constexpr float kRestSpeed = 4.0f;               // 0x6b5b6c
-constexpr float kRestSpin = 2.0f;                // 0x6b5b70
-constexpr float kRestRise = 0.1f;                // 0x6b5b7c
-constexpr float kRestFall = 10.0f;               // 0x6b5b80
-constexpr float kRestDampLinear = 8.0f;          // 0x6b5b74
-constexpr float kRestDampAngular = 2.0f;         // 0x6b5b78
-constexpr float kMaxSpeed = 200.0f;              // 0x6f0904
-constexpr float kMaxSpin = 250.0f;               // 0x6b5b88
+constexpr float kForceClamp = 1200.0f;         // 0x6b5b44: je Kraftbeitrag
+constexpr float kTorqueClamp = 100.0f;         // 0x6b5b48: je Momentbeitrag
+constexpr float kImpulseClamp = 1000.0f;       // 0x6b5b4c
+constexpr float kAngularImpulseClamp = 10.0f;  // 0x6b5b50
+constexpr float kRestSpeed = 4.0f;             // 0x6b5b6c
+constexpr float kRestSpin = 2.0f;              // 0x6b5b70
+constexpr float kRestRise = 0.1f;              // 0x6b5b7c
+constexpr float kRestFall = 10.0f;             // 0x6b5b80
+constexpr float kRestDampLinear = 8.0f;        // 0x6b5b74
+constexpr float kRestDampAngular = 2.0f;       // 0x6b5b78
+constexpr float kMaxSpeed = 200.0f;            // 0x6f0904
+constexpr float kMaxSpin = 250.0f;             // 0x6b5b88
 
 // PhysicsMover 0x4774a0, 0x477100, 0x4773f0
-constexpr float kBaseGrip = 0.85f;               // 0x6ffdd8
-constexpr float kDragNitroKick = 0.5f;           // 0x70002c: Sekunden nach dem Zünden (Engine+0x88)
-constexpr float kDragNitroGrip = 0.6f;           // 0x6b7120
-constexpr float kDragNitroTorque = 1.5f;         // 0x6b7238
-constexpr float kDragPitchGain = 1.5f;           // 0x6ffe58
-constexpr float kDragPitchMax = 4.0f;            // 0x6ffe5c, mit Nitro 0x6ffe64 = 7
+constexpr float kBaseGrip = 0.85f;        // 0x6ffdd8
+constexpr float kDragNitroKick = 0.5f;    // 0x70002c: Sekunden nach dem Zünden (Engine+0x88)
+constexpr float kDragNitroGrip = 0.6f;    // 0x6b7120
+constexpr float kDragNitroTorque = 1.5f;  // 0x6b7238
+constexpr float kDragPitchGain = 1.5f;    // 0x6ffe58
+constexpr float kDragPitchMax = 4.0f;     // 0x6ffe5c, mit Nitro 0x6ffe64 = 7
 constexpr float kDragPitchMaxNitro = 7.0f;
-constexpr float kDragPitchMin = -3.0f;           // 0x6ffe60 / 0x6ffe68
-constexpr float kDragPitchSlipDeg = 5.0f;        // 0x6b712c
-constexpr float kAssistCap = 0.35f;              // 0x6ffdd4
-constexpr float kAssistSpeed = 30.0f;            // 0x4773f0
-constexpr float kAssistHandbrake = 0.5f;         // 0x6ffddc
+constexpr float kDragPitchMin = -3.0f;                      // 0x6ffe60 / 0x6ffe68
+constexpr float kDragPitchSlipDeg = 5.0f;                   // 0x6b712c
+constexpr float kAssistCap = 0.35f;                         // 0x6ffdd4
+constexpr float kAssistSpeed = 30.0f;                       // 0x4773f0
+constexpr float kAssistHandbrake = 0.5f;                    // 0x6ffddc
 constexpr float kAssistHandbrakeSlip = 20.0f * 0.0174533f;  // 0x6ffde0 * 0x6cca50
-constexpr float kAssistMinSpeed = 1.0f;          // 0x6b72dc
-constexpr float kRampUp = 1.0f;                  // 0x6b70fc
-constexpr float kRampDown = 20.0f;               // 0x6b7100
-constexpr float kRampMin = 0.5f;                 // 0x6b7104
-constexpr float kHandbrakeRear[4] = {0, 0, 1, 1};  // 0x6ffe28
-constexpr float kHandbrakeBoostAbove = 0.2f;     // 0x6cc960
-constexpr float kHandbrakeBoost = 0.5f;          // 0x6cc7dc
-constexpr float kPedalCleanup = 0.5f;            // 0x6cc7dc
-constexpr float kBurnoutThrottle = 0.8f;         // 0x6cc95c
-constexpr float kBurnoutSpeedMph = 10.0f;        // 0x6cca94
-constexpr float kBurnoutBrake = 0.05f;           // 0x6cc964
-constexpr float kWheelInertia = 0.01f;           // 0x6f076c
-constexpr float kRestThrottle = 0.3f;            // 0x6cc7b4 (0x47773d)
-constexpr float kRestPitch = 0.15f;              // 0x6b711c (0x47775b)
-constexpr float kHoldThrottle = 0.5f;            // 0x6cc7dc (0x477e5a)
-constexpr float kHoldReleaseMin = 0.4f;          // 0x6b7114
-constexpr float kHoldReleaseMax = 0.55f;         // 0x6b7118
+constexpr float kAssistMinSpeed = 1.0f;                     // 0x6b72dc
+constexpr float kRampUp = 1.0f;                             // 0x6b70fc
+constexpr float kRampDown = 20.0f;                          // 0x6b7100
+constexpr float kRampMin = 0.5f;                            // 0x6b7104
+constexpr float kHandbrakeRear[4] = {0, 0, 1, 1};           // 0x6ffe28
+constexpr float kHandbrakeBoostAbove = 0.2f;                // 0x6cc960
+constexpr float kHandbrakeBoost = 0.5f;                     // 0x6cc7dc
+constexpr float kPedalCleanup = 0.5f;                       // 0x6cc7dc
+constexpr float kBurnoutThrottle = 0.8f;                    // 0x6cc95c
+constexpr float kBurnoutSpeedMph = 10.0f;                   // 0x6cca94
+constexpr float kBurnoutBrake = 0.05f;                      // 0x6cc964
+constexpr float kWheelInertia = 0.01f;                      // 0x6f076c
+constexpr float kRestThrottle = 0.3f;                       // 0x6cc7b4 (0x47773d)
+constexpr float kRestPitch = 0.15f;                         // 0x6b711c (0x47775b)
+constexpr float kHoldThrottle = 0.5f;                       // 0x6cc7dc (0x477e5a)
+constexpr float kHoldReleaseMin = 0.4f;                     // 0x6b7114
+constexpr float kHoldReleaseMax = 0.55f;                    // 0x6b7118
 
 // Wheel 0x586f10, 0x587170, 0x587220, 0x587330, 0x587740, 0x587830, 0x586da0
-constexpr float kAlignGain = 4.0f;               // 0x6cc908
-constexpr float kAlignOffset = 3.0f;             // 0x6cc7ac
-constexpr float kAlignMin = 0.3f;                // 0x6cc7b4
-constexpr float kWheelDrag = 0.002f;             // 0x6b5b34 * Belag 0x6ef2fc (Asphalt 1.0)
-constexpr float kMinStep = 0.001f;               // 0x6cc8bc
-constexpr float kSlideSpeed = 0.5f;              // 0x6f0780
-constexpr float kBrakeFactor = 4.0f;             // 0x6f0784
-constexpr float kHandbrakeFactor = 10.0f;        // 0x6f0788
-constexpr float kLockFactor = 1.2f;              // 0x6f078c
-constexpr float kLockSpin = 0.1f;                // 0x6f0790
-constexpr float kAntiLock = 0.15f;               // 0x6cca10
-constexpr float kDriveBoost = 1.5f;              // 0x6f0878
-constexpr float kLateralLoad = 0.8f;             // 0x6f0870
-constexpr float kLateralGain = 2.5f;             // 0x6f086c
-constexpr float kSlideDrag = 0.5f;               // 0x6cc7dc (0x587830)
+constexpr float kAlignGain = 4.0f;         // 0x6cc908
+constexpr float kAlignOffset = 3.0f;       // 0x6cc7ac
+constexpr float kAlignMin = 0.3f;          // 0x6cc7b4
+constexpr float kWheelDrag = 0.002f;       // 0x6b5b34 * Belag 0x6ef2fc (Asphalt 1.0)
+constexpr float kMinStep = 0.001f;         // 0x6cc8bc
+constexpr float kSlideSpeed = 0.5f;        // 0x6f0780
+constexpr float kBrakeFactor = 4.0f;       // 0x6f0784
+constexpr float kHandbrakeFactor = 10.0f;  // 0x6f0788
+constexpr float kLockFactor = 1.2f;        // 0x6f078c
+constexpr float kLockSpin = 0.1f;          // 0x6f0790
+constexpr float kAntiLock = 0.15f;         // 0x6cca10
+constexpr float kDriveBoost = 1.5f;        // 0x6f0878
+constexpr float kLateralLoad = 0.8f;       // 0x6f0870
+constexpr float kLateralGain = 2.5f;       // 0x6f086c
+constexpr float kSlideDrag = 0.5f;         // 0x6cc7dc (0x587830)
 // Reibwerte je Belag (wheel+0x150): Tabelle 0x6ef2f0 mit 0x94 Byte je Belag, Haftung +4, Gleiten +8 (0x587546).
 // Belag 0..7, 10, 11 haben 1.0; 8 und 9 weniger. Weitere Spalten der Tabelle sind nicht übernommen.
-constexpr float kSurfaceGrip[12][2] = {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1},
-                                       {0.97f, 0.957875f}, {0.99f, 0.9813f}, {1, 1}, {1, 1}};
-float surface_static(int s) { return s >= 0 && s < 12 ? kSurfaceGrip[s][0] : 1.0f; }
-float surface_sliding(int s) { return s >= 0 && s < 12 ? kSurfaceGrip[s][1] : 1.0f; }
-constexpr float kWheelAngleWrap = 628.318f;      // 0x6ccbc8
-constexpr float kSpinEpsilon = 1e-5f;            // 0x6ccb7c
+constexpr float kSurfaceGrip[12][2] = {
+    {1, 1},           {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {0.97f, 0.957875f},
+    {0.99f, 0.9813f}, {1, 1}, {1, 1}};
+float surface_static(int s) {
+    return s >= 0 && s < 12 ? kSurfaceGrip[s][0] : 1.0f;
+}
+float surface_sliding(int s) {
+    return s >= 0 && s < 12 ? kSurfaceGrip[s][1] : 1.0f;
+}
+constexpr float kWheelAngleWrap = 628.318f;  // 0x6ccbc8
+constexpr float kSpinEpsilon = 1e-5f;        // 0x6ccb7c
 
 // Suspension 0x588580, 0x588ab0
-constexpr float kNoGroundCos = 0.001f;           // 0x6cc8bc
-constexpr float kNoGround = -100.0f;             // 0x6ccd64
-constexpr float kRateMinStep = 0.0001f;          // 0x6ccab0
-constexpr float kBottomOut = 0.2f;               // 0x6f073c
+constexpr float kNoGroundCos = 0.001f;   // 0x6cc8bc
+constexpr float kNoGround = -100.0f;     // 0x6ccd64
+constexpr float kRateMinStep = 0.0001f;  // 0x6ccab0
+constexpr float kBottomOut = 0.2f;       // 0x6f073c
 
 // Engine 0x46cff0, 0x46ca90
-constexpr float kTorqueBoost = 1.05f;            // 0x700024, nur mit Engine+0x74 = Datensatz+0xd8 (bei allen Autos 0)
-constexpr float kLimiterMargin = 50.0f;          // 0x6b7214
-constexpr float kLimiterBrake = 4.0f;            // 0x6b7210
-constexpr float kNeutralBrake = 0.85f;           // 0x6b723c
+constexpr float kTorqueBoost = 1.05f;    // 0x700024, nur mit Engine+0x74 = Datensatz+0xd8 (bei allen Autos 0)
+constexpr float kLimiterMargin = 50.0f;  // 0x6b7214
+constexpr float kLimiterBrake = 4.0f;    // 0x6b7210
+constexpr float kNeutralBrake = 0.85f;   // 0x6b723c
 
 // DriveTrain 0x46db60, 0x46dfa0, 0x46e020, 0x46e270, 0x46e360, 0x46e440, 0x46e540, 0x46e580, 0x46e5b0
 constexpr float kClutchRate[4] = {-3.0f, 0.0f, 1.5f, 0.0f};  // 0x700034 je Zustand
-constexpr float kClutchSlipClamp = 300.0f;       // 0x6fff28
-constexpr float kClutchFlipRpm = 2000.0f;        // 0x6ccaa4
-constexpr float kClutchFlip = 0.3f;              // 0x6b7248
-constexpr float kDiffLock = 0.35f;               // 0x700044
-constexpr float kLockRange = 50.0f;              // 0x700070
-constexpr float kEnginePull = 0.04f;             // 0x6ccc1c
-constexpr float kIdleThrottle = 0.3f;            // 0x6cc7b4
-constexpr float kDriveThrottle = 0.2f;           // 0x6cc960
-constexpr float kEngagedScale = 0.7f;            // 0x6cca04
-constexpr float kSplitMin = 0.001f;              // 0x6cc8bc
-constexpr float kSplitMax = 0.999f;              // 0x6cc96c
-constexpr float kSyncAverageMph = 40.0f;         // 0x6ccb50
-constexpr float kShiftScanStep = 50.0f;          // 0x6b7244
-constexpr float kShiftFallback = 100.0f;         // 0x6cc9f8
-constexpr float kDownShiftMargin = 200.0f;       // 0x6ccb70
-constexpr float kUpOffsetMin = -100.0f;          // 0x6fff30 -> DriveTrain+0xc8 (0x46d45d)
-constexpr float kUpShiftSlip = 4.0f;             // 0x6cc908
+constexpr float kClutchSlipClamp = 300.0f;                   // 0x6fff28
+constexpr float kClutchFlipRpm = 2000.0f;                    // 0x6ccaa4
+constexpr float kClutchFlip = 0.3f;                          // 0x6b7248
+constexpr float kDiffLock = 0.35f;                           // 0x700044
+constexpr float kLockRange = 50.0f;                          // 0x700070
+constexpr float kEnginePull = 0.04f;                         // 0x6ccc1c
+constexpr float kIdleThrottle = 0.3f;                        // 0x6cc7b4
+constexpr float kDriveThrottle = 0.2f;                       // 0x6cc960
+constexpr float kEngagedScale = 0.7f;                        // 0x6cca04
+constexpr float kSplitMin = 0.001f;                          // 0x6cc8bc
+constexpr float kSplitMax = 0.999f;                          // 0x6cc96c
+constexpr float kSyncAverageMph = 40.0f;                     // 0x6ccb50
+constexpr float kShiftScanStep = 50.0f;                      // 0x6b7244
+constexpr float kShiftFallback = 100.0f;                     // 0x6cc9f8
+constexpr float kDownShiftMargin = 200.0f;                   // 0x6ccb70
+constexpr float kUpOffsetMin = -100.0f;                      // 0x6fff30 -> DriveTrain+0xc8 (0x46d45d)
+constexpr float kUpShiftSlip = 4.0f;                         // 0x6cc908
 
 // Pedale 0x461a60
-constexpr float kReverseLatchBrake = 0.6f;       // 0x6cca0c
-constexpr float kClutchHoldHandbrake = 0.6f;     // 0x6cca0c (0x4617a6)
-constexpr float kForwardSpeed = 0.5f;            // 0x7003a4
-constexpr float kReverseFast = -30.0f;           // 0x7003a8
-constexpr float kReverseLatchSpeed = -2.0f;      // 0x7003ac
+constexpr float kReverseLatchBrake = 0.6f;    // 0x6cca0c
+constexpr float kClutchHoldHandbrake = 0.6f;  // 0x6cca0c (0x4617a6)
+constexpr float kForwardSpeed = 0.5f;         // 0x7003a4
+constexpr float kReverseFast = -30.0f;        // 0x7003a8
+constexpr float kReverseLatchSpeed = -2.0f;   // 0x7003ac
 
 // Lenkung 0x460970, 0x460a80, 0x460de0
-constexpr float kSteerThrottleMix = 0.8f;        // 0x6b7384
-constexpr float kCounterOnDeg = 7.0f;            // 0x70013c
-constexpr float kCounterOffDeg = 5.0f;           // 0x700140
-constexpr float kCounterOnSpeed = 13.4108f;      // 0x700148
-constexpr float kCounterOffSpeed = 17.8811f;     // 0x70014c
-constexpr float kSteerMaxDeg = 45.0f;            // 0x6cc948
-constexpr float kSteerRateBase = 110.0f;         // 0x6b7380
-constexpr float kSteerDeadDeg = 1.0f;            // 0x6b7390
+constexpr float kSteerThrottleMix = 0.8f;     // 0x6b7384
+constexpr float kCounterOnDeg = 7.0f;         // 0x70013c
+constexpr float kCounterOffDeg = 5.0f;        // 0x700140
+constexpr float kCounterOnSpeed = 13.4108f;   // 0x700148
+constexpr float kCounterOffSpeed = 17.8811f;  // 0x70014c
+constexpr float kSteerMaxDeg = 45.0f;         // 0x6cc948
+constexpr float kSteerRateBase = 110.0f;      // 0x6b7380
+constexpr float kSteerDeadDeg = 1.0f;         // 0x6b7390
 
-float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
-float length(Vec3 v) { return std::sqrt(dot(v, v)); }
+float clampf(float v, float lo, float hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+float length(Vec3 v) {
+    return std::sqrt(dot(v, v));
+}
 
 // Atan2ToAngle16 0x564db0 mit der Faltung aus 0x587330/0x587830: Winkel der Geschwindigkeit gegen die Radachse,
 // bei Rückwärtsfahrt um pi gedreht, Ergebnis in (-pi, pi].
 float folded_slip_angle(float v_long, float v_lat) {
     float a = std::atan2(v_lat, v_long);
-    if (a < 0) a += kTwoPi;                      // Angle16 ist vorzeichenlos
+    if (a < 0) a += kTwoPi;  // Angle16 ist vorzeichenlos
     if (a > kPi) a -= kTwoPi;
     if (v_long < 0) {
         a += kPi;
@@ -206,25 +215,26 @@ float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_c
 }
 
 // Leistungsklasse (RideInfo::RebuildPhysicsInfo 0x57f2b0, MakeAccelerationTable 0x581b30)
-constexpr int kAccelSteps = 75;                  // 0x581c28: Zwischentabelle 0x78efa8
-constexpr float kAccelSpeedStep = 1.341082f;     // 0x6ba014 = 0x6b5bd4 (3 mph)
-constexpr float kAccelSpeedMax = 98.346f;        // 0x6ba018
-constexpr int kRideAccelPoints = 64;             // RideInfo+0x410, Konstruktor 0x417510 (Tabelle ab +0x310)
+constexpr int kAccelSteps = 75;               // 0x581c28: Zwischentabelle 0x78efa8
+constexpr float kAccelSpeedStep = 1.341082f;  // 0x6ba014 = 0x6b5bd4 (3 mph)
+constexpr float kAccelSpeedMax = 98.346f;     // 0x6ba018
+constexpr int kRideAccelPoints = 64;          // RideInfo+0x410, Konstruktor 0x417510 (Tabelle ab +0x310)
 constexpr float kClassThreshold[4] = {0.0f, 280.0f, 390.0f, 500.0f};  // 0x6b5bd8
 
 // Startimpuls (Wheel::LaunchPulseAndShiftGrip 0x479640)
-constexpr float kPulseMaxMph = 15.0f;            // 0x6fff00
-constexpr float kPulseLoadShare = 1.0f / 3.0f;   // 0x6cc7bc / 0x6ffefc
-constexpr float kPulseMinSlip = 0.5f;            // 0x6cc7dc
-constexpr float kPulseCountBase = 1.5f;          // 0x6ccc0c
-constexpr int kPulseCountScale = 6;              // 0x6fff08
-constexpr float kPulsePeriod = 0.5f;             // 0x6fff04
-constexpr float kPulseMaxYaw = 0.3f;             // 0x6ffef4
-constexpr float kPulseSpinSlip = 2.5f;           // 0x6ffef0
-constexpr float kPulseCalmTime = 1.0f;           // 0x6ffef8
-constexpr float kPulseBaseScale = 1.0f;          // 0x6ffeec: Faktor auf alle Räder, im Abbild 1
+constexpr float kPulseMaxMph = 15.0f;           // 0x6fff00
+constexpr float kPulseLoadShare = 1.0f / 3.0f;  // 0x6cc7bc / 0x6ffefc
+constexpr float kPulseMinSlip = 0.5f;           // 0x6cc7dc
+constexpr float kPulseCountBase = 1.5f;         // 0x6ccc0c
+constexpr int kPulseCountScale = 6;             // 0x6fff08
+constexpr float kPulsePeriod = 0.5f;            // 0x6fff04
+constexpr float kPulseMaxYaw = 0.3f;            // 0x6ffef4
+constexpr float kPulseSpinSlip = 2.5f;          // 0x6ffef0
+constexpr float kPulseCalmTime = 1.0f;          // 0x6ffef8
+constexpr float kPulseBaseScale = 1.0f;         // 0x6ffeec: Faktor auf alle Räder, im Abbild 1
 // PairTable 0x705e44 (Daten 0x6ffebc): stärkster Schlupf in m/s -> Griff der gepulsten Räder.
-constexpr float kPulseGripPts[6][2] = {{0.0f, 1.0f}, {5.0f, 0.8f}, {9.0f, 0.9f}, {12.6f, 0.833f}, {17.1f, 0.72f}, {25.0f, 0.65f}};
+constexpr float kPulseGripPts[6][2] = {{0.0f, 1.0f},    {5.0f, 0.8f},   {9.0f, 0.9f},
+                                       {12.6f, 0.833f}, {17.1f, 0.72f}, {25.0f, 0.65f}};
 constexpr dyn::PairTable kPulseGrip{6, kPulseGripPts};
 
 // Leistungsklasse 0..3 (RideInfo+0x424, 0 = schnellste) wie am Ende von RebuildPhysicsInfo 0x57f2b0.
@@ -234,13 +244,13 @@ constexpr dyn::PairTable kPulseGrip{6, kPulseGripPts};
 // auf 64 Punkte über 0..98.3 m/s umgetastet. Die Klasse integriert (Beschleunigung - Luftwiderstand k v² / m) bis
 // der Widerstand gewinnt und vergleicht mit 0x6b5bd8. Verkehrsautos (Datensatz+0xc54 != 0) haben Klasse 3.
 // Upgrades und die Drift/Drag-Anpassungen davor (Tuningzeilen) fehlen: Serienauto im Straßenrennen.
-int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque, const std::array<float, 10>& up_rpm,
-                              float& integral, float& top_speed) {
+int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque,
+                              const std::array<float, 10>& up_rpm, float& integral, float& top_speed) {
     integral = 0;
     top_speed = 0;
     if (!info.tuner) return 3;
     const TransmissionInfo& t = info.transmission;
-    const float split = t.rear_drive_split;                                                // phys+0x1c0
+    const float split = t.rear_drive_split;                                                       // phys+0x1c0
     const float radius = split * info.wheels[2].radius + (1.0f - split) * info.wheels[0].radius;  // +0x80, +0x20
     const float inv_radius = 1.0f / radius;
     const float final_drive = (1.0f - split) * t.final_drive_front + split * t.final_drive_rear;
@@ -350,8 +360,9 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         drivetrain_.down_rpm[static_cast<size_t>(g + 1)] = std::fabs(r) > kSpinEpsilon ? (r_next / r) * x : 0.0f;
     }
     drivetrain_.up_rpm[static_cast<size_t>(n + 1)] = e.redline_rpm;
-    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm, perf_measure_, top_speed_);  // vor dem Faktor auf Eintrag 1
-    drivetrain_.up_rpm[1] *= drivetrain_.row[23];  // 0x46d390: [+0x84] *= Zeile[+0x5c]
+    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm, perf_measure_,
+                                            top_speed_);  // vor dem Faktor auf Eintrag 1
+    drivetrain_.up_rpm[1] *= drivetrain_.row[23];         // 0x46d390: [+0x84] *= Zeile[+0x5c]
     // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
     uint32_t seed = 0x2d0;
     for (char ch : info_.name) seed = seed * 33u + static_cast<unsigned char>(ch);
@@ -478,9 +489,11 @@ void Vehicle::reset(Vec3 position, float heading) {
     if (nitro_.total == 0 && info_.nitrous_seconds > 0) {
         // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
         nitro_.total = nitro_.remaining = static_cast<int32_t>(info_.nitrous_seconds * 4000.0f + 0.5f);
-        nitro_.per_shot = info_.nitrous_shots < 1 ? 0
-            // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
-            : static_cast<int32_t>(info_.nitrous_seconds / float(info_.nitrous_shots) * 4000.0f + 0.5f);
+        nitro_.per_shot =
+            info_.nitrous_shots < 1
+                ? 0
+                // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
+                : static_cast<int32_t>(info_.nitrous_seconds / float(info_.nitrous_shots) * 4000.0f + 0.5f);
     }
     nitro_.start = 0;
     vel_prev_ = {};
@@ -517,8 +530,10 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     // Handbremse > 0.6 (0x6cca0c). Außerhalb des Drifts schreibt niemand den Wert, er bleibt 0 (Konstruktor 0x46d4a1).
     // Driftrennen fährt man allein, deshalb reicht die Rennart.
     drivetrain_.hold_open = mode_ == DriveMode::Drift && handbrake_ > kClutchHoldHandbrake;
-    if (brake_in > kReverseLatchBrake) reverse_latch_ = true;
-    else if (v > kReverseLatchSpeed) reverse_latch_ = false;
+    if (brake_in > kReverseLatchBrake)
+        reverse_latch_ = true;
+    else if (v > kReverseLatchSpeed)
+        reverse_latch_ = false;
     float reverse = 0;
     if (v > kForwardSpeed) {
         brake_ = brake_in;
@@ -614,8 +629,8 @@ void Vehicle::frame_setup(float dt) {
     }
 
     // car+0x38 == 0: Schalter body+0x130/+0x134/+0x138 an; ohne Radkontakt +0x138 aus. Im Rennen (0x477729) ist die
-    // Ruhedämpfung +0x130 aus, sobald Gas > 0.3, oder wenn alle vier Räder aufliegen und |vorn.z| > 0.15 (CarState+0x38c,
-    // +0x58 vom Bild davor).
+    // Ruhedämpfung +0x130 aus, sobald Gas > 0.3, oder wenn alle vier Räder aufliegen und |vorn.z| > 0.15
+    // (CarState+0x38c, +0x58 vom Bild davor).
     body_.rest_damping =
         !(throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch));
     body_.damp_spin = true;
@@ -625,8 +640,10 @@ void Vehicle::frame_setup(float dt) {
     // Grundgriff this+0x78 (1.0) mal 0.85 (0x6ffdd8), außer im Drift (im Drag gilt er, 0x4774a0).
     float grip = mode_ == DriveMode::Drift ? 1.0f : kBaseGrip;
     const float mph = forward_speed_ * kMph;
-    if (handbrake_ < kPedalCleanup) handbrake_ramp_ = std::min(kRampUp * dt + handbrake_ramp_, 1.0f);
-    else handbrake_ramp_ = std::max(handbrake_ramp_ - kRampDown * dt, kRampMin);
+    if (handbrake_ < kPedalCleanup)
+        handbrake_ramp_ = std::min(kRampUp * dt + handbrake_ramp_, 1.0f);
+    else
+        handbrake_ramp_ = std::max(handbrake_ramp_ - kRampDown * dt, kRampMin);
 
     const float slip = forward_speed_ >= kAssistMinSpeed ? slip_angle() : 0.0f;
     const float share = info_.brakes.front_share;  // phys+0x27c
@@ -781,8 +798,10 @@ void Vehicle::integrate(float h) {
     const float denginge = (t_engine + engine_.reaction) / info_.engine.inertia;
     // DriveTrain::GetDerivative 0x46dfa0 ([+0x60] != 3; [+0x68] und [+0xdc] nur im Drag ungleich 0 bzw. 1).
     float rate = info_.transmission.clutch_rate * (mode_ == DriveMode::Drag ? clutch_factor_ : 1.0f);
-    if (drivetrain_.launch > 0) rate *= drivetrain_.launch + 1.0f;
-    else if (drivetrain_.launch < 0 && drivetrain_.target >= 3) rate *= 0.35f;  // 0x6b7204
+    if (drivetrain_.launch > 0)
+        rate *= drivetrain_.launch + 1.0f;
+    else if (drivetrain_.launch < 0 && drivetrain_.target >= 3)
+        rate *= 0.35f;  // 0x6b7204
     const float dclutch = rate * kClutchRate[drivetrain_.state];
 
     // 2. Euler.
@@ -827,8 +846,10 @@ void Vehicle::derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, flo
     }
     // Giermoment begrenzen (body+0x1e0 = phys+0x288 = 17).
     if (body_.yaw_cap != 0) {
-        if (body_.torque.z > body_.yaw_cap) dl.z = body_.yaw_cap;
-        else if (body_.torque.z < -body_.yaw_cap) dl.z = -body_.yaw_cap;
+        if (body_.torque.z > body_.yaw_cap)
+            dl.z = body_.yaw_cap;
+        else if (body_.torque.z < -body_.yaw_cap)
+            dl.z = -body_.yaw_cap;
     }
 }
 
@@ -887,11 +908,16 @@ void Vehicle::aux_wheel(Wheel& w) {
         if (w.angle < -10 * kWheelAngleWrap) w.angle = 0;
     }
     // +0x110: kein Vorzeichenwechsel der Drehzahl innerhalb eines Teilschritts.
-    if (w.direction == 0 && w.omega < 0) w.omega = 0;
-    else if (w.direction == 2 && w.omega > 0) w.omega = 0;
-    if (w.omega > kSpinEpsilon) w.direction = 0;
-    else if (w.omega < -kSpinEpsilon) w.direction = 2;
-    else w.direction = 1;
+    if (w.direction == 0 && w.omega < 0)
+        w.omega = 0;
+    else if (w.direction == 2 && w.omega > 0)
+        w.omega = 0;
+    if (w.omega > kSpinEpsilon)
+        w.direction = 0;
+    else if (w.omega < -kSpinEpsilon)
+        w.direction = 2;
+    else
+        w.direction = 1;
 }
 
 // Suspension::Update 0x588580 mit Suspension::FindGround 0x587070 und TwoWheelAckermanSteering 0x588240.
@@ -974,7 +1000,8 @@ void Vehicle::aux_engine() {
         engine_.limiter_until = 0;
     }
     if (mode_ == DriveMode::Drag)
-        drag::update_heat(heat_, time_, rpm, e.redline_rpm, start_line_ || (drivetrain_.gear == 2 && drivetrain_.launch > 0));
+        drag::update_heat(heat_, time_, rpm, e.redline_rpm,
+                          start_line_ || (drivetrain_.gear == 2 && drivetrain_.launch > 0));
 }
 
 // Engine::ComputeTorque 0x46cff0 (ohne Nitro, ohne Drag-Start).
@@ -984,7 +1011,7 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
-    float drive = curve(rpm) * power_scale_;  // Engine+0xa0 = car+0x404
+    float drive = curve(rpm) * power_scale_;        // Engine+0xa0 = car+0x404
     if (info_.torque_boost) drive *= kTorqueBoost;  // Engine+0x74 (0x46d014)
     drive *= thr;
     if (nitro_.start != 0) {
@@ -1069,55 +1096,55 @@ void Vehicle::aux_drivetrain() {
     DriveTrain& d = drivetrain_;
     d.shaft_omega = shaft_speed();
     switch (d.state) {
-    case 3:
-        d.idle_brake = d.row[24];
-        engine_.throttle_scale = 1;
-        // 0x46dc98: die Uhr des Schubs beginnt beim ersten Schritt mit guter Güte und geschlossener Kupplung, also
-        // schon beim Schaltwunsch, nicht erst beim Einkuppeln.
-        if (mode_ == DriveMode::Drag && d.launch > 0 && boost_start_ == 0) boost_start_ = time_;
-        if (d.gear != 1) {
-            const float diff = d.shaft_omega - engine_.omega;
-            if (engine_.throttle > kDriveThrottle && driven_slip() > 0) {
-                d.shaft_omega = engine_.omega;
-                sync_wheels_to_engine(engine_.omega);
-            } else if (diff > 0) {
-                engine_.omega += diff * kEnginePull;  // [0x6fff2c] = 1: nur nach oben ziehen
+        case 3:
+            d.idle_brake = d.row[24];
+            engine_.throttle_scale = 1;
+            // 0x46dc98: die Uhr des Schubs beginnt beim ersten Schritt mit guter Güte und geschlossener Kupplung, also
+            // schon beim Schaltwunsch, nicht erst beim Einkuppeln.
+            if (mode_ == DriveMode::Drag && d.launch > 0 && boost_start_ == 0) boost_start_ = time_;
+            if (d.gear != 1) {
+                const float diff = d.shaft_omega - engine_.omega;
+                if (engine_.throttle > kDriveThrottle && driven_slip() > 0) {
+                    d.shaft_omega = engine_.omega;
+                    sync_wheels_to_engine(engine_.omega);
+                } else if (diff > 0) {
+                    engine_.omega += diff * kEnginePull;  // [0x6fff2c] = 1: nur nach oben ziehen
+                }
+                if (idling()) d.state = 0;
             }
-            if (idling()) d.state = 0;
-        }
-        if (d.gear != d.target) {
-            d.pending = 1;
-            d.state = 0;
-            if (d.gear == 1 && d.target == 2) d.idle_brake = d.row[26];
-        }
-        if (d.hold_open) d.state = 1;  // 0x46ddb4
-        break;
-    case 2:
-        engine_.throttle_scale = d.hold_open ? 1.0f : kEngagedScale;  // 0x46ddc5
-        if (d.clutch >= 1) {
-            d.clutch = 1;
-            if (std::fabs(engine_.omega - d.shaft_omega) <= kLockRange || d.gear == 1) d.state = 3;  // 0x46e580
-        }
-        if (idling() && d.gear != 1) d.state = 0;
-        if (d.hold_open) d.state = 1;  // 0x46de27
-        break;
-    case 0:
-        engine_.throttle_scale = d.hold_open ? 1.0f : 0.0f;  // 0x46de38
-        if (d.clutch <= 0) {
-            d.clutch = 0;
-            d.state = 1;
-        }
-        if (d.hold_open) d.state = 1;  // 0x46de6f
-        break;
-    default:  // 1
-        engine_.throttle_scale = d.hold_open ? 1.0f : 0.0f;  // 0x46de79
-        d.gear = d.target;
-        if (d.pending != 0 || !idling()) {
-            d.pending = 0;
-            if (!d.hold_open) d.state = 2;  // 0x46dead
-            random_offsets();
-        }
-        break;
+            if (d.gear != d.target) {
+                d.pending = 1;
+                d.state = 0;
+                if (d.gear == 1 && d.target == 2) d.idle_brake = d.row[26];
+            }
+            if (d.hold_open) d.state = 1;  // 0x46ddb4
+            break;
+        case 2:
+            engine_.throttle_scale = d.hold_open ? 1.0f : kEngagedScale;  // 0x46ddc5
+            if (d.clutch >= 1) {
+                d.clutch = 1;
+                if (std::fabs(engine_.omega - d.shaft_omega) <= kLockRange || d.gear == 1) d.state = 3;  // 0x46e580
+            }
+            if (idling() && d.gear != 1) d.state = 0;
+            if (d.hold_open) d.state = 1;  // 0x46de27
+            break;
+        case 0:
+            engine_.throttle_scale = d.hold_open ? 1.0f : 0.0f;  // 0x46de38
+            if (d.clutch <= 0) {
+                d.clutch = 0;
+                d.state = 1;
+            }
+            if (d.hold_open) d.state = 1;  // 0x46de6f
+            break;
+        default:                                                 // 1
+            engine_.throttle_scale = d.hold_open ? 1.0f : 0.0f;  // 0x46de79
+            d.gear = d.target;
+            if (d.pending != 0 || !idling()) {
+                d.pending = 0;
+                if (!d.hold_open) d.state = 2;  // 0x46dead
+                random_offsets();
+            }
+            break;
     }
     // 0x46df05: Schub nach dem Einkuppeln; nach 0.5 s enden Schub und Güte.
     if (mode_ == DriveMode::Drag && d.state == 3 && boost_start_ > 0) {
@@ -1193,8 +1220,10 @@ void Vehicle::drag_pitch() {
     if (!(std::fabs(frame_slip_ * kRadToDeg) < kDragPitchSlipDeg)) return;
     float k = forward_accel_ * kDragPitchGain;
     const float hi = nitro_.start != 0 ? kDragPitchMaxNitro : kDragPitchMax;
-    if (k > hi) k = hi;
-    else if (k < kDragPitchMin) k = kDragPitchMin;
+    if (k > hi)
+        k = hi;
+    else if (k < kDragPitchMin)
+        k = kDragPitchMin;
     body_.torque = body_.torque - frame_axis_[1] * k;
 }
 
@@ -1365,7 +1394,8 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = surface_sliding(w.surface) * w.tire->sliding_friction * w.slide_scale * w.grip_scale * power_scale_;  // +0x17c
+        float mu = surface_sliding(w.surface) * w.tire->sliding_friction * w.slide_scale * w.grip_scale *
+                   power_scale_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1397,7 +1427,8 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = surface_static(w.surface) * w.tire->static_friction * w.slide_scale * w.grip_scale * power_scale_ * w.load;
+    const float limit =
+        surface_static(w.surface) * w.tire->static_friction * w.slide_scale * w.grip_scale * power_scale_ * w.load;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
     } else {
@@ -1462,8 +1493,8 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
     const float v = forward_speed_;
     // 0x460a80: Grenzwinkel aus Geschwindigkeit, Pedalen und Eingabe.
     const float pedals = 1.0f - ((throttle_ + 1.0f) - (handbrake_ + brake_) * 0.5f) * 0.5f;
-    float limit = dyn::kSteerInput(std::fabs(input)) * ((pedals * dyn::kSteerSpeed(v) * kSteerThrottleMix + 1.0f) *
-                                                        dyn::kSteerMax(v));
+    float limit = dyn::kSteerInput(std::fabs(input)) *
+                  ((pedals * dyn::kSteerSpeed(v) * kSteerThrottleMix + 1.0f) * dyn::kSteerMax(v));
     const float slip = v >= kAssistMinSpeed ? slip_angle() : 0.0f;
     const float slip_deg = std::fabs(slip * kRadToDeg);
     const float sp = speed();
@@ -1486,8 +1517,8 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
     // 0x460de0: Lenkgeschwindigkeit in Grad/s. Vermutet: der Verlauf (SteerHistory 0x584500) ist durch den
     // Einzelwert ersetzt.
     const float in_rate = dt > 0 ? std::fabs((input - steer_input_prev_) / dt) : 0.0f;
-    const float rate = dyn::kSteerRateInput(std::fabs(input)) *
-                       (dyn::kSteerRate(in_rate) * dyn::kSteerSpeed(v) * kSteerRateBase);
+    const float rate =
+        dyn::kSteerRateInput(std::fabs(input)) * (dyn::kSteerRate(in_rate) * dyn::kSteerSpeed(v) * kSteerRateBase);
     steer_input_prev_ = input;
     const float step = rate * dt;
     const float prev = steer_deg_;
@@ -1543,7 +1574,9 @@ Vec3 Vehicle::position() const {
     return body_.pos - cg;
 }
 
-float Vehicle::heading() const { return std::atan2(body_.axis[0].y, body_.axis[0].x); }
+float Vehicle::heading() const {
+    return std::atan2(body_.axis[0].y, body_.axis[0].x);
+}
 
 void Vehicle::glide(Vec3 position, float heading, float speed, bool in_gear) {
     reset(position, heading);
@@ -1556,7 +1589,8 @@ void Vehicle::glide(Vec3 position, float heading, float speed, bool in_gear) {
     const float radius = split * info_.wheels[2].radius + (1.0f - split) * info_.wheels[0].radius;
     const float shaft = speed / radius * ((1.0f - split) * t.final_drive_front + split * t.final_drive_rear);
     int gear = 2;
-    while (gear < t.gear_count + 1 && shaft * t.ratios[size_t(gear)] * kRadPerSecToRpm >= drivetrain_.up_rpm[size_t(gear)])
+    while (gear < t.gear_count + 1 &&
+           shaft * t.ratios[size_t(gear)] * kRadPerSecToRpm >= drivetrain_.up_rpm[size_t(gear)])
         ++gear;
     drivetrain_.gear = drivetrain_.target = gear;
     drivetrain_.state = 3;
@@ -1567,9 +1601,13 @@ void Vehicle::glide(Vec3 position, float heading, float speed, bool in_gear) {
     refresh_state();
 }
 
-float Vehicle::speed() const { return length(body_.vel); }
+float Vehicle::speed() const {
+    return length(body_.vel);
+}
 
-float Vehicle::forward_speed() const { return dot(body_.vel, body_.axis[0]); }
+float Vehicle::forward_speed() const {
+    return dot(body_.vel, body_.axis[0]);
+}
 
 // CarState::GetSlipAngle 0x464ed0: Blickrichtung minus Richtung der Geschwindigkeit, in (-pi, pi].
 float Vehicle::slip_angle() const {
@@ -1577,7 +1615,9 @@ float Vehicle::slip_angle() const {
     return wrap_pi(heading() - std::atan2(body_.vel.y, body_.vel.x));
 }
 
-float Vehicle::rpm() const { return engine_.omega * kRadPerSecToRpm; }
+float Vehicle::rpm() const {
+    return engine_.omega * kRadPerSecToRpm;
+}
 
 // 0x46e621..0x46e644: (i_g / i_{g-1}) * 0x46d700(g - 1, cl = 1) - 200. Mit cl = 1 nimmt 0x46d700 als Versatz die
 // untere Grenze +0xc8 (0x6fff30 = -100), nicht den zufälligen Versatz +0x78.
@@ -1585,7 +1625,8 @@ float Vehicle::downshift_floor_rpm(int gear) const {
     const int g = gear + 1;
     if (g < 3 || g > info_.transmission.gear_count + 1) return 0;
     const TransmissionInfo& t = info_.transmission;
-    const float up_prev = std::min(kUpOffsetMin + drivetrain_.up_rpm[static_cast<size_t>(g - 1)], info_.engine.redline_rpm);
+    const float up_prev =
+        std::min(kUpOffsetMin + drivetrain_.up_rpm[static_cast<size_t>(g - 1)], info_.engine.redline_rpm);
     return (t.ratios[static_cast<size_t>(g)] / t.ratios[static_cast<size_t>(g - 1)]) * up_prev - kDownShiftMargin;
 }
 
@@ -1655,7 +1696,9 @@ Vec3 contact_impulse(Vec3 n, float vn, Vec3 t, float denom, float max_inv_mass) 
 }
 }  // namespace
 
-float Vehicle::collision_inv_mass() const { return std::min(body_.inv_mass, 1.0f / kMinMass); }
+float Vehicle::collision_inv_mass() const {
+    return std::min(body_.inv_mass, 1.0f / kMinMass);
+}
 
 float Vehicle::collision_term(Vec3 r, Vec3 n) const {
     return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * kInertiaScale, r));
@@ -1766,8 +1809,10 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
             const Vec3 e = q[(k + 1) % 4] - q[k];
             const float side = e.x * (p.y - q[k].y) - e.y * (p.x - q[k].x);
             const int s = side > 0 ? 1 : -1;
-            if (sign == 0) sign = s;
-            else if (s != sign) return false;
+            if (sign == 0)
+                sign = s;
+            else if (s != sign)
+                return false;
         }
         return true;
     };

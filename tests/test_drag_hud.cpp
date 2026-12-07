@@ -2,9 +2,9 @@
 #include <string>
 
 #include "check.h"
-#include "physics/drag_shift.h"
 #include "hud/hud.h"
 #include "hud/hud_model.h"
+#include "physics/drag_shift.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -34,8 +34,10 @@ NFSU_TEST_DATA(drag_hud_model) {
     };
     const hud::HudMask m = model.mask();
     check((m.lo & 0x20000000u) && (m.lo & 0x40) && !(m.lo & 0x508), "Maske: Tacho und Hitze, keine Runden");
-    check(shown("3rdPersonNeedle") && shown("heat_lines") && shown("Shift_light"), "Tacho, Hitzeskala und Schaltlicht an");
-    check(shown("heat_2") && !shown("heat_3") && !shown("konopaoverheat(119)"), "Hitze 0.3: zwei Balken, kein Warnzeichen");
+    check(shown("3rdPersonNeedle") && shown("heat_lines") && shown("Shift_light"),
+          "Tacho, Hitzeskala und Schaltlicht an");
+    check(shown("heat_2") && !shown("heat_3") && !shown("konopaoverheat(119)"),
+          "Hitze 0.3: zwei Balken, kein Warnzeichen");
     check(!shown("ShiftMessage"), "ohne Schaltung keine Meldung");
     check((screen.color(screen.find("Shift_light")) & 0xffffff) == 0x00ff00, "im Fenster grün");
 
@@ -47,7 +49,8 @@ NFSU_TEST_DATA(drag_hud_model) {
     s.shift_message = drag::kPerfectShiftLabel;
     s.shift_message_count = 1;
     model.update(s, 1.0f / 60.0f);
-    check(shown("heat_6") && !shown("heat_7") && shown("konopaoverheat(119)"), "Hitze 0.8: sechs Balken und Warnzeichen");
+    check(shown("heat_6") && !shown("heat_7") && shown("konopaoverheat(119)"),
+          "Hitze 0.8: sechs Balken und Warnzeichen");
     check(shown("ShiftMessage"), "Schaltmeldung erscheint");
     for (int i = 0; i < 600; ++i) model.update(s, 1.0f / 60.0f);
     check(!shown("ShiftMessage"), "und verschwindet wieder");

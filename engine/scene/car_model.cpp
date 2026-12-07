@@ -58,15 +58,15 @@ const char* const kSharedPartDirs[] = {"WHEELS", "PLATES", "BRAKES", "EXHAUST"};
 
 // Fensterflächen: Schlüssel im Solid -> Textur bei Schadensstufe 0. CarRenderInfo 0x56a130 legt die Schlüssel an,
 // FUN_0056ca60 setzt die Werte aus den Tabellen 0x6f1b48 (WINDOW, WINDOW_DAMAGE0..2) und 0x6f1b58 (WINDOW2, ...).
-const char* const kWindowKeys[] = {"WINDOW_FRONT", "WINDOW_REAR", "WINDOW_LEFT_FRONT",
+const char* const kWindowKeys[] = {"WINDOW_FRONT",     "WINDOW_REAR",        "WINDOW_LEFT_FRONT",
                                    "WINDOW_LEFT_REAR", "WINDOW_RIGHT_FRONT", "WINDOW_RIGHT_REAR"};
 // Zweite Fenstergruppe (Einträge 0x1ff..0x213 in 0x56a130); Namen nicht aufgelöst, nur die Hashes sind belegt.
 constexpr uint32_t kWindow2Keys[] = {0x90e09671, 0x13ee21f2, 0xd689a31b, 0xb8f3415c, 0x2433df4e, 0xf95d432f};
 
 // Marker, an denen 0x56a130 Teile anhängt.
-constexpr uint32_t kExhaustMarkers[] = {marker_hash::Exhaust,       marker_hash::LeftExhaust,
-                                        marker_hash::RightExhaust,  marker_hash::CentreExhaust,
-                                        marker_hash::ExhaustLeft,   marker_hash::ExhaustRight};
+constexpr uint32_t kExhaustMarkers[] = {marker_hash::Exhaust,      marker_hash::LeftExhaust,
+                                        marker_hash::RightExhaust, marker_hash::CentreExhaust,
+                                        marker_hash::ExhaustLeft,  marker_hash::ExhaustRight};
 constexpr uint32_t kPlateMarkers[] = {marker_hash::RearLicensePlate, marker_hash::LicensePlateRear};
 
 Mat4 scaling(float x, float y, float z) {
@@ -86,7 +86,9 @@ Mat4 translation(Vec3 t) {
 }
 
 // 180 Grad um z (keine Spiegelung, die Wicklung bleibt erhalten).
-Mat4 turn_around_z() { return scaling(-1, -1, 1); }
+Mat4 turn_around_z() {
+    return scaling(-1, -1, 1);
+}
 
 // Drehung vor einer Markermatrix: Render 0x56dc30 multipliziert FUN_0040ba40 (Drehung um y, Zeilen (c,0,-s),
 // (0,1,0), (s,0,c)) mit der Markermatrix. Den Winkel liefert FUN_00564b10, er ist hier nicht gelesen. Aus den Daten
@@ -254,8 +256,10 @@ private:
                 if (p.car_hash == car_hash) break;
             }
             if (!found) continue;
-            if (paint) paint_ = found;
-            else slots_[slot] = found;
+            if (paint)
+                paint_ = found;
+            else
+                slots_[slot] = found;
         }
     }
 
@@ -353,7 +357,8 @@ private:
 
     SurfaceLook look_for(const Solid& solid, const MeshGroup& g, CarSlot slot) {
         SurfaceLook look;
-        const uint32_t raw_tex = g.texture_slot < solid.texture_hashes.size() ? solid.texture_hashes[g.texture_slot] : 0;
+        const uint32_t raw_tex =
+            g.texture_slot < solid.texture_hashes.size() ? solid.texture_hashes[g.texture_slot] : 0;
         look.texture = mapped_texture(raw_tex);
         // Aufkleberflächen: je Zone eigene Belegung der Platzhalter DUMMY_DECAL1..8 (0x56c3d0). Leere Plätze bleiben
         // beim Platzhalter, der in keiner Datei steht: dort zeichnet auch das Spiel nichts.
@@ -427,7 +432,8 @@ private:
         for (int s = 0; s < kGeometrySlotCount; ++s) {
             if (!slots_[s] || placed_elsewhere(s) || !slot_enabled(s)) continue;
             // Spiegel (3, 4) zeichnet Render nur bis LOD B.
-            const bool mirror = s == static_cast<int>(CarSlot::LeftMirror) || s == static_cast<int>(CarSlot::RightMirror);
+            const bool mirror =
+                s == static_cast<int>(CarSlot::LeftMirror) || s == static_cast<int>(CarSlot::RightMirror);
             if (mirror && options_.lod >= 2) continue;
             if (const Solid* solid = solid_of(*slots_[s], options_.lod)) {
                 add_piece(*solid, static_cast<CarSlot>(s), Mat4::identity());
@@ -454,7 +460,8 @@ private:
             Mat4 local = scaling(1, width * (1.0f / kWheelModelWidth), 1) * translation({0, -width * kWheelHalf, 0});
             // Das Rad-Solid hat die Felgenseite bei y = 0 und die Rückwand (PLAINNOTHING/TIREBACK) bei y = max:
             // so steht es rechts richtig, links wird es um z gedreht (Daten RX7_KIT00_WHEEL_A, TAXI_TIRE_FRONT_A).
-            // Im Spiel steckt diese Drehung vermutlich in der Matrix, die Render vor die Radmatrix setzt (nicht gelesen).
+            // Im Spiel steckt diese Drehung vermutlich in der Matrix, die Render vor die Radmatrix setzt (nicht
+            // gelesen).
             if (side > 0) local = local * turn_around_z();
             CarWheelMount& mount = out_.wheel_mounts[i];
             mount.hub = {w.hub.x, 0, w.hub.z};
@@ -482,8 +489,9 @@ private:
         if (placed == 0) out_.problems.push_back(part->name + ": kein passender Marker am Auto");
     }
 
-    // 0x56a130: Hüllquader über die Teile der Slots 0..0x1d, um 0.1 erweitert. Hier aus den Vertices der Karosserieteile
-    // (Räder an ihrer Ruhestelle); das Spiel nimmt die Quader aus den Solid-Köpfen (vermutet gleichwertig).
+    // 0x56a130: Hüllquader über die Teile der Slots 0..0x1d, um 0.1 erweitert. Hier aus den Vertices der
+    // Karosserieteile (Räder an ihrer Ruhestelle); das Spiel nimmt die Quader aus den Solid-Köpfen (vermutet
+    // gleichwertig).
     void compute_bounds() {
         Vec3 lo = {1e9f, 1e9f, 1e9f}, hi = {-1e9f, -1e9f, -1e9f};
         for (const CarPiece& p : out_.pieces) {
@@ -635,7 +643,9 @@ const CarMaterial* CarCatalog::material(uint32_t hash) const {
     return it != material_index_.end() ? &materials_[it->second] : nullptr;
 }
 
-void CarCatalog::upload_textures(TextureCache& textures) const { textures.add_all(textures_); }
+void CarCatalog::upload_textures(TextureCache& textures) const {
+    textures.add_all(textures_);
+}
 
 TextureAlpha CarCatalog::texture_alpha(uint32_t hash) const {
     auto it = alpha_.find(hash);
@@ -663,7 +673,9 @@ Vec3 CarScene::eye() const {
     return e;
 }
 
-Vec3 CarScene::forward() const { return normalize(Vec3{view.m[0][2], view.m[1][2], view.m[2][2]}); }
+Vec3 CarScene::forward() const {
+    return normalize(Vec3{view.m[0][2], view.m[1][2], view.m[2][2]});
+}
 
 Mat4 car_wheel_matrix(const CarPiece& piece, const CarWheelMount& mount, const CarWheelPose& pose) {
     // Radmatrix (im Spiel aus dem Fahrzeug, FUN_0042a120): Drehung um die Radachse y, dann Lenkung um z, Nabe mit
@@ -719,8 +731,8 @@ void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, cons
     std::vector<CarDrawParams> params(pieces_.size());
     for (size_t i = 0; i < pieces_.size(); ++i) {
         const CarPiece& info = pieces_[i].info;
-        const Mat4 local = info.wheel >= 0 ? car_wheel_matrix(info, wheel_mounts_[info.wheel], pose.wheels[info.wheel])
-                                           : info.local;
+        const Mat4 local =
+            info.wheel >= 0 ? car_wheel_matrix(info, wheel_mounts_[info.wheel], pose.wheels[info.wheel]) : info.local;
         CarDrawParams& p = params[i];
         p.world = local * pose.body;
         p.view = scene.view;
@@ -731,7 +743,8 @@ void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, cons
         p.reflections = scene.environment != nullptr;
     }
     begin_car_pass(device, *program_, scene.environment ? scene.environment->texture() : nullptr);
-    // Undurchsichtig vor durchsichtig (eigene Reihenfolge; die Warteschlange des Spiels sortiert nach Effekt und Textur).
+    // Undurchsichtig vor durchsichtig (eigene Reihenfolge; die Warteschlange des Spiels sortiert nach Effekt und
+    // Textur).
     for (bool translucent : {false, true})
         for (size_t i = 0; i < pieces_.size(); ++i)
             pieces_[i].mesh->draw(device, textures, params[i], pieces_[i].info.looks, translucent);
@@ -753,8 +766,9 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
     const float x0 = bounds_min_.x * sx, x1 = bounds_max_.x * sx;
     const float y0 = bounds_min_.y * sy, y1 = bounds_max_.y * sy;
     const float up = std::min(std::max(pose.body.m[2][2], 0.0f), 1.0f);
-    const int alpha = std::min(254, std::max(0, static_cast<int>(up * (1.0f - lift) *
-                                                                 (front_end ? kShadowAlphaFrontEnd : kShadowAlphaInGame))));
+    const int alpha = std::min(
+        254,
+        std::max(0, static_cast<int>(up * (1.0f - lift) * (front_end ? kShadowAlphaFrontEnd : kShadowAlphaInGame))));
     const D3DCOLOR color = (D3DCOLOR(alpha) << 24) | 0x808080;
 
     ShadowVertex v[16];
@@ -780,12 +794,13 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
 
     // world.efx (Technik world_fixed): Farbe und Alpha = Textur * Vertexfarbe * 2, Alphablending, ohne Tiefenschreiben.
     DWORD saved[8];
-    const D3DRENDERSTATETYPE states[8] = {D3DRS_LIGHTING,  D3DRS_ALPHABLENDENABLE, D3DRS_ZWRITEENABLE, D3DRS_SRCBLEND,
-                                          D3DRS_DESTBLEND, D3DRS_CULLMODE,         D3DRS_ALPHATESTENABLE, D3DRS_ZENABLE};
+    const D3DRENDERSTATETYPE states[8] = {D3DRS_LIGHTING,        D3DRS_ALPHABLENDENABLE, D3DRS_ZWRITEENABLE,
+                                          D3DRS_SRCBLEND,        D3DRS_DESTBLEND,        D3DRS_CULLMODE,
+                                          D3DRS_ALPHATESTENABLE, D3DRS_ZENABLE};
     for (int i = 0; i < 8; ++i) device->GetRenderState(states[i], &saved[i]);
     DWORD stage[6];
-    const D3DTEXTURESTAGESTATETYPE stage_states[6] = {D3DTSS_COLOROP,   D3DTSS_COLORARG1, D3DTSS_COLORARG2,
-                                                      D3DTSS_ALPHAOP,   D3DTSS_ALPHAARG1, D3DTSS_ALPHAARG2};
+    const D3DTEXTURESTAGESTATETYPE stage_states[6] = {D3DTSS_COLOROP, D3DTSS_COLORARG1, D3DTSS_COLORARG2,
+                                                      D3DTSS_ALPHAOP, D3DTSS_ALPHAARG1, D3DTSS_ALPHAARG2};
     for (int i = 0; i < 6; ++i) device->GetTextureStageState(0, stage_states[i], &stage[i]);
     DWORD addr_u, addr_v;
     device->GetSamplerState(0, D3DSAMP_ADDRESSU, &addr_u);

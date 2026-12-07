@@ -29,7 +29,7 @@ namespace nfsu::launcher {
 namespace {
 
 constexpr UINT_PTR kGameCheckTimer = 1;
-constexpr UINT kRefresh = WM_APP + 1;  // Anzeige der Schalter nachziehen, nachdem das Feld seinen Wert hat
+constexpr UINT kRefresh = WM_APP + 1;    // Anzeige der Schalter nachziehen, nachdem das Feld seinen Wert hat
 constexpr UINT kAutomatic = WM_APP + 2;  // -save und -play
 const wchar_t kTitle[] = L"re-nfsu Launcher";
 
@@ -53,15 +53,29 @@ struct State {
 };
 State g;
 
-HWND game_page() { return g.pages[0]; }
-HWND video_page() { return g.pages[1]; }
-HWND dev_page() { return g.pages[2]; }
+HWND game_page() {
+    return g.pages[0];
+}
+HWND video_page() {
+    return g.pages[1];
+}
+HWND dev_page() {
+    return g.pages[2];
+}
 
-std::string ini_path() { return path_join(g.config_dir, "nfsu.ini"); }
-std::string config_path() { return path_join(g.config_dir, "launcher.ini"); }
-std::string engine_path() { return path_join(g.exe_dir, "nfsu.exe"); }
+std::string ini_path() {
+    return path_join(g.config_dir, "nfsu.ini");
+}
+std::string config_path() {
+    return path_join(g.config_dir, "launcher.ini");
+}
+std::string engine_path() {
+    return path_join(g.exe_dir, "nfsu.exe");
+}
 
-void show_message(const wchar_t* text) { SetDlgItemTextW(g.dialog, IDC_MESSAGE, text); }
+void show_message(const wchar_t* text) {
+    SetDlgItemTextW(g.dialog, IDC_MESSAGE, text);
+}
 
 void show_error(const std::wstring& text) {
     std::string utf8(size_t(WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr)), '\0');
@@ -75,7 +89,9 @@ void show_error(const std::wstring& text) {
     }
 }
 
-std::wstring game_field() { return winui::trimmed(winui::item_text(game_page(), IDC_GAME)); }
+std::wstring game_field() {
+    return winui::trimmed(winui::item_text(game_page(), IDC_GAME));
+}
 
 void check_game() {
     std::string ansi;
@@ -177,7 +193,8 @@ void show_page(int index) {
 INT_PTR CALLBACK page_proc(HWND page, UINT msg, WPARAM wp, LPARAM lp) {
     // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
     switch (msg) {
-        case WM_INITDIALOG: return FALSE;  // kein Fokus (Hintergrundmodus)
+        case WM_INITDIALOG:
+            return FALSE;  // kein Fokus (Hintergrundmodus)
         case WM_COMMAND:
             SendMessageW(GetParent(page), WM_COMMAND, wp, lp);
             return TRUE;
@@ -251,16 +268,24 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             if (dev_page()) refresh_preview();
             return TRUE;
         case kAutomatic:
-            if (g.args.play) play();
-            else save();
+            if (g.args.play)
+                play();
+            else
+                save();
             return TRUE;
         case WM_COMMAND: {
             const int id = LOWORD(wp), code = HIWORD(wp);
             // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
             switch (id) {
-                case IDOK: play(); return TRUE;
-                case IDC_SAVE: save(); return TRUE;
-                case IDCANCEL: DestroyWindow(dlg); return TRUE;
+                case IDOK:
+                    play();
+                    return TRUE;
+                case IDC_SAVE:
+                    save();
+                    return TRUE;
+                case IDCANCEL:
+                    DestroyWindow(dlg);
+                    return TRUE;
                 case IDC_BROWSE: {
                     std::wstring path;
                     if (winui::browse_folder(dlg, L"Choose the Need for Speed Underground folder", path))
@@ -289,11 +314,16 @@ Args parse_args() {
         const std::wstring s = argv[i];
         const bool more = i + 1 < argc;
         if (winui::take_test_switch(argc, argv, i, a.test)) continue;
-        if (s == L"-data" && more) a.data = argv[++i];
-        else if (s == L"-config" && more) a.config_dir = argv[++i];
-        else if (s == L"-tab" && more) a.tab = _wtoi(argv[++i]);
-        else if (s == L"-save") a.save = true;
-        else if (s == L"-play") a.play = true;
+        if (s == L"-data" && more)
+            a.data = argv[++i];
+        else if (s == L"-config" && more)
+            a.config_dir = argv[++i];
+        else if (s == L"-tab" && more)
+            a.tab = _wtoi(argv[++i]);
+        else if (s == L"-save")
+            a.save = true;
+        else if (s == L"-play")
+            a.play = true;
     }
     // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt das Feld als HLOCAL
     LocalFree(argv);

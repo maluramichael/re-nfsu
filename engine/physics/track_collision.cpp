@@ -36,7 +36,9 @@ bool inside_3d(const CollisionPolygon& p, const Vec3& q) {
     return true;
 }
 
-float length_sq(const Vec3& v) { return dot(v, v); }
+float length_sq(const Vec3& v) {
+    return dot(v, v);
+}
 
 Vec3 closest_on_segment(const Vec3& q, const Vec3& a, const Vec3& b) {
     const Vec3 ab = b - a;

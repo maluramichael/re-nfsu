@@ -16,7 +16,9 @@ struct ScreenRect {
     float x = 0, y = 0, w = 0, h = 0;
 };
 
-inline ScreenRect full_screen(int width, int height) { return {0, 0, float(width), float(height)}; }
+inline ScreenRect full_screen(int width, int height) {
+    return {0, 0, float(width), float(height)};
+}
 
 // Virtueller Schirm des Originals: FEng und HUD rechnen in 640 x 480 (frontend/feng_renderer.cpp).
 constexpr int kVirtualWidth = 640, kVirtualHeight = 480;

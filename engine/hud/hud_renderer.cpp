@@ -67,7 +67,9 @@ private:
 // Pakets unsichtbar (0x4f6a10 besucht rekursiv auch Gruppen wie GaugeCluster), die Widgets zeigen danach
 // nur ihre eigenen Objekte. Würde eine unsichtbare Gruppe ihre Kinder verbergen, bliebe der Tacho im Spiel
 // unsichtbar. HudWidget::SetVisible 0x49fec0 zeigt bei Gruppen zusätzlich die Kinder (abgeleitet, vermutet).
-bool chain_visible(const HudScreen& s, int object) { return s.player().state(object).visible; }
+bool chain_visible(const HudScreen& s, int object) {
+    return s.player().state(object).visible;
+}
 
 void image_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
                  const ScreenRect& area, std::vector<Quad>& out) {
@@ -93,7 +95,8 @@ void image_quads(const HudScreen& s, int i, const WorldTransform& w, const front
         for (int k = 0; k < 4; ++k) {
             float c[4];
             for (int ch = 0; ch < 4; ++ch)
-                c[ch] = w.color[ch] * std::min(255.0f, std::max(0.0f, float(d.i(off::CornerColors + 4 * k + ch)))) / 255.0f;
+                c[ch] =
+                    w.color[ch] * std::min(255.0f, std::max(0.0f, float(d.i(off::CornerColors + 4 * k + ch)))) / 255.0f;
             col[k] = to_d3d(c);
         }
     } else {
@@ -134,7 +137,7 @@ std::vector<std::u16string> split_lines(const std::u16string& text) {
 }
 
 void string_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
-                 const ScreenRect& area, std::vector<Quad>& out) {
+                  const ScreenRect& area, std::vector<Quad>& out) {
     const FengObject& o = s.package().objects[i];
     if (o.resource < 0 || size_t(o.resource) >= s.package().resources.size() || !a.fonts) return;
     const Font* font = frontend::find_font(*a.fonts, s.package().resources[o.resource].name_hash);
@@ -144,8 +147,7 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
     if (FAILED(tex->GetLevelDesc(0, &desc)) || desc.Width == 0 || desc.Height == 0) return;
     const float tw = float(desc.Width), th = float(desc.Height);
     const ObjectData d = s.data(i);
-    const std::vector<std::u16string> lines =
-        split_lines(frontend::object_text(o, s.player().state(i), a.language));
+    const std::vector<std::u16string> lines = split_lines(frontend::object_text(o, s.player().state(i), a.language));
     const float step = font->line_height + float(o.leading);
     const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
     float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
@@ -190,8 +192,10 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
         const WorldTransform w = screen.world(int(i));
         if (w.color[3] <= 0.5f) continue;  // 0x4f5d80 übergeht Objekte mit Alpha 0
         DrawItem item{w.depth, int(i), {}};
-        if (o.type == ObjectType::String) string_quads(screen, int(i), w, assets, area, item.quads);
-        else image_quads(screen, int(i), w, assets, area, item.quads);
+        if (o.type == ObjectType::String)
+            string_quads(screen, int(i), w, assets, area, item.quads);
+        else
+            image_quads(screen, int(i), w, assets, area, item.quads);
         if (!item.quads.empty()) items.push_back(std::move(item));
     }
     std::sort(items.begin(), items.end(), [](const DrawItem& a, const DrawItem& b) {

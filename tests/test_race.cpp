@@ -124,8 +124,8 @@ NFSU_TEST_DATA(race_all_tracks_load) {
         const RoutePath& p = d.paths[0];
         const bool race_track = (info.id >= 1001 && info.id <= 1008) || (info.id >= 1102 && info.id <= 1109);
         if (race_track) {
-            check(p.closed == !info.open, tag + "geschlossen = " + std::to_string(p.closed) + ", TrackInfo offen = " +
-                                              std::to_string(info.open));
+            check(p.closed == !info.open, tag + "geschlossen = " + std::to_string(p.closed) +
+                                              ", TrackInfo offen = " + std::to_string(info.open));
             // track.md: 22..100 Knoten, Länge 2,9..8,2 km.
             const int nodes = p.end_node - p.first_node;
             check(nodes >= 20 && nodes <= 100 && p.length > 2800 && p.length < 8300,
@@ -156,17 +156,17 @@ NFSU_TEST_DATA(race_all_tracks_load) {
 NFSU_TEST_DATA(race_markers_1001) {
     const TrackData d = load_1001(game_dir);
     // Alle Markernamen von 1001 sind Namen, die Speed.exe sucht (Zeichenketten 0x6ca4e8..0x6cae20).
-    const char* known[] = {"ForwardStartingPosition", "BackwardStartingPosition", "ForwardStartLine", "BackwardStartLine",
-                           "ForwardFinishLine", "BackwardFinishLine", "SplitTimeBoundary1", "SplitTimeBoundary2",
-                           "SplitTimeBoundary3"};
+    const char* known[] = {"ForwardStartingPosition", "BackwardStartingPosition", "ForwardStartLine",
+                           "BackwardStartLine",       "ForwardFinishLine",        "BackwardFinishLine",
+                           "SplitTimeBoundary1",      "SplitTimeBoundary2",       "SplitTimeBoundary3"};
     int unknown = 0;
     for (const TrackMarker& m : d.markers) {
         bool ok = false;
         for (const char* k : known) ok = ok || m.name_hash == string_hash(k);
         if (!ok) ++unknown;
     }
-    check(d.markers.size() == 20 && unknown == 0,
-          "TRACKB1001: " + std::to_string(d.markers.size()) + " Marker, " + std::to_string(unknown) + " mit unbekanntem Namen");
+    check(d.markers.size() == 20 && unknown == 0, "TRACKB1001: " + std::to_string(d.markers.size()) + " Marker, " +
+                                                      std::to_string(unknown) + " mit unbekanntem Namen");
     check(d.marker_count("ForwardStartingPosition") == 8 && d.marker_count("BackwardStartingPosition") == 8,
           "TRACKB1001: je 8 Startplätze vorwärts und rückwärts");
 
@@ -180,7 +180,8 @@ NFSU_TEST_DATA(race_markers_1001) {
             worst = std::fmax(worst, angle_diff(g.heading, std::atan2(s.tangent.y, s.tangent.x)));
         }
         check(grid.size() == 8 && worst < 20.0f * kPi / 180.0f,
-              std::string(rev ? "rückwärts" : "vorwärts") + fmt(": Startplätze zeigen entlang der Route (max %.1f Grad)", worst * 180 / kPi));
+              std::string(rev ? "rückwärts" : "vorwärts") +
+                  fmt(": Startplätze zeigen entlang der Route (max %.1f Grad)", worst * 180 / kPi));
         // Startplätze stehen hinter der Startlinie (Rundkurs: die Startlinie ist auch das Ziel).
         float behind = -100;
         for (const StartPose& g : grid) {
@@ -189,13 +190,15 @@ NFSU_TEST_DATA(race_markers_1001) {
             if (d_pct > 50) d_pct -= 100;
             behind = std::fmax(behind, d_pct);
         }
-        check(behind < 0, std::string(rev ? "rückwärts" : "vorwärts") + fmt(": Startplätze vor der Linie (%.2f %%)", behind));
+        check(behind < 0,
+              std::string(rev ? "rückwärts" : "vorwärts") + fmt(": Startplätze vor der Linie (%.2f %%)", behind));
     }
 
     const Race race(d, RaceConfig{2, false, false});
     const std::vector<float>& b = race.boundaries();
     // Start, Split 1, Split 2 aus Markern; kein Split 3; Rundkurs: Ziel = Start (0x434810).
-    check(b.size() == 3 && race.finish_index() == race.start_index(), "1001: " + std::to_string(b.size()) + " Grenzen, Ziel = Start");
+    check(b.size() == 3 && race.finish_index() == race.start_index(),
+          "1001: " + std::to_string(b.size()) + " Grenzen, Ziel = Start");
     if (b.size() == 3)
         check(b[0] < 2 && b[1] > 25 && b[1] < 45 && b[2] > 55 && b[2] < 75,
               fmt("1001: Start %.2f %%, Split 1 %.2f %%, Split 2 %.2f %%", b[0], b[1], b[2]));
@@ -212,9 +215,11 @@ NFSU_TEST_DATA(race_route_wrap_1001) {
     const RouteSample after = r.project(n0 + t * 2.0f);
     const float step = r.wrap_distance(after.distance, before.distance);
     check(before.distance > r.length() - 5 && after.distance < 5 && step > 3 && step < 5,
-          fmt("1001: über Knoten 0 stetig (vorher %.2f, nachher %.2f, Schritt %.2f)", before.distance, after.distance, step));
+          fmt("1001: über Knoten 0 stetig (vorher %.2f, nachher %.2f, Schritt %.2f)", before.distance, after.distance,
+              step));
     // Knotenstrecke +0x10 wird übernommen.
-    check(std::fabs(r.project(r.node_position(50)).distance - d.nodes[50].distance) < 0.01f, "1001: Knoten 50 liegt bei seiner Strecke +0x10");
+    check(std::fabs(r.project(r.node_position(50)).distance - d.nodes[50].distance) < 0.01f,
+          "1001: Knoten 50 liegt bei seiner Strecke +0x10");
     const Route rev(d, true);
     // Mitte des Teilstücks 50 -> 51, damit die Richtung eindeutig ist.
     const Vec3 mid = (r.node_position(50) + r.node_position(51)) * 0.5f;
@@ -233,7 +238,8 @@ NFSU_TEST_DATA(race_laps_closed_1001) {
     float dist = route.project(grid[0].position).distance;
     std::vector<RaceEvent> log;
     run_countdown(race, {state_at(route, dist, 0)}, log);
-    check(count(log, RaceEventType::Countdown) == 3 && count(log, RaceEventType::Go) == 1 && race.state() == RaceState::Running,
+    check(count(log, RaceEventType::Countdown) == 3 && count(log, RaceEventType::Go) == 1 &&
+              race.state() == RaceState::Running,
           "Countdown 3, 2, 1, GO");
 
     // Fahrt mit 40 m/s entlang der Route, bis das Rennen endet.
@@ -252,14 +258,16 @@ NFSU_TEST_DATA(race_laps_closed_1001) {
     }
     const RacerStatus& r = race.racer(0);
     check(race.state() == RaceState::Finished && r.finished && r.finish_place == 1, "2 Runden: im Ziel als Erster");
-    check(crossings == 3, "2 Runden auf dem Rundkurs brauchen 3 Überfahrten der Startlinie (" + std::to_string(crossings) + ")");
+    check(crossings == 3,
+          "2 Runden auf dem Rundkurs brauchen 3 Überfahrten der Startlinie (" + std::to_string(crossings) + ")");
     check(count(log, RaceEventType::LapCompleted) == 2 && r.lap_times.size() == 2, "2 Rundenereignisse");
     const double lap = route.length() / speed;
     check(r.lap_times.size() == 2 && std::fabs(r.lap_times[1] - lap) < 0.2,
           fmt("Rundenzeit Runde 2 %.2f s (erwartet %.2f s)", r.lap_times.empty() ? 0 : r.lap_times.back(), lap));
     // Checkpoints: je Runde Split 1, Split 2 und das Ziel (Grenze + Runde * 5): 1, 2, 5, 6, 7, 10.
     check(count(log, RaceEventType::Checkpoint) == 6 && r.max_checkpoint == 10,
-          "Checkpoints: " + std::to_string(count(log, RaceEventType::Checkpoint)) + ", höchster " + std::to_string(r.max_checkpoint));
+          "Checkpoints: " + std::to_string(count(log, RaceEventType::Checkpoint)) + ", höchster " +
+              std::to_string(r.max_checkpoint));
     check(r.display_lap(2) == 2 && !r.wrong_way, "Anzeige Runde 2/2, keine Falschfahrt");
 }
 
@@ -287,9 +295,11 @@ NFSU_TEST_DATA(race_backward_crossing_1001) {
     const int lap_back = race.racer(0).lap;
     drive_to(line + route.length() - 20, line + route.length() + 20);  // wieder vorwärts: 0 -> 1, kein neues max
     const RacerStatus& r = race.racer(0);
-    check(lap_after_start == 0, "erste Überfahrt der Startlinie: Runde " + std::to_string(lap_after_start) + " (erwartet 0)");
+    check(lap_after_start == 0,
+          "erste Überfahrt der Startlinie: Runde " + std::to_string(lap_after_start) + " (erwartet 0)");
     check(laps_events == 1 && lap_back == 0 && r.lap == 1 && r.max_lap == 1,
-          "Rückwärts über die Linie: Runde " + std::to_string(lap_back) + ", danach " + std::to_string(r.lap) + ", max " + std::to_string(r.max_lap));
+          "Rückwärts über die Linie: Runde " + std::to_string(lap_back) + ", danach " + std::to_string(r.lap) +
+              ", max " + std::to_string(r.max_lap));
     check(count(log, RaceEventType::LapCompleted) == 1, "kein doppeltes Rundenereignis nach Rückwärtsfahrt");
 }
 
@@ -303,13 +313,15 @@ NFSU_TEST_DATA(race_jump_not_counted_1001) {
     // 0x433650 verwirft eine Überfahrt nur, wenn der neue Wert mehr als 25 % (0x6ccb18) hinter der Grenze liegt.
     // Sprung von 80 % auf 30 %: ohne diese Regel wäre es eine Überfahrt der Startlinie (vorher -20 %, nachher +30 %).
     race.update(1.0f / 30.0f, {state_at(route, route.length() * 0.3f, 0)});
-    check(race.racer(0).lap == -1, "Sprung 80 % -> 30 % über die Linie zählt nicht (Runde " + std::to_string(race.racer(0).lap) + ")");
+    check(race.racer(0).lap == -1,
+          "Sprung 80 % -> 30 % über die Linie zählt nicht (Runde " + std::to_string(race.racer(0).lap) + ")");
     // Sprung von 80 % auf 2 % liegt im Fenster und zählt wie im Spiel.
     Race race2(d, RaceConfig{2, false, false});
     race2.add_racer("Spieler", true);
     run_countdown(race2, {state_at(route, route.length() * 0.8f, 0)}, log);
     race2.update(1.0f / 30.0f, {state_at(route, route.length() * 0.02f, 0)});
-    check(race2.racer(0).lap == 0, "Sprung 80 % -> 2 % zählt wie im Spiel (Runde " + std::to_string(race2.racer(0).lap) + ")");
+    check(race2.racer(0).lap == 0,
+          "Sprung 80 % -> 2 % zählt wie im Spiel (Runde " + std::to_string(race2.racer(0).lap) + ")");
 }
 
 NFSU_TEST(race_sprint_synthetic) {
@@ -322,8 +334,9 @@ NFSU_TEST(race_sprint_synthetic) {
           "Sprint ohne Marker: Grenzen 5 / 38 / 71 / 100 %");
     const std::vector<StartPose> grid = race.grid(4);
     // Rückfall-Aufstellung: 100 m, 100 m, 117 m, 117 m, seitlich +3 / -3 entlang (ty, -tx) = (0, -1).
-    check(grid.size() == 4 && std::fabs(grid[0].position.x - 100) < 0.01f && std::fabs(grid[0].position.y + 3) < 0.01f &&
-              std::fabs(grid[1].position.y - 3) < 0.01f && std::fabs(grid[3].position.x - 117) < 0.01f,
+    check(grid.size() == 4 && std::fabs(grid[0].position.x - 100) < 0.01f &&
+              std::fabs(grid[0].position.y + 3) < 0.01f && std::fabs(grid[1].position.y - 3) < 0.01f &&
+              std::fabs(grid[3].position.x - 117) < 0.01f,
           "Rückfall-Startaufstellung 100 + 17 * (k / 2), seitlich +-3");
     race.add_racer("Spieler", true);
     std::vector<RaceEvent> log;
@@ -338,7 +351,8 @@ NFSU_TEST(race_sprint_synthetic) {
         race.update(1.0f / 30.0f, {s});
         for (const RaceEvent& e : race.take_events()) log.push_back(e);
     }
-    check(race.racer(0).finished && count(log, RaceEventType::LapCompleted) == 1, fmt("Sprint: im Ziel bei x = %.0f m", x));
+    check(race.racer(0).finished && count(log, RaceEventType::LapCompleted) == 1,
+          fmt("Sprint: im Ziel bei x = %.0f m", x));
 }
 
 NFSU_TEST_DATA(race_wrong_way_1001) {
@@ -367,7 +381,8 @@ NFSU_TEST_DATA(race_wrong_way_1001) {
     check(race.racer(0).wrong_way, "Falschfahrt bleibt bei langsamer Fahrt");
     // Umgedreht: vorbei.
     race.update(1.0f / 30.0f, {state_at(route, dist, 15.0f)});
-    check(!race.racer(0).wrong_way && count(race.take_events(), RaceEventType::WrongWayOff) == 1, "Falschfahrt endet nach dem Wenden");
+    check(!race.racer(0).wrong_way && count(race.take_events(), RaceEventType::WrongWayOff) == 1,
+          "Falschfahrt endet nach dem Wenden");
 }
 
 NFSU_TEST_DATA(race_ranking_1001) {
@@ -400,7 +415,8 @@ NFSU_TEST_DATA(race_reset_pose_1001) {
     lost.position = lost.position + lateral_axis(route.at(2000.0f).tangent) * 40.0f;
     const StartPose p = race.reset_pose(lost);
     const RouteSample s = route.project(p.position);
-    check(s.off_route < 0.01f && p.position.z == 12.0f && angle_diff(p.heading, std::atan2(s.tangent.y, s.tangent.x)) < 0.6f,
+    check(s.off_route < 0.01f && p.position.z == 12.0f &&
+              angle_diff(p.heading, std::atan2(s.tangent.y, s.tangent.x)) < 0.6f,
           fmt("Zurücksetzen auf einen Routenknoten (%.1f m daneben), Boden z = %.1f", s.off_route, p.position.z));
 }
 
@@ -441,7 +457,8 @@ NFSU_TEST(race_ai_steer_sign) {
     c.throttle = 1;
     c.steer = 1;
     for (int i = 0; i < 30; ++i) car.step(c, 1.0f / 30.0f);
-    check(car.heading() > 0.05f && car.state().position.y > 0, fmt("steer > 0 vergrößert den Kurswinkel (%.3f rad)", car.heading()));
+    check(car.heading() > 0.05f && car.state().position.y > 0,
+          fmt("steer > 0 vergrößert den Kurswinkel (%.3f rad)", car.heading()));
 }
 
 NFSU_TEST_DATA(race_ai_lap_1001) {
@@ -484,9 +501,12 @@ NFSU_TEST_DATA(race_ai_lap_1001) {
             worst_off = std::fmax(worst_off, race.racer(k).sample.off_route);
         }
     }
-    check(race.state() == RaceState::Finished, fmt("KI: beide im Ziel nach %.1f s (1 Runde, %.0f m)", t, route.length()));
-    check(worst_off < 15.0f && resets == 0, fmt("KI: höchstens %.1f m neben der Route, %.0f Rücksetzungen", worst_off, resets));
-    if (race.racer(0).finished) check(race.racer(0).lap_times.size() == 1, fmt("KI: Rundenzeit %.1f s", race.racer(0).lap_times[0]));
+    check(race.state() == RaceState::Finished,
+          fmt("KI: beide im Ziel nach %.1f s (1 Runde, %.0f m)", t, route.length()));
+    check(worst_off < 15.0f && resets == 0,
+          fmt("KI: höchstens %.1f m neben der Route, %.0f Rücksetzungen", worst_off, resets));
+    if (race.racer(0).finished)
+        check(race.racer(0).lap_times.size() == 1, fmt("KI: Rundenzeit %.1f s", race.racer(0).lap_times[0]));
 }
 
 // Alle Rundkurse und Sprints in beiden Richtungen: Fahrt genau auf der Route ab Startplatz 1 bis ins Ziel.
@@ -515,7 +535,8 @@ NFSU_TEST_DATA(race_all_tracks_drive) {
                 for (const RaceEvent& e : race.take_events()) {
                     if (e.type == RaceEventType::Reset) {
                         const Vec3 p = state_at(route, dist, speed).position;
-                        std::printf("     Reset Typ %d bei %.1f %% (%.1f, %.1f)\n", e.value, race.racer(0).percent, p.x, p.y);
+                        std::printf("     Reset Typ %d bei %.1f %% (%.1f, %.1f)\n", e.value, race.racer(0).percent, p.x,
+                                    p.y);
                     }
                     log.push_back(e);
                 }
@@ -527,7 +548,8 @@ NFSU_TEST_DATA(race_all_tracks_drive) {
                 if (e.type == RaceEventType::Reset || e.type == RaceEventType::WrongWayOn)
                     bounds += std::string(e.type == RaceEventType::Reset ? " [Reset" : " [Falsch") +
                               fmt(" Typ %.0f bei %.1f s, %.1f %%]", e.value, e.time, r.percent);
-            bounds += " Runden " + std::to_string(count(log, RaceEventType::LapCompleted)) + (r.finished ? " Ziel" : "");
+            bounds +=
+                " Runden " + std::to_string(count(log, RaceEventType::LapCompleted)) + (r.finished ? " Ziel" : "");
             check(r.finished && count(log, RaceEventType::LapCompleted) == race.lap_target() && !r.wrong_way &&
                       count(log, RaceEventType::Reset) == 0,
                   "TRACKB" + std::to_string(info.id) + (rev ? " rückwärts" : " vorwärts") + ": " +
@@ -537,7 +559,8 @@ NFSU_TEST_DATA(race_all_tracks_drive) {
 }
 
 // KI auf allen Rundkursen und Sprints (vorwärts): kommt ins Ziel, höchstens ein Reset. Auf TRACKB1107 führt die Route
-// mitten durch die Rücksetzzone 20 (Knoten 54); ohne Kollision und Straßennetz bleibt dort ein Reset (offen, siehe Doku).
+// mitten durch die Rücksetzzone 20 (Knoten 54); ohne Kollision und Straßennetz bleibt dort ein Reset (offen, siehe
+// Doku).
 NFSU_TEST_DATA(race_ai_all_tracks) {
     for (const TrackInfo& info : load_infos(game_dir)) {
         const bool race_track = (info.id >= 1001 && info.id <= 1008) || (info.id >= 1102 && info.id <= 1109);
@@ -562,9 +585,11 @@ NFSU_TEST_DATA(race_ai_all_tracks) {
                 if (e.type == RaceEventType::Reset) {
                     if (resets < 3) {
                         const VehicleState was = car.state();
-                        std::printf("     KI %d: Reset Zonentyp %d bei (%.1f, %.1f), %.1f %%, Ausweichen %.0f m, nach (%.1f, %.1f)\n",
-                                    int(info.id), e.value, was.position.x, was.position.y, race.racer(0).percent,
-                                    ai.avoid_offset(race.racer(0).sample.distance), e.pose.position.x, e.pose.position.y);
+                        std::printf(
+                            "     KI %d: Reset Zonentyp %d bei (%.1f, %.1f), %.1f %%, Ausweichen %.0f m, nach (%.1f, "
+                            "%.1f)\n",
+                            int(info.id), e.value, was.position.x, was.position.y, race.racer(0).percent,
+                            ai.avoid_offset(race.racer(0).sample.distance), e.pose.position.x, e.pose.position.y);
                     }
                     car.place(e.pose.position, e.pose.heading);
                     ai.notify_reset();
@@ -576,9 +601,9 @@ NFSU_TEST_DATA(race_ai_all_tracks) {
             if (ai.wants_reset() && race.request_reset(0, car.state())) ++lost;
         }
         check(race.state() == RaceState::Finished && resets <= 1 + lost && lost <= 1,
-              "KI TRACKB" + std::to_string(info.id) + fmt(": %.1f s für %.0f m, höchstens %.1f m neben der Route", t,
-                                                          race.route().length(), worst) +
-                  ", " + std::to_string(resets) + " Rücksetzungen, davon " + std::to_string(lost) + " wegen verloren");
+              "KI TRACKB" + std::to_string(info.id) +
+                  fmt(": %.1f s für %.0f m, höchstens %.1f m neben der Route", t, race.route().length(), worst) + ", " +
+                  std::to_string(resets) + " Rücksetzungen, davon " + std::to_string(lost) + " wegen verloren");
     }
 }
 
@@ -594,8 +619,8 @@ NFSU_TEST_DATA(race_career_events) {
             ++stages;
             if (!find_track(infos, s.track)) ++bad_track;
         }
-    check(stages > 0 && bad_track == 0,
-          std::to_string(stages) + " Etappen, Strecken-ids alle in der Streckenliste (" + std::to_string(bad_track) + " fehlen)");
+    check(stages > 0 && bad_track == 0, std::to_string(stages) + " Etappen, Strecken-ids alle in der Streckenliste (" +
+                                            std::to_string(bad_track) + " fehlen)");
     // ids nicht lückenlos: 0..113 ohne 85, dazu 120..122 (Spezifikation .local/career-spec.md 0.1).
     check(!find_career_event(events, 85) && find_career_event(events, 113) && find_career_event(events, 122) &&
               !find_career_event(events, 114),

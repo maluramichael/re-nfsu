@@ -6,7 +6,9 @@
 namespace nfsu {
 namespace {
 
-float len_xy(Vec3 v) { return std::sqrt(v.x * v.x + v.y * v.y); }
+float len_xy(Vec3 v) {
+    return std::sqrt(v.x * v.x + v.y * v.y);
+}
 
 // Sprungweite, ab der UpdateCursor 0x443a10 neu über alle Knoten sucht (0x6cc7c4 = 128.0).
 constexpr float kCursorJump = 128.0f;
@@ -79,7 +81,9 @@ RouteSample Route::sample_segment(size_t s, float t, Vec3 p) const {
     return r;
 }
 
-RouteSample Route::project(Vec3 p) const { return project_near(p, -1, 0); }
+RouteSample Route::project(Vec3 p) const {
+    return project_near(p, -1, 0);
+}
 
 RouteSample Route::project_near(Vec3 p, int hint, int window) const {
     const int n = int(seg_.size());
@@ -138,9 +142,11 @@ RouteSample Route::smooth_at(float distance, float lateral) const {
     const Vec3 p0 = pts_[before], p1 = pts_[g.a], p2 = pts_[g.b], p3 = pts_[after];
     const float t2 = t * t, t3 = t2 * t;
     const Vec3 pos = (p1 * 2.0f + (p2 - p0) * t + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * t2 +
-                      (p1 * 3.0f - p0 - p2 * 3.0f + p3) * t3) * 0.5f;
+                      (p1 * 3.0f - p0 - p2 * 3.0f + p3) * t3) *
+                     0.5f;
     Vec3 tan = ((p2 - p0) + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * (2.0f * t) +
-                (p1 * 3.0f - p0 - p2 * 3.0f + p3) * (3.0f * t2)) * 0.5f;
+                (p1 * 3.0f - p0 - p2 * 3.0f + p3) * (3.0f * t2)) *
+               0.5f;
     tan.z = 0;
     tan = len_xy(tan) > 0 ? normalize(tan) : g.dir;
     RouteSample r = sample_segment(s, t, pos);
@@ -166,13 +172,17 @@ RouteSample Route::at(float distance, float lateral) const {
 float Route::wrap_distance(float a, float b) const {
     float d = a - b;
     if (closed_) {
-        if (d < length_ * -0.5f) d += length_;
-        else if (d > length_ * 0.5f) d -= length_;
+        if (d < length_ * -0.5f)
+            d += length_;
+        else if (d > length_ * 0.5f)
+            d -= length_;
     }
     return d;
 }
 
-float Route::node_distance(size_t i) const { return to_race(dist_[i]); }
+float Route::node_distance(size_t i) const {
+    return to_race(dist_[i]);
+}
 
 Vec3 Route::node_tangent(size_t i) const {
     const size_t n = pts_.size();

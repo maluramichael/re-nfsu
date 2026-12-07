@@ -11,13 +11,13 @@ namespace nfsu::frontend {
 struct ObjectState {
     ObjectData data;
     const Script* script = nullptr;
-    float time = 0;          // ms im laufenden Skript
-    size_t next_event = 0;   // nächstes noch nicht ausgelöstes Ereignis des Skripts
+    float time = 0;         // ms im laufenden Skript
+    size_t next_event = 0;  // nächstes noch nicht ausgelöstes Ereignis des Skripts
     bool visible = true;
-    bool dimmed = false;     // vom Code abgeblendet (set_inactive)
-    bool has_text = false;   // true: text ersetzt Paket- und Sprachtext (FEngPrintf / SetLabelHash im Spiel)
+    bool dimmed = false;    // vom Code abgeblendet (set_inactive)
+    bool has_text = false;  // true: text ersetzt Paket- und Sprachtext (FEngPrintf / SetLabelHash im Spiel)
     std::u16string text;
-    uint32_t label_hash = 0; // Sprachtext, 0 = keiner
+    uint32_t label_hash = 0;    // Sprachtext, 0 = keiner
     uint32_t texture_hash = 0;  // Bild vom Code statt der Paketressource (0 = Ressource), wie FEImage-Texturwechsel
 };
 

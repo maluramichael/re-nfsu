@@ -87,14 +87,15 @@ NFSU_TEST(car_render_screenshots) {
         const char* paint;
         float yaw;
     };
-    const Shot shots[] = {{"RX7", "GLOSS_L1_COLOR05", 0.7f}, {"SKYLINE", "GLOSS_L1_COLOR03", 2.5f},
-                          {"GOLF", "METAL_L2_COLOR01", -0.8f}};
+    const Shot shots[] = {
+        {"RX7", "GLOSS_L1_COLOR05", 0.7f}, {"SKYLINE", "GLOSS_L1_COLOR03", 2.5f}, {"GOLF", "METAL_L2_COLOR01", -0.8f}};
     for (const Shot& s : shots) {
         CarOptions opt;
         opt.paint = s.paint;
         const CarModel car(d3d, textures, assemble_car(cat, s.car, opt));
         // Garage: Frontend-Licht, Auto im Ursprung, Kamera wie CarViewer. Ohne Cubemap = Grafikstufe 0 (exakt),
-        // mit Cubemap aus der Stadt am Start der Strecke 1001 als Umgebung (die Garage des Spiels ist nicht nachgebaut).
+        // mit Cubemap aus der Stadt am Start der Strecke 1001 als Umgebung (die Garage des Spiels ist nicht
+        // nachgebaut).
         for (int with_env = 0; with_env < 2; ++with_env) {
             const float dist = 5.5f;
             const Vec3 eye = {std::cos(s.yaw) * dist, std::sin(s.yaw) * dist, 1.6f};

@@ -10,10 +10,10 @@
 namespace nfsu::frontend {
 namespace {
 
-constexpr uint8_t kColorTrack = 6;     // Spurart Farbe: vier int (Dump MU_Main_PC: Spur "Color" hat Art 6)
+constexpr uint8_t kColorTrack = 6;       // Spurart Farbe: vier int (Dump MU_Main_PC: Spur "Color" hat Art 6)
 constexpr uint8_t kQuaternionTrack = 5;  // Spurart Rotation: x, y, z, w (Dump: Spuren auf Dword 10 haben Art 5)
-constexpr uint32_t kScriptLoop = 1;    // 'Sh' +8 Bit 0 bei "pulse" (800 ms, blinkt): Schleife (Annahme)
-constexpr int kMaxMessageDepth = 16;   // Schutz gegen Nachrichtenschleifen zwischen Objekten
+constexpr uint32_t kScriptLoop = 1;      // 'Sh' +8 Bit 0 bei "pulse" (800 ms, blinkt): Schleife (Annahme)
+constexpr int kMaxMessageDepth = 16;     // Schutz gegen Nachrichtenschleifen zwischen Objekten
 // Bit 31 der Objektflags: Objekte mit diesem Bit (ControllerMessageBG, Sprint_Group in
 // MU_QuickRaceTrackSelect.fng) blendet der Spielcode ein, wenn er sie braucht. Annahme, im Bild geprüft.
 constexpr uint32_t kHiddenUntilCode = 0x80000000;
@@ -220,8 +220,10 @@ void PackagePlayer::highlight(int object, uint32_t message, uint32_t script_hash
     // Knöpfe mit 'MsgR' (MU_Main_PC) starten ihr Skript über die Antwort; Knöpfe ohne (Mode_1 in
     // MU_QuickRaceModeSelect.fng) haben nur die Skripte "Highlight"/"Unhighlight", die
     // FEObject::FireHighlight 0x4f8dd0 / FireUnHighlight 0x4f8ec0 starten (Annahme nach Namen).
-    if (has_handler(object, message)) send(object, message);
-    else run_script(object, script_hash);
+    if (has_handler(object, message))
+        send(object, message);
+    else
+        run_script(object, script_hash);
 }
 
 void PackagePlayer::set_focus(int object) {
@@ -328,7 +330,8 @@ WorldTransform PackagePlayer::world(int object) const {
         }
     }
     const ObjectData& d = states_[object].data;
-    const float px = d.f(data_offset::Position), py = d.f(data_offset::Position + 1), pz = d.f(data_offset::Position + 2);
+    const float px = d.f(data_offset::Position), py = d.f(data_offset::Position + 1),
+                pz = d.f(data_offset::Position + 2);
     w.origin_x += w.axis_x[0] * px + w.axis_y[0] * py;
     w.origin_y += w.axis_x[1] * px + w.axis_y[1] * py;
     w.depth += pz;

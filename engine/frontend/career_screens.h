@@ -38,7 +38,8 @@ public:
     Screen back(Screen screen);
     // Pfeiltasten: Karte blättern (0x4c4be0), in CUSTOMIZE Pfad (hoch/runter) und Stufe (links/rechts). false: nicht
     // zuständig, der Fokus soll wandern.
-    bool move(Screen screen, int dx, int dy, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);
+    bool move(Screen screen, int dx, int dy, PackagePlayer& player, PackagePlayer* garage,
+              const LanguageTable& language);
     // Meldung eines gesperrten Events (Sprachtext-Hash) für GenericOKDialogMedium.fng.
     std::optional<uint32_t> take_dialog();
 

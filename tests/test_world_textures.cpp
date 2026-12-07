@@ -31,13 +31,28 @@ size_t missing_limit(int track) {
     if (track == 1099) return 0;
     if (track < 1200) return 3;  // L1RA: Rundkurse und Sprints
     switch (track) {
-        case 1201: case 1210: return 60;
-        case 1206: case 1214: return 108;
-        case 1202: return 2;
-        case 1207: return 5;
-        case 1301: case 1302: case 1303: case 1304: return 257;
-        case 1305: case 1306: case 1307: case 1308: return 231;
-        default: return 0;
+        case 1201:
+        case 1210:
+            return 60;
+        case 1206:
+        case 1214:
+            return 108;
+        case 1202:
+            return 2;
+        case 1207:
+            return 5;
+        case 1301:
+        case 1302:
+        case 1303:
+        case 1304:
+            return 257;
+        case 1305:
+        case 1306:
+        case 1307:
+        case 1308:
+            return 231;
+        default:
+            return 0;
     }
 }
 
@@ -126,8 +141,7 @@ NFSU_TEST_DATA(world_textures_all_tracks) {
     Window window("nfsu world_textures", 640, 480);
     Device device(window.handle(), window.width(), window.height());
 
-    const std::vector<TrackInfo> tracks =
-        load_track_infos(ChunkFile::load(path_join(game_dir, "Global/GlobalB.lzc")));
+    const std::vector<TrackInfo> tracks = load_track_infos(ChunkFile::load(path_join(game_dir, "Global/GlobalB.lzc")));
     size_t loaded = 0;
     for (const TrackInfo& t : tracks) {
         const std::string id = std::to_string(t.id);
@@ -148,8 +162,7 @@ NFSU_TEST_DATA(world_textures_all_tracks) {
         check(missing.size() <= missing_limit(t.id) && city.used_texture_count() >= 40 && on_route.drawn > 0,
               line + describe(on_route));
         // Driftstrecken: das kleine Texturpaket enthält alles, was von der Fahrbahn aus zu sehen ist.
-        if (t.id >= 1300)
-            check(on_route.skipped == 0, "Strecke " + id + ": von der Route aus fehlt keine Gruppe");
+        if (t.id >= 1300) check(on_route.skipped == 0, "Strecke " + id + ": von der Route aus fehlt keine Gruppe");
 
         if (t.id == 1001) {
             // 0x828dcf0b (XO_POWERTOWER) und 0x74cfb820 (XB_WH_CARGOSHED1) hat keine Datei der Installation,

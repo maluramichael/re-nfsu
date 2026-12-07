@@ -58,8 +58,8 @@ struct TrackKey {
 };
 
 struct Track {
-    uint8_t param_type = 0;  // 6 = Farbe (int), 5 = Rotation (Quaternion), sonst float
-    uint8_t param_size = 0;  // Bytes (4..16)
+    uint8_t param_type = 0;     // 6 = Farbe (int), 5 = Rotation (Quaternion), sonst float
+    uint8_t param_size = 0;     // Bytes (4..16)
     uint8_t interpolation = 0;  // 0 = keine, 1 = linear
     uint8_t action = 0;
     uint32_t length = 0;  // ms
@@ -77,10 +77,10 @@ struct ScriptEvent {
 
 struct Script {
     std::string name;
-    uint32_t hash = 0;   // 'Sh' +0
-    uint32_t length = 0; // 'Sh' +4, ms
-    uint32_t flags = 0;  // 'Sh' +8, Bit 0 = Schleife (Annahme, siehe docs/module-frontend.md)
-    uint32_t chain = 0;  // 'Sc', Folgeskript
+    uint32_t hash = 0;    // 'Sh' +0
+    uint32_t length = 0;  // 'Sh' +4, ms
+    uint32_t flags = 0;   // 'Sh' +8, Bit 0 = Schleife (Annahme, siehe docs/module-frontend.md)
+    uint32_t chain = 0;   // 'Sc', Folgeskript
     std::vector<Track> tracks;
     std::vector<ScriptEvent> events;
 };
@@ -102,20 +102,20 @@ struct MessageHandler {
 namespace object_flag {
 constexpr uint32_t Invisible = 0x00000001;
 constexpr uint32_t Button = 0x10000000;
-}
+}  // namespace object_flag
 
 struct FengObject {
     ObjectType type = ObjectType::Image;
     std::string name;
-    uint32_t guid = 0;          // 'OP' +0, eindeutige Nummer im Paket (Ziel von Ereignissen, 'PA')
-    uint32_t hash = 0;          // 'OP' +4 = feng_hash(name ohne Zähler-Suffix)
-    uint32_t flags = 0;         // 'OP' +8
-    int32_t resource = -1;      // 'OP' +0xc, Index in die Ressourcenliste, -1 = keine
-    uint32_t parent_guid = 0;   // 'PA', 0 = oberste Ebene
-    int32_t parent = -1;        // Index des Elternobjekts in FengPackage::objects
-    uint32_t data_dwords = 0;   // Länge von 'SA' in Dwords
-    ObjectData data;            // Anfangswerte vor dem Init-Skript
-    uint32_t image_flags = 0;   // 'If'
+    uint32_t guid = 0;         // 'OP' +0, eindeutige Nummer im Paket (Ziel von Ereignissen, 'PA')
+    uint32_t hash = 0;         // 'OP' +4 = feng_hash(name ohne Zähler-Suffix)
+    uint32_t flags = 0;        // 'OP' +8
+    int32_t resource = -1;     // 'OP' +0xc, Index in die Ressourcenliste, -1 = keine
+    uint32_t parent_guid = 0;  // 'PA', 0 = oberste Ebene
+    int32_t parent = -1;       // Index des Elternobjekts in FengPackage::objects
+    uint32_t data_dwords = 0;  // Länge von 'SA' in Dwords
+    ObjectData data;           // Anfangswerte vor dem Init-Skript
+    uint32_t image_flags = 0;  // 'If'
     // Nur String: 'St' Text (UTF-16), 'SH' Sprachtext-Hash, 'Sj' Ausrichtung (Bit 0 waagrecht mittig,
     // Bit 1 rechts, Bit 2 senkrecht mittig, Bit 3 unten; FUN_004f48b0, FUN_004f5000/FUN_004f5030),
     // 'Sl' Zeilenabstand, 'Sw' maximale Breite (Umbruch).
@@ -134,7 +134,7 @@ struct FengObject {
 // Ressource eines Pakets ('RsRq' je 24 Byte: Hash des Pfads, Namensoffset in 'RsNm', Art; Lader FUN_005011e0).
 struct Resource {
     enum Kind : uint32_t { Texture = 1, Font = 2 };
-    std::string path;   // z. B. \Speed\World\Global\Art\FrontendTextures\White16x16.bmp
+    std::string path;  // z. B. \Speed\World\Global\Art\FrontendTextures\White16x16.bmp
     uint32_t kind = 0;
     uint32_t path_hash = 0;  // feng_hash(path)
     // feng_hash des Dateinamens ohne Verzeichnis und Endung: Schlüssel der Textur im TPK bzw. der Schrift.
@@ -142,7 +142,7 @@ struct Resource {
 };
 
 struct FengPackage {
-    std::string name;       // aus 'PkHd', z. B. MU_Main_PC.fng
+    std::string name;         // aus 'PkHd', z. B. MU_Main_PC.fng
     uint32_t chunk_hash = 0;  // Hash vor dem JDLZ-Strom (Chunk 0x30210), 0 bei 0x30203
     uint32_t version = 0;
     uint32_t button_count = 0;  // 'Butn'

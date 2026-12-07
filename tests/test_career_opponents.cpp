@@ -18,7 +18,8 @@ using nfsu::test::check;
 // Auch die Presets, die keine Gegnerzeile nennt: <AUTO>_BASE trägt als Lack eine Vinylfarbe ohne Materialattribut
 // und bekommt dann das Vorgabematerial (#3499). Nur die eine leere Zeile ohne Auto bleibt aus.
 NFSU_TEST_DATA(career_all_presets_assemble) {
-    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    const std::vector<CarPreset> presets =
+        load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
     const CarCatalog catalog(game_dir);
     size_t built = 0, empty = 0;
     for (const CarPreset& p : presets) {
@@ -35,7 +36,8 @@ NFSU_TEST_DATA(career_all_presets_assemble) {
             check(false, "Preset " + p.key + " (" + p.car + "): " + ex.what());
         }
     }
-    check(built == 183 && empty == 1, "alle Preset-Autos bauen: " + std::to_string(built) + ", leer " + std::to_string(empty));
+    check(built == 183 && empty == 1,
+          "alle Preset-Autos bauen: " + std::to_string(built) + ", leer " + std::to_string(empty));
 }
 
 NFSU_TEST_DATA(career_opponent_presets) {
@@ -49,11 +51,13 @@ NFSU_TEST_DATA(career_opponent_presets) {
     for (const CareerEvent& e : events)
         for (const CareerOpponent& op : e.opponents) {
             ++rows;
-            if (find_car_preset(presets, op.preset_hash)) used.insert(op.preset_hash);
-            else ++missing;
+            if (find_car_preset(presets, op.preset_hash))
+                used.insert(op.preset_hash);
+            else
+                ++missing;
         }
-    check(rows == 313 && missing == 0,
-          "313 Gegnerzeilen, jeder Preset-Hash gefunden (" + std::to_string(rows) + ", fehlen " + std::to_string(missing) + ")");
+    check(rows == 313 && missing == 0, "313 Gegnerzeilen, jeder Preset-Hash gefunden (" + std::to_string(rows) +
+                                           ", fehlen " + std::to_string(missing) + ")");
 
     // Jedes verwendete Preset muss fahrbar (Physik) und zeichenbar (Geometrie, Teile) sein.
     const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
@@ -92,7 +96,8 @@ NFSU_TEST_DATA(career_opponent_presets) {
         bool same = s.opponent_cars.size() == e->opponents.size() && s.opponent_skills.size() == e->opponents.size();
         for (size_t k = 0; same && k < e->opponents.size(); ++k)
             same = s.opponent_cars[k] == find_car_preset(presets, e->opponents[k].preset_hash)->car &&
-                   run.entrants()[k + 1].name == e->opponents[k].name && s.opponent_skills[k] == e->opponents[k].skill[d];
+                   run.entrants()[k + 1].name == e->opponents[k].name &&
+                   s.opponent_skills[k] == e->opponents[k].skill[d];
         check(same && s.rubber_strength == e->rubber_band && s.drift_factor == e->ai_factor[d],
               "Schwierigkeit " + std::to_string(d) + ": Autos, Namen, Können und Gummiband aus dem Event");
     }

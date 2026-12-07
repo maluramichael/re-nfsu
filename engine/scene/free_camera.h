@@ -20,9 +20,7 @@ public:
         pitch = std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y));
     }
 
-    Vec3 forward() const {
-        return {std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
-    }
+    Vec3 forward() const { return {std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)}; }
 
     void update(const Window& w, float dt) {
         const float turn = 1.6f * dt;

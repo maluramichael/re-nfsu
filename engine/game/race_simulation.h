@@ -38,7 +38,7 @@ struct RaceSetup {
     // (Route::smooth_at) mit festem Tempo um die Strecke. Gewinnt verlässlich, für schnelle Abläufe (Karriere,
     // Menüs, Spielstand); Physik und KI prüfen die eigenen Tests.
     bool test_pilot = false;
-    float pilot_speed = 55.0f;               // m/s, rund 200 km/h
+    float pilot_speed = 55.0f;  // m/s, rund 200 km/h
     // Können der KI 0..9 (Schnellrennen mittel: 3..5 nach 0x77a428, vermutet die Mitte) und Gummiband an
     // ([0x78a400], Optionsbyte des Schnellrennens +0x1f).
     int ai_skill = 4;
@@ -52,7 +52,7 @@ struct RaceSetup {
     // Stufen je Pfad aus der Garage; gesetzt ersetzt es tune (für Spieler und KI).
     std::optional<UpgradeSpec> upgrades;
     bool catch_up = true;
-    bool knockout = false;               // Lap Knock Out (RaceConfig::knockout)
+    bool knockout = false;  // Lap Knock Out (RaceConfig::knockout)
     // Zeitfahrt: Mit autodrive fährt der Prüffahrer (game/racing_line.h) statt der Routen-KI.
     bool time_trial = false;
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
@@ -64,17 +64,17 @@ struct RaceSetup {
 struct SimRacer {
     std::string car;
     std::unique_ptr<Vehicle> vehicle;
-    std::unique_ptr<AiDriver> ai;  // Gegner; beim Spieler nur mit autodrive
+    std::unique_ptr<AiDriver> ai;       // Gegner; beim Spieler nur mit autodrive
     std::unique_ptr<LineDriver> pilot;  // statt ai: Prüffahrer in Zeitfahrten mit autodrive
-    float stuck_for = 0;           // Sekunden ohne kStuckDistance Fortschritt (nur KI)
-    int skill = 4;                 // 0..9 (KI-Fahrer vtable+0x58)
-    Vec3 anchor;                   // Ort, an dem diese Zeit begann
-    VehicleControls last_controls; // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
-    float rubber_timer = 0;        // Zeit seit der letzten Gummiband-Rechnung (ctx+0x420)
-    float nitro_wait = 0;          // Zeit seit dem letzten Nitroschuss der KI
-    float best_progress = 0;       // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
-    float no_progress_for = 0;     // Sekunden ohne kNoProgressDistance Gewinn
-    float knocked_for = 0;         // Sekunden seit dem Ausscheiden (Lap Knock Out, nur Gegner)
+    float stuck_for = 0;                // Sekunden ohne kStuckDistance Fortschritt (nur KI)
+    int skill = 4;                      // 0..9 (KI-Fahrer vtable+0x58)
+    Vec3 anchor;                        // Ort, an dem diese Zeit begann
+    VehicleControls last_controls;      // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
+    float rubber_timer = 0;             // Zeit seit der letzten Gummiband-Rechnung (ctx+0x420)
+    float nitro_wait = 0;               // Zeit seit dem letzten Nitroschuss der KI
+    float best_progress = 0;            // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
+    float no_progress_for = 0;          // Sekunden ohne kNoProgressDistance Gewinn
+    float knocked_for = 0;              // Sekunden seit dem Ausscheiden (Lap Knock Out, nur Gegner)
 };
 
 class RaceSimulation {
@@ -140,8 +140,8 @@ private:
     TrackData track_;
     std::unique_ptr<TrackCollision> collision_;  // vor den Autos: Vehicle hält eine Referenz
     std::vector<CarInfo> car_infos_;
-    std::unique_ptr<Race> race_;                 // vor racers_: AiDriver halten race_->route()
-    std::vector<SimRacer> racers_;               // [0] = Spieler
+    std::unique_ptr<Race> race_;    // vor racers_: AiDriver halten race_->route()
+    std::vector<SimRacer> racers_;  // [0] = Spieler
     VehicleControls player_controls_;
     std::vector<SphereContact> contacts_;
     std::vector<RaceEvent> events_;
@@ -149,9 +149,9 @@ private:
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
     float player_impact_ = 0;
-    float step_impact_ = 0;     // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
+    float step_impact_ = 0;  // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
     bool step_wall_ = false;
-    double clock_ = 1;          // Uhr der Drift-Wertung in s
+    double clock_ = 1;  // Uhr der Drift-Wertung in s
     std::unique_ptr<DriftScoring> drift_;
     std::unique_ptr<DragRace> drag_;
     RacerAiTuning ai_tuning_;

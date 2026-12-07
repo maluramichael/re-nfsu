@@ -25,9 +25,9 @@ struct VehicleState {
 // gesehen). Absichtlich nicht "links/rechts", weil die Händigkeit der Darstellung in dieser Engine noch offen ist.
 struct DriveControls {
     float steer = 0;
-    float throttle = 0;   // 0..1
-    float brake = 0;      // 0..1
-    bool reverse = false; // throttle treibt rückwärts
+    float throttle = 0;    // 0..1
+    float brake = 0;       // 0..1
+    bool reverse = false;  // throttle treibt rückwärts
 };
 
 }  // namespace nfsu

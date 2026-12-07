@@ -12,7 +12,9 @@ int32_t ftol(double v);
 // Angle16_Sin 0x564b10: Winkel in 1/65536 Umdrehung, Taylorreihe bis x^9 nach Faltung auf -pi/2..pi/2
 // (Schritt 0x6cc980 = 2 pi / 65536, Grenzen 0x6cca40 pi/2, 0x6cca90 3 pi/2, Koeffizienten 0x6cca80..0x6cca8c).
 float angle16_sin(uint16_t angle);
-inline float angle16_cos(uint16_t angle) { return angle16_sin(uint16_t(angle + 0x4000)); }
+inline float angle16_cos(uint16_t angle) {
+    return angle16_sin(uint16_t(angle + 0x4000));
+}
 // bDegreesToAngle16 / FEngSetRotationZ 0x4f6a70: Grad * 0x6cca50 (pi/180) * 0x6cca4c (10430.378).
 int32_t degrees_to_angle16(float degrees);
 
@@ -37,7 +39,9 @@ TachFaces tach_faces(float max_rpm, float redline_rpm);
 // Gangzeichen aus der Tabelle 0x6fb7b0 (Paare Spielgang, Zeichen): -1 'A', 0 'R', 1 'N', 2..8 '1'..'7', sonst 'X'.
 // game_gear ist die Zählung des Spiels (car+0x3d8); unsere Zählung (-1 R, 0 N, 1..) ist game_gear - 1.
 char gear_char(int game_gear);
-inline int game_gear_from(int our_gear) { return our_gear + 1; }
+inline int game_gear_from(int our_gear) {
+    return our_gear + 1;
+}
 
 // Tachoanzeige "%3d" (0x6c740c): |v| * 3.6 (0x6ccadc, km/h) oder * 2.237 (0x6cc9f0, mph), abgeschnitten.
 int32_t speed_display(float speed_mps, bool metric);

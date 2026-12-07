@@ -21,9 +21,11 @@ NFSU_TEST(memory_limit_job) {
     const BOOL ok = QueryInformationJobObject(nullptr, JobObjectExtendedLimitInformation, &info, sizeof(info), nullptr);
     check(ok != FALSE, "Prozess steckt in einem Job Object");
     if (!ok) return;
-    check((info.BasicLimitInformation.LimitFlags & JOB_OBJECT_LIMIT_PROCESS_MEMORY) != 0, "Job begrenzt den Speicher je Prozess");
+    check((info.BasicLimitInformation.LimitFlags & JOB_OBJECT_LIMIT_PROCESS_MEMORY) != 0,
+          "Job begrenzt den Speicher je Prozess");
     // Windows rundet auf ganze Seiten ab, im 32-Bit-Build wird 0xFFFFFFFF zu 0xFFFFF000 (Handbuch 18).
-    const unsigned long long want = (mb << 20) > static_cast<SIZE_T>(-1) ? static_cast<unsigned long long>(static_cast<SIZE_T>(-1)) : (mb << 20);
+    const unsigned long long want =
+        (mb << 20) > static_cast<SIZE_T>(-1) ? static_cast<unsigned long long>(static_cast<SIZE_T>(-1)) : (mb << 20);
     const unsigned long long got = info.ProcessMemoryLimit;
     check(got <= want && want - got < 4096, "Speichergrenze entspricht NFSU_TEST_MEM_MB");
 }

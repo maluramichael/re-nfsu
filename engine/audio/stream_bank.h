@@ -16,13 +16,13 @@
 namespace nfsu::audio {
 
 struct StreamInfo {
-    size_t offset = 0;          // Dateiposition des SCHl
-    size_t size = 0;            // SCHl bis einschließlich SCEl
-    size_t first_chunk = 0;     // erster Chunk nach dem SCHl
+    size_t offset = 0;       // Dateiposition des SCHl
+    size_t size = 0;         // SCHl bis einschließlich SCEl
+    size_t first_chunk = 0;  // erster Chunk nach dem SCHl
     SoundHeader header;
-    uint32_t block_count = 0;   // Anzahl SCDl
-    uint32_t scc_value = 0;     // Wert im SCCl (gemessen: immer gleich block_count)
-    uint64_t block_samples = 0; // Summe der Probenzahlen aller SCDl (gemessen: gleich Tag 0x85)
+    uint32_t block_count = 0;    // Anzahl SCDl
+    uint32_t scc_value = 0;      // Wert im SCCl (gemessen: immer gleich block_count)
+    uint64_t block_samples = 0;  // Summe der Probenzahlen aller SCDl (gemessen: gleich Tag 0x85)
 
     double seconds() const { return double(header.sample_count) / header.rate; }
 };

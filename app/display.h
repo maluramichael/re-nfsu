@@ -19,7 +19,8 @@ namespace nfsu::app {
 
 class Display {
 public:
-    // automated: Hintergrundlauf (kein Vollbild, kein Speichern). ini_path: wohin Modus und Größe zurückgeschrieben werden.
+    // automated: Hintergrundlauf (kein Vollbild, kein Speichern). ini_path: wohin Modus und Größe zurückgeschrieben
+    // werden.
     Display(const DisplaySettings& settings, bool automated, const std::string& ini_path);
 
     const DisplaySettings& settings() const { return s_; }

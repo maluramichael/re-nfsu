@@ -9,7 +9,7 @@ namespace nfsu::validation {
 
 enum class Severity { Error, Warning, Info };
 
-const char* severity_name(Severity s);   // "fehler", "warnung", "info"
+const char* severity_name(Severity s);  // "fehler", "warnung", "info"
 Severity severity_from_name(const std::string& s);
 
 struct Issue {
@@ -18,11 +18,11 @@ struct Issue {
 };
 
 struct FileCheck {
-    std::string path;           // relativ zur Installation, mit '/'
-    uint64_t size = 0;          // Bytes auf der Platte
-    bool compressed = false;    // JDLZ-gepackt (.lzc)
-    uint64_t unpacked = 0;      // Bytes nach dem Entpacken
-    size_t chunks = 0;          // alle Chunks im Baum
+    std::string path;         // relativ zur Installation, mit '/'
+    uint64_t size = 0;        // Bytes auf der Platte
+    bool compressed = false;  // JDLZ-gepackt (.lzc)
+    uint64_t unpacked = 0;    // Bytes nach dem Entpacken
+    size_t chunks = 0;        // alle Chunks im Baum
     int max_depth = 0;
     size_t textures = 0;
     size_t solids = 0;

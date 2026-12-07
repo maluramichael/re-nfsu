@@ -18,7 +18,9 @@
 
 namespace nfsu {
 
-inline bool background_mode() { return re::background_mode("NFSU_BACKGROUND"); }
+inline bool background_mode() {
+    return re::background_mode("NFSU_BACKGROUND");
+}
 
 inline void set_background_mode() {
     SetEnvironmentVariableA("NFSU_BACKGROUND", "1");  // für Kindprozesse (CreateProcess erbt die Win32-Umgebung)

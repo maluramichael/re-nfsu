@@ -1,8 +1,8 @@
 #pragma once
 #include <d3d9.h>
 
-#include "gfx/viewport.h"
 #include "frontend/feng_renderer.h"
+#include "gfx/viewport.h"
 #include "hud/hud_screen.h"
 
 namespace nfsu::hud {

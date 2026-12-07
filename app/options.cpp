@@ -10,9 +10,11 @@ namespace nfsu::app {
 
 const char* usage() {
     return "nfsu.exe [-data <game folder>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
-           "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]\n"
+           "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] "
+           "[-reverse]\n"
            "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2]\n"
-           "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys accept,accept,accept]\n"
+           "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys "
+           "accept,accept,accept]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-skipintro | -intro] [-movie <name>]\n"
@@ -55,26 +57,46 @@ Options parse_options(int argc, char** argv) {
             if (i + 1 >= argc) throw std::runtime_error(a + " needs a value\n" + usage());
             return argv[++i];
         };
-        if (a == "-data") o.data_dir = value();
-        else if (a == "-mode") o.mode = value();
-        else if (a == "-track") o.track = value();
-        else if (a == "-car") o.car = value();
-        else if (a == "-paint") o.paint = value();
-        else if (a == "-rim") o.rim = value();
-        else if (a == "-laps") o.laps = std::atoi(value().c_str());
-        else if (a == "-opponents") o.opponents = std::atoi(value().c_str());
-        else if (a == "-reverse") o.reverse = true;
-        else if (a == "-autodrive") o.autodrive = true;
-        else if (a == "-tune") o.tune = std::atoi(value().c_str());
-        else if (a == "-event") o.event = value();
-        else if (a == "-difficulty") o.difficulty = std::atoi(value().c_str());
-        else if (a == "-mute") o.mute = true;
-        else if (a == "-background") o.background = true;
-        else if (a == "-debug") o.debug = true;
-        else if (a == "-testpilot") o.test_pilot = true;
-        else if (a == "-speed") o.time_scale = float(std::atof(value().c_str()));
-        else if (a == "-turbo") o.turbo = true;
-        else if (a == "-walls") o.walls = true;
+        if (a == "-data")
+            o.data_dir = value();
+        else if (a == "-mode")
+            o.mode = value();
+        else if (a == "-track")
+            o.track = value();
+        else if (a == "-car")
+            o.car = value();
+        else if (a == "-paint")
+            o.paint = value();
+        else if (a == "-rim")
+            o.rim = value();
+        else if (a == "-laps")
+            o.laps = std::atoi(value().c_str());
+        else if (a == "-opponents")
+            o.opponents = std::atoi(value().c_str());
+        else if (a == "-reverse")
+            o.reverse = true;
+        else if (a == "-autodrive")
+            o.autodrive = true;
+        else if (a == "-tune")
+            o.tune = std::atoi(value().c_str());
+        else if (a == "-event")
+            o.event = value();
+        else if (a == "-difficulty")
+            o.difficulty = std::atoi(value().c_str());
+        else if (a == "-mute")
+            o.mute = true;
+        else if (a == "-background")
+            o.background = true;
+        else if (a == "-debug")
+            o.debug = true;
+        else if (a == "-testpilot")
+            o.test_pilot = true;
+        else if (a == "-speed")
+            o.time_scale = float(std::atof(value().c_str()));
+        else if (a == "-turbo")
+            o.turbo = true;
+        else if (a == "-walls")
+            o.walls = true;
         else if (a == "-cam") {
             const std::string list = value();
             size_t start = 0;
@@ -85,33 +107,46 @@ Options parse_options(int argc, char** argv) {
                 start = comma + 1;
             }
             if (o.cam.size() != 5) throw std::runtime_error("-cam needs x,y,z,yaw,pitch\n" + std::string(usage()));
-        }
-        else if (a == "-quit") o.quit_after = std::atof(value().c_str());
-        else if (a == "-shot") o.shot_path = value();
-        else if (a == "-shot-at") o.shot_at = std::atof(value().c_str());
-        else if (a == "-fixed-dt") o.fixed_dt = std::atof(value().c_str());
-        else if (a == "-window") o.window = value();
+        } else if (a == "-quit")
+            o.quit_after = std::atof(value().c_str());
+        else if (a == "-shot")
+            o.shot_path = value();
+        else if (a == "-shot-at")
+            o.shot_at = std::atof(value().c_str());
+        else if (a == "-fixed-dt")
+            o.fixed_dt = std::atof(value().c_str());
+        else if (a == "-window")
+            o.window = value();
         else if (a == "-res") {
             const std::string r = value();
             const size_t x = r.find_first_of("xX");
             o.res_width = std::atoi(r.c_str());
             o.res_height = x == std::string::npos ? 0 : std::atoi(r.c_str() + x + 1);
-            if (o.res_width < 320 || o.res_height < 240) throw std::runtime_error("-res needs WxH, e.g. 1280x960\n" + std::string(usage()));
-        }
-        else if (a == "-integer") o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
-        else if (a == "-borders") o.borders = value();
-        else if (a == "-skipintro") o.skip_intro = 1;
-        else if (a == "-intro") o.skip_intro = 0;  // Filme wie im Original (Orakel- und Vergleichsläufe)
-        else if (a == "-movie") o.movie = value();
-        else if (a == "-career") o.career_file = value();
-        else if (a == "-event-id") o.event_id = std::atoi(value().c_str());
-        else if (a == "-autocareer") o.autocareer = std::atoi(value().c_str());
+            if (o.res_width < 320 || o.res_height < 240)
+                throw std::runtime_error("-res needs WxH, e.g. 1280x960\n" + std::string(usage()));
+        } else if (a == "-integer")
+            o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
+        else if (a == "-borders")
+            o.borders = value();
+        else if (a == "-skipintro")
+            o.skip_intro = 1;
+        else if (a == "-intro")
+            o.skip_intro = 0;  // Filme wie im Original (Orakel- und Vergleichsläufe)
+        else if (a == "-movie")
+            o.movie = value();
+        else if (a == "-career")
+            o.career_file = value();
+        else if (a == "-event-id")
+            o.event_id = std::atoi(value().c_str());
+        else if (a == "-autocareer")
+            o.autocareer = std::atoi(value().c_str());
         else if (a == "-keys") {
             const std::string list = value();
             size_t start = 0;
             while (start <= list.size()) {
                 const size_t comma = list.find(',', start);
-                const std::string k = list.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+                const std::string k =
+                    list.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
                 if (!k.empty()) o.keys.push_back(k);
                 if (comma == std::string::npos) break;
                 start = comma + 1;
@@ -126,7 +161,8 @@ Options parse_options(int argc, char** argv) {
         throw std::runtime_error("Unknown window mode " + o.window + "\n" + usage());
     if (!o.borders.empty() && o.borders != "blur" && o.borders != "black")
         throw std::runtime_error("-borders takes blur or black\n" + std::string(usage()));
-    if (o.event_id < -1 || o.event_id > 255) throw std::runtime_error("-event-id takes 0..255\n" + std::string(usage()));
+    if (o.event_id < -1 || o.event_id > 255)
+        throw std::runtime_error("-event-id takes 0..255\n" + std::string(usage()));
     if (o.autocareer < 0) throw std::runtime_error("-autocareer takes a count of at least 1\n" + std::string(usage()));
     if (o.event_id >= 0 && o.autocareer > 0)
         throw std::runtime_error("-event-id and -autocareer exclude each other\n" + std::string(usage()));

@@ -23,7 +23,7 @@ namespace nfsu {
 struct SkinLayer {
     const TextureImage* image = nullptr;
     const TextureImage* mask = nullptr;
-    bool remap = false;                // Farbauszug (Vinyls mit REMAP)
+    bool remap = false;                 // Farbauszug (Vinyls mit REMAP)
     std::array<uint32_t, 3> colours{};  // ARGB je Anteil R, G, B, nur mit remap
 };
 

@@ -55,7 +55,8 @@ NFSU_TEST_DATA(frontend_fonts) {
     const Font* tt14 = find_font(fonts, feng_hash("ConduitMdITC_TT14i"));
     check(tt14 != nullptr, "Schrift conduitmditc_tt14i vorhanden");
     if (tt14) {
-        check(tt14->glyphs.size() == 202, "TT14i: " + std::to_string(tt14->glyphs.size()) + " Zeichen (FNTF +0xa = 202)");
+        check(tt14->glyphs.size() == 202,
+              "TT14i: " + std::to_string(tt14->glyphs.size()) + " Zeichen (FNTF +0xa = 202)");
         check(tt14->line_height == 20.0f, "TT14i: Zeilenhöhe 20 (FNTF +0x12 + +0x13)");
         const Glyph* a = tt14->find(u'!');
         check(a && a->width == 5 && a->height == 12 && a->advance == 5, "TT14i: '!' 5 x 12, Vorschub 5");
@@ -72,9 +73,12 @@ NFSU_TEST_DATA(frontend_textures) {
         const char* file;
         const char* name;
     };
-    const Want wants[] = {{"Global/GLOBALB.BUN", "WHITE16X16"},          {"Global/GLOBALB.BUN", "45CORNER"},
-                          {"Global/GLOBALB.BUN", "NFSU_LOGO"},           {"Global/GLOBALB.BUN", "GRADIENT32X32"},
-                          {"FrontEnd/FrontB.lzc", "ARROW3"},             {"FrontEnd/FrontB.lzc", "CIRCLE"},
+    const Want wants[] = {{"Global/GLOBALB.BUN", "WHITE16X16"},
+                          {"Global/GLOBALB.BUN", "45CORNER"},
+                          {"Global/GLOBALB.BUN", "NFSU_LOGO"},
+                          {"Global/GLOBALB.BUN", "GRADIENT32X32"},
+                          {"FrontEnd/FrontB.lzc", "ARROW3"},
+                          {"FrontEnd/FrontB.lzc", "CIRCLE"},
                           {"Languages/LanguageTextures.bin", "CONDUITMDITC_TT14I"},
                           {"Global/GLOBALA.BUN", "CONDUITMDITC_TT21I"}};
     std::string loaded_file;
@@ -91,13 +95,15 @@ NFSU_TEST_DATA(frontend_textures) {
 }
 
 NFSU_TEST_DATA(frontend_package_main) {
-    const std::vector<FengPackage> pkgs = load_feng_packages(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    const std::vector<FengPackage> pkgs =
+        load_feng_packages(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
     check(pkgs.size() > 100, "FrontB.lzc: " + std::to_string(pkgs.size()) + " FEng-Pakete");
     const FengPackage* main = find_package(pkgs, "MU_Main_PC.fng");
     check(main != nullptr, "MU_Main_PC.fng vorhanden");
     if (!main) return;
     // Caliko06 frontend_menu.md: Chunk-Hash 0x5b543f80, sechs Knöpfe.
-    check(main->chunk_hash == 0x5b543f80u, "MU_Main_PC: Chunk-Hash " + hex(main->chunk_hash) + " (erwartet 0x5b543f80)");
+    check(main->chunk_hash == 0x5b543f80u,
+          "MU_Main_PC: Chunk-Hash " + hex(main->chunk_hash) + " (erwartet 0x5b543f80)");
     check(main->button_count == 6, "MU_Main_PC: Butn = " + std::to_string(main->button_count));
     const uint32_t buttons[] = {0xd7ba6011, 0xde511657, 0x70fbb1e4, 0x95ad096b, 0xa936c3a2, 0xf20e404a};
     size_t found = 0;
@@ -130,7 +136,8 @@ NFSU_TEST_DATA(frontend_package_main) {
     // Ressourcen: 9 Einträge, Typ 2 = Schrift.
     check(main->resources.size() == 9, "MU_Main_PC: 9 Ressourcen");
     if (main->resources.size() > 3)
-        check(main->resources[3].kind == Resource::Font && main->resources[3].name_hash == feng_hash("ConduitMdITC_TT21i"),
+        check(main->resources[3].kind == Resource::Font &&
+                  main->resources[3].name_hash == feng_hash("ConduitMdITC_TT21i"),
               "Ressource 3 = Schrift ConduitMdITC_TT21i");
     // Eltern-Kind: White16x16(58) liegt in hightlight06.
     size_t with_parent = 0;
@@ -163,7 +170,8 @@ NFSU_TEST_DATA(frontend_track_table) {
     if (tracks.empty()) return;
     check(tracks[0].id == 1001 && tracks[0].allows(RaceMode::Circuit) && !tracks[0].allows(RaceMode::Sprint),
           "Strecke 1001: Rundkurs, kein Sprint");
-    const size_t drift = std::count_if(tracks.begin(), tracks.end(), [](const TrackInfo& t) { return t.allows(RaceMode::Drift); });
+    const size_t drift =
+        std::count_if(tracks.begin(), tracks.end(), [](const TrackInfo& t) { return t.allows(RaceMode::Drift); });
     check(drift == 8, "8 Drift-Strecken (Maskenbit 8)");
 }
 
@@ -198,13 +206,17 @@ NFSU_TEST_DATA(frontend_glyph_uv) {
             ++glyphs;
             const GlyphUv uv = glyph_uv(g, tw, th);
             // Bilinear: Abgriffe bei floor(c - 0,5) und +1; c liegt im Viereck zwischen u0 * B und u1 * B.
-            const int lo_u = int(std::floor(uv.u0 * tw - 0.5f + 1e-4f)), hi_u = int(std::floor(uv.u1 * tw - 0.5f - 1e-4f)) + 1;
-            const int lo_v = int(std::floor(uv.v0 * th - 0.5f + 1e-4f)), hi_v = int(std::floor(uv.v1 * th - 0.5f - 1e-4f)) + 1;
+            const int lo_u = int(std::floor(uv.u0 * tw - 0.5f + 1e-4f)),
+                      hi_u = int(std::floor(uv.u1 * tw - 0.5f - 1e-4f)) + 1;
+            const int lo_v = int(std::floor(uv.v0 * th - 0.5f + 1e-4f)),
+                      hi_v = int(std::floor(uv.v1 * th - 0.5f - 1e-4f)) + 1;
             if (lo_u < int(g.u) - 1 || hi_u > int(g.u) + g.width || lo_v < int(g.v) - 1 || hi_v > int(g.v) + g.height)
                 ++footprint_bad;
             int edge = 0;
-            for (int y = int(g.v) - 1; y <= int(g.v) + g.height; ++y) edge = std::max({edge, alpha(int(g.u) - 1, y), alpha(int(g.u) + g.width, y)});
-            for (int x = int(g.u) - 1; x <= int(g.u) + g.width; ++x) edge = std::max({edge, alpha(x, int(g.v) - 1), alpha(x, int(g.v) + g.height)});
+            for (int y = int(g.v) - 1; y <= int(g.v) + g.height; ++y)
+                edge = std::max({edge, alpha(int(g.u) - 1, y), alpha(int(g.u) + g.width, y)});
+            for (int x = int(g.u) - 1; x <= int(g.u) + g.width; ++x)
+                edge = std::max({edge, alpha(x, int(g.v) - 1), alpha(x, int(g.v) + g.height)});
             if (edge > 0) ++border_bad;
         }
     }

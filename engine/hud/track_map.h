@@ -9,8 +9,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "gfx/viewport.h"
 #include "assets/chunk.h"
+#include "gfx/viewport.h"
 #include "hud/hud_state.h"
 
 namespace nfsu {
@@ -21,24 +21,24 @@ namespace nfsu::hud {
 
 // Zeile der Modustabelle 0x737850 (Schritt 0x3c, 12 Zeilen), gefüllt von TrackMap::InitModeTable 0x5912b0.
 struct MapModeRow {
-    uint16_t tilt = 0;       // +0x00 Kippwinkel um x (Angle16), Matrix_MultiplyRotationX_Angle16 0x40b990
-    float focal = 200;       // +0x04 Brennweite der Projektion (0x590dd0)
-    float offset_x = 0;      // +0x08 Versatz der Mitte
-    float offset_y = 0;      // +0x0c
-    float add_x = 0;         // +0x10 Zugabe zur halben Breite des Platzhalters
-    float add_y = 0;         // +0x14 Zugabe zur halben Höhe
-    float view_x = 1;        // +0x18 Kartenanteil nach vorn (in TRACK_MAP-Einheiten)
-    float view_y = 1;        // +0x1c Kartenanteil nach hinten
-    bool zoom = false;       // +0x20 Ausschnitt nach Abstand zum verfolgten Auto (0x58f090)
-    float icon_size = 0;     // +0x24 Autosymbol
-    float start_w = 0;       // +0x28 Startlinie
-    float start_h = 0;       // +0x2c
-    bool rotate = false;     // +0x30 Karte dreht mit der Kamera (HUD_UpdateRadar 0x58efb0)
-    bool follow = false;     // +0x31 Ausschnitt folgt dem Spieler
+    uint16_t tilt = 0;          // +0x00 Kippwinkel um x (Angle16), Matrix_MultiplyRotationX_Angle16 0x40b990
+    float focal = 200;          // +0x04 Brennweite der Projektion (0x590dd0)
+    float offset_x = 0;         // +0x08 Versatz der Mitte
+    float offset_y = 0;         // +0x0c
+    float add_x = 0;            // +0x10 Zugabe zur halben Breite des Platzhalters
+    float add_y = 0;            // +0x14 Zugabe zur halben Höhe
+    float view_x = 1;           // +0x18 Kartenanteil nach vorn (in TRACK_MAP-Einheiten)
+    float view_y = 1;           // +0x1c Kartenanteil nach hinten
+    bool zoom = false;          // +0x20 Ausschnitt nach Abstand zum verfolgten Auto (0x58f090)
+    float icon_size = 0;        // +0x24 Autosymbol
+    float start_w = 0;          // +0x28 Startlinie
+    float start_h = 0;          // +0x2c
+    bool rotate = false;        // +0x30 Karte dreht mit der Kamera (HUD_UpdateRadar 0x58efb0)
+    bool follow = false;        // +0x31 Ausschnitt folgt dem Spieler
     bool rotate_icons = false;  // +0x32 Symbole drehen, CAR_MARKERB statt CAR_MARKER
-    float alpha = 1;         // +0x34 Faktor auf das Eckalpha des Kartenvierecks (0x58f4a2)
-    bool draw = false;       // +0x38 überhaupt zeichnen
-    bool frame = false;      // +0x39 MAPBACK/TRACKMAPFRAME (0x58fa50), in allen Zeilen 0
+    float alpha = 1;            // +0x34 Faktor auf das Eckalpha des Kartenvierecks (0x58f4a2)
+    bool draw = false;          // +0x38 überhaupt zeichnen
+    bool frame = false;         // +0x39 MAPBACK/TRACKMAPFRAME (0x58fa50), in allen Zeilen 0
 };
 const MapModeRow& map_mode_row(int mode);  // 0..11
 

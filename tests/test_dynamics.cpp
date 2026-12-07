@@ -34,7 +34,9 @@ const std::vector<CarInfo>& cars(const std::string& game_dir) {
     return c;
 }
 
-float roll_of(const Vehicle& v) { return std::asin(v.left().z); }  // positiv = linke Seite oben
+float roll_of(const Vehicle& v) {
+    return std::asin(v.left().z);
+}  // positiv = linke Seite oben
 
 // Schiefe Ebene z = grade * x (bergauf in +x).
 class SlopeGround final : public GroundSource {
@@ -58,7 +60,8 @@ NFSU_TEST(dynamics_tables) {
           fmt("Lenkgrenze 0x705f48: %.2f / %.2f Grad", dyn::kSteerMax(0), dyn::kSteerMax(160.0f / 9.0f)));
     check(std::fabs(dyn::kSteerMax(1000) - 2.9f) < 1e-6f, "Lenkgrenze am Ende geklemmt");
     // PairTable 0x454f30 mit 0x705ea0: (-3.5, 0.925) .. (-0.3, 0.875).
-    check(std::fabs(dyn::kIdleBrake(-1.9f) - 0.9f) < 1e-4f, fmt("Schubtabelle 0x705ea0 bei -1.9: %.4f", dyn::kIdleBrake(-1.9f)));
+    check(std::fabs(dyn::kIdleBrake(-1.9f) - 0.9f) < 1e-4f,
+          fmt("Schubtabelle 0x705ea0 bei -1.9: %.4f", dyn::kIdleBrake(-1.9f)));
     check(dyn::kIdleBrake(-20) == 1.0f && dyn::kIdleBrake(0) == 0.0f, "Schubtabelle flach außerhalb");
 }
 
@@ -95,7 +98,8 @@ NFSU_TEST_DATA(dynamics_static_equilibrium) {
         // Restbewegung: bei v nahe 0 springt der Schräglaufwinkel (0x587330 ohne Sonderfall für Stillstand), die
         // Seitenkraftkurve zittert; die Ruhedämpfung body+0x90 hält das klein.
         check(std::fabs(sum - weight) < 0.02f * weight && max_x < 0.005f && v.speed() < 0.06f,
-              fmt("%s in Ruhe: Lasten %.3f kN (m*g %.3f), Einfederung max %.4f m, v %.4f", name, sum, weight, max_x, v.speed()));
+              fmt("%s in Ruhe: Lasten %.3f kN (m*g %.3f), Einfederung max %.4f m, v %.4f", name, sum, weight, max_x,
+                  v.speed()));
     }
 }
 
@@ -124,10 +128,12 @@ NFSU_TEST_DATA(dynamics_roll_in_corner) {
                          (rx7.suspension[1].spring + 2 * rx7.suspension[1].anti_roll)) *
                         track * track * 0.5f;
     const float height = rx7.cg_offset.z + (rx7.wheels[0].radius - rx7.wheels[0].position.z);
-    const float expect = rx7.mass * ay * height / stiff;  // Rechtskurve: ay < 0, die kurvenäußere linke Seite taucht ein
+    const float expect =
+        rx7.mass * ay * height / stiff;  // Rechtskurve: ay < 0, die kurvenäußere linke Seite taucht ein
     check(std::fabs(ay) > 3, fmt("Kreisfahrt: Querbeschleunigung %.2f m/s²", ay));
     check(roll * expect > 0 && std::fabs(roll) > 0.5f * std::fabs(expect) && std::fabs(roll) < 1.6f * std::fabs(expect),
-          fmt("Wanken %.2f Grad, Federrechnung %.2f Grad (Steifigkeit %.0f kN*m/rad)", roll * 57.3f, expect * 57.3f, stiff));
+          fmt("Wanken %.2f Grad, Federrechnung %.2f Grad (Steifigkeit %.0f kN*m/rad)", roll * 57.3f, expect * 57.3f,
+              stiff));
 }
 
 NFSU_TEST_DATA(dynamics_pitch) {
@@ -162,7 +168,8 @@ NFSU_TEST_DATA(dynamics_acceleration) {
     }
     check(t > 3.4f && t < 5.0f, fmt("SKYLINE 0-60 mph in %.2f s (accel.md 3.56 s ohne Schaltverlust)", t));
     // Schaltpunkt-Suche 0x46d1c0.
-    check(std::fabs(v.shift_up_rpm(1) - 7900) < 1, fmt("SKYLINE 1->2 bei %.0f U/min (accel.md 7900)", v.shift_up_rpm(1)));
+    check(std::fabs(v.shift_up_rpm(1) - 7900) < 1,
+          fmt("SKYLINE 1->2 bei %.0f U/min (accel.md 7900)", v.shift_up_rpm(1)));
 }
 
 NFSU_TEST_DATA(dynamics_performance_class) {
@@ -175,7 +182,8 @@ NFSU_TEST_DATA(dynamics_performance_class) {
     for (const CarInfo& info : cars(game_dir)) {
         const int k = Vehicle(info, ground).performance_class();
         range_ok = range_ok && k >= 0 && k <= 3;
-        if (!info.tuner) traffic_ok = traffic_ok && k == 3;
+        if (!info.tuner)
+            traffic_ok = traffic_ok && k == 3;
         else {
             worst_tuner = std::max(worst_tuner, k);
             list += info.name + "=" + std::to_string(k) + " ";
@@ -183,13 +191,15 @@ NFSU_TEST_DATA(dynamics_performance_class) {
         if (info.name == "SKYLINE") skyline = k;
     }
     check(range_ok && traffic_ok, "Klassen 0..3, Verkehrsautos 3");
-    check(skyline >= 0 && skyline <= worst_tuner, fmt("SKYLINE Klasse %d, langsamste Tunerklasse %d", skyline, worst_tuner));
+    check(skyline >= 0 && skyline <= worst_tuner,
+          fmt("SKYLINE Klasse %d, langsamste Tunerklasse %d", skyline, worst_tuner));
     check(true, "Tuner: " + list);
 }
 
 NFSU_TEST_DATA(dynamics_upgrades) {
     // BuildCarPhysicsInfo 0x575960; Werte GOLF aus Caliko06 tuning.md Abschnitt 1: Masse 1.33, Gewicht L1..3 mal
-    // 0.949/0.900/0.850, Getriebe L3 mit 6. Gang 0.73, Nitro L1..3 = 2/4/6 s in 2/4/6 Schüssen; accel.md: Stärke L3 0.5.
+    // 0.949/0.900/0.850, Getriebe L3 mit 6. Gang 0.73, Nitro L1..3 = 2/4/6 s in 2/4/6 Schüssen; accel.md: Stärke L3
+    // 0.5.
     const CarInfo& golf = find_car_info(cars(game_dir), "GOLF");
     const CarInfo same = upgraded(golf, UpgradeSpec{});
     check(same.mass == golf.mass && same.engine.torque == golf.engine.torque && same.nitrous_shots == 0,
@@ -232,14 +242,16 @@ NFSU_TEST_DATA(dynamics_nitrous) {
     const bool lit = burn.nitrous_on();
     float burned = 0;
     for (int i = 0; i < 600 && burn.nitrous_on(); ++i) burn.step(c, kDt), burned += kDt;
-    check(lit && std::fabs(burned - 5.0f) < 0.05f && burn.nitrous_left() == 0 && std::fabs(burn.nitrous_total() - 6.0f) < 1e-3f,
+    check(lit && std::fabs(burned - 5.0f) < 0.05f && burn.nitrous_left() == 0 &&
+              std::fabs(burn.nitrous_total() - 6.0f) < 1e-3f,
           fmt("Nitro brennt %.2f s, Rest %.2f s von %.1f s", burned, burn.nitrous_left(), burn.nitrous_total()));
     Vehicle a(l3, ground), b(l3, ground);
     for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
     a.step(n, kDt);
     b.step(c, kDt);
     for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
-    check(a.speed() > b.speed() + 1.0f, fmt("nach 3 s Nitro %.1f km/h, ohne %.1f km/h", a.speed() * 3.6f, b.speed() * 3.6f));
+    check(a.speed() > b.speed() + 1.0f,
+          fmt("nach 3 s Nitro %.1f km/h, ohne %.1f km/h", a.speed() * 3.6f, b.speed() * 3.6f));
     // 0x46cff0: Zuschlag = Tabelle Engine+0x60 (Daten 0x6fff34, Leerlauf bis Schaltdrehzahl) mal Stärke, nicht die
     // Drehmomentkurve. Mitten im Brennen bei geschlossener Kupplung: Kurve + Tabelle * 0.5.
     Vehicle m(l3, ground);
@@ -332,10 +344,12 @@ NFSU_TEST_DATA(dynamics_drift_drag) {
     const CarInfo d0 = upgraded(rx7, UpgradeSpec{}, DriveMode::Drift);
     const CarInfo s3 = upgraded(rx7, UpgradeSpec::all(3));
     const CarInfo d3 = upgraded(rx7, UpgradeSpec::all(3), DriveMode::Drift);
-    check(rx7.transmission.rear_drive_split == 1.0f && d0.transmission.rear_drive_split == 0.825f && d0.mass == rx7.mass,
-          fmt("Drift Serie: Aufteilung %.3f, Masse %.3f", d0.transmission.rear_drive_split, d0.mass));
-    check(s3.mass < d3.mass && d3.mass < rx7.mass && std::fabs(d3.rear_tire.static_friction - rx7.rear_tire.static_friction) <
-                                                          std::fabs(s3.rear_tire.static_friction - rx7.rear_tire.static_friction),
+    check(
+        rx7.transmission.rear_drive_split == 1.0f && d0.transmission.rear_drive_split == 0.825f && d0.mass == rx7.mass,
+        fmt("Drift Serie: Aufteilung %.3f, Masse %.3f", d0.transmission.rear_drive_split, d0.mass));
+    check(s3.mass < d3.mass && d3.mass < rx7.mass &&
+              std::fabs(d3.rear_tire.static_friction - rx7.rear_tire.static_friction) <
+                  std::fabs(s3.rear_tire.static_friction - rx7.rear_tire.static_friction),
           fmt("Drift L3: Masse %.3f zwischen %.3f und %.3f, Reifen hinten %.3f (L3 %.3f, Serie %.3f)", d3.mass, s3.mass,
               rx7.mass, d3.rear_tire.static_friction, s3.rear_tire.static_friction, rx7.rear_tire.static_friction));
 
@@ -363,7 +377,8 @@ NFSU_TEST_DATA(dynamics_drift_drag) {
     check(front_grip[0] == 0.85f && front_grip[1] == 1.0f,
           fmt("Grundgriff Straße %.2f, Drift %.2f", front_grip[0], front_grip[1]));
     check(std::isfinite(yaw_end[0]) && std::isfinite(yaw_end[1]),
-          fmt("Drift eingeleitet: Schräglauf max Straße %.1f, Drift %.1f Grad", max_slip[0] * 57.3f, max_slip[1] * 57.3f));
+          fmt("Drift eingeleitet: Schräglauf max Straße %.1f, Drift %.1f Grad", max_slip[0] * 57.3f,
+              max_slip[1] * 57.3f));
 
     const CarInfo& golf = find_car_info(cars(game_dir), "GOLF");
     float pitch[2] = {};
@@ -398,8 +413,8 @@ NFSU_TEST_DATA(dynamics_torque_boost_flag) {
     const dyn::UniformTable curve{9, info.engine.idle_rpm, info.engine.max_rpm, torque.data()};
     const float want = curve(v.rpm());
     check(v.gear() == 2 && std::fabs(v.engine_output() / want - 1.0f) < 0.005f,
-          fmt("Motormoment %.4f kN*m bei %.0f U/min, Kurve %.4f (mit 1.05 wären es %.4f)", v.engine_output(), v.rpm(), want,
-              want * 1.05f));
+          fmt("Motormoment %.4f kN*m bei %.0f U/min, Kurve %.4f (mit 1.05 wären es %.4f)", v.engine_output(), v.rpm(),
+              want, want * 1.05f));
 }
 
 NFSU_TEST(dynamics_contact_long_accel) {
@@ -410,7 +425,8 @@ NFSU_TEST(dynamics_contact_long_accel) {
     const float ax = 3.0f, ay = 8.0f, yaw = 0.5f;
     const float got = contact_long_accel(ax, ay, yaw, attach, forward, lateral);
     const float want = (ax - yaw * attach.y) * c - (yaw * attach.x + ay) * s;
-    check(std::fabs(got - want) < 1e-5f, fmt("Längsbeschleunigung am gelenkten Rad %.4f (Formel 0x478570 %.4f)", got, want));
+    check(std::fabs(got - want) < 1e-5f,
+          fmt("Längsbeschleunigung am gelenkten Rad %.4f (Formel 0x478570 %.4f)", got, want));
     check(std::fabs(contact_long_accel(ax, ay, yaw, attach, {1, 0, 0}, {0, 1, 0}) - (ax - yaw * attach.y)) < 1e-6f,
           "ungelenkt: nur ax - Gier * y");
 }
@@ -443,7 +459,8 @@ NFSU_TEST_DATA(dynamics_pre_race_hold) {
     v.step(idle, kDt);
     const bool released = !v.held_at_start();
     for (int i = 0; i < 36; ++i) v.step(idle, kDt);  // 0.6 s
-    check(released && v.held_at_start(), fmt("ohne Gas erst frei (%d), nach 0.6 s gehalten (%d)", released, v.held_at_start()));
+    check(released && v.held_at_start(),
+          fmt("ohne Gas erst frei (%d), nach 0.6 s gehalten (%d)", released, v.held_at_start()));
     // Mit Gas: gehalten, das Auto steht, der Antrieb läuft (im 1. Gang hält die Reibung der Räder den Motor bei
     // Leerlauf: das Moment am Rad reicht nicht, um die Gleitreibung zu überwinden).
     VehicleControls gas;
@@ -456,14 +473,16 @@ NFSU_TEST_DATA(dynamics_pre_race_hold) {
     }
     const Vec3 d = v.position() - start;
     check(v.held_at_start() && std::sqrt(dot(d, d)) < 0.1f && v.gear() == 1,
-          fmt("mit Gas gehalten: %.3f m bewegt, Schlupf bis %.1f m/s, %.0f U/min", std::sqrt(dot(d, d)), max_slip, v.rpm()));
+          fmt("mit Gas gehalten: %.3f m bewegt, Schlupf bis %.1f m/s, %.0f U/min", std::sqrt(dot(d, d)), max_slip,
+              v.rpm()));
     // Start mit durchdrehenden Rädern gegen Start aus dem Stand: Zeit bis 60 mph.
     v.set_pre_race(false);
     float t_rev = 0, t_cold = 0;
     while (v.forward_speed() < 26.82f && t_rev < 20) v.step(gas, kDt), t_rev += kDt;
     Vehicle cold(info, ground);
     while (cold.forward_speed() < 26.82f && t_cold < 20) cold.step(gas, kDt), t_cold += kDt;
-    check(t_rev < 20 && t_cold < 20, fmt("SKYLINE 0-60 mph nach Gas im Countdown %.2f s, aus dem Stand %.2f s", t_rev, t_cold));
+    check(t_rev < 20 && t_cold < 20,
+          fmt("SKYLINE 0-60 mph nach Gas im Countdown %.2f s, aus dem Stand %.2f s", t_rev, t_cold));
 }
 
 NFSU_TEST_DATA(dynamics_drift_clutch_hold) {
@@ -500,12 +519,15 @@ NFSU_TEST_DATA(dynamics_drift_clutch_hold) {
 NFSU_TEST(dynamics_axle_share) {
     // 0x46e020: beim Startimpuls mit CarState+0x3c8 = 1 bekommt Rad b 1 - p, mit 2 genau p (p = 0.35 mit beiden
     // Rädern am Boden, sonst 0.5); ab 3 Takten und ohne Impuls nach Drehzahl mit Sperre.
-    check(std::fabs(axle_share(10, 30, true, 1) - 0.65f) < 1e-6f && std::fabs(axle_share(10, 30, true, 2) - 0.35f) < 1e-6f,
+    check(std::fabs(axle_share(10, 30, true, 1) - 0.65f) < 1e-6f &&
+              std::fabs(axle_share(10, 30, true, 2) - 0.35f) < 1e-6f,
           "Startimpuls 1: 0.65, 2: 0.35");
     check(std::fabs(axle_share(10, 10, false, 1) - 0.5f) < 1e-6f, "ohne Bodenkontakt p = 0.5");
-    check(std::fabs(axle_share(10, 12, true, 3) - 12.0f / 22.0f) < 1e-6f && std::fabs(axle_share(10, 12, true, 0) - 12.0f / 22.0f) < 1e-6f,
+    check(std::fabs(axle_share(10, 12, true, 3) - 12.0f / 22.0f) < 1e-6f &&
+              std::fabs(axle_share(10, 12, true, 0) - 12.0f / 22.0f) < 1e-6f,
           "sonst nach Drehzahl");
-    check(std::fabs(axle_share(30, 10, true, 0) - 0.825f) < 1e-6f && std::fabs(axle_share(10, 30, true, 0) - 0.175f) < 1e-6f,
+    check(std::fabs(axle_share(30, 10, true, 0) - 0.825f) < 1e-6f &&
+              std::fabs(axle_share(10, 30, true, 0) - 0.175f) < 1e-6f,
           "Sperre 1 - 0.35/2 und 0.35/2");
     check(axle_share(0, 0, true, 0) == 0.5f, "Stillstand: Hälfte");
 }
@@ -566,10 +588,11 @@ NFSU_TEST_DATA(dynamics_benchmark) {
         while (b.forward_speed() > 0.1f && tb < 20) b.step(br, kDt), tb += kDt;
         const float dist = std::sqrt(dot(b.position(), b.position()));
         const LineSettings line = measure_line_settings(info, 1.0f);  // Querbeschleunigung bei 35 m/s wie die Rechnung
-        std::printf("     %s: 0-60 mph %.2f s, 0-100 km/h %.2f s, v(1..4 s) %.1f %.1f %.1f %.1f m/s, "
-                    "Endtempo %.1f km/h, Bremsweg 100-0 %.1f m in %.2f s, quer %.2f m/s², Bremsen 35->17.5 %.2f m/s²\n",
-                    label, double(t60), double(t100), double(at[1]), double(at[2]), double(at[3]), double(at[4]),
-                    double(top * 3.6f), double(dist), double(tb), double(line.lateral_accel), double(line.brake_decel));
+        std::printf(
+            "     %s: 0-60 mph %.2f s, 0-100 km/h %.2f s, v(1..4 s) %.1f %.1f %.1f %.1f m/s, "
+            "Endtempo %.1f km/h, Bremsweg 100-0 %.1f m in %.2f s, quer %.2f m/s², Bremsen 35->17.5 %.2f m/s²\n",
+            label, double(t60), double(t100), double(at[1]), double(at[2]), double(at[3]), double(at[4]),
+            double(top * 3.6f), double(dist), double(tb), double(line.lateral_accel), double(line.brake_decel));
         return t60 > 0 && tb < 20;
     };
     UpgradeSpec accel;

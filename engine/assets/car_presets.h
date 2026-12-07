@@ -13,8 +13,8 @@
 namespace nfsu {
 
 struct CarPreset {
-    std::string car;   // CarTypeInfo-Name
-    std::string key;   // z. B. "TERRY_FOCUS_1"
+    std::string car;  // CarTypeInfo-Name
+    std::string key;  // z. B. "TERRY_FOCUS_1"
     uint32_t hash = 0;
     std::vector<std::pair<uint8_t, uint32_t>> parts;  // (Slot, Teil), nur belegte Plätze
 };

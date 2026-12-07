@@ -7,8 +7,8 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
-#include "physics/drag_shift.h"
 #include "physics/car_info.h"
+#include "physics/drag_shift.h"
 #include "physics/vehicle.h"
 
 using namespace nfsu;
@@ -18,7 +18,9 @@ namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
 
-std::string num(float v) { return std::to_string(v); }
+std::string num(float v) {
+    return std::to_string(v);
+}
 
 // Hält die Drehzahl an der Startlinie bei target (P-I-Regler auf das Gas).
 float hold_rpm(float rpm, float target, float& integral) {
@@ -73,18 +75,23 @@ const std::vector<CarInfo>& cars(const std::string& game_dir) {
 NFSU_TEST(drag_shift_rules) {
     // 0x46e940 mit u = 7000, W = 400: 1.0 bis u + 20, 0.85 bis u - 190, 0.5 bis u - 380, darunter 0, darüber -1.
     const float u = 7000, w = 400;
-    check(drag::shift_quality(7010, u, w) == 1.0f && drag::shift_quality(7030, u, w) == -1.0f, "knapp über: 1, zu spät: -1");
+    check(drag::shift_quality(7010, u, w) == 1.0f && drag::shift_quality(7030, u, w) == -1.0f,
+          "knapp über: 1, zu spät: -1");
     check(drag::shift_quality(6820, u, w) == 0.85f && drag::shift_quality(6800, u, w) == 0.5f, "gut 0.85, früh 0.5");
     check(drag::shift_quality(6610, u, w) == 0.0f, "viel zu früh: 0");
-    check(drag::shift_message(0.85f) == drag::kPerfectShiftLabel && drag::shift_message(0.5f) == drag::kGoodShiftLabel &&
-              drag::shift_message(0) == drag::kShortShiftLabel && drag::shift_message(-1) == drag::kOverRevLabel,
+    check(drag::shift_message(0.85f) == drag::kPerfectShiftLabel &&
+              drag::shift_message(0.5f) == drag::kGoodShiftLabel && drag::shift_message(0) == drag::kShortShiftLabel &&
+              drag::shift_message(-1) == drag::kOverRevLabel,
           "Meldungen: über 0.5 perfekt, 0.5 gut, 0 kurz, -1 überdreht");
-    check(drag::shift_light(6000, u, w) == drag::ShiftLight::Approach && drag::shift_light(4000, u, w) == drag::ShiftLight::Base &&
-              drag::shift_light(6900, u, w) == drag::ShiftLight::Shift && drag::shift_light(7100, u, w) == drag::ShiftLight::TooLate,
+    check(drag::shift_light(6000, u, w) == drag::ShiftLight::Approach &&
+              drag::shift_light(4000, u, w) == drag::ShiftLight::Base &&
+              drag::shift_light(6900, u, w) == drag::ShiftLight::Shift &&
+              drag::shift_light(7100, u, w) == drag::ShiftLight::TooLate,
           "Schaltlicht: Grund, Anlauf, grün, rot");
     // Eigene Näherung des Fensters: positiv, mit dem Gang enger, bei schnelleren Klassen enger.
-    check(drag::shift_window(0, 2, u) > drag::shift_window(0, 5, u) && drag::shift_window(0, 2, u) < drag::shift_window(3, 2, u) &&
-              drag::shift_window(0, 5, u) > 0 && drag::shift_window(0, 0, u) == 0,
+    check(drag::shift_window(0, 2, u) > drag::shift_window(0, 5, u) &&
+              drag::shift_window(0, 2, u) < drag::shift_window(3, 2, u) && drag::shift_window(0, 5, u) > 0 &&
+              drag::shift_window(0, 0, u) == 0,
           "Fenster: " + num(drag::shift_window(0, 2, u)) + " / " + num(drag::shift_window(3, 2, u)));
 
     // Motorhitze: ab der Redline 0.35 je s, 0.95 nach 2.71 s, 1 s darüber ist der Motor kaputt.
@@ -107,8 +114,8 @@ NFSU_TEST(drag_shift_rules) {
     check(drag::heat_torque_scale(0.7f) == 1.0f && std::fabs(drag::heat_torque_scale(0.7001f) - 0.909f) < 0.002f &&
               drag::heat_torque_scale(1.0f) < 1e-5f && drag::heat_torque_scale(1.5f) == 0.0f,
           "Moment: ab 0.7 auf 0.909, bei 1.0 auf 0");
-    check(drag::boost_scale(1, 0) == 3.0f && drag::boost_scale(0.5f, 0.25f) == 1.5f && drag::boost_scale(1, 0.5f) == 1.0f &&
-              drag::boost_scale(-1, 0) == 1.0f,
+    check(drag::boost_scale(1, 0) == 3.0f && drag::boost_scale(0.5f, 0.25f) == 1.5f &&
+              drag::boost_scale(1, 0.5f) == 1.0f && drag::boost_scale(-1, 0) == 1.0f,
           "Schub 1 + 2q, linear über 0.5 s");
 }
 
@@ -120,8 +127,8 @@ NFSU_TEST_DATA(drag_launch) {
         const float u = probe.shift_up_rpm(0);
         const float w = drag::shift_window(probe.performance_class(), 1, u);
         const Launch good = launch(info, -0.2f * w), bad = launch(info, -3.0f * w);
-        std::printf("     %s Start: u %.0f W %.0f, gut q %.2f %.1f m, kurz q %.2f %.1f m\n", name, u, w, good.quality, good.distance,
-                    bad.quality, bad.distance);
+        std::printf("     %s Start: u %.0f W %.0f, gut q %.2f %.1f m, kurz q %.2f %.1f m\n", name, u, w, good.quality,
+                    good.distance, bad.quality, bad.distance);
         check(good.quality == 0.85f && bad.quality == 0.0f, std::string(name) + ": Startdrehzahl wird bewertet");
         check(good.distance > bad.distance, std::string(name) + ": der gute Start ist schneller");
         check(good.heat_at_line == 0, std::string(name) + ": keine Hitze an der Linie");
@@ -148,7 +155,8 @@ NFSU_TEST_DATA(drag_manual_shift) {
         quality = -2;
         for (int i = 0; i < 600 && quality < -1.5f; ++i) {
             c.shift = 0;
-            if (!shifted && v.gear() == 1 && !v.shifting() && v.rpm() >= target + offset * w) c.shift = 1, shifted = true;
+            if (!shifted && v.gear() == 1 && !v.shifting() && v.rpm() >= target + offset * w)
+                c.shift = 1, shifted = true;
             v.step(c, kDt);
             if (shifted) quality = v.shift_quality();
         }
@@ -187,9 +195,13 @@ NFSU_TEST_DATA(drag_engine_blows) {
             max_rpm = std::max(max_rpm, v.rpm());
             if (v.engine_blown() && !blown_at) blown_at = float(i) * kDt;
         }
-        std::printf("     RX7 erster Gang: höchste Drehzahl %.0f (Redline %.0f, Begrenzer %.0f), Hitze %.2f, Schaden nach %.1f s\n",
-                    max_rpm, info.engine.redline_rpm, info.engine.max_rpm, peak, blown_at);
-        if (mode == DriveMode::Drag) check(blown_at > 3.0f && peak >= 0.95f, "Drag: Motorschaden im ersten Gang");
-        else check(blown_at == 0 && peak == 0, "Straße: keine Motorhitze");
+        std::printf(
+            "     RX7 erster Gang: höchste Drehzahl %.0f (Redline %.0f, Begrenzer %.0f), Hitze %.2f, Schaden nach %.1f "
+            "s\n",
+            max_rpm, info.engine.redline_rpm, info.engine.max_rpm, peak, blown_at);
+        if (mode == DriveMode::Drag)
+            check(blown_at > 3.0f && peak >= 0.95f, "Drag: Motorschaden im ersten Gang");
+        else
+            check(blown_at == 0 && peak == 0, "Straße: keine Motorhitze");
     }
 }

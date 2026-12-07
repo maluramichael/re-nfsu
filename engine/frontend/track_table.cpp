@@ -10,18 +10,27 @@ constexpr size_t kRowSize = 0xfc;  // Schrittweite in FUN_004ab470 (iVar1 + 0xfc
 
 uint32_t mode_bit(RaceMode mode) {
     switch (mode) {
-        case RaceMode::Circuit: return 0x01;
-        case RaceMode::Sprint: return 0x04;
-        case RaceMode::LapKnockout: return 0x40;
-        case RaceMode::FreeRun: return 0x10;
-        case RaceMode::Multiplayer: return 0x20;
-        case RaceMode::Drag: return 0x02;
-        case RaceMode::Drift: return 0x08;
+        case RaceMode::Circuit:
+            return 0x01;
+        case RaceMode::Sprint:
+            return 0x04;
+        case RaceMode::LapKnockout:
+            return 0x40;
+        case RaceMode::FreeRun:
+            return 0x10;
+        case RaceMode::Multiplayer:
+            return 0x20;
+        case RaceMode::Drag:
+            return 0x02;
+        case RaceMode::Drift:
+            return 0x08;
     }
     return 0;
 }
 
-bool TrackInfo::allows(RaceMode mode) const { return (mode_mask & mode_bit(mode)) != 0; }
+bool TrackInfo::allows(RaceMode mode) const {
+    return (mode_mask & mode_bit(mode)) != 0;
+}
 
 std::vector<TrackInfo> load_track_table(const ChunkFile& file) {
     for (const Chunk& c : file.top_level()) {
@@ -42,6 +51,8 @@ std::vector<TrackInfo> load_track_table(const ChunkFile& file) {
     throw std::runtime_error(file.name() + ": keine Streckentabelle 0x34201");
 }
 
-std::string track_name_label(int track_id) { return "TRACK_NAME_" + std::to_string(track_id); }
+std::string track_name_label(int track_id) {
+    return "TRACK_NAME_" + std::to_string(track_id);
+}
 
 }  // namespace nfsu::frontend

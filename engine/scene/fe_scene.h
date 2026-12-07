@@ -21,16 +21,16 @@ namespace nfsu {
 
 // Parametersatz der Frontend-Kamera (SelectCarCameraMover +0x40, 16 floats, hier die benutzten).
 struct FeCameraParams {
-    float elevation = 93;   // P0, Grad, 85..140
-    float yaw = 115;        // P1, Grad
-    float distance = 6;     // P2
-    float roll = 0;         // P3, Grad
-    float fov = 45;         // P4, Grad, horizontal (Caliko06 flare_re.md §1/§2)
-    Vec3 offset = {0, 0.75f, 0};    // P8..P10
-    Vec3 target = {0, 0, 0.75f};    // P12..P14
+    float elevation = 93;         // P0, Grad, 85..140
+    float yaw = 115;              // P1, Grad
+    float distance = 6;           // P2
+    float roll = 0;               // P3, Grad
+    float fov = 45;               // P4, Grad, horizontal (Caliko06 flare_re.md §1/§2)
+    Vec3 offset = {0, 0.75f, 0};  // P8..P10
+    Vec3 target = {0, 0, 0.75f};  // P12..P14
 
-    static FeCameraParams orbit();     // Standard der Autowahl/Garage (Konstruktor 0x486c80, .rdata 0x6b6cf4)
-    static FeCameraParams preset0();   // Hauptmenü, "dramatisch" fest (Literale im Konstruktor 0x486c80)
+    static FeCameraParams orbit();    // Standard der Autowahl/Garage (Konstruktor 0x486c80, .rdata 0x6b6cf4)
+    static FeCameraParams preset0();  // Hauptmenü, "dramatisch" fest (Literale im Konstruktor 0x486c80)
     static FeCameraParams blend(const FeCameraParams& a, const FeCameraParams& b, float s);  // Winkel kürzester Weg
 };
 
@@ -44,9 +44,9 @@ float fe_camera_transition_seconds(const FeCameraParams& from, const FeCameraPar
 // Tempo der Szene (km/h): nähert sich dem Ziel mit 10 km/h je Sekunde, dazu Pendeln aus zwei Sinuskurven,
 // ab 20 km/h voll, unter 5 km/h aus. Rein, ohne Gerät testbar.
 struct FeRoadMotion {
-    float speed_kmh = 0;   // geglättetes Grundtempo
-    float position = 0;    // Straßenweg in m, mod 200
-    float distance = 0;    // gesamter Weg (Räder)
+    float speed_kmh = 0;  // geglättetes Grundtempo
+    float position = 0;   // Straßenweg in m, mod 200
+    float distance = 0;   // gesamter Weg (Räder)
     float time = 0;
     void update(float dt, float target_kmh);
     float shown_kmh() const;  // mit Pendeln

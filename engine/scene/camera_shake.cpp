@@ -12,17 +12,17 @@ namespace {
 constexpr camera::CurvePoint kEnvelope[5] = {{0.0f, 1.0f}, {0.1f, 0.7f}, {0.3f, 0.5f}, {0.5f, 0.4f}, {1.0f, 0.0f}};
 
 constexpr Vec3 kAxisWeight = {0.7f, 0.5f, 2.0f};  // 0x704520, 0x704524, 0x704528
-constexpr float kMinImpact = 250.0f;               // 0x6b5cb0
-constexpr float kMaxImpact = 600.0f;               // 0x6b5cb4
-constexpr float kStrengthLo = 0.08f;               // 0x6b5cb8
-constexpr float kStrengthHi = 0.16f;               // 0x6b5cbc
-constexpr float kDurationLo = 0.3f;                // 0x6b5cc0
-constexpr float kDurationHi = 0.7f;                // 0x6b5cc4
-constexpr float kFrequency = 17.0f;                // 0x6b5c44
-constexpr float kLandingStrength = 0.8f;           // 0x6cc95c
-constexpr float kLandingDuration = 1.2f;           // 0x6ccc64
-constexpr float kPitchScale = -1200.0f;            // 0x704510
-constexpr float kYawScale = 2000.0f;               // 0x704514
+constexpr float kMinImpact = 250.0f;              // 0x6b5cb0
+constexpr float kMaxImpact = 600.0f;              // 0x6b5cb4
+constexpr float kStrengthLo = 0.08f;              // 0x6b5cb8
+constexpr float kStrengthHi = 0.16f;              // 0x6b5cbc
+constexpr float kDurationLo = 0.3f;               // 0x6b5cc0
+constexpr float kDurationHi = 0.7f;               // 0x6b5cc4
+constexpr float kFrequency = 17.0f;               // 0x6b5c44
+constexpr float kLandingStrength = 0.8f;          // 0x6cc95c
+constexpr float kLandingDuration = 1.2f;          // 0x6ccc64
+constexpr float kPitchScale = -1200.0f;           // 0x704510
+constexpr float kYawScale = 2000.0f;              // 0x704514
 
 constexpr uint32_t kShakePresetChunk = 0x34492;
 constexpr size_t kPresetSize = 0x230;

@@ -25,12 +25,12 @@ class WorldShaders;
 // Eine Ansicht auf die Stadt.
 struct CityView {
     Vec3 eye;
-    Vec3 forward;           // normiert, Blickrichtung
-    Mat4 view;              // wie an D3DTS_VIEW übergeben
-    Mat4 projection;        // wie an D3DTS_PROJECTION übergeben
+    Vec3 forward;              // normiert, Blickrichtung
+    Mat4 view;                 // wie an D3DTS_VIEW übergeben
+    Mat4 projection;           // wie an D3DTS_PROJECTION übergeben
     float viewport_width = 0;  // Bildpunkte, für die projizierte Größe (Detailstufen) und Flares
-    uint32_t flags = 0x1a;  // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
-    float max_distance = 0; // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
+    uint32_t flags = 0x1a;     // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
+    float max_distance = 0;    // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
 
     // Grafikoptionen des Spiels, Standard Stufe 3 (alles an).
     WorldRenderOptions options;
@@ -51,19 +51,19 @@ struct CityView {
 
 // Was das letzte draw gezeichnet hat (für Tests und das Protokoll).
 struct CityDrawStats {
-    int boundary_id = -1;   // Grenzpolygon der Kamera, -1 außerhalb aller
+    int boundary_id = -1;  // Grenzpolygon der Kamera, -1 außerhalb aller
     size_t sections = 0;
     size_t placements = 0;  // gezeichnete Platzierungen
     size_t culled_lod = 0;  // zu klein oder hinter der Kamera (0x445e10)
     size_t culled_frustum = 0;
-    size_t culled_mask = 0; // Ansichtsflags (0x445ec0)
+    size_t culled_mask = 0;  // Ansichtsflags (0x445ec0)
     bool sky = false;
-    size_t reflected_placements = 0;  // in der Straßenspiegelung gezeichnet
-    size_t headlight_placements = 0;  // im Scheinwerferkegel (Flag 0x200)
-    size_t groups_by_effect[7] = {};  // gezeichnete Gruppen je Effektplatz (WorldEffect)
+    size_t reflected_placements = 0;    // in der Straßenspiegelung gezeichnet
+    size_t headlight_placements = 0;    // im Scheinwerferkegel (Flag 0x200)
+    size_t groups_by_effect[7] = {};    // gezeichnete Gruppen je Effektplatz (WorldEffect)
     size_t groups_without_texture = 0;  // nicht gezeichnet, Textur unbekannt (0x40c910), wie oben alle Durchgänge
-    size_t flares = 0;                // Flare-Vierecke in der Spieleransicht
-    size_t reflected_flares = 0;      // Flare-Vierecke in der Spiegelung
+    size_t flares = 0;                  // Flare-Vierecke in der Spieleransicht
+    size_t reflected_flares = 0;        // Flare-Vierecke in der Spiegelung
 };
 
 // Die Stadt einer Strecke aus den STREAM-Dateien, gezeichnet nach den Regeln des Spiels:
@@ -145,8 +145,8 @@ private:
         uint16_t flags = 0;
         Mat4 world;
         Mat4 reflected;  // 0x445ec0 für Ansichten mit 0x800
-        Vec3 position;  // +0x10, Bezug der Detailstufe auch bei Weltkoordinaten-Stücken
-        Vec3 lo, hi;    // Quader in Weltkoordinaten (+0x00, +0x06)
+        Vec3 position;   // +0x10, Bezug der Detailstufe auch bei Weltkoordinaten-Stücken
+        Vec3 lo, hi;     // Quader in Weltkoordinaten (+0x00, +0x06)
     };
     struct Section {
         int16_t id = 0;
@@ -174,10 +174,10 @@ private:
     bool section_wanted(int16_t id) const;
     void load_lamps(const ChunkFile& trackb);
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
-                 const Frustum& frustum, const Frustum* headlight, float focal,
-                 std::vector<DrawItem>& out, size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
-    void draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items,
-                    WorldPass pass, bool reflection_pass);
+                 const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
+                 size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
+    void draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
+                    bool reflection_pass);
     void draw_sky(IDirect3DDevice9* device, const FrameState& f, const CityView& view);
     size_t draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int boundary, int mode);
     void update_texture_animation(float seconds);

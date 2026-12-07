@@ -51,14 +51,14 @@ std::vector<PostRaceAction> actions(const CareerRun& run) {
 }  // namespace
 
 NFSU_TEST(career_tournament_points) {
-    check(tournament_points(1) == 8 && tournament_points(2) == 6 && tournament_points(3) == 4 && tournament_points(4) == 2 &&
-              tournament_points(0) == 8,
+    check(tournament_points(1) == 8 && tournament_points(2) == 6 && tournament_points(3) == 4 &&
+              tournament_points(4) == 2 && tournament_points(0) == 8,
           "Punkte 8/6/4/2 (0x6ee3c4), Platz 0 wie Platz 1");
     CareerRun run(synthetic(1, 0, 3), 1, four());
     using A = PostRaceAction;
     run.record_stage(order({100, 0, 101, 102}));
     check(run.has_next_stage() && actions(run) == std::vector<A>{A::QuitTournament, A::Statistics, A::RestartEvent,
-                                                                  A::RestartRace, A::NextRace},
+                                                                 A::RestartRace, A::NextRace},
           "Zwischenstand: fünf Knöpfe mit Next Race");
     check(!run.player_won(), "nach Etappe 1 noch nicht gewonnen");
     check(run.advance() && run.stage_index() == 1 && !run.stage_recorded(), "nächste Etappe");
@@ -75,7 +75,8 @@ NFSU_TEST(career_tournament_points) {
     check(actions(run) == std::vector<A>{A::Continue, A::Statistics, A::RestartEvent, A::RestartRace},
           "Turnierende: Continue, Statistics, Restart Tournament, Restart Race");
     run.restart_stage();
-    check(!run.stage_recorded() && run.total_points(0) == 12 && !run.player_won(), "Rennen neu verwirft nur diese Etappe");
+    check(!run.stage_recorded() && run.total_points(0) == 12 && !run.player_won(),
+          "Rennen neu verwirft nur diese Etappe");
     run.restart_event();
     check(run.stage_index() == 0 && run.total_points(0) == 0, "Turnier neu");
 
@@ -110,7 +111,8 @@ NFSU_TEST(career_single_event_win) {
     junkman.record_stage({{0, 1, true, 100.0}});
     check(!junkman.player_won(), "Time-Trial: genau am Limit ist verloren (0x5a2f10: kleiner)");
     junkman.record_stage({{0, 1, true, 99.99}});
-    check(junkman.player_won() && post_race_buttons(junkman)[0].label == 0x3d82312bu, "unter dem Limit: Collect Reward");
+    check(junkman.player_won() && post_race_buttons(junkman)[0].label == 0x3d82312bu,
+          "unter dem Limit: Collect Reward");
 }
 
 NFSU_TEST_DATA(career_post_race_screens) {
@@ -136,7 +138,8 @@ NFSU_TEST_DATA(career_post_race_screens) {
                      : frontend::object_text(x.package().objects[size_t(o)], x.state(size_t(o)), &language);
     };
     check(frontend::post_race_focused(p) == 4, "Fokus auf Next Race (Button5)");
-    check(p.state(size_t(obj(p, "Button5"))).visible && !p.state(size_t(obj(p, "Button6"))).visible, "fünf Knöpfe sichtbar");
+    check(p.state(size_t(obj(p, "Button5"))).visible && !p.state(size_t(obj(p, "Button6"))).visible,
+          "fünf Knöpfe sichtbar");
     // Button1 liegt unten, Button5 oben.
     p.move_focus(0, 1);
     check(frontend::post_race_focused(p) == 3, "runter: Restart Race");
@@ -153,8 +156,8 @@ NFSU_TEST_DATA(career_post_race_screens) {
           "Turnierseite ohne Zeiten");
     // Ab Zeile 2 ist "Lead<n>" das sichtbare Zeitfeld: dort steht auch "Knocked Out".
     frontend::PackagePlayer k(*results);
-    frontend::fill_post_race_results(k, {{"a", "RX7", "1:00.00"}, {"b", "RX7", "1:01.00", "+0:01.00"},
-                                         {"c", "RX7", "Knocked Out"}}, language);
+    frontend::fill_post_race_results(
+        k, {{"a", "RX7", "1:00.00"}, {"b", "RX7", "1:01.00", "+0:01.00"}, {"c", "RX7", "Knocked Out"}}, language);
     check(text(k, "Time1") == u"1:00.00" && text(k, "Lead2") == u"+0:01.00" && text(k, "Lead3") == u"Knocked Out",
           "Zeit, Abstand und Knocked Out in den sichtbaren Feldern");
 }
@@ -186,6 +189,7 @@ NFSU_TEST_DATA(career_tournament_drive) {
     }
     check(stages == 3 && run.total_points(0) == 24, "alle drei Etappen, 24 Punkte");
     const float before = career.cash();
-    check(finish_career_run(career, run) && career.status(6) == EventStatus::Won && career.cash() == before + e->purse[1],
-          "Turnier gewonnen, Preisgeld einmal");
+    check(
+        finish_career_run(career, run) && career.status(6) == EventStatus::Won && career.cash() == before + e->purse[1],
+        "Turnier gewonnen, Preisgeld einmal");
 }

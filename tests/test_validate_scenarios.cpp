@@ -41,8 +41,14 @@ void run_scenario(const std::string& game_dir, const std::string& name) {
 
 }  // namespace
 
-NFSU_TEST_DATA(validate_scenario_race_start_1001) { run_scenario(game_dir, "rennstart_1001"); }
-NFSU_TEST_DATA(validate_scenario_sprint_1102) { run_scenario(game_dir, "sprint_1102_fahrt"); }
-NFSU_TEST_DATA(validate_scenario_drag_1301) { run_scenario(game_dir, "drag_1301"); }
+NFSU_TEST_DATA(validate_scenario_race_start_1001) {
+    run_scenario(game_dir, "rennstart_1001");
+}
+NFSU_TEST_DATA(validate_scenario_sprint_1102) {
+    run_scenario(game_dir, "sprint_1102_fahrt");
+}
+NFSU_TEST_DATA(validate_scenario_drag_1301) {
+    run_scenario(game_dir, "drag_1301");
+}
 
 }  // namespace nfsu::test

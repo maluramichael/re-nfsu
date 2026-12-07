@@ -37,7 +37,8 @@ std::string mode_icon_name(uint32_t career_mode, bool tournament) {
 }
 
 void hide_track_map(PackagePlayer& scroller) {
-    for (const char* name : {"TrackImage", "TrackEffect", "SprintImage", "SprintEffect"}) show_named(scroller, name, false);
+    for (const char* name : {"TrackImage", "TrackEffect", "SprintImage", "SprintEffect"})
+        show_named(scroller, name, false);
 }
 
 void show_track_map(PackagePlayer& scroller, int track_id, bool sprint) {

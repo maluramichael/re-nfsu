@@ -15,10 +15,10 @@
 namespace nfsu {
 namespace {
 constexpr float kDeg = 3.14159265f / 180.0f;
-constexpr float kSegment = 100.0f;   // Länge eines Segments in m (gemessen an TRFE_ROAD02_A .. 09_A)
-constexpr float kLoop = 200.0f;      // Schleifenlänge (0x4ae530)
-constexpr float kRoadZ = 0.291f;     // z-Versatz der Straße (0x4ae650)
-constexpr int kSegments = 5;         // Segmente in der Hauptansicht
+constexpr float kSegment = 100.0f;  // Länge eines Segments in m (gemessen an TRFE_ROAD02_A .. 09_A)
+constexpr float kLoop = 200.0f;     // Schleifenlänge (0x4ae530)
+constexpr float kRoadZ = 0.291f;    // z-Versatz der Straße (0x4ae650)
+constexpr int kSegments = 5;        // Segmente in der Hauptansicht
 
 Vec3 rotate_x(Vec3 v, float a) {
     const float c = std::cos(a), s = std::sin(a);
@@ -39,10 +39,14 @@ float angle_lerp(float a, float b, float s) {
     if (d < -180) d += 360;
     return a + d * s;
 }
-Vec3 lerp(Vec3 a, Vec3 b, float s) { return a + (b - a) * s; }
+Vec3 lerp(Vec3 a, Vec3 b, float s) {
+    return a + (b - a) * s;
+}
 }  // namespace
 
-FeCameraParams FeCameraParams::orbit() { return {}; }
+FeCameraParams FeCameraParams::orbit() {
+    return {};
+}
 
 FeCameraParams FeCameraParams::preset0() {
     FeCameraParams p;
@@ -91,8 +95,10 @@ float fe_camera_transition_seconds(const FeCameraParams& a, const FeCameraParams
 void FeRoadMotion::update(float dt, float target_kmh) {
     time += dt;
     const float step = 10.0f * dt;  // 10 km/h je Sekunde (0x4ae222..0x4ae381)
-    if (speed_kmh < target_kmh) speed_kmh = std::fmin(speed_kmh + step, target_kmh);
-    else speed_kmh = std::fmax(speed_kmh - step, target_kmh);
+    if (speed_kmh < target_kmh)
+        speed_kmh = std::fmin(speed_kmh + step, target_kmh);
+    else
+        speed_kmh = std::fmax(speed_kmh - step, target_kmh);
     const float meters = shown_kmh() * (1000.0f / 3600.0f) * dt;
     position = std::fmod(position + meters, kLoop);
     distance += meters;
@@ -122,11 +128,15 @@ FrontEndScene::FrontEndScene(IDirect3DDevice9* device, const std::string& data_d
     };
     for (int i = 0; i < 9; ++i) {
         char name[32];
-        if (i == 0) std::snprintf(name, sizeof(name), "TRFE_ROAD02_A");
-        else std::snprintf(name, sizeof(name), "TRFE_ROAD02_%02d_A", i + 1);
+        if (i == 0)
+            std::snprintf(name, sizeof(name), "TRFE_ROAD02_A");
+        else
+            std::snprintf(name, sizeof(name), "TRFE_ROAD02_%02d_A", i + 1);
         const Solid* s = find(name);
-        if (s && Model::supports(*s)) segment_.push_back(make(*s));
-        else log_line("Frontend-Szene: %s fehlt", name);
+        if (s && Model::supports(*s))
+            segment_.push_back(make(*s));
+        else
+            log_line("Frontend-Szene: %s fehlt", name);
     }
     if (const Solid* s = find("SKYDOME"))
         if (Model::supports(*s)) sky_ = make(*s);

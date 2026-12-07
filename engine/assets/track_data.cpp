@@ -11,14 +11,14 @@ namespace {
 
 // Chunk-IDs dieses Moduls (Caliko06 docs/re/assets.md, Tabelle "Chunk ids").
 // Bewusst lokal statt in chunk_ids.h, damit parallele Arbeit dort nicht kollidiert.
-constexpr uint32_t kTrackMarkers = 0x00034146;   // TrackPositionMarker, Lader 0x441ed0
-constexpr uint32_t kRouteContainer = 0x80034147; // TrackPathContainer, Lader 0x4441f0 -> 0x4434d0
-constexpr uint32_t kRoutePaths = 0x00034148;     // TrackPath[] 0x28
-constexpr uint32_t kRouteNodes = 0x00034149;     // TrackPathNode[] 0x14
-constexpr uint32_t kRouteZones = 0x0003414a;     // TrackZone[] 0xb4
-constexpr uint32_t kTrackInfos = 0x00034201;     // TrackInfoTable 0xfc, Lader 0x442040
+constexpr uint32_t kTrackMarkers = 0x00034146;    // TrackPositionMarker, Lader 0x441ed0
+constexpr uint32_t kRouteContainer = 0x80034147;  // TrackPathContainer, Lader 0x4441f0 -> 0x4434d0
+constexpr uint32_t kRoutePaths = 0x00034148;      // TrackPath[] 0x28
+constexpr uint32_t kRouteNodes = 0x00034149;      // TrackPathNode[] 0x14
+constexpr uint32_t kRouteZones = 0x0003414a;      // TrackZone[] 0xb4
+constexpr uint32_t kTrackInfos = 0x00034201;      // TrackInfoTable 0xfc, Lader 0x442040
 constexpr uint32_t kUpgradePrices = 0x00034a01;
-constexpr uint32_t kCareerEvents = 0x00034a02;   // EventDesc 0x14c, Lader 0x5a00a0 -> 0x5a0060
+constexpr uint32_t kCareerEvents = 0x00034a02;  // EventDesc 0x14c, Lader 0x5a00a0 -> 0x5a0060
 
 constexpr size_t kPathSize = 0x28;
 constexpr size_t kNodeSize = 0x14;
@@ -28,13 +28,16 @@ constexpr size_t kTrackInfoSize = 0xfc;
 constexpr size_t kEventSize = 0x14c;
 constexpr int kMaxZoneVertices = 8;  // +0x3c..+0x7c: Platz für 8 xy-Paare
 
-std::string where(const ChunkFile& f, const char* what) { return f.name() + ": " + what; }
+std::string where(const ChunkFile& f, const char* what) {
+    return f.name() + ": " + what;
+}
 
 void read_route(const ChunkFile& file, const Chunk& container, TrackData& out) {
     for (const Chunk& c : file.children(container.payload)) {
         const ByteView p = c.payload;
         if (c.id == kRoutePaths) {
-            if (p.size % kPathSize) throw std::runtime_error(where(file, "Routentabelle 0x34148 nicht in 0x28-Schritten"));
+            if (p.size % kPathSize)
+                throw std::runtime_error(where(file, "Routentabelle 0x34148 nicht in 0x28-Schritten"));
             for (size_t o = 0; o < p.size; o += kPathSize) {
                 RoutePath r;
                 r.closed = p.read<uint8_t>(o + 1) != 0;
@@ -47,7 +50,8 @@ void read_route(const ChunkFile& file, const Chunk& container, TrackData& out) {
                 out.paths.push_back(r);
             }
         } else if (c.id == kRouteNodes) {
-            if (p.size % kNodeSize) throw std::runtime_error(where(file, "Routenknoten 0x34149 nicht in 0x14-Schritten"));
+            if (p.size % kNodeSize)
+                throw std::runtime_error(where(file, "Routenknoten 0x34149 nicht in 0x14-Schritten"));
             for (size_t o = 0; o < p.size; o += kNodeSize) {
                 RouteNode n;
                 n.x = p.read<float>(o);
@@ -124,7 +128,9 @@ bool TrackZone::contains(float x, float y) const {
     return inside;
 }
 
-float TrackMarker::heading() const { return float(angle) * (6.28318530718f / 65536.0f); }
+float TrackMarker::heading() const {
+    return float(angle) * (6.28318530718f / 65536.0f);
+}
 
 const TrackMarker* TrackData::marker(const std::string& name, int index) const {
     const uint32_t h = string_hash(name);
@@ -153,8 +159,10 @@ int TrackData::marker_count(const std::string& name) const {
 TrackData load_track_data(const ChunkFile& trackb) {
     TrackData d;
     for (const Chunk& c : trackb.top_level()) {
-        if (c.id == kRouteContainer) read_route(trackb, c, d);
-        else if (c.id == kTrackMarkers) read_markers(trackb, c, d);
+        if (c.id == kRouteContainer)
+            read_route(trackb, c, d);
+        else if (c.id == kTrackMarkers)
+            read_markers(trackb, c, d);
     }
     validate(trackb, d);
     return d;
@@ -171,7 +179,8 @@ std::vector<TrackInfo> load_track_infos(const ChunkFile& globalb) {
     globalb.walk([&](const Chunk& c, int) {
         if (c.id != kTrackInfos) return;
         const ByteView p = c.payload;
-        if (p.size % kTrackInfoSize) throw std::runtime_error(where(globalb, "Streckenliste 0x34201 nicht in 0xfc-Schritten"));
+        if (p.size % kTrackInfoSize)
+            throw std::runtime_error(where(globalb, "Streckenliste 0x34201 nicht in 0xfc-Schritten"));
         for (size_t o = 0; o < p.size; o += kTrackInfoSize) {
             TrackInfo t;
             t.name = p.read_string(o, 0x20);

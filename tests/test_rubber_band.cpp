@@ -14,7 +14,8 @@ using nfsu::test::check;
 
 NFSU_TEST_DATA(rubber_band_tuning) {
     const RacerAiTuning t = load_racer_ai_tuning(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
-    check(std::fabs(t.period() - 0.3f) < 1e-6f && t.v[522] == 100000.0f, "RacerAITuning: Takt 0.3 s, Grenze 100000 (0x77a49c, 0x77a4a0)");
+    check(std::fabs(t.period() - 0.3f) < 1e-6f && t.v[522] == 100000.0f,
+          "RacerAITuning: Takt 0.3 s, Grenze 100000 (0x77a49c, 0x77a4a0)");
 
     RubberBandInput in;
     in.race_seconds = 100;
@@ -34,6 +35,7 @@ NFSU_TEST_DATA(rubber_band_tuning) {
     in.skill = 4;
     in.race_seconds = 1;
     check(rubber_band_scale(t, in) == 1.0f, "neutral in den ersten Sekunden (Satz +0x4c)");
-    check(t.nitro_wait(0) == 35.0f && t.nitro_wait(9) == 30.0f,
-          "Nitro-Wartezeit der KI: " + std::to_string(t.nitro_wait(0)) + " / " + std::to_string(t.nitro_wait(9)) + " s");
+    check(
+        t.nitro_wait(0) == 35.0f && t.nitro_wait(9) == 30.0f,
+        "Nitro-Wartezeit der KI: " + std::to_string(t.nitro_wait(0)) + " / " + std::to_string(t.nitro_wait(9)) + " s");
 }

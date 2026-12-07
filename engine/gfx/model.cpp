@@ -60,14 +60,14 @@ Model::Model(IDirect3DDevice9* device, const Solid& solid)
     }
 
     const UINT vb_bytes = static_cast<UINT>(solid.vertices.size());
-    if (FAILED(device->CreateVertexBuffer(vb_bytes, D3DUSAGE_WRITEONLY, fvf_, D3DPOOL_MANAGED, vertices_.put(),
-                                          nullptr)))
+    if (FAILED(
+            device->CreateVertexBuffer(vb_bytes, D3DUSAGE_WRITEONLY, fvf_, D3DPOOL_MANAGED, vertices_.put(), nullptr)))
         throw std::runtime_error(solid.name + ": Vertexpuffer nicht anlegbar");
     upload(vertices_.get(), solid.vertices.data(), vb_bytes);
 
     const UINT ib_bytes = static_cast<UINT>(solid.indices.size() * 2);
-    if (FAILED(device->CreateIndexBuffer(ib_bytes, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED,
-                                         indices_.put(), nullptr)))
+    if (FAILED(device->CreateIndexBuffer(ib_bytes, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED, indices_.put(),
+                                         nullptr)))
         throw std::runtime_error(solid.name + ": Indexpuffer nicht anlegbar");
     upload(indices_.get(), solid.indices.data(), ib_bytes);
 }

@@ -55,7 +55,8 @@ NFSU_TEST(timeline_sync_after_skip) {
     run(first, source, now, 3, 60);
     // Überspringen: der nächste Film bekommt Bild und Ton neu, beide bei null.
     Playback next;
-    check(run(next, source, now, 2, 60) <= media::MovieClock::kTolerance, "nach dem Überspringen laufen Ton und Bild zusammen");
+    check(run(next, source, now, 2, 60) <= media::MovieClock::kTolerance,
+          "nach dem Überspringen laufen Ton und Bild zusammen");
     check(std::fabs(next.clock.seconds() - 2) < 0.05, "der neue Film steht bei seinen 2 s, nicht bei 5");
 }
 
@@ -76,7 +77,7 @@ NFSU_TEST(timeline_sync_after_scene_change) {
     double now = 0;
     FrameClock source(now, 1);
     for (int i = 0; i < 600; ++i) source.step(now += 1.0 / 60);  // 10 s Menü davor
-    now += 2;                                                     // Moduswechsel: Film öffnen
+    now += 2;                                                    // Moduswechsel: Film öffnen
     source.jump(now);
     Playback p;
     check(run(p, source, now, 3, 60) <= media::MovieClock::kTolerance, "Film nach dem Menü beginnt synchron");
@@ -93,7 +94,8 @@ NFSU_TEST(timeline_sync_at_50_and_60_hz) {
         Playback silent;
         silent.sound = false;
         run(silent, source, now, 10, hz);
-        check(std::fabs(silent.clock.seconds() - 10) < 0.05, "ohne Ton gleiche Dauer bei " + std::to_string(int(hz)) + " Hz");
+        check(std::fabs(silent.clock.seconds() - 10) < 0.05,
+              "ohne Ton gleiche Dauer bei " + std::to_string(int(hz)) + " Hz");
     }
 }
 

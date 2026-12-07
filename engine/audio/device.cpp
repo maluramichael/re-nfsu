@@ -59,7 +59,8 @@ AudioDevice::AudioDevice(HWND window, uint32_t rate) : mixer_(rate) {
         primary.dwFlags = DSBCAPS_PRIMARYBUFFER;
         if (SUCCEEDED(ds_->CreateSoundBuffer(&primary, &primary_, nullptr))) {
             const HRESULT hr = primary_->SetFormat(&fmt);
-            if (FAILED(hr)) log_line("Ton: %s, Ausgabe läuft trotzdem", hr_text("Format des primären Puffers", hr).c_str());
+            if (FAILED(hr))
+                log_line("Ton: %s, Ausgabe läuft trotzdem", hr_text("Format des primären Puffers", hr).c_str());
         }
 
         buffer_bytes_ = (rate * kBufferMs / 1000) * 4;

@@ -67,8 +67,8 @@ void map_joystick(const JoystickState& j, ActionState& state) {
     }
     state.raise(GameAction::Throttle, live(-j.y));
     state.raise(GameAction::Brake, live(j.y));
-    constexpr GameAction kButtons[7] = {GameAction::Nitrous,  GameAction::Handbrake, GameAction::ShiftDown,
-                                        GameAction::ShiftUp,  GameAction::LookBack,  GameAction::Camera,
+    constexpr GameAction kButtons[7] = {GameAction::Nitrous, GameAction::Handbrake, GameAction::ShiftDown,
+                                        GameAction::ShiftUp, GameAction::LookBack,  GameAction::Camera,
                                         GameAction::Respot};
     for (int i = 0; i < 7; ++i)
         if (j.buttons & (1u << i)) state.raise(kButtons[i], 1.0f);
@@ -94,8 +94,10 @@ VehicleControls PlayerInput::controls() const {
     c.steer = current_.has_steer_axis ? current_.steer_axis
                                       : current_.get(GameAction::Left) - current_.get(GameAction::Right);
     c.automatic = automatic_;
-    if (pressed(GameAction::ShiftUp)) c.shift = 1;
-    else if (pressed(GameAction::ShiftDown)) c.shift = -1;
+    if (pressed(GameAction::ShiftUp))
+        c.shift = 1;
+    else if (pressed(GameAction::ShiftDown))
+        c.shift = -1;
     c.nitrous = pressed(GameAction::Nitrous);
     return c;
 }

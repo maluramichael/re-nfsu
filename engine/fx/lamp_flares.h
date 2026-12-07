@@ -2,10 +2,12 @@
 // Lichtschein (Flares) an Autolichtern und Lampen wie Speed.exe, ohne D3D.
 // Kette (Caliko06 docs/flare_re.md, hier am Disassemblat nachgeprüft):
 //   CarRenderInfo::DrawLampFlares 0x56d8d0 / LampFlares_Draw 0x544f30 -> LampFlare_ProjectAndFade 0x5447c0
-//   -> je Lage LampFlare_DrawLayer 0x5443f0 -> Viereck 0x40be70 -> Renderqueue 0x40c300 (Weltmatrix 0x78bcb0 = Einheit).
+//   -> je Lage LampFlare_DrawLayer 0x5443f0 -> Viereck 0x40be70 -> Renderqueue 0x40c300 (Weltmatrix 0x78bcb0 =
+//   Einheit).
 // Je Licht:
 //   Abstand: d² = |Licht - Auge|², Ausblenden 1 bis 32000, linear auf 0 bis 40000, darüber nichts
-//            (0x6b6350/54; Modus 1 Straßenlampen der Nebenansicht 3900/4000 0x6b6360/64, Modus 2 Spiegelung 0x6b6358/5c).
+//            (0x6b6350/54; Modus 1 Straßenlampen der Nebenansicht 3900/4000 0x6b6360/64, Modus 2 Spiegelung
+//            0x6b6358/5c).
 //   Ausrichtung f = dot(Lichtachse, Richtung zum Auge); einseitig max(f, 0), mit Flag-Bit 0 |f| (0x544b80..).
 //   k = Ansichtstiefe / Brennweite in Pixeln ([Ansicht+0xc] = (Breite/2) / tan(fov/2), 0x40dd00).
 // Je Lage (0x5443f0):
@@ -28,13 +30,13 @@ namespace nfsu::fx {
 
 // Eine Lage (0x3c Byte, Tabelle ab 0x6f3ef8).
 struct FlareLayer {
-    float alpha0, alpha1;   // +0x00/+0x04: Größe/Deckkraft bei x = 0 bzw. 1
-    float color0[4];        // +0x08: RGBA bei x = 0
-    float color1[4];        // +0x18: RGBA bei x = 1
-    float exponent;         // +0x28
-    float pull;             // +0x2c: Mitte so viele Meter zum Auge hin
-    float k_min, k_max;     // +0x30/+0x34
-    int32_t texture;        // +0x38: Index in [0x72fa14] (Hashes 0x6f3ee8)
+    float alpha0, alpha1;  // +0x00/+0x04: Größe/Deckkraft bei x = 0 bzw. 1
+    float color0[4];       // +0x08: RGBA bei x = 0
+    float color1[4];       // +0x18: RGBA bei x = 1
+    float exponent;        // +0x28
+    float pull;            // +0x2c: Mitte so viele Meter zum Auge hin
+    float k_min, k_max;    // +0x30/+0x34
+    int32_t texture;       // +0x38: Index in [0x72fa14] (Hashes 0x6f3ee8)
 };
 extern const std::array<FlareLayer, 9> kFlareLayers;
 

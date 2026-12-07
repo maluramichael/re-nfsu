@@ -11,9 +11,9 @@ namespace nfsu {
 // Arten von Kollisionspolygonen für Filter (Bitmaske). Einteilung wie GroundQuery::RefillCache 0x4407b0:
 // Boden = (flags & 0x0a) == 0, danach Flag 2, danach Flag 8.
 namespace polygon_kind {
-constexpr unsigned Ground = 1;   // befahrbar
-constexpr unsigned Wall = 2;     // Flag 2, in den Daten senkrecht (Test collision_polygons_all)
-constexpr unsigned Flag8 = 4;    // Flag 8, in den Daten meist nach unten gerichtet (Decken, Unterseiten)
+constexpr unsigned Ground = 1;  // befahrbar
+constexpr unsigned Wall = 2;    // Flag 2, in den Daten senkrecht (Test collision_polygons_all)
+constexpr unsigned Flag8 = 4;   // Flag 8, in den Daten meist nach unten gerichtet (Decken, Unterseiten)
 constexpr unsigned Solid = Wall | Flag8;
 constexpr unsigned All = Ground | Wall | Flag8;
 }  // namespace polygon_kind
@@ -26,23 +26,23 @@ struct SurfaceHit {
     Vec3 normal = {0, 0, 1};
     uint32_t polygon = 0;  // Index in CollisionData::polygons()
     uint8_t flags = 0;
-    uint8_t surface = 0;   // Zeilenbyte +2, 0x440a40 gibt es als Oberflächenart zurück (Bedeutung offen)
+    uint8_t surface = 0;  // Zeilenbyte +2, 0x440a40 gibt es als Oberflächenart zurück (Bedeutung offen)
 };
 
 // Erster Schnitt einer Strecke from -> to mit einem Polygon.
 struct SegmentHit {
-    float t = 0;       // 0..1 entlang der Strecke
+    float t = 0;  // 0..1 entlang der Strecke
     Vec3 point;
-    Vec3 normal;       // zur Seite von from gedreht
+    Vec3 normal;  // zur Seite von from gedreht
     uint32_t polygon = 0;
     uint8_t flags = 0;
 };
 
 // Eindringen einer Kugel in ein Polygon.
 struct SphereContact {
-    Vec3 point;        // nächster Punkt auf dem Polygon
-    Vec3 normal;       // vom Polygon zur Kugelmitte, Länge 1
-    float depth = 0;   // Radius minus Abstand
+    Vec3 point;       // nächster Punkt auf dem Polygon
+    Vec3 normal;      // vom Polygon zur Kugelmitte, Länge 1
+    float depth = 0;  // Radius minus Abstand
     uint32_t polygon = 0;
     uint8_t flags = 0;
 };

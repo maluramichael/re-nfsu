@@ -65,9 +65,10 @@ SimResult run_race(const std::string& game_dir, int track, int laps, double limi
 
 void report(int track, const SimResult& r, size_t n) {
     for (size_t i = 0; i < n; ++i)
-        std::printf("     %d Teilnehmer %u: Ziel %.1f s, %d Rücksetzungen\n", track, unsigned(i), r.finish[i], r.resets[i]);
-    std::printf("     %d: %.0f s simuliert, %d Wandkontakte, %d Autokontakte, %d Runden gezählt\n", track, r.time, r.walls,
-                r.cars, r.laps_counted);
+        std::printf("     %d Teilnehmer %u: Ziel %.1f s, %d Rücksetzungen\n", track, unsigned(i), r.finish[i],
+                    r.resets[i]);
+    std::printf("     %d: %.0f s simuliert, %d Wandkontakte, %d Autokontakte, %d Runden gezählt\n", track, r.time,
+                r.walls, r.cars, r.laps_counted);
 }
 
 }  // namespace
@@ -77,8 +78,8 @@ NFSU_TEST_DATA(race_sim_1001_circuit) {
     report(1001, r, r.finish.size());
     int finished = 0, resets = 0;
     for (size_t i = 0; i < r.finish.size(); ++i) finished += r.finish[i] > 0, resets += r.resets[i];
-    check(finished == int(r.finish.size()), "1001: alle " + std::to_string(r.finish.size()) + " Autos im Ziel (" +
-                                                std::to_string(finished) + ")");
+    check(finished == int(r.finish.size()),
+          "1001: alle " + std::to_string(r.finish.size()) + " Autos im Ziel (" + std::to_string(finished) + ")");
     check(r.laps_counted >= int(r.finish.size()), "1001: Runden gezählt (" + std::to_string(r.laps_counted) + ")");
     check(r.walls > 0, "1001: Wände wirken (" + std::to_string(r.walls) + " Kontakte)");
     check(resets <= 8, "1001: höchstens 8 Rücksetzungen (" + std::to_string(resets) + ")");
@@ -150,7 +151,8 @@ NFSU_TEST_DATA(vehicle_crash_camera) {
     const bool started = cam.on_vehicle_impact(j, chase_target_of(a), nullptr, nullptr);
     check(hit && j > 0, "Crash: Stoß " + std::to_string(j) + " bei " + std::to_string(a.speed()) + " m/s danach");
     check(started == (j >= 35.0f) && cam.crashed() == (j >= 30.0f),
-          std::string("Crash: Kamera ") + (started ? "startet" : "bleibt") + ", verunfallt " + (cam.crashed() ? "ja" : "nein"));
+          std::string("Crash: Kamera ") + (started ? "startet" : "bleibt") + ", verunfallt " +
+              (cam.crashed() ? "ja" : "nein"));
 }
 
 NFSU_TEST_DATA(vehicle_resolve_contact) {

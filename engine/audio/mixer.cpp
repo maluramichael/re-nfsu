@@ -148,8 +148,9 @@ void Mixer::render(int16_t* out, size_t frames) {
     ScopedLock lock(lock_);
     mix_.assign(frames * 2, 0.0f);
     for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_);
-    voices_.erase(std::remove_if(voices_.begin(), voices_.end(), [](const std::shared_ptr<Voice>& v) { return v->finished(); }),
-                  voices_.end());
+    voices_.erase(
+        std::remove_if(voices_.begin(), voices_.end(), [](const std::shared_ptr<Voice>& v) { return v->finished(); }),
+        voices_.end());
     const float master = master_;
     uint64_t clipped = 0;
     for (size_t i = 0; i < frames * 2; ++i) {

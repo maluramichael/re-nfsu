@@ -31,7 +31,9 @@ std::wstring self_path() {
     return buf;
 }
 
-bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool exists(const std::wstring& p) {
+    return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 
 bool make_directory(const std::wstring& dir) {
     return SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr) == ERROR_SUCCESS || exists(dir);
@@ -78,9 +80,13 @@ void reg_set(HKEY key, const wchar_t* name, DWORD value) {
     RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
 }
 
-std::wstring setup_copy(const Layout& layout) { return layout.install_dir + L"\\" + kSetupName; }
+std::wstring setup_copy(const Layout& layout) {
+    return layout.install_dir + L"\\" + kSetupName;
+}
 
-bool running_from_copy(const Layout& layout) { return lstrcmpiW(self_path().c_str(), setup_copy(layout).c_str()) == 0; }
+bool running_from_copy(const Layout& layout) {
+    return lstrcmpiW(self_path().c_str(), setup_copy(layout).c_str()) == 0;
+}
 
 }  // namespace
 
@@ -103,11 +109,17 @@ Layout test_layout(const std::wstring& root) {
     return l;
 }
 
-std::wstring engine_path(const Layout& layout) { return layout.install_dir + L"\\" + kEngineName; }
+std::wstring engine_path(const Layout& layout) {
+    return layout.install_dir + L"\\" + kEngineName;
+}
 
-std::wstring launcher_path(const Layout& layout) { return layout.install_dir + L"\\" + kLauncherName; }
+std::wstring launcher_path(const Layout& layout) {
+    return layout.install_dir + L"\\" + kLauncherName;
+}
 
-bool is_installed(const Layout& layout) { return exists(engine_path(layout)); }
+bool is_installed(const Layout& layout) {
+    return exists(engine_path(layout));
+}
 
 bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, std::wstring& error) {
     const std::wstring& dir = layout.install_dir;
@@ -131,8 +143,8 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
         error = L"Could not create the Start menu shortcut.";
         return false;
     }
-    if (desktop && (!make_directory(layout.desktop_dir) ||
-                    !make_link(layout.desktop_dir + L"\\" + kLinkName, launcher, dir))) {
+    if (desktop &&
+        (!make_directory(layout.desktop_dir) || !make_link(layout.desktop_dir + L"\\" + kLinkName, launcher, dir))) {
         error = L"Could not create the desktop shortcut.";
         return false;
     }

@@ -36,7 +36,9 @@ constexpr DWORD kWorldAlphaRef = 0xaa;
 
 // Sektionen 2601..2699 sind Rennüberlagerungen je Strecke (Absperrungen, Startgrafik); 2600 gilt immer
 // (BuildWantedSet 0x444b50 nimmt 2600 fest, die Strecke ergänzt ihre über 0x34154, für 1001 nur 2601).
-bool is_race_overlay(int16_t id) { return id > 2600 && id < 2700; }
+bool is_race_overlay(int16_t id) {
+    return id > 2600 && id < 2700;
+}
 
 std::vector<uint8_t> read_range(const std::string& path, uint32_t offset, uint32_t size) {
     std::ifstream f(path, std::ios::binary);
@@ -57,7 +59,9 @@ ChunkFile load_first(const std::string& dir, std::initializer_list<const char*> 
     throw std::runtime_error("keine der Dateien gefunden in " + dir + ": " + *names.begin());
 }
 
-Vec3 row3(const Mat4& m, int r) { return {m.m[r][0], m.m[r][1], m.m[r][2]}; }
+Vec3 row3(const Mat4& m, int r) {
+    return {m.m[r][0], m.m[r][1], m.m[r][2]};
+}
 
 float box_distance(Vec3 p, Vec3 lo, Vec3 hi) {
     const float dx = std::max(std::max(lo.x - p.x, 0.0f), p.x - hi.x);
@@ -76,11 +80,16 @@ Vec3 to_local(const Mat4& world, Vec3 p) {
 
 WorldShaders::Program program_of(WorldEffect e) {
     switch (e) {
-        case WorldEffect::Headlight: return WorldShaders::Headlight;
-        case WorldEffect::Reflect: return WorldShaders::Reflect;
-        case WorldEffect::HeadlightReflect: return WorldShaders::HeadlightReflect;
-        case WorldEffect::Bone: return WorldShaders::Bone;
-        default: return WorldShaders::World;  // Platz 5 (car.efx) kommt in der Stadt nicht vor
+        case WorldEffect::Headlight:
+            return WorldShaders::Headlight;
+        case WorldEffect::Reflect:
+            return WorldShaders::Reflect;
+        case WorldEffect::HeadlightReflect:
+            return WorldShaders::HeadlightReflect;
+        case WorldEffect::Bone:
+            return WorldShaders::Bone;
+        default:
+            return WorldShaders::World;  // Platz 5 (car.efx) kommt in der Stadt nicht vor
     }
 }
 
@@ -119,10 +128,11 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
     load_block(device, textures, ChunkFile::load(stream_path));
     resolve_models();
     count_missing_textures(textures);
-    log_line("Stadt %s (ohne Strecke): %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
-             "%u Texturen fehlen",
-             stream_path.c_str(), unsigned(sections_.size()), unsigned(models_.size()), unsigned(unsupported_),
-             unsigned(placement_count_), unsigned(missing_textures_.size()));
+    log_line(
+        "Stadt %s (ohne Strecke): %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
+        "%u Texturen fehlen",
+        stream_path.c_str(), unsigned(sections_.size()), unsigned(models_.size()), unsigned(unsupported_),
+        unsigned(placement_count_), unsigned(missing_textures_.size()));
 }
 
 City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& data_dir, int track_id) {
@@ -170,12 +180,13 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
     resolve_models();
     count_missing_textures(textures);
     load_lamps(trackb);
-    log_line("Stadt %s (Strecke %d, %s): %u Blöcke, %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
-             "%u Grenzpolygone, %u Texturen fehlen, Himmel %s, %u Lampen, %u Texturanimationen",
-             region.c_str(), track_id, files[1].c_str(), unsigned(blocks), unsigned(sections_.size()),
-             unsigned(models_.size()), unsigned(unsupported_), unsigned(placement_count_),
-             unsigned(stream_.boundaries.size()), unsigned(missing_textures_.size()), sky_ ? "ja" : "nein",
-             unsigned(lamp_count()), unsigned(animations_.size()));
+    log_line(
+        "Stadt %s (Strecke %d, %s): %u Blöcke, %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
+        "%u Grenzpolygone, %u Texturen fehlen, Himmel %s, %u Lampen, %u Texturanimationen",
+        region.c_str(), track_id, files[1].c_str(), unsigned(blocks), unsigned(sections_.size()),
+        unsigned(models_.size()), unsigned(unsupported_), unsigned(placement_count_),
+        unsigned(stream_.boundaries.size()), unsigned(missing_textures_.size()), sky_ ? "ja" : "nein",
+        unsigned(lamp_count()), unsigned(animations_.size()));
 }
 
 City::~City() = default;
@@ -304,7 +315,9 @@ size_t City::lamp_count() const {
     return n;
 }
 
-IDirect3DTexture9* City::reflection_texture() const { return shaders_ ? shaders_->reflection_texture() : nullptr; }
+IDirect3DTexture9* City::reflection_texture() const {
+    return shaders_ ? shaders_->reflection_texture() : nullptr;
+}
 
 void City::release_device_resources() {
     if (shaders_) shaders_->release_default_pool();
@@ -357,15 +370,14 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
     }
 }
 
-void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items,
-                      WorldPass pass, bool reflection_pass) {
+void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
+                      bool reflection_pass) {
     int program = -1;
     const Mat4* bound_world = nullptr;
     const Model* bound_model = nullptr;
     for (const DrawItem& d : items) {
         const Model& m = *d.model;
-        const WorldEffect effect =
-            remap_effect(mesh_effect(m.mesh_flags()), d.in_headlight && f.headlight, f.options);
+        const WorldEffect effect = remap_effect(mesh_effect(m.mesh_flags()), d.in_headlight && f.headlight, f.options);
         const WorldShaders::Program prog = program_of(effect);
         for (const MeshGroup& g : m.groups()) {
             const uint32_t hash = m.group_texture(g);
@@ -403,7 +415,7 @@ void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::
             }
             if (&m != bound_model) {
                 m.bind_buffers(device);
-                device->SetVertexDeclaration(m.skinned()             ? shaders_->bone_declaration()
+                device->SetVertexDeclaration(m.skinned()               ? shaders_->bone_declaration()
                                              : m.vertex_stride() == 36 ? shaders_->lit_declaration()
                                                                        : shaders_->world_declaration());
                 bound_model = &m;

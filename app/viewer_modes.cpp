@@ -11,9 +11,9 @@
 #include "core/log.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
-#include "scene/world_effects.h"
 #include "physics/track_collision.h"
 #include "platform/window.h"
+#include "scene/world_effects.h"
 #include "scene_util.h"
 
 namespace nfsu::app {
@@ -89,18 +89,21 @@ void TrackViewer::draw() {
         }
     }
     if (environment_) {
-        environment_->render(d3d, view.eye, view.view, [&](const Mat4& v, const Mat4& p, int) {
-            setup_fixed_function(d3d);
-            CityView face = view;
-            face.view = v;
-            face.projection = p;
-            face.forward = normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
-            face.viewport_width = float(CarEnvironment::kEdge);
-            face.headlight_car = nullptr;
-            face.options.road_reflection = 0;
-            face.options.headlights = 0;
-            city_->draw(d3d, textures_, face);
-        }, clear_color());
+        environment_->render(
+            d3d, view.eye, view.view,
+            [&](const Mat4& v, const Mat4& p, int) {
+                setup_fixed_function(d3d);
+                CityView face = view;
+                face.view = v;
+                face.projection = p;
+                face.forward = normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
+                face.viewport_width = float(CarEnvironment::kEdge);
+                face.headlight_car = nullptr;
+                face.options.road_reflection = 0;
+                face.options.headlights = 0;
+                city_->draw(d3d, textures_, face);
+            },
+            clear_color());
         scene.environment = environment_.get();
         setup_fixed_function(d3d);
     }
@@ -122,7 +125,9 @@ void TrackViewer::draw() {
     }
 }
 
-CarViewer::CarViewer(Context& ctx) : ctx_(ctx), textures_(ctx.device.get()) { car_ = load_car(ctx, textures_); }
+CarViewer::CarViewer(Context& ctx) : ctx_(ctx), textures_(ctx.device.get()) {
+    car_ = load_car(ctx, textures_);
+}
 
 void CarViewer::update(float dt) {
     const Window& w = ctx_.window;

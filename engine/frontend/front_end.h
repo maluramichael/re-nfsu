@@ -5,11 +5,11 @@
 #include <string>
 #include <vector>
 
-#include "gfx/viewport.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/font.h"
 #include "frontend/front_end_flow.h"
 #include "gfx/texture_cache.h"
+#include "gfx/viewport.h"
 
 namespace nfsu {
 class Window;

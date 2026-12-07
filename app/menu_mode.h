@@ -9,9 +9,9 @@
 #include "frontend/front_end.h"
 #include "gfx/border_fill.h"
 #include "gfx/texture_cache.h"
+#include "mode.h"
 #include "scene/car_model.h"
 #include "scene/fe_scene.h"
-#include "mode.h"
 
 namespace nfsu::app {
 

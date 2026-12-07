@@ -2,7 +2,6 @@
 
 #include <windows.h>
 
-
 #include "core/log.h"
 #include "gfx/device.h"
 #include "platform/window.h"
@@ -54,8 +53,10 @@ void Display::apply(Window& window, Device& device, WindowMode mode) {
         log_line("Anzeige: exklusives Vollbild geht nicht, randlos");
         mode = WindowMode::Borderless;
     }
-    if (mode == WindowMode::Borderless) window.set_borderless();
-    else window.set_windowed(s_.width, s_.height);
+    if (mode == WindowMode::Borderless)
+        window.set_borderless();
+    else
+        window.set_windowed(s_.width, s_.height);
     device.set_windowed(window.width(), window.height());
     window.take_resized();
     current_ = mode;

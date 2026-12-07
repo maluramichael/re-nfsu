@@ -10,26 +10,26 @@ namespace nfsu {
 namespace {
 
 // tTables der Stufe, je zwei Punkte (x = Stufe 0 und 255), Daten 0x7062ec, 0x706304, 0x7062bc, 0x7062d4.
-constexpr camera::CurvePoint kSpeedCurve[2] = {{0, 50.0f}, {255, 5.0f}};      // 0x7062fc
-constexpr camera::CurvePoint kLookaheadCurve[2] = {{0, 4.0f}, {255, 0.5f}};   // 0x706314
-constexpr camera::CurvePoint kHeightCurve[2] = {{0, 2.5f}, {255, 0.5f}};      // 0x7062cc
-constexpr camera::CurvePoint kTimeCurve[2] = {{0, 2.5f}, {255, 0.5f}};        // 0x7062e4
+constexpr camera::CurvePoint kSpeedCurve[2] = {{0, 50.0f}, {255, 5.0f}};     // 0x7062fc
+constexpr camera::CurvePoint kLookaheadCurve[2] = {{0, 4.0f}, {255, 0.5f}};  // 0x706314
+constexpr camera::CurvePoint kHeightCurve[2] = {{0, 2.5f}, {255, 0.5f}};     // 0x7062cc
+constexpr camera::CurvePoint kTimeCurve[2] = {{0, 2.5f}, {255, 0.5f}};       // 0x7062e4
 
-constexpr float kGravity = 9.8f;            // 0x7000ac
-constexpr float kDownforceScale = 0.3f;     // 0x6b7bf0
+constexpr float kGravity = 9.8f;              // 0x7000ac
+constexpr float kDownforceScale = 0.3f;       // 0x6b7bf0
 constexpr float kSamplesPerMeter = 1 / 3.0f;  // 0x6b7bec
-constexpr float kSlowScale = 0.4f;          // 0x6b7ab0
-constexpr float kSlowSeconds = 8.0f;        // 0x6b7a74
-constexpr float kCooldown = 5.0f;           // 0x6b7a88
-constexpr float kCrashLanding = 0.5f;       // 0x6b7ba4
-constexpr float kCrashSwitch = 3.0f;        // 0x6b7ba8
-constexpr float kLongFlight = 0.9f;         // 0x6cca18
-constexpr float kHalf = 0.5f;               // 0x6b7bb0
-constexpr float kShortFlightWait = 5.0f;    // 0x6cc954
-constexpr float kCrashImpulse = 30.0f;      // 0x6b72bc
-constexpr float kCrashCamImpulse = 35.0f;   // 0x6b72b8
-constexpr float kImpulseClamp = 50.0f;      // 0x6b72c0
-constexpr float kEyeLift = 1.0f;            // 0x42c6d0 Fall 0xf: Boden + 1
+constexpr float kSlowScale = 0.4f;            // 0x6b7ab0
+constexpr float kSlowSeconds = 8.0f;          // 0x6b7a74
+constexpr float kCooldown = 5.0f;             // 0x6b7a88
+constexpr float kCrashLanding = 0.5f;         // 0x6b7ba4
+constexpr float kCrashSwitch = 3.0f;          // 0x6b7ba8
+constexpr float kLongFlight = 0.9f;           // 0x6cca18
+constexpr float kHalf = 0.5f;                 // 0x6b7bb0
+constexpr float kShortFlightWait = 5.0f;      // 0x6cc954
+constexpr float kCrashImpulse = 30.0f;        // 0x6b72bc
+constexpr float kCrashCamImpulse = 35.0f;     // 0x6b72b8
+constexpr float kImpulseClamp = 50.0f;        // 0x6b72c0
+constexpr float kEyeLift = 1.0f;              // 0x42c6d0 Fall 0xf: Boden + 1
 // Vermutet, siehe Kopf von camera_jump.h.
 constexpr float kShotAhead = 53.0f;
 constexpr float kShotSide = 8.0f;
@@ -45,10 +45,18 @@ float ground_below(const GroundSource* ground, Vec3 p, float fallback) {
 
 }  // namespace
 
-float jump_speed_threshold(int level) { return camera::lookup_clamped(kSpeedCurve, 2, static_cast<float>(level)); }
-float jump_lookahead(int level) { return camera::lookup_clamped(kLookaheadCurve, 2, static_cast<float>(level)); }
-float jump_min_height(int level) { return camera::lookup_clamped(kHeightCurve, 2, static_cast<float>(level)); }
-float jump_min_time(int level) { return camera::lookup_clamped(kTimeCurve, 2, static_cast<float>(level)); }
+float jump_speed_threshold(int level) {
+    return camera::lookup_clamped(kSpeedCurve, 2, static_cast<float>(level));
+}
+float jump_lookahead(int level) {
+    return camera::lookup_clamped(kLookaheadCurve, 2, static_cast<float>(level));
+}
+float jump_min_height(int level) {
+    return camera::lookup_clamped(kHeightCurve, 2, static_cast<float>(level));
+}
+float jump_min_time(int level) {
+    return camera::lookup_clamped(kTimeCurve, 2, static_cast<float>(level));
+}
 
 FlightPrediction predict_flight(const ChaseTarget& car, float lookahead, const GroundSource& ground) {
     FlightPrediction out;

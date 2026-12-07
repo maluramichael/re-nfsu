@@ -16,18 +16,20 @@ namespace nfsu {
 
 // Ergebnis einer Projektion oder Abfrage, alles in Fahrtrichtung des Rennens.
 struct RouteSample {
-    float distance = 0;  // Strecke ab Routenanfang in Fahrtrichtung, 0..length
-    float fraction = 0;  // distance / length, wie car+0x810 im Spiel (0x443a10 schreibt Cursor +0x10)
-    Vec3 point;          // nächster Punkt auf der Route (z = 0, die Route ist eben)
-    Vec3 tangent;        // Fahrtrichtung der Route an dieser Stelle (Einheitsvektor, z = 0)
-    float lateral = 0;   // Abstand quer zur Route entlang lateral_axis(tangent), wie 0x443c90
-    float off_route = 0; // Betrag des Abstands zur Route in x/y
-    int segment = -1;    // Index des Teilstücks (für den Cursor)
+    float distance = 0;   // Strecke ab Routenanfang in Fahrtrichtung, 0..length
+    float fraction = 0;   // distance / length, wie car+0x810 im Spiel (0x443a10 schreibt Cursor +0x10)
+    Vec3 point;           // nächster Punkt auf der Route (z = 0, die Route ist eben)
+    Vec3 tangent;         // Fahrtrichtung der Route an dieser Stelle (Einheitsvektor, z = 0)
+    float lateral = 0;    // Abstand quer zur Route entlang lateral_axis(tangent), wie 0x443c90
+    float off_route = 0;  // Betrag des Abstands zur Route in x/y
+    int segment = -1;     // Index des Teilstücks (für den Cursor)
 };
 
 // Querachse zur Fahrtrichtung, so wie 0x443c90 seitlich versetzt: (ty, -tx).
 // Bewusst nicht "links" oder "rechts" genannt, weil die Händigkeit der Welt in dieser Engine noch offen ist.
-inline Vec3 lateral_axis(Vec3 tangent) { return {tangent.y, -tangent.x, 0.0f}; }
+inline Vec3 lateral_axis(Vec3 tangent) {
+    return {tangent.y, -tangent.x, 0.0f};
+}
 
 class Route {
 public:
@@ -62,10 +64,10 @@ public:
 
 private:
     struct Segment {
-        size_t a, b;        // Knotenindizes in pts_
-        float d0, d1;       // Vorwärtsstrecke an a und b (d1 > d0)
-        Vec3 dir;           // Vorwärtsrichtung a -> b
-        float len;          // Länge in x/y
+        size_t a, b;   // Knotenindizes in pts_
+        float d0, d1;  // Vorwärtsstrecke an a und b (d1 > d0)
+        Vec3 dir;      // Vorwärtsrichtung a -> b
+        float len;     // Länge in x/y
     };
     RouteSample sample_segment(size_t s, float t, Vec3 p) const;
     float to_race(float forward_distance) const;

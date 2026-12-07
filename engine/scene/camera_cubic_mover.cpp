@@ -11,19 +11,19 @@ namespace {
 
 // Blickkurve 0x705b20 -> 0x705b10: unter 8 m/s blickt die Kamera längs des Autos, ab 13 m/s längs der Fahrt.
 constexpr camera::CurvePoint kLookBlend[2] = {{8.0f, 0.0f}, {13.0f, 1.0f}};
-constexpr float kReverseFlip = -2.0f;      // 0x6ccc08
-constexpr float kLevelSeconds = 2.0f;      // 0x6b6e2c: Neigung des Blicks baut sich in der Luft über 2 s ab
-constexpr float kCrashScale = 1.3f;        // 0x6b6eb0
-constexpr float kHandoverLimit = 20.0f;    // 0x6b6e20
-constexpr float kNearChase = 0.5f;         // 0x6cc7dc
-constexpr float kNearPov3 = 0.4f;          // 0x6fbf1c
+constexpr float kReverseFlip = -2.0f;    // 0x6ccc08
+constexpr float kLevelSeconds = 2.0f;    // 0x6b6e2c: Neigung des Blicks baut sich in der Luft über 2 s ab
+constexpr float kCrashScale = 1.3f;      // 0x6b6eb0
+constexpr float kHandoverLimit = 20.0f;  // 0x6b6e20
+constexpr float kNearChase = 0.5f;       // 0x6cc7dc
+constexpr float kNearPov3 = 0.4f;        // 0x6fbf1c
 // Sichtfeld je Ansicht 0x6fbdf4 (u16): 71.5 Grad für 0, 1, 4, 90 Grad für 2, 3.
 constexpr uint16_t kFovTable[6] = {0x32dc, 0x32dc, 0x4000, 0x4000, 0x32dc, 0};
 
 // Wandprüfung 0x483b90 / 0x4838e0 / 0x441030.
-constexpr float kSweepTrim = 0.01f;   // 0x6b6c80
-constexpr float kWallGap = 0.7f;      // 0x6b6c98 (Boden), 0x4838d0 -> 0x6b6c88 (Wände, vtable+0x2c)
-constexpr float kCarGap = 0.7f;       // 0x6b6c84
+constexpr float kSweepTrim = 0.01f;  // 0x6b6c80
+constexpr float kWallGap = 0.7f;     // 0x6b6c98 (Boden), 0x4838d0 -> 0x6b6c88 (Wände, vtable+0x2c)
+constexpr float kCarGap = 0.7f;      // 0x6b6c84
 constexpr int kPushPasses = 3;
 
 // 0x567370: Einheitsvektor, bei Länge 0 (1, 0, 0).
@@ -44,13 +44,16 @@ Vec3 clamp_each(Vec3 v, Vec3 lo, Vec3 hi) {
     return {c(v.x, lo.x, hi.x), c(v.y, lo.y, hi.y), c(v.z, lo.z, hi.z)};
 }
 
-Vec3 mul_each(Vec3 a, Vec3 b) { return {a.x * b.x, a.y * b.y, a.z * b.z}; }
+Vec3 mul_each(Vec3 a, Vec3 b) {
+    return {a.x * b.x, a.y * b.y, a.z * b.z};
+}
 
 }  // namespace
 
 CubicCameraMover::CubicCameraMover(const CarInfo& car) : rows_(car.camera_rows) {
     // ctor 0x48afd0: alle Achsen mit Endzeit 10.0 (0x6b6e24) und "jedes Bild neu legen" (+0x2e = 1).
-    for (CubicAxis* a : {&fov_, &eye_.x, &eye_.y, &eye_.z, &target_.x, &target_.y, &target_.z, &look_.x, &look_.y, &look_.z}) {
+    for (CubicAxis* a :
+         {&fov_, &eye_.x, &eye_.y, &eye_.z, &target_.x, &target_.y, &target_.z, &look_.x, &look_.y, &look_.z}) {
         a->t_end = 10.0f;
         a->retarget_each_frame = true;
     }
@@ -114,7 +117,7 @@ CubicCameraMover::Frame CubicCameraMover::set_desired(const CameraRow& row, cons
         m.r2 = {0, 0, 1};
         m.r1 = cross(m.r2, m.r0);  // nicht normiert, wie im Original
         m.r2 = cross(m.r0, m.r1);
-        m.origin = car.position;   // car+0x50
+        m.origin = car.position;  // car+0x50
     } else {
         // 0x424ba0(car+0x90, car+0x60)
         m.r0 = car.forward;

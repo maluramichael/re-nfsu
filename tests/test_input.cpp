@@ -15,8 +15,8 @@ NFSU_TEST(input_joystick_mapping) {
     map_joystick(j, s);
     check(!s.has_steer_axis && s.get(GameAction::Throttle) == 0 && s.get(GameAction::Brake) == 0,
           "Mitte: keine Lenkachse (Tasten lenken weiter), kein Gas");
-    j.x = 1.0f;  // ganz rechts
-    j.y = -1.0f; // ganz vorn
+    j.x = 1.0f;   // ganz rechts
+    j.y = -1.0f;  // ganz vorn
     j.buttons = 1u | (1u << 3);
     map_joystick(j, s = ActionState{});
     check(s.has_steer_axis && std::fabs(s.steer_axis + 1.0f) < 1e-6f, "rechts lenkt rechts (steer -1)");
@@ -32,5 +32,6 @@ NFSU_TEST(input_joystick_mapping) {
     Joystick none(nullptr);
     JoystickState out;
     const bool read = none.poll(out);
-    check(read == none.connected(), std::string("ohne Fenster: Gerät ") + (none.connected() ? "da" : "keins") + ", kein Absturz");
+    check(read == none.connected(),
+          std::string("ohne Fenster: Gerät ") + (none.connected() ? "da" : "keins") + ", kein Absturz");
 }

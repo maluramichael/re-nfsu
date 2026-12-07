@@ -19,7 +19,7 @@ int projected_size(Vec3 eye, Vec3 forward, Vec3 position, float slot_radius, flo
     if (dot(v, forward) < -r) return 0;  // 0x445e54: fcompp gegen -r
     const float d = std::sqrt(dot(v, v)) - r;
     const float size = d <= r ? focal_pixels : focal_pixels * r / d;  // 0x445e92..0x445ea8
-    return static_cast<int>(size);  // _ftol, schneidet ab
+    return static_cast<int>(size);                                    // _ftol, schneidet ab
 }
 
 int choose_lod(const int16_t min_size[6], const bool present[6], int size) {
@@ -47,9 +47,15 @@ Mat4 world_view_matrix(Vec3 eye, Vec3 target) {
     const Vec3 x = normalize(cross(z, up));  // rechts in der rechtshändigen Welt
     const Vec3 y = cross(x, z);              // oben
     Mat4 r = Mat4::identity();
-    r.m[0][0] = x.x; r.m[1][0] = x.y; r.m[2][0] = x.z;
-    r.m[0][1] = y.x; r.m[1][1] = y.y; r.m[2][1] = y.z;
-    r.m[0][2] = z.x; r.m[1][2] = z.y; r.m[2][2] = z.z;
+    r.m[0][0] = x.x;
+    r.m[1][0] = x.y;
+    r.m[2][0] = x.z;
+    r.m[0][1] = y.x;
+    r.m[1][1] = y.y;
+    r.m[2][1] = y.z;
+    r.m[0][2] = z.x;
+    r.m[1][2] = z.y;
+    r.m[2][2] = z.z;
     r.m[3][0] = -dot(x, eye);
     r.m[3][1] = -dot(y, eye);
     r.m[3][2] = -dot(z, eye);

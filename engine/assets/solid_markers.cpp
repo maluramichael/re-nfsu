@@ -25,7 +25,8 @@ std::unordered_map<uint32_t, std::vector<SolidMarker>> load_solid_markers(const 
                     SolidMarker m;
                     m.hash = r.read<uint32_t>(0);
                     for (int row = 0; row < 4; ++row)
-                        for (int col = 0; col < 4; ++col) m.matrix.m[row][col] = r.read<float>(0x10 + 16 * row + 4 * col);
+                        for (int col = 0; col < 4; ++col)
+                            m.matrix.m[row][col] = r.read<float>(0x10 + 16 * row + 4 * col);
                     markers.push_back(m);
                 }
             }

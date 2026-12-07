@@ -37,7 +37,8 @@ bool StreamBank::index_next() {
     StreamInfo s;
     s.offset = o;
     const uint32_t head_size = d.read<uint32_t>(o + 4);
-    if (head_size < 12 || head_size > d.size - o) throw std::runtime_error("Strombank: SCHl-Größe falsch, " + at(path(), o));
+    if (head_size < 12 || head_size > d.size - o)
+        throw std::runtime_error("Strombank: SCHl-Größe falsch, " + at(path(), o));
     // Der Kopf darf nicht über sein SCHl hinaus gelesen werden.
     s.header = parse_pt_header(d.sub(0, o + head_size), o + 8);
     s.first_chunk = o + head_size;
@@ -78,7 +79,9 @@ size_t StreamBank::count() {
     return streams_.size();
 }
 
-size_t StreamBank::padding_bytes() { return padding_; }
+size_t StreamBank::padding_bytes() {
+    return padding_;
+}
 
 // ---------------------------------------------------------------------------------------------
 
@@ -116,7 +119,7 @@ bool StreamDecoder::decode_next_block() {
             ended_ = true;
             break;
         }
-        if (!tag_is(chunk, 0, "SCDl")) continue;  // SCCl
+        if (!tag_is(chunk, 0, "SCDl")) continue;                      // SCCl
         const size_t frames = decode_scdl(chunk, decoders_, block_);  // Aufbau: scdl.h
         if (frames == 0) continue;
         block_frames_ = frames;

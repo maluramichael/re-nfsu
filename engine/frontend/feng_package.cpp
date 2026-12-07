@@ -29,7 +29,9 @@ constexpr uint32_t kScript = tag4('S', 'c', 'r', 'p');
 constexpr uint32_t kMessageResponses = tag4('M', 's', 'g', 'R');
 
 // Zweibuchstabige Feldkennungen (u16 little-endian, z. B. 'Ot' = 0x744f in FUN_005017d0).
-constexpr uint16_t tag2(char a, char b) { return uint16_t(uint8_t(a) | uint8_t(b) << 8); }
+constexpr uint16_t tag2(char a, char b) {
+    return uint16_t(uint8_t(a) | uint8_t(b) << 8);
+}
 
 struct SubChunk {
     uint32_t id;
@@ -67,7 +69,9 @@ std::vector<Field> fields(ByteView range, const std::string& where) {
     return out;
 }
 
-uint32_t u32(const Field& f) { return f.data.size >= 4 ? f.data.read<uint32_t>(0) : 0; }
+uint32_t u32(const Field& f) {
+    return f.data.size >= 4 ? f.data.read<uint32_t>(0) : 0;
+}
 
 std::string ascii(ByteView v) {
     size_t n = 0;
@@ -122,7 +126,9 @@ void read_object_data(ByteView range, FengObject& o, const std::string& where) {
                 // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): jeder uint32_t ist gültig
                 o.type = static_cast<ObjectType>(u32(f));
                 break;
-            case tag2('O', 'n'): o.name = ascii(f.data); break;
+            case tag2('O', 'n'):
+                o.name = ascii(f.data);
+                break;
             case tag2('O', 'P'):
                 // FUN_005017d0 Fall 0x504f: obj+0xc guid, +0x10 Hash, +0x1c Flags, +0x22 (short) Ressource.
                 if (f.data.size < 16) throw std::runtime_error(where + ": OP-Feld zu kurz");
@@ -131,7 +137,9 @@ void read_object_data(ByteView range, FengObject& o, const std::string& where) {
                 o.flags = f.data.read<uint32_t>(8);
                 o.resource = f.data.read<int16_t>(12);
                 break;
-            case tag2('P', 'A'): o.parent_guid = u32(f); break;
+            case tag2('P', 'A'):
+                o.parent_guid = u32(f);
+                break;
             case tag2('S', 'A'): {
                 // FUN_005017d0 Fall 0x4153: Länge / 4 Dwords nach obj+0x2c.
                 const size_t n = f.data.size / 4;
@@ -140,14 +148,27 @@ void read_object_data(ByteView range, FengObject& o, const std::string& where) {
                 o.data_dwords = static_cast<uint32_t>(n);
                 break;
             }
-            case tag2('I', 'f'): o.image_flags = u32(f); break;
+            case tag2('I', 'f'):
+                o.image_flags = u32(f);
+                break;
             // String-Felder (FUN_00501ac0).
-            case tag2('S', 't'): o.text = utf16(f.data); break;
-            case tag2('S', 'H'): o.label_hash = u32(f); break;
-            case tag2('S', 'j'): o.justification = u32(f); break;
-            case tag2('S', 'l'): o.leading = static_cast<int32_t>(u32(f)); break;
-            case tag2('S', 'w'): o.max_width = u32(f); break;
-            default: break;  // On-Zähler, Sb (Puffergröße), SL (Name des Sprachtexts) braucht die Engine nicht
+            case tag2('S', 't'):
+                o.text = utf16(f.data);
+                break;
+            case tag2('S', 'H'):
+                o.label_hash = u32(f);
+                break;
+            case tag2('S', 'j'):
+                o.justification = u32(f);
+                break;
+            case tag2('S', 'l'):
+                o.leading = static_cast<int32_t>(u32(f));
+                break;
+            case tag2('S', 'w'):
+                o.max_width = u32(f);
+                break;
+            default:
+                break;  // On-Zähler, Sb (Puffergröße), SL (Name des Sprachtexts) braucht die Engine nicht
         }
     }
 }
@@ -164,16 +185,24 @@ Script read_script(ByteView range, const std::string& where) {
     Track* track = nullptr;
     for (const Field& f : fields(range, where)) {
         switch (f.tag) {
-            case tag2('S', 'n'): s.name = ascii(f.data); break;
+            case tag2('S', 'n'):
+                s.name = ascii(f.data);
+                break;
             case tag2('S', 'h'):
                 if (f.data.size < 12) throw std::runtime_error(where + ": Skriptkopf zu kurz");
                 s.hash = f.data.read<uint32_t>(0);
                 s.length = f.data.read<uint32_t>(4);
                 s.flags = f.data.read<uint32_t>(8);
                 break;
-            case tag2('S', 'l'): s.length = u32(f); break;
-            case tag2('S', 'f'): s.flags = u32(f); break;
-            case tag2('S', 'c'): s.chain = u32(f); break;
+            case tag2('S', 'l'):
+                s.length = u32(f);
+                break;
+            case tag2('S', 'f'):
+                s.flags = u32(f);
+                break;
+            case tag2('S', 'c'):
+                s.chain = u32(f);
+                break;
             case tag2('F', 'I'): {
                 // Spurkopf: Byte 0 Art, 1 Größe, 2 Interpolation, 3 Aktion, dann 24 Bit Länge.
                 if (f.data.size < 8) throw std::runtime_error(where + ": Spurkopf zu kurz");
@@ -216,16 +245,20 @@ Script read_script(ByteView range, const std::string& where) {
                     TrackKey key;
                     key.time = static_cast<int32_t>(f.data.read<uint32_t>(k * entry));
                     key.value = key_value(f.data, k * entry + 4, track->param_size);
-                    if (k == 0) track->base = key;
-                    else track->deltas.push_back(key);
+                    if (k == 0)
+                        track->base = key;
+                    else
+                        track->deltas.push_back(key);
                 }
                 break;
             }
             case tag2('E', 'V'):
                 for (size_t k = 0; k + 12 <= f.data.size; k += 12)
-                    s.events.push_back({f.data.read<uint32_t>(k), f.data.read<uint32_t>(k + 4), f.data.read<uint32_t>(k + 8)});
+                    s.events.push_back(
+                        {f.data.read<uint32_t>(k), f.data.read<uint32_t>(k + 4), f.data.read<uint32_t>(k + 8)});
                 break;
-            default: break;
+            default:
+                break;
         }
     }
     return s;
@@ -235,7 +268,9 @@ std::vector<MessageHandler> read_responses(ByteView range, const std::string& wh
     std::vector<MessageHandler> out;
     for (const Field& f : fields(range, where)) {
         switch (f.tag) {
-            case tag2('M', 'i'): out.push_back({u32(f), {}}); break;
+            case tag2('M', 'i'):
+                out.push_back({u32(f), {}});
+                break;
             case tag2('R', 'i'):
                 if (!out.empty()) out.back().responses.push_back({u32(f), 0, 0});
                 break;
@@ -245,7 +280,8 @@ std::vector<MessageHandler> read_responses(ByteView range, const std::string& wh
             case tag2('R', 't'):
                 if (!out.empty() && !out.back().responses.empty()) out.back().responses.back().target = u32(f);
                 break;
-            default: break;  // 'MC' Anzahl
+            default:
+                break;  // 'MC' Anzahl
         }
     }
     return out;
@@ -257,8 +293,10 @@ void read_objects(ByteView range, FengPackage& pkg) {
         if (c.id != kObject) continue;
         FengObject o;
         for (const SubChunk& part : sub_chunks(c.data, pkg.name)) {
-            if (part.id == kObjectData) read_object_data(part.data, o, pkg.name);
-            else if (part.id == kScript) o.scripts.push_back(read_script(part.data, pkg.name + "/" + o.name));
+            if (part.id == kObjectData)
+                read_object_data(part.data, o, pkg.name);
+            else if (part.id == kScript)
+                o.scripts.push_back(read_script(part.data, pkg.name + "/" + o.name));
             else if (part.id == kMessageResponses) {
                 auto h = read_responses(part.data, pkg.name + "/" + o.name);
                 o.handlers.insert(o.handlers.end(), h.begin(), h.end());
@@ -286,7 +324,9 @@ float ObjectData::f(size_t idx) const {
     return v;
 }
 
-void ObjectData::set_f(size_t idx, float v) { std::memcpy(&d[idx], &v, 4); }
+void ObjectData::set_f(size_t idx, float v) {
+    std::memcpy(&d[idx], &v, 4);
+}
 
 const Script* FengObject::find_script(uint32_t script_hash) const {
     for (const Script& s : scripts)
@@ -307,7 +347,8 @@ int FengPackage::find_guid(uint32_t guid) const {
 }
 
 FengPackage parse_feng_package(ByteView fng, uint32_t chunk_hash) {
-    if (fng.size < 8 || fng.read<uint32_t>(0) != kFngMagic) throw std::runtime_error("keine FEng-Datei (Kennung fehlt)");
+    if (fng.size < 8 || fng.read<uint32_t>(0) != kFngMagic)
+        throw std::runtime_error("keine FEng-Datei (Kennung fehlt)");
     FengPackage pkg;
     pkg.chunk_hash = chunk_hash;
     const uint32_t size = fng.read<uint32_t>(4);
@@ -323,8 +364,10 @@ FengPackage parse_feng_package(ByteView fng, uint32_t chunk_hash) {
     }
     if (pkg.name.empty()) throw std::runtime_error("FEng-Datei ohne PkHd");
     for (const SubChunk& c : parts) {
-        if (c.id == kResources) read_resources(c.data, pkg);
-        else if (c.id == kObjects) read_objects(c.data, pkg);
+        if (c.id == kResources)
+            read_resources(c.data, pkg);
+        else if (c.id == kObjects)
+            read_objects(c.data, pkg);
     }
     return pkg;
 }

@@ -29,7 +29,9 @@ constexpr float kWrongWayMinMph = 10.0f;      // 0x6b7b14
 constexpr float kResetProbeZ = 99999.1f;      // 0x4314a0: Bodenabfrage ab 0x47c34f8d
 constexpr double kResetHold = 2.0;            // 0x6b7b5c: nach einem Reset (car+0x888), I: Sperrzeit
 
-float deg(float d) { return d * (kPi / 180.0f); }
+float deg(float d) {
+    return d * (kPi / 180.0f);
+}
 
 // |a - b| als Winkel in [0, pi].
 float angle_between(float a, float b) {
@@ -135,7 +137,8 @@ std::vector<StartPose> Race::grid(int count) const {
         // NOLINTNEXTLINE(bugprone-integer-division): Reihennummer, ganzzahlig gewollt
         const float forward = float(k / 2) * kGridRowGap + kGridFirst;
         const float lateral = (k % 2 == 0) ? kGridLateral : -kGridLateral;
-        const RouteSample s = config_.reverse ? route_.at(route_.length() - forward, -lateral) : route_.at(forward, lateral);
+        const RouteSample s =
+            config_.reverse ? route_.at(route_.length() - forward, -lateral) : route_.at(forward, lateral);
         poses.push_back({{s.point.x, s.point.y, ground_z(s.point.x, s.point.y, kResetProbeZ, 0.0f)},
                          std::atan2(s.tangent.y, s.tangent.x)});
     }
@@ -244,8 +247,10 @@ void Race::count_crossings(int i) {
     const bool closed = route_.closed();
     auto wrap = [closed](float d) {
         if (closed) {
-            if (d < -kPercentWrap) d += 100.0f;
-            else if (d > kPercentWrap) d -= 100.0f;
+            if (d < -kPercentWrap)
+                d += 100.0f;
+            else if (d > kPercentWrap)
+                d -= 100.0f;
         }
         return d;
     };

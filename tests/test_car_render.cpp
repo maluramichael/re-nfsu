@@ -31,7 +31,9 @@ std::string fmt(float v) {
     return b;
 }
 
-bool approx(float a, float b, float eps) { return std::fabs(a - b) <= eps; }
+bool approx(float a, float b, float eps) {
+    return std::fabs(a - b) <= eps;
+}
 
 const CarCatalog& render_catalog(const std::string& game) {
     static CarCatalog c(game);
@@ -50,8 +52,8 @@ NFSU_TEST(car_render_sh_single_light) {
     sh_evaluate(sh, {0, 0, 1}, top);
     sh_evaluate(sh, {0, 0, -1}, bottom);
     sh_evaluate(sh, {1, 0, 0}, side);
-    check(top[0] > side[0] && side[0] > bottom[0], "SH: oben " + fmt(top[0]) + " > Seite " + fmt(side[0]) + " > unten " +
-                                                       fmt(bottom[0]));
+    check(top[0] > side[0] && side[0] > bottom[0],
+          "SH: oben " + fmt(top[0]) + " > Seite " + fmt(side[0]) + " > unten " + fmt(bottom[0]));
     // Irradianz einer Richtungsquelle nach Ramamoorthi/Hanrahan: E(n = l) ~ pi * 0.282095^2 * 4 ... hier nur die
     // Konstanten des Spiels: c0 = 0.282095 * 0.886227 - 0.247708 * 0.315392 * 2 (für z = 1), Gegenlicht * 0.95.
     const float c0 = (0.282095f * 0.886227f - 0.247708f * 0.315392f * 2.0f) * 0.95f;
@@ -60,10 +62,12 @@ NFSU_TEST(car_render_sh_single_light) {
     HarmonicCoeffs q;
     const float s = std::sqrt(0.5f);
     sh_add_light_pair(q, white, {0, s, s});
-    check(approx(q.c[6][0], 1.092548f * 0.5f * 0.429043f * 0.95f, 1e-5f), "SH: yz-Term mit 0.429043 = " + fmt(q.c[6][0]));
+    check(approx(q.c[6][0], 1.092548f * 0.5f * 0.429043f * 0.95f, 1e-5f),
+          "SH: yz-Term mit 0.429043 = " + fmt(q.c[6][0]));
     HarmonicCoeffs r;
     sh_add_light_pair(r, white, {s, s, 0});
-    check(approx(r.c[4][0], 1.092548f * 0.5f * 0.858086f * 0.95f, 1e-5f), "SH: xy-Term mit 0.858086 = " + fmt(r.c[4][0]));
+    check(approx(r.c[4][0], 1.092548f * 0.5f * 0.858086f * 0.95f, 1e-5f),
+          "SH: xy-Term mit 0.858086 = " + fmt(r.c[4][0]));
 }
 
 NFSU_TEST(car_render_sh_rotation) {
@@ -91,7 +95,8 @@ NFSU_TEST(car_render_sh_rotation) {
 
 NFSU_TEST(car_render_light_rig_constants) {
     // 0x542dc0 nähert e^-x: 1 - f(1) = 0.632.
-    check(approx(1.0f - sh_light_falloff(1.0f), 0.63212f, 2e-4f), "0x542dc0: 1 - f(1) = " + fmt(1.0f - sh_light_falloff(1.0f)));
+    check(approx(1.0f - sh_light_falloff(1.0f), 0.63212f, 2e-4f),
+          "0x542dc0: 1 - f(1) = " + fmt(1.0f - sh_light_falloff(1.0f)));
     check(approx(sh_light_falloff(0.0f), 1.0f, 1e-6f), "0x542dc0: f(0) = 1");
     // LocalEyePos 0x542c20: immer 2.78 m (Grenzen [0x6b6348] = [0x6b634c] = 2.78), Richtung zum Auge.
     Mat4 car = Mat4::identity();
@@ -110,7 +115,8 @@ NFSU_TEST(car_render_light_rig_constants) {
     const Vec3 fwd = light_frame_to_world({1, 0, 0}, {1, 0, 0});
     const Vec3 left = light_frame_to_world({0, 1, 0}, {1, 0, 0});
     const Vec3 up = light_frame_to_world({0, 0, 1}, {1, 0, 0});
-    check(approx(fwd.x, 1, 1e-5f) && approx(left.y, 1, 1e-5f) && approx(up.z, 1, 1e-5f), "Lichtrahmen 0x78ea30 (-y, -z, x)");
+    check(approx(fwd.x, 1, 1e-5f) && approx(left.y, 1, 1e-5f) && approx(up.z, 1, 1e-5f),
+          "Lichtrahmen 0x78ea30 (-y, -z, x)");
     // Helligkeitskanal auf 0.8 normiert (0x541fc0 mit [0x6f3e0c]).
     const HarmonicCoeffs sh = studio_harmonics_world({1, 0, 0}, CarLightingScene::FrontEnd);
     float n2 = 0;
@@ -160,7 +166,10 @@ NFSU_TEST_DATA(car_render_skin) {
     size_t paint = 0, other = 0;
     for (size_t i = 0; i < size_t(skin->width) * skin->height; ++i) {
         const uint8_t* p = &skin->pixels[i * 4];
-        if (p[0] == 15 && p[1] == 15 && p[2] == 141 && p[3] == 128) ++paint; else ++other;
+        if (p[0] == 15 && p[1] == 15 && p[2] == 141 && p[3] == 128)
+            ++paint;
+        else
+            ++other;
     }
     check(paint > 0 && other > 0, "Lackhaut: " + std::to_string(paint) + " Lackpixel (141, 15, 15, GLOSS 128), " +
                                       std::to_string(other) + " aus der Türlinie");
@@ -176,15 +185,28 @@ NFSU_TEST(car_render_cube_faces) {
     const Mat4 proj = CarEnvironment::face_projection();
     const Vec3 eye = {3, 4, 1};
     size_t bad = 0;
-    const Vec3 dirs[] = {{1, 0.2f, -0.3f}, {-1, 0.4f, 0.1f}, {0.1f, 1, 0.3f}, {0.3f, -1, -0.2f}, {0.2f, 0.1f, 1},
-                         {-0.4f, 0.3f, -1}};
+    const Vec3 dirs[] = {{1, 0.2f, -0.3f},  {-1, 0.4f, 0.1f}, {0.1f, 1, 0.3f},
+                         {0.3f, -1, -0.2f}, {0.2f, 0.1f, 1},  {-0.4f, 0.3f, -1}};
     for (const Vec3& v : dirs) {
         const float ax = std::fabs(v.x), ay = std::fabs(v.y), az = std::fabs(v.z);
         int face;
         float sc, tc, ma;
-        if (ax >= ay && ax >= az) { face = v.x > 0 ? 0 : 1; ma = ax; sc = v.x > 0 ? -v.z : v.z; tc = -v.y; }
-        else if (ay >= az) { face = v.y > 0 ? 2 : 3; ma = ay; sc = v.x; tc = v.y > 0 ? v.z : -v.z; }
-        else { face = v.z > 0 ? 4 : 5; ma = az; sc = v.z > 0 ? v.x : -v.x; tc = -v.y; }
+        if (ax >= ay && ax >= az) {
+            face = v.x > 0 ? 0 : 1;
+            ma = ax;
+            sc = v.x > 0 ? -v.z : v.z;
+            tc = -v.y;
+        } else if (ay >= az) {
+            face = v.y > 0 ? 2 : 3;
+            ma = ay;
+            sc = v.x;
+            tc = v.y > 0 ? v.z : -v.z;
+        } else {
+            face = v.z > 0 ? 4 : 5;
+            ma = az;
+            sc = v.z > 0 ? v.x : -v.x;
+            tc = -v.y;
+        }
         // Weltrichtung zu v (Ansichtsraum): w = v * R^T.
         const Vec3 w = {v.x * view.m[0][0] + v.y * view.m[0][1] + v.z * view.m[0][2],
                         v.x * view.m[1][0] + v.y * view.m[1][1] + v.z * view.m[1][2],

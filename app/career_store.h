@@ -19,7 +19,7 @@ struct Options;
 struct CareerStore {
     std::unique_ptr<Career> career;
     std::vector<CarPreset> presets;  // Autos der Gegner (FrontB 0x30220)
-    std::string path;  // leer: nicht speichern
+    std::string path;                // leer: nicht speichern
     std::unique_ptr<CareerRun> run;  // laufendes Event, überlebt die Moduswechsel zwischen den Etappen
     DirectRun direct;                // -event-id, -autocareer
 

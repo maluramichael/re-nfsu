@@ -14,14 +14,20 @@ constexpr float kAngle16ToRad = 2 * kPi / 65536.0f;  // 0x6cc980 = 9.58738e-05
 constexpr float kTicksToSeconds = 0.00025f;          // 0x6cca38: Uhr 0x73ad34 zählt 4000 je Sekunde
 
 // _ftol (0x674898): Abschneiden zur Null hin.
-inline int ftol(float v) { return static_cast<int>(v); }
+inline int ftol(float v) {
+    return static_cast<int>(v);
+}
 
 // Angle16_Sin 0x564b10: Sinus eines u16-Winkels. Das Original nutzt eine Taylorreihe bis x^9
 // (0x6cca8c..0x6cca80) nach Rückfaltung in -pi/2..pi/2; Abweichung zu std::sin unter 1e-6.
 float sin16(int angle);
-inline float cos16(int angle) { return sin16(angle + 0x4000); }
+inline float cos16(int angle) {
+    return sin16(angle + 0x4000);
+}
 // sin(a) / sin(a + 0x4000), so wie SetDesired 0x48ba48 und BuildProjection 0x40de9d den Tangens bilden.
-inline float tan16(int angle) { return sin16(angle) / cos16(angle); }
+inline float tan16(int angle) {
+    return sin16(angle) / cos16(angle);
+}
 
 // Atan2ToAngle16 0x564db0: Winkel von (x, y) als s16. Das Original liest eine Arkustangens-Tabelle
 // (0x564cd0); hier std::atan2, gerundet auf ganze Einheiten (Tabellenfehler nicht nachgebaut, vermutet < 1).

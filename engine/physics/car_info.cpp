@@ -16,7 +16,9 @@ constexpr uint32_t kCarTypeInfoChunk = 0x00034600;
 constexpr size_t kRecordSize = 0xc90;
 constexpr size_t kPhys = 0x110;  // CarPhysicsInfo im Datensatz (carinfo.py PHYS)
 
-Vec3 read_vec3(const ByteView& v, size_t o) { return {v.read<float>(o), v.read<float>(o + 4), v.read<float>(o + 8)}; }
+Vec3 read_vec3(const ByteView& v, size_t o) {
+    return {v.read<float>(o), v.read<float>(o + 4), v.read<float>(o + 8)};
+}
 
 template <size_t N>
 std::array<float, N> read_floats(const ByteView& v, size_t o) {
@@ -267,7 +269,8 @@ std::vector<CarInfo> load_car_infos(const ChunkFile& globalb) {
         if (records.size % kRecordSize != 0)
             throw std::runtime_error(globalb.name() + ": Chunk 0x34600 hat " + std::to_string(records.size) +
                                      " Byte, kein Vielfaches von 0xc90");
-        for (size_t o = 0; o < records.size; o += kRecordSize) cars.push_back(parse_record(records.sub(o, kRecordSize)));
+        for (size_t o = 0; o < records.size; o += kRecordSize)
+            cars.push_back(parse_record(records.sub(o, kRecordSize)));
     }
     if (cars.empty()) throw std::runtime_error(globalb.name() + ": kein CarTypeInfo-Chunk 0x34600");
     return cars;

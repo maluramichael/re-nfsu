@@ -68,7 +68,9 @@ void ChaseCamera::notify_vehicle_impact(float impulse) {
     }
 }
 
-void ChaseCamera::cut() { pending_cut_ = true; }
+void ChaseCamera::cut() {
+    pending_cut_ = true;
+}
 
 Mat4 ChaseCamera::projection(float width, float height) const {
     return game_projection(view_.fov, width, height, view_.near_plane, view_.far_plane);

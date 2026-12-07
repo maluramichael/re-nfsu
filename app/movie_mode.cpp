@@ -54,8 +54,10 @@ ModeRequest with_movies(const std::string& data_dir, const std::vector<std::stri
 }
 
 MovieMode::MovieMode(Context& ctx, const ModeRequest& request) : ctx_(ctx), files_(request.movies) {
-    if (request.then) then_ = *request.then;
-    else then_.mode = "menu";
+    if (request.then)
+        then_ = *request.then;
+    else
+        then_.mode = "menu";
     ctx.audio.stop_all();
     ctx.window.set_escape_closes(false);
     SetWindowTextA(ctx.window.handle(), "nfsu");

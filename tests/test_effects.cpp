@@ -8,6 +8,7 @@
 #include <string>
 
 #include "assets/chunk.h"
+#include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
 #include "fx/car_effects.h"
@@ -16,7 +17,6 @@
 #include "fx/particle_defs.h"
 #include "fx/particle_system.h"
 #include "fx/speed_blur.h"
-#include "check.h"
 #include "shaders/filter_ps.h"
 #include "shaders/filter_vs.h"
 #include "shaders/particle_ps.h"
@@ -28,7 +28,9 @@ using namespace nfsu::fx;
 
 namespace {
 
-bool near_eq(float a, float b, float eps = 1e-5f) { return std::fabs(a - b) <= eps; }
+bool near_eq(float a, float b, float eps = 1e-5f) {
+    return std::fabs(a - b) <= eps;
+}
 
 std::vector<ParticleEmitterDef> load_defs(const std::string& game_dir) {
     return load_particle_defs(ChunkFile::load(path_join(path_join(game_dir, "Global"), "GLOBALB.BUN")));
@@ -112,7 +114,8 @@ NFSU_TEST_DATA(effects_particle_defs) {
     const auto defs = load_defs(game_dir);
     check(defs.size() == 90, "GLOBALB: 90 Partikel-Definitionen (Chunk 0x35021), ist " + std::to_string(defs.size()));
     bool keys_ok = true;
-    for (const auto& d : defs) keys_ok = keys_ok && d.key == string_hash(d.name) && d.texture_hash == string_hash(d.texture_name);
+    for (const auto& d : defs)
+        keys_ok = keys_ok && d.key == string_hash(d.name) && d.texture_hash == string_hash(d.texture_name);
     check(keys_ok, "Schlüssel +0x08 = bStringHash(Name), +0x0c = bStringHash(Texturname)");
 
     const ParticleEmitterDef* smoke = find_def(defs, "XETT_RoadSk_SmkA");

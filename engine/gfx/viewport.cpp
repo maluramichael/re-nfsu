@@ -8,18 +8,25 @@ namespace nfsu {
 
 const char* window_mode_name(WindowMode m) {
     switch (m) {
-        case WindowMode::Windowed: return "windowed";
-        case WindowMode::Borderless: return "borderless";
-        case WindowMode::Exclusive: return "exclusive";
+        case WindowMode::Windowed:
+            return "windowed";
+        case WindowMode::Borderless:
+            return "borderless";
+        case WindowMode::Exclusive:
+            return "exclusive";
     }
     return "?";
 }
 
 bool parse_window_mode(const std::string& s, WindowMode& out) {
-    if (s == "windowed" || s == "window") out = WindowMode::Windowed;
-    else if (s == "borderless" || s == "fullscreen") out = WindowMode::Borderless;
-    else if (s == "exclusive") out = WindowMode::Exclusive;
-    else return false;
+    if (s == "windowed" || s == "window")
+        out = WindowMode::Windowed;
+    else if (s == "borderless" || s == "fullscreen")
+        out = WindowMode::Borderless;
+    else if (s == "exclusive")
+        out = WindowMode::Exclusive;
+    else
+        return false;
     return true;
 }
 

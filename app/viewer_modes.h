@@ -10,10 +10,10 @@
 #include "gfx/car_environment.h"
 #include "gfx/texture_cache.h"
 #include "mode.h"
-#include "wall_overlay.h"
 #include "scene/car_model.h"
 #include "scene/city.h"
 #include "scene/free_camera.h"
+#include "wall_overlay.h"
 
 namespace nfsu::app {
 

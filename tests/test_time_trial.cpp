@@ -40,7 +40,8 @@ std::vector<float> accel_table(const CarInfo& info, bool nitro) {
         count[bin] += 1.0f;
     }
     float last = 8.0f;
-    for (size_t k = 0; k < accel.size(); ++k) accel[k] = last = count[k] > 0 ? accel[k] / count[k] : (k < 10 ? last : 0.0f);
+    for (size_t k = 0; k < accel.size(); ++k)
+        accel[k] = last = count[k] > 0 ? accel[k] / count[k] : (k < 10 ? last : 0.0f);
     return accel;
 }
 
@@ -137,14 +138,15 @@ NFSU_TEST_DATA(race_time_trials) {
                             me.finish_time, career.car().c_str(), double(sim.racer(0).vehicle->info().nitrous_seconds),
                             double(own));
                 if (all)
-                    std::printf(", bestes freies Auto %.1f s (%s), mit Junkman %.1f s (%s)", double(best), best_car.c_str(),
-                                double(best_junkman), best_junkman_car.c_str());
+                    std::printf(", bestes freies Auto %.1f s (%s), mit Junkman %.1f s (%s)", double(best),
+                                best_car.c_str(), double(best_junkman), best_junkman_car.c_str());
                 std::puts("");
             }
         }
         career.start_event(id);
         career.win_event(id, 1);
-        for (const CareerReward& r : e.rewards)  // Junkman-Teile: Art 0, Stufe 4 (im Original; unser Spiel vergibt keine)
+        for (const CareerReward& r :
+             e.rewards)  // Junkman-Teile: Art 0, Stufe 4 (im Original; unser Spiel vergibt keine)
             for (int path = 0; path < kUpgradePaths; ++path)
                 if (r.kind == 0 && r.arg == 4 && int(r.value) == upgrade_category(path)) junkman[size_t(path)] = true;
     }

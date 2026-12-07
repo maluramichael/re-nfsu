@@ -8,8 +8,8 @@
 #include <cstdlib>
 #include <stdexcept>
 
-#include "core/log.h"
 #include "career_store.h"
+#include "core/log.h"
 #include "display.h"
 #include "frontend/feng_hash.h"
 #include "game/career_race.h"
@@ -23,12 +23,12 @@
 namespace nfsu::app {
 namespace {
 
-constexpr float kFinishLinger = 4.0f;  // Sekunden nach dem Ziel bis zum Ergebnis
+constexpr float kFinishLinger = 4.0f;   // Sekunden nach dem Ziel bis zum Ergebnis
 constexpr double kAutoRaceLimit = 900;  // -autocareer: ein Rennen ohne Ziel wird nach dieser Rennzeit gewertet
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
-CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint, const std::string& rim,
-                     const CarPreset* preset) {
+CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint,
+                     const std::string& rim, const CarPreset* preset) {
     CarOptions o;
     if (!paint.empty()) o.paint = paint;
     o.rim = rim;
@@ -49,16 +49,24 @@ std::string format_time(double s) {
     return buf;
 }
 
-int32_t ticks(double seconds) { return int32_t(seconds * hud::kTicksPerSecond); }
+int32_t ticks(double seconds) {
+    return int32_t(seconds * hud::kTicksPerSecond);
+}
 
 // Blickrichtung aus einer Ansichtsmatrix wie Mat4::look_at (Zeilenvektoren): dritte Spalte der Drehung.
-Vec3 view_forward(const Mat4& v) { return normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]}); }
+Vec3 view_forward(const Mat4& v) {
+    return normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
+}
 
 }  // namespace
 
 RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
-    : ctx_(ctx), track_id_(std::atoi(request.track.c_str())), reverse_(request.reverse), from_menu_(request.from_menu),
-      event_(request.event), request_(request),
+    : ctx_(ctx),
+      track_id_(std::atoi(request.track.c_str())),
+      reverse_(request.reverse),
+      from_menu_(request.from_menu),
+      event_(request.event),
+      request_(request),
       textures_(ctx.device.get()) {
     const Options& opt = ctx.options;
     IDirect3DDevice9* d3d = ctx.device.get();
@@ -109,7 +117,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         const SimRacer& r = sim_->racer(k);
         const bool human = k == 0;
-        const std::string paint = human && request.car == opt.car ? opt.paint : human ? "" : kOpponentPaints[(k - 1) % 3];
+        const std::string paint = human && request.car == opt.car ? opt.paint
+                                  : human                         ? ""
+                                                                  : kOpponentPaints[(k - 1) % 3];
         // Karrieregegner tragen Lack und Anbauteile ihres Presets.
         const CarPreset* preset = run && !human && k < run->entrants().size()
                                       ? find_car_preset(ctx.career->presets, run->entrants()[k].preset)
@@ -167,33 +177,44 @@ void RaceSession::release_device_resources() {
 
 void RaceSession::log_events() {
     for (const RaceEvent& e : sim_->take_events()) {
-        const char* who = e.racer >= 0 && size_t(e.racer) < sim_->racer_count() ? sim_->racer(size_t(e.racer)).car.c_str() : "-";
+        const char* who =
+            e.racer >= 0 && size_t(e.racer) < sim_->racer_count() ? sim_->racer(size_t(e.racer)).car.c_str() : "-";
         switch (e.type) {
-        case RaceEventType::Countdown: log_line("Rennen: Countdown %d", e.value); break;
-        case RaceEventType::Go: log_line("Rennen: LOS"); break;
-        case RaceEventType::Checkpoint: break;
-        case RaceEventType::LapCompleted:
-            log_line("Rennen: %s Runde %d in %s", who, e.value, format_time(e.time).c_str());
-            break;
-        case RaceEventType::Finished:
-            log_line("Rennen: %s im Ziel, Platz %d, %s", who, e.value, format_time(e.time).c_str());
-            break;
-        case RaceEventType::KnockedOut:
-            log_line("Rennen: %s ausgeschieden, Platz %d, %s", who, e.value, format_time(e.time).c_str());
-            break;
-        case RaceEventType::WrongWayOn: log_line("Rennen: %s Falschfahrt", who); break;
-        case RaceEventType::WrongWayOff: log_line("Rennen: %s wieder richtig", who); break;
-        case RaceEventType::Retired:
-            log_line("Rennen: %s ausgeschieden, %s", who, e.value == kDragBlownEngine ? "Motorschaden" : "Totalschaden");
-            break;
-        case RaceEventType::Reset:
-            log_line("Rennen: %s zurückgesetzt auf (%.1f, %.1f, %.1f)", who, e.pose.position.x, e.pose.position.y,
-                     e.pose.position.z);
-            if (e.racer == 0) {
-                chase_->cut();
-                fx_->camera_cut();
-            }
-            break;
+            case RaceEventType::Countdown:
+                log_line("Rennen: Countdown %d", e.value);
+                break;
+            case RaceEventType::Go:
+                log_line("Rennen: LOS");
+                break;
+            case RaceEventType::Checkpoint:
+                break;
+            case RaceEventType::LapCompleted:
+                log_line("Rennen: %s Runde %d in %s", who, e.value, format_time(e.time).c_str());
+                break;
+            case RaceEventType::Finished:
+                log_line("Rennen: %s im Ziel, Platz %d, %s", who, e.value, format_time(e.time).c_str());
+                break;
+            case RaceEventType::KnockedOut:
+                log_line("Rennen: %s ausgeschieden, Platz %d, %s", who, e.value, format_time(e.time).c_str());
+                break;
+            case RaceEventType::WrongWayOn:
+                log_line("Rennen: %s Falschfahrt", who);
+                break;
+            case RaceEventType::WrongWayOff:
+                log_line("Rennen: %s wieder richtig", who);
+                break;
+            case RaceEventType::Retired:
+                log_line("Rennen: %s ausgeschieden, %s", who,
+                         e.value == kDragBlownEngine ? "Motorschaden" : "Totalschaden");
+                break;
+            case RaceEventType::Reset:
+                log_line("Rennen: %s zurückgesetzt auf (%.1f, %.1f, %.1f)", who, e.pose.position.x, e.pose.position.y,
+                         e.pose.position.z);
+                if (e.racer == 0) {
+                    chase_->cut();
+                    fx_->camera_cut();
+                }
+                break;
         }
     }
 }
@@ -255,8 +276,10 @@ void RaceSession::update_results(float dt) {
 
 void RaceSession::update(float dt) {
     if (paused_ || post_) {
-        if (paused_) update_pause();
-        else update_results(dt);
+        if (paused_)
+            update_pause();
+        else
+            update_results(dt);
         update_hud(dt);
         return;
     }
@@ -301,8 +324,9 @@ void RaceSession::update(float dt) {
     fx_->update(game_dt, fx_cars, chase_->eye(), chase_->view());
 
     const EngineInfo& e = player.info().engine;
-    const float throttle = sim_->drag() ? sim_->racer(0).last_controls.throttle
-                           : sim_->racer(0).ai ? 0.7f : controls_.throttle;
+    const float throttle = sim_->drag()        ? sim_->racer(0).last_controls.throttle
+                           : sim_->racer(0).ai ? 0.7f
+                                               : controls_.throttle;
     ctx_.audio.set_engine((player.rpm() - e.idle_rpm) / (std::max)(1.0f, e.max_rpm - e.idle_rpm), throttle);
 
     const bool given_up = ctx_.options.autocareer > 0 && sim_->race().race_time() > kAutoRaceLimit;
@@ -333,7 +357,7 @@ void RaceSession::update_hud(float dt) {
     s.shift_pending = v.shifting();
     s.shift_up_rpm = v.gear() >= 1 ? v.shift_up_rpm(v.gear()) : 0.0f;
     s.shift_class = v.performance_class();
-    s.nitro_seconds = v.nitrous_total();  // car+0x3f0 = CarState+0x3b0
+    s.nitro_seconds = v.nitrous_total();       // car+0x3f0 = CarState+0x3b0
     s.shift_light_mode = !input_.automatic();  // Schaltlicht nur mit Schaltgetriebe (Spieler +0x23)
 
     s.laps_done = (std::max)(0, me.display_lap(race.lap_target()) - 1);
@@ -428,8 +452,8 @@ void RaceSession::update_status(float dt) {
             const RacerStatus& s = race.racer(i);
             log_line("Stand %s %s: (%.0f, %.0f, %.1f) %.0f km/h Gang %d, Runde %d, %.1f %%, Platz %d%s",
                      format_time(race.race_time()).c_str(), sim_->racer(i).car.c_str(), v.position().x, v.position().y,
-                     v.position().z, v.speed() * 3.6f, v.gear(), s.display_lap(race.lap_target()), s.percent, s.position,
-                     s.wrong_way ? ", falsch herum" : "");
+                     v.position().z, v.speed() * 3.6f, v.gear(), s.display_lap(race.lap_target()), s.percent,
+                     s.position, s.wrong_way ? ", falsch herum" : "");
         }
     }
 }
@@ -478,18 +502,21 @@ void RaceSession::draw() {
         }
     }
     if (environment_) {
-        environment_->render(d3d, view.eye, view.view, [&](const Mat4& v, const Mat4& p, int) {
-            setup_fixed_function(d3d);
-            CityView face = view;
-            face.view = v;
-            face.projection = p;
-            face.forward = view_forward(v);
-            face.viewport_width = float(CarEnvironment::kEdge);
-            face.headlight_car = nullptr;
-            face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
-            face.options.headlights = 0;
-            city_->draw(d3d, textures_, face);
-        }, clear_color());
+        environment_->render(
+            d3d, view.eye, view.view,
+            [&](const Mat4& v, const Mat4& p, int) {
+                setup_fixed_function(d3d);
+                CityView face = view;
+                face.view = v;
+                face.projection = p;
+                face.forward = view_forward(v);
+                face.viewport_width = float(CarEnvironment::kEdge);
+                face.headlight_car = nullptr;
+                face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
+                face.options.headlights = 0;
+                city_->draw(d3d, textures_, face);
+            },
+            clear_color());
         scene.environment = environment_.get();
         setup_fixed_function(d3d);
     }

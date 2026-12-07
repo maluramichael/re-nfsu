@@ -31,7 +31,8 @@ Font parse_font(ByteView p, const std::string& where) {
     f.line_height = float(fntf.data[0x12]) + float(fntf.data[0x13]);
     const uint32_t table = fntf.read<uint32_t>(0x14);
     const size_t entry = (flags & kWideGlyphs) ? 16 : 12;
-    if (entry != 16) throw std::runtime_error(where + ": Schrift " + f.name + " mit 12-Byte-Glyphen (nicht unterstützt)");
+    if (entry != 16)
+        throw std::runtime_error(where + ": Schrift " + f.name + " mit 12-Byte-Glyphen (nicht unterstützt)");
     for (uint16_t k = 0; k < count; ++k) {
         const ByteView e = fntf.sub(table + size_t(k) * entry, entry);
         Glyph g;
@@ -74,8 +75,10 @@ const Font* find_font(const std::vector<Font>& fonts, uint32_t hash) {
     for (int pass = 0; pass < 2; ++pass) {
         for (const Font& f : fonts)
             if (f.hash == hash) return &f;
-        if (hash == 0x9583aa1au) hash = 0x5b9d88b9u;  // Ersatztabelle Speed.exe 0x6f9490
-        else break;
+        if (hash == 0x9583aa1au)
+            hash = 0x5b9d88b9u;  // Ersatztabelle Speed.exe 0x6f9490
+        else
+            break;
     }
     return nullptr;
 }

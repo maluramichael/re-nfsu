@@ -25,11 +25,10 @@ const D3DVERTEXELEMENT9 kWorldElements[] = {
     {0, 16, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
     D3DDECL_END()};
 
-const D3DVERTEXELEMENT9 kLitElements[] = {
-    {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-    {0, 24, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-    {0, 28, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-    D3DDECL_END()};
+const D3DVERTEXELEMENT9 kLitElements[] = {{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
+                                          {0, 24, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
+                                          {0, 28, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
+                                          D3DDECL_END()};
 
 // 60-Byte-Vertex (worldbone.efx VS_INPUT position, normal, color, texcoord, blendweight, blendindices).
 const D3DVERTEXELEMENT9 kBoneElements[] = {
@@ -64,7 +63,9 @@ WorldShaders::WorldShaders(IDirect3DDevice9* device, const std::array<uint32_t, 
     ramp_->UnlockRect(0);
 }
 
-void WorldShaders::bind(IDirect3DDevice9* device, Program p) const { programs_[p]->bind(device); }
+void WorldShaders::bind(IDirect3DDevice9* device, Program p) const {
+    programs_[p]->bind(device);
+}
 
 bool WorldShaders::ensure_reflection_target(IDirect3DDevice9* device) {
     if (reflection_) return true;
@@ -72,8 +73,8 @@ bool WorldShaders::ensure_reflection_target(IDirect3DDevice9* device) {
     if (FAILED(device->CreateTexture(kReflectionWidth, kReflectionHeight, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
                                      D3DPOOL_DEFAULT, reflection_.put(), nullptr)) ||
         FAILED(reflection_->GetSurfaceLevel(0, reflection_surface_.put())) ||
-        FAILED(device->CreateDepthStencilSurface(kReflectionWidth, kReflectionHeight, D3DFMT_D24S8,
-                                                 D3DMULTISAMPLE_NONE, 0, TRUE, reflection_depth_.put(), nullptr))) {
+        FAILED(device->CreateDepthStencilSurface(kReflectionWidth, kReflectionHeight, D3DFMT_D24S8, D3DMULTISAMPLE_NONE,
+                                                 0, TRUE, reflection_depth_.put(), nullptr))) {
         log_line("Straßenspiegelung: Ziel 320 x 240 nicht anlegbar, zeichne ohne");
         release_default_pool();
         reflection_failed_ = true;

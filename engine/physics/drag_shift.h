@@ -21,20 +21,24 @@ constexpr uint32_t kGoodShiftLabel = 0x27d2dd45;     // "Good Shift!"
 constexpr uint32_t kShortShiftLabel = 0x2303d76c;    // "Short Shift!"
 constexpr uint32_t kOverRevLabel = 0x27d75cd8;       // "Over Rev!"
 uint32_t shift_message(float quality);
-inline bool perfect_shift(float quality) { return quality > 0.5f; }  // UpdateLapCounts 0x433d45
+inline bool perfect_shift(float quality) {
+    return quality > 0.5f;
+}  // UpdateLapCounts 0x433d45
 
 // Schaltlicht von HudTachDrag 0x4a4a50: unter u - 0.475 W - 1500 Grundfarbe, bis u - 0.475 W Anlauf (blau),
 // bis u + 0.05 W grün, darüber rot. Sichtbar ab u - 0.95 W.
 enum class ShiftLight { Base, Approach, Shift, TooLate };
 ShiftLight shift_light(float rpm, float shift_rpm, float window);
-inline bool shift_light_visible(float rpm, float shift_rpm, float window) { return rpm > shift_rpm - 0.95f * window; }
+inline bool shift_light_visible(float rpm, float shift_rpm, float window) {
+    return rpm > shift_rpm - 0.95f * window;
+}
 
 // Motorhitze, Engine::Update 0x46ca90 (nur Drag).
 struct EngineHeat {
-    float heat = 0;         // Engine+0x8c, 0..1 (Totalschaden: 1.5)
-    float clock = 0;        // +0x90: Zeit der letzten Rechnung in s
-    float hot_since = 0;    // +0x98: Beginn der Zeit über 0.95
-    bool blown = false;     // +0x94: Motorschaden
+    float heat = 0;       // Engine+0x8c, 0..1 (Totalschaden: 1.5)
+    float clock = 0;      // +0x90: Zeit der letzten Rechnung in s
+    float hot_since = 0;  // +0x98: Beginn der Zeit über 0.95
+    bool blown = false;   // +0x94: Motorschaden
 };
 // hold: Rennen läuft noch nicht oder erster Gang mit guter Startgüte, dann steht die Hitzeuhr.
 void update_heat(EngineHeat& h, float now, float rpm, float redline_rpm, bool hold);

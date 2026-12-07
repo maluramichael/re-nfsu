@@ -63,7 +63,8 @@ std::vector<frontend::ResultRow> time_rows(const RaceSimulation& sim, const Care
         r.name = k == 0 ? "Player" : name_of(id, sim.racer(k).car);
         r.car = sim.racer(k).car;
         r.time = s.finished ? format_time(s.finish_time) : "--:--.--";
-        if (s.finished && !s.knocked_out && !s.retired && place > 0 && winner > 0) r.lead = "+" + format_time(s.finish_time - winner);
+        if (s.finished && !s.knocked_out && !s.retired && place > 0 && winner > 0)
+            r.lead = "+" + format_time(s.finish_time - winner);
         if (s.knocked_out) {  // 0x49d5b0, Zustand 3: "Knocked Out" statt der Zeit
             const std::u16string* text = language.find(0x5d82dba2);
             r.time = text ? frontend::to_utf8(*text) : "Knocked Out";
@@ -93,12 +94,13 @@ ModeRequest career_race_request(const CareerStore& store) {
     next.career = true;
     next.levels = store.career->levels();  // eingebaute Leistungsteile
     log_line("Karriere: Event %u, Etappe %d von %d, Strecke %d%s, %s, %d Runde(n), %u Gegner, Schwierigkeit %d",
-             run.event().id, run.stage_index() + 1, run.stage_count(), run.stage().track, next.reverse ? " rückwärts" : "",
-             next.event.c_str(), int(run.stage().laps), unsigned(run.entrants().size() - 1), run.difficulty());
+             run.event().id, run.stage_index() + 1, run.stage_count(), run.stage().track,
+             next.reverse ? " rückwärts" : "", next.event.c_str(), int(run.stage().laps),
+             unsigned(run.entrants().size() - 1), run.difficulty());
     for (size_t k = 1; k < run.entrants().size(); ++k) {
         const CarPreset* preset = find_car_preset(store.presets, run.entrants()[k].preset);
-        log_line("Karriere: Gegner %s fährt %s (Preset %s)", run.entrants()[k].name.c_str(), run.entrants()[k].car.c_str(),
-                 preset ? preset->key.c_str() : "unbekannt");
+        log_line("Karriere: Gegner %s fährt %s (Preset %s)", run.entrants()[k].name.c_str(),
+                 run.entrants()[k].car.c_str(), preset ? preset->key.c_str() : "unbekannt");
     }
     return next;
 }
@@ -132,7 +134,8 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
             for (const StageRow& r : rows)
                 if (r.id == 0)
                     log_line("Autocareer: Etappe %d von Event %u als Sieg gewertet (gefahren: Platz %d, %.1f s%s)",
-                             run_->stage_index() + 1, run_->event().id, r.place, r.time, r.finished ? "" : ", nicht im Ziel");
+                             run_->stage_index() + 1, run_->event().id, r.place, r.time,
+                             r.finished ? "" : ", nicht im Ziel");
             rows = career_forced_win(*run_, std::move(rows));
             ctx.career->direct.event_forced = true;
         }
@@ -152,9 +155,9 @@ void PostRace::show_results() {
     shown_for_ = 0;
     frontend::PackagePlayer* p = hud_.show_screen("PostRaceResults.fng");
     const bool tournament = run_ && run_->is_tournament();
-    frontend::fill_post_race_results(*p, tournament ? frontend::tournament_rows(*run_, false)
-                                                : time_rows(sim_, run_, hud_.language()),
-                                     hud_.language());
+    frontend::fill_post_race_results(
+        *p, tournament ? frontend::tournament_rows(*run_, false) : time_rows(sim_, run_, hud_.language()),
+        hud_.language());
     log_line("Rennen: Ergebnis");
 }
 
@@ -182,8 +185,8 @@ void PostRace::show_drag_stats(size_t racer) {
     s.perfect = c.perfect;
     s.shifts = c.shifts;
     frontend::fill_drag_stats(*hud_.show_screen("PostRaceStats.fng"), s);
-    log_line("Rennen: Statistik %s %s, Höchsttempo %d km/h, %d von %d Schaltungen perfekt", sim_.racer(racer).car.c_str(),
-             home ? s.time.c_str() : "ohne Zeit", s.top_speed_kmh, s.perfect, s.shifts);
+    log_line("Rennen: Statistik %s %s, Höchsttempo %d km/h, %d von %d Schaltungen perfekt",
+             sim_.racer(racer).car.c_str(), home ? s.time.c_str() : "ohne Zeit", s.top_speed_kmh, s.perfect, s.shifts);
 }
 
 void PostRace::show_standings() {
@@ -205,22 +208,28 @@ void PostRace::show_menu() {
 std::optional<ModeRequest> PostRace::choose(PostRaceAction action) {
     switch (action) {
         case PostRaceAction::Continue:
-        case PostRaceAction::QuitTournament: return leave_career_race(ctx_);
+        case PostRaceAction::QuitTournament:
+            return leave_career_race(ctx_);
         case PostRaceAction::NextRace:
             if (!run_->advance()) return std::nullopt;
             return career_race_request(*ctx_.career);
         case PostRaceAction::Restart:
-        case PostRaceAction::RestartRace: run_->restart_stage(); return career_race_request(*ctx_.career);
-        case PostRaceAction::RestartEvent: run_->restart_event(); return career_race_request(*ctx_.career);
-        case PostRaceAction::Statistics: break;
+        case PostRaceAction::RestartRace:
+            run_->restart_stage();
+            return career_race_request(*ctx_.career);
+        case PostRaceAction::RestartEvent:
+            run_->restart_event();
+            return career_race_request(*ctx_.career);
+        case PostRaceAction::Statistics:
+            break;
     }
     return std::nullopt;
 }
 
 std::optional<ModeRequest> PostRace::update(const PostRaceKeys& keys, float dt) {
     shown_for_ += dt;
-    const bool pilot = ctx_.options.autocareer > 0 ? shown_for_ > kAutoPage
-                                                  : ctx_.options.test_pilot && shown_for_ > kPilotPage;
+    const bool pilot =
+        ctx_.options.autocareer > 0 ? shown_for_ > kAutoPage : ctx_.options.test_pilot && shown_for_ > kPilotPage;
     if (page_ != Page::Menu) {
         if (page_ == Page::DragStats) {
             const size_t n = sim_.racer_count();
@@ -233,8 +242,10 @@ std::optional<ModeRequest> PostRace::update(const PostRaceKeys& keys, float dt) 
             return std::nullopt;
         }
         if (!run_) return ModeRequest{"menu", "", false, false};
-        if (page_ != Page::Standings && run_->is_tournament()) show_standings();
-        else show_menu();
+        if (page_ != Page::Standings && run_->is_tournament())
+            show_standings();
+        else
+            show_menu();
         return std::nullopt;
     }
     frontend::PackagePlayer* p = hud_.screen();

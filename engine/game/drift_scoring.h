@@ -32,25 +32,25 @@ StyleItemDesc load_style_item(const ChunkFile& globalb, int row);
 
 struct DriftFrame {
     float dt = 0;
-    double now = 0;            // Uhr in s (steigt, auch im Countdown)
-    float speed = 0;           // car+0x3d4
-    float forward_speed = 0;   // car+0x3d0
-    float slip = 0;            // rad (0x464ea0: 0 unter 1 m/s vorwärts)
-    float yaw_rate = 0;        // car+0xd0 +8
-    float progress = 0;        // Runden plus Rundenanteil ([car+0x1c]+0x14)
-    int lap = 0;               // [car+0x1c]+9
-    bool wrong_way = false;    // Player+0x4ac
-    int bonus_wheels = 0;      // Räder auf Belag 3
-    float top_speed = 0;       // theoretische Höchstgeschwindigkeit (0x580240)
-    float impact = 0;          // größter Stoß des Bilds (Ereignis +0x60)
-    bool wall = false;         // Stoß an der Strecke (Kollisionsart 3, vermutet)
-    float x = 0, y = 0;        // Lage für die Zonen Typ 6 (car+0x800)
-    bool finished = false;     // Player+0x58
+    double now = 0;           // Uhr in s (steigt, auch im Countdown)
+    float speed = 0;          // car+0x3d4
+    float forward_speed = 0;  // car+0x3d0
+    float slip = 0;           // rad (0x464ea0: 0 unter 1 m/s vorwärts)
+    float yaw_rate = 0;       // car+0xd0 +8
+    float progress = 0;       // Runden plus Rundenanteil ([car+0x1c]+0x14)
+    int lap = 0;              // [car+0x1c]+9
+    bool wrong_way = false;   // Player+0x4ac
+    int bonus_wheels = 0;     // Räder auf Belag 3
+    float top_speed = 0;      // theoretische Höchstgeschwindigkeit (0x580240)
+    float impact = 0;         // größter Stoß des Bilds (Ereignis +0x60)
+    bool wall = false;        // Stoß an der Strecke (Kollisionsart 3, vermutet)
+    float x = 0, y = 0;       // Lage für die Zonen Typ 6 (car+0x800)
+    bool finished = false;    // Player+0x58
 };
 
 struct DriftScore {
     std::string name;
-    int id = 0;          // Spieler 0, Wertungsgegner 100 + j
+    int id = 0;  // Spieler 0, Wertungsgegner 100 + j
     bool human = false;
     float points = 0;
 };
@@ -63,8 +63,7 @@ public:
     // der Strecke, direction: Auswahl der Zonen (0 vorwärts, 1 rückwärts). Gegner bekommen die Namen aus names.
     DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuning, int perf_class, float perf_measure,
                  int difficulty, const std::vector<TrackZone>& zones, int direction, std::vector<std::string> names,
-                 uint32_t seed,
-                 const std::vector<int>& skills = {}, float event_factor = 1.0f);
+                 uint32_t seed, const std::vector<int>& skills = {}, float event_factor = 1.0f);
 
     void update(const DriftFrame& f);
 
@@ -75,10 +74,10 @@ public:
     float current() const { return item_.current; }      // laufende Driftpunkte
     float total() const { return item_.total; }          // gutgeschriebene Driftpunkte (Rangliste)
     bool valid() const { return item_.state == kValid; }
-    bool banked() const { return item_.state == kBanked; }   // Bild der Gutschrift
-    bool dropped() const { return item_.state == kDropped; } // Bild des Verfalls
-    float best() const { return best_; }                // beste Einzeldrift (+0x30)
-    float reset_countdown() const { return countdown_; } // +0x28, -1 ohne
+    bool banked() const { return item_.state == kBanked; }    // Bild der Gutschrift
+    bool dropped() const { return item_.state == kDropped; }  // Bild des Verfalls
+    float best() const { return best_; }                      // beste Einzeldrift (+0x30)
+    float reset_countdown() const { return countdown_; }      // +0x28, -1 ohne
     bool take_reset_request();
     // Rangliste, absteigend nach Punkten; Platz des Spielers 1..n.
     const std::vector<DriftScore>& leaderboard() const { return board_; }
@@ -125,7 +124,7 @@ private:
     bool collision_lock_ = false;  // +0x11
     Item item_;
     float best_ = 0;
-    float opponent_scale_ = 1;     // E * P
+    float opponent_scale_ = 1;  // E * P
     std::vector<Opponent> opponents_;
     std::vector<Zone> zones_;
     std::vector<DriftScore> board_;

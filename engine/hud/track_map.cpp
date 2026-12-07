@@ -18,8 +18,8 @@ constexpr float kPi = 3.14159265358979f;
 const MapModeRow kRows[12] = {
     {0xffff, 200, 0, 0, 150, 0, 1, 1, false, 0.07f, 0.045f, 0.15f, false, false, false, 1.0f, true, false},
     {0xd57a, 200, 0, -20, 37, 75, 0.564f, 0.2837f, false, 0.0959f, 0.025f, 0.135f, true, true, true, 0.2f, true, false},
-    {0xd5da, 200, 0, -12, 25.5f, 49.3568f, 0.4418f, 0.2021f, false, 0.0959f, 0.035f, 0.17f, false, true, true, 0.2f, true,
-     false},
+    {0xd5da, 200, 0, -12, 25.5f, 49.3568f, 0.4418f, 0.2021f, false, 0.0959f, 0.035f, 0.17f, false, true, true, 0.2f,
+     true, false},
     {0xffff, 200, 0, 0, 30, 30, 0.33f, 0.33f, false, 0.1f, 0.04f, 0.185f, true, true, true, 0.2f, true, false},
     {0xffff, 200, 0, 0, 15, 15, 0.33f, 0.33f, false, 0.1f, 0.04f, 0.195f, false, true, true, 0.2f, true, false},
     {0xffff, 200, 0, 0, 0, 0, 1, 1, false, 0.06f, 0.03f, 0.095f, false, false, true, 0.29f, true, false},
@@ -37,11 +37,15 @@ const uint8_t kHumanColor[3] = {0x00, 0x42, 0xff};     // 0x7313dd
 const uint8_t kOpponentColor[3] = {0x00, 0x00, 0x80};  // 0x7313e0
 const uint8_t kStartColor[3] = {0x84, 0xa9, 0xeb};     // 0x7313e6
 
-uint16_t angle16_from_radians(float r) { return uint16_t(ftol(double(r) * 65536.0 / (2.0 * kPi)) & 0xffff); }
+uint16_t angle16_from_radians(float r) {
+    return uint16_t(ftol(double(r) * 65536.0 / (2.0 * kPi)) & 0xffff);
+}
 
 }  // namespace
 
-const MapModeRow& map_mode_row(int mode) { return kRows[std::min(11, std::max(0, mode))]; }
+const MapModeRow& map_mode_row(int mode) {
+    return kRows[std::min(11, std::max(0, mode))];
+}
 
 int select_map_mode(int saved_mode, bool flag_701084) {
     int mode = saved_mode;
@@ -221,8 +225,10 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
         plane(u2, v2, x2, y2, in2);
         float fx = x2 - x, fy = y2 - y;
         const float len = std::sqrt(fx * fx + fy * fy);
-        if (len > 0) fx /= len, fy /= len;
-        else fx = 0, fy = -1;
+        if (len > 0)
+            fx /= len, fy /= len;
+        else
+            fx = 0, fy = -1;
         // CAR_MARKERB hat die Spitze unten im Bild; 0x58f640 legt die Ecken als -(Ecke * 2 * Halbe), also um
         // 180 Grad gedreht. Hier: Texturunterkante in Fahrtrichtung, rechts = (-fy, fx).
         const float rx = -fy, ry = fx;

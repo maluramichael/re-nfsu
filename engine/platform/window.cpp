@@ -152,10 +152,14 @@ void Window::set_borderless() {
     place(WS_POPUP, m.left, m.top, m.right - m.left, m.bottom - m.top);
 }
 
-void Window::set_popup(int w, int h) { place(WS_POPUP, 0, 0, w, h); }
+void Window::set_popup(int w, int h) {
+    place(WS_POPUP, 0, 0, w, h);
+}
 
 // Im Hintergrundmodus ist das Fenster absichtlich minimiert und wird trotzdem gezeichnet.
-bool Window::minimized() const { return IsIconic(hwnd_) != FALSE && !background_mode(); }
+bool Window::minimized() const {
+    return IsIconic(hwnd_) != FALSE && !background_mode();
+}
 
 void Window::work_area(int& w, int& h) const {
     const RECT r = monitor_rect(hwnd_, true);

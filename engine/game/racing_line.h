@@ -20,16 +20,16 @@
 namespace nfsu {
 
 struct LineSettings {
-    float max_speed = 90.0f;      // m/s
-    float lateral_accel = 9.0f;   // m/s², Kurvengeschwindigkeit
-    float brake_decel = 8.0f;     // m/s², Bremsweg
-    float clearance = 1.6f;       // m Abstand der Linie zu Wänden (halbe Autobreite plus Rand)
+    float max_speed = 90.0f;     // m/s
+    float lateral_accel = 9.0f;  // m/s², Kurvengeschwindigkeit
+    float brake_decel = 8.0f;    // m/s², Bremsweg
+    float clearance = 1.6f;      // m Abstand der Linie zu Wänden (halbe Autobreite plus Rand)
 };
 
 struct LinePoint {
-    Vec3 pos;           // auf dem Boden
-    float distance = 0; // Strecke auf der Route (Fahrtrichtung)
-    float speed = 0;    // erlaubtes Tempo in m/s
+    Vec3 pos;            // auf dem Boden
+    float distance = 0;  // Strecke auf der Route (Fahrtrichtung)
+    float speed = 0;     // erlaubtes Tempo in m/s
 };
 
 struct RacingLine {

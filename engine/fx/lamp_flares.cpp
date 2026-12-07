@@ -5,30 +5,41 @@
 namespace nfsu::fx {
 namespace {
 
-constexpr float kSizeScale = 1.5f;      // 0x6b633c, einziger Leser 0x5444a9
-constexpr float kChannelMax = 255.0f;   // 0x6f41a4
-constexpr float kMirrorDepth = 10.0f;   // 0x6f3df4: Modus 2 streckt z der Kantenvektoren (0x5445a9)
+constexpr float kSizeScale = 1.5f;     // 0x6b633c, einziger Leser 0x5444a9
+constexpr float kChannelMax = 255.0f;  // 0x6f41a4
+constexpr float kMirrorDepth = 10.0f;  // 0x6f3df4: Modus 2 streckt z der Kantenvektoren (0x5445a9)
 
-int ftol(float v) { return static_cast<int>(v); }
+int ftol(float v) {
+    return static_cast<int>(v);
+}
 
 }  // namespace
 
 // Werte aus dem Speicherabbild, je 15 Wörter ab 0x6f3ef8.
 const std::array<FlareLayer, 9> kFlareLayers = {{
-    {0, 64, {0, 0, 0, 0}, {100, 120, 170, 80}, 1.45f, 0.8f, 0.01f, 0.015f, 0},        // 0x6f3ef8 Stern innen
-    {28, 28, {0, 0, 0, 0}, {100, 120, 140, 20}, 3.0f, 0.8f, 0.01f, 0.015f, 1},        // 0x6f3f34 Ring außen
-    {20, 30, {0, 0, 0, 0}, {128, 0, 0, 80}, 1.0f, 0.2f, 0.01f, 0.02f, 2},             // 0x6f3f70 Bremslicht rot
-    {20, 20, {0, 0, 0, 0}, {255, 255, 255, 128}, 1.2f, 0.2f, 0.005f, 0.01f, 2},       // 0x6f3fac
-    {20, 20, {0, 0, 0, 0}, {128, 128, 128, 128}, 1.0f, 0.2f, 0.005f, 0.01f, 2},       // 0x6f3fe8
-    {30, 40, {128, 64, 64, 48}, {128, 64, 64, 128}, 1.0f, 1.0f, 0.01f, 0.02f, 0},     // 0x6f4024
-    {30, 40, {64, 64, 128, 48}, {64, 64, 128, 128}, 1.0f, 1.0f, 0.01f, 0.02f, 0},     // 0x6f4060
-    {30, 40, {128, 128, 128, 32}, {128, 128, 128, 128}, 1.0f, 1.0f, 0.01f, 0.02f, 0}, // 0x6f409c
-    {30, 100, {110, 100, 75, 110}, {110, 100, 75, 150}, 1.0f, 4.0f, 0.001f, 0.1f, 2}, // 0x6f40d8
+    {0, 64, {0, 0, 0, 0}, {100, 120, 170, 80}, 1.45f, 0.8f, 0.01f, 0.015f, 0},         // 0x6f3ef8 Stern innen
+    {28, 28, {0, 0, 0, 0}, {100, 120, 140, 20}, 3.0f, 0.8f, 0.01f, 0.015f, 1},         // 0x6f3f34 Ring außen
+    {20, 30, {0, 0, 0, 0}, {128, 0, 0, 80}, 1.0f, 0.2f, 0.01f, 0.02f, 2},              // 0x6f3f70 Bremslicht rot
+    {20, 20, {0, 0, 0, 0}, {255, 255, 255, 128}, 1.2f, 0.2f, 0.005f, 0.01f, 2},        // 0x6f3fac
+    {20, 20, {0, 0, 0, 0}, {128, 128, 128, 128}, 1.0f, 0.2f, 0.005f, 0.01f, 2},        // 0x6f3fe8
+    {30, 40, {128, 64, 64, 48}, {128, 64, 64, 128}, 1.0f, 1.0f, 0.01f, 0.02f, 0},      // 0x6f4024
+    {30, 40, {64, 64, 128, 48}, {64, 64, 128, 128}, 1.0f, 1.0f, 0.01f, 0.02f, 0},      // 0x6f4060
+    {30, 40, {128, 128, 128, 32}, {128, 128, 128, 128}, 1.0f, 1.0f, 0.01f, 0.02f, 0},  // 0x6f409c
+    {30, 100, {110, 100, 75, 110}, {110, 100, 75, 150}, 1.0f, 4.0f, 0.001f, 0.1f, 2},  // 0x6f40d8
 }};
 
 // Typ -> Lagen, Tabelle 0x6f4150 (je zwei Zeiger auf die Lagen oben).
 const std::array<FlareType, 10> kFlareTypes = {{
-    {0, 1}, {2, -1}, {3, -1}, {4, -1}, {5, -1}, {6, -1}, {7, -1}, {0, 1}, {0, 1}, {8, -1},
+    {0, 1},
+    {2, -1},
+    {3, -1},
+    {4, -1},
+    {5, -1},
+    {6, -1},
+    {7, -1},
+    {0, 1},
+    {0, 1},
+    {8, -1},
 }};
 
 const std::array<uint32_t, 3> kFlareTextureHashes = {0x8868656fu, 0x88d8e8a2u, 0x3394fe62u};
@@ -97,8 +108,8 @@ void build_flare(const FlareLight& light, const FlareView& view, std::vector<Fla
 }
 
 float car_light_intensity(int type, float brake, bool traffic) {
-    float head = traffic ? 0.0f : 1.0f;   // 0x6b5d9c bzw. 0 für Typ 3
-    float tail = traffic ? 0.85f : 0.7f;  // 0x6b5da4 / 0x6b5da0
+    float head = traffic ? 0.0f : 1.0f;        // 0x6b5d9c bzw. 0 für Typ 3
+    float tail = traffic ? 0.85f : 0.7f;       // 0x6b5da4 / 0x6b5da0
     if (brake > 0.05f) tail += 16.0f * brake;  // 0x6b5db0, 0x6b5dac
     const float v = type == 0 ? head : tail;
     return v > 1.0f ? 1.0f : v;

@@ -70,7 +70,8 @@ struct Field {
 
 bool places(const Race& race, std::array<int, 4> expected) {
     for (size_t k = 0; k < 4; ++k)
-        if (!race.racer(k).finished || race.racer(k).finish_place != expected[k] || race.racer(k).position != expected[k])
+        if (!race.racer(k).finished || race.racer(k).finish_place != expected[k] ||
+            race.racer(k).position != expected[k])
             return false;
     return true;
 }
@@ -81,7 +82,8 @@ NFSU_TEST_DATA(race_lap_knockout) {
     Field f(game_dir, {40.0f, 50.0f, 45.0f, 35.0f}, true);
     f.run();
     check(f.race->state() == RaceState::Finished, "Knock Out: alle fertig");
-    check(f.knocked() == std::vector<int>({3, 0, 2}), "Ausscheiden: Runde 1 der Langsamste, dann der Dritte, dann der Zweite");
+    check(f.knocked() == std::vector<int>({3, 0, 2}),
+          "Ausscheiden: Runde 1 der Langsamste, dann der Dritte, dann der Zweite");
     check(places(*f.race, {3, 1, 2, 4}), "Plätze: letzter Übriger gewinnt");
     const Race& r = *f.race;
     check(!r.racer(1).knocked_out && r.racer(1).max_lap == 3, "Sieger fährt alle 3 Runden");
@@ -117,7 +119,8 @@ NFSU_TEST_DATA(race_lap_knockout) {
         for (const RaceEvent& ev : slow.race->take_events()) slow.log.push_back(ev);
     }
     const std::vector<StageRow> rows = career_stage_rows(*slow.race, run.entrants());
-    check(slow.race->racer(0).knocked_out && slow.race->state() == RaceState::Running, "Spieler raus, Rennen läuft noch");
+    check(slow.race->racer(0).knocked_out && slow.race->state() == RaceState::Running,
+          "Spieler raus, Rennen läuft noch");
     check(rows.size() == 4 && rows.back().id == 0 && rows.back().place == 4 && !career_stage_won(run, rows),
           "ausgeschiedener Spieler ist Vierter und hat verloren");
     run.record_stage(rows);
@@ -129,7 +132,8 @@ NFSU_TEST_DATA(race_lap_knockout) {
     check(!won.empty() && won.front().id == 0 && career_stage_won(run, won), "letzter Übriger: Event gewonnen");
 }
 
-// Ganzes Rennen mit Fahrphysik und vier KI-Autos wie in der Karriere (Event 103, Strecke 1001): genau einer bleibt übrig.
+// Ganzes Rennen mit Fahrphysik und vier KI-Autos wie in der Karriere (Event 103, Strecke 1001): genau einer bleibt
+// übrig.
 NFSU_TEST_DATA(race_lap_knockout_sim) {
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
     const std::vector<CareerEvent> events = load_career_events(frontb);
@@ -144,8 +148,8 @@ NFSU_TEST_DATA(race_lap_knockout_sim) {
         for (const RaceEvent& e : sim.take_events()) knocked += e.type == RaceEventType::KnockedOut;
     }
     for (int i = 0; i < 180; ++i) sim.update(RaceSimulation::kStep);  // Blinken zu Ende
-    check(sim.race().state() == RaceState::Finished && knocked == 3, "3 Autos ausgeschieden, Rennen beendet (" +
-                                                                       std::to_string(knocked) + ")");
+    check(sim.race().state() == RaceState::Finished && knocked == 3,
+          "3 Autos ausgeschieden, Rennen beendet (" + std::to_string(knocked) + ")");
     int winners = 0, hidden = 0;
     for (size_t k = 0; k < sim.racer_count(); ++k) {
         winners += !sim.race().racer(k).knocked_out && sim.race().racer(k).finish_place == 1;
@@ -153,5 +157,6 @@ NFSU_TEST_DATA(race_lap_knockout_sim) {
     }
     check(winners == 1, "genau ein Sieger");
     // Ausgeschiedene Gegner sind weg; der Spieler bleibt sichtbar, auch wenn er ausgeschieden ist.
-    check(hidden == (sim.race().racer(0).knocked_out ? 2 : 3) && sim.car_visible(0), "ausgeschiedene Gegner unsichtbar");
+    check(hidden == (sim.race().racer(0).knocked_out ? 2 : 3) && sim.car_visible(0),
+          "ausgeschiedene Gegner unsichtbar");
 }

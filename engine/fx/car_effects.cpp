@@ -8,15 +8,17 @@
 namespace nfsu::fx {
 namespace {
 
-constexpr float kMaxEffectDistance = 150.0f;  // 0x6b7b94 (Qualm), auch 0x6b7c54 im Aufrufer
-constexpr float kSpewDistance = 40.0f;        // 0x6b7b90
-constexpr float kMetersPerSecondToMph = 2.237f;  // 0x6cc9f0
-constexpr float kBackfireMinGear = 2.0f;      // 0x6ccc00
-constexpr float kBackfireArm = 0.5f;          // 0x6b7bd8
-constexpr float kBackfireFire = 0.75f;        // 0x6b7bd4
+constexpr float kMaxEffectDistance = 150.0f;             // 0x6b7b94 (Qualm), auch 0x6b7c54 im Aufrufer
+constexpr float kSpewDistance = 40.0f;                   // 0x6b7b90
+constexpr float kMetersPerSecondToMph = 2.237f;          // 0x6cc9f0
+constexpr float kBackfireMinGear = 2.0f;                 // 0x6ccc00
+constexpr float kBackfireArm = 0.5f;                     // 0x6b7bd8
+constexpr float kBackfireFire = 0.75f;                   // 0x6b7bd4
 constexpr float kBackfirePerGear = 0.2857142984867096f;  // 0x6ccd58 = 2/7
 
-float clamp01(float v) { return v < 0 ? 0.0f : (v > 1.0f ? 1.0f : v); }
+float clamp01(float v) {
+    return v < 0 ? 0.0f : (v > 1.0f ? 1.0f : v);
+}
 
 // Zeile -> Stärke wie 0x428a5e..0x428ad8: (Wert - min) / (max - min), auf 0..1 begrenzt.
 float row_strength(const SurfaceEffects::Row& row, float value) {
@@ -40,42 +42,195 @@ Mat4 with_translation(Mat4 m, Vec3 p) {
 // Aus dem Abbild ab 0x6ef2d0 (Name +0, Zeilen ab +0x40 je 0xc Byte: Gruppenname, min, max).
 const std::array<SurfaceEffects, kSurfaceCount> kSurfaceEffects = {{
     {"NONE", {{"", 50, 100}, {"", 50, 100}, {"", 50, 100}, {"", 50, 100}, {"", 50, 100}, {"", 50, 100}, {"", 20, 50}}},
-    {"ROAD", {{"XETT_ROAD_DR", 20, 100}, {"", 50, 100}, {"XETT_ROAD_SK", 5, 40}, {"XETT_ROAD_SP", 2, 200}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 50}}},
-    {"ROAD_WET", {{"XETT_ROAD_DR", 20, 100}, {"", 50, 100}, {"XETT_ROAD_SK", 5, 40}, {"XETT_ROAD_SP", 2, 200}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 50}}},
-    {"ROAD_DRIFT", {{"XETT_ROAD_DR", 20, 100}, {"", 50, 100}, {"XETT_ROAD_SK", 5, 40}, {"XETT_ROAD_SP", 2, 200}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 50}}},
-    {"ROAD_SMOKE_1", {{"", 20, 100}, {"", 50, 100}, {"XEM_ROADSKBLUE", 5, 40}, {"", 2, 200}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 50}}},
-    {"ROAD_SMOKE_2", {{"", 20, 100}, {"", 50, 100}, {"XEM_ROADSKYELW", 5, 40}, {"", 2, 200}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 50}}},
-    {"ROAD_SMOKE_3", {{"", 20, 100}, {"", 50, 100}, {"XEM_ROADSKRED", 5, 40}, {"", 2, 200}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 50}}},
-    {"ROAD_BRIDGE", {{"XETT_ROAD_DR", 20, 100}, {"", 50, 100}, {"XETT_ROAD_SK", 5, 40}, {"XETT_ROAD_SP", 2, 200}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 50}}},
-    {"DIRT", {{"", 3, 30}, {"XETT_DIRTRD_DR", 35, 100}, {"XETT_DIRTRD_SK", 5, 20}, {"XETT_DIRTRD_SP", 1.5f, 10}, {"XEBO_DIRT", 1, 2}, {"", 50, 100}, {"", 50, 100}}},
-    {"GRAVEL", {{"", 3, 30}, {"XETT_DIRTRD_DR", 35, 100}, {"XETT_DIRTRD_SK", 5, 20}, {"XETT_DIRTRD_SP", 1.5f, 10}, {"XEBO_DIRT", 1, 2}, {"", 50, 100}, {"", 50, 100}}},
-    {"ROUGH_ROAD", {{"XETT_RRCSSW_DR", 15, 100}, {"", 50, 100}, {"XETT_RRCSSW_SK", 5, 20}, {"XETT_RRCSSW_SP", 2, 100}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 100}}},
-    {"COBBLESTONE", {{"XETT_RRCSSW_DR", 15, 100}, {"", 50, 100}, {"XETT_RRCSSW_SK", 5, 20}, {"XETT_RRCSSW_SP", 2, 100}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 100}}},
-    {"STAIRS", {{"XETT_RRCSSW_DR", 15, 100}, {"", 50, 100}, {"XETT_RRCSSW_SK", 5, 20}, {"XETT_RRCSSW_SP", 2, 100}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 100}}},
-    {"PUDDLE", {{"XETT_PUDDLE_DRSL", 3, 30}, {"XETT_PUDDLE_DR", 35, 100}, {"XETT_PUDDLE_SK", 5, 20}, {"XETT_PUDDLE_SP", 1, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
-    {"DEEP_WATER", {{"XETT_DEEPWATER_DRSL", 3, 30}, {"XETT_DEEPWATER_DR", 35, 100}, {"XETT_DEEPWATER_SK", 5, 20}, {"XETT_DEEPWATER_SP", 1, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
-    {"GRASS", {{"", 3, 30}, {"XETT_XETT_GRASS_DR", 35, 100}, {"XETT_GRASS_SK", 5, 20}, {"XETT_GRASS_SP", 2, 200}, {"XEBO_DIRT", 1, 2}, {"XECS_GRASS", 15, 100}, {"XECS_GRASS", 15, 50}}},
-    {"SIDEWALK", {{"XETT_RRCSSW_DR", 15, 100}, {"", 50, 100}, {"XETT_RRCSSW_SK", 5, 20}, {"XETT_RRCSSW_SP", 2, 100}, {"XEBO_ROAD", 1, 2}, {"", 50, 100}, {"", 50, 100}}},
-    {"WOOD", {{"", 20, 100}, {"", 50, 100}, {"", 20, 20}, {"", 20, 100}, {"", 0.6f, 3}, {"XECS_WOOD_WALL", 4, 15}, {"XECS_WOOD_WALL", 15, 50}}},
-    {"PLASTIC", {{"", 20, 100}, {"", 50, 100}, {"", 20, 20}, {"", 20, 100}, {"", 0.6f, 3}, {"XECS_PLASTIC_WALL", 4, 15}, {"XECS_PLASTIC_WALL", 15, 50}}},
-    {"GLASS", {{"", 20, 100}, {"", 50, 100}, {"", 20, 20}, {"", 20, 100}, {"", 0.6f, 3}, {"XECS_GLASS_WALL", 4, 15}, {"XECS_GLASS_WALL", 15, 50}}},
-    {"SOLID_WALL", {{"", 20, 100}, {"", 50, 100}, {"", 20, 100}, {"", 20, 100}, {"", 0.6f, 3}, {"XECS_SOLID_WALL", 10, 15}, {"XECS_SOLID_WALL", 15, 50}}},
-    {"SEE_THROUGH_WALL", {{"", 20, 100}, {"", 50, 100}, {"", 20, 100}, {"", 20, 100}, {"", 0.6f, 3}, {"", 10, 15}, {"", 15, 50}}},
+    {"ROAD",
+     {{"XETT_ROAD_DR", 20, 100},
+      {"", 50, 100},
+      {"XETT_ROAD_SK", 5, 40},
+      {"XETT_ROAD_SP", 2, 200},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 50}}},
+    {"ROAD_WET",
+     {{"XETT_ROAD_DR", 20, 100},
+      {"", 50, 100},
+      {"XETT_ROAD_SK", 5, 40},
+      {"XETT_ROAD_SP", 2, 200},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 50}}},
+    {"ROAD_DRIFT",
+     {{"XETT_ROAD_DR", 20, 100},
+      {"", 50, 100},
+      {"XETT_ROAD_SK", 5, 40},
+      {"XETT_ROAD_SP", 2, 200},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 50}}},
+    {"ROAD_SMOKE_1",
+     {{"", 20, 100},
+      {"", 50, 100},
+      {"XEM_ROADSKBLUE", 5, 40},
+      {"", 2, 200},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 50}}},
+    {"ROAD_SMOKE_2",
+     {{"", 20, 100},
+      {"", 50, 100},
+      {"XEM_ROADSKYELW", 5, 40},
+      {"", 2, 200},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 50}}},
+    {"ROAD_SMOKE_3",
+     {{"", 20, 100},
+      {"", 50, 100},
+      {"XEM_ROADSKRED", 5, 40},
+      {"", 2, 200},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 50}}},
+    {"ROAD_BRIDGE",
+     {{"XETT_ROAD_DR", 20, 100},
+      {"", 50, 100},
+      {"XETT_ROAD_SK", 5, 40},
+      {"XETT_ROAD_SP", 2, 200},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 50}}},
+    {"DIRT",
+     {{"", 3, 30},
+      {"XETT_DIRTRD_DR", 35, 100},
+      {"XETT_DIRTRD_SK", 5, 20},
+      {"XETT_DIRTRD_SP", 1.5f, 10},
+      {"XEBO_DIRT", 1, 2},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"GRAVEL",
+     {{"", 3, 30},
+      {"XETT_DIRTRD_DR", 35, 100},
+      {"XETT_DIRTRD_SK", 5, 20},
+      {"XETT_DIRTRD_SP", 1.5f, 10},
+      {"XEBO_DIRT", 1, 2},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"ROUGH_ROAD",
+     {{"XETT_RRCSSW_DR", 15, 100},
+      {"", 50, 100},
+      {"XETT_RRCSSW_SK", 5, 20},
+      {"XETT_RRCSSW_SP", 2, 100},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"COBBLESTONE",
+     {{"XETT_RRCSSW_DR", 15, 100},
+      {"", 50, 100},
+      {"XETT_RRCSSW_SK", 5, 20},
+      {"XETT_RRCSSW_SP", 2, 100},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"STAIRS",
+     {{"XETT_RRCSSW_DR", 15, 100},
+      {"", 50, 100},
+      {"XETT_RRCSSW_SK", 5, 20},
+      {"XETT_RRCSSW_SP", 2, 100},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"PUDDLE",
+     {{"XETT_PUDDLE_DRSL", 3, 30},
+      {"XETT_PUDDLE_DR", 35, 100},
+      {"XETT_PUDDLE_SK", 5, 20},
+      {"XETT_PUDDLE_SP", 1, 100},
+      {"", 0.6f, 3},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"DEEP_WATER",
+     {{"XETT_DEEPWATER_DRSL", 3, 30},
+      {"XETT_DEEPWATER_DR", 35, 100},
+      {"XETT_DEEPWATER_SK", 5, 20},
+      {"XETT_DEEPWATER_SP", 1, 100},
+      {"", 0.6f, 3},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"GRASS",
+     {{"", 3, 30},
+      {"XETT_XETT_GRASS_DR", 35, 100},
+      {"XETT_GRASS_SK", 5, 20},
+      {"XETT_GRASS_SP", 2, 200},
+      {"XEBO_DIRT", 1, 2},
+      {"XECS_GRASS", 15, 100},
+      {"XECS_GRASS", 15, 50}}},
+    {"SIDEWALK",
+     {{"XETT_RRCSSW_DR", 15, 100},
+      {"", 50, 100},
+      {"XETT_RRCSSW_SK", 5, 20},
+      {"XETT_RRCSSW_SP", 2, 100},
+      {"XEBO_ROAD", 1, 2},
+      {"", 50, 100},
+      {"", 50, 100}}},
+    {"WOOD",
+     {{"", 20, 100},
+      {"", 50, 100},
+      {"", 20, 20},
+      {"", 20, 100},
+      {"", 0.6f, 3},
+      {"XECS_WOOD_WALL", 4, 15},
+      {"XECS_WOOD_WALL", 15, 50}}},
+    {"PLASTIC",
+     {{"", 20, 100},
+      {"", 50, 100},
+      {"", 20, 20},
+      {"", 20, 100},
+      {"", 0.6f, 3},
+      {"XECS_PLASTIC_WALL", 4, 15},
+      {"XECS_PLASTIC_WALL", 15, 50}}},
+    {"GLASS",
+     {{"", 20, 100},
+      {"", 50, 100},
+      {"", 20, 20},
+      {"", 20, 100},
+      {"", 0.6f, 3},
+      {"XECS_GLASS_WALL", 4, 15},
+      {"XECS_GLASS_WALL", 15, 50}}},
+    {"SOLID_WALL",
+     {{"", 20, 100},
+      {"", 50, 100},
+      {"", 20, 100},
+      {"", 20, 100},
+      {"", 0.6f, 3},
+      {"XECS_SOLID_WALL", 10, 15},
+      {"XECS_SOLID_WALL", 15, 50}}},
+    {"SEE_THROUGH_WALL",
+     {{"", 20, 100}, {"", 50, 100}, {"", 20, 100}, {"", 20, 100}, {"", 0.6f, 3}, {"", 10, 15}, {"", 15, 50}}},
     {"PLANT", {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
     {"POST", {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
     {"PILLAR", {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
-    {"METAL_GRATE", {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
+    {"METAL_GRATE",
+     {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
     {"METAL", {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
-    {"CHAINLINK", {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
-    {"CAR", {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"XECI_CAR", 10, 15}, {"", 2, 4}}},
+    {"CHAINLINK",
+     {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"", 50, 100}, {"", 50, 100}}},
+    {"CAR",
+     {{"", 15, 100}, {"", 50, 100}, {"", 2, 100}, {"", 5, 100}, {"", 0.6f, 3}, {"XECI_CAR", 10, 15}, {"", 2, 4}}},
 }};
 
 const char* car_fx_name(CarFx kind) {
-    static const char* const kNames[] = {
-        "CARFX_NONE",         "CARFX_DRIVE_OVER",       "CARFX_DRIVE_OVER2",  "CARFX_SKID_SMOKE",
-        "CARFX_TIRE_SPEW",    "CARFX_BOTTOM_OUT",       "CARFX_DAM_RADIATOR", "CARFX_DAM_ENGINE",
-        "CARFX_BLOWN_TIRE",   "CARFX_DRIVE_ON_FLAT_TIRE", "CARFX_NITRO",      "CARFX_EXHAUST_SMOKE",
-        "CARFX_EXHAUST_BLOWOFF", "CARFX_NOS_BLOWOFF"};
+    static const char* const kNames[] = {"CARFX_NONE",
+                                         "CARFX_DRIVE_OVER",
+                                         "CARFX_DRIVE_OVER2",
+                                         "CARFX_SKID_SMOKE",
+                                         "CARFX_TIRE_SPEW",
+                                         "CARFX_BOTTOM_OUT",
+                                         "CARFX_DAM_RADIATOR",
+                                         "CARFX_DAM_ENGINE",
+                                         "CARFX_BLOWN_TIRE",
+                                         "CARFX_DRIVE_ON_FLAT_TIRE",
+                                         "CARFX_NITRO",
+                                         "CARFX_EXHAUST_SMOKE",
+                                         "CARFX_EXHAUST_BLOWOFF",
+                                         "CARFX_NOS_BLOWOFF"};
     const int k = int(kind);
     return k >= 0 && k < int(sizeof(kNames) / sizeof(kNames[0])) ? kNames[k] : "CARFX_NONE";
 }
@@ -91,9 +246,9 @@ float skid_ramp(float t) {
 
 struct CarEffects::CarState {
     int id = 0;
-    std::array<float, 4> slide_time{};   // car+0x8ac
-    std::array<float, 4> skid_level{};   // car+0x3a4
-    bool backfire_armed = false;         // car+0x83d
+    std::array<float, 4> slide_time{};        // car+0x8ac
+    std::array<float, 4> skid_level{};        // car+0x3a4
+    bool backfire_armed = false;              // car+0x83d
     std::vector<std::vector<Emitter>> lists;  // car+0x4d4 +0x544: je Effektart die Emitter dieses Autos
 };
 
@@ -218,8 +373,8 @@ void CarEffects::update(const CarFxInput& car, float dt) {
 
     // Überfahren (0x428a3c..0x428bd8): mehr als zwei Räder am Boden, Oberfläche unter dem Auto, Tempo in mph.
     if (grounded > 2) {
-        const int s = (car.ground_surface >= 0 && car.ground_surface < kSurfaceCount) ? car.ground_surface
-                                                                                       : surface::Road;
+        const int s =
+            (car.ground_surface >= 0 && car.ground_surface < kSurfaceCount) ? car.ground_surface : surface::Road;
         const SurfaceEffects& se = kSurfaceEffects[size_t(s)];
         float a = se.rows[0].group[0] ? row_strength(se.rows[0], mph) : 0.0f;
         float b = se.rows[1].group[0] ? row_strength(se.rows[1], mph) : 0.0f;
@@ -265,9 +420,15 @@ void CarEffects::contact(int car_id, Vec3 position, Vec3 normal, Vec3 velocity, 
     const Vec3 x = normalize(cross(helper, up));
     const Vec3 y = cross(up, x);
     Mat4 frame = Mat4::identity();
-    frame.m[0][0] = x.x; frame.m[0][1] = x.y; frame.m[0][2] = x.z;
-    frame.m[1][0] = y.x; frame.m[1][1] = y.y; frame.m[1][2] = y.z;
-    frame.m[2][0] = up.x; frame.m[2][1] = up.y; frame.m[2][2] = up.z;
+    frame.m[0][0] = x.x;
+    frame.m[0][1] = x.y;
+    frame.m[0][2] = x.z;
+    frame.m[1][0] = y.x;
+    frame.m[1][1] = y.y;
+    frame.m[1][2] = y.z;
+    frame.m[2][0] = up.x;
+    frame.m[2][1] = up.y;
+    frame.m[2][2] = up.z;
     frame = with_translation(frame, position);
 
     auto fire = [&](int row, float strength, Vec3 v) {

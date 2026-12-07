@@ -9,7 +9,9 @@
 
 namespace nfsu::frontend {
 
-inline std::u16string widen(const std::string& s) { return std::u16string(s.begin(), s.end()); }
+inline std::u16string widen(const std::string& s) {
+    return std::u16string(s.begin(), s.end());
+}
 
 inline int find_named(const PackagePlayer& p, const std::string& name) {
     return p.package().find_object(feng_hash(name));
@@ -37,7 +39,9 @@ inline void hide_prefixed(PackagePlayer& p, const std::string& prefix) {
 
 // Geldbetrag für ein FEng-Textobjekt: "$$" ist das Dollarzeichen, ein einzelnes "$" beendet die Ausgabe (dort steht
 // im Spiel ein Tastensymbol).
-inline std::u16string money(int amount) { return widen("$$" + std::to_string(amount)); }
+inline std::u16string money(int amount) {
+    return widen("$$" + std::to_string(amount));
+}
 
 // Sprachtext nach Labelname, sonst der Name selbst.
 inline std::u16string language_label(const LanguageTable& language, const std::string& name) {

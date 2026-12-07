@@ -7,11 +7,21 @@ struct Vec3 {
     float x = 0, y = 0, z = 0;
 };
 
-inline Vec3 operator+(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-inline Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-inline Vec3 operator*(Vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
-inline float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-inline Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+inline Vec3 operator+(Vec3 a, Vec3 b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+inline Vec3 operator-(Vec3 a, Vec3 b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+inline Vec3 operator*(Vec3 a, float s) {
+    return {a.x * s, a.y * s, a.z * s};
+}
+inline float dot(Vec3 a, Vec3 b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+inline Vec3 cross(Vec3 a, Vec3 b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
 inline Vec3 normalize(Vec3 v) {
     float l = std::sqrt(dot(v, v));
     return l > 0 ? v * (1.0f / l) : v;
@@ -37,9 +47,15 @@ struct Mat4 {
         Vec3 x = normalize(cross(z, up));
         Vec3 y = cross(x, z);
         Mat4 r = identity();
-        r.m[0][0] = x.x; r.m[1][0] = x.y; r.m[2][0] = x.z;
-        r.m[0][1] = y.x; r.m[1][1] = y.y; r.m[2][1] = y.z;
-        r.m[0][2] = z.x; r.m[1][2] = z.y; r.m[2][2] = z.z;
+        r.m[0][0] = x.x;
+        r.m[1][0] = x.y;
+        r.m[2][0] = x.z;
+        r.m[0][1] = y.x;
+        r.m[1][1] = y.y;
+        r.m[2][1] = y.z;
+        r.m[0][2] = z.x;
+        r.m[1][2] = z.y;
+        r.m[2][2] = z.z;
         r.m[3][0] = -dot(x, eye);
         r.m[3][1] = -dot(y, eye);
         r.m[3][2] = -dot(z, eye);

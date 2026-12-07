@@ -117,7 +117,9 @@ NFSU_TEST(hud_texture_dump) {
 }
 
 namespace {
-bool approx(float a, float b, float eps = 1e-3f) { return std::fabs(a - b) <= eps; }
+bool approx(float a, float b, float eps = 1e-3f) {
+    return std::fabs(a - b) <= eps;
+}
 std::string f2(float v) {
     char b[32];
     std::snprintf(b, sizeof(b), "%.4f", v);
@@ -129,11 +131,12 @@ std::string f2(float v) {
 NFSU_TEST(hud_tach_formulas) {
     check(approx(tach_needle_degrees(0, 8000), 44), "8000er Skala: 0 U/min -> 44 Grad");
     check(approx(tach_needle_degrees(8000, 8000), 215), "8000er Skala: Ende -> 215 Grad");
-    check(approx(tach_needle_degrees(4000, 8000), 129.5f), "8000er Skala: Hälfte -> 129.5 (" +
-                                                           f2(tach_needle_degrees(4000, 8000)) + ")");
+    check(approx(tach_needle_degrees(4000, 8000), 129.5f),
+          "8000er Skala: Hälfte -> 129.5 (" + f2(tach_needle_degrees(4000, 8000)) + ")");
     check(approx(tach_needle_degrees(12000, 8000), 215), "über dem Ende begrenzt");
     check(approx(tach_needle_degrees(0, 9000), 50) && approx(tach_needle_degrees(9000, 9000), 210), "9000er: 50..210");
-    check(approx(tach_needle_degrees(0, 10000), 45) && approx(tach_needle_degrees(10000, 10000), 225), "10000er: 45..225");
+    check(approx(tach_needle_degrees(0, 10000), 45) && approx(tach_needle_degrees(10000, 10000), 225),
+          "10000er: 45..225");
     check(approx(turbo_needle_degrees(-1), 30) && approx(turbo_needle_degrees(1), 219), "Turbo 0x4a1460: 30..219");
     // Angle16_Sin 0x564b10 gegen sin
     for (int a = 0; a < 65536; a += 997) {
@@ -144,8 +147,8 @@ NFSU_TEST(hud_tach_formulas) {
         }
     }
     check(true, "Angle16_Sin stimmt auf 2e-5 mit sin überein");
-    check(degrees_to_angle16(90) == 16383 || degrees_to_angle16(90) == 16384, "90 Grad -> 0x4000 (" +
-                                                                              std::to_string(degrees_to_angle16(90)) + ")");
+    check(degrees_to_angle16(90) == 16383 || degrees_to_angle16(90) == 16384,
+          "90 Grad -> 0x4000 (" + std::to_string(degrees_to_angle16(90)) + ")");
     // Zifferblätter 0x432a30
     check(tach_faces(8000, 7000).lines == "3RDPERSON_8500LINES" && tach_faces(8000, 7000).red == "3RDPERSON_7000RED",
           "8000/7000 -> 8500LINES, 7000RED");
@@ -176,10 +179,18 @@ NFSU_TEST(hud_text_formulas) {
         uint32_t flags;
         const char* text;
     } cases[] = {
-        {0, 0, "--:--:--"},       {0, 4, "00:00:00"},      {65 * 4000 + 2000, 4, " 1:05:50"},
-        {65 * 4000 + 2000, 0, " 1:05:50"}, {12 * 4000 + 1360, 4, " 0:12:34"}, {12 * 4000 + 1360, 0, "   12:34"},
-        {3 * 4000 + 200, 0, "    3:05"},   {2000, 0, "    0:50"},         {2000, 4, " 0:00:50"},
-        {754 * 4000, 4, "12:34:00"},       {-(5 * 4000), 4, "-0:05:00"},  {3725 * 4000, 0, " 1h:02:05"},
+        {0, 0, "--:--:--"},
+        {0, 4, "00:00:00"},
+        {65 * 4000 + 2000, 4, " 1:05:50"},
+        {65 * 4000 + 2000, 0, " 1:05:50"},
+        {12 * 4000 + 1360, 4, " 0:12:34"},
+        {12 * 4000 + 1360, 0, "   12:34"},
+        {3 * 4000 + 200, 0, "    3:05"},
+        {2000, 0, "    0:50"},
+        {2000, 4, " 0:00:50"},
+        {754 * 4000, 4, "12:34:00"},
+        {-(5 * 4000), 4, "-0:05:00"},
+        {3725 * 4000, 0, " 1h:02:05"},
     };
     for (const auto& c : cases) {
         const std::string s = format_race_time(c.ticks, c.flags);
@@ -217,9 +228,9 @@ NFSU_TEST_DATA(hud_language) {
     const struct {
         uint32_t hash;
         const char* what;
-    } labels[] = {{0x8569a25f, "km/h"}, {0x8569ab44, "mph"},         {0xbc4ce12f, "1st"},   {0x63eb6a03, "2nd"},
-                  {0x2b9adc01, "GO"},   {0x049a8afc, "Wrong Way"},   {0xc246a543, "ausgeschieden"}, {0x61c9b7a2, "keine Zeit"},
-                  {0x1f98f615, "Ende"}};
+    } labels[] = {{0x8569a25f, "km/h"},          {0x8569ab44, "mph"},        {0xbc4ce12f, "1st"},
+                  {0x63eb6a03, "2nd"},           {0x2b9adc01, "GO"},         {0x049a8afc, "Wrong Way"},
+                  {0xc246a543, "ausgeschieden"}, {0x61c9b7a2, "keine Zeit"}, {0x1f98f615, "Ende"}};
     for (const auto& l : labels) {
         const std::u16string* s = lang.find(l.hash);
         check(s != nullptr, std::string("Sprachtext ") + l.what + ": '" + text(l.hash) + "'");
@@ -251,7 +262,8 @@ NFSU_TEST_DATA(hud_model) {
           "Maske Einzelrennen: Tacho, Runden, Platz, Falschfahrt, Karte");
     check((mask.hi & 0x40000) && (mask.hi & 0x20000), "Maske hi: Nitro, Countdown");
     check(s.visible(needle) && !s.visible(turn) && !s.visible(lb), "Tacho sichtbar, TurnIndicator und Rangliste nicht");
-    check(s.rotation_override(needle) && approx(*s.rotation_override(needle), 129.5f), "Nadel bei 4000/8000: 129.5 Grad");
+    check(s.rotation_override(needle) && approx(*s.rotation_override(needle), 129.5f),
+          "Nadel bei 4000/8000: 129.5 Grad");
     check(s.visible(cd) && s.player().state(cd).text == u"3", "Countdown zeigt 3");
     st.clock_ticks = 4000 + 10800;
     m.update(st, 1.0f / 60);
@@ -283,10 +295,12 @@ NFSU_TEST_DATA(hud_track_map) {
     TrackMapBounds b;
     check(load_track_map_bounds(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")), 1001, b),
           "Kartenrahmen 1001");
-    check(approx(b.x0, 731.01f) && approx(b.y0, -358.95f) && approx(b.size, 1525), "1001: X0 731.01, Y0 -358.95, S 1525");
+    check(approx(b.x0, 731.01f) && approx(b.y0, -358.95f) && approx(b.size, 1525),
+          "1001: X0 731.01, Y0 -358.95, S 1525");
     check(select_map_mode(1) == 1 && select_map_mode(1, false) == 3 && select_map_mode(7) == 1, "SelectMode 0x42e4f0");
     const MapModeRow& r = map_mode_row(1);
-    check(r.tilt == 0xd57a && approx(r.add_y, 75) && approx(r.alpha, 0.2f) && r.rotate && r.follow, "Modus 1 aus 0x5912b0");
+    check(r.tilt == 0xd57a && approx(r.add_y, 75) && approx(r.alpha, 0.2f) && r.rotate && r.follow,
+          "Modus 1 aus 0x5912b0");
     // Platzhalter (-234, 0), 128 x 128: Mitte (86, 240), Halbe 64.
     TrackMapView view(b, 1, 86, 240, 64, 64);
     HudState st;
@@ -300,8 +314,8 @@ NFSU_TEST_DATA(hud_track_map) {
     bool inside = poly.size() >= 3;
     for (const MapVertex& v : poly)
         inside = inside && v.x >= 22 - 1e-3f && v.x <= 150 + 1e-3f && v.y >= 176 - 1e-3f && v.y <= 304 + 1e-3f;
-    check(inside, "Kartenviereck auf das Rechteck 22..150 x 176..304 beschnitten (" + std::to_string(poly.size()) +
-                      " Ecken)");
+    check(inside,
+          "Kartenviereck auf das Rechteck 22..150 x 176..304 beschnitten (" + std::to_string(poly.size()) + " Ecken)");
     const std::vector<MapIcon> icons = view.icons(st);
     check(icons.size() == 1, "Spielersymbol auf der Karte");
 }

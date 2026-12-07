@@ -84,7 +84,7 @@ private:
     const TrackCollision* collision_ = nullptr;
 
     std::array<int, 4> slots_ = {0, 1, 2, 4};  // 0x758928
-    int slot_ = 0;                              // 0x758938
+    int slot_ = 0;                             // 0x758938
     bool fourth_slot_ = false;
 
     ChaseTarget last_;

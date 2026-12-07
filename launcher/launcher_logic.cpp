@@ -46,13 +46,17 @@ std::string normalized(const SwitchInfo& info, const std::string& value) {
 bool valid(const SwitchInfo& info, const std::string& v) {
     double n = 0;
     switch (info.kind) {
-        case SwitchKind::Flag: return v == "1";
-        case SwitchKind::Choice: return contains(split(info.choices, '|'), v);
+        case SwitchKind::Flag:
+            return v == "1";
+        case SwitchKind::Choice:
+            return contains(split(info.choices, '|'), v);
         case SwitchKind::Whole:
             return v.find_first_not_of("0123456789") == std::string::npos && parse_number(v, n) && n >= info.min &&
                    n <= info.max;
-        case SwitchKind::Number: return parse_number(v, n) && n >= info.min && n <= info.max;
-        case SwitchKind::Text: return v.find_first_of("\r\n") == std::string::npos;
+        case SwitchKind::Number:
+            return parse_number(v, n) && n >= info.min && n <= info.max;
+        case SwitchKind::Text:
+            return v.find_first_of("\r\n") == std::string::npos;
         case SwitchKind::Camera: {
             const std::vector<std::string> parts = split(v, ',');
             if (parts.size() != 5) return false;
@@ -62,7 +66,8 @@ bool valid(const SwitchInfo& info, const std::string& v) {
         }
         case SwitchKind::Keys: {
             // Namen wie app/menu_mode.cpp, parse_key.
-            const std::vector<std::string> names = {"up", "down", "left", "right", "accept", "enter", "back", "customize"};
+            const std::vector<std::string> names = {"up",     "down",  "left", "right",
+                                                    "accept", "enter", "back", "customize"};
             for (const std::string& k : split(v, ','))
                 if (!k.empty() && !contains(names, k)) return false;
             return true;
@@ -74,15 +79,19 @@ bool valid(const SwitchInfo& info, const std::string& v) {
 std::string expected(const SwitchInfo& info) {
     char buf[160];
     switch (info.kind) {
-        case SwitchKind::Choice: return std::string("one of ") + info.choices;
+        case SwitchKind::Choice:
+            return std::string("one of ") + info.choices;
         case SwitchKind::Whole:
         case SwitchKind::Number:
             std::snprintf(buf, sizeof(buf), "%s from %g to %g",
                           info.kind == SwitchKind::Whole ? "a whole number" : "a number", info.min, info.max);
             return buf;
-        case SwitchKind::Camera: return "x,y,z,yaw,pitch (five numbers with a decimal point)";
-        case SwitchKind::Keys: return "up, down, left, right, accept, back, customize, separated by commas";
-        default: return "a single line of text";
+        case SwitchKind::Camera:
+            return "x,y,z,yaw,pitch (five numbers with a decimal point)";
+        case SwitchKind::Keys:
+            return "up, down, left, right, accept, back, customize, separated by commas";
+        default:
+            return "a single line of text";
     }
 }
 
@@ -130,7 +139,7 @@ const std::vector<const char*>& covered_switches() {
 }
 
 const std::vector<const char*>& covered_ini_keys() {
-    static const std::vector<const char*> keys = {"window", "fullscreen", "width", "height",
+    static const std::vector<const char*> keys = {"window",  "fullscreen", "width",     "height",
                                                   "integer", "borders",    "skip_intro"};
     return keys;
 }
@@ -155,8 +164,10 @@ std::string quote_argument(const std::string& argument) {
             ++backslashes;
             continue;
         }
-        if (c == '"') out.append(backslashes * 2 + 1, '\\');
-        else out.append(backslashes, '\\');
+        if (c == '"')
+            out.append(backslashes * 2 + 1, '\\');
+        else
+            out.append(backslashes, '\\');
         backslashes = 0;
         out += c;
     }
@@ -208,8 +219,10 @@ LauncherConfig parse_launcher_config(const std::string& text) {
         if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
         const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
         if (value.empty()) continue;
-        if (key == "game_dir") c.game_dir = value;
-        else if (key == "display_as_switches") c.display_as_switches = value == "1";
+        if (key == "game_dir")
+            c.game_dir = value;
+        else if (key == "display_as_switches")
+            c.display_as_switches = value == "1";
         else
             for (const SwitchInfo& info : engine_switches())
                 if (key == info.name) c.switches[key] = value;

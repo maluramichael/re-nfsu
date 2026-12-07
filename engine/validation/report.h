@@ -6,14 +6,12 @@
 //   run    <scheibe> <spielverzeichnis> <startzeit>
 //   begin  <schritt>                                  Schritt begonnen (Absturz = begin ohne end)
 //   end    <schritt> <ok 0|1> <ms>
-//   file   <pfad> <bytes> <jdlz 0|1> <entpackt> <chunks> <tiefe> <texturen> <solids> <sektionen> <platzierungen> <routenknoten> <ok 0|1>
-//   ids    <pfad> <id>=<anzahl>,...                   Chunk-Ids der Datei (hex)
-//   issue  <fehler|warnung|info> <schritt> <meldung>
-//   shot   <schritt> <name> <bild relativ zum Bericht> <deckung %> <ms>
-//   stat   <schritt> <schlüssel> <wert>
-//   tex    <pfad> <hash>,...                         Texturen der Datei (hex), für die Suche nach fehlenden Texturen
-//   missing <schritt> <hash> <name oder leer>          Textur eines gezeigten Teils in keinem geladenen Paket
-//   done   <scheibe> <sekunden>
+//   file   <pfad> <bytes> <jdlz 0|1> <entpackt> <chunks> <tiefe> <texturen> <solids> <sektionen> <platzierungen>
+//   <routenknoten> <ok 0|1> ids    <pfad> <id>=<anzahl>,...                   Chunk-Ids der Datei (hex) issue
+//   <fehler|warnung|info> <schritt> <meldung> shot   <schritt> <name> <bild relativ zum Bericht> <deckung %> <ms> stat
+//   <schritt> <schlüssel> <wert> tex    <pfad> <hash>,...                         Texturen der Datei (hex), für die
+//   Suche nach fehlenden Texturen missing <schritt> <hash> <name oder leer>          Textur eines gezeigten Teils in
+//   keinem geladenen Paket done   <scheibe> <sekunden>
 #include <cstdint>
 #include <map>
 #include <string>

@@ -19,7 +19,9 @@ struct Shard {
 Shard parse_shard(const std::string& text);
 
 // Arbeitsschritt k gehört Scheibe k mod n: verteilt schwere und leichte Schritte gleichmäßig.
-inline bool in_shard(size_t item_index, const Shard& s) { return int(item_index % size_t(s.count)) == s.index; }
+inline bool in_shard(size_t item_index, const Shard& s) {
+    return int(item_index % size_t(s.count)) == s.index;
+}
 
 // Ein Arbeitsschritt: kind ist file, car, track oder scenario; name die Datei, das Auto, die Strecken-Id
 // oder der Name der Szenario-Datei ohne Endung, path bei Szenarien der volle Pfad.

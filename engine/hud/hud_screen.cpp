@@ -15,9 +15,13 @@ using frontend::data_offset::Size;
 
 HudScreen::HudScreen(const frontend::FengPackage& package) : player_(package), overrides_(package.objects.size()) {}
 
-int HudScreen::find(const char* name) const { return find_hash(frontend::feng_hash(name)); }
+int HudScreen::find(const char* name) const {
+    return find_hash(frontend::feng_hash(name));
+}
 
-int HudScreen::find_hash(uint32_t hash) const { return package().find_object(hash); }
+int HudScreen::find_hash(uint32_t hash) const {
+    return package().find_object(hash);
+}
 
 void HudScreen::set_visible(int object, bool visible) {
     if (object >= 0) player_.set_visible(object, visible);

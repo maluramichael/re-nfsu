@@ -34,7 +34,9 @@ using namespace nfsu;
 using nfsu::test::check;
 
 namespace {
-std::string str(size_t v) { return std::to_string(v); }
+std::string str(size_t v) {
+    return std::to_string(v);
+}
 }  // namespace
 
 NFSU_TEST_DATA(world_track_stream_1001) {
@@ -53,7 +55,8 @@ NFSU_TEST_DATA(world_track_stream_1001) {
     check(ids.size() == s.rows.size(), "TRACKB1001: Zeilen-ids eindeutig");
     check(file1 == 400, "TRACKB1001: 400 Blöcke in Datei 1 (STREAML1RA.BUN), " + str(file1));
     for (int special : {2400, 2499, 2500, 2600})
-        check(ids.count(int16_t(special)) == 1, "TRACKB1001: feste Sektion " + std::to_string(special) + " hat eine Zeile");
+        check(ids.count(int16_t(special)) == 1,
+              "TRACKB1001: feste Sektion " + std::to_string(special) + " hat eine Zeile");
 
     // Name = Buchstabe (id / 100, 'A' = 1) + id % 100 (track.md: "letter 'A'..'T' + digit").
     size_t bad_name = 0;
@@ -68,8 +71,8 @@ NFSU_TEST_DATA(world_track_stream_1001) {
     size_t inside = 0;
     for (const Vec3& p : route)
         if (s.find_boundary(p.x, p.y) >= 0) ++inside;
-    check(inside == route.size(), "TRACKB1001: alle " + str(route.size()) + " Routenknoten liegen in einem Sichtbereich (" +
-                                      str(inside) + ")");
+    check(inside == route.size(),
+          "TRACKB1001: alle " + str(route.size()) + " Routenknoten liegen in einem Sichtbereich (" + str(inside) + ")");
 }
 
 NFSU_TEST_DATA(world_stream_blocks_1001) {
@@ -116,7 +119,8 @@ NFSU_TEST_DATA(world_track_infos) {
 
 NFSU_TEST_DATA(world_texture_materials) {
     std::map<uint32_t, TextureMaterial> m;
-    for (const TextureMaterial& x : load_texture_materials(ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN"))))
+    for (const TextureMaterial& x :
+         load_texture_materials(ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN"))))
         m[x.hash] = x;
     auto get = [&](const char* name) { return m.count(string_hash(name)) ? m[string_hash(name)] : TextureMaterial{}; };
     // Straße: weder Alphatest noch Mischen (Alpha ist im Original die Nässemaske, worldreflect.efx).
@@ -133,8 +137,8 @@ NFSU_TEST_DATA(world_texture_materials) {
         add += x.blend == TextureBlend::Additive;
         alpha += x.blend == TextureBlend::Alpha;
     }
-    check(test > 50 && add > 50 && alpha > 20, "STREAML1RA: " + str(test) + " Alphatest, " + str(alpha) +
-                                                     " gemischt, " + str(add) + " additiv");
+    check(test > 50 && add > 50 && alpha > 20,
+          "STREAML1RA: " + str(test) + " Alphatest, " + str(alpha) + " gemischt, " + str(add) + " additiv");
 }
 
 NFSU_TEST_DATA(world_scenery_lods) {
@@ -196,7 +200,8 @@ NFSU_TEST_DATA(world_section_selection_1001) {
     const TrackStream s = load_track_stream(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc")), 1001);
     std::set<int16_t> present;
     std::vector<int16_t> all;
-    for (const ScenerySection& sec : load_scenery_sections(ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN")))) {
+    for (const ScenerySection& sec :
+         load_scenery_sections(ChunkFile::load(path_join(game_dir, "Tracks/STREAML1RA.BUN")))) {
         // Geladen wären 2600 und die Immer-Liste, keine fremden Rennüberlagerungen.
         if (sec.id > 2600 && sec.id < 2700 && sec.id != 2601) continue;
         present.insert(sec.id);
@@ -214,13 +219,15 @@ NFSU_TEST_DATA(world_section_selection_1001) {
     check(overlay == 0, "Start: keine fremden Rennüberlagerungen");
     check(ids.size() > 10 && ids.size() < present.size() / 2,
           "Start: " + str(ids.size()) + " von " + str(present.size()) + " Sektionen gezeichnet");
-    const std::vector<int16_t> outside = select_sections(s, -1, all, [&](int16_t id) { return present.count(id) != 0; });
+    const std::vector<int16_t> outside =
+        select_sections(s, -1, all, [&](int16_t id) { return present.count(id) != 0; });
     size_t bad = 0;
     for (int16_t id : outside)
         if (id % 100 >= 10) ++bad;
     check(!outside.empty() && bad == 0, "außerhalb: nur id % 100 < 10 (" + str(outside.size()) + " Sektionen)");
     const std::vector<int16_t> wanted = wanted_sections(s, b, false);
-    check(wanted.size() >= 5 && wanted[0] == 2500 && wanted[4] == 2601, "Wunschliste beginnt mit 2500, 2400, 2600, 2499, 2601");
+    check(wanted.size() >= 5 && wanted[0] == 2500 && wanted[4] == 2601,
+          "Wunschliste beginnt mit 2500, 2400, 2600, 2499, 2601");
 }
 
 // ---- Bildbelege ----
@@ -252,8 +259,10 @@ std::vector<ShotSpec> parse_specs(const char* text) {
         std::string n;
         int k = 0;
         while (std::getline(nodes, n, ',')) {
-            if (s.look_at_point && k < 5) s.p[k++] = float(std::atof(n.c_str()));
-            else if (!s.look_at_point) s.nodes.push_back(std::atoi(n.c_str()));
+            if (s.look_at_point && k < 5)
+                s.p[k++] = float(std::atof(n.c_str()));
+            else if (!s.look_at_point)
+                s.nodes.push_back(std::atoi(n.c_str()));
         }
         if (s.look_at_point) s.nodes = {-1};
         out.push_back(s);
@@ -278,8 +287,8 @@ NFSU_TEST(world_render_shots) {
     for (const ShotSpec& spec : specs) {
         TextureCache textures(d3d);
         City city(d3d, textures, game_dir, spec.track);
-        check(city.has_track(), "Strecke " + std::to_string(spec.track) + ": " + str(city.section_count()) + " Sektionen, " +
-                                    str(city.missing_texture_count()) + " Texturen fehlen");
+        check(city.has_track(), "Strecke " + std::to_string(spec.track) + ": " + str(city.section_count()) +
+                                    " Sektionen, " + str(city.missing_texture_count()) + " Texturen fehlen");
         std::string missing;
         for (uint32_t h : city.missing_textures()) {
             char buf[16];

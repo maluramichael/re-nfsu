@@ -5,8 +5,8 @@
 namespace nfsu {
 
 VideoSurface::VideoSurface(IDirect3DDevice9* device, int width, int height) : device_(device) {
-    if (FAILED(device->CreateTexture(UINT(width), UINT(height), 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED,
-                                     texture_.put(), nullptr)))
+    if (FAILED(device->CreateTexture(UINT(width), UINT(height), 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED, texture_.put(),
+                                     nullptr)))
         throw std::runtime_error("Videotextur nicht anlegbar");
 }
 
@@ -18,7 +18,9 @@ bool VideoSurface::lock(uint8_t*& pixels, int& pitch) {
     return true;
 }
 
-void VideoSurface::unlock() { texture_->UnlockRect(0); }
+void VideoSurface::unlock() {
+    texture_->UnlockRect(0);
+}
 
 void VideoSurface::draw(const ScreenRect& target) {
     struct Vertex {

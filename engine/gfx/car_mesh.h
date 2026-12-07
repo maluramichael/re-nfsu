@@ -18,10 +18,10 @@ class TextureCache;
 // Was für alle Gruppen eines Teils gleich ist: Matrizen und Lichtaufbau im Teilraum (Speed.exe setzt sie je
 // Warteschlangeneintrag: 0x410400 WorldViewProj/WorldView, 0x40f7c0 HarmonicCoeff/LocalEyePos).
 struct CarDrawParams {
-    Mat4 world;              // Teil -> Welt
+    Mat4 world;  // Teil -> Welt
     Mat4 view;
     Mat4 projection;
-    CarLightRig rig;         // im Teilraum (build_car_light_rig mit world)
+    CarLightRig rig;           // im Teilraum (build_car_light_rig mit world)
     bool reflections = false;  // Cubemap gebunden; sonst Envmap-Terme 0 wie Grafikstufe 0 (0x40fae0)
 };
 

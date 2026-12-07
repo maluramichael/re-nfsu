@@ -3,7 +3,9 @@
 namespace nfsu::media {
 namespace {
 
-inline uint32_t channel(int v) { return uint32_t(v < 0 ? 0 : (v > 255 ? 255 : v)); }
+inline uint32_t channel(int v) {
+    return uint32_t(v < 0 ? 0 : (v > 255 ? 255 : v));
+}
 
 }  // namespace
 

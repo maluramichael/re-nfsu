@@ -19,7 +19,7 @@ enum class TextureBlend : uint8_t { None, Alpha, Additive };
 // +0x56 = 1 bei Blumen und Drähten, +0x56 = 2 bei Neon und beleuchteten Fenstern (SGN_*_NEON, *_LIT).
 struct TextureMaterial {
     uint32_t hash = 0;
-    bool alpha_test = false;  // +0x55 == 1: ALPHATESTENABLE, ALPHAREF 0xaa (0x40f436..0x40f441)
+    bool alpha_test = false;                  // +0x55 == 1: ALPHATESTENABLE, ALPHAREF 0xaa (0x40f436..0x40f441)
     TextureBlend blend = TextureBlend::None;  // +0x56
     // UV-Verschiebung (0x40f590..0x40f681, 0x40ec20, 0x40ec90; Formel in scene/world_effects.h texture_scroll):
     uint8_t scroll = 0;           // +0x52: 0 keine, 3 feste Verschiebung, 2 in Stufen, sonst gleitend

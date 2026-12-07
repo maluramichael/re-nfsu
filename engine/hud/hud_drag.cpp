@@ -4,9 +4,9 @@
 #include <algorithm>
 #include <string>
 
-#include "physics/drag_shift.h"
 #include "hud/hud_formulas.h"
 #include "hud/hud_model.h"
+#include "physics/drag_shift.h"
 
 namespace nfsu::hud {
 namespace {
@@ -35,7 +35,10 @@ void HudModel::build_drag() {
 
 float drag_needle_degrees(float rpm, float max_rpm) {
     // Letzte Ziffer des Zifferblatts nach den Schwellen von tach_faces: 7, 8, 9 oder 10 (mal 1000).
-    const float top = max_rpm >= 9500.0f ? 10000.0f : max_rpm >= 8500.0f ? 9000.0f : max_rpm < 7500.0f ? 7000.0f : 8000.0f;
+    const float top = max_rpm >= 9500.0f   ? 10000.0f
+                      : max_rpm >= 8500.0f ? 9000.0f
+                      : max_rpm < 7500.0f  ? 7000.0f
+                                           : 8000.0f;
     return -kNeedleHalfArc + 2.0f * kNeedleHalfArc * std::clamp(rpm / top, 0.0f, 1.0f);
 }
 

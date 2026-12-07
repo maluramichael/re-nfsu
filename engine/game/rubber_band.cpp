@@ -12,12 +12,12 @@ namespace {
 
 constexpr uint32_t kTuningChunk = 0x34b00;
 // Stellen in der Tabelle (Adresse - 0x779c78) / 4.
-constexpr size_t kCurvesSkill0 = 0;     // 0x779c78: 4 Kurven zu 11 Punkten (x Meter, y Skalenanteil)
-constexpr size_t kCurvesSkill9 = 88;    // 0x779dd8
-constexpr size_t kCurveStride = 22;     // 0x58 Byte
-constexpr size_t kPlaceSkill0 = 176;    // 0x779f38: 16 floats
-constexpr size_t kPlaceSkill9 = 192;    // 0x779f78
-constexpr size_t kRecords = 224;        // 0x779ff8: Satz je Können, 0x54 Byte
+constexpr size_t kCurvesSkill0 = 0;   // 0x779c78: 4 Kurven zu 11 Punkten (x Meter, y Skalenanteil)
+constexpr size_t kCurvesSkill9 = 88;  // 0x779dd8
+constexpr size_t kCurveStride = 22;   // 0x58 Byte
+constexpr size_t kPlaceSkill0 = 176;  // 0x779f38: 16 floats
+constexpr size_t kPlaceSkill9 = 192;  // 0x779f78
+constexpr size_t kRecords = 224;      // 0x779ff8: Satz je Können, 0x54 Byte
 constexpr size_t kRecordStride = 21;
 constexpr size_t kNeutralSeconds = 19;  // Satz +0x4c
 constexpr float kSpeedGain = -0.005f;   // 0x6b7754
@@ -34,7 +34,8 @@ RacerAiTuning load_racer_ai_tuning(const ChunkFile& globalb) {
         if (c.id != kTuningChunk) continue;
         RacerAiTuning t;
         if (c.payload.size < t.v.size() * 4)
-            throw std::runtime_error(globalb.name() + ": Chunk 0x34b00 hat nur " + std::to_string(c.payload.size) + " Byte");
+            throw std::runtime_error(globalb.name() + ": Chunk 0x34b00 hat nur " + std::to_string(c.payload.size) +
+                                     " Byte");
         for (size_t i = 0; i < t.v.size(); ++i) t.v[i] = c.payload.read<float>(i * 4);
         return t;
     }

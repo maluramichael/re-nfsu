@@ -57,7 +57,8 @@ NFSU_TEST_DATA(drift_scoring) {
     }
     const float running = s.current();
     check(s.valid() && running > 700 && running < 850 && frames_to_x2 > 100 && frames_to_x2 < 130,
-          "3 s Drift: gültig, " + std::to_string(running) + " Punkte, x2 nach " + std::to_string(frames_to_x2) + " Bildern");
+          "3 s Drift: gültig, " + std::to_string(running) + " Punkte, x2 nach " + std::to_string(frames_to_x2) +
+              " Bildern");
     for (int i = 0; i < 30; ++i) {
         now += 1.0 / 60.0;
         progress += 0.0005f;
@@ -91,7 +92,8 @@ NFSU_TEST_DATA(drift_scoring) {
     DriftScoring z(d, t, 0, 400, 1, td.zones, 0, {"A", "B", "C"}, 7);
     DriftFrame in = drifting(2, 0.1f, 0);
     in.x = in.y = 0;
-    for (const Vec3& p : zone->polygon) in.x += p.x / float(zone->polygon.size()), in.y += p.y / float(zone->polygon.size());
+    for (const Vec3& p : zone->polygon)
+        in.x += p.x / float(zone->polygon.size()), in.y += p.y / float(zone->polygon.size());
     check(zone->contains(in.x, in.y), "Mitte der Zone liegt in der Zone");
     in.lap = 0;
     z.update(in);
@@ -148,7 +150,8 @@ NFSU_TEST_DATA(drift_test_pilot) {
     check(top <= RaceSimulation::kDriftPilotSpeed + 0.5f, "Tempo im Drift höchstens " + std::to_string(top) + " m/s");
     check(!me.lap_times.empty() && me.lap_times.back() > 12.0,
           "Runde auf 1301 dauert " + std::to_string(me.lap_times.empty() ? 0.0 : me.lap_times.back()) + " s");
-    check(moving > 0 && idling == 0, std::to_string(idling) + " von " + std::to_string(moving) + " Bildern im Leerlauf");
+    check(moving > 0 && idling == 0,
+          std::to_string(idling) + " von " + std::to_string(moving) + " Bildern im Leerlauf");
     check(wheel_error < 1.0f, "Räder drehen mit dem Tempo, Abweichung " + std::to_string(wheel_error) + " m/s");
     check(sim.drift()->total() == 0, "Der Prüfpilot sammelt weiter keine Driftpunkte");
 }
@@ -157,7 +160,8 @@ NFSU_TEST_DATA(drift_bonus_surface) {
     // Belag je Bodenpolygon der Driftstrecken; Belag 3 gibt den Bonus (0x43e6e0, docs/module-drift.md 3.3).
     int with3 = 0;
     for (int id = 1301; id <= 1308; ++id) {
-        const CollisionData c = CollisionData::load(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB" + std::to_string(id) + ".lzc")));
+        const CollisionData c =
+            CollisionData::load(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB" + std::to_string(id) + ".lzc")));
         int count[256] = {};
         for (const CollisionPolygon& p : c.polygons())
             if (p.is_ground()) ++count[p.surface];

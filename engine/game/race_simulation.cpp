@@ -32,7 +32,8 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     const std::vector<TrackInfo> tracks = load_track_infos(globalb);
     const TrackInfo* info = find_track(tracks, setup.track_id);
     if (!info)
-        throw std::runtime_error("Strecke " + std::to_string(setup.track_id) + " fehlt in der Streckenliste (GLOBALB 0x34201)");
+        throw std::runtime_error("Strecke " + std::to_string(setup.track_id) +
+                                 " fehlt in der Streckenliste (GLOBALB 0x34201)");
     info_ = *info;
     car_infos_ = load_car_infos(globalb);
     ai_tuning_ = load_racer_ai_tuning(globalb);
@@ -87,11 +88,11 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         if (line_pilot) {
             const Route& route = race_->route();
             const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
-            r.pilot = std::make_unique<LineDriver>(
-                build_racing_line(route, *collision_, track_.zones, grid[k].position,
-                                  route.project(grid[k].position).distance, to + 100.0f,
-                                  measure_line_settings(r.vehicle->info())),
-                *collision_, track_.zones, setup.reverse, to);
+            r.pilot =
+                std::make_unique<LineDriver>(build_racing_line(route, *collision_, track_.zones, grid[k].position,
+                                                               route.project(grid[k].position).distance, to + 100.0f,
+                                                               measure_line_settings(r.vehicle->info())),
+                                             *collision_, track_.zones, setup.reverse, to);
         } else if (!drag_ && computer_drives) {
             AiSettings s;
             s.lane_offset = human ? 0.0f : (k % 2 ? 1.5f : -1.5f);
@@ -157,7 +158,9 @@ void RaceSimulation::set_player_controls(const VehicleControls& c) {
     player_controls_.nitrous = nitrous;
 }
 
-void RaceSimulation::request_player_reset() { race_->request_reset(0, state_of(0)); }
+void RaceSimulation::request_player_reset() {
+    race_->request_reset(0, state_of(0));
+}
 
 bool RaceSimulation::car_visible(size_t i) const {
     if (!out_of_race(i)) return true;
@@ -165,7 +168,9 @@ bool RaceSimulation::car_visible(size_t i) const {
     return t < kKnockoutFade && (int(t * 60.0f) & 1) == 0;  // 0x570b90: je Bild im Wechsel
 }
 
-float RaceSimulation::resolve_walls(Vehicle& v) { return resolve_wall_contacts(*collision_, v, contacts_, wall_contacts_); }
+float RaceSimulation::resolve_walls(Vehicle& v) {
+    return resolve_wall_contacts(*collision_, v, contacts_, wall_contacts_);
+}
 
 // RacerAI::UpdateRubberBand 0x44bd10 je KI-Auto alle 0.3 s (Tabelle [521]), Ziel ist der Spieler (Teilnehmer 0).
 // car+0x404 = max(Skala, 1) (0x44bff5); der Rohwert (ctx+0x4b8, Wunschtempo der Original-KI) hat bei der eigenen
@@ -212,8 +217,10 @@ void RaceSimulation::physics_step(bool running) {
             // unten), sonst der höchste Boden.
             Vec3 p = s.point;
             SurfaceHit hit;
-            if (collision_->surface_at(p.x, p.y, r.vehicle->position().z + 3.0f, hit)) p.z = hit.height;
-            else collision_->ground_height_at(p.x, p.y, p.z);
+            if (collision_->surface_at(p.x, p.y, r.vehicle->position().z + 3.0f, hit))
+                p.z = hit.height;
+            else
+                collision_->ground_height_at(p.x, p.y, p.z);
             r.vehicle->glide(p, std::atan2(s.tangent.y, s.tangent.x), pilot_speed_, true);
             r.last_controls = VehicleControls{};
             r.last_controls.throttle = 1;
@@ -271,7 +278,8 @@ void RaceSimulation::physics_step(bool running) {
     for (size_t i = 0; i < racers_.size(); ++i)
         for (size_t k = i + 1; k < racers_.size(); ++k)
             // Ausgeschiedene Gegner stoßen nicht mehr an (vermutet, sie sind nur noch ein blinkendes Bild).
-            if (float j = 0; !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
+            if (float j = 0;
+                !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
                 if (drag_ && running && !test_pilot_) {  // der Test-Pilot gleitet auch durch Autos
                     if (!race_->racer(i).finished) drag_->impact(i, j);

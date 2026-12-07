@@ -10,13 +10,15 @@ namespace nfsu::audio {
 // Laut Liedtabelle 0x6f4d08 sind Lieder 0..18 für das Rennen ("IG"), 19..25 für die Menüs ("FE").
 constexpr int kSongCount = 26;
 constexpr int kFirstMenuSong = 19;
-constexpr int song_stream_index(int song) { return song + 1; }
+constexpr int song_stream_index(int song) {
+    return song + 1;
+}
 std::string music_bank_path(const std::string& game_dir);  // SNDSTREAMS/STRM_Music_UG0_MB.ast
 
 // Weitere Strombänke (Umgebung, Sonderströme, Sprache je Sprache, z. B. "German").
-std::string ambience_stereo_path(const std::string& game_dir);  // 320 Ströme, 24 kHz Stereo
-std::string ambience_mono_path(const std::string& game_dir);    // 102 Ströme, 24 kHz Mono
-std::string special_stream_path(const std::string& game_dir);   // 33 Ströme, 24 kHz
+std::string ambience_stereo_path(const std::string& game_dir);                           // 320 Ströme, 24 kHz Stereo
+std::string ambience_mono_path(const std::string& game_dir);                             // 102 Ströme, 24 kHz Mono
+std::string special_stream_path(const std::string& game_dir);                            // 33 Ströme, 24 kHz
 std::string speech_bank_path(const std::string& game_dir, const std::string& language);  // 277 Ströme
 
 // Motor: 4 Familien (Car_0..3) x 4 Ausbaustufen (Eng_UG_0..3), je eine ENG- und eine EXH-Bank mit drei

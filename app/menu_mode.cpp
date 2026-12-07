@@ -21,31 +21,47 @@ namespace {
 // Quick-Race-Modus als Rennart wie -event (freie Fahrt und Mehrspieler fahren wie ein Rundkurs).
 const char* event_name(frontend::RaceMode m) {
     switch (m) {
-        case frontend::RaceMode::Sprint: return "sprint";
-        case frontend::RaceMode::LapKnockout: return "knockout";
-        case frontend::RaceMode::Drag: return "drag";
-        case frontend::RaceMode::Drift: return "drift";
-        default: return "circuit";
+        case frontend::RaceMode::Sprint:
+            return "sprint";
+        case frontend::RaceMode::LapKnockout:
+            return "knockout";
+        case frontend::RaceMode::Drag:
+            return "drag";
+        case frontend::RaceMode::Drift:
+            return "drift";
+        default:
+            return "circuit";
     }
 }
 
 bool parse_key(const std::string& name, frontend::MenuKey& out) {
     using frontend::MenuKey;
-    if (name == "up") out = MenuKey::Up;
-    else if (name == "down") out = MenuKey::Down;
-    else if (name == "left") out = MenuKey::Left;
-    else if (name == "right") out = MenuKey::Right;
-    else if (name == "accept" || name == "enter") out = MenuKey::Accept;
-    else if (name == "back") out = MenuKey::Back;
-    else if (name == "customize") out = MenuKey::Customize;
-    else return false;
+    if (name == "up")
+        out = MenuKey::Up;
+    else if (name == "down")
+        out = MenuKey::Down;
+    else if (name == "left")
+        out = MenuKey::Left;
+    else if (name == "right")
+        out = MenuKey::Right;
+    else if (name == "accept" || name == "enter")
+        out = MenuKey::Accept;
+    else if (name == "back")
+        out = MenuKey::Back;
+    else if (name == "customize")
+        out = MenuKey::Customize;
+    else
+        return false;
     return true;
 }
 
 }  // namespace
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
-    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), car_textures_(ctx.device.get()), border_(ctx.device.get()) {
+    : ctx_(ctx),
+      menu_(ctx.device.get(), ctx.options.data_dir),
+      car_textures_(ctx.device.get()),
+      border_(ctx.device.get()) {
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);
     } catch (const std::exception& e) {
@@ -109,10 +125,11 @@ void MenuMode::update_car(float dt) {
     const bool selecting = flow.shows_car() && !flow.car().empty();
     if (scene_) scene_->motion().update(dt, selecting ? 20.0f : 50.0f);
     const bool underground = frontend::is_career_screen(flow.screen());
-    const std::string wanted = selecting ? flow.car()
-                               : underground && ctx_.career && ctx_.career->career && !ctx_.career->career->car().empty()
-                                   ? ctx_.career->career->car()
-                                   : std::string("SKYLINE");
+    const std::string wanted =
+        selecting ? flow.car()
+        : underground && ctx_.career && ctx_.career->career && !ctx_.career->career->car().empty()
+            ? ctx_.career->career->car()
+            : std::string("SKYLINE");
     if (wanted == car_name_ && car_) return;
     car_name_ = wanted;
     try {
@@ -138,7 +155,8 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
         return;
     }
     // Story-Film vor dem Rennen (nur vor der ersten Etappe).
-    request(with_movies(ctx_.options.data_dir, {e->movie_before}, begin_career_event(*ctx_.career, e->id, start.difficulty)));
+    request(with_movies(ctx_.options.data_dir, {e->movie_before},
+                        begin_career_event(*ctx_.career, e->id, start.difficulty)));
 }
 
 // Kamera: Hauptmenü fest auf Preset 0, Autowahl auf dem Standard-Orbit; Wechsel mit weichem Übergang

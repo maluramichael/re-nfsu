@@ -12,7 +12,9 @@
 namespace nfsu::media {
 namespace {
 
-bool tag_is(const uint8_t* p, const char (&tag)[5]) { return std::memcmp(p, tag, 4) == 0; }
+bool tag_is(const uint8_t* p, const char (&tag)[5]) {
+    return std::memcmp(p, tag, 4) == 0;
+}
 
 }  // namespace
 

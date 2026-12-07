@@ -11,15 +11,15 @@ namespace {
 constexpr float kWindowShare = 0.10f;
 constexpr float kWindowPerClass = 1.0f / 3.0f;
 
-constexpr float kEarlyShare = 0.95f;       // 0x6fff58
-constexpr float kLightLead = 1500.0f;      // 0x4a4a50: Anlauf des Schaltlichts in U/min
-constexpr float kHeatRise = 0.35f;         // 0x6ffff8, je s ab der Redline
-constexpr float kHeatFall = -0.1f;         // 0x700000, je s darunter
-constexpr float kHeatLimit = 0.95f;        // 0x6cc968
-constexpr float kBlowSeconds = 1.0f;       // 0x6b7208
-constexpr float kHeatTorqueFrom = 0.7f;    // 0x6ffff0
+constexpr float kEarlyShare = 0.95f;     // 0x6fff58
+constexpr float kLightLead = 1500.0f;    // 0x4a4a50: Anlauf des Schaltlichts in U/min
+constexpr float kHeatRise = 0.35f;       // 0x6ffff8, je s ab der Redline
+constexpr float kHeatFall = -0.1f;       // 0x700000, je s darunter
+constexpr float kHeatLimit = 0.95f;      // 0x6cc968
+constexpr float kBlowSeconds = 1.0f;     // 0x6b7208
+constexpr float kHeatTorqueFrom = 0.7f;  // 0x6ffff0
 constexpr float kHeatTorqueSpan = 0.3f;
-constexpr float kHeatTorqueDiv = 1.1f;     // 0x6b720c
+constexpr float kHeatTorqueDiv = 1.1f;  // 0x6b720c
 
 }  // namespace
 

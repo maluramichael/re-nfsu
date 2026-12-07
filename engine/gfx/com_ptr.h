@@ -9,7 +9,9 @@ class ComPtr {
 public:
     ComPtr() = default;
     explicit ComPtr(T* p) : p_(p) {}
-    ComPtr(const ComPtr& o) : p_(o.p_) { if (p_) p_->AddRef(); }
+    ComPtr(const ComPtr& o) : p_(o.p_) {
+        if (p_) p_->AddRef();
+    }
     ComPtr(ComPtr&& o) noexcept : p_(std::exchange(o.p_, nullptr)) {}
     ~ComPtr() { reset(); }
 

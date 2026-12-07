@@ -52,7 +52,7 @@ public:
 
     void start_event(uint32_t id);
     void win_event(uint32_t id, int difficulty);  // Status 2, Bargeld und "verdient" += Preisgeld[Schwierigkeit]
-    void quit_event(uint32_t id);                  // verloren oder abgebrochen: Status 5
+    void quit_event(uint32_t id);                 // verloren oder abgebrochen: Status 5
 
     EventStatus status(uint32_t id) const { return id < 256 ? EventStatus(status_[id]) : EventStatus::Locked; }
     const CareerEvent* event(uint32_t id) const { return find_career_event(events_, id); }
@@ -79,8 +79,8 @@ public:
 
     // Freischaltungen: frei, wenn kein Event die Sache als Belohnung nennt, sonst wenn das erste solche Event
     // gewonnen ist (nach dem Finale ist alles frei).
-    bool car_unlocked(uint32_t car_hash) const;             // car_hash = bStringHash des CarTypeInfo-Namens
-    bool track_unlocked(int track, int direction) const;    // direction 0 vorwärts, 1 rückwärts (vermutet)
+    bool car_unlocked(uint32_t car_hash) const;           // car_hash = bStringHash des CarTypeInfo-Namens
+    bool track_unlocked(int track, int direction) const;  // direction 0 vorwärts, 1 rückwärts (vermutet)
 
     float spent() const { return spent_; }
     float cash() const { return cash_; }

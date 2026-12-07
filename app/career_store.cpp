@@ -21,8 +21,10 @@ std::unique_ptr<CareerStore> CareerStore::open(const Options& opt) {
         log_line("Karriere: keine Eventdaten (%s)", e.what());
         return nullptr;
     }
-    if (!opt.career_file.empty()) store->path = opt.career_file;
-    else if (!background_mode()) store->path = path_join(exe_directory(), "nfsu-career.txt");
+    if (!opt.career_file.empty())
+        store->path = opt.career_file;
+    else if (!background_mode())
+        store->path = path_join(exe_directory(), "nfsu-career.txt");
     if (store->path.empty()) {
         log_line("Karriere: Hintergrundmodus, kein Spielstand");
         return store;

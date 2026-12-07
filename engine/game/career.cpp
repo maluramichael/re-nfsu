@@ -52,8 +52,8 @@ bool Career::prerequisites_done(const CareerEvent& e) const {
         const EventStatus s = p >= 0 ? status(uint32_t(p)) : EventStatus::Locked;
         const CareerEvent* pe = p >= 0 ? event(uint32_t(p)) : nullptr;
         // Junkman (2) und Samantha (3) zählen auch verloren (Status 4/5) als erledigt.
-        const bool done = s == EventStatus::Won ||
-                          ((s == EventStatus::Unknown4 || s == EventStatus::Lost) && pe && (pe->kind == 2 || pe->kind == 3));
+        const bool done = s == EventStatus::Won || ((s == EventStatus::Unknown4 || s == EventStatus::Lost) && pe &&
+                                                    (pe->kind == 2 || pe->kind == 3));
         all = all && done;
         any = any || done;
     }
@@ -83,14 +83,19 @@ bool Career::unlocked(uint32_t kind, uint32_t value, uint32_t arg) const {
         const CareerEvent* e = event(id);
         if (!e) continue;
         for (const CareerReward& r : e->rewards)
-            if (r.kind == kind && r.value == value && (kind == 2 || r.arg == arg)) return status(id) == EventStatus::Won;
+            if (r.kind == kind && r.value == value && (kind == 2 || r.arg == arg))
+                return status(id) == EventStatus::Won;
     }
     return true;
 }
 
-bool Career::car_unlocked(uint32_t car_hash) const { return unlocked(2, car_hash, 0); }
+bool Career::car_unlocked(uint32_t car_hash) const {
+    return unlocked(2, car_hash, 0);
+}
 
-bool Career::track_unlocked(int track, int direction) const { return unlocked(3, uint32_t(track), uint32_t(direction)); }
+bool Career::track_unlocked(int track, int direction) const {
+    return unlocked(3, uint32_t(track), uint32_t(direction));
+}
 
 bool Career::upgrade_unlocked(int path, int level) const {
     const int category = upgrade_category(path);
@@ -144,7 +149,8 @@ bool Career::stuck() const {
     float missing = 0;
     for (int path = 0; path < kUpgradePaths; ++path)
         for (int level = 1; level <= kUpgradeLevels; ++level)
-            if (upgrade_unlocked(path, level) && !upgrade_bought(path, level)) missing += float(upgrade_price(path, level));
+            if (upgrade_unlocked(path, level) && !upgrade_bought(path, level))
+                missing += float(upgrade_price(path, level));
     return missing > cash_;
 }
 
@@ -251,14 +257,22 @@ bool Career::load(const std::string& text) {
     std::string car, status, bought, levels;  // bought und levels fehlen in Ständen von Meilenstein 1
     int difficulty = 1;
     while (in >> key) {
-        if (key == "cash") in >> cash;
-        else if (key == "earned") in >> earned;
-        else if (key == "spent") in >> spent;
-        else if (key == "car") in >> car;
-        else if (key == "difficulty") in >> difficulty;
-        else if (key == "status") in >> status;
-        else if (key == "bought") in >> bought;
-        else if (key == "levels") in >> levels;
+        if (key == "cash")
+            in >> cash;
+        else if (key == "earned")
+            in >> earned;
+        else if (key == "spent")
+            in >> spent;
+        else if (key == "car")
+            in >> car;
+        else if (key == "difficulty")
+            in >> difficulty;
+        else if (key == "status")
+            in >> status;
+        else if (key == "bought")
+            in >> bought;
+        else if (key == "levels")
+            in >> levels;
     }
     if (status.size() != 256 || car.empty()) return false;
     if (!bought.empty() && bought.size() != bought_.size()) return false;
@@ -287,24 +301,37 @@ bool Career::load(const std::string& text) {
 
 int career_mode_to_race_mode(uint32_t m) {
     switch (m) {
-        case 0: return 0;  // Circuit
-        case 1: return 5;  // Drag
-        case 2: return 1;  // Sprint
-        case 3: return 6;  // Drift
-        case 4: return 1;  // Time-Trial: Ersatz Sprint allein
-        case 5: return 2;  // Lap Knock Out
-        default: return 0;
+        case 0:
+            return 0;  // Circuit
+        case 1:
+            return 5;  // Drag
+        case 2:
+            return 1;  // Sprint
+        case 3:
+            return 6;  // Drift
+        case 4:
+            return 1;  // Time-Trial: Ersatz Sprint allein
+        case 5:
+            return 2;  // Lap Knock Out
+        default:
+            return 0;
     }
 }
 
 const char* career_mode_event_name(uint32_t m) {
     switch (m) {
-        case 1: return "drag";
-        case 2: return "sprint";
-        case 3: return "drift";
-        case 4: return "sprint";
-        case 5: return "knockout";
-        default: return "circuit";
+        case 1:
+            return "drag";
+        case 2:
+            return "sprint";
+        case 3:
+            return "drift";
+        case 4:
+            return "sprint";
+        case 5:
+            return "knockout";
+        default:
+            return "circuit";
     }
 }
 

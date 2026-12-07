@@ -28,7 +28,8 @@ size_t mip_chain_bytes(PixelFormat format, uint32_t width, uint32_t height, uint
 
 // Liest alle Texturpakete (Chunk 0xb3300000) einer Datei.
 // Layout: Caliko06 docs/re/assets.md Abschnitt "Textures", tools/re/tpk.py (Kopfkommentar).
-// Mit only werden nur diese Hashes entpackt (Cars/<AUTO>/VINYLS.BIN hat Hunderte 512x512-Texturen, aufgelöst rund 1 GB).
+// Mit only werden nur diese Hashes entpackt (Cars/<AUTO>/VINYLS.BIN hat Hunderte 512x512-Texturen, aufgelöst rund 1
+// GB).
 std::vector<TextureImage> load_texture_packs(const ChunkFile& file, const std::vector<uint32_t>* only = nullptr);
 
 }  // namespace nfsu

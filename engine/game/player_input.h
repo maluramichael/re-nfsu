@@ -38,7 +38,7 @@ constexpr size_t kGameActionCount = static_cast<size_t>(GameAction::Count);
 // Zustand aller Aktionen in einem Frame. Digitale Quellen setzen 0 oder 1, analoge Zwischenwerte.
 struct ActionState {
     std::array<float, kGameActionCount> value{};
-    float steer_axis = 0;     // -1..1, positiv = links; nur gültig mit has_steer_axis (Lenkrad, Stick)
+    float steer_axis = 0;  // -1..1, positiv = links; nur gültig mit has_steer_axis (Lenkrad, Stick)
     bool has_steer_axis = false;
 
     float get(GameAction a) const { return value[static_cast<size_t>(a)]; }

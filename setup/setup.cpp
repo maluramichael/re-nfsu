@@ -82,7 +82,9 @@ bool do_uninstall(std::wstring& error) {
     return false;
 }
 
-std::wstring dialog_game(HWND dlg) { return winui::trimmed(winui::item_text(dlg, IDC_GAME)); }
+std::wstring dialog_game(HWND dlg) {
+    return winui::trimmed(winui::item_text(dlg, IDC_GAME));
+}
 
 void refresh(HWND dlg) {
     std::wstring status;
@@ -154,9 +156,15 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                         SetDlgItemTextW(dlg, IDC_GAME, path.c_str());
                     return TRUE;
                 }
-                case IDOK: on_install(dlg); return TRUE;
-                case IDC_UNINSTALL: on_uninstall(dlg); return TRUE;
-                case IDCANCEL: DestroyWindow(dlg); return TRUE;
+                case IDOK:
+                    on_install(dlg);
+                    return TRUE;
+                case IDC_UNINSTALL:
+                    on_uninstall(dlg);
+                    return TRUE;
+                case IDCANCEL:
+                    DestroyWindow(dlg);
+                    return TRUE;
             }
             break;
     }
@@ -171,11 +179,16 @@ Args parse_args() {
         if (winui::take_test_switch(argc, argv, i, a.test)) continue;
         const wchar_t* s = argv[i];
         const bool more = i + 1 < argc;
-        if (lstrcmpiW(s, L"/S") == 0) a.quiet = true;
-        else if (lstrcmpiW(s, L"/uninstall") == 0) a.uninstall = true;
-        else if (lstrcmpiW(s, L"/desktop") == 0) a.desktop = true;
-        else if (lstrcmpiW(s, L"/game") == 0 && more) a.game = winui::trimmed(argv[++i]);
-        else if (lstrcmpiW(s, L"/testroot") == 0 && more) a.test_root = winui::trimmed(argv[++i]);
+        if (lstrcmpiW(s, L"/S") == 0)
+            a.quiet = true;
+        else if (lstrcmpiW(s, L"/uninstall") == 0)
+            a.uninstall = true;
+        else if (lstrcmpiW(s, L"/desktop") == 0)
+            a.desktop = true;
+        else if (lstrcmpiW(s, L"/game") == 0 && more)
+            a.game = winui::trimmed(argv[++i]);
+        else if (lstrcmpiW(s, L"/testroot") == 0 && more)
+            a.test_root = winui::trimmed(argv[++i]);
     }
     // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt das Feld als HLOCAL
     LocalFree(argv);
@@ -199,9 +212,12 @@ int run() {
     g_game = args.game;
     note(L"re-nfsu-setup " + winui::widen(NFSU_VERSION) + L" started");
     int code = 0;
-    if (args.quiet) code = run_quiet(args);
-    else if (args.uninstall) on_uninstall(nullptr);  // Knopf "Uninstall" der Windows-Einstellungen
-    else code = winui::run_dialog(IDD_SETUP, dialog_proc, args.test);
+    if (args.quiet)
+        code = run_quiet(args);
+    else if (args.uninstall)
+        on_uninstall(nullptr);  // Knopf "Uninstall" der Windows-Einstellungen
+    else
+        code = winui::run_dialog(IDD_SETUP, dialog_proc, args.test);
     note(L"Done, exit code " + std::to_wstring(code));
     if (g_uninstalled) remove_own_copy(g_layout);  // erst hier, nach allen Meldungsfenstern
     return code;

@@ -99,7 +99,8 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     v["opponents"] = "1";
     v["difficulty"] = "2";
     v["tune"] = "3";
-    for (const char* flag : {"reverse", "autodrive", "testpilot", "mute", "debug", "walls", "background"}) v[flag] = "1";
+    for (const char* flag : {"reverse", "autodrive", "testpilot", "mute", "debug", "walls", "background"})
+        v[flag] = "1";
     v["speed"] = "2,5";  // deutsches Komma
     v["cam"] = "1,-2,3.5,90,-10";
     v["keys"] = "up,accept,back";

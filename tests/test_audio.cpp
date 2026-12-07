@@ -122,9 +122,11 @@ NFSU_TEST(audio_pt_header) {
     check(h.rate == 22050 && h.channels == 1 && h.codec == 10, "PT: Vorgaben 22050 Hz, 1 Kanal, Codec 10");
     check(h.version == 2 && h.sample_count == 0x0a14ed, "PT: Version 2, 660717 Proben (Musikstrom 0)");
     // Füllbyte 0xFC, Rate 44100 als 2 Byte (im Spiel u16), lange Länge 0xFF + 4 Byte.
-    const uint8_t b[] = {'P', 'T', 0, 0, 0xFC, 0x84, 2, 0xac, 0x44, 0x98, 0xFF, 0, 0, 0, 2, 9, 9, 0x82, 1, 2, 0xA0, 1, 8, 0xFF};
+    const uint8_t b[] = {'P', 'T', 0, 0, 0xFC, 0x84, 2, 0xac, 0x44, 0x98, 0xFF, 0,
+                         0,   0,   2, 9, 9,    0x82, 1, 2,    0xA0, 1,    8,    0xFF};
     const SoundHeader g = parse_pt_header(ByteView(b, sizeof(b)), 0);
-    check(g.rate == 44100 && g.channels == 2 && g.codec == 8, "PT: 44100 Hz, 2 Kanäle, Codec 8, langer Tag übersprungen");
+    check(g.rate == 44100 && g.channels == 2 && g.codec == 8,
+          "PT: 44100 Hz, 2 Kanäle, Codec 8, langer Tag übersprungen");
     bool threw = false;
     const uint8_t c[] = {'P', 'T', 0, 0, 0x85, 3, 0x01};
     try {
@@ -213,7 +215,8 @@ NFSU_TEST_DATA(audio_stream_banks) {
         check(bad_rate == 0, name + ": alle " + std::to_string(e.rate) + " Hz");
         if (e.streams == 27) {
             check(seconds / 60 > 96.5 && seconds / 60 < 97.5, fmt("Musik: %.1f min (Caliko06: 97 min)", seconds / 60));
-            check(std::fabs(bank.stream(0).seconds() - 30) < 0.5, fmt("Musik: Strom 0 dauert %.2f s (Caliko06: 30 s)", bank.stream(0).seconds()));
+            check(std::fabs(bank.stream(0).seconds() - 30) < 0.5,
+                  fmt("Musik: Strom 0 dauert %.2f s (Caliko06: 30 s)", bank.stream(0).seconds()));
         }
     }
 }
@@ -242,8 +245,9 @@ NFSU_TEST_DATA(audio_strmbank_directory) {
                 v.read<uint32_t>(d.at + 8 + 12 * i) != bank.stream(i).offset)
                 ++bad;
         }
-        check(n == bank.count() && bad == 0,
-              std::string(d.abk) + ": " + std::to_string(n) + " Einträge, Offsets = SCHl-Positionen (" + std::to_string(bad) + " falsch)");
+        check(n == bank.count() && bad == 0, std::string(d.abk) + ": " + std::to_string(n) +
+                                                 " Einträge, Offsets = SCHl-Positionen (" + std::to_string(bad) +
+                                                 " falsch)");
     }
 }
 
@@ -318,9 +322,11 @@ NFSU_TEST_DATA(audio_engine_loop) {
         const PcmSound p = bank.decode(s);
         const SignalStats st = stats(p.samples, 1);
         check(p.looped && p.loop_start == 0 && p.loop_end + 1 == p.frames() && p.rate == 22050 && s.header.codec == 8,
-              "C0U0 ENG Platz " + std::to_string(s.slot) + fmt(": PCM16 22050 Hz, Schleife über alles, %.2f s, RMS %.0f, Glätte %.3f",
-                                                            double(p.frames()) / p.rate, st.rms, st.smooth));
-        check(st.smooth < 0.5, "C0U0 ENG Platz " + std::to_string(s.slot) + ": glatter Verlauf (little-endian richtig)");
+              "C0U0 ENG Platz " + std::to_string(s.slot) +
+                  fmt(": PCM16 22050 Hz, Schleife über alles, %.2f s, RMS %.0f, Glätte %.3f",
+                      double(p.frames()) / p.rate, st.rms, st.smooth));
+        check(st.smooth < 0.5,
+              "C0U0 ENG Platz " + std::to_string(s.slot) + ": glatter Verlauf (little-endian richtig)");
     }
 
     // Offline gemischt: Schleife läuft über ihr Ende hinaus weiter, Strom startet; 4 s bei 44,1 kHz.
@@ -335,14 +341,16 @@ NFSU_TEST_DATA(audio_engine_loop) {
     const SignalStats st = stats(out, 2);
     check(!engine->finished() && !music->finished() && mixer.voice_count() == 2,
           "Mischer: Motorschleife und Musik laufen nach 4 s noch");
-    check(st.rms > 500 && mixer.clipped() < out.size() / 1000, fmt("Mischer: RMS %.0f, %.0f begrenzt", st.rms, double(mixer.clipped())));
+    check(st.rms > 500 && mixer.clipped() < out.size() / 1000,
+          fmt("Mischer: RMS %.0f, %.0f begrenzt", st.rms, double(mixer.clipped())));
     engine->stop();
     mixer.render(out.data(), 64);
     check(mixer.voice_count() == 1, "Mischer: gestoppte Stimme wird entfernt");
     if (env_set("NFSU_AUDIO_EXPORT")) {
         const std::string wav = path_join(export_dir(), "mix_engine_music.wav");
         write_wav(wav, 44100, 2, out.data() + 64 * 2, out.size() / 2 - 64);
-        write_wav(path_join(export_dir(), "engine_c0u0_slot2.wav"), loop->rate, 1, loop->samples.data(), loop->frames());
+        write_wav(path_join(export_dir(), "engine_c0u0_slot2.wav"), loop->rate, 1, loop->samples.data(),
+                  loop->frames());
         check(true, "geschrieben: " + wav);
     }
 }
@@ -365,5 +373,6 @@ NFSU_TEST(audio_device_live) {
     const double seconds = double(dev.frames_written()) / 44100;
     check(!dev.failed(), "Tongerät: Mischfaden ohne Fehler");
     // 3 s Laufzeit plus 100 ms Vorlauf plus Anlauf des Fadens.
-    check(seconds > 2.8 && seconds < 3.6, fmt("Tongerät: %.2f s in den Puffer gemischt, %.0f Unterläufe", seconds, dev.underruns()));
+    check(seconds > 2.8 && seconds < 3.6,
+          fmt("Tongerät: %.2f s in den Puffer gemischt, %.0f Unterläufe", seconds, dev.underruns()));
 }

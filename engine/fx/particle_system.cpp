@@ -25,12 +25,18 @@ constexpr float kIdleInterval = 0.1f;              // 0x6cc7b8
 // Zeichnen (als Zahl, weil v141 string_hash im constexpr-Kontext als Überlauf warnt; Test prüft den Namen).
 constexpr uint32_t kNeverDrawn = 0xccf7bd61u;
 
-int ftol(float v) { return static_cast<int>(v); }  // _ftol 0x674898 schneidet ab
+int ftol(float v) {
+    return static_cast<int>(v);
+}  // _ftol 0x674898 schneidet ab
 
 // Grad -> 16-Bit-Winkel wie 0x403150..0x40316e: ftol(Grad * 65536) / 360 (ganzzahlig, Richtung 0).
-int angle16_from(float degrees_times_65536) { return ftol(degrees_times_65536) / 360; }
+int angle16_from(float degrees_times_65536) {
+    return ftol(degrees_times_65536) / 360;
+}
 
-float angle16_radians(int a) { return float(uint16_t(a)) * (2.0f * kPi / 65536.0f); }
+float angle16_radians(int a) {
+    return float(uint16_t(a)) * (2.0f * kPi / 65536.0f);
+}
 
 Mat4 rotation_x(int a) {  // 0x40b990 (Zeilen wie D3DXMatrixRotationX)
     const float c = std::cos(angle16_radians(a)), s = std::sin(angle16_radians(a));
@@ -67,9 +73,13 @@ Vec3 transform_normal(Vec3 v, const Mat4& m) {
             v.x * m.m[0][2] + v.y * m.m[1][2] + v.z * m.m[2][2]};
 }
 
-Vec3 transform_point(Vec3 v, const Mat4& m) { return transform_normal(v, m) + Vec3{m.m[3][0], m.m[3][1], m.m[3][2]}; }
+Vec3 transform_point(Vec3 v, const Mat4& m) {
+    return transform_normal(v, m) + Vec3{m.m[3][0], m.m[3][1], m.m[3][2]};
+}
 
-int8_t pack_direction(float v) { return static_cast<int8_t>(ftol(v * kDirectionScale)); }
+int8_t pack_direction(float v) {
+    return static_cast<int8_t>(ftol(v * kDirectionScale));
+}
 
 }  // namespace
 
@@ -214,8 +224,10 @@ void ParticleSystem::emit(Emitter& e, float amount, int owner) {
                 if (inherit_min != 0.0f) {
                     x = next_random(x);
                     inherit = random01(x) * inherit_span + inherit_min;
-                    if (inherit <= 0) inherit = 0;
-                    else if (inherit > 1.0f) inherit = 1.0f;
+                    if (inherit <= 0)
+                        inherit = 0;
+                    else if (inherit > 1.0f)
+                        inherit = 1.0f;
                     if (!d->follow_owner) {
                         const Vec3 v = e.velocity * inherit + dir * speed;
                         speed = std::sqrt(dot(v, v));
@@ -251,8 +263,10 @@ void ParticleSystem::emit(Emitter& e, float amount, int owner) {
                     interval = kIdleInterval;
                 else {
                     interval = 1.0f / rate;
-                    if (interval > kMaxInterval) interval = kMaxInterval;
-                    else if (interval < 0) interval = 0;
+                    if (interval > kMaxInterval)
+                        interval = kMaxInterval;
+                    else if (interval < 0)
+                        interval = 0;
                 }
             } while (remaining >= interval);
 
@@ -341,7 +355,7 @@ std::vector<ParticleBatch> ParticleSystem::build(Vec3 camera_right, Vec3 camera_
             std::array<float, 4> c = evaluate_curve(d->color_curve, t);
             const float size = evaluate_curve(d->size_curve, t)[0];
             for (float& ch : c) ch = ch < 0 ? 0 : (ch > 255.0f ? 255.0f : ch);  // 0x404574..0x404634
-            const int alpha = ftol(c[3] * 0.5f);                                 // 0x40463c: Alpha halbiert
+            const int alpha = ftol(c[3] * 0.5f);                                // 0x40463c: Alpha halbiert
             if (alpha == 0) continue;
             const uint32_t color = (uint32_t(alpha) << 24) | (uint32_t(ftol(c[0])) << 16) |
                                    (uint32_t(ftol(c[1])) << 8) | uint32_t(ftol(c[2]));

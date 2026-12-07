@@ -51,8 +51,10 @@ bool has_chunk_extension(const std::string& name) {
 void collect(const std::string& root, const std::string& rel, std::vector<std::string>& out) {
     for (const DirEntry& e : list_dir(rel.empty() ? root : path_join(root, rel))) {
         const std::string child = rel.empty() ? e.name : rel + "/" + e.name;
-        if (e.is_dir) collect(root, child, out);
-        else if (has_chunk_extension(e.name)) out.push_back(child);
+        if (e.is_dir)
+            collect(root, child, out);
+        else if (has_chunk_extension(e.name))
+            out.push_back(child);
     }
 }
 
@@ -120,14 +122,17 @@ std::vector<std::string> listed_but_missing(const std::string& game_dir) {
             std::string rel = line.substr(c2 + 1);
             while (!rel.empty() && (rel.back() == ' ' || rel.back() == '\r')) rel.pop_back();
             std::replace(rel.begin(), rel.end(), '\\', '/');
-            if (rel.find('*') == std::string::npos && has_chunk_extension(rel) && !file_exists(path_join(game_dir, rel)))
+            if (rel.find('*') == std::string::npos && has_chunk_extension(rel) &&
+                !file_exists(path_join(game_dir, rel)))
                 out.push_back(rel);
         }
         line.clear();
     };
     for (uint8_t b : bytes) {
-        if (b == '\n') finish();
-        else line += char(b);
+        if (b == '\n')
+            finish();
+        else
+            line += char(b);
     }
     finish();
     sort_paths(out);

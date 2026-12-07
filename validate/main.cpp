@@ -22,8 +22,8 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "offscreen.h"
-#include "stage.h"
 #include "re/mem_limit.h"
+#include "stage.h"
 #include "validation/file_check.h"
 #include "validation/inventory.h"
 #include "validation/png.h"
@@ -71,7 +71,8 @@ void create_directories(const std::string& path) {
     for (size_t i = 0; i <= path.size(); ++i) {
         if (i == path.size() || path[i] == '\\' || path[i] == '/') {
             const std::string prefix = path.substr(0, i);
-            if (!prefix.empty() && prefix.back() != ':' && !dir_exists(prefix)) CreateDirectoryA(prefix.c_str(), nullptr);
+            if (!prefix.empty() && prefix.back() != ':' && !dir_exists(prefix))
+                CreateDirectoryA(prefix.c_str(), nullptr);
         }
     }
     if (!dir_exists(path)) throw std::runtime_error("Ordner nicht anlegbar: " + path);
@@ -96,7 +97,7 @@ Options parse_options(int argc, char** argv) {
     // Neben der Exe liegt das Spiel (wie bei nfsu.exe), sonst die lokale Kopie .local/game neben .local/bin.
     // Worktrees ohne eigene Kopie: tools/validate.ps1 übergibt -data mit der Kopie des Hauptarbeitsbaums.
     o.data_dir = file_exists(path_join(exe, "Tracks/TRACKB1001.lzc")) ? exe : path_join(parent_dir(exe), "game");
-    o.out_dir = path_join(parent_dir(exe), "validate");  // .local/bin -> .local/validate
+    o.out_dir = path_join(parent_dir(exe), "validate");                             // .local/bin -> .local/validate
     o.scenario_dir = path_join(parent_dir(parent_dir(exe)), "validate/scenarios");  // Quellbaum: validate/scenarios
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -104,14 +105,19 @@ Options parse_options(int argc, char** argv) {
             if (i + 1 >= argc) throw std::runtime_error(a + " braucht einen Wert");
             return argv[++i];
         };
-        if (a == "-data" || a == "--data") o.data_dir = value();
-        else if (a == "--out") o.out_dir = value();
+        if (a == "-data" || a == "--data")
+            o.data_dir = value();
+        else if (a == "--out")
+            o.out_dir = value();
         else if (a == "--shard") {
             o.shard = parse_shard(value());
             o.sharded = true;
-        } else if (a == "--only") o.only = value();
-        else if (a == "--filter") o.filter = value();
-        else if (a == "--scenarios") o.scenario_dir = value();
+        } else if (a == "--only")
+            o.only = value();
+        else if (a == "--filter")
+            o.filter = value();
+        else if (a == "--scenarios")
+            o.scenario_dir = value();
         else if (a == "--scenario") {
             o.scenario_file = value();
             o.only = "scenarios";
@@ -119,17 +125,25 @@ Options parse_options(int argc, char** argv) {
             const std::string v = value();
             if (std::sscanf(v.c_str(), "%dx%d", &o.width, &o.height) != 2 || o.width < 16 || o.height < 16)
                 throw std::runtime_error("--size erwartet BREITExHÖHE, bekommen: " + v);
-        } else if (a == "--views") o.views = std::max(1, std::atoi(value().c_str()));
-        else if (a == "--points") o.points = std::max(1, std::atoi(value().c_str()));
-        else if (a == "--merge") o.merge = true;
-        else if (a == "--list") o.list = true;
-        else if (a == "--help" || a == "-h") o.help = true;
-        else throw std::runtime_error("unbekannte Option: " + a);
+        } else if (a == "--views")
+            o.views = std::max(1, std::atoi(value().c_str()));
+        else if (a == "--points")
+            o.points = std::max(1, std::atoi(value().c_str()));
+        else if (a == "--merge")
+            o.merge = true;
+        else if (a == "--list")
+            o.list = true;
+        else if (a == "--help" || a == "-h")
+            o.help = true;
+        else
+            throw std::runtime_error("unbekannte Option: " + a);
     }
     return o;
 }
 
-bool wanted(const Options& o, const std::string& kind) { return ("," + o.only + ",").find("," + kind + "s,") != std::string::npos; }
+bool wanted(const Options& o, const std::string& kind) {
+    return ("," + o.only + ",").find("," + kind + "s,") != std::string::npos;
+}
 
 std::vector<WorkItem> plan(const Options& o) {
     std::vector<WorkItem> items;
@@ -141,8 +155,10 @@ std::vector<WorkItem> plan(const Options& o) {
         for (const std::string& t : find_tracks(o.data_dir)) items.push_back({"track", t});
     if (wanted(o, "scenario")) {
         std::vector<std::string> files;
-        if (!o.scenario_file.empty()) files.push_back(o.scenario_file);
-        else files = list_files(o.scenario_dir, "*.txt");
+        if (!o.scenario_file.empty())
+            files.push_back(o.scenario_file);
+        else
+            files = list_files(o.scenario_dir, "*.txt");
         for (const std::string& f : files) items.push_back({"scenario", load_scenario(f).name, f});
     }
     std::vector<WorkItem> out;
@@ -161,7 +177,8 @@ std::string now_text() {
     SYSTEMTIME t;
     GetLocalTime(&t);
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+                  t.wSecond);
     return buf;
 }
 
@@ -243,8 +260,9 @@ private:
         const FileCheck r = check_chunk_file(opt_.data_dir, rel);
         for (const Issue& i : r.issues) issue(severity_name(i.severity), i.message);
         auto n = [](uint64_t v) { return std::to_string(v); };
-        out_.write({"file", r.path, n(r.size), r.compressed ? "1" : "0", n(r.unpacked), n(r.chunks), n(uint64_t(r.max_depth)),
-                    n(r.textures), n(r.solids), n(r.sections), n(r.placements), n(r.route_nodes), r.ok() ? "1" : "0"});
+        out_.write({"file", r.path, n(r.size), r.compressed ? "1" : "0", n(r.unpacked), n(r.chunks),
+                    n(uint64_t(r.max_depth)), n(r.textures), n(r.solids), n(r.sections), n(r.placements),
+                    n(r.route_nodes), r.ok() ? "1" : "0"});
         std::string ids;
         char buf[40];
         for (const auto& [id, count] : r.chunk_ids) {
@@ -287,19 +305,20 @@ private:
         const std::string prefix = file_name_part(s.name);
 
         ScenarioRunner runner;
-        runner.add_command("load car", 1, 1, "load car <NAME>", [&](const ScenarioStep&, const std::vector<std::string>& a) {
-            st.load_car(a[0]);
-        });
-        runner.add_command("load track", 1, 1, "load track <ID>", [&](const ScenarioStep&, const std::vector<std::string>& a) {
-            st.load_track(a[0]);
-        });
-        runner.add_command("unload", 0, 0, "unload", [&](const ScenarioStep&, const std::vector<std::string>&) { st.unload(); });
-        runner.add_command("camera node", 1, 1, "camera node <INDEX>", [&](const ScenarioStep& step, const std::vector<std::string>& a) {
-            st.camera_node(int(scenario_number(step, a[0])));
-        });
-        runner.add_command("camera route", 1, 1, "camera route <PROZENT>", [&](const ScenarioStep& step, const std::vector<std::string>& a) {
-            st.camera_route(scenario_number(step, a[0]));
-        });
+        runner.add_command("load car", 1, 1, "load car <NAME>",
+                           [&](const ScenarioStep&, const std::vector<std::string>& a) { st.load_car(a[0]); });
+        runner.add_command("load track", 1, 1, "load track <ID>",
+                           [&](const ScenarioStep&, const std::vector<std::string>& a) { st.load_track(a[0]); });
+        runner.add_command("unload", 0, 0, "unload",
+                           [&](const ScenarioStep&, const std::vector<std::string>&) { st.unload(); });
+        runner.add_command("camera node", 1, 1, "camera node <INDEX>",
+                           [&](const ScenarioStep& step, const std::vector<std::string>& a) {
+                               st.camera_node(int(scenario_number(step, a[0])));
+                           });
+        runner.add_command("camera route", 1, 1, "camera route <PROZENT>",
+                           [&](const ScenarioStep& step, const std::vector<std::string>& a) {
+                               st.camera_route(scenario_number(step, a[0]));
+                           });
         runner.add_command("camera orbit", 2, 3, "camera orbit <GIER_GRAD> <NICK_GRAD> [ABSTANDSFAKTOR]",
                            [&](const ScenarioStep& step, const std::vector<std::string>& a) {
                                st.camera_orbit(float(scenario_number(step, a[0])), float(scenario_number(step, a[1])),
@@ -313,14 +332,15 @@ private:
                                for (int k = 0; k < 6; ++k) v[k] = float(scenario_number(step, a[size_t(k)]));
                                st.camera_at({v[0], v[1], v[2]}, {v[3], v[4], v[5]});
                            });
-        runner.add_command("wait", 1, 1, "wait <SEKUNDEN>", [&](const ScenarioStep& step, const std::vector<std::string>& a) {
-            const int steps = int(std::lround(scenario_number(step, a[0]) / kSimStep));
-            for (int k = 0; k < steps; ++k) {
-                for (const auto& update : st.updaters) update(kSimStep);
-                sim_time += kSimStep;
-                st.render();
-            }
-        });
+        runner.add_command("wait", 1, 1, "wait <SEKUNDEN>",
+                           [&](const ScenarioStep& step, const std::vector<std::string>& a) {
+                               const int steps = int(std::lround(scenario_number(step, a[0]) / kSimStep));
+                               for (int k = 0; k < steps; ++k) {
+                                   for (const auto& update : st.updaters) update(kSimStep);
+                                   sim_time += kSimStep;
+                                   st.render();
+                               }
+                           });
         runner.add_command("shot", 1, 1, "shot <NAME>", [&](const ScenarioStep&, const std::vector<std::string>& a) {
             Clock clock;
             st.render();
@@ -336,23 +356,30 @@ private:
             if (last_coverage < kLowCoveragePercent)
                 issue("fehler", "Bild " + a[0] + " fast leer (" + std::string(cov) + " % Deckung)");
         });
-        runner.add_command("expect", 3, 3, "expect <METRIK> <==|!=|<|<=|>|>=> <ZAHL>",
-                           [&](const ScenarioStep& step, const std::vector<std::string>& a) {
-                               double got = 0;
-                               if (a[0] == "coverage") got = last_coverage;
-                               else if (a[0] == "time") got = sim_time;
-                               else if (!st.metric(a[0], got))
-                                   throw ScenarioError("Zeile " + std::to_string(step.line) + ": unbekannte Metrik " + a[0]);
-                               const double want = scenario_number(step, a[2]);
-                               const std::string& op = a[1];
-                               const bool ok = op == "==" ? got == want : op == "!=" ? got != want : op == "<" ? got < want
-                                             : op == "<=" ? got <= want : op == ">" ? got > want : op == ">=" ? got >= want
-                                                                                                    : false;
-                               char buf[160];
-                               std::snprintf(buf, sizeof(buf), "Zeile %d: expect %s %s %g, ist %g", step.line, a[0].c_str(),
-                                             op.c_str(), want, got);
-                               if (!ok) issue("fehler", buf);
-                           });
+        runner.add_command(
+            "expect", 3, 3, "expect <METRIK> <==|!=|<|<=|>|>=> <ZAHL>",
+            [&](const ScenarioStep& step, const std::vector<std::string>& a) {
+                double got = 0;
+                if (a[0] == "coverage")
+                    got = last_coverage;
+                else if (a[0] == "time")
+                    got = sim_time;
+                else if (!st.metric(a[0], got))
+                    throw ScenarioError("Zeile " + std::to_string(step.line) + ": unbekannte Metrik " + a[0]);
+                const double want = scenario_number(step, a[2]);
+                const std::string& op = a[1];
+                const bool ok = op == "=="   ? got == want
+                                : op == "!=" ? got != want
+                                : op == "<"  ? got < want
+                                : op == "<=" ? got <= want
+                                : op == ">"  ? got > want
+                                : op == ">=" ? got >= want
+                                             : false;
+                char buf[160];
+                std::snprintf(buf, sizeof(buf), "Zeile %d: expect %s %s %g, ist %g", step.line, a[0].c_str(),
+                              op.c_str(), want, got);
+                if (!ok) issue("fehler", buf);
+            });
 
         try {
             runner.run(s);
@@ -377,9 +404,9 @@ void write_report(const std::string& out_dir, const std::vector<std::string>& re
     report.finish();
     write_text_file(path_join(out_dir, "report.json"), report.to_json());
     write_text_file(path_join(out_dir, "report.html"), report.to_html(kLowCoveragePercent));
-    std::printf("Bericht: %s (%u Dateien, %u Bilder, %u Fehler, %u Warnungen)\n", path_join(out_dir, "report.html").c_str(),
-                unsigned(report.files.size()), unsigned(report.shot_count()), unsigned(report.count_issues("fehler")),
-                unsigned(report.count_issues("warnung")));
+    std::printf("Bericht: %s (%u Dateien, %u Bilder, %u Fehler, %u Warnungen)\n",
+                path_join(out_dir, "report.html").c_str(), unsigned(report.files.size()), unsigned(report.shot_count()),
+                unsigned(report.count_issues("fehler")), unsigned(report.count_issues("warnung")));
 }
 
 void print_help() {

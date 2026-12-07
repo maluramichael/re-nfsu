@@ -18,22 +18,22 @@ constexpr size_t kStyleRow = 0x20;
 // Laufschwelle 0x6b7890.
 constexpr float kStartSpeed[4] = {15.277779f, 13.944445f, 12.777778f, 10.083333f};
 constexpr float kRunSpeed[4] = {12.5f, 11.111112f, 9.722222f, 8.333334f};
-constexpr float kIntensitySpeed = 10.083333f;  // 0x6b788c
+constexpr float kIntensitySpeed = 10.083333f;            // 0x6b788c
 constexpr float kMinSlip = 5.0f * 3.14159265f / 180.0f;  // DegToRad(0x6b7908)
-constexpr float kCounterYaw = 0.1f;            // 0x6b790c
+constexpr float kCounterYaw = 0.1f;                      // 0x6b790c
 // Punkte der laufenden Drift, ab denen der Multiplikator steigt, je Klasse und Stufe (0x6b78a0).
-constexpr int kStepPoints[4][4] = {{350, 1400, 4200, 11200}, {300, 1200, 3600, 9600}, {250, 1000, 3000, 8000},
-                                   {200, 800, 2400, 6400}};
+constexpr int kStepPoints[4][4] = {
+    {350, 1400, 4200, 11200}, {300, 1200, 3600, 9600}, {250, 1000, 3000, 8000}, {200, 800, 2400, 6400}};
 // 0x6b7934: Hysterese h = T[0], T[1] = 0, Tempo je Multiplikator T[2..5].
 constexpr float kMultSpeed[6] = {1.388889f, 0, 8.333334f, 11.111112f, 13.888889f, 16.666668f};
-constexpr float kMultHold = 1.5f;              // 0x6b791c
-constexpr float kCollisionCancel = 0.2f;       // 0x6b7910
-constexpr float kCollisionWindow = 0.5f;       // 0x6b7918
-constexpr float kCollisionMin = 5.0f;          // 0x6b7840 (0x43fbb0)
-constexpr float kBonusTopSpeed = 0.25f;        // 0x6b7920
-constexpr float kReverseDelay = 1.0f;          // 0x6b7924
-constexpr float kReverseCountdown = 3.0f;      // 0x6b7928
-constexpr float kOpponentMin = 0.65f;          // 0x6b7904
+constexpr float kMultHold = 1.5f;          // 0x6b791c
+constexpr float kCollisionCancel = 0.2f;   // 0x6b7910
+constexpr float kCollisionWindow = 0.5f;   // 0x6b7918
+constexpr float kCollisionMin = 5.0f;      // 0x6b7840 (0x43fbb0)
+constexpr float kBonusTopSpeed = 0.25f;    // 0x6b7920
+constexpr float kReverseDelay = 1.0f;      // 0x6b7924
+constexpr float kReverseCountdown = 3.0f;  // 0x6b7928
+constexpr float kOpponentMin = 0.65f;      // 0x6b7904
 
 float next_random(uint32_t& s) {
     s = s * 1664525u + 1013904223u;
@@ -64,7 +64,8 @@ StyleItemDesc load_style_item(const ChunkFile& globalb, int row) {
 // BuildLeaderBoard 0x43de90 und Init 0x43dd40 für das Einzelrennen: der Spieler und 3 Wertungsgegner.
 DriftScoring::DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuning, int perf_class, float perf_measure,
                            int difficulty, const std::vector<TrackZone>& zones, int direction,
-                           std::vector<std::string> names, uint32_t seed, const std::vector<int>& skills, float event_factor)
+                           std::vector<std::string> names, uint32_t seed, const std::vector<int>& skills,
+                           float event_factor)
     : desc_(drift), k_(std::clamp(perf_class, 0, 3)) {
     threshold_ = kStepPoints[k_][0];
     // P = clamp(0.35 g + 0.65, 0.65, 1) mit g = clamp((RideInfo+0x428 - 140) * 10 / 631, 0, 10) (0x57f260);
@@ -96,7 +97,9 @@ DriftScoring::DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuni
         if (z.type == kDriftZone && (z.selector < 0 || z.selector == direction)) zones_.push_back({z, 0});
 }
 
-bool DriftScoring::take_reset_request() { return std::exchange(reset_request_, false); }
+bool DriftScoring::take_reset_request() {
+    return std::exchange(reset_request_, false);
+}
 
 int DriftScoring::player_place() const {
     for (size_t i = 0; i < board_.size(); ++i)
@@ -115,8 +118,10 @@ void DriftScoring::update(const DriftFrame& f) {
     if (f.finished) {
         update_leaderboard(f);
         // Rennende 0x4337a0: laufende Drift gutschreiben bzw. verfallen lassen.
-        if (item_.state == kValid) item_.total += item_.current, item_.state = kBanked;
-        else if (item_.state == kRunning) item_.current = item_.acc = 0, item_.state = kDropped;
+        if (item_.state == kValid)
+            item_.total += item_.current, item_.state = kBanked;
+        else if (item_.state == kRunning)
+            item_.current = item_.acc = 0, item_.state = kDropped;
         board_[0].points = item_.total;
         return;
     }
@@ -231,7 +236,8 @@ void DriftScoring::update_leaderboard(const DriftFrame& f) {
                 if (s.id == o.id) s.points += points * (o.lo + (o.hi - o.lo) * o.r) * opponent_scale_;
         break;  // Zone_Find liefert eine Zone
     }
-    std::stable_sort(board_.begin(), board_.end(), [](const DriftScore& a, const DriftScore& b) { return a.points > b.points; });
+    std::stable_sort(board_.begin(), board_.end(),
+                     [](const DriftScore& a, const DriftScore& b) { return a.points > b.points; });
 }
 
 // StyleItem 0x436070 mit Rearm 0x436600 (StyleItemTable::Update 0x436940).
@@ -247,8 +253,10 @@ void DriftScoring::update_item(const DriftFrame& f) {
     }
     const double t = f.now - it.last;
     if (t > desc_.abort_time) {
-        if (it.state == kValid) it.total += it.current, it.state = kBanked;
-        else if (it.state == kRunning) it.current = it.acc = 0, it.state = kDropped;
+        if (it.state == kValid)
+            it.total += it.current, it.state = kBanked;
+        else if (it.state == kRunning)
+            it.current = it.acc = 0, it.state = kDropped;
     }
     if ((it.state == kValid || it.state == kRunning) && t < 2.0 * f.dt) it.current = item_step(f.dt);
     if (it.state == kRunning && f.now - it.start > desc_.min_time &&
@@ -261,8 +269,10 @@ float DriftScoring::item_step(float dt) {
     Item& it = item_;
     const float add = desc_.rate * it.strength * dt;
     float n = float(it.level) * add + it.current;
-    if (desc_.cap > 0) n = std::min(n, desc_.cap);
-    else if (desc_.cap < 0) n = std::max(n, desc_.cap);
+    if (desc_.cap > 0)
+        n = std::min(n, desc_.cap);
+    else if (desc_.cap < 0)
+        n = std::max(n, desc_.cap);
     it.acc += std::min(add, n);
     return n;
 }

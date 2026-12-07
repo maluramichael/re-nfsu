@@ -33,10 +33,17 @@ void read_mesh(const ChunkFile& file, const Chunk& mesh, Solid& s) {
                 s.vertex_count = h.read<uint32_t>(0x34);
                 break;
             }
-            case MeshVertices: vertices = c.aligned_payload(bytes, 0x80); break;
-            case MeshGroups: groups = c.aligned_payload(bytes, 0x10); break;
-            case MeshIndices: indices = c.aligned_payload(bytes, 0x10); break;
-            default: break;
+            case MeshVertices:
+                vertices = c.aligned_payload(bytes, 0x80);
+                break;
+            case MeshGroups:
+                groups = c.aligned_payload(bytes, 0x10);
+                break;
+            case MeshIndices:
+                indices = c.aligned_payload(bytes, 0x10);
+                break;
+            default:
+                break;
         }
     }
     // 57 Meshes in STREAML1RA haben keine Vertices (Platzhalter, z. B. "__DELETEME").
@@ -81,10 +88,17 @@ Solid read_solid(const ChunkFile& file, const Chunk& solid) {
                 s.name = h.read_string(0x94, h.size - 0x94);
                 break;
             }
-            case SolidTextures: s.texture_hashes = read_hash_table(c.payload, texture_count); break;
-            case SolidMaterials: s.material_hashes = read_hash_table(c.payload, material_count); break;
-            case SolidMesh: read_mesh(file, c, s); break;
-            default: break;
+            case SolidTextures:
+                s.texture_hashes = read_hash_table(c.payload, texture_count);
+                break;
+            case SolidMaterials:
+                s.material_hashes = read_hash_table(c.payload, material_count);
+                break;
+            case SolidMesh:
+                read_mesh(file, c, s);
+                break;
+            default:
+                break;
         }
     }
     return s;

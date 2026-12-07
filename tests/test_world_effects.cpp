@@ -38,13 +38,17 @@ using namespace nfsu;
 using nfsu::test::check;
 
 namespace {
-std::string str(size_t v) { return std::to_string(v); }
+std::string str(size_t v) {
+    return std::to_string(v);
+}
 std::string f2s(float v) {
     char b[32];
     std::snprintf(b, sizeof(b), "%.5f", v);
     return b;
 }
-bool approx(float a, float b, float eps = 1e-4f) { return std::fabs(a - b) <= eps; }
+bool approx(float a, float b, float eps = 1e-4f) {
+    return std::fabs(a - b) <= eps;
+}
 Vec3 transform(const Mat4& m, Vec3 p, float& w) {
     w = p.x * m.m[0][3] + p.y * m.m[1][3] + p.z * m.m[2][3] + m.m[3][3];
     return {p.x * m.m[0][0] + p.y * m.m[1][0] + p.z * m.m[2][0] + m.m[3][0],
@@ -57,7 +61,8 @@ NFSU_TEST(world_effect_slots) {
     // Tabelle 0x701440 (Abbild): {1 -> 4}, {0x40 -> 2}, {0x80 -> 5}.
     check(mesh_effect(0) == WorldEffect::World, "Mesh-Flags 0 -> world.efx");
     check(mesh_effect(0x40) == WorldEffect::Reflect, "Mesh-Flags 0x40 -> worldreflect.efx");
-    check(mesh_effect(0x4081) == WorldEffect::Bone, "Mesh-Flags 0x4081 (Zuschauer) -> worldbone.efx (erste Zeile gewinnt)");
+    check(mesh_effect(0x4081) == WorldEffect::Bone,
+          "Mesh-Flags 0x4081 (Zuschauer) -> worldbone.efx (erste Zeile gewinnt)");
     check(mesh_effect(0x80) == WorldEffect::Car, "Mesh-Flags 0x80 -> car.efx");
     check(mesh_effect(0x1000) == WorldEffect::World, "Mesh-Flags 0x1000 -> world.efx");
 
@@ -107,13 +112,16 @@ NFSU_TEST(world_headlight_projector) {
     car.m[3][1] = 50;
     car.m[3][2] = 10;
     const HeadlightProjector h = headlight_projector(car);
-    check(approx(h.eye.x, 100) && approx(h.eye.y, 50) && approx(h.eye.z, 10.75f), "Auge 0.75 m über dem Auto (0x6b7c9c)");
+    check(approx(h.eye.x, 100) && approx(h.eye.y, 50) && approx(h.eye.z, 10.75f),
+          "Auge 0.75 m über dem Auto (0x6b7c9c)");
     check(approx(std::atan2(-h.direction.z, h.direction.x) * 57.29578f, 5.7106f, 1e-3f),
           "Richtung 5.71 Grad nach unten (vorn - (0, 0, 0.1), 0x6b7ca8)");
     // 0x40dd00, Typ 8: halb_h = ftol(26075 * 0.5) = 13037, halb_v = ftol(26075 * 0.6002401 * 0.5) = 7825.
     const float a_h = 13037 * 6.28318530718f / 65536.0f, a_v = 7825 * 6.28318530718f / 65536.0f;
-    check(approx(h.projection.m[0][0], std::cos(a_h) / std::sin(a_h)), "m00 = cot(13037 Einheiten) = " + f2s(h.projection.m[0][0]));
-    check(approx(h.projection.m[1][1], -std::cos(a_v) / std::sin(a_v)), "m11 = -cot(7825 Einheiten) = " + f2s(h.projection.m[1][1]));
+    check(approx(h.projection.m[0][0], std::cos(a_h) / std::sin(a_h)),
+          "m00 = cot(13037 Einheiten) = " + f2s(h.projection.m[0][0]));
+    check(approx(h.projection.m[1][1], -std::cos(a_v) / std::sin(a_v)),
+          "m11 = -cot(7825 Einheiten) = " + f2s(h.projection.m[1][1]));
     check(approx(h.projection.m[2][2], 100.0f / 99.0f) && approx(h.projection.m[3][2], -100.0f / 99.0f),
           "nah 1 (0x6b7c94), fern 100 (0x702c90)");
 
@@ -121,11 +129,13 @@ NFSU_TEST(world_headlight_projector) {
     const Vec3 p = h.eye + h.direction * 20.0f;
     float w;
     const Vec3 t = transform(headlight_texture_matrix(Mat4::identity(), h.view_projection), p, w);
-    check(approx(t.x / w, 0.5f, 1e-3f) && approx(t.y / w, 0.5f, 1e-3f), "Achse -> Kegelmitte (0.5, 0.5), S = T(0.5, 0.5, 0)");
+    check(approx(t.x / w, 0.5f, 1e-3f) && approx(t.y / w, 0.5f, 1e-3f),
+          "Achse -> Kegelmitte (0.5, 0.5), S = T(0.5, 0.5, 0)");
     check(approx(w, 20.0f, 1e-3f), "w = Tiefe vor dem Scheinwerfer (" + f2s(w) + ")");
 
     const auto ramp = headlight_ramp_texels();
-    check(ramp[32] == 0 && ramp[33] == 0xffffffffu && ramp[48] == 0xffffffffu, "Rampe 0x40e560: 0..32 aus, 33..48 voll");
+    check(ramp[32] == 0 && ramp[33] == 0xffffffffu && ramp[48] == 0xffffffffu,
+          "Rampe 0x40e560: 0..32 aus, 33..48 voll");
     check(ramp[49] == 0xefefefefu && ramp[62] == 0x1f1f1f1fu && ramp[63] == 0, "Rampe: 0xef.. bis 0x1f.., 63 = 0");
     // Licht beginnt bei u = 33/64 -> w = (33/64 - 0.5) / 0.005 = 3.1 m und endet bei w = 100 m.
     check(approx((33.0f / 64 - 0.5f) / 0.005f, 3.125f), "Scheinwerfer ab 3.1 m");
@@ -213,7 +223,8 @@ NFSU_TEST_DATA(world_reflect_meshes_l1ra) {
             if (placement_visible(r, p.flags)) ++in_reflection;
         }
     }
-    check(slots == 6573 && slots4 == 2422, "Slots " + str(slots) + ", mit Stufe 4: " + str(slots4) + " (erwartet 6573, 2422)");
+    check(slots == 6573 && slots4 == 2422,
+          "Slots " + str(slots) + ", mit Stufe 4: " + str(slots4) + " (erwartet 6573, 2422)");
     check(mirror_only == 470, "Platzierungen mit 0x42 (Spiegelkopien): " + str(mirror_only));
     check(in_reflection > 5000, "in der Spiegelansicht sichtbar: " + str(in_reflection));
 }
@@ -232,9 +243,10 @@ NFSU_TEST_DATA(world_lamp_flares_1001) {
     }
     check(n == 425, "TRACKB1001: 425 Lampen (Kopf +0x30), " + str(n));
     const LampFlare& first = secs.front().lamps.front();
-    check(type9 == 425 && down == 416, "alle Typ 9 und an, 416 mit Richtung (0, 0, -1): " + str(type9) + ", " + str(down) +
-                                            ", erste Richtung " + f2s(first.direction.x) + " " + f2s(first.direction.y) +
-                                            " " + f2s(first.direction.z) + " Typ " + std::to_string(first.type));
+    check(type9 == 425 && down == 416, "alle Typ 9 und an, 416 mit Richtung (0, 0, -1): " + str(type9) + ", " +
+                                           str(down) + ", erste Richtung " + f2s(first.direction.x) + " " +
+                                           f2s(first.direction.y) + " " + f2s(first.direction.z) + " Typ " +
+                                           std::to_string(first.type));
     check(secs.size() == 26 && secs.front().id == 101 && secs.back().id == 1305, "26 Sektionen 101..1305");
     check(bad_id == 0, "alle Sektionen mit id % 100 < 10");
 
@@ -259,14 +271,15 @@ NFSU_TEST_DATA(world_lamp_flares_1001) {
     check(lamp_flare_quads(lamp, v, 0, 1.0f, q) == 1, "Typ 9: eine Lage (0x6f4150 + 9 * 8: {0x6f40d8, 0})");
     const Vec3 d = v.eye - lamp.position;
     const float facing = dot(normalize(d), Vec3{0, 0, -1});  // Lampe zeigt nach unten, Auge darunter
-    const float size = 30 + 70 * facing;                      // 0x6f40d8: 30 .. 100, exp 1
+    const float size = 30 + 70 * facing;                     // 0x6f40d8: 30 .. 100, exp 1
     // k = Tiefe der Lampe (nicht der zur Kamera gezogenen Mitte) / Brennweite = 50 / 640, in [0.001, 0.1].
     const float half = size * std::min(0.1f, 50.0f / 640.0f) * 1.5f;
     const float got = (q[0].corner[1].x - q[0].corner[0].x) * 0.5f;
     check(approx(got, half, 1e-3f), "halbe Kante = Größe * k * 1.5 = " + f2s(half) + " (ist " + f2s(got) + ")");
     check(q[0].texture_hash == 0x3394fe62, "Textur HEADLIGHTGLOW (0x6f3ee8[2])");
     const uint32_t a = q[0].argb >> 24, r = (q[0].argb >> 16) & 0xff, g = (q[0].argb >> 8) & 0xff, b = q[0].argb & 0xff;
-    check(r == 110 && g == 100 && b == 75 && a == uint32_t(110 + 40 * facing), "Farbe (110, 100, 75), Alpha lerp 110..150");
+    check(r == 110 && g == 100 && b == 75 && a == uint32_t(110 + 40 * facing),
+          "Farbe (110, 100, 75), Alpha lerp 110..150");
     // Spiegelung: z-Anteile von R und U mal 10, ohne 1.5.
     lamp.has_mirror = true;
     lamp.mirror_z = -6.0f;
@@ -360,7 +373,8 @@ NFSU_TEST(world_night_shots) {
         const CarCatalog catalog(game_dir);
         catalog.upload_textures(textures);
         const CarModel car(d3d, textures, assemble_car(catalog, "RX7", CarOptions()));
-        const ChunkFile trackb = ChunkFile::load(path_join(game_dir, "Tracks/TRACKB" + std::to_string(spec.track) + ".lzc"));
+        const ChunkFile trackb =
+            ChunkFile::load(path_join(game_dir, "Tracks/TRACKB" + std::to_string(spec.track) + ".lzc"));
         const std::vector<Vec3> route = load_track_path(trackb);
         const TrackCollision collision = TrackCollision::load(trackb);
         for (int node : spec.nodes) {
@@ -408,8 +422,8 @@ NFSU_TEST(world_night_shots) {
             setup_fixed_function(d3d);
             city.draw(d3d, textures, view);
             d3d->EndScene();
-            const std::string base = path_join(dir, "nacht_" + std::to_string(spec.track) + "_" + std::to_string(node) +
-                                                        (plain ? "_stufe0" : ""));
+            const std::string base = path_join(
+                dir, "nacht_" + std::to_string(spec.track) + "_" + std::to_string(node) + (plain ? "_stufe0" : ""));
             const bool saved = device.save_screenshot(base + ".bmp");
             if (!plain) save_texture(d3d, city.reflection_texture(), base + "_spiegel.bmp");
             d3d->Present(nullptr, nullptr, nullptr, nullptr);

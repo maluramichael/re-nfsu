@@ -25,8 +25,10 @@ bool close3(Vec3 a, Vec3 b, float eps = 0.01f) {
 
 NFSU_TEST(fe_scene_camera_and_motion) {
     // Werte aus der Spezifikation (Standard: Augenhöhe 1,06 m, 6,05 m Abstand; Preset 0 schräg vorn links, tief).
-    check(close3(fe_camera_eye(FeCameraParams::orbit()), {-5.395f, 2.516f, 1.063f}), "Orbit 93/115/6: Auge (-5,40, 2,52, 1,06)");
-    check(close3(fe_camera_eye(FeCameraParams::preset0()), {2.743f, 1.858f, 0.765f}), "Preset 0: Auge (2,74, 1,86, 0,77)");
+    check(close3(fe_camera_eye(FeCameraParams::orbit()), {-5.395f, 2.516f, 1.063f}),
+          "Orbit 93/115/6: Auge (-5,40, 2,52, 1,06)");
+    check(close3(fe_camera_eye(FeCameraParams::preset0()), {2.743f, 1.858f, 0.765f}),
+          "Preset 0: Auge (2,74, 1,86, 0,77)");
     check(std::fabs(fe_camera_transition_seconds(FeCameraParams::orbit(), FeCameraParams::orbit()) - 0.3f) < 1e-6f,
           "Übergang mindestens 0,3 s");
     const float t = fe_camera_transition_seconds(FeCameraParams::preset0(), FeCameraParams::orbit());
@@ -65,7 +67,8 @@ NFSU_TEST_DATA(fe_scene_render) {
     }
     const FeCameraParams cam = FeCameraParams::orbit();
     const Mat4 view = fe_camera_view(cam);
-    const Mat4 proj = Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);
+    const Mat4 proj =
+        Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);
     auto shot = [&](std::vector<uint32_t>& out) {
         if (!d.begin_frame(0xff000000)) return false;
         scene.draw(d.get(), view, proj);

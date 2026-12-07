@@ -60,13 +60,15 @@ NFSU_TEST_DATA(collision_trackb1001) {
     const ChunkFile file = ChunkFile::load(trackb_path(game_dir, "1001"));
     const CollisionData d = CollisionData::load(file);
     // Polygonzahl = Chunkgröße >> 5 (Lader 0x441380). 0x34132 in TRACKB1001 ist 0x5fba0 Byte groß.
-    check(d.polygons().size() == 0x5fba0 / 32, "TRACKB1001: " + std::to_string(d.polygons().size()) + " Polygone (erwartet 12253)");
-    check(d.cells().size() == 516 && d.index().size() == 17158,
-          "TRACKB1001: " + std::to_string(d.cells().size()) + " Zellen, " + std::to_string(d.index().size()) + " widx-Einträge");
+    check(d.polygons().size() == 0x5fba0 / 32,
+          "TRACKB1001: " + std::to_string(d.polygons().size()) + " Polygone (erwartet 12253)");
+    check(d.cells().size() == 516 && d.index().size() == 17158, "TRACKB1001: " + std::to_string(d.cells().size()) +
+                                                                    " Zellen, " + std::to_string(d.index().size()) +
+                                                                    " widx-Einträge");
     // Erstes Polygon nach dem Platzhalter: Viereck bei (992.875, -1609.88), z um 16.1, Normale nach oben.
     const CollisionPolygon& p = d.polygons()[1];
-    check(p.vertex_count == 4 && p.v[0].x == 992.875f && p.v[0].y == -1609.875f && std::fabs(p.v[0].z - 16.109f) < 0.001f &&
-              p.normal.z > 0.99f,
+    check(p.vertex_count == 4 && p.v[0].x == 992.875f && p.v[0].y == -1609.875f &&
+              std::fabs(p.v[0].z - 16.109f) < 0.001f && p.normal.z > 0.99f,
           "TRACKB1001: Polygon 1 dekodiert " + fmt("(%.3f %.3f %.3f)", p.v[0].x, p.v[0].y, p.v[0].z));
 }
 
@@ -94,7 +96,8 @@ NFSU_TEST_DATA(collision_polygons_all) {
             }
             if (mnx != p.min_x || mxx != p.max_x || mny != p.min_y || mxy != p.max_y) ++bad_box;
             // Dreieck (ohne Flag 0x10): vierte Ecke gleich der dritten, damit schließt Kante v3v0 in 0x4400e0.
-            if (p.vertex_count == 3 && (p.v[3].x != p.v[2].x || p.v[3].y != p.v[2].y || p.v[3].z != p.v[2].z)) ++bad_tri;
+            if (p.vertex_count == 3 && (p.v[3].x != p.v[2].x || p.v[3].y != p.v[2].y || p.v[3].z != p.v[2].z))
+                ++bad_tri;
             if ((p.flags & collision_flag::Wall) && std::fabs(p.normal.z) >= 0.1f) ++bad_wall;
             // Flag 4 kommt nur an Wänden vor und streckt sie über die ganze Welthöhe: z = +-127 mal 4.
             if (p.flags & collision_flag::ZTimes4) {
@@ -140,7 +143,8 @@ NFSU_TEST_DATA(collision_polygons_all) {
     check(bad_full_wall == 0, "Flag 4 nur an Wänden von z -508 bis 508 (" + std::to_string(bad_full_wall) + " anders)");
     check(unreachable == 0, "Zellen über den Quadtree erreichbar (" + std::to_string(unreachable) + " nicht)");
     check(off_center == 0, "Zell-x/y ist die Mitte der 32-m-Zelle (" + std::to_string(off_center) + " anders)");
-    check(incomplete == 0, "widx vollständig: Polygon in jeder Zelle, die es schneidet (" + std::to_string(incomplete) + " fehlen)");
+    check(incomplete == 0,
+          "widx vollständig: Polygon in jeder Zelle, die es schneidet (" + std::to_string(incomplete) + " fehlen)");
 }
 
 NFSU_TEST_DATA(collision_ground_every_polygon) {
@@ -176,9 +180,10 @@ NFSU_TEST_DATA(collision_ground_every_polygon) {
             }
         }
     }
-    check(ground > 100000 && found == ground, "Bodenpolygone am Schwerpunkt gefunden: " + std::to_string(found) + " von " +
-                                                  std::to_string(ground) + " (davon genau dieses " + std::to_string(exact) +
-                                                  ", ohne " + std::to_string(slivers) + " Splitter unter 0.05 m²)");
+    check(ground > 100000 && found == ground, "Bodenpolygone am Schwerpunkt gefunden: " + std::to_string(found) +
+                                                  " von " + std::to_string(ground) + " (davon genau dieses " +
+                                                  std::to_string(exact) + ", ohne " + std::to_string(slivers) +
+                                                  " Splitter unter 0.05 m²)");
 }
 
 NFSU_TEST_DATA(collision_route_ground) {
@@ -221,7 +226,8 @@ NFSU_TEST_DATA(collision_route_ground) {
                 const float dxy = std::sqrt((n.x - prev.x) * (n.x - prev.x) + (n.y - prev.y) * (n.y - prev.y));
                 if (std::fabs(z - prev.z) > 0.3f * dxy + 1.0f) {
                     ++steep;
-                    std::printf("     Sprung: TRACKB%s (%.1f, %.1f) %.2f -> %.2f über %.1f m\n", id, n.x, n.y, prev.z, z, dxy);
+                    std::printf("     Sprung: TRACKB%s (%.1f, %.1f) %.2f -> %.2f über %.1f m\n", id, n.x, n.y, prev.z,
+                                z, dxy);
                 }
             }
             lo = std::fmin(lo, z), hi = std::fmax(hi, z);
@@ -231,8 +237,8 @@ NFSU_TEST_DATA(collision_route_ground) {
     }
     check(drag_nodes > 0 && drag_grounded == drag_nodes, "Dragstrecken: Boden unter " + std::to_string(drag_grounded) +
                                                              " von " + std::to_string(drag_nodes) + " Knoten");
-    check(grounded * 100 >= nodes * 85, "alle Strecken: Boden unter " + std::to_string(grounded) + " von " +
-                                            std::to_string(nodes) + " Routenknoten");
+    check(grounded * 100 >= nodes * 85,
+          "alle Strecken: Boden unter " + std::to_string(grounded) + " von " + std::to_string(nodes) + " Routenknoten");
     check(steep * 100 <= pairs, "Nachbarknoten ohne Höhensprung: " + std::to_string(pairs - steep) + " von " +
                                     std::to_string(pairs) + " (verkettet über query: " + std::to_string(chained) + ")");
     check(lo > -130 && hi < 130, "Routenhöhen " + fmt("%.1f .. %.1f m", lo, hi) + " im Rahmen von 0x34134 (-127..127)");
@@ -274,11 +280,12 @@ NFSU_TEST_DATA(collision_walls_and_sweep) {
         }
     }
     check(down_total > 80 && down_ok == down_total, "TRACKB1001: Strecke nach unten trifft Boden in Abfragehöhe (" +
-                                                        std::to_string(down_ok) + " von " + std::to_string(down_total) + ")");
-    check(walls_hit * 10 >= down_total * 9, "TRACKB1001: Wand quer zur Route bei " + std::to_string(walls_hit) + " von " +
-                                                std::to_string(down_total) + " Knoten");
-    check(contact_ok == walls_hit, "TRACKB1001: Kugel vor der Wand berührt sie (" + std::to_string(contact_ok) + " von " +
-                                       std::to_string(walls_hit) + ")");
+                                                        std::to_string(down_ok) + " von " + std::to_string(down_total) +
+                                                        ")");
+    check(walls_hit * 10 >= down_total * 9, "TRACKB1001: Wand quer zur Route bei " + std::to_string(walls_hit) +
+                                                " von " + std::to_string(down_total) + " Knoten");
+    check(contact_ok == walls_hit, "TRACKB1001: Kugel vor der Wand berührt sie (" + std::to_string(contact_ok) +
+                                       " von " + std::to_string(walls_hit) + ")");
 }
 
 NFSU_TEST_DATA(collision_wall_heights) {

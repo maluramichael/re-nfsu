@@ -37,14 +37,14 @@ public:
     void show_widget_object(int object);
     bool visible(int object) const { return object >= 0 && player_.state(object).visible; }
 
-    void set_text(int object, const std::string& text);  // FEObject::SetFormattedText 0x4f68a0
-    void set_label(int object, uint32_t label_hash);     // FEString::SetLabelHash 0x4f66f0
+    void set_text(int object, const std::string& text);   // FEObject::SetFormattedText 0x4f68a0
+    void set_label(int object, uint32_t label_hash);      // FEString::SetLabelHash 0x4f66f0
     void set_texture(int object, uint32_t texture_hash);  // Bildwechsel (obj+0x24 in HudTach 0x4a03d0)
 
     void set_color(int object, uint32_t argb);       // FEObject::SetColor 0x4f75b0
-    uint32_t color(int object) const;                 // GetHudObjectColor 0x49fc90
-    void set_rotation_z(int object, float degrees);   // FEngSetRotationZ 0x4f6a70
-    void set_size(int object, float sx, float sy);    // Datenblock Size (Bilder in Pixeln, Text als Faktor)
+    uint32_t color(int object) const;                // GetHudObjectColor 0x49fc90
+    void set_rotation_z(int object, float degrees);  // FEngSetRotationZ 0x4f6a70
+    void set_size(int object, float sx, float sy);   // Datenblock Size (Bilder in Pixeln, Text als Faktor)
     // Drehung um den Drehpunkt (Datenblock Pivot) statt um die Objektmitte, je Objekt eingeschaltet (Drag-Nadel).
     void use_pivot(int object) {
         if (object >= 0) overrides_[object].pivot = true;

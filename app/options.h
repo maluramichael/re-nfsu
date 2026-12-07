@@ -8,42 +8,42 @@
 namespace nfsu::app {
 
 struct Options {
-    std::string data_dir;         // Spielverzeichnis, Standard: Verzeichnis der Exe
-    std::string mode;             // menu, race, track, car; leer = menu, Rückfall race
+    std::string data_dir;  // Spielverzeichnis, Standard: Verzeichnis der Exe
+    std::string mode;      // menu, race, track, car; leer = menu, Rückfall race
     std::string track = "1001";
     std::string car = "RX7";
-    std::string paint;            // Lackteil (Slot 30), leer = Serienlack aus car_visual
-    std::string rim;              // Felge aus Cars/WHEELS, leer = Serienrad
+    std::string paint;  // Lackteil (Slot 30), leer = Serienlack aus car_visual
+    std::string rim;    // Felge aus Cars/WHEELS, leer = Serienrad
     int laps = 2;
-    int opponents = 3;            // KI-Gegner im Rennen, 0..3
+    int opponents = 3;              // KI-Gegner im Rennen, 0..3
     std::string event = "circuit";  // Rennart: circuit, sprint, knockout, drag, drift
-    int difficulty = 1;           // 0 leicht, 1 mittel, 2 schwer ([0x78a3fc])
-    int tune = 0;  // Leistungsstufe 0..3 für alle Pfade (UpgradeSpec::all), Spieler und KI
+    int difficulty = 1;             // 0 leicht, 1 mittel, 2 schwer ([0x78a3fc])
+    int tune = 0;                   // Leistungsstufe 0..3 für alle Pfade (UpgradeSpec::all), Spieler und KI
     bool reverse = false;
-    bool autodrive = false;       // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
+    bool autodrive = false;  // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
     bool mute = false;
-    bool test_pilot = false;      // -testpilot: Spielerauto gleitet auf der KI-Linie (Prüfhilfe, game/race_simulation.h)
-    float time_scale = 1;         // -speed <faktor>: Zeitraffer für Prüfläufe
-    bool turbo = false;           // -turbo: so schnell wie die CPU kann, gezeichnet wird nur für -shot (immer Hintergrund)
-    bool debug = false;           // -debug: Prüfhilfen (Rückfall aufs Rennen, wenn das Menü nicht lädt)
-    bool background = false;      // -background (oder -shot/-quit): Hintergrundmodus, core/background.h
-    bool walls = false;           // Kollisionswände als Linien zeichnen (track, race)
-    std::vector<float> cam;       // track: Kamera x, y, z, Kurs, Neigung (Grad)
-    double quit_after = 0;        // Sekunden, 0 = nie
-    std::string shot_path;        // Bild speichern und beenden
+    bool test_pilot = false;  // -testpilot: Spielerauto gleitet auf der KI-Linie (Prüfhilfe, game/race_simulation.h)
+    float time_scale = 1;     // -speed <faktor>: Zeitraffer für Prüfläufe
+    bool turbo = false;       // -turbo: so schnell wie die CPU kann, gezeichnet wird nur für -shot (immer Hintergrund)
+    bool debug = false;       // -debug: Prüfhilfen (Rückfall aufs Rennen, wenn das Menü nicht lädt)
+    bool background = false;  // -background (oder -shot/-quit): Hintergrundmodus, core/background.h
+    bool walls = false;       // Kollisionswände als Linien zeichnen (track, race)
+    std::vector<float> cam;   // track: Kamera x, y, z, Kurs, Neigung (Grad)
+    double quit_after = 0;    // Sekunden, 0 = nie
+    std::string shot_path;    // Bild speichern und beenden
     double shot_at = 5;
-    double fixed_dt = 0;          // > 0: feste Schrittweite, Zeit = Bilder * Schritt (Läufe mit gleichem Ergebnis)
+    double fixed_dt = 0;            // > 0: feste Schrittweite, Zeit = Bilder * Schritt (Läufe mit gleichem Ergebnis)
     std::vector<std::string> keys;  // Menütasten nacheinander: up, down, left, right, accept, back
     // Anzeige (app/display.h), leer bzw. 0/-1 = aus nfsu.ini
-    std::string window;           // windowed, borderless, exclusive
+    std::string window;                 // windowed, borderless, exclusive
     int res_width = 0, res_height = 0;  // -res BxH: Zeichenfläche im Fenster
-    int integer_scale = -1;       // -integer 0|1
-    std::string borders;          // -borders blur|black
-    int skip_intro = -1;          // -skipintro (1) / -intro (0): Intro-Filme; -1 = aus nfsu.ini, sonst Vorgabe an
-    std::string movie;            // -movie <name>: einen Film aus Movies/ spielen, dann Menü (app/movie_mode.h)
-    std::string career_file;      // -career <datei>: Spielstand der Karriere (app/career_store.h)
-    int event_id = -1;            // -event-id <n>: Karriererennen n ohne Menü, dann Ende (app/career_direct.h)
-    int autocareer = 0;           // -autocareer <n>: bis zu n Events nacheinander ohne Menü
+    int integer_scale = -1;             // -integer 0|1
+    std::string borders;                // -borders blur|black
+    int skip_intro = -1;                // -skipintro (1) / -intro (0): Intro-Filme; -1 = aus nfsu.ini, sonst Vorgabe an
+    std::string movie;                  // -movie <name>: einen Film aus Movies/ spielen, dann Menü (app/movie_mode.h)
+    std::string career_file;            // -career <datei>: Spielstand der Karriere (app/career_store.h)
+    int event_id = -1;                  // -event-id <n>: Karriererennen n ohne Menü, dann Ende (app/career_direct.h)
+    int autocareer = 0;                 // -autocareer <n>: bis zu n Events nacheinander ohne Menü
 };
 
 Options parse_options(int argc, char** argv);

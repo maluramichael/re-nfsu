@@ -20,8 +20,7 @@ struct ByteView {
     bool empty() const { return size == 0; }
 
     ByteView sub(size_t offset, size_t count) const {
-        if (offset > size || count > size - offset)
-            throw std::out_of_range("ByteView::sub außerhalb des Bereichs");
+        if (offset > size || count > size - offset) throw std::out_of_range("ByteView::sub außerhalb des Bereichs");
         return {data + offset, count};
     }
 
@@ -44,6 +43,8 @@ struct ByteView {
     }
 };
 
-inline size_t align_up(size_t v, size_t a) { return (v + a - 1) & ~(a - 1); }
+inline size_t align_up(size_t v, size_t a) {
+    return (v + a - 1) & ~(a - 1);
+}
 
 }  // namespace nfsu

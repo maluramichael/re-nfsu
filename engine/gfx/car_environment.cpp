@@ -11,9 +11,15 @@ Mat4 look_lh(Vec3 forward, Vec3 up) {
     const Vec3 x = normalize(cross(up, z));
     const Vec3 y = cross(z, x);
     Mat4 r = Mat4::identity();
-    r.m[0][0] = x.x; r.m[1][0] = x.y; r.m[2][0] = x.z;
-    r.m[0][1] = y.x; r.m[1][1] = y.y; r.m[2][1] = y.z;
-    r.m[0][2] = z.x; r.m[1][2] = z.y; r.m[2][2] = z.z;
+    r.m[0][0] = x.x;
+    r.m[1][0] = x.y;
+    r.m[2][0] = x.z;
+    r.m[0][1] = y.x;
+    r.m[1][1] = y.y;
+    r.m[2][1] = y.z;
+    r.m[0][2] = z.x;
+    r.m[1][2] = z.y;
+    r.m[2][2] = z.z;
     return r;
 }
 
@@ -42,7 +48,9 @@ Mat4 CarEnvironment::face_view(int face, Vec3 eye, const Mat4& camera_view) {
     return to_eye * rotation * look_lh(kForward[face], kUp[face]);
 }
 
-Mat4 CarEnvironment::face_projection() { return Mat4::perspective(3.14159265f * 0.5f, 1.0f, 0.5f, 3000.0f); }
+Mat4 CarEnvironment::face_projection() {
+    return Mat4::perspective(3.14159265f * 0.5f, 1.0f, 0.5f, 3000.0f);
+}
 
 void CarEnvironment::render(IDirect3DDevice9* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
                             D3DCOLOR clear_color) {

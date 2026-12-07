@@ -118,7 +118,7 @@ void BorderFill::draw(const ScreenRect& inner, int screen_w, int screen_h, bool 
     // Das kleine Bild liegt über dem ganzen Schirm; je Streifen der passende Ausschnitt.
     for (const RECT& r : rects) {
         auto vert = [&](LONG x, LONG y) {
-            return Vertex{float(x) - 0.5f, float(y) - 0.5f, 0, 1, kDarken, float(x) / float(screen_w),
+            return Vertex{float(x) - 0.5f,           float(y) - 0.5f, 0, 1, kDarken, float(x) / float(screen_w),
                           float(y) / float(screen_h)};
         };
         const Vertex q[4] = {vert(r.left, r.top), vert(r.right, r.top), vert(r.right, r.bottom),

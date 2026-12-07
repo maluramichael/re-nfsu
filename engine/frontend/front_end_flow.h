@@ -20,8 +20,8 @@ struct RaceRequest {
     RaceMode mode = RaceMode::Circuit;
     int track_id = 0;
     bool reverse = false;
-    std::string car;                // CarTypeInfo-Name, leer = Vorgabe
-    std::array<int, 11> levels{};   // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
+    std::string car;               // CarTypeInfo-Name, leer = Vorgabe
+    std::array<int, 11> levels{};  // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
 };
 
 // Customize: Taste für "Customize Car" in der Autowahl (im Spiel JOY_EVENT_FENG_BUTTON1).
@@ -69,7 +69,7 @@ public:
     void set_career(Career* career) { career_.set_career(career); }
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     bool take_save_request() { return career_.take_save_request(); }
-    void open_underground_menu();     // nach einem Karriererennen (0x4ab670, Fall 6)
+    void open_underground_menu();  // nach einem Karriererennen (0x4ab670, Fall 6)
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins
 
@@ -117,7 +117,7 @@ private:
     std::array<std::u16string, 9> tuning_labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
     bool tuning_labels_ready_ = false;
     CareerScreens career_;
-    std::string career_start_car_;    // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
+    std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;
 };
 

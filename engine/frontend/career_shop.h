@@ -33,7 +33,7 @@ private:
     int row_ = 0;
     int level_ = 0;
     std::array<std::u16string, 9> labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
-    std::u16string note_;  // Ergebnis des letzten Annehmens
+    std::u16string note_;                     // Ergebnis des letzten Annehmens
 };
 
 }  // namespace nfsu::frontend

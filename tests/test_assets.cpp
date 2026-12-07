@@ -22,8 +22,8 @@ NFSU_TEST(hash_string) {
 NFSU_TEST(jdlz_stream) {
     // Handgebauter Strom: Steuerbyte kind 0x1C (Literal, Literal, 3 Rückverweise, Literal), form 0x03 (nah, nah,
     // fern). Nah Abstand 2 Länge 6 (überlappt), nah Abstand 8 Länge 12, fern Abstand 17 Länge 3.
-    const uint8_t packed[] = {'J', 'D', 'L', 'Z', 0x02, 0x10, 0, 0, 24, 0, 0, 0, 27, 0, 0, 0,
-                              0x1C, 0x03, 'a', 'b', 0x01, 0x03, 0x07, 0x09, 0x00, 0x00, 'Z'};
+    const uint8_t packed[] = {'J', 'D', 'L',  'Z',  0x02, 0x10, 0,    0,    24,   0,    0,    0,    27, 0,
+                              0,   0,   0x1C, 0x03, 'a',  'b',  0x01, 0x03, 0x07, 0x09, 0x00, 0x00, 'Z'};
     const std::vector<uint8_t> out = jdlz_decompress(ByteView{packed, sizeof(packed)});
     check(std::string(out.begin(), out.end()) == "ababababababababababbabZ", "JDLZ: Literale, nahe und ferne Form");
     bool threw = false;
@@ -68,7 +68,8 @@ NFSU_TEST_DATA(texture_pack_rx7) {
         if (t.name.size() < 0x17 && string_hash(t.name) != t.hash) ++bad_hash;
     }
     check(bad_size == 0, "RX7-Texturen: Pixelgröße = Summe der Mip-Stufen (" + std::to_string(bad_size) + " falsch)");
-    check(bad_hash == 0, "RX7-Texturen: Hash = string_hash(Name) bei ungekürzten Namen (" + std::to_string(bad_hash) + " falsch)");
+    check(bad_hash == 0,
+          "RX7-Texturen: Hash = string_hash(Name) bei ungekürzten Namen (" + std::to_string(bad_hash) + " falsch)");
 }
 
 NFSU_TEST_DATA(solids_rx7) {
@@ -85,7 +86,8 @@ NFSU_TEST_DATA(solids_rx7) {
         for (const MeshGroup& g : s.groups)
             if (g.texture_slot >= s.texture_hashes.size()) ++bad_tex;
     }
-    check(bad_hash == 0, "RX7-Solids: Hash = string_hash(Name) bei ungekürzten Namen (" + std::to_string(bad_hash) + " falsch)");
+    check(bad_hash == 0,
+          "RX7-Solids: Hash = string_hash(Name) bei ungekürzten Namen (" + std::to_string(bad_hash) + " falsch)");
     check(bad_stride == 0, "RX7-Solids: Vertex 36 Byte (" + std::to_string(bad_stride) + " anders)");
     check(bad_tex == 0, "RX7-Solids: Texturslots gültig (" + std::to_string(bad_tex) + " falsch)");
 }

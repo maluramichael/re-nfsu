@@ -46,15 +46,35 @@ SoundHeader parse_pt_header(ByteView view, size_t pt_offset) {
             const int32_t v = len ? read_be(view, o, len) : 0;
             // Bedeutung der Tags laut SNDI_patchtohdr 0x655b80.
             switch (tag) {
-            case 0x80: h.version = static_cast<uint8_t>(v); break;
-            case 0x82: h.channels = static_cast<uint8_t>(v); break;
-            case 0x84: h.rate = static_cast<uint16_t>(v); break;  // dort als 16-Bit-Wert gespeichert
-            case 0x85: h.sample_count = static_cast<uint32_t>(v); break;
-            case 0x86: h.loop_start = static_cast<uint32_t>(v); h.has_loop = true; break;
-            case 0x87: h.loop_end = static_cast<uint32_t>(v); h.has_loop = true; break;
-            case 0x88: h.data_offset = static_cast<uint32_t>(v); h.has_data_offset = true; break;
-            case 0xA0: h.codec = static_cast<uint8_t>(v); break;
-            default: break;  // 0x06 Priorität, 0x13, 0x0b, 0x8a, 0x9c.. Mischwerte: hier nicht gebraucht
+                case 0x80:
+                    h.version = static_cast<uint8_t>(v);
+                    break;
+                case 0x82:
+                    h.channels = static_cast<uint8_t>(v);
+                    break;
+                case 0x84:
+                    h.rate = static_cast<uint16_t>(v);
+                    break;  // dort als 16-Bit-Wert gespeichert
+                case 0x85:
+                    h.sample_count = static_cast<uint32_t>(v);
+                    break;
+                case 0x86:
+                    h.loop_start = static_cast<uint32_t>(v);
+                    h.has_loop = true;
+                    break;
+                case 0x87:
+                    h.loop_end = static_cast<uint32_t>(v);
+                    h.has_loop = true;
+                    break;
+                case 0x88:
+                    h.data_offset = static_cast<uint32_t>(v);
+                    h.has_data_offset = true;
+                    break;
+                case 0xA0:
+                    h.codec = static_cast<uint8_t>(v);
+                    break;
+                default:
+                    break;  // 0x06 Priorität, 0x13, 0x0b, 0x8a, 0x9c.. Mischwerte: hier nicht gebraucht
             }
         }
         o += len;

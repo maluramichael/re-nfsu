@@ -2,8 +2,10 @@
 #include "platform/joystick.h"
 
 // initguid.h: die GUIDs aus dinput.h (IID, Achsen für c_dfDIJoystick) hier definieren; dxguid.lib fehlt im XP-SDK.
+// clang-format off: initguid.h muss vor dinput.h stehen, sonst fehlen die GUIDs beim Linken.
 #include <initguid.h>
 #include <dinput.h>
+// clang-format on
 
 #include "core/log.h"
 
@@ -12,8 +14,12 @@ namespace {
 
 constexpr long kRange = 1000;  // DIPROP_RANGE -1000..1000
 
-IDirectInput8A* di(void* p) { return static_cast<IDirectInput8A*>(p); }
-IDirectInputDevice8A* dev(void* p) { return static_cast<IDirectInputDevice8A*>(p); }
+IDirectInput8A* di(void* p) {
+    return static_cast<IDirectInput8A*>(p);
+}
+IDirectInputDevice8A* dev(void* p) {
+    return static_cast<IDirectInputDevice8A*>(p);
+}
 
 BOOL CALLBACK first_device(const DIDEVICEINSTANCEA* instance, void* context) {
     *static_cast<DIDEVICEINSTANCEA*>(context) = *instance;
@@ -33,7 +39,9 @@ BOOL CALLBACK set_range(const DIDEVICEOBJECTINSTANCEA* object, void* context) {
     return DIENUM_CONTINUE;
 }
 
-float axis(LONG v) { return float(v) / float(kRange); }
+float axis(LONG v) {
+    return float(v) / float(kRange);
+}
 
 }  // namespace
 

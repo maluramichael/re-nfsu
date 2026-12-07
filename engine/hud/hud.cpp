@@ -16,8 +16,12 @@ namespace {
 // GLOBALB.BUN (WHITE16X16, 45CORNER der Pause- und Ergebnisbildschirme).
 TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir, int track_id) {
     TextureCache cache(device);
-    const std::string files[] = {"Global\\GLOBALA.BUN", "Languages\\LanguageTextures.bin", "Global\\INGAMEB.BUN",
-                                 "Global\\HUDTEX.BIN", "Global\\DYNTEX.BIN", "Global\\GLOBALB.BUN",
+    const std::string files[] = {"Global\\GLOBALA.BUN",
+                                 "Languages\\LanguageTextures.bin",
+                                 "Global\\INGAMEB.BUN",
+                                 "Global\\HUDTEX.BIN",
+                                 "Global\\DYNTEX.BIN",
+                                 "Global\\GLOBALB.BUN",
                                  "Tracks\\TEX" + std::to_string(track_id) + "TRACK.BIN"};
     for (const std::string& rel : files) {
         const std::string path = path_join(data_dir, rel);
@@ -65,7 +69,8 @@ Hud::Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, co
     const frontend::FengPackage* drift = settings.drift ? frontend::find_package(packages_, "HUD_Drift.fng") : nullptr;
     if (settings.drift && !drift) throw std::runtime_error("INGAMEB.BUN: HUD_Drift.fng fehlt");
     // Im Drag drag_HUD_test.fng (Spieler-Konstruktor 0x42b3e4).
-    const frontend::FengPackage* drag = settings.drag ? frontend::find_package(packages_, "drag_HUD_test.fng") : nullptr;
+    const frontend::FengPackage* drag =
+        settings.drag ? frontend::find_package(packages_, "drag_HUD_test.fng") : nullptr;
     if (settings.drag && !drag) throw std::runtime_error("INGAMEB.BUN: drag_HUD_test.fng fehlt");
     model_ = std::make_unique<HudModel>(drift ? *drift : drag ? *drag : single_race_package(packages_), settings);
     // TrackMap 0x58e540: Textur bStringHash("TRACK%d_MAP"), Rahmen aus der Streckenliste, Platzhalter aus dem Paket.

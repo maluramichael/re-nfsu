@@ -4,10 +4,10 @@
 #include <string>
 #include <vector>
 
-#include "gfx/viewport.h"
 #include "frontend/feng_player.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
+#include "gfx/viewport.h"
 
 namespace nfsu {
 class TextureCache;

@@ -51,7 +51,8 @@ NFSU_TEST(game_folder_required_files) {
     check(!check_game_folder(root).ok && check_game_folder(root).missing == required_game_files().front(),
           "leerer Ordner: erste Pflichtdatei wird genannt");
     for (const char* rel : required_game_files()) write_required(root, rel);
-    check(check_game_folder(root).ok && check_game_folder(root + "\\").ok, "alle Pflichtdateien: gefunden, auch mit Backslash");
+    check(check_game_folder(root).ok && check_game_folder(root + "\\").ok,
+          "alle Pflichtdateien: gefunden, auch mit Backslash");
     write_text(path_join(root, required_game_files().back()), "");
     check(!check_game_folder(root).ok && check_game_folder(root).missing == required_game_files().back(),
           "leere Pflichtdatei zählt als fehlend");

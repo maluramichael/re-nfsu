@@ -6,7 +6,9 @@
 namespace nfsu {
 namespace {
 
-float clamp(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+float clamp(float v, float lo, float hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
 
 // Kurswinkeldifferenz b - a in (-pi, pi].
 float heading_delta(float a, float b) {
@@ -22,12 +24,14 @@ constexpr float kMaxHorizon = 220.0f;      // m
 constexpr float kAvoidStep = 2.0f;         // m zwischen den Einträgen der Ausweichtabelle
 constexpr float kAvoidMargin = 3.0f;       // m Abstand zu Rücksetzzonen (halbe Autobreite plus Spur)
 constexpr int kAvoidMaxShift = 20;         // m größte seitliche Verschiebung (Routenknoten liegen bis 12 m in Zonen)
-constexpr float kLineMaxShift = 40.0f;     // m: Die Route schneidet Kurven um Parks bis rund 35 m ab (1001 bei 2100..2240 m)
-constexpr float kAvoidSpread = 24.0f;      // m: so früh vor und so lange nach einer Zone wird schon verschoben
+constexpr float kLineMaxShift =
+    40.0f;  // m: Die Route schneidet Kurven um Parks bis rund 35 m ab (1001 bei 2100..2240 m)
+constexpr float kAvoidSpread = 24.0f;  // m: so früh vor und so lange nach einer Zone wird schon verschoben
 
 }  // namespace
 
-AiDriver::AiDriver(const Route& route, AiSettings settings, const TrackData* track) : route_(route), settings_(settings) {
+AiDriver::AiDriver(const Route& route, AiSettings settings, const TrackData* track)
+    : route_(route), settings_(settings) {
     if (track) build_avoidance(*track);
 }
 
@@ -62,8 +66,14 @@ void AiDriver::build_avoidance(const TrackData& track) {
         if (!blocked(route_.smooth_at(d, settings_.lane_offset))) continue;
         any = true;
         for (int k = 1; k <= kAvoidMaxShift; ++k) {
-            if (!blocked(route_.smooth_at(d, settings_.lane_offset + float(k)))) { raw[i] = float(k); break; }
-            if (!blocked(route_.smooth_at(d, settings_.lane_offset - float(k)))) { raw[i] = -float(k); break; }
+            if (!blocked(route_.smooth_at(d, settings_.lane_offset + float(k)))) {
+                raw[i] = float(k);
+                break;
+            }
+            if (!blocked(route_.smooth_at(d, settings_.lane_offset - float(k)))) {
+                raw[i] = -float(k);
+                break;
+            }
         }
     }
     if (!any) return;
@@ -73,8 +83,10 @@ void AiDriver::build_avoidance(const TrackData& track) {
     for (int i = 0; i < int(n); ++i)
         for (int k = -spread; k <= spread; ++k) {
             int j = i + k;
-            if (route_.closed()) j = (j % int(n) + int(n)) % int(n);
-            else if (j < 0 || j >= int(n)) continue;
+            if (route_.closed())
+                j = (j % int(n) + int(n)) % int(n);
+            else if (j < 0 || j >= int(n))
+                continue;
             if (std::fabs(raw[j]) > std::fabs(avoid_[i])) avoid_[i] = raw[j];
         }
 }
@@ -139,7 +151,8 @@ float AiDriver::corner_speed(float distance, float speed) const {
     for (float x = 0; x <= horizon; x += kSampleStep) {
         const RouteSample a = route_.smooth_at(distance + x - kCurvatureWindow * 0.5f);
         const RouteSample b = route_.smooth_at(distance + x + kCurvatureWindow * 0.5f);
-        const float turn = std::fabs(heading_delta(std::atan2(a.tangent.y, a.tangent.x), std::atan2(b.tangent.y, b.tangent.x)));
+        const float turn =
+            std::fabs(heading_delta(std::atan2(a.tangent.y, a.tangent.x), std::atan2(b.tangent.y, b.tangent.x)));
         const float curvature = turn / kCurvatureWindow;
         const float v_corner = curvature > 1e-4f ? std::sqrt(settings_.lateral_accel / curvature) : settings_.max_speed;
         allowed = std::min(allowed, std::sqrt(v_corner * v_corner + 2.0f * settings_.brake_decel * x));
@@ -153,14 +166,17 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     // Nur die eigene Linie zu messen, würde direkt nach einem Reset auf einen Routenknoten in einer
     // Ausweichstrecke sofort wieder auslösen.
     const float from_line = std::fabs(here.lateral - settings_.lane_offset - avoid_offset(here.distance));
-    if (std::min(from_line, here.off_route) > settings_.lost_distance) lost_for_ += dt;
-    else lost_for_ = 0;
+    if (std::min(from_line, here.off_route) > settings_.lost_distance)
+        lost_for_ += dt;
+    else
+        lost_for_ = 0;
     lost_ = lost_for_ >= settings_.lost_time;
     const float speed = car.forward_speed();
 
     // Lenken: Vorausschaupunkt auf der eigenen Spur.
     const float lookahead = settings_.lookahead_min + std::fabs(speed) * settings_.lookahead_time;
-    // Ausweichen gilt für die ganze Strecke bis zum Zielpunkt, sonst schneidet das Auto die Zonenecke auf dem Weg dorthin.
+    // Ausweichen gilt für die ganze Strecke bis zum Zielpunkt, sonst schneidet das Auto die Zonenecke auf dem Weg
+    // dorthin.
     const float aim = here.distance + lookahead;
     float shift = 0;
     if (line_built_) {
@@ -186,7 +202,8 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     c.brake = diff < -0.5f ? clamp(-diff * 0.3f, 0.0f, 1.0f) : 0.0f;
     if (!race_running) c.brake = 1.0f;
 
-    // Festgefahren: kaum Fahrt trotz Gas. Dann kurz rückwärts mit Gegenlenkung (ai_stuck.md: Rückwärts, keine Rücksetzung).
+    // Festgefahren: kaum Fahrt trotz Gas. Dann kurz rückwärts mit Gegenlenkung (ai_stuck.md: Rückwärts, keine
+    // Rücksetzung).
     cooldown_left_ = std::max(0.0f, cooldown_left_ - dt);
     if (recover_left_ > 0) {
         recover_left_ -= dt;
@@ -196,8 +213,10 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
         c.steer = recover_steer_;
         return c;
     }
-    if (race_running && std::fabs(speed) < settings_.stuck_speed && c.throttle > 0.5f) stuck_for_ += dt;
-    else stuck_for_ = 0;
+    if (race_running && std::fabs(speed) < settings_.stuck_speed && c.throttle > 0.5f)
+        stuck_for_ += dt;
+    else
+        stuck_for_ = 0;
     if (stuck_for_ > settings_.stuck_time && cooldown_left_ <= 0) {
         recover_left_ = settings_.recover_time;
         cooldown_left_ = settings_.recover_cooldown;
@@ -226,7 +245,8 @@ Vec3 AiDriver::visible_target(const VehicleState& car, float distance, float lat
     return full;
 }
 
-KinematicCar::KinematicCar(Vec3 position, float heading, Params params) : p_(params), pos_(position), heading_(heading) {}
+KinematicCar::KinematicCar(Vec3 position, float heading, Params params)
+    : p_(params), pos_(position), heading_(heading) {}
 
 void KinematicCar::place(Vec3 position, float heading) {
     pos_ = position;
@@ -240,8 +260,10 @@ void KinematicCar::step(const DriveControls& c, float dt) {
     // Bremse, Luftwiderstand und Rollwiderstand wirken gegen die Fahrt und kehren sie nie um.
     const float resist = c.brake * p_.brake + p_.drag * speed_ * speed_ + p_.roll;
     const float slow = resist * dt;
-    if (std::fabs(speed_) <= slow) speed_ = 0;
-    else speed_ -= std::copysign(slow, speed_);
+    if (std::fabs(speed_) <= slow)
+        speed_ = 0;
+    else
+        speed_ -= std::copysign(slow, speed_);
 
     heading_ += speed_ / p_.wheelbase * std::tan(clamp(c.steer, -1.0f, 1.0f) * p_.max_wheel_angle) * dt;
     pos_.x += std::cos(heading_) * speed_ * dt;

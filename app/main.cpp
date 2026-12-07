@@ -5,7 +5,8 @@
 //   track: Stadt einer Strecke, freie Kamera (W/A/S/D, Q/E, Pfeile, Umschalt)
 //   car:   ein Auto zum Ansehen, Kamera kreist (Pfeile)
 //   movie: Filme (Vorspann, Story; -movie <name>), Esc/Enter/Klick überspringt
-// Ohne -mode startet das Menü; scheitert es (fehlende FrontEnd-Daten), gibt es eine Fehlermeldung (mit -debug das Rennen).
+// Ohne -mode startet das Menü; scheitert es (fehlende FrontEnd-Daten), gibt es eine Fehlermeldung (mit -debug das
+// Rennen).
 #include <windows.h>
 
 #include <algorithm>
@@ -15,12 +16,12 @@
 #include <stdexcept>
 #include <string>
 
-#include "core/file.h"
-#include "core/frame_clock.h"
-#include "core/background.h"
-#include "core/log.h"
 #include "career_direct.h"
 #include "career_store.h"
+#include "core/background.h"
+#include "core/file.h"
+#include "core/frame_clock.h"
+#include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
 #include "gfx/device.h"
@@ -82,7 +83,8 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
     const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
     if (!opt.movie.empty() || intro) {
-        const std::vector<std::string> names = opt.movie.empty() ? media::intro_movie_names() : std::vector<std::string>{opt.movie};
+        const std::vector<std::string> names =
+            opt.movie.empty() ? media::intro_movie_names() : std::vector<std::string>{opt.movie};
         const ModeRequest r = with_movies(opt.data_dir, names, {"menu", "", false, false});
         if (r.mode == "movie") return make_mode(ctx, r);
     }
@@ -115,7 +117,8 @@ std::unique_ptr<Mode> switch_mode(Context& ctx, std::unique_ptr<Mode> current, c
 int run() {
     log_open(path_join(exe_directory(), "nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
     const Options opt = parse_options(__argc, __argv);
-    log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(), opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
+    log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(),
+             opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
 
     const std::string ini = path_join(exe_directory(), "nfsu.ini");
     const Settings settings = effective_settings(opt, ini);
@@ -126,7 +129,8 @@ int run() {
     Window window("Need for Speed Underground (nfsu)", win_w, win_h);
     Device device(window.handle(), window.width(), window.height());
     display.open(window, device);
-    GameAudio audio(window.handle(), opt.data_dir, opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
+    GameAudio audio(window.handle(), opt.data_dir,
+                    opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys};
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus

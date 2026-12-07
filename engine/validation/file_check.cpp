@@ -38,7 +38,9 @@ constexpr Expectation kExpectations[] = {
 // Routenknoten je Strecke: 0x34149 hat 200..2000 Byte = 10..100 Knoten (Caliko06 docs/re/assets.md, Zeile 0x00034149).
 constexpr size_t kMinRouteNodes = 10, kMaxRouteNodes = 100;
 
-void add(FileCheck& r, Severity s, std::string msg) { r.issues.push_back({s, std::move(msg)}); }
+void add(FileCheck& r, Severity s, std::string msg) {
+    r.issues.push_back({s, std::move(msg)});
+}
 
 template <typename Fn>
 void guarded(FileCheck& r, const char* what, Fn&& fn) {
@@ -55,12 +57,15 @@ void check_textures(const ChunkFile& file, FileCheck& r) {
     for (const TextureImage& t : tex) r.texture_hashes.push_back(t.hash);
     size_t bad_size = 0, bad_hash = 0, empty = 0;
     for (const TextureImage& t : tex) {
-        if (t.width == 0 || t.height == 0) ++empty;
-        else if (t.pixels.size() != mip_chain_bytes(t.format, t.width, t.height, t.mip_count)) ++bad_size;
+        if (t.width == 0 || t.height == 0)
+            ++empty;
+        else if (t.pixels.size() != mip_chain_bytes(t.format, t.width, t.height, t.mip_count))
+            ++bad_size;
         // Namensfeld 0x18 Byte: nur ungekürzte Namen lassen sich gegen den Hash prüfen (docs/xp-build.md "Befund").
         if (t.name.size() < 0x17 && string_hash(t.name) != t.hash) ++bad_hash;
     }
-    if (bad_size) add(r, Severity::Error, std::to_string(bad_size) + " Texturen: Pixelbytes passen nicht zur Mip-Kette");
+    if (bad_size)
+        add(r, Severity::Error, std::to_string(bad_size) + " Texturen: Pixelbytes passen nicht zur Mip-Kette");
     if (bad_hash) add(r, Severity::Error, std::to_string(bad_hash) + " Texturen: Hash != string_hash(Name)");
     if (empty) add(r, Severity::Warning, std::to_string(empty) + " Texturen mit Breite oder Höhe 0");
 }
@@ -92,12 +97,14 @@ std::unordered_set<uint32_t> check_solids(const ChunkFile& file, FileCheck& r) {
     if (bad_hash) add(r, Severity::Error, std::to_string(bad_hash) + " Solids: Hash != string_hash(Name)");
     if (bad_vb) add(r, Severity::Error, std::to_string(bad_vb) + " Solids: Vertexbytes != Vertexzahl * Stride");
     if (bad_index) add(r, Severity::Error, std::to_string(bad_index) + " Solids: Index >= Vertexzahl");
-    if (bad_slot) add(r, Severity::Error, std::to_string(bad_slot) + " Zeichengruppen: Texturslot außerhalb der Tabelle");
+    if (bad_slot)
+        add(r, Severity::Error, std::to_string(bad_slot) + " Zeichengruppen: Texturslot außerhalb der Tabelle");
     if (empty) add(r, Severity::Info, std::to_string(empty) + " Solids ohne Vertices (Platzhalter)");
     for (const auto& [stride, n] : strides)
         if (stride != 24 && stride != 36)
             add(r, Severity::Warning,
-                std::to_string(n) + " Solids mit Vertex-Stride " + std::to_string(stride) + " (gfx/model kennt nur 24 und 36)");
+                std::to_string(n) + " Solids mit Vertex-Stride " + std::to_string(stride) +
+                    " (gfx/model kennt nur 24 und 36)");
     return hashes;
 }
 
@@ -123,7 +130,8 @@ void check_sections(const ChunkFile& file, FileCheck& r, const std::unordered_se
             if (!is_finite(p.world)) ++bad_matrix;
         }
     }
-    if (bad_slot) add(r, Severity::Error, std::to_string(bad_slot) + " Platzierungen: Modellslot außerhalb der Tabelle");
+    if (bad_slot)
+        add(r, Severity::Error, std::to_string(bad_slot) + " Platzierungen: Modellslot außerhalb der Tabelle");
     if (bad_matrix) add(r, Severity::Error, std::to_string(bad_matrix) + " Platzierungen: Matrix nicht endlich");
     if (unresolved)
         add(r, Severity::Warning,
@@ -139,19 +147,24 @@ void check_route(const std::string& game_dir, const std::string& rel, const Chun
     if (to_lower(name).compare(0, 6, "trackb") != 0) return;
     const std::string id = name.substr(6, name.size() - 6 - 4);
     const TrackFiles t = resolve_track(game_dir, id);
-    if (t.stream_size == 0) add(r, Severity::Error, "Chunk 0x34108 (Größe der STREAM-Datei) fehlt");
+    if (t.stream_size == 0)
+        add(r, Severity::Error, "Chunk 0x34108 (Größe der STREAM-Datei) fehlt");
     else if (t.stream.empty())
         add(r, Severity::Warning,
-            "keine STREAM*.BUN mit " + std::to_string(t.stream_size) + " Byte (0x34108) in Tracks, Kopie unvollständig?");
+            "keine STREAM*.BUN mit " + std::to_string(t.stream_size) +
+                " Byte (0x34108) in Tracks, Kopie unvollständig?");
 }
 
 }  // namespace
 
 const char* severity_name(Severity s) {
     switch (s) {
-        case Severity::Error: return "fehler";
-        case Severity::Warning: return "warnung";
-        default: return "info";
+        case Severity::Error:
+            return "fehler";
+        case Severity::Warning:
+            return "warnung";
+        default:
+            return "info";
     }
 }
 
@@ -211,12 +224,14 @@ FileCheck check_chunk_file(const std::string& game_dir, const std::string& rel) 
     });
     if (r.chunks == 0 && r.issues.empty()) add(r, Severity::Warning, "keine Chunks");
 
-    if (r.chunk_ids.count(chunk_id::TexturePack)) guarded(r, "Texturen (texture_pack)", [&] { check_textures(file, r); });
+    if (r.chunk_ids.count(chunk_id::TexturePack))
+        guarded(r, "Texturen (texture_pack)", [&] { check_textures(file, r); });
     std::unordered_set<uint32_t> solid_hashes;
     if (r.chunk_ids.count(chunk_id::Solid)) guarded(r, "Solids (solid)", [&] { solid_hashes = check_solids(file, r); });
     if (r.chunk_ids.count(chunk_id::ScenerySection))
         guarded(r, "Sektionen (scenery)", [&] { check_sections(file, r, solid_hashes); });
-    if (r.chunk_ids.count(chunk_id::TrackPathNodes)) guarded(r, "Route (track)", [&] { check_route(game_dir, rel, file, r); });
+    if (r.chunk_ids.count(chunk_id::TrackPathNodes))
+        guarded(r, "Route (track)", [&] { check_route(game_dir, rel, file, r); });
 
     const std::string key = to_lower(rel);
     for (const Expectation& e : kExpectations) {

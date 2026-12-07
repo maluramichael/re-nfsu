@@ -24,7 +24,9 @@ constexpr float kFovY = 0.9f;  // wie app/main.cpp
 constexpr uint32_t kClear = 0x1e222c;
 constexpr size_t kMaxLibraryParts = 64;
 
-bool starts_with(const std::string& s, const std::string& p) { return s.compare(0, p.size(), p) == 0; }
+bool starts_with(const std::string& s, const std::string& p) {
+    return s.compare(0, p.size(), p) == 0;
+}
 bool ends_with(const std::string& s, const std::string& p) {
     return s.size() >= p.size() && s.compare(s.size() - p.size(), p.size(), p) == 0;
 }
@@ -136,7 +138,8 @@ void Stage::load_car(const std::string& car) {
     }
     const std::string cars = path_join(game_dir_, "Cars");
     const std::string dir = path_join(cars, car);
-    if (!file_exists(path_join(dir, "GEOMETRY.BIN"))) throw std::runtime_error("Auto fehlt: Cars/" + car + "/GEOMETRY.BIN");
+    if (!file_exists(path_join(dir, "GEOMETRY.BIN")))
+        throw std::runtime_error("Auto fehlt: Cars/" + car + "/GEOMETRY.BIN");
 
     // Eigene Texturen und das gemeinsame Paket Cars/TEXTURES.BIN (Lacke der Verkehrsautos, Logos,
     // Caliko06 docs/re/car_assets.md Zeile 13).
@@ -159,8 +162,8 @@ void Stage::load_car(const std::string& car) {
         if (chosen.empty())
             for (const Solid& s : solids) chosen.push_back(&s);
         if (!library)
-            events_.issue("info", "keine Serienteile " + car + "_KIT00_*_A, zeige alle " + std::to_string(chosen.size()) +
-                                      " Solids mit Endung _A");
+            events_.issue("info", "keine Serienteile " + car + "_KIT00_*_A, zeige alle " +
+                                      std::to_string(chosen.size()) + " Solids mit Endung _A");
     }
     if (library && chosen.size() > kMaxLibraryParts) chosen.resize(kMaxLibraryParts);
 
@@ -176,7 +179,8 @@ void Stage::load_car(const std::string& car) {
         p.local = Mat4::identity();
         p.bounds = solid_bounds(*s);
         for (const MeshGroup& g : s->groups)
-            if (g.texture_slot < s->texture_hashes.size() && !car_texture_hashes_.count(s->texture_hashes[g.texture_slot]))
+            if (g.texture_slot < s->texture_hashes.size() &&
+                !car_texture_hashes_.count(s->texture_hashes[g.texture_slot]))
                 missing.insert(s->texture_hashes[g.texture_slot]);
         car_.push_back(std::move(p));
     }
@@ -199,7 +203,8 @@ void Stage::load_car(const std::string& car) {
     events_.stat("car_parts", std::to_string(car_.size()));
     events_.stat("car_render", "gfx/model");
     events_.stat("car_textures", std::to_string(car_texture_hashes_.size()));
-    if (unsupported) events_.issue("warnung", std::to_string(unsupported) + " Solids mit Vertexformat, das gfx/model nicht kennt");
+    if (unsupported)
+        events_.issue("warnung", std::to_string(unsupported) + " Solids mit Vertexformat, das gfx/model nicht kennt");
     if (!missing.empty()) {
         // Bekannt: <AUTO>_SKIN1 setzt das Spiel zur Laufzeit zusammen (Caliko06 car_assets.md Abschnitt 5);
         // GLOBAL_SKIN1 benutzen BRAKES und EXHAUST (Hash 0xdda11455, gefunden per string_hash).
@@ -220,8 +225,9 @@ void Stage::load_car(const std::string& car) {
         events_.stat("textures_missing", std::to_string(missing.size()));
         for (uint32_t h : missing) events_.missing_texture(h, name_of(h));
         const bool only_skin = missing.size() == 1 && missing.count(skin);
-        events_.issue(only_skin ? "info" : "warnung",
-                      std::to_string(missing.size()) + " Texturen der gezeigten Teile in keinem geladenen Paket: " + list);
+        events_.issue(
+            only_skin ? "info" : "warnung",
+            std::to_string(missing.size()) + " Texturen der gezeigten Teile in keinem geladenen Paket: " + list);
     }
     place_car();
 }
@@ -266,8 +272,9 @@ void Stage::load_track(const std::string& id) {
         if (!city_->has_track() && !files.stream_overlay.empty())
             overlay_ = std::make_unique<City>(gfx_.d3d(), *world_textures_, files.stream_overlay);
     } catch (const std::exception& e) {
-        events_.issue("fehler", "Streckenteil " + files.stream_overlay.substr(files.stream_overlay.find_last_of("\\/") + 1) +
-                                    ": " + e.what());
+        events_.issue("fehler", "Streckenteil " +
+                                    files.stream_overlay.substr(files.stream_overlay.find_last_of("\\/") + 1) + ": " +
+                                    e.what());
     }
     route_ = load_track_path(ChunkFile::load(files.trackb));
     track_id_ = id;
@@ -330,7 +337,8 @@ Bounds Stage::car_world_bounds() const {
 void Stage::camera_node(int index) {
     if (route_.size() < 2) throw std::runtime_error("keine Route geladen (load track)");
     if (index < 0 || size_t(index) >= route_.size())
-        throw std::runtime_error("Knoten " + std::to_string(index) + " außerhalb 0.." + std::to_string(route_.size() - 1));
+        throw std::runtime_error("Knoten " + std::to_string(index) + " außerhalb 0.." +
+                                 std::to_string(route_.size() - 1));
     const size_t i = size_t(index);
     const size_t a = i + 1 < route_.size() ? i : i - 1;
     const Vec3 dir = normalize(route_[a + 1] - route_[a]);
@@ -423,13 +431,20 @@ void Stage::render() {
 }
 
 bool Stage::metric(const std::string& name, double& out) const {
-    if (name == "textures") out = double((world_textures_ ? world_textures_->size() : 0) + (car_textures_ ? car_textures_->size() : 0));
-    else if (name == "car_parts") out = double(car_part_count_);
-    else if (name == "city_models") out = city_active_ ? double(city_->model_count()) : 0;
-    else if (name == "city_placements") out = city_active_ ? double(city_->placement_count()) : 0;
-    else if (name == "city_sections") out = city_active_ ? double(city_->section_count()) : 0;
-    else if (name == "route_nodes") out = double(route_.size());
-    else return false;
+    if (name == "textures")
+        out = double((world_textures_ ? world_textures_->size() : 0) + (car_textures_ ? car_textures_->size() : 0));
+    else if (name == "car_parts")
+        out = double(car_part_count_);
+    else if (name == "city_models")
+        out = city_active_ ? double(city_->model_count()) : 0;
+    else if (name == "city_placements")
+        out = city_active_ ? double(city_->placement_count()) : 0;
+    else if (name == "city_sections")
+        out = city_active_ ? double(city_->section_count()) : 0;
+    else if (name == "route_nodes")
+        out = double(route_.size());
+    else
+        return false;
     return true;
 }
 

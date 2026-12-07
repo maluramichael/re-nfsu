@@ -20,11 +20,15 @@ constexpr size_t kCellRowSize = 16;
 constexpr size_t kPolygonRowSize = 0x20;
 
 // Gitterkoordinate eines Vertex: (s16 << 13) * 2^-16 = s16 / 8 (0x43fd20, Konstante 0x6cc83c = 2^-16).
-float grid_xy(int16_t v) { return float(double(int32_t(v) * 8192) / 65536.0); }
+float grid_xy(int16_t v) {
+    return float(double(int32_t(v) * 8192) / 65536.0);
+}
 
 // Höhe eines Vertex: ((zhi * 256 + zlo) * 256) * 2^-16 = zhi + zlo / 256 (0x43fd20). Das Spiel rechnet in
 // 32 Bit und wandelt dann exakt nach float; double hier liefert dieselbe Rundung.
-float grid_z(int16_t hi, int16_t lo) { return float(double((int64_t(hi) * 256 + lo) * 256) / 65536.0); }
+float grid_z(int16_t hi, int16_t lo) {
+    return float(double((int64_t(hi) * 256 + lo) * 256) / 65536.0);
+}
 
 std::string hex(uint32_t v) {
     char buf[16];
@@ -72,53 +76,55 @@ CollisionData CollisionData::load(const ChunkFile& trackb) {
     // Der Lader 0x441380 bekommt nur Chunks der obersten Ebene (Ladertabelle 0x7007e0 über 0x441ed0).
     for (const Chunk& c : trackb.top_level()) {
         switch (c.id) {
-        case kQuadtreeId: {
-            // Nutzdaten ab der nächsten 16-Byte-Grenze ((chunk + 0x17) & ~0xf), Zeilen 8 Byte.
-            const ByteView v = c.aligned_payload(file, 16);
-            d.nodes_.resize(v.size / kNodeRowSize * 4);
-            for (size_t k = 0; k < d.nodes_.size(); ++k) d.nodes_[k] = v.read<uint16_t>(k * 2);
-            have[0] = true;
-            break;
-        }
-        case kCellsId: {
-            // Ebenfalls 16-Byte-ausgerichtet, Zeilen 16 Byte, Zeile 0 ist ein Platzhalter.
-            const ByteView v = c.aligned_payload(file, 16);
-            d.cells_.resize(v.size / kCellRowSize);
-            for (size_t k = 0; k < d.cells_.size(); ++k) {
-                CollisionCell& cell = d.cells_[k];
-                cell.x = v.read<float>(k * kCellRowSize);
-                cell.y = v.read<float>(k * kCellRowSize + 4);
-                cell.first = v.read<uint32_t>(k * kCellRowSize + 8);
-                cell.count = v.read<uint32_t>(k * kCellRowSize + 12);
+            case kQuadtreeId: {
+                // Nutzdaten ab der nächsten 16-Byte-Grenze ((chunk + 0x17) & ~0xf), Zeilen 8 Byte.
+                const ByteView v = c.aligned_payload(file, 16);
+                d.nodes_.resize(v.size / kNodeRowSize * 4);
+                for (size_t k = 0; k < d.nodes_.size(); ++k) d.nodes_[k] = v.read<uint16_t>(k * 2);
+                have[0] = true;
+                break;
             }
-            have[1] = true;
-            break;
-        }
-        case kPolygonsId: {
-            // Ohne Ausrichtung direkt ab den Nutzdaten, Anzahl = Größe >> 5.
-            const size_t n = c.payload.size / kPolygonRowSize;
-            d.polygons_.reserve(n);
-            for (size_t k = 0; k < n; ++k) d.polygons_.push_back(decode_collision_polygon(c.payload.sub(k * kPolygonRowSize, kPolygonRowSize)));
-            have[2] = true;
-            break;
-        }
-        case kIndexId: {
-            // u16-Liste ohne Ausrichtung, Anzahl = Größe >> 1.
-            d.index_.resize(c.payload.size / 2);
-            for (size_t k = 0; k < d.index_.size(); ++k) d.index_[k] = c.payload.read<uint16_t>(k * 2);
-            have[3] = true;
-            break;
-        }
-        case kBoundsId: {
-            // 16-Byte-ausgerichtet: min xyz bei +0, max xyz bei +0x10 (0x441380 kopiert 7 Dwords ohne +0xc).
-            const ByteView v = c.aligned_payload(file, 16);
-            d.bounds_min_ = {v.read<float>(0), v.read<float>(4), v.read<float>(8)};
-            d.bounds_max_ = {v.read<float>(0x10), v.read<float>(0x14), v.read<float>(0x18)};
-            have[4] = true;
-            break;
-        }
-        default:
-            break;
+            case kCellsId: {
+                // Ebenfalls 16-Byte-ausgerichtet, Zeilen 16 Byte, Zeile 0 ist ein Platzhalter.
+                const ByteView v = c.aligned_payload(file, 16);
+                d.cells_.resize(v.size / kCellRowSize);
+                for (size_t k = 0; k < d.cells_.size(); ++k) {
+                    CollisionCell& cell = d.cells_[k];
+                    cell.x = v.read<float>(k * kCellRowSize);
+                    cell.y = v.read<float>(k * kCellRowSize + 4);
+                    cell.first = v.read<uint32_t>(k * kCellRowSize + 8);
+                    cell.count = v.read<uint32_t>(k * kCellRowSize + 12);
+                }
+                have[1] = true;
+                break;
+            }
+            case kPolygonsId: {
+                // Ohne Ausrichtung direkt ab den Nutzdaten, Anzahl = Größe >> 5.
+                const size_t n = c.payload.size / kPolygonRowSize;
+                d.polygons_.reserve(n);
+                for (size_t k = 0; k < n; ++k)
+                    d.polygons_.push_back(
+                        decode_collision_polygon(c.payload.sub(k * kPolygonRowSize, kPolygonRowSize)));
+                have[2] = true;
+                break;
+            }
+            case kIndexId: {
+                // u16-Liste ohne Ausrichtung, Anzahl = Größe >> 1.
+                d.index_.resize(c.payload.size / 2);
+                for (size_t k = 0; k < d.index_.size(); ++k) d.index_[k] = c.payload.read<uint16_t>(k * 2);
+                have[3] = true;
+                break;
+            }
+            case kBoundsId: {
+                // 16-Byte-ausgerichtet: min xyz bei +0, max xyz bei +0x10 (0x441380 kopiert 7 Dwords ohne +0xc).
+                const ByteView v = c.aligned_payload(file, 16);
+                d.bounds_min_ = {v.read<float>(0), v.read<float>(4), v.read<float>(8)};
+                d.bounds_max_ = {v.read<float>(0x10), v.read<float>(0x14), v.read<float>(0x18)};
+                have[4] = true;
+                break;
+            }
+            default:
+                break;
         }
     }
     for (int i = 0; i < 5; ++i)

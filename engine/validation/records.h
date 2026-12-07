@@ -9,7 +9,8 @@
 
 namespace nfsu::validation {
 
-using Record = std::vector<std::string>;  // Feld 0 ist der Satztyp (run, begin, end, file, ids, issue, shot, stat, done)
+using Record =
+    std::vector<std::string>;  // Feld 0 ist der Satztyp (run, begin, end, file, ids, issue, shot, stat, done)
 
 // Maskiert Tabulator, Zeilenumbruch und Rückstrich, damit jedes Feld in eine Zeile passt.
 std::string escape_field(const std::string& s);

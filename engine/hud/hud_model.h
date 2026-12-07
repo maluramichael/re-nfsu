@@ -24,17 +24,18 @@ struct HudMask {
 // nicht aus dem Dekompilat (Schreiber von +0x30 nicht gefunden): alle Anzeigen an (vermutet).
 struct HudSettings {
     uint32_t features = 0x100 | 0x40 | 0x10 | 0x4;  // Runden, Tacho, Platz, Zwischenzeit
-    int saved_map_mode = 1;                          // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
-    bool rear_view = false;                          // 0x78a3f4 (Rückspiegel, Bit 0x1000)
-    bool countdown_widget = true;                    // 0x700e8c == 0 setzt hi 0x20000
-    bool drift = false;                              // Driftrennen: Paket HUD_Drift.fng
-    bool drag = false;                               // Dragrennen: Paket drag_HUD_test.fng
+    int saved_map_mode = 1;                         // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
+    bool rear_view = false;                         // 0x78a3f4 (Rückspiegel, Bit 0x1000)
+    bool countdown_widget = true;                   // 0x700e8c == 0 setzt hi 0x20000
+    bool drift = false;                             // Driftrennen: Paket HUD_Drift.fng
+    bool drag = false;                              // Dragrennen: Paket drag_HUD_test.fng
 };
 
 // Nadelwinkel des Drag-Tachos in Grad (hud_drag.cpp).
 float drag_needle_degrees(float rpm, float max_rpm);
 
-// Player::ComputeHudFlags 0x42e620 für ein Einzelrennen (Fall Player +0x20 == 0, ein Mensch, nicht online). Nach dem Ziel (Rennen beendet, Zustand 4) gilt der Zweig 0x40004.
+// Player::ComputeHudFlags 0x42e620 für ein Einzelrennen (Fall Player +0x20 == 0, ein Mensch, nicht online). Nach dem
+// Ziel (Rennen beendet, Zustand 4) gilt der Zweig 0x40004.
 HudMask compute_hud_mask(const HudState& state, const HudSettings& settings);
 
 class HudModel {
@@ -76,8 +77,8 @@ private:
     void update_wrong_way(const HudState& s);
     void update_race_over(const HudState& s);
     void update_countdown(const HudState& s);
-    void build_drag();                          // hud_drag.cpp
-    void update_drag(const HudState& s);        // HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60
+    void build_drag();                    // hud_drag.cpp
+    void update_drag(const HudState& s);  // HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60
 
     HudScreen screen_;
     HudSettings settings_;
@@ -119,8 +120,8 @@ private:
     // HudTrackMap 0x4a8140 (1), weitere nur registriert und damit ausgeblendet
     Widget track_map_, split_, leaderboard_, style_, heat_, drift_, smoke_;
     int driftometer_ = -1, drift_angle_ = -1, drift_total_ = -1, drift_total_title_ = -1, drift_trick2_ = -1,
-        drift_mult_ = -1, drift_gate_ = -1, drift_next_ = -1, drift_slow_ = -1, drift_comment_ = -1,
-        drift_points_ = -1, drift_title_ = -1;
+        drift_mult_ = -1, drift_gate_ = -1, drift_next_ = -1, drift_slow_ = -1, drift_comment_ = -1, drift_points_ = -1,
+        drift_title_ = -1;
     int drift_mult_shown_ = 1;
     float drift_blink_ = 0, drift_red_for_ = 0;
     bool drift_blink_on_ = true;

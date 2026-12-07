@@ -23,7 +23,8 @@ std::string ids(const std::vector<uint32_t>& v) {
 NFSU_TEST_DATA(career_oracle_run) {
     Career c(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
     c.new_game("GOLF", 1);
-    check(c.status(0) == EventStatus::Won && c.cash() == c.event(0)->purse[1], "neue Karriere: Event 0 gewonnen, sein Preisgeld");
+    check(c.status(0) == EventStatus::Won && c.cash() == c.event(0)->purse[1],
+          "neue Karriere: Event 0 gewonnen, sein Preisgeld");
     c.refresh_open_events();
     check(ids(c.open_events()) == "1,2,3,4,5", "nach Event 0 offen: " + ids(c.open_events()));
 

@@ -10,7 +10,9 @@
 
 namespace nfsu::frontend {
 
-int CareerShop::path() const { return kTuningPath[row_]; }
+int CareerShop::path() const {
+    return kTuningPath[row_];
+}
 
 void CareerShop::open(Career& career, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language) {
     career_ = &career;
@@ -68,10 +70,14 @@ void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
             // bricht das Paket um.
             std::u16string state = note_;
             if (state.empty()) {
-                if (!career_->upgrade_unlocked(p, level_)) state = u"LOCKED";
-                else if (level_ == career_->levels()[size_t(p)]) state = u"INSTALLED";
-                else if (career_->upgrade_bought(p, level_)) state = u"OWNED";
-                else state = money(career_->upgrade_price(p, level_));
+                if (!career_->upgrade_unlocked(p, level_))
+                    state = u"LOCKED";
+                else if (level_ == career_->levels()[size_t(p)])
+                    state = u"INSTALLED";
+                else if (career_->upgrade_bought(p, level_))
+                    state = u"OWNED";
+                else
+                    state = money(career_->upgrade_price(p, level_));
             }
             const std::u16string name = level_ == 0 ? u"STOCK" : widen("LV " + std::to_string(level_));
             set_named_text(player, "PerfStatsTitle", name + u"  " + state);

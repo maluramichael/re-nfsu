@@ -35,7 +35,9 @@ enum CameraPov : int {
     kPovHigh = 4,    // -5.8 / 3.45, Neigung 3040
 };
 // Verfolgeransichten 0, 1, 4 (vtable+0x24 = 0x48b3c0).
-inline bool is_chase_pov(int pov) { return pov == 0 || pov == 1 || pov == 4; }
+inline bool is_chase_pov(int pov) {
+    return pov == 0 || pov == 1 || pov == 4;
+}
 
 // Was eine vorige Kamera hinterlässt, damit die neue weich übernimmt (0x483e30, 0x483ea0, 0x483fb0):
 // Auge, Blickpunkt und ihre Geschwindigkeiten (Camera::SetCameraMatrix 0x47d070: view+0x1e0, +0x200).
@@ -94,10 +96,10 @@ private:
     bool restart_ = true;
     std::optional<CameraHandover> handover_;
 
-    CubicAxis fov_;    // mover+0x30
-    CubicVec3 eye_;    // mover+0x34, im Kamerarahmen
-    CubicVec3 target_; // mover+0x38, im Kamerarahmen
-    CubicVec3 look_;   // mover+0x3c, Welt
+    CubicAxis fov_;      // mover+0x30
+    CubicVec3 eye_;      // mover+0x34, im Kamerarahmen
+    CubicVec3 target_;   // mover+0x38, im Kamerarahmen
+    CubicVec3 look_;     // mover+0x3c, Welt
     Vec3Average accel_;  // mover+0x50
     CubicPovTuning tuning_;
 

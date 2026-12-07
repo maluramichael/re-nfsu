@@ -18,7 +18,7 @@ class Career;
 struct CareerEntrant {
     int id = 0;
     std::string name;
-    std::string car;  // CarTypeInfo-Name
+    std::string car;      // CarTypeInfo-Name
     uint32_t preset = 0;  // Preset-Hash der Gegnerzeile (assets/car_presets.h)
 };
 
@@ -55,7 +55,7 @@ public:
     // "Next Race" gibt es, wenn eine Etappe folgt (Rennobjekt vtable+4, vermutet) und der Spieler diese
     // beendet hat (0x5a2ba0).
     bool has_next_stage() const;
-    bool advance();       // DoNextRaceInEvent 0x497410
+    bool advance();                                             // DoNextRaceInEvent 0x497410
     void restart_stage() { results_[size_t(stage_)].clear(); }  // DoRestartRace 0x497260: Etappe bleibt
     void restart_event();                                       // DoRestartEvent 0x4973d0
 

@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "check.h"
-#include "physics/drag_shift.h"
 #include "game/race_simulation.h"
+#include "physics/drag_shift.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -65,7 +65,8 @@ struct Driver {
         }
         const int g = v.gear();
         // Im höchsten Gang vor der Redline vom Gas, sonst geht der Motor auf der Meile kaputt.
-        c.throttle = g >= v.info().transmission.gear_count && v.rpm() >= v.info().engine.redline_rpm - 50.0f ? 0.0f : 1.0f;
+        c.throttle =
+            g >= v.info().transmission.gear_count && v.rpm() >= v.info().engine.redline_rpm - 50.0f ? 0.0f : 1.0f;
         const bool due = g >= 1 && g < v.info().transmission.gear_count && !v.shifting() &&
                          v.rpm() >= v.shift_up_rpm(g) - 0.2f * v.shift_window();
         if (due && !pressed) c.shift = 1, ++shifts;
@@ -95,7 +96,8 @@ NFSU_TEST_DATA(drag_setup) {
         const float start = race.boundaries()[size_t(race.start_index())] * length * 0.01f;
         const float finish = race.boundaries()[size_t(race.finish_index())] * length * 0.01f;
         const std::vector<float> lanes = sim.drag()->lanes().at(start);
-        std::printf("     %d: Start %.0f m, Ziel %.0f m (%.0f m), Spuren am Start:", track, start, finish, finish - start);
+        std::printf("     %d: Start %.0f m, Ziel %.0f m (%.0f m), Spuren am Start:", track, start, finish,
+                    finish - start);
         for (float l : lanes) std::printf(" %.1f", l);
         std::printf(", Autos:");
         for (size_t i = 0; i < sim.racer_count(); ++i) std::printf(" %.1f", lateral_of(sim, i));
@@ -148,8 +150,9 @@ NFSU_TEST_DATA(drag_lane_change) {
         peak = std::max(peak, std::fabs(lateral_of(sim, 0) - from));
     }
     const float to = lateral_of(sim, 0);
-    std::printf("     1201 Spurwechsel %s: %.2f -> %.2f (Ziel %.2f), größter Weg %.2f, %.0f km/h\n", has_left ? "links" : "rechts", from,
-                to, sim.drag()->car(0).lane, peak, sim.racer(0).vehicle->speed() * 3.6f);
+    std::printf("     1201 Spurwechsel %s: %.2f -> %.2f (Ziel %.2f), größter Weg %.2f, %.0f km/h\n",
+                has_left ? "links" : "rechts", from, to, sim.drag()->car(0).lane, peak,
+                sim.racer(0).vehicle->speed() * 3.6f);
     check(std::fabs(std::fabs(to - from) - 3.5f) < 0.8f && (to - from) * key < 0, "Antippen wechselt um eine Spur");
     check(std::fabs(to - sim.drag()->car(0).lane) < 0.6f && peak < 4.6f, "das Auto schwingt nicht über");
     check(sim.drag()->car(0).status == 0 && sim.wall_contacts() == 0, "ohne Wandkontakt");
@@ -178,10 +181,12 @@ NFSU_TEST_DATA(drag_player_race) {
     }
     const RacerStatus& me = sim.race().racer(0);
     const DragCar& car = sim.drag()->car(0);
-    std::printf("     1201 Spieler: Ziel %d (Grund %d), %.2f s, Platz %d, %d Schaltungen, %d perfekt, %.0f km/h\n", int(me.finished),
-                me.retired, me.finish_time, me.finish_place, car.shifts, car.perfect, car.top_speed * 3.6f);
+    std::printf("     1201 Spieler: Ziel %d (Grund %d), %.2f s, Platz %d, %d Schaltungen, %d perfekt, %.0f km/h\n",
+                int(me.finished), me.retired, me.finish_time, me.finish_place, car.shifts, car.perfect,
+                car.top_speed * 3.6f);
     check(me.finished && me.retired == 0 && me.finish_time > 20 && me.finish_time < 80, "Spieler kommt ins Ziel");
-    check(car.shifts == driver.shifts + 1 && car.perfect >= driver.shifts, "Start und jede Schaltung gezählt und perfekt");
+    check(car.shifts == driver.shifts + 1 && car.perfect >= driver.shifts,
+          "Start und jede Schaltung gezählt und perfekt");
 }
 
 NFSU_TEST_DATA(drag_career_pilot) {
@@ -202,8 +207,8 @@ NFSU_TEST_DATA(drag_career_pilot) {
 
 NFSU_TEST_DATA(drag_ai_setups) {
     const Fpu24 fpu;
-    // Andere Schwierigkeit, Startplätze und Autos. Der erste Fall ist der abgewürgte GOLF (leicht, Kupplungsfaktor 0.4).
-    // Nicht jede Kombination geht gut aus: auf 1214 und 1207 scheitern die Gegner noch an den Hindernissen
+    // Andere Schwierigkeit, Startplätze und Autos. Der erste Fall ist der abgewürgte GOLF (leicht, Kupplungsfaktor
+    // 0.4). Nicht jede Kombination geht gut aus: auf 1214 und 1207 scheitern die Gegner noch an den Hindernissen
     // (docs/module-drag.md).
     struct Case {
         int track, difficulty;
@@ -226,7 +231,8 @@ NFSU_TEST_DATA(drag_ai_setups) {
         RaceSimulation sim(game_dir, setup);
         for (int i = 0; i < 60 * 90 && sim.race().state() != RaceState::Finished; ++i) sim.update(kDt);
         int home = 0;
-        for (size_t i = 0; i < sim.racer_count(); ++i) home += sim.race().racer(i).finished && !sim.race().racer(i).retired;
+        for (size_t i = 0; i < sim.racer_count(); ++i)
+            home += sim.race().racer(i).finished && !sim.race().racer(i).retired;
         check(home == 4, std::to_string(c.track) + " Schwierigkeit " + std::to_string(c.difficulty) +
                              (c.career ? " Karriere: " : " Schnellrennen: ") + std::to_string(home) + " von 4 im Ziel");
     }
@@ -246,8 +252,8 @@ NFSU_TEST_DATA(drag_ai_race) {
             const DragCar& c = sim.drag()->car(i);
             home += r.finished && !r.retired;
             out += r.retired != 0;
-            std::printf(" [%d. %.2f s, %d/%d, %.0f km/h, Hitze %.2f%s%s]", r.finish_place, r.finish_time, c.perfect, c.shifts,
-                        c.top_speed * 3.6f, sim.racer(i).vehicle->engine_heat(), r.retired ? " raus " : "",
+            std::printf(" [%d. %.2f s, %d/%d, %.0f km/h, Hitze %.2f%s%s]", r.finish_place, r.finish_time, c.perfect,
+                        c.shifts, c.top_speed * 3.6f, sim.racer(i).vehicle->engine_heat(), r.retired ? " raus " : "",
                         r.retired ? std::to_string(r.retired).c_str() : "");
         }
         std::printf(" Wände %d, Autos %d\n", sim.wall_contacts(), sim.car_contacts());
@@ -255,7 +261,8 @@ NFSU_TEST_DATA(drag_ai_race) {
         // Standardrennen seit den Physikkorrekturen alle vier Autos mit Totalschaden (Messreihe in
         // docs/module-drag.md). Verlangt wird dort nur, dass niemand hängen bleibt.
         const int need = track == 1214 ? 0 : 4;
-        check(home >= need && home + out == 4, std::to_string(track) + ": " + std::to_string(home) + " Autos im Ziel, " +
-                                                   std::to_string(out) + " ausgeschieden, keines hängt");
+        check(home >= need && home + out == 4, std::to_string(track) + ": " + std::to_string(home) +
+                                                   " Autos im Ziel, " + std::to_string(out) +
+                                                   " ausgeschieden, keines hängt");
     }
 }

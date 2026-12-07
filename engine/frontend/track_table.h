@@ -9,7 +9,15 @@ namespace nfsu::frontend {
 
 // Quick-Race-Modi, Werte wie QuickRace_Mode [0x777cc8] in Speed.exe (Caliko06 names_frontend.tsv 0x777cc8:
 // 0 circuit, 1 sprint, 2 lap KO, 3 free run, 4 multiplayer, 5 drag, 6 drift).
-enum class RaceMode : int { Circuit = 0, Sprint = 1, LapKnockout = 2, FreeRun = 3, Multiplayer = 4, Drag = 5, Drift = 6 };
+enum class RaceMode : int {
+    Circuit = 0,
+    Sprint = 1,
+    LapKnockout = 2,
+    FreeRun = 3,
+    Multiplayer = 4,
+    Drag = 5,
+    Drift = 6
+};
 
 // Eine Zeile der Streckentabelle (Chunk 0x34201 in Global/GLOBALB.BUN, 0xfc Byte je Strecke, 31 Zeilen).
 // +0x00 interner Name ("CT1 - Market St."), +0x6c s16 Strecken-Nummer (Caliko06 frontend_menu.md:

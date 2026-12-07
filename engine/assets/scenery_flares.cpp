@@ -40,7 +40,8 @@ std::vector<LampFlareSection> load_lamp_flares(const ChunkFile& trackb) {
             }
         }
     });
-    std::stable_sort(all.begin(), all.end(), [](const LampFlare& a, const LampFlare& b) { return a.section < b.section; });
+    std::stable_sort(all.begin(), all.end(),
+                     [](const LampFlare& a, const LampFlare& b) { return a.section < b.section; });
     std::vector<LampFlareSection> out;
     for (const LampFlare& f : all) {
         if (out.empty() || out.back().id != f.section) {

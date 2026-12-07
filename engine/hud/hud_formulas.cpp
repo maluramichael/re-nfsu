@@ -26,7 +26,9 @@ void put_digits(std::string& s, size_t pos, int v, bool blank_leading) {
 
 }  // namespace
 
-int32_t ftol(double v) { return static_cast<int32_t>(v); }  // Abschneiden wie 0x674898
+int32_t ftol(double v) {
+    return static_cast<int32_t>(v);
+}  // Abschneiden wie 0x674898
 
 float angle16_sin(uint16_t angle) {
     double x = double(angle) * double(9.58738019107841e-05f);  // 0x6cc980
@@ -82,8 +84,10 @@ TachFaces tach_faces(float max_rpm, float redline_rpm) {
         f.red = base + (redline_rpm >= 6500.0f ? "6500RED2" : "6000RED");
     } else {
         f.lines = base + "8500LINES";
-        if (redline_rpm >= 7000.0f) f.red = base + "7000RED";
-        else if (redline_rpm >= 6500.0f) f.red = base + "6500RED";
+        if (redline_rpm >= 7000.0f)
+            f.red = base + "7000RED";
+        else if (redline_rpm >= 6500.0f)
+            f.red = base + "6500RED";
         // sonst setzt 0x432a30 keinen Wert: der Aufrufer behält die Textur aus dem Paket
     }
     return f;
@@ -166,8 +170,10 @@ std::string format_race_time(int32_t ticks, uint32_t flags) {
         }
         put_digits(s, 7, hundredths, false);
     }
-    if (flags & 1) s[0] = '-';
-    else if (flags & 2) s[0] = '+';
+    if (flags & 1)
+        s[0] = '-';
+    else if (flags & 2)
+        s[0] = '+';
     return s;
 }
 
@@ -198,12 +204,14 @@ float countdown_progress(int32_t since_countdown, int32_t since_start, float ste
 }
 
 int32_t countdown_alpha(float progress) {
-    const int32_t x = ftol(double(progress) * -5898240.0);  // 0x6ccd20
-    const int32_t angle = 0x4000 - x / 360;                   // Division über 0xb60b60b7 (x / 360, zur Null hin)
+    const int32_t x = ftol(double(progress) * -5898240.0);      // 0x6ccd20
+    const int32_t angle = 0x4000 - x / 360;                     // Division über 0xb60b60b7 (x / 360, zur Null hin)
     return ftol(double(angle16_sin(uint16_t(angle))) * 255.0);  // 0x6cc974
 }
 
-float countdown_scale(float progress) { return 2.0f * progress + 1.0f; }  // 0x6b6b70, 0x6cc7bc
+float countdown_scale(float progress) {
+    return 2.0f * progress + 1.0f;
+}  // 0x6b6b70, 0x6cc7bc
 
 void hermite_follow(float& value, float& velocity, float target, float t) {
     const float v = velocity;

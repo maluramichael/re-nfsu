@@ -25,31 +25,31 @@ namespace nfsu::fx {
 
 // Konstanten aus dem Abbild (Adresse = Ort in .data).
 namespace speed_blur_const {
-constexpr float kSpeedStart = 25.0f;          // 0x702a38
-constexpr float kSpeedFull = 125.0f;          // 0x702a3c
-constexpr float kMaxStrength = 0.65f;         // 0x702a40
-constexpr float kStreakPerTap = 0.00625f;     // 0x702a44
-constexpr float kRampUp = 0.2f;               // 0x702a48
-constexpr float kRampDown = 0.1f;             // 0x702a4c
-constexpr double kSpecialWeight = 1.1;        // 0x6cccf8 (double)
-constexpr float kMinStrength = 1.0f / 255.0f; // 0x6cc970
-constexpr double kRampEpsilon = 1.0 / 255.0;  // 0x6ccd00 (double)
-constexpr float kMinSpeed = 1e-5f;            // 0x6ccb7c
-constexpr float kSpecialStreak = 0.5f;        // 0x6cc7dc
-constexpr float kStreakScale = 1.2f;          // 0x6ccc64
-constexpr double kSecondPass = 4.0;           // 0x6cc9d8 (double)
-constexpr float kBlendScale = 1.5f;           // 0x6ccc0c
+constexpr float kSpeedStart = 25.0f;           // 0x702a38
+constexpr float kSpeedFull = 125.0f;           // 0x702a3c
+constexpr float kMaxStrength = 0.65f;          // 0x702a40
+constexpr float kStreakPerTap = 0.00625f;      // 0x702a44
+constexpr float kRampUp = 0.2f;                // 0x702a48
+constexpr float kRampDown = 0.1f;              // 0x702a4c
+constexpr double kSpecialWeight = 1.1;         // 0x6cccf8 (double)
+constexpr float kMinStrength = 1.0f / 255.0f;  // 0x6cc970
+constexpr double kRampEpsilon = 1.0 / 255.0;   // 0x6ccd00 (double)
+constexpr float kMinSpeed = 1e-5f;             // 0x6ccb7c
+constexpr float kSpecialStreak = 0.5f;         // 0x6cc7dc
+constexpr float kStreakScale = 1.2f;           // 0x6ccc64
+constexpr double kSecondPass = 4.0;            // 0x6cc9d8 (double)
+constexpr float kBlendScale = 1.5f;            // 0x6ccc0c
 }  // namespace speed_blur_const
 
 // Was die Durchgänge eines Bildes brauchen.
 struct SpeedBlurFrame {
-    bool active = false;                 // t >= 1/255
-    float speed = 0;                     // |v| des Auges, m/s
-    float strength = 0;                  // t
-    float special = 0;                   // n nach diesem Bild
-    std::array<float, 4> pass1{};        // v0..v3 * s, erster Streifendurchgang (0x40d090)
-    std::array<float, 4> pass2{};        // dasselbe mal 4.0, zweiter Durchgang
-    uint8_t blend = 0;                   // D3DRS_BLENDFACTOR-Byte (in alle vier Kanäle)
+    bool active = false;           // t >= 1/255
+    float speed = 0;               // |v| des Auges, m/s
+    float strength = 0;            // t
+    float special = 0;             // n nach diesem Bild
+    std::array<float, 4> pass1{};  // v0..v3 * s, erster Streifendurchgang (0x40d090)
+    std::array<float, 4> pass2{};  // dasselbe mal 4.0, zweiter Durchgang
+    uint8_t blend = 0;             // D3DRS_BLENDFACTOR-Byte (in alle vier Kanäle)
 };
 
 // Reine Rechnung von 0x40cd40 für gegebene Größen: view_velocity = v nach Schritt 3 vor dem Normieren,

@@ -9,11 +9,11 @@
 #include "assets/texture_pack.h"
 #include "check.h"
 #include "core/file.h"
-#include "game/career.h"
 #include "frontend/career_map.h"
 #include "frontend/feng_hash.h"
 #include "frontend/front_end.h"
 #include "frontend/front_end_flow.h"
+#include "game/career.h"
 #include "gfx/device.h"
 #include "platform/window.h"
 
@@ -22,7 +22,9 @@ using namespace nfsu::frontend;
 using nfsu::test::check;
 
 namespace {
-float alpha_of(const PackagePlayer& p, int object) { return float(p.state(object).data.i(data_offset::Color + 3)); }
+float alpha_of(const PackagePlayer& p, int object) {
+    return float(p.state(object).data.i(data_offset::Color + 3));
+}
 std::string name_of(const PackagePlayer& p, int object) {
     return object >= 0 ? p.package().objects[object].name : std::string("(keiner)");
 }
@@ -36,14 +38,16 @@ NFSU_TEST_DATA(frontend_scripts) {
     check(qr >= 0 && stats >= 0, "MU_Main_PC: QuickRace und STATISTICS da");
     if (qr < 0 || stats < 0) return;
     // Init blendet die Knopftexte in 1400 ms ein (Alpha 455 - 455 = 0 am Anfang, 455 - 200 = 255 am Ende).
-    check(alpha_of(p, stats) == 0, "STATISTICS am Anfang unsichtbar (Alpha " + std::to_string(alpha_of(p, stats)) + ")");
+    check(alpha_of(p, stats) == 0,
+          "STATISTICS am Anfang unsichtbar (Alpha " + std::to_string(alpha_of(p, stats)) + ")");
     flow.update(3000);
     check(alpha_of(p, stats) == 255, "STATISTICS nach 3 s sichtbar (Alpha " + std::to_string(alpha_of(p, stats)) + ")");
     // Fokus auf QuickRace: dessen HighLight-Skript schickt 0xabc08912 an hightlight02, dessen Gruppe wird sichtbar.
     check(p.focus() == qr, "Fokus startet auf QuickRace (Caliko06 frontend_menu.md)");
     const int bar = p.package().find_guid(0xd30ee);
     check(bar >= 0 && alpha_of(p, bar) == 255, "hightlight02 nach HighLight sichtbar (Alpha " +
-                                                     (bar >= 0 ? std::to_string(alpha_of(p, bar)) : std::string("?")) + ")");
+                                                   (bar >= 0 ? std::to_string(alpha_of(p, bar)) : std::string("?")) +
+                                                   ")");
     const int other_bar = p.package().find_guid(0xd324e);  // hightlight06 gehört zu STATISTICS
     check(other_bar >= 0 && alpha_of(p, other_bar) == 0, "hightlight06 bleibt unsichtbar");
     // MenuScreen fährt per Init-Skript an seine Endlage (Grundwert, letzte Abweichung 0).
@@ -245,7 +249,8 @@ NFSU_TEST_DATA(frontend_race_map) {
         }
         if (!e.stages.empty() && !has(icons, mode_icon_name(e.mode, e.kind == 1))) ++missing;
     }
-    check(missing == 0, "alle Karten, Linien und Symbole der Events vorhanden (fehlen " + std::to_string(missing) + ")");
+    check(missing == 0,
+          "alle Karten, Linien und Symbole der Events vorhanden (fehlen " + std::to_string(missing) + ")");
 }
 
 // Karriere im Menü ohne Grafik: GO UNDERGROUND -> Knotenpunkt -> Karte -> Briefing -> Startwunsch, Rückwege.
@@ -277,5 +282,6 @@ NFSU_TEST_DATA(frontend_career_flow) {
     check(flow.screen() == FrontEndFlow::Screen::MainMenu, "Zurück: Knotenpunkt -> Hauptmenü");
     flow.press(MenuKey::Up);
     flow.press(MenuKey::Accept);
-    check(flow.screen() == FrontEndFlow::Screen::UgMenu && !flow.take_save_request(), "zweites GO UNDERGROUND setzt fort");
+    check(flow.screen() == FrontEndFlow::Screen::UgMenu && !flow.take_save_request(),
+          "zweites GO UNDERGROUND setzt fort");
 }

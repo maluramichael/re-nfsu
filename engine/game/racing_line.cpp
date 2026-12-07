@@ -7,17 +7,17 @@
 namespace nfsu {
 namespace {
 
-constexpr float kStation = 5.0f;    // m zwischen den Stationen
-constexpr float kHalfWidth = 70.0f; // m Suchbreite je Seite (die Route liegt bis rund 50 m neben der Straße)
-constexpr float kLateral = 1.5f;    // m zwischen den Kandidaten
-constexpr int kMaxShift = 3;        // größte Querbewegung je Station in Kandidaten (rund 40 Grad)
-constexpr float kBendCost = 1.5f;   // Strafe je (Änderung der Querbewegung)²: hält die Linie gerade
+constexpr float kStation = 5.0f;        // m zwischen den Stationen
+constexpr float kHalfWidth = 70.0f;     // m Suchbreite je Seite (die Route liegt bis rund 50 m neben der Straße)
+constexpr float kLateral = 1.5f;        // m zwischen den Kandidaten
+constexpr int kMaxShift = 3;            // größte Querbewegung je Station in Kandidaten (rund 40 Grad)
+constexpr float kBendCost = 1.5f;       // Strafe je (Änderung der Querbewegung)²: hält die Linie gerade
 constexpr float kAirDistance = 120.0f;  // m nach einer Kuppe ohne volle Bremse
-constexpr float kSide = 1.3f;       // m halbe Breite für die Strecken zum Nachbarn
-constexpr float kStepUp = 2.0f;     // m: so viel darf der Boden je Station steigen
-constexpr float kStepDown = 3.5f;   // m: so viel darf er fallen (Kuppen, Sprünge)
-constexpr float kProbeUp = 0.8f;    // m über dem Boden: Kugel für den Wandabstand
-constexpr float kSweepUp = 0.7f;    // m über dem Boden: Strecke zum Nachbarn
+constexpr float kSide = 1.3f;           // m halbe Breite für die Strecken zum Nachbarn
+constexpr float kStepUp = 2.0f;         // m: so viel darf der Boden je Station steigen
+constexpr float kStepDown = 3.5f;       // m: so viel darf er fallen (Kuppen, Sprünge)
+constexpr float kProbeUp = 0.8f;        // m über dem Boden: Kugel für den Wandabstand
+constexpr float kSweepUp = 0.7f;        // m über dem Boden: Strecke zum Nachbarn
 
 struct Field {
     const TrackCollision& col;
@@ -47,7 +47,9 @@ struct Field {
     }
 };
 
-float length_xy(Vec3 v) { return std::sqrt(v.x * v.x + v.y * v.y); }
+float length_xy(Vec3 v) {
+    return std::sqrt(v.x * v.x + v.y * v.y);
+}
 
 // Zustand der Suche: Kandidat j einer Station und die Querbewegung, mit der er erreicht wurde.
 struct State {
@@ -72,7 +74,8 @@ LineSettings measure_line_settings(const CarInfo& info, float share) {
             const Vec3 a = car.velocity();
             car.step(c, kStep);
             const Vec3 b = car.velocity();
-            if (i >= 60) sum += std::fabs(std::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)) / kStep * car.speed();
+            if (i >= 60)
+                sum += std::fabs(std::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)) / kStep * car.speed();
         }
         if (car.speed() > 0.7f * kSpeed) lateral = std::max(lateral, sum / 90.0f);  // ausgebrochen zählt nicht
     }
@@ -104,7 +107,8 @@ void set_line_speeds(RacingLine& line, const LineSettings& settings) {
         if (li < 1.0f || lo < 1.0f) continue;
         const float turn = std::fabs(std::atan2(in.x * out.y - in.y * out.x, in.x * out.x + in.y * out.y));
         const float curvature = turn / (0.5f * (li + lo));
-        if (curvature > 1e-4f) pts[size_t(i)].speed = std::min(settings.max_speed, std::sqrt(settings.lateral_accel / curvature));
+        if (curvature > 1e-4f)
+            pts[size_t(i)].speed = std::min(settings.max_speed, std::sqrt(settings.lateral_accel / curvature));
     }
     // Über Kuppen hebt das Auto ab und kann nicht bremsen: nach einem Knick der Steigung nach unten gilt 120 m weit
     // nur ein Bruchteil der Verzögerung.
@@ -154,7 +158,7 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
         for (int j = 0; j < width; ++j) {
             const float lateral = float(j - half) * kLateral;
             const Vec3 flat = route.smooth_at(d, lateral).point;
-            int clear = -1;      // Wandabstand am Kandidaten, erst bei Bedarf geprüft
+            int clear = -1;  // Wandabstand am Kandidaten, erst bei Bedarf geprüft
             float clear_z = 0;
             for (int m = 0; m < kShifts; ++m) {
                 const int k = j - (m - kMaxShift);
@@ -163,7 +167,8 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
                 float z = 0;
                 if (!field.ground(flat.x, flat.y, a.z, z)) continue;
                 const Vec3 pos{flat.x, flat.y, z};
-                if (clear < 0 || std::fabs(z - clear_z) > 0.5f) clear = field.clear(pos, settings.clearance), clear_z = z;
+                if (clear < 0 || std::fabs(z - clear_z) > 0.5f)
+                    clear = field.clear(pos, settings.clearance), clear_z = z;
                 if (!clear || !field.open(a, pos)) continue;
                 const float step = length_xy(pos - a) + 0.004f * std::fabs(lateral);
                 State& target = state(i, j, m);
@@ -226,8 +231,8 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
                 const int r = std::min({reach, i, n - 1 - i});
                 const Vec3 a = at(i - r), b = at(i + r), aa = at(i - 2 * r), bb = at(i + 2 * r);
                 const Vec3 old = pts[size_t(i)].pos;
-                const Vec3 move{(4.0f * (a.x + b.x) - aa.x - bb.x) / 6.0f - old.x, (4.0f * (a.y + b.y) - aa.y - bb.y) / 6.0f - old.y,
-                                0.0f};
+                const Vec3 move{(4.0f * (a.x + b.x) - aa.x - bb.x) / 6.0f - old.x,
+                                (4.0f * (a.y + b.y) - aa.y - bb.y) / 6.0f - old.y, 0.0f};
                 if (length_xy(move) < 0.05f) continue;
                 Vec3 p{old.x + move.x * 0.5f, old.y + move.y * 0.5f, old.z};
                 if (!field.ground(p.x, p.y, old.z, p.z)) continue;
@@ -266,7 +271,8 @@ LineDriver::LineDriver(RacingLine line, const TrackCollision& collision, const s
                        bool reverse, float finish)
     : line_(std::move(line)), collision_(collision), finish_(finish) {
     for (const TrackZone& z : zones)
-        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) && (z.selector == -1 || z.selector == (reverse ? 1 : 0)))
+        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) &&
+            (z.selector == -1 || z.selector == (reverse ? 1 : 0)))
             zones_.push_back(z);
 }
 
@@ -324,7 +330,7 @@ void LineDriver::plan(const Vehicle& start) {
         float penalty;
         int step;  // Eintrag in history
         float score;
-        int key;   // Ort quer und Tempo, für die Vielfalt im Strahl
+        int key;  // Ort quer und Tempo, für die Vielfalt im Strahl
     };
     struct Step {
         int parent, action;
@@ -368,8 +374,8 @@ void LineDriver::plan(const Vehicle& start) {
                 r.penalty += 0.2f * std::max(0.0f, std::fabs(lateral) - 6.0f);
                 // Fortschritt zählt, dazu ein Ausblick über das Tempo; Übertempo gegenüber der Linie kostet.
                 const float speed = r.car.speed();
-                r.score = progress + 0.7f * std::min(speed, 1.2f * at.speed) - 0.5f * std::max(0.0f, speed - 1.3f * at.speed) -
-                          r.penalty;
+                r.score = progress + 0.7f * std::min(speed, 1.2f * at.speed) -
+                          0.5f * std::max(0.0f, speed - 1.3f * at.speed) - r.penalty;
                 r.key = (int(std::floor(lateral / 2.0f)) + 64) * 256 + int(speed / 4.0f);
                 r.step = int(history.size());
                 history.push_back({ride.step, a});
@@ -379,11 +385,14 @@ void LineDriver::plan(const Vehicle& start) {
             }
         }
         if (next.empty()) break;  // jede Fahrt endet im Aus
-        if (round_best > best_progress + 1.0f) stalled = 0, best_progress = round_best;
-        else ++stalled;
+        if (round_best > best_progress + 1.0f)
+            stalled = 0, best_progress = round_best;
+        else
+            ++stalled;
         std::vector<int> order(next.size());
         for (size_t i = 0; i < order.size(); ++i) order[i] = int(i);
-        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return next[size_t(a)].score > next[size_t(b)].score; });
+        std::stable_sort(order.begin(), order.end(),
+                         [&](int a, int b) { return next[size_t(a)].score > next[size_t(b)].score; });
         beam.clear();
         std::vector<int> keys;
         for (const int i : order) {

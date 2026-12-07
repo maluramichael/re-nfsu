@@ -13,40 +13,40 @@ struct SurfaceCameraInfo {
     bool ignored;     // +0xd
 };
 constexpr SurfaceCameraInfo kSurfaces[kSurfaceCount] = {
-    {1.0f, 0.0f, false},     // 0 NONE
-    {1.0f, 0.0f, false},     // 1 ROAD
-    {1.0f, 0.0f, false},     // 2 ROAD_WET
-    {1.0f, 0.0f, false},     // 3 ROAD_DRIFT
-    {1.0f, 0.0f, false},     // 4 ROAD_SMOKE_1
-    {1.0f, 0.0f, false},     // 5 ROAD_SMOKE_2
-    {1.0f, 0.0f, false},     // 6 ROAD_SMOKE_3
-    {1.0f, 0.0f, false},     // 7 ROAD_BRIDGE
-    {1.0f, 0.05f, false},    // 8 DIRT
-    {1.0f, 0.02f, false},    // 9 GRAVEL
-    {1.0f, 0.02f, false},    // 10 ROUGH_ROAD
-    {3.0f, 0.048f, false},   // 11 COBBLESTONE
-    {3.0f, 0.048f, false},   // 12 STAIRS
-    {1.0f, 0.01f, false},    // 13 PUDDLE
-    {1.0f, 0.03f, false},    // 14 DEEP_WATER
-    {1.0f, 0.05f, false},    // 15 GRASS
-    {1.1f, 0.03f, false},    // 16 SIDEWALK
-    {1.0f, 0.01f, false},    // 17 WOOD
-    {1.0f, 0.01f, false},    // 18 PLASTIC
-    {1.0f, 0.01f, true},     // 19 GLASS
-    {1.0f, 0.01f, false},    // 20 SOLID_WALL
-    {1.0f, 0.01f, true},     // 21 SEE_THROUGH_WALL
-    {1.0f, 0.0f, true},      // 22 PLANT
-    {1.0f, 0.0f, true},      // 23 POST
-    {1.0f, 0.0f, true},      // 24 PILLAR
-    {1.0f, 0.0f, true},      // 25 METAL_GRATE
-    {1.0f, 0.0f, true},      // 26 METAL
-    {1.0f, 0.0f, true},      // 27 CHAINLINK
-    {1.0f, 0.0f, true},      // 28 CAR
+    {1.0f, 0.0f, false},    // 0 NONE
+    {1.0f, 0.0f, false},    // 1 ROAD
+    {1.0f, 0.0f, false},    // 2 ROAD_WET
+    {1.0f, 0.0f, false},    // 3 ROAD_DRIFT
+    {1.0f, 0.0f, false},    // 4 ROAD_SMOKE_1
+    {1.0f, 0.0f, false},    // 5 ROAD_SMOKE_2
+    {1.0f, 0.0f, false},    // 6 ROAD_SMOKE_3
+    {1.0f, 0.0f, false},    // 7 ROAD_BRIDGE
+    {1.0f, 0.05f, false},   // 8 DIRT
+    {1.0f, 0.02f, false},   // 9 GRAVEL
+    {1.0f, 0.02f, false},   // 10 ROUGH_ROAD
+    {3.0f, 0.048f, false},  // 11 COBBLESTONE
+    {3.0f, 0.048f, false},  // 12 STAIRS
+    {1.0f, 0.01f, false},   // 13 PUDDLE
+    {1.0f, 0.03f, false},   // 14 DEEP_WATER
+    {1.0f, 0.05f, false},   // 15 GRASS
+    {1.1f, 0.03f, false},   // 16 SIDEWALK
+    {1.0f, 0.01f, false},   // 17 WOOD
+    {1.0f, 0.01f, false},   // 18 PLASTIC
+    {1.0f, 0.01f, true},    // 19 GLASS
+    {1.0f, 0.01f, false},   // 20 SOLID_WALL
+    {1.0f, 0.01f, true},    // 21 SEE_THROUGH_WALL
+    {1.0f, 0.0f, true},     // 22 PLANT
+    {1.0f, 0.0f, true},     // 23 POST
+    {1.0f, 0.0f, true},     // 24 PILLAR
+    {1.0f, 0.0f, true},     // 25 METAL_GRATE
+    {1.0f, 0.0f, true},     // 26 METAL
+    {1.0f, 0.0f, true},     // 27 CHAINLINK
+    {1.0f, 0.0f, true},     // 28 CAR
 };
 
 // Gitterwerte 0x7009d8 (16 floats).
-constexpr float kNoiseLattice[16] = {-0.5f, -0.2f, 0.5f, 0.2f, -0.4f, -0.1f, 0.2f, 0.5f,
-                                     -0.2f, -0.5f, 0.4f, -0.3f, 0.3f, 0.0f, -0.2f, 0.1f};
+constexpr float kNoiseLattice[16] = {-0.5f, -0.2f, 0.5f, 0.2f,  -0.4f, -0.1f, 0.2f,  0.5f,
+                                     -0.2f, -0.5f, 0.4f, -0.3f, 0.3f,  0.0f,  -0.2f, 0.1f};
 
 float lattice(int i, int j) {
     const int h = (-5 * i * j - 3 * (i + 1) * (j + 1)) & 15;

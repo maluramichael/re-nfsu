@@ -17,14 +17,16 @@ class ChunkFile;
 // Ein Rad (phys+0x10 + i*0x30). Reihenfolge in den Daten: (+x,+y), (+x,-y), (-x,-y), (-x,+y);
 // bei x vorn und y links also VL, VR, HR, HL. Klassifizieren immer über das Vorzeichen, nie über den Index.
 struct CarWheelInfo {
-    Vec3 position;       // +0x0..+0x8, Radmitte relativ zum Schwerpunkt, z = Fahrhöhe (tuning.md: Fahrwerk senkt +0x18/0x48/...)
-    float radius = 0;    // +0x10, 0.3157 beim RX7; physics.md: wheel+0x14 -> +0x10 ist der Radius in 0x587330
-    float width = 0;     // +0x14, vermutet (0.225)
+    Vec3 position;     // +0x0..+0x8, Radmitte relativ zum Schwerpunkt, z = Fahrhöhe (tuning.md: Fahrwerk senkt
+                       // +0x18/0x48/...)
+    float radius = 0;  // +0x10, 0.3157 beim RX7; physics.md: wheel+0x14 -> +0x10 ist der Radius in 0x587330
+    float width = 0;   // +0x14, vermutet (0.225)
 };
 
 // Reifenblock (phys+0xd0 vorn, phys+0xf0 hinten, je 8 floats; tuning.md "tires").
 struct TireInfo {
-    float peak_slip_deg = 12;    // +0x0: Schräglaufwinkel in Grad, bei dem Tabelle 6 erreicht ist (0x587740: slip*57.3/[+0]*6)
+    float peak_slip_deg =
+        12;  // +0x0: Schräglaufwinkel in Grad, bei dem Tabelle 6 erreicht ist (0x587740: slip*57.3/[+0]*6)
     float load_scale = 1;        // +0x4: Teiler der Last vor dem Tabellenzugriff (0x587740: 0.8*load/[+4])
     float lateral_scale = 1;     // +0x8: Faktor auf die Seitenkraft (0x587740: *[+8]*2.5)
     float static_friction = 1;   // +0xc: Haftgrenze (0x587830, physics.md "static limit")
@@ -48,7 +50,7 @@ struct EngineInfo {
 
 // Getriebe (phys+0x1b0, DriveTrain-Info, Zeilen der Getriebe-Upgrades ersetzen 0x40 Byte ab hier).
 struct TransmissionInfo {
-    float launch_fraction = 0;    // +0x0: 0x46d1c0 setzt Eintrag 1 = idle + [+0]*(redline-idle); vermutet Anfahrdrehzahl
+    float launch_fraction = 0;  // +0x0: 0x46d1c0 setzt Eintrag 1 = idle + [+0]*(redline-idle); vermutet Anfahrdrehzahl
     float final_drive_front = 0;  // +0x8 (accel.md: fd = split*[0x1bc] + (1-split)*[0x1b8])
     float final_drive_rear = 0;   // +0xc
     float rear_drive_split = 0;   // +0x10: 0 Front, 0.5 Allrad, 1 Heck (physics.md phys+0x1c0)
@@ -96,19 +98,22 @@ struct CarInfo {
     // Speicherabbild; einen anderen Schreiber von Engine+0x74 gibt es nicht.
     bool torque_boost = false;
 
-    Vec3 cg_offset;        // phys+0x0..0x8: Schwerpunkt relativ zum Modellursprung (0x477100 -> body+0x1d0, Schalter 0x6ffde4 = 1)
+    Vec3 cg_offset;  // phys+0x0..0x8: Schwerpunkt relativ zum Modellursprung (0x477100 -> body+0x1d0, Schalter 0x6ffde4
+                     // = 1)
     std::array<CarWheelInfo, 4> wheels{};
     TireInfo front_tire, rear_tire;
-    float mass = 0;            // phys+0x110 in t (tuning.md, accel.md)
-    Vec3 dimensions;           // phys+0x114..0x11c Länge, Breite, Höhe (0x576250: Trägheit als Quader)
-    Vec3 inertia;              // phys+0x120, +0x134, +0x148: Diagonale der Trägheitsmatrix in t*m² (m/12*(b²+c²) passt)
-    std::array<float, 16> inertia_matrix{};  // phys+0x120: ganze 4x4-Matrix (RigidBody::SetMassInertia 0x584b10 invertiert sie)
+    float mass = 0;   // phys+0x110 in t (tuning.md, accel.md)
+    Vec3 dimensions;  // phys+0x114..0x11c Länge, Breite, Höhe (0x576250: Trägheit als Quader)
+    Vec3 inertia;     // phys+0x120, +0x134, +0x148: Diagonale der Trägheitsmatrix in t*m² (m/12*(b²+c²) passt)
+    std::array<float, 16>
+        inertia_matrix{};          // phys+0x120: ganze 4x4-Matrix (RigidBody::SetMassInertia 0x584b10 invertiert sie)
     float ground_yaw_inertia = 1;  // phys+0x160: Faktor auf Izz für die zweite Inverse body+0x190 (0x584b10)
     std::array<SuspensionInfo, 2> suspension{};  // phys+0x170 vorn, phys+0x190 hinten
     TransmissionInfo transmission;
     EngineInfo engine;
-    float drag = 0;            // phys+0x260: k in k*v² (accel.md §1.4); im Original ohne Leser in der Fahrphysik
-    std::array<float, 3> aero{};  // phys+0x264..0x26c: Abtrieb = (a0 + a1) * v_vorwärts * a2 auf die Vorspannung (0x477100)
+    float drag = 0;  // phys+0x260: k in k*v² (accel.md §1.4); im Original ohne Leser in der Fahrphysik
+    std::array<float, 3>
+        aero{};  // phys+0x264..0x26c: Abtrieb = (a0 + a1) * v_vorwärts * a2 auf die Vorspannung (0x477100)
     float steering_ratio = 1;  // phys+0x270: Faktor auf den Lenkwinkel (Driver::SteerUpdate 0x460970, 1.15 beim RX7)
     BrakeInfo brakes;
     float rear_assist_base = 0;  // phys+0x280 (0.0 bei allen Autos)

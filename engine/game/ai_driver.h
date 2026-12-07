@@ -17,19 +17,19 @@
 namespace nfsu {
 
 struct AiSettings {
-    float lane_offset = 0;            // seitlicher Versatz zur Route (m, entlang lateral_axis), je Gegner verschieden
-    float max_speed = 55.0f;          // m/s (rund 200 km/h)
-    float lateral_accel = 9.0f;       // m/s², bestimmt die Kurvengeschwindigkeit v = sqrt(a / Krümmung)
-    float brake_decel = 10.0f;        // m/s², wie früh vor Kurven gebremst wird
-    float lookahead_min = 8.0f;       // m
-    float lookahead_time = 0.55f;     // s, Vorausschau wächst mit der Geschwindigkeit
-    float full_steer_angle = 0.5f;    // rad Kursfehler, bei dem voll eingelenkt wird
-    float stuck_speed = 2.0f;         // m/s, darunter zählt die Festgefahren-Zeit (eigene Wahl, ai_stuck.md nennt 5.0)
-    float stuck_time = 1.5f;          // s (eigene Wahl statt 0,4 s, ai_stuck.md belegt Fehlauslösungen)
-    float recover_time = 1.3f;        // s rückwärts (0x462ae0)
-    float recover_cooldown = 6.0f;    // s (0x462aa0)
-    float lost_distance = 20.0f;      // m neben Route und eigener Linie -> wants_reset (0x6b7690)
-    float lost_time = 1.0f;           // s so lange, bevor wants_reset gilt (eigene Wahl)
+    float lane_offset = 0;          // seitlicher Versatz zur Route (m, entlang lateral_axis), je Gegner verschieden
+    float max_speed = 55.0f;        // m/s (rund 200 km/h)
+    float lateral_accel = 9.0f;     // m/s², bestimmt die Kurvengeschwindigkeit v = sqrt(a / Krümmung)
+    float brake_decel = 10.0f;      // m/s², wie früh vor Kurven gebremst wird
+    float lookahead_min = 8.0f;     // m
+    float lookahead_time = 0.55f;   // s, Vorausschau wächst mit der Geschwindigkeit
+    float full_steer_angle = 0.5f;  // rad Kursfehler, bei dem voll eingelenkt wird
+    float stuck_speed = 2.0f;       // m/s, darunter zählt die Festgefahren-Zeit (eigene Wahl, ai_stuck.md nennt 5.0)
+    float stuck_time = 1.5f;        // s (eigene Wahl statt 0,4 s, ai_stuck.md belegt Fehlauslösungen)
+    float recover_time = 1.3f;      // s rückwärts (0x462ae0)
+    float recover_cooldown = 6.0f;  // s (0x462aa0)
+    float lost_distance = 20.0f;    // m neben Route und eigener Linie -> wants_reset (0x6b7690)
+    float lost_time = 1.0f;         // s so lange, bevor wants_reset gilt (eigene Wahl)
 };
 
 class AiDriver {
@@ -98,13 +98,13 @@ private:
 class KinematicCar {
 public:
     struct Params {
-        float wheelbase = 2.6f;      // m
+        float wheelbase = 2.6f;        // m
         float max_wheel_angle = 0.6f;  // rad bei steer = 1
-        float accel = 6.0f;          // m/s² bei Vollgas
-        float brake = 12.0f;         // m/s² bei Vollbremsung
-        float reverse_accel = 3.0f;  // m/s²
-        float drag = 0.0012f;        // 1/m: Verzögerung = drag * v²
-        float roll = 0.3f;           // m/s² Rollwiderstand
+        float accel = 6.0f;            // m/s² bei Vollgas
+        float brake = 12.0f;           // m/s² bei Vollbremsung
+        float reverse_accel = 3.0f;    // m/s²
+        float drag = 0.0012f;          // 1/m: Verzögerung = drag * v²
+        float roll = 0.3f;             // m/s² Rollwiderstand
     };
 
     KinematicCar() = default;

@@ -33,7 +33,9 @@ Vec3 read_vec3(ByteView v, size_t offset) {
     return {v.read<float>(offset), v.read<float>(offset + 4), v.read<float>(offset + 8)};
 }
 
-Vec3 scale(Vec3 v, float s) { return v * s; }
+Vec3 scale(Vec3 v, float s) {
+    return v * s;
+}
 
 }  // namespace
 
@@ -118,7 +120,8 @@ const CarPart* CarPartDatabase::stock_part(uint32_t car_hash, CarSlot slot) cons
         if (p->level != 0 || p->sub != 0) continue;
         if (found)
             throw std::runtime_error("Teile-Datenbank: zwei Serienteile für Slot " +
-                                     std::to_string(static_cast<int>(slot)) + " (" + found->name + ", " + p->name + ")");
+                                     std::to_string(static_cast<int>(slot)) + " (" + found->name + ", " + p->name +
+                                     ")");
         found = p;
     }
     return found;

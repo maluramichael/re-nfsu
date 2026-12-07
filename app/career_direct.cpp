@@ -35,9 +35,10 @@ ModeRequest quit_request() {
 ModeRequest summary(CareerStore& store, const char* why) {
     const DirectRun& d = store.direct;
     const Career& c = *store.career;
-    log_line("Autocareer fertig (%s): %d Events gefahren, %d gewonnen (davon %d nur als Sieg gewertet), %d verloren, "
-             "Bargeld %.0f, %d %% der Karriere%s",
-             why, d.driven, d.won, d.forced, d.lost, c.cash(), percent_done(c), c.finished() ? ", Finale gewonnen" : "");
+    log_line(
+        "Autocareer fertig (%s): %d Events gefahren, %d gewonnen (davon %d nur als Sieg gewertet), %d verloren, "
+        "Bargeld %.0f, %d %% der Karriere%s",
+        why, d.driven, d.won, d.forced, d.lost, c.cash(), percent_done(c), c.finished() ? ", Finale gewonnen" : "");
     return quit_request();
 }
 
@@ -96,10 +97,10 @@ ModeRequest continue_career_direct(Context& ctx, const CareerEvent& event, bool 
     d.won += won;
     d.lost += !won;
     d.forced += won && d.event_forced;
-    log_line("Autocareer %d/%d: Event %u (%s, %u Etappe(n)) %s%s, Bargeld %.0f, %d %%", d.driven, ctx.options.autocareer,
-             event.id, mode_name(event), unsigned(event.stages.size()), won ? "gewonnen" : "verloren",
-             d.event_forced ? " [ALS SIEG GEWERTET, Prüfschalter]" : "", store.career->cash(),
-             percent_done(*store.career));
+    log_line("Autocareer %d/%d: Event %u (%s, %u Etappe(n)) %s%s, Bargeld %.0f, %d %%", d.driven,
+             ctx.options.autocareer, event.id, mode_name(event), unsigned(event.stages.size()),
+             won ? "gewonnen" : "verloren", d.event_forced ? " [ALS SIEG GEWERTET, Prüfschalter]" : "",
+             store.career->cash(), percent_done(*store.career));
     if (!won && d.last_lost == event.id) return summary(store, "dasselbe Event zweimal verloren");
     d.last_lost = won ? 0 : event.id;
     return next_auto(ctx);

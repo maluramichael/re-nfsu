@@ -11,8 +11,8 @@
 #include "core/file.h"
 #include "game/race_simulation.h"
 #include "physics/car_info.h"
-#include "physics/vehicle.h"
 #include "physics/ground.h"
+#include "physics/vehicle.h"
 #include "scene/camera_cubic.h"
 #include "scene/camera_cubic_mover.h"
 #include "scene/camera_jump.h"
@@ -35,8 +35,12 @@ std::string say(const char* f, ...) {
     return buf;
 }
 
-bool close_to(float a, float b, float eps) { return std::fabs(a - b) <= eps; }
-bool close3(Vec3 a, Vec3 b, float eps) { return close_to(a.x, b.x, eps) && close_to(a.y, b.y, eps) && close_to(a.z, b.z, eps); }
+bool close_to(float a, float b, float eps) {
+    return std::fabs(a - b) <= eps;
+}
+bool close3(Vec3 a, Vec3 b, float eps) {
+    return close_to(a.x, b.x, eps) && close_to(a.y, b.y, eps) && close_to(a.z, b.z, eps);
+}
 
 const std::vector<CarInfo>& cars(const std::string& game_dir) {
     static std::vector<CarInfo> loaded;
@@ -86,7 +90,8 @@ NFSU_TEST(camera_cubic_axis_steps) {
 NFSU_TEST(camera_pov_tuning_tables) {
     // tTable<CubicPovData> 0x705c70 bei 0.5: Mittel der Einträge 0x6fbf30 (Ansicht 0) usw.
     const CubicPovTuning far = cubic_pov_tuning(0);
-    check(far.noise_gain == 150 && far.eye_time == 1.0f && close_to(far.target_time, 0.35f, 1e-6f) && far.fov_time == 0.75f,
+    check(far.noise_gain == 150 && far.eye_time == 1.0f && close_to(far.target_time, 0.35f, 1e-6f) &&
+              far.fov_time == 0.75f,
           say("Ansicht 0 v0: %.2f %.3f %.3f %.3f (150, 1, 0.35, 0.75)", far.noise_gain, far.eye_time, far.target_time,
               far.fov_time));
     check(close3(far.eye_accel_gain, {-0.15f, 0, 0}, 1e-6f), "Ansicht 0 v1: (-0.15, 0, 0)");
@@ -151,7 +156,8 @@ NFSU_TEST(camera_projection_angles) {
 NFSU_TEST_DATA(camera_chase_steady_state) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     const CameraRow* far = rx7.camera_row(0);
-    check(far && close_to(far->distance, -5.8f, 1e-4f) && close_to(far->height, 1.7f, 1e-4f), "RX7 Zeile 0: -5.8 / 1.7");
+    check(far && close_to(far->distance, -5.8f, 1e-4f) && close_to(far->height, 1.7f, 1e-4f),
+          "RX7 Zeile 0: -5.8 / 1.7");
     ChaseCamera cam(rx7);
     float x = 0;
     for (int i = 0; i < 600; ++i) {
@@ -311,7 +317,8 @@ NFSU_TEST_DATA(camera_pov_cycle_and_look_back) {
     if (!row2) return;
     check(close3(hood.eye(), {10.0f + row2->distance, 0, row2->height}, 1e-4f),
           say("Haube: Auge (%.4f, %.4f, %.4f) fest am Auto", hood.eye().x, hood.eye().y, hood.eye().z));
-    check(close_to(hood.camera_view().target.z, row2->height - camera::tan16(500), 1e-4f), "Haube: Blickpunkt 1 m voraus, gesenkt");
+    check(close_to(hood.camera_view().target.z, row2->height - camera::tan16(500), 1e-4f),
+          "Haube: Blickpunkt 1 m voraus, gesenkt");
 }
 
 NFSU_TEST(camera_impact_shake) {
@@ -320,7 +327,8 @@ NFSU_TEST(camera_impact_shake) {
     check(!s.active(), "unter 250 kein Stoß");
     s.on_acceleration({400, 0, 0}, false, false);  // 280
     const float t = (280.0f - 250.0f) / 350.0f;
-    check(s.active() && close_to(s.strength(), 0.08f + 0.08f * t, 1e-6f) && close_to(s.duration(), 0.3f + 0.4f * t, 1e-6f),
+    check(s.active() && close_to(s.strength(), 0.08f + 0.08f * t, 1e-6f) &&
+              close_to(s.duration(), 0.3f + 0.4f * t, 1e-6f),
           say("Stoß: Stärke %.5f, Dauer %.5f", s.strength(), s.duration()));
     check(s.envelope() == 1.0f, "Takt 0 gerade: voller Ausschlag");
     s.update(0.1f * s.duration());  // Zeit 0.1 -> k = ftol(1.7) = 1, ungerade
@@ -358,7 +366,8 @@ NFSU_TEST_DATA(camera_shake_presets_data) {
     const std::vector<CameraShakePreset> p = load_camera_shake_presets(ChunkFile::load(path));
     check(p.size() == 9, say("INGAMEB.BUN 0x34492: %u Datensätze (9)", unsigned(p.size())));
     if (p.size() != 9) return;
-    const char* names[9] = {"ShakeA1", "ShakeA2", "ShakeA3", "ShakeA4", "ShakeB1", "ShakeB2", "ShakeB3", "ShakeB4", "ShakeC2"};
+    const char* names[9] = {"ShakeA1", "ShakeA2", "ShakeA3", "ShakeA4", "ShakeB1",
+                            "ShakeB2", "ShakeB3", "ShakeB4", "ShakeC2"};
     const int kinds[9] = {1, 1, 1, 1, 2, 2, 2, 2, 3};
     const size_t counts[9] = {26, 26, 26, 26, 10, 12, 10, 10, 32};
     bool ok = true;
@@ -382,7 +391,8 @@ NFSU_TEST_DATA(camera_jump_prediction_and_trigger) {
     const FlightPrediction f = predict_flight(car, jump_lookahead(0x80), ground);
     const float fall = std::sqrt(2 * 3.0f / 9.8f);  // 0.782 s
     check(close_to(f.max_height, 3.0f, 1e-4f), say("größte Höhe %.3f (3.0)", f.max_height));
-    check(f.flight_time <= fall && f.flight_time > fall - 0.2f, say("Flugzeit %.3f s (fällt nach %.3f s)", f.flight_time, fall));
+    check(f.flight_time <= fall && f.flight_time > fall - 0.2f,
+          say("Flugzeit %.3f s (fällt nach %.3f s)", f.flight_time, fall));
 
     // Hoher, weiter Sprung bei 40 m/s: Sprungkamera startet, Zeitlupe 0.4, Ende beim ersten Bodenkontakt.
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
@@ -471,9 +481,11 @@ NFSU_TEST_DATA(camera_race_sim_1001) {
                 ++jerky_frames;
                 if (j > 0.3f) {
                     const Vec3 unclipped = cam.mover().view().eye;
-                    std::printf("     Ruck %.3f m bei t=%.2f s, %.0f km/h, Räder %d, Auge (%.1f, %.1f, %.1f) rel (%.2f, %.2f, %.2f)%s\n", j, t,
-                                player.speed() * 3.6f, target.wheels_on_ground, unclipped.x, unclipped.y, unclipped.z, rel.x, rel.y,
-                                rel.z, shake ? " Stoß" : "");
+                    std::printf(
+                        "     Ruck %.3f m bei t=%.2f s, %.0f km/h, Räder %d, Auge (%.1f, %.1f, %.1f) rel (%.2f, %.2f, "
+                        "%.2f)%s\n",
+                        j, t, player.speed() * 3.6f, target.wheels_on_ground, unclipped.x, unclipped.y, unclipped.z,
+                        rel.x, rel.y, rel.z, shake ? " Stoß" : "");
                 }
             }
             worst_rel = (std::max)(worst_rel, j);
@@ -490,8 +502,10 @@ NFSU_TEST_DATA(camera_race_sim_1001) {
         f_prev2 = f_prev;
         f_prev = frel;
     }
-    std::printf("     1001: %d Bilder, %d ohne Bodenkontakt, %d Sprungkameras, %d Kamerastöße, Ruck Auge-Auto %.4f m, %d Bilder über 5 cm\n",
-                frames, air_frames, jump_starts, shake_starts, worst_rel, jerky_frames);
+    std::printf(
+        "     1001: %d Bilder, %d ohne Bodenkontakt, %d Sprungkameras, %d Kamerastöße, Ruck Auge-Auto %.4f m, %d "
+        "Bilder über 5 cm\n",
+        frames, air_frames, jump_starts, shake_starts, worst_rel, jerky_frames);
     std::printf("     ohne Wandprüfung: Ruck %.4f m, %d Bilder über 5 cm\n", worst_free, jerky_free);
     check(jump_starts == 0, say("1001 (eben): keine Sprungkamera (%d)", jump_starts));
 }

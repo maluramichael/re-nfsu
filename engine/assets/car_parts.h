@@ -46,7 +46,8 @@ enum class CarSlot : uint8_t {
 constexpr int kGeometrySlotCount = 0x1e;
 
 // Attributschlüssel (bStringHash des Namens, Werte aus den Spieldaten; Caliko06 car_assets.md Abschnitt 2).
-// Als Zahlen geschrieben, weil v141 string_hash im constexpr-Kontext als Überlauf warnt; test_car_model prüft die Namen.
+// Als Zahlen geschrieben, weil v141 string_hash im constexpr-Kontext als Überlauf warnt; test_car_model prüft die
+// Namen.
 namespace car_attr {
 constexpr uint32_t Material = 0x6ba02c05;     // Materialhash (Lack, Scheibentönung), Render 0x56dc30
 constexpr uint32_t HideSlot = 0xe80a3b62;     // blendet einen Slot aus, RideInfo::UpdatePartsEnabled 0x57ea80
@@ -105,24 +106,25 @@ private:
 };
 
 // Rad aus CarPhysicsInfo (CarTypeInfo+0x110), je Rad 0x30 Byte ab +0x10 (Caliko06 tuning.md Abschnitt 1:
-// Fahrwerk senkt "wheel y +0x18/0x48/0x78/0xa8"; CarRenderInfo 0x56a130 liest die Kopie RideInfo+0x70/+0xa0/+0xd0/+0x100;
-// FUN_0056c250 liest +0x24 Breite und +0x2c/+0x30 Spur aus CarTypeInfo+0x134/+0x13c/+0x140).
+// Fahrwerk senkt "wheel y +0x18/0x48/0x78/0xa8"; CarRenderInfo 0x56a130 liest die Kopie
+// RideInfo+0x70/+0xa0/+0xd0/+0x100; FUN_0056c250 liest +0x24 Breite und +0x2c/+0x30 Spur aus
+// CarTypeInfo+0x134/+0x13c/+0x140).
 struct CarWheel {
-    Vec3 hub;               // +0x00 Nabe relativ zum Fahrzeugursprung (x vorn, y links, z oben)
-    float radius = 0;       // +0x10
-    float width = 0;        // +0x14, Render 0x56dc30 skaliert das Rad-Solid in y mit width / 0.184
-    float track = 0;        // +0x1c, äußere Radebene (mit Vorzeichen der Seite), Serienkarosserie
-    float wide_track = 0;   // +0x20, dasselbe mit Breitbau (Slot 6 belegt)
+    Vec3 hub;              // +0x00 Nabe relativ zum Fahrzeugursprung (x vorn, y links, z oben)
+    float radius = 0;      // +0x10
+    float width = 0;       // +0x14, Render 0x56dc30 skaliert das Rad-Solid in y mit width / 0.184
+    float track = 0;       // +0x1c, äußere Radebene (mit Vorzeichen der Seite), Serienkarosserie
+    float wide_track = 0;  // +0x20, dasselbe mit Breitbau (Slot 6 belegt)
 };
 
 // CarTypeInfo, 0xc90 Byte je Auto, 35 Autos (Lader 0x57c8b0; Caliko06 tuning.md Abschnitt 1, carinfo.py cars()).
 struct CarTypeInfo {
     int index = 0;
-    std::string name;            // +0x00, z. B. "RX7", Ordner unter Cars/
-    std::string geometry_path;   // +0x40, "CARS\RX7\GEOMETRY.BIN"
-    std::string maker;           // +0xc0
-    uint32_t usage = 0;          // +0xc54: 0 Tuner, 2 Verkehr
-    int price = 0;               // +0xc7c Kaufpreis (Career::BuyCar 0x5a2540)
+    std::string name;                  // +0x00, z. B. "RX7", Ordner unter Cars/
+    std::string geometry_path;         // +0x40, "CARS\RX7\GEOMETRY.BIN"
+    std::string maker;                 // +0xc0
+    uint32_t usage = 0;                // +0xc54: 0 Tuner, 2 Verkehr
+    int price = 0;                     // +0xc7c Kaufpreis (Career::BuyCar 0x5a2540)
     std::array<CarWheel, 4> wheels{};  // Reihenfolge der Daten: vorn links, vorn rechts, hinten rechts, hinten links
 
     bool is_traffic() const { return usage == 2; }
@@ -138,16 +140,16 @@ std::vector<CarTypeInfo> load_car_types(const ChunkFile& globalb);
 struct CarMaterial {
     uint32_t hash = 0;
     std::string name;
-    Vec3 diffuse_min;     // rgb(+0x34) * (+0x30)
-    Vec3 diffuse_range;   // rgb(+0x44) * (+0x40) - diffuse_min
-    float alpha = 1;      // +0x50, DiffuseMin.w
-    float alpha_range = 0;  // (+0x54) - (+0x50), DiffuseRange.w
-    Vec3 specular_min;   // rgb(+0x60) * (+0x5c)
-    Vec3 specular_range;  // rgb(+0x70) * (+0x6c) - specular_min
+    Vec3 diffuse_min;          // rgb(+0x34) * (+0x30)
+    Vec3 diffuse_range;        // rgb(+0x44) * (+0x40) - diffuse_min
+    float alpha = 1;           // +0x50, DiffuseMin.w
+    float alpha_range = 0;     // (+0x54) - (+0x50), DiffuseRange.w
+    Vec3 specular_min;         // rgb(+0x60) * (+0x5c)
+    Vec3 specular_range;       // rgb(+0x70) * (+0x6c) - specular_min
     float specular_power = 0;  // (+0x58), im Spiel noch mal globalem Faktor [0x7070d4]
     float envmap_power = 0;    // +0x7c
-    Vec3 envmap_min;      // rgb(+0x84) * (+0x80) * 0.5
-    Vec3 envmap_range;    // rgb(+0x94) * (+0x90) * 0.5 - envmap_min
+    Vec3 envmap_min;           // rgb(+0x84) * (+0x80) * 0.5
+    Vec3 envmap_range;         // rgb(+0x94) * (+0x90) * 0.5 - envmap_min
 };
 
 std::vector<CarMaterial> load_materials(const ChunkFile& globalb);

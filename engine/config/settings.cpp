@@ -49,13 +49,20 @@ void parse_settings(const std::string& text, Settings& s) {
         const int number = std::atoi(value.c_str());
         const bool flag = value == "0" || value == "1";
         WindowMode m;
-        if (key == "window" && parse_window_mode(value, m)) d.mode = m;
-        else if (key == "fullscreen" && parse_window_mode(value, m) && m != WindowMode::Windowed) d.fullscreen = m;
-        else if (key == "width" && number >= 320) d.width = number;
-        else if (key == "height" && number >= 240) d.height = number;
-        else if (key == "integer" && flag) d.integer_scale = value == "1";
-        else if (key == "borders" && (value == "blur" || value == "black")) d.blur_borders = value == "blur";
-        else if (key == "skip_intro" && flag) s.skip_intro = value == "1";
+        if (key == "window" && parse_window_mode(value, m))
+            d.mode = m;
+        else if (key == "fullscreen" && parse_window_mode(value, m) && m != WindowMode::Windowed)
+            d.fullscreen = m;
+        else if (key == "width" && number >= 320)
+            d.width = number;
+        else if (key == "height" && number >= 240)
+            d.height = number;
+        else if (key == "integer" && flag)
+            d.integer_scale = value == "1";
+        else if (key == "borders" && (value == "blur" || value == "black"))
+            d.blur_borders = value == "blur";
+        else if (key == "skip_intro" && flag)
+            s.skip_intro = value == "1";
     }
     if (d.mode != WindowMode::Windowed) d.fullscreen = d.mode;
 }
@@ -63,11 +70,12 @@ void parse_settings(const std::string& text, Settings& s) {
 std::string format_settings(const Settings& s, const std::string& previous) {
     const DisplaySettings& d = s.display;
     char buf[512];
-    std::snprintf(buf, sizeof(buf),
-                  "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
-                  "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nskip_intro = %d\n",
-                  window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
-                  d.blur_borders ? "blur" : "black", s.skip_intro ? 1 : 0);
+    std::snprintf(
+        buf, sizeof(buf),
+        "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
+        "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nskip_intro = %d\n",
+        window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
+        d.blur_borders ? "blur" : "black", s.skip_intro ? 1 : 0);
     std::string out = buf;
     std::istringstream in(previous);
     std::string line, key, value;

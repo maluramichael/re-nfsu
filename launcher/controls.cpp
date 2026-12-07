@@ -15,16 +15,35 @@ struct Binding {
     int control;
 };
 const Binding kBindings[] = {
-    {"mode", IDC_SW_MODE},           {"track", IDC_SW_TRACK},           {"car", IDC_SW_CAR},
-    {"paint", IDC_SW_PAINT},         {"rim", IDC_SW_RIM},               {"event", IDC_SW_EVENT},
-    {"laps", IDC_SW_LAPS},           {"opponents", IDC_SW_OPPONENTS},   {"difficulty", IDC_SW_DIFFICULTY},
-    {"tune", IDC_SW_TUNE},           {"reverse", IDC_SW_REVERSE},       {"autodrive", IDC_SW_AUTODRIVE},
-    {"testpilot", IDC_SW_TESTPILOT}, {"speed", IDC_SW_SPEED},           {"mute", IDC_SW_MUTE},
-    {"debug", IDC_SW_DEBUG},         {"walls", IDC_SW_WALLS},           {"cam", IDC_SW_CAM},
-    {"keys", IDC_SW_KEYS},           {"career", IDC_SW_CAREER},         {"background", IDC_SW_BACKGROUND},
-    {"shot", IDC_SW_SHOT},           {"shot-at", IDC_SW_SHOT_AT},       {"quit", IDC_SW_QUIT},
-    {"fixed-dt", IDC_SW_FIXED_DT},   {"turbo", IDC_SW_TURBO},           {"movie", IDC_SW_MOVIE},
-    {"event-id", IDC_SW_EVENT_ID},   {"autocareer", IDC_SW_AUTOCAREER},
+    {"mode", IDC_SW_MODE},
+    {"track", IDC_SW_TRACK},
+    {"car", IDC_SW_CAR},
+    {"paint", IDC_SW_PAINT},
+    {"rim", IDC_SW_RIM},
+    {"event", IDC_SW_EVENT},
+    {"laps", IDC_SW_LAPS},
+    {"opponents", IDC_SW_OPPONENTS},
+    {"difficulty", IDC_SW_DIFFICULTY},
+    {"tune", IDC_SW_TUNE},
+    {"reverse", IDC_SW_REVERSE},
+    {"autodrive", IDC_SW_AUTODRIVE},
+    {"testpilot", IDC_SW_TESTPILOT},
+    {"speed", IDC_SW_SPEED},
+    {"mute", IDC_SW_MUTE},
+    {"debug", IDC_SW_DEBUG},
+    {"walls", IDC_SW_WALLS},
+    {"cam", IDC_SW_CAM},
+    {"keys", IDC_SW_KEYS},
+    {"career", IDC_SW_CAREER},
+    {"background", IDC_SW_BACKGROUND},
+    {"shot", IDC_SW_SHOT},
+    {"shot-at", IDC_SW_SHOT_AT},
+    {"quit", IDC_SW_QUIT},
+    {"fixed-dt", IDC_SW_FIXED_DT},
+    {"turbo", IDC_SW_TURBO},
+    {"movie", IDC_SW_MOVIE},
+    {"event-id", IDC_SW_EVENT_ID},
+    {"autocareer", IDC_SW_AUTOCAREER},
 };
 
 // Beschriftung der Werte in den Auswahllisten (sonst der Wert selbst).
@@ -34,10 +53,10 @@ struct Label {
     const wchar_t* text;
 };
 const Label kLabels[] = {
-    {"mode", "menu", L"Menu"},          {"mode", "race", L"Race"},          {"mode", "track", L"City viewer"},
-    {"mode", "car", L"Car viewer"},     {"event", "circuit", L"Circuit"},   {"event", "sprint", L"Sprint"},
-    {"event", "knockout", L"Knockout"}, {"event", "drag", L"Drag"},         {"event", "drift", L"Drift"},
-    {"difficulty", "0", L"Easy"},       {"difficulty", "1", L"Medium"},     {"difficulty", "2", L"Hard"},
+    {"mode", "menu", L"Menu"},          {"mode", "race", L"Race"},        {"mode", "track", L"City viewer"},
+    {"mode", "car", L"Car viewer"},     {"event", "circuit", L"Circuit"}, {"event", "sprint", L"Sprint"},
+    {"event", "knockout", L"Knockout"}, {"event", "drag", L"Drag"},       {"event", "drift", L"Drift"},
+    {"difficulty", "0", L"Easy"},       {"difficulty", "1", L"Medium"},   {"difficulty", "2", L"Hard"},
 };
 
 const wchar_t* const kDefaultEntry = L"(Default)";
@@ -51,8 +70,10 @@ int control_of(const char* name) {
 std::vector<std::string> choices_of(const SwitchInfo& info) {
     std::vector<std::string> out(1);
     for (const char* p = info.choices; *p; ++p) {
-        if (*p == '|') out.emplace_back();
-        else out.back() += *p;
+        if (*p == '|')
+            out.emplace_back();
+        else
+            out.back() += *p;
     }
     return out;
 }
@@ -67,13 +88,21 @@ void add_entry(HWND page, int id, const wchar_t* text) {
     SendDlgItemMessageW(page, id, CB_ADDSTRING, 0, LPARAM(text));
 }
 
-void select(HWND page, int id, int index) { SendDlgItemMessageW(page, id, CB_SETCURSEL, WPARAM(index), 0); }
+void select(HWND page, int id, int index) {
+    SendDlgItemMessageW(page, id, CB_SETCURSEL, WPARAM(index), 0);
+}
 
-int selected(HWND page, int id) { return int(SendDlgItemMessageW(page, id, CB_GETCURSEL, 0, 0)); }
+int selected(HWND page, int id) {
+    return int(SendDlgItemMessageW(page, id, CB_GETCURSEL, 0, 0));
+}
 
-bool checked(HWND page, int id) { return IsDlgButtonChecked(page, id) == BST_CHECKED; }
+bool checked(HWND page, int id) {
+    return IsDlgButtonChecked(page, id) == BST_CHECKED;
+}
 
-void check(HWND page, int id, bool on) { CheckDlgButton(page, id, on ? BST_CHECKED : BST_UNCHECKED); }
+void check(HWND page, int id, bool on) {
+    CheckDlgButton(page, id, on ? BST_CHECKED : BST_UNCHECKED);
+}
 
 }  // namespace
 

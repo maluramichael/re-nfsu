@@ -26,23 +26,23 @@ constexpr uint32_t kBlownEngineLabel = 0xa4c878f6;
 constexpr uint32_t kTotaledLabel = 0xe1279c38;
 
 struct DragCar {
-    float lane = 0;          // Zielspur als Querablage zur Route
-    int held = 0;            // gehaltene Spurtaste: -1 links, +1 rechts, 0 keine
-    float origin = 0;        // Spur beim Tastendruck
-    int status = 0;          // 0 fährt, kDragBlownEngine, kDragTotaled
-    int shifts = 0;          // Hochschaltungen (UpdateLapCounts 0x433d45)
-    int perfect = 0;         // davon mit Güte über 0.5
-    uint32_t message = 0;    // Sprachtext der letzten Schaltmeldung
-    int message_count = 0;   // zählt je Meldung hoch
-    float top_speed = 0;     // m/s
+    float lane = 0;         // Zielspur als Querablage zur Route
+    int held = 0;           // gehaltene Spurtaste: -1 links, +1 rechts, 0 keine
+    float origin = 0;       // Spur beim Tastendruck
+    int status = 0;         // 0 fährt, kDragBlownEngine, kDragTotaled
+    int shifts = 0;         // Hochschaltungen (UpdateLapCounts 0x433d45)
+    int perfect = 0;        // davon mit Güte über 0.5
+    uint32_t message = 0;   // Sprachtext der letzten Schaltmeldung
+    int message_count = 0;  // zählt je Meldung hoch
+    float top_speed = 0;    // m/s
     bool ai = false;
-    int skill = 4;           // Können 0..9, in der Karriere je Gegner
+    int skill = 4;  // Können 0..9, in der Karriere je Gegner
     int last_gear = 0;
-    float launch_rpm = 0;    // Gegner: Drehzahl an der Linie relativ zur Anfahrdrehzahl
+    float launch_rpm = 0;  // Gegner: Drehzahl an der Linie relativ zur Anfahrdrehzahl
     float launch_gas = 0.3f;
     float change_wait = 0;
     float nitro_wait = 0;
-    bool blocked = false;    // Gegner: keine Lücke voraus, er bremst
+    bool blocked = false;  // Gegner: keine Lücke voraus, er bremst
 };
 
 class DragRace {

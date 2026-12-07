@@ -33,7 +33,9 @@ std::string fmt(const char* f, double a, double b = 0, double c = 0) {
     return buf;
 }
 
-bool finite(Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+bool finite(Vec3 v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
 
 constexpr float kDt = 1.0f / 60.0f;
 
@@ -122,7 +124,8 @@ NFSU_TEST_DATA(car_info_globalb) {
     bool rows_ok = true, tires_ok = true;
     for (const CarInfo& c : all) {
         rows_ok = rows_ok && c.camera_row(0) && std::fabs(c.camera_row(0)->distance + 5.8f) < 1e-4f;
-        tires_ok = tires_ok && c.front_tire.peak_slip_deg == 12.0f && c.front_tire.static_friction > c.front_tire.sliding_friction;
+        tires_ok = tires_ok && c.front_tire.peak_slip_deg == 12.0f &&
+                   c.front_tire.static_friction > c.front_tire.sliding_friction;
     }
     check(rows_ok, "alle 35 Autos: Fernkamera -5.8");
     check(tires_ok, "alle 35 Autos: Spitzenschräglauf 12 Grad, Haftgrenze > Gleitgrenze");
@@ -133,7 +136,8 @@ NFSU_TEST_DATA(vehicle_shift_points) {
     const CarInfo& r34 = find_car_info(cars(game_dir), "SKYLINE");
     Vehicle v(r34, ground);
     // accel.md §1.6: R34 schaltet bei 7900 (Suche ab (idle+redline)/2 in 50er-Schritten, sonst redline - 100).
-    check(std::fabs(v.shift_up_rpm(1) - 7900.0f) < 0.5f, fmt("SKYLINE 1->2 bei %.0f U/min (accel.md: 7900)", v.shift_up_rpm(1)));
+    check(std::fabs(v.shift_up_rpm(1) - 7900.0f) < 0.5f,
+          fmt("SKYLINE 1->2 bei %.0f U/min (accel.md: 7900)", v.shift_up_rpm(1)));
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     Vehicle w(rx7, ground);
     bool ok = true;
@@ -180,7 +184,8 @@ NFSU_TEST_DATA(vehicle_acceleration) {
         const float expected = v.shift_up_rpm(1) * rx7.transmission.ratios[3] / rx7.transmission.ratios[2];
         // Mit Radschlupf im 2. Gang liegt die Drehzahl über dem rechnerischen Wert, aber unter dem Schaltpunkt.
         check(rpm_after > expected - 400 && rpm_after < v.shift_up_rpm(1),
-              fmt("RX7 nach 1->2: %.0f U/min (ohne Schlupf %.0f, Schaltpunkt %.0f)", rpm_after, expected, v.shift_up_rpm(1)));
+              fmt("RX7 nach 1->2: %.0f U/min (ohne Schlupf %.0f, Schaltpunkt %.0f)", rpm_after, expected,
+                  v.shift_up_rpm(1)));
     }
 }
 
@@ -213,7 +218,8 @@ NFSU_TEST_DATA(vehicle_braking) {
     check(t < 20, fmt("RX7 steht nach %.2f s Vollbremsung", t));
     // Blockierende Räder (keine ABS-Logik): Gleitgrenze 0.85*1.46*g = 12 m/s² ergibt rund 32 m.
     check(dist > 20 && dist < 60, fmt("RX7 Bremsweg 100-0 km/h: %.1f m", dist));
-    check(std::fabs(v.heading() - heading) < 0.05f, fmt("RX7 bleibt beim Bremsen in der Spur (%.4f rad)", v.heading() - heading));
+    check(std::fabs(v.heading() - heading) < 0.05f,
+          fmt("RX7 bleibt beim Bremsen in der Spur (%.4f rad)", v.heading() - heading));
 }
 
 NFSU_TEST_DATA(vehicle_cornering) {
@@ -242,9 +248,11 @@ NFSU_TEST_DATA(vehicle_cornering) {
         // Das Original ist nicht symmetrisch: die Hinterachshilfe 0x4773f0 wirkt auf Datenrad 3 (hinten links) doppelt.
         // In Rechtskurven trägt es als kurvenäußeres Rad, die Kreisfahrt bleibt stabil; links darf das Heck kommen.
         check(finite(v.position()) && (side == 0 || max_slip < 0.3f),
-              fmt("Kreisfahrt: Schwimmwinkel max %.3f rad, Gierrate %.3f rad/s", max_slip, v.yaw_rate()) + " (" + name + ")");
+              fmt("Kreisfahrt: Schwimmwinkel max %.3f rad, Gierrate %.3f rad/s", max_slip, v.yaw_rate()) + " (" + name +
+                  ")");
         if (side == 1)
-            check(max_yaw - min_yaw < 0.4f, fmt("Kreisfahrt rechts ohne Ausbrechen: Gierrate schwankt um %.4f rad/s", max_yaw - min_yaw));
+            check(max_yaw - min_yaw < 0.4f,
+                  fmt("Kreisfahrt rechts ohne Ausbrechen: Gierrate schwankt um %.4f rad/s", max_yaw - min_yaw));
         check(side == 0 ? v.yaw_rate() > 0.2f : v.yaw_rate() < -0.2f, std::string("Kreisfahrt dreht nach ") + name);
     }
 }
@@ -261,7 +269,8 @@ NFSU_TEST_DATA(vehicle_low_speed) {
         const float drift = std::sqrt(v.position().x * v.position().x + v.position().y * v.position().y);
         // Seitenkräfte der eingeschlagenen Vorderräder zittern bei v nahe 0 (Kurve über den Schräglaufwinkel,
         // 0x587740); die Ruhedämpfung body+0x90 (0x585410) hält das Auto fest, ein Rest Kriechen bleibt.
-        check(v.speed() < 0.05f && drift < 0.5f, fmt("Stillstand 10 s, volle Lenkung: v %.4f m/s, Weg %.4f m", v.speed(), drift));
+        check(v.speed() < 0.05f && drift < 0.5f,
+              fmt("Stillstand 10 s, volle Lenkung: v %.4f m/s, Weg %.4f m", v.speed(), drift));
     }
     {
         // Schritttempo mit vollem Einschlag: endlich, ohne Flattern.
@@ -287,7 +296,8 @@ NFSU_TEST_DATA(vehicle_low_speed) {
         VehicleControls c;
         c.brake = 1;
         for (int i = 0; i < 180; ++i) v.step(c, kDt);
-        check(v.gear() == -1 && v.forward_speed() < -1, fmt("Rückwärtsgang: Gang %.0f, v %.2f m/s", v.gear(), v.forward_speed()));
+        check(v.gear() == -1 && v.forward_speed() < -1,
+              fmt("Rückwärtsgang: Gang %.0f, v %.2f m/s", v.gear(), v.forward_speed()));
     }
 }
 
@@ -301,8 +311,10 @@ NFSU_TEST_DATA(vehicle_handbrake) {
     for (int i = 0; i < 6; ++i) v.step(c, kDt);
     bool rear_locked = true, front_free = true;
     for (int i = 0; i < 4; ++i) {
-        if (v.wheel(i).front) front_free = front_free && !v.wheel(i).locked;
-        else rear_locked = rear_locked && v.wheel(i).locked;
+        if (v.wheel(i).front)
+            front_free = front_free && !v.wheel(i).locked;
+        else
+            rear_locked = rear_locked && v.wheel(i).locked;
     }
     check(rear_locked && front_free, "Handbremse blockiert nur die Hinterräder");
     for (int i = 0; i < 54; ++i) v.step(c, kDt);
@@ -340,7 +352,8 @@ NFSU_TEST_DATA(vehicle_ground) {
         Vehicle v(rx7, raised);
         v.reset({0, 0, 0}, 0);
         const float ride = rx7.wheels[0].radius - rx7.wheels[0].position.z;
-        check(std::fabs(v.position().z - (5 + ride)) < 1e-3f, fmt("FlatGround(5): z %.3f (Boden + %.3f)", v.position().z, ride));
+        check(std::fabs(v.position().z - (5 + ride)) < 1e-3f,
+              fmt("FlatGround(5): z %.3f (Boden + %.3f)", v.position().z, ride));
     }
     {
         SlopeGround slope(0.15f);
@@ -382,20 +395,24 @@ NFSU_TEST_DATA(chase_camera_follow) {
     }
     const Vec3 d = v.position() - cam.eye();
     const float back = d.x * v.forward().x + d.y * v.forward().y;
-    // Zeile -5.8 plus Nachziehen beim Beschleunigen: -0.15 * Längsbeschleunigung, höchstens 1.5 m (CubicPovData v1..v3).
+    // Zeile -5.8 plus Nachziehen beim Beschleunigen: -0.15 * Längsbeschleunigung, höchstens 1.5 m (CubicPovData
+    // v1..v3).
     check(back > 5.8f && back < 7.3f, fmt("Kamera 0: %.2f m hinter dem Auto (Zeile -5.8, plus Beschleunigung)", back));
     // Seit dynamics nickt die Karosserie beim Beschleunigen. Am Boden bleibt die Neigung der Blickrichtung (Mischung
     // aus Fahrzeugachse und Fahrtrichtung, 0x48b530; abgebaut wird sie nur in der Luft), der Kamerarahmen kippt mit.
     const Vec3 look = cam.look_target() - cam.eye();
     const float pitch = std::asin(look.z / std::sqrt(dot(look, look)));
-    check(std::fabs(pitch) < 0.035f, fmt("Blick fast waagrecht (Neigung %.2f Grad, Nicken der Karosserie)", pitch * 57.29578f));
-    check(std::fabs(cam.eye().z - v.position().z - 1.7f) < 0.1f, fmt("Kamera 0: %.2f m über dem Auto (Zeile 1.7, gekippt)", cam.eye().z - v.position().z));
+    check(std::fabs(pitch) < 0.035f,
+          fmt("Blick fast waagrecht (Neigung %.2f Grad, Nicken der Karosserie)", pitch * 57.29578f));
+    check(std::fabs(cam.eye().z - v.position().z - 1.7f) < 0.1f,
+          fmt("Kamera 0: %.2f m über dem Auto (Zeile 1.7, gekippt)", cam.eye().z - v.position().z));
     const float fov_deg = cam.fov_y() * 57.29578f;
     // BuildProjection 0x40dd00 bei 4:3: senkrecht ftol(0x32dc * 0.75 * 1.21 / 2) * 2 Einheiten = 64.9 Grad.
     check(std::fabs(fov_deg - 64.89f) < 0.05f, fmt("vertikales Sichtfeld %.2f Grad (0x40dd00: 64.89)", fov_deg));
     cam.set_pov(2);
     cam.update(chase_target_of(v), kDt);
-    check(std::fabs(cam.fov_y() * 57.29578f - 81.67f) < 0.05f, fmt("Haube: 0x4000, vertikal %.2f Grad (0x40dd00: 81.67)", cam.fov_y() * 57.29578f));
+    check(std::fabs(cam.fov_y() * 57.29578f - 81.67f) < 0.05f,
+          fmt("Haube: 0x4000, vertikal %.2f Grad (0x40dd00: 81.67)", cam.fov_y() * 57.29578f));
 }
 
 namespace {
@@ -423,10 +440,12 @@ NFSU_TEST(player_input_mapping) {
     input.set_automatic(false);
     input.update();
     VehicleControls c = input.controls();
-    check(c.steer == 1 && c.throttle == 1 && c.shift == 1 && !c.automatic, "Links + Gas + Hochschalten im ersten Frame");
+    check(c.steer == 1 && c.throttle == 1 && c.shift == 1 && !c.automatic,
+          "Links + Gas + Hochschalten im ersten Frame");
     input.update();
     c = input.controls();
-    check(c.shift == 0 && input.held(GameAction::ShiftUp) && !input.pressed(GameAction::ShiftUp), "Schaltwunsch nur einmal je Tastendruck");
+    check(c.shift == 0 && input.held(GameAction::ShiftUp) && !input.pressed(GameAction::ShiftUp),
+          "Schaltwunsch nur einmal je Tastendruck");
     src->next.has_steer_axis = true;
     src->next.steer_axis = -0.25f;
     input.update();
@@ -438,5 +457,6 @@ NFSU_TEST(player_input_mapping) {
         for (const KeyBinding& b : default_keyboard_bindings()) found = found || static_cast<size_t>(b.action) == i;
         all = all && found;
     }
-    check(all && default_keyboard_bindings().size() == 25, "Standardbelegung: 25 Tasten aus 0x702c98, jede Aktion belegt");
+    check(all && default_keyboard_bindings().size() == 25,
+          "Standardbelegung: 25 Tasten aus 0x702c98, jede Aktion belegt");
 }

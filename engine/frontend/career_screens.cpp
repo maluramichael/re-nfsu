@@ -23,9 +23,10 @@ struct Host {
     uint32_t hash;
     const char* name;
 };
-constexpr Host kHosts[] = {{0x9dbcd681, "Jose"},   {0x9db8dfc0, "Chad"},     {0x9db972a3, "Dirt"}, {0x026cbb5b, "Klutch"},
-                           {0x1784e6a4, "TJ"},     {0x4fdc36fd, "Samantha"}, {0x54f6e4eb, "Eddie"}, {0x9dc2505b, "Todd"},
-                           {0x9dbd7c56, "Kurt"},   {0xd8fbe4de, "Melissa"}};
+constexpr Host kHosts[] = {{0x9dbcd681, "Jose"},   {0x9db8dfc0, "Chad"}, {0x9db972a3, "Dirt"},
+                           {0x026cbb5b, "Klutch"}, {0x1784e6a4, "TJ"},   {0x4fdc36fd, "Samantha"},
+                           {0x54f6e4eb, "Eddie"},  {0x9dc2505b, "Todd"}, {0x9dbd7c56, "Kurt"},
+                           {0xd8fbe4de, "Melissa"}};
 
 // Der Text, den das Paket für ein Objekt vorsieht, mit "%s" durch value ersetzt; ohne "%s" nur value.
 std::u16string formatted(const PackagePlayer& player, const char* name, const LanguageTable& language,
@@ -74,7 +75,8 @@ std::optional<Screen> CareerScreens::enter(const std::string& start_car, int sta
     }
     if (!career_->active() || career_->status(0) != EventStatus::Won) {
         career_->new_game(start_car, 1, start_car_price);
-        log_line("Frontend: neue Karriere (Überspring-Pfad), Auto %s, Bargeld %.0f", start_car.c_str(), career_->cash());
+        log_line("Frontend: neue Karriere (Überspring-Pfad), Auto %s, Bargeld %.0f", start_car.c_str(),
+                 career_->cash());
         save_requested_ = true;
     }
     return Screen::UgMenu;
@@ -136,7 +138,8 @@ void CareerScreens::show_map_event(PackagePlayer& player, const LanguageTable& l
     const std::string mode = e->kind == 1 ? "Tournament" : e->mode < 6 ? kModeText[e->mode] : "";
     set_named_text(player, "EventName", widen(mode));
     set_named_text(player, "Message_Blurb", language_label(language, "EVENT_" + std::to_string(id) + "_TITLE"));
-    set_named_text(player, "LAPSNUMBER", e->stages.empty() ? std::string() : "Laps: " + std::to_string(int(e->stages[0].laps)));
+    set_named_text(player, "LAPSNUMBER",
+                   e->stages.empty() ? std::string() : "Laps: " + std::to_string(int(e->stages[0].laps)));
     // Runden zeigt das Spiel nur bei Rundkurs, Drift und Knockout (0x4c4d3b..).
     show_named(player, "LAPSNUMBER", e->mode == 0 || e->mode == 3 || e->mode == 5);
     // Liste 0x4c4a60: je offenem Event ein Symbol der Rennart, das gewählte in der Mitte.
@@ -149,7 +152,8 @@ void CareerScreens::show_map_event(PackagePlayer& player, const LanguageTable& l
     int won = 0, total = 0;
     for (const CareerEvent& x : career_->events())
         if (x.kind != 8) ++total, won += career_->status(x.id) == EventStatus::Won;
-    set_named_text(player, "UNDERGROUND_PERCENTAGE_COMPLETE", std::to_string(total ? won * 100 / total : 0) + "% Complete");
+    set_named_text(player, "UNDERGROUND_PERCENTAGE_COMPLETE",
+                   std::to_string(total ? won * 100 / total : 0) + "% Complete");
     log_line("Frontend: Karte Event %u (%zu von %zu offen)", id, map_index_ + 1, career_->open_events().size());
 }
 
@@ -169,7 +173,8 @@ void CareerScreens::setup_briefing(PackagePlayer& player, const LanguageTable& l
     const char* host = nullptr;
     for (const Host& h : kHosts)
         if (h.hash == e->host) host = h.name;
-    for (const char* n : {"MessengerBlurb", "Messenger", "CharacterName", "Heads"}) show_named(player, n, host != nullptr);
+    for (const char* n : {"MessengerBlurb", "Messenger", "CharacterName", "Heads"})
+        show_named(player, n, host != nullptr);
     if (host) {
         player.set_texture(find_named(player, "Heads"), e->host);
         set_named_text(player, "CharacterName", std::string(host));
@@ -182,8 +187,10 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
         case Screen::UgMenu:
             if (object_hash == feng_hash("MapScreen")) return Screen::UgMap;
             if (object_hash == feng_hash("CUSTOMIZE")) return Screen::UgShop;
-            if (object_hash == feng_hash("SAVE")) save_requested_ = true, log_line("Frontend: Karriere speichern");
-            else log_line("Frontend: Knotenpunkt-Knopf %08x kommt mit späteren Meilensteinen", object_hash);
+            if (object_hash == feng_hash("SAVE"))
+                save_requested_ = true, log_line("Frontend: Karriere speichern");
+            else
+                log_line("Frontend: Knotenpunkt-Knopf %08x kommt mit späteren Meilensteinen", object_hash);
             break;
         case Screen::UgMap:
             if (map_event()) {
@@ -193,8 +200,10 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
             break;
         case Screen::UgBriefing: {
             if (object_hash == feng_hash("DECLINE")) return Screen::UgMap;
-            const int d = object_hash == feng_hash("EASY") ? 0 : object_hash == feng_hash("HARD") ? 2
-                          : object_hash == feng_hash("MEDIUM") ? 1 : -1;
+            const int d = object_hash == feng_hash("EASY")     ? 0
+                          : object_hash == feng_hash("HARD")   ? 2
+                          : object_hash == feng_hash("MEDIUM") ? 1
+                                                               : -1;
             if (d < 0 || !career_) break;
             const EntryLock lock = career_->entry_lock(briefing_event_);
             if (lock != EntryLock::None) {
@@ -210,7 +219,8 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
         case Screen::UgShop:
             if (shop_.accept()) shop_changed_ = true;
             break;
-        default: break;
+        default:
+            break;
     }
     return std::nullopt;
 }
@@ -227,8 +237,10 @@ Screen CareerScreens::back(Screen screen) {
 bool CareerScreens::move(Screen screen, int dx, int dy, PackagePlayer& player, PackagePlayer* garage,
                          const LanguageTable& language) {
     if (screen == Screen::UgShop) {
-        if (dy != 0) shop_.move_row(dy);
-        else shop_.move_level(dx);
+        if (dy != 0)
+            shop_.move_row(dy);
+        else
+            shop_.move_level(dx);
         shop_.show(player, garage);
         return true;
     }

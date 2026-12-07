@@ -33,7 +33,7 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
     // Drag fährt eine Runde (0x434270); in der Karriere ohne Schwierigkeitsfaktoren und vom ersten Startplatz.
     if (e.mode == 1) setup.mode = DriveMode::Drag, setup.laps = 1, setup.career = true;
     if (e.mode == 3) setup.mode = DriveMode::Drift;
-    setup.knockout = e.mode == 5;  // 0x4b5df0: [0x78a30c] = 3
+    setup.knockout = e.mode == 5;    // 0x4b5df0: [0x78a30c] = 3
     setup.time_trial = e.mode == 4;  // [0x78a30c] = 2
     setup.player_car = run.entrants().front().car;
     for (size_t k = 1; k < run.entrants().size(); ++k) {

@@ -15,23 +15,23 @@ namespace nfsu {
 
 // Zeilenbyte +3 eines Polygons (landet im Spiel in Körper +0xa).
 namespace collision_flag {
-constexpr uint8_t Flag1 = 0x01;     // Bedeutung offen; 0x440a40 nimmt solche Flächen nicht als schnellen Treffer
-constexpr uint8_t Wall = 0x02;      // 0x4407b0: erste Nicht-Boden-Gruppe; in allen TRACKB senkrecht (Test)
-constexpr uint8_t ZTimes4 = 0x04;   // z der Vertices mal 4.0 (0x43ff30, Konstante 0x6cc908 = 4.0)
-constexpr uint8_t Flag8 = 0x08;     // 0x4407b0: zweite Nicht-Boden-Gruppe; Normalen meist nach unten (Decken), Befund
-constexpr uint8_t Quad = 0x10;      // vier Ecken (Körpertyp 4), sonst Dreieck (Typ 3), 0x43ff30
+constexpr uint8_t Flag1 = 0x01;    // Bedeutung offen; 0x440a40 nimmt solche Flächen nicht als schnellen Treffer
+constexpr uint8_t Wall = 0x02;     // 0x4407b0: erste Nicht-Boden-Gruppe; in allen TRACKB senkrecht (Test)
+constexpr uint8_t ZTimes4 = 0x04;  // z der Vertices mal 4.0 (0x43ff30, Konstante 0x6cc908 = 4.0)
+constexpr uint8_t Flag8 = 0x08;    // 0x4407b0: zweite Nicht-Boden-Gruppe; Normalen meist nach unten (Decken), Befund
+constexpr uint8_t Quad = 0x10;     // vier Ecken (Körpertyp 4), sonst Dreieck (Typ 3), 0x43ff30
 constexpr uint8_t NotGround = Wall | Flag8;  // (flags & 0x0a) == 0 heißt Boden (0x4407b0)
 }  // namespace collision_flag
 
 // Ein dekodiertes Polygon aus wsrc (0x34132, Zeile 0x20 Byte).
 struct CollisionPolygon {
-    Vec3 v[4];             // Ecken; beim Dreieck ist v[3] ungenutzt für die Fläche, siehe vertex_count
-    uint8_t vertex_count;  // 4 mit Flag Quad, sonst 3
-    uint8_t flags;         // Zeilenbyte +3, Bits siehe collision_flag
-    uint8_t surface;       // Zeilenbyte +2 (Körper +0xb), 0x440a40 gibt es als Oberflächenart zurück
+    Vec3 v[4];                         // Ecken; beim Dreieck ist v[3] ungenutzt für die Fläche, siehe vertex_count
+    uint8_t vertex_count;              // 4 mit Flag Quad, sonst 3
+    uint8_t flags;                     // Zeilenbyte +3, Bits siehe collision_flag
+    uint8_t surface;                   // Zeilenbyte +2 (Körper +0xb), 0x440a40 gibt es als Oberflächenart zurück
     float min_x, min_y, max_x, max_y;  // Rechteck in xy aus dem Auswahlbyte +1
-    Vec3 normal;           // normiert, (v1 - v0) x (v2 - v0) wie 0x43ff30
-    float plane_d;         // dot(normal, v0)
+    Vec3 normal;                       // normiert, (v1 - v0) x (v2 - v0) wie 0x43ff30
+    float plane_d;                     // dot(normal, v0)
 
     bool is_ground() const { return (flags & collision_flag::NotGround) == 0; }
     bool contains_xy(float x, float y) const { return x >= min_x && x <= max_x && y >= min_y && y <= max_y; }

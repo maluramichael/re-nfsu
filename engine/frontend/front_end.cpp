@@ -36,7 +36,8 @@ TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir
 
 std::vector<Font> load_all_fonts(const std::string& data_dir, const std::string& language) {
     std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin")));
-    for (Font& f : load_fonts(ChunkFile::load(path_join(data_dir, "Global\\GLOBALA.BUN")))) fonts.push_back(std::move(f));
+    for (Font& f : load_fonts(ChunkFile::load(path_join(data_dir, "Global\\GLOBALA.BUN"))))
+        fonts.push_back(std::move(f));
     return fonts;
 }
 

@@ -10,13 +10,16 @@ std::wstring widen(const std::string& s, UINT codepage) {
     return w;
 }
 
-std::wstring from_utf8(const std::string& s) { return widen(s, CP_UTF8); }
+std::wstring from_utf8(const std::string& s) {
+    return widen(s, CP_UTF8);
+}
 
 bool to_ansi(const std::wstring& w, std::string& out) {
     out.clear();
     if (w.empty()) return true;
     BOOL lossy = FALSE;
-    const int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), int(w.size()), nullptr, 0, nullptr, &lossy);
+    const int n =
+        WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), int(w.size()), nullptr, 0, nullptr, &lossy);
     out.assign(size_t(n), '\0');
     WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), int(w.size()), &out[0], n, nullptr, &lossy);
     return !lossy;
@@ -35,6 +38,8 @@ std::wstring window_text(HWND control) {
     return s;
 }
 
-std::wstring item_text(HWND dlg, int id) { return window_text(GetDlgItem(dlg, id)); }
+std::wstring item_text(HWND dlg, int id) {
+    return window_text(GetDlgItem(dlg, id));
+}
 
 }  // namespace nfsu::winui

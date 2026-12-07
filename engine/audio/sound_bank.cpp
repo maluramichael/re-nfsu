@@ -36,7 +36,8 @@ SoundBank SoundBank::load(const std::string& path) {
         s.slot = k;
         s.header = parse_pt_header(bank, p + rel);
         if (!s.header.has_data_offset || s.header.data_offset >= bank.size)
-            throw std::runtime_error("BNKl Platz " + std::to_string(k) + ": Datenbeginn (Tag 0x88) fehlt oder liegt außerhalb: " + path);
+            throw std::runtime_error("BNKl Platz " + std::to_string(k) +
+                                     ": Datenbeginn (Tag 0x88) fehlt oder liegt außerhalb: " + path);
         b.samples_.push_back(s);
     }
     return b;

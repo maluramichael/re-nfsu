@@ -29,8 +29,8 @@ struct Context {
     Window& window;
     Device& device;
     GameAudio& audio;
-    Display& display;  // Fenstermodus, Lage der 640x480-Oberfläche (app/display.h)
-    CareerStore* career;  // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
+    Display& display;                    // Fenstermodus, Lage der 640x480-Oberfläche (app/display.h)
+    CareerStore* career;                 // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
     std::vector<std::string> menu_keys;  // -keys, die Menüs arbeiten sie nacheinander ab
 };
 
@@ -38,10 +38,10 @@ struct ModeRequest {
     std::string mode;  // menu, race, track, car, movie; quit = Programmende (career_direct.h)
     std::string track;
     bool reverse = false;
-    bool from_menu = false;  // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück
-    std::string event;       // Rennart wie -event; leer = aus den Optionen
-    std::string car;         // Spielerauto aus der Autowahl; leer = -car
-    bool has_levels = false; // Leistungsstufen aus dem Tuning (sonst -tune)
+    bool from_menu = false;   // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück
+    std::string event;        // Rennart wie -event; leer = aus den Optionen
+    std::string car;          // Spielerauto aus der Autowahl; leer = -car
+    bool has_levels = false;  // Leistungsstufen aus dem Tuning (sonst -tune)
     std::array<int, 11> levels{};
     // Karriere: Rennen der laufenden Etappe aus Context::career->run (game/career_run.h), nicht aus den Optionen.
     bool career = false;

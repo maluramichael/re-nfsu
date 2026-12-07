@@ -9,35 +9,37 @@ namespace nfsu {
 namespace {
 
 // Aus Speed.exe.
-constexpr float kLaneKeyMinSpeed = 2.0f;                  // 0x70031c: Spurwahl erst ab diesem Tempo
-constexpr float kCrashImpulse = 35.0f;                    // 0x6b72c8: Totalschaden
-constexpr float kTotaledHeat = 1.5f;                      // 0x465d00
-constexpr float kAiHeatLift = 0.7f;                       // 0x45ffb0: Gegner gehen vom Gas
-constexpr float kHumanWindow[3] = {3.0f, 1.5f, 1.0f};     // 0x6b70e0: Fensterfaktor des Menschen je Schwierigkeit
-constexpr float kAiClutch[3] = {0.4f, 0.8f, 1.0f};        // 0x6b70ec: Kupplungsfaktor der Gegner
-constexpr float kAiThrottle[3] = {0.93f, 0.97f, 1.0f};    // 0x6b7c20: Gasgrenze der Gegner
+constexpr float kLaneKeyMinSpeed = 2.0f;                // 0x70031c: Spurwahl erst ab diesem Tempo
+constexpr float kCrashImpulse = 35.0f;                  // 0x6b72c8: Totalschaden
+constexpr float kTotaledHeat = 1.5f;                    // 0x465d00
+constexpr float kAiHeatLift = 0.7f;                     // 0x45ffb0: Gegner gehen vom Gas
+constexpr float kHumanWindow[3] = {3.0f, 1.5f, 1.0f};   // 0x6b70e0: Fensterfaktor des Menschen je Schwierigkeit
+constexpr float kAiClutch[3] = {0.4f, 0.8f, 1.0f};      // 0x6b70ec: Kupplungsfaktor der Gegner
+constexpr float kAiThrottle[3] = {0.93f, 0.97f, 1.0f};  // 0x6b7c20: Gasgrenze der Gegner
 
 // Eigene Werte (Spurfolger und Ausweichen, im Spiel fährt die Aktions-KI auf dem Straßennetz).
 constexpr float kLookPerSpeed = 0.6f, kLookMin = 8.0f, kLookMax = 45.0f;
-constexpr float kFullSteerAngle = 0.25f;   // rad Kursfehler für vollen Einschlag
-constexpr float kYawDamping = 0.8f;        // Einschlag je rad/s Gierrate
+constexpr float kFullSteerAngle = 0.25f;  // rad Kursfehler für vollen Einschlag
+constexpr float kYawDamping = 0.8f;       // Einschlag je rad/s Gierrate
 constexpr float kSteerQuiet = 0.03f, kSteerBase = 0.2f;
-constexpr float kKeyThreshold = 0.5f;      // Lenkeingabe, ab der sie als Spurtaste gilt
-constexpr float kLaneHalf = 1.8f;          // m: gleiche Spur
+constexpr float kKeyThreshold = 0.5f;  // Lenkeingabe, ab der sie als Spurtaste gilt
+constexpr float kLaneHalf = 1.8f;      // m: gleiche Spur
 constexpr float kPassGap = 12.0f, kPassSeconds = 0.8f;
-constexpr float kDecideEvery = 0.1f;       // s zwischen zwei Spurentscheidungen
+constexpr float kDecideEvery = 0.1f;                      // s zwischen zwei Spurentscheidungen
 constexpr float kSightMin = 80.0f, kSightSeconds = 3.5f;  // Sichtweite voraus
 constexpr float kTransitionMin = 20.0f;                   // m, kürzester Spurwechsel
 constexpr float kProbeStep = 6.0f, kHalfWidth = 1.0f;
-constexpr float kKeepSeconds = 2.5f;       // so lange freie Fahrt: kein Wechsel
-constexpr float kChangeCost = 5.0f;        // m Sicht je m Querweg
+constexpr float kKeepSeconds = 2.5f;  // so lange freie Fahrt: kein Wechsel
+constexpr float kChangeCost = 5.0f;   // m Sicht je m Querweg
 constexpr float kKeepBonus = 5.0f;
-constexpr float kBrakeSeconds = 1.2f;      // ohne so viel freie Fahrt wird gebremst
-constexpr float kTopGearMargin = 50.0f;    // U/min unter der Redline im höchsten Gang
-constexpr float kAfterChange = 40.0f;      // m hinter dem Ende eines Wechsels, die noch geprüft werden
-constexpr float kLaunchSpeed = 8.0f;       // m/s, darunter Vollgas
+constexpr float kBrakeSeconds = 1.2f;    // ohne so viel freie Fahrt wird gebremst
+constexpr float kTopGearMargin = 50.0f;  // U/min unter der Redline im höchsten Gang
+constexpr float kAfterChange = 40.0f;    // m hinter dem Ende eines Wechsels, die noch geprüft werden
+constexpr float kLaunchSpeed = 8.0f;     // m/s, darunter Vollgas
 
-float sight(float speed) { return (std::max)(kSightMin, speed * kSightSeconds); }
+float sight(float speed) {
+    return (std::max)(kSightMin, speed * kSightSeconds);
+}
 // Weg eines Spurwechsels: bei hohem Tempo zieht das Auto nur träge quer.
 float transition_length(float speed, float across) {
     return (std::max)(kTransitionMin, speed * (0.5f + 0.18f * std::fabs(across)));
@@ -58,9 +60,13 @@ float next_unit(uint32_t& state) {  // Xorshift, nur für Startplätze und Streu
 
 }  // namespace
 
-DragRace::DragRace(const ChunkFile& trackb, const Route& route, const TrackCollision& walls, const RacerAiTuning& tuning,
-                   const DragSettings& settings)
-    : route_(route), walls_(walls), lanes_(trackb, route), tuning_(tuning), settings_(settings),
+DragRace::DragRace(const ChunkFile& trackb, const Route& route, const TrackCollision& walls,
+                   const RacerAiTuning& tuning, const DragSettings& settings)
+    : route_(route),
+      walls_(walls),
+      lanes_(trackb, route),
+      tuning_(tuning),
+      settings_(settings),
       rng_(settings.seed * 2654435761u | 1u) {
     settings_.difficulty = std::clamp(settings_.difficulty, 0, 2);
 }
@@ -171,8 +177,10 @@ float DragRace::free_distance(size_t i, float lane) const {
         const Vec3 now[3] = {mid - side, mid, mid + side};
         SegmentHit hit;
         for (int k = 0; k < 3; ++k)
-            if (ahead > 0 && walls_.sweep(last[k], now[k], polygon_kind::Wall, hit)) return (std::min)(range, ahead - kProbeStep);
-        if (ahead > 0 && walls_.sweep(now[0], now[2], polygon_kind::Wall, hit)) return (std::min)(range, ahead - kProbeStep);
+            if (ahead > 0 && walls_.sweep(last[k], now[k], polygon_kind::Wall, hit))
+                return (std::min)(range, ahead - kProbeStep);
+        if (ahead > 0 && walls_.sweep(now[0], now[2], polygon_kind::Wall, hit))
+            return (std::min)(range, ahead - kProbeStep);
         for (int k = 0; k < 3; ++k) last[k] = now[k];
     }
     return range;
@@ -241,8 +249,8 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
             // CIVIC) den Motor ab und bleiben in der Ruhedämpfung hängen.
             if (v.speed() < kLaunchSpeed) out.throttle = 1.0f;
             if (v.engine_heat() >= kAiHeatLift) out.throttle = 0, v.stop_nitrous();
-            // Eigene Regel: im höchsten Gang knapp unter der Redline bleiben. Nach dem Gaswegnehmen bei 0.7 allein fällt
-            // die Drehzahl hier zu langsam, die Gegner verlören auf der Meile ihre Motoren.
+            // Eigene Regel: im höchsten Gang knapp unter der Redline bleiben. Nach dem Gaswegnehmen bei 0.7 allein
+            // fällt die Drehzahl hier zu langsam, die Gegner verlören auf der Meile ihre Motoren.
             if (v.gear() >= v.info().transmission.gear_count && v.rpm() >= v.info().engine.redline_rpm - kTopGearMargin)
                 out.throttle = 0, v.stop_nitrous();
             if (c.blocked && v.forward_speed() > 15.0f) out.throttle = 0, out.brake = 1;  // eigene Regel: keine Lücke
@@ -260,8 +268,8 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
     const Vec3 target = route_.at(here.distance + look, c.lane).point;
     const Vec3 pos = v.position();
     const float error = wrap_angle(std::atan2(target.y - pos.y, target.x - pos.x) - v.heading());
-    // Gierdämpfung gegen Ausschaukeln nach Stößen. Bei hohem Tempo liegt unter 1 Grad Radeinschlag nichts an (0x460970),
-    // kleine Korrekturen bekommen deshalb einen Sockel.
+    // Gierdämpfung gegen Ausschaukeln nach Stößen. Bei hohem Tempo liegt unter 1 Grad Radeinschlag nichts an
+    // (0x460970), kleine Korrekturen bekommen deshalb einen Sockel.
     float steer = error / kFullSteerAngle - v.yaw_rate() * kYawDamping;
     if (std::fabs(steer) > kSteerQuiet) {
         const float base = kSteerBase * std::clamp((v.speed() - 20.0f) / 30.0f, 0.0f, 1.0f);

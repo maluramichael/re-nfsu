@@ -13,7 +13,8 @@ std::vector<std::string> movie_name_candidates(const std::string& name) {
     // Story- und Erklärfilme: Deutsch, Französisch, Italienisch und Spanisch haben ein Kürzel davor; bei
     // Namen mit zwei Unterstrichen (02_FAN_S -> GR02FANS) fallen die Unterstriche weg.
     std::string stem = name;
-    if (std::count(stem.begin(), stem.end(), '_') >= 2) stem.erase(std::remove(stem.begin(), stem.end(), '_'), stem.end());
+    if (std::count(stem.begin(), stem.end(), '_') >= 2)
+        stem.erase(std::remove(stem.begin(), stem.end(), '_'), stem.end());
     for (const char* prefix : {"GR", "FR", "IT", "SP"})
         out.push_back(prefix + std::string(name == "drift" ? "_" : "") + stem);
     return out;

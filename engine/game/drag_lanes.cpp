@@ -12,10 +12,10 @@ constexpr size_t kNodeSize = 0x88;
 constexpr int kLanesPerSide = 6;
 
 // Eigene Werte der Auswahl.
-constexpr float kParallel = 0.95f;   // Straßenrichtung gegen Routenrichtung: nur Spuren entlang der Strecke
-constexpr float kCorridor = 16.0f;   // m quer zur Route
-constexpr float kWindow = 15.0f;     // m längs: Knotenabstand rund 13 m
-constexpr float kSameLane = 1.6f;    // m: näher beieinander ist es dieselbe Spur (Spurbreite 3.5)
+constexpr float kParallel = 0.95f;  // Straßenrichtung gegen Routenrichtung: nur Spuren entlang der Strecke
+constexpr float kCorridor = 16.0f;  // m quer zur Route
+constexpr float kWindow = 15.0f;    // m längs: Knotenabstand rund 13 m
+constexpr float kSameLane = 1.6f;   // m: näher beieinander ist es dieselbe Spur (Spurbreite 3.5)
 
 }  // namespace
 
@@ -59,7 +59,8 @@ std::vector<float> DragLanes::at(float distance) const {
     for (size_t i = 0; i < lats.size();) {
         size_t k = i + 1;
         float sum = lats[i];
-        while (k < lats.size() && lats[k] - lats[k - 1] < kSameLane && lats[k] - lats[i] < 2 * kSameLane) sum += lats[k++];
+        while (k < lats.size() && lats[k] - lats[k - 1] < kSameLane && lats[k] - lats[i] < 2 * kSameLane)
+            sum += lats[k++];
         lanes.push_back(sum / float(k - i));
         i = k;
     }

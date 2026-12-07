@@ -56,15 +56,16 @@ NFSU_TEST_DATA(career_rewards_and_unlocks) {
           "vor Event 6 gesperrt");
     check(c.all_unlocked_upgrades_bought(), "nichts frei: nichts fehlt");
     win(c, 6, 6);
-    check(c.upgrade_unlocked(2, 1) && c.upgrade_unlocked(6, 1) && c.upgrade_unlocked(7, 1) && !c.upgrade_unlocked(3, 1) &&
-              !c.upgrade_unlocked(2, 2),
+    check(c.upgrade_unlocked(2, 1) && c.upgrade_unlocked(6, 1) && c.upgrade_unlocked(7, 1) &&
+              !c.upgrade_unlocked(3, 1) && !c.upgrade_unlocked(2, 2),
           "nach Event 6: Motor, Getriebe, Reifen Stufe 1");
     check(!c.all_unlocked_upgrades_bought(), "drei Teile fehlen");
     const float before = c.cash();
     check(c.buy_upgrade(2, 1) == Purchase::Bought && c.cash() == before - 500 && c.levels()[2] == 1, "Motor 1 gekauft");
     check(c.buy_upgrade(2, 1) == Purchase::Installed && c.cash() == before - 500, "zweimal kaufen kostet nichts");
-    check(c.buy_upgrade(2, 0) == Purchase::Installed && c.levels()[2] == 0 && c.buy_upgrade(2, 1) == Purchase::Installed,
-          "Serie und zurück");
+    check(
+        c.buy_upgrade(2, 0) == Purchase::Installed && c.levels()[2] == 0 && c.buy_upgrade(2, 1) == Purchase::Installed,
+        "Serie und zurück");
 
     Career d = load_career(game_dir);
     check(d.load(c.save()) && d.cash() == c.cash() && d.levels() == c.levels() && d.upgrade_bought(2, 1) &&
@@ -185,7 +186,8 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     check(flow.screen() == Screen::TrackSelect, "Streckenwahl");
     for (int i = 0; i < 20 && c.track_unlocked(flow.track_id(), 0); ++i) flow.press(MenuKey::Right);
     flow.press(MenuKey::Accept);
-    check(flow.screen() == Screen::TrackSelect, "gesperrte Strecke " + std::to_string(flow.track_id()) + " führt nicht weiter");
+    check(flow.screen() == Screen::TrackSelect,
+          "gesperrte Strecke " + std::to_string(flow.track_id()) + " führt nicht weiter");
     for (int i = 0; i < 20 && flow.track_id() != 1003; ++i) flow.press(MenuKey::Right);
     flow.press(MenuKey::Accept);
     flow.update(500);

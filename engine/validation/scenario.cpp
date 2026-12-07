@@ -1,14 +1,16 @@
 #include "validation/scenario.h"
 
-#include <cstdlib>
 #include <cstdio>
+#include <cstdlib>
 
 #include "core/file.h"
 
 namespace nfsu::validation {
 namespace {
 
-std::string where(const ScenarioStep& step) { return "Zeile " + std::to_string(step.line) + " (" + step.text + ")"; }
+std::string where(const ScenarioStep& step) {
+    return "Zeile " + std::to_string(step.line) + " (" + step.text + ")";
+}
 
 std::string trim(const std::string& s) {
     const size_t a = s.find_first_not_of(" \t\r");

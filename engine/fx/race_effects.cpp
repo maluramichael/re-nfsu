@@ -19,10 +19,16 @@ bool is_exhaust(uint32_t h) {
            h == marker_hash::CentreExhaust || h == marker_hash::ExhaustLeft || h == marker_hash::ExhaustRight;
 }
 
-Vec3 row(const Mat4& m, int r) { return {m.m[r][0], m.m[r][1], m.m[r][2]}; }
+Vec3 row(const Mat4& m, int r) {
+    return {m.m[r][0], m.m[r][1], m.m[r][2]};
+}
 
-Vec3 to_world_point(const Mat4& m, Vec3 p) { return row(m, 0) * p.x + row(m, 1) * p.y + row(m, 2) * p.z + row(m, 3); }
-Vec3 to_world_dir(const Mat4& m, Vec3 d) { return row(m, 0) * d.x + row(m, 1) * d.y + row(m, 2) * d.z; }
+Vec3 to_world_point(const Mat4& m, Vec3 p) {
+    return row(m, 0) * p.x + row(m, 1) * p.y + row(m, 2) * p.z + row(m, 3);
+}
+Vec3 to_world_dir(const Mat4& m, Vec3 d) {
+    return row(m, 0) * d.x + row(m, 1) * d.y + row(m, 2) * d.z;
+}
 
 }  // namespace
 
@@ -156,11 +162,12 @@ void RaceEffects::log_status(float dt) {
             if (l > max_level) max_level = l;
         }
     }
-    log_line("Effekte: Auge %.1f m/s, Unschärfe t %.3f Blendfaktor %u (%s), Partikel %u in %u Gruppen, "
-             "Schlupf Spieler max %.1f m/s, Qualm %.2f, Lichtschein %u Vierecke, Unschärfe-Durchläufe %d",
-             frame_.speed, frame_.strength, unsigned(frame_.blend), frame_.active ? "an" : "aus",
-             unsigned(system_.particle_count()), unsigned(system_.group_count()), max_slip, max_level,
-             unsigned(flare_quads_), post_.blur_passes());
+    log_line(
+        "Effekte: Auge %.1f m/s, Unschärfe t %.3f Blendfaktor %u (%s), Partikel %u in %u Gruppen, "
+        "Schlupf Spieler max %.1f m/s, Qualm %.2f, Lichtschein %u Vierecke, Unschärfe-Durchläufe %d",
+        frame_.speed, frame_.strength, unsigned(frame_.blend), frame_.active ? "an" : "aus",
+        unsigned(system_.particle_count()), unsigned(system_.group_count()), max_slip, max_level,
+        unsigned(flare_quads_), post_.blur_passes());
 }
 
 void RaceEffects::contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity, float impulse, float closing_speed,

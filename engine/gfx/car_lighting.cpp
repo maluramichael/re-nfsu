@@ -6,17 +6,17 @@ namespace nfsu {
 namespace {
 
 // .rdata-Konstanten von SH_AddDirectionalLight 0x5416e0 (Speicherabbild, als float gelesen).
-constexpr float kY00 = 0.282095f;     // 0x6cc8a4
-constexpr float kY1 = 0.488603f;      // 0x6cc8a0
-constexpr float kY2Cross = 1.092548f; // 0x6cc89c
-constexpr float kY20 = 0.315392f;     // 0x6cc898
-constexpr float kY22 = 0.546274f;     // 0x6cc894
-constexpr float kA0 = 0.886227f;      // 0x6cc890
-constexpr float kC5 = 0.247708f;      // 0x6cc88c
-constexpr float kC1 = 0.429043f;      // 0x6cc888
-constexpr float kC3 = 0.743125f;      // 0x6cc884
-constexpr float kC1x2 = 0.858086f;    // 0x6cc880
-constexpr float kC2x2 = 1.023328f;    // 0x6cc87c
+constexpr float kY00 = 0.282095f;      // 0x6cc8a4
+constexpr float kY1 = 0.488603f;       // 0x6cc8a0
+constexpr float kY2Cross = 1.092548f;  // 0x6cc89c
+constexpr float kY20 = 0.315392f;      // 0x6cc898
+constexpr float kY22 = 0.546274f;      // 0x6cc894
+constexpr float kA0 = 0.886227f;       // 0x6cc890
+constexpr float kC5 = 0.247708f;       // 0x6cc88c
+constexpr float kC1 = 0.429043f;       // 0x6cc888
+constexpr float kC3 = 0.743125f;       // 0x6cc884
+constexpr float kC1x2 = 0.858086f;     // 0x6cc880
+constexpr float kC2x2 = 1.023328f;     // 0x6cc87c
 
 constexpr float kPairWeight = 1.0f;   // [0x6b6344]
 constexpr float kBackLight = -0.05f;  // [0x6cca98]
@@ -156,7 +156,8 @@ const std::array<StudioLight, 7>& studio_lights(CarLightingScene scene) {
 }
 
 Vec3 studio_light_direction(const StudioLight& light) {
-    // 0x542360(a, b, 1): (sin b cos a, sin b sin a, cos b) mit a = Azimut + 180 ([0x6ccb3c]), b = 90 ([0x6cccd4]) - Höhe.
+    // 0x542360(a, b, 1): (sin b cos a, sin b sin a, cos b) mit a = Azimut + 180 ([0x6ccb3c]), b = 90 ([0x6cccd4]) -
+    // Höhe.
     float sa, ca, sb, cb;
     angle16_sin_cos(light.azimuth + 180.0f, sa, ca);
     angle16_sin_cos(90.0f - light.elevation, sb, cb);

@@ -26,7 +26,9 @@ const CareerEntrant* CareerRun::entrant(int id) const {
     return nullptr;
 }
 
-void CareerRun::record_stage(std::vector<StageRow> rows) { results_[size_t(stage_)] = std::move(rows); }
+void CareerRun::record_stage(std::vector<StageRow> rows) {
+    results_[size_t(stage_)] = std::move(rows);
+}
 
 const StageRow* CareerRun::row(int stage, int id) const {
     for (const StageRow& r : results_.at(size_t(stage)))
@@ -66,9 +68,8 @@ int CareerRun::total_points(int id) const {
 std::vector<size_t> CareerRun::standings() const {
     std::vector<size_t> order(entrants_.size());
     std::iota(order.begin(), order.end(), size_t(0));
-    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-        return total_points(entrants_[a].id) > total_points(entrants_[b].id);
-    });
+    std::stable_sort(order.begin(), order.end(),
+                     [&](size_t a, size_t b) { return total_points(entrants_[a].id) > total_points(entrants_[b].id); });
     return order;
 }
 
@@ -102,15 +103,20 @@ std::vector<PostRaceButton> post_race_buttons(const CareerRun& run) {
     const PostRaceButton restart_event = {PostRaceAction::RestartEvent, 0x1269c0d9u};
     const PostRaceButton restart_race = {PostRaceAction::RestartRace, 0x4888e03eu};
     if (run.has_next_stage())
-        return {{PostRaceAction::QuitTournament, 0x5fca71b2u}, stats, restart_event, restart_race,
+        return {{PostRaceAction::QuitTournament, 0x5fca71b2u},
+                stats,
+                restart_event,
+                restart_race,
                 {PostRaceAction::NextRace, 0x1c8dfaf9u}};
     return {leave, stats, restart_event, restart_race};
 }
 
 bool finish_career_run(Career& career, const CareerRun& run) {
     const bool won = run.player_won();
-    if (won) career.win_event(run.event().id, run.difficulty());
-    else career.quit_event(run.event().id);
+    if (won)
+        career.win_event(run.event().id, run.difficulty());
+    else
+        career.quit_event(run.event().id);
     return won;
 }
 

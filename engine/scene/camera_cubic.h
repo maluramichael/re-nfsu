@@ -18,13 +18,13 @@ public:
     // Zustand +0x2c: 0 ruht, 1 läuft auf fester Kurve, 2 neues Ziel (Kurve wird neu gelegt).
     enum State : int16_t { Idle = 0, Running = 1, Retarget = 2 };
 
-    float value = 0;        // +0x0
-    float rate = 0;         // +0x4: Steigung je Kurvenparameter (nicht je Sekunde)
-    float target = 0;       // +0x8
-    float target_rate = 0;  // +0xc
-    float duration = 0;     // +0x24: Sekunden für die ganze Kurve
-    float t_end = 10.0f;    // +0x28: 0x6b6e24 = 10.0, bricht die Kurve erst bei t >= 10 ab
-    State state = Idle;     // +0x2c
+    float value = 0;                  // +0x0
+    float rate = 0;                   // +0x4: Steigung je Kurvenparameter (nicht je Sekunde)
+    float target = 0;                 // +0x8
+    float target_rate = 0;            // +0xc
+    float duration = 0;               // +0x24: Sekunden für die ganze Kurve
+    float t_end = 10.0f;              // +0x28: 0x6b6e24 = 10.0, bricht die Kurve erst bei t >= 10 ab
+    State state = Idle;               // +0x2c
     bool retarget_each_frame = true;  // +0x2e = 1 bei allen Achsen der Kamera (0x48b0a1, 0x48b0cd ...)
 
     // 0x4831c0: neues Ziel; nur wenn es vom aktuellen Wert abweicht, wird neu gelegt.

@@ -28,7 +28,7 @@ struct RaceConfig {
     // Rücksetzzonen (Typ 2/3) auswerten. Die Route schneidet an Kreuzungen Ecken solcher Zonen, die im Spiel
     // hinter Absperrungen liegen. Solange keine Kollision Autos aufhält, kann der Integrator sie abschalten.
     bool zone_resets = true;
-    bool knockout = false;        // Lap Knock Out ([0x78a30c] = 3): je Runde scheidet der Letzte aus
+    bool knockout = false;  // Lap Knock Out ([0x78a30c] = 3): je Runde scheidet der Letzte aus
 
     // Übernimmt open aus der Streckenliste.
     static RaceConfig for_track(const TrackInfo& info, int laps, bool reverse);
@@ -48,7 +48,7 @@ struct StartPose {
 };
 
 enum class RaceEventType {
-    Countdown,     // value = 3, 2, 1
+    Countdown,  // value = 3, 2, 1
     Go,
     Checkpoint,    // value = neuer Checkpoint (Grenze + Runde * 5, 0x4338c0)
     LapCompleted,  // value = abgeschlossene Runde (1-basiert), time = Rundenzeit
@@ -56,8 +56,8 @@ enum class RaceEventType {
     KnockedOut,    // value = Platz, time = Rennzeit beim Ausscheiden (Lap Knock Out)
     WrongWayOn,
     WrongWayOff,
-    Reset,         // pose = neue Position und Richtung
-    Retired,       // value = Grund (Drag: 6 Motorschaden, 7 Totalschaden)
+    Reset,    // pose = neue Position und Richtung
+    Retired,  // value = Grund (Drag: 6 Motorschaden, 7 Totalschaden)
 };
 
 struct RaceEvent {
@@ -73,28 +73,28 @@ struct RacerStatus {
     std::string name;
     bool human = false;
 
-    int lap = -1;            // +8: Zielüberfahrten minus eins (Rundkurs startet hinter der Linie bei -1)
-    int max_lap = 0;         // +9: höchste erreichte Runde, zählt für das Ziel
-    int checkpoint = -1;     // +4: Grenze + lap * 5
-    int max_checkpoint = -1; // +6
-    float percent = 0;       // aktueller Fortschritt auf der Route in Prozent (car+0x810 * 100)
-    float prev_percent = 0;  // +0x1c, Wert des letzten Bildes
-    float progress = 0;      // +0x14/+0x20: Runde + Anteil seit der Ziellinie (0x434a10), für die Platzierung
-    int position = 0;        // +0xa: Platz 1..n
-    bool finished = false;   // Rennen für diesen Teilnehmer vorbei (Zustand +0x10 ungleich 0)
+    int lap = -1;              // +8: Zielüberfahrten minus eins (Rundkurs startet hinter der Linie bei -1)
+    int max_lap = 0;           // +9: höchste erreichte Runde, zählt für das Ziel
+    int checkpoint = -1;       // +4: Grenze + lap * 5
+    int max_checkpoint = -1;   // +6
+    float percent = 0;         // aktueller Fortschritt auf der Route in Prozent (car+0x810 * 100)
+    float prev_percent = 0;    // +0x1c, Wert des letzten Bildes
+    float progress = 0;        // +0x14/+0x20: Runde + Anteil seit der Ziellinie (0x434a10), für die Platzierung
+    int position = 0;          // +0xa: Platz 1..n
+    bool finished = false;     // Rennen für diesen Teilnehmer vorbei (Zustand +0x10 ungleich 0)
     bool knocked_out = false;  // Zustand +0x10 = 3: ausgeschieden, hat verloren
-    bool lap_done = false;   // +0xd: in diesem Bild eine neue Runde abgeschlossen
-    int finish_place = 0;    // +0xc
-    double finish_time = 0;  // Sekunden seit GO
-    int retired = 0;         // ausgeschieden mit diesem Grund; dann gilt finished, Platz von hinten
+    bool lap_done = false;     // +0xd: in diesem Bild eine neue Runde abgeschlossen
+    int finish_place = 0;      // +0xc
+    double finish_time = 0;    // Sekunden seit GO
+    int retired = 0;           // ausgeschieden mit diesem Grund; dann gilt finished, Platz von hinten
 
     double lap_start_time = 0;
-    std::vector<double> lap_times;      // je abgeschlossener Runde
-    double best_lap = 0;                // 0 = noch keine
+    std::vector<double> lap_times;         // je abgeschlossener Runde
+    double best_lap = 0;                   // 0 = noch keine
     std::vector<double> checkpoint_times;  // Rennzeit beim Erreichen von max_checkpoint 0, 1, 2, ...
 
     bool wrong_way = false;
-    RouteSample sample;      // letzte Projektion auf die Route
+    RouteSample sample;  // letzte Projektion auf die Route
 
     // Rundenzahl für die Anzeige "Runde x / n": 1 vor der ersten Zielüberfahrt, nie über das Ziel hinaus.
     int display_lap(int target) const;

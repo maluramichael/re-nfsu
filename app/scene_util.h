@@ -19,8 +19,10 @@ namespace nfsu::app {
 inline Mat4 pose_matrix(Vec3 position, float heading) {
     const float c = std::cos(heading), s = std::sin(heading);
     Mat4 m = Mat4::identity();
-    m.m[0][0] = c;  m.m[0][1] = s;
-    m.m[1][0] = -s; m.m[1][1] = c;
+    m.m[0][0] = c;
+    m.m[0][1] = s;
+    m.m[1][0] = -s;
+    m.m[1][1] = c;
     m.m[3][0] = position.x;
     m.m[3][1] = position.y;
     m.m[3][2] = position.z;

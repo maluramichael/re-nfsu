@@ -33,7 +33,9 @@ void pump(Window& w) {
 }
 
 // nicht "near": Makro aus windows.h
-bool close_to(float a, float b) { return std::fabs(a - b) < 0.002f; }
+bool close_to(float a, float b) {
+    return std::fabs(a - b) < 0.002f;
+}
 
 // Pixel des Bildpuffers als XRGB lesen (nach end_frame).
 bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out, int& w, int& h) {
@@ -56,7 +58,9 @@ bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out, int& w, int& h) 
     return true;
 }
 
-int brightness(uint32_t c) { return int((c >> 16) & 0xff) + int((c >> 8) & 0xff) + int(c & 0xff); }
+int brightness(uint32_t c) {
+    return int((c >> 16) & 0xff) + int((c >> 8) & 0xff) + int(c & 0xff);
+}
 
 }  // namespace
 
@@ -99,8 +103,8 @@ NFSU_TEST(display_window_modes) {
     RECT wr;
     GetWindowRect(h, &wr);
     check(EqualRect(&wr, &mi.rcMonitor) != FALSE, "randlos: Lage gleich rcMonitor");
-    check(w.width() == mw && w.height() == mh, "randlos: Zeichenfläche = Monitor " + std::to_string(mw) + "x" +
-                                                   std::to_string(mh));
+    check(w.width() == mw && w.height() == mh,
+          "randlos: Zeichenfläche = Monitor " + std::to_string(mw) + "x" + std::to_string(mh));
     const LONG popup = GetWindowLongA(h, GWL_STYLE);
     check((popup & WS_POPUP) != 0 && (popup & WS_CAPTION) == 0, "randlos: WS_POPUP ohne WS_CAPTION");
     check(d.set_windowed(w.width(), w.height()) && d.width() == mw && d.height() == mh, "Bildpuffer folgt randlos");
@@ -108,7 +112,8 @@ NFSU_TEST(display_window_modes) {
     w.set_windowed(640, 480);
     check(w.width() == 640 && w.height() == 480, "zurück ins Fenster mit der alten Zeichenfläche 640x480");
     check((GetWindowLongA(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION, "Fenster wieder mit Rahmen (WS_CAPTION)");
-    check(d.set_windowed(w.width(), w.height()) && d.width() == 640 && !d.exclusive(), "Bildpuffer zurück, nicht exklusiv");
+    check(d.set_windowed(w.width(), w.height()) && d.width() == 640 && !d.exclusive(),
+          "Bildpuffer zurück, nicht exklusiv");
     D3DDISPLAYMODE m = {};
     check(d.find_mode(mw, mh, m) && m.Width > 0, "Moduswahl fürs exklusive Vollbild findet einen Modus (ohne Wechsel)");
 }
@@ -164,7 +169,8 @@ NFSU_TEST(display_mouse_capture_decision) {
     SendMessageA(w.handle(), WM_EXITSIZEMOVE, 0, 0);
     pump(w);
     GetClipCursor(&after);
-    check(!w.mouse_captured() && EqualRect(&before, &after) != FALSE, "Testfenster fängt nicht ein, Cursorgrenze bleibt");
+    check(!w.mouse_captured() && EqualRect(&before, &after) != FALSE,
+          "Testfenster fängt nicht ein, Cursorgrenze bleibt");
     const RECT r = w.client_screen_rect();
     check(r.right - r.left == 320 && r.bottom - r.top == 240, "Fangrechteck = Zeichenfläche 320x240");
     w.set_mouse_capture(false);
@@ -223,7 +229,9 @@ NFSU_TEST(display_device_reset) {
             float x, y, z, rhw, u, v;
         };
         const float s = float(d.width());
-        const V q[4] = {{-0.5f, -0.5f, 0, 1, 0, 0}, {s - 0.5f, -0.5f, 0, 1, 1, 0}, {s - 0.5f, s - 0.5f, 0, 1, 1, 1},
+        const V q[4] = {{-0.5f, -0.5f, 0, 1, 0, 0},
+                        {s - 0.5f, -0.5f, 0, 1, 1, 0},
+                        {s - 0.5f, s - 0.5f, 0, 1, 1, 1},
                         {-0.5f, s - 0.5f, 0, 1, 0, 1}};
         int ow = 0, oh = 0;
         if (!d.begin_frame(0xff000000)) return false;
@@ -252,9 +260,11 @@ NFSU_TEST(display_background_foreground) {
         Window w("nfsu test background", 320, 240);  // sichtbar, aber im Hintergrundmodus
         pump(w);
         check(GetForegroundWindow() != w.handle(), "Hintergrund: Fenster nicht vorn");
-        check(IsIconic(w.handle()) && !w.minimized(), "minimiert, gilt aber als nicht verkleinert (D3D9 zeichnet weiter)");
+        check(IsIconic(w.handle()) && !w.minimized(),
+              "minimiert, gilt aber als nicht verkleinert (D3D9 zeichnet weiter)");
         w.set_windowed(400, 300);
-        check(GetForegroundWindow() != w.handle() && IsIconic(w.handle()), "nach Moduswechsel nicht vorn, weiter minimiert");
+        check(GetForegroundWindow() != w.handle() && IsIconic(w.handle()),
+              "nach Moduswechsel nicht vorn, weiter minimiert");
         check(w.width() == 400 && w.height() == 300, "Zeichenfläche folgt der gewünschten Größe");
     }
     check(GetForegroundWindow() == before, "Vordergrundfenster unverändert");

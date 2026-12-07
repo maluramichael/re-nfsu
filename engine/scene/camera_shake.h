@@ -59,9 +59,9 @@ private:
 
 // Ein Datensatz aus 0x34492.
 struct CameraShakePreset {
-    std::string name;   // +0x0, 32 Byte
-    int kind = 0;       // +0x20: Schlüssel für FindRandomCameraShake (1 = A, 2 = B, 3 = C)
-    float rate = 0;     // +0x24: 3.0, 4.0, 5.0; Bedeutung vermutet (Abtastrate je Sekunde)
+    std::string name;  // +0x0, 32 Byte
+    int kind = 0;      // +0x20: Schlüssel für FindRandomCameraShake (1 = A, 2 = B, 3 = C)
+    float rate = 0;    // +0x24: 3.0, 4.0, 5.0; Bedeutung vermutet (Abtastrate je Sekunde)
     struct Sample {
         float x = 0, y = 0;  // +0x30 + i*16: zwei floats, danach zwei Nullen
     };

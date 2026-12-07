@@ -37,8 +37,7 @@ std::vector<Chunk> ChunkFile::children(ByteView range) const {
     while (pos + 8 <= range.size) {
         const uint32_t id = range.read<uint32_t>(pos);
         const uint32_t size = range.read<uint32_t>(pos + 4);
-        if (size > range.size - pos - 8)
-            throw std::runtime_error(name_ + ": Chunk ragt über seinen Container hinaus");
+        if (size > range.size - pos - 8) throw std::runtime_error(name_ + ": Chunk ragt über seinen Container hinaus");
         Chunk c;
         c.id = id;
         c.offset = static_cast<size_t>(range.data - file.data) + pos;

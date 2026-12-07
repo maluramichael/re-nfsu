@@ -55,7 +55,9 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
     return m;
 }
 
-int HudModel::reg(Widget& w, const char* name) { return reg_hash(w, frontend::feng_hash(name)); }
+int HudModel::reg(Widget& w, const char* name) {
+    return reg_hash(w, frontend::feng_hash(name));
+}
 
 int HudModel::reg_hash(Widget& w, uint32_t hash) {
     const int o = screen_.find_hash(hash);
@@ -192,8 +194,10 @@ void HudModel::set_widget_visible(const Widget& w, const HudMask& m) {
     // HudWidget::SetVisible 0x49fec0
     const bool on = w.active(m);
     for (int o : w.objects) {
-        if (on) screen_.show_widget_object(o);
-        else screen_.set_visible(o, false);
+        if (on)
+            screen_.show_widget_object(o);
+        else
+            screen_.set_visible(o, false);
     }
 }
 
@@ -297,8 +301,10 @@ void HudModel::update_drift(const HudState& s, float dt) {
         screen_.set_color(drift_gate_, drift_blink_on_ ? 0xffffff00 : 0xff962020);
     }
     // Text-Hash 0x4bd1d224 mit m + 1 ("GAIN X%d WITH", vermutet wie der Vorgabetext), bei x5 0x7dd83946.
-    if (s.drift_multiplier >= 5) screen_.set_label(drift_next_, 0x7dd83946);
-    else screen_.set_text(drift_next_, fmt("GAIN X%d WITH", s.drift_multiplier + 1));
+    if (s.drift_multiplier >= 5)
+        screen_.set_label(drift_next_, 0x7dd83946);
+    else
+        screen_.set_text(drift_next_, fmt("GAIN X%d WITH", s.drift_multiplier + 1));
     // SlowMessage: Skript LosingMult oder TooSlowToGain, sonst unsichtbar (0x4a7b80).
     if (s.drift_losing || s.drift_too_slow) {
         screen_.set_visible(drift_slow_, true);
@@ -333,7 +339,8 @@ void HudModel::update_drift(const HudState& s, float dt) {
 void HudModel::update_leaderboard(const HudState& s) {
     for (int i = 1; i <= 4; ++i) {
         const bool on = size_t(i) <= s.board.size();
-        const int data = screen_.find(fmt("LBData_%d", i).c_str()), text = screen_.find(fmt("LeaderText_%d", i).c_str());
+        const int data = screen_.find(fmt("LBData_%d", i).c_str()),
+                  text = screen_.find(fmt("LeaderText_%d", i).c_str());
         screen_.set_visible(data, on);
         screen_.set_visible(text, on);
         screen_.set_visible(screen_.find(fmt("LBBacking_%d", i).c_str()), on);
@@ -378,8 +385,10 @@ void HudModel::update_laps(const HudState& s) {
         if (float(s.clock_ticks - lap_hold_) * kTick > 3.0f) shown_lap_ticks_ = s.clock_ticks - s.lap_start_ticks;
         screen_.set_text(current_lap_, format_race_time(shown_lap_ticks_, kTimeZeros));
     }
-    if (float(s.best_lap_ticks) * kTick == 0.0f) screen_.set_text(best_lap_, "--:--:--");
-    else screen_.set_text(best_lap_, format_race_time(s.best_lap_ticks, kTimeZeros));
+    if (float(s.best_lap_ticks) * kTick == 0.0f)
+        screen_.set_text(best_lap_, "--:--:--");
+    else
+        screen_.set_text(best_lap_, format_race_time(s.best_lap_ticks, kTimeZeros));
 }
 
 void HudModel::update_wrong_way(const HudState& s) {
@@ -425,9 +434,12 @@ void HudModel::update_race_over(const HudState& s) {
         screen_.run_script(ro_backing_, "Animate");
         ro_animated_ = true;
     }
-    if (s.race_over_label) screen_.set_label(ro_message_, s.race_over_label);  // Drag: ausgeschieden
-    else if (s.racer_state == 3) screen_.set_label(ro_message_, 0xc246a543);  // "You were knocked out!" ("%s")
-    else screen_.set_label(ro_message_, 0x1f98f615);  // "Race Over"
+    if (s.race_over_label)
+        screen_.set_label(ro_message_, s.race_over_label);  // Drag: ausgeschieden
+    else if (s.racer_state == 3)
+        screen_.set_label(ro_message_, 0xc246a543);  // "You were knocked out!" ("%s")
+    else
+        screen_.set_label(ro_message_, 0x1f98f615);  // "Race Over"
 }
 
 void HudModel::update_countdown(const HudState& s) {
@@ -440,8 +452,10 @@ void HudModel::update_countdown(const HudState& s) {
         return;
     }
     screen_.set_visible(countdown_text_, true);
-    if (n == 4) screen_.set_label(countdown_text_, kCountdownGoLabel);
-    else screen_.set_text(countdown_text_, fmt("%d", n));
+    if (n == 4)
+        screen_.set_label(countdown_text_, kCountdownGoLabel);
+    else
+        screen_.set_text(countdown_text_, fmt("%d", n));
     const float p = countdown_progress(since_cd, since_start, s.countdown_step);
     const uint32_t a = uint32_t(countdown_alpha(p)) & 0xff;
     screen_.set_color(countdown_text_, a << 24 | (screen_.color(countdown_text_) & 0xffffff));

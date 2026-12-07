@@ -39,10 +39,12 @@ bool CarMesh::supports(const Solid& s) {
     return s.vertex_stride == kStride && s.vertex_count > 0 && !s.indices.empty();
 }
 
-CarMesh::CarMesh(IDirect3DDevice9* device, const Solid& solid) : vertex_count_(solid.vertex_count), groups_(solid.groups) {
+CarMesh::CarMesh(IDirect3DDevice9* device, const Solid& solid)
+    : vertex_count_(solid.vertex_count), groups_(solid.groups) {
     if (!supports(solid)) throw std::runtime_error(solid.name + ": kein Auto-Vertexformat (36 Byte)");
     const UINT vb_bytes = static_cast<UINT>(solid.vertices.size());
-    if (FAILED(device->CreateVertexBuffer(vb_bytes, D3DUSAGE_WRITEONLY, kFvf, D3DPOOL_MANAGED, vertices_.put(), nullptr)))
+    if (FAILED(
+            device->CreateVertexBuffer(vb_bytes, D3DUSAGE_WRITEONLY, kFvf, D3DPOOL_MANAGED, vertices_.put(), nullptr)))
         throw std::runtime_error(solid.name + ": Vertexpuffer nicht anlegbar");
     upload(vertices_.get(), solid.vertices.data(), vb_bytes);
     const UINT ib_bytes = static_cast<UINT>(solid.indices.size() * 2);
@@ -76,13 +78,12 @@ void CarMesh::draw(IDirect3DDevice9* device, const TextureCache& textures, const
         if (look.translucent != translucent_pass || !textures.drawable(look.texture)) continue;
         // 0x40fae0: Materialkonstanten nach der Flag-Regel.
         const CarMaterialConstants m = gate_car_material(look.material, look.mesh_flags, p.reflections);
-        const float block[6][4] = {
-            {m.diffuse_min[0], m.diffuse_min[1], m.diffuse_min[2], m.diffuse_min[3]},
-            {m.diffuse_range[0], m.diffuse_range[1], m.diffuse_range[2], m.diffuse_range[3]},
-            {m.specular_min[0], m.specular_min[1], m.specular_min[2], m.specular_min[3]},
-            {m.specular_range[0], m.specular_range[1], m.specular_range[2], m.specular_range[3]},
-            {m.envmap_min[0], m.envmap_min[1], m.envmap_min[2], m.envmap_min[3]},
-            {m.envmap_range[0], m.envmap_range[1], m.envmap_range[2], m.envmap_range[3]}};
+        const float block[6][4] = {{m.diffuse_min[0], m.diffuse_min[1], m.diffuse_min[2], m.diffuse_min[3]},
+                                   {m.diffuse_range[0], m.diffuse_range[1], m.diffuse_range[2], m.diffuse_range[3]},
+                                   {m.specular_min[0], m.specular_min[1], m.specular_min[2], m.specular_min[3]},
+                                   {m.specular_range[0], m.specular_range[1], m.specular_range[2], m.specular_range[3]},
+                                   {m.envmap_min[0], m.envmap_min[1], m.envmap_min[2], m.envmap_min[3]},
+                                   {m.envmap_range[0], m.envmap_range[1], m.envmap_range[2], m.envmap_range[3]}};
         device->SetVertexShaderConstantF(kVsDiffuseMin, &block[0][0], 6);
         set_vs_vector(device, kVsPowers, m.specular_power, m.envmap_power, 0, 0);
         device->SetPixelShaderConstantF(kPsEnvmapMin, &block[4][0], 2);
@@ -102,7 +103,8 @@ void begin_car_pass(IDirect3DDevice9* device, const ShaderProgram& program, IDir
     program.bind(device);
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    // BaseSrcBlend/BaseDestBlend setzt 0x410550 aus Registern, deren Werte nicht gelesen sind: übliches Mischen (vermutet).
+    // BaseSrcBlend/BaseDestBlend setzt 0x410550 aus Registern, deren Werte nicht gelesen sind: übliches Mischen
+    // (vermutet).
     device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
     device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
     // car.efx sampler samp: WRAP, LINEAR (MIP, MIN, MAG).

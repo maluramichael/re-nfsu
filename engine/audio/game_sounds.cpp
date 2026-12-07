@@ -25,10 +25,18 @@ std::string streams(const std::string& game_dir, const char* file) {
 
 }  // namespace
 
-std::string music_bank_path(const std::string& game_dir) { return streams(game_dir, "STRM_Music_UG0_MB.ast"); }
-std::string ambience_stereo_path(const std::string& game_dir) { return streams(game_dir, "STRM_AMB_Stereo_MB.ast"); }
-std::string ambience_mono_path(const std::string& game_dir) { return streams(game_dir, "STRM_AMB_MonoPoint_MB.ast"); }
-std::string special_stream_path(const std::string& game_dir) { return streams(game_dir, "STRM_SpecialStream_MB.ast"); }
+std::string music_bank_path(const std::string& game_dir) {
+    return streams(game_dir, "STRM_Music_UG0_MB.ast");
+}
+std::string ambience_stereo_path(const std::string& game_dir) {
+    return streams(game_dir, "STRM_AMB_Stereo_MB.ast");
+}
+std::string ambience_mono_path(const std::string& game_dir) {
+    return streams(game_dir, "STRM_AMB_MonoPoint_MB.ast");
+}
+std::string special_stream_path(const std::string& game_dir) {
+    return streams(game_dir, "STRM_SpecialStream_MB.ast");
+}
 
 std::string speech_bank_path(const std::string& game_dir, const std::string& language) {
     return path_join(path_join(game_dir, "SpeechStreams"), "STRM_" + language + "_Speech_MB.ast");

@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "assets/car_parts.h"
-#include "assets/texture_flags.h"
 #include "assets/solid.h"
+#include "assets/texture_flags.h"
 #include "assets/texture_pack.h"
 #include "core/math.h"
 #include "gfx/car_lighting.h"
@@ -33,7 +33,7 @@ public:
     const CarPartDatabase& parts() const { return parts_; }
     const std::vector<CarTypeInfo>& cars() const { return cars_; }
     const CarTypeInfo& car(const std::string& name) const;  // wirft bei unbekanntem Namen
-    const CarMaterial* material(uint32_t hash) const;        // nullptr, wenn unbekannt
+    const CarMaterial* material(uint32_t hash) const;       // nullptr, wenn unbekannt
     const std::vector<CarMaterial>& materials() const { return materials_; }
 
     // Lädt die geteilten Texturen in den Cache. Einmal je TextureCache aufrufen, vor dem ersten CarModel.
@@ -53,12 +53,12 @@ private:
 };
 
 struct CarOptions {
-    int lod = 0;                              // Detailstufe 0 = A .. 3 = D
-    std::string paint = "GLOSS_L1_COLOR05";   // Name eines Lackteils (Slot 30) im Stringpool der Teile-Datenbank
-    std::string rim;                          // Felge aus Cars/WHEELS über ihr Solid ohne LOD-Buchstaben, z. B.
-                                              // "BBS_STYLE01_17_23" (Teil "BBS CH 17"); leer = Serienrad
-    bool brake_lights = false;                // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
-    int traffic_skin = 1;                     // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
+    int lod = 0;                             // Detailstufe 0 = A .. 3 = D
+    std::string paint = "GLOSS_L1_COLOR05";  // Name eines Lackteils (Slot 30) im Stringpool der Teile-Datenbank
+    std::string rim;                         // Felge aus Cars/WHEELS über ihr Solid ohne LOD-Buchstaben, z. B.
+                                             // "BBS_STYLE01_17_23" (Teil "BBS CH 17"); leer = Serienrad
+    bool brake_lights = false;               // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
+    int traffic_skin = 1;                    // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
     // Teile eines Presets (assets/car_presets.h): (Slot, Teilhash CarPart +8). Ersetzt Serienteil, paint und rim
     // für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h); die
     // Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten.
@@ -77,32 +77,33 @@ struct CarPiece {
     size_t solid = 0;  // Index in CarAssembly::solids
     CarSlot slot = CarSlot::Base;
     Mat4 local = Mat4::identity();
-    int wheel = -1;    // 0..3 für Räder (Reihenfolge wie CarTypeInfo: vorn links, vorn rechts, hinten rechts, hinten links)
+    int wheel =
+        -1;  // 0..3 für Räder (Reihenfolge wie CarTypeInfo: vorn links, vorn rechts, hinten rechts, hinten links)
     std::vector<SurfaceLook> looks;
 };
 
 // Befestigung eines Rads am Auto (CarTypeInfo und Render 0x56dc30, Schleife ab 0x56e8xx).
 struct CarWheelMount {
-    Vec3 hub;            // Nabe: x und z, y bleibt 0 (Render nullt die y-Verschiebung der Radmatrix)
-    float lateral = 0;   // Querversatz nach der Radmatrix (Spur und halbe Breite)
+    Vec3 hub;           // Nabe: x und z, y bleibt 0 (Render nullt die y-Verschiebung der Radmatrix)
+    float lateral = 0;  // Querversatz nach der Radmatrix (Spur und halbe Breite)
 };
 
 // Ein fertig zusammengesetztes Auto, nur CPU-Daten (ohne Gerät testbar).
 struct CarAssembly {
     std::string car;
     bool traffic = false;
-    float ground_offset = 0;   // Fahrzeugursprung liegt so weit über dem Boden (Radius minus Nabenhöhe)
+    float ground_offset = 0;      // Fahrzeugursprung liegt so weit über dem Boden (Radius minus Nabenhöhe)
     Vec3 bounds_min, bounds_max;  // Hüllquader aller Teile in Autokoordinaten, um 0.1 erweitert (0x56a130)
     std::vector<Solid> solids;
     std::vector<CarPiece> pieces;
     std::array<CarWheelMount, 4> wheel_mounts{};
-    std::vector<TextureImage> textures;        // eigenes Paket, erzeugte Lackhaut, Felgen- und Kennzeichenpakete
-    std::vector<uint32_t> missing_textures;    // nach der Umleitung in keinem geladenen Paket
-    std::vector<std::string> problems;         // fehlende Teileordner oder Marker, lesbar
+    std::vector<TextureImage> textures;      // eigenes Paket, erzeugte Lackhaut, Felgen- und Kennzeichenpakete
+    std::vector<uint32_t> missing_textures;  // nach der Umleitung in keinem geladenen Paket
+    std::vector<std::string> problems;       // fehlende Teileordner oder Marker, lesbar
     // Teile, deren Solid-Hashes in keiner Datei stehen (z. B. Serienspoiler vieler Autos). Das Spiel zeichnet dort
     // ebenfalls nichts: CarRenderInfo 0x56a130 bekommt von Solid_FindInAllLists 0x540680 dann 0.
     std::vector<std::string> absent_parts;
-    uint32_t shadow_texture = 0;               // <AUTO>_SHADOWIG (Rennen) bzw. _SHADOWFE (Frontend), 0x56a130
+    uint32_t shadow_texture = 0;  // <AUTO>_SHADOWIG (Rennen) bzw. _SHADOWFE (Frontend), 0x56a130
     uint32_t shadow_texture_front_end = 0;
 };
 

@@ -46,9 +46,9 @@ WorldEffect remap_effect(WorldEffect slot, bool in_headlight, const WorldRenderO
 // eax = 0x800 (0x40903b), dort kommen 0x10, Fahrtrichtung (0x08 vorwärts, 0x04 rückwärts) und wegen 0x800 noch
 // 0x40 dazu. Ansichtstyp 4 ist keine Spieleransicht (kein 0x02). Vorwärts: 0x858.
 namespace view_flag {
-constexpr uint32_t MirrorBelow = 0x40;   // nur Platzierungen mit 0x40 (Spiegelkopien, gespiegelte Welt)
-constexpr uint32_t Reflection = 0x800;   // Straßenspiegelung: Detailstufe 4, Matrix +0x28 negiert
-constexpr uint32_t Mirror = 0x1000;      // Rückspiegel, Autospiegelung: Detailstufe 5, Flag 0x20
+constexpr uint32_t MirrorBelow = 0x40;  // nur Platzierungen mit 0x40 (Spiegelkopien, gespiegelte Welt)
+constexpr uint32_t Reflection = 0x800;  // Straßenspiegelung: Detailstufe 4, Matrix +0x28 negiert
+constexpr uint32_t Mirror = 0x1000;     // Rückspiegel, Autospiegelung: Detailstufe 5, Flag 0x20
 }  // namespace view_flag
 uint32_t reflection_view_flags(bool reverse);
 
@@ -127,19 +127,19 @@ int texture_anim_frame(int frames_per_second, int frame_count, float seconds);
 // Ein gezeichnetes Flare-Viereck (0x5443f0 baut es und gibt es über 0x40c300 als Fächer aus 2 Dreiecken mit
 // world.efx, Einheitsmatrix 0x78bcc0 und dem Mischzustand des Texturrecords aus).
 struct FlareQuad {
-    Vec3 corner[4];       // c - R + U, c + R + U, c + R - U, c - R - U
-    float uv[4][2];       // (0,0), (1,0), (1,1), (0,1)
-    uint32_t argb = 0;    // D3DCOLOR; 0x40c300 legt die Bytes R, G, B, A als A<<24 | R<<16 | G<<8 | B ab
+    Vec3 corner[4];     // c - R + U, c + R + U, c + R - U, c - R - U
+    float uv[4][2];     // (0,0), (1,0), (1,1), (0,1)
+    uint32_t argb = 0;  // D3DCOLOR; 0x40c300 legt die Bytes R, G, B, A als A<<24 | R<<16 | G<<8 | B ab
     uint32_t texture_hash = 0;
 };
 
 // Eine Ansicht für Flares (Kameraobjekt: Position +0x40, Achsen aus der Blickmatrix).
 struct FlareView {
     Vec3 eye;
-    Vec3 right, up;          // Spalten 0 und 1 der Blickmatrix (0x5447c0 liest [cam+0], +0x10, +0x20 usw.)
-    Vec3 forward;            // Spalte 2: Tiefe = z im Ansichtsraum (0x540990 nach 0x540ae0)
-    Mat4 view_projection;    // Punkt im Sichtkörper (0x40dc60)
-    float focal = 0;         // Ansicht +0xc: halbe Bildbreite / tan(halber Öffnungswinkel) (0x40dcb0)
+    Vec3 right, up;        // Spalten 0 und 1 der Blickmatrix (0x5447c0 liest [cam+0], +0x10, +0x20 usw.)
+    Vec3 forward;          // Spalte 2: Tiefe = z im Ansichtsraum (0x540990 nach 0x540ae0)
+    Mat4 view_projection;  // Punkt im Sichtkörper (0x40dc60)
+    float focal = 0;       // Ansicht +0xc: halbe Bildbreite / tan(halber Öffnungswinkel) (0x40dcb0)
 };
 
 // Eingangsdaten eines Lampen-Flares (0x50-Byte-Record, siehe assets/scenery_flares.h).
@@ -147,8 +147,8 @@ struct LampFlareInput {
     Vec3 position;
     Vec3 direction;
     int type = 0;
-    int16_t flags = 0;      // Bit 0: Ausrichtung beidseitig (|dot|)
-    float mirror_z = 0;     // +0x1c: gespiegelte Höhe für die Straßenspiegelung
+    int16_t flags = 0;   // Bit 0: Ausrichtung beidseitig (|dot|)
+    float mirror_z = 0;  // +0x1c: gespiegelte Höhe für die Straßenspiegelung
     bool has_mirror = false;
 };
 

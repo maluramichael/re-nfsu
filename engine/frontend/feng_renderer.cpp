@@ -67,8 +67,8 @@ bool chain_visible(const PackagePlayer& player, int object) {
     return true;
 }
 
-void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a, const ScreenRect& screen,
-                 std::vector<Quad>& out) {
+void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a,
+                 const ScreenRect& screen, std::vector<Quad>& out) {
     const FengObject& o = player.package().objects[i];
     const ObjectData& d = player.state(i).data;
     IDirect3DTexture9* const fallback = a.textures->find(0);  // weiße Ersatztextur
@@ -90,7 +90,8 @@ void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, co
         for (int k = 0; k < 4; ++k) {
             float c[4];
             for (int ch = 0; ch < 4; ++ch)
-                c[ch] = w.color[ch] * std::min(255.0f, std::max(0.0f, float(d.i(data_offset::CornerColors + 4 * k + ch)))) / 255.0f;
+                c[ch] = w.color[ch] *
+                        std::min(255.0f, std::max(0.0f, float(d.i(data_offset::CornerColors + 4 * k + ch)))) / 255.0f;
             col[k] = to_d3d(c);
         }
     } else {
@@ -159,8 +160,8 @@ std::vector<std::u16string> wrap(const std::vector<std::u16string>& lines, const
     return out;
 }
 
-void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a, const ScreenRect& screen,
-                  std::vector<Quad>& out) {
+void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a,
+                  const ScreenRect& screen, std::vector<Quad>& out) {
     const FengObject& o = player.package().objects[i];
     const ObjectState& st = player.state(i);
     if (o.resource < 0 || size_t(o.resource) >= player.package().resources.size() || !a.fonts) return;
@@ -172,7 +173,8 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
     if (FAILED(tex->GetLevelDesc(0, &desc)) || desc.Width == 0 || desc.Height == 0) return;
     const float tw = float(desc.Width), th = float(desc.Height);
 
-    const std::vector<std::u16string> lines = wrap(split_lines(object_text(o, st, a.language)), *font, float(o.max_width));
+    const std::vector<std::u16string> lines =
+        wrap(split_lines(object_text(o, st, a.language)), *font, float(o.max_width));
     const float step = font->line_height + float(o.leading);
     const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
     // Ausrichtung FUN_004f48b0: Bit 0 x - Breite / 2, Bit 1 x - Breite, Bit 2 y - Höhe / 2, Bit 3 y - Höhe.
@@ -228,8 +230,10 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, c
         const WorldTransform w = player.world(int(i));
         if (w.color[3] <= 0.5f) continue;  // 0x4f5d80 übergeht Objekte mit Alpha 0
         DrawItem item{w.depth, int(i), {}};
-        if (o.type == ObjectType::String) string_quads(player, int(i), w, assets, screen, item.quads);
-        else image_quads(player, int(i), w, assets, screen, item.quads);
+        if (o.type == ObjectType::String)
+            string_quads(player, int(i), w, assets, screen, item.quads);
+        else
+            image_quads(player, int(i), w, assets, screen, item.quads);
         if (!item.quads.empty()) items.push_back(std::move(item));
     }
     // Größte Tiefe zuerst; bei gleicher Tiefe zuerst das spätere Objekt (stabiler Radixsort aufsteigend,

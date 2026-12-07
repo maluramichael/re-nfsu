@@ -7,10 +7,10 @@ namespace nfsu {
 
 // Ergebnis einer Bodenabfrage unter einem Punkt.
 struct GroundHit {
-    float height = 0;          // z der Oberfläche
-    Vec3 normal = {0, 0, 1};   // Flächennormale (Z oben)
-    bool is_wall = false;      // Wand statt befahrbarer Fläche
-    uint8_t surface = 0;       // Belag (Zeilenbyte +2 des Polygons, 0x440a40), im Rad wheel+0x150
+    float height = 0;         // z der Oberfläche
+    Vec3 normal = {0, 0, 1};  // Flächennormale (Z oben)
+    bool is_wall = false;     // Wand statt befahrbarer Fläche
+    uint8_t surface = 0;      // Belag (Zeilenbyte +2 des Polygons, 0x440a40), im Rad wheel+0x150
 };
 
 // Vertrag zwischen Kollision (Streckendaten) und Fahrphysik: Die Physik fragt nur hierüber,

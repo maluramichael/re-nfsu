@@ -35,7 +35,8 @@ EffectsRenderer::EffectsRenderer(IDirect3DDevice9* device, const std::string& da
     if (file_exists(globalb)) {
         const ChunkFile f = ChunkFile::load(globalb);
         for (const TextureImage& img : load_texture_packs(f))
-            if (std::find(kFlareTextureHashes.begin(), kFlareTextureHashes.end(), img.hash) != kFlareTextureHashes.end())
+            if (std::find(kFlareTextureHashes.begin(), kFlareTextureHashes.end(), img.hash) !=
+                kFlareTextureHashes.end())
                 textures_.add(img);
         for (const TextureMaterial& m : load_texture_materials(f))
             if (std::find(kFlareTextureHashes.begin(), kFlareTextureHashes.end(), m.hash) != kFlareTextureHashes.end())

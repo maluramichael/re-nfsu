@@ -33,9 +33,13 @@ using nfsu::test::check;
 
 namespace {
 
-ChunkFile load_globalb(const std::string& game) { return ChunkFile::load(path_join(game, "Global/GLOBALB.BUN")); }
+ChunkFile load_globalb(const std::string& game) {
+    return ChunkFile::load(path_join(game, "Global/GLOBALB.BUN"));
+}
 
-std::string n(size_t v) { return std::to_string(v); }
+std::string n(size_t v) {
+    return std::to_string(v);
+}
 
 const CarCatalog& catalog(const std::string& game) {
     static CarCatalog c(game);  // GLOBALB nur einmal je Testlauf laden
@@ -46,7 +50,8 @@ const CarCatalog& catalog(const std::string& game) {
 
 NFSU_TEST(car_hash_constants) {
     // Die als Zahlen geschriebenen Schlüssel entsprechen ihren Namen.
-    check(car_attr::TextureName == string_hash("TEXTURE_NAME") && car_attr::InnerRadius == string_hash("INNER_RADIUS") &&
+    check(car_attr::TextureName == string_hash("TEXTURE_NAME") &&
+              car_attr::InnerRadius == string_hash("INNER_RADIUS") &&
               car_attr::OuterRadius == string_hash("OUTER_RADIUS") && car_attr::Red == string_hash("RED") &&
               car_attr::Green == string_hash("GREEN") && car_attr::Blue == string_hash("BLUE"),
           "Attributschlüssel = string_hash(Name)");
@@ -54,7 +59,8 @@ NFSU_TEST(car_hash_constants) {
               marker_hash::RightHeadlight == string_hash("RIGHT_HEADLIGHT") &&
               marker_hash::LeftBrakelight == string_hash("LEFT_BRAKELIGHT") &&
               marker_hash::RightBrakelight == string_hash("RIGHT_BRAKELIGHT") &&
-              marker_hash::Exhaust == string_hash("EXHAUST") && marker_hash::LeftExhaust == string_hash("LEFT_EXHAUST") &&
+              marker_hash::Exhaust == string_hash("EXHAUST") &&
+              marker_hash::LeftExhaust == string_hash("LEFT_EXHAUST") &&
               marker_hash::RightExhaust == string_hash("RIGHT_EXHAUST") &&
               marker_hash::CentreExhaust == string_hash("CENTRE_EXHAUST") &&
               marker_hash::ExhaustLeft == string_hash("EXHAUST_LEFT") &&
@@ -69,16 +75,18 @@ NFSU_TEST_DATA(car_part_database) {
     const CarPartDatabase db = CarPartDatabase::load(load_globalb(game_dir));
     // Caliko06 car_assets.md Abschnitt 2 / assets.md 0x34603: 4537 Teile, 8113 Attributpaare.
     check(db.parts().size() == 4537, "Teile-DB: " + n(db.parts().size()) + " Teile (erwartet 4537)");
-    check(db.declared_attribute_count() == 8113, "Teile-DB: Kopf nennt " + n(db.declared_attribute_count()) +
-                                                     " Attribute (erwartet 8113)");
+    check(db.declared_attribute_count() == 8113,
+          "Teile-DB: Kopf nennt " + n(db.declared_attribute_count()) + " Attribute (erwartet 8113)");
     size_t used = 0;
     for (const CarPart& p : db.parts()) used += p.attributes.size();
     check(used <= 8113, "Teile-DB: " + n(used) + " Attribute benutzt, nicht mehr als deklariert");
 
     const CarPart* body = db.stock_part(string_hash("RX7"), CarSlot::Body);
-    check(body && body->solid_for_lod(0) == string_hash("RX7_KIT00_BODY_A"), "RX7 Slot 5: Serienteil -> RX7_KIT00_BODY_A");
+    check(body && body->solid_for_lod(0) == string_hash("RX7_KIT00_BODY_A"),
+          "RX7 Slot 5: Serienteil -> RX7_KIT00_BODY_A");
     const CarPart* wheel = db.stock_part(string_hash("RX7"), CarSlot::Wheel);
-    check(wheel && wheel->solid_for_lod(0) == string_hash("RX7_KIT00_WHEEL_A"), "RX7 Slot 17: Serienrad RX7_KIT00_WHEEL_A");
+    check(wheel && wheel->solid_for_lod(0) == string_hash("RX7_KIT00_WHEEL_A"),
+          "RX7 Slot 17: Serienrad RX7_KIT00_WHEEL_A");
     check(wheel && wheel->attribute_or(car_attr::InnerRadius, 0) == 17, "RX7-Serienrad: INNER_RADIUS 17 Zoll");
 
     // Lichtnamen: Hash von "_LEFT" mit dem TEXTURE_NAME-Wert als Startwert = Schlüssel im Solid (0x580b00).
@@ -207,7 +215,8 @@ NFSU_TEST_DATA(car_assemble_all) {
     check(built == cat.cars().size(), "Zusammenbau: " + n(built) + " von " + n(cat.cars().size()) + " Autos");
     check(no_body == 0, "Zusammenbau: jedes Auto hat eine Karosserie (Slot 5) (" + n(no_body) + " ohne)");
     check(no_wheels == 0, "Zusammenbau: jedes Auto hat 4 Räder (" + n(no_wheels) + " anders)");
-    check(with_problems == 0, "Zusammenbau: alle Teile und Marker gefunden (" + n(with_problems) + " Autos mit Lücken)" + report);
+    check(with_problems == 0,
+          "Zusammenbau: alle Teile und Marker gefunden (" + n(with_problems) + " Autos mit Lücken)" + report);
     check(with_missing == 0, "Zusammenbau: alle Texturen nach Umleitung vorhanden (" + n(with_missing) + " Autos)");
 }
 
@@ -247,10 +256,12 @@ NFSU_TEST_DATA(car_assemble_rx7) {
     // Radmitte = Spur 0.86 - Breite 0.225 / 2 = 0.7475, Außenkante = Spur ±0.86 (Render 0x56dc30, FUN_0056c250).
     check(!back_outside, "RX7: Rückwand der Räder liegt innen");
     check(std::fabs(left_wheel_y - 0.86f) < 1e-3f && std::fabs(right_wheel_y + 0.86f) < 1e-3f,
-          "RX7: Radaußenkanten bei y = ±0.86 (" + std::to_string(left_wheel_y) + ", " + std::to_string(right_wheel_y) + ")");
+          "RX7: Radaußenkanten bei y = ±0.86 (" + std::to_string(left_wheel_y) + ", " + std::to_string(right_wheel_y) +
+              ")");
     bool skin = false;
     for (const TextureImage& t : a.textures)
-        if (t.hash == string_hash("RX7_SKIN1_GLOSS_L1_COLOR05") && t.width == 512 && t.pixels.size() == mip_chain_bytes(t.format, 512, 512, t.mip_count))
+        if (t.hash == string_hash("RX7_SKIN1_GLOSS_L1_COLOR05") && t.width == 512 &&
+            t.pixels.size() == mip_chain_bytes(t.format, 512, 512, t.mip_count))
             skin = true;
     check(skin, "RX7: Lackhaut 512x512 mit allen Mip-Stufen erzeugt");
 }
@@ -284,11 +295,13 @@ NFSU_TEST_DATA(car_assemble_rim) {
 
 // Gewählte Aufkleber der Presets (#3498): jeder Texturplatz 67..114 muss auf der Aufkleberfläche seiner Zone als
 // vorhandene Textur ankommen. Neun Marken-Hashes der Presets stehen in keinem Teil (41 Plätze, vermutlich gestrichene
-// Sponsoren): dort findet auch GetCarPart 0x57ce10 nichts. Die Haube (Plätze 59..66) fehlt auch im Original, ApplyToRide setzt Slot 19 nicht ein.
-// Mit Breitbau gelten für Türen und Seitenteile die Flächen 26..29 (0x57ea80), die Serienteile darunter entfallen.
+// Sponsoren): dort findet auch GetCarPart 0x57ce10 nichts. Die Haube (Plätze 59..66) fehlt auch im Original,
+// ApplyToRide setzt Slot 19 nicht ein. Mit Breitbau gelten für Türen und Seitenteile die Flächen 26..29 (0x57ea80), die
+// Serienteile darunter entfallen.
 NFSU_TEST_DATA(car_preset_decals) {
     const CarCatalog& cat = catalog(game_dir);
-    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    const std::vector<CarPreset> presets =
+        load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
     size_t chosen = 0, shown = 0, unknown = 0, hidden_parts = 0, problems = 0, vinyl_layers = 0;
     for (const CarPreset& p : presets) {
         if (p.car.empty()) continue;
@@ -303,8 +316,10 @@ NFSU_TEST_DATA(car_preset_decals) {
         vinyl_layers += car_vinyl_layers(cat.parts(), p.car, p.parts).size();
         for (const CarPiece& piece : a.pieces) {
             const int slot = static_cast<int>(piece.slot);
-            if (wide) hidden_parts += slot == 1 || slot == 2 || slot == 5 || slot == 10 || (slot >= 22 && slot <= 25);
-            else hidden_parts += slot >= 26 && slot <= 29;
+            if (wide)
+                hidden_parts += slot == 1 || slot == 2 || slot == 5 || slot == 10 || (slot >= 22 && slot <= 25);
+            else
+                hidden_parts += slot >= 26 && slot <= 29;
             hidden_parts += slot == 19;
         }
         for (const auto& [slot, hash] : p.parts) {
@@ -327,8 +342,10 @@ NFSU_TEST_DATA(car_preset_decals) {
                         found = found || (look.texture == string_hash(shape, brand) && cat.has_texture(look.texture) &&
                                           look.translucent);
             }
-            if (found) ++shown;
-            else std::printf("%s: Aufkleber in Slot %d ohne Textur\n", p.key.c_str(), static_cast<int>(slot));
+            if (found)
+                ++shown;
+            else
+                std::printf("%s: Aufkleber in Slot %d ohne Textur\n", p.key.c_str(), static_cast<int>(slot));
         }
     }
     check(chosen == 307 && shown == chosen && unknown == 41,
@@ -346,7 +363,8 @@ NFSU_TEST(car_skin_vinyl_blend) {
         t.pixels = {b, g, r, a};
         return t;
     };
-    const TextureImage image = texture(0, 0, 255, 255), full = texture(255, 255, 255, 255), half = texture(64, 64, 64, 64);
+    const TextureImage image = texture(0, 0, 255, 255), full = texture(255, 255, 255, 255),
+                       half = texture(64, 64, 64, 64);
     SkinLayer layer;
     layer.image = &image;
     layer.mask = &full;
@@ -363,7 +381,8 @@ NFSU_TEST(car_skin_vinyl_blend) {
 // DEFAULTALPHA ein (0x56c3d0) und reiht die Gruppen nicht ein (0x40c910): leere Plätze sind unsichtbar, kein Weiß.
 NFSU_TEST_DATA(car_preset_textures) {
     const CarCatalog& cat = catalog(game_dir);
-    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    const std::vector<CarPreset> presets =
+        load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
     std::set<uint32_t> expected = {0xd563656d, 0x21551b25};  // zwei Lichtschlüssel ohne Ersatz, in keinem Paket
     for (char c = '1'; c <= '8'; ++c) expected.insert(string_hash(std::string("DUMMY_DECAL") + c));
     size_t built = 0, unexpected = 0;
@@ -375,13 +394,14 @@ NFSU_TEST_DATA(car_preset_textures) {
         ++built;
         for (const uint32_t h : a.missing_textures) unexpected += !expected.count(h);
     }
-    check(built == 183 && unexpected == 0, n(built) + " Presets: nur leere Aufkleberplätze und zwei Lichtschlüssel ohne Textur, " +
-                                              "unerwartet " + n(unexpected) + " (GLOBAL_SKIN1 wird zur Lackhaut)");
+    check(built == 183 && unexpected == 0,
+          n(built) + " Presets: nur leere Aufkleberplätze und zwei Lichtschlüssel ohne Textur, " + "unerwartet " +
+              n(unexpected) + " (GLOBAL_SKIN1 wird zur Lackhaut)");
 
     // Gezeichnet sieht EDDIE_SKYLINE mit leeren Aufkleberplätzen aus wie ohne die Aufkleberteile (Slots 19..29),
     // mit den gewählten Aufklebern (59..114) dagegen anders.
-    const auto eddie = std::find_if(presets.begin(), presets.end(),
-                                    [](const CarPreset& p) { return p.key == "EDDIE_SKYLINE"; });
+    const auto eddie =
+        std::find_if(presets.begin(), presets.end(), [](const CarPreset& p) { return p.key == "EDDIE_SKYLINE"; });
     check(eddie != presets.end(), "Preset EDDIE_SKYLINE da");
     if (eddie == presets.end()) return;
     CarOptions chosen, with, without;
@@ -421,7 +441,8 @@ NFSU_TEST_DATA(car_preset_textures) {
             FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY)))
             return pixels;
         for (UINT y = 0; y < desc.Height; ++y) {
-            const auto* row = reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch);
+            const auto* row =
+                reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch);
             pixels.insert(pixels.end(), row, row + desc.Width);
         }
         copy->UnlockRect();
@@ -492,7 +513,8 @@ NFSU_TEST(car_preset_screenshots) {
     if (!dir) return;
     set_background_mode();
     const CarCatalog& cat = catalog(game_dir);
-    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    const std::vector<CarPreset> presets =
+        load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
     Window window("nfsu test preset shots", 1024, 768, false);
     Device device(window.handle(), window.width(), window.height());
     IDirect3DDevice9* d3d = device.get();

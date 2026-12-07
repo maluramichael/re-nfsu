@@ -9,13 +9,18 @@ namespace {
 constexpr float kTwoPi = 6.28318530718f;
 
 // 0x564b10: Winkel in 16-Bit-Einheiten mal 9.587380e-05 (0x6cc980 = 2 pi / 65536).
-float angle_radians(int units) { return float(units & 0xffff) * (kTwoPi / 65536.0f); }
+float angle_radians(int units) {
+    return float(units & 0xffff) * (kTwoPi / 65536.0f);
+}
 
 // _ftol (0x674898): abschneiden Richtung 0.
-int ftol(float x) { return static_cast<int>(x); }
+int ftol(float x) {
+    return static_cast<int>(x);
+}
 
-float frac_toward_zero(float x) { return x - float(ftol(x)); }
-
+float frac_toward_zero(float x) {
+    return x - float(ftol(x));
+}
 
 }  // namespace
 
@@ -83,9 +88,15 @@ Mat4 game_look_at(Vec3 eye, Vec3 target, Vec3 up) {
     const Vec3 s = normalize(cross(f, up));  // 0x40b7a0..: (f.z * -up.y) - (-up.z * f.y) = (f x up).x
     const Vec3 u = normalize(cross(f, s));
     Mat4 r = Mat4::identity();
-    r.m[0][0] = s.x; r.m[0][1] = u.x; r.m[0][2] = f.x;
-    r.m[1][0] = s.y; r.m[1][1] = u.y; r.m[1][2] = f.y;
-    r.m[2][0] = s.z; r.m[2][1] = u.z; r.m[2][2] = f.z;
+    r.m[0][0] = s.x;
+    r.m[0][1] = u.x;
+    r.m[0][2] = f.x;
+    r.m[1][0] = s.y;
+    r.m[1][1] = u.y;
+    r.m[1][2] = f.y;
+    r.m[2][0] = s.z;
+    r.m[2][1] = u.z;
+    r.m[2][2] = f.z;
     Mat4 t = Mat4::identity();
     t.m[3][0] = -eye.x;
     t.m[3][1] = -eye.y;
@@ -96,7 +107,7 @@ Mat4 game_look_at(Vec3 eye, Vec3 target, Vec3 up) {
 Mat4 game_projection_ydown(uint16_t fov, float aspect, float h_stretch, float near_z, float far_z) {
     const int half_h = ftol(float(fov) * h_stretch * 0.5f);  // 0x40de30..0x40de3c
     const int half_v = ftol(float(fov) * aspect * 0.5f);     // 0x40de41..0x40de4b
-    const float q = far_z / (far_z - near_z);                 // 0x40de52..0x40de65
+    const float q = far_z / (far_z - near_z);                // 0x40de52..0x40de65
     Mat4 p;
     p.m[0][0] = std::cos(angle_radians(half_h)) / std::sin(angle_radians(half_h));
     p.m[1][1] = -std::cos(angle_radians(half_v)) / std::sin(angle_radians(half_v));
@@ -112,10 +123,10 @@ HeadlightProjector headlight_projector(const Mat4& car_world) {
     const Vec3 up{car_world.m[2][0], car_world.m[2][1], car_world.m[2][2]};
     const Vec3 pos{car_world.m[3][0], car_world.m[3][1], car_world.m[3][2]};
     HeadlightProjector h;
-    h.eye = pos + forward * 0.0f + up * 0.75f;                           // 0x40a374..0x40a400
-    h.direction = normalize(forward - Vec3{0, 0, 0.1f});                 // 0x40a408..0x40a436
-    h.view = game_look_at(h.eye, h.eye + h.direction, {0, 0, 1});        // 0x40a473
-    const uint16_t fov = uint16_t(ftol(2.5f * 10430.378f));             // 0x40a4bd..0x40a4c9
+    h.eye = pos + forward * 0.0f + up * 0.75f;                                  // 0x40a374..0x40a400
+    h.direction = normalize(forward - Vec3{0, 0, 0.1f});                        // 0x40a408..0x40a436
+    h.view = game_look_at(h.eye, h.eye + h.direction, {0, 0, 1});               // 0x40a473
+    const uint16_t fov = uint16_t(ftol(2.5f * 10430.378f));                     // 0x40a4bd..0x40a4c9
     h.projection = game_projection_ydown(fov, 0.6002401f, 1.0f, 1.0f, 100.0f);  // Typ 8: 0x40de0f..0x40de1b
     h.view_projection = h.view * h.projection;
     return h;
@@ -133,7 +144,7 @@ std::array<uint32_t, 64> headlight_ramp_texels() {
     for (int i = 33; i <= 48; ++i) t[size_t(i)] = 0xffffffffu;  // Byte 0x84..0xc0
     uint32_t v = 0xef;
     for (int i = 49; i <= 62; ++i, v -= 0x10) t[size_t(i)] = v * 0x01010101u;  // 0xc4..0xf8
-    t[63] = 0;  // 0xfc
+    t[63] = 0;                                                                 // 0xfc
     return t;
 }
 
@@ -158,7 +169,7 @@ int texture_anim_frame(int fps, int count, float seconds) {
 
 bool lamp_mirror_height(float lamp_z, float ground_z, float& mirror_z) {
     if (std::fabs(ground_z - lamp_z) < 0.05f) return false;  // 0x544897..0x5448ab
-    mirror_z = ground_z - (lamp_z - ground_z);                // 0x5448b4..0x5448bc
+    mirror_z = ground_z - (lamp_z - ground_z);               // 0x5448b4..0x5448bc
     return true;
 }
 

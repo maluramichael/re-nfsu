@@ -62,8 +62,10 @@ void fill_drag_stats(PackagePlayer& p, const DragStats& s) {
     const uint32_t titles[5] = {0xf9d7f4c2, 0xab44ed8b, 0x5d304669, 0x680ac597, 0x050b14e9};
     for (int i = 0; i < 5; ++i)
         if (const int o = find_named(p, "DataName_" + std::to_string(i + 1)); o >= 0) p.set_label(o, titles[i]);
-    if (s.retired_label == 0) set_named_text(p, "Data_1", s.time);
-    else if (const int o = find_named(p, "Data_1"); o >= 0) p.set_label(o, s.retired_label);
+    if (s.retired_label == 0)
+        set_named_text(p, "Data_1", s.time);
+    else if (const int o = find_named(p, "Data_1"); o >= 0)
+        p.set_label(o, s.retired_label);
     set_named_text(p, "Data_2", s.behind);
     set_named_text(p, "Data_3", std::to_string(s.top_speed_kmh) + " KM/H");
     set_named_text(p, "Data_4", std::to_string(s.perfect) + "/" + std::to_string(s.shifts));
@@ -111,8 +113,10 @@ void fill_post_race_menu(PackagePlayer& p, const std::vector<PostRaceButton>& bu
         p.set_label(o, b.label);
         const int caption = find_named(p, "Button_" + n);
         if (caption >= 0) p.set_label(caption, b.label);
-        if (b.action == PostRaceAction::Statistics) p.set_enabled(o, false);
-        else if (focus < 0 || b.action == PostRaceAction::NextRace) focus = o;
+        if (b.action == PostRaceAction::Statistics)
+            p.set_enabled(o, false);
+        else if (focus < 0 || b.action == PostRaceAction::NextRace)
+            focus = o;
     }
     p.set_focus(focus);
 }

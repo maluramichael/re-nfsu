@@ -95,10 +95,13 @@ std::string movie_path(const std::string& game_dir, const std::string& name) {
 struct IntegerXa {
     int last = 0, before = 0;
 
-    void block(ByteView chunk, size_t channel, size_t channels, std::vector<int16_t>& out, size_t first, size_t samples) {
+    void block(ByteView chunk, size_t channel, size_t channels, std::vector<int16_t>& out, size_t first,
+               size_t samples) {
         static const int kLast[4] = {0, 240, 460, 392}, kBefore[4] = {0, 0, -208, -220};
         size_t o = 0xc + 4 * channels + chunk.read<uint32_t>(0xc + 4 * channel);
-        const auto be16 = [&](size_t at) { return int16_t((chunk.read<uint8_t>(at) << 8) | chunk.read<uint8_t>(at + 1)); };
+        const auto be16 = [&](size_t at) {
+            return int16_t((chunk.read<uint8_t>(at) << 8) | chunk.read<uint8_t>(at + 1));
+        };
         for (size_t done = 0; done < samples; done += 28) {
             int16_t* to = out.data() + (first + done) * channels + channel;
             const int head = chunk.read<uint8_t>(o++);
@@ -185,7 +188,9 @@ BitWriter brighten(int step) {
     return b;
 }
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 bool all_equal(const std::vector<uint8_t>& v, int value) {
     return !v.empty() && std::all_of(v.begin(), v.end(), [&](uint8_t x) { return x == value; });
@@ -240,7 +245,8 @@ NFSU_TEST(movie_yuv_video_range) {
 NFSU_TEST(movie_file_names) {
     const auto has = [](const std::string& base, const std::string& file) {
         const auto c = movie_name_candidates(base);
-        return std::any_of(c.begin(), c.end(), [&](const std::string& s) { return _stricmp(s.c_str(), file.c_str()) == 0; });
+        return std::any_of(c.begin(), c.end(),
+                           [&](const std::string& s) { return _stricmp(s.c_str(), file.c_str()) == 0; });
     };
     check(movie_name_candidates("e3_title").front() == "e3_title", "Grundname zuerst");
     check(has("logo_eng", "logo_ger") && has("thx_logo", "THX_logo"), "Vorspann auf Deutsch");
@@ -304,10 +310,12 @@ NFSU_TEST_DATA(movie_video_matches_reference) {
               entry.first + ": " + std::to_string(sums.size()) + " Bilder wie ffmpeg" +
                   (bad == size_t(-1) ? "" : ", erstes abweichendes Bild " + std::to_string(bad)));
     }
-    if (!films) std::printf("     keine Filme im Spielverzeichnis\n");
+    if (!films)
+        std::printf("     keine Filme im Spielverzeichnis\n");
     else
-        std::printf("     %u Filme, %u Bilder (%u hinter SCEl, die ffmpeg verwirft), %.2f ms je Bild, höchstens %.1f ms\n",
-                    unsigned(films), unsigned(frames), unsigned(extra), seconds * 1000 / double(frames), worst * 1000);
+        std::printf(
+            "     %u Filme, %u Bilder (%u hinter SCEl, die ffmpeg verwirft), %.2f ms je Bild, höchstens %.1f ms\n",
+            unsigned(films), unsigned(frames), unsigned(extra), seconds * 1000 / double(frames), worst * 1000);
 }
 
 // Ton: Die Blöcke des Demuxers ergeben mit Ganzzahlrechnung bitgleich die Ausgabe von ffmpeg. Die Engine
@@ -331,8 +339,8 @@ NFSU_TEST_DATA(movie_audio_matches_reference) {
         const size_t expected = size_t(std::strtoul(head[2].c_str(), nullptr, 10));
         const nfsu::audio::PcmSound game = movie.decode_audio();
 
-        std::vector<int16_t> integer;           // wie ffmpeg
-        std::vector<int16_t> aligned;           // Spielausgabe an denselben Stellen
+        std::vector<int16_t> integer;  // wie ffmpeg
+        std::vector<int16_t> aligned;  // Spielausgabe an denselben Stellen
         std::vector<IntegerXa> state(channels);
         size_t at = 0;  // Proben je Kanal vor diesem Block
         for (size_t b = 0; b < movie.audio_block_count(); ++b) {
@@ -377,9 +385,10 @@ NFSU_TEST_DATA(movie_audio_matches_reference) {
         return;
     }
     const double mean = total / double(compared);
-    std::printf("     Spiel-Dekoder gegen ffmpeg: %.2f %% gleich, Mittel %.2f Stufen, %u von %u Proben mehr als 64 "
-                "daneben, größte Abweichung %d\n",
-                100.0 * double(equal) / double(compared), mean, unsigned(far_off), unsigned(compared), worst);
+    std::printf(
+        "     Spiel-Dekoder gegen ffmpeg: %.2f %% gleich, Mittel %.2f Stufen, %u von %u Proben mehr als 64 "
+        "daneben, größte Abweichung %d\n",
+        100.0 * double(equal) / double(compared), mean, unsigned(far_off), unsigned(compared), worst);
     check(mean < 32.0, "mittlere Abweichung unter 32 von 32768 (Rundung von ffmpeg)");
     check(far_off < 200, "mehr als 64 Stufen daneben nur an Übersteuerungen");
 }
@@ -389,8 +398,9 @@ NFSU_TEST_DATA(movie_player_timing) {
     if (!nfsu::file_exists(path)) return;
     const EaMovie movie(nfsu::read_file(path));
     check(movie.width() == 512 && movie.height() == 256 && movie.frame_count() == 151, "THX: 512 x 256, 151 Bilder");
-    check(std::fabs(movie.frame_seconds() - 1001.0 / 30000.0) < 1e-12 && movie.duration() > 5.9 && movie.duration() < 6.1,
-          "29,97 Bilder je Sekunde, der Ton bestimmt die Länge (6 s)");
+    check(
+        std::fabs(movie.frame_seconds() - 1001.0 / 30000.0) < 1e-12 && movie.duration() > 5.9 && movie.duration() < 6.1,
+        "29,97 Bilder je Sekunde, der Ton bestimmt die Länge (6 s)");
     MoviePlayer p(movie);
     check(!p.frame() && p.advance(0) && p.decoded_frames() == 1, "erstes Bild sofort");
     check(!p.advance(0.02) && p.advance(0.02) && p.decoded_frames() == 2, "zweites Bild nach 33 ms");

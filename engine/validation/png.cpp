@@ -41,19 +41,26 @@ private:
 
 // Feste Literal/Längen-Codes, RFC 1951 Abschnitt 3.2.6.
 void put_literal(BitWriter& w, uint32_t sym) {
-    if (sym < 144) w.put_code(0x30 + sym, 8);
-    else if (sym < 256) w.put_code(0x190 + (sym - 144), 9);
-    else if (sym < 280) w.put_code(sym - 256, 7);
-    else w.put_code(0xc0 + (sym - 280), 8);
+    if (sym < 144)
+        w.put_code(0x30 + sym, 8);
+    else if (sym < 256)
+        w.put_code(0x190 + (sym - 144), 9);
+    else if (sym < 280)
+        w.put_code(sym - 256, 7);
+    else
+        w.put_code(0xc0 + (sym - 280), 8);
 }
 
 // Längen- und Abstandscodes, RFC 1951 Abschnitt 3.2.5.
 constexpr uint16_t kLengthBase[29] = {3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
                                       31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
-constexpr uint8_t kLengthExtra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-constexpr uint16_t kDistBase[30] = {1,   2,   3,   4,   5,   7,    9,    13,   17,   25,   33,   49,   65,    97,    129,
-                                    193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
-constexpr uint8_t kDistExtra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+constexpr uint8_t kLengthExtra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
+                                      2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+constexpr uint16_t kDistBase[30] = {1,    2,    3,    4,    5,    7,    9,    13,    17,    25,
+                                    33,   49,   65,   97,   129,  193,  257,  385,   513,   769,
+                                    1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+constexpr uint8_t kDistExtra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
+                                    6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
 void put_match(BitWriter& w, uint32_t length, uint32_t distance) {
     int li = 28;
@@ -69,7 +76,9 @@ void put_match(BitWriter& w, uint32_t length, uint32_t distance) {
 constexpr uint32_t kWindow = 32768, kMinMatch = 3, kMaxMatch = 258, kMaxChain = 48;
 constexpr uint32_t kHashBits = 15;
 
-uint32_t hash3(const uint8_t* p) { return ((uint32_t(p[0]) << 10) ^ (uint32_t(p[1]) << 5) ^ p[2]) & ((1u << kHashBits) - 1); }
+uint32_t hash3(const uint8_t* p) {
+    return ((uint32_t(p[0]) << 10) ^ (uint32_t(p[1]) << 5) ^ p[2]) & ((1u << kHashBits) - 1);
+}
 
 void put_be32(std::vector<uint8_t>& v, uint32_t x) {
     for (int s = 24; s >= 0; s -= 8) v.push_back(uint8_t(x >> s));
@@ -182,11 +191,20 @@ std::vector<uint8_t> encode_png(uint32_t width, uint32_t height, const std::vect
                 const int a = x >= 3 ? cur[x - 3] : 0, b = up[x], c = x >= 3 ? up[x - 3] : 0;
                 uint8_t v = cur[x];
                 switch (f) {
-                    case 1: v = uint8_t(v - a); break;
-                    case 2: v = uint8_t(v - b); break;
-                    case 3: v = uint8_t(v - ((a + b) >> 1)); break;
-                    case 4: v = uint8_t(v - paeth(a, b, c)); break;
-                    default: break;
+                    case 1:
+                        v = uint8_t(v - a);
+                        break;
+                    case 2:
+                        v = uint8_t(v - b);
+                        break;
+                    case 3:
+                        v = uint8_t(v - ((a + b) >> 1));
+                        break;
+                    case 4:
+                        v = uint8_t(v - paeth(a, b, c));
+                        break;
+                    default:
+                        break;
                 }
                 candidate[x] = v;
                 sum += v < 128 ? v : 256 - v;

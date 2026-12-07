@@ -34,17 +34,17 @@ struct RacerAiTuning {
 RacerAiTuning load_racer_ai_tuning(const ChunkFile& globalb);
 
 struct RubberBandInput {
-    int skill = 4;              // 0..9 (vtable+0x58 des KI-Fahrers)
-    float race_seconds = 0;     // Rennuhr [0x73619c]+0x14 in Sekunden
-    float gap_m = 0;            // d: Fortschritt KI minus Spieler mal Routenlänge
-    float speed_ai = 0;         // car+0x3d4 (Drag: +0x3d0)
-    float speed_player = 0;     // car+0x3d4
-    int place_ai = 1;           // +0xa
+    int skill = 4;           // 0..9 (vtable+0x58 des KI-Fahrers)
+    float race_seconds = 0;  // Rennuhr [0x73619c]+0x14 in Sekunden
+    float gap_m = 0;         // d: Fortschritt KI minus Spieler mal Routenlänge
+    float speed_ai = 0;      // car+0x3d4 (Drag: +0x3d0)
+    float speed_player = 0;  // car+0x3d4
+    int place_ai = 1;        // +0xa
     int place_player = 1;
-    int laps = 2;               // [0x78a31c]
-    bool open_route = false;    // [0x78a318]
-    int event_class = 0;        // [0x78a300] (EventDesc +0x134)
-    float strength = 1.0f;      // S = [0x78a404], Schnellrennen 1.0
+    int laps = 2;             // [0x78a31c]
+    bool open_route = false;  // [0x78a318]
+    int event_class = 0;      // [0x78a300] (EventDesc +0x134)
+    float strength = 1.0f;    // S = [0x78a404], Schnellrennen 1.0
 };
 
 // Rohwert der Skala (ctx+0x4b8). Das Fahrzeug bekommt max(Wert, 1).

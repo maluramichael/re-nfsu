@@ -4,10 +4,10 @@
 
 #include <vector>
 
+#include "../app/options.h"
 #include "check.h"
 #include "config/settings.h"
 #include "core/file.h"
-#include "../app/options.h"
 
 namespace nfsu::test {
 
@@ -23,7 +23,8 @@ NFSU_TEST(settings_ini_and_command_line) {
     const std::string text = format_settings(s, "# alt\nwindow = borderless\nmod_dir = mods\nskip_intro = 1\n");
     Settings back;
     parse_settings(text, back);
-    check(!back.skip_intro && back.display.mode == WindowMode::Windowed, "bekannte Werte kommen aus s, nicht aus der alten Datei");
+    check(!back.skip_intro && back.display.mode == WindowMode::Windowed,
+          "bekannte Werte kommen aus s, nicht aus der alten Datei");
     check(text.find("mod_dir = mods") != std::string::npos, "unbekannter Schlüssel bleibt erhalten");
 
     auto parse = [](std::vector<const char*> args) {

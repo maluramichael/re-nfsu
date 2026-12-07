@@ -56,13 +56,27 @@ Record read_record(ByteView r) {
 bool to_pixel_format(uint32_t gpu, PixelFormat& out, bool& paletted) {
     paletted = false;
     switch (gpu) {
-        case kFmtP8: out = PixelFormat::A8R8G8B8; paletted = true; return true;
-        case kFmtA8R8G8B8: out = PixelFormat::A8R8G8B8; return true;
-        case kFmtX8R8G8B8: out = PixelFormat::X8R8G8B8; return true;
-        case kFmtDXT1: out = PixelFormat::DXT1; return true;
-        case kFmtDXT3: out = PixelFormat::DXT3; return true;
-        case kFmtDXT5: out = PixelFormat::DXT5; return true;
-        default: return false;
+        case kFmtP8:
+            out = PixelFormat::A8R8G8B8;
+            paletted = true;
+            return true;
+        case kFmtA8R8G8B8:
+            out = PixelFormat::A8R8G8B8;
+            return true;
+        case kFmtX8R8G8B8:
+            out = PixelFormat::X8R8G8B8;
+            return true;
+        case kFmtDXT1:
+            out = PixelFormat::DXT1;
+            return true;
+        case kFmtDXT3:
+            out = PixelFormat::DXT3;
+            return true;
+        case kFmtDXT5:
+            out = PixelFormat::DXT5;
+            return true;
+        default:
+            return false;
     }
 }
 
@@ -119,10 +133,13 @@ TextureImage build_image(const ChunkFile& file, const Pack& pack, const Record& 
 
 size_t mip_level_bytes(PixelFormat format, uint32_t w, uint32_t h) {
     switch (format) {
-        case PixelFormat::DXT1: return size_t((w + 3) / 4) * ((h + 3) / 4) * 8;
+        case PixelFormat::DXT1:
+            return size_t((w + 3) / 4) * ((h + 3) / 4) * 8;
         case PixelFormat::DXT3:
-        case PixelFormat::DXT5: return size_t((w + 3) / 4) * ((h + 3) / 4) * 16;
-        default: return size_t(w) * h * 4;
+        case PixelFormat::DXT5:
+            return size_t((w + 3) / 4) * ((h + 3) / 4) * 16;
+        default:
+            return size_t(w) * h * 4;
     }
 }
 

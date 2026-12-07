@@ -13,10 +13,10 @@ namespace nfsu::media {
 namespace {
 
 // Standard-Intramatrix aus ISO 11172-2, zeilenweise.
-constexpr int kIntraMatrix[64] = {
-    8,  16, 19, 22, 26, 27, 29, 34,  16, 16, 22, 24, 27, 29, 34, 37,  19, 22, 26, 27, 29, 34, 34, 38,
-    22, 22, 26, 27, 29, 34, 37, 40,  22, 26, 27, 29, 32, 35, 40, 48,  26, 27, 29, 32, 35, 40, 48, 58,
-    26, 27, 29, 34, 38, 46, 56, 69,  27, 29, 35, 38, 46, 56, 69, 83};
+constexpr int kIntraMatrix[64] = {8,  16, 19, 22, 26, 27, 29, 34, 16, 16, 22, 24, 27, 29, 34, 37,
+                                  19, 22, 26, 27, 29, 34, 34, 38, 22, 22, 26, 27, 29, 34, 37, 40,
+                                  22, 26, 27, 29, 32, 35, 40, 48, 26, 27, 29, 32, 35, 40, 48, 58,
+                                  26, 27, 29, 34, 38, 46, 56, 69, 27, 29, 35, 38, 46, 56, 69, 83};
 
 // Zickzack-Reihenfolge der Koeffizienten (Position im Bitstrom -> Platz im 8x8-Block) und die Kehrwerte der
 // AAN-Skalierung in 1/4096, mit denen die Quantisierung in die IDCT unten eingerechnet wird.
@@ -47,7 +47,9 @@ const BlockTables& block_tables() {
 
 using Block = std::array<int16_t, 64>;
 
-uint8_t clip_pixel(int v) { return uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v)); }
+uint8_t clip_pixel(int v) {
+    return uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v));
+}
 
 // Eine Zeile oder Spalte der Ganzzahl-IDCT, die EA in TGQ, TQI und MAD benutzt (AAN-Schema, Festkomma 8/9 Bit).
 // Die Reihenfolge der Schiebungen bestimmt die Rundung und damit die Bitgleichheit.
@@ -90,7 +92,9 @@ void idct_put(Block& block, uint8_t* dst, int stride) {
 }
 
 // Betrag eines Wechselanteils nach der Quantisierung, immer ungerade gemacht.
-int dequantise(int magnitude, int quant) { return (((magnitude * quant) >> 4) - 1) | 1; }
+int dequantise(int magnitude, int quant) {
+    return (((magnitude * quant) >> 4) - 1) | 1;
+}
 
 void read_intra_block(MadBitReader& bits, const std::array<int, 64>& quant, Block& block) {
     block.fill(0);
@@ -196,9 +200,12 @@ const YuvFrame& MadDecoder::decode(ByteView chunk) {
             int dx = 0, dy = 0;
             if (predicted) {
                 bool has_vector = true;
-                if (bits.get(1)) moved = 63;
-                else if (bits.get(1)) moved = bits.get(6);
-                else has_vector = false;
+                if (bits.get(1))
+                    moved = 63;
+                else if (bits.get(1))
+                    moved = bits.get(6);
+                else
+                    has_vector = false;
                 if (has_vector) {
                     dx = read_motion(bits);
                     dy = read_motion(bits);

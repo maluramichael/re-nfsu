@@ -20,12 +20,12 @@
 namespace nfsu::fx {
 
 struct ParticleEmitterDef {
-    std::string name;            // +0x180 (64 Byte), z. B. "XETT_RoadSk_SmkA"
-    std::string texture_name;    // +0x1c0
-    std::string group;           // +0x1f0, Effektgruppe: Oberflächen-Emitter (XETT_ROAD_SK) oder CARFX_NITRO usw.
-    uint32_t key = 0;            // +0x08 = bStringHash(name), Schlüssel für ParticleEmitter_Bind 0x402b40
-    uint32_t texture_hash = 0;   // +0x0c, Particle_Load 0x402820 -> Texture_FindByHash
-    uint32_t group_hash = 0;     // bStringHash(group), zum Nachschlagen (im Spiel über die Emitterlisten)
+    std::string name;           // +0x180 (64 Byte), z. B. "XETT_RoadSk_SmkA"
+    std::string texture_name;   // +0x1c0
+    std::string group;          // +0x1f0, Effektgruppe: Oberflächen-Emitter (XETT_ROAD_SK) oder CARFX_NITRO usw.
+    uint32_t key = 0;           // +0x08 = bStringHash(name), Schlüssel für ParticleEmitter_Bind 0x402b40
+    uint32_t texture_hash = 0;  // +0x0c, Particle_Load 0x402820 -> Texture_FindByHash
+    uint32_t group_hash = 0;    // bStringHash(group), zum Nachschlagen (im Spiel über die Emitterlisten)
 
     // Bytes +0x18..+0x1f
     uint8_t direction_mode = 0;  // +0x18: 0 Kegel um die Hochachse des Emitters, sonst Kurs 360° + Neigung (0x4030e4)
