@@ -30,7 +30,7 @@ XP-Testrechner teilen sich mehrere Sessions und der Autor: vor jedem Start `xpct
 
 - Alles Eingecheckte ist öffentlich, auch `CLAUDE.md`, `docs/handover.md` und die ganze History (der Autor, 05.12.2026: normale History statt Snapshots, interne Angaben wie Rechnernamen, Pfade und Kartennummern dürfen drin stehen). Nie Zugangsdaten, Tokens, Seriennummern. Was nicht raus soll, liegt unter `.local/`.
 - Die History ist am 05.12.2026 per `git filter-repo` bereinigt: SafeDisc-Analyse, Speicherabbilder, Hook-DLL, Ghidra-Skripte und Exe-Tabellen der Phase vom 28. bis 30.11. sind entfernt. Sicherung des alten Stands nur lokal: `.local/re-nfsu-vor-filter-repo-20261205.bundle`.
-- README und LICENSE (MIT, Michael Malura) englisch; README ohne Claude, mit den zwei Badges unter dem Titel. `docs/` bleibt deutsch.
+- README, LICENSE und NOTICE englisch. Lizenz Apache-2.0 (unveränderter Text in LICENSE), Copyright und Bitte um Nennung von Michael Malura in NOTICE (Karte 3637); `common/` behält seine MIT-Kopfzeilen (Playbook-Kopie, nie im Projekt ändern). README ohne Claude, unter dem Titel die zwei Badges und das Apache-2.0-Badge. `docs/` bleibt deutsch.
 - Kein Code aus dem Caliko06-Klon übernehmen (nur Wissen, Herkunft nennen). Keine Spieldaten, Texturen, entschlüsselten `.efx` und nichts zur SafeDisc-Entfernung einchecken. Bildschirmfotos des eigenen Nachbaus gehören nach `docs/images/` (JPEG, in der README verlinkt, der Autor, 02.12.2026); die Galerie erzeugt `tools/shots.ps1` aus `docs/images/shots.txt`, vor einem Push mit sichtbaren Änderungen neu aufnehmen. Ganze Tabellen aus der Exe (mehr als etwa 16 Werte) sind ein offener Punkt der Inhaltsprüfung vom 30.11.2026; neue nicht ohne Rückfrage hinzufügen.
 
 ## Playbook (gemeinsames Handbuch aller re-Projekte)

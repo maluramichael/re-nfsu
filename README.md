@@ -2,6 +2,7 @@
 
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-nfsu)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-nfsu)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 A new engine for Need for Speed Underground (PC, 2003), written from scratch in C++17 with Direct3D 9 and built to run on Windows XP. It reads the data files of an original installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.
 
@@ -98,7 +99,9 @@ File formats, names and much of the game's behaviour were learned from the docum
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE). This project is not affiliated with or endorsed by Electronic Arts. Need for Speed is a trademark of Electronic Arts Inc.
+Apache License 2.0, see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Please credit Michael Malura (malura.de) when you use this code.
+
+This project is not affiliated with or endorsed by Electronic Arts. Need for Speed is a trademark of Electronic Arts Inc.
 
 ## More reverse engineering projects
 

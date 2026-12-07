@@ -1,9 +1,10 @@
 # re-nfsu-setup.exe: Setup für Spieler ohne Build-Umgebung (docs/installer.md). Bringt nfsu.exe und den Launcher als
 # RCDATA mit, keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime, Subsystem 5.01).
 
-# 2000: Engine, 2001: Launcher (IDR_ENGINE, IDR_LAUNCHER in resource.h).
+# 2000: Engine, 2001: Launcher, 2002: LICENSE, 2003: NOTICE (IDR_* in resource.h).
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
-     CONTENT "2000 RCDATA \"$<TARGET_FILE:nfsu>\"\n2001 RCDATA \"$<TARGET_FILE:re_nfsu_launcher>\"\n")
+     CONTENT "2000 RCDATA \"$<TARGET_FILE:nfsu>\"\n2001 RCDATA \"$<TARGET_FILE:re_nfsu_launcher>\"\n"
+             "2002 RCDATA \"${CMAKE_SOURCE_DIR}/LICENSE\"\n2003 RCDATA \"${CMAKE_SOURCE_DIR}/NOTICE\"\n")
 add_executable(re_nfsu_setup WIN32 setup.cpp installer.cpp installer.h resource.h setup.rc
                ${CMAKE_SOURCE_DIR}/winui/dialog.manifest "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
 add_dependencies(re_nfsu_setup nfsu re_nfsu_launcher)

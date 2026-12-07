@@ -16,6 +16,7 @@ namespace {
 const wchar_t kEngineName[] = L"nfsu.exe";
 const wchar_t kLauncherName[] = L"re-nfsu-launcher.exe";
 const wchar_t kSetupName[] = L"re-nfsu-setup.exe";
+const wchar_t* const kLegalNames[] = {L"LICENSE.txt", L"NOTICE.txt"};  // IDR_LICENSE, IDR_NOTICE
 const wchar_t kLinkName[] = L"re-nfsu.lnk";  // zeigt auf den Launcher
 const wchar_t kTestKey[] = L"Software\\re-nfsu-test";
 
@@ -132,6 +133,11 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
         error = L"Could not write to " + dir + L". Is the game or the launcher still running?";
         return false;
     }
+    if (!write_payload(IDR_LICENSE, dir + L"\\" + kLegalNames[0]) ||
+        !write_payload(IDR_NOTICE, dir + L"\\" + kLegalNames[1])) {
+        error = L"Could not write the license files to " + dir + L".";
+        return false;
+    }
     // Kopie des Setups zum Deinstallieren. Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = setup_copy(layout);
     if (!running_from_copy(layout) && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
@@ -178,6 +184,7 @@ bool uninstall(const Layout& layout, std::wstring& error) {
         }
     }
     for (const wchar_t* log : {L"nfsu.log", L"launcher.log"}) DeleteFileW((dir + L"\\" + log).c_str());
+    for (const wchar_t* legal : kLegalNames) DeleteFileW((dir + L"\\" + legal).c_str());
     DeleteFileW((layout.start_menu_dir + L"\\" + kLinkName).c_str());
     RemoveDirectoryW(layout.start_menu_dir.c_str());
     DeleteFileW((layout.desktop_dir + L"\\" + kLinkName).c_str());
