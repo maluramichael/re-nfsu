@@ -56,6 +56,7 @@ NFSU_TEST_DATA(career_presets_without_paint) {
         if (p.slot == static_cast<uint8_t>(CarSlot::BasePaint)) paints.insert(p.part_hash);
 
     uint32_t dummy = string_hash("DUMMY_SKIN1");  // nicht const: v141 warnt sonst beim Rechnen zur Übersetzungszeit
+    check(catalog.material(string_hash("DEFAULT")) != nullptr, "Material DEFAULT vorhanden");
     const CarMaterialConstants fallback = car_material_constants(catalog.material(string_hash("DEFAULT")));
     std::set<uint32_t> unpainted;
     for (const CarPreset& p : presets) {
