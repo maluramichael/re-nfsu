@@ -637,9 +637,10 @@ private:
                     wanted.push_back(string_hash(v.texture + "_MASK"));
                 }
                 vinyl_textures = load_texture_packs(ChunkFile::load(vinyl_file), &wanted);
-                // VINYLS.BIN speichert die Palette als B G R A (der Mischer 0x5a8a50 liest sie roh als D3D-Pixel),
-                // anders als die übrigen Pakete: den Tausch von load_texture_packs zurücknehmen. Sonst wirkt die erste
-                // Vinylfarbe nicht (einfarbige Vinyls sind rein rot gemalt) und die Logos tauschen Rot und Blau.
+                // VINYLS.BIN (alle Records P8) speichert die Palette als B G R A, anders als die übrigen Pakete: den
+                // Tausch von load_texture_packs zurücknehmen. Gefolgert aus den Daten und aus der Gewichtung im Mischer
+                // 0x5a8a50; sonst wirkt die erste Vinylfarbe nicht (einfarbige Vinyls sind rein rot gemalt) und die
+                // Logos tauschen Rot und Blau.
                 for (TextureImage& t : vinyl_textures)
                     if (t.format == PixelFormat::A8R8G8B8)
                         for (size_t i = 0; i + 3 < t.pixels.size(); i += 4) std::swap(t.pixels[i], t.pixels[i + 2]);

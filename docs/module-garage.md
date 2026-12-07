@@ -79,7 +79,7 @@ Darstellung (0x56a130, 0x56dc30, CompositeSkin 0x5a9ce0, **V**):
 
 ### Vinyls
 
-Die Paletten in `Cars/<AUTO>/VINYLS.BIN` sind als B G R A gespeichert, nicht als R G B A wie in den übrigen Paketen: der Mischer 0x5a8a50 liest sie roh als D3D-Pixel. Belege in den Daten (MIATA): einfarbige Vinyls sind damit rein rot (erste Farbe), zweifarbige rot und grün, und das AutoZone-Logo ist rot. Vor dieser Karte war Rot mit Blau vertauscht, auch an den Gegnern **(V)**.
+Die Paletten in `Cars/<AUTO>/VINYLS.BIN` (alle 17522 Texturen der 39 Autos sind P8) sind als B G R A gespeichert, nicht als R G B A wie in den übrigen Paketen. Das ist gefolgert: der Mischer 0x5a8a50 gewichtet die erste Farbe mit Byte 2 des Pixels, und in den Daten (MIATA) sind damit einfarbige Vinyls rein rot, zweifarbige rot und grün, und das AutoZone-Logo ist rot. Vor dieser Karte war Rot mit Blau vertauscht, auch an den Gegnern.
 
 | Regel | Quelle |
 |---|---|
