@@ -38,7 +38,7 @@ Race | Circuit, sprint, knockout and lap counting | race_laps_closed_1001,race_s
 Race | Drift scoring | drift_scoring,drift_race_sim
 Race | Drag races | drag_shift_rules,drag_launch,drag_manual_shift,drag_engine_blows,drag_setup,drag_lane_change,drag_player_race,drag_ai_race,drag_ai_setups,drag_career_pilot,drag_hud_model
 Race | AI opponents on all tracks | race_ai_lap_1001,race_ai_all_tracks,rubber_band_tuning
-Race | Traffic | -
+Race | Traffic | traffic_road_networks_all_tracks,traffic_models_assemble,traffic_start_grid,traffic_recycles_around_player,traffic_stops_or_passes_obstacle,traffic_hit_gets_physics,traffic_level_per_race,traffic_race_sim,traffic_drag_race
 Race | Time trial mode with records | -
 Race | Sparks, light trails and damage-free scrapes | -
 Race | Split screen | -

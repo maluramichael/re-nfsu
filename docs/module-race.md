@@ -174,7 +174,7 @@ Rennbedingung 2, Karriere-Rennart 4 (Events 7, 15, 26, 47, 68, 77, 97). Stand 07
 | Anzeige | Das HUD zählt die Restzeit herunter (bei uns nicht nachgebaut) | V 0x4a1820 |
 | Verkehr | `+0x134` der Eventzeile wählt die Verkehrsstufe; über 0 setzt 0x4b3ac0 auf Sprintstrecken 12 Autos. Events 15, 26, 47 und 97 haben Verkehr, 7, 68 und 77 nicht | V 0x4b5df0, 0x4b3ac0 |
 
-Verkehr fehlt bei uns. Er macht das Original schwerer, erklärt also nicht, warum unsere Zeiten zu lang sind.
+Seit Karte 3457 fährt der Verkehr mit (`module-traffic.md`), außer beim Prüffahrer (`-autodrive`), der ihn nicht sieht. Die Zeiten unten sind ohne Verkehr gemessen. Er macht das Original schwerer, erklärt also nicht, warum unsere Zeiten zu lang sind.
 
 ### Was vorher kaputt war
 
@@ -248,7 +248,7 @@ Offen:
 - `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
 - KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
-- Zeitfahrten fahren als Sprint allein, ohne Verkehr und ohne Restzeitanzeige (siehe oben, ebenso Lap Knock Out). Drift, Drag und Aufholhilfe: `module-drift.md`, `module-drag.md`, `rubber_band.h`.
+- Zeitfahrten fahren als Sprint allein und ohne Restzeitanzeige (siehe oben, ebenso Lap Knock Out). Verkehr: `module-traffic.md`. Drift, Drag und Aufholhilfe: `module-drift.md`, `module-drag.md`, `rubber_band.h`.
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 

@@ -55,6 +55,10 @@ engine/assets, engine/audio       parse the original formats into plain structs
 
 Nothing from the installation is converted or cached on disk. Files are read when a mode starts.
 
+## Traffic
+
+Traffic crosses four layers. `engine/assets/road_network` reads the road graph of a track (sections, lanes, links, spawn points). `engine/game/traffic` runs it without graphics: placing and recycling cars around the player, driving them along their lane, giving a car vehicle physics once it is hit. Its random numbers come from `RaceSetup::seed`. `engine/game/race_simulation` owns it next to the racers, so race ranking never sees traffic, and hands it to the opponents as `RoadObstacle`s. `engine/scene/traffic_models` draws it from plain poses, since `scene` must not include `game`; `app/race_mode` connects the two. See `docs/module-traffic.md`.
+
 ## The main loop
 
 `app/main.cpp` reads the command line (`app/options.h`) and `nfsu.ini` (`engine/config/settings.h`, precedence: command line, ini, default), opens window and device (`app/display.h`) and runs one `Mode` at a time (`app/mode.h`):
