@@ -91,6 +91,10 @@ struct CarInfo {
     std::string name;      // Datensatz+0x0
     std::string geometry;  // Datensatz+0x40, z.B. CARS\RX7\GEOMETRY.BIN
     bool tuner = false;    // Datensatz+0xc54 == 0 (20 Tuner, 15 Verkehrsautos mit 2; tuning.md Abschnitt 1)
+    // Datensatz+0xd8 (char): PhysicsMover 0x476840 schreibt ihn nach Engine+0x74 (0x476c26..0x476c30), 0x46cff0
+    // multipliziert das Motormoment nur dann mit 1.05 (0x700024). Bei allen 35 Autos 0, in GLOBALB.BUN wie im
+    // Speicherabbild; einen anderen Schreiber von Engine+0x74 gibt es nicht.
+    bool torque_boost = false;
 
     Vec3 cg_offset;        // phys+0x0..0x8: Schwerpunkt relativ zum Modellursprung (0x477100 -> body+0x1d0, Schalter 0x6ffde4 = 1)
     std::array<CarWheelInfo, 4> wheels{};

@@ -50,6 +50,7 @@ CarInfo parse_record(const ByteView& r) {
     c.name = r.read_string(0x0, 0x20);
     c.geometry = r.read_string(0x40, 0x40);
     c.tuner = r.read<uint32_t>(0xc54) == 0;
+    c.torque_boost = r.read<int8_t>(0xd8) != 0;
 
     const ByteView p = r.sub(kPhys, kRecordSize - kPhys);
     c.cg_offset = read_vec3(p, 0x0);

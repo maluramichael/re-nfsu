@@ -8,6 +8,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/racing_line.h"
 #include "physics/car_info.h"
 #include "physics/dynamics_tables.h"
 #include "physics/vehicle.h"
@@ -351,4 +352,72 @@ NFSU_TEST_DATA(dynamics_drift_drag) {
         }
     }
     check(pitch[1] > pitch[0], fmt("Drag: Front hebt sich stärker (%.4f gegen %.4f)", pitch[1], pitch[0]));
+}
+
+NFSU_TEST_DATA(dynamics_torque_boost_flag) {
+    // 0x46cff0 multipliziert mit 1.05 (0x700024) nur, wenn Engine+0x74 gesetzt ist. Den einzigen Wert schreibt
+    // PhysicsMover 0x476840 aus Datensatz+0xd8 (0x476c26), und der ist bei allen Autos 0.
+    bool none = true;
+    for (const CarInfo& info : cars(game_dir)) none = none && !info.torque_boost;
+    check(none, "Datensatz+0xd8 bei allen 35 Autos 0: kein Faktor 1.05");
+    // Volllast im 2. Gang mit geschlossener Kupplung: Motormoment = Kurve(Drehzahl), ohne 1.05.
+    FlatGround ground;
+    const CarInfo& info = find_car_info(cars(game_dir), "SKYLINE");
+    Vehicle v(info, ground);
+    VehicleControls c;
+    c.throttle = 1;
+    for (int i = 0; i < 600 && !(v.gear() == 2 && !v.shifting() && v.rpm() > 6000); ++i) v.step(c, kDt);
+    const std::array<float, 9> torque = info.effective_torque();
+    const dyn::UniformTable curve{9, info.engine.idle_rpm, info.engine.max_rpm, torque.data()};
+    const float want = curve(v.rpm());
+    check(v.gear() == 2 && std::fabs(v.engine_output() / want - 1.0f) < 0.005f,
+          fmt("Motormoment %.4f kN*m bei %.0f U/min, Kurve %.4f (mit 1.05 wären es %.4f)", v.engine_output(), v.rpm(), want,
+              want * 1.05f));
+}
+
+NFSU_TEST_DATA(dynamics_benchmark) {
+    // Kennzahlen zum Vergleich vor und nach Korrekturen (Karte 3474), FPU auf 24 Bit wie im Spiel. Geprüft wird nur,
+    // dass die Läufe enden; die Zahlen stehen in der Ausgabe. Originallauf (Caliko06 docs/re/accel.md Abschnitt 4,
+    // SKYLINE mit Gewicht 3, Fahrwerk 1, Turbo 1, Nitro 3 ungenutzt, Getriebe 3, Reifen 3, Bremsen 2):
+    // 0 / 9.9 / 20.0 / 25.4 / 30.5 m/s, 60 mph nach rund 3.1 bis 3.3 s.
+    unsigned int old_cw = 0, cw = 0;
+    _controlfp_s(&old_cw, 0, 0);
+    _controlfp_s(&cw, _PC_24, _MCW_PC);
+    FlatGround ground;
+    auto run = [&](const CarInfo& info, const char* label) {
+        Vehicle v(info, ground);
+        VehicleControls c;
+        c.throttle = 1;
+        float t60 = -1, t100 = -1, at[5] = {};
+        for (int i = 1; i <= 60 * 90; ++i) {
+            v.step(c, kDt);
+            const float t = float(i) * kDt;
+            if (t60 < 0 && v.forward_speed() >= 26.82f) t60 = t;
+            if (t100 < 0 && v.forward_speed() >= 27.78f) t100 = t;
+            if (i % 60 == 0 && i / 60 <= 4) at[i / 60] = v.forward_speed();
+        }
+        const float top = v.speed();
+        Vehicle b(info, ground);  // Bremsweg 100-0 km/h aus dem Gleiten
+        b.glide({0, 0, 0}, 0, 27.78f);
+        VehicleControls br;
+        br.brake = 1;
+        float tb = 0;
+        while (b.forward_speed() > 0.1f && tb < 20) b.step(br, kDt), tb += kDt;
+        const float dist = std::sqrt(dot(b.position(), b.position()));
+        const LineSettings line = measure_line_settings(info, 1.0f);  // Querbeschleunigung bei 35 m/s wie die Rechnung
+        std::printf("     %s: 0-60 mph %.2f s, 0-100 km/h %.2f s, v(1..4 s) %.1f %.1f %.1f %.1f m/s, "
+                    "Endtempo %.1f km/h, Bremsweg 100-0 %.1f m in %.2f s, quer %.2f m/s², Bremsen 35->17.5 %.2f m/s²\n",
+                    label, double(t60), double(t100), double(at[1]), double(at[2]), double(at[3]), double(at[4]),
+                    double(top * 3.6f), double(dist), double(tb), double(line.lateral_accel), double(line.brake_decel));
+        return t60 > 0 && tb < 20;
+    };
+    UpgradeSpec accel;
+    accel.level = {3, 1, 0, 1, 3, 0, 3, 3, 2, 0, 0};
+    const CarInfo& skyline = find_car_info(cars(game_dir), "SKYLINE");
+    bool ok = run(skyline, "SKYLINE Serie");
+    ok = run(upgraded(skyline, accel), "SKYLINE accel.md") && ok;
+    ok = run(find_car_info(cars(game_dir), "MIATA"), "MIATA Serie") && ok;
+    ok = run(find_car_info(cars(game_dir), "RX7"), "RX7 Serie") && ok;
+    _controlfp_s(&cw, old_cw, _MCW_PC);
+    check(ok, "Messläufe beendet");
 }

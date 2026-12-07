@@ -94,7 +94,7 @@ constexpr float kRateMinStep = 0.0001f;          // 0x6ccab0
 constexpr float kBottomOut = 0.2f;               // 0x6f073c
 
 // Engine 0x46cff0, 0x46ca90
-constexpr float kTorqueBoost = 1.05f;            // 0x700024 (Engine+0x74 gesetzt, vermutet für alle Autos)
+constexpr float kTorqueBoost = 1.05f;            // 0x700024, nur mit Engine+0x74 = Datensatz+0xd8 (bei allen Autos 0)
 constexpr float kLimiterMargin = 50.0f;          // 0x6b7214
 constexpr float kLimiterBrake = 4.0f;            // 0x6b7210
 constexpr float kNeutralBrake = 0.85f;           // 0x6b723c
@@ -883,7 +883,9 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
-    float drive = curve(rpm) * kTorqueBoost * power_scale_ * thr;  // Engine+0xa0 = car+0x404
+    float drive = curve(rpm) * power_scale_;  // Engine+0xa0 = car+0x404
+    if (info_.torque_boost) drive *= kTorqueBoost;  // Engine+0x74 (0x46d014)
+    drive *= thr;
     if (nitro_.start != 0) {
         drive += curve(rpm) * info_.nitrous_strength;  // Engine+0x84: Kurve mal phys+0x2ac
         if (drag_nitro_kick()) drive *= kDragNitroTorque;
