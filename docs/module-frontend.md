@@ -339,11 +339,13 @@ Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine
 ### Annahmen und Abweichungen
 
 - **Tastenbelegung im Rennen:** Für die Rubrik Controller zeigt das gelesene Original nur "Vibration". "Controller Setup" mit `PC_keyboard_config.fng` und `PC_joypad_config.fng` (aus `FrontB.lzc`) ist eine Ergänzung. Dass der Ausgang der Belegung (0x4159a0) nach `MU_PauseOptions_PC.fng` sucht, spricht dafür, dass auch das Original sie von dort erreicht; auf welchem Weg, ist nicht gelesen.
+- **Rangliste:** Nach 0x42e620 braucht sie die Option 0x78a3f9 und das Bit 0x200 des Spielers. Die HUD-Zeile der Pause schaltet das Spielerbit (0x4bfe70); ob die Zeile unter OPTIONS, DISPLAY im Hauptmenü die andere Option stellt, ist nicht gelesen (Annahme). Hier stellen beide Zeilen denselben Wert `hud_leader_board`.
 - Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben vier.
 - "Spiegel" zeigt das Original nur unter einer Bedingung (vermutlich Stoßstangenkamera), die Engine hat keinen Rückspiegel.
 - Das Original fragt vor Restart und Leave Race nach (`MU_PauseConfirm.fng`), hier nicht.
+- Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).
 
 ### Prüfung
 
-`nfsu_test pause_` und `nfsu_test results_`: Menütasten, Wirkung der Änderungen, Ausblenden in der Anzeige, alle Rubriken auf den Originalpaketen, Ergebniszeilen eines gefahrenen Dragrennens und die Seitenfolge im Turnier, alles ohne D3D. Wie die Bildschirme aussehen (Lage der Regler, Hervorhebung, Meldungsfenster) und die Verdrahtung in `app/race_mode` sind nur mit Grafik prüfbar.
+`nfsu_test pause_` und `nfsu_test results_`: Menütasten, Wirkung der Änderungen, Ausblenden in der Anzeige, alle Rubriken auf den Originalpaketen, Ergebniszeilen eines gefahrenen Dragrennens und die Seitenfolge im Turnier, alles ohne D3D. Aussehen und Verdrahtung in `app/race_mode` brauchen Grafik: Bilder aller Bildschirme im Bilderordner `3535/`, aufgenommen mit `-mode race -keys pause,... -shot` im Hintergrundmodus (Kamerawechsel und "Gauges: Off" wirken im laufenden Spiel).
 

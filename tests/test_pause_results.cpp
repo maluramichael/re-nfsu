@@ -350,7 +350,8 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Accept);
     press(menu, MenuKey::Accept);
-    check(menu.player().package().name == "PC_keyboard_config.fng", "Tastenbelegung offen");
+    check(menu.player().package().name == "PC_keyboard_config.fng" && menu.hides_hud(),
+          "Tastenbelegung offen, ohne Anzeige dahinter");
     press(menu, MenuKey::Down, 2);
     press(menu, MenuKey::Accept);
     check(menu.capturing(), "wartet auf eine Taste");

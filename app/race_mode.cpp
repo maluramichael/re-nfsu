@@ -697,7 +697,7 @@ void RaceSession::draw() {
         walls_->draw(d3d, chase_->eye(), 120.0f);
     }
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
-    hud_->draw(ui);
+    if (!(paused_ && pause_->hides_hud())) hud_->draw(ui);
     if (paused_) {
         hud_->draw_package(pause_->player(), ui);
         if (const frontend::PackagePlayer* dialog = pause_->dialog()) hud_->draw_package(*dialog, ui);

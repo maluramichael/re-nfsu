@@ -47,6 +47,8 @@ public:
     const PackagePlayer& player() const { return *player_; }
     const PackagePlayer* dialog() const { return dialog_.get(); }
     bool in_options() const { return screen_.has_value(); }
+    // Die Pakete der Tastenbelegung dunkeln nichts ab, die Anzeige läge quer darüber.
+    bool hides_hud() const { return screen_ == Screen::OptionsControls; }
 
     // Tastenbelegung (wie FrontEndFlow, für MenuInput).
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
