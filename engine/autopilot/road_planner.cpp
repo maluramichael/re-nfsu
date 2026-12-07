@@ -17,8 +17,14 @@ constexpr int kProbeSteps = 210;    // 3,5 s Vorausschau
 constexpr float kStation = 5.0f;    // m zwischen zwei Linienpunkten (game/racing_line)
 constexpr float kLineRoom = 5.0f;   // m neben der Linie ohne Abzug
 constexpr float kMaxSpeed = 95.0f;  // m/s
-constexpr float kLateralShare = 1.0f;
 constexpr float kBrakeShare = 0.8f;
+// Fahrweise je Wiederholung: Anteil an der Querbeschleunigung des Serienautos für das Linientempo und Tempo, mit dem
+// die Probefahrt nach der Wahl weiterfährt (gemessen an den Zeitfahrten 7, 15, 26 und 47, docs/durchspielen.md).
+struct Style {
+    float lateral, tail;
+};
+constexpr Style kStyles[] = {{1.0f, 1.0f}, {1.6f, 1.2f}, {1.3f, 1.2f}, {1.6f, 1.0f},
+                             {2.3f, 1.0f}, {1.3f, 1.0f}, {3.0f, 1.0f}, {0.8f, 1.0f}};
 constexpr float kYawDamping = 0.25f;
 constexpr float kSlipLift = 0.15f;  // rad Schwimmwinkel
 constexpr float kCounterSlip = 0.35f;
@@ -26,7 +32,9 @@ constexpr unsigned kThreads = 6;  // Kerne für die Probefahrten
 
 }  // namespace
 
-RoadPlanner::RoadPlanner(const RaceSimulation& sim, float pace) : sim_(sim) {
+RoadPlanner::RoadPlanner(const RaceSimulation& sim, int attempt) : sim_(sim) {
+    const Style style = kStyles[size_t(attempt) % (sizeof(kStyles) / sizeof(kStyles[0]))];
+    tail_ = style.tail;
     const Route& route = sim.race().route();
     const Vehicle& car = *sim.racer(0).vehicle;
     closed_ = route.closed();
@@ -35,8 +43,8 @@ RoadPlanner::RoadPlanner(const RaceSimulation& sim, float pace) : sim_(sim) {
     // Anteile an der Quer- und Bremsbeschleunigung des Serienautos (ohne Über-Auto gemessen: mit ihm dreht sich der
     // Messwagen und die Werte taugen nichts). Die Probefahrten greifen darüber und darunter.
     LineSettings limits = measure_line_settings(car.info(), 1.0f);
-    limits.lateral_accel *= kLateralShare * pace;
-    limits.brake_decel *= kBrakeShare * pace;
+    limits.lateral_accel *= style.lateral;
+    limits.brake_decel *= kBrakeShare;
     limits.max_speed = kMaxSpeed;
     set_line_speeds(line_, limits);
     for (const TrackZone& z : sim.track().zones)
@@ -98,10 +106,11 @@ float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
     for (int i = 0; i < kProbeSteps; ++i) {
         // Die probierte Wahl für das erste Stück, danach wieder der Linie nach.
         Plan now = plan;
-        if (i >= kHeadSteps) now = Plan{plan.reverse != 0 ? 0.0f : plan.offset * 0.5f, 1.0f, 0};
+        if (i >= kHeadSteps) now = Plan{plan.reverse != 0 ? 0.0f : plan.offset * 0.5f, tail_, 0};
         car.step(controls(car, at, now), kStep);
-        const float hit = resolve_wall_contacts(sim_.collision(), car, scratch, contacts);
-        if (hit > 0.3f) penalty += 3.0f + 2.0f * hit;
+        // Wände kosten nichts extra: das Tempo, das sie nehmen, steckt schon in der Probefahrt. Mit Strafe fuhr er an
+        // Engstellen vorsichtig und war auf den Zeitfahrten bis 15 s langsamer.
+        resolve_wall_contacts(sim_.collision(), car, scratch, contacts);
         const int next = nearest_line_point(line_, car.position(), at, closed_);
         int ahead = next - at;
         if (closed_ && ahead < -n / 2) ahead += n;

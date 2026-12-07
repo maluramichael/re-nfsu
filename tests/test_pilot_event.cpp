@@ -4,7 +4,7 @@
 //   NFSU_PILOT_EVENT=7,15   Events
 //   NFSU_PILOT_ATTEMPTS=4   höchstens so viele Fahrweisen je Etappe (Vorgabe 1)
 //   NFSU_PILOT_CAR=1.8,2.2  Über-Auto Leistung,Griff (Vorgabe kAutopilotCar)
-//   NFSU_PILOT_TRACE=1      alle 5 s Ort, Tempo und Fortschritt
+//   NFSU_PILOT_TRACE=0.5    alle 0,5 s Ort, Tempo und Fortschritt (Drag: auch Spur, freie Strecke, Hitze)
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -39,7 +39,8 @@ NFSU_TEST_DATA(pilot_event) {
     OverCar over = test::kPilotCar;
     if (const char* car = std::getenv("NFSU_PILOT_CAR")) std::sscanf(car, "%f,%f", &over.power, &over.grip);
     const int attempts = env_int("NFSU_PILOT_ATTEMPTS", 1);
-    const bool trace = env_int("NFSU_PILOT_TRACE", 0) != 0;
+    const char* every = std::getenv("NFSU_PILOT_TRACE");
+    const float trace = every ? float(std::atof(every)) : 0.0f;
 
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
     const std::vector<CarTypeInfo> types = load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
@@ -74,12 +75,21 @@ NFSU_TEST_DATA(pilot_event) {
                 float next_trace = 0;
                 const test::PilotDrive d = test::drive_with_pilot(
                     sim, setup.mode == DriveMode::Drag, 420, attempt, [&](const RaceSimulation& s) {
-                        if (!trace || float(s.race().race_time()) < next_trace) return;
-                        next_trace += 5;
+                        if (trace <= 0 || float(s.race().race_time()) < next_trace) return;
+                        next_trace += trace;
                         const Vehicle& v = *s.racer(0).vehicle;
                         std::printf("       t %5.1f  (%6.0f, %6.0f, %5.1f) %3.0f km/h Fortschritt %.3f\n",
                                     s.race().race_time(), v.position().x, v.position().y, v.position().z,
                                     v.speed() * 3.6f, s.race().racer(0).progress);
+                        if (const DragRace* drag = s.drag()) {
+                            const float lane = drag->car(0).lane;
+                            std::printf(
+                                "         Spur %5.1f frei %4.0f, beste %5.1f frei %4.0f, Gang %d Hitze %.2f Status "
+                                "%d\n",
+                                lane, drag->free_ahead(0, lane), drag->clear_lane(0),
+                                drag->free_ahead(0, drag->clear_lane(0)), v.gear(), v.engine_heat(),
+                                drag->car(0).status);
+                        }
                     });
                 run.record_stage(career_stage_rows(sim, run));
                 won = career_stage_won(run, run.rows(run.stage_index()));
@@ -93,6 +103,8 @@ NFSU_TEST_DATA(pilot_event) {
                 if (sim.drift() && !sim.drift()->leaderboard().empty())
                     std::printf(", %.0f Punkte (Sieger %.0f)", sim.drift()->total(),
                                 double(sim.drift()->leaderboard().front().points));
+                std::printf(", Wand %d, Verkehr %d, Autos %d", sim.wall_contacts(), sim.traffic_contacts(),
+                            sim.car_contacts());
                 std::printf(", Fortschritt %.2f, %d mal zurückgesetzt, %.0f s echt\n", me.progress, d.respots, wall);
                 std::fflush(stdout);
             }

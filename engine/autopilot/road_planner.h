@@ -12,8 +12,8 @@ namespace nfsu::autopilot {
 
 class RoadPlanner {
 public:
-    // sim muss den Planer überleben. pace: Faktor auf Kurventempo und Bremsverzögerung (Fahrweise).
-    RoadPlanner(const RaceSimulation& sim, float pace);
+    // sim muss den Planer überleben. attempt: Wiederholung desselben Rennens, jede hat ihre Fahrweise.
+    RoadPlanner(const RaceSimulation& sim, int attempt);
 
     // Eingaben für das nächste Bild.
     VehicleControls drive(float dt);
@@ -36,6 +36,7 @@ private:
     RacingLine line_;
     std::vector<TrackZone> zones_;
     bool closed_ = false;
+    float tail_ = 1;  // Tempo der Probefahrt nach der Wahl
     int index_ = 0;
     float hold_ = 0;
     float slow_for_ = 0;

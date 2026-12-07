@@ -17,12 +17,11 @@ constexpr float kDragMargin = 12.0f;     // m Abstand zum Hindernis
 constexpr float kDragCrawl = 6.0f;       // m/s, darunter nicht bremsen (Spurwahl braucht Fahrt)
 constexpr float kHeatLift = 0.6f;        // Drag: heißer Motor, vom Gas
 constexpr float kShiftEarly = 150.0f;    // Drag: U/min vor der Schaltdrehzahl (das Über-Auto dreht schnell hoch)
-// Fahrweise je Wiederholung: Faktor auf Kurventempo und Bremsverzögerung.
-constexpr float kPace[] = {1.0f, 0.85f, 1.15f, 0.75f, 1.3f, 0.95f};
 // Drift je Wiederholung: Tempo (m/s), über dem er das Gas wegnimmt.
 constexpr float kDriftSpeed[] = {24.0f, 30.0f, 20.0f, 36.0f, 27.0f, 42.0f};
 // Drag je Wiederholung: Höchsttempo (m/s) und ob auch die Spur zählt, auf die das Spiel am Spurende zieht.
-constexpr DragStyle kDragStyle[] = {{1e3f, false}, {62.0f, false}, {1e3f, true}, {55.0f, true}};
+constexpr DragStyle kDragStyle[] = {{1e3f, false},  {62.0f, false}, {1e3f, true},   {55.0f, true},
+                                    {50.0f, false}, {45.0f, true},  {40.0f, false}, {58.0f, true}};
 
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
@@ -41,11 +40,10 @@ ActionState pad(const VehicleControls& c) {
 }  // namespace
 
 RacePilot::RacePilot(const RaceSimulation& sim, int attempt) : sim_(sim) {
-    const float grip = kPace[size_t(attempt) % (sizeof(kPace) / sizeof(kPace[0]))];
     style_ = kDragStyle[size_t(attempt) % (sizeof(kDragStyle) / sizeof(kDragStyle[0]))];
     if (sim.drag()) return;  // Drag lenkt über die Spurwahl, ohne Linie
     if (!sim.drift()) {
-        road_ = std::make_unique<RoadPlanner>(sim, grip);
+        road_ = std::make_unique<RoadPlanner>(sim, attempt);
         return;
     }
     const Route& route = sim.race().route();
