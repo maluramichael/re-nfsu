@@ -14,6 +14,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "fpu24.h"
 #include "game/career.h"
 #include "game/career_race.h"
 #include "physics/ground.h"
@@ -74,10 +75,7 @@ float estimate(RacingLine line, const CarInfo& info) {
 }  // namespace
 
 NFSU_TEST_DATA(race_time_trials) {
-    // Wie im Spiel: Direct3D stellt die FPU auf 24 Bit (engine/gfx/device.cpp). Ohne das hängen die Zeiten davon ab,
-    // ob vorher ein Grafik-Test lief (Event 7: 136,8 statt 127,5 s).
-    unsigned int control = 0;
-    _controlfp_s(&control, _PC_24, _MCW_PC);
+    const Fpu24 fpu;
     const char* wanted = std::getenv("NFSU_TEST_TIME_TRIALS");
     const bool all = wanted && std::string(wanted) == "all";
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));

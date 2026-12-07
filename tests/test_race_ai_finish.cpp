@@ -3,8 +3,6 @@
 // 32 Strecken Autos in Schleifen von Rücksetzungen auf denselben Routenknoten (1006 vorwärts: alle vier 53- bis 68-mal
 // auf Knoten 4), auf 1003 rückwärts brauchte der FOCUS 237 s und 10 Rücksetzungen (docs/module-race.md, Abschnitt
 // "KI über ganze Rennen").
-#include <float.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -17,6 +15,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "fpu24.h"
 #include "game/career_race.h"
 #include "game/race_simulation.h"
 
@@ -32,24 +31,6 @@ namespace {
 constexpr int kMaxResetsPerCar = 4;
 constexpr float kResetsPerKm = 1.0f;  // alle Autos zusammen, dazu kResetsSpare
 constexpr int kResetsSpare = 3;
-
-// Wie im Spiel: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit (gfx/device.cpp). Die Rennen reagieren
-// darauf (in 53 Bit andere Rücksetzungen); ohne das hinge das Ergebnis davon ab, ob vorher ein Testfall ein Gerät
-// angelegt oder die FPU umgestellt hat (race_time_trials). Danach wieder wie vorher.
-struct Fpu24 {
-    unsigned int before = 0;
-    Fpu24() {
-        unsigned int now = 0;
-        _controlfp_s(&before, 0, 0);
-        _controlfp_s(&now, _PC_24, _MCW_PC);
-    }
-    ~Fpu24() {
-        unsigned int now = 0;
-        _controlfp_s(&now, before, _MCW_PC);
-    }
-    Fpu24(const Fpu24&) = delete;
-    Fpu24& operator=(const Fpu24&) = delete;
-};
 
 struct Course {
     int id = 0;

@@ -8,6 +8,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "fpu24.h"
 #include "game/racing_line.h"
 #include "physics/car_info.h"
 #include "physics/dynamics_tables.h"
@@ -563,9 +564,7 @@ NFSU_TEST_DATA(dynamics_benchmark) {
     // dass die Läufe enden; die Zahlen stehen in der Ausgabe. Originallauf (Caliko06 docs/re/accel.md Abschnitt 4,
     // SKYLINE mit Gewicht 3, Fahrwerk 1, Turbo 1, Nitro 3 ungenutzt, Getriebe 3, Reifen 3, Bremsen 2):
     // 0 / 9.9 / 20.0 / 25.4 / 30.5 m/s, 60 mph nach rund 3.1 bis 3.3 s.
-    unsigned int old_cw = 0, cw = 0;
-    _controlfp_s(&old_cw, 0, 0);
-    _controlfp_s(&cw, _PC_24, _MCW_PC);
+    const Fpu24 fpu;
     FlatGround ground;
     auto run = [&](const CarInfo& info, const char* label) {
         Vehicle v(info, ground);
@@ -602,6 +601,5 @@ NFSU_TEST_DATA(dynamics_benchmark) {
     ok = run(upgraded(skyline, accel), "SKYLINE accel.md") && ok;
     ok = run(find_car_info(cars(game_dir), "MIATA"), "MIATA Serie") && ok;
     ok = run(find_car_info(cars(game_dir), "RX7"), "RX7 Serie") && ok;
-    _controlfp_s(&cw, old_cw, _MCW_PC);
     check(ok, "Messläufe beendet");
 }

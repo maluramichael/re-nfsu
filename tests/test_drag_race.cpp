@@ -1,6 +1,4 @@
 // Dragrennen als Ganzes (game/race_simulation mit game/drag_race) auf den sechs Dragstrecken.
-#include <float.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -8,6 +6,7 @@
 #include <vector>
 
 #include "check.h"
+#include "fpu24.h"
 #include "game/race_simulation.h"
 #include "physics/drag_shift.h"
 
@@ -18,21 +17,6 @@ namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
 const int kDragTracks[6] = {1201, 1202, 1206, 1207, 1210, 1214};
-
-// Wie im Spiel: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit (gfx/device.cpp). Ohne das hängt der
-// Rennverlauf davon ab, ob vorher ein Testfall ein Gerät angelegt hat. Danach wieder wie vorher.
-struct Fpu24 {
-    unsigned int before = 0;
-    Fpu24() {
-        unsigned int now = 0;
-        _controlfp_s(&before, 0, 0);
-        _controlfp_s(&now, _PC_24, _MCW_PC);
-    }
-    ~Fpu24() {
-        unsigned int now = 0;
-        _controlfp_s(&now, before, _MCW_PC);
-    }
-};
 
 RaceSetup drag_setup(int track) {
     RaceSetup s;

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "check.h"
+#include "fpu24.h"
 #include "game/ai_driver.h"
 #include "game/race_simulation.h"
 #include "game/route.h"
@@ -48,6 +49,7 @@ Result run(const std::string& game_dir, int track, int level, uint32_t seed) {
 
 // Dragrennen mit Verkehr: Die Gegner wählen Spuren an den Autos vorbei.
 NFSU_TEST_DATA(traffic_drag_race) {
+    const Fpu24 fpu;
     int home = 0, total = 0, crashed = 0, cars = 0;
     for (const int track : {1201, 1202, 1206, 1210})
         for (const uint32_t seed : {1u, 2u}) {
@@ -81,6 +83,7 @@ NFSU_TEST_DATA(traffic_drag_race) {
 }
 
 NFSU_TEST_DATA(traffic_race_sim) {
+    const Fpu24 fpu;
     for (const int track : {1001, 1102}) {
         const Result free = run(game_dir, track, 0, 1);
         int finished = 0, cars = 0, resets = 0, hits = 0;
