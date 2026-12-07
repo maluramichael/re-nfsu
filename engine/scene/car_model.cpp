@@ -242,6 +242,8 @@ private:
     }
 
     // Preset-Teile einsetzen: das Teil dieses Autos mit dem Hash, sonst das eines gemeinsamen Ordners.
+    // Beim Lack gilt auch ein Fehlschlag: ApplyToRide 0x4b26f0 schreibt in Slot 30 das Suchergebnis (0x4b2a2e..
+    // 0x4b2a5d), bei einem Hash ohne Teil also 0. Zwölf Presets sind so unlackiert (#3505).
     void apply_preset_parts() {
         const uint32_t car_hash = info_.hash();
         for (const auto& [slot, hash] : options_.parts) {
@@ -255,10 +257,9 @@ private:
                 if (!found || p.car_hash == car_hash) found = &p;
                 if (p.car_hash == car_hash) break;
             }
-            if (!found) continue;
             if (paint)
                 paint_ = found;
-            else
+            else if (found)
                 slots_[slot] = found;
         }
     }
@@ -278,6 +279,12 @@ private:
                 for (const CarPart* c : v.colours) skin_name_ += "_" + std::to_string(c ? c->part_hash : 0);
             }
             remap(string_hash(car + "_SKIN1"), string_hash(skin_name_));
+        } else if (!info_.is_traffic()) {
+            // Tuner ohne Lackteil: die Haut ist auch dann die Puffertextur des Autos, DUMMY_SKIN<n> aus
+            // Cars/TEXTURES.BIN (RideInfo+0x444, gesetzt in 0x4ac184; Ersatz in 0x580c37..0x580c73), aber
+            // CompositeSkin kehrt ohne Slot 30 um (0x5a9d27..0x5a9d34). Gezeigt wird der Inhalt aus der Datei,
+            // schwarz; DUMMY_SKIN1..4 sehen gleich aus.
+            remap(string_hash(car + "_SKIN1"), string_hash("DUMMY_SKIN1"));
         }
         if (info_.is_traffic() && options_.traffic_skin > 1)
             remap(string_hash(car + "_SKIN1"), string_hash(car + "_SKIN" + std::to_string(options_.traffic_skin)));
@@ -311,11 +318,13 @@ private:
     }
 
     void build_material_remap() {
-        if (paint_) {
-            // CarRenderInfo 0x56a130 (um 0x56b528): ohne Materialattribut bleibt der Suchhash 0, die Suche in der
-            // Materialliste scheitert und es gilt das Vorgabematerial hinter 0x6f3df0, der Record "DEFAULT". So sind
-            // die Presets <AUTO>_BASE lackiert: ihr Lackteil ist eine Vinylfarbe VINYL_L*_COLOR* (#3499).
-            material_remap_[kCarSkinMaterial] = paint_->attribute_or(car_attr::Material, string_hash("DEFAULT"));
+        if (!info_.is_traffic()) {
+            // CarRenderInfo 0x56a130 (0x56b4f5..0x56b568): ohne Lackteil oder ohne Materialattribut bleibt der
+            // Suchhash 0, die Suche in der Materialliste scheitert und es gilt das Vorgabematerial hinter 0x6f3df0,
+            // der Record "DEFAULT". So sehen die Presets <AUTO>_BASE aus: ihr Lackteil ist eine Vinylfarbe
+            // VINYL_L*_COLOR* (#3499) oder ein Hash ohne Teil (#3505).
+            material_remap_[kCarSkinMaterial] =
+                paint_ ? paint_->attribute_or(car_attr::Material, string_hash("DEFAULT")) : string_hash("DEFAULT");
         }
         // Scheibentönung (Slot 115) ist kein Serienteil: WINDSHIELD bleibt WINDSHIELD (0x56a130, Vorgabe 0x471a1dca).
         material_remap_[kWindshieldMaterial] = kWindshieldMaterial;
@@ -585,7 +594,7 @@ private:
     const CarPart* paint_ = nullptr;
     std::vector<CarVinylLayer> vinyls_;
     CarDecalTextures decals_{};
-    std::string skin_name_;  // erzeugte Lackhaut "<AUTO>_SKIN1_<LACK>", leer bei Verkehrsautos
+    std::string skin_name_;  // erzeugte Lackhaut "<AUTO>_SKIN1_<LACK>", leer bei Verkehrsautos und ohne Lackteil
     TextureImage skin_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;
     std::unordered_map<uint32_t, uint32_t> material_remap_;

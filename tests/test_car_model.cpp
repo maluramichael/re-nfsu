@@ -521,7 +521,8 @@ NFSU_TEST(car_preset_screenshots) {
     IDirect3DDevice9* d3d = device.get();
     TextureCache textures(d3d);
     cat.upload_textures(textures);
-    const char* const keys[] = {"EDDIE_SKYLINE", "JARRUS_S2000_3", "BOPPER_RSX_3", "ECLIPSE3", "SKYLINE_BASE"};
+    const char* const keys[] = {"EDDIE_SKYLINE", "JARRUS_S2000_3", "BOPPER_RSX_3", "ECLIPSE3",
+                                "SKYLINE_BASE",  "NEON_BASE",      "UG_RSX"};
     const std::pair<const char*, float> views[] = {{"vorn", 0.7f}, {"seite", 1.5708f}, {"hinten", 2.45f}};
     for (const char* key : keys) {
         const auto p = std::find_if(presets.begin(), presets.end(), [&](const CarPreset& c) { return c.key == key; });

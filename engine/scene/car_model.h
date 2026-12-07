@@ -61,7 +61,8 @@ struct CarOptions {
     int traffic_skin = 1;                    // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
     // Teile eines Presets (assets/car_presets.h): (Slot, Teilhash CarPart +8). Ersetzt Serienteil, paint und rim
     // für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h); die
-    // Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten.
+    // Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten. Nennt Slot 30 einen Hash ohne Teil, bleibt der Tuner
+    // unlackiert wie im Spiel (Haut DUMMY_SKIN1, Material DEFAULT).
     std::vector<std::pair<uint8_t, uint32_t>> parts;
 };
 

@@ -78,7 +78,17 @@ Prüfung: Tests `car_preset_decals`, `car_skin_vinyl_blend`; Bilder mit `NFSU_PR
 
 **Endrohre (nebenbei gefunden):** 108 Presets tragen in Slot 15 ein Endrohr aus `Cars/EXHAUST` (Pseudo-Auto wie WHEELS). Der Ordner fehlte in der Liste der geteilten Teileordner, die Rohre wurden nicht gezeichnet.
 
-**Offen:** Zwölf Presets (zehn `<AUTO>_BASE`, UG_RSX, UG_FOCUS) nennen als Lack einen Hash, den kein Teil hat. Im Spiel bleibt Slot 30 dann leer (Vorgabematerial, keine zusammengesetzte Haut), der Nachbau nimmt still das Vorgaberot GLOSS_L1_COLOR05.
+### Lack ohne Teil (Karte 3505)
+
+Zwölf Presets nennen in Slot 30 einen Hash, den kein Teil hat: NEON, 206, MIATA, CIVIC, RSX, 240SX, CELICA, ECLIPSE, INTEGRA und 350Z als `<AUTO>_BASE`, dazu UG_RSX und UG_FOCUS. Keine der 313 Gegnerzeilen und kein vorgegebenes Spielerauto nutzt eines davon, im laufenden Nachbau war also nichts zu sehen. Vorher blieb das Vorgaberot GLOSS_L1_COLOR05 stehen.
+
+- **Slot 30 (V).** `0x57d160` leert zuerst alle 120 Slots, `ApplyToRide` schreibt dann das Suchergebnis von `0x57ce10` hinein (`0x4b2a2e..0x4b2a5d`), hier also 0.
+- **Keine Lackhaut (V).** CompositeSkin kehrt ohne Slot 30 um (`0x5a9d27..0x5a9d34`): keine Grundfarbe, keine Vinyls, keine Türlinie.
+- **Textur (V).** `<AUTO>_SKIN1` und `GLOBAL_SKIN1` werden trotzdem auf die Puffertextur des Autos `RideInfo+0x444` umgeleitet (`0x580c37..0x580c73`). Das ist `DUMMY_SKIN<n>` aus `Cars/TEXTURES.BIN` (`0x4ac184`, `0x4b3d0a`).
+- **Material (V).** CARSKIN wird zum Material `DEFAULT` (`0x56b4f5..0x56b568`).
+- **Inhalt der Puffertextur (Annahme).** `DUMMY_SKIN1..4` sind in der Datei gleich: 512x512, schwarz mit Alpha 0xbf, unten rechts einige bunte Testpixel. Der Nachbau zeigt diesen Stand: die Autos sind schwarz, Teile mit UVs in der Ecke bunt (grüner Spoiler an UG_RSX). Im Spiel teilen sich nacheinander geladene Autos den Puffer. Wurde vorher eine Haut hineingesetzt, bleibt die vermutlich stehen.
+
+Prüfung: Test `career_presets_without_paint`.
 
 ### Lack ohne Material (Karte 3499)
 
@@ -138,6 +148,7 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Lichtschein (Flares) an den Lichtmarkern (flare_re.md, FUN_0056d8d0) und Schatten (`<AUTO>_SHADOWIG`) fehlen.
 - Werte 2 und 6 des Blend-Bytes +0x56 (vermutlich andere Mischarten) werden wie 1 behandelt.
 - Rad-Drehung und Lenkeinschlag: die Radmatrizen sind statisch.
+- Verkehrsautos: der Nachbau ersetzt CARSKIN bei ihnen nicht. Ob ihr Slot 30 im Spiel leer ist (dann gälte auch dort `DEFAULT`), ist nicht nachgelesen.
 
 ## Integrationsnotiz für app/main.cpp
 

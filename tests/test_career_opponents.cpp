@@ -1,5 +1,7 @@
 // Karrieregegner aus dem Event (assets/car_presets.h, game/career_race.h): Preset-Hash auf Auto, Können je
 // Schwierigkeit, Anbauteile.
+#include <algorithm>
+#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
@@ -8,6 +10,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/hash.h"
 #include "game/career_race.h"
 #include "physics/car_info.h"
 #include "scene/car_model.h"
@@ -38,6 +41,65 @@ NFSU_TEST_DATA(career_all_presets_assemble) {
     }
     check(built == 183 && empty == 1,
           "alle Preset-Autos bauen: " + std::to_string(built) + ", leer " + std::to_string(empty));
+}
+
+// Zwölf Presets nennen als Lack einen Hash, den kein Teil hat (#3505). Im Spiel bleibt Slot 30 dann leer: keine
+// zusammengesetzte Haut, die Karosserie zeigt die Puffertextur DUMMY_SKIN<n> mit dem Material DEFAULT. Kein
+// Karrieregegner und kein vorgegebenes Spielerauto nutzt eines davon.
+NFSU_TEST_DATA(career_presets_without_paint) {
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    const std::vector<CarPreset> presets = load_car_presets(frontb);
+    const CarCatalog catalog(game_dir);
+
+    std::set<uint32_t> paints;
+    for (const CarPart& p : catalog.parts().parts())
+        if (p.slot == static_cast<uint8_t>(CarSlot::BasePaint)) paints.insert(p.part_hash);
+
+    uint32_t dummy = string_hash("DUMMY_SKIN1");  // nicht const: v141 warnt sonst beim Rechnen zur Übersetzungszeit
+    const CarMaterialConstants fallback = car_material_constants(catalog.material(string_hash("DEFAULT")));
+    std::set<uint32_t> unpainted;
+    for (const CarPreset& p : presets) {
+        const bool known = std::none_of(p.parts.begin(), p.parts.end(), [&](const std::pair<uint8_t, uint32_t>& c) {
+            return c.first == static_cast<uint8_t>(CarSlot::BasePaint) && !paints.count(c.second);
+        });
+        if (p.car.empty() || known) continue;
+        unpainted.insert(p.hash);
+
+        CarOptions o;
+        o.parts = p.parts;
+        const CarAssembly a = assemble_car(catalog, p.car, o);
+        size_t dummy_groups = 0, wrong = 0, paint_groups = 0;
+        for (const CarPiece& piece : a.pieces) {
+            const Solid& solid = a.solids[piece.solid];
+            for (size_t g = 0; g < solid.groups.size() && g < piece.looks.size(); ++g) {
+                const SurfaceLook& look = piece.looks[g];
+                if (look.texture == dummy) {
+                    ++dummy_groups;
+                    wrong += look.translucent;
+                }
+                wrong += look.texture == string_hash(a.car + "_SKIN1") || look.texture == string_hash("GLOBAL_SKIN1");
+                const uint8_t m = solid.groups[g].material_slot;
+                if (m < solid.material_hashes.size() && solid.material_hashes[m] == string_hash("CARSKIN")) {
+                    ++paint_groups;
+                    wrong += std::memcmp(&look.material, &fallback, sizeof(fallback)) != 0;
+                }
+            }
+        }
+        const bool composed = std::any_of(a.textures.begin(), a.textures.end(), [&](const TextureImage& t) {
+            return t.name.rfind(a.car + "_SKIN1_", 0) == 0;
+        });
+        check(!composed && dummy_groups > 0 && paint_groups > 0 && wrong == 0,
+              p.key + ": DUMMY_SKIN1 in " + std::to_string(dummy_groups) + " Gruppen, Material DEFAULT in " +
+                  std::to_string(paint_groups) + ", falsch " + std::to_string(wrong));
+    }
+    check(unpainted.size() == 12, "Presets ohne Lackteil: " + std::to_string(unpainted.size()));
+
+    size_t used = 0;
+    for (const CareerEvent& e : load_career_events(frontb)) {
+        used += unpainted.count(e.forced_car);
+        for (const CareerOpponent& op : e.opponents) used += unpainted.count(op.preset_hash);
+    }
+    check(used == 0, "kein Karrieregegner ohne Lack: " + std::to_string(used));
 }
 
 NFSU_TEST_DATA(career_opponent_presets) {
