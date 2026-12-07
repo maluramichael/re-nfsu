@@ -47,8 +47,7 @@ inline int game_gear_from(int our_gear) {
 int32_t speed_display(float speed_mps, bool metric);
 
 // Schaltlicht (HudTach::Update 0x4a0f50 ab 0x4a1194): sichtbar, wenn rpm > shift_rpm - 0.95 (0x6fff58) *
-// Tabelle 0x6fff60[Klasse * 9 + Spielgang] und der Spieler im Schaltmodus 1 oder 3 ist.
-float shift_light_margin(int shift_class, int game_gear);
+// Schaltfenster (physics/drag_shift, Tabelle 0x6fff60) und der Spieler im Schaltmodus 1 oder 3 ist.
 bool shift_light_on(float rpm, float shift_rpm, int shift_class, int game_gear, bool shift_mode);
 
 // Sprachtext für "st"/"nd"/"rd"/"th" (HudPosition::Update 0x4a01a0): Platz 10 -> 0xbcdd9448, sonst

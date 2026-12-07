@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "physics/dynamics_tables.h"
+#include "physics/surface_table.h"
 
 // Nachbau des PhysicsMover von Speed.exe 1.4. Jede Funktion nennt ihre Originaladresse(n). Konstanten stehen
 // mit Fundort im Speicherabbild daneben. Was der Code des Originals nicht hergibt, ist als
@@ -68,32 +69,21 @@ constexpr float kHoldReleaseMin = 0.4f;                     // 0x6b7114
 constexpr float kHoldReleaseMax = 0.55f;                    // 0x6b7118
 
 // Wheel 0x586f10, 0x587170, 0x587220, 0x587330, 0x587740, 0x587830, 0x586da0
-constexpr float kAlignGain = 4.0f;         // 0x6cc908
-constexpr float kAlignOffset = 3.0f;       // 0x6cc7ac
-constexpr float kAlignMin = 0.3f;          // 0x6cc7b4
-constexpr float kWheelDrag = 0.002f;       // 0x6b5b34 * Belag 0x6ef2fc (Asphalt 1.0)
-constexpr float kMinStep = 0.001f;         // 0x6cc8bc
-constexpr float kSlideSpeed = 0.5f;        // 0x6f0780
-constexpr float kBrakeFactor = 4.0f;       // 0x6f0784
-constexpr float kHandbrakeFactor = 10.0f;  // 0x6f0788
-constexpr float kLockFactor = 1.2f;        // 0x6f078c
-constexpr float kLockSpin = 0.1f;          // 0x6f0790
-constexpr float kAntiLock = 0.15f;         // 0x6cca10
-constexpr float kDriveBoost = 1.5f;        // 0x6f0878
-constexpr float kLateralLoad = 0.8f;       // 0x6f0870
-constexpr float kLateralGain = 2.5f;       // 0x6f086c
-constexpr float kSlideDrag = 0.5f;         // 0x6cc7dc (0x587830)
-// Reibwerte je Belag (wheel+0x150): Tabelle 0x6ef2f0 mit 0x94 Byte je Belag, Haftung +4, Gleiten +8 (0x587546).
-// Belag 0..7, 10, 11 haben 1.0; 8 und 9 weniger. Weitere Spalten der Tabelle sind nicht übernommen.
-constexpr float kSurfaceGrip[12][2] = {
-    {1, 1},           {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {0.97f, 0.957875f},
-    {0.99f, 0.9813f}, {1, 1}, {1, 1}};
-float surface_static(int s) {
-    return s >= 0 && s < 12 ? kSurfaceGrip[s][0] : 1.0f;
-}
-float surface_sliding(int s) {
-    return s >= 0 && s < 12 ? kSurfaceGrip[s][1] : 1.0f;
-}
+constexpr float kAlignGain = 4.0f;           // 0x6cc908
+constexpr float kAlignOffset = 3.0f;         // 0x6cc7ac
+constexpr float kAlignMin = 0.3f;            // 0x6cc7b4
+constexpr float kWheelDrag = 0.002f;         // 0x6b5b34, mal Rollwiderstand des Belags (surface_table)
+constexpr float kMinStep = 0.001f;           // 0x6cc8bc
+constexpr float kSlideSpeed = 0.5f;          // 0x6f0780
+constexpr float kBrakeFactor = 4.0f;         // 0x6f0784
+constexpr float kHandbrakeFactor = 10.0f;    // 0x6f0788
+constexpr float kLockFactor = 1.2f;          // 0x6f078c
+constexpr float kLockSpin = 0.1f;            // 0x6f0790
+constexpr float kAntiLock = 0.15f;           // 0x6cca10
+constexpr float kDriveBoost = 1.5f;          // 0x6f0878
+constexpr float kLateralLoad = 0.8f;         // 0x6f0870
+constexpr float kLateralGain = 2.5f;         // 0x6f086c
+constexpr float kSlideDrag = 0.5f;           // 0x6cc7dc (0x587830)
 constexpr float kWheelAngleWrap = 628.318f;  // 0x6ccbc8
 constexpr float kSpinEpsilon = 1e-5f;        // 0x6ccb7c
 
@@ -428,7 +418,7 @@ void Vehicle::set_drag_factors(float window, float clutch) {
 float Vehicle::shift_window() const {
     const int g = drivetrain_.gear;
     if (g < 1 || g > info_.transmission.gear_count + 1) return 0;
-    return drag::shift_window(perf_class_, g, drivetrain_.up_rpm[static_cast<size_t>(g)]) * window_factor_;
+    return drag::shift_window(perf_class_, g) * window_factor_;
 }
 
 // DriveTrain 0x46e940, nur im Drag und nur beim Hochschalten: Güte aus Drehzahl gegen Hochschaltdrehzahl.
@@ -787,7 +777,7 @@ void Vehicle::integrate(float h) {
         Wheel& w = w_[i];
         dangle[i] = w.omega;
         w.avg_torque = ((w.torque - w.radius * w.fx) + w.avg_torque) * 0.5f;
-        float d = (w.avg_torque - kWheelDrag * w.omega) / w.inertia;
+        float d = (w.avg_torque - kWheelDrag * surface_grip(w.surface).rolling * w.omega) / w.inertia;
         if (w.locked) d = 0;
         if (!w.sliding && h_ > kMinStep) d -= w.slip / (w.radius * h_);
         domega[i] = d;
@@ -1394,8 +1384,8 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = surface_sliding(w.surface) * w.tire->sliding_friction * w.slide_scale * w.grip_scale * power_scale_ *
-                   boost_grip_;  // +0x17c
+        float mu = surface_grip(w.surface).slide * w.tire->sliding_friction * w.slide_scale * w.grip_scale *
+                   power_scale_ * boost_grip_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1427,7 +1417,7 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = surface_static(w.surface) * w.tire->static_friction * w.slide_scale * w.grip_scale *
+    const float limit = surface_grip(w.surface).grip * w.tire->static_friction * w.slide_scale * w.grip_scale *
                         power_scale_ * w.load * boost_grip_;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;

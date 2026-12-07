@@ -190,10 +190,9 @@ Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist
 
 ## Abweichungen und eigene Regeln
 
-- **Schaltfenster W ist eine eigene Näherung.** Die Exe-Tabelle 0x6fff60 hat mehr als 16 Werte und wird nicht ohne
-  Freigabe eingecheckt. Hier: `u * 0.1 * (1 + Klasse / 3) / Gang`. Die echte Tabelle gehört in `drag::shift_window`
-  (`physics/drag_shift.cpp`), Bewertung, Schaltlicht und HUD nehmen sie von dort. Das Schaltlicht der Straßenrennen
-  benutzt die Tabelle schon seit früher (`hud/hud_formulas.cpp`).
+- **Schaltfenster W** ist die Tabelle 0x6fff60 (Karte 3524, vier Leistungsklassen zu neun Gängen). Sie steht einmal
+  in `drag::shift_window` (`physics/drag_shift.cpp`); Bewertung, Schaltlicht des Drags und Schaltlicht der übrigen
+  Rennen (`hud/hud_formulas.cpp`) nehmen sie von dort. Vorher rechnete der Drag mit einer Näherung.
 - **Spurfolger:** Lenkung auf einen Punkt der Spur voraus mit Gierdämpfung und Sockel gegen die Totzone der Lenkung.
 - **Spuren** werden alle auf die Rennroute projiziert statt dem Pfad des Autos entlang gesucht. Ob ein Wechsel erlaubt
   ist, entscheidet ein Strahltest gegen die Wände statt der Verbotstabelle 0x6ee1e8 (Strecken 1206, 1214).

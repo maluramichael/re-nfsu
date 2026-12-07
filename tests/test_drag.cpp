@@ -88,11 +88,16 @@ NFSU_TEST(drag_shift_rules) {
               drag::shift_light(6900, u, w) == drag::ShiftLight::Shift &&
               drag::shift_light(7100, u, w) == drag::ShiftLight::TooLate,
           "Schaltlicht: Grund, Anlauf, grün, rot");
-    // Eigene Näherung des Fensters: positiv, mit dem Gang enger, bei schnelleren Klassen enger.
-    check(drag::shift_window(0, 2, u) > drag::shift_window(0, 5, u) &&
-              drag::shift_window(0, 2, u) < drag::shift_window(3, 2, u) && drag::shift_window(0, 5, u) > 0 &&
-              drag::shift_window(0, 0, u) == 0,
-          "Fenster: " + num(drag::shift_window(0, 2, u)) + " / " + num(drag::shift_window(3, 2, u)));
+    // Tabelle 0x6fff60 (Klasse x Spielgang): Eckwerte, leere Spalten R und ab dem 7. Gang.
+    check(drag::shift_window(0, 1) == 560 && drag::shift_window(0, 2) == 360 && drag::shift_window(1, 3) == 230 &&
+              drag::shift_window(2, 4) == 250 && drag::shift_window(3, 1) == 1100 && drag::shift_window(3, 6) == 230,
+          "Fenster aus 0x6fff60");
+    float sum = 0;
+    for (int k = 0; k < 4; ++k)
+        for (int g = 0; g < 9; ++g) sum += drag::shift_window(k, g);
+    check(
+        sum == 8730 && drag::shift_window(0, 0) == 0 && drag::shift_window(3, 8) == 0 && drag::shift_window(0, 9) == 0,
+        "36 Werte, Summe " + num(sum));
 
     // Motorhitze: ab der Redline 0.35 je s, 0.95 nach 2.71 s, 1 s darüber ist der Motor kaputt.
     drag::EngineHeat h;
@@ -125,7 +130,7 @@ NFSU_TEST_DATA(drag_launch) {
         FlatGround ground;
         const Vehicle probe(info, ground);
         const float u = probe.shift_up_rpm(0);
-        const float w = drag::shift_window(probe.performance_class(), 1, u);
+        const float w = drag::shift_window(probe.performance_class(), 1);
         const Launch good = launch(info, -0.2f * w), bad = launch(info, -3.0f * w);
         std::printf("     %s Start: u %.0f W %.0f, gut q %.2f %.1f m, kurz q %.2f %.1f m\n", name, u, w, good.quality,
                     good.distance, bad.quality, bad.distance);
@@ -150,7 +155,7 @@ NFSU_TEST_DATA(drag_manual_shift) {
         v.step(c, kDt);
         v.set_start_line(false);
         const float target = v.shift_up_rpm(1);
-        const float w = drag::shift_window(v.performance_class(), 2, target);
+        const float w = drag::shift_window(v.performance_class(), 2);
         bool shifted = false;
         quality = -2;
         for (int i = 0; i < 600 && quality < -1.5f; ++i) {

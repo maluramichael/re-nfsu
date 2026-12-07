@@ -6,10 +6,14 @@
 namespace nfsu::drag {
 namespace {
 
-// Eigene Näherung des Schaltfensters (keine Werte aus der Exe): ein Zehntel der Schaltdrehzahl, durch den Gang
-// geteilt, je langsamerer Leistungsklasse um ein Drittel weiter.
-constexpr float kWindowShare = 0.10f;
-constexpr float kWindowPerClass = 1.0f / 3.0f;
+// Speed.exe 1.4, 0x6fff60: vier Leistungsklassen zu neun Floats, Index = Gang im Spielmaß (0 = R).
+constexpr int kClasses = 4, kGears = 9;
+constexpr float kWindow[kClasses][kGears] = {
+    {0, 560, 360, 175, 160, 140, 140, 0, 0},
+    {0, 600, 400, 230, 220, 160, 160, 0, 0},
+    {0, 850, 550, 300, 250, 200, 180, 0, 0},
+    {0, 1100, 750, 400, 325, 290, 230, 0, 0},
+};
 
 constexpr float kEarlyShare = 0.95f;     // 0x6fff58
 constexpr float kLightLead = 1500.0f;    // 0x4a4a50: Anlauf des Schaltlichts in U/min
@@ -23,10 +27,9 @@ constexpr float kHeatTorqueDiv = 1.1f;  // 0x6b720c
 
 }  // namespace
 
-float shift_window(int perf_class, int game_gear, float shift_rpm) {
-    if (game_gear < 1) return 0;
-    const float k = float(std::clamp(perf_class, 0, 3));
-    return shift_rpm * kWindowShare * (1.0f + kWindowPerClass * k) / float(game_gear);
+float shift_window(int perf_class, int game_gear) {
+    if (game_gear < 0 || game_gear >= kGears) return 0;
+    return kWindow[std::clamp(perf_class, 0, kClasses - 1)][game_gear];
 }
 
 float shift_quality(float rpm, float shift_rpm, float window) {

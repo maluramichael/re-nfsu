@@ -65,7 +65,7 @@ public:
 - Zifferblatt: HudTach_PickFaceHashes 0x432a30 wählt `3RDPERSON_<n>LINES` (Skala) und `<n>RED` (roter Bereich) aus `Global/DYNTEX.BIN` nach max_rpm (9500, 8500, 7500) und Rot (9000, 8000, 7000, 6500), bStringHash. Fehlt die Skala, blendet das Spiel 3rdPersonTach und Redline jedes Bild aus (+0x98).
 - Tempo: `"%3d"` von ftol(|v| * 3.6) (0x6ccadc) bzw. * 2.237 (0x6cc9f0). `_ftol_nocw` 0x674898 schneidet ab (fistp mit Korrektur). Einheit: Sprachtext 0x8569a25f "KM/H" bzw. 0x8569ab44 "MPH".
 - Gang: Tabelle 0x6fb7b0 (Spielgang -1 'A', 0 'R', 1 'N', 2..8 '1'..'7', sonst 'X'), `"%c"`, Farbe 0xff0080c0 bei car+0x3e8 != 0, sonst 0xffff8040.
-- Schaltlicht: sichtbar, wenn rpm > Schaltdrehzahl - 0.95 (0x6fff58) * Tabelle 0x6fff60[Klasse * 9 + Spielgang] (vier Zeilen im Abbild gelesen) und Spieler +0x23 ist 1 oder 3.
+- Schaltlicht: sichtbar, wenn rpm > Schaltdrehzahl - 0.95 (0x6fff58) * Tabelle 0x6fff60[Klasse * 9 + Spielgang] (`drag::shift_window`) und Spieler +0x23 ist 1 oder 3.
 - Turbo: TurboMeter::CalcNeedleAngle 0x4a1460 mit 30..219 Grad.
 
 ### Platz, Runden, Zeiten

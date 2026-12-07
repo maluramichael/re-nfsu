@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "physics/drag_shift.h"
+
 namespace nfsu::hud {
 namespace {
 
@@ -106,20 +108,8 @@ int32_t speed_display(float speed_mps, bool metric) {
     return ftol(std::fabs(speed_mps) * (metric ? 3.6f : 2.237f));  // 0x6ccadc, 0x6cc9f0
 }
 
-float shift_light_margin(int shift_class, int game_gear) {
-    // 0x6fff60: vier Zeilen zu neun Floats (Index Spielgang), im Abbild gelesen.
-    static const float kMargin[4][9] = {
-        {0, 560, 360, 175, 160, 140, 140, 0, 0},
-        {0, 600, 400, 230, 220, 160, 160, 0, 0},
-        {0, 850, 550, 300, 250, 200, 180, 0, 0},
-        {0, 1100, 750, 400, 325, 290, 230, 0, 0},
-    };
-    if (shift_class < 0 || shift_class > 3 || game_gear < 0 || game_gear > 8) return 0;
-    return kMargin[shift_class][game_gear];
-}
-
 bool shift_light_on(float rpm, float shift_rpm, int shift_class, int game_gear, bool shift_mode) {
-    const float threshold = shift_rpm - 0.95f * shift_light_margin(shift_class, game_gear);  // 0x6fff58
+    const float threshold = shift_rpm - 0.95f * drag::shift_window(shift_class, game_gear);  // 0x6fff58
     return shift_mode && rpm > threshold;
 }
 

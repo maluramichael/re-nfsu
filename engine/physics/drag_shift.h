@@ -6,10 +6,9 @@
 namespace nfsu::drag {
 
 // Schaltfenster W in U/min für Leistungsklasse 0 (schnellste) bis 3 und Gang im Spielmaß (1 = Leerlauf beim Start,
-// 2 = erster Gang ...), shift_rpm = Hochschaltdrehzahl up_rpm[Gang] (0x46d1c0).
-// ABWEICHUNG, eigene Näherung: Das Spiel liest W aus der Exe-Tabelle 0x6fff60 (Klasse x Gang), mal DriveTrain+0xd8.
-// Hier nach Freigabe die Tabelle einsetzen, die Signatur reicht dafür (shift_rpm entfällt dann).
-float shift_window(int perf_class, int game_gear, float shift_rpm);
+// 2 = erster Gang ...) aus der Tabelle 0x6fff60 (Speed.exe 1.4). Der Drag nimmt W mal DriveTrain+0xd8, das
+// Schaltlicht der anderen Rennen W selbst (hud/hud_formulas).
+float shift_window(int perf_class, int game_gear);
 
 // 0x46e940: Güte q beim Hochschalten. window ist W mal Fensterfaktor (+0xd8).
 // 1.0 knapp über der Schaltdrehzahl, 0.85 gut, 0.5 früh, 0 viel zu früh, -1 zu spät.

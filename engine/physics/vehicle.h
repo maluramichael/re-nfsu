@@ -229,7 +229,7 @@ private:
         float brake = 0, handbrake = 0;  // +0x170, +0x174
         float grip_scale = 1;            // +0x178
         float slide_scale = 1;           // +0x180
-        int surface = 0;  // +0x150 Belag (Tabelle 0x6ef2f0): Driftfaktor der Hinterräder (0x479350), sonst 1
+        int surface = 0;  // +0x150 Belag (physics/surface_table): Driftfaktor der Hinterräder (0x479350), sonst 1
         float slip_angle = 0;
         Vec3 local_axis[3];              // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
         Vec3 world_axis[3];              // +0x70

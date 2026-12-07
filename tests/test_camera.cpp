@@ -443,6 +443,9 @@ NFSU_TEST_DATA(camera_race_sim_1001) {
     Vec3 f_prev, f_prev2;
     const float dt = RaceSimulation::kStep;
     int jump_starts = 0, shake_starts = 0, frames = 0, air_frames = 0;
+    // 1001 ist eben bis auf eine Kante bei (1416, -905): dort hebt das Auto ab (alle Räder in der Luft), und ob die
+    // Vorschau für die Sprungkamera reicht, hängt am Tempo, also an der Fahrphysik.
+    int jumps_elsewhere = 0;
     bool was_jump = false, was_shake = false;
     float worst_rel = 0;
     Vec3 rel_prev, rel_prev2;
@@ -463,6 +466,7 @@ NFSU_TEST_DATA(camera_race_sim_1001) {
         const bool jump = cam.special_mode() != 0, shake = cam.shake().active();
         if (jump && !was_jump) {
             ++jump_starts;
+            if (std::hypot(target.position.x - 1416.0f, target.position.y + 905.0f) > 60.0f) ++jumps_elsewhere;
             std::printf("     Sprungkamera bei t=%.1f s, (%.0f, %.0f, %.1f), %.0f km/h, Höhe %.2f, Flug %.2f s\n", t,
                         target.position.x, target.position.y, target.position.z, player.speed() * 3.6f,
                         cam.jump().last_prediction().max_height, cam.jump().last_prediction().flight_time);
@@ -507,5 +511,6 @@ NFSU_TEST_DATA(camera_race_sim_1001) {
         "Bilder über 5 cm\n",
         frames, air_frames, jump_starts, shake_starts, worst_rel, jerky_frames);
     std::printf("     ohne Wandprüfung: Ruck %.4f m, %d Bilder über 5 cm\n", worst_free, jerky_free);
-    check(jump_starts == 0, say("1001 (eben): keine Sprungkamera (%d)", jump_starts));
+    check(jumps_elsewhere == 0 && jump_starts <= 1,
+          say("1001: Sprungkamera nur an der Kante (%d, davon %d anderswo)", jump_starts, jumps_elsewhere));
 }

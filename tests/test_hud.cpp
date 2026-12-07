@@ -166,7 +166,6 @@ NFSU_TEST(hud_tach_formulas) {
     check(speed_display(27.7777f, true) == 99, "27.7777 m/s -> 99 km/h (abgeschnitten)");
     check(speed_display(-10.0f, false) == 22, "-10 m/s -> 22 mph (Betrag, 2.237)");
     // Schaltlicht 0x6fff58 / 0x6fff60
-    check(approx(shift_light_margin(0, 2), 360) && approx(shift_light_margin(3, 1), 1100), "Tabelle 0x6fff60");
     check(!shift_light_on(6600, 7000, 0, 2, true) && shift_light_on(6700, 7000, 0, 2, true),
           "Schaltlicht ab 7000 - 0.95 * 360 = 6658");
     check(!shift_light_on(6900, 7000, 0, 2, false), "Schaltlicht nur im Schaltmodus");
