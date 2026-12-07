@@ -9,13 +9,15 @@
 // gewonnen, festes Startauto). Leistungsteile, Freischaltungen, Turniersperre und Safety Races nach
 // IsUpgradeUnlocked 0x5a1550, IsCarUnlocked 0x5a1630, IsTrackUnlocked 0x5a16f0,
 // AreAllUnlockedPhysicsUpgradesPurchased 0x5a1fa0, IsPlayerStuck 0x5a2040, OpenNextCashEvent 0x5a1850,
-// ScaleCashEvent 0x5a1b10. Nicht nachgebaut: Rufsterne der Turniere (+0x18). Ruf entsteht nur aus Optikteilen
-// (CalculateRideReputationPoints 0x5a05b0), die man noch nicht kaufen kann; die Sperre bliebe für immer zu.
+// ScaleCashEvent 0x5a1b10. Rufsterne der Turniere (+0x18) nach 0x4c5f20 und game/car_reputation.h; sie brauchen die
+// Teile-Datenbank (set_part_database).
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "assets/car_parts.h"
 #include "assets/track_data.h"
 #include "game/car_customization.h"
 
@@ -33,9 +35,9 @@ constexpr int kCareerStartCar = 2;
 int upgrade_category(int path);
 
 enum class Purchase { Bought, Installed, Locked, NoMoney };
-// Sperre im Briefing (0x4c60a1..0x4c6175): Safety = erst ein Safety Race fahren, Upgrades = Turnier erst mit allen
-// freien Leistungsteilen.
-enum class EntryLock { None, SafetyRace, Upgrades };
+// Sperre im Briefing (0x4c60a1..0x4c6175), in dieser Reihenfolge geprüft: Stars = dem Karriereauto fehlen Rufsterne,
+// Safety = erst ein Safety Race fahren, Upgrades = Turnier erst mit allen freien Leistungsteilen.
+enum class EntryLock { None, Stars, SafetyRace, Upgrades };
 
 class Career {
 public:
@@ -74,6 +76,11 @@ public:
     // 0x5a2040: kein offenes Event außer Turnieren, und die fehlenden Teile sind teurer als das Bargeld.
     bool stuck() const;
     EntryLock entry_lock(uint32_t id) const;
+    // Teile-Datenbank für die Rufsterne des Karriereautos. Ohne sie (Tests der übrigen Regeln) sperrt kein Event
+    // wegen Sternen. reset() behält sie.
+    void set_part_database(std::shared_ptr<const CarPartDatabase> parts) { parts_ = std::move(parts); }
+    float car_stars() const;  // 0 ohne Datenbank
+    const std::vector<UpgradePrice>& prices() const { return prices_; }
     // Kauft alle freien, fehlenden Leistungsteile, soweit das Geld reicht; liefert die Zahl der gekauften.
     int buy_unlocked_upgrades();
     // Nächstes Event beim Durchspielen ohne Menü (Tests): Karte neu aufbauen; ein offenes Safety
@@ -117,6 +124,7 @@ private:
 
     std::vector<CareerEvent> events_;
     std::vector<UpgradePrice> prices_;
+    std::shared_ptr<const CarPartDatabase> parts_;
     std::array<uint8_t, kUpgradePaths> bought_{};  // Bit l-1: Stufe l gekauft
     std::array<int, 11> levels_{};
     uint8_t status_[256] = {};

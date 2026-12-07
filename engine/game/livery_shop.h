@@ -31,6 +31,10 @@ uint8_t decal_texture_slot(DecalZone zone, int place);
 // Plätze eines Layouts (0x510f50): Scheiben 1, Türen 6, Seitenteile 1 oder 2, Haube 4 oder 8.
 int decal_places(DecalZone zone, int layout);
 
+// Einzelstück, das die Vinylliste nie anbietet, auch nicht mit Freischaltung oder Besitz: Namensliste in
+// IsHiddenUnique (Speed.exe 1.4, 0x4e2680), gefragt vom Listenfilter 0x4e28d0. Nur Preset-Autos tragen sie.
+bool vinyl_hidden(const CarPart& vinyl);
+
 struct DecalBrand {
     uint32_t brand = 0;
     const CarPart* white = nullptr;

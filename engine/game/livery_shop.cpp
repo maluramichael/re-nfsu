@@ -21,6 +21,12 @@ const char* const kGroupRewards[] = {"TEAR",           "TEARHOODS",  "STRIPES", 
 const char* const kFreeDecals[] = {"ALPINE", "AUDIOBAHN", "KENWOOD",    "ABS",        "JSP", "EXTREMEDIMENSION",
                                    "PIAA",   "EUROLITE",  "PLASMAGLOW", "STREETGLOW", "TYC"};
 
+// Speed.exe 1.4, IsHiddenUnique 0x4e2680: 17 Namen, deren bStringHash der Teilhash ist (CarPart +8). Es sind nicht
+// die Anzeigenamen: "CUSTOM11" ist das NISMO-Vinyl.
+const char* const kHiddenVinyls[] = {"SAMANTHA", "EDDIE",    "JUNKMAN",  "MELISSA",  "DDAY",     "CUSTOM33",
+                                     "CUSTOM34", "CUSTOM30", "CUSTOM31", "CUSTOM32", "CUSTOM35", "CUSTOM11",
+                                     "CUSTOM24", "CUSTOM27", "CUSTOM28", "CUSTOM29", "CUSTOM37"};
+
 std::string upper(std::string s) {
     for (char& c : s)
         if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
@@ -55,6 +61,12 @@ std::string brand_key(const CarPart& p) {
 }
 
 }  // namespace
+
+bool vinyl_hidden(const CarPart& v) {
+    if (v.slot != kVinylType) return false;
+    return std::any_of(std::begin(kHiddenVinyls), std::end(kHiddenVinyls),
+                       [&](const char* n) { return string_hash(n) == v.part_hash; });
+}
 
 uint8_t vinyl_layer_slot(int layer) {
     return uint8_t(int(CarSlot::VinylLayer) + kVinylMenuLayers - 1 - layer);
@@ -135,7 +147,7 @@ bool LiveryShop::vinyl_unlocked(const CarPart& v) const {
 std::vector<ShopItem> LiveryShop::vinyls(int group, int layer) const {
     std::vector<ShopItem> out;
     for (const CarPart& p : shop_.database().parts()) {
-        if (p.slot != kVinylType || p.sub != group) continue;
+        if (p.slot != kVinylType || p.sub != group || vinyl_hidden(p)) continue;
         if (group == kBodyGroup) {
             bool mine = false;
             for (int n = 1; n <= 5; ++n)

@@ -16,6 +16,7 @@
 #include "frontend/feng_renderer.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
+#include "frontend/song_chyron.h"
 #include "gfx/texture_cache.h"
 #include "gfx/viewport.h"
 #include "hud/hud_model.h"
@@ -40,6 +41,8 @@ public:
     // Ein Paket, das der Aufrufer selbst führt (Pausemenü, frontend/pause_menu), mit den Texturen der Anzeige
     // zeichnen. Nach draw().
     void draw_package(const frontend::PackagePlayer& player, const ScreenRect& screen);
+    // Neues Lied: Einblendung (frontend/song_chyron.h) über der Anzeige.
+    void show_song(const std::string& title, const std::string& artist) { chyron_.show(title, artist); }
     // Anzeigeoptionen im laufenden Rennen übernehmen (Karte, Tacho, Platz, Runden, Rangliste).
     void set_options(const GameOptions& options);
 
@@ -63,6 +66,7 @@ private:
     HudRenderer renderer_;
     TrackMapRenderer map_renderer_;
     std::unique_ptr<frontend::PackagePlayer> screen_;
+    frontend::SongChyron chyron_;
     frontend::FengRenderer screen_renderer_;
     HudState last_;
 };

@@ -60,6 +60,20 @@ Nothing from the installation is converted or cached on disk. Files are read whe
 
 Traffic crosses four layers. `engine/assets/road_network` reads the road graph of a track (sections, lanes, links, spawn points). `engine/game/traffic` runs it without graphics: placing and recycling cars around the player, driving them along their lane, giving a car vehicle physics once it is hit. Its random numbers come from `RaceSetup::seed`. `engine/game/race_simulation` owns it next to the racers, so race ranking never sees traffic, and hands it to the opponents as `RoadObstacle`s. `engine/scene/traffic_models` draws it from plain poses, since `scene` must not include `game`; `app/race_mode` connects the two. See `docs/module-traffic.md`.
 
+## Tables from the executable
+
+The repository holds no game files. Rules and data are read from the installation wherever it has them. Five small tables exist only in `Speed.exe` 1.4 and are written into the code (decided by the project owner on 2026-12-07; any further table needs a new decision):
+
+| Table | Address | Code |
+|---|---|---|
+| Shift window per performance class and gear | 0x6fff60 | `physics/drag_shift.cpp` |
+| Surface grip, slide and rolling resistance | 0x6ef2f0 | `physics/surface_table.cpp` |
+| Parts that count for reputation stars | 0x6ee3d8 | `game/car_reputation.cpp` |
+| Unique vinyls the shop never offers | 0x4e2680 | `game/livery_shop.cpp` |
+| EA Trax titles and artists | 0x6f4d08 | `audio/song_titles.cpp` |
+
+Each has its address in a comment and a test. Only the columns the engine uses are kept.
+
 ## The main loop
 
 `app/main.cpp` reads the command line (`app/options.h`) and `nfsu.ini` (`engine/config/settings.h`, precedence: command line, ini, default), opens window and device (`app/display.h`) and runs one `Mode` at a time (`app/mode.h`):

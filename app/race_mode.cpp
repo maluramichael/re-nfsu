@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#include "audio/song_titles.h"
 #include "autopilot/autopilot.h"
 #include "career_store.h"
 #include "config/settings.h"
@@ -481,6 +482,8 @@ void RaceSession::update(float dt) {
 
 // Füllt die Eingabe der Rennanzeige aus Fahrzeug, Rennen und Kamera (Felder und Quellen in hud/hud_state.h).
 void RaceSession::update_hud(float dt) {
+    if (const std::optional<int> song = ctx_.audio.take_new_song())
+        hud_->show_song(audio::song_info(*song).title, audio::song_info(*song).artist);
     const Race& race = sim_->race();
     const Vehicle& v = *sim_->racer(0).vehicle;
     const RacerStatus& me = race.racer(0);

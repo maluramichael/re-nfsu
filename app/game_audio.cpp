@@ -63,6 +63,14 @@ void GameAudio::update() {
     if (music_) music_->update();
 }
 
+std::optional<int> GameAudio::take_new_song() {
+    const int song = music_ ? music_->song() : -1;
+    if (song == announced_song_) return std::nullopt;
+    announced_song_ = song;
+    if (song < 0) return std::nullopt;
+    return song;
+}
+
 void GameAudio::end_race() {
     race_.reset();
     race_sounds_ = audio::RaceSounds();

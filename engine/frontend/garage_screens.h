@@ -40,6 +40,7 @@ public:
 
     void set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars,
                   std::vector<StyleReward> rewards = {});
+    const std::shared_ptr<const CarPartDatabase>& part_database() const { return parts_; }
     // false ohne Teiledaten oder bei unbekanntem Auto.
     bool open(Career& career, const std::string& car, bool career_mode);
     void close();
@@ -166,6 +167,7 @@ private:
     const CarPart* decal_at(size_t index) const;  // nullptr = "Remove Decal"
     void select_brand(Page& page) const;
 
+    void show_reputation(PackagePlayer& back) const;
     void show_list(PackagePlayer& page, const LanguageTable& language);
     void show_parts(PackagePlayer& page);
     void show_paint(PackagePlayer& page, const LanguageTable& language);

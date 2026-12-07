@@ -7,6 +7,7 @@
 
 #include "assets/chunk.h"
 #include "assets/texture_pack.h"
+#include "audio/song_titles.h"
 #include "check.h"
 #include "core/file.h"
 #include "frontend/career_map.h"
@@ -141,6 +142,48 @@ NFSU_TEST_DATA(frontend_navigation) {
     check(r && r->mode == RaceMode::Circuit && r->track_id == 1008 && r->car == flow.car() && r->levels[2] == 2,
           "Enter: RaceRequest Circuit 1008 mit Auto und Motor Stufe 2");
     check(!flow.take_race_request(), "Rennwunsch wird nur einmal geliefert");
+}
+
+// Einblendung des Lieds (frontend/song_chyron) auf Chyron.fng: Texte aus der Liedtabelle, nach 6,2 s weg.
+NFSU_TEST_DATA(frontend_song_chyron) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    check(!flow.chyron(), "ohne Lied keine Einblendung");
+    flow.show_song(audio::song_info(1).title, audio::song_info(1).artist);
+    const PackagePlayer* chyron = flow.chyron();
+    check(chyron != nullptr, "Chyron.fng aus GLOBALB.BUN");
+    if (!chyron) return;
+    const auto text = [&](const char* name) {
+        const int o = chyron->package().find_object(feng_hash(name));
+        return o < 0 ? std::string("(fehlt)") : to_utf8(chyron->state(size_t(o)).text);
+    };
+    check(text("TrackTitle") == "\"Born Too Slow\"" && text("ArtistName") == "The Crystal Method" &&
+              text("AlbumTitle").empty(),
+          "Titel und Interpret: " + text("TrackTitle") + " / " + text("ArtistName"));
+    flow.update(5000);
+    check(flow.chyron() != nullptr, "nach 5 s noch da");
+    flow.update(500);
+    check(flow.chyron() != nullptr, "blendet aus");
+    flow.update(800);
+    check(!flow.chyron(), "nach 6,2 s weg");
+}
+
+// Bild der Liedeinblendung über dem Hauptmenü. Nur mit NFSU_FRONTEND_SHOT=<ordner>.
+NFSU_TEST_DATA(frontend_chyron_screenshot) {
+    const char* dir = std::getenv("NFSU_FRONTEND_SHOT");
+    if (!dir || !*dir) return;
+    Window window("nfsu chyron test", 1024, 768);
+    Device device(window.handle(), window.width(), window.height());
+    FrontEnd menu(device.get(), game_dir);
+    menu.flow().show_song(audio::song_info(1).title, audio::song_info(1).artist);
+    for (int i = 0; i < 120; ++i) {
+        window.pump_messages();
+        menu.update(1.0f / 60);
+        if (device.begin_frame(0xff000000)) {
+            menu.draw(full_screen(device.width(), device.height()));
+            device.end_frame();
+        }
+    }
+    check(device.save_screenshot(path_join(dir, "frontend_chyron.bmp")), "Bild frontend_chyron.bmp");
 }
 
 // Bilder der Menüs für Belege. Nur mit NFSU_FRONTEND_SHOT=<ordner>, öffnet ein Fenster.

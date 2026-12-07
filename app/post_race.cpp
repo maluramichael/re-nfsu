@@ -5,6 +5,7 @@
 #include "career_store.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/car_reputation.h"
 #include "game/career_race.h"
 #include "movie_mode.h"
 #include "options.h"
@@ -83,9 +84,14 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     if (career_direct(ctx.options) && ctx.options.autodrive) flow_->set_auto_advance(kDirectPage);
     // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00).
     if (ctx.career && ctx.career->career) {
-        style_rewards_ = load_style_rewards(ChunkFile::load(path_join(ctx.options.data_dir, "Global\\GLOBALB.BUN")));
-        style_points_ = style_award(sim.style().total());
-        flow_->set_style(frontend::style_result(sim.style(), ctx.career->career->style_points(), style_rewards_));
+        const ChunkFile globalb = ChunkFile::load(path_join(ctx.options.data_dir, "Global\\GLOBALB.BUN"));
+        style_rewards_ = load_style_rewards(globalb);
+        // Faktor: die Rufsterne des gefahrenen Autos (0x4b4bc6, 0x496f00).
+        const Career& career = *ctx.career->career;
+        const float stars = car_reputation(CarPartDatabase::load(globalb), career.prices(), request.car_parts);
+        style_points_ = style_award(sim.style().total(), stars);
+        log_line("Style: %d Punkte im Rennen, Ruf %.2f", sim.style().total(), stars);
+        flow_->set_style(frontend::style_result(sim.style(), career.style_points(), style_rewards_, stars));
     }
 }
 

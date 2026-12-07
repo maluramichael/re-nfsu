@@ -55,6 +55,7 @@ void FrontEnd::draw(const ScreenRect& screen) {
     if (const PackagePlayer* middle = flow_.middle()) renderer_.draw(*middle, assets, screen);
     renderer_.draw(flow_.player(), assets, screen);
     if (const PackagePlayer* dialog = flow_.dialog()) renderer_.draw(*dialog, assets, screen);
+    if (const PackagePlayer* chyron = flow_.chyron()) renderer_.draw(*chyron, assets, screen);
 }
 
 }  // namespace nfsu::frontend

@@ -42,6 +42,7 @@ public:
               const LanguageTable& language);
     // Meldung eines gesperrten Events (Sprachtext-Hash) für GenericOKDialogMedium.fng.
     std::optional<uint32_t> take_dialog();
+    int dialog_count() const { return dialog_count_; }  // Zahl für das "%d" der Meldung, 0 = keine
 
     uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
     const CareerShop& shop() const { return shop_; }
@@ -58,6 +59,7 @@ private:
     uint32_t briefing_event_ = 0;
     std::optional<CareerStart> start_;
     std::optional<uint32_t> dialog_;
+    int dialog_count_ = 0;
     CareerShop shop_;
     bool shop_changed_ = false;
     bool save_requested_ = false;

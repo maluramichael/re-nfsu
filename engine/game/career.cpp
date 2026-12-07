@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <sstream>
 
+#include "game/car_reputation.h"
+
 namespace nfsu {
 namespace {
 constexpr int kVersion = 1;
@@ -26,7 +28,13 @@ Career::Career(std::vector<CareerEvent> events, std::vector<UpgradePrice> prices
     : events_(std::move(events)), prices_(std::move(prices)) {}
 
 void Career::reset() {
+    std::shared_ptr<const CarPartDatabase> parts = std::move(parts_);
     *this = Career(std::move(events_), std::move(prices_));
+    parts_ = std::move(parts);
+}
+
+float Career::car_stars() const {
+    return parts_ ? car_reputation(*parts_, prices_, garage_.career) : 0.0f;
 }
 
 void Career::new_game(const std::string& car, int difficulty, int car_price) {
@@ -202,7 +210,10 @@ void Career::open_cash_event() {
 
 EntryLock Career::entry_lock(uint32_t id) const {
     const CareerEvent* e = event(id);
-    if (!e || e->kind == 8) return EntryLock::None;
+    if (!e) return EntryLock::None;
+    // 0x4c5f20: erlaubt ab Sterne >= Event +0x18.
+    if (parts_ && float(e->required_stars) > car_stars()) return EntryLock::Stars;
+    if (e->kind == 8) return EntryLock::None;
     // 0x4c5f80 prüft ein Merkerbyte des Briefings (Schreiber nicht gelesen); gefolgert: ein Safety Race ist offen.
     for (const CareerEvent& x : events_)
         if (x.kind == 8 && status(x.id) == EventStatus::Open) return EntryLock::SafetyRace;

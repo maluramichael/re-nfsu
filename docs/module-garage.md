@@ -93,7 +93,7 @@ Die Paletten in `Cars/<AUTO>/VINYLS.BIN` (alle 17522 Texturen der 39 Autos sind 
 | Ein Vinyl kostet **kein Geld**: die Rückfrage schickt 0x5eb8a6c7, bezahlt wird nur bei 0xc2ecdaeb, das weder Code noch Paket senden. Der Preis steht trotzdem da | 0x4e61f0, 0x4e6390 **(V)** |
 | Liste: Gruppen zeigen in der Karriere alles mit Schloss; Marken und Einzelstücke nur Freies; CUSTOMIZE RIDE nur Freies | 0x4e5700 **(V)** |
 
-Einzelstücke ohne Zeile in 0x34a08 (Samantha, Junkman, Magazin) werden nicht angeboten; das Spiel versteckt sie über eine Namensliste in der Exe (0x4e2680), die hier nicht übernommen ist **(A)**.
+**Versteckte Einzelstücke (V, Karte 3524).** 17 Einzelstücke bietet die Vinylliste nie an, auch nicht freigeschaltet oder im Besitz: IsHiddenUnique 0x4e2680 vergleicht den Teilhash mit 17 Namen, und der Listenfilter 0x4e28d0 wirft sie vor jeder anderen Prüfung hinaus (`vinyl_hidden`). Die Namen sind Schlüssel, nicht Anzeigenamen: SAMANTHA, EDDIE, JUNKMAN, MELISSA, DDAY, CUSTOM11 (NISMO), CUSTOM24 (LOSTPROPHETS), CUSTOM27 (ROB ZOMBIE), CUSTOM28 (PETEY PABLO), CUSTOM29 (MYSTIKAL), CUSTOM30 bis 32 (EASTSIDERZ), CUSTOM33 bis 35 (SPONSOR 1 bis 3), CUSTOM37 (FUEL). Keines hat eine Style-Belohnung; eine Freischaltung für den Spieler gibt es also nicht, nur Preset-Autos tragen sie. Die zehn Samantha-Vinyls zeigt das Spiel erst nach dem Preis (zweite Liste 0x4e27e0, nicht übernommen); ohne Zeile in 0x34a08 erscheinen sie im Nachbau ohnehin nicht **(A)**.
 
 ### Aufkleber
 
@@ -158,13 +158,32 @@ Die Stil-Summe ist die Summe der ganzzahligen Posten; der Driftposten selbst zä
 - Reihenfolge wie 0x49e100: Ergebnis, Style-Punkte, Belohnungen, PostRaceMenu. `StyleAnimator.fng` erscheint nur mit einer Summe ungleich 0 (0x49e0b0, **V**): Posten laufen nacheinander ein, dann Faktor und Rennsumme; der Balken zeigt den Punktestand durch die nächste Schwelle (0x49f690). 0,6 s je Posten **(A)**.
 - Je neuer Zeile der Belohnungstabelle erscheint `RewardPopup.fng` mit "Style Reward" und dem Text aus Zeile +0x1c (0x49e9d0, **V**).
 - Verbuchung (0x496f00, **V**): Profil += ganzzahliger Ruf (mindestens 1) mal Summe, nur wenn größer 0, in der Karriere wie im Schnellrennen, beim Verlassen der Ergebnisse. Neustart und Abbruch im Pausemenü verbuchen nichts.
-- **Faktor immer 1 (A):** Der Ruf ist die Sternwertung des Autos (0x5a05b0, über RideInfo in +0x738, 0x4b4bd0 und 0x4ace67, **V**). Ihre Rechnung braucht die Exe-Tabelle 0x6ee3d8 (siehe "Nicht nachgebaut"). Bis dahin entspricht der Nachbau einem Auto mit höchstens einem Stern.
+- Der Ruf sind die Rufsterne des gefahrenen Autos (über RideInfo in +0x738, 0x4b4bd0 und 0x4ace67, **V**), siehe "Rufsterne".
 
 ### Abweichungen
 
 - Stöße sind die Stoßbeträge der eigenen Kontaktrechnung; die Grenzen 5, 10 und 40 gelten dafür unverändert **(A)**.
 - Wird das Auto zurückgesetzt, verfällt ein laufender Sprung (eigene Regel): sonst wäre ein Sturz durch die Welt Hang Time.
 - Der zweite Auslöser für Victory beim Rennende ohne Zielankunft (0x43c2ef) ist nicht nachgebaut.
+
+## Rufsterne (Karte 3524)
+
+`game/car_reputation`, Rechnung nach 0x5a05b0 **(V)**. Die Tabelle 0x6ee3d8 nennt 16 Zeilen {Preisart, Slot, Merker}, die Punkte je Stufe stehen in der Preisliste FrontB 0x34a01 ab +0x10. Die Zeilen 0 bis 15 decken dieselben Slots und Preisarten ab wie `visual_price_row`.
+
+| Regel | Quelle |
+|---|---|
+| Punkte S: je Zeile die Punkte der Stufe des eingebauten Teils. Serienteile zählen nicht | 0x5a0798 **(V)** |
+| Vinyls: die höchste Stufe der vier Ebenen; Aufkleber: nach dem Platz (Slots 59 bis 64 Stufe 3, 83 bis 112 Stufe 2, 67 bis 80 Stufe 1). Beide Preisarten haben in den Daten 0 Punkte | 0x5a065b, 0x5a06e6 **(V)** |
+| Summen A, B, C: Punkte der Stufe 1, 2, 3 aller Zeilen mit dem passenden Merker. In den Daten 310, 720, 1200 | 0x5a05f0 **(V)** |
+| Sterne: unter A 2 S / A, unter B 2 + 2 (S - A) / (B - A), sonst 4 + (S - B) / (C - B), höchstens 5 | 0x5a07fa **(V)** |
+| Faktor der Style-Punkte: abgerundete Sterne, mindestens 1 | 0x496f00 **(V)** |
+| Turniere verlangen Sterne des Karriereautos (Event +0x18: 14 und 20 einen, 30, 38 und 48 zwei, 66, 69, 80 und 92 drei, 102 vier). Geprüft beim Annehmen im Briefing, vor den anderen Sperren | 0x4c5f20, 0x4c60ab **(V)** |
+| Meldung 0x710de2c6 bei einem Stern, sonst 0x92ca3bd9 mit der Zahl | 0x4c6186 **(V)** |
+| Anzeige in der Karrieregarage: Stern i ab i Sternen, zehn Balken ab 0,15, 0,25, ... zum nächsten Stern. Die Textfelder "Rep_X1" bis "Rep_X5" färbt das Spiel nach dem geltenden Faktor; im Nachbau sind sie gefärbt, aber nicht zu sehen | 0x4b0fd0 **(V)** |
+
+Eigene Annahmen: Der Vorgabelack zählt nicht (nur gewählte Teile, **A**). Die Garage zeigt die Wertung mit dem markierten Teil; das Spiel wechselt zwischen eingebaut und Vorschau und vergrößert den obersten Stern. `-event-id` prüft nichts.
+
+Alle verlangten Sterne sind mit den bis dahin freien Teilen erreichbar (Test `reputation_tournament_lock`). Wie im Original gibt es für fehlende Sterne kein Safety Race (0x5a2040 fragt nur die Leistungsteile): Wer kein Geld mehr hat und nur noch gesperrte Turniere offen sieht, hängt.
 
 ## Spielstand
 
@@ -185,12 +204,11 @@ Jedes markierte Teil baut das Auto neu auf (Geometrie lesen, Lackhaut mischen, n
 
 ## Nicht nachgebaut
 
-- **Ruf als Faktor der Style-Punkte** (siehe "Style-Punkte", hängt an den Rufsternen). Die erste Freischaltung liegt bei 5000 Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
-- **Sponsormarken** bei den Aufklebern (Sponsorverträge fehlen) und die versteckten Einzelstücke (Namensliste 0x4e2680, 17 Namen, nur mit Freigabe).
+- Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
+- **Sponsormarken** bei den Aufklebern (Sponsorverträge fehlen).
 - **Bremssattelfarbe:** wird gewählt und gespeichert, aber die Bremsen (Slot 16) zeichnet der Nachbau nicht. Das Motorraumteil (Slot 12) folgt dem Tuning nicht.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Breitbau und alle Teile der Stufe 4:** im Original nur als Junkman- oder Samantha-Preis zu bekommen, diese Bildschirme fehlen.
-- **Rufsterne** (0x5a05b0): die Rechnung braucht die Exe-Tabelle 0x6ee3d8 (16 Zeilen zu 3 Werten, über der Tabellenregel, nur mit Freigabe). Die Sterne sind in der Garage ausgeblendet, die Turniersperre bleibt aus.
 - CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
 - Wertebalken, "Presets", Autotausch, der Film `04_GUM` beim ersten Besuch, der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
 - Die Straße bremst in Felgen- und Farbwahl nicht auf 1 km/h ab.

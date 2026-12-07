@@ -19,6 +19,7 @@
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
 #include "audio/pt_header.h"
+#include "audio/song_titles.h"
 #include "audio/sound_bank.h"
 #include "audio/stream_bank.h"
 #include "audio/wav.h"
@@ -402,4 +403,21 @@ NFSU_TEST(audio_device_live) {
     // 3 s Laufzeit plus 100 ms Vorlauf plus Anlauf des Fadens.
     check(seconds > 2.8 && seconds < 3.6,
           fmt("Tongerät: %.2f s in den Puffer gemischt, %.0f Unterläufe", seconds, dev.underruns()));
+}
+
+// Liedtabelle 0x6f4d08: Titel und Interpret je Lied.
+NFSU_TEST(audio_song_titles) {
+    using audio::song_info;
+    int titled = 0;
+    for (int song = 0; song < audio::kSongCount; ++song) {
+        const std::string title = song_info(song).title;
+        titled += title.size() > 2 && title.front() == '"' && title.back() == '"' && *song_info(song).artist != 0;
+    }
+    check(titled == 26, "26 Lieder mit Titel in Anführungszeichen und Interpret");
+    check(std::string(song_info(0).artist) == "Overseer" && std::string(song_info(0).title) == "\"Doomsday\"",
+          "Lied 0: Overseer, Doomsday");
+    check(std::string(song_info(audio::kFirstMenuSong).title) == "\"Get Low\"",
+          "erstes Menülied (\"FE\" in der Tabelle): Get Low");
+    check(std::string(song_info(25).artist) == "T.I." && *song_info(26).title == 0 && *song_info(-1).artist == 0,
+          "letztes Lied 25, außerhalb leer");
 }

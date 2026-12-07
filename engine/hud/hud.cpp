@@ -65,6 +65,9 @@ Hud::Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, co
       renderer_(device),
       map_renderer_(device),
       screen_renderer_(device) {
+    const std::vector<frontend::FengPackage> global =
+        frontend::load_feng_packages(ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN")));
+    chyron_ = frontend::SongChyron(frontend::find_package(global, "Chyron.fng"));
     // Im Driftrennen baut der Player-Konstruktor den HudManager mit HUD_Drift.fng (Paket in INGAMEB.BUN).
     const frontend::FengPackage* drift = settings.drift ? frontend::find_package(packages_, "HUD_Drift.fng") : nullptr;
     if (settings.drift && !drift) throw std::runtime_error("INGAMEB.BUN: HUD_Drift.fng fehlt");
@@ -116,6 +119,7 @@ void Hud::update(const HudState& state, float dt_seconds) {
     model_->update(state, dt_seconds);
     if (map_) map_->update(state, dt_seconds);
     if (screen_) screen_->update(dt_seconds * 1000.0f);
+    chyron_.update(dt_seconds);
     last_ = state;
 }
 

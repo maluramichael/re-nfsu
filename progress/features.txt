@@ -31,7 +31,7 @@ Interface | Intro movies, skippable | movie_video_matches_reference,movie_player
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
 Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off
 Interface | Rear view mirror | -
-Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous
+Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
 Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,chase_camera_follow
 Race | Circuit, sprint, knockout and lap counting | race_laps_closed_1001,race_sprint_synthetic,race_ranking_1001,race_sim_1001_circuit,race_sim_1102_sprint
@@ -52,20 +52,22 @@ Career | Opponents drive the preset cars, skills and rubber band of each event |
 Career | Performance part shop, reward unlocks, tournament lock and safety races | career_rewards_and_unlocks,career_locks_and_safety_race,career_shop_and_dialog_screens
 Career | Career logic runs from a new game to the finale, every stage loads and finishes | career_playthrough,career_playthrough_with_losses,career_all_stages_drive
 Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
-Career | Reputation stars, unique parts and reward screens | -
+Career | Reputation stars: style point factor and tournament requirement | reputation_formula,reputation_from_game_data,reputation_tournament_lock,reputation_screens
+Career | Unique parts and reward screens | -
 Career | Rankings, magazine and DVD covers, statistics screens | -
 Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,launcher_command_line_reaches_the_engine
 Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
 Customise | Body kits, spoilers, hoods and roof scoops | parts_shop_career,parts_shop_categories,garage_buy_and_install,garage_all_parts_assemble
 Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dynamics_upgrades
 Customise | Paint and body parts colours | livery_paint_rules,livery_car_assembly,garage_paint_screens
-Customise | Vinyls and decals | livery_vinyl_rules,livery_decal_rules,garage_vinyl_screens,garage_decal_screens,garage_livery_icons
+Customise | Vinyls and decals | livery_vinyl_rules,livery_hidden_uniques,livery_decal_rules,garage_vinyl_screens,garage_decal_screens,garage_livery_icons
 Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,garage_all_parts_assemble,garage_icons
 Game | Save and load | career_rules_and_save
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
 Audio | Tyres, wind, collisions and menu sounds | audio_race_tyres,audio_race_events,audio_race_collisions,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
 Audio | Speech and race commentary | -
 Audio | Music playlist selection | audio_playlist,audio_music_player
+Audio | Now playing display with track and artist | audio_song_titles,frontend_song_chyron
 Extras | Installer | -
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_config_round_trip
 Extras | LAN and online play | -

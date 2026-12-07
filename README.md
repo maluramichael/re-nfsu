@@ -5,7 +5,7 @@
 
 A new engine for Need for Speed Underground (PC, 2003), written from scratch in C++17 with Direct3D 9 and built to run on Windows XP. It reads the data files of an original installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.
 
-You need your own copy of the game. No game data is included in this repository.
+You need your own copy of the game. The repository holds no game files. A few small tables of numbers and names that the game rules need, and that exist only in the original executable, are written into the code ([which ones](docs/architecture.md#tables-from-the-executable)).
 
 ## Install
 

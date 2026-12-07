@@ -184,6 +184,41 @@ NFSU_TEST_DATA(livery_vinyl_rules) {
           "entfernt bleibt nichts zurück");
 }
 
+// Namensliste 0x4e2680: die 17 versteckten Einzelstücke stehen nie in der Liste.
+NFSU_TEST_DATA(livery_hidden_uniques) {
+    Data d = load(game_dir);
+    Career& c = d.career;
+    c.new_game("MIATA", 1, 9500);
+    PartsShop parts(d.parts, d.car("MIATA"), c, true);
+    LiveryShop shop(parts, d.rewards);
+
+    std::set<uint32_t> hidden;
+    int elsewhere = 0, with_reward = 0;
+    for (const CarPart& p : d.parts.parts()) {
+        if (!vinyl_hidden(p)) continue;
+        hidden.insert(p.part_hash);
+        elsewhere += p.slot != 31 || p.sub != 15;
+        with_reward += int(std::count_if(d.rewards.begin(), d.rewards.end(),
+                                         [&](const StyleReward& r) { return r.value == p.part_hash; }));
+    }
+    check(hidden.size() == 17 && elsewhere == 0,
+          "17 Namen, jeder ein Einzelstück-Vinyl: " + std::to_string(hidden.size()));
+    check(with_reward == 0, "keines hat eine Style-Belohnung");
+
+    // Auch im Besitz bleiben sie draußen, ein anderes Einzelstück im Besitz erscheint.
+    const CarPart* open = nullptr;
+    for (const CarPart& p : d.parts.parts()) {
+        if (p.slot != 31 || p.sub != 15) continue;
+        c.garage().owned.insert(Garage::owned_key(31, p.part_hash));
+        if (!vinyl_hidden(p)) open = &p;
+    }
+    const std::vector<ShopItem> list = shop.vinyls(15, 0);
+    size_t shown_hidden = 0;
+    for (const ShopItem& i : list) shown_hidden += hidden.count(i.part->part_hash);
+    check(open && shown_hidden == 0 && list.size() == 42 - 17,
+          "von 42 Einzelstücken " + std::to_string(list.size()) + " in der Liste, keins versteckt");
+}
+
 NFSU_TEST_DATA(livery_decal_rules) {
     Data d = load(game_dir);
     Career& c = d.career;

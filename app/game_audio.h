@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "audio/game_sounds.h"
@@ -42,6 +43,8 @@ public:
 
     // Je Bild: nächstes Lied, wenn eines zu Ende ist.
     void update();
+    // Lied, das seit dem letzten Aufruf neu angefangen hat, für die Einblendung. Ohne Ton nie.
+    std::optional<int> take_new_song();
 
     // Menü: Menülieder der Liste, Fahrgeräusche aus.
     void play_menu_music();
@@ -63,6 +66,7 @@ private:
     std::shared_ptr<audio::StreamBank> music_bank_;
     // Alle drei halten Stimmen oder den Mischer des Geräts: vor ihm abbauen.
     std::unique_ptr<audio::MusicPlayer> music_;
+    int announced_song_ = -1;
     std::unique_ptr<audio::SfxPlayer> menu_;
     std::unique_ptr<audio::SfxPlayer> race_;
     audio::RaceSounds race_sounds_;

@@ -82,6 +82,7 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | `audio_device_live` | nur mit `NFSU_AUDIO_LIVE=1`: 3 s über DirectSound, Puffer wird gefüllt |
 | `audio_group_volumes` | Regler je Gruppe und Gesamtregler |
 | `audio_playlist`, `audio_music_player` | Vorgabe, Reihenfolge, Schalter, nächstes Lied, Probehören |
+| `audio_song_titles`, `frontend_song_chyron` | Titel und Interpret je Lied; Einblendung auf Chyron.fng und ihre Dauer |
 | `audio_race_tyres`, `audio_race_events`, `audio_race_collisions` | Befehle der Fahrgeräusche aus künstlichen Eingaben |
 | `audio_menu_sounds`, `audio_menu_events` | Plätze der Menütöne; welche Taste im Menü welchen Ton verlangt |
 | `audio_race_banks` | alle Bänke je Auto, Stufe und Rennart haben die benutzten Plätze |
@@ -109,7 +110,11 @@ Aus Speed.exe (Adressen der eigenen Exe; Caliko06 `sound.md` Abschnitt 3 nennt u
 | Liedwahl: von der gemerkten Stelle der Reihe nach, abgeschaltete überspringen, nach 26 Versuchen keine Musik; `[0x77a910] == 3` nimmt die Menümaske | 0x53c3a0, 0x53cbd0 |
 | Sonderfall 99: ein gewähltes Lied (Probehören) | 0x53c58c |
 
-Nachbau: `MusicPlaylist` mit einer gemeinsamen Stelle für Menü und Rennen (Annahme), `MusicPlayer` spielt ein Lied ohne Schleife und holt danach das nächste. Beim Ortswechsel kommt das nächste Lied des neuen Orts; ein Neustart des Rennens behält das laufende. Liedtitel stehen nur in der Exe und werden nicht übernommen. Das Optionsmenü kann je Lied den Schalter setzen (`GameAudio::playlist().set_mode`), die Reihenfolge ändern (`move`) und probehören (`preview_song`). Gespeichert wird die Wahl noch nicht.
+Nachbau: `MusicPlaylist` mit einer gemeinsamen Stelle für Menü und Rennen (Annahme), `MusicPlayer` spielt ein Lied ohne Schleife und holt danach das nächste. Beim Ortswechsel kommt das nächste Lied des neuen Orts; ein Neustart des Rennens behält das laufende. Das Optionsmenü kann je Lied den Schalter setzen (`GameAudio::playlist().set_mode`), die Reihenfolge ändern (`move`) und probehören (`preview_song`). Gespeichert wird die Wahl noch nicht.
+
+**Titel und Interpret (V, Karte 3524).** `audio/song_titles` hält die ersten zwei Spalten der Liedtabelle 0x6f4d08 (26 Einträge {Titel, Interpret, Album, "IG"/"FE"}, gelesen von 0x51c7b0). Die Titel tragen die Anführungszeichen aus der Exe. Die Sprachdateien nennen die Lieder nur im Abspann, ohne Liednummer und teils anders geschrieben ("Two - Lane Blacktop"). Album und der EA-Trax-Bildschirm (0x4d5be0) sind nicht nachgebaut.
+
+**Einblendung.** Beginnt im Menü oder Rennen ein Lied, zeigt `frontend/song_chyron` Titel und Interpret auf `Chyron.fng` (GLOBALB.BUN): 5,2 s, dann Skript "Hide" und nach 1 s weg (0x4d74c0, 0x6b6adc, 0x6b6ae0). Das Feld für das Album bleibt leer. Ohne Ton (`-mute`, Hintergrundmodus) läuft kein Lied, also erscheint nichts. Die Varianten `Chyron_alpine/kenwood/audiobahn.fng` (Wahl des Radios, 0x4d76a0) fehlen.
 
 ## Fahr- und Menügeräusche
 

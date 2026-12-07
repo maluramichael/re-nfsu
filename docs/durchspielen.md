@@ -34,6 +34,8 @@ Hänger erkennt er selbst (Menü 90 s ohne Änderung, Rennen 120 s ohne Fortschr
 | `engine/autopilot/drift_planner` | Drift: Probefahrten mit Kopien des Autos |
 | `app/autopilot_glue` | tippt die Tasten ins Fenster, reicht das Gamepad ins Rennen |
 
+Seit Karte 3524 verlangen zehn Turniere (ab Event 14) Rufsterne. Der Autopilot kauft nur Leistungsteile; er lässt ein gesperrtes Turnier liegen, solange andere Events offen sind, und meldet sonst "kein fahrbares Event auf der Karte". Der Logiktest `autopilot_menus` kommt nicht an diese Stelle. Seit derselben Karte gelten außerdem alle Beläge der Strecken (Zeiten oben noch ohne sie gemessen).
+
 ## Hilfen
 
 Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 1,8 und Griff mal 2,2 (`-overcar`, Faktoren 1 bis 3). Sie steht in der Ergebniszeile. Wiederholen, Neustart und Zurücksetzen sind Funktionen des Spiels; ihre Zahl steht dort auch.

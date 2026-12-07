@@ -289,6 +289,7 @@ std::vector<UpgradePrice> load_upgrade_prices(const ChunkFile& frontb) {
             UpgradePrice row;
             row.category = p.read<uint32_t>(o);
             for (int l = 0; l < 3; ++l) row.price[l] = p.read<int32_t>(o + 4 + 4 * size_t(l));
+            for (int l = 0; l < 4; ++l) row.points[l] = p.read<int32_t>(o + 0x10 + 4 * size_t(l));
             out.push_back(row);
         }
     });

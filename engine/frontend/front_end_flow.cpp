@@ -95,6 +95,7 @@ FrontEndFlow::FrontEndFlow(std::vector<FengPackage> packages, LanguageTable lang
     require(packages_, kModeSelect);
     require(packages_, kTrackSelect);
     require(packages_, kBrowserBack);
+    chyron_ = SongChyron(find_package(packages_, "Chyron.fng"));
     show(Screen::MainMenu);
 }
 
@@ -418,7 +419,15 @@ void FrontEndFlow::press_options(MenuKey key) {
 }
 
 void FrontEndFlow::open_career_dialog() {
-    if (const std::optional<uint32_t> message = career_.take_dialog()) open_dialog(*message, false);
+    const std::optional<uint32_t> message = career_.take_dialog();
+    if (!message) return;
+    open_dialog(*message, false);
+    const std::u16string* text = language_.find(*message);
+    const size_t at = text ? text->find(u"%d") : std::u16string::npos;
+    if (!dialog_ || at == std::u16string::npos) return;
+    std::u16string filled = *text;
+    filled.replace(at, 2, widen(std::to_string(career_.dialog_count())));
+    set_named_text(*dialog_, "message_blurb", filled);
 }
 
 // GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
@@ -800,6 +809,7 @@ void FrontEndFlow::update(float dt_ms) {
     if (background_) background_->update(dt_ms);
     if (middle_) middle_->update(dt_ms);
     if (dialog_) dialog_->update(dt_ms);
+    chyron_.update(dt_ms / 1000.0f);
     player_->update(dt_ms);
     if (screen_ == Screen::Profile) profiles_.update(dt_ms, *player_);
     if (screen_ == Screen::Credits) credits_.update(dt_ms, *player_);

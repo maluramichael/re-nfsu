@@ -15,7 +15,7 @@ Stand 07.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 ## Nacht 06./07.12.2026: selbst entschieden (der Autor schlief)
 
 - Zeitfahrten (Karte 3474, Tag `michael`): Limits und Physik bleiben wie belegt. Leicht in sechs von sieben schaffbar, mittel und schwer rechnerisch nicht. Es fehlt eine Messung im Original; auf dem Entwicklungsrechner startet die SafeDisc-geschützte Exe nicht, Kopierschutz wird nicht umgangen.
-- Keine neuen Exe-Tabellen über 16 Werten: Drag-Schaltfenster (36), Rufsterne (48), Beläge 0x6ef2f0 (87) sind Näherung oder offen.
+- Fünf kleine Exe-Tabellen sind seit 07.12.2026 mit des Autors Freigabe im Code (Karte 3524, `architecture.md` "Tables from the executable"): Schaltfenster, Rufsterne, Beläge, versteckte Vinyls, Liedtitel. Weitere nur nach neuer Rückfrage.
 - Verkehr (Karte 3457): wie das Original, sechs Modelle, keine Busse; vereinfacht auf der Spur, Fahrphysik erst nach einem Treffer.
 - Zeitquelle: variabler Schritt (`core/frame_clock.h`) statt fester Ticks.
 - Launcher und Setup sind englisch (Playbook Abschnitt 2).
@@ -76,4 +76,4 @@ Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `
 2. Zittern im Stand (rund 0,03 m/s): die Ruhedämpfung ist wie im Original gebaut. Ohne Vergleich auf dem XP-Testrechner nicht als Fehler belegbar, bis XP-Testrechner zurück ist offen lassen?
 3. Garage: Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen (Listen, Preise, Logos baut das Spiel im Code). Reicht das, oder soll die optische Garage (Karosserie, Felgen, Lack, Vinyls) mit in die Karte?
 4. DirectInput: Belegung ist eigen (X lenkt, Y Gas/Bremse). Hast du ein Lenkrad oder Pad zum Testen, und welche Belegung erwartest du?
-5. Drag: Die Schaltfenster je Leistungsklasse und Gang stehen in der Exe-Tabelle 0x6fff60 (4 x 9 = 36 Werte). Darf sie wie die anderen Fahrtabellen in den Code (Regel: über 16 Werte nur nach Rückfrage)? Bis dahin rechnet der Drag mit einer Näherung (`drag::shift_window`). Das Schaltlicht der Straßenrennen enthält die Tabelle schon (`engine/hud/hud_formulas.cpp`, `shift_light_margin`): behalten oder auch ersetzen?
+5. Erledigt (07.12.2026): Die Schaltfenster 0x6fff60 sind freigegeben und gelten für Drag und Schaltlicht.

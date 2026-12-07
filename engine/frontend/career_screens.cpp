@@ -12,6 +12,9 @@
 namespace nfsu::frontend {
 namespace {
 // Dialogtexte der Sperren (0x4c60a1..0x4c6175).
+// 0x4c6186: bei einem Stern der feste Satz, sonst der mit "%d" (0x4c61bb).
+constexpr uint32_t kNeedOneStar = 0x710de2c6;
+constexpr uint32_t kNeedStars = 0x92ca3bd9;
 constexpr uint32_t kNeedSafetyRace = 0x9837c6f6;
 constexpr uint32_t kNeedUpgrades = 0xc00999e5;
 // "Congratulations, you have completed Underground Mode! ..." nach dem Finale (Knotenpunkt 0x4eabc0).
@@ -207,9 +210,19 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
             if (d < 0 || !career_) break;
             const EntryLock lock = career_->entry_lock(briefing_event_);
             if (lock != EntryLock::None) {
-                dialog_ = lock == EntryLock::SafetyRace ? kNeedSafetyRace : kNeedUpgrades;
-                log_line("Frontend: Event %u gesperrt (%s)", briefing_event_,
-                         lock == EntryLock::SafetyRace ? "erst Safety Race" : "Leistungsteile fehlen");
+                dialog_count_ = 0;
+                const char* why = "Leistungsteile fehlen";
+                dialog_ = kNeedUpgrades;
+                if (lock == EntryLock::SafetyRace) {
+                    dialog_ = kNeedSafetyRace;
+                    why = "erst Safety Race";
+                } else if (lock == EntryLock::Stars) {
+                    const CareerEvent* e = career_->event(briefing_event_);
+                    dialog_count_ = e ? int(e->required_stars) : 0;
+                    dialog_ = dialog_count_ == 1 ? kNeedOneStar : kNeedStars;
+                    why = "Rufsterne fehlen";
+                }
+                log_line("Frontend: Event %u gesperrt (%s)", briefing_event_, why);
                 break;
             }
             start_ = CareerStart{briefing_event_, d};

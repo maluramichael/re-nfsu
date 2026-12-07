@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "audio/song_titles.h"
 #include "autopilot/autopilot.h"
 #include "career_direct.h"
 #include "career_store.h"
@@ -92,6 +93,8 @@ void MenuMode::press_scripted(float dt) {
 void MenuMode::update(float dt) {
     press_scripted(dt);
     menu_.handle_input(ctx_.window);
+    if (const std::optional<int> song = ctx_.audio.take_new_song())
+        menu_.flow().show_song(audio::song_info(*song).title, audio::song_info(*song).artist);
     menu_.update(dt);
     static_assert(int(frontend::UiSound::Up) == int(audio::MenuSound::Up) &&
                       int(frontend::UiSound::Right) == int(audio::MenuSound::Right) &&

@@ -182,10 +182,11 @@ struct CareerEvent {
 std::vector<CareerEvent> load_career_events(const ChunkFile& frontb);
 
 // Preiszeile 0x34a01 (0x20 Byte, Lader 0x5a00a0): +0 Kategorie, +4/+8/+0xc Preis der Stufe 1..3, ab +0x10 Rufpunkte
-// (nur für Optikteile ungleich 0, hier nicht gelesen).
+// der Stufen 1..4 (game/car_reputation.h).
 struct UpgradePrice {
     uint32_t category = 0;
     int price[3] = {};
+    int points[4] = {};
 };
 std::vector<UpgradePrice> load_upgrade_prices(const ChunkFile& frontb);
 // Event mit dieser id (nicht die Position im Vektor), nullptr wenn es sie nicht gibt.

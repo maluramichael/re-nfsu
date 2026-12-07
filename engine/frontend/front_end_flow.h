@@ -15,6 +15,7 @@
 #include "frontend/options_screens.h"
 #include "frontend/profile_screens.h"
 #include "frontend/screen.h"
+#include "frontend/song_chyron.h"
 #include "frontend/track_table.h"
 
 namespace nfsu::frontend {
@@ -67,6 +68,9 @@ public:
     // Meldungsfenster über dem Bildschirm oder nullptr. Meldungen (GenericOKDialogMedium.fng, GenericOKDialog.fng)
     // schließen Annehmen und Zurück; Rückfragen mit zwei Knöpfen (GenericDialog.fng) wählen links und rechts.
     const PackagePlayer* dialog() const { return dialog_.get(); }
+    // Neues Lied: Einblendung (song_chyron.h) über dem Menü.
+    void show_song(const std::string& title, const std::string& artist) { chyron_.show(title, artist); }
+    const PackagePlayer* chyron() const { return chyron_.player(); }
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
     // Strecken des gewählten Modus (Maske +0x74) mit Namen im Sprachtext.
@@ -82,7 +86,10 @@ public:
     }
 
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
-    void set_career(Career* career) { career_.set_career(career); }
+    void set_career(Career* career) {
+        career_.set_career(career);
+        if (career) career->set_part_database(garage_.part_database());  // Rufsterne der Turniere
+    }
     // Spielerprofile (game/profiles.h, profile_screens.h), nach set_career aufrufen. Ist noch keins geladen, beginnt
     // das Menü mit USER PROFILE (Startfolge des Originals: ... LS_Splash_PC, MU_UG_NewOrLoad_PC2, Tabelle 0x6fa1a4);
     // Zurück im Hauptmenü meldet nach Rückfrage wieder ab. Ohne diesen Aufruf gibt es keine Profile.
@@ -164,6 +171,7 @@ private:
     int object(const char* name) const;
 
     std::vector<FengPackage> packages_;
+    SongChyron chyron_;
     LanguageTable language_;
     std::vector<TrackInfo> tracks_;
     std::unique_ptr<PackagePlayer> player_;
