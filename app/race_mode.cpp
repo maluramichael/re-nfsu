@@ -29,11 +29,11 @@ constexpr double kAutoRaceLimit = 900;  // -autocareer: ein Rennen ohne Ziel wir
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint,
-                     const std::string& rim, const CarPreset* preset) {
+                     const std::string& rim, const CarPartChoices& parts) {
     CarOptions o;
     if (!paint.empty()) o.paint = paint;
     o.rim = rim;
-    if (preset) o.parts = preset->parts;
+    o.parts = parts;  // Preset des Gegners oder Optik aus der Garage
     try {
         return assemble_car(catalog, car, o);
     } catch (const std::exception& e) {
@@ -131,8 +131,11 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         const CarPreset* preset = run && !human && k < run->entrants().size()
                                       ? find_car_preset(ctx.career->presets, run->entrants()[k].preset)
                                       : nullptr;
+        const CarPartChoices parts = human ? request.car_parts : preset ? preset->parts : CarPartChoices();
         const CarAssembly assembly =
-            assemble(catalog, r.car, paint, human && request.car == opt.car ? opt.rim : "", preset);
+            assemble(catalog, r.car, paint, human && request.car == opt.car ? opt.rim : "", parts);
+        if (human && !parts.empty())
+            log_line("Rennen: Spielerauto mit %u Optikteilen aus der Garage", unsigned(parts.size()));
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
         std::vector<uint32_t> solids;
         solids.reserve(assembly.pieces.size());
@@ -583,6 +586,7 @@ void RaceSession::draw() {
     scene.view = view.view;
     scene.projection = view.projection;
     scene.lighting = CarLightingScene::InGame;
+    scene.time = float(clock_);
 
     if (!environment_) {
         try {

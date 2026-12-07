@@ -93,6 +93,7 @@ ModeRequest career_race_request(const CareerStore& store) {
     next.car = run.entrants().front().car;
     next.career = true;
     next.levels = store.career->levels();  // eingebaute Leistungsteile
+    if (next.car == store.career->car()) next.car_parts = store.career->garage().career;
     log_line("Karriere: Event %u, Etappe %d von %d, Strecke %d%s, %s, %d Runde(n), %u Gegner, Schwierigkeit %d",
              run.event().id, run.stage_index() + 1, run.stage_count(), run.stage().track,
              next.reverse ? " rückwärts" : "", next.event.c_str(), int(run.stage().laps),
