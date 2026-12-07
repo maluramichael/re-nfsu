@@ -34,7 +34,7 @@ Recorded by `tools/shots.ps1` from the current build.
 ## Status
 
 <!-- status:start -->
-**Features: 51 of 64 (80 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 9/11, Race 9/12, Career 8/11, Customise 4/6, Game 1/1, Audio 3/4, Extras 1/3. As of 2026-12-07 08:10, details in [docs/progress.md](docs/progress.md).
+**Features: 52 of 64 (81 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 10/11, Race 9/12, Career 8/11, Customise 4/6, Game 1/1, Audio 3/4, Extras 1/3. As of 2026-12-07 08:38, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -43,12 +43,12 @@ Recorded by `tools/shots.ps1` from the current build.
 
 | Mode | What it does |
 |---|---|
-| `menu` (default) | Main menu from the original FrontEnd packages with original art, fonts and language strings. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards. GO UNDERGROUND: the career with race map, briefings, tournaments, prize money, parts and unlocks; every one of its 112 events can be played through to the final (checked by an automated run) |
-| `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics with collisions, nitrous and performance upgrades (`-tune`), chase and crash cameras, motion blur, tyre smoke, the race HUD, up to three AI opponents with catch-up, countdown, laps, position, wrong-way detection, pause menu with in-race options (sound, camera, transmission, HUD, controls), results screen, engine and music. Drift races (`-event drift`) with the drift handling and scoring; drag races (`-event drag`) with lane changes, rated manual shifting, engine heat and damage, AI opponents, drag HUD and shift statistics (shift windows are an approximation) |
+| `menu` (default) | Driver profiles with their own save games, then the main menu from the original FrontEnd packages with original art, fonts and language strings. OPTIONS with control remapping (also from the pause menu), CUSTOMIZE RIDE with body kits, rims, tint and neon. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards. GO UNDERGROUND: the career with race map, briefings, tournaments, prize money, parts and unlocks, 112 events up to the final |
+| `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics with collisions, nitrous and performance upgrades (`-tune`), chase and crash cameras, motion blur, tyre smoke, the race HUD, traffic, up to three AI opponents with catch-up, countdown, laps, position, wrong-way detection, pause menu with in-race options (sound, camera, transmission, HUD, controls), results screen, engine and music. Drift races (`-event drift`) with the drift handling and scoring; drag races (`-event drag`) with lane changes, rated manual shifting, engine heat and damage, AI opponents, drag HUD and shift statistics (shift windows are an approximation) |
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
 
-Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): traffic, the visual garage (body kits, rims, vinyls), and more.
+Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): paint and vinyls in the garage, the rear view mirror, split screen, online play, speech and more.
 
 How the engine is put together: [`docs/architecture.md`](docs/architecture.md). Plan, sources and findings per module (in German): [`docs/xp-build.md`](docs/xp-build.md) and the `docs/module-*.md` files. Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
 
