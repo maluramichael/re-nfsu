@@ -126,6 +126,7 @@ constexpr float kUpShiftSlip = 4.0f;             // 0x6cc908
 
 // Pedale 0x461a60
 constexpr float kReverseLatchBrake = 0.6f;       // 0x6cca0c
+constexpr float kClutchHoldHandbrake = 0.6f;     // 0x6cca0c (0x4617a6)
 constexpr float kForwardSpeed = 0.5f;            // 0x7003a4
 constexpr float kReverseFast = -30.0f;           // 0x7003a8
 constexpr float kReverseLatchSpeed = -2.0f;      // 0x7003ac
@@ -434,6 +435,7 @@ void Vehicle::reset(Vec3 position, float heading) {
     drivetrain_.pending = 0;
     drivetrain_.last_slip_rpm = 0;
     drivetrain_.launch = 0;
+    drivetrain_.hold_open = false;
     drivetrain_.idle_brake = drivetrain_.row[24];
     pulse_ = LaunchPulse{};
     // CarState-Reset 0x464c80: Tank nur füllen, wenn er leer ist (+0x3b0 == 0): Gesamt = Rest = ftol(s * 4000 +
@@ -476,6 +478,10 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     float gas = clampf(c.throttle, 0, 1);
     const float brake_in = clampf(c.brake, 0, 1);
     handbrake_ = clampf(c.handbrake, 0, 1);
+    // RealDriver::Update 0x461773..0x4617c0 (Spielerauto, kein Drag, Driftmodus oder Driftrennen): DriveTrain+0x74 =
+    // Handbremse > 0.6 (0x6cca0c). Außerhalb des Drifts schreibt niemand den Wert, er bleibt 0 (Konstruktor 0x46d4a1).
+    // Driftrennen fährt man allein, deshalb reicht die Rennart.
+    drivetrain_.hold_open = mode_ == DriveMode::Drift && handbrake_ > kClutchHoldHandbrake;
     if (brake_in > kReverseLatchBrake) reverse_latch_ = true;
     else if (v > kReverseLatchSpeed) reverse_latch_ = false;
     float reverse = 0;
@@ -1030,28 +1036,31 @@ void Vehicle::aux_drivetrain() {
             d.state = 0;
             if (d.gear == 1 && d.target == 2) d.idle_brake = d.row[26];
         }
+        if (d.hold_open) d.state = 1;  // 0x46ddb4
         break;
     case 2:
-        engine_.throttle_scale = kEngagedScale;
+        engine_.throttle_scale = d.hold_open ? 1.0f : kEngagedScale;  // 0x46ddc5
         if (d.clutch >= 1) {
             d.clutch = 1;
             if (std::fabs(engine_.omega - d.shaft_omega) <= kLockRange || d.gear == 1) d.state = 3;  // 0x46e580
         }
         if (idling() && d.gear != 1) d.state = 0;
+        if (d.hold_open) d.state = 1;  // 0x46de27
         break;
     case 0:
-        engine_.throttle_scale = 0;
+        engine_.throttle_scale = d.hold_open ? 1.0f : 0.0f;  // 0x46de38
         if (d.clutch <= 0) {
             d.clutch = 0;
             d.state = 1;
         }
+        if (d.hold_open) d.state = 1;  // 0x46de6f
         break;
     default:  // 1
-        engine_.throttle_scale = 0;
+        engine_.throttle_scale = d.hold_open ? 1.0f : 0.0f;  // 0x46de79
         d.gear = d.target;
         if (d.pending != 0 || !idling()) {
             d.pending = 0;
-            d.state = 2;
+            if (!d.hold_open) d.state = 2;  // 0x46dead
             random_offsets();
         }
         break;

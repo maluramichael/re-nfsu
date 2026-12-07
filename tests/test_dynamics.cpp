@@ -466,6 +466,37 @@ NFSU_TEST_DATA(dynamics_pre_race_hold) {
     check(t_rev < 20 && t_cold < 20, fmt("SKYLINE 0-60 mph nach Gas im Countdown %.2f s, aus dem Stand %.2f s", t_rev, t_cold));
 }
 
+NFSU_TEST_DATA(dynamics_drift_clutch_hold) {
+    // RealDriver::Update 0x461773: im Drift DriveTrain+0x74 = Handbremse > 0.6. DriveTrain::Update 0x46db60 schickt
+    // dann jeden Zustand nach 1 (offen) und lässt das Gas voll zählen (Engine+0x80 = 1): der Motor dreht frei hoch.
+    // Im Straßenrennen bleibt +0x74 0.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    int state[2] = {};
+    float rpm[2] = {}, rpm_before[2] = {};
+    for (int m = 0; m < 2; ++m) {
+        const DriveMode mode = m ? DriveMode::Drift : DriveMode::Street;
+        Vehicle v(upgraded(rx7, UpgradeSpec{}, mode), ground);
+        v.set_mode(mode, 1);
+        v.reset({0, 0, 0}, 0);
+        VehicleControls c;
+        c.throttle = 1;
+        for (int i = 0; i < 180; ++i) v.step(c, kDt);
+        rpm_before[m] = v.rpm();
+        c.handbrake = 1;
+        for (int i = 0; i < 15; ++i) {
+            v.step(c, kDt);
+            rpm[m] = std::fmax(rpm[m], v.rpm());
+        }
+        state[m] = v.clutch_state();
+    }
+    // Offen dreht der Motor bis an den Begrenzer (max - 50, 0x46cc4a).
+    check(state[1] == 1 && rpm[1] > rx7.engine.max_rpm - 100.0f,
+          fmt("Drift mit Handbremse: Kupplung offen (Zustand %d), %.0f -> bis %.0f U/min (Begrenzer %.0f)", state[1],
+              rpm_before[1], rpm[1], rx7.engine.max_rpm - 50.0f));
+    check(state[0] != 1, fmt("Straße mit Handbremse: Kupplung nicht festgehalten (Zustand %d)", state[0]));
+}
+
 NFSU_TEST(dynamics_axle_share) {
     // 0x46e020: beim Startimpuls mit CarState+0x3c8 = 1 bekommt Rad b 1 - p, mit 2 genau p (p = 0.35 mit beiden
     // Rädern am Boden, sonst 0.5); ab 3 Takten und ohne Impuls nach Drehzahl mit Sperre.

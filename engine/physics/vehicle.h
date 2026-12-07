@@ -134,6 +134,7 @@ public:
     float theoretical_top_speed() const { return top_speed_; }  // m/s, wo der Luftwiderstand die Beschleunigung einholt
     int launch_pulses() const { return pulse_.count; }
     bool rest_damping() const { return body_.rest_damping; }  // Ruhedämpfung body+0x130 im letzten Bild
+    int clutch_state() const { return drivetrain_.state; }  // DriveTrain+0x44: 0 öffnet, 1 offen, 2 schließt, 3 zu
     // Nitro (CarState+0x3b0..+0x3bc, Ticks zu 4000 je s): brennt gerade bzw. Vorrat und Rest in Sekunden.
     bool nitrous_on() const { return nitro_.start != 0; }
     float nitrous_total() const { return float(nitro_.total) * kNitroTick; }
@@ -237,6 +238,7 @@ private:
         float last_slip_rpm = 0;  // +0x58
         float launch = 0;       // +0x68
         float clutch_torque = 0;  // +0x70
+        bool hold_open = false; // +0x74: Kupplung offen halten (Handbremse im Drift, 0x4617a0)
         float up_offset = 0, down_offset = 0;  // +0x78, +0x7c
         std::array<float, 10> up_rpm{};    // +0x80
         std::array<float, 10> down_rpm{};  // +0xa4
