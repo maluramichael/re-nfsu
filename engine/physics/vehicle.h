@@ -128,6 +128,7 @@ public:
     float clutch() const { return drivetrain_.clutch; }
     float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
     float shift_up_rpm(int gear) const;  // Schaltdrehzahl nach 0x46d1c0, gear 1..n
+    float downshift_floor_rpm(int gear) const;  // Automatik 0x46e5b0: unter dieser Drehzahl in gear (2..n) zurück
     int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
     float performance_measure() const { return perf_measure_; }  // RideInfo+0x428, Integral der Klasse
     float theoretical_top_speed() const { return top_speed_; }  // m/s, wo der Luftwiderstand die Beschleunigung einholt

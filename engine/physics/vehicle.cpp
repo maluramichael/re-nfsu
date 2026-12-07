@@ -118,6 +118,7 @@ constexpr float kSyncAverageMph = 40.0f;         // 0x6ccb50
 constexpr float kShiftScanStep = 50.0f;          // 0x6b7244
 constexpr float kShiftFallback = 100.0f;         // 0x6cc9f8
 constexpr float kDownShiftMargin = 200.0f;       // 0x6ccb70
+constexpr float kUpOffsetMin = -100.0f;          // 0x6fff30 -> DriveTrain+0xc8 (0x46d45d)
 constexpr float kUpShiftSlip = 4.0f;             // 0x6cc908
 
 // Pedale 0x461a60
@@ -1332,17 +1333,14 @@ void Vehicle::auto_gearbox(int request) {
         return;
     }
     if (d.state != 3) return;
-    auto up = [&](int gear) {  // 0x46d700
-        return std::min(d.up_offset + d.up_rpm[static_cast<size_t>(gear)], e.redline_rpm);
-    };
-    const float up_here = up(g);
+    // 0x46d700 mit cl = 0: Versatz +0x78 (zufällig).
+    const float up_here = std::min(d.up_offset + d.up_rpm[static_cast<size_t>(g)], e.redline_rpm);
     float down = d.down_offset + d.down_rpm[static_cast<size_t>(g)];
     float floor_rpm = 0;
     if (g == 2) {
         down = engine_.throttle >= kDriveThrottle ? 0.0f : e.idle_rpm + kShiftFallback;
     } else {
-        floor_rpm = (t.ratios[static_cast<size_t>(g)] / t.ratios[static_cast<size_t>(g - 1)]) * up(g - 1) -
-                    kDownShiftMargin;
+        floor_rpm = downshift_floor_rpm(g - 1);
     }
     if (rpm < up_here || t.gear_count + 1 <= g) {
         if (rpm <= down && rpm <= floor_rpm) d.target = g - 1;
@@ -1475,6 +1473,16 @@ float Vehicle::slip_angle() const {
 }
 
 float Vehicle::rpm() const { return engine_.omega * kRadPerSecToRpm; }
+
+// 0x46e621..0x46e644: (i_g / i_{g-1}) * 0x46d700(g - 1, cl = 1) - 200. Mit cl = 1 nimmt 0x46d700 als Versatz die
+// untere Grenze +0xc8 (0x6fff30 = -100), nicht den zufälligen Versatz +0x78.
+float Vehicle::downshift_floor_rpm(int gear) const {
+    const int g = gear + 1;
+    if (g < 3 || g > info_.transmission.gear_count + 1) return 0;
+    const TransmissionInfo& t = info_.transmission;
+    const float up_prev = std::min(kUpOffsetMin + drivetrain_.up_rpm[static_cast<size_t>(g - 1)], info_.engine.redline_rpm);
+    return (t.ratios[static_cast<size_t>(g)] / t.ratios[static_cast<size_t>(g - 1)]) * up_prev - kDownShiftMargin;
+}
 
 float Vehicle::shift_up_rpm(int gear) const {
     const int g = gear + 1;

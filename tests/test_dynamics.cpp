@@ -402,6 +402,23 @@ NFSU_TEST(dynamics_contact_long_accel) {
           "ungelenkt: nur ax - Gier * y");
 }
 
+NFSU_TEST_DATA(dynamics_downshift_floor) {
+    // 0x46e5b0: zurückschalten erst unter (i_g / i_{g-1}) * 0x46d700(g - 1, cl = 1) - 200; mit cl = 1 ist der Versatz
+    // die feste untere Grenze -100 (+0xc8 aus 0x6fff30), nicht der zufällige Versatz +0x78.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    bool ok = true;
+    std::string list;
+    for (int g = 2; g <= rx7.transmission.gear_count; ++g) {
+        const float r = rx7.transmission.ratios[size_t(g + 1)] / rx7.transmission.ratios[size_t(g)];
+        const float want = r * std::fmin(v.shift_up_rpm(g - 1) - 100.0f, rx7.engine.redline_rpm) - 200.0f;
+        ok = ok && std::fabs(v.downshift_floor_rpm(g) - want) < 0.01f;
+        list += fmt(" %d:%.0f", g, v.downshift_floor_rpm(g));
+    }
+    check(ok, "RX7 Rückschaltgrenzen mit -100 aus 0x6fff30:" + list);
+}
+
 NFSU_TEST(dynamics_axle_share) {
     // 0x46e020: beim Startimpuls mit CarState+0x3c8 = 1 bekommt Rad b 1 - p, mit 2 genau p (p = 0.35 mit beiden
     // Rädern am Boden, sonst 0.5); ab 3 Takten und ohne Impuls nach Drehzahl mit Sperre.
