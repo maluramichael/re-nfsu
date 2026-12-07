@@ -20,11 +20,11 @@ constexpr float kShiftEarly = 150.0f;    // Drag: U/min vor der Schaltdrehzahl (
 constexpr float kShiftSpin = 4.0f;       // Drag: m/s Schlupf der Antriebsräder, darüber kein Hochschalten
 // Drift je Wiederholung: Tempo (m/s), über dem er das Gas wegnimmt.
 constexpr float kDriftSpeed[] = {24.0f, 30.0f, 20.0f, 36.0f, 27.0f, 42.0f};
-// Drag je Wiederholung: Höchsttempo (m/s), ob auch die Spur zählt, auf die das Spiel am Spurende zieht, und ob er
-// bei durchdrehenden Rädern wartet und zurückschaltet. Keine Weise gewinnt überall.
-constexpr DragStyle kDragStyle[] = {{1e3f, false, false}, {62.0f, false, false}, {1e3f, false, true},
-                                    {62.0f, false, true}, {1e3f, true, false},   {1e3f, true, true},
-                                    {55.0f, true, false}, {50.0f, false, true}};
+// Drag je Wiederholung: Höchsttempo (m/s), ob auch die Spur zählt, auf die das Spiel am Spurende zieht, ob er bei
+// durchdrehenden Rädern wartet und zurückschaltet, und wie weit er das Gas durchdrückt. Keine Weise gewinnt überall.
+constexpr DragStyle kDragStyle[] = {{1e3f, false, false, 1.0f}, {62.0f, false, false, 1.0f}, {1e3f, false, true, 1.0f},
+                                    {1e3f, false, true, 0.6f},  {1e3f, true, false, 1.0f},   {1e3f, false, false, 0.6f},
+                                    {55.0f, true, false, 1.0f}, {1e3f, true, true, 0.45f}};
 
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
@@ -153,7 +153,7 @@ ActionState RacePilot::drive_drag(float dt) {
     const int gears = car.info().transmission.gear_count;
     const bool limit = gear >= gears && car.rpm() >= car.info().engine.redline_rpm - 60.0f;
     const bool gas = !blocked && !(hot && car.speed() > 10.0f) && !limit;
-    set(s, GameAction::Throttle, gas);
+    s.value[static_cast<size_t>(GameAction::Throttle)] = gas ? style_.gas : 0.0f;
     set(s, GameAction::Brake, blocked);
 
     // Durchdrehende Räder treiben die Drehzahl hoch: dann nicht schalten, sonst klettert der Wagen im Stand in den

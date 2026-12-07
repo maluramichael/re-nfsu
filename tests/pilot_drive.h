@@ -32,14 +32,20 @@ inline PilotDrive drive_with_pilot(RaceSimulation& sim, bool drag, double limit_
     input.set_automatic(!drag);  // im Drag immer Handschaltung
     PilotDrive out;
     int steps = 0;
+    // Der Zeitschritt wie im Spiel mit -turbo (app/main.cpp): die Differenz einer mitlaufenden Uhr. Er schwankt in der
+    // letzten Stelle, die Physik macht dadurch in manchen Bildern keinen oder zwei Schritte.
+    double clock = 0;
     for (;
          steps < int(limit_seconds * 60) && !sim.race().racer(0).finished && sim.race().state() != RaceState::Finished;
          ++steps) {
-        pad = pilot.drive(RaceSimulation::kStep);
+        const double before = clock;
+        clock += 1.0 / 60;
+        const float dt = float(clock - before);
+        pad = pilot.drive(dt);
         input.update();
         if (input.pressed(GameAction::Respot)) sim.request_player_reset();
         sim.set_player_controls(input.controls());
-        sim.update(RaceSimulation::kStep);
+        sim.update(dt);
         if (watch) watch(sim);
     }
     out.seconds = steps / 60.0;

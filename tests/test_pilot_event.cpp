@@ -71,6 +71,7 @@ NFSU_TEST_DATA(pilot_event) {
                 const auto start = std::chrono::steady_clock::now();
                 RaceSetup setup = career_race_setup(run, career.levels());
                 setup.over_car = over;
+                setup.seed = uint32_t(setup.track_id);  // wie app/race_mode mit festem Zeitschritt
                 RaceSimulation sim(game_dir, setup);
                 float next_trace = 0;
                 const test::PilotDrive d = test::drive_with_pilot(
