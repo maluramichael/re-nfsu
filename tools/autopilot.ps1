@@ -82,5 +82,9 @@ if ($problems.Count) {
 	Write-Host "NICHT BESTANDEN: $($problems -join ', ')"
 	exit 1
 }
-Write-Host "BESTANDEN"
+# Eine Teilstrecke belegt nichts über den ganzen Weg: -From übernimmt den Spielstand eines früheren Laufs, dessen
+# Hilfen (Über-Auto) in der Ergebniszeile dieses Laufs nicht stehen.
+if ($From) { Write-Host "BESTANDEN (Teilstrecke ab Event $From, Spielstand aus früherem Lauf: kein Nachweis für Weg und Hilfen davor)" }
+elseif ($To) { Write-Host "BESTANDEN (Teilstrecke bis Event $To)" }
+else { Write-Host "BESTANDEN" }
 exit 0
