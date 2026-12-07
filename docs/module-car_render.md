@@ -61,7 +61,7 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 ## Offen
 
 - Lichtschein der Scheinwerfer und Bremslichter (CarRenderInfo::DrawLampFlares 0x56d8d0 -> 0x5447c0 -> 0x5443f0, Beschreiber 0x6f3ef8/0x6f3f34/0x6f3f70, Tabelle 0x6f4150, Texturen 0x72fa14 nur Leser 0x544407/0x5447a5, Typ je Marker +0xd ungeklärt; Caliko06 docs/flare_re.md).
-- Haube/Spoiler-Ebene der Haut (GetHoodSpoilerHash 0x5a9930), Neon (Textur obj+0x4bc, zweiter Schattendurchgang mit animierter Farbe).
+- Haube/Spoiler-Ebene der Haut (GetHoodSpoilerHash 0x5a9930). Neon (zweiter Schattendurchgang mit animierter Farbe) steht in `module-garage.md`.
 - Wert h (Höhe über Grund) für Schattengröße und -alpha, Bodenabfrage.
 - Brems- und Felgenkonstanten des Lichtaufbaus je Rad (0x5437f0 mit Radmatrix) Zeile für Zeile.
 - Weltlichter aus dem Lichtbaum der Strecke.

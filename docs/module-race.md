@@ -360,7 +360,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 - `MU_UG_UndergroundMenu.fng`: Bargeld, RACE MAP, CUSTOMIZE, SAVE. RANKINGS, MAGAZINES und STATISTICS sind abgeblendet. Nach dem Finale sind auch RACE MAP, SAVE und CUSTOMIZE gesperrt, mit der Meldung 0xb0e803e8.
 - `MU_UG_MapScreen.fng`: offene Events mit Rennart, Titel, Runden, Prozent fertig. Der Cursor steht auf einem offenen Safety Race.
 - `MU_UG_EventBriefing.fng`: Beschreibung (bei Time-Trial mit Zeitlimit), drei Preisgelder, Auftraggeber mit Porträt (`+0x130` ist der Texturhash `HEAD_*`).
-- CUSTOMIZE: eigene Darstellung auf `MU_PerformanceStats.fng` (hoch/runter Pfad, links/rechts Stufe, Enter kauft oder baut ein). Das Original führt über Garage, Marke und Rückfrage.
+- CUSTOMIZE führt in die Garage (`module-garage.md`). Unter "Performance" liegt eine eigene Darstellung auf `MU_PerformanceStats.fng` (hoch/runter Pfad, links/rechts Stufe, Enter kauft oder baut ein). Das Original führt über Marke und Rückfrage.
 - Nach dem Rennen: `PostRaceResults.fng`, im Turnier erst die Etappenwertung, dann die Gesamtwertung (0x49ab60, 0x49af90), danach `PostRaceMenu.fng` mit den Knöpfen aus 0x496240. Welcher Knopf anfangs gewählt ist, ist vermutet (Next Race, sonst Continue).
 
 ### Spielstand
@@ -387,8 +387,8 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 
 - Kein Prolog; neue Karriere über den Überspring-Pfad des Originals. Die Story-Filme vor dem ersten Rennen eines Events und nach Sieg oder Niederlage laufen (`app/movie_mode`, `module-movies.md`).
 - Time-Trial fährt als Sprint allein.
-- Rufsterne der Turniere (`+0x18`) werden nicht geprüft: Ruf entsteht nur aus Optikteilen (0x5a05b0), die man noch nicht kaufen kann, und die Rechnung braucht die Exe-Tabelle 0x6ee3d8 (16 Zeilen zu 3 Werten, über der Tabellenregel, nur mit Freigabe).
-- Keine Optikteile, keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha-, Magazin- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
+- Rufsterne der Turniere (`+0x18`) werden nicht geprüft: Ruf entsteht nur aus Optikteilen (0x5a05b0), und die Rechnung braucht die Exe-Tabelle 0x6ee3d8 (16 Zeilen zu 3 Werten, über der Tabellenregel, nur mit Freigabe).
+- Keine Vinyls und Aufkleber (`module-garage.md`), keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha-, Magazin- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
 - Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.
 - Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
 - Kein Autotausch, nur ein Karriereauto. Rankings, Magazine, Statistik und Profilwahl fehlen.

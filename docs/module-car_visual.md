@@ -143,7 +143,7 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Weltachsen in `app/main.cpp`: `Mat4::look_at` ist linkshändig wie D3DX, die Spielwelt rechtshändig. Ohne Spiegelung der Bild-x-Achse steht jedes Auto (und die Stadt) seitenverkehrt da. Der Bildtest spiegelt deshalb mit `look_at(...) * diag(-1, 1, 1, 1)`; Kamera und Hauptschleife gehören nicht zu diesem Paket.
 - Lackhaut: Ebene Haube/Spoiler (Slots 35/36, kein Preset belegt sie) und die Türlinie `_DOORLINE_KIT`.
 - Bremsscheiben (Slot 16, Cars/BRAKES) zeichnet Render in einem eigenen Raddurchlauf; Serienwagen haben erst mit Bremsen-Tuning ein Teil (garage.md, 0x5047d0), hier weggelassen.
-- Felgenradius: Felgen aus Cars/WHEELS (z. B. Radius 0.292 bei 23 Zoll) werden nicht auf den Radradius des Autos skaliert; wo das Spiel `OUTER_RADIUS` anwendet, ist nicht gelesen.
+- Felgenradius: Felgen aus Cars/WHEELS werden nicht skaliert. Die Garage bietet nur die Ausführung im Reifenmaß des Autos an (CarTypeInfo +0xdc, `module-garage.md`); `-rim` und Presets nehmen die genannte Felge.
 - Slot ausblenden per Attribut (0xe80a3b62, RideInfo::UpdatePartsEnabled 0x57ea80): in den Daten nur Hauben, die den Haubenaufkleber ausblenden, daher nicht umgesetzt.
 - Lichtschein (Flares) an den Lichtmarkern (flare_re.md, FUN_0056d8d0) und Schatten (`<AUTO>_SHADOWIG`) fehlen.
 - Werte 2 und 6 des Blend-Bytes +0x56 (vermutlich andere Mischarten) werden wie 1 behandelt.

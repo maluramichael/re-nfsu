@@ -28,7 +28,8 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `screen.h` | Liste der Bildschirme |
 | `career_screens.h/.cpp` | Karriere: Knotenpunkt, Karte, Briefing mit Auftraggeber und Sperrmeldungen (`docs/module-race.md`, Abschnitt Karriere) |
 | `career_map.h/.cpp` | RACE MAP: Streckenkarte und Symbolreihe (Abschnitt "RACE MAP") |
-| `career_shop.h/.cpp`, `tuning_rows.h` | CUSTOMIZE der Karriere: Leistungsteile auf `MU_PerformanceStats.fng` |
+| `career_shop.h/.cpp`, `tuning_rows.h` | Leistungsteile der Karriere auf `MU_PerformanceStats.fng` |
+| `garage_screens.h/.cpp` | Garage: optisches Tuning (`module-garage.md`) |
 | `post_race_screens.h/.cpp` | `PostRaceResults.fng` und `PostRaceMenu.fng` aus `INGAMEB.BUN` |
 | `feng_text.h` | Helfer für Texte im Code. Wichtig: `$$` ist das Dollarzeichen, ein einzelnes `$` beendet den Text |
 | `front_end.h/.cpp` | fertiges Modul: lädt Texturen/Schriften, Tasten mit Flankenerkennung, zeichnet |
@@ -113,7 +114,7 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 - Antwortarten 1, 0x301 und 0x501 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
 - Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
 - Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge und Bestzeit, kein Rückwärts, keine Mehrstreckenliste. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
-- Andere Hauptmenüknöpfe (Underground, Statistik, Optionen, Online, Customize) haben kein Ziel.
+- Andere Hauptmenüknöpfe (Statistik, Optionen, Online) haben kein Ziel. GO UNDERGROUND steht in `module-race.md`, CUSTOMIZE RIDE in `module-garage.md`.
 - Escape schließt das Fenster (`Window::handle_message`), daher ist "Zurück" die Rücktaste.
 - Maus, DirectInput, Ton (`NotifySoundMessage`) fehlen.
 - Objekttypen außer 1, 2, 5, 9 (Film, Modell, Multi-Image) werden nicht gezeichnet; Objekte mit Flag 0x100000 (Bibliotheksverweis, FUN_00502840) werden wie normale gelesen.
