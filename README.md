@@ -24,11 +24,11 @@ Recorded by `tools/shots.ps1` from the current build.
 <!-- gallery:start -->
 | | |
 |---|---|
-| ![Main menu from the original FrontEnd packages](docs/images/menu.jpg)<br>Main menu from the original FrontEnd packages | ![Circuit race on a wet night street, AI driving the player](docs/images/race.jpg)<br>Circuit race on a wet night street, AI driving the player |
-| ![Career race map with the city plan of the chosen event](docs/images/career.jpg)<br>Career race map with the city plan of the chosen event | ![Event briefing with three difficulties](docs/images/briefing.jpg)<br>Event briefing with three difficulties |
-| ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard | ![Drag race with manual shifting, shift light and engine heat](docs/images/drag.jpg)<br>Drag race with manual shifting, shift light and engine heat |
-| ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections | ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D |
-| ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |  |
+| ![Main menu from the original FrontEnd packages](docs/images/menu.jpg)<br>Main menu from the original FrontEnd packages | ![Driver profiles with their own save games](docs/images/profile.jpg)<br>Driver profiles with their own save games |
+| ![Circuit race on a wet night street, AI driving the player](docs/images/race.jpg)<br>Circuit race on a wet night street, AI driving the player | ![Career race map with the city plan of the chosen event](docs/images/career.jpg)<br>Career race map with the city plan of the chosen event |
+| ![Event briefing with three difficulties](docs/images/briefing.jpg)<br>Event briefing with three difficulties | ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard |
+| ![Drag race with manual shifting, shift light and engine heat](docs/images/drag.jpg)<br>Drag race with manual shifting, shift light and engine heat | ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections |
+| ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D | ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |
 <!-- gallery:end -->
 
 ## Status
