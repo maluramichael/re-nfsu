@@ -8,9 +8,11 @@
 namespace nfsu::autopilot {
 namespace {
 
-constexpr float kStallDistance = 12.0f;  // m, die in kStallTime dazukommen müssen
-constexpr float kStallTime = 6.0f;       // s, dann "Zurücksetzen"
-constexpr float kRespotPause = 3.0f;     // s zwischen zwei Mal Zurücksetzen (das Rennen sperrt 2 s)
+constexpr float kStallDistance = 12.0f;   // m, die in kStallTime dazukommen müssen
+constexpr float kStallTime = 6.0f;        // s, dann "Zurücksetzen"
+constexpr float kRescueAfter = 3.0f;      // Drift: s ohne Fortschritt, dann fährt der Straßenfahrer
+constexpr float kRescueDistance = 40.0f;  // Drift: m, die er weiterbringt, dann wieder driften
+constexpr float kRespotPause = 3.0f;      // s zwischen zwei Mal Zurücksetzen (das Rennen sperrt 2 s)
 // Drift je Wiederholung: Tempo (m/s), über dem er das Gas wegnimmt.
 constexpr float kDriftSpeed[] = {24.0f, 30.0f, 20.0f, 36.0f, 27.0f, 42.0f};
 void set(ActionState& s, GameAction a, bool on) {
@@ -72,6 +74,7 @@ ActionState RacePilot::drive(float dt) {
     const Vec3 moved = p - last_position_;
     if (has_position_ && dot(moved, moved) > 225.0f + car.speed() * car.speed() * dt * dt * 4.0f) {
         if (road_) road_->reset();
+        if (rescue_) rescue_->reset();
         if (drift_) drift_->reset();
         // Von der neuen Stelle aus messen, sie liegt meist hinter der alten.
         best_distance_ = me.progress * sim_.race().route().length();
@@ -82,7 +85,7 @@ ActionState RacePilot::drive(float dt) {
     if (me.finished) return ActionState{};
     if (sim_.drag()) return drive_drag(dt);
     if (sim_.race().state() != RaceState::Running) return ActionState{};
-    ActionState s = drift_ ? drive_drift(dt) : drive_road(dt);
+    ActionState s = drift_ ? drive_drift(dt) : drive_road(*road_, dt);
     if (wants_respot(dt)) {
         ++respots_;
         set(s, GameAction::Respot, true);
@@ -90,8 +93,8 @@ ActionState RacePilot::drive(float dt) {
     return s;
 }
 
-ActionState RacePilot::drive_road(float dt) {
-    const VehicleControls c = road_->drive(dt);
+ActionState RacePilot::drive_road(RoadPlanner& road, float dt) {
+    const VehicleControls c = road.drive(dt);
     ActionState s = pad(c);
     nitro_held_ = c.nitrous && !nitro_held_;  // Taste: einmal drücken, dann loslassen
     set(s, GameAction::Nitrous, nitro_held_);
@@ -99,6 +102,20 @@ ActionState RacePilot::drive_road(float dt) {
 }
 
 ActionState RacePilot::drive_drift(float dt) {
+    // Der Drift-Fahrer kann nicht zurücksetzen und fährt sich an Wänden fest, auch nach "Zurücksetzen" wieder an
+    // derselben Stelle (1305). Dann holt ihn der Straßenfahrer heraus.
+    const float driven = sim_.race().racer(0).progress * sim_.race().route().length();
+    if (!rescuing_ && stalled_for_ > kRescueAfter) {
+        rescuing_ = true;
+        rescue_until_ = best_distance_ + kRescueDistance;
+        if (!rescue_) rescue_ = std::make_unique<RoadPlanner>(sim_, 0);
+        rescue_->reset();
+    }
+    if (rescuing_ && driven > rescue_until_) {
+        rescuing_ = false;
+        drift_->reset();
+    }
+    if (rescuing_) return drive_road(*rescue_, dt);
     return pad(drift_->drive(*sim_.racer(0).vehicle, dt));
 }
 

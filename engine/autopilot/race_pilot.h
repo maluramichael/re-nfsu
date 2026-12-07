@@ -29,7 +29,7 @@ public:
     int respots() const { return respots_; }
 
 private:
-    ActionState drive_road(float dt);
+    ActionState drive_road(RoadPlanner& road, float dt);
     ActionState drive_drag(float dt);
     ActionState drive_drift(float dt);
     // Kommt das Auto nicht voran, drückt er "Zurücksetzen".
@@ -39,6 +39,9 @@ private:
     std::unique_ptr<RoadPlanner> road_;
     std::unique_ptr<AiDriver> line_;  // nur Drift: Linie für drift_
     std::unique_ptr<DriftPlanner> drift_;
+    std::unique_ptr<RoadPlanner> rescue_;  // Drift: holt das festgefahrene Auto heraus
+    bool rescuing_ = false;
+    float rescue_until_ = 0;  // gefahrene Meter auf der Route, bis dahin fährt rescue_
     Vec3 last_position_;
     bool has_position_ = false;
     float best_distance_ = 0;  // gefahrene Meter auf der Route (Runde + Anteil)
