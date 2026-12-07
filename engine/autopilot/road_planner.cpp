@@ -157,6 +157,10 @@ VehicleControls RoadPlanner::drive(float dt) {
         std::vector<Plan> plans = {plan_.reverse != 0 ? Plan{} : plan_};
         for (const float offset : {0.0f, -2.5f, 2.5f, -5.0f, 5.0f})
             for (const float pace : {1.0f, 1.25f, 1.55f, 0.75f}) plans.push_back({offset, pace, 0});
+        // Zeitfahrt (allein auf der Strecke): jede Sekunde zählt, feinere Auswahl. Rennen brauchen sie nicht.
+        if (sim_.racer_count() == 1)
+            for (const float offset : {-1.25f, 1.25f, -3.75f, 3.75f, -7.0f, 7.0f, 0.0f})
+                for (const float pace : {0.9f, 1.1f, 1.4f, 2.0f}) plans.push_back({offset, pace, 0});
         plans.push_back({0, 0.45f, 0});
         if (slow_for_ > 0.5f || car.forward_speed() < -1.0f)
             for (const int steer : {-1, 1, 2}) plans.push_back({0, 1, steer});
