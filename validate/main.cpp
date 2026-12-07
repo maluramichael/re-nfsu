@@ -400,7 +400,8 @@ private:
     std::unique_ptr<Stage> stage_;
 };
 
-void write_report(const std::string& out_dir, const std::vector<std::string>& result_files) {
+// Rückgabe: Zahl der Fehler im Bericht (verletzte "expect"-Zeilen, Ladefehler).
+size_t write_report(const std::string& out_dir, const std::vector<std::string>& result_files) {
     Report report;
     for (const std::string& f : result_files) report.add(read_records(f));
     report.finish();
@@ -409,6 +410,7 @@ void write_report(const std::string& out_dir, const std::vector<std::string>& re
     std::printf("Bericht: %s (%u Dateien, %u Bilder, %u Fehler, %u Warnungen)\n",
                 path_join(out_dir, "report.html").c_str(), unsigned(report.files.size()), unsigned(report.shot_count()),
                 unsigned(report.count_issues("fehler")), unsigned(report.count_issues("warnung")));
+    return report.count_issues("fehler");
 }
 
 void print_help() {
@@ -449,7 +451,9 @@ int run(int argc, char** argv) {
         RecordWriter out(results);
         Validator(opt, out).run(items);
     }
-    if (!opt.sharded) write_report(opt.out_dir, {results});
+    // Ein einzelner Lauf (auch die Szenarien im Testprogramm) scheitert mit Exit 1, wenn der Bericht Fehler nennt;
+    // Teilläufe (--shard) wertet erst --merge aus.
+    if (!opt.sharded) return write_report(opt.out_dir, {results}) ? 1 : 0;
     return 0;
 }
 
