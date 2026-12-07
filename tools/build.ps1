@@ -24,7 +24,7 @@ if ($configure.Count) {
 	cmake -S $repo -B $build @configure
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
-# Höchstens zwei Builds gleichzeitig auf dem Rechner (parallele Agenten in Worktrees, der Autor spielt nebenher).
+# Höchstens zwei Builds gleichzeitig auf dem Rechner (parallele Worktrees, der Rechner wird nebenher benutzt).
 $slots = New-Object System.Threading.Semaphore(2, 2, "re-build")
 $null = $slots.WaitOne()
 try {

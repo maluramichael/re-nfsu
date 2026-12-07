@@ -505,14 +505,14 @@ NFSU_TEST_DATA(results_quick_race) {
     check(winners == 1, "ein Sieger");
     check(format_result_time(75.5) == "1:15.50", "Zeitformat");
     int named = 0;
-    for (const ResultRow& r : race_result_rows(sim, nullptr, language, "der Autor")) named += r.name == "der Autor";
-    check(named == 1 && race_drag_stats(sim, nullptr, 0, "der Autor").name == "der Autor" &&
-              race_drag_stats(sim, nullptr, 1, "der Autor").name != "der Autor",
+    for (const ResultRow& r : race_result_rows(sim, nullptr, language, "Alex")) named += r.name == "Alex";
+    check(named == 1 && race_drag_stats(sim, nullptr, 0, "Alex").name == "Alex" &&
+              race_drag_stats(sim, nullptr, 1, "Alex").name != "Alex",
           "der Profilname steht in Ergebnis und Statistik");
     Screens profiled(game_dir);
-    ResultsFlow mine(profiled.show(), language, sim, nullptr, "der Autor");
+    ResultsFlow mine(profiled.show(), language, sim, nullptr, "Alex");
     bool listed = false;
-    for (int i = 1; i <= 4; ++i) listed = listed || text_of(*profiled.player, "Name" + std::to_string(i)) == "der Autor";
+    for (int i = 1; i <= 4; ++i) listed = listed || text_of(*profiled.player, "Name" + std::to_string(i)) == "Alex";
     check(listed, "und auf der Ergebnisseite");
 
     // Ergebnis, Schaltstatistik (links und rechts durch die Fahrer), dann ins Menü.

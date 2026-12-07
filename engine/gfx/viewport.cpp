@@ -34,7 +34,7 @@ ScreenRect ui_rect(int screen_w, int screen_h, bool integer_scale, int virt_w, i
     ScreenRect r;
     if (screen_w <= 0 || screen_h <= 0 || virt_w <= 0 || virt_h <= 0) return r;
     // 10-%-Regel und 25-%-Grenze aus common/ (re/scale.h, HANDBUCH.md Abschnitt 5). 1,875 bei 1440 Zeilen wird 2
-    // (ragt 6,7 % über); 1,6 bei 768 Zeilen bleibt 1,6 statt 1 (der Autor: "das menu war zu klein"). Der Ursprung liegt
+    // (ragt 6,7 % über); 1,6 bei 768 Zeilen bleibt 1,6 statt 1 (sonst wirkt das Menü zu klein). Der Ursprung liegt
     // auf ganzen Pixeln.
     const re::Fit f = re::fit(screen_w, screen_h, virt_w, virt_h, integer_scale);
     r = {f.x, f.y, float(virt_w) * f.scale, float(virt_h) * f.scale};

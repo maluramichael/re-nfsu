@@ -175,7 +175,7 @@ NFSU_TEST_DATA(frontend_track_table) {
     check(drift == 8, "8 Drift-Strecken (Maskenbit 8)");
 }
 
-// Schrift ohne Artefakte (der Autor, 05.12.2026): Die Texturkoordinaten glyph_uv lassen jeden bilinearen Abgriff auf
+// Schrift ohne Artefakte: Die Texturkoordinaten glyph_uv lassen jeden bilinearen Abgriff auf
 // der Glyphe und ihrem Ein-Texel-Rand, und dieser Rand ist in den echten Schrifttexturen leer (Alpha 0). Vorher
 // griff der Filter bis zu u - 2 bzw. u + Breite + 1, wo im Atlas schon die Nachbarglyphe liegt.
 NFSU_TEST_DATA(frontend_glyph_uv) {

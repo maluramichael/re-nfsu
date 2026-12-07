@@ -75,7 +75,7 @@ void MenuMode::press_scripted(float dt) {
         menu_.flow().capture_key(parse_key_name(k.substr(4)));
         return;
     }
-    // Namenseingabe: "type:der Autor" tippt den Namen, "escape" bricht ab.
+    // Namenseingabe: "type:Alex" tippt den Namen, "escape" bricht ab.
     if (k.compare(0, 5, "type:") == 0 || k == "escape") {
         log_line("Menü: Eingabe %s", k.c_str());
         for (const char c : k == "escape" ? std::string(1, '\x1b') : k.substr(5)) menu_.flow().type_char(c);

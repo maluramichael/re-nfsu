@@ -92,7 +92,7 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
         return make_mode(ctx, {"menu", "", false, false});
     } catch (const std::exception& e) {
         // Normaler Start: das Spiel beginnt im Menü, ohne Menü gibt es eine Fehlermeldung. Der Rückfall aufs Rennen
-        // ist eine Prüfhilfe und gilt nur mit -debug (der Autor, 05.12.2026: Debug nur, wenn man es so startet).
+        // ist eine Prüfhilfe und gilt nur mit -debug (Debug nur, wenn man es so startet).
         if (!opt.debug) throw;
         log_line("Menü geht nicht (%s), -debug: starte das Rennen", e.what());
         return make_mode(ctx, {"race", opt.track, opt.reverse, false});

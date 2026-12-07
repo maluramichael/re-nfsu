@@ -66,7 +66,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `validate/` | `nfsu_validate.exe`: Offscreen-Rendering aller Autos und Strecken, Szenarien, Bericht | `module-validation.md` |
 | `shaders/` | HLSL-Nachbauten der Original-Effekte (car, world*, filter, particle, flat), beim Bauen mit fxc zu vs/ps_2_0 | |
 | `tests/` | `nfsu_test.exe`: alle Leser und Module gegen die echten Dateien | |
-| `tools/` | `build.ps1`, `validate.ps1`, `shots.ps1` (jeder Modus mit `-shot`, PNG), `fetch-game.ps1`, `run-xp.ps1` | |
+| `tools/` | `build.ps1`, `validate.ps1`, `shots.ps1` (Galerie) | |
 
 ## nfsu.exe
 
@@ -230,7 +230,7 @@ Die 110 importierten Funktionen von `nfsu.exe` enthalten keine der geprüften Vi
 Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Lauf auf XP**
-- Runde 1 und Runde 2 sind auf dem XP-Testrechner nicht gelaufen (`tools/run-xp.ps1`): ps_2_0 auf der GeForce 7800, D3DRS_BLENDFACTOR (Fähigkeit D3DPBLENDCAPS_BLENDFACTOR wird nicht geprüft), Bildzeit mit Cubemap, Ton.
+- Runde 1 und Runde 2 sind auf dem XP-Testrechner nicht gelaufen: ps_2_0 auf der GeForce 7800, D3DRS_BLENDFACTOR (Fähigkeit D3DPBLENDCAPS_BLENDFACTOR wird nicht geprüft), Bildzeit mit Cubemap, Ton.
 - Reset bei Größenänderung und verlorenem Gerät ist verdrahtet, aber nicht ausgelöst worden.
 
 **Fahren und KI**

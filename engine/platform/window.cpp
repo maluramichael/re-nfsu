@@ -49,7 +49,7 @@ Window::Window(const std::string& title, int width, int height, bool visible) {
 
     RECT r = {0, 0, width, height};
     AdjustWindowRect(&r, kWindowedStyle, FALSE);
-    // Hintergrundmodus: schon außerhalb aller Bildschirme anlegen (der Autor arbeitet nebenher).
+    // Hintergrundmodus: schon außerhalb aller Bildschirme anlegen (am selben Rechner wird nebenher gearbeitet).
     const int pos = background_mode() ? re::kBackgroundPos : CW_USEDEFAULT;
     hwnd_ = CreateWindowExA(0, kClassName, title.c_str(), kWindowedStyle, pos, pos, r.right - r.left, r.bottom - r.top,
                             nullptr, nullptr, inst, this);

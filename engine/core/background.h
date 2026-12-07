@@ -1,5 +1,5 @@
 #pragma once
-// Hintergrundmodus für Testläufe, während der Autor am Rechner arbeitet oder spielt (re-playbook HANDBUCH.md
+// Hintergrundmodus für Testläufe, während am selben Rechner gearbeitet wird (re-playbook HANDBUCH.md
 // Abschnitt 18, Vorlage templates/engine/background.h aus re-sacredgold engine/core/background.h).
 //
 // Ein: Umgebungsvariable NFSU_BACKGROUND=1 (jeder Wert außer leer und "0") oder Option -background. -shot und
