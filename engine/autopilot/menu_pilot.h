@@ -1,7 +1,7 @@
 #pragma once
 // Menülogik des Autopiloten: liest Bildschirm, Fokus und Karriere und wählt die nächste Taste. Der Weg ist der eines
 // Spielers: Profil anlegen, GO UNDERGROUND, freie Leistungsteile kaufen (CUSTOMIZE), Optikteile, wenn ein Turnier
-// Rufsterne verlangt (CUSTOMIZE, VISUAL), Event auf der Karte wählen,
+// Rufsterne verlangt (CUSTOMIZE, VISUAL: Karosserie, Zubehör, Felgen), Event auf der Karte wählen,
 // Schwierigkeit im Briefing; nach jedem Event abmelden und das Profil neu laden; nach dem Finale OPTIONS, CREDITS.
 #include <cstdint>
 #include <optional>
@@ -77,7 +77,8 @@ private:
     int direction_ = 0;
     int tries_ = 0;
     int last_focus_ = -2;
-    int scrolled_ = 0;  // Tasten in der Teileliste ohne Fund
+    int scrolled_ = 0;      // Tasten in der Teileliste ohne Fund
+    size_t rim_brand_ = 0;  // Felgenmarke, die er gerade durchsucht
     std::string problem_;
 };
 

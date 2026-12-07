@@ -19,7 +19,9 @@ constexpr PartCategory kBody[] = {PartCategory::FrontBumper, PartCategory::RearB
                                   PartCategory::Spoiler,     PartCategory::Hood,       PartCategory::Roof};
 constexpr PartCategory kAccessories[] = {PartCategory::Neon, PartCategory::Headlight, PartCategory::Brakelight,
                                          PartCategory::MufflerTip, PartCategory::WindowTint};
-constexpr size_t kVisualBody = 0, kVisualAccessories = 2;  // Einträge der Seite VISUAL
+constexpr size_t kVisualBody = 0, kVisualRims = 1, kVisualAccessories = 2;  // Einträge der Seite VISUAL
+constexpr int kRimScroll = 60;  // so viele Felgen je Marke ansehen, dann die nächste Marke
+constexpr size_t kRimBrandTries = 24;
 
 // Stufe des eingebauten Teils im Slot, 0 = Serie.
 int installed_level(const Career& career, const CarPartDatabase& parts, uint8_t slot) {
@@ -37,7 +39,7 @@ bool offered(const CarPartDatabase& parts, const std::string& car, PartCategory 
     const bool shared = category == PartCategory::Neon || category == PartCategory::WindowTint;
     for (const CarPart& p : parts.parts())
         if (p.slot == slot && p.level == level &&
-            (shared || p.car_hash == mine ||
+            (shared || p.car_hash == mine || (category == PartCategory::Rims && p.car_hash == string_hash("WHEELS")) ||
              (category == PartCategory::MufflerTip && p.car_hash == string_hash("EXHAUST"))))
             return true;
     return false;
@@ -79,6 +81,7 @@ std::optional<Styling> wanted_styling(const Career& career, const CarPartDatabas
     };
     for (const PartCategory c : kBody) consider(c);
     for (const PartCategory c : kAccessories) consider(c);
+    consider(PartCategory::Rims);
     return best;
 }
 
@@ -166,7 +169,10 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
         if (kBody[i] == style->category) body = i;
     for (int i = 0; i < 5; ++i)
         if (kAccessories[i] == style->category) accessory = i;
-    if (is("MU_GaragePartsChooseVisual.fng")) return choose(body >= 0 ? kVisualBody : kVisualAccessories);
+    const bool rims = style->category == PartCategory::Rims;
+    if (is("MU_GaragePartsChooseVisual.fng"))
+        return choose(rims ? kVisualRims : body >= 0 ? kVisualBody : kVisualAccessories);
+    if (is("MU_GarageRimsBrandBrowser.fng") && rims) return choose(rim_brand_);
     if (is("MU_GaragePartsCategoryVisual.fng") && body >= 0) return choose(size_t(body));
     if (is("MU_GarageAccessoriesCategory.fng") && accessory >= 0) return choose(size_t(accessory));
     if (is("MU_GaragePartsBrowser.fng")) {
@@ -176,7 +182,14 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
             scrolled_ = 0;
             return {MenuKey::Accept};
         }
-        if (++scrolled_ > 200) problem_ = "Optikteil in der Liste nicht gefunden";
+        ++scrolled_;
+        if (rims && scrolled_ > kRimScroll) {
+            // Diese Marke hat die Stufe nicht in der Größe des Autos.
+            scrolled_ = 0;
+            if (++rim_brand_ >= kRimBrandTries) problem_ = "keine Felge der Stufe gefunden";
+            return {MenuKey::Back};
+        }
+        if (scrolled_ > 200) problem_ = "Optikteil in der Liste nicht gefunden";
         return {MenuKey::Right};
     }
     return {MenuKey::Back};

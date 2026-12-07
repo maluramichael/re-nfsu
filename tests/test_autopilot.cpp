@@ -112,6 +112,14 @@ NFSU_TEST_DATA(autopilot_menus) {
     check(m.career.car_stars() >= 1.0f && !autopilot::wanted_stars(m.career),
           "Rufsterne " + std::to_string(m.career.car_stars()) + " mit Bargeld " + std::to_string(int(m.career.cash())));
 
+    // Turnier 30 verlangt zwei Sterne: dafür braucht er auch Felgen.
+    m.win_up_to(29);
+    m.start.reset();
+    m.flow.open_underground_menu();
+    const bool started = m.run([&] { return m.start.has_value(); }, 3000);
+    check(started && m.start->event_id == 30 && m.career.car_stars() >= 2.0f,
+          "zwei Sterne, dann Event 30 (" + std::to_string(m.career.car_stars()) + " Sterne) " + m.pilot.problem());
+
     // Nach dem Finale: Glückwunsch, OPTIONS, CREDITS bis zur letzten Zeile.
     m.win_up_to(113);
     m.flow.open_underground_menu();
