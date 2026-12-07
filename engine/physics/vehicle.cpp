@@ -364,15 +364,36 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
 // DriveTrain 0x46d760: Schaltpunkte zufällig verschieben, Bereiche +0xc8..+0xd4 (Vorgabe [-100, 0] aus
 // 0x6fff30/0x6b71ec.., im Drag je nach Können der KI).
 void Vehicle::random_offsets() {
-    auto next = [this](float lo, float hi) {
-        const uint32_t u = rng_;
-        const uint32_t v = u ^ 0x1d872b41u;
-        const uint32_t w = (v >> 5) ^ v;
-        rng_ = (w << 27) ^ w ^ v;
-        return static_cast<float>(u % 0x7fffffffu) * 4.65661e-10f * (hi - lo) + lo;  // 0x6b5e7c
-    };
-    drivetrain_.up_offset = next(offset_range_[0], offset_range_[1]);
-    drivetrain_.down_offset = next(offset_range_[2], offset_range_[3]);
+    drivetrain_.up_offset = random_range(offset_range_[0], offset_range_[1]);
+    drivetrain_.down_offset = random_range(offset_range_[2], offset_range_[3]);
+}
+
+// Xorshift wie 0x46d760 und 0x564a80 (dort mit dem globalen Zustand 0x6f227c): (u mod 0x7fffffff) * 4.65661e-10.
+float Vehicle::random_range(float lo, float hi) {
+    const uint32_t u = rng_;
+    const uint32_t v = u ^ 0x1d872b41u;
+    const uint32_t w = (v >> 5) ^ v;
+    rng_ = (w << 27) ^ w ^ v;
+    return static_cast<float>(u % 0x7fffffffu) * 4.65661e-10f * (hi - lo) + lo;  // 0x6b5e7c
+}
+
+// PhysicsMover 0x477e09..0x477f1b, nach jedem Teilschritt in den Spielzuständen 2 und 3. Uhr in Ticks wie
+// [0x73ad24]. Freigabe: Dauer = ftol((0.4 + Zufall * 0.15) * 4000 + 0.5) (0x6b7114, 0x6b7118, 0x564a80).
+void Vehicle::pre_race_hold() {
+    StartHold& s = hold_;
+    if (s.duration < ticks() - s.since) s.held = true;  // 0x477e21..0x477e49 (fcompp: Dauer < vergangen)
+    if (throttle_ > kHoldThrottle) {
+        s.pressed = true;
+        s.held = true;
+    } else if (s.pressed && s.releases != 0) {
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
+        s.duration = static_cast<int64_t>(random_range(kHoldReleaseMin, kHoldReleaseMax) * 4000.0f + 0.5f);
+        s.since = ticks();
+        s.held = false;
+        --s.releases;
+        s.pressed = false;
+    }
+    if (s.held) body_.momentum = Vec3{};
 }
 
 void Vehicle::set_shift_offsets(float up_lo, float up_hi, float down_lo, float down_hi) {
@@ -973,7 +994,7 @@ float Vehicle::engine_torque_now() const {
         if (drag_nitro_kick()) drive *= kDragNitroTorque;
     }
     drive *= drag::heat_torque_scale(heat_.heat);  // außerhalb des Drags bleibt die Hitze 0
-    float drag =-((1.0f - thr) * brake(rpm));
+    float drag = -((1.0f - thr) * brake(rpm));
     if (engine_.limiter_until > 0 && drivetrain_.gear != 1) drag *= kLimiterBrake;
     float t = drag + drive;
     if (t < 0 && drivetrain_.gear == 1) t *= kNeutralBrake;
@@ -1413,10 +1434,9 @@ void Vehicle::auto_gearbox(int request) {
         return;
     }
     if (d.state != 3) return;
-    // 0x46d700: Grenze im Drag der Begrenzer statt der Redline.
+    // 0x46d700 mit cl = 0: Versatz +0x78 (zufällig). Grenze im Drag der Begrenzer statt der Redline.
     const float limit = mode_ == DriveMode::Drag ? e.max_rpm : e.redline_rpm;
-    auto up = [&](int gear) { return std::min(d.up_offset + d.up_rpm[static_cast<size_t>(gear)], limit); };
-    const float up_here = up(g);
+    const float up_here = std::min(d.up_offset + d.up_rpm[static_cast<size_t>(g)], limit);
     float down = d.down_offset + d.down_rpm[static_cast<size_t>(g)];
     float floor_rpm = 0;
     if (g == 2) {

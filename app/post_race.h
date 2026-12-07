@@ -1,5 +1,6 @@
 #pragma once
-// Nach dem Ziel: Ergebnis (PostRaceResults.fng, im Turnier Etappenwertung und Gesamtwertung) und in der Karriere
+// Nach dem Ziel: Ergebnis (PostRaceResults.fng, im Turnier Etappenwertung und Gesamtwertung), im Drag danach die
+// Schaltstatistik (PostRaceStats.fng, links und rechts blättern durch die Fahrer) und in der Karriere
 // das PostRaceMenu.fng mit nächster Etappe, Neustart und Verlassen. Die Logik steht in game/career_run, die
 // Texte in frontend/post_race_screens; hier nur Tasten und Moduswechsel.
 #include <optional>
@@ -13,7 +14,7 @@
 namespace nfsu::app {
 
 struct PostRaceKeys {
-    bool up = false, down = false, accept = false, back = false;
+    bool up = false, down = false, left = false, right = false, accept = false, back = false;
 };
 
 class PostRace {
@@ -24,8 +25,9 @@ public:
     std::optional<ModeRequest> update(const PostRaceKeys& keys, float dt);
 
 private:
-    enum class Page { Results, Standings, Menu };
+    enum class Page { Results, DragStats, Standings, Menu };
     void show_results();
+    void show_drag_stats(size_t racer);
     void show_standings();
     void show_menu();
     std::optional<ModeRequest> choose(PostRaceAction action);
@@ -36,6 +38,7 @@ private:
     ModeRequest request_;
     CareerRun* run_ = nullptr;  // nullptr: Schnellrennen
     Page page_ = Page::Results;
+    size_t stats_racer_ = 0;  // Fahrer auf der Statistikseite
     std::vector<PostRaceButton> buttons_;
     float shown_for_ = 0;  // -testpilot: Seiten laufen allein weiter
 };

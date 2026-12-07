@@ -45,10 +45,7 @@ private:
     void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
     void pause();
     void update_pause();
-    void show_results();
-    void show_drag_stats(size_t racer);  // PostRaceStats.fng, nach der Rangliste des Dragrennens
-    void update_results();
-    int stats_racer_ = -1;               // >= 0: Dragstatistik dieses Teilnehmers steht auf dem Schirm
+    void update_results(float dt);
     bool key_pressed(int vk);  // Flanke einer Taste (Window meldet nur gedrückt oder nicht)
 
     Context& ctx_;

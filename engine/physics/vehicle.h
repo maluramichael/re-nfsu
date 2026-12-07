@@ -20,7 +20,7 @@
 #include <cstdint>
 
 #include "core/math.h"
-#include "game/drag_shift.h"
+#include "physics/drag_shift.h"
 #include "physics/car_info.h"
 #include "physics/ground.h"
 
@@ -159,7 +159,7 @@ public:
     void set_pre_race(bool on) { pre_race_ = on; }
     bool held_at_start() const { return pre_race_ && hold_.held; }
 
-    // Drag (game/drag_shift.h, docs/module-drag.md), wirkt nur mit set_mode(DriveMode::Drag).
+    // Drag (physics/drag_shift.h, docs/module-drag.md), wirkt nur mit set_mode(DriveMode::Drag).
     // Startlinie (RealDriver 0x4607f0/0x461510): solange an, stehen Leerlauf und Bremse 1, das Gas bleibt frei und die
     // Hitzeuhr steht. Beim Ausschalten legt die Handschaltung den ersten Gang ein (das wird als Start bewertet).
     void set_start_line(bool on);
@@ -358,6 +358,16 @@ private:
         float calm = 0;       // +0x3d4: Zeit ohne durchdrehendes Rad
     } pulse_;
     uint32_t rng_ = 0x2d0;    // Zufallszustand wie DAT_007361f8+0x2d0, je Auto fest
+    bool pre_race_ = false;   // Spielzustand 2/3 (*[0x736194] in 2..3): Halten vor dem Start
+    struct StartHold {        // PhysicsMover+0x60..+0x6c, Konstruktor 0x476f59
+        int64_t duration = 0; // +0x60: Freigabe in Ticks (4000 je s)
+        int64_t since = 0;    // +0x64: Uhr beim Freigeben
+        bool held = true;     // +0x68
+        bool pressed = true;  // +0x69
+        int releases = 2;     // +0x6c
+    } hold_;
+    void pre_race_hold();
+    float random_range(float lo, float hi);
     // Drag
     drag::EngineHeat heat_;
     float boost_start_ = 0;   // DriveTrain+0x64: Beginn des Schubs nach dem Schalten, 0 = keiner

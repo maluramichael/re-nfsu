@@ -30,7 +30,8 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
     setup.reverse = stage.reverse != 0;
     setup.laps = stage.laps > 0 ? stage.laps : 1;
     setup.difficulty = run.difficulty();
-    if (e.mode == 1) setup.mode = DriveMode::Drag, setup.laps = 1;  // Drag fährt eine Runde (0x434270)
+    // Drag fährt eine Runde (0x434270); in der Karriere ohne Schwierigkeitsfaktoren und vom ersten Startplatz.
+    if (e.mode == 1) setup.mode = DriveMode::Drag, setup.laps = 1, setup.career = true;
     if (e.mode == 3) setup.mode = DriveMode::Drift;
     setup.knockout = e.mode == 5;  // 0x4b5df0: [0x78a30c] = 3
     setup.time_trial = e.mode == 4;  // [0x78a30c] = 2
@@ -59,7 +60,8 @@ std::vector<StageRow> career_stage_rows(const Race& race, const std::vector<Care
     std::vector<StageRow> rows;
     for (size_t place = 0; place < order.size(); ++place) {
         const RacerStatus& r = race.racer(order[place]);
-        rows.push_back({entrants[order[place]].id, int(place) + 1, r.finished, r.finished ? r.finish_time : 0});
+        const bool home = r.finished && !r.retired;  // Motor- oder Totalschaden im Drag ist kein Zieleinlauf
+        rows.push_back({entrants[order[place]].id, int(place) + 1, home, home ? r.finish_time : 0});
     }
     return rows;
 }

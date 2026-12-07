@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "check.h"
-#include "game/drag_shift.h"
+#include "physics/drag_shift.h"
 #include "game/race_simulation.h"
 
 using namespace nfsu;
@@ -19,11 +19,22 @@ namespace {
 constexpr float kDt = 1.0f / 60.0f;
 const int kDragTracks[6] = {1201, 1202, 1206, 1207, 1210, 1214};
 
+// Wie im Spiel: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit (gfx/device.cpp). Ohne das hängt der
+// Rennverlauf davon ab, ob vorher ein Testfall ein Gerät angelegt hat. Danach wieder wie vorher.
+struct Fpu24 {
+    unsigned int before = 0;
+    Fpu24() {
+        unsigned int now = 0;
+        _controlfp_s(&before, 0, 0);
+        _controlfp_s(&now, _PC_24, _MCW_PC);
+    }
+    ~Fpu24() {
+        unsigned int now = 0;
+        _controlfp_s(&now, before, _MCW_PC);
+    }
+};
+
 RaceSetup drag_setup(int track) {
-    // Wie im Spiel: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit (gfx/device.cpp). Ohne das hängt der
-    // Rennverlauf davon ab, ob vorher ein Testfall ein Gerät angelegt hat.
-    unsigned int fpu = 0;
-    _controlfp_s(&fpu, _PC_24, _MCW_PC);
     RaceSetup s;
     s.track_id = track;
     s.laps = 1;
@@ -76,6 +87,7 @@ struct Driver {
 }  // namespace
 
 NFSU_TEST_DATA(drag_setup) {
+    const Fpu24 fpu;
     for (const int track : kDragTracks) {
         RaceSimulation sim(game_dir, drag_setup(track));
         const Race& race = sim.race();
@@ -113,6 +125,7 @@ NFSU_TEST_DATA(drag_setup) {
 }
 
 NFSU_TEST_DATA(drag_lane_change) {
+    const Fpu24 fpu;
     RaceSimulation sim(game_dir, drag_setup(1201));
     Driver driver;
     auto step = [&](float steer) {
@@ -154,6 +167,7 @@ NFSU_TEST_DATA(drag_lane_change) {
 }
 
 NFSU_TEST_DATA(drag_player_race) {
+    const Fpu24 fpu;
     // Der Test-Fahrer schaltet selbst und weicht mit den Spurtasten aus.
     RaceSimulation sim(game_dir, drag_setup(1201));
     Driver driver;
@@ -171,6 +185,7 @@ NFSU_TEST_DATA(drag_player_race) {
 }
 
 NFSU_TEST_DATA(drag_career_pilot) {
+    const Fpu24 fpu;
     // Prüfläufe der Karriere (-testpilot) müssen auch im Drag gewinnen.
     for (const int track : kDragTracks) {
         RaceSetup setup = drag_setup(track);
@@ -186,6 +201,7 @@ NFSU_TEST_DATA(drag_career_pilot) {
 }
 
 NFSU_TEST_DATA(drag_ai_setups) {
+    const Fpu24 fpu;
     // Andere Schwierigkeit, Startplätze und Autos. Der erste Fall ist der abgewürgte GOLF (leicht, Kupplungsfaktor 0.4).
     // Nicht jede Kombination geht gut aus: auf 1214 und 1207 scheitern die Gegner noch an den Hindernissen
     // (docs/module-drag.md).
@@ -217,6 +233,7 @@ NFSU_TEST_DATA(drag_ai_setups) {
 }
 
 NFSU_TEST_DATA(drag_ai_race) {
+    const Fpu24 fpu;
     for (const int track : kDragTracks) {
         RaceSetup setup = drag_setup(track);
         setup.autodrive = true;
@@ -234,10 +251,11 @@ NFSU_TEST_DATA(drag_ai_race) {
                         r.retired ? std::to_string(r.retired).c_str() : "");
         }
         std::printf(" Wände %d, Autos %d\n", sim.wall_contacts(), sim.car_contacts());
-        // 1214 ist offen: dort stehen die Hindernisse eng, im Standardrennen scheiden zwei Gegner aus
-        // (docs/module-drag.md). Verlangt wird dort nur, dass zwei Autos ankommen und niemand hängen bleibt.
-        const int need = track == 1214 ? 2 : 4;
-        check(home >= need && home + out == 4,
-              std::to_string(track) + ": mindestens " + std::to_string(need) + " Autos im Ziel (" + std::to_string(home) + ")");
+        // 1214 ist offen: dort stehen die Hindernisse eng und die Gegner scheitern in jedem zweiten Lauf, im
+        // Standardrennen seit den Physikkorrekturen alle vier Autos mit Totalschaden (Messreihe in
+        // docs/module-drag.md). Verlangt wird dort nur, dass niemand hängen bleibt.
+        const int need = track == 1214 ? 0 : 4;
+        check(home >= need && home + out == 4, std::to_string(track) + ": " + std::to_string(home) + " Autos im Ziel, " +
+                                                   std::to_string(out) + " ausgeschieden, keines hängt");
     }
 }

@@ -1,4 +1,4 @@
-// Drag: Schaltregeln (game/drag_shift) und Antrieb (physics/vehicle) gegen docs/module-drag.md.
+// Drag: Schaltregeln (physics/drag_shift) und Antrieb (physics/vehicle) gegen docs/module-drag.md.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -7,7 +7,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
-#include "game/drag_shift.h"
+#include "physics/drag_shift.h"
 #include "physics/car_info.h"
 #include "physics/vehicle.h"
 

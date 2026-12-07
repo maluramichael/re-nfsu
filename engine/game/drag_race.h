@@ -15,7 +15,6 @@ namespace nfsu {
 
 struct DragSettings {
     int difficulty = 1;   // [0x78a3fc] 0..2
-    int skill = 4;        // Können der Gegner 0..9
     bool career = false;  // Karriere: keine Schwierigkeitsfaktoren (0x476d97), Spieler auf der Pole
     uint32_t seed = 1;    // Startplatz-Tausch und Streuung der Gegner
 };
@@ -37,6 +36,7 @@ struct DragCar {
     int message_count = 0;   // zählt je Meldung hoch
     float top_speed = 0;     // m/s
     bool ai = false;
+    int skill = 4;           // Können 0..9, in der Karriere je Gegner
     int last_gear = 0;
     float launch_rpm = 0;    // Gegner: Drehzahl an der Linie relativ zur Anfahrdrehzahl
     float launch_gas = 0.3f;
@@ -56,7 +56,7 @@ public:
     static std::vector<int> grid_slots(int racers, bool career, uint32_t seed);
 
     // Teilnehmer in der Reihenfolge des Rennens, nach Vehicle::reset auf dem Startplatz. v muss weiterleben.
-    void add(Vehicle& v, bool ai);
+    void add(Vehicle& v, bool ai, int skill);
     // Eingaben für den nächsten Physikschritt. player gilt nur ohne ai: Gas, Bremse, Handbremse, Nitro, Schalten, und
     // die Lenktasten als Spurwahl. done: im Ziel oder ausgeschieden, das Auto rollt aus.
     VehicleControls controls(size_t i, const VehicleControls& player, bool running, bool done, float dt);

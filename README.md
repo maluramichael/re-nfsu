@@ -43,12 +43,12 @@ Recorded by `tools/shots.ps1` from the current build.
 
 | Mode | What it does |
 |---|---|
-| `menu` (default) | Main menu from the original FrontEnd packages with original art, fonts and language strings. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards |
+| `menu` (default) | Main menu from the original FrontEnd packages with original art, fonts and language strings. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards. GO UNDERGROUND: the career with race map, briefings, tournaments, prize money, parts and unlocks; every one of its 112 events can be played through to the final (checked by an automated run) |
 | `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics with collisions, nitrous and performance upgrades (`-tune`), chase and crash cameras, motion blur, tyre smoke, the race HUD, up to three AI opponents with catch-up, countdown, laps, position, wrong-way detection, pause menu, results screen, engine and music. Drift races (`-event drift`) with the drift handling and scoring; drag races (`-event drag`) with lane changes, rated manual shifting, engine heat and damage, AI opponents, drag HUD and shift statistics (shift windows are an approximation) |
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
 
-Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): cross traffic in drag races, DirectInput, the options menus, the visual garage (body kits, rims, vinyls), and more.
+Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): cross traffic in drag races, the options menus, the visual garage (body kits, rims, vinyls), and more.
 
 How the engine is put together: [`docs/architecture.md`](docs/architecture.md). Plan, sources and findings per module (in German): [`docs/xp-build.md`](docs/xp-build.md) and the `docs/module-*.md` files. Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
 

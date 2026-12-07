@@ -46,6 +46,32 @@ void fill_post_race_results(PackagePlayer& p, const std::vector<ResultRow>& rows
     }
 }
 
+void fill_drag_stats(PackagePlayer& p, const DragStats& s) {
+    // Rundentabelle, Online-Block und unbenutzte Zeilen aus (Sichtbarkeit vererbt sich nicht).
+    const FengPackage& pkg = p.package();
+    const int laps = find_named(p, "AllLapTimesGroup"), online = find_named(p, "ONLINE_REP_GROUP");
+    for (size_t i = 0; i < pkg.objects.size(); ++i) {
+        const int parent = pkg.objects[i].parent;
+        if (int(i) == laps || int(i) == online || (parent >= 0 && (parent == laps || parent == online)) ||
+            pkg.objects[i].name.rfind("LapNumber_", 0) == 0)
+            p.set_visible(int(i), false);
+    }
+    for (int row = 6; row <= 9; ++row)
+        for (const char* f : {"DataName_", "Data_"}) show_named(p, f + std::to_string(row), false);
+    // "FINISH TIME", "TIME BEHIND", "TOP SPEED", "PERFECT SHIFTS", "PERFECT SHIFT %"
+    const uint32_t titles[5] = {0xf9d7f4c2, 0xab44ed8b, 0x5d304669, 0x680ac597, 0x050b14e9};
+    for (int i = 0; i < 5; ++i)
+        if (const int o = find_named(p, "DataName_" + std::to_string(i + 1)); o >= 0) p.set_label(o, titles[i]);
+    if (s.retired_label == 0) set_named_text(p, "Data_1", s.time);
+    else if (const int o = find_named(p, "Data_1"); o >= 0) p.set_label(o, s.retired_label);
+    set_named_text(p, "Data_2", s.behind);
+    set_named_text(p, "Data_3", std::to_string(s.top_speed_kmh) + " KM/H");
+    set_named_text(p, "Data_4", std::to_string(s.perfect) + "/" + std::to_string(s.shifts));
+    set_named_text(p, "Data_5", std::to_string(s.shifts ? s.perfect * 100 / s.shifts : 0) + " %");
+    set_named_text(p, "RacerName", s.name);
+    set_named_text(p, "RaceFinishedPosition", s.place > 0 ? std::to_string(s.place) : "-");
+}
+
 std::vector<ResultRow> tournament_rows(const CareerRun& run, bool standings) {
     std::vector<size_t> order = run.standings();
     if (!standings) {

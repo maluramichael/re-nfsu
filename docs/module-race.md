@@ -225,7 +225,7 @@ Test: `race_time_trials` (Standard Event 7; `NFSU_TEST_TIME_TRIALS=all` fährt a
 - `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
 - KI: eigene Fahrlogik (Vorausschaupunkt, Kurvengeschwindigkeit aus der Krümmung), nicht die Aktions-KI des Spiels (race_ai.md). Übernommen sind Rückwärts-Befreiung 1,3 s, Sperre 6 s und 20 m Verlustgrenze (ai_stuck.md).
-- Knockout und Zeitrennen sind nicht nachgebaut. Drag und Drift stehen in `module-drag.md` und `module-drift.md`, die Aufholhilfe in `game/rubber_band`.
+- Zeitfahrten fahren als Sprint allein, ohne Verkehr und ohne Restzeitanzeige (siehe oben, ebenso Lap Knock Out). Drift, Drag und Aufholhilfe: `module-drift.md`, `module-drag.md`, `rubber_band.h`.
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 
@@ -353,7 +353,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 
 - `-event-id <n>`: Karriererennen n ohne Menü mit Spielstand aus `-career` und `-difficulty` (auch wenn es noch nicht offen ist). Alle Etappen, Ergebnis verbuchen und speichern, dann Programmende. Ohne `-testpilot` fährt man selbst, mit Pausemenü und den Knöpfen nach dem Rennen.
 - `-autocareer <anzahl>`: bis zu so viele Events nacheinander in der Reihenfolge von `Career::next_event` (offenes Safety Race zuerst, sonst das kleinste offene; Teile für Turniere werden gekauft). Je Event eine Logzeile, am Ende eine Zusammenfassung. Der Lauf endet auch, wenn nichts mehr fahrbar ist oder dasselbe Event zweimal verloren ging.
-- Mit `-testpilot` gelten Drift- und Zeitfahr-Etappen, die der Prüfpilot nicht gewinnt, als Sieg. Im Log steht dann "als Sieg gewertet" mit dem gefahrenen Ergebnis. Das ist nur eine Prüfhilfe, ohne `-testpilot` oder ohne `-autocareer` passiert es nie.
+- Mit `-testpilot` gelten Drag-, Drift- und Zeitfahr-Etappen, die der Prüfpilot nicht gewinnt, als Sieg. Im Log steht dann "als Sieg gewertet" mit dem gefahrenen Ergebnis. Das ist nur eine Prüfhilfe, ohne `-testpilot` oder ohne `-autocareer` passiert es nie.
 - Beide Schalter verlangen `-career`, damit nie der echte Spielstand beschrieben wird.
 - Unbeaufsichtigte Läufe brauchen `-testpilot`: ohne ihn fährt niemand, und `-autocareer` wertet jedes Rennen erst nach 900 s Rennzeit.
 - Beispiel: `nfsu.exe -autocareer 20 -testpilot -turbo -speed 8 -career .local/auto.txt`. Story-Filme laufen in beiden Fällen nicht.

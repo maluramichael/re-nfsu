@@ -91,7 +91,7 @@ struct HudState {
     // --- Drag (HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60) ---
     bool drag = false;              // Dragrennen: drag_HUD_test.fng, Maskenbit 0x20000000 (Hitze)
     float engine_heat = 0;          // Engine+0x8c
-    float shift_window = 0;         // Schaltfenster W des Gangs mal Faktor (game/drag_shift)
+    float shift_window = 0;         // Schaltfenster W des Gangs mal Faktor (physics/drag_shift)
     uint32_t shift_message = 0;     // Sprachtext der letzten Schaltmeldung
     int shift_message_count = 0;    // neue Meldung, wenn der Wert steigt
     bool over_rev = false;          // Güte < 0 über der Redline: roter Bereich blinkt

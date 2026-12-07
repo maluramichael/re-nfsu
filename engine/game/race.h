@@ -181,7 +181,6 @@ private:
     double clock_ = 0;      // Sekunden seit start()
     double race_time_ = 0;  // Sekunden seit GO
     int last_digit_ = 0;
-    int places_given_ = 0;
     int retired_count_ = 0;
     std::vector<RaceEvent> events_;
 };

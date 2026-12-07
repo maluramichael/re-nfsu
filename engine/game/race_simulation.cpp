@@ -56,7 +56,6 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     if (dragging) {
         DragSettings d;
         d.difficulty = setup.difficulty;
-        d.skill = setup.ai_skill;
         d.career = setup.career;
         d.seed = setup.seed;
         if (cars.size() > 4) cars.resize(4);
@@ -82,8 +81,18 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->reset(grid[k].position, grid[k].heading);
-        if (drag_) drag_->add(*r.vehicle, !human || (setup.autodrive && !setup.test_pilot));  // statt AiDriver
-        if (!drag_ && (!human || (setup.autodrive && !setup.test_pilot))) {
+        const bool computer_drives = !human || (setup.autodrive && !setup.test_pilot);
+        if (drag_) drag_->add(*r.vehicle, computer_drives, r.skill);  // statt AiDriver
+        const bool line_pilot = human && setup.autodrive && !setup.test_pilot && setup.time_trial && info_.open;
+        if (line_pilot) {
+            const Route& route = race_->route();
+            const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
+            r.pilot = std::make_unique<LineDriver>(
+                build_racing_line(route, *collision_, track_.zones, grid[k].position,
+                                  route.project(grid[k].position).distance, to + 100.0f,
+                                  measure_line_settings(r.vehicle->info())),
+                *collision_, track_.zones, setup.reverse, to);
+        } else if (!drag_ && computer_drives) {
             AiSettings s;
             s.lane_offset = human ? 0.0f : (k % 2 ? 1.5f : -1.5f);
             // Eigene Werte für das Physikauto: Der Wechsel in den Rückwärtsgang dauert (Kupplung, Automatik),
@@ -224,12 +233,7 @@ void RaceSimulation::physics_step(bool running) {
             player_controls_.shift = 0;
             player_controls_.nitrous = false;
         }
-        if (!running && !drag_) {
-            // Eigene Regel: im Countdown mit der Handbremse festhalten. Bremse allein würde bei Stillstand den
-            // Rückwärtsgang einlegen (Automatik in vehicle.cpp) und das Auto rückwärts fahren lassen.
-            c.throttle = 0;
-            c.brake = 0;
-            c.handbrake = 1;
+        if (!running) {
             c.shift = 0;
             c.nitrous = false;
             if (r.ai || r.pilot) {

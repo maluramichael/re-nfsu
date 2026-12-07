@@ -391,12 +391,10 @@ void Race::rank() {
     std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
         const RacerStatus& ra = racers_[a];
         const RacerStatus& rb = racers_[b];
-        if (ra.retired || rb.retired) {  // Ausgeschiedene hinten, nach ihrem Platz
-            if (ra.retired && rb.retired) return ra.finish_place < rb.finish_place;
-            return !ra.retired;
-        }
-        if (ra.finished && rb.finished) return ra.finish_place < rb.finish_place;
-        if (ra.finished != rb.finished) return ra.finished;
+        // Ziel, fährt, raus (Lap Knock Out oder im Drag ausgeschieden)
+        auto group = [](const RacerStatus& r) { return r.knocked_out || r.retired ? 2 : r.finished ? 0 : 1; };
+        if (group(ra) != group(rb)) return group(ra) < group(rb);
+        if (ra.finished) return ra.finish_place < rb.finish_place;
         return ra.progress > rb.progress;
     });
     for (size_t p = 0; p < order.size(); ++p) racers_[order[p]].position = int(p) + 1;

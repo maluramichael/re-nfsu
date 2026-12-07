@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "game/drag_shift.h"
+#include "physics/drag_shift.h"
 
 namespace nfsu {
 namespace {
@@ -82,9 +82,10 @@ std::vector<int> DragRace::grid_slots(int racers, bool career, uint32_t seed) {
     return slots;
 }
 
-void DragRace::add(Vehicle& v, bool ai) {
+void DragRace::add(Vehicle& v, bool ai, int skill) {
     DragCar c;
     c.ai = ai;
+    c.skill = std::clamp(skill, 0, 9);
     c.lane = route_.project(v.position()).lateral;
     c.last_gear = v.gear();
     const int d = settings_.difficulty;
@@ -94,9 +95,8 @@ void DragRace::add(Vehicle& v, bool ai) {
         v.set_drag_factors(1.0f, settings_.career ? 1.0f : kAiClutch[d]);
         // RacerAITuning, Satz je Können (0x476e02): +0x24/+0x28 Rückschalten, +0x2c/+0x30 Hochschalten. Können 0 wird
         // nicht übernommen.
-        const int skill = std::clamp(settings_.skill, 0, 9);
-        const float* row = &tuning_.v[224 + size_t(skill) * 21];
-        if (skill > 0) v.set_shift_offsets(row[11], row[12], row[9], row[10]);
+        const float* row = &tuning_.v[224 + size_t(c.skill) * 21];
+        if (c.skill > 0) v.set_shift_offsets(row[11], row[12], row[9], row[10]);
         // Eigene Regel: an der Linie halten die Gegner die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte.
         c.launch_rpm = row[11] + next_unit(rng_) * (row[12] - row[11]);
     }
@@ -249,7 +249,7 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
             c.nitro_wait += dt;
             // Wie im Straßenrennen (race_simulation), im ersten Gang noch nicht.
             if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
-                v.engine_heat() < kAiHeatLift && !c.blocked && c.nitro_wait >= tuning_.nitro_wait(settings_.skill)) {
+                v.engine_heat() < kAiHeatLift && !c.blocked && c.nitro_wait >= tuning_.nitro_wait(c.skill)) {
                 out.nitrous = true;
                 c.nitro_wait = 0;
             }

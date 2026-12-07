@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <string>
 
-#include "game/drag_shift.h"
+#include "physics/drag_shift.h"
 #include "hud/hud_formulas.h"
 #include "hud/hud_model.h"
 

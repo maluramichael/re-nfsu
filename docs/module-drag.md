@@ -10,12 +10,13 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 
 | Datei | Inhalt |
 |---|---|
-| `engine/game/drag_shift.{h,cpp}` | Regeln ohne Zustand: Schaltfenster, Schaltgüte, Meldung, Schaltlicht, Motorhitze, Schub |
+| `engine/physics/drag_shift.{h,cpp}` | Regeln ohne Zustand: Schaltfenster, Schaltgüte, Meldung, Schaltlicht, Motorhitze, Schub |
 | `engine/physics/vehicle.{h,cpp}` | Startlinie, Bewertung beim Hochschalten, Schub, Hitze im Antrieb (nur `DriveMode::Drag`) |
 | `engine/game/drag_lanes.{h,cpp}` | Fahrspuren aus dem Straßennetz der Strecke (Chunk 0x34121) |
 | `engine/game/drag_race.{h,cpp}` | Startaufstellung, Spurwahl, Gegner, Ausscheiden, Zähler für HUD und Ergebnis |
 | `engine/hud/hud_drag.cpp` | Schaltlicht, Schaltmeldung, Motorhitze, Nadel über `drag_HUD_test.fng` |
-| `app/race_mode.cpp` | Handschaltung, HUD-Werte, Rangliste und Statistik (`PostRaceStats.fng`) |
+| `app/race_mode.cpp` | Handschaltung und HUD-Werte |
+| `app/post_race.cpp`, `engine/frontend/post_race_screens.cpp` | Rangliste, danach Statistik (`PostRaceStats.fng`) |
 
 Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_shift`, `drag_engine_blows`),
 `tests/test_drag_race.cpp` (`drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_ai_setups`,
@@ -191,7 +192,7 @@ Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist
 
 - **Schaltfenster W ist eine eigene Näherung.** Die Exe-Tabelle 0x6fff60 hat mehr als 16 Werte und wird nicht ohne
   Freigabe eingecheckt. Hier: `u * 0.1 * (1 + Klasse / 3) / Gang`. Die echte Tabelle gehört in `drag::shift_window`
-  (`game/drag_shift.cpp`), Bewertung, Schaltlicht und HUD nehmen sie von dort. Das Schaltlicht der Straßenrennen
+  (`physics/drag_shift.cpp`), Bewertung, Schaltlicht und HUD nehmen sie von dort. Das Schaltlicht der Straßenrennen
   benutzt die Tabelle schon seit früher (`hud/hud_formulas.cpp`).
 - **Spurfolger:** Lenkung auf einen Punkt der Spur voraus mit Gierdämpfung und Sockel gegen die Totzone der Lenkung.
 - **Spuren** werden alle auf die Rennroute projiziert statt dem Pfad des Autos entlang gesucht. Ob ein Wechsel erlaubt
@@ -206,17 +207,24 @@ Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist
 - **Hitze** bleibt über ein Zurücksetzen erhalten (im Spiel offen). Beim Zurücksetzen kommt das Auto auf seine Spur.
 - Die Faktoren der Karriere hängen nur an "Karriere ja oder nein"; EventDesc +0x148 (Gasgrenze 0.93 auf vier Events)
   wird nicht gelesen.
+- **Karriere:** Jeder Gegner fährt mit seinem Können aus dem Event (Schaltversätze, Nitro-Wartezeit). Wer mit Motor-
+  oder Totalschaden ausscheidet, ist nicht im Ziel und hat die Etappe verloren. `-autocareer` mit `-testpilot` wertet
+  eine Drag-Etappe, die der Prüfpilot nicht gewinnt, wie beim Drift als Sieg (im Log markiert).
+- **Countdown:** Zusätzlich zur Startlinie hält die Fahrphysik jedes Auto über den Impuls (PhysicsMover 0x477e09,
+  `module-dynamics.md`).
 
 ## Zuverlässigkeit der Gegner
 
-Gemessen am 06.12.2026 mit 216 Läufen ohne Bild (sechs Strecken, drei Fahrzeugsätze, drei Schwierigkeiten, Karriere und
-drei Schnellrennen-Startaufstellungen, auch das Spielerauto von der KI gefahren), FPU auf 24 Bit wie im Spiel. In 20
-Läufen schied mindestens ein Auto durch Totalschaden aus: 5 von 36 auf 1207, 15 von 36 auf 1214, keiner auf 1201, 1202,
-1206 und 1210. Kein Motorschaden, kein hängendes Auto.
+Gemessen am 07.12.2026, nach den Physikkorrekturen, mit 216 Läufen ohne Bild (sechs Strecken, drei Fahrzeugsätze,
+drei Schwierigkeiten, Karriere und drei Schnellrennen-Startaufstellungen, auch das Spielerauto von der KI
+gefahren), FPU auf 24 Bit wie im Spiel. In 22 Läufen schied mindestens ein Auto durch Totalschaden aus: 4 von 36 auf
+1207, 18 von 36 auf 1214, keiner auf 1201, 1202, 1206 und 1210. Kein Motorschaden, kein hängendes Auto. Vor den
+Korrekturen (06.12.2026) waren es 20 Läufe (5 auf 1207, 15 auf 1214).
 
 Die Läufe reagieren auf die Rechengenauigkeit: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit
 (`gfx/device.cpp`), danach rechnet das Rennen um Hundertstel anders. Die Drag-Rennfälle setzen 24 Bit selbst, damit
-sie nicht von der Reihenfolge der Tests abhängen. `drag_ai_race` verlangt auf 1214 nur zwei Autos im Ziel.
+sie nicht von der Reihenfolge der Tests abhängen. `drag_ai_race` verlangt auf 1214 nur, dass kein Auto
+hängen bleibt: im Standardrennen scheiden dort seit den Physikkorrekturen alle vier Autos mit Totalschaden aus.
 
 Ausprobiert und verworfen: eine beim Laden berechnete Linie um die Hindernisse (Commit 7e8f799, 39 von 216 Läufen mit
 Ausfall, gemessen mit 53 Bit; die reaktive Wahl hatte dort 22).
