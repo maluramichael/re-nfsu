@@ -162,6 +162,9 @@ std::vector<CarTypeInfo> load_car_types(const ChunkFile& globalb) {
             c.usage = r.read<uint32_t>(0xc54);
             c.price = r.read<int32_t>(0xc7c);
             c.rim_outer_radius = r.read<uint8_t>(0xdc);
+            for (size_t k = 0; k < c.traffic_weight.size(); ++k) c.traffic_weight[k] = r.read<float>(0xc60 + 4 * k);
+            const size_t paints = r.read<uint8_t>(0xd9);  // s8 im Spiel, in den Daten 0..8
+            for (size_t k = 0; paints <= 8 && k < paints; ++k) c.traffic_paints.push_back(r.read<uint8_t>(0xc80 + k));
             for (size_t w = 0; w < 4; ++w) {
                 const size_t o = kWheelOffset + w * kWheelStride;
                 CarWheel& wheel = c.wheels[w];

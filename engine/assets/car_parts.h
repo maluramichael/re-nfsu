@@ -123,13 +123,16 @@ struct CarWheel {
 // CarTypeInfo, 0xc90 Byte je Auto, 35 Autos (Lader 0x57c8b0; Caliko06 tuning.md Abschnitt 1, carinfo.py cars()).
 struct CarTypeInfo {
     int index = 0;
-    std::string name;                  // +0x00, z. B. "RX7", Ordner unter Cars/
-    std::string geometry_path;         // +0x40, "CARS\RX7\GEOMETRY.BIN"
-    std::string maker;                 // +0xc0
-    uint32_t usage = 0;                // +0xc54: 0 Tuner, 2 Verkehr
-    int price = 0;                     // +0xc7c Kaufpreis (Career::BuyCar 0x5a2540)
-    uint32_t rim_outer_radius = 0;     // +0xdc Reifen-Außenmaß in Zoll, wählt die Felgen (0x50e7c0)
-    std::array<CarWheel, 4> wheels{};  // Reihenfolge der Daten: vorn links, vorn rechts, hinten rechts, hinten links
+    std::string name;           // +0x00, z. B. "RX7", Ordner unter Cars/
+    std::string geometry_path;  // +0x40, "CARS\RX7\GEOMETRY.BIN"
+    std::string maker;          // +0xc0
+    uint32_t usage = 0;         // +0xc54: 0 Tuner, 2 Verkehr
+    int price = 0;              // +0xc7c Kaufpreis (Career::BuyCar 0x5a2540)
+    // Verkehrswahl (0x57d000, 0x57cfa0): Gewicht je Bezirk (+0xc60, 5 f32) und Lack-ids (+0xc80, Anzahl +0xd9).
+    std::array<float, 5> traffic_weight{};
+    std::vector<uint8_t> traffic_paints;  // Lack-id n = <AUTO>_SKINn (Zuordnung vermutet)
+    uint32_t rim_outer_radius = 0;        // +0xdc Reifen-Außenmaß in Zoll, wählt die Felgen (0x50e7c0)
+    std::array<CarWheel, 4> wheels{};     // Reihenfolge der Daten: vorn links, vorn rechts, hinten rechts, hinten links
 
     bool is_traffic() const { return usage == 2; }
     uint32_t hash() const { return string_hash(name); }
