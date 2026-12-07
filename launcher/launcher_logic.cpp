@@ -110,6 +110,7 @@ const std::vector<SwitchInfo>& engine_switches() {
         {"opponents", SwitchKind::Choice, "0|1|2|3", 0, 0},
         {"difficulty", SwitchKind::Choice, "0|1|2", 0, 0},
         {"tune", SwitchKind::Choice, "0|1|2|3", 0, 0},
+        {"traffic", SwitchKind::Choice, "0|1|2|3", 0, 0},
         {"reverse", SwitchKind::Flag, "", 0, 0},
         {"autodrive", SwitchKind::Flag, "", 0, 0},
         {"testpilot", SwitchKind::Flag, "", 0, 0},
@@ -139,8 +140,8 @@ const std::vector<const char*>& covered_switches() {
 }
 
 const std::vector<const char*>& covered_ini_keys() {
-    static const std::vector<const char*> keys = {"window",  "fullscreen", "width",     "height",
-                                                  "integer", "borders",    "skip_intro"};
+    static const std::vector<const char*> keys = {"window",  "fullscreen", "width",      "height",
+                                                  "integer", "borders",    "skip_intro", "traffic"};
     return keys;
 }
 
@@ -192,6 +193,8 @@ std::string engine_arguments(const std::string& game_dir, const SwitchValues& va
         out += std::string(" -integer ") + (d.integer_scale ? "1" : "0");
         out += std::string(" -borders ") + (d.blur_borders ? "blur" : "black");
         out += display->skip_intro ? " -skipintro" : " -intro";
+        const auto traffic = values.find("traffic");
+        if (!display->traffic && (traffic == values.end() || trim(traffic->second).empty())) out += " -traffic 0";
     }
     return out;
 }

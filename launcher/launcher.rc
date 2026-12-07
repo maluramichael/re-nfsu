@@ -30,7 +30,9 @@ BEGIN
     LTEXT           "", IDC_GAME_STATUS, 8, 40, 338, 20, SS_NOPREFIX
     AUTOCHECKBOX    "Skip intro movies", IDC_SKIP_INTRO, 8, 70, 200, 12
     LTEXT           "Only the movies before the main menu. Story movies still play in the career. Escape, Enter or a mouse click skips any movie.", -1, 20, 84, 326, 20
-    LTEXT           "", IDC_EXTRA, 8, 116, 338, 70, SS_NOPREFIX
+    AUTOCHECKBOX    "Traffic as in the original", IDC_TRAFFIC, 8, 112, 200, 12
+    LTEXT           "Other cars on the roads. Each career event and quick race has its own traffic level, drift has none.", -1, 20, 126, 326, 20
+    LTEXT           "", IDC_EXTRA, 8, 158, 338, 70, SS_NOPREFIX
 END
 
 IDD_PAGE_VIDEO DIALOGEX 0, 0, 354, 262
@@ -77,9 +79,11 @@ BEGIN
     COMBOBOX        IDC_SW_TUNE, 171, 48, 58, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     AUTOCHECKBOX    "Reverse", IDC_SW_REVERSE, 235, 49, 100, 12
     LTEXT           "Paint", -1, 9, 68, 46, 10
-    EDITTEXT        IDC_SW_PAINT, 57, 66, 117, 14, ES_AUTOHSCROLL
-    LTEXT           "Rims", -1, 180, 68, 30, 10
-    EDITTEXT        IDC_SW_RIM, 212, 66, 133, 14, ES_AUTOHSCROLL
+    EDITTEXT        IDC_SW_PAINT, 57, 66, 60, 14, ES_AUTOHSCROLL
+    LTEXT           "Rims", -1, 123, 68, 46, 10
+    EDITTEXT        IDC_SW_RIM, 171, 66, 58, 14, ES_AUTOHSCROLL
+    LTEXT           "Traffic", -1, 235, 68, 46, 10
+    COMBOBOX        IDC_SW_TRAFFIC, 283, 66, 62, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
     GROUPBOX        "Driving, sound, view", -1, 3, 87, 348, 66
     AUTOCHECKBOX    "AI drives", IDC_SW_AUTODRIVE, 9, 99, 52, 12

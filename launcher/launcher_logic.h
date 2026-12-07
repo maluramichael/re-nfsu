@@ -46,8 +46,9 @@ std::string check_switches(const SwitchValues& values);
 // Ein Argument so, wie es die C-Laufzeit der Engine wieder zerlegt (Backslashes vor Anführungszeichen verdoppelt).
 std::string quote_argument(const std::string& argument);
 
-// Kommandozeile für nfsu.exe ohne den Exe-Namen: -data und alle gesetzten Schalter. display: zusätzlich Anzeige
-// und Intro als Schalter (nötig bei -background, -shot und -quit, dann liest die Engine nfsu.ini nicht).
+// Kommandozeile für nfsu.exe ohne den Exe-Namen: -data und alle gesetzten Schalter. display: zusätzlich Anzeige,
+// Intro und abgeschalteter Verkehr als Schalter (nötig bei -background, -shot und -quit, dann liest die Engine
+// nfsu.ini nicht).
 std::string engine_arguments(const std::string& game_dir, const SwitchValues& values,
                              const Settings* display = nullptr);
 

@@ -10,6 +10,7 @@
 //   integer    = 1 | 0                               Oberfläche ganzzahlig skalieren (gfx/viewport.h)
 //   borders    = blur | black                        Ränder um das Menü
 //   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
+//   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
 #include <string>
 
 #include "gfx/viewport.h"
@@ -27,6 +28,7 @@ struct DisplaySettings {
 struct Settings {
     DisplaySettings display;
     bool skip_intro = true;
+    bool traffic = true;  // traffic = original
 };
 
 void parse_settings(const std::string& text, Settings& s);

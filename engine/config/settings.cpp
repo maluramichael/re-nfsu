@@ -27,7 +27,7 @@ bool split_line(std::string line, std::string& key, std::string& value) {
 
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
-           k == "skip_intro";
+           k == "skip_intro" || k == "traffic";
 }
 
 std::string read_text(const std::string& path, bool& found) {
@@ -63,6 +63,8 @@ void parse_settings(const std::string& text, Settings& s) {
             d.blur_borders = value == "blur";
         else if (key == "skip_intro" && flag)
             s.skip_intro = value == "1";
+        else if (key == "traffic" && (value == "original" || value == "off"))
+            s.traffic = value == "original";
     }
     if (d.mode != WindowMode::Windowed) d.fullscreen = d.mode;
 }
@@ -70,12 +72,12 @@ void parse_settings(const std::string& text, Settings& s) {
 std::string format_settings(const Settings& s, const std::string& previous) {
     const DisplaySettings& d = s.display;
     char buf[512];
-    std::snprintf(
-        buf, sizeof(buf),
-        "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
-        "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nskip_intro = %d\n",
-        window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
-        d.blur_borders ? "blur" : "black", s.skip_intro ? 1 : 0);
+    std::snprintf(buf, sizeof(buf),
+                  "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
+                  "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nskip_intro = %d\n"
+                  "traffic = %s\n",
+                  window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
+                  d.blur_borders ? "blur" : "black", s.skip_intro ? 1 : 0, s.traffic ? "original" : "off");
     std::string out = buf;
     std::istringstream in(previous);
     std::string line, key, value;

@@ -19,6 +19,8 @@ struct Options {
     std::string event = "circuit";  // Rennart: circuit, sprint, knockout, drag, drift
     int difficulty = 1;             // 0 leicht, 1 mittel, 2 schwer ([0x78a3fc])
     int tune = 0;                   // Leistungsstufe 0..3 für alle Pfade (UpgradeSpec::all), Spieler und KI
+    // -traffic 0..3: Verkehrsstufe fest (None, Light, Medium, Heavy), -1 = wie im Original je Rennen (und nfsu.ini)
+    int traffic = -1;
     bool reverse = false;
     bool autodrive = false;  // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
     bool mute = false;

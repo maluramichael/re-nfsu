@@ -8,7 +8,7 @@ Ein Win32-Dialog mit drei Reitern, gebaut wie die Engine (v141_xp, statische Run
 
 | Datei | Inhalt | Code |
 |---|---|---|
-| `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro` | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
+| `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro`, `traffic` | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
 | `launcher.ini` daneben | Spielordner (nur wenn er von der Vorgabe abweicht), die Startschalter vom Reiter "Developer", "Also pass display and intro settings as switches" | `launcher/launcher_logic.cpp` |
 
 Startschalter ohne ini-Schlüssel hängt der Launcher beim Start an. Das Fenster des Spiels schreibt Modus und Größe beim Beenden selbst in `nfsu.ini` zurück.
@@ -25,6 +25,7 @@ Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. D
 |---|---|---|
 | Game | Game folder mit "Browse..." | `-data` |
 | Game | Skip intro movies | `skip_intro` (`-skipintro`, `-intro`) |
+| Game | Traffic as in the original | `traffic` = `original` oder `off` |
 | Graphics | Window mode | `window` (`-window`) |
 | Graphics | Alt+Enter switches to | `fullscreen` |
 | Graphics | Window size (w x h) | `width`, `height` (`-res`) |
@@ -33,7 +34,7 @@ Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. D
 | Developer | Mode, Track, Car | `-mode`, `-track`, `-car` |
 | Developer | Event, Laps, Opponents | `-event`, `-laps`, `-opponents` |
 | Developer | Difficulty, Tuning, Reverse | `-difficulty`, `-tune`, `-reverse` |
-| Developer | Paint, Rims | `-paint`, `-rim` |
+| Developer | Paint, Rims, Traffic (None, Light, Medium, Heavy) | `-paint`, `-rim`, `-traffic 0..3` |
 | Developer | AI drives, Test pilot, Mute, Debug, Show collision walls | `-autodrive`, `-testpilot`, `-mute`, `-debug`, `-walls` |
 | Developer | Time scale, Camera, Menu keys, Movie, Save file | `-speed`, `-cam`, `-keys`, `-movie`, `-career` |
 | Developer | Background mode, Screenshot to, at second | `-background`, `-shot`, `-shot-at` |
@@ -42,7 +43,7 @@ Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. D
 
 "Skip intro movies" betrifft nur die Filme vor dem Hauptmenü, die Story-Filme der Karriere laufen immer (`docs/module-movies.md`). Die Auswahlfelder für Strecke und Auto füllt der Launcher aus dem Spielordner (`engine/validation/inventory`), man kann auch frei tippen. "(Default)" und leere Felder erzeugen keinen Schalter. Unten auf dem Reiter steht die Kommandozeile, die "Play" bauen würde. Sind Entwicklerschalter gesetzt, nennt der Reiter "Game" sie, damit ein gespeicherter Schalter nicht unbemerkt mitläuft.
 
-Mit `-background`, `-shot`, `-quit` oder `-turbo` liest die Engine `nfsu.ini` nicht (feste Anzeige für Testbilder). Dafür gibt es den Haken "Pass display and intro too": dann hängen `-window`, `-res`, `-integer`, `-borders` und `-skipintro` bzw. `-intro` mit an.
+Mit `-background`, `-shot`, `-quit` oder `-turbo` liest die Engine `nfsu.ini` nicht (feste Anzeige für Testbilder). Dafür gibt es den Haken "Pass display and intro too": dann hängen `-window`, `-res`, `-integer`, `-borders` und `-skipintro` bzw. `-intro` mit an, bei `traffic = off` auch `-traffic 0` (wenn auf dem Reiter keine Stufe gewählt ist).
 
 Werte werden vor dem Speichern und Starten geprüft. Zahlen dürfen ein Komma haben, die Engine bekommt einen Punkt.
 

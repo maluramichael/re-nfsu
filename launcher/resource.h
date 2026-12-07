@@ -15,6 +15,7 @@
 #define IDC_GAME_STATUS 1012
 #define IDC_SKIP_INTRO 1013
 #define IDC_EXTRA 1014
+#define IDC_TRAFFIC 1015
 
 // Reiter Grafik
 #define IDC_WINDOW 1020
@@ -54,5 +55,6 @@
 #define IDC_SW_MOVIE 1191
 #define IDC_SW_EVENT_ID 1192
 #define IDC_SW_AUTOCAREER 1193
+#define IDC_SW_TRAFFIC 1194
 #define IDC_AS_SWITCHES 1130
 #define IDC_CMDLINE 1131

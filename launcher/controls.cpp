@@ -25,6 +25,7 @@ const Binding kBindings[] = {
     {"opponents", IDC_SW_OPPONENTS},
     {"difficulty", IDC_SW_DIFFICULTY},
     {"tune", IDC_SW_TUNE},
+    {"traffic", IDC_SW_TRAFFIC},
     {"reverse", IDC_SW_REVERSE},
     {"autodrive", IDC_SW_AUTODRIVE},
     {"testpilot", IDC_SW_TESTPILOT},
@@ -57,6 +58,8 @@ const Label kLabels[] = {
     {"mode", "car", L"Car viewer"},     {"event", "circuit", L"Circuit"}, {"event", "sprint", L"Sprint"},
     {"event", "knockout", L"Knockout"}, {"event", "drag", L"Drag"},       {"event", "drift", L"Drift"},
     {"difficulty", "0", L"Easy"},       {"difficulty", "1", L"Medium"},   {"difficulty", "2", L"Hard"},
+    {"traffic", "0", L"None"},          {"traffic", "1", L"Light"},       {"traffic", "2", L"Medium"},
+    {"traffic", "3", L"Heavy"},
 };
 
 const wchar_t* const kDefaultEntry = L"(Default)";
@@ -183,6 +186,7 @@ SwitchValues read_switches(HWND dev_page) {
 void show_settings(HWND game_page, HWND video_page, const Settings& settings) {
     const DisplaySettings& d = settings.display;
     check(game_page, IDC_SKIP_INTRO, settings.skip_intro);
+    check(game_page, IDC_TRAFFIC, settings.traffic);
     select(video_page, IDC_WINDOW, d.mode == WindowMode::Borderless ? 1 : d.mode == WindowMode::Exclusive ? 2 : 0);
     select(video_page, IDC_FULLSCREEN, d.fullscreen == WindowMode::Exclusive ? 1 : 0);
     SetDlgItemTextW(video_page, IDC_WIDTH, d.width > 0 ? std::to_wstring(d.width).c_str() : L"");
@@ -206,6 +210,7 @@ bool read_settings(HWND game_page, HWND video_page, Settings& settings) {
     d.integer_scale = checked(video_page, IDC_INTEGER);
     d.blur_borders = selected(video_page, IDC_BORDERS) != 1;
     s.skip_intro = checked(game_page, IDC_SKIP_INTRO);
+    s.traffic = checked(game_page, IDC_TRAFFIC);
     settings = s;
     return true;
 }

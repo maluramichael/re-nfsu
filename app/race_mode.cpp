@@ -102,6 +102,10 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     setup.autodrive = opt.autodrive;
     setup.test_pilot = opt.test_pilot;
     setup.tune = opt.tune;
+    // -traffic geht vor Event und nfsu.ini; traffic = off lässt nur die Autos weg.
+    if (opt.traffic >= 0)
+        setup.traffic_level = race_traffic_level(setup.traffic_level, setup.mode == DriveMode::Drift, opt.traffic);
+    setup.traffic_cars = opt.traffic >= 0 || ctx.traffic;
     // Zufall (Startplätze im Drag 0x4b4610, Verkehr): Prüfläufe starten fest. Der Wert kommt nicht aus der Uhr
     // (core/frame_clock.h ist die einzige Zeitquelle).
     static uint32_t races = 0;

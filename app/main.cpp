@@ -132,7 +132,7 @@ int run() {
     GameAudio audio(window.handle(), opt.data_dir,
                     opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
-    Context ctx{opt, window, device, audio, display, career.get(), opt.keys};
+    Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings.traffic};
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
     std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 

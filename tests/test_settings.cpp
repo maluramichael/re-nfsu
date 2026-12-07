@@ -27,10 +27,25 @@ NFSU_TEST(settings_ini_and_command_line) {
           "bekannte Werte kommen aus s, nicht aus der alten Datei");
     check(text.find("mod_dir = mods") != std::string::npos, "unbekannter Schlüssel bleibt erhalten");
 
+    check(s.traffic, "Vorgabe: Verkehr wie im Original");
+    parse_settings("traffic = off\n", s);
+    check(!s.traffic, "ini traffic = off");
+    parse_settings("traffic = 2\n", s);
+    check(!s.traffic, "ungültiger Wert ändert nichts");
+    check(format_settings(s).find("traffic = off") != std::string::npos, "traffic wird geschrieben");
+
     auto parse = [](std::vector<const char*> args) {
         args.insert(args.begin(), "nfsu.exe");
         return nfsu::app::parse_options(static_cast<int>(args.size()), const_cast<char**>(args.data()));
     };
+    check(parse({"-traffic", "3"}).traffic == 3 && parse({}).traffic == -1, "-traffic 0..3, sonst je Rennen");
+    bool refused = false;
+    try {
+        parse({"-traffic", "4"});
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    check(refused, "-traffic 4 wird abgelehnt");
     check(parse({"-skipintro"}).skip_intro == 1, "-skipintro setzt 1");
     check(parse({"-intro"}).skip_intro == 0, "-intro setzt 0");
     check(parse({}).skip_intro == -1, "ohne Schalter: aus ini oder Vorgabe");

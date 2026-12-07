@@ -32,6 +32,7 @@ struct Context {
     Display& display;                    // Fenstermodus, Lage der 640x480-Oberfläche (app/display.h)
     CareerStore* career;                 // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
     std::vector<std::string> menu_keys;  // -keys, die Menüs arbeiten sie nacheinander ab
+    bool traffic = true;                 // nfsu.ini traffic = original (-traffic geht vor, app/options.h)
 };
 
 struct ModeRequest {

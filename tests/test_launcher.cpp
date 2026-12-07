@@ -99,6 +99,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     v["opponents"] = "1";
     v["difficulty"] = "2";
     v["tune"] = "3";
+    v["traffic"] = "2";
     for (const char* flag : {"reverse", "autodrive", "testpilot", "mute", "debug", "walls", "background"})
         v[flag] = "1";
     v["speed"] = "2,5";  // deutsches Komma
@@ -131,6 +132,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(o.mode == "race" && o.track == "1102" && o.car == "SKYLINE", "Modus, Strecke, Auto");
     check(o.paint == "GLOSS_L1_COLOR03" && o.rim == "BBS_STYLE01_17_23" && o.event == "drift", "Lack, Felge, Rennart");
     check(o.laps == 4 && o.opponents == 1 && o.difficulty == 2 && o.tune == 3, "Runden, Gegner, Stufe, Tuning");
+    check(o.traffic == 2, "-traffic");
     check(o.reverse && o.autodrive && o.test_pilot && o.mute && o.debug && o.walls && o.background, "alle Haken");
     check(o.time_scale == 2.5f, "-speed 2,5 kommt als 2.5 an");
     check(o.turbo && o.movie == "THX_logo", "-turbo und -movie");
@@ -153,10 +155,15 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(d.window == "borderless" && d.res_width == 1600 && d.res_height == 900 && d.integer_scale == 0 &&
               d.borders == "black" && d.skip_intro == 0,
           "Anzeige und Intro als Schalter");
+    check(d.traffic == -1, "Verkehr wie im Original braucht keinen Schalter");
     display.skip_intro = true;
     display.display.width = 0;
+    display.traffic = false;
     const nfsu::app::Options d2 = parse_command_line(engine_arguments("D:\\x", {}, &display));
     check(d2.skip_intro == 1 && d2.res_width == 0, "-skipintro, automatische Größe ohne -res");
+    check(d2.traffic == 0, "abgeschalteter Verkehr als Schalter");
+    check(parse_command_line(engine_arguments("D:\\x", {{"traffic", "3"}}, &display)).traffic == 3,
+          "ein gesetzter -traffic geht vor");
     check(engine_arguments("D:\\x", {}) == "-data D:\\x", "ohne Schalter nur -data");
 }
 

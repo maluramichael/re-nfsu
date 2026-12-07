@@ -12,7 +12,7 @@ const char* usage() {
     return "nfsu.exe [-data <game folder>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] "
            "[-reverse]\n"
-           "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2]\n"
+           "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys "
            "accept,accept,accept]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
@@ -83,7 +83,12 @@ Options parse_options(int argc, char** argv) {
             o.event = value();
         else if (a == "-difficulty")
             o.difficulty = std::atoi(value().c_str());
-        else if (a == "-mute")
+        else if (a == "-traffic") {
+            const std::string level = value();
+            if (level.size() != 1 || level[0] < '0' || level[0] > '3')
+                throw std::runtime_error("-traffic takes 0..3\n" + std::string(usage()));
+            o.traffic = level[0] - '0';
+        } else if (a == "-mute")
             o.mute = true;
         else if (a == "-background")
             o.background = true;
