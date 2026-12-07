@@ -56,9 +56,27 @@ Ergebniszeile: 7 Events gefahren, 6 gewonnen, 9 verloren, 8 wiederholt, 17 Etapp
 
 Der Rest des Wegs (Einkauf im Shop, Finale, Glückwunsch, Abspann) ist nur im Logiktest `autopilot_menus` mit vorgegebenen Rennergebnissen geprüft.
 
+### Was hinter Event 7 wartet
+
+Messfahrt ohne Grafik mit demselben Fahrer, nicht der Autopilot-Lauf: Das Messwerkzeug hat verlorene Events als gewonnen gezählt, um weiterzukommen, bis zu sechs Versuche je Etappe. Gemessen bis Event 49 (Stand vor dem Merge der Style-Punkte, Werkzeug nicht eingecheckt). Von den Events 8 bis 49 scheiterten:
+
+| Event | Art | Befund |
+|---|---|---|
+| 15 | Zeitfahrt, 1104 | beste 196,4 s, Limit 162 s |
+| 18 | Drift, 1302 | 34274 Punkte, Sieger 37263 |
+| 20 | Turnier, 4. Etappe Drag 1206 | Totalschaden oder Motorschaden in jedem Versuch |
+| 26 | Zeitfahrt, 1105 | beste 173,2 s, Limit 156 s |
+| 35, 37 | Rundkurs, 1006 rückwärts und 1005 rückwärts | kommt in 420 s nicht ins Ziel |
+| 47 | Zeitfahrt, 1103 rückwärts | beste 164,4 s, Limit 128 s |
+
+Aus einer älteren Messfahrt (vor den Korrekturen an Drag und Gegenlenken), seitdem nicht neu gemessen: Drift in 50 und 64 zu wenige Punkte, Drag 55 Totalschaden (nur mit Über-Auto 3,0/3,0 gewonnen). Ab Event 65 ist nichts gemessen.
+
 ### Offen am Fahrer
 
-- **Zeitfahrten** sind zu langsam. Der Straßenfahrer bremst und lenkt zu vorsichtig und dreht sich mit dem Über-Auto; ein stärkeres Über-Auto allein hilft nicht (Event 7 mit Faktor 3: 113,9 bis 127 s).
+- **Zeitfahrten** sind zu langsam. Der Straßenfahrer bremst und lenkt zu vorsichtig und dreht sich mit dem Über-Auto; ein stärkeres Über-Auto allein hilft nicht (Event 7 mit Faktor 3: 113,9 bis 127 s). Der Prüffahrer der Zeitfahrten (`LineDriver`) ist ohne Über-Auto auch nicht schnell genug (133,6 s) und kommt mit ihm nicht ins Ziel.
+- **Straße:** auf 1005 und 1006 rückwärts bleibt er hängen und setzt immer wieder an derselben Stelle zurück.
+- **Drift:** die Suche schaut nur 1 s voraus und kennt den Multiplikator der Wertung nicht.
+- **Drag:** an Sprüngen und endenden Spuren kommt es zum Totalschaden.
 
 ## Was fehlt
 

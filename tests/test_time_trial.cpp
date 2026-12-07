@@ -84,7 +84,8 @@ NFSU_TEST_DATA(race_time_trials) {
     const std::vector<CarInfo> infos = load_car_infos(globalb);
     const std::vector<CarPreset> presets = load_car_presets(frontb);
 
-    // Karriere in der Reihenfolge von -autocareer: je Zeitfahrt die dann baubaren Teile, Autos und Junkman-Belohnungen.
+    // Karriere in der Reihenfolge von Career::next_event: je Zeitfahrt die dann baubaren Teile, Autos und
+    // Junkman-Belohnungen.
     Career career(load_career_events(frontb), load_upgrade_prices(frontb));
     career.new_game(types.at(kCareerStartCar).name, 1, types.at(kCareerStartCar).price);
     std::array<bool, 11> junkman{};

@@ -76,7 +76,7 @@ public:
     EntryLock entry_lock(uint32_t id) const;
     // Kauft alle freien, fehlenden Leistungsteile, soweit das Geld reicht; liefert die Zahl der gekauften.
     int buy_unlocked_upgrades();
-    // Nächstes Event für unbeaufsichtigtes Durchspielen (-autocareer, Tests): Karte neu aufbauen; ein offenes Safety
+    // Nächstes Event beim Durchspielen ohne Menü (Tests): Karte neu aufbauen; ein offenes Safety
     // Race zuerst (wie der Cursor der Karte), sonst das kleinste offene ohne Sperre. Fehlen einem Turnier nur Teile,
     // werden sie gekauft. 0 = nichts mehr fahrbar.
     uint32_t next_event();

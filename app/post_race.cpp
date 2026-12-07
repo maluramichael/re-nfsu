@@ -81,6 +81,12 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
                                                 hud.language(), sim, run, player_name(ctx));
     // -event-id ohne Tastatur: die Seiten laufen allein weiter.
     if (career_direct(ctx.options) && ctx.options.autodrive) flow_->set_auto_advance(kDirectPage);
+    // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00).
+    if (ctx.career && ctx.career->career) {
+        style_rewards_ = load_style_rewards(ChunkFile::load(path_join(ctx.options.data_dir, "Global\\GLOBALB.BUN")));
+        style_points_ = style_award(sim.style().total());
+        flow_->set_style(frontend::style_result(sim.style(), ctx.career->career->style_points(), style_rewards_));
+    }
 }
 
 std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, float dt) {
