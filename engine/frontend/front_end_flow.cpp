@@ -33,6 +33,7 @@ constexpr const char* kDialog = "GenericOKDialogMedium.fng";
 constexpr const char* kUgBriefing = "MU_UG_EventBriefing.fng";  // 3D-Bühne der Garage: Name, Wertebalken (0x4af620)
 constexpr const char* kRideSelect = "MU_MainMenuCarCustomize.fng";
 constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
+constexpr const char* kCredits = "Credits.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
 // Die Fenster des Originals für Rückfragen und Meldungen, aus Global/GLOBALB.BUN.
 constexpr const char* kQuestion = "GenericDialog.fng";
@@ -198,6 +199,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::RideSelect  ? kRideSelect
                        : screen == Screen::Garage      ? garage_.package()
                        : screen == Screen::Profile     ? kProfile
+                       : screen == Screen::Credits     ? kCredits
                                                        : kTuning;
     if (is_options_screen(screen)) name = options_.package(screen);
     const Screen from = screen_;
@@ -227,6 +229,9 @@ void FrontEndFlow::show(Screen screen) {
     } else if (screen == Screen::Profile) {
         if (const FengPackage* bar = find_package(packages_, kMenubar)) middle_ = std::make_unique<PackagePlayer>(*bar);
         profiles_.setup(*player_, middle_.get());
+    } else if (screen == Screen::Credits) {
+        // Das Paket setzt auch Leiste und Überschrift selbst.
+        credits_.setup(*player_, language_);
     } else if (is_options_screen(screen))
         options_.setup(screen, *player_, language_);
     else if (screen == Screen::ModeSelect)
@@ -656,6 +661,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::OptionsList:
         case Screen::OptionsControls:
         case Screen::Profile:
+        case Screen::Credits:
             break;  // eigene Tasten (press_options, press_profile)
     }
 }
@@ -763,6 +769,8 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::MainMenu);
             else if (screen_ == Screen::TrackSelect)
                 show(Screen::ModeSelect);
+            else if (screen_ == Screen::Credits)
+                show(Screen::Options);
             else if (screen_ == Screen::CarSelect)
                 show(Screen::TrackSelect);
             else if (screen_ == Screen::Tuning)
@@ -794,6 +802,7 @@ void FrontEndFlow::update(float dt_ms) {
     if (dialog_) dialog_->update(dt_ms);
     player_->update(dt_ms);
     if (screen_ == Screen::Profile) profiles_.update(dt_ms, *player_);
+    if (screen_ == Screen::Credits) credits_.update(dt_ms, *player_);
     handle_notifications();
 }
 

@@ -65,6 +65,9 @@ public:
 
     Page page() const { return page_; }
     size_t stats_racer() const { return stats_racer_; }  // Fahrer auf der Statistikseite
+    // Knöpfe des PostRaceMenu (Seite Menu) und der markierte, -1 ohne.
+    const std::vector<PostRaceButton>& buttons() const { return buttons_; }
+    int focused() const;
 
 private:
     void show_results();

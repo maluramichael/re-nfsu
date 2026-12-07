@@ -11,8 +11,8 @@ namespace nfsu::frontend {
 namespace {
 
 // Die neun Knöpfe der Rubrikenwahl von oben nach unten mit ihrer Beschreibung (GetBlurbHashFromName 0x4d44d0) und
-// der Rubrik (OptionsSelectorScreen::NotificationMessage 0x4d4610). EA Trax, Speichern/Laden, Credits und Trailer
-// gibt es noch nicht.
+// der Rubrik (OptionsSelectorScreen::NotificationMessage 0x4d4610). CREDITS führt zu Credits.fng
+// (credits_screen.h); EA Trax, Speichern/Laden und Trailer gibt es noch nicht.
 struct Entry {
     const char* object;
     uint32_t blurb;
@@ -170,7 +170,9 @@ std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer&
         selected_ = step_in(selected_, key == MenuKey::Up ? -1 : 1, race_ ? kRaceEntryCount : kEntryCount);
         setup_selector(player);
     } else if (key == MenuKey::Accept) {
-        if (!race_ && kEntries[selected_].category < 0) {
+        if (!race_ && std::string(kEntries[selected_].object) == "Credits") {
+            return Screen::Credits;
+        } else if (!race_ && kEntries[selected_].category < 0) {
             dialog_ = kFeatureDisabledText;
         } else {
             category_ = race_ ? kRaceEntries[selected_].category : OptionsCategory(kEntries[selected_].category);

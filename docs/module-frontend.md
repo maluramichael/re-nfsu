@@ -236,7 +236,7 @@ Dateien: `engine/frontend/profile_screens.*`, `text_entry.h`, `engine/game/profi
 
 ### Testschalter
 
-Profile gibt es nur beim normalen Spielen oder mit `-profiles <ordner>` (auch im Hintergrund). Mit `-career`, mit `-keys` ohne `-profiles` und in Hintergrundläufen läuft alles wie vorher ohne Profilwahl; `-event-id` und `-autocareer` verlangen `-career`. `-keys` kennt zusätzlich `type:<Name>`, `escape`, `delete` und `quit`, z. B. `-profiles .local/profile -keys accept,type:Max,accept`.
+Profile gibt es nur beim normalen Spielen oder mit `-profiles <ordner>` (auch im Hintergrund). Mit `-career`, mit `-keys` ohne `-profiles` und in Hintergrundläufen läuft alles wie vorher ohne Profilwahl; `-event-id` verlangt `-career`; `-autopilot` legt seine Profile in einen eigenen Ordner. `-keys` kennt zusätzlich `type:<Name>`, `escape`, `delete` und `quit`, z. B. `-profiles .local/profile -keys accept,type:Max,accept`.
 
 ### Freischaltungen und Name
 
@@ -304,6 +304,12 @@ Alles liegt in `nfsu.ini` (`engine/config/settings.cpp`, Liste in `game_options.
 ### Prüfung
 
 `nfsu_test options_` (Schreibweise der ini, Wirkung auf die Eingabe, alle Bildschirme und Meldungen auf den Originalpaketen). Bilder im Bilderordner `3517/`, aufgenommen mit `-keys` und `-shot`.
+
+## Abspann (07.12.2026, Karte 3542)
+
+`frontend/credits_screen`: OPTIONS, CREDITS zeigt `Credits.fng`. Die Zeilen sind `CREDITS_LINE_00000` bis `00999` aus den Sprachtexten, ohne 766 bis 781 (0x4d6f40). Sie laufen von y = 240 mit 30 Einheiten je Sekunde nach oben (0x6b6ae4) und verschwinden über y = -250 (0x6ccc84). Vorsilben `$HEADERBIG$` und `$HEADERSMALL$` sind Überschriften (Farbe 0xa0cfe9f2, Namen 0xc8549ab4). Die Objekte `NameLine` des Pakets sind der Vorrat an Textfeldern. Zeilenabstände sind eigene Werte.
+
+Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerExtroFMV.fng`), dann das Untergrundmenü mit dem Glückwunschdialog (0xb0e803e8), nach OK `MU_UG_RankScreen.fng`. Den Abspann startet es dort nicht von selbst; er liegt nur unter OPTIONS, CREDITS (0x4d4610). Die Rangliste fehlt in der Engine.
 
 ## Pausemenü und Ergebnis (07.12.2026, Karte 3535)
 

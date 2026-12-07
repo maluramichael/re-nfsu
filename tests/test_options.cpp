@@ -185,12 +185,18 @@ NFSU_TEST_DATA(options_screens_flow) {
     press(flow, MenuKey::Accept);
     check(flow.screen() == Screen::Options && focused(flow) == "Audio", "OPTIONS: Rubrikenwahl auf AUDIO");
 
-    // EA Trax, Speichern, Credits, Trailer melden sich.
+    // EA Trax, Speichern und Trailer melden sich, CREDITS zeigt den Abspann.
     press(flow, MenuKey::Down, 5);
     for (const char* name : {"EATrax", "SavingOptions", "Credits", "GameTrailers"}) {
         check(focused(flow) == name, std::string("Fokus ") + name);
         press(flow, MenuKey::Accept);
-        expect_dialog(flow, kFeatureDisabledText, name);
+        if (std::string(name) == "Credits") {
+            check(flow.screen() == Screen::Credits && flow.credits().line_count() > 100, "Abspann offen");
+            press(flow, MenuKey::Back);
+            check(flow.screen() == Screen::Options && focused(flow) == name, "zurück auf CREDITS");
+        } else {
+            expect_dialog(flow, kFeatureDisabledText, name);
+        }
         press(flow, MenuKey::Down);
     }
     check(focused(flow) == "Audio", "umlaufend zurück auf AUDIO");

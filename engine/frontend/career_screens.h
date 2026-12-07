@@ -44,6 +44,7 @@ public:
     std::optional<uint32_t> take_dialog();
 
     uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
+    const CareerShop& shop() const { return shop_; }
     std::optional<CareerStart> take_start();
     bool take_save_request();  // SAVE im Knotenpunkt, neue Karriere
 

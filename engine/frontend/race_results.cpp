@@ -151,29 +151,8 @@ void ResultsFlow::show_menu() {
     log_line("Karriere: Menü nach dem Rennen (%u Knöpfe)", unsigned(buttons_.size()));
 }
 
-void ResultsFlow::show_style() {
-    page_ = Page::Style;
-    shown_for_ = 0;
-    style_shown_ = 0;
-    style_clock_ = 0;
-    screen_ = show_("StyleAnimator.fng");
-    fill_style_animator(*screen_, style_, style_shown_, player_);
-    log_line("Rennen: Style-Punkte %d x %d, %u Posten", style_.sum(), style_.multiplier, unsigned(style_.rows.size()));
-}
-
-void ResultsFlow::show_reward(size_t index) {
-    page_ = Page::Reward;
-    shown_for_ = 0;
-    reward_ = index;
-    screen_ = show_("RewardPopup.fng");
-    fill_reward_popup(*screen_, style_.unlocked[index], language_);
-    log_line("Rennen: Style-Belohnung %u von %u", unsigned(index + 1), unsigned(style_.unlocked.size()));
-}
-
-std::optional<ResultsExit> ResultsFlow::leave() {
-    if (!run_) return ResultsExit::Menu;
-    show_menu();
-    return std::nullopt;
+int ResultsFlow::focused() const {
+    return page_ == Page::Menu && screen_ ? post_race_focused(*screen_) : -1;
 }
 
 std::optional<ResultsExit> ResultsFlow::choose(PostRaceAction action) {

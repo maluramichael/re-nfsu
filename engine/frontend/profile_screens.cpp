@@ -112,6 +112,10 @@ void ProfileScreens::cursor(int dx, PackagePlayer& page) {
     show_entry(page);
 }
 
+bool ProfileScreens::contains(const std::string& name) const {
+    return profiles_ && profiles_->contains(name);
+}
+
 std::string ProfileScreens::selected() const {
     if (!profiles_ || on_new_ || entry_.active() || index_ >= profiles_->names().size()) return {};
     return profiles_->names()[index_];

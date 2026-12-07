@@ -39,6 +39,7 @@ public:
     Outcome type(char c, PackagePlayer& page);
     void update(float dt_ms, PackagePlayer& page);
     bool typing() const { return entry_.active(); }
+    bool contains(const std::string& name) const;
     // Markiertes Profil, leer auf NEW DRIVER PROFILE (dort tut "Delete Profile" nichts, 0x4184ad).
     std::string selected() const;
     Outcome remove(const std::string& name, PackagePlayer& page);

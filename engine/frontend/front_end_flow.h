@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "frontend/career_screens.h"
+#include "frontend/credits_screen.h"
 #include "frontend/feng_package.h"
 #include "frontend/feng_player.h"
 #include "frontend/garage_screens.h"
@@ -94,6 +95,11 @@ public:
         quit_ = false;
         return q;
     }
+    // Rückfrage mit zwei Knöpfen offen (GenericDialog.fng).
+    bool asking() const { return question_ != Question::None; }
+    const ProfileScreens& profile_screens() const { return profiles_; }
+    const CareerScreens& career_screens() const { return career_; }
+    const CreditsScreen& credits() const { return credits_; }
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     bool take_save_request() {
         const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
@@ -182,6 +188,7 @@ private:
     OptionsScreens options_;
     GarageScreens garage_;
     ProfileScreens profiles_;
+    CreditsScreen credits_;
     Question question_ = Question::None;
     std::string question_profile_;  // Name der Löschfrage
     bool quit_ = false;

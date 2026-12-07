@@ -21,7 +21,16 @@ enum class Screen {
     RideSelect,  // CUSTOMIZE RIDE: Autowahl (MU_MainMenuCarCustomize)
     Garage,      // Optik und Knoten der Garage (garage_screens.h)
     Profile,     // USER PROFILE vor dem Hauptmenü (profile_screens.h)
+    Credits,     // OPTIONS, CREDITS (credits_screen.h)
 };
+
+// Name für Logzeilen.
+inline const char* screen_name(Screen s) {
+    static const char* const kNames[] = {
+        "MainMenu", "ModeSelect", "TrackSelect", "CarSelect",       "Tuning",     "UgMenu", "UgMap",   "UgBriefing",
+        "UgShop",   "Options",    "OptionsList", "OptionsControls", "RideSelect", "Garage", "Profile", "Credits"};
+    return kNames[static_cast<int>(s)];
+}
 
 inline bool is_career_screen(Screen s) {
     return s == Screen::UgMenu || s == Screen::UgMap || s == Screen::UgBriefing || s == Screen::UgShop;
