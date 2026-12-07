@@ -128,6 +128,13 @@ bool TrackZone::contains(float x, float y) const {
     return inside;
 }
 
+bool TrackZone::traffic_spacing(int level, float& min, float& max) const {
+    if (type != ZoneTrafficDensity || level < 1 || level > 3) return false;
+    min = float(tail[2 * level - 2]);
+    max = float(tail[2 * level - 1]);
+    return true;
+}
+
 float TrackMarker::heading() const {
     return float(angle) * (6.28318530718f / 65536.0f);
 }
@@ -192,6 +199,11 @@ std::vector<TrackInfo> load_track_infos(const ChunkFile& globalb) {
             t.mode_bits = p.read<uint32_t>(o + 0x74);
             for (int k = 0; k < 8; ++k) t.ai_start_section[k] = p.read<int16_t>(o + 0xa8 + 2 * k);
             for (int k = 0; k < 8; ++k) t.traffic_count[k] = p.read<int8_t>(o + 0xc0 + k);
+            for (int k = 0; k < 2; ++k) {
+                t.traffic_no_start_gap[k] = p.read<uint8_t>(o + 0xc8 + k) != 0;
+                t.traffic_start_gap[k] = p.read<float>(o + 0xcc + 4 * k);
+                t.traffic_spacing[k] = p.read<float>(o + 0xd4 + 4 * k);
+            }
             t.display_name = p.read_string(o + 0xdc, 0x20);
             out.push_back(t);
         }
@@ -238,7 +250,7 @@ std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
             e.forced_car = p.read<uint32_t>(o + 0xd0);
             e.rubber_band = p.read<float>(o + 0x12c);
             e.host = p.read<uint32_t>(o + 0x130);
-            e.ai_class = p.read<uint32_t>(o + 0x134);
+            e.traffic_level = p.read<uint32_t>(o + 0x134);
             e.start_position = p.read<uint32_t>(o + 0x138);
             e.drag_value = p.read<uint32_t>(o + 0x148);
             const uint32_t stages = p.read<uint32_t>(o + 0x98);

@@ -38,11 +38,12 @@ struct RouteNode {
 
 // Zonentypen 0x3414a +0. Quelle: Caliko06 track.md "Zones", Dekompilat 0x430e00, 0x427ed0, 0x444870.
 enum ZoneType : int32_t {
-    ZoneNoWrongWay = 0,     // V 0x430e00: in dieser Zone gibt es keine Falschfahrt
-    ZoneDirection = 1,      // V 0x430e00: Fahrtrichtung der Zone ersetzt die Routenrichtung
-    ZoneReset = 2,          // V 0x427ed0: Auto wird zurückgesetzt (z unter z_limit, 0 = immer)
-    ZoneResetToTarget = 3,  // V 0x427ed0: Auto wird auf target/direction gesetzt
-    ZoneStreaming = 10,     // V track.md: Streaming-Grenzen (0x444870)
+    ZoneNoWrongWay = 0,      // V 0x430e00: in dieser Zone gibt es keine Falschfahrt
+    ZoneDirection = 1,       // V 0x430e00: Fahrtrichtung der Zone ersetzt die Routenrichtung
+    ZoneReset = 2,           // V 0x427ed0: Auto wird zurückgesetzt (z unter z_limit, 0 = immer)
+    ZoneResetToTarget = 3,   // V 0x427ed0: Auto wird auf target/direction gesetzt
+    ZoneTrafficDensity = 4,  // V 0x59b670, 0x59b6a0: Abstände beim Nachsetzen des Verkehrs
+    ZoneStreaming = 10,      // V track.md: Streaming-Grenzen (0x444870)
 };
 
 // Zone 0x3414a (0xb4 Byte).
@@ -59,6 +60,8 @@ struct TrackZone {
     int32_t tail[14] = {};  // +0x7c..+0xb4 roh (Streaming: +0x7c Grenz-id, +0x80 Strecken-ids, track.md)
 
     bool contains(float x, float y) const;  // Hüllrechteck, dann Punkt im Polygon (wie 0x4436d0)
+    // Dichtezone (Typ 4): ab +0x7c sechs s32 = (min, max) Abstand in m für Verkehrsstufe 1, 2, 3.
+    bool traffic_spacing(int level, float& min, float& max) const;
 };
 
 // Positionsmarker 0x34146 (0x30 Byte, Zeilen ab 16-Byte-Ausrichtung).
@@ -116,8 +119,12 @@ struct TrackInfo {
     int16_t id = 0;          // +0x6c s16 (V 0x441fe0)
     uint32_t mode_bits = 0;  // +0x74 u32 roh (U: 0x71 Rundkurs, 0x24 Sprint, 0x02 Drag, 0x08 Drift)
     int16_t ai_start_section[8] = {};  // +0xa8 s16[Richtung * 4 + Fahrzeugklasse], -1 = automatisch (V 0x435d30)
-    int8_t traffic_count[8] = {};      // +0xc0 s8[2 * Stufe + Richtung] (V traffic.md)
-    std::string display_name;          // +0xdc char[0x20] (I, gleich +0)
+    int8_t traffic_count[8] = {};      // +0xc0 s8[2 * Stufe + Richtung] (V traffic.md, 0x4b3ac0)
+    // Verkehr bei der Startaufstellung, je Richtung (0x59aa60, 0x5991a0).
+    bool traffic_no_start_gap[2] = {};  // +0xc8: Sperrzone am Start entfällt
+    float traffic_start_gap[2] = {};    // +0xcc: so weit muss er vom Startplatz weg sein (m)
+    float traffic_spacing[2] = {};      // +0xd4: Abstand der Autos bei der Aufstellung (m)
+    std::string display_name;           // +0xdc char[0x20] (I, gleich +0)
 
     // Pfad der Renndatei relativ zum Spielverzeichnis (0x449760 lädt TRACKS/TRACKB<id>.LZC).
     std::string trackb_path() const;
@@ -164,10 +171,12 @@ struct CareerEvent {
     std::vector<CareerOpponent> opponents;            // +0xd4 drei Zeilen 0x1c, +0x128 Anzahl
     float rubber_band = 1;                            // +0x12c Gummiband-Stärke
     uint32_t host = 0;                                // +0x130 Auftraggeber im Briefing (Hash), 0 = keiner
-    uint32_t ai_class = 0;                            // +0x134 KI-Kurvenklasse 0..3
-    uint32_t start_position = 1;                      // +0x138 Startplatz des Spielers
-    float ai_factor[3] = {};                          // +0x13c je Schwierigkeit
-    uint32_t drag_value = 0;                          // +0x148
+    // +0x134 Verkehrsstufe 0..3 (0x4b5df0 schreibt sie nach [0x78a2f0]; 0x4b3ac0 zählt damit die Autos). Das
+    // Gummiband wählt seine Kurve nach demselben Wert (0x44c0e0).
+    uint32_t traffic_level = 0;
+    uint32_t start_position = 1;  // +0x138 Startplatz des Spielers
+    float ai_factor[3] = {};      // +0x13c je Schwierigkeit
+    uint32_t drag_value = 0;      // +0x148
 };
 
 std::vector<CareerEvent> load_career_events(const ChunkFile& frontb);
