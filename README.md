@@ -2,6 +2,7 @@
 
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-nfsu)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-nfsu)
+[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=re-nfsu)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 A new engine for Need for Speed Underground (PC, 2003), written from scratch in C++17 with Direct3D 9 and built to run on Windows XP. It reads the data files of an original installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.
@@ -17,6 +18,8 @@ You need your own copy of the game. The repository holds no game files. A few sm
 The launcher has a control for every setting and command line switch: window mode and scaling, skipping the intro movies, and a developer tab with direct starts and fast test runs.
 
 <img src="docs/images/launcher.png" width="420" alt="re-nfsu launcher, graphics tab">
+
+Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-nfsu).
 
 ## Screenshots
 
