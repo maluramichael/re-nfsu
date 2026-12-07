@@ -143,7 +143,8 @@ const std::vector<const char*>& covered_switches() {
 const std::vector<const char*>& covered_ini_keys() {
     // Die Anzeige- und Startschlüssel hier, dazu alle des OPTIONS-Menüs (eigene Felder, option_page.cpp).
     static const std::vector<const char*> keys = [] {
-        std::vector<const char*> all = {"window", "fullscreen", "width", "height", "integer", "borders", "skip_intro"};
+        std::vector<const char*> all = {"window",  "fullscreen", "width",      "height",
+                                        "integer", "borders",    "skip_intro", "traffic"};
         for (const OptionField& f : option_fields()) all.push_back(f.key);
         return all;
     }();
