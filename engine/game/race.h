@@ -145,6 +145,9 @@ public:
     // Zurücksetzen auf die Route (Taste, KI verloren): erzeugt ein Reset-Ereignis mit der Pose.
     // false, wenn der letzte Reset dieses Teilnehmers weniger als 2 s her ist (dann kein Ereignis).
     bool request_reset(int racer, const VehicleState& state);
+    // Dasselbe mit vorgegebener Pose: 0x4314a0 setzt ein Auto mit Pfad über 0x427f70 auf seinen Pfad (Caliko06
+    // docs/re/reset_causes.md, "Which function the player's reset runs"). Die KI nimmt ihre eigene Linie.
+    bool request_reset_to(int racer, const StartPose& pose);
     // Pose wie Player__ResetToRoute 0x4314a0: nächster Routenknoten mit Boden, Richtung der Route.
     StartPose reset_pose(const VehicleState& state) const;
 

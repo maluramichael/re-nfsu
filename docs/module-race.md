@@ -234,17 +234,62 @@ Alle drei Regeln sind eigene (die KI des Spiels fährt auf dem Straßennetz). Te
 
 Nebenwirkungen (Vergleich mit dem vollen Testlauf davor): `race_sim_1001` Autokontakte 346 auf 5, Wandkontakte 938 auf 586, Spieler 199,9 auf 166,2 s; `race_sim_1102` Autokontakte 586 auf 172, Spieler 199,1 auf 147,9 s, Rücksetzungen zusammen 6 auf 8 (CIVIC 0 auf 4). Zeitfahrt Event 7 siehe dort. Kein Test prüft diese Werte.
 
+Offen nach Karte 3508 (erledigt mit den Karten 3514 und 3522, Abschnitt "KI über ganze Rennen"): 1006 vorwärts kam keine KI ins Ziel, `build_line` lief auf 1008 rückwärts ohne Boden und nahm die oberste Fläche, ganze Rennen gab es nur für 1001 und 1102. Die Falschfahrt-Erkennung ist weiter nicht eigens untersucht.
+
+## KI über ganze Rennen (Karten 3514, 3522)
+
+Test `race_ai_finish_all_tracks` (`tests/test_race_ai_finish.cpp`): alle 16 Rennstrecken in beiden Richtungen, je eine Runde bzw. der ganze Sprint, Spielerauto mit `-autodrive` und drei Gegner, ohne Verkehr. Jeder Wagen muss ins Ziel, höchstens 4 Rücksetzungen je Auto und für alle vier zusammen höchstens 3 plus 1 je km. Eine Schleife setzt ein Auto alle 2 bis 8 s zurück, also Dutzende Male; die Grenze lässt einzelne Unfälle zu. Dauer rund 100 s, darum immer alle 32. `race_ai_knockout_1003r` fährt die Karriere-Events 5 und 10 (Lap Knock Out, 1003 rückwärts, 3 Runden). Diagnose: `NFSU_TEST_AI_TRACK=1003r`, `NFSU_TEST_AI_TRACE=1` (Lage vor jeder Rücksetzung), `NFSU_TEST_AI_WATCH=Teilnehmer,von,bis` (Verlauf in Rennzeit).
+
+Vorher kamen auf 18 der 32 Strecken nicht alle ins Ziel: 1006, 1006r, 1007, 1007r, 1008, 1008r, 1102r, 1103r, 1104, 1104r, 1106, 1106r, 1107, 1107r, 1108, 1108r, 1109r (bis 285 Rücksetzungen je Auto), dazu 1003r mit dem FOCUS nach 237 s und 10 Rücksetzungen.
+
+| Ursache | Beleg | Behebung |
+|---|---|---|
+| Zurücksetzen auf den nächsten Routenknoten mit Boden (0x4314a0, Zweig ohne Pfad). Hat der Knoten hinter der Stelle, an der ein Auto hängt, keinen Boden, landet es wieder auf dem davor und fährt in dieselbe Falle | 1006: Knoten 5 (309 m) ohne Boden, alle vier 53- bis 68-mal auf Knoten 4 (1452,1, -278,2); 1008: Knoten 6 (716 m) ohne Boden | KI-Autos setzt `RaceSimulation::reset_racer` auf ihre eigene Linie an ihrer Strecke (festgefahren: 30 m voraus), in der Höhe der Linie, über `Race::request_reset_to`. Rücksetzzonen vom Typ 2 ebenso. Ohne Boden (Sprung) der nächste Eintrag mit Boden. Das Original setzt ein Auto mit Pfad über 0x427f70 auf seinen Pfad, nur ohne Pfad auf den Knoten (Caliko06 `docs/re/reset_causes.md`, "Which function the player's reset runs"). Der menschliche Spieler behält den Knoten |
+| `build_line` suchte je Fahrer gierig höchstens 40 m neben der Route und nahm die oberste Fläche | 1008 ab 580 m: beide Fahrbahnen liegen 60 bis 85 m neben der Route, die rechte verlässt bei 820 m die 100 m; 1003 rückwärts bei 705 m: Sprung von der Straße unten (z 40) auf die Brücke (z 52); 1006 bei 275 m: Querversatz 6, 1, 14 m am Rand einer Rücksetzzone | Eine Linie für alle KI-Autos eines Rennens, `build_racing_line` (wie der Prüffahrer, `game/racing_line`) ab dem hintersten Startplatz: Suchbreite 100 m, Boden in Anschlusshöhe, 2,4 m Abstand zu Wänden, 2,5 m zu Rücksetzzonen, freier Anfang (der hinterste Startplatz kann an einer Wand stehen, 1008 rückwärts), auf Rundkursen endet sie quer am Start. Jedes Auto fährt parallel im Abstand seines Startplatzes (höchstens 8 m) und rückt 20 m vor einer Enge an die gemeinsame Linie heran (`AiDriver::follow_line`). Die Querlage kommt aus dem Schnitt der Linie mit der Querachse der Route, weil das Glätten die Stationen auch entlang schiebt (1008 rückwärts am Start um 23 m) |
+| `build_racing_line` hielt eine Höhe je Kandidat, die des günstigsten Anschlusses. Der zurückverfolgte Weg konnte über einen anderen Vorgänger kommen und so die Ebene wechseln | 1003 bei (962, 351): z 52 auf 40 in einem Schritt | Höhe je Zustand (Kandidat und Querbewegung). Gilt auch für den Prüffahrer |
+| Wandkontakt unter dem Boden. Die Kugeln (r = 1 m, 0,6 m über dem Schwerpunkt) reichen 0,4 m unter die Fahrbahn und trafen die Oberkante von Wänden der Ebene darunter | 1003 auf der Brücke bei (960, 359): Wand 34 reicht von z 38,8 bis 51,5, die Fahrbahn liegt bei 51,7, das Auto fiel in einem Bild von 127 auf 38 km/h; 1105 an der Stirnseite der Sprungrampe bei (1288, -911) | `resolve_wall_contacts` übergeht Kontakte unterhalb des Schwerpunkts. Im Spiel ist das Auto ein Körper über dem Boden (GJK, 0x4655f0..0x46a930), der solche Kanten nicht erreicht. Gilt für alle Autos |
+| Sichtprüfung in Höhe des Autos und Ausweichen bis 12 m seitlich | 1106 bei (958, 349): Ziel seitlich auf der Brücke, die Linie darunter | Mit eigener Linie wird in deren Höhe geprüft, ohne seitliches Ausweichen (dann ein Ziel nah auf der Linie) |
+| Kurventempo aus der Krümmung der Route | Die Linie liegt bis 80 m neben der Route | Krümmung der eigenen Linie |
+
+Ergebnis am 07.12.2026, Zielzeit in s und Rücksetzungen je Auto (Spieler RX7, FOCUS, CIVIC, ECLIPSE):
+
+| Strecke | vorwärts | rückwärts |
+|---|---|---|
+| 1001 | 185/3, 151/0, 144/0, 150/0 | 156/0, 157/0, 146/0, 151/0 |
+| 1002 | 114/1, 126/0, 115/0, 135/0 | 137/0, 134/0, 123/0, 138/0 |
+| 1003 | 109/0, 104/0, 112/0, 113/0 | 141/3, 112/0, 105/0, 114/0 |
+| 1004 | 143/1, 113/0, 123/0, 113/1 | 124/0, 113/0, 121/0, 119/0 |
+| 1005 | 100/1, 110/0, 96/0, 119/0 | 134/2, 108/0, 101/0, 108/0 |
+| 1006 | 101/1, 101/0, 94/0, 100/0 | 129/2, 98/0, 104/0, 97/0 |
+| 1007 | 102/0, 111/0, 105/0, 110/0 | 105/0, 106/0, 102/0, 107/0 |
+| 1008 | 119/1, 106/0, 108/0, 91/0 | 93/1, 100/0, 94/0, 103/0 |
+| 1102 | 179/4, 133/0, 165/1, 128/1 | 143/0, 162/1, 126/0, 159/1 |
+| 1103 | 268/4, 229/0, 203/0, 233/0 | 241/1, 202/0, 206/0, 204/1 |
+| 1104 | 267/1, 226/1, 254/1, 235/2 | 271/3, 228/1, 231/0, 235/0 |
+| 1105 | 244/1, 225/0, 264/2, 216/2 | 237/2, 238/0, 219/0, 233/0 |
+| 1106 | 245/3, 236/0, 205/0, 260/1 | 255/2, 222/1, 242/0, 226/1 |
+| 1107 | 327/3, 259/1, 292/2, 260/2 | 266/2, 266/0, 241/0, 277/0 |
+| 1108 | 216/3, 184/0, 204/0, 175/1 | 215/0, 176/0, 200/0, 193/0 |
+| 1109 | 228/1, 243/0, 207/0, 238/0 | 239/2, 210/1, 227/0, 203/0 |
+
+Zusammen 73 Rücksetzungen in 32 Rennen, höchstens 4 je Auto, 48 davon beim Spielerauto. Eine längere Vorausschau (0,8 statt 0,55 s Fahrzeit) senkte das nur auf 71, ließ das Spielerauto auf 1001 aber 25 statt 15 s von 45 s quietschen (`audio_race_drive`), darum nicht übernommen.
+
+Lap Knock Out, Events 5 und 10: drei scheiden aus, Sieger nach 301 bzw. 329 s, zusammen eine Rücksetzung. Vorher (Karte 3508) wurde der FOCUS auf 1003 rückwärts immer wieder auf Knoten 23 (876,4, 350,5) gesetzt.
+
+Kosten: Die gemeinsame Linie braucht beim Laden eines Rennens 0,4 s (1008 rückwärts, gemessen) bis geschätzt 3 s (1107, 8,2 km: 2,0 s gemessen mit 70 m Suchbreite, mit 100 m sind es 1,4-mal so viele Kandidaten).
+
 Offen:
-- **1006 vorwärts: Die KI kommt nicht ins Ziel.** Mit `-mode race -track 1006 -laps 1 -autodrive` werden alle vier Autos immer wieder auf denselben Knoten (1452,1, -278,2, 57,4) zurückgesetzt, in 200 s 114-mal, keines kommt an (gemessen am 07.12.2026 auf dem Stand vor Karte 3457). Kein Test deckt das ab. Mit Verkehr bricht die Regel `RaceSimulation::reset_ahead` die Schleife; ohne Verkehr gilt sie nicht.
-- `build_line` findet auf 1008 rückwärts rund 220 bis 520 m vor dem Start auch beim Neuansetzen keinen freien Punkt innerhalb 40 m und läuft dort ohne Boden. `free_at` nimmt außerdem die oberste Fläche in jeder Höhe (`ground_height_at`), eine Linie kann also auf einer anderen Ebene landen.
-- Der Test sieht nur die ersten 10 s. Ganze Rennen mit `RaceSimulation` gibt es nur für 1001 und 1102 (`race_sim_*`); die neuen Spuren und das Neuansetzen sind auf den übrigen Strecken über eine Runde nicht geprüft.
-- Wände (`-walls`) und die Falschfahrt-Erkennung wurden nicht eigens untersucht: Der Lenkanschlag vor LOS erklärt den Fehler auf 1003 allein, und die Falschfahrt meldete zu Recht quer stehende Autos.
+- Die meisten verbliebenen Rücksetzungen hat das Spielerauto (RX7 mit `-autodrive`, ohne Gummiband). Es pendelt bei 30 bis 75 km/h mit vollem Lenkeinschlag um die Linie und streift Wände (1107 bei (2236, -526)). Lenkung und Tempo der KI sind eigene Werte und nicht abgestimmt.
+- Über Lücken (Sprünge) findet `build_racing_line` keinen Anschluss und führt die Linie gerade weiter (1001 bei 3768 bis 3793 m, 1002 bei 3175 bis 3205 m, 1105 bei 2979 bis 3014 m). Ob die KI dort schnell genug für den Sprung ist, prüft nur das Ergebnis; zu langsame Autos fängt die Rücksetzzone vom Typ 3 darunter (wie im Original).
+- Mit Verkehr ist das ganze Rennen nicht gemessen (`RaceSimulation::reset_ahead` wiederholt dann weiter voraus).
+- Belegt gegen das Original ist nur der Zweig des Zurücksetzens. Die Linie selbst ist eine eigene Regel, die KI des Spiels fährt auf dem Straßennetz (0x34121/22).
 
 ## Abweichungen vom Original
 
 - Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom mit der Basis von 0x59c850, nach Bogenlänge aufgeteilt, I).
 - `RouteCursor` sucht wie 0x443a10 nur in der Nachbarschaft, fällt aber zusätzlich auf die globale Suche zurück, wenn der Treffer am Fensterrand liegt (das Spiel geht je Bild höchstens einen Knoten weiter).
 - `reset_pose` überspringt Knoten in Rücksetzzonen (sonst folgt im Modell ohne Kollision sofort der nächste Reset).
+- KI-Autos in `RaceSimulation` werden auf ihre eigene fahrbare Linie zurückgesetzt, nicht auf einen Routenknoten (Abschnitt "KI über ganze Rennen"). Das entspricht dem Zweig von 0x4314a0 mit Pfad (0x427f70), nur ist der Pfad hier die eigene Linie statt des Straßennetzes.
 - Nach einem Reset ist der Teilnehmer 2 s gegen weitere Resets gesperrt, aus Zonen wie über `request_reset` (I aus 0x6b7b5c = 2.0, das 0x4314a0 in car+0x888 schreibt). `request_reset` meldet dann `false`.
 - `AiDriver::wants_reset` gilt erst, wenn das Auto 1 s lang mehr als 20 m neben Route und eigener Linie ist (eigene Wahl; ohne Mindestdauer und Routenabstand würde ein Auto direkt nach dem Umsetzen in einer Ausweichstrecke sofort wieder als verloren gelten).
 - Falschfahrt: Die Zusatzbedingung car+0x3cc < 4 beim ersten Auslösen (0x430f80) ist weggelassen, Bedeutung U.
@@ -253,13 +298,13 @@ Offen:
 
 ## Tests (`tests/test_race.cpp`, alle bestanden)
 
-`race_track_infos` (31 Strecken, +0x69), `race_all_tracks_load` (alle 31 TRACKB, Routen, Knotenstrecke, Zonen, Startaufstellung), `race_markers_1001` (Namen, Winkel, Startplätze hinter der Linie, Grenzen 0,25 / 35,90 / 66,43 %), `race_route_wrap_1001` (Länge 4410,57 m, stetig über Knoten 0, rückwärts), `race_laps_closed_1001` (Countdown, 2 Runden = 3 Überfahrten, Rundenzeit, Checkpoints 1 2 5 6 7 10), `race_backward_crossing_1001`, `race_jump_not_counted_1001` (25-%-Fenster), `race_sprint_synthetic` (Standardgrenzen 5 / 38 / 71 / 100, Rückfall-Aufstellung), `race_wrong_way_1001`, `race_ranking_1001`, `race_reset_pose_1001`, `race_ai_lost_reset_1001` (Meldung nach 1 s, Sperre, Ruhe nach dem Umsetzen), `race_ai_steer_sign`, `race_ai_lap_1001` (zwei KI-Autos, eine Runde), `race_all_tracks_drive` (16 Strecken, beide Richtungen, Fahrt auf der Route bis ins Ziel), `race_ai_all_tracks` (KI auf 16 Strecken mit Spur +1,5 oder -1,5 und `wants_reset` wie in der Integrationsnotiz verdrahtet, 80 bis 198 s je Rennen; je ein Zonen-Reset auf 1006 und 1107), `race_career_events`. In `tests/test_race_start.cpp`: `route_smooth_follows_distance`, `race_start_all_tracks` (Abschnitt "Start").
+`race_track_infos` (31 Strecken, +0x69), `race_all_tracks_load` (alle 31 TRACKB, Routen, Knotenstrecke, Zonen, Startaufstellung), `race_markers_1001` (Namen, Winkel, Startplätze hinter der Linie, Grenzen 0,25 / 35,90 / 66,43 %), `race_route_wrap_1001` (Länge 4410,57 m, stetig über Knoten 0, rückwärts), `race_laps_closed_1001` (Countdown, 2 Runden = 3 Überfahrten, Rundenzeit, Checkpoints 1 2 5 6 7 10), `race_backward_crossing_1001`, `race_jump_not_counted_1001` (25-%-Fenster), `race_sprint_synthetic` (Standardgrenzen 5 / 38 / 71 / 100, Rückfall-Aufstellung), `race_wrong_way_1001`, `race_ranking_1001`, `race_reset_pose_1001`, `race_ai_lost_reset_1001` (Meldung nach 1 s, Sperre, Ruhe nach dem Umsetzen), `race_ai_steer_sign`, `race_ai_lap_1001` (zwei KI-Autos, eine Runde), `race_all_tracks_drive` (16 Strecken, beide Richtungen, Fahrt auf der Route bis ins Ziel), `race_ai_all_tracks` (KI auf 16 Strecken mit Spur +1,5 oder -1,5 und `wants_reset` wie in der Integrationsnotiz verdrahtet, 80 bis 198 s je Rennen; je ein Zonen-Reset auf 1006 und 1107), `race_career_events`. In `tests/test_race_start.cpp`: `route_smooth_follows_distance`, `race_start_all_tracks` (Abschnitt "Start"). In `tests/test_race_ai_finish.cpp`: `race_ai_finish_all_tracks`, `race_ai_knockout_1003r` (Abschnitt "KI über ganze Rennen").
 
 ## Offene Punkte
 
 - **Rücksetzzonen auf der Route.** Auf mehreren Strecken schneidet die Route Ecken von Typ-2-Zonen (bis 2 m neben der Sehne), auf TRACKB1102 liegt Knoten 12 und auf TRACKB1107 Knoten 54 mitten in einer. Der Code (0x430e00, 0x44b631, 0x427ed0) setzt jedes Auto zurück, das hineinfährt. Vermutung (I): Die Zonen liegen im Spiel hinter Absperrungen der Kollision, und Spieler wie KI (Straßennetz) fahren nicht über die Routenknoten. Prüfen, sobald die Kollision da ist. Bis dahin `RaceConfig::zone_resets = false` setzen oder die KI mit `&track` bauen (weicht bis 20 m aus; auf 1006 und 1107 bleibt je ein Reset).
 - Bedeutung von `[0x78a2ec]` (Auswahl der Zonen beim Spieler) und des KI-Gegenstücks (virtueller Aufruf +0x40) ist nur aus den Daten erschlossen (Richtung).
-- **KI auf 1003 rückwärts** (Lap Knock Out, Events 5 und 10): Vorher brauchte der Dritte 198 s für die erste Runde. Großteils dieselbe Ursache wie der Start auf 1003 vorwärts (`smooth_at` lag auf 1003 bis 16 m daneben). Gemessen am 07.12.2026 mit `-mode race -track 1003 -reverse -laps 1 -autodrive`: vor Karte 3508 48 Rücksetzungen, zwei Autos im Ziel (191 s und 329 s); danach drei Autos in 123 bis 132 s. Offen: Der FOCUS (Startplatz 2) wird immer wieder auf denselben Knoten (876,4, 350,5) zurückgesetzt und kommt nicht ins Ziel.
+- **KI auf 1003 rückwärts** (Lap Knock Out, Events 5 und 10): Vorher brauchte der Dritte 198 s für die erste Runde. Großteils dieselbe Ursache wie der Start auf 1003 vorwärts (`smooth_at` lag auf 1003 bis 16 m daneben). Gemessen am 07.12.2026 mit `-mode race -track 1003 -reverse -laps 1 -autodrive`: vor Karte 3508 48 Rücksetzungen, zwei Autos im Ziel (191 s und 329 s); danach drei Autos in 123 bis 132 s, der FOCUS hing auf Knoten 23 (876,4, 350,5). Behoben mit Karte 3514 (Abschnitt "KI über ganze Rennen"): alle vier in 105 bis 129 s.
 - Zonentypen 4, 5, 8, 9; TrackInfo +0x68, +0x6a, +0x74, +0x7c..+0x98.
 - Zeitmessung des Spiels (Ticks zu 0,25 ms, 0x6cca38) ist durch Sekunden ersetzt; Zwischenzeit-Vergleich mit Bestzeiten fehlt.
 - Bodenhöhe: Ohne `GroundSource` behalten Startplätze die Markerhöhe und Rücksetzungen die Autohöhe. Die Route selbst ist eben (z = 0), daher kennt die KI keine Höhe.
@@ -393,4 +438,4 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 - Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
 - Kein Autotausch, nur ein Karriereauto. Rankings, Magazine, Statistik und Profilwahl fehlen.
 - **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft. Zahlen und Stand im Abschnitt "Zeitfahrten".
-- Die KI ist auf den Sprintstrecken 1102, 1104, 1106, 1107 und 1109 langsam oder bleibt hängen (Route neben der Straße); das betrifft auch Gegner in den Sprint-Events dort (nicht einzeln gemessen).
+- Die KI blieb auf den Sprintstrecken 1102, 1104, 1106, 1107 und 1109 hängen (Route neben der Straße). Seit Karte 3514 fährt sie auf einer Linie aus den Kollisionsdaten und kommt auf allen Strecken an (Abschnitt "KI über ganze Rennen"); mit Verkehr nicht gemessen.

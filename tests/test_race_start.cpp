@@ -1,7 +1,7 @@
 // Start aller Rennstrecken (Karte 3508). Auf TRACKB1003 drehten sich nach LOS die KI-Autos quer, fuhren rückwärts
 // und wurden nach 8 s zurückgesetzt: Route::smooth_at lag am Start 8 bis 12 m hinter at(), der Zielpunkt der KI lag
-// damit hinter dem Auto. Auf 1008 rückwärts lief die KI-Linie aus einer Sackgasse von AiDriver::build_line neben der
-// Straße, auf 1106 schoben sich Autos auf gemeinsamen Spuren (docs/module-race.md, Abschnitt "Start").
+// damit hinter dem Auto. Auf 1008 rückwärts lief die KI-Linie aus einer Sackgasse der damaligen gierigen Suche neben
+// der Straße, auf 1106 schoben sich Autos auf gemeinsamen Spuren (docs/module-race.md, Abschnitt "Start").
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -139,7 +139,7 @@ NFSU_TEST_DATA(race_start_trace) {
     std::printf("     Grenzen:");
     for (float b : race.boundaries()) std::printf(" %.2f", b);
     std::printf(", Start %d, Ziel %d, Länge %.1f\n", race.start_index(), race.finish_index(), race.route().length());
-    // Linie der KI (Spur plus Versatz aus build_line) je 10 m um den Start, "?" = kein Boden unter dem Linienpunkt.
+    // Linie der KI (Spur plus Versatz aus follow_line) je 10 m um den Start, "?" = kein Boden unter dem Linienpunkt.
     const float d0 = race.route().project(sim.state_of(0).position).distance;
     for (size_t i = 0; i < sim.racer_count(); ++i)
         if (const AiDriver* ai = sim.racer(i).ai.get()) {

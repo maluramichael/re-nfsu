@@ -24,9 +24,9 @@ constexpr float kMaxHorizon = 220.0f;      // m
 constexpr float kAvoidStep = 2.0f;         // m zwischen den Einträgen der Ausweichtabelle
 constexpr float kAvoidMargin = 3.0f;       // m Abstand zu Rücksetzzonen (halbe Autobreite plus Spur)
 constexpr int kAvoidMaxShift = 20;         // m größte seitliche Verschiebung (Routenknoten liegen bis 12 m in Zonen)
-constexpr float kLineMaxShift =
-    40.0f;  // m: Die Route schneidet Kurven um Parks bis rund 35 m ab (1001 bei 2100..2240 m)
-constexpr float kAvoidSpread = 24.0f;  // m: so früh vor und so lange nach einer Zone wird schon verschoben
+constexpr float kLineLane = 8.0f;          // m größter Abstand der eigenen Linie zur gemeinsamen (follow_line)
+constexpr float kLaneSpread = 20.0f;       // m: so früh vor einer Enge rückt das Auto an die gemeinsame Linie heran
+constexpr float kAvoidSpread = 24.0f;      // m: so früh vor und so lange nach einer Zone wird schon verschoben
 
 // Ausweichen vor Hindernissen (eigene Werte).
 constexpr float kEvadeSight = 40.0f;   // m, mindestens so weit voraus
@@ -100,65 +100,162 @@ void AiDriver::build_avoidance(const TrackData& track) {
         }
 }
 
-void AiDriver::build_line(const std::function<bool(Vec3)>& free_at, const Visibility& reachable) {
+// Eigene Regel (Karten 3514, 3522). Vorher suchte build_line je Fahrer gierig um die Route herum (höchstens 40 m) und
+// nahm den obersten Boden. Das scheiterte auf drei Arten: Auf TRACKB1008 liegen beide Fahrbahnen bis 80 m neben der
+// Route, die rechte führt in eine Sackgasse; auf 1003 rückwärts sprang die Linie bei 705 m von der unteren Straße
+// (z 40) auf die Brücke darüber (z 52); auf 1006 lief sie bei 275 m mit einem Sprung von 13 m quer am Rand einer
+// Rücksetzzone entlang. Die gemeinsame Linie (build_racing_line) sucht den ganzen Weg auf einmal in Anschlusshöhe.
+void AiDriver::follow_line(const RacingLine& corridor, float start_distance, const GroundAt& free_at) {
+    const std::vector<LinePoint>& pts = corridor.points;
+    if (pts.size() < 2) return;
+    const float length = route_.length();
+    const float from = pts.front().distance;
+    const float span = pts.back().distance - from;
+    // Punkt der gemeinsamen Linie bei einer Strecke (linear zwischen den Stationen).
+    auto corridor_at = [&](float d) {
+        float e = d - from;
+        if (route_.closed()) e = std::fmod(std::fmod(e, length) + length, length);
+        const float k = std::clamp(e / span * float(pts.size() - 1), 0.0f, float(pts.size() - 1));
+        const size_t a = std::min(size_t(k), pts.size() - 2);
+        const float t = k - float(a);
+        return pts[a].pos + (pts[a + 1].pos - pts[a].pos) * t;
+    };
+    // Querlage zur geglätteten Route.
+    auto lateral_of = [&](float d, Vec3 p) {
+        const RouteSample s = route_.smooth_at(d);
+        return dot(Vec3{p.x - s.point.x, p.y - s.point.y, 0.0f}, lateral_axis(s.tangent));
+    };
+    // Wo die gemeinsame Linie die Querachse der Route bei d schneidet (Querlage und Höhe). Die Stationen tragen die
+    // Strecke, an der sie gesetzt wurden, das Glätten schiebt sie aber auch entlang: Auf TRACKB1008 rückwärts lag der
+    // Stationspunkt am Start 23 m vor der Stelle, die seine Strecke nennt, die Querlage aus ihm traf eine Stelle ohne
+    // Boden. Gesucht wird nahe der Station mit dieser Strecke; ohne Schnitt gilt der Stationspunkt.
+    auto cross_at = [&](float d, float& lateral, float& z) {
+        const RouteSample s = route_.smooth_at(d);
+        const Vec3 axis = lateral_axis(s.tangent);
+        const Vec3 guess = corridor_at(d);
+        lateral = lateral_of(d, guess);
+        z = guess.z;
+        float e = d - from;
+        if (route_.closed()) e = std::fmod(std::fmod(e, length) + length, length);
+        const int n = int(pts.size());
+        const int k0 = int(e / span * float(n - 1));
+        float best = 1e9f;
+        for (int k = k0 - 12; k <= k0 + 12; ++k) {
+            int a = k, b = k + 1;
+            if (route_.closed()) {
+                a = (a % n + n) % n;
+                b = (b % n + n) % n;
+            } else if (a < 0 || b >= n) {
+                continue;
+            }
+            const Vec3 pa = pts[size_t(a)].pos, pb = pts[size_t(b)].pos;
+            const Vec3 ab{pb.x - pa.x, pb.y - pa.y, 0.0f};
+            const float den = axis.x * ab.y - axis.y * ab.x;  // Schnitt S + axis t = pa + ab u
+            if (std::fabs(den) < 1e-6f) continue;
+            const Vec3 w{pa.x - s.point.x, pa.y - s.point.y, 0.0f};
+            const float t = (w.x * ab.y - w.y * ab.x) / den;
+            const float u = (w.x * axis.y - w.y * axis.x) / den;
+            if (u < 0.0f || u > 1.0f) continue;
+            const Vec3 hit = s.point + axis * t;
+            const float off = std::hypot(hit.x - guess.x, hit.y - guess.y);
+            if (off < best) best = off, lateral = t, z = pa.z + (pb.z - pa.z) * u;
+        }
+    };
     auto in_zone = [&](Vec3 p) {
-        for (const TrackZone& z : zones_)
-            if (z.contains(p.x, p.y)) return true;
+        for (const TrackZone& z : zones_) {
+            if (z.z_limit != 0.0f && p.z >= z.z_limit) continue;  // 0x427ed0: nur unterhalb der Grenze
+            for (const Vec3 o : {Vec3{0, 0, 0}, Vec3{kAvoidMargin, 0, 0}, Vec3{-kAvoidMargin, 0, 0},
+                                 Vec3{0, kAvoidMargin, 0}, Vec3{0, -kAvoidMargin, 0}})
+                if (z.contains(p.x + o.x, p.y + o.y)) return true;
+        }
         return false;
     };
-    const size_t n = size_t(route_.length() / kAvoidStep) + 1;
-    std::vector<float> line(n, 0.0f);
-    float prev_shift = 0;
-    Vec3 prev = route_.smooth_at(0, settings_.lane_offset).point;
+
+    // Abstand zur gemeinsamen Linie am Startplatz, höchstens 8 m.
+    float start_lateral = 0, start_z = 0;
+    cross_at(start_distance, start_lateral, start_z);
+    const float lane = std::clamp(settings_.lane_offset - start_lateral, -kLineLane, kLineLane);
+    const size_t n = size_t(length / kAvoidStep) + 1;
+    std::vector<float> base(n), base_z(n), share(n, 0.0f);
     for (size_t i = 0; i < n; ++i) {
         const float d = float(i) * kAvoidStep;
-        // Kandidaten nach Abstand zur vorigen Verschiebung, erst links, dann rechts, bis kLineMaxShift.
-        bool found = false;
-        for (int step = 0; step <= 2 * kLineMaxShift && !found; ++step) {
-            for (const int sign : {1, -1}) {
-                if (step == 0 && sign < 0) continue;
-                const float shift = std::clamp(prev_shift + float(sign * step), -kLineMaxShift, kLineMaxShift);
-                const Vec3 p = route_.smooth_at(d, settings_.lane_offset + shift).point;
-                if (in_zone(p) || !free_at(p) || (i > 0 && !reachable(prev, p))) continue;
-                line[i] = shift;
-                prev_shift = shift;
-                prev = p;
-                found = true;
-                break;
-            }
-        }
-        // Sackgasse: Vom vorigen Punkt ist nichts erreichbar. Neu ansetzen an der freien Stelle, die der eigenen Spur
-        // am nächsten liegt. Ohne das blieb die Linie auf einem Punkt ohne Boden, von dem aus nie wieder etwas
-        // erreichbar ist, und lief Hunderte Meter neben der Straße weiter (TRACKB1008 rückwärts: 450 m bei +40 m bis
-        // zum Start, die Autos fuhren nach LOS gegen die Wand, Karte 3508).
-        for (int step = 0; step <= int(kLineMaxShift) && !found; ++step) {
-            for (const int sign : {1, -1}) {
-                if (step == 0 && sign < 0) continue;
-                const float shift = float(sign * step);
-                const Vec3 p = route_.smooth_at(d, settings_.lane_offset + shift).point;
-                if (in_zone(p) || !free_at(p)) continue;
-                line[i] = shift;
-                prev_shift = shift;
-                prev = p;
-                found = true;
-                break;
-            }
-        }
-        if (!found) {  // nichts frei: Linie wie bisher, vorigen Punkt mitnehmen
-            line[i] = prev_shift;
-            prev = route_.smooth_at(d, settings_.lane_offset + prev_shift).point;
+        cross_at(d, base[i], base_z[i]);
+        // Größter Anteil des eigenen Abstands, bei dem Boden in der Höhe der Linie und Platz ist.
+        for (const float f : {1.0f, 0.5f}) {
+            Vec3 p = route_.smooth_at(d, base[i] + f * lane).point;
+            float z = 0;
+            if (!free_at(p, base_z[i], z)) continue;
+            p.z = z;
+            if (in_zone(p)) continue;
+            share[i] = f;
+            break;
         }
     }
-    avoid_ = std::move(line);
+    // Früh hinüber und spät zurück: je Eintrag der kleinste Anteil im Umkreis, dann über denselben Umkreis gemittelt.
+    // Das Mittel bleibt unter dem erlaubten Anteil (jeder Wert im Umkreis ist schon ein Minimum über diesen Eintrag)
+    // und macht aus dem Sprung einen Übergang über 40 m.
+    const int spread = int(kLaneSpread / kAvoidStep);
+    auto neighbour = [&](int i, int k) {
+        int j = i + k;
+        return route_.closed() ? (j % int(n) + int(n)) % int(n) : std::clamp(j, 0, int(n) - 1);
+    };
+    std::vector<float> narrow(n);
+    for (int i = 0; i < int(n); ++i) {
+        float f = share[size_t(i)];
+        for (int k = -spread; k <= spread && f > 0; ++k) f = std::min(f, share[size_t(neighbour(i, k))]);
+        narrow[size_t(i)] = f;
+    }
+    avoid_.assign(n, 0.0f);
+    height_.assign(n, 0.0f);
+    grounded_.assign(n, 0);
+    for (int i = 0; i < int(n); ++i) {
+        float f = 0;
+        for (int k = -spread; k <= spread; ++k) f += narrow[size_t(neighbour(i, k))];
+        f /= float(2 * spread + 1);
+        const float d = float(i) * kAvoidStep;
+        const float lateral = base[size_t(i)] + f * lane;
+        avoid_[size_t(i)] = lateral - settings_.lane_offset;
+        float z = base_z[size_t(i)];
+        // Ohne Boden (Sprung über eine Lücke, dort führt die gemeinsame Linie gerade weiter): kein Ort zum
+        // Zurücksetzen.
+        grounded_[size_t(i)] = free_at(route_.smooth_at(d, lateral).point, base_z[size_t(i)], z) ? 1 : 0;
+        height_[size_t(i)] = z;
+    }
     line_built_ = true;
+}
+
+int AiDriver::entry(float distance) const {
+    const int n = int(avoid_.size());
+    const int i = int(std::floor(distance / kAvoidStep + 0.5f));
+    return route_.closed() ? (i % n + n) % n : (i < 0 ? 0 : (i >= n ? n - 1 : i));
 }
 
 float AiDriver::avoid_offset(float distance) const {
     if (avoid_.empty()) return 0.0f;
-    const int n = int(avoid_.size());
-    int i = int(std::floor(distance / kAvoidStep + 0.5f));
-    i = route_.closed() ? (i % n + n) % n : (i < 0 ? 0 : (i >= n ? n - 1 : i));
-    return avoid_[i];
+    if (!line_built_) return avoid_[size_t(entry(distance))];
+    // Linie: zwischen den Einträgen linear, sie ist schon stetig.
+    const float x = distance / kAvoidStep;
+    const float t = x - std::floor(x);
+    const float a = avoid_[size_t(entry(std::floor(x) * kAvoidStep))];
+    const float b = avoid_[size_t(entry((std::floor(x) + 1.0f) * kAvoidStep))];
+    return a + (b - a) * t;
+}
+
+Vec3 AiDriver::line_point(float distance) const {
+    return route_.smooth_at(distance, settings_.lane_offset + avoid_offset(distance)).point;
+}
+
+void AiDriver::line_pose(float distance, Vec3& position, float& heading) const {
+    if (!route_.closed()) distance = std::clamp(distance, 0.0f, route_.length());
+    // Nächster Eintrag mit Boden und Platz voraus, höchstens 200 m (Sprünge sind kürzer).
+    for (int k = 0; k < 100 && !grounded_.empty() && !grounded_[size_t(entry(distance))]; ++k) {
+        if (!route_.closed() && distance + kAvoidStep > route_.length()) break;
+        distance += kAvoidStep;
+    }
+    position = line_point(distance);
+    position.z = height_.empty() ? 0.0f : height_[size_t(entry(distance))];
+    const Vec3 d = line_point(distance + kAvoidStep) - line_point(distance - kAvoidStep);
+    heading = std::atan2(d.y, d.x);
 }
 
 void AiDriver::notify_reset() {
@@ -252,11 +349,21 @@ float AiDriver::corner_speed(float distance, float speed) const {
     float allowed = settings_.max_speed;
     // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Abtastweite, die Rundung spielt keine Rolle
     for (float x = 0; x <= horizon; x += kSampleStep) {
-        const RouteSample a = route_.smooth_at(distance + x - kCurvatureWindow * 0.5f);
-        const RouteSample b = route_.smooth_at(distance + x + kCurvatureWindow * 0.5f);
-        const float turn =
-            std::fabs(heading_delta(std::atan2(a.tangent.y, a.tangent.x), std::atan2(b.tangent.y, b.tangent.x)));
-        const float curvature = turn / kCurvatureWindow;
+        const float d = distance + x;
+        float turn = 0, arc = kCurvatureWindow;
+        if (line_built_) {
+            // Krümmung der eigenen Linie: Sie liegt auf TRACKB1008 bis 80 m neben der Route und biegt dort anders.
+            const Vec3 p0 = line_point(d - kCurvatureWindow), p1 = line_point(d), p2 = line_point(d + kCurvatureWindow);
+            const Vec3 in = p1 - p0, out = p2 - p1;
+            arc = 0.5f * (std::sqrt(dot(in, in)) + std::sqrt(dot(out, out)));
+            turn = std::fabs(std::atan2(in.x * out.y - in.y * out.x, in.x * out.x + in.y * out.y));
+            if (arc < 1.0f) continue;
+        } else {
+            const RouteSample a = route_.smooth_at(d - kCurvatureWindow * 0.5f);
+            const RouteSample b = route_.smooth_at(d + kCurvatureWindow * 0.5f);
+            turn = std::fabs(heading_delta(std::atan2(a.tangent.y, a.tangent.x), std::atan2(b.tangent.y, b.tangent.x)));
+        }
+        const float curvature = turn / arc;
         const float v_corner = curvature > 1e-4f ? std::sqrt(settings_.lateral_accel / curvature) : settings_.max_speed;
         allowed = std::min(allowed, std::sqrt(v_corner * v_corner + 2.0f * settings_.brake_decel * x));
     }
@@ -306,6 +413,10 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     c.throttle = clamp(diff * 0.5f, 0.0f, 1.0f);
     c.brake = diff < -0.5f ? clamp(-diff * 0.3f, 0.0f, 1.0f) : 0.0f;
     if (!race_running) c.brake = 1.0f;
+    // Eigene Regel (Karte 3514): Reicht der volle Einschlag nicht, vom Gas. Die Fahrphysik gibt mit Gas weniger
+    // Lenkwinkel frei (0x460a80, Pedalanteil in Vehicle::steering); mit Vollgas bei vollem Einschlag schob das
+    // Spielerauto (RX7) auf allen Strecken über die Linie hinaus und kam auf 48 der 73 Rücksetzungen.
+    if (line_built_ && std::fabs(error) > settings_.full_steer_angle && speed > 10.0f) c.throttle = 0.0f;
 
     // Festgefahren: kaum Fahrt trotz Gas. Dann kurz rückwärts mit Gegenlenkung (ai_stuck.md: Rückwärts, keine
     // Rücksetzung).
@@ -334,17 +445,23 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
 Vec3 AiDriver::visible_target(const VehicleState& car, float distance, float lateral, float lookahead) const {
     const Vec3 full = route_.smooth_at(distance + lookahead, lateral).point;
     if (!visible_) return full;
-    // Die Route ist eben (z = 0): geprüft wird in Höhe des Autos.
-    auto at_car_height = [&](Vec3 p) { return Vec3{p.x, p.y, car.position.z}; };
-    if (visible_(car.position, at_car_height(full))) return full;
+    // Die Route ist eben (z = 0): geprüft wird in Höhe des Autos, mit eigener Linie in deren Höhe.
+    auto at_car_height = [&](Vec3 p, float d) {
+        return Vec3{p.x, p.y, line_built_ ? height_[size_t(entry(d))] : car.position.z};
+    };
+    if (visible_(car.position, at_car_height(full, distance + lookahead))) return full;
     for (const float f : {0.7f, 0.45f, 0.25f}) {
         const Vec3 p = route_.smooth_at(distance + lookahead * f, lateral).point;
-        if (visible_(car.position, at_car_height(p))) return p;
+        if (visible_(car.position, at_car_height(p, distance + lookahead * f))) return p;
     }
+    // Die eigene Linie ist frei von Wänden; seitlich daneben zu zielen führte an Brücken auf die falsche Ebene
+    // (TRACKB1106 bei (958, 349): Auto auf der Brücke, die Linie darunter). Dann lieber nah auf der Linie bleiben.
+    if (line_built_) return route_.smooth_at(distance + lookahead * 0.25f, lateral).point;
+    auto at_car_height_flat = [&](Vec3 p) { return Vec3{p.x, p.y, car.position.z}; };
     for (const float side : {3.0f, -3.0f, 6.0f, -6.0f, 9.0f, -9.0f, 12.0f, -12.0f}) {
         for (const float f : {1.0f, 0.5f}) {
             const Vec3 p = route_.smooth_at(distance + lookahead * f, lateral + side).point;
-            if (visible_(car.position, at_car_height(p))) return p;
+            if (visible_(car.position, at_car_height_flat(p))) return p;
         }
     }
     return full;

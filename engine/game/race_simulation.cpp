@@ -110,22 +110,6 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             s.recover_cooldown = 4.0f;
             r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
             const TrackCollision* walls = collision_.get();
-            // Fahrbare Linie: Punkte mit Boden und 1,6 m Abstand zu Wänden (halbe Autobreite plus Rand),
-            // Höhe aus der Kollision. Erreichbar heißt: keine Wand auf der Strecke dazwischen.
-            auto at_ground = [walls](Vec3 p, float& z) { return walls->ground_height_at(p.x, p.y, z); };
-            std::vector<SphereContact> probe;
-            r.ai->build_line(
-                [&](Vec3 p) {
-                    float z = 0;
-                    if (!at_ground(p, z)) return false;
-                    return walls->sphere_contacts({p.x, p.y, z + 0.8f}, 1.6f, polygon_kind::Wall, probe) == 0;
-                },
-                [&](Vec3 a, Vec3 b) {
-                    float za = 0, zb = 0;
-                    if (!at_ground(a, za) || !at_ground(b, zb)) return false;
-                    SegmentHit hit;
-                    return !walls->sweep({a.x, a.y, za + 0.7f}, {b.x, b.y, zb + 0.7f}, polygon_kind::Wall, hit);
-                });
             r.ai->set_visibility([walls](Vec3 from, Vec3 to) {
                 // Zwei Linien im Abstand der Autobreite, 0,7 m über dem Bezugspunkt; nur Flag-2-Wände.
                 const Vec3 d = normalize(Vec3{to.x - from.x, to.y - from.y, 0});
@@ -138,6 +122,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         }
         racers_.push_back(std::move(r));
     }
+    build_ai_line(grid);
     if (setup.mode == DriveMode::Drift) {
         const Vehicle& me = *racers_[0].vehicle;
         drift_ = std::make_unique<DriftScoring>(load_style_item(globalb, 0), ai_tuning_, me.performance_class(),
@@ -173,6 +158,66 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                 });
     }
     race_->start();
+}
+
+// Eigene Regel (Karten 3514, 3522): eine fahrbare Linie für alle KI-Autos des Rennens, ab dem hintersten Startplatz
+// einmal ganz herum (Rundkurs, Ende quer am Start) bzw. bis zum Ende der Route. Suchbreite 100 m: Auf TRACKB1008
+// liegen beide Fahrbahnen bis 80 m neben der Route. 2,5 m Abstand zu Rücksetzzonen, damit ein Auto neben der Linie
+// nicht hineingerät (1006 bei 275 m). 2,4 m Abstand zu Wänden statt 1,6 m wie beim Prüffahrer: Die KI pendelt um ihre
+// Linie, mit 1,6 m streifte sie an Engstellen die Wand (alle 32 Rennen zusammen 123 statt 74 Rücksetzungen).
+// Der Start ist frei wählbar, weil der hinterste Startplatz dicht an einer Wand stehen kann (1008 rückwärts).
+// Kostet je nach Länge 0,4 bis 3 s beim Laden.
+void RaceSimulation::build_ai_line(const std::vector<StartPose>& grid) {
+    const Route& route = race_->route();
+    size_t rear = racers_.size();
+    float rear_d = 0;
+    std::vector<float> start_d(racers_.size(), 0.0f);
+    for (size_t k = 0; k < racers_.size(); ++k) {
+        start_d[k] = route.project(grid[k].position).distance;
+        if (!racers_[k].ai) continue;
+        if (rear == racers_.size() || route.wrap_distance(start_d[k], rear_d) < 0) rear = k, rear_d = start_d[k];
+    }
+    if (rear == racers_.size()) return;
+    LineSettings settings;
+    settings.half_width = 100.0f;
+    settings.zone_margin = 2.5f;
+    settings.clearance = 2.4f;
+    settings.end_at_start = route.closed();
+    settings.free_start = true;
+    const float to = route.closed() ? rear_d + route.length() : route.length();
+    const RacingLine corridor =
+        build_racing_line(route, *collision_, track_.zones, grid[rear].position, rear_d, to, settings);
+    const TrackCollision* walls = collision_.get();
+    std::vector<SphereContact> probe;
+    // Boden nahe der Höhe der gemeinsamen Linie (2 m darüber bis 3,5 m darunter wie build_racing_line) und 1,6 m
+    // Abstand zu Wänden.
+    const AiDriver::GroundAt free_at = [&](Vec3 p, float near_z, float& z) {
+        SurfaceHit hit;
+        if (!walls->surface_at(p.x, p.y, near_z + 2.0f, hit) || hit.height < near_z - 3.5f) return false;
+        z = hit.height;
+        return walls->sphere_contacts({p.x, p.y, z + 0.8f}, 1.6f, polygon_kind::Wall, probe) == 0;
+    };
+    for (size_t k = 0; k < racers_.size(); ++k)
+        if (racers_[k].ai) racers_[k].ai->follow_line(corridor, start_d[k], free_at);
+}
+
+// KI-Autos mit eigener Linie setzt das Zurücksetzen auf diese Linie bei ihrer Strecke plus ahead, sonst wie 0x4314a0
+// ohne Pfad auf den nächsten Routenknoten mit Boden. Der Knoten wiederholte sich: Auf 1006 hat Knoten 5 (309 m)
+// keinen Boden, jedes Auto, das bei 250 bis 275 m hängen blieb, landete wieder auf Knoten 4 (237 m) davor, und das
+// bis zu 68-mal in einem Rennen (ebenso 1008 Knoten 5 und 6).
+bool RaceSimulation::reset_racer(size_t i, const VehicleState& state, float ahead) {
+    const AiDriver* ai = racers_[i].ai.get();
+    if (!ai || !ai->has_line()) {
+        VehicleState s = state;
+        if (ahead != 0) {
+            const Vec3 p = race_->route().smooth_at(race_->racer(i).sample.distance + ahead).point;
+            s.position = {p.x, p.y, state.position.z};
+        }
+        return race_->request_reset(int(i), s);
+    }
+    StartPose pose;
+    ai->line_pose(race_->racer(i).sample.distance + ahead, pose.position, pose.heading);
+    return race_->request_reset_to(int(i), pose);
 }
 
 std::vector<TrafficRacer> RaceSimulation::racer_view() const {
@@ -405,6 +450,9 @@ void RaceSimulation::handle_events() {
                 e.pose.position.x = s.point.x;
                 e.pose.position.y = s.point.y;
                 collision_->ground_height_at(s.point.x, s.point.y, e.pose.position.z);
+            } else if (e.value == ZoneReset && r.ai && r.ai->has_line()) {
+                // Rücksetzzone Typ 2 (0x427f53 setzt nur car+0x87c, 0x4314a0 setzt um): wie reset_racer auf die Linie.
+                r.ai->line_pose(race_->racer(size_t(e.racer)).sample.distance, e.pose.position, e.pose.heading);
             }
             r.vehicle->reset(e.pose.position, e.pose.heading);
             // Eigene Regeln mit Verkehr: kein Verkehrsauto an der Stelle, auf die zurückgesetzt wird, und mitzählen,
@@ -448,7 +496,7 @@ void RaceSimulation::update(float dt) {
         // Welt gefallen (die eigene Kontaktsuche ist nur waagrecht): zurück auf die Route.
         if (running && !race_->racer(i).finished && r.vehicle->velocity().z < -kFallSpeed &&
             r.vehicle->wheels_on_ground() == 0 &&
-            (r.same_reset > 0 ? reset_ahead(i, states[i], 30.0f) : race_->request_reset(int(i), states[i])))
+            (r.same_reset > 0 ? reset_ahead(i, states[i], 30.0f) : reset_racer(i, states[i], 0.0f)))
             continue;
         const bool computer = r.ai || (drag_ && drag_->car(i).ai);
         if (!computer || !running || race_->racer(i).finished) {  // der Spieler darf stehen bleiben
@@ -482,7 +530,7 @@ void RaceSimulation::update(float dt) {
         } else {
             r.stuck_for += dt;
         }
-        if (r.ai && r.ai->wants_reset() && race_->request_reset(int(i), states[i])) continue;
+        if (r.ai && r.ai->wants_reset() && reset_racer(i, states[i], 0.0f)) continue;
         if (r.stuck_for > kStuckReset && reset_ahead(i, states[i], 30.0f)) r.stuck_for = 0;
     }
     handle_events();
@@ -493,9 +541,8 @@ bool RaceSimulation::reset_ahead(size_t i, VehicleState state, float ahead) {
     // Sprintstrecken neben der Straße, dort bleibt es unten liegen), geht es je Wiederholung weiter voraus und sucht
     // den Boden von weiter oben.
     const int repeat = racers_[i].same_reset;
-    const Vec3 p = race_->route().smooth_at(race_->racer(i).sample.distance + ahead + 120.0f * float(repeat)).point;
-    state.position = {p.x, p.y, state.position.z + (repeat > 0 ? 15.0f : 0.0f)};
-    return race_->request_reset(int(i), state);
+    state.position.z += repeat > 0 ? 15.0f : 0.0f;
+    return reset_racer(i, state, ahead + 120.0f * float(repeat));
 }
 
 std::vector<RaceEvent> RaceSimulation::take_events() {

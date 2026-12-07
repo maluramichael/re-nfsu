@@ -2,8 +2,9 @@
 // Fahrlinie aus den Kollisionsdaten für den Prüffahrer (-autodrive in Zeitfahrten). Eigene Regel, nicht aus
 // Speed.exe: die KI dort fährt auf dem Straßennetz 0x34121/22.
 //
-// Warum: Die Rennroute läuft auf mehreren Sprintstrecken bis rund 50 m neben der Straße und durch Wände.
-// AiDriver::build_line sucht gierig um die Route herum und bleibt dort in Sackgassen hängen.
+// Warum: Die Rennroute läuft auf mehreren Sprintstrecken bis rund 50 m neben der Straße und durch Wände (TRACKB1008:
+// bis 80 m). Eine gierige Suche um die Route herum bleibt dort in Sackgassen hängen. Seit Karte 3514 fährt auch die
+// Renn-KI auf einer solchen Linie (RaceSimulation::build_ai_line, AiDriver::follow_line).
 //
 // Verfahren: alle 5 m entlang der Route Kandidaten quer dazu (±70 m); ein Kandidat braucht Boden in Anschlusshöhe,
 // Abstand zu Wänden und ein wandfreies Stück zum Vorgänger. Günstigster Weg über alle Stationen (dynamische
@@ -24,6 +25,11 @@ struct LineSettings {
     float lateral_accel = 9.0f;  // m/s², Kurvengeschwindigkeit
     float brake_decel = 8.0f;    // m/s², Bremsweg
     float clearance = 1.6f;      // m Abstand der Linie zu Wänden (halbe Autobreite plus Rand)
+    // Für die Linie der Renn-KI (RaceSimulation, Karten 3514/3522); der Prüffahrer behält die Vorgaben.
+    float half_width = 70.0f;   // m Suchbreite je Seite der Route
+    float zone_margin = 0.0f;   // m Abstand zu Rücksetzzonen (0: nur der Punkt selbst darf nicht darin liegen)
+    bool end_at_start = false;  // Rundkurs: Das Ende (from + Länge) liegt quer dort, wo der Start liegt
+    bool free_start = false;    // Station 0 darf jeder freie Kandidat neben dem Startpunkt sein (Aufpreis je Meter)
 };
 
 struct LinePoint {

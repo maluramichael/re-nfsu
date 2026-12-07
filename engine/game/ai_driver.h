@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "assets/track_data.h"
+#include "game/racing_line.h"
 #include "game/road_obstacle.h"
 #include "game/route.h"
 #include "game/vehicle_state.h"
@@ -62,12 +63,18 @@ public:
     using Visibility = std::function<bool(Vec3 from, Vec3 to)>;
     void set_visibility(Visibility visible) { visible_ = std::move(visible); }
 
-    // Optional (Integration, eigene Regel): fahrbare Linie um Wände herum. free_at(p) sagt, ob an p (Route eben,
-    // z wird vom Aufrufer bestimmt) Platz für ein Auto ist, reachable(a, b), ob man ohne Wand von a nach b kommt.
-    // Baut die Ausweichtabelle neu: je 2 m die kleinste seitliche Änderung gegenüber dem vorigen Eintrag, bei der der
-    // Punkt frei, vom vorigen erreichbar und außerhalb der Rücksetzzonen ist. Die Routenknoten liegen an Kurven
-    // oft auf dem Gehweg hinter der Wand (Kurvenschnitt des Splines), auf geteilten Straßen auf dem Mittelstreifen.
-    void build_line(const std::function<bool(Vec3)>& free_at, const Visibility& reachable);
+    // Optional (Integration, eigene Regel): fahrbare Linie aus den Kollisionsdaten. corridor ist eine Linie für alle
+    // Autos des Rennens (game/racing_line.h, build_racing_line): Boden in Anschlusshöhe, Abstand zu Wänden und
+    // Rücksetzzonen, kein Sprung auf eine andere Ebene, keine Sackgasse. Dieser Fahrer fährt parallel dazu im Abstand,
+    // den er am Startplatz (Strecke start_distance) hat, und rückt näher heran, wo dort kein Platz ist.
+    // free_at(p, near_z, z) sagt, ob an p Boden nahe near_z (Höhe nach z) mit Platz für ein Auto ist.
+    // Warum nicht die Route: Sie läuft an Kurven über den Gehweg, auf geteilten Straßen über den Mittelstreifen und
+    // auf TRACKB1008 bis 80 m neben beiden Fahrbahnen (Karten 3508, 3514, 3522).
+    using GroundAt = std::function<bool(Vec3 p, float near_z, float& z)>;
+    void follow_line(const RacingLine& corridor, float start_distance, const GroundAt& free_at);
+    bool has_line() const { return line_built_; }
+    // Punkt der eigenen Linie bei dieser Strecke (mit Bodenhöhe) und Fahrtrichtung dort, für Rücksetzungen.
+    void line_pose(float distance, Vec3& position, float& heading) const;
 
     // Optional (Integration, eigene Regel): Hindernisse auf der Route, vor jedem update aktuell (Verkehr). Der Fahrer
     // rückt seine Linie seitlich daneben; findet er keine freie, bremst er. drivable(p) sagt, ob an p (z = Höhe des
@@ -86,6 +93,8 @@ public:
 private:
     float corner_speed(float distance, float speed) const;
     void build_avoidance(const TrackData& track);
+    Vec3 line_point(float distance) const;  // Punkt der eigenen Linie (eben)
+    int entry(float distance) const;        // Eintrag der Ausweichtabelle zu dieser Strecke
 
     Vec3 visible_target(const VehicleState& car, float distance, float lateral, float lookahead) const;
     // Neue Ausweichlage und Höchsttempo wegen der Hindernisse.
@@ -98,9 +107,11 @@ private:
     const Route& route_;
     AiSettings settings_;
     Visibility visible_;
-    std::vector<float> avoid_;  // je 2 m Strecke
+    std::vector<float> avoid_;    // je 2 m Strecke
+    std::vector<float> height_;   // Bodenhöhe der eigenen Linie je Eintrag (nur mit follow_line)
+    std::vector<char> grounded_;  // 1: dort Boden und Platz für ein Auto (Ort zum Zurücksetzen)
     bool line_built_ = false;
-    std::vector<TrackZone> zones_;  // Rücksetzzonen (Typ 2/3) dieser Fahrtrichtung, für build_line
+    std::vector<TrackZone> zones_;  // Rücksetzzonen (Typ 2/3) dieser Fahrtrichtung, für follow_line
     RouteCursor cursor_;
     Vec3 target_;
     float target_speed_ = 0;

@@ -7,7 +7,8 @@
 //   physics/vehicle (PhysicsMover 0x4774a0), game/race (RaceManager), game/ai_driver.
 // Eigene Regeln der Integration (nicht aus Speed.exe), im Code markiert: Wandkontakt mit zwei Kugeln je Auto,
 // Festhalten im Countdown über die Handbremse, Zurücksetzen festgefahrener KI-Autos (Stillstand, kein Fortschritt
-// auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI, Spur der KI vom Startplatz.
+// auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI, Spur der KI vom Startplatz,
+// gemeinsame fahrbare Linie aller KI-Autos aus den Kollisionsdaten und Zurücksetzen der KI auf ihre eigene Linie.
 // Aus Speed.exe: Gummiband der KI (game/rubber_band.h, 0x44bd10), Stoß Auto gegen Auto (Vehicle::collide) und der
 // Verkehr (game/traffic.h).
 #include <memory>
@@ -184,6 +185,10 @@ private:
     void step_traffic(bool running);
     // Rücksetzung eines hängenden Autos auf den Routenknoten bei ahead Metern voraus.
     bool reset_ahead(size_t i, VehicleState state, float ahead);
+    // Zurücksetzen: KI-Autos auf ihre Linie bei ahead Metern voraus, sonst auf den Routenknoten (0x4314a0).
+    bool reset_racer(size_t i, const VehicleState& state, float ahead);
+    // Gemeinsame fahrbare Linie der KI (game/racing_line.h), jedes KI-Auto fährt parallel dazu.
+    void build_ai_line(const std::vector<StartPose>& grid);
     RacerAiTuning ai_tuning_;
     float rubber_strength_ = 1.0f;
     bool catch_up_ = true;
