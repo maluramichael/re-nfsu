@@ -15,6 +15,29 @@
 using namespace nfsu;
 using nfsu::test::check;
 
+// Auch die Presets, die keine Gegnerzeile nennt: <AUTO>_BASE trägt als Lack eine Vinylfarbe ohne Materialattribut
+// und bekommt dann das Vorgabematerial (#3499). Nur die eine leere Zeile ohne Auto bleibt aus.
+NFSU_TEST_DATA(career_all_presets_assemble) {
+    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    const CarCatalog catalog(game_dir);
+    size_t built = 0, empty = 0;
+    for (const CarPreset& p : presets) {
+        if (p.car.empty()) {
+            ++empty;
+            continue;
+        }
+        CarOptions o;
+        o.parts = p.parts;
+        try {
+            assemble_car(catalog, p.car, o);
+            ++built;
+        } catch (const std::exception& ex) {
+            check(false, "Preset " + p.key + " (" + p.car + "): " + ex.what());
+        }
+    }
+    check(built == 183 && empty == 1, "alle Preset-Autos bauen: " + std::to_string(built) + ", leer " + std::to_string(empty));
+}
+
 NFSU_TEST_DATA(career_opponent_presets) {
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
     const std::vector<CareerEvent> events = load_career_events(frontb);

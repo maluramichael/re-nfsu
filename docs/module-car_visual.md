@@ -55,6 +55,15 @@ Bei den Preset-Autos der Karrieregegner (`FrontB` 0x30220) bleiben dagegen Hashe
 
 Prüfung: Test `car_preset_textures`. Serienautos und die Menüszene hatten keine weißen Flächen.
 
+### Lack ohne Material (Karte 3499)
+
+Die 19 Presets `<AUTO>_BASE` stehen in keiner Gegnerzeile. Acht davon (FOCUS, GOLF, LANCER, SENTRA, SUPRA, S2000, SKYLINE, RX7) tragen als Lackteil eine Vinylfarbe `VINYL_L*_COLOR*`, die kein Materialattribut hat; vorher brach der Zusammenbau ab.
+
+- **Regel (V).** CarRenderInfo 0x56a130 (um 0x56b528) liest 0x6ba02c05 vom Lackteil, sonst 0, und sucht das Material in der Liste. Scheitert die Suche, gilt der Record hinter 0x6f3df0. Im Speicherabbild ist das das Material `DEFAULT` (0x2c420d64, aus GLOBALB 0x135200).
+- Die Grundfarbe kommt weiter aus RED/GREEN/BLUE/GLOSS des Teils.
+
+Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne Auto ausgenommen).
+
 ## Belegte Formatfakten
 
 | Fakt | Beleg |

@@ -291,10 +291,10 @@ private:
 
     void build_material_remap() {
         if (paint_) {
-            uint32_t m = 0;
-            if (!paint_->attribute(car_attr::Material, m))
-                throw std::runtime_error("Lack '" + paint_->name + "' ohne Materialattribut 0x6ba02c05");
-            material_remap_[kCarSkinMaterial] = m;
+            // CarRenderInfo 0x56a130 (um 0x56b528): ohne Materialattribut bleibt der Suchhash 0, die Suche in der
+            // Materialliste scheitert und es gilt das Vorgabematerial hinter 0x6f3df0, der Record "DEFAULT". So sind
+            // die Presets <AUTO>_BASE lackiert: ihr Lackteil ist eine Vinylfarbe VINYL_L*_COLOR* (#3499).
+            material_remap_[kCarSkinMaterial] = paint_->attribute_or(car_attr::Material, string_hash("DEFAULT"));
         }
         // Scheibentönung (Slot 115) ist kein Serienteil: WINDSHIELD bleibt WINDSHIELD (0x56a130, Vorgabe 0x471a1dca).
         material_remap_[kWindshieldMaterial] = kWindshieldMaterial;
