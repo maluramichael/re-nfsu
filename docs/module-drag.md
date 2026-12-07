@@ -208,8 +208,7 @@ Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist
 - Die Faktoren der Karriere hängen nur an "Karriere ja oder nein"; EventDesc +0x148 (Gasgrenze 0.93 auf vier Events)
   wird nicht gelesen.
 - **Karriere:** Jeder Gegner fährt mit seinem Können aus dem Event (Schaltversätze, Nitro-Wartezeit). Wer mit Motor-
-  oder Totalschaden ausscheidet, ist nicht im Ziel und hat die Etappe verloren. `-autocareer` mit `-testpilot` wertet
-  eine Drag-Etappe, die der Prüfpilot nicht gewinnt, wie beim Drift als Sieg (im Log markiert).
+  oder Totalschaden ausscheidet, ist nicht im Ziel und hat die Etappe verloren.
 - **Countdown:** Zusätzlich zur Startlinie hält die Fahrphysik jedes Auto über den Impuls (PhysicsMover 0x477e09,
   `module-dynamics.md`).
 

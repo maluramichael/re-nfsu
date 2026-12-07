@@ -130,7 +130,7 @@ Abstand auf der Route (D 0x59b3e0, 0x59b8d0): aus der Dichtezone, in der der Spi
 
 **Abweichung vom Original (entschieden):** Ungestört fährt jedes Auto kinematisch auf seiner Spur (`Vehicle::glide`: eine Bodenabfrage, kein Reifenmodell). Im Original hat der Verkehr Fahrphysik und einen Fahrer.
 
-Der Stoß mit Spieler und Gegnern ist `Vehicle::collide` wie zwischen Rennautos. Das getroffene Auto rollt danach mit Fahrphysik und Vollbremse aus, prallt an Wänden ab und ruht nach 1 s Stillstand. Es stößt auch anderen Verkehr an. Weggeräumt wird es durch das normale Nachsetzen. Ein geparktes Auto ist unsichtbar und ohne Kollision (E). Wird ein Rennauto zurückgesetzt, verschwindet Verkehr im Umkreis von 12 m um die Stelle (E). Der Prüfpilot (`-testpilot`) gleitet durch den Verkehr.
+Der Stoß mit Spieler und Gegnern ist `Vehicle::collide` wie zwischen Rennautos. Das getroffene Auto rollt danach mit Fahrphysik und Vollbremse aus, prallt an Wänden ab und ruht nach 1 s Stillstand. Es stößt auch anderen Verkehr an. Weggeräumt wird es durch das normale Nachsetzen. Ein geparktes Auto ist unsichtbar und ohne Kollision (E). Wird ein Rennauto zurückgesetzt, verschwindet Verkehr im Umkreis von 12 m um die Stelle (E).
 
 Im Drag zählt der Stoß wie jeder andere (ab 35 Totalschaden).
 

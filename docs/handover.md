@@ -8,7 +8,8 @@ Stand 07.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-bui
 - Spiel: Hauptmenü, Schnellrennen, Karriere "Go Underground" bis zum Finale, Rundkurs, Sprint, Drift, Drag, Lap Knock Out, Zeitfahrt, Filme. Launcher und Setup (englisch), Release über Tag `v*`.
 - Bauen und testen: `pwsh -File tools/build.ps1`. Prüfen (Format, Lint, ASan, Leck): `pwsh -File tools/check.ps1`. Galerie: `tools/shots.ps1`, Fortschritt: `tools/progress.py`.
 - Spielerprofile mit Namenseingabe (Karte 3534, `module-frontend.md`): vor dem Hauptmenü, Stand je Profil. Vergleich mit dem Original fehlt; Bilder mit `-profiles <testordner> -keys accept,type:Max -shot ...`.
-- Schnell prüfen: `-turbo`, `-testpilot`, `-speed`, `-event-id <n>` und `-autocareer <n>` (beide mit `-career <testdatei>`), alle auch im Launcher unter Developer.
+- Schnell prüfen: `-turbo`, `-speed`, `-event-id <n>` (mit `-career <testdatei>`), `-autodrive`, `-overcar`, alle auch im Launcher unter Developer.
+- Autopilot (Karte 3542, `docs/durchspielen.md`): `pwsh -File tools/autopilot.ps1` spielt die Karriere mit echten Eingaben, einzige Hilfe ist das Über-Auto. Stand und offene Events stehen dort.
 - Rechnerangaben in `.local/machine.json`, XP-Lauf über `tools/run-xp.ps1`.
 
 ## Nacht 06./07.12.2026: selbst entschieden (der Autor schlief)

@@ -419,18 +419,13 @@ Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben 
 ### Prüfen
 
 - Tests: `career_oracle_run`, `career_playthrough` (Karrierelogik von einer neuen Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen; die Rennergebnisse sind vorgegeben), `career_playthrough_with_losses`, `career_all_stages_drive` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
-- Im Programm: `-testpilot -speed 8 -keys ...`. Der Prüfpilot fährt das Rennen, die Seiten nach dem Rennen laufen nach 2 s Spielzeit allein weiter, die Tastenfolge läuft im nächsten Menü weiter. Beim Driften verliert der Prüfpilot (er sammelt keine Punkte).
-- Der Prüfpilot hat keine Fahrphysik. Er gleitet mit 55 m/s (198 km/h), im Drift mit höchstens 15 m/s (`RaceSimulation::kDriftPilotSpeed`, eigener Wert), und zeigt dazu Gang, Drehzahl und drehende Räder (`Vehicle::glide` mit `in_gear`). Vorher standen am Tacho 198 km/h bei Gang N und Leerlauf, und zwei Runden auf den 237 m von 1301 waren nach 9 s vorbei (Test `drift_test_pilot`). Die Route selbst ist richtig: 1301 bis 1308 haben je einen geschlossenen Pfad von 237 bis 1227 m auf der Bodenfläche der Strecke.
+- Im Programm: `-autopilot` spielt mit echten Eingaben durch Menüs und Rennen (`engine/autopilot`, `docs/durchspielen.md`). Den früheren gleitenden Prüfpiloten (`-testpilot`), `-autocareer` und die Wertung verlorener Etappen als Sieg gibt es seit dem 07.12.2026 (Karte 3542) nicht mehr.
+- Tests, die ein Rennen zu Ende fahren, nehmen den Fahrer des Autopiloten (`tests/pilot_drive.h`) oder die Renn-KI (`-autodrive`). `career_playthrough` ist ein reiner Logiktest mit vorgegebenen Ergebnissen.
 
-### Speed-Modus zum Iterieren (`app/career_direct`)
+### Ein Event ohne Menü (`app/career_direct`)
 
-- `-event-id <n>`: Karriererennen n ohne Menü mit Spielstand aus `-career` und `-difficulty` (auch wenn es noch nicht offen ist). Alle Etappen, Ergebnis verbuchen und speichern, dann Programmende. Ohne `-testpilot` fährt man selbst, mit Pausemenü und den Knöpfen nach dem Rennen.
-- `-autocareer <anzahl>`: bis zu so viele Events nacheinander in der Reihenfolge von `Career::next_event` (offenes Safety Race zuerst, sonst das kleinste offene; Teile für Turniere werden gekauft). Je Event eine Logzeile, am Ende eine Zusammenfassung. Der Lauf endet auch, wenn nichts mehr fahrbar ist oder dasselbe Event zweimal verloren ging.
-- Mit `-testpilot` gelten Drag-, Drift- und Zeitfahr-Etappen, die der Prüfpilot nicht gewinnt, als Sieg. Im Log steht dann "als Sieg gewertet" mit dem gefahrenen Ergebnis. Das ist nur eine Prüfhilfe, ohne `-testpilot` oder ohne `-autocareer` passiert es nie.
-- Beide Schalter verlangen `-career`, damit nie der echte Spielstand beschrieben wird.
-- Unbeaufsichtigte Läufe brauchen `-testpilot`: ohne ihn fährt niemand, und `-autocareer` wertet jedes Rennen erst nach 900 s Rennzeit.
-- Beispiel: `nfsu.exe -autocareer 20 -testpilot -turbo -speed 8 -career .local/auto.txt`. Story-Filme laufen in beiden Fällen nicht.
-- Gemessen am 07.12.2026 (Schwierigkeit 1, Beispielzeile oben mit 300): 112 Events bis zum Finale in 8 Minuten, kein Hänger, keine Niederlage. 28 Events nur als Sieg gewertet: alle 19 Drift-Events (21 Etappen), der Prüfpilot driftet nicht und wird Letzter, und 9 der 23 Drag-Events (10 Etappen), in denen Gegner die Meile schneller fahren als er (rund 29,4 s). Zeitfahrten und Knock Out gewinnt er selbst. Das belegt, dass die Karriere nicht bricht, nicht dass die Rennen für Menschen passend schwer sind.
+- `-event-id <n>`: Karriererennen n ohne Menü mit Spielstand aus `-career` und `-difficulty` (auch wenn es noch nicht offen ist). Alle Etappen, Ergebnis verbuchen und speichern, dann Programmende. Man fährt selbst, mit Pausemenü und den Knöpfen nach dem Rennen; mit `-autodrive` fährt die Renn-KI und die Seiten laufen nach 2 s Spielzeit allein weiter.
+- Verlangt `-career`, damit nie der echte Spielstand beschrieben wird.
 
 ### Bewusste Abweichungen und offen
 

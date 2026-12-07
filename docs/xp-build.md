@@ -73,10 +73,11 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 ```
 nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]
          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]
-         [-autodrive] [-testpilot] [-speed 0.1..20] [-turbo] [-debug] [-career <datei>] [-mute] [-background] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]
+         [-autodrive] [-overcar p[,g]] [-speed 0.1..20] [-turbo] [-debug] [-career <datei>] [-mute] [-background] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]
          [-skipintro | -intro] [-movie <name>]
+         [-autopilot | -showcase [-showcase-window x,y,b,h] [-showcase-speed 0.5..20] [-showcase-sound]]
 ```
 
 `-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Im Menü wählt man nach der Strecke das Auto (MU_QuickRaceCarSelect.fng über GarageMain.fng, Auto in 3D mit Frontend-Licht) und mit C die Stufen der neun Leistungspfade (MU_PerformanceStats.fng); Auto und Stufen gehen ins Rennen, die KI übernimmt die Stufen.
@@ -93,7 +94,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 `-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s (im Rennen hält `pause` an, die weiteren Tasten gehen ins Pausemenü). Beides dient Läufen ohne Tastatur.
 
-`-testpilot` ist eine Prüfhilfe und kein Fahren: Das Spielerauto gleitet mit festen 55 m/s (rund 200 km/h) auf der geglätteten Route (`Route::smooth_at`), Höhe aus dem Boden der Streckenkollision, ohne Physik und ohne Wände. Es gewinnt so jedes Rundstreckenrennen, damit Karriere, Ergebnis und Freischaltung ohne Hängenbleiben laufen. `-speed` lässt die Spielzeit schneller laufen (8 heißt achtfach, die Physik rechnet weiter in festen Schritten). Mit `-testpilot` laufen die Seiten nach dem Rennen nach 2 s Spielzeit allein weiter (im Turnier "Next Race"), und die Tastenfolge aus `-keys` geht im nächsten Menü weiter. Beim Driften verliert der Prüfpilot. Beleg: `nfsu.exe -mute -testpilot -speed 8 -career .local/test-career.txt -keys up,accept,accept,accept,accept,accept,accept,accept -quit 120` startet eine neue Karriere (Bargeld 500), gewinnt die Events 1 und 2 und verbucht 1500. Ein Lauf von Event 1 mit `-autodrive` endete auf Platz 4 in 5:12. `-turbo` (ab 06.12.2026) rechnet mit festem Schritt ohne zu zeichnen und damit ohne VSync, gezeichnet wird nur für `-shot`: 100 s Spielzeit in 14 s, mit `-speed 4` 120 s in 4 s.
+`-autopilot` spielt vom Programmstart an mit denselben Eingaben wie ein Spieler (`docs/durchspielen.md`). `-showcase` ist derselbe Lauf in einem sichtbaren Fenster ohne Fokus. `-overcar <leistung>[,<griff>]` (1 bis 3) macht nur das Spielerauto stärker. `-speed` lässt die Spielzeit schneller laufen (8 heißt achtfach, die Physik rechnet weiter in festen Schritten).
 
 Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options wie in `module-frontend.md`, Abschnitt Pausemenü), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
 

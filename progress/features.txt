@@ -54,7 +54,7 @@ Career | Career logic runs from a new game to the finale, every stage loads and 
 Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
 Career | Reputation stars, unique parts and reward screens | -
 Career | Rankings, magazine and DVD covers, statistics screens | -
-Career | Direct event start and unattended career runs for testing | career_next_event_and_forced_win,launcher_command_line_reaches_the_engine
+Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,launcher_command_line_reaches_the_engine
 Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
 Customise | Body kits, spoilers, hoods and roof scoops | parts_shop_career,parts_shop_categories,garage_buy_and_install,garage_all_parts_assemble
 Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dynamics_upgrades
