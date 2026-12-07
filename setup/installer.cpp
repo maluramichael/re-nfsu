@@ -17,7 +17,7 @@ const wchar_t kEngineName[] = L"nfsu.exe";
 const wchar_t kLauncherName[] = L"re-nfsu-launcher.exe";
 const wchar_t kSetupName[] = L"re-nfsu-setup.exe";
 const wchar_t* const kLegalNames[] = {L"LICENSE.txt", L"NOTICE.txt"};  // IDR_LICENSE, IDR_NOTICE
-const wchar_t kLinkName[] = L"re-nfsu.lnk";  // zeigt auf den Launcher
+const wchar_t kLinkName[] = L"re-nfsu.lnk";                            // zeigt auf den Launcher
 const wchar_t kTestKey[] = L"Software\\re-nfsu-test";
 
 std::wstring folder(int csidl) {
