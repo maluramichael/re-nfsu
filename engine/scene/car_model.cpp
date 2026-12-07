@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <stdexcept>
 
+#include "assets/car_livery.h"
 #include "assets/chunk.h"
 #include "assets/solid_markers.h"
 #include "assets/texture_flags.h"
@@ -48,8 +50,11 @@ constexpr int kShadowAlphaFrontEnd = 0x5c, kShadowAlphaInGame = 0x72;
 // Hüllquader 0x56a130: Kanten um [0x6cc7b8] = 0.1 nach außen.
 constexpr float kBoundsMargin = 0.1f;
 
+// Aufkleberslots: 19 Haube, ab 22 Türen und Seitenteile, ab 26 deren Breitbaufassungen (Namen Speed.exe 0x6f0970).
+constexpr int kFirstDecalSlot = 19, kFirstDoorDecalSlot = 22, kFirstWideDecalSlot = 26;
+
 // Pseudo-Autos der geteilten Teile (Autohash der Records = bStringHash des Ordnernamens unter Cars/).
-const char* const kSharedPartDirs[] = {"WHEELS", "PLATES", "BRAKES"};
+const char* const kSharedPartDirs[] = {"WHEELS", "PLATES", "BRAKES", "EXHAUST"};
 
 // Fensterflächen: Schlüssel im Solid -> Textur bei Schadensstufe 0. CarRenderInfo 0x56a130 legt die Schlüssel an,
 // FUN_0056ca60 setzt die Werte aus den Tabellen 0x6f1b48 (WINDOW, WINDOW_DAMAGE0..2) und 0x6f1b58 (WINDOW2, ...).
@@ -228,6 +233,10 @@ private:
             if (!paint_) throw std::runtime_error("Lack '" + options_.paint + "' nicht in der Teile-Datenbank");
         }
         apply_preset_parts();
+        if (paint_) vinyls_ = car_vinyl_layers(db, info_.name, options_.parts);
+        std::array<const CarPart*, kDecalZones> zones{};
+        for (int z = 0; z < kDecalZones; ++z) zones[z] = slots_[kFirstDecalSlot + z];
+        decals_ = car_decal_textures(db, zones, slots_[static_cast<int>(CarSlot::Hood)] != nullptr, options_.parts);
     }
 
     // Preset-Teile einsetzen: das Teil dieses Autos mit dem Hash, sonst das eines gemeinsamen Ordners.
@@ -236,6 +245,8 @@ private:
         for (const auto& [slot, hash] : options_.parts) {
             const bool paint = slot == static_cast<uint8_t>(CarSlot::BasePaint);
             if (!paint && (slot >= kGeometrySlotCount || slot == static_cast<uint8_t>(CarSlot::Brake))) continue;
+            // 0x4b2a4b: den Haubenaufkleber (Slot 19) setzt ApplyToRide nie ein, Presets haben dort also nichts.
+            if (slot == kFirstDecalSlot) continue;
             const CarPart* found = nullptr;
             for (const CarPart& p : catalog_.parts().parts()) {
                 if (p.slot != slot || p.part_hash != hash) continue;
@@ -255,7 +266,13 @@ private:
         // Lackhaut je Auto und Lack unter eigenem Hash, damit zwei gleiche Autos mit verschiedenem Lack sich nicht
         // gegenseitig umfärben (der TextureCache überschreibt gleiche Hashes).
         if (paint_) {
-            skin_name_ = car + "_SKIN1_" + paint_->name;
+            // Breitbau (andere Türlinie) und Vinyls samt Farben gehören in den Namen: sonst teilen sich zwei Gegner mit
+            // gleichem Auto und Lack eine Haut.
+            skin_name_ = car + "_SKIN1_" + paint_->name + (wide() ? "_WIDE" : "");
+            for (const CarVinylLayer& v : vinyls_) {
+                skin_name_ += "_" + v.texture;
+                for (const CarPart* c : v.colours) skin_name_ += "_" + std::to_string(c ? c->part_hash : 0);
+            }
             remap(string_hash(car + "_SKIN1"), string_hash(skin_name_));
         }
         if (info_.is_traffic() && options_.traffic_skin > 1)
@@ -321,10 +338,30 @@ private:
         return catalog_.texture_alpha(hash);
     }
 
-    SurfaceLook look_for(const Solid& solid, const MeshGroup& g) {
+    bool wide() const { return slots_[static_cast<int>(CarSlot::WideBody)] != nullptr; }
+
+    // RideInfo::UpdatePartsEnabled 0x57ea80: mit Breitbau fallen Stoßstangen, Karosserie, Schweller und die
+    // Aufkleberflächen 22..25 weg, es gelten die Breitbauflächen 26..29; ohne Breitbau gelten nur 22..25.
+    // Das Ausblenden einzelner Slots per Attribut trifft bei den Daten nur den Haubenaufkleber (siehe oben).
+    bool slot_enabled(int slot) const {
+        if (slot >= kFirstWideDecalSlot && slot < kGeometrySlotCount) return wide();
+        if (!wide()) return true;
+        return slot != static_cast<int>(CarSlot::FrontBumper) && slot != static_cast<int>(CarSlot::RearBumper) &&
+               slot != static_cast<int>(CarSlot::Body) && slot != static_cast<int>(CarSlot::Skirt) &&
+               !(slot >= kFirstDoorDecalSlot && slot < kFirstWideDecalSlot);
+    }
+
+    SurfaceLook look_for(const Solid& solid, const MeshGroup& g, CarSlot slot) {
         SurfaceLook look;
         const uint32_t raw_tex = g.texture_slot < solid.texture_hashes.size() ? solid.texture_hashes[g.texture_slot] : 0;
         look.texture = mapped_texture(raw_tex);
+        // Aufkleberflächen: je Zone eigene Belegung der Platzhalter DUMMY_DECAL1..8 (0x56c3d0). Leere Plätze bleiben
+        // beim Platzhalter, der in keiner Datei steht: dort zeichnet auch das Spiel nichts.
+        const int zone = car_decal_zone(static_cast<int>(slot));
+        if (zone >= 0)
+            for (int k = 0; k < kDecalsPerZone; ++k)
+                if (decals_[zone][k] && raw_tex == string_hash("DUMMY_DECAL" + std::to_string(k + 1)))
+                    look.texture = decals_[zone][k];
         if (look.texture && !texture_known(look.texture) &&
             std::find(out_.missing_textures.begin(), out_.missing_textures.end(), look.texture) ==
                 out_.missing_textures.end())
@@ -376,7 +413,7 @@ private:
         p.slot = slot;
         p.local = local;
         p.wheel = wheel;
-        for (const MeshGroup& g : s.groups) p.looks.push_back(look_for(s, g));
+        for (const MeshGroup& g : s.groups) p.looks.push_back(look_for(s, g, slot));
         out_.pieces.push_back(std::move(p));
     }
 
@@ -388,7 +425,7 @@ private:
 
     void place_body_parts() {
         for (int s = 0; s < kGeometrySlotCount; ++s) {
-            if (!slots_[s] || placed_elsewhere(s)) continue;
+            if (!slots_[s] || placed_elsewhere(s) || !slot_enabled(s)) continue;
             // Spiegel (3, 4) zeichnet Render nur bis LOD B.
             const bool mirror = s == static_cast<int>(CarSlot::LeftMirror) || s == static_cast<int>(CarSlot::RightMirror);
             if (mirror && options_.lod >= 2) continue;
@@ -408,12 +445,11 @@ private:
         }
         const Solid* solid = solid_of(*part, options_.lod);
         if (!solid) return;
-        const bool wide = slots_[static_cast<int>(CarSlot::WideBody)] != nullptr;
         for (size_t i = 0; i < info_.wheels.size(); ++i) {
             const CarWheel& w = info_.wheels[i];
             // 0x56f945: Breite 0 -> Modellbreite 0.184, Skalierung y = Breite / 0.184, Verschiebung -Breite * 0.5.
             const float width = w.width != 0 ? w.width : kWheelModelWidth;
-            const float track = wide ? w.wide_track : w.track;
+            const float track = wide() ? w.wide_track : w.track;
             const float side = track >= 0 ? 1.0f : -1.0f;
             Mat4 local = scaling(1, width * (1.0f / kWheelModelWidth), 1) * translation({0, -width * kWheelHalf, 0});
             // Das Rad-Solid hat die Felgenseite bei y = 0 und die Rückwand (PLAINNOTHING/TIREBACK) bei y = max:
@@ -470,6 +506,12 @@ private:
         out_.bounds_max = hi + Vec3{kBoundsMargin, kBoundsMargin, kBoundsMargin};
     }
 
+    // Farbe eines Lack- oder Vinylfarbteils (Slot 30).
+    static uint32_t part_argb(const CarPart& p) {
+        return car_paint_argb(p.attribute_or(car_attr::Red, 128), p.attribute_or(car_attr::Green, 128),
+                              p.attribute_or(car_attr::Blue, 128), p.attribute_or(string_hash("GLOSS"), 0));
+    }
+
     const TextureImage* own_texture(const std::string& name) const {
         const uint32_t h = string_hash(name);
         for (const auto& s : sources_)
@@ -479,25 +521,47 @@ private:
 
     void collect_textures() {
         if (paint_) {
-            // CompositeSkin 0x5a9ce0: Grundfarbe mit GLOSS als Alpha, Ebenen Haube/Spoiler (Serie: keine) und Türlinie
-            // (GetDoorLineHash 0x5a96b0; Serie ohne Kit und Breitbau: <AUTO>_DOORLINE) mit Maske "<Name>_MASK".
-            const uint32_t argb = car_paint_argb(paint_->attribute_or(car_attr::Red, 128),
-                                                 paint_->attribute_or(car_attr::Green, 128),
-                                                 paint_->attribute_or(car_attr::Blue, 128),
-                                                 paint_->attribute_or(string_hash("GLOSS"), 0));
-            const std::string doorline =
-                info_.name + (slots_[static_cast<int>(CarSlot::WideBody)] ? "_DOORLINE_WIDEBODY" : "_DOORLINE");
-            SkinLayer layer;
-            layer.image = own_texture(doorline);
-            layer.mask = own_texture(doorline + "_MASK");
+            // CompositeSkin 0x5a9ce0: Grundfarbe mit GLOSS als Alpha, Ebenen Haube/Spoiler (Presets: keine), Vinyls und
+            // Türlinie (GetDoorLineHash 0x5a96b0: <AUTO>_DOORLINE, mit Breitbau _WIDEBODY) mit Maske "<Name>_MASK".
+            const std::string doorline = info_.name + (wide() ? "_DOORLINE_WIDEBODY" : "_DOORLINE");
+            // Vinyls liegen in Cars/<AUTO>/VINYLS.BIN; nur die gebrauchten werden entpackt.
+            std::vector<TextureImage> vinyl_textures;
+            const std::string vinyl_file = path_join(cars_dir(info_.name), "VINYLS.BIN");
+            if (!vinyls_.empty() && file_exists(vinyl_file)) {
+                std::vector<uint32_t> wanted;
+                for (const CarVinylLayer& v : vinyls_) {
+                    wanted.push_back(string_hash(v.texture));
+                    wanted.push_back(string_hash(v.texture + "_MASK"));
+                }
+                vinyl_textures = load_texture_packs(ChunkFile::load(vinyl_file), &wanted);
+            }
+            std::vector<SkinLayer> layers;
+            for (const CarVinylLayer& v : vinyls_) {
+                SkinLayer layer;
+                layer.image = find_texture(vinyl_textures, string_hash(v.texture));
+                layer.mask = find_texture(vinyl_textures, string_hash(v.texture + "_MASK"));
+                if (!layer.image || !layer.mask) {
+                    out_.problems.push_back(v.texture + ": Vinyl oder Maske fehlt");
+                    continue;
+                }
+                layer.remap = v.remap;
+                // Leere Farbplätze: reines Rot, Grün, Blau ohne Alpha (0x5aa1a7: 0xff << 8 * k vor dem Umsortieren).
+                for (size_t c = 0; c < layer.colours.size(); ++c)
+                    layer.colours[c] = v.colours[c] ? part_argb(*v.colours[c]) : 0x00ff0000u >> (8 * c);
+                layers.push_back(layer);
+            }
+            SkinLayer line;
+            line.image = own_texture(doorline);
+            line.mask = own_texture(doorline + "_MASK");
+            layers.push_back(line);
             // Größe der Haut: wie die Türlinie (GetTempCarSkinTextures 0x5aa2d0 nicht gelesen), sonst 512.
-            const TextureImage* ref = layer.image;
+            const TextureImage* ref = line.image;
             const uint16_t w = ref ? ref->width : 512, h = ref ? ref->height : 512;
             const uint8_t mips = ref ? ref->mip_count : 1;
             size_t skipped = 0;
-            skin_ = composite_car_skin(skin_name_, argb, {layer}, w, h, mips, &skipped);
+            skin_ = composite_car_skin(skin_name_, part_argb(*paint_), layers, w, h, mips, &skipped);
             skin_.hash = string_hash(skin_name_);
-            if (skipped) out_.problems.push_back(doorline + ": Ebene ohne passende Maske übersprungen");
+            if (skipped) out_.problems.push_back(skin_name_ + ": Ebene ohne passende Maske übersprungen");
         }
         for (auto& s : sources_)
             for (TextureImage& t : s.second.textures) out_.textures.push_back(std::move(t));
@@ -511,6 +575,8 @@ private:
     std::unordered_map<uint32_t, PartSource> sources_;  // Autohash -> Ordner
     std::array<const CarPart*, kGeometrySlotCount> slots_{};
     const CarPart* paint_ = nullptr;
+    std::vector<CarVinylLayer> vinyls_;
+    CarDecalTextures decals_{};
     std::string skin_name_;  // erzeugte Lackhaut "<AUTO>_SKIN1_<LACK>", leer bei Verkehrsautos
     TextureImage skin_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;

@@ -5,10 +5,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "assets/car_livery.h"
 #include "assets/car_parts.h"
 #include "assets/car_presets.h"
 #include "assets/chunk.h"
@@ -18,6 +20,7 @@
 #include "core/background.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "gfx/car_skin.h"
 #include "gfx/com_ptr.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
@@ -279,8 +282,85 @@ NFSU_TEST_DATA(car_assemble_rim) {
     check(a.problems.empty() && a.missing_textures.empty(), "RX7 mit BBS-Felge: alle Teile und Texturen gefunden");
 }
 
+// Gewählte Aufkleber der Presets (#3498): jeder Texturplatz 67..114 muss auf der Aufkleberfläche seiner Zone als
+// vorhandene Textur ankommen. Neun Marken-Hashes der Presets stehen in keinem Teil (41 Plätze, vermutlich gestrichene
+// Sponsoren): dort findet auch GetCarPart 0x57ce10 nichts. Die Haube (Plätze 59..66) fehlt auch im Original, ApplyToRide setzt Slot 19 nicht ein.
+// Mit Breitbau gelten für Türen und Seitenteile die Flächen 26..29 (0x57ea80), die Serienteile darunter entfallen.
+NFSU_TEST_DATA(car_preset_decals) {
+    const CarCatalog& cat = catalog(game_dir);
+    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    size_t chosen = 0, shown = 0, unknown = 0, hidden_parts = 0, problems = 0, vinyl_layers = 0;
+    for (const CarPreset& p : presets) {
+        if (p.car.empty()) continue;
+        CarOptions o;
+        o.parts = p.parts;
+        const CarAssembly a = assemble_car(cat, p.car, o);
+        for (const std::string& what : a.problems) {
+            ++problems;
+            std::printf("%s: %s\n", p.key.c_str(), what.c_str());
+        }
+        const bool wide = std::any_of(p.parts.begin(), p.parts.end(), [](const auto& part) { return part.first == 6; });
+        vinyl_layers += car_vinyl_layers(cat.parts(), p.car, p.parts).size();
+        for (const CarPiece& piece : a.pieces) {
+            const int slot = static_cast<int>(piece.slot);
+            if (wide) hidden_parts += slot == 1 || slot == 2 || slot == 5 || slot == 10 || (slot >= 22 && slot <= 25);
+            else hidden_parts += slot >= 26 && slot <= 29;
+            hidden_parts += slot == 19;
+        }
+        for (const auto& [slot, hash] : p.parts) {
+            if (slot < 67 || slot > 114) continue;
+            uint32_t brand = 0;
+            for (const CarPart& part : cat.parts().parts())
+                if (part.slot == 58 && part.part_hash == hash) part.attribute(string_hash("NAME"), brand);
+            if (!brand) {
+                ++unknown;
+                continue;
+            }
+            ++chosen;
+            const int zone = (slot - 59) / 8;
+            const int area = wide && zone >= 3 ? 23 + zone : 19 + zone;
+            bool found = false;
+            for (const CarPiece& piece : a.pieces) {
+                if (static_cast<int>(piece.slot) != area) continue;
+                for (const SurfaceLook& look : piece.looks)
+                    for (const char* shape : {"_SQUARE", "_RECT", "_WIDE"})
+                        found = found || (look.texture == string_hash(shape, brand) && cat.has_texture(look.texture) &&
+                                          look.translucent);
+            }
+            if (found) ++shown;
+            else std::printf("%s: Aufkleber in Slot %d ohne Textur\n", p.key.c_str(), static_cast<int>(slot));
+        }
+    }
+    check(chosen == 307 && shown == chosen && unknown == 41,
+          "gewählte Aufkleber mit Textur: " + n(shown) + " von " + n(chosen) + ", ohne Teil " + n(unknown));
+    check(hidden_parts == 0, "keine ausgeblendeten Teile gezeichnet: " + n(hidden_parts));
+    check(problems == 0 && vinyl_layers >= 200,
+          "alle Teile und Vinyltexturen da, " + n(vinyl_layers) + " Vinyl-Ebenen, Lücken " + n(problems));
+}
+
+// Lackhaut: Farbauszug eines Vinyls (0x5a8640) und Mischen über die Maske mit m / 128.
+NFSU_TEST(car_skin_vinyl_blend) {
+    auto texture = [](uint8_t b, uint8_t g, uint8_t r, uint8_t a) {
+        TextureImage t;
+        t.width = t.height = 1;
+        t.pixels = {b, g, r, a};
+        return t;
+    };
+    const TextureImage image = texture(0, 0, 255, 255), full = texture(255, 255, 255, 255), half = texture(64, 64, 64, 64);
+    SkinLayer layer;
+    layer.image = &image;
+    layer.mask = &full;
+    layer.remap = true;
+    layer.colours = {0x64102030, 0x6400ff00, 0x640000ff};
+    TextureImage skin = composite_car_skin("t", 0x80c0a080, {layer}, 1, 1, 1);
+    check(skin.pixels == std::vector<uint8_t>({0x30, 0x20, 0x10, 0x64}), "reines Rot im Auszug wird zur ersten Farbe");
+    layer.mask = &half;
+    skin = composite_car_skin("t", 0x80c0a080, {layer}, 1, 1, 1);
+    check(skin.pixels == std::vector<uint8_t>({0x58, 0x60, 0x68, 0x72}), "Maske 64 mischt je zur Hälfte");
+}
+
 // Karriere-Gegner tragen Aufkleberflächen mit den Platzhaltern DUMMY_DECAL1..8 (#3495). Das Spiel setzt dafür
-// DEFAULTALPHA ein (0x56c3d0) und reiht die Gruppen nicht ein (0x40c910): nichts davon ist zu sehen, kein Weiß.
+// DEFAULTALPHA ein (0x56c3d0) und reiht die Gruppen nicht ein (0x40c910): leere Plätze sind unsichtbar, kein Weiß.
 NFSU_TEST_DATA(car_preset_textures) {
     const CarCatalog& cat = catalog(game_dir);
     const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
@@ -288,28 +368,31 @@ NFSU_TEST_DATA(car_preset_textures) {
     for (char c = '1'; c <= '8'; ++c) expected.insert(string_hash(std::string("DUMMY_DECAL") + c));
     size_t built = 0, unexpected = 0;
     for (const CarPreset& p : presets) {
+        if (p.car.empty()) continue;
         CarOptions o;
         o.parts = p.parts;
-        try {
-            const CarAssembly a = assemble_car(cat, p.car, o);
-            ++built;
-            for (const uint32_t h : a.missing_textures) unexpected += !expected.count(h);
-        } catch (const std::exception&) {  // *_BASE mit Vinyl als Lack und eine leere Zeile
-        }
+        const CarAssembly a = assemble_car(cat, p.car, o);
+        ++built;
+        for (const uint32_t h : a.missing_textures) unexpected += !expected.count(h);
     }
-    check(built > 170 && unexpected == 0, n(built) + " Presets: nur Aufkleberplätze und zwei Lichtschlüssel ohne Textur, " +
+    check(built == 183 && unexpected == 0, n(built) + " Presets: nur leere Aufkleberplätze und zwei Lichtschlüssel ohne Textur, " +
                                               "unerwartet " + n(unexpected) + " (GLOBAL_SKIN1 wird zur Lackhaut)");
 
-    // Gezeichnet sieht EDDIE_SKYLINE mit leeren Aufkleberplätzen aus wie ohne die Aufkleberteile (Slots 19..29).
+    // Gezeichnet sieht EDDIE_SKYLINE mit leeren Aufkleberplätzen aus wie ohne die Aufkleberteile (Slots 19..29),
+    // mit den gewählten Aufklebern (59..114) dagegen anders.
     const auto eddie = std::find_if(presets.begin(), presets.end(),
                                     [](const CarPreset& p) { return p.key == "EDDIE_SKYLINE"; });
     check(eddie != presets.end(), "Preset EDDIE_SKYLINE da");
     if (eddie == presets.end()) return;
-    CarOptions with, without;
-    with.parts = eddie->parts;
-    for (const auto& part : eddie->parts)
+    CarOptions chosen, with, without;
+    chosen.parts = eddie->parts;
+    for (const auto& part : eddie->parts) {
+        if (part.first >= 59 && part.first <= 114) continue;
+        with.parts.push_back(part);
         if (part.first < 19 || part.first > 29) without.parts.push_back(part);
-    check(without.parts.size() < with.parts.size(), "EDDIE_SKYLINE hat Aufkleberteile");
+    }
+    check(without.parts.size() < with.parts.size() && with.parts.size() < chosen.parts.size(),
+          "EDDIE_SKYLINE hat Aufkleberteile und gewählte Aufkleber");
 
     set_background_mode();
     Window window("nfsu test car presets", 320, 240, false);
@@ -344,7 +427,7 @@ NFSU_TEST_DATA(car_preset_textures) {
         copy->UnlockRect();
         return pixels;
     };
-    const std::vector<uint32_t> a = render(with), b = render(without);
+    const std::vector<uint32_t> a = render(with), b = render(without), c = render(chosen);
     size_t lit = 0, differing = 0;
     for (size_t i = 0; i < a.size() && i < b.size(); ++i) {
         lit += (b[i] & 0xffffff) != 0;
@@ -352,6 +435,9 @@ NFSU_TEST_DATA(car_preset_textures) {
     }
     check(lit > 5000 && a.size() == b.size() && differing == 0,
           "Auto im Bild (" + n(lit) + " Pixel), leere Aufkleberplätze unsichtbar (" + n(differing) + " Pixel anders)");
+    size_t stickers = 0;
+    for (size_t i = 0; i < a.size() && i < c.size(); ++i) stickers += a[i] != c[i];
+    check(a.size() == c.size() && stickers > 50, "gewählte Aufkleber im Bild: " + n(stickers) + " Pixel");
 }
 
 // Rendert drei Autos in ein Fenster und speichert BMPs. Nur mit NFSU_CAR_SHOTS=<ordner>.
@@ -397,5 +483,48 @@ NFSU_TEST(car_model_screenshots) {
         }
         const std::string path = std::string(dir) + "/car_" + s.car + ".bmp";
         check(device.save_screenshot(path), std::string("Bild ") + path);
+    }
+}
+
+// Preset-Autos schräg vorn, von der Seite und schräg hinten (Aufkleber, Vinyls). Nur mit NFSU_PRESET_SHOTS=<ordner>.
+NFSU_TEST(car_preset_screenshots) {
+    const char* dir = std::getenv("NFSU_PRESET_SHOTS");
+    if (!dir) return;
+    set_background_mode();
+    const CarCatalog& cat = catalog(game_dir);
+    const std::vector<CarPreset> presets = load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    Window window("nfsu test preset shots", 1024, 768, false);
+    Device device(window.handle(), window.width(), window.height());
+    IDirect3DDevice9* d3d = device.get();
+    TextureCache textures(d3d);
+    cat.upload_textures(textures);
+    const char* const keys[] = {"EDDIE_SKYLINE", "JARRUS_S2000_3", "BOPPER_RSX_3", "ECLIPSE3", "SKYLINE_BASE"};
+    const std::pair<const char*, float> views[] = {{"vorn", 0.7f}, {"seite", 1.5708f}, {"hinten", 2.45f}};
+    for (const char* key : keys) {
+        const auto p = std::find_if(presets.begin(), presets.end(), [&](const CarPreset& c) { return c.key == key; });
+        if (p == presets.end()) continue;
+        CarOptions o;
+        o.parts = p->parts;
+        std::unique_ptr<CarModel> car;
+        try {
+            car = std::make_unique<CarModel>(d3d, textures, assemble_car(cat, p->car, o));
+        } catch (const std::exception& e) {
+            std::printf("%s: %s\n", key, e.what());
+            continue;
+        }
+        for (const auto& view : views) {
+            window.pump_messages();
+            if (!device.begin_frame(D3DCOLOR_XRGB(60, 66, 80))) continue;
+            setup_fixed_function(d3d);
+            CarScene scene;
+            scene.lighting = CarLightingScene::FrontEnd;
+            scene.view = Mat4::look_at({std::cos(view.second) * 5.2f, std::sin(view.second) * 5.2f, 1.4f}, {0, 0, 0.3f},
+                                       {0, 0, 1});
+            scene.projection = Mat4::perspective(0.7f, 1024.0f / 768.0f, 0.1f, 100.0f);
+            car->draw(d3d, textures, scene, CarPose{});
+            device.end_frame();
+            const std::string path = std::string(dir) + "/" + key + "_" + view.first + ".bmp";
+            check(device.save_screenshot(path), "Bild " + path);
+        }
     }
 }

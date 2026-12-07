@@ -99,6 +99,7 @@ CarPartDatabase CarPartDatabase::load(const ChunkFile& globalb) {
             }
             db.parts_.push_back(std::move(p));
         }
+        db.names_.assign(names->payload.begin(), names->payload.end());
         return db;
     }
     throw std::runtime_error(globalb.name() + ": keine Teile-Datenbank (Chunk 0x80034602)");
@@ -127,6 +128,11 @@ const CarPart* CarPartDatabase::find_by_name(CarSlot slot, const std::string& na
     for (const CarPart& p : parts_)
         if (p.slot == static_cast<uint8_t>(slot) && p.name == name) return &p;
     return nullptr;
+}
+
+std::string CarPartDatabase::string_at(uint32_t offset) const {
+    if (offset >= names_.size()) return {};
+    return names_.substr(offset, names_.find('\0', offset) - offset);
 }
 
 float CarTypeInfo::ground_offset() const {

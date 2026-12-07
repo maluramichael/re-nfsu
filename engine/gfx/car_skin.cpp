@@ -10,6 +10,24 @@ bool usable(const TextureImage* t, uint16_t w, uint16_t h) {
            t->pixels.size() >= size_t(w) * h * 4;
 }
 
+// Gewichtete Summe wie 0x5a8640, Pixel als B, G, R, A: Anteile bis 1/255 zählen nicht, jeder Beitrag wird für sich
+// abgeschnitten, die Summe auf 255 begrenzt. Beim Farbauszug nimmt Alpha den größten Beitrag statt der Summe.
+void blend(const uint32_t* colours, const float* weights, int count, bool max_alpha, uint8_t out[4]) {
+    int sum[4] = {};
+    for (int i = 0; i < count; ++i) {
+        if (!(weights[i] > 1.0f / 255.0f)) continue;
+        for (int k = 0; k < 4; ++k) {
+            const int v = static_cast<int>(((colours[i] >> (8 * k)) & 0xff) * weights[i]);
+            sum[k] = k == 3 && max_alpha ? std::max(sum[k], v) : sum[k] + v;
+        }
+    }
+    for (int k = 0; k < 4; ++k) out[k] = uint8_t(std::min(255, sum[k]));
+}
+
+uint32_t argb_at(const uint8_t* p) {
+    return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+}
+
 }  // namespace
 
 uint32_t car_paint_argb(uint32_t red, uint32_t green, uint32_t blue, uint32_t gloss) {
@@ -47,17 +65,18 @@ TextureImage composite_car_skin(const std::string& name, uint32_t paint, const s
         for (size_t i = 0; i < count; ++i) {
             const uint32_t m = mask[i * 4];  // unteres Byte des Maskenpixels (0x5a8a50: *mask & 0xff)
             if (m == 0) continue;
-            if (m >= 0x80) {
-                for (int k = 0; k < 4; ++k) p[i * 4 + k] = src[i * 4 + k];
-            } else {
-                // 0x5a8640 mit zwei Farben: gewichtete Summe je Kanal, auf 255 begrenzt. Die Gewichte (m / 255 und
-                // 1 - m / 255) sind aus dem verstümmelten Dekompilat nicht sicher abzulesen (vermutet).
-                const float w = m / 255.0f;
-                for (int k = 0; k < 4; ++k) {
-                    const float v = src[i * 4 + k] * w + p[i * 4 + k] * (1.0f - w);
-                    p[i * 4 + k] = uint8_t(std::min(255.0f, v));
-                }
+            uint8_t colour[4] = {src[i * 4 + 0], src[i * 4 + 1], src[i * 4 + 2], src[i * 4 + 3]};
+            if (layer.remap) {
+                const float share[3] = {colour[2] / 255.0f, colour[1] / 255.0f, colour[0] / 255.0f};  // R, G, B
+                blend(layer.colours.data(), share, 3, true, colour);
             }
+            if (m < 0x80) {
+                const uint32_t both[2] = {argb_at(colour), argb_at(p + i * 4)};
+                const float w = std::min(1.0f, m / 128.0f);
+                const float weights[2] = {w, 1.0f - w};
+                blend(both, weights, 2, false, colour);
+            }
+            for (int k = 0; k < 4; ++k) p[i * 4 + k] = colour[k];
         }
     }
     // Weitere Stufen: 2x2-Mittel (vermutet; das Spiel sperrt in 0x5a8a50 nur Stufe 0).

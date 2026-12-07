@@ -60,7 +60,8 @@ struct CarOptions {
     bool brake_lights = false;                // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
     int traffic_skin = 1;                     // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
     // Teile eines Presets (assets/car_presets.h): (Slot, Teilhash CarPart +8). Ersetzt Serienteil, paint und rim
-    // für Geometrie-Slots und den Lack (0x4b26f0); die Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten.
+    // für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h); die
+    // Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten.
     std::vector<std::pair<uint8_t, uint32_t>> parts;
 };
 

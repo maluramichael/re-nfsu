@@ -7,8 +7,11 @@
 //  2. Ebenen: 0 Haube/Spoiler (GetHoodSpoilerHash 0x5a9930), 1..4 Vinyls (Slots 31..34), 5 Türlinie
 //     (GetDoorLineHash 0x5a96b0: _DOORLINE, _DOORLINE_KIT, _DOORLINE_WIDEBODY). Je Ebene eine Textur und eine Maske
 //     (Hash der Textur mit "_MASK" weitergehasht, String 0x6b7e14); fehlt eine davon, entfällt die Ebene.
-//  3. Je Pixel: Maske (unteres Byte) >= 0x80 ersetzt durch die Ebene, 1..0x7f mischt (0x5a8640), 0 lässt stehen.
+//     Vinyls mit REMAP sind Farbauszüge: R, G und B jedes Pixels sind die Anteile dreier Farben (0x5a8d04..0x5a8d60).
+//  3. Je Pixel: Maske (unteres Byte) >= 0x80 ersetzt durch die Ebene, 1..0x7f mischt mit m / 128 (0x5a8d71..0x5a8de2,
+//     Faktor [0x6cc7cc]), 0 lässt stehen.
 // Ohne D3D, testbar.
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -20,6 +23,8 @@ namespace nfsu {
 struct SkinLayer {
     const TextureImage* image = nullptr;
     const TextureImage* mask = nullptr;
+    bool remap = false;                // Farbauszug (Vinyls mit REMAP)
+    std::array<uint32_t, 3> colours{};  // ARGB je Anteil R, G, B, nur mit remap
 };
 
 // ARGB-Wert der Grundfarbe aus den Attributen des Lackteils (Bytes 0..255).

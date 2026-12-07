@@ -94,9 +94,13 @@ public:
     const CarPart* stock_part(uint32_t car_hash, CarSlot slot) const;
     // Teil über seinen Namen im Stringpool (z. B. "GLOSS_L1_COLOR05"), nur im angegebenen Slot.
     const CarPart* find_by_name(CarSlot slot, const std::string& name) const;
+    // Zeichenkette im Namenspool (0x34606); Attribute wie TEXTURE nennen ihren Wert als Offset (0x57cc30).
+    // Leer, wenn der Offset außerhalb liegt.
+    std::string string_at(uint32_t offset) const;
 
 private:
     std::vector<CarPart> parts_;
+    std::string names_;
     uint32_t declared_attributes_ = 0;
 };
 

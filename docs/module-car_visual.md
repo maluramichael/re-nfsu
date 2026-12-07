@@ -24,6 +24,7 @@ Bilder (Testlauf `car_model_screenshots`, 1024x768, Entwicklungsrechner): `car_m
 | Datei | Inhalt |
 |---|---|
 | `engine/assets/car_parts.h/.cpp` | `CarPartDatabase` (0x80034602), `load_car_types` (0x34600), `load_materials` (0x135200), `CarSlot`, Attributschlüssel `car_attr::*` |
+| `engine/assets/car_livery.h/.cpp` | `car_decal_textures`, `car_vinyl_layers`: Aufkleber und Vinyls aus den gewählten Teilen |
 | `engine/assets/solid_markers.h/.cpp` | `load_solid_markers`: Marker 0x13401a je Solid, Markernamen `marker_hash::*` |
 | `engine/assets/texture_flags.h/.cpp` | `load_texture_alpha`: TPK-Record +0x55 und +0x56 je Texturhash |
 | `engine/gfx/surface_look.h` | `SurfaceLook`: Aussehen einer Mesh-Gruppe ohne D3D-Typen |
@@ -48,16 +49,40 @@ car.ground_offset();                          // Ursprung liegt so weit über de
 Bei den Preset-Autos der Karrieregegner (`FrontB` 0x30220) bleiben dagegen Hashes übrig, die in keiner Datei der Installation stehen. Vorher zeichnete die Engine sie deckend weiß, zu sehen als helle Rechtecke auf Haube, Türen und Scheiben.
 
 - **Regel (V).** Das Spiel reiht eine Gruppe mit DEFAULTALPHA nicht ein (`0x40c910`, siehe `module-world_render.md`, "Fehlende Texturen"). Vorher tauscht `0x53f540` die Records der Solid-Texturtabelle nach der Ersatztabelle des Autos aus. `CarMesh::draw` lässt solche Gruppen aus (`TextureCache::drawable`).
-- **Aufkleberplätze (V).** `DUMMY_DECAL1..8` auf den Teilen der Slots 19..29. `CarRenderInfo::UpdateDecalTextures 0x56c3d0` (Name: Caliko06 `census/names.tsv`) setzt für alle acht zuerst DEFAULTALPHA ein und trägt danach die gewählten Aufkleber des Presets ein. Leere Plätze sind also auch im Original unsichtbar. **Offen:** die gewählten Aufkleber selbst sind nicht nachgebaut, dort fehlt im Nachbau das Bild.
+- **Aufkleberplätze (V).** `DUMMY_DECAL1..8` auf den Teilen der Slots 19..29. `CarRenderInfo::UpdateDecalTextures 0x56c3d0` (Name: Caliko06 `census/names.tsv`) setzt für alle zuerst DEFAULTALPHA ein und trägt danach die gewählten Aufkleber ein (nächster Abschnitt). Leere Plätze sind also auch im Original unsichtbar.
 - **`GLOBAL_SKIN1` (V).** Motorteile (NEON, SUPRA). `0x580b00` gibt dafür dieselbe Haut wie für `<AUTO>_SKIN1` (`0x580c67..0x580c73`, Ersatztabelle `0x56a6bd`), der Nachbau leitet sie genauso um.
 - **Zwei Lichtschlüssel (I).** `CIVIC_KIT00_BRAKELIGHT_RIGHT` (0xd563656d, Spoiler) und 0x21551b25 (`S2000_KIT06_FRONT_BUMPER_A`) bleiben ohne Ersatz und werden ausgelassen. Ob die Ersatztabelle des Spiels sie bei gewechselten Lichtteilen abdeckt, ist nicht nachgelesen.
 - **Schatten (V).** `0x56ac62` sucht `<AUTO>_SHADOWIG`/`_SHADOWFE` ohne DEFAULTALPHA-Rückfall, `0x56f22f` lässt den Schatten bei 0 aus. Betrifft nur Verkehrsautos, denen eine der beiden Texturen fehlt.
 
 Prüfung: Test `car_preset_textures`. Serienautos und die Menüszene hatten keine weißen Flächen.
 
+### Aufkleber und Vinyls (Karte 3498)
+
+Beides steht in den Preset-Paaren: Aufkleberflächen in den Slots 19..29, die Marke je Platz in 59..114 (7 Zonen zu 8), Vinyls in 31..34 mit vier Farben je Ebene in 42..57. Leser: `engine/assets/car_livery.h`.
+
+**Aufkleber (V)**
+- Zonen 0..6: Haube, Frontscheibe, Heckscheibe, linke und rechte Tür, linkes und rechtes Seitenteil. Das Solid eines Slots 19..25 nutzt Zone Slot - 19, die Breitbauflächen 26..29 nutzen Zone Slot - 23 (CarRenderInfo 0x56a130, je Zone eigene Ersatztabelle).
+- Eine Zone zählt, wenn in Slot 19 + Zone ein Teil mit SIZE und SHAPE steckt, die Haube nur mit Haubenteil (0x56c3d0).
+- Textur = Attribut NAME des Markenteils (Typ 58), mit `_SQUARE`, `_RECT` oder `_WIDE` (nach SHAPE der Fläche) weitergehasht. Alle liegen in `Cars/TEXTURES.BIN`.
+- `PresetRide::ApplyToRide 0x4b26f0` setzt Slot 19 nie ein (`cmp ebx, 0x13` bei 0x4b2a4b). Gegner haben deshalb auch im Original keine Haubenaufkleber, obwohl 59..66 belegt sind.
+- Neun Marken-Hashes der Presets stehen in keinem Teil und keiner Textur (41 Plätze, vermutlich gestrichene Sponsoren): dort bleibt Lack.
+
+**Vinyls (V)**
+- Das Vinylteil (Typ 31) findet das Spiel über das Attribut TEXTURE_NAME (0x4bc790). Textur `<AUTO>_<TEXTURE>` aus `Cars/<AUTO>/VINYLS.BIN`, Maske mit `_MASK`; TEXTURE ist ein Offset in den Namenspool. Entpackt werden nur die gebrauchten Texturen.
+- Dasselbe Teil in zwei Ebenen zählt nur einmal. Ebenen liegen unter der Türlinie (CompositeSkin 0x5a9ce0).
+- Mit REMAP sind R, G, B der Textur die Anteile der drei ersten Farben (Teile vom Typ 30, ARGB wie die Grundfarbe), Alpha ist der größte Beitrag (0x5a8640). Leerer Farbplatz: reines Rot, Grün oder Blau.
+
+**Breitbau (V)** `RideInfo::UpdatePartsEnabled 0x57ea80` schaltet mit Slot 6 die Stoßstangen, Karosserie, Schweller und die Flächen 22..25 ab und 26..29 an, ohne Breitbau sind 26..29 aus. Render und die Markersuche beachten das, der Nachbau jetzt auch. Das Spiel überschreibt 26..29 dabei mit den Teilen `<AUTO>_WIDE<n>_DECAL_<Fläche>_RECT_MEDIUM` (n = Unterindex des Breitbaus). Bei allen 29 Breitbau-Presets sind das genau die Teile, die im Preset stehen (geprüft, 116 von 116), daher nicht nachgebaut.
+
+Prüfung: Tests `car_preset_decals`, `car_skin_vinyl_blend`; Bilder mit `NFSU_PRESET_SHOTS=<ordner>` (`car_preset_screenshots`).
+
+**Endrohre (nebenbei gefunden):** 108 Presets tragen in Slot 15 ein Endrohr aus `Cars/EXHAUST` (Pseudo-Auto wie WHEELS). Der Ordner fehlte in der Liste der geteilten Teileordner, die Rohre wurden nicht gezeichnet.
+
+**Offen:** Zwölf Presets (zehn `<AUTO>_BASE`, UG_RSX, UG_FOCUS) nennen als Lack einen Hash, den kein Teil hat. Im Spiel bleibt Slot 30 dann leer (Vorgabematerial, keine zusammengesetzte Haut), der Nachbau nimmt still das Vorgaberot GLOSS_L1_COLOR05.
+
 ### Lack ohne Material (Karte 3499)
 
-Die 19 Presets `<AUTO>_BASE` stehen in keiner Gegnerzeile. Acht davon (FOCUS, GOLF, LANCER, SENTRA, SUPRA, S2000, SKYLINE, RX7) tragen als Lackteil eine Vinylfarbe `VINYL_L*_COLOR*`, die kein Materialattribut hat; vorher brach der Zusammenbau ab.
+Von den 20 Presets `<AUTO>_BASE` ließen sich acht nicht zusammenbauen. Diese (FOCUS, GOLF, LANCER, SENTRA, SUPRA, S2000, SKYLINE, RX7) tragen als Lackteil eine Vinylfarbe `VINYL_L*_COLOR*`, die kein Materialattribut hat; vorher brach der Zusammenbau ab.
 
 - **Regel (V).** CarRenderInfo 0x56a130 (um 0x56b528) liest 0x6ba02c05 vom Lackteil, sonst 0, und sucht das Material in der Liste. Scheitert die Suche, gilt der Record hinter 0x6f3df0. Im Speicherabbild ist das das Material `DEFAULT` (0x2c420d64, aus GLOBALB 0x135200).
 - Die Grundfarbe kommt weiter aus RED/GREEN/BLUE/GLOSS des Teils.
@@ -106,10 +131,10 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 ## Offen
 
 - Weltachsen in `app/main.cpp`: `Mat4::look_at` ist linkshändig wie D3DX, die Spielwelt rechtshändig. Ohne Spiegelung der Bild-x-Achse steht jedes Auto (und die Stadt) seitenverkehrt da. Der Bildtest spiegelt deshalb mit `look_at(...) * diag(-1, 1, 1, 1)`; Kamera und Hauptschleife gehören nicht zu diesem Paket.
-- Echte Zusammensetzung der Lackhaut mit Vinyls (VINYLS.BIN), Abziehbildern (Slots 19..29) und Maske `<AUTO>_DOORLINE_MASK`.
+- Lackhaut: Ebene Haube/Spoiler (Slots 35/36, kein Preset belegt sie) und die Türlinie `_DOORLINE_KIT`.
 - Bremsscheiben (Slot 16, Cars/BRAKES) zeichnet Render in einem eigenen Raddurchlauf; Serienwagen haben erst mit Bremsen-Tuning ein Teil (garage.md, 0x5047d0), hier weggelassen.
 - Felgenradius: Felgen aus Cars/WHEELS (z. B. Radius 0.292 bei 23 Zoll) werden nicht auf den Radradius des Autos skaliert; wo das Spiel `OUTER_RADIUS` anwendet, ist nicht gelesen.
-- Slot ausblenden (Attribut 0xe80a3b62, RideInfo::UpdatePartsEnabled 0x57ea80) braucht die Slotnamen-Hashes der Tabelle 0x6f0970; kein Serienteil nutzt es, daher nicht umgesetzt.
+- Slot ausblenden per Attribut (0xe80a3b62, RideInfo::UpdatePartsEnabled 0x57ea80): in den Daten nur Hauben, die den Haubenaufkleber ausblenden, daher nicht umgesetzt.
 - Lichtschein (Flares) an den Lichtmarkern (flare_re.md, FUN_0056d8d0) und Schatten (`<AUTO>_SHADOWIG`) fehlen.
 - Werte 2 und 6 des Blend-Bytes +0x56 (vermutlich andere Mischarten) werden wie 1 behandelt.
 - Rad-Drehung und Lenkeinschlag: die Radmatrizen sind statisch.

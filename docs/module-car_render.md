@@ -49,7 +49,7 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 - **Drehung der Koeffizienten**: Render baut die Koeffizienten in Weltkoordinaten (PathB ohne Automatrix) und dreht sie mit 0x542400/0x541c90 in den Autoraum. Hier als exakte Drehung des quadratischen Polynoms (Test `car_render_sh_rotation`), nicht als Nachbau von 0x541c90. Für Räder, Auspuff und Kennzeichen je Teil mit dessen Matrix (Zeilen normiert); im Spiel bekommen die Räder je einen eigenen Lichtaufbau (Aufrufe von 0x5437f0 je Rad, Render 0x56f9xx), für die Markerteile ist es nicht gelesen.
 - **RGB-Normierung aus**: 0x541fc0 normiert die Farbkanäle nur bei `[0x735540] != 0`. Im ganzen Code stehen nur Leser (0x54344f, 0x543f97), kein Schreiber mit fester Adresse: als 0 angenommen.
 - **Weltlichter fehlen**: LightTree_Query 0x5413e0 liefert Laternen der Strecke (bis zu 11, Farbe * 1.5 [0x6b6340] * Abfall). Ohne den Lichtbaum der Strecke zählen nur die Studiolichter.
-- **Mischen der Haut**: Gewichte für Masken 1..0x7f (m / 255 und 1 - m / 255) sind aus dem Dekompilat von 0x5a8640/0x5a8a50 nicht sicher abzulesen. Mip-Stufen per 2x2-Mittel (das Spiel sperrt nur Stufe 0). Größe der Haut wie die Türlinie (GetTempCarSkinTextures 0x5aa2d0 nicht gelesen). Die Rückschreibung der vier Zauberfarben (0xbfff00ff, 0xbf0000ff, ...) mit den Farben der Slots 37..40 (PAINT_ENGINE/SPOILER/BRAKE/EXHAUST) fehlt.
+- **Mischen der Haut**: Masken 1..0x7f mischen mit m / 128 (belegt, 0x5a8d71..0x5a8de2, Faktor [0x6cc7cc]). Mip-Stufen per 2x2-Mittel (das Spiel sperrt nur Stufe 0). Größe der Haut wie die Türlinie (GetTempCarSkinTextures 0x5aa2d0 nicht gelesen). Die Rückschreibung der vier Zauberfarben (0xbfff00ff, 0xbf0000ff, ...) mit den Farben der Slots 37..40 (PAINT_ENGINE/SPOILER/BRAKE/EXHAUST) fehlt.
 - **Blendfaktoren**: BaseSrcBlend/BaseDestBlend setzt 0x410550 aus Registern, deren Werte nicht gelesen sind; hier SRCALPHA / INVSRCALPHA.
 - **Reihenfolge**: erst alle undurchsichtigen, dann alle durchsichtigen Gruppen. Die Warteschlange des Spiels sortiert nach Effekt und Textur.
 - **Cubemap-Seiten**: Orientierung nach den D3D-Cubemap-Regeln im Ansichtsraum der Kamera, geprüft gegen texCUBE (Test `car_render_cube_faces`). Die Seitenkameras des Spiels (0x40ad60 mit 0x40ba40, 0x40b990 und y-Spiegel) sind nicht Zeile für Zeile gelesen; Auge an der Kamera, Nah/Fern 0.5/3000 vermutet. Eine geteilte Tiefenfläche statt sechs. Alle sechs Seiten jedes Bild (Grafikstufe 3). Der Inhalt (Welt) kommt vom Aufrufer.
@@ -61,7 +61,7 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 ## Offen
 
 - Lichtschein der Scheinwerfer und Bremslichter (CarRenderInfo::DrawLampFlares 0x56d8d0 -> 0x5447c0 -> 0x5443f0, Beschreiber 0x6f3ef8/0x6f3f34/0x6f3f70, Tabelle 0x6f4150, Texturen 0x72fa14 nur Leser 0x544407/0x5447a5, Typ je Marker +0xd ungeklärt; Caliko06 docs/flare_re.md).
-- Vinyls (VINYLS.BIN, Ebenen 1..4 mit Farben über NUMCOLOURS), Haube/Spoiler-Ebene (GetHoodSpoilerHash 0x5a9930), Abziehbilder, Neon (Textur obj+0x4bc, zweiter Schattendurchgang mit animierter Farbe).
+- Haube/Spoiler-Ebene der Haut (GetHoodSpoilerHash 0x5a9930), Neon (Textur obj+0x4bc, zweiter Schattendurchgang mit animierter Farbe).
 - Wert h (Höhe über Grund) für Schattengröße und -alpha, Bodenabfrage.
 - Brems- und Felgenkonstanten des Lichtaufbaus je Rad (0x5437f0 mit Radmatrix) Zeile für Zeile.
 - Weltlichter aus dem Lichtbaum der Strecke.

@@ -1,5 +1,6 @@
 #include "assets/texture_pack.h"
 
+#include <algorithm>
 #include <map>
 #include <stdexcept>
 
@@ -135,7 +136,7 @@ size_t mip_chain_bytes(PixelFormat format, uint32_t w, uint32_t h, uint32_t mips
     return total;
 }
 
-std::vector<TextureImage> load_texture_packs(const ChunkFile& file) {
+std::vector<TextureImage> load_texture_packs(const ChunkFile& file, const std::vector<uint32_t>* only) {
     using namespace chunk_id;
     const ByteView bytes = file.bytes();
     std::vector<Pack> packs;
@@ -192,6 +193,7 @@ std::vector<TextureImage> load_texture_packs(const ChunkFile& file) {
             throw std::runtime_error("Texturpaket " + pack.name + ": Records und GPU-Einträge ungleich");
         for (size_t i = 0; i < pack.records.size(); ++i) {
             if (pack.records[i].pixel_bytes == 0) continue;
+            if (only && std::find(only->begin(), only->end(), pack.records[i].hash) == only->end()) continue;
             out.push_back(build_image(file, pack, pack.records[i], pack.gpu_formats[i]));
         }
     }
