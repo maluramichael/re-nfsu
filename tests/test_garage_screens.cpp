@@ -123,20 +123,24 @@ NFSU_TEST_DATA(garage_customize_ride) {
     const std::string car = flow.shown_car();
     press(flow, {MenuKey::Accept});
     check(flow.screen() == Screen::Garage && !flow.garage().career_mode(), "Garage ohne Preise");
-    // Visual -> Paint, eine Farbe weiter, einbauen.
-    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Accept, MenuKey::Right});
+    // Visual -> Paint -> Base, eine Farbe weiter, einbauen.
+    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Accept, MenuKey::Accept,
+                 MenuKey::Right});
     const ShopItem* item = flow.garage().selected();
     check(item && item->price == 0 && !item->locked, "Lack ist kostenlos");
     if (!item) return;
     const uint32_t paint = item->choice;
     press(flow, {MenuKey::Accept});
+    check(flow.dialog() != nullptr, "Rückfrage Apply this Paint?");
+    press(flow, {MenuKey::Accept});
     check(!flow.dialog() && part_choice(c.garage().rides[car], 30) == paint && !c.active() && flow.take_save_request(),
-          "gleich eingebaut und gespeichert, ohne eine Karriere zu beginnen");
-    // "C" wechselt die Lackart.
+          "eingebaut und gespeichert, ohne eine Karriere zu beginnen");
+    // "C" wechselt die Lackart, sobald es eine zweite gibt (nach dem Finale ist alles frei).
+    c.win_event(113, 1);
     press(flow, {MenuKey::Customize});
-    check(text_of(flow.player(), "ColorCategoryHeader") == u"METALLIC", "C wechselt zu METALLIC");
+    check(text_of(flow.player(), "ColorCategoryHeader") == u"Metallic Paint", "C wechselt zu Metallic");
 
-    press(flow, {MenuKey::Back, MenuKey::Back, MenuKey::Back, MenuKey::Back});
+    press(flow, {MenuKey::Back, MenuKey::Back, MenuKey::Back, MenuKey::Back, MenuKey::Back});
     check(flow.screen() == Screen::MainMenu, "zurück ins Hauptmenü");
     // Schnellrennen: Rundkurs, erste Strecke, dasselbe Auto.
     const int quick = find_named(flow.player(), "QuickRace");
@@ -163,7 +167,7 @@ NFSU_TEST_DATA(garage_icons) {
     };
     walk(2);                         // Knoten
     press(flow, {MenuKey::Accept});  // Visual
-    walk(4);
+    walk(6);
     press(flow, {MenuKey::Accept});  // Body
     walk(6);
     for (int k = 0; k < 6; ++k) {  // jede Teileliste der Karosserie
@@ -185,8 +189,8 @@ NFSU_TEST_DATA(garage_icons) {
         textures.insert(t.hash);
     int missing = 0;
     for (uint32_t h : shown) missing += textures.count(h) == 0;
-    // 2 am Knoten, 4 unter Visual, 6 Karosserie, 7 Marken, 5 Zubehör.
-    check(shown.size() == 24 && missing == 0, "24 verschiedene Symbole, alle vorhanden (" +
+    // 2 am Knoten, 6 unter Visual, 6 Karosserie, 7 Marken, 5 Zubehör.
+    check(shown.size() == 26 && missing == 0, "26 verschiedene Symbole, alle vorhanden (" +
                                                   std::to_string(shown.size()) + ", fehlen " + std::to_string(missing) +
                                                   ")");
 }

@@ -35,4 +35,15 @@ uint32_t car_paint_argb(uint32_t red, uint32_t green, uint32_t blue, uint32_t gl
 TextureImage composite_car_skin(const std::string& name, uint32_t paint_argb, const std::vector<SkinLayer>& layers,
                                 uint16_t width, uint16_t height, uint8_t mip_count, size_t* skipped = nullptr);
 
+// Teilefarben (Motor, Spoiler, Bremse, Endrohr; Slots 37..40): Die Haut hat dafür vier kleine Blöcke, die in der
+// Vorlage DUMMY_SKIN1 die Zauberfarben 0xbfff0000, 0xbf00ff00, 0xbf0000ff, 0xbfff00ff tragen. Dorthin schreibt das
+// Spiel die vier Farben (0x5a8a50: Plätze beim ersten Mal aus der Vorlage gelesen). Hier auch in die Mip-Stufen,
+// damit die Blöcke aus der Ferne ihre Farbe behalten. colours = ARGB je Block.
+void paint_skin_blocks(TextureImage& skin, const TextureImage& pattern, const std::array<uint32_t, 4>& colours);
+
+// Felgenfarbe (CompositeWheel 0x5aa800, 0x5aa510): je Pixel von der Radtextur zur Radtextur mal Farbe, Anteil = oberes
+// Halbbyte der Maske / 15; Alpha bleibt. Textur und Maske A8R8G8B8 in gleicher Größe, sonst bleibt das Bild leer.
+TextureImage composite_wheel_texture(const std::string& name, const TextureImage& wheel, const TextureImage& mask,
+                                     uint32_t colour_argb);
+
 }  // namespace nfsu

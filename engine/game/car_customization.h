@@ -21,12 +21,19 @@ struct Garage {
     CarPartChoices career;                        // Karriereauto
     std::map<std::string, CarPartChoices> rides;  // CUSTOMIZE RIDE je CarTypeInfo-Name (Schnellrennen)
     std::set<uint64_t> owned;                     // in der Karriere gekaufte Teile, siehe owned_key
+    // Gekaufte Farbstufen 2 und 3 (Karriere +0x1370, +0x1371; 0x4d8420): gelten für Lack, Teile- und Vinylfarben.
+    uint8_t paint_levels = 0;  // Bit 0: Stufe 2, Bit 1: Stufe 3
 
     static uint64_t owned_key(uint8_t slot, uint32_t hash) { return uint64_t(slot) << 32 | hash; }
+    bool paint_level_bought(int level) const { return level < 2 || (paint_levels & (1 << (level - 2))) != 0; }
+    void buy_paint_level(int level) {
+        if (level == 2 || level == 3) paint_levels = uint8_t(paint_levels | (1 << (level - 2)));
+    }
     bool empty() const;
-    void new_career();  // Karriereauto und Gekauftes weg, die Autos aus CUSTOMIZE RIDE bleiben
+    void new_career();  // Karriereauto, Gekauftes und Farbstufen weg, die Autos aus CUSTOMIZE RIDE bleiben
 
-    // Zeilen für den Spielstand: "parts <liste>", "owned <liste>", "ride <Auto> <liste>", Liste = slot:hex,...
+    // Zeilen für den Spielstand: "parts <liste>", "owned <liste>", "paintlevels <bits>", "ride <Auto> <liste>",
+    // Liste = slot:hex,...
     std::string save() const;
     // Eine Zeile mit diesem Schlüssel lesen. known = false: nicht zuständig. Rückgabe false: Zeile kaputt.
     bool load_line(const std::string& key, std::istream& in, bool& known);

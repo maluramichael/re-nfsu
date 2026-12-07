@@ -27,6 +27,9 @@ namespace {
 // Materialhashes, die Render 0x56dc30 je Auto ersetzt (Caliko06 car_assets.md Abschnitt 3, Schritt 2).
 constexpr uint32_t kCarSkinMaterial = 0xd6d6080a;     // "CARSKIN" -> Lack aus Slot 30
 constexpr uint32_t kWindshieldMaterial = 0x471a1dca;  // "WINDSHIELD" -> Tönung aus Slot 115
+// Teilefarben (CarRenderInfo 0x56a130, Render 0x56dc30): Endrohr aus Slot 40, Felgen aus Slot 41.
+constexpr uint32_t kExhaustTipMaterial = 0x3b3a1f8d;                        // "EXHAUST_TIP"
+constexpr uint32_t kRimMaterials[] = {0x22719fa9, 0xfd102a92, 0x12049251};  // MAGSILVER, MAGCHROME, MAGGUNMETAL
 
 // Rad: Render 0x56dc30 skaliert das Rad-Solid in y mit Breite / 0.184 (Speed.exe 0x6f1ccc) und verschiebt es um
 // -Breite * 0.5 (0x6f1cc8); die Radmitte liegt bei Spur - Vorzeichen * Breite / 2 (Disassembly ab 0x56f945,
@@ -251,11 +254,18 @@ private:
             const bool paint = slot == static_cast<uint8_t>(CarSlot::BasePaint);
             const bool tint = slot == static_cast<uint8_t>(CarSlot::WindowTint);
             const bool neon = slot == static_cast<uint8_t>(CarSlot::Neon);
+            const int colour = slot - static_cast<int>(CarSlot::PaintEngine);
+            if (colour >= 0 && colour < kPartColours) {
+                for (const CarPart& p : catalog_.parts().parts())
+                    if (p.slot == static_cast<uint8_t>(CarSlot::BasePaint) && p.part_hash == hash) {
+                        colours_[colour] = &p;
+                        break;
+                    }
+                continue;
+            }
             if (!paint && !tint && !neon &&
                 (slot >= kGeometrySlotCount || slot == static_cast<uint8_t>(CarSlot::Brake)))
                 continue;
-            // 0x4b2a4b: den Haubenaufkleber (Slot 19) setzt ApplyToRide nie ein, Presets haben dort also nichts.
-            if (slot == kFirstDecalSlot) continue;
             const CarPart* found = nullptr;
             for (const CarPart& p : catalog_.parts().parts()) {
                 if (p.slot != slot || p.part_hash != hash) continue;
@@ -304,6 +314,8 @@ private:
                 skin_name_ += "_" + v.texture;
                 for (const CarPart* c : v.colours) skin_name_ += "_" + std::to_string(c ? c->part_hash : 0);
             }
+            for (int c = 0; c < kPartColours - 1; ++c)
+                if (colours_[c]) skin_name_ += "_C" + std::to_string(c) + "_" + std::to_string(colours_[c]->part_hash);
             remap(string_hash(car + "_SKIN1"), string_hash(skin_name_));
         } else if (!info_.is_traffic()) {
             // Tuner ohne Lackteil: die Haut ist auch dann die Puffertextur des Autos, DUMMY_SKIN<n> aus
@@ -318,6 +330,7 @@ private:
         remap(string_hash("GLOBAL_SKIN1"), mapped_texture(string_hash(car + "_SKIN1")));
         for (const char* key : kWindowKeys) remap(string_hash(key), string_hash("WINDOW"));
         for (uint32_t key : kWindow2Keys) remap(key, string_hash("WINDOW2"));
+        remap_wheel_texture();
         // Fahrerfigur: 0x56a130 setzt für DRIVER den Wert DRIVER_MALE.
         remap(string_hash("DRIVER"), string_hash("DRIVER_MALE"));
 
@@ -343,6 +356,50 @@ private:
         remap(sfx(bl, "_GLASS_CENTRE"), sfx(bl, "_GLASS_OFF"));
     }
 
+    // Felgenfarbe: eigene Radtextur "<TEXTURE_NAME>_WHEEL" in der Farbe aus Slot 41.
+    void remap_wheel_texture() {
+        const CarPart* rim = colours_[kRimColour];
+        const CarPart* wheel = slots_[static_cast<int>(CarSlot::Wheel)];
+        uint32_t base = 0;
+        if (!rim || !wheel || !wheel->attribute(car_attr::TextureName, base)) return;
+        const PartSource* src = source_for(*wheel);
+        if (!src) return;
+        const uint32_t texture = string_hash("_WHEEL", base);
+        const TextureImage* image = find_texture(src->textures, texture);
+        const TextureImage* mask = find_texture(src->textures, string_hash("_WHEEL_INNER_MASK", base));
+        if (!image || !mask) return;
+        const std::string name = info_.name + "_RIM_" + std::to_string(base) + "_" + std::to_string(rim->part_hash);
+        wheel_skin_ = composite_wheel_texture(name, *image, *mask, part_argb(*rim));
+        if (wheel_skin_.pixels.empty()) return;
+        wheel_skin_.hash = string_hash(name);
+        const auto alpha = src->alpha.find(texture);
+        if (alpha != src->alpha.end()) wheel_alpha_ = alpha->second;
+        remap(texture, wheel_skin_.hash);
+    }
+
+    // Material eines Farbteils; das Spiel nimmt es nur an Teilen über Serie (0x56a130, 0x56b4f5..).
+    uint32_t colour_material(int colour, CarSlot slot) const {
+        const CarPart* paint = colours_[colour];
+        const CarPart* part = slots_[static_cast<int>(slot)];
+        if (!paint || !part || part->level == 0) return 0;
+        return paint->attribute_or(car_attr::Material, 0);
+    }
+
+    uint32_t part_material(uint32_t material, CarSlot slot) const {
+        uint32_t replaced = 0;
+        if (slot == CarSlot::Spoiler && material == kCarSkinMaterial) {
+            replaced = colour_material(kSpoilerColour, slot);
+        } else if (slot == CarSlot::Exhaust && material == kExhaustTipMaterial) {
+            replaced = colour_material(kExhaustColour, slot);
+        } else if (slot == CarSlot::Wheel &&
+                   std::find(std::begin(kRimMaterials), std::end(kRimMaterials), material) != std::end(kRimMaterials)) {
+            replaced = colour_material(kRimColour, slot);
+        }
+        if (replaced) return replaced;
+        auto it = material_remap_.find(material);
+        return it != material_remap_.end() ? it->second : material;
+    }
+
     void build_material_remap() {
         if (!info_.is_traffic()) {
             // CarRenderInfo 0x56a130 (0x56b4f5..0x56b568): ohne Lackteil oder ohne Materialattribut bleibt der
@@ -366,12 +423,14 @@ private:
     bool texture_known(uint32_t hash) const {
         if (catalog_.has_texture(hash)) return true;
         if (!skin_name_.empty() && hash == string_hash(skin_name_)) return true;  // wird erzeugt
+        if (wheel_skin_.hash && hash == wheel_skin_.hash) return true;
         for (const auto& s : sources_)
             if (s.second.alpha.count(hash)) return true;
         return false;
     }
 
     TextureAlpha texture_alpha(uint32_t hash) const {
+        if (wheel_skin_.hash && hash == wheel_skin_.hash) return wheel_alpha_;
         for (const auto& s : sources_) {
             auto it = s.second.alpha.find(hash);
             if (it != s.second.alpha.end()) return it->second;
@@ -416,8 +475,7 @@ private:
         uint32_t mat_hash = 0;
         if (g.material_slot != 0xff && g.material_slot < solid.material_hashes.size())
             mat_hash = solid.material_hashes[g.material_slot];
-        auto mr = material_remap_.find(mat_hash);
-        if (mr != material_remap_.end()) mat_hash = mr->second;
+        mat_hash = part_material(mat_hash, slot);
         look.material = car_material_constants(catalog_.material(mat_hash));
         return look;
     }
@@ -579,6 +637,12 @@ private:
                     wanted.push_back(string_hash(v.texture + "_MASK"));
                 }
                 vinyl_textures = load_texture_packs(ChunkFile::load(vinyl_file), &wanted);
+                // VINYLS.BIN speichert die Palette als B G R A (der Mischer 0x5a8a50 liest sie roh als D3D-Pixel),
+                // anders als die übrigen Pakete: den Tausch von load_texture_packs zurücknehmen. Sonst wirkt die erste
+                // Vinylfarbe nicht (einfarbige Vinyls sind rein rot gemalt) und die Logos tauschen Rot und Blau.
+                for (TextureImage& t : vinyl_textures)
+                    if (t.format == PixelFormat::A8R8G8B8)
+                        for (size_t i = 0; i + 3 < t.pixels.size(); i += 4) std::swap(t.pixels[i], t.pixels[i + 2]);
             }
             std::vector<SkinLayer> layers;
             for (const CarVinylLayer& v : vinyls_) {
@@ -607,10 +671,17 @@ private:
             skin_ = composite_car_skin(skin_name_, part_argb(*paint_), layers, w, h, mips, &skipped);
             skin_.hash = string_hash(skin_name_);
             if (skipped) out_.problems.push_back(skin_name_ + ": Ebene ohne passende Maske übersprungen");
+            // Teilefarben in ihre Blöcke, ohne Wahl die Grundfarbe (CompositeSkin 0x5a9ce0).
+            if (const TextureImage* pattern = catalog_.shared_texture(string_hash("DUMMY_SKIN1"))) {
+                std::array<uint32_t, 4> blocks{};
+                for (size_t c = 0; c < blocks.size(); ++c) blocks[c] = part_argb(colours_[c] ? *colours_[c] : *paint_);
+                paint_skin_blocks(skin_, *pattern, blocks);
+            }
         }
         for (auto& s : sources_)
             for (TextureImage& t : s.second.textures) out_.textures.push_back(std::move(t));
         if (paint_) out_.textures.push_back(std::move(skin_));
+        if (wheel_skin_.hash) out_.textures.push_back(std::move(wheel_skin_));
     }
 
     const CarCatalog& catalog_;
@@ -622,6 +693,11 @@ private:
     const CarPart* paint_ = nullptr;
     const CarPart* tint_ = nullptr;
     const CarPart* neon_ = nullptr;
+    // Farbteile der Slots 37..41: Motor, Spoiler, Bremse, Endrohr, Felgen.
+    static constexpr int kPartColours = 5, kSpoilerColour = 1, kExhaustColour = 3, kRimColour = 4;
+    std::array<const CarPart*, kPartColours> colours_{};
+    TextureImage wheel_skin_;
+    TextureAlpha wheel_alpha_;
     std::vector<CarVinylLayer> vinyls_;
     CarDecalTextures decals_{};
     std::string skin_name_;  // erzeugte Lackhaut "<AUTO>_SKIN1_<LACK>", leer bei Verkehrsautos und ohne Lackteil

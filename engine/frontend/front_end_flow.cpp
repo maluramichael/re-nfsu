@@ -111,7 +111,8 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
         if (!t.is_traffic() && file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
             cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
-    flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types);
+    flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
+                          load_style_rewards(globalb));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
     if (int(types.size()) > kCareerStartCar)
         flow.career_start_car_ = types[kCareerStartCar].name, flow.career_start_price_ = types[kCareerStartCar].price;
@@ -170,7 +171,16 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
         case GarageScreens::Result::Stay: {
             garage_.show(*player_, middle_.get(), background_.get(), language_);
             const std::optional<GarageScreens::Dialog> d = garage_.take_dialog();
-            if (d) open_dialog(d->message, d->question);
+            if (d && d->first) {
+                open_question(Question::Garage, text_of(d->message));
+                if (dialog_) {
+                    dialog_->set_label(find_named(*dialog_, "button1"), d->first);
+                    dialog_->set_label(find_named(*dialog_, "button2"), d->second);
+                    dialog_->set_focus(find_named(*dialog_, "button1"));
+                }
+            } else if (d) {
+                open_dialog(d->message, d->question);
+            }
             break;
         }
     }
@@ -229,7 +239,7 @@ void FrontEndFlow::show(Screen screen) {
         setup_garage_back();
         // Leiste unter jeder Garagenseite außer der Lackwahl, die ihre eigene mitbringt (0x504be0, 0x505780).
         const FengPackage* bar = find_package(packages_, kBrowserBack);
-        if (bar && std::string(name) != "PC_ColorPicker.fng") middle_ = std::make_unique<PackagePlayer>(*bar);
+        if (bar && !garage_.own_bar()) middle_ = std::make_unique<PackagePlayer>(*bar);
         garage_.show(*player_, middle_.get(), background_.get(), language_);
     } else if (is_career_screen(screen)) {
         if (screen == Screen::UgShop) setup_garage_back();
@@ -308,10 +318,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
     if (question_ == Question::None) {
         if (key != MenuKey::Accept && key != MenuKey::Back) return;
         dialog_.reset();
-        if (screen_ == Screen::Garage) {
-            garage_.answer(key == MenuKey::Accept);
-            garage_result(GarageScreens::Result::Stay);
-        }
+        if (screen_ == Screen::Garage) garage_result(garage_.answer(key == MenuKey::Accept));
         return;
     }
     if (key == MenuKey::Left || key == MenuKey::Right) {
@@ -323,6 +330,14 @@ void FrontEndFlow::press_dialog(MenuKey key) {
     const Question question = question_;
     question_ = Question::None;
     dialog_.reset();
+    if (question == Question::Garage) {
+        // Zwei Knöpfe der Garage (ersetzen oder entfernen); die Rücktaste wählt keinen.
+        if (key == MenuKey::Back)
+            garage_.cancel(), garage_result(GarageScreens::Result::Stay);
+        else
+            garage_result(garage_.answer(yes));
+        return;
+    }
     if (!yes) return;
     switch (question) {
         case Question::DeleteProfile:
@@ -335,6 +350,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
         case Question::Quit:
             quit_ = true;
             break;
+        case Question::Garage:
         case Question::None:
             break;
     }
@@ -763,8 +779,7 @@ void FrontEndFlow::press(MenuKey key) {
         case MenuKey::Customize:
             if (screen_ == Screen::CarSelect) show(Screen::Tuning);
             if (screen_ == Screen::Garage) {
-                garage_.extra();
-                garage_result(GarageScreens::Result::Stay);
+                garage_result(garage_.extra());
             }
             break;
         case MenuKey::Delete:

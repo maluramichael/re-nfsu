@@ -94,6 +94,11 @@ public:
     Garage& garage() { return garage_; }
     const Garage& garage() const { return garage_; }
 
+    // Style-Punkte (Profil +0x210, Ghidra 0x758ad4): schalten Vinyls frei (assets/style_rewards.h). Die Rennen
+    // vergeben sie noch nicht (docs/module-garage.md "Nicht nachgebaut").
+    int style_points() const { return style_points_; }
+    void add_style_points(int points) { style_points_ = style_points_ + points < 0 ? 0 : style_points_ + points; }
+
     float spent() const { return spent_; }
     float cash() const { return cash_; }
     float earned() const { return earned_; }
@@ -120,6 +125,7 @@ private:
     float cash_ = 0, earned_ = 0, spent_ = 0;
     std::string car_;
     int difficulty_ = 1;
+    int style_points_ = 0;
     Garage garage_;
 };
 

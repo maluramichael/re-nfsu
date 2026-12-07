@@ -39,7 +39,16 @@ enum class CarSlot : uint8_t {
     Brake = 16,
     Wheel = 17,
     LicensePlate = 18,
+    DecalHood = 19,  // 19..25 Aufkleberzonen: Haube, Front-, Heckscheibe, Türen, Seitenteile
     BasePaint = 30,
+    VinylLayer = 31,  // 31..34
+    PaintEngine = 37,
+    PaintSpoiler = 38,
+    PaintBrake = 39,
+    PaintExhaust = 40,
+    PaintRim = 41,
+    VinylColour = 42,   // 42..57, vier je Vinylebene
+    DecalTexture = 59,  // 59..114, acht je Zone
     WindowTint = 115,
     Neon = 116,
     CollisionVolume = 119,

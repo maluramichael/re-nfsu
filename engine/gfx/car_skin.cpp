@@ -34,6 +34,65 @@ uint32_t car_paint_argb(uint32_t red, uint32_t green, uint32_t blue, uint32_t gl
     return ((gloss & 0xff) << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff);
 }
 
+void paint_skin_blocks(TextureImage& skin, const TextureImage& pattern, const std::array<uint32_t, 4>& colours) {
+    static const uint32_t kMagic[4] = {0xbfff0000u, 0xbf00ff00u, 0xbf0000ffu, 0xbfff00ffu};
+    if (!usable(&pattern, pattern.width, pattern.height) || !pattern.width || !pattern.height) return;
+    for (uint32_t y = 0; y < pattern.height; ++y) {
+        for (uint32_t x = 0; x < pattern.width; ++x) {
+            const uint32_t value = argb_at(pattern.pixels.data() + (size_t(y) * pattern.width + x) * 4);
+            int block = -1;
+            for (int i = 0; i < 4; ++i)
+                if (value == kMagic[i]) block = i;
+            if (block < 0) continue;
+            // Gleiche Stelle in der Haut, auch wenn sie eine andere Größe hat, und in jeder Stufe.
+            size_t offset = 0;
+            uint32_t w = skin.width, h = skin.height;
+            for (uint8_t level = 0; level < skin.mip_count; ++level) {
+                const uint32_t tx = uint32_t(uint64_t(x) * w / pattern.width);
+                const uint32_t ty = uint32_t(uint64_t(y) * h / pattern.height);
+                uint8_t* p = skin.pixels.data() + offset + (size_t(ty) * w + tx) * 4;
+                for (int k = 0; k < 4; ++k) p[k] = uint8_t(colours[size_t(block)] >> (8 * k));
+                offset += mip_level_bytes(skin.format, w, h);
+                w = std::max(1u, w / 2);
+                h = std::max(1u, h / 2);
+            }
+        }
+    }
+}
+
+TextureImage composite_wheel_texture(const std::string& name, const TextureImage& wheel, const TextureImage& mask,
+                                     uint32_t colour) {
+    TextureImage out;
+    if (!usable(&wheel, wheel.width, wheel.height) || !usable(&mask, wheel.width, wheel.height)) return out;
+    out = wheel;
+    out.name = name;
+    out.pack = "erzeugt";
+    // Alle Stufen der Radtextur; die Maske zählt an der entsprechenden Stelle ihrer Stufe 0.
+    size_t offset = 0;
+    uint32_t w = wheel.width, h = wheel.height;
+    for (uint8_t level = 0; level < std::max<uint8_t>(1, wheel.mip_count); ++level) {
+        if (offset + size_t(w) * h * 4 > out.pixels.size()) break;
+        for (uint32_t y = 0; y < h; ++y) {
+            for (uint32_t x = 0; x < w; ++x) {
+                const size_t at =
+                    size_t(uint64_t(y) * wheel.height / h) * wheel.width + size_t(uint64_t(x) * wheel.width / w);
+                const float share = float(mask.pixels[at * 4] >> 4) / 15.0f;
+                if (share <= 0) continue;
+                uint8_t* p = out.pixels.data() + offset + (size_t(y) * w + x) * 4;
+                for (int k = 0; k < 3; ++k) {
+                    const int base = p[k];
+                    const int tinted = int(((colour >> (8 * k)) & 0xff) / 255.0f * float(base));
+                    p[k] = uint8_t(std::min(255, int(float(base) * (1.0f - share)) + int(float(tinted) * share)));
+                }
+            }
+        }
+        offset += mip_level_bytes(out.format, w, h);
+        w = std::max(1u, w / 2);
+        h = std::max(1u, h / 2);
+    }
+    return out;
+}
+
 TextureImage composite_car_skin(const std::string& name, uint32_t paint, const std::vector<SkinLayer>& layers,
                                 uint16_t width, uint16_t height, uint8_t mip_count, size_t* skipped) {
     TextureImage skin;

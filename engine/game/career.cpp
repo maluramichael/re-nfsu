@@ -261,6 +261,7 @@ std::string Career::save() const {
     body << "\nstatus ";
     for (uint8_t s : status_) body << char('0' + s);
     body << "\n" << garage_.save();
+    if (style_points_) body << "style " << style_points_ << "\n";
     const std::string text = body.str();
     char sum[32];
     std::snprintf(sum, sizeof(sum), "sum %08x\n", checksum(text));
@@ -276,8 +277,8 @@ bool Career::load(const std::string& text) {
     int version = 0;
     if (!(in >> key >> version) || key != "nfsu-career" || version != kVersion) return false;
     float cash = 0, earned = 0, spent = 0;
-    std::string car, status, bought, levels;  // bought und levels fehlen in Ständen von Meilenstein 1
-    int difficulty = 1, active = 1;
+    std::string car, status, bought, levels;    // bought und levels fehlen in Ständen von Meilenstein 1
+    int difficulty = 1, active = 1, style = 0;  // style fehlt in Ständen vor Karte 3555
     Garage garage;
     while (in >> key) {
         bool known = false;
@@ -301,6 +302,8 @@ bool Career::load(const std::string& text) {
             in >> bought;
         else if (key == "levels")
             in >> levels;
+        else if (key == "style")
+            in >> style;
     }
     if (status.size() != 256 || car.empty()) return false;
     if (!bought.empty() && bought.size() != bought_.size()) return false;
@@ -325,6 +328,7 @@ bool Career::load(const std::string& text) {
     active_ = active != 0;
     if (!active_) car_.clear();
     garage_ = std::move(garage);
+    style_points_ = style > 0 ? style : 0;
     open_.clear();
     return true;
 }

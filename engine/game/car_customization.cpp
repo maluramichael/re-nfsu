@@ -54,13 +54,14 @@ void set_part_choice(CarPartChoices& choices, uint8_t slot, uint32_t hash) {
 }
 
 bool Garage::empty() const {
-    return career.empty() && owned.empty() &&
+    return career.empty() && owned.empty() && paint_levels == 0 &&
            std::all_of(rides.begin(), rides.end(), [](const auto& r) { return r.second.empty(); });
 }
 
 void Garage::new_career() {
     career.clear();
     owned.clear();
+    paint_levels = 0;
 }
 
 std::string Garage::save() const {
@@ -73,13 +74,20 @@ std::string Garage::save() const {
     }
     for (const auto& [car, parts] : rides)
         if (!parts.empty()) out += "ride " + car + " " + list(parts) + "\n";
+    if (paint_levels) out += "paintlevels " + std::to_string(int(paint_levels)) + "\n";
     return out;
 }
 
 bool Garage::load_line(const std::string& key, std::istream& in, bool& known) {
-    known = key == "parts" || key == "owned" || key == "ride";
+    known = key == "parts" || key == "owned" || key == "ride" || key == "paintlevels";
     if (!known) return true;
     std::string car, text;
+    if (key == "paintlevels") {
+        int bits = 0;
+        if (!(in >> bits) || bits < 0 || bits > 3) return false;
+        paint_levels = uint8_t(bits);
+        return true;
+    }
     if (key == "ride" && !(in >> car)) return false;
     if (!(in >> text)) return false;
     CarPartChoices parts;

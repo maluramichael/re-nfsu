@@ -31,7 +31,8 @@ std::vector<CarPreset> load_car_presets(const ChunkFile& frontb) {
             for (size_t k = 0; k < kPairs; ++k) {
                 const uint32_t slot = p.read<uint32_t>(o + 0x48 + 8 * k);
                 const uint32_t part = p.read<uint32_t>(o + 0x4c + 8 * k);
-                if (part != 0 && slot < 0x100) preset.parts.push_back({uint8_t(slot), part});
+                // 0x4b2a4b: den Haubenaufkleber (Slot 19) setzt ApplyToRide nie ein.
+                if (part != 0 && slot < 0x100 && slot != 19) preset.parts.push_back({uint8_t(slot), part});
             }
             out.push_back(std::move(preset));
         }

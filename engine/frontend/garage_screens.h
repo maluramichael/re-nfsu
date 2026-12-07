@@ -1,7 +1,10 @@
 #pragma once
-// Die Garage auf den Originalpaketen: MU_Garage (Knoten), Visual, Karosserie, Zubehör, Felgenmarken, Teileliste und
-// Lackwahl (PC_ColorPicker). Füllt die Pakete aus game/parts_shop.h und wertet die Tasten aus; welches Paket läuft,
-// steht in package(). Ohne Grafik, belegt in docs/module-garage.md.
+// Die Garage auf den Originalpaketen: MU_Garage (Knoten), Visual, Karosserie, Zubehör, Felgenmarken, Teileliste,
+// Lackmenü (MU_GaragePaintMod) und Farbwahl (PC_ColorPicker), die Vinylseiten (MU_GarageVinyl*) und die
+// Aufkleberseiten (MU_GarageDecals_*). Füllt die Pakete aus game/parts_shop.h und game/livery_shop.h und wertet die
+// Tasten aus; welches Paket läuft, steht in package(). Ohne Grafik, belegt in docs/module-garage.md.
+// garage_screens.cpp: Teile und Farben; garage_livery_screens.cpp: Vinyls und Aufkleber.
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -9,8 +12,10 @@
 #include <vector>
 
 #include "assets/car_parts.h"
+#include "assets/style_rewards.h"
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
+#include "game/livery_shop.h"
 #include "game/parts_shop.h"
 
 namespace nfsu::frontend {
@@ -26,13 +31,15 @@ public:
         Leave,        // Garage verlassen
         Performance,  // Leistungsteile (nur Karriere)
     };
-    // Meldungsfenster: Rückfrage vor dem Kauf (Pakettext "Install this part now?") oder zu wenig Geld.
+    // Meldungsfenster: Rückfrage (Rücktaste = nein), Meldung mit OK oder Wahl zwischen zwei Knöpfen.
     struct Dialog {
-        uint32_t message = 0;  // Sprachtext, 0 = Text des Pakets
+        uint32_t message = 0;  // Sprachtext, 0 = Text des Pakets ("Install this part now?")
         bool question = false;
+        uint32_t first = 0, second = 0;  // Beschriftung beider Knöpfe; Rücktaste bricht ab (cancel)
     };
 
-    void set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars);
+    void set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars,
+                  std::vector<StyleReward> rewards = {});
     // false ohne Teiledaten oder bei unbekanntem Auto.
     bool open(Career& career, const std::string& car, bool career_mode);
     void close();
@@ -40,35 +47,68 @@ public:
     bool career_mode() const { return shop_ && shop_->career_mode(); }
 
     const char* package() const;
+    // Seiten mit eigener unterer Leiste (Farbwahl, Vinylebenen).
+    bool own_bar() const;
     // Paket der Seite füllen; bar = MU_HorizontalBrowserBack.fng, back = GarageMain.fng.
     void show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language);
 
     void move(int dx, int dy);
-    // Taste "C": in der Lackwahl die Lackart wechseln, in CUSTOMIZE RIDE am Knoten "Change to stock".
-    void extra();
+    // Taste "C": Farbgruppe wechseln, Vinyl färben, Aufkleber schwarz oder weiß, in CUSTOMIZE RIDE am Knoten
+    // "Change to stock".
+    Result extra();
     Result accept();
     Result back();
     std::optional<Dialog> take_dialog();
-    void answer(bool yes);
+    Result answer(bool yes);
+    void cancel();  // Meldungsfenster mit zwei Knöpfen ohne Wahl geschlossen
     bool take_save_request();
 
     const std::string& car() const;
     // Teile des gezeigten Autos mit der Vorschau des markierten Teils.
     CarPartChoices preview() const;
     GarageView view() const;
-    // Markiertes Teil der Liste oder Lackwahl, sonst nullptr.
+    // Markiertes Teil der Liste, Farbwahl oder Vinylliste, sonst nullptr.
     const ShopItem* selected() const;
     size_t index() const { return pages_.empty() ? 0 : pages_.back().index; }
 
 private:
-    enum class Kind { Hub, Visual, Body, Accessories, RimBrands, Parts, Paint };
+    enum class Kind {
+        Hub,
+        Visual,
+        Body,
+        Accessories,
+        RimBrands,
+        Parts,
+        PaintMod,
+        Paint,
+        VinylLayers,
+        VinylType,
+        VinylGroup,
+        VinylList,
+        DecalZones,
+        DecalLayout,
+        DecalPlace,
+        DecalBrands,
+    };
     struct Page {
         Kind kind = Kind::Hub;
         size_t index = 0;
         PartCategory category = PartCategory::FrontBumper;
         uint32_t brand = 0;  // Felgenmarke
-        int finish = 0;      // Lackart
         std::string icon;    // Symbol der Teileliste (Eintrag der Seite davor)
+        // Farbwahl
+        PaintArea area = PaintArea::Body;
+        int finish = 0;                    // Nummer der Farbgruppe
+        int vinyl_layer = -1;              // >= 0: Vinylfarben dieser Menüebene (auch für die Vinylseiten)
+        int colour = 0, colour_count = 1;  // Vinyls: welche Farbe gerade gewählt wird
+        std::array<uint32_t, 4> picked{};
+        // Vinyls
+        VinylType type = VinylType::Side;
+        int group = 0;
+        // Aufkleber
+        DecalZone zone = DecalZone::Windshield;
+        int layout = 0, place = 0;
+        bool black = false;
     };
     // Eintrag einer Auswahlseite.
     struct Entry {
@@ -77,27 +117,75 @@ private:
         std::string icon;
         Page next;
         bool performance = false;
+        bool locked = false;
+    };
+    // Was eine Rückfrage bei "ja" tut.
+    enum class Ask {
+        None,
+        BuyPart,
+        CustomHood,
+        BuyColours,
+        ApplyColours,
+        ReplaceVinyl,
+        InstallVinyl,
+        RemoveHood,
+        ClearZone,
+        Decal,
     };
 
+    Kind kind() const { return pages_.empty() ? Kind::Hub : pages_.back().kind; }
+    bool is_list(Kind kind) const;
     std::vector<Entry> entries() const;
+    std::vector<Entry> livery_entries() const;
     const std::vector<ShopItem>& items() const;
     size_t count() const;
+    LiveryShop livery() const { return LiveryShop(*shop_, rewards_); }
     void enter(Page page);
     void select_installed();
+    void ask(Ask what, Dialog dialog);
+    void notice(uint32_t message);
+    void changed();  // gespeichert werden muss, Listen neu
+    // Teile und Farben
+    Result accept_part();
+    Result accept_colour();
+    void install();
+    void apply_colours();
+    int colour_level_to_buy() const;
+    uint32_t colour_group() const;
+    // Vinyls und Aufkleber
+    Result accept_entry(const Entry& entry);
+    Result accept_layer();
+    Result accept_vinyl();
+    Result accept_decal();
+    Result open_zone(Page page);
+    Result open_layout(const Page& page);
+    Result pop_to(Kind kind);
+    void livery_move(int dx, int dy);
+    CarPartChoices livery_preview() const;
+    const std::vector<DecalBrand>& brands() const;
+    const CarPart* decal_at(size_t index) const;  // nullptr = "Remove Decal"
+    void select_brand(Page& page) const;
+
     void show_list(PackagePlayer& page, const LanguageTable& language);
     void show_parts(PackagePlayer& page);
-    void show_paint(PackagePlayer& page);
-    void install();
+    void show_paint(PackagePlayer& page, const LanguageTable& language);
+    void show_layers(PackagePlayer& page, const LanguageTable& language);
+    void show_vinyls(PackagePlayer& page);
+    void show_decals(PackagePlayer& page, const LanguageTable& language);
 
     std::shared_ptr<const CarPartDatabase> parts_;
     std::vector<CarTypeInfo> cars_;
+    std::vector<StyleReward> rewards_;
     Career* career_ = nullptr;
     std::unique_ptr<PartsShop> shop_;
     std::vector<Page> pages_;
     mutable std::vector<ShopItem> items_;
     mutable bool items_valid_ = false;
+    mutable std::vector<DecalBrand> brands_;
     std::optional<Dialog> dialog_;
-    bool asking_ = false;
+    Ask asking_ = Ask::None;
+    Page asked_;  // Seite, die nach "ja" geöffnet wird
+    bool hood_confirmed_ = false;
     bool save_ = false;
 };
 

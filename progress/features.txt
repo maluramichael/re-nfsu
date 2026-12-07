@@ -57,8 +57,8 @@ Career | Direct event start and unattended career runs for testing | career_next
 Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
 Customise | Body kits, spoilers, hoods and roof scoops | parts_shop_career,parts_shop_categories,garage_buy_and_install,garage_all_parts_assemble
 Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dynamics_upgrades
-Customise | Paint and body parts colours | -
-Customise | Vinyls and decals | -
+Customise | Paint and body parts colours | livery_paint_rules,livery_car_assembly,garage_paint_screens
+Customise | Vinyls and decals | livery_vinyl_rules,livery_decal_rules,garage_vinyl_screens,garage_decal_screens,garage_livery_icons
 Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,garage_all_parts_assemble,garage_icons
 Game | Save and load | career_rules_and_save
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks

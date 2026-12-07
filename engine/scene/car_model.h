@@ -39,6 +39,12 @@ public:
     // Lädt die geteilten Texturen in den Cache. Einmal je TextureCache aufrufen, vor dem ersten CarModel.
     void upload_textures(TextureCache& textures) const;
     bool has_texture(uint32_t hash) const { return alpha_.count(hash) != 0; }
+    // Geteilte Textur (z. B. die Hautvorlage DUMMY_SKIN1), nullptr, wenn es sie nicht gibt.
+    const TextureImage* shared_texture(uint32_t hash) const {
+        for (const TextureImage& t : textures_)
+            if (t.hash == hash) return &t;
+        return nullptr;
+    }
     // Alpha-Angaben einer geteilten Textur (TPK-Record +0x55/+0x56); leer, wenn unbekannt.
     TextureAlpha texture_alpha(uint32_t hash) const;
 
@@ -60,8 +66,8 @@ struct CarOptions {
     bool brake_lights = false;             // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
     int traffic_skin = 1;                  // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
     // Teile eines Presets (assets/car_presets.h) oder aus der Garage (game/car_customization.h): (Slot, Teilhash
-    // CarPart +8), dazu Scheibentönung (115) und Neon (116). Ersetzt Serienteil, paint und rim
-    // für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h); die
+    // CarPart +8), dazu Scheibentönung (115), Neon (116) und die Teilefarben (37..41). Ersetzt Serienteil, paint und
+    // rim für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h); die
     // Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten. Nennt Slot 30 einen Hash ohne Teil, bleibt der Tuner
     // unlackiert wie im Spiel (Haut DUMMY_SKIN1, Material DEFAULT).
     std::vector<std::pair<uint8_t, uint32_t>> parts;

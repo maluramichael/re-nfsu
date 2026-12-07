@@ -142,7 +142,7 @@ private:
     void open_career_dialog();
     void open_dialog(uint32_t message, bool question);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
-    enum class Question { None, DeleteProfile, LogOut, Quit };
+    enum class Question { None, DeleteProfile, LogOut, Quit, Garage };
     void open_question(Question question, const std::u16string& text);
     void press_dialog(MenuKey key);
     void press_profile(MenuKey key);

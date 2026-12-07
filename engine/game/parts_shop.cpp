@@ -1,11 +1,17 @@
 #include "game/parts_shop.h"
 
+#include <algorithm>
+
 #include "core/hash.h"
 
 namespace nfsu {
 namespace {
 // Felgenmarken liegen als Teile im Slot 118 (WHEEL_MANUFACTURER, Slotnamen Speed.exe 0x6f0970).
 constexpr uint8_t kRimBrandSlot = 118;
+// Zeile der Preisliste für Farben und für das Endrohr.
+constexpr int kPaintRow = 0, kExhaustRow = 2;
+// Leistungspfade mit eigenem Sichtteil: Motor und Bremsen (career.h).
+constexpr int kEnginePath = 2, kBrakePath = 8;
 // Wagen ohne Platz für die großen Spoiler (Heckklappe): CarTypeInfo-Index 0, 1 und 5 (0x507540, "NOHATCHBACK").
 bool is_hatchback(int car_index) {
     return car_index == 0 || car_index == 1 || car_index == 5;
@@ -69,7 +75,7 @@ int visual_price_row(int slot) {
         case 17:  // Felgen
             return 3;
         case 30:  // Lack
-            return 0;
+            return kPaintRow;
         case 31:  // Vinyls, vier Ebenen
         case 32:
         case 33:
@@ -88,6 +94,28 @@ uint32_t paint_finish(int index) {
     return string_hash(index == 1 ? "METAL" : index == 2 ? "PEARL" : "GLOSS");
 }
 
+uint8_t paint_slot(PaintArea area) {
+    switch (area) {
+        case PaintArea::Body:
+            return uint8_t(CarSlot::BasePaint);
+        case PaintArea::Rims:
+            return uint8_t(CarSlot::PaintRim);
+        case PaintArea::Spoiler:
+            return uint8_t(CarSlot::PaintSpoiler);
+        case PaintArea::Engine:
+            return uint8_t(CarSlot::PaintEngine);
+        case PaintArea::Calipers:
+            return uint8_t(CarSlot::PaintBrake);
+        case PaintArea::Muffler:
+            return uint8_t(CarSlot::PaintExhaust);
+    }
+    return 0;
+}
+
+uint32_t vinyl_colour_brand() {
+    return string_hash("VINYL");
+}
+
 std::vector<const CarPart*> PartsShop::rim_brands() const {
     std::vector<const CarPart*> out;
     for (const CarPart& p : db_.parts())
@@ -98,18 +126,102 @@ std::vector<const CarPart*> PartsShop::rim_brands() const {
 ShopItem PartsShop::item(const CarPart& p) const {
     ShopItem out;
     out.part = &p;
+    out.slot = p.slot;
     out.level = p.level;
     // Das Serienteil steht nicht im Spielstand: Level 0 im eigenen Auto, bei Tönung und Neon der Eintrag "Stock"/"No".
-    // Beim Lack ist es der Vorgabelack: ihn zeigt das Auto ohne Wahl.
-    out.choice = p.level == 0 || p.name == kDefaultCarPaint ? 0 : p.part_hash;
+    out.choice = p.level == 0 ? 0 : p.part_hash;
     const int row = visual_price_row(p.slot);
     out.locked = !career_.part_unlocked(row, p.level);
     if (career_mode_ && out.choice && !career_.garage().owned.count(Garage::owned_key(p.slot, p.part_hash)))
-        out.price = career_.part_price(row, p.level);
+        out.price = out.tag = career_.part_price(row, p.level);
+    return out;
+}
+
+bool PartsShop::colour_level_bought(int level) const {
+    return career_.garage().paint_level_bought(level) || career_.finished();
+}
+
+// IsPaintLocked 0x4d7eb0: Stufe 3 gibt auch Stufe 2 frei. CUSTOMIZE RIDE zeigt nur gekaufte Stufen (0x4d8440).
+bool PartsShop::colour_level_open(int level) const {
+    if (level < 2) return true;
+    const bool unlocked =
+        career_.part_unlocked(kPaintRow, level) || (level == 2 && career_.part_unlocked(kPaintRow, 3));
+    return unlocked && (career_mode_ || colour_level_bought(level));
+}
+
+std::vector<ShopItem> PartsShop::colours(uint32_t group, uint8_t slot) const {
+    std::vector<ShopItem> out;
+    for (const CarPart& p : db_.parts()) {
+        if (p.slot != uint8_t(CarSlot::BasePaint) || p.brand_hash != group || p.level >= 4) continue;
+        ShopItem i;
+        i.part = &p;
+        i.slot = slot;
+        i.level = p.level;
+        // Beim Grundlack ist der Vorgabelack die Serie: ihn zeigt das Auto ohne Wahl.
+        i.choice = slot == uint8_t(CarSlot::BasePaint) && p.name == kDefaultCarPaint ? 0 : p.part_hash;
+        i.locked = !colour_level_open(p.level);
+        i.buy_level = career_mode_ && !i.locked && !colour_level_bought(p.level);
+        if (i.buy_level) i.tag = career_.part_price(kPaintRow, p.level);
+        out.push_back(i);
+    }
+    return out;
+}
+
+bool PartsShop::area_offered(PaintArea area) const {
+    switch (area) {
+        case PaintArea::Engine:
+            return career_.finished() || career_.upgrade_unlocked(kEnginePath, 1);
+        case PaintArea::Calipers:
+            return career_.finished() || career_.upgrade_unlocked(kBrakePath, 1);
+        case PaintArea::Muffler:
+            return career_.part_unlocked(kExhaustRow, 1);
+        default:
+            return true;
+    }
+}
+
+// 0x50c5f0: die Teile der Slots 11, 15, 17 müssen über Serie sein; Motor und Bremse hängen am Leistungstuning, das
+// nur das Karriereauto hat.
+bool PartsShop::area_paintable(PaintArea area) const {
+    switch (area) {
+        case PaintArea::Body:
+            return true;
+        case PaintArea::Rims:
+            return part_choice(installed(), uint8_t(CarSlot::Wheel)) != 0;
+        case PaintArea::Spoiler:
+            return part_choice(installed(), uint8_t(CarSlot::Spoiler)) != 0;
+        case PaintArea::Muffler:
+            return part_choice(installed(), uint8_t(CarSlot::Exhaust)) != 0;
+        case PaintArea::Engine:
+            return career_mode_ && career_.levels()[kEnginePath] > 0;
+        case PaintArea::Calipers:
+            return career_mode_ && career_.levels()[kBrakePath] > 0;
+    }
+    return false;
+}
+
+std::vector<uint32_t> PartsShop::paint_groups(PaintArea area) const {
+    switch (area) {
+        case PaintArea::Rims:
+            return {string_hash("RIM")};
+        case PaintArea::Engine:
+            return {string_hash("HOSE")};  // die Teile heißen HOSES_L1_COLOR01.., die Marke HOSE
+        case PaintArea::Calipers:
+            return {string_hash("CALIPER")};
+        case PaintArea::Muffler:
+            return {string_hash("MUFFLER")};
+        default:
+            break;
+    }
+    std::vector<uint32_t> out{paint_finish(0)};
+    // METALLIC gibt es ab Stufe 2, PEARL ab Stufe 3 (0x4d7b70).
+    for (int level = 2; level <= 3; ++level)
+        if (colour_level_open(level)) out.push_back(paint_finish(level - 1));
     return out;
 }
 
 std::vector<ShopItem> PartsShop::items(PartCategory category, uint32_t brand) const {
+    if (category == PartCategory::Paint) return colours(brand, uint8_t(CarSlot::BasePaint));
     const uint8_t slot = category_slot(category);
     const uint32_t car_hash = car_.hash();
     std::vector<ShopItem> own, shared;
@@ -118,9 +230,6 @@ std::vector<ShopItem> PartsShop::items(PartCategory category, uint32_t brand) co
         const bool mine = p.car_hash == car_hash;
         bool take = false;
         switch (category) {
-            case PartCategory::Paint:
-                take = p.brand_hash == brand;
-                break;
             case PartCategory::Neon:
             case PartCategory::WindowTint:
                 take = true;  // nur geteilte Teile, auch "No Neon" und "WINDOW TINT STOCK" (0x507540, Fälle 9, 10)
@@ -148,7 +257,7 @@ std::vector<ShopItem> PartsShop::items(PartCategory category, uint32_t brand) co
         if (category == PartCategory::Spoiler && is_hatchback(car_.index) && p.brand_hash == string_hash("NOHATCHBACK"))
             continue;
         // CUSTOMIZE RIDE: Teile über Stufe 1 nur mit Besitz oder nach dem Finale (0x507540, Zweig [0x745e40] == 2).
-        if (!career_mode_ && category != PartCategory::Paint && p.level > 1 && !owned && !career_.finished()) continue;
+        if (!career_mode_ && p.level > 1 && !owned && !career_.finished()) continue;
         (mine ? own : shared).push_back(item(p));
     }
     own.insert(own.end(), shared.begin(), shared.end());
@@ -164,24 +273,33 @@ CarPartChoices& PartsShop::choices() {
 }
 
 bool PartsShop::is_installed(const ShopItem& item) const {
-    return item.part && part_choice(installed(), item.part->slot) == item.choice;
+    return item.part && part_choice(installed(), item.slot) == item.choice;
 }
 
 CarPartChoices PartsShop::preview(const ShopItem& item) const {
     CarPartChoices out = installed();
-    if (item.part) set_part_choice(out, item.part->slot, item.choice);
+    if (item.part && !item.locked && !item.buy_level) set_part_choice(out, item.slot, item.choice);
+    // Gesperrte Karosserieteile zeigt die Liste trotzdem am Auto.
+    if (item.part && item.locked && item.part->slot != uint8_t(CarSlot::BasePaint))
+        set_part_choice(out, item.slot, item.choice);
     return out;
 }
 
 Purchase PartsShop::install(const ShopItem& item) {
-    if (!item.part || item.locked) return Purchase::Locked;
+    if (!item.part || item.locked || item.buy_level) return Purchase::Locked;
     Purchase result = Purchase::Installed;
     if (item.price > 0) {
         if (!career_.spend(item.price)) return Purchase::NoMoney;
         result = Purchase::Bought;
     }
-    if (career_mode_ && item.choice) career_.garage().owned.insert(Garage::owned_key(item.part->slot, item.choice));
-    set_part_choice(choices(), item.part->slot, item.choice);
+    if (career_mode_ && item.choice && item.price > 0)
+        career_.garage().owned.insert(Garage::owned_key(item.slot, item.choice));
+    set_part_choice(choices(), item.slot, item.choice);
+    // "Installing a custom hood will remove all hood decals."
+    if (item.slot == uint8_t(CarSlot::Hood) && item.choice) {
+        set_part_choice(choices(), uint8_t(CarSlot::DecalHood), 0);
+        for (int k = 0; k < 8; ++k) set_part_choice(choices(), uint8_t(int(CarSlot::DecalTexture) + k), 0);
+    }
     return result;
 }
 
