@@ -1,6 +1,7 @@
 // Die Szenarien aus validate/scenarios als Testfälle (re-playbook HANDBUCH.md Abschnitt 16): nfsu_validate führt
 // jedes offscreen aus (Strecke laden, Kamera, Bilder, "expect"-Zeilen), der Fall besteht bei Exit 0. Der
-// Kindprozess erbt die Speichergrenze des Testprogramms.
+// Kindprozess erbt die Speichergrenze des Testprogramms. Ohne D3D9-Gerät endet er mit kExitNoDevice, der Fall gilt
+// dann als übersprungen (no_device.h).
 #include <windows.h>
 
 #include <string>
@@ -8,6 +9,7 @@
 
 #include "check.h"
 #include "core/file.h"
+#include "gfx/device.h"
 
 namespace nfsu::test {
 namespace {
@@ -36,6 +38,7 @@ void run_scenario(const std::string& game_dir, const std::string& name) {
     GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
+    if (code == kExitNoDevice) throw NoDeviceError("nfsu_validate bekam kein Gerät");
     check(finished && code == 0, name + ": Szenario läuft durch (Exit " + std::to_string(code) + ")");
 }
 

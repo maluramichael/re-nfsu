@@ -92,7 +92,9 @@ Unattended runs never take focus, never go fullscreen and make no sound (`core/b
 
 Without arguments it runs `format`, `tidy` and `asan`; `-Only <steps>` picks steps. The tests run without game data unless `-Full` is given, which also adds `leak`. Each test process is limited to 3 GB (`NFSU_TEST_MEM_MB`). A false positive of the linter gets a `NOLINTNEXTLINE(check): reason` at the place.
 
-The code has not been reformatted in one go yet, so the `format` step still fails on most files. Until that commit exists and is listed in `.git-blame-ignore-revs`, the pre-push hook does not call `check.ps1`. CI does not run the checks.
+The pre-push hook runs the default steps, CI runs `-Full` without game data. A run in which no test case ran fails.
+
+A test case that gets no Direct3D 9 device (`D3DERR_NOTAVAILABLE` or `D3DERR_DEVICELOST` from `CreateDevice`, for example while the screen sleeps) is reported as skipped, not as passed: `tests/no_device.h` moves it to `skipped` in `test-results.json`, so `tools/progress.py` does not record the run. `nfsu_validate` ends with exit code 77 in that case. Every other device error stays a failure.
 
 ## Where to read more
 

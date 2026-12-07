@@ -2,10 +2,8 @@
 #include "platform/joystick.h"
 
 // initguid.h: die GUIDs aus dinput.h (IID, Achsen für c_dfDIJoystick) hier definieren; dxguid.lib fehlt im XP-SDK.
-// clang-format off: initguid.h muss vor dinput.h stehen, sonst fehlen die GUIDs beim Linken.
 #include <initguid.h>
 #include <dinput.h>
-// clang-format on
 
 #include "core/log.h"
 

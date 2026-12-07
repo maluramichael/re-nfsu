@@ -226,6 +226,8 @@ public:
             bool ok = true;
             try {
                 ok = run_item(item);
+            } catch (const NoDeviceError&) {
+                throw;  // ohne Gerät ist jeder weitere Bildschritt zwecklos
             } catch (const std::exception& e) {
                 issue("fehler", e.what());
                 ok = false;
@@ -459,6 +461,9 @@ int main(int argc, char** argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     try {
         return run(argc, argv);
+    } catch (const NoDeviceError& e) {
+        std::fprintf(stderr, "Kein D3D9-Gerät: %s\n", e.what());
+        return kExitNoDevice;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "Fehler: %s\n", e.what());
         return 2;

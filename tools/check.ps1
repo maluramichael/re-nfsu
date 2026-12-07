@@ -3,22 +3,24 @@
 #   pwsh -File tools/check.ps1 -Full           dazu die Leckprüfung, Tests mit Spieldaten, wenn vorhanden (CI)
 #   pwsh -File tools/check.ps1 -Fix            formatiert alle Dateien
 #   pwsh -File tools/check.ps1 -Only format,tidy [-All]     einzelne Schritte; -All: Lint über alle Dateien
-#   -Base <ref>   womit "geändert" verglichen wird (Vorgabe origin/master)
+#   -Base <ref>   womit "geändert" verglichen wird (Vorgabe: der zuletzt gepushte Stand des Zweigs, sonst origin/master)
 # Alle Werkzeuge kommen aus Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 mit ASan), nichts aus dem PATH,
 # damit lokal und auf GitHub dieselben Fassungen laufen. Prüf-Builds liegen in .local/build-check (höchstens 4 Jobs).
 # Vorlage: re-playbook/templates/tools/check.ps1. Im Projekt nur den Block "Projekt" anpassen.
-param([string[]]$Only = @(), [switch]$Full, [switch]$Fix, [switch]$All, [string]$Base = "origin/master")
+param([string[]]$Only = @(), [switch]$Full, [switch]$Fix, [switch]$All, [string]$Base = "")
 $ErrorActionPreference = "Stop"
 
 # Projekt
 $Arch = "x86"                          # x64 für Projekte ohne XP-Ziel
 $Folders = "engine|app|launcher|setup|tests|common|winui|validate"   # eigener Code
+$Extensions = "c|cpp|h"                # z. B. "c|cpp|h|inc"
 $TestExe = ".local/bin-{0}/nfsu_test.exe"    # {0} = asan oder leak; alle Exes der Prüf-Builds liegen dort (ReCheck.cmake)
 $DataDir = ".local/game"               # Spielordner; nur mit -Full, sonst laufen die Tests ohne Spieldaten
+$TestArgs = @("{data}")               # nfsu_test <spielordner> [filter] (common/src/test_main.cpp)
 $BackgroundEnv = "NFSU_BACKGROUND"     # Abschnitt 18
 $CmakeArgs = @()
-$TidyTargets = @("nfsu_shaders")        # erzeugte Header, die clang-tidy zum Lesen braucht
-$BuildGate = "re-nfsu-build"            # dieselbe Sperre wie tools/build.ps1 (höchstens zwei Builds)
+$TidyTargets = @("nfsu_shaders")       # erzeugte Header, die clang-tidy zum Lesen braucht
+$BuildGate = "re-nfsu-build"           # dieselbe Sperre wie tools/build.ps1 (höchstens zwei Builds)
 # Testläufe höchstens 3 GB je Prozess (Job Object, re/mem_limit.h); nur ein kleinerer Wert von außen bleibt.
 if (-not $env:NFSU_TEST_MEM_MB -or [int]$env:NFSU_TEST_MEM_MB -le 0 -or [int]$env:NFSU_TEST_MEM_MB -gt 3072) { $env:NFSU_TEST_MEM_MB = "3072" }
 
@@ -34,7 +36,7 @@ $llvm = "$vs\VC\Tools\Llvm\x64\bin"
 if (-not (Test-Path "$llvm\clang-tidy.exe")) { throw "clang-format/clang-tidy fehlen (Visual-Studio-Komponente 'C++ Clang tools for Windows')" }
 
 $steps = if ($Fix) { @("format") } elseif ($Only.Count) { $Only -split "," } elseif ($Full) { @("format", "tidy", "asan", "leak") } else { @("format", "tidy", "asan") }
-$sources = @(git ls-files --cached --others --exclude-standard | Where-Object { $_ -match "^($Folders)/.*\.(c|cpp|h)$" -and (Test-Path $_) })
+$sources = @(git ls-files --cached --others --exclude-standard | Where-Object { $_ -match "^($Folders)/.*\.($Extensions)$" -and (Test-Path $_) })
 if (-not $sources) { throw "keine Quelldateien unter $Folders" }
 
 function Import-VcEnv {
@@ -73,7 +75,9 @@ function Invoke-Tests([string]$mode) {
 	$data = $DataDir
 	if (-not $Full) { $data = ".local/build-check/ohne-daten"; New-Item -ItemType Directory -Force $data | Out-Null }
 	$watch = [Diagnostics.Stopwatch]::StartNew()
-	& (Join-Path $repo ($TestExe -f $mode)) $data | Out-Host
+	# Fremde ASAN_OPTIONS nie übernehmen: continue_on_error=1 listet Funde und endet trotzdem mit 0.
+	Remove-Item env:ASAN_OPTIONS -ErrorAction SilentlyContinue
+	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Out-Host
 	$code = $LASTEXITCODE
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
@@ -101,8 +105,12 @@ foreach ($step in $steps) {
 		"tidy" {
 			$files = $sources
 			if (-not $All) {
-				$from = git merge-base HEAD $Base 2>$null
-				if (-not $from) { Write-Host "Basis '$Base' nicht gefunden, prüfe alle Dateien" }
+				$from = $null
+				foreach ($ref in $(if ($Base) { $Base } else { "@{push}", "origin/master" })) {
+					$from = git merge-base HEAD $ref 2>$null
+					if ($from) { break }
+				}
+				if (-not $from) { Write-Host "keine Vergleichsbasis gefunden, prüfe alle Dateien" }
 				else {
 					# Reine Format-Commits (.git-blame-ignore-revs, volle Hashes) zählen nicht als Änderung, sonst wäre nach
 					# dem ersten "Format" jede Datei neu und jeder alte Lint-Fund Pflicht.
@@ -117,7 +125,7 @@ foreach ($step in $steps) {
 			if (-not $files) { Write-Host "keine geänderten .cpp"; continue }
 			$dir = Initialize-Build "asan"
 			foreach ($t in $TidyTargets) { & $script:cmakeExe --build $dir --target $t | Out-Host; if ($LASTEXITCODE -ne 0) { throw "Build ($t) fehlgeschlagen" } }
-			$db = @((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })
+			$db =@((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })
 			$files = @($files | Where-Object { $db -contains [IO.Path]::GetFullPath((Join-Path $repo $_)) })
 			if (-not $files) { Write-Host "geänderte Dateien gehören zu keinem Ziel"; continue }
 			$m = if ($Arch -eq "x86") { "--extra-arg=-m32" } else { "--extra-arg=-m64" }

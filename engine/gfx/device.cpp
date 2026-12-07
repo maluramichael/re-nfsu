@@ -52,7 +52,11 @@ Device::Device(HWND window, int width, int height) {
         hr = d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING,
                                 &params_, device_.put());
     }
-    if (FAILED(hr)) throw std::runtime_error("CreateDevice fehlgeschlagen, HRESULT " + std::to_string(hr));
+    if (FAILED(hr)) {
+        const std::string what = "CreateDevice fehlgeschlagen, HRESULT " + std::to_string(hr);
+        if (is_no_device(hr)) throw NoDeviceError(what);
+        throw std::runtime_error(what);
+    }
     log_line("D3D9-Gerät %dx%d", width, height);
 }
 

@@ -2,11 +2,23 @@
 #include <d3d9.h>
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 
 #include "gfx/com_ptr.h"
 
 namespace nfsu {
+
+// Direct3D 9 gibt gerade kein Gerät her (Bildschirm im Ruhezustand, Rechner ohne GPU). Tests und nfsu_validate
+// melden dann "übersprungen" (re-playbook HANDBUCH.md Abschnitt 22), jeder andere Fehler bleibt ein Fehler.
+struct NoDeviceError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+constexpr bool is_no_device(HRESULT hr) {
+    return hr == D3DERR_NOTAVAILABLE || hr == D3DERR_DEVICELOST;
+}
+// Exitcode von nfsu_validate bei NoDeviceError. Nicht 3: damit endet auch abort().
+constexpr int kExitNoDevice = 77;
 
 // Direct3D-9-Gerät im Fenster. Ressourcen liegen in D3DPOOL_MANAGED und überstehen ein Reset.
 class Device {
