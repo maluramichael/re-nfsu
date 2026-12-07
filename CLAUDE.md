@@ -24,7 +24,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 ## Öffentlichkeit
 
 - Alles Eingecheckte ist öffentlich, auch `CLAUDE.md`, `docs/` und die ganze History. Nie Zugangsdaten, Tokens, Seriennummern, Rechnernamen oder lokale Pfade. Was nicht raus soll, liegt unter `.local/` oder in `CLAUDE.local.md`.
-- README, LICENSE und NOTICE englisch. Lizenz Apache-2.0 (unveränderter Text in LICENSE), Copyright und Bitte um Nennung von Michael Malura in NOTICE; `common/` behält seine Kopfzeilen (Kopie aus der gemeinsamen Vorlage, nie im Projekt ändern). README unter dem Titel mit den zwei Badges und dem Apache-2.0-Badge. `docs/` bleibt deutsch.
+- README, LICENSE und NOTICE englisch. Lizenz Apache-2.0 (unveränderter Text in LICENSE), Copyright und Bitte um Nennung des Autors in NOTICE; `common/` behält seine Kopfzeilen (Kopie aus der gemeinsamen Vorlage, nie im Projekt ändern). README unter dem Titel mit den zwei Badges und dem Apache-2.0-Badge. `docs/` bleibt deutsch.
 - Keine Spieldaten, Texturen, entschlüsselten `.efx` und nichts zur SafeDisc-Entfernung einchecken. Bildschirmfotos des eigenen Nachbaus gehören nach `docs/images/` (JPEG, in der README verlinkt); die Galerie erzeugt `tools/shots.ps1` aus `docs/images/shots.txt`, vor einem Push mit sichtbaren Änderungen neu aufnehmen. Ganze Tabellen aus der Exe (mehr als etwa 16 Werte) sind ein offener Punkt der Inhaltsprüfung; neue nicht ohne Rückfrage hinzufügen.
 
 ## graphify
