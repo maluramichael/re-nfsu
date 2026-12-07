@@ -1,42 +1,23 @@
 #include "game/player_input.h"
 
 #include <cmath>
-
+#include <cstdlib>
 #include <utility>
 
 #include "platform/window.h"
 
 namespace nfsu {
 
+std::vector<KeyBinding> keyboard_bindings(const ControlBindings& bindings) {
+    std::vector<KeyBinding> out;
+    for (size_t i = 0; i < kGameActionCount; ++i)
+        for (const int vk : bindings.action[i].keys)
+            if (vk != 0) out.push_back({static_cast<GameAction>(i), vk});
+    return out;
+}
+
 const std::vector<KeyBinding>& default_keyboard_bindings() {
-    // Tabelle 0x702c98 (gelesen im Abbild, Zeile: uAppData, DIK). Je Aktion zwei Tasten.
-    static const std::vector<KeyBinding> bindings = {
-        {GameAction::Throttle, VK_UP},       // DIK 0xc8
-        {GameAction::Throttle, VK_NUMPAD8},  // DIK 0x48
-        {GameAction::Brake, VK_DOWN},        // DIK 0xd0
-        {GameAction::Brake, VK_NUMPAD5},     // DIK 0x4c
-        {GameAction::Left, VK_LEFT},         // DIK 0xcb
-        {GameAction::Left, VK_NUMPAD4},      // DIK 0x4b
-        {GameAction::Right, VK_RIGHT},       // DIK 0xcd
-        {GameAction::Right, VK_NUMPAD6},     // DIK 0x4d
-        {GameAction::ShiftUp, VK_INSERT},    // DIK 0xd2
-        {GameAction::ShiftUp, 'A'},          // DIK 0x1e
-        {GameAction::ShiftDown, VK_DELETE},  // DIK 0xd3
-        {GameAction::ShiftDown, 'Z'},        // DIK 0x2c
-        {GameAction::Handbrake, VK_SHIFT},   // DIK 0x36 rechts, 0x2a links
-        {GameAction::Nitrous, VK_SPACE},     // DIK 0x39
-        {GameAction::Nitrous, 'N'},          // DIK 0x31
-        {GameAction::Hud, 'Q'},              // DIK 0x10
-        {GameAction::Hud, '5'},              // DIK 0x06
-        {GameAction::Camera, 'C'},           // DIK 0x2e
-        {GameAction::Camera, VK_RETURN},     // DIK 0x1c
-        {GameAction::LookBack, 'B'},         // DIK 0x30
-        {GameAction::LookBack, VK_CONTROL},  // DIK 0x9d (rechte Strg)
-        {GameAction::Pause, VK_ESCAPE},      // DIK 0x01 (Window schließt bei Esc derzeit das Fenster)
-        {GameAction::Pause, 'P'},            // DIK 0x19
-        {GameAction::Respot, 'R'},           // DIK 0x13
-        {GameAction::Respot, VK_HOME},       // DIK 0xc7
-    };
+    static const std::vector<KeyBinding> bindings = keyboard_bindings(default_bindings());
     return bindings;
 }
 
@@ -58,31 +39,68 @@ void PlayerInput::update() {
     for (const auto& s : sources_) s->poll(current_);
 }
 
-void map_joystick(const JoystickState& j, ActionState& state) {
+float joy_value(const JoystickState& j, const JoyInput& input) {
     constexpr float kDead = 0.1f;
     auto live = [&](float v) { return v > kDead ? (v - kDead) / (1.0f - kDead) : 0.0f; };
-    if (std::fabs(j.x) > kDead) {
-        state.steer_axis = -(j.x > 0 ? live(j.x) : -live(-j.x));
+    const float axes[6] = {j.x, j.y, j.z, j.rx, j.ry, j.rz};
+    switch (input.kind) {
+        case JoyInput::Kind::Button:
+            return (j.buttons & (1u << (input.index & 31))) ? 1.0f : 0.0f;
+        case JoyInput::Kind::AxisPlus:
+            return live(axes[input.index % 6]);
+        case JoyInput::Kind::AxisMinus:
+            return live(-axes[input.index % 6]);
+        case JoyInput::Kind::Pov: {
+            if (j.pov < 0) return 0.0f;
+            const int away = std::abs((j.pov / 100 - input.index * 90 + 540) % 360 - 180);
+            return away < 45 ? 1.0f : 0.0f;
+        }
+        default:
+            return 0.0f;
+    }
+}
+
+JoyInput detect_joy_input(const JoystickState& before, const JoystickState& now) {
+    for (int i = 0; i < 32; ++i)
+        if ((now.buttons & ~before.buttons) & (1u << i)) return {JoyInput::Kind::Button, i};
+    if (before.pov < 0 && now.pov >= 0) return {JoyInput::Kind::Pov, ((now.pov + 4500) / 9000) % 4};
+    const float from[6] = {before.x, before.y, before.z, before.rx, before.ry, before.rz};
+    const float to[6] = {now.x, now.y, now.z, now.rx, now.ry, now.rz};
+    for (int i = 0; i < 6; ++i)
+        if (std::fabs(to[i]) > 0.6f && std::fabs(to[i] - from[i]) > 0.5f)
+            return {to[i] > 0 ? JoyInput::Kind::AxisPlus : JoyInput::Kind::AxisMinus, i};
+    return {};
+}
+
+void map_joystick(const JoystickState& j, ActionState& state, const ControlBindings& bindings) {
+    float left = 0, right = 0;
+    bool pov_used[4] = {};
+    for (size_t i = 0; i < kGameActionCount; ++i) {
+        const GameAction a = static_cast<GameAction>(i);
+        const JoyInput& input = bindings.action[i].joy;
+        if (input.kind == JoyInput::Kind::Pov) pov_used[input.index % 4] = true;
+        const float v = joy_value(j, input);
+        const bool axis = input.kind == JoyInput::Kind::AxisPlus || input.kind == JoyInput::Kind::AxisMinus;
+        // Lenken auf einer Achse bleibt analog (positiv = links), sonst gilt der Eingang wie eine Taste.
+        if (axis && a == GameAction::Left)
+            left = v;
+        else if (axis && a == GameAction::Right)
+            right = v;
+        else if (v > 0)
+            state.raise(a, v);
+    }
+    if (left > 0 || right > 0) {
+        state.steer_axis = left - right;
         state.has_steer_axis = true;
     }
-    state.raise(GameAction::Throttle, live(-j.y));
-    state.raise(GameAction::Brake, live(j.y));
-    constexpr GameAction kButtons[7] = {GameAction::Nitrous, GameAction::Handbrake, GameAction::ShiftDown,
-                                        GameAction::ShiftUp, GameAction::LookBack,  GameAction::Camera,
-                                        GameAction::Respot};
-    for (int i = 0; i < 7; ++i)
-        if (j.buttons & (1u << i)) state.raise(kButtons[i], 1.0f);
     // Steuerkreuz links/rechts wie die Pfeiltasten (90 Grad = rechts, 270 Grad = links).
-    if (j.pov >= 0) {
-        const int deg = j.pov / 100;
-        if (deg > 45 && deg < 135) state.raise(GameAction::Right, 1.0f);
-        if (deg > 225 && deg < 315) state.raise(GameAction::Left, 1.0f);
-    }
+    if (!pov_used[3] && joy_value(j, {JoyInput::Kind::Pov, 3}) > 0) state.raise(GameAction::Left, 1.0f);
+    if (!pov_used[1] && joy_value(j, {JoyInput::Kind::Pov, 1}) > 0) state.raise(GameAction::Right, 1.0f);
 }
 
 void JoystickSource::poll(ActionState& state) {
     JoystickState j;
-    if (joystick_.poll(j)) map_joystick(j, state);
+    if (joystick_.poll(j)) map_joystick(j, state, bindings_);
 }
 
 VehicleControls PlayerInput::controls() const {

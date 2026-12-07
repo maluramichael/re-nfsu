@@ -119,6 +119,10 @@ public:
 - Die FEng-Mischung (MODULATE, Farbreihenfolge B, G, R, A) ist vom Frontend übernommen und dort am Bild geprüft, nicht im PC-Renderer 0x514530 gelesen.
 - Hinweis zum Abbild: Datenadressen im .data/.bss-Bereich sind im Abbild 2 gegenüber dem Ghidra-Projekt um 0x10 verschoben (z. B. 0x73619c dort, 0x736194 im Abbild; 0x737850 dort, 0x737840 im Abbild). Code und .rdata stimmen überein; Konstanten oben sind .rdata.
 
+## Eingabe im Rennen
+
+Tastatur und Joystick lesen eine Belegungstabelle (`engine/config/bindings.h`, Schlüssel `bind_*` in `nfsu.ini`, änderbar unter OPTIONS, Controller, und im Launcher). Die Vorgabe der Tastatur ist die Tabelle 0x702c98, die des Joysticks eine eigene (`game/player_input.h`). Escape pausiert immer, die belegte Pausetaste zusätzlich; die Rücktaste verlässt das Rennen und ist nicht belegbar. Beide Umschalttasten sind für das Fenster dieselbe Taste. Aus den Optionen wirken im Rennen außerdem: Schaltung (Drag fährt immer von Hand), Einheit des Tachos (`HudState::metric`), Kartenmodus (`HudSettings::saved_map_mode`), Verfolgeransicht und Sprungkamera.
+
 ## Integrationsnotiz für app/
 
 `app/` ist nicht geändert. Einbau in `app/race_mode.cpp` (nach dem Aufbau der Szene, Gerät und Strecke bekannt):

@@ -7,6 +7,7 @@
 
 #include "career_direct.h"
 #include "career_store.h"
+#include "config/settings.h"
 #include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
@@ -58,7 +59,11 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
 }  // namespace
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
-    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), border_(ctx.device.get()) {
+    : ctx_(ctx),
+      menu_(ctx.device.get(), ctx.options.data_dir),
+      car_textures_(ctx.device.get()),
+      border_(ctx.device.get()) {
+    menu_.flow().set_settings(&ctx.settings);
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);
     } catch (const std::exception& e) {
@@ -80,6 +85,12 @@ void MenuMode::press_scripted(float dt) {
     key_timer_ = 0.8f;
     const std::string k = ctx_.menu_keys.front();
     ctx_.menu_keys.erase(ctx_.menu_keys.begin());
+    // "key:W" ist die Taste W für die Tastenbelegung, die gerade auf eine Eingabe wartet.
+    if (k.compare(0, 4, "key:") == 0) {
+        log_line("Menü: Eingabe %s", k.c_str());
+        menu_.flow().capture_key(parse_key_name(k.substr(4)));
+        return;
+    }
     frontend::MenuKey key;
     if (!parse_key(k, key)) {
         log_line("Menü: unbekannte Taste '%s' in -keys", k.c_str());
@@ -102,6 +113,7 @@ void MenuMode::update(float dt) {
         ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
     update_car(dt);
     update_camera(dt);
+    update_options();
     if (menu_.flow().take_save_request() && ctx_.career) ctx_.career->save();
     if (auto s = menu_.flow().take_career_start()) {
         start_career_race(*s);
@@ -121,6 +133,16 @@ void MenuMode::update(float dt) {
         next.car_parts = r->parts;
         request(next);
     }
+}
+
+// Änderungen aus OPTIONS übernehmen: Ton und nfsu.ini sofort, Fenster über die Hauptschleife beim Verlassen der
+// Grafik. In der Tastenbelegung gehört Escape dem Menü und schließt nicht das Fenster.
+void MenuMode::update_options() {
+    const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
+    if (changes.audio) ctx_.audio.set_volumes(ctx_.settings.options);
+    if (changes.display) ctx_.display.request(ctx_.settings.display);
+    if (changes.save) ctx_.display.save_options(ctx_.settings.options);
+    ctx_.window.set_escape_closes(menu_.flow().screen() != frontend::Screen::OptionsControls);
 }
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),

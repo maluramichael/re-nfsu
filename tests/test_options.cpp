@@ -1,0 +1,296 @@
+// OPTIONS: Belegungstabelle und ihre Schreibweise in nfsu.ini (config/bindings, config/game_options), Wirkung auf
+// die Eingabe (game/player_input) und die Optionsbildschirme auf den Originalpaketen (frontend/options_screens).
+#include <windows.h>
+
+#include <cmath>
+#include <string>
+
+#include "check.h"
+#include "config/settings.h"
+#include "frontend/feng_hash.h"
+#include "frontend/front_end_flow.h"
+#include "game/player_input.h"
+
+using namespace nfsu;
+using namespace nfsu::frontend;
+using nfsu::test::check;
+
+namespace {
+
+std::string focused(const FrontEndFlow& flow) {
+    const PackagePlayer& p = flow.player();
+    return p.focus() < 0 ? std::string() : p.package().objects[size_t(p.focus())].name;
+}
+
+bool shown(const FrontEndFlow& flow, const std::string& name) {
+    const PackagePlayer& p = flow.player();
+    const int o = p.package().find_object(feng_hash(name));
+    return o >= 0 && p.state(size_t(o)).visible;
+}
+
+std::string text_of(const FrontEndFlow& flow, const std::string& name) {
+    const PackagePlayer& p = flow.player();
+    const int o = p.package().find_object(feng_hash(name));
+    return o < 0 ? std::string() : to_utf8(p.state(size_t(o)).text);
+}
+
+void press(FrontEndFlow& flow, MenuKey key, int times = 1) {
+    for (int i = 0; i < times; ++i) {
+        flow.press(key);
+        flow.update(100);
+    }
+}
+
+// Meldungsfenster prüfen und schließen.
+void expect_dialog(FrontEndFlow& flow, uint32_t message, const std::string& what) {
+    const PackagePlayer* d = flow.dialog();
+    check(d != nullptr, what + ": Meldung offen");
+    if (!d) return;
+    const int o = d->package().find_object(feng_hash("message_blurb"));
+    check(o >= 0 && d->state(size_t(o)).label_hash == message, what + ": richtiger Text");
+    press(flow, MenuKey::Accept);
+    check(flow.dialog() == nullptr, what + ": Enter schließt");
+}
+
+}  // namespace
+
+NFSU_TEST(options_bindings_in_ini) {
+    const ControlBindings& d = default_bindings();
+    check(format_binding(d[GameAction::Throttle]) == "Up, Num 8, Joy Y-",
+          "Vorgabe Gas: " + format_binding(d[GameAction::Throttle]));
+    check(format_binding(d[GameAction::Handbrake]) == "Shift, None, Joy 2", "Handbremse hat eine Taste");
+    for (size_t i = 0; i < kGameActionCount; ++i) {
+        ActionBinding back;
+        check(parse_binding(format_binding(d.action[i]), back) && back == d.action[i],
+              "Rundlauf " + format_binding(d.action[i]));
+    }
+    for (int vk = 1; vk <= 0xfe; ++vk) {
+        const std::string name = key_name(vk);
+        check(name.find_first_of(",;#=") == std::string::npos && parse_key_name(name) == vk, "Tastenname " + name);
+    }
+    ActionBinding b;
+    b.keys = {'X', 0};
+    check(!parse_binding("Up, Nonsense", b) && b.keys[0] == 'X', "unbekannter Name ändert nichts");
+    check(!parse_binding("Backspace", b) && !is_bindable_key(VK_BACK), "die Rücktaste ist nicht belegbar");
+    check(parse_binding("", b) && b == ActionBinding{}, "leer: alles frei");
+    check(parse_binding("None, W, POV Up", b) && b.keys[0] == 0 && b.keys[1] == 'W' &&
+              b.joy == JoyInput{JoyInput::Kind::Pov, 0},
+          "freier erster Platz bleibt frei");
+
+    ControlBindings c = d;
+    c.bind_key(GameAction::Throttle, 0, VK_DOWN);
+    check(c[GameAction::Throttle].keys[0] == VK_DOWN && c[GameAction::Brake].keys[0] == 0 &&
+              c[GameAction::Brake].keys[1] == VK_NUMPAD5,
+          "eine Taste gehört immer nur einer Aktion");
+    c.bind_joy(GameAction::Pause, {JoyInput::Kind::Button, 0});
+    check(c[GameAction::Pause].joy.kind == JoyInput::Kind::Button && !c[GameAction::Nitrous].joy,
+          "ein Joystick-Eingang auch");
+}
+
+NFSU_TEST(options_settings_round_trip) {
+    Settings s;
+    check(s.options.volume[0] == 9 && s.options.volume[5] == 9 && !s.options.manual_transmission &&
+              s.options.track_map == TrackMapMode::ThreeD && s.options.jump_camera == 128,
+          "Vorgaben");
+    check(std::fabs(s.options.gain(VolumeKind::Music) - 0.81f) < 1e-5f &&
+              std::fabs(s.options.gain(VolumeKind::Master) - 0.9f) < 1e-5f,
+          "Lautstärke = Gesamtregler mal Regler");
+    parse_settings(
+        "volume_master = 5\nvolume_music = 0\ntransmission = manual\nspeed_units = mph\ntrack_map = off\n"
+        "drive_camera = bumper\njump_camera = 0\nbind_throttle = W, None, Joy 8\n",
+        s);
+    check(s.options.volume[0] == 5 && s.options.volume[2] == 0 && s.options.manual_transmission &&
+              s.options.speed_in_mph && s.options.track_map == TrackMapMode::Off && s.options.drive_camera == 2 &&
+              s.options.jump_camera == 0 && s.options.bindings[GameAction::Throttle].keys[0] == 'W',
+          "alle Schlüssel gelesen");
+    parse_settings("volume_master = 11\ntransmission = clutch\nbind_throttle = Banana\n", s);
+    check(s.options.volume[0] == 5 && s.options.manual_transmission &&
+              s.options.bindings[GameAction::Throttle].keys[0] == 'W',
+          "ungültige Werte ändern nichts");
+    const std::string text = format_settings(s, "bind_throttle = Up\nmod_dir = mods\n");
+    Settings back;
+    parse_settings(text, back);
+    check(back.options.bindings == s.options.bindings && back.options.volume == s.options.volume &&
+              back.options.speed_in_mph && back.options.drive_camera == 2,
+          "Rundlauf über den Dateitext");
+    check(text.find("bind_throttle = Up\n") == std::string::npos && text.find("mod_dir = mods") != std::string::npos,
+          "alte Zeile ersetzt, unbekannte behalten");
+}
+
+NFSU_TEST(options_bindings_drive_the_input) {
+    ControlBindings b = default_bindings();
+    b.bind_key(GameAction::Throttle, 0, 'W');
+    b.bind_key(GameAction::Throttle, 1, 0);
+    bool w = false, up = false;
+    for (const KeyBinding& k : keyboard_bindings(b)) {
+        w = w || (k.action == GameAction::Throttle && k.virtual_key == 'W');
+        up = up || k.virtual_key == VK_UP;
+    }
+    check(w && !up, "Tastatur folgt der Tabelle: W gibt Gas, die Pfeiltaste nicht mehr");
+
+    // Gas auf Knopf 8, Lenken auf der zweiten X-Achse.
+    b.bind_joy(GameAction::Throttle, {JoyInput::Kind::Button, 7});
+    b.bind_joy(GameAction::Left, {JoyInput::Kind::AxisMinus, 3});
+    b.bind_joy(GameAction::Right, {JoyInput::Kind::AxisPlus, 3});
+    JoystickState j;
+    j.buttons = 1u << 7;
+    j.rx = -1;
+    j.y = -1;
+    ActionState s;
+    map_joystick(j, s, b);
+    check(s.get(GameAction::Throttle) == 1 && s.has_steer_axis && std::fabs(s.steer_axis - 1) < 1e-6f,
+          "Knopf gibt Gas, RX lenkt links");
+
+    JoystickState rest, now;
+    check(!detect_joy_input(rest, now), "nichts betätigt");
+    now.z = 0.55f;
+    check(!detect_joy_input(rest, now), "leicht bewegte Achse zählt nicht");
+    now.z = -0.9f;
+    check(detect_joy_input(rest, now) == JoyInput{JoyInput::Kind::AxisMinus, 2}, "Achse Z-");
+    now.pov = 18000;
+    check(detect_joy_input(rest, now) == JoyInput{JoyInput::Kind::Pov, 2}, "Steuerkreuz unten");
+    now.buttons = 1u << 4;
+    check(detect_joy_input(rest, now) == JoyInput{JoyInput::Kind::Button, 4}, "Knopf 5 geht vor");
+    rest.z = 1;  // Pedal, das in Ruhe voll steht
+    now = rest;
+    check(!detect_joy_input(rest, now), "eine ruhende Achse am Anschlag zählt nicht");
+}
+
+NFSU_TEST_DATA(options_screens_flow) {
+    using Screen = FrontEndFlow::Screen;
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Settings settings;
+    settings.display.width = 1024;
+    settings.display.height = 768;
+    flow.set_settings(&settings);
+    flow.update(3000);
+
+    // Hauptmenü: jeder Knopf hat ein Ziel oder eine Meldung.
+    check(focused(flow) == "QuickRace", "Start auf QUICK RACE");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    expect_dialog(flow, kFeatureDisabledText, "STATISTICS");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    expect_dialog(flow, kFeatureDisabledText, "CUSTOMIZE RIDE");
+    press(flow, MenuKey::Down, 2);
+    check(focused(flow) == "Online", "unten PLAY ONLINE");
+    press(flow, MenuKey::Accept);
+    expect_dialog(flow, kServerDownText, "PLAY ONLINE");
+    press(flow, MenuKey::Up);
+    check(focused(flow) == "Options", "darüber OPTIONS");
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::Options && focused(flow) == "Audio", "OPTIONS: Rubrikenwahl auf AUDIO");
+
+    // EA Trax, Speichern, Credits, Trailer melden sich.
+    press(flow, MenuKey::Down, 5);
+    for (const char* name : {"EATrax", "SavingOptions", "Credits", "GameTrailers"}) {
+        check(focused(flow) == name, std::string("Fokus ") + name);
+        press(flow, MenuKey::Accept);
+        expect_dialog(flow, kFeatureDisabledText, name);
+        press(flow, MenuKey::Down);
+    }
+    check(focused(flow) == "Audio", "umlaufend zurück auf AUDIO");
+
+    // AUDIO: sechs Regler.
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_1", "AUDIO offen");
+    check(shown(flow, "VolSlider_6_9") && !shown(flow, "VolSlider_6_10") && !shown(flow, "OptionName_7"),
+          "sechs Zeilen, neun von zehn Balken");
+    press(flow, MenuKey::Down, 2);
+    press(flow, MenuKey::Left, 3);
+    check(settings.options.volume[size_t(VolumeKind::Music)] == 6 && shown(flow, "VolSlider_3_6") &&
+              !shown(flow, "VolSlider_3_7"),
+          "Musik auf 6");
+    check(flow.take_option_changes().audio, "Ton sofort übernehmen");
+    press(flow, MenuKey::Right, 9);
+    check(settings.options.volume[size_t(VolumeKind::Music)] == 10, "oben Schluss");
+    press(flow, MenuKey::Back);
+    check(flow.screen() == Screen::Options && flow.take_option_changes().save, "Zurück speichert");
+
+    // CAMERA
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    check(text_of(flow, "OptionData_1") == "Far", "Kamera: " + text_of(flow, "OptionData_1"));
+    press(flow, MenuKey::Left);
+    check(settings.options.drive_camera == 2, "links von Far: Bumper Cam");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Right, 3);
+    check(settings.options.jump_camera == kJumpCameraMax, "Sprungkamera ganz auf");
+    press(flow, MenuKey::Left, 6);
+    check(settings.options.jump_camera == 0, "und aus");
+    press(flow, MenuKey::Back);
+
+    // CAR: Schaltung; Stability Control gibt es nicht.
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    press(flow, MenuKey::Right);
+    check(settings.options.manual_transmission && text_of(flow, "OptionData_1") == "Manual", "Handschaltung");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Right);
+    expect_dialog(flow, kFeatureDisabledText, "Stability Control");
+    press(flow, MenuKey::Back);
+
+    // CONTROLLER: Tastenbelegung.
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::OptionsControls && flow.player().package().name == "PC_keyboard_config.fng",
+          "Tastenbelegung offen");
+    check(text_of(flow, "Throttle_map") == "Up" && text_of(flow, "Throttle_map_2") == "Num 8", "Gas: Up, Num 8");
+    press(flow, MenuKey::Down, 2);
+    press(flow, MenuKey::Accept);
+    check(flow.capturing() && text_of(flow, "Throttle_map") == "...", "wartet auf eine Taste");
+    flow.capture_key(VK_BACK);
+    check(flow.capturing(), "Rücktaste lässt sich nicht belegen");
+    flow.capture_key('W');
+    check(!flow.capturing() && settings.options.bindings[GameAction::Throttle].keys[0] == 'W' &&
+              text_of(flow, "Throttle_map") == "W" && flow.take_option_changes().save,
+          "W liegt auf Gas");
+    press(flow, MenuKey::Accept);
+    flow.capture_key(VK_ESCAPE);
+    check(!flow.capturing() && settings.options.bindings[GameAction::Throttle].keys[0] == 'W', "Escape bricht ab");
+    press(flow, MenuKey::Customize);
+    check(settings.options.bindings == default_bindings(), "C stellt die Vorgaben her");
+    // Reiter Joypad.
+    press(flow, MenuKey::Up, 3);
+    press(flow, MenuKey::Right);
+    check(flow.player().package().name == "PC_joypad_config.fng" && text_of(flow, "Throttle_map") == "Joy Y-",
+          "Joypad: Gas auf Joy Y-");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    flow.capture_joy({JoyInput::Kind::Button, 9});
+    check(settings.options.bindings[GameAction::Left].joy == JoyInput{JoyInput::Kind::Button, 9},
+          "Knopf 10 lenkt links");
+    press(flow, MenuKey::Back);
+    check(flow.screen() == Screen::OptionsList && flow.take_option_changes().save, "zurück zu CONTROLLER");
+    press(flow, MenuKey::Back);
+
+    // DISPLAY und Grafik.
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    press(flow, MenuKey::Left);
+    check(settings.options.track_map == TrackMapMode::TwoD, "links von 3-D: 2-D");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Right);
+    check(settings.options.speed_in_mph && text_of(flow, "OptionData_2") == "MPH", "mph");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    expect_dialog(flow, kFeatureDisabledText, "Setup Player HUD");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    check(text_of(flow, "OptionNametext_1") == "Window Mode:" && text_of(flow, "OptionData_2") == "1024 x 768",
+          "Grafik offen");
+    flow.take_option_changes();
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Right);
+    const OptionsChanges changed = flow.take_option_changes();
+    check(settings.display.width == 1280 && settings.display.height == 960 && changed.save && !changed.display,
+          "nächste Größe 1280x960, Fenster noch unverändert");
+    press(flow, MenuKey::Back);
+    check(flow.take_option_changes().display, "beim Verlassen stellt die App das Fenster um");
+    check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_4", "zurück auf Configure Graphics");
+    press(flow, MenuKey::Back);
+    press(flow, MenuKey::Back);
+    check(flow.screen() == Screen::MainMenu && focused(flow) == "Options", "zurück ins Hauptmenü auf OPTIONS");
+}

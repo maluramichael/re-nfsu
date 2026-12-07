@@ -6,7 +6,8 @@ add_library(nfsu_launcher_logic STATIC launcher_logic.cpp launcher_logic.h)
 target_include_directories(nfsu_launcher_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(nfsu_launcher_logic PUBLIC nfsu_engine)
 
-add_executable(re_nfsu_launcher WIN32 main.cpp controls.cpp controls.h resource.h launcher.rc
+add_executable(re_nfsu_launcher WIN32 main.cpp controls.cpp controls.h option_page.cpp option_page.h resource.h
+               launcher.rc
                ${CMAKE_SOURCE_DIR}/winui/dialog.manifest)
 # Das Manifest steckt schon in der .rc; Ninja (tools/check.ps1) bettete es sonst doppelt ein (CVT1100).
 set_source_files_properties(${CMAKE_SOURCE_DIR}/winui/dialog.manifest PROPERTIES HEADER_FILE_ONLY ON)

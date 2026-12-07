@@ -10,6 +10,8 @@
 #include "frontend/feng_player.h"
 #include "frontend/garage_screens.h"
 #include "frontend/language.h"
+#include "frontend/menu_key.h"
+#include "frontend/options_screens.h"
 #include "frontend/screen.h"
 #include "frontend/track_table.h"
 
@@ -25,12 +27,6 @@ struct RaceRequest {
     std::array<int, 11> levels{};  // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
     CarPartChoices parts;          // Optik des Autos aus CUSTOMIZE RIDE
 };
-
-// Customize: Taste für "Customize Car" in der Autowahl (im Spiel JOY_EVENT_FENG_BUTTON1).
-enum class MenuKey { Up, Down, Left, Right, Accept, Back, Customize };
-
-// Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
-enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog };
 
 // Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
 struct MenuCar {
@@ -89,11 +85,17 @@ public:
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins
 
-    // Autowahl, Tuning und Garage zeigen das gewählte Auto in 3D hinter dem Paket.
-    bool shows_car() const {
-        return screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::RideSelect ||
-               screen_ == Screen::Garage;
-    }
+    // OPTIONS (options_screens.h). settings gehört dem Aufrufer.
+    void set_settings(Settings* settings) { options_.set_settings(settings); }
+    OptionsChanges take_option_changes() { return options_.take_changes(); }
+    const OptionsScreens& options() const { return options_; }
+    // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
+    bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
+    void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
+    void capture_joy(const JoyInput& input) { options_.capture_joy(input, *player_); }
+
+    // Autowahl und Tuning zeigen das gewählte Auto in 3D hinter dem Paket.
+    bool shows_car() const { return screen_ == Screen::CarSelect || screen_ == Screen::Tuning; }
     const std::string& car() const;
     // Auto und Optikteile im Hintergrund: gewähltes Auto, Karriereauto oder leer (Hauptmenü).
     std::string shown_car() const;
@@ -115,8 +117,9 @@ private:
     void show_car();
     bool car_locked() const;
     bool track_locked() const;
-    void open_career_dialog();
-    void open_dialog(uint32_t message, bool question);
+    void open_dialog(std::optional<uint32_t> message);
+    void press_options(MenuKey key);
+    void show_main_description();
     void show_tuning();
     void change_level(int step);
     void on_focus_changed();
@@ -146,8 +149,7 @@ private:
     std::array<std::u16string, 9> tuning_labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
     bool tuning_labels_ready_ = false;
     CareerScreens career_;
-    GarageScreens garage_;
-    bool garage_career_ = false;    // Garage aus der Karriere (sonst CUSTOMIZE RIDE)
+    OptionsScreens options_;
     std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;
 };

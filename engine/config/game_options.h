@@ -1,0 +1,57 @@
+#pragma once
+// Die Einstellungen aus dem OPTIONS-Menü des Spiels (Ton, Kamera, Wagen, Anzeige im Rennen, Steuerung). Reine
+// Daten. Jede hat einen Schlüssel in nfsu.ini; option_fields() ist die eine Liste dazu, aus der config/settings
+// liest und schreibt und der Launcher seine Felder baut.
+// Rubriken, Wertebereiche und Vorgaben aus Screen_MU_Options_PC (Speed.exe 0x4ce760 ff.), Fundstellen in
+// docs/module-frontend.md, Abschnitt Optionen.
+#include <array>
+#include <string>
+#include <vector>
+
+#include "config/bindings.h"
+
+namespace nfsu {
+
+// Die sechs Regler der Rubrik AUDIO in ihrer Reihenfolge (0x4d2610..0x4d26b5).
+enum class VolumeKind { Master, Speech, Music, Effects, Car, Tire, Count };
+constexpr size_t kVolumeCount = static_cast<size_t>(VolumeKind::Count);
+constexpr int kVolumeSteps = 10;  // 0..1 in Schritten von 0,1 auf zehn Balken
+
+// Werte des Spiels für die Streckenkarte ([0x7588dc], 0x4d04b0).
+enum class TrackMapMode : int { ThreeD = 1, TwoD = 3, Off = 6 };
+
+// Sprungkamera: 0..255 in Schritten von 64 ([0x758941]), 0 = aus, 128 = Vorgabe.
+constexpr int kJumpCameraMax = 255;
+constexpr int kJumpCameraStep = 64;
+
+struct GameOptions {
+    std::array<int, kVolumeCount> volume{9, 9, 9, 9, 9, 9};  // 0..10, im Abbild alle 0,9
+    bool manual_transmission = false;
+    bool speed_in_mph = false;
+    TrackMapMode track_map = TrackMapMode::ThreeD;
+    int drive_camera = 0;  // 0 Far, 1 Close, 2 Bumper Cam (CameraPov 0..2)
+    int jump_camera = 128;
+    ControlBindings bindings = default_bindings();
+
+    // Wirksame Lautstärke 0..1: Gesamtregler mal Regler (0x5a4d13).
+    float gain(VolumeKind kind) const {
+        const float master = float(volume[0]) / kVolumeSteps;
+        return kind == VolumeKind::Master ? master : master * float(volume[static_cast<size_t>(kind)]) / kVolumeSteps;
+    }
+};
+
+struct OptionField {
+    const char* key;      // Schlüssel in nfsu.ini
+    const char* label;    // Beschriftung im Launcher (englisch)
+    const char* choices;  // erlaubte Werte mit '|' getrennt; leer: Belegungszeile (config/bindings.h)
+};
+
+const std::vector<OptionField>& option_fields();
+const OptionField* find_option_field(const std::string& key);
+
+// Wert eines Schlüssels als Text, leer bei unbekanntem Schlüssel.
+std::string option_value(const GameOptions& o, const std::string& key);
+// false bei unbekanntem Schlüssel oder ungültigem Wert (o bleibt dann unverändert).
+bool set_option(GameOptions& o, const std::string& key, const std::string& value);
+
+}  // namespace nfsu

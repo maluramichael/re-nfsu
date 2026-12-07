@@ -121,18 +121,21 @@ int run() {
              opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
 
     const std::string ini = path_join(exe_directory(), "nfsu.ini");
-    const Settings settings = effective_settings(opt, ini);
+    Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
     Display display(settings.display, opt.background, ini);
     int win_w = 0, win_h = 0;
     display.initial_size(win_w, win_h);
+    settings.display.width = win_w;  // OPTIONS zeigt die Größe, die gilt, auch ohne Eintrag in der ini
+    settings.display.height = win_h;
     Window window("Need for Speed Underground (nfsu)", win_w, win_h);
     Device device(window.handle(), window.width(), window.height());
     display.open(window, device);
     GameAudio audio(window.handle(), opt.data_dir,
                     opt.mute || opt.background);  // Hintergrund: kein Ton  // nach dem Fenster: wird vor ihm zerstört
+    audio.set_volumes(settings.options);
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
-    Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings.traffic};
+    Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings};
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
     std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 
@@ -150,6 +153,11 @@ int run() {
         if (window.take_fullscreen_toggle()) {  // Alt+Enter
             mode->release_device_resources();
             display.toggle(window, device);
+            settings.display.mode = display.settings().mode;  // OPTIONS zeigt den Modus, der gilt
+        }
+        if (display.pending()) {  // OPTIONS: Fenstermodus oder Größe geändert
+            mode->release_device_resources();
+            display.apply_request(window, device);
         }
         if (window.take_resized()) {
             mode->release_device_resources();  // D3DPOOL_DEFAULT-Ziele (Cubemap, Spiegelung, Unschärfe) vor dem Reset

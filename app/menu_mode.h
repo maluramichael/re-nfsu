@@ -28,6 +28,7 @@ private:
     void press_scripted(float dt);
     void update_car(float dt);
     void update_camera(float dt);
+    void update_options();
     void start_career_race(const frontend::CareerStart& start);
 
     Context& ctx_;

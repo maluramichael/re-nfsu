@@ -114,7 +114,7 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 - Antwortarten 1, 0x301 und 0x501 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
 - Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
 - Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge und Bestzeit, kein Rückwärts, keine Mehrstreckenliste. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
-- Andere Hauptmenüknöpfe (Statistik, Optionen, Online) haben kein Ziel. GO UNDERGROUND steht in `module-race.md`, CUSTOMIZE RIDE in `module-garage.md`.
+- Hauptmenü: STATISTICS und CUSTOMIZE RIDE melden "disabled" (Abschnitt Optionen und Hauptmenü).
 - Escape schließt das Fenster (`Window::handle_message`), daher ist "Zurück" die Rücktaste.
 - Maus, DirectInput, Ton (`NotifySoundMessage`) fehlen.
 - Objekttypen außer 1, 2, 5, 9 (Film, Modell, Multi-Image) werden nicht gezeichnet; Objekte mit Flag 0x100000 (Bibliotheksverweis, FUN_00502840) werden wie normale gelesen.
@@ -200,3 +200,54 @@ Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/sc
 - **Schmuck neben dem Logo:** die Ringe (`circle.tga`), die blinkenden Balken und die Pfeile (`arrow3.tga`) im Hauptmenü gehören zum Paket und laufen dort als Schleifenskripte. Im Abbild verweist kein Code auf ihre Objekthashes, sie bleiben also sichtbar.
 - **Tests:** `fe_scene_camera_and_motion` (Augenpositionen, Übergangsdauer, Annäherung, Pendeln), `fe_scene_render` (offscreen: Tunnel und Straße im Bild, Straße bewegt sich).
 - **Noch nicht:** nasse Straße mit Spiegelung (Render-Target 320x240, `_Z`, gespiegeltes Auto), Umgebungskarte mit `_Y`, Flares der Deckenlampen (Typ 9) und der Autolichter, Leerlauf-Orbit nach 30 s (9°/s), Kameras je Garagenkategorie, Ab- und Einfahrt beim Autowechsel, PLATFORM (nur im Underground-Magazin).
+
+## Optionen und Hauptmenü (07.12.2026, Karte 3517)
+
+Gelesen an der Disassembly des eigenen Abbilds und an den Paketen; Funktionsnamen aus dem Caliko06-Klon (Commit `78f6fc3`, `census/names.tsv`, `docs/re/gameflow.md` Abschnitte 6 und 7).
+
+### Hauptmenü
+
+`Screen_MU_Main_PC::NotificationMessage` 0x4b3240: OPTIONS geht nach `MU_OptionsSelector_PC.fng`, STATISTICS nach `MU_UG_StatsScreen.fng`, CUSTOMIZE RIDE nach `MU_MainMenuCarCustomize.fng`, PLAY ONLINE nach `MU_Online_NetworkLogin.fng`. Die Beschreibung unter dem Menü setzt der Code je Knopf (0x4b31b0), das ist jetzt nachgebaut.
+
+| Knopf | Hier |
+|---|---|
+| OPTIONS | Optionen (unten) |
+| PLAY ONLINE | Meldung 0xd97a0791 "The master server is currently down. Please try again later." (die Server gibt es nicht mehr; Wahl des Textes ist unsere) |
+| STATISTICS, CUSTOMIZE RIDE | Meldung 0xf3bd7d4e "Sorry, this feature is currently disabled." |
+
+STATISTICS ist nicht gebaut: der Bildschirm (0x4ea210) zeigt je Rennart Starts, Siege und Stilpunkte, dazu Niederlagen, Gesamtstrecke und Totalschäden aus Zählern des Fahrerprofils (0x7681a8 ff.). Der Karrierestand der Engine hält nur den Zustand je Event, daraus ließen sich keine richtigen Zahlen rechnen.
+
+### Rubrikenwahl und Liste
+
+Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d4610) mit Beschreibung (0x4d44d0). EA GAMES TRAX, SAVE/LOAD, CREDITS und TRAILERS melden "disabled". Die Liste ist `MU_Options_PC.fng`: `Setup` 0x4d0b70 blendet alle zehn Zeilen aus, jede Rubrik zeigt ihre. Die Knöpfe `OptionName_N` reichen Highlight und Unhighlight mit Antwortart 1 an Balken und Beschriftung weiter; `PackagePlayer` wertet diese Art nicht aus, der Bildschirmcode tut es hier selbst.
+
+| Rubrik | Zeilen (Fundstelle) | Wirkung |
+|---|---|---|
+| AUDIO (0x4d1f30) | Volume, Speech and Movie, Music, Sound Effects, Car, Tire Volume; Regler 0 bis 1 in Schritten von 0,1 auf zehn Balken, im Abbild alle 0,9 | wirksam = Gesamt mal Regler (0x5a4d13). Musik und Motor sofort, Filme mit Speech. Sound Effects und Tire sind gespeichert, die Töne dazu fehlen noch |
+| CAMERA (0x4d2700) | Favorite Drive Camera: Far, Close, Bumper Cam (Plätze 0x758928); Jump Cameras: Regler 0 bis 255, Schritt 64 | Startansicht und Stufe der Sprungkamera |
+| CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung. Stability Control gibt es in der Physik nicht (Meldung) |
+| CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Keine Kraftrückmeldung (Meldung) |
+| DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte und Tacho. HUD-Einrichtung und Rangliste fehlen (Meldung) |
+
+Hinter "Configure Graphics Card" stehen die Anzeigeeinstellungen der Engine auf derselben Liste (Titel "GRAPHICS"): Window Mode, Resolution (die fünf Größen aus `PC_graphics.fng` und 1600x900, 1600x1200, 1920x1080), Integer Scaling, Borders. Das ist eine eigene Aufteilung: das Original wählt dort Detailstufe und Auflösung der Grafikkarte. Fenstermodus und Größe wirken beim Verlassen des Bildschirms.
+
+### Tastenbelegung
+
+`PC_keyboard_config.fng` und `PC_joypad_config.fng`: zwölf Aktionen, Tastatur mit erster und zweiter Taste (Primary, Secondary), Joypad mit einem Eingang. Hoch über die erste Zeile führt zu den Reitern, links und rechts wechselt dort Tastatur und Joypad. Enter wartet auf eine Taste bzw. einen Knopf, das Steuerkreuz oder eine bewegte Achse; Escape oder Rücktaste brechen ab; C stellt die Vorgaben des Reiters her. Eine Taste gehört immer nur einer Aktion. Der Reiter "Wheel" ist ohne Funktion, Lenkräder nutzen die Joypad-Belegung.
+
+### Speichern
+
+Alles liegt in `nfsu.ini` (`engine/config/settings.cpp`, Liste in `game_options.cpp`) und wird nach jeder Änderung geschrieben, nicht in Hintergrundläufen (die Anzeige beim Verlassen der Grafik). `-keys` kennt zusätzlich `key:<Name>` für die wartende Tastenbelegung.
+
+### Annahmen und Abweichungen
+
+- Tastennamen sind eigene englische Namen; woher das Spiel seine nimmt, ist nicht gelesen.
+- Bedienung der Belegung (Reiterzeile, C für Vorgaben, eine Taste nur einmal) ist eigene: das Original wird dort mit der Maus bedient (`InitKeyboardConfig` 0x413a70 nicht vollständig gelesen).
+- Die Sprungkamera rastet auf 0, 64, 128, 192, 255; der Regler des Spiels rechnet gleitend mit Schritt 64 und Anschlag.
+- Vorgabe der Tachoeinheit ist KM/H wie bisher.
+- Das Pausemenü blendet "Options" ab, `MU_PauseOptions_PC.fng` ist nicht gebaut.
+
+### Prüfung
+
+`nfsu_test options_` (Schreibweise der ini, Wirkung auf die Eingabe, alle Bildschirme und Meldungen auf den Originalpaketen). Bilder im Bilderordner `3517/`, aufgenommen mit `-keys` und `-shot`.
+

@@ -1,0 +1,106 @@
+#include "config/game_options.h"
+
+#include <cstdlib>
+#include <cstring>
+
+namespace nfsu {
+namespace {
+
+#define NFSU_VOLUMES "0|1|2|3|4|5|6|7|8|9|10"
+
+// Belegungsschlüssel in der Reihenfolge des Bildschirms PC_keyboard_config.fng. Die HUD-Taste fehlt dort
+// (das Feld liegt außerhalb des Bilds), deshalb hat sie keinen Schlüssel.
+struct BindingKey {
+    const char* key;
+    GameAction action;
+};
+constexpr BindingKey kBindingKeys[] = {
+    {"bind_steer_left", GameAction::Left},     {"bind_steer_right", GameAction::Right},
+    {"bind_throttle", GameAction::Throttle},   {"bind_brake", GameAction::Brake},
+    {"bind_handbrake", GameAction::Handbrake}, {"bind_nitrous", GameAction::Nitrous},
+    {"bind_shift_up", GameAction::ShiftUp},    {"bind_shift_down", GameAction::ShiftDown},
+    {"bind_look_back", GameAction::LookBack},  {"bind_camera", GameAction::Camera},
+    {"bind_reset", GameAction::Respot},        {"bind_pause", GameAction::Pause},
+};
+
+constexpr const char* kVolumeKeys[kVolumeCount] = {"volume_master", "volume_speech", "volume_music",
+                                                   "volume_sfx",    "volume_car",    "volume_tire"};
+constexpr const char* kCameras[3] = {"far", "close", "bumper"};
+
+bool one_of(const char* choices, const std::string& value) {
+    const std::string list = std::string("|") + choices + "|";
+    return !value.empty() && value.find('|') == std::string::npos && list.find("|" + value + "|") != std::string::npos;
+}
+
+}  // namespace
+
+const std::vector<OptionField>& option_fields() {
+    static const std::vector<OptionField> fields = {
+        {"volume_master", "Volume", NFSU_VOLUMES},
+        {"volume_speech", "Speech and movie volume", NFSU_VOLUMES},
+        {"volume_music", "Music volume", NFSU_VOLUMES},
+        {"volume_sfx", "Sound effects volume", NFSU_VOLUMES},
+        {"volume_car", "Car volume", NFSU_VOLUMES},
+        {"volume_tire", "Tire volume", NFSU_VOLUMES},
+        {"transmission", "Transmission", "auto|manual"},
+        {"speed_units", "Speedometer units", "kmh|mph"},
+        {"track_map", "Track map", "3d|2d|off"},
+        {"drive_camera", "Drive camera", "far|close|bumper"},
+        {"jump_camera", "Jump camera", "0|64|128|192|255"},
+        {"bind_steer_left", "Steering (left)", ""},
+        {"bind_steer_right", "Steering (right)", ""},
+        {"bind_throttle", "Throttle", ""},
+        {"bind_brake", "Brake/Reverse", ""},
+        {"bind_handbrake", "E-brake", ""},
+        {"bind_nitrous", "Nitrous boost", ""},
+        {"bind_shift_up", "Shift up", ""},
+        {"bind_shift_down", "Shift down", ""},
+        {"bind_look_back", "Look back", ""},
+        {"bind_camera", "Camera change", ""},
+        {"bind_reset", "Reset car", ""},
+        {"bind_pause", "Pause game", ""},
+    };
+    return fields;
+}
+
+const OptionField* find_option_field(const std::string& key) {
+    for (const OptionField& f : option_fields())
+        if (key == f.key) return &f;
+    return nullptr;
+}
+
+std::string option_value(const GameOptions& o, const std::string& key) {
+    for (size_t i = 0; i < kVolumeCount; ++i)
+        if (key == kVolumeKeys[i]) return std::to_string(o.volume[i]);
+    for (const BindingKey& b : kBindingKeys)
+        if (key == b.key) return format_binding(o.bindings[b.action]);
+    if (key == "transmission") return o.manual_transmission ? "manual" : "auto";
+    if (key == "speed_units") return o.speed_in_mph ? "mph" : "kmh";
+    if (key == "track_map")
+        return o.track_map == TrackMapMode::TwoD ? "2d" : o.track_map == TrackMapMode::Off ? "off" : "3d";
+    if (key == "drive_camera") return kCameras[o.drive_camera >= 0 && o.drive_camera < 3 ? o.drive_camera : 0];
+    if (key == "jump_camera") return std::to_string(o.jump_camera);
+    return {};
+}
+
+bool set_option(GameOptions& o, const std::string& key, const std::string& value) {
+    const OptionField* field = find_option_field(key);
+    if (!field) return false;
+    if (!*field->choices) {
+        for (const BindingKey& b : kBindingKeys)
+            if (key == b.key) return parse_binding(value, o.bindings[b.action]);
+        return false;
+    }
+    if (!one_of(field->choices, value)) return false;
+    for (size_t i = 0; i < kVolumeCount; ++i)
+        if (key == kVolumeKeys[i]) o.volume[i] = std::atoi(value.c_str());
+    if (key == "transmission") o.manual_transmission = value == "manual";
+    if (key == "speed_units") o.speed_in_mph = value == "mph";
+    if (key == "track_map")
+        o.track_map = value == "2d" ? TrackMapMode::TwoD : value == "off" ? TrackMapMode::Off : TrackMapMode::ThreeD;
+    if (key == "drive_camera") o.drive_camera = value == "close" ? 1 : value == "bumper" ? 2 : 0;
+    if (key == "jump_camera") o.jump_camera = std::atoi(value.c_str());
+    return true;
+}
+
+}  // namespace nfsu

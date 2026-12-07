@@ -5,6 +5,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "frontend/career_map.h"
+#include "game/player_input.h"
 #include "platform/window.h"
 
 namespace nfsu::frontend {
@@ -54,11 +55,48 @@ void FrontEnd::handle_input(const Window& window) {
     const int vk[7] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C'};
     const MenuKey key[7] = {MenuKey::Up,     MenuKey::Down, MenuKey::Left,     MenuKey::Right,
                             MenuKey::Accept, MenuKey::Back, MenuKey::Customize};
+    if (flow_.capturing()) {
+        capture(window);
+        // Die aufgenommene Taste darf nicht gleich auch das Menü steuern.
+        for (int i = 0; i < 7; ++i) keys_[i] = window.key_down(vk[i]);
+        return;
+    }
+    capturing_ = false;
+    joystick_.reset();
     for (int i = 0; i < 7; ++i) {
         const bool down = window.key_down(vk[i]);
         if (down && !keys_[i]) flow_.press(key[i]);
         keys_[i] = down;
     }
+}
+
+void FrontEnd::capture(const Window& window) {
+    if (!capturing_) {
+        // Was beim Beginn schon gedrückt ist (die Eingabetaste), zählt nicht.
+        capturing_ = true;
+        joy_ready_ = false;
+        for (int k = 0; k < 256; ++k) held_[k] = window.key_down(k);
+    }
+    for (int k = 1; k < 256 && flow_.capturing(); ++k) {
+        const bool down = window.key_down(k);
+        if (down && !held_[k]) {
+            if (k == VK_BACK)
+                flow_.press(MenuKey::Back);
+            else
+                flow_.capture_key(k);
+        }
+        held_[k] = down;
+    }
+    if (!flow_.capturing() || !flow_.options().joypad_tab()) return;
+    if (!joystick_) joystick_ = std::make_unique<Joystick>(window.handle());
+    JoystickState now;
+    if (!joystick_->poll(now)) return;
+    if (!joy_ready_) {
+        joy_before_ = now;
+        joy_ready_ = true;
+        return;
+    }
+    if (const JoyInput input = detect_joy_input(joy_before_, now)) flow_.capture_joy(input);
 }
 
 void FrontEnd::draw(const ScreenRect& screen) {

@@ -23,13 +23,13 @@ A module only includes modules from the layers below it, or the ones named in it
 | Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
 | Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist) | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
-| Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, core |
+| Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, config (bindings), core |
 | Drawing | `engine/gfx` | Direct3D 9 device, shaders, textures, car materials, UI rectangle | assets, core, common (scaling) |
 | Drawing | `engine/fx` | Particles, flares, speed blur | gfx, physics, assets, core |
 | Drawing | `engine/scene` | City streaming, car models, cameras | gfx, fx, physics, platform, assets, core |
-| Interface | `engine/frontend` | The original menu packages (FEng), fonts, language, menu flow | gfx, game, platform, assets, core |
+| Interface | `engine/frontend` | The original menu packages (FEng), fonts, language, menu flow, options screens | gfx, game, platform, assets, config, core |
 | Interface | `engine/hud` | In-race HUD and track map | frontend, gfx, assets, core |
-| Settings | `engine/config` | `nfsu.ini`: one reader and writer for the game, tests and launcher | gfx/viewport (window modes) |
+| Settings | `engine/config` | `nfsu.ini`: one reader and writer for the game, tests and launcher; options and the control bindings as plain data (`bindings.h`, `game_options.h` include no other module) | gfx/viewport (window modes) |
 | Tools | `engine/validation` | Checks and reports used by `nfsu_validate` | assets, core |
 
 Two rules follow from the table:
@@ -67,7 +67,7 @@ Traffic crosses four layers. `engine/assets/road_network` reads the road graph o
 2. `draw()`: between `begin_frame` and `end_frame`
 3. A mode asks for the next one with a `ModeRequest`. The old mode is destroyed first, so two cities are never in memory.
 
-Shared services (window, device, audio, display, career) are passed in a `Context`.
+Shared services (window, device, audio, display, career, settings) are passed in a `Context`. The options menu changes `Context::settings`; the menu mode hands volumes to `GameAudio`, window changes to `Display` (applied by the main loop after the device resources are released) and writes `nfsu.ini`.
 
 ## Time
 

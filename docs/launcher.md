@@ -2,13 +2,13 @@
 
 Karte 3354. Vorgaben: re-playbook `HANDBUCH.md` Abschnitte 10, 11, 14 und 18. Aufbau nach dem Launcher in re-sacredgold (`launcher/`, `docs/launcher.md` dort, eigener Code desselben Autors).
 
-Ein Win32-Dialog mit drei Reitern, gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Er liegt neben `nfsu.exe` (nach dem Setup in `%LOCALAPPDATA%\Programs\re-nfsu`, beim Entwickeln in `.local/bin`). Die Oberfläche ist englisch (`HANDBUCH.md` Abschnitt 2), die Reiter heißen "Game", "Graphics" und "Developer". Unten stehen "Play", "Save" und "Exit". "Play" speichert, startet `nfsu.exe` und schließt den Launcher. "Exit" speichert nicht.
+Ein Win32-Dialog mit fünf Reitern, gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Er liegt neben `nfsu.exe` (nach dem Setup in `%LOCALAPPDATA%\Programs\re-nfsu`, beim Entwickeln in `.local/bin`). Die Oberfläche ist englisch (`HANDBUCH.md` Abschnitt 2), die Reiter heißen "Game", "Graphics", "Developer", "Sound and game" und "Controls". Unten stehen "Play", "Save" und "Exit". "Play" speichert, startet `nfsu.exe` und schließt den Launcher. "Exit" speichert nicht.
 
 ## Wo was gespeichert wird
 
 | Datei | Inhalt | Code |
 |---|---|---|
-| `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro`, `traffic` | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
+| `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro` und die Schlüssel des OPTIONS-Menüs (`engine/config/game_options.cpp`) | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
 | `launcher.ini` daneben | Spielordner (nur wenn er von der Vorgabe abweicht), die Startschalter vom Reiter "Developer", "Also pass display and intro settings as switches" | `launcher/launcher_logic.cpp` |
 
 Startschalter ohne ini-Schlüssel hängt der Launcher beim Start an. Das Fenster des Spiels schreibt Modus und Größe beim Beenden selbst in `nfsu.ini` zurück.
@@ -40,6 +40,11 @@ Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. D
 | Developer | Background mode, Screenshot to, at second | `-background`, `-shot`, `-shot-at` |
 | Developer | Quit after, Fixed time step, Turbo | `-quit`, `-fixed-dt`, `-turbo` |
 | Developer | Career event, Auto career | `-event-id`, `-autocareer` |
+| Sound and game | sechs Lautstärken (0 bis 10) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire` |
+| Sound and game | Transmission, Speedometer units, Track map, Drive camera, Jump camera | `transmission`, `speed_units`, `track_map`, `drive_camera`, `jump_camera` |
+| Controls | eine Zeile je Aktion: erste Taste, zweite Taste, Joystick-Eingang | `bind_*` |
+
+Die Felder der letzten beiden Reiter entstehen zur Laufzeit aus `option_fields()` (`launcher/option_page.cpp`), ein neuer Schlüssel dort hat damit sofort sein Feld.
 
 "Skip intro movies" betrifft nur die Filme vor dem Hauptmenü, die Story-Filme der Karriere laufen immer (`docs/module-movies.md`). Die Auswahlfelder für Strecke und Auto füllt der Launcher aus dem Spielordner (`engine/validation/inventory`), man kann auch frei tippen. "(Default)" und leere Felder erzeugen keinen Schalter. Unten auf dem Reiter steht die Kommandozeile, die "Play" bauen würde. Sind Entwicklerschalter gesetzt, nennt der Reiter "Game" sie, damit ein gespeicherter Schalter nicht unbemerkt mitläuft.
 
@@ -51,7 +56,7 @@ Mods gibt es nicht, die Engine hat noch keine Mod-Schnittstelle.
 
 ## Testschalter
 
-`re-nfsu-launcher.exe [-data <ordner>] [-config <ordner>] [-tab 0..2] [-save] [-play] [-background] [-shot <bild.png>] [-quit]`
+`re-nfsu-launcher.exe [-data <ordner>] [-config <ordner>] [-tab 0..4] [-save] [-play] [-background] [-shot <bild.png>] [-quit]`
 
 - `-background`, `-shot` und `-quit` schalten den Hintergrundmodus ein: Fenster ohne Aktivierung hinter allen anderen, keine MessageBox, Fehler nach `launcher.log` und Exitcode 1. Die gestartete Engine erbt `NFSU_BACKGROUND`.
 - Im Hintergrundmodus speichert der Launcher nur mit `-config`, dann liegen `nfsu.ini`, `launcher.ini` und `launcher.log` in diesem Ordner. So überschreibt kein Testlauf die Einstellungen des Spielers.
@@ -64,6 +69,7 @@ Mods gibt es nicht, die Engine hat noch keine Mod-Schnittstelle.
 |---|---|
 | `launcher/launcher_logic.*` | Tabelle der Schalter, Prüfung, Kommandozeile, `launcher.ini`. Ohne Fenster, im Test |
 | `launcher/controls.*` | Bedienelemente mit den Daten verbinden |
+| `launcher/option_page.*` | Reiter "Sound and game" und "Controls" |
 | `launcher/main.cpp` | Fenster, Reiter, Speichern, Spielen |
 | `winui/` | mit dem Setup geteilt: Dialogschleife, Testschalter, Texte, Befund zum Spielordner, Icon, Ordnerwahl, Manifest |
 | `engine/config/` | `nfsu.ini` und Spielordner, geteilt mit Spiel, Setup und Test |

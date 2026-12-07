@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "career_store.h"
+#include "config/settings.h"
 #include "core/log.h"
 #include "display.h"
 #include "frontend/feng_hash.h"
@@ -101,6 +102,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         setup.traffic_level = race_traffic_level(kQuickRaceTraffic, setup.mode == DriveMode::Drift, -1);
     }
     setup.autodrive = opt.autodrive;
+    const GameOptions& chosen = ctx.settings.options;  // OPTIONS-Menü bzw. nfsu.ini
+    input_.set_automatic(!chosen.manual_transmission);
     setup.test_pilot = opt.test_pilot;
     setup.tune = opt.tune;
     // -traffic geht vor Event und nfsu.ini; traffic = off lässt nur die Autos weg.
@@ -156,21 +159,22 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     const Vehicle& player = *sim_->racer(0).vehicle;
     chase_ = std::make_unique<ChaseCamera>(player.info());
     chase_->set_ground(&sim_->collision());
+    chase_->set_pov(chosen.drive_camera);
+    chase_->set_jump_camera_level(chosen.jump_camera);
     chase_->cut();
     chase_->update(chase_target_of(player), 0);
 
     hud::HudSettings hud_settings;
     hud_settings.drift = sim_->drift() != nullptr;
     hud_settings.drag = sim_->drag() != nullptr;
+    hud_settings.saved_map_mode = int(chosen.track_map);
     hud_ = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_, hud_settings);
     hud_->set_car(player.info().engine.max_rpm, player.info().engine.redline_rpm);
     countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
 
-    input_.add_source(std::make_unique<KeyboardSource>(ctx.window));
-    input_.add_source(std::make_unique<JoystickSource>(ctx.window.handle()));
-    const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
-    ctx.audio.start_race({catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
-                          setup.mode == DriveMode::Drift});
+    input_.add_source(std::make_unique<KeyboardSource>(ctx.window, keyboard_bindings(chosen.bindings)));
+    input_.add_source(std::make_unique<JoystickSource>(ctx.window.handle(), chosen.bindings));
+    ctx.audio.start_race(track_id_ % 19, catalog.car(opt.car).index);
     SetWindowTextA(ctx.window.handle(), ("nfsu  |  " + sim_->track_info().name).c_str());
     log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
              track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
@@ -287,31 +291,27 @@ void RaceSession::pause() {
         const int o = p->package().find_object(frontend::feng_hash("OptionName_" + std::to_string(i + 1)));
         if (o >= 0) p->set_label(o, labels[i]);
     }
+    // Options im Rennen (MU_PauseOptions_PC.fng) ist nicht gebaut: abgeblendet und nicht wählbar.
+    p->set_inactive(p->package().find_object(frontend::feng_hash("OptionName_3")));
     p->set_focus(p->package().find_object(frontend::feng_hash("OptionName_1")));
     log_line("Rennen: Pause");
 }
 
 // Auswahl: Resume (0x4cdc40) setzt fort, Restart (0x4cdcf0) baut das Rennen neu, Leave Race (0x4cddb0) geht ins
-// Menü. Options (0x4cdca0, MU_PauseOptions_PC.fng) fehlt noch. Escape setzt fort.
+// Menü. Options (0x4cdca0, MU_PauseOptions_PC.fng) fehlt noch. Escape und die Pausetaste setzen fort.
 void RaceSession::update_pause() {
     frontend::PackagePlayer* p = hud_->screen();
     if (key_pressed(VK_UP) && p->move_focus(0, -1)) ctx_.audio.menu_sound(audio::MenuSound::Up);
     if (key_pressed(VK_DOWN) && p->move_focus(0, 1)) ctx_.audio.menu_sound(audio::MenuSound::Down);
     std::string choice;
-    if (key_pressed(VK_RETURN) && p->focus() >= 0) {
-        choice = p->package().objects[size_t(p->focus())].name;
-        ctx_.audio.menu_sound(audio::MenuSound::Select);
-    }
-    const bool escape = key_pressed(VK_ESCAPE);
-    if (escape) ctx_.audio.menu_sound(audio::MenuSound::Back);
-    if (escape || choice == "OptionName_1") {
+    if (key_pressed(VK_RETURN) && p->focus() >= 0) choice = p->package().objects[size_t(p->focus())].name;
+    input_.update();
+    if (key_pressed(VK_ESCAPE) || input_.pressed(GameAction::Pause) || choice == "OptionName_1") {
         paused_ = false;
         hud_->show_screen("");
         log_line("Rennen: weiter");
     } else if (choice == "OptionName_2") {
         request(request_);
-    } else if (choice == "OptionName_3") {
-        log_line("Rennen: Optionen im Rennen fehlen noch");
     } else if (choice == "OptionName_4") {
         request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
     }
@@ -347,12 +347,13 @@ void RaceSession::update(float dt) {
         update_hud(dt);
         return;
     }
-    if (key_pressed(VK_ESCAPE)) {
+    input_.update();
+    // Escape pausiert immer, auch wenn die Pause anders belegt ist.
+    if (key_pressed(VK_ESCAPE) || input_.pressed(GameAction::Pause)) {
         pause();
         update_hud(dt);
         return;
     }
-    input_.update();
     if (input_.pressed(GameAction::Camera)) chase_->cycle_pov();
     if (input_.pressed(GameAction::Respot)) sim_->request_player_reset();
     chase_->set_look_back(input_.held(GameAction::LookBack));  // Ereignis 0x76 (0x431ad8), solange gehalten
@@ -428,6 +429,7 @@ void RaceSession::update_hud(float dt) {
     s.redline_rpm = e.redline_rpm;
     s.max_rpm = e.max_rpm;
     s.speed = v.speed();
+    s.metric = !ctx_.settings.options.speed_in_mph;
     s.gear = v.gear();
     s.shift_pending = v.shifting();
     s.shift_up_rpm = v.gear() >= 1 ? v.shift_up_rpm(v.gear()) : 0.0f;

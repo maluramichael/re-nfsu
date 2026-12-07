@@ -26,9 +26,9 @@ Interface | Animated car on the road behind the menu | fe_scene_camera_and_motio
 Interface | Car selection and performance tuning | frontend_navigation
 Interface | In-race HUD and track map | hud_tach_formulas,hud_text_formulas,hud_model,hud_track_map
 Interface | Pause menu and results | -
-Interface | Options menu | -
+Interface | Options menu | options_settings_round_trip,options_screens_flow
 Interface | Intro movies, skippable | movie_video_matches_reference,movie_player_timing,movie_skip_keys
-Interface | Control remapping | -
+Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
 Interface | Player profiles and name entry | -
 Interface | Rear view mirror | -
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous

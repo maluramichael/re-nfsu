@@ -124,3 +124,10 @@ BEGIN
     LTEXT           "Command line (with background, screenshot, quit or turbo the game ignores nfsu.ini):", -1, 4, 222, 346, 10
     EDITTEXT        IDC_CMDLINE, 3, 233, 348, 26, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
 END
+
+IDD_PAGE_OPTIONS DIALOGEX 0, 0, 354, 262
+STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+END

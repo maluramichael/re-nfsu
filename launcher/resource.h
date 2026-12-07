@@ -3,6 +3,7 @@
 #define IDD_PAGE_GAME 101
 #define IDD_PAGE_VIDEO 102
 #define IDD_PAGE_DEV 103
+#define IDD_PAGE_OPTIONS 104  // leere Seite, Felder aus option_page.cpp
 
 // Hauptfenster
 #define IDC_TABS 1001

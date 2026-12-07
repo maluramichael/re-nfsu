@@ -69,7 +69,8 @@ bool valid(const SwitchInfo& info, const std::string& v) {
             const std::vector<std::string> names = {"up",     "down",  "left", "right",
                                                     "accept", "enter", "back", "customize"};
             for (const std::string& k : split(v, ','))
-                if (!k.empty() && !contains(names, k)) return false;
+                if (!k.empty() && !contains(names, k) && (k.compare(0, 4, "key:") != 0 || !parse_key_name(k.substr(4))))
+                    return false;
             return true;
         }
     }
@@ -89,7 +90,7 @@ std::string expected(const SwitchInfo& info) {
         case SwitchKind::Camera:
             return "x,y,z,yaw,pitch (five numbers with a decimal point)";
         case SwitchKind::Keys:
-            return "up, down, left, right, accept, back, customize, separated by commas";
+            return "up, down, left, right, accept, back, customize or key:<name>, separated by commas";
         default:
             return "a single line of text";
     }
@@ -140,8 +141,12 @@ const std::vector<const char*>& covered_switches() {
 }
 
 const std::vector<const char*>& covered_ini_keys() {
-    static const std::vector<const char*> keys = {"window",  "fullscreen", "width",      "height",
-                                                  "integer", "borders",    "skip_intro", "traffic"};
+    // Die Anzeige- und Startschlüssel hier, dazu alle des OPTIONS-Menüs (eigene Felder, option_page.cpp).
+    static const std::vector<const char*> keys = [] {
+        std::vector<const char*> all = {"window", "fullscreen", "width", "height", "integer", "borders", "skip_intro"};
+        for (const OptionField& f : option_fields()) all.push_back(f.key);
+        return all;
+    }();
     return keys;
 }
 

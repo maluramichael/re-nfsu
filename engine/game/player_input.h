@@ -8,32 +8,13 @@
 #include <memory>
 #include <vector>
 
+#include "config/bindings.h"  // GameAction und die Belegungstabelle
 #include "physics/vehicle.h"
 #include "platform/joystick.h"
 
 namespace nfsu {
 
 class Window;
-
-// Aktionen in der Reihenfolge der uAppData-Werte der Tabelle 0x702c98 (1..0xe).
-enum class GameAction : int {
-    Throttle,   // 1
-    Brake,      // 2
-    Left,       // 3
-    Right,      // 4
-    Handbrake,  // 5
-    Nitrous,    // 6
-    ShiftUp,    // 7
-    ShiftDown,  // 8
-    LookBack,   // 9
-    Camera,     // 0xa
-    Hud,        // 0xb
-    Pause,      // 0xc
-    Respot,     // 0xe
-    Count
-};
-
-constexpr size_t kGameActionCount = static_cast<size_t>(GameAction::Count);
 
 // Zustand aller Aktionen in einem Frame. Digitale Quellen setzen 0 oder 1, analoge Zwischenwerte.
 struct ActionState {
@@ -61,8 +42,10 @@ struct KeyBinding {
     int virtual_key;
 };
 
-// Standardbelegung der Tastatur aus 0x702c98, DIK-Codes in Win32-Tastencodes übersetzt.
-// Beide Umschalttasten (DIK 0x36, 0x2a) werden VK_SHIFT, weil Window links und rechts nicht trennt.
+// Die belegten Tasten der Tabelle als Liste. Beide Umschalttasten (DIK 0x36, 0x2a) werden VK_SHIFT, weil Window
+// links und rechts nicht trennt.
+std::vector<KeyBinding> keyboard_bindings(const ControlBindings& bindings);
+// Standardbelegung der Tastatur aus 0x702c98 (config/bindings.h, default_bindings).
 const std::vector<KeyBinding>& default_keyboard_bindings();
 
 // Tastatur über Window::key_down (WM_KEYDOWN/WM_KEYUP).
@@ -76,19 +59,28 @@ private:
     std::vector<KeyBinding> bindings_;
 };
 
-// Belegung eines DirectInput-Geräts. Eigene Vorgabe, weil die Achsenbelegung der Geräteplätze (+0x244..+0x268) nicht
-// gelesen ist: X lenkt (RealDriver::JoyHandler_Steer 0x461840, Mitte 0, rechts negativ), Y nach vorn Gas, nach hinten
-// Bremse, Totzone 0.1; Knöpfe 0 Nitro, 1 Handbremse, 2 runter, 3 hoch, 4 Rückblick, 5 Kamera, 6 Zurücksetzen.
-void map_joystick(const JoystickState& j, ActionState& state);
+// Auslenkung eines Joystick-Eingangs 0..1 (Achsen mit Totzone 0.1, Knöpfe und Steuerkreuz 0 oder 1).
+float joy_value(const JoystickState& j, const JoyInput& input);
+// Neu betätigter Eingang seit "before" (zum Belegen): ein Knopf, das Steuerkreuz oder eine um mehr als die Hälfte
+// bewegte Achse. Nichts: Kind::None.
+JoyInput detect_joy_input(const JoystickState& before, const JoystickState& now);
+
+// Belegung eines DirectInput-Geräts. Die Vorgabe (default_bindings) ist eigene, weil die Achsenbelegung der
+// Geräteplätze (+0x244..+0x268) nicht gelesen ist: X lenkt (RealDriver::JoyHandler_Steer 0x461840, Mitte 0, rechts
+// negativ), Y nach vorn Gas, nach hinten Bremse; Knöpfe 0 Nitro, 1 Handbremse, 2 runter, 3 hoch, 4 Rückblick,
+// 5 Kamera, 6 Zurücksetzen. Das Steuerkreuz lenkt immer zusätzlich, solange es nicht anders belegt ist.
+void map_joystick(const JoystickState& j, ActionState& state, const ControlBindings& bindings = default_bindings());
 
 class JoystickSource final : public InputSource {
 public:
-    explicit JoystickSource(HWND window) : joystick_(window) {}
+    explicit JoystickSource(HWND window, const ControlBindings& bindings = default_bindings())
+        : joystick_(window), bindings_(bindings) {}
     void poll(ActionState& state) override;
     const Joystick& joystick() const { return joystick_; }
 
 private:
     Joystick joystick_;
+    ControlBindings bindings_;
 };
 
 class PlayerInput {

@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d9.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "frontend/front_end_flow.h"
 #include "gfx/texture_cache.h"
 #include "gfx/viewport.h"
+#include "platform/joystick.h"
 
 namespace nfsu {
 class Window;
@@ -24,7 +26,8 @@ namespace nfsu::frontend {
 //   jedes Bild: menu.handle_input(window); menu.update(dt); menu.draw(w, h);
 //               if (auto r = menu.take_race_request()) { ... Rennen r->track_id im Modus r->mode ... }
 //
-// Tasten: Pfeile wählen, Enter bestätigt, Rücktaste geht zurück (Escape schließt in Window das Fenster).
+// Tasten: Pfeile wählen, Enter bestätigt, Rücktaste geht zurück (Escape schließt in Window das Fenster). Wartet die
+// Tastenbelegung auf eine Eingabe, geht die nächste Taste bzw. der nächste Joystick-Eingang an sie.
 class FrontEnd {
 public:
     FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
@@ -41,12 +44,19 @@ public:
     FrontEndFlow& flow() { return flow_; }
 
 private:
+    void capture(const Window& window);
+
     IDirect3DDevice9* device_;
     TextureCache textures_;
     std::vector<Font> fonts_;
     FrontEndFlow flow_;
     FengRenderer renderer_;
     bool keys_[7] = {};
+    bool held_[256] = {};  // Stand beim Warten auf eine Taste
+    bool capturing_ = false;
+    std::unique_ptr<Joystick> joystick_;  // nur während der Aufnahme im Reiter Joypad
+    JoystickState joy_before_;
+    bool joy_ready_ = false;
 };
 
 }  // namespace nfsu::frontend

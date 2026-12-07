@@ -35,6 +35,16 @@ constexpr const char* kRideSelect = "MU_MainMenuCarCustomize.fng";
 
 constexpr uint32_t kQuickRaceButton = 0xde511657;  // Objekt "QuickRace" in MU_Main_PC (frontend_menu.md)
 
+// Die sechs Knöpfe des Hauptmenüs mit ihrer Beschreibung (Screen_MU_Main_PC 0x4b31b0).
+struct MainEntry {
+    const char* object;
+    uint32_t description;
+};
+constexpr MainEntry kMainEntries[] = {
+    {"UndergroundMode", 0x17f9deae}, {"QuickRace", 0x531c0cb9}, {"STATISTICS", 0x76421903},
+    {"Customize", 0x1e01ba04},       {"Options", 0x5522ff4d},   {"Online", 0x38b97386},
+};
+
 // Modusknöpfe wie Screen_MU_QuickRaceModeSelect::SetupModeButtons 0x4b70c0: der Reihe nach Mode_1.. mit
 // Beschriftung (Sprachtext-Hash) und Beschreibung (für das Objekt "Description", FUN_004b7a30).
 // Das Spiel zeigt einen Modus nur, wenn er freigeschaltet ist (Bytes 0x75899e, 0x7589be, 0x758aa6,
@@ -164,6 +174,8 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::RideSelect  ? kRideSelect
                        : screen == Screen::Garage      ? garage_.package()
                                                        : kTuning;
+    if (is_options_screen(screen)) name = options_.package(screen);
+    const Screen from = screen_;
     background_.reset();
     middle_.reset();
     dialog_.reset();
@@ -182,8 +194,12 @@ void FrontEndFlow::show(Screen screen) {
     player_ = std::make_unique<PackagePlayer>(require(packages_, name));
     screen_ = screen;
     log_line("Frontend: %s", name);
-    if (screen == Screen::MainMenu)
-        player_->set_focus(player_->package().find_object(kQuickRaceButton));
+    if (screen == Screen::MainMenu) {
+        player_->set_focus(is_options_screen(from) ? object("Options")
+                                                   : player_->package().find_object(kQuickRaceButton));
+        show_main_description();
+    } else if (is_options_screen(screen))
+        options_.setup(screen, *player_, language_);
     else if (screen == Screen::ModeSelect)
         setup_mode_select();
     else if (screen == Screen::TrackSelect)
@@ -200,7 +216,7 @@ void FrontEndFlow::show(Screen screen) {
         if (screen == Screen::UgShop) setup_garage_back();
         career_.setup(screen, *player_, background_.get(), language_);
         show_map_track();
-        open_career_dialog();
+        open_dialog(career_.take_dialog());
     } else
         setup_garage_back(), show_tuning();
 }
@@ -218,14 +234,26 @@ bool FrontEndFlow::track_locked() const {
     return c && c->active() && !track_ids_.empty() && !c->track_unlocked(track_id(), 0);
 }
 
-void FrontEndFlow::open_career_dialog() {
-    if (const std::optional<uint32_t> message = career_.take_dialog()) open_dialog(*message, false);
+void FrontEndFlow::show_main_description() {
+    if (screen_ != Screen::MainMenu || player_->focus() < 0) return;
+    const int text = object("Description");
+    if (text < 0) return;
+    for (const MainEntry& e : kMainEntries) {
+        if (player_->package().objects[size_t(player_->focus())].hash != feng_hash(e.object)) continue;
+        player_->set_label(text, e.description);
+        player_->run_script(text, feng_hash("FadeIn"));
+    }
 }
 
-// GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
-// Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
-void FrontEndFlow::open_dialog(uint32_t message, bool question) {
-    const FengPackage* p = find_package(packages_, kDialog);
+void FrontEndFlow::press_options(MenuKey key) {
+    if (const auto next = options_.press(screen_, key, *player_, language_))
+        show(*next);
+    else
+        open_dialog(options_.take_dialog());
+}
+
+void FrontEndFlow::open_dialog(std::optional<uint32_t> message) {
+    const FengPackage* p = message ? find_package(packages_, kDialog) : nullptr;
     if (!p) return;
     dialog_ = std::make_unique<PackagePlayer>(*p);
     sounds_.push_back(UiSound::Dialog);
@@ -337,6 +365,7 @@ void FrontEndFlow::setup_mode_select() {
 }
 
 void FrontEndFlow::on_focus_changed() {
+    show_main_description();
     if (screen_ != Screen::ModeSelect) return;
     for (const auto& [o, m] : mode_buttons_) {
         if (o != player_->focus()) continue;
@@ -400,10 +429,16 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 show(Screen::ModeSelect);
             else if (object_hash == feng_hash("UndergroundMode")) {
                 if (const auto next = career_.enter(career_start_car_, career_start_price_)) show(*next);
-            } else if (object_hash == feng_hash("Customize") && career_.career() && !cars_.empty())
-                show(Screen::RideSelect);
+            } else if (object_hash == feng_hash("Options")) {
+                options_.reset();
+                show(Screen::Options);
+            } else if (object_hash == feng_hash("Online"))
+                // Das Spiel ginge zu MU_Online_NetworkLogin.fng; die Server gibt es nicht mehr.
+                open_dialog(kServerDownText);
             else
-                log_line("Frontend: Knopf %08x hat noch kein Ziel", object_hash);
+                // STATISTICS (MU_UG_StatsScreen.fng, Profilzähler fehlen) und CUSTOMIZE RIDE
+                // (MU_MainMenuCarCustomize.fng) sind noch nicht gebaut.
+                open_dialog(kFeatureDisabledText);
             break;
         case Screen::ModeSelect:
             for (const auto& [o, m] : mode_buttons_) {
@@ -435,13 +470,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             else if (screen_ == Screen::UgShop)
                 career_.move(screen_, 0, 0, *player_, background_.get(), language_);
             else
-                open_career_dialog();
-            break;
-        case Screen::RideSelect:
-            if (!car_locked()) open_garage(car(), false);
-            break;
-        case Screen::Garage:
-            garage_result(garage_.accept());
+                open_dialog(career_.take_dialog());
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
@@ -449,6 +478,10 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             request_ = RaceRequest{mode_, track_id(), false, car(), levels_, shown_parts()};
             log_line("Frontend: Rennen Modus %d, Strecke %d, Auto %s", int(mode_), track_id(), car().c_str());
             break;
+        case Screen::Options:
+        case Screen::OptionsList:
+        case Screen::OptionsControls:
+            break;  // eigene Tasten (press_options)
     }
 }
 
@@ -481,6 +514,10 @@ void FrontEndFlow::press(MenuKey key) {
                 garage_result(GarageScreens::Result::Stay);
             }
         }
+        return;
+    }
+    if (is_options_screen(screen_)) {
+        press_options(key);
         return;
     }
     switch (key) {

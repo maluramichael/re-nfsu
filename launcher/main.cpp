@@ -1,5 +1,5 @@
 // re-nfsu-launcher.exe: Einstellungen und Startschalter von nfsu.exe (docs/launcher.md). Liegt neben nfsu.exe.
-//   re-nfsu-launcher.exe [-data <spielordner>] [-config <ordner>] [-tab 0..2] [-save] [-play]
+//   re-nfsu-launcher.exe [-data <spielordner>] [-config <ordner>] [-tab 0..4] [-save] [-play]
 //                        [-background] [-shot <bild.png>] [-quit]
 // Liest und schreibt nfsu.ini (engine/config/settings, dieselbe Datei wie das Spiel) und launcher.ini.
 // Testschalter: -tab wählt den Reiter, -save drückt "Save", -play drückt "Play", -config legt beide ini in
@@ -20,6 +20,7 @@
 #include "core/background.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "option_page.h"
 #include "resource.h"
 #include "winui/dialog.h"
 #include "winui/game_status.h"
@@ -28,6 +29,7 @@
 namespace nfsu::launcher {
 namespace {
 
+constexpr int kPageCount = 5;
 constexpr UINT_PTR kGameCheckTimer = 1;
 constexpr UINT kRefresh = WM_APP + 1;    // Anzeige der Schalter nachziehen, nachdem das Feld seinen Wert hat
 constexpr UINT kAutomatic = WM_APP + 2;  // -save und -play
@@ -46,7 +48,7 @@ struct State {
     LauncherConfig config;
     Settings settings;
     HWND dialog = nullptr;
-    HWND pages[3] = {};
+    HWND pages[kPageCount] = {};
     std::string game_dir;  // zuletzt geprüfter Spielordner
     bool game_ok = false;
     bool failed = false;
@@ -131,6 +133,11 @@ bool read_form() {
         show_error(L"Window size: leave both fields empty or enter at least 320 x 240.");
         return false;
     }
+    const std::wstring bad = read_options(g.pages[3], g.pages[4], g.settings.options);
+    if (!bad.empty()) {
+        show_error(bad);
+        return false;
+    }
     g.config.switches = read_switches(dev_page());
     g.config.display_as_switches = IsDlgButtonChecked(dev_page(), IDC_AS_SWITCHES) == BST_CHECKED;
     const std::string error = check_switches(g.config.switches);
@@ -187,7 +194,7 @@ void play() {
 }
 
 void show_page(int index) {
-    for (int i = 0; i < 3; ++i) ShowWindow(g.pages[i], i == index ? SW_SHOWNA : SW_HIDE);
+    for (int i = 0; i < kPageCount; ++i) ShowWindow(g.pages[i], i == index ? SW_SHOWNA : SW_HIDE);
 }
 
 INT_PTR CALLBACK page_proc(HWND page, UINT msg, WPARAM wp, LPARAM lp) {
@@ -204,8 +211,8 @@ INT_PTR CALLBACK page_proc(HWND page, UINT msg, WPARAM wp, LPARAM lp) {
 
 void create_pages(HWND dlg) {
     HWND tabs = GetDlgItem(dlg, IDC_TABS);
-    const wchar_t* const titles[3] = {L"Game", L"Graphics", L"Developer"};
-    for (int i = 0; i < 3; ++i) {
+    const wchar_t* const titles[kPageCount] = {L"Game", L"Graphics", L"Developer", L"Sound and game", L"Controls"};
+    for (int i = 0; i < kPageCount; ++i) {
         TCITEMW item = {};
         item.mask = TCIF_TEXT;
         item.pszText = const_cast<wchar_t*>(titles[i]);
@@ -215,8 +222,8 @@ void create_pages(HWND dlg) {
     GetWindowRect(tabs, &area);
     MapWindowPoints(nullptr, dlg, reinterpret_cast<POINT*>(&area), 2);
     SendMessageW(tabs, TCM_ADJUSTRECT, FALSE, LPARAM(&area));
-    const int ids[3] = {IDD_PAGE_GAME, IDD_PAGE_VIDEO, IDD_PAGE_DEV};
-    for (int i = 0; i < 3; ++i) {
+    const int ids[kPageCount] = {IDD_PAGE_GAME, IDD_PAGE_VIDEO, IDD_PAGE_DEV, IDD_PAGE_OPTIONS, IDD_PAGE_OPTIONS};
+    for (int i = 0; i < kPageCount; ++i) {
         g.pages[i] = CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(ids[i]), dlg, page_proc, 0);
         EnableThemeDialogTexture(g.pages[i], ETDT_ENABLETAB);
         // Über dem Reiter-Steuerelement und in der Tab-Reihenfolge direkt dahinter.
@@ -232,6 +239,8 @@ void init(HWND dlg) {
     create_pages(dlg);
     if (!setup_controls(game_page(), video_page(), dev_page())) g.failed = true;
     show_settings(game_page(), video_page(), g.settings);
+    create_option_fields(g.pages[3], g.pages[4]);
+    show_options(g.pages[3], g.pages[4], g.settings.options);
     show_switches(dev_page(), g.config.switches);
     CheckDlgButton(dev_page(), IDC_AS_SWITCHES, g.config.display_as_switches ? BST_CHECKED : BST_UNCHECKED);
     const std::wstring dir =
@@ -239,7 +248,7 @@ void init(HWND dlg) {
     SetDlgItemTextW(game_page(), IDC_GAME, dir.c_str());
     KillTimer(dlg, kGameCheckTimer);
     check_game();
-    const int tab = g.args.tab >= 0 && g.args.tab < 3 ? g.args.tab : 0;
+    const int tab = g.args.tab >= 0 && g.args.tab < kPageCount ? g.args.tab : 0;
     SendDlgItemMessageW(dlg, IDC_TABS, TCM_SETCURSEL, WPARAM(tab), 0);
     show_page(tab);
     refresh_preview();

@@ -76,6 +76,31 @@ void Display::toggle(Window& window, Device& device) {
     save(window);
 }
 
+void Display::request(const DisplaySettings& wanted) {
+    if (automated_) return;
+    pending_ = pending_ || wanted.mode != current_ || wanted.width != s_.width || wanted.height != s_.height;
+    s_ = wanted;
+    Settings file;
+    load_settings(ini_path_, file);
+    file.display = s_;
+    if (!save_settings(ini_path_, file)) log_line("Anzeige: %s nicht schreibbar", ini_path_.c_str());
+}
+
+void Display::apply_request(Window& window, Device& device) {
+    if (!pending_) return;
+    pending_ = false;
+    apply(window, device, s_.mode);
+    s_.mode = current_;  // exklusiv kann auf randlos zurückfallen
+}
+
+void Display::save_options(const GameOptions& options) {
+    if (automated_) return;
+    Settings file;
+    load_settings(ini_path_, file);
+    file.options = options;
+    if (!save_settings(ini_path_, file)) log_line("Optionen: %s nicht schreibbar", ini_path_.c_str());
+}
+
 ScreenRect Display::ui_rect(const Device& device) const {
     return nfsu::ui_rect(device.width(), device.height(), s_.integer_scale);
 }
