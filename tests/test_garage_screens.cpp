@@ -1,0 +1,268 @@
+// Garage: Weg durch die Originalpakete ohne Grafik (frontend/garage_screens.h), Kauf mit Rückfrage und der
+// Zusammenbau jedes angebotenen Teils.
+#include <algorithm>
+#include <set>
+#include <string>
+
+#include "assets/car_parts.h"
+#include "assets/chunk.h"
+#include "assets/texture_pack.h"
+#include "check.h"
+#include "core/file.h"
+#include "core/hash.h"
+#include "frontend/feng_hash.h"
+#include "frontend/feng_text.h"
+#include "frontend/front_end_flow.h"
+#include "game/career.h"
+#include "game/parts_shop.h"
+#include "scene/car_model.h"
+
+using namespace nfsu;
+using namespace nfsu::frontend;
+using nfsu::test::check;
+
+namespace {
+
+Career load_career(const std::string& game_dir) {
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    return Career(load_career_events(frontb), load_upgrade_prices(frontb));
+}
+
+void press(FrontEndFlow& flow, std::initializer_list<MenuKey> keys) {
+    for (MenuKey k : keys) {
+        flow.press(k);
+        flow.update(16);
+    }
+}
+
+// Texturen der sichtbaren Vorschaubilder ("thumb").
+void collect_thumbs(const PackagePlayer& p, std::set<uint32_t>& out) {
+    uint32_t thumb = feng_hash("thumb");  // ohne const: sonst meldet v141 den Überlauf der Hashrechnung (C4307)
+    for (size_t i = 0; i < p.object_count(); ++i)
+        if (p.package().objects[i].hash == thumb && p.state(i).visible && p.state(i).texture_hash)
+            out.insert(p.state(i).texture_hash);
+}
+
+std::u16string text_of(const PackagePlayer& p, const char* name) {
+    const int o = find_named(p, name);
+    return o >= 0 && p.state(size_t(o)).has_text ? p.state(size_t(o)).text : std::u16string();
+}
+
+// Von "Hauptmenü" über GO UNDERGROUND und CUSTOMIZE in die Garage.
+void open_career_garage(FrontEndFlow& flow) {
+    press(flow, {MenuKey::Up, MenuKey::Accept});
+    const int customize = find_named(flow.player(), "CUSTOMIZE");
+    for (int i = 0; i < 6 && flow.player().focus() != customize; ++i) press(flow, {MenuKey::Down});
+    press(flow, {MenuKey::Accept});
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(garage_buy_and_install) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    open_career_garage(flow);
+    check(flow.screen() == Screen::Garage && flow.garage().car() == "MIATA", "CUSTOMIZE führt in die Garage");
+    if (flow.screen() != Screen::Garage) return;
+    c.win_event(1, 1);  // Preisgeld für das erste Teil
+    flow.take_save_request();
+
+    // Visual -> Body -> Front Bumper, ein Teil weiter.
+    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Right});
+    const ShopItem* item = flow.garage().selected();
+    check(item && item->part->name == "SNYPER" && item->price == 500, "SNYPER für 500 markiert");
+    if (!item) return;
+    const uint32_t snyper = item->choice;
+    check(part_choice(flow.shown_parts(), 1) == snyper && c.garage().career.empty(),
+          "Vorschau am 3D-Auto, noch nicht gekauft");
+    check(text_of(flow.player(), "PartsPrice") == u"Price: $$500", "Preis steht im Paket");
+
+    const float cash = c.cash();
+    press(flow, {MenuKey::Accept});
+    check(flow.dialog() != nullptr, "Rückfrage vor dem Kauf");
+    press(flow, {MenuKey::Back});
+    check(!flow.dialog() && c.cash() == cash && c.garage().career.empty(), "Nein kauft nichts");
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    check(c.cash() == cash - 500 && part_choice(c.garage().career, 1) == snyper, "Ja kauft und baut ein");
+    check(flow.take_save_request(), "Kauf wird gespeichert");
+
+    // Gesperrtes Teil: kein Dialog, kein Kauf.
+    press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Accept});
+    check(flow.garage().selected() && flow.garage().selected()->locked && !flow.dialog() && c.cash() == cash - 500,
+          "gesperrtes Teil lässt sich nicht kaufen");
+
+    // Zurück verwirft die Vorschau.
+    press(flow, {MenuKey::Back});
+    check(part_choice(flow.shown_parts(), 1) == snyper, "zurück zeigt wieder das eingebaute Teil");
+
+    press(flow, {MenuKey::Back, MenuKey::Back, MenuKey::Back});
+    check(flow.screen() == Screen::UgMenu && part_choice(flow.shown_parts(), 1) == snyper,
+          "Knotenpunkt zeigt das umgebaute Karriereauto");
+
+    // Leistungsteile bleiben erreichbar.
+    open_career_garage(flow);
+    press(flow, {MenuKey::Right, MenuKey::Accept});
+    check(flow.screen() == Screen::UgShop, "Performance führt zu den Leistungsteilen");
+    press(flow, {MenuKey::Back});
+    check(flow.screen() == Screen::Garage, "und zurück in die Garage");
+}
+
+// CUSTOMIZE RIDE aus dem Hauptmenü, ohne begonnene Karriere; das Auto fährt so ins Schnellrennen.
+NFSU_TEST_DATA(garage_customize_ride) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    const int customize = find_named(flow.player(), "Customize");
+    for (int i = 0; i < 8 && flow.player().focus() != customize; ++i) press(flow, {MenuKey::Down});
+    press(flow, {MenuKey::Accept});
+    check(flow.screen() == Screen::RideSelect, "CUSTOMIZE RIDE: Autowahl");
+    if (flow.screen() != Screen::RideSelect) return;
+    const std::string car = flow.shown_car();
+    press(flow, {MenuKey::Accept});
+    check(flow.screen() == Screen::Garage && !flow.garage().career_mode(), "Garage ohne Preise");
+    // Visual -> Paint, eine Farbe weiter, einbauen.
+    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Accept, MenuKey::Right});
+    const ShopItem* item = flow.garage().selected();
+    check(item && item->price == 0 && !item->locked, "Lack ist kostenlos");
+    if (!item) return;
+    const uint32_t paint = item->choice;
+    press(flow, {MenuKey::Accept});
+    check(!flow.dialog() && part_choice(c.garage().rides[car], 30) == paint && !c.active() && flow.take_save_request(),
+          "gleich eingebaut und gespeichert, ohne eine Karriere zu beginnen");
+    // "C" wechselt die Lackart.
+    press(flow, {MenuKey::Customize});
+    check(text_of(flow.player(), "ColorCategoryHeader") == u"METALLIC", "C wechselt zu METALLIC");
+
+    press(flow, {MenuKey::Back, MenuKey::Back, MenuKey::Back, MenuKey::Back});
+    check(flow.screen() == Screen::MainMenu, "zurück ins Hauptmenü");
+    // Schnellrennen: Rundkurs, erste Strecke, dasselbe Auto.
+    const int quick = find_named(flow.player(), "QuickRace");
+    for (int i = 0; i < 8 && flow.player().focus() != quick; ++i) press(flow, {MenuKey::Up});
+    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept});
+    const auto race = flow.take_race_request();
+    check(race && race->car == car && part_choice(race->parts, 30) == paint, "das Rennen bekommt die Teile");
+}
+
+// Jede Seite zeigt Symbole, die es in FrontB.lzc gibt.
+NFSU_TEST_DATA(garage_icons) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    open_career_garage(flow);
+    if (flow.screen() != Screen::Garage) return;
+    std::set<uint32_t> shown;
+    auto walk = [&](int count) {
+        for (int i = 0; i < count; ++i) {
+            collect_thumbs(flow.player(), shown);
+            press(flow, {MenuKey::Right});
+        }
+    };
+    walk(2);                         // Knoten
+    press(flow, {MenuKey::Accept});  // Visual
+    walk(4);
+    press(flow, {MenuKey::Accept});  // Body
+    walk(6);
+    for (int k = 0; k < 6; ++k) {  // jede Teileliste der Karosserie
+        press(flow, {MenuKey::Accept});
+        collect_thumbs(flow.player(), shown);
+        press(flow, {MenuKey::Back, MenuKey::Right});
+    }
+    press(flow, {MenuKey::Back, MenuKey::Right, MenuKey::Accept});  // Felgenmarken
+    walk(7);
+    press(flow, {MenuKey::Back, MenuKey::Right, MenuKey::Accept});  // Zubehör
+    walk(5);
+    for (int k = 0; k < 5; ++k) {
+        press(flow, {MenuKey::Accept});
+        collect_thumbs(flow.player(), shown);
+        press(flow, {MenuKey::Back, MenuKey::Right});
+    }
+    std::set<uint32_t> textures;
+    for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))))
+        textures.insert(t.hash);
+    int missing = 0;
+    for (uint32_t h : shown) missing += textures.count(h) == 0;
+    // 2 am Knoten, 4 unter Visual, 6 Karosserie, 7 Marken, 5 Zubehör.
+    check(shown.size() == 24 && missing == 0, "24 verschiedene Symbole, alle vorhanden (" +
+                                                  std::to_string(shown.size()) + ", fehlen " + std::to_string(missing) +
+                                                  ")");
+}
+
+// Jedes angebotene Teil lässt sich anbauen, ohne dass Solids oder Texturen fehlen.
+NFSU_TEST_DATA(garage_all_parts_assemble) {
+    Career c = load_career(game_dir);
+    c.new_game("MIATA", 1, 0);
+    c.win_event(113, 1);  // alles frei
+    const CarCatalog catalog(game_dir);
+    for (const char* name : {"MIATA", "SKYLINE", "FOCUS"}) {
+        PartsShop shop(catalog.parts(), catalog.car(name), c, true);
+        int built = 0, bad = 0;
+        std::string first;
+        auto build = [&](const ShopItem& item) {
+            CarOptions o;
+            o.parts = shop.preview(item);
+            const CarAssembly a = assemble_car(catalog, name, o);
+            ++built;
+            // Zwei Lichtschlüssel ohne Ersatz sind bekannt (docs/module-car_visual.md, Karte 3495).
+            const bool missing = std::any_of(a.missing_textures.begin(), a.missing_textures.end(),
+                                             [](uint32_t h) { return h != 0xd563656d && h != 0x21551b25; });
+            if (missing || !a.problems.empty()) {
+                ++bad;
+                if (first.empty())
+                    first =
+                        item.part->name + (a.problems.empty() ? std::string(" Textur fehlt") : ": " + a.problems[0]);
+            }
+        };
+        using P = PartCategory;
+        for (P p : {P::FrontBumper, P::RearBumper, P::Skirt, P::Spoiler, P::Hood, P::Roof, P::Headlight, P::Brakelight,
+                    P::MufflerTip, P::WindowTint, P::Neon})
+            for (const ShopItem& item : shop.items(p)) build(item);
+        // Von jeder Felgenmarke das erste und letzte Rad, von jeder Lackart die erste Farbe.
+        for (const CarPart* brand : shop.rim_brands()) {
+            const std::vector<ShopItem> rims = shop.items(P::Rims, brand->part_hash);
+            if (rims.size() > 1) build(rims[1]), build(rims.back());
+        }
+        for (int f = 0; f < kPaintFinishes; ++f) build(shop.items(P::Paint, paint_finish(f)).front());
+        check(bad == 0, std::string(name) + ": " + std::to_string(built) + " Teile angebaut, " + std::to_string(bad) +
+                            " mit Lücken " + first);
+    }
+}
+
+// Tönung ändert das Scheibenmaterial, Neon bringt Textur und Farbe mit.
+NFSU_TEST_DATA(garage_tint_and_neon) {
+    Career c = load_career(game_dir);
+    const CarCatalog catalog(game_dir);
+    PartsShop shop(catalog.parts(), catalog.car("MIATA"), c, true);
+    const std::vector<ShopItem> tint = shop.items(PartCategory::WindowTint);
+    const std::vector<ShopItem> neon = shop.items(PartCategory::Neon);
+
+    auto glass = [&](const CarPartChoices& parts) {
+        CarOptions o;
+        o.parts = parts;
+        const CarAssembly a = assemble_car(catalog, "MIATA", o);
+        float sum = 0;
+        for (const CarPiece& p : a.pieces)
+            for (const SurfaceLook& l : p.looks)
+                if (l.translucent)
+                    sum += l.material.diffuse_min[0] + l.material.diffuse_min[1] + l.material.diffuse_min[3];
+        return sum;
+    };
+    check(glass({}) != glass(shop.preview(tint.back())), "Tönung ändert das Material der Scheiben");
+
+    CarOptions o;
+    check(assemble_car(catalog, "MIATA", o).neon.texture == 0, "Serie hat kein Neon");
+    o.parts = shop.preview(neon[1]);  // Red Neon
+    const CarAssembly red = assemble_car(catalog, "MIATA", o);
+    check(red.neon.texture == string_hash("MIATA_NEON") && red.neon.colour[0] == 128 && red.neon.colour[3] == 32 &&
+              red.neon.colour2[3] == 32,
+          "Red Neon: Farbe und Alpha aus dem Teil");
+    check((car_neon_argb(red.neon, 0, 1) >> 24) == 32 && (car_neon_argb(red.neon, 0, 1) >> 16 & 0xff) == 128,
+          "ohne Puls bleibt die Farbe");
+    o.parts = shop.preview(neon[13]);  // Red Neon Pulse
+    const CarAssembly pulse = assemble_car(catalog, "MIATA", o);
+    const uint32_t low = car_neon_argb(pulse.neon, 0, 1) >> 24, high = car_neon_argb(pulse.neon, 0.334f, 1) >> 24;
+    check(low == 32 && high >= 63, "Puls: Alpha schwingt zwischen 32 und 64 (" + std::to_string(high) + ")");
+}

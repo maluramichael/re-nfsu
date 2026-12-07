@@ -58,10 +58,7 @@ bool parse_key(const std::string& name, frontend::MenuKey& out) {
 }  // namespace
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
-    : ctx_(ctx),
-      menu_(ctx.device.get(), ctx.options.data_dir),
-      car_textures_(ctx.device.get()),
-      border_(ctx.device.get()) {
+    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), border_(ctx.device.get()) {
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);
     } catch (const std::exception& e) {
@@ -121,30 +118,34 @@ void MenuMode::update(float dt) {
         next.car = r->car;
         next.has_levels = true;
         next.levels = r->levels;
+        next.car_parts = r->parts;
         request(next);
     }
 }
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),
-// in der Autowahl das gewählte Auto. Tempo der Straße: 50 km/h im Hauptmenü, 20 in der Autowahl (0x4ae222..).
+// sonst das gewählte oder das Karriereauto mit seinen Optikteilen, in der Garage mit der Vorschau. Tempo der Straße:
+// 50 km/h im Hauptmenü, 20 in Autowahl und Garage (0x4ae222..).
 void MenuMode::update_car(float dt) {
     const frontend::FrontEndFlow& flow = menu_.flow();
-    const bool selecting = flow.shows_car() && !flow.car().empty();
+    const bool selecting = flow.shows_car();
     if (scene_) scene_->motion().update(dt, selecting ? 20.0f : 50.0f);
-    const bool underground = frontend::is_career_screen(flow.screen());
-    const std::string wanted =
-        selecting ? flow.car()
-        : underground && ctx_.career && ctx_.career->career && !ctx_.career->career->car().empty()
-            ? ctx_.career->career->car()
-            : std::string("SKYLINE");
-    if (wanted == car_name_ && car_) return;
+    std::string wanted = flow.shown_car();
+    CarOptions options;
+    if (wanted.empty())
+        wanted = "SKYLINE";
+    else
+        options.parts = flow.shown_parts();
+    if (wanted == car_name_ && options.parts == car_parts_ && car_) return;
     car_name_ = wanted;
+    car_parts_ = options.parts;
     try {
-        if (!catalog_) {
-            catalog_ = std::make_unique<CarCatalog>(ctx_.options.data_dir);
-            catalog_->upload_textures(car_textures_);
-        }
-        car_ = std::make_unique<CarModel>(ctx_.device.get(), car_textures_, assemble_car(*catalog_, wanted));
+        if (!catalog_) catalog_ = std::make_unique<CarCatalog>(ctx_.options.data_dir);
+        // Neuer Texturspeicher je Auto: sonst sammelt jede probierte Lackfarbe ihre eigene Haut an.
+        car_.reset();
+        car_textures_ = std::make_unique<TextureCache>(ctx_.device.get());
+        catalog_->upload_textures(*car_textures_);
+        car_ = std::make_unique<CarModel>(ctx_.device.get(), *car_textures_, assemble_car(*catalog_, wanted, options));
     } catch (const std::exception& e) {
         log_line("Menü: Auto %s nicht ladbar (%s)", wanted.c_str(), e.what());
         car_.reset();
@@ -170,7 +171,23 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
 // s = (sin(t/T * 180 - 90) + 1) / 2 (SelectCarCameraMover 0x4870c0, Zustand 0/2).
 void MenuMode::update_camera(float dt) {
     const bool selecting = menu_.flow().shows_car();
-    const FeCameraParams goal = selecting ? FeCameraParams::orbit() : FeCameraParams::preset0();
+    FeCameraParams goal = selecting ? FeCameraParams::orbit() : FeCameraParams::preset0();
+    if (menu_.flow().screen() == frontend::Screen::Garage) {
+        // Blick auf das gewählte Teil (eigene Winkel; die Kameras je Kategorie des Spiels sind nicht gelesen).
+        switch (menu_.flow().garage().view()) {
+            case frontend::GarageView::Front:
+                goal.yaw = 222, goal.distance = 5;
+                break;
+            case frontend::GarageView::Rear:
+                goal.yaw = 112, goal.distance = 5;
+                break;
+            case frontend::GarageView::Side:
+                goal.yaw = 168, goal.distance = 5;
+                break;
+            case frontend::GarageView::Orbit:
+                break;
+        }
+    }
     if (goal.yaw != cam_to_.yaw || goal.fov != cam_to_.fov) {
         const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
         cam_from_ = FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
@@ -202,6 +219,7 @@ void MenuMode::draw() {
         scene.view = fe_camera_view(cam);
         scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
         scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
+        scene.time = scene_ ? scene_->motion().time : 0.0f;
         if (scene_) scene_->draw(d3d, scene.view, scene.projection);
         if (car_) {
             // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
@@ -211,7 +229,7 @@ void MenuMode::draw() {
             const float spin = scene_ ? -scene_->motion().distance / 0.32f : 0.0f;
             for (CarWheelPose& w : pose.wheels) w.spin = spin;
             setup_fixed_function(d3d);
-            car_->draw(d3d, car_textures_, scene, pose);
+            car_->draw(d3d, *car_textures_, scene, pose);
         }
         d3d->SetVertexShader(nullptr);
         d3d->SetPixelShader(nullptr);

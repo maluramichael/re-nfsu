@@ -8,6 +8,7 @@
 #include "frontend/career_screens.h"
 #include "frontend/feng_package.h"
 #include "frontend/feng_player.h"
+#include "frontend/garage_screens.h"
 #include "frontend/language.h"
 #include "frontend/screen.h"
 #include "frontend/track_table.h"
@@ -22,6 +23,7 @@ struct RaceRequest {
     bool reverse = false;
     std::string car;               // CarTypeInfo-Name, leer = Vorgabe
     std::array<int, 11> levels{};  // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
+    CarPartChoices parts;          // Optik des Autos aus CUSTOMIZE RIDE
 };
 
 // Customize: Taste für "Customize Car" in der Autowahl (im Spiel JOY_EVENT_FENG_BUTTON1).
@@ -58,6 +60,8 @@ public:
     // Bildschirme mit Merker 1 in der Registry 0x6f94d8 (Caliko06 gameflow.md Abschnitt 4); im Abbild von
     // Speed.exe hat MU_QuickRaceTrackSelect.fng dort Merker 1, MU_QuickRaceModeSelect.fng Merker 0.
     const PackagePlayer* background() const { return background_.get(); }
+    // Zweites Hintergrundpaket darüber (Leiste der Garage) oder nullptr.
+    const PackagePlayer* middle() const { return middle_.get(); }
     // Meldungsfenster über dem Bildschirm (GenericOKDialogMedium.fng) oder nullptr; Annehmen und Zurück schließen es.
     const PackagePlayer* dialog() const { return dialog_.get(); }
     const LanguageTable& language() const { return language_; }
@@ -77,14 +81,25 @@ public:
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
     void set_career(Career* career) { career_.set_career(career); }
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
-    bool take_save_request() { return career_.take_save_request(); }
+    bool take_save_request() {
+        const bool career = career_.take_save_request(), garage = garage_.take_save_request();
+        return career || garage;
+    }
     void open_underground_menu();  // nach einem Karriererennen (0x4ab670, Fall 6)
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins
 
-    // Autowahl und Tuning zeigen das gewählte Auto in 3D hinter dem Paket.
-    bool shows_car() const { return screen_ == Screen::CarSelect || screen_ == Screen::Tuning; }
+    // Autowahl, Tuning und Garage zeigen das gewählte Auto in 3D hinter dem Paket.
+    bool shows_car() const {
+        return screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::RideSelect ||
+               screen_ == Screen::Garage;
+    }
     const std::string& car() const;
+    // Auto und Optikteile im Hintergrund: gewähltes Auto, Karriereauto oder leer (Hauptmenü).
+    std::string shown_car() const;
+    CarPartChoices shown_parts() const;
+    GarageScreens& garage() { return garage_; }
+    const GarageScreens& garage() const { return garage_; }
     const std::array<int, 11>& levels() const { return levels_; }
     int tuning_row() const { return tuning_row_; }
 
@@ -94,11 +109,14 @@ private:
     void setup_track_select();
     void show_track();
     void setup_garage_back();
+    void open_garage(const std::string& car, bool career_mode);
+    void garage_result(GarageScreens::Result result);
     void show_map_track();
     void show_car();
     bool car_locked() const;
     bool track_locked() const;
-    void open_dialog();
+    void open_career_dialog();
+    void open_dialog(uint32_t message, bool question);
     void show_tuning();
     void change_level(int step);
     void on_focus_changed();
@@ -111,6 +129,7 @@ private:
     std::vector<TrackInfo> tracks_;
     std::unique_ptr<PackagePlayer> player_;
     std::unique_ptr<PackagePlayer> background_;
+    std::unique_ptr<PackagePlayer> middle_;
     std::unique_ptr<PackagePlayer> dialog_;
     Screen screen_ = Screen::MainMenu;
     RaceMode mode_ = RaceMode::Circuit;
@@ -127,6 +146,8 @@ private:
     std::array<std::u16string, 9> tuning_labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
     bool tuning_labels_ready_ = false;
     CareerScreens career_;
+    GarageScreens garage_;
+    bool garage_career_ = false;    // Garage aus der Karriere (sonst CUSTOMIZE RIDE)
     std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;
 };

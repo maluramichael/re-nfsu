@@ -59,7 +59,8 @@ struct CarOptions {
                                              // "BBS_STYLE01_17_23" (Teil "BBS CH 17"); leer = Serienrad
     bool brake_lights = false;               // Bremslichter an (FUN_0056cae0: beim Bremsen _ON statt _OFF)
     int traffic_skin = 1;                    // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
-    // Teile eines Presets (assets/car_presets.h): (Slot, Teilhash CarPart +8). Ersetzt Serienteil, paint und rim
+    // Teile eines Presets (assets/car_presets.h) oder aus der Garage (game/car_customization.h): (Slot, Teilhash
+    // CarPart +8), dazu Scheibentönung (115) und Neon (116). Ersetzt Serienteil, paint und rim
     // für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h); die
     // Bremsscheiben (Slot 16) bleiben dem Tuning vorbehalten. Nennt Slot 30 einen Hash ohne Teil, bleibt der Tuner
     // unlackiert wie im Spiel (Haut DUMMY_SKIN1, Material DEFAULT).
@@ -89,6 +90,18 @@ struct CarWheelMount {
     float lateral = 0;  // Querversatz nach der Radmatrix (Spur und halbe Breite)
 };
 
+// Unterbodenlicht aus dem Neonteil (Slot 116): Farbe r, g, b, a aus RED/GREEN/BLUE/ALPHA und der zweite Wert aus
+// RED2.. , zwischen denen es pulsiert (CarRenderInfo 0x56a130, Render 0x56f061..0x56f17a).
+struct CarNeon {
+    uint32_t texture = 0;  // <AUTO>_NEON, 0 = keins
+    std::array<int, 4> colour{};
+    std::array<int, 4> colour2{};
+    bool additive = false;  // Mischart der Textur (TPK +0x56 == 2)
+};
+
+// ARGB des Unterbodenlichts zur Zeit time (Sekunden), fade = Schattenfaktor (Neigung), 0 = unsichtbar.
+uint32_t car_neon_argb(const CarNeon& neon, float time, float fade);
+
 // Ein fertig zusammengesetztes Auto, nur CPU-Daten (ohne Gerät testbar).
 struct CarAssembly {
     std::string car;
@@ -106,6 +119,7 @@ struct CarAssembly {
     std::vector<std::string> absent_parts;
     uint32_t shadow_texture = 0;  // <AUTO>_SHADOWIG (Rennen) bzw. _SHADOWFE (Frontend), 0x56a130
     uint32_t shadow_texture_front_end = 0;
+    CarNeon neon;
 };
 
 // Baut ein Serienauto aus der Teile-Datenbank. Wirft bei unbekanntem Auto oder Lack-/Felgennamen.
@@ -135,6 +149,7 @@ struct CarScene {
     // Umgebungs-Cubemap; nullptr = Grafikstufe 0 ([0x700e74] = 0): Envmap-Terme 0 (0x40fae0).
     const CarEnvironment* environment = nullptr;
     bool shadow = true;  // Schatten unter dem Auto (Option [0x700e7c], Render 0x56dc30)
+    float time = 0;      // Sekunden, für das pulsierende Neon
 
     // Ansicht und Projektion vom Gerät (D3DTS_VIEW, D3DTS_PROJECTION), für Aufrufer ohne eigene Szene.
     static CarScene from_device(IDirect3DDevice9* device);
@@ -176,6 +191,7 @@ private:
     float ground_offset_ = 0;
     Vec3 bounds_min_, bounds_max_;
     uint32_t shadow_texture_ = 0, shadow_texture_front_end_ = 0;
+    CarNeon neon_;
     std::array<CarWheelMount, 4> wheel_mounts_{};
     std::unique_ptr<ShaderProgram> program_;
     std::vector<std::unique_ptr<CarMesh>> meshes_;

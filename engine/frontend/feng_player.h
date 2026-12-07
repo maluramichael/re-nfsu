@@ -76,6 +76,8 @@ public:
     void set_label(int object, uint32_t label_hash);
     void set_text(int object, const std::u16string& text);
     void set_texture(int object, uint32_t texture_hash);
+    // Farbe vom Code (Farbfelder der Lackwahl); Alpha bleibt. Hält wie place das laufende Skript an.
+    void set_color(int object, int red, int green, int blue);
     // Lage, Größe und Alpha vom Code (Listenfelder). Hält das laufende Skript an, sonst schriebe es zurück.
     void place(int object, float x, float y, float width, float height, int alpha);
 

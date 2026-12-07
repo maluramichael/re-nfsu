@@ -161,7 +161,11 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     check(flow.player().focus() == object("CUSTOMIZE"), "CUSTOMIZE wählbar");
     flow.press(MenuKey::Accept);
     flow.update(500);
-    check(flow.screen() == Screen::UgShop, "CUSTOMIZE: Leistungsteile");
+    check(flow.screen() == Screen::Garage, "CUSTOMIZE: Garage");
+    flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    flow.update(500);
+    check(flow.screen() == Screen::UgShop, "Performance: Leistungsteile");
     flow.press(MenuKey::Right);
     check(text("PerfStatsTitle").find(u"LOCKED") != std::u16string::npos, "Motor Stufe 1 gesperrt");
     win(c, 6, 6);
@@ -172,7 +176,9 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     check(c.levels()[2] == 1 && c.cash() > 0 && text("PerfStatsTitle").find(u"BOUGHT") != std::u16string::npos,
           "gekauft und eingebaut");
     flow.press(MenuKey::Back);
-    check(flow.screen() == Screen::UgMenu && flow.take_save_request(), "zurück: gespeichert");
+    check(flow.screen() == Screen::Garage && flow.take_save_request(), "zurück: gespeichert");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::UgMenu, "und zum Knotenpunkt");
 
     // Schnellrennen: FOCUS ist erst nach Event 8 frei.
     flow.press(MenuKey::Back);

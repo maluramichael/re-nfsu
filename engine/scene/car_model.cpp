@@ -189,6 +189,7 @@ public:
         // 0x56a130: "%s_SHADOWFE" im Frontend (Spielzustand 3), sonst "%s_SHADOWIG".
         out_.shadow_texture = string_hash(info_.name + "_SHADOWIG");
         out_.shadow_texture_front_end = string_hash(info_.name + "_SHADOWFE");
+        build_neon();
         return std::move(out_);
     }
 
@@ -248,7 +249,11 @@ private:
         const uint32_t car_hash = info_.hash();
         for (const auto& [slot, hash] : options_.parts) {
             const bool paint = slot == static_cast<uint8_t>(CarSlot::BasePaint);
-            if (!paint && (slot >= kGeometrySlotCount || slot == static_cast<uint8_t>(CarSlot::Brake))) continue;
+            const bool tint = slot == static_cast<uint8_t>(CarSlot::WindowTint);
+            const bool neon = slot == static_cast<uint8_t>(CarSlot::Neon);
+            if (!paint && !tint && !neon &&
+                (slot >= kGeometrySlotCount || slot == static_cast<uint8_t>(CarSlot::Brake)))
+                continue;
             // 0x4b2a4b: den Haubenaufkleber (Slot 19) setzt ApplyToRide nie ein, Presets haben dort also nichts.
             if (slot == kFirstDecalSlot) continue;
             const CarPart* found = nullptr;
@@ -259,8 +264,29 @@ private:
             }
             if (paint)
                 paint_ = found;
+            else if (tint)
+                tint_ = found;
+            else if (neon)
+                neon_ = found;
             else if (found)
                 slots_[slot] = found;
+        }
+    }
+
+    // 0x56a130 (0x56ac70..0x56af5c): Textur "<AUTO>_NEON" und die acht Werte des Neonteils.
+    void build_neon() {
+        if (!neon_ || neon_->level == 0) return;
+        const uint32_t texture = string_hash(info_.name + "_NEON");
+        if (!texture_known(texture)) {
+            out_.problems.push_back(info_.name + "_NEON fehlt");
+            return;
+        }
+        out_.neon.texture = texture;
+        out_.neon.additive = texture_alpha(texture).blend == 2;
+        const char* const names[4] = {"RED", "GREEN", "BLUE", "ALPHA"};
+        for (int i = 0; i < 4; ++i) {
+            out_.neon.colour[i] = int(neon_->attribute_or(string_hash(names[i]), 0) & 0xff);
+            out_.neon.colour2[i] = int(neon_->attribute_or(string_hash(std::string(names[i]) + "2"), 0) & 0xff);
         }
     }
 
@@ -326,8 +352,10 @@ private:
             material_remap_[kCarSkinMaterial] =
                 paint_ ? paint_->attribute_or(car_attr::Material, string_hash("DEFAULT")) : string_hash("DEFAULT");
         }
-        // Scheibentönung (Slot 115) ist kein Serienteil: WINDSHIELD bleibt WINDSHIELD (0x56a130, Vorgabe 0x471a1dca).
-        material_remap_[kWindshieldMaterial] = kWindshieldMaterial;
+        // Scheibentönung (Slot 115) ist kein Serienteil: ohne bleibt WINDSHIELD (0x56a130, Vorgabe 0x471a1dca), sonst
+        // gilt das Material des Teils (Render 0x56dc30).
+        material_remap_[kWindshieldMaterial] =
+            tint_ ? tint_->attribute_or(car_attr::Material, kWindshieldMaterial) : kWindshieldMaterial;
     }
 
     uint32_t mapped_texture(uint32_t hash) const {
@@ -592,6 +620,8 @@ private:
     std::unordered_map<uint32_t, PartSource> sources_;  // Autohash -> Ordner
     std::array<const CarPart*, kGeometrySlotCount> slots_{};
     const CarPart* paint_ = nullptr;
+    const CarPart* tint_ = nullptr;
+    const CarPart* neon_ = nullptr;
     std::vector<CarVinylLayer> vinyls_;
     CarDecalTextures decals_{};
     std::string skin_name_;  // erzeugte Lackhaut "<AUTO>_SKIN1_<LACK>", leer bei Verkehrsautos und ohne Lackteil
@@ -610,6 +640,18 @@ struct ShadowVertex {
 };
 
 }  // namespace
+
+uint32_t car_neon_argb(const CarNeon& neon, float time, float fade) {
+    // 0x56f061..0x56f17a: Farben zwischen den beiden Werten mit |sin 4,7 t| (Konstanten 0x6b5d94, 0x6b5d90,
+    // 0x6b5d8c, 0x6b5d98), Alpha dazu ein Flackern aus zwei weiteren Sinuskurven, mal dem Schattenfaktor.
+    const float s = std::fabs(std::sin(4.7f * time));
+    int v[4];
+    for (int i = 0; i < 4; ++i) v[i] = neon.colour[i] + int(float(neon.colour2[i] - neon.colour[i]) * s);
+    v[3] += int(1.2f * std::fabs(std::sin(7.2f * time)) * std::fabs(std::sin(6.1f * time)));
+    v[3] = int(float(v[3]) * fade);
+    for (int& c : v) c = std::min(254, std::max(0, c));
+    return uint32_t(v[3]) << 24 | uint32_t(v[0]) << 16 | uint32_t(v[1]) << 8 | uint32_t(v[2]);
+}
 
 CarMaterialConstants car_material_constants(const CarMaterial* m) {
     CarMaterialConstants c;
@@ -712,6 +754,7 @@ CarModel::CarModel(IDirect3DDevice9* device, TextureCache& textures, const CarAs
       bounds_max_(assembly.bounds_max),
       shadow_texture_(assembly.shadow_texture),
       shadow_texture_front_end_(assembly.shadow_texture_front_end),
+      neon_(assembly.neon),
       wheel_mounts_(assembly.wheel_mounts),
       program_(make_car_program(device)) {
     textures.add_all(assembly.textures);
@@ -765,8 +808,9 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
     const bool front_end = scene.lighting == CarLightingScene::FrontEnd;
     // Ohne Schattentextur kein Schatten: 0x56ac62 sucht sie ohne Ersatz, Render springt bei 0 vorbei (0x56f22f).
     const uint32_t hash = front_end ? shadow_texture_front_end_ : shadow_texture_;
-    if (!textures.drawable(hash)) return;
-    IDirect3DTexture9* texture = textures.find(hash);
+    const bool shadow = textures.drawable(hash);
+    const bool neon = neon_.texture != 0 && textures.drawable(neon_.texture);
+    if (!shadow && !neon) return;
     // Höhe über dem Boden (im Spiel aus der Bodenabfrage) ist hier 0: Auto steht (vermutet für Sprünge).
     const float lift = 0.0f;
     const float grow = kShadowHeightGrowth * lift + 1.0f;
@@ -834,9 +878,19 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
     // 0x56a130 setzt am Schattentexturobjekt +0x51 = 2 (vermutet Adressmodus CLAMP).
     device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
     device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-    device->SetTexture(0, texture);
     device->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-    device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 16, 18, idx, D3DFMT_INDEX16, v, sizeof(ShadowVertex));
+    if (shadow) {
+        device->SetTexture(0, textures.find(hash));
+        device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 16, 18, idx, D3DFMT_INDEX16, v, sizeof(ShadowVertex));
+    }
+    // Zweiter Durchgang über dasselbe Gitter: Unterbodenlicht (Render 0x56dc30, Schleife über Schatten und Neon).
+    const uint32_t glow = neon ? car_neon_argb(neon_, scene.time, up * (1.0f - lift)) : 0;
+    if (glow >> 24) {
+        for (ShadowVertex& sv : v) sv.color = glow;
+        if (neon_.additive) device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+        device->SetTexture(0, textures.find(neon_.texture));
+        device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 16, 18, idx, D3DFMT_INDEX16, v, sizeof(ShadowVertex));
+    }
 
     for (int i = 0; i < 8; ++i) device->SetRenderState(states[i], saved[i]);
     for (int i = 0; i < 6; ++i) device->SetTextureStageState(0, stage_states[i], stage[i]);

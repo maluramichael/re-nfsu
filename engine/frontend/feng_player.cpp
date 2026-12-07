@@ -305,6 +305,15 @@ void PackagePlayer::set_texture(int object, uint32_t texture_hash) {
     if (object >= 0 && size_t(object) < states_.size()) states_[object].texture_hash = texture_hash;
 }
 
+void PackagePlayer::set_color(int object, int red, int green, int blue) {
+    if (object < 0 || size_t(object) >= states_.size()) return;
+    ObjectState& s = states_[object];
+    s.script = nullptr;
+    s.data.d[data_offset::Color] = uint32_t(blue);  // Reihenfolge B, G, R, A
+    s.data.d[data_offset::Color + 1] = uint32_t(green);
+    s.data.d[data_offset::Color + 2] = uint32_t(red);
+}
+
 void PackagePlayer::place(int object, float x, float y, float width, float height, int alpha) {
     if (object < 0 || size_t(object) >= states_.size()) return;
     ObjectState& s = states_[object];

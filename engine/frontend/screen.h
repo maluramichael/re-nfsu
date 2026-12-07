@@ -4,7 +4,19 @@ namespace nfsu::frontend {
 
 // Bildschirme des Menüablaufs. Ug...: Karriere (MU_UG_UndergroundMenu, MU_UG_MapScreen, MU_UG_EventBriefing,
 // CUSTOMIZE auf MU_PerformanceStats, siehe career_screens.h).
-enum class Screen { MainMenu, ModeSelect, TrackSelect, CarSelect, Tuning, UgMenu, UgMap, UgBriefing, UgShop };
+enum class Screen {
+    MainMenu,
+    ModeSelect,
+    TrackSelect,
+    CarSelect,
+    Tuning,
+    UgMenu,
+    UgMap,
+    UgBriefing,
+    UgShop,
+    RideSelect,  // CUSTOMIZE RIDE: Autowahl (MU_MainMenuCarCustomize)
+    Garage,      // Optik und Knoten der Garage (garage_screens.h)
+};
 
 inline bool is_career_screen(Screen s) {
     return s == Screen::UgMenu || s == Screen::UgMap || s == Screen::UgBriefing || s == Screen::UgShop;

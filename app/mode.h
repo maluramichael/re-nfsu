@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/car_livery.h"
 #include "options.h"
 
 namespace nfsu {
@@ -44,6 +45,7 @@ struct ModeRequest {
     std::string car;          // Spielerauto aus der Autowahl; leer = -car
     bool has_levels = false;  // Leistungsstufen aus dem Tuning (sonst -tune)
     std::array<int, 11> levels{};
+    CarPartChoices car_parts;  // Optikteile des Spielerautos (game/car_customization.h)
     // Karriere: Rennen der laufenden Etappe aus Context::career->run (game/career_run.h), nicht aus den Optionen.
     bool career = false;
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt

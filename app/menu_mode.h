@@ -33,11 +33,12 @@ private:
     Context& ctx_;
     frontend::FrontEnd menu_;
     float key_timer_ = 1.5f;
-    // Auto der Autowahl, erst beim ersten Bedarf geladen.
-    TextureCache car_textures_;
+    // Auto der Autowahl und Garage, erst beim ersten Bedarf geladen.
+    std::unique_ptr<TextureCache> car_textures_;
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<CarModel> car_;
     std::string car_name_;
+    CarPartChoices car_parts_;
     // Hintergrundszene: Auto fährt durch den Tunnel (scene/fe_scene.h); nullptr, wenn die Daten fehlen.
     std::unique_ptr<FrontEndScene> scene_;
     FeCameraParams cam_from_, cam_to_ = FeCameraParams::preset0();

@@ -64,6 +64,7 @@ void FrontEnd::handle_input(const Window& window) {
 void FrontEnd::draw(const ScreenRect& screen) {
     const FengAssets assets{&textures_, &fonts_, &flow_.language()};
     if (const PackagePlayer* back = flow_.background()) renderer_.draw(*back, assets, screen);
+    if (const PackagePlayer* middle = flow_.middle()) renderer_.draw(*middle, assets, screen);
     renderer_.draw(flow_.player(), assets, screen);
     if (const PackagePlayer* dialog = flow_.dialog()) renderer_.draw(*dialog, assets, screen);
 }

@@ -31,6 +31,7 @@ constexpr const char* kUgMap = "MU_UG_MapScreen.fng";
 constexpr const char* kUgMapBack = "MU_TrackMapScroller.fng";  // unter der Karte (ctor 0x4c46a0)
 constexpr const char* kDialog = "GenericOKDialogMedium.fng";
 constexpr const char* kUgBriefing = "MU_UG_EventBriefing.fng";  // 3D-Bühne der Garage: Name, Wertebalken (0x4af620)
+constexpr const char* kRideSelect = "MU_MainMenuCarCustomize.fng";
 
 constexpr uint32_t kQuickRaceButton = 0xde511657;  // Objekt "QuickRace" in MU_Main_PC (frontend_menu.md)
 
@@ -86,6 +87,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
         if (!t.is_traffic() && file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
             cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
+    flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types);
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
     if (int(types.size()) > kCareerStartCar)
         flow.career_start_car_ = types[kCareerStartCar].name, flow.career_start_price_ = types[kCareerStartCar].price;
@@ -103,6 +105,53 @@ const std::string& FrontEndFlow::car() const {
     return cars_.empty() ? none : cars_[car_index_].name;
 }
 
+std::string FrontEndFlow::shown_car() const {
+    const Career* c = career_.career();
+    if (screen_ == Screen::Garage) return garage_.car();
+    if (shows_car()) return car();
+    return c && c->active() && is_career_screen(screen_) ? c->car() : std::string();
+}
+
+CarPartChoices FrontEndFlow::shown_parts() const {
+    const Career* c = career_.career();
+    if (screen_ == Screen::Garage) return garage_.preview();
+    if (!c) return {};
+    if (shows_car()) {
+        const auto ride = c->garage().rides.find(car());
+        return ride != c->garage().rides.end() ? ride->second : CarPartChoices();
+    }
+    return is_career_screen(screen_) ? c->garage().career : CarPartChoices();
+}
+
+void FrontEndFlow::open_garage(const std::string& car, bool career_mode) {
+    Career* c = career_.career();
+    garage_career_ = career_mode;
+    if (c && garage_.open(*c, car, career_mode))
+        show(Screen::Garage);
+    else
+        log_line("Frontend: keine Garage für '%s'", car.c_str());
+}
+
+void FrontEndFlow::garage_result(GarageScreens::Result result) {
+    switch (result) {
+        case GarageScreens::Result::Performance:
+            show(Screen::UgShop);
+            break;
+        case GarageScreens::Result::Leave:
+            show(garage_career_ ? Screen::UgMenu : Screen::RideSelect);
+            break;
+        case GarageScreens::Result::Changed:
+            show(Screen::Garage);
+            break;
+        case GarageScreens::Result::Stay: {
+            garage_.show(*player_, middle_.get(), background_.get(), language_);
+            const std::optional<GarageScreens::Dialog> d = garage_.take_dialog();
+            if (d) open_dialog(d->message, d->question);
+            break;
+        }
+    }
+}
+
 void FrontEndFlow::show(Screen screen) {
     const char* name = screen == Screen::MainMenu      ? kMainMenu
                        : screen == Screen::ModeSelect  ? kModeSelect
@@ -112,8 +161,11 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgMap       ? kUgMap
                        : screen == Screen::UgBriefing  ? kUgBriefing
                        : screen == Screen::UgShop      ? kTuning
+                       : screen == Screen::RideSelect  ? kRideSelect
+                       : screen == Screen::Garage      ? garage_.package()
                                                        : kTuning;
     background_.reset();
+    middle_.reset();
     dialog_.reset();
     if (screen == Screen::UgMap && find_package(packages_, kUgMapBack)) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kUgMapBack));
@@ -136,13 +188,19 @@ void FrontEndFlow::show(Screen screen) {
         setup_mode_select();
     else if (screen == Screen::TrackSelect)
         setup_track_select();
-    else if (screen == Screen::CarSelect)
+    else if (screen == Screen::CarSelect || screen == Screen::RideSelect)
         setup_garage_back(), show_car();
-    else if (is_career_screen(screen)) {
+    else if (screen == Screen::Garage) {
+        setup_garage_back();
+        // Leiste unter jeder Garagenseite außer der Lackwahl, die ihre eigene mitbringt (0x504be0, 0x505780).
+        const FengPackage* bar = find_package(packages_, kBrowserBack);
+        if (bar && std::string(name) != "PC_ColorPicker.fng") middle_ = std::make_unique<PackagePlayer>(*bar);
+        garage_.show(*player_, middle_.get(), background_.get(), language_);
+    } else if (is_career_screen(screen)) {
         if (screen == Screen::UgShop) setup_garage_back();
         career_.setup(screen, *player_, background_.get(), language_);
         show_map_track();
-        open_dialog();
+        open_career_dialog();
     } else
         setup_garage_back(), show_tuning();
 }
@@ -160,16 +218,21 @@ bool FrontEndFlow::track_locked() const {
     return c && c->active() && !track_ids_.empty() && !c->track_unlocked(track_id(), 0);
 }
 
-void FrontEndFlow::open_dialog() {
-    const std::optional<uint32_t> message = career_.take_dialog();
-    const FengPackage* p = message ? find_package(packages_, kDialog) : nullptr;
+void FrontEndFlow::open_career_dialog() {
+    if (const std::optional<uint32_t> message = career_.take_dialog()) open_dialog(*message, false);
+}
+
+// GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
+// Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
+void FrontEndFlow::open_dialog(uint32_t message, bool question) {
+    const FengPackage* p = find_package(packages_, kDialog);
     if (!p) return;
     dialog_ = std::make_unique<PackagePlayer>(*p);
     sounds_.push_back(UiSound::Dialog);
     const int text = find_named(*dialog_, "message_blurb");
-    if (text >= 0) dialog_->set_label(text, *message);
+    if (text >= 0 && message) dialog_->set_label(text, message);
     const int button = find_named(*dialog_, "button1");
-    if (button >= 0) dialog_->set_label(button, string_hash("OK"));  // das Paket zeigt sonst "YES"
+    if (button >= 0 && !question) dialog_->set_label(button, string_hash("OK"));
     dialog_->set_focus(button);
 }
 
@@ -184,6 +247,7 @@ void FrontEndFlow::show_map_track() {
 }
 
 void FrontEndFlow::open_underground_menu() {
+    garage_.close();
     if (career_.career() && career_.career()->active()) show(Screen::UgMenu);
 }
 
@@ -198,6 +262,11 @@ void FrontEndFlow::setup_garage_back() {
 }
 
 void FrontEndFlow::show_car() {
+    if (screen_ == Screen::RideSelect) {
+        for (const char* n : {"HelpIcon", "font_arial", "SecondaryCarLogo", "car_thumb", "LockedIcon", "locked_icon"})
+            hide_prefixed(*player_, n);
+        for (const char* n : {"LockedIcon", "locked_icon"}) show_named(*player_, n, car_locked());
+    }
     if (screen_ == Screen::CarSelect) {
         // Hinweise der Demo-Fassung und der Hilfe-Knopf bleiben aus.
         // Vorschaureihe (car_thumb), Markenlogo und Schloss setzt das Spiel je Auto; Bilder dafür sind nicht
@@ -331,7 +400,9 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 show(Screen::ModeSelect);
             else if (object_hash == feng_hash("UndergroundMode")) {
                 if (const auto next = career_.enter(career_start_car_, career_start_price_)) show(*next);
-            } else
+            } else if (object_hash == feng_hash("Customize") && career_.career() && !cars_.empty())
+                show(Screen::RideSelect);
+            else
                 log_line("Frontend: Knopf %08x hat noch kein Ziel", object_hash);
             break;
         case Screen::ModeSelect:
@@ -356,17 +427,26 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgMap:
         case Screen::UgBriefing:
         case Screen::UgShop:
-            if (const auto next = career_.accept(screen_, object_hash))
+            if (screen_ == Screen::UgMenu && object_hash == feng_hash("CUSTOMIZE")) {
+                // Garage der Karriere (0x504990(1, "MU_Garage.fng"), Caliko06 garage.md Abschnitt 1).
+                if (career_.career()) open_garage(career_.career()->car(), true);
+            } else if (const auto next = career_.accept(screen_, object_hash))
                 show(*next);
             else if (screen_ == Screen::UgShop)
                 career_.move(screen_, 0, 0, *player_, background_.get(), language_);
             else
-                open_dialog();
+                open_career_dialog();
+            break;
+        case Screen::RideSelect:
+            if (!car_locked()) open_garage(car(), false);
+            break;
+        case Screen::Garage:
+            garage_result(garage_.accept());
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
             if (car_locked()) break;
-            request_ = RaceRequest{mode_, track_id(), false, car(), levels_};
+            request_ = RaceRequest{mode_, track_id(), false, car(), levels_, shown_parts()};
             log_line("Frontend: Rennen Modus %d, Strecke %d, Auto %s", int(mode_), track_id(), car().c_str());
             break;
     }
@@ -394,7 +474,13 @@ void FrontEndFlow::press(MenuKey key) {
     else if (key == MenuKey::Back && (dialog_ || screen_ != Screen::MainMenu))
         sounds_.push_back(UiSound::Back);
     if (dialog_) {
-        if (key == MenuKey::Accept || key == MenuKey::Back) dialog_.reset();
+        if (key == MenuKey::Accept || key == MenuKey::Back) {
+            dialog_.reset();
+            if (screen_ == Screen::Garage) {
+                garage_.answer(key == MenuKey::Accept);
+                garage_result(GarageScreens::Result::Stay);
+            }
+        }
         return;
     }
     switch (key) {
@@ -404,7 +490,10 @@ void FrontEndFlow::press(MenuKey key) {
         case MenuKey::Right: {
             const int dx = key == MenuKey::Left ? -1 : key == MenuKey::Right ? 1 : 0;
             const int dy = key == MenuKey::Up ? -1 : key == MenuKey::Down ? 1 : 0;
-            if (screen_ == Screen::CarSelect) {
+            if (screen_ == Screen::Garage) {
+                garage_.move(dx, dy);
+                garage_result(GarageScreens::Result::Stay);
+            } else if (screen_ == Screen::CarSelect || screen_ == Screen::RideSelect) {
                 if (cars_.empty() || dx == 0) break;
                 car_index_ = (car_index_ + cars_.size() + size_t(dx < 0 ? -1 : 1)) % cars_.size();
                 show_car();
@@ -442,7 +531,7 @@ void FrontEndFlow::press(MenuKey key) {
             // Bildschirmcode reagiert auf die Taste selbst (wie Screen_MU_QuickRaceModeSelect 0x4b7a94).
             if (!handled && screen_ == before) {
                 if (screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::UgMap ||
-                    screen_ == Screen::UgShop)
+                    screen_ == Screen::UgShop || screen_ == Screen::RideSelect || screen_ == Screen::Garage)
                     on_accept(0);
                 else if (focus >= 0)
                     on_accept(player_->package().objects[focus].hash);
@@ -461,17 +550,28 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::TrackSelect);
             else if (screen_ == Screen::Tuning)
                 show(Screen::CarSelect);
+            else if (screen_ == Screen::Garage)
+                garage_result(garage_.back());
+            else if (screen_ == Screen::RideSelect)
+                show(Screen::MainMenu);
+            else if (screen_ == Screen::UgShop && garage_.is_open())
+                career_.back(screen_), show(Screen::Garage);  // back() merkt sich das Speichern
             else if (is_career_screen(screen_))
                 show(career_.back(screen_));
             break;
         case MenuKey::Customize:
             if (screen_ == Screen::CarSelect) show(Screen::Tuning);
+            if (screen_ == Screen::Garage) {
+                garage_.extra();
+                garage_result(GarageScreens::Result::Stay);
+            }
             break;
     }
 }
 
 void FrontEndFlow::update(float dt_ms) {
     if (background_) background_->update(dt_ms);
+    if (middle_) middle_->update(dt_ms);
     if (dialog_) dialog_->update(dt_ms);
     player_->update(dt_ms);
     handle_notifications();
