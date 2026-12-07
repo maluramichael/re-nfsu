@@ -102,6 +102,16 @@ NFSU_TEST_DATA(autopilot_menus) {
     check(m.career.cash() < cash && !autopilot::missing_upgrade(m.career) && m.career.all_unlocked_upgrades_bought(),
           "Teile im Shop bezahlt");
 
+    // Turnier 14 verlangt einen Rufstern: er kauft Optikteile über CUSTOMIZE, VISUAL.
+    m.win_up_to(13);
+    m.start.reset();
+    check(autopilot::wanted_stars(m.career) == 1 && m.career.car_stars() < 1.0f, "Event 14 verlangt einen Stern");
+    m.flow.open_underground_menu();
+    check(m.run([&] { return m.start.has_value(); }, 1500) && m.start->event_id == 14,
+          "Optikteile im Menü gekauft, dann Event 14 " + m.pilot.problem());
+    check(m.career.car_stars() >= 1.0f && !autopilot::wanted_stars(m.career),
+          "Rufsterne " + std::to_string(m.career.car_stars()) + " mit Bargeld " + std::to_string(int(m.career.cash())));
+
     // Nach dem Finale: Glückwunsch, OPTIONS, CREDITS bis zur letzten Zeile.
     m.win_up_to(113);
     m.flow.open_underground_menu();

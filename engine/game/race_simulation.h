@@ -38,7 +38,7 @@ struct OverCar {
     bool active() const { return power != 1.0f || grip != 1.0f; }
 };
 // Das Über-Auto, mit dem der Autopilot die Karriere fährt (Vorgabe von -autopilot und -showcase).
-constexpr OverCar kAutopilotCar{1.8f, 2.2f};
+constexpr OverCar kAutopilotCar{3.0f, 2.2f};
 
 struct RaceSetup {
     int track_id = 1001;

@@ -2,6 +2,7 @@
 // Ein Rennen ohne Grafik mit dem Fahrer des Autopiloten, auf demselben Weg wie die Spielereingabe im Rennen
 // (app/race_mode: Quelle, PlayerInput, set_player_controls, "Zurücksetzen"). Für Tests, die ein Rennen zu Ende
 // fahren müssen.
+#include <functional>
 #include <memory>
 
 #include "autopilot/race_pilot.h"
@@ -21,7 +22,9 @@ constexpr OverCar kPilotCar = kAutopilotCar;
 // Wiederholungen, die ein Test dem Fahrer zugesteht (wie der Autopilot, der ein verlorenes Rennen neu startet).
 constexpr int kAttempts = 6;
 
-inline PilotDrive drive_with_pilot(RaceSimulation& sim, bool drag, double limit_seconds = 600, int attempt = 0) {
+// watch: nach jedem Schritt (Messfahrten).
+inline PilotDrive drive_with_pilot(RaceSimulation& sim, bool drag, double limit_seconds = 600, int attempt = 0,
+                                   const std::function<void(const RaceSimulation&)>& watch = {}) {
     autopilot::RacePilot pilot(sim, attempt);
     ActionState pad;
     PlayerInput input;
@@ -37,6 +40,7 @@ inline PilotDrive drive_with_pilot(RaceSimulation& sim, bool drag, double limit_
         if (input.pressed(GameAction::Respot)) sim.request_player_reset();
         sim.set_player_controls(input.controls());
         sim.update(RaceSimulation::kStep);
+        if (watch) watch(sim);
     }
     out.seconds = steps / 60.0;
     out.respots = pilot.respots();

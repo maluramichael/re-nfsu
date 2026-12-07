@@ -1,7 +1,8 @@
 #pragma once
 // Straßenfahrer des Autopiloten (eigene Regel): folgt der fahrbaren Linie (game/ai_line, game/racing_line). Alle
-// 0,25 s probt er mit einer Kopie des Autos und der echten Fahrphysik, ob das glattgeht; sonst probiert er andere
-// Spuren und Tempi (auch rückwärts) und nimmt die beste. Hindernisse: Verkehr und die anderen Rennautos.
+// 0,2 s probt er mit Kopien des Autos, der echten Fahrphysik und den Wänden die nächsten Sekunden: eine andere Spur
+// oder ein anderes Tempo für das erste Stück, danach wieder die Linie. Ausgeführt wird die beste Wahl. Hindernisse:
+// Verkehr und die anderen Rennautos. Gelesen wird nur; das Ergebnis sind Eingaben.
 #include <vector>
 
 #include "game/race_simulation.h"
@@ -11,8 +12,8 @@ namespace nfsu::autopilot {
 
 class RoadPlanner {
 public:
-    // sim muss den Planer überleben. grip: Faktor auf Kurventempo und Bremsverzögerung (Fahrweise).
-    RoadPlanner(const RaceSimulation& sim, float grip);
+    // sim muss den Planer überleben. pace: Faktor auf Kurventempo und Bremsverzögerung (Fahrweise).
+    RoadPlanner(const RaceSimulation& sim, float pace);
 
     // Eingaben für das nächste Bild.
     VehicleControls drive(float dt);
@@ -25,12 +26,10 @@ private:
         float pace = 1;    // Anteil am erlaubten Tempo
         int reverse = 0;   // rückwärts: -1 oder +1 Lenken, 2 gerade
     };
-    struct Result {
-        float score = 0;
-        bool clean = false;
-    };
     VehicleControls controls(const Vehicle& car, int index, const Plan& plan) const;
-    Result probe(Vehicle car, int index, const Plan& plan) const;
+    // Wert einer Probefahrt: gefahrene Meter und Tempo am Ende, abzüglich Wänden, Hindernissen und Abkommen.
+    float probe(Vehicle car, int index, const Plan& plan) const;
+    std::vector<float> probe_all(const Vehicle& car, const std::vector<Plan>& plans) const;
     bool in_reset_zone(Vec3 p) const;
 
     const RaceSimulation& sim_;
@@ -39,7 +38,6 @@ private:
     bool closed_ = false;
     int index_ = 0;
     float hold_ = 0;
-    float reverse_for_ = 0;
     float slow_for_ = 0;
     Plan plan_;
 };

@@ -1,6 +1,7 @@
 #pragma once
 // Menülogik des Autopiloten: liest Bildschirm, Fokus und Karriere und wählt die nächste Taste. Der Weg ist der eines
-// Spielers: Profil anlegen, GO UNDERGROUND, freie Leistungsteile kaufen (CUSTOMIZE), Event auf der Karte wählen,
+// Spielers: Profil anlegen, GO UNDERGROUND, freie Leistungsteile kaufen (CUSTOMIZE), Optikteile, wenn ein Turnier
+// Rufsterne verlangt (CUSTOMIZE, VISUAL), Event auf der Karte wählen,
 // Schwierigkeit im Briefing; nach jedem Event abmelden und das Profil neu laden; nach dem Finale OPTIONS, CREDITS.
 #include <cstdint>
 #include <optional>
@@ -8,6 +9,7 @@
 
 #include "frontend/front_end_flow.h"
 #include "game/career.h"
+#include "game/parts_shop.h"
 
 namespace nfsu::autopilot {
 
@@ -25,6 +27,15 @@ struct Upgrade {
     int level = 0;
 };
 std::optional<Upgrade> missing_upgrade(const Career& career);
+// Rufsterne, die das billigste gesperrte offene Turnier verlangt und dem Karriereauto fehlen, 0 = keine Sperre.
+int wanted_stars(const Career& career);
+// Das nächste Optikteil dafür: Kategorie und Stufe mit den meisten Punkten je Dollar, nur freigeschaltet, bezahlbar
+// und besser als das eingebaute. Leer: keine Sterne nötig oder nichts zu kaufen.
+struct Styling {
+    PartCategory category = PartCategory::FrontBumper;
+    int level = 0;
+};
+std::optional<Styling> wanted_styling(const Career& career, const CarPartDatabase* parts);
 
 class MenuPilot {
 public:
@@ -50,6 +61,7 @@ private:
     std::optional<frontend::MenuKey> toward(const frontend::FrontEndFlow& menu, const char* object);
     MenuStep profile(const frontend::FrontEndFlow& menu);
     MenuStep shop(const frontend::FrontEndFlow& menu, const Career& career);
+    MenuStep garage(const frontend::FrontEndFlow& menu, const Career& career);
 
     std::string driver_ = "Autopilot";
     int difficulty_ = 1;
@@ -65,6 +77,7 @@ private:
     int direction_ = 0;
     int tries_ = 0;
     int last_focus_ = -2;
+    int scrolled_ = 0;  // Tasten in der Teileliste ohne Fund
     std::string problem_;
 };
 

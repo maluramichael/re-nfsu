@@ -1,5 +1,8 @@
 #include "autopilot/menu_pilot.h"
 
+#include <cstring>
+
+#include "core/hash.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/tuning_rows.h"
@@ -8,6 +11,76 @@ namespace nfsu::autopilot {
 
 using frontend::MenuKey;
 using frontend::Screen;
+
+namespace {
+
+// Die Seiten VISUAL > BODY und VISUAL > ACCESSORIES in der Reihenfolge ihrer Einträge (frontend/garage_screens).
+constexpr PartCategory kBody[] = {PartCategory::FrontBumper, PartCategory::RearBumper, PartCategory::Skirt,
+                                  PartCategory::Spoiler,     PartCategory::Hood,       PartCategory::Roof};
+constexpr PartCategory kAccessories[] = {PartCategory::Neon, PartCategory::Headlight, PartCategory::Brakelight,
+                                         PartCategory::MufflerTip, PartCategory::WindowTint};
+constexpr size_t kVisualBody = 0, kVisualAccessories = 2;  // Einträge der Seite VISUAL
+
+// Stufe des eingebauten Teils im Slot, 0 = Serie.
+int installed_level(const Career& career, const CarPartDatabase& parts, uint8_t slot) {
+    const uint32_t hash = part_choice(career.garage().career, slot);
+    if (!hash) return 0;
+    for (const CarPart& p : parts.parts())
+        if (p.slot == slot && p.part_hash == hash) return p.level;
+    return 0;
+}
+
+// Führt die Teile-Datenbank für dieses Auto ein Teil der Kategorie in der Stufe?
+bool offered(const CarPartDatabase& parts, const std::string& car, PartCategory category, int level) {
+    const uint8_t slot = category_slot(category);
+    const uint32_t mine = string_hash(car);
+    const bool shared = category == PartCategory::Neon || category == PartCategory::WindowTint;
+    for (const CarPart& p : parts.parts())
+        if (p.slot == slot && p.level == level &&
+            (shared || p.car_hash == mine ||
+             (category == PartCategory::MufflerTip && p.car_hash == string_hash("EXHAUST"))))
+            return true;
+    return false;
+}
+
+}  // namespace
+
+int wanted_stars(const Career& career) {
+    int wanted = 0;
+    for (const uint32_t id : career.open_events()) {
+        if (career.entry_lock(id) != EntryLock::Stars) continue;
+        const int stars = int(career.event(id)->required_stars);
+        if (wanted == 0 || stars < wanted) wanted = stars;
+    }
+    return wanted;
+}
+
+std::optional<Styling> wanted_styling(const Career& career, const CarPartDatabase* parts) {
+    if (!parts || !wanted_stars(career)) return std::nullopt;
+    std::optional<Styling> best;
+    float best_value = 0;
+    auto consider = [&](PartCategory category) {
+        const uint8_t slot = category_slot(category);
+        const int row = visual_price_row(slot);
+        if (row < 0) return;
+        const int has = installed_level(career, *parts, slot);
+        for (const UpgradePrice& price : career.prices()) {
+            if (price.category != uint32_t(row)) continue;
+            for (int level = has + 1; level <= 3; ++level) {
+                const int cost = career.part_price(row, level);
+                const int gain = price.points[size_t(level - 1)] - (has ? price.points[size_t(has - 1)] : 0);
+                if (gain <= 0 || !career.part_unlocked(row, level) || career.cash() < float(cost) ||
+                    !offered(*parts, career.car(), category, level))
+                    continue;
+                const float value = float(gain) / float(cost + 1);
+                if (value > best_value) best_value = value, best = Styling{category, level};
+            }
+        }
+    };
+    for (const PartCategory c : kBody) consider(c);
+    for (const PartCategory c : kAccessories) consider(c);
+    return best;
+}
 
 uint32_t pick_event(const Career& career) {
     for (const uint32_t id : career.open_events())
@@ -74,7 +147,43 @@ MenuStep MenuPilot::shop(const frontend::FrontEndFlow& menu, const Career& caree
     return {MenuKey::Accept};
 }
 
+// CUSTOMIZE: Leistungsteile über PERFORMANCE, Optikteile über VISUAL, BODY oder ACCESSORIES und die Teileliste.
+MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& career) {
+    const frontend::GarageScreens& garage = menu.garage();
+    const char* page = garage.package();
+    auto is = [&](const char* name) { return std::strcmp(page, name) == 0; };
+    // Auf der Seite zum Eintrag want und annehmen.
+    auto choose = [&](size_t want) -> MenuStep { return {garage.index() == want ? MenuKey::Accept : MenuKey::Right}; };
+    const bool performance = missing_upgrade(career).has_value();
+    const std::optional<Styling> style =
+        performance ? std::nullopt : wanted_styling(career, garage.part_database().get());
+    if (!performance && !style) return {MenuKey::Back};
+    // Knoten der Garage: VISUAL, PERFORMANCE.
+    if (is("MU_Garage.fng")) return choose(performance ? 1 : 0);
+    if (!style) return {MenuKey::Back};
+    int body = -1, accessory = -1;
+    for (int i = 0; i < 6; ++i)
+        if (kBody[i] == style->category) body = i;
+    for (int i = 0; i < 5; ++i)
+        if (kAccessories[i] == style->category) accessory = i;
+    if (is("MU_GaragePartsChooseVisual.fng")) return choose(body >= 0 ? kVisualBody : kVisualAccessories);
+    if (is("MU_GaragePartsCategoryVisual.fng") && body >= 0) return choose(size_t(body));
+    if (is("MU_GarageAccessoriesCategory.fng") && accessory >= 0) return choose(size_t(accessory));
+    if (is("MU_GaragePartsBrowser.fng")) {
+        const ShopItem* item = garage.selected();
+        if (!item || item->slot != category_slot(style->category)) return {MenuKey::Back};
+        if (item->level == style->level && !item->locked) {
+            scrolled_ = 0;
+            return {MenuKey::Accept};
+        }
+        if (++scrolled_ > 200) problem_ = "Optikteil in der Liste nicht gefunden";
+        return {MenuKey::Right};
+    }
+    return {MenuKey::Back};
+}
+
 MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& career) {
+    const CarPartDatabase* parts = menu.garage().part_database().get();
     if (const frontend::PackagePlayer* dialog = menu.dialog()) {
         if (menu.asking()) {
             if (reload_ != Reload::LogOut) return {MenuKey::Back};
@@ -104,17 +213,16 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
             // Nach dem Finale meldet der Knotenpunkt das erst in einem Fenster; darauf warten.
             if (career.finished() && !finale_seen_) return {};
             if (reload_ == Reload::LogOut || to_credits_) return {MenuKey::Back};
-            return {toward(menu, missing_upgrade(career) ? "CUSTOMIZE" : "MapScreen")};
+            return {toward(menu, missing_upgrade(career) || wanted_styling(career, parts) ? "CUSTOMIZE" : "MapScreen")};
         case Screen::Garage:
-            if (!missing_upgrade(career)) return {MenuKey::Back};
-            // Knoten der Garage: VISUAL, PERFORMANCE.
-            return {menu.garage().index() == 1 ? MenuKey::Accept : MenuKey::Right};
+            return garage(menu, career);
         case Screen::UgShop:
             return shop(menu, career);
         case Screen::UgMap: {
             const uint32_t target = pick_event(career);
             if (!target) {
-                if (!missing_upgrade(career)) problem_ = "kein fahrbares Event auf der Karte";
+                if (!missing_upgrade(career) && !wanted_styling(career, parts))
+                    problem_ = "kein fahrbares Event auf der Karte";
                 return {MenuKey::Back};
             }
             if (menu.map_event() != target) return {MenuKey::Right};
