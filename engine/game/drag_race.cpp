@@ -164,7 +164,8 @@ float DragRace::free_distance(size_t i, float lane) const {
     const float probe = (std::max)(range, transition + kAfterChange);
     Vec3 last[3];
     float z = v.position().z;
-    for (float ahead = 0; ahead <= probe; ahead += kProbeStep) {
+    for (int step = 0; float(step) * kProbeStep <= probe; ++step) {
+        const float ahead = float(step) * kProbeStep;
         const float t = std::clamp(ahead / transition, 0.0f, 1.0f);
         const float lateral = here.lateral + (lane - here.lateral) * t;
         const RouteSample s = route_.at(here.distance + ahead, lateral);

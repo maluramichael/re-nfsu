@@ -73,7 +73,7 @@ NFSU_TEST_DATA(drift_scoring) {
         progress += 0.0005f;
         s.update(drifting(now, progress, 0.4f));
     }
-    DriftFrame hit = drifting(now += 1.0 / 60.0, progress += 0.0005f, 0.4f);
+    DriftFrame hit = drifting(now + 1.0 / 60.0, progress + 0.0005f, 0.4f);
     hit.impact = 10;
     s.update(hit);
     check(s.dropped() && s.multiplier() == 1 && s.total() == before, "Stoß: Drift verfällt, x1, Summe bleibt");

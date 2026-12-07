@@ -509,8 +509,9 @@ NFSU_TEST(car_model_screenshots) {
 
 // Preset-Autos schräg vorn, von der Seite und schräg hinten (Aufkleber, Vinyls). Nur mit NFSU_PRESET_SHOTS=<ordner>.
 NFSU_TEST(car_preset_screenshots) {
-    const char* dir = std::getenv("NFSU_PRESET_SHOTS");
-    if (!dir) return;
+    const char* env = std::getenv("NFSU_PRESET_SHOTS");
+    if (!env) return;
+    const std::string dir = env;  // set_background_mode schreibt die Umgebung, der Zeiger wäre danach ungültig
     set_background_mode();
     const CarCatalog& cat = catalog(game_dir);
     const std::vector<CarPreset> presets =
@@ -545,7 +546,7 @@ NFSU_TEST(car_preset_screenshots) {
             scene.projection = Mat4::perspective(0.7f, 1024.0f / 768.0f, 0.1f, 100.0f);
             car->draw(d3d, textures, scene, CarPose{});
             device.end_frame();
-            const std::string path = std::string(dir) + "/" + key + "_" + view.first + ".bmp";
+            const std::string path = dir + "/" + key + "_" + view.first + ".bmp";
             check(device.save_screenshot(path), "Bild " + path);
         }
     }

@@ -128,6 +128,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
             assemble(catalog, r.car, paint, human && request.car == opt.car ? opt.rim : "", preset);
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
         std::vector<uint32_t> solids;
+        solids.reserve(assembly.pieces.size());
         for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
         car_solids.push_back(std::move(solids));
         const Vec3 p = r.vehicle->position();

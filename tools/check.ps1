@@ -17,6 +17,7 @@ $TestExe = ".local/bin-{0}/nfsu_test.exe"    # {0} = asan oder leak; alle Exes d
 $DataDir = ".local/game"               # Spielordner; nur mit -Full, sonst laufen die Tests ohne Spieldaten
 $BackgroundEnv = "NFSU_BACKGROUND"     # Abschnitt 18
 $CmakeArgs = @()
+$TidyTargets = @("nfsu_shaders")        # erzeugte Header, die clang-tidy zum Lesen braucht
 $BuildGate = "re-nfsu-build"            # dieselbe Sperre wie tools/build.ps1 (höchstens zwei Builds)
 # Testläufe höchstens 3 GB je Prozess (Job Object, re/mem_limit.h); nur ein kleinerer Wert von außen bleibt.
 if (-not $env:NFSU_TEST_MEM_MB -or [int]$env:NFSU_TEST_MEM_MB -le 0 -or [int]$env:NFSU_TEST_MEM_MB -gt 3072) { $env:NFSU_TEST_MEM_MB = "3072" }
@@ -115,6 +116,7 @@ foreach ($step in $steps) {
 			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' })
 			if (-not $files) { Write-Host "keine geänderten .cpp"; continue }
 			$dir = Initialize-Build "asan"
+			foreach ($t in $TidyTargets) { & $script:cmakeExe --build $dir --target $t | Out-Host; if ($LASTEXITCODE -ne 0) { throw "Build ($t) fehlgeschlagen" } }
 			$db = @((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })
 			$files = @($files | Where-Object { $db -contains [IO.Path]::GetFullPath((Join-Path $repo $_)) })
 			if (-not $files) { Write-Host "geänderte Dateien gehören zu keinem Ziel"; continue }

@@ -351,6 +351,7 @@ void RaceSimulation::update(float dt) {
     }
 
     std::vector<VehicleState> states;
+    states.reserve(racers_.size());
     for (size_t i = 0; i < racers_.size(); ++i) states.push_back(state_of(i));
     race_->update(dt, states);
     // Motorschaden und Totalschaden (nach der Zielwertung: wer im Ziel ist, bleibt gewertet).

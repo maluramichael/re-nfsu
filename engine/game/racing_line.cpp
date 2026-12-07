@@ -294,7 +294,7 @@ VehicleControls LineDriver::steer(const Vehicle& car, int index, float offset, f
     const float speed = car.forward_speed();
     // Die Linie ist schon glatt: kurz vorausschauen, sonst schneidet das Auto Ecken in die Wand.
     const float lookahead = 6.0f + std::fabs(speed) * 0.25f;
-    const int aim = std::clamp(index + std::max(1, int(lookahead / kStation + 0.5f)), 1, n - 1);
+    const int aim = std::clamp(index + std::max(1, int(std::lround(lookahead / kStation))), 1, n - 1);
     const Vec3 ahead = pts[size_t(aim)].pos - pts[size_t(aim - 1)].pos;
     const Vec3 left = normalize({-ahead.y, ahead.x, 0.0f});
     const Vec3 target = pts[size_t(aim)].pos + left * offset;

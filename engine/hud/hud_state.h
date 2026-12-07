@@ -19,6 +19,7 @@ struct HudMapCar {
     bool followed = false;  // Auto, dem die Karte folgt (map+0xa8): Farbe 0x7313e9, CAR_MARKERB
 };
 
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach den Anzeigen des Spiels geordnet, eine je Bild
 struct HudState {
     // --- Tacho (HudTach::Update 0x4a0f50) ---
     float rpm = 0;               // car+0x3e0

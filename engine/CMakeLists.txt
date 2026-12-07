@@ -31,6 +31,8 @@ foreach(src ${NFSU_SHADER_SOURCES})
   list(APPEND NFSU_SHADER_HEADERS ${out})
 endforeach()
 
+# Eigenes Ziel für die erzeugten Shader-Header: tools/check.ps1 braucht sie schon beim Lint.
+add_custom_target(nfsu_shaders DEPENDS ${NFSU_SHADER_HEADERS})
 add_library(nfsu_engine STATIC ${NFSU_ENGINE_SOURCES} ${NFSU_SHADER_HEADERS})
 target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_BINARY_DIR})
 # dsound: Tonausgabe (engine/audio/device.cpp), dsound.lib aus dem Windows SDK 7.1A, XP-tauglich.
