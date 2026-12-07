@@ -292,6 +292,7 @@ NFSU_TEST_DATA(livery_car_assembly) {
     const TextureImage* before = skin(plain);
     check(before && before->width == 512 && pixel(*before, 505, 510) == pixel(*before, 509, 510),
           "ohne Teilefarben haben alle Blöcke die Grundfarbe");
+    if (!before) return;
 
     const std::vector<ShopItem> spoiler_paint = shop.colours(paint_finish(0), paint_slot(PaintArea::Spoiler));
     const std::vector<ShopItem> engine_paint = shop.colours(string_hash("HOSE"), paint_slot(PaintArea::Engine));
@@ -304,7 +305,9 @@ NFSU_TEST_DATA(livery_car_assembly) {
     const CarPart& s = *spoiler_paint[47].part;
     const uint32_t wanted = s.attribute_or(car_attr::Red, 0) << 16 | s.attribute_or(car_attr::Green, 0) << 8 |
                             s.attribute_or(car_attr::Blue, 0);
-    check(after && pixel(*after, 505, 510) == wanted && pixel(*after, 509, 510) != pixel(*before, 509, 510) &&
+    check(after != nullptr, "das lackierte Auto hat eine Lackhaut");
+    if (!after) return;
+    check(pixel(*after, 505, 510) == wanted && pixel(*after, 509, 510) != pixel(*before, 509, 510) &&
               after->name != before->name,
           "Spoiler- und Motorfarbe stehen in ihren Blöcken der Lackhaut");
     check(shine(painted, CarSlot::Spoiler) != shine(plain, CarSlot::Spoiler) &&
