@@ -8,3 +8,6 @@ ghidra/*.rep/
 ghidra/*.gpr
 ghidra-db
 __pycache__/
+
+# graphify (lokaler Wissensgraph, per Hook aktuell)
+graphify-out/
