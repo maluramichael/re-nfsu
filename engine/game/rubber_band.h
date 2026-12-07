@@ -8,8 +8,8 @@
 // (car+0x404 = max(Skala, 1), 0x44bff5). Während der ersten Sekunden des Rennens (Satz +0x4c je Können) neutral.
 //   out1 = Kurve_k(d) zwischen Können 0 und 9 linear + clamp((v_KI - v_Spieler) * -0.005 / (0.01 d² + 1), ±0.05)
 //   out2 = Platzgewinn[i] zwischen Können 0 und 9 linear, i = (Platz Spieler - Platz KI) + 7 (negativ: + 8)
-//   d = (Fortschritt KI - Fortschritt Spieler) * Routenlänge in m (+ = KI vorn), Kurve k = 2 * (Runden >= 4) + (Klasse
-//   2 oder 3); auf offenen Strecken ([0x78a318]) zählt der Rundenteil nicht.
+//   d = (Fortschritt KI - Fortschritt Spieler) * Routenlänge in m (+ = KI vorn), Kurve k = 2 * (Runden >= 4) +
+//   (Verkehrsstufe 2 oder 3); auf offenen Strecken ([0x78a318]) zählt der Rundenteil nicht.
 // Nicht nachgebaut (neutral angenommen): der Faktor max((f - 1) v + 1, Boden) mit f = [[Ziel+0xa8]+0xc] (Bedeutung
 // offen, bei f = 1 ohne Wirkung), das Falten von d auf Rundkursen bei [0x78a368], die Aktionsflagge der KI
 // ([[ctx+0x3f8]+0x1f2], hier immer gesetzt).
@@ -43,8 +43,9 @@ struct RubberBandInput {
     int place_player = 1;
     int laps = 2;             // [0x78a31c]
     bool open_route = false;  // [0x78a318]
-    int event_class = 0;      // [0x78a300] (EventDesc +0x134)
-    float strength = 1.0f;    // S = [0x78a404], Schnellrennen 1.0
+    // Verkehrsstufe 0..3 (EventDesc +0x134, 0x44c0e0). [0x78a300] in der Zählung von Caliko06, hier [0x78a2f0].
+    int traffic_level = 0;
+    float strength = 1.0f;  // S = [0x78a404], Schnellrennen 1.0
 };
 
 // Rohwert der Skala (ctx+0x4b8). Das Fahrzeug bekommt max(Wert, 1).

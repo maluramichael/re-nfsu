@@ -41,6 +41,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     ai_tuning_ = load_racer_ai_tuning(globalb);
     rubber_strength_ = setup.rubber_strength;
     catch_up_ = setup.catch_up;
+    traffic_level_ = setup.mode == DriveMode::Drift ? 0 : setup.traffic_level;
     test_pilot_ = setup.test_pilot;
     pilot_speed_ = setup.mode == DriveMode::Drift ? (std::min)(setup.pilot_speed, kDriftPilotSpeed) : setup.pilot_speed;
 
@@ -144,7 +145,55 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                                 setup.reverse ? 1 : 0, setup.opponent_cars, uint32_t(setup.track_id),
                                                 setup.opponent_skills, setup.drift_factor);
     }
+    // Verkehr (0x4b3ac0). Der Prüffahrer der Zeitfahrten plant seine Fahrt im Voraus und sieht ihn nicht, mit ihm
+    // fährt keiner (eigene Regel der Prüfhilfe).
+    const bool planned =
+        std::any_of(racers_.begin(), racers_.end(), [](const SimRacer& r) { return r.pilot != nullptr; });
+    if (traffic_level_ > 0 && setup.traffic_cars && !planned) {
+        TrafficSetup t;
+        t.level = traffic_level_;
+        t.reverse = setup.reverse;
+        t.seed = setup.seed;
+        t.start_distance = race_->route().project(grid[0].position).distance;
+        std::vector<TrafficRacer> start = racer_view();
+        for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
+        traffic_ =
+            std::make_unique<Traffic>(load_road_network(trackb), track_.zones, info_, race_->route(), *collision_,
+                                      traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
+    }
     race_->start();
+}
+
+std::vector<TrafficRacer> RaceSimulation::racer_view() const {
+    std::vector<TrafficRacer> out;
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        if (out_of_race(i)) continue;  // [0] ist der Spieler und scheidet nie aus der Liste
+        const Vehicle& v = *racers_[i].vehicle;
+        TrafficRacer r;
+        r.position = v.position();
+        r.velocity = v.velocity();
+        r.route_distance = race_->racer(i).sample.distance;
+        r.half_length = v.info().dimensions.x * 0.5f;
+        r.half_width = v.info().dimensions.y * 0.5f;
+        out.push_back(r);
+    }
+    return out;
+}
+
+// Verkehr bewegen, dann Stöße Rennauto gegen Verkehr.
+void RaceSimulation::step_traffic(bool running) {
+    traffic_->step(kStep, racer_view(), running);
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        if (out_of_race(i) || (i == 0 && test_pilot_)) continue;  // der Test-Pilot gleitet durch Autos
+        float j = 0;
+        if (!traffic_->collide(*racers_[i].vehicle, &j)) continue;
+        ++traffic_contacts_;
+        if (drag_ && running && !race_->racer(i).finished) drag_->impact(i, j);
+        if (i == 0) {
+            player_impact_ = (std::max)(player_impact_, j);
+            if (j > step_impact_) step_impact_ = j, step_wall_ = false;
+        }
+    }
 }
 
 VehicleState RaceSimulation::state_of(size_t i) const {
@@ -200,6 +249,7 @@ void RaceSimulation::update_rubber_band(size_t i) {
     in.place_player = player.position;
     in.laps = race_->config().laps;
     in.open_route = race_->config().open;
+    in.traffic_level = traffic_level_;
     r.vehicle->set_power_scale((std::max)(rubber_band_scale(ai_tuning_, in), 1.0f));
 }
 
@@ -296,6 +346,7 @@ void RaceSimulation::physics_step(bool running) {
                     if (j > step_impact_) step_impact_ = j, step_wall_ = false;
                 }
             }
+    if (traffic_) step_traffic(running);
     clock_ += kStep;
     if (drift_) update_drift();
     step_impact_ = 0;
@@ -339,6 +390,8 @@ void RaceSimulation::handle_events() {
                 collision_->ground_height_at(s.point.x, s.point.y, e.pose.position.z);
             }
             r.vehicle->reset(e.pose.position, e.pose.heading);
+            // Eigene Regel: kein Verkehrsauto an der Stelle, auf die zurückgesetzt wird.
+            if (traffic_) traffic_->clear_around(e.pose.position, 12.0f);
             if (r.ai) r.ai->notify_reset();
             r.stuck_for = 0;
             r.anchor = e.pose.position;

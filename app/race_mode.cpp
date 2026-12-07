@@ -95,20 +95,21 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         if (event_ == "drift") setup.mode = DriveMode::Drift;
         // Lap Knock Out fährt auch im Schnellrennen immer 3 Runden (0x4b4e60).
         if (event_ == "knockout") setup.knockout = true, setup.laps = 3;
+        // Verkehr wie die Rennoption des Schnellrennens (Optionsblock +0x18), Drift ohne (0x4b59b0).
+        setup.traffic_level = race_traffic_level(kQuickRaceTraffic, setup.mode == DriveMode::Drift, -1);
     }
     setup.autodrive = opt.autodrive;
     setup.test_pilot = opt.test_pilot;
     setup.tune = opt.tune;
-    if (setup.mode == DriveMode::Drag) {
-        // Schnellrennen mischt die Startplätze (0x4b4610), Prüfläufe starten fest. Der Wert kommt nicht aus der Uhr
-        // (core/frame_clock.h ist die einzige Zeitquelle).
-        static uint32_t races = 0;
-        const bool repeatable = opt.fixed_dt > 0 || !opt.shot_path.empty() || opt.quit_after > 0;
-        setup.seed = repeatable ? uint32_t(track_id_) : GetCurrentProcessId() * 31u + ++races;
-        input_.set_automatic(false);  // im Drag immer Handschaltung (0x4b56ac)
-    }
-    log_line("Rennen: Art %s, Schwierigkeit %d", event_.c_str(), setup.difficulty);
+    // Zufall (Startplätze im Drag 0x4b4610, Verkehr): Prüfläufe starten fest. Der Wert kommt nicht aus der Uhr
+    // (core/frame_clock.h ist die einzige Zeitquelle).
+    static uint32_t races = 0;
+    const bool repeatable = opt.fixed_dt > 0 || !opt.shot_path.empty() || opt.quit_after > 0;
+    setup.seed = repeatable ? uint32_t(track_id_) : GetCurrentProcessId() * 31u + ++races;
+    if (setup.mode == DriveMode::Drag) input_.set_automatic(false);  // im Drag immer Handschaltung (0x4b56ac)
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
+    log_line("Rennen: Art %s, Schwierigkeit %d, Verkehrsstufe %d (%u Autos)", event_.c_str(), setup.difficulty,
+             setup.traffic_level, sim_->traffic() ? unsigned(sim_->traffic()->size()) : 0u);
 
     city_ = std::make_unique<City>(d3d, textures_, opt.data_dir, track_id_);
     city_->keep_device_resources(true);  // release_device_resources() vor jedem Reset

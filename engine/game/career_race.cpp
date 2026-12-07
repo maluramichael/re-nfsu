@@ -42,6 +42,8 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
         const int skill = e.opponents.at(k - 1).skill[run.difficulty()];
         setup.opponent_skills.push_back(skill >= 0 && skill <= 9 ? skill : 0);
     }
+    // 0x4b5df0: EventDesc +0x134 nach [0x78a2f0]; Verkehr und Kurve des Gummibands.
+    setup.traffic_level = race_traffic_level(int(e.traffic_level), setup.mode == DriveMode::Drift, -1);
     setup.rubber_strength = e.rubber_band;
     setup.drift_factor = e.ai_factor[run.difficulty()];
     UpgradeSpec spec;

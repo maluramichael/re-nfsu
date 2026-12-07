@@ -8,7 +8,8 @@
 // Eigene Regeln der Integration (nicht aus Speed.exe), im Code markiert: Wandkontakt mit zwei Kugeln je Auto,
 // Festhalten im Countdown über die Handbremse, Zurücksetzen festgefahrener KI-Autos (Stillstand, kein Fortschritt
 // auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI, Spur der KI vom Startplatz.
-// Aus Speed.exe: Gummiband der KI (game/rubber_band.h, 0x44bd10) und Stoß Auto gegen Auto (Vehicle::collide).
+// Aus Speed.exe: Gummiband der KI (game/rubber_band.h, 0x44bd10), Stoß Auto gegen Auto (Vehicle::collide) und der
+// Verkehr (game/traffic.h).
 #include <memory>
 #include <optional>
 #include <string>
@@ -21,6 +22,7 @@
 #include "game/race.h"
 #include "game/racing_line.h"
 #include "game/rubber_band.h"
+#include "game/traffic.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
@@ -58,7 +60,11 @@ struct RaceSetup {
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
     int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14
     bool career = false;                 // Karriere-Event (Drag: Faktoren und Startplatz, game/drag_race)
-    uint32_t seed = 1;                   // Drag: Tausch der Startplätze
+    uint32_t seed = 1;                   // Drag: Tausch der Startplätze; Zufall des Verkehrs
+    // Verkehrsstufe 0..3 des Rennens ([0x78a2f0], game/traffic.h race_traffic_level). Das Gummiband wählt seine Kurve
+    // danach (0x44c0e0). traffic_cars = false (nfsu.ini traffic = off) lässt nur die Autos weg.
+    int traffic_level = 0;
+    bool traffic_cars = true;
 };
 
 struct SimRacer {
@@ -119,6 +125,9 @@ public:
     int wall_contacts() const { return wall_contacts_; }
     int car_contacts() const { return car_contacts_; }
     // Größter Stoß eines Autos gegen den Spieler (Teilnehmer 0) seit dem letzten Abruf, für die Crashkamera.
+    // Verkehr (game/traffic.h), nullptr ohne. Er zählt weder für das Rennen noch für die Wertung.
+    const Traffic* traffic() const { return traffic_.get(); }
+    int traffic_contacts() const { return traffic_contacts_; }
     // Drift-Wertung, nur im Driftrennen (sonst nullptr).
     const DriftScoring* drift() const { return drift_.get(); }
     // Dragrennen (game/drag_race), sonst nullptr.
@@ -154,6 +163,12 @@ private:
     double clock_ = 1;  // Uhr der Drift-Wertung in s
     std::unique_ptr<DriftScoring> drift_;
     std::unique_ptr<DragRace> drag_;
+    std::unique_ptr<Traffic> traffic_;  // nach race_ und collision_: hält Referenzen darauf
+    std::vector<TrafficRacer> traffic_racers_;
+    int traffic_contacts_ = 0;
+    int traffic_level_ = 0;
+    std::vector<TrafficRacer> racer_view() const;
+    void step_traffic(bool running);
     RacerAiTuning ai_tuning_;
     float rubber_strength_ = 1.0f;
     bool catch_up_ = true;

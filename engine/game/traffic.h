@@ -37,10 +37,10 @@ int traffic_district(int track_id);
 // Verkehrsautos (Nutzung 2, mit Geometrie, Lacken und Gewicht in diesem Bezirk).
 std::vector<TrafficKind> traffic_kinds(const std::vector<CarTypeInfo>& cars, int track_id);
 
-// Verkehrsstufe 0..3 eines Rennens. event_level: Karriere EventDesc +0x134 bzw. die Rennoption des Schnellrennens
-// (kQuickRaceTraffic); drift: Driftrennen haben nie Verkehr (0x4b59b0); enabled: nfsu.ini traffic = original;
-// forced: Startschalter -traffic 0..3, -1 = keiner.
-int traffic_level_for(int event_level, bool drift, bool enabled, int forced);
+// Verkehrsstufe 0..3 eines Rennens ([0x78a2f0]). event_level: Karriere EventDesc +0x134 bzw. die Rennoption des
+// Schnellrennens (kQuickRaceTraffic); drift: Driftrennen haben nie Verkehr (0x4b59b0); forced: Startschalter
+// -traffic 0..3, -1 = keiner. Ob die Autos auch fahren, entscheidet RaceSetup::traffic_cars (nfsu.ini).
+int race_traffic_level(int event_level, bool drift, int forced);
 // Optionsblock +0x18 des Schnellrennens: im Speicherabbild für Rundkurs, Sprint, Knockout, Drag und Turnier 1.
 constexpr int kQuickRaceTraffic = 1;
 

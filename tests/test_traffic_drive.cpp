@@ -13,8 +13,10 @@
 #include "assets/track_data.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/career_race.h"
 #include "game/lane_path.h"
 #include "game/race.h"
+#include "game/race_simulation.h"
 #include "game/traffic.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
@@ -98,16 +100,44 @@ int first_lane(const RoadSection& s) {
 }  // namespace
 
 NFSU_TEST(traffic_level_rules) {
-    check(traffic_level_for(2, false, true, -1) == 2 && traffic_level_for(0, false, true, -1) == 0 &&
-              traffic_level_for(7, false, true, -1) == 0,
+    check(race_traffic_level(2, false, -1) == 2 && race_traffic_level(0, false, -1) == 0 &&
+              race_traffic_level(7, false, -1) == 0,
           "Stufe aus dem Event: 1 bis 3 unverändert, sonst 0");
-    check(traffic_level_for(3, true, true, -1) == 0 && traffic_level_for(3, true, true, 3) == 0,
+    check(race_traffic_level(3, true, -1) == 0 && race_traffic_level(3, true, 3) == 0,
           "Drift ohne Verkehr, auch mit -traffic");
-    check(traffic_level_for(2, false, false, -1) == 0, "traffic = off schaltet ab");
-    check(traffic_level_for(2, false, false, 3) == 3 && traffic_level_for(2, false, true, 0) == 0,
-          "-traffic geht vor nfsu.ini und Event");
+    check(race_traffic_level(2, false, 3) == 3 && race_traffic_level(2, false, 0) == 0, "-traffic geht vor dem Event");
     check(kQuickRaceTraffic == 1, "Schnellrennen: leichter Verkehr");
     check(traffic_district(1001) == 0 && traffic_district(1305) == 0 && traffic_district(30) == 2, "Bezirke");
+}
+
+NFSU_TEST_DATA(traffic_level_per_race) {
+    // Karriere: die Stufe kommt aus dem Event.
+    const std::vector<CareerEvent> events =
+        load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
+    int equal = 0, total = 0;
+    for (const CareerEvent& e : events) {
+        if (e.stages.empty()) continue;
+        const CareerRun run(e, 1, career_entrants(e, "MIATA", {}));
+        ++total;
+        equal += career_race_setup(run, {}).traffic_level == (e.mode == 3 ? 0 : int(e.traffic_level));
+    }
+    check(total == 116 && equal == total, "Karriere: Stufe aus +0x134 (" + std::to_string(equal) + ")");
+
+    RaceSetup setup;
+    setup.track_id = 1001;
+    setup.opponent_cars = {"FOCUS"};
+    check(!RaceSimulation(game_dir, setup).traffic(), "ohne Angabe kein Verkehr (wie bisher)");
+    setup.traffic_level = 2;
+    {
+        const RaceSimulation sim(game_dir, setup);
+        check(sim.traffic() && sim.traffic()->size() == 12, "Stufe 2 auf 1001: 12 Autos");
+    }
+    setup.traffic_cars = false;
+    check(!RaceSimulation(game_dir, setup).traffic(), "traffic = off: keine Autos");
+    setup.traffic_cars = true;
+    setup.mode = DriveMode::Drift;
+    setup.track_id = 1301;
+    check(!RaceSimulation(game_dir, setup).traffic(), "Drift ohne Verkehr");
 }
 
 NFSU_TEST_DATA(traffic_lane_path) {

@@ -70,10 +70,9 @@ std::vector<TrafficKind> traffic_kinds(const std::vector<CarTypeInfo>& cars, int
     return out;
 }
 
-int traffic_level_for(int event_level, bool drift, bool enabled, int forced) {
+int race_traffic_level(int event_level, bool drift, int forced) {
     if (drift) return 0;
     if (forced >= 0) return (std::min)(forced, 3);
-    if (!enabled) return 0;
     // 0x4b5df0 (Sprungtabelle 0x4b62dc): 1, 2, 3 unverändert, sonst 0.
     return event_level >= 1 && event_level <= 3 ? event_level : 0;
 }

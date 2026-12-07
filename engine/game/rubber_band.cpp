@@ -50,7 +50,7 @@ float rubber_band_scale(const RacerAiTuning& t, const RubberBandInput& in) {
     if (!(d < kGapLimit)) return 1.0f;
 
     const int lap_part = (!in.open_route && in.laps >= kLapThreshold) ? 1 : 0;
-    const int k = lap_part * 2 + ((in.event_class == 2 || in.event_class == 3) ? 1 : 0);
+    const int k = lap_part * 2 + ((in.traffic_level == 2 || in.traffic_level == 3) ? 1 : 0);
     const float(*a)[2] = reinterpret_cast<const float(*)[2]>(&t.v[kCurvesSkill0 + size_t(k) * kCurveStride]);
     const float(*b)[2] = reinterpret_cast<const float(*)[2]>(&t.v[kCurvesSkill9 + size_t(k) * kCurveStride]);
     const float ya = dyn::PairTable{11, a}(d);  // LinearTable::Lookup 0x583f20
