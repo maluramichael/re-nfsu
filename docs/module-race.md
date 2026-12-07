@@ -357,7 +357,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 - Beide Schalter verlangen `-career`, damit nie der echte Spielstand beschrieben wird.
 - Unbeaufsichtigte Läufe brauchen `-testpilot`: ohne ihn fährt niemand, und `-autocareer` wertet jedes Rennen erst nach 900 s Rennzeit.
 - Beispiel: `nfsu.exe -autocareer 20 -testpilot -turbo -speed 8 -career .local/auto.txt`. Story-Filme laufen in beiden Fällen nicht.
-- Gemessen am 06.12.2026 (Schwierigkeit 1, Beispielzeile oben mit 300): 112 Events bis zum Finale in 8,5 Minuten, kein Hänger, keine Niederlage. 19 Drift-Events (21 Etappen) nur als Sieg gewertet, der Prüfpilot driftet nicht und wird Letzter. Zeitfahrten, Drag und Knock Out gewinnt er selbst. Das belegt, dass die Karriere nicht bricht, nicht dass die Rennen für Menschen passend schwer sind.
+- Gemessen am 07.12.2026 (Schwierigkeit 1, Beispielzeile oben mit 300): 112 Events bis zum Finale in 8 Minuten, kein Hänger, keine Niederlage. 28 Events nur als Sieg gewertet: alle 19 Drift-Events (21 Etappen), der Prüfpilot driftet nicht und wird Letzter, und 9 der 23 Drag-Events (10 Etappen), in denen Gegner die Meile schneller fahren als er (rund 29,4 s). Zeitfahrten und Knock Out gewinnt er selbst. Das belegt, dass die Karriere nicht bricht, nicht dass die Rennen für Menschen passend schwer sind.
 
 ### Bewusste Abweichungen und offen
 
