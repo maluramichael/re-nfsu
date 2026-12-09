@@ -1,5 +1,6 @@
 #include "autopilot/menu_pilot.h"
 
+#include <cmath>
 #include <cstring>
 
 #include "core/hash.h"
@@ -117,10 +118,23 @@ std::optional<MenuKey> MenuPilot::toward(const frontend::FrontEndFlow& menu, con
         last_focus_ = -2;
         return MenuKey::Accept;
     }
-    if (focus == last_focus_) ++direction_;
+    // Ändert sich der Fokus, zählt wieder die Lage des Knopfes; steht er still, probiert er die Richtungen durch.
+    if (focus == last_focus_)
+        ++direction_;
+    else
+        direction_ = 0;
     last_focus_ = focus;
     if (++tries_ > 60) problem_ = std::string("Knopf ") + object + " nicht erreichbar";
     static const MenuKey kDirections[] = {MenuKey::Down, MenuKey::Up, MenuKey::Right, MenuKey::Left};
+    // Zuerst in Richtung des Knopfes, auf der Achse mit dem größeren Abstand (die Suche des Menüs springt sonst von
+    // Zeile zu Zeile, so erreicht EASY oder HARD im Briefing nur, wer links oder rechts sucht).
+    const int want = page.package().find_object(frontend::feng_hash(object));
+    if (direction_ == 0 && want >= 0 && focus >= 0) {
+        const frontend::WorldTransform from = page.world(focus), to = page.world(want);
+        const float dx = to.origin_x - from.origin_x, dy = to.origin_y - from.origin_y;
+        return std::fabs(dx) >= std::fabs(dy) ? (dx < 0 ? MenuKey::Left : MenuKey::Right)
+                                              : (dy < 0 ? MenuKey::Up : MenuKey::Down);
+    }
     return kDirections[direction_ % 4];
 }
 
