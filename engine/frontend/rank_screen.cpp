@@ -10,7 +10,6 @@ namespace nfsu::frontend {
 namespace {
 // Überschrift je Seite (Tabelle 0x6fa18c) und das Textobjekt, das FUN_00495f00 setzt.
 constexpr uint32_t kTitleLabels[RankScreen::kPages] = {0xecf60094, 0xcfe84681, 0xd61474ff, 0x98a3371a};
-constexpr uint32_t kTitleObject = 0xa9205bd8;
 
 std::string numbered(const char* prefix, int row) {
     char name[32];

@@ -23,10 +23,10 @@ StatsKind stats_kind(StyleMode mode) {
 
 }  // namespace
 
-void RaceStats::record(StatsKind k, bool won, int style_points) {
+void RaceStats::record(StatsKind k, Outcome outcome, int style_points) {
     KindStats& s = kind[size_t(k)];
     ++s.starts;
-    if (won) ++s.wins;
+    if (outcome == Outcome::Won) ++s.wins;
     s.style += style_points < 0 ? 0 : style_points;
 }
 
@@ -38,7 +38,7 @@ void RaceStats::record_race(const RaceSimulation& sim, int style_points) {
         const auto& board = d->leaderboard();
         won = !board.empty() && board.front().human;
     }
-    record(k, won, style_points);
+    record(k, won ? Outcome::Won : Outcome::Lost, style_points);
     if (me.retired == kDragTotaled) ++totaled;
     meters += sim.player_meters();
 }

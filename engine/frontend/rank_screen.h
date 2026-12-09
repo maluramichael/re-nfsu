@@ -17,6 +17,8 @@ namespace nfsu::frontend {
 class RankScreen {
 public:
     static constexpr int kPages = 4;
+    // Textobjekt der Überschrift (FUN_00495f00), auch in MU_UG_StatsScreen.
+    static constexpr uint32_t kTitleObject = 0xa9205bd8;
 
     // Karriere, Fahrertabelle und Sprache bleiben beim Aufrufer; Spielername wie im Profil.
     void set_source(const Career* career, const CharacterRoster* roster, const LanguageTable* language);

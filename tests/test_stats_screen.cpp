@@ -25,10 +25,10 @@ NFSU_TEST_DATA(stats_counters_and_save) {
     c.new_game("MIATA", 1, 9500);
     RaceStats& s = c.stats();
     check(s.starts() == 0 && s.win_percent() == 0, "leer: keine Starts, 0 Prozent");
-    s.record(StatsKind::Circuit, true, 120);
-    s.record(StatsKind::Circuit, false, 40);
-    s.record(StatsKind::Drag, true, 10);
-    s.record(StatsKind::Drift, false, -5);
+    s.record(StatsKind::Circuit, Outcome::Won, 120);
+    s.record(StatsKind::Circuit, Outcome::Lost, 40);
+    s.record(StatsKind::Drag, Outcome::Won, 10);
+    s.record(StatsKind::Drift, Outcome::Lost, -5);
     s.totaled = 2;
     s.meters = 12345;
     check(s.starts() == 4 && s.wins() == 2 && s.losses() == 2 && s.win_percent() == 50, "Summen und Prozent");
@@ -46,8 +46,8 @@ NFSU_TEST_DATA(stats_screen_pages) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     Career c = load_career(game_dir);
     c.new_game("MIATA", 1, 9500);
-    c.stats().record(StatsKind::Circuit, true, 300);
-    c.stats().record(StatsKind::Drag, false, 0);
+    c.stats().record(StatsKind::Circuit, Outcome::Won, 300);
+    c.stats().record(StatsKind::Drag, Outcome::Lost, 0);
     c.stats().totaled = 1;
     c.stats().meters = 5000;
     flow.set_career(&c);

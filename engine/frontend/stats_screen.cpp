@@ -5,12 +5,12 @@
 
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
+#include "frontend/rank_screen.h"
 
 namespace nfsu::frontend {
 namespace {
 // Überschrift je Seite (Hashes in StatsScreen 0x4ea210) und das Textobjekt, das FUN_00495f00 setzt.
 constexpr uint32_t kTitleLabels[StatsScreen::kPages] = {0xd14b7fcd, 0x817e429a, 0x8d9a96d8, 0x40ed9413, 0xdda5e29e};
-constexpr uint32_t kTitleObject = 0xa9205bd8;
 constexpr uint32_t kMileageLabel = 0x78eff98f;
 constexpr float kMetersToKm = 0.001f;  // 0x6cc8bc
 constexpr float kKmToMiles = 0.6213f;  // 0x6cc928
@@ -67,7 +67,7 @@ std::string StatsScreen::value_text(const PackagePlayer& page, int row) {
 void StatsScreen::show(PackagePlayer& page) {
     show_named(page, "mouse_over_l", page_ != 0);
     show_named(page, "mouse_over_r", page_ != kPages - 1);
-    const int title = page.package().find_object(kTitleObject);
+    const int title = page.package().find_object(RankScreen::kTitleObject);
     if (title >= 0) page.set_label(title, kTitleLabels[page_]);
     const RaceStats empty;
     const RaceStats& s = stats_ ? *stats_ : empty;

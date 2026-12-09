@@ -12,6 +12,7 @@ namespace nfsu {
 class RaceSimulation;
 
 enum class StatsKind { Circuit = 0, Sprint = 1, Drag = 2, Drift = 3 };
+enum class Outcome { Lost, Won };
 constexpr int kStatsKinds = 4;
 
 struct KindStats {
@@ -25,7 +26,7 @@ struct RaceStats {
     int totaled = 0;   // Drag, Totalschaden des Spielers (Seite DRAG, "Times Totaled:")
     float meters = 0;  // gefahrene Strecke des Spielers
     // Rennen eintragen: Art, Sieg, Style-Punkte des Rennens (nach Ruf).
-    void record(StatsKind k, bool won, int style_points);
+    void record(StatsKind k, Outcome outcome, int style_points);
     // Ein beendetes Rennen aus der Simulation: Art, Sieg des Spielers, Totalschaden, Strecke.
     void record_race(const RaceSimulation& sim, int style_points);
     // Zähler eines anderen Stands dazuzählen.
