@@ -22,7 +22,7 @@
 #include "net/lobby_protocol.h"
 
 #ifdef _WIN32
-#define _WINSOCK_DEPRECATED_NO_WARNINGS  // NOLINT(bugprone-reserved-identifier): Schalter des Windows-Headers
+// _WINSOCK_DEPRECATED_NO_WARNINGS setzt die oberste CMakeLists.txt (inet_addr, das es auch unter XP gibt).
 #include <winsock2.h>
 using SocketHandle = SOCKET;
 constexpr SocketHandle kBadSocket = INVALID_SOCKET;
