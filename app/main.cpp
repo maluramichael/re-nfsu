@@ -27,6 +27,7 @@
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "internal_menu.h"
 #include "media/movie_names.h"
 #include "menu_mode.h"
 #include "mode.h"
@@ -156,6 +157,13 @@ int run() {
         pilot = std::make_unique<AutopilotGlue>(opt);
         ctx.pad = &pilot->pad();
     }
+    // Internes Menü (F10): nie im Hintergrundmodus, im Autopiloten, Zuschauen und bei -turbo.
+    // NFSU_OPEN_MENU=1 (nur zum Prüfen, kein Schalter): erlaubt es auch im Hintergrundlauf und öffnet es gleich.
+    const bool menu_test = std::getenv("NFSU_OPEN_MENU") != nullptr;
+    InternalMenu internal_menu(ctx, ini,
+                               menu_test || (!opt.background && !nfsu::background_mode() && !opt.autopilot &&
+                                             !opt.showcase && !opt.turbo && opt.shot_path.empty()));
+    if (menu_test) internal_menu.open();
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
     std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 
@@ -201,6 +209,8 @@ int run() {
             show_due -= float(steps) * kShowStep;
             step = kShowStep;
         }
+        const bool menu_open = internal_menu.frame(dt);  // offen: das Spiel steht
+        if (menu_open) steps = 0;
         std::optional<ModeRequest> next;
         for (int i = 0; i < steps && !next; ++i) {
             if (pilot) pilot->frame(ctx, *mode, step);
@@ -208,7 +218,7 @@ int run() {
             next = mode->take_request();
         }
         audio.update();  // EA Trax: nächstes Lied, wenn eines zu Ende ist
-        window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse());
+        window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse() && !menu_open);
         if (pilot && pilot->done()) {
             if (!reported) exit_code = pilot->finish(), reported = true, done_at = wall_clock.seconds();
             // Zuschauen: "fertig" eine Weile zeigen (echte Zeit, nicht -showcase-speed), dann selbst beenden; mit
@@ -236,6 +246,7 @@ int run() {
         // Jedes Bild: das Menü verstellt Zustände (Culling, Mischen, Z), die Welt erwartet die feste Pipeline.
         setup_fixed_function(device.get());
         mode->draw();
+        internal_menu.draw(device.get(), device.width(), device.height());
         if (pilot && opt.showcase) pilot->draw(device.get());
         device.end_frame();
         if (!opt.shot_path.empty() && now >= opt.shot_at) {
