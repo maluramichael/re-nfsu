@@ -44,6 +44,7 @@ Alle Fahrer arbeiten gleich: Sie kopieren das eigene Auto, fahren mit der echten
 Zwei Befunde, die den Fahrer ausmachen:
 
 - Wandberührungen darf die Probefahrt nicht extra bestrafen, das verlorene Tempo steckt schon in der Physik. Mit Strafe war er auf den Zeitfahrten bis zu 15 s langsamer.
+- Der Drift-Fahrer blickt nach der gehaltenen ersten Eingabe 1,2 s zurück zur Linie voraus (`kFollowSteps` 72). Mit 0,6 s fuhr er sich auf 1306 fest (Event 86: Platz 2 bis 4 in acht Versuchen, 17 Zurücksetzer). Mit 1,2 s gewinnt er 13, 44, 65 und 86 im ersten oder zweiten Versuch (Messfahrten `NFSU_PILOT_EVENT`, vorher brauchten 13 und 44 drei Versuche).
 - Das Linientempo wird am Serienauto gemessen: Mit dem Griff des Über-Autos dreht sich das Messauto schon bei wenig Lenkung.
 
 ## Hilfen

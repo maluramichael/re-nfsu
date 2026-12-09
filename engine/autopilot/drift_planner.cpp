@@ -12,7 +12,7 @@ namespace {
 constexpr float kReplan = 0.2f;             // s zwischen zwei Entscheidungen
 constexpr float kProbeStep = 1.0f / 60.0f;  // wie das Rennen (RaceSimulation::kStep)
 constexpr int kHoldSteps = 24;              // 0,4 s die erste Eingabe
-constexpr int kFollowSteps = 36;            // 0,6 s zurück zur Linie
+constexpr int kFollowSteps = 72;            // 1,2 s zurück zur Linie (bei 0,6 s fuhr er sich auf 1306 fest, Karte 3816)
 constexpr float kMinPlanSpeed = 6.0f;       // m/s, darunter nur der Linie nach
 constexpr float kMinSlip = 0.09f;           // rad, ab hier zählt die Wertung
 constexpr float kSpinSlip = 1.25f;          // rad, darüber dreht sich das Auto
