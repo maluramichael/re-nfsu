@@ -211,7 +211,8 @@ int serve() {
             registry.handle(in, clock_seconds(), &out);
             for (const Datagram& d : out) sock.send(d.addr, d.data);
             if (registry.sessions().size() != sessions_before)
-                log_line(std::string(registry.sessions().size() > sessions_before ? "Sitzung neu von " : "Sitzung weg von ") +
+                log_line(std::string(registry.sessions().size() > sessions_before ? "Sitzung neu von "
+                                                                                  : "Sitzung weg von ") +
                          show(in.addr, full_addresses) + ", jetzt " + std::to_string(registry.sessions().size()));
         }
         if (now >= next_expire) {
@@ -224,9 +225,10 @@ int serve() {
         }
         if (status_seconds > 0 && now >= next_status) {
             const LobbyStats& s = registry.stats();
-            log_line("Stand: " + std::to_string(registry.sessions().size()) + " Sitzungen, " + std::to_string(s.requests) +
-                     " Anfragen, " + std::to_string(s.lists) + " Listen, " + std::to_string(s.joins) + " Beitritte, " +
-                     std::to_string(s.rate_limited) + " gebremst, " + std::to_string(s.malformed) + " verworfen");
+            log_line("Stand: " + std::to_string(registry.sessions().size()) + " Sitzungen, " +
+                     std::to_string(s.requests) + " Anfragen, " + std::to_string(s.lists) + " Listen, " +
+                     std::to_string(s.joins) + " Beitritte, " + std::to_string(s.rate_limited) + " gebremst, " +
+                     std::to_string(s.malformed) + " verworfen");
             next_status = now + status_seconds;
         }
     }

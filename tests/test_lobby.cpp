@@ -1,5 +1,6 @@
-// Lobby-Server ohne Socket: Anmelden, Auffrischen, Liste in Seiten, Vermittlung, Ablauf und Schutz (engine/net/lobby.h).
-// Der Server ist nur die Schleife um LobbyRegistry (lobby_server/main.cpp), deshalb prüft das hier seine ganze Logik.
+// Lobby-Server ohne Socket: Anmelden, Auffrischen, Liste in Seiten, Vermittlung, Ablauf und Schutz
+// (engine/net/lobby.h). Der Server ist nur die Schleife um LobbyRegistry (lobby_server/main.cpp), deshalb prüft das
+// hier seine ganze Logik.
 #include <string>
 #include <vector>
 
@@ -56,7 +57,8 @@ ListingMsg list_page(Lobby& lobby, uint16_t page) {
     const auto out = lobby.send(player, encode_list(5, page));
     ListingMsg msg;
     ByteReader body(nullptr, 0);
-    if (out.size() != 1 || !open(out[0], LobbyMsg::Listing, 5, &body) || !decode_listing(body, &msg)) msg.total = 0xffff;
+    if (out.size() != 1 || !open(out[0], LobbyMsg::Listing, 5, &body) || !decode_listing(body, &msg))
+        msg.total = 0xffff;
     return msg;
 }
 
@@ -91,8 +93,8 @@ NFSU_TEST(lobby_register_list_join) {
               decode_address_msg(body, &info) && info.id == reg.id && info.ip == kHostIp && info.port == 26190,
           "Join: der Spieler bekommt die Adresse des Hosts");
     check(out.size() == 2 && out[1].addr.ip == kHostIp && out[1].addr.port == 26190 &&
-              open(out[1], LobbyMsg::Introduce, 0, &body) && decode_address_msg(body, &intro) && intro.ip == kPlayerIp &&
-              intro.port == 40000,
+              open(out[1], LobbyMsg::Introduce, 0, &body) && decode_address_msg(body, &intro) &&
+              intro.ip == kPlayerIp && intro.port == 40000,
           "Join: der Host bekommt die Adresse des Spielers (Lochstanzen)");
 
     out = lobby.send(player, encode_join(22, 999));
@@ -182,7 +184,8 @@ NFSU_TEST(lobby_rejects_garbage_and_floods) {
 
     std::vector<uint8_t> cut = encode_register(1, make_info(1));
     cut.resize(cut.size() - 6);
-    check(lobby.send(host, cut).empty() && lobby.registry.sessions().empty(), "abgeschnittenes Register legt nichts an");
+    check(lobby.send(host, cut).empty() && lobby.registry.sessions().empty(),
+          "abgeschnittenes Register legt nichts an");
 
     std::vector<uint8_t> old = encode_register(1, make_info(1));
     old[4] = 9;  // Protokollversion
@@ -201,10 +204,12 @@ NFSU_TEST(lobby_rejects_garbage_and_floods) {
     Lobby limited(cfg);
     size_t answered = 0;
     for (int i = 0; i < 50; ++i) answered += limited.send({kPlayerIp, 40000}, encode_list(1, 0)).size();
-    check(answered == 5 && limited.registry.stats().rate_limited == 45, "50 Anfragen auf einmal: 5 beantwortet, 45 still");
+    check(answered == 5 && limited.registry.stats().rate_limited == 45,
+          "50 Anfragen auf einmal: 5 beantwortet, 45 still");
     limited.now += 3;
     check(limited.send({kPlayerIp, 40000}, encode_list(1, 0)).size() == 1, "nach ein paar Sekunden wieder frei");
-    check(limited.send({kPlayerIp + 1, 40000}, encode_list(1, 0)).size() == 1, "eine andere Adresse hat ihren eigenen Eimer");
+    check(limited.send({kPlayerIp + 1, 40000}, encode_list(1, 0)).size() == 1,
+          "eine andere Adresse hat ihren eigenen Eimer");
 }
 
 NFSU_TEST(lobby_names_and_wire) {
@@ -212,9 +217,11 @@ NFSU_TEST(lobby_names_and_wire) {
     const NetAddress host{kHostIp, 26190};
     lobby.send(host, encode_register(1, make_info(1, std::string("A\x01") + "B\xc3\xa4" + std::string(60, 'x'))));
     const std::string name = lobby.registry.sessions().empty() ? "" : lobby.registry.sessions()[0].info.name;
-    check(name.size() == kMaxSessionNameBytes && name.substr(0, 3) == "ABx", "Name: Steuerzeichen und Nicht-ASCII weg, auf 32 gekürzt");
+    check(name.size() == kMaxSessionNameBytes && name.substr(0, 3) == "ABx",
+          "Name: Steuerzeichen und Nicht-ASCII weg, auf 32 gekürzt");
     lobby.send({kHostIp, 26191}, encode_register(2, make_info(2, "\x01\x02")));
-    check(lobby.registry.sessions().size() == 2 && lobby.registry.sessions()[1].info.name == "NFSU", "leerer Name wird NFSU");
+    check(lobby.registry.sessions().size() == 2 && lobby.registry.sessions()[1].info.name == "NFSU",
+          "leerer Name wird NFSU");
 
     ListingMsg in;
     in.page = 1;
@@ -237,7 +244,8 @@ NFSU_TEST(lobby_names_and_wire) {
     ListingMsg back;
     check(read_lobby_header(r, &h) && h.type == LobbyMsg::Listing && h.nonce == 8 && decode_listing(r, &back) &&
               back.page == 1 && back.pages == 3 && back.total == 17 && back.entries.size() == 1 &&
-              back.entries[0].game_version == 0x01020304 && back.entries[0].age_seconds == 65000 && back.entries[0].name == "Drag",
+              back.entries[0].game_version == 0x01020304 && back.entries[0].age_seconds == 65000 &&
+              back.entries[0].name == "Drag",
           "Liste übersteht Kodieren und Dekodieren");
     ByteReader cut(bytes.data(), bytes.size() - 2);
     ListingMsg partial;

@@ -36,8 +36,8 @@ std::string ip_string(uint32_t ip);
 std::string address_string(const NetAddress& addr);
 
 struct LobbyConfig {
-    double expiry = 30.0;            // Sekunden ohne Lebenszeichen, dann fällt die Sitzung aus der Liste
-    uint16_t refresh_seconds = 10;   // Takt der Lebenszeichen, den der Server den Hosts nennt
+    double expiry = 30.0;           // Sekunden ohne Lebenszeichen, dann fällt die Sitzung aus der Liste
+    uint16_t refresh_seconds = 10;  // Takt der Lebenszeichen, den der Server den Hosts nennt
     size_t max_sessions = 512;
     size_t max_per_address = 4;
     double rate_per_second = 10;

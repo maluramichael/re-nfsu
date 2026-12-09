@@ -22,25 +22,38 @@ ByteWriter start(LobbyMsg type, uint32_t nonce) {
 
 const char* lobby_msg_name(LobbyMsg type) {
     switch (type) {
-        case LobbyMsg::Register: return "Register";
-        case LobbyMsg::Registered: return "Registered";
-        case LobbyMsg::Unregister: return "Unregister";
-        case LobbyMsg::List: return "List";
-        case LobbyMsg::Listing: return "Listing";
-        case LobbyMsg::Join: return "Join";
-        case LobbyMsg::JoinInfo: return "JoinInfo";
-        case LobbyMsg::Introduce: return "Introduce";
-        case LobbyMsg::Refused: return "Refused";
+        case LobbyMsg::Register:
+            return "Register";
+        case LobbyMsg::Registered:
+            return "Registered";
+        case LobbyMsg::Unregister:
+            return "Unregister";
+        case LobbyMsg::List:
+            return "List";
+        case LobbyMsg::Listing:
+            return "Listing";
+        case LobbyMsg::Join:
+            return "Join";
+        case LobbyMsg::JoinInfo:
+            return "JoinInfo";
+        case LobbyMsg::Introduce:
+            return "Introduce";
+        case LobbyMsg::Refused:
+            return "Refused";
     }
     return "?";
 }
 
 const char* lobby_refuse_text(LobbyRefuse reason) {
     switch (reason) {
-        case LobbyRefuse::Full: return "Lobby voll";
-        case LobbyRefuse::PerAddress: return "zu viele Sitzungen von dieser Adresse";
-        case LobbyRefuse::Version: return "Protokollversion passt nicht";
-        case LobbyRefuse::BadRequest: return "Anfrage abgelehnt";
+        case LobbyRefuse::Full:
+            return "Lobby voll";
+        case LobbyRefuse::PerAddress:
+            return "zu viele Sitzungen von dieser Adresse";
+        case LobbyRefuse::Version:
+            return "Protokollversion passt nicht";
+        case LobbyRefuse::BadRequest:
+            return "Anfrage abgelehnt";
     }
     return "?";
 }

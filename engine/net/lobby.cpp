@@ -101,11 +101,21 @@ void LobbyRegistry::handle(const Datagram& in, double now, std::vector<Datagram>
     }
     req.nonce = header.nonce;
     switch (header.type) {
-        case LobbyMsg::Register: on_register(req, out); return;
-        case LobbyMsg::Unregister: on_unregister(req); return;
-        case LobbyMsg::List: on_list(req, out); return;
-        case LobbyMsg::Join: on_join(req, out); return;
-        default: ++stats_.malformed; return;  // Antworten und Unbekanntes kommen nicht von Clients
+        case LobbyMsg::Register:
+            on_register(req, out);
+            return;
+        case LobbyMsg::Unregister:
+            on_unregister(req);
+            return;
+        case LobbyMsg::List:
+            on_list(req, out);
+            return;
+        case LobbyMsg::Join:
+            on_join(req, out);
+            return;
+        default:
+            ++stats_.malformed;
+            return;  // Antworten und Unbekanntes kommen nicht von Clients
     }
 }
 
@@ -160,9 +170,8 @@ void LobbyRegistry::on_unregister(Request& req) {
         ++stats_.malformed;
         return;
     }
-    const auto it = std::find_if(sessions_.begin(), sessions_.end(), [&](const LobbySession& s) {
-        return s.info.key == key && s.host.ip == from.ip;
-    });
+    const auto it = std::find_if(sessions_.begin(), sessions_.end(),
+                                 [&](const LobbySession& s) { return s.info.key == key && s.host.ip == from.ip; });
     if (it == sessions_.end()) return;
     sessions_.erase(it);
     ++stats_.unregistered;
@@ -209,8 +218,8 @@ void LobbyRegistry::on_join(Request& req, std::vector<Datagram>* out) {
         return;
     }
     ++stats_.joins;
-    const auto it = std::find_if(sessions_.begin(), sessions_.end(),
-                                 [&](const LobbySession& s) { return s.id == want.id; });
+    const auto it =
+        std::find_if(sessions_.begin(), sessions_.end(), [&](const LobbySession& s) { return s.id == want.id; });
     AddressMsg host_address = want;
     if (it != sessions_.end()) {
         host_address.ip = it->host.ip;
