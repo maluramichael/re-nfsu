@@ -53,36 +53,30 @@ Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (
 
 ## Stand
 
-Lauf von vorn am 07.12.2026 mit frischem Profil (`tools/autopilot.ps1 -To 72`, MEDIUM, 38 Minuten echt für 5 Stunden 7 Minuten Spielzeit): **72 von 112 Events gewonnen.** Der Lauf endete an der vorgegebenen Grenze, nicht an einem Hindernis. Finale und Abspann hat noch kein Lauf erreicht.
+Lauf von vorn am 09.12.2026 mit frischem Profil (`tools/autopilot.ps1`, MEDIUM, Über-Auto, 55 Minuten echt): **alle 112 Events gewonnen, Finale und Abspann erreicht, Ergebnis BESTANDEN (Exit 0).**
 
-Ergebniszeile: 72 Events gefahren, 72 gewonnen, 9 verloren, 10 wiederholt, 100 Etappen, 195 mal zurückgesetzt, 72 mal gespeichert und neu geladen (Stand jedes Mal gleich), Hilfen: 1 (Über-Auto Leistung x3, Griff x2.2).
+Ergebniszeile: 112 Events gefahren, 112 gewonnen, 8 verloren, 12 wiederholt, 146 Etappen, 152 mal zurückgesetzt, 112 mal gespeichert und neu geladen (Stand jedes Mal gleich), Finale ja, Abspann ja, Hilfen: 1 (Über-Auto Leistung x3, Griff x2.2).
 
-65 Events im ersten Versuch. Mehr Versuche brauchten:
+103 Events im ersten Versuch. Mehr Versuche brauchten:
 
 | Event | Art | Versuche |
 |---|---|---|
-| 13 | Drift | 3 |
-| 17 | Drag | 2 |
-| 29 | Drag | 2 |
-| 44 | Drift, Strecke 1305 (fährt sich einmal fest) | 3 |
-| 47 | Zeitfahrt (128,7 s und 133,7 s, dann 125,0 s bei Limit 128 s) | 3 |
+| 17, 29, 88 | Drag | 2 |
+| 45 | Rundkurs | 2 |
+| 47, 77 | Zeitfahrt | 3 |
+| 97 | Zeitfahrt | 2 |
 | 58 | Knockout | 2 |
-| 65 | Drift | 2 |
+| 86 | Drift, Strecke 1306 | 3 |
 
-Zeitfahrten: Event 7 in 100,3 s (Limit 105), 15 in 155,4 s (162), 26 in 133,8 s (156), 47 in 125,0 s (128), 68 in 131,4 s. Für Rufsterne hat er zwölf Optikteile gekauft.
+Zeitfahrten (jeweils Etappenzeit des Siegs): Event 7, 15, 26 und 68 im ersten Versuch, 47 und 77 im dritten, 97 im zweiten. Die Zeitlimits, Gegner und Regeln sind unverändert.
 
-Die Zeitlimits, Gegner und Regeln sind unverändert. Der Rest des Wegs ab Event 73 (samt Finale, Glückwunsch und Abspann) ist nur im Logiktest `autopilot_menus` mit vorgegebenen Rennergebnissen geprüft. Der Test belegt auch den Einkauf nur bis zwei Rufsterne; Turnier 102 verlangt vier, und ob Karosserie, Zubehör und Felgen dafür reichen, ist nicht gemessen.
-
-Lauf von vorn am 09.12.2026 (MEDIUM, Über-Auto, 47 Minuten echt): **84 von 112 Events gewonnen** (Events 1 bis 84 ohne Hänger, 85 gibt es nicht), dann Abbruch an **Event 86** (Drift, Strecke 1306, vier Runden): acht Versuche, Platz 2 bis 4 mit 69 bis 106 Tausend Punkten gegen etwa 90 Tausend der Sieger. Ergebniszeile: 85 Events gefahren, 84 gewonnen, 16 verloren, 18 wiederholt, 122 Etappen, 345 mal zurückgesetzt, Hilfen: 1 (Über-Auto). Mehr als einen Versuch brauchten 13 (3), 17 (2), 29 (2), 44 (3), 47 (3), 58 (2), 77 (Zeitfahrt, 3). Die Messfahrt `NFSU_PILOT_EVENT=86` zeigt das Bild: Der Drift-Fahrer schafft in 417 s nur 2,8 von 4 Runden, fährt meist 20 bis 60 km/h, hat über 1100 Wandberührungen und wird 17 mal zurückgesetzt. Auf 1306 sitzt also der Fahrer fest, nicht die Wertung (Karte 3816).
+Verlauf: Am 07.12. gewann ein Lauf von vorn 72 Events (bis zur vorgegebenen Grenze). Am 09.12. kam der erste Gesamtlauf bis Event 84 und brach im Drift 86 (1306) ab, weil die Probefahrt des Drift-Fahrers nur 0,6 s zurück zur Linie schaute und er sich auf dieser Strecke festfuhr (Karte 3816); mit 1,2 s (`kFollowSteps`) gewann der zweite Lauf alles. Beleg: Log `run-20261209-171832.log` aus `.local/autopilot/`.
 
 ### Offen
 
-- **Event 86** (Drift, 1306), siehe oben; danach 87 bis 112 samt Finale, Glückwunsch und Abspann.
-
-- **Events 73 bis 112** hat noch kein Lauf von vorn erreicht. Eine Teilstrecke ab dem Schnappschuss vor Event 72 (`-From 72`) gewann 72 bis 84 (Event 75 im zweiten Versuch, Turnier 80 mit drei Rufsternen eingeschlossen) und endete dann an ihrem Zeitlimit von sieben Minuten, ohne an einem Hindernis zu hängen. Als Nachweis für den ganzen Weg zählt sie nicht. Ab Event 85 ist mit diesem Fahrer nichts gefahren.
-- **Zeitfahrt 47** ist knapp: von den ersten drei Fahrweisen reicht erst die dritte, mit 3 s Reserve.
-- **Drift** hängt auf 1305 an einer Stelle auch nach "Zurücksetzen" wieder fest; der Straßenfahrer holt ihn meist heraus.
-- **Respots:** 195 mal "Zurücksetzen" in 100 Etappen, vor allem im Drift. Das ist eine Funktion des Spiels, aber kein sauberes Fahren.
+- **Zeitfahrten 47 und 77** brauchen drei Versuche; 47 ist knapp (Reserve etwa 3 s).
+- **Respots:** 152 mal "Zurücksetzen" in 146 Etappen, vor allem im Drift. Das ist eine Funktion des Spiels, aber kein sauberes Fahren.
+- Ob ein Mensch die Zeitlimits mit unserer Physik schafft, belegt der Autopilot nicht: Er rechnet mit Kopien seines Autos voraus (Abschnitt "Wie er fährt"). Zeitfahrten mittel/schwer: Karte 3474.
 
 ## Messfahrten
 
