@@ -185,6 +185,8 @@ Eigene Annahmen: Der Vorgabelack zählt nicht (nur gewählte Teile, **A**). Die 
 
 Alle verlangten Sterne sind mit den bis dahin freien Teilen erreichbar (Test `reputation_tournament_lock`). Wie im Original gibt es für fehlende Sterne kein Safety Race (0x5a2040 fragt nur die Leistungsteile): Wer kein Geld mehr hat und nur noch gesperrte Turniere offen sieht, hängt.
 
+Das ist das Original, keine Lücke des Nachbaus (Karte 3595, am Code geprüft): `IsPlayerStuck` (0x5a2040) ist nur wahr, wenn kein anderes Event offen ist und die fehlenden Leistungsteile mehr kosten als das Bargeld. Sind alle freien Teile gekauft (Summe 0) und fehlen nur Sterne, ist es nie wahr, und die Sterne prüft allein das Briefing (0x4c5f20). In der Funktionsliste der Exe gibt es kein Verkaufen von Teilen und kein Wiederholen gewonnener Events; Geld kommt nur aus Siegen und Safety Races. Wer vor lauter gesperrten Turnieren steht, hat im Original keinen Ausweg, und der Nachbau lässt es so (Tests `career_locks_and_safety_race`, `reputation_tournament_lock`).
+
 ## Spielstand
 
 Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Gekauftes), `ride <Auto>` (CUSTOMIZE RIDE), Werte als `slot:hash,...`. Ohne begonnene Karriere wird mit `active 0` gespeichert, damit die Autos aus CUSTOMIZE RIDE erhalten bleiben. Farben, Vinyls und Aufkleber sind Slots in denselben Zeilen (31 bis 34, 37 bis 57, 19 bis 25, 59 bis 114). Dazu kommen `paintlevels <Bits>` (gekaufte Farbstufen, Bit 0 = Stufe 2) und `style <Punkte>`. Alte Stände ohne diese Zeilen laden unverändert. Eine neue Karriere leert Karriereauto, Gekauftes und Farbstufen; die Style-Punkte bleiben.
