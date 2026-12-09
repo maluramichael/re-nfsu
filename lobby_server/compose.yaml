@@ -1,11 +1,15 @@
-# Lobby-Server im Container: docker compose -f lobby_server/compose.yaml up -d --build (aus der Wurzel des Repos oder
+# Nur zum Ausprobieren allein. Auf dem Game-Master-Server läuft der Dienst über dessen gemeinsame compose.yaml
+# (Dienst nfsu-lobby, Image nfsu-lobby, Baukontext = dieses Repo). Lobby-Server im Container: docker compose -f lobby_server/compose.yaml up -d --build (aus der Wurzel des Repos oder
 # einer Kopie mit lobby_server/ und engine/net/). Öffnet nur UDP 26191, speichert nichts, Protokoll nach stdout.
 # Einstellungen als Umgebungsvariablen (Liste in lobby_server/main.cpp), keine Geheimnisse.
+name: re-nfsu
 services:
   nfsu-lobby:
     build:
       context: ..
       dockerfile: lobby_server/Dockerfile
+      args:
+        BASE: scratch  # allein ohne das Base-Image des Servers
     container_name: nfsu-lobby
     restart: unless-stopped
     ports:
