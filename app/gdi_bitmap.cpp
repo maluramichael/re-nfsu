@@ -7,14 +7,13 @@
 
 namespace nfsu::app {
 
-GdiBitmap::GdiBitmap(int width, int height) : width_(width), height_(height) {
+GdiBitmap::GdiBitmap(int width, int height) : width_(width), height_(height), dc_(CreateCompatibleDC(nullptr)) {
     BITMAPINFO info = {};
     info.bmiHeader.biSize = sizeof(info.bmiHeader);
     info.bmiHeader.biWidth = width;
     info.bmiHeader.biHeight = -height;  // oben nach unten
     info.bmiHeader.biPlanes = 1;
     info.bmiHeader.biBitCount = 32;
-    dc_ = CreateCompatibleDC(nullptr);
     bitmap_ = CreateDIBSection(dc_, &info, DIB_RGB_COLORS, &bits_, nullptr, 0);
     if (bitmap_) previous_ = SelectObject(dc_, bitmap_);
 }

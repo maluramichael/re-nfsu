@@ -26,7 +26,7 @@ public:
 private:
     int width_;
     int height_;
-    HDC dc_ = nullptr;
+    HDC dc_;
     HBITMAP bitmap_ = nullptr;
     HGDIOBJ previous_ = nullptr;
     void* bits_ = nullptr;
