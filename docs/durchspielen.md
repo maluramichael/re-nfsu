@@ -72,7 +72,11 @@ Zeitfahrten: Event 7 in 100,3 s (Limit 105), 15 in 155,4 s (162), 26 in 133,8 s 
 
 Die Zeitlimits, Gegner und Regeln sind unverändert. Der Rest des Wegs ab Event 73 (samt Finale, Glückwunsch und Abspann) ist nur im Logiktest `autopilot_menus` mit vorgegebenen Rennergebnissen geprüft. Der Test belegt auch den Einkauf nur bis zwei Rufsterne; Turnier 102 verlangt vier, und ob Karosserie, Zubehör und Felgen dafür reichen, ist nicht gemessen.
 
+Lauf von vorn am 09.12.2026 (MEDIUM, Über-Auto, 47 Minuten echt): **84 von 112 Events gewonnen** (Events 1 bis 84 ohne Hänger, 85 gibt es nicht), dann Abbruch an **Event 86** (Drift, Strecke 1306, vier Runden): acht Versuche, Platz 2 bis 4 mit 69 bis 106 Tausend Punkten gegen etwa 90 Tausend der Sieger. Ergebniszeile: 85 Events gefahren, 84 gewonnen, 16 verloren, 18 wiederholt, 122 Etappen, 345 mal zurückgesetzt, Hilfen: 1 (Über-Auto). Mehr als einen Versuch brauchten 13 (3), 17 (2), 29 (2), 44 (3), 47 (3), 58 (2), 77 (Zeitfahrt, 3). Die Messfahrt `NFSU_PILOT_EVENT=86` zeigt das Bild: Der Drift-Fahrer schafft in 417 s nur 2,8 von 4 Runden, fährt meist 20 bis 60 km/h, hat über 1100 Wandberührungen und wird 17 mal zurückgesetzt. Auf 1306 sitzt also der Fahrer fest, nicht die Wertung (Karte 3816).
+
 ### Offen
+
+- **Event 86** (Drift, 1306), siehe oben; danach 87 bis 112 samt Finale, Glückwunsch und Abspann.
 
 - **Events 73 bis 112** hat noch kein Lauf von vorn erreicht. Eine Teilstrecke ab dem Schnappschuss vor Event 72 (`-From 72`) gewann 72 bis 84 (Event 75 im zweiten Versuch, Turnier 80 mit drei Rufsternen eingeschlossen) und endete dann an ihrem Zeitlimit von sieben Minuten, ohne an einem Hindernis zu hängen. Als Nachweis für den ganzen Weg zählt sie nicht. Ab Event 85 ist mit diesem Fahrer nichts gefahren.
 - **Zeitfahrt 47** ist knapp: von den ersten drei Fahrweisen reicht erst die dritte, mit 3 s Reserve.
