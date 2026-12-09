@@ -317,7 +317,21 @@ Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerE
 
 Jede Seite zeigt zehn Plätze (`RANK_DATA_nn`, `PLAYERNAME_DATA_nn`). Die Namen stammen aus der Fahrertabelle in `FrontB.lzc`, Chunk 0x34a03 (`assets/character_roster.h`, Caliko06 `docs/re/assets.md`): 64 Namen zu 12 Byte, dann je Event 44 Byte mit vier Listen zu zehn Fahrernummern (Reihenfolge der Kategorien 0, 2, 3, 1). Die Zeile wählt das höchste gewonnene Event, das kein Safety Race ist (`Career::last_won_event`, 0x5a2690; das Finale 113 nimmt die Zeile 0x70). Platz 1 steht in der Liste zuletzt. Der Spieler steht auf dem Platz, den der beste Sieg der Kategorie unter den Events der Art 6 bringt (`+0x34` Kategorie, `+0x36` Platz, `Career::url_rank`, 0x5a1340); ohne Sieg fehlt er in der Liste und `UNRANKED_GROUP` zeigt unter ihr seinen Namen. Die Spalte `CARNAME_DATA_nn` füllt das Original nicht.
 
-Noch offen im Knotenpunkt: STATISTICS (`MU_UG_StatsScreen.fng`, fünf Seiten mit Zählern, die die Engine nirgends mitzählt) und MAGAZINES (`MU_UG_MagazineScreen.fng`). Test: `nfsu_test rank_`.
+Noch offen im Knotenpunkt: MAGAZINES (`MU_UG_MagazineScreen.fng`). Test: `nfsu_test rank_`.
+
+## Statistik (10.12.2026, Karte 3367)
+
+`frontend/stats_screen`: STATISTICS im Hauptmenü und im Knotenpunkt öffnet `MU_UG_StatsScreen.fng` (StatsScreen 0x4ea210, Seitenzeilen 0x4ea560..0x4ea98b). Fünf Seiten, Links und Rechts blättern, Zurück geht dorthin, woher der Bildschirm geöffnet wurde. Überschrift im Objekt `0xa9205bd8`, Zeilen `STATSTYPE_DATA_nn` (Beschriftung aus der Sprachdatei) und `STATS_DATA_nn` (Wert, `%d`; die Strecke `%3.2f`):
+
+| Seite | Zeilen |
+|---|---|
+| CIRCUIT, SPRINT, DRIFT | Starts, Wins, Style Points der Art |
+| DRAG | Starts, Wins, Style Points, Times Totaled |
+| GLOBAL | Starts, Wins, Losses, Overall Win Percentage, Total Mileage, Total Style Points |
+
+Die Gewinnquote ist Siege durch Starts mal 100, abgeschnitten (0x4ea8e1..0x4ea911). Die Strecke rechnet Meter mal 0,001 (km), in Meilen mal 0,6213 (0x4ea92f; hier gilt die Option Speedometer units mph als Meilen, die Zuordnung des Optionsbytes `0x7588e0` ist nicht belegt).
+
+Die Zähler des Originals liegen bei 0x7681a8..0x768204 und werden von keiner Stelle mit absoluter Adresse geschrieben, nur der Bildschirm liest sie. Wann das Original zählt, ist deshalb nicht belegt. Die Engine zählt einmal je beendetem Rennen (`game/race_stats.h`, `PostRace`): ein Start, ein Sieg bei Platz 1 (im Drift ein Sieg der Wertung), die Style-Punkte des Rennens nach Ruf, ein Totalschaden im Drag und die Strecke des Spielers (`RaceSimulation::player_meters`). Ein neu gestartetes Rennen zählt nicht doppelt. Die Zähler stehen als Zeile `stats` im Karrierestand (alte Stände ohne sie laden mit Nullen). Test: `nfsu_test stats_`.
 
 ## Pausemenü und Ergebnis (07.12.2026, Karte 3535)
 

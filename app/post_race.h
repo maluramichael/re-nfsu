@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "frontend/race_results.h"
+#include "game/race_stats.h"
 #include "hud/hud.h"
 #include "mode.h"
 
@@ -23,6 +24,7 @@ private:
     std::unique_ptr<frontend::ResultsFlow> flow_;
     std::vector<StyleReward> style_rewards_;
     int style_points_ = 0;  // wird beim Verlassen der Seiten verbucht
+    RaceStats stats_;       // dieses Rennen für die Statistik, ebenso verbucht
 };
 
 // Fahrername des Spielers: das geladene Profil, sonst "Player".

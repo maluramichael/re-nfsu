@@ -35,6 +35,7 @@ constexpr const char* kRideSelect = "MU_MainMenuCarCustomize.fng";
 constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
 constexpr const char* kCredits = "Credits.fng";
 constexpr const char* kUgRank = "MU_UG_RankScreen.fng";
+constexpr const char* kUgStats = "MU_UG_StatsScreen.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
 // Die Fenster des Originals für Rückfragen und Meldungen, aus Global/GLOBALB.BUN.
 constexpr const char* kQuestion = "GenericDialog.fng";
@@ -201,6 +202,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgBriefing  ? kUgBriefing
                        : screen == Screen::UgShop      ? kTuning
                        : screen == Screen::UgRank      ? kUgRank
+                       : screen == Screen::UgStats     ? kUgStats
                        : screen == Screen::RideSelect  ? kRideSelect
                        : screen == Screen::Garage      ? garage_.package()
                        : screen == Screen::Profile     ? kProfile
@@ -237,6 +239,10 @@ void FrontEndFlow::show(Screen screen) {
     } else if (screen == Screen::UgRank) {
         rank_.set_source(career_.career(), &roster_, &language_);
         rank_.open(*player_, profiles_.current_name());
+    } else if (screen == Screen::UgStats) {
+        stats_.set_source(career_.career() ? &career_.career()->stats() : nullptr, &language_,
+                          options_.settings().options.speed_in_mph);
+        stats_.open(*player_);
     } else if (screen == Screen::Credits) {
         // Das Paket setzt auch Leiste und Überschrift selbst.
         credits_.setup(*player_, language_);
@@ -628,9 +634,11 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 open_dialog(kServerDownText, false);
             else if (object_hash == feng_hash("Customize") && career_.career() && !cars_.empty())
                 show(Screen::RideSelect);
-            else
-                // STATISTICS (MU_UG_StatsScreen.fng, Profilzähler fehlen) ist nicht gebaut; CUSTOMIZE RIDE braucht
-                // die Karrieredaten.
+            else if (object_hash == feng_hash("STATISTICS")) {
+                stats_from_ = Screen::MainMenu;
+                show(Screen::UgStats);
+            } else
+                // CUSTOMIZE RIDE braucht die Karrieredaten.
                 open_dialog(kFeatureDisabledText, false);
             break;
         case Screen::ModeSelect:
@@ -657,6 +665,9 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgShop:
             if (screen_ == Screen::UgMenu && object_hash == feng_hash("UGRanking")) {
                 show(Screen::UgRank);
+            } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("STATISTICS")) {
+                stats_from_ = Screen::UgMenu;
+                show(Screen::UgStats);
             } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("CUSTOMIZE")) {
                 // Garage der Karriere (0x504990(1, "MU_Garage.fng"), Caliko06 garage.md Abschnitt 1).
                 if (career_.career()) open_garage(career_.career()->car(), true);
@@ -685,6 +696,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::Profile:
         case Screen::Credits:
         case Screen::UgRank:
+        case Screen::UgStats:
             break;  // eigene Tasten (press_options, press_profile)
     }
 }
@@ -747,6 +759,8 @@ void FrontEndFlow::press(MenuKey key) {
                     change_level(dx);
             } else if (screen_ == Screen::UgRank) {
                 if (dx != 0) rank_.move(dx, *player_);
+            } else if (screen_ == Screen::UgStats) {
+                if (dx != 0) stats_.move(dx, *player_);
             } else if (screen_ == Screen::UgMap || screen_ == Screen::UgShop) {
                 career_.move(screen_, dx, dy, *player_, background_.get(), language_);
                 show_map_track();
@@ -798,6 +812,8 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::Options);
             else if (screen_ == Screen::UgRank)
                 show(Screen::UgMenu);
+            else if (screen_ == Screen::UgStats)
+                show(stats_from_);
             else if (screen_ == Screen::CarSelect)
                 show(Screen::TrackSelect);
             else if (screen_ == Screen::Tuning)

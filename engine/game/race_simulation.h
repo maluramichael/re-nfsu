@@ -145,6 +145,9 @@ public:
     const DragRace* drag() const { return drag_.get(); }
     // Style-Punkte des Spielers (game/style_points). Abgeschlossen im ersten Physikschritt nach seinem Ziel.
     const StylePoints& style() const { return *style_; }
+    StyleMode style_mode() const { return style_mode_; }
+    // Strecke des Spielers im laufenden Rennen in m (Statistik "Total Mileage").
+    float player_meters() const { return player_meters_; }
     std::vector<StyleNotice> take_style_notices() { return style_->take_notices(); }
     float take_player_impact() {
         const float j = player_impact_;
@@ -196,6 +199,7 @@ private:
     float ride_height_ = 0;
     float step_car_hit_ = 0;  // Stoß des Spielers gegen ein Auto im laufenden Schritt, davon Verkehr
     float step_traffic_hit_ = 0;
+    float player_meters_ = 0;
     bool step_purge_ = false;  // Nitrotaste vor dem Start
     std::unique_ptr<DriftScoring> drift_;
     std::unique_ptr<DragRace> drag_;

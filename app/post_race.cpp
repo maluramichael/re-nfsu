@@ -90,6 +90,7 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
         const Career& career = *ctx.career->career;
         const float stars = car_reputation(CarPartDatabase::load(globalb), career.prices(), request.car_parts);
         style_points_ = style_award(sim.style().total(), stars);
+        stats_.record_race(sim, style_points_);
         log_line("Style: %d Punkte im Rennen, Ruf %.2f", sim.style().total(), stars);
         flow_->set_style(frontend::style_result(sim.style(), career.style_points(), style_rewards_, stars));
     }
@@ -98,7 +99,12 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
 std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, float dt) {
     const std::optional<frontend::ResultsExit> exit = flow_->update(keys, dt);
     if (!exit) return std::nullopt;
-    if (style_points_ > 0 && !flow_->restarted()) {
+    const bool counted = ctx_.career && ctx_.career->career && !flow_->restarted();
+    if (counted) {
+        ctx_.career->career->stats().add(stats_);
+        ctx_.career->save();
+    }
+    if (counted && style_points_ > 0) {
         Career& career = *ctx_.career->career;
         const size_t unlocked = book_style_points(career, style_rewards_, style_points_).size();
         log_line("Style: +%d Punkte, jetzt %d, %u neu freigeschaltet", style_points_, career.style_points(),

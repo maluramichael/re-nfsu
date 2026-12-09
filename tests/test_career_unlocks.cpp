@@ -244,8 +244,8 @@ NFSU_TEST_DATA(career_hub_buttons) {
         return false;
     };
     check(enabled("MapScreen") && enabled("SAVE") && enabled("CUSTOMIZE"), "RACE MAP, SAVE und CUSTOMIZE wählbar");
-    check(enabled("UGRanking"), "RANKINGS wählbar");
-    for (const char* n : {"Magazines", "STATISTICS"}) {
+    check(enabled("UGRanking") && enabled("STATISTICS"), "RANKINGS und STATISTICS wählbar");
+    for (const char* n : {"Magazines"}) {
         check(!enabled(n), std::string(n) + " abgeschaltet");
         check(object(n) >= 0 && flow.player().world(object(n)).color[3] < 100, std::string(n) + " abgeblendet");
     }
@@ -253,7 +253,7 @@ NFSU_TEST_DATA(career_hub_buttons) {
         flow.press(MenuKey::Down);
         const int focus = flow.player().focus();
         if (focus != object("MapScreen") && focus != object("SAVE") && focus != object("CUSTOMIZE") &&
-            focus != object("UGRanking"))
+            focus != object("UGRanking") && focus != object("STATISTICS"))
             check(false, "Fokus auf einem Knopf ohne Ziel");
     }
 

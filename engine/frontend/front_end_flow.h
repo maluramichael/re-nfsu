@@ -18,6 +18,7 @@
 #include "frontend/rank_screen.h"
 #include "frontend/screen.h"
 #include "frontend/song_chyron.h"
+#include "frontend/stats_screen.h"
 #include "frontend/track_table.h"
 
 namespace nfsu::frontend {
@@ -110,6 +111,7 @@ public:
     const CareerScreens& career_screens() const { return career_; }
     const CreditsScreen& credits() const { return credits_; }
     const RankScreen& rank() const { return rank_; }
+    const StatsScreen& stats() const { return stats_; }
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     bool take_save_request() {
         const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
@@ -201,6 +203,8 @@ private:
     ProfileScreens profiles_;
     CreditsScreen credits_;
     RankScreen rank_;
+    StatsScreen stats_;
+    Screen stats_from_ = Screen::MainMenu;  // dorthin geht Zurück aus STATISTICS
     CharacterRoster roster_;
     bool finale_dialog_ = false;  // das offene Fenster ist die Meldung nach dem Finale: danach die Rangliste
     Question question_ = Question::None;

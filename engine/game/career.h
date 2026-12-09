@@ -20,6 +20,7 @@
 #include "assets/car_parts.h"
 #include "assets/track_data.h"
 #include "game/car_customization.h"
+#include "game/race_stats.h"
 
 namespace nfsu {
 
@@ -104,6 +105,9 @@ public:
     // Style-Punkte (Profil +0x210, Ghidra 0x758ad4): schalten Vinyls frei (assets/style_rewards.h). Die Rennen
     // vergeben sie (game/style_points.h), verbucht wird nach den Ergebnisseiten, auch im Schnellrennen.
     int style_points() const { return style_points_; }
+    // Statistik des Profils (game/race_stats.h), für MU_UG_StatsScreen.
+    const RaceStats& stats() const { return stats_; }
+    RaceStats& stats() { return stats_; }
     void add_style_points(int points) { style_points_ = style_points_ + points < 0 ? 0 : style_points_ + points; }
 
     float spent() const { return spent_; }
@@ -140,6 +144,7 @@ private:
     std::string car_;
     int difficulty_ = 1;
     int style_points_ = 0;
+    RaceStats stats_;
     Garage garage_;
 };
 

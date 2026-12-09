@@ -326,6 +326,7 @@ void RaceSimulation::physics_step(bool running) {
             }
         }
         r.vehicle->step(c, kStep);
+        if (i == 0 && running) player_meters_ += state_of(0).speed() * kStep;
         const int walls_before = wall_contacts_;
         const float wall = resolve_walls(*r.vehicle);
         if (i == 0 && wall > step_impact_) step_impact_ = wall, step_wall_ = true;

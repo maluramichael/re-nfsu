@@ -290,6 +290,7 @@ std::string Career::save() const {
     for (uint8_t s : status_) body << char('0' + s);
     body << "\n" << garage_.save();
     if (style_points_) body << "style " << style_points_ << "\n";
+    if (stats_.starts() > 0) stats_.write(body);
     const std::string text = body.str();
     char sum[32];
     std::snprintf(sum, sizeof(sum), "sum %08x\n", checksum(text));
@@ -308,6 +309,7 @@ bool Career::load(const std::string& text) {
     std::string car, status, bought, levels;    // bought und levels fehlen in Ständen von Meilenstein 1
     int difficulty = 1, active = 1, style = 0;  // style fehlt in Ständen vor Karte 3555
     Garage garage;
+    RaceStats stats;  // fehlt in Ständen vor Karte 3367
     while (in >> key) {
         bool known = false;
         if (!garage.load_line(key, in, known)) return false;
@@ -332,6 +334,8 @@ bool Career::load(const std::string& text) {
             in >> levels;
         else if (key == "style")
             in >> style;
+        else if (key == "stats")
+            stats.read(in);
     }
     if (status.size() != 256 || car.empty()) return false;
     if (!bought.empty() && bought.size() != bought_.size()) return false;
@@ -357,6 +361,7 @@ bool Career::load(const std::string& text) {
     if (!active_) car_.clear();
     garage_ = std::move(garage);
     style_points_ = style > 0 ? style : 0;
+    stats_ = stats;
     open_.clear();
     return true;
 }

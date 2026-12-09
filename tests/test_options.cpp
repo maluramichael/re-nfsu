@@ -172,7 +172,10 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(focused(flow) == "QuickRace", "Start auf QUICK RACE");
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
-    expect_dialog(flow, kFeatureDisabledText, "STATISTICS");
+    check(flow.screen() == Screen::UgStats, "STATISTICS öffnet die Statistik");
+    press(flow, MenuKey::Back);
+    check(flow.screen() == Screen::MainMenu && focused(flow) == "QuickRace", "zurück ins Hauptmenü");
+    press(flow, MenuKey::Down);
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
     expect_dialog(flow, kFeatureDisabledText, "CUSTOMIZE RIDE");
