@@ -1,0 +1,63 @@
+# Paket net und Lobby-Server (Karte 3781)
+
+Im Spiel gibt es noch kein Netzspiel (Online-Menü abgeblendet, Karte 3517). Dieses Paket baut schon den Teil, der unabhängig davon steht: den **Lobby-Server**, der später den abgeschalteten Online-Dienst des Originals ersetzt. Das Protokoll ist unser eigenes und nicht mit dem Original kompatibel.
+
+## Aufgabe des Servers
+
+- Zeigt nur an, wer gerade hostet: anmelden, auffrischen, abmelden, Liste abholen.
+- Vermittelt beim Verbinden: meldet dem Spieler die öffentliche Adresse des Hosts und dem Host die des Spielers (Lochstanzen: der Host schickt dem Spieler ein Paket und öffnet so seine NAT-Zuordnung).
+- Leitet **nie** Spielverkehr weiter, kein Relay, kein Tunnel. Das Rennen läuft direkt zwischen den Spielern per IP; die direkte Verbindung per IP bleibt immer möglich.
+- Speichert nichts: die Liste liegt nur im Speicher, ein Neustart leert sie, die Hosts melden sich beim nächsten Lebenszeichen wieder an.
+
+## Protokoll (`engine/net/lobby_protocol.h`)
+
+Ein UDP-Datagramm je Nachricht, höchstens 1200 Byte, little-endian. Kopf (12 Byte): `NFLB`, u16 Version (1), u8 Typ, u8 0, u32 Anfragenummer (kommt in der Antwort zurück).
+
+| Typ | Nachricht | Richtung | Inhalt |
+|---|---|---|---|
+| 1 | Register | Host an Server | u64 Schlüssel (zufällig je Sitzung), u8 Spieler, u8 höchstens, u8 Rennart, u32 Spielstand, Name (Längenbyte) |
+| 2 | Registered | Server an Host | u32 Kennung, u16 Takt in Sekunden, u32 und u16: Adresse, wie der Server sie sieht |
+| 3 | Unregister | Host an Server | u64 Schlüssel |
+| 4 | List | Spieler an Server | u16 Seite, aufgefüllt auf 128 Byte |
+| 5 | Listing | Server an Spieler | u16 Seite, Seiten, Summe, u8 Anzahl, je Eintrag Kennung, Adresse, Spieler, Rennart, Spielstand, Alter, Name |
+| 6 | Join | Spieler an Server | u32 Kennung |
+| 7 | JoinInfo | Server an Spieler | Kennung, Adresse des Hosts (0, wenn es die Sitzung nicht gibt) |
+| 8 | Introduce | Server an Host | Kennung, Adresse des Spielers |
+| 9 | Refused | Server an Absender | u8 Grund (voll, zu viele je Adresse, Version, abgelehnt) |
+
+Ein Host meldet sich alle `Takt` Sekunden (10) mit Register wieder an; nach 30 s ohne Lebenszeichen fällt die Sitzung aus der Liste. Eine Sitzung ändern oder abmelden darf nur, wer ihren Schlüssel kennt und von derselben IP kommt. Eine Seite der Liste hat höchstens 8 Einträge.
+
+## Schutz
+
+- Fremde, zu große, kaputte und unvollständige Datagramme werden still verworfen. Eine andere Protokollversion bekommt eine kurze Ablehnung.
+- Je IPv4-Adresse ein Eimer (10 Anfragen je Sekunde, 30 auf einmal); darüber still verworfen, damit gefälschte Absender keine Antworten erzeugen.
+- List-Anfragen müssen 128 Byte groß sein, die größte Antwort ist dadurch nur wenige Male größer als die Anfrage (keine Verstärkung).
+- Höchstens 512 Sitzungen, 4 je Adresse. Namen werden auf 32 ASCII-Zeichen ohne Steuerzeichen gekürzt.
+- Im Protokoll (stdout) stehen Adressen mit unkenntlich gemachtem letzten Teil.
+
+## Aufbau im Repository
+
+| Teil | Ort |
+|---|---|
+| Wire, Protokoll, Registry (ohne Windows-Header, baut unter Linux) | `engine/net/` |
+| Programm, Dockerfile, compose, Prüfskript | `lobby_server/` |
+| Test ohne Socket (Anmelden, Liste, Vermitteln, Ablauf, Schutz) | `tests/test_lobby.cpp` |
+
+`LobbyRegistry::handle` bekommt ein Datagramm und liefert die Antworten; `lobby_server/main.cpp` ist nur die Schleife um einen UDP-Socket (Winsock unter Windows, BSD-Sockets unter Linux, ohne Fremdbibliotheken). Wie bei re-sacredgold (`engine/net/master.cpp`, Vorbild für den Ablauf); ein gemeinsamer Lobby-Kern für alle Spiele ist als Vorschlag im Playbook-Eingang und über die Karte des Game-Master-Servers offen.
+
+## Einstellungen und Betrieb
+
+Alles über Umgebungsvariablen, jede mit Vorgabe: `NFSU_LOBBY_BIND` (0.0.0.0), `NFSU_LOBBY_PORT` (26191, UDP), `NFSU_LOBBY_EXPIRY` (30), `NFSU_LOBBY_MAX_SESSIONS`, `NFSU_LOBBY_MAX_PER_ADDRESS`, `NFSU_LOBBY_RATE`, `NFSU_LOBBY_BURST`, `NFSU_LOBBY_STATUS` (Sekunden zwischen Statuszeilen, 0 aus), `NFSU_LOBBY_LOG_ADDRESSES=1` (Adressen ungekürzt).
+
+- Protokoll geht nach stdout (`docker logs`), alle 5 min eine Statuszeile.
+- Health-Check: `nfsu-lobby -health` fragt den eigenen Port und endet mit 0, wenn die Liste kommt (steht im Dockerfile).
+- Image: Bau-Stage mit g++, statisch gelinkt; Laufzeit-Image enthält nur das Programm (`ARG BASE`, Vorgabe `scratch`; das gemeinsame Base-Image des Game-Master-Servers kommt mit der Karte 3792 dazu). Läuft als Benutzer 65534, Dateisystem schreibgeschützt, keine Rechte (`lobby_server/compose.yaml`).
+- Bauen und starten aus der Wurzel des Repos: `docker compose -f lobby_server/compose.yaml up -d --build`. Der Baukontext ist die Wurzel, `.dockerignore` lässt nur `engine/net` und `lobby_server` durch.
+- Ohne Docker unter Linux: `make -C lobby_server`, dann `./lobby_server/nfsu-lobby`.
+- Prüfen gegen einen laufenden Server: `uv run --no-project python -I lobby_server/probe.py <rechner> [port]` (meldet eine Sitzung an, liest die Liste, lässt vermitteln, meldet ab).
+
+Keine Zugangsdaten im Repository: Zugang zum Server und sein Name stehen nur in den lokalen Notizen.
+
+## Spiel
+
+Die Adresse des Lobby-Servers wird eine Einstellung des Spiels (Standard der neue Server, daneben die direkte Verbindung per IP), sobald das Netzspiel gebaut wird (Karte 3517). Bis dahin ist nichts im Spiel verdrahtet.

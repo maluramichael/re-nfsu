@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Arch = "x86"                          # x64 für Projekte ohne XP-Ziel
-$Folders = "engine|app|launcher|setup|tests|common|winui|validate"   # eigener Code
+$Folders = "engine|app|launcher|setup|tests|common|winui|validate|lobby_server"   # eigener Code
 $Extensions = "c|cpp|h"
 $TestExe = @(".local/bin-{0}/nfsu_test.exe")    # {0} = asan oder leak; alle Exes der Prüf-Builds liegen dort (ReCheck.cmake)
 $DataDir = ".local/game"               # Spielordner; nur mit -Full, sonst laufen die Tests ohne Spieldaten

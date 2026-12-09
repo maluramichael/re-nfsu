@@ -1,0 +1,75 @@
+#pragma once
+// Bytefolgen für die Netzpakete (Paket net): Zahlen immer little-endian, Zeichenketten mit einem Längenbyte. Der Leser
+// merkt sich, ob er über das Ende gelesen hat (ok()), und liefert dann Nullen; so reicht eine Prüfung am Schluss.
+// Ohne Windows-Header, damit auch der Lobby-Server unter Linux es baut.
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace nfsu::net {
+
+class ByteWriter {
+public:
+    void u8(uint8_t v) { bytes_.push_back(v); }
+    void u16(uint16_t v) { put(v, 2); }
+    void u32(uint32_t v) { put(v, 4); }
+    void u64(uint64_t v) { put(v, 8); }
+    // Länge (höchstens 255) und Bytes.
+    void text(const std::string& s) {
+        const size_t n = s.size() < 255 ? s.size() : 255;
+        u8(uint8_t(n));
+        bytes_.insert(bytes_.end(), s.begin(), s.begin() + std::ptrdiff_t(n));
+    }
+    // Auf mindestens n Byte mit Nullen auffüllen.
+    void pad_to(size_t n) {
+        if (bytes_.size() < n) bytes_.resize(n, 0);
+    }
+    std::vector<uint8_t> take() { return std::move(bytes_); }
+    size_t size() const { return bytes_.size(); }
+
+private:
+    void put(uint64_t v, int count) {
+        for (int i = 0; i < count; ++i) bytes_.push_back(uint8_t(v >> (8 * i)));
+    }
+    std::vector<uint8_t> bytes_;
+};
+
+class ByteReader {
+public:
+    ByteReader(const uint8_t* data, size_t size) : data_(data), size_(size) {}
+    uint8_t u8() { return uint8_t(get(1)); }
+    uint16_t u16() { return uint16_t(get(2)); }
+    uint32_t u32() { return uint32_t(get(4)); }
+    uint64_t u64() { return get(8); }
+    std::string text() {
+        const size_t n = u8();
+        if (!ok_ || size_ - pos_ < n) {
+            ok_ = false;
+            return {};
+        }
+        std::string s(reinterpret_cast<const char*>(data_ + pos_), n);
+        pos_ += n;
+        return s;
+    }
+    bool ok() const { return ok_; }
+    size_t remaining() const { return size_ - pos_; }
+
+private:
+    uint64_t get(int count) {
+        if (!ok_ || size_ - pos_ < size_t(count)) {
+            ok_ = false;
+            return 0;
+        }
+        uint64_t v = 0;
+        for (int i = 0; i < count; ++i) v |= uint64_t(data_[pos_ + size_t(i)]) << (8 * i);
+        pos_ += size_t(count);
+        return v;
+    }
+    const uint8_t* data_;
+    size_t size_;
+    size_t pos_ = 0;
+    bool ok_ = true;
+};
+
+}  // namespace nfsu::net

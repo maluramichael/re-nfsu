@@ -19,7 +19,7 @@ Checks: >
   -performance-inefficient-string-concatenation,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 WarningsAsErrors: '*'
-HeaderFilterRegex: '[\\/](engine|app|launcher|setup|common|tests|winui|validate)[\\/]'
+HeaderFilterRegex: '[\\/](engine|app|launcher|setup|common|tests|winui|validate|lobby_server)[\\/]'
 # Fremdcode (common/third_party/lua): Funde in seinen Headern nicht melden (HANDBUCH.md Abschnitt 36).
 ExcludeHeaderFilterRegex: '[\\/]third_party[\\/]'
 # MSVC-Header: offsetof ist sonst für clang in static_assert kein konstanter Ausdruck.

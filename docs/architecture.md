@@ -9,6 +9,7 @@ re-nfsu is a static engine library (`engine/`) with a few small programs on top 
 | `nfsu.exe` | `app/` | The game: main loop, one class per mode |
 | `nfsu_test.exe` | `tests/` | All tests (`NFSU_TEST`, `NFSU_TEST_DATA`; runner from `common/`); cases that need game data are marked and skipped without it |
 | `nfsu_validate.exe` | `validate/` | Loads every data file and renders every car and track offscreen |
+| `nfsu-lobby` | `lobby_server/` | Lobby server for network play: lists who is hosting and introduces players (no game traffic). Runs as a small Docker container on Linux; built from `engine/net` only |
 
 ## Layers
 
@@ -21,6 +22,7 @@ A module only includes modules from the layers below it, or the ones named in it
 | Base | `engine/platform` | Window, keyboard, joystick (DirectInput 8) | core |
 | Data | `engine/assets` | Chunk files, JDLZ, textures, solids, scenery, track data, collision data | core |
 | Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
+| Data | `engine/net` | Lobby protocol and registry (no Windows headers, builds on Linux); no sockets, so tests run without a network | core |
 | Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist) | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, config (bindings), core |

@@ -1,0 +1,24 @@
+# Lobby-Server im Container: docker compose -f lobby_server/compose.yaml up -d --build (aus der Wurzel des Repos oder
+# einer Kopie mit lobby_server/ und engine/net/). Öffnet nur UDP 26191, speichert nichts, Protokoll nach stdout.
+# Einstellungen als Umgebungsvariablen (Liste in lobby_server/main.cpp), keine Geheimnisse.
+services:
+  nfsu-lobby:
+    build:
+      context: ..
+      dockerfile: lobby_server/Dockerfile
+    container_name: nfsu-lobby
+    restart: unless-stopped
+    ports:
+      - "26191:26191/udp"
+    environment:
+      NFSU_LOBBY_PORT: "26191"
+      NFSU_LOBBY_EXPIRY: "30"
+      NFSU_LOBBY_STATUS: "300"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"

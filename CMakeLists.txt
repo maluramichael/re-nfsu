@@ -30,3 +30,4 @@ add_subdirectory(launcher)
 add_subdirectory(setup)  # nach app und launcher: bettet beide ein
 add_subdirectory(tests)
 add_subdirectory(validate)
+add_subdirectory(lobby_server)  # Lobby-Server (Container auf dem Game-Master-Server), nur engine/net
