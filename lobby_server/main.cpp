@@ -9,6 +9,7 @@
 //   NFSU_LOBBY_LOG_ADDRESSES=1  Adressen im Protokoll ungekürzt (sonst letzter Teil unkenntlich)
 // Aufruf:  nfsu-lobby            Server (Protokoll nach stdout)
 //          nfsu-lobby -health    fragt den Server auf localhost und endet mit 0, wenn er die Liste beantwortet
+//          nfsu-lobby -help      zeigt Aufruf und Einstellungen
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -185,6 +186,19 @@ int health(uint16_t port) {
     return read_lobby_header(reader, &header) && header.type == LobbyMsg::Listing ? 0 : 1;
 }
 
+int help() {
+    std::printf(
+        "nfsu-lobby: Lobby-Server fuer re-nfsu (zeigt, wer hostet, und vermittelt; kein Spielverkehr)\n"
+        "  nfsu-lobby           Server starten (Protokoll nach stdout)\n"
+        "  nfsu-lobby -health   fragt den Server auf localhost, Exit 0 = gesund\n"
+        "Einstellungen (Umgebungsvariablen, in Klammern die Vorgabe):\n"
+        "  NFSU_LOBBY_BIND (0.0.0.0)  NFSU_LOBBY_PORT (26191)  NFSU_LOBBY_EXPIRY (30)\n"
+        "  NFSU_LOBBY_MAX_SESSIONS (512)  NFSU_LOBBY_MAX_PER_ADDRESS (4)\n"
+        "  NFSU_LOBBY_RATE (10)  NFSU_LOBBY_BURST (30)  NFSU_LOBBY_STATUS (300, 0 aus)\n"
+        "  NFSU_LOBBY_LOG_ADDRESSES (0, 1 = Adressen ungekuerzt)\n");
+    return 0;
+}
+
 int serve() {
     const uint16_t port = read_port();
     const std::string bind_ip = env_text("NFSU_LOBBY_BIND", "0.0.0.0");
@@ -240,6 +254,7 @@ int serve() {
 
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "-health") == 0) return health(read_port());
+    if (argc > 1 && (std::strcmp(argv[1], "-help") == 0 || std::strcmp(argv[1], "--help") == 0)) return help();
     std::signal(SIGINT, on_signal);
     std::signal(SIGTERM, on_signal);
     return serve();

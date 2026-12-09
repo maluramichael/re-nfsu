@@ -40,7 +40,7 @@ Ein Host meldet sich alle `Takt` Sekunden (10) mit Register wieder an; nach 30 s
 | Teil | Ort |
 |---|---|
 | Wire, Protokoll, Registry (ohne Windows-Header, baut unter Linux) | `engine/net/` |
-| Programm, Dockerfile, compose, Prüfskript | `lobby_server/` |
+| Programm, Makefile, Dockerfile, Prüfskript | `lobby_server/` |
 | Test ohne Socket (Anmelden, Liste, Vermitteln, Ablauf, Schutz) | `tests/test_lobby.cpp` |
 
 `LobbyRegistry::handle` bekommt ein Datagramm und liefert die Antworten; `lobby_server/main.cpp` ist nur die Schleife um einen UDP-Socket (Winsock unter Windows, BSD-Sockets unter Linux, ohne Fremdbibliotheken). Wie bei re-sacredgold (`engine/net/master.cpp`, Vorbild für den Ablauf); ein gemeinsamer Lobby-Kern für alle Spiele ist als Vorschlag im Playbook-Eingang und über die Karte des Game-Master-Servers offen.
@@ -51,10 +51,10 @@ Alles über Umgebungsvariablen, jede mit Vorgabe: `NFSU_LOBBY_BIND` (0.0.0.0), `
 
 - Protokoll geht nach stdout (`docker logs`), alle 5 min eine Statuszeile.
 - Health-Check: `nfsu-lobby -health` fragt den eigenen Port und endet mit 0, wenn die Liste kommt (steht im Dockerfile).
-- Image: Bau-Stage mit g++, statisch gelinkt; Laufzeit-Image enthält nur das Programm auf dem gemeinsamen Base-Image der Lobby-Server (`ARG BASE`, Vorgabe `game-master-base:1`; allein mit `--build-arg BASE=scratch`). Läuft als Benutzer 65534, Dateisystem schreibgeschützt, keine Rechte.
-- Auf dem Game-Master-Server läuft der Dienst in dessen gemeinsamer `compose.yaml` (Projekt `game-master`, Dienst `nfsu-lobby`, Image `nfsu-lobby`, UDP 26191). Das Image entsteht aus dem Repo (Baukontext = Wurzel, `.dockerignore` lässt nur `engine/net` und `lobby_server` durch): `docker build -f lobby_server/Dockerfile -t nfsu-lobby .`, dann `docker compose -f /srv/game-master/compose.yaml up -d nfsu-lobby`. Nur zum Ausprobieren allein: `docker compose -f lobby_server/compose.yaml up -d --build`.
+- Image nach der Vorlage des Game-Master-Servers (Playbook Abschnitt 40): Alpine (musl) baut statisch und gestrippt (`-Os`, `--gc-sections`), das Laufzeit-Image ist das leere Base-Image `game-master-base:1` (`ARG BASE`, allein ohne das Image: `--build-arg BASE=scratch`) plus genau eine Datei. Benutzer 65534; Dateisystem schreibgeschützt, Rechte, Speicher (64 MB), CPU und Prozesse begrenzt die `compose.yaml` des Servers.
+- Betrieb: Der Dienst `nfsu-lobby` (Image `nfsu-lobby`, UDP 26191) steht in der gemeinsamen `compose.yaml` des Game-Master-Servers (Repo `re/game-master-server`, dort `games/re-nfsu/game.env` und `deploy.sh`). Das Repo des Spiels liefert nur Quelltext und Dockerfile; der Server baut das Image selbst. Neu ausrollen: `deploy.sh re-nfsu <dieses Repo>` im Repo des Servers.
 - Quelltext auf dem Server unter `/srv/re-nfsu/src` (`engine/net`, `lobby_server`, `.dockerignore`), Firewall UDP 26191 offen.
-- Ohne Docker unter Linux: `make -C lobby_server`, dann `./lobby_server/nfsu-lobby`.
+- Ohne Docker unter Linux: `make -C lobby_server`, dann `./lobby_server/nfsu-lobby`. Hilfe: `nfsu-lobby -help`.
 - Prüfen gegen einen laufenden Server: `uv run --no-project python -I lobby_server/probe.py <rechner> [port]` (meldet eine Sitzung an, liest die Liste, lässt vermitteln, meldet ab).
 
 Keine Zugangsdaten im Repository: Zugang zum Server und sein Name stehen nur in den lokalen Notizen.
