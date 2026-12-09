@@ -39,21 +39,22 @@ Ein Host meldet sich alle `Takt` Sekunden (10) mit Register wieder an; nach 30 s
 
 | Teil | Ort |
 |---|---|
-| Wire, Protokoll, Registry (ohne Windows-Header, baut unter Linux) | `engine/net/` |
+| Protokoll NFLB (`wire.h`, `lobby_protocol.*`) und der Adapter `lobby.*` auf den gemeinsamen Kern (ohne Windows-Header, baut unter Linux) | `engine/net/` |
+| Gemeinsamer Lobby-Kern: `re/lobby.h` (Sitzungstabelle, Limits, Vermittlung) und `re/lobby_server.h` (Socket-Schleife, Optionen, `-health`, `-help`) | `common/` (nie hier ändern) |
 | Programm, Makefile, Dockerfile, Prüfskript | `lobby_server/` |
 | Test ohne Socket (Anmelden, Liste, Vermitteln, Ablauf, Schutz) | `tests/test_lobby.cpp` |
 
-`LobbyRegistry::handle` bekommt ein Datagramm und liefert die Antworten; `lobby_server/main.cpp` ist nur die Schleife um einen UDP-Socket (Winsock unter Windows, BSD-Sockets unter Linux, ohne Fremdbibliotheken). Wie bei re-sacredgold (`engine/net/master.cpp`, Vorbild für den Ablauf); ein gemeinsamer Lobby-Kern für alle Spiele ist als Vorschlag im Playbook-Eingang und über die Karte des Game-Master-Servers offen.
+Die Sitzungstabelle, die Grenzen und die Socket-Schleife liefert der gemeinsame Lobby-Kern aus `common/` (Playbook Abschnitt 40, Karte 3813), ein Template über das Protokoll des Spiels. `engine/net/lobby.*` ist der Adapter (`LobbyProtocol`: Pakete lesen und schreiben, Name säubern) und die Aliase `LobbyRegistry`, `LobbyConfig` usw. Der Test `tests/test_lobby.cpp` prüft die Logik ohne Socket; `lobby_server/main.cpp` ruft nur `re::lobby::serve<LobbyProtocol>`. Die Pakete blieben bei der Umstellung unverändert.
 
 ## Einstellungen und Betrieb
 
-Alles über Umgebungsvariablen, jede mit Vorgabe: `NFSU_LOBBY_BIND` (0.0.0.0), `NFSU_LOBBY_PORT` (26191, UDP), `NFSU_LOBBY_EXPIRY` (30), `NFSU_LOBBY_MAX_SESSIONS`, `NFSU_LOBBY_MAX_PER_ADDRESS`, `NFSU_LOBBY_RATE`, `NFSU_LOBBY_BURST`, `NFSU_LOBBY_STATUS` (Sekunden zwischen Statuszeilen, 0 aus), `NFSU_LOBBY_LOG_ADDRESSES=1` (Adressen ungekürzt).
+Umgebungsvariablen oder Kommandozeile (die Kommandozeile geht vor, `nfsu-lobby -help` zeigt alles), jede mit Vorgabe: `NFSU_LOBBY_BIND` (0.0.0.0), `NFSU_LOBBY_PORT` (26191, UDP), `NFSU_LOBBY_EXPIRY` (30), `NFSU_LOBBY_MAX_SESSIONS`, `NFSU_LOBBY_MAX_PER_ADDRESS`, `NFSU_LOBBY_RATE`, `NFSU_LOBBY_BURST`, `NFSU_LOBBY_STATUS` (Sekunden zwischen Statuszeilen, 0 aus), `NFSU_LOBBY_LOG_ADDRESSES` (jeder Wert außer 0: Adressen ungekürzt). Ein ungültiger Wert beendet das Programm mit Exitcode 2 und nennt die Option.
 
 - Protokoll geht nach stdout (`docker logs`), alle 5 min eine Statuszeile.
 - Health-Check: `nfsu-lobby -health` fragt den eigenen Port und endet mit 0, wenn die Liste kommt (steht im Dockerfile).
 - Image nach der Vorlage des Game-Master-Servers (Playbook Abschnitt 40): Alpine (musl) baut statisch und gestrippt (`-Os`, `--gc-sections`), das Laufzeit-Image ist das leere Base-Image `game-master-base:1` (`ARG BASE`, allein ohne das Image: `--build-arg BASE=scratch`) plus genau eine Datei. Benutzer 65534; Dateisystem schreibgeschützt, Rechte, Speicher (64 MB), CPU und Prozesse begrenzt die `compose.yaml` des Servers.
 - Betrieb: Der Dienst `nfsu-lobby` (Image `nfsu-lobby`, UDP 26191) steht in der gemeinsamen `compose.yaml` des Game-Master-Servers (Repo `re/game-master-server`, dort `games/re-nfsu/game.env` und `deploy.sh`). Das Repo des Spiels liefert nur Quelltext und Dockerfile; der Server baut das Image selbst. Neu ausrollen: `deploy.sh re-nfsu <dieses Repo>` im Repo des Servers.
-- Quelltext auf dem Server unter `/srv/re-nfsu/src` (`engine/net`, `lobby_server`, `.dockerignore`), Firewall UDP 26191 offen.
+- Quelltext auf dem Server unter `/srv/re-nfsu/src` (`engine/net`, `common`, `lobby_server`, `.dockerignore`), Firewall UDP 26191 offen.
 - Ohne Docker unter Linux: `make -C lobby_server`, dann `./lobby_server/nfsu-lobby`. Hilfe: `nfsu-lobby -help`.
 - Prüfen gegen einen laufenden Server: `uv run --no-project python -I lobby_server/probe.py <rechner> [port]` (meldet eine Sitzung an, liest die Liste, lässt vermitteln, meldet ab).
 

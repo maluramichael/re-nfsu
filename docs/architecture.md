@@ -22,7 +22,7 @@ A module only includes modules from the layers below it, or the ones named in it
 | Base | `engine/platform` | Window, keyboard, joystick (DirectInput 8) | core |
 | Data | `engine/assets` | Chunk files, JDLZ, textures, solids, scenery, track data, collision data | core |
 | Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
-| Data | `engine/net` | Lobby protocol and registry (no Windows headers, builds on Linux); no sockets, so tests run without a network | core |
+| Data | `engine/net` | Lobby protocol and the adapter to the shared lobby core in `common/` (no Windows headers, builds on Linux); no sockets, so tests run without a network | common |
 | Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist) | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, config (bindings), core |
