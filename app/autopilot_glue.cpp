@@ -8,6 +8,7 @@
 #include "career_store.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "gdi_bitmap.h"
 #include "gfx/model.h"
 #include "platform/window.h"
 
@@ -85,38 +86,15 @@ void AutopilotGlue::draw(IDirect3DDevice9* device) {
     const std::string text = pilot_.overlay();
     if (text != shown_) {
         // Text mit GDI in eine Bitmap, die dann in die Textur kommt.
-        BITMAPINFO info = {};
-        info.bmiHeader.biSize = sizeof(info.bmiHeader);
-        info.bmiHeader.biWidth = kOverlayWidth;
-        info.bmiHeader.biHeight = -kOverlayHeight;  // oben nach unten
-        info.bmiHeader.biPlanes = 1;
-        info.bmiHeader.biBitCount = 32;
-        void* bits = nullptr;
-        HDC dc = CreateCompatibleDC(nullptr);
-        HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (!bitmap) {
-            DeleteDC(dc);
-            return;
-        }
-        HGDIOBJ before = SelectObject(dc, bitmap);
+        const GdiBitmap bitmap(kOverlayWidth, kOverlayHeight);
+        if (!bitmap.ok()) return;
+        HDC dc = bitmap.dc();
         SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(255, 255, 255));
         // "Ü" und Co. liegen im Text nicht vor; TextOutA reicht.
         TextOutA(dc, 8, 8, text.c_str(), int(text.size()));
-        GdiFlush();
-        uint8_t* pixels = nullptr;
-        int pitch = 0;
-        if (surface_->lock(pixels, pitch)) {
-            for (int y = 0; y < kOverlayHeight; ++y)
-                std::memcpy(pixels + y * pitch, static_cast<const uint8_t*>(bits) + y * kOverlayWidth * 4,
-                            size_t(kOverlayWidth) * 4);
-            surface_->unlock();
-            shown_ = text;
-        }
-        SelectObject(dc, before);
-        DeleteObject(bitmap);
-        DeleteDC(dc);
+        if (bitmap.upload(*surface_)) shown_ = text;
     }
     setup_fixed_function(device);
     surface_->draw({8, 8, float(kOverlayWidth), float(kOverlayHeight)});

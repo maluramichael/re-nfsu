@@ -13,6 +13,7 @@
 #include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
+#include "gdi_bitmap.h"
 #include "gfx/video_surface.h"
 #include "mode.h"
 #include "platform/window.h"
@@ -157,20 +158,9 @@ bool InternalMenu::frame(float dt) {
 }
 
 void InternalMenu::draw_into_bitmap() {
-    BITMAPINFO info = {};
-    info.bmiHeader.biSize = sizeof(info.bmiHeader);
-    info.bmiHeader.biWidth = kCanvas;
-    info.bmiHeader.biHeight = -kCanvas;  // oben nach unten
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HDC dc = CreateCompatibleDC(nullptr);
-    HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!bitmap) {
-        DeleteDC(dc);
-        return;
-    }
-    HGDIOBJ before = SelectObject(dc, bitmap);
+    const GdiBitmap bitmap(kCanvas, kCanvas);
+    if (!bitmap.ok()) return;
+    HDC dc = bitmap.dc();
     HFONT font = CreateFontA(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
                              CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Arial");
     HGDIOBJ old_font = SelectObject(dc, font ? static_cast<HGDIOBJ>(font) : GetStockObject(DEFAULT_GUI_FONT));
@@ -198,19 +188,9 @@ void InternalMenu::draw_into_bitmap() {
         return int(size.cx);
     };
     menu_.draw(canvas, kCanvas, kCanvas, kScale);
-    GdiFlush();
-    uint8_t* pixels = nullptr;
-    int pitch = 0;
-    if (surface_->lock(pixels, pitch)) {
-        for (int y = 0; y < kCanvas; ++y)
-            std::memcpy(pixels + y * pitch, static_cast<const uint8_t*>(bits) + y * kCanvas * 4, size_t(kCanvas) * 4);
-        surface_->unlock();
-    }
+    bitmap.upload(*surface_);
     SelectObject(dc, old_font);
     if (font) DeleteObject(font);
-    SelectObject(dc, before);
-    DeleteObject(bitmap);
-    DeleteDC(dc);
 }
 
 void InternalMenu::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
