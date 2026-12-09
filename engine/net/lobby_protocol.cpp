@@ -10,7 +10,7 @@ constexpr char kMagic[4] = {'N', 'F', 'L', 'B'};
 
 ByteWriter start(LobbyMsg type, uint32_t nonce) {
     ByteWriter w;
-    for (char c : kMagic) w.u8(uint8_t(c));
+    for (const char c : kMagic) w.u8(uint8_t(c));
     w.u16(kLobbyVersion);
     w.u8(uint8_t(type));
     w.u8(0);
@@ -50,7 +50,7 @@ bool is_lobby_packet(const uint8_t* data, size_t size) {
 }
 
 bool read_lobby_header(ByteReader& reader, LobbyHeader* header, uint16_t* version) {
-    for (char c : kMagic)
+    for (const char c : kMagic)
         if (reader.u8() != uint8_t(c)) return false;
     const uint16_t found = reader.u16();
     header->type = LobbyMsg(reader.u8());

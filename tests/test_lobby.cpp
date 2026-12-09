@@ -23,7 +23,10 @@ struct Lobby {
 
     std::vector<Datagram> send(const NetAddress& from, const std::vector<uint8_t>& packet) {
         std::vector<Datagram> out;
-        registry.handle(from, packet.data(), packet.size(), now, &out);
+        Datagram in;
+        in.addr = from;
+        in.data = packet;
+        registry.handle(in, now, &out);
         return out;
     }
 };
@@ -140,9 +143,9 @@ NFSU_TEST(lobby_pages_and_limits) {
     check(out.size() == 1 && open(out[0], LobbyMsg::Refused, 99, &body) && body.u8() == uint8_t(LobbyRefuse::Full),
           "volle Lobby lehnt mit Full ab");
 
-    ListingMsg p0 = list_page(lobby, 0);
-    ListingMsg p2 = list_page(lobby, 2);
-    ListingMsg p3 = list_page(lobby, 3);
+    const ListingMsg p0 = list_page(lobby, 0);
+    const ListingMsg p2 = list_page(lobby, 2);
+    const ListingMsg p3 = list_page(lobby, 3);
     check(p0.pages == 3 && p0.total == 20 && p0.entries.size() == kListPageSize, "Seite 0: 8 von 20, 3 Seiten");
     check(p2.entries.size() == 4 && p3.entries.empty() && p3.total == 20, "Seite 2 hat den Rest, Seite 3 ist leer");
 
@@ -172,7 +175,7 @@ NFSU_TEST(lobby_pages_and_limits) {
 NFSU_TEST(lobby_rejects_garbage_and_floods) {
     Lobby lobby;
     const NetAddress host{kHostIp, 26190};
-    std::vector<uint8_t> noise(40, 0xab);
+    const std::vector<uint8_t> noise(40, 0xab);
     check(lobby.send(host, noise).empty() && lobby.registry.stats().malformed == 1, "fremdes Datagramm wird verworfen");
     check(lobby.send({0, 0}, encode_register(1, make_info(1))).empty(), "ungültiger Absender wird verworfen");
     check(lobby.send(host, std::vector<uint8_t>(kMaxDatagram + 1, 'N')).empty(), "zu großes Datagramm wird verworfen");

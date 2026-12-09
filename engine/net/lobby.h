@@ -90,8 +90,8 @@ class LobbyRegistry {
 public:
     explicit LobbyRegistry(const LobbyConfig& cfg = LobbyConfig());
 
-    // Ein Datagramm vom Absender; Antworten an out.
-    void handle(const NetAddress& from, const uint8_t* data, size_t size, double now, std::vector<Datagram>* out);
+    // Ein Datagramm (addr ist der Absender); Antworten an out.
+    void handle(const Datagram& in, double now, std::vector<Datagram>* out);
     // Abgelaufene Sitzungen und volle Eimer vergessen (etwa jede Sekunde aufrufen).
     void expire(double now);
 
@@ -101,11 +101,18 @@ public:
     size_t tracked_addresses() const { return limiter_.size(); }
 
 private:
-    void on_register(const NetAddress& from, uint32_t nonce, ByteReader& reader, double now, std::vector<Datagram>* out);
-    void on_unregister(const NetAddress& from, ByteReader& reader);
-    void on_list(const NetAddress& from, uint32_t nonce, ByteReader& reader, size_t size, double now,
-                 std::vector<Datagram>* out);
-    void on_join(const NetAddress& from, uint32_t nonce, ByteReader& reader, std::vector<Datagram>* out);
+    // Eine geprüfte Anfrage: Absender, Anfragenummer, Leser hinter dem Kopf, Größe des Datagramms, Zeit.
+    struct Request {
+        NetAddress from;
+        uint32_t nonce = 0;
+        ByteReader reader;
+        size_t size = 0;
+        double now = 0;
+    };
+    void on_register(Request& req, std::vector<Datagram>* out);
+    void on_unregister(Request& req);
+    void on_list(Request& req, std::vector<Datagram>* out);
+    void on_join(Request& req, std::vector<Datagram>* out);
     void refuse(const NetAddress& to, uint32_t nonce, LobbyRefuse reason, std::vector<Datagram>* out);
     LobbySession* find_key(uint64_t key);
 

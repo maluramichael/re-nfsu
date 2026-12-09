@@ -19,7 +19,7 @@ namespace {
 // angezeigt).
 std::string clean_name(const std::string& raw) {
     std::string out;
-    for (char c : raw) {
+    for (const char c : raw) {
         const auto b = static_cast<unsigned char>(c);
         if (b >= 0x20 && b < 0x7f) out.push_back(c);
         if (out.size() >= kMaxSessionNameBytes) break;
@@ -79,10 +79,11 @@ void LobbyRegistry::refuse(const NetAddress& to, uint32_t nonce, LobbyRefuse rea
     out->push_back(make_datagram(to, encode_refused(nonce, reason)));
 }
 
-void LobbyRegistry::handle(const NetAddress& from, const uint8_t* data, size_t size, double now,
-                           std::vector<Datagram>* out) {
+void LobbyRegistry::handle(const Datagram& in, double now, std::vector<Datagram>* out) {
+    const NetAddress& from = in.addr;
+    const size_t size = in.data.size();
     ++stats_.requests;
-    if (!from.valid() || size > kMaxDatagram || !is_lobby_packet(data, size)) {
+    if (!from.valid() || size > kMaxDatagram || !is_lobby_packet(in.data.data(), size)) {
         ++stats_.malformed;
         return;
     }
@@ -90,27 +91,30 @@ void LobbyRegistry::handle(const NetAddress& from, const uint8_t* data, size_t s
         ++stats_.rate_limited;
         return;
     }
-    ByteReader reader(data, size);
+    Request req{from, 0, ByteReader(in.data.data(), size), size, now};
     LobbyHeader header;
     uint16_t version = 0;
-    if (!read_lobby_header(reader, &header, &version)) {
+    if (!read_lobby_header(req.reader, &header, &version)) {
         ++stats_.malformed;
         if (version != kLobbyVersion) refuse(from, 0, LobbyRefuse::Version, out);  // kürzer als jede Anfrage
         return;
     }
+    req.nonce = header.nonce;
     switch (header.type) {
-        case LobbyMsg::Register: on_register(from, header.nonce, reader, now, out); return;
-        case LobbyMsg::Unregister: on_unregister(from, reader); return;
-        case LobbyMsg::List: on_list(from, header.nonce, reader, size, now, out); return;
-        case LobbyMsg::Join: on_join(from, header.nonce, reader, out); return;
+        case LobbyMsg::Register: on_register(req, out); return;
+        case LobbyMsg::Unregister: on_unregister(req); return;
+        case LobbyMsg::List: on_list(req, out); return;
+        case LobbyMsg::Join: on_join(req, out); return;
         default: ++stats_.malformed; return;  // Antworten und Unbekanntes kommen nicht von Clients
     }
 }
 
-void LobbyRegistry::on_register(const NetAddress& from, uint32_t nonce, ByteReader& reader, double now,
-                                std::vector<Datagram>* out) {
+void LobbyRegistry::on_register(Request& req, std::vector<Datagram>* out) {
+    const NetAddress& from = req.from;
+    const uint32_t nonce = req.nonce;
+    const double now = req.now;
     SessionInfo info;
-    if (!decode_register(reader, &info)) {
+    if (!decode_register(req.reader, &info)) {
         ++stats_.malformed;
         return;
     }
@@ -149,9 +153,10 @@ void LobbyRegistry::on_register(const NetAddress& from, uint32_t nonce, ByteRead
     out->push_back(make_datagram(from, encode_registered(nonce, reply)));
 }
 
-void LobbyRegistry::on_unregister(const NetAddress& from, ByteReader& reader) {
-    const uint64_t key = reader.u64();
-    if (!reader.ok()) {
+void LobbyRegistry::on_unregister(Request& req) {
+    const NetAddress& from = req.from;
+    const uint64_t key = req.reader.u64();
+    if (!req.reader.ok()) {
         ++stats_.malformed;
         return;
     }
@@ -163,10 +168,9 @@ void LobbyRegistry::on_unregister(const NetAddress& from, ByteReader& reader) {
     ++stats_.unregistered;
 }
 
-void LobbyRegistry::on_list(const NetAddress& from, uint32_t nonce, ByteReader& reader, size_t size, double now,
-                            std::vector<Datagram>* out) {
-    const uint16_t page = reader.u16();
-    if (!reader.ok() || size < kListRequestBytes) {
+void LobbyRegistry::on_list(Request& req, std::vector<Datagram>* out) {
+    const uint16_t page = req.reader.u16();
+    if (!req.reader.ok() || req.size < kListRequestBytes) {
         ++stats_.malformed;
         return;
     }
@@ -187,18 +191,20 @@ void LobbyRegistry::on_list(const NetAddress& from, uint32_t nonce, ByteReader& 
         e.max_players = s.info.max_players;
         e.mode = s.info.mode;
         e.game_version = s.info.game_version;
-        const double age = now - s.created;
+        const double age = req.now - s.created;
         e.age_seconds = uint16_t(age < 0 ? 0 : (age > 65535 ? 65535 : age));
         e.name = s.info.name;
         msg.entries.push_back(std::move(e));
     }
-    out->push_back(make_datagram(from, encode_listing(nonce, msg)));
+    out->push_back(make_datagram(req.from, encode_listing(req.nonce, msg)));
 }
 
-void LobbyRegistry::on_join(const NetAddress& from, uint32_t nonce, ByteReader& reader, std::vector<Datagram>* out) {
+void LobbyRegistry::on_join(Request& req, std::vector<Datagram>* out) {
+    const NetAddress& from = req.from;
+    const uint32_t nonce = req.nonce;
     AddressMsg want;
-    want.id = reader.u32();
-    if (!reader.ok()) {
+    want.id = req.reader.u32();
+    if (!req.reader.ok()) {
         ++stats_.malformed;
         return;
     }

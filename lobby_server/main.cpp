@@ -40,7 +40,7 @@ using namespace nfsu::net;
 
 namespace {
 
-volatile std::sig_atomic_t g_stop = 0;
+volatile std::sig_atomic_t g_stop = 0;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): Signalbehandler
 
 void on_signal(int) {
     g_stop = 1;
@@ -88,6 +88,11 @@ std::string show(const NetAddress& addr, bool full) {
 
 class UdpSocket {
 public:
+    UdpSocket() = default;
+    UdpSocket(const UdpSocket&) = delete;
+    UdpSocket& operator=(const UdpSocket&) = delete;
+    UdpSocket(UdpSocket&&) = delete;
+    UdpSocket& operator=(UdpSocket&&) = delete;
     ~UdpSocket() { close_socket(); }
 
     bool open(const std::string& bind_ip, uint16_t port) {
@@ -107,11 +112,11 @@ public:
     }
 
     // Wartet höchstens ms auf ein Datagramm; false bei Zeitablauf.
-    bool receive(NetAddress* from, std::vector<uint8_t>* data, int ms) {
+    bool receive(NetAddress* from, std::vector<uint8_t>* data, int ms) const {
         fd_set set;
         FD_ZERO(&set);
         FD_SET(sock_, &set);
-        timeval wait{ms / 1000, (ms % 1000) * 1000};
+        timeval wait{ms / 1000, (ms % 1000) * 1000};  // NOLINT(misc-const-correctness): select darf ihn ändern
         if (::select(int(sock_) + 1, &set, nullptr, nullptr, &wait) <= 0) return false;
         uint8_t buffer[2048];
         sockaddr_in a{};
@@ -129,7 +134,7 @@ public:
         return true;
     }
 
-    void send(const NetAddress& to, const std::vector<uint8_t>& data) {
+    void send(const NetAddress& to, const std::vector<uint8_t>& data) const {
         sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_port = htons(to.port);
@@ -184,7 +189,7 @@ int serve() {
     const uint16_t port = read_port();
     const std::string bind_ip = env_text("NFSU_LOBBY_BIND", "0.0.0.0");
     const bool full_addresses = env_text("NFSU_LOBBY_LOG_ADDRESSES", "0") == "1";
-    const auto status_seconds = double(env_number("NFSU_LOBBY_STATUS", 300));
+    const double status_seconds = env_number("NFSU_LOBBY_STATUS", 300);
     UdpSocket sock;
     if (!sock.open(bind_ip, port)) {
         log_line("Socket " + bind_ip + ":" + std::to_string(port) + " lässt sich nicht öffnen");
@@ -197,18 +202,17 @@ int serve() {
     double next_expire = 0;
     double next_status = status_seconds;
     std::vector<Datagram> out;
-    NetAddress from;
-    std::vector<uint8_t> data;
+    Datagram in;
     while (!g_stop) {
         const double now = clock_seconds();
-        if (sock.receive(&from, &data, 1000)) {
+        if (sock.receive(&in.addr, &in.data, 1000)) {
             out.clear();
             const size_t sessions_before = registry.sessions().size();
-            registry.handle(from, data.data(), data.size(), clock_seconds(), &out);
+            registry.handle(in, clock_seconds(), &out);
             for (const Datagram& d : out) sock.send(d.addr, d.data);
             if (registry.sessions().size() != sessions_before)
                 log_line(std::string(registry.sessions().size() > sessions_before ? "Sitzung neu von " : "Sitzung weg von ") +
-                         show(from, full_addresses) + ", jetzt " + std::to_string(registry.sessions().size()));
+                         show(in.addr, full_addresses) + ", jetzt " + std::to_string(registry.sessions().size()));
         }
         if (now >= next_expire) {
             const uint64_t before = registry.stats().expired;
