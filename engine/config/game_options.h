@@ -37,6 +37,8 @@ struct GameOptions {
     bool hud_leader_board = true;
     bool hud_lap_info = true;
     ControlBindings bindings = default_bindings();
+    // Taste des internen Menüs (docs/module-menu.md), kein Teil der Belegung des Originals; Vorgabe F10 (0x79).
+    ActionBinding menu_key{{0x79, 0}, {}};
 
     // Stellung eines Reglers 0..1. Wirksam ist Gesamtregler mal Regler (0x5a4d13), das rechnet der Mischer.
     float slider(VolumeKind kind) const { return float(volume[static_cast<size_t>(kind)]) / kVolumeSteps; }
@@ -50,6 +52,12 @@ struct OptionField {
 
 const std::vector<OptionField>& option_fields();
 const OptionField* find_option_field(const std::string& key);
+
+// Taste auf Platz slot (0, 1) eines Belegungsschlüssels (bind_*, auch bind_menu). Wie ControlBindings::bind_key: die
+// Taste wird woanders frei; nur die Menütaste lässt sich nicht wegnehmen (false). false auch bei einem Schlüssel
+// ohne Belegung.
+bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtual_key);
+int binding_key(const GameOptions& o, const std::string& key, int slot);  // 0: frei oder kein Belegungsschlüssel
 
 // Wert eines Schlüssels als Text, leer bei unbekanntem Schlüssel.
 std::string option_value(const GameOptions& o, const std::string& key);

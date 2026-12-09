@@ -74,8 +74,37 @@ const std::vector<OptionField>& option_fields() {
         {"bind_camera", "Camera change", ""},
         {"bind_reset", "Reset car", ""},
         {"bind_pause", "Pause game", ""},
+        {"bind_menu", "Internal menu (in game)", ""},
     };
     return fields;
+}
+
+bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtual_key) {
+    // Eine Taste tut nie zwei Dinge: Die Menütaste nimmt sie den Aktionen des Spiels weg, eine Aktion darf nicht auf
+    // die Menütaste (sonst stünde man ohne Menü da).
+    if (key == "bind_menu") {
+        if (virtual_key != 0)
+            for (ActionBinding& a : o.bindings.action)
+                for (int& k : a.keys)
+                    if (k == virtual_key) k = 0;
+        o.menu_key.keys[slot != 0 ? 1 : 0] = virtual_key;
+        return true;
+    }
+    for (const BindingKey& b : kBindingKeys)
+        if (key == b.key) {
+            if (virtual_key != 0 && (o.menu_key.keys[0] == virtual_key || o.menu_key.keys[1] == virtual_key))
+                return false;
+            o.bindings.bind_key(b.action, slot, virtual_key);
+            return true;
+        }
+    return false;
+}
+
+int binding_key(const GameOptions& o, const std::string& key, int slot) {
+    if (key == "bind_menu") return o.menu_key.keys[slot != 0 ? 1 : 0];
+    for (const BindingKey& b : kBindingKeys)
+        if (key == b.key) return o.bindings[b.action].keys[slot != 0 ? 1 : 0];
+    return 0;
 }
 
 const OptionField* find_option_field(const std::string& key) {
@@ -89,6 +118,7 @@ std::string option_value(const GameOptions& o, const std::string& key) {
         if (key == kVolumeKeys[i]) return std::to_string(o.volume[i]);
     for (const BindingKey& b : kBindingKeys)
         if (key == b.key) return format_binding(o.bindings[b.action]);
+    if (key == "bind_menu") return format_binding(o.menu_key);
     if (key == "transmission") return o.manual_transmission ? "manual" : "auto";
     if (key == "speed_units") return o.speed_in_mph ? "mph" : "kmh";
     if (key == "track_map")
@@ -106,6 +136,7 @@ bool set_option(GameOptions& o, const std::string& key, const std::string& value
     if (!*field->choices) {
         for (const BindingKey& b : kBindingKeys)
             if (key == b.key) return parse_binding(value, o.bindings[b.action]);
+        if (key == "bind_menu") return parse_binding(value, o.menu_key);
         return false;
     }
     if (!one_of(field->choices, value)) return false;
