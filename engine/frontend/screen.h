@@ -15,6 +15,7 @@ enum class Screen {
     UgMap,
     UgBriefing,
     UgShop,
+    UgRank,  // Underground Rankings (rank_screen.h)
     Options,
     OptionsList,
     OptionsControls,
@@ -26,9 +27,10 @@ enum class Screen {
 
 // Name für Logzeilen.
 inline const char* screen_name(Screen s) {
-    static const char* const kNames[] = {
-        "MainMenu", "ModeSelect", "TrackSelect", "CarSelect",       "Tuning",     "UgMenu", "UgMap",   "UgBriefing",
-        "UgShop",   "Options",    "OptionsList", "OptionsControls", "RideSelect", "Garage", "Profile", "Credits"};
+    static const char* const kNames[] = {"MainMenu", "ModeSelect",  "TrackSelect",     "CarSelect",  "Tuning",
+                                         "UgMenu",   "UgMap",       "UgBriefing",      "UgShop",     "UgRank",
+                                         "Options",  "OptionsList", "OptionsControls", "RideSelect", "Garage",
+                                         "Profile",  "Credits"};
     return kNames[static_cast<int>(s)];
 }
 

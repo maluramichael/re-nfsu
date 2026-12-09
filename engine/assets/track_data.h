@@ -160,6 +160,8 @@ struct CareerEvent {
     uint32_t kind = 0;  // +4: 0 normal, 1 Turnier, 2 Junkman, 3 Samantha, 4 Finale, 5, 6 Rangliste, 8 Safety Race
     uint32_t mode = 0;  // +8 Karriere-Rennart: 0 Circuit, 1 Drag, 2 Sprint, 3 Drift, 4 Time-Trial, 5 Knockout
     uint32_t required_stars = 0;                      // +0x18 Turniere: Rufsterne des Autos
+    int16_t url_category = -1;                        // +0x34 Kategorie der Rangliste (Art 6), 0..3
+    int16_t url_rank = 100;                           // +0x36 Platz, den der Sieg in der Rangliste bringt
     float time_limit[3] = {};                         // +0x1c je Schwierigkeit (Time-Trial, Sekunden vermutet)
     float purse[3] = {};                              // +0x28 Preisgeld je Schwierigkeit (leicht, mittel, schwer)
     std::vector<CareerReward> rewards;                // +0x38, Anzahl +0x74

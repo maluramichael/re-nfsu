@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/character_roster.h"
 #include "frontend/career_screens.h"
 #include "frontend/credits_screen.h"
 #include "frontend/feng_package.h"
@@ -14,6 +15,7 @@
 #include "frontend/menu_key.h"
 #include "frontend/options_screens.h"
 #include "frontend/profile_screens.h"
+#include "frontend/rank_screen.h"
 #include "frontend/screen.h"
 #include "frontend/song_chyron.h"
 #include "frontend/track_table.h"
@@ -107,6 +109,7 @@ public:
     const ProfileScreens& profile_screens() const { return profiles_; }
     const CareerScreens& career_screens() const { return career_; }
     const CreditsScreen& credits() const { return credits_; }
+    const RankScreen& rank() const { return rank_; }
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     bool take_save_request() {
         const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
@@ -197,6 +200,9 @@ private:
     GarageScreens garage_;
     ProfileScreens profiles_;
     CreditsScreen credits_;
+    RankScreen rank_;
+    CharacterRoster roster_;
+    bool finale_dialog_ = false;  // das offene Fenster ist die Meldung nach dem Finale: danach die Rangliste
     Question question_ = Question::None;
     std::string question_profile_;  // Name der Löschfrage
     bool quit_ = false;

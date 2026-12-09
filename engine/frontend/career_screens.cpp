@@ -76,6 +76,7 @@ std::optional<Screen> CareerScreens::enter(const std::string& start_car, int sta
         log_line("Frontend: GO UNDERGROUND ohne Karrieredaten");
         return std::nullopt;
     }
+    finale_told_ = false;
     if (!career_->active() || career_->status(0) != EventStatus::Won) {
         career_->new_game(start_car, 1, start_car_price);
         log_line("Frontend: neue Karriere (Überspring-Pfad), Auto %s, Bargeld %.0f", start_car.c_str(),
@@ -83,6 +84,10 @@ std::optional<Screen> CareerScreens::enter(const std::string& start_car, int sta
         save_requested_ = true;
     }
     return Screen::UgMenu;
+}
+
+bool CareerScreens::is_finale_message(uint32_t message) {
+    return message == kCareerDone;
 }
 
 std::optional<uint32_t> CareerScreens::take_dialog() {
@@ -113,16 +118,17 @@ void CareerScreens::setup(Screen screen, PackagePlayer& player, PackagePlayer* g
     }
 }
 
-// Knotenpunkt 0x4eabc0: Bargeld in "cashola" ("Bank: %s"). RANKINGS, MAGAZINES und STATISTICS haben noch keinen
-// Bildschirm und sind abgeblendet. Nach dem Finale sperrt das Spiel RACE MAP, SAVE und CUSTOMIZE und meldet das.
+// Knotenpunkt 0x4eabc0: Bargeld in "cashola" ("Bank: %s"). MAGAZINES und STATISTICS haben noch keinen Bildschirm und
+// sind abgeblendet. Nach dem Finale sperrt das Spiel RACE MAP, SAVE und CUSTOMIZE und meldet das.
 void CareerScreens::setup_menu(PackagePlayer& player, const LanguageTable& language) {
     const std::u16string cash = money(int(career_ ? career_->cash() : 0));
     set_named_text(player, "cashola", formatted(player, "cashola", language, cash));
-    for (const char* name : {"UGRanking", "Magazines", "STATISTICS"}) player.set_inactive(find_named(player, name));
+    for (const char* name : {"Magazines", "STATISTICS"}) player.set_inactive(find_named(player, name));
     if (career_ && career_->finished()) {
         for (const char* name : {"MapScreen", "SAVE", "CUSTOMIZE"}) player.set_inactive(find_named(player, name));
-        dialog_ = kCareerDone;
-        player.set_focus(-1);
+        if (!finale_told_) dialog_ = kCareerDone;
+        finale_told_ = true;
+        player.set_focus(find_named(player, "UGRanking"));
         return;
     }
     player.set_focus(find_named(player, "MapScreen"));

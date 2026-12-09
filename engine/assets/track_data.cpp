@@ -218,6 +218,26 @@ const TrackInfo* find_track(const std::vector<TrackInfo>& tracks, int id) {
     return nullptr;
 }
 
+namespace {
+// Gegnerzeilen eines Events (+0xd4, drei Zeilen zu 0x1c, Anzahl +0x128).
+std::vector<CareerOpponent> read_opponents(const ChunkFile& frontb, ByteView p, size_t o) {
+    std::vector<CareerOpponent> out;
+    const uint32_t opponents = p.read<uint32_t>(o + 0x128);
+    if (opponents > 3) throw std::runtime_error(where(frontb, "Event mit mehr als 3 Gegnern"));
+    for (uint32_t k = 0; k < opponents; ++k) {
+        const size_t r = o + 0xd4 + 0x1c * k;
+        CareerOpponent op;
+        op.name = p.read_string(r, 8);
+        op.preset_hash = p.read<uint32_t>(r + 0xc);
+        for (int s = 0; s < 3; ++s) op.skill[s] = p.read<int16_t>(r + 0x10 + 2 * s);
+        op.rating = p.read<int16_t>(r + 0x16);
+        op.aggression = p.read<uint8_t>(r + 0x18);
+        out.push_back(op);
+    }
+    return out;
+}
+}  // namespace
+
 std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
     std::vector<CareerEvent> out;
     frontb.walk([&](const Chunk& c, int) {
@@ -230,6 +250,8 @@ std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
             e.kind = p.read<uint32_t>(o + 4);
             e.mode = p.read<uint32_t>(o + 8);
             e.required_stars = p.read<uint32_t>(o + 0x18);
+            e.url_category = p.read<int16_t>(o + 0x34);
+            e.url_rank = p.read<int16_t>(o + 0x36);
             for (int d = 0; d < 3; ++d) {
                 e.time_limit[d] = p.read<float>(o + 0x1c + 4 * d);
                 e.purse[d] = p.read<float>(o + 0x28 + 4 * d);
@@ -262,18 +284,7 @@ std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
                 s.reverse = p.read<uint8_t>(o + 0x7b + 4 * k);
                 e.stages.push_back(s);
             }
-            const uint32_t opponents = p.read<uint32_t>(o + 0x128);
-            if (opponents > 3) throw std::runtime_error(where(frontb, "Event mit mehr als 3 Gegnern"));
-            for (uint32_t k = 0; k < opponents; ++k) {
-                const size_t r = o + 0xd4 + 0x1c * k;
-                CareerOpponent op;
-                op.name = p.read_string(r, 8);
-                op.preset_hash = p.read<uint32_t>(r + 0xc);
-                for (int s = 0; s < 3; ++s) op.skill[s] = p.read<int16_t>(r + 0x10 + 2 * s);
-                op.rating = p.read<int16_t>(r + 0x16);
-                op.aggression = p.read<uint8_t>(r + 0x18);
-                e.opponents.push_back(op);
-            }
+            e.opponents = read_opponents(frontb, p, o);
             out.push_back(e);
         }
     });

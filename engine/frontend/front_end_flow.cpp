@@ -34,6 +34,7 @@ constexpr const char* kUgBriefing = "MU_UG_EventBriefing.fng";  // 3D-Bühne der
 constexpr const char* kRideSelect = "MU_MainMenuCarCustomize.fng";
 constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
 constexpr const char* kCredits = "Credits.fng";
+constexpr const char* kUgRank = "MU_UG_RankScreen.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
 // Die Fenster des Originals für Rückfragen und Meldungen, aus Global/GLOBALB.BUN.
 constexpr const char* kQuestion = "GenericDialog.fng";
@@ -100,7 +101,8 @@ FrontEndFlow::FrontEndFlow(std::vector<FengPackage> packages, LanguageTable lang
 }
 
 FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& language) {
-    std::vector<FengPackage> pkgs = load_feng_packages(ChunkFile::load(path_join(data_dir, "FrontEnd\\FrontB.lzc")));
+    const ChunkFile frontb = ChunkFile::load(path_join(data_dir, "FrontEnd\\FrontB.lzc"));
+    std::vector<FengPackage> pkgs = load_feng_packages(frontb);
     LanguageTable lang = LanguageTable::load(ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin")));
     const ChunkFile globalb = ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN"));
     for (FengPackage& p : load_feng_packages(globalb))
@@ -113,6 +115,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
         if (!t.is_traffic() && file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
             cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
+    flow.roster_ = CharacterRoster::load(frontb);
     flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
                           load_style_rewards(globalb));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
@@ -197,6 +200,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgMap       ? kUgMap
                        : screen == Screen::UgBriefing  ? kUgBriefing
                        : screen == Screen::UgShop      ? kTuning
+                       : screen == Screen::UgRank      ? kUgRank
                        : screen == Screen::RideSelect  ? kRideSelect
                        : screen == Screen::Garage      ? garage_.package()
                        : screen == Screen::Profile     ? kProfile
@@ -230,6 +234,9 @@ void FrontEndFlow::show(Screen screen) {
     } else if (screen == Screen::Profile) {
         if (const FengPackage* bar = find_package(packages_, kMenubar)) middle_ = std::make_unique<PackagePlayer>(*bar);
         profiles_.setup(*player_, middle_.get());
+    } else if (screen == Screen::UgRank) {
+        rank_.set_source(career_.career(), &roster_, &language_);
+        rank_.open(*player_, profiles_.current_name());
     } else if (screen == Screen::Credits) {
         // Das Paket setzt auch Leiste und Überschrift selbst.
         credits_.setup(*player_, language_);
@@ -325,6 +332,9 @@ void FrontEndFlow::press_dialog(MenuKey key) {
         if (key != MenuKey::Accept && key != MenuKey::Back) return;
         dialog_.reset();
         if (screen_ == Screen::Garage) garage_result(garage_.answer(key == MenuKey::Accept));
+        const bool finale = finale_dialog_;
+        finale_dialog_ = false;
+        if (finale) show(Screen::UgRank);
         return;
     }
     if (key == MenuKey::Left || key == MenuKey::Right) {
@@ -422,6 +432,7 @@ void FrontEndFlow::open_career_dialog() {
     const std::optional<uint32_t> message = career_.take_dialog();
     if (!message) return;
     open_dialog(*message, false);
+    finale_dialog_ = CareerScreens::is_finale_message(*message);
     const std::u16string* text = language_.find(*message);
     const size_t at = text ? text->find(u"%d") : std::u16string::npos;
     if (!dialog_ || at == std::u16string::npos) return;
@@ -644,7 +655,9 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgMap:
         case Screen::UgBriefing:
         case Screen::UgShop:
-            if (screen_ == Screen::UgMenu && object_hash == feng_hash("CUSTOMIZE")) {
+            if (screen_ == Screen::UgMenu && object_hash == feng_hash("UGRanking")) {
+                show(Screen::UgRank);
+            } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("CUSTOMIZE")) {
                 // Garage der Karriere (0x504990(1, "MU_Garage.fng"), Caliko06 garage.md Abschnitt 1).
                 if (career_.career()) open_garage(career_.career()->car(), true);
             } else if (const auto next = career_.accept(screen_, object_hash))
@@ -671,6 +684,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::OptionsControls:
         case Screen::Profile:
         case Screen::Credits:
+        case Screen::UgRank:
             break;  // eigene Tasten (press_options, press_profile)
     }
 }
@@ -731,6 +745,8 @@ void FrontEndFlow::press(MenuKey key) {
                     tuning_row_ = (tuning_row_ + 9 + dy) % 9, show_tuning();
                 else
                     change_level(dx);
+            } else if (screen_ == Screen::UgRank) {
+                if (dx != 0) rank_.move(dx, *player_);
             } else if (screen_ == Screen::UgMap || screen_ == Screen::UgShop) {
                 career_.move(screen_, dx, dy, *player_, background_.get(), language_);
                 show_map_track();
@@ -780,6 +796,8 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::ModeSelect);
             else if (screen_ == Screen::Credits)
                 show(Screen::Options);
+            else if (screen_ == Screen::UgRank)
+                show(Screen::UgMenu);
             else if (screen_ == Screen::CarSelect)
                 show(Screen::TrackSelect);
             else if (screen_ == Screen::Tuning)

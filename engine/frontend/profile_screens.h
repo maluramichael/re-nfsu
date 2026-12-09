@@ -29,7 +29,8 @@ public:
         career_ = career;
     }
     bool enabled() const { return profiles_ && career_; }
-    bool has_profile() const;  // ein Profil ist geladen
+    bool has_profile() const;          // ein Profil ist geladen
+    std::string current_name() const;  // Name des geladenen Profils, leer ohne
 
     // Paket frisch geladen: Liste füllen, Auswahl auf das erste Profil, ohne Profile auf NEW DRIVER PROFILE.
     void setup(PackagePlayer& page, PackagePlayer* menubar);

@@ -33,6 +33,10 @@ bool ProfileScreens::has_profile() const {
     return enabled() && !profiles_->current().empty();
 }
 
+std::string ProfileScreens::current_name() const {
+    return enabled() ? profiles_->current() : std::string();
+}
+
 void ProfileScreens::setup(PackagePlayer& page, PackagePlayer* menubar) {
     entry_.stop();
     index_ = top_ = 0;

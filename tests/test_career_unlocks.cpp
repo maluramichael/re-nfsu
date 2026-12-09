@@ -244,14 +244,16 @@ NFSU_TEST_DATA(career_hub_buttons) {
         return false;
     };
     check(enabled("MapScreen") && enabled("SAVE") && enabled("CUSTOMIZE"), "RACE MAP, SAVE und CUSTOMIZE wählbar");
-    for (const char* n : {"UGRanking", "Magazines", "STATISTICS"}) {
+    check(enabled("UGRanking"), "RANKINGS wählbar");
+    for (const char* n : {"Magazines", "STATISTICS"}) {
         check(!enabled(n), std::string(n) + " abgeschaltet");
         check(object(n) >= 0 && flow.player().world(object(n)).color[3] < 100, std::string(n) + " abgeblendet");
     }
     for (int i = 0; i < 6; ++i) {
         flow.press(MenuKey::Down);
         const int focus = flow.player().focus();
-        if (focus != object("MapScreen") && focus != object("SAVE") && focus != object("CUSTOMIZE"))
+        if (focus != object("MapScreen") && focus != object("SAVE") && focus != object("CUSTOMIZE") &&
+            focus != object("UGRanking"))
             check(false, "Fokus auf einem Knopf ohne Ziel");
     }
 
@@ -275,9 +277,13 @@ NFSU_TEST_DATA(career_hub_buttons) {
           "nach dem Finale alles gesperrt");
     check(flow.dialog() != nullptr, "Glückwunschmeldung");
     flow.press(MenuKey::Accept);
-    check(!flow.dialog() && flow.screen() == Screen::UgMenu, "Meldung zu");
+    check(!flow.dialog() && flow.screen() == Screen::UgRank, "nach der Meldung die Rangliste (MU_UG_RankScreen)");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::UgMenu && !flow.dialog(),
+          "zurück in den Knotenpunkt, die Meldung kommt nicht noch einmal");
     flow.press(MenuKey::Accept);
-    check(flow.screen() == Screen::UgMenu, "kein Weg mehr auf die Karte");
+    check(flow.screen() == Screen::UgRank, "RANKINGS im Knotenpunkt");
+    flow.press(MenuKey::Back);
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::MainMenu, "zurück ins Hauptmenü");
 }

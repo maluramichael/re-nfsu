@@ -89,6 +89,23 @@ void Career::refresh_open_events() {
         if (status_[id] == uint8_t(EventStatus::Open)) open_.push_back(id);
 }
 
+int Career::url_rank(int category) const {
+    int best = 100;  // Anfangswert 0x5a134e: nur ein Platz darunter zählt
+    bool found = false;
+    for (const CareerEvent& e : events_) {
+        if (e.id >= 256 || e.kind != 6 || e.url_category != category || status(e.id) != EventStatus::Won) continue;
+        if (e.url_rank < best) best = e.url_rank, found = true;
+    }
+    return found ? best : -1;
+}
+
+int Career::last_won_event() const {
+    int last = -1;
+    for (const CareerEvent& e : events_)
+        if (e.id < 256 && e.kind != 8 && status(e.id) == EventStatus::Won && int(e.id) > last) last = int(e.id);
+    return last == 0x71 ? 0x70 : last;  // 0x5a287e: das Finale nimmt die Zeile des Events davor
+}
+
 bool Career::unlocked(uint32_t kind, uint32_t value, uint32_t arg) const {
     if (finished()) return true;
     // Die Prüfer gehen die ids aufsteigend durch und entscheiden am ersten Treffer.

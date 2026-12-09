@@ -309,7 +309,15 @@ Alles liegt in `nfsu.ini` (`engine/config/settings.cpp`, Liste in `game_options.
 
 `frontend/credits_screen`: OPTIONS, CREDITS zeigt `Credits.fng`. Die Zeilen sind `CREDITS_LINE_00000` bis `00999` aus den Sprachtexten, ohne 766 bis 781 (0x4d6f40). Sie laufen von y = 240 mit 30 Einheiten je Sekunde nach oben (0x6b6ae4) und verschwinden über y = -250 (0x6ccc84). Vorsilben `$HEADERBIG$` und `$HEADERSMALL$` sind Überschriften (Farbe 0xa0cfe9f2, Namen 0xc8549ab4). Die Objekte `NameLine` des Pakets sind der Vorrat an Textfeldern. Zeilenabstände sind eigene Werte.
 
-Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerExtroFMV.fng`), dann das Untergrundmenü mit dem Glückwunschdialog (0xb0e803e8), nach OK `MU_UG_RankScreen.fng`. Den Abspann startet es dort nicht von selbst; er liegt nur unter OPTIONS, CREDITS (0x4d4610). Die Rangliste fehlt in der Engine.
+Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerExtroFMV.fng`), dann das Untergrundmenü mit dem Glückwunschdialog (0xb0e803e8), nach OK `MU_UG_RankScreen.fng`. Den Abspann startet es dort nicht von selbst; er liegt nur unter OPTIONS, CREDITS (0x4d4610). Nach OK kommt die Rangliste (Abschnitt "Rangliste"), von dort führt Zurück in den Knotenpunkt, ohne die Meldung noch einmal zu zeigen.
+
+## Rangliste (09.12.2026, Karte 3367)
+
+`frontend/rank_screen`: RANKINGS im Knotenpunkt und die Meldung nach dem Finale öffnen `MU_UG_RankScreen.fng` (Konstruktor 0x4e9ce0, Show 0x4e9e90, Tasten 0x4ea090; Dekompilat im Caliko06-Klon, `census/ghidra/decomp_0x4a6800_0x54c000.c`). Vier Seiten (Links, Rechts; Pfeile `mouse_over_L` und `mouse_over_R` an den Enden aus), Überschrift je Seite ist der Sprachtext aus der Tabelle 0x6fa18c im Objekt `RaceMode_DATA` (Seite 1 Circuit, Seite 2 Drag, die beiden anderen nicht angesehen).
+
+Jede Seite zeigt zehn Plätze (`RANK_DATA_nn`, `PLAYERNAME_DATA_nn`). Die Namen stammen aus der Fahrertabelle in `FrontB.lzc`, Chunk 0x34a03 (`assets/character_roster.h`, Caliko06 `docs/re/assets.md`): 64 Namen zu 12 Byte, dann je Event 44 Byte mit vier Listen zu zehn Fahrernummern (Reihenfolge der Kategorien 0, 2, 3, 1). Die Zeile wählt das höchste gewonnene Event, das kein Safety Race ist (`Career::last_won_event`, 0x5a2690; das Finale 113 nimmt die Zeile 0x70). Platz 1 steht in der Liste zuletzt. Der Spieler steht auf dem Platz, den der beste Sieg der Kategorie unter den Events der Art 6 bringt (`+0x34` Kategorie, `+0x36` Platz, `Career::url_rank`, 0x5a1340); ohne Sieg fehlt er in der Liste und `UNRANKED_GROUP` zeigt unter ihr seinen Namen. Die Spalte `CARNAME_DATA_nn` füllt das Original nicht.
+
+Noch offen im Knotenpunkt: STATISTICS (`MU_UG_StatsScreen.fng`, fünf Seiten mit Zählern, die die Engine nirgends mitzählt) und MAGAZINES (`MU_UG_MagazineScreen.fng`). Test: `nfsu_test rank_`.
 
 ## Pausemenü und Ergebnis (07.12.2026, Karte 3535)
 

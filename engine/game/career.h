@@ -113,6 +113,12 @@ public:
     int difficulty() const { return difficulty_; }
     void set_difficulty(int d) { difficulty_ = d < 0 ? 0 : (d > 2 ? 2 : d); }
     bool finished() const { return status(113) == EventStatus::Won; }  // Finale "Legend of the Street"
+    // Rangliste "Underground Rankings": bester Platz der Kategorie (0..3) unter den gewonnenen Events der Art 6, -1
+    // ohne Sieg (Career::GetUrlRank 0x5a1340).
+    int url_rank(int category) const;
+    // Höchste id eines gewonnenen Events, das kein Safety Race ist, höchstens 0x70; -1 ohne Sieg
+    // (Career::GetLastWonEventTextRow 0x5a2690, wählt die Zeile der Fahrertabelle).
+    int last_won_event() const;
 
     // Spielstand als Text mit Version und Prüfsumme. load: false bei falscher Version oder Prüfsumme (Stand bleibt).
     std::string save() const;

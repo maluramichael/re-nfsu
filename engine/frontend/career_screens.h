@@ -44,6 +44,9 @@ public:
     std::optional<uint32_t> take_dialog();
     int dialog_count() const { return dialog_count_; }  // Zahl für das "%d" der Meldung, 0 = keine
 
+    // Die Meldung nach dem Finale (Knotenpunkt 0x4eabc0); danach folgt die Rangliste.
+    static bool is_finale_message(uint32_t message);
+
     uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
     const CareerShop& shop() const { return shop_; }
     std::optional<CareerStart> take_start();
@@ -63,6 +66,7 @@ private:
     CareerShop shop_;
     bool shop_changed_ = false;
     bool save_requested_ = false;
+    bool finale_told_ = false;  // die Meldung kommt einmal, nicht nach jedem Zurück aus der Rangliste
 };
 
 }  // namespace nfsu::frontend
