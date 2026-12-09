@@ -11,7 +11,6 @@
 
 using namespace nfsu;
 using nfsu::test::check;
-using re::menu::Kind;
 using re::menu::Menu;
 using re::menu::Nav;
 
@@ -19,7 +18,8 @@ namespace {
 
 bool has_entry(const char* key) {
     const std::vector<re::menu::Entry>& entries = internal_menu_entries();
-    return std::any_of(entries.begin(), entries.end(), [&](const re::menu::Entry& e) { return std::string(e.id) == key; });
+    return std::any_of(entries.begin(), entries.end(),
+                       [&](const re::menu::Entry& e) { return std::string(e.id) == key; });
 }
 
 Menu make_menu(Settings& s) {
@@ -130,7 +130,8 @@ NFSU_TEST(internal_menu_navigation_and_keys) {
     menu.nav(Nav::Activate);
     menu.capture(camera_key);
     menu.save(settings_store(s));
-    check(camera_key != 0 && s.options.menu_key.keys[0] == camera_key && s.options.bindings[GameAction::Camera].keys[0] == 0,
+    check(camera_key != 0 && s.options.menu_key.keys[0] == camera_key &&
+              s.options.bindings[GameAction::Camera].keys[0] == 0,
           "die Menütaste nimmt die Taste der Aktion weg");
 
     menu.nav(Nav::Back);

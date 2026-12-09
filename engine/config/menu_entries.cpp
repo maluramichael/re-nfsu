@@ -72,7 +72,8 @@ struct Names {
 std::unique_ptr<Names> split_names(const char* choices) {
     auto n = std::make_unique<Names>();
     std::string rest = choices;
-    for (size_t at; (at = rest.find('|')) != std::string::npos; rest.erase(0, at + 1)) n->text.push_back(rest.substr(0, at));
+    for (size_t at = 0; (at = rest.find('|')) != std::string::npos; rest.erase(0, at + 1))
+        n->text.push_back(rest.substr(0, at));
     n->text.push_back(rest);
     for (const std::string& s : n->text) n->pointer.push_back(s.c_str());
     return n;
@@ -96,14 +97,14 @@ std::string read_value(const Settings& s, const std::string& key) {
     if (key == "skip_intro") return s.skip_intro ? "1" : "0";
     if (key == "traffic") return s.traffic ? "original" : "off";
     if (is_binding_key(key)) return key_name(binding_key(s.options, key, 0));
-    const std::string v = option_value(s.options, key);
+    std::string v = option_value(s.options, key);
     if (is_on_off(key)) return v == "on" ? "1" : "0";
     return v;
 }
 
 void write_value(Settings& s, const std::string& key, const std::string& value) {
     DisplaySettings& d = s.display;
-    WindowMode m;
+    WindowMode m = WindowMode::Windowed;
     if (key == "window") {
         if (parse_window_mode(value, m)) d.mode = m;
     } else if (key == "fullscreen") {

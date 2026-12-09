@@ -23,11 +23,14 @@ struct Context;
 
 class InternalMenu {
 public:
-    // ini_path: wohin geänderte Einstellungen geschrieben werden (nicht in automatischen Läufen, dort ist das Menü aus).
-    InternalMenu(Context& ctx, const std::string& ini_path, bool allowed);
+    // ini_path: wohin geänderte Einstellungen geschrieben werden (nicht in automatischen Läufen, dort ist das Menü
+    // aus).
+    InternalMenu(Context& ctx, std::string ini_path, bool allowed);
     ~InternalMenu();
     InternalMenu(const InternalMenu&) = delete;
     InternalMenu& operator=(const InternalMenu&) = delete;
+    InternalMenu(InternalMenu&&) = delete;
+    InternalMenu& operator=(InternalMenu&&) = delete;
 
     // Je Bild vor dem Spiel. true: Menü offen, das Spiel soll nicht weiterlaufen.
     bool frame(float dt);
@@ -40,17 +43,20 @@ public:
 private:
     void close();
     void apply(const std::vector<int>& before);
+    using Keys = std::array<bool, 256>;
+    Keys read_edges(float dt);
+    void handle_keys(const Keys& edge);
     void draw_into_bitmap();
     bool menu_key_pressed() const;
 
     Context& ctx_;
     std::string ini_path_;
     re::menu::Menu menu_;
-    std::vector<int> opened_with_;       // Werte beim Öffnen, um nur Geändertes in die ini zu schreiben
-    std::array<float, 256> held_{};      // Sekunden, die eine Taste schon gehalten wird (0 = nicht gedrückt)
+    std::vector<int> opened_with_;   // Werte beim Öffnen, um nur Geändertes in die ini zu schreiben
+    std::array<float, 256> held_{};  // Sekunden, die eine Taste schon gehalten wird (0 = nicht gedrückt)
     std::array<bool, 256> down_{};
     bool escape_closes_ = true;
-    std::string drawn_;                  // Zustand, der in der Textur steht
+    std::string drawn_;  // Zustand, der in der Textur steht
     std::unique_ptr<VideoSurface> surface_;
 };
 

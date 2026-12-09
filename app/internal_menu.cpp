@@ -5,22 +5,23 @@
 #include <algorithm>
 #include <cstring>
 #include <exception>
+#include <utility>
 
 #include "career_store.h"
 #include "config/bindings.h"
 #include "config/menu_entries.h"
 #include "core/log.h"
+#include "display.h"
 #include "game_audio.h"
 #include "gfx/video_surface.h"
 #include "mode.h"
-#include "display.h"
 #include "platform/window.h"
 
 namespace nfsu::app {
 namespace {
 
-constexpr int kCanvas = 512;           // Textur: Zweierpotenz, quadratisch
-constexpr int kScale = 3;              // Maßstab von Menu::draw: Breite 160 * 3 = 480, Zeile (char_h + 2) * 3 = 18
+constexpr int kCanvas = 512;  // Textur: Zweierpotenz, quadratisch
+constexpr int kScale = 3;     // Maßstab von Menu::draw: Breite 160 * 3 = 480, Zeile (char_h + 2) * 3 = 18
 constexpr int kCharHeight = 4;
 constexpr float kRepeatDelay = 0.45f;  // s bis zur ersten Wiederholung einer gehaltenen Taste
 constexpr float kRepeatRate = 0.08f;   // s zwischen zwei Wiederholungen
@@ -32,8 +33,8 @@ COLORREF rgb_of(std::uint32_t argb) {
 
 }  // namespace
 
-InternalMenu::InternalMenu(Context& ctx, const std::string& ini_path, bool allowed)
-    : ctx_(ctx), ini_path_(ini_path), menu_(internal_menu_entries(), internal_menu_hooks()) {
+InternalMenu::InternalMenu(Context& ctx, std::string ini_path, bool allowed)
+    : ctx_(ctx), ini_path_(std::move(ini_path)), menu_(internal_menu_entries(), internal_menu_hooks()) {
     menu_.set_allowed(allowed);
     // Aktion "Save career now" im Reiter Saves.
     re::menu::Hooks hooks = internal_menu_hooks();
@@ -93,47 +94,58 @@ void InternalMenu::apply(const std::vector<int>& before) {
     if (!save_settings(ini_path_, file)) log_line("Menü: %s nicht schreibbar", ini_path_.c_str());
 }
 
-bool InternalMenu::frame(float dt) {
-    // Tastenzustand dieses Bildes: Flanken und Wiederholung; danach merkt sich down_ ihn für das nächste.
-    std::array<bool, 256> edge{};
+InternalMenu::Keys InternalMenu::read_edges(float dt) {
+    // Flanken und Wiederholung einer gehaltenen Taste in diesem Bild.
+    Keys edge{};
     for (int vk = 1; vk < 255; ++vk) {
-        const bool now = ctx_.window.key_down(vk);
-        if (now) {
-            held_[size_t(vk)] += dt;
-            if (!down_[size_t(vk)]) {
-                edge[size_t(vk)] = true;
-                held_[size_t(vk)] = 0;
-            } else if (held_[size_t(vk)] > kRepeatDelay) {
-                edge[size_t(vk)] = true;
-                held_[size_t(vk)] -= kRepeatRate;
-            }
-        } else {
-            held_[size_t(vk)] = 0;
+        const auto k = size_t(vk);
+        if (!ctx_.window.key_down(vk)) {
+            held_[k] = 0;
+            continue;
+        }
+        held_[k] += dt;
+        if (!down_[k]) {
+            edge[k] = true;
+            held_[k] = 0;
+        } else if (held_[k] > kRepeatDelay) {
+            edge[k] = true;
+            held_[k] -= kRepeatRate;
         }
     }
+    return edge;
+}
+
+void InternalMenu::handle_keys(const Keys& edge) {
+    using re::menu::Nav;
+    if (menu_.capturing()) {
+        if (edge[VK_ESCAPE]) {
+            menu_.nav(Nav::Back);  // bricht das Belegen ab
+            return;
+        }
+        for (int vk = 1; vk < 255; ++vk)
+            if (edge[size_t(vk)] && is_bindable_key(vk) && menu_.capture(vk)) return;
+        return;
+    }
+    if (edge[VK_UP]) menu_.nav(Nav::Up);
+    if (edge[VK_DOWN]) menu_.nav(Nav::Down);
+    if (edge[VK_LEFT]) menu_.nav(Nav::Left);
+    if (edge[VK_RIGHT]) menu_.nav(Nav::Right);
+    if (edge[VK_PRIOR]) menu_.nav(Nav::PrevTab);
+    if (edge[VK_NEXT] || edge[VK_TAB]) menu_.nav(Nav::NextTab);
+    if (edge[VK_RETURN]) menu_.nav(Nav::Activate);
+    if (edge[VK_ESCAPE] || edge[VK_BACK]) close();
+}
+
+bool InternalMenu::frame(float dt) {
+    const Keys edge = read_edges(dt);
     const bool toggle = menu_key_pressed();
-    bool was_open = menu_.is_open();
+    const bool was_open = menu_.is_open();
     if (!was_open) {
         if (toggle) open();
-    } else if (menu_.capturing()) {
-        if (edge[VK_ESCAPE]) {
-            menu_.nav(re::menu::Nav::Back);  // bricht das Belegen ab
-        } else {
-            for (int vk = 1; vk < 255; ++vk)
-                if (edge[size_t(vk)] && is_bindable_key(vk) && menu_.capture(vk)) break;
-        }
-    } else if (toggle) {
+    } else if (toggle && !menu_.capturing()) {
         close();
     } else {
-        using re::menu::Nav;
-        if (edge[VK_UP]) menu_.nav(Nav::Up);
-        if (edge[VK_DOWN]) menu_.nav(Nav::Down);
-        if (edge[VK_LEFT]) menu_.nav(Nav::Left);
-        if (edge[VK_RIGHT]) menu_.nav(Nav::Right);
-        if (edge[VK_PRIOR]) menu_.nav(Nav::PrevTab);
-        if (edge[VK_NEXT] || edge[VK_TAB]) menu_.nav(Nav::NextTab);
-        if (edge[VK_RETURN]) menu_.nav(Nav::Activate);
-        if (edge[VK_ESCAPE] || edge[VK_BACK]) close();
+        handle_keys(edge);
     }
     for (int vk = 1; vk < 255; ++vk) down_[size_t(vk)] = ctx_.window.key_down(vk);
     // Was im Menü getippt und losgelassen wurde, gehört dem Spiel nicht (sonst bestätigt das Schließen mit Enter dort).
@@ -209,8 +221,8 @@ void InternalMenu::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
         return;
     }
     // Zustand als Text: gezeichnet wird nur, wenn er sich ändert.
-    std::string state = std::to_string(menu_.tab()) + ":" + std::to_string(menu_.row()) + ":" +
-                        (menu_.capturing() ? "c" : "-");
+    std::string state =
+        std::to_string(menu_.tab()) + ":" + std::to_string(menu_.row()) + ":" + (menu_.capturing() ? "c" : "-");
     for (const re::menu::Entry& e : internal_menu_entries()) state += "," + std::to_string(menu_.value(e.id));
     if (state != drawn_) {
         draw_into_bitmap();
