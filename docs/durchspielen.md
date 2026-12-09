@@ -72,6 +72,8 @@ Zeitfahrten (jeweils Etappenzeit des Siegs): Event 7, 15, 26 und 68 im ersten Ve
 
 Verlauf: Am 07.12. gewann ein Lauf von vorn 72 Events (bis zur vorgegebenen Grenze). Am 09.12. kam der erste Gesamtlauf bis Event 84 und brach im Drift 86 (1306) ab, weil die Probefahrt des Drift-Fahrers nur 0,6 s zurück zur Linie schaute und er sich auf dieser Strecke festfuhr (Karte 3816); mit 1,2 s (`kFollowSteps`) gewann der zweite Lauf alles. Beleg: Log `run-20261209-171832.log` aus `.local/autopilot/`.
 
+Lauf auf **schwer** am 09.12.2026 (`tools/autopilot.ps1 -Difficulty 2`, Über-Auto, 25 Minuten): Events 1 bis 46 gewonnen, darunter die Zeitfahrten 7 (Limit 95 s, im zweiten Versuch mit 94,0 s), 15 (152 s, zweiter Versuch, 149,7 s) und 26 (144 s, erster Versuch, 133,8 s), dann Abbruch an der **Zeitfahrt 47** (Strecke 1103 rückwärts, Limit schwer 120 s): acht Versuche mit 121,8 bis 136,9 s, die beste 1,8 s über dem Limit. Auf mittel (Limit 128 s) gewinnt er sie mit 125,0 s. Das sagt nur, dass das Limit auf schwer für den Autopiloten knapp ist; ob es ein Mensch oder das Original schafft, bleibt offen (Karte 3474, braucht die Messung im Original unter Windows XP). Bis dahin: Mehr als mittel ist nicht belegt.
+
 ### Offen
 
 - **Zeitfahrten 47 und 77** brauchen drei Versuche; 47 ist knapp (Reserve etwa 3 s).
