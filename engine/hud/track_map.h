@@ -20,6 +20,7 @@ class TextureCache;
 namespace nfsu::hud {
 
 // Zeile der Modustabelle 0x737850 (Schritt 0x3c, 12 Zeilen), gefüllt von TrackMap::InitModeTable 0x5912b0.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder in der Reihenfolge der Exe-Tabelle (Versatz je Feld)
 struct MapModeRow {
     uint16_t tilt = 0;          // +0x00 Kippwinkel um x (Angle16), Matrix_MultiplyRotationX_Angle16 0x40b990
     float focal = 200;          // +0x04 Brennweite der Projektion (0x590dd0)

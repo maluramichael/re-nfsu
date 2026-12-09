@@ -119,6 +119,7 @@ void ScenarioRunner::run(const Scenario& s) const {
 
 std::vector<std::string> ScenarioRunner::usage() const {
     std::vector<std::string> out;
+    out.reserve(commands_.size());
     for (const auto& [name, cmd] : commands_) out.push_back(cmd.usage);
     return out;
 }

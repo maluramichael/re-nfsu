@@ -484,6 +484,7 @@ NFSU_TEST_DATA(race_ai_lap_1001) {
     double t = 0;
     for (; t < 600 && race.state() != RaceState::Finished; t += dt) {
         std::vector<VehicleState> states;
+        states.reserve(cars.size());
         for (const KinematicCar& c : cars) states.push_back(c.state());
         race.update(dt, states);
         for (const RaceEvent& e : race.take_events())

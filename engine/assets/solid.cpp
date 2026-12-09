@@ -15,6 +15,7 @@ constexpr size_t kGroupSize = 0x3c;
 std::vector<uint32_t> read_hash_table(ByteView p, size_t count) {
     if (count * 8 > p.size) throw std::runtime_error("Hash-Tabelle kürzer als angegeben");
     std::vector<uint32_t> out;
+    out.reserve(count);
     const size_t start = p.size - count * 8;
     for (size_t i = 0; i < count; ++i) out.push_back(p.read<uint32_t>(start + i * 8));
     return out;

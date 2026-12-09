@@ -24,7 +24,7 @@ $BuildTarget = @()
 $TestEnv = @{}
 $BuildLock = ""
 $AsanOptions = ""
-$TidySkip = ""
+$TidySkip = "third_party"
 $TidyTargets = @("nfsu_shaders")       # erzeugte Header, die clang-tidy zum Lesen braucht (nicht in der Vorlage)
 # Testläufe höchstens 3 GB je Prozess (Job Object, re/mem_limit.h); nur ein kleinerer Wert von außen bleibt.
 if (-not $env:NFSU_TEST_MEM_MB -or [int]$env:NFSU_TEST_MEM_MB -le 0 -or [int]$env:NFSU_TEST_MEM_MB -gt 3072) { $env:NFSU_TEST_MEM_MB = "3072" }
