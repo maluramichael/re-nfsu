@@ -115,6 +115,7 @@ std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, f
         case frontend::ResultsExit::LeaveEvent:
             return leave_career_race(ctx_);
         case frontend::ResultsExit::RunStage:
+            if (!ctx_.career) break;
             return career_race_request(*ctx_.career);
         case frontend::ResultsExit::Menu:
             break;
