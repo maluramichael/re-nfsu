@@ -231,6 +231,8 @@ NFSU_TEST(frontend_screenshots) {
     menu.press(MenuKey::Right);
     run(0.5f, "frontend_track_next.bmp");
     menu.press(MenuKey::Accept);
+    run(3, "frontend_car.bmp");
+    menu.press(MenuKey::Accept);
     const auto r = menu.take_race_request();
     check(r.has_value(), "Bilderlauf endet mit RaceRequest");
 }
