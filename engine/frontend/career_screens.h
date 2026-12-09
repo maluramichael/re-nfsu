@@ -28,7 +28,10 @@ public:
     Career* career() const { return career_; }
 
     // GO UNDERGROUND (Screen_MU_Main_PC 0x4b3240, Pfad 0x4b3513..0x4b35c4): Zielbildschirm, nullopt ohne Karriere.
-    std::optional<Screen> enter(const std::string& start_car, int start_car_price);
+    // Ohne Karriere im Profil kommt erst der Willkommenstext (UgExplained); sein Accept ruft begin().
+    std::optional<Screen> enter();
+    // Neue Karriere über den Überspring-Pfad, dann der Knotenpunkt.
+    Screen begin(const std::string& start_car, int start_car_price);
     // Nach dem Laden des Pakets: Texte und Fokus setzen.
     // garage: Hintergrundpaket GarageMain oder nullptr.
     void setup(Screen screen, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);

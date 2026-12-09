@@ -131,6 +131,20 @@ NFSU_TEST_DATA(career_locks_and_safety_race) {
           "Safety Races wiederholen sich, bis das Geld reicht: " + std::to_string(races));
 }
 
+NFSU_TEST_DATA(career_welcome_screen) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career c = load_career(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    flow.press(MenuKey::Up);  // GO UNDERGROUND
+    flow.press(MenuKey::Accept);
+    flow.update(3000);
+    check(flow.screen() == Screen::UgExplained && !c.active(), "ohne Karriere zuerst der Willkommenstext");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::MainMenu && !c.active() && !flow.take_save_request(),
+          "Exit: zurück, keine Karriere");
+}
+
 NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     Career c = load_career(game_dir);
@@ -138,6 +152,8 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     flow.update(3000);
     flow.press(MenuKey::Up);  // GO UNDERGROUND
     flow.press(MenuKey::Accept);
+    flow.update(3000);
+    flow.press(MenuKey::Accept);  // Willkommenstext: Accept
     flow.update(3000);
     check(flow.screen() == Screen::UgMenu && c.cash() == 500, "neue Karriere: 500 Bargeld");
     check(flow.take_save_request(), "gespeichert");

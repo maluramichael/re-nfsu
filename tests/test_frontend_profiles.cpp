@@ -149,6 +149,8 @@ NFSU_TEST_DATA(frontend_profiles) {
     // Eva beginnt eine Karriere, Wechsel zu Ma1 und zurück: jeder behält seinen Stand.
     flow.press(MenuKey::Up);  // GO UNDERGROUND
     flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::UgExplained, "GO UNDERGROUND im neuen Profil: Willkommenstext");
+    flow.press(MenuKey::Accept);
     check(flow.screen() == Screen::UgMenu && career.active(), "GO UNDERGROUND im neuen Profil");
     const float eva_cash = career.cash();
     flow.press(MenuKey::Back);

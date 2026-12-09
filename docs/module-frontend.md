@@ -333,6 +333,12 @@ Die Gewinnquote ist Siege durch Starts mal 100, abgeschnitten (0x4ea8e1..0x4ea91
 
 Die Zähler des Originals liegen bei 0x7681a8..0x768204 und werden von keiner Stelle mit absoluter Adresse geschrieben, nur der Bildschirm liest sie. Wann das Original zählt, ist deshalb nicht belegt. Die Engine zählt einmal je beendetem Rennen (`game/race_stats.h`, `PostRace`): ein Start, ein Sieg bei Platz 1 (im Drift ein Sieg der Wertung), die Style-Punkte des Rennens nach Ruf, ein Totalschaden im Drag und die Strecke des Spielers (`RaceSimulation::player_meters`). Ein neu gestartetes Rennen zählt nicht doppelt. Die Zähler stehen als Zeile `stats` im Karrierestand (alte Stände ohne sie laden mit Nullen). Test: `nfsu_test stats_`.
 
+## Willkommenstext (10.12.2026, Karte 3367)
+
+GO UNDERGROUND ohne Karriere im Profil öffnet wie im Original (Handler 0x4b3513..0x4b35b6) zuerst `MU_UG_Explained.fng` (Bildschirm 0x4b38d0, Tastenbehandlung 0x4b37d0). Das Paket hat `TheText` (Sprachtext "Welcome to Underground Mode!..."), `Accept_button` und `Backbutton`; der Fokus startet auf Accept. Accept legt die Karriere an (`CareerScreens::begin`, bisher in `enter`) und geht in den Knotenpunkt, Exit oder Zurück ins Hauptmenü ohne Karriere. Mit laufender Karriere (Event 0 gewonnen) bleibt es beim direkten Knotenpunkt. Der Autopilot drückt Accept.
+
+Noch offen: das Original schiebt nach Accept `MU_UG_NewCareerFMV.fng` (Filme `01_DAY`, `02_FAN`, Objekt `SubTitleString`) und fährt dann Event 0 (Strecke 1003, zwei Runden); die Engine nimmt weiter den Überspring-Pfad des Originals (Cheat-Zweig 0x5a0a00 bis 0x5a2540). Test: `nfsu_test career_welcome`.
+
 ## Pausemenü und Ergebnis (07.12.2026, Karte 3535)
 
 Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.BUN`; Funktionsgrenzen aus dem Dekompilat im Caliko06-Klon (Commit `78f6fc3`, `census/ghidra/decomp_0x4a6800_0x54c000.c`, ab 0x4bd900) und `docs/re/gameflow.md` Abschnitt 6.

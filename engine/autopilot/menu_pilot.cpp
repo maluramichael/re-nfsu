@@ -236,6 +236,8 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
                 return {MenuKey::Back};
             }
             return {toward(menu, to_credits_ ? "Options" : "UndergroundMode")};
+        case Screen::UgExplained:
+            return {toward(menu, "Accept_button")};
         case Screen::UgMenu:
             // Nach dem Finale meldet der Knotenpunkt das erst in einem Fenster; darauf warten.
             if (career.finished() && !finale_seen_) return {};

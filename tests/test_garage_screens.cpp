@@ -50,7 +50,7 @@ std::u16string text_of(const PackagePlayer& p, const char* name) {
 
 // Von "Hauptmenü" über GO UNDERGROUND und CUSTOMIZE in die Garage.
 void open_career_garage(FrontEndFlow& flow) {
-    press(flow, {MenuKey::Up, MenuKey::Accept});
+    press(flow, {MenuKey::Up, MenuKey::Accept, MenuKey::Accept});  // GO UNDERGROUND, Willkommenstext
     const int customize = find_named(flow.player(), "CUSTOMIZE");
     for (int i = 0; i < 6 && flow.player().focus() != customize; ++i) press(flow, {MenuKey::Down});
     press(flow, {MenuKey::Accept});

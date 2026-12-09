@@ -36,6 +36,7 @@ constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
 constexpr const char* kCredits = "Credits.fng";
 constexpr const char* kUgRank = "MU_UG_RankScreen.fng";
 constexpr const char* kUgStats = "MU_UG_StatsScreen.fng";
+constexpr const char* kUgExplained = "MU_UG_Explained.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
 // Die Fenster des Originals für Rückfragen und Meldungen, aus Global/GLOBALB.BUN.
 constexpr const char* kQuestion = "GenericDialog.fng";
@@ -203,6 +204,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgShop      ? kTuning
                        : screen == Screen::UgRank      ? kUgRank
                        : screen == Screen::UgStats     ? kUgStats
+                       : screen == Screen::UgExplained ? kUgExplained
                        : screen == Screen::RideSelect  ? kRideSelect
                        : screen == Screen::Garage      ? garage_.package()
                        : screen == Screen::Profile     ? kProfile
@@ -239,6 +241,8 @@ void FrontEndFlow::show(Screen screen) {
     } else if (screen == Screen::UgRank) {
         rank_.set_source(career_.career(), &roster_, &language_);
         rank_.open(*player_, profiles_.current_name());
+    } else if (screen == Screen::UgExplained) {
+        player_->set_focus(find_named(*player_, "Accept_button"));
     } else if (screen == Screen::UgStats) {
         stats_.set_source(career_.career() ? &career_.career()->stats() : nullptr, &language_,
                           options_.settings().options.speed_in_mph);
@@ -625,7 +629,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             if (object_hash == kQuickRaceButton)
                 show(Screen::ModeSelect);
             else if (object_hash == feng_hash("UndergroundMode")) {
-                if (const auto next = career_.enter(career_start_car_, career_start_price_)) show(*next);
+                if (const auto next = career_.enter()) show(*next);
             } else if (object_hash == feng_hash("Options")) {
                 options_.reset();
                 show(Screen::Options);
@@ -695,6 +699,13 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::OptionsControls:
         case Screen::Profile:
         case Screen::Credits:
+        case Screen::UgExplained:
+            // Willkommenstext 0x4b37d0: Accept legt die Karriere an, Exit geht zurück.
+            if (object_hash == feng_hash("Accept_button"))
+                show(career_.begin(career_start_car_, career_start_price_));
+            else
+                show(Screen::MainMenu);
+            break;
         case Screen::UgRank:
         case Screen::UgStats:
             break;  // eigene Tasten (press_options, press_profile)
@@ -814,6 +825,8 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::UgMenu);
             else if (screen_ == Screen::UgStats)
                 show(stats_from_);
+            else if (screen_ == Screen::UgExplained)
+                show(Screen::MainMenu);
             else if (screen_ == Screen::CarSelect)
                 show(Screen::TrackSelect);
             else if (screen_ == Screen::Tuning)
