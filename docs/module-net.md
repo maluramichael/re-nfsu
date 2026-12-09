@@ -53,6 +53,7 @@ Alles über Umgebungsvariablen, jede mit Vorgabe: `NFSU_LOBBY_BIND` (0.0.0.0), `
 - Health-Check: `nfsu-lobby -health` fragt den eigenen Port und endet mit 0, wenn die Liste kommt (steht im Dockerfile).
 - Image: Bau-Stage mit g++, statisch gelinkt; Laufzeit-Image enthält nur das Programm (`ARG BASE`, Vorgabe `scratch`; das gemeinsame Base-Image des Game-Master-Servers kommt mit der Karte 3792 dazu). Läuft als Benutzer 65534, Dateisystem schreibgeschützt, keine Rechte (`lobby_server/compose.yaml`).
 - Bauen und starten aus der Wurzel des Repos: `docker compose -f lobby_server/compose.yaml up -d --build`. Der Baukontext ist die Wurzel, `.dockerignore` lässt nur `engine/net` und `lobby_server` durch.
+- Auf dem Server: `engine/net` und `lobby_server` (und `.dockerignore`) in einen Ordner je Spiel kopieren (`/opt/re-nfsu`), dort den Befehl von oben ausführen, in der Firewall UDP 26191 öffnen. Stand 09.12.2026: läuft, Image 1,17 MB (statisch, `scratch`), Health-Check grün, `probe.py` von außen bestanden.
 - Ohne Docker unter Linux: `make -C lobby_server`, dann `./lobby_server/nfsu-lobby`.
 - Prüfen gegen einen laufenden Server: `uv run --no-project python -I lobby_server/probe.py <rechner> [port]` (meldet eine Sitzung an, liest die Liste, lässt vermitteln, meldet ab).
 
