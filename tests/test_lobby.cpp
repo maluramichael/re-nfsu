@@ -253,3 +253,23 @@ NFSU_TEST(lobby_names_and_wire) {
     check(!decode_listing(cut, &partial), "abgeschnittene Liste wird als kaputt erkannt");
     check(address_string({kHostIp, 26190}) == "203.0.113.7:26190", "Adresse als Text");
 }
+
+NFSU_TEST(lobby_describes_hosts_without_addresses) {
+    SessionInfo info = make_info(7, "Drift am Hafen");
+    info.players = 2;
+    info.max_players = 6;
+    info.mode = 3;
+    std::vector<re::lobby::HostField> fields;
+    LobbyProtocol::describe(info, &fields);
+    auto find = [&](const char* name) -> const re::lobby::HostField* {
+        for (const re::lobby::HostField& f : fields)
+            if (f.name == name) return &f;
+        return nullptr;
+    };
+    check(find("name") && find("name")->text == "Drift am Hafen" && !find("name")->is_number, "Name als Text");
+    check(find("mode") && find("mode")->number == 3 && find("players") && find("players")->number == 2 &&
+              find("max_players") && find("max_players")->number == 6,
+          "Rennart und Spielerzahl als Zahl");
+    check(fields.size() == 4 && !find("ip") && !find("port") && !find("key"),
+          "keine Adresse, kein Port und kein Schlüssel in /hosts");
+}

@@ -6,6 +6,7 @@
 
 #include "net/lobby_protocol.h"
 #include "re/lobby.h"
+#include "re/lobby_server.h"
 
 namespace nfsu::net {
 
@@ -39,6 +40,8 @@ struct LobbyProtocol {
     static std::vector<uint8_t> introduce(uint32_t id, const Address& player);
     static std::vector<uint8_t> health_request(uint32_t nonce) { return encode_list(nonce, 0); }
     static bool health_reply(const uint8_t* data, size_t n, uint32_t nonce);
+    // Felder eines Hosts in GET /hosts des HTTP-Ports: Name, Rennart, Spielerzahl, keine Adresse und kein Schlüssel.
+    static void describe(const Info& info, std::vector<re::lobby::HostField>* out);
 };
 
 using LobbyConfig = re::lobby::Config;
