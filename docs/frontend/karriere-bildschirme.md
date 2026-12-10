@@ -61,4 +61,17 @@ Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerE
 - Die Sprachschlüssel sind ein gemeinsamer Anfang plus Nummer; nur `RACE_3` und `TASK_13` haben im Original den Namen vertauscht (0x6fa120).
 - Offen: Das Cover (Chunk 0x30230 in `GLOBALB.BUN`, `MAGAZINE_TEXTURES.BIN`) wird nicht zusammengesetzt, `MagazineCover` bleibt aus und "View Magazine" tut nichts. Der Bildschirm MAGAZINES im Knotenpunkt fehlt. Optikstufen und Streckenrekorde (TASK_5..12, Bedingungen ab 0x51b3e4 und 0x51b8d0) werden noch nicht vergeben.
 - Streckenrekorde (TASK_9..12), noch nicht gebaut: nur auf Stufe schwer (der Meldungstext nennt "Hard Difficulty"), gegen die festen Rekorde der Streckentabelle (Chunk 0x34201: Zeit +0x7c/+0x80, Driftpunkte +0x84/+0x88 je Richtung). Vergeben für 1201 (Drag), 1001 (Rundkurs), 1301 (Drift, Punkte je Runde über Rekord/4) und 1101 (Sprint). Strecke 1101 fehlt in der Tabelle, TASK_12 ist damit vermutlich nie erreichbar. Offen: ob beim Rundkurs die beste Runde oder die Rennzeit zählt (aus der Rekordhöhe von 71,6 s: Runde).
-- Cover: Chunk 0x30230 beginnt mit 8 Anzahlen und 282 Listenknoten (zwei alte Zeiger und ein Hash), danach folgt ein Speicherbild mit Resten des Quelltexts der Cover (`MAGAZINE_SETUP`, Hintergründe, Posen, Schlagzeilen). Das Format ist nicht entschlüsselt.
+- Cover, noch nicht gebaut: Chunk 0x30230 in `GLOBALB.BUN` (Lader 0x51c180) sind 8 Anzahlen und danach 8 Tabellen fester Satzlänge, jeder Satz mit 8 Byte Listenzeigern vorweg. Die Summe passt auf das Byte zur Chunkgröße. Unbenutzte Feldteile enthalten Reste des Quelltexts.
+
+| Tabelle | Sätze x Byte | Inhalt |
+|---|---|---|
+| 0 | 26 x 0x0c | Magazinnamen (Hash) |
+| 1 | 30 x 0x10 | Variante, Textur des Zeitungskopfs (`IT_MAST`) |
+| 2 | 30 x 0xa8 | Schlagzeile (vermutet): x +0x94, y +0x98, Skalierung +0x9c/+0xa0, Farbe +0xa4 |
+| 3 | 41 x 0x10 | Models: id, Textur (`HOT4_MODEL9`) |
+| 4 | 54 x 0x14 | Hintergründe: Variante, Textur, Gruppe |
+| 5 | 44 x 0x38 | Fahrzeugposen `Angle_n` (Kamerawerte als float): das Auto auf dem Cover wird in 3D gerendert |
+| 6 | 30 x 0x168 | Varianten (`IMPORT_TUNER_1` ...) mit Indexlisten der möglichen Elemente |
+| 7 | 27 x 0x50 | je Platz: Name +0x08, Anzahl +0x0c, Index in Tabelle 6 ab +0x10 |
+
+Texturen: `FrontEnd/MAGAZINE_TEXTURES.BIN`. `MagazineCover` ist im Original ein Renderziel (Textur 0x731eeb7b liegt nicht in den Spieldaten).
