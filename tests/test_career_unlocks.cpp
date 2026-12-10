@@ -297,6 +297,7 @@ NFSU_TEST_DATA(career_hub_buttons) {
 
     for (uint32_t id = 1; id <= 113; ++id)
         if (c.event(id)) c.start_event(id), c.win_event(id, 1);
+    while (c.new_magazine() >= 0) c.magazine_shown(c.new_magazine());  // Magazinbildschirme kämen sonst zuerst
     flow.open_underground_menu();
     flow.update(500);
     check(c.finished() && !enabled("MapScreen") && !enabled("SAVE") && !enabled("CUSTOMIZE"),

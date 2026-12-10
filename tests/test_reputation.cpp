@@ -172,6 +172,7 @@ std::string briefing_notice(const Data& d, const std::string& game_dir, uint32_t
     c.new_game(d.miata().name, 1, d.miata().price);
     for (uint32_t id = 1; id < event; ++id)
         if (c.event(id)) c.start_event(id), c.win_event(id, 1);
+    while (c.new_magazine() >= 0) c.magazine_shown(c.new_magazine());  // Magazinbildschirme kämen sonst zuerst
     c.refresh_open_events();
     c.buy_unlocked_upgrades();
     flow.set_career(&c);
