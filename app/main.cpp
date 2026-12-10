@@ -187,7 +187,21 @@ int run() {
     float show_due = 0;
     bool reported = false;
     double done_at = 0;
+    bool paused = false;
+    int dropped = 0;  // Bilder, die der Aufnahme fehlen
     while (mode && window.pump_messages()) {
+        // Aufnahme: ohne Direct3D-Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
+        // weiter und dem Video fehlte das Stück.
+        if (recorder) {
+            const bool lost = device.get()->TestCooperativeLevel() == D3DERR_DEVICELOST;
+            if (lost != paused)
+                log_line(lost ? "Aufnahme: kein Direct3D-Gerät, Spiel und Aufnahme stehen" : "Aufnahme: Gerät wieder da");
+            paused = lost;
+            if (lost) {
+                Sleep(50);
+                continue;
+            }
+        }
         if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
         const double now = time_now();
         // -speed: Zeitraffer für Prüfläufe.
@@ -252,6 +266,7 @@ int run() {
         // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame setzt es zurück, vorher müssen die Ziele weg.
         if (device.get()->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) mode->release_device_resources();
         if (!device.begin_frame(mode->clear_color())) {
+            if (recorder) ++dropped;
             Sleep(50);
             continue;
         }
@@ -271,6 +286,10 @@ int run() {
     if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());
     if (pilot && !reported) exit_code = pilot->finish();
     if (recorder && !recorder->finish() && exit_code == 0) exit_code = 1;
+    if (dropped > 60) {  // mehr als eine Sekunde: das Video hat ein Loch, der Lauf gilt nicht
+        log_line("Aufnahme: %d Bilder fehlen im Video", dropped);
+        exit_code = 1;
+    }
     display.save(window);
     log_line("nfsu: beendet");
     return exit_code;
