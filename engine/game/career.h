@@ -110,9 +110,11 @@ public:
 
     // Magazine (game/magazines.h): ein Sieg trägt die Magazin-Belohnung des Events ein (WinEvent 0x5a0dc0,
     // 0x5a0b40). new_magazine liefert den nächsten noch nicht gezeigten Platz, -1 wenn keiner wartet.
-    bool has_magazine(int slot) const { return (magazines_ >> slot) & 1u; }
+    bool has_magazine(int slot) const { return slot >= 0 && slot < 32 && (magazines_ >> slot) & 1u; }
     int new_magazine() const;
-    void magazine_shown(int slot) { announce_ &= ~(1u << slot); }
+    void magazine_shown(int slot) {
+        if (slot >= 0 && slot < 32) announce_ &= ~(1u << slot);
+    }
 
     // Style-Punkte (Profil +0x210, Ghidra 0x758ad4): schalten Vinyls frei (assets/style_rewards.h). Die Rennen
     // vergeben sie (game/style_points.h), verbucht wird nach den Ergebnisseiten, auch im Schnellrennen.

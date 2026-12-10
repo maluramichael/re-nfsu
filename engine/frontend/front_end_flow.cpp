@@ -469,13 +469,15 @@ void FrontEndFlow::open_career_dialog() {
 // "Hot Off The Press" (Füllung 0x4c90c0): Name und Kurztext des ersten wartenden Magazins. Das Cover setzt das Spiel
 // aus Chunk 0x30230 zusammen; das ist noch nicht gebaut, MagazineCover bleibt aus.
 void FrontEndFlow::setup_magazine() {
-    const int slot = career_.career()->new_magazine();
+    const int slot = career_.career() ? career_.career()->new_magazine() : -1;
+    if (slot < 0) return;  // ohne wartendes Magazin bleibt der Pakettext, OK führt in den Knotenpunkt
     player_->set_label(find_named(*player_, "MagazineName"), magazine_name_key(slot));
     player_->set_label(find_named(*player_, "MagazineBlurb"), magazine_blurb_key(slot));
     player_->set_visible(find_named(*player_, "MagazineCover"), false);
 }
 
 void FrontEndFlow::close_magazine() {
+    if (!career_.career()) return show(Screen::MainMenu);
     career_.career()->magazine_shown(career_.career()->new_magazine());
     save_ = true;
     show(Screen::UgMenu);  // zeigt das nächste wartende
