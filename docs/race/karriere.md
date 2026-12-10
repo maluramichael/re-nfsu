@@ -25,11 +25,11 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 - **Geld:** neue Karriere = Preisgeld von Event 0 (10000) minus Startauto (MIATA, CarTypeInfo `+0xc7c` = 9500). Nur der Sieg zahlt.
 - **Leistungsteile:** neun Pfade, drei Stufen, jede Stufe einzeln. Kategorie je Pfad 0x5a0350, Preis aus 0x34a01, frei erst nach dem Event, das die Stufe als Belohnung nennt (0x5a1550). Turniere verlangen alle freien Stufen (0x5a1fa0, Meldung 0xc00999e5).
 - **Safety Races** (120..122): sind nur Turniere offen und die fehlenden Teile teurer als das Bargeld (0x5a2040), öffnet die Karte eines davon (0x5a1850), mit Preisgeld nach Fortschritt (0x5a1b10: 225/300/375, 525/700/825, 2250/3000/3750). Solange es offen ist, sind die anderen Events gesperrt (Meldung 0x9837c6f6; der Schreiber des Merkers hinter 0x4c5f80 ist nicht gelesen, vermutet).
-- **Autos und Strecken:** im Schnellrennen gesperrt, bis das belohnende Event gewonnen ist (0x5a1630, 0x5a16f0). Autos mit CarTypeInfo +0xc58 == 0 sind immer frei (0x4bc170). Mit geladenem Spielerprofil gelten die Sperren von Anfang an, ohne Profil (Testschalter) erst mit begonnener Karriere (`frontend/autowahl-hintergrund-profile.md`).
+- **Autos und Strecken:** im Schnellrennen gesperrt, bis das belohnende Event gewonnen ist (0x5a1630, 0x5a16f0). Autos mit CarTypeInfo +0xc58 == 0 sind immer frei (0x4bc170). Mit geladenem Spielerprofil gelten die Sperren von Anfang an, ohne Profil (Testschalter) erst mit begonnener Karriere (`frontend/spielerprofile.md`).
 
 ### Bildschirme
 
-- `MU_UG_UndergroundMenu.fng`: Bargeld, RACE MAP, CUSTOMIZE, SAVE. RANKINGS öffnet die Rangliste, MAGAZINES und STATISTICS sind abgeblendet. Nach dem Finale sind auch RACE MAP, SAVE und CUSTOMIZE gesperrt, mit der Meldung 0xb0e803e8.
+- `MU_UG_UndergroundMenu.fng`: Bargeld, RACE MAP, CUSTOMIZE, SAVE. RANKINGS öffnet die Rangliste, STATISTICS die Statistik, MAGAZINES ist abgeblendet. Nach dem Finale sind auch RACE MAP, SAVE und CUSTOMIZE gesperrt, mit der Meldung 0xb0e803e8.
 - `MU_UG_MapScreen.fng`: offene Events mit Rennart, Titel, Runden, Prozent fertig. Der Cursor steht auf einem offenen Safety Race.
 - `MU_UG_EventBriefing.fng`: Beschreibung (bei Time-Trial mit Zeitlimit), drei Preisgelder, Auftraggeber mit Porträt (`+0x130` ist der Texturhash `HEAD_*`).
 - CUSTOMIZE führt in die Garage (`module-garage.md`). Unter "Performance" liegt eine eigene Darstellung auf `MU_PerformanceStats.fng` (hoch/runter Pfad, links/rechts Stufe, Enter kauft oder baut ein). Das Original führt über Marke und Rückfrage.
@@ -37,7 +37,7 @@ GO UNDERGROUND im Hauptmenü führt in die Karriere. Regeln nach dem Original, a
 
 ### Spielstand
 
-Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben der Exe (`frontend/autowahl-hintergrund-profile.md`), ohne Profile `nfsu-career.txt`; eigenes Textformat mit Version und Prüfsumme (Status je Event, Bargeld, Auto, Schwierigkeit, gekaufte und eingebaute Teile). Stände aus Meilenstein 1 ohne Teile laden weiter. Nie im Ordner des Originals. `-career <datei>` nimmt eine andere Datei; im Hintergrundmodus ohne `-career` wird nichts gelesen oder geschrieben.
+Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben der Exe (`frontend/spielerprofile.md`), ohne Profile `nfsu-career.txt`; eigenes Textformat mit Version und Prüfsumme (Status je Event, Bargeld, Auto, Schwierigkeit, gekaufte und eingebaute Teile). Stände aus Meilenstein 1 ohne Teile laden weiter. Nie im Ordner des Originals. `-career <datei>` nimmt eine andere Datei; im Hintergrundmodus ohne `-career` wird nichts gelesen oder geschrieben.
 
 ### Prüfen
 
@@ -58,6 +58,6 @@ Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben 
 - Keine Vinyls und Aufkleber (`module-garage.md`), keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha-, Magazin- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
 - Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.
 - Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
-- Kein Autotausch, nur ein Karriereauto. Magazine und Statistik fehlen; die Rangliste steht (`frontend/karriere-bildschirme.md`).
-- **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft. Zahlen und Stand in `race/ki-und-zeitfahrten.md`.
-- Die KI blieb auf den Sprintstrecken 1102, 1104, 1106, 1107 und 1109 hängen (Route neben der Straße). Seit Karte 3514 fährt sie auf einer Linie aus den Kollisionsdaten und kommt auf allen Strecken an (`race/ki-und-zeitfahrten.md`); mit Verkehr nicht gemessen.
+- Kein Autotausch, nur ein Karriereauto. Magazine fehlen; Statistik und Rangliste stehen (`frontend/karriere-bildschirme.md`).
+- **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft. Zahlen und Stand in `race/zeitfahrten.md`.
+- Die KI blieb auf den Sprintstrecken 1102, 1104, 1106, 1107 und 1109 hängen (Route neben der Straße). Seit Karte 3514 fährt sie auf einer Linie aus den Kollisionsdaten und kommt auf allen Strecken an (`race/ki-rennen.md`); mit Verkehr nicht gemessen.

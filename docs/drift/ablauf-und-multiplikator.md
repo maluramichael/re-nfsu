@@ -44,10 +44,10 @@ stehen hier mit der **Abbild-Adresse**, die Ghidra-Adresse in Klammern (Versatz 
 | 0x779fe8 + 0x54*s | 0x779ff8 + 0x54*s | Skill-Satz s (RacerAITuning, Chunk 0x34b00) |
 | 0x77a3f0 + 0x28*d | 0x77a400 + 0x28*d | Skill-Verteilung je Schwierigkeit |
 | 0x736190 | 0x736198 | Zeiger auf die Stil-Beschreibungen (Chunk 0x34a07; Versatz hier -8, V an `ModeFlags_GetRow` 0x435fe3) |
-| 0x736184 / 0x736188 | 0x73618c / 0x736190 | Schattenkopie: Feld / Anzahl (Online-Schutz, siehe 7; V 0x436072..0x43607a) |
+| 0x736184 / 0x736188 | 0x73618c / 0x736190 | Schattenkopie: Feld / Anzahl (Online-Schutz, siehe 7 in `punkte-rennablauf-hud.md`; V 0x436072..0x43607a) |
 | 0x7372a0 | 0x7372b0 | Zonenverwaltung |
 | 0x7361f0 | nicht gepaart | Teilnehmerliste des Rennens |
-| 0x736194 | nicht gepaart | Rennzustand (`[[0x736194]] == 4`, siehe 5.1) |
+| 0x736194 | nicht gepaart | Rennzustand (`[[0x736194]] == 4`, siehe 5.1 in `punkte-rennablauf-hud.md`) |
 | 0x73ad2c | nicht gepaart | Uhr der DriftManager-Zeiten +0x20/+0x24 (0x43e822, 0x43ee54), Ticks |
 | 0x73ad24 | 0x73ad34 (I) | Uhr der StyleItems und Kollisionen (0x436085, 0x43f405, 0x43fbca), Ticks, 4000 je Sekunde (0x6cca38 = 0.00025). U: ob 0x73ad2c dieselbe Zeit führt (beide 0x1e22 im Abbild außerhalb eines Rennens, das beweist nichts) |
 | 0x73457c | 0x73457c | Bildzeit dt in s |
@@ -75,7 +75,7 @@ DriftManager (ctor 0x43dc40, Init 0x43dd40, V):
 | +0x04 | ptr | Player | Init |
 | +0x08 | ptr | car (= [Player+4]) | Init |
 | +0x0c | int | Leistungsklasse 0..3 des Autos (RideInfo+0x424 über 0x57f150, 0 = schnellste) | Init |
-| +0x11 | byte | Kollisionssperre Art 3 (siehe 4.3) | 0 |
+| +0x11 | byte | Kollisionssperre Art 3 (siehe 4.3 in `punkte-rennablauf-hud.md`) | 0 |
 | +0x12 | byte | "LosingMult" (Multiplikator fällt) | 0 |
 | +0x13 | byte | "TooSlowToGain" | 0 |
 | +0x14 | int | Bonusbelag-Faktor 1..4 | 1 |
@@ -94,7 +94,7 @@ Init (0x43dd40): Klasse k setzen, `+0x1c = (int)(Tab[k][0] * 1.0 + 0.5)`, bei Ni
 
 Aufrufreihenfolge je Bild, nur im Driftrennen (`[0x78a335]` oder `[0x73619c]`), V 0x430b14..0x430b82:
 
-1. `0x42f650` (in names.tsv "Player::UpdateDriftRace", eigene Zählung in Player+0xc4..+0xfc, siehe 7, U)
+1. `0x42f650` (in names.tsv "Player::UpdateDriftRace", eigene Zählung in Player+0xc4..+0xfc, siehe 7 in `punkte-rennablauf-hud.md`, U)
 2. `MiscStyleManager::Update 0x43f240(dt)` (Kollisionen erfassen)
 3. `DriftManager::Update 0x43e310(dt)`
 4. `StyleItemTable::Update 0x436940(Player+0x960, Player, dt)` (Punkte aufsummieren, gutschreiben)
@@ -110,7 +110,7 @@ UpdateReverse()                          // 0x43ede0, Rückwärts/Falschfahrt (3
 I = CalcDriftIntensity()                 // 0x43e540 (2)
 m = CalcDriftMultiplier()                // 0x43e790 (3.1)
 B = CalcBonusZoneMult()                  // 0x43e6e0 (3.3)
-c = GetCollisionIntensity()              // 0x43e9d0 (4.3)
+c = GetCollisionIntensity()              // 0x43e9d0 (4.3 in punkte-rennablauf-hud.md)
 wenn c > 0.2 (0x6b7910):
     m = 1
     FinishItem(0)                        // laufende Drift verfällt
@@ -121,7 +121,7 @@ sonst wenn I > 0:
     item0.SetLevel(m)                    // 0x436720
     item0.Trigger(1.0 * I * B)           // 0x436230, Faktor 0x6b78fc = 1.0
     wenn item0.state == 0: Pendelprüfung (3.4)
-UpdateLeaderBoard()                      // 0x43eb00 (5)
+UpdateLeaderBoard()                      // 0x43eb00 (5 in punkte-rennablauf-hud.md)
 HUD SetMultiplier(m)                     // 0x4a7c70 -> 0x4a7990
 +0x18 = m
 ```
@@ -280,4 +280,6 @@ wenn s * +0x5c < 0 und |s| > 0.4 / 1.5 (= 0.2667 rad, 0x6b7930/0x6ccc0c):
 Sucht die Zone Typ 6 unter dem Auto: `Zone_Find 0x4436d0(Verwaltung 0x7372a0, Typ 6, Punkt = car+0x800, Auswahl = vtable+0x40
 von [car+0x2c])`. V: Aufruf und Register (0x43f0ee..0x43f11b), Zone_Find vergleicht Zone+0x18 (s8, -1 = immer) mit der Auswahl und
 prüft Hüllrechteck und Polygon gegen die xy an car+0x800. I: car+0x800 ist die Position, die Auswahl ist die Fahrtrichtung
-(rivals.md 8: vtable +0x40 der Racer = `[0x78a2fc]`; passt zu den Zonen mit Auswahl 0/1 in 5.3). Nur die Gegnerwertung (5.3) nutzt das.
+(rivals.md 8: vtable +0x40 der Racer = `[0x78a2fc]`; passt zu den Zonen mit Auswahl 0/1 in 5.3 in `punkte-rennablauf-hud.md`). Nur die Gegnerwertung (5.3) nutzt das.
+
+Weiter mit 4 bis 8 (Punkte, Rennablauf, HUD, Tabellen): [punkte-rennablauf-hud.md](punkte-rennablauf-hud.md).

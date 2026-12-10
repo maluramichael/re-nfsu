@@ -15,7 +15,7 @@ Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp` und `
 
 Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 = Strom 20 und Motorschleife C0U0): DirectSound-Puffer in 3 s mit 3,32 s Ton gefüllt, keine Unterläufe, kein DirectSound-Fehler. Angehört hat es noch niemand, das steht aus. Spektrogramm des dekodierten Menülieds: `audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte; Rauschen sähe gleichmäßig grau aus).
 
-## API
+## Dateien
 
 | Datei | Inhalt |
 |---|---|

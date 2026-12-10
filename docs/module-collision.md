@@ -18,25 +18,7 @@ Paket "collision" für Meilenstein 3 (`docs/xp-build.md`). Liest die Kollisionsd
 | `engine/physics/track_collision.h/.cpp` | `TrackCollision : GroundSource`, `SurfaceHit`, `SegmentHit`, `SphereContact`, `polygon_kind` |
 | `tests/test_collision.cpp` | 6 Testfälle gegen alle 31 TRACKB-Dateien |
 
-## API
-
-```cpp
-// assets/collision.h
-CollisionData d = CollisionData::load(chunk_file);          // wirft std::runtime_error bei fehlendem Chunk oder falschem Index
-d.polygons();                                               // std::vector<CollisionPolygon>, Zeile 0 ist ein Platzhalter
-const CollisionCell* c = d.find_cell(x, y);                 // nullptr, wenn dort keine Zelle liegt
-d.collect(min_x, min_y, max_x, max_y, indices);             // Polygone, deren Rechteck das Abfragerechteck berührt, ohne Doppelte
-
-// physics/track_collision.h
-TrackCollision coll = TrackCollision::load(chunk_file);
-GroundHit g;   coll.query(p, g);                            // GroundSource: höchste Bodenfläche bis p.z + 1.0
-SurfaceHit s;  coll.surface_below(p, s);                    // dasselbe mit Polygon, Flags, Oberflächenart
-               coll.surface_at(x, y, max_z, s);             // höchste Bodenfläche mit Höhe < max_z
-float z;       coll.ground_height_at(x, y, z);              // ohne Höhengrenze (wie 0x440ce0)
-SegmentHit h;  coll.sweep(from, to, polygon_kind::Wall, h); // erster Schnitt entlang einer Bewegung
-std::vector<SphereContact> cs;
-coll.sphere_contacts(center, radius, polygon_kind::Solid, cs);  // alle eindringenden Polygone
-```
+## Abfragen
 
 `polygon_kind` ist eine Bitmaske: `Ground` (befahrbar), `Wall` (Flag 2), `Flag8` (Flag 8, meist Decken), `Solid = Wall | Flag8`, `All`.
 

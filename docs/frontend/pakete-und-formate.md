@@ -30,7 +30,7 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `career_map.h/.cpp` | RACE MAP: Streckenkarte und Symbolreihe (`frontend/karriere-bildschirme.md`) |
 | `career_shop.h/.cpp`, `tuning_rows.h` | Leistungsteile der Karriere auf `MU_PerformanceStats.fng` |
 | `garage_screens.h/.cpp` | Garage: optisches Tuning (`module-garage.md`) |
-| `profile_screens.h/.cpp`, `text_entry.h` | USER PROFILE mit Namenseingabe (`frontend/autowahl-hintergrund-profile.md`), Liste und Spielstände in `engine/game/profiles` |
+| `profile_screens.h/.cpp`, `text_entry.h` | USER PROFILE mit Namenseingabe (`frontend/spielerprofile.md`), Liste und Spielstände in `engine/game/profiles` |
 | `post_race_screens.h/.cpp` | `PostRaceResults.fng` und `PostRaceMenu.fng` aus `INGAMEB.BUN` |
 | `race_results.h/.cpp` | Ergebniszeilen aus dem Rennen und Ablauf der Seiten nach dem Ziel |
 | `pause_menu.h/.cpp` | Pausemenü mit OPTIONS im Rennen (`frontend/optionen-und-pause.md`) |
@@ -40,28 +40,6 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `front_end.h/.cpp` | fertiges Modul: lädt Texturen/Schriften, Tasten mit Flankenerkennung, zeichnet |
 
 Tests: `tests/test_frontend.cpp` (Leser gegen FrontB.lzc, English.bin, GLOBALA/B, alle 184 Pakete aus FrontB.lzc, GLOBALB.BUN, InGameB.lzc lesen und 5 s abspielen), `tests/test_frontend_flow.cpp` (Skriptwerte, Navigation, ganzer Ablauf bis `RaceRequest`; mit `NFSU_FRONTEND_SHOT=<ordner>` zusätzlich Fenster und Bilder).
-
-## API
-
-```cpp
-namespace nfsu::frontend {
-struct RaceRequest { RaceMode mode; int track_id; bool reverse; };
-enum class MenuKey { Up, Down, Left, Right, Accept, Back, Customize, Delete, Quit };
-
-class FrontEnd {
-public:
-    FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
-    void handle_input(Window& window);         // Pfeile, Enter, Rücktaste (Flanken), bei der Namenseingabe Zeichen
-    void press(MenuKey key);
-    void update(float dt_seconds);
-    void draw(int width, int height);          // zwischen Device::begin_frame und end_frame
-    std::optional<RaceRequest> take_race_request();
-    const FrontEndFlow& flow() const;
-};
-}
-```
-
-`RaceMode` hat die Werte des Spiels (0 Circuit, 1 Sprint, 2 Lap KO, 3 Free Run, 4 Multiplayer, 5 Drag, 6 Drift). Unterhalb von `FrontEnd` sind `FrontEndFlow` (testbar ohne Fenster), `PackagePlayer` und `FengRenderer` einzeln nutzbar, z. B. für andere FEng-Bildschirme (Ladebildschirm, HUD-Pakete aus InGameB.lzc).
 
 ## Belegte Formatfakten
 
@@ -119,7 +97,7 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 - Antwortarten 1, 0x301 und 0x501 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
 - Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
 - Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge und Bestzeit, kein Rückwärts, keine Mehrstreckenliste. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
-- Hauptmenü: STATISTICS meldet "disabled", PLAY ONLINE "Server down" (`frontend/optionen-und-pause.md`). GO UNDERGROUND steht in `race/karriere.md`, CUSTOMIZE RIDE in `module-garage.md`.
+- Hauptmenü: PLAY ONLINE "Server down" (`frontend/optionen-und-pause.md`). GO UNDERGROUND steht in `race/karriere.md`, CUSTOMIZE RIDE in `module-garage.md`.
 - Escape schließt das Fenster (`Window::handle_message`), daher ist "Zurück" die Rücktaste.
 - Maus, DirectInput, Ton (`NotifySoundMessage`) fehlen.
 - Objekttypen außer 1, 2, 5, 9 (Film, Modell, Multi-Image) werden nicht gezeichnet; Objekte mit Flag 0x100000 (Bibliotheksverweis, FUN_00502840) werden wie normale gelesen.

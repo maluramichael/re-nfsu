@@ -2,7 +2,7 @@
 // Hintergrundszene des Frontends: das Auto fährt durch einen Tunnel (Hauptmenü, Autowahl, Garage).
 // Spezifikation nach dem Original (Szenenobjekt 0x746dd0, Init 0x4ada60, Straße 0x4ae530/0x4ae650, Tempo
 // 0x4ae222..0x4ae381, Kamera SelectCarCameraMover 0x486c80/0x4870c0/0x487680), am Dekompilat des Caliko06-Klons
-// (Commit 78f6fc3) gelesen; Einzelheiten in docs/frontend/autowahl-hintergrund-profile.md Abschnitt "Hintergrundszene".
+// (Commit 78f6fc3) gelesen; Einzelheiten in docs/frontend/hintergrundszene.md Abschnitt "Hintergrundszene".
 //
 // Stufe 1 des Nachbaus: Himmel, fünf Straßensegmente, Tempo mit Annäherung und Pendeln, Kamera aus dem
 // Parametersatz. Noch nicht: nasse Straße (TRFE_ROAD02_Z, Spiegelung), Umgebungskarte (TRFE_ROAD02_Y), Flares

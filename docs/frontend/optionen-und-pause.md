@@ -12,10 +12,8 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen; Funktionsname
 |---|---|
 | OPTIONS | Optionen (unten) |
 | PLAY ONLINE | Meldung 0xd97a0791 "The master server is currently down. Please try again later." (die Server gibt es nicht mehr; Wahl des Textes ist unsere) |
-| STATISTICS | Meldung 0xf3bd7d4e "Sorry, this feature is currently disabled." |
+| STATISTICS | `MU_UG_StatsScreen.fng` (`frontend/karriere-bildschirme.md`, Statistik) |
 | CUSTOMIZE RIDE | Garage (`module-garage.md`); ohne Karrieredaten dieselbe Meldung |
-
-STATISTICS ist nicht gebaut: der Bildschirm (0x4ea210) zeigt je Rennart Starts, Siege und Stilpunkte, dazu Niederlagen, Gesamtstrecke und Totalschäden aus Zählern des Fahrerprofils (0x7681a8 ff.). Der Karrierestand der Engine hält nur den Zustand je Event, daraus ließen sich keine richtigen Zahlen rechnen.
 
 ### Rubrikenwahl und Liste
 

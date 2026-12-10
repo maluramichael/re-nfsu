@@ -14,7 +14,7 @@ Kennzeichnung wie in den übrigen Notizen: **belegt** heißt, die Aussage steht 
 - Verfolgerkamera mit den Zeilen je Auto (fern, nah, hoch, Haube, Stoßstange), dem FOV aus der Tabelle des Spiels, der Blickmischung zwischen Fahrzeugachse und Fahrtrichtung und der Nivellierung nach einem Schnitt.
 - Fester innerer Teilschritt von 1/240 s. Gleiche Eingaben und gleiches `dt` ergeben bitgleiche Läufe (Test `vehicle_deterministic`).
 
-## Dateien und API
+## Dateien
 
 | Datei | Inhalt |
 |---|---|
@@ -23,26 +23,6 @@ Kennzeichnung wie in den übrigen Notizen: **belegt** heißt, die Aussage steht 
 | `engine/game/player_input.h/.cpp` | `GameAction`, `ActionState`, `InputSource`, `KeyboardSource`, `PlayerInput` |
 | `engine/scene/chase_camera.h/.cpp` | `ChaseTarget`, `chase_target_of(Vehicle)`, `ChaseCamera` |
 | `tests/test_vehicle.cpp` | 11 Testfälle gegen `GLOBALB.BUN`, `FlatGround` und eigene Testböden |
-
-Die wichtigsten Aufrufe:
-
-```cpp
-std::vector<CarInfo> load_car_infos(const ChunkFile& globalb);          // wirft bei fehlendem Chunk oder falschem Layout
-const CarInfo& find_car_info(const std::vector<CarInfo>&, const std::string& name);
-
-Vehicle(const CarInfo& info, const GroundSource& ground);              // kopiert info, ground muss länger leben
-void Vehicle::reset(Vec3 position, float heading);                     // auf den Boden unter position, heading 0 = +x
-void Vehicle::step(const VehicleControls& c, float dt);                // teilt intern in Schritte <= 1/240 s
-Mat4 Vehicle::world_matrix() const;                                    // Zeilen vorn, links, oben, Position (D3D-Konvention)
-// Zustand: position, velocity, heading, yaw_rate, speed, forward_speed, slip_angle, gear, rpm, clutch,
-// engine_output, steer_angle, grounded, wheel(i) (Last, Kräfte, Schlupf, blockiert, Drehwinkel)
-
-PlayerInput input; input.add_source(std::make_unique<KeyboardSource>(window));
-input.update(); input.controls(); input.pressed(GameAction::Camera);
-
-ChaseCamera cam(info); cam.set_ground(&ground); cam.update(chase_target_of(vehicle), dt);
-cam.view(); cam.fov_y(); cam.cycle_pov(); cam.cut();
-```
 
 Koordinaten: Welt Z oben (Caliko06 track.md). Fahrzeug x vorn, y links, z oben, Ursprung im Bezugspunkt der Radpositionen. Geprüft am RX7-Modell: die Bremslichter liegen bei x -2.15 (hinten = -x), die Radmitten bei z 0.12 mit Radius 0.316. Damit liegt der Boden bei z -0.196, und das Dach bei 1.01 sitzt 1.21 m über dem Boden (Höhe laut Daten 1.23). `world_matrix()` passt also direkt zu `GEOMETRY.BIN`. Die Richtung von y (links) ist aus symmetrischen Teilen nicht ablesbar und folgt der rechtshändigen Annahme.
 

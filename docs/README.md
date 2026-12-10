@@ -17,9 +17,10 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 
 | Datei | Inhalt |
 |---|---|
-| [race/rennablauf.md](race/rennablauf.md) | Rennzustände, Start, Lap Knock Out, API, Tests |
+| [race/rennablauf.md](race/rennablauf.md) | Rennzustände, Start, Lap Knock Out, Tests |
 | [race/streckendaten.md](race/streckendaten.md) | Formate: Route, Zonen, Marker, Streckenliste, Karriere-Events |
-| [race/ki-und-zeitfahrten.md](race/ki-und-zeitfahrten.md) | KI-Fahrer über ganze Rennen, Zeitfahrten und Zeitlimits |
+| [race/ki-rennen.md](race/ki-rennen.md) | KI-Fahrer über ganze Rennen |
+| [race/zeitfahrten.md](race/zeitfahrten.md) | Zeitfahrten, Zeitlimits, Prüffahrer |
 | [race/karriere.md](race/karriere.md) | Go Underground: Schichten, Regeln, Freischaltungen, Spielstand, Abweichungen |
 | [drift/ablauf-und-multiplikator.md](drift/ablauf-und-multiplikator.md) | Drift-Wertung: Eingänge, Intensität, Multiplikator, Bonusbelag |
 | [drift/punkte-rennablauf-hud.md](drift/punkte-rennablauf-hud.md) | Drift-Wertung: Punkte, Rennablauf, Drift-HUD, Tabellen |
@@ -34,9 +35,11 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 
 | Datei | Inhalt |
 |---|---|
-| [frontend/pakete-und-formate.md](frontend/pakete-und-formate.md) | FEng-Pakete (`.fng`), Schriften, Sprachtexte, Dateien und API des Frontends |
+| [frontend/pakete-und-formate.md](frontend/pakete-und-formate.md) | FEng-Pakete (`.fng`), Schriften, Sprachtexte, Dateien des Frontends |
 | [frontend/karriere-bildschirme.md](frontend/karriere-bildschirme.md) | RACE MAP, Willkommenstext, Prolog und erstes Auto, Statistik, Rangliste, Abspann |
-| [frontend/autowahl-hintergrund-profile.md](frontend/autowahl-hintergrund-profile.md) | Autowahl und Tuning, 3D-Hintergrundszene, Spielerprofile |
+| [frontend/autowahl.md](frontend/autowahl.md) | Autowahl und Tuning |
+| [frontend/hintergrundszene.md](frontend/hintergrundszene.md) | 3D-Hintergrundszene des Menüs |
+| [frontend/spielerprofile.md](frontend/spielerprofile.md) | Spielerprofile, Namenseingabe, Speichern |
 | [frontend/optionen-und-pause.md](frontend/optionen-und-pause.md) | Optionen, Hauptmenü, Tastenbelegung, Pausemenü, Ergebnis |
 | [module-garage.md](module-garage.md) | Optisches Tuning, Lack, Vinyls, Aufkleber, Style-Punkte, Rufsterne |
 | [module-hud.md](module-hud.md) | Rennanzeige: Drehzahlmesser, Zeiten, Countdown, Minimap |

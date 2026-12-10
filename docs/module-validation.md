@@ -60,25 +60,7 @@ Deckung = Anteil der Pixel, die nicht exakt die Löschfarbe haben. Unter 1 % gil
 
 Das Massen-Rendering läuft über denselben Weg: `car_scenario()` und `track_scenario()` erzeugen Szenarien (`load car X`, `camera orbit ...`, `shot w030` usw.).
 
-## API
-
-```cpp
-namespace nfsu::validation {
-FileCheck check_chunk_file(const std::string& game_dir, const std::string& rel);  // wirft nie
-TrackFiles resolve_track(const std::string& game_dir, const std::string& id);      // STREAM über 0x34108
-std::vector<std::string> find_chunk_files(const std::string& game_dir);
-Shard parse_shard(const std::string&);  bool in_shard(size_t, const Shard&);
-Scenario parse_scenario(const std::string& text, const std::string& name);
-class ScenarioRunner { void add_command(name, min, max, usage, Handler); std::vector<std::string> check(const Scenario&) const; void run(const Scenario&) const; };
-std::vector<uint8_t> encode_png(uint32_t w, uint32_t h, const std::vector<uint8_t>& rgb);
-struct Report { void add(const std::vector<Record>&); void finish(); std::string to_json() const; std::string to_html(double) const; };
-}
-namespace nfsu::validate {  // nur in validate/
-class Offscreen { Offscreen(int w, int h); bool begin(uint32_t rgb); void end(); Image capture(); };
-class Stage { void load_car(...); void load_track(...); void camera_*(...); void render(); bool metric(...) const;
-              std::vector<std::function<void(float)>> updaters; };
-}
-```
+## Erweiterungspunkte
 
 Erweiterungspunkte: neue Szenario-Befehle über `ScenarioRunner::add_command` (Ein- oder Zweiwortbefehle, etwa `race start`, `menu goto`), Simulation über `Stage::updaters` (bei `wait` je Schritt), neue Zahlen über `Stage::metric`, neue Satztypen im Bericht über `Report::add`.
 

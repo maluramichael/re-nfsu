@@ -1,6 +1,6 @@
 # re-nfsu
 
-Eigene Engine für Need for Speed Underground (PC, 2003) in C++, läuft bis hinunter auf Windows XP. Sie liest die Original-Spieldaten und baut das Spiel nach. Grundlage ist das Wissen aus dem Browser-Port von Caliko06 (Formate, Namen, Abläufe). Plan und Stand: `docs/xp-build.md`.
+Eigene Engine für Need for Speed Underground (PC, 2003) in C++, läuft bis hinunter auf Windows XP. Sie liest die Original-Spieldaten und baut das Spiel nach. Grundlage ist das Wissen aus dem Browser-Port von Caliko06 (Formate, Namen, Abläufe). Plan: `docs/xp-build.md`, Index aller Dokus: `docs/README.md`.
 
 Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLAUDE.local.md`, die nicht eingecheckt wird.
 

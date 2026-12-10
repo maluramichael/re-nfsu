@@ -1,4 +1,4 @@
-// Karriere-Zeitfahrten (docs/race/ki-und-zeitfahrten.md Abschnitt "Zeitfahrten"): Der Prüffahrer (game/racing_line.h)
+// Karriere-Zeitfahrten (docs/race/zeitfahrten.md Abschnitt "Zeitfahrten"): Der Prüffahrer (game/racing_line.h)
 // kommt ohne Zurücksetzen ins Ziel, und je Event steht neben seiner Zeit eine Rechnung, was die Fahrphysik hergäbe.
 // Standard: nur Event 7. NFSU_TEST_TIME_TRIALS=all fährt alle sieben (rund 6 Minuten).
 #include <algorithm>

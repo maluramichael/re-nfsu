@@ -35,7 +35,7 @@ Im Hintergrundmodus, mit `-autopilot`, `-showcase`, `-turbo` und `-shot` (Playbo
 - **Entwickler-Reiter** (Cheats, Teleporter, Entwicklerschalter, Playbook Abschnitt 37) gibt es noch nicht: Der Launcher hat keine Freischaltung dafür, und das Spiel hat keine Cheats. Das Gerüst unterstützt Zeilen mit `developer = true` (nur nach `set_developer(true)`).
 - **Original-Modus** (Playbook Abschnitt 11) gibt es in nfsu noch nicht; das Menü enthält ohnehin nur Einstellungen.
 - **Sprache**: Beschriftungen sind englisch wie der Launcher; die Hooks des Gerüsts erlauben später eine Übersetzung.
-- **Spielstände**: nur "Save career now"; das Wählen und Laden von Profilen läuft über die Menüs des Originals (`frontend/autowahl-hintergrund-profile.md`).
+- **Spielstände**: nur "Save career now"; das Wählen und Laden von Profilen läuft über die Menüs des Originals (`frontend/spielerprofile.md`).
 - Nur die erste Taste jeder Aktion ist im Menü belegbar; zweite Taste und Joystick bleiben im Launcher und im OPTIONS-Menü des Spiels.
 
 ## Aufbau

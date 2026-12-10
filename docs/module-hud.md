@@ -29,22 +29,9 @@ Der Hintergrund der Bilder ist eine Füllfarbe; im Rennen liegt die Anzeige übe
 
 `engine/frontend` ist unverändert und wird mitgenutzt (Paketleser, Abspieler, Schriften, Sprachtexte).
 
-## API
+## Zeiten
 
-```cpp
-namespace nfsu::hud {
-class Hud {
-public:
-    Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, const HudSettings& settings = {},
-        const std::string& language = "English");
-    void set_car(float max_rpm, float redline_rpm);   // Zifferblatt wählen (0x432a30), einmal je Auto
-    void update(const HudState& state, float dt_seconds);
-    void draw(int width, int height);                // zwischen Device::begin_frame und end_frame, nach der Szene
-};
-}
-```
-
-`HudState` (Auszug): `rpm`, `max_rpm`, `redline_rpm`, `speed` (m/s), `metric`, `gear` (-1 R, 0 N, 1..), `shift_pending`, `shift_up_rpm`, `shift_class`, `shift_light_mode`, `has_turbo`, `turbo_boost`, `nitro_seconds`, `laps_done`, `laps_total`, `open_route`, `lap_start_ticks`, `best_lap_ticks`, `last_lap_ticks`, `clock_ticks`, `race_ticks`, `finished`, `position`, `racers`, `countdown_begin`, `race_begin`, `countdown_step`, `wrong_way`, `race_over`, `racer_state`, `cars` (Karte), `camera_heading`, `start_x/y/heading`. Zeiten sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
+Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
 
 ## Exakt wie im Original
 
