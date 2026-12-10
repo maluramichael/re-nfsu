@@ -1,6 +1,7 @@
 #include "autopilot_glue.h"
 
 #include <windows.h>
+#include <algorithm>
 
 #include <cstdlib>
 #include <cstring>
@@ -15,7 +16,24 @@
 namespace nfsu::app {
 namespace {
 
-constexpr int kOverlayWidth = 256, kOverlayHeight = 32;  // Textur: Zweierpotenzen
+constexpr int kOverlayWidth = 512, kOverlayHeight = 128;  // Textur: Zweierpotenzen
+constexpr int kPad = 12;                                  // Rand im Textfeld, Pixel bei 1080 Zeilen
+
+// Der Schritt in Worten: Film, Menübildschirm, Fahrt (mit Rennart), Pause, Auswertung.
+std::string step_of(const autopilot::Scene& scene) {
+    if (scene.movie) return "Film";
+    if (scene.pause) return "Pause";
+    if (scene.results) return "Auswertung";
+    if (scene.menu) return std::string("Menü ") + frontend::screen_name(scene.menu->screen());
+    if (!scene.race) return "Laden";
+    if (!scene.run) return "Fahrt";
+    static const char* const kModes[] = {"Circuit", "Drag", "Sprint", "Drift", "Time Trial", "Knockout"};
+    const uint32_t mode = scene.run->event().mode;
+    std::string text = mode < 6 ? kModes[mode] : "Rennen";
+    if (scene.run->stage_count() > 1)
+        text += " " + std::to_string(scene.run->stage_index() + 1) + "/" + std::to_string(scene.run->stage_count());
+    return text + ": Fahrt";
+}
 
 autopilot::Settings settings_of(const Options& opt) {
     autopilot::Settings s;
@@ -42,17 +60,18 @@ int virtual_key(frontend::MenuKey key) {
 AutopilotGlue::AutopilotGlue(const Options& options) : pilot_(settings_of(options)) {}
 
 void AutopilotGlue::frame(Context& ctx, const Mode& mode, float dt) {
-    if (held_) {
-        // Erst loslassen, die nächste Taste frühestens im Bild danach.
-        ctx.window.inject_key(held_, false);
-        held_ = 0;
-        return;
-    }
     autopilot::Scene scene;
     mode.observe(scene);
     if (ctx.career) {
         scene.career = ctx.career->career.get();
         scene.run = ctx.career->run.get();
+    }
+    step_ = step_of(scene);
+    if (held_) {
+        // Erst loslassen, die nächste Taste frühestens im Bild danach.
+        ctx.window.inject_key(held_, false);
+        held_ = 0;
+        return;
     }
     const autopilot::Input in = pilot_.update(scene, dt);
     if (const uint32_t event = pilot_.take_event_start()) snapshot(ctx, event);
@@ -77,27 +96,41 @@ int AutopilotGlue::finish() {
     return pilot_.failed() ? 2 : pilot_.done() ? 0 : 3;  // 3: vorzeitig beendet (Fenster zu, -quit)
 }
 
-void AutopilotGlue::draw(IDirect3DDevice9* device) {
+void AutopilotGlue::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
     try {
         if (!surface_) surface_ = std::make_unique<VideoSurface>(device, kOverlayWidth, kOverlayHeight);
     } catch (const std::exception&) {
         return;
     }
-    const std::string text = pilot_.overlay();
+    const std::string text = pilot_.overlay() + "\n" + step_;
     if (text != shown_) {
         // Text mit GDI in eine Bitmap, die dann in die Textur kommt.
         const GdiBitmap bitmap(kOverlayWidth, kOverlayHeight);
         if (!bitmap.ok()) return;
         HDC dc = bitmap.dc();
-        SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+        const HFONT font = CreateFontW(-30, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0,
+                                       ANTIALIASED_QUALITY, 0, L"Tahoma");
+        const HGDIOBJ previous = SelectObject(dc, font);
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(255, 255, 255));
-        // "Ü" und Co. liegen im Text nicht vor; TextOutA reicht.
-        TextOutA(dc, 8, 8, text.c_str(), int(text.size()));
+        wchar_t wide[256];
+        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, wide, 256);
+        wide[255] = 0;
+        RECT size = {0, 0, 0, 0};
+        DrawTextW(dc, wide, -1, &size, DT_CALCRECT | DT_NOPREFIX);
+        text_width_ = std::min<int>(size.right + 2 * kPad, kOverlayWidth);
+        RECT box = {0, kPad, kOverlayWidth - kPad, kOverlayHeight};
+        DrawTextW(dc, wide, -1, &box, DT_RIGHT | DT_NOPREFIX);
+        SelectObject(dc, previous);
+        DeleteObject(font);
         if (bitmap.upload(*surface_)) shown_ = text;
     }
+    // Zwei Zeilen und Rand, oben rechts.
+    const float scale = float(screen_h) / 1080.0f;
+    const float w = float(text_width_) * scale, h = float(kOverlayHeight) * scale;
     setup_fixed_function(device);
-    surface_->draw({8, 8, float(kOverlayWidth), float(kOverlayHeight)});
+    surface_->draw({float(screen_w) - w - 16 * scale, 16 * scale, w, h},
+                   1.0f - float(text_width_) / float(kOverlayWidth));
 }
 
 }  // namespace nfsu::app

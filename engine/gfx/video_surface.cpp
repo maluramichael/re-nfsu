@@ -22,13 +22,13 @@ void VideoSurface::unlock() {
     texture_->UnlockRect(0);
 }
 
-void VideoSurface::draw(const ScreenRect& target) {
+void VideoSurface::draw(const ScreenRect& target, float u0) {
     struct Vertex {
         float x, y, z, rhw, u, v;
     };
     // -0,5: Texel- auf Pixelmitten (Direct3D 9).
     const float x0 = target.x - 0.5f, y0 = target.y - 0.5f, x1 = x0 + target.w, y1 = y0 + target.h;
-    const Vertex quad[4] = {{x0, y0, 0, 1, 0, 0}, {x1, y0, 0, 1, 1, 0}, {x0, y1, 0, 1, 0, 1}, {x1, y1, 0, 1, 1, 1}};
+    const Vertex quad[4] = {{x0, y0, 0, 1, u0, 0}, {x1, y0, 0, 1, 1, 0}, {x0, y1, 0, 1, u0, 1}, {x1, y1, 0, 1, 1, 1}};
 
     device_->SetVertexShader(nullptr);
     device_->SetPixelShader(nullptr);

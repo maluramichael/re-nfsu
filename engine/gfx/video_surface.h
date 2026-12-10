@@ -19,8 +19,8 @@ public:
     bool lock(uint8_t*& pixels, int& pitch);
     void unlock();
 
-    // Zwischen begin_frame und end_frame, mit fester Pipeline.
-    void draw(const ScreenRect& target);
+    // Zwischen begin_frame und end_frame, mit fester Pipeline. u0: linker Teil der Textur, der wegbleibt (0..1).
+    void draw(const ScreenRect& target, float u0 = 0);
 
 private:
     IDirect3DDevice9* device_;

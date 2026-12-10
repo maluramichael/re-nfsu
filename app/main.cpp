@@ -259,7 +259,7 @@ int run() {
         setup_fixed_function(device.get());
         mode->draw();
         internal_menu.draw(device.get(), device.width(), device.height());
-        if (pilot && opt.showcase) pilot->draw(device.get());
+        if (pilot && (opt.showcase || recorder)) pilot->draw(device.get(), device.width(), device.height());
         device.end_frame(!recorder);
         if (recorder) recorder->frame(device);
         if (!opt.shot_path.empty() && now >= opt.shot_at) {

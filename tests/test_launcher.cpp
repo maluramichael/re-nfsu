@@ -126,8 +126,9 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
               show.showcase_hold && show.showcase_window == std::vector<int>({10, 20, 800, 600}),
           "-showcase mit Kachel, Tempo, Ton und offenem Fenster");
     const nfsu::app::Options video = parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}}));
-    check(video.record_path == "v.mp4" && video.autopilot && !video.mute && video.fixed_dt == 1.0 / 60,
-          "-showcase-record: Autopilot mit festem Schritt, Ton an");
+    check(video.record_path == "v.mp4" && video.autopilot && !video.mute && video.fixed_dt == 1.0 / 60 &&
+              video.integer_scale == 0,
+          "-showcase-record: Autopilot mit festem Schritt, Ton an, Oberfläche in voller Höhe");
     bool silent = false;
     try {
         parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}, {"turbo", "1"}}));

@@ -218,6 +218,7 @@ Options parse_options(int argc, char** argv) {
         if (o.showcase || o.turbo || o.mute)
             throw std::runtime_error("-showcase-record excludes -showcase, -turbo and -mute\n" + std::string(usage()));
         o.autopilot = true;
+        o.integer_scale = 0;    // 2x ließe bei 1920x1080 ringsum Rand, so ist die Oberfläche 1440x1080
         o.fixed_dt = 1.0 / 60;  // ein Bild je Schritt, derselbe Schritt wie im Prüflauf mit -turbo
     }
     if (o.showcase) o.autopilot = true;

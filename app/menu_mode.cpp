@@ -219,16 +219,19 @@ void MenuMode::update_camera(float dt) {
     cam_t_ = std::min(cam_t_ + dt, cam_duration_);
 }
 
-// Das ganze Menü (Auto und FEng) liegt im 4:3-Rechteck der Oberfläche, außen die Ränder (BorderFill).
+// Die Oberfläche (FEng) liegt im 4:3-Rechteck, außen die Ränder (BorderFill). Auf einem Breitbild füllt die Szene
+// dahinter (Werkstatt und Auto) das ganze Bild: gleicher senkrechter Sichtwinkel, seitlich mehr.
 void MenuMode::draw() {
     IDirect3DDevice9* d3d = ctx_.device.get();
     const int sw = ctx_.device.width(), sh = ctx_.device.height();
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
+    const bool wide = (scene_ || car_) && sw * kVirtualHeight > sh * kVirtualWidth;
     if (scene_ || car_) {
         // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
         // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
-        const float x0 = std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
-        const float vw = std::min(ui.x + ui.w, float(sw)) - x0, vh = std::min(ui.y + ui.h, float(sh)) - y0;
+        const float x0 = wide ? 0.0f : std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
+        const float vw = (wide ? float(sw) : std::min(ui.x + ui.w, float(sw))) - x0;
+        const float vh = std::min(ui.y + ui.h, float(sh)) - y0;
         const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
         d3d->SetViewport(&vp);
         const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
@@ -258,7 +261,7 @@ void MenuMode::draw() {
         d3d->SetViewport(&full);
     }
     menu_.draw(ui);
-    border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
+    if (!wide) border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
 }
 
 }  // namespace nfsu::app

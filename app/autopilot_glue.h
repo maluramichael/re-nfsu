@@ -24,7 +24,8 @@ public:
     // Ergebnis ins Log (einmal); Exit-Code des Programms.
     int finish();
     // Einblendung "Rennen n/112, Hilfen: 1" oben links.
-    void draw(IDirect3DDevice9* device);
+    // Zähler und aktueller Schritt oben rechts, mit dem Bild skaliert.
+    void draw(IDirect3DDevice9* device, int screen_w, int screen_h);
 
 private:
     void snapshot(const Context& ctx, uint32_t event) const;
@@ -32,6 +33,8 @@ private:
     autopilot::Autopilot pilot_;
     int held_ = 0;  // gedrückte Taste, wird im nächsten Bild losgelassen
     std::unique_ptr<VideoSurface> surface_;
+    std::string step_;  // was der Autopilot gerade tut
+    int text_width_ = 0;
     std::string shown_;
     bool reported_ = false;
 };
