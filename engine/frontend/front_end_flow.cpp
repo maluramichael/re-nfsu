@@ -15,6 +15,7 @@
 #include "frontend/feng_text.h"
 #include "frontend/tuning_rows.h"
 #include "game/career.h"
+#include "game/magazines.h"
 
 namespace nfsu::frontend {
 namespace {
@@ -36,6 +37,7 @@ constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
 constexpr const char* kCredits = "Credits.fng";
 constexpr const char* kUgRank = "MU_UG_RankScreen.fng";
 constexpr const char* kUgStats = "MU_UG_StatsScreen.fng";
+constexpr const char* kMagazineGiveth = "MU_UG_MagazineGiveth.fng";
 constexpr const char* kUgExplained = "MU_UG_Explained.fng";
 constexpr const char* kChooseCar = "MU_UG_ChooseCareerCar.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
@@ -208,6 +210,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgStats     ? kUgStats
                        : screen == Screen::UgExplained ? kUgExplained
                        : screen == Screen::UgChooseCar ? kChooseCar
+                       : screen == Screen::UgMagazine  ? kMagazineGiveth
                        : screen == Screen::RideSelect  ? kRideSelect
                        : screen == Screen::Garage      ? garage_.package()
                        : screen == Screen::Profile     ? kProfile
@@ -246,6 +249,8 @@ void FrontEndFlow::show(Screen screen) {
         rank_.open(*player_, profiles_.current_name());
     } else if (screen == Screen::UgExplained) {
         player_->set_focus(find_named(*player_, "Accept_button"));
+    } else if (screen == Screen::UgMagazine) {
+        setup_magazine();
     } else if (screen == Screen::UgStats) {
         stats_.set_source(career_.career() ? &career_.career()->stats() : nullptr, &language_,
                           options_.settings().options.speed_in_mph);
@@ -276,6 +281,9 @@ void FrontEndFlow::show(Screen screen) {
         open_career_dialog();
     } else
         setup_garage_back(), show_tuning();
+    // Wartet ein Magazin, kommt es vor dem Knotenpunkt (0x4ab640); eine Meldung (Finale) hat Vorrang.
+    if (screen == Screen::UgMenu && !dialog_ && career_.career() && career_.career()->new_magazine() >= 0)
+        show(Screen::UgMagazine);
 }
 
 // Schnellrennen: Autos und Strecken, die ein Karriere-Event als Belohnung nennt, sind bis zu dessen Sieg gesperrt
@@ -456,6 +464,21 @@ void FrontEndFlow::open_career_dialog() {
     std::u16string filled = *text;
     filled.replace(at, 2, widen(std::to_string(career_.dialog_count())));
     set_named_text(*dialog_, "message_blurb", filled);
+}
+
+// "Hot Off The Press" (Füllung 0x4c90c0): Name und Kurztext des ersten wartenden Magazins. Das Cover setzt das Spiel
+// aus Chunk 0x30230 zusammen; das ist noch nicht gebaut, MagazineCover bleibt aus.
+void FrontEndFlow::setup_magazine() {
+    const int slot = career_.career()->new_magazine();
+    player_->set_label(find_named(*player_, "MagazineName"), magazine_name_key(slot));
+    player_->set_label(find_named(*player_, "MagazineBlurb"), magazine_blurb_key(slot));
+    player_->set_visible(find_named(*player_, "MagazineCover"), false);
+}
+
+void FrontEndFlow::close_magazine() {
+    career_.career()->magazine_shown(career_.career()->new_magazine());
+    save_ = true;
+    show(Screen::UgMenu);  // zeigt das nächste wartende
 }
 
 // GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
@@ -747,6 +770,9 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             if (!cars_.empty()) show(career_.buy_first_car(cars_[car_index_].name, cars_[car_index_].price));
             break;
         case Screen::UgRank:
+        case Screen::UgMagazine:
+            close_magazine();
+            break;
         case Screen::UgStats:
             break;  // eigene Tasten (press_options, press_profile)
     }
@@ -844,7 +870,7 @@ void FrontEndFlow::press(MenuKey key) {
             if (!handled && screen_ == before) {
                 if (screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::UgMap ||
                     screen_ == Screen::UgShop || screen_ == Screen::RideSelect || screen_ == Screen::Garage ||
-                    screen_ == Screen::UgChooseCar)
+                    screen_ == Screen::UgChooseCar || screen_ == Screen::UgMagazine)
                     on_accept(0);
                 else if (focus >= 0)
                     on_accept(player_->package().objects[focus].hash);
@@ -868,6 +894,8 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::UgMenu);
             else if (screen_ == Screen::UgStats)
                 show(stats_from_);
+            else if (screen_ == Screen::UgMagazine)
+                close_magazine();
             else if (screen_ == Screen::UgExplained)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::UgChooseCar)

@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include "game/car_reputation.h"
+#include "game/magazines.h"
 
 namespace nfsu {
 namespace {
@@ -44,6 +45,7 @@ void Career::begin_prolog(int difficulty) {
     bought_ = {};
     levels_ = {};
     garage_.new_career();
+    magazines_ = announce_ = 0;
     car_.clear();
     set_difficulty(difficulty);
     active_ = true;
@@ -278,7 +280,19 @@ void Career::win_event(uint32_t id, int difficulty) {
         const float purse = e->purse[difficulty < 0 ? 0 : (difficulty > 2 ? 2 : difficulty)];
         cash_ += purse;  // WinEvent 0x5a0dc0: nur der Sieg zahlt, kein Geld für Platz 2 und 3
         earned_ += purse;
+        for (const CareerReward& r : e->rewards) {
+            const int slot = r.kind == 1 ? magazine_slot(r.value) : -1;
+            if (slot < 0 || has_magazine(slot)) continue;
+            magazines_ |= 1u << slot;
+            announce_ |= 1u << slot;
+        }
     }
+}
+
+int Career::new_magazine() const {
+    for (int slot = 0; slot < kMagazineSlots; ++slot)
+        if ((announce_ >> slot) & 1u) return slot;
+    return -1;
 }
 
 void Career::quit_event(uint32_t id) {
@@ -299,6 +313,7 @@ std::string Career::save() const {
     for (uint8_t s : status_) body << char('0' + s);
     body << "\n" << garage_.save();
     if (style_points_) body << "style " << style_points_ << "\n";
+    if (magazines_) body << "magazines " << magazines_ << " " << announce_ << "\n";
     if (stats_.starts() > 0) stats_.write(body);
     const std::string text = body.str();
     char sum[32];
@@ -319,6 +334,7 @@ bool Career::load(const std::string& text) {
     int difficulty = 1, active = 1, style = 0;  // style fehlt in Ständen vor Karte 3555
     Garage garage;
     RaceStats stats;  // fehlt in Ständen vor Karte 3367
+    uint32_t magazines = 0, announce = 0;
     while (in >> key) {
         bool known = false;
         if (!garage.load_line(key, in, known)) return false;
@@ -343,6 +359,8 @@ bool Career::load(const std::string& text) {
             in >> levels;
         else if (key == "style")
             in >> style;
+        else if (key == "magazines")
+            in >> magazines >> announce;
         else if (key == "stats")
             stats.read(in);
     }
@@ -371,6 +389,8 @@ bool Career::load(const std::string& text) {
     garage_ = std::move(garage);
     style_points_ = style > 0 ? style : 0;
     stats_ = stats;
+    magazines_ = magazines;
+    announce_ = announce & magazines;
     open_.clear();
     return true;
 }

@@ -11,8 +11,10 @@
 #include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/front_end_flow.h"
+#include "frontend/language.h"
 #include "game/career.h"
 #include "game/career_race.h"
+#include "game/magazines.h"
 
 using namespace nfsu;
 using namespace nfsu::frontend;
@@ -375,4 +377,57 @@ NFSU_TEST_DATA(career_welcome_screen) {
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::MainMenu && !c.active() && !flow.take_save_request(),
           "Exit: zurück, keine Karriere");
+}
+
+NFSU_TEST_DATA(career_magazines) {
+    Career c = load_career(game_dir);
+    std::set<int> slots;
+    for (const CareerEvent& e : c.events())
+        for (const CareerReward& r : e.rewards)
+            if (r.kind == 1) slots.insert(magazine_slot(r.value));
+    check(slots.size() == 11 && *slots.begin() == 0 && *slots.rbegin() == 10,
+          "die 11 Magazin-Belohnungen der Events sind die Plätze 0..10");
+
+    c.new_game("MIATA", 1, 9500);
+    check(c.new_magazine() == -1, "neue Karriere ohne Magazin");
+    c.start_event(19), c.win_event(19, 1);
+    const int slot = c.new_magazine();
+    check(slot >= 0 && c.has_magazine(slot), "der Sieg in Event 19 bringt ein Magazin");
+    Career loaded = load_career(game_dir);
+    check(loaded.load(c.save()) && loaded.has_magazine(slot) && loaded.new_magazine() == slot,
+          "Magazin und Ankündigung stehen im Spielstand");
+    loaded.magazine_shown(slot);
+    check(loaded.new_magazine() == -1 && loaded.has_magazine(slot), "gezeigt heißt nicht verloren");
+
+    const LanguageTable english = LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
+    std::set<std::u16string> blurbs;
+    for (int i = 0; i < kMagazineSlots; ++i) {
+        const std::u16string* name = english.find(magazine_name_key(i));
+        const std::u16string* blurb = english.find(magazine_blurb_key(i));
+        check(name != nullptr && blurb != nullptr, "jeder Platz hat Name und Kurztext");
+        if (blurb) blurbs.insert(*blurb);
+    }
+    check(blurbs.size() == 27, "27 verschiedene Kurztexte");
+    check(to_utf8(*english.find(magazine_name_key(2))) == "Chrom & Flammen", "Platz 2 wie im Original");
+}
+
+NFSU_TEST_DATA(career_magazine_popup) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career c = load_career(game_dir);
+    c.new_game("MIATA", 1, 9500);
+    c.start_event(19), c.win_event(19, 1);
+    flow.set_career(&c);
+    flow.open_underground_menu();
+    flow.update(500);
+    check(flow.screen() == Screen::UgMagazine, "vor dem Knotenpunkt erscheint das gewonnene Magazin");
+    if (flow.screen() != Screen::UgMagazine) return;
+    const PackagePlayer* popup = &flow.player();
+    for (const char* n : {"MagazineName", "MagazineBlurb", "MagazineCover"})
+        check(popup->package().find_object(feng_hash(n)) >= 0, std::string("MU_UG_MagazineGiveth hat ") + n);
+    flow.take_save_request();
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::UgMenu && c.new_magazine() == -1 && flow.take_save_request(),
+          "OK schließt, merkt und speichert");
+    flow.open_underground_menu();
+    check(flow.screen() == Screen::UgMenu, "dasselbe Magazin kommt nicht zweimal");
 }

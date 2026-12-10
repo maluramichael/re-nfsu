@@ -52,3 +52,10 @@ Noch offen im Knotenpunkt: MAGAZINES (`MU_UG_MagazineScreen.fng`). Test: `nfsu_t
 `frontend/credits_screen`: OPTIONS, CREDITS zeigt `Credits.fng`. Die Zeilen sind `CREDITS_LINE_00000` bis `00999` aus den Sprachtexten, ohne 766 bis 781 (0x4d6f40). Sie laufen von y = 240 mit 30 Einheiten je Sekunde nach oben (0x6b6ae4) und verschwinden über y = -250 (0x6ccc84). Vorsilben `$HEADERBIG$` und `$HEADERSMALL$` sind Überschriften (Farbe 0xa0cfe9f2, Namen 0xc8549ab4). Die Objekte `NameLine` des Pakets sind der Vorrat an Textfeldern. Zeilenabstände sind eigene Werte.
 
 Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerExtroFMV.fng`), dann das Untergrundmenü mit dem Glückwunschdialog (0xb0e803e8), nach OK `MU_UG_RankScreen.fng`. Den Abspann startet es dort nicht von selbst; er liegt nur unter OPTIONS, CREDITS (0x4d4610). Nach OK kommt die Rangliste (Abschnitt "Rangliste"), von dort führt Zurück in den Knotenpunkt, ohne die Meldung noch einmal zu zeigen.
+
+## Magazine
+
+- 27 Plätze (Tabelle 0x744aa0, `game/magazines.h`): `MAGAZINE_RACE_1..11` auf 0..10 (Belohnung Art 1 von 11 Events), `MAGAZINE_TASK_1..16` auf 11..26 (Teilestufen, Ruf, Streckenrekorde, Online-Ruf).
+- Ein Sieg trägt die Belohnung ein und merkt sie zum Zeigen vor (Spielstandzeile `magazines`). Vor dem Knotenpunkt kommt `MU_UG_MagazineGiveth.fng` mit Name und Kurztext.
+- Die Sprachschlüssel sind ein gemeinsamer Anfang plus Nummer; nur `RACE_3` und `TASK_13` haben im Original den Namen vertauscht (0x6fa120).
+- Offen: Das Cover (Chunk 0x30230 in `GLOBALB.BUN`, `MAGAZINE_TEXTURES.BIN`) wird nicht zusammengesetzt, `MagazineCover` bleibt aus und "View Magazine" tut nichts. Der Bildschirm MAGAZINES im Knotenpunkt fehlt, die 16 Aufgaben-Magazine werden noch nicht vergeben.

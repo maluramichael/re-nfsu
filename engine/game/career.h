@@ -108,6 +108,12 @@ public:
     Garage& garage() { return garage_; }
     const Garage& garage() const { return garage_; }
 
+    // Magazine (game/magazines.h): ein Sieg trägt die Magazin-Belohnung des Events ein (WinEvent 0x5a0dc0,
+    // 0x5a0b40). new_magazine liefert den nächsten noch nicht gezeigten Platz, -1 wenn keiner wartet.
+    bool has_magazine(int slot) const { return (magazines_ >> slot) & 1u; }
+    int new_magazine() const;
+    void magazine_shown(int slot) { announce_ &= ~(1u << slot); }
+
     // Style-Punkte (Profil +0x210, Ghidra 0x758ad4): schalten Vinyls frei (assets/style_rewards.h). Die Rennen
     // vergeben sie (game/style_points.h), verbucht wird nach den Ergebnisseiten, auch im Schnellrennen.
     int style_points() const { return style_points_; }
@@ -150,6 +156,7 @@ private:
     std::string car_;
     int difficulty_ = 1;
     int style_points_ = 0;
+    uint32_t magazines_ = 0, announce_ = 0;  // ein Bit je Platz
     RaceStats stats_;
     Garage garage_;
 };

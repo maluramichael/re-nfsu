@@ -163,6 +163,8 @@ private:
     bool car_locked() const;
     bool track_locked() const;
     void open_career_dialog();
+    void setup_magazine();
+    void close_magazine();
     void open_dialog(uint32_t message, bool question);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
     enum class Question { None, DeleteProfile, LogOut, Quit, Garage };
