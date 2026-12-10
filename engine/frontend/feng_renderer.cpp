@@ -268,12 +268,22 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, c
     d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
     d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
     d->SetFVF(kFvf);
+    // Auf das Rechteck der Oberfläche beschneiden: Die Pakete halten Objekte außerhalb von 640x480 bereit
+    // (Platzhalter wie "lay menubar"), die auf einem Breitbild sonst neben dem 4:3-Bild stünden.
+    D3DVIEWPORT9 vp;
+    d->GetViewport(&vp);
+    const RECT clip = {LONG((std::max)(screen.x, float(vp.X))), LONG((std::max)(screen.y, float(vp.Y))),
+                       LONG((std::min)(screen.x + screen.w, float(vp.X + vp.Width))),
+                       LONG((std::min)(screen.y + screen.h, float(vp.Y + vp.Height)))};
+    d->SetScissorRect(&clip);
+    d->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
     for (const DrawItem& item : items) {
         for (const Quad& q : item.quads) {
             d->SetTexture(0, q.texture);
             d->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, q.v, sizeof(Vertex));
         }
     }
+    d->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
     d->SetTexture(0, nullptr);
     d->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);

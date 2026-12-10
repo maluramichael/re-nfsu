@@ -24,7 +24,33 @@ std::string step_of(const autopilot::Scene& scene) {
     if (scene.movie) return "Film";
     if (scene.pause) return "Pause";
     if (scene.results) return "Auswertung";
-    if (scene.menu) return std::string("Menü ") + frontend::screen_name(scene.menu->screen());
+    if (scene.menu) {
+        using frontend::Screen;
+        switch (scene.menu->screen()) {
+            case Screen::Profile:
+                return "Profil";
+            case Screen::MainMenu:
+                return "Hauptmenü";
+            case Screen::UgExplained:
+                return "Karriere: Einführung";
+            case Screen::UgChooseCar:
+                return "Karriere: Autowahl";
+            case Screen::UgMenu:
+                return "Karriere";
+            case Screen::UgMap:
+                return "Karriere: Karte";
+            case Screen::UgBriefing:
+                return "Karriere: Briefing";
+            case Screen::UgShop:
+                return "Karriere: Teile";
+            case Screen::UgMagazine:
+                return "Karriere: Magazin";
+            case Screen::Credits:
+                return "Abspann";
+            default:
+                return std::string("Menü ") + frontend::screen_name(scene.menu->screen());
+        }
+    }
     if (!scene.race) return "Laden";
     if (!scene.run) return "Fahrt";
     static const char* const kModes[] = {"Circuit", "Drag", "Sprint", "Drift", "Time Trial", "Knockout"};
