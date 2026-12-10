@@ -55,7 +55,8 @@ Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerE
 
 ## Magazine
 
-- 27 Plätze (Tabelle 0x744aa0, `game/magazines.h`): `MAGAZINE_RACE_1..11` auf 0..10 (Belohnung Art 1 von 11 Events), `MAGAZINE_TASK_1..16` auf 11..26 (Teilestufen, Ruf, Streckenrekorde, Online-Ruf).
+- 27 Plätze (Tabelle 0x744aa0, `game/magazines.h`): `MAGAZINE_RACE_1..11` auf 0..10 (Belohnung Art 1 von 11 Events), `MAGAZINE_TASK_1..16` auf 11..26: Leistungsstufen 1..3 (TASK_1..3), erster Rufstern (4), Optikstufen (5..8), Streckenrekorde (9..12), Online-Ruf (13..16, ohne Server unerreichbar).
+- TASK_1..4 werden beim Betreten des Knotenpunkts geprüft: alle neun Leistungspfade auf der Stufe (0x51aed0), Rufsterne des Karriereautos mindestens 1 (0x51b382).
 - Ein Sieg trägt die Belohnung ein und merkt sie zum Zeigen vor (Spielstandzeile `magazines`). Vor dem Knotenpunkt kommt `MU_UG_MagazineGiveth.fng` mit Name und Kurztext.
 - Die Sprachschlüssel sind ein gemeinsamer Anfang plus Nummer; nur `RACE_3` und `TASK_13` haben im Original den Namen vertauscht (0x6fa120).
-- Offen: Das Cover (Chunk 0x30230 in `GLOBALB.BUN`, `MAGAZINE_TEXTURES.BIN`) wird nicht zusammengesetzt, `MagazineCover` bleibt aus und "View Magazine" tut nichts. Der Bildschirm MAGAZINES im Knotenpunkt fehlt, die 16 Aufgaben-Magazine werden noch nicht vergeben.
+- Offen: Das Cover (Chunk 0x30230 in `GLOBALB.BUN`, `MAGAZINE_TEXTURES.BIN`) wird nicht zusammengesetzt, `MagazineCover` bleibt aus und "View Magazine" tut nichts. Der Bildschirm MAGAZINES im Knotenpunkt fehlt. Optikstufen und Streckenrekorde (TASK_5..12, Bedingungen ab 0x51b3e4 und 0x51b8d0) werden noch nicht vergeben.

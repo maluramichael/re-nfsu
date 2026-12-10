@@ -112,6 +112,8 @@ public:
     // 0x5a0b40). new_magazine liefert den nächsten noch nicht gezeigten Platz, -1 wenn keiner wartet.
     bool has_magazine(int slot) const { return slot >= 0 && slot < 32 && (magazines_ >> slot) & 1u; }
     int new_magazine() const;
+    // Magazine für Aufgaben, die der Stand jetzt erfüllt (Leistungsteile, erster Rufstern).
+    void award_task_magazines();
     void magazine_shown(int slot) {
         if (slot >= 0 && slot < 32) announce_ &= ~(1u << slot);
     }
@@ -144,6 +146,7 @@ public:
 
 private:
     bool unlocked(uint32_t kind, uint32_t value, uint32_t arg) const;
+    void grant_magazine(int slot);  // nur beim ersten Mal, dann angekündigt
     void open_cash_event();
 
     std::vector<CareerEvent> events_;

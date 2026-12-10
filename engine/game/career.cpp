@@ -282,11 +282,23 @@ void Career::win_event(uint32_t id, int difficulty) {
         earned_ += purse;
         for (const CareerReward& r : e->rewards) {
             const int slot = r.kind == 1 ? magazine_slot(r.value) : -1;
-            if (slot < 0 || has_magazine(slot)) continue;
-            magazines_ |= 1u << slot;
-            announce_ |= 1u << slot;
+            grant_magazine(slot);
         }
     }
+}
+
+void Career::grant_magazine(int slot) {
+    if (slot < 0 || has_magazine(slot)) return;
+    magazines_ |= 1u << slot;
+    announce_ |= 1u << slot;
+}
+
+// MAGAZINE_TASK_n liegt auf Platz 10 + n. TASK_1..3: alle Leistungspfade mindestens auf Stufe n (0x51aed0, die
+// Optik-Pfade 9 und 10 zählen nicht). TASK_4: ein Rufstern (0x51b382, Schwelle 1,0 aus 0x6cc7bc).
+void Career::award_task_magazines() {
+    const int lowest = *std::min_element(levels_.begin(), levels_.begin() + kUpgradePaths);
+    for (int level = 1; level <= lowest; ++level) grant_magazine(kMagazineRaceSlots - 1 + level);
+    if (car_stars() >= 1.0f) grant_magazine(kMagazineRaceSlots - 1 + 4);
 }
 
 int Career::new_magazine() const {

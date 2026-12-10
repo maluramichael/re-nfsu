@@ -400,6 +400,15 @@ NFSU_TEST_DATA(career_magazines) {
     loaded.magazine_shown(slot);
     check(loaded.new_magazine() == -1 && loaded.has_magazine(slot), "gezeigt heißt nicht verloren");
 
+    for (uint32_t id = 1; id <= 113; ++id)
+        if (c.event(id)) c.start_event(id), c.win_event(id, 1);
+    c.award_task_magazines();
+    check(!c.has_magazine(11), "ohne Leistungsteile kein Aufgaben-Magazin");
+    c.buy_unlocked_upgrades();
+    c.award_task_magazines();
+    check(c.has_magazine(11) && c.has_magazine(12) && c.has_magazine(13),
+          "alle Leistungsteile bringen die Magazine der Stufen 1 bis 3");
+
     const LanguageTable english = LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
     std::set<std::u16string> blurbs;
     for (int i = 0; i < kMagazineSlots; ++i) {

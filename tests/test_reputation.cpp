@@ -161,6 +161,8 @@ NFSU_TEST_DATA(reputation_tournament_lock) {
     c.buy_unlocked_upgrades();
     check(c.entry_lock(14) == EntryLock::Stars, "Turnier 14 mit Serienauto gesperrt, auch nach reset()");
     check(buy_stars(d, c, 1.0f) && c.entry_lock(14) != EntryLock::Stars, "mit einem Stern frei");
+    c.award_task_magazines();
+    check(c.has_magazine(14), "erster Stern bringt das Magazin MAGAZINE_TASK_4");
 }
 
 namespace {
@@ -172,9 +174,10 @@ std::string briefing_notice(const Data& d, const std::string& game_dir, uint32_t
     c.new_game(d.miata().name, 1, d.miata().price);
     for (uint32_t id = 1; id < event; ++id)
         if (c.event(id)) c.start_event(id), c.win_event(id, 1);
-    while (c.new_magazine() >= 0) c.magazine_shown(c.new_magazine());  // Magazinbildschirme kämen sonst zuerst
     c.refresh_open_events();
     c.buy_unlocked_upgrades();
+    c.award_task_magazines();
+    while (c.new_magazine() >= 0) c.magazine_shown(c.new_magazine());  // Magazinbildschirme kämen sonst zuerst
     flow.set_career(&c);
     const auto press = [&](MenuKey key) {
         flow.press(key);

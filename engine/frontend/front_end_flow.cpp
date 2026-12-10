@@ -282,8 +282,10 @@ void FrontEndFlow::show(Screen screen) {
     } else
         setup_garage_back(), show_tuning();
     // Wartet ein Magazin, kommt es vor dem Knotenpunkt (0x4ab640); eine Meldung (Finale) hat Vorrang.
-    if (screen == Screen::UgMenu && !dialog_ && career_.career() && career_.career()->new_magazine() >= 0)
-        show(Screen::UgMagazine);
+    if (screen == Screen::UgMenu && !dialog_ && career_.career()) {
+        career_.career()->award_task_magazines();
+        if (career_.career()->new_magazine() >= 0) show(Screen::UgMagazine);
+    }
 }
 
 // Schnellrennen: Autos und Strecken, die ein Karriere-Event als Belohnung nennt, sind bis zu dessen Sieg gesperrt
