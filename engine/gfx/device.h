@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "gfx/com_ptr.h"
 
@@ -29,7 +30,8 @@ public:
 
     // false, wenn das Gerät gerade verloren ist und dieses Bild ausfallen muss.
     bool begin_frame(uint32_t clear_argb);
-    void end_frame();
+    // present false: nur die Szene schließen (Aufnahme: kein Warten auf VSync, Bildpuffer bleibt gültig).
+    void end_frame(bool present = true);
     // Fenster und randlos: Bildpuffer folgt der Zeichenfläche. Im exklusiven Vollbild ohne Wirkung.
     void resize(int width, int height);
 
@@ -43,6 +45,8 @@ public:
 
     // Schreibt den aktuellen Bildpuffer als 24-Bit-BMP (nach end_frame aufrufen). false bei Fehler.
     bool save_screenshot(const std::string& path);
+    // Der Bildpuffer als BGRA, Zeilen von oben nach unten. false bei Fehler.
+    bool read_back_buffer(std::vector<uint8_t>& bgra);
 
     int width() const { return static_cast<int>(params_.BackBufferWidth); }
     int height() const { return static_cast<int>(params_.BackBufferHeight); }

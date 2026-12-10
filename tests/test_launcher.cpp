@@ -116,7 +116,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
     // -career und -profiles schließen sich aus, der Autopilot und die Schaufenster-Schalter vertragen sich nicht mit
     // dem Direktstart: sie werden unten für sich geprüft.
-    check(v.size() + 7 == engine_switches().size(), "der Test setzt jeden Schalter");
+    check(v.size() + 8 == engine_switches().size(), "der Test setzt jeden Schalter");
     const nfsu::app::Options show = parse_command_line(engine_arguments("D:\\x", {{"showcase", "1"},
                                                                                   {"showcase-window", "10,20,800,600"},
                                                                                   {"showcase-speed", "4"},
@@ -125,6 +125,16 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(show.showcase && show.autopilot && show.showcase_speed == 4 && show.showcase_sound && !show.mute &&
               show.showcase_hold && show.showcase_window == std::vector<int>({10, 20, 800, 600}),
           "-showcase mit Kachel, Tempo, Ton und offenem Fenster");
+    const nfsu::app::Options video = parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}}));
+    check(video.record_path == "v.mp4" && video.autopilot && !video.mute && video.fixed_dt == 1.0 / 60,
+          "-showcase-record: Autopilot mit festem Schritt, Ton an");
+    bool silent = false;
+    try {
+        parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}, {"turbo", "1"}}));
+    } catch (const std::exception&) {
+        silent = true;
+    }
+    check(silent, "-showcase-record und -turbo zusammen werden abgelehnt");
     const nfsu::app::Options pilot = parse_command_line(engine_arguments("D:\\x", {{"autopilot", "1"}}));
     check(pilot.autopilot && !pilot.showcase && pilot.background && !pilot.profile_dir.empty() &&
               pilot.over_power > 1 && pilot.over_grip > 1,

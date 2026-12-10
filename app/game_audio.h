@@ -24,12 +24,16 @@ namespace nfsu::app {
 
 class GameAudio {
 public:
-    GameAudio(HWND window, const std::string& data_dir, bool mute);
+    // record: kein Tongerät, der Mischer wird von der Aufnahme (app/recorder.h) gepumpt.
+    GameAudio(HWND window, const std::string& data_dir, bool mute, bool record = false);
     ~GameAudio();
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;
 
-    bool available() const { return device_ != nullptr; }
+    bool available() const { return mixer_ != nullptr; }
+    audio::Mixer* mixer() { return mixer_; }
+    // Aufnahme: kein Tongerät, also auch kein Vorlauf, den der Film ausgleichen müsste.
+    bool offline() const { return offline_ != nullptr; }
     // Die sechs Regler aus OPTIONS > AUDIO, wirken sofort, auch auf laufende Stimmen.
     void set_volumes(const GameOptions& options);
 
@@ -62,6 +66,8 @@ public:
 private:
     std::string data_dir_;
     std::unique_ptr<audio::AudioDevice> device_;
+    std::unique_ptr<audio::Mixer> offline_;
+    audio::Mixer* mixer_ = nullptr;  // der Mischer von device_ oder offline_, nullptr ohne Ton
     audio::MusicPlaylist playlist_;
     std::shared_ptr<audio::StreamBank> music_bank_;
     // Alle drei halten Stimmen oder den Mischer des Geräts: vor ihm abbauen.

@@ -77,7 +77,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]
          [-skipintro | -intro] [-movie <name>]
-         [-autopilot | -showcase [-showcase-window x,y,b,h] [-showcase-speed 0.5..20] [-showcase-sound] [-showcase-hold]]
+         [-autopilot | -showcase [-showcase-window x,y,b,h] [-showcase-speed 0.5..20] [-showcase-sound] [-showcase-hold] | -showcase-record <video.mp4>]
 ```
 
 `-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Im Menü wählt man nach der Strecke das Auto (MU_QuickRaceCarSelect.fng über GarageMain.fng, Auto in 3D mit Frontend-Licht) und mit C die Stufen der neun Leistungspfade (MU_PerformanceStats.fng); Auto und Stufen gehen ins Rennen, die KI übernimmt die Stufen.

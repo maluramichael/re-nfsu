@@ -36,6 +36,7 @@
 #include "platform/window.h"
 #include "race_mode.h"
 #include "re/mem_limit.h"
+#include "recorder.h"
 #include "viewer_modes.h"
 
 namespace nfsu::app {
@@ -131,6 +132,7 @@ int run() {
     Display display(settings.display, opt.background || opt.showcase, ini);
     int win_w = 0, win_h = 0;
     display.initial_size(win_w, win_h);
+    const bool recording = !opt.record_path.empty();
     settings.display.width = win_w;  // OPTIONS zeigt die Größe, die gilt, auch ohne Eintrag in der ini
     settings.display.height = win_h;
     // Zuschauen: erst unsichtbar anlegen, dann ohne Fokus auf die Kachel (im Hintergrundmodus bleibt es hinten).
@@ -145,10 +147,16 @@ int run() {
             window.show_tile(40, 40, win_w, win_h);
         window.take_resized();
     }
-    Device device(window.handle(), window.width(), window.height());
+    // Die Aufnahme zeichnet in ihrer eigenen Größe, das Fenster bleibt versteckt.
+    if (recording) settings.display.width = Recorder::kWidth, settings.display.height = Recorder::kHeight;
+    Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
+                  recording ? Recorder::kHeight : window.height());
     display.open(window, device);
     GameAudio audio(window.handle(), opt.data_dir,
-                    opt.mute || (opt.background && !opt.showcase_sound));  // nach dem Fenster: wird vor ihm zerstört
+                    opt.mute || (opt.background && !opt.showcase_sound && !recording),  // nach dem Fenster:
+                    recording);                                                         // wird vor ihm zerstört
+    std::unique_ptr<Recorder> recorder;
+    if (recording) recorder = std::make_unique<Recorder>(opt.record_path, *audio.mixer());
     audio.set_volumes(settings.options);
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings};
@@ -195,7 +203,7 @@ int run() {
             display.apply_request(window, device);
             settings.display = display.settings();
         }
-        if (window.take_resized()) {
+        if (window.take_resized() && !recorder) {
             mode->release_device_resources();  // D3DPOOL_DEFAULT-Ziele (Cubemap, Spiegelung, Unschärfe) vor dem Reset
             device.resize(window.width(), window.height());
         }
@@ -220,10 +228,14 @@ int run() {
         audio.update();  // EA Trax: nächstes Lied, wenn eines zu Ende ist
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse() && !menu_open);
         if (pilot && pilot->done()) {
-            if (!reported) exit_code = pilot->finish(), reported = true, done_at = wall_clock.seconds();
-            // Zuschauen: "fertig" eine Weile zeigen (echte Zeit, nicht -showcase-speed), dann selbst beenden; mit
-            // -showcase-hold bleibt das Fenster, bis es geschlossen wird.
-            if (!watched || (!opt.showcase_hold && wall_clock.seconds() - done_at >= kShowEnd)) break;
+            if (!reported)
+                exit_code = pilot->finish(), reported = true, done_at = recorder ? simulated : wall_clock.seconds();
+            // Aufnahme: das Ende noch kurz stehen lassen (Spielzeit).
+            if (recorder && simulated - done_at < 3) {
+            } else
+                // Zuschauen: "fertig" eine Weile zeigen (echte Zeit, nicht -showcase-speed), dann selbst beenden; mit
+                // -showcase-hold bleibt das Fenster, bis es geschlossen wird.
+                if (!watched || (!opt.showcase_hold && wall_clock.seconds() - done_at >= kShowEnd)) break;
         }
         if (next) {
             if (next->mode == "quit") break;
@@ -248,7 +260,8 @@ int run() {
         mode->draw();
         internal_menu.draw(device.get(), device.width(), device.height());
         if (pilot && opt.showcase) pilot->draw(device.get());
-        device.end_frame();
+        device.end_frame(!recorder);
+        if (recorder) recorder->frame(device);
         if (!opt.shot_path.empty() && now >= opt.shot_at) {
             log_line("Bild %s (Modus %s): %s", opt.shot_path.c_str(), mode->name(),
                      device.save_screenshot(opt.shot_path) ? "gespeichert" : "FEHLER");
@@ -257,6 +270,7 @@ int run() {
     }
     if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());
     if (pilot && !reported) exit_code = pilot->finish();
+    if (recorder && !recorder->finish() && exit_code == 0) exit_code = 1;
     display.save(window);
     log_line("nfsu: beendet");
     return exit_code;

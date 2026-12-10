@@ -14,26 +14,32 @@ constexpr float kRaceMusic = 0.35f;  // leiser, damit Motor und Reifen durchkomm
 
 }  // namespace
 
-GameAudio::GameAudio(HWND window, const std::string& data_dir, bool mute) : data_dir_(data_dir) {
+GameAudio::GameAudio(HWND window, const std::string& data_dir, bool mute, bool record) : data_dir_(data_dir) {
     if (mute) {
         log_line("Ton: abgeschaltet (-mute)");
         return;
     }
-    device_ = audio::try_open_audio(window);
-    if (!device_) return;
-    device_->mixer().set_master_volume(master_);
+    if (record) {
+        offline_ = std::make_unique<audio::Mixer>();
+        mixer_ = offline_.get();
+    } else {
+        device_ = audio::try_open_audio(window);
+        if (!device_) return;
+        mixer_ = &device_->mixer();
+    }
+    mixer_->set_master_volume(master_);
     for (int g = 0; g < audio::kSoundGroups; ++g) set_volume(static_cast<audio::SoundGroup>(g), volumes_[g]);
-    music_ = std::make_unique<audio::MusicPlayer>(device_->mixer(), playlist_, [this](int song) {
+    music_ = std::make_unique<audio::MusicPlayer>(*mixer_, playlist_, [this](int song) {
         if (!music_bank_) music_bank_ = std::make_shared<audio::StreamBank>(audio::music_bank_path(data_dir_));
         return std::make_unique<audio::StreamSource>(music_bank_, audio::song_stream_index(song), false);
     });
-    menu_ = std::make_unique<audio::SfxPlayer>(device_->mixer(), audio::menu_sound_paths(data_dir_));
+    menu_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::menu_sound_paths(data_dir_));
     menu_->sample(audio::menu_sample(audio::MenuSound::Up));  // Bank jetzt laden, nicht beim ersten Tastendruck
 }
 
 GameAudio::~GameAudio() {
     // Stimmen vor dem Gerät freigeben; das Gerät hält den Mischfaden.
-    if (device_) device_->mixer().stop_all();
+    if (mixer_) mixer_->stop_all();
     race_.reset();
     menu_.reset();
     music_.reset();
@@ -42,12 +48,12 @@ GameAudio::~GameAudio() {
 
 void GameAudio::set_volume(audio::SoundGroup group, float volume) {
     volumes_[static_cast<int>(group)] = std::clamp(volume, 0.0f, 1.0f);
-    if (device_) device_->mixer().set_group_volume(group, volumes_[static_cast<int>(group)]);
+    if (mixer_) mixer_->set_group_volume(group, volumes_[static_cast<int>(group)]);
 }
 
 void GameAudio::set_volumes(const GameOptions& options) {
     master_ = options.slider(VolumeKind::Master);  // wirksam = Gesamt mal Kategorie (0x51cb70)
-    if (device_) device_->mixer().set_master_volume(master_);
+    if (mixer_) mixer_->set_master_volume(master_);
     set_volume(audio::SoundGroup::Music, options.slider(VolumeKind::Music));
     set_volume(audio::SoundGroup::Effects, options.slider(VolumeKind::Effects));
     set_volume(audio::SoundGroup::Engine, options.slider(VolumeKind::Car));
@@ -87,9 +93,9 @@ void GameAudio::menu_sound(audio::MenuSound sound) {
 
 void GameAudio::start_race(const audio::RaceCarSound& car) {
     end_race();
-    if (!device_) return;
+    if (!mixer_) return;
     music_->enter(audio::MusicContext::Race, kRaceMusic);
-    race_ = std::make_unique<audio::SfxPlayer>(device_->mixer(), audio::race_sound_paths(data_dir_, car));
+    race_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::race_sound_paths(data_dir_, car));
     for (const audio::SampleRef ref : audio::race_samples()) race_->sample(ref);
     log_line("Ton: Auto %d, Motor %d, Reifen %d, Nitro %d%s", car.car_index, car.engine_level, car.tyre_level,
              car.nitrous_level, car.drift ? ", Drift" : "");
@@ -101,16 +107,16 @@ void GameAudio::race_frame(const audio::RaceSoundInput& in, float dt) {
 
 std::shared_ptr<audio::Voice> GameAudio::play_movie(std::shared_ptr<const audio::PcmSound> sound) {
     stop_all();
-    if (!device_ || !sound || sound->samples.empty()) return nullptr;
-    return device_->mixer().play(std::make_unique<audio::SampleSource>(std::move(sound), false), 1.0f,
-                                 audio::SoundGroup::Speech);
+    if (!mixer_ || !sound || sound->samples.empty()) return nullptr;
+    return mixer_->play(std::make_unique<audio::SampleSource>(std::move(sound), false), 1.0f,
+                        audio::SoundGroup::Speech);
 }
 
 void GameAudio::stop_all() {
     end_race();
-    if (!device_) return;
+    if (!mixer_) return;
     music_->stop();
-    device_->mixer().stop_all();
+    mixer_->stop_all();
 }
 
 }  // namespace nfsu::app

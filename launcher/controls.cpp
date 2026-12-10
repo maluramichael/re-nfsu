@@ -51,6 +51,7 @@ const Binding kBindings[] = {
     {"showcase-hold", IDC_SW_SHOWCASE_HOLD},
     {"showcase-window", IDC_SW_SHOWCASE_WINDOW},
     {"showcase-speed", IDC_SW_SHOWCASE_SPEED},
+    {"showcase-record", IDC_SW_SHOWCASE_RECORD},
 };
 
 // Beschriftung der Werte in den Auswahllisten (sonst der Wert selbst).

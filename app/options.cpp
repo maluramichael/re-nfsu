@@ -38,7 +38,7 @@ const char* usage() {
            "          [-skipintro | -intro] [-movie <name>]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
            "          [-overcar <power>[,<grip>]] [-autopilot | -showcase [-showcase-window x,y,w,h]\n"
-           "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold]]";
+           "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold] | -showcase-record <video.mp4>]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -127,6 +127,8 @@ Options parse_options(int argc, char** argv) {
             o.showcase_sound = true;
         else if (a == "-showcase-hold")
             o.showcase_hold = true;
+        else if (a == "-showcase-record")
+            o.record_path = value();
         else if (a == "-overcar") {
             const std::string v = value();
             const size_t comma = v.find(',');
@@ -212,6 +214,12 @@ Options parse_options(int argc, char** argv) {
     // Ohne -career ginge das Ergebnis in den echten Spielstand neben der exe.
     if (o.event_id >= 0 && o.career_file.empty())
         throw std::runtime_error("-event-id needs -career <savegame.txt>\n" + std::string(usage()));
+    if (!o.record_path.empty()) {
+        if (o.showcase || o.turbo || o.mute)
+            throw std::runtime_error("-showcase-record excludes -showcase, -turbo and -mute\n" + std::string(usage()));
+        o.autopilot = true;
+        o.fixed_dt = 1.0 / 60;  // ein Bild je Schritt, derselbe Schritt wie im Prüflauf mit -turbo
+    }
     if (o.showcase) o.autopilot = true;
     if (o.autopilot) {
         // Der Autopilot beginnt beim Programmstart und geht den Weg eines Spielers, mit eigenen Profilen.

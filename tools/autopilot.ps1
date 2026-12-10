@@ -6,7 +6,9 @@
 #                                                          (oder NFSU_PLAY_FROM)
 #   [-TimeoutMinutes 240] [-Difficulty 0..2] [-Overcar "3,2.2"] [-Game <spielverzeichnis>]
 #   [-Bin <ordner mit nfsu.exe>]  zum Beispiel eine Kopie, damit währenddessen gebaut werden kann
-# Vorher bauen: pwsh -File tools/build.ps1. Log und Profil liegen in .local/autopilot/.
+#   pwsh -File tools/autopilot.ps1 -Record <ordner> -To 7  als Video 1920x1080 mit Ton in 1x (braucht ffmpeg im
+#                                                          PATH), dazu eine .txt mit Commit, Dauer und Hilfen
+# Vorher bauen: pwsh -File tools/build.ps1. Log und Profil liegen in .local/autopilot/, bei -Record in .local/video/.
 # Exit 0: Ziel erreicht und außer dem Über-Auto keine Hilfe. Sonst 1 (Prüfung), 2 (Hänger), 124 (Zeitlimit).
 param(
 	[int]$From = $(if ($env:NFSU_PLAY_FROM) { [int]$env:NFSU_PLAY_FROM } else { 0 }),
@@ -15,7 +17,8 @@ param(
 	[ValidateRange(0, 2)][int]$Difficulty = 1,
 	[string]$Overcar = "",
 	[string]$Game = "",
-	[string]$Bin = ""
+	[string]$Bin = "",
+	[string]$Record = ""
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -29,7 +32,7 @@ if (-not $Game) {
 		$Game = Join-Path (Get-MainWorktree $repo) ".local/game"
 	}
 }
-$work = Join-Path $repo ".local/autopilot"
+$work = Join-Path $repo $(if ($Record) { ".local/video" } else { ".local/autopilot" })
 $profiles = Join-Path $work "profiles"
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -44,17 +47,39 @@ elseif (Test-Path $profiles) {
 	Move-Item $profiles (Join-Path $work "profiles-vor-$stamp")
 }
 
-$argv = "-data `"$Game`" -autopilot -turbo -mute -difficulty $Difficulty -profiles `"$profiles`""
+$argv = "-data `"$Game`" -autopilot -difficulty $Difficulty -profiles `"$profiles`""
+if ($Record) {
+	$commit = git -C $repo rev-parse --short HEAD
+	New-Item -ItemType Directory -Force $Record | Out-Null
+	$video = Join-Path (Resolve-Path $Record).Path "$(Get-Date -Format yyyyMMdd)-re-nfsu-$commit.mp4"
+	$argv += " -showcase-record `"$video`""
+}
+else { $argv += " -turbo -mute" }
+
+# Läuft der Bildschirmschoner, gibt Windows kein Direct3D9-Gerät her: für die Dauer der Aufnahme aus (nicht
+# gespeichert, flags 0) und einen laufenden beenden.
+$saver = $null
+if ($Record) {
+	$saver = Add-Type -PassThru -Namespace Nfsu -Name Saver -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint flags);'
+	$saverWasOn = (Get-ItemProperty "HKCU:\Control Panel\Desktop").ScreenSaveActive -eq "1"
+	[void]$saver::SystemParametersInfo(0x11, 0, [IntPtr]::Zero, 0)
+	Get-Process | Where-Object { $_.Path -like "*.scr" } | Stop-Process -Force
+}
 if ($Overcar) { $argv += " -overcar $Overcar" }
 $env:NFSU_BACKGROUND = "1"
 $env:NFSU_PLAY_TO = if ($To) { "$To" } else { "" }
 $log = Join-Path $bin "nfsu.log"
 Write-Host "Autopilot: $exe $argv (Zeitlimit $TimeoutMinutes min)"
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
-$p = Start-Process $exe -ArgumentList $argv -WorkingDirectory $bin -WindowStyle Minimized -PassThru
-$null = $p.Handle  # sonst bleibt ExitCode leer
-$timedOut = -not $p.WaitForExit($TimeoutMinutes * 60 * 1000)
-if ($timedOut) { $p.Kill(); $p.WaitForExit() }
+try {
+	$p = Start-Process $exe -ArgumentList $argv -WorkingDirectory $bin -WindowStyle Minimized -PassThru
+	$null = $p.Handle  # sonst bleibt ExitCode leer
+	$timedOut = -not $p.WaitForExit($TimeoutMinutes * 60 * 1000)
+	if ($timedOut) { $p.Kill(); $p.WaitForExit() }
+}
+finally {
+	if ($saver -and $saverWasOn) { [void]$saver::SystemParametersInfo(0x11, 1, [IntPtr]::Zero, 0) }
+}
 $kept = Join-Path $work "run-$stamp.log"
 Copy-Item $log $kept -Force
 $lines = Get-Content $kept -Encoding utf8
@@ -81,6 +106,17 @@ if (-not $From -and -not $To) {
 if ($problems.Count) {
 	Write-Host "NICHT BESTANDEN: $($problems -join ', ')"
 	exit 1
+}
+if ($Record) {
+	$seconds = [double](ffprobe -v error -show_entries format=duration -of csv=p=0 $video)
+	$end = if ($To) { "bis Event $To gewonnen" } else { "bis zum Abspann" }
+	@(
+		"Commit: $commit"
+		"Dauer: $([TimeSpan]::FromSeconds([int]$seconds).ToString('hh\:mm\:ss'))"
+		"Endpunkt: $end"
+		($result -replace "^Autopilot: ", "")
+	) | Set-Content ([IO.Path]::ChangeExtension($video, "txt")) -Encoding utf8
+	Write-Host "Video: $video"
 }
 # Eine Teilstrecke belegt nichts über den ganzen Weg: -From übernimmt den Spielstand eines früheren Laufs, dessen
 # Hilfen (Über-Auto) in der Ergebniszeile dieses Laufs nicht stehen.

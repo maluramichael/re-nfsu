@@ -74,12 +74,12 @@ bool Device::begin_frame(uint32_t clear_argb) {
     return SUCCEEDED(device_->BeginScene());
 }
 
-void Device::end_frame() {
+void Device::end_frame(bool present) {
     device_->EndScene();
-    device_->Present(nullptr, nullptr, nullptr, nullptr);
+    if (present) device_->Present(nullptr, nullptr, nullptr, nullptr);
 }
 
-bool Device::save_screenshot(const std::string& path) {
+bool Device::read_back_buffer(std::vector<uint8_t>& bgra) {
     ComPtr<IDirect3DSurface9> back, copy;
     if (FAILED(device_->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
     D3DSURFACE_DESC desc;
@@ -91,8 +91,20 @@ bool Device::save_screenshot(const std::string& path) {
         return false;
     D3DLOCKED_RECT lr;
     if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
+    const size_t row = size_t(desc.Width) * 4;
+    bgra.resize(row * desc.Height);
+    for (UINT y = 0; y < desc.Height; ++y)
+        std::memcpy(&bgra[y * row], static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch, row);
+    copy->UnlockRect();
+    return true;
+}
 
-    const uint32_t w = desc.Width, h = desc.Height, row = (w * 3 + 3) & ~3u;
+bool Device::save_screenshot(const std::string& path) {
+    std::vector<uint8_t> bgra;
+    if (!read_back_buffer(bgra)) return false;
+
+    const uint32_t w = uint32_t(width()), h = uint32_t(height()), row = (w * 3 + 3) & ~3u;
+    if (bgra.size() != size_t(w) * h * 4) return false;
     std::vector<uint8_t> bmp(54 + size_t(row) * h);
     auto put32 = [&](size_t at, uint32_t v) { std::memcpy(&bmp[at], &v, 4); };
     bmp[0] = 'B';
@@ -105,11 +117,10 @@ bool Device::save_screenshot(const std::string& path) {
     bmp[26] = 1;
     bmp[28] = 24;
     for (uint32_t y = 0; y < h; ++y) {
-        const uint8_t* src = static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch;
+        const uint8_t* src = &bgra[size_t(y) * w * 4];
         uint8_t* dst = &bmp[54 + size_t(h - 1 - y) * row];  // BMP läuft von unten nach oben
         for (uint32_t x = 0; x < w; ++x) std::memcpy(dst + x * 3, src + x * 4, 3);
     }
-    copy->UnlockRect();
 
     FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) return false;

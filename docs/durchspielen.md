@@ -9,9 +9,14 @@ pwsh -File tools/build.ps1
 pwsh -File tools/autopilot.ps1                      # voller Lauf mit frischem Profil
 pwsh -File tools/autopilot.ps1 -To 8                # bis Event 8 gewonnen ist (oder NFSU_PLAY_TO)
 pwsh -File tools/autopilot.ps1 -From 23 -To 30      # ab Event 23 mit dem Schnappschuss des letzten Laufs
+pwsh -File tools/autopilot.ps1 -Record <ordner> -To 7  # als Video (siehe unten)
 ```
 
 Unsichtbar, ohne Fokus und Ton, im Zeitraffer (`-turbo`). Log und Profil liegen in `.local/autopilot/`. Exit 0 heißt: Ziel erreicht und außer dem Über-Auto keine Hilfe. 1: Prüfung nicht bestanden, 2: Hänger oder ein Event nach acht Versuchen nicht gewonnen, 124: äußeres Zeitlimit. Zum Zusehen `nfsu.exe -data <spiel> -showcase` (`-showcase-window x,y,b,h`, `-showcase-speed`, `-showcase-sound`). Am Ende steht 10 s "fertig, Hilfen: n" (oder wo er abgebrochen hat), dann beendet sich das Programm; `-showcase-hold` lässt das Fenster offen.
+
+## Als Video (Karte 3889)
+
+`-showcase-record <datei.mp4>` fährt denselben Lauf unsichtbar in 1x und nimmt ihn in 1920x1080 mit 60 Bildern je Sekunde und Ton auf. Das Bild kommt aus dem Bildpuffer (kein Present, kein VSync), der Ton aus dem eigenen Mischer ohne Tongerät (`app/recorder`), je Simulationsschritt ein Bild und 735 Proben je Kanal: Die Aufnahme hängt nicht davon ab, wie schnell der Rechner ist. `ffmpeg` muss im PATH liegen, es kodiert H.264 und AAC. `tools/autopilot.ps1 -Record <ordner>` legt neben das Video eine `.txt` mit Commit, Dauer, Endpunkt und Hilfen. EA Trax ist lizenzierte Musik: Auf YouTube sind Ansprüche der Rechteinhaber zu erwarten.
 
 ## Ablauf
 

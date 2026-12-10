@@ -110,6 +110,8 @@ BEGIN
     AUTOCHECKBOX    "Pass display and intro too", IDC_AS_SWITCHES, 87, 166, 100, 12
     LTEXT           "Career event", -1, 189, 168, 44, 10
     EDITTEXT        IDC_SW_EVENT_ID, 234, 166, 26, 14, ES_AUTOHSCROLL
+    LTEXT           "Video to", -1, 265, 168, 30, 10
+    EDITTEXT        IDC_SW_SHOWCASE_RECORD, 296, 166, 49, 14, ES_AUTOHSCROLL
     LTEXT           "Screenshot to", -1, 9, 183, 46, 10
     EDITTEXT        IDC_SW_SHOT, 57, 181, 172, 14, ES_AUTOHSCROLL
     LTEXT           "at second", -1, 235, 183, 46, 10

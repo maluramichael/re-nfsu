@@ -143,7 +143,8 @@ void MovieMode::update(float dt) {
                 step = 0;
             }
             const double begin = now_seconds();
-            if (voice_ && !voice_->finished()) player_->follow_audio(voice_->mixed_seconds() - kAudioLead);
+            if (voice_ && !voice_->finished())
+                player_->follow_audio(voice_->mixed_seconds() - (ctx_.audio.offline() ? 0.0 : kAudioLead));
             if (player_->advance(step)) {
                 upload();
                 decode_seconds_ += now_seconds() - begin;
