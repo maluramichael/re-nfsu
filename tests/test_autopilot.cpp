@@ -4,6 +4,7 @@
 #include <string>
 
 #include "assets/chunk.h"
+#include "autopilot/autopilot.h"
 #include "autopilot/menu_pilot.h"
 #include "check.h"
 #include "config/settings.h"
@@ -138,4 +139,18 @@ NFSU_TEST_DATA(autopilot_menus) {
     check(m.run([&] { return m.pilot.credits_seen(); }, 6000), "Abspann erreicht " + m.pilot.problem());
     check(m.pilot.finale_seen() && m.flow.credits().line_count() > 100,
           "Glückwunsch gesehen, " + std::to_string(m.flow.credits().line_count()) + " Zeilen");
+}
+
+// Tempo und Filme beim Zuschauen (Settings::pace und watch_films).
+NFSU_TEST(autopilot_viewing_pace) {
+    autopilot::Scene film;
+    film.movie = true;
+    autopilot::Autopilot test_run{autopilot::Settings{}};
+    check(test_run.update(film, 0.6f).key.has_value(), "Prüflauf: überspringt den Film nach 0,5 s");
+    autopilot::Settings watching;
+    watching.pace = 4;
+    watching.watch_films = true;
+    autopilot::Autopilot viewer{watching};
+    check(!viewer.update(film, 0.6f).key.has_value(), "Zuschauen: viermal so lange bis zur Taste");
+    check(viewer.update(film, 1.5f).key.has_value(), "Intro vor dem ersten Menü wird trotzdem übersprungen");
 }

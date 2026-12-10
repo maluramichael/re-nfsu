@@ -42,6 +42,10 @@ struct Settings {
     uint32_t play_to = 0;              // nach diesem Event aufhören (0 = bis zum Abspann)
     std::string helps;                 // genutzte Hilfen im Klartext, leer = keine
     int help_count = 0;
+    // Zum Zuschauen (Videoaufnahme): Menütasten um diesen Faktor langsamer, Filme der Karriere ansehen. Die
+    // Rennen fährt er gleich.
+    float pace = 1;
+    bool watch_films = false;
 };
 
 struct Tally {
@@ -91,7 +95,8 @@ private:
     MenuPilot menu_;
     std::unique_ptr<RacePilot> driver_;
     ActionState pad_;
-    float wait_ = 0.5f;  // bis zur nächsten Taste
+    float wait_ = 0.5f;       // bis zur nächsten Taste
+    bool menu_seen_ = false;  // Filme davor sind das Intro
     bool done_ = false;
     std::string failure_;
 

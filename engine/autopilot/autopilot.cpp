@@ -154,8 +154,10 @@ Input Autopilot::update(const Scene& scene, float dt) {
     if (done_) return {};
     watch(scene, dt);
     if (done_) return {};
-    wait_ -= dt;
+    wait_ -= dt / settings_.pace;
+    if (scene.menu) menu_seen_ = true;
     if (scene.movie) {
+        if (settings_.watch_films && menu_seen_) return {};
         // Wie ein Spieler: Eingabetaste überspringt den Film.
         if (wait_ > 0) return {};
         wait_ = 1.0f;

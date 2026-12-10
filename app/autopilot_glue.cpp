@@ -72,6 +72,7 @@ autopilot::Settings settings_of(const Options& opt) {
         s.helps = buf;
         s.help_count = 1;
     }
+    if (!opt.record_path.empty()) s.pace = 4, s.watch_films = true;
     return s;
 }
 
