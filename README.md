@@ -52,9 +52,9 @@ Recorded by `tools/shots.ps1` from the current build.
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
 
-Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): paint and vinyls in the garage, the rear view mirror, split screen, online play, speech and more.
+Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): the rear view mirror, split screen, online play, speech and more.
 
-How the engine is put together: [`docs/architecture.md`](docs/architecture.md). Plan, sources and findings per module (in German): [`docs/xp-build.md`](docs/xp-build.md) and the `docs/module-*.md` files. Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
+How the engine is put together: [`docs/architecture.md`](docs/architecture.md). Plan, sources and findings per module (in German) are listed in the index [`docs/README.md`](docs/README.md). Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
 
 ## Building
 
@@ -79,7 +79,7 @@ Copy the contents of your installation (without the executables) to `.local/game
 
 Or place `nfsu.exe` in the game directory. All options are listed in [`docs/xp-build.md`](docs/xp-build.md#nfsuexe).
 
-An autopilot (`tools/autopilot.ps1`, or `-showcase` to watch) plays the game from program start with the same inputs as a player, in the menus and in the races. In its last run from a fresh profile (55 minutes) it won all 112 career events and reached the finale and the credits. It uses one help: an overpowered player car (engine torque x3, grip x2.2). Its drivers also plan by simulating copies of their own car a few seconds ahead, which a human cannot do. It buys performance and visual parts in the shop menus, and no opponent, rule or time limit is changed. The career prologue is not built yet. Details (in German): [`docs/durchspielen.md`](docs/durchspielen.md).
+An autopilot (`tools/autopilot.ps1`, or `-showcase` to watch) plays the game from program start with the same inputs as a player, in the menus and in the races. In its last run from a fresh profile (55 minutes) it won all 112 career events and reached the finale and the credits. It uses one help: an overpowered player car (engine torque x3, grip x2.2). Its drivers also plan by simulating copies of their own car a few seconds ahead, which a human cannot do. It buys performance and visual parts in the shop menus, and no opponent, rule or time limit is changed. That run was made before the career prologue was built; the autopilot plays the prologue now, checked up to career event 2. Details (in German): [`docs/durchspielen.md`](docs/durchspielen.md).
 
 Alt+Enter switches between a window and fullscreen (borderless, or exclusive with `-window exclusive`). Menus and the HUD keep the original 4:3 layout and are scaled by whole numbers where possible; around the menu the borders show a blurred, darkened copy of the screen (`-borders black` for plain black). The settings are saved in `nfsu.ini` next to the exe. The engine decodes the original `.mad` movies itself. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` plays them), story movies play before and after career races, and Escape, Enter or a mouse click skips a movie. `-movie <name>` plays a single one. During a race the mouse pointer is kept inside the window and hidden.
 

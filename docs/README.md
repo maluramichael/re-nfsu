@@ -1,0 +1,63 @@
+# Index der Dokumentation
+
+Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Dateien hier eintragen, Altes mit Verlaufscharakter nach `archiv/`.
+
+## Überblick
+
+| Datei | Inhalt |
+|---|---|
+| [architecture.md](architecture.md) | Programme, Schichten, Datenfluss, Hauptschleife, Tabellen aus der Exe, Prüfungen (englisch) |
+| [xp-build.md](xp-build.md) | Ziel, Quellen, Technik, Aufbau, Optionen von `nfsu.exe`, XP-Prüfung, offene Punkte |
+| [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Ablauf, Hilfen, Stand, Messfahrten |
+| [progress.md](progress.md) | Funktionsliste mit Teststand (erzeugt von `tools/progress.py`) |
+| [launcher.md](launcher.md) | Launcher: Bedienelemente, Speicherorte, Testschalter |
+| [installer.md](installer.md) | Setup: Ablauf, Pflichtdateien, Testschalter |
+
+## Rennen, Fahren, Karriere
+
+| Datei | Inhalt |
+|---|---|
+| [race/rennablauf.md](race/rennablauf.md) | Rennzustände, Start, Lap Knock Out, API, Tests |
+| [race/streckendaten.md](race/streckendaten.md) | Formate: Route, Zonen, Marker, Streckenliste, Karriere-Events |
+| [race/ki-und-zeitfahrten.md](race/ki-und-zeitfahrten.md) | KI-Fahrer über ganze Rennen, Zeitfahrten und Zeitlimits |
+| [race/karriere.md](race/karriere.md) | Go Underground: Schichten, Regeln, Freischaltungen, Spielstand, Abweichungen |
+| [drift/ablauf-und-multiplikator.md](drift/ablauf-und-multiplikator.md) | Drift-Wertung: Eingänge, Intensität, Multiplikator, Bonusbelag |
+| [drift/punkte-rennablauf-hud.md](drift/punkte-rennablauf-hud.md) | Drift-Wertung: Punkte, Rennablauf, Drift-HUD, Tabellen |
+| [module-drag.md](module-drag.md) | Drag-Rennen: Schalten, Motorhitze, Gegner, HUD |
+| [module-traffic.md](module-traffic.md) | Verkehr: Daten in TRACKB, Verhalten, Treffer |
+| [module-dynamics.md](module-dynamics.md) | Fahrphysik nach dem PhysicsMover, Beläge, Messwerte |
+| [module-vehicle.md](module-vehicle.md) | Fahrzeugdaten aus GLOBALB, Tastatur, Verfolgerkamera |
+| [module-collision.md](module-collision.md) | Streckenkollision aus TRACKB |
+| [module-camera.md](module-camera.md) | Kameras im Rennen |
+
+## Oberfläche
+
+| Datei | Inhalt |
+|---|---|
+| [frontend/pakete-und-formate.md](frontend/pakete-und-formate.md) | FEng-Pakete (`.fng`), Schriften, Sprachtexte, Dateien und API des Frontends |
+| [frontend/karriere-bildschirme.md](frontend/karriere-bildschirme.md) | RACE MAP, Willkommenstext, Prolog und erstes Auto, Statistik, Rangliste, Abspann |
+| [frontend/autowahl-hintergrund-profile.md](frontend/autowahl-hintergrund-profile.md) | Autowahl und Tuning, 3D-Hintergrundszene, Spielerprofile |
+| [frontend/optionen-und-pause.md](frontend/optionen-und-pause.md) | Optionen, Hauptmenü, Tastenbelegung, Pausemenü, Ergebnis |
+| [module-garage.md](module-garage.md) | Optisches Tuning, Lack, Vinyls, Aufkleber, Style-Punkte, Rufsterne |
+| [module-hud.md](module-hud.md) | Rennanzeige: Drehzahlmesser, Zeiten, Countdown, Minimap |
+| [module-menu.md](module-menu.md) | Internes Menü im laufenden Spiel |
+| [module-movies.md](module-movies.md) | MAD-Filme: Format, Wiedergabe, welche wann laufen |
+
+## Grafik, Ton, Netz, Prüfung
+
+| Datei | Inhalt |
+|---|---|
+| [module-world_render.md](module-world_render.md) | Stadt: Shader, nasse Straße, Scheinwerfer, Lampen, Himmel |
+| [module-car_render.md](module-car_render.md) | Auto-Darstellung nach `car.efx` |
+| [module-car_visual.md](module-car_visual.md) | Auto aus der Teile-Datenbank, Texturen, Aufkleber, Lack |
+| [module-effects.md](module-effects.md) | Unschärfe, Partikel, Lichtschein |
+| [module-audio.md](module-audio.md) | DirectSound, Formate, EA Trax, Fahr- und Menügeräusche |
+| [module-net.md](module-net.md) | Lobby-Server und Protokoll |
+| [module-validation.md](module-validation.md) | `nfsu_validate`: Massenprüfung und Offscreen-Bilder |
+
+## Archiv
+
+| Datei | Inhalt |
+|---|---|
+| [archiv/xp-build-runden-2026-11.md](archiv/xp-build-runden-2026-11.md) | Meilensteinplan und Verlauf der Runden 1 und 2 (30.11.2026) |
+| [archiv/uebergabe-2026-12.md](archiv/uebergabe-2026-12.md) | Übergaben und Entscheidungen vom 30.11. bis 07.12.2026 |

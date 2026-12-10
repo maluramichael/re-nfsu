@@ -119,4 +119,4 @@ A test case that gets no Direct3D 9 device (`D3DERR_NOTAVAILABLE` or `D3DERR_DEV
 
 ## Where to read more
 
-The module notes in `docs/module-*.md` and the plan in `docs/xp-build.md` are in German. They name the source of every format and rule.
+[`README.md`](README.md) in this folder is the index of all notes. The module notes and the plan are in German. They name the source of every format and rule.

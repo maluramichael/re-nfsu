@@ -1,6 +1,6 @@
 # Modul vehicle: Fahrphysik, Steuerung, Verfolgerkamera
 
-> Runde 2: Die Fahrphysik (Federung, Radlast, Raddrehung, Motor, Kupplung, Automatik, Lenkung) ist jetzt nach dem Original nachgebaut, siehe `docs/module-dynamics.md`. Die Abschnitte "Vermutet" und "Messwerte" unten beschreiben das alte eigene Modell; Datenformat, Tastatur und Kamera gelten weiter.
+> Das Fahrmodell (Federung, Radlast, Raddrehung, Motor, Kupplung, Automatik, Lenkung) steht in `module-dynamics.md`, dort auch die Messwerte und offenen Punkte. Hier: Datenformat, Tastatur und Kamera.
 
 Meilenstein 3/4. Das Paket liefert das fahrbare Spielerauto: Fahrzeugdaten aus `GLOBALB.BUN`, Fahrphysik nach dem PhysicsMover von `Speed.exe`, Tastatureingabe mit der Originalbelegung und die Verfolgerkamera.
 
@@ -103,57 +103,3 @@ Konstanten aus dem Abbild (Speicherabbild der eigenen Installation, Datei-Offset
 | Nivellierung über 2 s | 0x6cca38, 0x6b6e2c | camera_speed.md §1 |
 
 Standardtasten (0x702c98): Gas Pfeil hoch/Num 8, Bremse Pfeil runter/Num 5, Lenken Pfeil links/rechts bzw. Num 4/6, Hochschalten Einfg/A, Runterschalten Entf/Z, Handbremse Umschalt, Nitro Leertaste/N, HUD Q/5, Kamera C/Eingabe, Rückblick B/rechte Strg, Pause Esc/P, Zurücksetzen R/Pos1.
-
-## Vermutet (eigenes Modell)
-
-| Thema | Annahme | Grund |
-|---|---|---|
-| Federung | keine; Lastverlagerung quasistatisch mit Schwerpunkthöhe 0.45 m und 0.05 s Verzögerung | Suspension::Update 0x588580 nicht nachgebaut |
-| Radträgheit | 0.0012 t·m² plus gespiegelte Motorträgheit (phys+0x1fc, Bedeutung vermutet) | Radintegration des Originals nicht nachgebaut |
-| Radschlupf im Haftzweig | baut sich mit 20/s ab, wächst nur bei gekapptem Moment | ersetzt die Integration der Raddrehung |
-| Schräglaufwinkel | `atan2(v_quer, max(|v_längs|, 2 m/s))` | Stabilität im Schritttempo |
-| Motordrehzahl | starr an den Rädern; nur im 1. Gang und rückwärts gilt die Anfahrdrehzahl als Untergrenze (schleifende Kupplung), dann überträgt die Kupplung keine Motorbremse | Kupplungsmomente 0x46e020 nicht nachgebaut |
-| Automatik | Rückschalten unter 75 % der Drehzahl nach dem Hochschalten; Bremse im Stand legt R ein, im R tauschen Gas und Bremse | Ablauf des Originals nicht gefunden |
-| Lenkung | Rate 4/s, Rückstellung 6/s; ohne Gegenlenk-Sonderfälle von 0x460a80 | 0x460de0 nicht ausgewertet |
-| Luftwiderstand | k·v² mit phys+0x260 | im Original ist phys+0x290 = 0, 0x585410 rechnet dann keinen Widerstand; ohne Widerstand begrenzt nur der Drehzahlbegrenzer |
-| Hinterachshilfe | symmetrisch | im Original wirkt der Faktor auf das zweite Hinterrad der Schleife doppelt (physics.md a, "RR gets it twice"). In den Daten ist das zweite Hinterrad (−x, +y), also nach unserer Achslage hinten links; die Zuordnung ist unsicher, deshalb symmetrisch |
-| Rollwiderstand | 0.015 je kN Last | nichts belegt |
-| Wände | Position zurück, Geschwindigkeit in die Wand weg | bis das Kollisionsmodul Wände liefert |
-| Kameraglättung | Rate 10/s auf die Blickrichtung | 0x48afd0 legt Glätter mit 10.0 an, Bedeutung offen |
-| Augenabstand zum Boden | mindestens 0.5 m | MinGapTopology 0x483b90 nicht nachgerechnet |
-| POV-Reihenfolge | 0, 1, 4, 2, 3 | Optionen 0x758938 zur Laufzeit belegt |
-
-## Messwerte (nfsu_test, FlatGround, dt 1/60)
-
-| Fall | Ergebnis |
-|---|---|
-| SKYLINE 0 bis 60 mph | 3.25 s (accel.md: Modell 3.56 s ohne Schaltverlust, Originallauf mit Teilen 3.1 bis 3.3 s) |
-| RX7 0 bis 100 km/h | 4.07 s |
-| RX7 Drehzahl nach 1→2 | 4560 U/min (Schaltpunkt 7900 · 2.02 / 3.48 = 4586) |
-| GOLF 0 bis 100 km/h | 8.18 s |
-| RX7 nach 60 s Vollgas | 273 km/h im 5. Gang |
-| RX7 Vollbremsung 100 bis 0 | 31.5 m, 2.28 s, Kurs unverändert (Räder blockieren, keine ABS-Logik im Original belegt) |
-| Kreisfahrt 60 km/h, Lenkung 0.6 | Gierrate ±0.969 rad/s links und rechts gleich, Schwimmwinkel 0.006 rad, Schwankung 0.009 rad/s |
-| Stillstand 10 s mit Volleinschlag | 0 m Weg |
-| Schritttempo mit Volleinschlag | bis 1.6 m/s, Gierrate springt höchstens 0.013 rad/s je Frame |
-| Handbremse bei 72 km/h | nur Hinterräder blockiert, Heck bricht aus |
-| Hang 15 % | rollt bergab, Nase zeigt nach oben |
-| Wand bei x = 30 | Vorderachse bleibt bei 30.0 |
-
-## Auffällig
-
-- **Teilgas zieht kaum.** Nach 0x46cff0 ist das Motormoment Kurve·1.05·Gas − (1 − Gas)·Motorbremskurve. Beim RX7 ist die Motorbremskurve (0.12 bis 0.23 kN·m) fast so groß wie die Antriebskurve. Unter etwa 50 % Gas ist das Moment über den ganzen Drehzahlbereich negativ. Mit der Tastatur (0 oder 1) fällt das nicht auf; bei analogen Pedalen braucht es vermutlich eine Kennlinie. Ob `Engine+0x80` (vom Konstruktor 1.0) eine solche liefert, ist offen.
-- **Motorbremse im ersten Gang** ist stark, etwa 8 m/s² bei 5000 U/min, gekappt durch den Reibkreis. Im Original begrenzt vermutlich die Kupplung (0x46e020).
-
-## Offene Punkte
-
-- Federung 0x588580 und Radlast 0x586f10 echt nachbauen (statt quasistatisch), dann auch Nicken und Wanken sichtbar.
-- Raddrehung wie im Original integrieren (DriveTrain::GetDifferentialAngularAcceleration 0x46d9f0, Kupplungsmoment 0x46e020).
-- Nitro: Tank aus phys+0x2a0..0x2ac, Zusatzmoment Kurve·Stärke über die Tabelle `[edi+0x60]` (Daten 0x6fff34, 0x46cff0). Die Taste ist belegt, die Physik fehlt.
-- Lenkbegrenzer 0x460a80 vollständig (Gegenlenken im Drift, zweite Tabelle 0x705f5c, Faktortabellen 0x705f70/0x705f84, Rate 0x460de0).
-- Upgrades (RebuildPhysicsInfo 0x57f2b0, Tabellen ab phys+0x2b0): `CarInfo` hält nur den Serienstand plus Turbokurve.
-- Driftmodus (Gierdämpfung 0x479350) und Dragmodus.
-- Wände wirken nur, solange das Auto aufliegt; in der Luft fliegt es durch (follow_ground prüft Wände nur mit grounded).
-- Belag je Fläche: die Reibfaktoren 0x6ef2f4/0x6ef2f8 hängen am Flächentyp. `GroundHit` liefert noch keinen.
-- Kamera: Mathematik von 0x48ec00 (gleitender Mittelwert), Augenfaktor 1.3 bei Bodenkontakt (0x6b6eb0), Kollision 0x483430/0x483b90, Kamerawackeln 0x575040.
-- DirectInput 8 als zweite `InputSource` (Aktionstabellen, EZ-Wheel-Achsen, hud_input.md).

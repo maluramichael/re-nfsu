@@ -1,6 +1,6 @@
 # Modul car_visual: Serienauto aus der Teile-Datenbank
 
-Stand Runde 2: Die Darstellung (Shader, Licht, Glanz, Spiegelung, Lackhaut, Schatten, Radstellung) steht jetzt in `module-car_render.md`. Überholt sind hier der Punkt "Licht und Glanz in der festen Pipeline" unter "Vermutet", die Lackhaut ohne GLOSS-Alpha und "Rad-Drehung und Lenkeinschlag: die Radmatrizen sind statisch".
+Die Darstellung (Shader, Licht, Glanz, Spiegelung, Lackhaut, Schatten, Radstellung) steht in `module-car_render.md`.
 
 Ersetzt die KIT00-Heuristik in `app/main.cpp` (Namensfilter `<AUTO>_KIT00_*_A`, weiße Karosserie, keine Räder) durch ein Auto, das so zusammengesetzt wird wie in Speed.exe: Teile je Slot aus der Teile-Datenbank in GLOBALB.BUN, Räder an den Radpositionen aus CarTypeInfo, Auspuff und Kennzeichen an den Markern der Solids, Lack aus dem Lackteil, Fenster und Lichter über die Texturumleitung des Spiels.
 
@@ -136,7 +136,6 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Markerdrehung vor der Markermatrix: lokales +x auf Marker -z (FUN_0040ba40 dreht um y, Winkel nicht gelesen). Im Bild geprüft: Auspuffrohre zeigen ins Auto, Kennzeichen lesbar.
 - Radposition x und z aus der Nabe, y aus der Spur. Im Spiel übergibt der Aufrufer von Render die Radmatrizen (param_5), deren Aufbau nicht gelesen ist.
 - Kennzeichen `LICENSE PLATE STYLE01` (Pseudo-Auto PLATES) gilt als Serienteil der Tuner; Verkehrsautos haben keinen Kennzeichenmarker.
-- Licht und Glanz in der festen Pipeline: Umgebung und Diffus = DiffuseMin + DiffuseRange / 2, Glanz und Spiegelung gedämpft (Faktoren 0.25 und 0.35 nach Sicht), Spiegelung als konstante Farbe mal Texturalpha statt Cubemap. car.efx rechnet mit Kugelflächenfunktionen und Cubemap.
 
 ## Offen
 
@@ -147,7 +146,6 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Slot ausblenden per Attribut (0xe80a3b62, RideInfo::UpdatePartsEnabled 0x57ea80): in den Daten nur Hauben, die den Haubenaufkleber ausblenden, daher nicht umgesetzt.
 - Lichtschein (Flares) an den Lichtmarkern (flare_re.md, FUN_0056d8d0) und Schatten (`<AUTO>_SHADOWIG`) fehlen.
 - Werte 2 und 6 des Blend-Bytes +0x56 (vermutlich andere Mischarten) werden wie 1 behandelt.
-- Rad-Drehung und Lenkeinschlag: die Radmatrizen sind statisch.
 - Verkehrsautos: der Nachbau ersetzt CARSKIN bei ihnen nicht. Ob ihr Slot 30 im Spiel leer ist (dann gälte auch dort `DEFAULT`), ist nicht nachgelesen.
 
 ## Prüfen
