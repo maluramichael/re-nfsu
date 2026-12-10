@@ -1,7 +1,7 @@
 // Start aller Rennstrecken (Karte 3508). Auf TRACKB1003 drehten sich nach LOS die KI-Autos quer, fuhren rückwärts
 // und wurden nach 8 s zurückgesetzt: Route::smooth_at lag am Start 8 bis 12 m hinter at(), der Zielpunkt der KI lag
 // damit hinter dem Auto. Auf 1008 rückwärts lief die KI-Linie aus einer Sackgasse der damaligen gierigen Suche neben
-// der Straße, auf 1106 schoben sich Autos auf gemeinsamen Spuren (docs/module-race.md, Abschnitt "Start").
+// der Straße, auf 1106 schoben sich Autos auf gemeinsamen Spuren (docs/race/rennablauf.md, Abschnitt "Start").
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

@@ -1,0 +1,54 @@
+# Frontend: Bildschirme der Karriere
+
+## RACE MAP (06.12.2026)
+
+`MU_UG_MapScreen.fng` liegt über `MU_TrackMapScroller.fng`. Beide Pakete enthalten nur Platzhalter, den Inhalt setzt der Spielcode. Ohne ihn stand ein gelber Verlauf über dem Bild (die gelb getönten Linienobjekte `TrackEffect`/`SprintEffect` ohne Textur) und oben Sternchen (`GenericPlaceholder.tga`). Gelesen an der Disassembly des eigenen Abbilds und am Dekompilat des Caliko06-Klons (Commit `78f6fc3`, `census/ghidra/decomp_0x4a6800_0x54c000.c`).
+
+- **Kartentexturen** liegen in `Global/DYNTEX.BIN`. Geladen werden nur die Namen mit `TRACK_`, `SPRINT_TRACKS_BACK` und `DRIFT_TRACKS_BACK`.
+- **Welches Bild** (0x4b92a0): Strecke unter 1100 und 1200 bis 1299 `TRACK_<id>`; Sprints 1101, 1102, 1106 bis 1109 `SPRINT_TRACKS_BACK2`, die übrigen 11xx `SPRINT_TRACKS_BACK`; Drift 1300 bis 1304 `DRIFT_TRACKS_BACK`, ab 1305 `DRIFT_TRACKS_BACK2`. Die Linie ist immer `TRACK_<id>_SPLINE` (0x4bbd3d).
+- **Welche Objekte** (0x4bb5d0, 0x4bba40, 0x4bb8f0, 0x4bb980): anfangs sind alle vier aus; Strecken mit Modusmaske Bit 2 (Sprint) zeigen `SprintImage` und `SprintEffect`, alle anderen `TrackImage` und `TrackEffect`; die Linie spielt "Pulse". Strecke ist die erste Etappe des gewählten Events (Event +0x78).
+- **Symbolreihe** (Liste 0x4c4a60, FEListBox 0x4f8370 bis 0x4f8b80): `master_thumb` und alle `thumb` sind aus, je offenem Event trägt ein `thumb` das Bild `MODE_ICON_<Art>` bzw. `..._TOURNAMENT` (0x4c4920). Das gewählte steht an der Stelle von `master_thumb`, die Nachbarn eine Breite (128) daneben. Größe 1 - |x| / 320, Unterkante fest, Alpha mal Größe hoch drei, sichtbar nur bis |x| = 200.
+- **Runden** nur bei Rundkurs, Drift und Knockout (0x4c4c60).
+- "Incoming Message" und "Accept Message" unten wechseln aus den Paketskripten, das ist so vorgesehen (Handler 0x4c4f50 startet dieselben Skripte).
+- **Noch nicht:** weiches Rollen der Reihe und das Pulsieren des gewählten Symbols (0x4f89d0), Cash und Eintrittsgeld (Objekte fehlen im PC-Paket), die Streckenwahl im Quick Race nutzt die Karte noch nicht.
+- **Tests:** `frontend_race_map`.
+
+## Willkommenstext (10.12.2026, Karte 3367)
+
+GO UNDERGROUND ohne Karriere im Profil öffnet wie im Original (Handler 0x4b3513..0x4b35b6) zuerst `MU_UG_Explained.fng` (Bildschirm 0x4b38d0, Tastenbehandlung 0x4b37d0). Das Paket hat `TheText` (Sprachtext "Welcome to Underground Mode!..."), `Accept_button` und `Backbutton`; der Fokus startet auf Accept. Accept startet den Prolog, Exit oder Zurück geht ins Hauptmenü ohne Karriere. Mit gewonnenem Event 0 bleibt es beim direkten Knotenpunkt. Der Autopilot drückt Accept. Test: `nfsu_test career_welcome`.
+
+## Prolog und erstes Auto (10.12.2026, Karte 3367)
+
+Ablauf nach dem Original (Handler 0x4b3513, `StartRaceFromEvent` 0x4b5df0, `MU_UG_NewCareerFMV` 0x4e8180, `MU_UG_NewCareerExtroFMV` 0x4e86d0, `ChooseCareerCar` 0x4c3db0): Accept im Willkommenstext legt die Karriere an (`Career::begin_prolog`: alles zurück, Event 0 gestartet, noch kein Auto) und meldet über `take_career_start()` das Rennen. `app/menu_mode` zeigt den Film `01_DAY` und fährt Event 0 (Strecke 1003, zwei Runden) über den allgemeinen Karrierepfad. Das Spielerauto erzwingt das Event (`CareerEvent::forced_car`, EventDesc +0xd0, ein Preset mit Anbauteilen); `career_entrants` setzt es ein, `career_race_request` reicht seine Teile ans Rennen. Nach dem Rennen läuft der Film `02_FAN_S` bei Sieg (im Prolog mit Suffix `_S`, `story_won_film` in `app/post_race`), bei Niederlage der Name ohne Suffix; dann der Hauptbildschirm der Karriere (`CareerScreens::hub`): nach einem Sieg ohne Auto `MU_UG_ChooseCareerCar.fng` (`Screen::UgChooseCar`), nach einer Niederlage das Hauptmenü, sonst der Knotenpunkt.
+
+Autowahl: Pfeile links und rechts blättern durch die Autos, die frei oder freigeschaltet sind und höchstens so viel kosten wie das Bargeld (Auswahl nach 0x4c42d0 nicht vollständig belegt, hier so gebaut); `CarCost` zeigt "Cost:" und den Preis; Accept bucht das Auto (`Career::buy_car`, wie `Career::BuyCar` 0x5a2540) und geht in den Knotenpunkt, Zurück tut nichts, weil das erste Auto fehlt. Der Entwicklerschalter des Originals ([0x735e74]) heißt hier `FrontEndFlow::set_skip_prolog`: GO UNDERGROUND legt die Karriere dann wie vorher ohne Prolog an (Tests). Der Autopilot spielt den Prolog wie ein Mensch. Tests: `nfsu_test career_prolog`, `autopilot_menus`.
+
+Offen: Bedeutung des Worts [0x76026c] (Suffix `_E` statt `_S`), Verhalten nach verlorenem Prolog im Original (hier Hauptmenü, die Karriere bleibt mit Event 0 im Status verloren, GO UNDERGROUND zeigt wieder den Willkommenstext), Untertitel (`SubTitleString`).
+
+## Statistik (10.12.2026, Karte 3367)
+
+`frontend/stats_screen`: STATISTICS im Hauptmenü und im Knotenpunkt öffnet `MU_UG_StatsScreen.fng` (StatsScreen 0x4ea210, Seitenzeilen 0x4ea560..0x4ea98b). Fünf Seiten, Links und Rechts blättern, Zurück geht dorthin, woher der Bildschirm geöffnet wurde. Überschrift im Objekt `0xa9205bd8`, Zeilen `STATSTYPE_DATA_nn` (Beschriftung aus der Sprachdatei) und `STATS_DATA_nn` (Wert, `%d`; die Strecke `%3.2f`):
+
+| Seite | Zeilen |
+|---|---|
+| CIRCUIT, SPRINT, DRIFT | Starts, Wins, Style Points der Art |
+| DRAG | Starts, Wins, Style Points, Times Totaled |
+| GLOBAL | Starts, Wins, Losses, Overall Win Percentage, Total Mileage, Total Style Points |
+
+Die Gewinnquote ist Siege durch Starts mal 100, abgeschnitten (0x4ea8e1..0x4ea911). Die Strecke rechnet Meter mal 0,001 (km), in Meilen mal 0,6213 (0x4ea92f; hier gilt die Option Speedometer units mph als Meilen, die Zuordnung des Optionsbytes `0x7588e0` ist nicht belegt).
+
+Die Zähler des Originals liegen bei 0x7681a8..0x768204 und werden von keiner Stelle mit absoluter Adresse geschrieben, nur der Bildschirm liest sie. Wann das Original zählt, ist deshalb nicht belegt. Die Engine zählt einmal je beendetem Rennen (`game/race_stats.h`, `PostRace`): ein Start, ein Sieg bei Platz 1 (im Drift ein Sieg der Wertung), die Style-Punkte des Rennens nach Ruf, ein Totalschaden im Drag und die Strecke des Spielers (`RaceSimulation::player_meters`). Ein neu gestartetes Rennen zählt nicht doppelt. Die Zähler stehen als Zeile `stats` im Karrierestand (alte Stände ohne sie laden mit Nullen). Test: `nfsu_test stats_`.
+
+## Rangliste (09.12.2026, Karte 3367)
+
+`frontend/rank_screen`: RANKINGS im Knotenpunkt und die Meldung nach dem Finale öffnen `MU_UG_RankScreen.fng` (Konstruktor 0x4e9ce0, Show 0x4e9e90, Tasten 0x4ea090; Dekompilat im Caliko06-Klon, `census/ghidra/decomp_0x4a6800_0x54c000.c`). Vier Seiten (Links, Rechts; Pfeile `mouse_over_L` und `mouse_over_R` an den Enden aus), Überschrift je Seite ist der Sprachtext aus der Tabelle 0x6fa18c im Objekt `RaceMode_DATA` (Seite 1 Circuit, Seite 2 Drag, die beiden anderen nicht angesehen).
+
+Jede Seite zeigt zehn Plätze (`RANK_DATA_nn`, `PLAYERNAME_DATA_nn`). Die Namen stammen aus der Fahrertabelle in `FrontB.lzc`, Chunk 0x34a03 (`assets/character_roster.h`, Caliko06 `docs/re/assets.md`): 64 Namen zu 12 Byte, dann je Event 44 Byte mit vier Listen zu zehn Fahrernummern (Reihenfolge der Kategorien 0, 2, 3, 1). Die Zeile wählt das höchste gewonnene Event, das kein Safety Race ist (`Career::last_won_event`, 0x5a2690; das Finale 113 nimmt die Zeile 0x70). Platz 1 steht in der Liste zuletzt. Der Spieler steht auf dem Platz, den der beste Sieg der Kategorie unter den Events der Art 6 bringt (`+0x34` Kategorie, `+0x36` Platz, `Career::url_rank`, 0x5a1340); ohne Sieg fehlt er in der Liste und `UNRANKED_GROUP` zeigt unter ihr seinen Namen. Die Spalte `CARNAME_DATA_nn` füllt das Original nicht.
+
+Noch offen im Knotenpunkt: MAGAZINES (`MU_UG_MagazineScreen.fng`). Test: `nfsu_test rank_`.
+
+## Abspann (07.12.2026, Karte 3542)
+
+`frontend/credits_screen`: OPTIONS, CREDITS zeigt `Credits.fng`. Die Zeilen sind `CREDITS_LINE_00000` bis `00999` aus den Sprachtexten, ohne 766 bis 781 (0x4d6f40). Sie laufen von y = 240 mit 30 Einheiten je Sekunde nach oben (0x6b6ae4) und verschwinden über y = -250 (0x6ccc84). Vorsilben `$HEADERBIG$` und `$HEADERSMALL$` sind Überschriften (Farbe 0xa0cfe9f2, Namen 0xc8549ab4). Die Objekte `NameLine` des Pakets sind der Vorrat an Textfeldern. Zeilenabstände sind eigene Werte.
+
+Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerExtroFMV.fng`), dann das Untergrundmenü mit dem Glückwunschdialog (0xb0e803e8), nach OK `MU_UG_RankScreen.fng`. Den Abspann startet es dort nicht von selbst; er liegt nur unter OPTIONS, CREDITS (0x4d4610). Nach OK kommt die Rangliste (Abschnitt "Rangliste"), von dort führt Zurück in den Knotenpunkt, ohne die Meldung noch einmal zu zeigen.

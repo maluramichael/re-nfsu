@@ -1,7 +1,7 @@
 #pragma once
 // Pausemenü des Rennens ohne Grafik: die Liste MU_Pause_PC.fng (Screen_MU_Pause_PC 0x4cd660) und dahinter OPTIONS
 // (options_screens.h mit set_race). Die App reicht Tasten herein, zeichnet player() und dialog(), spielt die Töne und
-// übernimmt die geänderten Einstellungen ins Rennen (docs/module-frontend.md, Abschnitt Pausemenü).
+// übernimmt die geänderten Einstellungen ins Rennen (docs/frontend/optionen-und-pause.md, Abschnitt Pausemenü).
 #include <memory>
 #include <optional>
 #include <string>

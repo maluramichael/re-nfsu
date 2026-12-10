@@ -32,7 +32,7 @@ enum class ObjectType : uint32_t {
 //   17..18 Upper Left, 19..20 Lower Right (UV, nur Bilder)
 //   21..36 Eckfarben Top Left, Top Right, Bottom Right, Bottom Left (nur CBV Image)
 // Belege: FEObject::GetTopLeft 0x4f6d10 liest Position +0x1c und Size +0x38, Skriptspur "Position" hat
-// Offset 7, "Size" Offset 14 (Dump von MU_Main_PC.fng). Farbreihenfolge: siehe docs/module-frontend.md.
+// Offset 7, "Size" Offset 14 (Dump von MU_Main_PC.fng). Farbreihenfolge: siehe docs/frontend/pakete-und-formate.md.
 struct ObjectData {
     static constexpr size_t kMaxDwords = 37;
     std::array<uint32_t, kMaxDwords> d{};
@@ -79,7 +79,7 @@ struct Script {
     std::string name;
     uint32_t hash = 0;    // 'Sh' +0
     uint32_t length = 0;  // 'Sh' +4, ms
-    uint32_t flags = 0;   // 'Sh' +8, Bit 0 = Schleife (Annahme, siehe docs/module-frontend.md)
+    uint32_t flags = 0;   // 'Sh' +8, Bit 0 = Schleife (Annahme, siehe docs/frontend/pakete-und-formate.md)
     uint32_t chain = 0;   // 'Sc', Folgeskript
     std::vector<Track> tracks;
     std::vector<ScriptEvent> events;

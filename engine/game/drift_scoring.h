@@ -1,7 +1,7 @@
 #pragma once
 // Drift-Wertung wie DriftManager 0x43dc40..0x43f160 mit dem Driftposten der Stil-Tabelle (StyleItem 0x436070..
 // 0x436940, Zeile 0 von Chunk 0x34a07). Ohne Grafik: RaceSimulation füttert je Bild einen DriftFrame.
-// Formeln, Konstanten und Belege: docs/module-drift.md.
+// Formeln, Konstanten und Belege: docs/drift/.
 //
 // Je Bild wie 0x430b14..0x430b82: Kollision erfassen (0x43fbb0), DriftManager::Update 0x43e310 (Rückwärts,
 // Intensität, Multiplikator, Bonusbelag, Kollision, Rangliste), dann der Driftposten (0x436940).

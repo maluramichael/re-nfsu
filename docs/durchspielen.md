@@ -92,6 +92,6 @@ NFSU_PILOT_EVENT=7,15 NFSU_PILOT_ATTEMPTS=4 .local/bin/nfsu_test.exe <spiel> pil
 
 ## Was fehlt
 
-- **Prolog (Event 0).** Läuft wie im Original: `MU_UG_Explained`, Film `01_DAY`, Rundkurs 1003 mit zwei Runden im vorgegebenen Auto, Film `02_FAN_S`, Autowahl (`module-frontend.md`, Prolog und erstes Auto). Der Autopilot fährt ihn wie jedes Event und nimmt das erste bezahlbare Auto.
-- Die Rangliste nach dem Finale gibt es (`module-frontend.md` "Rangliste"); STATISTICS und MAGAZINES im Knotenpunkt fehlen noch.
+- **Prolog (Event 0).** Läuft wie im Original: `MU_UG_Explained`, Film `01_DAY`, Rundkurs 1003 mit zwei Runden im vorgegebenen Auto, Film `02_FAN_S`, Autowahl (`frontend/karriere-bildschirme.md`, Prolog und erstes Auto). Der Autopilot fährt ihn wie jedes Event und nimmt das erste bezahlbare Auto.
+- Die Rangliste nach dem Finale gibt es (`frontend/karriere-bildschirme.md` "Rangliste"); STATISTICS und MAGAZINES im Knotenpunkt fehlen noch.
 - Den Abspann startet das Original nach dem Finale nicht von selbst; der Autopilot öffnet ihn wie ein Spieler über OPTIONS, CREDITS.

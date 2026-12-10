@@ -1,7 +1,7 @@
 #pragma once
 // Karriere ("GO UNDERGROUND"): Status je Event, Freischaltung, Geld, Spielstand. Reine Logik ohne Grafik.
 // Regeln nach dem Original, am Dekompilat des Caliko06-Klons (Commit 78f6fc3) gelesen; Einzelheiten in
-// docs/module-race.md Abschnitt "Karriere":
+// docs/race/karriere.md Abschnitt "Karriere":
 //   Career::ArePrerequisitesDone 0x5a0fc0, OpenAvailableEvents 0x5a1100, RefreshOpenEvents 0x5a2270,
 //   StartEvent 0x5a0ce0, WinEvent 0x5a0dc0. Prüfstein: die Siegfolge des Orakels (census/career_oracle.json).
 //

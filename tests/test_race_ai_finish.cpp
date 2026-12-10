@@ -1,8 +1,8 @@
 // Ganze Rennen mit der KI auf allen Rennstrecken (Karten 3514, 3522): Jeder Wagen (drei Gegner und das Spielerauto mit
 // autodrive, ohne Verkehr) fährt eine Runde bzw. den ganzen Sprint und muss ins Ziel kommen. Vorher hingen auf 18 der
 // 32 Strecken Autos in Schleifen von Rücksetzungen auf denselben Routenknoten (1006 vorwärts: alle vier 53- bis 68-mal
-// auf Knoten 4), auf 1003 rückwärts brauchte der FOCUS 237 s und 10 Rücksetzungen (docs/module-race.md, Abschnitt
-// "KI über ganze Rennen").
+// auf Knoten 4), auf 1003 rückwärts brauchte der FOCUS 237 s und 10 Rücksetzungen (docs/race/ki-und-zeitfahrten.md,
+// Abschnitt "KI über ganze Rennen").
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

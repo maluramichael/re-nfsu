@@ -1,4 +1,4 @@
-// Drift-Wertung (game/drift_scoring) gegen die Spezifikation in docs/module-drift.md.
+// Drift-Wertung (game/drift_scoring) gegen die Spezifikation in docs/drift/.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -145,7 +145,8 @@ NFSU_TEST_DATA(drift_autopilot) {
 }
 
 NFSU_TEST_DATA(drift_bonus_surface) {
-    // Belag je Bodenpolygon der Driftstrecken; Belag 3 gibt den Bonus (0x43e6e0, docs/module-drift.md 3.3).
+    // Belag je Bodenpolygon der Driftstrecken; Belag 3 gibt den Bonus (0x43e6e0,
+    // docs/drift/ablauf-und-multiplikator.md 3.3).
     int with3 = 0;
     for (int id = 1301; id <= 1308; ++id) {
         const CollisionData c =

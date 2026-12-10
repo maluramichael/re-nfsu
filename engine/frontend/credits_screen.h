@@ -1,6 +1,7 @@
 #pragma once
 // CREDITS (OPTIONS, Credits.fng, Screen_Credits 0x4d7240) ohne Grafik: die Zeilen CREDITS_LINE_00000..00999 aus der
-// Sprachdatei laufen von unten nach oben durch die NameLine-Felder des Pakets. Belegt in docs/module-frontend.md.
+// Sprachdatei laufen von unten nach oben durch die NameLine-Felder des Pakets. Belegt in
+// docs/frontend/karriere-bildschirme.md.
 #include <string>
 #include <vector>
 

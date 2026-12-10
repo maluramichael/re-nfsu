@@ -125,7 +125,7 @@ Die Rennen vergeben Style-Punkte, die Vinyls freischalten. Quellen: Dekompilat `
 
 ### Posten
 
-31 Zeilen in GLOBALB 0x34a07, je Zeile Name, Rennarten (1 Rundkurs, 2 Drag, 4 Drift, 8 Sprint), laufend oder einmalig, Mindestdauer, Abbruchzeit, Grenze, Rate, Stufen und Höchstzahl. Die Werte liest die Engine zur Laufzeit. Die Zustandsmaschine ist die aus `module-drift.md` 4.1. Die Posten laufen in jedem Rennen, nicht nur im Drift (0x430b36 und 0x430b82 stehen außerhalb der Drift-Abfrage, **V**).
+31 Zeilen in GLOBALB 0x34a07, je Zeile Name, Rennarten (1 Rundkurs, 2 Drag, 4 Drift, 8 Sprint), laufend oder einmalig, Mindestdauer, Abbruchzeit, Grenze, Rate, Stufen und Höchstzahl. Die Werte liest die Engine zur Laufzeit. Die Zustandsmaschine ist die aus `drift/punkte-rennablauf-hud.md` 4.1. Die Posten laufen in jedem Rennen, nicht nur im Drift (0x430b36 und 0x430b82 stehen außerhalb der Drift-Abfrage, **V**).
 
 | Posten | Auslöser | Mark |
 |---|---|---|
@@ -144,7 +144,7 @@ Die Rennen vergeben Style-Punkte, die Vinyls freischalten. Quellen: Dekompilat `
 | Victory | Erster bei mehr als einem Fahrer; im Drift Erster der Wertung | **V** 0x43f240 |
 | Time Bonus | Zeitfahrt unter dem Limit, je gesparte Sekunde | **V** 0x43f240, 0x43f210 |
 | Totaled, Blown Engine | Drag: nimmt die ganze Summe wieder weg | **V** 0x43f240 |
-| Drift: Bonus Zone, Wall Impact, Chained Drift, sieben Meilensteine | `module-drift.md` 3.4 und 4.4 | **V** 0x43ef30, 0x43e310 |
+| Drift: Bonus Zone, Wall Impact, Chained Drift, sieben Meilensteine | `drift/` 3.4 und 4.4 | **V** 0x43ef30, 0x43e310 |
 | Best Lap, Leapfrog (zwei Zeilen) | Rennart 0 in der Tabelle, kommen nie vor | **V** Daten |
 
 Die Stil-Summe ist die Summe der ganzzahligen Posten; der Driftposten selbst zählt nicht mit (0x43db30). Im Ziel kommen die Schlussposten, laufende gültige Posten werden gutgeschrieben, die übrigen verfallen (0x436b70).

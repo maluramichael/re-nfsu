@@ -337,7 +337,7 @@ void HudModel::update_position(const HudState& s) {
     screen_.set_text(race_time_, format_race_time(shown_race_ticks_, 0));
 }
 
-// HudSpeedTrapDrift::Update 0x4a7660 (Regeln docs/module-drift.md Abschnitt 6).
+// HudSpeedTrapDrift::Update 0x4a7660 (Regeln docs/drift/punkte-rennablauf-hud.md Abschnitt 6).
 void HudModel::update_drift(const HudState& s, float dt) {
     screen_.set_rotation_z(driftometer_, s.drift_angle + 90.0f);
     screen_.set_text(drift_angle_, fmt("%d", int(s.drift_angle)));

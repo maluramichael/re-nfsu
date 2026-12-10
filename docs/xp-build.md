@@ -46,14 +46,14 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | Ort | Inhalt | Doku |
 |---|---|---|
 | `engine/core/` | `bytes.h`, `hash.h` (bStringHash), `file`, `log`, `math.h` (Vec3, Mat4 wie D3D) | |
-| `engine/assets/` | Chunk-Baum, JDLZ, TPK, Solids, Sektionen (`scenery`, `scenery_lod`), Streaming-Tabellen (`track_stream`), Rennroute, Zonen, Marker, Streckenliste und Karriere (`track_data`), Kollision (`collision`), Teile-Datenbank (`car_parts`), Marker (`solid_markers`), Texturflags und Material | `module-race.md`, `module-collision.md`, `module-car_visual.md`, `module-world_render.md` |
+| `engine/assets/` | Chunk-Baum, JDLZ, TPK, Solids, Sektionen (`scenery`, `scenery_lod`), Streaming-Tabellen (`track_stream`), Rennroute, Zonen, Marker, Streckenliste und Karriere (`track_data`), Kollision (`collision`), Teile-Datenbank (`car_parts`), Marker (`solid_markers`), Texturflags und Material | `race/`, `module-collision.md`, `module-car_visual.md`, `module-world_render.md` |
 | `engine/physics/` | `ground.h` (Vertrag GroundSource), `track_collision` (GroundSource, Wände, Kugelkontakte), `car_info` (CarTypeInfo 0x34600), `vehicle` (PhysicsMover 0x4774a0 mit RigidBody, Wheel, Suspension, Engine, DriveTrain), `dynamics_tables.h` | `module-collision.md`, `module-dynamics.md` |
-| `engine/game/` | `route`, `race` (RaceManager), `ai_driver`, `player_input`, `race_simulation` (Integration ohne Grafik), `rubber_band`, `drift_scoring` (Drift-Wertung) | `module-race.md`, `module-vehicle.md`, `module-drift.md` |
+| `engine/game/` | `route`, `race` (RaceManager), `ai_driver`, `player_input`, `race_simulation` (Integration ohne Grafik), `rubber_band`, `drift_scoring` (Drift-Wertung) | `race/`, `module-vehicle.md`, `drift/` |
 | `engine/scene/` | `city` (Stadt nach den Regeln des Spiels), `world_view`, `world_effects` (Spiegelung, Scheinwerfer, Flares ohne D3D), `car_model` (car.efx, CarScene, CarPose), `chase_camera` mit `camera_*` (CubicCameraMover, Stoß, Sprungkamera), `free_camera` | `module-world_render.md`, `module-car_render.md`, `module-camera.md` |
 | `engine/gfx/` | `device`, `texture_cache`, `shader`, `model` (Welt), `world_shaders`, `car_mesh`, `car_lighting` (Kugelflächen-Licht), `car_environment` (Cubemap), `car_skin` (Lackhaut) | `module-car_render.md`, `module-world_render.md` |
 | `engine/fx/` | Geschwindigkeitsunschärfe, Postprocess, Partikel, Autoeffekte, Lichtschein, `race_effects` als Schnittstelle | `module-effects.md` |
 | `engine/hud/` | Rennanzeige aus HUD_SingleRace.fng, Widgets, Zeitformat, Streckenkarte | `module-hud.md` |
-| `engine/frontend/` | FEng-Pakete, Abspieler, Renderer, Schriften, Sprachtexte, Ablauf Hauptmenü → Quick Race → Strecke | `module-frontend.md` |
+| `engine/frontend/` | FEng-Pakete, Abspieler, Renderer, Schriften, Sprachtexte, Ablauf Hauptmenü → Quick Race → Strecke | `frontend/` |
 | `engine/audio/` | EA-XA, Strom- und Soundbänke, Mischer, DirectSound-Ausgabe | `module-audio.md` |
 | `engine/media/` | Filme: EA-Behälter, MAD-Decoder, Takt, Dateinamen (ohne Windows und D3D) | `module-movies.md` |
 | `engine/validation/` | D3D-freie Teile von `nfsu_validate` (Bestand, Dateiprüfung, Szenarien, PNG, Bericht) | `module-validation.md` |
@@ -86,7 +86,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 | Modus | Inhalt | Tasten |
 |---|---|---|
-| `menu` (Standard) | Hauptmenü aus `FrontB.lzc`, QUICK RACE → Modus → Strecke, Enter startet das Rennen. Nach dem Ziel (6 s) oder mit der Rücktaste geht es zurück ins Menü. GO UNDERGROUND führt in die Karriere (siehe `docs/module-race.md`, Abschnitt Karriere). Scheitert das Menü beim Laden, gibt es eine Fehlermeldung (mit `-debug` startet `race`) | Pfeile, Enter, Rücktaste |
+| `menu` (Standard) | Hauptmenü aus `FrontB.lzc`, QUICK RACE → Modus → Strecke, Enter startet das Rennen. Nach dem Ziel (6 s) oder mit der Rücktaste geht es zurück ins Menü. GO UNDERGROUND führt in die Karriere (siehe `docs/race/karriere.md`). Scheitert das Menü beim Laden, gibt es eine Fehlermeldung (mit `-debug` startet `race`) | Pfeile, Enter, Rücktaste |
 | `race` | Strecke mit Stadt, Himmel, Straßenspiegelung und Scheinwerfern, Autos mit car.efx und Fahrphysik nach PhysicsMover, Verfolgerkamera nach CubicCameraMover, Unschärfe, Qualm, Lichtschein, Rennanzeige (HUD), bis zu 3 KI-Gegner, Countdown, Runden, Platz, Falschfahrt, Zurücksetzen, Motor- und Musikton. Der Stand aller Autos und die Bildzeit alle 5 s in `nfsu.log` | Pfeile fahren, Umschalt Handbremse, A/Z schalten, C Kamera, B oder Strg Rückblick, R zurücksetzen (Tabelle 0x702c98) |
 | `track` | Stadt einer Strecke mit freier Kamera, Spielerauto steht am Start. `-walls` zeichnet die Kollisionswände, `-cam` setzt die Kamera | W/A/S/D, Q/E, Pfeile, Umschalt |
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
@@ -96,7 +96,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 `-autopilot` spielt vom Programmstart an mit denselben Eingaben wie ein Spieler (`docs/durchspielen.md`). `-showcase` ist derselbe Lauf in einem sichtbaren Fenster ohne Fokus. `-overcar <leistung>[,<griff>]` (1 bis 3) macht nur das Spielerauto stärker. `-speed` lässt die Spielzeit schneller laufen (8 heißt achtfach, die Physik rechnet weiter in festen Schritten).
 
-Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options wie in `module-frontend.md`, Abschnitt Pausemenü), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
+Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options wie in `frontend/optionen-und-pause.md`), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
 
 ### Anzeige
 

@@ -3,7 +3,7 @@
 // Daten. Jede hat einen Schlüssel in nfsu.ini; option_fields() ist die eine Liste dazu, aus der config/settings
 // liest und schreibt und der Launcher seine Felder baut.
 // Rubriken, Wertebereiche und Vorgaben aus Screen_MU_Options_PC (Speed.exe 0x4ce760 ff.), Fundstellen in
-// docs/module-frontend.md, Abschnitt Optionen.
+// docs/frontend/optionen-und-pause.md, Abschnitt Optionen.
 #include <array>
 #include <string>
 #include <vector>

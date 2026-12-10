@@ -2,11 +2,10 @@
 // OPTIONS auf den Originalpaketen: Rubrikenwahl (MU_OptionsSelector_PC.fng), Einstellungsliste (MU_Options_PC.fng)
 // und Tastenbelegung (PC_keyboard_config.fng, PC_joypad_config.fng). Füllt die Pakete aus config/settings, wertet
 // die Tasten aus und ändert dabei die Einstellungen; welches Paket läuft, entscheidet FrontEndFlow. Rubriken,
-// Zeilen, Texte und Wertfolgen nach Screen_MU_Options_PC und OptionsSelectorScreen (docs/module-frontend.md,
-// Abschnitt Optionen).
-// Im Rennen (set_race) läuft dieselbe Logik auf den Paketen des Pausemenüs (MU_PauseOptionsSelector.fng,
-// MU_PauseOptions_PC.fng aus INGAMEB.BUN) mit den Zeilen, die das Original dort anbietet (docs/module-frontend.md,
-// Abschnitt Pausemenü).
+// Zeilen, Texte und Wertfolgen nach Screen_MU_Options_PC und OptionsSelectorScreen
+// (docs/frontend/optionen-und-pause.md, Abschnitt Optionen). Im Rennen (set_race) läuft dieselbe Logik auf den Paketen
+// des Pausemenüs (MU_PauseOptionsSelector.fng, MU_PauseOptions_PC.fng aus INGAMEB.BUN) mit den Zeilen, die das Original
+// dort anbietet (docs/frontend/optionen-und-pause.md, Abschnitt Pausemenü).
 #include <cstddef>
 #include <cstdint>
 #include <optional>

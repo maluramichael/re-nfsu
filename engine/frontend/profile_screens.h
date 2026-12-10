@@ -2,7 +2,7 @@
 // "USER PROFILE" auf dem Originalpaket MU_UG_NewOrLoad_PC2.fng mit der Leiste PC_menubar.fng: neues Profil mit
 // Namenseingabe, vorhandene Profile laden und löschen. Füllt die Pakete aus game/profiles.h und wertet die Tasten
 // aus; welches Paket läuft und welche Meldungsfenster offen sind, führt FrontEndFlow. Ohne Grafik, belegt in
-// docs/module-frontend.md Abschnitt "Spielerprofile".
+// docs/frontend/autowahl-hintergrund-profile.md Abschnitt "Spielerprofile".
 #include <cstddef>
 #include <cstdint>
 #include <string>
