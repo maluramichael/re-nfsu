@@ -28,10 +28,18 @@ public:
     Career* career() const { return career_; }
 
     // GO UNDERGROUND (Screen_MU_Main_PC 0x4b3240, Pfad 0x4b3513..0x4b35c4): Zielbildschirm, nullopt ohne Karriere.
-    // Ohne Karriere im Profil kommt erst der Willkommenstext (UgExplained); sein Accept ruft begin().
-    std::optional<Screen> enter();
-    // Neue Karriere über den Überspring-Pfad, dann der Knotenpunkt.
-    Screen begin(const std::string& start_car, int start_car_price);
+    // Ohne gewonnenes Event 0 im Profil kommt erst der Willkommenstext (UgExplained); sein Accept ruft begin_prolog().
+    // Mit gesetztem Entwicklerschalter [0x735e74] (set_skip_prolog) legt GO UNDERGROUND die Karriere sofort an.
+    std::optional<Screen> enter(const std::string& start_car, int start_car_price);
+    void set_skip_prolog(bool skip) { skip_prolog_ = skip; }
+    bool skip_prolog() const { return skip_prolog_; }
+    // Prolog: neue Karriere, Event 0 starten (der Film 01_DAY und das Rennen kommen über take_start()).
+    void begin_prolog();
+    // Zielbildschirm nach einem Karriererennen und beim Fortsetzen (0x4ab670, Fall 6): Autowahl, solange das erste
+    // Auto fehlt, Hauptmenü nach verlorenem Prolog, sonst der Knotenpunkt.
+    Screen hub() const;
+    // MU_UG_ChooseCareerCar: das Auto buchen (Career::BuyCar 0x4c41cf) und in den Knotenpunkt.
+    Screen buy_first_car(const std::string& car, int price);
     // Nach dem Laden des Pakets: Texte und Fokus setzen.
     // garage: Hintergrundpaket GarageMain oder nullptr.
     void setup(Screen screen, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);
@@ -64,6 +72,7 @@ private:
     size_t map_index_ = 0;
     uint32_t briefing_event_ = 0;
     std::optional<CareerStart> start_;
+    bool skip_prolog_ = false;
     std::optional<uint32_t> dialog_;
     int dialog_count_ = 0;
     CareerShop shop_;

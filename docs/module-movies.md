@@ -75,7 +75,7 @@ Beleg: Der Bildschirmablauf (Konstruktor 0x4de1e0) nimmt aus der Zeigertabelle a
 Offen oder anders als im Original:
 
 - Bei den Events 7, 15 und 92 spielt das Original den Film schon vor dem Briefing, hier kommt er nach dem Bestätigen vor dem Rennen.
-- Event 0 (Prolog mit `01_DAY`, `02_FAN`) fährt die Karriere noch nicht, der Film beim ersten Garagenbesuch (`04_GUM_S`) fehlt.
+- Event 0 (Prolog) zeigt `01_DAY` vor und `02_FAN_S` nach dem Sieg; der Film beim ersten Garagenbesuch (`04_GUM_S`) fehlt.
 - Untertitel (`MovieSubtitles`, im Original nur für Sprache 5 bis 8) fehlen.
 - Die Erklärfilme `drag` und `drift` sind abspielbar (`-movie drift`), aber nirgends angebunden.
 

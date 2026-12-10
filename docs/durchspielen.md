@@ -92,6 +92,6 @@ NFSU_PILOT_EVENT=7,15 NFSU_PILOT_ATTEMPTS=4 .local/bin/nfsu_test.exe <spiel> pil
 
 ## Was fehlt
 
-- **Prolog (Event 0).** Das Original zeigt bei GO UNDERGROUND `MU_UG_Explained` und fährt den Prolog (Filme `01_DAY`, `02_FAN`, Rundkurs 1003, 2 Runden). Die Engine nimmt den Überspring-Pfad, den das Original nur mit einem Entwicklerschalter geht ([0x735e74]). Der Autopilot kann ihn deshalb nicht spielen.
+- **Prolog (Event 0).** Läuft wie im Original: `MU_UG_Explained`, Film `01_DAY`, Rundkurs 1003 mit zwei Runden im vorgegebenen Auto, Film `02_FAN_S`, Autowahl (`module-frontend.md`, Prolog und erstes Auto). Der Autopilot fährt ihn wie jedes Event und nimmt das erste bezahlbare Auto.
 - Die Rangliste nach dem Finale gibt es (`module-frontend.md` "Rangliste"); STATISTICS und MAGAZINES im Knotenpunkt fehlen noch.
 - Den Abspann startet das Original nach dem Finale nicht von selbst; der Autopilot öffnet ihn wie ein Spieler über OPTIONS, CREDITS.

@@ -69,6 +69,7 @@ NFSU_TEST_DATA(frontend_profiles) {
     Profiles profiles(dir.path(), dir.file("alt.txt"));
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     flow.set_career(&career);
+    flow.set_skip_prolog(true);
     flow.set_profiles(&profiles);
     flow.update(3000);
     using Screen = FrontEndFlow::Screen;
@@ -148,8 +149,6 @@ NFSU_TEST_DATA(frontend_profiles) {
 
     // Eva beginnt eine Karriere, Wechsel zu Ma1 und zurück: jeder behält seinen Stand.
     flow.press(MenuKey::Up);  // GO UNDERGROUND
-    flow.press(MenuKey::Accept);
-    check(flow.screen() == Screen::UgExplained, "GO UNDERGROUND im neuen Profil: Willkommenstext");
     flow.press(MenuKey::Accept);
     check(flow.screen() == Screen::UgMenu && career.active(), "GO UNDERGROUND im neuen Profil");
     const float eva_cash = career.cash();

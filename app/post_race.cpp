@@ -15,6 +15,13 @@ namespace {
 
 constexpr float kDirectPage = 2.0f;  // Sekunden je Seite bei -event-id mit -autodrive
 
+// Siegfilm nach dem Rennen (MU_UG_NewCareerExtroFMV 0x4e87e3): im Prolog trägt der Name das Suffix _S ("%s_S", die
+// Ausgabe _E zeigt das Original bei gesetztem Wort [0x76026c], dessen Bedeutung nicht geklärt ist), sonst der Name wie
+// er ist. Die Niederlage zeigt den Namen ohne Suffix (02_FAN), dazu gibt es keine Datei.
+std::string story_won_film(const CareerEvent& event) {
+    return event.id == 0 && !event.movie_won.empty() ? event.movie_won + "_S" : event.movie_won;
+}
+
 }  // namespace
 
 std::string player_name(const Context& ctx) {
@@ -32,7 +39,10 @@ ModeRequest career_race_request(const CareerStore& store) {
     next.car = run.entrants().front().car;
     next.career = true;
     next.levels = store.career->levels();  // eingebaute Leistungsteile
-    if (next.car == store.career->car()) next.car_parts = store.career->garage().career;
+    if (const CarPreset* forced = find_car_preset(store.presets, run.entrants().front().preset))
+        next.car_parts = forced->parts;  // Prolog: Auto und Anbauteile des Presets
+    else if (next.car == store.career->car())
+        next.car_parts = store.career->garage().career;
     log_line("Karriere: Event %u, Etappe %d von %d, Strecke %d%s, %s, %d Runde(n), %u Gegner, Schwierigkeit %d",
              run.event().id, run.stage_index() + 1, run.stage_count(), run.stage().track,
              next.reverse ? " rückwärts" : "", next.event.c_str(), int(run.stage().laps),
@@ -63,7 +73,7 @@ ModeRequest leave_career_race(Context& ctx) {
     }
     back.career_return = true;
     // Zurück in den Knotenpunkt über den Sieg- oder Niederlagenfilm (MU_UG_NewCareerExtroFMV).
-    return with_movies(ctx.options.data_dir, {won ? event.movie_won : event.movie_lost}, back);
+    return with_movies(ctx.options.data_dir, {won ? story_won_film(event) : event.movie_lost}, back);
 }
 
 PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request) : ctx_(ctx) {

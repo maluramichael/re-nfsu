@@ -335,9 +335,15 @@ Die Zähler des Originals liegen bei 0x7681a8..0x768204 und werden von keiner St
 
 ## Willkommenstext (10.12.2026, Karte 3367)
 
-GO UNDERGROUND ohne Karriere im Profil öffnet wie im Original (Handler 0x4b3513..0x4b35b6) zuerst `MU_UG_Explained.fng` (Bildschirm 0x4b38d0, Tastenbehandlung 0x4b37d0). Das Paket hat `TheText` (Sprachtext "Welcome to Underground Mode!..."), `Accept_button` und `Backbutton`; der Fokus startet auf Accept. Accept legt die Karriere an (`CareerScreens::begin`, bisher in `enter`) und geht in den Knotenpunkt, Exit oder Zurück ins Hauptmenü ohne Karriere. Mit laufender Karriere (Event 0 gewonnen) bleibt es beim direkten Knotenpunkt. Der Autopilot drückt Accept.
+GO UNDERGROUND ohne Karriere im Profil öffnet wie im Original (Handler 0x4b3513..0x4b35b6) zuerst `MU_UG_Explained.fng` (Bildschirm 0x4b38d0, Tastenbehandlung 0x4b37d0). Das Paket hat `TheText` (Sprachtext "Welcome to Underground Mode!..."), `Accept_button` und `Backbutton`; der Fokus startet auf Accept. Accept startet den Prolog, Exit oder Zurück geht ins Hauptmenü ohne Karriere. Mit gewonnenem Event 0 bleibt es beim direkten Knotenpunkt. Der Autopilot drückt Accept. Test: `nfsu_test career_welcome`.
 
-Noch offen: das Original schiebt nach Accept `MU_UG_NewCareerFMV.fng` (Filme `01_DAY`, `02_FAN`, Objekt `SubTitleString`) und fährt dann Event 0 (Strecke 1003, zwei Runden); die Engine nimmt weiter den Überspring-Pfad des Originals (Cheat-Zweig 0x5a0a00 bis 0x5a2540). Test: `nfsu_test career_welcome`.
+## Prolog und erstes Auto (10.12.2026, Karte 3367)
+
+Ablauf nach dem Original (Handler 0x4b3513, `StartRaceFromEvent` 0x4b5df0, `MU_UG_NewCareerFMV` 0x4e8180, `MU_UG_NewCareerExtroFMV` 0x4e86d0, `ChooseCareerCar` 0x4c3db0): Accept im Willkommenstext legt die Karriere an (`Career::begin_prolog`: alles zurück, Event 0 gestartet, noch kein Auto) und meldet über `take_career_start()` das Rennen. `app/menu_mode` zeigt den Film `01_DAY` und fährt Event 0 (Strecke 1003, zwei Runden) über den allgemeinen Karrierepfad. Das Spielerauto erzwingt das Event (`CareerEvent::forced_car`, EventDesc +0xd0, ein Preset mit Anbauteilen); `career_entrants` setzt es ein, `career_race_request` reicht seine Teile ans Rennen. Nach dem Rennen läuft der Film `02_FAN_S` bei Sieg (im Prolog mit Suffix `_S`, `story_won_film` in `app/post_race`), bei Niederlage der Name ohne Suffix; dann der Hauptbildschirm der Karriere (`CareerScreens::hub`): nach einem Sieg ohne Auto `MU_UG_ChooseCareerCar.fng` (`Screen::UgChooseCar`), nach einer Niederlage das Hauptmenü, sonst der Knotenpunkt.
+
+Autowahl: Pfeile links und rechts blättern durch die Autos, die frei oder freigeschaltet sind und höchstens so viel kosten wie das Bargeld (Auswahl nach 0x4c42d0 nicht vollständig belegt, hier so gebaut); `CarCost` zeigt "Cost:" und den Preis; Accept bucht das Auto (`Career::buy_car`, wie `Career::BuyCar` 0x5a2540) und geht in den Knotenpunkt, Zurück tut nichts, weil das erste Auto fehlt. Der Entwicklerschalter des Originals ([0x735e74]) heißt hier `FrontEndFlow::set_skip_prolog`: GO UNDERGROUND legt die Karriere dann wie vorher ohne Prolog an (Tests). Der Autopilot spielt den Prolog wie ein Mensch. Tests: `nfsu_test career_prolog`, `autopilot_menus`.
+
+Offen: Bedeutung des Worts [0x76026c] (Suffix `_E` statt `_S`), Verhalten nach verlorenem Prolog im Original (hier Hauptmenü, die Karriere bleibt mit Event 0 im Status verloren, GO UNDERGROUND zeigt wieder den Willkommenstext), Untertitel (`SubTitleString`).
 
 ## Pausemenü und Ergebnis (07.12.2026, Karte 3535)
 

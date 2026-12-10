@@ -69,22 +69,39 @@ uint32_t CareerScreens::map_event() const {
     return career_->open_events()[std::min(map_index_, career_->open_events().size() - 1)];
 }
 
-// Event 0 gewonnen -> Knotenpunkt (Fortsetzen); sonst MU_UG_Explained und dann der Überspring-Pfad des Originals:
-// Reset, Event 0 starten und gewinnen, Startauto kaufen, Knotenpunkt. Der Prolog selbst (Filme 01_DAY und 02_FAN, Event
-// 0 auf Strecke 1003) fehlt noch.
-std::optional<Screen> CareerScreens::enter() {
+// Event 0 gewonnen -> Knotenpunkt (Fortsetzen) oder Autowahl; sonst MU_UG_Explained, dessen Accept den Prolog startet
+// (Film 01_DAY, Event 0 auf Strecke 1003). Der Entwicklerschalter [0x735e74] nimmt den Überspring-Pfad: Reset, Event 0
+// starten und gewinnen, Startauto kaufen, Knotenpunkt.
+std::optional<Screen> CareerScreens::enter(const std::string& start_car, int start_car_price) {
     if (!career_) {
         log_line("Frontend: GO UNDERGROUND ohne Karrieredaten");
         return std::nullopt;
     }
     finale_told_ = false;
-    if (!career_->active() || career_->status(0) != EventStatus::Won) return Screen::UgExplained;
-    return Screen::UgMenu;
+    if (!career_->active() || career_->status(0) != EventStatus::Won) {
+        if (!skip_prolog_) return Screen::UgExplained;
+        career_->new_game(start_car, 1, start_car_price);
+        log_line("Frontend: neue Karriere (Überspring-Pfad), Auto %s, Bargeld %.0f", start_car.c_str(),
+                 career_->cash());
+        save_requested_ = true;
+    }
+    return hub();
 }
 
-Screen CareerScreens::begin(const std::string& start_car, int start_car_price) {
-    career_->new_game(start_car, 1, start_car_price);
-    log_line("Frontend: neue Karriere (Überspring-Pfad), Auto %s, Bargeld %.0f", start_car.c_str(), career_->cash());
+void CareerScreens::begin_prolog() {
+    career_->begin_prolog(1);
+    start_ = CareerStart{0, 1};
+    log_line("Frontend: neue Karriere, Prolog (Event 0)");
+}
+
+Screen CareerScreens::hub() const {
+    if (career_->needs_first_car()) return Screen::UgChooseCar;
+    return career_->status(0) == EventStatus::Won ? Screen::UgMenu : Screen::MainMenu;
+}
+
+Screen CareerScreens::buy_first_car(const std::string& car, int price) {
+    career_->buy_car(car, price);
+    log_line("Frontend: erstes Auto %s, Bargeld %.0f", car.c_str(), career_->cash());
     save_requested_ = true;
     return Screen::UgMenu;
 }

@@ -37,22 +37,31 @@ float Career::car_stars() const {
     return parts_ ? car_reputation(*parts_, prices_, garage_.career) : 0.0f;
 }
 
-void Career::new_game(const std::string& car, int difficulty, int car_price) {
+void Career::begin_prolog(int difficulty) {
     std::fill(std::begin(status_), std::end(status_), uint8_t(0));
     open_.clear();
     cash_ = earned_ = spent_ = 0;
     bought_ = {};
     levels_ = {};
     garage_.new_career();
-    car_ = car;
+    car_.clear();
     set_difficulty(difficulty);
     active_ = true;
-    // Überspring-Pfad: Event 0 direkt gewonnen (StartEvent setzt 3, WinEvent 2), sein Preisgeld kommt aufs Konto.
     start_event(0);
-    win_event(0, difficulty_);
+}
+
+void Career::buy_car(const std::string& car, int car_price) {
     // Career::BuyCar 0x5a2540: Bargeld minus Preis, "ausgegeben" plus.
+    car_ = car;
     cash_ -= float(car_price);
     spent_ += float(car_price);
+}
+
+void Career::new_game(const std::string& car, int difficulty, int car_price) {
+    // Überspring-Pfad: Event 0 direkt gewonnen (StartEvent setzt 3, WinEvent 2), sein Preisgeld kommt aufs Konto.
+    begin_prolog(difficulty);
+    win_event(0, difficulty_);
+    buy_car(car, car_price);
 }
 
 bool Career::prerequisites_done(const CareerEvent& e) const {
@@ -355,7 +364,7 @@ bool Career::load(const std::string& text) {
     cash_ = cash;
     earned_ = earned;
     spent_ = spent;
-    car_ = car;
+    car_ = car == "-" ? std::string() : car;  // save() schreibt "-" für "noch kein Auto"
     set_difficulty(difficulty);
     active_ = active != 0;
     if (!active_) car_.clear();

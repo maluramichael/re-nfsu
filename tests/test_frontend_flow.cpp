@@ -242,9 +242,9 @@ NFSU_TEST_DATA(frontend_race_map) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     Career career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
     flow.set_career(&career);
+    flow.set_skip_prolog(true);
     flow.press(MenuKey::Up);
     flow.press(MenuKey::Accept);
-    flow.press(MenuKey::Accept);  // Willkommenstext
     flow.press(MenuKey::Accept);
     flow.update(500);
     check(flow.screen() == FrontEndFlow::Screen::UgMap && flow.background(), "RACE MAP mit Hintergrundpaket");
@@ -316,10 +316,9 @@ NFSU_TEST_DATA(frontend_career_flow) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     Career career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
     flow.set_career(&career);
+    flow.set_skip_prolog(true);  // GO UNDERGROUND ohne Prolog (Entwicklerschalter des Originals)
     check(flow.career_start_car() == "MIATA", "Startauto CarTypeInfo-Index 2: " + flow.career_start_car());
     flow.press(MenuKey::Up);  // QuickRace -> UndergroundMode
-    flow.press(MenuKey::Accept);
-    check(flow.screen() == FrontEndFlow::Screen::UgExplained, "GO UNDERGROUND ohne Karriere: Willkommenstext");
     flow.press(MenuKey::Accept);
     check(flow.screen() == FrontEndFlow::Screen::UgMenu && career.active() && career.status(0) == EventStatus::Won,
           "GO UNDERGROUND: neue Karriere (Überspring-Pfad), Knotenpunkt");

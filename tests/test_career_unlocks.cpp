@@ -4,6 +4,7 @@
 #include <string>
 
 #include "assets/car_parts.h"
+#include "assets/car_presets.h"
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
@@ -11,6 +12,7 @@
 #include "frontend/feng_renderer.h"
 #include "frontend/front_end_flow.h"
 #include "game/career.h"
+#include "game/career_race.h"
 
 using namespace nfsu;
 using namespace nfsu::frontend;
@@ -131,29 +133,14 @@ NFSU_TEST_DATA(career_locks_and_safety_race) {
           "Safety Races wiederholen sich, bis das Geld reicht: " + std::to_string(races));
 }
 
-NFSU_TEST_DATA(career_welcome_screen) {
-    FrontEndFlow flow = FrontEndFlow::load(game_dir);
-    Career c = load_career(game_dir);
-    flow.set_career(&c);
-    flow.update(3000);
-    flow.press(MenuKey::Up);  // GO UNDERGROUND
-    flow.press(MenuKey::Accept);
-    flow.update(3000);
-    check(flow.screen() == Screen::UgExplained && !c.active(), "ohne Karriere zuerst der Willkommenstext");
-    flow.press(MenuKey::Back);
-    check(flow.screen() == Screen::MainMenu && !c.active() && !flow.take_save_request(),
-          "Exit: zurück, keine Karriere");
-}
-
 NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     Career c = load_career(game_dir);
     flow.set_career(&c);
+    flow.set_skip_prolog(true);  // GO UNDERGROUND ohne Prolog (Entwicklerschalter des Originals)
     flow.update(3000);
     flow.press(MenuKey::Up);  // GO UNDERGROUND
     flow.press(MenuKey::Accept);
-    flow.update(3000);
-    flow.press(MenuKey::Accept);  // Willkommenstext: Accept
     flow.update(3000);
     check(flow.screen() == Screen::UgMenu && c.cash() == 500, "neue Karriere: 500 Bargeld");
     check(flow.take_save_request(), "gespeichert");
@@ -302,4 +289,50 @@ NFSU_TEST_DATA(career_hub_buttons) {
     flow.press(MenuKey::Back);
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::MainMenu, "zurück ins Hauptmenü");
+}
+
+// Prolog: Willkommenstext, Event 0 mit erzwungenem Auto, danach die Autowahl (MU_UG_ChooseCareerCar).
+NFSU_TEST_DATA(career_prolog) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career c = load_career(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    flow.press(MenuKey::Up);  // GO UNDERGROUND
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);  // Willkommenstext
+    check(c.active() && c.car().empty() && c.status(0) == EventStatus::Started,
+          "Prolog: Karriere ohne Auto, Event 0 läuft");
+    const auto start = flow.take_career_start();
+    check(start && start->event_id == 0 && start->difficulty == 1, "Prolog: Event 0 wird gestartet");
+
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    const std::vector<CarPreset> presets = load_car_presets(frontb);
+    const std::vector<CareerEntrant> field = career_entrants(*c.event(0), c.car(), presets, "Ich");
+    check(!field.front().car.empty() && field.front().preset == c.event(0)->forced_car && field.size() > 1,
+          "Prolog: das Spielerauto kommt aus dem Preset des Events");
+
+    // Verloren: zurück ins Hauptmenü, nichts gekauft.
+    Career lost = c;
+    lost.quit_event(0);
+    flow.set_career(&lost);
+    flow.open_underground_menu();
+    check(flow.screen() == Screen::MainMenu, "Prolog verloren: Hauptmenü");
+
+    flow.set_career(&c);
+    c.win_event(0, 1);
+    Career reloaded = load_career(game_dir);
+    check(reloaded.load(c.save()) && reloaded.needs_first_car(), "Speichern und Laden ohne erstes Auto");
+    flow.open_underground_menu();
+    flow.update(3000);
+    check(flow.screen() == Screen::UgChooseCar, "Prolog gewonnen: Autowahl");
+    const std::string first = flow.car();
+    flow.press(MenuKey::Right);
+    flow.press(MenuKey::Left);
+    check(flow.car() == first, "Pfeiltasten wechseln das Auto und kommen zurück");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::UgChooseCar, "ohne Auto kein Zurück");
+    const float cash = c.cash();
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::UgMenu && c.car() == flow.car() && c.cash() < cash && flow.take_save_request(),
+          "Accept bucht das Auto und führt in den Knotenpunkt");
 }

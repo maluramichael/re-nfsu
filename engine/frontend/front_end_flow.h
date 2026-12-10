@@ -42,6 +42,7 @@ struct MenuCar {
     std::string name;
     std::string label;
     bool always_free = false;  // CarTypeInfo +0xc58 == 0: nie gesperrt
+    int price = 0;             // CarTypeInfo +0xc7c
 };
 
 // Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Streckenwahl -> Autowahl (mit Tuning) ->
@@ -118,6 +119,8 @@ public:
         save_ = false;
         return career || garage || asked;
     }
+    // Entwicklerschalter [0x735e74] des Originals: GO UNDERGROUND legt die Karriere ohne Prolog an (Tests, -event-id).
+    void set_skip_prolog(bool skip) { career_.set_skip_prolog(skip); }
     void open_underground_menu();  // nach einem Karriererennen (0x4ab670, Fall 6)
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins
@@ -134,7 +137,7 @@ public:
     // Autowahl, Tuning und Garage zeigen das gewählte Auto in 3D hinter dem Paket.
     bool shows_car() const {
         return screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::RideSelect ||
-               screen_ == Screen::Garage;
+               screen_ == Screen::Garage || screen_ == Screen::UgChooseCar;
     }
     const std::string& car() const;
     // Auto und Optikteile im Hintergrund: gewähltes Auto, Karriereauto oder leer (Hauptmenü).
@@ -155,6 +158,8 @@ private:
     void garage_result(GarageScreens::Result result);
     void show_map_track();
     void show_car();
+    void setup_choose_car();
+    void step_choose_car(int dx);
     bool car_locked() const;
     bool track_locked() const;
     void open_career_dialog();
@@ -193,6 +198,7 @@ private:
     std::vector<UiSound> sounds_;
     std::vector<MenuCar> cars_;
     size_t car_index_ = 0;
+    std::vector<size_t> choosable_;  // UgChooseCar: Indizes in cars_, die der Spieler wählen darf
     std::array<int, 11> levels_{};
     int tuning_row_ = 0;
     std::array<std::u16string, 9> tuning_labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)

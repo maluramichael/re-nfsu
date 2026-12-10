@@ -67,6 +67,16 @@ struct Menu {
     }
 };
 
+// Prolog gewonnen (Vorgabe nur für diesen Logiktest), er wählt das erste Auto, dann Event 1 auf MEDIUM.
+void first_car(Menu& m) {
+    m.career.win_event(0, 1);
+    m.start.reset();
+    m.flow.open_underground_menu();
+    check(m.run([&] { return m.start.has_value(); }) && m.start->event_id == 1 && m.start->difficulty == 1 &&
+              !m.career.car().empty(),
+          "erstes Auto gewählt, Event 1 auf MEDIUM " + m.pilot.problem());
+}
+
 }  // namespace
 
 NFSU_TEST_DATA(autopilot_menus) {
@@ -76,8 +86,10 @@ NFSU_TEST_DATA(autopilot_menus) {
     check(m.run([&] { return m.start.has_value(); }),
           "vom Profilbildschirm über Namenseingabe, Hauptmenü, Karte und Briefing zum ersten Rennen " +
               m.pilot.problem());
-    check(m.profiles.current() == "Autopilot" && m.start && m.start->event_id == 1 && m.start->difficulty == 1,
-          "Profil angelegt, Event 1 auf MEDIUM");
+    check(m.profiles.current() == "Autopilot" && m.start && m.start->event_id == 0 && m.start->difficulty == 1,
+          "Profil angelegt, Prolog (Event 0)");
+
+    first_car(m);
 
     // Nach einem Event: abmelden, Profil neu laden, gleicher Stand.
     m.win_up_to(1);

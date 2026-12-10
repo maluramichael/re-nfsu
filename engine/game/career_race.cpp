@@ -11,12 +11,15 @@ int career_opponent_count(const CareerEvent& event) {
 
 std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::string& player_car,
                                            const std::vector<CarPreset>& presets, const std::string& player_name) {
-    std::vector<CareerEntrant> out = {{0, player_name, player_car}};
+    // Event 0 erzwingt das Spielerauto (EventDesc +0xd0, Preset-Hash): der Prolog läuft vor der Autowahl.
+    const CarPreset* forced = event.forced_car ? find_car_preset(presets, event.forced_car) : nullptr;
+    std::vector<CareerEntrant> out = {{0, player_name, forced ? forced->car : player_car, forced ? forced->hash : 0}};
+    const std::string& own_car = out.front().car;
     const int n = career_opponent_count(event);
     for (int k = 0; k < n; ++k) {
         const CareerOpponent& op = event.opponents[size_t(k)];
         const CarPreset* preset = find_car_preset(presets, op.preset_hash);
-        const std::string car = preset ? preset->car : player_car;
+        const std::string car = preset ? preset->car : own_car;
         out.push_back({100 + k, op.name.empty() ? car : op.name, car, op.preset_hash});
     }
     return out;

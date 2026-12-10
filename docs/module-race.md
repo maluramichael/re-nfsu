@@ -429,7 +429,7 @@ Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben 
 
 ### Bewusste Abweichungen und offen
 
-- Kein Prolog; neue Karriere über den Überspring-Pfad des Originals. Die Story-Filme vor dem ersten Rennen eines Events und nach Sieg oder Niederlage laufen (`app/movie_mode`, `module-movies.md`).
+- Der Prolog läuft (`module-frontend.md`, Prolog und erstes Auto); den Überspring-Pfad des Originals gibt es nur noch als Schalter für Tests. Die Story-Filme vor dem ersten Rennen eines Events und nach Sieg oder Niederlage laufen (`app/movie_mode`, `module-movies.md`).
 - Time-Trial fährt als Sprint allein.
 - Rufsterne der Turniere (`+0x18`) werden beim Annehmen im Briefing geprüft (`module-garage.md` "Rufsterne"). Der Autopilot kauft dafür Optikteile über die Menüs (Karte 3588, `durchspielen.md`).
 - Keine Vinyls und Aufkleber (`module-garage.md`), keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha-, Magazin- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.

@@ -47,6 +47,12 @@ public:
     // Neue Karriere über den Überspring-Pfad: alles zurück, Event 0 gewonnen (sein Preisgeld auf dem Konto),
     // Karriereauto car zum Preis car_price. Startauto des Originals ist CarTypeInfo-Index 2 (MIATA).
     void new_game(const std::string& car, int difficulty = 1, int car_price = 0);
+    // Neue Karriere wie im Original (0x5a0a00, StartEvent 0 0x5a0ce0): alles zurück, Event 0 gestartet, noch kein Auto.
+    // Nach dem Prolog-Sieg wählt der Spieler sein Auto (MU_UG_ChooseCareerCar), buy_car bucht es.
+    void begin_prolog(int difficulty = 1);
+    void buy_car(const std::string& car, int car_price);
+    // Event 0 gewonnen, aber das erste Auto noch nicht gewählt.
+    bool needs_first_car() const { return active_ && car_.empty() && status(0) == EventStatus::Won; }
     // Zustand wie direkt nach dem Anlegen: keine Karriere, keine Autos aus CUSTOMIZE RIDE (Profilwechsel). Events und
     // Preise bleiben.
     void reset();
