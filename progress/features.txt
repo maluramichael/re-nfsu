@@ -46,7 +46,8 @@ Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 Race | Style points with in-race display, summary and vinyl unlocks | style_continuous_and_single_items,style_sections_laps_and_collisions,style_near_miss_and_traffic,style_air_spin_draft_shortcut_purge,style_finish_and_modes,style_drift_extras,style_booking_and_save,style_table_from_game_data,style_race_sim,style_screens
 Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
 Career | Story movies before and after career races | movie_video_matches_reference,movie_audio_matches_reference,movie_file_names
-Career | Prologue, story sequence and garage movies | -
+Career | Prologue in the given car and first car choice | career_prolog,autopilot_menus
+Career | Story sequence and garage movies | -
 Career | Tournaments with stage points, overall standings and next race | career_tournament_points,career_single_event_win,career_post_race_screens,career_tournament_drive
 Career | Opponents drive the preset cars, skills and rubber band of each event | career_opponent_presets
 Career | Performance part shop, reward unlocks, tournament lock and safety races | career_rewards_and_unlocks,career_locks_and_safety_race,career_shop_and_dialog_screens

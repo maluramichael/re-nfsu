@@ -15,7 +15,7 @@ Unsichtbar, ohne Fokus und Ton, im Zeitraffer (`-turbo`). Log und Profil liegen 
 
 ## Ablauf
 
-1. Intro mit Enter überspringen, Profil "Autopilot" mit Namenseingabe anlegen, Hauptmenü, GO UNDERGROUND.
+1. Intro mit Enter überspringen, Profil "Autopilot" mit Namenseingabe anlegen, Hauptmenü, GO UNDERGROUND, Willkommenstext, Prolog (Event 0), erstes Auto wählen.
 2. Vor jedem Event fehlende freie Leistungsteile über CUSTOMIZE, PERFORMANCE kaufen.
 3. Verlangt ein offenes Turnier Rufsterne (ab Event 14), Optikteile über CUSTOMIZE, VISUAL kaufen: Karosserie, Zubehör und Felgen, jeweils das Teil mit den meisten Punkten je Dollar, mit der Rückfrage vor dem Kauf. Lack, Vinyls und Aufkleber kauft er nicht.
 4. Karte, Briefing (MEDIUM), Rennen, Seiten nach dem Rennen. Verloren: Neustart über die Knöpfe nach dem Rennen, jedes Mal mit anderer Fahrweise, höchstens acht Versuche.

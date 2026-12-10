@@ -29,6 +29,27 @@ void win(Career& c, uint32_t from, uint32_t to) {
     for (uint32_t id = from; id <= to; ++id) c.start_event(id), c.win_event(id, c.difficulty());
 }
 
+bool only_prolog_forces_a_car(const Career& c) {
+    for (const CareerEvent& e : c.events())
+        if (e.id != 0 && e.forced_car != 0) return false;
+    return c.event(0)->forced_car != 0;
+}
+
+// Im Hauptmenü bis CUSTOMIZE RIDE blättern und bestätigen.
+bool customize_ride(FrontEndFlow& flow) {
+    flow.update(3000);
+    for (int i = 0; i < 8; ++i) {
+        const int focus = flow.player().focus();
+        if (focus >= 0 && flow.player().package().objects[size_t(focus)].hash == feng_hash("Customize")) {
+            flow.press(MenuKey::Accept);
+            flow.update(3000);
+            return true;
+        }
+        flow.press(MenuKey::Down);
+    }
+    return false;
+}
+
 }  // namespace
 
 NFSU_TEST_DATA(career_rewards_and_unlocks) {
@@ -317,6 +338,10 @@ NFSU_TEST_DATA(career_prolog) {
     flow.set_career(&lost);
     flow.open_underground_menu();
     check(flow.screen() == Screen::MainMenu, "Prolog verloren: Hauptmenü");
+    check(only_prolog_forces_a_car(c), "nur Event 0 gibt das Spielerauto vor");
+    check(customize_ride(flow) && flow.screen() == Screen::RideSelect, "CUSTOMIZE RIDE auch ohne Karriereauto");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::Garage, "CUSTOMIZE RIDE öffnet die Garage");
 
     flow.set_career(&c);
     c.win_event(0, 1);
@@ -335,4 +360,19 @@ NFSU_TEST_DATA(career_prolog) {
     flow.press(MenuKey::Accept);
     check(flow.screen() == Screen::UgMenu && c.car() == flow.car() && c.cash() < cash && flow.take_save_request(),
           "Accept bucht das Auto und führt in den Knotenpunkt");
+}
+
+// Willkommenstext: Exit führt zurück, ohne eine Karriere anzulegen.
+NFSU_TEST_DATA(career_welcome_screen) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Career c = load_career(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    flow.press(MenuKey::Up);  // GO UNDERGROUND
+    flow.press(MenuKey::Accept);
+    flow.update(3000);
+    check(flow.screen() == Screen::UgExplained && !c.active(), "ohne Karriere zuerst der Willkommenstext");
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::MainMenu && !c.active() && !flow.take_save_request(),
+          "Exit: zurück, keine Karriere");
 }
