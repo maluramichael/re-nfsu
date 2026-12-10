@@ -288,7 +288,7 @@ void Career::win_event(uint32_t id, int difficulty) {
 }
 
 void Career::grant_magazine(int slot) {
-    if (slot < 0 || has_magazine(slot)) return;
+    if (slot < 0 || slot >= kMagazineSlots || has_magazine(slot)) return;
     magazines_ |= 1u << slot;
     announce_ |= 1u << slot;
 }
