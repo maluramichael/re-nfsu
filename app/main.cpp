@@ -195,7 +195,8 @@ int run() {
         if (recorder) {
             const bool lost = device.get()->TestCooperativeLevel() == D3DERR_DEVICELOST;
             if (lost != paused)
-                log_line(lost ? "Aufnahme: kein Direct3D-Gerät, Spiel und Aufnahme stehen" : "Aufnahme: Gerät wieder da");
+                log_line(lost ? "Aufnahme: kein Direct3D-Gerät, Spiel und Aufnahme stehen"
+                              : "Aufnahme: Gerät wieder da");
             paused = lost;
             if (lost) {
                 Sleep(50);
