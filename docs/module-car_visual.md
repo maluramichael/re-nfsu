@@ -150,31 +150,6 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Rad-Drehung und Lenkeinschlag: die Radmatrizen sind statisch.
 - Verkehrsautos: der Nachbau ersetzt CARSKIN bei ihnen nicht. Ob ihr Slot 30 im Spiel leer ist (dann gälte auch dort `DEFAULT`), ist nicht nachgelesen.
 
-## Integrationsnotiz für app/main.cpp
-
-Ersetzt `is_stock_part`, den `car`-Vektor aus `Model` und das Laden von `Cars/<AUTO>/TEXTURES.BIN` (das macht jetzt `CarModel`):
-
-```cpp
-#include "scene/car_model.h"
-
-// nach TextureCache textures(d3d);
-CarCatalog car_catalog(opt.data_dir);
-car_catalog.upload_textures(textures);
-CarOptions car_options;                      // Serienteile; Lack/Felge z. B. aus -paint/-rim
-// car_options.paint = "GLOSS_L1_COLOR03";   // Namen aus Slot 30: GLOSS_L1_COLOR01.., METAL_L2_COLOR01.., PEARL1_PAINT..
-// car_options.rim = "BBS_STYLE01_17_23";    // Solidname einer Felge aus Cars/WHEELS ohne _A
-const CarModel car(d3d, textures, assemble_car(car_catalog, opt.car, car_options));
-// Mehrere Autos: einfach mehrere CarModel, Lackhäute haben je Lack einen eigenen Hash.
-
-// Strecke: Ursprung des Autos liegt ground_offset() über dem Boden (RX7 0.196)
-car_world.m[3][2] = start.z + car.ground_offset();
-
-// je Bild, nach setup_fixed_function(d3d) und der Stadt:
-car.draw(d3d, textures, car_world);
-```
-
-Im Kreismodus zielt die Kamera auf `{0, 0, 0.5f}`, das passt weiter (Dach RX7 bei z = 1.045). Für ein seitenrichtiges Bild die Sicht wie im Test spiegeln (siehe "Offen").
-
 ## Prüfen
 
 ```

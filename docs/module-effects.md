@@ -80,6 +80,8 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Sonnen- oder Linsenreflex: in den Namenslisten (`census/names*.tsv`) gibt es keinen Eintrag für Sonnen- oder Linsenreflex; die einzige Sonnenposition [0x735518] nutzt CarShadow_SunVector 0x56d700 für Schatten (render_pc.md). Im Code gesucht ist das nicht. Das Spiel spielt nachts.
 - Nebel (FOGENABLE nur 0 in 0x408bb0) und Tiefenunschärfe (render_pc.md, blur.md).
 
+Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 heißt dort Particles_UpdateEmitter, 0x4286a0 Car::UpdateTireSurfaceEffects, 0x465830 Collision::AddContactImpulse; 0x5443f0 ("Render_AdjustLighting") und 0x544e90 ("Render_QueueShadows") sind nach dem Disassemblat Lichtschein-Lage bzw. Lampen einer Sektion.
+
 ## Offen
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
@@ -89,68 +91,6 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Aufsetzen (Zeile 4, Federwege car+0x330..0x33c), Schäden (Arten 6..9, 14..28), Belagtyp je Rad (immer ROAD, die Kollision kennt keinen Belag).
 - Partikel und Schein in Spiegelungs- und Würfelansichten (Modus 2), Sichtbarkeitsmaske je Ansicht (owner+0x534) und das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
 - Größenprüfung des Autos vor dem Schein (FUN_00545180 < 4 Pixel), Lichtzustand bei Schäden (0x56db4c).
-
-## Integrationsnotiz für app/race_mode
-
-Auf diesem Zweig zeigt `nfsu.exe` noch keine Effekte: `app/` ist unverändert, die Effekte kommen erst mit diesen Zeilen ins Rennen. Getestet mit genau diesem Code als vorübergehender Änderung (danach zurückgesetzt).
-
-Namen in Caliko06 `census/names.tsv` für einige Adressen weichen ab: 0x402d30 heißt dort Particles_UpdateEmitter, 0x4286a0 Car::UpdateTireSurfaceEffects, 0x465830 Collision::AddContactImpulse; 0x5443f0 ("Render_AdjustLighting") und 0x544e90 ("Render_QueueShadows") sind nach dem Disassemblat Lichtschein-Lage bzw. Lampen einer Sektion. Die Prüfschalter über die Umgebungsvariable `NFSU_FX` (noblur, special, front) waren nur für die Bilder und gehören nicht hinein.
-
-`app/race_mode.h`: `#include "fx/race_effects.h"`, Mitglied `std::unique_ptr<fx::RaceEffects> fx_;`
-
-Konstruktor (Assembly behalten, um die Solids der Teile zu kennen):
-
-```cpp
-std::vector<std::vector<uint32_t>> car_solids;
-for (size_t k = 0; k < sim_->racer_count(); ++k) {
-    ...
-    const CarAssembly assembly = assemble(catalog, r.car, paint, human ? opt.rim : "");
-    models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
-    std::vector<uint32_t> solids;
-    for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
-    car_solids.push_back(std::move(solids));
-    ...
-}
-fx_ = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir);
-for (size_t k = 0; k < sim_->racer_count(); ++k) fx_->add_car(k, sim_->racer(k).car, car_solids[k]);
-fx_->set_track(track_id_);
-```
-
-`log_events`, Fall Reset: neben `chase_->cut()` auch `fx_->camera_cut()` (sonst ein Bild volle Unschärfe nach dem Zurücksetzen).
-
-`update`, nach `chase_->update(...)`:
-
-```cpp
-std::vector<fx::EffectsCar> fx_cars;
-for (size_t k = 0; k < sim_->racer_count(); ++k) {
-    fx::EffectsCar c;
-    c.vehicle = sim_->racer(k).vehicle.get();
-    c.human = k == 0;
-    c.brake = k == 0 ? controls.brake : 0.0f;
-    fx_cars.push_back(c);
-}
-fx_->update(dt, fx_cars, chase_->eye(), Mat4::look_at(chase_->eye(), chase_->look_target(), {0, 0, 1}));
-```
-
-`draw`:
-
-```cpp
-const CityView view = city_view(ctx_.device, chase_->eye(), chase_->look_target(), chase_->fov_y(), reverse_);
-fx_->begin_scene(clear_color());
-city_->draw(d3d, textures_, view);
-fx_->after_world();
-for (size_t k = 0; k < models_.size(); ++k) models_[k]->draw(d3d, textures_, sim_->racer(k).vehicle->world_matrix());
-fx_->draw_overlays(view.view, view.projection, view.viewport_width);
-fx_->end_scene();
-if (walls_) walls_->draw(d3d, chase_->eye(), 120.0f);
-```
-
-Gerät: `RaceEffects::update` gibt die Render-Targets frei, sobald `TestCooperativeLevel` D3DERR_DEVICENOTRESET meldet; weil `update` vor `begin_frame` läuft, gelingt das Reset von `Device::try_restore` im selben Durchlauf. Ein Modus, der `RaceEffects` ohne `update` benutzt, muss vor `Device::resize` selbst `release_device_objects()` aufrufen.
-
-Weitere Haken, die außerhalb dieses Pakets fehlen:
-- Wandstöße: `RaceSimulation` gibt Kontakte nicht nach außen. Mit einem Ereignis (Auto, Ort, Normale, Eindringgeschwindigkeit) kann race_mode `fx_->contact(...)` rufen, dann sprühen Funken.
-- Nitro: `physics/vehicle` hat keins; `EffectsCar::nitro` wartet darauf.
-- Bremse der KI-Autos für den Rücklicht-Schein.
 
 ## Prüfung (30.11.2026, Entwicklungsrechner)
 

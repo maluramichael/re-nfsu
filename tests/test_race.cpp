@@ -598,7 +598,7 @@ NFSU_TEST_DATA(race_ai_all_tracks) {
                 }
             car.step(ai.update(car.state(), dt, race.state() == RaceState::Running), dt);
             worst = std::fmax(worst, race.racer(0).sample.off_route);
-            // Wie in der Integrationsnotiz: verlorene KI auf die Route setzen lassen.
+            // Verlorene KI auf die Route setzen lassen.
             if (ai.wants_reset() && race.request_reset(0, car.state())) ++lost;
         }
         check(race.state() == RaceState::Finished && resets <= 1 + lost && lost <= 1,

@@ -2,7 +2,7 @@
 
 > Runde 2: Die Fahrphysik (Federung, Radlast, Raddrehung, Motor, Kupplung, Automatik, Lenkung) ist jetzt nach dem Original nachgebaut, siehe `docs/module-dynamics.md`. Die Abschnitte "Vermutet" und "Messwerte" unten beschreiben das alte eigene Modell; Datenformat, Tastatur und Kamera gelten weiter.
 
-Meilenstein 3/4. Das Paket liefert das fahrbare Spielerauto: Fahrzeugdaten aus `GLOBALB.BUN`, Fahrphysik nach dem PhysicsMover von `Speed.exe`, Tastatureingabe mit der Originalbelegung und die Verfolgerkamera. `app/main.cpp` ist nicht verdrahtet, siehe Integrationsnotiz am Ende.
+Meilenstein 3/4. Das Paket liefert das fahrbare Spielerauto: Fahrzeugdaten aus `GLOBALB.BUN`, Fahrphysik nach dem PhysicsMover von `Speed.exe`, Tastatureingabe mit der Originalbelegung und die Verfolgerkamera.
 
 Kennzeichnung wie in den übrigen Notizen: **belegt** heißt, die Aussage steht in Caliko06-Notizen und wurde in den Daten oder im Abbild nachgelesen (Adresse genannt). **Vermutet** heißt, eigenes Modell oder eigene Deutung ohne Beleg.
 
@@ -157,62 +157,3 @@ Standardtasten (0x702c98): Gas Pfeil hoch/Num 8, Bremse Pfeil runter/Num 5, Lenk
 - Belag je Fläche: die Reibfaktoren 0x6ef2f4/0x6ef2f8 hängen am Flächentyp. `GroundHit` liefert noch keinen.
 - Kamera: Mathematik von 0x48ec00 (gleitender Mittelwert), Augenfaktor 1.3 bei Bodenkontakt (0x6b6eb0), Kollision 0x483430/0x483b90, Kamerawackeln 0x575040.
 - DirectInput 8 als zweite `InputSource` (Aktionstabellen, EZ-Wheel-Achsen, hud_input.md).
-
-## Integrationsnotiz für app/main.cpp
-
-Benötigt im Modus `track`: GLOBALB.BUN laden, Auto erzeugen, Eingabe und Kamera anlegen, Physik mit festem Schritt laufen lassen. Den Boden liefert das Kollisionsmodul als `GroundSource`. Bis dahin reicht `FlatGround` auf der Starthöhe.
-
-```cpp
-#include "game/player_input.h"
-#include "physics/car_info.h"
-#include "physics/ground.h"
-#include "physics/vehicle.h"
-#include "scene/chase_camera.h"
-
-// Start (nach dem Laden der Route): start und dir wie bisher aus route[0], route[1].
-const std::vector<CarInfo> car_infos =
-    load_car_infos(ChunkFile::load(path_join(path_join(opt.data_dir, "Global"), "GLOBALB.BUN")));
-const CarInfo& car_info = find_car_info(car_infos, opt.car);
-FlatGround flat(start.z);                       // später: GroundSource aus TRACKB 0x34130..0x34134
-const GroundSource& ground = flat;
-const float start_heading = std::atan2(dir.y, dir.x);
-Vehicle vehicle(car_info, ground);
-vehicle.reset(start, start_heading);
-ChaseCamera chase(car_info);
-chase.set_ground(&ground);
-PlayerInput input;
-input.add_source(std::make_unique<KeyboardSource>(window));  // window muss input überleben
-
-// Hauptschleife: fester Physikschritt, Kamera je Frame.
-constexpr float kPhysicsStep = 1.0f / 60.0f;
-static float accumulator = 0;
-input.update();
-if (input.pressed(GameAction::Camera)) chase.cycle_pov();
-if (input.pressed(GameAction::Respot)) {
-    vehicle.reset(start, start_heading);
-    chase.cut();
-}
-VehicleControls controls = input.controls();
-accumulator = (std::min)(accumulator + dt, 0.25f);
-while (accumulator >= kPhysicsStep) {
-    vehicle.step(controls, kPhysicsStep);
-    controls.shift = 0;                            // Schaltwunsch nur im ersten Schritt
-    accumulator -= kPhysicsStep;
-}
-chase.update(chase_target_of(vehicle), dt);
-const Mat4 view = chase.view();
-const Mat4 proj = Mat4::perspective(chase.fov_y(), float(device.width()) / float(device.height()), 0.5f, 1500.0f);
-d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
-d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&proj));
-city->draw(d3d, textures, chase.eye(), 600.0f);
-car_world = vehicle.world_matrix();              // Modellursprung = Bezugspunkt der Physik (geprüft am RX7)
-for (const auto& m : car) m->draw(d3d, textures, car_world);
-```
-
-Hinweise für die Integration:
-
-- `set_camera` in `main.cpp` hat das FOV fest auf 0.9 rad; für die Verfolgerkamera `chase.fov_y()` durchreichen.
-- `Window` schließt bei Esc das Fenster. Esc ist im Original auch Pause (0x702c98); wer Pause will, muss das in `Window::handle_message` ändern.
-- `Window` meldet nur `VK_SHIFT`, nicht links und rechts getrennt. Beide Umschalttasten sind Handbremse, wie im Original.
-- Die freie Kamera (`FreeCamera`) benutzt W/A/S/D, Q/E und die Pfeiltasten. Die Pfeiltasten kollidieren mit Gas und Lenkung, deshalb im Fahrmodus nicht beide gleichzeitig aktualisieren.
-- Räder: `vehicle.wheel(i).contact`, `.steer` und `.spin_angle` reichen, um die Radmodelle (`<CAR>_KIT00_WHEEL_A`, Mitte im Ursprung) zu setzen. Radpositionen relativ zum Auto stehen in `car_info.wheels[i].position`.

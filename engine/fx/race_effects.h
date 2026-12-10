@@ -1,6 +1,6 @@
 #pragma once
-// Alle Effekte eines Rennens hinter einer Schnittstelle für app/race_mode (siehe docs/module-effects.md,
-// Integrationsnotiz). Reihenfolge eines Bildes wie RenderFrameMain 0x409580 (Spieleransicht):
+// Alle Effekte eines Rennens hinter einer Schnittstelle für app/race_mode (siehe docs/module-effects.md). Reihenfolge
+// eines Bildes wie RenderFrameMain 0x409580 (Spieleransicht):
 //
 //   fx.update(dt, cars, eye, view);          // Weltschritte: Partikel bewegen (0x403a60), Autoeffekte (0x4286a0)
 //   fx.begin_scene(clear);                   // Szene ins Render-Target (0x40a890 / SceneRTSelect 0x40abd0)
