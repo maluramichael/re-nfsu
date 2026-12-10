@@ -1,4 +1,6 @@
-# Übergabe
+# Übergabe (Archiv, Stand 07.12.2026)
+
+Archiv, Stand von damals. Pfade zu Dokus gelten für diesen Stand; der heutige Überblick ist [`../README.md`](../README.md).
 
 Stand 07.12.2026. Für die nächste Session: zuerst `CLAUDE.md` und `docs/xp-build.md` lesen.
 

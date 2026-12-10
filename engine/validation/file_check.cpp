@@ -61,7 +61,7 @@ void check_textures(const ChunkFile& file, FileCheck& r) {
             ++empty;
         else if (t.pixels.size() != mip_chain_bytes(t.format, t.width, t.height, t.mip_count))
             ++bad_size;
-        // Namensfeld 0x18 Byte: nur ungekürzte Namen lassen sich gegen den Hash prüfen (docs/xp-build.md "Befund").
+        // Namensfeld 0x18 Byte: nur ungekürzte Namen lassen sich gegen den Hash prüfen.
         if (t.name.size() < 0x17 && string_hash(t.name) != t.hash) ++bad_hash;
     }
     if (bad_size)
