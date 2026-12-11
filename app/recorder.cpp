@@ -47,7 +47,9 @@ Recorder::Recorder(std::string path, audio::Mixer& mixer)
         throw std::runtime_error("Aufnahme: kann " + audio_path_ + " nicht anlegen");
     const std::string size = std::to_string(kWidth) + "x" + std::to_string(kHeight);
     process_ = run_ffmpeg("-f rawvideo -pix_fmt bgra -s " + size + " -r " + std::to_string(kFps) +
-                              " -i - -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \"" + video_path_ + "\"",
+                              " -i - -vf scale=out_color_matrix=bt709,setparams=colorspace=bt709:color_primaries=bt709:"
+                              "color_trc=bt709 -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \"" +
+                              video_path_ + "\"",
                           &pipe_);
     if (!process_) throw std::runtime_error("Aufnahme: ffmpeg startet nicht (liegt es im PATH?)");
     log_line("Aufnahme: %s, %s bei %d Bildern je Sekunde", path_.c_str(), size.c_str(), kFps);

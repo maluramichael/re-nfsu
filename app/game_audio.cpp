@@ -53,6 +53,7 @@ void GameAudio::set_volume(audio::SoundGroup group, float volume) {
 
 void GameAudio::set_volumes(const GameOptions& options) {
     master_ = options.slider(VolumeKind::Master);  // wirksam = Gesamt mal Kategorie (0x51cb70)
+    if (offline_) master_ *= 0.5f;                 // Aufnahme: der volle Mix übersteuert (Playbook Abschnitt 42)
     if (mixer_) mixer_->set_master_volume(master_);
     set_volume(audio::SoundGroup::Music, options.slider(VolumeKind::Music));
     set_volume(audio::SoundGroup::Effects, options.slider(VolumeKind::Effects));
