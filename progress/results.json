@@ -21,6 +21,7 @@
   "audio_stream_banks",
   "audio_strmbank_directory",
   "autopilot_menus",
+  "autopilot_viewing_pace",
   "camera_average_and_curves",
   "camera_chase_acceleration_lag",
   "camera_chase_crash_and_air",
