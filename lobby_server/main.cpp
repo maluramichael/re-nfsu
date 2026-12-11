@@ -1,6 +1,6 @@
 // nfsu-lobby: Lobby-Server für re-nfsu (docs/module-net.md). Hosts melden ihre Sitzungen an und frischen sie alle
 // 10 s auf, Spieler fragen die Liste ab und lassen sich beim Beitreten vermitteln (Lochstanzen). Die Schleife um den
-// UDP-Socket, die Optionen und die Sitzungstabelle liefert der gemeinsame Lobby-Kern (common/re/lobby_server.h), das
+// UDP-Socket, die Optionen und die Sitzungstabelle liefert der gemeinsame Lobby-Kern (anvil re/lobby_server.h), das
 // Protokoll NFLB steckt in engine/net/. Der Server leitet nie Spielverkehr weiter.
 //
 // Einstellungen als Umgebungsvariablen NFSU_LOBBY_* oder Kommandozeile (-help zeigt beide), -health prüft den Server.

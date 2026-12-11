@@ -1,7 +1,7 @@
 #pragma once
 // Einträge des internen Menüs (docs/module-menu.md, Playbook Abschnitt 37) als Daten: Reiter Interface, Graphics,
 // Sound, Game, Controls, Saves. Die Werte stehen in Settings (nfsu.ini); settings_store() verbindet sie mit dem
-// Gerüst re::menu::Menu aus common/. Reine Daten ohne Fenster und Grafik, damit ein Test alles ohne Spiel prüft.
+// Gerüst re::menu::Menu aus anvil. Reine Daten ohne Fenster und Grafik, damit ein Test alles ohne Spiel prüft.
 #include <string>
 #include <string_view>
 #include <vector>

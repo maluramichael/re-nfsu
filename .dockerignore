@@ -1,4 +1,4 @@
 *
 !engine/net
-!common
+!CMakeLists.txt
 !lobby_server

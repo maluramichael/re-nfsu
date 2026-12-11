@@ -1,7 +1,7 @@
 #pragma once
 // Fälle ohne Direct3D-9-Gerät (re-playbook HANDBUCH.md Abschnitt 22). Die Makros in check.h führen jeden Fall durch
 // run_unless_no_device; ein Fall, der an NoDeviceError scheitert, ist weder bestanden noch gescheitert, sondern
-// übersprungen. common/src/test_main.cpp kennt nur "übersprungen, weil Spieldaten fehlen", deshalb schreibt
+// übersprungen. anvils src/test_main.cpp kennt nur "übersprungen, weil Spieldaten fehlen", deshalb schreibt
 // no_device.cpp die Namen nach dem Lauf in test-results.json von "cases" nach "skipped" um.
 #include <string>
 #include <vector>

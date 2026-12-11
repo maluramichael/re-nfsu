@@ -40,11 +40,11 @@ Ein Host meldet sich alle `Takt` Sekunden (10) mit Register wieder an; nach 30 s
 | Teil | Ort |
 |---|---|
 | Protokoll NFLB (`wire.h`, `lobby_protocol.*`) und der Adapter `lobby.*` auf den gemeinsamen Kern (ohne Windows-Header, baut unter Linux) | `engine/net/` |
-| Gemeinsamer Lobby-Kern: `re/lobby.h` (Sitzungstabelle, Limits, Vermittlung) und `re/lobby_server.h` (Socket-Schleife, Optionen, `-health`, `-help`) | `common/` (nie hier ändern) |
+| Gemeinsamer Lobby-Kern: `re/lobby.h` (Sitzungstabelle, Limits, Vermittlung) und `re/lobby_server.h` (Socket-Schleife, Optionen, `-health`, `-help`) | anvil (Änderungen dort) |
 | Programm, Makefile, Dockerfile, Prüfskript | `lobby_server/` |
 | Test ohne Socket (Anmelden, Liste, Vermitteln, Ablauf, Schutz) | `tests/test_lobby.cpp` |
 
-Die Sitzungstabelle, die Grenzen und die Socket-Schleife liefert der gemeinsame Lobby-Kern aus `common/` (Playbook Abschnitt 40, Karte 3813), ein Template über das Protokoll des Spiels. `engine/net/lobby.*` ist der Adapter (`LobbyProtocol`: Pakete lesen und schreiben, Name säubern) und die Aliase `LobbyRegistry`, `LobbyConfig` usw. Der Test `tests/test_lobby.cpp` prüft die Logik ohne Socket; `lobby_server/main.cpp` ruft nur `re::lobby::serve<LobbyProtocol>`. Die Pakete blieben bei der Umstellung unverändert.
+Die Sitzungstabelle, die Grenzen und die Socket-Schleife liefert der gemeinsame Lobby-Kern aus anvil (Playbook Abschnitt 40, Karte 3813), ein Template über das Protokoll des Spiels. `engine/net/lobby.*` ist der Adapter (`LobbyProtocol`: Pakete lesen und schreiben, Name säubern) und die Aliase `LobbyRegistry`, `LobbyConfig` usw. Der Test `tests/test_lobby.cpp` prüft die Logik ohne Socket; `lobby_server/main.cpp` ruft nur `re::lobby::serve<LobbyProtocol>`. Die Pakete blieben bei der Umstellung unverändert.
 
 ## Einstellungen und Betrieb
 
@@ -54,7 +54,7 @@ Umgebungsvariablen oder Kommandozeile (die Kommandozeile geht vor, `nfsu-lobby -
 - Health-Check: `nfsu-lobby -health` fragt den eigenen Port und endet mit 0, wenn die Liste kommt (steht im Dockerfile).
 - Image nach der Vorlage des Game-Master-Servers (Playbook Abschnitt 40): Alpine (musl) baut statisch und gestrippt (`-Os`, `--gc-sections`), das Laufzeit-Image ist das leere Base-Image `game-master-base:1` (`ARG BASE`, allein ohne das Image: `--build-arg BASE=scratch`) plus genau eine Datei. Benutzer 65534; Dateisystem schreibgeschützt, Rechte, Speicher (64 MB), CPU und Prozesse begrenzt die `compose.yaml` des Servers.
 - Betrieb: Der Dienst `nfsu-lobby` (Image `nfsu-lobby`, UDP 26191) steht in der gemeinsamen `compose.yaml` des Game-Master-Servers (Repo `re/game-master-server`, dort `games/re-nfsu/game.env` und `deploy.sh`). Das Repo des Spiels liefert nur Quelltext und Dockerfile; der Server baut das Image selbst. Neu ausrollen: `deploy.sh re-nfsu <dieses Repo>` im Repo des Servers.
-- Quelltext auf dem Server unter `/srv/re-nfsu/src` (`engine/net`, `common`, `lobby_server`, `.dockerignore`), Firewall UDP 26191 offen.
+- Quelltext auf dem Server unter `/srv/re-nfsu/src` (`engine/net`, `lobby_server`, `CMakeLists.txt`, `.dockerignore`), Firewall UDP 26191 offen.
 - Ohne Docker unter Linux: `make -C lobby_server`, dann `./lobby_server/nfsu-lobby`. Hilfe: `nfsu-lobby -help`.
 - HTTP-Port (optional, aus dem Lobby-Kern): `NFSU_LOBBY_HTTP=8080` (oder `-http [ip:]port`) öffnet zusätzlich einen kleinen TCP-Port nur für das Compose-Netz des Servers, nicht zum Veröffentlichen: `GET /health` (JSON mit Programm, Version `nflb-1`, Sitzungen, Laufzeit), `GET /metrics` (Prometheus-Text, Namen `gm_lobby_*`), `GET /hosts` (die Liste ohne Adressen). Welche Felder ein Host in `/hosts` zeigt, bestimmt `LobbyProtocol::describe` (`engine/net/lobby.cpp`): Name, Rennart, Spieler, höchstens; nie Adresse, Port oder Schlüssel (Test `lobby_describes_hosts_without_addresses`). Die Statuszeile im Protokoll bleibt unverändert.
 - Prüfen gegen einen laufenden Server: `uv run --no-project python -I lobby_server/probe.py <rechner> [port]` (meldet eine Sitzung an, liest die Liste, lässt vermitteln, meldet ab).

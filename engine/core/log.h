@@ -1,5 +1,5 @@
 #pragma once
-// Log aus common/ (re/log.h): schreibt in die Datei von log_open (nfsu.log neben der Exe) und in den
+// Log aus anvil (re/log.h): schreibt in die Datei von log_open (nfsu.log neben der Exe) und in den
 // Debugger-Ausgabestrom.
 #include <string>
 

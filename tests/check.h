@@ -1,5 +1,5 @@
 #pragma once
-// Testrahmen aus common/ (re/test.h, re-playbook HANDBUCH.md Abschnitte 13 und 27) unter den Namen des Projekts:
+// Testrahmen aus anvil (re/test.h, re-playbook HANDBUCH.md Abschnitte 13 und 27) unter den Namen des Projekts:
 // Jede tests/test_*.cpp registriert Fälle mit NFSU_TEST(name) { ... } und prüft mit check(bedingung, text).
 // Fälle bekommen das Spielverzeichnis als game_dir. Fälle, die Spieldaten brauchen, heißen NFSU_TEST_DATA(name):
 // ohne Spieldaten (GitHub-Build) werden sie als übersprungen gemeldet. Ebenso jeder Fall, der kein D3D9-Gerät

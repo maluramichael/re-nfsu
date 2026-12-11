@@ -12,7 +12,7 @@ NFSU_TEST(gfx_no_device_only) {
     check(!is_no_device(D3DERR_INVALIDCALL) && !is_no_device(D3DERR_OUTOFVIDEOMEMORY) && !is_no_device(E_FAIL),
           "jeder andere HRESULT bleibt ein Fehler");
 
-    // So schreibt common/src/test_main.cpp die Datei.
+    // So schreibt anvils src/test_main.cpp die Datei.
     const std::string before =
         "{\n  \"cases\": {\n    \"a\": true,\n    \"b\": false,\n    \"c\": true\n  },\n  \"skipped\": [\n  ]\n}\n";
     check(mark_skipped(before, {"c", "b", "a"}) ==

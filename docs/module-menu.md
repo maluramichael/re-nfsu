@@ -1,6 +1,6 @@
 # Internes Menü (Karte 3798)
 
-Nach Playbook Abschnitt 37: ein Menü im laufenden Spiel, in dem man Einstellungen direkt ändert. Das Gerüst (`re::menu::Menu`, `common/include/re/menu.h`, Zeilen als Daten, Navigation, Tastenfang, Zeichnen über Rückrufe) kommt aus `common/`; nfsu liefert die Zeilen, die Ini-Anbindung und das Zeichnen.
+Nach Playbook Abschnitt 37: ein Menü im laufenden Spiel, in dem man Einstellungen direkt ändert. Das Gerüst (`re::menu::Menu`, `include/re/menu.h`, Zeilen als Daten, Navigation, Tastenfang, Zeichnen über Rückrufe) kommt aus anvil; nfsu liefert die Zeilen, die Ini-Anbindung und das Zeichnen.
 
 ## Bedienung
 
@@ -42,7 +42,7 @@ Im Hintergrundmodus, mit `-autopilot`, `-showcase`, `-turbo` und `-shot` (Playbo
 
 | Datei | Aufgabe |
 |---|---|
-| `common/include/re/menu.h` | Gerüst (nie hier ändern) |
+| anvil `include/re/menu.h` | Gerüst (Änderungen in anvil) |
 | `engine/config/menu_entries.*` | Zeilen, Beschriftung, Verbindung zu `Settings`, ohne Fenster |
 | `app/internal_menu.*` | Tasten, Zeichnen, Übernehmen, Aktion "Save career now" |
 | `app/main.cpp` | `InternalMenu::frame` vor dem Modus (offen: Spiel steht), `draw` danach |
