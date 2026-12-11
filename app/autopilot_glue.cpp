@@ -53,9 +53,9 @@ std::string step_of(const autopilot::Scene& scene) {
     }
     if (!scene.race) return "Laden";
     if (!scene.run) return "Fahrt";
-    static const char* const kModes[] = {"Circuit", "Drag", "Sprint", "Drift", "Time Trial", "Knockout"};
+    static const char* const mode_names[] = {"Circuit", "Drag", "Sprint", "Drift", "Time Trial", "Knockout"};
     const uint32_t mode = scene.run->event().mode;
-    std::string text = mode < 6 ? kModes[mode] : "Rennen";
+    std::string text = mode < 6 ? mode_names[mode] : "Rennen";
     if (scene.run->stage_count() > 1)
         text += " " + std::to_string(scene.run->stage_index() + 1) + "/" + std::to_string(scene.run->stage_count());
     return text + ": Fahrt";

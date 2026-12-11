@@ -43,8 +43,9 @@ bool wait_ok(HANDLE process) {
 Recorder::Recorder(std::string path, audio::Mixer& mixer)
     : path_(std::move(path)), video_path_(path_ + ".video.mp4"), audio_path_(path_ + ".pcm"), mixer_(mixer) {
     samples_.resize(size_t(mixer_.rate() / kFps) * 2);
-    if (fopen_s(&audio_, audio_path_.c_str(), "wb") != 0 || !audio_)
-        throw std::runtime_error("Aufnahme: kann " + audio_path_ + " nicht anlegen");
+    std::FILE* file = nullptr;
+    if (fopen_s(&file, audio_path_.c_str(), "wb") == 0) audio_.reset(file);
+    if (!audio_) throw std::runtime_error("Aufnahme: kann " + audio_path_ + " nicht anlegen");
     const std::string size = std::to_string(kWidth) + "x" + std::to_string(kHeight);
     process_ = run_ffmpeg("-f rawvideo -pix_fmt bgra -s " + size + " -r " + std::to_string(kFps) +
                               " -i - -vf scale=out_color_matrix=bt709,setparams=colorspace=bt709:color_primaries=bt709:"
@@ -57,13 +58,12 @@ Recorder::Recorder(std::string path, audio::Mixer& mixer)
 
 Recorder::~Recorder() {
     close_video();
-    if (audio_) std::fclose(audio_);
 }
 
 void Recorder::frame(Device& device) {
     if (failed_ || !pipe_) return;
     mixer_.render(samples_.data(), samples_.size() / 2);
-    bool ok = std::fwrite(samples_.data(), 2, samples_.size(), audio_) == samples_.size();
+    bool ok = std::fwrite(samples_.data(), 2, samples_.size(), audio_.get()) == samples_.size();
     ok = ok && device.read_back_buffer(pixels_) && pixels_.size() == size_t(kWidth) * kHeight * 4;
     DWORD written = 0;
     ok = ok && WriteFile(pipe_, pixels_.data(), DWORD(pixels_.size()), &written, nullptr) && written == pixels_.size();
@@ -82,8 +82,7 @@ void Recorder::close_video() {
 
 bool Recorder::finish() {
     close_video();
-    if (audio_) std::fclose(audio_);
-    audio_ = nullptr;
+    audio_.reset();
     const HANDLE mux =
         run_ffmpeg("-i \"" + video_path_ + "\" -f s16le -ar " + std::to_string(mixer_.rate()) + " -ac 2 -i \"" +
                        audio_path_ + "\" -c:v copy -c:a aac -b:a 192k -movflags +faststart \"" + path_ + "\"",

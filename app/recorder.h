@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,8 @@ public:
     ~Recorder();
     Recorder(const Recorder&) = delete;
     Recorder& operator=(const Recorder&) = delete;
+    Recorder(Recorder&&) = delete;
+    Recorder& operator=(Recorder&&) = delete;
 
     // Ein Bild nach Device::end_frame(false) und der Ton dazu (1/kFps s).
     void frame(Device& device);
@@ -35,7 +38,7 @@ private:
     std::string path_, video_path_, audio_path_;
     audio::Mixer& mixer_;
     HANDLE pipe_ = nullptr, process_ = nullptr;
-    std::FILE* audio_ = nullptr;
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> audio_{nullptr, &std::fclose};
     std::vector<uint8_t> pixels_;
     std::vector<int16_t> samples_;
     bool failed_ = false;

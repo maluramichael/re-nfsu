@@ -61,7 +61,7 @@
 #define IDC_SW_SHOWCASE_WINDOW 1198
 #define IDC_SW_SHOWCASE_SPEED 1199
 #define IDC_SW_SHOWCASE_HOLD 1200
-#define IDC_SW_SHOWCASE_RECORD 1201
+#define IDC_SW_SHOWCASE_RECORD 1201  // NOLINT(cppcoreguidelines-macro-usage): rc braucht Makros
 #define IDC_SW_TRAFFIC 1194
 #define IDC_SW_PROFILES 1195
 #define IDC_AS_SWITCHES 1130
