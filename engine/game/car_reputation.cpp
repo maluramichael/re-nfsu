@@ -81,8 +81,8 @@ unsigned visual_magazines(const CarPartDatabase& parts, const CarPartChoices& ch
         (decal >= 3 || hood >= 3))
         out |= 4;
     // Stufe 4: Haube, Felgen, Spoiler und Vinyls aus Stufe 4, Stoßstangen ab 3, der Rest genau 3.
-    if (all({hood, wheel, spoiler, vinyl}, 4) && all({front, rear, skirt}, 3) && head == 3 && brake == 3 &&
-        roof == 3 && tint == 3 && neon == 3 && exhaust == 3 && paint == 3)
+    if (all({hood, wheel, spoiler, vinyl}, 4) && all({front, rear, skirt}, 3) && head == 3 && brake == 3 && roof == 3 &&
+        tint == 3 && neon == 3 && exhaust == 3 && paint == 3)
         out |= 8;
     return out;
 }

@@ -133,14 +133,25 @@ NFSU_TEST_DATA(visual_magazine_levels) {
     };
     const auto got = [&](const CarPartChoices& c) { return visual_magazines(*d.parts, c); };
     check(got({}) == 0, "Serienauto ohne Optikmagazin");
-    const auto one = build(
-        {{1, 1}, {2, 1}, {10, 1}, {11, 1}, {8, 1}, {17, 1}, {115, 1}, {116, 1}, {31, 1}}, 67);
+    const auto one = build({{1, 1}, {2, 1}, {10, 1}, {11, 1}, {8, 1}, {17, 1}, {115, 1}, {116, 1}, {31, 1}}, 67);
     check(got(one) == 1, "Stufe 1: " + std::to_string(got(one)));
     CarPartChoices no_neon = one;
     set_part_choice(no_neon, 116, 0);
     check(got(no_neon) == 0, "ohne Neon keine Stufe 1");
-    const auto four = build({{1, 3}, {2, 3}, {10, 3}, {11, 4}, {8, 4}, {17, 4}, {31, 4}, {13, 3}, {14, 3},
-                             {7, 3}, {115, 3}, {116, 3}, {15, 3}, {30, 3}},
+    const auto four = build({{1, 3},
+                             {2, 3},
+                             {10, 3},
+                             {11, 4},
+                             {8, 4},
+                             {17, 4},
+                             {31, 4},
+                             {13, 3},
+                             {14, 3},
+                             {7, 3},
+                             {115, 3},
+                             {116, 3},
+                             {15, 3},
+                             {30, 3}},
                             59);
     check(got(four) == 15, "alles aus den höchsten Stufen bringt alle vier: " + std::to_string(got(four)));
 }
