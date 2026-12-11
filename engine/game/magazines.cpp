@@ -42,15 +42,16 @@ uint32_t magazine_blurb_key(int slot) {
     return numbered_key(is_race(slot) ? 0x38208033 : 0x3cd3b10b, number_of(slot));
 }
 
-int record_magazine_slot(const TrackInfo& track, bool reverse, int difficulty, double best_lap, int drift_points,
-                         int laps) {
+int record_magazine_slot(const TrackInfo& track, const RaceRecordInput& race) {
     constexpr int kTask = kMagazineRaceSlots - 1;  // TASK_n liegt auf Platz kTask + n
-    if (difficulty != 2) return -1;
-    const int dir = reverse ? 1 : 0;
+    if (race.difficulty != 2) return -1;
+    const int dir = race.reverse ? 1 : 0;
     // Die Rennart folgt wie im Original aus der Streckennummer: 10xx Rundkurs, 11xx Sprint, 12xx Drag, 13xx Drift.
     if (track.id >= 1300 && track.id < 1400)
-        return track.id > 1300 && laps > 0 && drift_points / laps > track.record_drift[dir] / 4 ? kTask + 11 : -1;
-    if (best_lap <= 0 || best_lap * 1000.0 >= double(track.record_lap_ms[dir])) return -1;
+        return track.id > 1300 && race.laps > 0 && race.drift_points / race.laps > track.record_drift[dir] / 4
+                   ? kTask + 11
+                   : -1;
+    if (race.best_lap <= 0 || race.best_lap * 1000.0 >= track.record_lap_ms[dir]) return -1;
     if (track.id > 1200) return kTask + 9;
     if (track.id > 1100) return kTask + 12;
     return track.id > 1000 ? kTask + 10 : -1;

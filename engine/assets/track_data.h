@@ -127,7 +127,7 @@ struct TrackInfo {
     std::string display_name;           // +0xdc char[0x20] (I, gleich +0)
     // Rekorde für die Magazine je Richtung (0x4aa0d9, 0 = vorwärts): beste Runde in ms (+0x80, +0x7c) und
     // Driftpunkte (+0x88, +0x84).
-    float record_lap_ms[2] = {};
+    double record_lap_ms[2] = {};
     int32_t record_drift[2] = {};
 
     // Pfad der Renndatei relativ zum Spielverzeichnis (0x449760 lädt TRACKS/TRACKB<id>.LZC).

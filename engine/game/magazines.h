@@ -16,8 +16,14 @@ uint32_t magazine_name_key(int slot);
 uint32_t magazine_blurb_key(int slot);
 
 // Streckenrekord eines Rennens, MAGAZINE_TASK_9..12 (Drag, Rundkurs, Drift, Sprint; 0x51b8d0, 0x51ba00): nur auf
-// schwer (Schwierigkeit 2), -1 ohne Rekord. best_lap in Sekunden, 0 = keine Runde; laps = beendete Runden.
-int record_magazine_slot(const TrackInfo& track, bool reverse, int difficulty, double best_lap, int drift_points,
-                         int laps);
+// schwer (Schwierigkeit 2), -1 ohne Rekord.
+struct RaceRecordInput {
+    bool reverse = false;
+    int difficulty = 1;
+    double best_lap = 0;  // Sekunden, 0 = keine
+    int drift_points = 0;
+    int laps = 0;  // beendete Runden
+};
+int record_magazine_slot(const TrackInfo& track, const RaceRecordInput& race);
 
 }  // namespace nfsu

@@ -104,9 +104,13 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
         stats_.record_race(sim, style_points_);
         // Streckenrekord, in der Karriere wie im Schnellrennen (0x4aa0d9).
         const RacerStatus& me = sim.race().racer(0);
-        record_slot_ = record_magazine_slot(sim.track_info(), sim.race().config().reverse,
-                                            run ? run->difficulty() : ctx.options.difficulty, me.best_lap,
-                                            sim.drift() ? int(sim.drift()->total()) : 0, me.max_lap);
+        RaceRecordInput result;
+        result.reverse = sim.race().config().reverse;
+        result.difficulty = run ? run->difficulty() : ctx.options.difficulty;
+        result.best_lap = me.best_lap;
+        result.drift_points = sim.drift() ? int(sim.drift()->total()) : 0;
+        result.laps = me.max_lap;
+        record_slot_ = record_magazine_slot(sim.track_info(), result);
         log_line("Style: %d Punkte im Rennen, Ruf %.2f", sim.style().total(), stars);
         flow_->set_style(frontend::style_result(sim.style(), career.style_points(), style_rewards_, stars));
     }
