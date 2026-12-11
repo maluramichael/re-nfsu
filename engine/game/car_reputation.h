@@ -28,4 +28,7 @@ inline float car_reputation(const CarPartDatabase& parts, const std::vector<Upgr
     return reputation_stars(reputation_points(parts, prices, choices));
 }
 
+// Optikstufen der Magazine MAGAZINE_TASK_5..8 (0x51b060): Bit n-1 gesetzt, wenn die Teile Stufe n erfüllen.
+unsigned visual_magazines(const CarPartDatabase& parts, const CarPartChoices& choices);
+
 }  // namespace nfsu

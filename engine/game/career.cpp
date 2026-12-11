@@ -295,10 +295,14 @@ void Career::grant_magazine(int slot) {
 
 // MAGAZINE_TASK_n liegt auf Platz 10 + n. TASK_1..3: alle Leistungspfade mindestens auf Stufe n (0x51aed0, die
 // Optik-Pfade 9 und 10 zählen nicht). TASK_4: ein Rufstern (0x51b382, Schwelle 1,0 aus 0x6cc7bc).
+// TASK_5..8: Optikstufen 1 bis 4 (game/car_reputation.h).
 void Career::award_task_magazines() {
     const int lowest = *std::min_element(levels_.begin(), levels_.begin() + kUpgradePaths);
     for (int level = 1; level <= lowest; ++level) grant_magazine(kMagazineRaceSlots - 1 + level);
     if (car_stars() >= 1.0f) grant_magazine(kMagazineRaceSlots - 1 + 4);
+    const unsigned visual = parts_ ? visual_magazines(*parts_, garage_.career) : 0u;
+    for (int level = 1; level <= 4; ++level)
+        if (visual >> (level - 1) & 1u) grant_magazine(kMagazineRaceSlots - 1 + 4 + level);
 }
 
 int Career::new_magazine() const {

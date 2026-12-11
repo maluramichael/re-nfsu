@@ -118,6 +118,33 @@ NFSU_TEST_DATA(reputation_from_game_data) {
     check(style_award(1000, more) == 2000, "mit Spoiler und Haube " + std::to_string(more) + " Sterne: Faktor 2");
 }
 
+// Optikstufen der Magazine TASK_5..8 mit echten Teilen: je Slot ein Teil der verlangten Stufe.
+NFSU_TEST_DATA(visual_magazine_levels) {
+    const Data d = load(game_dir);
+    const auto build = [&](std::initializer_list<std::pair<int, int>> wanted, int decal_slot) {
+        CarPartChoices choices;
+        for (const auto& [slot, level] : wanted) {
+            const uint32_t hash = part_of(d, uint8_t(slot), level);
+            check(hash != 0, "Teil der Stufe " + std::to_string(level) + " im Slot " + std::to_string(slot));
+            set_part_choice(choices, uint8_t(slot), hash);
+        }
+        if (decal_slot) set_part_choice(choices, uint8_t(decal_slot), 1);
+        return choices;
+    };
+    const auto got = [&](const CarPartChoices& c) { return visual_magazines(*d.parts, c); };
+    check(got({}) == 0, "Serienauto ohne Optikmagazin");
+    const auto one = build(
+        {{1, 1}, {2, 1}, {10, 1}, {11, 1}, {8, 1}, {17, 1}, {115, 1}, {116, 1}, {31, 1}}, 67);
+    check(got(one) == 1, "Stufe 1: " + std::to_string(got(one)));
+    CarPartChoices no_neon = one;
+    set_part_choice(no_neon, 116, 0);
+    check(got(no_neon) == 0, "ohne Neon keine Stufe 1");
+    const auto four = build({{1, 3}, {2, 3}, {10, 3}, {11, 4}, {8, 4}, {17, 4}, {31, 4}, {13, 3}, {14, 3},
+                             {7, 3}, {115, 3}, {116, 3}, {15, 3}, {30, 3}},
+                            59);
+    check(got(four) == 15, "alles aus den höchsten Stufen bringt alle vier: " + std::to_string(got(four)));
+}
+
 // Turniere verlangen Sterne (Event +0x18); mit den Teilen aus der Garage kommt man bis zum Finale.
 NFSU_TEST_DATA(reputation_tournament_lock) {
     const Data d = load(game_dir);
