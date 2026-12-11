@@ -7,7 +7,7 @@
 Vorlage: re-playbook/templates/tools/anvil_bump.py (HANDBUCH.md Abschnitt 27). Nur Standardbibliothek, Aufruf mit
 `uv run tools/anvil_bump.py`. Das Spiel bindet anvil per FetchContent auf einen festen Tag ein:
 
-    FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.2.0)
+    FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
 
   anvil_bump.py                        zeigt den eingetragenen und den neuesten Tag (ändert nichts)
   anvil_bump.py --to latest            neuesten Tag eintragen, dann Bau und Tests
