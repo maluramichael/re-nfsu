@@ -21,6 +21,14 @@ The launcher has a control for every setting and command line switch: window mod
 
 Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-nfsu).
 
+## Requirements to play
+
+- Windows XP SP3 (32-bit) or newer.
+- A Direct3D 9 graphics card with Shader Model 2.0.
+- Your own installed copy of Need for Speed Underground.
+
+No compiler is needed: use the setup from the releases page. Every build checks the setup for x86, subsystem and OS version 5.1 and imports that exist on Windows XP SP3 ([tools/xp_check.py](tools/xp_check.py)). That is a static check, the current build has not been run on XP hardware yet.
+
 ## Screenshots
 
 Recorded by `tools/shots.ps1` from the current build.
@@ -57,6 +65,8 @@ Working and tested on Windows 11. The first milestone also ran on Windows XP SP3
 How the engine is put together: [`docs/architecture.md`](docs/architecture.md). Plan, sources and findings per module (in German) are listed in the index [`docs/README.md`](docs/README.md). Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
 
 ## Building
+
+Building is done on Windows 10 or 11, it does not work on Windows XP itself. You need:
 
 - Visual Studio 2022 with the "MSVC v141" toolset and "C++ Windows XP Support for VS 2017 (v141)"
 - CMake
