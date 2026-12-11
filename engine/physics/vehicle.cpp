@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/xorshift.h"
 #include "physics/dynamics_tables.h"
 #include "physics/surface_table.h"
 
@@ -371,10 +372,7 @@ void Vehicle::random_offsets() {
 
 // Xorshift wie 0x46d760 und 0x564a80 (dort mit dem globalen Zustand 0x6f227c): (u mod 0x7fffffff) * 4.65661e-10.
 float Vehicle::random_range(float lo, float hi) {
-    const uint32_t u = rng_;
-    const uint32_t v = u ^ 0x1d872b41u;
-    const uint32_t w = (v >> 5) ^ v;
-    rng_ = (w << 27) ^ w ^ v;
+    const uint32_t u = xorshift_next(rng_);
     return static_cast<float>(u % 0x7fffffffu) * 4.65661e-10f * (hi - lo) + lo;  // 0x6b5e7c
 }
 
