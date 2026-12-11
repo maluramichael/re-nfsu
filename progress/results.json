@@ -327,6 +327,7 @@
   "vehicle_top_speed",
   "viewport_ui_rect",
   "viewport_window_size",
+  "visual_magazine_levels",
   "world_effect_slots",
   "world_game_camera",
   "world_headlight_projector",
