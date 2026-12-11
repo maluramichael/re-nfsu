@@ -24,6 +24,7 @@ private:
     std::unique_ptr<frontend::ResultsFlow> flow_;
     std::vector<StyleReward> style_rewards_;
     int style_points_ = 0;  // wird beim Verlassen der Seiten verbucht
+    int record_slot_ = -1;  // Magazin für einen Streckenrekord, -1 ohne
     RaceStats stats_;       // dieses Rennen für die Statistik, ebenso verbucht
 };
 

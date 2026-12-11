@@ -3,6 +3,8 @@
 // MAGAZINE_RACE_n liegt auf Platz n-1 (Belohnung Art 1 eines Events), MAGAZINE_TASK_n auf Platz 10+n.
 #include <cstdint>
 
+#include "assets/track_data.h"
+
 namespace nfsu {
 
 constexpr int kMagazineRaceSlots = 11;
@@ -12,5 +14,10 @@ int magazine_slot(uint32_t hash);  // Platz zum Belohnungswert eines Events, -1:
 // Sprachschlüssel von Name und Kurztext eines Platzes (Screen MagazineGiveth 0x4c90c0, 0x6fa120 und 0x6fa0b0).
 uint32_t magazine_name_key(int slot);
 uint32_t magazine_blurb_key(int slot);
+
+// Streckenrekord eines Rennens, MAGAZINE_TASK_9..12 (Drag, Rundkurs, Drift, Sprint; 0x51b8d0, 0x51ba00): nur auf
+// schwer (Schwierigkeit 2), -1 ohne Rekord. best_lap in Sekunden, 0 = keine Runde; laps = beendete Runden.
+int record_magazine_slot(const TrackInfo& track, bool reverse, int difficulty, double best_lap, int drift_points,
+                         int laps);
 
 }  // namespace nfsu

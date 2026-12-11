@@ -7,6 +7,7 @@
 #include "core/log.h"
 #include "game/car_reputation.h"
 #include "game/career_race.h"
+#include "game/magazines.h"
 #include "movie_mode.h"
 #include "options.h"
 
@@ -101,6 +102,11 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
         const float stars = car_reputation(CarPartDatabase::load(globalb), career.prices(), request.car_parts);
         style_points_ = style_award(sim.style().total(), stars);
         stats_.record_race(sim, style_points_);
+        // Streckenrekord, in der Karriere wie im Schnellrennen (0x4aa0d9).
+        const RacerStatus& me = sim.race().racer(0);
+        record_slot_ = record_magazine_slot(sim.track_info(), sim.race().config().reverse,
+                                            run ? run->difficulty() : ctx.options.difficulty, me.best_lap,
+                                            sim.drift() ? int(sim.drift()->total()) : 0, me.max_lap);
         log_line("Style: %d Punkte im Rennen, Ruf %.2f", sim.style().total(), stars);
         flow_->set_style(frontend::style_result(sim.style(), career.style_points(), style_rewards_, stars));
     }
@@ -112,6 +118,7 @@ std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, f
     const bool counted = ctx_.career && ctx_.career->career && !flow_->restarted();
     if (counted) {
         ctx_.career->career->stats().add(stats_);
+        ctx_.career->career->grant_magazine(record_slot_);
         ctx_.career->save();
     }
     if (counted && style_points_ > 0) {

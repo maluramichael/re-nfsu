@@ -205,6 +205,10 @@ std::vector<TrackInfo> load_track_infos(const ChunkFile& globalb) {
                 t.traffic_spacing[k] = p.read<float>(o + 0xd4 + 4 * k);
             }
             t.display_name = p.read_string(o + 0xdc, 0x20);
+            for (int k = 0; k < 2; ++k) {
+                t.record_lap_ms[k] = p.read<float>(o + 0x80 - 4 * k);
+                t.record_drift[k] = p.read<int32_t>(o + 0x88 - 4 * k);
+            }
             out.push_back(t);
         }
     });

@@ -418,6 +418,23 @@ NFSU_TEST_DATA(career_magazines) {
         if (blurb) blurbs.insert(*blurb);
     }
     check(blurbs.size() == 27, "27 verschiedene Kurztexte");
+
+    // Streckenrekorde (TASK_9..12) gegen die echte Streckentabelle. Der Kurztext des Platzes nennt die Rennart.
+    const auto tracks = load_track_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const auto record = [&](int id, bool reverse, double lap, int points = 0, int laps = 1, int difficulty = 2) {
+        const nfsu::TrackInfo* t = find_track(tracks, id);
+        return t ? record_magazine_slot(*t, reverse, difficulty, lap, points, laps) : -2;
+    };
+    const char* kinds[] = {"drag", "circuit", "drift", "sprint"};
+    for (int k = 0; k < 4; ++k)
+        check(to_utf8(*english.find(magazine_blurb_key(19 + k))).find(kinds[k]) != std::string::npos,
+              std::string("Platz ") + std::to_string(19 + k) + " ist der Rekord " + kinds[k]);
+    check(record(1201, false, 25.9) == 19 && record(1201, true, 25.9) == -1, "Drag-Rekord je Richtung");
+    check(record(1001, false, 78.0) == 20 && record(1001, true, 78.0) == -1, "Rundkurs: beste Runde");
+    check(record(1102, false, 71.0) == 22, "Sprint-Rekord auf jeder Sprintstrecke");
+    check(record(1301, false, 0, 50294, 2) == 21 && record(1301, false, 0, 50293, 2) == -1,
+          "Drift: Punkte je Runde über einem Viertel des Rekords");
+    check(record(1201, false, 25.9, 0, 1, 1) == -1 && record(1201, false, 0) == -1, "nur schwer und mit Runde");
     check(to_utf8(*english.find(magazine_name_key(2))) == "Chrom & Flammen", "Platz 2 wie im Original");
 }
 

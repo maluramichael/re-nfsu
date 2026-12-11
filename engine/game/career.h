@@ -114,6 +114,7 @@ public:
     int new_magazine() const;
     // Magazine für Aufgaben, die der Stand jetzt erfüllt (Leistungsteile, erster Rufstern).
     void award_task_magazines();
+    void grant_magazine(int slot);  // nur beim ersten Mal, dann angekündigt
     void magazine_shown(int slot) {
         if (slot >= 0 && slot < 32) announce_ &= ~(1u << slot);
     }
@@ -146,7 +147,6 @@ public:
 
 private:
     bool unlocked(uint32_t kind, uint32_t value, uint32_t arg) const;
-    void grant_magazine(int slot);  // nur beim ersten Mal, dann angekündigt
     void open_cash_event();
 
     std::vector<CareerEvent> events_;
