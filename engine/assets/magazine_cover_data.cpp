@@ -94,8 +94,8 @@ MagazineCoverData load_magazine_cover_data(const ChunkFile& globalb) {
     if (all.empty()) fail(globalb, "Chunk fehlt");
     const ByteView p = all.front().payload;
     const TableLayout l = read_layout(globalb, p);
-    const uint32_t (&count)[kTables] = l.count;
-    const size_t (&at)[kTables] = l.at;
+    const uint32_t(&count)[kTables] = l.count;
+    const size_t(&at)[kTables] = l.at;
 
     MagazineCoverData d;
     d.names = read_table<uint32_t>(p, at[0], count[0], kRecordSize[0],
