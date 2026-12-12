@@ -75,6 +75,8 @@ void MagazineScreen::show(PackagePlayer& page) const {
         }
         show_named(page, numbered("locked_icon_", n), used && !have);
     }
+    // Das Original setzt die Pfeile nur beim Zellwechsel hoch und runter (0x4e97e7, 0x4e99dc), hier folgen sie
+    // immer dem Stand.
     show_named(page, "mouse_over_U", first_ != 0);
     show_named(page, "mouse_over_D", first_ < kLastFirst);
     const int title = page.package().find_object(kTitleObject), blurb = page.package().find_object(kBlurbObject);

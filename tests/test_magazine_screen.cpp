@@ -4,6 +4,8 @@
 #include "assets/chunk.h"
 #include "assets/magazine_cover_data.h"
 #include "assets/texture_pack.h"
+#include "audio/race_sounds.h"
+#include "audio/sound_bank.h"
 #include "check.h"
 #include "core/file.h"
 #include "frontend/feng_hash.h"
@@ -82,4 +84,10 @@ NFSU_TEST_DATA(magazine_screen_grid) {
     check(flow.magazines().first() == 0 && flow.magazines().cell() == 0, "wieder oben");
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::UgMenu, "zurück in den Knotenpunkt");
+}
+
+// Der Ablehnton (Ton 7 der Menüs) liegt in der Tonbank der Menüs.
+NFSU_TEST_DATA(magazine_screen_sound) {
+    const audio::SoundBank bank = audio::SoundBank::load(path_join(game_dir, "Sound/GLOBAL/FE_COMMON_MB.abk"));
+    check(bank.find_slot(audio::menu_sample(audio::MenuSound::Refused).slot) != nullptr, "Platz des Ablehntons belegt");
 }
