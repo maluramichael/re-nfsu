@@ -68,6 +68,7 @@ NFSU_TEST_DATA(magazine_screen_grid) {
           "nur das gewonnene Magazin zeigt sein Bild");
     check(label(0xf9baaa4e) == 0xd1431c0b && !shown("mouse_over_U"), "gesperrt: Ersatztitel, kein Pfeil nach oben");
     check(shown("mouse_over_D"), "Pfeil nach unten steht beim Öffnen");
+    check(shown("gritty_graf_bg"), "deckender Hintergrund");
     flow.take_ui_sounds();
     flow.press(MenuKey::Accept);
     check(flow.take_ui_sounds() == std::vector<UiSound>{UiSound::Refused}, "gesperrtes Magazin lehnt ab");

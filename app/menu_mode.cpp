@@ -229,8 +229,10 @@ void MenuMode::draw() {
     // Titelseite eines Magazins: 4:3 ohne Werkstatt, Auto mit stehenden Rädern vor dem Hintergrundbild.
     const CoverPose* cover = menu_.flow().cover_pose();
     if (cover) menu_.draw_behind(ui);
-    const bool wide = !cover && (scene_ || car_) && sw * kVirtualHeight > sh * kVirtualWidth;
-    if (scene_ || car_) {
+    // MAGAZINES: Tunnel aus (0x4e9662) und deckender Hintergrund im Paket, also ganz ohne 3D.
+    const bool in_3d = (scene_ || car_) && menu_.flow().screen() != frontend::Screen::UgMagazineList;
+    const bool wide = !cover && in_3d && sw * kVirtualHeight > sh * kVirtualWidth;
+    if (in_3d) {
         // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
         // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
         const float x0 = wide ? 0.0f : std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);

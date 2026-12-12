@@ -23,6 +23,8 @@ void MagazineScreen::open(const Career* career, PackagePlayer& page) {
     // Beim Öffnen versteckt das Original nur den oberen Pfeil (0x4e9689).
     show_named(page, "mouse_over_U", false);
     show_named(page, "mouse_over_D", true);
+    // Deckender Hintergrund mit Objektbit 31 (siehe FrontEndFlow::setup_cover), das Original zeigt ihn.
+    show_named(page, "gritty_graf_bg", true);
     show(page);
 }
 

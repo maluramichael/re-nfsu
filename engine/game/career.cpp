@@ -407,6 +407,7 @@ bool Career::load(const std::string& text) {
                   parts) ||
                 !parse_part_list(parts, c.parts))
                 return false;
+            if (c.car == "-") c.car.clear();
             covers[slot] = std::move(c);
         } else if (key == "stats")
             stats.read(in);
