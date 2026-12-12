@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 
+#include "core/hash.h"
 #include "core/xorshift.h"
+#include "game/magazines.h"
 
 namespace nfsu {
 
@@ -17,7 +20,40 @@ int pick(const CoverVariant& v, int list, uint32_t& rng) {
     return v.index[size_t(list)][std::min<size_t>(r, kCoverListCapacity - 1)];
 }
 
+// Die Magazinmarken: Stamm der Variantennamen und der Rest des Texturnamens.
+struct Brand {
+    const char* variant;
+    const char* icon;
+};
+constexpr Brand kBrands[] = {{"MODIFIED_MAG", "MODIFIEDMAG"},
+                             {"SPORT_COMPACT_CAR", "SPORTCOMPACTCAR"},
+                             {"CHROM_AND_FLAMMEN", "CHROM"},
+                             {"TURBO", "TURBOHIGHTECH"},
+                             {"IMPORT_TUNER", "IMPORTTUNER"},
+                             {"IMPORT_RACER", "IMPORTRACER"},
+                             {"SUPER_STREET", "SUPERSTREET"},
+                             {"HOT4S", "HOT"},
+                             {"STUFF", "STUFF"},
+                             {"AUTOPRESS", "AUTOPRESS"},
+                             {"MAXI_TUNING", "MAXI"},
+                             {"OPTION", "OPTION"},
+                             {"ELABORARE", "ELABORARE"},
+                             {"DUB", "DUB"}};
+
 }  // namespace
+
+uint32_t magazine_icon_texture(const MagazineCoverData& data, int slot) {
+    if (slot < 0 || slot >= kMagazineSlots) return 0;
+    // Tabelle 7 ist nach Plätzen geordnet.
+    if (size_t(slot) >= data.slots.size() || data.slots[size_t(slot)].variants.empty()) return 0;
+    const int v = data.slots[size_t(slot)].variants.front();
+    if (v < 0 || size_t(v) >= data.variants.size()) return 0;
+    for (const Brand& b : kBrands)
+        for (int n = 1; n <= 9; ++n)
+            if (string_hash(std::string(b.variant) + "_" + std::to_string(n)) == data.variants[size_t(v)].name)
+                return string_hash("MAG_ICONS_" + std::string(b.icon));
+    return 0;
+}
 
 std::optional<CoverChoice> choose_cover(const MagazineCoverData& data, const CoverRequest& request, uint32_t& rng) {
     const uint32_t slot_name = request.slot_name;

@@ -45,7 +45,7 @@ struct SoundCommand {
 // Menütöne: PlayUISoundFX 0x51c770 mit FEScreenSound_MapEventDefault 0x4ccd20 spielt aus FE_COMMON die Probe
 // 0 (hoch), 1 (runter), 2 (links), 3 (rechts), 4 (Auswahl), 5 (zurück), 10 (Meldungsfenster); Probe k liegt auf
 // Platz k + 1 (Probenliste im Modul).
-enum class MenuSound : uint8_t { Up, Down, Left, Right, Select, Back, Dialog };
+enum class MenuSound : uint8_t { Up, Down, Left, Right, Select, Back, Dialog, Refused };
 SampleRef menu_sample(MenuSound sound);
 SoundCommand menu_command(MenuSound sound);
 

@@ -138,12 +138,11 @@ void CareerScreens::setup(Screen screen, PackagePlayer& player, PackagePlayer* g
     }
 }
 
-// Knotenpunkt 0x4eabc0: Bargeld in "cashola" ("Bank: %s"). MAGAZINES hat noch keinen Bildschirm und ist abgeblendet.
-// Nach dem Finale sperrt das Spiel RACE MAP, SAVE und CUSTOMIZE und meldet das.
+// Knotenpunkt 0x4eabc0: Bargeld in "cashola" ("Bank: %s"). Nach dem Finale sperrt das Spiel RACE MAP, SAVE und
+// CUSTOMIZE und meldet das.
 void CareerScreens::setup_menu(PackagePlayer& player, const LanguageTable& language) {
     const std::u16string cash = money(int(career_ ? career_->cash() : 0));
     set_named_text(player, "cashola", formatted(player, "cashola", language, cash));
-    player.set_inactive(find_named(player, "Magazines"));
     if (career_ && career_->finished()) {
         for (const char* name : {"MapScreen", "SAVE", "CUSTOMIZE"}) player.set_inactive(find_named(player, name));
         if (!finale_told_) dialog_ = kCareerDone;

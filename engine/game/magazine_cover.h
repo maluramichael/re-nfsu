@@ -24,6 +24,10 @@ struct CoverRequest {
     int forced_variant = 0;  // 1 bis Anzahl-1 erzwingt diese Position unter den Varianten des Platzes (0x51c555)
 };
 
+// Texturhash des Vorschaubilds (MAG_ICONS_*) eines Platzes, 0 wenn unbekannt. Die Marke steht im Namen der ersten
+// Variante des Platzes (Tabelle 6), so wie das Original sie je Platz fest verdrahtet (ab 0x691740).
+uint32_t magazine_icon_texture(const MagazineCoverData& data, int slot);
+
 // Leer: Platz unbekannt.
 std::optional<CoverChoice> choose_cover(const MagazineCoverData& data, const CoverRequest& request, uint32_t& rng);
 

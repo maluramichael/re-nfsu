@@ -99,7 +99,8 @@ void MenuMode::update(float dt) {
     static_assert(int(frontend::UiSound::Up) == int(audio::MenuSound::Up) &&
                       int(frontend::UiSound::Right) == int(audio::MenuSound::Right) &&
                       int(frontend::UiSound::Select) == int(audio::MenuSound::Select) &&
-                      int(frontend::UiSound::Dialog) == int(audio::MenuSound::Dialog),
+                      int(frontend::UiSound::Dialog) == int(audio::MenuSound::Dialog) &&
+                      int(frontend::UiSound::Refused) == int(audio::MenuSound::Refused),
                   "frontend::UiSound und audio::MenuSound zählen gleich");
     for (const frontend::UiSound s : menu_.flow().take_ui_sounds())
         ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));

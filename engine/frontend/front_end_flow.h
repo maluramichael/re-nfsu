@@ -12,6 +12,7 @@
 #include "frontend/feng_player.h"
 #include "frontend/garage_screens.h"
 #include "frontend/language.h"
+#include "frontend/magazine_screen.h"
 #include "frontend/menu_key.h"
 #include "frontend/options_screens.h"
 #include "frontend/profile_screens.h"
@@ -35,7 +36,7 @@ struct RaceRequest {
 };
 
 // Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
-enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog };
+enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog, Refused };
 
 // Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
 struct MenuCar {
@@ -113,6 +114,7 @@ public:
     const CreditsScreen& credits() const { return credits_; }
     const RankScreen& rank() const { return rank_; }
     const StatsScreen& stats() const { return stats_; }
+    const MagazineScreen& magazines() const { return magazines_; }
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     bool take_save_request() {
         const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
@@ -165,6 +167,7 @@ private:
     void open_career_dialog();
     void setup_magazine();
     void close_magazine();
+    void press_magazines(MenuKey key);
     void open_dialog(uint32_t message, bool question);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
     enum class Question { None, DeleteProfile, LogOut, Quit, Garage };
@@ -213,6 +216,7 @@ private:
     RankScreen rank_;
     StatsScreen stats_;
     Screen stats_from_ = Screen::MainMenu;  // dorthin geht Zurück aus STATISTICS
+    MagazineScreen magazines_;
     CharacterRoster roster_;
     bool finale_dialog_ = false;  // das offene Fenster ist die Meldung nach dem Finale: danach die Rangliste
     Question question_ = Question::None;
