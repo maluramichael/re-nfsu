@@ -84,16 +84,7 @@ TableLayout read_layout(const ChunkFile& globalb, const ByteView& p) {
     return l;
 }
 
-}  // namespace
-
-MagazineCoverData load_magazine_cover_data(const ChunkFile& globalb) {
-    std::vector<Chunk> all;
-    globalb.walk([&](const Chunk& c, int) {
-        if (c.id == kMagazineCoverChunk) all.push_back(c);
-    });
-    if (all.empty()) fail(globalb, "Chunk fehlt");
-    const ByteView p = all.front().payload;
-    const TableLayout l = read_layout(globalb, p);
+MagazineCoverData read_tables(const ByteView& p, const TableLayout& l) {
     const uint32_t(&count)[kTables] = l.count;
     const size_t(&at)[kTables] = l.at;
 
@@ -114,6 +105,18 @@ MagazineCoverData load_magazine_cover_data(const ChunkFile& globalb) {
     d.variants = read_table<CoverVariant>(p, at[6], count[6], kRecordSize[6], read_variant);
     d.slots = read_table<CoverSlot>(p, at[7], count[7], kRecordSize[7], read_slot);
     return d;
+}
+
+}  // namespace
+
+MagazineCoverData load_magazine_cover_data(const ChunkFile& globalb) {
+    std::vector<Chunk> all;
+    globalb.walk([&](const Chunk& c, int) {
+        if (c.id == kMagazineCoverChunk) all.push_back(c);
+    });
+    if (all.empty()) fail(globalb, "Chunk fehlt");
+    const ByteView p = all.front().payload;
+    return read_tables(p, read_layout(globalb, p));
 }
 
 }  // namespace nfsu
