@@ -66,12 +66,15 @@ NFSU_TEST_DATA(magazine_screen_grid) {
               !shown("locked_icon_02"),
           "nur das gewonnene Magazin zeigt sein Bild");
     check(label(0xf9baaa4e) == 0xd1431c0b && !shown("mouse_over_U"), "gesperrt: Ersatztitel, kein Pfeil nach oben");
+    check(shown("mouse_over_D"), "Pfeil nach unten steht beim Öffnen");
     flow.take_ui_sounds();
     flow.press(MenuKey::Accept);
     check(flow.take_ui_sounds() == std::vector<UiSound>{UiSound::Refused}, "gesperrtes Magazin lehnt ab");
     flow.press(MenuKey::Right);
     check(flow.magazines().cell() == 1 && label(0xf9baaa4e) == magazine_name_key(1), "rechts: gewonnenes Magazin");
-    for (int i = 0; i < 20; ++i) flow.press(MenuKey::Down);
+    flow.press(MenuKey::Down);
+    check(shown("mouse_over_U") && shown("mouse_over_D"), "Zellwechsel nach unten zeigt beide Pfeile");
+    for (int i = 0; i < 19; ++i) flow.press(MenuKey::Down);
     check(flow.magazines().first() == 20 && flow.magazines().cell() == 6,
           "unten: letzte Seite, die leere achte Zelle weicht nach links");
     flow.take_ui_sounds();
@@ -82,6 +85,7 @@ NFSU_TEST_DATA(magazine_screen_grid) {
           "die achte Zelle ist leer, kein Pfeil nach unten");
     for (int i = 0; i < 20; ++i) flow.press(MenuKey::Up);
     check(flow.magazines().first() == 0 && flow.magazines().cell() == 0, "wieder oben");
+    check(!shown("mouse_over_U") && shown("mouse_over_D"), "oben angekommen: nur der Pfeil nach unten");
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::UgMenu, "zurück in den Knotenpunkt");
 }

@@ -20,6 +20,9 @@ std::string numbered(const char* prefix, int n) {
 void MagazineScreen::open(const Career* career, PackagePlayer& page) {
     career_ = career;
     cell_ = first_ = 0;
+    // Beim Öffnen versteckt das Original nur den oberen Pfeil (0x4e9689).
+    show_named(page, "mouse_over_U", false);
+    show_named(page, "mouse_over_D", true);
     show(page);
 }
 
@@ -33,6 +36,7 @@ bool MagazineScreen::selected_owned() const {
 
 MagazineScreen::Move MagazineScreen::move(int dx, int dy, PackagePlayer& page) {
     Move result = Move::Moved;
+    const int before = first_;
     if (dy < 0 && cell_ >= 2) {
         cell_ -= 2;
     } else if (dy < 0 && first_ > 1) {
@@ -54,6 +58,12 @@ MagazineScreen::Move MagazineScreen::move(int dx, int dy, PackagePlayer& page) {
     }
     // Auf der letzten Seite ist die achte Zelle leer, die Auswahl rückt zurück.
     if (first_ >= kLastFirst && cell_ == kCells - 1) cell_ = kCells - 2;
+    // Die Pfeile setzt das Original nur nach Hoch und Runter ohne Blättern (0x4e97e7, 0x4e99dc): beide an, dann
+    // der in Laufrichtung aus, wenn das Ende der Liste erreicht ist.
+    if (dy != 0 && first_ == before) {
+        show_named(page, "mouse_over_U", dy > 0 || first_ > 1);
+        show_named(page, "mouse_over_D", dy < 0 || first_ < kLastFirst);
+    }
     show(page);
     return result;
 }
@@ -75,10 +85,6 @@ void MagazineScreen::show(PackagePlayer& page) const {
         }
         show_named(page, numbered("locked_icon_", n), used && !have);
     }
-    // Das Original setzt die Pfeile nur beim Zellwechsel hoch und runter (0x4e97e7, 0x4e99dc), hier folgen sie
-    // immer dem Stand.
-    show_named(page, "mouse_over_U", first_ != 0);
-    show_named(page, "mouse_over_D", first_ < kLastFirst);
     const int title = page.package().find_object(kTitleObject), blurb = page.package().find_object(kBlurbObject);
     const bool have = selected_owned();
     if (title >= 0) page.set_label(title, have ? magazine_name_key(first_ + cell_) : kLockedName);
