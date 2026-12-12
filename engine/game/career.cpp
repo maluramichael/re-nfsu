@@ -46,6 +46,7 @@ void Career::begin_prolog(int difficulty) {
     levels_ = {};
     garage_.new_career();
     magazines_ = announce_ = 0;
+    cover_of_.clear();
     car_.clear();
     set_difficulty(difficulty);
     active_ = true;
@@ -291,6 +292,19 @@ void Career::grant_magazine(int slot) {
     if (slot < 0 || slot >= kMagazineSlots || has_magazine(slot)) return;
     magazines_ |= 1u << slot;
     announce_ |= 1u << slot;
+    magazine_cover(slot);
+}
+
+const MagazineCover* Career::magazine_cover(int slot) {
+    if (!has_magazine(slot)) return nullptr;
+    const auto found = cover_of_.find(slot);
+    if (found != cover_of_.end()) return &found->second;
+    if (!covers_ || size_t(slot) >= covers_->slots.size()) return nullptr;
+    // ponytail: eigener Startwert aus dem Stand statt des globalen Zufalls 0x6f227c, den die Engine nicht führt.
+    uint32_t rng = uint32_t(earned_) * 2654435761u + uint32_t(slot) + 1;
+    const std::optional<CoverChoice> choice = choose_cover(*covers_, {covers_->slots[size_t(slot)].name}, rng);
+    if (!choice) return nullptr;
+    return &(cover_of_[slot] = MagazineCover{*choice, car_, garage_.career});
 }
 
 // MAGAZINE_TASK_n liegt auf Platz 10 + n. TASK_1..3: alle Leistungspfade mindestens auf Stufe n (0x51aed0, die
@@ -330,6 +344,12 @@ std::string Career::save() const {
     body << "\n" << garage_.save();
     if (style_points_) body << "style " << style_points_ << "\n";
     if (magazines_) body << "magazines " << magazines_ << " " << announce_ << "\n";
+    for (const auto& [slot, c] : cover_of_) {
+        const CoverChoice& k = c.choice;
+        body << "cover " << slot << " " << k.variant << " " << k.masthead << " " << k.headline << " " << k.model << " "
+             << k.background << " " << k.pose << " " << (c.car.empty() ? "-" : c.car) << " " << part_list(c.parts)
+             << "\n";
+    }
     if (stats_.starts() > 0) stats_.write(body);
     const std::string text = body.str();
     char sum[32];
@@ -351,6 +371,7 @@ bool Career::load(const std::string& text) {
     Garage garage;
     RaceStats stats;  // fehlt in Ständen vor Karte 3367
     uint32_t magazines = 0, announce = 0;
+    std::map<int, MagazineCover> covers;
     while (in >> key) {
         bool known = false;
         if (!garage.load_line(key, in, known)) return false;
@@ -377,7 +398,17 @@ bool Career::load(const std::string& text) {
             in >> style;
         else if (key == "magazines")
             in >> magazines >> announce;
-        else if (key == "stats")
+        else if (key == "cover") {
+            int slot = -1;
+            MagazineCover c;
+            CoverChoice& k = c.choice;
+            std::string parts;
+            if (!(in >> slot >> k.variant >> k.masthead >> k.headline >> k.model >> k.background >> k.pose >> c.car >>
+                  parts) ||
+                !parse_part_list(parts, c.parts))
+                return false;
+            covers[slot] = std::move(c);
+        } else if (key == "stats")
             stats.read(in);
     }
     if (status.size() != 256 || car.empty()) return false;
@@ -407,6 +438,7 @@ bool Career::load(const std::string& text) {
     stats_ = stats;
     magazines_ = magazines;
     announce_ = announce & magazines;
+    cover_of_ = std::move(covers);
     open_.clear();
     return true;
 }

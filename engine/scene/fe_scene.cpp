@@ -60,6 +60,18 @@ FeCameraParams FeCameraParams::preset0() {
     return p;
 }
 
+FeCameraParams FeCameraParams::pose(const std::array<float, 11>& v) {
+    FeCameraParams p;
+    p.yaw = v[0];
+    p.elevation = v[1];
+    p.distance = v[2];
+    p.offset = {v[3], v[4], v[5]};
+    p.fov = v[6];
+    p.roll = v[7];
+    p.target = {v[8], v[9], v[10]};
+    return p;
+}
+
 FeCameraParams FeCameraParams::blend(const FeCameraParams& a, const FeCameraParams& b, float s) {
     FeCameraParams r;
     r.elevation = a.elevation + (b.elevation - a.elevation) * s;

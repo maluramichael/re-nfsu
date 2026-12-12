@@ -17,6 +17,10 @@ uint32_t part_choice(const CarPartChoices& choices, uint8_t slot);  // 0 = Serie
 // hash 0 nimmt den Eintrag weg (zurück auf Serie).
 void set_part_choice(CarPartChoices& choices, uint8_t slot, uint32_t hash);
 
+// Teileliste als ein Wort für den Spielstand ("slot:hex,slot:hex", leer: "-") und zurück; false bei allem anderen.
+std::string part_list(const CarPartChoices& choices);
+bool parse_part_list(const std::string& text, CarPartChoices& out);
+
 struct Garage {
     CarPartChoices career;                        // Karriereauto
     std::map<std::string, CarPartChoices> rides;  // CUSTOMIZE RIDE je CarTypeInfo-Name (Schnellrennen)

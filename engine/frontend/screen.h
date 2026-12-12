@@ -21,6 +21,7 @@ enum class Screen {
     UgChooseCar,     // erstes Auto nach dem Prolog (MU_UG_ChooseCareerCar)
     UgMagazine,      // "Hot Off The Press": gewonnenes Magazin (MU_UG_MagazineGiveth)
     UgMagazineList,  // MAGAZINES im Knotenpunkt (magazine_screen.h)
+    UgCover,         // Titelseite eines gewonnenen Magazins (DummyMagazine)
     Options,
     OptionsList,
     OptionsControls,
@@ -32,11 +33,11 @@ enum class Screen {
 
 // Name für Logzeilen.
 inline const char* screen_name(Screen s) {
-    static const char* const kNames[] = {"MainMenu", "ModeSelect",  "TrackSelect",     "CarSelect",  "Tuning",
-                                         "UgMenu",   "UgMap",       "UgBriefing",      "UgShop",     "UgRank",
-                                         "UgStats",  "UgExplained", "UgChooseCar",     "UgMagazine", "UgMagazineList",
-                                         "Options",  "OptionsList", "OptionsControls", "RideSelect", "Garage",
-                                         "Profile",  "Credits"};
+    static const char* const kNames[] = {"MainMenu", "ModeSelect",  "TrackSelect", "CarSelect",       "Tuning",
+                                         "UgMenu",   "UgMap",       "UgBriefing",  "UgShop",          "UgRank",
+                                         "UgStats",  "UgExplained", "UgChooseCar", "UgMagazine",      "UgMagazineList",
+                                         "UgCover",  "Options",     "OptionsList", "OptionsControls", "RideSelect",
+                                         "Garage",   "Profile",     "Credits"};
     return kNames[static_cast<int>(s)];
 }
 

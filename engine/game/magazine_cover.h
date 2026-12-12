@@ -3,7 +3,9 @@
 // Wahl aus den fünf Listen der Variante. Alle Zufälle kommen aus dem Spielzufall (core/xorshift.h).
 #include <cstdint>
 #include <optional>
+#include <string>
 
+#include "assets/car_livery.h"
 #include "assets/magazine_cover_data.h"
 
 namespace nfsu {
@@ -27,6 +29,13 @@ struct CoverRequest {
 // Texturhash des Vorschaubilds (MAG_ICONS_*) eines Platzes, 0 wenn unbekannt. Die Marke steht im Namen der ersten
 // Variante des Platzes (Tabelle 6), so wie das Original sie je Platz fest verdrahtet (ab 0x691740).
 uint32_t magazine_icon_texture(const MagazineCoverData& data, int slot);
+
+// Titelseite eines gewonnenen Magazins, beim Vergeben festgehalten (0x5a0bd0, Auto 0x51ad30).
+struct MagazineCover {
+    CoverChoice choice;
+    std::string car;  // CarTypeInfo-Name
+    CarPartChoices parts;
+};
 
 // Leer: Platz unbekannt.
 std::optional<CoverChoice> choose_cover(const MagazineCoverData& data, const CoverRequest& request, uint32_t& rng);

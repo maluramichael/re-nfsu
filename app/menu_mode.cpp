@@ -226,7 +226,10 @@ void MenuMode::draw() {
     IDirect3DDevice9* d3d = ctx_.device.get();
     const int sw = ctx_.device.width(), sh = ctx_.device.height();
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
-    const bool wide = (scene_ || car_) && sw * kVirtualHeight > sh * kVirtualWidth;
+    // Titelseite eines Magazins: 4:3 ohne Werkstatt, Auto mit stehenden Rädern vor dem Hintergrundbild.
+    const CoverPose* cover = menu_.flow().cover_pose();
+    if (cover) menu_.draw_behind(ui);
+    const bool wide = !cover && (scene_ || car_) && sw * kVirtualHeight > sh * kVirtualWidth;
     if (scene_ || car_) {
         // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
         // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
@@ -236,7 +239,9 @@ void MenuMode::draw() {
         const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
         d3d->SetViewport(&vp);
         const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
-        const FeCameraParams cam = FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
+        const FeCameraParams cam = cover
+                                       ? FeCameraParams::pose(cover->values)
+                                       : FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
         // Sichtwinkel horizontal über das 4:3-Bild: tan(vertikal/2) = tan(horizontal/2) * 3/4.
         const float half_v = std::atan(std::tan(cam.fov * 3.14159265f / 360.0f) * 0.75f);
         const float fov = 2.0f * std::atan(std::tan(half_v) * vh / ui.h);
@@ -245,13 +250,13 @@ void MenuMode::draw() {
         scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
         scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
         scene.time = scene_ ? scene_->motion().time : 0.0f;
-        if (scene_) scene_->draw(d3d, scene.view, scene.projection);
+        if (scene_ && !cover) scene_->draw(d3d, scene.view, scene.projection);
         if (car_) {
             // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
             // Straßenweg (Umfang 2 pi r). ponytail: Radius fest 0,32 m statt aus dem Radteil.
             CarPose pose;
             pose.body.m[3][2] = car_->ground_offset() + 0.02f;
-            const float spin = scene_ ? -scene_->motion().distance / 0.32f : 0.0f;
+            const float spin = scene_ && !cover ? -scene_->motion().distance / 0.32f : 0.0f;
             for (CarWheelPose& w : pose.wheels) w.spin = spin;
             setup_fixed_function(d3d);
             car_->draw(d3d, *car_textures_, scene, pose);

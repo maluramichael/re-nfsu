@@ -9,6 +9,7 @@
 // der Deckenlampen, Ab- und Einfahrt beim Autowechsel.
 #include <d3d9.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -31,6 +32,8 @@ struct FeCameraParams {
 
     static FeCameraParams orbit();    // Standard der Autowahl/Garage (Konstruktor 0x486c80, .rdata 0x6b6cf4)
     static FeCameraParams preset0();  // Hauptmenü, "dramatisch" fest (Literale im Konstruktor 0x486c80)
+    // Fester Satz aus den elf Werten einer Magazin-Pose (Modus 5, 0x487b20 aus 0x4b07b8..0x4b0808).
+    static FeCameraParams pose(const std::array<float, 11>& v);
     static FeCameraParams blend(const FeCameraParams& a, const FeCameraParams& b, float s);  // Winkel kürzester Weg
 };
 

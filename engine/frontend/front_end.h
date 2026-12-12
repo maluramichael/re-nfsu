@@ -36,6 +36,8 @@ public:
     void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
     // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).
     void draw(const ScreenRect& screen);
+    // Titelseite: ihr Hintergrund liegt hinter dem 3D-Auto, also vor der Szene zeichnen.
+    void draw_behind(const ScreenRect& screen);
 
     std::optional<RaceRequest> take_race_request() { return flow_.take_race_request(); }
     const FrontEndFlow& flow() const { return flow_; }

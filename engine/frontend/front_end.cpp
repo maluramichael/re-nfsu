@@ -12,8 +12,9 @@ namespace {
 // Texturen der Menüs: GLOBALB.BUN (WHITE16X16, 45CORNER, NFSU_LOGO), GLOBALA.BUN (Schrift TT21I),
 // FrontB.lzc (Pfeile, Kreise, Logos) und LanguageTextures.bin (übrige Schriften). Reihenfolge wie die
 // Ladefolge in GameFlow (Caliko06 assets.md "GameFlow file order": GLOBALA + LANGUAGETEXTURES, GLOBALB, FRONTB).
+// MAGAZINE_TEXTURES.BIN: Bilder der Magazin-Titelseiten (im Original erst beim Ansehen, 0x51bad0).
 const char* const kTextureFiles[] = {"Global\\GLOBALA.BUN", "Languages\\LanguageTextures.bin", "Global\\GLOBALB.BUN",
-                                     "FrontEnd\\FrontB.lzc"};
+                                     "FrontEnd\\FrontB.lzc", "FrontEnd\\MAGAZINE_TEXTURES.BIN"};
 
 TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir) {
     TextureCache cache(device);
@@ -49,9 +50,16 @@ FrontEnd::FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const 
       flow_(FrontEndFlow::load(data_dir, language)),
       renderer_(device) {}
 
+void FrontEnd::draw_behind(const ScreenRect& screen) {
+    if (const PackagePlayer* back = flow_.background())
+        renderer_.draw(*back, FengAssets{&textures_, &fonts_, &flow_.language()}, screen);
+}
+
 void FrontEnd::draw(const ScreenRect& screen) {
     const FengAssets assets{&textures_, &fonts_, &flow_.language()};
-    if (const PackagePlayer* back = flow_.background()) renderer_.draw(*back, assets, screen);
+    // Auf der Titelseite hat draw_behind den Hintergrund schon vor dem Auto gezeichnet.
+    if (const PackagePlayer* back = flow_.background())
+        if (!flow_.cover_pose()) renderer_.draw(*back, assets, screen);
     if (const PackagePlayer* middle = flow_.middle()) renderer_.draw(*middle, assets, screen);
     renderer_.draw(flow_.player(), assets, screen);
     if (const PackagePlayer* dialog = flow_.dialog()) renderer_.draw(*dialog, assets, screen);

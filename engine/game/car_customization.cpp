@@ -40,6 +40,14 @@ bool parse(const std::string& text, CarPartChoices& out) {
 
 }  // namespace
 
+std::string part_list(const CarPartChoices& choices) {
+    return choices.empty() ? "-" : list(choices);
+}
+
+bool parse_part_list(const std::string& text, CarPartChoices& out) {
+    return text == "-" || parse(text, out);
+}
+
 uint32_t part_choice(const CarPartChoices& choices, uint8_t slot) {
     for (const auto& [s, hash] : choices)
         if (s == slot) return hash;

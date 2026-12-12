@@ -1,7 +1,7 @@
 #pragma once
 // MU_UG_MagazineScreen.fng, MAGAZINES im Knotenpunkt (Show 0x4e9540, Zeichnen 0x4e8d90 mit 0x4e8b10, Tasten
-// 0x4e9730): acht der 27 Magazine in zwei Spalten, gerade Zellen links. "View Magazine" zeigt im Original die
-// Titelseite (DummyMagazine.fng); die ist noch nicht gebaut.
+// 0x4e9730): acht der 27 Magazine in zwei Spalten, gerade Zellen links. "View Magazine" öffnet die Titelseite
+// (FrontEndFlow::open_cover).
 #include <array>
 #include <cstdint>
 
@@ -26,8 +26,9 @@ public:
     Move move(int dx, int dy, PackagePlayer& page);
     // Das gewählte Magazin ist gewonnen.
     bool selected_owned() const;
-    int cell() const { return cell_; }    // 0..7
-    int first() const { return first_; }  // Platz in Zelle 0, gerade
+    int selected() const { return first_ + cell_; }  // gewählter Platz
+    int cell() const { return cell_; }               // 0..7
+    int first() const { return first_; }             // Platz in Zelle 0, gerade
 
 private:
     void show(PackagePlayer& page) const;

@@ -93,6 +93,7 @@ public:
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
     void set_career(Career* career) {
         career_.set_career(career);
+        if (career) career->set_cover_data(covers_);
         if (career) career->set_part_database(garage_.part_database());  // Rufsterne der Turniere
     }
     // Spielerprofile (game/profiles.h, profile_screens.h), nach set_career aufrufen. Ist noch keins geladen, beginnt
@@ -115,6 +116,8 @@ public:
     const RankScreen& rank() const { return rank_; }
     const StatsScreen& stats() const { return stats_; }
     const MagazineScreen& magazines() const { return magazines_; }
+    // Kameraeinstellung der offenen Titelseite, sonst nullptr. Dann liegt background() hinter dem Auto.
+    const CoverPose* cover_pose() const;
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     bool take_save_request() {
         const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
@@ -168,6 +171,8 @@ private:
     void setup_magazine();
     void close_magazine();
     void press_magazines(MenuKey key);
+    void open_cover(int slot);
+    void setup_cover();
     void open_dialog(uint32_t message, bool question);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
     enum class Question { None, DeleteProfile, LogOut, Quit, Garage };
@@ -217,6 +222,8 @@ private:
     StatsScreen stats_;
     Screen stats_from_ = Screen::MainMenu;  // dorthin geht Zurück aus STATISTICS
     MagazineScreen magazines_;
+    std::shared_ptr<const MagazineCoverData> covers_;
+    MagazineCover cover_;  // offene Titelseite
     CharacterRoster roster_;
     bool finale_dialog_ = false;  // das offene Fenster ist die Meldung nach dem Finale: danach die Rangliste
     Question question_ = Question::None;

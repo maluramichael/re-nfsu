@@ -20,6 +20,7 @@
 #include "assets/car_parts.h"
 #include "assets/track_data.h"
 #include "game/car_customization.h"
+#include "game/magazine_cover.h"
 #include "game/race_stats.h"
 
 namespace nfsu {
@@ -115,6 +116,10 @@ public:
     // Magazine für Aufgaben, die der Stand jetzt erfüllt (Leistungsteile, erster Rufstern).
     void award_task_magazines();
     void grant_magazine(int slot);  // nur beim ersten Mal, dann angekündigt
+    void set_cover_data(std::shared_ptr<const MagazineCoverData> covers) { covers_ = std::move(covers); }
+    // Titelseite eines gewonnenen Magazins mit dem Auto von damals; nullptr ohne Magazin oder Daten. Fehlt sie
+    // (Stand von früher), wird sie jetzt gewählt und festgehalten.
+    const MagazineCover* magazine_cover(int slot);
     void magazine_shown(int slot) {
         if (slot >= 0 && slot < 32) announce_ &= ~(1u << slot);
     }
@@ -162,6 +167,8 @@ private:
     int difficulty_ = 1;
     int style_points_ = 0;
     uint32_t magazines_ = 0, announce_ = 0;  // ein Bit je Platz
+    std::shared_ptr<const MagazineCoverData> covers_;
+    std::map<int, MagazineCover> cover_of_;  // je Platz
     RaceStats stats_;
     Garage garage_;
 };

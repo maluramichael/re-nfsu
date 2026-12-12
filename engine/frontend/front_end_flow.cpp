@@ -41,6 +41,8 @@ constexpr const char* kUgStats = "MU_UG_StatsScreen.fng";
 constexpr uint32_t kHotOffThePressLabel = 0x731eeb7b;  // "Hot off the press!" (0x4c90c4)
 constexpr const char* kMagazineGiveth = "MU_UG_MagazineGiveth.fng";
 constexpr const char* kUgMagazines = "MU_UG_MagazineScreen.fng";
+constexpr const char* kCover = "DummyMagazine.fng";
+constexpr const char* kCoverBack = "DummyMagazineBack.fng";  // hinter dem Auto (0x4f5e90)
 constexpr const char* kUgExplained = "MU_UG_Explained.fng";
 constexpr const char* kChooseCar = "MU_UG_ChooseCareerCar.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
@@ -125,9 +127,9 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
             cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0, t.price});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
     flow.roster_ = CharacterRoster::load(frontb);
-    const MagazineCoverData covers = load_magazine_cover_data(globalb);
+    flow.covers_ = std::make_shared<const MagazineCoverData>(load_magazine_cover_data(globalb));
     std::array<uint32_t, kMagazineSlots> icons{};
-    for (int slot = 0; slot < kMagazineSlots; ++slot) icons[size_t(slot)] = magazine_icon_texture(covers, slot);
+    for (int slot = 0; slot < kMagazineSlots; ++slot) icons[size_t(slot)] = magazine_icon_texture(*flow.covers_, slot);
     flow.magazines_.set_icons(icons);
     flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
                           load_style_rewards(globalb));
@@ -151,6 +153,7 @@ const std::string& FrontEndFlow::car() const {
 std::string FrontEndFlow::shown_car() const {
     const Career* c = career_.career();
     if (screen_ == Screen::Garage) return garage_.car();
+    if (screen_ == Screen::UgCover) return cover_.car;
     if (shows_car()) return car();
     return c && c->active() && is_career_screen(screen_) ? c->car() : std::string();
 }
@@ -158,6 +161,7 @@ std::string FrontEndFlow::shown_car() const {
 CarPartChoices FrontEndFlow::shown_parts() const {
     const Career* c = career_.career();
     if (screen_ == Screen::Garage) return garage_.preview();
+    if (screen_ == Screen::UgCover) return cover_.parts;
     if (!c) return {};
     if (shows_car()) {
         const auto ride = c->garage().rides.find(car());
@@ -219,6 +223,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgChooseCar    ? kChooseCar
                        : screen == Screen::UgMagazine     ? kMagazineGiveth
                        : screen == Screen::UgMagazineList ? kUgMagazines
+                       : screen == Screen::UgCover        ? kCover
                        : screen == Screen::RideSelect     ? kRideSelect
                        : screen == Screen::Garage         ? garage_.package()
                        : screen == Screen::Profile        ? kProfile
@@ -242,6 +247,7 @@ void FrontEndFlow::show(Screen screen) {
         // steuert Screen_MU_HorizontalBrowserBack::SetPageState 0x4f9b70 (nicht gelesen). Hier aus.
         background_->set_visible(background_->package().find_object(feng_hash("UpgradeLevelIcon")), false);
     }
+    if (screen == Screen::UgCover) background_ = std::make_unique<PackagePlayer>(require(packages_, kCoverBack));
     player_ = std::make_unique<PackagePlayer>(require(packages_, name));
     screen_ = screen;
     log_line("Frontend: %s", name);
@@ -261,6 +267,8 @@ void FrontEndFlow::show(Screen screen) {
         setup_magazine();
     } else if (screen == Screen::UgMagazineList) {
         magazines_.open(career_.career(), *player_);
+    } else if (screen == Screen::UgCover) {
+        setup_cover();
     } else if (screen == Screen::UgStats) {
         stats_.set_source(career_.career() ? &career_.career()->stats() : nullptr, &language_,
                           options_.settings().options.speed_in_mph);
@@ -489,11 +497,12 @@ void FrontEndFlow::setup_magazine() {
     player_->set_label(find_named(*player_, "MagazineCover"), kHotOffThePressLabel);
 }
 
-// Tasten der Magazinliste (0x4e9730). "View Magazine" klingt wie im Original (Ton 4 gewonnen, 7 sonst), zeigt aber
-// noch keine Titelseite.
+// Tasten der Magazinliste (0x4e9730). "View Magazine": Ton 4 und Titelseite, wenn gewonnen, sonst Ton 7.
 void FrontEndFlow::press_magazines(MenuKey key) {
     if (key == MenuKey::Accept) {
-        sounds_.push_back(magazines_.selected_owned() ? UiSound::Select : UiSound::Refused);
+        const bool owned = magazines_.selected_owned();
+        sounds_.push_back(owned ? UiSound::Select : UiSound::Refused);
+        if (owned) open_cover(magazines_.selected());
         return;
     }
     const int dx = key == MenuKey::Left ? -1 : key == MenuKey::Right ? 1 : 0;
@@ -502,6 +511,48 @@ void FrontEndFlow::press_magazines(MenuKey key) {
     const MagazineScreen::Move moved = magazines_.move(dx, dy, *player_);
     if (moved != MagazineScreen::Move::None)
         sounds_.push_back(moved == MagazineScreen::Move::Moved ? static_cast<UiSound>(key) : UiSound::Refused);
+}
+
+void FrontEndFlow::open_cover(int slot) {
+    Career* c = career_.career();
+    const MagazineCover* cover = c ? c->magazine_cover(slot) : nullptr;
+    if (!cover || !covers_) return;
+    cover_ = *cover;
+    save_ = true;  // bei einem alten Stand ist die Wahl eben erst gefallen
+    show(Screen::UgCover);
+}
+
+const CoverPose* FrontEndFlow::cover_pose() const {
+    const int i = cover_.choice.pose;
+    if (screen_ != Screen::UgCover || i < 0 || size_t(i) >= covers_->poses.size()) return nullptr;
+    return &covers_->poses[size_t(i)];
+}
+
+// Bilder der Titelseite (0x51bc80): MagazineBack ist der Hintergrund, MagazineFront der Zeitschriftenkopf,
+// MagazineChick das Model. Die Schlagzeile (0x513f92) bleibt leer: in allen 30 Sätzen der Tabelle 2 sind der Text
+// und die Flags +0x8c, +0x90 null.
+void FrontEndFlow::setup_cover() {
+    const MagazineCoverData& d = *covers_;
+    const CoverChoice& k = cover_.choice;
+    auto texture = [](PackagePlayer& p, const char* name, uint32_t hash) {
+        const int o = find_named(p, name);
+        if (o < 0) return;
+        p.set_texture(o, hash);
+        p.set_visible(o, hash != 0);
+    };
+    // Die Indizes kommen aus dem Spielstand: außerhalb der Tabellen bleibt das Feld leer.
+    auto at = [](const auto& table, int i) { return i >= 0 && size_t(i) < table.size() ? &table[size_t(i)] : nullptr; };
+    const CoverBackground* back = at(d.backgrounds, k.background);
+    const CoverMasthead* head = at(d.mastheads, k.masthead);
+    const CoverModel* model = at(d.models, k.model);
+    texture(*background_, "MagazineBack", back ? back->texture : 0);
+    texture(*player_, "MagazineFront", head ? head->texture : 0);
+    texture(*player_, "MagazineChick", model ? model->texture : 0);
+    show_named(*player_, "MagazineText", false);
+    // Die Masken um das Heft tragen Objektbit 31, das feng_player.cpp ausblendet. Hier sind sie sichtbar:
+    // FEng_SetVisible 0x4f6970 kennt nur Bit 0, und der Konstruktor 0x513780 fasst sie nicht an.
+    for (const char* n : {"gritty_graf_bg_cutout", "side_gradients", "cover_1", "cover_2"})
+        show_named(*player_, n, true);
 }
 
 void FrontEndFlow::close_magazine() {
@@ -826,6 +877,8 @@ void FrontEndFlow::press(MenuKey key) {
     static_assert(int(MenuKey::Up) == int(UiSound::Up) && int(MenuKey::Down) == int(UiSound::Down) &&
                       int(MenuKey::Left) == int(UiSound::Left) && int(MenuKey::Right) == int(UiSound::Right),
                   "MenuKey und UiSound zählen die Pfeile gleich");
+    // Die Titelseite kennt nur Zurück (0x513c90).
+    if (screen_ == Screen::UgCover && !dialog_ && key != MenuKey::Back) return;
     // Auf der Profilseite gibt es kein Zurück und beim Tippen keine Pfeiltöne.
     const bool on_profile = screen_ == Screen::Profile && !dialog_;
     const bool silent = on_profile && (key == MenuKey::Back || (arrow && profiles_.typing()));
@@ -934,6 +987,8 @@ void FrontEndFlow::press(MenuKey key) {
                 show(stats_from_);
             else if (screen_ == Screen::UgMagazineList)
                 show(Screen::UgMenu);
+            else if (screen_ == Screen::UgCover)
+                show(Screen::UgMagazineList);
             else if (screen_ == Screen::UgMagazine)
                 close_magazine();
             else if (screen_ == Screen::UgExplained)
