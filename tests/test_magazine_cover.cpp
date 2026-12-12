@@ -101,7 +101,8 @@ NFSU_TEST_DATA(magazine_cover_choice) {
 NFSU_TEST_DATA(magazine_cover_textures) {
     const MagazineCoverData d = load(game_dir);
     std::set<uint32_t> have;
-    for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "FrontEnd/MAGAZINE_TEXTURES.BIN")))) {
+    for (const TextureImage& t :
+         load_texture_packs(ChunkFile::load(path_join(game_dir, "FrontEnd/MAGAZINE_TEXTURES.BIN")))) {
         have.insert(t.hash);
     }
     std::string list;
