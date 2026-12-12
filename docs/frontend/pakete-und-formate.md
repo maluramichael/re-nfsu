@@ -87,7 +87,7 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 - Zeichenreihenfolge: größte Tiefe zuerst, bei Gleichstand das spätere Objekt zuerst. Mit der umgekehrten Richtung läge der Hintergrund MenuScreen (z 119) über allem.
 - Gruppenfarbe und Gruppen-Size wirken auf die Kinder (sonst wären alle sechs Leuchtbalken sichtbar).
 - `Sh`-Flag Bit 0 = Schleife ("pulse" blinkt).
-- Bit 31 der Objektflags = vom Code eingeblendet (ControllerMessageBG wäre sonst ein schwarzer Vollbild-Kasten).
+- Bit 31 der Objektflags blendet auf dem PC nichts aus. `RenderObject` (0x4f5640) prüft nur Bit 0 (unsichtbar). Der Zeichendurchlauf 0x4f04e0 überspringt Bit 31 nur, wenn Byte 0 der FEngine null ist, und der Konstruktor von cFEng setzt es auf 1 (0x4f52a3). Was wie ein vom Code eingeblendetes Objekt aussieht, blendet der Spielcode selbst aus: `ControllerMessageBG` in der Streckenwahl per `FEng_SetInvisible` (0x4b7ffa).
 - Knöpfe ohne `MsgR` (Mode_N) bekommen beim Fokuswechsel direkt ihr Skript "Highlight"/"Unhighlight" (Namen FEObject::FireHighlight 0x4f8dd0, nicht gelesen).
 - Navigation: nächster sichtbarer Knopf in Pfeilrichtung, am Ende umlaufend. Das Original sucht in FUN_004fa140 (nicht gelesen). Startfokus QuickRace wie in Caliko06 beobachtet.
 - Alle Quick-Race-Modi gelten als freigeschaltet.

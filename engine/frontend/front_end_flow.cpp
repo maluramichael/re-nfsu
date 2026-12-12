@@ -549,10 +549,6 @@ void FrontEndFlow::setup_cover() {
     texture(*player_, "MagazineFront", head ? head->texture : 0);
     texture(*player_, "MagazineChick", model ? model->texture : 0);
     show_named(*player_, "MagazineText", false);
-    // Die Masken um das Heft tragen Objektbit 31, das feng_player.cpp ausblendet. Hier sind sie sichtbar:
-    // FEng_SetVisible 0x4f6970 kennt nur Bit 0, und der Konstruktor 0x513780 fasst sie nicht an.
-    for (const char* n : {"gritty_graf_bg_cutout", "side_gradients", "cover_1", "cover_2"})
-        show_named(*player_, n, true);
 }
 
 void FrontEndFlow::close_magazine() {

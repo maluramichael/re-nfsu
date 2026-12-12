@@ -14,9 +14,6 @@ constexpr uint8_t kColorTrack = 6;       // Spurart Farbe: vier int (Dump MU_Mai
 constexpr uint8_t kQuaternionTrack = 5;  // Spurart Rotation: x, y, z, w (Dump: Spuren auf Dword 10 haben Art 5)
 constexpr uint32_t kScriptLoop = 1;      // 'Sh' +8 Bit 0 bei "pulse" (800 ms, blinkt): Schleife (Annahme)
 constexpr int kMaxMessageDepth = 16;     // Schutz gegen Nachrichtenschleifen zwischen Objekten
-// Bit 31 der Objektflags: Objekte mit diesem Bit (ControllerMessageBG, Sprint_Group in
-// MU_QuickRaceTrackSelect.fng) blendet der Spielcode ein, wenn er sie braucht. Annahme, im Bild geprüft.
-constexpr uint32_t kHiddenUntilCode = 0x80000000;
 
 float as_float(uint32_t v) {
     float f;
@@ -108,7 +105,9 @@ PackagePlayer::PackagePlayer(const FengPackage& package) : package_(&package) {
         const FengObject& o = package.objects[i];
         states_[i].data = o.data;
         states_[i].label_hash = o.label_hash;
-        states_[i].visible = (o.flags & (object_flag::Invisible | kHiddenUntilCode)) == 0;
+        // Nur Bit 0 blendet aus (RenderObject 0x4f5640). Bit 31 überspringt der Zeichendurchlauf 0x4f04e0 nur bei
+        // FEngine-Byte 0 == 0, und der PC setzt es im Konstruktor auf 1 (0x4f52a3).
+        states_[i].visible = (o.flags & object_flag::Invisible) == 0;
     }
     // FEPackage::LoadObjects 0x5013a0 startet nach dem Laden das Skript 0x1744b3 ("Init").
     for (size_t i = 0; i < states_.size(); ++i) run_script(int(i), script::Init);
