@@ -64,6 +64,26 @@ CoverHeadline read_headline(const ByteView& r) {
     return h;
 }
 
+// Anzahlen und Anfang der acht Tabellen im Chunk; prüft, dass die Größe auf das Byte passt.
+struct TableLayout {
+    uint32_t count[kTables];
+    size_t at[kTables];
+};
+
+TableLayout read_layout(const ChunkFile& globalb, const ByteView& p) {
+    TableLayout l{};
+    size_t total = sizeof(l.count);
+    if (p.size < total) fail(globalb, "kürzer als die Anzahlen");
+    for (int t = 0; t < kTables; ++t) {
+        l.count[t] = p.read<uint32_t>(4 * size_t(t));
+        if (l.count[t] > 0x1000) fail(globalb, "unsinnige Anzahl");
+        l.at[t] = total;
+        total += size_t(l.count[t]) * kRecordSize[t];
+    }
+    if (total != p.size) fail(globalb, "Größe passt nicht zu den Anzahlen");
+    return l;
+}
+
 }  // namespace
 
 MagazineCoverData load_magazine_cover_data(const ChunkFile& globalb) {
@@ -73,23 +93,9 @@ MagazineCoverData load_magazine_cover_data(const ChunkFile& globalb) {
     });
     if (all.empty()) fail(globalb, "Chunk fehlt");
     const ByteView p = all.front().payload;
-
-    uint32_t count[kTables];
-    size_t total = sizeof(count);
-    if (p.size < total) fail(globalb, "kürzer als die Anzahlen");
-    for (int t = 0; t < kTables; ++t) {
-        count[t] = p.read<uint32_t>(4 * size_t(t));
-        if (count[t] > 0x1000) fail(globalb, "unsinnige Anzahl");
-        total += size_t(count[t]) * kRecordSize[t];
-    }
-    if (total != p.size) fail(globalb, "Größe passt nicht zu den Anzahlen");
-
-    size_t at[kTables];
-    size_t o = sizeof(count);
-    for (int t = 0; t < kTables; ++t) {
-        at[t] = o;
-        o += size_t(count[t]) * kRecordSize[t];
-    }
+    const TableLayout l = read_layout(globalb, p);
+    const uint32_t (&count)[kTables] = l.count;
+    const size_t (&at)[kTables] = l.at;
 
     MagazineCoverData d;
     d.names = read_table<uint32_t>(p, at[0], count[0], kRecordSize[0],

@@ -40,9 +40,16 @@ bool references_resolve(const MagazineCoverData& d) {
             }
         }
     for (const CoverSlot& s : d.slots)
-        for (int32_t v : s.variants)
+        for (const int32_t v : s.variants)
             if (!inside(v, d.variants.size())) return false;
     return true;
+}
+
+// Ruft f für jeden Eintrag der Liste k einer Variante auf, der auf einen Satz zeigt (-1 nicht).
+template <typename F>
+void each_listed(const CoverVariant& v, int k, F f) {
+    for (int i = 0; i < v.count[size_t(k)]; ++i)
+        if (v.index[size_t(k)][size_t(i)] >= 0) f(v.index[size_t(k)][size_t(i)]);
 }
 
 }  // namespace
@@ -113,14 +120,11 @@ NFSU_TEST_DATA(magazine_cover_textures) {
         list += hex;
     };
     for (const CoverSlot& s : d.slots)
-        for (int32_t vi : s.variants) {
+        for (const int32_t vi : s.variants) {
             const CoverVariant& v = d.variants[size_t(vi)];
-            for (int i = 0; i < v.count[0]; ++i)
-                if (v.index[0][size_t(i)] >= 0) absent(d.mastheads[size_t(v.index[0][size_t(i)])].texture);
-            for (int i = 0; i < v.count[2]; ++i)
-                if (v.index[2][size_t(i)] >= 0) absent(d.models[size_t(v.index[2][size_t(i)])].texture);
-            for (int i = 0; i < v.count[3]; ++i)
-                if (v.index[3][size_t(i)] >= 0) absent(d.backgrounds[size_t(v.index[3][size_t(i)])].texture);
+            each_listed(v, 0, [&](int32_t at) { absent(d.mastheads[size_t(at)].texture); });
+            each_listed(v, 2, [&](int32_t at) { absent(d.models[size_t(at)].texture); });
+            each_listed(v, 3, [&](int32_t at) { absent(d.backgrounds[size_t(at)].texture); });
         }
     check(list.empty(), "fehlende Texturen:" + list);
 }
