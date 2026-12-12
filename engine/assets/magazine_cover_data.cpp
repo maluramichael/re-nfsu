@@ -18,12 +18,19 @@ constexpr size_t kChoiceCounts = 0x10;  // Variante: fünf Anzahlen
     throw std::runtime_error(file.name() + ": Magazin-Titelseiten 0x30230: " + what);
 }
 
-// Eine Tabelle: Satz i liegt bei start + i * Satzlänge, `read` füllt ihn aus dem Satzanfang.
+// Anzahlen und Anfang der acht Tabellen im Chunk; prüft, dass die Größe auf das Byte passt.
+struct TableLayout {
+    uint32_t count[kTables];
+    size_t at[kTables];
+};
+
+// Tabelle k: Satz i liegt bei at + i * Satzlänge, `read` füllt ihn aus dem Satzanfang.
 template <typename T, typename Reader>
-std::vector<T> read_table(const ByteView& p, size_t start, uint32_t count, size_t size, Reader read) {
+std::vector<T> read_table(const ByteView& p, const TableLayout& l, int k, Reader read) {
     std::vector<T> out;
-    out.reserve(count);
-    for (uint32_t i = 0; i < count; ++i) out.push_back(read(p.sub(start + size_t(i) * size, size)));
+    out.reserve(l.count[k]);
+    for (uint32_t i = 0; i < l.count[k]; ++i)
+        out.push_back(read(p.sub(l.at[k] + size_t(i) * kRecordSize[k], kRecordSize[k])));
     return out;
 }
 
@@ -64,12 +71,6 @@ CoverHeadline read_headline(const ByteView& r) {
     return h;
 }
 
-// Anzahlen und Anfang der acht Tabellen im Chunk; prüft, dass die Größe auf das Byte passt.
-struct TableLayout {
-    uint32_t count[kTables];
-    size_t at[kTables];
-};
-
 TableLayout read_layout(const ChunkFile& globalb, const ByteView& p) {
     TableLayout l{};
     size_t total = sizeof(l.count);
@@ -85,25 +86,19 @@ TableLayout read_layout(const ChunkFile& globalb, const ByteView& p) {
 }
 
 MagazineCoverData read_tables(const ByteView& p, const TableLayout& l) {
-    const uint32_t(&count)[kTables] = l.count;
-    const size_t(&at)[kTables] = l.at;
-
     MagazineCoverData d;
-    d.names = read_table<uint32_t>(p, at[0], count[0], kRecordSize[0],
-                                   [](const ByteView& r) { return r.read<uint32_t>(kListPointers); });
-    d.mastheads = read_table<CoverMasthead>(p, at[1], count[1], kRecordSize[1], [](const ByteView& r) {
-        return CoverMasthead{r.read<uint32_t>(8), r.read<uint32_t>(0xc)};
-    });
-    d.headlines = read_table<CoverHeadline>(p, at[2], count[2], kRecordSize[2], read_headline);
-    d.models = read_table<CoverModel>(p, at[3], count[3], kRecordSize[3], [](const ByteView& r) {
-        return CoverModel{r.read<uint32_t>(8), r.read<uint32_t>(0xc)};
-    });
-    d.backgrounds = read_table<CoverBackground>(p, at[4], count[4], kRecordSize[4], [](const ByteView& r) {
+    d.names = read_table<uint32_t>(p, l, 0, [](const ByteView& r) { return r.read<uint32_t>(kListPointers); });
+    d.mastheads = read_table<CoverMasthead>(
+        p, l, 1, [](const ByteView& r) { return CoverMasthead{r.read<uint32_t>(8), r.read<uint32_t>(0xc)}; });
+    d.headlines = read_table<CoverHeadline>(p, l, 2, read_headline);
+    d.models = read_table<CoverModel>(
+        p, l, 3, [](const ByteView& r) { return CoverModel{r.read<uint32_t>(8), r.read<uint32_t>(0xc)}; });
+    d.backgrounds = read_table<CoverBackground>(p, l, 4, [](const ByteView& r) {
         return CoverBackground{r.read<uint32_t>(8), r.read<uint32_t>(0xc), r.read<uint32_t>(0x10)};
     });
-    d.poses = read_table<CoverPose>(p, at[5], count[5], kRecordSize[5], read_pose);
-    d.variants = read_table<CoverVariant>(p, at[6], count[6], kRecordSize[6], read_variant);
-    d.slots = read_table<CoverSlot>(p, at[7], count[7], kRecordSize[7], read_slot);
+    d.poses = read_table<CoverPose>(p, l, 5, read_pose);
+    d.variants = read_table<CoverVariant>(p, l, 6, read_variant);
+    d.slots = read_table<CoverSlot>(p, l, 7, read_slot);
     return d;
 }
 
