@@ -41,6 +41,7 @@ Recorded by `tools/shots.ps1` from the current build.
 | ![Event briefing with three difficulties](docs/images/briefing.jpg)<br>Event briefing with three difficulties | ![Drift race with points, multiplier and leaderboard](docs/images/drift.jpg)<br>Drift race with points, multiplier and leaderboard |
 | ![Drag race with manual shifting, shift light and engine heat](docs/images/drag.jpg)<br>Drag race with manual shifting, shift light and engine heat | ![Sprint through downtown with nitrous and reflections](docs/images/sprint.jpg)<br>Sprint through downtown with nitrous and reflections |
 | ![Car selection with the car in 3D](docs/images/cars.jpg)<br>Car selection with the car in 3D | ![Performance upgrades per path](docs/images/tuning.jpg)<br>Performance upgrades per path |
+| ![Magazine covers earned in career mode](docs/images/magazines.jpg)<br>Magazine covers earned in career mode | ![A magazine front page with the car you drove back then](docs/images/cover.jpg)<br>A magazine front page with the car you drove back then |
 <!-- gallery:end -->
 
 ## Status
@@ -55,7 +56,7 @@ Recorded by `tools/shots.ps1` from the current build.
 
 | Mode | What it does |
 |---|---|
-| `menu` (default) | Driver profiles with their own save games, then the main menu from the original FrontEnd packages with original art, fonts and language strings. OPTIONS with control remapping (also from the pause menu), CUSTOMIZE RIDE with body kits, rims, tint and neon. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards. GO UNDERGROUND: the career with race map, briefings, tournaments, prize money, parts and unlocks, 112 events up to the final |
+| `menu` (default) | Driver profiles with their own save games, then the main menu from the original FrontEnd packages with original art, fonts and language strings. OPTIONS with control remapping (also from the pause menu), CUSTOMIZE RIDE with body kits, rims, tint and neon. QUICK RACE: mode, track and car selection with performance tuning lead into a race and back to the menu afterwards. GO UNDERGROUND: the career with race map, briefings, tournaments, prize money, parts and unlocks, magazines with front pages, rankings and statistics, 112 events up to the final |
 | `race` | City with sky, wet-road reflections, headlights and lamp flares; cars with the original car shading model; vehicle physics with collisions, nitrous and performance upgrades (`-tune`), chase and crash cameras, motion blur, tyre smoke, the race HUD, traffic, up to three AI opponents with catch-up, countdown, laps, position, wrong-way detection, pause menu with in-race options (sound, camera, transmission, HUD, controls), results screen, engine and music. Drift races (`-event drift`) with the drift handling and scoring; drag races (`-event drag`) with lane changes, rated manual shifting, engine heat and damage, AI opponents, drag HUD and shift statistics (shift windows are an approximation) |
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
