@@ -223,7 +223,6 @@ void MenuMode::update_camera(float dt) {
 // Die Oberfläche (FEng) liegt im 4:3-Rechteck, außen die Ränder (BorderFill). Auf einem Breitbild füllt die Szene
 // dahinter (Werkstatt und Auto) das ganze Bild: gleicher senkrechter Sichtwinkel, seitlich mehr.
 void MenuMode::draw() {
-    IDirect3DDevice9* d3d = ctx_.device.get();
     const int sw = ctx_.device.width(), sh = ctx_.device.height();
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     // Titelseite eines Magazins: 4:3 ohne Werkstatt, Auto mit stehenden Rädern vor dem Hintergrundbild.
@@ -232,44 +231,47 @@ void MenuMode::draw() {
     // MAGAZINES: Tunnel aus (0x4e9662) und deckender Hintergrund im Paket, also ganz ohne 3D.
     const bool in_3d = (scene_ || car_) && menu_.flow().screen() != frontend::Screen::UgMagazineList;
     const bool wide = !cover && in_3d && sw * kVirtualHeight > sh * kVirtualWidth;
-    if (in_3d) {
-        // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
-        // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
-        const float x0 = wide ? 0.0f : std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
-        const float vw = (wide ? float(sw) : std::min(ui.x + ui.w, float(sw))) - x0;
-        const float vh = std::min(ui.y + ui.h, float(sh)) - y0;
-        const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
-        d3d->SetViewport(&vp);
-        const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
-        const FeCameraParams cam = cover
-                                       ? FeCameraParams::pose(cover->values)
-                                       : FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
-        // Sichtwinkel horizontal über das 4:3-Bild: tan(vertikal/2) = tan(horizontal/2) * 3/4.
-        const float half_v = std::atan(std::tan(cam.fov * 3.14159265f / 360.0f) * 0.75f);
-        const float fov = 2.0f * std::atan(std::tan(half_v) * vh / ui.h);
-        CarScene scene;
-        scene.view = fe_camera_view(cam);
-        scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
-        scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
-        scene.time = scene_ ? scene_->motion().time : 0.0f;
-        if (scene_ && !cover) scene_->draw(d3d, scene.view, scene.projection);
-        if (car_) {
-            // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
-            // Straßenweg (Umfang 2 pi r). ponytail: Radius fest 0,32 m statt aus dem Radteil.
-            CarPose pose;
-            pose.body.m[3][2] = car_->ground_offset() + 0.02f;
-            const float spin = scene_ && !cover ? -scene_->motion().distance / 0.32f : 0.0f;
-            for (CarWheelPose& w : pose.wheels) w.spin = spin;
-            setup_fixed_function(d3d);
-            car_->draw(d3d, *car_textures_, scene, pose);
-        }
-        d3d->SetVertexShader(nullptr);
-        d3d->SetPixelShader(nullptr);
-        const D3DVIEWPORT9 full = {0, 0, DWORD(sw), DWORD(sh), 0, 1};
-        d3d->SetViewport(&full);
-    }
+    if (in_3d) draw_stage(ui, cover, wide);
     menu_.draw(ui);
     if (!wide) border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
+}
+
+void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wide) {
+    IDirect3DDevice9* d3d = ctx_.device.get();
+    const int sw = ctx_.device.width(), sh = ctx_.device.height();
+    // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
+    // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
+    const float x0 = wide ? 0.0f : std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
+    const float vw = (wide ? float(sw) : std::min(ui.x + ui.w, float(sw))) - x0;
+    const float vh = std::min(ui.y + ui.h, float(sh)) - y0;
+    const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
+    d3d->SetViewport(&vp);
+    const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
+    const FeCameraParams cam = cover ? FeCameraParams::pose(cover->values)
+                                     : FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
+    // Sichtwinkel horizontal über das 4:3-Bild: tan(vertikal/2) = tan(horizontal/2) * 3/4.
+    const float half_v = std::atan(std::tan(cam.fov * 3.14159265f / 360.0f) * 0.75f);
+    const float fov = 2.0f * std::atan(std::tan(half_v) * vh / ui.h);
+    CarScene scene;
+    scene.view = fe_camera_view(cam);
+    scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
+    scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
+    scene.time = scene_ ? scene_->motion().time : 0.0f;
+    if (scene_ && !cover) scene_->draw(d3d, scene.view, scene.projection);
+    if (car_) {
+        // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
+        // Straßenweg (Umfang 2 pi r). ponytail: Radius fest 0,32 m statt aus dem Radteil.
+        CarPose pose;
+        pose.body.m[3][2] = car_->ground_offset() + 0.02f;
+        const float spin = scene_ && !cover ? -scene_->motion().distance / 0.32f : 0.0f;
+        for (CarWheelPose& w : pose.wheels) w.spin = spin;
+        setup_fixed_function(d3d);
+        car_->draw(d3d, *car_textures_, scene, pose);
+    }
+    d3d->SetVertexShader(nullptr);
+    d3d->SetPixelShader(nullptr);
+    const D3DVIEWPORT9 full = {0, 0, DWORD(sw), DWORD(sh), 0, 1};
+    d3d->SetViewport(&full);
 }
 
 }  // namespace nfsu::app

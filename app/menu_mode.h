@@ -29,6 +29,8 @@ private:
     void press_scripted(float dt);
     void update_car(float dt);
     void update_camera(float dt);
+    // Werkstatt und Auto hinter der Oberfläche; cover: Titelseite eines Magazins (Kamera aus der Pose, ohne Werkstatt).
+    void draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wide);
     void update_options();
     void start_career_race(const frontend::CareerStart& start);
 

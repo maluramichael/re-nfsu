@@ -548,7 +548,7 @@ void FrontEndFlow::setup_cover() {
     texture(*background_, "MagazineBack", back ? back->texture : 0);
     texture(*player_, "MagazineFront", head ? head->texture : 0);
     texture(*player_, "MagazineChick", model ? model->texture : 0);
-    show_named(*player_, "MagazineText", false);
+    hide_prefixed(*player_, "MagazineText");
 }
 
 void FrontEndFlow::close_magazine() {

@@ -21,8 +21,8 @@ void MagazineScreen::open(const Career* career, PackagePlayer& page) {
     career_ = career;
     cell_ = first_ = 0;
     // Beim Öffnen versteckt das Original nur den oberen Pfeil (0x4e9689).
-    show_named(page, "mouse_over_U", false);
-    show_named(page, "mouse_over_D", true);
+    show_named(page, "mouse_over_U", first_ > 1);
+    show_named(page, "mouse_over_D", first_ < kLastFirst);
     show(page);
 }
 
