@@ -8,7 +8,7 @@
 
 namespace nfsu {
 
-// Indizes in die Tabellen von MagazineCoverData. model -1: kein Auto auf der Titelseite.
+// Indizes in die Tabellen von MagazineCoverData. model -1: kein Modellfoto auf der Titelseite.
 struct CoverChoice {
     int name = -1;  // Position des Platznamens in `names`, -1 unbekannt
     int variant = -1;

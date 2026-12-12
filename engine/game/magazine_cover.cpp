@@ -10,7 +10,7 @@ namespace nfsu {
 namespace {
 
 // Eine Wahl aus einer Liste der Variante (0x51a9c3 ff.): Anzahl 0 nimmt den ersten Eintrag ohne Zufall. Der
-// gelesene Index -1 landet im Original beim ersten Satz der Tabelle, außer beim Modell (kein Auto).
+// gelesene Index -1 landet im Original beim ersten Satz der Tabelle, außer beim Modell (kein Modellfoto).
 int pick(const CoverVariant& v, int list, uint32_t& rng) {
     const int32_t n = v.count[size_t(list)];
     const uint32_t r = n > 0 ? xorshift_next(rng) % uint32_t(n) : 0;

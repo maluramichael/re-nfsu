@@ -37,6 +37,7 @@ constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
 constexpr const char* kCredits = "Credits.fng";
 constexpr const char* kUgRank = "MU_UG_RankScreen.fng";
 constexpr const char* kUgStats = "MU_UG_StatsScreen.fng";
+constexpr uint32_t kHotOffThePressLabel = 0x731eeb7b;  // "Hot off the press!" (0x4c90c4)
 constexpr const char* kMagazineGiveth = "MU_UG_MagazineGiveth.fng";
 constexpr const char* kUgExplained = "MU_UG_Explained.fng";
 constexpr const char* kChooseCar = "MU_UG_ChooseCareerCar.fng";
@@ -468,14 +469,15 @@ void FrontEndFlow::open_career_dialog() {
     set_named_text(*dialog_, "message_blurb", filled);
 }
 
-// "Hot Off The Press" (Füllung 0x4c90c0): Name und Kurztext des ersten wartenden Magazins. Das Cover setzt das Spiel
-// aus Chunk 0x30230 zusammen; das ist noch nicht gebaut, MagazineCover bleibt aus.
+// "Hot Off The Press" (Füllung 0x4c90c0): Name und Kurztext des ersten wartenden Magazins. MagazineCover ist hier ein
+// Text ("Hot off the press!", Label 0x731eeb7b, gesetzt über 0x495f00); die Titelbilder (MagCover01/02, MagThumb01..08)
+// gehören zum MAGAZINES-Bildschirm und sind noch nicht gebaut.
 void FrontEndFlow::setup_magazine() {
     const int slot = career_.career() ? career_.career()->new_magazine() : -1;
     if (slot < 0) return;  // ohne wartendes Magazin bleibt der Pakettext, OK führt in den Knotenpunkt
     player_->set_label(find_named(*player_, "MagazineName"), magazine_name_key(slot));
     player_->set_label(find_named(*player_, "MagazineBlurb"), magazine_blurb_key(slot));
-    player_->set_visible(find_named(*player_, "MagazineCover"), false);
+    player_->set_label(find_named(*player_, "MagazineCover"), kHotOffThePressLabel);
 }
 
 void FrontEndFlow::close_magazine() {

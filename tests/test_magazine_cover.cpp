@@ -1,9 +1,12 @@
 // Titelseiten der Magazine (docs/frontend/karriere-bildschirme.md, Abschnitt Magazine): Leser des Chunks 0x30230
 // und die Zufallswahl wie im Original (0x51a8d0).
+#include <cstdio>
+#include <set>
 #include <string>
 
 #include "assets/chunk.h"
 #include "assets/magazine_cover_data.h"
+#include "assets/texture_pack.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/xorshift.h"
@@ -24,7 +27,7 @@ bool inside(int index, size_t size) {
 }
 
 // Jede Liste jeder Variante zeigt auf vorhandene Sätze (-1 kommt vor, das Original nimmt dann den ersten Satz,
-// beim Modell heißt es kein Auto), jeder Platz auf vorhandene Varianten.
+// beim Modell heißt es kein Modellfoto), jeder Platz auf vorhandene Varianten.
 bool references_resolve(const MagazineCoverData& d) {
     const size_t sizes[kCoverChoiceLists] = {d.mastheads.size(), d.headlines.size(), d.models.size(),
                                              d.backgrounds.size(), d.poses.size()};
@@ -79,7 +82,7 @@ NFSU_TEST_DATA(magazine_cover_choice) {
             draws_match = draws_match && a == expected;
         }
     }
-    check(valid, "jede Wahl liegt in den Tabellen (Modell -1: kein Auto)");
+    check(valid, "jede Wahl liegt in den Tabellen (Modell -1: kein Modellfoto)");
     check(deterministic, "gleicher Zufallszustand, gleiche Titelseite");
     check(draws_match, "Zahl der Zufallsziehungen wie im Original");
 
@@ -92,4 +95,31 @@ NFSU_TEST_DATA(magazine_cover_choice) {
         check(forced && forced->variant == slot.variants[1], "erzwungene Variante 1");
         break;
     }
+}
+
+// Jede Textur, die ein Platz über seine Varianten erreichen kann, liegt in MAGAZINE_TEXTURES.BIN.
+NFSU_TEST_DATA(magazine_cover_textures) {
+    const MagazineCoverData d = load(game_dir);
+    std::set<uint32_t> have;
+    for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "FrontEnd/MAGAZINE_TEXTURES.BIN")))) {
+        have.insert(t.hash);
+    }
+    std::string list;
+    const auto absent = [&](uint32_t texture) {
+        if (have.count(texture)) return;
+        char hex[16];
+        std::snprintf(hex, sizeof hex, " %08x", texture);
+        list += hex;
+    };
+    for (const CoverSlot& s : d.slots)
+        for (int32_t vi : s.variants) {
+            const CoverVariant& v = d.variants[size_t(vi)];
+            for (int i = 0; i < v.count[0]; ++i)
+                if (v.index[0][size_t(i)] >= 0) absent(d.mastheads[size_t(v.index[0][size_t(i)])].texture);
+            for (int i = 0; i < v.count[2]; ++i)
+                if (v.index[2][size_t(i)] >= 0) absent(d.models[size_t(v.index[2][size_t(i)])].texture);
+            for (int i = 0; i < v.count[3]; ++i)
+                if (v.index[3][size_t(i)] >= 0) absent(d.backgrounds[size_t(v.index[3][size_t(i)])].texture);
+        }
+    check(list.empty(), "fehlende Texturen:" + list);
 }

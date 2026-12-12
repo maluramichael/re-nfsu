@@ -49,7 +49,7 @@ struct CoverPose {
 
 // Tabelle 6: Variante. Je Liste eine Anzahl (+0x10, +0x14, +0x18, +0x1c, +0x20) und bis zu 16 Indizes in die
 // Tabellen Zeitungskopf (1), Schlagzeile (2), Modell (3), Hintergrund (4), Pose (5), ab +0x28 im Abstand 0x40.
-// Index -1 beim Modell: kein Auto.
+// Index -1 beim Modell: kein Modellfoto.
 struct CoverVariant {
     uint32_t name = 0;  // +8
     std::array<int32_t, kCoverChoiceLists> count{};
