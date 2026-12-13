@@ -148,7 +148,8 @@ public:
     void set_power_scale(float s) { power_scale_ = s; }
     float power_scale() const { return power_scale_; }
     // Entwicklerschalter Über-Auto (-overcar, nicht aus Speed.exe): Faktor auf das Motormoment und auf die Reifenkräfte
-    // (Seitenführung und Haftgrenzen). 1 = wie das Spiel.
+    // (Seitenführung und Haftgrenzen). 1 = wie das Spiel. Mit mehr Griff richtet es sich außerdem selbst auf
+    // (level_boosted).
     void set_boost(float power, float grip) {
         boost_power_ = power;
         boost_grip_ = grip;
@@ -303,6 +304,7 @@ private:
     void steering(const VehicleControls& c, float dt);
     void launch_pulse(float dt);
     void drift_yaw_damping();
+    void level_boosted();
     void drag_pitch();
     bool drag_nitro_kick() const;
     void nitrous_update(bool press);

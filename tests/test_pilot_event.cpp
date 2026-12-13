@@ -5,6 +5,7 @@
 //   NFSU_PILOT_ATTEMPTS=4   höchstens so viele Fahrweisen je Etappe (Vorgabe 1)
 //   NFSU_PILOT_CAR=3,2.2    Über-Auto Leistung,Griff (Vorgabe kAutopilotCar)
 //   NFSU_PILOT_TRACE=0.5    alle 0,5 s Ort, Tempo und Fortschritt (Drag: auch Spur, freie Strecke, Hitze)
+// Je Stelle über 45 Grad Rollwinkel eine Zeile "Rolle" mit Rennzeit, Dauer, Winkel, Tempo und Ort.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -18,12 +19,18 @@
 #include "fpu24.h"
 #include "game/career.h"
 #include "game/career_race.h"
+#include "physics/roll_watch.h"
 #include "pilot_drive.h"
 
 using namespace nfsu;
 using nfsu::test::check;
 
 namespace {
+
+void print_roll(const RollSpot& s) {
+    std::printf("       Rolle t %5.1f, %.1f s, %3.0f Grad, %3.0f km/h, (%6.0f, %6.0f, %5.1f)\n", s.start,
+                s.end - s.start, s.peak, s.speed * 3.6f, s.pos.x, s.pos.y, s.pos.z);
+}
 
 int env_int(const char* name, int fallback) {
     const char* v = std::getenv(name);
@@ -74,14 +81,16 @@ NFSU_TEST_DATA(pilot_event) {
                 setup.seed = uint32_t(setup.track_id);  // wie app/race_mode mit festem Zeitschritt
                 RaceSimulation sim(game_dir, setup);
                 float next_trace = 0;
+                RollWatch roll;
                 const test::PilotDrive d = test::drive_with_pilot(
                     sim, setup.mode == DriveMode::Drag, 420, attempt, [&](const RaceSimulation& s) {
+                        if (roll.update(*s.racer(0).vehicle, float(s.race().race_time()))) print_roll(roll.spot());
                         if (trace <= 0 || float(s.race().race_time()) < next_trace) return;
                         next_trace += trace;
                         const Vehicle& v = *s.racer(0).vehicle;
-                        std::printf("       t %5.1f  (%6.0f, %6.0f, %5.1f) %3.0f km/h Fortschritt %.3f\n",
+                        std::printf("       t %5.1f  (%6.0f, %6.0f, %5.1f) %3.0f km/h Fortschritt %.3f Rolle %3.0f Wand %d\n",
                                     s.race().race_time(), v.position().x, v.position().y, v.position().z,
-                                    v.speed() * 3.6f, s.race().racer(0).progress);
+                                    v.speed() * 3.6f, s.race().racer(0).progress, roll_degrees(v), s.wall_contacts());
                         if (const DragRace* drag = s.drag()) {
                             const float lane = drag->car(0).lane;
                             std::printf(
@@ -92,6 +101,7 @@ NFSU_TEST_DATA(pilot_event) {
                                 drag->car(0).status);
                         }
                     });
+                if (roll.finish()) print_roll(roll.spot());
                 run.record_stage(career_stage_rows(sim, run));
                 won = career_stage_won(run, run.rows(run.stage_index()));
                 const RacerStatus& me = sim.race().racer(0);

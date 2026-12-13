@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <algorithm>
+#include <cmath>
 
 #include <cstdlib>
 #include <cstring>
@@ -9,6 +10,7 @@
 #include "career_store.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/race_simulation.h"
 #include "gdi_bitmap.h"
 #include "gfx/model.h"
 #include "platform/window.h"
@@ -94,6 +96,7 @@ void AutopilotGlue::frame(Context& ctx, const Mode& mode, float dt) {
         scene.run = ctx.career->run.get();
     }
     step_ = step_of(scene);
+    watch_roll(scene, dt);
     if (held_) {
         // Erst loslassen, die nächste Taste frühestens im Bild danach.
         ctx.window.inject_key(held_, false);
@@ -101,11 +104,24 @@ void AutopilotGlue::frame(Context& ctx, const Mode& mode, float dt) {
         return;
     }
     const autopilot::Input in = pilot_.update(scene, dt);
-    if (const uint32_t event = pilot_.take_event_start()) snapshot(ctx, event);
+    if (const uint32_t event = pilot_.take_event_start()) {
+        event_ = event;
+        snapshot(ctx, event);
+    }
     if (in.typed) ctx.window.inject_char(in.typed);
     if (in.key) held_ = virtual_key(*in.key);
     if (in.escape) held_ = VK_ESCAPE;
     if (held_) ctx.window.inject_key(held_, true);
+}
+
+void AutopilotGlue::watch_roll(const autopilot::Scene& scene, float dt) {
+    video_ += dt;
+    const bool driving = scene.race && !scene.pause;
+    const bool ended = driving ? roll_.update(*scene.race->racer(0).vehicle, float(video_)) : roll_.finish();
+    if (!ended) return;
+    const RollSpot& s = roll_.spot();
+    log_line("Rolle: Event %u, Video %d:%04.1f, %.0f Grad, %.1f s, %.0f km/h", event_, int(s.start) / 60,
+             std::fmod(double(s.start), 60.0), s.peak, s.end - s.start, s.speed * 3.6f);
 }
 
 // Kopie des Spielstands, wie er vor dem Event gespeichert ist: Ausgangspunkt für Teilstrecken (NFSU_PLAY_FROM).
