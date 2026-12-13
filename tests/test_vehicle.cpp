@@ -11,6 +11,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/player_input.h"
+#include "game/race_simulation.h"
 #include "physics/car_info.h"
 #include "physics/ground.h"
 #include "physics/vehicle.h"
@@ -459,4 +460,32 @@ NFSU_TEST(player_input_mapping) {
     }
     check(all && default_keyboard_bindings().size() == 25,
           "Standardbelegung: 25 Tasten aus 0x702c98, jede Aktion belegt");
+}
+
+// Voller Einschlag auf ebenem Boden: Kein Auto legt sich auf die Seite, auch nicht mit dem Über-Auto des Autopiloten
+// (#3991). Das Serienauto rollt dabei höchstens 2,3 Grad.
+NFSU_TEST_DATA(vehicle_corner_roll) {
+    FlatGround ground;
+    for (const char* name : {"PEUGOT", "RX7", "SKYLINE", "GOLF"}) {
+        for (const OverCar over : {OverCar{1.0f, 1.0f}, kAutopilotCar}) {
+            for (const float target : {25.0f, 45.0f}) {
+                Vehicle v(find_car_info(cars(game_dir), name), ground);
+                v.reset({0, 0, 0}, 0);
+                v.set_boost(over.power, over.grip);
+                VehicleControls c;
+                c.throttle = 1;
+                for (int i = 0; i < 1200 && v.speed() < target; ++i) v.step(c, 1.0f / 60);
+                c.steer = 1;
+                float roll = 0;
+                for (int i = 0; i < 240; ++i) {
+                    c.throttle = v.speed() < target ? 1.0f : 0.0f;
+                    v.step(c, 1.0f / 60);
+                    roll = (std::max)(roll, std::fabs(std::asin(v.left().z)) * 57.29578f);
+                }
+                check(roll < 5.0f, std::string(name) + " Griff " + std::to_string(over.grip) + " ab " +
+                                       std::to_string(int(target)) + " m/s: Rollwinkel " + std::to_string(roll) +
+                                       " Grad");
+            }
+        }
+    }
 }

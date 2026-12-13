@@ -54,7 +54,7 @@ Zwei Befunde, die den Fahrer ausmachen:
 
 ## Hilfen
 
-Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (`-overcar`, Faktoren 1 bis 3). Sie steht in der Ergebniszeile. Wiederholen, Neustart und Zurücksetzen sind Funktionen des Spiels; ihre Zahl steht dort auch.
+Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (`-overcar`, Faktoren 1 bis 3). Damit der zusätzliche Griff das Auto nicht auf zwei Räder wirft, greifen die Reifenkräfte entsprechend höher an (Hebelarm nach unten durch 2,2); es rollt in der Kurve wie das Serienauto, rund 2 Grad statt bis zu 66. Das Spielerauto ohne Schalter bleibt unverändert (Testfall `vehicle_corner_roll`). Sie steht in der Ergebniszeile. Wiederholen, Neustart und Zurücksetzen sind Funktionen des Spiels; ihre Zahl steht dort auch.
 
 ## Stand
 

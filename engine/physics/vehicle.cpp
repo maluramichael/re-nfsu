@@ -1190,8 +1190,14 @@ void Vehicle::post_step() {
         }
     }
     solve_contacts();
-    for (Wheel& w : w_)
-        if (w.spring_contact) add_force_at(body_.force, body_.torque, w.world_force, w.contact - body_.pos);
+    for (Wheel& w : w_) {
+        if (!w.spring_contact) continue;
+        // Über-Auto (set_boost): Hebelarm nach unten durch den Griff-Faktor, sonst wirft der zusätzliche Griff das Auto
+        // auf zwei Räder (#3991). Ohne Schalter (Faktor 1) ändert sich nichts.
+        Vec3 arm = w.contact - body_.pos;
+        arm = arm - body_.axis[2] * (dot(arm, body_.axis[2]) * (1.0f - 1.0f / boost_grip_));
+        add_force_at(body_.force, body_.torque, w.world_force, arm);
+    }
     // Car::UpdateSpeed 0x4791f0: Drehdämpfung, solange weniger als zwei Räder aufliegen.
     if (wheels_on_ground_ < 2) {
         const float k = -dyn::kAirSpin(length(body_.omega)) * body_.mass;
