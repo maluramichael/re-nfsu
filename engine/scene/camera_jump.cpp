@@ -37,6 +37,7 @@ constexpr float kShotAhead = 53.0f;
 constexpr float kShotSide = 8.0f;
 constexpr float kEdgeInset = 2.0f;     // 0x6b7aac
 constexpr float kRoadHalfMax = 12.0f;  // so weit wird quer zur Route nach der Wand gesucht (eigene Regel)
+constexpr float kSightStep = 0.2f;     // s zwischen den geprüften Punkten des Flugs
 constexpr float kShotSize = 30.0f;
 constexpr float kFitScale = 0.25f;  // 0x6b6c94
 
@@ -102,16 +103,31 @@ std::vector<Vec3> standpoints(const ShotSite& site, const RoadAhead& road_at) {
     return out;
 }
 
-// 0: Auto verdeckt, 1: jetzt zu sehen, 2: auch auf dem Flug.
-int sight_of(const TrackCollision* collision, const ChaseTarget& car, float flight, Vec3 eye) {
-    if (!collision) return 2;
-    for (const float t : {0.0f, kHalf * flight, flight}) {
+// Sieht das Auge das Auto bei at? Keine Fläche dazwischen (auch keine Fahrbahndecke) und nicht steiler als 45 Grad:
+// senkrecht darüber kippt der Blick.
+bool sees(const TrackCollision* collision, Vec3 at, Vec3 eye) {
+    const Vec3 d = at - eye;
+    if (d.z > 0 && d.z * d.z > d.x * d.x + d.y * d.y) return false;
+    SegmentHit hit;
+    return !collision || !collision->sweep({at.x, at.y, at.z + 1.0f}, eye, polygon_kind::All, hit);
+}
+
+// Sieht das Auge das Auto jetzt und auf dem vorhergesagten Flug? Ab der ersten Wand im Flugweg fliegt das Auto
+// anders als vorhergesagt, dort endet die Vorschau (die Prüfung je Bild gilt weiter).
+bool sees_flight(const TrackCollision* collision, const ChaseTarget& car, float flight, Vec3 eye) {
+    const int steps = 1 + static_cast<int>(flight / kSightStep);
+    Vec3 last = car.position;
+    for (int i = 0; i <= steps; ++i) {
+        const float t = flight * static_cast<float>(i) / static_cast<float>(steps);
         Vec3 p = car.position + car.velocity * t;
-        p.z += 1.0f - kHalf * kGravity * t * t;
-        SegmentHit hit;
-        if (collision->sweep(p, eye, polygon_kind::Solid, hit)) return t > 0 ? 1 : 0;
+        p.z -= kHalf * kGravity * t * t;
+        const Vec3 up = {0, 0, 1};
+        SegmentHit wall;
+        if (collision && collision->sweep(last + up, p + up, polygon_kind::Wall, wall)) return true;
+        if (!sees(collision, p, eye)) return false;
+        last = p;
     }
-    return 2;
+    return true;
 }
 
 }  // namespace
@@ -186,13 +202,11 @@ bool JumpCamera::start(Mode mode, const ChaseTarget& car, const GroundSource* gr
 bool JumpCamera::place_shot(const ChaseTarget& car, const GroundSource* ground, const TrackCollision* collision) {
     // Auto jetzt und auf dem vorhergesagten Flug (beim Landeschuss die zweite Hälfte).
     const float flight = mode_ == Landing ? kHalf * prediction_.flight_time : prediction_.flight_time;
-    int best = 0;
-    for (const Vec3& eye : standpoints({car, ground, collision}, road_)) {
-        const int seen = sight_of(collision, car, flight, eye);
-        if (seen > best) view_.eye = eye, best = seen;
-        if (best == 2) break;
-    }
-    if (best == 0) return false;
+    const std::vector<Vec3> eyes = standpoints({car, ground, collision}, road_);
+    const auto eye =
+        std::find_if(eyes.begin(), eyes.end(), [&](const Vec3& e) { return sees_flight(collision, car, flight, e); });
+    if (eye == eyes.end()) return false;
+    view_.eye = *eye;
     view_.up = {0, 0, 1};
     view_.near_plane = 0.5f;  // 0x6b6cd0
     return true;
@@ -257,6 +271,11 @@ bool JumpCamera::update(const ChaseTarget& car, float dt, const GroundSource* gr
         }
     }
 
+    // Eigene Regel (#3993): verdeckt oder fast senkrecht darüber, dann zurück zur Verfolgerkamera.
+    if (mode_ != None && !sees(collision, car.position, view_.eye)) {
+        mode_ = None;
+        ended = true;
+    }
     if (mode_ != None) aim(car);
     return ended;
 }

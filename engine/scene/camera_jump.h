@@ -21,9 +21,10 @@
 //
 // Eigene Regeln, weil der Spline-Mover 0x485c00 (die Kamera fährt dort mit) und die Straßenbreiten der Knoten fehlen:
 //  - Straßenrand = Wand quer zur Route, ohne Wand 8 m neben der Mitte.
-//  - Die Sicht wird gegen Wände und Decken der Kollision geprüft statt gegen die Straßenquerschnitte, jetzt und auf
-//    dem vorhergesagten Flug (Mitte und Ende). Sieht kein Randpunkt das Auto, folgen nähere Punkte und die
-//    Straßenmitte; sieht keiner das Auto, startet die Sonderkamera nicht (#3993).
+//  - Die Sicht wird gegen die ganze Kollision geprüft (Wände, Decken, Fahrbahnen) statt gegen die
+//    Straßenquerschnitte: auf dem vorhergesagten Flug alle 0.2 s bis zur ersten Wand im Flugweg, und nicht steiler
+//    als 45 Grad. Besteht kein Standpunkt, startet die Sonderkamera nicht. Wird das Auto während der Aufnahme
+//    verdeckt, endet sie (#3993).
 //  - Ohne Route (set_road fehlt, Auto abseits): 53 m voraus längs der Fahrtrichtung, 8 m seitlich.
 //  - Das Sichtfeld: 2 * Atan2ToAngle16(Abstand, 0.25 * Größe) wie 0x485d.., Größe hier 30 m.
 #include <cstdint>
@@ -86,7 +87,7 @@ public:
 
 private:
     bool start(Mode mode, const ChaseTarget& car, const GroundSource* ground, const TrackCollision* collision);
-    // false: von keinem Standpunkt aus zu sehen, view_ bleibt.
+    // false: kein Standpunkt sieht den Flug, view_ bleibt.
     bool place_shot(const ChaseTarget& car, const GroundSource* ground, const TrackCollision* collision);
     void aim(const ChaseTarget& car);
 

@@ -415,6 +415,18 @@ NFSU_TEST_DATA(camera_jump_prediction_and_trigger) {
     j.wheels_on_ground = 1;
     cam.update(j, kDt);
     check(cam.special_mode() == 0 && cam.time_scale() == 1.0f, "Ende beim ersten Bodenkontakt, Zeit normal");
+    // Verdeckt oder senkrecht darüber bricht ab, und im selben Sprung startet sie nicht neu (#3993).
+    ChaseCamera again(rx7);
+    again.set_ground(&ground);
+    j.wheels_on_ground = 0;
+    for (int i = 0; i < 16 && again.special_mode() == 0; ++i) again.update(j, kDt);
+    ChaseTarget above = j;
+    above.position = again.jump().view().eye + Vec3{0, 0, 30.0f};
+    again.update(above, kDt);
+    check(again.special_mode() == 0, "senkrecht darüber bricht die Sprungkamera ab");
+    int running = 0;
+    for (int i = 0; i < 40; ++i) again.update(j, kDt), running += again.special_mode() != 0;
+    check(running == 0, say("kein Neustart im selben Sprung (%d Bilder an)", running));
     ChaseCamera off(rx7);
     off.set_ground(&ground);
     off.set_jump_camera_level(0);
