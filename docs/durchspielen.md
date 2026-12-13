@@ -58,24 +58,21 @@ Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (
 
 ## Stand
 
-Lauf von vorn am 12.12.2026 mit frischem Profil (`tools/autopilot.ps1`, MEDIUM, Über-Auto, 53 Minuten echt): **Prolog und alle 112 Events gewonnen, Finale und Abspann erreicht, Ergebnis BESTANDEN (Exit 0).**
+Lauf von vorn am 13.12.2026 mit frischem Profil (`tools/autopilot.ps1`, MEDIUM, Über-Auto, 54 Minuten echt): **Prolog und alle 112 Events gewonnen, Finale und Abspann erreicht, Ergebnis BESTANDEN (Exit 0).**
 
-Ergebniszeile: 112 Events gefahren, 112 gewonnen, 9 verloren, 19 wiederholt, 149 Etappen, 257 mal zurückgesetzt, 112 mal gespeichert und neu geladen (Stand jedes Mal gleich), Finale ja, Abspann ja, Hilfen: 1 (Über-Auto Leistung x3, Griff x2.2).
+Ergebniszeile: 112 Events gefahren, 112 gewonnen, 3 verloren, 8 wiederholt, 143 Etappen, 92 mal zurückgesetzt, 112 mal gespeichert und neu geladen (Stand jedes Mal gleich), Finale ja, Abspann ja, Hilfen: 1 (Über-Auto Leistung x3, Griff x2.2).
 
-99 Events im ersten Versuch. Mehr Versuche brauchten:
+104 Events im ersten Versuch. Je zwei Versuche brauchten:
 
-| Event | Art | Versuche |
-|---|---|---|
-| 20 | Turnier | 2 |
-| 36, 70, 106 | Drag | 2 |
-| 76 | Drag | 3 |
-| 47, 77 | Zeitfahrt | 2 |
-| 58 | Knockout | 2 |
-| 93 | Drift | 2 |
-| 86, 105, 109 | Drift | 3 |
-| 90 | Drift | 4 |
+| Event | Art |
+|---|---|
+| 58 | Knockout |
+| 59 | Rundkurs |
+| 79, 88 | Drag |
+| 80 | Turnier |
+| 86, 105, 109 | Drift |
 
-Zeitfahrten (jeweils Etappenzeit des Siegs): Event 7, 15, 26, 68 und 97 im ersten Versuch, 47 und 77 im zweiten. Die Zeitlimits, Gegner und Regeln sind unverändert.
+Die sieben Zeitfahrten (Event 7, 15, 26, 47, 68, 77 und 97) gelangen alle im ersten Versuch. Die Zeitlimits, Gegner und Regeln sind unverändert. Seit das Über-Auto nicht mehr auf zwei Räder kippt (#3991), sind es deutlich weniger Fehlversuche als im Lauf vom 12.12. (9 verloren, 19 wiederholt, 257 mal zurückgesetzt).
 
 Verlauf: Am 07.12. gewann ein Lauf von vorn 72 Events (bis zur vorgegebenen Grenze). Am 09.12. kam der erste Gesamtlauf bis Event 84 und brach im Drift 86 (1306) ab, weil die Probefahrt des Drift-Fahrers nur 0,6 s zurück zur Linie schaute und er sich auf dieser Strecke festfuhr (Karte 3816); mit 1,2 s (`kFollowSteps`) gewann der zweite Lauf alles. Beleg: Log `run-20261209-171832.log` aus `.local/autopilot/`.
 
@@ -83,8 +80,7 @@ Lauf auf **schwer** am 09.12.2026 (`tools/autopilot.ps1 -Difficulty 2`, Über-Au
 
 ### Offen
 
-- **Zeitfahrten 47 und 77** brauchen zwei bis drei Versuche; 47 ist knapp.
-- **Respots:** 257 mal "Zurücksetzen" in 149 Etappen, vor allem im Drift. Das ist eine Funktion des Spiels, aber kein sauberes Fahren.
+- **Respots:** 92 mal "Zurücksetzen" in 143 Etappen. Das ist eine Funktion des Spiels, aber kein sauberes Fahren.
 - Ob ein Mensch die Zeitlimits mit unserer Physik schafft, belegt der Autopilot nicht: Er rechnet mit Kopien seines Autos voraus (Abschnitt "Wie er fährt"). Zeitfahrten mittel/schwer: Karte 3474.
 
 ## Messfahrten
