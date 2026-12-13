@@ -20,7 +20,8 @@ NFSU_TEST_DATA(camera_jump_sight) {
         const ChunkFile trackb = ChunkFile::load(path_join(game_dir, std::string("Tracks/TRACKB") + id + ".lzc"));
         const TrackCollision collision = TrackCollision::load(trackb);
         const TrackData track = load_track_data(trackb);
-        const Route route(track, false);
+        constexpr bool kReverse = false;
+        const Route route(track, kReverse);
         int shots = 0, hidden = 0, skipped = 0, refused = 0;
         float z = 0;
         for (int i = 0; static_cast<float>(i) * 5.0f < route.length(); ++i) {

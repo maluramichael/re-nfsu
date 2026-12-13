@@ -31,14 +31,14 @@ struct RampRun {
 
 // Auto folgt den Wegpunkten (Anfahrt, Rampe zwischen Mauern, Knick nach rechts) um offset Meter versetzt, mit
 // Vollgas bis target (m/s).
-RampRun drive_ramp(const TrackCollision& collision, const CarInfo& car, OverCar over, float target, float offset) {
+RampRun drive_ramp(const TrackCollision& collision, const CarInfo& car, float target, float offset) {
     const Vec3 way[] = {{439, -574, 29}, {495, -569, 29}, {548, -549, 28}, {590, -510, 26},
                         {614, -455, 26}, {640, -397, 26}, {646, -367, 27}, {640, -300, 31},
                         {641, -218, 37}, {647, -150, 44}, {645, -60, 48},  {647, 0, 56},
                         {648, 40, 56},   {664, 63, 55},   {695, 80, 55},   {720, 106, 55}};
     Vehicle v(car, collision);
     v.reset({360, -576, 28}, 0);
-    v.set_boost(over.power, over.grip);
+    v.set_boost(kAutopilotCar.power, kAutopilotCar.grip);
     std::vector<SphereContact> scratch;
     int contacts = 0;
     size_t next = 0;
@@ -76,7 +76,7 @@ NFSU_TEST_DATA(vehicle_ramp_roll) {
     const bool trace = std::getenv("NFSU_ROLL_TRACE") != nullptr;
     for (const float target : {40.0f, 50.0f, 60.0f}) {
         for (const float offset : {-8.0f, -5.0f, -3.0f, 0.0f, 3.0f, 5.0f, 8.0f}) {
-            const RampRun run = drive_ramp(collision, car, kAutopilotCar, target, offset);
+            const RampRun run = drive_ramp(collision, car, target, offset);
             if (trace)
                 std::printf("     Ziel %2.0f Versatz %3.0f: Rolle %3.0f, Höhe %.1f\n", target, offset, run.roll,
                             run.climb);

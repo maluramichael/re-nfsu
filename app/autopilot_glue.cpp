@@ -117,7 +117,7 @@ void AutopilotGlue::frame(Context& ctx, const Mode& mode, float dt) {
 void AutopilotGlue::watch_roll(const autopilot::Scene& scene, float dt) {
     video_ += dt;
     const bool driving = scene.race && !scene.pause;
-    const bool ended = driving ? roll_.update(*scene.race->racer(0).vehicle, float(video_)) : roll_.finish();
+    const bool ended = driving ? roll_.update(*scene.race->racer(0).vehicle, video_) : roll_.finish();
     if (!ended) return;
     const RollSpot& s = roll_.spot();
     log_line("Rolle: Event %u, Video %d:%04.1f, %.0f Grad, %.1f s, %.0f km/h", event_, int(s.start) / 60,

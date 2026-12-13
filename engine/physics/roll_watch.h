@@ -17,16 +17,16 @@ inline float roll_degrees(const Vehicle& v) {
 }
 
 struct RollSpot {
-    float start = 0, end = 0;  // Zeit des Aufrufers in s
-    float peak = 0;            // größter Rollwinkel in Grad
-    float speed = 0;           // Tempo beim Beginn in m/s
-    Vec3 pos;                  // Ort beim Beginn
+    double start = 0, end = 0;  // Zeit des Aufrufers in s
+    float peak = 0;             // größter Rollwinkel in Grad
+    float speed = 0;            // Tempo beim Beginn in m/s
+    Vec3 pos;                   // Ort beim Beginn
 };
 
 class RollWatch {
 public:
     // true, wenn mit diesem Schritt eine Stelle endet (spot()).
-    bool update(const Vehicle& v, float time) {
+    bool update(const Vehicle& v, double time) {
         const float roll = roll_degrees(v);
         if (!open_) {
             if (roll < kRollSpotBegin) return false;
