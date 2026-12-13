@@ -32,6 +32,8 @@ private:
     void snapshot(const Context& ctx, uint32_t event) const;
     // Jede Stelle mit Rollwinkel über 45 Grad ins Log (#3994, tools/roll-spots.ps1).
     void watch_roll(const autopilot::Scene& scene, float dt);
+    // Jede Aufnahme der Sprungkamera ins Log, zum Ansehen im Video (#3993).
+    void watch_jump_camera(const autopilot::Scene& scene);
 
     autopilot::Autopilot pilot_;
     int held_ = 0;  // gedrückte Taste, wird im nächsten Bild losgelassen
@@ -41,8 +43,9 @@ private:
     std::string shown_;
     bool reported_ = false;
     RollWatch roll_;
-    double video_ = 0;    // Spielzeit seit Programmstart = Videozeit der Aufnahme (ein Bild je Schritt)
-    uint32_t event_ = 0;  // zuletzt begonnenes Event
+    double video_ = 0;        // Spielzeit seit Programmstart = Videozeit der Aufnahme (ein Bild je Schritt)
+    double jump_since_ = -1;  // Videozeit, seit der die Sprungkamera läuft
+    uint32_t event_ = 0;      // zuletzt begonnenes Event
 };
 
 }  // namespace nfsu::app

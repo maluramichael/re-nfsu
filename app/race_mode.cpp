@@ -292,6 +292,7 @@ void RaceSession::add_input_sources() {
 
 void RaceSession::observe(autopilot::Scene& scene) const {
     scene.race = sim_.get();
+    scene.jump_camera = chase_ && chase_->special_mode() != 0;
     scene.pause = paused_ ? pause_.get() : nullptr;
     scene.results = post_ ? post_->flow() : nullptr;
 }

@@ -97,6 +97,7 @@ void AutopilotGlue::frame(Context& ctx, const Mode& mode, float dt) {
     }
     step_ = step_of(scene);
     watch_roll(scene, dt);
+    watch_jump_camera(scene);
     if (held_) {
         // Erst loslassen, die nächste Taste frühestens im Bild danach.
         ctx.window.inject_key(held_, false);
@@ -122,6 +123,18 @@ void AutopilotGlue::watch_roll(const autopilot::Scene& scene, float dt) {
     const RollSpot& s = roll_.spot();
     log_line("Rolle: Event %u, Video %d:%04.1f, %.0f Grad, %.1f s, %.0f km/h", event_, int(s.start) / 60,
              std::fmod(double(s.start), 60.0), s.peak, s.end - s.start, s.speed * 3.6f);
+}
+
+void AutopilotGlue::watch_jump_camera(const autopilot::Scene& scene) {
+    const bool on = scene.jump_camera && !scene.pause;
+    if (on == (jump_since_ >= 0)) return;
+    if (on) {
+        jump_since_ = video_;
+        return;
+    }
+    log_line("Sprungkamera: Event %u, Video %d:%04.1f, %.1f s", event_, int(jump_since_) / 60,
+             std::fmod(jump_since_, 60.0), video_ - jump_since_);
+    jump_since_ = -1;
 }
 
 // Kopie des Spielstands, wie er vor dem Event gespeichert ist: Ausgangspunkt für Teilstrecken (NFSU_PLAY_FROM).

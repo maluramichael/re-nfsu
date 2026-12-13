@@ -28,6 +28,7 @@ struct Scene {
     const frontend::ResultsFlow* results = nullptr;  // Seiten nach dem Rennen
     const Career* career = nullptr;
     const CareerRun* run = nullptr;  // laufendes Karriere-Event
+    bool jump_camera = false;        // Sprungkamera im Bild, fürs Log
 };
 
 struct Input {
