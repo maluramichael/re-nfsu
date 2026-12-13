@@ -35,9 +35,8 @@ NFSU_TEST_DATA(camera_jump_sight) {
             car.forward = at.tangent;
             car.velocity = at.tangent * 50.0f;
             JumpCamera camera;
-            camera.set_road([&](Vec3 from, float meters, RoadPoint& road) {
-                return road_ahead(route, from, meters, road);
-            });
+            camera.set_road(
+                [&](Vec3 from, float meters, RoadPoint& road) { return road_ahead(route, from, meters, road); });
             SegmentHit hit;
             // Die linear verbundenen Routenknoten führen stellenweise durch eine Wand: kein Platz für ein Auto.
             const Vec3 eye_height = car.position + Vec3{0, 0, 1};
@@ -55,7 +54,8 @@ NFSU_TEST_DATA(camera_jump_sight) {
             ++shots;
             if (collision.sweep(eye_height, camera.view().eye, polygon_kind::Solid, hit)) ++hidden;
         }
-        std::printf("     %s: %d Standpunkte, %d verdeckt, %d Stellen ohne Platz, %d ohne Kamera\n", id, shots, hidden, skipped, refused);
+        std::printf("     %s: %d Standpunkte, %d verdeckt, %d Stellen ohne Platz, %d ohne Kamera\n", id, shots, hidden,
+                    skipped, refused);
         check(shots > 20 && hidden == 0, "Sprungkamera sieht das Auto");
         check(refused * 8 <= shots, "Sprungkamera fällt höchstens an jeder neunten Stelle aus");
     }

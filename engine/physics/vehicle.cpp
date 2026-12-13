@@ -45,7 +45,7 @@ constexpr float kDragNitroTorque = 1.5f;  // 0x6b7238
 constexpr float kDragPitchGain = 1.5f;    // 0x6ffe58
 constexpr float kDragPitchMax = 4.0f;     // 0x6ffe5c, mit Nitro 0x6ffe64 = 7
 constexpr float kDragPitchMaxNitro = 7.0f;
-constexpr float kDragPitchMin = -3.0f;                      // 0x6ffe60 / 0x6ffe68
+constexpr float kDragPitchMin = -3.0f;  // 0x6ffe60 / 0x6ffe68
 // Über-Auto aufrichten (level_boosted, eigene Werte): freies Rollen am Boden 15 Grad, Feder 16 1/s², Dämpfer 8 1/s
 // (Eigenfrequenz 4 rad/s, aperiodisch).
 constexpr float kLevelFreeRoll = 0.262f;
@@ -1225,16 +1225,18 @@ void Vehicle::level_boosted() {
     const float excess = roll - std::clamp(roll, -free, free);
     const float ixx = info_.inertia_matrix[0], iyy = info_.inertia_matrix[5];
     if (airborne || excess != 0)
-        body_.torque = body_.torque + forward * (ixx * (-kLevelStiffness * excess - kLevelDamping * dot(body_.omega, forward)));
+        body_.torque =
+            body_.torque + forward * (ixx * (-kLevelStiffness * excess - kLevelDamping * dot(body_.omega, forward)));
     if (airborne) {
         const float pitch = std::asin(std::clamp(forward.z, -1.0f, 1.0f));
         body_.torque = body_.torque + left * (iyy * (kLevelStiffness * pitch - kLevelDamping * dot(body_.omega, left)));
     }
 }
 
-// 0x479290 im Drag, wenn Car+0x3cc >= 4 (alle vier Räder am Boden, derselbe Zähler wie in 0x4791f0), Car+0x38 == 0 und |Schräglauf| < 5 Grad:
-// Moment -k um die Linksachse (car+0xa0) mit k = Vorwärtsbeschleunigung * 1.5, begrenzt auf -3..4 (mit Nitro 7).
-// Hebt beim Beschleunigen die Front. Schräglauf und Achse aus CarState/Car, also Stand am Bildanfang.
+// 0x479290 im Drag, wenn Car+0x3cc >= 4 (alle vier Räder am Boden, derselbe Zähler wie in 0x4791f0), Car+0x38 == 0 und
+// |Schräglauf| < 5 Grad: Moment -k um die Linksachse (car+0xa0) mit k = Vorwärtsbeschleunigung * 1.5, begrenzt auf
+// -3..4 (mit Nitro 7). Hebt beim Beschleunigen die Front. Schräglauf und Achse aus CarState/Car, also Stand am
+// Bildanfang.
 void Vehicle::drag_pitch() {
     if (!(std::fabs(frame_slip_ * kRadToDeg) < kDragPitchSlipDeg)) return;
     float k = forward_accel_ * kDragPitchGain;

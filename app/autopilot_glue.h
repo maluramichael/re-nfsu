@@ -6,9 +6,9 @@
 #include <string>
 
 #include "autopilot/autopilot.h"
-#include "physics/roll_watch.h"
 #include "gfx/video_surface.h"
 #include "mode.h"
+#include "physics/roll_watch.h"
 
 namespace nfsu::app {
 

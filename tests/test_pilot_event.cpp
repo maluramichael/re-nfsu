@@ -88,9 +88,10 @@ NFSU_TEST_DATA(pilot_event) {
                         if (trace <= 0 || float(s.race().race_time()) < next_trace) return;
                         next_trace += trace;
                         const Vehicle& v = *s.racer(0).vehicle;
-                        std::printf("       t %5.1f  (%6.0f, %6.0f, %5.1f) %3.0f km/h Fortschritt %.3f Rolle %3.0f Wand %d\n",
-                                    s.race().race_time(), v.position().x, v.position().y, v.position().z,
-                                    v.speed() * 3.6f, s.race().racer(0).progress, roll_degrees(v), s.wall_contacts());
+                        std::printf(
+                            "       t %5.1f  (%6.0f, %6.0f, %5.1f) %3.0f km/h Fortschritt %.3f Rolle %3.0f Wand %d\n",
+                            s.race().race_time(), v.position().x, v.position().y, v.position().z, v.speed() * 3.6f,
+                            s.race().racer(0).progress, roll_degrees(v), s.wall_contacts());
                         if (const DragRace* drag = s.drag()) {
                             const float lane = drag->car(0).lane;
                             std::printf(
