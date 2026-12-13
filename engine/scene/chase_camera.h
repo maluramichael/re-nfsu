@@ -73,6 +73,7 @@ public:
     // Zeitlupe der Sonderkameras: Faktor für die Spielzeit (1 normal, 0.4 im Sprung).
     float time_scale() const { return jump_.time_scale(); }
     int special_mode() const { return jump_.mode(); }
+    void hide_jump() { jump_.hide(); }
     const CameraView& camera_view() const { return view_; }
     const CubicCameraMover& mover() const { return mover_; }
     const ImpactShake& shake() const { return shake_; }

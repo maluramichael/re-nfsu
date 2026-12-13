@@ -83,4 +83,14 @@ private:
 // Gemeinsame Zustände der festen Pipeline: Tiefe, Licht, Texturfilter.
 void setup_fixed_function(IDirect3DDevice9* device);
 
+// Rechteck in der Welt, dem Auge zugewandt.
+struct ProbeRect {
+    Vec3 center;
+    float half_width = 0, half_height = 0;
+};
+
+// Anteil des Rechtecks, vor dem laut Tiefenpuffer nichts liegt (0 bis 1; 1 ohne Occlusion-Query oder außerhalb des
+// Bilds). Wartet auf das Ergebnis, lässt Farben, Tiefen und Zustände stehen.
+float visible_share(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection, const ProbeRect& rect);
+
 }  // namespace nfsu

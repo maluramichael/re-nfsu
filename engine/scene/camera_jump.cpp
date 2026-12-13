@@ -272,10 +272,11 @@ bool JumpCamera::update(const ChaseTarget& car, float dt, const GroundSource* gr
     }
 
     // Eigene Regel (#3993): verdeckt oder fast senkrecht darüber, dann zurück zur Verfolgerkamera.
-    if (mode_ != None && !sees(collision, car.position, view_.eye)) {
+    if (mode_ != None && (hidden_ || !sees(collision, car.position, view_.eye))) {
         mode_ = None;
         ended = true;
     }
+    hidden_ = false;
     if (mode_ != None) aim(car);
     return ended;
 }

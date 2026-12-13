@@ -136,6 +136,45 @@ void Model::draw_group(IDirect3DDevice9* device, const MeshGroup& g) const {
     device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, vertex_count_, g.start_index, g.index_count / 3);
 }
 
+float visible_share(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection, const ProbeRect& rect) {
+    ComPtr<IDirect3DStateBlock9> saved;
+    ComPtr<IDirect3DQuery9> query;
+    if (FAILED(device->CreateStateBlock(D3DSBT_ALL, saved.put())) ||
+        FAILED(device->CreateQuery(D3DQUERYTYPE_OCCLUSION, query.put())))
+        return 1.0f;
+    const Vec3 right = Vec3{view.m[0][0], view.m[1][0], view.m[2][0]} * rect.half_width;
+    const Vec3 up = Vec3{view.m[0][1], view.m[1][1], view.m[2][1]} * rect.half_height;
+    const Vec3 quad[4] = {rect.center - right - up, rect.center - right + up, rect.center + right - up,
+                          rect.center + right + up};
+    setup_fixed_function(device);
+    device->SetVertexShader(nullptr);
+    device->SetPixelShader(nullptr);
+    device->SetTexture(0, nullptr);
+    device->SetRenderState(D3DRS_LIGHTING, FALSE);
+    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+    device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
+    device->SetRenderState(D3DRS_COLORWRITEENABLE, 0);
+    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+    const Mat4 world = Mat4::identity();
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): D3DTS_WORLD ist 256, Makro des SDK
+    device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&world));
+    device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
+    device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&projection));
+    device->SetFVF(D3DFVF_XYZ);
+    // Erst mit Tiefentest, dann alles.
+    DWORD pixels[2] = {};
+    for (int i = 0; i < 2; ++i) {
+        device->SetRenderState(D3DRS_ZFUNC, i == 0 ? D3DCMP_LESSEQUAL : D3DCMP_ALWAYS);
+        query->Issue(D3DISSUE_BEGIN);
+        device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vec3));
+        query->Issue(D3DISSUE_END);
+        HRESULT ready = S_FALSE;
+        while (ready == S_FALSE) ready = query->GetData(&pixels[i], sizeof(DWORD), D3DGETDATA_FLUSH);
+    }
+    saved->Apply();
+    return pixels[1] != 0 ? static_cast<float>(pixels[0]) / static_cast<float>(pixels[1]) : 1.0f;
+}
+
 void setup_fixed_function(IDirect3DDevice9* device) {
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);

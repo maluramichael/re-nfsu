@@ -646,6 +646,23 @@ void RaceSession::draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool r
 //      Geschwindigkeitsunschärfe 0x40cd40 und Autos, danach die Lampen-Flares
 //   4. Partikel 0x404110 und Lichtschein der Autos 0x56d8d0
 //   5. Szene in den Bildpuffer (0x40a6b6), danach Rennanzeige (Hud::RenderPass 0x409cd0)
+namespace {
+
+// Punkt 0.2 m außerhalb des Autos (Halbmaße 2.2 x 0.95 x 0.7 m) auf der Linie zum Auge.
+Vec3 in_front_of(const Mat4& car, Vec3 eye) {
+    const Vec3 center = {car.m[3][0], car.m[3][1], car.m[3][2] + 0.3f};
+    const Vec3 to_eye = normalize(eye - center);
+    constexpr float kHalfExtent[3] = {2.2f, 0.95f, 0.7f};
+    float reach = 2.5f;
+    for (int i = 0; i < 3; ++i) {
+        const float along = std::fabs(dot(to_eye, Vec3{car.m[i][0], car.m[i][1], car.m[i][2]}));
+        if (along * reach > kHalfExtent[i]) reach = kHalfExtent[i] / along;
+    }
+    return center + to_eye * (reach + 0.2f);
+}
+
+}  // namespace
+
 void RaceSession::draw() {
     IDirect3DDevice9* d3d = ctx_.device.get();
     const float width = float(ctx_.device.width()), height = float(ctx_.device.height());
@@ -705,6 +722,11 @@ void RaceSession::draw() {
         draw_cars(d, scene, false);
     };
     city_->draw(d3d, textures_, view);
+    // Eigene Regel (#3993): Liegt die Sonderkamera hinter etwas, das nur das Bild kennt (Dächer, Requisiten), endet
+    // sie. Geprüft wird ein Rechteck knapp vor dem Auto, unter 60 Prozent sichtbar heißt verdeckt.
+    if (chase_->special_mode() != 0 &&
+        visible_share(d3d, view.view, view.projection, {in_front_of(player, view.eye), 1.2f, 0.7f}) < 0.6f)
+        chase_->hide_jump();
     fx_->draw_overlays(view.view, view.projection, width);
     fx_->end_scene();
 

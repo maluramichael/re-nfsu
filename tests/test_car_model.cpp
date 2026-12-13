@@ -552,3 +552,30 @@ NFSU_TEST(car_preset_screenshots) {
         }
     }
 }
+
+// Verdeckung wie die Sprungkamera sie misst (#3993): freies Rechteck, halb davor, ganz davor.
+NFSU_TEST(gfx_visible_share) {
+    constexpr bool kShow = false;
+    const Window window("nfsu test visible share", 320, 240, kShow);
+    Device device(window.handle(), window.width(), window.height());
+    IDirect3DDevice9* d3d = device.get();
+    const Mat4 view = Mat4::look_at({-10, 0, 0}, {0, 0, 0}, {0, 0, 1});
+    const Mat4 projection = Mat4::perspective(0.8f, 320.0f / 240.0f, 0.1f, 100.0f);
+    const auto share = [&](float from_y) {
+        if (!device.begin_frame(0xff000000)) return -1.0f;
+        setup_fixed_function(d3d);
+        d3d->SetRenderState(D3DRS_LIGHTING, FALSE);
+        d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
+        d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&projection));
+        d3d->SetFVF(D3DFVF_XYZ);
+        // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
+        const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
+        d3d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, wall, sizeof(Vec3));
+        const float s = visible_share(d3d, view, projection, {{0, 0, 0}, 1.5f, 1.0f});
+        device.end_frame();
+        return s;
+    };
+    const float clear = share(5.0f), half = share(0.0f), covered = share(-5.0f);
+    std::printf("     sichtbar: frei %.2f, halb %.2f, verdeckt %.2f\n", clear, half, covered);
+    check(clear > 0.99f && half > 0.4f && half < 0.6f && covered < 0.01f, "Verdeckung aus dem Tiefenpuffer");
+}

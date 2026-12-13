@@ -82,6 +82,8 @@ public:
     bool crashed() const { return crashed_; }
     // Zeitlupe (RaceManager+0x2e0): 0.4 während der Sonderkamera, höchstens 8 s ab ihrem Start.
     float time_scale() const;
+    // Das Bild zeigt das Auto nicht (Dächer und Requisiten ohne Kollision): beim nächsten update() beenden (#3993).
+    void hide() { hidden_ = true; }
     const CameraView& view() const { return view_; }
     const FlightPrediction& last_prediction() const { return prediction_; }
 
@@ -99,6 +101,7 @@ private:
     float slow_until_ = -1;
     float flight_end_ = 0;  // car+0x4c4
     bool crashed_ = false;  // car+0x38
+    bool hidden_ = false;
     float crash_time_ = 0;  // car+0x4c8
     FlightPrediction prediction_;
     RoadAhead road_;

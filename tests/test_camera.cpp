@@ -415,24 +415,42 @@ NFSU_TEST_DATA(camera_jump_prediction_and_trigger) {
     j.wheels_on_ground = 1;
     cam.update(j, kDt);
     check(cam.special_mode() == 0 && cam.time_scale() == 1.0f, "Ende beim ersten Bodenkontakt, Zeit normal");
-    // Verdeckt oder senkrecht darüber bricht ab, und im selben Sprung startet sie nicht neu (#3993).
-    ChaseCamera again(rx7);
-    again.set_ground(&ground);
-    j.wheels_on_ground = 0;
-    for (int i = 0; i < 16 && again.special_mode() == 0; ++i) again.update(j, kDt);
-    ChaseTarget above = j;
-    above.position = again.jump().view().eye + Vec3{0, 0, 30.0f};
-    again.update(above, kDt);
-    check(again.special_mode() == 0, "senkrecht darüber bricht die Sprungkamera ab");
-    int running = 0;
-    for (int i = 0; i < 40; ++i) again.update(j, kDt), running += again.special_mode() != 0;
-    check(running == 0, say("kein Neustart im selben Sprung (%d Bilder an)", running));
     ChaseCamera off(rx7);
     off.set_ground(&ground);
     off.set_jump_camera_level(0);
     j.wheels_on_ground = 0;
     for (int i = 0; i < 16; ++i) off.update(j, kDt);
     check(off.special_mode() == 0, "Stufe 0: keine Sprungkamera");
+}
+
+// Abbruch der Sprungkamera (#3993): senkrecht darüber oder im Bild verdeckt, kein Neustart im selben Sprung.
+NFSU_TEST_DATA(camera_jump_abort) {
+    FlatGround ground(0);
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    ChaseTarget j = cruising(0, 40.0f);
+    j.velocity = {40.0f, 0, 8.0f};
+    j.position.z = 4.0f;
+    j.wheels_on_ground = 0;
+    for (auto& w : j.wheel_bottoms) w = {0, 0, 0};
+    const auto jumping = [&] {
+        ChaseCamera cam(rx7);
+        cam.set_ground(&ground);
+        for (int i = 0; i < 16 && cam.special_mode() == 0; ++i) cam.update(j, kDt);
+        return cam;
+    };
+    ChaseCamera steep = jumping();
+    ChaseTarget above = j;
+    above.position = steep.jump().view().eye + Vec3{0, 0, 30.0f};
+    steep.update(above, kDt);
+    check(steep.special_mode() == 0, "senkrecht darüber bricht die Sprungkamera ab");
+    int running = 0;
+    for (int i = 0; i < 40; ++i) steep.update(j, kDt), running += steep.special_mode() != 0;
+    check(running == 0, say("kein Neustart im selben Sprung (%d Bilder an)", running));
+    // hide_jump kommt aus dem Zeichnen.
+    ChaseCamera roofed = jumping();
+    roofed.hide_jump();
+    roofed.update(j, kDt);
+    check(roofed.special_mode() == 0, "verdeckt im Bild bricht die Sprungkamera ab");
 }
 
 NFSU_TEST_DATA(camera_race_sim_1001) {
