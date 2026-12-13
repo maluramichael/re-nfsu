@@ -1,6 +1,5 @@
 // Standpunkt der Sprungkamera (#3993): alle 50 m ein fliegendes Auto auf der Route, die Kamera muss es beim
 // Auslösen sehen (keine Wand, keine Decke dazwischen).
-#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -24,12 +23,13 @@ NFSU_TEST_DATA(camera_jump_sight) {
         const Route route(track, false);
         int shots = 0, hidden = 0, skipped = 0, refused = 0;
         float z = 0;
-        for (float d = 0; d < route.length(); d += 5.0f) {
+        for (int i = 0; static_cast<float>(i) * 5.0f < route.length(); ++i) {
+            const float d = static_cast<float>(i) * 5.0f;
             const RouteSample at = route.at(d);
             GroundHit ground;
-            if (d == 0 && collision.ground_height_at(at.point.x, at.point.y, z)) continue;
+            if (i == 0 && collision.ground_height_at(at.point.x, at.point.y, z)) continue;
             if (collision.query({at.point.x, at.point.y, z + 1.0f}, ground)) z = ground.height;
-            if (std::fmod(d, 50.0f) != 0) continue;
+            if (i % 10 != 0) continue;
             ChaseTarget car;
             car.position = {at.point.x, at.point.y, z + 2.0f};
             car.forward = at.tangent;
