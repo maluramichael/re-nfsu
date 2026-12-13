@@ -25,6 +25,11 @@ struct RouteSample {
     int segment = -1;     // Index des Teilstücks (für den Cursor)
 };
 
+// Mitte der Straße und Einheitsvektor quer dazu.
+struct RoadPoint {
+    Vec3 center, across;
+};
+
 // Querachse zur Fahrtrichtung, so wie 0x443c90 seitlich versetzt: (ty, -tx).
 // Bewusst nicht "links" oder "rechts" genannt, weil die Händigkeit der Welt in dieser Engine noch offen ist.
 inline Vec3 lateral_axis(Vec3 tangent) {
@@ -99,5 +104,9 @@ private:
     int segment_ = -1;
     Vec3 last_;
 };
+
+// Straße meters voraus von from (Mitte und Querrichtung), für die Sprungkamera. false, wenn from abseits der Route
+// liegt (Abkürzung).
+bool road_ahead(const Route& route, Vec3 from, float meters, RoadPoint& out);
 
 }  // namespace nfsu

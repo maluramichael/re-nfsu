@@ -15,14 +15,21 @@
 //  - Crashkamera 0x465d00: Stoß Auto gegen Auto ab 35 (0x6b72b8) beim Spieler -> derselbe Modus 6. Ab 30
 //    (0x6b72bc) gilt das Auto als verunfallt (car+0x38 = 1, car+0x4c8 = Uhr).
 //
-// Vermutet (eigene Annahme, weil der Nachbau der Strecken-Splines des TrackCarCameraMover 0x485c00 fehlt):
-//  - Der Standpunkt. Im Original liegt er am Straßenrand +-2 m (0x6b7aac) eines Routenknotens rund 75 m
-//    voraus, 1 m über dem Boden (0x42c6d0 Fall 0xf). Hier: 53 m voraus längs der waagrechten Fahrtrichtung,
-//    8 m seitlich, 1 m über dem Boden, Sichtprüfung gegen die Kollision; ist die erste Seite verdeckt, nimmt
-//    er die andere ungeprüft wie das Original (0x42cf12).
+// Standpunkt (0x42c6d0 Fall 0xf): am Straßenrand, 2 m (0x6b7aac) innerhalb, eines Routenknotens voraus (rund 75 m),
+// auf der Seite, zu der das Auto fliegt, 1 m über dem Boden. Verlässt die Sichtlinie vom Auto dorthin die Straße
+// (0x457300: sie muss jeden Knotenquerschnitt dazwischen schneiden, 0x457180), die andere Seite (0x42cf12).
+//
+// Eigene Regeln, weil der Spline-Mover 0x485c00 (die Kamera fährt dort mit) und die Straßenbreiten der Knoten fehlen:
+//  - Straßenrand = Wand quer zur Route, ohne Wand 8 m neben der Mitte.
+//  - Die Sicht wird gegen Wände und Decken der Kollision geprüft statt gegen die Straßenquerschnitte, jetzt und auf
+//    dem vorhergesagten Flug (Mitte und Ende). Sieht kein Randpunkt das Auto, folgen nähere Punkte und die
+//    Straßenmitte; sieht keiner das Auto, startet die Sonderkamera nicht (#3993).
+//  - Ohne Route (set_road fehlt, Auto abseits): 53 m voraus längs der Fahrtrichtung, 8 m seitlich.
 //  - Das Sichtfeld: 2 * Atan2ToAngle16(Abstand, 0.25 * Größe) wie 0x485d.., Größe hier 30 m.
 #include <cstdint>
+#include <functional>
 
+#include "game/route.h"
 #include "scene/camera_target.h"
 #include "scene/camera_view.h"
 
@@ -30,6 +37,9 @@ namespace nfsu {
 
 class GroundSource;
 class TrackCollision;
+
+// Straße meters voraus von from. false, wenn from abseits der Route ist.
+using RoadAhead = std::function<bool(Vec3 from, float meters, RoadPoint& out)>;
 
 // Ergebnis der Flugvorhersage 0x429cf0.
 struct FlightPrediction {
@@ -56,6 +66,7 @@ public:
 
     void set_level(int level) { level_ = level; }  // [0x78a3fa], 0 = aus
     int level() const { return level_; }
+    void set_road(RoadAhead road) { road_ = std::move(road); }
 
     // Stoß gegen ein anderes Auto (0x465830 -> 0x465d00), Betrag des Impulses. Liefert true, wenn die
     // Crashkamera startet.
@@ -75,7 +86,8 @@ public:
 
 private:
     bool start(Mode mode, const ChaseTarget& car, const GroundSource* ground, const TrackCollision* collision);
-    void place_shot(const ChaseTarget& car, const GroundSource* ground, const TrackCollision* collision);
+    // false: von keinem Standpunkt aus zu sehen, view_ bleibt.
+    bool place_shot(const ChaseTarget& car, const GroundSource* ground, const TrackCollision* collision);
     void aim(const ChaseTarget& car);
 
     int level_ = 0x80;
@@ -88,6 +100,7 @@ private:
     bool crashed_ = false;  // car+0x38
     float crash_time_ = 0;  // car+0x4c8
     FlightPrediction prediction_;
+    RoadAhead road_;
     CameraView view_;
 };
 

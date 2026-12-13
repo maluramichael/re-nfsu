@@ -99,6 +99,7 @@ void ChaseCamera::update(const ChaseTarget& target, float dt) {
         const int level = jump_.level();
         jump_ = JumpCamera{};
         jump_.set_level(level);
+        jump_.set_road(road_);
         mover_.restart();
         car.acceleration = {};
         have_prev_ = false;

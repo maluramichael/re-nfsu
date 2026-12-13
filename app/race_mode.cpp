@@ -152,6 +152,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     const Vehicle& player = *sim_->racer(0).vehicle;
     chase_ = std::make_unique<ChaseCamera>(player.info());
     chase_->set_ground(&sim_->collision());
+    chase_->set_jump_road([this](Vec3 from, float meters, RoadPoint& road) {
+        return road_ahead(sim_->race().route(), from, meters, road);
+    });
     chase_->set_pov(chosen.drive_camera);
     chase_->set_jump_camera_level(chosen.jump_camera);
     chase_->cut();

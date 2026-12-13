@@ -60,7 +60,7 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 
 | Punkt | Hier | Original | Grund |
 |---|---|---|---|
-| Standpunkt der Sprungkamera | 53 m voraus längs der waagrechten Fahrtrichtung, 8 m seitlich, Boden + 1 m, Sichtprüfung, sonst andere Seite ungeprüft | Straßenrand +-2 m eines Routenknotens rund 75 m voraus (`0x42c6d0` Fall 0xf, Knotenbreiten über vtable `0x6c8f5c`) | Straßenbreiten der Routenknoten sind nicht geladen |
+| Standpunkt der Sprungkamera | Route 75 m voraus (sonst 55, 35 m, dann Straßenmitte), 2 m vor der Wand quer zur Route, ohne Wand 8 m neben der Mitte, Boden + 1 m; Sicht gegen Wände und Decken, ohne freien Standpunkt startet die Sonderkamera nicht | Straßenrand +-2 m eines Routenknotens rund 75 m voraus (`0x42c6d0` Fall 0xf, Knotenbreiten über vtable `0x6c8f5c`); Sichtlinie muss in der Straße bleiben (`0x457300`, `0x457180`), sonst andere Seite ungeprüft (`0x42cf12`) | Straßenbreiten der Routenknoten sind nicht geladen; ungeprüft landete die Kamera hinter Mauern (#3993) |
 | Sichtfeld der Sprungkamera | `2 * atan2(Abstand, 0.25 * 30 m)` | `0x485c00` mit Spline- und Federmodell des TrackCarCameraMover | Datenquelle von `local_70` nicht verfolgt |
 | Landeansicht (Mover 0x10) | gleicher Standpunkt, beim Wechsel neu gesetzt | eigener Mover | wie oben |
 | Flugvorhersage | Struktur und Konstanten belegt; Zeitversatz bei Start in der Luft (`fStack_84`) nicht übernommen | `0x429cf0` | Ghidra-Ausgabe an der Stelle widersprüchlich |

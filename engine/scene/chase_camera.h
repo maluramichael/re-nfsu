@@ -43,6 +43,8 @@ public:
 
     // Rückblick, solange gehalten (mover+0x45).
     void set_look_back(bool on) { mover_.set_look_back(on); }
+    // Route für den Standpunkt der Sprungkamera (camera_jump.h).
+    void set_jump_road(RoadAhead road) { road_ = std::move(road), jump_.set_road(road_); }
     // Sprungkamera: Stufe 0..255 ([0x78a3fa], 0x80 Standard, 0 aus).
     void set_jump_camera_level(int level) { jump_.set_level(level); }
     // Stoß gegen ein anderes Auto (Impuls). Startet ab 35 die Crashkamera, ab 30 gilt das Auto als verunfallt.
@@ -82,6 +84,7 @@ private:
     JumpCamera jump_;
     const GroundSource* ground_ = nullptr;
     const TrackCollision* collision_ = nullptr;
+    RoadAhead road_;
 
     std::array<int, 4> slots_ = {0, 1, 2, 4};  // 0x758928
     int slot_ = 0;                             // 0x758938

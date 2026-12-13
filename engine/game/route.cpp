@@ -204,6 +204,17 @@ RouteSample Route::at(float distance, float lateral) const {
     return r;
 }
 
+bool road_ahead(const Route& route, Vec3 from, float meters, RoadPoint& out) {
+    constexpr float kOnRoute = 20.0f;
+    const RouteSample here = route.project(from);
+    if (here.off_route > kOnRoute) return false;
+    float d = here.distance + meters;
+    if (d > route.length()) d = route.closed() ? d - route.length() : route.length();
+    const RouteSample there = route.at(d);
+    out = {there.point, lateral_axis(there.tangent)};
+    return true;
+}
+
 float Route::wrap_distance(float a, float b) const {
     float d = a - b;
     if (closed_) {
