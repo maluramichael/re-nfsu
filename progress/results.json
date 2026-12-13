@@ -324,6 +324,7 @@
   "vehicle_acceleration",
   "vehicle_braking",
   "vehicle_collide_cars",
+  "vehicle_corner_roll",
   "vehicle_cornering",
   "vehicle_crash_camera",
   "vehicle_deterministic",
