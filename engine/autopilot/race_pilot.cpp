@@ -20,14 +20,27 @@ void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
 }
 
-// #4008: L1RA nordwärts auf die Baustellenrampe (Strecke 1006 rückwärts). Dahinter steht XB_CONSTRUCTIONSECTIONB,
-// ein Modell ohne Kollision mit Unterkante z 60,5. Serienauto und Stufe 3 fliegen darunter durch (z bis 57), das
-// Über-Auto ab etwa 200 km/h mittendurch; der Fahrer hält davor höchstens 162 km/h.
-constexpr float kRampSpeed = 45.0f;  // m/s
-bool before_construction_ramp(const RaceSimulation& sim, const Vehicle& car) {
+// Kuppen und Rampen, hinter denen nur das Über-Auto fliegt (Serienauto bleibt unten): Kasten davor, Fahrtrichtung und
+// Höchsttempo. #4008: Baustellenrampe in L1RA, dahinter XB_CONSTRUCTIONSECTIONB ohne Kollision (Unterkante z 60,5).
+// #4013: Die Verfolgerkamera flog mit dem Auto durch Brückenträger (Kuppe bei x 960) und durch Rohre (1102 rückwärts).
+struct Crest {
+    Vec3 lo, hi;
+    Vec3 heading;
+    float speed;  // m/s
+};
+constexpr Crest kCrests[] = {
+    {{600, -420, 0}, {740, -180, 50}, {0, 1, 0}, 45.0f},
+    {{955, -630, 0}, {1330, -585, 66}, {-1, 0, 0}, 52.0f},
+    {{1340, -310, 0}, {1545, -240, 67}, {1, 0, 0}, 42.0f},
+};
+
+bool too_fast_for_crest(const RaceSimulation& sim, const Vehicle& car) {
+    if (sim.track_info().region.rfind("L1R", 0) != 0) return false;  // Stadtstrecken, gleiche Koordinaten
     const Vec3 p = car.position();
-    return sim.track_info().region == "L1RA" && car.forward().y > 0 && p.x > 600 && p.x < 740 && p.y > -420 &&
-           p.y < -180 && p.z < 50;
+    return std::any_of(std::begin(kCrests), std::end(kCrests), [&](const Crest& c) {
+        return car.speed() > c.speed && dot(car.forward(), c.heading) > 0 && p.x > c.lo.x && p.x < c.hi.x &&
+               p.y > c.lo.y && p.y < c.hi.y && p.z > c.lo.z && p.z < c.hi.z;
+    });
 }
 
 ActionState pad(const VehicleControls& c) {
@@ -108,7 +121,7 @@ ActionState RacePilot::drive(float dt) {
 ActionState RacePilot::drive_road(RoadPlanner& road, float dt) {
     VehicleControls c = road.drive(dt);
     const Vehicle& car = *sim_.racer(0).vehicle;
-    if (car.speed() > kRampSpeed && before_construction_ramp(sim_, car)) c.throttle = 0, c.brake = 1, c.nitrous = false;
+    if (too_fast_for_crest(sim_, car)) c.throttle = 0, c.brake = 1, c.nitrous = false;
     ActionState s = pad(c);
     nitro_held_ = c.nitrous && !nitro_held_;  // Taste: einmal drücken, dann loslassen
     set(s, GameAction::Nitrous, nitro_held_);

@@ -1,6 +1,7 @@
 // Menülogik des Autopiloten (autopilot/menu_pilot) auf den Originalpaketen ohne Grafik, nur mit Menütasten und
 // Zeichen. Reiner Logiktest, was die Rennen angeht: ihre Ergebnisse sind hier vorgegeben (win_event). Den Fahrer
 // prüfen career_tournament_drive, drag_career_pilot und drift_autopilot.
+#include <cstdio>
 #include <memory>
 #include <string>
 
@@ -160,17 +161,17 @@ NFSU_TEST(autopilot_viewing_pace) {
     check(viewer.update(film, 1.5f).key.has_value(), "Intro vor dem ersten Menü wird trotzdem übersprungen");
 }
 
-// #4008: Auf der Baustellenrampe in L1RA (Strecke 1006 rückwärts) flog das Über-Auto durch das Gebäude dahinter
-// (Modell ohne Kollision, Unterkante z 60,5). Der Autopilot geht vorher vom Gas; das Auto fliegt unten durch.
-NFSU_TEST_DATA(autopilot_construction_ramp) {
-    const Fpu24 fpu;
+namespace {
+
+// Höchste Lage des Über-Autos im Fenster hinter einer Kuppe; -1, wenn das Auto nicht durchkommt.
+float flight_height(const std::string& game_dir, int track, bool reverse, Vec3 lo, Vec3 hi) {
     struct Source final : InputSource {
         ActionState state;
         void poll(ActionState& s) override { s = state; }
     };
     RaceSetup setup;
-    setup.track_id = 1006;
-    setup.reverse = true;
+    setup.track_id = track;
+    setup.reverse = reverse;
     setup.player_car = "GOLF";
     setup.upgrades = UpgradeSpec::all(3);
     setup.over_car = kAutopilotCar;
@@ -182,18 +183,31 @@ NFSU_TEST_DATA(autopilot_construction_ramp) {
     Source* wheel = source.get();
     input.add_source(std::move(source));
     input.set_automatic(true);
-    float highest = 0;
-    bool passed = false;
-    for (int i = 0; i < 60 * 90 && !passed; ++i) {
+    float highest = -1;
+    for (int i = 0; i < 60 * 120; ++i) {
         wheel->state = pilot.drive(1.0f / 60);
         input.update();
         sim.set_player_controls(input.controls());
         sim.update(1.0f / 60);
         sim.take_events();
         const Vec3 p = car.position();
-        if (p.x > 540 && p.x < 680 && p.y > -100 && p.y < -55 && p.z > 35) highest = (std::max)(highest, p.z);
-        passed = highest > 0 && p.y >= -55;
+        if (p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y && p.z > lo.z) highest = (std::max)(highest, p.z);
     }
-    check(passed, "das Auto kommt an der Baustelle vorbei");
-    check(highest < 58, "Flughöhe an der Baustelle " + std::to_string(highest));
+    return highest;
+}
+
+}  // namespace
+
+// #4008, #4013: An drei Kuppen flog das Über-Auto, wo das Serienauto am Boden bleibt: durch das Gebäude hinter der
+// Baustellenrampe und mit der Verfolgerkamera durch Rohre und Brückenträger. Der Autopilot geht vorher vom Gas.
+NFSU_TEST_DATA(autopilot_construction_ramp) {
+    const Fpu24 fpu;
+    const auto below = [&](int track, bool reverse, Vec3 lo, Vec3 hi, float limit, const char* name) {
+        const float z = flight_height(game_dir, track, reverse, lo, hi);
+        std::printf("     %s: hoechstens z %.1f\n", name, z);
+        check(z >= 0 && z < limit, name);
+    };
+    below(1006, true, {540, -100, 35}, {680, -55, 0}, 58.0f, "Baustellenrampe 1006 rueckwaerts");
+    below(1002, false, {870, -640, 0}, {890, -580, 0}, 28.0f, "Kuppe vor den Traegern 1002");
+    below(1102, true, {1570, -300, 0}, {1600, -250, 0}, 68.0f, "Rampe 1102 rueckwaerts");
 }
