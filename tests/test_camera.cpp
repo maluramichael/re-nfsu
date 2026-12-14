@@ -12,6 +12,7 @@
 #include "game/race_simulation.h"
 #include "physics/car_info.h"
 #include "physics/ground.h"
+#include "physics/track_collision.h"
 #include "physics/vehicle.h"
 #include "scene/camera_cubic.h"
 #include "scene/camera_cubic_mover.h"
@@ -180,6 +181,24 @@ NFSU_TEST_DATA(camera_chase_steady_state) {
     const float tz = -5.8f * camera::tan16(3040) + 3.45f;
     check(close_to(cam.look_target().z, tz, 1e-3f), say("Ansicht 4: Blickhöhe %.3f (%.3f)", cam.look_target().z, tz));
     check(close_to(cam.eye().z, 3.45f, 1e-3f), "Ansicht 4: Augenhöhe 3.45");
+}
+
+// Der Fahrzeug-Ursprung liegt auf Fahrbahnhöhe, an diesen zwei Stellen auf 1102 knapp 1 cm darunter. Der Strahl zum
+// Auge traf dort sofort die Straße, das Auge klappte für ein Bild senkrecht über das Auto (#3993).
+NFSU_TEST_DATA(camera_chase_origin_under_road) {
+    const TrackCollision road = TrackCollision::load(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1102.lzc")));
+    for (const Vec3& at : {Vec3{2315.43f, -69.91f, 50.89f}, Vec3{2315.43f, -70.92f, 50.93f}}) {
+        ChaseCamera cam(find_car_info(cars(game_dir), "GOLF"));
+        cam.set_ground(&road);
+        ChaseTarget car;
+        car.position = at;
+        car.forward = {0, -1, 0};
+        car.left = {1, 0, 0};
+        car.velocity = {0, -60, 0};
+        cam.update(car, kDt);
+        const float behind = std::hypot(cam.eye().x - at.x, cam.eye().y - at.y);
+        check(behind > 4.0f, say("Auge %.2f m hinter dem Auto, %.2f m darüber", behind, cam.eye().z - at.z));
+    }
 }
 
 NFSU_TEST_DATA(camera_chase_acceleration_lag) {

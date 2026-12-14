@@ -22,6 +22,7 @@ constexpr uint16_t kFovTable[6] = {0x32dc, 0x32dc, 0x4000, 0x4000, 0x32dc, 0};
 
 // Wandprüfung 0x483b90 / 0x4838e0 / 0x441030.
 constexpr float kSweepTrim = 0.01f;  // 0x6b6c80
+constexpr float kSweepLift = 0.5f;  // eigene Regel, siehe clip_against_world
 constexpr float kWallGap = 0.7f;     // 0x6b6c98 (Boden), 0x4838d0 -> 0x6b6c88 (Wände, vtable+0x2c)
 constexpr float kCarGap = 0.7f;      // 0x6b6c84
 constexpr int kPushPasses = 3;
@@ -178,12 +179,15 @@ CubicCameraMover::Frame CubicCameraMover::set_desired(const CameraRow& row, cons
 void CubicCameraMover::clip_against_world(const ChaseTarget& car, const TrackCollision& collision, Vec3& eye) const {
     const Vec3 from = car.position;  // 0x483b90 mit ecx = 0: car+0x60
     // 0x441030 (Modus 1): erstes Polygon zwischen Auto und Auge, Auge davor um 0.01 zurück.
+    // Eigene Regel: Der Strahl startet 0,5 m über dem Ursprung des Autos. Der liegt auf Fahrbahnhöhe, teils knapp
+    // darunter; dann traf der Strahl sofort die Straße und das Auge klappte für ein Bild senkrecht über das Auto.
+    const Vec3 start = from + Vec3{0, 0, kSweepLift};
     SegmentHit hit;
-    const Vec3 span = eye - from;
+    const Vec3 span = eye - start;
     const float len = std::sqrt(dot(span, span));
-    if (len > 0 && collision.sweep(from, eye, polygon_kind::All, hit)) {
+    if (len > 0 && collision.sweep(start, eye, polygon_kind::All, hit)) {
         const float d = hit.t * len - kSweepTrim;
-        eye = from + span * ((d > 0 ? d : 0) / len);
+        eye = start + span * ((d > 0 ? d : 0) / len);
     }
     // 0x4838e0: bis zu 3 Durchgänge. Ein Polygon zählt, wenn das Auge senkrecht über seiner Fläche liegt
     // (PointInShaft 0x440200) und der Abstand zur Ebene in [0, 0.7) ist; geschoben wird um (0.7 - Abstand)
