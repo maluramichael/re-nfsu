@@ -201,6 +201,38 @@ NFSU_TEST_DATA(camera_chase_origin_under_road) {
     }
 }
 
+// Die Sprungkamera steht an der Fahrbahn und wird überflogen, sie endet. Die Verfolgerkamera übernahm von dort und zog
+// unter dem Auto durch, dort klappte der Mindestabstand das Auge für zwei Bilder senkrecht darüber (#3993).
+NFSU_TEST_DATA(camera_jump_handover_below_car) {
+    struct Flat final : GroundSource {
+        bool query(const Vec3&, GroundHit& out) const override {
+            out = GroundHit{0.0f, {0, 0, 1}, false};
+            return true;
+        }
+    } flat;
+    ChaseCamera cam(find_car_info(cars(game_dir), "GOLF"));
+    cam.set_ground(&flat);
+    for (int i = 0; i < 30; ++i) {  // Absprung
+        const float t = static_cast<float>(i) * kDt;
+        ChaseTarget car = cruising(40.0f * t, 40.0f);
+        car.position.z = 0.5f + 12.0f * t - 4.9f * t * t;
+        car.velocity.z = 12.0f - 9.8f * t;
+        car.wheels_on_ground = 0;
+        cam.update(car, kDt);
+    }
+    check(cam.special_mode() != 0, "Sprungkamera steht");
+    const Vec3 stand = cam.eye();
+    ChaseTarget car = cruising(stand.x, 40.0f);
+    car.position = {stand.x, stand.y - 2.0f, stand.z + 7.0f};  // 7 m darüber
+    car.wheels_on_ground = 0;
+    int below = 0;
+    for (int i = 0; i < 30; ++i, car.position.x += 40.0f * kDt) {
+        cam.update(car, kDt);
+        if (cam.eye().z < car.position.z - 0.5f) ++below;
+    }
+    check(cam.special_mode() == 0 && below == 0, say("nach der Sprungkamera %d Bilder unter dem Auto", below));
+}
+
 NFSU_TEST_DATA(camera_chase_acceleration_lag) {
     // Längsbeschleunigung 4 m/s²: Auge -0.15 * 4 = -0.6 m weiter hinten, Blickpunkt -0.06 * 4 = -0.24 m.
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");

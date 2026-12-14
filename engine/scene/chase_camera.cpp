@@ -77,6 +77,12 @@ Mat4 ChaseCamera::projection(float width, float height) const {
 }
 
 void ChaseCamera::take_over() {
+    // Eigene Regel (#3993): Liegt das Auge unter dem Auto (überflogen), wird geschnitten statt übergeblendet. Der
+    // Übergang zöge unter dem Auto durch, dort klappt der Mindestabstand das Auge senkrecht darüber.
+    if (view_.eye.z < view_.target.z) {
+        mover_.restart(std::nullopt);
+        return;
+    }
     CameraHandover h;
     h.eye = view_.eye;
     h.eye_velocity = eye_velocity_;
