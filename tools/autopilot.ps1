@@ -56,15 +56,12 @@ if ($Record) {
 }
 else { $argv += " -turbo -mute" }
 
-# Läuft der Bildschirmschoner, gibt Windows kein Direct3D9-Gerät her: für die Dauer der Aufnahme aus (nicht
-# gespeichert, flags 0) und einen laufenden beenden.
-$saver = $null
-if ($Record) {
-	$saver = Add-Type -PassThru -Namespace Nfsu -Name Saver -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint flags);'
-	$saverWasOn = (Get-ItemProperty "HKCU:\Control Panel\Desktop").ScreenSaveActive -eq "1"
-	[void]$saver::SystemParametersInfo(0x11, 0, [IntPtr]::Zero, 0)
-	Get-Process | Where-Object { $_.Path -like "*.scr" } | Stop-Process -Force
-}
+# Läuft der Bildschirmschoner, gibt Windows kein Direct3D9-Gerät her, auch nicht für den Lauf ohne Bild: für die Dauer
+# des Laufs aus (nicht gespeichert, flags 0) und einen laufenden beenden.
+$saver = Add-Type -PassThru -Namespace Nfsu -Name Saver -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint flags);'
+$saverWasOn = (Get-ItemProperty "HKCU:\Control Panel\Desktop").ScreenSaveActive -eq "1"
+[void]$saver::SystemParametersInfo(0x11, 0, [IntPtr]::Zero, 0)
+Get-Process | Where-Object { $_.Path -like "*.scr" } | Stop-Process -Force
 if ($Overcar) { $argv += " -overcar $Overcar" }
 $env:NFSU_BACKGROUND = "1"
 $env:NFSU_PLAY_TO = if ($To) { "$To" } else { "" }
@@ -78,7 +75,7 @@ try {
 	if ($timedOut) { $p.Kill(); $p.WaitForExit() }
 }
 finally {
-	if ($saver -and $saverWasOn) { [void]$saver::SystemParametersInfo(0x11, 1, [IntPtr]::Zero, 0) }
+	if ($saverWasOn) { [void]$saver::SystemParametersInfo(0x11, 1, [IntPtr]::Zero, 0) }
 }
 $kept = Join-Path $work "run-$stamp.log"
 Copy-Item $log $kept -Force
