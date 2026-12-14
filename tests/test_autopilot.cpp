@@ -163,15 +163,25 @@ NFSU_TEST(autopilot_viewing_pace) {
 
 namespace {
 
-// Höchste Lage des Über-Autos im Fenster hinter einer Kuppe; -1, wenn das Auto nicht durchkommt.
-float flight_height(const std::string& game_dir, int track, bool reverse, Vec3 lo, Vec3 hi) {
+enum class Way { Forward, Backward };
+
+struct CrestCase {
+    int track = 0;
+    Way way = Way::Forward;
+    Vec3 lo{}, hi{};  // Fenster hinter der Kuppe
+    float limit = 0;  // höchste Lage des Serienautos plus Spiel
+    const char* name = "";
+};
+
+// Höchste Lage des Über-Autos im Fenster; -1, wenn das Auto nicht durchkommt.
+float flight_height(const std::string& game_dir, const CrestCase& spot) {
     struct Source final : InputSource {
         ActionState state;
         void poll(ActionState& s) override { s = state; }
     };
     RaceSetup setup;
-    setup.track_id = track;
-    setup.reverse = reverse;
+    setup.track_id = spot.track;
+    setup.reverse = spot.way == Way::Backward;
     setup.player_car = "GOLF";
     setup.upgrades = UpgradeSpec::all(3);
     setup.over_car = kAutopilotCar;
@@ -191,7 +201,8 @@ float flight_height(const std::string& game_dir, int track, bool reverse, Vec3 l
         sim.update(1.0f / 60);
         sim.take_events();
         const Vec3 p = car.position();
-        if (p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y && p.z > lo.z) highest = (std::max)(highest, p.z);
+        if (p.x > spot.lo.x && p.x < spot.hi.x && p.y > spot.lo.y && p.y < spot.hi.y && p.z > spot.lo.z)
+            highest = (std::max)(highest, p.z);
     }
     return highest;
 }
@@ -202,12 +213,14 @@ float flight_height(const std::string& game_dir, int track, bool reverse, Vec3 l
 // Baustellenrampe und mit der Verfolgerkamera durch Rohre und Brückenträger. Der Autopilot geht vorher vom Gas.
 NFSU_TEST_DATA(autopilot_construction_ramp) {
     const Fpu24 fpu;
-    const auto below = [&](int track, bool reverse, Vec3 lo, Vec3 hi, float limit, const char* name) {
-        const float z = flight_height(game_dir, track, reverse, lo, hi);
-        std::printf("     %s: hoechstens z %.1f\n", name, z);
-        check(z >= 0 && z < limit, name);
+    const CrestCase spots[] = {
+        {1006, Way::Backward, {540, -100, 35}, {680, -55, 0}, 58.0f, "Baustellenrampe 1006 rueckwaerts"},
+        {1002, Way::Forward, {870, -640, 0}, {890, -580, 0}, 28.0f, "Kuppe vor den Traegern 1002"},
+        {1102, Way::Backward, {1570, -300, 0}, {1600, -250, 0}, 68.0f, "Rampe 1102 rueckwaerts"},
     };
-    below(1006, true, {540, -100, 35}, {680, -55, 0}, 58.0f, "Baustellenrampe 1006 rueckwaerts");
-    below(1002, false, {870, -640, 0}, {890, -580, 0}, 28.0f, "Kuppe vor den Traegern 1002");
-    below(1102, true, {1570, -300, 0}, {1600, -250, 0}, 68.0f, "Rampe 1102 rueckwaerts");
+    for (const CrestCase& spot : spots) {
+        const float z = flight_height(game_dir, spot);
+        std::printf("     %s: hoechstens z %.1f\n", spot.name, z);
+        check(z >= 0 && z < spot.limit, spot.name);
+    }
 }

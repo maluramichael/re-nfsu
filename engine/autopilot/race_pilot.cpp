@@ -24,9 +24,9 @@ void set(ActionState& s, GameAction a, bool on) {
 // Höchsttempo. #4008: Baustellenrampe in L1RA, dahinter XB_CONSTRUCTIONSECTIONB ohne Kollision (Unterkante z 60,5).
 // #4013: Die Verfolgerkamera flog mit dem Auto durch Brückenträger (Kuppe bei x 960) und durch Rohre (1102 rückwärts).
 struct Crest {
-    Vec3 lo, hi;
-    Vec3 heading;
-    float speed;  // m/s
+    Vec3 lo{}, hi{};
+    Vec3 heading{};
+    float speed = 0;  // m/s
 };
 constexpr Crest kCrests[] = {
     {{600, -420, 0}, {740, -180, 50}, {0, 1, 0}, 45.0f},
