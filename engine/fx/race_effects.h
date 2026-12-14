@@ -68,6 +68,8 @@ public:
     // 0x420b40 des Spiels läuft ebenso fest).
     void update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye, const Mat4& view);
     void camera_cut() { blur_.cut(); }
+    // Die Ansicht aus update() wurde vor der Anzeige verworfen: Unschärfe für die Ersatzansicht neu rechnen.
+    void replace_view(Vec3 eye, const Mat4& view);
 
     // Stoß eines Autos (0x465830). Einheiten vermutet: impulse in t*m/s, closing_speed in m/s.
     void contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity, float impulse, float closing_speed,
@@ -101,6 +103,8 @@ private:
     std::unique_ptr<EffectsRenderer> renderer_;
     PostProcess post_;
     SpeedBlur blur_;
+    SpeedBlur blur_before_;  // Stand vor dem letzten update
+    float view_dt_ = 0;
     SpeedBlurFrame frame_;
     std::vector<CarMarkers> markers_;
     std::vector<FlareLight> lamps_;

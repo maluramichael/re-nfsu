@@ -73,7 +73,9 @@ public:
     // Zeitlupe der Sonderkameras: Faktor für die Spielzeit (1 normal, 0.4 im Sprung).
     float time_scale() const { return jump_.time_scale(); }
     int special_mode() const { return jump_.mode(); }
-    void hide_jump() { jump_.hide(); }
+    // Das gezeichnete Bild zeigt das Auto nicht (Dächer und Requisiten ohne Kollision, #3993): Sonderkamera aus und
+    // Verfolgeransicht noch für dieses Bild, damit es neu gezeichnet werden kann.
+    void drop_jump();
     const CameraView& camera_view() const { return view_; }
     const CubicCameraMover& mover() const { return mover_; }
     const ImpactShake& shake() const { return shake_; }
@@ -96,6 +98,14 @@ private:
     Vec3 last_velocity_;
     bool have_velocity_ = false;
     bool pending_cut_ = true;
+
+    // Verfolger ab der jetzigen Ansicht neu anlegen (Übernahme aus der Sprungansicht).
+    void take_over();
+    void follow(const ChaseTarget& car, float dt);
+
+    bool jump_shown_ = false;  // letztes update() zeigte die Sonderkamera
+    bool jump_fresh_ = false;  // ... und erst seit diesem Bild: der Verfolger hat noch nichts verpasst
+    float last_dt_ = 0;
 
     CameraView view_;
     Vec3 look_target_;

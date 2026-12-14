@@ -24,7 +24,7 @@
 //  - Die Sicht wird gegen die ganze Kollision geprüft (Wände, Decken, Fahrbahnen) statt gegen die
 //    Straßenquerschnitte: auf dem vorhergesagten Flug alle 0.2 s bis zur ersten Wand im Flugweg, und nicht steiler
 //    als 45 Grad. Besteht kein Standpunkt, startet die Sonderkamera nicht. Wird das Auto während der Aufnahme
-//    verdeckt, endet sie (#3993).
+//    verdeckt, endet sie, und zwar bevor das verdeckte Bild gezeigt wird (ChaseCamera::drop_jump, #3993).
 //  - Ohne Route (set_road fehlt, Auto abseits): 53 m voraus längs der Fahrtrichtung, 8 m seitlich.
 //  - Das Sichtfeld: 2 * Atan2ToAngle16(Abstand, 0.25 * Größe) wie 0x485d.., Größe hier 30 m.
 #include <cstdint>
@@ -82,8 +82,8 @@ public:
     bool crashed() const { return crashed_; }
     // Zeitlupe (RaceManager+0x2e0): 0.4 während der Sonderkamera, höchstens 8 s ab ihrem Start.
     float time_scale() const;
-    // Das Bild zeigt das Auto nicht (Dächer und Requisiten ohne Kollision): beim nächsten update() beenden (#3993).
-    void hide() { hidden_ = true; }
+    // Sonderkamera sofort aus, ohne auf die Ende-Bedingungen zu warten (ChaseCamera::drop_jump).
+    void stop() { mode_ = None; }
     const CameraView& view() const { return view_; }
     const FlightPrediction& last_prediction() const { return prediction_; }
 
@@ -101,7 +101,6 @@ private:
     float slow_until_ = -1;
     float flight_end_ = 0;  // car+0x4c4
     bool crashed_ = false;  // car+0x38
-    bool hidden_ = false;
     float crash_time_ = 0;  // car+0x4c8
     FlightPrediction prediction_;
     RoadAhead road_;

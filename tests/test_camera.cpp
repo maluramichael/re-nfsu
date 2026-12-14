@@ -446,11 +446,30 @@ NFSU_TEST_DATA(camera_jump_abort) {
     int running = 0;
     for (int i = 0; i < 40; ++i) steep.update(j, kDt), running += steep.special_mode() != 0;
     check(running == 0, say("kein Neustart im selben Sprung (%d Bilder an)", running));
-    // hide_jump kommt aus dem Zeichnen.
-    ChaseCamera roofed = jumping();
-    roofed.hide_jump();
-    roofed.update(j, kDt);
-    check(roofed.special_mode() == 0, "verdeckt im Bild bricht die Sprungkamera ab");
+    // drop_jump kommt aus dem Zeichnen: noch im selben Bild steht die Ansicht da, als hätte es die Sonderkamera nie
+    // gegeben (sonst blitzt ein verdecktes Bild auf). Einmal beim Sprung, einmal bei der Crashkamera.
+    for (const bool crash : {false, true}) {
+        ChaseTarget car = j;
+        if (crash) car.wheels_on_ground = 4;
+        ChaseCamera roofed(rx7), plain(rx7);
+        roofed.set_ground(&ground);
+        plain.set_ground(&ground);
+        plain.set_jump_camera_level(0);
+        for (int i = 0; i < 16 && roofed.special_mode() == 0; ++i) {
+            if (crash && i == 4) {
+                roofed.notify_vehicle_impact(40.0f);
+                plain.notify_vehicle_impact(40.0f);
+            }
+            roofed.update(car, kDt);
+            plain.update(car, kDt);
+        }
+        check(roofed.special_mode() != 0, say("Sonderkamera läuft (Crash %d)", int(crash)));
+        roofed.drop_jump();
+        const Vec3 off_by = roofed.eye() - plain.eye();
+        check(roofed.special_mode() == 0 && dot(off_by, off_by) < 1e-6f,
+              say("verworfenes Bild zeigt die Verfolgerkamera (Crash %d, Abstand %.2f m)", int(crash),
+                  std::sqrt(dot(off_by, off_by))));
+    }
 }
 
 NFSU_TEST_DATA(camera_race_sim_1001) {

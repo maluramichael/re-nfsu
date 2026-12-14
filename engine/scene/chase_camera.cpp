@@ -76,6 +76,38 @@ Mat4 ChaseCamera::projection(float width, float height) const {
     return game_projection(view_.fov, width, height, view_.near_plane, view_.far_plane);
 }
 
+void ChaseCamera::take_over() {
+    CameraHandover h;
+    h.eye = view_.eye;
+    h.eye_velocity = eye_velocity_;
+    h.target = view_.target;
+    h.target_velocity = target_velocity_;
+    h.fov = static_cast<float>(view_.fov);
+    mover_.restart(h);
+}
+
+void ChaseCamera::follow(const ChaseTarget& car, float dt) {
+    mover_.update(car, dt, collision_);
+    view_ = mover_.view();
+    // CubicCameraMover::Update 0x48c17c: ApplyCameraShake auf die fertige Ansicht.
+    view_.view = shake_.apply(view_.view, time_scale());
+    // Blickachse der gedrehten Ansicht (Spalte 2 der Ansichtsmatrix) als Blickpunkt.
+    const Vec3 d = view_.target - view_.eye;
+    const float dist = std::sqrt(dot(d, d));
+    const Vec3 axis = {view_.view.m[0][2], view_.view.m[1][2], view_.view.m[2][2]};
+    look_target_ = view_.eye + axis * (dist > 1e-3f ? dist : 1.0f);
+}
+
+void ChaseCamera::drop_jump() {
+    if (!jump_.active()) return;
+    jump_.stop();
+    if (!jump_fresh_) take_over();
+    follow(last_, last_dt_);
+    jump_shown_ = false;
+    prev_eye_ = view_.eye;
+    prev_target_ = view_.target;
+}
+
 void ChaseCamera::update(const ChaseTarget& target, float dt) {
     ChaseTarget car = target;
     if (car.velocity_horizontal_only && have_last_ && dt > 0 && !pending_cut_)
@@ -111,31 +143,18 @@ void ChaseCamera::update(const ChaseTarget& target, float dt) {
 
     const bool jump_was_active = jump_.active();
     const bool ended = jump_.update(car, dt, ground_, collision_);
-    if (ended || (jump_was_active && !jump_.active())) {
-        // 0x42ddc0 -> 0x42c670: neue Verfolgerkamera, die aus der Sprungansicht übernimmt (ab 20 m springt sie).
-        CameraHandover h;
-        h.eye = view_.eye;
-        h.eye_velocity = eye_velocity_;
-        h.target = view_.target;
-        h.target_velocity = target_velocity_;
-        h.fov = static_cast<float>(view_.fov);
-        mover_.restart(h);
-    }
+    // 0x42ddc0 -> 0x42c670: neue Verfolgerkamera, die aus der Sprungansicht übernimmt (ab 20 m springt sie).
+    if (ended || (jump_was_active && !jump_.active())) take_over();
 
     if (jump_.active()) {
         view_ = jump_.view();
         look_target_ = view_.target;
     } else {
-        mover_.update(car, dt, collision_);
-        view_ = mover_.view();
-        // CubicCameraMover::Update 0x48c17c: ApplyCameraShake auf die fertige Ansicht.
-        view_.view = shake_.apply(view_.view, time_scale());
-        // Blickachse der gedrehten Ansicht (Spalte 2 der Ansichtsmatrix) als Blickpunkt.
-        const Vec3 d = view_.target - view_.eye;
-        const float dist = std::sqrt(dot(d, d));
-        const Vec3 axis = {view_.view.m[0][2], view_.view.m[1][2], view_.view.m[2][2]};
-        look_target_ = view_.eye + axis * (dist > 1e-3f ? dist : 1.0f);
+        follow(car, dt);
     }
+    jump_fresh_ = jump_.active() && !jump_shown_;
+    jump_shown_ = jump_.active();
+    last_dt_ = dt;
 
     // Camera::SetCameraMatrix 0x47d070: Geschwindigkeit von Auge und Blickpunkt für Übernahmen.
     if (have_prev_ && dt > 0) {

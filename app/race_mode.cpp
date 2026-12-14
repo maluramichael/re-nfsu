@@ -723,10 +723,18 @@ void RaceSession::draw() {
     };
     city_->draw(d3d, textures_, view);
     // Eigene Regel (#3993): Liegt die Sonderkamera hinter etwas, das nur das Bild kennt (Dächer, Requisiten), endet
-    // sie. Geprüft wird ein Rechteck knapp vor dem Auto, unter 60 Prozent sichtbar heißt verdeckt.
+    // sie, und das Bild wird mit der Verfolgerkamera neu gezeichnet. Geprüft wird ein Rechteck knapp vor dem Auto,
+    // unter 60 Prozent sichtbar heißt verdeckt.
     if (chase_->special_mode() != 0 &&
-        visible_share(d3d, view.view, view.projection, {in_front_of(player, view.eye), 1.2f, 0.7f}) < 0.6f)
-        chase_->hide_jump();
+        visible_share(d3d, view.view, view.projection, {in_front_of(player, view.eye), 1.2f, 0.7f}) < 0.6f) {
+        fx_->end_scene();
+        chase_->drop_jump();
+        fx_->replace_view(chase_->eye(), chase_->view());
+        // Ohne Unschärfe löscht niemand die Tiefe des verworfenen Bildes.
+        d3d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear_color(), 1.0f, 0);
+        draw();  // ohne Sonderkamera, also ohne zweite Prüfung
+        return;
+    }
     fx_->draw_overlays(view.view, view.projection, width);
     fx_->end_scene();
 

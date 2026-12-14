@@ -126,6 +126,8 @@ void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye
     if (device_->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) post_.release();
 
     cars_ = cars;
+    blur_before_ = blur_;
+    view_dt_ = dt;
     frame_ = blur_.update(eye, view, dt, options_.force_special_camera);
     log_status(dt);
     if (!options_.particles) return;
@@ -174,6 +176,11 @@ void RaceEffects::contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity,
                           int surf) {
     if (!options_.particles) return;
     car_fx_->contact(int(car) + 1, position, normal, velocity, surf, impulse, closing_speed);
+}
+
+void RaceEffects::replace_view(Vec3 eye, const Mat4& view) {
+    blur_ = blur_before_;
+    frame_ = blur_.update(eye, view, view_dt_, options_.force_special_camera);
 }
 
 bool RaceEffects::begin_scene(uint32_t clear_argb) {
