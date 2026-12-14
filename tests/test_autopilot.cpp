@@ -1,17 +1,22 @@
 // Menülogik des Autopiloten (autopilot/menu_pilot) auf den Originalpaketen ohne Grafik, nur mit Menütasten und
 // Zeichen. Reiner Logiktest, was die Rennen angeht: ihre Ergebnisse sind hier vorgegeben (win_event). Den Fahrer
 // prüfen career_tournament_drive, drag_career_pilot und drift_autopilot.
+#include <memory>
 #include <string>
 
 #include "assets/chunk.h"
 #include "autopilot/autopilot.h"
 #include "autopilot/menu_pilot.h"
+#include "autopilot/race_pilot.h"
 #include "check.h"
 #include "config/settings.h"
 #include "core/file.h"
+#include "fpu24.h"
 #include "frontend/front_end_flow.h"
 #include "game/career.h"
 #include "game/profiles.h"
+#include "game/race_simulation.h"
+#include "physics/vehicle.h"
 #include "temp_folder.h"
 
 using namespace nfsu;
@@ -153,4 +158,42 @@ NFSU_TEST(autopilot_viewing_pace) {
     autopilot::Autopilot viewer{watching};
     check(!viewer.update(film, 0.6f).key.has_value(), "Zuschauen: viermal so lange bis zur Taste");
     check(viewer.update(film, 1.5f).key.has_value(), "Intro vor dem ersten Menü wird trotzdem übersprungen");
+}
+
+// #4008: Auf der Baustellenrampe in L1RA (Strecke 1006 rückwärts) flog das Über-Auto durch das Gebäude dahinter
+// (Modell ohne Kollision, Unterkante z 60,5). Der Autopilot geht vorher vom Gas; das Auto fliegt unten durch.
+NFSU_TEST_DATA(autopilot_construction_ramp) {
+    const Fpu24 fpu;
+    struct Source final : InputSource {
+        ActionState state;
+        void poll(ActionState& s) override { s = state; }
+    };
+    RaceSetup setup;
+    setup.track_id = 1006;
+    setup.reverse = true;
+    setup.player_car = "GOLF";
+    setup.upgrades = UpgradeSpec::all(3);
+    setup.over_car = kAutopilotCar;
+    RaceSimulation sim(game_dir, setup);
+    const Vehicle& car = *sim.racer(0).vehicle;
+    autopilot::RacePilot pilot(sim);
+    PlayerInput input;
+    auto source = std::make_unique<Source>();
+    Source* wheel = source.get();
+    input.add_source(std::move(source));
+    input.set_automatic(true);
+    float highest = 0;
+    bool passed = false;
+    for (int i = 0; i < 60 * 90 && !passed; ++i) {
+        wheel->state = pilot.drive(1.0f / 60);
+        input.update();
+        sim.set_player_controls(input.controls());
+        sim.update(1.0f / 60);
+        sim.take_events();
+        const Vec3 p = car.position();
+        if (p.x > 540 && p.x < 680 && p.y > -100 && p.y < -55 && p.z > 35) highest = (std::max)(highest, p.z);
+        passed = highest > 0 && p.y >= -55;
+    }
+    check(passed, "das Auto kommt an der Baustelle vorbei");
+    check(highest < 58, "Flughöhe an der Baustelle " + std::to_string(highest));
 }

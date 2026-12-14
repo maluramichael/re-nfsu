@@ -20,6 +20,16 @@ void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
 }
 
+// #4008: L1RA nordwärts auf die Baustellenrampe (Strecke 1006 rückwärts). Dahinter steht XB_CONSTRUCTIONSECTIONB,
+// ein Modell ohne Kollision mit Unterkante z 60,5. Serienauto und Stufe 3 fliegen darunter durch (z bis 57), das
+// Über-Auto ab etwa 200 km/h mittendurch; der Fahrer hält davor höchstens 162 km/h.
+constexpr float kRampSpeed = 45.0f;  // m/s
+bool before_construction_ramp(const RaceSimulation& sim, const Vehicle& car) {
+    const Vec3 p = car.position();
+    return sim.track_info().region == "L1RA" && car.forward().y > 0 && p.x > 600 && p.x < 740 && p.y > -420 &&
+           p.y < -180 && p.z < 50;
+}
+
 ActionState pad(const VehicleControls& c) {
     ActionState s;
     s.value[static_cast<size_t>(GameAction::Throttle)] = c.throttle;
@@ -96,7 +106,9 @@ ActionState RacePilot::drive(float dt) {
 }
 
 ActionState RacePilot::drive_road(RoadPlanner& road, float dt) {
-    const VehicleControls c = road.drive(dt);
+    VehicleControls c = road.drive(dt);
+    const Vehicle& car = *sim_.racer(0).vehicle;
+    if (car.speed() > kRampSpeed && before_construction_ramp(sim_, car)) c.throttle = 0, c.brake = 1, c.nitrous = false;
     ActionState s = pad(c);
     nitro_held_ = c.nitrous && !nitro_held_;  // Taste: einmal drücken, dann loslassen
     set(s, GameAction::Nitrous, nitro_held_);
