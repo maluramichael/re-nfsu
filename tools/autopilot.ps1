@@ -56,12 +56,16 @@ if ($Record) {
 }
 else { $argv += " -turbo -mute" }
 
-# Läuft der Bildschirmschoner, gibt Windows kein Direct3D9-Gerät her, auch nicht für den Lauf ohne Bild: für die Dauer
-# des Laufs aus (nicht gespeichert, flags 0) und einen laufenden beenden.
+# Läuft der Bildschirmschoner, gibt Windows kein Direct3D9-Gerät her, auch nicht für den Lauf ohne Bild. Wirksam ist
+# das Beenden von *.scr, während des ganzen Laufs immer wieder. Das Abschalten per SystemParametersInfo (nicht
+# gespeichert, flags 0) schlägt in manchen Umgebungen fehl (Fehler 329, Ursache offen), darauf ist kein Verlass.
 $saver = Add-Type -PassThru -Namespace Nfsu -Name Saver -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint flags);'
 $saverWasOn = (Get-ItemProperty "HKCU:\Control Panel\Desktop").ScreenSaveActive -eq "1"
-[void]$saver::SystemParametersInfo(0x11, 0, [IntPtr]::Zero, 0)
-Get-Process | Where-Object { $_.Path -like "*.scr" } | Stop-Process -Force
+function Disable-Saver {
+	[void]$saver::SystemParametersInfo(0x11, 0, [IntPtr]::Zero, 0)
+	Get-Process | Where-Object { $_.Path -like "*.scr" } | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+Disable-Saver
 if ($Overcar) { $argv += " -overcar $Overcar" }
 $env:NFSU_BACKGROUND = "1"
 $env:NFSU_PLAY_TO = if ($To) { "$To" } else { "" }
@@ -71,11 +75,17 @@ $clock = [System.Diagnostics.Stopwatch]::StartNew()
 try {
 	$p = Start-Process $exe -ArgumentList $argv -WorkingDirectory $bin -WindowStyle Minimized -PassThru
 	$null = $p.Handle  # sonst bleibt ExitCode leer
-	$timedOut = -not $p.WaitForExit($TimeoutMinutes * 60 * 1000)
-	if ($timedOut) { $p.Kill(); $p.WaitForExit() }
+	$timedOut = $false
+	while (-not $p.WaitForExit(30000)) {
+		Disable-Saver
+		if ($clock.Elapsed.TotalMinutes -ge $TimeoutMinutes) { $timedOut = $true; $p.Kill(); $p.WaitForExit(); break }
+	}
 }
 finally {
-	if ($saverWasOn) { [void]$saver::SystemParametersInfo(0x11, 1, [IntPtr]::Zero, 0) }
+	# Läuft noch ffmpeg, nimmt ein anderer Lauf auf: der schaltet ihn selbst wieder ein.
+	if ($saverWasOn -and -not (Get-Process ffmpeg -ErrorAction SilentlyContinue)) {
+		[void]$saver::SystemParametersInfo(0x11, 1, [IntPtr]::Zero, 0)
+	}
 }
 $kept = Join-Path $work "run-$stamp.log"
 Copy-Item $log $kept -Force
