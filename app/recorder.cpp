@@ -63,13 +63,18 @@ Recorder::~Recorder() {
 void Recorder::frame(Device& device) {
     if (failed_ || !pipe_) return;
     mixer_.render(samples_.data(), samples_.size() / 2);
-    bool ok = std::fwrite(samples_.data(), 2, samples_.size(), audio_.get()) == samples_.size();
-    ok = ok && device.read_back_buffer(pixels_) && pixels_.size() == size_t(kWidth) * kHeight * 4;
     DWORD written = 0;
-    ok = ok && WriteFile(pipe_, pixels_.data(), DWORD(pixels_.size()), &written, nullptr) && written == pixels_.size();
-    if (!ok) {
+    const char* broken = nullptr;
+    if (std::fwrite(samples_.data(), 2, samples_.size(), audio_.get()) != samples_.size())
+        broken = "Ton in die Datei";
+    else if (!device.read_back_buffer(pixels_) || pixels_.size() != size_t(kWidth) * kHeight * 4)
+        broken = "Bild aus dem Backbuffer";
+    else if (!WriteFile(pipe_, pixels_.data(), DWORD(pixels_.size()), &written, nullptr) || written != pixels_.size())
+        broken = "Bild an ffmpeg";
+    if (broken) {
         failed_ = true;
-        log_line("Aufnahme: Bild oder Ton ließ sich nicht schreiben, die Aufnahme ist unvollständig");
+        log_line("Aufnahme: %s ließ sich nicht schreiben (Fehler %lu), die Aufnahme ist unvollständig", broken,
+                 GetLastError());
     }
 }
 
