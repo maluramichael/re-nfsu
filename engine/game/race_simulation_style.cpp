@@ -56,7 +56,7 @@ void RaceSimulation::update_style() {
     } else {
         const Vehicle& v = *racers_[0].vehicle;
         StyleFrame f;
-        f.dt = step_;
+        f.dt = static_cast<float>(step_);
         f.now = clock_;
         f.car = style_car(v, 0);
         f.speed = v.speed();

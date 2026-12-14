@@ -119,7 +119,7 @@ public:
     // dt ist schon mit time_scale verlangsamt; der Schritt schrumpft mit, damit sich auch in der Zeitlupe
     // in jedem Bild etwas bewegt. Speed.exe gibt der Welt je Bild Bildzeit mal Faktor (0x420110, 0x420b40;
     // Caliko06 census/ghidra/decomp_0x401000_0x4a6800.c, Teilschritte dt/n: docs/re/physics.md).
-    void update(float dt, float time_scale = 1.0f);
+    void update(float dt, double time_scale = 1.0);
     // Ereignisse seit dem letzten Aufruf (nach der Ausführung, zum Anzeigen und Protokollieren).
     std::vector<RaceEvent> take_events();
     void request_player_reset();
@@ -185,7 +185,7 @@ private:
     std::vector<SphereContact> contacts_;
     std::vector<RaceEvent> events_;
     float accumulator_ = 0;
-    float step_ = kStep;  // Schritt dieses Bildes, in der Zeitlupe kürzer
+    double step_ = kStep;  // Schritt dieses Bildes, in der Zeitlupe kürzer
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
     float player_impact_ = 0;
