@@ -5,7 +5,7 @@
 [![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=re-nfsu)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A new engine for Need for Speed Underground (PC, 2003), written from scratch in C++17 with Direct3D 9 and built to run on Windows XP. It reads the data files of an original installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.
+A new engine for Need for Speed Underground (PC, 2003), written from scratch in C++17 with Direct3D 9. It runs on Windows XP SP3 or newer, including 64-bit Windows 10 and 11. It reads the data files of an original installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.
 
 You need your own copy of the game. The repository holds no game files. A few small tables of numbers and names that the game rules need, and that exist only in the original executable, are written into the code ([which ones](docs/architecture.md#tables-from-the-executable)).
 
@@ -23,7 +23,7 @@ Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=r
 
 ## Requirements to play
 
-- Windows XP SP3 (32-bit) or newer.
+- Windows XP SP3 or newer, including 64-bit Windows 10 and 11.
 - A Direct3D 9 graphics card with Shader Model 2.0.
 - Your own installed copy of Need for Speed Underground.
 
