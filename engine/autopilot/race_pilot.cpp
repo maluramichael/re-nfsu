@@ -35,7 +35,7 @@ constexpr Crest kCrests[] = {
 };
 
 bool too_fast_for_crest(const RaceSimulation& sim, const Vehicle& car) {
-    if (sim.track_info().region.rfind("L1R", 0) != 0) return false;  // Stadtstrecken, gleiche Koordinaten
+    if (sim.track_info().region != "L1RA") return false;
     const Vec3 p = car.position();
     return std::any_of(std::begin(kCrests), std::end(kCrests), [&](const Crest& c) {
         return car.speed() > c.speed && dot(car.forward(), c.heading) > 0 && p.x > c.lo.x && p.x < c.hi.x &&
