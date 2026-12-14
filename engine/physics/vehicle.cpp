@@ -46,7 +46,7 @@ constexpr float kDragPitchGain = 1.5f;    // 0x6ffe58
 constexpr float kDragPitchMax = 4.0f;     // 0x6ffe5c, mit Nitro 0x6ffe64 = 7
 constexpr float kDragPitchMaxNitro = 7.0f;
 constexpr float kDragPitchMin = -3.0f;  // 0x6ffe60 / 0x6ffe68
-// Über-Auto aufrichten (level_boosted, eigene Werte): freies Rollen am Boden 15 Grad, Feder 16 1/s², Dämpfer 8 1/s
+// Über-Auto aufrichten (level_boosted, eigene Werte): freies Rollen und Nicken am Boden 15 Grad, Feder 16 1/s², Dämpfer 8 1/s
 // (Eigenfrequenz 4 rad/s, aperiodisch).
 constexpr float kLevelFreeRoll = 0.262f;
 constexpr float kLevelStiffness = 16.0f;
@@ -1216,7 +1216,9 @@ void Vehicle::post_step() {
 // Über-Auto (set_boost), nicht aus Speed.exe: aufrichten (#3994). Im Spiel dreht ein Auto nach Wandstoß oder Kante in
 // der Luft einfach weiter (0x4791f0 dämpft erst ab 0,4 rad/s, etwas Aufrichtendes gibt es nicht); mit dem Tempo des
 // Über-Autos lag es dann auf der Seite oder ging mit der Nase voran in den Boden. In der Luft werden Rollen und
-// Nicken zur Waagrechten geregelt, am Boden nur das Rollen über 15 Grad (Fahrt auf zwei Rädern an einer Wand).
+// Nicken zur Waagrechten geregelt, am Boden nur das Rollen über 15 Grad (Fahrt auf zwei Rädern an einer Wand) und,
+// solange nicht alle vier Räder stehen, das Nicken über 15 Grad: Nach einer harten Landung auf der Hinterachse liegen
+// die Vorderräder fast ohne Last noch auf, das Auto zählt nicht als in der Luft und kippte bis 50 Grad auf die Nase.
 void Vehicle::level_boosted() {
     const Vec3 forward = body_.axis[0], left = body_.axis[1], up = body_.axis[2];
     const bool airborne = wheels_on_ground_ < 2;
@@ -1227,10 +1229,10 @@ void Vehicle::level_boosted() {
     if (airborne || excess != 0)
         body_.torque =
             body_.torque + forward * (ixx * (-kLevelStiffness * excess - kLevelDamping * dot(body_.omega, forward)));
-    if (airborne) {
-        const float pitch = std::asin(std::clamp(forward.z, -1.0f, 1.0f));
-        body_.torque = body_.torque + left * (iyy * (kLevelStiffness * pitch - kLevelDamping * dot(body_.omega, left)));
-    }
+    const float pitch = std::asin(std::clamp(forward.z, -1.0f, 1.0f));
+    const float over = pitch - std::clamp(pitch, -free, free);
+    if (airborne || (wheels_on_ground_ < 4 && over != 0))
+        body_.torque = body_.torque + left * (iyy * (kLevelStiffness * over - kLevelDamping * dot(body_.omega, left)));
 }
 
 // 0x479290 im Drag, wenn Car+0x3cc >= 4 (alle vier Räder am Boden, derselbe Zähler wie in 0x4791f0), Car+0x38 == 0 und

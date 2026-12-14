@@ -495,3 +495,30 @@ NFSU_TEST_DATA(vehicle_corner_roll) {
         }
     }
 }
+
+// Ein harter Stoß nur unter der Hinterachse (Landung an einer Kuppe) hebt das Heck. Die Vorderräder bleiben fast ohne
+// Last liegen, das Über-Auto zählt nicht als in der Luft und kippte ohne Nickkorrektur 40 Grad auf die Nase (#3994).
+NFSU_TEST_DATA(vehicle_boosted_rear_kick) {
+    struct Kick final : GroundSource {
+        float edge = -1e9f;  // hinter dieser Stelle liegt der Boden 0,55 m höher
+        bool query(const Vec3& p, GroundHit& out) const override {
+            out = GroundHit{p.x < edge ? 0.55f : 0.0f, {0, 0, 1}, false};
+            return true;
+        }
+    };
+    Kick ground;
+    Vehicle v(find_car_info(cars(game_dir), "GOLF"), ground);
+    v.set_boost(kAutopilotCar.power, kAutopilotCar.grip);
+    v.reset({0, 0, 0}, 0);
+    v.glide(v.position(), 0, 44, true);
+    VehicleControls c;
+    c.throttle = 1;
+    float low = 0;
+    for (int i = 0; i < 180; ++i) {
+        ground.edge = i >= 30 && i < 38 ? v.position().x : -1e9f;
+        v.step(c, 1.0f / 60);
+        low = (std::min)(low, v.forward().z);
+    }
+    const float pitch = std::asin(low) * 57.29578f;
+    check(pitch > -30.0f, "Nickwinkel nach dem Stoß: " + std::to_string(pitch));
+}
