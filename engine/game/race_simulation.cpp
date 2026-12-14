@@ -202,7 +202,7 @@ std::vector<TrafficRacer> RaceSimulation::racer_view() const {
 
 // Verkehr bewegen, dann Stöße Rennauto gegen Verkehr.
 void RaceSimulation::step_traffic(bool running) {
-    traffic_->step(kStep, racer_view(), running);
+    traffic_->step(step_, racer_view(), running);
     for (size_t i = 0; i < racers_.size(); ++i) {
         if (out_of_race(i)) continue;
         float j = 0;
@@ -253,7 +253,7 @@ float RaceSimulation::resolve_walls(Vehicle& v) {
 // Routen-KI keinen Empfänger.
 void RaceSimulation::update_rubber_band(size_t i) {
     SimRacer& r = racers_[i];
-    r.rubber_timer += kStep;
+    r.rubber_timer += step_;
     if (r.rubber_timer <= ai_tuning_.period()) return;
     r.rubber_timer = 0;
     if (!catch_up_) return;
@@ -279,7 +279,7 @@ void RaceSimulation::physics_step(bool running) {
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
         if (out_of_race(i)) {
-            r.knocked_for += kStep;
+            r.knocked_for += step_;
             if (r.knocked_for >= kKnockoutFade) continue;  // verschwunden: keine Fahrphysik mehr
         }
         // Vor dem Start hält PhysicsMover 0x477e09 jedes Auto über den Impuls fest (Vehicle::set_pre_race); der Spieler
@@ -288,10 +288,10 @@ void RaceSimulation::physics_step(bool running) {
         VehicleControls c;
         if (drag_) {
             r.vehicle->set_start_line(!running);
-            c = drag_->controls(i, player_controls_, running, race_->racer(i).finished, kStep);
+            c = drag_->controls(i, player_controls_, running, race_->racer(i).finished, step_);
             if (i == 0) player_controls_.shift = 0, player_controls_.nitrous = false;
         } else if (r.ai) {
-            c = to_vehicle(r.ai->update(state_of(i), kStep, running));
+            c = to_vehicle(r.ai->update(state_of(i), step_, running));
         } else if (r.pilot) {
             if (running) c = r.pilot->drive(*r.vehicle);
         } else {
@@ -317,7 +317,7 @@ void RaceSimulation::physics_step(bool running) {
         // ([0x700784] im Straßenrennen), Wartezeit des Könnens abgelaufen. Nicht nachgebaut: die Wandprüfung je
         // Kontakt (0x466500), 0x44cb90 und 0x44cca0 (Inhalt offen) und die Freigabe auf der letzten Geraden.
         if (running && r.ai) {
-            r.nitro_wait += kStep;
+            r.nitro_wait += step_;
             const Vehicle& v = *r.vehicle;
             if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
                 r.nitro_wait >= ai_tuning_.nitro_wait(r.skill)) {
@@ -325,8 +325,8 @@ void RaceSimulation::physics_step(bool running) {
                 r.nitro_wait = 0;
             }
         }
-        r.vehicle->step(c, kStep);
-        if (i == 0 && running) player_meters_ += state_of(0).speed() * kStep;
+        r.vehicle->step(c, step_);
+        if (i == 0 && running) player_meters_ += state_of(0).speed() * step_;
         const int walls_before = wall_contacts_;
         const float wall = resolve_walls(*r.vehicle);
         if (i == 0 && wall > step_impact_) step_impact_ = wall, step_wall_ = true;
@@ -358,7 +358,7 @@ void RaceSimulation::physics_step(bool running) {
                 }
             }
     if (traffic_) step_traffic(running);
-    clock_ += kStep;
+    clock_ += step_;
     if (drift_) update_drift();
     update_style();
     step_impact_ = 0;
@@ -369,7 +369,7 @@ void RaceSimulation::update_drift() {
     const Vehicle& v = *racers_[0].vehicle;
     const RacerStatus& me = race_->racer(0);
     DriftFrame f;
-    f.dt = kStep;
+    f.dt = step_;
     f.now = clock_;
     f.speed = v.speed();
     f.forward_speed = v.forward_speed();
@@ -422,13 +422,14 @@ void RaceSimulation::handle_events() {
     }
 }
 
-void RaceSimulation::update(float dt) {
+void RaceSimulation::update(float dt, float time_scale) {
+    step_ = kStep * time_scale;
     const bool running = race_->state() == RaceState::Running;
     // Höchstens ein Bild Rückstand, mindestens 0,25 s: bei Zeitraffer (-speed) geht keine Zeit verloren.
     accumulator_ = (std::min)(accumulator_ + dt, (std::max)(0.25f, dt));
-    while (accumulator_ >= kStep) {
+    while (accumulator_ >= step_) {
         physics_step(running);
-        accumulator_ -= kStep;
+        accumulator_ -= step_;
     }
 
     std::vector<VehicleState> states;

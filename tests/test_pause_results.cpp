@@ -469,6 +469,25 @@ NFSU_TEST_DATA(pause_menu_flow) {
     check(!drag_settings.options.manual_transmission, "Schaltung unverändert");
 }
 
+// Zeitlupe (#4007): auch bei Faktor 0,4 bewegt sich das Auto in jedem Bild, nicht nur in jedem zweiten oder dritten.
+NFSU_TEST_DATA(simulation_slow_motion) {
+    const Fpu24 fpu;
+    RaceSetup setup;
+    setup.track_id = 1201;
+    setup.mode = DriveMode::Drag;
+    setup.autodrive = true;
+    RaceSimulation sim(game_dir, setup);
+    for (int step = 0; step < 60 * 8; ++step) sim.update(1.0f / 60.0f);
+    int standing = 0;
+    for (int frame = 0; frame < 60; ++frame) {
+        const Vec3 before = sim.racer(0).vehicle->position();
+        sim.update(1.0f / 60.0f * 0.4f, 0.4f);
+        const Vec3 after = sim.racer(0).vehicle->position();
+        standing += before.x == after.x && before.y == after.y && before.z == after.z;
+    }
+    check(standing == 0, "Bilder ohne Bewegung in der Zeitlupe: " + std::to_string(standing) + " von 60");
+}
+
 NFSU_TEST_DATA(results_quick_race) {
     const Fpu24 fpu;
     const LanguageTable language = english(game_dir);

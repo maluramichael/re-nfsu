@@ -439,7 +439,7 @@ void RaceSession::update(float dt) {
     const float game_dt = dt * chase_->time_scale();
     controls_ = input_.controls();
     sim_->set_player_controls(controls_);
-    sim_->update(game_dt);
+    sim_->update(game_dt, chase_->time_scale());
     const float car_impact = sim_->take_player_impact();
     if (car_impact > 0) chase_->notify_vehicle_impact(car_impact);  // 0x465d00
     clock_ += game_dt;
