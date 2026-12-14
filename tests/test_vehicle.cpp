@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "fpu24.h"
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
@@ -499,6 +500,7 @@ NFSU_TEST_DATA(vehicle_corner_roll) {
 // Ein harter Stoß nur unter der Hinterachse (Landung an einer Kuppe) hebt das Heck. Die Vorderräder bleiben fast ohne
 // Last liegen, das Über-Auto zählt nicht als in der Luft und kippte ohne Nickkorrektur 40 Grad auf die Nase (#3994).
 NFSU_TEST_DATA(vehicle_boosted_rear_kick) {
+    const Fpu24 fpu;
     struct Kick final : GroundSource {
         float edge = -1e9f;  // hinter dieser Stelle liegt der Boden 0,55 m höher
         bool query(const Vec3& p, GroundHit& out) const override {
