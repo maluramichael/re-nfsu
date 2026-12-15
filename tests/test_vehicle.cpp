@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "fpu24.h"
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "fpu24.h"
 #include "game/player_input.h"
 #include "game/race_simulation.h"
 #include "physics/car_info.h"

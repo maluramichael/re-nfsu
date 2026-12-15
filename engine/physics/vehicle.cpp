@@ -46,8 +46,8 @@ constexpr float kDragPitchGain = 1.5f;    // 0x6ffe58
 constexpr float kDragPitchMax = 4.0f;     // 0x6ffe5c, mit Nitro 0x6ffe64 = 7
 constexpr float kDragPitchMaxNitro = 7.0f;
 constexpr float kDragPitchMin = -3.0f;  // 0x6ffe60 / 0x6ffe68
-// Über-Auto aufrichten (level_boosted, eigene Werte): freies Rollen und Nicken am Boden 15 Grad, Feder 16 1/s², Dämpfer 8 1/s
-// (Eigenfrequenz 4 rad/s, aperiodisch).
+// Über-Auto aufrichten (level_boosted, eigene Werte): freies Rollen und Nicken am Boden 15 Grad, Feder 16 1/s², Dämpfer
+// 8 1/s (Eigenfrequenz 4 rad/s, aperiodisch).
 constexpr float kLevelFreeRoll = 0.262f;
 constexpr float kLevelStiffness = 16.0f;
 constexpr float kLevelDamping = 8.0f;

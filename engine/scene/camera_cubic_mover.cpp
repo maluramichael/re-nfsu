@@ -22,7 +22,7 @@ constexpr uint16_t kFovTable[6] = {0x32dc, 0x32dc, 0x4000, 0x4000, 0x32dc, 0};
 
 // Wandprüfung 0x483b90 / 0x4838e0 / 0x441030.
 constexpr float kSweepTrim = 0.01f;  // 0x6b6c80
-constexpr float kSweepLift = 0.5f;  // eigene Regel, siehe clip_against_world
+constexpr float kSweepLift = 0.5f;   // eigene Regel, siehe clip_against_world
 constexpr float kWallGap = 0.7f;     // 0x6b6c98 (Boden), 0x4838d0 -> 0x6b6c88 (Wände, vtable+0x2c)
 constexpr float kCarGap = 0.7f;      // 0x6b6c84
 constexpr int kPushPasses = 3;
