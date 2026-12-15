@@ -1,7 +1,7 @@
 // Logik des Launchers (launcher/launcher_logic.h): Jeder Schalter und jeder ini-Schlüssel der Engine hat ein
 // Bedienelement, die gebaute Kommandozeile liest die Engine so zurück, launcher.ini übersteht den Rundlauf.
+#include <windows.h>
 #include <shellapi.h>
-#include "platform/os.h"
 
 #include <algorithm>
 #include <fstream>
