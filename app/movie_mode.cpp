@@ -1,5 +1,6 @@
 #include "movie_mode.h"
 
+#include <chrono>
 #include <exception>
 
 #include "audio/mixer.h"

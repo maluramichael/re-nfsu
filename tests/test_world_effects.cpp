@@ -6,6 +6,7 @@
 //   set NFSU_SHOT_DIR=<ordner>   [NFSU_SHOT_TRACKS=1001:0,40,80;1201:5;1301:5]   [NFSU_SHOT_PLAIN=1]
 //   nfsu_test.exe <spiel> world_night_shots
 // NFSU_SHOT_PLAIN=1 zeichnet zum Vergleich mit Stufe 0 (keine Spiegelung, kein Scheinwerfer, keine Flares).
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
