@@ -12,7 +12,7 @@ sh tools/build-mac.sh -t        # baut nach .local/build-mac und lässt nfsu_tes
 
 Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh`.
 
-Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb des Repos, zum Beispiel per rsync nach `~/Games/nfsu`. Programm und Spieldaten liegen getrennt; `-data` zeigt auf den Ordner. Der Build ist nicht signiert, Start über das Terminal. Test ohne Fenster im Vordergrund und ohne Ton: `-background -mute` (Umgebung `NFSU_BACKGROUND=1`, `SDL_AUDIODRIVER=dummy`).
+Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb des Repos, zum Beispiel per rsync nach `~/Games/nfsu`. Programm und Spieldaten liegen getrennt; `-data` zeigt auf den Ordner. Der Build ist nicht signiert, Start über das Terminal. Eine Kopie von `nfsu` im Spielordner (`cp .local/build-mac/app/nfsu ~/Games/nfsu/`) nimmt ohne `-data` den eigenen Ordner; das SDL2 kommt aus Homebrew. Test ohne Fenster im Vordergrund und ohne Ton: `-background -mute` (Umgebung `NFSU_BACKGROUND=1`, `SDL_AUDIODRIVER=dummy`).
 
 ## Aufbau der Plattformschicht
 
