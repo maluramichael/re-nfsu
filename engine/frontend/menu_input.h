@@ -2,7 +2,7 @@
 // Menütasten aus dem Tastaturzustand (Window::key_down meldet nur gedrückt oder nicht): Flanken von Pfeilen, Enter,
 // Rücktaste, C, D, Q und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
 // poll_front_end setzt für das Hauptmenü Namenseingabe und Escape der Profilseite darauf.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <memory>
 #include <string>

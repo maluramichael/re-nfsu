@@ -287,6 +287,15 @@ void Window::frame_size(int& w, int& h) {
     h = 56;
 }
 
+void Window::primary_work_area(int& w, int& h) {
+    init_video_once();
+    SDL_Rect r = {0, 0, 1024, 768};
+    SDL_GetDisplayUsableBounds(0, &r);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
+    w = r.w;
+    h = r.h;
+}
+
 void Window::set_mouse_capture(bool want) {
     want_capture_ = want;
     update_capture();

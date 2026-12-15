@@ -8,6 +8,7 @@
 #include <windows.h>
 #else
 #include <strings.h>
+#include <unistd.h>
 
 #include <cstdint>
 
@@ -21,6 +22,10 @@ using LONG = int32_t;
 using UINT = unsigned int;
 
 using RECT = re::Rect;  // left, top, right, bottom
+
+inline DWORD GetCurrentProcessId() {
+    return static_cast<DWORD>(getpid());
+}
 
 // Groß-/Kleinschreibung ignorierender Vergleich, so heißt er in der MSVC-CRT.
 inline int _stricmp(const char* a, const char* b) {

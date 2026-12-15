@@ -1,5 +1,5 @@
 // Internes Menü (docs/module-menu.md): Zeilen, Werte aus und in Settings, Navigation, Tastenbelegung. Ohne Fenster.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <string>

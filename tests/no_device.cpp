@@ -5,6 +5,10 @@
 #include <cstdlib>
 #include <fstream>
 
+#ifdef __APPLE__
+#include <crt_externs.h>
+#endif
+
 #include "core/file.h"
 #include "gfx/device.h"
 
@@ -19,7 +23,14 @@ std::vector<std::string>& skipped_names() {
 // Läuft nach main, also nachdem test_main die Datei geschrieben hat.
 void rewrite_results() {
     std::printf("Ohne D3D9-Gerät übersprungen: %zu Fälle\n", skipped_names().size());
-    if (__argc > 2 && *__argv[2]) return;  // Lauf mit Filter schreibt keine Datei, dort läge eine alte
+#ifdef _WIN32
+    const int argc = __argc;
+    char** const argv = __argv;
+#else
+    const int argc = *_NSGetArgc();
+    char** const argv = *_NSGetArgv();
+#endif
+    if (argc > 2 && *argv[2]) return;  // Lauf mit Filter schreibt keine Datei, dort läge eine alte
     const std::string path = path_join(exe_directory(), "test-results.json");
     std::string json;
     if (file_exists(path)) {

@@ -53,7 +53,7 @@ public:
 private:
     void build_map();
 
-    IDirect3DDevice9* device_;
+    [[maybe_unused]] IDirect3DDevice9* device_;
     TextureCache textures_;
     std::vector<frontend::Font> fonts_;
     frontend::LanguageTable language_;

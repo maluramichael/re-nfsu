@@ -2,8 +2,6 @@
 // -showcase-record <datei.mp4>: der Autopilot-Lauf als Video. Bild aus dem Bildpuffer an ffmpeg (Pipe), Ton aus dem
 // eigenen Mischer, beides je Simulationsschritt: unabhängig davon, wie schnell der Rechner ist, ohne Bildschirm und
 // ohne Tongerät. ffmpeg muss im PATH liegen.
-#include <windows.h>
-
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -12,6 +10,7 @@
 
 #include "audio/mixer.h"
 #include "gfx/device.h"
+#include "video_pipe.h"
 
 namespace nfsu::app {
 
@@ -37,7 +36,7 @@ private:
 
     std::string path_, video_path_, audio_path_;
     audio::Mixer& mixer_;
-    HANDLE pipe_ = nullptr, process_ = nullptr;
+    VideoPipe pipe_;
     std::unique_ptr<std::FILE, int (*)(std::FILE*)> audio_{nullptr, &std::fclose};
     std::vector<uint8_t> pixels_;
     std::vector<int16_t> samples_;

@@ -2,7 +2,7 @@
 // Leerer Ordner unter %TEMP% (macOS: $TMPDIR) für Fälle, die Dateien schreiben. Räumt beim Anlegen und am Ende auf,
 // damit der Fall wiederholbar ist (Leck-Build: jeder Fall läuft zweimal). Nur Dateien, keine Unterordner.
 #ifdef _WIN32
-#include <windows.h>
+#include "platform/os.h"
 #else
 #include <unistd.h>
 #endif

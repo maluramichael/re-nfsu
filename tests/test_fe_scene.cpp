@@ -1,5 +1,5 @@
 // Hintergrundszene des Frontends (scene/fe_scene.h): Kamera und Bewegung als Rechnung, Szene offscreen gezeichnet.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cmath>
 #include <cstring>

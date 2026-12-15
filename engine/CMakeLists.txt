@@ -5,34 +5,9 @@ file(GLOB_RECURSE NFSU_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_D
 # die der Zielplattform (docs/macos.md).
 if(WIN32)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(posix|sdl|mac)\\.(cpp|h)$")
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx_gl/")   # Direct3D 9 auf OpenGL: nur macOS und Linux
 else()
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound)\\.(cpp|h)$")
-endif()
-
-# Zwischenstand macOS (docs/macos.md): solange der Grafik-Teil fehlt, bleiben alle Dateien draußen, die Direct3D 9
-# brauchen (gfx/, Renderer von Frontend, HUD, Szene, Effekte).
-if(NOT WIN32 AND NOT NFSU_MAC_GFX)
-  # Alle Dateien, die d3d9.h direkt oder über einen eigenen Header einbinden (drei Durchgänge reichen für die Tiefe).
-  set(_nfsu_d3d_names "d3d9\\.h|IDirect3D|D3DCOLOR")
-  set(_nfsu_d3d_sources)
-  foreach(pass RANGE 1 4)
-    foreach(f ${NFSU_ENGINE_SOURCES})
-      list(FIND _nfsu_d3d_sources ${f} _known)
-      if(_known EQUAL -1)
-        file(STRINGS ${f} _hit REGEX "${_nfsu_d3d_names}" LIMIT_COUNT 1)
-        if(_hit)
-          list(APPEND _nfsu_d3d_sources ${f})
-          get_filename_component(_dir ${f} DIRECTORY)
-          get_filename_component(_dir ${_dir} NAME)
-          get_filename_component(_base ${f} NAME)
-          if(_base MATCHES "\\.h$")
-            set(_nfsu_d3d_names "${_nfsu_d3d_names}|include \"${_dir}/${_base}\"")
-          endif()
-        endif()
-      endif()
-    endforeach()
-  endforeach()
-  list(REMOVE_ITEM NFSU_ENGINE_SOURCES ${_nfsu_d3d_sources})
 endif()
 
 if(WIN32)
@@ -66,13 +41,38 @@ if(WIN32)
     list(APPEND NFSU_SHADER_HEADERS ${out})
   endforeach()
 else()
+  # macOS: dieselben Namen und Felder, aber GLSL-Text aus shaders/gl/ statt Bytecode (engine/gfx_gl/).
+  file(GLOB NFSU_SHADER_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/gl/*.glsl)
   set(NFSU_SHADER_HEADERS)
+  foreach(src ${NFSU_SHADER_SOURCES})
+    get_filename_component(file ${src} NAME)                 # car.vs.glsl
+    string(REGEX MATCH "^(.+)\\.(vs|ps)\\.glsl$" ok ${file})
+    if(NOT ok)
+      message(FATAL_ERROR "Shader ${file}: Name muss <name>.vs.glsl oder <name>.ps.glsl sein")
+    endif()
+    set(name ${CMAKE_MATCH_1})
+    set(stage ${CMAKE_MATCH_2})
+    set(out ${CMAKE_BINARY_DIR}/shaders/${name}_${stage}.h)
+    add_custom_command(OUTPUT ${out}
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/shaders
+      COMMAND ${CMAKE_COMMAND} -DIN=${src} -DOUT=${out} -DNAME=g_${name}_${stage} -P ${CMAKE_SOURCE_DIR}/tools/embed-glsl.cmake
+      DEPENDS ${src} ${CMAKE_SOURCE_DIR}/tools/embed-glsl.cmake
+      COMMENT "glsl ${file}" VERBATIM)
+    list(APPEND NFSU_SHADER_HEADERS ${out})
+  endforeach()
 endif()
 
 # Eigenes Ziel für die erzeugten Shader-Header: tools/check.ps1 braucht sie schon beim Lint.
 add_custom_target(nfsu_shaders DEPENDS ${NFSU_SHADER_HEADERS})
 add_library(nfsu_engine STATIC ${NFSU_ENGINE_SOURCES} ${NFSU_SHADER_HEADERS})
 target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_BINARY_DIR})
+if(NOT WIN32)
+  # Ersatz für <d3d9.h>: die benutzte Teilmenge von Direct3D 9 auf OpenGL 4.1 (engine/gfx_gl/, docs/macos.md).
+  target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/gfx_gl/d3d9_shim)
+  if(APPLE)
+    target_link_libraries(nfsu_engine PUBLIC "-framework OpenGL")
+  endif()
+endif()
 if(WIN32)
   # dsound: Tonausgabe (engine/audio/device_dsound.cpp), dsound.lib aus dem Windows SDK 7.1A, XP-tauglich.
   # d3d9.dll wird zur Laufzeit geladen (gfx/device.cpp), deshalb kein d3d9.lib.

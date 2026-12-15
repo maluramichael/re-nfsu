@@ -1,6 +1,6 @@
 // Pausemenü mit OPTIONS im Rennen (frontend/pause_menu) und die Seiten nach dem Ziel (frontend/race_results) ohne
 // Grafik auf den Originalpaketen, dazu die Menütasten (frontend/menu_input) und die Anzeigeoptionen (hud_model).
-#include <windows.h>
+#include "platform/os.h"
 
 #include <memory>
 #include <set>

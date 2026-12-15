@@ -12,6 +12,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [progress.md](progress.md) | Funktionsliste mit Teststand (erzeugt von `tools/progress.py`) |
 | [launcher.md](launcher.md) | Launcher: Bedienelemente, Speicherorte, Testschalter |
 | [installer.md](installer.md) | Setup: Ablauf, Pflichtdateien, Testschalter |
+| [macos.md](macos.md) | Nativer macOS-Build: Plattformschicht, Direct3D-9-Teilmenge über OpenGL, Grenzen |
 
 ## Rennen, Fahren, Karriere
 

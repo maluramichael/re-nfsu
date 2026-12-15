@@ -1,13 +1,12 @@
 #include "race_mode.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
 
 #include "audio/song_titles.h"
+#include "platform/os.h"
 #include "autopilot/autopilot.h"
 #include "career_store.h"
 #include "config/settings.h"
@@ -172,7 +171,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
     ctx.audio.start_race({catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
                           setup.mode == DriveMode::Drift});
-    SetWindowTextA(ctx.window.handle(), ("nfsu  |  " + sim_->track_info().name).c_str());
+    ctx.window.set_title("nfsu  |  " + sim_->track_info().name);
     log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
              track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
              unsigned(sim_->racer_count()), unsigned(city_->section_count()),

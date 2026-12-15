@@ -7,14 +7,14 @@
 //   movie: Filme (Vorspann, Story; -movie <name>), Esc/Enter/Klick überspringt
 // Ohne -mode startet das Menü; scheitert es (fehlende FrontEnd-Daten), gibt es eine Fehlermeldung (mit -debug das
 // Rennen).
-#include <windows.h>
-
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <exception>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 #include "autopilot_glue.h"
 #include "career_direct.h"
@@ -33,6 +33,8 @@
 #include "mode.h"
 #include "movie_mode.h"
 #include "options.h"
+#include "platform/error_box.h"
+#include "platform/os.h"
 #include "platform/window.h"
 #include "race_mode.h"
 #include "re/mem_limit.h"
@@ -63,19 +65,15 @@ namespace {
 
 class Clock {
 public:
-    Clock() {
-        QueryPerformanceFrequency(&freq_);
-        QueryPerformanceCounter(&start_);
-    }
-    double seconds() const {
-        LARGE_INTEGER now;
-        QueryPerformanceCounter(&now);
-        return double(now.QuadPart - start_.QuadPart) / double(freq_.QuadPart);
-    }
+    double seconds() const { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start_).count(); }
 
 private:
-    LARGE_INTEGER freq_, start_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now();
 };
+
+void sleep_ms(int ms) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
 
 std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     const Options& opt = ctx.options;
@@ -115,10 +113,10 @@ std::unique_ptr<Mode> switch_mode(Context& ctx, std::unique_ptr<Mode> current, c
     }
 }
 
-int run() {
+int run(int argc, char** argv) {
     int exit_code = 0;
     log_open(path_join(exe_directory(), "nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
-    const Options opt = parse_options(__argc, __argv);
+    const Options opt = parse_options(argc, argv);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(),
              opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
 
@@ -200,7 +198,7 @@ int run() {
                               : "Aufnahme: Gerät wieder da");
             paused = lost;
             if (lost) {
-                Sleep(50);
+                sleep_ms(50);
                 continue;
             }
         }
@@ -269,7 +267,7 @@ int run() {
         if (device.get()->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) mode->release_device_resources();
         if (!device.begin_frame(mode->clear_color())) {
             if (recorder) ++dropped;
-            Sleep(50);
+            sleep_ms(50);
             continue;
         }
         // Jedes Bild: das Menü verstellt Zustände (Culling, Mischen, Z), die Welt erwartet die feste Pipeline.
@@ -300,19 +298,29 @@ int run() {
 }  // namespace
 }  // namespace nfsu::app
 
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+int guarded_main(int argc, char** argv) {
     try {
-        return nfsu::app::run();
+        return nfsu::app::run(argc, argv);
     } catch (const std::exception& e) {
         nfsu::log_line("Fehler: %s", e.what());
         // Automatische Läufe (-shot, -quit) dürfen nie mit einem modalen Fenster hängen bleiben:
         // nur Log (nfsu.log neben der Exe) und Exit-Code 1.
         bool automated = nfsu::background_mode();
-        for (int i = 1; i < __argc; ++i) {
-            const std::string a = __argv[i];
+        for (int i = 1; i < argc; ++i) {
+            const std::string a = argv[i];
             if (a.find("shot") != std::string::npos || a.find("quit") != std::string::npos) automated = true;
         }
-        if (!automated) MessageBoxA(nullptr, e.what(), "nfsu", MB_ICONERROR | MB_OK);
+        if (!automated) nfsu::show_error_box("nfsu", e.what());
         return 1;
     }
 }
+
+#ifdef _WIN32
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    return guarded_main(__argc, __argv);
+}
+#else
+int main(int argc, char** argv) {
+    return guarded_main(argc, argv);
+}
+#endif

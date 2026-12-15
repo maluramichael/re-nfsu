@@ -162,6 +162,13 @@ void Window::frame_size(int& w, int& h) {
     h = r.bottom - r.top - 100;
 }
 
+void Window::primary_work_area(int& w, int& h) {
+    RECT work = {0, 0, 1024, 768};
+    SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
+    w = work.right - work.left;
+    h = work.bottom - work.top;
+}
+
 void Window::set_mouse_capture(bool want) {
     want_capture_ = want;
     update_capture();

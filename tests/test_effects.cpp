@@ -1,7 +1,7 @@
 // Paket effects: Rechnungen gegen Werte aus dem Dekompilat und dem Speicherabbild, Daten aus
 // Global/GLOBALB.BUN. Erwartungswerte von Hand aus den Formeln von 0x40cd40, 0x402d30, 0x403a60, 0x404110,
 // 0x4286a0, 0x5443f0 gerechnet (Rechnung im Kommentar).
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cmath>
 #include <cstring>
@@ -9,6 +9,7 @@
 
 #include "assets/chunk.h"
 #include "check.h"
+#include "shader_code.h"
 #include "core/file.h"
 #include "core/hash.h"
 #include "fx/car_effects.h"
@@ -45,13 +46,10 @@ const ParticleEmitterDef* find_def(const std::vector<ParticleEmitterDef>& defs, 
 }  // namespace
 
 NFSU_TEST(effects_shader_bytecode) {
-    DWORD t[4] = {};
-    std::memcpy(&t[0], g_filter_vs, 4);
-    std::memcpy(&t[1], g_filter_ps, 4);
-    std::memcpy(&t[2], g_particle_vs, 4);
-    std::memcpy(&t[3], g_particle_ps, 4);
-    check(t[0] == 0xFFFE0200u && t[2] == 0xFFFE0200u, "filter.vs/particle.vs: vs_2_0");
-    check(t[1] == 0xFFFF0200u && t[3] == 0xFFFF0200u, "filter.ps/particle.ps: ps_2_0");
+    check(test::is_vertex_shader(g_filter_vs) && test::is_vertex_shader(g_particle_vs),
+          "filter.vs/particle.vs: vs_2_0 bzw. GLSL");
+    check(test::is_pixel_shader(g_filter_ps) && test::is_pixel_shader(g_particle_ps),
+          "filter.ps/particle.ps: ps_2_0 bzw. GLSL");
 }
 
 NFSU_TEST(effects_speed_blur_formula) {

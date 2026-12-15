@@ -2,7 +2,7 @@
 // Ton für die Modi: EA Trax, Fahr- und Menügeräusche über engine/audio. Was wann klingt, entscheidet
 // engine/audio (race_sounds.h, playlist.h); hier nur Gerät, Bänke und die Lautstärkeregler.
 // Ohne Tongerät oder ohne Tondateien bleibt alles stumm, das Spiel läuft weiter (Meldung ins Log).
-#include <windows.h>
+#include "platform/os.h"
 
 #include <memory>
 #include <optional>

@@ -1,15 +1,9 @@
 # Ein Testprogramm aus allen tests/test_*.cpp. Jede Datei registriert ihre Fälle mit NFSU_TEST (check.h).
 file(GLOB NFSU_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
-if(NOT WIN32 AND NOT NFSU_MAC_GFX)
-  # Zwischenstand macOS (docs/macos.md): Tests, die Direct3D 9 oder Windows-Fenster brauchen, folgen mit dem Grafik-Teil.
-  set(_nfsu_gfx_tests)
-  foreach(f ${NFSU_TEST_SOURCES})
-    file(STRINGS ${f} _hit REGEX "d3d9\\.h|gfx/device\\.h|gfx/|Device |windows\\.h|launcher/|platform/window\\.h|scene/|fx/|hud/hud|feng_renderer|front_end\\.h|validation/offscreen|menu_mode|race_mode" LIMIT_COUNT 1)
-    if(_hit)
-      list(APPEND _nfsu_gfx_tests ${f})
-    endif()
-  endforeach()
-  list(REMOVE_ITEM NFSU_TEST_SOURCES ${_nfsu_gfx_tests})
+if(NOT WIN32)
+  # Fälle, die Win32 selbst prüfen (Fensternachrichten, Registry, Job Object, CreateProcess, Launcher): auf macOS
+  # ersetzt durch die Hintergrundläufe der Engine (docs/macos.md).
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|launcher|mem_limit|validate_scenarios)\\.cpp$")
 endif()
 add_executable(nfsu_test ${NFSU_TEST_SOURCES})
 if(WIN32)

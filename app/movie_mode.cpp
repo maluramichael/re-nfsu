@@ -23,10 +23,7 @@ namespace {
 constexpr double kAudioLead = 0.1;
 
 double now_seconds() {
-    LARGE_INTEGER freq, now;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&now);
-    return double(now.QuadPart) / double(freq.QuadPart);
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 }  // namespace
@@ -61,7 +58,7 @@ MovieMode::MovieMode(Context& ctx, const ModeRequest& request) : ctx_(ctx), file
         then_.mode = "menu";
     ctx.audio.stop_all();
     ctx.window.set_escape_closes(false);
-    SetWindowTextA(ctx.window.handle(), "nfsu");
+    ctx.window.set_title("nfsu");
     open_next();
 }
 

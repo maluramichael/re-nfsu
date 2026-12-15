@@ -47,17 +47,17 @@ struct ModeRequest {
     std::string track;
     bool reverse = false;
     bool from_menu = false;   // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück
-    std::string event;        // Rennart wie -event; leer = aus den Optionen
-    std::string car;          // Spielerauto aus der Autowahl; leer = -car
+    std::string event{};      // Rennart wie -event; leer = aus den Optionen
+    std::string car{};        // Spielerauto aus der Autowahl; leer = -car
     bool has_levels = false;  // Leistungsstufen aus dem Tuning (sonst -tune)
     std::array<int, 11> levels{};
-    CarPartChoices car_parts;  // Optikteile des Spielerautos (game/car_customization.h)
+    CarPartChoices car_parts{};  // Optikteile des Spielerautos (game/car_customization.h)
     // Karriere: Rennen der laufenden Etappe aus Context::career->run (game/career_run.h), nicht aus den Optionen.
     bool career = false;
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt
     // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then.
-    std::vector<std::string> movies;
-    std::shared_ptr<const ModeRequest> then;
+    std::vector<std::string> movies{};
+    std::shared_ptr<const ModeRequest> then{};
 };
 
 class Mode {

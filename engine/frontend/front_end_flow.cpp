@@ -793,7 +793,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::TrackSelect:
             if (!track_ids_.empty() && !track_locked()) {
                 if (cars_.empty()) {
-                    request_ = RaceRequest{mode_, track_id(), false, "", levels_};
+                    request_ = RaceRequest{mode_, track_id(), false, "", levels_, {}};
                     log_line("Frontend: Rennen Modus %d, Strecke %d", int(mode_), track_id());
                 } else {
                     show(Screen::CarSelect);
@@ -854,6 +854,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::UgMagazineList:  // eigene Tasten (press_magazines)
         case Screen::UgStats:
+        case Screen::UgCover:  // Titelseite: nur Zurück (Zeile mit UgCover in press)
             break;  // eigene Tasten (press_options, press_profile)
     }
 }

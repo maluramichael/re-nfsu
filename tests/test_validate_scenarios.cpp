@@ -2,7 +2,7 @@
 // jedes offscreen aus (Strecke laden, Kamera, Bilder, "expect"-Zeilen), der Fall besteht bei Exit 0. Der
 // Kindprozess erbt die Speichergrenze des Testprogramms. Ohne D3D9-Gerät endet er mit kExitNoDevice, der Fall gilt
 // dann als übersprungen (no_device.h).
-#include <windows.h>
+#include "platform/os.h"
 
 #include <string>
 #include <vector>

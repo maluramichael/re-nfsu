@@ -1,6 +1,6 @@
 // Fahr- und Menügeräusche und EA Trax: Logik ohne Gerät (Befehle), Ausführung offline auf dem Mischer. Kein Test
 // hier öffnet ein Tongerät. Der Mischlauf schreibt .local/audio/race_sounds.wav (nicht einchecken).
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cmath>
@@ -333,8 +333,8 @@ NFSU_TEST_DATA(audio_race_mix) {
           "Mischlauf: Leerlauf " + str(idle) + ", Anfahren " + str(start) + ", schnell " + str(fast));
     check(rms(pcm, 9.5, 9.8) > rms(pcm, 9.2, 9.5), "Mischlauf: der Wandstoß hebt den Pegel");
     check(mixer.clipped() < pcm.size() / 500, "Mischlauf: " + str(double(mixer.clipped())) + " Werte begrenzt");
-    const std::string dir = path_join(exe_directory(), "..\\audio");
-    CreateDirectoryA(dir.c_str(), nullptr);
+    const std::string dir = path_join(exe_directory(), "../audio");
+    make_directory(dir);
     write_wav(path_join(dir, "race_sounds.wav"), 44100, 2, pcm.data(), played);
 }
 

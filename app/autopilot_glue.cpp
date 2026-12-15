@@ -1,6 +1,5 @@
 #include "autopilot_glue.h"
 
-#include <windows.h>
 #include <algorithm>
 #include <cmath>
 
@@ -11,15 +10,18 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game/race_simulation.h"
-#include "gdi_bitmap.h"
 #include "gfx/model.h"
+#include "platform/os.h"
 #include "platform/window.h"
+#ifdef _WIN32
+#include "gdi_bitmap_win32.h"
+#endif
 
 namespace nfsu::app {
 namespace {
 
 constexpr int kOverlayWidth = 512, kOverlayHeight = 128;  // Textur: Zweierpotenzen
-constexpr int kPad = 12;                                  // Rand im Textfeld, Pixel bei 1080 Zeilen
+[[maybe_unused]] constexpr int kPad = 12;                                  // Rand im Textfeld, Pixel bei 1080 Zeilen
 
 // Der Schritt in Worten: Film, Menübildschirm, Fahrt (mit Rennart), Pause, Auswertung.
 std::string step_of(const autopilot::Scene& scene) {
@@ -142,8 +144,8 @@ void AutopilotGlue::snapshot(const Context& ctx, uint32_t event) const {
     if (!ctx.career || !ctx.career->profiles || ctx.career->profiles->current().empty()) return;
     const std::string save = ctx.career->profiles->save_path(ctx.career->profiles->current());
     const std::string folder = path_join(ctx.options.profile_dir, "snapshots");
-    CreateDirectoryA(folder.c_str(), nullptr);
-    CopyFileA(save.c_str(), path_join(folder, "before-" + std::to_string(event) + ".txt").c_str(), FALSE);
+    make_directory(folder);
+    copy_file(save, path_join(folder, "before-" + std::to_string(event) + ".txt"), true);
 }
 
 int AutopilotGlue::finish() {
@@ -158,6 +160,7 @@ void AutopilotGlue::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
     } catch (const std::exception&) {
         return;
     }
+#ifdef _WIN32
     const std::string text = pilot_.overlay() + "\n" + step_;
     if (text != shown_) {
         // Text mit GDI in eine Bitmap, die dann in die Textur kommt.
@@ -181,6 +184,12 @@ void AutopilotGlue::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
         DeleteObject(font);
         if (bitmap.upload(*surface_)) shown_ = text;
     }
+#else
+    // macOS: noch keine Textausgabe für die Anzeige des Autopiloten, die Fläche bleibt leer (nichts wird gezeichnet).
+    (void)screen_w;
+    (void)screen_h;
+    return;
+#endif
     // Zwei Zeilen und Rand, oben rechts.
     const float scale = float(screen_h) / 1080.0f;
     const float w = float(text_width_) * scale, h = float(kOverlayHeight) * scale;

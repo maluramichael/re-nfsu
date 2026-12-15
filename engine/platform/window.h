@@ -65,6 +65,8 @@ public:
     void work_area(int& w, int& h) const;
     void monitor_size(int& w, int& h) const;
     static void frame_size(int& w, int& h);
+    // Arbeitsfläche des Hauptmonitors, bevor es ein Fenster gibt (für die Vorgabegröße).
+    static void primary_work_area(int& w, int& h);
 
     // Maus einfangen: solange want gilt und das Fenster vorn und nicht verkleinert ist, bleibt der Zeiger in der
     // Zeichenfläche (ClipCursor) und ist dort ausgeblendet. Sonst frei. Je Bild aufrufen: holt das Einfangen nach

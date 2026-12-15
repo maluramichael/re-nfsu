@@ -1,4 +1,4 @@
-#include "gdi_bitmap.h"
+#include "gdi_bitmap_win32.h"
 
 #include <cstdint>
 #include <cstring>

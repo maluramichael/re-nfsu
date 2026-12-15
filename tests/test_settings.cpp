@@ -1,6 +1,6 @@
 // nfsu.ini und Kommandozeile (re-playbook HANDBUCH.md Abschnitt 10, 11 und 25): Reihenfolge Kommandozeile vor ini
 // vor Vorgabe, Hintergrundläufe lesen die ini nicht, unbekannte Schlüssel bleiben beim Schreiben erhalten.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <vector>
 
@@ -8,6 +8,7 @@
 #include "check.h"
 #include "config/settings.h"
 #include "core/file.h"
+#include "temp_folder.h"
 
 namespace nfsu::test {
 
@@ -51,9 +52,8 @@ NFSU_TEST(settings_ini_and_command_line) {
     check(parse({}).skip_intro == -1, "ohne Schalter: aus ini oder Vorgabe");
 
     // Reihenfolge an einer echten Datei
-    char dir[MAX_PATH] = {};
-    GetTempPathA(MAX_PATH, dir);
-    const std::string ini = path_join(dir, "nfsu_test_settings.ini");
+    const TempFolder folder("nfsu_test_settings");
+    const std::string ini = folder.file("nfsu_test_settings.ini");
     Settings file;
     file.skip_intro = false;
     file.display.width = 1280;
@@ -69,7 +69,7 @@ NFSU_TEST(settings_ini_and_command_line) {
     e = nfsu::app::effective_settings(o, ini);
     check(e.skip_intro && e.display.width == 1024 && !e.display.integer_scale,
           "Hintergrundlauf liest die ini nicht (1024x768, frei skaliert)");
-    DeleteFileA(ini.c_str());
+    remove_file(ini);
 }
 
 }  // namespace nfsu::test

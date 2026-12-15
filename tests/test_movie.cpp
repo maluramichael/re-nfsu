@@ -1,6 +1,6 @@
 // Filme (engine/media): Decoder gegen ffmpeg 7.1.1, dazu Fälle ohne Spieldaten.
 // In tests/data liegen nur Prüfsummen (movie_video_ref.txt, movie_audio_ref.txt), nie dekodierte Spieldaten.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <chrono>
@@ -259,21 +259,31 @@ NFSU_TEST(movie_file_names) {
 // Überspringen: Loslassen zählt einmal, auch im selben Bild; was beim Filmbeginn schon gedrückt war, nicht.
 NFSU_TEST(movie_skip_keys) {
     nfsu::Window w("movie", 64, 64, false);
-    const HWND h = w.handle();
-    SendMessageA(h, WM_KEYDOWN, VK_RETURN, 0);
-    SendMessageA(h, WM_KEYUP, VK_RETURN, 0);
+#ifdef _WIN32
+    const auto down = [&](int vk) { SendMessageA(w.handle(), WM_KEYDOWN, WPARAM(vk), 0); };
+    const auto up = [&](int vk) { SendMessageA(w.handle(), WM_KEYUP, WPARAM(vk), 0); };
+    const auto click_down = [&] { SendMessageA(w.handle(), WM_LBUTTONDOWN, MK_LBUTTON, 0); };
+    const auto click_up = [&] { SendMessageA(w.handle(), WM_LBUTTONUP, 0, 0); };
+#else
+    const auto down = [&](int vk) { w.inject_key(vk, true); };
+    const auto up = [&](int vk) { w.inject_key(vk, false); };
+    const auto click_down = [&] { w.inject_key(VK_LBUTTON, true); };
+    const auto click_up = [&] { w.inject_key(VK_LBUTTON, false); };
+#endif
+    down(VK_RETURN);
+    up(VK_RETURN);
     check(w.take_release(VK_RETURN) && !w.take_release(VK_RETURN), "Antippen zählt genau einmal");
-    SendMessageA(h, WM_KEYDOWN, VK_RETURN, 0);
+    down(VK_RETURN);
     w.forget_releases();
-    SendMessageA(h, WM_KEYUP, VK_RETURN, 0);
+    up(VK_RETURN);
     check(!w.take_release(VK_RETURN), "schon gedrückte Taste überspringt nicht");
-    SendMessageA(h, WM_KEYDOWN, VK_RETURN, 0);
-    SendMessageA(h, WM_KEYUP, VK_RETURN, 0);
+    down(VK_RETURN);
+    up(VK_RETURN);
     check(w.take_release(VK_RETURN), "danach wieder");
-    SendMessageA(h, WM_LBUTTONDOWN, MK_LBUTTON, 0);
-    SendMessageA(h, WM_LBUTTONUP, 0, 0);
+    click_down();
+    click_up();
     check(w.take_release(VK_LBUTTON), "Mausklick");
-    SendMessageA(h, WM_KEYUP, VK_ESCAPE, 0);
+    up(VK_ESCAPE);
     check(!w.take_release(VK_ESCAPE), "Loslassen ohne Drücken zählt nicht");
 }
 

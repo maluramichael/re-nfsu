@@ -2,9 +2,8 @@
 // Caliko06 (docs/re/sound.md, tools/re/ast.py, tools/re/abkbank.py).
 //   NFSU_AUDIO_EXPORT=1  schreibt Hörproben nach .local/audio/ (neben .local/bin)
 //   NFSU_AUDIO_LIVE=1    spielt drei Sekunden über DirectSound (sonst bleibt der Test stumm)
-#include <windows.h>
-
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "platform/os.h"
@@ -39,8 +39,8 @@ bool env_set(const char* name) {
 }
 
 std::string export_dir() {
-    std::string dir = path_join(exe_directory(), "..\\audio");
-    CreateDirectoryA(dir.c_str(), nullptr);
+    std::string dir = path_join(exe_directory(), "../audio");
+    make_directory(dir);
     return dir;
 }
 
@@ -99,20 +99,15 @@ std::vector<int16_t> decode_all(StreamBank& bank, size_t index, uint64_t& clippe
 }
 
 void find_files(const std::string& dir, const char* ext, std::vector<std::string>& out) {
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, "*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        const std::string name = fd.cFileName;
-        if (name == "." || name == "..") continue;
+    for (const DirEntry& entry : list_directory(dir)) {
+        const std::string& name = entry.name;
         const std::string full = path_join(dir, name);
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+        if (entry.is_dir) {
             find_files(full, ext, out);
         } else if (name.size() > 4 && _stricmp(name.c_str() + name.size() - 4, ext) == 0) {
             out.push_back(full);
         }
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
+    }
 }
 
 }  // namespace
@@ -389,7 +384,11 @@ NFSU_TEST(audio_device_live) {
         check(true, "Tongerät: übersprungen (NFSU_AUDIO_LIVE=1 spielt 3 s Menümusik mit Motor)");
         return;
     }
+    #ifdef _WIN32
     AudioDevice dev(GetConsoleWindow());
+#else
+    AudioDevice dev(nullptr);
+#endif
     auto bankfile = std::make_shared<StreamBank>(music_bank_path(game_dir));
     dev.mixer().play(std::make_unique<StreamSource>(bankfile, song_stream_index(kFirstMenuSong), false), 0.8f);
     const SoundBank bank = SoundBank::load(engine_bank_path(game_dir, 0, 0));
@@ -397,7 +396,7 @@ NFSU_TEST(audio_device_live) {
     auto engine = dev.mixer().play(std::make_unique<SampleSource>(loop, true), 0.3f);
     for (int i = 0; i < 30; ++i) {
         engine->set_pitch(0.8f + i * 0.04f);  // Motor dreht hoch
-        Sleep(100);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     const double seconds = double(dev.frames_written()) / 44100;
     check(!dev.failed(), "Tongerät: Mischfaden ohne Fehler");

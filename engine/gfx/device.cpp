@@ -12,6 +12,7 @@
 namespace nfsu {
 namespace {
 
+#ifdef _WIN32
 // d3d9.dll zur Laufzeit laden statt gegen d3d9.lib zu linken (re-playbook HANDBUCH.md Abschnitt 3): Fehlt DirectX 9,
 // startet die Exe trotzdem und sagt, was fehlt. Die DLL bleibt bis zum Ende des Prozesses geladen.
 IDirect3D9* create_d3d9() {
@@ -23,6 +24,12 @@ IDirect3D9* create_d3d9() {
     if (!create) throw std::runtime_error("d3d9.dll has no Direct3DCreate9: please install DirectX 9.0c");
     return create(D3D_SDK_VERSION);
 }
+#else
+// macOS und Linux: die Teilmenge von Direct3D 9 auf OpenGL (engine/gfx_gl/).
+IDirect3D9* create_d3d9() {
+    return Direct3DCreate9(D3D_SDK_VERSION);
+}
+#endif
 
 }  // namespace
 

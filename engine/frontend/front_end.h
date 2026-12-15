@@ -44,7 +44,7 @@ public:
     FrontEndFlow& flow() { return flow_; }
 
 private:
-    IDirect3DDevice9* device_;
+    [[maybe_unused]] IDirect3DDevice9* device_;
     TextureCache textures_;
     std::vector<Font> fonts_;
     FrontEndFlow flow_;

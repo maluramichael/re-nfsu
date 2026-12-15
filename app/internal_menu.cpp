@@ -1,7 +1,5 @@
 #include "internal_menu.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cstring>
 #include <exception>
@@ -13,24 +11,31 @@
 #include "core/log.h"
 #include "display.h"
 #include "game_audio.h"
-#include "gdi_bitmap.h"
 #include "gfx/video_surface.h"
 #include "mode.h"
+#include "platform/os.h"
 #include "platform/window.h"
+#ifdef _WIN32
+#include "gdi_bitmap_win32.h"
+#endif
 
 namespace nfsu::app {
 namespace {
 
 constexpr int kCanvas = 512;  // Textur: Zweierpotenz, quadratisch
+#ifdef _WIN32
 constexpr int kScale = 3;     // Maßstab von Menu::draw: Breite 160 * 3 = 480, Zeile (char_h + 2) * 3 = 18
 constexpr int kCharHeight = 4;
+#endif
 constexpr float kRepeatDelay = 0.45f;  // s bis zur ersten Wiederholung einer gehaltenen Taste
 constexpr float kRepeatRate = 0.08f;   // s zwischen zwei Wiederholungen
+#ifdef _WIN32
 constexpr COLORREF kPanel = RGB(16, 16, 24);
 
 COLORREF rgb_of(std::uint32_t argb) {
     return RGB((argb >> 16) & 255, (argb >> 8) & 255, argb & 255);
 }
+#endif
 
 }  // namespace
 
@@ -157,6 +162,11 @@ bool InternalMenu::frame(float dt) {
     return menu_.is_open();
 }
 
+#ifndef _WIN32
+// macOS: noch keine Textausgabe für das Entwicklermenü (unter Windows zeichnet GDI Text und Flächen in eine Bitmap);
+// das Menü bedient sich, zeigt aber nichts an.
+void InternalMenu::draw_into_bitmap() {}
+#else
 void InternalMenu::draw_into_bitmap() {
     const GdiBitmap bitmap(kCanvas, kCanvas);
     if (!bitmap.ok()) return;
@@ -192,6 +202,7 @@ void InternalMenu::draw_into_bitmap() {
     SelectObject(dc, old_font);
     if (font) DeleteObject(font);
 }
+#endif
 
 void InternalMenu::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
     if (!menu_.is_open()) return;

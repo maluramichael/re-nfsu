@@ -6,7 +6,7 @@
 // Pflichtfälle des Handbuchs, die NFSU nicht hat: 2 (Maus zurückrechnen), Mausrad aus 7 und 8 (Kamera mit der Maus).
 // Die Oberfläche wird nur mit Tastatur, Lenkrad und Pad bedient. Bewusst anders als 5: der Mausfang wird nicht erst
 // durch einen Klick scharf, er gilt, solange ein Rennen läuft (Mode::captures_mouse); von Hand so geprüft.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cmath>
 #include <cstdio>

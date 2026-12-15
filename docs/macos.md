@@ -1,0 +1,61 @@
+# macOS-Build (nativ, SDL2 und OpenGL)
+
+Stand 15.12.2026. Die Engine baut auf macOS nativ mit clang (Apple Silicon, arm64), ohne Wine oder eine andere Kompatibilitätsschicht. Der Windows-Pfad (XP, Direct3D 9, DirectSound, Win32) bleibt unverändert; jede Plattform hat genau eine Umsetzung der Plattformteile, CMake wählt sie nach Dateinamen (`_win32`, `_dsound` gegen `_posix`, `_sdl`).
+
+## Bauen und starten
+
+```
+brew install cmake sdl2
+sh tools/build-mac.sh -t        # baut nach .local/build-mac und lässt nfsu_test laufen
+.local/build-mac/app/nfsu -data ~/Games/nfsu
+```
+
+Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh`.
+
+Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb des Repos, zum Beispiel per rsync nach `~/Games/nfsu`. Programm und Spieldaten liegen getrennt; `-data` zeigt auf den Ordner. Der Build ist nicht signiert, Start über das Terminal. Test ohne Fenster im Vordergrund und ohne Ton: `-background -mute` (Umgebung `NFSU_BACKGROUND=1`, `SDL_AUDIODRIVER=dummy`).
+
+## Aufbau der Plattformschicht
+
+| Teil | Windows | macOS |
+|---|---|---|
+| Fenster, Eingabe | `platform/window_win32.cpp` | `platform/window_sdl.cpp` (SDL2, OpenGL-Kontext) |
+| Tastencodes | Virtual-Keys | `os.h` nimmt die Werte aus anvil (`re::sdl::vk_from_key`) |
+| Ton | `audio/device_dsound.cpp` | `audio/device_sdl.cpp` (anvil `re::sdl::AudioOutput`) |
+| Joystick | `platform/joystick_win32.cpp` | `platform/joystick_sdl.cpp` |
+| Dateien, Dateiabbild, Sperre | Win32 | POSIX (`file_posix.cpp`, `mapped_file_posix.cpp`) |
+| Fehlerfenster | `platform/error_box_win32.cpp` | `platform/error_box_sdl.cpp` |
+| Videoaufnahme | `app/video_pipe_win32.cpp` | `app/video_pipe_posix.cpp` (ffmpeg per Pipe) |
+| Grafik | Direct3D 9 | `engine/gfx_gl/`: dieselbe Teilmenge von Direct3D 9 über OpenGL 4.1 Core |
+
+Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Direct3D-9-Schnittstelle.
+
+## Grafik: Direct3D-9-Teilmenge über OpenGL
+
+Die Engine zeichnet ausschließlich über `IDirect3DDevice9` (Festfunktion plus Shader 2.0). Auf macOS gibt es dafür kein Direct3D und keinen anvil-Renderer, der GL-Shader kann (die anvil-Fensterschicht arbeitet mit `SDL_Renderer`). Deshalb liefert `engine/gfx_gl/d3d9_shim/d3d9.h` genau die benutzte Teilmenge der Schnittstelle (Geräte, Texturen, Puffer, Deklarationen, Shader, Zustandsblöcke, Abfragen) und `gl_device.cpp` setzt sie auf OpenGL 4.1 Core um. Das ist dasselbe Muster wie bei `os.h`: Windows-förmige Schnittstelle, Spielcode unverändert. Es ist eine plattformeigene Grafikschnittstelle der Engine, keine Übersetzungsschicht für fremde Programme.
+
+- Das Bild wird in D3D-Ausrichtung (Zeile 0 oben) in einen eigenen Bildpuffer gezeichnet, `Present` kopiert es gespiegelt ins Fenster. Der Vertexshader bildet den Clipraum von D3D (z von 0 bis w) auf den von GL ab und setzt den Halbpixelversatz.
+- Die Shader aus `shaders/*.hlsl` sind von Hand nach GLSL 4.10 portiert (`shaders/gl/`), die Registernummern bleiben (`vc[]`, `pc[]`). `tools/embed-glsl.cmake` bettet sie unter denselben Namen ein wie fxc den Bytecode.
+- Die Festfunktion (Beleuchtung, Textur-Stufe 0, Nebel, Alphatest) übernimmt ein Ubershader.
+- Texturen: A8R8G8B8, X8R8G8B8, DXT1, DXT3, DXT5 (S3TC), Rendertexturen und Cubemaps. Abfragen (Occlusion) laufen über `GL_SAMPLES_PASSED`.
+- Mit `NFSU_GL_DEBUG=1` prüft `gl_check` nach jedem Aufruf auf GL-Fehler.
+
+Gelernt: Eine Tiefenfläche als `DEPTH_STENCIL_ATTACHMENT` anhängen und danach `DEPTH_ATTACHMENT` auf 0 setzen löst die Tiefe wieder. Tiefe und Schablone getrennt anhängen.
+
+## Eigenheiten
+
+- Alle Größen sind echte Pixel; auf Retina ist das Fenster in Punkten halb so groß.
+- Exklusives Vollbild gibt es nicht (`EnumAdapterModes` liefert keine Modi), die Anzeige fällt auf randlos zurück.
+- Entwicklermenü und Autopilot-Anzeige zeichnen ihren Text unter Windows per GDI; auf dem Mac fehlt diese Textausgabe noch.
+- clang läuft mit `-ffp-contract=off`, damit die Gleitkommarechnung nicht durch Fused-Multiply-Add abweicht. Der x87-24-Bit-Modus des Windows-Tests (`Fpu24`) entfällt auf arm64.
+- `long` ist unter macOS 8 Byte breit; Formate nutzen feste Breiten.
+
+## Belegt
+
+Native Läufe im Hintergrund mit echten Spieldaten: Hauptmenü, Autoviewer, Strecke, Rennen mit Gegnern, HUD, nasser Straße, Spiegelung und Autolack (Bilder in der Prüfseite zu Karte 3328). `nfsu_test` ohne die Win32-Tests (`display`, `game_folder`, `launcher`, `mem_limit`, `validate_scenarios`).
+
+## Offen
+
+- Strecke 1102 weicht auf arm64 ab (KI-Rücksetzungen und Stilpunkte, `race_ai_finish_all_tracks`, `style_race_sim`); Ursache vermutlich Gleitkomma, nicht verfolgt.
+- App-Bundle, Symbol, Installation nach `/Applications`.
+- Text im Entwicklermenü und in der Autopilot-Anzeige.
+- Gegenprobe der Änderungen am gemeinsamen Code auf Windows.

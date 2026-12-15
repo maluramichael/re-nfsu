@@ -1,6 +1,6 @@
 // OPTIONS: Belegungstabelle und ihre Schreibweise in nfsu.ini (config/bindings, config/game_options), Wirkung auf
 // die Eingabe (game/player_input) und die Optionsbildschirme auf den Originalpaketen (frontend/options_screens).
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cmath>
 #include <string>

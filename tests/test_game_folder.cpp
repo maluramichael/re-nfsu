@@ -1,5 +1,5 @@
 // Prüfung und Suche des Spielordners (engine/config/game_folder.h), gemeinsam für Launcher und Setup.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cstdio>
 #include <string>

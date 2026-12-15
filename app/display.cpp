@@ -1,7 +1,5 @@
 #include "display.h"
 
-#include <windows.h>
-
 #include "core/log.h"
 #include "gfx/device.h"
 #include "platform/window.h"
@@ -12,11 +10,11 @@ Display::Display(const DisplaySettings& settings, bool automated, const std::str
     if (s_.width <= 0 || s_.height <= 0) {
         // Vorgabe: größtes Vielfaches von 640x480 auf der Arbeitsfläche des Hauptmonitors (das Fenster gibt es noch
         // nicht, es entsteht dort).
-        RECT work = {0, 0, 1024, 768};
-        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
+        int work_w = 0, work_h = 0;
+        Window::primary_work_area(work_w, work_h);
         int fw = 0, fh = 0;
         Window::frame_size(fw, fh);
-        default_window_size(work.right - work.left, work.bottom - work.top, fw, fh, s_.width, s_.height);
+        default_window_size(work_w, work_h, fw, fh, s_.width, s_.height);
     }
 }
 

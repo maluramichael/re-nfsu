@@ -441,9 +441,7 @@ NFSU_TEST(world_night_shots) {
             if (bench && *bench == '1') {
                 for (int keep = 1; keep >= (plain ? 1 : 0); --keep) {
                     city.keep_device_resources(keep != 0);
-                    LARGE_INTEGER fq, t0, t1;
-                    QueryPerformanceFrequency(&fq);
-                    QueryPerformanceCounter(&t0);
+                    const auto t0 = std::chrono::steady_clock::now();
                     for (int k = 0; k < 200; ++k) {
                         window.pump_messages();
                         if (!device.begin_frame(City::clear_color())) break;
@@ -451,8 +449,9 @@ NFSU_TEST(world_night_shots) {
                         city.draw(d3d, textures, view);
                         device.end_frame();
                     }
-                    QueryPerformanceCounter(&t1);
-                    const double ms = double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) / 200.0;
+                    const double ms =
+                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() /
+                        200.0;
                     std::printf("     Bildzeit %s: %.3f ms (%s)\n", base.c_str(), ms,
                                 keep ? "Spiegelziel behalten" : "Spiegelziel je Bild neu");
                 }
