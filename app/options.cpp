@@ -38,7 +38,8 @@ const char* usage() {
            "          [-skipintro | -intro] [-movie <name>]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
            "          [-overcar <power>[,<grip>]] [-autopilot | -showcase [-showcase-window x,y,w,h]\n"
-           "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold] | -showcase-record <video.mp4>]";
+           "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold] [-showcase-nomusic] | -showcase-record "
+           "<video.mp4>]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -127,6 +128,8 @@ Options parse_options(int argc, char** argv) {
             o.showcase_sound = true;
         else if (a == "-showcase-hold")
             o.showcase_hold = true;
+        else if (a == "-showcase-nomusic")
+            o.showcase_nomusic = true;
         else if (a == "-showcase-record")
             o.record_path = value();
         else if (a == "-overcar") {

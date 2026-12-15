@@ -25,7 +25,8 @@ namespace nfsu::app {
 class GameAudio {
 public:
     // record: kein Tongerät, der Mischer wird von der Aufnahme (app/recorder.h) gepumpt.
-    GameAudio(HWND window, const std::string& data_dir, bool mute, bool record = false);
+    // music = false (-showcase-nomusic): kein EA Trax und keine Liedeinblendung, Effekte, Motor und Sprache bleiben.
+    GameAudio(HWND window, const std::string& data_dir, bool mute, bool record = false, bool music = true);
     ~GameAudio();
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;

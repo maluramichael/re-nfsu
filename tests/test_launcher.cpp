@@ -116,7 +116,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
     // -career und -profiles schließen sich aus, der Autopilot und die Schaufenster-Schalter vertragen sich nicht mit
     // dem Direktstart: sie werden unten für sich geprüft.
-    check(v.size() + 8 == engine_switches().size(), "der Test setzt jeden Schalter");
+    check(v.size() + 9 == engine_switches().size(), "der Test setzt jeden Schalter");
     const nfsu::app::Options show = parse_command_line(engine_arguments("D:\\x", {{"showcase", "1"},
                                                                                   {"showcase-window", "10,20,800,600"},
                                                                                   {"showcase-speed", "4"},
@@ -129,6 +129,10 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(video.record_path == "v.mp4" && video.autopilot && !video.mute && video.fixed_dt == 1.0 / 60 &&
               video.integer_scale == 0,
           "-showcase-record: Autopilot mit festem Schritt, Ton an, Oberfläche in voller Höhe");
+    check(parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}, {"showcase-nomusic", "1"}}))
+                  .showcase_nomusic &&
+              !video.showcase_nomusic,
+          "-showcase-nomusic nur auf Wunsch");
     bool silent = false;
     try {
         parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}, {"turbo", "1"}}));

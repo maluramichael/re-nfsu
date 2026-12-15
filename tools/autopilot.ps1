@@ -6,7 +6,7 @@
 #                                                          (oder NFSU_PLAY_FROM)
 #   [-TimeoutMinutes 240] [-Difficulty 0..2] [-Overcar "3,2.2"] [-Game <spielverzeichnis>]
 #   [-Bin <ordner mit nfsu.exe>]  zum Beispiel eine Kopie, damit währenddessen gebaut werden kann
-#   pwsh -File tools/autopilot.ps1 -Record <ordner> -To 7  als Video 1920x1080 mit Ton in 1x (braucht ffmpeg im
+#   pwsh -File tools/autopilot.ps1 -Record <ordner> -To 7  als Video 1920x1080 mit Ton (ohne EA Trax) in 1x (braucht ffmpeg im
 #                                                          PATH), dazu eine .txt mit Commit, Dauer und Hilfen
 # Vorher bauen: pwsh -File tools/build.ps1. Log und Profil liegen in .local/autopilot/, bei -Record in .local/video/.
 # Exit 0: Ziel erreicht und außer dem Über-Auto keine Hilfe. Sonst 1 (Prüfung), 2 (Hänger), 124 (Zeitlimit).
@@ -52,7 +52,7 @@ if ($Record) {
 	$commit = git -C $repo rev-parse --short HEAD
 	New-Item -ItemType Directory -Force $Record | Out-Null
 	$video = Join-Path (Resolve-Path $Record).Path "$(Get-Date -Format yyyyMMdd)-re-nfsu-$commit.mp4"
-	$argv += " -showcase-record `"$video`""
+	$argv += " -showcase-record `"$video`" -showcase-nomusic"
 }
 else { $argv += " -turbo -mute" }
 

@@ -154,7 +154,7 @@ int run() {
     display.open(window, device);
     GameAudio audio(window.handle(), opt.data_dir,
                     opt.mute || (opt.background && !opt.showcase_sound && !recording),  // nach dem Fenster:
-                    recording);                                                         // wird vor ihm zerstört
+                    recording, !opt.showcase_nomusic);                                  // wird vor ihm zerstört
     std::unique_ptr<Recorder> recorder;
     if (recording) recorder = std::make_unique<Recorder>(opt.record_path, *audio.mixer());
     audio.set_volumes(settings.options);

@@ -49,6 +49,7 @@ const Binding kBindings[] = {
     {"showcase", IDC_SW_SHOWCASE},
     {"showcase-sound", IDC_SW_SHOWCASE_SOUND},
     {"showcase-hold", IDC_SW_SHOWCASE_HOLD},
+    {"showcase-nomusic", IDC_SW_SHOWCASE_NOMUSIC},
     {"showcase-window", IDC_SW_SHOWCASE_WINDOW},
     {"showcase-speed", IDC_SW_SHOWCASE_SPEED},
     {"showcase-record", IDC_SW_SHOWCASE_RECORD},
