@@ -14,13 +14,12 @@ constexpr float kRaceMusic = 0.35f;  // leiser, damit Motor und Reifen durchkomm
 
 }  // namespace
 
-GameAudio::GameAudio(HWND window, const std::string& data_dir, bool mute, bool record, bool music)
-    : data_dir_(data_dir) {
-    if (mute) {
+GameAudio::GameAudio(HWND window, const std::string& data_dir, AudioMode mode) : data_dir_(data_dir) {
+    if (mode.mute) {
         log_line("Ton: abgeschaltet (-mute)");
         return;
     }
-    if (record) {
+    if (mode.record) {
         offline_ = std::make_unique<audio::Mixer>();
         mixer_ = offline_.get();
     } else {
@@ -30,7 +29,7 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, bool mute, bool r
     }
     mixer_->set_master_volume(master_);
     for (int g = 0; g < audio::kSoundGroups; ++g) set_volume(static_cast<audio::SoundGroup>(g), volumes_[g]);
-    if (music)
+    if (mode.music)
         music_ = std::make_unique<audio::MusicPlayer>(*mixer_, playlist_, [this](int song) {
             if (!music_bank_) music_bank_ = std::make_shared<audio::StreamBank>(audio::music_bank_path(data_dir_));
             return std::make_unique<audio::StreamSource>(music_bank_, audio::song_stream_index(song), false);

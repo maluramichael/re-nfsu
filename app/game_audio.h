@@ -22,11 +22,18 @@ class AudioDevice;
 
 namespace nfsu::app {
 
+// Wie der Ton läuft. mute: gar kein Ton. record: kein Tongerät, der Mischer wird von der Aufnahme (app/recorder.h)
+// gepumpt. music = false (-showcase-nomusic): kein EA Trax und keine Liedeinblendung, Effekte, Motor und Sprache
+// bleiben.
+struct AudioMode {
+    bool mute = false;
+    bool record = false;
+    bool music = true;
+};
+
 class GameAudio {
 public:
-    // record: kein Tongerät, der Mischer wird von der Aufnahme (app/recorder.h) gepumpt.
-    // music = false (-showcase-nomusic): kein EA Trax und keine Liedeinblendung, Effekte, Motor und Sprache bleiben.
-    GameAudio(HWND window, const std::string& data_dir, bool mute, bool record = false, bool music = true);
+    GameAudio(HWND window, const std::string& data_dir, AudioMode mode);
     ~GameAudio();
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;
