@@ -205,8 +205,8 @@ Options parse_options(int argc, char** argv) {
         }
     }
 #ifndef _WIN32
-    // Auf dem Mac startet ./nfsu ohne Ziel-Schalter ins erste Rennen (Vorgabe-Strecke, ohne Vorspann); Schalter sind nur
-    // zum Abweichen da, -mode menu öffnet das Hauptmenü. Windows beginnt wie im Original im Menü.
+    // Auf dem Mac startet ./nfsu ohne Ziel-Schalter ins erste Rennen (Vorgabe-Strecke, ohne Vorspann); Schalter sind
+    // nur zum Abweichen da, -mode menu öffnet das Hauptmenü. Windows beginnt wie im Original im Menü.
     if (o.mode.empty() && o.movie.empty() && o.event_id < 0 && o.career_file.empty() && o.profile_dir.empty() &&
         !o.autopilot && !o.showcase && o.record_path.empty() && o.keys.empty()) {
         o.mode = "race";
