@@ -14,7 +14,6 @@
 #include <string>
 #include <vector>
 
-#include "platform/os.h"
 #include "check.h"
 #include "core/file.h"
 #include "media/ea_movie.h"
@@ -22,6 +21,7 @@
 #include "media/movie_names.h"
 #include "media/movie_player.h"
 #include "media/yuv.h"
+#include "platform/os.h"
 #include "platform/window.h"
 
 using nfsu::ByteView;

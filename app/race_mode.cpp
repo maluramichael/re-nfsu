@@ -6,7 +6,6 @@
 #include <stdexcept>
 
 #include "audio/song_titles.h"
-#include "platform/os.h"
 #include "autopilot/autopilot.h"
 #include "career_store.h"
 #include "config/settings.h"
@@ -16,6 +15,7 @@
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "platform/os.h"
 #include "platform/window.h"
 #include "race_sound_input.h"
 #include "scene/world_effects.h"

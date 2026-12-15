@@ -226,7 +226,8 @@ CubeTextureImpl::CubeTextureImpl(UINT edge, UINT levels, DWORD, D3DFORMAT format
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, GLint(levels_ - 1));
     for (int face = 0; face < 6; ++face)
         for (UINT l = 0; l < levels_; ++l)
-            allocate_level(GL_TEXTURE_CUBE_MAP_POSITIVE_X + GLenum(face), l, format, mip_dim(edge, l), mip_dim(edge, l));
+            allocate_level(GL_TEXTURE_CUBE_MAP_POSITIVE_X + GLenum(face), l, format, mip_dim(edge, l),
+                           mip_dim(edge, l));
     gl_check("CreateCubeTexture");
 }
 
@@ -315,8 +316,14 @@ GLenum SurfaceImpl::texture_target() const {
 
 HRESULT SurfaceImpl::GetDesc(D3DSURFACE_DESC* desc) {
     const bool target = kind_ == Kind::BackBuffer || (texture_ && (texture_->usage() & D3DUSAGE_RENDERTARGET)) || cube_;
-    *desc = {format_, D3DRTYPE_SURFACE, target ? D3DUSAGE_RENDERTARGET : 0,
-             kind_ == Kind::SystemMemory ? D3DPOOL_SYSTEMMEM : D3DPOOL_DEFAULT, D3DMULTISAMPLE_NONE, 0, width_, height_};
+    *desc = {format_,
+             D3DRTYPE_SURFACE,
+             target ? D3DUSAGE_RENDERTARGET : 0,
+             kind_ == Kind::SystemMemory ? D3DPOOL_SYSTEMMEM : D3DPOOL_DEFAULT,
+             D3DMULTISAMPLE_NONE,
+             0,
+             width_,
+             height_};
     return D3D_OK;
 }
 

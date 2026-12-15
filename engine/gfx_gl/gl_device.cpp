@@ -334,8 +334,8 @@ public:
         *surface = SurfaceImpl::depth(width, height, format);
         return D3D_OK;
     }
-    HRESULT CreateOffscreenPlainSurface(UINT width, UINT height, D3DFORMAT format, D3DPOOL,
-                                        IDirect3DSurface9** surface, void*) override {
+    HRESULT CreateOffscreenPlainSurface(UINT width, UINT height, D3DFORMAT format, D3DPOOL, IDirect3DSurface9** surface,
+                                        void*) override {
         *surface = SurfaceImpl::system_memory(width, height, format);
         return D3D_OK;
     }
@@ -621,8 +621,8 @@ void DeviceImpl::destroy_back_buffer() {
 }
 
 HRESULT DeviceImpl::Reset(D3DPRESENT_PARAMETERS* params) {
-    const bool resized = params->BackBufferWidth != params_.BackBufferWidth ||
-                         params->BackBufferHeight != params_.BackBufferHeight;
+    const bool resized =
+        params->BackBufferWidth != params_.BackBufferWidth || params->BackBufferHeight != params_.BackBufferHeight;
     params_ = *params;
     if (resized) {
         // Die Ziele, die auf dem alten Bildpuffer standen, folgen dem neuen.

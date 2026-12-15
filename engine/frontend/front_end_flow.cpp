@@ -855,7 +855,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgMagazineList:  // eigene Tasten (press_magazines)
         case Screen::UgStats:
         case Screen::UgCover:  // Titelseite: nur Zurück (Zeile mit UgCover in press)
-            break;  // eigene Tasten (press_options, press_profile)
+            break;             // eigene Tasten (press_options, press_profile)
     }
 }
 

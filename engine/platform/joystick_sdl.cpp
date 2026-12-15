@@ -75,15 +75,32 @@ bool Joystick::poll(JoystickState& out) {
     out.pov = -1;
     if (SDL_JoystickNumHats(j) > 0) {
         switch (SDL_JoystickGetHat(j, 0)) {
-            case SDL_HAT_UP: out.pov = 0; break;
-            case SDL_HAT_RIGHTUP: out.pov = 4500; break;
-            case SDL_HAT_RIGHT: out.pov = 9000; break;
-            case SDL_HAT_RIGHTDOWN: out.pov = 13500; break;
-            case SDL_HAT_DOWN: out.pov = 18000; break;
-            case SDL_HAT_LEFTDOWN: out.pov = 22500; break;
-            case SDL_HAT_LEFT: out.pov = 27000; break;
-            case SDL_HAT_LEFTUP: out.pov = 31500; break;
-            default: break;
+            case SDL_HAT_UP:
+                out.pov = 0;
+                break;
+            case SDL_HAT_RIGHTUP:
+                out.pov = 4500;
+                break;
+            case SDL_HAT_RIGHT:
+                out.pov = 9000;
+                break;
+            case SDL_HAT_RIGHTDOWN:
+                out.pov = 13500;
+                break;
+            case SDL_HAT_DOWN:
+                out.pov = 18000;
+                break;
+            case SDL_HAT_LEFTDOWN:
+                out.pov = 22500;
+                break;
+            case SDL_HAT_LEFT:
+                out.pov = 27000;
+                break;
+            case SDL_HAT_LEFTUP:
+                out.pov = 31500;
+                break;
+            default:
+                break;
         }
     }
     return true;

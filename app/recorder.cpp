@@ -12,10 +12,11 @@ Recorder::Recorder(std::string path, audio::Mixer& mixer)
     audio_.reset(std::fopen(audio_path_.c_str(), "wb"));
     if (!audio_) throw std::runtime_error("Aufnahme: kann " + audio_path_ + " nicht anlegen");
     const std::string size = std::to_string(kWidth) + "x" + std::to_string(kHeight);
-    const bool started = pipe_.start("-f rawvideo -pix_fmt bgra -s " + size + " -r " + std::to_string(kFps) +
-                              " -i - -vf scale=out_color_matrix=bt709,setparams=colorspace=bt709:color_primaries=bt709:"
-                              "color_trc=bt709 -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \"" +
-                              video_path_ + "\"");
+    const bool started =
+        pipe_.start("-f rawvideo -pix_fmt bgra -s " + size + " -r " + std::to_string(kFps) +
+                    " -i - -vf scale=out_color_matrix=bt709,setparams=colorspace=bt709:color_primaries=bt709:"
+                    "color_trc=bt709 -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \"" +
+                    video_path_ + "\"");
     if (!started) throw std::runtime_error("Aufnahme: ffmpeg startet nicht (liegt es im PATH?)");
     log_line("Aufnahme: %s, %s bei %d Bildern je Sekunde", path_.c_str(), size.c_str(), kFps);
 }
@@ -47,10 +48,9 @@ void Recorder::close_video() {
 bool Recorder::finish() {
     close_video();
     audio_.reset();
-    const bool muxed =
-        VideoPipe::run_and_wait("-i \"" + video_path_ + "\" -f s16le -ar " + std::to_string(mixer_.rate()) +
-                                " -ac 2 -i \"" + audio_path_ + "\" -c:v copy -c:a aac -b:a 192k -movflags +faststart \"" +
-                                path_ + "\"");
+    const bool muxed = VideoPipe::run_and_wait(
+        "-i \"" + video_path_ + "\" -f s16le -ar " + std::to_string(mixer_.rate()) + " -ac 2 -i \"" + audio_path_ +
+        "\" -c:v copy -c:a aac -b:a 192k -movflags +faststart \"" + path_ + "\"");
     if (!muxed || failed_) {
         log_line("Aufnahme: fehlgeschlagen, Zwischendateien bleiben neben %s", path_.c_str());
         return false;

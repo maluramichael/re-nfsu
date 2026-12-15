@@ -21,7 +21,7 @@ namespace nfsu::app {
 namespace {
 
 constexpr int kOverlayWidth = 512, kOverlayHeight = 128;  // Textur: Zweierpotenzen
-[[maybe_unused]] constexpr int kPad = 12;                                  // Rand im Textfeld, Pixel bei 1080 Zeilen
+[[maybe_unused]] constexpr int kPad = 12;                 // Rand im Textfeld, Pixel bei 1080 Zeilen
 
 // Der Schritt in Worten: Film, Menübildschirm, Fahrt (mit Rennart), Pause, Auswertung.
 std::string step_of(const autopilot::Scene& scene) {

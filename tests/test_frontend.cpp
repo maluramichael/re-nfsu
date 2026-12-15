@@ -5,7 +5,6 @@
 #include <cstdio>
 #include <string>
 
-#include "platform/os.h"
 #include "assets/chunk.h"
 #include "assets/texture_pack.h"
 #include "check.h"
@@ -17,6 +16,7 @@
 #include "frontend/font.h"
 #include "frontend/language.h"
 #include "frontend/track_table.h"
+#include "platform/os.h"
 
 using namespace nfsu;
 using namespace nfsu::frontend;

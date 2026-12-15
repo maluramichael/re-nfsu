@@ -9,7 +9,6 @@
 
 #include "assets/chunk.h"
 #include "check.h"
-#include "shader_code.h"
 #include "core/file.h"
 #include "core/hash.h"
 #include "fx/car_effects.h"
@@ -18,6 +17,7 @@
 #include "fx/particle_defs.h"
 #include "fx/particle_system.h"
 #include "fx/speed_blur.h"
+#include "shader_code.h"
 #include "shaders/filter_ps.h"
 #include "shaders/filter_vs.h"
 #include "shaders/particle_ps.h"

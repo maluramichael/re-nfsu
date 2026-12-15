@@ -9,8 +9,8 @@ struct FormatInfo {
     GLenum internal = 0, format = 0, type = 0;  // unkomprimiert
     bool compressed = false;
     GLenum compressed_internal = 0;
-    int block_bytes = 0;  // je 4x4-Block (komprimiert)
-    int pixel_bytes = 0;  // je Pixel (unkomprimiert)
+    int block_bytes = 0;        // je 4x4-Block (komprimiert)
+    int pixel_bytes = 0;        // je Pixel (unkomprimiert)
     bool opaque_alpha = false;  // X8R8G8B8: Alpha ist immer 1
 };
 FormatInfo format_info(D3DFORMAT f);

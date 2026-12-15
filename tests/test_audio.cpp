@@ -14,7 +14,6 @@
 #include <thread>
 #include <vector>
 
-#include "platform/os.h"
 #include "audio/device.h"
 #include "audio/ea_xa.h"
 #include "audio/game_sounds.h"
@@ -26,6 +25,7 @@
 #include "audio/wav.h"
 #include "check.h"
 #include "core/file.h"
+#include "platform/os.h"
 
 using namespace nfsu;
 using namespace nfsu::audio;
@@ -384,7 +384,7 @@ NFSU_TEST(audio_device_live) {
         check(true, "Tongerät: übersprungen (NFSU_AUDIO_LIVE=1 spielt 3 s Menümusik mit Motor)");
         return;
     }
-    #ifdef _WIN32
+#ifdef _WIN32
     AudioDevice dev(GetConsoleWindow());
 #else
     AudioDevice dev(nullptr);

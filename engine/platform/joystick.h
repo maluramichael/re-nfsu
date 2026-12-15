@@ -35,8 +35,8 @@ private:
     void close_device();
 
     [[maybe_unused]] HWND window_;  // DirectInput braucht das Fenster, SDL nicht
-    void* input_ = nullptr;   // IDirectInput8A*
-    void* device_ = nullptr;  // IDirectInputDevice8A*
+    void* input_ = nullptr;         // IDirectInput8A*
+    void* device_ = nullptr;        // IDirectInputDevice8A*
     int type_ = 0;
     int polls_ = 0;
 };

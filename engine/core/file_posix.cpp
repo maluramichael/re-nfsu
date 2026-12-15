@@ -29,8 +29,8 @@ bool wildcard_match(const char* pattern, const char* name) {
             }
         }
         if (!*name) return false;
-        if (*pattern != '?' && std::tolower(static_cast<unsigned char>(*pattern)) !=
-                                   std::tolower(static_cast<unsigned char>(*name)))
+        if (*pattern != '?' &&
+            std::tolower(static_cast<unsigned char>(*pattern)) != std::tolower(static_cast<unsigned char>(*name)))
             return false;
         ++name;
     }

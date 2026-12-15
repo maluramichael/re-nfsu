@@ -33,7 +33,8 @@ std::string read_registry_string(HKEY root, const char* key, const char* value);
 std::string pick_game_folder(const std::vector<std::string>& candidates);
 
 // Kandidaten in dieser Reihenfolge: Apps-Eintrag des Setups, Eintrag von EA, Ordner der laufenden Exe
-// (nfsu.exe im Spielverzeichnis); auf dem Mac stattdessen ~/Games/nfsu (docs/macos.md). first geht allem vor (z. B. launcher.ini), leer = nicht gesetzt.
+// (nfsu.exe im Spielverzeichnis); auf dem Mac stattdessen ~/Games/nfsu (docs/macos.md). first geht allem vor (z. B.
+// launcher.ini), leer = nicht gesetzt.
 std::string find_game_folder(const std::string& first = "");
 
 }  // namespace nfsu

@@ -17,7 +17,8 @@ AudioDevice::AudioDevice(HWND /*window*/, uint32_t rate) : mixer_(rate) {
             frames_written_ += count;
         },
         "NFSU_BACKGROUND");
-    log_line("Ton: SDL %u Hz 16 Bit Stereo, %s", rate, output_->has_output() ? "Ausgabe offen" : "ohne Ausgabegerät (still)");
+    log_line("Ton: SDL %u Hz 16 Bit Stereo, %s", rate,
+             output_->has_output() ? "Ausgabe offen" : "ohne Ausgabegerät (still)");
 }
 
 AudioDevice::~AudioDevice() = default;

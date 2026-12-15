@@ -24,7 +24,7 @@ namespace {
 
 constexpr int kCanvas = 512;  // Textur: Zweierpotenz, quadratisch
 #ifdef _WIN32
-constexpr int kScale = 3;     // Maßstab von Menu::draw: Breite 160 * 3 = 480, Zeile (char_h + 2) * 3 = 18
+constexpr int kScale = 3;  // Maßstab von Menu::draw: Breite 160 * 3 = 480, Zeile (char_h + 2) * 3 = 18
 constexpr int kCharHeight = 4;
 #endif
 constexpr float kRepeatDelay = 0.45f;  // s bis zur ersten Wiederholung einer gehaltenen Taste
