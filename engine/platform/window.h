@@ -1,11 +1,12 @@
 #pragma once
-#include <windows.h>
-
 #include <string>
+
+#include "platform/os.h"
 
 namespace nfsu {
 
-// Hauptfenster mit Nachrichtenschleife und Tastenzustand. Den Fenstermodus stellt app/display.cpp über
+// Hauptfenster mit Nachrichtenschleife und Tastenzustand. Unter Windows Win32 (window_win32.cpp), sonst SDL2
+// (window_sdl.cpp, OpenGL-Fenster). Den Fenstermodus stellt app/display.cpp über
 // set_windowed/set_borderless/set_popup um (Namen wie in re-sacredgold, engine/platform/window.h dort).
 class Window {
 public:
@@ -18,7 +19,9 @@ public:
     // Arbeitet alle anstehenden Nachrichten ab. false, sobald das Fenster geschlossen wurde.
     bool pump_messages();
 
+    // Win32: HWND. SDL: SDL_Window*.
     HWND handle() const { return hwnd_; }
+    void set_title(const std::string& title);
     int width() const { return width_; }
     int height() const { return height_; }
     bool key_down(int virtual_key) const { return keys_[virtual_key & 0xff]; }
@@ -75,9 +78,15 @@ public:
     RECT client_screen_rect() const;
 
 private:
+#ifdef _WIN32
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
     void place(DWORD style, int x, int y, int w, int h);
+#else
+    void handle_event(const void* sdl_event);  // SDL_Event
+    void place_sdl(int x, int y, int w, int h, bool bordered);
+    void refresh_size();
+#endif
     void update_capture();
 
     HWND hwnd_ = nullptr;
@@ -92,7 +101,13 @@ private:
     void release_key(int virtual_key);
     bool escape_closes_ = true;
     bool spectator_ = false;
+#ifdef _WIN32
     bool injected_ = false;  // die Nachricht kommt gerade aus inject_*
+#else
+    bool focused_ = true;
+    bool visible_ = true;
+    unsigned int id_ = 0;  // SDL-Fenster-ID, ordnet Ereignisse zu
+#endif
     bool toggle_requested_ = false;
     bool want_capture_ = false;
     bool captured_ = false;

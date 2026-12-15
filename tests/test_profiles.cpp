@@ -107,7 +107,7 @@ NFSU_TEST(profiles_keep_the_save_from_before) {
           "nur das allererste Profil übernimmt, auch nach dem Löschen aller");
 
     // Liste von Hand gelöscht: ein vorhandener Profilstand wird weder überschrieben noch ersetzt.
-    DeleteFileA(dir.file("profiles.txt").c_str());
+    remove_file(dir.file("profiles.txt"));
     Career other = empty_career();
     other.new_game("GOLF", 0, 0);
     dir.write("profile-Zed.txt", other.save());

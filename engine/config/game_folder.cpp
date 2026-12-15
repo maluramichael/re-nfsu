@@ -1,19 +1,22 @@
 #include "config/game_folder.h"
 
+#include <cstdlib>
+
 #include "core/file.h"
 
 namespace nfsu {
 namespace {
 
+#ifdef _WIN32
 // Eintrag der Original-Installation. Als 32-Bit-Programm liest Windows ihn unter 64-Bit aus WOW6432Node.
 const char* const kEaKey = "SOFTWARE\\EA GAMES\\Need For Speed Underground";
 const char* const kEaValue = "Install Dir";
+#endif
 
 // Vorhanden und nicht leer: Teilkopien und abgebrochene Installationen hinterlassen leere Dateien.
 bool has_content(const std::string& path) {
-    WIN32_FILE_ATTRIBUTE_DATA a = {};
-    if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &a)) return false;
-    return !(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (a.nFileSizeHigh != 0 || a.nFileSizeLow != 0);
+    uint64_t size = 0;
+    return file_size(path, size) && size != 0;
 }
 
 }  // namespace
@@ -42,6 +45,7 @@ GameFolderCheck check_game_folder(const std::string& dir) {
     return c;
 }
 
+#ifdef _WIN32
 std::string read_registry_string(HKEY root, const char* key, const char* value) {
     HKEY k;
     if (RegOpenKeyExA(root, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return "";
@@ -51,6 +55,7 @@ std::string read_registry_string(HKEY root, const char* key, const char* value) 
     RegCloseKey(k);
     return r == ERROR_SUCCESS && type == REG_SZ ? std::string(buf) : std::string();
 }
+#endif
 
 std::string pick_game_folder(const std::vector<std::string>& candidates) {
     for (const std::string& dir : candidates)
@@ -61,8 +66,13 @@ std::string pick_game_folder(const std::vector<std::string>& candidates) {
 }
 
 std::string find_game_folder(const std::string& first) {
+#ifdef _WIN32
     std::vector<std::string> candidates = {first, read_registry_string(HKEY_CURRENT_USER, kAppsKey, kAppsGameDirValue),
                                            read_registry_string(HKEY_LOCAL_MACHINE, kEaKey, kEaValue)};
+#else
+    std::vector<std::string> candidates = {first};
+    if (const char* home = std::getenv("HOME")) candidates.push_back(path_join(home, "Games/nfsu"));
+#endif
     // Der Ordner der Exe zählt nur, wenn dort wirklich das Spiel liegt: sonst stünde der Programmordner im Feld.
     const std::string own = exe_directory();
     if (check_game_folder(own).ok) candidates.push_back(own);

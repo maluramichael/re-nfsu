@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "platform/os.h"
 #include "check.h"
 #include "core/file.h"
 #include "media/ea_movie.h"

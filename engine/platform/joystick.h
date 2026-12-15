@@ -3,9 +3,9 @@
 // Abschnitt Eingabe): DirectInput8Create, EnumDevices Klasse Spielgeräte, SetDataFormat DIJOYSTATE, nicht exklusiv
 // im Hintergrund, je Bild Poll, Acquire, GetDeviceState. Das Spiel zählt alle 32 Abfragen neu auf (0x419ea0); hier
 // alle 64 Abfragen, solange kein Gerät da ist. Kraftrückmeldung (0x41a250 ff.) ist nicht nachgebaut.
-#include <windows.h>
-
 #include <cstdint>
+
+#include "platform/os.h"
 
 namespace nfsu {
 
@@ -34,7 +34,7 @@ private:
     void open_first();
     void close_device();
 
-    HWND window_;
+    [[maybe_unused]] HWND window_;  // DirectInput braucht das Fenster, SDL nicht
     void* input_ = nullptr;   // IDirectInput8A*
     void* device_ = nullptr;  // IDirectInputDevice8A*
     int type_ = 0;

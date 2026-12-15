@@ -1,6 +1,6 @@
 #include "config/bindings.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cctype>

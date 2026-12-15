@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "platform/os.h"
 #include "audio/device.h"
 #include "audio/ea_xa.h"
 #include "audio/game_sounds.h"

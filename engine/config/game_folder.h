@@ -3,10 +3,10 @@
 // Code gemeinsam (re-playbook HANDBUCH.md Abschnitt 11 und 12, docs/installer.md). Aufbau nach re-sacredgold
 // setup/game_check.{h,cpp}, ohne Hash-Prüfung: die Engine liest nur Daten, die Version von Speed.exe ist ihr egal.
 // Pfade sind ANSI wie im Rest der Engine (core/file.h).
-#include <windows.h>
-
 #include <string>
 #include <vector>
+
+#include "platform/os.h"
 
 namespace nfsu {
 
@@ -24,14 +24,16 @@ const std::vector<const char*>& required_game_files();
 
 GameFolderCheck check_game_folder(const std::string& dir);
 
+#ifdef _WIN32
 // REG_SZ-Wert, leer wenn es ihn nicht gibt.
 std::string read_registry_string(HKEY root, const char* key, const char* value);
+#endif
 
 // Der erste Kandidat, der die Prüfung besteht, sonst der erste nicht leere (damit man sieht, was dort fehlt).
 std::string pick_game_folder(const std::vector<std::string>& candidates);
 
 // Kandidaten in dieser Reihenfolge: Apps-Eintrag des Setups, Eintrag von EA, Ordner der laufenden Exe
-// (nfsu.exe im Spielverzeichnis). first geht allem vor (z. B. launcher.ini), leer = nicht gesetzt.
+// (nfsu.exe im Spielverzeichnis); auf dem Mac stattdessen ~/Games/nfsu (docs/macos.md). first geht allem vor (z. B. launcher.ini), leer = nicht gesetzt.
 std::string find_game_folder(const std::string& first = "");
 
 }  // namespace nfsu

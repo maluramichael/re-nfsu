@@ -1,5 +1,5 @@
 #pragma once
-// Nur lesend in den Speicher eingeblendete Datei (CreateFileMapping/MapViewOfFile, gibt es seit NT 3.1).
+// Nur lesend in den Speicher eingeblendete Datei (Windows: CreateFileMapping/MapViewOfFile seit NT 3.1, sonst mmap).
 // Für die großen Stromdateien (STRM_Music_UG0_MB.ast 133 MB): gelesen wird nur, was berührt wird.
 #include <string>
 
@@ -9,7 +9,7 @@ namespace nfsu::audio {
 
 class MappedFile {
 public:
-    // Wirft std::runtime_error mit Pfad und Windows-Fehlercode.
+    // Wirft std::runtime_error mit Pfad und Fehlercode des Systems.
     explicit MappedFile(const std::string& path);
     ~MappedFile();
     MappedFile(const MappedFile&) = delete;
@@ -20,8 +20,10 @@ public:
 
 private:
     std::string path_;
+#ifdef _WIN32
     void* file_ = nullptr;     // HANDLE
     void* mapping_ = nullptr;  // HANDLE
+#endif
     const uint8_t* data_ = nullptr;
     size_t size_ = 0;
 };

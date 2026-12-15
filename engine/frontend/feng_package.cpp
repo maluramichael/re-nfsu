@@ -17,7 +17,7 @@ constexpr uint32_t tag4(char a, char b, char c, uint8_t d) {
 }
 constexpr uint32_t kFngMagic = 0xe76e4546;  // "FEn" 0xe7
 constexpr uint32_t kPackageHeader = tag4('P', 'k', 'H', 'd');
-constexpr uint32_t kTypeSizes = tag4('T', 'y', 'p', 'S');
+[[maybe_unused]] constexpr uint32_t kTypeSizes = tag4('T', 'y', 'p', 'S');
 constexpr uint32_t kResources = tag4('R', 'e', 's', 0xcc);
 constexpr uint32_t kResourceNames = tag4('R', 's', 'N', 'm');
 constexpr uint32_t kResourceRequests = tag4('R', 's', 'R', 'q');

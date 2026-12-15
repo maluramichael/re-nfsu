@@ -222,6 +222,10 @@ void Window::inject_char(char c) {
     injected_ = false;
 }
 
+void Window::set_title(const std::string& title) {
+    SetWindowTextA(hwnd_, title.c_str());
+}
+
 void Window::show_tile(int x, int y, int w, int h) {
     SetWindowPos(hwnd_, HWND_TOP, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
     RECT cr;

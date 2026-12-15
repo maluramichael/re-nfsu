@@ -10,9 +10,9 @@
 //   in den Bildpuffer, -shot liest ihn (platform/window.cpp, winui/dialog.cpp).
 // - Kein Vollbild, Alt+Enter wirkungslos, Maus nie einfangen (app/display.cpp).
 // - Kein Ton, keine MessageBox (Fehler ins Log und Exitcode 1), nfsu.ini weder lesen noch schreiben (app/).
-#include <windows.h>
-
 #include <cstdlib>
+
+#include "platform/os.h"
 
 #include "re/background.h"
 
@@ -23,8 +23,12 @@ inline bool background_mode() {
 }
 
 inline void set_background_mode() {
+#ifdef _WIN32
     SetEnvironmentVariableA("NFSU_BACKGROUND", "1");  // für Kindprozesse (CreateProcess erbt die Win32-Umgebung)
     _putenv_s("NFSU_BACKGROUND", "1");                // für getenv in diesem Prozess
+#else
+    setenv("NFSU_BACKGROUND", "1", 1);  // für Kindprozesse und getenv in diesem Prozess
+#endif
 }
 
 }  // namespace nfsu

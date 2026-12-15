@@ -1,7 +1,5 @@
 #include "game/profiles.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <fstream>
 #include <sstream>
@@ -25,7 +23,7 @@ bool same_name(const std::string& a, const std::string& b) {
 }
 
 bool read_text(const std::string& path, std::string& out) {
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(native_path(path), std::ios::binary);
     if (!f) return false;
     std::ostringstream text;
     text << f.rdbuf();
@@ -37,12 +35,12 @@ bool read_text(const std::string& path, std::string& out) {
 bool write_text(const std::string& path, const std::string& text) {
     const std::string next = path + ".tmp";
     {
-        std::ofstream f(next, std::ios::binary | std::ios::trunc);
+        std::ofstream f(native_path(next), std::ios::binary | std::ios::trunc);
         f << text;
         f.close();
         if (!f) return false;
     }
-    return MoveFileExA(next.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+    return replace_file(next, path);
 }
 
 }  // namespace
@@ -93,7 +91,7 @@ void Profiles::read_career(const std::string& name, Career& career) const {
     if (career.load(text)) return;
     // Der nächste Speichervorgang überschreibt die Datei: vorher eine Kopie beiseitelegen.
     career.reset();
-    const bool kept = CopyFileA(path.c_str(), (path + ".bad").c_str(), FALSE) != 0;
+    const bool kept = copy_file(path, path + ".bad", true);
     log_line("Profil %s: Spielstand unbrauchbar (Version oder Prüfsumme)%s", name.c_str(),
              kept ? ", Kopie mit .bad" : "");
 }
@@ -103,11 +101,11 @@ ProfileCreated Profiles::create(const std::string& name, Career& career) {
     if (names_.size() >= kProfileLimit) return ProfileCreated::Full;
     if (contains(name)) return ProfileCreated::Exists;
     if (!valid_profile_name(name)) return ProfileCreated::Invalid;
-    CreateDirectoryA(folder_.c_str(), nullptr);
+    make_directory(folder_);
     const std::string path = save_path(name);
     // Eine schon vorhandene Datei (Liste von Hand gelöscht) wird weder überschrieben noch ersetzt.
     if (!file_exists(path_join(folder_, kList)) && !old_save_.empty() && file_exists(old_save_) && !file_exists(path)) {
-        if (!CopyFileA(old_save_.c_str(), path.c_str(), TRUE)) {
+        if (!copy_file(old_save_, path, false)) {
             log_line("Profil %s: Spielstand %s nicht kopierbar", name.c_str(), old_save_.c_str());
             return ProfileCreated::Failed;
         }
@@ -141,7 +139,7 @@ bool Profiles::remove(const std::string& name) {
     if (at >= names_.size()) return false;
     const std::string stored = names_[at];
     const std::string path = save_path(stored);
-    if (file_exists(path) && !DeleteFileA(path.c_str())) return false;
+    if (file_exists(path) && !remove_file(path)) return false;
     names_.erase(names_.begin() + at);
     if (same_name(current_, stored)) current_.clear();
     log_line("Profil %s gelöscht", stored.c_str());

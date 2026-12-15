@@ -1,7 +1,5 @@
 #include "validation/inventory.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cstdlib>
 #include <stdexcept>
@@ -14,29 +12,9 @@ namespace {
 // StreamSectionInfo, siehe inventory.h.
 constexpr uint32_t kStreamSectionInfo = 0x00034108;
 
-struct DirEntry {
-    std::string name;
-    bool is_dir = false;
-    uint64_t size = 0;
-};
-
-// Einträge eines Verzeichnisses passend zu pattern (FindFirstFile-Muster, ohne "." und "..").
+// Einträge eines Verzeichnisses passend zu pattern (core/file.h list_directory).
 std::vector<DirEntry> list_dir(const std::string& dir, const std::string& pattern = "*") {
-    std::vector<DirEntry> out;
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, pattern).c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return out;
-    do {
-        const std::string n = fd.cFileName;
-        if (n == "." || n == "..") continue;
-        DirEntry e;
-        e.name = n;
-        e.is_dir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        e.size = (uint64_t(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
-        out.push_back(e);
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
-    return out;
+    return list_directory(dir, pattern);
 }
 
 bool has_chunk_extension(const std::string& name) {

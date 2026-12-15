@@ -519,6 +519,8 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
             }
             return Screen::Options;
         case MenuKey::Customize:
+        case MenuKey::Delete:
+        case MenuKey::Quit:
             break;
     }
     return std::nullopt;
@@ -606,6 +608,9 @@ std::optional<Screen> OptionsScreens::press_controls(MenuKey key, PackagePlayer&
             }
             break;
         }
+        case MenuKey::Delete:
+        case MenuKey::Quit:
+            break;
     }
     show_controls(player);
     return std::nullopt;

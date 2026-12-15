@@ -1,8 +1,13 @@
 #pragma once
-// Leerer Ordner unter %TEMP% für Fälle, die Dateien schreiben. Räumt beim Anlegen und am Ende auf, damit der Fall
-// wiederholbar ist (Leck-Build: jeder Fall läuft zweimal). Nur Dateien, keine Unterordner.
+// Leerer Ordner unter %TEMP% (macOS: $TMPDIR) für Fälle, die Dateien schreiben. Räumt beim Anlegen und am Ende auf,
+// damit der Fall wiederholbar ist (Leck-Build: jeder Fall läuft zweimal). Nur Dateien, keine Unterordner.
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -14,11 +19,16 @@ namespace nfsu::test {
 class TempFolder {
 public:
     explicit TempFolder(const std::string& name) {
+#ifdef _WIN32
         char dir[MAX_PATH] = {};
         GetTempPathA(MAX_PATH, dir);
         path_ = path_join(dir, name + "_" + std::to_string(GetCurrentProcessId()));
+#else
+        const char* tmp = std::getenv("TMPDIR");
+        path_ = path_join(tmp && *tmp ? tmp : "/tmp", name + "_" + std::to_string(getpid()));
+#endif
         clear();
-        CreateDirectoryA(path_.c_str(), nullptr);
+        make_directory(path_);
     }
     ~TempFolder() { clear(); }
     TempFolder(const TempFolder&) = delete;
@@ -28,11 +38,11 @@ public:
     std::string file(const std::string& name) const { return path_join(path_, name); }
 
     void write(const std::string& name, const std::string& text) const {
-        std::ofstream f(file(name), std::ios::binary | std::ios::trunc);
+        std::ofstream f(native_path(file(name)), std::ios::binary | std::ios::trunc);
         f << text;
     }
     std::string read(const std::string& name) const {
-        std::ifstream f(file(name), std::ios::binary);
+        std::ifstream f(native_path(file(name)), std::ios::binary);
         std::ostringstream text;
         text << f.rdbuf();
         return text.str();
@@ -40,15 +50,13 @@ public:
 
 private:
     void clear() const {
-        WIN32_FIND_DATAA found;
-        const HANDLE h = FindFirstFileA(path_join(path_, "*").c_str(), &found);
-        if (h != INVALID_HANDLE_VALUE) {
-            do {
-                DeleteFileA(path_join(path_, found.cFileName).c_str());
-            } while (FindNextFileA(h, &found));
-            FindClose(h);
-        }
+        for (const DirEntry& e : list_directory(path_))
+            if (!e.is_dir) remove_file(path_join(path_, e.name));
+#ifdef _WIN32
         RemoveDirectoryA(path_.c_str());
+#else
+        ::rmdir(path_.c_str());
+#endif
     }
 
     std::string path_;

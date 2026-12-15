@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <string>
 
+#include "platform/os.h"
 #include "assets/chunk.h"
 #include "assets/texture_pack.h"
 #include "check.h"
