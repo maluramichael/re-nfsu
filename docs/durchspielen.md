@@ -7,10 +7,12 @@ Der Autopilot spielt das Spiel vom Programmstart an mit denselben Eingaben wie e
 ```
 pwsh -File tools/build.ps1
 pwsh -File tools/autopilot.ps1                      # voller Lauf mit frischem Profil
-pwsh -File tools/autopilot.ps1 -To 8                # bis Event 8 gewonnen ist (oder NFSU_PLAY_TO)
+pwsh -File tools/autopilot.ps1 -To 8                # bis Event 8 gewonnen ist
 pwsh -File tools/autopilot.ps1 -From 23 -To 30      # ab Event 23 mit dem Schnappschuss des letzten Laufs
 pwsh -File tools/autopilot.ps1 -Record <ordner> -To 7  # als Video (siehe unten)
 ```
+
+Das Skript reicht `-From` und `-To` als Schalter an die Engine weiter: `nfsu.exe -autopilot -profiles <ordner> -autopilot-from 23 -autopilot-to 30` (auch im Launcher unter Developer, "Autopilot from event"). `-autopilot-from n` legt den Schnappschuss `<ordner>/snapshots/before-n.txt` als Profil "Autopilot" an und bricht ohne ihn mit Fehler ab, `-autopilot-to n` hört nach Event n auf. Beide brauchen `-autopilot`.
 
 Unsichtbar, ohne Fokus und Ton, im Zeitraffer (`-turbo`). Log und Profil liegen in `.local/autopilot/`. Exit 0 heißt: Ziel erreicht und außer dem Über-Auto keine Hilfe. 1: Prüfung nicht bestanden, 2: Hänger oder ein Event nach acht Versuchen nicht gewonnen, 124: äußeres Zeitlimit. Zum Zusehen `nfsu.exe -data <spiel> -showcase` (`-showcase-window x,y,b,h`, `-showcase-speed`, `-showcase-sound`). Am Ende steht 10 s "fertig, Hilfen: n" (oder wo er abgebrochen hat), dann beendet sich das Programm; `-showcase-hold` lässt das Fenster offen.
 
@@ -24,7 +26,7 @@ Unsichtbar, ohne Fokus und Ton, im Zeitraffer (`-turbo`). Log und Profil liegen 
 2. Vor jedem Event fehlende freie Leistungsteile über CUSTOMIZE, PERFORMANCE kaufen.
 3. Verlangt ein offenes Turnier Rufsterne (ab Event 14), Optikteile über CUSTOMIZE, VISUAL kaufen: Karosserie, Zubehör und Felgen, jeweils das Teil mit den meisten Punkten je Dollar, mit der Rückfrage vor dem Kauf. Lack, Vinyls und Aufkleber kauft er nicht.
 4. Karte, Briefing (MEDIUM), Rennen, Seiten nach dem Rennen. Verloren: Neustart über die Knöpfe nach dem Rennen, jedes Mal mit anderer Fahrweise, höchstens acht Versuche.
-5. Nach jedem Event abmelden, Profil neu laden, Stand vergleichen, Schnappschuss für `-From` ablegen.
+5. Nach jedem Event abmelden, Profil neu laden, Stand vergleichen, Schnappschuss für `-From` (`-autopilot-from`) ablegen.
 6. Nach dem Finale den Glückwunsch bestätigen, OPTIONS, CREDITS bis zur letzten Zeile.
 
 Hänger erkennt er selbst (Menü 90 s ohne Änderung, Rennen 120 s ohne Fortschritt: Neustart über die Pause, 900 s Rennzeit) und schreibt Bildschirm oder Event und den Zustand ins Log.

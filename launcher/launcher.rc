@@ -7,16 +7,16 @@
 1 RT_MANIFEST "../winui/dialog.manifest"
 1 ICON "../app/nfsu.ico"
 
-IDD_LAUNCHER DIALOGEX 0, 0, 372, 314
+IDD_LAUNCHER DIALOGEX 0, 0, 372, 328
 STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "re-nfsu Launcher"
 FONT 8, "MS Shell Dlg", 400, 0, 1
 BEGIN
-    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP, 6, 6, 360, 280
-    LTEXT           "", IDC_MESSAGE, 8, 288, 180, 25, SS_NOPREFIX
-    DEFPUSHBUTTON   "Play", IDOK, 192, 293, 62, 16
-    PUSHBUTTON      "Save", IDC_SAVE, 258, 293, 52, 16
-    PUSHBUTTON      "Exit", IDCANCEL, 314, 293, 52, 16
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP, 6, 6, 360, 294
+    LTEXT           "", IDC_MESSAGE, 8, 302, 180, 25, SS_NOPREFIX
+    DEFPUSHBUTTON   "Play", IDOK, 192, 307, 62, 16
+    PUSHBUTTON      "Save", IDC_SAVE, 258, 307, 52, 16
+    PUSHBUTTON      "Exit", IDCANCEL, 314, 307, 52, 16
 END
 
 IDD_PAGE_GAME DIALOGEX 0, 0, 354, 262
@@ -55,7 +55,7 @@ BEGIN
     LTEXT           "Saved to nfsu.ini next to nfsu.exe. The game writes the window mode and size back when it closes.", -1, 8, 112, 338, 20
 END
 
-IDD_PAGE_DEV DIALOGEX 0, 0, 354, 262
+IDD_PAGE_DEV DIALOGEX 0, 0, 354, 276
 STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 EXSTYLE WS_EX_CONTROLPARENT
 FONT 8, "MS Shell Dlg", 400, 0, 1
@@ -105,7 +105,7 @@ BEGIN
     LTEXT           "Profiles", -1, 280, 136, 27, 10
     EDITTEXT        IDC_SW_PROFILES, 309, 134, 36, 14, ES_AUTOHSCROLL
 
-    GROUPBOX        "Test runs", -1, 3, 155, 348, 79
+    GROUPBOX        "Test runs", -1, 3, 155, 348, 93
     AUTOCHECKBOX    "Background mode", IDC_SW_BACKGROUND, 9, 166, 74, 12
     AUTOCHECKBOX    "Pass display and intro too", IDC_AS_SWITCHES, 87, 166, 100, 12
     LTEXT           "Career event", -1, 189, 168, 44, 10
@@ -132,9 +132,13 @@ BEGIN
     EDITTEXT        IDC_SW_SHOWCASE_WINDOW, 201, 217, 73, 14, ES_AUTOHSCROLL
     LTEXT           "Speed", -1, 280, 220, 24, 10
     EDITTEXT        IDC_SW_SHOWCASE_SPEED, 306, 217, 39, 14, ES_AUTOHSCROLL
+    LTEXT           "Autopilot from event", -1, 9, 235, 70, 10
+    EDITTEXT        IDC_SW_AUTOPILOT_FROM, 81, 233, 26, 14, ES_AUTOHSCROLL
+    LTEXT           "to event", -1, 113, 235, 30, 10
+    EDITTEXT        IDC_SW_AUTOPILOT_TO, 145, 233, 26, 14, ES_AUTOHSCROLL
 
-    LTEXT           "Command line (background, screenshot, quit, turbo and showcase ignore nfsu.ini):", -1, 4, 236, 346, 9
-    EDITTEXT        IDC_CMDLINE, 3, 245, 348, 16, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    LTEXT           "Command line (background, screenshot, quit, turbo and showcase ignore nfsu.ini):", -1, 4, 250, 346, 9
+    EDITTEXT        IDC_CMDLINE, 3, 259, 348, 16, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
 END
 
 IDD_PAGE_OPTIONS DIALOGEX 0, 0, 354, 262

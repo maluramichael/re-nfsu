@@ -48,6 +48,9 @@ struct Options {
     // Über-Auto (-overcar <leistung>[,<griff>]), nur Spielerauto; Vorgabe mit -autopilot: kAutopilotCar
     float over_power = 1, over_grip = 1;
     bool autopilot = false;  // -autopilot: der Autopilot spielt das Spiel (engine/autopilot), immer im Hintergrund
+    // -autopilot-from <n>: mit dem Spielstand vor Event n beginnen (Schnappschuss eines früheren Laufs in
+    // <profiles>/snapshots), -autopilot-to <n>: nach Event n aufhören; 0 = Anfang bzw. Abspann
+    int autopilot_from = 0, autopilot_to = 0;
     // -showcase: derselbe Lauf sichtbar zum Zuschauen (re-playbook Abschnitt 31)
     bool showcase = false;
     std::vector<int> showcase_window;  // -showcase-window x,y,b,h: Außenmaß in Pixeln

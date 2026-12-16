@@ -46,6 +46,8 @@ const Binding kBindings[] = {
     {"movie", IDC_SW_MOVIE},
     {"event-id", IDC_SW_EVENT_ID},
     {"autopilot", IDC_SW_AUTOPILOT},
+    {"autopilot-from", IDC_SW_AUTOPILOT_FROM},
+    {"autopilot-to", IDC_SW_AUTOPILOT_TO},
     {"showcase", IDC_SW_SHOWCASE},
     {"showcase-sound", IDC_SW_SHOWCASE_SOUND},
     {"showcase-hold", IDC_SW_SHOWCASE_HOLD},

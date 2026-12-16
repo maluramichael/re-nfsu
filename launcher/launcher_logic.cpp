@@ -128,6 +128,8 @@ const std::vector<SwitchInfo>& engine_switches() {
         {"profiles", SwitchKind::Text, "", 0, 0},
         {"event-id", SwitchKind::Whole, "", 0, 255},
         {"autopilot", SwitchKind::Flag, "", 0, 0},
+        {"autopilot-from", SwitchKind::Whole, "", 0, 255},
+        {"autopilot-to", SwitchKind::Whole, "", 0, 255},
         {"showcase", SwitchKind::Flag, "", 0, 0},
         {"showcase-window", SwitchKind::Text, "", 0, 0},
         {"showcase-speed", SwitchKind::Number, "", 0.5, 20},

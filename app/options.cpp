@@ -37,7 +37,8 @@ const char* usage() {
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-skipintro | -intro] [-movie <name>]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
-           "          [-overcar <power>[,<grip>]] [-autopilot | -showcase [-showcase-window x,y,w,h]\n"
+           "          [-overcar <power>[,<grip>]] [-autopilot [-autopilot-from <n>] [-autopilot-to <n>] | -showcase "
+           "[-showcase-window x,y,w,h]\n"
            "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold] [-showcase-nomusic] | -showcase-record "
            "<video.mp4>]";
 }
@@ -118,6 +119,10 @@ Options parse_options(int argc, char** argv) {
             o.debug = true;
         else if (a == "-autopilot")
             o.autopilot = true;
+        else if (a == "-autopilot-from")
+            o.autopilot_from = std::atoi(value().c_str());
+        else if (a == "-autopilot-to")
+            o.autopilot_to = std::atoi(value().c_str());
         else if (a == "-showcase")
             o.showcase = true;
         else if (a == "-showcase-window")
@@ -225,6 +230,10 @@ Options parse_options(int argc, char** argv) {
         o.fixed_dt = 1.0 / 60;  // ein Bild je Schritt, derselbe Schritt wie im Prüflauf mit -turbo
     }
     if (o.showcase) o.autopilot = true;
+    if (o.autopilot_from < 0 || o.autopilot_from > 255 || o.autopilot_to < 0 || o.autopilot_to > 255)
+        throw std::runtime_error("-autopilot-from and -autopilot-to take 0..255\n" + std::string(usage()));
+    if ((o.autopilot_from || o.autopilot_to) && !o.autopilot)
+        throw std::runtime_error("-autopilot-from and -autopilot-to need -autopilot\n" + std::string(usage()));
     if (o.autopilot) {
         // Der Autopilot beginnt beim Programmstart und geht den Weg eines Spielers, mit eigenen Profilen.
         if (o.event_id >= 0 || !o.career_file.empty() || !o.mode.empty() || !o.keys.empty() || o.autodrive)

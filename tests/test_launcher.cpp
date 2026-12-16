@@ -116,7 +116,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
     // -career und -profiles schließen sich aus, der Autopilot und die Schaufenster-Schalter vertragen sich nicht mit
     // dem Direktstart: sie werden unten für sich geprüft.
-    check(v.size() + 9 == engine_switches().size(), "der Test setzt jeden Schalter");
+    check(v.size() + 11 == engine_switches().size(), "der Test setzt jeden Schalter");
     const nfsu::app::Options show = parse_command_line(engine_arguments("D:\\x", {{"showcase", "1"},
                                                                                   {"showcase-window", "10,20,800,600"},
                                                                                   {"showcase-speed", "4"},
@@ -144,6 +144,19 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(pilot.autopilot && !pilot.showcase && pilot.background && !pilot.profile_dir.empty() &&
               pilot.over_power > 1 && pilot.over_grip > 1,
           "-autopilot: Hintergrund, eigene Profile, Über-Auto");
+    const nfsu::app::Options part = parse_command_line(
+        engine_arguments("D:\\x", {{"autopilot", "1"}, {"autopilot-from", "23"}, {"autopilot-to", "30"}}));
+    check(part.autopilot_from == 23 && part.autopilot_to == 30 && pilot.autopilot_from == 0 && pilot.autopilot_to == 0,
+          "-autopilot-from und -autopilot-to");
+    bool lonely = false;
+    try {
+        parse_command_line(engine_arguments("D:\\x", {{"autopilot-to", "30"}}));
+    } catch (const std::exception&) {
+        lonely = true;
+    }
+    check(lonely, "-autopilot-to ohne -autopilot wird abgelehnt");
+    check(!check_switches({{"autopilot-from", "256"}}).empty() && check_switches({{"autopilot-from", "255"}}).empty(),
+          "-autopilot-from nur 0..255");
     check(parse_command_line(engine_arguments("D:\\x", {{"profiles", "C:\\Mit Leerzeichen\\p"}})).profile_dir ==
               "C:\\Mit Leerzeichen\\p",
           "-profiles");

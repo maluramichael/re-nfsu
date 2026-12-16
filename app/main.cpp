@@ -17,6 +17,7 @@
 #include <thread>
 
 #include "autopilot_glue.h"
+#include "autopilot_snapshot.h"
 #include "career_direct.h"
 #include "career_store.h"
 #include "core/background.h"
@@ -157,6 +158,7 @@ int run(int argc, char** argv) {
     std::unique_ptr<Recorder> recorder;
     if (recording) recorder = std::make_unique<Recorder>(opt.record_path, *audio.mixer());
     audio.set_volumes(settings.options);
+    restore_snapshot(opt);
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings};
     std::unique_ptr<AutopilotGlue> pilot;

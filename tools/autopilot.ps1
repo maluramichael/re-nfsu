@@ -1,9 +1,9 @@
 # Der Autopilot spielt die Karriere in einem Lauf vom Programmstart bis zum Abspann (docs/durchspielen.md).
 # Lokal vor dem Push; braucht die Spieldaten, auf GitHub läuft er nicht. Unsichtbar, ohne Fokus und Ton.
 #   pwsh -File tools/autopilot.ps1                         voller Lauf mit frischem Profil
-#   pwsh -File tools/autopilot.ps1 -To 8                   nur bis Event 8 gewonnen ist (oder NFSU_PLAY_TO)
+#   pwsh -File tools/autopilot.ps1 -To 8                   nur bis Event 8 gewonnen ist (nfsu.exe -autopilot-to 8)
 #   pwsh -File tools/autopilot.ps1 -From 23 [-To 30]       ab Event 23 mit dem Schnappschuss des letzten Laufs
-#                                                          (oder NFSU_PLAY_FROM)
+#                                                          (nfsu.exe -autopilot-from 23; oder NFSU_PLAY_FROM/_TO)
 #   [-TimeoutMinutes 240] [-Difficulty 0..2] [-Overcar "3,2.2"] [-Game <spielverzeichnis>]
 #   [-Bin <ordner mit nfsu.exe>]  zum Beispiel eine Kopie, damit währenddessen gebaut werden kann
 #   pwsh -File tools/autopilot.ps1 -Record <ordner> -To 7  als Video 1920x1080 mit Ton (ohne EA Trax) in 1x (braucht ffmpeg im
@@ -39,8 +39,6 @@ New-Item -ItemType Directory -Force $work | Out-Null
 if ($From) {
 	$snapshot = Join-Path $profiles "snapshots/before-$From.txt"
 	if (-not (Test-Path $snapshot)) { throw "kein Schnappschuss vor Event $From ($snapshot): erst einen Lauf bis dorthin fahren" }
-	Copy-Item $snapshot (Join-Path $profiles "profile-Autopilot.txt") -Force
-	Set-Content (Join-Path $profiles "profiles.txt") "Autopilot" -Encoding ascii
 }
 elseif (Test-Path $profiles) {
 	# Frischer Lauf: der alte Stand samt Schnappschüssen bleibt unter anderem Namen liegen.
@@ -48,6 +46,9 @@ elseif (Test-Path $profiles) {
 }
 
 $argv = "-data `"$Game`" -autopilot -difficulty $Difficulty -profiles `"$profiles`""
+# Teilstrecke: die Engine legt den Schnappschuss selbst als Profil an (-autopilot-from) und hört selbst auf (-autopilot-to).
+if ($From) { $argv += " -autopilot-from $From" }
+if ($To) { $argv += " -autopilot-to $To" }
 if ($Record) {
 	$commit = git -C $repo rev-parse --short HEAD
 	New-Item -ItemType Directory -Force $Record | Out-Null
@@ -68,7 +69,6 @@ function Disable-Saver {
 Disable-Saver
 if ($Overcar) { $argv += " -overcar $Overcar" }
 $env:NFSU_BACKGROUND = "1"
-$env:NFSU_PLAY_TO = if ($To) { "$To" } else { "" }
 $log = Join-Path $bin "nfsu.log"
 Write-Host "Autopilot: $exe $argv (Zeitlimit $TimeoutMinutes min)"
 $clock = [System.Diagnostics.Stopwatch]::StartNew()

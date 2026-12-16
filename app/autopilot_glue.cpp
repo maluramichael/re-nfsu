@@ -68,8 +68,7 @@ std::string step_of(const autopilot::Scene& scene) {
 autopilot::Settings settings_of(const Options& opt) {
     autopilot::Settings s;
     s.difficulty = opt.difficulty;
-    // NFSU_PLAY_TO: Teilstrecke bis zu diesem Event (tools/autopilot.ps1).
-    if (const char* to = std::getenv("NFSU_PLAY_TO")) s.play_to = uint32_t(std::atoi(to));
+    s.play_to = uint32_t(opt.autopilot_to);
     if (opt.over_power != 1.0f || opt.over_grip != 1.0f) {
         char buf[64];
         std::snprintf(buf, sizeof(buf), "Über-Auto Leistung x%.2g, Griff x%.2g", opt.over_power, opt.over_grip);
