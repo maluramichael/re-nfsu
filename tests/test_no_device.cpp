@@ -29,7 +29,8 @@ NFSU_TEST(gfx_no_device_only) {
 NFSU_TEST(gfx_null_device_for_unseen_runs) {
     set_background_mode();
     SetEnvironmentVariableA("NFSU_SOFTWARE_DEVICE", "1");
-    Window w("nfsu test null device", 320, 240, false);
+    const bool shown = false;
+    const Window w("nfsu test null device", 320, 240, shown);
     Device null_device(w.handle(), w.width(), w.height(), WithoutGpu::NullDevice);
     check(null_device.begin_frame(0xFF000000), "Gerät ohne Rastern: Bild beginnt");
     null_device.end_frame();
