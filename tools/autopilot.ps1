@@ -8,6 +8,7 @@
 #   [-Bin <ordner mit nfsu.exe>]  zum Beispiel eine Kopie, damit währenddessen gebaut werden kann
 #   pwsh -File tools/autopilot.ps1 -Record <ordner> -To 7  als Video 1920x1080 mit Ton (ohne EA Trax) in 1x (braucht ffmpeg im
 #                                                          PATH), dazu eine .txt mit Commit, Dauer und Hilfen
+# Bei -Record gilt für nfsu.exe und ffmpeg je 4096 MB Speicher (NFSU_TEST_MEM_MB ändert es; mit 1536 MB scheitert x264).
 # Vorher bauen: pwsh -File tools/build.ps1. Log und Profil liegen in .local/autopilot/, bei -Record in .local/video/.
 # Exit 0: Ziel erreicht und außer dem Über-Auto keine Hilfe. Sonst 1 (Prüfung), 2 (Hänger), 124 (Zeitlimit).
 param(

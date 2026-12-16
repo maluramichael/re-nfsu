@@ -124,8 +124,10 @@ int run(int argc, char** argv) {
     const std::string ini = path_join(exe_directory(), "nfsu.ini");
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
-    // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab).
-    if (opt.autopilot) re::limit_memory("NFSU_TEST_MEM_MB", 1536);
+    // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab). Sie gilt je Prozess auch für
+    // ffmpeg, und x264 (-preset slow) braucht bei vielen Kernen mehr als 1,5 GB: mit 1,5 GB endete die Aufnahme mit
+    // "Cannot allocate memory" (#3929).
+    if (opt.autopilot) re::limit_memory("NFSU_TEST_MEM_MB", opt.record_path.empty() ? 1536 : 4096);
     // Der Autopilot spielt vom Programmstart an: Vorspann an, außer mit -skipintro.
     if (opt.autopilot) settings.skip_intro = opt.skip_intro == 1;
     Display display(settings.display, opt.background || opt.showcase, ini);

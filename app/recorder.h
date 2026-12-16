@@ -1,16 +1,15 @@
 #pragma once
-// -showcase-record <datei.mp4>: der Autopilot-Lauf als Video. Bild aus dem Bildpuffer an ffmpeg (Pipe), Ton aus dem
-// eigenen Mischer, beides je Simulationsschritt: unabhängig davon, wie schnell der Rechner ist, ohne Bildschirm und
-// ohne Tongerät. ffmpeg muss im PATH liegen.
+// -showcase-record <datei.mp4>: der Autopilot-Lauf als Video. Bild aus dem Bildpuffer, Ton aus dem eigenen Mischer,
+// beides je Simulationsschritt: unabhängig davon, wie schnell der Rechner ist, ohne Bildschirm und ohne Tongerät.
+// ffmpeg, Pipe, Zwischendateien und Zusammenfügen stecken in re::VideoRecorder (anvil, re/video_recorder.h); hier
+// bleiben Bild aus dem Direct3D-Gerät und Ton aus dem Mischer. ffmpeg muss im PATH liegen.
 #include <cstdint>
-#include <cstdio>
-#include <memory>
 #include <string>
 #include <vector>
 
 #include "audio/mixer.h"
 #include "gfx/device.h"
-#include "video_pipe.h"
+#include "re/video_recorder.h"
 
 namespace nfsu::app {
 
@@ -19,12 +18,7 @@ public:
     static constexpr int kWidth = 1920, kHeight = 1080, kFps = 60;
 
     // Wirft std::runtime_error, wenn ffmpeg nicht startet oder die Tondatei nicht angelegt werden kann.
-    Recorder(std::string path, audio::Mixer& mixer);
-    ~Recorder();
-    Recorder(const Recorder&) = delete;
-    Recorder& operator=(const Recorder&) = delete;
-    Recorder(Recorder&&) = delete;
-    Recorder& operator=(Recorder&&) = delete;
+    Recorder(const std::string& path, audio::Mixer& mixer);
 
     // Ein Bild nach Device::end_frame(false) und der Ton dazu (1/kFps s).
     void frame(Device& device);
@@ -32,12 +26,9 @@ public:
     bool finish();
 
 private:
-    void close_video();
-
-    std::string path_, video_path_, audio_path_;
+    std::string path_;
     audio::Mixer& mixer_;
-    VideoPipe pipe_;
-    std::unique_ptr<std::FILE, int (*)(std::FILE*)> audio_{nullptr, &std::fclose};
+    re::VideoRecorder video_;
     std::vector<uint8_t> pixels_;
     std::vector<int16_t> samples_;
     bool failed_ = false;
