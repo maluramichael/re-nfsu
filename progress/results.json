@@ -147,6 +147,7 @@
   "effects_speed_blur_formula",
   "effects_street_lamps",
   "fe_scene_camera_and_motion",
+  "fe_scene_idle_orbit",
   "fe_scene_render",
   "frontend_all_packages",
   "frontend_career_flow",
