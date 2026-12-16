@@ -24,7 +24,7 @@ Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb
 | Joystick | `platform/joystick_win32.cpp` | `platform/joystick_sdl.cpp` |
 | Dateien, Dateiabbild, Sperre | Win32 | POSIX (`file_posix.cpp`, `mapped_file_posix.cpp`) |
 | Fehlerfenster | `platform/error_box_win32.cpp` | `platform/error_box_sdl.cpp` |
-| Videoaufnahme | `app/video_pipe_win32.cpp` | `app/video_pipe_posix.cpp` (ffmpeg per Pipe) |
+| Videoaufnahme | `re::VideoRecorder` aus anvil (CreateProcess) | `re::VideoRecorder` aus anvil (popen, ffmpeg per Pipe) |
 | Grafik | Direct3D 9 | `engine/gfx_gl/`: dieselbe Teilmenge von Direct3D 9 über OpenGL 4.1 Core |
 
 Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Direct3D-9-Schnittstelle.
