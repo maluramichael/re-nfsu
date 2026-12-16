@@ -1,5 +1,6 @@
 #include "platform/window.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "core/background.h"
@@ -59,6 +60,7 @@ Window::Window(const std::string& title, int width, int height, bool visible) {
     if (!visible) {
         // unsichtbar: nie gezeigt (Tests)
     } else if (background_mode()) {
+        offscreen_ = true;
         // Nicht ShowWindow: das erste eines Prozesses nimmt Windows aus der Startangabe des Aufrufers, das Fenster
         // blitzte sonst auf (re-playbook HANDBUCH.md Abschnitt 18). D3D9 zeichnet auch dort, -shot liest das Bild.
         SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -103,12 +105,12 @@ bool Window::take_fullscreen_toggle() {
 
 void Window::place(DWORD style, int x, int y, int w, int h) {
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
-    if (background_mode() && IsWindowVisible(hwnd_)) x = y = re::kBackgroundPos;  // jeder Modus bleibt außerhalb
+    if (background_mode() && IsWindowVisible(hwnd_) && !revealed_) x = y = re::kBackgroundPos;  // bleibt außerhalb
     if (IsIconic(hwnd_) && !background_mode()) ShowWindow(hwnd_, SW_RESTORE);
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
     // HWND_NOTOPMOST: Direct3D 9 setzt im exklusiven Modus "immer oben", das muss beim Zurückschalten weg.
     // Im Hintergrundmodus bleibt das Fenster hinten.
-    SetWindowPos(hwnd_, background_mode() ? HWND_BOTTOM : HWND_NOTOPMOST, x, y, w, h,
+    SetWindowPos(hwnd_, background_mode() && !revealed_ ? HWND_BOTTOM : HWND_NOTOPMOST, x, y, w, h,
                  SWP_FRAMECHANGED | SWP_NOACTIVATE);
     RECT cr;
     if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0 && (cr.right != width_ || cr.bottom != height_)) {
@@ -262,7 +264,34 @@ void Window::forget_releases() {
     }
 }
 
+bool Window::is_taskbar_click(UINT msg, WPARAM wp) {
+    return (msg == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE) ||
+           (msg == WM_SYSCOMMAND && ((wp & 0xFFF0) == SC_MINIMIZE || (wp & 0xFFF0) == SC_RESTORE));
+}
+
+// Hintergrundfenster mittig auf die Arbeitsfläche des Hauptbildschirms holen (show) oder wieder hinaus, jeweils ohne
+// den Fokus zu nehmen.
+void Window::reveal(bool show) {
+    revealed_ = show;
+    offscreen_ = !show;
+    int x = re::kBackgroundPos, y = re::kBackgroundPos;
+    RECT area = {}, outer = {};
+    if (show && SystemParametersInfoA(SPI_GETWORKAREA, 0, &area, 0) && GetWindowRect(hwnd_, &outer)) {
+        x = (std::max)(area.left, area.left + (area.right - area.left - (outer.right - outer.left)) / 2);
+        y = (std::max)(area.top, area.top + (area.bottom - area.top - (outer.bottom - outer.top)) / 2);
+    }
+    SetWindowPos(hwnd_, show ? HWND_TOP : HWND_BOTTOM, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
+    if (offscreen_ && is_taskbar_click(msg, wp)) {
+        reveal(true);
+        return 0;
+    }
+    if (revealed_ && msg == WM_CLOSE) {
+        reveal(false);
+        return 0;
+    }
     const bool input = (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_LBUTTONDOWN && msg <= WM_RBUTTONDBLCLK);
     if (spectator_ && input && !injected_) {
         if (msg == WM_KEYDOWN && wp == VK_ESCAPE) PostMessageA(hwnd_, WM_CLOSE, 0, 0);

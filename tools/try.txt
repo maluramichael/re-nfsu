@@ -1,0 +1,8 @@
+# Frisch Gebautes direkt anspielen: tools/try.ps1 (mit echter Maus und Tastatur oder unsichtbar mit -Shot).
+# name|Beschreibung|Schalter von nfsu.exe
+# Neues Merkmal gebaut: hier eine Zeile dazu.
+menue|Hauptmenü mit der Garagenszene|-mode menu
+sprint|Sprint auf 1102 mit drei Gegnern, SKYLINE|-mode race -track 1102 -car SKYLINE -opponents 3
+sprung|Baustellenrampe auf 1006 rückwärts mit Über-Auto: Sprungkamera und Verfolgerkamera (#3993, #4013)|-mode race -track 1006 -reverse -car SKYLINE -overcar 3,2.2
+drag|Dragrennen auf 1201|-mode race -event drag -track 1201 -car SKYLINE
+drift|Driftlauf auf 1306|-mode race -event drift -track 1306 -car SKYLINE
