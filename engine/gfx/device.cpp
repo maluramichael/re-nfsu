@@ -31,9 +31,24 @@ IDirect3D9* create_d3d9() {
 }
 #endif
 
+// Gerät ohne Rastern (D3DDEVTYPE_NULLREF, Teil der normalen Laufzeit): nimmt alle Aufrufe an und zeichnet nichts. Bei
+// gesperrtem Bildschirm oder im Ruhezustand gibt Direct3D 9 kein HAL-Gerät her (D3DERR_NOTAVAILABLE), unbeaufsichtigte
+// Läufe kämen nicht einmal bis zum ersten Bild. WARP gibt es für Direct3D 9 nicht (d3d10warp.dll hat kein
+// D3D9GetSWInfo). NFSU_SOFTWARE_DEVICE=1 (nur zum Prüfen, kein Schalter) nimmt es auch bei verfügbarer Grafik.
+HRESULT create_null_device(IDirect3D9& d3d, HWND window, D3DPRESENT_PARAMETERS& params, IDirect3DDevice9** out) {
+    HRESULT hr = d3d.CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_NULLREF, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING,
+                                  &params, out);
+    if (FAILED(hr)) {
+        params.AutoDepthStencilFormat = D3DFMT_D16;
+        hr = d3d.CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_NULLREF, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING,
+                              &params, out);
+    }
+    return hr;
+}
+
 }  // namespace
 
-Device::Device(HWND window, int width, int height) {
+Device::Device(HWND window, int width, int height, WithoutGpu without_gpu) {
     d3d_ = ComPtr<IDirect3D9>(create_d3d9());
     if (!d3d_) throw std::runtime_error("Direct3DCreate9 failed (is DirectX 9.0c installed?)");
 
@@ -52,12 +67,22 @@ Device::Device(HWND window, int width, int height) {
     params_.hDeviceWindow = window;
 
     // Ohne D3DCREATE_FPU_PRESERVE stellt D3D die FPU auf 24 Bit, wie beim Original (Caliko06 rt.h-Kommentar).
-    HRESULT hr = d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING,
-                                    &params_, device_.put());
-    if (FAILED(hr)) {
+    const bool null_ok = without_gpu == WithoutGpu::NullDevice;
+    const bool force_software = null_ok && std::getenv("NFSU_SOFTWARE_DEVICE") != nullptr;
+    HRESULT hr = force_software ? D3DERR_NOTAVAILABLE
+                                : d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window,
+                                                     D3DCREATE_HARDWARE_VERTEXPROCESSING, &params_, device_.put());
+    if (FAILED(hr) && !force_software) {
         params_.AutoDepthStencilFormat = D3DFMT_D16;
         hr = d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING,
                                 &params_, device_.put());
+    }
+    if (FAILED(hr) && is_no_device(hr) && null_ok) {
+        const long refused = static_cast<long>(hr);
+        params_.AutoDepthStencilFormat = D3DFMT_D24S8;
+        hr = create_null_device(*d3d_.get(), window, params_, device_.put());
+        if (SUCCEEDED(hr))
+            log_line("Grafik: kein Gerät der Grafikkarte (HRESULT %ld), Gerät ohne Rastern (NULLREF)", refused);
     }
     if (FAILED(hr)) {
         const std::string what = "CreateDevice fehlgeschlagen, HRESULT " + std::to_string(hr);

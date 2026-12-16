@@ -35,6 +35,8 @@ Fenster von Hintergrund- und Testläufen liegen außerhalb des Bildschirms und n
 5. Nach jedem Event abmelden, Profil neu laden, Stand vergleichen, Schnappschuss für `-From` (`-autopilot-from`) ablegen.
 6. Nach dem Finale den Glückwunsch bestätigen, OPTIONS, CREDITS bis zur letzten Zeile.
 
+Unbeaufsichtigte Läufe ohne Bild (`-autopilot` ohne Zusehen, ohne `-showcase-record`, ohne `-shot`) laufen auch, wenn Direct3D 9 kein Gerät der Grafikkarte hergibt (Bildschirm gesperrt, `D3DERR_NOTAVAILABLE`): Dann nimmt `Device` ein NULLREF-Gerät, das alle Aufrufe annimmt und nichts rastert (Karte 3741; WARP gibt es für Direct3D 9 nicht, `d3d10warp.dll` hat kein `D3D9GetSWInfo`). Ergebnis und Spielstand bleiben gleich: Teillauf ab Event 3 mit `NFSU_SOFTWARE_DEVICE=1` (erzwingt den Rückfall zum Prüfen) gewinnt Event 3 mit Bargeld 3500 wie mit Grafikkarte, in 12 s. Tests, Spieler und alles mit Bild bekommen weiter `NoDeviceError`.
+
 Hänger erkennt er selbst (Menü 90 s ohne Änderung, Rennen 120 s ohne Fortschritt: Neustart über die Pause, 900 s Rennzeit) und schreibt Bildschirm oder Event und den Zustand ins Log.
 
 ## Module

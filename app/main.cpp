@@ -150,8 +150,11 @@ int run(int argc, char** argv) {
     }
     // Die Aufnahme zeichnet in ihrer eigenen Größe, das Fenster bleibt versteckt.
     if (recording) settings.display.width = Recorder::kWidth, settings.display.height = Recorder::kHeight;
+    // Autopilot ohne Bild (kein Zusehen, keine Aufnahme, kein -shot): läuft auch, wenn Direct3D 9 bei gesperrtem
+    // Bildschirm kein Gerät hergibt (#3741).
+    const bool unseen = opt.autopilot && !watched && !recording && opt.shot_path.empty();
     Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
-                  recording ? Recorder::kHeight : window.height());
+                  recording ? Recorder::kHeight : window.height(), unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail);
     display.open(window, device);
     // nach dem Fenster: wird vor ihm zerstört
     GameAudio audio(

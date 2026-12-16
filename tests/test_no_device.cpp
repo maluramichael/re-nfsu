@@ -2,7 +2,10 @@
 #include <string>
 
 #include "check.h"
+#include "core/background.h"
 #include "gfx/device.h"
+#include "platform/os.h"
+#include "platform/window.h"
 
 namespace nfsu::test {
 
@@ -19,6 +22,20 @@ NFSU_TEST(gfx_no_device_only) {
               "{\n  \"cases\": {\n    \"b\": false\n  },\n  \"skipped\": [\n    \"a\",\n    \"c\"\n  ]\n}\n",
           "bestandene Namen wandern nach skipped, ein gescheiterter bleibt");
     check(mark_skipped(before, {"fehlt"}).empty(), "unbekannter Name: kein Ergebnis statt eines falschen");
+}
+
+// Gerät ohne Rastern für unbeaufsichtigte Läufe (#3741). NFSU_SOFTWARE_DEVICE tut so, als gäbe die Grafikkarte nichts
+// her.
+NFSU_TEST(gfx_null_device_for_unseen_runs) {
+    set_background_mode();
+    SetEnvironmentVariableA("NFSU_SOFTWARE_DEVICE", "1");
+    Window w("nfsu test null device", 320, 240, false);
+    Device null_device(w.handle(), w.width(), w.height(), WithoutGpu::NullDevice);
+    check(null_device.begin_frame(0xFF000000), "Gerät ohne Rastern: Bild beginnt");
+    null_device.end_frame();
+    check(null_device.get() != nullptr && null_device.width() == w.width(),
+          "Gerät ohne Rastern: Puffer in Fenstergröße");
+    SetEnvironmentVariableA("NFSU_SOFTWARE_DEVICE", nullptr);
 }
 
 }  // namespace nfsu::test

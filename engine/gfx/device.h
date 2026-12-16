@@ -21,10 +21,14 @@ constexpr bool is_no_device(HRESULT hr) {
 // Exitcode von nfsu_validate bei NoDeviceError. Nicht 3: damit endet auch abort().
 constexpr int kExitNoDevice = 77;
 
+// Was Device tut, wenn Direct3D 9 kein Gerät der Grafikkarte hergibt: Fail wirft NoDeviceError (Standard, Tests und
+// Spieler), NullDevice nimmt ein Gerät ohne Rastern (unbeaufsichtigte Autopilot-Läufe bei gesperrtem Bildschirm).
+enum class WithoutGpu { Fail, NullDevice };
+
 // Direct3D-9-Gerät im Fenster. Ressourcen liegen in D3DPOOL_MANAGED und überstehen ein Reset.
 class Device {
 public:
-    Device(HWND window, int width, int height);
+    Device(HWND window, int width, int height, WithoutGpu without_gpu = WithoutGpu::Fail);
 
     IDirect3DDevice9* get() const { return device_.get(); }
 
