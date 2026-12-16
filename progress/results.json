@@ -179,6 +179,7 @@
   "garage_tint_and_neon",
   "garage_vinyl_screens",
   "gfx_no_device_only",
+  "gfx_null_device_for_unseen_runs",
   "gfx_visible_share",
   "hash_string",
   "hud_language",
