@@ -50,6 +50,30 @@ NFSU_TEST(fe_scene_camera_and_motion) {
 }
 
 // Szene offscreen: Tunnel und Straße im Bild, die Straße bewegt sich.
+NFSU_TEST(fe_scene_idle_orbit) {
+    const FeCameraParams base = FeCameraParams::orbit();
+    FeIdleOrbit o;
+    for (int i = 0; i < 29 * 60; ++i) o.update(1.0f / 60, base);
+    check(!o.active() && o.yaw == 0 && o.elevation == 0, "unter 30 s ohne Eingabe bleibt die Kamera stehen");
+    for (int i = 0; i < 60 + 60; ++i) o.update(1.0f / 60, base);  // 2 s über der Schwelle
+    check(o.active() && std::fabs(o.yaw - 9.0f) < 0.2f, "nach 30 s dreht die Gier mit 9 Grad/s (nach 1 s: 9 Grad)");
+    float peak = 0;
+    for (int i = 0; i < 29 * 60; ++i) {
+        const float before = o.elevation;
+        o.update(1.0f / 60, base);
+        peak = std::fmax(peak, std::fabs(o.elevation - before) * 60);
+    }
+    check(peak <= 1.51f && peak > 1.4f, "Elevation höchstens 1,5 Grad/s, in der Periode erreicht");
+    check(base.elevation + o.elevation >= 85 && base.elevation + o.elevation <= 140, "Elevation in 85..140");
+    FeIdleOrbit up;  // an der Obergrenze bleibt sie dort
+    FeCameraParams high = base;
+    high.elevation = 139.9f;
+    for (int i = 0; i < 70 * 60; ++i) up.update(1.0f / 60, high);
+    check(high.elevation + up.elevation <= 140.0f + 1e-3f, "Elevation an der Obergrenze begrenzt");
+    o.reset();
+    check(!o.active() && o.yaw == 0 && o.elevation == 0, "Eingabe setzt zurück");
+}
+
 NFSU_TEST_DATA(fe_scene_render) {
     set_background_mode();
     Window w("nfsu test fe scene", 640, 480, false);

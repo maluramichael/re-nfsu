@@ -869,6 +869,7 @@ void FrontEndFlow::handle_notifications() {
 }
 
 void FrontEndFlow::press(MenuKey key) {
+    ++presses_;
     // Der Ton gehört zur Taste (FEScreenSound 0x4cd180); wo die Taste nichts tut, bleibt es still.
     const bool arrow = key == MenuKey::Up || key == MenuKey::Down || key == MenuKey::Left || key == MenuKey::Right;
     static_assert(int(MenuKey::Up) == int(UiSound::Up) && int(MenuKey::Down) == int(UiSound::Down) &&

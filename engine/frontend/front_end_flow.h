@@ -60,6 +60,8 @@ public:
     static FrontEndFlow load(const std::string& data_dir, const std::string& language = "English");
 
     void press(MenuKey key);
+    // Anzahl der Tasten bisher (Leerlauf der Kamera, scene/fe_scene.h FeIdleOrbit).
+    unsigned presses() const { return presses_; }
     void update(float dt_ms);
 
     Screen screen() const { return screen_; }
@@ -198,6 +200,7 @@ private:
     std::unique_ptr<PackagePlayer> background_;
     std::unique_ptr<PackagePlayer> middle_;
     std::unique_ptr<PackagePlayer> dialog_;
+    unsigned presses_ = 0;
     Screen screen_ = Screen::MainMenu;
     RaceMode mode_ = RaceMode::Circuit;
     std::vector<std::pair<int, RaceMode>> mode_buttons_;  // Objekt Mode_N -> Modus

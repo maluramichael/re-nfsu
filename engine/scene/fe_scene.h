@@ -44,6 +44,22 @@ Mat4 fe_camera_view(const FeCameraParams& p);
 // Dauer eines Kameraübergangs: (|dP0| + |dP1| + 2 |dP4|) * 0,0055 s, mindestens 0,3 s (FUN_00487ee0).
 float fe_camera_transition_seconds(const FeCameraParams& from, const FeCameraParams& to);
 
+// Leerlauf-Orbit der Autowahl und Garage (Disassembly 0x4b0a48..0x4b0b79): Nach 30 s ohne Eingabe dreht die Kamera um
+// das Auto, Gier 9 Grad/s (0,15 * 60), dazu die Elevation mit 29 s Periode, höchstens 1,5 Grad/s (0,05 * 60 *
+// clamp(sin, -0,5, 0,5)), begrenzt auf 85..140 Grad. Jede Eingabe, jeder Moduswechsel und jeder Autowechsel setzt
+// zurück. Rein, ohne Gerät testbar. Beginn der Sinuskurve bei Leerlaufbeginn (vermutet: das Original nimmt die
+// Gesamtzeit), damit die Kamera ohne Sprung anläuft.
+struct FeIdleOrbit {
+    static constexpr float kThreshold = 30.0f;  // 0x6b6b00; 120 s mit gesetztem Merker [S14 0x735e7c], nicht nachgebaut
+    float idle = 0;                             // s seit der letzten Eingabe
+    float yaw = 0;                              // aufgelaufene Drehung in Grad (auf die Basis der Kamera addieren)
+    float elevation = 0;                        // aufgelaufene Neigung in Grad
+    bool active() const { return idle >= kThreshold; }
+    void reset() { *this = FeIdleOrbit(); }
+    // base: Kamera ohne Orbit (für die Grenzen der Elevation).
+    void update(float dt, const FeCameraParams& base);
+};
+
 // Tempo der Szene (km/h): nähert sich dem Ziel mit 10 km/h je Sekunde, dazu Pendeln aus zwei Sinuskurven,
 // ab 20 km/h voll, unter 5 km/h aus. Rein, ohne Gerät testbar.
 struct FeRoadMotion {

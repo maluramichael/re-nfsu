@@ -29,6 +29,7 @@ private:
     void press_scripted(float dt);
     void update_car(float dt);
     void update_camera(float dt);
+    void update_idle_orbit(float dt, bool selecting);
     // Werkstatt und Auto hinter der Oberfläche; cover: Titelseite eines Magazins (Kamera aus der Pose, ohne Werkstatt).
     void draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wide);
     void update_options();
@@ -47,6 +48,8 @@ private:
     std::unique_ptr<FrontEndScene> scene_;
     FeCameraParams cam_from_, cam_to_ = FeCameraParams::preset0();
     float cam_t_ = 1, cam_duration_ = 1;
+    FeIdleOrbit idle_orbit_;  // Leerlauf der Autowahl und Garage: Kamera dreht nach 30 s um das Auto
+    unsigned seen_presses_ = 0;
     BorderFill border_;  // Ränder um das 4:3-Menü
 };
 

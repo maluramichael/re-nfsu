@@ -218,6 +218,25 @@ void MenuMode::update_camera(float dt) {
         cam_t_ = 0;
     }
     cam_t_ = std::min(cam_t_ + dt, cam_duration_);
+    update_idle_orbit(dt, selecting);
+}
+
+// Leerlauf-Orbit (Spezifikation 2.6): zählt nur, wenn die Kamera ruht und nichts gedrückt wird. Die erste Eingabe
+// danach übernimmt die Drehung in die Kamera, update_camera fährt dann weich zurück auf den Standard.
+void MenuMode::update_idle_orbit(float dt, bool selecting) {
+    const unsigned presses = menu_.flow().presses();
+    const bool input = presses != seen_presses_;
+    seen_presses_ = presses;
+    if (selecting && !input && cam_t_ >= cam_duration_) {
+        idle_orbit_.update(dt, cam_to_);
+        return;
+    }
+    if (idle_orbit_.yaw != 0 || idle_orbit_.elevation != 0) {
+        cam_to_.yaw += idle_orbit_.yaw;
+        cam_to_.elevation += idle_orbit_.elevation;
+        cam_from_ = cam_to_;
+    }
+    idle_orbit_.reset();
 }
 
 // Die Oberfläche (FEng) liegt im 4:3-Rechteck, außen die Ränder (BorderFill). Auf einem Breitbild füllt die Szene
@@ -247,8 +266,9 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
     const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
     d3d->SetViewport(&vp);
     const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
-    const FeCameraParams cam = cover ? FeCameraParams::pose(cover->values)
-                                     : FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
+    FeCameraParams cam = cover ? FeCameraParams::pose(cover->values)
+                               : FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
+    if (!cover) cam.yaw += idle_orbit_.yaw, cam.elevation += idle_orbit_.elevation;
     // Sichtwinkel horizontal über das 4:3-Bild: tan(vertikal/2) = tan(horizontal/2) * 3/4.
     const float half_v = std::atan(std::tan(cam.fov * 3.14159265f / 360.0f) * 0.75f);
     const float fov = 2.0f * std::atan(std::tan(half_v) * vh / ui.h);

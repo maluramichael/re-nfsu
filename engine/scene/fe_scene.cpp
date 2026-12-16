@@ -104,6 +104,16 @@ float fe_camera_transition_seconds(const FeCameraParams& a, const FeCameraParams
     return t < 0.3f ? 0.3f : t;
 }
 
+void FeIdleOrbit::update(float dt, const FeCameraParams& base) {
+    idle += dt;
+    if (!active()) return;
+    const float t = idle - kThreshold;
+    const float wave = std::fmin(std::fmax(std::sin(6.28318531f * std::fmod(t, 29.0f) / 29.0f), -0.5f), 0.5f);
+    yaw += 0.15f * dt * 60.0f;
+    elevation =
+        std::fmin(std::fmax(elevation + 0.05f * wave * dt * 60.0f, 85.0f - base.elevation), 140.0f - base.elevation);
+}
+
 void FeRoadMotion::update(float dt, float target_kmh) {
     time += dt;
     const float step = 10.0f * dt;  // 10 km/h je Sekunde (0x4ae222..0x4ae381)
