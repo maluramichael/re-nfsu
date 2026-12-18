@@ -9,7 +9,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 - Basisbranch `master`, direkt darauf arbeiten, nur eigene Dateien per Pfad committen (`git add <pfade>`). Gerade History: keine Merge-Commits, Zweige vorher rebasen. Pushen erst nach einer großen Welle, nicht jeden Commit.
 - Nie einchecken: Spieldateien, Exes, DLLs, Speicherabbilder, Zugangsdaten, Rechnernamen, Benutzerpfade, interne Adressen. `.gitignore` deckt das ab (`.local/`, `*.exe`, `*.bin`), vor jedem Commit `git status` prüfen.
 - Caliko06 (nfsu-browser, Commit `78f6fc3`): lesen und nachbauen, Herkunft im Code-Kommentar oder in `docs/` nennen (Datei und Abschnitt). Kein Code daraus übernehmen, nichts daraus ausführen, ohne es gelesen zu haben.
-- Docs in `docs/` auf Deutsch, echte Umlaute, keine Em-Dashes.
+- Docs in `docs/` auf Englisch, keine Em-Dashes.
 - Python nur über `uv run --no-project python -I`.
 
 ## Pfade
@@ -25,7 +25,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 ## Öffentlichkeit
 
 - Alles Eingecheckte ist öffentlich, auch `CLAUDE.md`, `docs/` und die ganze History. Nie Zugangsdaten, Tokens, Seriennummern, Rechnernamen oder lokale Pfade. Was nicht raus soll, liegt unter `.local/` oder in `CLAUDE.local.md`.
-- README, LICENSE und NOTICE englisch. Lizenz Apache-2.0 (unveränderter Text in LICENSE), Copyright und Bitte um Nennung des Autors in NOTICE; Gemeinsamer Code kommt aus anvil (FetchContent, fester Tag in `CMakeLists.txt`), Änderungen dort, nie als Kopie hier. README unter dem Titel mit den zwei Badges und dem Apache-2.0-Badge. `docs/` bleibt deutsch.
+- README, LICENSE und NOTICE englisch. Lizenz Apache-2.0 (unveränderter Text in LICENSE), Copyright und Bitte um Nennung des Autors in NOTICE; Gemeinsamer Code kommt aus anvil (FetchContent, fester Tag in `CMakeLists.txt`), Änderungen dort, nie als Kopie hier. README unter dem Titel mit den zwei Badges und dem Apache-2.0-Badge. `docs/` ist ebenfalls englisch.
 - Keine Spieldaten, Texturen, entschlüsselten `.efx` und nichts zur SafeDisc-Entfernung einchecken. Bildschirmfotos des eigenen Nachbaus gehören nach `docs/images/` (JPEG, in der README verlinkt); die Galerie erzeugt `tools/shots.ps1` aus `docs/images/shots.txt`, vor einem Push mit sichtbaren Änderungen neu aufnehmen. Ganze Tabellen aus der Exe (mehr als etwa 16 Werte) sind ein offener Punkt der Inhaltsprüfung; neue nicht ohne Rückfrage hinzufügen.
 
 ## graphify
