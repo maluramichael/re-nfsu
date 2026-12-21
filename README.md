@@ -109,6 +109,10 @@ Both are built by `tools/build.ps1`; a tag `v*` builds them on GitHub and publis
 
 `engine/core` (bytes, files, maths), `engine/assets` (chunk files, JDLZ, textures, models, track data), `engine/gfx` (Direct3D 9 device, materials, car lighting), `engine/scene` (city, cars, cameras), `engine/physics` (vehicle dynamics), `engine/game` (race rules, AI), `engine/fx` (blur, particles, flares), `engine/hud`, `engine/frontend` (menus), `engine/audio`, `engine/config` (settings file, game folder), `engine/media` (movie demuxer and decoder), `shaders/`, `app/` (the executable), `launcher/`, `setup/`, `winui/` (window code shared by those two), `tests/`, `validate/` (data validation tool).
 
+## Contributing
+
+Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md) for what I look for and what I cannot accept. A native Linux build is wanted.
+
 ## Credits
 
 File formats, names and much of the game's behaviour were learned from the documentation and notes in [Caliko06/need-for-speed-underground-browser](https://github.com/Caliko06/need-for-speed-underground-browser), a browser port of the game. The code here is my own; the sources for each format and rule are named in the code comments and in `docs/`.
