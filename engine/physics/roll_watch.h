@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "physics/vehicle.h"
 
 namespace nfsu {
@@ -13,7 +14,7 @@ inline constexpr float kRollSpotEnd = 30.0f;
 
 // 0 = auf den Rädern, 90 = auf der Seite, 180 = auf dem Dach.
 inline float roll_degrees(const Vehicle& v) {
-    return std::atan2(std::fabs(v.left().z), v.up().z) * 57.29578f;
+    return sim::atan2(std::fabs(v.left().z), v.up().z) * 57.29578f;
 }
 
 struct RollSpot {

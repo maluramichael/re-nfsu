@@ -59,6 +59,7 @@ Gelernt: Eine Tiefenfläche als `DEPTH_STENCIL_ATTACHMENT` anhängen und danach 
 - Exklusives Vollbild gibt es nicht (`EnumAdapterModes` liefert keine Modi), die Anzeige fällt auf randlos zurück.
 - Internal menu and autopilot display draw their text through `TextBitmap` (`engine/platform/text_bitmap.h`), with the fonts that both systems ship (Arial, Tahoma). The Mac places glyphs by the rules of GDI (whole pixels, rounded advances, no kerning), so widths and positions are the ones of Windows; only the anti-aliasing of the strokes differs. Test `text_bitmap`.
 - clang läuft mit `-ffp-contract=off`, damit die Gleitkommarechnung nicht durch Fused-Multiply-Add abweicht. Der x87-24-Bit-Modus des Windows-Tests (`Fpu24`) entfällt auf arm64.
+- Races run bit for bit as on Windows, because the simulation takes its angle functions from `engine/core/sim_math.h` (`docs/race/same-on-all-platforms.md`).
 - `long` ist unter macOS 8 Byte breit; Formate nutzen feste Breiten.
 
 ## Belegt
@@ -67,7 +68,6 @@ Native Läufe im Hintergrund mit echten Spieldaten: Hauptmenü, Autoviewer, Stre
 
 ## Offen
 
-- Strecke 1102 weicht auf arm64 ab (KI-Rücksetzungen und Stilpunkte, `race_ai_finish_all_tracks`, `style_race_sim`); Ursache vermutlich Gleitkomma, nicht verfolgt.
 - Gegenprobe der Änderungen am gemeinsamen Code auf Windows.
 
 ## Checks before a push

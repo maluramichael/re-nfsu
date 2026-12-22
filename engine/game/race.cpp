@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "core/hash.h"
+#include "core/sim_math.h"
 
 namespace nfsu {
 namespace {
@@ -140,7 +141,7 @@ std::vector<StartPose> Race::grid(int count) const {
         const RouteSample s =
             config_.reverse ? route_.at(route_.length() - forward, -lateral) : route_.at(forward, lateral);
         poses.push_back({{s.point.x, s.point.y, ground_z(s.point.x, s.point.y, kResetProbeZ, 0.0f)},
-                         std::atan2(s.tangent.y, s.tangent.x)});
+                         sim::atan2(s.tangent.y, s.tangent.x)});
     }
     return poses;
 }
@@ -348,7 +349,7 @@ const TrackZone* Race::find_zone(int first, int last, float x, float y) const {
 // Player__WrongWayAndZoneTest 0x430e00 mit Car__ApplyResetZone 0x427ed0.
 bool Race::test_wrong_way(int i, const VehicleState& s) {
     RacerStatus& r = racers_[i];
-    float route_heading = std::atan2(r.sample.tangent.y, r.sample.tangent.x);
+    float route_heading = sim::atan2(r.sample.tangent.y, r.sample.tangent.x);
 
     // Zonen der Typen 0, 1, 2, 3 in dieser Reihenfolge (0x430e4b..0x430e91).
     const TrackZone* zone =
@@ -356,7 +357,7 @@ bool Race::test_wrong_way(int i, const VehicleState& s) {
     if (zone) {
         if (zone->type == ZoneNoWrongWay) return false;
         if (zone->type == ZoneDirection) {
-            route_heading = std::atan2(zone->dir_y, zone->dir_x);
+            route_heading = sim::atan2(zone->dir_y, zone->dir_x);
         } else if (zone->z_limit == 0.0f || s.position.z < zone->z_limit) {
             // Rücksetzzone greift (0x427ed0); keine Falschfahrt in diesem Bild.
             if (clock_ - last_reset_[i] >= kResetHold) {
@@ -364,7 +365,7 @@ bool Race::test_wrong_way(int i, const VehicleState& s) {
                 if (zone->type == ZoneResetToTarget) {
                     pose.position = {zone->target_x, zone->target_y,
                                      ground_z(zone->target_x, zone->target_y, kResetProbeZ, s.position.z)};
-                    pose.heading = std::atan2(zone->dir_y, zone->dir_x);
+                    pose.heading = sim::atan2(zone->dir_y, zone->dir_x);
                 } else {
                     pose = reset_pose(s);  // Typ 2 setzt car+0x87c, das Zurücksetzen folgt 0x4314a0 (I)
                 }
@@ -381,7 +382,7 @@ bool Race::test_wrong_way(int i, const VehicleState& s) {
     const float extra = was ? deg(kWrongWayHysteresis) : 0.0f;
     if (angle_between(route_heading, s.heading()) + extra < limit) return false;
     if (std::fabs(s.forward_speed()) * kMphPerMs <= kWrongWayMinMph) return was;  // langsam: Zustand halten
-    const float vel_heading = std::atan2(s.velocity.y, s.velocity.x);
+    const float vel_heading = sim::atan2(s.velocity.y, s.velocity.x);
     if (angle_between(route_heading, vel_heading) + extra < limit) return false;
     // U: 0x430f80 prüft zusätzlich car+0x3cc < 4 beim ersten Auslösen; Bedeutung offen, weggelassen.
     return true;
@@ -420,7 +421,7 @@ StartPose Race::reset_pose(const VehicleState& state) const {
     // Richtung ist die Routenrichtung am Auto (car+0x818/0x81c).
     const RouteSample here = route_.project(state.position);
     StartPose pose;
-    pose.heading = std::atan2(here.tangent.y, here.tangent.x);
+    pose.heading = sim::atan2(here.tangent.y, here.tangent.x);
     float best = -1;
     for (size_t n = 0; n < route_.node_count(); ++n) {
         const Vec3 p = route_.node_position(n);

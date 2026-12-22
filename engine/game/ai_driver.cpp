@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
+
 namespace nfsu {
 namespace {
 
@@ -157,7 +159,7 @@ void AiDriver::follow_line(const RacingLine& corridor, float start_distance, con
             const float u = (w.x * axis.y - w.y * axis.x) / den;
             if (u < 0.0f || u > 1.0f) continue;
             const Vec3 hit = s.point + axis * t;
-            const float off = std::hypot(hit.x - guess.x, hit.y - guess.y);
+            const float off = sim::hypot(hit.x - guess.x, hit.y - guess.y);
             if (off < best) best = off, lateral = t, z = pa.z + (pb.z - pa.z) * u;
         }
     };
@@ -255,7 +257,7 @@ void AiDriver::line_pose(float distance, Vec3& position, float& heading) const {
     position = line_point(distance);
     position.z = height_.empty() ? 0.0f : height_[size_t(entry(distance))];
     const Vec3 d = line_point(distance + kAvoidStep) - line_point(distance - kAvoidStep);
-    heading = std::atan2(d.y, d.x);
+    heading = sim::atan2(d.y, d.x);
 }
 
 void AiDriver::notify_reset() {
@@ -356,12 +358,12 @@ float AiDriver::corner_speed(float distance, float speed) const {
             const Vec3 p0 = line_point(d - kCurvatureWindow), p1 = line_point(d), p2 = line_point(d + kCurvatureWindow);
             const Vec3 in = p1 - p0, out = p2 - p1;
             arc = 0.5f * (std::sqrt(dot(in, in)) + std::sqrt(dot(out, out)));
-            turn = std::fabs(std::atan2(in.x * out.y - in.y * out.x, in.x * out.x + in.y * out.y));
+            turn = std::fabs(sim::atan2(in.x * out.y - in.y * out.x, in.x * out.x + in.y * out.y));
             if (arc < 1.0f) continue;
         } else {
             const RouteSample a = route_.smooth_at(d - kCurvatureWindow * 0.5f);
             const RouteSample b = route_.smooth_at(d + kCurvatureWindow * 0.5f);
-            turn = std::fabs(heading_delta(std::atan2(a.tangent.y, a.tangent.x), std::atan2(b.tangent.y, b.tangent.x)));
+            turn = std::fabs(heading_delta(sim::atan2(a.tangent.y, a.tangent.x), sim::atan2(b.tangent.y, b.tangent.x)));
         }
         const float curvature = turn / arc;
         const float v_corner = curvature > 1e-4f ? std::sqrt(settings_.lateral_accel / curvature) : settings_.max_speed;
@@ -403,7 +405,7 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     target_ = visible_target(car, here.distance, settings_.lane_offset + shift + evade_, lookahead);
     const Vec3 fwd = normalize({car.forward.x, car.forward.y, 0.0f});
     const Vec3 to = {target_.x - car.position.x, target_.y - car.position.y, 0.0f};
-    const float error = std::atan2(fwd.x * to.y - fwd.y * to.x, dot(fwd, to));  // > 0: Ziel gegen den Uhrzeigersinn
+    const float error = sim::atan2(fwd.x * to.y - fwd.y * to.x, dot(fwd, to));  // > 0: Ziel gegen den Uhrzeigersinn
 
     DriveControls c;
     c.steer = clamp(error / settings_.full_steer_angle, -1.0f, 1.0f);
@@ -487,15 +489,15 @@ void KinematicCar::step(const DriveControls& c, float dt) {
     else
         speed_ -= std::copysign(slow, speed_);
 
-    heading_ += speed_ / p_.wheelbase * std::tan(clamp(c.steer, -1.0f, 1.0f) * p_.max_wheel_angle) * dt;
-    pos_.x += std::cos(heading_) * speed_ * dt;
-    pos_.y += std::sin(heading_) * speed_ * dt;
+    heading_ += speed_ / p_.wheelbase * sim::tan(clamp(c.steer, -1.0f, 1.0f) * p_.max_wheel_angle) * dt;
+    pos_.x += sim::cos(heading_) * speed_ * dt;
+    pos_.y += sim::sin(heading_) * speed_ * dt;
 }
 
 VehicleState KinematicCar::state() const {
     VehicleState s;
     s.position = pos_;
-    s.forward = {std::cos(heading_), std::sin(heading_), 0.0f};
+    s.forward = {sim::cos(heading_), sim::sin(heading_), 0.0f};
     s.velocity = s.forward * speed_;
     return s;
 }

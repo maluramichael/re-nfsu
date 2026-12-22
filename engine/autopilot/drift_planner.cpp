@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "game/drift_scoring.h"
 #include "game/racing_line.h"
 
@@ -39,8 +40,8 @@ VehicleControls DriftPlanner::follow(const Vehicle& car) const {
     line_.line_pose(route_.project(p).distance + 9.0f + speed * 0.45f, target, heading);
     // Auf die Fahrtrichtung regeln, nicht auf die Blickrichtung: im Drift zeigt das Auto absichtlich daneben.
     const Vec3 v = car.velocity();
-    const float course = speed > 3.0f ? std::atan2(v.y, v.x) : car.heading();
-    const float to = std::atan2(target.y - p.y, target.x - p.x);
+    const float course = speed > 3.0f ? sim::atan2(v.y, v.x) : car.heading();
+    const float to = sim::atan2(target.y - p.y, target.x - p.x);
     VehicleControls c;
     c.steer = std::clamp(wrap_angle(to - course) * 2.0f + wrap_angle(course - car.heading()) * 0.8f, -1.0f, 1.0f);
     c.throttle = speed < max_speed_ ? 1.0f : 0.0f;
@@ -108,7 +109,7 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
             Vec3 line;
             float heading = 0;
             line_.line_pose(s.distance, line, heading);
-            const float off = std::hypot(car.position().x - line.x, car.position().y - line.y);
+            const float off = sim::hypot(car.position().x - line.x, car.position().y - line.y);
             score -= (std::max)(0.0f, off - kLineRoom) * 0.35f;
         }
     }

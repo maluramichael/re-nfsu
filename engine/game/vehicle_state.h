@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/math.h"
+#include "core/sim_math.h"
 
 namespace nfsu {
 
@@ -17,7 +18,7 @@ struct VehicleState {
     // Geschwindigkeit entlang forward, negativ beim Rückwärtsfahren.
     float forward_speed() const { return dot(velocity, normalize(forward)); }
     // Kurswinkel in der x/y-Ebene: atan2(y, x).
-    float heading() const { return std::atan2(forward.y, forward.x); }
+    float heading() const { return sim::atan2(forward.y, forward.x); }
 };
 
 // Bedienung eines Autos durch Spieler oder KI.

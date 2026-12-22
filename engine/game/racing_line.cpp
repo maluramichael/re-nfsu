@@ -4,6 +4,8 @@
 #include <cfloat>
 #include <cmath>
 
+#include "core/sim_math.h"
+
 namespace nfsu {
 namespace {
 
@@ -81,7 +83,7 @@ LineSettings measure_line_settings(const CarInfo& info, float share) {
             car.step(c, kStep);
             const Vec3 b = car.velocity();
             if (i >= 60)
-                sum += std::fabs(std::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)) / kStep * car.speed();
+                sum += std::fabs(sim::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)) / kStep * car.speed();
         }
         if (car.speed() > 0.7f * kSpeed) lateral = std::max(lateral, sum / 90.0f);  // ausgebrochen zählt nicht
     }
@@ -111,7 +113,7 @@ void set_line_speeds(RacingLine& line, const LineSettings& settings) {
         const Vec3 in = p - a, out = b - p;
         const float li = length_xy(in), lo = length_xy(out);
         if (li < 1.0f || lo < 1.0f) continue;
-        const float turn = std::fabs(std::atan2(in.x * out.y - in.y * out.x, in.x * out.x + in.y * out.y));
+        const float turn = std::fabs(sim::atan2(in.x * out.y - in.y * out.x, in.x * out.x + in.y * out.y));
         const float curvature = turn / (0.5f * (li + lo));
         if (curvature > 1e-4f)
             pts[size_t(i)].speed = std::min(settings.max_speed, std::sqrt(settings.lateral_accel / curvature));
@@ -375,7 +377,7 @@ VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, i
     const Vec3 to{target.x - car.position().x, target.y - car.position().y, 0.0f};
 
     VehicleControls c;
-    c.steer = std::clamp(std::atan2(fwd.x * to.y - fwd.y * to.x, dot(fwd, to)) / 0.35f, -1.0f, 1.0f);
+    c.steer = std::clamp(sim::atan2(fwd.x * to.y - fwd.y * to.x, dot(fwd, to)) / 0.35f, -1.0f, 1.0f);
     // Erlaubtes Tempo kurz voraus (Reaktionszeit der Pedale).
     const int react = wrap(index + int(std::fabs(speed) * 0.2f / kStation));
     const float allowed = pace * std::min(pts[size_t(index)].speed, pts[size_t(react)].speed);

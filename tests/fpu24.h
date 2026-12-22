@@ -20,8 +20,7 @@ struct Fpu24 {
     Fpu24& operator=(const Fpu24&) = delete;
 };
 #else
-// Gleitkomma auf arm64 rechnet immer in einfacher oder doppelter Genauigkeit wie SSE2 (Windows-Build): keine
-// Umstellung nötig.
+// arm64 has no x87 unit: float is always computed in single precision, as Windows does with 24 bits.
 struct Fpu24 {
     Fpu24() {}
     ~Fpu24() {}  // nicht trivial: sonst meldet der Compiler jede Variable als unbenutzt

@@ -21,6 +21,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [race/rennablauf.md](race/rennablauf.md) | Rennzustände, Start, Lap Knock Out, Tests |
 | [race/streckendaten.md](race/streckendaten.md) | Formate: Route, Zonen, Marker, Streckenliste, Karriere-Events |
 | [race/ki-rennen.md](race/ki-rennen.md) | KI-Fahrer über ganze Rennen |
+| [race/same-on-all-platforms.md](race/same-on-all-platforms.md) | Races run bit for bit the same on Windows and macOS: cause, rules, tests |
 | [race/zeitfahrten.md](race/zeitfahrten.md) | Zeitfahrten, Zeitlimits, Prüffahrer |
 | [race/karriere.md](race/karriere.md) | Go Underground: Schichten, Regeln, Freischaltungen, Spielstand, Abweichungen |
 | [drift/ablauf-und-multiplikator.md](drift/ablauf-und-multiplikator.md) | Drift-Wertung: Eingänge, Intensität, Multiplikator, Bonusbelag |

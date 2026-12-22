@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "autopilot/parallel.h"
+#include "core/sim_math.h"
 #include "game/ai_line.h"
 
 namespace nfsu::autopilot {
@@ -122,7 +123,7 @@ float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
             break;
         }
         const Vec3 d = line_.points[size_t(at)].pos - p;
-        penalty += 0.15f * (std::max)(0.0f, std::hypot(d.x, d.y) - kLineRoom);
+        penalty += 0.15f * (std::max)(0.0f, sim::hypot(d.x, d.y) - kLineRoom);
         // Verkehr und die anderen Rennautos, mit gleichem Tempo weitergedacht.
         const float t = float(i) * kStep;
         const RouteSample me = route.project(p);

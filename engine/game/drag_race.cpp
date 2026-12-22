@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "physics/drag_shift.h"
 
 namespace nfsu {
@@ -294,7 +295,7 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
     // Lenkung auf die Spur.
     const Vec3 target = route_.at(here.distance + look, c.lane).point;
     const Vec3 pos = v.position();
-    const float error = wrap_angle(std::atan2(target.y - pos.y, target.x - pos.x) - v.heading());
+    const float error = wrap_angle(sim::atan2(target.y - pos.y, target.x - pos.x) - v.heading());
     // Gierdämpfung gegen Ausschaukeln nach Stößen. Bei hohem Tempo liegt unter 1 Grad Radeinschlag nichts an
     // (0x460970), kleine Korrekturen bekommen deshalb einen Sockel.
     float steer = error / kFullSteerAngle - v.yaw_rate() * kYawDamping;

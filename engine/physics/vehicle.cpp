@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/sim_math.h"
 #include "core/xorshift.h"
 #include "physics/dynamics_tables.h"
 #include "physics/surface_table.h"
@@ -160,7 +161,7 @@ float length(Vec3 v) {
 // Atan2ToAngle16 0x564db0 mit der Faltung aus 0x587330/0x587830: Winkel der Geschwindigkeit gegen die Radachse,
 // bei Rückwärtsfahrt um pi gedreht, Ergebnis in (-pi, pi].
 float folded_slip_angle(float v_long, float v_lat) {
-    float a = std::atan2(v_lat, v_long);
+    float a = sim::atan2(v_lat, v_long);
     if (a < 0) a += kTwoPi;  // Angle16 ist vorzeichenlos
     if (a > kPi) a -= kTwoPi;
     if (v_long < 0) {
@@ -443,7 +444,7 @@ void Vehicle::rate_shift() {
 // Setzt das Auto auf den Boden. Entspricht ChildBody::SetPlacement 0x584b80 und PhysicsMover::InitWheelParams
 // 0x4782c0 mit ruhendem CarState (Federn bei 0, Räder stehen, Motor im Leerlauf, 1. Gang).
 void Vehicle::reset(Vec3 position, float heading) {
-    const float c = std::cos(heading), s = std::sin(heading);
+    const float c = sim::cos(heading), s = sim::sin(heading);
     body_.axis[0] = {c, s, 0};
     body_.axis[1] = {-s, c, 0};
     body_.axis[2] = {0, 0, 1};
@@ -966,7 +967,7 @@ void Vehicle::aux_suspension(Wheel& w) {
         const float m1 = positive ? outer : -aa;
         steer = w.steer_index == 0 ? m0 : m1;
     }
-    const float cs = std::cos(steer), sn = std::sin(steer);
+    const float cs = sim::cos(steer), sn = sim::sin(steer);
     w.local_axis[0] = {cs, sn, 0};
     w.local_axis[1] = {-sn, cs, 0};
     w.local_axis[2] = {0, 0, 1};
@@ -1255,14 +1256,14 @@ void Vehicle::post_step() {
 void Vehicle::level_boosted() {
     const Vec3 forward = body_.axis[0], left = body_.axis[1], up = body_.axis[2];
     const bool airborne = wheels_on_ground_ < 2;
-    const float roll = std::atan2(left.z, up.z);
+    const float roll = sim::atan2(left.z, up.z);
     const float free = airborne ? 0.0f : kLevelFreeRoll;
     const float excess = roll - std::clamp(roll, -free, free);
     const float ixx = info_.inertia_matrix[0], iyy = info_.inertia_matrix[5];
     if (airborne || excess != 0)
         body_.torque =
             body_.torque + forward * (ixx * (-kLevelStiffness * excess - kLevelDamping * dot(body_.omega, forward)));
-    const float pitch = std::asin(std::clamp(forward.z, -1.0f, 1.0f));
+    const float pitch = sim::asin(std::clamp(forward.z, -1.0f, 1.0f));
     const float over = pitch - std::clamp(pitch, -free, free);
     if (airborne || (wheels_on_ground_ < 4 && over != 0))
         body_.torque = body_.torque + left * (iyy * (kLevelStiffness * over - kLevelDamping * dot(body_.omega, left)));
@@ -1498,7 +1499,7 @@ void Vehicle::tire_clamp(Wheel& w) {
     const float vx = dot(w.hub_velocity, w.world_axis[0]);
     const float vy = dot(w.hub_velocity, w.world_axis[1]);
     const float alpha = folded_slip_angle(vx, vy);
-    if (std::fabs(vx) > 1.0f) w.fx -= std::sin(alpha) * w.fy * kSlideDrag;
+    if (std::fabs(vx) > 1.0f) w.fx -= sim::sin(alpha) * w.fy * kSlideDrag;
     w.world_force = w.world_axis[0] * w.fx + w.world_axis[1] * w.fy + w.world_axis[2] * w.load;
 }
 
@@ -1604,7 +1605,7 @@ void Vehicle::refresh_state() {
         v.surface = w.surface;
         v.load = w.load;
         v.compression = w.x;
-        v.steer = std::atan2(w.local_axis[0].y, w.local_axis[0].x);
+        v.steer = sim::atan2(w.local_axis[0].y, w.local_axis[0].x);
         v.slip_angle = w.slip_angle;
         v.slip_speed = w.slip;
         v.spin_rate = w.omega;
@@ -1631,7 +1632,7 @@ Vec3 Vehicle::position() const {
 }
 
 float Vehicle::heading() const {
-    return std::atan2(body_.axis[0].y, body_.axis[0].x);
+    return sim::atan2(body_.axis[0].y, body_.axis[0].x);
 }
 
 void Vehicle::glide(Vec3 position, float heading, float speed, bool in_gear) {
@@ -1668,7 +1669,7 @@ float Vehicle::forward_speed() const {
 // CarState::GetSlipAngle 0x464ed0: Blickrichtung minus Richtung der Geschwindigkeit, in (-pi, pi].
 float Vehicle::slip_angle() const {
     if (body_.vel.x == 0 && body_.vel.y == 0) return 0;
-    return wrap_pi(heading() - std::atan2(body_.vel.y, body_.vel.x));
+    return wrap_pi(heading() - sim::atan2(body_.vel.y, body_.vel.x));
 }
 
 float Vehicle::rpm() const {

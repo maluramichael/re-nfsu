@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "game/racing_line.h"  // resolve_wall_contacts
 
 namespace nfsu {
@@ -48,7 +49,7 @@ constexpr int kEndMargin = 10;      // 0x599c40: Knoten Abstand zum Sektionsende
 constexpr int kRouteSections = 99;  // 0x599b20: Sektions-ids darunter, darüber die Seitenstraßen
 
 float flat_distance(Vec3 a, Vec3 b) {
-    return std::hypot(a.x - b.x, a.y - b.y);
+    return sim::hypot(a.x - b.x, a.y - b.y);
 }
 
 float lane_speed(float v) {
@@ -210,7 +211,7 @@ bool Traffic::behind_racer(float distance, float spacing, const std::vector<Traf
 
 void Traffic::pose(TrafficCar& car) {
     const Vec3 d = car.path.direction();
-    car.vehicle->glide(car.path.position(), std::atan2(d.y, d.x), car.speed);
+    car.vehicle->glide(car.path.position(), sim::atan2(d.y, d.x), car.speed);
 }
 
 void Traffic::place(TrafficCar& car, const LanePath& path, float speed, int spawn_point) {
@@ -293,7 +294,7 @@ bool Traffic::start_on_spawn_point(TrafficCar& car, const std::vector<TrafficRac
 bool Traffic::needs_move(const TrafficCar& car, const TrafficRacer& player) const {
     if (car.state == TrafficState::Parked) return true;
     const float d = route_.wrap_distance(car.route_distance, player.route_distance);
-    const float player_speed = std::hypot(player.velocity.x, player.velocity.y);
+    const float player_speed = sim::hypot(player.velocity.x, player.velocity.y);
     if (car.spawn_point >= 0) {
         // Am Ende der Querstraße, sobald kein langsamer Spieler in der Nähe ist; sonst erst weit weg.
         if (car.at_end && !(player_speed < kSlowPlayer && std::fabs(d) < kSlowPlayerRange)) return true;
@@ -327,7 +328,7 @@ float Traffic::zone_spacing(const TrafficRacer& player) {
 bool Traffic::move_to_spawn_point(size_t i, const TrafficRacer& player) {
     const int dir = reverse_ ? 1 : 0;
     const int side = random_.chance(kSameSideShare) ? 1 : 0;
-    const float speed = std::hypot(player.velocity.x, player.velocity.y);
+    const float speed = sim::hypot(player.velocity.x, player.velocity.y);
     const bool fast = speed >= kSlowPlayer;
     // Das Spiel misst die Lage vor dem Verschieben der Fenstergrenzen (0x59a122..0x59a175): Das Fenster beginnt also
     // am Spieler und ist so lang wie Ende minus Anfang. Bei langsamem Spieler 60 m davor bis 60 m dahinter.
@@ -399,7 +400,7 @@ bool Traffic::move_to_route(size_t i, const std::vector<TrafficRacer>& racers, f
 void Traffic::teleport(const std::vector<TrafficRacer>& racers) {
     const TrafficRacer& player = racers[0];
     const float spacing = zone_spacing(player);
-    const float share = std::hypot(player.velocity.x, player.velocity.y) < kSlowPlayer ? kSlowSpawnShare : 1.0f;
+    const float share = sim::hypot(player.velocity.x, player.velocity.y) < kSlowPlayer ? kSlowSpawnShare : 1.0f;
     int moved = 0;
     const size_t count = cars_.size();
     for (size_t step = 0; step < count && moved < kMovesPerTick; ++step) {
@@ -416,7 +417,7 @@ void Traffic::teleport(const std::vector<TrafficRacer>& racers) {
 void Traffic::blockers(size_t self, const std::vector<TrafficRacer>& racers, std::vector<Blocker>& out) const {
     out.clear();
     for (const TrafficRacer& r : racers) {
-        if (cars_[self].spawn_point >= 0 && std::hypot(r.velocity.x, r.velocity.y) > kAmbientIgnores) continue;
+        if (cars_[self].spawn_point >= 0 && sim::hypot(r.velocity.x, r.velocity.y) > kAmbientIgnores) continue;
         out.push_back({r.position, r.velocity, r.half_length, r.half_width, true, -1});
     }
     for (size_t k = 0; k < cars_.size(); ++k) {
@@ -447,13 +448,13 @@ Traffic::Ahead Traffic::look(const LanePath& path, float half_length, float half
         float walked = 0;
         for (int k = 0; k + 1 < count; ++k) {
             const float sx = samples[k + 1].x - samples[k].x, sy = samples[k + 1].y - samples[k].y;
-            const float len = std::hypot(sx, sy);
+            const float len = sim::hypot(sx, sy);
             if (len < 0.01f) continue;
             const float dx = sx / len, dy = sy / len;
             const float t =
                 std::clamp((b.position.x - samples[k].x) * dx + (b.position.y - samples[k].y) * dy, 0.0f, len);
             const float px = b.position.x - samples[k].x - dx * t, py = b.position.y - samples[k].y - dy * t;
-            if (std::hypot(px, py) < kLaneMargin + half_width + b.half_width) {
+            if (sim::hypot(px, py) < kLaneMargin + half_width + b.half_width) {
                 const float gap = walked + t - half_length - b.half_length;  // Stoßstange zu Stoßstange
                 if (!out.found || gap < out.gap) {
                     out.found = true;
