@@ -65,6 +65,12 @@ enum class SoundGroup { Music = 0, Effects = 1, Engine = 2, Speech = 3, Tire = 4
 constexpr int kSoundGroups = 5;
 constexpr float kDefaultGroupVolume = 0.9f;  // 0x4aa21e: mov eax, 0x3f666666
 
+// Volumes above the voice's own one. The mixer applies master to the sum, a voice needs it only for mixed_peak().
+struct MixGain {
+    float group = 1.0f;
+    float master = 1.0f;
+};
+
 // Eine laufende Stimme. Einstellungen dürfen aus jedem Faden gesetzt werden.
 class Voice {
 public:
@@ -84,9 +90,8 @@ public:
     // volume. 0 means it was never audible, even if mixed_seconds() advances.
     float mixed_peak() const { return peak_; }
 
-    // Nur vom Mischer: addiert `frames` Stereo-Zeitpunkte nach out, gain = Regler der Gruppe,
-    // master = overall volume, only for mixed_peak() (the mixer applies it to the sum).
-    void mix_into(float* out, size_t frames, uint32_t out_rate, float gain = 1.0f, float master = 1.0f);
+    // Nur vom Mischer: addiert `frames` Stereo-Zeitpunkte nach out, gain = Regler darüber.
+    void mix_into(float* out, size_t frames, uint32_t out_rate, MixGain gain = {});
 
 private:
     bool next_input(float (&frame)[2]);

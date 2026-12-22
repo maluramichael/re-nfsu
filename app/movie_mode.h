@@ -40,6 +40,7 @@ private:
     void close();
     bool skip_wanted();
     void upload();
+    void start_sound();
 
     Context& ctx_;
     std::vector<std::string> files_;

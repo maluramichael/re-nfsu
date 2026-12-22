@@ -79,7 +79,7 @@ bool Voice::next_input(float (&frame)[2]) {
     return true;
 }
 
-void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain, float master) {
+void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, MixGain gain) {
     if (finished_) return;
     if (stop_) {
         finished_ = true;
@@ -93,7 +93,7 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain, f
         prev_[0] = prev_[1] = 0;  // weicher Einsatz aus der Stille
         primed_ = true;
     }
-    const float volume = volume_ * gain;
+    const float volume = volume_ * gain.group;
     const float pan = std::max(-1.0f, std::min(1.0f, float(pan_)));
     const float gain_l = volume * (pan > 0 ? 1.0f - pan : 1.0f);
     const float gain_r = volume * (pan < 0 ? 1.0f + pan : 1.0f);
@@ -107,7 +107,7 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain, f
         const float r = (prev_[1] + (cur_[1] - prev_[1]) * f) * gain_r;
         out[2 * i] += l;
         out[2 * i + 1] += r;
-        loudest = std::max(loudest, std::max(std::fabs(l), std::fabs(r)) * master);
+        loudest = std::max(loudest, std::max(std::fabs(l), std::fabs(r)) * gain.master);
         frac_ += step;
         while (frac_ >= 1.0) {
             frac_ -= 1.0;
@@ -156,7 +156,7 @@ void Mixer::render(int16_t* out, size_t frames) {
     ScopedLock lock(lock_);
     mix_.assign(frames * 2, 0.0f);
     const float master = master_;
-    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_, group_volume(v->group()), master);
+    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_, {group_volume(v->group()), master});
     voices_.erase(
         std::remove_if(voices_.begin(), voices_.end(), [](const std::shared_ptr<Voice>& v) { return v->finished(); }),
         voices_.end());

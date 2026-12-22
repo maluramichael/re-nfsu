@@ -129,6 +129,15 @@ void MovieMode::upload() {
     surface_->unlock();
 }
 
+void MovieMode::start_sound() {
+    sound_started_ = true;
+    // Im Zeitraffer stumm: der Ton liefe nicht schneller mit und zöge das Bild zurück (Handbuch 28).
+    if (!movie_->has_audio() || !ctx_.audio.available() || ctx_.options.time_scale != 1) return;
+    auto sound = std::make_shared<audio::PcmSound>(movie_->decode_audio());
+    sound_seconds_ = sound->rate ? double(sound->frames()) / sound->rate : 0.0;
+    voice_ = ctx_.audio.play_movie(std::move(sound));
+}
+
 void MovieMode::update(float dt) {
     if (done_) return;
     if (movie_ && skip_wanted()) {
@@ -140,13 +149,7 @@ void MovieMode::update(float dt) {
             double step = dt;
             if (!sound_started_) {
                 // Ton und Bild zusammen beginnen; das erste dt gehört noch zum Laden.
-                // Im Zeitraffer stumm: der Ton liefe nicht schneller mit und zöge das Bild zurück (Handbuch 28).
-                if (movie_->has_audio() && ctx_.audio.available() && ctx_.options.time_scale == 1) {
-                    auto sound = std::make_shared<audio::PcmSound>(movie_->decode_audio());
-                    sound_seconds_ = sound->rate ? double(sound->frames()) / sound->rate : 0.0;
-                    voice_ = ctx_.audio.play_movie(std::move(sound));
-                }
-                sound_started_ = true;
+                start_sound();
                 step = 0;
             }
             const double begin = now_seconds();

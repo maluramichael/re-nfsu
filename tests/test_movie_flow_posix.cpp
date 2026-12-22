@@ -2,7 +2,6 @@
 // sound reached the mixer. The decoder tests (test_movie.cpp) stay green when the game never starts the sound.
 // macOS only: hidden runs mix there without an output device, DirectSound on Windows would be audible.
 #include <signal.h>
-#include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -16,8 +15,6 @@
 
 #include "check.h"
 
-extern char** environ;
-
 namespace nfsu::test {
 namespace {
 
@@ -27,8 +24,12 @@ bool run_limited(std::vector<std::string> args, std::chrono::seconds limit) {
     argv.reserve(args.size() + 1);
     for (std::string& a : args) argv.push_back(a.data());
     argv.push_back(nullptr);
-    pid_t pid = 0;
-    if (posix_spawn(&pid, argv[0], nullptr, nullptr, argv.data(), environ) != 0) return false;
+    const pid_t pid = fork();
+    if (pid < 0) return false;
+    if (pid == 0) {
+        execv(argv[0], argv.data());
+        _exit(127);
+    }
     const auto end = std::chrono::steady_clock::now() + limit;
     int status = 0;
     while (waitpid(pid, &status, WNOHANG) == 0) {
