@@ -9,7 +9,9 @@ Ein Win32-Dialog mit fünf Reitern, gebaut wie die Engine (v141_xp, statische Ru
 | Datei | Inhalt | Code |
 |---|---|---|
 | `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro`, `traffic` und die Schlüssel des OPTIONS-Menüs (`engine/config/game_options.cpp`) | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
-| `launcher.ini` daneben | Spielordner (nur wenn er von der Vorgabe abweicht), die Startschalter vom Reiter "Developer", "Also pass display and intro settings as switches" | `launcher/launcher_logic.cpp` |
+| `launcher.ini` daneben | Spielordner (nur wenn er von der Vorgabe abweicht), die Startschalter vom Reiter "Developer" außer den einmaligen (siehe unten), "Also pass display and intro settings as switches" | `launcher/launcher_logic.cpp` |
+
+Einmalige Schalter merkt sich der Launcher nicht: `-background`, `-shot`, `-shot-at`, `-quit` und `-turbo` (`one_time_switches()`) gelten für den nächsten Start aus dem offenen Launcher, stehen aber nie in `launcher.ini` und werden aus einer älteren Datei nicht gelesen. Sonst startete das nächste "Play" unsichtbar oder beendete sich von selbst. Der Test `launcher_forgets_one_time_switches` hält die Liste fest.
 
 Startschalter ohne ini-Schlüssel hängt der Launcher beim Start an. Das Fenster des Spiels schreibt Modus und Größe beim Beenden selbst in `nfsu.ini` zurück.
 

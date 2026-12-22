@@ -34,6 +34,9 @@ const std::vector<SwitchInfo>& engine_switches();
 
 // Schalter, die der Launcher über andere Felder abdeckt: -data (Spielordner) und die Anzeige aus nfsu.ini.
 const std::vector<const char*>& covered_switches();
+// Switches for a single start: on the command line, but never written to or read from launcher.ini. Remembered, they
+// would make the next "Play" start invisibly or end by itself.
+const std::vector<const char*>& one_time_switches();
 // Schlüssel von nfsu.ini, für die der Launcher ein Bedienelement hat.
 const std::vector<const char*>& covered_ini_keys();
 
@@ -59,7 +62,7 @@ bool parse_window_size(const std::string& width, const std::string& height, Disp
 struct LauncherConfig {
     std::string game_dir;              // leer: Vorgabe (engine/config/game_folder.h)
     bool display_as_switches = false;  // Anzeige auch als Schalter anhängen
-    SwitchValues switches;
+    SwitchValues switches;             // one_time_switches() are left out when saving and loading
 };
 
 // Zeilen "schlüssel = wert", # am Zeilenanfang ist ein Kommentar (Pfade dürfen # und ; enthalten).

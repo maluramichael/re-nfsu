@@ -250,4 +250,32 @@ NFSU_TEST(launcher_config_round_trip) {
     check(parse_launcher_config("# x\nunbekannt = 1\n\n").switches.empty(), "Unbekanntes wird übergangen");
 }
 
+NFSU_TEST(launcher_forgets_one_time_switches) {
+    // Every switch of the engine set: saving and loading must drop exactly these five, the command line keeps them.
+    const std::vector<std::string> expected = {"background", "quit", "shot", "shot-at", "turbo"};
+    LauncherConfig c;
+    std::string old_file;  // as an earlier launcher wrote it
+    for (const SwitchInfo& s : engine_switches()) {
+        c.switches[s.name] = "1";
+        old_file += std::string(s.name) + " = 1\n";
+    }
+    auto dropped = [&](const SwitchValues& kept) {
+        std::vector<std::string> names;
+        for (const auto& kv : c.switches)
+            if (kept.count(kv.first) == 0) names.push_back(kv.first);
+        return names;
+    };
+    const std::string saved = format_launcher_config(c);
+    SwitchValues written;
+    for (const SwitchInfo& s : engine_switches())
+        if (saved.find("\n" + std::string(s.name) + " = ") != std::string::npos) written[s.name] = "1";
+    check(dropped(written) == expected, "saving drops exactly the one-time switches");
+    check(dropped(parse_launcher_config(old_file).switches) == expected,
+          "loading drops exactly the one-time switches, also from an older launcher.ini");
+
+    const std::string line = engine_arguments("D:\\x", c.switches) + " ";
+    for (const std::string& name : expected)
+        check(line.find(" -" + name + " ") != std::string::npos, "still on the command line: -" + name);
+}
+
 }  // namespace nfsu::test

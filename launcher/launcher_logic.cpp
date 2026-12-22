@@ -153,6 +153,11 @@ const std::vector<const char*>& covered_switches() {
     return names;
 }
 
+const std::vector<const char*>& one_time_switches() {
+    static const std::vector<const char*> names = {"background", "shot", "shot-at", "quit", "turbo"};
+    return names;
+}
+
 const std::vector<const char*>& covered_ini_keys() {
     // Die Anzeige- und Startschlüssel hier, dazu alle des OPTIONS-Menüs (eigene Felder, option_page.cpp).
     static const std::vector<const char*> keys = [] {
@@ -231,6 +236,15 @@ bool parse_window_size(const std::string& width, const std::string& height, Disp
     return true;
 }
 
+namespace {
+
+bool is_one_time(const std::string& name) {
+    const std::vector<const char*>& names = one_time_switches();
+    return std::any_of(names.begin(), names.end(), [&](const char* s) { return name == s; });
+}
+
+}  // namespace
+
 LauncherConfig parse_launcher_config(const std::string& text) {
     LauncherConfig c;
     std::istringstream in(text);
@@ -247,7 +261,7 @@ LauncherConfig parse_launcher_config(const std::string& text) {
             c.display_as_switches = value == "1";
         else
             for (const SwitchInfo& info : engine_switches())
-                if (key == info.name) c.switches[key] = value;
+                if (key == info.name && !is_one_time(key)) c.switches[key] = value;
     }
     return c;
 }
@@ -257,6 +271,7 @@ std::string format_launcher_config(const LauncherConfig& config) {
     if (!config.game_dir.empty()) out += "game_dir = " + config.game_dir + "\n";
     if (config.display_as_switches) out += "display_as_switches = 1\n";
     for (const SwitchInfo& info : engine_switches()) {
+        if (is_one_time(info.name)) continue;
         const auto it = config.switches.find(info.name);
         if (it != config.switches.end() && !trim(it->second).empty())
             out += std::string(info.name) + " = " + trim(it->second) + "\n";
