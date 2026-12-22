@@ -39,4 +39,13 @@ std::string path_join(const std::string& a, const std::string& b);
 // Verzeichnis der laufenden Exe (ohne abschließenden Trenner).
 std::string exe_directory();
 
+// Folder for settings, saves and the log, also the default for the game data. It is the folder of the program, except
+// inside a macOS app: writing into the bundle would break its signature and an update would delete the saves. There it
+// is the folder that contains the .app if the game lies in it, otherwise ~/Games/nfsu.
+std::string program_directory();
+#ifndef _WIN32
+// The rule behind it, for the test.
+std::string program_directory_for(const std::string& exe_dir, const std::string& home);
+#endif
+
 }  // namespace nfsu

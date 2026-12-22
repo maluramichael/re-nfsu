@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <climits>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 
 #include "core/file.h"
@@ -119,6 +120,20 @@ std::string exe_directory() {
     const std::string p(buf);
     const size_t cut = p.find_last_of('/');
     return cut == std::string::npos ? std::string(".") : p.substr(0, cut);
+}
+
+std::string program_directory_for(const std::string& exe_dir, const std::string& home) {
+    const std::string tail = ".app/Contents/MacOS";
+    if (exe_dir.size() <= tail.size() || exe_dir.compare(exe_dir.size() - tail.size(), tail.size(), tail) != 0)
+        return exe_dir;
+    const std::string beside = exe_dir.substr(0, exe_dir.find_last_of('/', exe_dir.size() - tail.size()));
+    if (file_exists(path_join(beside, "Global/GLOBALB.BUN"))) return beside;
+    return path_join(home, "Games/nfsu");
+}
+
+std::string program_directory() {
+    const char* home = std::getenv("HOME");
+    return program_directory_for(exe_directory(), home ? home : "");
 }
 
 }  // namespace nfsu

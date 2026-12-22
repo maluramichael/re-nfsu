@@ -79,6 +79,17 @@ pwsh -File tools/build.ps1     # configures Win32 / v141_xp, builds, runs the te
 
 Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files. `pwsh -File tools/validate.ps1` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
 
+### macOS
+
+The engine also builds natively on Apple Silicon (clang, SDL2, OpenGL 4.1, no Wine or other compatibility layer). There is no download yet, you build it yourself:
+
+```
+brew install cmake sdl2
+sh tools/build-mac.sh -a       # builds NFSU.app with SDL inside and installs it to /Applications
+```
+
+Copy your installation to `~/Games/nfsu`, or put `NFSU.app` into the game folder, then double-click the app. Details: [`docs/macos.md`](docs/macos.md).
+
 ## Running
 
 ```

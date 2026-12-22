@@ -70,7 +70,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
 
 Options parse_options(int argc, char** argv) {
     Options o;
-    o.data_dir = exe_directory();
+    o.data_dir = program_directory();
     for (int i = 1; i < argc; ++i) {
         // "--walls" gilt wie "-walls" (beide Schreibweisen sind üblich).
         std::string a = argv[i];
@@ -238,7 +238,7 @@ Options parse_options(int argc, char** argv) {
         if (o.event_id >= 0 || !o.career_file.empty() || !o.mode.empty() || !o.keys.empty() || o.autodrive)
             throw std::runtime_error("-autopilot excludes -mode, -keys, -autodrive, -career and -event-id\n" +
                                      std::string(usage()));
-        if (o.profile_dir.empty()) o.profile_dir = path_join(exe_directory(), "nfsu-autopilot");
+        if (o.profile_dir.empty()) o.profile_dir = path_join(program_directory(), "nfsu-autopilot");
         if (!o.over_car_given) o.over_power = kAutopilotCar.power, o.over_grip = kAutopilotCar.grip;
     }
     if (!o.showcase_window.empty() &&

@@ -21,11 +21,11 @@ std::unique_ptr<CareerStore> CareerStore::open(const Options& opt) {
         log_line("Karriere: keine Eventdaten (%s)", e.what());
         return nullptr;
     }
-    const std::string own_save = path_join(exe_directory(), "nfsu-career.txt");
+    const std::string own_save = path_join(program_directory(), "nfsu-career.txt");
     if (!opt.profile_dir.empty())
         store->profiles = std::make_unique<Profiles>(opt.profile_dir);
     else if (opt.career_file.empty() && opt.keys.empty() && !background_mode())
-        store->profiles = std::make_unique<Profiles>(path_join(exe_directory(), "nfsu-profiles"), own_save);
+        store->profiles = std::make_unique<Profiles>(path_join(program_directory(), "nfsu-profiles"), own_save);
     if (store->profiles) {
         log_line("Karriere: Spielerprofile, %u vorhanden", unsigned(store->profiles->names().size()));
         return store;

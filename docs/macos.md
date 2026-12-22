@@ -12,7 +12,18 @@ sh tools/build-mac.sh -t        # baut nach .local/build-mac und lässt nfsu_tes
 
 Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh`.
 
-Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb des Repos, zum Beispiel per rsync nach `~/Games/nfsu`. Programm und Spieldaten liegen getrennt; `-data` zeigt auf den Ordner. Der Build ist nicht signiert, Start über das Terminal. Eine Kopie von `nfsu` im Spielordner (`cp .local/build-mac/app/nfsu ~/Games/nfsu/`) nimmt ohne `-data` den eigenen Ordner; das SDL2 kommt aus Homebrew. Test ohne Fenster im Vordergrund und ohne Ton: `-background -mute` (Umgebung `NFSU_BACKGROUND=1`, `SDL_AUDIODRIVER=dummy`).
+Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb des Repos, zum Beispiel per rsync nach `~/Games/nfsu`. Programm und Spieldaten liegen getrennt; `-data` zeigt auf den Ordner. Zum Doppelklicken gibt es `NFSU.app` (nächster Abschnitt). Eine Kopie von `nfsu` im Spielordner (`cp .local/build-mac/app/nfsu ~/Games/nfsu/`) nimmt ohne `-data` den eigenen Ordner; das SDL2 kommt aus Homebrew. Test ohne Fenster im Vordergrund und ohne Ton: `-background -mute` (Umgebung `NFSU_BACKGROUND=1`, `SDL_AUDIODRIVER=dummy`).
+
+## App bundle
+
+`sh tools/build-mac.sh -a` builds `NFSU.app` and installs it to `/Applications`; `tools/make-app-mac.sh` alone packs an existing build to `.local/NFSU.app`. A double click opens the main menu, like `nfsu` without arguments. All switches work on the command line: `/Applications/NFSU.app/Contents/MacOS/nfsu -track 1001`.
+
+- **Game data stays outside of the app.** It looks for `Global/GLOBALB.BUN` in the folder that contains `NFSU.app`, otherwise it uses `~/Games/nfsu`. `-data <folder>` overrides the data folder.
+- **Settings, profiles, saves and the log** go to that same folder, never into the bundle: writing there would break the signature, and an update would delete them. The app and `~/Games/nfsu/nfsu` therefore share profiles. The rule is `program_directory()` in `engine/core/file.h`, test `app_bundle_directories`.
+- **SDL** is in `Contents/Frameworks`. SDL2 from Homebrew is sdl2-compat, which loads SDL3 from the folder it is in, so both are copied. The script removes every search path into Homebrew and stops if one is left.
+- **Icon:** `app/macos/nfsu.icns`, drawn by `tools/make-icon-mac.sh` from `app/macos/icon.svg`: the motif of the Windows icon, nothing from the game.
+- **Signature:** ad hoc, which is enough on the Mac that built it. `CODESIGN_IDENTITY="Developer ID Application: ..."` signs with a certificate (not tried). There is no notarization.
+- **Not a download yet:** the Homebrew libraries need the macOS version they were built for, and the script writes that version into `LSMinimumSystemVersion`. An app for other Macs needs its own SDL build with an older target.
 
 ## Aufbau der Plattformschicht
 
@@ -56,6 +67,5 @@ Native Läufe im Hintergrund mit echten Spieldaten: Hauptmenü, Autoviewer, Stre
 ## Offen
 
 - Strecke 1102 weicht auf arm64 ab (KI-Rücksetzungen und Stilpunkte, `race_ai_finish_all_tracks`, `style_race_sim`); Ursache vermutlich Gleitkomma, nicht verfolgt.
-- App-Bundle, Symbol, Installation nach `/Applications`.
 - Text im Entwicklermenü und in der Autopilot-Anzeige.
 - Gegenprobe der Änderungen am gemeinsamen Code auf Windows.

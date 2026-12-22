@@ -116,12 +116,12 @@ std::unique_ptr<Mode> switch_mode(Context& ctx, std::unique_ptr<Mode> current, c
 
 int run(int argc, char** argv) {
     int exit_code = 0;
-    log_open(path_join(exe_directory(), "nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
+    log_open(path_join(program_directory(), "nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
     const Options opt = parse_options(argc, argv);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(),
              opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
 
-    const std::string ini = path_join(exe_directory(), "nfsu.ini");
+    const std::string ini = path_join(program_directory(), "nfsu.ini");
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
     // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab). Sie gilt je Prozess auch für
