@@ -79,11 +79,13 @@ public:
     // Zeichenfläche in Bildschirmkoordinaten (das Rechteck für ClipCursor).
     RECT client_screen_rect() const;
 
+#ifdef _WIN32
     // Hintergrundmodus (#3751, re-playbook HANDBUCH 18): ein Klick auf das Symbol in der Taskleiste (Aktivierung oder
     // Verkleinern/Wiederherstellen) holt das Fenster ohne Fokus auf den Hauptbildschirm, Schließen (X) schickt es
     // wieder hinaus, der Lauf geht weiter. Von selbst kommt es nie hervor. Reine Entscheidung, ohne Seiteneffekt
     // (getestet in tests/test_display.cpp):
     static bool is_taskbar_click(UINT msg, WPARAM wp);
+#endif
 
 private:
 #ifdef _WIN32
@@ -120,9 +122,11 @@ private:
     bool toggle_requested_ = false;
     bool want_capture_ = false;
     bool captured_ = false;
-    bool moving_ = false;     // zwischen WM_ENTERSIZEMOVE und WM_EXITSIZEMOVE
+    bool moving_ = false;  // zwischen WM_ENTERSIZEMOVE und WM_EXITSIZEMOVE
+#ifdef _WIN32
     bool offscreen_ = false;  // Hintergrundmodus, sichtbar angelegt und außerhalb der Bildschirme
     bool revealed_ = false;   // aus dem Hintergrund per Taskleiste geholt
+#endif
 };
 
 }  // namespace nfsu

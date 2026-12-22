@@ -24,6 +24,7 @@ NFSU_TEST(gfx_no_device_only) {
     check(mark_skipped(before, {"fehlt"}).empty(), "unbekannter Name: kein Ergebnis statt eines falschen");
 }
 
+#ifdef _WIN32
 // Gerät ohne Rastern für unbeaufsichtigte Läufe (#3741). NFSU_SOFTWARE_DEVICE tut so, als gäbe die Grafikkarte nichts
 // her.
 NFSU_TEST(gfx_null_device_for_unseen_runs) {
@@ -38,5 +39,6 @@ NFSU_TEST(gfx_null_device_for_unseen_runs) {
           "Gerät ohne Rastern: Puffer in Fenstergröße");
     SetEnvironmentVariableA("NFSU_SOFTWARE_DEVICE", nullptr);
 }
+#endif
 
 }  // namespace nfsu::test

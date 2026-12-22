@@ -1,5 +1,7 @@
 // -autopilot-from <n> (app/autopilot_snapshot.h): der Schnappschuss "vor Event n" wird zum Profil "Autopilot".
-#include <windows.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 #include "../app/autopilot_snapshot.h"
 #include "check.h"
@@ -10,7 +12,7 @@ namespace nfsu::test {
 NFSU_TEST(autopilot_snapshot_restore) {
     const TempFolder dir("nfsu_test_snapshot");
     const std::string snapshots = dir.file("snapshots");
-    CreateDirectoryA(snapshots.c_str(), nullptr);
+    make_directory(snapshots);
     const std::string before = path_join(snapshots, "before-23.txt");
     {
         std::ofstream f(before, std::ios::binary);
@@ -34,8 +36,12 @@ NFSU_TEST(autopilot_snapshot_restore) {
         refused = std::string(e.what()).find("before-24") != std::string::npos;
     }
     check(refused, "fehlender Schnappschuss: Fehler mit Dateiname");
-    DeleteFileA(before.c_str());
+    remove_file(before);
+#ifdef _WIN32
     RemoveDirectoryA(snapshots.c_str());
+#else
+    rmdir(snapshots.c_str());
+#endif
 }
 
 }  // namespace nfsu::test

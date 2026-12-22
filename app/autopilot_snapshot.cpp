@@ -1,6 +1,5 @@
 #include "autopilot_snapshot.h"
 
-#include <windows.h>
 #include <fstream>
 #include <stdexcept>
 
@@ -13,8 +12,8 @@ void restore_snapshot(const Options& options) {
     if (!options.autopilot_from) return;
     const std::string n = std::to_string(options.autopilot_from);
     const std::string from = path_join(path_join(options.profile_dir, "snapshots"), "before-" + n + ".txt");
-    CreateDirectoryA(options.profile_dir.c_str(), nullptr);
-    if (!CopyFileA(from.c_str(), path_join(options.profile_dir, "profile-Autopilot.txt").c_str(), FALSE))
+    make_directory(options.profile_dir);
+    if (!copy_file(from, path_join(options.profile_dir, "profile-Autopilot.txt"), true))
         throw std::runtime_error("-autopilot-from " + n + ": no snapshot " + from +
                                  ", drive a run up to that event first");
     std::ofstream list(path_join(options.profile_dir, "profiles.txt"), std::ios::binary);

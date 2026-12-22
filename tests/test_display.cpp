@@ -252,6 +252,7 @@ NFSU_TEST(display_device_reset) {
     check(draw(b) && (b[128 * 256 + 128] & 0xffffff) == 0x3366cc, "nach dem Reset: Textur und Bild erhalten");
 }
 
+#ifdef _WIN32
 // 10a. Taskleisten-Klick auf ein Hintergrundfenster (#3751): Aktivierung und Verkleinern/Wiederherstellen zählen, alles
 // andere nicht. Das Holen selbst zeigt ein Fenster und läuft hier nicht (Nachweis am echten Lauf, #3751).
 NFSU_TEST(display_taskbar_click) {
@@ -264,6 +265,7 @@ NFSU_TEST(display_taskbar_click) {
     check(!Window::is_taskbar_click(WM_SYSCOMMAND, SC_MAXIMIZE) && !Window::is_taskbar_click(WM_KEYDOWN, VK_RETURN),
           "Vergrößern und Tasten nicht");
 }
+#endif
 
 // 10. Hintergrundmodus: Fenster nie im Vordergrund, Vordergrund unverändert.
 NFSU_TEST(display_background_foreground) {
