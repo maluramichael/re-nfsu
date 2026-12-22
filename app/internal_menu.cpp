@@ -14,28 +14,18 @@
 #include "gfx/video_surface.h"
 #include "mode.h"
 #include "platform/os.h"
+#include "platform/text_bitmap.h"
 #include "platform/window.h"
-#ifdef _WIN32
-#include "gdi_bitmap_win32.h"
-#endif
 
 namespace nfsu::app {
 namespace {
 
 constexpr int kCanvas = 512;  // Textur: Zweierpotenz, quadratisch
-#ifdef _WIN32
-constexpr int kScale = 3;  // Maßstab von Menu::draw: Breite 160 * 3 = 480, Zeile (char_h + 2) * 3 = 18
+constexpr int kScale = 3;     // Maßstab von Menu::draw: Breite 160 * 3 = 480, Zeile (char_h + 2) * 3 = 18
 constexpr int kCharHeight = 4;
-#endif
 constexpr float kRepeatDelay = 0.45f;  // s bis zur ersten Wiederholung einer gehaltenen Taste
 constexpr float kRepeatRate = 0.08f;   // s zwischen zwei Wiederholungen
-#ifdef _WIN32
-constexpr COLORREF kPanel = RGB(16, 16, 24);
-
-COLORREF rgb_of(std::uint32_t argb) {
-    return RGB((argb >> 16) & 255, (argb >> 8) & 255, argb & 255);
-}
-#endif
+constexpr std::uint32_t kPanel = 0xFF101018u;
 
 }  // namespace
 
@@ -162,47 +152,20 @@ bool InternalMenu::frame(float dt) {
     return menu_.is_open();
 }
 
-#ifndef _WIN32
-// macOS: noch keine Textausgabe für das Entwicklermenü (unter Windows zeichnet GDI Text und Flächen in eine Bitmap);
-// das Menü bedient sich, zeigt aber nichts an.
-void InternalMenu::draw_into_bitmap() {}
-#else
 void InternalMenu::draw_into_bitmap() {
-    const GdiBitmap bitmap(kCanvas, kCanvas);
+    TextBitmap bitmap(kCanvas, kCanvas, {"Arial", 15});
     if (!bitmap.ok()) return;
-    HDC dc = bitmap.dc();
-    HFONT font = CreateFontA(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Arial");
-    HGDIOBJ old_font = SelectObject(dc, font ? static_cast<HGDIOBJ>(font) : GetStockObject(DEFAULT_GUI_FONT));
-    SetBkMode(dc, TRANSPARENT);
-    const RECT all = {0, 0, kCanvas, kCanvas};
-    HBRUSH background = CreateSolidBrush(kPanel);
-    FillRect(dc, &all, background);
-    DeleteObject(background);
-
+    bitmap.fill({0, 0, kCanvas, kCanvas}, kPanel);
     re::menu::Canvas canvas;
     canvas.char_h = kCharHeight;
-    canvas.fill = [dc](int x, int y, int w, int h, std::uint32_t argb) {
-        const RECT r = {x, y, x + w, y + h};
-        HBRUSH brush = CreateSolidBrush(rgb_of(argb));
-        FillRect(dc, &r, brush);
-        DeleteObject(brush);
+    canvas.fill = [&bitmap](int x, int y, int w, int h, std::uint32_t argb) { bitmap.fill({x, y, w, h}, argb); };
+    canvas.text = [&bitmap](int x, int y, const std::string& text, std::uint32_t argb) {
+        bitmap.text(x, y, text, argb);
     };
-    canvas.text = [dc](int x, int y, const std::string& text, std::uint32_t argb) {
-        SetTextColor(dc, rgb_of(argb));
-        TextOutA(dc, x, y, text.c_str(), int(text.size()));
-    };
-    canvas.text_width = [dc](const std::string& text) {
-        SIZE size = {};
-        GetTextExtentPoint32A(dc, text.c_str(), int(text.size()), &size);
-        return int(size.cx);
-    };
+    canvas.text_width = [&bitmap](const std::string& text) { return bitmap.text_width(text); };
     menu_.draw(canvas, kCanvas, kCanvas, kScale);
-    bitmap.upload(*surface_);
-    SelectObject(dc, old_font);
-    if (font) DeleteObject(font);
+    surface_->upload(bitmap.pixels(), kCanvas, kCanvas);
 }
-#endif
 
 void InternalMenu::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
     if (!menu_.is_open()) return;

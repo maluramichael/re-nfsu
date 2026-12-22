@@ -18,6 +18,8 @@ public:
     // Sperrt die Textur und gibt Zeiger und Zeilenabstand (32 Bit je Pixel). false: jetzt nicht möglich.
     bool lock(uint8_t*& pixels, int& pitch);
     void unlock();
+    // Copies a picture of the size of the texture (width * height pixels). false: not possible now.
+    bool upload(const uint32_t* pixels, int width, int height);
 
     // Zwischen begin_frame und end_frame, mit fester Pipeline. u0: linker Teil der Textur, der wegbleibt (0..1).
     void draw(const ScreenRect& target, float u0 = 0);

@@ -1,7 +1,7 @@
 #pragma once
 // Internes Menü im Spiel (docs/module-menu.md, Playbook Abschnitt 37): Taste F10 (einstellbar, bind_menu), Reiter
 // Interface, Graphics, Sound, Game, Controls, Saves. Die Zeilen stehen in config/menu_entries; hier nur Tasten,
-// Zeichnen (GDI-Text in eine Textur, wie die Anzeige des Autopiloten) und das Übernehmen. Solange es offen ist,
+// Zeichnen (TextBitmap in eine Textur, wie die Anzeige des Autopiloten) und das Übernehmen. Solange es offen ist,
 // steht das Spiel still. Im Hintergrundmodus, im Autopiloten und bei -turbo öffnet es nie.
 #include <d3d9.h>
 

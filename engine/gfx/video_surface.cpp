@@ -1,5 +1,6 @@
 #include "gfx/video_surface.h"
 
+#include <cstring>
 #include <stdexcept>
 
 namespace nfsu {
@@ -20,6 +21,17 @@ bool VideoSurface::lock(uint8_t*& pixels, int& pitch) {
 
 void VideoSurface::unlock() {
     texture_->UnlockRect(0);
+}
+
+bool VideoSurface::upload(const uint32_t* pixels, int width, int height) {
+    uint8_t* target = nullptr;
+    int pitch = 0;
+    if (!lock(target, pitch)) return false;
+    const auto row = size_t(width);
+    for (int y = 0; y < height; ++y)
+        std::memcpy(target + ptrdiff_t(y) * pitch, pixels + size_t(y) * row, row * sizeof(uint32_t));
+    unlock();
+    return true;
 }
 
 void VideoSurface::draw(const ScreenRect& target, float u0) {

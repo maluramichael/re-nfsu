@@ -12,16 +12,14 @@
 #include "game/race_simulation.h"
 #include "gfx/model.h"
 #include "platform/os.h"
+#include "platform/text_bitmap.h"
 #include "platform/window.h"
-#ifdef _WIN32
-#include "gdi_bitmap_win32.h"
-#endif
 
 namespace nfsu::app {
 namespace {
 
 constexpr int kOverlayWidth = 512, kOverlayHeight = 128;  // Textur: Zweierpotenzen
-[[maybe_unused]] constexpr int kPad = 12;                 // Rand im Textfeld, Pixel bei 1080 Zeilen
+constexpr int kPad = 12;                                  // Rand im Textfeld, Pixel bei 1080 Zeilen
 
 // Der Schritt in Worten: Film, Menübildschirm, Fahrt (mit Rennart), Pause, Auswertung.
 std::string step_of(const autopilot::Scene& scene) {
@@ -163,36 +161,18 @@ void AutopilotGlue::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
     } catch (const std::exception&) {
         return;
     }
-#ifdef _WIN32
-    const std::string text = pilot_.overlay() + "\n" + step_;
+    const std::string counter = pilot_.overlay();
+    const std::string text = counter + "\n" + step_;
     if (text != shown_) {
-        // Text mit GDI in eine Bitmap, die dann in die Textur kommt.
-        const GdiBitmap bitmap(kOverlayWidth, kOverlayHeight);
+        TextBitmap bitmap(kOverlayWidth, kOverlayHeight, {"Tahoma", 30, true});
         if (!bitmap.ok()) return;
-        HDC dc = bitmap.dc();
-        const HFONT font = CreateFontW(-30, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0,
-                                       ANTIALIASED_QUALITY, 0, L"Tahoma");
-        const HGDIOBJ previous = SelectObject(dc, font);
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, RGB(255, 255, 255));
-        wchar_t wide[256];
-        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, wide, 256);
-        wide[255] = 0;
-        RECT size = {0, 0, 0, 0};
-        DrawTextW(dc, wide, -1, &size, DT_CALCRECT | DT_NOPREFIX);
-        text_width_ = std::min<int>(size.right + 2 * kPad, kOverlayWidth);
-        RECT box = {0, kPad, kOverlayWidth - kPad, kOverlayHeight};
-        DrawTextW(dc, wide, -1, &box, DT_RIGHT | DT_NOPREFIX);
-        SelectObject(dc, previous);
-        DeleteObject(font);
-        if (bitmap.upload(*surface_)) shown_ = text;
+        const int counter_width = bitmap.text_width(counter), step_width = bitmap.text_width(step_);
+        constexpr int kRight = kOverlayWidth - kPad;
+        bitmap.text(kRight - counter_width, kPad, counter, 0xFFFFFFFFu);
+        bitmap.text(kRight - step_width, kPad + bitmap.line_height(), step_, 0xFFFFFFFFu);
+        text_width_ = (std::min)((std::max)(counter_width, step_width) + 2 * kPad, kOverlayWidth);
+        if (surface_->upload(bitmap.pixels(), kOverlayWidth, kOverlayHeight)) shown_ = text;
     }
-#else
-    // macOS: noch keine Textausgabe für die Anzeige des Autopiloten, die Fläche bleibt leer (nichts wird gezeichnet).
-    (void)screen_w;
-    (void)screen_h;
-    return;
-#endif
     // Zwei Zeilen und Rand, oben rechts.
     const float scale = float(screen_h) / 1080.0f;
     const float w = float(text_width_) * scale, h = float(kOverlayHeight) * scale;

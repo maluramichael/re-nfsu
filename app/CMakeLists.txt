@@ -1,5 +1,5 @@
 # nfsu.exe: Hauptschleife (main.cpp) und je Spielmodus eine Klasse (mode.h). Alle Quellen per Glob; je Teil und
-# Plattform eine Datei (gdi_bitmap_win32.cpp, ...), der Glob nimmt die der Zielplattform.
+# Plattform eine Datei (<teil>_win32.cpp, ...), der Glob nimmt die der Zielplattform.
 file(GLOB NFSU_APP_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 if(WIN32)
   list(FILTER NFSU_APP_SOURCES EXCLUDE REGEX "_(posix|sdl|mac)\\.(cpp|h)$")

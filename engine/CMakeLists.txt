@@ -70,7 +70,8 @@ if(NOT WIN32)
   # Ersatz für <d3d9.h>: die benutzte Teilmenge von Direct3D 9 auf OpenGL 4.1 (engine/gfx_gl/, docs/macos.md).
   target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/gfx_gl/d3d9_shim)
   if(APPLE)
-    target_link_libraries(nfsu_engine PUBLIC "-framework OpenGL")
+    target_link_libraries(nfsu_engine PUBLIC "-framework OpenGL" "-framework CoreText" "-framework CoreGraphics"
+                                              "-framework CoreFoundation")
   endif()
 endif()
 if(WIN32)

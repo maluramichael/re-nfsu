@@ -36,6 +36,7 @@ Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb
 | Dateien, Dateiabbild, Sperre | Win32 | POSIX (`file_posix.cpp`, `mapped_file_posix.cpp`) |
 | Fehlerfenster | `platform/error_box_win32.cpp` | `platform/error_box_sdl.cpp` |
 | Videoaufnahme | `re::VideoRecorder` aus anvil (CreateProcess) | `re::VideoRecorder` aus anvil (popen, ffmpeg per Pipe) |
+| Text of the internal menu and the autopilot display | `platform/text_bitmap_win32.cpp` (GDI) | `platform/text_bitmap_mac.cpp` (Core Text) |
 | Grafik | Direct3D 9 | `engine/gfx_gl/`: dieselbe Teilmenge von Direct3D 9 über OpenGL 4.1 Core |
 
 Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Direct3D-9-Schnittstelle.
@@ -56,7 +57,7 @@ Gelernt: Eine Tiefenfläche als `DEPTH_STENCIL_ATTACHMENT` anhängen und danach 
 
 - Alle Größen sind echte Pixel; auf Retina ist das Fenster in Punkten halb so groß.
 - Exklusives Vollbild gibt es nicht (`EnumAdapterModes` liefert keine Modi), die Anzeige fällt auf randlos zurück.
-- Entwicklermenü und Autopilot-Anzeige zeichnen ihren Text unter Windows per GDI; auf dem Mac fehlt diese Textausgabe noch.
+- Internal menu and autopilot display draw their text through `TextBitmap` (`engine/platform/text_bitmap.h`), with the fonts that both systems ship (Arial, Tahoma). The Mac places glyphs by the rules of GDI (whole pixels, rounded advances, no kerning), so widths and positions are the ones of Windows; only the anti-aliasing of the strokes differs. Test `text_bitmap`.
 - clang läuft mit `-ffp-contract=off`, damit die Gleitkommarechnung nicht durch Fused-Multiply-Add abweicht. Der x87-24-Bit-Modus des Windows-Tests (`Fpu24`) entfällt auf arm64.
 - `long` ist unter macOS 8 Byte breit; Formate nutzen feste Breiten.
 
@@ -67,7 +68,6 @@ Native Läufe im Hintergrund mit echten Spieldaten: Hauptmenü, Autoviewer, Stre
 ## Offen
 
 - Strecke 1102 weicht auf arm64 ab (KI-Rücksetzungen und Stilpunkte, `race_ai_finish_all_tracks`, `style_race_sim`); Ursache vermutlich Gleitkomma, nicht verfolgt.
-- Text im Entwicklermenü und in der Autopilot-Anzeige.
 - Gegenprobe der Änderungen am gemeinsamen Code auf Windows.
 
 ## Checks before a push
