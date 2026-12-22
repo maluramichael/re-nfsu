@@ -126,7 +126,7 @@ std::string program_directory_for(const std::string& exe_dir, const std::string&
     const std::string tail = ".app/Contents/MacOS";
     if (exe_dir.size() <= tail.size() || exe_dir.compare(exe_dir.size() - tail.size(), tail.size(), tail) != 0)
         return exe_dir;
-    const std::string beside = exe_dir.substr(0, exe_dir.find_last_of('/', exe_dir.size() - tail.size()));
+    std::string beside = exe_dir.substr(0, exe_dir.find_last_of('/', exe_dir.size() - tail.size()));
     if (file_exists(path_join(beside, "Global/GLOBALB.BUN"))) return beside;
     return path_join(home, "Games/nfsu");
 }
