@@ -282,6 +282,7 @@ private:
     void aux_engine();
     void aux_drivetrain();
     void bottom_out();
+    void aero_forces();
     void post_step();
     void solve_contacts();
     void tire_forces(Wheel& w);

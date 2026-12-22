@@ -73,6 +73,10 @@ autopilot::Settings settings_of(const Options& opt) {
         char buf[64];
         std::snprintf(buf, sizeof(buf), "Über-Auto Leistung x%.2g, Griff x%.2g", opt.over_power, opt.over_grip);
         s.helps = buf;
+        if (!opt.over_car_given) {
+            std::snprintf(buf, sizeof(buf), " (Drift x%.2g)", autopilot_car(DriveMode::Drift).grip);
+            s.helps += buf;
+        }
         s.help_count = 1;
     }
     if (!opt.record_path.empty()) s.pace = 4, s.watch_films = true;

@@ -16,7 +16,7 @@ struct PilotDrive {
     int respots = 0;
 };
 
-// Über-Auto, mit dem die Tests und der Autopilot fahren (tools/autopilot.ps1).
+// Über-Auto, mit dem die Tests und der Autopilot fahren (tools/autopilot.ps1), im Drift autopilot_car(mode).
 constexpr OverCar kPilotCar = kAutopilotCar;
 
 // Wiederholungen, die ein Test dem Fahrer zugesteht (wie der Autopilot, der ein verlorenes Rennen neu startet).

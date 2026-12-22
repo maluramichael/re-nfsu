@@ -47,7 +47,8 @@ struct Options {
     int event_id = -1;                  // -event-id <n>: Karriererennen n ohne Menü, dann Ende (app/career_direct.h)
     // Über-Auto (-overcar <leistung>[,<griff>]), nur Spielerauto; Vorgabe mit -autopilot: kAutopilotCar
     float over_power = 1, over_grip = 1;
-    bool autopilot = false;  // -autopilot: der Autopilot spielt das Spiel (engine/autopilot), immer im Hintergrund
+    bool over_car_given = false;  // -overcar on the command line, else -autopilot picks autopilot_car(mode)
+    bool autopilot = false;       // -autopilot: der Autopilot spielt das Spiel (engine/autopilot), immer im Hintergrund
     // -autopilot-from <n>: mit dem Spielstand vor Event n beginnen (Schnappschuss eines früheren Laufs in
     // <profiles>/snapshots), -autopilot-to <n>: nach Event n aufhören; 0 = Anfang bzw. Abspann
     int autopilot_from = 0, autopilot_to = 0;

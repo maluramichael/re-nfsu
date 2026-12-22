@@ -524,3 +524,42 @@ NFSU_TEST_DATA(vehicle_boosted_rear_kick) {
     const float pitch = std::asin(low) * 57.29578f;
     check(pitch > -30.0f, "Nickwinkel nach dem Stoß: " + std::to_string(pitch));
 }
+
+// The same kick without the extra power and grip, against the original: constructor 0x476840 and frame step 0x4774a0 of
+// Speed.exe 1.4, run in a CPU emulator on the same flat ground (docs/module-dynamics.md). Without the downforce of
+// 0x462f90 both tip to 43 degrees and end up 4 m/s faster (NFS-4010).
+NFSU_TEST_DATA(vehicle_rear_kick_original) {
+    const Fpu24 fpu;
+    struct Kick final : GroundSource {
+        float edge = -1e9f, height = 0;  // behind the edge the ground is this much higher
+        bool query(const Vec3& p, GroundHit& out) const override {
+            out = GroundHit{p.x < edge ? height : 0.0f, {0, 0, 1}, false};
+            return true;
+        }
+    };
+    struct Reference {
+        float height, pitch, end_height, end_speed;
+    };
+    for (const Reference& want :
+         {Reference{0.55f, -29.15f, 0.3859f, 47.71f}, Reference{0.30f, -14.68f, 0.3872f, 46.54f}}) {
+        Kick ground;
+        ground.height = want.height;
+        Vehicle v(find_car_info(cars(game_dir), "GOLF"), ground);
+        v.reset({0, 0, 0}, 0);
+        v.glide(v.position(), 0, 44, true);
+        VehicleControls c;
+        c.throttle = 1;
+        float low = 0;
+        for (int i = 0; i < 180; ++i) {
+            ground.edge = i >= 30 && i < 38 ? v.position().x : -1e9f;
+            v.step(c, 1.0f / 60);
+            low = (std::min)(low, v.forward().z);
+        }
+        const float pitch = std::asin(low) * 57.29578f;
+        const std::string what = "step " + std::to_string(want.height) + " m: ";
+        check(std::fabs(pitch - want.pitch) < 1.0f, what + "pitch " + std::to_string(pitch));
+        check(std::fabs(v.center_of_mass().z - want.end_height) < 0.001f,
+              what + "ride height " + std::to_string(v.center_of_mass().z));
+        check(std::fabs(v.speed() - want.end_speed) < 0.3f, what + "speed " + std::to_string(v.speed()));
+    }
+}

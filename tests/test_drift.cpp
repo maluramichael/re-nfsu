@@ -132,8 +132,8 @@ NFSU_TEST_DATA(drift_autopilot) {
     RaceSetup setup;
     setup.track_id = 1301;
     setup.laps = 2;
-    setup.over_car = nfsu::test::kPilotCar;
     setup.mode = DriveMode::Drift;
+    setup.over_car = autopilot_car(setup.mode);
     setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
     RaceSimulation sim(game_dir, setup);
     nfsu::test::drive_with_pilot(sim, false, 300);

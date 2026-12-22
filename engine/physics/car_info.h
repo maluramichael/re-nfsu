@@ -111,9 +111,9 @@ struct CarInfo {
     std::array<SuspensionInfo, 2> suspension{};  // phys+0x170 vorn, phys+0x190 hinten
     TransmissionInfo transmission;
     EngineInfo engine;
-    float drag = 0;  // phys+0x260: k in k*v² (accel.md §1.4); im Original ohne Leser in der Fahrphysik
+    float drag = 0;  // phys+0x260: k in k*v² (accel.md §1.4), applied by 0x462f90 (Vehicle::aero_forces)
     std::array<float, 3>
-        aero{};  // phys+0x264..0x26c: Abtrieb = (a0 + a1) * v_vorwärts * a2 auf die Vorspannung (0x477100)
+        aero{};  // phys+0x264 front, +0x268 rear: downforce per m/s (0x462f90); times +0x26c on the preload (0x477100)
     float steering_ratio = 1;  // phys+0x270: Faktor auf den Lenkwinkel (Driver::SteerUpdate 0x460970, 1.15 beim RX7)
     BrakeInfo brakes;
     float rear_assist_base = 0;  // phys+0x280 (0.0 bei allen Autos)

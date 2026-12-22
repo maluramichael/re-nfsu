@@ -21,7 +21,7 @@ Je Bild (0x4774a0): Pedale (RealDriver 0x461a60), Lenkung (0x460970), Pedale ber
 1. Ableitungen in Listenreihenfolge: Körper 0x585410, Rad 0x587170 (mit Glättung +0x114), Motor 0x46cf80, Antriebsstrang 0x46dfa0.
 2. Euler-Schritt auf alle Zustände, Achsen orthonormieren (0x40bd40).
 3. Nachrechnen 0x46abd0: Körper 0x585810 (v = P/m, omega über die Inverse der Trägheit, Kräfte löschen, Schwerkraft), je Rad 0x586da0 und Feder 0x588580, Motor 0x46ca90, Antriebsstrang 0x46db60; Anschlagstoß 0x477300/0x588ab0.
-4. PostStep 0x4783c0: Radlast 0x586f10, Reifenrechnung 0x478570, Reifenkräfte am Aufstandspunkt an den Körper (0x584cd0), Luftdrehdämpfung 0x4791f0.
+4. PostStep 0x4783c0: Luftkräfte 0x462f90, Radlast 0x586f10, Reifenrechnung 0x478570, Reifenkräfte am Aufstandspunkt an den Körper (0x584cd0), Luftdrehdämpfung 0x4791f0.
 
 Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an vier Punkten, die Reifenkräfte greifen am Aufstandspunkt an. Es gibt keine Lastverlagerungsformel und keine Schwerpunkthöhe als Parameter mehr.
 
@@ -34,6 +34,7 @@ Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an 
 | Kraft und Stoß | 0x584cd0, 0x584e30 | je Beitrag Kraft ≤ 1200, Moment ≤ 100; Stoß ≤ 1000, Drehstoß ≤ 10 |
 | Federbein | 0x588580, 0x587070 | Abstand zur Fahrbahnebene entlang der Hochachse, Einfederung x = t + r, geklemmt auf phys+0x184/+0x188 (vorn) bzw. +0x1a4/+0x1a8; Kraft (max(x,0)·k0 + 1)·k1·x + Dämpfer (Einfedern [+8], Ausfedern [+0xc]) + Vorspannung + Stabilisator·(x − x Partner), nie negativ |
 | Vorspannung, Abtrieb | 0x477100, 0x588520 | Gewicht 9.8·m plus (phys+0x264 + phys+0x268)·v_vorwärts·phys+0x26c, nach Radstand und Schwerpunkt phys+0x0 geteilt; Anlenkpunkt = Radposition − Schwerpunkt |
+| Drag and downforce | 0x462f90 | s = v / car+0x404. Drag phys+0x260·s·v against the velocity, twice that with the throttle closed and then 0.1 m below the centre of gravity. Downforce phys+0x264·s·cos⁴ one metre in front of and phys+0x268·s·cos⁴ one metre behind the centre of gravity, along the car's down axis; in the air the sum is split 0.4 / 0.41 and scaled with up.z |
 | Ackermann | 0x588240 | inneres Rad voller Winkel a, äußeres L·a / (a·T + L) |
 | Radlast | 0x586f10 | Last = max(0.3, 4·((lat × n) × lat)·n − 3) · Federkraft |
 | Reifen | 0x587330, 0x587220, 0x587740, 0x587830 | Brems- und Handbremsmoment (·4, ·10), Blockiertest (·1.2, 0.1·abs(omega)), Gleiten ab 0.5 m/s Längsschlupf, Seitenkraft aus 7 Tabellen, Reibkreis mit Antrieb ·1.5, Rückschub Fx −= 0.5·sin(alpha)·Fy ab 1 m/s, Bremsmoment ·0.15 bei Rückwärtsschlupf ohne Handbremse |
@@ -104,7 +105,8 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
 - Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, senkrecht mal 0.25, Anwendung 0x46a260/0x584f60). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Offen: Kontaktsuche über GJK und Aufprallzeit (0x467700, 0x471de0) statt unserer Kugeln, Wiederholung über mehrere Punkte, Sonderfall Reibung 0.1. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über Quader-Überlappung in der Ebene (eigen), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
 - Höchstgeschwindigkeitsbremse body+0x1e4 (phys+0x290, bei Serienautos 0).
-- Upgrades: `upgraded(stock, UpgradeSpec)` baut BuildCarPhysicsInfo 0x575960 nach (alle elf Pfade und Junkman-Teile, Test `dynamics_upgrades` gegen die GOLF-Werte aus tuning.md). Danach wie 0x57f2b0 die Driftmischung (siehe oben) und der Abtriebszuschlag (Satz+0x7d0 + Satz+0x800) mal (Gewicht + Fahrwerk + Reifen) / 9. Gummiband: `Vehicle::set_power_scale` (car+0x404 über 0x479160) wirkt auf Motormoment und Gleit-/Haftgrenze; der Sonderfall mal 0.4 (car+0x86c) und der Luftwiderstand (body+0x1e8, bei Serie 0) fehlen.
+- Upgrades: `upgraded(stock, UpgradeSpec)` baut BuildCarPhysicsInfo 0x575960 nach (alle elf Pfade und Junkman-Teile, Test `dynamics_upgrades` gegen die GOLF-Werte aus tuning.md). Danach wie 0x57f2b0 die Driftmischung (siehe oben) und der Abtriebszuschlag (Satz+0x7d0 + Satz+0x800) mal (Gewicht + Fahrwerk + Reifen) / 9. Gummiband: `Vehicle::set_power_scale` (car+0x404 über 0x479160) wirkt auf Motormoment und Gleit-/Haftgrenze; der Sonderfall mal 0.4 (car+0x86c) und die Bremse body+0x1e8 (bei Serie 0) fehlen.
+- Slipstream: 0x462f90 scales the drag with 1 − car+0x47c, which 0x426450 sets each frame. Not rebuilt, we always use the full drag.
 
 ## Messwerte (nfsu_test, FlatGround, dt 1/60)
 
@@ -113,8 +115,8 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | RX7, SKYLINE, GOLF in Ruhe | Summe der Radlasten = m·g auf 0.1 %, Einfederung < 0.5 mm |
 | RX7 Rechtskreis 15 m/s, Lenkung −0.25 | Querbeschleunigung 13.6 m/s², Wanken 1.80°, Federrechnung (k + 2·Stabi)·T²/2 ergibt 1.76° |
 | RX7 Anfahren / Bremsen | Nase +0.013 / −0.022 (Nicken), Vorderfeder beim Bremsen 24 mm eingefedert |
-| SKYLINE 0-60 mph | 4.57 s (vor Karte 3474 4.38 s), Schaltpunkt 1→2 7900 U/min wie accel.md |
-| RX7 0-100 km/h, Bremsweg 100-0 | 4.78 s, 33.3 m (aus 100 km/h gleitend, `dynamics_benchmark`) |
+| SKYLINE 0-60 mph | 4.58 s (vor Karte 3474 4.38 s), Schaltpunkt 1→2 7900 U/min wie accel.md |
+| RX7 0-100 km/h, Bremsweg 100-0 | 5.13 s, 27.3 m (aus 100 km/h gleitend, `dynamics_benchmark`) |
 | Kennzahlen (`dynamics_benchmark`, FPU 24 Bit) | siehe unten |
 | Rückwärts mit Bremse aus dem Stand | Gang R, −5.6 m/s nach 2 s |
 | Determinismus | zwei Läufe bitgleich (Position, Wanken, Raddrehwinkel) |
@@ -134,6 +136,28 @@ Kennzahlen vor und nach den Korrekturen der Karte 3474 (`dynamics_benchmark`; qu
 | RX7 Serie, nachher | 4.65 s | 4.78 s | 4.3 / 11.1 m/s | 305.1 km/h | 33.3 m | 15.36 m/s² | 11.54 m/s² |
 
 Langsamer macht der Wegfall von 1.05 (rund 4 % mehr Zeit bis 60 mph), schneller das Abschalten der Ruhedämpfung unter Gas (MIATA nach 1 s 3.6 statt 3.2 m/s). Der Originallauf aus accel.md (SKYLINE mit Teilen 9.9 / 20.0 / 25.4 / 30.5 m/s nach 1 bis 4 s) wird damit nicht erreicht, siehe "Offen".
+
+### Drag and downforce (NFS-4010)
+
+Until NFS-4010 the forces of 0x462f90 were missing. The car was too fast at the top, had too little grip at speed and tipped onto its nose after a hard kick under the rear axle. The reference values come from Speed.exe 1.4 itself: constructor 0x476840 and frame step 0x4774a0 run in a CPU emulator on flat ground, without the game around them. GOLF, 44 m/s, full throttle, the ground under the rear wheels raised for 8 frames, values after 3 s (`vehicle_rear_kick_original`):
+
+| Case | Original | Rebuild | Rebuild before |
+|---|---|---|---|
+| Lowest pitch, step 0.55 m | −29.2° | −29.6° | −43.6° |
+| Lowest pitch, step 0.30 m | −14.7° | −14.9° | −22.7° |
+| Lowest pitch, step 0.80 m | −29.2° | −29.6° | −68.3° |
+| Speed after the 0.55 m step | 47.7 m/s | 47.7 m/s | 51.6 m/s |
+
+With 0x462f90 switched off the original tips to −43.3° as well. Coasting and braking (GOLF, SKYLINE, RX7) slow down like the original to within about 5 %.
+
+`dynamics_benchmark` with these forces (compare with the "nachher" rows above):
+
+| Car | 0-60 mph | 0-100 km/h | Top speed | Braking 100-0 | Lateral at 35 m/s | Braking 35 to 17.5 m/s |
+|---|---|---|---|---|---|---|
+| SKYLINE stock | 4.58 s | 4.80 s | 315.1 km/h | 22.8 m | 23.95 m/s² | 19.09 m/s² |
+| SKYLINE with the parts of accel.md | 3.80 s | 3.97 s | 329.3 km/h | 14.2 m | 35.00 m/s² | 31.82 m/s² |
+| MIATA stock | 8.50 s | 9.17 s | 232.3 km/h | 27.8 m | 23.83 m/s² | 15.44 m/s² |
+| RX7 stock | 4.92 s | 5.13 s | 277.9 km/h | 27.3 m | 24.85 m/s² | 15.67 m/s² |
 
 Belegbilder: `runde2-dynamics-*.png` (Rundkurs 1001, RX7 mit Autodrive: Wanken in der Kurve, Gieren).
 

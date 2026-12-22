@@ -3,7 +3,7 @@
 // Ohne NFSU_PILOT_EVENT tut der Fall nichts.
 //   NFSU_PILOT_EVENT=7,15   Events
 //   NFSU_PILOT_ATTEMPTS=4   höchstens so viele Fahrweisen je Etappe (Vorgabe 1)
-//   NFSU_PILOT_CAR=3,2.2    Über-Auto Leistung,Griff (Vorgabe kAutopilotCar)
+//   NFSU_PILOT_CAR=3,2.2    Über-Auto Leistung,Griff (Vorgabe autopilot_car(mode))
 //   NFSU_PILOT_TRACE=0.5    alle 0,5 s Ort, Tempo und Fortschritt (Drag: auch Spur, freie Strecke, Hitze)
 // Je Stelle über 45 Grad Rollwinkel eine Zeile "Rolle" mit Rennzeit, Dauer, Winkel, Tempo und Ort.
 #include <chrono>
@@ -43,8 +43,9 @@ NFSU_TEST_DATA(pilot_event) {
     const char* wanted = std::getenv("NFSU_PILOT_EVENT");
     if (!wanted) return;
     const Fpu24 fpu;
-    OverCar over = test::kPilotCar;
-    if (const char* car = std::getenv("NFSU_PILOT_CAR")) std::sscanf(car, "%f,%f", &over.power, &over.grip);
+    OverCar over;
+    const char* car = std::getenv("NFSU_PILOT_CAR");
+    if (car) std::sscanf(car, "%f,%f", &over.power, &over.grip);
     const int attempts = env_int("NFSU_PILOT_ATTEMPTS", 1);
     const char* every = std::getenv("NFSU_PILOT_TRACE");
     const float trace = every ? float(std::atof(every)) : 0.0f;
@@ -77,7 +78,7 @@ NFSU_TEST_DATA(pilot_event) {
             for (int attempt = 0; attempt < attempts && !won; ++attempt) {
                 const auto start = std::chrono::steady_clock::now();
                 RaceSetup setup = career_race_setup(run, career.levels());
-                setup.over_car = over;
+                setup.over_car = car ? over : autopilot_car(setup.mode);
                 setup.seed = uint32_t(setup.track_id);  // wie app/race_mode mit festem Zeitschritt
                 RaceSimulation sim(game_dir, setup);
                 float next_trace = 0;

@@ -93,6 +93,14 @@ constexpr float kSlideDrag = 0.5f;           // 0x6cc7dc (0x587830)
 constexpr float kWheelAngleWrap = 628.318f;  // 0x6ccbc8
 constexpr float kSpinEpsilon = 1e-5f;        // 0x6ccb7c
 
+// Aerodynamics 0x462f90
+constexpr float kCoastDrag = 2.0f;        // 0x7000ec: drag factor with the throttle closed, 1 at full throttle
+constexpr float kCoastArm = -0.1f;        // 0x7000f0: height of the drag force with the throttle closed (m)
+constexpr float kAirFrontShare = 0.4f;    // 0x6cca20: airborne downforce on the front point
+constexpr float kAirRearShare = 0.41f;    // 0x6ccc94: airborne downforce on the rear point
+constexpr float kAeroGrounded = 0.5f;     // 0x6cc7dc: from two wheels on the ground
+constexpr float kAeroMinSpeed = 0.0001f;  // 0x6ccab0
+
 // Suspension 0x588580, 0x588ab0
 constexpr float kNoGroundCos = 0.001f;   // 0x6cc8bc
 constexpr float kNoGround = -100.0f;     // 0x6ccd64
@@ -1179,8 +1187,33 @@ void Vehicle::bottom_out() {
     }
 }
 
+// Aerodynamics 0x462f90, first call of PostStep 0x4783c0. Drag k * v * |v| against the velocity, doubled when coasting
+// and then 0.1 m below the centre of gravity. Downforce grows linearly with speed, is scaled by cos^4 between velocity
+// and nose and acts one metre in front of and behind the centre of gravity, so it holds the pitch angle. In the air the
+// original splits the sum 0.4 / 0.41 and scales it with up.z. Not rebuilt: slipstream car+0x47c (0x426450).
+void Vehicle::aero_forces() {
+    const float s = length(body_.vel) / power_scale_;  // aero+8 = car+0x404
+    const float coast = 1.0f - throttle_;              // aero+0x10
+    const bool grounded = float(wheels_on_ground_) * 0.25f >= kAeroGrounded;
+    const float k = -(info_.drag * s * (coast * (kCoastDrag - 1.0f) + 1.0f));
+    add_force_at(body_.force, body_.torque, body_.vel * k, {0, 0, grounded ? coast * kCoastArm : 0.0f});
+
+    const Vec3 dir = s > kAeroMinSpeed ? body_.vel * (1.0f / s) : Vec3{1, 0, 0};
+    const float c = std::max(dot(dir, body_.axis[0]), 0.0f);
+    const float lift = c * c * c * c * (grounded ? 1.0f : std::max(body_.axis[2].z, 0.0f)) * s;
+    float front = info_.aero[0], rear = info_.aero[1];
+    if (wheels_on_ground_ == 0) {
+        const float sum = front + rear;
+        front = sum * kAirFrontShare;
+        rear = sum * kAirRearShare;
+    }
+    add_force_at(body_.force, body_.torque, body_.axis[2] * (-front * lift), body_.axis[0]);         // 0x705f00
+    add_force_at(body_.force, body_.torque, body_.axis[2] * (-rear * lift), body_.axis[0] * -1.0f);  // 0x705f10
+}
+
 // PhysicsMover::PostStep 0x4783c0 (ohne 0x479c30, 0x42a860 und die dritte Art 0x479510).
 void Vehicle::post_step() {
+    aero_forces();
     // Wheel::SetContactAndLoad 0x586f10: Aufstandspunkt und Last aus der Federkraft.
     for (Wheel& w : w_) {
         w.in_contact = w.spring_contact;
