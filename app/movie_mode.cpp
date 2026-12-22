@@ -73,6 +73,12 @@ void MovieMode::close() {
         const size_t n = player_->decoded_frames();
         log_line("Film: %u von %u Bildern, %.1f s, Dekodieren und Wandeln im Mittel %.2f ms je Bild", unsigned(n),
                  unsigned(movie_->frame_count()), player_->seconds(), n ? decode_seconds_ * 1000.0 / double(n) : 0.0);
+        // Proof of the movie sound in the real game flow (tests/test_movie_flow.cpp reads this line).
+        if (voice_)
+            log_line("Film: sound %.1f s given, %.1f s mixed, peak %.3f", sound_seconds_, voice_->mixed_seconds(),
+                     double(voice_->mixed_peak()));
+        else
+            log_line("Film: no sound started");
     }
     if (voice_) voice_->stop();
     voice_.reset();
@@ -135,8 +141,11 @@ void MovieMode::update(float dt) {
             if (!sound_started_) {
                 // Ton und Bild zusammen beginnen; das erste dt gehört noch zum Laden.
                 // Im Zeitraffer stumm: der Ton liefe nicht schneller mit und zöge das Bild zurück (Handbuch 28).
-                if (movie_->has_audio() && ctx_.audio.available() && ctx_.options.time_scale == 1)
-                    voice_ = ctx_.audio.play_movie(std::make_shared<audio::PcmSound>(movie_->decode_audio()));
+                if (movie_->has_audio() && ctx_.audio.available() && ctx_.options.time_scale == 1) {
+                    auto sound = std::make_shared<audio::PcmSound>(movie_->decode_audio());
+                    sound_seconds_ = sound->rate ? double(sound->frames()) / sound->rate : 0.0;
+                    voice_ = ctx_.audio.play_movie(std::move(sound));
+                }
                 sound_started_ = true;
                 step = 0;
             }

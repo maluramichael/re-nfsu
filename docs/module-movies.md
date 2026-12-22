@@ -58,6 +58,17 @@ Der Modus `movie` bekommt eine Liste von Dateien und den Folgemodus. Je Film: Da
 - **Überspringen:** Esc, Eingabe, linke oder rechte Maustaste, immer nur der laufende Film. Ausgelöst wird beim Loslassen (`Window::take_release`), damit die Taste nicht im Menü ankommt; was beim Filmbeginn schon gedrückt war, zählt nicht. Alt+Enter überspringt nicht.
 - **Fehlt eine Datei oder ist sie kaputt,** steht das in `nfsu.log` und es geht mit dem nächsten Film oder dem Folgemodus weiter.
 
+### Sound in the real game flow
+
+The decoder tests do not notice when the game never starts the sound of a movie. After each movie the mode therefore logs what reached the mixer: `Film: sound 3.2 s given, 3.2 s mixed, peak 0.679` (peak after all volumes, 1 is full scale, 0 is silence), or `Film: no sound started`. Hidden runs switch the sound off, `-showcase-sound` keeps the mixer running. On macOS nothing is audible then, on Windows DirectSound plays it.
+
+| Run (macOS, 2026-12-22) | Movies with sound in the mixer |
+|---|---|
+| `-background -intro -showcase-sound` | EA logo and THX logo in full, title movie until the run ended |
+| `-autopilot -showcase-sound` | the three intro movies, `GR01_DAY` before the prologue race and `GR02FANS` after the win, each until the autopilot skips it |
+
+Test `movie_sound_in_real_game_flow` (macOS, needs the game data) starts the program itself with the intro and reads that line. All movies go through the same `MovieMode`, there is no second path. Not covered: a listening test, and a run on Windows.
+
 ## Welche Filme wann
 
 **Dateinamen** sind lokalisiert (`MoviePlayer::BuildPath` 0x4f57a0, `GetLocalizedLogoMovie` 0x59fd70). Die Tabelle des Spiels ist nicht übernommen, `movie_names.cpp` bildet ihr Muster nach: `logo_eng` wird `logo_ger`, `logo_fre` usw.; Story- und Erklärfilme bekommen in vier Sprachen ein Kürzel (`GR`, `FR`, `IT`, `SP`), bei zwei Unterstrichen fallen diese weg (`02_FAN_S` wird `GR02FANS`). Genommen wird die erste Datei, die es gibt.

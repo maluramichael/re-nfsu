@@ -354,6 +354,23 @@ NFSU_TEST_DATA(audio_engine_loop) {
     }
 }
 
+// mixed_peak: what a voice really adds to the mix. A voice behind a volume of 0 advances, but its peak stays 0.
+NFSU_TEST(audio_voice_peak) {
+    auto flat = std::make_shared<PcmSound>();
+    flat->rate = 44100;
+    flat->samples.assign(44100, 16384);
+    Mixer mixer(44100);
+    mixer.set_master_volume(0.5f);
+    mixer.set_group_volume(SoundGroup::Speech, 0);
+    auto voice = mixer.play(std::make_unique<SampleSource>(flat, false), 1.0f, SoundGroup::Speech);
+    std::vector<int16_t> out(2 * 100);
+    mixer.render(out.data(), 100);
+    check(voice->mixed_seconds() > 0 && voice->mixed_peak() == 0, "silent group: mixed, but peak 0");
+    mixer.set_group_volume(SoundGroup::Speech, 1);
+    mixer.render(out.data(), 100);
+    check(std::fabs(voice->mixed_peak() - 0.25f) < 1e-4f, "half scale at half master volume: peak 0.25");
+}
+
 // Regler je Gruppe: wirken nur auf ihre Stimmen, auch auf laufende, zusätzlich zum Gesamtregler.
 NFSU_TEST(audio_group_volumes) {
     auto flat = std::make_shared<PcmSound>();

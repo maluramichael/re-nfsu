@@ -53,6 +53,7 @@ private:
     std::shared_ptr<audio::Voice> voice_;
     bool sound_started_ = false;
     double decode_seconds_ = 0;
+    double sound_seconds_ = 0;  // length of the sound given to the mixer
 };
 
 }  // namespace nfsu::app

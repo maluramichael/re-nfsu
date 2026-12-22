@@ -80,8 +80,13 @@ public:
     // Sekunden der Quelle, die schon in den Mischer gegangen sind (läuft dem Lautsprecher um den Puffer voraus).
     double mixed_seconds() const { return double(consumed_) / source_->rate(); }
 
-    // Nur vom Mischer: addiert `frames` Stereo-Zeitpunkte nach out, gain = Regler der Gruppe.
-    void mix_into(float* out, size_t frames, uint32_t out_rate, float gain = 1.0f);
+    // Loudest value this voice has added to the mix, 0..1 of full scale, after its own volume, the group and the master
+    // volume. 0 means it was never audible, even if mixed_seconds() advances.
+    float mixed_peak() const { return peak_; }
+
+    // Nur vom Mischer: addiert `frames` Stereo-Zeitpunkte nach out, gain = Regler der Gruppe,
+    // master = overall volume, only for mixed_peak() (the mixer applies it to the sum).
+    void mix_into(float* out, size_t frames, uint32_t out_rate, float gain = 1.0f, float master = 1.0f);
 
 private:
     bool next_input(float (&frame)[2]);
@@ -102,6 +107,7 @@ private:
     std::atomic<bool> stop_{false};
     std::atomic<bool> finished_{false};
     std::atomic<uint32_t> consumed_{0};  // gelesene Proben je Kanal
+    std::atomic<float> peak_{0.0f};
 };
 
 class Mixer {

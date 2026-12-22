@@ -1,6 +1,7 @@
 #include "audio/mixer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 
@@ -78,7 +79,7 @@ bool Voice::next_input(float (&frame)[2]) {
     return true;
 }
 
-void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain) {
+void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain, float master) {
     if (finished_) return;
     if (stop_) {
         finished_ = true;
@@ -98,17 +99,22 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain) {
     const float gain_r = volume * (pan < 0 ? 1.0f + pan : 1.0f);
     const double step = double(source_->rate()) * std::max(0.01f, float(pitch_)) / out_rate;
 
+    float loudest = peak_ * 32768.0f;
     // Lineare Interpolation zwischen der vorigen und der aktuellen Eingabeprobe.
     for (size_t i = 0; i < frames; ++i) {
         const float f = static_cast<float>(frac_);
-        out[2 * i] += (prev_[0] + (cur_[0] - prev_[0]) * f) * gain_l;
-        out[2 * i + 1] += (prev_[1] + (cur_[1] - prev_[1]) * f) * gain_r;
+        const float l = (prev_[0] + (cur_[0] - prev_[0]) * f) * gain_l;
+        const float r = (prev_[1] + (cur_[1] - prev_[1]) * f) * gain_r;
+        out[2 * i] += l;
+        out[2 * i + 1] += r;
+        loudest = std::max(loudest, std::max(std::fabs(l), std::fabs(r)) * master);
         frac_ += step;
         while (frac_ >= 1.0) {
             frac_ -= 1.0;
             prev_[0] = cur_[0];
             prev_[1] = cur_[1];
             if (source_ended_) {
+                peak_ = loudest / 32768.0f;
                 finished_ = true;
                 return;
             }
@@ -118,6 +124,7 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, float gain) {
             }
         }
     }
+    peak_ = loudest / 32768.0f;
 }
 
 // --- Mixer -----------------------------------------------------------------------------------
@@ -148,11 +155,11 @@ size_t Mixer::voice_count() {
 void Mixer::render(int16_t* out, size_t frames) {
     ScopedLock lock(lock_);
     mix_.assign(frames * 2, 0.0f);
-    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_, group_volume(v->group()));
+    const float master = master_;
+    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_, group_volume(v->group()), master);
     voices_.erase(
         std::remove_if(voices_.begin(), voices_.end(), [](const std::shared_ptr<Voice>& v) { return v->finished(); }),
         voices_.end());
-    const float master = master_;
     uint64_t clipped = 0;
     for (size_t i = 0; i < frames * 2; ++i) {
         const float s = mix_[i] * master;

@@ -4,12 +4,17 @@ if(NOT WIN32)
   # Fälle, die Win32 selbst prüfen (Fensternachrichten, Registry, Job Object, CreateProcess, Launcher): auf macOS
   # ersetzt durch die Hintergrundläufe der Engine (docs/macos.md).
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|launcher|mem_limit|validate_scenarios)\\.cpp$")
+else()
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_posix\\.cpp$")
 endif()
 add_executable(nfsu_test ${NFSU_TEST_SOURCES})
 if(WIN32)
   target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
 else()
   target_link_libraries(nfsu_test PRIVATE nfsu_engine)
+  # test_movie_flow_posix.cpp starts the real program.
+  add_dependencies(nfsu_test nfsu)
+  target_compile_definitions(nfsu_test PRIVATE NFSU_APP_EXE="$<TARGET_FILE:nfsu>")
 endif()
 # main() aus anvil (src/test_main.cpp); ohne Global/GlobalB.lzc im Datenordner werden die Daten-Fälle übersprungen.
 re_test_main(nfsu_test NFSU Global/GlobalB.lzc)
