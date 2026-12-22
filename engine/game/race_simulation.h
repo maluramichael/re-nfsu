@@ -176,6 +176,7 @@ public:
 
 private:
     void physics_step(bool running);
+    void update_slipstream();
     float resolve_walls(Vehicle& v);  // größter Wandstoß
     void update_drift();
     void handle_events();

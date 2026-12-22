@@ -6,6 +6,7 @@
 #include "assets/chunk.h"
 #include "core/file.h"
 #include "game/ai_line.h"
+#include "physics/slipstream.h"
 
 namespace nfsu {
 namespace {
@@ -274,8 +275,28 @@ void RaceSimulation::update_rubber_band(size_t i) {
     r.vehicle->set_power_scale((std::max)(rubber_band_scale(ai_tuning_, in), 1.0f));
 }
 
+// Race step 0x420b40: slipstream of every racer (0x426450), other racers and traffic both count. All cars use the state
+// at the start of the step. The original moves the opponents before the player, who so sees them one step further.
+void RaceSimulation::update_slipstream() {
+    std::vector<SlipstreamSource> sources;
+    std::vector<size_t> racers;
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        if (out_of_race(i)) continue;
+        const Vehicle& v = *racers_[i].vehicle;
+        sources.push_back({v.center_of_mass(), v.velocity()});
+        racers.push_back(i);
+    }
+    for (size_t k = 0; traffic_ && k < traffic_->size(); ++k) {
+        if (!traffic_->visible(k)) continue;
+        const Vehicle& v = *traffic_->car(k).vehicle;
+        sources.push_back({v.center_of_mass(), v.velocity()});
+    }
+    for (size_t n = 0; n < racers.size(); ++n) racers_[racers[n]].vehicle->set_slipstream(slipstream(n, sources));
+}
+
 void RaceSimulation::physics_step(bool running) {
     const auto step = static_cast<float>(step_);
+    update_slipstream();
     if (traffic_) traffic_->obstacles(obstacles_);
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];

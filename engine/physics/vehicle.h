@@ -147,6 +147,9 @@ public:
     // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
     void set_power_scale(float s) { power_scale_ = s; }
     float power_scale() const { return power_scale_; }
+    // car+0x47c: share of the drag that a car in front takes away (physics/slipstream.h), stays until the next call.
+    void set_slipstream(float share) { slipstream_ = share; }
+    float slipstream() const { return slipstream_; }
     // Entwicklerschalter Über-Auto (-overcar, nicht aus Speed.exe): Faktor auf das Motormoment und auf die Reifenkräfte
     // (Seitenführung und Haftgrenzen). 1 = wie das Spiel. Mit mehr Griff richtet es sich außerdem selbst auf
     // (level_boosted).
@@ -354,6 +357,7 @@ private:
         int64_t start = 0;                         // +0x3bc: Uhr beim Zünden, 0 = aus
     } nitro_;
     float power_scale_ = 1;                   // car+0x404 (Gummiband)
+    float slipstream_ = 0;                    // car+0x47c
     float boost_power_ = 1, boost_grip_ = 1;  // Über-Auto
     DriveMode mode_ = DriveMode::Street;
     int difficulty_ = 1;       // [0x78a3fc]

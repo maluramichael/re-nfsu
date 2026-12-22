@@ -1191,12 +1191,12 @@ void Vehicle::bottom_out() {
 // Aerodynamics 0x462f90, first call of PostStep 0x4783c0. Drag k * v * |v| against the velocity, doubled when coasting
 // and then 0.1 m below the centre of gravity. Downforce grows linearly with speed, is scaled by cos^4 between velocity
 // and nose and acts one metre in front of and behind the centre of gravity, so it holds the pitch angle. In the air the
-// original splits the sum 0.4 / 0.41 and scales it with up.z. Not rebuilt: slipstream car+0x47c (0x426450).
+// original splits the sum 0.4 / 0.41 and scales it with up.z. The slipstream (car+0x47c) only takes away drag.
 void Vehicle::aero_forces() {
     const float s = length(body_.vel) / power_scale_;  // aero+8 = car+0x404
     const float coast = 1.0f - throttle_;              // aero+0x10
     const bool grounded = float(wheels_on_ground_) * 0.25f >= kAeroGrounded;
-    const float k = -(info_.drag * s * (coast * (kCoastDrag - 1.0f) + 1.0f));
+    const float k = -(info_.drag * (1.0f - slipstream_) * s * (coast * (kCoastDrag - 1.0f) + 1.0f));
     add_force_at(body_.force, body_.torque, body_.vel * k, {0, 0, grounded ? coast * kCoastArm : 0.0f});
 
     const Vec3 dir = s > kAeroMinSpeed ? body_.vel * (1.0f / s) : Vec3{1, 0, 0};
