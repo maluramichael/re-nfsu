@@ -14,7 +14,7 @@ namespace {
 // Texturen: INGAMEB.BUN (HUD-Bilder, CAR_MARKER, START_LINE), DYNTEX.BIN (Zifferblätter 3RDPERSON_<n>LINES/RED),
 // HUDTEX.BIN, GLOBALA.BUN und LanguageTextures.bin (Schriften), Tracks/TEX<id>TRACK.BIN (TRACK<id>_MAP),
 // GLOBALB.BUN (WHITE16X16, 45CORNER der Pause- und Ergebnisbildschirme).
-TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir, int track_id) {
+TextureCache load_textures(GfxDevice* device, const std::string& data_dir, int track_id) {
     TextureCache cache(device);
     const std::string files[] = {"Global\\GLOBALA.BUN",
                                  "Languages\\LanguageTextures.bin",
@@ -55,7 +55,7 @@ const frontend::FengPackage& single_race_package(const std::vector<frontend::Fen
     return *p;
 }
 
-Hud::Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, const HudSettings& settings,
+Hud::Hud(GfxDevice* device, const std::string& data_dir, int track_id, const HudSettings& settings,
          const std::string& language)
     : device_(device),
       textures_(load_textures(device, data_dir, track_id)),
@@ -111,7 +111,7 @@ void Hud::draw_package(const frontend::PackagePlayer& player, const ScreenRect& 
 }
 
 void Hud::set_car(float max_rpm, float redline_rpm) {
-    IDirect3DTexture9* const fallback = textures_.find(0);
+    GfxTexture* const fallback = textures_.find(0);
     model_->choose_tach_faces(max_rpm, redline_rpm, [&](uint32_t h) { return textures_.find(h) != fallback; });
 }
 

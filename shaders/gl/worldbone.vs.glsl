@@ -1,25 +1,55 @@
-// GLSL-Fassung von shaders/worldbone.vs.hlsl: vc[4] Auge im Objektraum, vc[5..14] Lichtpolynom, vc[15]/vc[16]
-// Grundfarbe, ab vc[17] 16 Knochen zu je 4 Registern.
+// Native GLSL version of shaders/worldbone.vs.hlsl.
+layout(std140) uniform BoneParams {
+    mat4 clip;
+    vec4 local_eye;
+    vec4 diffuse_min;
+    vec4 diffuse_range;
+    vec4 light_poly[10];
+    mat4 bones[16];
+} bone;
+in vec4 a_position;
+in vec4 a_normal;
+in vec4 a_color0;
+in vec4 a_texcoord0;
+in vec4 a_blendweight;
+in vec4 a_blendindices;
 out vec4 v_rgba;
 out vec4 v_uv;
-void main() {
-    int b0 = 17 + 4 * int(a_blendindices.x + 0.5);
-    int b1 = 17 + 4 * int(a_blendindices.y + 0.5);
-    int b2 = 17 + 4 * int(a_blendindices.z + 0.5);
-    vec4 p = mul4(a_position, b0) * a_blendweight.x;
-    p += mul4(a_position, b1) * a_blendweight.y;
-    p += mul4(a_position, b2) * a_blendweight.z;
-    // Die Normale folgt nur dem ersten Knochen, ohne Verschiebung.
-    vec3 nin = a_normal.xyz;
-    vec3 n = vec3(dot(nin, vc[b0].xyz), dot(nin, vc[b0 + 1].xyz), dot(nin, vc[b0 + 2].xyz));
 
-    vec3 to_eye = vc[4].xyz - p.xyz;
+vec4 light_poly_at(vec4 k[10], vec3 d) {
+    vec3 squares = d * d;
+    vec3 products = vec3(d.x * d.y, d.z * d.x, d.y * d.z);
+    vec4 sum = k[0];
+    sum += k[1] * squares.x;
+    sum += k[2] * squares.y;
+    sum += k[3] * squares.z;
+    sum += k[4] * products.x;
+    sum += k[5] * products.y;
+    sum += k[6] * products.z;
+    sum += k[7] * d.x;
+    sum += k[8] * d.y;
+    sum += k[9] * d.z;
+    return sum;
+}
+
+void main() {
+    int b0 = int(a_blendindices.x + 0.5);
+    int b1 = int(a_blendindices.y + 0.5);
+    int b2 = int(a_blendindices.z + 0.5);
+    vec4 pos = vec4(a_position.xyz, 1.0);
+    vec4 p = (pos * bone.bones[b0]) * a_blendweight.x;
+    p += (pos * bone.bones[b1]) * a_blendweight.y;
+    p += (pos * bone.bones[b2]) * a_blendweight.z;
+    vec3 nin = a_normal.xyz;
+    vec3 n = (vec4(nin, 0.0) * bone.bones[b0]).xyz;
+
+    vec3 to_eye = bone.local_eye.xyz - p.xyz;
     to_eye *= inversesqrt(dot(to_eye, to_eye));
-    vec4 blend = vc[15] + dot(to_eye, n) * vc[16];
-    vec4 light = light_poly(5, n) * blend;
+    vec4 blend = bone.diffuse_min + dot(to_eye, n) * bone.diffuse_range;
+    vec4 light = light_poly_at(bone.light_poly, n) * blend;
     light.w = blend.w;
 
-    gl_Position = d3d_clip(mul4(p, 0));
-    v_rgba = clamp(light, 0.0, 1.0);   // Farbausgänge von vs_2_0 sind auf 0..1 begrenzt
+    gl_Position = render_to_clip(p * bone.clip);
+    v_rgba = clamp(light, 0.0, 1.0);
     v_uv = a_texcoord0;
 }

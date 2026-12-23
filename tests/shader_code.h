@@ -26,7 +26,7 @@ inline bool is_vertex_shader(const BYTE* code) {
     return has_main(code) && std::strstr(reinterpret_cast<const char*>(code), "gl_Position") != nullptr;
 }
 inline bool is_pixel_shader(const BYTE* code) {
-    return has_main(code) && std::strstr(reinterpret_cast<const char*>(code), "d3d_out(") != nullptr;
+    return has_main(code) && std::strstr(reinterpret_cast<const char*>(code), "render_out(") != nullptr;
 }
 #endif
 

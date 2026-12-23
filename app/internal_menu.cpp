@@ -171,7 +171,7 @@ void InternalMenu::draw_into_bitmap() {
     surface_->upload(bitmap.pixels(), kCanvas, kCanvas);
 }
 
-void InternalMenu::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
+void InternalMenu::draw(GfxDevice* device, int screen_w, int screen_h) {
     if (!menu_.is_open()) return;
     try {
         if (!surface_) surface_ = std::make_unique<VideoSurface>(device, kCanvas, kCanvas);

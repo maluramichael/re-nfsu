@@ -4,7 +4,12 @@
 #include <cmath>
 
 #include "core/hash.h"
+#include "gfx/color.h"
 #include "gfx/texture_cache.h"
+#ifndef _WIN32
+#include "gfx/native_render.h"
+#include "gfx/native_sprite.h"
+#endif
 #include "hud/hud_formulas.h"
 
 namespace nfsu::hud {
@@ -271,6 +276,7 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
     return out;
 }
 
+#ifdef _WIN32
 void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, const TextureCache& textures,
                             uint32_t map_texture, const ScreenRect& screen) {
     struct Vertex {
@@ -333,5 +339,43 @@ void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, con
     d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
     d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
 }
+#else
+struct TrackMapRenderer::NativeState {
+    std::unique_ptr<gfx::SpriteRenderer> sprite;
+};
+
+TrackMapRenderer::TrackMapRenderer(GfxDevice* device) : device_(device) {}
+TrackMapRenderer::~TrackMapRenderer() = default;
+
+void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, const TextureCache& textures,
+                            uint32_t map_texture, const ScreenRect& screen) {
+    if (!native_) {
+        native_ = std::make_unique<NativeState>();
+        native_->sprite = std::make_unique<gfx::SpriteRenderer>(*device_, true, gfx::SpriteMode::Modulate2x);
+    }
+    const float sx = screen.w / 640.0f, sy = screen.h / 480.0f;
+    const render::SamplerDesc sampler = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Point);
+    const render::StateSnapshot saved = device_->save_state();
+    auto emit = [&](const std::vector<MapVertex>& poly, const uint8_t bgr[3], GfxTexture* tex) {
+        if (poly.size() < 3) return;
+        std::vector<gfx::SpriteVertex> v(poly.size());
+        for (size_t i = 0; i < poly.size(); ++i) {
+            const MapVertex& p = poly[i];
+            v[i].x = screen.x + p.x * sx - 0.5f;
+            v[i].y = screen.y + p.y * sy - 0.5f;
+            v[i].z = 0;
+            v[i].rhw = p.q;
+            v[i].color = color_argb(uint8_t(p.alpha), bgr[2], bgr[1], bgr[0]);
+            v[i].u = p.uq / p.q;
+            v[i].v = p.vq / p.q;
+        }
+        native_->sprite->draw(tex, sampler, v.data(), uint32_t(v.size()), render::PrimitiveTopology::TriangleFan);
+    };
+    const uint8_t grey[3] = {0x80, 0x80, 0x80};
+    emit(view.map_polygon(state), grey, textures.find(map_texture));
+    for (const MapIcon& icon : view.icons(state)) emit(icon.poly, icon.bgr, textures.find(icon.texture));
+    device_->restore_state(saved);
+}
+#endif
 
 }  // namespace nfsu::hud

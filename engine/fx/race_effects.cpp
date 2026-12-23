@@ -33,7 +33,7 @@ Vec3 to_world_dir(const Mat4& m, Vec3 d) {
 
 }  // namespace
 
-RaceEffects::RaceEffects(IDirect3DDevice9* device, const std::string& data_dir, EffectsOptions options)
+RaceEffects::RaceEffects(GfxDevice* device, const std::string& data_dir, EffectsOptions options)
     : device_(device), options_(options), post_(device) {
     const std::string globalb = path_join(path_join(data_dir, "Global"), "GLOBALB.BUN");
     if (file_exists(globalb)) defs_ = load_particle_defs(ChunkFile::load(globalb));
@@ -127,9 +127,11 @@ CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) c
 }
 
 void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye, const Mat4& view) {
+#ifdef _WIN32
     // Reset des Geräts (Größenänderung, verlorenes Gerät) scheitert, solange die D3DPOOL_DEFAULT-Ziele leben.
     // update läuft auch in Bildern, in denen begin_frame ausfällt: hier freigeben, begin_scene legt sie neu an.
     if (device_->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) post_.release();
+#endif
 
     cars_ = cars;
     blur_before_ = blur_;

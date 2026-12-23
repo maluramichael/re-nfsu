@@ -72,7 +72,7 @@ void TrackViewer::release_device_resources() {
 }
 
 void TrackViewer::draw() {
-    IDirect3DDevice9* d3d = ctx_.device.get();
+    GfxDevice* d3d = ctx_.device.get();
     CityView view = city_view(ctx_.device, camera_.position, camera_.position + camera_.forward(), false);
     view.time = float(clock_);
     view.headlight_car = &car_world_;  // Scheinwerfer des stehenden Autos (Ansicht 8, 0x40a140)
@@ -92,7 +92,9 @@ void TrackViewer::draw() {
         environment_->render(
             d3d, view.eye, view.view,
             [&](const Mat4& v, const Mat4& p, int) {
+#ifdef _WIN32
                 setup_fixed_function(d3d);
+#endif
                 CityView face = view;
                 face.view = v;
                 face.projection = p;
@@ -105,24 +107,24 @@ void TrackViewer::draw() {
             },
             clear_color());
         scene.environment = environment_.get();
+#ifdef _WIN32
         setup_fixed_function(d3d);
+#endif
     }
     const CarPose pose = car_pose_at(car_world_);
-    view.draw_reflected_cars = [&](IDirect3DDevice9* d) {
-        CarScene mirror = CarScene::from_device(d);
+    view.draw_reflected_cars = [&](GfxDevice* d) {
+        CarScene mirror = scene;
         mirror.shadow = false;
         car_->draw(d, textures_, mirror, car_pose_at(reflected_placement_matrix(car_world_)));
     };
-    view.draw_cars = [&](IDirect3DDevice9* d) { car_->draw(d, textures_, scene, pose); };
+    view.draw_cars = [&](GfxDevice* d) { car_->draw(d, textures_, scene, pose); };
     city_->draw(d3d, textures_, view);
+#ifdef _WIN32
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
     setup_fixed_function(d3d);
-    if (walls_) {
-        d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
-        d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
-        walls_->draw(d3d, camera_.position, 150.0f);
-    }
+#endif
+    if (walls_) walls_->draw(d3d, view.view, view.projection, camera_.position, 150.0f);
 }
 
 CarViewer::CarViewer(Context& ctx) : ctx_(ctx), textures_(ctx.device.get()) {
@@ -137,7 +139,7 @@ void CarViewer::update(float dt) {
 }
 
 void CarViewer::draw() {
-    IDirect3DDevice9* d3d = ctx_.device.get();
+    GfxDevice* d3d = ctx_.device.get();
     // Spielwelt ist Z-oben (Caliko06 track.md: Kollision x/y eben, z Höhe), Auto x vorn, y links.
     const Vec3 eye = {std::cos(yaw_) * distance_, std::sin(yaw_) * distance_, distance_ * 0.3f};
     const Mat4 view = Mat4::look_at(eye, {0, 0, 0.5f}, {0, 0, 1});

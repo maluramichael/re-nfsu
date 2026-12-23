@@ -7,8 +7,6 @@
 // Partikel: Tiefentest an, Tiefe schreiben aus (0x4041ea ZWRITEENABLE 0, danach 0x40497c wieder 1), Mischen
 // immer an (0x40488e SetRenderState(0x1b, 1) vor jedem DrawIndexedPrimitive), Dreiecksliste mit 300 Vierecken je
 // Aufruf aus 30 wechselnden Puffern (0x7187b4 % 0x1e); hier ein Aufruf je Gruppe mit DrawIndexedPrimitiveUP.
-#include <d3d9.h>
-
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -18,7 +16,12 @@
 #include "core/math.h"
 #include "fx/lamp_flares.h"
 #include "fx/particle_system.h"
+#include "gfx/gfx_device.h"
 #include "gfx/texture_cache.h"
+#ifndef _WIN32
+#include "gfx/native_render.h"
+#include "render/device.h"
+#endif
 
 namespace nfsu {
 class ShaderProgram;
@@ -28,22 +31,31 @@ namespace nfsu::fx {
 
 class EffectsRenderer {
 public:
-    EffectsRenderer(IDirect3DDevice9* device, const std::string& data_dir);
+    EffectsRenderer(GfxDevice* device, const std::string& data_dir);
     ~EffectsRenderer();
 
-    void draw_particles(IDirect3DDevice9* device, const std::vector<ParticleBatch>& batches, const Mat4& view_proj);
-    void draw_flares(IDirect3DDevice9* device, const std::vector<FlareQuad>& quads, const Mat4& view_proj);
+    void draw_particles(GfxDevice* device, const std::vector<ParticleBatch>& batches, const Mat4& view_proj);
+    void draw_flares(GfxDevice* device, const std::vector<FlareQuad>& quads, const Mat4& view_proj);
 
     size_t texture_count() const { return textures_.size(); }
     bool has_texture(uint32_t hash) const { return materials_.count(hash) != 0; }
     const TextureMaterial* material(uint32_t hash) const;
 
 private:
+#ifdef _WIN32
     void bind_texture(IDirect3DDevice9* device, uint32_t hash, bool force_blend);
-
+    std::unique_ptr<ShaderProgram> shader_;
+#else
+    render::Pipeline* pipeline_for(bool blend_enabled, bool additive, bool alpha_test);
+    void bind_texture(render::Device* device, uint32_t hash, bool force_blend);
+    std::unique_ptr<render::Program> program_;
+    std::unique_ptr<render::Pipeline> pipelines_[3][2];  // blend off / alpha / additive, alpha test off / on
+    std::unique_ptr<render::Buffer> view_proj_;
+    render::VertexLayout layout_;
+    render::SamplerDesc sampler_;
+#endif
     TextureCache textures_;
     std::unordered_map<uint32_t, TextureMaterial> materials_;
-    std::unique_ptr<ShaderProgram> shader_;
     std::vector<uint16_t> indices_;
 };
 

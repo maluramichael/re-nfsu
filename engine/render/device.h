@@ -123,6 +123,8 @@ struct StateSnapshot {
 class Device {
 public:
     virtual ~Device() = default;
+    // Unique per-device instance id, for per-device caches that must not alias a recreated device.
+    virtual uint64_t serial() const = 0;
 
     // ---- frame / presentation ----
     virtual bool begin_frame(uint32_t clear_argb) = 0;
@@ -180,14 +182,21 @@ public:
     virtual void restore_state(const StateSnapshot& state) = 0;
 };
 
-// Name->location attribute bindings and name->slot uniform block bindings. Attribute locations
-// are passed to glBindAttribLocation before linking, uniform blocks via glUniformBlockBinding after
-// linking; no GLSL 4.2+ layout binding qualifiers are required in shader sources.
+struct SamplerBinding {
+    const char* name = nullptr;
+    uint32_t unit = 0;
+};
+
+// Name->location attribute bindings, name->slot uniform block bindings and sampler uniform -> texture unit
+// bindings. Attribute locations are passed to glBindAttribLocation before linking, uniform blocks via
+// glUniformBlockBinding after linking and samplers via glUniform1i while the program is current; no GLSL
+// 4.2+ layout binding qualifiers are required in shader sources.
 struct ProgramDesc {
     Shader* vertex = nullptr;
     Shader* fragment = nullptr;
     std::vector<AttributeBinding> attributes;
     std::vector<UniformBlockBinding> uniform_blocks;
+    std::vector<SamplerBinding> samplers;
 };
 
 // Creates the platform GL 4.1 Core device from the current context. If allow_null is true and no

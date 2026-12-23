@@ -14,7 +14,11 @@
 #include "core/file.h"
 #include "core/hash.h"
 #include "core/log.h"
+#ifdef _WIN32
 #include "gfx/shader.h"
+#else
+#include "gfx/native_render.h"
+#endif
 #include "gfx/texture_cache.h"
 #include "gfx/world_shaders.h"
 #include "physics/track_collision.h"
@@ -81,17 +85,19 @@ WorldShaders::Program program_of(WorldEffect e) {
     }
 }
 
-void set_sampler(IDirect3DDevice9* d, DWORD stage, D3DTEXTUREADDRESS address) {
+#ifdef _WIN32
+void set_sampler(GfxDevice* d, DWORD stage, D3DTEXTUREADDRESS address) {
     d->SetSamplerState(stage, D3DSAMP_ADDRESSU, address);
     d->SetSamplerState(stage, D3DSAMP_ADDRESSV, address);
     d->SetSamplerState(stage, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
     d->SetSamplerState(stage, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
     d->SetSamplerState(stage, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
 }
+#endif
 
 struct FlareVertex {
     float x, y, z;
-    D3DCOLOR color;
+    uint32_t color;
     float u, v;
 };
 
@@ -104,14 +110,14 @@ struct City::FrameState {
     Mat4 view_projection;
     bool headlight = false;
     Mat4 headlight_vp;
-    IDirect3DTexture9* headlight_texture = nullptr;
-    IDirect3DTexture9* reflection = nullptr;
+    GfxTexture* headlight_texture = nullptr;
+    GfxTexture* reflection = nullptr;
     float seconds = 0;
     Vec3 eye;
     FlareView flare_view;
 };
 
-City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& stream_path) {
+City::City(GfxDevice* device, TextureCache& textures, const std::string& stream_path) {
     shaders_ = std::make_unique<WorldShaders>(device, headlight_ramp_texels());
     load_block(device, textures, ChunkFile::load(stream_path));
     resolve_models();
@@ -123,7 +129,7 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
         unsigned(placement_count_), unsigned(missing_textures_.size()));
 }
 
-City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& data_dir, int track_id) {
+City::City(GfxDevice* device, TextureCache& textures, const std::string& data_dir, int track_id) {
     shaders_ = std::make_unique<WorldShaders>(device, headlight_ramp_texels());
     const std::string tracks = path_join(data_dir, "Tracks");
     const std::string id = std::to_string(track_id);
@@ -184,7 +190,7 @@ bool City::section_wanted(int16_t id) const {
     return std::find(stream_.always.begin(), stream_.always.end(), id) != stream_.always.end();
 }
 
-void City::load_block(IDirect3DDevice9* device, TextureCache& textures, const ChunkFile& file) {
+void City::load_block(GfxDevice* device, TextureCache& textures, const ChunkFile& file) {
     textures.add_all(load_texture_packs(file));
     materials_.add_all(load_texture_materials(file));
     for (TextureAnimation& a : load_texture_animations(file)) animations_.push_back(std::move(a));
@@ -303,7 +309,7 @@ size_t City::lamp_count() const {
     return n;
 }
 
-IDirect3DTexture9* City::reflection_texture() const {
+GfxTexture* City::reflection_texture() const {
     return shaders_ ? shaders_->reflection_texture() : nullptr;
 }
 
@@ -358,8 +364,13 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
     }
 }
 
-void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
+#ifdef _WIN32
+void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
                       bool reflection_pass) {
+#else
+void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
+                      bool reflection_pass, bool depth_test, bool depth_write) {
+#endif
     commands_.clear();
     for (const DrawItem& d : items) {
         const Model& m = *d.model;
@@ -393,10 +404,11 @@ void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::
         });
     }
 
+#ifdef _WIN32
     int program = -1;
     const Mat4* bound_world = nullptr;
     const Model* bound_model = nullptr;
-    IDirect3DTexture9* bound_texture = nullptr;
+    GfxTexture* bound_texture = nullptr;
     bool texture_valid = false;
     bool alpha_ref_set = false;
     int alpha_test = -1;
@@ -487,7 +499,7 @@ void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::
             }
         }
         auto remap = texture_remap_.find(c.texture_hash);
-        IDirect3DTexture9* tex = f.textures->find(remap != texture_remap_.end() ? remap->second : c.texture_hash);
+        GfxTexture* tex = f.textures->find(remap != texture_remap_.end() ? remap->second : c.texture_hash);
         if (!texture_valid || tex != bound_texture) {
             device->SetTexture(0, tex);
             bound_texture = tex;
@@ -496,9 +508,82 @@ void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::
         m.draw_group(device, *c.group);
         ++stats_.groups_by_effect[size_t(c.effect)];
     }
+#else
+    const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
+    const render::SamplerDesc clamp = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Linear);
+    int program = -1;
+    const Mat4* bound_world = nullptr;
+    const Model* bound_model = nullptr;
+    GfxTexture* bound_texture = nullptr;
+    bool texture_valid = false;
+    render::Pipeline* bound_pipeline = nullptr;
+    render::Buffer* bound_params = nullptr;
+    UvOffset bound_uv;
+    bool uv_valid = false;
+    for (const DrawCommand& c : commands_) {
+        const Model& m = *c.model;
+        const WorldShaders::Program prog = static_cast<WorldShaders::Program>(c.program);
+        const bool blended = pass == WorldPass::Blended;
+        const bool additive = blended && c.material && c.material->blend == TextureBlend::Additive;
+        const bool alpha_test = c.material && c.material->alpha_test;
+        render::Pipeline* pipe = shaders_->pipeline(prog, m.vertex_stride(), depth_test, blended ? false : depth_write,
+                                                    blended, additive, alpha_test);
+        if (pipe != bound_pipeline) {
+            device->bind_pipeline(pipe);
+            bound_pipeline = pipe;
+        }
+        if (int(prog) != program) {
+            program = int(prog);
+            bound_world = nullptr;
+            uv_valid = false;
+            render::Buffer* params = shaders_->params(prog);
+            if (params != bound_params) {
+                device->set_constant_buffer(0, params);
+                bound_params = params;
+            }
+            if (prog == WorldShaders::Reflect) {
+                device->set_texture(1, reflection_pass ? nullptr : f.reflection, wrap);
+            } else if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect) {
+                device->set_texture(1, f.headlight_texture, clamp);
+                device->set_texture(2, shaders_->headlight_ramp(), clamp);
+                if (prog == WorldShaders::HeadlightReflect)
+                    device->set_texture(3, reflection_pass ? nullptr : f.reflection, wrap);
+            }
+        }
+        if (&m != bound_model) {
+            m.bind_buffers(device);
+            bound_model = &m;
+        }
+        UvOffset o;
+        if ((prog == WorldShaders::World || prog == WorldShaders::Headlight) && c.material &&
+            f.options.texture_animation)
+            o = texture_scroll(*c.material, f.seconds);
+        if (c.world != bound_world || !uv_valid || o.u != bound_uv.u || o.v != bound_uv.v) {
+            const Mat4 clip = *c.world * f.view_projection;
+            if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
+                shaders_->upload_headlight(clip, headlight_texture_matrix(*c.world, f.headlight_vp), o.u, o.v);
+            else if (prog == WorldShaders::Bone)
+                shaders_->upload_bone(clip, to_local(*c.world, f.eye));
+            else
+                shaders_->upload_world(clip, o.u, o.v);
+            bound_world = c.world;
+            bound_uv = o;
+            uv_valid = true;
+        }
+        auto remap = texture_remap_.find(c.texture_hash);
+        GfxTexture* tex = f.textures->find(remap != texture_remap_.end() ? remap->second : c.texture_hash);
+        if (!texture_valid || tex != bound_texture) {
+            device->set_texture(0, tex, wrap);
+            bound_texture = tex;
+            texture_valid = true;
+        }
+        m.draw_group(device, *c.group);
+        ++stats_.groups_by_effect[size_t(c.effect)];
+    }
+#endif
 }
 
-void City::draw_sky(IDirect3DDevice9* device, const FrameState& f, const CityView& view) {
+void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view) {
     // Kuppel mit 6.256 m Radius um (-692, 2132, 0): eigene ferne Projektion, ohne Tiefe, vor allem anderen.
     Mat4 proj = view.projection;
     const float zn = 1.0f, zf = 20000.0f;
@@ -507,18 +592,23 @@ void City::draw_sky(IDirect3DDevice9* device, const FrameState& f, const CityVie
     FrameState sky = f;
     sky.view_projection = view.view * proj;
     sky.headlight = false;
+    const std::vector<DrawItem> items = {{sky_, &sky_world_, false}};
+#ifdef _WIN32
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    const std::vector<DrawItem> items = {{sky_, &sky_world_, false}};
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     draw_items(device, sky, items, WorldPass::Opaque, false);
     draw_items(device, sky, items, WorldPass::Blended, false);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+#else
+    draw_items(device, sky, items, WorldPass::Opaque, false, false, false);
+    draw_items(device, sky, items, WorldPass::Blended, false, false, false);
+#endif
 }
 
-size_t City::draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int boundary, int mode) {
+size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode) {
     // LampFlares_Draw 0x544f30: Grenzpolygon der Kamera, dessen Sichtliste; je Sektion mit id % 100 < 10 einmal
     // (0x544e90, Merker +0 der Tabelle 0x740b50), Quader der Sektion gegen die Sichtpyramide, dann jeder Record.
     // Außerhalb aller Polygone zeichnet das Spiel keine Lampen (iVar2 == 0).
@@ -548,6 +638,7 @@ size_t City::draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int
     if (textures.empty()) return 0;
     // 0x5443f0 -> 0x40c300: world.efx (der Effekt ist vorher gewählt), Einheitsmatrix, Material der Flare-Textur
     // (HEADLIGHTGLOW: +0x56 = 2 additiv, +0x55 = 2 ohne Alphatest), Fächer aus 2 Dreiecken.
+#ifdef _WIN32
     shaders_->bind(device, WorldShaders::World);
     device->SetVertexDeclaration(shaders_->world_declaration());
     set_sampler(device, 0, D3DTADDRESS_WRAP);
@@ -574,10 +665,39 @@ size_t City::draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int
         device->SetTexture(0, f.textures->find(texture));
         device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(FlareVertex));
     }
+#else
+    shaders_->upload_world(f.view_projection, 0, 0);
+    render::Buffer* params = shaders_->params(WorldShaders::World);
+    const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
+    std::vector<FlareVertex> batch;
+    batch.reserve(verts.size() / 2);
+    for (size_t k = 0; k < textures.size();) {
+        const uint32_t texture = textures[k];
+        batch.clear();
+        while (k < textures.size() && textures[k] == texture) {
+            const FlareVertex* v = &verts[k * 4];
+            batch.insert(batch.end(), {v[0], v[1], v[2], v[0], v[2], v[3]});
+            ++k;
+        }
+        const TextureMaterial* mat = materials_.find(texture);
+        const TextureBlend blend = mat ? mat->blend : TextureBlend::Additive;
+        const bool blend_on = blend != TextureBlend::None;
+        const bool additive = blend == TextureBlend::Additive;
+        const bool alpha_test = mat && mat->alpha_test;
+        render::Pipeline* pipe =
+            shaders_->pipeline(WorldShaders::World, 24, true, false, blend_on, additive, alpha_test);
+        device->bind_pipeline(pipe);
+        device->set_constant_buffer(0, params);
+        device->set_texture(0, f.textures->find(texture), wrap);
+        device->draw_immediate(render::PrimitiveTopology::TriangleList, uint32_t(batch.size()), batch.data(),
+                               sizeof(FlareVertex));
+    }
+#endif
     return textures.size();
 }
 
-void City::restore_fixed_pipeline(IDirect3DDevice9* device) {
+#ifdef _WIN32
+void City::restore_fixed_pipeline(GfxDevice* device) {
     unbind_shaders(device);
     for (DWORD s = 1; s < 4; ++s) {
         device->SetTexture(s, nullptr);
@@ -589,13 +709,19 @@ void City::restore_fixed_pipeline(IDirect3DDevice9* device) {
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     device->SetRenderState(D3DRS_ALPHAREF, 0x40);
+    device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
     device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
 }
+#endif
 
-void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const CityView& view) {
+void City::draw(GfxDevice* device, const TextureCache& textures, const CityView& view) {
     stats_ = CityDrawStats{};
+#ifdef _WIN32
     device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
     device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
+#else
+    const render::StateSnapshot saved = device->save_state();
+#endif
 
     FrameState f;
     f.textures = &textures;
@@ -651,6 +777,7 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const Ci
     stats_.placements = items_.size();
     for (const DrawItem& d : items_) stats_.headlight_placements += d.in_headlight ? 1 : 0;
 
+#ifdef _WIN32
     device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
     device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
 
@@ -727,9 +854,60 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const Ci
     // Zustand für nachfolgende Zeichner (Auto) zurücksetzen.
     restore_fixed_pipeline(device);
     if (!keep_device_resources_) shaders_->release_default_pool();
+#else
+    // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 wählen und schwarz löschen.
+    if (view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device)) {
+        const render::Viewport reflection_vp{0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight};
+        device->set_render_target(shaders_->reflection_target());
+        device->set_viewport(reflection_vp);
+        device->clear(true, true, true, 0xff000000, 1.0, 0);
+
+        FrameState rf = f;
+        rf.headlight = false;  // Flag 0x200 gilt nur beim Einreihen der Spieleransicht
+        if (view.options.road_reflection > 1) {
+            reflected_items_.clear();
+            collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal,
+                    reflected_items_, nullptr, nullptr, nullptr);
+            stats_.reflected_placements = reflected_items_.size();
+            draw_items(device, rf, reflected_items_, WorldPass::Opaque, true);
+            draw_items(device, rf, reflected_items_, WorldPass::Blended, true);
+            if (view.draw_reflected_cars) {
+                view.draw_reflected_cars(device);
+                device->set_render_target(shaders_->reflection_target());
+                device->set_viewport(reflection_vp);
+            }
+        }
+        stats_.reflected_flares = draw_lamp_flares(device, rf, b, 2);
+        device->set_render_target(saved.target);
+        device->set_viewport(saved.viewport);
+        f.reflection = shaders_->reflection_texture();
+    }
+
+    // 2. Spieleransicht: Himmel, Welt (undurchsichtig, dann gemischt ohne Tiefe schreiben), Lampen-Flares ohne
+    //    Tiefe schreiben.
+    if (view.sky && sky_ && has_track_) {
+        draw_sky(device, f, view);
+        stats_.sky = true;
+    }
+    draw_items(device, f, items_, WorldPass::Opaque, false);
+    draw_items(device, f, items_, WorldPass::Blended, false);
+    if (view.draw_cars) {
+        view.draw_cars(device);
+        device->set_render_target(saved.target);
+        device->set_viewport(saved.viewport);
+    }
+    const std::function<void()> lamps = [&] { stats_.flares = draw_lamp_flares(device, f, b, 0); };
+    if (view.flare_layer)
+        view.flare_layer(lamps);
+    else
+        lamps();
+    device->restore_state(saved);
+    if (!keep_device_resources_) shaders_->release_default_pool();
+#endif
 }
 
-void City::draw(IDirect3DDevice9* device, const TextureCache& textures, Vec3 eye, float max_distance) {
+#ifdef _WIN32
+void City::draw(GfxDevice* device, const TextureCache& textures, Vec3 eye, float max_distance) {
     CityView v;
     device->GetTransform(D3DTS_VIEW, reinterpret_cast<D3DMATRIX*>(&v.view));
     device->GetTransform(D3DTS_PROJECTION, reinterpret_cast<D3DMATRIX*>(&v.projection));
@@ -743,6 +921,7 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, Vec3 eye
     v.max_distance = max_distance;
     draw(device, textures, v);
 }
+#endif
 
 float City::height_near(Vec3 p) const {
     // Straßenstücke (Flag 0x200) haben Quader in Weltkoordinaten. Unter allen flachen (unter 25 m hoch),

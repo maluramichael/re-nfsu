@@ -15,15 +15,19 @@
 // Geht ein Render-Target nicht anzulegen, zeichnet alles wie bisher direkt in den Bildpuffer (enabled() false).
 // Vor IDirect3DDevice9::Reset (Größenänderung, verlorenes Gerät) release() aufrufen: die Ziele liegen in
 // D3DPOOL_DEFAULT; begin_scene_target legt sie danach neu an.
-#include <d3d9.h>
-
 #include <cstdint>
 #include <functional>
 #include <memory>
 
 #include "fx/filter_quad.h"
 #include "fx/speed_blur.h"
+#include "gfx/gfx_device.h"
+#ifdef _WIN32
+#include <d3d9.h>
 #include "gfx/com_ptr.h"
+#else
+#include "render/device.h"
+#endif
 
 namespace nfsu {
 class ShaderProgram;
@@ -33,7 +37,7 @@ namespace nfsu::fx {
 
 class PostProcess {
 public:
-    explicit PostProcess(IDirect3DDevice9* device);
+    explicit PostProcess(GfxDevice* device);
     ~PostProcess();
     PostProcess(const PostProcess&) = delete;
     PostProcess& operator=(const PostProcess&) = delete;
@@ -67,6 +71,7 @@ public:
     int blur_passes() const { return blur_passes_; }
 
 private:
+#ifdef _WIN32
     bool create_targets(UINT width, UINT height);
     void draw_full_screen(IDirect3DSurface9* target, IDirect3DTexture9* source, DWORD src_blend, DWORD dest_blend);
     // Ein Filterdurchgang: Ziel setzen, Texturen/Gewichte, Viereck zeichnen (Muster von 0x40d090/0x40d370/0x40d6e0).
@@ -88,6 +93,38 @@ private:
     UINT width_ = 0, height_ = 0;
     bool failed_ = false;  // Anlegen ging schon einmal schief: nicht jedes Bild neu versuchen
     int blur_passes_ = 0;
+#else
+    bool create_targets(int width, int height);
+    void run_pass(render::RenderTarget* target, render::Texture* const textures[4], const float weights[4][4],
+                  const FilterQuad& quad, bool blend);
+    void run_pass_pipeline(render::RenderTarget* target, render::Texture* const textures[4], const float weights[4][4],
+                           const FilterQuad& quad, render::Pipeline* pipeline);
+    void draw_full_screen(render::RenderTarget* target, render::Texture* source, render::Pipeline* pipeline);
+
+    render::Device* device_;
+    std::unique_ptr<render::Program> filter_;
+    std::unique_ptr<render::Pipeline> filter_opaque_;
+    std::unique_ptr<render::Pipeline> filter_blend_;
+    std::unique_ptr<render::Pipeline> filter_fade_;
+    std::unique_ptr<render::Pipeline> filter_add_;
+    std::unique_ptr<render::Buffer> params_;
+    render::VertexLayout layout_;
+    render::SamplerDesc sampler_;
+    std::unique_ptr<render::Texture> scene_;
+    std::unique_ptr<render::Texture> scene_depth_;
+    std::unique_ptr<render::RenderTarget> scene_surface_;
+    std::unique_ptr<render::Texture> blur_[2];
+    std::unique_ptr<render::RenderTarget> blur_surface_[2];
+    std::unique_ptr<render::Texture> streak_;
+    std::unique_ptr<render::RenderTarget> streak_surface_;
+    render::RenderTarget* back_buffer_ = nullptr;  // gemerkt in begin_scene_target
+    float streak_due_ = 0;
+    bool streak_step_ = false;
+    bool streak_reset_ = false;
+    int width_ = 0, height_ = 0;
+    bool failed_ = false;  // Anlegen ging schon einmal schief: nicht jedes Bild neu versuchen
+    int blur_passes_ = 0;
+#endif
 };
 
 }  // namespace nfsu::fx

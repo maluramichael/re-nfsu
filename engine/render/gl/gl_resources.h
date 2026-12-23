@@ -30,7 +30,7 @@ uint32_t level_pitch(Format format, uint32_t width);
 uint32_t level_rows(Format format, uint32_t height);
 uint32_t full_chain(uint32_t width, uint32_t height);
 
-class GlTexture final : public Texture {
+class GlTexture final : public Texture, private GlLiveResource {
 public:
     GlTexture(const TextureDesc& desc, std::shared_ptr<GlState> state);
     ~GlTexture() override;
@@ -52,7 +52,6 @@ private:
     void update_level(uint32_t level, const void* data);
     void read_level(uint32_t level, void* data);
 
-    std::shared_ptr<GlState> state_;
     GLuint id_ = 0;
     uint32_t width_ = 0, height_ = 0, levels_ = 0;
     Format format_ = Format::Unknown;
@@ -63,7 +62,7 @@ private:
     std::vector<bool> filled_;
 };
 
-class GlCubeTexture final : public CubeTexture {
+class GlCubeTexture final : public CubeTexture, private GlLiveResource {
 public:
     GlCubeTexture(const CubeTextureDesc& desc, std::shared_ptr<GlState> state);
     ~GlCubeTexture() override;
@@ -81,7 +80,6 @@ public:
     GLenum target(CubeFace face) const { return GL_TEXTURE_CUBE_MAP_POSITIVE_X + static_cast<GLenum>(face); }
 
 private:
-    std::shared_ptr<GlState> state_;
     GLuint id_ = 0;
     uint32_t edge_ = 0, levels_ = 0;
     Format format_ = Format::Unknown;
@@ -91,7 +89,16 @@ private:
     std::vector<bool> readonly_;
 };
 
-class GlBuffer final : public Buffer {
+struct UniformUploadCache {
+    GLuint buffer = 0;
+    uint32_t offset = 0;
+    uint32_t version = 0;
+    uint32_t ring_index = 0;
+    uint64_t ring_generation = 0;
+    uint64_t ring_serial = 0;
+};
+
+class GlBuffer final : public Buffer, private GlLiveResource {
 public:
     GlBuffer(const BufferDesc& desc, std::shared_ptr<GlState> state);
     ~GlBuffer() override;
@@ -106,14 +113,19 @@ public:
 
     GLuint id() const { return id_; }
     bool index32() const { return index32_; }
+    const uint8_t* uniform_data() const { return uniform_shadow_.data(); }
+    uint32_t uniform_version() const { return uniform_version_; }
+    UniformUploadCache& uniform_upload_cache() { return uniform_cache_; }
 
 private:
-    std::shared_ptr<GlState> state_;
     GLuint id_ = 0;
     uint32_t size_ = 0;
     BufferKind kind_ = BufferKind::Vertex;
     BufferUsage usage_ = BufferUsage::Static;
     bool index32_ = false;
+    std::vector<uint8_t> uniform_shadow_;
+    uint32_t uniform_version_ = 0;
+    UniformUploadCache uniform_cache_;
     std::vector<uint8_t> staging_;
     uint32_t lock_offset_ = 0;
     uint32_t lock_size_ = 0;
@@ -144,43 +156,45 @@ public:
     GlProgram& operator=(const GlProgram&) = delete;
 
     GLuint id() const { return id_; }
+    void sync_builtin(const float viewport[4], const float inv_viewport[2], int alpha_enabled, int alpha_func,
+                      int alpha_ref, uint64_t generation);
 
 private:
     std::shared_ptr<GlState> state_;
     GLuint id_ = 0;
+    GLint builtin_viewport_ = -1;
+    GLint builtin_inv_viewport_ = -1;
+    GLint builtin_alpha_enabled_ = -1;
+    GLint builtin_alpha_func_ = -1;
+    GLint builtin_alpha_ref_ = -1;
+    bool builtin_valid_ = false;
+    uint64_t builtin_sync_generation_ = 0;
+    float builtin_viewport_cache_[4] = {};
+    float builtin_inv_cache_[2] = {};
+    int builtin_alpha_enabled_cache_ = 0;
+    int builtin_alpha_func_cache_ = 0;
+    int builtin_alpha_ref_cache_ = 0;
 };
 
-class GlPipeline final : public Pipeline {
+class GlPipeline final : public Pipeline, private GlLiveResource {
 public:
     GlPipeline(const PipelineDesc& desc, GlProgram* program, const std::shared_ptr<GlState>& state);
-    ~GlPipeline() override;
+    ~GlPipeline() override = default;
     GlPipeline(const GlPipeline&) = delete;
     GlPipeline& operator=(const GlPipeline&) = delete;
 
     GlProgram* program() const { return program_; }
     const PipelineDesc& desc() const { return desc_; }
-    GLuint vao() const { return vao_; }
     const VertexLayout* layout() const { return desc_.layout; }
-
-    struct LayoutCache {
-        bool valid = false;
-        uint64_t epoch = 0;
-        int32_t base_vertex = 0;
-        GLuint buffers[8] = {};
-        uint32_t offsets[8] = {};
-        uint32_t strides[8] = {};
-    };
-    LayoutCache& layout_cache() { return cache_; }
+    uint64_t layout_hash() const { return layout_hash_; }
 
 private:
-    std::shared_ptr<GlState> state_;
     GlProgram* program_ = nullptr;
     PipelineDesc desc_;
-    GLuint vao_ = 0;
-    LayoutCache cache_;
+    uint64_t layout_hash_ = 0;
 };
 
-class GlRenderTarget final : public RenderTarget {
+class GlRenderTarget final : public RenderTarget, private GlLiveResource {
 public:
     GlRenderTarget(GlTexture* color, uint32_t level, GlTexture* depth, std::shared_ptr<GlState> state);
     GlRenderTarget(GlCubeTexture* cube, CubeFace face, uint32_t level, GlTexture* depth,
@@ -197,7 +211,6 @@ public:
 private:
     void create_attachments(GlTexture* color, GlCubeTexture* cube, CubeFace face, uint32_t level, GlTexture* depth);
 
-    std::shared_ptr<GlState> state_;
     GLuint fbo_ = 0;
     int width_ = 0, height_ = 0;
     GlTexture* color_ = nullptr;

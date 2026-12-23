@@ -189,6 +189,32 @@ void main() {
         device->restore_state(saved);
         check(device->current_target() == device->back_buffer_target(), "restore target");
         check(device->viewport().width == 256 && device->viewport().height == 256, "restore viewport");
+
+        // Resources may be released while still cached in the device shadow or an active state
+        // snapshot. Restoring must not dereference the freed objects.
+        {
+            const StateSnapshot active = device->save_state();
+            auto transient_texture = device->create_texture(TextureDesc{2, 2, 1, Format::RGBA8, false, false});
+            device->set_texture(0, transient_texture.get(), sampler);
+            const StateSnapshot with_texture = device->save_state();
+            transient_texture.reset();
+            device->restore_state(with_texture);
+
+            auto transient_buffer =
+                device->create_buffer(BufferDesc{16, BufferKind::Uniform, BufferUsage::Dynamic, false});
+            device->set_constant_buffer(0, transient_buffer.get());
+            const StateSnapshot with_buffer = device->save_state();
+            transient_buffer.reset();
+            device->restore_state(with_buffer);
+
+            auto transient_pipeline = device->create_pipeline(pipe_desc);
+            device->bind_pipeline(transient_pipeline.get());
+            const StateSnapshot with_pipeline = device->save_state();
+            transient_pipeline.reset();
+            device->restore_state(with_pipeline);
+
+            device->restore_state(active);
+        }
     }
     nfsu::platform::gl_destroy_context(context);
 }

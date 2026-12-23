@@ -25,16 +25,6 @@ Mat4 look_lh(Vec3 forward, Vec3 up) {
 
 }  // namespace
 
-CarEnvironment::CarEnvironment(IDirect3DDevice9* device, UINT edge) : edge_(edge) {
-    if (FAILED(device->CreateCubeTexture(edge, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, cube_.put(),
-                                         nullptr)))
-        throw std::runtime_error("Umgebungs-Cubemap nicht anlegbar (CreateCubeTexture)");
-    // Das Spiel legt je Seite eine Tiefenfläche an (0x71ab84); eine geteilte reicht, die Seiten entstehen nacheinander.
-    if (FAILED(device->CreateDepthStencilSurface(edge, edge, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, depth_.put(),
-                                                 nullptr)))
-        throw std::runtime_error("Tiefenfläche der Umgebungs-Cubemap nicht anlegbar");
-}
-
 Mat4 CarEnvironment::face_view(int face, Vec3 eye, const Mat4& camera_view) {
     // D3D-Regeln je Seite (Blickrichtung, Oben) im Ansichtsraum; so trifft texCUBE(v) genau das Bild in Richtung v.
     static const Vec3 kForward[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -52,8 +42,23 @@ Mat4 CarEnvironment::face_projection() {
     return Mat4::perspective(3.14159265f * 0.5f, 1.0f, 0.5f, 3000.0f);
 }
 
-void CarEnvironment::render(IDirect3DDevice9* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
-                            D3DCOLOR clear_color) {
+#ifdef _WIN32
+CarEnvironment::CarEnvironment(GfxDevice* device, UINT edge) : edge_(edge) {
+    if (FAILED(device->CreateCubeTexture(edge, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, cube_.put(),
+                                         nullptr)))
+        throw std::runtime_error("Umgebungs-Cubemap nicht anlegbar (CreateCubeTexture)");
+    // Das Spiel legt je Seite eine Tiefenfläche an (0x71ab84); eine geteilte reicht, die Seiten entstehen nacheinander.
+    if (FAILED(device->CreateDepthStencilSurface(edge, edge, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, depth_.put(),
+                                                 nullptr)))
+        throw std::runtime_error("Tiefenfläche der Umgebungs-Cubemap nicht anlegbar");
+}
+
+GfxCubeTexture* CarEnvironment::texture() const {
+    return cube_.get();
+}
+
+void CarEnvironment::render(GfxDevice* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
+                            uint32_t clear_color) {
     ComPtr<IDirect3DSurface9> old_target, old_depth;
     device->GetRenderTarget(0, old_target.put());
     device->GetDepthStencilSurface(old_depth.put());
@@ -85,5 +90,47 @@ void CarEnvironment::render(IDirect3DDevice9* device, Vec3 eye, const Mat4& came
     device->SetTransform(D3DTS_VIEW, &old_view);
     device->SetTransform(D3DTS_PROJECTION, &old_proj);
 }
+#else
+CarEnvironment::CarEnvironment(GfxDevice* device, UINT edge) : edge_(edge) {
+    render::CubeTextureDesc cd;
+    cd.edge = edge;
+    cd.mip_levels = 1;
+    cd.format = render::Format::RGBA8;
+    cd.render_target = true;
+    cube_ = device->create_cube_texture(cd);
+    if (!cube_) throw std::runtime_error("Umgebungs-Cubemap nicht anlegbar (CreateCubeTexture)");
+    render::TextureDesc dd;
+    dd.width = edge;
+    dd.height = edge;
+    dd.mip_levels = 1;
+    dd.format = render::Format::Depth24Stencil8;
+    dd.render_target = true;
+    depth_ = device->create_texture(dd);
+    if (!depth_) throw std::runtime_error("Tiefenfläche der Umgebungs-Cubemap nicht anlegbar");
+    for (int face = 0; face < 6; ++face) {
+        face_targets_[size_t(face)] =
+            device->create_cube_render_target(cube_.get(), static_cast<render::CubeFace>(face), 0, depth_.get());
+        if (!face_targets_[size_t(face)]) throw std::runtime_error("Umgebungs-Cubemap-Seite nicht anlegbar");
+    }
+}
+
+GfxCubeTexture* CarEnvironment::texture() const {
+    return cube_.get();
+}
+
+void CarEnvironment::render(GfxDevice* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
+                            uint32_t clear_color) {
+    const render::StateSnapshot saved = device->save_state();
+    const Mat4 projection = face_projection();
+    for (int face = 0; face < 6; ++face) {
+        device->set_render_target(face_targets_[size_t(face)].get());
+        device->set_viewport({0, 0, int(edge_), int(edge_)});
+        device->clear(true, true, false, clear_color, 1.0, 0);
+        const Mat4 view = face_view(face, eye, camera_view);
+        if (draw_world) draw_world(view, projection, face);
+    }
+    device->restore_state(saved);
+}
+#endif
 
 }  // namespace nfsu

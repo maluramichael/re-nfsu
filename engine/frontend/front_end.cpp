@@ -16,7 +16,7 @@ namespace {
 const char* const kTextureFiles[] = {"Global\\GLOBALA.BUN", "Languages\\LanguageTextures.bin", "Global\\GLOBALB.BUN",
                                      "FrontEnd\\FrontB.lzc", "FrontEnd\\MAGAZINE_TEXTURES.BIN"};
 
-TextureCache load_textures(IDirect3DDevice9* device, const std::string& data_dir) {
+TextureCache load_textures(GfxDevice* device, const std::string& data_dir) {
     TextureCache cache(device);
     for (const char* rel : kTextureFiles) {
         const std::vector<TextureImage> images = load_texture_packs(ChunkFile::load(path_join(data_dir, rel)));
@@ -43,7 +43,7 @@ std::vector<Font> load_all_fonts(const std::string& data_dir, const std::string&
 
 }  // namespace
 
-FrontEnd::FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language)
+FrontEnd::FrontEnd(GfxDevice* device, const std::string& data_dir, const std::string& language)
     : device_(device),
       textures_(load_textures(device, data_dir)),
       fonts_(load_all_fonts(data_dir, language)),

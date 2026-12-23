@@ -11,6 +11,7 @@ elseif(APPLE)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|linux)\\.(cpp|h)$")
 else()
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|mac)\\.(cpp|h)$")
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx_gl/")   # Direct3D-9-Emulation: durch den nativen Renderer ersetzt
 endif()
 
 if(WIN32)
@@ -44,7 +45,7 @@ if(WIN32)
     list(APPEND NFSU_SHADER_HEADERS ${out})
   endforeach()
 else()
-  # macOS: dieselben Namen und Felder, aber GLSL-Text aus shaders/gl/ statt Bytecode (engine/gfx_gl/).
+  # macOS/Linux: dieselben Namen und Felder, aber GLSL-Text aus shaders/gl/ statt Bytecode (engine/render/gl/).
   file(GLOB NFSU_SHADER_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/gl/*.glsl)
   set(NFSU_SHADER_HEADERS)
   foreach(src ${NFSU_SHADER_SOURCES})
@@ -70,8 +71,6 @@ add_custom_target(nfsu_shaders DEPENDS ${NFSU_SHADER_HEADERS})
 add_library(nfsu_engine STATIC ${NFSU_ENGINE_SOURCES} ${NFSU_SHADER_HEADERS})
 target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_BINARY_DIR})
 if(NOT WIN32)
-  # Ersatz für <d3d9.h>: die benutzte Teilmenge von Direct3D 9 auf OpenGL 4.1 (engine/gfx_gl/, docs/macos.md).
-  target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/gfx_gl/d3d9_shim)
   if(APPLE)
     target_link_libraries(nfsu_engine PUBLIC "-framework OpenGL" "-framework CoreText" "-framework CoreGraphics"
                                               "-framework CoreFoundation")

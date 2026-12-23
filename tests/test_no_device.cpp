@@ -10,10 +10,14 @@
 namespace nfsu::test {
 
 NFSU_TEST(gfx_no_device_only) {
+#ifdef _WIN32
     check(is_no_device(D3DERR_NOTAVAILABLE) && is_no_device(D3DERR_DEVICELOST),
           "0x8876086A und 0x88760868: kein Gerät");
     check(!is_no_device(D3DERR_INVALIDCALL) && !is_no_device(D3DERR_OUTOFVIDEOMEMORY) && !is_no_device(E_FAIL),
           "jeder andere HRESULT bleibt ein Fehler");
+#else
+    check(true, "kein Direct3D-Gerät auf dieser Plattform");
+#endif
 
     // So schreibt anvils src/test_main.cpp die Datei.
     const std::string before =

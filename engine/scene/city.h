@@ -1,6 +1,4 @@
 #pragma once
-#include <d3d9.h>
-
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -13,6 +11,8 @@
 #include "assets/texture_material.h"
 #include "assets/track_stream.h"
 #include "core/math.h"
+#include "gfx/color.h"
+#include "gfx/gfx_device.h"
 #include "gfx/model.h"
 #include "scene/world_effects.h"
 #include "scene/world_view.h"
@@ -43,11 +43,11 @@ struct CityView {
     // Bei road_reflection >= 2 zeichnet das Spiel die Autos auch in die Spiegelung (0x409580: RenderFrame_DrawCars,
     // DrawShowcaseCarList für Ansicht 0x7405e0). Wird aufgerufen, während das Spiegelziel gebunden ist und
     // D3DTS_VIEW/PROJECTION gesetzt sind; die Weltmatrix spiegelt man mit reflected_placement_matrix.
-    std::function<void(IDirect3DDevice9*)> draw_reflected_cars;
+    std::function<void(GfxDevice*)> draw_reflected_cars;
     // Autos der Spieleransicht. RenderFrameMain 0x409580 zeichnet sie nach der Welt und vor den Lampen-Flares;
     // gesetzt ruft draw sie an dieser Stelle (feste Pipeline aktiv, VIEW/PROJECTION gesetzt). Ohne Rückruf
     // zeichnet der Aufrufer die Autos nach draw, dann liegen sie über den Flares.
-    std::function<void(IDirect3DDevice9*)> draw_cars;
+    std::function<void(GfxDevice*)> draw_cars;
     // Set: draws the lamp flares of the player view through it (RaceEffects::flare_layer, light streaks 0x409b70).
     std::function<void(const std::function<void()>&)> flare_layer;
 };
@@ -88,23 +88,25 @@ class City {
 public:
     // Ohne Streckendaten (bisherige Schnittstelle von app/main.cpp): die ganze STREAM-Datei,
     // keine Grenzpolygone, also alle Sektionen außer den Rennüberlagerungen 2601..2699, kein Himmel.
-    City(IDirect3DDevice9* device, TextureCache& textures, const std::string& stream_path);
+    City(GfxDevice* device, TextureCache& textures, const std::string& stream_path);
 
     // Mit Strecke: Region aus GLOBALB.BUN (0x34201), Streamingtabellen aus Tracks/TRACKB<id>.lzc,
     // Blöcke aus Tracks/STREAM<region>.BUN und STREAM<region>_<id>.BUN, Himmel aus TEX<id>TRACK.BIN,
     // Lampen-Flares aus TRACKB (0x80135100).
-    City(IDirect3DDevice9* device, TextureCache& textures, const std::string& data_dir, int track_id);
+    City(GfxDevice* device, TextureCache& textures, const std::string& data_dir, int track_id);
     ~City();
     City(const City&) = delete;
     City& operator=(const City&) = delete;
 
     // Setzt D3DTS_VIEW und D3DTS_PROJECTION aus view; sie bleiben danach gesetzt (für das Auto). Danach ist
     // wieder die feste Pipeline aktiv (keine Shader, Stufen 1..3 ohne Textur).
-    void draw(IDirect3DDevice9* device, const TextureCache& textures, const CityView& view);
+    void draw(GfxDevice* device, const TextureCache& textures, const CityView& view);
 
+#ifdef _WIN32
     // Bisherige Schnittstelle: Ansicht und Projektion vom Gerät (GetTransform), Spieleransicht vorwärts.
     // max_distance gilt für den nächsten Punkt des Platzierungsquaders.
-    void draw(IDirect3DDevice9* device, const TextureCache& textures, Vec3 eye, float max_distance);
+    void draw(GfxDevice* device, const TextureCache& textures, Vec3 eye, float max_distance);
+#endif
 
     // Vor IDirect3DDevice9::Reset aufrufen (Fenstergröße, verlorenes Gerät): gibt das Spiegelziel in
     // D3DPOOL_DEFAULT frei; das nächste draw legt es neu an.
@@ -120,7 +122,7 @@ public:
     float height_near(Vec3 p) const;
 
     // Löschfarbe vor jedem Bild: schwarz (RenderFrame 0x40a76a: Clear(0, 0, 7, esi = 0, 1.0, 0)).
-    static D3DCOLOR clear_color() { return D3DCOLOR_XRGB(0, 0, 0); }
+    static Color clear_color() { return color_xrgb(0, 0, 0); }
 
     size_t section_count() const { return sections_.size(); }
     size_t model_count() const { return models_.size(); }
@@ -134,7 +136,7 @@ public:
     size_t lamp_count() const;
     size_t texture_animation_count() const { return animations_.size(); }
     // Spiegelziel des letzten Bilds (für Bildbelege), nullptr ohne Spiegelung.
-    IDirect3DTexture9* reflection_texture() const;
+    GfxTexture* reflection_texture() const;
 
 private:
     struct Slot {
@@ -180,7 +182,7 @@ private:
     };
     struct FrameState;
 
-    void load_block(IDirect3DDevice9* device, TextureCache& textures, const ChunkFile& file);
+    void load_block(GfxDevice* device, TextureCache& textures, const ChunkFile& file);
     void resolve_models();
     void count_missing_textures(const TextureCache& textures);
     bool section_wanted(int16_t id) const;
@@ -188,12 +190,19 @@ private:
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
-    void draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
+#ifdef _WIN32
+    void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
                     bool reflection_pass);
-    void draw_sky(IDirect3DDevice9* device, const FrameState& f, const CityView& view);
-    size_t draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int boundary, int mode);
+    void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
+    size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
+    void restore_fixed_pipeline(GfxDevice* device);
+#else
+    void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
+                    bool reflection_pass, bool depth_test = true, bool depth_write = true);
+    void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
+    size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
+#endif
     void update_texture_animation(float seconds);
-    void restore_fixed_pipeline(IDirect3DDevice9* device);
 
     std::unordered_map<uint32_t, std::unique_ptr<Model>> models_;
     std::unordered_map<int16_t, Section> sections_;

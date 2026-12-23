@@ -27,7 +27,9 @@ void GlState::init(bool debug) {
     array_buffer_ = static_cast<GLuint>(v);
     gl.glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &v);
     element_buffer_ = static_cast<GLuint>(v);
-    array_known_ = element_known_ = true;
+    gl.glGetIntegerv(GL_UNIFORM_BUFFER_BINDING, &v);
+    uniform_buffer_ = static_cast<GLuint>(v);
+    array_known_ = element_known_ = uniform_known_ = true;
 
     gl.glGetIntegerv(GL_CURRENT_PROGRAM, &v);
     program_ = static_cast<GLuint>(v);
@@ -178,20 +180,20 @@ void GlState::set_blend_color(float r, float g, float b, float a) {
 }
 
 void GlState::set_cull(CullMode mode) {
-    if (cull_ != mode) {
+    if (cull_ == mode) return;
+    if ((cull_ == CullMode::None) != (mode == CullMode::None)) {
         call();
         if (mode == CullMode::None)
             api_->glDisable(GL_CULL_FACE);
         else
             api_->glEnable(GL_CULL_FACE);
-        cull_ = mode;
-        changed(Counter::Pipeline);
     }
-    if (mode == CullMode::Back) {
-        api_->glCullFace(GL_BACK);
-    } else if (mode == CullMode::Front) {
-        api_->glCullFace(GL_FRONT);
+    if (mode != CullMode::None) {
+        call();
+        api_->glCullFace(mode == CullMode::Back ? GL_BACK : GL_FRONT);
     }
+    cull_ = mode;
+    changed(Counter::Pipeline);
 }
 
 void GlState::set_color_mask(bool r, bool g, bool b, bool a) {
@@ -229,98 +231,8 @@ void GlState::set_clear_stencil(int stencil) {
     clear_stencil_ = stencil;
 }
 
-void GlState::use_program(GLuint program) {
-    if (program_known_ && program_ == program) return;
-    call();
-    api_->glUseProgram(program);
-    program_ = program;
-    program_known_ = true;
-    changed(Counter::Program);
-}
-
-void GlState::bind_vao(GLuint vao) {
-    if (vao_known_ && vao_ == vao) return;
-    call();
-    api_->glBindVertexArray(vao);
-    vao_ = vao;
-    vao_known_ = true;
-    element_known_ = false;
-    changed(Counter::Buffer);
-}
-
-void GlState::bind_buffer(GLenum target, GLuint buffer) {
-    if (target == GL_ARRAY_BUFFER) {
-        if (array_known_ && array_buffer_ == buffer) return;
-        call();
-        api_->glBindBuffer(target, buffer);
-        array_buffer_ = buffer;
-        array_known_ = true;
-    } else if (target == GL_ELEMENT_ARRAY_BUFFER) {
-        if (element_known_ && element_buffer_ == buffer) return;
-        call();
-        api_->glBindBuffer(target, buffer);
-        element_buffer_ = buffer;
-        element_known_ = true;
-    } else {
-        call();
-        api_->glBindBuffer(target, buffer);
-    }
-    changed(Counter::Buffer);
-}
-
-void GlState::active_texture(int unit) {
-    if (unit == active_unit_) return;
-    call();
-    api_->glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(unit));
-    active_unit_ = unit;
-    changed(Counter::Texture);
-}
-
-GLuint GlState::texture_binding(int unit, GLenum target) const {
-    if (unit < 0 || unit >= kTextureUnits) return 0;
-    return target == GL_TEXTURE_CUBE_MAP ? units_[size_t(unit)].cube : units_[size_t(unit)].tex2d;
-}
-
-void GlState::bind_texture_unit(int unit, GLenum target, GLuint texture) {
-    if (unit < 0 || unit >= kTextureUnits) return;
-    active_texture(unit);
-    Unit& u = units_[size_t(unit)];
-    GLuint& slot = target == GL_TEXTURE_CUBE_MAP ? u.cube : u.tex2d;
-    if (slot == texture) return;
-    call();
-    api_->glBindTexture(target, texture);
-    slot = texture;
-    changed(Counter::Texture);
-}
-
-void GlState::bind_sampler(int unit, GLuint sampler) {
-    if (unit < 0 || unit >= kTextureUnits) return;
-    Unit& u = units_[size_t(unit)];
-    if (u.sampler == sampler) return;
-    call();
-    api_->glBindSampler(static_cast<GLuint>(unit), sampler);
-    u.sampler = sampler;
-    changed(Counter::Sampler);
-}
-
-void GlState::bind_uniform_buffer(int slot, GLuint buffer, uint32_t offset, uint32_t size) {
-    if (slot < 0 || slot >= kUniformSlots) return;
-    UniformSlot& s = uniform_slots_[size_t(slot)];
-    if (s.valid && s.buffer == buffer && s.offset == offset && s.size == size) return;
-    call();
-    if (offset == 0 && size == 0)
-        api_->glBindBufferBase(GL_UNIFORM_BUFFER, static_cast<GLuint>(slot), buffer);
-    else
-        api_->glBindBufferRange(GL_UNIFORM_BUFFER, static_cast<GLuint>(slot), buffer, static_cast<GLintptr>(offset),
-                                static_cast<GLsizeiptr>(size));
-    s.buffer = buffer;
-    s.offset = offset;
-    s.size = size;
-    s.valid = true;
-    changed(Counter::Buffer);
-}
-
 void GlState::forget_texture(GLuint id) {
+    ++texture_epoch_;
     for (Unit& u : units_) {
         if (u.tex2d == id) u.tex2d = 0;
         if (u.cube == id) u.cube = 0;
@@ -349,6 +261,7 @@ void GlState::forget_vao(GLuint id) {
 void GlState::forget_buffer(GLuint id) {
     if (array_buffer_ == id) array_buffer_ = 0;
     if (element_buffer_ == id) element_buffer_ = 0;
+    if (uniform_buffer_ == id) uniform_buffer_ = 0;
     for (UniformSlot& s : uniform_slots_)
         if (s.valid && s.buffer == id) s.valid = false;
     ++buffer_epoch_;

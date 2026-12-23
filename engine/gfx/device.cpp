@@ -9,6 +9,11 @@
 #include "core/file.h"
 #include "core/log.h"
 
+#ifndef _WIN32
+#include "platform/gl_context.h"
+#include "render/device.h"
+#endif
+
 namespace nfsu {
 namespace {
 
@@ -24,12 +29,6 @@ IDirect3D9* create_d3d9() {
     if (!create) throw std::runtime_error("d3d9.dll has no Direct3DCreate9: please install DirectX 9.0c");
     return create(D3D_SDK_VERSION);
 }
-#else
-// macOS und Linux: die Teilmenge von Direct3D 9 auf OpenGL (engine/gfx_gl/).
-IDirect3D9* create_d3d9() {
-    return Direct3DCreate9(D3D_SDK_VERSION);
-}
-#endif
 
 // Gerät ohne Rastern (D3DDEVTYPE_NULLREF, Teil der normalen Laufzeit): nimmt alle Aufrufe an und zeichnet nichts. Bei
 // gesperrtem Bildschirm oder im Ruhezustand gibt Direct3D 9 kein HAL-Gerät her (D3DERR_NOTAVAILABLE), unbeaufsichtigte
@@ -45,10 +44,12 @@ HRESULT create_null_device(IDirect3D9& d3d, HWND window, D3DPRESENT_PARAMETERS& 
     }
     return hr;
 }
+#endif
 
 }  // namespace
 
-Device::Device(HWND window, int width, int height, WithoutGpu without_gpu) {
+#ifdef _WIN32
+Device::Device(HWND window, int width, int height, WithoutGpu without_gpu) : width_(width), height_(height) {
     d3d_ = ComPtr<IDirect3D9>(create_d3d9());
     if (!d3d_) throw std::runtime_error("Direct3DCreate9 failed (is DirectX 9.0c installed?)");
 
@@ -134,7 +135,6 @@ bool Device::read_back_buffer(std::vector<uint8_t>& bgra) {
 bool Device::save_screenshot(const std::string& path) {
     std::vector<uint8_t> bgra;
     if (!read_back_buffer(bgra)) return false;
-
     const uint32_t w = uint32_t(width()), h = uint32_t(height()), row = (w * 3 + 3) & ~3u;
     if (bgra.size() != size_t(w) * h * 4) return false;
     std::vector<uint8_t> bmp(54 + size_t(row) * h);
@@ -150,15 +150,14 @@ bool Device::save_screenshot(const std::string& path) {
     bmp[28] = 24;
     for (uint32_t y = 0; y < h; ++y) {
         const uint8_t* src = &bgra[size_t(y) * w * 4];
-        uint8_t* dst = &bmp[54 + size_t(h - 1 - y) * row];  // BMP läuft von unten nach oben
+        uint8_t* dst = &bmp[54 + size_t(h - 1 - y) * row];
         for (uint32_t x = 0; x < w; ++x) std::memcpy(dst + x * 3, src + x * 4, 3);
     }
-
     return write_file(path, bmp.data(), bmp.size());
 }
 
 void Device::resize(int width, int height) {
-    if (exclusive()) return;  // das Popup-Fenster meldet WM_SIZE, der Vollbildmodus bleibt
+    if (exclusive()) return;
     params_.BackBufferWidth = static_cast<UINT>(width);
     params_.BackBufferHeight = static_cast<UINT>(height);
     if (FAILED(device_->Reset(&params_))) log_line("Reset nach Größenänderung fehlgeschlagen, später erneut");
@@ -172,10 +171,15 @@ bool Device::set_windowed(int width, int height) {
     params_.BackBufferHeight = static_cast<UINT>(height);
     const HRESULT hr = device_->Reset(&params_);
     if (FAILED(hr)) log_line("Reset ins Fenster %dx%d fehlgeschlagen, HRESULT %ld", width, height, long(hr));
+    if (SUCCEEDED(hr)) {
+        exclusive_ = false;
+        width_ = width;
+        height_ = height;
+    }
     return SUCCEEDED(hr);
 }
 
-bool Device::find_mode(int width, int height, D3DDISPLAYMODE& out) const {
+bool Device::find_mode(int width, int height, DisplayMode& out) const {
     const UINT n = d3d_->GetAdapterModeCount(D3DADAPTER_DEFAULT, D3DFMT_X8R8G8B8);
     bool found = false;
     long best = 0;
@@ -193,7 +197,7 @@ bool Device::find_mode(int width, int height, D3DDISPLAYMODE& out) const {
     return found;
 }
 
-bool Device::set_exclusive(const D3DDISPLAYMODE& mode) {
+bool Device::set_exclusive(const DisplayMode& mode) {
     const D3DPRESENT_PARAMETERS old = params_;
     params_.Windowed = FALSE;
     params_.BackBufferFormat = D3DFMT_X8R8G8B8;
@@ -201,7 +205,12 @@ bool Device::set_exclusive(const D3DDISPLAYMODE& mode) {
     params_.BackBufferHeight = mode.Height;
     params_.FullScreen_RefreshRateInHz = mode.RefreshRate;
     const HRESULT hr = device_->Reset(&params_);
-    if (SUCCEEDED(hr)) return true;
+    if (SUCCEEDED(hr)) {
+        exclusive_ = true;
+        width_ = int(mode.Width);
+        height_ = int(mode.Height);
+        return true;
+    }
     log_line("Vollbild %ux%u %u Hz abgelehnt, HRESULT %ld", mode.Width, mode.Height, mode.RefreshRate, long(hr));
     params_ = old;
     params_.Windowed = TRUE;
@@ -210,5 +219,59 @@ bool Device::set_exclusive(const D3DDISPLAYMODE& mode) {
     device_->Reset(&params_);
     return false;
 }
+#else
+Device::Device(HWND window, int width, int height, WithoutGpu without_gpu) : width_(width), height_(height) {
+    context_ = platform::gl_create_context(window);
+    const bool null_ok = without_gpu == WithoutGpu::NullDevice;
+    if (!context_) {
+        if (!null_ok) throw NoDeviceError("Kein OpenGL-4.1-Core-Kontext verfuegbar");
+        log_line("Grafik: kein OpenGL-Kontext, Gerät ohne Rastern");
+    }
+    device_ = render::create_device(null_ok && !context_);
+    device_->resize(width_, height_);
+}
+
+Device::~Device() {
+    device_.reset();
+    if (context_) platform::gl_destroy_context(context_);
+}
+
+bool Device::begin_frame(uint32_t clear_argb) {
+    return device_->begin_frame(clear_argb);
+}
+
+void Device::end_frame(bool present) {
+    device_->end_frame(present);
+}
+
+void Device::resize(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    width_ = width;
+    height_ = height;
+    device_->resize(width, height);
+}
+
+bool Device::set_windowed(int width, int height) {
+    exclusive_ = false;
+    resize(width, height);
+    return true;
+}
+
+bool Device::find_mode(int, int, DisplayMode&) const {
+    return false;
+}
+
+bool Device::set_exclusive(const DisplayMode&) {
+    return false;
+}
+
+bool Device::read_back_buffer(std::vector<uint8_t>& bgra) {
+    return device_->read_back_buffer(bgra);
+}
+
+bool Device::save_screenshot(const std::string& path) {
+    return device_->save_screenshot(path);
+}
+#endif
 
 }  // namespace nfsu

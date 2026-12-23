@@ -1,12 +1,17 @@
 #pragma once
-#include <d3d9.h>
-
 #include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "gfx/gfx_device.h"
+#include "platform/os.h"
+#ifdef _WIN32
+#include <d3d9.h>
 #include "gfx/com_ptr.h"
+#else
+#include <memory>
+#endif
 
 namespace nfsu {
 
@@ -15,9 +20,18 @@ namespace nfsu {
 struct NoDeviceError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+#ifdef _WIN32
 constexpr bool is_no_device(HRESULT hr) {
     return hr == D3DERR_NOTAVAILABLE || hr == D3DERR_DEVICELOST;
 }
+using DisplayMode = D3DDISPLAYMODE;
+#else
+using DisplayMode = struct DisplayModeData {
+    unsigned int Width = 0;
+    unsigned int Height = 0;
+    unsigned int RefreshRate = 0;
+};
+#endif
 // Exitcode von nfsu_validate bei NoDeviceError. Nicht 3: damit endet auch abort().
 constexpr int kExitNoDevice = 77;
 
@@ -26,11 +40,19 @@ constexpr int kExitNoDevice = 77;
 enum class WithoutGpu { Fail, NullDevice };
 
 // Direct3D-9-Gerät im Fenster. Ressourcen liegen in D3DPOOL_MANAGED und überstehen ein Reset.
+// Auf macOS und Linux steckt dahinter das native Render-Gerät (engine/render/), die Oberfläche bleibt gleich.
 class Device {
 public:
+#ifdef _WIN32
     Device(HWND window, int width, int height, WithoutGpu without_gpu = WithoutGpu::Fail);
-
     IDirect3DDevice9* get() const { return device_.get(); }
+#else
+    Device(HWND window, int width, int height, WithoutGpu without_gpu = WithoutGpu::Fail);
+    ~Device();
+    Device(const Device&) = delete;
+    Device& operator=(const Device&) = delete;
+    GfxDevice* get() const { return device_.get(); }
+#endif
 
     // false, wenn das Gerät gerade verloren ist und dieses Bild ausfallen muss.
     bool begin_frame(uint32_t clear_argb);
@@ -43,24 +65,35 @@ public:
     // set_windowed: Fenster oder randlos, Bildpuffer width x height. set_exclusive: echter Vollbildmodus, der
     // nächste vorhandene in X8R8G8B8 (find_mode). false: Reset abgelehnt, das Gerät ist dann wieder im Fenster.
     bool set_windowed(int width, int height);
-    bool set_exclusive(const D3DDISPLAYMODE& mode);
-    bool find_mode(int width, int height, D3DDISPLAYMODE& out) const;
-    bool exclusive() const { return !params_.Windowed; }
+    bool set_exclusive(const DisplayMode& mode);
+    bool find_mode(int width, int height, DisplayMode& out) const;
+    bool exclusive() const { return exclusive_; }
 
     // Schreibt den aktuellen Bildpuffer als 24-Bit-BMP (nach end_frame aufrufen). false bei Fehler.
     bool save_screenshot(const std::string& path);
     // Der Bildpuffer als BGRA, Zeilen von oben nach unten. false bei Fehler.
     bool read_back_buffer(std::vector<uint8_t>& bgra);
 
-    int width() const { return static_cast<int>(params_.BackBufferWidth); }
-    int height() const { return static_cast<int>(params_.BackBufferHeight); }
+    int width() const { return width_; }
+    int height() const { return height_; }
 
 private:
+#ifdef _WIN32
     bool try_restore();
 
     ComPtr<IDirect3D9> d3d_;
     ComPtr<IDirect3DDevice9> device_;
     D3DPRESENT_PARAMETERS params_ = {};
+    int width_ = 0;
+    int height_ = 0;
+    bool exclusive_ = false;
+#else
+    std::unique_ptr<GfxDevice> device_;
+    void* context_ = nullptr;
+    int width_ = 0;
+    int height_ = 0;
+    bool exclusive_ = false;
+#endif
 };
 
 }  // namespace nfsu

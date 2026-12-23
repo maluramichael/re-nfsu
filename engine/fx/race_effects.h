@@ -9,8 +9,6 @@
 //   ... Autos ...
 //   fx.draw_overlays(view, projection, w);   // Partikel 0x404110, dann Lichtschein 0x56d8d0/0x5447c0
 //   fx.end_scene();                          // Szene -> Bildpuffer (0x40a580)
-#include <d3d9.h>
-
 #include <functional>
 #include <memory>
 #include <string>
@@ -23,6 +21,7 @@
 #include "fx/particle_system.h"
 #include "fx/post_process.h"
 #include "fx/speed_blur.h"
+#include "gfx/gfx_device.h"
 
 namespace nfsu {
 class Vehicle;
@@ -64,7 +63,7 @@ CarMarkers load_car_markers(const std::string& car_dir, const std::string& car,
 
 class RaceEffects {
 public:
-    RaceEffects(IDirect3DDevice9* device, const std::string& data_dir, EffectsOptions options = {});
+    RaceEffects(GfxDevice* device, const std::string& data_dir, EffectsOptions options = {});
     ~RaceEffects();
 
     // Lichter und Auspuffmarker eines Autos (Index wie in update) aus Cars/<car>/GEOMETRY.BIN, nur Marker der
@@ -91,7 +90,7 @@ public:
     void flare_layer(const std::function<void()>& draw_flares);
     void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width);
     void end_scene();
-    void release_device_objects() { post_.release(); }  // vor IDirect3DDevice9::Reset
+    void release_device_objects() { post_.release(); }  // vor IDirect3DDevice9::Reset (Windows) / Größenänderung
 
     const SpeedBlurFrame& blur_frame() const { return frame_; }
     const ParticleSystem& particles() const { return system_; }
@@ -104,7 +103,7 @@ private:
     void draw_flares(const Mat4& view, const Mat4& view_proj, float focal_pixels);
     void log_status(float dt);  // jede Sekunde eine Zeile ins Log (Tempo, Unschärfe, Partikel, Schlupf, Schein)
 
-    IDirect3DDevice9* device_;
+    GfxDevice* device_;
     EffectsOptions options_;
     std::string car_dir_;
     std::vector<ParticleEmitterDef> defs_;

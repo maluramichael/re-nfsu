@@ -6,8 +6,6 @@
 //   hud::Hud hud(d3d, data_dir, 1001);
 //   hud.set_car(max_rpm, redline_rpm);          // einmal je Auto (Zifferblatt, 0x432a30)
 //   jedes Bild: hud.update(state, dt); ... Szene ...; hud.draw(w, h);  (zwischen begin_frame und end_frame)
-#include <d3d9.h>
-
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,6 +15,7 @@
 #include "frontend/font.h"
 #include "frontend/language.h"
 #include "frontend/song_chyron.h"
+#include "gfx/gfx_device.h"
 #include "gfx/texture_cache.h"
 #include "gfx/viewport.h"
 #include "hud/hud_model.h"
@@ -27,7 +26,7 @@ namespace nfsu::hud {
 
 class Hud {
 public:
-    Hud(IDirect3DDevice9* device, const std::string& data_dir, int track_id, const HudSettings& settings = {},
+    Hud(GfxDevice* device, const std::string& data_dir, int track_id, const HudSettings& settings = {},
         const std::string& language = "English");
 
     void set_car(float max_rpm, float redline_rpm);
@@ -53,7 +52,7 @@ public:
 private:
     void build_map();
 
-    [[maybe_unused]] IDirect3DDevice9* device_;
+    [[maybe_unused]] GfxDevice* device_;
     TextureCache textures_;
     std::vector<frontend::Font> fonts_;
     frontend::LanguageTable language_;
