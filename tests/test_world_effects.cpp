@@ -344,11 +344,7 @@ bool save_texture(IDirect3DDevice9* d3d, IDirect3DTexture9* tex, const std::stri
         for (uint32_t x = 0; x < w; ++x) std::memcpy(d + x * 3, s + x * 4, 3);
     }
     copy->UnlockRect();
-    FILE* f = std::fopen(path.c_str(), "wb");
-    if (!f) return false;
-    const bool ok = std::fwrite(bmp.data(), 1, bmp.size(), f) == bmp.size();
-    std::fclose(f);
-    return ok;
+    return write_file(path, bmp.data(), bmp.size());
 }
 
 }  // namespace

@@ -4,7 +4,6 @@
 #include <shellapi.h>
 
 #include <algorithm>
-#include <fstream>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -15,6 +14,7 @@
 #include "config/bindings.h"
 #include "config/settings.h"
 #include "core/background.h"
+#include "core/file.h"
 #include "nfsu_launcher.h"
 #include "re/launcher/command.h"
 #include "temp_folder.h"
@@ -92,10 +92,7 @@ NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
     std::string source = __FILE__;
     source = source.substr(0, source.find_last_of("\\/"));
     source = source.substr(0, source.find_last_of("\\/")) + "/app/options.cpp";
-    std::ifstream file(source, std::ios::binary);
-    std::ostringstream text;
-    text << file.rdbuf();
-    const std::string code = text.str();
+    const std::string code = read_text_file(source).value_or(std::string());
     const std::regex pattern("a == \"(-[a-z-]+)\"");
     std::vector<std::string> switches;
     for (std::sregex_iterator it(code.begin(), code.end(), pattern), end; it != end; ++it) switches.push_back((*it)[1]);

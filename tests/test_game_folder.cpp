@@ -1,7 +1,6 @@
 // Prüfung und Suche des Spielordners (engine/config/game_folder.h), gemeinsam für Launcher und Setup.
 #include "platform/os.h"
 
-#include <cstdio>
 #include <string>
 
 #include "check.h"
@@ -13,10 +12,7 @@ namespace nfsu::test {
 namespace {
 
 void write_text(const std::string& path, const char* text) {
-    if (FILE* f = std::fopen(path.c_str(), "wb")) {
-        std::fputs(text, f);
-        std::fclose(f);
-    }
+    write_text_file(path, text ? text : "");
 }
 
 // Legt die Ordner über der Datei an (zwei Ebenen unter root reichen für die Pflichtdateien).

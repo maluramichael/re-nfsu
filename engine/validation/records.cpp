@@ -81,18 +81,16 @@ std::vector<Record> read_records(const std::string& path) {
     return out;
 }
 
-RecordWriter::RecordWriter(const std::string& path) : file_(std::fopen(path.c_str(), "wb")) {
-    if (!file_) throw std::runtime_error("Ergebnisdatei nicht schreibbar: " + path);
+RecordWriter::RecordWriter(const std::string& path) : path_(path), file_(path) {
+    if (!file_.is_open()) throw std::runtime_error("Ergebnisdatei nicht schreibbar: " + path);
 }
 
-RecordWriter::~RecordWriter() {
-    if (file_) std::fclose(file_);
-}
+RecordWriter::~RecordWriter() = default;
 
 void RecordWriter::write(const Record& r) {
     const std::string line = format_record(r) + "\n";
-    std::fwrite(line.data(), 1, line.size(), file_);
-    std::fflush(file_);
+    if (!file_.write(line.data(), line.size()) || !file_.flush())
+        throw std::runtime_error("Ergebnisdatei nicht schreibbar: " + path_);
 }
 
 }  // namespace nfsu::validation

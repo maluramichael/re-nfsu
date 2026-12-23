@@ -1,6 +1,5 @@
 #include "autopilot_snapshot.h"
 
-#include <fstream>
 #include <stdexcept>
 
 #include "core/file.h"
@@ -16,8 +15,7 @@ void restore_snapshot(const Options& options) {
     if (!copy_file(from, path_join(options.profile_dir, "profile-Autopilot.txt"), true))
         throw std::runtime_error("-autopilot-from " + n + ": no snapshot " + from +
                                  ", drive a run up to that event first");
-    std::ofstream list(path_join(options.profile_dir, "profiles.txt"), std::ios::binary);
-    list << "Autopilot\n";
+    write_text_file(path_join(options.profile_dir, "profiles.txt"), "Autopilot\n");
     log_line("Autopilot: beginnt mit dem Spielstand vor Event %s", n.c_str());
 }
 

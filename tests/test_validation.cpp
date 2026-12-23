@@ -1,10 +1,12 @@
 // Validierungsbausteine (engine/validation): Ergebnisformat, Szenario-Parser, PNG, Bestand und Dateiprüfung
 // gegen echte Spieldateien.
+#include <stdexcept>
 #include <string>
 
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "temp_folder.h"
 #include "validation/file_check.h"
 #include "validation/inventory.h"
 #include "validation/png.h"
@@ -21,6 +23,38 @@ NFSU_TEST(validation_records_roundtrip) {
     const Record back = parse_record(format_record(r));
     check(back == r, "Ergebnissatz: Felder mit Tab, Umbruch und Rückstrich überstehen Hin und Zurück");
     check(format_record(r).find('\n') == std::string::npos, "Ergebnissatz: eine Zeile");
+}
+
+NFSU_TEST(validation_record_writer) {
+    const nfsu::test::TempFolder dir("nfsu_test_records");
+    const std::string path = dir.file("records.txt");
+    {
+        RecordWriter writer(path);
+        writer.write({"run", "0/1", "x"});
+        writer.write({"issue", "tab\there"});
+    }
+    const std::vector<Record> records = read_records(path);
+    check(records.size() == 2 && records[0] == Record({"run", "0/1", "x"}) &&
+              records[1] == Record({"issue", "tab\there"}),
+          "RecordWriter: records survive write and read");
+
+    bool open_failed = false;
+    try {
+        RecordWriter bad(dir.file("missing/records.txt"));
+    } catch (const std::runtime_error& e) {
+        open_failed = std::string(e.what()).find("Ergebnisdatei") != std::string::npos;
+    }
+    check(open_failed, "RecordWriter: unwritable file throws with a message");
+#ifdef __linux__
+    bool write_failed = false;
+    try {
+        RecordWriter full("/dev/full");
+        full.write({"issue", "x"});
+    } catch (const std::runtime_error&) {
+        write_failed = true;
+    }
+    check(write_failed, "RecordWriter: write failure is reported");
+#endif
 }
 
 NFSU_TEST(validation_shard) {

@@ -1,7 +1,6 @@
 #include "career_store.h"
 
-#include <fstream>
-#include <sstream>
+#include <optional>
 
 #include "assets/chunk.h"
 #include "core/background.h"
@@ -38,11 +37,8 @@ std::unique_ptr<CareerStore> CareerStore::open(const Options& opt) {
         log_line("Karriere: Hintergrundmodus, kein Spielstand");
         return store;
     }
-    std::ifstream f(store->path, std::ios::binary);
-    if (f) {
-        std::ostringstream text;
-        text << f.rdbuf();
-        if (store->career->load(text.str()))
+    if (const std::optional<std::string> text = read_text_file(store->path)) {
+        if (store->career->load(*text))
             log_line("Karriere: Spielstand %s, Bargeld %.0f, Auto %s", store->path.c_str(), store->career->cash(),
                      store->career->car().c_str());
         else
@@ -64,9 +60,8 @@ void CareerStore::save() const {
     // Auch ohne Karriere: die Autos aus CUSTOMIZE RIDE und die Style-Punkte aus dem Schnellrennen.
     if (path.empty() || !career || (!career->active() && career->garage().empty() && career->style_points() == 0))
         return;
-    std::ofstream f(path, std::ios::binary | std::ios::trunc);
-    if (f) f << career->save();
-    log_line("Karriere: %s %s", f ? "gespeichert in" : "nicht schreibbar:", path.c_str());
+    const bool ok = write_text_file(path, career->save());
+    log_line("Karriere: %s %s", ok ? "gespeichert in" : "nicht schreibbar:", path.c_str());
 }
 
 }  // namespace nfsu::app

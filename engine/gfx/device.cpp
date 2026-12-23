@@ -1,12 +1,12 @@
 #include "gfx/device.h"
 
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "core/file.h"
 #include "core/log.h"
 
 namespace nfsu {
@@ -154,11 +154,7 @@ bool Device::save_screenshot(const std::string& path) {
         for (uint32_t x = 0; x < w; ++x) std::memcpy(dst + x * 3, src + x * 4, 3);
     }
 
-    FILE* f = std::fopen(path.c_str(), "wb");
-    if (!f) return false;
-    const bool ok = std::fwrite(bmp.data(), 1, bmp.size(), f) == bmp.size();
-    std::fclose(f);
-    return ok;
+    return write_file(path, bmp.data(), bmp.size());
 }
 
 void Device::resize(int width, int height) {

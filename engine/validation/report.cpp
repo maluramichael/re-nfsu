@@ -3,10 +3,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <memory>
 #include <stdexcept>
 
 #include "assets/chunk_ids.h"
+#include "core/file.h"
 
 namespace nfsu::validation {
 namespace {
@@ -463,9 +463,7 @@ std::string Report::to_html(double low_coverage) const {
 }
 
 void write_text_file(const std::string& path, const std::string& text) {
-    std::unique_ptr<FILE, int (*)(FILE*)> f(std::fopen(path.c_str(), "wb"), &std::fclose);
-    if (!f || std::fwrite(text.data(), 1, text.size(), f.get()) != text.size())
-        throw std::runtime_error("Datei nicht schreibbar: " + path);
+    if (!nfsu::write_text_file(path, text)) throw std::runtime_error("Datei nicht schreibbar: " + path);
 }
 
 }  // namespace nfsu::validation
