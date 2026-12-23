@@ -2,7 +2,12 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <cstdio>
+#include <limits>
+#include <optional>
+
+#include "core/file_internal.h"
 
 namespace nfsu {
 
@@ -45,6 +50,10 @@ bool make_directory(const std::string& path) {
     return CreateDirectoryA(path.c_str(), nullptr) != 0 || GetLastError() == ERROR_ALREADY_EXISTS;
 }
 
+bool remove_directory(const std::string& path) {
+    return RemoveDirectoryA(path.c_str()) != 0;
+}
+
 bool remove_file(const std::string& path) {
     return DeleteFileA(path.c_str()) != 0;
 }
@@ -75,5 +84,22 @@ std::string exe_directory() {
 std::string program_directory() {
     return exe_directory();
 }
+
+namespace detail {
+
+// _fseeki64/_ftelli64 on XP only work with the statically linked runtime (/MT in CMakeLists.txt), not msvcrt.dll.
+bool seek_file(std::FILE* file, uint64_t offset, SeekOrigin origin) {
+    if (offset > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) return false;
+    const int whence = origin == SeekOrigin::Begin ? SEEK_SET : SEEK_END;
+    return ::_fseeki64(file, static_cast<int64_t>(offset), whence) == 0;
+}
+
+std::optional<uint64_t> tell_file(std::FILE* file) {
+    const int64_t pos = ::_ftelli64(file);
+    if (pos < 0) return std::nullopt;
+    return static_cast<uint64_t>(pos);
+}
+
+}  // namespace detail
 
 }  // namespace nfsu

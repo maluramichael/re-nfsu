@@ -8,8 +8,6 @@
 #endif
 
 #include <cstdlib>
-#include <fstream>
-#include <sstream>
 #include <string>
 
 #include "core/file.h"
@@ -37,26 +35,14 @@ public:
     const std::string& path() const { return path_; }
     std::string file(const std::string& name) const { return path_join(path_, name); }
 
-    void write(const std::string& name, const std::string& text) const {
-        std::ofstream f(native_path(file(name)), std::ios::binary | std::ios::trunc);
-        f << text;
-    }
-    std::string read(const std::string& name) const {
-        std::ifstream f(native_path(file(name)), std::ios::binary);
-        std::ostringstream text;
-        text << f.rdbuf();
-        return text.str();
-    }
+    void write(const std::string& name, const std::string& text) const { write_text_file(file(name), text); }
+    std::string read(const std::string& name) const { return read_text_file(file(name)).value_or(std::string()); }
 
 private:
     void clear() const {
         for (const DirEntry& e : list_directory(path_))
             if (!e.is_dir) remove_file(path_join(path_, e.name));
-#ifdef _WIN32
-        RemoveDirectoryA(path_.c_str());
-#else
-        ::rmdir(path_.c_str());
-#endif
+        remove_directory(path_);
     }
 
     std::string path_;
