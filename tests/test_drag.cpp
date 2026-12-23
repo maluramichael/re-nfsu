@@ -105,7 +105,7 @@ NFSU_TEST(drag_shift_rules) {
     while (!h.blown && now < 10) {
         now += kDt;
         drag::update_heat(h, now, 7500, 7500, false);
-        if (!hot && h.heat >= 0.95f) hot = now;
+        if (hot == 0 && h.heat >= 0.95f) hot = now;
         if (h.blown) blown = now;
     }
     check(std::fabs(hot - 2.71f) < 0.05f && std::fabs(blown - hot - 1.0f) < 0.05f,
@@ -198,7 +198,7 @@ NFSU_TEST_DATA(drag_engine_blows) {
             c.shift = 0;
             peak = std::max(peak, v.engine_heat());
             max_rpm = std::max(max_rpm, v.rpm());
-            if (v.engine_blown() && !blown_at) blown_at = float(i) * kDt;
+            if (v.engine_blown() && blown_at == 0) blown_at = float(i) * kDt;
         }
         std::printf(
             "     RX7 erster Gang: höchste Drehzahl %.0f (Redline %.0f, Begrenzer %.0f), Hitze %.2f, Schaden nach %.1f "

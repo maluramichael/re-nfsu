@@ -427,19 +427,19 @@ NFSU_TEST_DATA(race_ai_lost_reset_1001) {
     race.add_racer("KI", false);
     const Route& route = race.route();
     AiDriver ai(route, AiSettings{}, &d);
-    VehicleState far = state_at(route, 2000.0f, 0);
-    far.position = far.position + lateral_axis(route.at(2000.0f).tangent) * 40.0f;
+    VehicleState distant = state_at(route, 2000.0f, 0);
+    distant.position = distant.position + lateral_axis(route.at(2000.0f).tangent) * 40.0f;
     const float dt = 1.0f / 30.0f;
     bool early = false;
     for (int i = 0; i < 20; ++i) {
-        ai.update(far, dt, true);
+        ai.update(distant, dt, true);
         early = early || ai.wants_reset();
     }
-    for (int i = 0; i < 20; ++i) ai.update(far, dt, true);
+    for (int i = 0; i < 20; ++i) ai.update(distant, dt, true);
     const bool lost = ai.wants_reset();
-    race.update(dt, {far});
-    const bool first = race.request_reset(0, far);
-    const bool second = race.request_reset(0, far);
+    race.update(dt, {distant});
+    const bool first = race.request_reset(0, distant);
+    const bool second = race.request_reset(0, distant);
     const std::vector<RaceEvent> ev = race.take_events();
     check(!early && lost && first && !second && count(ev, RaceEventType::Reset) == 1,
           "verlorene KI: Meldung nach 1 s, ein Reset, Wiederholung gesperrt");

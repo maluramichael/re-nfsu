@@ -384,9 +384,9 @@ NFSU_TEST(hud_screenshots) {
     st.lap_start_ticks = clock;
     for (int i = 0; i < 4; ++i) {
         route_pos += 1.5f;
-        place(10.0f + 12.0f * i);
+        place(10.0f + 12.0f * float(i));
         st.gear = 1 + i;
-        st.rpm = 2500.0f + 1500.0f * i;
+        st.rpm = 2500.0f + 1500.0f * float(i);
         st.shift_up_rpm = 7000;
         st.shift_light_mode = true;
         st.position = 4 - i;

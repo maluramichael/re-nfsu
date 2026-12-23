@@ -32,3 +32,4 @@ target_compile_definitions(nfsu_test PRIVATE NFSU_TESTS_DIR="${CMAKE_CURRENT_SOU
 # Die Kommandozeile der App (Vorrang vor nfsu.ini) läuft im Test mit, ebenso die Brücke Rennen -> Ton.
 target_sources(nfsu_test PRIVATE ${CMAKE_SOURCE_DIR}/app/options.cpp ${CMAKE_SOURCE_DIR}/app/autopilot_snapshot.cpp
                                  ${CMAKE_SOURCE_DIR}/app/race_sound_input.cpp)
+re_reserve_windows_names(nfsu_test)

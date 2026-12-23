@@ -131,7 +131,7 @@ TextureImage composite_car_skin(const std::string& name, uint32_t paint, const s
             }
             if (m < 0x80) {
                 const uint32_t both[2] = {argb_at(colour), argb_at(p + i * 4)};
-                const float w = std::min(1.0f, m / 128.0f);
+                const float w = std::min(1.0f, float(m) / 128.0f);
                 const float weights[2] = {w, 1.0f - w};
                 blend(both, weights, 2, false, colour);
             }

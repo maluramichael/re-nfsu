@@ -27,10 +27,10 @@ NFSU_TEST_DATA(rubber_band_tuning) {
     };
     const float c0[3] = {curve(0, -900), curve(0, 0), curve(0, 640)};
     const float c9[3] = {curve(9, -900), curve(9, 0), curve(9, 640)};
-    auto near = [](float a, float b) { return std::fabs(a - b) < 0.006f; };
-    check(near(c0[0], 0.13f) && near(c0[1], 0.004f) && near(c0[2], -0.5f),
+    auto nearby = [](float a, float b) { return std::fabs(a - b) < 0.006f; };
+    check(nearby(c0[0], 0.13f) && nearby(c0[1], 0.004f) && nearby(c0[2], -0.5f),
           "Kurve 0 Können 0: " + std::to_string(c0[0]) + " / " + std::to_string(c0[1]) + " / " + std::to_string(c0[2]));
-    check(near(c9[0], 0.18f) && near(c9[1], 0.044f) && near(c9[2], -0.3f),
+    check(nearby(c9[0], 0.18f) && nearby(c9[1], 0.044f) && nearby(c9[2], -0.3f),
           "Kurve 0 Können 9: " + std::to_string(c9[0]) + " / " + std::to_string(c9[1]) + " / " + std::to_string(c9[2]));
     in.skill = 4;
     in.race_seconds = 1;

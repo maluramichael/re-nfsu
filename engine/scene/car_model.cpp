@@ -910,7 +910,7 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
             Vec3 p = transform_point(local, pose.body);
             p.z = (front_end ? kShadowFloorFrontEnd : p.z + kShadowLiftInGame);
             if ((((k >> 1) ^ k) & 5) == 5) p.z += kShadowInnerLift;
-            v[k] = {p.x, p.y, p.z, color, i / 3.0f, j / 3.0f};
+            v[k] = {p.x, p.y, p.z, color, float(i) / 3.0f, float(j) / 3.0f};
         }
     if (front_end)  // Frontend: feste Höhe in der Welt, das Auto steht dort auf z = 0 (vermutet)
         for (ShadowVertex& sv : v) sv.z += pose.body.m[3][2] - ground_offset_;

@@ -46,6 +46,9 @@ else()
   add_compile_options(-Wall -Wextra -Werror -ffp-contract=off)
 endif()
 
+# Errors of MSVC that clang reports only on request.
+include(cmake/ReWarnings.cmake)
+
 add_subdirectory(engine)
 if(WIN32)
   add_subdirectory(winui)

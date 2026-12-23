@@ -412,7 +412,7 @@ NFSU_TEST(audio_device_live) {
     auto loop = std::make_shared<PcmSound>(bank.decode(bank.samples()[0]));
     auto engine = dev.mixer().play(std::make_unique<SampleSource>(loop, true), 0.3f);
     for (int i = 0; i < 30; ++i) {
-        engine->set_pitch(0.8f + i * 0.04f);  // Motor dreht hoch
+        engine->set_pitch(0.8f + float(i) * 0.04f);  // Motor dreht hoch
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     const double seconds = double(dev.frames_written()) / 44100;

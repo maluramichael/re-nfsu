@@ -90,18 +90,20 @@ NFSU_TEST(camera_cubic_axis_steps) {
 
 NFSU_TEST(camera_pov_tuning_tables) {
     // tTable<CubicPovData> 0x705c70 bei 0.5: Mittel der Einträge 0x6fbf30 (Ansicht 0) usw.
-    const CubicPovTuning far = cubic_pov_tuning(0);
-    check(far.noise_gain == 150 && far.eye_time == 1.0f && close_to(far.target_time, 0.35f, 1e-6f) &&
-              far.fov_time == 0.75f,
-          say("Ansicht 0 v0: %.2f %.3f %.3f %.3f (150, 1, 0.35, 0.75)", far.noise_gain, far.eye_time, far.target_time,
-              far.fov_time));
-    check(close3(far.eye_accel_gain, {-0.15f, 0, 0}, 1e-6f), "Ansicht 0 v1: (-0.15, 0, 0)");
-    check(close3(far.eye_offset_min, {-1.5f, -1, -1}, 1e-6f) && close3(far.eye_offset_max, {1.25f, 1, 1}, 1e-6f),
-          "Ansicht 0 v2/v3: (-1.5, -1, -1) .. (1.25, 1, 1)");
-    check(close3(far.target_accel_gain, {-0.06f, 0, 0}, 1e-6f), "Ansicht 0 v4: (-0.06, 0, 0)");
-    check(close3(far.target_offset_min, {-1.25f, 0, -1}, 1e-6f) && close3(far.target_offset_max, {1.25f, 0, 1}, 1e-6f),
+    const CubicPovTuning distant = cubic_pov_tuning(0);
+    check(distant.noise_gain == 150 && distant.eye_time == 1.0f && close_to(distant.target_time, 0.35f, 1e-6f) &&
+              distant.fov_time == 0.75f,
+          say("Ansicht 0 v0: %.2f %.3f %.3f %.3f (150, 1, 0.35, 0.75)", distant.noise_gain, distant.eye_time,
+              distant.target_time, distant.fov_time));
+    check(close3(distant.eye_accel_gain, {-0.15f, 0, 0}, 1e-6f), "Ansicht 0 v1: (-0.15, 0, 0)");
+    check(
+        close3(distant.eye_offset_min, {-1.5f, -1, -1}, 1e-6f) && close3(distant.eye_offset_max, {1.25f, 1, 1}, 1e-6f),
+        "Ansicht 0 v2/v3: (-1.5, -1, -1) .. (1.25, 1, 1)");
+    check(close3(distant.target_accel_gain, {-0.06f, 0, 0}, 1e-6f), "Ansicht 0 v4: (-0.06, 0, 0)");
+    check(close3(distant.target_offset_min, {-1.25f, 0, -1}, 1e-6f) &&
+              close3(distant.target_offset_max, {1.25f, 0, 1}, 1e-6f),
           "Ansicht 0 v5/v6");
-    check(close3(far.look_time, {0.3f, 0.3f, 0.55f}, 1e-6f), "Ansicht 0 v7: Blickzeiten (0.3, 0.3, 0.55)");
+    check(close3(distant.look_time, {0.3f, 0.3f, 0.55f}, 1e-6f), "Ansicht 0 v7: Blickzeiten (0.3, 0.3, 0.55)");
     const CubicPovTuning close = cubic_pov_tuning(1);
     check(close.noise_gain == 100 && close_to(close.eye_accel_gain.x, -0.125f, 1e-6f) &&
               close_to(close.eye_offset_max.x, 1.0f, 1e-6f) && close_to(close.look_time.z, 0.5f, 1e-6f),
@@ -110,7 +112,7 @@ NFSU_TEST(camera_pov_tuning_tables) {
     check(hood.noise_gain == 50 && hood.eye_time == 0 && hood.target_time == 0 && hood.fov_time == 0.75f,
           "Ansicht 2: 50, Auge und Ziel sofort, Sichtfeld 0.75 s");
     check(cubic_pov_tuning(3).noise_gain == 40, "Ansicht 3: Rauschfaktor 40");
-    check(cubic_pov_tuning(4).eye_time == far.eye_time && cubic_pov_tuning(4).look_time.z == far.look_time.z,
+    check(cubic_pov_tuning(4).eye_time == distant.eye_time && cubic_pov_tuning(4).look_time.z == distant.look_time.z,
           "Ansicht 4 = Zahlen der Ansicht 0 (0x6fc030)");
 }
 
@@ -137,7 +139,8 @@ NFSU_TEST(camera_average_and_curves) {
 
     check(camera::surface_noise(1, 12.3f, 45.6f) == 0, "Straße (1): kein Fahrbahnrauschen (Stärke 0)");
     float worst = 0;
-    for (int i = 0; i < 200; ++i) worst = (std::max)(worst, std::fabs(camera::surface_noise(8, i * 0.37f, i * 0.11f)));
+    for (int i = 0; i < 200; ++i)
+        worst = (std::max)(worst, std::fabs(camera::surface_noise(8, float(i) * 0.37f, float(i) * 0.11f)));
     check(worst > 0 && worst <= 0.5f * 0.05f + 1e-6f, say("Erde (8): Rauschen bis %.4f (höchstens 0.5 * 0.05)", worst));
     check(!camera::surface_blocks_camera(19) && camera::surface_blocks_camera(20) && !camera::surface_blocks_camera(28),
           "Glas und Autos übergeht die Wandprüfung, feste Wände nicht (0x6ef2dd)");
@@ -156,8 +159,8 @@ NFSU_TEST(camera_projection_angles) {
 
 NFSU_TEST_DATA(camera_chase_steady_state) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
-    const CameraRow* far = rx7.camera_row(0);
-    check(far && close_to(far->distance, -5.8f, 1e-4f) && close_to(far->height, 1.7f, 1e-4f),
+    const CameraRow* distant = rx7.camera_row(0);
+    check(distant && close_to(distant->distance, -5.8f, 1e-4f) && close_to(distant->height, 1.7f, 1e-4f),
           "RX7 Zeile 0: -5.8 / 1.7");
     ChaseCamera cam(rx7);
     float x = 0;
@@ -283,7 +286,7 @@ NFSU_TEST_DATA(camera_chase_crash_and_air) {
     // In der Luft: die Neigung der Blickrichtung fällt in 2 s auf 0 (Uhr seit dem letzten Bodenkontakt).
     ChaseCamera air(rx7);
     air.set_jump_camera_level(0);
-    for (int i = 0; i < 60; ++i) air.update(cruising(i * 0.3f, 18.0f), kDt);
+    for (int i = 0; i < 60; ++i) air.update(cruising(float(i) * 0.3f, 18.0f), kDt);
     ChaseTarget up = cruising(18.0f, 18.0f);
     up.velocity = {18.0f, 0, 6.0f};
     up.wheels_on_ground = 0;
@@ -352,7 +355,7 @@ NFSU_TEST_DATA(camera_pov_cycle_and_look_back) {
     check(cam.pov() == 4, "mit viertem Platz: 2 -> 4");
 
     ChaseCamera back(rx7);
-    for (int i = 0; i < 300; ++i) back.update(cruising(i * 0.2f, 12.0f), kDt);
+    for (int i = 0; i < 300; ++i) back.update(cruising(float(i) * 0.2f, 12.0f), kDt);
     back.set_look_back(true);
     back.update(cruising(300 * 0.2f, 12.0f), kDt);
     check(back.eye().x > 300 * 0.2f + 5.0f, say("Rückblick: Auge vor dem Auto (%.2f)", back.eye().x - 60.0f));

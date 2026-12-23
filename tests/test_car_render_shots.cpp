@@ -152,9 +152,9 @@ NFSU_TEST(car_render_screenshots) {
         scene.lighting = CarLightingScene::FrontEnd;
         CarPose pose;
         for (int w = 0; w < 4; ++w) {
-            pose.wheels[w].spin = 0.6f * k;
-            pose.wheels[w].steer = w < 2 ? 0.4f * (k - 1) : 0.0f;
-            pose.wheels[w].compression = 0.03f * k;
+            pose.wheels[w].spin = 0.6f * float(k);
+            pose.wheels[w].steer = w < 2 ? 0.4f * float(k - 1) : 0.0f;
+            pose.wheels[w].compression = 0.03f * float(k);
         }
         for (int frame = 0; frame < 3; ++frame) {
             window.pump_messages();

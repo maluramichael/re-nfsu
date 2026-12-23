@@ -302,7 +302,7 @@ NFSU_TEST_DATA(audio_race_mix) {
         RaceSounds sounds;
         constexpr int kStep = 735;  // 1/60 s bei 44100 Hz
         for (int frame = 0; frame < 12 * 60; ++frame) {
-            const float t = frame * kDt;
+            const float t = float(frame) * kDt;
             RaceSoundInput in = rolling(t < 3 ? 0.0f : (std::min)(70.0f, (t - 3) * 14));
             in.throttle = t < 3 ? 0.0f : 1.0f;
             in.rpm_fraction = t < 3 ? 0.1f : std::fmod(t, 2.0f) / 2.0f;
