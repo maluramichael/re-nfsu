@@ -14,6 +14,7 @@
 // offen, bei f = 1 ohne Wirkung), das Falten von d auf Rundkursen bei [0x78a368], die Aktionsflagge der KI
 // ([[ctx+0x3f8]+0x1f2], hier immer gesetzt).
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace nfsu {

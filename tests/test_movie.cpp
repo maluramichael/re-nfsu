@@ -8,8 +8,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -66,11 +66,11 @@ struct Reference {
     std::vector<uint32_t> sums;
 };
 
-std::map<std::string, Reference> read_reference(const char* file) {
-    std::ifstream in(std::string(NFSU_TESTS_DIR) + "/data/" + file);
+std::map<std::string, Reference> parse_reference(std::istream& in) {
     std::map<std::string, Reference> out;
     std::string line, current;
     while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty() || line[0] == '#') continue;
         std::istringstream words(line);
         std::string word;
@@ -84,6 +84,12 @@ std::map<std::string, Reference> read_reference(const char* file) {
         }
     }
     return out;
+}
+
+std::map<std::string, Reference> read_reference(const char* file) {
+    const std::optional<std::string> text = nfsu::read_text_file(std::string(NFSU_TESTS_DIR) + "/data/" + file);
+    std::istringstream in(text.value_or(std::string()));
+    return parse_reference(in);
 }
 
 std::string movie_path(const std::string& game_dir, const std::string& name) {
@@ -198,6 +204,25 @@ bool all_equal(const std::vector<uint8_t>& v, int value) {
 }
 
 }  // namespace
+
+NFSU_TEST(movie_reference_parsing) {
+    std::istringstream crlf(
+        "# comment\r\n"
+        "\r\n"
+        "film first 44100 2 100 abcd\r\n"
+        "dead beef\r\n"
+        "\r\n"
+        "film second 1\r\n"
+        "0\r\n");
+    const auto reference = parse_reference(crlf);
+    check(reference.size() == 2, "CRLF reference: two films");
+    const auto& first = reference.at("first");
+    check(first.head == std::vector<std::string>({"44100", "2", "100", "abcd"}), "CRLF reference: header fields");
+    check(first.sums == std::vector<uint32_t>({0xdeadu, 0xbeefu}), "CRLF reference: checksums across lines");
+    const auto& second = reference.at("second");
+    check(second.head == std::vector<std::string>({"1"}) && second.sums == std::vector<uint32_t>({0}),
+          "CRLF reference: second film without trailing blank line");
+}
 
 NFSU_TEST(movie_decoder_synthetic) {
     MadDecoder d;

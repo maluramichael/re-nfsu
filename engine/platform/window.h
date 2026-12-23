@@ -83,7 +83,7 @@ public:
     // Hintergrundmodus (#3751, re-playbook HANDBUCH 18): ein Klick auf das Symbol in der Taskleiste (Aktivierung oder
     // Verkleinern/Wiederherstellen) holt das Fenster ohne Fokus auf den Hauptbildschirm, Schließen (X) schickt es
     // wieder hinaus, der Lauf geht weiter. Von selbst kommt es nie hervor. Reine Entscheidung, ohne Seiteneffekt
-    // (getestet in tests/test_display.cpp):
+    // (getestet in tests/test_display.cpp). Nur Windows kennt Taskleiste und Fensternachrichten.
     static bool is_taskbar_click(UINT msg, WPARAM wp);
 #endif
 

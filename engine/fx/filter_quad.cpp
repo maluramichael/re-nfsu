@@ -1,5 +1,7 @@
 #include "fx/filter_quad.h"
 
+#include <cstddef>
+
 namespace nfsu::fx {
 
 const std::array<DownsampleTap, 4> kDownsampleTaps = {{

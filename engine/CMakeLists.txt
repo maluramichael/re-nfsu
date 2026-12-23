@@ -4,10 +4,12 @@ file(GLOB_RECURSE NFSU_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_D
 # Je Teil und Plattform eine Datei (file_win32.cpp / file_posix.cpp, window.cpp / window_sdl.cpp, ...): der Glob nimmt
 # die der Zielplattform (docs/macos.md).
 if(WIN32)
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(posix|sdl|mac)\\.(cpp|h)$")
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(posix|sdl|mac|linux)\\.(cpp|h)$")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx_gl/")   # Direct3D 9 auf OpenGL: nur macOS und Linux
+elseif(APPLE)
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|linux)\\.(cpp|h)$")
 else()
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound)\\.(cpp|h)$")
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|mac)\\.(cpp|h)$")
 endif()
 
 if(WIN32)
@@ -72,6 +74,9 @@ if(NOT WIN32)
   if(APPLE)
     target_link_libraries(nfsu_engine PUBLIC "-framework OpenGL" "-framework CoreText" "-framework CoreGraphics"
                                               "-framework CoreFoundation")
+  else()
+    find_package(OpenGL REQUIRED)
+    target_link_libraries(nfsu_engine PUBLIC OpenGL::GL)
   endif()
 endif()
 if(WIN32)

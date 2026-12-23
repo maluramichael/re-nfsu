@@ -4,6 +4,10 @@ if(NOT WIN32)
   # Fälle, die Win32 selbst prüfen (Fensternachrichten, Registry, Job Object, CreateProcess, Launcher): auf macOS
   # ersetzt durch die Hintergrundläufe der Engine (docs/macos.md).
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|launcher|mem_limit|validate_scenarios)\\.cpp$")
+  if(NOT APPLE)
+    # Linux hat noch keine TextBitmap-Plattform (engine/platform/text_bitmap_linux.cpp).
+    list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_text_bitmap\\.cpp$")
+  endif()
 else()
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_posix\\.cpp$")
 endif()
