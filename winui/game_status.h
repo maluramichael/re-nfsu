@@ -1,5 +1,5 @@
 #pragma once
-// Befund zum Spielordner als Text der Oberfläche, für Launcher und Setup gleich (Prüfung selbst in
+// Befund zum Spielordner als Text der Oberfläche, für das Setup (Prüfung selbst in
 // engine/config/game_folder.h).
 #include <string>
 

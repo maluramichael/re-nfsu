@@ -10,7 +10,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [xp-build.md](xp-build.md) | Ziel, Quellen, Technik, Aufbau, Optionen von `nfsu.exe`, XP-Prüfung, offene Punkte |
 | [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Ablauf, Hilfen, Stand, Messfahrten |
 | [progress.md](progress.md) | Funktionsliste mit Teststand (erzeugt von `tools/progress.py`) |
-| [launcher.md](launcher.md) | Launcher: Bedienelemente, Speicherorte, Testschalter |
+| [launcher.md](launcher.md) | Launcher: controls, files, switches for runs without a mouse |
 | [installer.md](installer.md) | Setup: Ablauf, Pflichtdateien, Testschalter |
 | [macos.md](macos.md) | Nativer macOS-Build: Plattformschicht, Direct3D-9-Teilmenge über OpenGL, Grenzen |
 

@@ -10,10 +10,6 @@ std::wstring widen(const std::string& s, UINT codepage) {
     return w;
 }
 
-std::wstring from_utf8(const std::string& s) {
-    return widen(s, CP_UTF8);
-}
-
 bool to_ansi(const std::wstring& w, std::string& out) {
     out.clear();
     if (w.empty()) return true;

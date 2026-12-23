@@ -1,17 +1,14 @@
-# re-nfsu-launcher.exe (docs/launcher.md): gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime,
-# Subsystem 5.01), kein Fremdcode.
+# re-nfsu-launcher.exe (docs/launcher.md): the launcher of anvil ("Big Box") with the settings of this game, built like
+# the engine (v141_xp, static runtime, subsystem 5.01).
 
-# Logik ohne Fenster, auch für nfsu_test (tests/test_launcher.cpp).
-add_library(nfsu_launcher_logic STATIC launcher_logic.cpp launcher_logic.h)
+# What the game adds to anvil's launcher, without a window, also for nfsu_test (tests/test_launcher.cpp).
+add_library(nfsu_launcher_logic STATIC nfsu_launcher.cpp nfsu_launcher.h)
 target_include_directories(nfsu_launcher_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(nfsu_launcher_logic PUBLIC nfsu_engine)
+target_link_libraries(nfsu_launcher_logic PUBLIC anvil::launcher_ui nfsu_engine)
+anvil_embed(nfsu_launcher_logic nfsu_title art/title.png)
+anvil_embed(nfsu_launcher_logic nfsu_icon ${CMAKE_SOURCE_DIR}/docs/images/icon.png)
 
-add_executable(re_nfsu_launcher WIN32 main.cpp controls.cpp controls.h option_page.cpp option_page.h resource.h
-               launcher.rc
-               ${CMAKE_SOURCE_DIR}/winui/dialog.manifest)
-# Das Manifest steckt schon in der .rc; Ninja (tools/check.ps1) bettete es sonst doppelt ein (CVT1100).
-set_source_files_properties(${CMAKE_SOURCE_DIR}/winui/dialog.manifest PROPERTIES HEADER_FILE_ONLY ON)
+add_executable(re_nfsu_launcher WIN32 main.cpp launcher.rc)
 set_target_properties(re_nfsu_launcher PROPERTIES OUTPUT_NAME re-nfsu-launcher
-                      LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO")
-# uxtheme: Hintergrund der Reiterseiten (ab XP).
-target_link_libraries(re_nfsu_launcher PRIVATE nfsu_launcher_logic nfsu_winui uxtheme)
+                      LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01")
+target_link_libraries(re_nfsu_launcher PRIVATE nfsu_launcher_logic)

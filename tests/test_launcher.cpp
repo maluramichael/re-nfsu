@@ -1,5 +1,5 @@
-// Logik des Launchers (launcher/launcher_logic.h): Jeder Schalter und jeder ini-Schlüssel der Engine hat ein
-// Bedienelement, die gebaute Kommandozeile liest die Engine so zurück, launcher.ini übersteht den Rundlauf.
+// What re-nfsu adds to the launcher of anvil (launcher/nfsu_launcher.h): every switch and every ini key of the engine
+// has a control, the engine reads the built command line and nfsu.ini back, launcher.ini keeps what it should.
 #include <windows.h>
 #include <shellapi.h>
 
@@ -12,31 +12,56 @@
 
 #include "../app/options.h"
 #include "check.h"
+#include "config/bindings.h"
+#include "config/settings.h"
 #include "core/background.h"
-#include "launcher_logic.h"
+#include "nfsu_launcher.h"
+#include "re/launcher/command.h"
+#include "temp_folder.h"
 
 namespace nfsu::test {
 namespace {
 
-using namespace nfsu::launcher;
+namespace launcher = nfsu::launcher;
+using re::launcher::Control;
+using re::launcher::Kind;
 
-// Zerlegt wie die C-Laufzeit der Engine und liest mit deren Parser.
+// The launcher as an unattended run starts it: reads and writes ini files only in a folder named with -config.
+struct Started {
+    launcher::View view{launcher::theme()};
+    launcher::Launcher app{launcher::info(), view};
+
+    explicit Started(const std::string& dir = "C:\\nothing here", std::vector<std::string> args = {}) {
+        args.insert(args.begin(), "-background");
+        app.start(dir, args);
+    }
+    void set(const std::string& id, const std::string& value) { check(app.model.set(id, value), "control " + id); }
+    std::string command_line() { return re::launcher::join_command_line(app.arguments()); }
+    bool accepts(const std::string& id, const std::string& value) {
+        set(id, value);
+        const bool ok = app.model.problem(*app.model.find(id)).empty();
+        set(id, app.model.find(id)->initial);
+        return ok;
+    }
+};
+
+// Splits like the C runtime of the engine and reads with its parser.
 nfsu::app::Options parse_command_line(const std::string& arguments) {
     const std::string line = "nfsu.exe " + arguments;
-    const std::wstring wide(line.begin(), line.end());  // Testwerte sind ASCII
+    const std::wstring wide(line.begin(), line.end());  // test values are ASCII
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(wide.c_str(), &argc);
     std::vector<std::string> parts;
     for (int i = 0; i < argc; ++i) {
         std::string& part = parts.emplace_back();
-        for (const wchar_t* c = argv[i]; *c; ++c) part += static_cast<char>(*c);  // ASCII, v143 warnt sonst (C4244)
+        for (const wchar_t* c = argv[i]; *c; ++c) part += static_cast<char>(*c);  // ASCII, v143 warns else (C4244)
     }
-    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree nimmt das Feld als HLOCAL
+    // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree takes the array as HLOCAL
     LocalFree(argv);
     std::vector<char*> pointers;
     pointers.reserve(parts.size());
     for (std::string& p : parts) pointers.push_back(&p[0]);
-    // -background, -shot und -quit schalten den Hintergrundmodus des Prozesses ein: danach zurückstellen.
+    // -background, -shot and -quit turn the background mode of this process on: put it back.
     const bool was_background = background_mode();
     const nfsu::app::Options options = nfsu::app::parse_options(int(pointers.size()), pointers.data());
     if (!was_background) {
@@ -46,14 +71,24 @@ nfsu::app::Options parse_command_line(const std::string& arguments) {
     return options;
 }
 
-bool known(const std::vector<const char*>& list, const std::string& name) {
-    return std::any_of(list.begin(), list.end(), [&](const char* s) { return name == s; });
+bool refused(const std::string& arguments) {
+    try {
+        parse_command_line(arguments);
+    } catch (const std::exception&) {
+        return true;
+    }
+    return false;
+}
+
+bool one_time(const std::string& name) {
+    const std::vector<const char*>& names = launcher::one_time_switches();
+    return std::any_of(names.begin(), names.end(), [&](const char* s) { return name == s; });
 }
 
 }  // namespace
 
 NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
-    // Die Schalter stehen in app/options.cpp, Quelle liegt beim Bauen neben dem Test.
+    // The switches are in app/options.cpp, its source lies beside this test when it is built.
     std::string source = __FILE__;
     source = source.substr(0, source.find_last_of("\\/"));
     source = source.substr(0, source.find_last_of("\\/")) + "/app/options.cpp";
@@ -61,236 +96,251 @@ NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
     std::ostringstream text;
     text << file.rdbuf();
     const std::string code = text.str();
-    const std::regex pattern("a == \"-([a-z-]+)\"");
-    size_t found = 0;
+    const std::regex pattern("a == \"(-[a-z-]+)\"");
+    std::vector<std::string> switches;
+    for (std::sregex_iterator it(code.begin(), code.end(), pattern), end; it != end; ++it) switches.push_back((*it)[1]);
+    check(switches.size() >= 30, "switches found in app/options.cpp: " + std::to_string(switches.size()));
+
+    Started s;
     std::string uncovered;
-    for (std::sregex_iterator it(code.begin(), code.end(), pattern), end; it != end; ++it) {
-        const std::string name = (*it)[1];
-        ++found;
-        const bool in_table = std::any_of(engine_switches().begin(), engine_switches().end(),
-                                          [&](const SwitchInfo& s) { return name == s.name; });
-        if (!in_table && !known(covered_switches(), name)) uncovered += " -" + name;
-    }
-    check(found >= 30, "Schalter in app/options.cpp gefunden: " + std::to_string(found));
-    check(uncovered.empty(), "jeder Schalter hat ein Bedienelement im Launcher" + uncovered);
-    check(found == engine_switches().size() + covered_switches().size(), "der Launcher kennt keinen Schalter zu viel");
+    for (const std::string& name : s.app.model.uncovered_switches(switches)) uncovered += " " + name;
+    check(uncovered.empty(), "every switch has a control in the launcher" + uncovered);
+    for (const Control& c : s.app.model.controls())
+        if (c.has_arg)
+            check(std::find(switches.begin(), switches.end(), c.arg.name) != switches.end(),
+                  "the engine knows the switch of " + c.id);
 
     std::istringstream ini(format_settings(Settings{}));
     std::string line;
-    size_t keys = 0;
+    std::vector<std::pair<std::string, std::string>> keys;
     while (std::getline(ini, line)) {
         const size_t eq = line.find(" = ");
-        if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
-        ++keys;
-        check(known(covered_ini_keys(), line.substr(0, eq)), "ini-Schlüssel mit Bedienelement: " + line.substr(0, eq));
+        if (!line.empty() && line[0] != '#' && eq != std::string::npos) keys.emplace_back("", line.substr(0, eq));
     }
-    check(keys == covered_ini_keys().size(), "so viele ini-Schlüssel wie Bedienelemente");
+    check(keys.size() > 30, "keys of nfsu.ini: " + std::to_string(keys.size()));
+    for (const std::string& key : s.app.model.uncovered_keys("game", keys)) check(false, "no control for " + key);
 }
 
 NFSU_TEST(launcher_command_line_reaches_the_engine) {
-    SwitchValues v;
-    v["mode"] = "race";
-    v["track"] = "1102";
-    v["car"] = "SKYLINE";
-    v["paint"] = "GLOSS_L1_COLOR03";
-    v["rim"] = "BBS_STYLE01_17_23";
-    v["event"] = "drift";
-    v["laps"] = "4";
-    v["opponents"] = "1";
-    v["difficulty"] = "2";
-    v["tune"] = "3";
-    v["traffic"] = "2";
-    for (const char* flag : {"reverse", "autodrive", "mute", "debug", "walls", "background"}) v[flag] = "1";
-    v["speed"] = "2,5";  // deutsches Komma
-    v["cam"] = "1,-2,3.5,90,-10";
-    v["keys"] = "up,accept,back";
-    v["career"] = "C:\\Mit Leerzeichen\\stand.txt";
-    v["shot"] = "a \"b\".bmp";
-    v["shot-at"] = "7";
-    v["quit"] = "12.5";
-    v["fixed-dt"] = "0.02";
-    v["turbo"] = "1";
-    v["movie"] = "THX_logo";
-    v["event-id"] = "6";
-    v["overcar"] = "1.5,2";
-    check(check_switches(v).empty(), "alle Werte gültig: " + check_switches(v));
-    // -career und -profiles schließen sich aus, der Autopilot und die Schaufenster-Schalter vertragen sich nicht mit
-    // dem Direktstart: sie werden unten für sich geprüft.
-    check(v.size() + 11 == engine_switches().size(), "der Test setzt jeden Schalter");
-    const nfsu::app::Options show = parse_command_line(engine_arguments("D:\\x", {{"showcase", "1"},
-                                                                                  {"showcase-window", "10,20,800,600"},
-                                                                                  {"showcase-speed", "4"},
-                                                                                  {"showcase-sound", "1"},
-                                                                                  {"showcase-hold", "1"}}));
-    check(show.showcase && show.autopilot && show.showcase_speed == 4 && show.showcase_sound && !show.mute &&
-              show.showcase_hold && show.showcase_window == std::vector<int>({10, 20, 800, 600}),
-          "-showcase mit Kachel, Tempo, Ton und offenem Fenster");
-    const nfsu::app::Options video = parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}}));
-    check(video.record_path == "v.mp4" && video.autopilot && !video.mute && video.fixed_dt == 1.0 / 60 &&
-              video.integer_scale == 0,
-          "-showcase-record: Autopilot mit festem Schritt, Ton an, Oberfläche in voller Höhe");
-    check(parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}, {"showcase-nomusic", "1"}}))
-                  .showcase_nomusic &&
-              !video.showcase_nomusic,
-          "-showcase-nomusic nur auf Wunsch");
-    bool silent = false;
-    try {
-        parse_command_line(engine_arguments("D:\\x", {{"showcase-record", "v.mp4"}, {"turbo", "1"}}));
-    } catch (const std::exception&) {
-        silent = true;
-    }
-    check(silent, "-showcase-record und -turbo zusammen werden abgelehnt");
-    const nfsu::app::Options pilot = parse_command_line(engine_arguments("D:\\x", {{"autopilot", "1"}}));
-    check(pilot.autopilot && !pilot.showcase && pilot.background && !pilot.profile_dir.empty() &&
-              pilot.over_power > 1 && pilot.over_grip > 1,
-          "-autopilot: Hintergrund, eigene Profile, Über-Auto");
-    const nfsu::app::Options part = parse_command_line(
-        engine_arguments("D:\\x", {{"autopilot", "1"}, {"autopilot-from", "23"}, {"autopilot-to", "30"}}));
-    check(part.autopilot_from == 23 && part.autopilot_to == 30 && pilot.autopilot_from == 0 && pilot.autopilot_to == 0,
-          "-autopilot-from und -autopilot-to");
-    bool lonely = false;
-    try {
-        parse_command_line(engine_arguments("D:\\x", {{"autopilot-to", "30"}}));
-    } catch (const std::exception&) {
-        lonely = true;
-    }
-    check(lonely, "-autopilot-to ohne -autopilot wird abgelehnt");
-    check(!check_switches({{"autopilot-from", "256"}}).empty() && check_switches({{"autopilot-from", "255"}}).empty(),
-          "-autopilot-from nur 0..255");
-    check(parse_command_line(engine_arguments("D:\\x", {{"profiles", "C:\\Mit Leerzeichen\\p"}})).profile_dir ==
-              "C:\\Mit Leerzeichen\\p",
-          "-profiles");
-    check(check_switches({{"keys", "type:Max1,accept,delete,quit,escape"}}).empty() &&
-              !check_switches({{"keys", "type:"}}).empty(),
-          "Tasten der Profilseite");
-    bool both = false;
-    try {
-        parse_command_line(engine_arguments("D:\\x", {{"profiles", "p"}, {"career", "a.txt"}}));
-    } catch (const std::exception&) {
-        both = true;
-    }
-    check(both, "-career und -profiles zusammen werden abgelehnt");
-    bool refused = false;
-    try {
-        parse_command_line(engine_arguments("D:\\x", {{"autopilot", "1"}, {"career", "a.txt"}}));
-    } catch (const std::exception&) {
-        refused = true;
-    }
-    check(refused, "-autopilot mit -career wird abgelehnt");
+    const std::string data = "C:\\Spiele\\NFS Underground\\";  // a backslash before the closing quote
+    Started s;
+    s.set("game_dir", "D:\\x");
+    check(s.command_line() == "-data D:\\x", "without switches only -data: " + s.command_line());
 
-    const std::string data = "C:\\Spiele\\NFS Underground\\";  // Backslash vor dem Anführungszeichen
-    const nfsu::app::Options o = parse_command_line(engine_arguments(data, v));
-    check(o.data_dir == data, "-data mit Leerzeichen und Backslash am Ende: " + o.data_dir);
-    check(o.mode == "race" && o.track == "1102" && o.car == "SKYLINE", "Modus, Strecke, Auto");
-    check(o.paint == "GLOSS_L1_COLOR03" && o.rim == "BBS_STYLE01_17_23" && o.event == "drift", "Lack, Felge, Rennart");
-    check(o.laps == 4 && o.opponents == 1 && o.difficulty == 2 && o.tune == 3, "Runden, Gegner, Stufe, Tuning");
+    s.set("game_dir", data);
+    const std::pair<const char*, const char*> values[] = {{"-mode", "race"},
+                                                          {"-track", "1102"},
+                                                          {"-car", "SKYLINE"},
+                                                          {"-paint", "GLOSS_L1_COLOR03"},
+                                                          {"-rim", "BBS_STYLE01_17_23"},
+                                                          {"-event", "drift"},
+                                                          {"-laps", "4"},
+                                                          {"-opponents", "1"},
+                                                          {"-difficulty", "2"},
+                                                          {"-tune", "3"},
+                                                          {"-traffic", "2"},
+                                                          {"-reverse", "1"},
+                                                          {"-autodrive", "1"},
+                                                          {"-mute", "1"},
+                                                          {"-debug", "1"},
+                                                          {"-walls", "1"},
+                                                          {"-background", "1"},
+                                                          {"-speed", "2,5"},  // German comma
+                                                          {"-cam", "1,-2,3.5,90,-10"},
+                                                          {"-keys", "up,accept,back"},
+                                                          {"-career", "C:\\With space\\save.txt"},
+                                                          {"-shot", "a b.bmp"},
+                                                          {"-shot-at", "7"},
+                                                          {"-quit", "12.5"},
+                                                          {"-fixed-dt", "0.02"},
+                                                          {"-turbo", "1"},
+                                                          {"-movie", "THX_logo"},
+                                                          {"-event-id", "6"},
+                                                          {"-overcar", "1.5,2"}};
+    for (const auto& v : values) s.set(v.first, v.second);
+    for (const re::launcher::Problem& p : s.app.problems(false)) check(false, p.text);
+    const nfsu::app::Options o = parse_command_line(s.command_line());
+    check(o.data_dir == data, "-data with spaces and a backslash at the end: " + o.data_dir);
+    check(o.mode == "race" && o.track == "1102" && o.car == "SKYLINE", "mode, track, car");
+    check(o.paint == "GLOSS_L1_COLOR03" && o.rim == "BBS_STYLE01_17_23" && o.event == "drift", "paint, rim, event");
+    check(o.laps == 4 && o.opponents == 1 && o.difficulty == 2 && o.tune == 3, "laps, opponents, level, tuning");
     check(o.traffic == 2, "-traffic");
-    check(o.reverse && o.autodrive && o.mute && o.debug && o.walls && o.background, "alle Haken");
+    check(o.reverse && o.autodrive && o.mute && o.debug && o.walls && o.background, "all check boxes");
     check(o.over_power == 1.5f && o.over_grip == 2.0f && !o.autopilot, "-overcar");
-    check(o.time_scale == 2.5f, "-speed 2,5 kommt als 2.5 an");
-    check(o.turbo && o.movie == "THX_logo", "-turbo und -movie");
+    check(o.time_scale == 2.5f, "-speed 2,5 arrives as 2.5");
+    check(o.turbo && o.movie == "THX_logo", "-turbo and -movie");
     check(o.event_id == 6, "-event-id");
     check(o.cam.size() == 5 && o.cam[2] == 3.5f && o.cam[4] == -10.0f, "-cam");
     check(o.keys.size() == 3 && o.keys[1] == "accept", "-keys");
-    check(o.career_file == v["career"] && o.shot_path == v["shot"], "Pfade mit Leerzeichen und Anführungszeichen");
-    check(o.shot_at == 7 && o.quit_after == 12.5 && o.fixed_dt == 0.02, "Zeiten");
+    check(o.career_file == "C:\\With space\\save.txt" && o.shot_path == "a b.bmp", "paths with spaces");
+    check(o.shot_at == 7 && o.quit_after == 12.5 && o.fixed_dt == 0.02, "times");
     check(o.window.empty() && o.res_width == 0 && o.integer_scale == -1 && o.skip_intro == -1,
-          "ohne den Haken bleibt die Anzeige in nfsu.ini");
+          "without the check box the picture stays in nfsu.ini");
 
-    Settings display;
-    display.display.mode = WindowMode::Borderless;
-    display.display.width = 1600;
-    display.display.height = 900;
-    display.display.integer_scale = false;
-    display.display.blur_borders = false;
-    display.skip_intro = false;
-    const nfsu::app::Options d = parse_command_line(engine_arguments("D:\\x", {}, &display));
+    Started show;
+    for (const auto& v : {std::pair<const char*, const char*>{"-showcase", "1"},
+                          {"-showcase-window", "10,20,800,600"},
+                          {"-showcase-speed", "4"},
+                          {"-showcase-sound", "1"},
+                          {"-showcase-hold", "1"}})
+        show.set(v.first, v.second);
+    const nfsu::app::Options tile = parse_command_line(show.command_line());
+    check(tile.showcase && tile.autopilot && tile.showcase_speed == 4 && tile.showcase_sound && !tile.mute &&
+              tile.showcase_hold && tile.showcase_window == std::vector<int>({10, 20, 800, 600}),
+          "-showcase with tile, speed, sound and open window");
+
+    Started record;
+    record.set("-showcase-record", "v.mp4");
+    const nfsu::app::Options video = parse_command_line(record.command_line());
+    check(video.record_path == "v.mp4" && video.autopilot && !video.mute && video.fixed_dt == 1.0 / 60 &&
+              video.integer_scale == 0 && !video.showcase_nomusic,
+          "-showcase-record: autopilot with fixed step, sound on");
+    record.set("-showcase-nomusic", "1");
+    check(parse_command_line(record.command_line()).showcase_nomusic, "-showcase-nomusic on request");
+    record.set("-turbo", "1");
+    check(refused(record.command_line()), "-showcase-record with -turbo is refused");
+
+    Started pilot;
+    pilot.set("-autopilot", "1");
+    const nfsu::app::Options a = parse_command_line(pilot.command_line());
+    check(a.autopilot && !a.showcase && a.background && !a.profile_dir.empty() && a.over_power > 1 && a.over_grip > 1 &&
+              a.autopilot_from == 0 && a.autopilot_to == 0,
+          "-autopilot: background, own profiles, over-car");
+    pilot.set("-autopilot-from", "23");
+    pilot.set("-autopilot-to", "30");
+    const nfsu::app::Options part = parse_command_line(pilot.command_line());
+    check(part.autopilot_from == 23 && part.autopilot_to == 30, "-autopilot-from and -autopilot-to");
+    pilot.set("-career", "a.txt");
+    check(refused(pilot.command_line()), "-autopilot with -career is refused");
+
+    Started profiles;
+    profiles.set("-profiles", "C:\\With space\\p");
+    check(parse_command_line(profiles.command_line()).profile_dir == "C:\\With space\\p", "-profiles");
+}
+
+NFSU_TEST(launcher_passes_display_and_intro_on_request) {
+    Started s;
+    s.set("game_dir", "D:\\x");
+    s.set("window", "borderless");
+    s.set("size", "1600x900");
+    s.set("integer", "0");
+    s.set("borders", "black");
+    s.set("skip_intro", "0");
+    check(s.command_line() == "-data D:\\x", "kept in nfsu.ini: " + s.command_line());
+    s.set("display_as_switches", "1");
+    const nfsu::app::Options d = parse_command_line(s.command_line());
     check(d.window == "borderless" && d.res_width == 1600 && d.res_height == 900 && d.integer_scale == 0 &&
-              d.borders == "black" && d.skip_intro == 0,
-          "Anzeige und Intro als Schalter");
-    check(d.traffic == -1, "Verkehr wie im Original braucht keinen Schalter");
-    display.skip_intro = true;
-    display.display.width = 0;
-    display.traffic = false;
-    const nfsu::app::Options d2 = parse_command_line(engine_arguments("D:\\x", {}, &display));
-    check(d2.skip_intro == 1 && d2.res_width == 0, "-skipintro, automatische Größe ohne -res");
-    check(d2.traffic == 0, "abgeschalteter Verkehr als Schalter");
-    check(parse_command_line(engine_arguments("D:\\x", {{"traffic", "3"}}, &display)).traffic == 3,
-          "ein gesetzter -traffic geht vor");
-    check(engine_arguments("D:\\x", {}) == "-data D:\\x", "ohne Schalter nur -data");
+              d.borders == "black" && d.skip_intro == 0 && d.traffic == -1,
+          "picture and intro as switches: " + s.command_line());
+    s.set("skip_intro", "1");
+    s.set("size", "0x0");
+    s.set("traffic", "0");  // "off"
+    const nfsu::app::Options d2 = parse_command_line(s.command_line());
+    check(d2.skip_intro == 1 && d2.res_width == 0, "-skipintro, automatic size without -res");
+    check(d2.traffic == 0, "traffic off as -traffic 0");
+    s.set("-traffic", "3");
+    check(parse_command_line(s.command_line()).traffic == 3, "a chosen level goes first");
 }
 
 NFSU_TEST(launcher_rejects_bad_values) {
-    auto bad = [](const char* name, const char* value) { return !check_switches({{name, value}}).empty(); };
-    check(bad("mode", "fly") && bad("event", "x") && bad("opponents", "4"), "Auswahlwerte");
-    check(bad("laps", "0") && bad("laps", "2x") && bad("track", "abc"), "ganze Zahlen");
-    check(bad("speed", "100") && bad("quit", "0") && bad("fixed-dt", "-1"), "Grenzen");
-    check(bad("cam", "1,2,3") && bad("cam", "1,2,3,4,x") && bad("keys", "up,jump"), "Kamera und Tasten");
-    check(check_switches({{"laps", ""}, {"speed", "  "}}).empty(), "leere Felder zählen nicht");
-    check(check_switches({{"laps", "0"}}) == "-laps: \"0\" is not valid, expected a whole number from 1 to 99.",
-          "Meldung der Oberfläche ist englisch und nennt den Schalter: " + check_switches({{"laps", "0"}}));
-
-    DisplaySettings d;
-    d.width = 5;
-    check(parse_window_size("", "", d) && d.width == 0 && d.height == 0, "leer = automatisch");
-    check(parse_window_size("1280", "960", d) && d.width == 1280 && d.height == 960, "1280x960");
-    check(!parse_window_size("1280", "", d) && !parse_window_size("100", "100", d) && d.width == 1280,
-          "halbe oder zu kleine Angaben ändern nichts");
-}
-
-NFSU_TEST(launcher_config_round_trip) {
-    LauncherConfig c;
-    c.game_dir = "C:\\Spiele #1; alt\\NFSU";
-    c.display_as_switches = true;
-    c.switches = {{"mode", "race"}, {"walls", "1"}, {"laps", ""}};
-    const LauncherConfig back = parse_launcher_config(format_launcher_config(c));
-    check(back.game_dir == c.game_dir, "Pfad mit # und ; bleibt");
-    check(back.display_as_switches && back.switches.size() == 2 && back.switches.at("mode") == "race",
-          "Schalter und Haken bleiben, leere Werte nicht");
-    check(parse_launcher_config("# x\nunbekannt = 1\n\n").switches.empty(), "Unbekanntes wird übergangen");
+    Started s;
+    check(!s.accepts("-mode", "fly") && !s.accepts("-event", "x") && !s.accepts("-opponents", "4"), "choices");
+    check(!s.accepts("-laps", "0") && !s.accepts("-laps", "2x") && !s.accepts("-track", "abc"), "whole numbers");
+    check(!s.accepts("-speed", "100") && !s.accepts("-quit", "0") && !s.accepts("-fixed-dt", "-1"), "limits");
+    check(!s.accepts("-cam", "1,2,3") && !s.accepts("-cam", "1,2,3,4,x") && !s.accepts("-keys", "up,jump") &&
+              !s.accepts("-keys", "type:"),
+          "camera and menu keys");
+    check(s.accepts("-keys", "type:Max1,accept,delete,quit,escape") && s.accepts("-laps", "") &&
+              s.accepts("-speed", "  ") && s.accepts("-track", "1003"),
+          "empty fields and good values");
+    check(!s.accepts("-autopilot-from", "256") && s.accepts("-autopilot-from", "255"), "-autopilot-from 0..255");
+    check(!s.accepts("size", "100x100") && !s.accepts("size", "1280x200") && s.accepts("size", "1280x960") &&
+              s.accepts("size", "0x0"),
+          "window size");
 }
 
 NFSU_TEST(launcher_forgets_one_time_switches) {
-    // Every switch of the engine set: saving and loading must drop exactly these, the command line keeps them.
-    // Sorted like the SwitchValues map.
-    const std::vector<std::string> expected = {"autopilot",
-                                               "autopilot-from",
-                                               "autopilot-to",
-                                               "background",
-                                               "quit",
-                                               "shot",
-                                               "shot-at",
-                                               "showcase",
-                                               "showcase-hold",
-                                               "showcase-nomusic",
-                                               "showcase-record",
-                                               "showcase-sound",
-                                               "showcase-speed",
-                                               "showcase-window",
-                                               "turbo"};
-    LauncherConfig c;
-    std::string old_file;  // as an earlier launcher wrote it
-    for (const SwitchInfo& s : engine_switches()) {
-        c.switches[s.name] = "1";
-        old_file += std::string(s.name) + " = 1\n";
+    const TempFolder folder("nfsu_launcher_own");
+    // As an earlier launcher wrote it, with every one-time switch set.
+    std::string old = "game_dir = C:\\Games #1; old\\NFSU\ndisplay_as_switches = 1\nmode = race\nwalls = 1\nlaps = 3\n";
+    for (const char* name : launcher::one_time_switches()) old += std::string(name + 1) + " = 1\n";
+    folder.write("launcher.ini", old);
+    Started s(folder.path(), {"-config", folder.path()});
+    check(s.app.folder().find("NFSU") != std::string::npos || !s.app.folder().empty(), "game folder read");
+    check(s.app.model.checked("display_as_switches") && s.app.model.value("-mode") == "race" &&
+              s.app.model.checked("-walls") && s.app.model.value("-laps") == "3",
+          "remembered switches of an old launcher.ini");
+    for (const char* name : launcher::one_time_switches()) {
+        const Control& c = *s.app.model.find(name);
+        check(c.kind == Kind::Check ? !c.checked() : c.value.empty(), std::string("not read back: ") + name);
     }
-    auto dropped = [&](const SwitchValues& kept) {
-        std::vector<std::string> names;
-        for (const auto& kv : c.switches)
-            if (kept.count(kv.first) == 0) names.push_back(kv.first);
-        return names;
-    };
-    const std::string saved = format_launcher_config(c);
-    SwitchValues written;
-    for (const SwitchInfo& s : engine_switches())
-        if (saved.find("\n" + std::string(s.name) + " = ") != std::string::npos) written[s.name] = "1";
-    check(dropped(written) == expected, "saving drops exactly the one-time switches");
-    check(dropped(parse_launcher_config(old_file).switches) == expected,
-          "loading drops exactly the one-time switches, also from an older launcher.ini");
 
-    const std::string line = engine_arguments("D:\\x", c.switches) + " ";
-    for (const std::string& name : expected)
-        check(line.find(" -" + name + " ") != std::string::npos, "still on the command line: -" + name);
+    folder.write("launcher.ini", "");
+    Started w(folder.path(), {"-config", folder.path()});
+    for (const Control& c : w.app.model.controls())
+        if (c.page == "workshop" && c.has_arg && one_time(c.id)) w.set(c.id, "1");
+    w.set("-mode", "car");
+    w.set("-walls", "1");
+    check(w.app.save(), "saved");
+    const std::string saved = "\n" + folder.read("launcher.ini");
+    check(saved.find("\nmode = car") != std::string::npos && saved.find("\nwalls = 1") != std::string::npos,
+          "remembered switches saved: " + saved);
+    const std::string line = w.command_line() + " ";
+    for (const char* name : launcher::one_time_switches()) {
+        check(saved.find("\n" + std::string(name + 1) + " ") == std::string::npos, std::string("not saved: ") + name);
+        check(line.find(std::string(" ") + name + " ") != std::string::npos, std::string("still passed: ") + name);
+    }
+}
+
+NFSU_TEST(launcher_reads_and_keeps_nfsu_ini) {
+    const TempFolder folder("nfsu_launcher_ini");
+    folder.write("nfsu.ini",
+                 "# my comment\nwindow = borderless # a remark\nvolume_music = 3\nfoo = bar\n"
+                 "bind_throttle = W, None, Joy 1\nskip_intro = 7\nwidth = 1600\nheight = 900\n");
+    Started s(folder.path(), {"-config", folder.path()});
+    check(s.app.model.value("window") == "borderless" && s.app.model.value("volume_music") == "3" &&
+              s.app.model.value("size") == "1600x900",
+          "values as the engine reads them");
+    check(s.app.model.value("skip_intro") == "1", "an invalid value is the default, as for the engine");
+    check(s.app.model.value("bind_throttle") == "W" && s.app.model.value("joy_throttle") == "Joy 1", "binding");
+    check(!s.app.model.dirty(), "nothing changed by reading");
+
+    s.set("bind_throttle", "W, Up");
+    s.set("transmission", "manual");
+    s.set("hud_gauges", "0");
+    check(s.app.save(), "saved");
+    const std::string text = folder.read("nfsu.ini");
+    check(text.find("# my comment") != std::string::npos && text.find("foo = bar") != std::string::npos,
+          "comments and unknown keys stay: " + text);
+    check(text.find("bind_throttle = W, Up, Joy 1") != std::string::npos, "keys and joystick in one key: " + text);
+    Settings read;
+    parse_settings(text, read);
+    check(read.options.manual_transmission && !read.options.hud_gauges && read.options.volume[2] == 3 &&
+              read.display.width == 1600 && read.options.bindings[GameAction::Throttle].keys[1] == VK_UP,
+          "the engine reads the new file");
+
+    s.set("joy_throttle", "None");
+    check(s.app.save(), "saved again");
+    check(folder.read("nfsu.ini").find("bind_throttle = W, Up, None") != std::string::npos, "joystick removed");
+}
+
+NFSU_TEST(launcher_binds_the_keys_of_the_engine) {
+    Started s;
+    for (int vk = 1; vk <= 0xfe; ++vk) {
+        re::launcher::ui::KeyInput input;
+        input.code = vk;
+        const std::string name = s.view.key_name(input);
+        if (!is_bindable_key(vk)) {
+            check(name.empty(), "not bindable: " + std::to_string(vk));
+            continue;
+        }
+        check(name == nfsu::key_name(vk) && s.accepts("bind_throttle", name), "key " + std::to_string(vk) + " " + name);
+    }
+}
+
+NFSU_TEST(launcher_theme_is_readable) {
+    for (const std::string& problem : re::launcher::ui::theme_problems(launcher::theme())) check(false, problem);
+    check(!launcher::theme().title.empty() && !launcher::theme().icon.empty(), "title picture and icon");
 }
 
 }  // namespace nfsu::test

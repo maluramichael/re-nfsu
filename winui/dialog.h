@@ -1,8 +1,8 @@
 #pragma once
-// Gemeinsames Fensterwerk von Launcher und Setup: Dialog zeigen und Nachrichtenschleife, Testschalter -background,
-// -shot <png> und -quit, eigenes Icon, Ordnerwahl. Hintergrundmodus nach re-playbook HANDBUCH.md Abschnitt 18:
-// Fenster ohne Aktivierung hinter allen anderen, WM_INITDIALOG gibt FALSE zurück, keine MessageBox.
-// Aufnahme per PrintWindow und Ordnerwahl übernommen aus re-sacredgold launcher/main.cpp und setup/setup.cpp.
+// Window code of the setup: dialog and message loop, test switches -background, -shot <png> and -quit, own icon,
+// folder picker. Background mode as in re-playbook HANDBUCH.md section 18: the window is not activated and lies
+// behind all others, WM_INITDIALOG returns FALSE, no message box.
+// PrintWindow capture and folder picker taken from re-sacredgold launcher/main.cpp and setup/setup.cpp.
 #include <windows.h>
 
 #include <string>

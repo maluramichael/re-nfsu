@@ -1,95 +1,91 @@
 # Launcher (re-nfsu-launcher.exe)
 
-Karte 3354. Vorgaben: re-playbook `HANDBUCH.md` Abschnitte 10, 11, 14 und 18. Aufbau nach dem Launcher in re-sacredgold (`launcher/`, `docs/launcher.md` dort, eigener Code desselben Autors).
+The launcher core and its "Big Box" window come from [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher`, `anvil::launcher_ui`, `docs/launcher.md` and `docs/launcher-ui.md` there). This repository only adds what belongs to the game: theme, controls, ini formats and the game folder check (`launcher/nfsu_launcher.cpp`). Widgets or launcher logic that are missing are added in anvil, not here.
 
-Ein Win32-Dialog mit fünf Reitern, gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Er liegt neben `nfsu.exe` (nach dem Setup in `%LOCALAPPDATA%\Programs\re-nfsu`, beim Entwickeln in `.local/bin`). Die Oberfläche ist englisch (`HANDBUCH.md` Abschnitt 2), die Reiter heißen "Game", "Graphics", "Developer", "Sound and game" und "Controls". Unten stehen "Play", "Save" und "Exit". "Play" speichert, startet `nfsu.exe` und schließt den Launcher. "Exit" speichert nicht.
+The launcher lies beside `nfsu.exe` (after the setup in `%LOCALAPPDATA%\Programs\re-nfsu`, while developing in `.local/bin`), is built like the engine (v141_xp, static runtime, subsystem 5.01) and speaks English only. The closed box shows Play, Save, Exit, the game folder and one button per page. "Play" saves, starts `nfsu.exe` and closes the launcher. "Exit" does not save.
 
-## Wo was gespeichert wird
+## Theme
 
-| Datei | Inhalt | Code |
-|---|---|---|
-| `nfsu.ini` neben `nfsu.exe` | alles, wofür die Engine einen Schlüssel hat: `window`, `fullscreen`, `width`, `height`, `integer`, `borders`, `skip_intro`, `traffic` und die Schlüssel des OPTIONS-Menüs (`engine/config/game_options.cpp`) | `engine/config/settings.cpp`, derselbe wie im Spiel, unbekannte Schlüssel bleiben |
-| `launcher.ini` daneben | Spielordner (nur wenn er von der Vorgabe abweicht), die Startschalter vom Reiter "Developer" außer den einmaligen (siehe unten), "Also pass display and intro settings as switches" | `launcher/launcher_logic.cpp` |
-
-Einmalige Schalter merkt sich der Launcher nicht: `-background`, `-shot`, `-shot-at`, `-quit`, `-turbo`, `-autopilot`, `-autopilot-from`, `-autopilot-to` und alle `-showcase*` (`one_time_switches()`) gelten für den nächsten Start aus dem offenen Launcher, stehen aber nie in `launcher.ini` und werden aus einer älteren Datei nicht gelesen. Sonst startete das nächste "Play" unsichtbar, beendete sich von selbst oder führte den Autopiloten statt des Spiels aus. `-autopilot-from` und `-autopilot-to` ohne `-autopilot` lehnt die Engine ab. Der Test `launcher_forgets_one_time_switches` hält die Liste fest.
-
-Startschalter ohne ini-Schlüssel hängt der Launcher beim Start an. Das Fenster des Spiels schreibt Modus und Größe beim Beenden selbst in `nfsu.ini` zurück.
-
-## Spielordner
-
-Vorgabe in dieser Reihenfolge (`engine/config/game_folder.cpp`, auch das Setup nutzt ihn): `-data`, `launcher.ini`, Apps-Eintrag des Setups (Wert `GameDir`), Eintrag von EA (`HKLM\SOFTWARE\EA GAMES\Need For Speed Underground`, Wert `Install Dir`, als 32-Bit-Programm unter `WOW6432Node`), Ordner der Exe, falls dort das Spiel liegt. Genommen wird der erste Kandidat mit allen Pflichtdateien, sonst der erste überhaupt, damit man sieht, was fehlt. Fehlt etwas, bleibt "Play" aus. Die Pflichtdateien stehen in `docs/installer.md`.
-
-## Bedienelemente
-
-Jede Einstellung und jeder Startschalter von `nfsu.exe` hat ein Bedienelement. Der Test `launcher_covers_every_switch_and_ini_key` liest dafür `app/options.cpp` und die Schlüssel aus `format_settings`: Kommt ein Schalter oder Schlüssel dazu, schlägt er fehl, bis der Launcher ihn kennt. Beim Start prüft der Launcher zusätzlich, dass jeder Eintrag seiner Tabelle ein Feld im Dialog hat (Log, Exitcode 1 im Testlauf).
-
-| Reiter | Bedienelement | Schalter bzw. Schlüssel |
-|---|---|---|
-| Game | Game folder mit "Browse..." | `-data` |
-| Game | Skip intro movies | `skip_intro` (`-skipintro`, `-intro`) |
-| Game | Traffic as in the original | `traffic` = `original` oder `off` |
-| Graphics | Window mode | `window` (`-window`) |
-| Graphics | Alt+Enter switches to | `fullscreen` |
-| Graphics | Window size (w x h) | `width`, `height` (`-res`) |
-| Graphics | Whole-number interface scaling | `integer` (`-integer`) |
-| Graphics | Borders around menu | `borders` (`-borders`) |
-| Developer | Mode, Track, Car | `-mode`, `-track`, `-car` |
-| Developer | Event, Laps, Opponents | `-event`, `-laps`, `-opponents` |
-| Developer | Difficulty, Tuning, Reverse | `-difficulty`, `-tune`, `-reverse` |
-| Developer | Paint, Rims, Traffic (None, Light, Medium, Heavy) | `-paint`, `-rim`, `-traffic 0..3` |
-| Developer | AI drives, Mute, Debug, Show collision walls | `-autodrive`, `-mute`, `-debug`, `-walls` |
-| Developer | Time scale, Camera, Menu keys, Movie, Save file, Profiles | `-speed`, `-cam`, `-keys`, `-movie`, `-career`, `-profiles` |
-| Developer | Background mode, Screenshot to, at second | `-background`, `-shot`, `-shot-at` |
-| Developer | Quit after, Fixed time step, Turbo | `-quit`, `-fixed-dt`, `-turbo` |
-| Developer | Career event, Over-car (Leistung,Griff) | `-event-id`, `-overcar` |
-| Developer | Autopilot from event, to event | `-autopilot-from`, `-autopilot-to` |
-| Developer | Autopilot, Showcase, Showcase window, Showcase speed, Showcase sound, Showcase hold, No music, Video to | `-autopilot`, `-showcase`, `-showcase-record`, `-showcase-window`, `-showcase-speed`, `-showcase-sound`, `-showcase-hold`, `-showcase-nomusic` |
-| Sound and game | sechs Lautstärken (0 bis 10) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire` |
-| Sound and game | Transmission, Speedometer units, Track map, Drive camera, Jump camera | `transmission`, `speed_units`, `track_map`, `drive_camera`, `jump_camera` |
-| Sound and game | HUD gauges, HUD position, HUD leader board, HUD lap info | `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info` |
-| Controls | eine Zeile je Aktion: erste Taste, zweite Taste, Joystick-Eingang | `bind_*` |
-
-Die Felder der letzten beiden Reiter entstehen zur Laufzeit aus `option_fields()` (`launcher/option_page.cpp`), ein neuer Schlüssel dort hat damit sofort sein Feld.
-
-"Skip intro movies" betrifft nur die Filme vor dem Hauptmenü, die Story-Filme der Karriere laufen immer (`docs/module-movies.md`). Die Auswahlfelder für Strecke und Auto füllt der Launcher aus dem Spielordner (`engine/validation/inventory`), man kann auch frei tippen. "(Default)" und leere Felder erzeugen keinen Schalter. Unten auf dem Reiter steht die Kommandozeile, die "Play" bauen würde. Sind Entwicklerschalter gesetzt, nennt der Reiter "Game" sie, damit ein gespeicherter Schalter nicht unbemerkt mitläuft.
-
-Mit `-background`, `-shot`, `-quit` oder `-turbo` liest die Engine `nfsu.ini` nicht (feste Anzeige für Testbilder). Dafür gibt es den Haken "Pass display and intro too": dann hängen `-window`, `-res`, `-integer`, `-borders` und `-skipintro` bzw. `-intro` mit an, bei `traffic = off` auch `-traffic 0` (wenn auf dem Reiter keine Stufe gewählt ist).
-
-Werte werden vor dem Speichern und Starten geprüft. Zahlen dürfen ein Komma haben, die Engine bekommt einen Punkt.
-
-Mods gibt es nicht, die Engine hat noch keine Mod-Schnittstelle.
-
-## Testschalter
-
-`re-nfsu-launcher.exe [-data <ordner>] [-config <ordner>] [-tab 0..4] [-save] [-play] [-background] [-shot <bild.png>] [-quit]`
-
-- `-background`, `-shot` und `-quit` schalten den Hintergrundmodus ein: Fenster ohne Aktivierung hinter allen anderen, keine MessageBox, Fehler nach `launcher.log` und Exitcode 1. Die gestartete Engine erbt `NFSU_BACKGROUND`.
-- Im Hintergrundmodus speichert der Launcher nur mit `-config`, dann liegen `nfsu.ini`, `launcher.ini` und `launcher.log` in diesem Ordner. So überschreibt kein Testlauf die Einstellungen des Spielers.
-- `-tab` wählt den Reiter, `-save` drückt "Save", `-play` drückt "Play".
-- `-shot` nimmt den Fensterinhalt per `PrintWindow` als PNG auf (`engine/validation/png`).
-
-## Aufbau
-
-| Datei | Aufgabe |
+| Part | Source |
 |---|---|
-| `launcher/launcher_logic.*` | Tabelle der Schalter, Prüfung, Kommandozeile, `launcher.ini`. Ohne Fenster, im Test |
-| `launcher/controls.*` | Bedienelemente mit den Daten verbinden |
-| `launcher/option_page.*` | Reiter "Sound and game" und "Controls" |
-| `launcher/main.cpp` | Fenster, Reiter, Speichern, Spielen |
-| `winui/` | mit dem Setup geteilt: Dialogschleife, Testschalter, Texte, Befund zum Spielordner, Icon, Ordnerwahl, Manifest |
-| `engine/config/` | `nfsu.ini` und Spielordner, geteilt mit Spiel, Setup und Test |
+| Title picture | `launcher/art/title.png`, an own drawing made by `tools/make-title.ps1` (no game art) |
+| Icon | `docs/images/icon.png` (`tools/make-icon.ps1`), `app/nfsu.ico` as the icon of the exe |
+| Colours | `theme()`; the test `launcher_theme_is_readable` checks their contrast |
 
-## Geprüft (06.12.2026, Entwicklungsrechner, Windows 11)
+Title picture and icon are built into the exe. The Archivo fonts of anvil are too; `NOTICE` carries their license.
 
-- `nfsu_test`, Fälle `launcher_*`: 40 Prüfungen, 0 Fehler. Darunter die Kommandozeile mit allen 27 Schaltern, mit `CommandLineToArgvW` zerlegt und mit `parse_options` der Engine gelesen. Gegenprobe: ein zusätzlicher Schalter in `app/options.cpp` lässt den Abdeckungstest fehlschlagen.
-- Alle drei Reiter (englische Oberfläche) mit `-background -shot` aufgenommen und angesehen, leer und mit geladenen Werten, dazu fehlender Spielordner und eine lange Fehlermeldung. Das Fenster war dabei nie im Vordergrund.
-- `-save` mit `-config`: `nfsu.ini` und `launcher.ini` wie erwartet, ein unbekannter Schlüssel blieb erhalten.
-- `-play`: Die Engine startete im Hintergrund mit den Schaltern (Rennen auf 1003, SKYLINE, 2 Gegner), speicherte das Bild und war nie im Vordergrund.
-- `dumpbin`: Subsystem 5.01, keine Importe von d3d9, dsound oder dinput8.
-- Nicht geprüft: Bedienung von Hand (Maus, Tastatur, "Durchsuchen...", Wechsel der Reiter per Klick), Meldungsfenster, XP.
+## Where values are kept
 
-## Offen
+| File | Content |
+|---|---|
+| `nfsu.ini` beside `nfsu.exe` | everything the engine has a key for. Read and written with the engine's own reader (`engine/config/settings.cpp`): invalid values count as the default, unknown keys and comments stay |
+| `launcher.ini` beside it | the game folder (only if it differs from the default), the workshop switches except the one-time ones, "Pass display and intro too" |
+| `launcher.log` beside it | what was started |
 
-- Kein Kopf mit Bild aus den Spieldaten (`HANDBUCH.md` Abschnitt 11).
-- Lack und Felge sind freie Textfelder, keine Auswahllisten.
-- Auf XP noch nicht gelaufen.
+Only changed values are written. The files are the same as with the launcher of release 0.4.0 and before, so a player's settings stay.
+
+One-time switches count for the next start only, are never written to `launcher.ini` and are not read from an older one: `-background`, `-shot`, `-shot-at`, `-quit`, `-turbo`, `-autopilot`, `-autopilot-from`, `-autopilot-to` and all `-showcase*` (`one_time_switches()`). Otherwise the next "Play" would start invisibly, end by itself or run the autopilot instead of the game. The test `launcher_forgets_one_time_switches` holds the list.
+
+The game writes window mode and size back to `nfsu.ini` when it ends.
+
+## Game folder
+
+The order of the default (`engine/config/game_folder.cpp`, also used by the setup): `-data`, `launcher.ini`, the setup's entry under Apps (value `GameDir`), EA's entry (`HKLM\SOFTWARE\EA GAMES\Need For Speed Underground`, value `Install Dir`, for a 32-bit program under `WOW6432Node`), the folder of the exe. The first candidate with all required files wins (`docs/installer.md` lists them). If one is missing, the box names it and "Play" stays off.
+
+## Controls
+
+Every setting and every switch of `nfsu.exe` has a control. The test `launcher_covers_every_switch_and_ini_key` reads `app/options.cpp` and the keys of `format_settings`, so a new switch or key fails the test until the launcher knows it.
+
+| Page | Control | Switch or key |
+|---|---|---|
+| (box) | Game folder | `-data` |
+| Game | Skip intro movies | `skip_intro` (`-skipintro`, `-intro`) |
+| Game | Traffic as in the original | `traffic` = `original` or `off` |
+| Game | Transmission, Speedometer units, Drive camera, Jump camera | `transmission`, `speed_units`, `drive_camera`, `jump_camera` |
+| Game | Track map, HUD gauges, HUD position, HUD leader board, HUD lap info | `track_map`, `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info` |
+| Picture | Window mode, Alt+Enter switches to, Window size | `window` (`-window`), `fullscreen`, `width` and `height` (`-res`) |
+| Picture | Whole-number scaling, Borders around menu | `integer` (`-integer`), `borders` (`-borders`) |
+| Sound | six volumes, 0 to 10 | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire` |
+| Controls | per action two keys and one input of a wheel or gamepad | `bind_*` |
+| Workshop | Mode, Track, Car, Event, Laps, Opponents | `-mode`, `-track`, `-car`, `-event`, `-laps`, `-opponents` |
+| Workshop | Difficulty, Tuning, Traffic, Reverse, Paint, Rims, Career event | `-difficulty`, `-tune`, `-traffic`, `-reverse`, `-paint`, `-rim`, `-event-id` |
+| Workshop | AI drives, Over-car, Mute, Debug, Show collision walls | `-autodrive`, `-overcar`, `-mute`, `-debug`, `-walls` |
+| Workshop | Time scale, Camera, Menu keys, Movie, Save file, Profiles | `-speed`, `-cam`, `-keys`, `-movie`, `-career`, `-profiles` |
+| Workshop | Background mode, Screenshot to, at second, Quit after, Fixed time step, Turbo | `-background`, `-shot`, `-shot-at`, `-quit`, `-fixed-dt`, `-turbo` |
+| Workshop | Autopilot, from event, to event | `-autopilot`, `-autopilot-from`, `-autopilot-to` |
+| Workshop | Showcase, video, window, speed, sound, hold, without music | `-showcase`, `-showcase-record`, `-showcase-window`, `-showcase-speed`, `-showcase-sound`, `-showcase-hold`, `-showcase-nomusic` |
+
+Notes:
+
+- "Skip intro movies" covers the movies before the main menu only, the story movies of the career always play (`docs/module-movies.md`).
+- The lists for track and car are filled from the game folder, typing a value works too. "(Default)" and empty fields add no switch.
+- Workshop switches that "Play" would add are named on the closed box, so a remembered switch does not run unnoticed. The workshop page shows the whole command line.
+- With `-background`, `-shot`, `-quit` or `-turbo` the engine does not read `nfsu.ini`. "Pass display and intro too" then passes `-window`, `-res`, `-integer`, `-borders` and `-skipintro` or `-intro`, and `-traffic 0` if traffic is off.
+- Keys are captured as Windows key codes and written with the engine's names, so a German layout keeps its keys. Escape ends the capture; the page's reset button brings the defaults back, Escape included.
+
+There are no mods and no online page, the engine has no mod interface and the lobby is chosen in the game.
+
+## Switches for runs without a mouse
+
+`re-nfsu-launcher.exe [-data <folder>] [-config <folder>] [-set <id>=<value>] [-tab <page>] [-save] [-play] [-background] [-shot <png>] [-quit] [-size WxH] [-scale N]`
+
+- `-background`, `-shot` and `-quit` turn the background mode on: the window takes no focus, no message box opens, `launcher.ini` is read and not written. The started engine inherits `NFSU_BACKGROUND`.
+- In background mode the launcher saves only with `-config <folder>`, which then holds `nfsu.ini`, `launcher.ini` and `launcher.log`. A test run never overwrites a player's settings.
+- `-set` takes a control's id (`transmission=manual`, `-mode=race`). `-tab` takes `game`, `picture`, `sound`, `controls` or `workshop`.
+- `-play` waits for the game in background mode (5 minutes at most) and returns its exit code. Exit codes: 0 ok, 1 failed, 2 bad arguments, 3 no usable game data.
+
+## Files
+
+| File | Job |
+|---|---|
+| `launcher/nfsu_launcher.*` | theme, controls, ini formats, game folder check. No window of its own, tested |
+| `launcher/main.cpp` | log and `ui::run` |
+| `tests/test_launcher.cpp` | switches and keys covered, command line read back by the engine, ini round trip |
+| `engine/config/` | `nfsu.ini` and game folder, shared by game, setup and test |
+
+## Checked (2026-12-23, development PC, Windows 11)
+
+- `nfsu_test`, the `launcher_*` cases: 0 failures.
+- Every page taken with `-background -shot`, also at 640x480, with a missing game folder and with an invalid value.
+- `-play` with `-config`: the engine started in the background with the chosen race and saved its picture.
+- Not checked: use by hand (mouse, keyboard, gamepad, folder dialog), Windows XP.

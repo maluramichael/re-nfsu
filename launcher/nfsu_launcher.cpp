@@ -1,0 +1,455 @@
+#include "nfsu_launcher.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+#include "config/bindings.h"
+#include "config/game_folder.h"
+#include "config/settings.h"
+#include "validation/inventory.h"
+
+extern const unsigned char nfsu_title[], nfsu_icon[];
+extern const unsigned int nfsu_title_size, nfsu_icon_size;
+
+namespace nfsu::launcher {
+
+using namespace re::launcher;
+namespace ui = re::launcher::ui;
+
+namespace {
+
+constexpr const char* kSeparator = ", ";  // of a binding in nfsu.ini: "Up, Num 8, Joy Y-"
+
+// The engine and its file functions take paths in the ANSI code page of Windows.
+std::string ansi(const std::string& utf8) {
+    std::string out;
+    return to_ansi(utf8, &out) ? out : utf8;
+}
+
+// The value of one key of nfsu.ini as the engine reads the file: invalid values and missing keys give the default,
+// the last line wins, "#" and ";" start a comment.
+std::string engine_value(const std::string& text, const std::string& key) {
+    Settings settings;
+    parse_settings(text, settings);
+    IniFile read;
+    read.parse(format_settings(settings));
+    return read.get("", key).value_or("");
+}
+
+struct Binding {
+    std::string first, second, joy;
+};
+
+// "Up, None, Joy Y-" as format_binding writes it.
+Binding split_binding(const std::string& value) {
+    Binding b;
+    const size_t a = value.find(kSeparator);
+    const size_t c = a == std::string::npos ? a : value.find(kSeparator, a + 2);
+    if (c == std::string::npos) return b;
+    b.first = value.substr(0, a);
+    b.second = value.substr(a + 2, c - a - 2);
+    b.joy = value.substr(c + 2);
+    return b;
+}
+
+std::string joined_keys(const Binding& b) {
+    std::string out;
+    for (const std::string& key : {b.first, b.second})
+        if (!key.empty() && key != "None") out += (out.empty() ? "" : kSeparator) + key;
+    return out;
+}
+
+std::vector<std::string> bindable_key_names() {
+    std::vector<std::string> names;
+    for (int vk = 1; vk <= 0xfe; ++vk)
+        if (is_bindable_key(vk)) names.push_back(nfsu::key_name(vk));
+    return names;
+}
+
+std::vector<Choice> joystick_choices() {
+    std::vector<Choice> out = {{"None", "None"}};
+    const auto add = [&](JoyInput::Kind kind, int count) {
+        for (int i = 0; i < count; ++i) out.push_back({joy_name({kind, i}), joy_name({kind, i})});
+    };
+    add(JoyInput::Kind::Button, 32);
+    add(JoyInput::Kind::AxisMinus, 6);
+    add(JoyInput::Kind::AxisPlus, 6);
+    add(JoyInput::Kind::Pov, 4);
+    return out;
+}
+
+std::string camera_problem(const re::launcher::Model&, const std::string& value) {
+    size_t numbers = 0;
+    for (size_t at = 0; at <= value.size(); ++numbers) {
+        const size_t end = std::min(value.find(',', at), value.size());
+        const std::string part = trim(value.substr(at, end - at));
+        char* last = nullptr;
+        std::strtod(part.c_str(), &last);
+        if (part.empty() || *last) return value.empty() ? "" : "Camera: five numbers with a point, x,y,z,yaw,pitch.";
+        at = end + 1;
+    }
+    return numbers == 5 || value.empty() ? "" : "Camera: five numbers with a point, x,y,z,yaw,pitch.";
+}
+
+// Names as in frontend/menu_input.h, parse_menu_key; "pause" holds a race, "escape" leaves it.
+std::string menu_keys_problem(const re::launcher::Model&, const std::string& value) {
+    static const char* const kNames[] = {"up",   "down",      "left",   "right", "accept", "enter",
+                                         "back", "customize", "delete", "quit",  "escape", "pause"};
+    for (size_t at = 0; at < value.size();) {
+        const size_t end = std::min(value.find(',', at), value.size());
+        const std::string key = value.substr(at, end - at);
+        at = end + 1;
+        const bool typed = key.compare(0, 5, "type:") == 0 && key.size() > 5;
+        const bool captured = key.compare(0, 4, "key:") == 0 && parse_key_name(key.substr(4));
+        if (!key.empty() && !typed && !captured &&
+            std::find(std::begin(kNames), std::end(kNames), key) == std::end(kNames))
+            return "Menu keys: up, down, left, right, accept, back, customize, delete, quit, escape, pause, "
+                   "type:<text> or key:<name>, separated by commas.";
+    }
+    return "";
+}
+
+std::string track_problem(const re::launcher::Model&, const std::string& value) {
+    const bool number =
+        !value.empty() && value.size() <= 4 && value.find_first_not_of("0123456789") == std::string::npos;
+    return value.empty() || (number && std::atoi(value.c_str()) >= 1) ? "" : "Track: a number from 1 to 9999.";
+}
+
+std::string window_size_problem(const re::launcher::Model&, const std::string& value) {
+    int width = 0, height = 0;
+    if (value.empty() || (parse_size(value, &width, &height) && (width == 0 || height >= 240)) || value == "0x0")
+        return "";
+    return "Window size: choose Automatic or enter at least 320 x 240.";
+}
+
+// The workshop switches that "Play" would add, for the line on the closed box.
+std::string added_switches(const re::launcher::Model& model) {
+    std::string out;
+    for (const Control& c : model.controls())
+        if (c.page == "workshop" && c.has_arg && (c.kind == Kind::Check ? c.checked() : !c.value.empty()))
+            out += " " + c.id;
+    return out;
+}
+
+}  // namespace
+
+Info info() {
+    return {"re-nfsu", "Need for Speed Underground", NFSU_VERSION, "NFSU", {"nfsu"}, true};
+}
+
+ui::Theme theme() {
+    ui::Theme t;
+    t.dark = ui::rgb(0x101626);
+    t.light = ui::rgb(0xE6F6FF);
+    t.main = ui::rgb(0x35C8FF);  // the neon of the icon
+    t.on_main = ui::rgb(0x08131F);
+    t.hot = ui::rgb(0xB4EBFF);
+    t.table = ui::rgb(0x0A0D16);
+    t.play = ui::rgb(0xC41E24);  // the red of the "re" badge
+    t.on_play = ui::rgb(0xFFFFFF);
+    ui::decode_png(nfsu_title, nfsu_title_size, &t.title);
+    ui::decode_png(nfsu_icon, nfsu_icon_size, &t.icon);
+    t.name = "Need for Speed Underground";
+    t.folder_hint = "Choose the folder with Global, Tracks and Cars.";
+    t.piece_lines = {{"game", "Driving and HUD"},
+                     {"picture", "Window and scaling"},
+                     {"sound", "Volumes"},
+                     {"controls", "Keys, wheel, pad"},
+                     {"workshop", "Tests and direct start"}};
+    return t;
+}
+
+const std::vector<const char*>& one_time_switches() {
+    // -autopilot and -showcase* start a run instead of the game, -autopilot-from/-to alone make the engine refuse.
+    static const std::vector<const char*> names = {"-background",     "-shot",
+                                                   "-shot-at",        "-quit",
+                                                   "-turbo",          "-autopilot",
+                                                   "-autopilot-from", "-autopilot-to",
+                                                   "-showcase",       "-showcase-window",
+                                                   "-showcase-speed", "-showcase-sound",
+                                                   "-showcase-hold",  "-showcase-nomusic",
+                                                   "-showcase-record"};
+    return names;
+}
+
+std::string View::key_name(const ui::KeyInput& input) const {
+    if (!input.code) return input.name;
+    return is_bindable_key(input.code) ? nfsu::key_name(input.code) : std::string();
+}
+
+void Launcher::declare() {
+    texts.language = "en";  // the labels of this game have no other language yet, a mix of two reads badly
+    IniSpec game{"game", "nfsu.ini"};
+    game.beside_only = true;  // the engine reads no other place
+    IniSpec own{"own", "launcher.ini"};
+    own.ansi = true;             // earlier launchers and the engine take ANSI paths
+    own.read_unattended = true;  // the game folder chosen before
+    add_ini(game);               // first: the one -ini names
+    add_ini(own);
+
+    const std::string defaults = format_settings(Settings{});
+    const auto setting = [&](const char* page, Kind kind, const char* key, const char* label) -> Control& {
+        Control& c = model.add(page, kind, key, label).stored("game", "", key);
+        return c;
+    };
+    const auto preset = [&](Control& c) -> Control& { return c.with_default(engine_value(defaults, c.ini[0].key)); };
+    const auto as_switches = [](const re::launcher::Model& m) { return m.checked("display_as_switches"); };
+
+    model.add("", Kind::Path, "game_dir", "Game folder").stored("own", "", "game_dir").as_switch("-data");
+    model.add("", Kind::Message, "workshop_note", "Workshop").shown_when([](const re::launcher::Model& m) {
+        return !added_switches(m).empty();
+    });
+
+    model.add_page("game", "Game");
+    preset(setting("game", Kind::Check, "skip_intro", "Skip intro movies"))
+        .with_help("Only the movies before the main menu. Story movies still play in the career.")
+        .as_flag({"-skipintro"}, {"-intro"})
+        .passed_when(as_switches);
+    preset(setting("game", Kind::Check, "traffic", "Traffic as in the original").with_words("original", "off"))
+        .with_help("Other cars on the roads. Each event has its own traffic level, drift has none.");
+    preset(setting("game", Kind::Choice, "transmission", "Transmission")
+               .with_choices({{"auto", "Automatic"}, {"manual", "Manual"}}))
+        .in_group("Driving");
+    preset(setting("game", Kind::Choice, "speed_units", "Speedometer units")
+               .with_choices({{"kmh", "km/h"}, {"mph", "mph"}}))
+        .in_group("Driving");
+    preset(setting("game", Kind::Choice, "drive_camera", "Drive camera")
+               .with_choices({{"far", "Far"}, {"close", "Close"}, {"bumper", "Bumper"}}))
+        .in_group("Driving");
+    preset(setting("game", Kind::Choice, "jump_camera", "Jump camera")
+               .with_choices({{"0", "0"}, {"64", "64"}, {"128", "128"}, {"192", "192"}, {"255", "255"}}))
+        .in_group("Driving");
+    preset(setting("game", Kind::Choice, "track_map", "Track map")
+               .with_choices({{"3d", "3D"}, {"2d", "2D"}, {"off", "Off"}}))
+        .in_group("On screen");
+    const std::pair<const char*, const char*> hud[] = {{"hud_gauges", "HUD gauges"},
+                                                       {"hud_position", "HUD position"},
+                                                       {"hud_leader_board", "HUD leader board"},
+                                                       {"hud_lap_info", "HUD lap info"}};
+    for (const auto& h : hud)
+        preset(setting("game", Kind::Check, h.first, h.second).with_words("on", "off")).in_group("On screen");
+
+    model.add_page("picture", "Picture");
+    preset(setting("picture", Kind::Choice, "window", "Window mode")
+               .with_choices({{"windowed", "Window"},
+                              {"borderless", "Borderless fullscreen"},
+                              {"exclusive", "Exclusive fullscreen"}}))
+        .as_switch("-window")
+        .passed_when(as_switches);
+    preset(setting("picture", Kind::Choice, "fullscreen", "Alt+Enter switches to")
+               .with_choices({{"borderless", "Borderless fullscreen"}, {"exclusive", "Exclusive fullscreen"}}))
+        .disabled_when(
+            [](const re::launcher::Model& m) { return m.value("window") == "windowed" ? "" : "Only in window mode."; });
+    Control& size = model.add("picture", Kind::Choice, "size", "Window size");
+    size.stored_size("game", "", "width", "height")
+        .with_default("0x0")
+        .with_help("Automatic: the largest multiple of 640x480 that fits. The game writes mode and size back.")
+        .with_check(window_size_problem)
+        .as_switch("-res")
+        .passed_when(as_switches);
+    size.arg.none = "0x0";
+    size.editable = true;
+    size.choices = {{"0x0", "Automatic"}};
+    for (const char* s : {"640x480", "800x600", "1024x768", "1280x720", "1280x960", "1600x900", "1600x1200",
+                          "1920x1080", "2560x1440", "3840x2160"})
+        size.choices.push_back({s, s});
+    preset(setting("picture", Kind::Check, "integer", "Whole-number scaling"))
+        .with_help("Sharp pixels in the interface.")
+        .as_flag({"-integer", "1"}, {"-integer", "0"})
+        .passed_when(as_switches);
+    preset(setting("picture", Kind::Choice, "borders", "Borders around menu")
+               .with_choices({{"blur", "Blurred"}, {"black", "Black"}}))
+        .as_switch("-borders")
+        .passed_when(as_switches);
+
+    model.add_page("sound", "Sound");
+    const std::pair<const char*, const char*> volumes[] = {
+        {"volume_master", "Volume"}, {"volume_speech", "Speech and movies"},
+        {"volume_music", "Music"},   {"volume_sfx", "Sound effects"},
+        {"volume_car", "Car"},       {"volume_tire", "Tires"}};
+    for (const auto& v : volumes) {
+        Control& c = setting("sound", Kind::Slider, v.first, v.second).with_range(0, 10, 1);
+        c.whole = true;
+        preset(c);
+    }
+
+    // Each action has two keys (captured) and one input of a wheel or gamepad, all three in one key of nfsu.ini.
+    model.add_page("controls", "Controls");
+    const std::vector<std::string> names = bindable_key_names();
+    std::vector<std::pair<std::string, std::string>> actions;  // key, label
+    for (const OptionField& f : option_fields())
+        if (!*f.choices) actions.emplace_back(f.key, f.label);
+    for (const auto& a : actions) {
+        Control& c = model.add("controls", Kind::Keys, a.first, a.second);
+        c.stored("game", "", a.first).in_group("Keys");
+        c.separator = kSeparator;
+        c.max_keys = 2;
+        c.key_names = names;
+        c.with_default(joined_keys(split_binding(engine_value(defaults, a.first))));
+    }
+    for (const auto& a : actions)
+        model.add("controls", Kind::Choice, "joy_" + a.first.substr(5), a.second)
+            .stored("game", "", a.first)
+            .in_group("Wheel and gamepad")
+            .with_choices(joystick_choices())
+            .with_default(split_binding(engine_value(defaults, a.first)).joy);
+
+    // Start switches. Remembered ones go to launcher.ini, one_time_switches() count for the next start only.
+    model.add_page("workshop", "Workshop", true);
+    const char* group = "Direct start";
+    const auto add = [&](Kind kind, const char* name, const char* label) -> Control& {
+        Control& c = model.add("workshop", kind, name, label).in_group(group);
+        const std::vector<const char*>& once = one_time_switches();
+        if (std::none_of(once.begin(), once.end(), [&](const char* s) { return std::string(s) == name; }))
+            c.stored("own", "", name + 1);
+        if (kind == Kind::Check)
+            c.as_flag({name});
+        else
+            c.as_switch(name);
+        return c;
+    };
+    const auto choice = [&](const char* name, const char* label, std::vector<Choice> choices) -> Control& {
+        choices.insert(choices.begin(), {"", "(Default)"});
+        return add(Kind::Choice, name, label).with_choices(std::move(choices));
+    };
+    const auto number = [&](const char* name, const char* label, double lo, double hi, bool whole) -> Control& {
+        Control& c = add(Kind::Number, name, label).with_range(lo, hi, whole ? 1 : (hi <= 1 ? 0.001 : 0.5));
+        c.whole = whole;
+        return c;
+    };
+    const auto path = [&](const char* name, const char* label, PathKind kind, const char* filter) -> Control& {
+        Control& c = add(Kind::Path, name, label);
+        c.path_kind = kind;
+        c.filter = filter;
+        return c;
+    };
+    choice("-mode", "Mode", {{"menu", "Menu"}, {"race", "Race"}, {"track", "City viewer"}, {"car", "Car viewer"}});
+    Control& track = choice("-track", "Track", {});
+    track.editable = true;
+    track.with_check(track_problem);
+    choice("-car", "Car", {}).editable = true;
+    choice(
+        "-event", "Event",
+        {{"circuit", "Circuit"}, {"sprint", "Sprint"}, {"knockout", "Knockout"}, {"drag", "Drag"}, {"drift", "Drift"}});
+    number("-laps", "Laps", 1, 99, true);
+    choice("-opponents", "Opponents", {{"0", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}});
+    choice("-difficulty", "Difficulty", {{"0", "Easy"}, {"1", "Medium"}, {"2", "Hard"}});
+    choice("-tune", "Tuning", {{"0", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}});
+    choice("-traffic", "Traffic", {{"0", "None"}, {"1", "Light"}, {"2", "Medium"}, {"3", "Heavy"}});
+    add(Kind::Check, "-reverse", "Reverse");
+    add(Kind::Text, "-paint", "Paint");
+    add(Kind::Text, "-rim", "Rims");
+    number("-event-id", "Career event", 0, 255, true);
+
+    group = "Driving, sound, view";
+    add(Kind::Check, "-autodrive", "AI drives");
+    add(Kind::Text, "-overcar", "Over-car").with_help("Power,grip as factors, for example 1.5,2.");
+    add(Kind::Check, "-mute", "Mute");
+    add(Kind::Check, "-debug", "Debug");
+    add(Kind::Check, "-walls", "Show collision walls");
+    number("-speed", "Time scale", 0.1, 20, false);
+    add(Kind::Text, "-cam", "Camera").with_help("x,y,z,yaw,pitch").with_check(camera_problem);
+    add(Kind::Text, "-keys", "Menu keys").with_help("up,accept,...").with_check(menu_keys_problem);
+    add(Kind::Text, "-movie", "Movie");
+    path("-career", "Save file", PathKind::SaveFile, "Career|*.txt|All files|*.*");
+    path("-profiles", "Profiles", PathKind::Folder, "");
+
+    group = "Test runs";
+    add(Kind::Check, "-background", "Background mode");
+    model.add("workshop", Kind::Check, "display_as_switches", "Pass display and intro too")
+        .in_group(group)
+        .with_help("Background, screenshot, quit and turbo make the game ignore nfsu.ini.")
+        .stored("own", "", "display_as_switches");
+    path("-shot", "Screenshot to", PathKind::SaveFile, "Picture|*.bmp");
+    number("-shot-at", "Screenshot at second", 0, 86400, false);
+    number("-quit", "Quit after seconds", 0.1, 86400, false);
+    number("-fixed-dt", "Fixed time step", 0.001, 0.1, false);
+    add(Kind::Check, "-turbo", "Turbo (no drawing)");
+    add(Kind::Check, "-autopilot", "Autopilot");
+    number("-autopilot-from", "Autopilot from event", 0, 255, true);
+    number("-autopilot-to", "Autopilot to event", 0, 255, true);
+    add(Kind::Check, "-showcase", "Showcase");
+    path("-showcase-record", "Showcase video to", PathKind::SaveFile, "Video|*.mp4");
+    add(Kind::Text, "-showcase-window", "Showcase window").with_help("x,y,w,h");
+    number("-showcase-speed", "Showcase speed", 0.5, 20, false);
+    add(Kind::Check, "-showcase-sound", "Showcase sound");
+    add(Kind::Check, "-showcase-hold", "Showcase hold");
+    add(Kind::Check, "-showcase-nomusic", "Showcase without music");
+}
+
+std::vector<std::string> Launcher::arguments() {
+    std::vector<std::string> out = model.arguments();
+    // "off" has no switch of its own: it is the traffic level 0, unless the workshop picks a level.
+    if (model.checked("display_as_switches") && !model.checked("traffic") && model.value("-traffic").empty())
+        out.insert(out.end(), {"-traffic", "0"});
+    return out;
+}
+
+bool Launcher::launcher_switch(const std::string& name, const std::function<std::string()>& next) {
+    if (name != "-config") return false;
+    config_dir_ = next();
+    return true;
+}
+
+std::string Launcher::ini_path(const IniSpec& spec) const {
+    return config_dir_.empty() ? re::launcher::Launcher::ini_path(spec) : join_path(config_dir_, spec.file);
+}
+
+bool Launcher::ini_allowed(size_t index) const {
+    return !config_dir_.empty() || re::launcher::Launcher::ini_allowed(index);
+}
+
+std::string Launcher::find_folder(const std::string& stored) {
+    // The setup, the game's own entry and the folder of the program, shared with setup and engine.
+    return from_ansi(find_game_folder(ansi(stored)));
+}
+
+FolderState Launcher::check_folder(const std::string& folder) {
+    FolderState base = re::launcher::Launcher::check_folder(folder);
+    if (!base.ok) return base;
+    const GameFolderCheck check = check_game_folder(ansi(folder));
+    if (!check.ok)
+        return {false, Severity::Error,
+                tr("The game is not in this folder (%1 is missing or empty).", {from_ansi(check.missing)})};
+    return base;
+}
+
+std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
+    if (ref.ini != "game") return ini.get(ref.section, ref.key);
+    std::string value = engine_value(ini.text(), ref.key);
+    if (control.kind == Kind::Keys) return joined_keys(split_binding(value));
+    if (ref.key.compare(0, 5, "bind_") == 0) return split_binding(value).joy;
+    return value;
+}
+
+bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
+    const std::string& key = control.ini[0].key;
+    if (ini_id == "game" && key.compare(0, 5, "bind_") == 0) {
+        std::vector<std::string> keys = key_list(model.value(key), kSeparator);
+        keys.resize(2, "None");
+        return ini.set("", key, keys[0] + kSeparator + keys[1] + kSeparator + model.value("joy_" + key.substr(5)));
+    }
+    // The default folder is not remembered, so the launcher follows a new setup.
+    if (control.id == "game_dir" && ansi(control.value) == find_game_folder())
+        return !ini.get("", "game_dir") || ini.set("", "game_dir", "");
+    return re::launcher::Launcher::write_value(control, ini, ini_id);
+}
+
+void Launcher::changed(const std::string&) {
+    if (Control* note = model.find("workshop_note")) note->value = "Play adds:" + added_switches(model);
+}
+
+void Launcher::loaded() {
+    changed("");
+    Control* track = model.find("-track");
+    Control* car = model.find("-car");
+    if (!track || !car) return;
+    track->choices = car->choices = {{"", "(Default)"}};
+    if (!folder_state().ok) return;
+    const std::string game = ansi(folder());
+    for (const std::string& t : validation::find_tracks(game)) track->choices.push_back({t, t});
+    for (const std::string& c : validation::find_cars(game))
+        if (!validation::is_part_library(c)) car->choices.push_back({c, c});
+}
+
+}  // namespace nfsu::launcher

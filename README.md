@@ -15,9 +15,9 @@ You need your own copy of the game. The repository holds no game files. A few sm
 2. Run it and pick your Need for Speed Underground folder. The setup installs for the current user, needs no admin rights and only reads the game folder. The exe is not signed, so SmartScreen warns on the first start.
 3. Start "re-nfsu" from the start menu.
 
-The launcher has a control for every setting and command line switch: window mode and scaling, skipping the intro movies, and a developer tab with direct starts and fast test runs.
+The launcher has a control for every setting and command line switch: driving and HUD, window mode and scaling, sound, keys and gamepad, and a workshop page with direct starts and fast test runs. It is the shared launcher of [anvil](https://github.com/maluramichael/anvil).
 
-<img src="docs/images/launcher.png" width="420" alt="re-nfsu launcher, graphics tab">
+<img src="docs/images/launcher.png" width="640" alt="re-nfsu launcher">
 
 Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-nfsu).
 
@@ -114,7 +114,7 @@ Alt+Enter switches between a window and fullscreen (borderless, or exclusive wit
 
 ## Launcher and installer
 
-Both are built by `tools/build.ps1`; a tag `v*` builds them on GitHub and publishes a release. Details (in German): [`docs/installer.md`](docs/installer.md), [`docs/launcher.md`](docs/launcher.md).
+Both are built by `tools/build.ps1`; a tag `v*` builds them on GitHub and publishes a release. Details: [`docs/launcher.md`](docs/launcher.md), [`docs/installer.md`](docs/installer.md) (in German).
 
 ## Layout
 

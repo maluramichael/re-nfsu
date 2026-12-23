@@ -59,9 +59,9 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `engine/validation/` | D3D-freie Teile von `nfsu_validate` (Bestand, Dateiprüfung, Szenarien, PNG, Bericht) | `module-validation.md` |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten) | |
 | `engine/config/` | `settings` (`nfsu.ini`), `game_folder` (Spielordner prüfen und finden), geteilt von Spiel, Launcher, Setup und Test | `installer.md` |
-| `launcher/` | `re-nfsu-launcher.exe`: Einstellungen und Startschalter, Logik getrennt vom Fenster | `launcher.md` |
+| `launcher/` | `re-nfsu-launcher.exe`: theme and controls of this game on the launcher of anvil | `launcher.md` |
 | `setup/` | `re-nfsu-setup.exe`: Installation pro Benutzer, Engine und Launcher als Ressourcen | `installer.md` |
-| `winui/` | Fensterwerk von Launcher und Setup (Dialog, Testschalter, Ordnerwahl, Manifest) | `launcher.md` |
+| `winui/` | window code of the setup (dialog, test switches, folder picker, manifest) | `installer.md` |
 | `app/` | `nfsu.exe`: `main.cpp` (Hauptschleife, `-shot`), `mode.h` (Schnittstelle), `menu_mode`, `race_mode`, `viewer_modes` (track, car), `game_audio`, `options`, `wall_overlay` | dieses Dokument |
 | `validate/` | `nfsu_validate.exe`: Offscreen-Rendering aller Autos und Strecken, Szenarien, Bericht | `module-validation.md` |
 | `shaders/` | HLSL-Nachbauten der Original-Effekte (car, world*, filter, particle, flat), beim Bauen mit fxc zu vs/ps_2_0 | |

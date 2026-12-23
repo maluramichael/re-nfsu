@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- Gemeinsames Manifest von re-nfsu-launcher.exe und re-nfsu-setup.exe (aus re-sacredgold setup/setup.manifest).
+<!-- Gemeinsames Manifest von re-nfsu-setup.exe (aus re-sacredgold setup/setup.manifest).
      asInvoker: Beide arbeiten nur für den angemeldeten Benutzer. Ohne Manifest hielte Windows ein Programm mit
      "setup" im Namen für einen Installer und fragte per UAC nach Rechten. Common Controls 6 für Windows-Optik und
      Reiter, dpiAware gegen unscharfe Schrift. supportedOS nennt Vista bis Windows 11, XP liest den Abschnitt nicht. -->
