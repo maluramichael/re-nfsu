@@ -49,6 +49,11 @@ enum class WorldPass { Opaque, Blended };
 class Model {
 public:
     Model(GfxDevice* device, const Solid& solid);
+#ifndef _WIN32
+    // City packs all static geometry into shared buffers (scene/world_pack.h) and only keeps the
+    // Model metadata; no per-model GPU buffers are created when create_buffers is false.
+    Model(GfxDevice* device, const Solid& solid, bool create_buffers);
+#endif
 
     static bool supports(const Solid& solid);
 
@@ -65,13 +70,14 @@ public:
               bool depth_test = true, bool depth_write = true) const;
 #endif
 
-    // Für die Stadt (scene/city.cpp zeichnet mit den Shadern aus gfx/world_shaders.h): Puffer binden, dann je
-    // Gruppe draw_group. Vertexdeklaration und Shader setzt der Aufrufer.
+    // Windows-Stadt (scene/city.cpp zeichnet mit den Shadern aus gfx/world_shaders.h): Puffer binden, dann je
+    // Gruppe draw_group. Vertexdeklaration und Shader setzt der Aufrufer. Auf macOS/Linux packt WorldPack die
+    // Geometrie; diese Methoden setzen voraus, dass Puffer angelegt wurden (create_buffers = true).
     void bind_buffers(GfxDevice* device) const;
     void draw_group(GfxDevice* device, const MeshGroup& g) const;
     const std::vector<MeshGroup>& groups() const { return groups_; }
     uint32_t group_texture(const MeshGroup& g) const;
-    bool skinned() const { return stride_ == 60; }
+    bool skinned() const { return stride_ == solid_stride::Skinned; }
 
     uint32_t mesh_flags() const { return mesh_flags_; }
     uint32_t vertex_stride() const { return stride_; }
@@ -85,6 +91,7 @@ private:
     ComPtr<IDirect3DVertexDeclaration9> declaration_;  // nur 60 Byte
     DWORD fvf_ = 0;
 #else
+    void require_buffers() const;
     std::unique_ptr<render::Buffer> vertices_;
     std::unique_ptr<render::Buffer> indices_;
 #endif

@@ -3,6 +3,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "assets/solid.h"
 #include "core/log.h"
 #include "platform/os.h"
 #include "shaders/world_ps.h"
@@ -101,62 +102,70 @@ void WorldShaders::release_default_pool() {
 namespace nfsu {
 namespace {
 
+constexpr size_t kVec4Bytes = 16;
+constexpr size_t kMat4Bytes = 64;
+
 struct WorldParamsData {
-    float clip[16];
     float uv_shift[4];
+    float clip[WorldShaders::kInstanceChunk][16];
 };
+static_assert(sizeof(WorldParamsData) == kVec4Bytes + WorldShaders::kInstanceChunk * kMat4Bytes,
+              "std140 WorldTransform layout");
 
 struct HeadlightParamsData {
-    float clip[16];
-    float lamp_clip[16];
     float uv_shift[4];
     float light_color[4];
+    float clip[WorldShaders::kInstanceChunk][16];
+    float lamp_clip[WorldShaders::kInstanceChunk][16];
 };
-static_assert(sizeof(HeadlightParamsData) == 160, "std140 HeadlightTransform layout");
+static_assert(sizeof(HeadlightParamsData) == 2 * kVec4Bytes + 2 * WorldShaders::kInstanceChunk * kMat4Bytes,
+              "std140 HeadlightTransform layout");
 
 struct BoneParamsData {
-    float clip[16];
-    float local_eye[4];
     float diffuse_min[4];
     float diffuse_range[4];
     float light_poly[10][4];
     float bones[16][16];
+    float clip[WorldShaders::kInstanceChunk][16];
+    float local_eye[WorldShaders::kInstanceChunk][4];
 };
-static_assert(sizeof(BoneParamsData) == 1296, "std140 BoneParams layout");
+static_assert(sizeof(BoneParamsData) ==
+                  12 * kVec4Bytes + 16 * kMat4Bytes + WorldShaders::kInstanceChunk * (kMat4Bytes + kVec4Bytes),
+              "std140 BoneParams layout");
 
 const char* const kAttrPosition = "a_position";
 const char* const kAttrColor = "a_color0";
 const char* const kAttrUv = "a_texcoord0";
 
-render::VertexLayout layout24() {
+render::VertexLayout layout_world() {
     return render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                  {4, 0, 12, 4, render::AttributeType::UByteBGRA, true, 0},
                                  {6, 0, 16, 2, render::AttributeType::Float, false, 0}},
-                                {{0, 24}});
+                                {{0, solid_stride::World}});
 }
 
-render::VertexLayout layout36() {
+render::VertexLayout layout_car() {
     return render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                  {3, 0, 12, 3, render::AttributeType::Float, false, 0},
                                  {4, 0, 24, 4, render::AttributeType::UByteBGRA, true, 0},
                                  {6, 0, 28, 2, render::AttributeType::Float, false, 0}},
-                                {{0, 36}});
+                                {{0, solid_stride::Car}});
 }
 
-render::VertexLayout layout60() {
+render::VertexLayout layout_skinned() {
     return render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                  {3, 0, 12, 3, render::AttributeType::Float, false, 0},
                                  {4, 0, 24, 4, render::AttributeType::UByteBGRA, true, 0},
                                  {6, 0, 28, 2, render::AttributeType::Float, false, 0},
                                  {1, 0, 36, 3, render::AttributeType::Float, false, 0},
                                  {2, 0, 48, 3, render::AttributeType::Float, false, 0}},
-                                {{0, 60}});
+                                {{0, solid_stride::Skinned}});
 }
 
 }  // namespace
 
 WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64>& ramp_texels)
-    : device_(device), layout24_(layout24()), layout36_(layout36()), layout60_(layout60()) {
+    : device_(device), layout_world_(layout_world()), layout_car_(layout_car()), layout_skinned_(layout_skinned()) {
     const std::initializer_list<render::AttributeBinding> attrs = {{kAttrPosition, 0},    {"a_blendweight", 1},
                                                                    {"a_blendindices", 2}, {"a_normal", 3},
                                                                    {kAttrColor, 4},       {kAttrUv, 6}};
@@ -174,7 +183,8 @@ WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64
                                        {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
     programs_[Bone] = make(g_worldbone_vs, g_worldbone_ps, "BoneParams", {{"s0", 0}});
 
-    const uint32_t strides[ProgramCount] = {24, 24, 24, 24, 60};
+    const uint32_t strides[ProgramCount] = {solid_stride::World, solid_stride::World, solid_stride::World,
+                                            solid_stride::World, solid_stride::Skinned};
     for (int i = 0; i < ProgramCount; ++i)
         default_pipelines_[i] = pipeline(Program(i), strides[i], true, true, false, false, false);
 
@@ -191,7 +201,13 @@ WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64
     hp.light_color[2] = 0.9f;
     hp.light_color[3] = 0.0f;
     headlight_params_->update(0, &hp, sizeof(hp));
-    upload_bone(Mat4::identity(), {0, 0, 0});
+    BoneParamsData bp{};
+    bp.diffuse_min[0] = bp.diffuse_min[1] = bp.diffuse_min[2] = 1.0f;
+    bp.diffuse_min[3] = 0.5f;
+    bp.light_poly[0][0] = bp.light_poly[0][1] = bp.light_poly[0][2] = bp.light_poly[0][3] = 0.5f;
+    const Mat4 ident = Mat4::identity();
+    for (int b = 0; b < 16; ++b) gfx::upload_mat4_row(bp.bones[b], ident.m);
+    bone_params_->update(0, &bp, sizeof(bp));
 
     render::TextureDesc rd;
     rd.width = 64;
@@ -215,16 +231,16 @@ render::Buffer* WorldShaders::params(Program p) const {
 render::Pipeline* WorldShaders::pipeline(Program p, uint32_t stride, bool depth_test, bool depth_write, bool blend,
                                          bool additive, bool alpha_test, render::CullMode cull) {
     render::VertexLayout* layout = nullptr;
-    if (stride == 24)
-        layout = &layout24_;
-    else if (stride == 36)
-        layout = &layout36_;
-    else if (stride == 60)
-        layout = &layout60_;
+    if (stride == solid_stride::World)
+        layout = &layout_world_;
+    else if (stride == solid_stride::Car)
+        layout = &layout_car_;
+    else if (stride == solid_stride::Skinned)
+        layout = &layout_skinned_;
     else
         throw std::runtime_error("WorldShaders: unbekannter Vertexstride");
     uint64_t key = uint64_t(p);
-    key = key * 3 + (stride == 24 ? 0 : stride == 36 ? 1 : 2);
+    key = key * 3 + (stride == solid_stride::World ? 0 : stride == solid_stride::Car ? 1 : 2);
     key = key * 2 + (depth_test ? 1 : 0);
     key = key * 2 + (depth_write ? 1 : 0);
     key = key * 2 + (blend ? 1 : 0);
@@ -252,41 +268,47 @@ render::Pipeline* WorldShaders::pipeline(Program p, uint32_t stride, bool depth_
     return raw;
 }
 
-void WorldShaders::upload_world(const Mat4& clip, float uv_shift_u, float uv_shift_v) {
+void WorldShaders::upload_world_batch(const Mat4* clips, uint32_t count, float uv_shift_u, float uv_shift_v) {
+    if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     WorldParamsData wp{};
-    gfx::upload_mat4_row(wp.clip, clip.m);
     wp.uv_shift[0] = uv_shift_u;
     wp.uv_shift[1] = uv_shift_v;
-    wp.uv_shift[2] = 0.0f;
-    wp.uv_shift[3] = 0.0f;
+    for (uint32_t i = 0; i < count; ++i) gfx::upload_mat4_row(wp.clip[i], clips[i].m);
     world_params_->update(0, &wp, sizeof(wp));
 }
 
-void WorldShaders::upload_headlight(const Mat4& clip, const Mat4& lamp_clip, float uv_shift_u, float uv_shift_v) {
+void WorldShaders::upload_headlight_batch(const Mat4* clips, const Mat4* lamp_clips, uint32_t count, float uv_shift_u,
+                                          float uv_shift_v) {
+    if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     HeadlightParamsData hp{};
-    gfx::upload_mat4_row(hp.clip, clip.m);
-    gfx::upload_mat4_row(hp.lamp_clip, lamp_clip.m);
     hp.uv_shift[0] = uv_shift_u;
     hp.uv_shift[1] = uv_shift_v;
     hp.light_color[0] = 0.8f;
     hp.light_color[1] = 0.8f;
     hp.light_color[2] = 0.9f;
     hp.light_color[3] = 0.0f;
+    for (uint32_t i = 0; i < count; ++i) {
+        gfx::upload_mat4_row(hp.clip[i], clips[i].m);
+        gfx::upload_mat4_row(hp.lamp_clip[i], lamp_clips[i].m);
+    }
     headlight_params_->update(0, &hp, sizeof(hp));
 }
 
-void WorldShaders::upload_bone(const Mat4& clip, Vec3 local_eye) {
+void WorldShaders::upload_bone_batch(const Mat4* clips, const Vec3* local_eyes, uint32_t count) {
+    if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     BoneParamsData bp{};
-    gfx::upload_mat4_row(bp.clip, clip.m);
-    bp.local_eye[0] = local_eye.x;
-    bp.local_eye[1] = local_eye.y;
-    bp.local_eye[2] = local_eye.z;
-    bp.local_eye[3] = 1.0f;
     bp.diffuse_min[0] = bp.diffuse_min[1] = bp.diffuse_min[2] = 1.0f;
     bp.diffuse_min[3] = 0.5f;
     bp.light_poly[0][0] = bp.light_poly[0][1] = bp.light_poly[0][2] = bp.light_poly[0][3] = 0.5f;
     const Mat4 ident = Mat4::identity();
     for (int b = 0; b < 16; ++b) gfx::upload_mat4_row(bp.bones[b], ident.m);
+    for (uint32_t i = 0; i < count; ++i) {
+        gfx::upload_mat4_row(bp.clip[i], clips[i].m);
+        bp.local_eye[i][0] = local_eyes[i].x;
+        bp.local_eye[i][1] = local_eyes[i].y;
+        bp.local_eye[i][2] = local_eyes[i].z;
+        bp.local_eye[i][3] = 1.0f;
+    }
     bone_params_->update(0, &bp, sizeof(bp));
 }
 

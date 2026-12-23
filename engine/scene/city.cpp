@@ -120,6 +120,9 @@ struct City::FrameState {
 City::City(GfxDevice* device, TextureCache& textures, const std::string& stream_path) {
     shaders_ = std::make_unique<WorldShaders>(device, headlight_ramp_texels());
     load_block(device, textures, ChunkFile::load(stream_path));
+#ifndef _WIN32
+    pack_.build(device);
+#endif
     resolve_models();
     count_missing_textures(textures);
     log_line(
@@ -171,6 +174,9 @@ City::City(GfxDevice* device, TextureCache& textures, const std::string& data_di
                    ChunkFile::from_bytes(read_file_range(files[row.file_index], row.offset, row.size), row.name));
         ++blocks;
     }
+#ifndef _WIN32
+    pack_.build(device);
+#endif
     resolve_models();
     count_missing_textures(textures);
     load_lamps(trackb);
@@ -201,7 +207,13 @@ void City::load_block(GfxDevice* device, TextureCache& textures, const ChunkFile
             if (s.vertex_count) ++unsupported_;  // ohne Vertices: Platzhalter wie "__DELETEME"
             continue;
         }
-        models_.emplace(s.hash, std::make_unique<Model>(device, s));
+#ifdef _WIN32
+        auto model = std::make_unique<Model>(device, s);
+#else
+        auto model = std::make_unique<Model>(device, s, false);
+        pack_.add(model.get(), s);
+#endif
+        models_.emplace(s.hash, std::move(model));
     }
 
     const std::vector<ScenerySection> sections = load_scenery_sections(file);
@@ -387,13 +399,29 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
                 ++stats_.groups_without_texture;
                 continue;
             }
-            commands_.push_back({&m, d.world, &g, mat, hash, effect, uint8_t(prog)});
+            DrawCommand command;
+            command.model = &m;
+            command.world = d.world;
+            command.group = &g;
+            command.material = mat;
+            command.texture_hash = hash;
+            command.effect = effect;
+            command.program = uint8_t(prog);
+#ifndef _WIN32
+            const WorldPack::ModelRange range = pack_.locate(&m);
+            command.bucket = uint8_t(range.bucket);
+            command.packed_index_base = range.index_base;
+#endif
+            commands_.push_back(command);
         }
     }
 
     // Undurchsichtige Flächen dürfen umsortiert werden; nach Programm, Effekt, Modell, Textur und Welt gruppiert
-    // sinken Programm-, Puffer- und Texturwechsel. Gemischte Flächen behalten ihre Reihenfolge.
+    // sinken Programm-, Puffer- und Texturwechsel. Unter macOS/Linux kommt der Stride-Bucket vor dem Modell dazu,
+    // weil die gepackten Puffer nur beim Bucket-Wechsel gebunden werden. Gemischte Flächen behalten ihre
+    // Reihenfolge.
     if (pass == WorldPass::Opaque) {
+#ifdef _WIN32
         std::stable_sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
             if (a.program != b.program) return a.program < b.program;
             if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
@@ -402,6 +430,17 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
             if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
             return false;
         });
+#else
+        std::stable_sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
+            if (a.program != b.program) return a.program < b.program;
+            if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
+            if (a.bucket != b.bucket) return a.bucket < b.bucket;
+            if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
+            if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
+            if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
+            return false;
+        });
+#endif
     }
 
 #ifdef _WIN32
@@ -451,9 +490,9 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
         }
         if (&m != bound_model) {
             m.bind_buffers(device);
-            device->SetVertexDeclaration(m.skinned()               ? shaders_->bone_declaration()
-                                         : m.vertex_stride() == 36 ? shaders_->lit_declaration()
-                                                                   : shaders_->world_declaration());
+            device->SetVertexDeclaration(m.skinned()                              ? shaders_->bone_declaration()
+                                         : m.vertex_stride() == solid_stride::Car ? shaders_->lit_declaration()
+                                                                                  : shaders_->world_declaration());
             bound_model = &m;
         }
         if (c.world != bound_world) {
@@ -512,30 +551,59 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
     const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
     const render::SamplerDesc clamp = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Linear);
     int program = -1;
-    const Mat4* bound_world = nullptr;
-    const Model* bound_model = nullptr;
+    int bound_bucket = -1;
     GfxTexture* bound_texture = nullptr;
     bool texture_valid = false;
     render::Pipeline* bound_pipeline = nullptr;
     render::Buffer* bound_params = nullptr;
-    UvOffset bound_uv;
-    bool uv_valid = false;
-    for (const DrawCommand& c : commands_) {
-        const Model& m = *c.model;
-        const WorldShaders::Program prog = static_cast<WorldShaders::Program>(c.program);
+    for (size_t i = 0; i < commands_.size();) {
+        const DrawCommand& first = commands_[i];
+        const Model& m = *first.model;
+        const WorldShaders::Program prog = static_cast<WorldShaders::Program>(first.program);
         const bool blended = pass == WorldPass::Blended;
-        const bool additive = blended && c.material && c.material->blend == TextureBlend::Additive;
-        const bool alpha_test = c.material && c.material->alpha_test;
+        const bool additive = blended && first.material && first.material->blend == TextureBlend::Additive;
+        const bool alpha_test = first.material && first.material->alpha_test;
         render::Pipeline* pipe = shaders_->pipeline(prog, m.vertex_stride(), depth_test, blended ? false : depth_write,
                                                     blended, additive, alpha_test);
+        UvOffset o;
+        if ((prog == WorldShaders::World || prog == WorldShaders::Headlight) && first.material &&
+            f.options.texture_animation)
+            o = texture_scroll(*first.material, f.seconds);
+        auto remap = texture_remap_.find(first.texture_hash);
+        GfxTexture* tex = f.textures->find(remap != texture_remap_.end() ? remap->second : first.texture_hash);
+        const uint32_t first_index = first.packed_index_base + first.group->start_index;
+
+        // Commands are sorted by program, effect, bucket, model, texture and world, so one model/group
+        // with the same material forms a contiguous run of placements that share one instanced draw.
+        size_t end = i + 1;
+        for (; end < commands_.size() && end - i < WorldShaders::kInstanceChunk; ++end) {
+            const DrawCommand& c = commands_[end];
+            if (c.program != first.program || c.effect != first.effect || c.bucket != first.bucket ||
+                c.model != first.model || c.group != first.group || c.material != first.material ||
+                c.texture_hash != first.texture_hash || c.packed_index_base != first.packed_index_base)
+                break;
+        }
+
+        const uint32_t batch_count = uint32_t(end - i);
+        Mat4 clips[WorldShaders::kInstanceChunk] = {};
+        Mat4 lamp_clips[WorldShaders::kInstanceChunk] = {};
+        Vec3 local_eyes[WorldShaders::kInstanceChunk] = {};
+        for (size_t k = i; k < end; ++k) {
+            const DrawCommand& c = commands_[k];
+            clips[k - i] = *c.world * f.view_projection;
+            if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
+                lamp_clips[k - i] = headlight_texture_matrix(*c.world, f.headlight_vp);
+            else if (prog == WorldShaders::Bone)
+                local_eyes[k - i] = to_local(*c.world, f.eye);
+            ++stats_.groups_by_effect[size_t(c.effect)];
+        }
+
         if (pipe != bound_pipeline) {
             device->bind_pipeline(pipe);
             bound_pipeline = pipe;
         }
         if (int(prog) != program) {
             program = int(prog);
-            bound_world = nullptr;
-            uv_valid = false;
             render::Buffer* params = shaders_->params(prog);
             if (params != bound_params) {
                 device->set_constant_buffer(0, params);
@@ -550,35 +618,24 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
                     device->set_texture(3, reflection_pass ? nullptr : f.reflection, wrap);
             }
         }
-        if (&m != bound_model) {
-            m.bind_buffers(device);
-            bound_model = &m;
+        if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
+            shaders_->upload_headlight_batch(clips, lamp_clips, batch_count, o.u, o.v);
+        else if (prog == WorldShaders::Bone)
+            shaders_->upload_bone_batch(clips, local_eyes, batch_count);
+        else
+            shaders_->upload_world_batch(clips, batch_count, o.u, o.v);
+        if (int(first.bucket) != bound_bucket) {
+            pack_.bind(device, int(first.bucket));
+            bound_bucket = int(first.bucket);
         }
-        UvOffset o;
-        if ((prog == WorldShaders::World || prog == WorldShaders::Headlight) && c.material &&
-            f.options.texture_animation)
-            o = texture_scroll(*c.material, f.seconds);
-        if (c.world != bound_world || !uv_valid || o.u != bound_uv.u || o.v != bound_uv.v) {
-            const Mat4 clip = *c.world * f.view_projection;
-            if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
-                shaders_->upload_headlight(clip, headlight_texture_matrix(*c.world, f.headlight_vp), o.u, o.v);
-            else if (prog == WorldShaders::Bone)
-                shaders_->upload_bone(clip, to_local(*c.world, f.eye));
-            else
-                shaders_->upload_world(clip, o.u, o.v);
-            bound_world = c.world;
-            bound_uv = o;
-            uv_valid = true;
-        }
-        auto remap = texture_remap_.find(c.texture_hash);
-        GfxTexture* tex = f.textures->find(remap != texture_remap_.end() ? remap->second : c.texture_hash);
         if (!texture_valid || tex != bound_texture) {
             device->set_texture(0, tex, wrap);
             bound_texture = tex;
             texture_valid = true;
         }
-        m.draw_group(device, *c.group);
-        ++stats_.groups_by_effect[size_t(c.effect)];
+        device->draw_indexed(render::PrimitiveTopology::TriangleList, first.group->index_count, first_index, 0,
+                             batch_count);
+        i = end;
     }
 #endif
 }
@@ -666,7 +723,8 @@ size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int bounda
         device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(FlareVertex));
     }
 #else
-    shaders_->upload_world(f.view_projection, 0, 0);
+    const Mat4 flare_clip = f.view_projection;
+    shaders_->upload_world_batch(&flare_clip, 1, 0, 0);
     render::Buffer* params = shaders_->params(WorldShaders::World);
     const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
     std::vector<FlareVertex> batch;
@@ -685,7 +743,7 @@ size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int bounda
         const bool additive = blend == TextureBlend::Additive;
         const bool alpha_test = mat && mat->alpha_test;
         render::Pipeline* pipe =
-            shaders_->pipeline(WorldShaders::World, 24, true, false, blend_on, additive, alpha_test);
+            shaders_->pipeline(WorldShaders::World, solid_stride::World, true, false, blend_on, additive, alpha_test);
         device->bind_pipeline(pipe);
         device->set_constant_buffer(0, params);
         device->set_texture(0, f.textures->find(texture), wrap);
