@@ -1,0 +1,22 @@
+#pragma once
+// Thin platform boundary between the OpenGL backend and the window system. The SDL implementation lives in
+// gl_context_sdl.cpp (macOS/Linux).
+namespace nfsu::platform {
+
+struct GlContextInfo {
+    bool available = false;
+    int drawable_width = 0;
+    int drawable_height = 0;
+};
+
+GlContextInfo current_gl_context();
+void* gl_proc_address(const char* name);
+// Creates a context for a native window handle and makes it current. Returns an opaque handle or null.
+void* gl_create_context(void* window_handle);
+void gl_destroy_context(void* context);
+// Copies the current swap chain to the window, skipping hidden windows (headless runs read the back buffer instead).
+void gl_present();
+void gl_swap_buffers();
+bool gl_current_window_hidden();
+
+}  // namespace nfsu::platform

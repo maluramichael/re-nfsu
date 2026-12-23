@@ -1,0 +1,430 @@
+#include "render/gl/gl_resources.h"
+
+#include <algorithm>
+#include <cstring>
+
+#include "core/log.h"
+
+namespace nfsu::render::gl {
+namespace {
+
+struct TextureBindingGuard {
+    std::shared_ptr<GlState> state;
+    GLenum target;
+    int unit;
+    GLuint previous;
+    TextureBindingGuard(std::shared_ptr<GlState> s, GLenum t, GLuint id) : state(std::move(s)), target(t) {
+        unit = state->active_texture_unit();
+        previous = state->texture_binding(unit, target);
+        state->bind_texture_unit(unit, target, id);
+    }
+    ~TextureBindingGuard() { state->bind_texture_unit(unit, target, previous); }
+};
+
+void read_level_into(const std::shared_ptr<GlState>& state, GLuint texture, GLenum target, uint32_t level,
+                     uint32_t width, uint32_t height, Format format, void* out) {
+    const GlFormatInfo info = format_info(format);
+    if (info.compressed || info.depth) return;
+    GLuint fbo = 0;
+    state->api().glGenFramebuffers(1, &fbo);
+    const GLuint prev_draw = state->draw_fbo();
+    const GLuint prev_read = state->read_fbo();
+    state->bind_both_fbo(fbo);
+    state->api().glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, target, texture, GLint(level));
+    const GLuint draw = GL_COLOR_ATTACHMENT0;
+    state->api().glDrawBuffers(1, &draw);
+    std::vector<uint8_t> rgba(size_t(width) * height * 4);
+    state->api().glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    state->api().glReadPixels(0, 0, GLsizei(width), GLsizei(height), GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    state->api().glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    state->bind_draw_fbo(prev_draw);
+    state->bind_read_fbo(prev_read);
+    state->api().glDeleteFramebuffers(1, &fbo);
+    state->forget_fbo(fbo);
+    if (format == Format::RGBA8) {
+        std::memcpy(out, rgba.data(), rgba.size());
+    } else if (format == Format::BGRA8 || format == Format::BGRX8) {
+        uint8_t* dst = static_cast<uint8_t*>(out);
+        for (size_t i = 0; i < size_t(width) * height; ++i) {
+            dst[i * 4 + 0] = rgba[i * 4 + 2];
+            dst[i * 4 + 1] = rgba[i * 4 + 1];
+            dst[i * 4 + 2] = rgba[i * 4 + 0];
+            dst[i * 4 + 3] = info.opaque_alpha ? 255 : rgba[i * 4 + 3];
+        }
+    }
+}
+
+}  // namespace
+
+// ---- GlTexture ----
+
+GlTexture::GlTexture(const TextureDesc& desc, std::shared_ptr<GlState> state)
+    : state_(std::move(state)),
+      width_(desc.width),
+      height_(desc.height),
+      levels_(desc.mip_levels == 0 ? full_chain(desc.width, desc.height) : desc.mip_levels),
+      format_(desc.format),
+      render_target_(desc.render_target) {
+    if (levels_ == 0) levels_ = 1;
+    staging_.resize(levels_);
+    locked_.assign(levels_, false);
+    readonly_.assign(levels_, false);
+    filled_.assign(levels_, false);
+
+    state_->api().glGenTextures(1, &id_);
+    TextureBindingGuard guard(state_, GL_TEXTURE_2D, id_);
+    const GlApi& gl = state_->api();
+    gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, GLint(levels_ - 1));
+    gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    const GlFormatInfo info = format_info(format_);
+    if (info.opaque_alpha) gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_ONE);
+    if (render_target_ || info.depth) {
+        for (uint32_t l = 0; l < levels_; ++l) {
+            allocate_level(l, nullptr);
+            filled_[l] = true;
+        }
+    }
+    state_->check("CreateTexture");
+}
+
+GlTexture::~GlTexture() {
+    if (id_) {
+        state_->forget_texture(id_);
+        state_->api().glDeleteTextures(1, &id_);
+    }
+}
+
+uint32_t GlTexture::width(uint32_t level) const {
+    return mip_dim(width_, level);
+}
+uint32_t GlTexture::height(uint32_t level) const {
+    return mip_dim(height_, level);
+}
+
+void GlTexture::allocate_level(uint32_t level, const void* data) {
+    const GlApi& gl = state_->api();
+    const uint32_t w = width(level), h = height(level);
+    const GlFormatInfo info = format_info(format_);
+    if (info.compressed) {
+        const size_t size = size_t(level_pitch(format_, w)) * level_rows(format_, h);
+        std::vector<uint8_t> zero;
+        if (!data) zero.assign(size, 0);
+        gl.glCompressedTexImage2D(GL_TEXTURE_2D, GLint(level), info.compressed_internal, GLsizei(w), GLsizei(h), 0,
+                                  GLsizei(size), data ? data : zero.data());
+    } else if (info.depth) {
+        gl.glTexImage2D(GL_TEXTURE_2D, GLint(level), GLint(info.internal), GLsizei(w), GLsizei(h), 0, info.format,
+                        info.type, nullptr);
+    } else if (!data) {
+        gl.glTexImage2D(GL_TEXTURE_2D, GLint(level), GLint(info.internal), GLsizei(w), GLsizei(h), 0, GL_RGBA,
+                        GL_UNSIGNED_BYTE, nullptr);
+    } else {
+        gl.glTexImage2D(GL_TEXTURE_2D, GLint(level), GLint(info.internal), GLsizei(w), GLsizei(h), 0, info.format,
+                        info.type, data);
+    }
+}
+
+void GlTexture::update_level(uint32_t level, const void* data) {
+    const GlApi& gl = state_->api();
+    const uint32_t w = width(level), h = height(level);
+    const GlFormatInfo info = format_info(format_);
+    if (info.compressed) {
+        const size_t size = size_t(level_pitch(format_, w)) * level_rows(format_, h);
+        gl.glCompressedTexSubImage2D(GL_TEXTURE_2D, GLint(level), 0, 0, GLsizei(w), GLsizei(h),
+                                     info.compressed_internal, GLsizei(size), data);
+    } else {
+        gl.glTexSubImage2D(GL_TEXTURE_2D, GLint(level), 0, 0, GLsizei(w), GLsizei(h), info.format, info.type, data);
+    }
+}
+
+void GlTexture::read_level(uint32_t level, void* data) {
+    read_level_into(state_, id_, GL_TEXTURE_2D, level, width(level), height(level), format_, data);
+}
+
+TextureData GlTexture::lock(uint32_t level, bool read_only) {
+    if (level >= levels_ || locked_[level]) return {};
+    const uint32_t w = width(level), h = height(level);
+    const uint32_t pitch = level_pitch(format_, w);
+    const size_t bytes = size_t(pitch) * level_rows(format_, h);
+    if (staging_[level].size() != bytes) staging_[level].resize(bytes);
+    std::fill(staging_[level].begin(), staging_[level].end(), uint8_t{0});
+    locked_[level] = true;
+    readonly_[level] = read_only;
+    if (read_only) {
+        const GlApi& gl = state_->api();
+        TextureBindingGuard guard(state_, GL_TEXTURE_2D, id_);
+        gl.glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        read_level(level, staging_[level].data());
+        gl.glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        state_->check("LockRect");
+    }
+    return {staging_[level].data(), int(pitch)};
+}
+
+void GlTexture::unlock(uint32_t level) {
+    if (level >= levels_ || !locked_[level]) return;
+    if (!readonly_[level]) {
+        TextureBindingGuard guard(state_, GL_TEXTURE_2D, id_);
+        state_->api().glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        if (filled_[level])
+            update_level(level, staging_[level].data());
+        else {
+            allocate_level(level, staging_[level].data());
+            filled_[level] = true;
+        }
+        state_->api().glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        state_->check("UnlockRect");
+    }
+    locked_[level] = false;
+}
+
+// ---- GlCubeTexture ----
+
+GlCubeTexture::GlCubeTexture(const CubeTextureDesc& desc, std::shared_ptr<GlState> state)
+    : state_(std::move(state)),
+      edge_(desc.edge),
+      levels_(desc.mip_levels == 0 ? full_chain(desc.edge, desc.edge) : desc.mip_levels),
+      format_(desc.format),
+      render_target_(desc.render_target) {
+    if (levels_ == 0) levels_ = 1;
+    staging_.resize(size_t(6) * levels_);
+    locked_.assign(size_t(6) * levels_, false);
+    readonly_.assign(size_t(6) * levels_, false);
+
+    state_->api().glGenTextures(1, &id_);
+    TextureBindingGuard guard(state_, GL_TEXTURE_CUBE_MAP, id_);
+    const GlApi& gl = state_->api();
+    gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_BASE_LEVEL, 0);
+    gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, GLint(levels_ - 1));
+    gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_REPEAT);
+    const GlFormatInfo info = format_info(format_);
+    if (info.opaque_alpha) gl.glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_SWIZZLE_A, GL_ONE);
+    for (int face = 0; face < 6; ++face) {
+        for (uint32_t l = 0; l < levels_; ++l) {
+            const uint32_t d = mip_dim(edge_, l);
+            const GLenum target = GL_TEXTURE_CUBE_MAP_POSITIVE_X + GLenum(face);
+            if (info.compressed) {
+                const size_t size = size_t(level_pitch(format_, d)) * level_rows(format_, d);
+                std::vector<uint8_t> zero(size, 0);
+                gl.glCompressedTexImage2D(target, GLint(l), info.compressed_internal, GLsizei(d), GLsizei(d), 0,
+                                          GLsizei(size), zero.data());
+            } else {
+                gl.glTexImage2D(target, GLint(l), GLint(info.internal), GLsizei(d), GLsizei(d), 0, GL_RGBA,
+                                GL_UNSIGNED_BYTE, nullptr);
+            }
+        }
+    }
+    state_->check("CreateCubeTexture");
+}
+
+GlCubeTexture::~GlCubeTexture() {
+    if (id_) {
+        state_->forget_texture(id_);
+        state_->api().glDeleteTextures(1, &id_);
+    }
+}
+
+TextureData GlCubeTexture::lock(CubeFace face, uint32_t level, bool read_only) {
+    if (level >= levels_) return {};
+    const size_t idx = size_t(face) * levels_ + level;
+    if (locked_[idx]) return {};
+    const uint32_t d = mip_dim(edge_, level);
+    const uint32_t pitch = level_pitch(format_, d);
+    const size_t bytes = size_t(pitch) * level_rows(format_, d);
+    if (staging_[idx].size() != bytes) staging_[idx].resize(bytes);
+    std::fill(staging_[idx].begin(), staging_[idx].end(), uint8_t{0});
+    locked_[idx] = true;
+    readonly_[idx] = read_only;
+    if (read_only) read_level_into(state_, id_, target(face), level, d, d, format_, staging_[idx].data());
+    return {staging_[idx].data(), int(pitch)};
+}
+
+void GlCubeTexture::unlock(CubeFace face, uint32_t level) {
+    if (level >= levels_) return;
+    const size_t idx = size_t(face) * levels_ + level;
+    if (!locked_[idx]) return;
+    if (!readonly_[idx]) {
+        TextureBindingGuard guard(state_, GL_TEXTURE_CUBE_MAP, id_);
+        const GlApi& gl = state_->api();
+        const uint32_t d = mip_dim(edge_, level);
+        const GlFormatInfo info = format_info(format_);
+        const GLenum target_face = target(face);
+        gl.glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        if (info.compressed) {
+            const size_t size = size_t(level_pitch(format_, d)) * level_rows(format_, d);
+            gl.glCompressedTexSubImage2D(target_face, GLint(level), 0, 0, GLsizei(d), GLsizei(d),
+                                         info.compressed_internal, GLsizei(size), staging_[idx].data());
+        } else {
+            gl.glTexSubImage2D(target_face, GLint(level), 0, 0, GLsizei(d), GLsizei(d), info.format, info.type,
+                               staging_[idx].data());
+        }
+        gl.glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        state_->check("CubeUnlock");
+    }
+    locked_[idx] = false;
+}
+
+// ---- GlBuffer ----
+
+GlBuffer::GlBuffer(const BufferDesc& desc, std::shared_ptr<GlState> state)
+    : state_(std::move(state)), size_(desc.size), kind_(desc.kind), usage_(desc.usage), index32_(desc.index32) {
+    state_->api().glGenBuffers(1, &id_);
+    const GLuint prev = state_->array_buffer();
+    state_->bind_buffer(GL_ARRAY_BUFFER, id_);
+    state_->api().glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(size_), nullptr,
+                               usage_ == BufferUsage::Dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+    state_->bind_buffer(GL_ARRAY_BUFFER, prev);
+    state_->check("CreateBuffer");
+}
+
+GlBuffer::~GlBuffer() {
+    if (id_) {
+        state_->forget_buffer(id_);
+        state_->api().glDeleteBuffers(1, &id_);
+    }
+}
+
+void GlBuffer::update(uint32_t offset, const void* data, uint32_t bytes) {
+    if (bytes == 0 || offset + bytes > size_) return;
+    const GLuint prev = state_->array_buffer();
+    state_->bind_buffer(GL_ARRAY_BUFFER, id_);
+    state_->api().glBufferSubData(GL_ARRAY_BUFFER, GLintptr(offset), GLsizeiptr(bytes), data);
+    state_->bind_buffer(GL_ARRAY_BUFFER, prev);
+    state_->check("BufferUpdate");
+}
+
+void* GlBuffer::lock(uint32_t offset, uint32_t bytes, bool) {
+    if (locked_) return nullptr;
+    if (bytes == 0) bytes = size_ - offset;
+    if (offset + bytes > size_) return nullptr;
+    if (staging_.size() != bytes) staging_.resize(bytes);
+    std::fill(staging_.begin(), staging_.end(), uint8_t{0});
+    lock_offset_ = offset;
+    lock_size_ = bytes;
+    locked_ = true;
+    return staging_.data();
+}
+
+void GlBuffer::unlock() {
+    if (!locked_) return;
+    update(lock_offset_, staging_.data(), lock_size_);
+    locked_ = false;
+}
+
+// ---- GlPipeline ----
+
+GlPipeline::GlPipeline(const PipelineDesc& desc, GlProgram* program, const std::shared_ptr<GlState>& state)
+    : state_(state), program_(program), desc_(desc) {
+    state_->api().glGenVertexArrays(1, &vao_);
+    const GLuint prev = state_->current_vao();
+    state_->bind_vao(vao_);
+    if (desc_.layout) {
+        const uint32_t n = desc_.layout->attribute_count();
+        for (uint32_t i = 0; i < n; ++i) {
+            const VertexAttribute& a = desc_.layout->attributes()[i];
+            if (a.divisor != 0) state_->api().glVertexAttribDivisor(a.location, a.divisor);
+        }
+    }
+    state_->bind_vao(prev);
+    state_->check("CreatePipeline");
+}
+
+GlPipeline::~GlPipeline() {
+    if (vao_) {
+        state_->forget_vao(vao_);
+        state_->api().glDeleteVertexArrays(1, &vao_);
+    }
+}
+
+// ---- GlRenderTarget ----
+
+GlRenderTarget::GlRenderTarget(GlTexture* color, uint32_t level, GlTexture* depth, std::shared_ptr<GlState> state)
+    : state_(std::move(state)),
+      width_(int(color ? color->width(level) : 0)),
+      height_(int(color ? color->height(level) : 0)),
+      color_(color) {
+    create_attachments(color, nullptr, CubeFace::PositiveX, level, depth);
+}
+
+GlRenderTarget::GlRenderTarget(GlCubeTexture* cube, CubeFace face, uint32_t level, GlTexture* depth,
+                               std::shared_ptr<GlState> state)
+    : state_(std::move(state)) {
+    width_ = height_ = cube ? int(mip_dim(cube->edge(), level)) : 0;
+    create_attachments(nullptr, cube, face, level, depth);
+}
+
+void GlRenderTarget::create_attachments(GlTexture* color, GlCubeTexture* cube, CubeFace face, uint32_t level,
+                                        GlTexture* depth) {
+    const GlApi& gl = state_->api();
+    gl.glGenFramebuffers(1, &fbo_);
+    const GLuint prev_draw = state_->draw_fbo();
+    const GLuint prev_read = state_->read_fbo();
+    state_->bind_both_fbo(fbo_);
+    if (color) {
+        gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color->id(), GLint(level));
+    } else if (cube) {
+        gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, cube->target(face), cube->id(), GLint(level));
+    }
+    const GLuint draw = GL_COLOR_ATTACHMENT0;
+    gl.glDrawBuffers(1, &draw);
+    if (depth) {
+        const bool stencil = depth->format() == Format::Depth24Stencil8;
+        gl.glFramebufferTexture2D(GL_FRAMEBUFFER, stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
+                                  GL_TEXTURE_2D, depth->id(), 0);
+    }
+    const GLenum status = gl.glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (status != GL_FRAMEBUFFER_COMPLETE) log_line("GL: Framebuffer unvollstaendig (0x%x)", status);
+    state_->bind_draw_fbo(prev_draw);
+    state_->bind_read_fbo(prev_read);
+    state_->check("RenderTarget");
+}
+
+GlRenderTarget::~GlRenderTarget() {
+    if (fbo_) {
+        state_->forget_fbo(fbo_);
+        state_->api().glDeleteFramebuffers(1, &fbo_);
+    }
+}
+
+// ---- GlQuery ----
+
+GlQuery::GlQuery(std::shared_ptr<GlState> state) : state_(std::move(state)) {
+    state_->api().glGenQueries(1, &id_);
+}
+
+GlQuery::~GlQuery() {
+    if (id_) state_->api().glDeleteQueries(1, &id_);
+}
+
+void GlQuery::begin() {
+    state_->api().glBeginQuery(GL_SAMPLES_PASSED, id_);
+    issued_ = false;
+}
+
+void GlQuery::end() {
+    state_->api().glEndQuery(GL_SAMPLES_PASSED);
+    issued_ = true;
+}
+
+bool GlQuery::available() const {
+    if (!issued_) return false;
+    GLuint ready = 0;
+    state_->api().glGetQueryObjectuiv(id_, GL_QUERY_RESULT_AVAILABLE, &ready);
+    return ready != 0;
+}
+
+uint32_t GlQuery::result() {
+    if (!issued_) return 0;
+    GLuint samples = 0;
+    state_->api().glGetQueryObjectuiv(id_, GL_QUERY_RESULT, &samples);
+    return samples;
+}
+
+}  // namespace nfsu::render::gl

@@ -6,6 +6,7 @@ file(GLOB_RECURSE NFSU_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_D
 if(WIN32)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(posix|sdl|mac|linux)\\.(cpp|h)$")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx_gl/")   # Direct3D 9 auf OpenGL: nur macOS und Linux
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/gl/")  # nativer OpenGL-Backend: nur macOS und Linux
 elseif(APPLE)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|linux)\\.(cpp|h)$")
 else()
