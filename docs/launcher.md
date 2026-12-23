@@ -8,7 +8,7 @@ The launcher lies beside `nfsu.exe` (after the setup in `%LOCALAPPDATA%\Programs
 
 | Part | Source |
 |---|---|
-| Title picture | `launcher/art/title.png`, an own drawing made by `tools/make-title.ps1` (no game art) |
+| Title picture | `launcher/art/title.png`, a screenshot of a race, cropped to portrait without the HUD |
 | Icon | `docs/images/icon.png` (`tools/make-icon.ps1`), `app/nfsu.ico` as the icon of the exe |
 | Colours | `theme()`; the test `launcher_theme_is_readable` checks their contrast |
 
