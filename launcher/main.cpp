@@ -2,27 +2,45 @@
 // changed to nfsu.ini beside the program and starts nfsu.exe; game folder and workshop switches go to launcher.ini.
 // Switches for runs without a mouse (docs/launcher.md): -data, -config <folder>, -set <id>=<value>, -save, -play,
 // -tab <page or number>, -shot <png>, -quit, -background, -size WxH, -scale N.
+#ifdef _WIN32
 #include <windows.h>
 
 #include <cstdlib>
+#endif
 #include <string>
 
 #include "core/file.h"
 #include "core/log.h"
 #include "nfsu_launcher.h"
 
+#ifdef _WIN32
 #pragma comment(linker,                                                                        \
                 "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' " \
                 "version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+#endif
 
-// A window program: no console opens beside the launcher.
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+namespace {
+
+int launcher_main(int argc, char** argv) {
     // launcher.log beside the program, with -config beside the ini files named there.
     std::string log_folder = nfsu::exe_directory();
-    for (int i = 1; i + 1 < __argc; ++i)
-        if (std::string(__argv[i]) == "-config") log_folder = __argv[i + 1];
+    for (int i = 1; i + 1 < argc; ++i)
+        if (std::string(argv[i]) == "-config") log_folder = argv[i + 1];
     nfsu::log_open(nfsu::path_join(log_folder, "launcher.log"));
     nfsu::launcher::View view(nfsu::launcher::theme());
     nfsu::launcher::Launcher launcher(nfsu::launcher::info(), view);
-    return re::launcher::ui::run(launcher, view, __argc, __argv);
+    return re::launcher::ui::run(launcher, view, argc, argv);
 }
+
+}  // namespace
+
+#ifdef _WIN32
+// A window program: no console opens beside the launcher.
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    return launcher_main(__argc, __argv);
+}
+#else
+int main(int argc, char** argv) {
+    return launcher_main(argc, argv);
+}
+#endif
