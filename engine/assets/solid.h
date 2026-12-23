@@ -7,6 +7,13 @@
 
 namespace nfsu {
 
+// Vertex strides in bytes of the supported Solid formats.
+namespace solid_stride {
+inline constexpr uint32_t World = 24;    // float3 position, D3DCOLOR, float2 uv
+inline constexpr uint32_t Car = 36;      // float3 position, float3 normal, D3DCOLOR, float2 uv
+inline constexpr uint32_t Skinned = 60;  // car layout plus float3 weights and float3 bone indices
+}  // namespace solid_stride
+
 // Eine Zeichengruppe eines Meshes: Dreiecksliste mit einer Textur.
 struct MeshGroup {
     uint32_t start_index = 0;

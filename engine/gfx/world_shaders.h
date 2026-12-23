@@ -65,6 +65,9 @@ public:
 
     enum Program { World, Reflect, Headlight, HeadlightReflect, Bone, ProgramCount };
     static constexpr int kReflectionWidth = 0x140, kReflectionHeight = 0xf0;
+    // Up to this many placements share one parameter buffer and instanced draw call. Keeping the
+    // arrays small bounds the per-batch uniform upload, while covering most repeated scenery.
+    static constexpr uint32_t kInstanceChunk = 8;
 
     render::Program* program(Program p) const { return programs_[p].get(); }
     render::Buffer* params(Program p) const;
@@ -74,9 +77,10 @@ public:
     render::Pipeline* pipeline(Program p, uint32_t stride, bool depth_test, bool depth_write, bool blend, bool additive,
                                bool alpha_test, render::CullMode cull = render::CullMode::None);
 
-    void upload_world(const Mat4& clip, float uv_shift_u, float uv_shift_v);
-    void upload_headlight(const Mat4& clip, const Mat4& lamp_clip, float uv_shift_u, float uv_shift_v);
-    void upload_bone(const Mat4& clip, Vec3 local_eye);
+    void upload_world_batch(const Mat4* clips, uint32_t count, float uv_shift_u, float uv_shift_v);
+    void upload_headlight_batch(const Mat4* clips, const Mat4* lamp_clips, uint32_t count, float uv_shift_u,
+                                float uv_shift_v);
+    void upload_bone_batch(const Mat4* clips, const Vec3* local_eyes, uint32_t count);
 
     bool ensure_reflection_target(render::Device* device);
     render::Texture* reflection_texture() const { return reflection_.get(); }
@@ -97,7 +101,7 @@ private:
     std::unique_ptr<render::Texture> reflection_;
     std::unique_ptr<render::Texture> reflection_depth_;
     std::unique_ptr<render::RenderTarget> reflection_target_;
-    render::VertexLayout layout24_, layout36_, layout60_;
+    render::VertexLayout layout_world_, layout_car_, layout_skinned_;
     std::unordered_map<uint64_t, std::unique_ptr<render::Pipeline> > pipelines_;
     bool reflection_failed_ = false;
 };

@@ -12,12 +12,6 @@
 #endif
 
 namespace nfsu {
-namespace {
-constexpr uint32_t kCarStride = 36;
-constexpr uint32_t kWorldStride = 24;
-constexpr uint32_t kSkinnedStride = 60;
-}  // namespace
-
 void MaterialTable::add_all(const std::vector<TextureMaterial>& materials) {
     for (const TextureMaterial& m : materials) by_hash_[m.hash] = m;
 }
@@ -28,7 +22,8 @@ const TextureMaterial* MaterialTable::find(uint32_t texture_hash) const {
 }
 
 bool Model::supports(const Solid& s) {
-    return (s.vertex_stride == kCarStride || s.vertex_stride == kWorldStride || s.vertex_stride == kSkinnedStride) &&
+    return (s.vertex_stride == solid_stride::Car || s.vertex_stride == solid_stride::World ||
+            s.vertex_stride == solid_stride::Skinned) &&
            s.vertex_count > 0 && !s.indices.empty();
 }
 
@@ -79,8 +74,8 @@ Model::Model(GfxDevice* device, const Solid& solid)
         }
         groups_.push_back(g);
     }
-    lit_ = stride_ != kWorldStride;
-    if (stride_ == kSkinnedStride) {
+    lit_ = stride_ != solid_stride::World;
+    if (stride_ == solid_stride::Skinned) {
         if (FAILED(device->CreateVertexDeclaration(kSkinnedElements, declaration_.put())))
             throw std::runtime_error(solid.name + ": Vertexdeklaration nicht anlegbar");
     } else {
@@ -238,12 +233,12 @@ void setup_fixed_function(GfxDevice* device) {
 namespace {
 
 render::VertexLayout make_layout(uint32_t stride) {
-    if (stride == kWorldStride)
+    if (stride == solid_stride::World)
         return render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                      {4, 0, 12, 4, render::AttributeType::UByteBGRA, true, 0},
                                      {6, 0, 16, 2, render::AttributeType::Float, false, 0}},
                                     {{0, 24}});
-    if (stride == kCarStride)
+    if (stride == solid_stride::Car)
         return render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                      {3, 0, 12, 3, render::AttributeType::Float, false, 0},
                                      {4, 0, 24, 4, render::AttributeType::UByteBGRA, true, 0},
@@ -327,7 +322,7 @@ ModelDeviceResources& model_resources(render::Device* device) {
 
 render::Pipeline* model_pipeline(ModelDeviceResources& res, bool modulate2x, uint32_t stride, bool blend, bool additive,
                                  bool alpha_test, bool depth_test, bool depth_write) {
-    const int layout_index = stride == 24 ? 0 : (stride == 36 ? 1 : 2);
+    const int layout_index = stride == solid_stride::World ? 0 : (stride == solid_stride::Car ? 1 : 2);
     uint64_t key = uint64_t(modulate2x ? 1 : 0);
     key = key * 3 + uint64_t(layout_index);
     key = key * 2 + (blend ? 1 : 0);
@@ -411,7 +406,9 @@ ProbeResources& probe_resources(render::Device* device) {
 
 }  // namespace
 
-Model::Model(GfxDevice* device, const Solid& solid)
+Model::Model(GfxDevice* device, const Solid& solid) : Model(device, solid, true) {}
+
+Model::Model(GfxDevice* device, const Solid& solid, bool create_buffers)
     : mesh_flags_(solid.mesh_flags),
       vertex_count_(solid.vertex_count),
       stride_(solid.vertex_stride),
@@ -430,7 +427,8 @@ Model::Model(GfxDevice* device, const Solid& solid)
         }
         groups_.push_back(g);
     }
-    lit_ = stride_ != kWorldStride;
+    lit_ = stride_ != solid_stride::World;
+    if (!create_buffers) return;
 
     render::BufferDesc vd;
     vd.size = uint32_t(solid.vertices.size());
@@ -450,9 +448,14 @@ Model::Model(GfxDevice* device, const Solid& solid)
     indices_->update(0, solid.indices.data(), id.size);
 }
 
+void Model::require_buffers() const {
+    if (!vertices_ || !indices_) throw std::logic_error("Model: Puffer nicht angelegt (create_buffers=false)");
+}
+
 void Model::draw(GfxDevice* device, const TextureCache& textures, const Mat4& world, const Mat4& view,
                  const Mat4& projection, const MaterialTable* materials, WorldPass pass, bool depth_test,
                  bool depth_write) const {
+    require_buffers();
     ModelDeviceResources& res = model_resources(device);
     const Mat4 clip = world * view * projection;
     float params[20];
@@ -485,11 +488,13 @@ void Model::draw(GfxDevice* device, const TextureCache& textures, const Mat4& wo
 }
 
 void Model::bind_buffers(GfxDevice* device) const {
+    require_buffers();
     device->set_vertex_buffer(0, vertices_.get(), 0, stride_);
     device->set_index_buffer(indices_.get());
 }
 
 void Model::draw_group(GfxDevice* device, const MeshGroup& g) const {
+    require_buffers();
     device->draw_indexed(render::PrimitiveTopology::TriangleList, g.index_count, g.start_index);
 }
 

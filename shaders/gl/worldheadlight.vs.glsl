@@ -1,9 +1,9 @@
-// Native GLSL version of shaders/worldheadlight.vs.hlsl: clip, lamp clip, UvShift and light color.
+// Native GLSL version of shaders/worldheadlight.vs.hlsl: per-instance clip and lamp clip, shared UvShift and light color.
 layout(std140) uniform HeadlightTransform {
-    mat4 clip;
-    mat4 lamp_clip;
     vec4 uv_shift;
     vec4 light_color;
+    mat4 clip[4];
+    mat4 lamp_clip[4];
 } headlight;
 in vec4 a_position;
 in vec4 a_color0;
@@ -13,8 +13,9 @@ out vec4 v_uv;
 out vec4 v_cone;
 out vec4 v_ramp;
 void main() {
-    vec4 lamp = vec4(a_position.xyz, 1.0) * headlight.lamp_clip;
-    gl_Position = render_to_clip(vec4(a_position.xyz, 1.0) * headlight.clip);
+    int instance = gl_InstanceID;
+    vec4 lamp = vec4(a_position.xyz, 1.0) * headlight.lamp_clip[instance];
+    gl_Position = render_to_clip(vec4(a_position.xyz, 1.0) * headlight.clip[instance]);
     v_rgba = render_bgra(a_color0);
     v_uv = a_texcoord0 + headlight.uv_shift;
     v_cone = lamp;
