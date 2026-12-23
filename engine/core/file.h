@@ -1,5 +1,8 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -7,6 +10,37 @@ namespace nfsu {
 
 // Liest eine ganze Datei. Wirft std::runtime_error mit Pfad, wenn das nicht geht.
 std::vector<uint8_t> read_file(const std::string& path);
+
+// Reads size bytes starting at offset. Throws std::runtime_error with the path if the file or range cannot be read.
+std::vector<uint8_t> read_file_range(const std::string& path, uint64_t offset, size_t size);
+
+// Reads a whole file as text. Returns std::nullopt if the file cannot be read.
+std::optional<std::string> read_text_file(const std::string& path);
+
+// Writes a whole file, replacing any existing content. Returns false on failure.
+bool write_file(const std::string& path, const void* data, size_t size);
+bool write_text_file(const std::string& path, const std::string& text);
+
+// Binary output file, truncated on open and closed in the destructor. Movable, not copyable.
+class FileWriter {
+public:
+    FileWriter();
+    explicit FileWriter(const std::string& path);
+    ~FileWriter();
+    FileWriter(FileWriter&& other) noexcept;
+    FileWriter& operator=(FileWriter&& other) noexcept;
+    FileWriter(const FileWriter&) = delete;
+    FileWriter& operator=(const FileWriter&) = delete;
+
+    bool is_open() const;
+    bool write(const void* data, size_t size);
+    bool flush();
+    bool close();
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 
 bool file_exists(const std::string& path);
 
@@ -22,15 +56,20 @@ std::vector<DirEntry> list_directory(const std::string& dir, const std::string& 
 bool file_size(const std::string& path, uint64_t& size);
 // Legt das Verzeichnis an (ein Ebene). true auch, wenn es schon da ist.
 bool make_directory(const std::string& path);
+// Removes an empty directory. Returns false if it does not exist or is not empty.
+bool remove_directory(const std::string& path);
 bool remove_file(const std::string& path);
 // Kopiert eine Datei. overwrite false: schlägt fehl, wenn das Ziel schon existiert.
 bool copy_file(const std::string& from, const std::string& to, bool overwrite);
 // Benennt um und ersetzt dabei ein vorhandenes Ziel (Schreiben über eine .tmp-Datei).
 bool replace_file(const std::string& from, const std::string& to);
 
-// Pfad in der Schreibweise des Systems. Die Datenpfade im Code und in den Spieldateien nutzen Backslashes
-// ("Global\\GLOBALB.BUN"): unter Windows bleibt der Pfad, sonst werden daraus Schrägstriche. Alle Funktionen dieser
-// Datei rufen es selbst auf; wer Pfade sonst öffnet (fopen, ifstream), ruft es vorher.
+// Path in the system's spelling. Data paths in code and game files use backslashes ("Global\\GLOBALB.BUN"):
+// on Windows the path stays as is. Elsewhere backslashes become slashes, repeated separators collapse, and existing
+// components are resolved case-insensitively for ASCII letters; "." and ".." stay in path order so the OS resolves
+// them after symlinks and checks missing or non-directory components itself. All functions in this file call it
+// internally; only low-level platform code such as mapped_file_posix.cpp needs it directly, application code uses
+// the facade.
 std::string native_path(const std::string& path);
 
 // Verbindet zwei Pfadteile mit genau einem Trenner (Backslash unter Windows, sonst Schrägstrich).
