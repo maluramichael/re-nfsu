@@ -251,8 +251,23 @@ NFSU_TEST(launcher_config_round_trip) {
 }
 
 NFSU_TEST(launcher_forgets_one_time_switches) {
-    // Every switch of the engine set: saving and loading must drop exactly these five, the command line keeps them.
-    const std::vector<std::string> expected = {"background", "quit", "shot", "shot-at", "turbo"};
+    // Every switch of the engine set: saving and loading must drop exactly these, the command line keeps them.
+    // Sorted like the SwitchValues map.
+    const std::vector<std::string> expected = {"autopilot",
+                                               "autopilot-from",
+                                               "autopilot-to",
+                                               "background",
+                                               "quit",
+                                               "shot",
+                                               "shot-at",
+                                               "showcase",
+                                               "showcase-hold",
+                                               "showcase-nomusic",
+                                               "showcase-record",
+                                               "showcase-sound",
+                                               "showcase-speed",
+                                               "showcase-window",
+                                               "turbo"};
     LauncherConfig c;
     std::string old_file;  // as an earlier launcher wrote it
     for (const SwitchInfo& s : engine_switches()) {

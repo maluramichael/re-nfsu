@@ -154,7 +154,15 @@ const std::vector<const char*>& covered_switches() {
 }
 
 const std::vector<const char*>& one_time_switches() {
-    static const std::vector<const char*> names = {"background", "shot", "shot-at", "quit", "turbo"};
+    // -autopilot and -showcase* start a run instead of the game, -autopilot-from/-to alone make the engine refuse.
+    static const std::vector<const char*> names = {"background",     "shot",
+                                                   "shot-at",        "quit",
+                                                   "turbo",          "autopilot",
+                                                   "autopilot-from", "autopilot-to",
+                                                   "showcase",       "showcase-window",
+                                                   "showcase-speed", "showcase-sound",
+                                                   "showcase-hold",  "showcase-nomusic",
+                                                   "showcase-record"};
     return names;
 }
 
