@@ -1,9 +1,9 @@
 // Native GLSL version of shaders/worldheadlightreflect.ps.hlsl.
 layout(std140) uniform HeadlightTransform {
-    mat4 clip;
-    mat4 lamp_clip;
     vec4 uv_shift;
     vec4 light_color;
+    mat4 clip[4];
+    mat4 lamp_clip[4];
 } headlight;
 uniform sampler2D s0;
 uniform sampler2D s1;

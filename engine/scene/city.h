@@ -14,6 +14,9 @@
 #include "gfx/color.h"
 #include "gfx/gfx_device.h"
 #include "gfx/model.h"
+#ifndef _WIN32
+#include "scene/world_pack.h"
+#endif
 #include "scene/world_effects.h"
 #include "scene/world_view.h"
 
@@ -171,6 +174,8 @@ private:
         uint32_t texture_hash = 0;
         WorldEffect effect = WorldEffect::World;
         uint8_t program = 0;
+        uint8_t bucket = 0xff;
+        uint32_t packed_index_base = 0;
     };
     struct Lamp {
         LampFlareInput input;
@@ -220,6 +225,9 @@ private:
     bool sky_found_ = false;
 
     std::unique_ptr<WorldShaders> shaders_;
+#ifndef _WIN32
+    WorldPack pack_;
+#endif
     std::vector<TextureAnimation> animations_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;  // Texturanimation: Hash -> gezeigter Hash
     std::vector<LampSection> lamp_sections_;
