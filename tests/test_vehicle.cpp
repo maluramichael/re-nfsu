@@ -227,7 +227,6 @@ NFSU_TEST_DATA(vehicle_braking) {
 NFSU_TEST_DATA(vehicle_cornering) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
-    float yaw[2] = {};
     for (int side = 0; side < 2; ++side) {
         Vehicle v(rx7, ground);
         time_to_speed(v, 16.7f);
@@ -245,7 +244,6 @@ NFSU_TEST_DATA(vehicle_cornering) {
             min_yaw = std::fmin(min_yaw, v.yaw_rate());
             max_yaw = std::fmax(max_yaw, v.yaw_rate());
         }
-        yaw[side] = v.yaw_rate();
         const char* name = side == 0 ? "links" : "rechts";
         // Das Original ist nicht symmetrisch: die Hinterachshilfe 0x4773f0 wirkt auf Datenrad 3 (hinten links) doppelt.
         // In Rechtskurven trägt es als kurvenäußeres Rad, die Kreisfahrt bleibt stabil; links darf das Heck kommen.

@@ -24,6 +24,21 @@ NFSU_TEST(gfx_no_device_only) {
     check(mark_skipped(before, {"fehlt"}).empty(), "unbekannter Name: kein Ergebnis statt eines falschen");
 }
 
+NFSU_TEST(gfx_cmdline_filter_detection) {
+    check(!cmdline_has_filter_argument(""), "empty command line has no filter");
+    check(!cmdline_has_filter_argument(std::string("nfsu_test\0Global", 16)), "two arguments: no filter");
+    check(!cmdline_has_filter_argument(std::string("nfsu_test\0Global\0", 17)),
+          "trailing NUL after two arguments: no filter");
+    check(cmdline_has_filter_argument(std::string("nfsu_test\0Global\0filter", 23)),
+          "third non-empty argument is a filter (no trailing NUL)");
+    check(cmdline_has_filter_argument(std::string("nfsu_test\0Global\0filter\0", 24)),
+          "third non-empty argument is a filter");
+    check(!cmdline_has_filter_argument(std::string("nfsu_test\0Global\0\0", 18)),
+          "empty third argument is no filter");
+    check(!cmdline_has_filter_argument(std::string("nfsu_test\0Global\0\0other", 23)),
+          "empty third argument followed by another argument is no filter");
+}
+
 #ifdef _WIN32
 // Gerät ohne Rastern für unbeaufsichtigte Läufe (#3741). NFSU_SOFTWARE_DEVICE tut so, als gäbe die Grafikkarte nichts
 // her.

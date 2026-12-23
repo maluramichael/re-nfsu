@@ -16,4 +16,7 @@ void run_unless_no_device(const char* name, re::test::TestFn body, const std::st
 // ein Name gar nicht unter "cases" steht (Format geändert).
 std::string mark_skipped(std::string json, const std::vector<std::string>& names);
 
+// True if a NUL-separated command line has a non-empty third argument (the test filter).
+bool cmdline_has_filter_argument(const std::string& cmdline);
+
 }  // namespace nfsu::test

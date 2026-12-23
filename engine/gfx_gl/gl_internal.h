@@ -8,7 +8,12 @@
 //  - Pixelmitte: Direct3D 9 rastert an ganzen Koordinaten, OpenGL an halben: d3d_clip verschiebt um 0,5 Pixel.
 //  - Vertexattribute liegen fest nach Bedeutung (attrib_location), Shader-Konstanten als Felder vc[] und pc[].
 #define GL_SILENCE_DEPRECATION
+#if defined(__APPLE__)
 #include <OpenGL/gl3.h>
+#else
+#define GL_GLEXT_PROTOTYPES
+#include <GL/glcorearb.h>
+#endif
 #include <d3d9.h>
 
 #include <array>

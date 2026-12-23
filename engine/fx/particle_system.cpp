@@ -345,10 +345,10 @@ std::vector<ParticleBatch> ParticleSystem::build(Vec3 camera_right, Vec3 camera_
         ParticleBatch batch;
         batch.def = d;
         const float inv_life = 1.0f / d->life;  // 0x4042e1
-        const int u_mask = ~(-1 << d->atlas_u_bits);
-        const int v_mask = ~(-1 << d->atlas_v_bits);
-        const float du = 1.0f / float(1 << d->atlas_u_bits);
-        const float dv = 1.0f / float(1 << d->atlas_v_bits);
+        const int u_mask = int(~(~0u << d->atlas_u_bits));
+        const int v_mask = int(~(~0u << d->atlas_v_bits));
+        const float du = 1.0f / float(1u << d->atlas_u_bits);
+        const float dv = 1.0f / float(1u << d->atlas_v_bits);
         batch.vertices.reserve(g.particles.size() * 4);
         for (const Particle& p : g.particles) {
             const float t = 1.0f - float(p.life) * kSecondsPerTick * inv_life;  // 0x404410..0x404443

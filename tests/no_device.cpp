@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
+#include <optional>
 
 #ifdef __APPLE__
 #include <crt_externs.h>
@@ -24,26 +24,41 @@ std::vector<std::string>& skipped_names() {
 void rewrite_results() {
     std::printf("Ohne D3D9-Gerät übersprungen: %zu Fälle\n", skipped_names().size());
 #ifdef _WIN32
-    const int argc = __argc;
-    char** const argv = __argv;
-#else
+    if (__argc > 2 && *__argv[2]) return;  // Lauf mit Filter schreibt keine Datei, dort läge eine alte
+#elif defined(__APPLE__)
     const int argc = *_NSGetArgc();
     char** const argv = *_NSGetArgv();
+    if (argc > 2 && *argv[2]) return;
+#else
+    const std::optional<std::string> cmdline = read_text_file("/proc/self/cmdline");
+    if (!cmdline || cmdline_has_filter_argument(*cmdline)) return;
 #endif
-    if (argc > 2 && *argv[2]) return;  // Lauf mit Filter schreibt keine Datei, dort läge eine alte
-    const std::string path = path_join(exe_directory(), "test-results.json");
-    std::string json;
-    if (file_exists(path)) {
-        const std::vector<uint8_t> bytes = read_file(path);
-        json = mark_skipped(std::string(bytes.begin(), bytes.end()), skipped_names());
+    try {
+        const std::string path = path_join(exe_directory(), "test-results.json");
+        std::string json;
+        if (file_exists(path)) {
+            const std::optional<std::string> text = read_text_file(path);
+            if (!text) return;
+            json = mark_skipped(*text, skipped_names());
+        }
+        if (json.empty())
+            remove_file(path);  // lieber kein Ergebnis als eines, das als voller Lauf zählt
+        else
+            write_text_file(path, json);
+    } catch (...) {
+        // Never let an exception escape an atexit handler.
     }
-    if (json.empty())
-        std::remove(path.c_str());  // lieber kein Ergebnis als eines, das als voller Lauf zählt
-    else
-        std::ofstream(path, std::ios::binary) << json;
 }
 
 }  // namespace
+
+bool cmdline_has_filter_argument(const std::string& cmdline) {
+    const size_t first = cmdline.find('\0');
+    if (first == std::string::npos) return false;
+    const size_t second = cmdline.find('\0', first + 1);
+    if (second == std::string::npos) return false;
+    return second + 1 < cmdline.size() && cmdline[second + 1] != '\0';
+}
 
 std::string mark_skipped(std::string json, const std::vector<std::string>& names) {
     for (const std::string& name : names) {
