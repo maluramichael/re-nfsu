@@ -1,9 +1,9 @@
 #include "validation/png.h"
 
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <memory>
+
+#include "core/file.h"
 
 namespace nfsu::validation {
 namespace {
@@ -233,8 +233,7 @@ std::vector<uint8_t> encode_png(uint32_t width, uint32_t height, const std::vect
 bool write_png(const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& rgb) {
     if (rgb.size() != size_t(width) * height * 3) return false;
     const std::vector<uint8_t> png = encode_png(width, height, rgb);
-    std::unique_ptr<FILE, int (*)(FILE*)> f(std::fopen(path.c_str(), "wb"), &std::fclose);
-    return f && std::fwrite(png.data(), 1, png.size(), f.get()) == png.size();
+    return write_file(path, png.data(), png.size());
 }
 
 }  // namespace nfsu::validation

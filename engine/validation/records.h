@@ -3,9 +3,10 @@
 // Jede Instanz (auch jede Scheibe bei --shard i/n) schreibt ihre eigene Datei und spült nach jeder Zeile,
 // damit nach einem Absturz alles bis zum letzten begonnenen Arbeitsschritt erhalten bleibt.
 // Zusammenführen und Bericht: validation/report.h.
-#include <cstdio>
 #include <string>
 #include <vector>
+
+#include "core/file.h"
 
 namespace nfsu::validation {
 
@@ -33,7 +34,8 @@ public:
     void write(const Record& r);
 
 private:
-    FILE* file_ = nullptr;
+    std::string path_;
+    nfsu::FileWriter file_;
 };
 
 }  // namespace nfsu::validation

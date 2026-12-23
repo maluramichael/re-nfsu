@@ -2,8 +2,10 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
+#include <optional>
 #include <sstream>
+
+#include "core/file.h"
 
 namespace nfsu {
 namespace {
@@ -31,11 +33,9 @@ bool is_known_key(const std::string& k) {
 }
 
 std::string read_text(const std::string& path, bool& found) {
-    std::ifstream f(path, std::ios::binary);
-    found = static_cast<bool>(f);
-    std::ostringstream text;
-    if (f) text << f.rdbuf();
-    return text.str();
+    std::optional<std::string> text = read_text_file(path);
+    found = text.has_value();
+    return text.value_or(std::string());
 }
 
 }  // namespace
@@ -100,10 +100,7 @@ bool load_settings(const std::string& path, Settings& s) {
 bool save_settings(const std::string& path, const Settings& s) {
     bool found = false;
     const std::string previous = read_text(path, found);
-    std::ofstream f(path, std::ios::binary | std::ios::trunc);
-    if (!f) return false;
-    f << format_settings(s, previous);
-    return static_cast<bool>(f);
+    return write_text_file(path, format_settings(s, previous));
 }
 
 }  // namespace nfsu

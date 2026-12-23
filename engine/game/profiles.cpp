@@ -1,7 +1,7 @@
 #include "game/profiles.h"
 
 #include <algorithm>
-#include <fstream>
+#include <optional>
 #include <sstream>
 
 #include "core/file.h"
@@ -23,23 +23,16 @@ bool same_name(const std::string& a, const std::string& b) {
 }
 
 bool read_text(const std::string& path, std::string& out) {
-    std::ifstream f(native_path(path), std::ios::binary);
-    if (!f) return false;
-    std::ostringstream text;
-    text << f.rdbuf();
-    out = text.str();
+    const std::optional<std::string> text = read_text_file(path);
+    if (!text) return false;
+    out = *text;
     return true;
 }
 
 // Erst daneben schreiben, dann tauschen: ein Absturz mitten im Schreiben lässt den alten Stand stehen.
 bool write_text(const std::string& path, const std::string& text) {
     const std::string next = path + ".tmp";
-    {
-        std::ofstream f(native_path(next), std::ios::binary | std::ios::trunc);
-        f << text;
-        f.close();
-        if (!f) return false;
-    }
+    if (!write_text_file(next, text)) return false;
     return replace_file(next, path);
 }
 

@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 #include <stdexcept>
 
 #include "assets/chunk.h"
@@ -38,17 +37,6 @@ constexpr DWORD kWorldAlphaRef = 0xaa;
 // (BuildWantedSet 0x444b50 nimmt 2600 fest, die Strecke ergänzt ihre über 0x34154, für 1001 nur 2601).
 bool is_race_overlay(int16_t id) {
     return id > 2600 && id < 2700;
-}
-
-std::vector<uint8_t> read_range(const std::string& path, uint32_t offset, uint32_t size) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) throw std::runtime_error("Datei nicht lesbar: " + path);
-    f.seekg(static_cast<std::streamoff>(offset));
-    std::vector<uint8_t> out(size);
-    if (!f.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(size)))
-        throw std::runtime_error(path + ": Block bei " + std::to_string(offset) + " (" + std::to_string(size) +
-                                 " Byte) liegt hinter dem Dateiende");
-    return out;
 }
 
 ChunkFile load_first(const std::string& dir, std::initializer_list<const char*> names) {
@@ -174,7 +162,7 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
         if (row.offset % 0x80 != 0)
             throw std::runtime_error(files[row.file_index] + ": Block " + row.name + " nicht auf 0x80 ausgerichtet");
         load_block(device, textures,
-                   ChunkFile::from_bytes(read_range(files[row.file_index], row.offset, row.size), row.name));
+                   ChunkFile::from_bytes(read_file_range(files[row.file_index], row.offset, row.size), row.name));
         ++blocks;
     }
     resolve_models();
