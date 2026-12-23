@@ -360,9 +360,7 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
 
 void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
                       bool reflection_pass) {
-    int program = -1;
-    const Mat4* bound_world = nullptr;
-    const Model* bound_model = nullptr;
+    commands_.clear();
     for (const DrawItem& d : items) {
         const Model& m = *d.model;
         const WorldEffect effect = remap_effect(mesh_effect(m.mesh_flags()), d.in_headlight && f.headlight, f.options);
@@ -378,74 +376,125 @@ void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::
                 ++stats_.groups_without_texture;
                 continue;
             }
+            commands_.push_back({&m, d.world, &g, mat, hash, effect, uint8_t(prog)});
+        }
+    }
 
-            if (int(prog) != program) {
-                shaders_->bind(device, prog);
-                program = int(prog);
-                bound_world = nullptr;
-                // Sampler wie die sampler_state-Blöcke der .efx.
-                set_sampler(device, 0, D3DTADDRESS_WRAP);
-                if (prog == WorldShaders::Reflect) {
-                    device->SetTexture(1, reflection_pass ? nullptr : f.reflection);
-                    set_sampler(device, 1, D3DTADDRESS_WRAP);
-                } else if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect) {
-                    device->SetTexture(1, f.headlight_texture);
-                    set_sampler(device, 1, D3DTADDRESS_CLAMP);
-                    device->SetTexture(2, shaders_->headlight_ramp());
-                    set_sampler(device, 2, D3DTADDRESS_CLAMP);
-                    if (prog == WorldShaders::HeadlightReflect) {
-                        device->SetTexture(3, reflection_pass ? nullptr : f.reflection);
-                        set_sampler(device, 3, D3DTADDRESS_WRAP);
-                    }
-                    set_ps_vector(device, 0, kHeadlightColor[0], kHeadlightColor[1], kHeadlightColor[2],
-                                  kHeadlightColor[3]);
+    // Undurchsichtige Flächen dürfen umsortiert werden; nach Programm, Effekt, Modell, Textur und Welt gruppiert
+    // sinken Programm-, Puffer- und Texturwechsel. Gemischte Flächen behalten ihre Reihenfolge.
+    if (pass == WorldPass::Opaque) {
+        std::stable_sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
+            if (a.program != b.program) return a.program < b.program;
+            if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
+            if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
+            if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
+            if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
+            return false;
+        });
+    }
+
+    int program = -1;
+    const Mat4* bound_world = nullptr;
+    const Model* bound_model = nullptr;
+    IDirect3DTexture9* bound_texture = nullptr;
+    bool texture_valid = false;
+    bool alpha_ref_set = false;
+    int alpha_test = -1;
+    int blend_mode = -1;
+    UvOffset bound_uv;
+    bool uv_valid = false;
+    for (const DrawCommand& c : commands_) {
+        const Model& m = *c.model;
+        const WorldShaders::Program prog = static_cast<WorldShaders::Program>(c.program);
+        if (int(prog) != program) {
+            shaders_->bind(device, prog);
+            program = int(prog);
+            bound_world = nullptr;
+            uv_valid = false;
+            // Sampler wie die sampler_state-Blöcke der .efx.
+            set_sampler(device, 0, D3DTADDRESS_WRAP);
+            if (prog == WorldShaders::Reflect) {
+                device->SetTexture(1, reflection_pass ? nullptr : f.reflection);
+                set_sampler(device, 1, D3DTADDRESS_WRAP);
+            } else if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect) {
+                device->SetTexture(1, f.headlight_texture);
+                set_sampler(device, 1, D3DTADDRESS_CLAMP);
+                device->SetTexture(2, shaders_->headlight_ramp());
+                set_sampler(device, 2, D3DTADDRESS_CLAMP);
+                if (prog == WorldShaders::HeadlightReflect) {
+                    device->SetTexture(3, reflection_pass ? nullptr : f.reflection);
+                    set_sampler(device, 3, D3DTADDRESS_WRAP);
                 }
+                set_ps_vector(device, 0, kHeadlightColor[0], kHeadlightColor[1], kHeadlightColor[2],
+                              kHeadlightColor[3]);
+            } else if (prog == WorldShaders::Bone) {
+                // Ruhehaltung: alle Knochen Einheitsmatrix. Diese Konstanten sind für alle Bone-Objekte gleich
+                // und werden erst beim nächsten Programmwechsel überschrieben.
+                set_vs_vector(device, 5, 0.5f, 0.5f, 0.5f, 0.5f);
+                for (UINT r = 6; r < 15; ++r) set_vs_vector(device, r, 0, 0, 0, 0);
+                set_vs_vector(device, 15, 1, 1, 1, 0.5f);
+                set_vs_vector(device, 16, 0, 0, 0, 0);
+                for (UINT b = 0; b < 16; ++b) set_vs_matrix(device, 17 + b * 4, Mat4::identity());
             }
-            if (&m != bound_model) {
-                m.bind_buffers(device);
-                device->SetVertexDeclaration(m.skinned()               ? shaders_->bone_declaration()
-                                             : m.vertex_stride() == 36 ? shaders_->lit_declaration()
-                                                                       : shaders_->world_declaration());
-                bound_model = &m;
+        }
+        if (&m != bound_model) {
+            m.bind_buffers(device);
+            device->SetVertexDeclaration(m.skinned()               ? shaders_->bone_declaration()
+                                         : m.vertex_stride() == 36 ? shaders_->lit_declaration()
+                                                                   : shaders_->world_declaration());
+            bound_model = &m;
+        }
+        if (c.world != bound_world) {
+            set_vs_matrix(device, 0, *c.world * f.view_projection);  // 0x410400: Welt * Ansicht +0x80
+            if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
+                set_vs_matrix(device, 5, headlight_texture_matrix(*c.world, f.headlight_vp));
+            if (prog == WorldShaders::Bone) {
+                // HarmonicCoeff, DiffuseMin und DiffuseRange setzt im Spiel CarRender_LitBodyPathA (0x446730)
+                // aus Lichtern der Strecke; hier Annahme: gleichmäßiges Grau 0.5, damit Licht * Textur * 2
+                // die Textur ergibt.
+                const Vec3 le = to_local(*c.world, f.eye);
+                set_vs_vector(device, 4, le.x, le.y, le.z, 1);
             }
-            if (d.world != bound_world) {
-                set_vs_matrix(device, 0, *d.world * f.view_projection);  // 0x410400: Welt * Ansicht +0x80
-                if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
-                    set_vs_matrix(device, 5, headlight_texture_matrix(*d.world, f.headlight_vp));
-                if (prog == WorldShaders::Bone) {
-                    // Ruhehaltung: alle Knochen Einheitsmatrix. HarmonicCoeff, DiffuseMin und DiffuseRange setzt
-                    // im Spiel CarRender_LitBodyPathA (0x446730) aus Lichtern der Strecke; hier Annahme:
-                    // gleichmäßiges Grau 0.5, damit Licht * Textur * 2 die Textur ergibt.
-                    const Vec3 le = to_local(*d.world, f.eye);
-                    set_vs_vector(device, 4, le.x, le.y, le.z, 1);
-                    set_vs_vector(device, 5, 0.5f, 0.5f, 0.5f, 0.5f);
-                    for (UINT r = 6; r < 15; ++r) set_vs_vector(device, r, 0, 0, 0, 0);
-                    set_vs_vector(device, 15, 1, 1, 1, 0.5f);
-                    set_vs_vector(device, 16, 0, 0, 0, 0);
-                    for (UINT b = 0; b < 16; ++b) set_vs_matrix(device, 17 + b * 4, Mat4::identity());
-                }
-                bound_world = d.world;
-            }
-            // RenderQueue_BindMaterial 0x40f3d0: Alphatest, Mischen, Tiefe schreiben, UV-Verschiebung.
-            device->SetRenderState(D3DRS_ALPHATESTENABLE, mat && mat->alpha_test ? TRUE : FALSE);
+            bound_world = c.world;
+        }
+        // RenderQueue_BindMaterial 0x40f3d0: Alphatest, Mischen, Tiefe schreiben, UV-Verschiebung.
+        if (!alpha_ref_set) {
             device->SetRenderState(D3DRS_ALPHAREF, kWorldAlphaRef);
-            if (pass == WorldPass::Blended) {
+            alpha_ref_set = true;
+        }
+        const bool want_alpha = c.material && c.material->alpha_test;
+        if (alpha_test != int(want_alpha)) {
+            device->SetRenderState(D3DRS_ALPHATESTENABLE, want_alpha ? TRUE : FALSE);
+            alpha_test = int(want_alpha);
+        }
+        if (pass == WorldPass::Blended) {
+            const int mode = c.material && c.material->blend == TextureBlend::Additive ? 2 : 1;
+            if (blend_mode != mode) {
                 device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
                 device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-                device->SetRenderState(D3DRS_DESTBLEND,
-                                       blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
+                device->SetRenderState(D3DRS_DESTBLEND, mode == 2 ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
+                blend_mode = mode;
             }
-            if (prog == WorldShaders::World || prog == WorldShaders::Headlight) {
-                // Nur Plätze 0 und 1 haben TextureOffset (0x40f590: cmp [effect], 0 / 1).
-                UvOffset o;
-                if (mat && f.options.texture_animation) o = texture_scroll(*mat, f.seconds);
-                set_vs_vector(device, 4, o.u, o.v, 0, 0);
-            }
-            auto remap = texture_remap_.find(hash);
-            device->SetTexture(0, f.textures->find(remap != texture_remap_.end() ? remap->second : hash));
-            m.draw_group(device, g);
-            ++stats_.groups_by_effect[size_t(effect)];
         }
+        if (prog == WorldShaders::World || prog == WorldShaders::Headlight) {
+            // Nur Plätze 0 und 1 haben TextureOffset (0x40f590: cmp [effect], 0 / 1).
+            UvOffset o;
+            if (c.material && f.options.texture_animation) o = texture_scroll(*c.material, f.seconds);
+            if (!uv_valid || o.u != bound_uv.u || o.v != bound_uv.v) {
+                set_vs_vector(device, 4, o.u, o.v, 0, 0);
+                bound_uv = o;
+                uv_valid = true;
+            }
+        }
+        auto remap = texture_remap_.find(c.texture_hash);
+        IDirect3DTexture9* tex = f.textures->find(remap != texture_remap_.end() ? remap->second : c.texture_hash);
+        if (!texture_valid || tex != bound_texture) {
+            device->SetTexture(0, tex);
+            bound_texture = tex;
+            texture_valid = true;
+        }
+        m.draw_group(device, *c.group);
+        ++stats_.groups_by_effect[size_t(c.effect)];
     }
 }
 
@@ -504,15 +553,26 @@ size_t City::draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int
     set_sampler(device, 0, D3DTADDRESS_WRAP);
     set_vs_matrix(device, 0, f.view_projection);
     set_vs_vector(device, 4, 0, 0, 0, 0);
-    for (size_t k = 0; k < textures.size(); ++k) {
-        const TextureMaterial* mat = materials_.find(textures[k]);
+    // Aufeinanderfolgende Flares mit derselben Textur als eine Dreiecksliste: gleiche Dreiecke in gleicher
+    // Reihenfolge, ein Zeichenaufruf statt einem je Flare.
+    std::vector<FlareVertex> batch;
+    batch.reserve(verts.size() / 2);
+    for (size_t k = 0; k < textures.size();) {
+        const uint32_t texture = textures[k];
+        batch.clear();
+        while (k < textures.size() && textures[k] == texture) {
+            const FlareVertex* v = &verts[k * 4];
+            batch.insert(batch.end(), {v[0], v[1], v[2], v[0], v[2], v[3]});
+            ++k;
+        }
+        const TextureMaterial* mat = materials_.find(texture);
         const TextureBlend blend = mat ? mat->blend : TextureBlend::Additive;
         device->SetRenderState(D3DRS_ALPHATESTENABLE, mat && mat->alpha_test ? TRUE : FALSE);
         device->SetRenderState(D3DRS_ALPHABLENDENABLE, blend != TextureBlend::None ? TRUE : FALSE);
         device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
         device->SetRenderState(D3DRS_DESTBLEND, blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
-        device->SetTexture(0, f.textures->find(textures[k]));
-        device->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, &verts[k * 4], sizeof(FlareVertex));
+        device->SetTexture(0, f.textures->find(texture));
+        device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(FlareVertex));
     }
     return textures.size();
 }

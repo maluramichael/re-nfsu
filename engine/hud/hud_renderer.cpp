@@ -206,11 +206,26 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
     IDirect3DDevice9* d = device_;
     set_screen_states(d, D3DTOP_MODULATE);
     d->SetFVF(kFvf);
-    for (const DrawItem& item : items)
+    // Vierecke mit gleicher Textur in einer Dreiecksliste zeichnen: gleiche Dreiecke in gleicher
+    // Reihenfolge, aber ein Zeichenaufruf statt einem je Viereck.
+    std::vector<Vertex> batch;
+    IDirect3DTexture9* batch_texture = nullptr;
+    auto flush = [&]() {
+        if (batch.empty()) return;
+        d->SetTexture(0, batch_texture);
+        d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(Vertex));
+        batch.clear();
+    };
+    for (const DrawItem& item : items) {
         for (const Quad& q : item.quads) {
-            d->SetTexture(0, q.texture);
-            d->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, q.v, sizeof(Vertex));
+            if (q.texture != batch_texture) {
+                flush();
+                batch_texture = q.texture;
+            }
+            batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
         }
+    }
+    flush();
     d->SetTexture(0, nullptr);
     d->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
