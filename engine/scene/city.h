@@ -161,6 +161,15 @@ private:
         const Mat4* world;
         bool in_headlight;
     };
+    struct DrawCommand {
+        const Model* model = nullptr;
+        const Mat4* world = nullptr;
+        const MeshGroup* group = nullptr;
+        const TextureMaterial* material = nullptr;
+        uint32_t texture_hash = 0;
+        WorldEffect effect = WorldEffect::World;
+        uint8_t program = 0;
+    };
     struct Lamp {
         LampFlareInput input;
     };
@@ -209,6 +218,7 @@ private:
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
     std::vector<DrawItem> items_, reflected_items_;
+    std::vector<DrawCommand> commands_;
     CityDrawStats stats_;
 };
 
