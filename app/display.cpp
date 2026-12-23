@@ -38,7 +38,7 @@ void Display::apply(Window& window, Device& device, WindowMode mode) {
     if (mode == WindowMode::Exclusive) {
         int mw = 0, mh = 0;
         window.monitor_size(mw, mh);
-        D3DDISPLAYMODE dm = {};
+        DisplayMode dm = {};
         if (device.find_mode(mw, mh, dm)) {
             window.set_popup(int(dm.Width), int(dm.Height));
             if (device.set_exclusive(dm)) {

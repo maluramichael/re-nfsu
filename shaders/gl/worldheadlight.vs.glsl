@@ -1,13 +1,22 @@
-// GLSL-Fassung von shaders/worldheadlight.vs.hlsl: vc[4] UvShift, vc[5..8] ObjToLamp.
+// Native GLSL version of shaders/worldheadlight.vs.hlsl: clip, lamp clip, UvShift and light color.
+layout(std140) uniform HeadlightTransform {
+    mat4 clip;
+    mat4 lamp_clip;
+    vec4 uv_shift;
+    vec4 light_color;
+} headlight;
+in vec4 a_position;
+in vec4 a_color0;
+in vec4 a_texcoord0;
 out vec4 v_rgba;
 out vec4 v_uv;
 out vec4 v_cone;
 out vec4 v_ramp;
 void main() {
-    vec4 lamp = mul4(a_position, 5);
-    gl_Position = d3d_clip(mul4(a_position, 0));
-    v_rgba = a_color0;
-    v_uv = a_texcoord0 + vc[4];
+    vec4 lamp = vec4(a_position.xyz, 1.0) * headlight.lamp_clip;
+    gl_Position = render_to_clip(vec4(a_position.xyz, 1.0) * headlight.clip);
+    v_rgba = render_bgra(a_color0);
+    v_uv = a_texcoord0 + headlight.uv_shift;
     v_cone = lamp;
     v_ramp = vec4(lamp.w * 0.005 + 0.5, 0.0, 1.0, 1.0);
 }

@@ -1,6 +1,4 @@
 #pragma once
-#include <d3d9.h>
-
 #include <cstdint>
 #include <unordered_map>
 #include <vector>
@@ -8,7 +6,14 @@
 #include "assets/solid.h"
 #include "assets/texture_material.h"
 #include "core/math.h"
+#include "gfx/gfx_device.h"
+#ifdef _WIN32
+#include <d3d9.h>
 #include "gfx/com_ptr.h"
+#else
+#include <memory>
+#include "render/device.h"
+#endif
 
 namespace nfsu {
 
@@ -43,20 +48,27 @@ enum class WorldPass { Opaque, Blended };
 //            Gewichte 1/0/0 oder 0.5/0.5/0 in STREAML1RA). Gezeichnet in Ruhehaltung ohne Knochen.
 class Model {
 public:
-    Model(IDirect3DDevice9* device, const Solid& solid);
+    Model(GfxDevice* device, const Solid& solid);
 
     static bool supports(const Solid& solid);
 
+#ifdef _WIN32
     // Autos und Teile ohne Materialtabelle: Licht über Normalen, kein Alphatest.
     // Mit materials (Frontend-Szene, scene/fe_scene.h): je Gruppe Alphatest (ALPHAREF 0xaa) bzw. Mischen nach dem
     // Texturrecord; pass wählt undurchsichtige oder gemischte Gruppen (gemischte ohne Tiefenschreiben).
-    void draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world,
+    void draw(GfxDevice* device, const TextureCache& textures, const Mat4& world,
               const MaterialTable* materials = nullptr, WorldPass pass = WorldPass::Opaque) const;
+#else
+    // Native frontend scene draw with explicit view/projection and the same material passes as the fixed pipeline.
+    void draw(GfxDevice* device, const TextureCache& textures, const Mat4& world, const Mat4& view,
+              const Mat4& projection, const MaterialTable* materials = nullptr, WorldPass pass = WorldPass::Opaque,
+              bool depth_test = true, bool depth_write = true) const;
+#endif
 
     // Für die Stadt (scene/city.cpp zeichnet mit den Shadern aus gfx/world_shaders.h): Puffer binden, dann je
     // Gruppe draw_group. Vertexdeklaration und Shader setzt der Aufrufer.
-    void bind_buffers(IDirect3DDevice9* device) const;
-    void draw_group(IDirect3DDevice9* device, const MeshGroup& g) const;
+    void bind_buffers(GfxDevice* device) const;
+    void draw_group(GfxDevice* device, const MeshGroup& g) const;
     const std::vector<MeshGroup>& groups() const { return groups_; }
     uint32_t group_texture(const MeshGroup& g) const;
     bool skinned() const { return stride_ == 60; }
@@ -66,12 +78,16 @@ public:
     const std::vector<uint32_t>& texture_hashes() const { return texture_hashes_; }
 
 private:
-    void bind(IDirect3DDevice9* device, const Mat4& world) const;
-
+#ifdef _WIN32
+    void bind(GfxDevice* device, const Mat4& world) const;
     ComPtr<IDirect3DVertexBuffer9> vertices_;
     ComPtr<IDirect3DIndexBuffer9> indices_;
     ComPtr<IDirect3DVertexDeclaration9> declaration_;  // nur 60 Byte
     DWORD fvf_ = 0;
+#else
+    std::unique_ptr<render::Buffer> vertices_;
+    std::unique_ptr<render::Buffer> indices_;
+#endif
     bool lit_ = false;
     uint32_t mesh_flags_ = 0;
     uint32_t vertex_count_ = 0;
@@ -80,8 +96,10 @@ private:
     std::vector<uint32_t> texture_hashes_;
 };
 
+#ifdef _WIN32
 // Gemeinsame Zustände der festen Pipeline: Tiefe, Licht, Texturfilter.
-void setup_fixed_function(IDirect3DDevice9* device);
+void setup_fixed_function(GfxDevice* device);
+#endif
 
 // Rechteck in der Welt, dem Auge zugewandt.
 struct ProbeRect {
@@ -91,6 +109,6 @@ struct ProbeRect {
 
 // Anteil des Rechtecks, vor dem laut Tiefenpuffer nichts liegt (0 bis 1; 1 ohne Occlusion-Query oder außerhalb des
 // Bilds). Wartet auf das Ergebnis, lässt Farben, Tiefen und Zustände stehen.
-float visible_share(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection, const ProbeRect& rect);
+float visible_share(GfxDevice* device, const Mat4& view, const Mat4& projection, const ProbeRect& rect);
 
 }  // namespace nfsu

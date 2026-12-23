@@ -1,14 +1,13 @@
 #pragma once
 // Zeichnet den Verkehr: je Auto und Lack ein CarModel (Haut <AUTO>_SKINn aus Cars/TEXTURES.BIN), alle Autos
 // desselben Typs und Lacks teilen es. docs/module-traffic.md.
-#include <d3d9.h>
-
 #include <map>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "gfx/gfx_device.h"
 #include "scene/car_model.h"
 
 namespace nfsu {
@@ -27,7 +26,7 @@ public:
     static constexpr float kBehind = 15.0f;
 
     // Die Texturen von catalog müssen schon im Cache sein (CarCatalog::upload_textures).
-    TrafficModels(IDirect3DDevice9* device, TextureCache& textures, const CarCatalog& catalog)
+    TrafficModels(GfxDevice* device, TextureCache& textures, const CarCatalog& catalog)
         : device_(device), textures_(textures), catalog_(catalog) {}
 
     // Baut das Modell beim ersten Aufruf. nullptr, wenn das Auto nicht ladbar ist (einmal im Log).
@@ -38,7 +37,7 @@ public:
 
     // Sichtbar sind Autos in Reichweite vor (und knapp neben) der Kamera.
     static bool visible(Vec3 car, Vec3 eye, Vec3 forward);
-    void draw(IDirect3DDevice9* device, const CarScene& scene, const std::vector<TrafficInstance>& cars) const;
+    void draw(GfxDevice* device, const CarScene& scene, const std::vector<TrafficInstance>& cars) const;
 
 private:
     struct Entry {
@@ -47,7 +46,7 @@ private:
     };
     Entry& entry(const std::string& car, int paint);
 
-    IDirect3DDevice9* device_;
+    GfxDevice* device_;
     TextureCache& textures_;
     const CarCatalog& catalog_;
     std::map<std::pair<std::string, int>, Entry> models_;

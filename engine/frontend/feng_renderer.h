@@ -1,17 +1,22 @@
 #pragma once
-#include <d3d9.h>
-
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "frontend/feng_player.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
+#include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
 
 namespace nfsu {
 class TextureCache;
-}
+namespace gfx {
+#ifndef _WIN32
+class SpriteRenderer;
+#endif
+}  // namespace gfx
+}  // namespace nfsu
 
 namespace nfsu::frontend {
 
@@ -25,18 +30,24 @@ struct FengAssets {
 // Text, den ein String-Objekt zeigt: Code-Text, sonst Sprachtext zu 'SH', sonst 'St' aus dem Paket.
 std::u16string object_text(const FengObject& object, const ObjectState& state, const LanguageTable* language);
 
-// Zeichnet ein abgespieltes FEng-Paket mit der festen Pipeline von D3D9 als 2D-Vierecke (XYZRHW).
-// Virtueller Schirm 640 x 480 mit Ursprung in der Mitte, gestreckt auf den Bildpuffer.
+// Zeichnet ein abgespieltes FEng-Paket als 2D-Vierecke (XYZRHW). Virtueller Schirm 640 x 480 mit Ursprung in
+// der Mitte, gestreckt auf den Bildpuffer.
 // Reihenfolge: nach Tiefe (z der Weltlage), größte zuerst; FEng sortiert nach Tiefe (FUN_004f5d80,
 // Radixsort FUN_004f16d0), die Richtung ist am Bild abgeleitet (Hintergrund MenuScreen z = 119 liegt hinten).
 class FengRenderer {
 public:
-    explicit FengRenderer(IDirect3DDevice9* device);
+    explicit FengRenderer(GfxDevice* device);
+#ifndef _WIN32
+    ~FengRenderer();
+#endif
 
     void draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen);
 
 private:
-    IDirect3DDevice9* device_;
+    GfxDevice* device_;
+#ifndef _WIN32
+    std::unique_ptr<gfx::SpriteRenderer> sprite_;
+#endif
 };
 
 }  // namespace nfsu::frontend

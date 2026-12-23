@@ -1,3 +1,4 @@
+#ifdef _WIN32
 #include "gfx/shader.h"
 
 #include <stdexcept>
@@ -39,3 +40,4 @@ void unbind_shaders(IDirect3DDevice9* device) {
 }
 
 }  // namespace nfsu
+#endif

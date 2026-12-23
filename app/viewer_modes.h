@@ -25,7 +25,7 @@ public:
     void update(float dt) override;
     void draw() override;
     void release_device_resources() override;
-    D3DCOLOR clear_color() const override { return City::clear_color(); }
+    Color clear_color() const override { return City::clear_color(); }
 
 private:
     Context& ctx_;
@@ -46,7 +46,7 @@ public:
     const char* name() const override { return "car"; }
     void update(float dt) override;
     void draw() override;
-    D3DCOLOR clear_color() const override { return D3DCOLOR_XRGB(60, 66, 80); }
+    Color clear_color() const override { return color_xrgb(60, 66, 80); }
 
 private:
     Context& ctx_;

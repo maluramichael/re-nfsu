@@ -20,7 +20,7 @@ bool RaceSession::mirror_shown() const {
 
 // 0x409768..0x409862, before the player view: world (detail level 5, no sky), the other cars, particles, light glows
 // and lamp flares from the mirror camera into the mirror target.
-void RaceSession::draw_mirror(IDirect3DDevice9* d3d, const CarScene& scene) {
+void RaceSession::draw_mirror(GfxDevice* d3d, const CarScene& scene) {
     if (!mirror_.begin(d3d)) return;
     const Mat4 player = sim_->racer(0).vehicle->world_matrix();
     CityView view;
@@ -37,12 +37,16 @@ void RaceSession::draw_mirror(IDirect3DDevice9* d3d, const CarScene& scene) {
     CarScene cars = scene;
     cars.view = view.view;
     cars.projection = view.projection;
-    view.draw_cars = [&](IDirect3DDevice9* d) { draw_cars(d, cars, CarPass::Mirror); };
+    view.draw_cars = [&](GfxDevice* d) { draw_cars(d, cars, CarPass::Mirror); };
+#ifdef _WIN32
     setup_fixed_function(d3d);
+#endif
     city_->draw(d3d, textures_, view);
     fx_->draw_overlays(view.view, view.projection, view.viewport_width);
+#ifdef _WIN32
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
+#endif
     mirror_.finish(d3d, textures_);
 }
 
