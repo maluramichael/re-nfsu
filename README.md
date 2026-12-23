@@ -128,6 +128,12 @@ Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md) for what I loo
 
 File formats, names and much of the game's behaviour were learned from the documentation and notes in [Caliko06/need-for-speed-underground-browser](https://github.com/Caliko06/need-for-speed-underground-browser), a browser port of the game. The code here is my own; the sources for each format and rule are named in the code comments and in `docs/`.
 
+## Built with re-nfsu
+
+- [NSFU-BH](https://github.com/segaboy/NSFU-BH) by segaboy: an experimental port to the board of the BootHush emulator, adapted from this engine.
+
+Built something with this? Open an issue and I will add it.
+
 ## License
 
 Apache License 2.0, see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Please credit Michael Malura (malura.de) when you use this code.
