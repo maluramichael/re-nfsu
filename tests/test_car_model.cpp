@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <set>
 #include <string>
@@ -21,9 +22,12 @@
 #include "core/file.h"
 #include "core/hash.h"
 #include "gfx/car_skin.h"
-#include "gfx/com_ptr.h"
+#include "gfx/color.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#ifndef _WIN32
+#include "gfx/native_render.h"
+#endif
 #include "gfx/texture_cache.h"
 #include "platform/window.h"
 #include "scene/car_model.h"
@@ -45,6 +49,38 @@ const CarCatalog& catalog(const std::string& game) {
     static CarCatalog c(game);  // GLOBALB nur einmal je Testlauf laden
     return c;
 }
+
+#ifndef _WIN32
+void draw_wall(render::Device& device, const Mat4& view, const Mat4& projection, const Vec3 wall[4]) {
+    static const char* const kVs = R"GLSL(
+layout(std140) uniform OverlayParams { mat4 clip; };
+in vec4 a_position;
+void main() { gl_Position = render_to_clip(vec4(a_position.xyz, 1.0) * clip); }
+)GLSL";
+    static const char* const kFs = R"GLSL(
+void main() { render_out(vec4(0.0, 0.0, 0.0, 1.0)); }
+)GLSL";
+    auto program = gfx::make_program(device, kVs, kFs, {{"a_position", 0}}, {{"OverlayParams", 0}});
+    render::VertexLayout layout({{0, 0, 0, 3, render::AttributeType::Float, false, 0}}, {{0, sizeof(Vec3)}});
+    render::PipelineDesc pd;
+    pd.program = program.get();
+    pd.layout = &layout;
+    pd.depth.test = true;
+    pd.depth.write = true;
+    pd.depth.func = render::CompareFunc::LessEqual;
+    pd.cull = render::CullMode::None;
+    auto pipeline = device.create_pipeline(pd);
+    auto params = gfx::make_uniform_buffer(device, 64);
+    float clip[16];
+    gfx::upload_mat4_row(clip, (view * projection).m);
+    params->update(0, clip, sizeof(clip));
+    const render::StateSnapshot saved = device.save_state();
+    device.bind_pipeline(pipeline.get());
+    device.set_constant_buffer(0, params.get());
+    device.draw_immediate(render::PrimitiveTopology::TriangleStrip, 4, wall, sizeof(Vec3));
+    device.restore_state(saved);
+}
+#endif
 
 }  // namespace
 
@@ -417,35 +453,23 @@ NFSU_TEST_DATA(car_preset_textures) {
     set_background_mode();
     Window window("nfsu test car presets", 320, 240, false);
     Device device(window.handle(), window.width(), window.height());
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     TextureCache textures(d3d);
     cat.upload_textures(textures);
     auto render = [&](const CarOptions& o) {
         const CarModel car(d3d, textures, assemble_car(cat, eddie->car, o));
         std::vector<uint32_t> pixels;
         if (!device.begin_frame(0xff000000)) return pixels;
-        setup_fixed_function(d3d);
         CarScene scene;
         scene.view = Mat4::look_at({3.2f, 4.1f, 1.8f}, {0, 0, 0.2f}, {0, 0, 1});
         scene.projection = Mat4::perspective(0.8f, 320.0f / 240.0f, 0.1f, 100.0f);
         scene.shadow = false;  // der Schatten richtet sich nach dem Hüllquader aller Teile
         car.draw(d3d, textures, scene, CarPose{});
         device.end_frame();
-        ComPtr<IDirect3DSurface9> back, copy;
-        D3DSURFACE_DESC desc;
-        D3DLOCKED_RECT lr;
-        if (FAILED(d3d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) || FAILED(back->GetDesc(&desc)) ||
-            FAILED(d3d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
-                                                    nullptr)) ||
-            FAILED(d3d->GetRenderTargetData(back.get(), copy.get())) ||
-            FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY)))
-            return pixels;
-        for (UINT y = 0; y < desc.Height; ++y) {
-            const auto* row =
-                reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch);
-            pixels.insert(pixels.end(), row, row + desc.Width);
-        }
-        copy->UnlockRect();
+        std::vector<uint8_t> bgra;
+        if (!device.read_back_buffer(bgra)) return pixels;
+        pixels.resize(bgra.size() / 4);
+        std::memcpy(pixels.data(), bgra.data(), bgra.size());
         return pixels;
     };
     const std::vector<uint32_t> a = render(with), b = render(without), c = render(chosen);
@@ -468,7 +492,7 @@ NFSU_TEST(car_model_screenshots) {
     const CarCatalog& cat = catalog(game_dir);
     Window window("nfsu car_model", 1024, 768);
     Device device(window.handle(), window.width(), window.height());
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     TextureCache textures(d3d);
     cat.upload_textures(textures);
 
@@ -489,17 +513,15 @@ NFSU_TEST(car_model_screenshots) {
         const CarModel car(d3d, textures, assemble_car(cat, s.car, opt));
         for (int frame = 0; frame < 3; ++frame) {
             window.pump_messages();
-            check(device.begin_frame(D3DCOLOR_XRGB(60, 66, 80)), std::string(s.car) + ": Bild begonnen");
-            setup_fixed_function(d3d);
+            check(device.begin_frame(color_xrgb(60, 66, 80)), std::string(s.car) + ": Bild begonnen");
             const float dist = 5.2f;
             const Vec3 eye = {std::cos(s.yaw) * dist, std::sin(s.yaw) * dist, 1.3f};
             // Spielwelt ist rechtshändig (x vorn, y links, z oben: Marker LEFT_HEADLIGHT liegt bei +y),
             // Mat4::look_at bildet das seitenrichtig ab.
-            const Mat4 view = Mat4::look_at(eye, {0, 0, 0.3f}, {0, 0, 1});
-            const Mat4 proj = Mat4::perspective(0.8f, 1024.0f / 768.0f, 0.1f, 100.0f);
-            d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
-            d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&proj));
-            car.draw(d3d, textures, Mat4::identity());
+            CarScene scene;
+            scene.view = Mat4::look_at(eye, {0, 0, 0.3f}, {0, 0, 1});
+            scene.projection = Mat4::perspective(0.8f, 1024.0f / 768.0f, 0.1f, 100.0f);
+            car.draw(d3d, textures, scene, CarPose{});
             device.end_frame();
         }
         const std::string path = std::string(dir) + "/car_" + s.car + ".bmp";
@@ -518,7 +540,7 @@ NFSU_TEST(car_preset_screenshots) {
         load_car_presets(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")));
     Window window("nfsu test preset shots", 1024, 768, false);
     Device device(window.handle(), window.width(), window.height());
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     TextureCache textures(d3d);
     cat.upload_textures(textures);
     const char* const keys[] = {"EDDIE_SKYLINE", "JARRUS_S2000_3", "BOPPER_RSX_3", "ECLIPSE3",
@@ -538,8 +560,7 @@ NFSU_TEST(car_preset_screenshots) {
         }
         for (const auto& view : views) {
             window.pump_messages();
-            if (!device.begin_frame(D3DCOLOR_XRGB(60, 66, 80))) continue;
-            setup_fixed_function(d3d);
+            if (!device.begin_frame(color_xrgb(60, 66, 80))) continue;
             CarScene scene;
             scene.lighting = CarLightingScene::FrontEnd;
             scene.view = Mat4::look_at({std::cos(view.second) * 5.2f, std::sin(view.second) * 5.2f, 1.4f}, {0, 0, 0.3f},
@@ -558,19 +579,23 @@ NFSU_TEST(gfx_visible_share) {
     constexpr bool kShow = false;
     const Window window("nfsu test visible share", 320, 240, kShow);
     Device device(window.handle(), window.width(), window.height());
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     const Mat4 view = Mat4::look_at({-10, 0, 0}, {0, 0, 0}, {0, 0, 1});
     const Mat4 projection = Mat4::perspective(0.8f, 320.0f / 240.0f, 0.1f, 100.0f);
     const auto share = [&](float from_y) {
         if (!device.begin_frame(0xff000000)) return -1.0f;
+        // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
+        const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
+#ifdef _WIN32
         setup_fixed_function(d3d);
         d3d->SetRenderState(D3DRS_LIGHTING, FALSE);
         d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
         d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&projection));
         d3d->SetFVF(D3DFVF_XYZ);
-        // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
-        const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
         d3d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, wall, sizeof(Vec3));
+#else
+        draw_wall(*d3d, view, projection, wall);
+#endif
         const float s = visible_share(d3d, view, projection, {{0, 0, 0}, 1.5f, 1.0f});
         device.end_frame();
         return s;

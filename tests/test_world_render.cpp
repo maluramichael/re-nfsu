@@ -283,7 +283,7 @@ NFSU_TEST(world_render_shots) {
 
     Window window("nfsu world_render", 1024, 768);
     Device device(window.handle(), window.width(), window.height());
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     for (const ShotSpec& spec : specs) {
         TextureCache textures(d3d);
         City city(d3d, textures, game_dir, spec.track);
@@ -327,12 +327,10 @@ NFSU_TEST(world_render_shots) {
                 check(false, "Gerät verloren");
                 return;
             }
-            setup_fixed_function(d3d);
             city.draw(d3d, textures, view);
-            d3d->EndScene();
             const std::string path = path_join(dir, "world_" + std::to_string(spec.track) + "_" + label + ".bmp");
             const bool saved = device.save_screenshot(path);
-            d3d->Present(nullptr, nullptr, nullptr, nullptr);
+            device.end_frame(false);
             const CityDrawStats& st = city.last_stats();
             check(saved && st.placements > 0 && st.sky,
                   path + ": Bereich " + std::to_string(st.boundary_id) + ", " + str(st.sections) + " Sektionen, " +

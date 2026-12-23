@@ -59,7 +59,7 @@ void read_level_into(const std::shared_ptr<GlState>& state, GLuint texture, GLen
 // ---- GlTexture ----
 
 GlTexture::GlTexture(const TextureDesc& desc, std::shared_ptr<GlState> state)
-    : state_(std::move(state)),
+    : GlLiveResource(std::move(state)),
       width_(desc.width),
       height_(desc.height),
       levels_(desc.mip_levels == 0 ? full_chain(desc.width, desc.height) : desc.mip_levels),
@@ -184,7 +184,7 @@ void GlTexture::unlock(uint32_t level) {
 // ---- GlCubeTexture ----
 
 GlCubeTexture::GlCubeTexture(const CubeTextureDesc& desc, std::shared_ptr<GlState> state)
-    : state_(std::move(state)),
+    : GlLiveResource(std::move(state)),
       edge_(desc.edge),
       levels_(desc.mip_levels == 0 ? full_chain(desc.edge, desc.edge) : desc.mip_levels),
       format_(desc.format),
@@ -274,10 +274,17 @@ void GlCubeTexture::unlock(CubeFace face, uint32_t level) {
 // ---- GlBuffer ----
 
 GlBuffer::GlBuffer(const BufferDesc& desc, std::shared_ptr<GlState> state)
-    : state_(std::move(state)), size_(desc.size), kind_(desc.kind), usage_(desc.usage), index32_(desc.index32) {
+    : GlLiveResource(std::move(state)), size_(desc.size), kind_(desc.kind), usage_(desc.usage), index32_(desc.index32) {
+    if (kind_ == BufferKind::Uniform) {
+        // Uniform buffers keep a CPU shadow; the device streams them through its shared arena.
+        uniform_shadow_.assign(size_, 0);
+        return;
+    }
+    state_->note_call();
     state_->api().glGenBuffers(1, &id_);
-    const GLuint prev = state_->array_buffer();
+    const uint32_t prev = state_->array_buffer();
     state_->bind_buffer(GL_ARRAY_BUFFER, id_);
+    state_->note_call();
     state_->api().glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(size_), nullptr,
                                usage_ == BufferUsage::Dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
     state_->bind_buffer(GL_ARRAY_BUFFER, prev);
@@ -287,14 +294,25 @@ GlBuffer::GlBuffer(const BufferDesc& desc, std::shared_ptr<GlState> state)
 GlBuffer::~GlBuffer() {
     if (id_) {
         state_->forget_buffer(id_);
+        state_->note_call();
         state_->api().glDeleteBuffers(1, &id_);
     }
 }
 
 void GlBuffer::update(uint32_t offset, const void* data, uint32_t bytes) {
     if (bytes == 0 || offset + bytes > size_) return;
-    const GLuint prev = state_->array_buffer();
+    if (kind_ == BufferKind::Uniform) {
+        if (uniform_shadow_.size() != size_) uniform_shadow_.assign(size_, 0);
+        const uint8_t* src = static_cast<const uint8_t*>(data);
+        if (std::memcmp(uniform_shadow_.data() + offset, src, bytes) == 0) return;
+        std::memcpy(uniform_shadow_.data() + offset, src, bytes);
+        ++uniform_version_;
+        state_->note_uniform_update();
+        return;
+    }
+    const uint32_t prev = state_->array_buffer();
     state_->bind_buffer(GL_ARRAY_BUFFER, id_);
+    state_->note_call();
     state_->api().glBufferSubData(GL_ARRAY_BUFFER, GLintptr(offset), GLsizeiptr(bytes), data);
     state_->bind_buffer(GL_ARRAY_BUFFER, prev);
     state_->check("BufferUpdate");
@@ -321,32 +339,40 @@ void GlBuffer::unlock() {
 // ---- GlPipeline ----
 
 GlPipeline::GlPipeline(const PipelineDesc& desc, GlProgram* program, const std::shared_ptr<GlState>& state)
-    : state_(state), program_(program), desc_(desc) {
-    state_->api().glGenVertexArrays(1, &vao_);
-    const GLuint prev = state_->current_vao();
-    state_->bind_vao(vao_);
+    : GlLiveResource(state), program_(program), desc_(desc) {
+    // Fingerprint of the layout shape: vertex buffers and offsets are added to the VAO cache key by the
+    // device, so identical layouts share cached VAOs and a reused layout address cannot alias.
+    uint64_t h = 1469598103934665603ull;
+    const auto mix = [&](uint64_t v) {
+        h ^= v;
+        h *= 1099511628211ull;
+    };
     if (desc_.layout) {
-        const uint32_t n = desc_.layout->attribute_count();
-        for (uint32_t i = 0; i < n; ++i) {
+        mix(desc_.layout->attribute_count());
+        for (uint32_t i = 0; i < desc_.layout->attribute_count(); ++i) {
             const VertexAttribute& a = desc_.layout->attributes()[i];
-            if (a.divisor != 0) state_->api().glVertexAttribDivisor(a.location, a.divisor);
+            mix(a.location);
+            mix(a.buffer_slot);
+            mix(a.offset);
+            mix(a.components);
+            mix(static_cast<uint64_t>(a.type));
+            mix(a.normalized ? 1u : 0u);
+            mix(a.divisor);
+        }
+        mix(desc_.layout->stream_count());
+        for (uint32_t i = 0; i < desc_.layout->stream_count(); ++i) {
+            const VertexLayout::Stream& s = desc_.layout->streams()[i];
+            mix(s.slot);
+            mix(s.stride);
         }
     }
-    state_->bind_vao(prev);
-    state_->check("CreatePipeline");
-}
-
-GlPipeline::~GlPipeline() {
-    if (vao_) {
-        state_->forget_vao(vao_);
-        state_->api().glDeleteVertexArrays(1, &vao_);
-    }
+    layout_hash_ = h;
 }
 
 // ---- GlRenderTarget ----
 
 GlRenderTarget::GlRenderTarget(GlTexture* color, uint32_t level, GlTexture* depth, std::shared_ptr<GlState> state)
-    : state_(std::move(state)),
+    : GlLiveResource(std::move(state)),
       width_(int(color ? color->width(level) : 0)),
       height_(int(color ? color->height(level) : 0)),
       color_(color) {
@@ -355,7 +381,7 @@ GlRenderTarget::GlRenderTarget(GlTexture* color, uint32_t level, GlTexture* dept
 
 GlRenderTarget::GlRenderTarget(GlCubeTexture* cube, CubeFace face, uint32_t level, GlTexture* depth,
                                std::shared_ptr<GlState> state)
-    : state_(std::move(state)) {
+    : GlLiveResource(std::move(state)) {
     width_ = height_ = cube ? int(mip_dim(cube->edge(), level)) : 0;
     create_attachments(nullptr, cube, face, level, depth);
 }
@@ -404,11 +430,13 @@ GlQuery::~GlQuery() {
 }
 
 void GlQuery::begin() {
+    state_->note_call();
     state_->api().glBeginQuery(GL_SAMPLES_PASSED, id_);
     issued_ = false;
 }
 
 void GlQuery::end() {
+    state_->note_call();
     state_->api().glEndQuery(GL_SAMPLES_PASSED);
     issued_ = true;
 }
@@ -416,6 +444,7 @@ void GlQuery::end() {
 bool GlQuery::available() const {
     if (!issued_) return false;
     GLuint ready = 0;
+    state_->note_call();
     state_->api().glGetQueryObjectuiv(id_, GL_QUERY_RESULT_AVAILABLE, &ready);
     return ready != 0;
 }
@@ -423,6 +452,7 @@ bool GlQuery::available() const {
 uint32_t GlQuery::result() {
     if (!issued_) return 0;
     GLuint samples = 0;
+    state_->note_call();
     state_->api().glGetQueryObjectuiv(id_, GL_QUERY_RESULT, &samples);
     return samples;
 }

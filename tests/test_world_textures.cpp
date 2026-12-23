@@ -69,7 +69,7 @@ struct Survey {
 Survey survey(Window& window, Device& device, City& city, const TextureCache& textures,
               const std::vector<Vec3>& points) {
     Survey out;
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     for (Vec3 eye : points) {
         eye.z = city.height_near(eye) + 2.5f;
         for (int yaw = 0; yaw < 360; yaw += 90) {
@@ -85,9 +85,8 @@ Survey survey(Window& window, Device& device, City& city, const TextureCache& te
 
             window.pump_messages();
             if (!device.begin_frame(City::clear_color())) return out;
-            setup_fixed_function(d3d);
             city.draw(d3d, textures, view);
-            d3d->EndScene();  // ohne Present: gebraucht werden nur die Zähler
+            device.end_frame(false);  // ohne Present: gebraucht werden nur die Zähler
 
             const CityDrawStats& st = city.last_stats();
             ++out.frames;

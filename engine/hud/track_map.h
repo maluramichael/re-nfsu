@@ -4,12 +4,12 @@
 // ein gekipptes, perspektivisch projiziertes und auf ein Rechteck beschnittenes Viereck gezeichnet,
 // darüber kleine gedrehte Symbole für Startlinie und Autos (ePoly-Weg 0x40be70/0x40bef0).
 // Geometrie hier ohne D3D, Zeichnen in TrackMapRenderer.
-#include <d3d9.h>
-
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "assets/chunk.h"
+#include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
 #include "hud/hud_state.h"
 
@@ -115,12 +115,19 @@ private:
 // Zeichnet Karte und Symbole (Hud::RenderPass 0x409cd0 ruft TrackMap::Draw nach den FEng-Paketen).
 class TrackMapRenderer {
 public:
-    explicit TrackMapRenderer(IDirect3DDevice9* device) : device_(device) {}
+    explicit TrackMapRenderer(GfxDevice* device);
+#ifndef _WIN32
+    ~TrackMapRenderer();
+#endif
     void draw(const TrackMapView& view, const HudState& state, const TextureCache& textures, uint32_t map_texture,
               const ScreenRect& screen);
 
 private:
-    IDirect3DDevice9* device_;
+    GfxDevice* device_;
+#ifndef _WIN32
+    struct NativeState;
+    std::unique_ptr<NativeState> native_;
+#endif
 };
 
 }  // namespace nfsu::hud

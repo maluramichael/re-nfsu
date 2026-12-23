@@ -17,6 +17,7 @@ using GLchar = char;
 using GLubyte = uint8_t;
 using GLintptr = std::ptrdiff_t;
 using GLsizeiptr = std::ptrdiff_t;
+using GLsync = struct __GLsync*;
 
 constexpr GLenum GL_FALSE = 0;
 constexpr GLenum GL_TRUE = 1;
@@ -87,6 +88,10 @@ constexpr GLenum GL_UNIFORM_BUFFER = 0x8A11;
 constexpr GLenum GL_STATIC_DRAW = 0x88E4;
 constexpr GLenum GL_DYNAMIC_DRAW = 0x88E8;
 constexpr GLenum GL_STREAM_DRAW = 0x88E0;
+constexpr GLbitfield GL_MAP_WRITE_BIT = 0x0002;
+constexpr GLbitfield GL_MAP_INVALIDATE_RANGE_BIT = 0x0004;
+constexpr GLbitfield GL_MAP_INVALIDATE_BUFFER_BIT = 0x0008;
+constexpr GLbitfield GL_MAP_UNSYNCHRONIZED_BIT = 0x0020;
 constexpr GLenum GL_ARRAY_BUFFER_BINDING = 0x8894;
 constexpr GLenum GL_ELEMENT_ARRAY_BUFFER_BINDING = 0x8895;
 constexpr GLenum GL_UNIFORM_BUFFER_BINDING = 0x8A28;
@@ -147,6 +152,13 @@ constexpr GLenum GL_COLOR_BUFFER_BIT = 0x4000;
 constexpr GLenum GL_DEPTH_BUFFER_BIT = 0x0100;
 constexpr GLenum GL_STENCIL_BUFFER_BIT = 0x0400;
 
+constexpr GLenum GL_SYNC_GPU_COMMANDS_COMPLETE = 0x9117;
+constexpr GLbitfield GL_SYNC_FLUSH_COMMANDS_BIT = 0x0001;
+constexpr GLenum GL_ALREADY_SIGNALED = 0x911A;
+constexpr GLenum GL_TIMEOUT_EXPIRED = 0x911B;
+constexpr GLenum GL_CONDITION_SATISFIED = 0x911C;
+constexpr GLenum GL_WAIT_FAILED = 0x911D;
+
 constexpr GLenum GL_QUERY_RESULT = 0x8866;
 constexpr GLenum GL_QUERY_RESULT_AVAILABLE = 0x8867;
 constexpr GLenum GL_SAMPLES_PASSED = 0x8914;
@@ -201,6 +213,8 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
     X(void, glBindBuffer, (GLenum target, GLuint buffer))                                                              \
     X(void, glBufferData, (GLenum target, GLsizeiptr size, const void* data, GLenum usage))                            \
     X(void, glBufferSubData, (GLenum target, GLintptr offset, GLsizeiptr size, const void* data))                      \
+    X(void*, glMapBufferRange, (GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access))                 \
+    X(GLboolean, glUnmapBuffer, (GLenum target))                                                                       \
     X(void, glBindBufferBase, (GLenum target, GLuint index, GLuint buffer))                                            \
     X(void, glBindBufferRange, (GLenum target, GLuint index, GLuint buffer, GLintptr offset, GLsizeiptr size))         \
     X(void, glGenVertexArrays, (GLsizei n, GLuint * arrays))                                                           \
@@ -277,6 +291,9 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
     X(void, glBeginQuery, (GLenum target, GLuint id))                                                                  \
     X(void, glEndQuery, (GLenum target))                                                                               \
     X(void, glGetQueryObjectuiv, (GLuint id, GLenum pname, GLuint * params))                                           \
+    X(GLsync, glFenceSync, (GLenum condition, GLbitfield flags))                                                       \
+    X(GLenum, glClientWaitSync, (GLsync sync, GLbitfield flags, uint64_t timeout))                                     \
+    X(void, glDeleteSync, (GLsync sync))                                                                               \
     X(void, glGetQueryObjectiv, (GLuint id, GLenum pname, GLint * params))
 
 struct GlApi {

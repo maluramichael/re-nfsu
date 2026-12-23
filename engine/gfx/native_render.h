@@ -1,0 +1,28 @@
+#pragma once
+// Small helpers shared by the native (non-Windows) game rendering modules. Not part of the backend-neutral
+// renderer: these just remove repeated program/buffer boilerplate from game modules.
+#ifndef _WIN32
+#include <cstdint>
+#include <initializer_list>
+#include <memory>
+
+#include "render/device.h"
+
+namespace nfsu::gfx {
+
+std::unique_ptr<render::Program> make_program(render::Device& device, const char* vs_source, const char* fs_source,
+                                              std::initializer_list<render::AttributeBinding> attributes,
+                                              std::initializer_list<render::UniformBlockBinding> uniform_blocks = {},
+                                              std::initializer_list<render::SamplerBinding> samplers = {});
+
+std::unique_ptr<render::Buffer> make_uniform_buffer(render::Device& device, uint32_t size);
+
+render::SamplerDesc clamp_sampler(render::Filter filter, render::MipFilter mip = render::MipFilter::None);
+render::SamplerDesc wrap_sampler(render::Filter filter, render::MipFilter mip = render::MipFilter::None);
+
+// Copies a row-major D3D-style Mat4 into a std140 mat4 in the form the shaders expect: GLSL mat4 columns
+// are the rows of the game matrix, so dot(v, column_i) computes v * M like the D3D shaders did.
+void upload_mat4_row(float out[16], const float m[4][4]);
+
+}  // namespace nfsu::gfx
+#endif

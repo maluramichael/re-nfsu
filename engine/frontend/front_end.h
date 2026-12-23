@@ -1,6 +1,4 @@
 #pragma once
-#include <d3d9.h>
-
 #include <optional>
 #include <string>
 #include <vector>
@@ -9,6 +7,7 @@
 #include "frontend/font.h"
 #include "frontend/front_end_flow.h"
 #include "frontend/menu_input.h"
+#include "gfx/gfx_device.h"
 #include "gfx/texture_cache.h"
 #include "gfx/viewport.h"
 #include "platform/window.h"
@@ -28,7 +27,7 @@ namespace nfsu::frontend {
 // markierte Profil und Q beendet (nach Rückfrage).
 class FrontEnd {
 public:
-    FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");
+    FrontEnd(GfxDevice* device, const std::string& data_dir, const std::string& language = "English");
 
     // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt), bei der
     // Namenseingabe die getippten Zeichen.
@@ -45,7 +44,7 @@ public:
     FrontEndFlow& flow() { return flow_; }
 
 private:
-    [[maybe_unused]] IDirect3DDevice9* device_;
+    [[maybe_unused]] GfxDevice* device_;
     TextureCache textures_;
     std::vector<Font> fonts_;
     FrontEndFlow flow_;

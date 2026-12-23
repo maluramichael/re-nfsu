@@ -11,7 +11,9 @@
 #include "check.h"
 #include "core/background.h"
 #include "core/file.h"
+#ifdef _WIN32
 #include "gfx/com_ptr.h"
+#endif
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
@@ -39,6 +41,7 @@ Mat4 car_at(Vec3 position, Vec3 forward) {
     return m;
 }
 
+#ifdef _WIN32
 bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out, UINT width, UINT height) {
     ComPtr<IDirect3DSurface9> back, copy;
     if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
@@ -56,6 +59,15 @@ bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out, UINT width, UINT
     copy->UnlockRect();
     return true;
 }
+#else
+bool read_back(GfxDevice* d, std::vector<uint32_t>& out, UINT width, UINT height) {
+    std::vector<uint8_t> bgra;
+    if (!d->read_back_buffer(bgra) || bgra.size() != size_t(width) * size_t(height) * 4) return false;
+    out.resize(size_t(width) * height);
+    std::memcpy(out.data(), bgra.data(), bgra.size());
+    return true;
+}
+#endif
 
 // Track 1001 from a route node, the player looking along the route, on a 640 x 480 picture.
 struct Stage {
@@ -86,10 +98,12 @@ struct Stage {
 
     // The mirror alone on a magenta screen. behind: an RX7 8 m behind and 2.5 m to the right of the player.
     std::vector<uint32_t> picture(bool behind) {
-        IDirect3DDevice9* d3d = device.get();
+        GfxDevice* d3d = device.get();
         window.pump_messages();
         if (!device.begin_frame(kBackground)) return {};
+#ifdef _WIN32
         setup_fixed_function(d3d);
+#endif
         if (mirror.begin(d3d)) {
             CityView view;
             view.eye = rear_view_eye(player);
@@ -102,7 +116,7 @@ struct Stage {
             view.options.road_reflection = 0;
             view.options.headlights = 0;
             if (behind)
-                view.draw_cars = [&](IDirect3DDevice9* d) {
+                view.draw_cars = [&](GfxDevice* d) {
                     CarScene scene;
                     scene.view = view.view;
                     scene.projection = view.projection;
@@ -120,12 +134,18 @@ struct Stage {
             mirror.finish(d3d, textures);
         }
         mirror.composite(d3d, full_screen(640, 480));
+#ifdef _WIN32
         d3d->EndScene();
+#else
+        device.end_frame();
+#endif
         std::vector<uint32_t> out;
         if (!read_back(d3d, out, 640, 480)) out.clear();
         const char* dir = std::getenv("NFSU_SHOT_DIR");
         if (behind && dir && *dir) device.save_screenshot(path_join(dir, "rear_view.bmp"));
+#ifdef _WIN32
         d3d->Present(nullptr, nullptr, nullptr, nullptr);
+#endif
         return out;
     }
 };

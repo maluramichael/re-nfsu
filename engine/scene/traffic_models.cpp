@@ -38,8 +38,7 @@ bool TrafficModels::visible(Vec3 car, Vec3 eye, Vec3 forward) {
     return dot(d, d) < kDrawDistance * kDrawDistance && dot(d, forward) > -kBehind;
 }
 
-void TrafficModels::draw(IDirect3DDevice9* device, const CarScene& scene,
-                         const std::vector<TrafficInstance>& cars) const {
+void TrafficModels::draw(GfxDevice* device, const CarScene& scene, const std::vector<TrafficInstance>& cars) const {
     for (const TrafficInstance& c : cars)
         if (c.model) c.model->draw(device, textures_, scene, c.pose);
 }

@@ -26,7 +26,7 @@ public:
     int finish();
     // Einblendung "Rennen n/112, Hilfen: 1" oben links.
     // Zähler und aktueller Schritt oben rechts, mit dem Bild skaliert.
-    void draw(IDirect3DDevice9* device, int screen_w, int screen_h);
+    void draw(GfxDevice* device, int screen_w, int screen_h);
 
 private:
     void snapshot(const Context& ctx, uint32_t event) const;

@@ -1,16 +1,21 @@
 #pragma once
-#include <d3d9.h>
-
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 
 #include "core/math.h"
+#ifdef _WIN32
+#include <d3d9.h>
 #include "gfx/com_ptr.h"
 #include "gfx/shader.h"
+#else
+#include "render/device.h"
+#endif
 
 namespace nfsu {
 
+#ifdef _WIN32
 // Die Weltdarstellung des Spiels als Shader (Technik 0 jeder .efx; Effects_CreateAll 0x40e180 nimmt die erste
 // gültige Technik, auf jeder Shader-Model-2-Karte die Shader-Technik) und ihre Zusatzressourcen:
 //   world, worldreflect, worldheadlight, worldheadlightreflect, worldbone (shaders/world*.hlsl),
@@ -50,5 +55,52 @@ private:
     ComPtr<IDirect3DSurface9> reflection_surface_, reflection_depth_;
     bool reflection_failed_ = false;
 };
+#else
+// Native counterpart of the Windows WorldShaders: five GL programs (world, worldreflect, worldheadlight,
+// worldheadlightreflect, worldbone), their parameter buffers, the 64 x 1 headlight ramp texture and the
+// 320 x 240 reflection target. Pipelines are created on demand from the program, vertex stride and pass state.
+class WorldShaders {
+public:
+    WorldShaders(render::Device* device, const std::array<uint32_t, 64>& ramp_texels);
+
+    enum Program { World, Reflect, Headlight, HeadlightReflect, Bone, ProgramCount };
+    static constexpr int kReflectionWidth = 0x140, kReflectionHeight = 0xf0;
+
+    render::Program* program(Program p) const { return programs_[p].get(); }
+    render::Buffer* params(Program p) const;
+    render::Texture* headlight_ramp() const { return ramp_.get(); }
+
+    // Returns a cached pipeline for the program, vertex stride (24, 36 or 60) and draw state.
+    render::Pipeline* pipeline(Program p, uint32_t stride, bool depth_test, bool depth_write, bool blend, bool additive,
+                               bool alpha_test, render::CullMode cull = render::CullMode::None);
+
+    void upload_world(const Mat4& clip, float uv_shift_u, float uv_shift_v);
+    void upload_headlight(const Mat4& clip, const Mat4& lamp_clip, float uv_shift_u, float uv_shift_v);
+    void upload_bone(const Mat4& clip, Vec3 local_eye);
+
+    bool ensure_reflection_target(render::Device* device);
+    render::Texture* reflection_texture() const { return reflection_.get(); }
+    render::RenderTarget* reflection_target() const { return reflection_target_.get(); }
+    void release_default_pool();
+
+private:
+    struct Pipelines {
+        std::unique_ptr<render::Pipeline> default_pipeline;
+    };
+    render::Device* device_ = nullptr;
+    std::unique_ptr<render::Program> programs_[ProgramCount];
+    render::Pipeline* default_pipelines_[ProgramCount] = {};
+    std::unique_ptr<render::Buffer> world_params_;
+    std::unique_ptr<render::Buffer> headlight_params_;
+    std::unique_ptr<render::Buffer> bone_params_;
+    std::unique_ptr<render::Texture> ramp_;
+    std::unique_ptr<render::Texture> reflection_;
+    std::unique_ptr<render::Texture> reflection_depth_;
+    std::unique_ptr<render::RenderTarget> reflection_target_;
+    render::VertexLayout layout24_, layout36_, layout60_;
+    std::unordered_map<uint64_t, std::unique_ptr<render::Pipeline> > pipelines_;
+    bool reflection_failed_ = false;
+};
+#endif
 
 }  // namespace nfsu

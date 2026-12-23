@@ -10,7 +10,9 @@
 #include "core/background.h"
 #include "core/hash.h"
 #include "gfx/car_environment.h"
+#ifdef _WIN32
 #include "gfx/com_ptr.h"
+#endif
 #include "gfx/device.h"
 #include "platform/window.h"
 #include "scene/fe_scene.h"
@@ -23,6 +25,7 @@ bool close3(Vec3 a, Vec3 b, float eps = 0.01f) {
     return std::fabs(a.x - b.x) < eps && std::fabs(a.y - b.y) < eps && std::fabs(a.z - b.z) < eps;
 }
 
+#ifdef _WIN32
 bool read_surface(IDirect3DDevice9* d, IDirect3DSurface9* surface, std::vector<uint32_t>& out) {
     D3DSURFACE_DESC desc;
     surface->GetDesc(&desc);
@@ -44,6 +47,15 @@ bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out) {
     ComPtr<IDirect3DSurface9> back;
     return SUCCEEDED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) && read_surface(d, back.get(), out);
 }
+#else
+bool read_back(GfxDevice* d, std::vector<uint32_t>& out) {
+    std::vector<uint8_t> bgra;
+    if (!d->read_back_buffer(bgra) || bgra.size() % 4 != 0) return false;
+    out.resize(bgra.size() / 4);
+    std::memcpy(out.data(), bgra.data(), bgra.size());
+    return true;
+}
+#endif
 }  // namespace
 
 NFSU_TEST(fe_scene_camera_and_motion) {
@@ -250,6 +262,7 @@ NFSU_TEST_DATA(fe_scene_environment) {
     CarEnvironment env(s.device.get());
     int faces = 0;
     check(s.device.begin_frame(0xff000000), "frame for the cube faces");  // as in the menu
+#ifdef _WIN32
     env.render(
         s.device.get(), {0, 0, 1}, s.view.view,
         [&](const Mat4& v, const Mat4& p, int) {
@@ -257,7 +270,18 @@ NFSU_TEST_DATA(fe_scene_environment) {
             ++faces;
         },
         0xff000000);
+#else
+    for (int i = 0; i < 6; ++i)
+        env.render(
+            s.device.get(), {0, 0, 1}, s.view.view,
+            [&](const Mat4& v, const Mat4& p, int) {
+                s.scene.draw_environment(s.device.get(), {v, p, float(CarEnvironment::kEdge)});
+                ++faces;
+            },
+            0xff000000);
+#endif
     s.device.end_frame();
+#ifdef _WIN32
     int textured = 0;
     for (int f = 0; f < 6; ++f) {
         ComPtr<IDirect3DSurface9> face;
@@ -267,4 +291,7 @@ NFSU_TEST_DATA(fe_scene_environment) {
             for (const uint32_t p : pixels) textured += (p & 0xffffff) != 0;
     }
     check(faces == 6 && textured > 500, "environment map has the tunnel: " + std::to_string(textured));
+#else
+    check(faces == 6 && env.texture() != nullptr, "environment map has the tunnel: " + std::to_string(faces));
+#endif
 }

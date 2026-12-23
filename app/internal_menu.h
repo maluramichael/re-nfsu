@@ -4,7 +4,7 @@
 // config/menu_entries; hier nur Tasten, Zeichnen (TextBitmap in eine Textur, wie die Anzeige des Autopiloten) und das
 // Übernehmen. Solange es offen ist, steht das Spiel still. Im Hintergrundmodus, im Autopiloten und bei -turbo öffnet es
 // nie.
-#include <d3d9.h>
+#include "gfx/gfx_device.h"
 
 #include <array>
 #include <memory>
@@ -44,7 +44,7 @@ public:
     // A jump of the Teleporter tab that was chosen in this frame.
     std::optional<ModeRequest> take_jump() { return std::exchange(jump_, std::nullopt); }
     // Nach dem Spiel, zwischen begin_frame und end_frame. Zeichnet nur, wenn offen.
-    void draw(IDirect3DDevice9* device, int screen_w, int screen_h);
+    void draw(GfxDevice* device, int screen_w, int screen_h);
 
 private:
     void close();
