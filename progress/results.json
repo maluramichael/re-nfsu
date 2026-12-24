@@ -153,6 +153,7 @@
   "fe_scene_render",
   "file_copy_and_directories",
   "file_path_case_insensitive",
+  "file_path_spellings",
   "file_range_reads",
   "file_read_write_helpers",
   "file_write_errors",
