@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <optional>
 #include <string>
@@ -24,22 +25,16 @@ bool write_text_file(const std::string& path, const std::string& text);
 // Binary output file, truncated on open and closed in the destructor. Movable, not copyable.
 class FileWriter {
 public:
-    FileWriter();
+    FileWriter() = default;
     explicit FileWriter(const std::string& path);
-    ~FileWriter();
-    FileWriter(FileWriter&& other) noexcept;
-    FileWriter& operator=(FileWriter&& other) noexcept;
-    FileWriter(const FileWriter&) = delete;
-    FileWriter& operator=(const FileWriter&) = delete;
 
-    bool is_open() const;
+    bool is_open() const { return file_ != nullptr; }
     bool write(const void* data, size_t size);
     bool flush();
     bool close();
 
 private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> file_{nullptr, &std::fclose};
 };
 
 bool file_exists(const std::string& path);

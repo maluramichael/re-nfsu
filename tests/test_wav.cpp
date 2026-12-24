@@ -13,9 +13,16 @@
 namespace nfsu::test {
 namespace {
 
-bool wav_throws(const std::string& path, uint32_t rate, int channels, const int16_t* samples, size_t frames) {
+struct WavInput {
+    uint32_t rate;
+    int channels;
+    const int16_t* samples;
+    size_t frames;
+};
+
+bool wav_throws(const std::string& path, const WavInput& in) {
     try {
-        nfsu::audio::write_wav(path, rate, channels, samples, frames);
+        nfsu::audio::write_wav(path, in.rate, in.channels, in.samples, in.frames);
     } catch (const std::runtime_error&) {
         return true;
     } catch (...) {
@@ -56,15 +63,15 @@ NFSU_TEST(audio_wav_headers_and_validation) {
     check(tone.size() == 52 && read_u32(tone, 4) == 44 && read_u32(tone, 40) == 8,
           "WAV data size matches frames and channels");
 
-    check(wav_throws(dir.file("bad0.wav"), 44100, 0, samples, 1), "WAV rejects zero channels");
-    check(wav_throws(dir.file("badneg.wav"), 44100, -1, samples, 1), "WAV rejects negative channels");
-    check(wav_throws(dir.file("badmany.wav"), 44100, 0x8000, samples, 1), "WAV rejects channels beyond block align");
-    check(wav_throws(dir.file("null.wav"), 44100, 2, nullptr, 1), "WAV rejects null samples with frames");
-    check(wav_throws(dir.file("hugeframes.wav"), 44100, 2, samples, (std::numeric_limits<size_t>::max)()),
+    check(wav_throws(dir.file("bad0.wav"), {44100, 0, samples, 1}), "WAV rejects zero channels");
+    check(wav_throws(dir.file("badneg.wav"), {44100, -1, samples, 1}), "WAV rejects negative channels");
+    check(wav_throws(dir.file("badmany.wav"), {44100, 0x8000, samples, 1}), "WAV rejects channels beyond block align");
+    check(wav_throws(dir.file("null.wav"), {44100, 2, nullptr, 1}), "WAV rejects null samples with frames");
+    check(wav_throws(dir.file("hugeframes.wav"), {44100, 2, samples, (std::numeric_limits<size_t>::max)()}),
           "WAV rejects overflowing frame count");
-    check(wav_throws(dir.file("hugerate.wav"), (std::numeric_limits<uint32_t>::max)(), 2, samples, 1),
+    check(wav_throws(dir.file("hugerate.wav"), {(std::numeric_limits<uint32_t>::max)(), 2, samples, 1}),
           "WAV rejects overflowing byte rate");
-    check(wav_throws(dir.file("missing/out.wav"), 44100, 2, samples, 1), "WAV write failure throws");
+    check(wav_throws(dir.file("missing/out.wav"), {44100, 2, samples, 1}), "WAV write failure throws");
     check(!nfsu::file_exists(dir.file("bad0.wav")), "WAV validation failure creates no file");
 }
 

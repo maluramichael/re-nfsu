@@ -40,7 +40,7 @@ NFSU_TEST(validation_record_writer) {
 
     bool open_failed = false;
     try {
-        RecordWriter bad(dir.file("missing/records.txt"));
+        const RecordWriter bad(dir.file("missing/records.txt"));
     } catch (const std::runtime_error& e) {
         open_failed = std::string(e.what()).find("Ergebnisdatei") != std::string::npos;
     }

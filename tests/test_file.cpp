@@ -20,6 +20,9 @@
 namespace nfsu::test {
 namespace {
 
+constexpr bool kKeepTarget = false;
+constexpr bool kReplaceTarget = true;
+
 bool range_read_throws(const std::string& path, uint64_t offset, size_t size) {
     try {
         (void)read_file_range(path, offset, size);
@@ -51,6 +54,39 @@ bool create_exact_file(const std::string& path, const std::string& text) {
     const bool ok = written == static_cast<ssize_t>(text.size());
     ::close(fd);
     return ok;
+}
+
+// Cases only a case-sensitive file system with symlinks can show.
+void check_posix_lookup(const TempFolder& dir, const std::string& file_path) {
+    if (create_exact_file(dir.file("Foo"), "upper") && create_exact_file(dir.file("foo"), "lower")) {
+        const std::optional<std::string> upper = read_text_file(dir.file("Foo"));
+        const std::optional<std::string> lower = read_text_file(dir.file("foo"));
+        if (upper && lower && *upper != *lower) {
+            check(read_text_file(dir.file("FOO")) == upper, "ambiguous case resolves deterministically");
+            check(read_text_file(dir.file("fOo")) == upper, "ambiguous case picks lexicographically smallest");
+        }
+    }
+
+    const std::string target = dir.file("target");
+    const std::string target_deep = path_join(target, "deep");
+    const std::string link = dir.file("link");
+    check(make_directory(target), "symlink target directory created");
+    check(make_directory(target_deep), "symlink target subdirectory created");
+    check(write_text_file(path_join(target, "file.txt"), "from target"), "symlink target file written");
+    check(write_text_file(dir.file("file.txt"), "from root"), "root file for symlink test written");
+    if (::symlink(target_deep.c_str(), link.c_str()) == 0) {
+        check(read_text_file(link + "/../file.txt") == std::optional<std::string>("from target"),
+              "parent after symlink follows link target");
+        check(read_text_file(link + "/../FILE.TXT") == std::optional<std::string>("from target"),
+              "case-insensitive parent after symlink follows link target");
+    }
+    check(!file_exists(dir.file("missing") + "/../file.txt"), "missing component before parent does not resolve");
+    check(!file_exists(file_path + "/../CaseName.TXT"), "parent after file does not resolve");
+    check(!file_exists(file_path + "/."), "dot after file does not resolve");
+    remove_file(link);
+    remove_file(path_join(target, "file.txt"));
+    remove_directory(target_deep);
+    remove_directory(target);
 }
 #endif
 
@@ -177,16 +213,16 @@ NFSU_TEST(file_copy_and_directories) {
     const std::string source = dir.file("source.txt");
     const std::string destination = dir.file("destination.txt");
     check(write_text_file(source, "copy me"), "copy source written");
-    check(copy_file(source, destination, false), "copy to new destination");
+    check(copy_file(source, destination, kKeepTarget), "copy to new destination");
     check(read_text_file(destination) == std::optional<std::string>("copy me"), "copied content matches");
 
     check(write_text_file(destination, "existing"), "existing destination written");
-    check(!copy_file(source, destination, false), "copy without overwrite refuses existing target");
+    check(!copy_file(source, destination, kKeepTarget), "copy without overwrite refuses existing target");
     check(read_text_file(destination) == std::optional<std::string>("existing"),
           "refused copy leaves target untouched");
-    check(copy_file(source, destination, true), "copy with overwrite replaces target");
+    check(copy_file(source, destination, kReplaceTarget), "copy with overwrite replaces target");
     check(read_text_file(destination) == std::optional<std::string>("copy me"), "overwritten copy content matches");
-    check(!copy_file(dir.file("missing.txt"), dir.file("out.txt"), true), "copy with missing source fails");
+    check(!copy_file(dir.file("missing.txt"), dir.file("out.txt"), kReplaceTarget), "copy with missing source fails");
     check(!file_exists(dir.file("out.txt")), "failed copy creates no target");
 
     const std::string nested = dir.file("nested");
@@ -221,6 +257,19 @@ NFSU_TEST(file_path_case_insensitive) {
     check(read_text_file(dir.file("subdir/inner.txt")) == std::optional<std::string>("Nested"),
           "nested read ignores case");
 
+    check(!file_exists(dir.file("missing.txt")), "missing file still absent");
+    check(remove_file(inner), "nested file removed");
+    check(remove_directory(dir.file("subdir")), "remove_directory resolves case-insensitively");
+}
+
+NFSU_TEST(file_path_spellings) {
+    const TempFolder dir("nfsu_test_file_spellings");
+    dir.write("CaseName.TXT", "Payload");
+    const std::string sub = dir.file("SubDir");
+    const std::string inner = path_join(sub, "Inner.TXT");
+    check(make_directory(sub), "mixed-case directory created");
+    check(write_text_file(inner, "Nested"), "nested file written");
+
     check(read_text_file(dir.path() + "//CaseName.TXT") == std::optional<std::string>("Payload"),
           "repeated separators are accepted");
     check(read_text_file(dir.path() + "/./casename.txt") == std::optional<std::string>("Payload"),
@@ -241,40 +290,10 @@ NFSU_TEST(file_path_case_insensitive) {
     check(listed.size() == 1 && listed[0].name == "Inner.TXT", "directory with trailing slash can be listed");
 
 #ifndef _WIN32
-    if (create_exact_file(dir.file("Foo"), "upper") && create_exact_file(dir.file("foo"), "lower")) {
-        const std::optional<std::string> upper = read_text_file(dir.file("Foo"));
-        const std::optional<std::string> lower = read_text_file(dir.file("foo"));
-        if (upper && lower && *upper != *lower) {
-            check(read_text_file(dir.file("FOO")) == upper, "ambiguous case resolves deterministically");
-            check(read_text_file(dir.file("fOo")) == upper, "ambiguous case picks lexicographically smallest");
-        }
-    }
-
-    const std::string target = dir.file("target");
-    const std::string target_deep = path_join(target, "deep");
-    const std::string link = dir.file("link");
-    check(make_directory(target), "symlink target directory created");
-    check(make_directory(target_deep), "symlink target subdirectory created");
-    check(write_text_file(path_join(target, "file.txt"), "from target"), "symlink target file written");
-    check(write_text_file(dir.file("file.txt"), "from root"), "root file for symlink test written");
-    if (::symlink(target_deep.c_str(), link.c_str()) == 0) {
-        check(read_text_file(link + "/../file.txt") == std::optional<std::string>("from target"),
-              "parent after symlink follows link target");
-        check(read_text_file(link + "/../FILE.TXT") == std::optional<std::string>("from target"),
-              "case-insensitive parent after symlink follows link target");
-    }
-    check(!file_exists(dir.file("missing") + "/../file.txt"), "missing component before parent does not resolve");
-    check(!file_exists(file_path + "/../CaseName.TXT"), "parent after file does not resolve");
-    check(!file_exists(file_path + "/."), "dot after file does not resolve");
-    remove_file(link);
-    remove_file(path_join(target, "file.txt"));
-    remove_directory(target_deep);
-    remove_directory(target);
+    check_posix_lookup(dir, file_path);
 #endif
-
-    check(!file_exists(dir.file("missing.txt")), "missing file still absent");
     check(remove_file(inner), "nested file removed");
-    check(remove_directory(dir.file("subdir")), "remove_directory resolves case-insensitively");
+    check(remove_directory(sub), "empty directory removed");
 }
 
 NFSU_TEST(file_write_errors) {

@@ -3,7 +3,6 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
-#include <utility>
 
 #include "core/file.h"
 #include "core/file_internal.h"
@@ -21,6 +20,11 @@ FilePtr open_write(const std::string& path) {
     return FilePtr(std::fopen(native_path(path).c_str(), "wb"), &std::fclose);
 }
 
+// Closes and reports the result: buffered data reaches the disk only here.
+bool close_file(FilePtr& file) {
+    return file.get_deleter()(file.release()) == 0;
+}
+
 std::optional<uint64_t> stream_size(std::FILE* file) {
     if (!detail::seek_file(file, 0, detail::SeekOrigin::End)) return std::nullopt;
     return detail::tell_file(file);
@@ -29,7 +33,7 @@ std::optional<uint64_t> stream_size(std::FILE* file) {
 }  // namespace
 
 std::vector<uint8_t> read_file(const std::string& path) {
-    FilePtr f = open_read(path);
+    const FilePtr f = open_read(path);
     if (!f) throw std::runtime_error("Datei nicht lesbar: " + path);
     const std::optional<uint64_t> size = stream_size(f.get());
     if (!size) throw std::runtime_error("Dateigröße unbekannt: " + path);
@@ -43,7 +47,7 @@ std::vector<uint8_t> read_file(const std::string& path) {
 }
 
 std::vector<uint8_t> read_file_range(const std::string& path, uint64_t offset, size_t size) {
-    FilePtr f = open_read(path);
+    const FilePtr f = open_read(path);
     if (!f) throw std::runtime_error("Datei nicht lesbar: " + path);
     const std::string message = path + ": block at offset " + std::to_string(offset) + " (" + std::to_string(size) +
                                 " bytes) extends past end of file";
@@ -58,7 +62,7 @@ std::vector<uint8_t> read_file_range(const std::string& path, uint64_t offset, s
 }
 
 std::optional<std::string> read_text_file(const std::string& path) {
-    FilePtr f = open_read(path);
+    const FilePtr f = open_read(path);
     if (!f) return std::nullopt;
     std::string text;
     char buf[16384];
@@ -73,45 +77,21 @@ std::optional<std::string> read_text_file(const std::string& path) {
     return text;
 }
 
-struct FileWriter::Impl {
-    std::FILE* file = nullptr;
-
-    Impl() = default;
-    explicit Impl(std::FILE* f) : file(f) {}
-    ~Impl() {
-        if (file) std::fclose(file);
-    }
-    Impl(const Impl&) = delete;
-    Impl& operator=(const Impl&) = delete;
-};
-
-FileWriter::FileWriter() = default;
-FileWriter::FileWriter(const std::string& path)
-    : impl_(std::make_unique<Impl>(std::fopen(native_path(path).c_str(), "wb"))) {}
-
-FileWriter::~FileWriter() = default;
-FileWriter::FileWriter(FileWriter&& other) noexcept = default;
-FileWriter& FileWriter::operator=(FileWriter&& other) noexcept = default;
-
-bool FileWriter::is_open() const {
-    return impl_ && impl_->file != nullptr;
-}
+FileWriter::FileWriter(const std::string& path) : file_(open_write(path)) {}
 
 bool FileWriter::write(const void* data, size_t size) {
     if (!is_open()) return false;
     if (size == 0) return true;
     if (!data) return false;
-    return std::fwrite(data, 1, size, impl_->file) == size;
+    return std::fwrite(data, 1, size, file_.get()) == size;
 }
 
 bool FileWriter::flush() {
-    return is_open() && std::fflush(impl_->file) == 0;
+    return is_open() && std::fflush(file_.get()) == 0;
 }
 
 bool FileWriter::close() {
-    if (!is_open()) return true;
-    std::FILE* file = std::exchange(impl_->file, nullptr);
-    return std::fclose(file) == 0;
+    return !is_open() || close_file(file_);
 }
 
 bool write_file(const std::string& path, const void* data, size_t size) {
@@ -119,7 +99,7 @@ bool write_file(const std::string& path, const void* data, size_t size) {
     FilePtr f = open_write(path);
     if (!f) return false;
     if (size > 0 && std::fwrite(data, 1, size, f.get()) != size) return false;
-    return std::fclose(f.release()) == 0;
+    return close_file(f);
 }
 
 bool write_text_file(const std::string& path, const std::string& text) {
