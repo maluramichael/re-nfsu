@@ -308,9 +308,10 @@ void RaceSimulation::physics_step(bool running) {
         // Vor dem Start hält PhysicsMover 0x477e09 jedes Auto über den Impuls fest (Vehicle::set_pre_race); der Spieler
         // kann dabei Gas geben, der Antrieb läuft frei. Vor den Fahrern setzen: der Prüffahrer plant mit einer Kopie.
         r.vehicle->set_pre_race(!running);
+        // Race::SetRaceStage 0x434b50 enables the start line for every race mode before the start.
+        r.vehicle->set_start_line(!running);
         VehicleControls c;
         if (drag_) {
-            r.vehicle->set_start_line(!running);
             c = drag_->controls(i, player_controls_, running, race_->racer(i).finished, step);
             if (i == 0) player_controls_.shift = 0, player_controls_.nitrous = false;
         } else if (r.ai) {

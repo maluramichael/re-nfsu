@@ -93,6 +93,32 @@ NFSU_TEST_DATA(race_sim_1102_sprint) {
     check(finished == int(r.finish.size()), "1102: alle Autos im Ziel (" + std::to_string(finished) + ")");
 }
 
+NFSU_TEST_DATA(race_sim_street_countdown_hold) {
+    // Race::SetRaceStage 0x434b50 aktiviert die Startlinie vor dem Start fuer alle Rennarten: RealDriver 0x4616b4
+    // setzt Leerlauf und Bremse 1. Mit gehaltenem Gas darf das Auto im Countdown nicht rollen.
+    RaceSetup setup;
+    setup.track_id = 1001;
+    setup.player_car = "RSX";
+    setup.opponent_cars = {"FOCUS"};
+    setup.mode = DriveMode::Street;
+    RaceSimulation sim(game_dir, setup);
+    VehicleControls gas;
+    gas.throttle = 1;
+    sim.set_player_controls(gas);
+    const Vec3 start = sim.state_of(0).position;
+    for (int i = 0; i < 120; ++i) sim.update(RaceSimulation::kStep);  // 2 s, Countdown dauert 2.7 s
+    const Vehicle& v = *sim.racer(0).vehicle;
+    const Vec3 d = v.position() - start;
+    check(sim.race().state() == RaceState::Countdown, "Countdown laeuft noch");
+    check(v.gear() == 0 && std::sqrt(dot(d, d)) < 0.1f && v.speed() < 0.1f,
+          "RSX mit Gas vor dem Start: Gang " + std::to_string(v.gear()) + ", " + std::to_string(std::sqrt(dot(d, d))) +
+              " m, " + std::to_string(v.speed()) + " m/s");
+    // Nach GO faehrt das Auto mit Gas los.
+    for (int i = 0; i < 180; ++i) sim.update(RaceSimulation::kStep);
+    check(sim.race().state() != RaceState::Countdown && v.speed() > 5.0f,
+          "RSX nach GO: " + std::to_string(v.speed()) + " m/s");
+}
+
 NFSU_TEST_DATA(race_sim_ai_nitrous) {
     // Mit Stufe 3 haben alle Autos Nitro; die KI zündet nach der Wartezeit ihres Könnens (35 s bei Können 0).
     RaceSetup setup;
