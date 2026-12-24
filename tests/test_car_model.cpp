@@ -583,21 +583,27 @@ NFSU_TEST(gfx_visible_share) {
     const Mat4 view = Mat4::look_at({-10, 0, 0}, {0, 0, 0}, {0, 0, 1});
     const Mat4 projection = Mat4::perspective(0.8f, 320.0f / 240.0f, 0.1f, 100.0f);
     const auto share = [&](float from_y) {
-        if (!device.begin_frame(0xff000000)) return -1.0f;
-        // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
-        const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
+        float s = 1.0f;
+        // The native renderer reads occlusion queries asynchronously a few frames later (drivers may
+        // signal completion only after several frames without a swap); draw several frames and take
+        // the last result. The Windows path answers within the same frame.
+        for (int frame = 0; frame < 8; ++frame) {
+            if (!device.begin_frame(0xff000000)) return -1.0f;
+            // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
+            const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
 #ifdef _WIN32
-        setup_fixed_function(d3d);
-        d3d->SetRenderState(D3DRS_LIGHTING, FALSE);
-        d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
-        d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&projection));
-        d3d->SetFVF(D3DFVF_XYZ);
-        d3d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, wall, sizeof(Vec3));
+            setup_fixed_function(d3d);
+            d3d->SetRenderState(D3DRS_LIGHTING, FALSE);
+            d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
+            d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&projection));
+            d3d->SetFVF(D3DFVF_XYZ);
+            d3d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, wall, sizeof(Vec3));
 #else
-        draw_wall(*d3d, view, projection, wall);
+            draw_wall(*d3d, view, projection, wall);
 #endif
-        const float s = visible_share(d3d, view, projection, {{0, 0, 0}, 1.5f, 1.0f});
-        device.end_frame();
+            s = visible_share(d3d, view, projection, {{0, 0, 0}, 1.5f, 1.0f});
+            device.end_frame();
+        }
         return s;
     };
     const float clear = share(5.0f), half = share(0.0f), covered = share(-5.0f);

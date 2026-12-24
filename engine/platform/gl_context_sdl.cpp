@@ -1,8 +1,39 @@
 #include "platform/gl_context.h"
 
 #include <SDL.h>
+#include <sys/utsname.h>
+
+#include <cstdlib>
 
 namespace nfsu::platform {
+namespace {
+
+std::string env_value(const char* name) {
+    const char* value = std::getenv(name);
+    return value && *value ? std::string(value) : std::string();
+}
+
+}  // namespace
+
+GlPlatformInfo gl_platform_info() {
+    GlPlatformInfo info;
+    if (const char* platform = SDL_GetPlatform()) info.platform = platform;
+    if (const char* driver = SDL_GetCurrentVideoDriver()) info.video_driver = driver;
+    info.session_type = env_value("XDG_SESSION_TYPE");
+    info.display = env_value("DISPLAY");
+    info.wayland_display = env_value("WAYLAND_DISPLAY");
+    SDL_version version{};
+    SDL_GetVersion(&version);
+    info.sdl_version =
+        std::to_string(version.major) + "." + std::to_string(version.minor) + "." + std::to_string(version.patch);
+    if (const char* revision = SDL_GetRevision(); revision && *revision) {
+        info.sdl_version += " rev ";
+        info.sdl_version += revision;
+    }
+    struct utsname u{};
+    if (uname(&u) == 0) info.kernel = std::string(u.sysname) + " " + u.release + " " + u.machine;
+    return info;
+}
 
 GlContextInfo current_gl_context() {
     GlContextInfo info;
