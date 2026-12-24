@@ -405,8 +405,9 @@ size_t write_report(const std::string& out_dir, const std::vector<std::string>& 
     Report report;
     for (const std::string& f : result_files) report.add(read_records(f));
     report.finish();
-    write_text_file(path_join(out_dir, "report.json"), report.to_json());
-    write_text_file(path_join(out_dir, "report.html"), report.to_html(kLowCoveragePercent));
+    if (!write_text_file(path_join(out_dir, "report.json"), report.to_json()) ||
+        !write_text_file(path_join(out_dir, "report.html"), report.to_html(kLowCoveragePercent)))
+        throw std::runtime_error("Bericht nicht schreibbar in " + out_dir);
     std::printf("Bericht: %s (%u Dateien, %u Bilder, %u Fehler, %u Warnungen)\n",
                 path_join(out_dir, "report.html").c_str(), unsigned(report.files.size()), unsigned(report.shot_count()),
                 unsigned(report.count_issues("fehler")), unsigned(report.count_issues("warnung")));

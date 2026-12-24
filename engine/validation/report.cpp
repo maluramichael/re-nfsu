@@ -6,7 +6,6 @@
 #include <stdexcept>
 
 #include "assets/chunk_ids.h"
-#include "core/file.h"
 
 namespace nfsu::validation {
 namespace {
@@ -460,10 +459,6 @@ std::string Report::to_html(double low_coverage) const {
              "</td><td class=\"n\">" + num(double(row.files)) + "</td><td>" + html(reader_of(id)) + "</td></tr>\n";
     h += "</table></div></details>\n</body></html>\n";
     return h;
-}
-
-void write_text_file(const std::string& path, const std::string& text) {
-    if (!nfsu::write_text_file(path, text)) throw std::runtime_error("Datei nicht schreibbar: " + path);
 }
 
 }  // namespace nfsu::validation

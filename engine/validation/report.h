@@ -85,7 +85,4 @@ private:
 // Deckung unter dieser Grenze (Prozent der Pixel, die nicht Hintergrund sind) gilt als leeres Bild.
 constexpr double kLowCoveragePercent = 1.0;
 
-// Text einer Datei schreiben (wirft bei Fehler).
-void write_text_file(const std::string& path, const std::string& text);
-
 }  // namespace nfsu::validation
