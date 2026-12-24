@@ -165,10 +165,16 @@ constexpr GLenum GL_SAMPLES_PASSED = 0x8914;
 constexpr GLenum GL_ANY_SAMPLES_PASSED = 0x8C2F;
 
 constexpr GLenum GL_MAX_TEXTURE_SIZE = 0x0D33;
+constexpr GLenum GL_MAX_CUBE_MAP_TEXTURE_SIZE = 0x851C;
 constexpr GLenum GL_MAX_TEXTURE_IMAGE_UNITS = 0x8872;
 constexpr GLenum GL_MAX_VERTEX_ATTRIBS = 0x8869;
 constexpr GLenum GL_MAX_UNIFORM_BUFFER_BINDINGS = 0x8A2F;
 constexpr GLenum GL_MAX_UNIFORM_BLOCK_SIZE = 0x8A30;
+constexpr GLenum GL_MAX_VERTEX_UNIFORM_COMPONENTS = 0x8B4A;
+constexpr GLenum GL_MAX_FRAGMENT_UNIFORM_COMPONENTS = 0x8B49;
+constexpr GLenum GL_MAX_SAMPLES = 0x8D57;
+constexpr GLenum GL_MAX_RENDERBUFFER_SIZE = 0x84E8;
+constexpr GLenum GL_MAX_VIEWPORT_DIMS = 0x0D3A;
 constexpr GLenum GL_NUM_EXTENSIONS = 0x821D;
 constexpr GLenum GL_EXTENSIONS = 0x1F03;
 constexpr GLenum GL_VENDOR = 0x1F00;
@@ -297,6 +303,7 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
     X(void, glGetQueryObjectiv, (GLuint id, GLenum pname, GLint * params))
 
 struct GlApi {
+    // NOLINTNEXTLINE(bugprone-macro-parentheses): args is a function parameter list in a declarator
 #define NFSU_GL_FIELD(ret, name, args) ret(*name) args = nullptr;
     NFSU_GL_FUNCTIONS(NFSU_GL_FIELD)
 #undef NFSU_GL_FIELD

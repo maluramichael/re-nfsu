@@ -2,13 +2,35 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "check.h"
+#include "gfx/native_render.h"
 #include "platform/gl_context.h"
+#include "platform/os.h"
 #include "platform/window.h"
 #include "render/device.h"
+#include "shaders/car_ps.h"
+#include "shaders/car_vs.h"
+#include "shaders/filter_ps.h"
+#include "shaders/filter_vs.h"
+#include "shaders/flat_ps.h"
+#include "shaders/flat_vs.h"
+#include "shaders/particle_ps.h"
+#include "shaders/particle_vs.h"
+#include "shaders/world_ps.h"
+#include "shaders/world_vs.h"
+#include "shaders/worldbone_ps.h"
+#include "shaders/worldbone_vs.h"
+#include "shaders/worldheadlight_ps.h"
+#include "shaders/worldheadlight_vs.h"
+#include "shaders/worldheadlightreflect_ps.h"
+#include "shaders/worldheadlightreflect_vs.h"
+#include "shaders/worldreflect_ps.h"
+#include "shaders/worldreflect_vs.h"
 
 using nfsu::test::check;
 using namespace nfsu::render;
@@ -53,14 +75,14 @@ NFSU_TEST(render_gl_smoke) {
         {
             TextureData data = texture->lock(0);
             check(data.bits != nullptr && data.pitch == 8, "RGBA texture lock");
-            uint8_t* p = static_cast<uint8_t*>(data.bits);
             const uint8_t pixels[16] = {
                 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
             };
-            std::memcpy(p, pixels, sizeof(pixels));
+            if (data.bits) std::memcpy(data.bits, pixels, sizeof(pixels));
             texture->unlock(0);
             TextureData back = texture->lock(0, true);
-            check(back.bits != nullptr && std::memcmp(back.bits, pixels, sizeof(pixels)) == 0, "RGBA texture readback");
+            check(back.bits != nullptr, "RGBA texture readback lock");
+            if (back.bits) check(std::memcmp(back.bits, pixels, sizeof(pixels)) == 0, "RGBA texture readback");
             texture->unlock(0);
         }
 
@@ -185,10 +207,11 @@ void main() {
         {
             TextureData data = rt_color->lock(0, true);
             check(data.bits != nullptr, "render target readback lock");
-            const uint8_t* p = static_cast<const uint8_t*>(data.bits);
-            check(p[0] == 255 && p[1] == 0 && p[2] == 0 && p[3] == 255, "render target top-left red");
-            const uint8_t* br = p + (63 * 64 + 63) * 4;
-            check(br[0] == 255 && br[1] == 255 && br[2] == 255 && br[3] == 255, "render target bottom-right white");
+            if (const uint8_t* p = static_cast<const uint8_t*>(data.bits)) {
+                check(p[0] == 255 && p[1] == 0 && p[2] == 0 && p[3] == 255, "render target top-left red");
+                const uint8_t* br = p + (63 * 64 + 63) * 4;
+                check(br[0] == 255 && br[1] == 255 && br[2] == 255 && br[3] == 255, "render target bottom-right white");
+            }
             rt_color->unlock(0);
         }
         device->restore_state(saved);
@@ -220,6 +243,53 @@ void main() {
 
             device->restore_state(active);
         }
+    }
+    nfsu::platform::gl_destroy_context(context);
+}
+
+// Compiles and links every native GLSL shader pair with the interface bindings the game uses, so a
+// syntax or interface regression in shaders/gl/*.glsl fails here instead of at runtime.
+NFSU_TEST(render_gl_shaders_compile) {
+    nfsu::Window window("nfsu shader compile", 64, 64, false);
+    void* context = nfsu::platform::gl_create_context(window.handle());
+    check(context != nullptr, "OpenGL context for shaders");
+    if (!context) return;
+    {
+        std::unique_ptr<Device> device = create_device(false);
+        const std::initializer_list<AttributeBinding> world_attrs = {
+            {"a_position", 0}, {"a_blendweight", 1}, {"a_blendindices", 2},
+            {"a_normal", 3},   {"a_color0", 4},      {"a_texcoord0", 6},
+        };
+        const std::initializer_list<AttributeBinding> car_attrs = {
+            {"a_position", 0}, {"a_normal", 3}, {"a_texcoord0", 6}};
+        const std::initializer_list<AttributeBinding> filter_attrs = {
+            {"a_position", 0}, {"a_texcoord0", 6}, {"a_texcoord1", 7}, {"a_texcoord2", 8}, {"a_texcoord3", 9}};
+        const std::initializer_list<AttributeBinding> sprite_attrs = {
+            {"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}};
+        auto compile =
+            [&](const char* name, const BYTE* vs, const BYTE* ps, std::initializer_list<AttributeBinding> attrs,
+                std::initializer_list<UniformBlockBinding> blocks, std::initializer_list<SamplerBinding> samplers) {
+                try {
+                    auto program = nfsu::gfx::make_program(*device, reinterpret_cast<const char*>(vs),
+                                                           reinterpret_cast<const char*>(ps), attrs, blocks, samplers);
+                    check(program != nullptr, std::string("shader program ") + name);
+                } catch (const std::exception& e) {
+                    check(false, std::string("shader program ") + name + ": " + e.what());
+                }
+            };
+        compile("world", g_world_vs, g_world_ps, world_attrs, {{"WorldTransform", 0}}, {{"s0", 0}});
+        compile("worldreflect", g_worldreflect_vs, g_worldreflect_ps, world_attrs, {{"WorldTransform", 0}},
+                {{"s0", 0}, {"s1", 1}});
+        compile("worldheadlight", g_worldheadlight_vs, g_worldheadlight_ps, world_attrs, {{"HeadlightTransform", 0}},
+                {{"s0", 0}, {"s1", 1}, {"s2", 2}});
+        compile("worldheadlightreflect", g_worldheadlightreflect_vs, g_worldheadlightreflect_ps, world_attrs,
+                {{"HeadlightTransform", 0}}, {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
+        compile("worldbone", g_worldbone_vs, g_worldbone_ps, world_attrs, {{"BoneParams", 0}}, {{"s0", 0}});
+        compile("car", g_car_vs, g_car_ps, car_attrs, {{"CarParams", 0}}, {{"s0", 0}, {"s1", 1}});
+        compile("filter", g_filter_vs, g_filter_ps, filter_attrs, {{"FilterParams", 0}},
+                {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
+        compile("particle", g_particle_vs, g_particle_ps, sprite_attrs, {{"ViewProj", 0}}, {{"s0", 0}});
+        compile("flat", g_flat_vs, g_flat_ps, sprite_attrs, {{"ViewProj", 0}}, {{"s0", 0}});
     }
     nfsu::platform::gl_destroy_context(context);
 }

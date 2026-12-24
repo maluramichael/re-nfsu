@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <stdexcept>
+#include <string>
 #include <unordered_map>
 
 #include "core/file.h"
@@ -170,6 +172,107 @@ bool profile_enabled() {
     return on;
 }
 
+std::string extract_mesa_version(const std::string& text) {
+    const size_t at = text.find("Mesa ");
+    if (at == std::string::npos) return {};
+    const size_t start = at + 5;
+    const size_t end = text.find_first_of(" )", start);
+    return text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+}
+
+void log_gl_stack_once(const GlApi& gl) {
+    static bool logged = false;
+    if (logged) return;
+    logged = true;
+    const platform::GlPlatformInfo p = platform::gl_platform_info();
+    std::string line = "GL platform: platform=" + p.platform + " video_driver=" + p.video_driver;
+    if (p.video_driver == "x11" && p.session_type == "wayland") line += " (XWayland)";
+    line += " session=" + (p.session_type.empty() ? std::string("-") : p.session_type);
+    line += " sdl=" + p.sdl_version;
+    if (!p.kernel.empty()) line += " kernel=" + p.kernel;
+    if (!p.display.empty()) line += " DISPLAY=" + p.display;
+    if (!p.wayland_display.empty()) line += " WAYLAND_DISPLAY=" + p.wayland_display;
+    log_line("%s", line.c_str());
+
+    auto str = [&](GLenum name) {
+        const char* s = reinterpret_cast<const char*>(gl.glGetString(name));
+        return std::string(s ? s : "?");
+    };
+    const std::string vendor = str(GL_VENDOR);
+    const std::string renderer = str(GL_RENDERER);
+    const std::string version = str(GL_VERSION);
+    const std::string glsl = str(GL_SHADING_LANGUAGE_VERSION);
+    log_line("GL context: vendor=%s renderer=%s version=%s glsl=%s", vendor.c_str(), renderer.c_str(), version.c_str(),
+             glsl.c_str());
+    const std::string mesa =
+        extract_mesa_version(version).empty() ? extract_mesa_version(renderer) : extract_mesa_version(version);
+    if (!mesa.empty())
+        log_line("GL driver: mesa=%s", mesa.c_str());
+    else
+        log_line("GL driver: version=%s", version.c_str());
+
+    GLint max_texture = 0, max_cube = 0, tex_units = 0, ubo_size = 0, ubo_bindings = 0, vertex_uniforms = 0,
+          fragment_uniforms = 0, max_samples = 0, max_rb = 0, max_viewport[2] = {};
+    gl.glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture);
+    gl.glGetIntegerv(GL_MAX_CUBE_MAP_TEXTURE_SIZE, &max_cube);
+    gl.glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &tex_units);
+    gl.glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &ubo_size);
+    gl.glGetIntegerv(GL_MAX_UNIFORM_BUFFER_BINDINGS, &ubo_bindings);
+    gl.glGetIntegerv(GL_MAX_VERTEX_UNIFORM_COMPONENTS, &vertex_uniforms);
+    gl.glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &fragment_uniforms);
+    gl.glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
+    gl.glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &max_rb);
+    gl.glGetIntegerv(GL_MAX_VIEWPORT_DIMS, max_viewport);
+    log_line(
+        "GL limits: max_texture=%d max_cube=%d tex_units=%d ubo_size=%d ubo_bindings=%d vertex_uniforms=%d "
+        "fragment_uniforms=%d max_samples=%d max_renderbuffer=%d max_viewport=%dx%d",
+        int(max_texture), int(max_cube), int(tex_units), int(ubo_size), int(ubo_bindings), int(vertex_uniforms),
+        int(fragment_uniforms), int(max_samples), int(max_rb), int(max_viewport[0]), int(max_viewport[1]));
+
+    int extension_count = 0, s3tc = 0, anisotropic = 0, debug_output = 0;
+    if (gl.glGetStringi) {
+        GLint num = 0;
+        gl.glGetIntegerv(GL_NUM_EXTENSIONS, &num);
+        if (num > 0) extension_count = num;
+        for (GLint i = 0; i < num; ++i) {
+            const char* ext = reinterpret_cast<const char*>(gl.glGetStringi(GL_EXTENSIONS, GLuint(i)));
+            if (!ext) continue;
+            if (std::strcmp(ext, "GL_EXT_texture_compression_s3tc") == 0 ||
+                std::strcmp(ext, "GL_ARB_texture_compression_s3tc") == 0)
+                s3tc = 1;
+            else if (std::strcmp(ext, "GL_EXT_texture_filter_anisotropic") == 0 ||
+                     std::strcmp(ext, "GL_ARB_texture_filter_anisotropic") == 0)
+                anisotropic = 1;
+            else if (std::strcmp(ext, "GL_KHR_debug") == 0)
+                debug_output = 1;
+        }
+    }
+    log_line("GL extensions: count=%d s3tc=%d anisotropic=%d debug_output=%d", extension_count, s3tc, anisotropic,
+             debug_output);
+
+    std::string overrides;
+    static const char* const kOverrideNames[] = {
+        "MESA_GL_VERSION_OVERRIDE",
+        "MESA_GLSL_VERSION_OVERRIDE",
+        "MESA_LOADER_DRIVER_OVERRIDE",
+        "GALLIUM_DRIVER",
+        "LIBGL_ALWAYS_SOFTWARE",
+        "DRI_PRIME",
+        "RADV_DEBUG",
+        "SDL_VIDEODRIVER",
+        "SDL_VIDEO_X11_FORCE_EGL",
+        "NFSU_GL_DEBUG",
+        "NFSU_GL_PROFILE",
+    };
+    for (const char* name : kOverrideNames) {
+        const char* value = std::getenv(name);
+        if (!value || !*value) continue;
+        if (!overrides.empty()) overrides += " ";
+        overrides += std::string(name) + "=" + value;
+    }
+    if (!overrides.empty()) log_line("GL overrides: %s", overrides.c_str());
+}
+
 class GlDevice final : public Device, private GlResourceObserver {
 public:
     GlDevice(std::shared_ptr<GlState> state, int width, int height)
@@ -183,6 +286,7 @@ public:
         const char* version = reinterpret_cast<const char*>(gl.glGetString(GL_VERSION));
         const char* renderer = reinterpret_cast<const char*>(gl.glGetString(GL_RENDERER));
         log_line("Grafik: %s (%s)", renderer ? renderer : "?", version ? version : "?");
+        log_gl_stack_once(gl);
         state_->note_call();
         state_->api().glGenVertexArrays(1, &dummy_vao_);
         state_->bind_vao(dummy_vao_);
@@ -487,7 +591,7 @@ public:
         state_->set_color_mask(d.color_mask.r, d.color_mask.g, d.color_mask.b, d.color_mask.a);
         const int alpha_enabled = d.alpha_test ? 1 : 0;
         const int alpha_func = static_cast<int>(d.alpha_func);
-        const int alpha_ref = int(std::clamp(d.alpha_ref, 0.0f, 1.0f) * 255.0f + 0.5f);
+        const int alpha_ref = static_cast<int>(std::lround(std::clamp(d.alpha_ref, 0.0f, 1.0f) * 255.0f));
         if (builtin_.alpha_enabled != alpha_enabled || builtin_.alpha_func != alpha_func ||
             builtin_.alpha_ref != alpha_ref) {
             builtin_.alpha_enabled = alpha_enabled;
@@ -911,7 +1015,7 @@ private:
         uniform_free_.clear();
     }
 
-    UniformAllocation uniform_upload(const void* data, uint32_t bytes) {
+    UniformAllocation uniform_upload(uint32_t slot, const void* data, uint32_t bytes) {
         uint32_t index = 0;
         if (!uniform_free_.empty()) {
             index = uniform_free_.back();
@@ -927,7 +1031,9 @@ private:
         entry.free = false;
         entry.last_frame = uniform_generation_;
         entry.token = ++uniform_token_;
-        state_->bind_buffer(GL_UNIFORM_BUFFER, entry.id);
+        // Bind the range first (it also sets the generic GL_UNIFORM_BUFFER binding) and upload on it,
+        // saving one bind call per upload.
+        state_->bind_uniform_buffer(static_cast<int>(slot), entry.id, 0, 0);
         state_->add(GlState::Counter::UboUpdates);
         state_->add(GlState::Counter::UboBytes, bytes);
         state_->note_call();
@@ -978,14 +1084,14 @@ private:
                 }
             }
             if (!cached) {
-                slice = uniform_upload(gl->uniform_data(), range_size);
+                slice = uniform_upload(slot, gl->uniform_data(), range_size);
                 cache.pool_index = slice.pool_index;
                 cache.token = slice.token;
                 cache.version = version;
                 cached = true;
             }
         }
-        if (!cached) slice = uniform_upload(gl->uniform_data() + offset, range_size);
+        if (!cached) slice = uniform_upload(slot, gl->uniform_data() + offset, range_size);
         uniform_ids_[slot] = slice.id;
         state_->bind_uniform_buffer(int(slot), slice.id, 0, 0);
     }

@@ -2,8 +2,8 @@
 layout(std140) uniform HeadlightTransform {
     vec4 uv_shift;
     vec4 light_color;
-    mat4 clip[4];
-    mat4 lamp_clip[4];
+    mat4 clip[8];
+    mat4 lamp_clip[8];
 } headlight;
 uniform sampler2D s0;
 uniform sampler2D s1;

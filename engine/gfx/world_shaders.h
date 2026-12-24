@@ -65,8 +65,10 @@ public:
 
     enum Program { World, Reflect, Headlight, HeadlightReflect, Bone, ProgramCount };
     static constexpr int kReflectionWidth = 0x140, kReflectionHeight = 0xf0;
-    // Up to this many placements share one parameter buffer and instanced draw call. Keeping the
-    // arrays small bounds the per-batch uniform upload, while covering most repeated scenery.
+    // Up to this many placements share one parameter buffer and instanced draw call. Each batch uploads
+    // the whole parameter block, so larger chunks increase the per-draw upload more than they save in
+    // draw calls (chunk 32 measured slower on the NVIDIA test system). Keep the array sizes in
+    // shaders/gl/world*.glsl in sync with this value.
     static constexpr uint32_t kInstanceChunk = 8;
 
     render::Program* program(Program p) const { return programs_[p].get(); }

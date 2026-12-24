@@ -176,6 +176,7 @@ private:
         uint8_t program = 0;
         uint8_t bucket = 0xff;
         uint32_t packed_index_base = 0;
+        uint32_t sequence = 0;  // tie-breaker that keeps the original order after std::sort
     };
     struct Lamp {
         LampFlareInput input;
@@ -232,6 +233,8 @@ private:
     std::unordered_map<uint32_t, uint32_t> texture_remap_;  // Texturanimation: Hash -> gezeigter Hash
     std::vector<LampSection> lamp_sections_;
     bool keep_device_resources_ = false;
+    bool reflection_valid_ = false;  // native: reflection target holds a rendered frame
+    uint32_t reflection_frame_ = 0;  // native: throttles the reflection pass to every other frame
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
     std::vector<DrawItem> items_, reflected_items_;

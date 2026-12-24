@@ -358,6 +358,10 @@ struct ProbeResources {
     render::VertexLayout layout;
     std::unique_ptr<render::Pipeline> less_equal;
     std::unique_ptr<render::Pipeline> always;
+    std::unique_ptr<render::Query> visible_query;
+    std::unique_ptr<render::Query> total_query;
+    bool pending = false;
+    float last_share = 1.0f;
 };
 
 const char* const kProbeVs = R"GLSL(
@@ -400,6 +404,8 @@ ProbeResources& probe_resources(render::Device* device) {
             else
                 slot->always = std::move(pipe);
         }
+        slot->visible_query = device->create_query();
+        slot->total_query = device->create_query();
     }
     return *slot;
 }
@@ -496,8 +502,17 @@ void Model::draw_group(GfxDevice* device, const MeshGroup& g) const {
 }
 
 float visible_share(GfxDevice* device, const Mat4& view, const Mat4& projection, const ProbeRect& rect) {
-    const render::StateSnapshot saved = device->save_state();
     ProbeResources& res = probe_resources(device);
+    if (!res.visible_query || !res.total_query) return 1.0f;
+    // Read the previous frame's queries without waiting; never block the main thread on the GPU.
+    if (res.pending) {
+        if (!res.visible_query->available() || !res.total_query->available()) return res.last_share;
+        const uint32_t seen = res.visible_query->result();
+        const uint32_t total = res.total_query->result();
+        res.last_share = total != 0 ? static_cast<float>(seen) / static_cast<float>(total) : 1.0f;
+        res.pending = false;
+    }
+    const render::StateSnapshot saved = device->save_state();
     const Vec3 right = Vec3{view.m[0][0], view.m[1][0], view.m[2][0]} * rect.half_width;
     const Vec3 up = Vec3{view.m[0][1], view.m[1][1], view.m[2][1]} * rect.half_height;
     const Vec3 quad[4] = {rect.center - right - up, rect.center - right + up, rect.center + right - up,
@@ -505,22 +520,17 @@ float visible_share(GfxDevice* device, const Mat4& view, const Mat4& projection,
     float params[16];
     gfx::upload_mat4_row(params, (view * projection).m);
     res.params->update(0, params, sizeof(params));
-    std::unique_ptr<render::Query> query = device->create_query();
-    if (!query) {
-        device->restore_state(saved);
-        return 1.0f;
-    }
-    uint32_t pixels[2] = {};
     for (int i = 0; i < 2; ++i) {
+        render::Query* query = i == 0 ? res.visible_query.get() : res.total_query.get();
         device->bind_pipeline(i == 0 ? res.less_equal.get() : res.always.get());
         device->set_constant_buffer(0, res.params.get());
         query->begin();
         device->draw_immediate(render::PrimitiveTopology::TriangleStrip, 4, quad, sizeof(Vec3));
         query->end();
-        pixels[i] = query->result();
     }
     device->restore_state(saved);
-    return pixels[1] != 0 ? static_cast<float>(pixels[0]) / static_cast<float>(pixels[1]) : 1.0f;
+    res.pending = true;
+    return res.last_share;
 }
 #endif
 
