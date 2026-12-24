@@ -46,7 +46,7 @@ void rewrite_results() {
         else
             write_text_file(path, json);
     } catch (...) {
-        // Never let an exception escape an atexit handler.
+        std::puts("test-results.json not updated");  // never let an exception escape atexit
     }
 }
 

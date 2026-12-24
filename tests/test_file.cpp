@@ -132,7 +132,10 @@ NFSU_TEST(file_writer_lifecycle) {
         check(writer.write("abc", 3), "FileWriter writes");
         check(writer.flush(), "FileWriter flushes");
         FileWriter moved(std::move(writer));
+        // The moved-from state is what is tested here and below.
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
         check(!writer.is_open() && moved.is_open(), "move construction transfers ownership");
+        // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
         check(!writer.write("x", 1), "moved-from writer is closed");
         check(moved.write("def", 3), "moved-to writer writes");
         check(moved.close(), "moved-to writer closes");
@@ -144,6 +147,7 @@ NFSU_TEST(file_writer_lifecycle) {
     FileWriter second(dir.file("second.bin"));
     check(first.is_open() && second.is_open(), "two writers open");
     first = std::move(second);
+    // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     check(!second.is_open() && first.is_open(), "move assignment transfers ownership");
     check(first.write("moved", 5), "move-assigned writer writes");
     check(first.close(), "move-assigned writer closes");
