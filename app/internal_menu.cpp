@@ -50,6 +50,8 @@ bool InternalMenu::menu_key_pressed() const {
 }
 
 void InternalMenu::open() {
+    // Without a text backend (Linux) the menu would be a black square that stops the game.
+    if (!TextBitmap(1, 1, {"Arial", 15}).ok()) return;
     menu_.load(settings_store(ctx_.settings));
     menu_.open();
     if (!menu_.is_open()) return;
