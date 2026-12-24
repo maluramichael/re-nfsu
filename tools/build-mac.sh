@@ -11,7 +11,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 build="$root/.local/build-mac"
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
   ${ANVIL_DIR:+"-DFETCHCONTENT_SOURCE_DIR_ANVIL=$ANVIL_DIR"}
-cmake --build "$build" --parallel
+cmake --build "$build" --parallel "$(sysctl -n hw.ncpu)"
 for opt in "$@"; do
   case "$opt" in -t | -a) ;; *) echo "unknown option $opt" >&2; exit 2 ;; esac
   if [ "$opt" = "-a" ]; then
