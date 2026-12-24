@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/math.h"
@@ -167,6 +168,6 @@ CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec, DriveMode mode =
 std::vector<CarInfo> load_car_infos(const ChunkFile& globalb);
 
 // Sucht nach Namen (z.B. "RX7"); wirft mit lesbarer Meldung, wenn es den Namen nicht gibt.
-const CarInfo& find_car_info(const std::vector<CarInfo>& cars, const std::string& name);
+const CarInfo& find_car_info(const std::vector<CarInfo>& cars, std::string_view name);
 
 }  // namespace nfsu
