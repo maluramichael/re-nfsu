@@ -25,13 +25,16 @@ if ($configure.Count) {
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
 # Höchstens zwei Builds gleichzeitig auf dem Rechner (parallele Worktrees, der Rechner wird nebenher benutzt).
-$slots = New-Object System.Threading.Semaphore(2, 2, "re-build")
-$null = $slots.WaitOne()
+# Zwei Mutexe statt einer Semaphore: die Sperre eines abgeschossenen Prozesses gibt Windows als "abandoned" weiter.
+$slots = [System.Threading.WaitHandle[]]@([System.Threading.Mutex]::new($false, "re-build-slot-1"), [System.Threading.Mutex]::new($false, "re-build-slot-2"))
+try { $slot = [System.Threading.WaitHandle]::WaitAny($slots, 1800000) }
+catch [System.Threading.AbandonedMutexException] { $slot = $_.Exception.MutexIndex }
+if ($slot -eq [System.Threading.WaitHandle]::WaitTimeout) { throw "nach 30 min noch zwei andere Builds: später erneut" }
 try {
 	cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarning=false
 	if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 }
-finally { $null = $slots.Release(); $slots.Dispose() }
+finally { $slots[$slot].ReleaseMutex(); $slots | ForEach-Object Dispose }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
 $built = "app/Release/nfsu.exe", "launcher/Release/re-nfsu-launcher.exe", "setup/Release/re-nfsu-setup.exe", "tests/Release/nfsu_test.exe"
