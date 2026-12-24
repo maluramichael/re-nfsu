@@ -409,10 +409,7 @@ ProbeResources& probe_resources(render::Device* device) {
 Model::Model(GfxDevice* device, const Solid& solid) : Model(device, solid, true) {}
 
 Model::Model(GfxDevice* device, const Solid& solid, bool create_buffers)
-    : mesh_flags_(solid.mesh_flags),
-      vertex_count_(solid.vertex_count),
-      stride_(solid.vertex_stride),
-      texture_hashes_(solid.texture_hashes) {
+    : mesh_flags_(solid.mesh_flags), stride_(solid.vertex_stride), texture_hashes_(solid.texture_hashes) {
     if (!supports(solid)) throw std::runtime_error(solid.name + ": Vertexformat nicht unterstützt");
     groups_.reserve(solid.groups.size());
     for (const MeshGroup& g : solid.groups) {

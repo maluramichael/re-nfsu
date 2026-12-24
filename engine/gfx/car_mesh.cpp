@@ -166,6 +166,9 @@ struct CarNativeResources {
     render::Device* device = nullptr;
     std::unique_ptr<render::Program> program;
     std::unique_ptr<render::Buffer> params;
+    // Bound when no environment cube is active so samplerCube s1 never samples texture 0 (Apple's
+    // Metal-backed GL marks that as unloadable and logs a warning).
+    std::unique_ptr<render::CubeTexture> fallback_cube;
     render::VertexLayout layout;
     std::unordered_map<uint64_t, std::unique_ptr<render::Pipeline> > pipelines;
     GfxCubeTexture* environment = nullptr;
@@ -185,6 +188,18 @@ CarNativeResources& car_resources(render::Device* device) {
             *device, reinterpret_cast<const char*>(g_car_vs), reinterpret_cast<const char*>(g_car_ps),
             {{"a_position", 0}, {"a_normal", 3}, {"a_texcoord0", 6}}, {{"CarParams", 0}}, {{"s0", 0}, {"s1", 1}});
         slot->params = gfx::make_uniform_buffer(*device, sizeof(CarParamsData));
+        render::CubeTextureDesc fallback_desc;
+        fallback_desc.edge = 1;
+        fallback_desc.mip_levels = 1;
+        fallback_desc.format = render::Format::RGBA8;
+        slot->fallback_cube = device->create_cube_texture(fallback_desc);
+        if (slot->fallback_cube) {
+            for (int face = 0; face < 6; ++face) {
+                const auto f = static_cast<render::CubeFace>(face);
+                slot->fallback_cube->lock(f, 0);
+                slot->fallback_cube->unlock(f, 0);
+            }
+        }
     }
     return *slot;
 }
@@ -220,7 +235,7 @@ bool CarMesh::supports(const Solid& s) {
     return s.vertex_stride == kStride && s.vertex_count > 0 && !s.indices.empty();
 }
 
-CarMesh::CarMesh(GfxDevice* device, const Solid& solid) : vertex_count_(solid.vertex_count), groups_(solid.groups) {
+CarMesh::CarMesh(GfxDevice* device, const Solid& solid) : groups_(solid.groups) {
     if (!supports(solid)) throw std::runtime_error(solid.name + ": kein Auto-Vertexformat (36 Byte)");
     render::BufferDesc vd;
     vd.size = uint32_t(solid.vertices.size());
@@ -250,11 +265,14 @@ void CarMesh::draw(GfxDevice* device, const TextureCache& textures, const CarDra
     const Mat4 world_view = p.world * p.view;
     const Mat4 clip = world_view * p.projection;
     const render::SamplerDesc diffuse_sampler = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
-    const render::SamplerDesc cube_sampler = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Linear);
+    // The environment cube has a single mip level; mipmap filtering would make it incomplete (and Apple's
+    // GL reports it as unloadable). D3D9's CLAMP/LINEAR with one level samples level 0 directly.
+    const render::SamplerDesc cube_sampler = gfx::clamp_sampler(render::Filter::Linear);
     device->set_vertex_buffer(0, vertices_.get(), 0, kStride);
     device->set_index_buffer(indices_.get());
     device->set_constant_buffer(0, res.params.get());
-    device->set_cube_texture(1, res.environment, cube_sampler);
+    GfxCubeTexture* environment = res.environment ? res.environment : res.fallback_cube.get();
+    device->set_cube_texture(1, environment, cube_sampler);
     for (size_t i = 0; i < groups_.size(); ++i) {
         const SurfaceLook& look = looks[i];
         if (look.translucent != translucent_pass || !textures.drawable(look.texture)) continue;

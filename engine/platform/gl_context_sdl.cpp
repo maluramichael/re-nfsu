@@ -10,7 +10,11 @@ GlContextInfo current_gl_context() {
     if (!context) return info;
     info.available = true;
     SDL_Window* window = SDL_GL_GetCurrentWindow();
-    if (window) SDL_GL_GetDrawableSize(window, &info.drawable_width, &info.drawable_height);
+    if (window) {
+        SDL_GL_GetDrawableSize(window, &info.drawable_width, &info.drawable_height);
+        if (info.drawable_width <= 0 || info.drawable_height <= 0)
+            SDL_GetWindowSize(window, &info.drawable_width, &info.drawable_height);
+    }
     return info;
 }
 

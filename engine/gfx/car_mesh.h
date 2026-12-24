@@ -46,11 +46,11 @@ private:
 #ifdef _WIN32
     ComPtr<IDirect3DVertexBuffer9> vertices_;
     ComPtr<IDirect3DIndexBuffer9> indices_;
+    uint32_t vertex_count_ = 0;
 #else
     std::unique_ptr<render::Buffer> vertices_;
     std::unique_ptr<render::Buffer> indices_;
 #endif
-    uint32_t vertex_count_ = 0;
     std::vector<MeshGroup> groups_;
 };
 

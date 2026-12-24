@@ -242,7 +242,6 @@ private:
     bool cap_scissor_ = false;
     bool cap_depth_ = false;
     bool cap_blend_ = false;
-    bool cap_cull_ = false;
     GLenum depth_func_ = GL_LESS;
     bool depth_mask_ = true;
     GLenum blend_src_ = GL_ONE;
@@ -282,15 +281,24 @@ private:
 // is released, so the observer can drop cached pointers before they dangle.
 class GlLiveResource {
 public:
-    explicit GlLiveResource(std::shared_ptr<GlState> state) : state_(std::move(state)) {
-        state_->register_resource(this);
+    explicit GlLiveResource(std::shared_ptr<GlState> state) : state_(std::move(state)) {}
+    ~GlLiveResource() {
+        if (key_) state_->unregister_resource(key_);
     }
-    ~GlLiveResource() { state_->unregister_resource(this); }
     GlLiveResource(const GlLiveResource&) = delete;
     GlLiveResource& operator=(const GlLiveResource&) = delete;
 
 protected:
+    // The device caches and snapshots resources through their public interface pointers. Register that
+    // pointer, not the offset GlLiveResource subobject of a multiply inherited implementation.
+    void track_live(const void* key) {
+        key_ = key;
+        state_->register_resource(key_);
+    }
     std::shared_ptr<GlState> state_;
+
+private:
+    const void* key_ = nullptr;
 };
 
 }  // namespace nfsu::render::gl
