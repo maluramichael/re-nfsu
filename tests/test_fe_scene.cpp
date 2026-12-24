@@ -112,7 +112,8 @@ NFSU_TEST(fe_scene_idle_orbit) {
 NFSU_TEST_DATA(fe_scene_render) {
     set_background_mode();
     Window w("nfsu test fe scene", 640, 480, false);
-    Device d(w.handle(), w.width(), w.height());
+    const int tw = w.width(), th = w.height();
+    Device d(w.handle(), tw, th);
     FrontEndScene scene(d.get(), game_dir);
     // Keine Fläche mit der weißen Ersatztextur (waren die beigen Vierecke an der Decke).
     int untextured = 0;
@@ -132,21 +133,25 @@ NFSU_TEST_DATA(fe_scene_render) {
         if (!d.begin_frame(0xff000000)) return false;
         scene.draw(d.get(), {view, proj});
         d.end_frame();
-        return read_back(d.get(), out);
+        std::vector<uint8_t> bgra;
+        if (!d.read_back_buffer(bgra) || bgra.size() != size_t(tw) * size_t(th) * 4) return false;
+        out.resize(size_t(tw) * size_t(th));
+        std::memcpy(out.data(), bgra.data(), bgra.size());
+        return true;
     };
     std::vector<uint32_t> a, b;
     check(shot(a), "Szene gezeichnet und gelesen");
     for (int i = 0; i < 120; ++i) scene.motion().update(1.0f / 60, 50);
     check(shot(b), "zweites Bild nach 2 s Fahrt");
-    if (a.size() != 640 * 480 || b.size() != a.size()) return;
+    if (a.size() != size_t(tw) * size_t(th) || b.size() != a.size()) return;
     auto lit = [&](const std::vector<uint32_t>& img, int y0, int y1) {
         int n = 0;
         for (int y = y0; y < y1; y += 8)
-            for (int x = 0; x < 640; x += 8) n += (img[size_t(y) * 640 + x] & 0xffffff) != 0;
+            for (int x = 0; x < tw; x += 8) n += (img[size_t(y) * size_t(tw) + size_t(x)] & 0xffffff) != 0;
         return n;
     };
-    check(lit(a, 0, 160) > 400, "oberes Drittel: Tunneldecke und Himmel im Bild");
-    check(lit(a, 320, 480) > 400, "unteres Drittel: Straße im Bild");
+    check(lit(a, 0, th / 3) > 400, "oberes Drittel: Tunneldecke und Himmel im Bild");
+    check(lit(a, 2 * th / 3, th) > 400, "unteres Drittel: Straße im Bild");
     int changed = 0;
     for (size_t i = 0; i < a.size(); i += 7) changed += (a[i] != b[i]);
     check(changed > 2000, "nach 2 s Fahrt hat sich die Straße bewegt (" + std::to_string(changed) + " Proben anders)");
