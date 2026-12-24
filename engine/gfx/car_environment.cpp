@@ -122,13 +122,14 @@ void CarEnvironment::render(GfxDevice* device, Vec3 eye, const Mat4& camera_view
                             uint32_t clear_color) {
     const render::StateSnapshot saved = device->save_state();
     const Mat4 projection = face_projection();
-    for (int face = 0; face < 6; ++face) {
-        device->set_render_target(face_targets_[size_t(face)].get());
-        device->set_viewport({0, 0, int(edge_), int(edge_)});
-        device->clear(true, true, false, clear_color, 1.0, 0);
-        const Mat4 view = face_view(face, eye, camera_view);
-        if (draw_world) draw_world(view, projection, face);
-    }
+    // One face per frame: the first six calls fill all faces, then each face refreshes every sixth frame.
+    const int face = next_face_;
+    next_face_ = (next_face_ + 1) % 6;
+    device->set_render_target(face_targets_[size_t(face)].get());
+    device->set_viewport({0, 0, int(edge_), int(edge_)});
+    device->clear(true, true, false, clear_color, 1.0, 0);
+    const Mat4 view = face_view(face, eye, camera_view);
+    if (draw_world) draw_world(view, projection, face);
     device->restore_state(saved);
 }
 #endif

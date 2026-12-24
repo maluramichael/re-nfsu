@@ -4,8 +4,8 @@ layout(std140) uniform BoneParams {
     vec4 diffuse_range;
     vec4 light_poly[10];
     mat4 bones[16];
-    mat4 clip[4];
-    vec4 local_eye[4];
+    mat4 clip[8];
+    vec4 local_eye[8];
 } bone;
 in vec4 a_position;
 in vec4 a_normal;

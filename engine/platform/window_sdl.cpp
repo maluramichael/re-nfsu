@@ -5,6 +5,7 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "core/background.h"
@@ -218,7 +219,7 @@ void Window::place_sdl(int x, int y, int w, int h, bool bordered) {
     SDL_GetWindowSize(win, &lw, &lh);
     const double fx = pw > 0 && lw > 0 ? double(pw) / lw : 1.0;
     const double fy = ph > 0 && lh > 0 ? double(ph) / lh : 1.0;
-    SDL_SetWindowSize(win, int(w / fx + 0.5), int(h / fy + 0.5));
+    SDL_SetWindowSize(win, int(std::lround(w / fx)), int(std::lround(h / fy)));
     // Hintergrundmodus: jeder Modus bleibt ohne Anzeige (Fenster versteckt), nichts wird bewegt.
     if (!background_mode()) SDL_SetWindowPosition(win, x, y);
     SDL_PumpEvents();

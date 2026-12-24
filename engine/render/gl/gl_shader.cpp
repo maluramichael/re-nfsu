@@ -192,9 +192,14 @@ void GlProgram::sync_builtin(const float viewport[4], const float inv_viewport[2
     // The device bumps the generation only when viewport or alpha-test state changes, so an unchanged
     // frame state costs one integer compare per draw.
     if (builtin_sync_generation_ == generation) return;
-    const bool viewport_changed =
-        !builtin_valid_ || std::memcmp(viewport, builtin_viewport_cache_, 4 * sizeof(float)) != 0;
-    const bool inv_changed = !builtin_valid_ || std::memcmp(inv_viewport, builtin_inv_cache_, 2 * sizeof(float)) != 0;
+    bool viewport_changed = !builtin_valid_;
+    if (!viewport_changed)
+        for (int i = 0; i < 4; ++i)
+            if (viewport[i] != builtin_viewport_cache_[i]) viewport_changed = true;
+    bool inv_changed = !builtin_valid_;
+    if (!inv_changed)
+        for (int i = 0; i < 2; ++i)
+            if (inv_viewport[i] != builtin_inv_cache_[i]) inv_changed = true;
     const bool alpha_changed = !builtin_valid_ || alpha_enabled != builtin_alpha_enabled_cache_ ||
                                alpha_func != builtin_alpha_func_cache_ || alpha_ref != builtin_alpha_ref_cache_;
     if (!viewport_changed && !inv_changed && !alpha_changed) return;

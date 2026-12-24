@@ -329,6 +329,8 @@ GfxTexture* City::reflection_texture() const {
 
 void City::release_device_resources() {
     if (shaders_) shaders_->release_default_pool();
+    reflection_valid_ = false;
+    reflection_frame_ = 0;
 }
 
 void City::update_texture_animation(float seconds) {
@@ -409,6 +411,7 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
             command.texture_hash = hash;
             command.effect = effect;
             command.program = uint8_t(prog);
+            command.sequence = uint32_t(commands_.size());
 #ifndef _WIN32
             const WorldPack::ModelRange range = pack_.locate(&m);
             command.bucket = uint8_t(range.bucket);
@@ -433,14 +436,16 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
             return false;
         });
 #else
-        std::stable_sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
+        // std::sort avoids stable_sort's temporary allocation; the sequence tie-breaker keeps the
+        // original order for equal keys, so groups of one placement stay adjacent and share uploads.
+        std::sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
             if (a.program != b.program) return a.program < b.program;
             if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
             if (a.bucket != b.bucket) return a.bucket < b.bucket;
             if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
             if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
             if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
-            return false;
+            return a.sequence < b.sequence;
         });
 #endif
     }
@@ -915,31 +920,38 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     restore_fixed_pipeline(device);
     if (!keep_device_resources_) shaders_->release_default_pool();
 #else
-    // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 wählen und schwarz löschen.
-    if (view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device)) {
-        const render::Viewport reflection_vp{0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight};
-        device->set_render_target(shaders_->reflection_target());
-        device->set_viewport(reflection_vp);
-        device->clear(true, true, true, 0xff000000, 1.0, 0);
+    // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 wählen und schwarz löschen. The native
+    //    backend updates it every other frame and reuses the previous reflection image in between.
+    if (!view.options.road_reflection || !has_track_) {
+        reflection_valid_ = false;
+    } else if (shaders_->ensure_reflection_target(device)) {
+        const bool update = !reflection_valid_ || (reflection_frame_++ & 1u) == 0;
+        if (update) {
+            const render::Viewport reflection_vp{0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight};
+            device->set_render_target(shaders_->reflection_target());
+            device->set_viewport(reflection_vp);
+            device->clear(true, true, true, 0xff000000, 1.0, 0);
 
-        FrameState rf = f;
-        rf.headlight = false;  // Flag 0x200 gilt nur beim Einreihen der Spieleransicht
-        if (view.options.road_reflection > 1) {
-            reflected_items_.clear();
-            collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal,
-                    reflected_items_, nullptr, nullptr, nullptr);
-            stats_.reflected_placements = reflected_items_.size();
-            draw_items(device, rf, reflected_items_, WorldPass::Opaque, true);
-            draw_items(device, rf, reflected_items_, WorldPass::Blended, true);
-            if (view.draw_reflected_cars) {
-                view.draw_reflected_cars(device);
-                device->set_render_target(shaders_->reflection_target());
-                device->set_viewport(reflection_vp);
+            FrameState rf = f;
+            rf.headlight = false;  // Flag 0x200 gilt nur beim Einreihen der Spieleransicht
+            if (view.options.road_reflection > 1) {
+                reflected_items_.clear();
+                collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal,
+                        reflected_items_, nullptr, nullptr, nullptr);
+                stats_.reflected_placements = reflected_items_.size();
+                draw_items(device, rf, reflected_items_, WorldPass::Opaque, true);
+                draw_items(device, rf, reflected_items_, WorldPass::Blended, true);
+                if (view.draw_reflected_cars) {
+                    view.draw_reflected_cars(device);
+                    device->set_render_target(shaders_->reflection_target());
+                    device->set_viewport(reflection_vp);
+                }
             }
+            stats_.reflected_flares = draw_lamp_flares(device, rf, b, 2);
+            device->set_render_target(saved.target);
+            device->set_viewport(saved.viewport);
+            reflection_valid_ = true;
         }
-        stats_.reflected_flares = draw_lamp_flares(device, rf, b, 2);
-        device->set_render_target(saved.target);
-        device->set_viewport(saved.viewport);
         f.reflection = shaders_->reflection_texture();
     }
 
@@ -962,7 +974,10 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     else
         lamps();
     device->restore_state(saved);
-    if (!keep_device_resources_) shaders_->release_default_pool();
+    if (!keep_device_resources_) {
+        shaders_->release_default_pool();
+        reflection_valid_ = false;
+    }
 #endif
 }
 

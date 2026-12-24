@@ -1,7 +1,7 @@
 // Native GLSL version of shaders/world.vs.hlsl: WorldTransform holds UvShift and per-instance ObjToClip.
 layout(std140) uniform WorldTransform {
     vec4 uv_shift;
-    mat4 clip[4];
+    mat4 clip[8];
 } world;
 in vec4 a_position;
 in vec4 a_color0;
