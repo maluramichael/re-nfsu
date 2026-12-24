@@ -65,6 +65,7 @@ GlTexture::GlTexture(const TextureDesc& desc, std::shared_ptr<GlState> state)
       levels_(desc.mip_levels == 0 ? full_chain(desc.width, desc.height) : desc.mip_levels),
       format_(desc.format),
       render_target_(desc.render_target) {
+    track_live(static_cast<Texture*>(this));
     if (levels_ == 0) levels_ = 1;
     staging_.resize(levels_);
     locked_.assign(levels_, false);
@@ -189,6 +190,7 @@ GlCubeTexture::GlCubeTexture(const CubeTextureDesc& desc, std::shared_ptr<GlStat
       levels_(desc.mip_levels == 0 ? full_chain(desc.edge, desc.edge) : desc.mip_levels),
       format_(desc.format),
       render_target_(desc.render_target) {
+    track_live(static_cast<CubeTexture*>(this));
     if (levels_ == 0) levels_ = 1;
     staging_.resize(size_t(6) * levels_);
     locked_.assign(size_t(6) * levels_, false);
@@ -275,6 +277,7 @@ void GlCubeTexture::unlock(CubeFace face, uint32_t level) {
 
 GlBuffer::GlBuffer(const BufferDesc& desc, std::shared_ptr<GlState> state)
     : GlLiveResource(std::move(state)), size_(desc.size), kind_(desc.kind), usage_(desc.usage), index32_(desc.index32) {
+    track_live(static_cast<Buffer*>(this));
     if (kind_ == BufferKind::Uniform) {
         // Uniform buffers keep a CPU shadow; the device streams them through its shared arena.
         uniform_shadow_.assign(size_, 0);
@@ -340,6 +343,7 @@ void GlBuffer::unlock() {
 
 GlPipeline::GlPipeline(const PipelineDesc& desc, GlProgram* program, const std::shared_ptr<GlState>& state)
     : GlLiveResource(state), program_(program), desc_(desc) {
+    track_live(static_cast<Pipeline*>(this));
     // Fingerprint of the layout shape: vertex buffers and offsets are added to the VAO cache key by the
     // device, so identical layouts share cached VAOs and a reused layout address cannot alias.
     uint64_t h = 1469598103934665603ull;
@@ -376,12 +380,14 @@ GlRenderTarget::GlRenderTarget(GlTexture* color, uint32_t level, GlTexture* dept
       width_(int(color ? color->width(level) : 0)),
       height_(int(color ? color->height(level) : 0)),
       color_(color) {
+    track_live(static_cast<RenderTarget*>(this));
     create_attachments(color, nullptr, CubeFace::PositiveX, level, depth);
 }
 
 GlRenderTarget::GlRenderTarget(GlCubeTexture* cube, CubeFace face, uint32_t level, GlTexture* depth,
                                std::shared_ptr<GlState> state)
     : GlLiveResource(std::move(state)) {
+    track_live(static_cast<RenderTarget*>(this));
     width_ = height_ = cube ? int(mip_dim(cube->edge(), level)) : 0;
     create_attachments(nullptr, cube, face, level, depth);
 }

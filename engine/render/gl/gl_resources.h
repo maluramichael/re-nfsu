@@ -90,12 +90,9 @@ private:
 };
 
 struct UniformUploadCache {
-    GLuint buffer = 0;
-    uint32_t offset = 0;
+    uint32_t pool_index = 0xFFFFFFFFu;
+    uint64_t token = 0;
     uint32_t version = 0;
-    uint32_t ring_index = 0;
-    uint64_t ring_generation = 0;
-    uint64_t ring_serial = 0;
 };
 
 class GlBuffer final : public Buffer, private GlLiveResource {

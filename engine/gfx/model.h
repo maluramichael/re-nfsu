@@ -97,7 +97,9 @@ private:
 #endif
     bool lit_ = false;
     uint32_t mesh_flags_ = 0;
+#ifdef _WIN32
     uint32_t vertex_count_ = 0;
+#endif
     uint32_t stride_ = 0;
     std::vector<MeshGroup> groups_;
     std::vector<uint32_t> texture_hashes_;

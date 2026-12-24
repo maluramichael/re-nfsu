@@ -23,5 +23,6 @@ void main() {
     vec3 env = texture(s1, v_refl_dir.xyz).xyz * (2.0 * (car.envmap_min.xyz + v_gloss.w * car.envmap_range.xyz));
     vec4 result = 2.0 * surface;
     result.xyz += 2.0 * surface.w * (v_gloss.xyz + 2.0 * env);
+    if (any(isnan(result))) result = vec4(0.0);
     render_out(result);
 }

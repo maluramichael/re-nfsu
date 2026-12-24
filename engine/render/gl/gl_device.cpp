@@ -186,9 +186,6 @@ public:
         state_->note_call();
         state_->api().glGenVertexArrays(1, &dummy_vao_);
         state_->bind_vao(dummy_vao_);
-        GLint ubo_align = 0;
-        gl.glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &ubo_align);
-        uniform_align_ = ubo_align > 0 ? uint32_t(ubo_align) : 1u;
         builtin_ = {};
         builtin_.alpha_func = static_cast<int>(CompareFunc::Always);
         vao_cache_.reserve(1024);
@@ -230,7 +227,7 @@ public:
         for (auto& s : samplers_) state_->api().glDeleteSamplers(1, &s.second);
         samplers_.clear();
         clear_vao_cache();
-        destroy_uniform_ring();
+        destroy_uniform_pool();
         stream_vbo_.reset();
         stream_ibo16_.reset();
         stream_ibo32_.reset();
@@ -355,6 +352,13 @@ public:
         if (!rt) throw std::runtime_error("Fremdes Renderziel");
         current_target_ = rt;
         state_->bind_both_fbo(rt->fbo());
+        // Direct3D 9 moves the viewport and scissor rectangle to the whole new target.
+        set_viewport({0, 0, rt->width(), rt->height()});
+        scissor_x_ = 0;
+        scissor_y_ = 0;
+        scissor_w_ = rt->width();
+        scissor_h_ = rt->height();
+        state_->set_scissor(0, 0, rt->width(), rt->height());
     }
 
     void set_viewport(const Viewport& vp) override {
@@ -877,97 +881,69 @@ private:
         return id;
     }
 
-    static constexpr int kUniformRing = 4;
+    // Each upload gets its own buffer object, written once and reused only after several frames. Writing
+    // into a shared arena while earlier draws reference it makes Apple's Metal-backed GL flush and submit
+    // the command buffer on every glBufferSubData, which made frames many times slower.
+    static constexpr uint64_t kUniformFrames = 4;
 
-    void destroy_uniform_ring() {
+    struct UniformPoolEntry {
+        GLuint id = 0;
+        uint64_t last_frame = 0;
+        uint64_t token = 0;
+        bool free = true;
+    };
+    struct UniformAllocation {
+        GLuint id = 0;
+        uint32_t pool_index = 0;
+        uint64_t token = 0;
+    };
+
+    void destroy_uniform_pool() {
         const GlApi& gl = state_->api();
-        for (int i = 0; i < kUniformRing; ++i) {
-            if (uniform_ring_[i]) {
-                state_->forget_buffer(uniform_ring_[i]);
-                state_->note_call();
-                gl.glDeleteBuffers(1, &uniform_ring_[i]);
-                uniform_ring_[i] = 0;
-            }
-        }
-        uniform_ring_ready_ = false;
-        uniform_capacity_ = 0;
-        uniform_offset_ = 0;
-        uniform_current_ = 0;
-        ++uniform_ring_serial_;
-    }
-
-    void create_uniform_ring() {
-        const GlApi& gl = state_->api();
-        GLuint ids[kUniformRing] = {};
-        state_->note_call();
-        gl.glGenBuffers(kUniformRing, ids);
-        for (int i = 0; i < kUniformRing; ++i) {
-            uniform_ring_[i] = ids[i];
-            state_->bind_buffer(GL_UNIFORM_BUFFER, ids[i]);
+        for (UniformPoolEntry& e : uniform_pool_) {
+            if (!e.id) continue;
+            state_->forget_buffer(e.id);
             state_->note_call();
-            gl.glBufferData(GL_UNIFORM_BUFFER, GLsizeiptr(uniform_capacity_), nullptr, GL_DYNAMIC_DRAW);
+            gl.glDeleteBuffers(1, &e.id);
+            e.id = 0;
         }
-        uniform_ring_ready_ = true;
-        uniform_offset_ = 0;
-        uniform_current_ = 0;
-        ++uniform_ring_serial_;
-        for (int i = 0; i < kUniformRing; ++i) uniform_ring_generation_[i] = 1;
-        ++uniform_generation_;
-        for (int i = 0; i < 16; ++i) uniform_frames_[i] = 0;
+        uniform_pool_.clear();
+        uniform_free_.clear();
     }
 
-    void grow_uniform_ring(uint64_t needed) {
-        if (uniform_ring_ready_) {
+    UniformAllocation uniform_upload(const void* data, uint32_t bytes) {
+        uint32_t index = 0;
+        if (!uniform_free_.empty()) {
+            index = uniform_free_.back();
+            uniform_free_.pop_back();
+        } else {
+            GLuint id = 0;
             state_->note_call();
-            state_->api().glFinish();
-            destroy_uniform_ring();
+            state_->api().glGenBuffers(1, &id);
+            index = uint32_t(uniform_pool_.size());
+            uniform_pool_.push_back(UniformPoolEntry{id, 0, 0, true});
         }
-        uint64_t cap = uniform_capacity_ ? uint64_t(uniform_capacity_) * 2 : (1024u * 1024u);
-        while (cap < needed) cap *= 2;
-        const uint64_t a = uniform_align_;
-        cap = (cap + a - 1) / a * a;
-        uniform_capacity_ = uint32_t(cap);
-        create_uniform_ring();
-    }
-
-    std::pair<GLuint, uint32_t> uniform_alloc(uint32_t bytes) {
-        if (bytes == 0) bytes = 1;
-        if (!uniform_ring_ready_) grow_uniform_ring(bytes);
-        const uint32_t align = uniform_align_;
-        uint64_t offset = (uint64_t(uniform_offset_) + align - 1) / align * align;
-        if (offset + bytes > uniform_capacity_) {
-            grow_uniform_ring(offset + bytes);
-            offset = 0;
-        }
-        uniform_offset_ = uint32_t(offset + bytes);
-        return {uniform_ring_[uniform_current_], uint32_t(offset)};
-    }
-
-    std::pair<GLuint, uint32_t> uniform_upload(const void* data, uint32_t bytes) {
-        const auto slice = uniform_alloc(bytes);
-        state_->bind_buffer(GL_UNIFORM_BUFFER, slice.first);
+        UniformPoolEntry& entry = uniform_pool_[index];
+        entry.free = false;
+        entry.last_frame = uniform_generation_;
+        entry.token = ++uniform_token_;
+        state_->bind_buffer(GL_UNIFORM_BUFFER, entry.id);
         state_->add(GlState::Counter::UboUpdates);
         state_->add(GlState::Counter::UboBytes, bytes);
         state_->note_call();
-        state_->api().glBufferSubData(GL_UNIFORM_BUFFER, GLintptr(slice.second), GLsizeiptr(bytes), data);
-        return slice;
+        state_->api().glBufferData(GL_UNIFORM_BUFFER, GLsizeiptr(bytes), data, GL_DYNAMIC_DRAW);
+        return {entry.id, index, entry.token};
     }
 
     void rotate_uniform_ring() {
-        if (!uniform_ring_ready_) {
-            ++uniform_generation_;
-            return;
-        }
-        const int next = (uniform_current_ + 1) % kUniformRing;
-        // Orphan the next ring buffer before reuse: detaches its old storage so the GPU can keep
-        // reading in-flight frames while this frame writes fresh data without a synchronous wait.
-        state_->bind_buffer(GL_UNIFORM_BUFFER, uniform_ring_[next]);
-        state_->note_call();
-        state_->api().glBufferData(GL_UNIFORM_BUFFER, GLsizeiptr(uniform_capacity_), nullptr, GL_DYNAMIC_DRAW);
-        uniform_current_ = next;
-        uniform_offset_ = 0;
-        ++uniform_ring_generation_[next];
         ++uniform_generation_;
+        for (uint32_t i = 0; i < uint32_t(uniform_pool_.size()); ++i) {
+            UniformPoolEntry& e = uniform_pool_[i];
+            if (!e.free && e.last_frame + kUniformFrames <= uniform_generation_) {
+                e.free = true;
+                uniform_free_.push_back(i);
+            }
+        }
     }
 
     void upload_uniform_slot(uint32_t slot, Buffer* buffer, GlBuffer* gl, uint32_t offset, uint32_t size,
@@ -988,31 +964,30 @@ private:
             state_->bind_uniform_buffer(int(slot), 0, 0, 0);
             return;
         }
-        // Unchanged buffers reuse their last arena slice while its ring buffer has not been
-        // rotated over yet. Static parameters then upload once per ring cycle, not per draw.
-        std::pair<GLuint, uint32_t> slice;
+        // Unchanged buffers keep their uploaded buffer while it has not been recycled.
+        UniformAllocation slice;
         bool cached = false;
         if (offset == 0 && range_size == buf_size) {
             UniformUploadCache& cache = gl->uniform_upload_cache();
-            if (cache.buffer != 0 && cache.version == version && cache.ring_serial == uniform_ring_serial_ &&
-                cache.ring_index < uint32_t(kUniformRing) &&
-                uniform_ring_generation_[cache.ring_index] == cache.ring_generation) {
-                slice = {cache.buffer, cache.offset};
-                cached = true;
-            } else {
+            if (cache.pool_index < uniform_pool_.size() && cache.token != 0) {
+                UniformPoolEntry& e = uniform_pool_[cache.pool_index];
+                if (!e.free && e.token == cache.token && cache.version == version &&
+                    e.last_frame + kUniformFrames > uniform_generation_) {
+                    slice = {e.id, cache.pool_index, e.token};
+                    cached = true;
+                }
+            }
+            if (!cached) {
                 slice = uniform_upload(gl->uniform_data(), range_size);
-                cache.buffer = slice.first;
-                cache.offset = slice.second;
+                cache.pool_index = slice.pool_index;
+                cache.token = slice.token;
                 cache.version = version;
-                cache.ring_index = uint32_t(uniform_current_);
-                cache.ring_generation = uniform_ring_generation_[uniform_current_];
-                cache.ring_serial = uniform_ring_serial_;
                 cached = true;
             }
         }
         if (!cached) slice = uniform_upload(gl->uniform_data() + offset, range_size);
-        uniform_ids_[slot] = slice.first;
-        state_->bind_uniform_buffer(int(slot), slice.first, slice.second, range_size);
+        uniform_ids_[slot] = slice.id;
+        state_->bind_uniform_buffer(int(slot), slice.id, 0, 0);
     }
 
     void sync_uniform_slots() {
@@ -1255,15 +1230,10 @@ private:
     };
     GLuint dummy_vao_ = 0;
     BuiltinData builtin_{};
-    GLuint uniform_ring_[kUniformRing] = {};
-    uint64_t uniform_ring_generation_[kUniformRing] = {};
-    uint64_t uniform_ring_serial_ = 0;
-    uint32_t uniform_capacity_ = 0;
-    uint32_t uniform_align_ = 1;
-    uint32_t uniform_offset_ = 0;
-    int uniform_current_ = 0;
+    std::vector<UniformPoolEntry> uniform_pool_;
+    std::vector<uint32_t> uniform_free_;
+    uint64_t uniform_token_ = 0;
     uint64_t uniform_generation_ = 1;
-    bool uniform_ring_ready_ = false;
     uint32_t uniform_active_mask_ = 0;
 
     RenderTarget* current_target_ = nullptr;

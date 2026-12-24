@@ -41,8 +41,10 @@ void main() {
     v_uv = a_texcoord0;
 
     vec3 nrm = a_normal.xyz;
+    float nrm_len2 = dot(nrm, nrm);
+    nrm = nrm_len2 > 1e-10 ? nrm * inversesqrt(nrm_len2) : vec3(0.0, 0.0, 1.0);
     vec3 to_eye = car.local_eye.xyz - a_position.xyz;
-    to_eye *= inversesqrt(dot(to_eye, to_eye));
+    to_eye *= inversesqrt(max(dot(to_eye, to_eye), 1e-10));
 
     float facing = max(0.01, dot(to_eye, nrm));
     float gloss_curve = pow(facing, car.powers.x);
@@ -59,7 +61,8 @@ void main() {
     v_refl_dir = vec4((m4 * car.world_view).xyz, 1.0);
 
     vec4 at_mirror = light_poly_at(car.light_poly, mirror);
-    float strength = pow(clamp(at_mirror.w, 0.0, 1.0), car.powers.x);
+    // pow(0, 0) is undefined in GLSL; D3D9 saturate(0)^0 evaluated to 1.
+    float strength = car.powers.x == 0.0 ? 1.0 : pow(clamp(at_mirror.w, 0.0, 1.0), car.powers.x);
     vec4 gloss;
     gloss.xyz = at_mirror.xyz * strength * gloss_blend.xyz * 0.5;
     gloss.w = env_curve;

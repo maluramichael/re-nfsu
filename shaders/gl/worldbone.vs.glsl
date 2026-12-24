@@ -45,7 +45,7 @@ void main() {
     vec3 n = (vec4(nin, 0.0) * bone.bones[b0]).xyz;
 
     vec3 to_eye = bone.local_eye[instance].xyz - p.xyz;
-    to_eye *= inversesqrt(dot(to_eye, to_eye));
+    to_eye *= inversesqrt(max(dot(to_eye, to_eye), 1e-10));
     vec4 blend = bone.diffuse_min + dot(to_eye, n) * bone.diffuse_range;
     vec4 light = light_poly_at(bone.light_poly, n) * blend;
     light.w = blend.w;

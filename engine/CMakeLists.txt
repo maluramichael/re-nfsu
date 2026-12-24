@@ -9,6 +9,7 @@ if(WIN32)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/gl/")  # nativer OpenGL-Backend: nur macOS und Linux
 elseif(APPLE)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|linux)\\.(cpp|h)$")
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx_gl/")   # Direct3D-9-Emulation: durch den nativen Renderer ersetzt
 else()
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|mac)\\.(cpp|h)$")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx_gl/")   # Direct3D-9-Emulation: durch den nativen Renderer ersetzt

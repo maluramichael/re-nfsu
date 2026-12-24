@@ -1,7 +1,7 @@
 // SDL2-Gegenstück zu window_win32.cpp (macOS, Linux): dieselbe Schnittstelle (platform/window.h), Fenster mit
 // OpenGL-Kontext-Wunsch für die Grafik (gfx/device). Tasten kommen als Virtual-Key (anvil re::sdl::vk_from_key),
-// damit Tastenzustand, Belegung und Menü unter Windows und hier dieselben sind. Alle Größen in echten Pixeln
-// (High-DPI: SDL_GL_GetDrawableSize), wie anvil::sdl.
+// damit Tastenzustand, Belegung und Menü unter Windows und hier dieselben sind. Die Bildpuffergröße entspricht
+// der Fenstergröße; auf Retina skaliert das System die Oberfläche, statt viermal so viele Pixel zu rendern.
 #include <SDL.h>
 
 #include <algorithm>
@@ -35,7 +35,7 @@ Window::Window(const std::string& title, int width, int height, bool visible) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
     // Hintergrundmodus und unsichtbare Fenster der Tests: nie gezeigt, gezeichnet wird in einen eigenen Puffer.
     if (!visible || background_mode()) flags |= SDL_WINDOW_HIDDEN;
     SDL_Window* win =

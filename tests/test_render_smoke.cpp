@@ -32,17 +32,19 @@ NFSU_TEST(render_gl_smoke) {
     if (!context) return;
     {
         std::unique_ptr<Device> device = create_device(false);
-        check(device->width() == 256 && device->height() == 256, "Backbuffer 256x256");
+        const int size = window.width();
+        check(device->width() == size && device->height() == window.height(), "Backbuffer of the window");
 
         // Clear color and backbuffer readback (BGRA bytes, row 0 top).
         check(device->begin_frame(0xFF102030u), "begin_frame");
         std::vector<uint8_t> shot;
         check(device->read_back_buffer(shot), "read_back_buffer");
-        check(shot.size() == 256u * 256u * 4u, "read_back_buffer size");
-        check(at(shot, 256, 0, 0, 0) == 0x30 && at(shot, 256, 0, 0, 1) == 0x20 && at(shot, 256, 0, 0, 2) == 0x10 &&
-                  at(shot, 256, 0, 0, 3) == 0xff,
+        check(shot.size() == size_t(size) * size_t(window.height()) * 4u, "read_back_buffer size");
+        check(at(shot, size, 0, 0, 0) == 0x30 && at(shot, size, 0, 0, 1) == 0x20 && at(shot, size, 0, 0, 2) == 0x10 &&
+                  at(shot, size, 0, 0, 3) == 0xff,
               "clear color BGRA");
-        check(at(shot, 256, 255, 255, 0) == 0x30 && at(shot, 256, 255, 255, 2) == 0x10,
+        check(at(shot, size, size - 1, window.height() - 1, 0) == 0x30 &&
+                  at(shot, size, size - 1, window.height() - 1, 2) == 0x10,
               "clear color covers whole target");
         device->end_frame(false);
 
@@ -125,9 +127,9 @@ void main() {
 
         const Vertex quad[4] = {
             {0, 0, 0, 0},
-            {256, 0, 1, 0},
-            {0, 256, 0, 1},
-            {256, 256, 1, 1},
+            {float(size), 0, 1, 0},
+            {0, float(window.height()), 0, 1},
+            {float(size), float(window.height()), 1, 1},
         };
         auto vbo = device->create_buffer(BufferDesc{sizeof(quad), BufferKind::Vertex, BufferUsage::Static, false});
         vbo->update(0, quad, sizeof(quad));
@@ -146,15 +148,18 @@ void main() {
         query->end();
         check(query->result() > 0, "occlusion query reports fragments");
         check(device->read_back_buffer(shot), "read_back_buffer draw");
-        check(at(shot, 256, 0, 0, 0) == 0 && at(shot, 256, 0, 0, 1) == 0 && at(shot, 256, 0, 0, 2) == 255,
+        check(at(shot, size, 0, 0, 0) == 0 && at(shot, size, 0, 0, 1) == 0 && at(shot, size, 0, 0, 2) == 255,
               "top-left red");
-        check(at(shot, 256, 255, 0, 0) == 0 && at(shot, 256, 255, 0, 1) == 255 && at(shot, 256, 255, 0, 2) == 0,
+        check(at(shot, size, size - 1, 0, 0) == 0 && at(shot, size, size - 1, 0, 1) == 255 &&
+                  at(shot, size, size - 1, 0, 2) == 0,
               "top-right green");
-        check(at(shot, 256, 0, 255, 0) == 255 && at(shot, 256, 0, 255, 1) == 0 && at(shot, 256, 0, 255, 2) == 0,
+        check(at(shot, size, 0, window.height() - 1, 0) == 255 && at(shot, size, 0, window.height() - 1, 1) == 0 &&
+                  at(shot, size, 0, window.height() - 1, 2) == 0,
               "bottom-left blue");
-        check(
-            at(shot, 256, 255, 255, 0) == 255 && at(shot, 256, 255, 255, 1) == 255 && at(shot, 256, 255, 255, 2) == 255,
-            "bottom-right white");
+        check(at(shot, size, size - 1, window.height() - 1, 0) == 255 &&
+                  at(shot, size, size - 1, window.height() - 1, 1) == 255 &&
+                  at(shot, size, size - 1, window.height() - 1, 2) == 255,
+              "bottom-right white");
         device->end_frame(false);
 
         // Render target: 64x64 color + D24S8 depth, clear, immediate quad, texture readback.
@@ -188,7 +193,7 @@ void main() {
         }
         device->restore_state(saved);
         check(device->current_target() == device->back_buffer_target(), "restore target");
-        check(device->viewport().width == 256 && device->viewport().height == 256, "restore viewport");
+        check(device->viewport().width == size && device->viewport().height == window.height(), "restore viewport");
 
         // Resources may be released while still cached in the device shadow or an active state
         // snapshot. Restoring must not dereference the freed objects.
