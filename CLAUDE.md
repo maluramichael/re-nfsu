@@ -19,6 +19,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 | Engine | `engine/` (Bibliothek: `core`, `assets`, `platform`, `gfx`), `app/` (nfsu.exe), `tests/` |
 | Bauen | `pwsh -File tools/build.ps1` (CMake, VS 2022, `-A Win32 -T v141_xp`) → `.local/bin/nfsu.exe` und `.local/bin/nfsu_test.exe`, danach läuft der Test. Vorher prüft `tools/check-names.ps1` doppelte Typnamen in `engine/`; der Test steckt sich in ein Job Object mit 4 GB je Prozess (`NFSU_TEST_MEM_MB`, 0 schaltet ab), Agent-Läufe höchstens 1 GB (`NFSU_TEST_MEM_MB=1024`) |
 | Bauen (Mac) | `sh tools/build-mac.sh [-t] [-a]` (clang, SDL2, OpenGL 4.1, arm64) → `.local/build-mac/app/nfsu`, `-a` installs `NFSU.app` to `/Applications`, Doku `docs/macos.md`; Tests und Starts im Hintergrund und ohne Ton (`SDL_AUDIODRIVER=dummy`, `-background -mute`) |
+| Bauen (Linux) | `sh tools/build-linux.sh [-t]` (gcc/clang, SDL2, OpenGL) → `.local/build-linux/app/nfsu`, Doku `docs/linux.md`; ohne Bildschirm unter `xvfb-run -a` |
 | Test | `.local/bin/nfsu_test.exe .local/game` (Chunks, JDLZ, Texturen, Solids auf echten Dateien) |
 | Spieldaten lokal | `.local/game/` (Kopie der eigenen Installation, gitignored), Worktrees nehmen die des Hauptarbeitsbaums (`git rev-parse --git-common-dir`) |
 

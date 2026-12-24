@@ -90,6 +90,10 @@ sh tools/build-mac.sh -a       # builds NFSU.app with SDL inside and installs it
 
 Copy your installation to `~/Games/nfsu`, or put `NFSU.app` into the game folder, then double-click the app. Details: [`docs/macos.md`](docs/macos.md).
 
+### Linux
+
+The engine also builds natively on Linux (gcc or clang, SDL2, OpenGL). There is no download, you build it yourself with `sh tools/build-linux.sh`. Launcher and setup are not built there. Details: [`docs/linux.md`](docs/linux.md).
+
 ## Running
 
 ```
@@ -122,7 +126,7 @@ Both are built by `tools/build.ps1`; a tag `v*` builds them on GitHub and publis
 
 ## Contributing
 
-Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md) for what I look for and what I cannot accept. A native Linux build is wanted.
+Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md) for what I look for and what I cannot accept.
 
 ## Credits
 

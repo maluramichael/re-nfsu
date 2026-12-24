@@ -13,9 +13,16 @@ Requirements: cmake, a C++17 compiler, SDL2 and OpenGL development headers (for 
 
 Game folder: a copy of your own installation (folder with `GameData/`), outside the repository, for example by rsync to `~/Games/nfsu`. `NFSU_GAME_DIR` sets the game folder for the tests (default `~/Games/nfsu`). Tests run without sound and without a foreground window (`SDL_AUDIODRIVER=dummy`, `NFSU_BACKGROUND=1`), with the memory limit from `NFSU_TEST_MEM_MB`. `nfsu_test` skips the Win32-only tests (`display`, `game_folder`, `launcher`, `mem_limit`, `validate_scenarios`), same as on macOS.
 
+Without a display, run the tests under a virtual one: `xvfb-run -a sh tools/build-linux.sh -t`.
+
+## Tested
+
+Ubuntu 24.04 in WSL2: gcc 13 and clang 18 build without warnings, all tests pass with game data (gcc, Mesa llvmpipe under xvfb), also on a case-sensitive copy of the data with lower-cased names. Not tried: a real desktop with a GPU, sound output, gamepads.
+
 ## Open
 
-- Track 1102 diverges on non-Windows hosts: on Linux x86_64 `style_race_sim` reports 0 clean sections, the same as on macOS arm64 (`race_ai_finish_all_tracks`, `style_race_sim`; see [macos.md](macos.md)). The cause is probably floating point arithmetic, not investigated.
 - CI job for Linux.
-- Text in the internal menu and the autopilot display is not drawn on Linux yet.
+- Launcher and setup are not built on Linux.
+- Text in the internal menu and the autopilot display is not drawn yet, so the internal menu (F10) does not open.
+- `-autopilot` has no memory limit on Linux unless `NFSU_TEST_MEM_MB` is set: the shared code limits the address space there, and Mesa reserves more than the usual limit, which ends in a segfault.
 - Window, input, audio and graphics use the shared POSIX/SDL2 and OpenGL parts; their limits are listed in [macos.md](macos.md).

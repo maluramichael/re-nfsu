@@ -5,7 +5,7 @@ Pull requests are welcome. This is a one-person project, so reviews happen when 
 ## Before you start
 
 - **Small and focused:** one fix or feature per PR. For anything bigger than a bug fix, open an issue first so we can agree on the approach before you spend time on it.
-- **Good first areas:** ports (a native Linux build is wanted, see below), bug fixes, tests, documentation. The open items are listed in [docs/progress.md](docs/progress.md).
+- **Good first areas:** ports, bug fixes, tests, documentation. The open items are listed in [docs/progress.md](docs/progress.md).
 - **Questions and ideas:** the [Discord](https://malura.de/go/discord?ref=re-nfsu) or an issue.
 
 ## What a PR needs
@@ -27,4 +27,4 @@ By sending a PR you agree that your contribution is licensed under Apache-2.0, l
 
 ## Linux
 
-The engine's platform layer already has a POSIX and SDL2 side and the graphics run through an OpenGL 4.1 backend on macOS ([docs/macos.md](docs/macos.md), written in German). A Linux build has not been tried yet, so there is no supported target. A PR that adds one (a `tools/build-linux.sh` next to `tools/build-mac.sh`, fixes for what clang or gcc on Linux complains about, a CI job) is exactly the kind of contribution I am looking for.
+The Linux build ([docs/linux.md](docs/linux.md)) uses the same POSIX and SDL2 platform layer and OpenGL 4.1 backend as macOS ([docs/macos.md](docs/macos.md), written in German). Still open: a CI job and text in the internal menu and the autopilot display.
