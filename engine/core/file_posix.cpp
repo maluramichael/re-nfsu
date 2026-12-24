@@ -12,14 +12,15 @@
 #include <mach-o/dyld.h>
 #endif
 
+#include <algorithm>
 #include <cerrno>
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "core/file.h"
@@ -87,86 +88,68 @@ struct ResolvedPath {
     struct stat st = {};
 };
 
+ResolvedPath stat_path(const std::string& path) {
+    ResolvedPath result;
+    result.path = path;
+    result.exists = !path.empty() && ::stat(path.c_str(), &result.st) == 0;
+    return result;
+}
+
+bool is_dots(const std::string& part) {
+    return part == "." || part == "..";
+}
+
+// The components between the slashes. clean: no doubled separator, no "." and no "..".
+std::vector<std::string> split_path(const std::string& path, bool& clean) {
+    std::vector<std::string> parts;
+    clean = path.find("//") == std::string::npos;
+    size_t at = 0;
+    while (at < path.size()) {
+        const size_t next = std::min(path.find('/', at), path.size());
+        if (next > at) {
+            parts.push_back(path.substr(at, next - at));
+            if (is_dots(parts.back())) clean = false;
+        }
+        at = next + 1;
+    }
+    return parts;
+}
+
+// Appends the components to root, each as it is on disk. From the first missing one on they stay as given.
+std::string resolve_parts(const std::string& root, const std::vector<std::string>& parts) {
+    std::string resolved = root;
+    bool missing = false;
+    for (const std::string& part : parts) {
+        const std::string candidate = join_part(resolved, part);
+        if (missing || is_dots(part) || stat_path(candidate).exists) {
+            resolved = candidate;
+            continue;
+        }
+        const std::string match = find_ci(resolved, part);
+        missing = match.empty();
+        resolved = missing ? candidate : join_part(resolved, match);
+    }
+    return resolved;
+}
+
 // Converts backslashes to slashes, collapses repeated separators, and resolves existing components
 // case-insensitively (ASCII letters only) on file systems that do not do so themselves. "." and ".." stay in path
 // order so the OS resolves them after symlinks and checks missing or non-directory components itself. The trailing
 // slash is preserved.
 ResolvedPath resolve_path(const std::string& input) {
     std::string path = input;
-    for (char& c : path)
-        if (c == '\\') c = '/';
+    std::replace(path.begin(), path.end(), '\\', '/');
+    if (path.empty()) return {};
 
-    const bool absolute = !path.empty() && path[0] == '/';
-    const bool trailing_slash = !path.empty() && path.back() == '/';
-
-    std::vector<std::string> parts;
-    bool normalized = true;
-    size_t at = 0;
-    while (at < path.size()) {
-        if (path[at] == '/') {
-            if (at > 0 && path[at - 1] == '/') normalized = false;
-            ++at;
-            continue;
-        }
-        size_t next = path.find('/', at);
-        if (next == std::string::npos) next = path.size();
-        std::string part = path.substr(at, next - at);
-        at = next;
-        if (part == "." || part == "..") {
-            normalized = false;
-            parts.push_back(std::move(part));
-            continue;
-        }
-        parts.push_back(std::move(part));
+    bool clean = false;
+    const std::vector<std::string> parts = split_path(path, clean);
+    if (clean) {
+        const ResolvedPath as_given = stat_path(path);
+        if (as_given.exists) return as_given;
     }
-
-    ResolvedPath result;
-    if (normalized) {
-        struct stat st;
-        if (::stat(path.c_str(), &st) == 0) {
-            result.path = path;
-            result.exists = true;
-            result.st = st;
-            return result;
-        }
-    }
-
-    std::string resolved = absolute ? "/" : "";
-    bool missing = false;
-    for (const std::string& part : parts) {
-        if (part == "." || part == "..") {
-            resolved = join_part(resolved, part);
-            continue;
-        }
-        if (missing) {
-            resolved = join_part(resolved, part);
-            continue;
-        }
-        const std::string candidate = join_part(resolved, part);
-        struct stat st;
-        if (::stat(candidate.c_str(), &st) == 0) {
-            resolved = candidate;
-            continue;
-        }
-        const std::string match = find_ci(resolved, part);
-        if (match.empty()) {
-            missing = true;
-            resolved = join_part(resolved, part);
-        } else {
-            resolved = join_part(resolved, match);
-        }
-    }
-
-    if (resolved.empty() && !absolute && !path.empty()) resolved = ".";
-    if (trailing_slash && !resolved.empty() && resolved.back() != '/') resolved += '/';
-
-    result.path = resolved;
-    struct stat st;
-    if (!resolved.empty() && ::stat(resolved.c_str(), &st) == 0) {
-        result.exists = true;
-        result.st = st;
-    }
-    return result;
+    std::string resolved = resolve_parts(path.front() == '/' ? "/" : "", parts);
+    if (path.back() == '/' && resolved.back() != '/') resolved += '/';
+    return stat_path(resolved);
 }
 
 }  // namespace
@@ -221,28 +204,17 @@ bool remove_file(const std::string& path) {
 
 bool copy_file(const std::string& from, const std::string& to, bool overwrite) {
     if (!overwrite && file_exists(to)) return false;
-    std::FILE* in = std::fopen(native_path(from).c_str(), "rb");
+    const std::unique_ptr<std::FILE, int (*)(std::FILE*)> in(std::fopen(native_path(from).c_str(), "rb"), &std::fclose);
     if (!in) return false;
     FileWriter out(to);
-    if (!out.is_open()) {
-        std::fclose(in);
-        return false;
+    if (!out.is_open()) return false;
+    std::vector<char> buffer(size_t{64} * 1024);
+    while (!std::feof(in.get())) {
+        const size_t n = std::fread(buffer.data(), 1, buffer.size(), in.get());
+        if (std::ferror(in.get())) return false;
+        if (n > 0 && !out.write(buffer.data(), n)) return false;
     }
-    char buf[64 * 1024];
-    bool ok = true;
-    for (;;) {
-        const size_t n = std::fread(buf, 1, sizeof(buf), in);
-        if (n > 0 && !out.write(buf, n)) {
-            ok = false;
-            break;
-        }
-        if (n < sizeof(buf)) {
-            if (std::ferror(in)) ok = false;
-            break;
-        }
-    }
-    std::fclose(in);
-    return ok && out.close();
+    return out.close();
 }
 
 bool replace_file(const std::string& from, const std::string& to) {
