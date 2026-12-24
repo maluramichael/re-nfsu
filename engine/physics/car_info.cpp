@@ -276,10 +276,10 @@ std::vector<CarInfo> load_car_infos(const ChunkFile& globalb) {
     return cars;
 }
 
-const CarInfo& find_car_info(const std::vector<CarInfo>& cars, const std::string& name) {
+const CarInfo& find_car_info(const std::vector<CarInfo>& cars, std::string_view name) {
     for (const CarInfo& c : cars)
         if (c.name == name) return c;
-    throw std::runtime_error("Auto '" + name + "' steht nicht in GLOBALB.BUN (CarTypeInfo)");
+    throw std::runtime_error("Auto '" + std::string(name) + "' steht nicht in GLOBALB.BUN (CarTypeInfo)");
 }
 
 }  // namespace nfsu
