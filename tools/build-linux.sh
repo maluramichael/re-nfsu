@@ -11,7 +11,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 build="$root/.local/build-linux"
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release \
   ${ANVIL_DIR:+"-DFETCHCONTENT_SOURCE_DIR_ANVIL=$ANVIL_DIR"}
-cmake --build "$build" --parallel
+# A bare --parallel is an unlimited "make -j" with Makefiles.
+cmake --build "$build" --parallel "$(nproc)"
 if [ "${1:-}" = "-t" ]; then
   game=${NFSU_GAME_DIR:-$HOME/Games/nfsu}
   # No sound, memory limit for test runs: tests run without a window in the foreground.
