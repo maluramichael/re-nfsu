@@ -33,8 +33,7 @@ NFSU_TEST(gfx_cmdline_filter_detection) {
           "third non-empty argument is a filter (no trailing NUL)");
     check(cmdline_has_filter_argument(std::string("nfsu_test\0Global\0filter\0", 24)),
           "third non-empty argument is a filter");
-    check(!cmdline_has_filter_argument(std::string("nfsu_test\0Global\0\0", 18)),
-          "empty third argument is no filter");
+    check(!cmdline_has_filter_argument(std::string("nfsu_test\0Global\0\0", 18)), "empty third argument is no filter");
     check(!cmdline_has_filter_argument(std::string("nfsu_test\0Global\0\0other", 23)),
           "empty third argument followed by another argument is no filter");
 }

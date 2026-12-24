@@ -181,8 +181,7 @@ NFSU_TEST(file_copy_and_directories) {
     check(read_text_file(destination) == std::optional<std::string>("existing"),
           "refused copy leaves target untouched");
     check(copy_file(source, destination, true), "copy with overwrite replaces target");
-    check(read_text_file(destination) == std::optional<std::string>("copy me"),
-          "overwritten copy content matches");
+    check(read_text_file(destination) == std::optional<std::string>("copy me"), "overwritten copy content matches");
     check(!copy_file(dir.file("missing.txt"), dir.file("out.txt"), true), "copy with missing source fails");
     check(!file_exists(dir.file("out.txt")), "failed copy creates no target");
 
