@@ -141,6 +141,9 @@ void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye
     log_status(dt);
     if (!options_.particles) return;
     system_.set_viewers({eye});
+    car_inputs_.resize(cars.size());
+    for (size_t i = 0; i < cars.size(); ++i)
+        if (cars[i].vehicle) car_inputs_[i] = car_input(i, cars[i], eye);
     // Weltschritt 0x420b40: erst System B bewegen (0x421012), dann je Auto die Effekte (0x4210e3).
     step_accumulator_ += dt;
     int steps = 0;
@@ -150,7 +153,7 @@ void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye
         system_.update(kWorldStep);
         for (size_t i = 0; i < cars.size(); ++i) {
             if (!cars[i].vehicle) continue;
-            const CarFxInput in = car_input(i, cars[i], eye);
+            const CarFxInput& in = car_inputs_[i];
             if (in.camera_distance > 150.0f) continue;  // 0x421080: nur Autos unter 150 m (0x6b7c54)
             car_fx_->update(in, kWorldStep);
         }
@@ -214,7 +217,10 @@ void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float 
     const Mat4 view_proj = view * projection;
     const Vec3 right{view.m[0][0], view.m[1][0], view.m[2][0]};
     const Vec3 up{view.m[0][1], view.m[1][1], view.m[2][1]};
-    if (options_.particles) renderer_->draw_particles(device_, system_.build(right, up), view_proj);
+    if (options_.particles) {
+        system_.build_into(right, up, particle_batches_);
+        renderer_->draw_particles(device_, particle_batches_, view_proj);
+    }
 
     flare_quads_ = 0;
     const float focal_pixels = projection.m[0][0] * viewport_width * 0.5f;  // [Ansicht+0xc] (0x40dd00)
@@ -234,7 +240,7 @@ void RaceEffects::draw_flares(const Mat4& view, const Mat4& view_proj, float foc
     fv.up = up;
     fv.forward = forward;
     fv.focal_pixels = focal_pixels;
-    std::vector<FlareQuad> quads;
+    flare_quads_scratch_.clear();
     for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
         if (!cars_[i].vehicle) continue;
         const Mat4 world = cars_[i].vehicle->world_matrix();
@@ -244,15 +250,15 @@ void RaceEffects::draw_flares(const Mat4& view, const Mat4& view_proj, float foc
             l.direction = normalize(to_world_dir(world, m.direction));
             l.type = m.type;
             l.intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
-            build_flare(l, fv, quads);
+            build_flare(l, fv, flare_quads_scratch_);
         }
     }
     // LampFlares_Draw 0x544f30 für die Spieleransicht (Modus 0). Das Spiel geht nur die Lampen der Sektionen des
     // Grenzpolygons um die Kamera durch (0x544e90); hier alle der Strecke, die Abstandsgrenze (200 m) blendet aus.
-    for (const FlareLight& lamp : lamps_) build_flare(lamp, fv, quads);
-    flare_quads_ = quads.size();
+    for (const FlareLight& lamp : lamps_) build_flare(lamp, fv, flare_quads_scratch_);
+    flare_quads_ = flare_quads_scratch_.size();
     // 0x409b70: with light streaks the flares go into the fading target instead of the scene.
-    flare_layer([&] { renderer_->draw_flares(device_, quads, view_proj); });
+    flare_layer([&] { renderer_->draw_flares(device_, flare_quads_scratch_, view_proj); });
 }
 
 void RaceEffects::end_scene() {

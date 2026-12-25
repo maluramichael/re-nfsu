@@ -178,6 +178,21 @@ private:
         uint32_t packed_index_base = 0;
         uint32_t sequence = 0;  // tie-breaker that keeps the original order after std::sort
     };
+    struct CachedGroup {
+        const MeshGroup* group = nullptr;
+        const TextureMaterial* material = nullptr;
+        uint32_t texture_hash = 0;
+        bool blended = false;
+        bool drawable = false;
+    };
+    struct CachedModel {
+        WorldEffect base_effect = WorldEffect::World;
+        std::vector<CachedGroup> groups;
+#ifndef _WIN32
+        uint8_t bucket = 0xff;
+        uint32_t packed_index_base = 0;
+#endif
+    };
     struct Lamp {
         LampFlareInput input;
     };
@@ -191,6 +206,7 @@ private:
     void load_block(GfxDevice* device, TextureCache& textures, const ChunkFile& file);
     void resolve_models();
     void count_missing_textures(const TextureCache& textures);
+    void build_group_cache(const TextureCache& textures);
     bool section_wanted(int16_t id) const;
     void load_lamps(const ChunkFile& trackb);
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
@@ -211,6 +227,7 @@ private:
     void update_texture_animation(float seconds);
 
     std::unordered_map<uint32_t, std::unique_ptr<Model>> models_;
+    std::unordered_map<const Model*, CachedModel> group_cache_;
     std::unordered_map<int16_t, Section> sections_;
     std::vector<int16_t> section_ids_;  // Ladereihenfolge
     MaterialTable materials_;

@@ -290,6 +290,9 @@ public:
         state_->note_call();
         state_->api().glGenVertexArrays(1, &dummy_vao_);
         state_->bind_vao(dummy_vao_);
+        GLint ubo_align = 0;
+        gl.glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &ubo_align);
+        uniform_align_ = ubo_align > 0 ? uint32_t(ubo_align) : 1u;
         builtin_ = {};
         builtin_.alpha_func = static_cast<int>(CompareFunc::Always);
         vao_cache_.reserve(1024);
@@ -332,9 +335,9 @@ public:
         samplers_.clear();
         clear_vao_cache();
         destroy_uniform_pool();
-        stream_vbo_.reset();
-        stream_ibo16_.reset();
-        stream_ibo32_.reset();
+        stream_vbo_pool_ = {};
+        stream_ibo16_pool_ = {};
+        stream_ibo32_pool_ = {};
         back_target_.reset();
         back_depth_.reset();
         back_color_.reset();
@@ -708,6 +711,45 @@ public:
         state_->bind_uniform_buffer(int(slot), uniform_ids_[slot], offset, size);
     }
 
+    void bind_uniform_range(uint32_t slot, Buffer* buffer, uint32_t offset, uint32_t size) override {
+        if (slot >= 16) return;
+        GlBuffer* gl = to_gl_buffer(buffer);
+        if (!gl || gl->kind() != BufferKind::Uniform) return;
+        const uint32_t version = gl->uniform_version();
+        UniformUploadCache& cache = gl->uniform_upload_cache();
+        if (cache.pool_index < uniform_pool_.size() && cache.token != 0 && cache.version == version) {
+            UniformPoolEntry& e = uniform_pool_[cache.pool_index];
+            if (!e.free && e.token == cache.token && e.last_frame + kUniformFrames > uniform_generation_) {
+                const uint64_t epoch = state_->buffer_epoch();
+                uniform_buffers_[slot] = buffer;
+                uniform_offsets_[slot] = offset;
+                uniform_sizes_[slot] = size;
+                uniform_gl_[slot] = gl;
+                uniform_ids_[slot] = e.id;
+                uniform_versions_[slot] = version;
+                uniform_epochs_[slot] = epoch;
+                uniform_frames_[slot] = uniform_generation_;
+                uniform_active_mask_ |= (1u << slot);
+                state_->bind_uniform_buffer(int(slot), e.id, offset, size);
+                return;
+            }
+        }
+        // The buffer was updated without being uploaded in this frame; upload it whole, then bind the slice.
+        upload_uniform_slot(slot, buffer, gl, 0, 0, state_->buffer_epoch());
+        const UniformUploadCache& fresh = gl->uniform_upload_cache();
+        if (fresh.pool_index < uniform_pool_.size() && fresh.token != 0 && fresh.version == version) {
+            const UniformPoolEntry& e = uniform_pool_[fresh.pool_index];
+            if (!e.free && e.token == fresh.token) {
+                uniform_offsets_[slot] = offset;
+                uniform_sizes_[slot] = size;
+                uniform_ids_[slot] = e.id;
+                state_->bind_uniform_buffer(int(slot), e.id, offset, size);
+            }
+        }
+    }
+
+    uint32_t uniform_buffer_alignment() const override { return uniform_align_; }
+
     void draw(PrimitiveTopology topology, uint32_t first_vertex, uint32_t vertex_count,
               uint32_t instance_count) override {
         if (instance_count == 0 || vertex_count == 0) return;
@@ -747,21 +789,16 @@ public:
                         uint32_t instance_count) override {
         if (!pipeline_ || vertex_count == 0 || stride == 0) return;
         const uint32_t bytes = vertex_count * stride;
-        ensure_stream_vbo(bytes);
-        const GLuint prev = state_->array_buffer();
-        state_->bind_buffer(GL_ARRAY_BUFFER, stream_vbo_->id());
-        state_->note_call();
-        state_->api().glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(bytes), vertices, GL_STREAM_DRAW);
-        state_->bind_buffer(GL_ARRAY_BUFFER, prev);
+        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, BufferKind::Vertex, false, bytes, vertices);
         Buffer* prev_vb = vertex_buffers_[0];
         GlBuffer* prev_gl = vertex_gl_[0];
         GLuint prev_id = vertex_ids_[0];
         uint32_t prev_off = vertex_offsets_[0];
         uint32_t prev_stride = vertex_strides_[0];
         uint64_t prev_epoch = vertex_epochs_[0];
-        vertex_buffers_[0] = stream_vbo_.get();
-        vertex_gl_[0] = stream_vbo_.get();
-        vertex_ids_[0] = stream_vbo_->id();
+        vertex_buffers_[0] = vbuf;
+        vertex_gl_[0] = vbuf;
+        vertex_ids_[0] = vbuf->id();
         vertex_offsets_[0] = 0;
         vertex_strides_[0] = stride;
         vertex_epochs_[0] = state_->buffer_epoch();
@@ -782,27 +819,9 @@ public:
         if (!pipeline_ || vertex_count == 0 || index_count == 0 || stride == 0) return;
         const uint32_t vbytes = vertex_count * stride;
         const uint32_t ibytes = index_count * (index32 ? 4u : 2u);
-        ensure_stream_vbo(vbytes);
-        std::unique_ptr<GlBuffer>& ibuf_slot = index32 ? stream_ibo32_ : stream_ibo16_;
-        if (!ibuf_slot || ibuf_slot->size() < ibytes) {
-            ibuf_slot = std::make_unique<GlBuffer>(
-                BufferDesc{std::max(ibytes, 4096u), BufferKind::Index, BufferUsage::Dynamic, index32}, state_);
-        }
-        GlBuffer* ibuf = ibuf_slot.get();
-        {
-            const GLuint prev = state_->array_buffer();
-            state_->bind_buffer(GL_ARRAY_BUFFER, stream_vbo_->id());
-            state_->note_call();
-            state_->api().glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(vbytes), vertices, GL_STREAM_DRAW);
-            state_->bind_buffer(GL_ARRAY_BUFFER, prev);
-        }
-        {
-            const GLuint prev = state_->array_buffer();
-            state_->bind_buffer(GL_ARRAY_BUFFER, ibuf->id());
-            state_->note_call();
-            state_->api().glBufferSubData(GL_ARRAY_BUFFER, 0, GLsizeiptr(ibytes), indices);
-            state_->bind_buffer(GL_ARRAY_BUFFER, prev);
-        }
+        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, BufferKind::Vertex, false, vbytes, vertices);
+        GlBuffer* ibuf = acquire_stream(index32 ? stream_ibo32_pool_ : stream_ibo16_pool_, BufferKind::Index, index32,
+                                        ibytes, indices);
         Buffer* prev_vb = vertex_buffers_[0];
         GlBuffer* prev_gl = vertex_gl_[0];
         GLuint prev_id = vertex_ids_[0];
@@ -810,9 +829,9 @@ public:
         uint32_t prev_stride = vertex_strides_[0];
         uint64_t prev_epoch = vertex_epochs_[0];
         Buffer* prev_ib = index_buffer_;
-        vertex_buffers_[0] = stream_vbo_.get();
-        vertex_gl_[0] = stream_vbo_.get();
-        vertex_ids_[0] = stream_vbo_->id();
+        vertex_buffers_[0] = vbuf;
+        vertex_gl_[0] = vbuf;
+        vertex_ids_[0] = vbuf->id();
         vertex_offsets_[0] = 0;
         vertex_strides_[0] = stride;
         vertex_epochs_[0] = state_->buffer_epoch();
@@ -1050,6 +1069,52 @@ private:
                 uniform_free_.push_back(i);
             }
         }
+        retire_stream_pool(stream_vbo_pool_);
+        retire_stream_pool(stream_ibo16_pool_);
+        retire_stream_pool(stream_ibo32_pool_);
+    }
+
+    struct StreamPoolEntry {
+        std::unique_ptr<GlBuffer> buffer;
+        uint64_t last_frame = 0;
+        bool free = true;
+    };
+    struct StreamPool {
+        std::vector<StreamPoolEntry> entries;
+        std::vector<uint32_t> free_list;
+    };
+
+    GlBuffer* acquire_stream(StreamPool& pool, BufferKind kind, bool index32, uint32_t bytes, const void* data) {
+        uint32_t index = 0;
+        if (!pool.free_list.empty()) {
+            index = pool.free_list.back();
+            pool.free_list.pop_back();
+        } else {
+            StreamPoolEntry entry;
+            entry.buffer = std::make_unique<GlBuffer>(
+                BufferDesc{(std::max)(bytes, 256u), kind, BufferUsage::Dynamic, index32}, state_);
+            index = uint32_t(pool.entries.size());
+            pool.entries.push_back(std::move(entry));
+        }
+        StreamPoolEntry& entry = pool.entries[index];
+        entry.free = false;
+        entry.last_frame = uniform_generation_;
+        const GLuint prev = state_->array_buffer();
+        state_->bind_buffer(GL_ARRAY_BUFFER, entry.buffer->id());
+        state_->note_call();
+        state_->api().glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(bytes), data, GL_STREAM_DRAW);
+        state_->bind_buffer(GL_ARRAY_BUFFER, prev);
+        return entry.buffer.get();
+    }
+
+    void retire_stream_pool(StreamPool& pool) {
+        for (uint32_t i = 0; i < uint32_t(pool.entries.size()); ++i) {
+            StreamPoolEntry& e = pool.entries[i];
+            if (!e.free && e.last_frame + kUniformFrames <= uniform_generation_) {
+                e.free = true;
+                pool.free_list.push_back(i);
+            }
+        }
     }
 
     void upload_uniform_slot(uint32_t slot, Buffer* buffer, GlBuffer* gl, uint32_t offset, uint32_t size,
@@ -1092,6 +1157,12 @@ private:
             }
         }
         if (!cached) slice = uniform_upload(slot, gl->uniform_data() + offset, range_size);
+        if (offset == 0 && !cached) {
+            UniformUploadCache& cache = gl->uniform_upload_cache();
+            cache.pool_index = slice.pool_index;
+            cache.token = slice.token;
+            cache.version = version;
+        }
         uniform_ids_[slot] = slice.id;
         state_->bind_uniform_buffer(int(slot), slice.id, 0, 0);
     }
@@ -1315,14 +1386,6 @@ private:
         last_vao_layout_ = nullptr;
     }
 
-    void ensure_stream_vbo(uint32_t bytes) {
-        if (!stream_vbo_) {
-            const uint32_t cap = std::max(bytes, 65536u);
-            stream_vbo_ =
-                std::make_unique<GlBuffer>(BufferDesc{cap, BufferKind::Vertex, BufferUsage::Dynamic, false}, state_);
-        }
-    }
-
     std::shared_ptr<GlState> state_;
     bool debug_ = false;
     bool profile_ = false;
@@ -1338,6 +1401,7 @@ private:
     BuiltinData builtin_{};
     std::vector<UniformPoolEntry> uniform_pool_;
     std::vector<uint32_t> uniform_free_;
+    uint32_t uniform_align_ = 1;
     uint64_t uniform_token_ = 0;
     uint64_t uniform_generation_ = 1;
     uint32_t uniform_active_mask_ = 0;
@@ -1397,9 +1461,9 @@ private:
     GlCubeTexture* last_gl_cube_ = nullptr;
     uint64_t last_cube_epoch_ = 0;
     uint64_t texture_type_epoch_ = 0;
-    std::unique_ptr<GlBuffer> stream_vbo_;
-    std::unique_ptr<GlBuffer> stream_ibo16_;
-    std::unique_ptr<GlBuffer> stream_ibo32_;
+    StreamPool stream_vbo_pool_;
+    StreamPool stream_ibo16_pool_;
+    StreamPool stream_ibo32_pool_;
 
     uint64_t serial_ = 0;
     uint64_t frames_ = 0;
@@ -1594,6 +1658,8 @@ public:
     void set_texture(uint32_t, Texture*, const SamplerDesc&) override {}
     void set_cube_texture(uint32_t, CubeTexture*, const SamplerDesc&) override {}
     void set_constant_buffer(uint32_t, Buffer*, uint32_t, uint32_t) override {}
+    void bind_uniform_range(uint32_t, Buffer*, uint32_t, uint32_t) override {}
+    uint32_t uniform_buffer_alignment() const override { return 256; }
     void draw(PrimitiveTopology, uint32_t, uint32_t, uint32_t) override {}
     void draw_indexed(PrimitiveTopology, uint32_t, uint32_t, int32_t, uint32_t) override {}
     void draw_immediate(PrimitiveTopology, uint32_t, const void*, uint32_t, uint32_t) override {}

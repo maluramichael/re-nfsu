@@ -89,6 +89,9 @@ public:
     // Particles_DrawSystem 0x404110 ohne D3D: Ecken je Gruppe. right/up: Spalten 0 und 1 der Blickmatrix
     // (Kamera rechts und oben in Weltkoordinaten, 0x40416c..0x4041be).
     std::vector<ParticleBatch> build(Vec3 camera_right, Vec3 camera_up) const;
+    // Same as build, reusing the batch and vertex buffers in out across frames and merging adjacent
+    // groups that share a texture into one batch.
+    void build_into(Vec3 camera_right, Vec3 camera_up, std::vector<ParticleBatch>& out) const;
 
     size_t particle_count() const { return particle_count_; }
     size_t group_count() const;

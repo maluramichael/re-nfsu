@@ -398,7 +398,7 @@ void FrontEndScene::draw_wet(GfxDevice* device, const Model& model, GfxTexture* 
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 #else
     const Mat4 clip = world * view.view * view.projection;
-    shaders_->upload_world(clip, 0.0f, 0.0f);
+    shaders_->upload_world_batch(&clip, 1, 0.0f, 0.0f);
     const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
     model.bind_buffers(device);
     for (const MeshGroup& g : model.groups()) {
