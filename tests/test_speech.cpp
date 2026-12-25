@@ -70,7 +70,7 @@ NFSU_TEST_DATA(speech_player) {
     player.update();
     mixer.render(out.data(), 4410);
     bool heard = false;
-    for (int16_t s : out) heard = heard || s != 0;
+    for (const int16_t s : out) heard = heard || s != 0;
     check(heard, "the line is in the mix");
     // 277 lines of the original are all shorter than a minute.
     for (int i = 0; i < 600 && player.busy(); ++i) {

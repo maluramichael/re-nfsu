@@ -57,6 +57,8 @@ public:
     ~SpeechPlayer() { stop(); }
     SpeechPlayer(const SpeechPlayer&) = delete;
     SpeechPlayer& operator=(const SpeechPlayer&) = delete;
+    SpeechPlayer(SpeechPlayer&&) = delete;
+    SpeechPlayer& operator=(SpeechPlayer&&) = delete;
 
     // Queues the line of a cue. false: the table has nothing for it.
     bool say(const std::string& cue);
