@@ -25,7 +25,9 @@ public:
 private:
     GfxDevice* device_;
 #ifndef _WIN32
+    struct Scratch;
     std::unique_ptr<gfx::SpriteRenderer> sprite_;
+    std::unique_ptr<Scratch> scratch_;
 #endif
 };
 

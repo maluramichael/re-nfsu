@@ -37,14 +37,27 @@ using Vertex = gfx::SpriteVertex;
 constexpr float kScreenW = 640, kScreenH = 480;
 
 struct Quad {
-    GfxTexture* texture;
+    GfxTexture* texture = nullptr;
     Vertex v[4];
+    float depth = 0;
+    int order = 0;
+    int sequence = 0;
 };
 
-struct DrawItem {
-    float depth;
-    int order;
-    std::vector<Quad> quads;
+struct CachedGlyph {
+    float x0, y0, x1, y1;
+    float u0, v0, u1, v1;
+};
+
+struct StringLayout {
+    std::u16string text;
+    const frontend::Font* font = nullptr;
+    GfxTexture* texture = nullptr;
+    float sx = 0, sy = 0;
+    int justification = 0;
+    int leading = 0;
+    std::vector<CachedGlyph> glyphs;
+    bool valid = false;
 };
 
 // Farbe B, G, R, A (0..255) -> D3DCOLOR (wie frontend/feng_renderer.cpp).
@@ -84,7 +97,7 @@ bool chain_visible(const HudScreen& s, int object) {
 }
 
 void image_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
-                 const ScreenRect& area, std::vector<Quad>& out) {
+                 const ScreenRect& area, float depth, int order, int& sequence, std::vector<Quad>& out) {
     const FengObject& o = s.package().objects[i];
     const ObjectData d = s.data(i);
     GfxTexture* const fallback = a.textures->find(0);
@@ -117,6 +130,9 @@ void image_quads(const HudScreen& s, int i, const WorldTransform& w, const front
     const Mapper m(w, area);
     Quad q;
     q.texture = tex;
+    q.depth = depth;
+    q.order = order;
+    q.sequence = sequence++;
     m.put(q.v[0], -hx, -hy, col[0], u0, v0);
     m.put(q.v[1], hx, -hy, col[1], u1, v0);
     m.put(q.v[2], hx, hy, col[2], u1, v1);
@@ -149,7 +165,8 @@ std::vector<std::u16string> split_lines(const std::u16string& text) {
 }
 
 void string_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
-                  const ScreenRect& area, std::vector<Quad>& out) {
+                  const ScreenRect& area, float depth, int order, int& sequence, std::vector<Quad>& out,
+                  StringLayout& cache) {
     const FengObject& o = s.package().objects[i];
     if (o.resource < 0 || size_t(o.resource) >= s.package().resources.size() || !a.fonts) return;
     const Font* font = frontend::find_font(*a.fonts, s.package().resources[o.resource].name_hash);
@@ -158,70 +175,105 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
     uint32_t tex_w = 0, tex_h = 0;
     texture_size(tex, tex_w, tex_h);
     if (tex_w == 0 || tex_h == 0) return;
-    const float tw = float(tex_w), th = float(tex_h);
     const ObjectData d = s.data(i);
-    const std::vector<std::u16string> lines = split_lines(frontend::object_text(o, s.player().state(i), a.language));
-    const float step = font->line_height + float(o.leading);
-    const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
-    float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
     const float sx = d.f(off::Size), sy = d.f(off::Size + 1);
+    const std::u16string text = frontend::object_text(o, s.player().state(i), a.language);
+    if (!cache.valid || cache.text != text || cache.font != font || cache.texture != tex || cache.sx != sx ||
+        cache.sy != sy || cache.justification != int(o.justification) || cache.leading != int(o.leading)) {
+        cache.text = text;
+        cache.font = font;
+        cache.texture = tex;
+        cache.sx = sx;
+        cache.sy = sy;
+        cache.justification = int(o.justification);
+        cache.leading = int(o.leading);
+        cache.glyphs.clear();
+        const float tw = float(tex_w), th = float(tex_h);
+        const std::vector<std::u16string> lines = split_lines(text);
+        const float step = font->line_height + float(o.leading);
+        const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
+        float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
+        for (const std::u16string& line : lines) {
+            const float lw = font->line_width(line);
+            float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
+            for (char16_t c : line) {
+                const frontend::Glyph* g = font->find(c);
+                if (!g) continue;
+                if (g->width > 0 && g->height > 0) {
+                    // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
+                    const float x0 = x + g->x_offset, y0 = y + g->y_offset;
+                    const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
+                    const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
+                    cache.glyphs.push_back({x0 * sx, y0 * sy, x1 * sx, y1 * sy, uv.u0, uv.v0, uv.u1, uv.v1});
+                }
+                x += g->advance;
+            }
+            y += step;
+        }
+        cache.valid = true;
+    }
     const Color color = to_d3d(w.color);
     const Mapper m(w, area);
-    for (const std::u16string& line : lines) {
-        const float lw = font->line_width(line);
-        float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
-        for (char16_t c : line) {
-            const frontend::Glyph* g = font->find(c);
-            if (!g) continue;
-            if (g->width > 0 && g->height > 0) {
-                // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
-                const float x0 = x + g->x_offset, y0 = y + g->y_offset;
-                const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
-                const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
-                const float u0 = uv.u0, v0 = uv.v0, u1 = uv.u1, v1 = uv.v1;
-                Quad q;
-                q.texture = tex;
-                m.put(q.v[0], x0 * sx, y0 * sy, color, u0, v0);
-                m.put(q.v[1], x1 * sx, y0 * sy, color, u1, v0);
-                m.put(q.v[2], x1 * sx, y1 * sy, color, u1, v1);
-                m.put(q.v[3], x0 * sx, y1 * sy, color, u0, v1);
-                out.push_back(q);
-            }
-            x += g->advance;
-        }
-        y += step;
+    for (const CachedGlyph& g : cache.glyphs) {
+        Quad q;
+        q.texture = tex;
+        q.depth = depth;
+        q.order = order;
+        q.sequence = sequence++;
+        m.put(q.v[0], g.x0, g.y0, color, g.u0, g.v0);
+        m.put(q.v[1], g.x1, g.y0, color, g.u1, g.v0);
+        m.put(q.v[2], g.x1, g.y1, color, g.u1, g.v1);
+        m.put(q.v[3], g.x0, g.y1, color, g.u0, g.v1);
+        out.push_back(q);
     }
 }
 
 }  // namespace
 
 #ifndef _WIN32
+struct HudRenderer::Scratch {
+    std::vector<Quad> quads;
+    std::vector<gfx::SpriteVertex> batch;
+    std::vector<StringLayout> strings;
+};
+
 HudRenderer::HudRenderer(GfxDevice* device) : device_(device) {}
 #endif
 
 void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area) {
     if (!assets.textures) return;
-    std::vector<DrawItem> items;
+#ifndef _WIN32
+    if (!scratch_) scratch_ = std::make_unique<Scratch>();
+    std::vector<Quad>& quads = scratch_->quads;
+    std::vector<StringLayout>& strings = scratch_->strings;
+    strings.resize(screen.object_count());
+#else
+    std::vector<Quad> quads;
+    std::vector<StringLayout> strings(screen.object_count());
+#endif
+    quads.clear();
+    int sequence = 0;
     for (size_t i = 0; i < screen.object_count(); ++i) {
         const FengObject& o = screen.package().objects[i];
         if (o.type != ObjectType::Image && o.type != ObjectType::ColoredImage && o.type != ObjectType::String) continue;
         if (!chain_visible(screen, int(i))) continue;
         const WorldTransform w = screen.world(int(i));
         if (w.color[3] <= 0.5f) continue;  // 0x4f5d80 übergeht Objekte mit Alpha 0
-        DrawItem item{w.depth, int(i), {}};
         if (o.type == ObjectType::String)
-            string_quads(screen, int(i), w, assets, area, item.quads);
+            string_quads(screen, int(i), w, assets, area, w.depth, int(i), sequence, quads, strings[i]);
         else
-            image_quads(screen, int(i), w, assets, area, item.quads);
-        if (!item.quads.empty()) items.push_back(std::move(item));
+            image_quads(screen, int(i), w, assets, area, w.depth, int(i), sequence, quads);
     }
-    std::sort(items.begin(), items.end(), [](const DrawItem& a, const DrawItem& b) {
-        return a.depth != b.depth ? a.depth > b.depth : a.order > b.order;
+    std::sort(quads.begin(), quads.end(), [](const Quad& a, const Quad& b) {
+        if (a.depth != b.depth) return a.depth > b.depth;
+        if (a.order != b.order) return a.order > b.order;
+        return a.sequence < b.sequence;
     });
 
 #ifndef _WIN32
     if (!sprite_) sprite_ = std::make_unique<gfx::SpriteRenderer>(*device_, true, gfx::SpriteMode::Modulate);
-    std::vector<Vertex> batch;
+    std::vector<gfx::SpriteVertex>& batch = scratch_->batch;
+    batch.clear();
     GfxTexture* batch_texture = nullptr;
     const render::SamplerDesc sampler = gfx::clamp_sampler(render::Filter::Linear);
     auto flush = [&]() {
@@ -229,14 +281,12 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
         sprite_->draw(batch_texture, sampler, batch.data(), uint32_t(batch.size()));
         batch.clear();
     };
-    for (const DrawItem& item : items) {
-        for (const Quad& q : item.quads) {
-            if (q.texture != batch_texture) {
-                flush();
-                batch_texture = q.texture;
-            }
-            batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
+    for (const Quad& q : quads) {
+        if (q.texture != batch_texture) {
+            flush();
+            batch_texture = q.texture;
         }
+        batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
     }
     flush();
 #else
@@ -246,6 +296,7 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
     // Vierecke mit gleicher Textur in einer Dreiecksliste zeichnen: gleiche Dreiecke in gleicher
     // Reihenfolge, aber ein Zeichenaufruf statt einem je Viereck.
     std::vector<Vertex> batch;
+    batch.reserve(quads.size() * 6);
     GfxTexture* batch_texture = nullptr;
     auto flush = [&]() {
         if (batch.empty()) return;
@@ -253,14 +304,12 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
         d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(Vertex));
         batch.clear();
     };
-    for (const DrawItem& item : items) {
-        for (const Quad& q : item.quads) {
-            if (q.texture != batch_texture) {
-                flush();
-                batch_texture = q.texture;
-            }
-            batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
+    for (const Quad& q : quads) {
+        if (q.texture != batch_texture) {
+            flush();
+            batch_texture = q.texture;
         }
+        batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
     }
     flush();
     d->SetTexture(0, nullptr);

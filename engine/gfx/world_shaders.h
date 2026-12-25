@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 #include "core/math.h"
 #ifdef _WIN32
@@ -84,6 +85,18 @@ public:
                                 float uv_shift_v);
     void upload_bone_batch(const Mat4* clips, const Vec3* local_eyes, uint32_t count);
 
+    // Per-pass arena: all batch blocks for one program are staged into one CPU buffer, uploaded once,
+    // and bound per draw with bind_uniform_range.
+    void arena_reset();
+    uint32_t arena_add_world(Program p, const Mat4* clips, uint32_t count, float uv_shift_u, float uv_shift_v);
+    uint32_t arena_add_headlight(Program p, const Mat4* clips, const Mat4* lamp_clips, uint32_t count, float uv_shift_u,
+                                 float uv_shift_v);
+    uint32_t arena_add_bone(Program p, const Mat4* clips, const Vec3* local_eyes, uint32_t count);
+    void arena_upload(Program p);
+    render::Buffer* arena_buffer(Program p) const { return arenas_[p].buffer.get(); }
+    uint32_t arena_block_size(Program p) const { return arenas_[p].block_size; }
+    uint32_t arena_used(Program p) const { return arenas_[p].used; }
+
     bool ensure_reflection_target(render::Device* device);
     render::Texture* reflection_texture() const { return reflection_.get(); }
     render::RenderTarget* reflection_target() const { return reflection_target_.get(); }
@@ -99,6 +112,15 @@ private:
     std::unique_ptr<render::Buffer> world_params_;
     std::unique_ptr<render::Buffer> headlight_params_;
     std::unique_ptr<render::Buffer> bone_params_;
+    struct Arena {
+        std::vector<uint8_t> bytes;
+        uint32_t used = 0;
+        uint32_t block_size = 0;
+        uint32_t stride = 0;
+        std::unique_ptr<render::Buffer> buffer;
+        uint32_t buffer_capacity = 0;
+    };
+    std::array<Arena, ProgramCount> arenas_;
     std::unique_ptr<render::Texture> ramp_;
     std::unique_ptr<render::Texture> reflection_;
     std::unique_ptr<render::Texture> reflection_depth_;

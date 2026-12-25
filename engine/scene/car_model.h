@@ -11,6 +11,7 @@
 #include "assets/texture_pack.h"
 #include "core/math.h"
 #include "gfx/car_lighting.h"
+#include "gfx/car_mesh.h"
 #include "gfx/gfx_device.h"
 #include "gfx/surface_look.h"
 #ifdef _WIN32
@@ -210,6 +211,11 @@ private:
 #endif
     std::vector<std::unique_ptr<CarMesh>> meshes_;
     std::vector<Piece> pieces_;
+    mutable bool harmonics_valid_ = false;
+    mutable Vec3 harmonics_forward_;
+    mutable CarLightingScene harmonics_lighting_ = CarLightingScene::InGame;
+    mutable HarmonicCoeffs harmonics_world_;
+    mutable std::vector<CarDrawParams> params_;
 };
 
 }  // namespace nfsu

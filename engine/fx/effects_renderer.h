@@ -7,6 +7,7 @@
 // Partikel: Tiefentest an, Tiefe schreiben aus (0x4041ea ZWRITEENABLE 0, danach 0x40497c wieder 1), Mischen
 // immer an (0x40488e SetRenderState(0x1b, 1) vor jedem DrawIndexedPrimitive), Dreiecksliste mit 300 Vierecken je
 // Aufruf aus 30 wechselnden Puffern (0x7187b4 % 0x1e); hier ein Aufruf je Gruppe mit DrawIndexedPrimitiveUP.
+#include <array>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -53,6 +54,7 @@ private:
     std::unique_ptr<render::Buffer> view_proj_;
     render::VertexLayout layout_;
     render::SamplerDesc sampler_;
+    std::array<std::vector<ParticleVertex>, 3> flare_vertices_;
 #endif
     TextureCache textures_;
     std::unordered_map<uint32_t, TextureMaterial> materials_;

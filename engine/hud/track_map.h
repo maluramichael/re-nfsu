@@ -88,7 +88,9 @@ public:
     void update(const HudState& state, float dt_seconds);
 
     std::vector<MapVertex> map_polygon(const HudState& state) const;  // 0x58f090
-    std::vector<MapIcon> icons(const HudState& state) const;          // 0x58f640 je Symbol
+    void map_polygon(const HudState& state, std::vector<MapVertex>& out) const;
+    std::vector<MapIcon> icons(const HudState& state) const;  // 0x58f640 je Symbol
+    void icons(const HudState& state, std::vector<MapIcon>& out) const;
     const MapModeRow& row() const { return *row_; }
     uint16_t radar_angle() const { return radar_; }
 

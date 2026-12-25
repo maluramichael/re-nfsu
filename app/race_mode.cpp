@@ -451,13 +451,13 @@ void RaceSession::update(float dt) {
     target.wrong_way = sim_->race().racer(0).wrong_way;
     chase_->update(target, game_dt);
 
-    std::vector<fx::EffectsCar> fx_cars;
+    fx_cars_.clear();
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         fx::EffectsCar c;
         c.vehicle = sim_->car_visible(k) ? sim_->racer(k).vehicle.get() : nullptr;  // ausgeschieden: keine Effekte
         c.human = k == 0;
         c.brake = sim_->racer(k).last_controls.brake;
-        fx_cars.push_back(c);
+        fx_cars_.push_back(c);
     }
     if (const Traffic* traffic = sim_->traffic())
         for (size_t i = 0; i < traffic->size(); ++i) {
@@ -466,9 +466,9 @@ void RaceSession::update(float dt) {
             c.vehicle = traffic->visible(i) ? t.vehicle.get() : nullptr;
             c.brake = t.state == TrafficState::Hit || t.target < t.speed - 0.5f ? 1.0f : 0.0f;
             c.traffic = true;
-            fx_cars.push_back(c);
+            fx_cars_.push_back(c);
         }
-    fx_->update(game_dt, fx_cars, chase_->eye(), chase_->view());
+    fx_->update(game_dt, fx_cars_, chase_->eye(), chase_->view());
     for (const BodyContact& c : sim_->take_body_contacts()) fx_->contact(c);
 
     const float throttle = sim_->drag()        ? sim_->racer(0).last_controls.throttle

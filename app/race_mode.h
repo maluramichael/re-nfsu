@@ -95,6 +95,7 @@ private:
     PlayerInput input_;
     VehicleControls controls_;
     audio::RaceSoundInput sound_;  // sammelt die Ereignisse eines Bilds
+    std::vector<fx::EffectsCar> fx_cars_;
 
     // Uhr der Anzeige in Sekunden (0x73ad34 * 0.00025). Beginnt über 0, weil 0 dort "nicht gesetzt" heißt.
     double clock_ = 1.0;

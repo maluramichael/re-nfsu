@@ -954,19 +954,26 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
     if (scene.shadow) draw_shadow(device, textures, scene, pose);
 
     // Lichtaufbau einmal je Auto in der Welt (PathB 0x542e40), dann je Teil in dessen Raum (0x542400, 0x542c20).
-    const HarmonicCoeffs world_sh = studio_harmonics_world(scene.forward(), scene.lighting);
+    const Vec3 forward = scene.forward();
+    if (!harmonics_valid_ || harmonics_forward_.x != forward.x || harmonics_forward_.y != forward.y ||
+        harmonics_forward_.z != forward.z || harmonics_lighting_ != scene.lighting) {
+        harmonics_world_ = studio_harmonics_world(forward, scene.lighting);
+        harmonics_forward_ = forward;
+        harmonics_lighting_ = scene.lighting;
+        harmonics_valid_ = true;
+    }
     const Vec3 eye = scene.eye();
-    std::vector<CarDrawParams> params(pieces_.size());
+    params_.resize(pieces_.size());
     for (size_t i = 0; i < pieces_.size(); ++i) {
         const CarPiece& info = pieces_[i].info;
         const Mat4 local =
             info.wheel >= 0 ? car_wheel_matrix(info, wheel_mounts_[info.wheel], pose.wheels[info.wheel]) : info.local;
-        CarDrawParams& p = params[i];
+        CarDrawParams& p = params_[i];
         p.world = local * pose.body;
         p.view = scene.view;
         p.projection = scene.projection;
         const Mat4 frame = rigid(p.world);
-        p.rig.harmonic = sh_to_local(world_sh, frame);
+        p.rig.harmonic = sh_to_local(harmonics_world_, frame);
         p.rig.local_eye = local_eye_position(frame, eye);
         p.reflections = scene.environment != nullptr;
     }
@@ -980,7 +987,7 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
     // Textur).
     for (bool translucent : {false, true})
         for (size_t i = 0; i < pieces_.size(); ++i)
-            pieces_[i].mesh->draw(device, textures, params[i], pieces_[i].info.looks, translucent);
+            pieces_[i].mesh->draw(device, textures, params_[i], pieces_[i].info.looks, translucent);
     end_car_pass(device);
 #ifndef _WIN32
     device->restore_state(saved);
