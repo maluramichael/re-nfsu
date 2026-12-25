@@ -20,6 +20,9 @@ struct WallOverlay::NativeResources {
     render::VertexLayout layout;
 
     explicit NativeResources(render::Device* dev) : device(dev), serial(dev->serial()) {
+        layout = render::VertexLayout({{0, 0, offsetof(Vertex, x), 3, render::AttributeType::Float, false, 0},
+                                       {4, 0, offsetof(Vertex, color), 4, render::AttributeType::UByteBGRA, true, 0}},
+                                      {{0, sizeof(Vertex)}});
         static const char* const kVs = R"GLSL(
 layout(std140) uniform OverlayParams {
     mat4 clip;
@@ -38,9 +41,6 @@ void main() {
     render_out(v_color);
 }
 )GLSL";
-        layout = render::VertexLayout({{0, 0, offsetof(Vertex, x), 3, render::AttributeType::Float, false, 0},
-                                       {4, 0, offsetof(Vertex, color), 4, render::AttributeType::UByteBGRA, true, 0}},
-                                      {{0, sizeof(Vertex)}});
         program = gfx::make_program(*device, kVs, kFs, {{"a_position", 0}, {"a_color0", 4}}, {{"OverlayParams", 0}});
         render::PipelineDesc pd;
         pd.program = program.get();

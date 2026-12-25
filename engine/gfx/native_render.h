@@ -24,5 +24,12 @@ render::SamplerDesc wrap_sampler(render::Filter filter, render::MipFilter mip = 
 // are the rows of the game matrix, so dot(v, column_i) computes v * M like the D3D shaders did.
 void upload_mat4_row(float out[16], const float m[4][4]);
 
+// Game modules cache GL resources per render device in static maps keyed by the device serial. Before a
+// device's GL context goes away, Device calls notify_device_destroyed so those maps release their GL
+// objects while the context is still current.
+using DeviceCleanup = void (*)(const render::Device*);
+void register_device_cleanup(DeviceCleanup cleanup);
+void notify_device_destroyed(const render::Device* device);
+
 }  // namespace nfsu::gfx
 #endif
