@@ -369,6 +369,10 @@ public:
         if (!surface) return D3DERR_INVALIDCALL;
         rt_ = static_cast<SurfaceImpl*>(surface);
         target_dirty_ = true;
+        // Direct3D 9 sets viewport and scissor rectangle to the whole new target; the half size targets of the
+        // speed blur rely on it.
+        st_.viewport = {0, 0, rt_->width(), rt_->height(), 0.0f, 1.0f};
+        st_.scissor = {0, 0, int(rt_->width()), int(rt_->height())};
         return D3D_OK;
     }
     HRESULT GetDepthStencilSurface(IDirect3DSurface9** surface) override {

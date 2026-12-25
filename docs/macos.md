@@ -50,6 +50,7 @@ Die Engine zeichnet ausschließlich über `IDirect3DDevice9` (Festfunktion plus 
 - Die Festfunktion (Beleuchtung, Textur-Stufe 0, Nebel, Alphatest) übernimmt ein Ubershader.
 - Texturen: A8R8G8B8, X8R8G8B8, DXT1, DXT3, DXT5 (S3TC), Rendertexturen und Cubemaps. Abfragen (Occlusion) laufen über `GL_SAMPLES_PASSED`.
 - Mit `NFSU_GL_DEBUG=1` prüft `gl_check` nach jedem Aufruf auf GL-Fehler.
+- `SetRenderTarget` sets viewport and scissor rectangle to the whole new target, as Direct3D 9 does. Without it the half size passes of the speed blur draw one quadrant and the composite lays it, twice as large, over the picture (test `gfx_render_target_sets_viewport`, which runs against real Direct3D 9 on Windows).
 
 Gelernt: Eine Tiefenfläche als `DEPTH_STENCIL_ATTACHMENT` anhängen und danach `DEPTH_ATTACHMENT` auf 0 setzen löst die Tiefe wieder. Tiefe und Schablone getrennt anhängen.
 

@@ -195,6 +195,7 @@
   "gfx_cmdline_filter_detection",
   "gfx_no_device_only",
   "gfx_null_device_for_unseen_runs",
+  "gfx_render_target_sets_viewport",
   "gfx_visible_share",
   "hash_string",
   "hud_language",
