@@ -1,7 +1,6 @@
 #pragma once
-// Small helpers shared by the native (non-Windows) game rendering modules. Not part of the backend-neutral
+// Small helpers shared by the native (non-D3D9) game rendering modules. Not part of the backend-neutral
 // renderer: these just remove repeated program/buffer boilerplate from game modules.
-#ifndef _WIN32
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
@@ -32,4 +31,3 @@ void register_device_cleanup(DeviceCleanup cleanup);
 void notify_device_destroyed(const render::Device* device);
 
 }  // namespace nfsu::gfx
-#endif

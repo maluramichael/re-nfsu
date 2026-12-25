@@ -6,7 +6,7 @@
 #include <unordered_map>
 
 #include "gfx/texture_cache.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/shader.h"
 #include "shaders/car_ps.h"
 #include "shaders/car_vs.h"
@@ -22,7 +22,7 @@ namespace {
 
 constexpr uint32_t kStride = 36;
 
-#ifdef _WIN32
+#if NFSU_D3D9
 // 36-Byte-Vertex: float3 Position, float3 Normale, D3DCOLOR, float2 UV (Caliko06 car_assets.md Abschnitt 3).
 // Gleiches FVF wie car.efx (FVF = XYZ | NORMAL | DIFFUSE | TEX1); die Vertexfarbe liest car.efx nicht.
 constexpr DWORD kFvf = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX1;
@@ -42,7 +42,7 @@ void upload(T* buffer, const void* data, size_t bytes) {
 
 }  // namespace
 
-#ifdef _WIN32
+#if NFSU_D3D9
 std::unique_ptr<ShaderProgram> make_car_program(IDirect3DDevice9* device) {
     return std::make_unique<ShaderProgram>(device, g_car_vs, g_car_ps);
 }

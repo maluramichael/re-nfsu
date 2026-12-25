@@ -18,7 +18,7 @@
 #include "gfx/car_environment.h"
 #include "gfx/car_mesh.h"
 #include "gfx/car_skin.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/shader.h"
 #else
 #include "gfx/native_render.h"
@@ -721,7 +721,7 @@ struct ShadowVertex {
     float u, v;
 };
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 constexpr const char* kShadowVs = R"GLSL(
 layout(std140) uniform ShadowTransform {
     mat4 clip;
@@ -874,7 +874,7 @@ CarAssembly assemble_car(const CarCatalog& catalog, const std::string& car, cons
     return Builder(catalog, car, options).build();
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 CarScene CarScene::from_device(IDirect3DDevice9* device) {
     CarScene s;
     device->GetTransform(D3DTS_VIEW, reinterpret_cast<D3DMATRIX*>(&s.view));
@@ -925,7 +925,7 @@ CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly&
       shadow_texture_front_end_(assembly.shadow_texture_front_end),
       neon_(assembly.neon),
       wheel_mounts_(assembly.wheel_mounts)
-#ifdef _WIN32
+#if NFSU_D3D9
       ,
       program_(make_car_program(device))
 #endif
@@ -938,7 +938,7 @@ CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly&
 
 CarModel::~CarModel() = default;
 
-#ifdef _WIN32
+#if NFSU_D3D9
 void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const {
     CarPose pose;
     pose.body = world;
@@ -947,7 +947,7 @@ void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, cons
 #endif
 
 void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const {
-#ifdef _WIN32
+#if NFSU_D3D9
     device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&scene.view));
     device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&scene.projection));
 #endif
@@ -977,7 +977,7 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
         p.rig.local_eye = local_eye_position(frame, eye);
         p.reflections = scene.environment != nullptr;
     }
-#ifdef _WIN32
+#if NFSU_D3D9
     begin_car_pass(device, *program_, scene.environment ? scene.environment->texture() : nullptr);
 #else
     const render::StateSnapshot saved = device->save_state();
@@ -989,7 +989,7 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
         for (size_t i = 0; i < pieces_.size(); ++i)
             pieces_[i].mesh->draw(device, textures, params_[i], pieces_[i].info.looks, translucent);
     end_car_pass(device);
-#ifndef _WIN32
+#if !NFSU_D3D9
     device->restore_state(saved);
 #endif
 }
@@ -1036,7 +1036,7 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
             for (uint16_t q : {a, b, d, a, d, c}) idx[n++] = q;
         }
 
-#ifdef _WIN32
+#if NFSU_D3D9
     // world.efx (Technik world_fixed): Farbe und Alpha = Textur * Vertexfarbe * 2, Alphablending, ohne Tiefenschreiben.
     DWORD saved[8];
     const D3DRENDERSTATETYPE states[8] = {D3DRS_LIGHTING,        D3DRS_ALPHABLENDENABLE, D3DRS_ZWRITEENABLE,

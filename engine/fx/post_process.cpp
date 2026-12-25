@@ -4,7 +4,7 @@
 #include <cstddef>
 
 #include "core/log.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/shader.h"
 #else
 #include "gfx/native_render.h"
@@ -21,13 +21,13 @@ constexpr float kByteToWeight = 1.0f / 255.0f;
 constexpr DWORD kStreakFade = 0x008296b4;  // 0x409bca: D3DRS_BLENDFACTOR of the fading pass
 constexpr float kStreakStep = 1.0f / 60.0f;
 
-#ifdef _WIN32
+#if NFSU_D3D9
 constexpr DWORD kFilterFvf = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX4;
 #endif
 
 }  // namespace
 
-#ifdef _WIN32
+#if NFSU_D3D9
 PostProcess::PostProcess(GfxDevice* device) : device_(device) {
     filter_ = std::make_unique<ShaderProgram>(device, g_filter_vs, g_filter_ps);
 }

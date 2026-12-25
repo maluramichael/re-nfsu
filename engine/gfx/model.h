@@ -7,7 +7,7 @@
 #include "assets/texture_material.h"
 #include "core/math.h"
 #include "gfx/gfx_device.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
 #else
@@ -49,7 +49,7 @@ enum class WorldPass { Opaque, Blended };
 class Model {
 public:
     Model(GfxDevice* device, const Solid& solid);
-#ifndef _WIN32
+#if !NFSU_D3D9
     // City packs all static geometry into shared buffers (scene/world_pack.h) and only keeps the
     // Model metadata; no per-model GPU buffers are created when create_buffers is false.
     Model(GfxDevice* device, const Solid& solid, bool create_buffers);
@@ -57,7 +57,7 @@ public:
 
     static bool supports(const Solid& solid);
 
-#ifdef _WIN32
+#if NFSU_D3D9
     // Autos und Teile ohne Materialtabelle: Licht über Normalen, kein Alphatest.
     // Mit materials (Frontend-Szene, scene/fe_scene.h): je Gruppe Alphatest (ALPHAREF 0xaa) bzw. Mischen nach dem
     // Texturrecord; pass wählt undurchsichtige oder gemischte Gruppen (gemischte ohne Tiefenschreiben).
@@ -84,7 +84,7 @@ public:
     const std::vector<uint32_t>& texture_hashes() const { return texture_hashes_; }
 
 private:
-#ifdef _WIN32
+#if NFSU_D3D9
     void bind(GfxDevice* device, const Mat4& world) const;
     ComPtr<IDirect3DVertexBuffer9> vertices_;
     ComPtr<IDirect3DIndexBuffer9> indices_;
@@ -97,7 +97,7 @@ private:
 #endif
     bool lit_ = false;
     uint32_t mesh_flags_ = 0;
-#ifdef _WIN32
+#if NFSU_D3D9
     uint32_t vertex_count_ = 0;
 #endif
     uint32_t stride_ = 0;
@@ -105,7 +105,7 @@ private:
     std::vector<uint32_t> texture_hashes_;
 };
 
-#ifdef _WIN32
+#if NFSU_D3D9
 // Gemeinsame Zustände der festen Pipeline: Tiefe, Licht, Texturfilter.
 void setup_fixed_function(GfxDevice* device);
 #endif

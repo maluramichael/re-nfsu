@@ -6,7 +6,7 @@
 #include "core/log.h"
 #include "gfx/color.h"
 #include "platform/os.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "gfx/native_sprite.h"
 #endif
@@ -17,7 +17,7 @@ namespace {
 constexpr UINT kMidW = 160, kMidH = 120, kSmallW = 32, kSmallH = 24;
 constexpr uint32_t kDarken = color_xrgb(96, 96, 96);  // eigene Festlegung: Rand deutlich dunkler als das Bild
 
-#ifdef _WIN32
+#if NFSU_D3D9
 struct Vertex {
     float x, y, z, rhw;
     D3DCOLOR color;
@@ -48,7 +48,7 @@ std::vector<RECT> strips(const ScreenRect& inner, int w, int h) {
 }
 }  // namespace
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 namespace {
 
 render::Texture* create_color_target(render::Device* device, uint32_t w, uint32_t h) {

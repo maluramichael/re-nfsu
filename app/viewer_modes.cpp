@@ -92,7 +92,7 @@ void TrackViewer::draw() {
         environment_->render(
             d3d, view.eye, view.view,
             [&](const Mat4& v, const Mat4& p, int) {
-#ifdef _WIN32
+#if NFSU_D3D9
                 setup_fixed_function(d3d);
 #endif
                 CityView face = view;
@@ -107,7 +107,7 @@ void TrackViewer::draw() {
             },
             clear_color());
         scene.environment = environment_.get();
-#ifdef _WIN32
+#if NFSU_D3D9
         setup_fixed_function(d3d);
 #endif
     }
@@ -119,7 +119,7 @@ void TrackViewer::draw() {
     };
     view.draw_cars = [&](GfxDevice* d) { car_->draw(d, textures_, scene, pose); };
     city_->draw(d3d, textures_, view);
-#ifdef _WIN32
+#if NFSU_D3D9
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
     setup_fixed_function(d3d);

@@ -1,8 +1,7 @@
 #pragma once
-// Reusable screen-space sprite renderer for the native (non-Windows) path: XYZRHW vertices with a BGRA vertex
+// Reusable screen-space sprite renderer for the native (non-D3D9) path: XYZRHW vertices with a BGRA vertex
 // color and one texture, matching the fixed-function sprite states used by the UI, HUD, border fill, track map
 // and video overlay.
-#ifndef _WIN32
 #include <cstdint>
 #include <memory>
 
@@ -35,4 +34,3 @@ private:
 };
 
 }  // namespace nfsu::gfx
-#endif

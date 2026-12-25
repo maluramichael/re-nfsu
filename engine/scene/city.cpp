@@ -14,7 +14,7 @@
 #include "core/file.h"
 #include "core/hash.h"
 #include "core/log.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/shader.h"
 #else
 #include "gfx/native_render.h"
@@ -34,7 +34,7 @@ constexpr uint32_t kSkydomeEnvmapHash = 0x72923c81;  // "SKYDOME_ENVMAP"
 // Effect_BindHeadlightTextures 0x40e740 / 0x40e900: Texture_FindByHash("HEADLIGHTS"), liegt in GLOBALB.
 constexpr uint32_t kHeadlightsTextureHash = 0x28eefa9c;
 
-#ifdef _WIN32
+#if NFSU_D3D9
 // RenderQueue_BindMaterial 0x40f43c: mov esi, 0xaa als ALPHAREF, wenn Texturrecord +0x55 == 1.
 constexpr DWORD kWorldAlphaRef = 0xaa;
 #endif
@@ -87,7 +87,7 @@ WorldShaders::Program program_of(WorldEffect e) {
     }
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 void set_sampler(GfxDevice* d, DWORD stage, D3DTEXTUREADDRESS address) {
     d->SetSamplerState(stage, D3DSAMP_ADDRESSU, address);
     d->SetSamplerState(stage, D3DSAMP_ADDRESSV, address);
@@ -122,7 +122,7 @@ struct City::FrameState {
 City::City(GfxDevice* device, TextureCache& textures, const std::string& stream_path) {
     shaders_ = std::make_unique<WorldShaders>(device, headlight_ramp_texels());
     load_block(device, textures, ChunkFile::load(stream_path));
-#ifndef _WIN32
+#if !NFSU_D3D9
     pack_.build(device);
 #endif
     resolve_models();
@@ -177,7 +177,7 @@ City::City(GfxDevice* device, TextureCache& textures, const std::string& data_di
                    ChunkFile::from_bytes(read_file_range(files[row.file_index], row.offset, row.size), row.name));
         ++blocks;
     }
-#ifndef _WIN32
+#if !NFSU_D3D9
     pack_.build(device);
 #endif
     resolve_models();
@@ -211,7 +211,7 @@ void City::load_block(GfxDevice* device, TextureCache& textures, const ChunkFile
             if (s.vertex_count) ++unsupported_;  // ohne Vertices: Platzhalter wie "__DELETEME"
             continue;
         }
-#ifdef _WIN32
+#if NFSU_D3D9
         auto model = std::make_unique<Model>(device, s);
 #else
         auto model = std::make_unique<Model>(device, s, false);
@@ -301,7 +301,7 @@ void City::build_group_cache(const TextureCache& textures) {
         const Model& model = *entry.second;
         CachedModel cached;
         cached.base_effect = mesh_effect(model.mesh_flags());
-#ifndef _WIN32
+#if !NFSU_D3D9
         const WorldPack::ModelRange range = pack_.locate(&model);
         cached.bucket = uint8_t(range.bucket);
         cached.packed_index_base = range.index_base;
@@ -404,7 +404,7 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
     }
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
                       bool reflection_pass) {
 #else
@@ -436,7 +436,7 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
             command.effect = effect;
             command.program = uint8_t(prog);
             command.sequence = uint32_t(commands_.size());
-#ifndef _WIN32
+#if !NFSU_D3D9
             command.bucket = cached.bucket;
             command.packed_index_base = cached.packed_index_base;
 #endif
@@ -449,7 +449,7 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
     // weil die gepackten Puffer nur beim Bucket-Wechsel gebunden werden. Gemischte Flächen behalten ihre
     // Reihenfolge.
     if (pass == WorldPass::Opaque) {
-#ifdef _WIN32
+#if NFSU_D3D9
         std::stable_sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
             if (a.program != b.program) return a.program < b.program;
             if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
@@ -473,7 +473,7 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
 #endif
     }
 
-#ifdef _WIN32
+#if NFSU_D3D9
     int program = -1;
     const Mat4* bound_world = nullptr;
     const Model* bound_model = nullptr;
@@ -707,7 +707,7 @@ void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view
     sky.view_projection = view.view * proj;
     sky.headlight = false;
     const std::vector<DrawItem> items = {{sky_, &sky_world_, false}};
-#ifdef _WIN32
+#if NFSU_D3D9
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
@@ -752,7 +752,7 @@ size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int bounda
     if (textures.empty()) return 0;
     // 0x5443f0 -> 0x40c300: world.efx (der Effekt ist vorher gewählt), Einheitsmatrix, Material der Flare-Textur
     // (HEADLIGHTGLOW: +0x56 = 2 additiv, +0x55 = 2 ohne Alphatest), Fächer aus 2 Dreiecken.
-#ifdef _WIN32
+#if NFSU_D3D9
     shaders_->bind(device, WorldShaders::World);
     device->SetVertexDeclaration(shaders_->world_declaration());
     set_sampler(device, 0, D3DTADDRESS_WRAP);
@@ -811,7 +811,7 @@ size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int bounda
     return textures.size();
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 void City::restore_fixed_pipeline(GfxDevice* device) {
     unbind_shaders(device);
     for (DWORD s = 1; s < 4; ++s) {
@@ -831,7 +831,7 @@ void City::restore_fixed_pipeline(GfxDevice* device) {
 
 void City::draw(GfxDevice* device, const TextureCache& textures, const CityView& view) {
     stats_ = CityDrawStats{};
-#ifdef _WIN32
+#if NFSU_D3D9
     device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
     device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
 #else
@@ -892,7 +892,7 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     stats_.placements = items_.size();
     for (const DrawItem& d : items_) stats_.headlight_placements += d.in_headlight ? 1 : 0;
 
-#ifdef _WIN32
+#if NFSU_D3D9
     device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
     device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
 
@@ -1031,7 +1031,7 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
 #endif
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 void City::draw(GfxDevice* device, const TextureCache& textures, Vec3 eye, float max_distance) {
     CityView v;
     device->GetTransform(D3DTS_VIEW, reinterpret_cast<D3DMATRIX*>(&v.view));

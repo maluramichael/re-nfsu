@@ -5,7 +5,7 @@
 
 #include "assets/texture_pack.h"
 #include "gfx/gfx_device.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/com_ptr.h"
 #else
 #include <memory>
@@ -38,7 +38,7 @@ public:
 
 private:
     GfxDevice* device_;
-#ifdef _WIN32
+#if NFSU_D3D9
     std::unordered_map<uint32_t, ComPtr<IDirect3DTexture9>> textures_;
     ComPtr<IDirect3DTexture9> fallback_;
 #else

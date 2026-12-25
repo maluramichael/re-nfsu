@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "gfx/texture_cache.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include <cstddef>
 #include <memory>
 #include <unordered_map>
@@ -31,7 +31,7 @@ uint32_t Model::group_texture(const MeshGroup& g) const {
     return g.texture_slot < texture_hashes_.size() ? texture_hashes_[g.texture_slot] : 0;
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 namespace {
 constexpr DWORD kCarFvf = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX1;
 constexpr DWORD kWorldFvf = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1;

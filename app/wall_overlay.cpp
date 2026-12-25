@@ -3,14 +3,14 @@
 #include <algorithm>
 
 #include "physics/track_collision.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "render/device.h"
 #endif
 
 namespace nfsu::app {
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 struct WallOverlay::NativeResources {
     render::Device* device = nullptr;
     uint64_t serial = 0;
@@ -95,7 +95,7 @@ void WallOverlay::draw(GfxDevice* device, const Mat4& view, const Mat4& projecti
         visible.push_back(lines_[i + 1]);
     }
     if (visible.empty()) return;
-#ifdef _WIN32
+#if NFSU_D3D9
     const Mat4 identity = Mat4::identity();
     // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): D3DTS_WORLD ist 256, Makro des SDK
     device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&identity));

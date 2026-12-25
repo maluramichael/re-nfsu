@@ -1,6 +1,5 @@
 #include "scene/world_pack.h"
 
-#ifndef _WIN32
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -96,4 +95,3 @@ void WorldPack::bind(GfxDevice* device, int b) const {
 }
 
 }  // namespace nfsu
-#endif
