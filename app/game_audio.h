@@ -14,6 +14,7 @@
 #include "audio/playlist.h"
 #include "audio/race_sounds.h"
 #include "audio/sfx_player.h"
+#include "audio/speech.h"
 #include "config/game_options.h"
 
 namespace nfsu::audio {
@@ -61,6 +62,9 @@ public:
     // Menü: Menülieder der Liste, Fahrgeräusche aus.
     void play_menu_music();
     void menu_sound(audio::MenuSound sound);
+    // Menu speech (audio/speech.h). say: false if there is no speech or nothing for this cue.
+    bool say(const std::string& cue);
+    void leave_speech_screen();
     // Rennen: Rennlieder der Liste, Bänke für das Auto laden.
     void start_race(const audio::RaceCarSound& car);
     // Je Bild im Rennen (auch in der Pause, in.paused).
@@ -83,6 +87,8 @@ private:
     int announced_song_ = -1;
     std::unique_ptr<audio::SfxPlayer> menu_;
     std::unique_ptr<audio::SfxPlayer> race_;
+    std::unique_ptr<audio::SpeechPlayer> speech_;
+    std::shared_ptr<audio::Voice> movie_;  // speech waits for the film to end
     audio::RaceSounds race_sounds_;
     float master_ = audio::kDefaultGroupVolume;
     float volumes_[audio::kSoundGroups] = {audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,

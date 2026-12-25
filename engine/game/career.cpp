@@ -47,6 +47,7 @@ void Career::begin_prolog(int difficulty) {
     garage_.new_career();
     magazines_ = announce_ = 0;
     cover_of_.clear();
+    heard_.clear();
     car_.clear();
     set_difficulty(difficulty);
     active_ = true;
@@ -350,6 +351,7 @@ std::string Career::save() const {
              << k.background << " " << k.pose << " " << (c.car.empty() ? "-" : c.car) << " " << part_list(c.parts)
              << "\n";
     }
+    for (const std::string& key : heard_) body << "heard " << key << "\n";
     if (stats_.starts() > 0) stats_.write(body);
     const std::string text = body.str();
     char sum[32];
@@ -372,6 +374,7 @@ bool Career::load(const std::string& text) {
     RaceStats stats;  // fehlt in Ständen vor Karte 3367
     uint32_t magazines = 0, announce = 0;
     std::map<int, MagazineCover> covers;
+    std::set<std::string> heard;
     while (in >> key) {
         bool known = false;
         if (!garage.load_line(key, in, known)) return false;
@@ -409,6 +412,9 @@ bool Career::load(const std::string& text) {
                 return false;
             if (c.car == "-") c.car.clear();
             covers[slot] = std::move(c);
+        } else if (key == "heard") {
+            std::string line;
+            if (in >> line) heard.insert(line);
         } else if (key == "stats")
             stats.read(in);
     }
@@ -440,6 +446,7 @@ bool Career::load(const std::string& text) {
     magazines_ = magazines;
     announce_ = announce & magazines;
     cover_of_ = std::move(covers);
+    heard_ = std::move(heard);
     open_.clear();
     return true;
 }

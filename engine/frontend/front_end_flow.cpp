@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <stdexcept>
 
 #include "assets/car_parts.h"
@@ -299,6 +300,7 @@ void FrontEndFlow::show(Screen screen) {
         open_career_dialog();
     } else
         setup_garage_back(), show_tuning();
+    cue_speech(name);
     // Wartet ein Magazin, kommt es vor dem Knotenpunkt (0x4ab640); eine Meldung (Finale) hat Vorrang.
     if (screen == Screen::UgMenu && !dialog_ && career_.career()) {
         career_.career()->award_task_magazines();
@@ -520,6 +522,43 @@ void FrontEndFlow::open_cover(int slot) {
     cover_ = *cover;
     save_ = true;  // bei einem alten Stand ist die Wahl eben erst gefallen
     show(Screen::UgCover);
+}
+
+bool FrontEndFlow::in_career() const {
+    if (!career_.career() || !career_.career()->active()) return false;
+    if (screen_ == Screen::Garage) return garage_career_;
+    if (screen_ == Screen::UgStats) return stats_from_ != Screen::MainMenu;
+    return is_career_screen(screen_) || screen_ == Screen::UgRank || screen_ == Screen::UgChooseCar ||
+           screen_ == Screen::UgMagazine || screen_ == Screen::UgMagazineList;
+}
+
+// Where Speed.exe asks for speech (docs/module-audio.md "Speech"): the ctor of a career screen (0x4cd2a0, once per
+// career), the event briefing (0x4c53c0) and the magazine cover (0x513780).
+void FrontEndFlow::cue_speech(const std::string& package) {
+    std::string what = package;
+    if (screen_ == Screen::UgShop) what += ":" + std::to_string(career_.shop().path());  // one line per part
+    if (screen_ == Screen::UgBriefing) what += ":" + std::to_string(career_.briefing_event());
+    if (what == spoken_screen_) return;
+    spoken_screen_ = what;
+    speech_.push_back("leave");
+    if (screen_ == Screen::UgCover) {
+        const int name = cover_.choice.name;
+        char cue[16];
+        if (name >= 0 && size_t(name) < covers_->names.size()) {
+            std::snprintf(cue, sizeof(cue), "cover %08x", covers_->names[size_t(name)]);
+            speech_.push_back(cue);
+        }
+    }
+    if (!in_career()) return;
+    speech_.push_back("screen " + (screen_ == Screen::UgShop ? what : package));
+    if (screen_ == Screen::UgChooseCar) speech_.push_back("screen " + package + ":2");  // 0x4c40d2
+    if (screen_ != Screen::UgBriefing) return;
+    const CareerEvent* e = career_.career()->event(career_.briefing_event());
+    if (!e) return;
+    speech_.push_back("briefing " + std::to_string(e->id));
+    // Events with a reward of kind 1 get a second line about the rival (0x4c5474, 0x4c6319).
+    if (std::any_of(e->rewards.begin(), e->rewards.end(), [](const CareerReward& r) { return r.kind == 1; }))
+        speech_.push_back("rival " + std::to_string(e->id));
 }
 
 const CoverPose* FrontEndFlow::cover_pose() const {
@@ -932,6 +971,7 @@ void FrontEndFlow::press(MenuKey key) {
             } else if (screen_ == Screen::UgMap || screen_ == Screen::UgShop) {
                 career_.move(screen_, dx, dy, *player_, background_.get(), language_);
                 show_map_track();
+                if (screen_ == Screen::UgShop) cue_speech(kTuning);
             } else if (screen_ == Screen::TrackSelect) {
                 if (track_ids_.empty()) break;
                 const int step = (dx + dy) < 0 ? -1 : 1;

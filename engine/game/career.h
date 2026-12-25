@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -124,6 +125,10 @@ public:
         if (slot >= 0 && slot < 32) announce_ &= ~(1u << slot);
     }
 
+    // Speech lines that are spoken only once per career, [0x76029c] in Speed.exe. key has no blanks.
+    bool speech_heard(const std::string& key) const { return heard_.count(key) != 0; }
+    void mark_speech_heard(const std::string& key) { heard_.insert(key); }
+
     // Style-Punkte (Profil +0x210, Ghidra 0x758ad4): schalten Vinyls frei (assets/style_rewards.h). Die Rennen
     // vergeben sie (game/style_points.h), verbucht wird nach den Ergebnisseiten, auch im Schnellrennen.
     int style_points() const { return style_points_; }
@@ -169,6 +174,7 @@ private:
     uint32_t magazines_ = 0, announce_ = 0;  // ein Bit je Platz
     std::shared_ptr<const MagazineCoverData> covers_;
     std::map<int, MagazineCover> cover_of_;  // je Platz
+    std::set<std::string> heard_;
     RaceStats stats_;
     Garage garage_;
 };

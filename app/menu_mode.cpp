@@ -106,6 +106,7 @@ void MenuMode::update(float dt) {
                   "frontend::UiSound und audio::MenuSound zählen gleich");
     for (const frontend::UiSound s : menu_.flow().take_ui_sounds())
         ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
+    speak();
     update_car(dt);
     update_camera(dt);
     update_options();
@@ -133,6 +134,23 @@ void MenuMode::update(float dt) {
         next.levels = r->levels;
         next.car_parts = r->parts;
         request(next);
+    }
+}
+
+// Speech of the screens: a "screen" line is spoken once per career, remembered in the save game.
+void MenuMode::speak() {
+    for (const std::string& cue : menu_.flow().take_speech_cues()) {
+        if (cue == "leave") {
+            ctx_.audio.leave_speech_screen();
+            continue;
+        }
+        const bool once = cue.compare(0, 7, "screen ") == 0;
+        Career* career = ctx_.career ? ctx_.career->career.get() : nullptr;
+        if (once && (!career || career->speech_heard(cue.substr(7)))) continue;
+        if (ctx_.audio.say(cue) && once) {
+            career->mark_speech_heard(cue.substr(7));
+            ctx_.career->save();
+        }
     }
 }
 

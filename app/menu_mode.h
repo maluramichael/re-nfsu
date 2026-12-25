@@ -43,6 +43,7 @@ private:
     // Environment map of the car and mirror image of the wet road; sets scene.environment.
     void draw_tunnel_passes(CarScene& scene, const FeView& view, const CarPose& pose);
     void draw_car_flares(const FeView& view, const CarPose& pose);
+    void speak();
     void update_options();
     void start_career_race(const frontend::CareerStart& start);
 

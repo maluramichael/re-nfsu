@@ -31,6 +31,7 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/sfx_player.h` | `SfxPlayer(mixer, BankPaths)`: führt die Befehle aus, lädt und merkt sich die Proben |
 | `audio/playlist.h` | `MusicPlaylist`: `entry`, `mode`, `set_mode`, `move`, `next(context)` |
 | `audio/music_player.h` | `MusicPlayer(mixer, playlist, factory)`: `enter(context, volume)`, `preview`, `update`, `stop` |
+| `audio/speech.h` | `SpeechTable::parse`, `SpeechPicker` (cue to stream), `SpeechPlayer(mixer, picker, bank)`: `say`, `update`, `leave_screen`, `stop` |
 | `audio/wav.h` | `write_wav(path, rate, channels, samples, frames)` |
 | `audio/lock.h` | `CriticalSection`, `ScopedLock` (keine SRW-Sperren: erst ab Vista) |
 
@@ -134,11 +135,36 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 | Countdown | nichts gefunden: weder die Rennanzeige (0x4a8020) noch der Kamerawechsel (0x47ee50) noch der Rennzustand (0x434b50) rufen einen Ton | Menüton "hoch" für 3, 2, 1 und "Auswahl" für LOS |
 | Motor | Familie und Stufe wählen die Bank | eine Schleife (Platz 1) mit Tonhöhe |
 
+## Speech
+
+Speed.exe speaks only in its menus. All callers of `PlaySpeechStream` 0x51c830 are menu code, there is no race commentary. The 277 lines are grouped into 95 events; a line is stream "lines of the earlier events" + line (0x539b10), chosen at random and not repeated until all lines of the event were heard (0x5396a0).
+
+The mapping from menu situation to event is data of Speed.exe and is **not part of this repository**. The engine reads it from `speech_table.txt` in the game folder; without that file the log says `Speech: off` and everything else works. Format (`#` starts a comment):
+
+```
+lines <count of event 0> <count of event 1> ...
+<kind> <key> <value>
+```
+
+| kind | key | value | when | original |
+|---|---|---|---|---|
+| `screen` | package name, tuner `...fng:<part 0..8>` | event | first visit of a career screen, once per career | 0x4cd2a0, table 0x6fa7f0, 0x50a5d0 |
+| `briefing` | event id | event | event briefing opens | 0x4c53c0, table 0x6fa5d0 |
+| `rival` | event id | line of event 0x59, -1 random | after the briefing line, events with a reward of kind 1 | 0x4c5200, 0x4c5fa0 |
+| `result` | event id | event | result screen closes after a win | 0x49bad9, table 0x6fa738 |
+| `cover` | magazine name hash (8 hex digits) | line of event 0x59, -1 random | magazine cover opens | 0x513780 |
+
+Flow: `FrontEndFlow::take_speech_cues` -> `MenuMode::speak` -> `GameAudio::say`; the line after a race comes from `leave_career_race`. Leaving a screen cuts its line, the one after a race plays on. Films hold the queue back, the start of a race empties it. The log names every line (`Speech: <cue> -> event, line, stream`) and what was mixed of it (`Speech: stream n mixed x s, peak p`). Lines spoken once are saved as `heard <key>` in the career. The bank is `STRM_English_Speech_MB.ast`, or the one of the installed language.
+
+Not built: the Junkman and reward part screens (0x4c6cb0, 0x4c7790) do not exist here yet.
+
+Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_player` (real bank, mixed offline), `speech_screen_cues` (career menus raise the cues).
+
 ## Offene Punkte
 
 - Angehört hat noch niemand etwas davon; die Annahmen oben sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
 - Motorklang ist nur eine Schleife mit Tonhöhe. Das Spiel mischt vier Stimmketten über Kurven aus dem Patch-Modul (sound.md Abschnitt 5, Bedeutung I).
-- Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Sprache, Töne der anderen Autos mit Lage im Raum, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
+- Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Töne der anderen Autos mit Lage im Raum, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
 - Die Wahl der EA-Trax-Schalter wird noch nicht in `nfsu.ini` gespeichert, den EA-Trax-Bildschirm unter OPTIONS gibt es noch nicht.
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.

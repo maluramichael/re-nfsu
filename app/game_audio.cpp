@@ -1,9 +1,11 @@
 #include "game_audio.h"
 
 #include <algorithm>
+#include <ctime>
 
 #include "audio/device.h"
 #include "audio/stream_bank.h"
+#include "core/file.h"
 #include "core/log.h"
 
 namespace nfsu::app {
@@ -11,6 +13,30 @@ namespace {
 
 constexpr float kMenuMusic = 0.6f;
 constexpr float kRaceMusic = 0.35f;  // leiser, damit Motor und Reifen durchkommen (eigener Wert)
+
+// Speech needs the table of the player (audio/speech.h) and a speech bank of any language, English first. nullptr,
+// with the reason in the log, if one of the two is missing.
+std::unique_ptr<audio::SpeechPlayer> open_speech(audio::Mixer& mixer, const std::string& data_dir) {
+    const std::optional<std::string> text = read_text_file(path_join(data_dir, "speech_table.txt"));
+    if (!text) {
+        log_line("Speech: off, no speech_table.txt in the game folder");
+        return nullptr;
+    }
+    try {
+        audio::SpeechPicker picker(audio::SpeechTable::parse(*text), uint32_t(std::time(nullptr)));
+        const std::string path = audio::installed_speech_bank(data_dir);
+        auto bank = std::make_shared<audio::StreamBank>(path);
+        if (int(bank->count()) != picker.stream_count()) {
+            log_line("Speech: off, the table has %d lines, %s has %u", picker.stream_count(), path.c_str(),
+                     unsigned(bank->count()));
+            return nullptr;
+        }
+        return std::make_unique<audio::SpeechPlayer>(mixer, std::move(picker), std::move(bank));
+    } catch (const std::exception& e) {
+        log_line("Speech: off, %s", e.what());
+        return nullptr;
+    }
+}
 
 }  // namespace
 
@@ -38,6 +64,7 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, AudioMode mode) :
         log_line("Ton: ohne Musik (-showcase-nomusic)");
     menu_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::menu_sound_paths(data_dir_));
     menu_->sample(audio::menu_sample(audio::MenuSound::Up));  // Bank jetzt laden, nicht beim ersten Tastendruck
+    speech_ = open_speech(*mixer_, data_dir_);
 }
 
 GameAudio::~GameAudio() {
@@ -45,6 +72,7 @@ GameAudio::~GameAudio() {
     if (mixer_) mixer_->stop_all();
     race_.reset();
     menu_.reset();
+    speech_.reset();
     music_.reset();
     device_.reset();
 }
@@ -71,6 +99,15 @@ void GameAudio::preview_song(int song) {
 
 void GameAudio::update() {
     if (music_) music_->update();
+    if (speech_ && (!movie_ || movie_->finished())) speech_->update();
+}
+
+bool GameAudio::say(const std::string& cue) {
+    return speech_ && speech_->say(cue);
+}
+
+void GameAudio::leave_speech_screen() {
+    if (speech_) speech_->leave_screen();
 }
 
 std::optional<int> GameAudio::take_new_song() {
@@ -98,6 +135,7 @@ void GameAudio::menu_sound(audio::MenuSound sound) {
 void GameAudio::start_race(const audio::RaceCarSound& car) {
     end_race();
     if (!mixer_) return;
+    if (speech_) speech_->stop();
     if (music_) music_->enter(audio::MusicContext::Race, kRaceMusic);
     race_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::race_sound_paths(data_dir_, car));
     for (const audio::SampleRef ref : audio::race_samples()) race_->sample(ref);
@@ -112,8 +150,9 @@ void GameAudio::race_frame(const audio::RaceSoundInput& in, float dt) {
 std::shared_ptr<audio::Voice> GameAudio::play_movie(std::shared_ptr<const audio::PcmSound> sound) {
     stop_all();
     if (!mixer_ || !sound || sound->samples.empty()) return nullptr;
-    return mixer_->play(std::make_unique<audio::SampleSource>(std::move(sound), false), 1.0f,
-                        audio::SoundGroup::Speech);
+    movie_ =
+        mixer_->play(std::make_unique<audio::SampleSource>(std::move(sound), false), 1.0f, audio::SoundGroup::Speech);
+    return movie_;
 }
 
 void GameAudio::stop_all() {

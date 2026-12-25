@@ -23,6 +23,9 @@ std::string ambience_mono_path(const std::string& game_dir);                    
 std::string special_stream_path(const std::string& game_dir);                            // 33 Ströme, 24 kHz
 std::string speech_bank_path(const std::string& game_dir, const std::string& language);  // 277 Ströme
 
+// The speech bank that is installed: English if there is one, else the one of another language.
+std::string installed_speech_bank(const std::string& game_dir);
+
 // Motor: 4 Familien (Car_0..3) x 4 Ausbaustufen (Eng_UG_0..3), je eine ENG- und eine EXH-Bank mit vier
 // einkanaligen Schleifen von rund 1,5 s (Klassen 12/13 im Namensauflöser: C<A>U<B>_M0_ENG_MB).
 std::string engine_bank_path(const std::string& game_dir, int family, int level);

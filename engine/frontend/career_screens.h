@@ -58,6 +58,7 @@ public:
     // Die Meldung nach dem Finale (Knotenpunkt 0x4eabc0); danach folgt die Rangliste.
     static bool is_finale_message(uint32_t message);
 
+    uint32_t briefing_event() const { return briefing_event_; }
     uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
     const CareerShop& shop() const { return shop_; }
     std::optional<CareerStart> take_start();

@@ -92,6 +92,13 @@ public:
         return out;
     }
 
+    // Cues of the original's menu speech since the last call (audio/speech.h), "leave" where the screen changed.
+    std::vector<std::string> take_speech_cues() {
+        std::vector<std::string> out;
+        out.swap(speech_);
+        return out;
+    }
+
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
     void set_career(Career* career) {
         career_.set_career(career);
@@ -157,6 +164,8 @@ public:
 
 private:
     void show(Screen screen);
+    void cue_speech(const std::string& package);
+    bool in_career() const;
     void setup_mode_select();
     void setup_track_select();
     void show_track();
@@ -209,6 +218,8 @@ private:
     std::vector<int> thumbs_;  // track_thumb-Objekte der Vorschaureihe, von links nach rechts
     std::optional<RaceRequest> request_;
     std::vector<UiSound> sounds_;
+    std::vector<std::string> speech_;
+    std::string spoken_screen_;  // what the last cues were made for
     std::vector<MenuCar> cars_;
     size_t car_index_ = 0;
     std::vector<size_t> choosable_;  // UgChooseCar: Indizes in cars_, die der Spieler wählen darf

@@ -8,6 +8,7 @@
 #include "game/car_reputation.h"
 #include "game/career_race.h"
 #include "game/magazines.h"
+#include "game_audio.h"
 #include "movie_mode.h"
 #include "options.h"
 
@@ -66,6 +67,8 @@ ModeRequest leave_career_race(Context& ctx) {
     ctx.career->run.reset();
     log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", career.cash());
     ctx.career->save();
+    // The line after some won events, as the result screen closes (0x49bad9).
+    if (won) ctx.audio.say("result " + std::to_string(id));
     // -event-id: kein Menü, keine Filme, danach Ende.
     if (career_direct(ctx.options)) {
         ModeRequest quit;
