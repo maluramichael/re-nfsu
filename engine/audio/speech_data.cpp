@@ -5,9 +5,9 @@
 #include "audio/speech.h"
 
 namespace nfsu::audio {
+namespace {
 
-const SpeechTable& original_speech_table() {
-    static const SpeechTable table = SpeechTable::parse(R"(
+constexpr const char* kTable = R"(
 lines 1 7 5 1 8 2 1 5 4 5 2 6 3 2 1 6 6 5 5 7 1 1 6 3 2 3 4 4 2 4 2 3 2 1 2 2 2 2 1 3 3 5 1 4 6 3 3 3 4 3 3 3 3 3 3 3 3 3 1 3 3 4 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1 1 1 3 1 1 1 3 3 1 1 23 4 5 3 4 2
 briefing 78 13
 briefing 27 0
@@ -124,7 +124,12 @@ cover 8e29e3a1 21
 cover 8e29e3a2 -1
 cover 8e29e3a3 9
 cover 001a076f 5
-)");
+)";
+
+}  // namespace
+
+const SpeechTable& original_speech_table() {
+    static const SpeechTable table = SpeechTable::parse(kTable);
     return table;
 }
 
