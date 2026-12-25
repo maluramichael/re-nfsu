@@ -18,6 +18,7 @@
 #include <d3d9.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 #include "fx/filter_quad.h"
@@ -45,6 +46,16 @@ public:
     // BLENDFACTOR ins Szenenziel. Ohne Szenenziel oder bei frame.active == false nichts.
     void apply_speed_blur(const SpeedBlurFrame& frame);
 
+    // Light streaks 0x409b70: a second target of window size keeps the flares and fades by 0x8296b4 per step (red
+    // 0.51, green 0.59, blue 0.71). At most 60 steps a second, so the trail does not depend on the frame rate.
+    // Per frame: fade after begin_scene_target, draw every flare of the frame through draw_into_streaks (depth of
+    // the scene; skipped on frames without a step), then add_light_streaks adds the target onto the scene.
+    void fade_light_streaks(float dt);
+    void draw_into_streaks(const std::function<void()>& draw_flares);
+    void add_light_streaks();
+    // The frame drawn so far is thrown away: the next fade empties the trail and draws into it again.
+    void reset_light_streaks() { streak_reset_ = true; }
+
     // 0x40a580: Szenenziel 1:1 (Gewicht 1, ohne Mischen) in den Bildpuffer, danach wieder dorthin zeichnen.
     void apply_post();
 
@@ -57,6 +68,7 @@ public:
 
 private:
     bool create_targets(UINT width, UINT height);
+    void draw_full_screen(IDirect3DSurface9* target, IDirect3DTexture9* source, DWORD src_blend, DWORD dest_blend);
     // Ein Filterdurchgang: Ziel setzen, Texturen/Gewichte, Viereck zeichnen (Muster von 0x40d090/0x40d370/0x40d6e0).
     void run_pass(IDirect3DSurface9* target, IDirect3DTexture9* const textures[4], const float weights[4][4],
                   const FilterQuad& quad, bool blend, DWORD src_blend, DWORD dest_blend);
@@ -68,6 +80,11 @@ private:
     ComPtr<IDirect3DTexture9> blur_[2];          // [0x71ab9c], [0x71aba0]
     ComPtr<IDirect3DSurface9> blur_surface_[2];  // [0x71aba8], [0x71abac]
     ComPtr<IDirect3DSurface9> back_buffer_;      // gemerkt in begin_scene_target
+    ComPtr<IDirect3DTexture9> streak_;           // [0x71aba4]
+    ComPtr<IDirect3DSurface9> streak_surface_;   // [0x71abb0]
+    float streak_due_ = 0;                       // seconds not yet faded
+    bool streak_step_ = false;                   // this frame draws into the trail
+    bool streak_reset_ = false;
     UINT width_ = 0, height_ = 0;
     bool failed_ = false;  // Anlegen ging schon einmal schief: nicht jedes Bild neu versuchen
     int blur_passes_ = 0;

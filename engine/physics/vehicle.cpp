@@ -1818,8 +1818,14 @@ float Vehicle::resolve_contact(Vec3 normal, float depth) {
     if (vn < 0) {
         Vec3 impulse = contact_impulse(n, vn, vp - n * vn, collision_term(r, n), collision_inv_mass());
         impulse.z = std::max(impulse.z * kVerticalScale, 0.0f);
-        apply_collision_impulse(r, impulse);
         j = length(impulse);
+        BodyContact contact;
+        contact.point = body_.pos + r;
+        contact.velocity = body_.vel;
+        contact.impulse = j;
+        contact.sliding = length(vp - n * vn);
+        contacts_.add(contact);
+        apply_collision_impulse(r, impulse);
     }
     refresh_state();
     return j;
@@ -1892,6 +1898,13 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
         const float max_inv = std::max(a.collision_inv_mass(), b.collision_inv_mass());
         const Vec3 impulse = contact_impulse(n, vn, vrel - n * vn, denom, max_inv);
         if (impulse_out) *impulse_out = length(impulse);
+        BodyContact contact;
+        contact.point = point;
+        contact.velocity = length(a.body_.vel) >= length(b.body_.vel) ? a.body_.vel : b.body_.vel;
+        contact.impulse = length(impulse);
+        contact.sliding = length(vrel - n * vn);
+        contact.with_car = true;
+        a.contacts_.add(contact);
         a.apply_collision_impulse(ra, impulse);
         b.apply_collision_impulse(rb, impulse * -1.0f);
     }

@@ -466,6 +466,7 @@ void RaceSession::update(float dt) {
             fx_cars.push_back(c);
         }
     fx_->update(game_dt, fx_cars, chase_->eye(), chase_->view());
+    for (const BodyContact& c : sim_->take_body_contacts()) fx_->contact(c);
 
     const float throttle = sim_->drag()        ? sim_->racer(0).last_controls.throttle
                            : sim_->racer(0).ai ? 0.7f
@@ -723,6 +724,7 @@ void RaceSession::draw() {
         fx_->after_world();
         draw_cars(d, scene, CarPass::World);
     };
+    view.flare_layer = [&](const std::function<void()>& draw) { fx_->flare_layer(draw); };
     city_->draw(d3d, textures_, view);
     // Eigene Regel (#3993): Liegt die Sonderkamera hinter etwas, das nur das Bild kennt (Dächer, Requisiten), endet
     // sie, und das Bild wird mit der Verfolgerkamera neu gezeichnet. Geprüft wird ein Rechteck knapp vor dem Auto,

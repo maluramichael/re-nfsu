@@ -1,5 +1,7 @@
 #include "fx/post_process.h"
 
+#include <algorithm>
+
 #include "core/log.h"
 #include "gfx/shader.h"
 #include "shaders/filter_ps.h"
@@ -11,6 +13,8 @@ namespace {
 constexpr DWORD kFilterFvf = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX4;
 // Gewicht aus dem Farbbyte wie 0x40d6e0: Byte * (1/255) (0x6cc970).
 constexpr float kByteToWeight = 1.0f / 255.0f;
+constexpr DWORD kStreakFade = 0x008296b4;  // 0x409bca: D3DRS_BLENDFACTOR of the fading pass
+constexpr float kStreakStep = 1.0f / 60.0f;
 
 }  // namespace
 
@@ -28,6 +32,8 @@ void PostProcess::release() {
         blur_surface_[i].reset();
     }
     back_buffer_.reset();
+    streak_.reset();
+    streak_surface_.reset();
     width_ = height_ = 0;
 }
 
@@ -49,6 +55,15 @@ bool PostProcess::create_targets(UINT width, UINT height) {
             return false;
         }
     }
+    // 0x40cb80 with LIGHTSTREAKS: full size, format [0x702a34] = 21, cleared once.
+    if (FAILED(device_->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
+                                      streak_.put(), nullptr)) ||
+        FAILED(streak_->GetSurfaceLevel(0, streak_surface_.put()))) {
+        release();
+        return false;
+    }
+    device_->SetRenderTarget(0, streak_surface_.get());
+    device_->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
     width_ = width;
     height_ = height;
     log_line("Effekte: Szenenziel %ux%u, Unschärfeziele %ux%u (A8R8G8B8)", width, height, width / 2, height / 2);
@@ -135,6 +150,51 @@ void PostProcess::apply_speed_blur(const SpeedBlurFrame& frame) {
     ++blur_passes_;
 
     // Wie das Spiel am Ende jedes Durchgangs: Ziel und Viewport des aktuellen Eintrags zurück.
+    device_->SetRenderTarget(0, scene_surface_.get());
+    if (saved) {
+        saved->Apply();
+        saved->Release();
+    }
+    device_->SetViewport(&viewport);
+}
+
+void PostProcess::fade_light_streaks(float dt) {
+    streak_due_ += dt;
+    streak_step_ = scene_ && (streak_reset_ || streak_due_ >= 0.75f * kStreakStep);
+    if (!streak_step_) return;
+    streak_due_ = std::clamp(streak_due_ - kStreakStep, -0.25f * kStreakStep, kStreakStep);
+    // The source is not used (factor ZERO); any texture that is not the target.
+    device_->SetRenderState(D3DRS_BLENDFACTOR, streak_reset_ ? 0 : kStreakFade);
+    streak_reset_ = false;
+    draw_full_screen(streak_surface_.get(), scene_.get(), D3DBLEND_ZERO, D3DBLEND_BLENDFACTOR);
+}
+
+void PostProcess::draw_into_streaks(const std::function<void()>& draw_flares) {
+    if (!scene_ || !streak_step_) return;
+    D3DVIEWPORT9 viewport;
+    device_->GetViewport(&viewport);
+    device_->SetRenderTarget(0, streak_surface_.get());
+    device_->SetViewport(&viewport);
+    draw_flares();
+    device_->SetRenderTarget(0, scene_surface_.get());
+    device_->SetViewport(&viewport);
+}
+
+void PostProcess::add_light_streaks() {
+    if (scene_) draw_full_screen(scene_surface_.get(), streak_.get(), D3DBLEND_ONE, D3DBLEND_ONE);
+}
+
+// One blended full screen pass with weight 1, render state, target and viewport restored afterwards.
+void PostProcess::draw_full_screen(IDirect3DSurface9* target, IDirect3DTexture9* source, DWORD src_blend,
+                                   DWORD dest_blend) {
+    IDirect3DStateBlock9* saved = nullptr;
+    device_->CreateStateBlock(D3DSBT_ALL, &saved);
+    D3DVIEWPORT9 viewport;
+    device_->GetViewport(&viewport);
+    float one[4][4] = {};
+    for (float& c : one[0]) c = 255.0f * kByteToWeight;
+    IDirect3DTexture9* const textures[4] = {source, source, source, source};
+    run_pass(target, textures, one, base_filter_quad(), true, src_blend, dest_blend);
     device_->SetRenderTarget(0, scene_surface_.get());
     if (saved) {
         saved->Apply();

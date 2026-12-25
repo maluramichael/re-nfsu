@@ -49,7 +49,7 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Oberflächentabelle 0x6ef2d0 (29 Oberflächen, je 7 Zeilen Gruppenname/min/max) vollständig aus dem Abbild in `kSurfaceEffects`. Effektarten-Namen 0x6f1bc8.
 - Reifenqualm je Rad am Boden: Schlupf |car+0x374| über min der Oberfläche (Asphalt 5) und Kamera unter 150 m: Rutschzeit läuft, Stärke = (Schlupf - 5) / 35 * Anlauf; Anlauf 0 / 0.25 / 0.5 / 0.75 / 1 ab 0 / 0.15 / 0.7 / 2 / 4 s (0x6b7bc4..). Auf Asphalt ist das die Definition XETT_RoadSk_SmkA (SMOKE_CS, 4 s, wächst von 0.2 auf 7 m, steigt mit 0.1 m/s²).
 - Spritzer (Zeile 3), Überfahren (Zeilen 0/1 nach mph, Überlappungsregel 0x428b4f), Nitro (Stärke 1, solange aktiv), Fehlzündung (nur Spieler, ab Gang 2: scharf bei Drehzahl <= 0.5 * (max - Leerlauf), zündet bei >= 0.75 * Bereich mit Stärke Gang * 2/7, Definition XES_NOS_FlameA).
-- Stoß: Zeile 6 mit der Schließgeschwindigkeit (Wand: 15..50), Zeile 5 mit dem Impuls (Wand: 10..15), Emitter XECS_SolidWall_SprksA/GlowA.
+- Contacts: see "Sparks and light streaks" below.
 
 ### Lichtschein (0x56d8d0, 0x5447c0, 0x5443f0, 0x544f30)
 
@@ -59,11 +59,21 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Straßenlampen: gefunden in `Tracks/TRACKB<id>.lzc` (JDLZ, Chunk 0x80135100 mit Kopf 0x135101 und Einträgen 0x135102 zu 0x50 Byte), Strecke 1001: 425 Laternen, alle Typ 9 (Lage 0x6f40d8, HEADLIGHTGLOW, Zug 4 m, k 0.001..0.1), Achse (0, 0, -1). Stärke 1.0 wie 0x544e90.
 - Verdeckung: Tiefentest an, Tiefe schreiben aus (durchsichtige Textur, 0x40f3d0). Eine Wand vor dem Licht verdeckt den Schein, eine eigene Sichtprüfung hat das PC-Spiel nicht.
 
+### Sparks and light streaks (NFS-5783)
+
+Read in the decompile and checked in the disassembly of the own memory image.
+
+- Every body contact of `Contact::ResolveImpulse` 0x46bae0 that is closing calls 0x465830 with the contact point, the whole impulse and the speed along the surface (the relative velocity without its normal part). Within 50 m of a camera (0x4212f0, 0x6b728c) it emits row 6 of the surface table from that sliding speed (wall: 15..50 m/s) with the velocity of the faster body, and row 5 from the impulse size (10..15) with velocity 0. The emitters stand upright at the contact point (0x598260 builds an identity rotation).
+- The surface of the two bodies with the higher priority (+0x30) wins (0x466350): wall 0.1 over car 0. CAR has a group only in row 5 (XECI_CAR), so two cars scrape without sparks.
+- Scraping does no damage: the original has no damage model, nothing is stored on the car.
+- LIGHTSTREAKS ([0x700e9c], only graphics level 3, 0x409b70): a target of window size is faded by the blend factor 0x8296b4 (red 0.51, green 0.59, blue 0.71), every flare of the player view is drawn into it with the depth of the scene (lamp flares 0x544f30, car lights), then it is added onto the scene (ONE, ONE). A standing lamp therefore settles at about 2 times its red and 3.4 times its blue, the blue-white bloom seen in footage of the PC game. Here: `PostProcess::fade_light_streaks` / `draw_into_streaks` / `add_light_streaks`, at most 60 steps a second (the original steps once per rendered frame).
+- Not rebuilt: world emitter flares (0x4ae7d0).
+
 ## Vermutet (nicht belegt)
 
 - Achsen der Kameramatrix 0x78d270 (blur.md lässt Richtung und Vorzeichen offen): hier gleich den eigenen Ansichtsachsen (x rechts, y oben, z vorn), also c > 0 bei Vorwärtsfahrt; das Bild zeigt dann einen Zoom aus der Mitte heraus.
 - Bedeutung und Einheit von car+0x374 (Schlupf je Rad): hier Längsschlupf `WheelState::slip_speed` und Quergeschwindigkeit des Aufstandspunkts, in m/s.
-- Einheiten von Impuls und Schließgeschwindigkeit im Stoß (0x465830) und die Ausrichtung des Stoß-Emitters (Hochachse = Wandnormale).
+- Unit of the impulse in a contact (0x465830): t*m/s, as our solver gives it.
 - Positionslisten des Autos (car+0x62c + Art * 8): Räder (Listen 5..8) sind hier die Aufstandspunkte, die Listen 1 und 10 (Nitro, NOS-Abblasen) die Auspuffmarker. Spritzer nur an den Hinterrädern (das Spiel nimmt Rad 0 und 1 aus, welche das sind, ist offen).
 - Ausrichtung f = dot(Lichtachse, Richtung zum Auge) und Ausblendung über den quadrierten Abstand (32000..40000, also 179..200 m); Bytefolge der Scheinfarbe als RGB (gestützt durch die rote Bremslicht-Lage 128,0,0).
 - Fester Weltschritt 1/60 s für Partikel und Autoeffekte (Aufruf aus 0x420b40 mit dem Weltschritt), Startwert des globalen Zufalls (Laufzeitwert 0x54cc6b50 aus dem Abbild), bSin 0x564b10 (Polynom) als `std::sin`, `0x5ac443` als Transformation mit w = 0 für Richtungen und w = 1 für Orte.
@@ -85,7 +95,6 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 ## Offen
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
-- LIGHTSTREAKS ([0x700e9c], Stufe 3, Pfad 0x409b70, eigenes Ziel [0x71aba4]): nicht nachgebaut.
 - Rückspiegel (Nebenansicht 0x740580 mit RVM/RVM_MASK) gehört nicht zu diesem Paket, fehlt ganz.
 - Weltemitter (Instanzen 0x35020, Ein/Aus-Takt 0x402bd0/0x403a60, System A [0x78e980] mit 1/60 s aus 0x40a580), Smokeables und Requisiten-Emitter.
 - Aufsetzen (Zeile 4, Federwege car+0x330..0x33c), Schäden (Arten 6..9, 14..28), Belagtyp je Rad (immer ROAD, die Kollision kennt keinen Belag).

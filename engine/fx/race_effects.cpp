@@ -13,6 +13,7 @@ namespace nfsu::fx {
 namespace {
 
 constexpr float kWorldStep = 1.0f / 60.0f;
+constexpr float kSparkDistance = 50.0f;  // 0x6b728c
 
 bool is_exhaust(uint32_t h) {
     return h == marker_hash::Exhaust || h == marker_hash::LeftExhaust || h == marker_hash::RightExhaust ||
@@ -133,6 +134,7 @@ void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye
     cars_ = cars;
     blur_before_ = blur_;
     view_dt_ = dt;
+    eye_ = eye;
     frame_ = blur_.update(eye, view, dt, options_.force_special_camera);
     log_status(dt);
     if (!options_.particles) return;
@@ -177,35 +179,51 @@ void RaceEffects::log_status(float dt) {
         unsigned(flare_quads_), post_.blur_passes());
 }
 
-void RaceEffects::contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity, float impulse, float closing_speed,
-                          int surf) {
-    if (!options_.particles) return;
-    car_fx_->contact(int(car) + 1, position, normal, velocity, surf, impulse, closing_speed);
+void RaceEffects::contact(const BodyContact& c) {
+    // 0x4212f0: horizontal distance to the camera.
+    const float x = c.point.x - eye_.x, y = c.point.y - eye_.y;
+    if (options_.particles && x * x + y * y < kSparkDistance * kSparkDistance) car_fx_->contact(c);
 }
 
 void RaceEffects::replace_view(Vec3 eye, const Mat4& view) {
     blur_ = blur_before_;
+    post_.reset_light_streaks();
     frame_ = blur_.update(eye, view, view_dt_, options_.force_special_camera);
 }
 
 bool RaceEffects::begin_scene(uint32_t clear_argb) {
-    scene_active_ = options_.motion_blur && post_.begin_scene_target(clear_argb);
+    scene_active_ = (options_.motion_blur || options_.light_streaks) && post_.begin_scene_target(clear_argb);
+    if (streaks_on()) post_.fade_light_streaks(view_dt_);
     return scene_active_;
 }
 
 void RaceEffects::after_world() {
-    if (scene_active_) post_.apply_speed_blur(frame_);
+    if (scene_active_ && options_.motion_blur) post_.apply_speed_blur(frame_);
+}
+
+void RaceEffects::flare_layer(const std::function<void()>& draw_flares) {
+    if (streaks_on())
+        post_.draw_into_streaks(draw_flares);
+    else
+        draw_flares();
 }
 
 void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width) {
     const Mat4 view_proj = view * projection;
     const Vec3 right{view.m[0][0], view.m[1][0], view.m[2][0]};
     const Vec3 up{view.m[0][1], view.m[1][1], view.m[2][1]};
-    const Vec3 forward{view.m[0][2], view.m[1][2], view.m[2][2]};
     if (options_.particles) renderer_->draw_particles(device_, system_.build(right, up), view_proj);
 
     flare_quads_ = 0;
-    if (!options_.flares) return;
+    const float focal_pixels = projection.m[0][0] * viewport_width * 0.5f;  // [Ansicht+0xc] (0x40dd00)
+    if (options_.flares) draw_flares(view, view_proj, focal_pixels);
+    if (streaks_on()) post_.add_light_streaks();
+}
+
+void RaceEffects::draw_flares(const Mat4& view, const Mat4& view_proj, float focal_pixels) {
+    const Vec3 right{view.m[0][0], view.m[1][0], view.m[2][0]};
+    const Vec3 up{view.m[0][1], view.m[1][1], view.m[2][1]};
+    const Vec3 forward{view.m[0][2], view.m[1][2], view.m[2][2]};
     FlareView fv;
     // Auge aus der Blickmatrix zurückrechnen: eye = -(t * R^T).
     const Vec3 t{view.m[3][0], view.m[3][1], view.m[3][2]};
@@ -213,7 +231,7 @@ void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float 
     fv.right = right;
     fv.up = up;
     fv.forward = forward;
-    fv.focal_pixels = projection.m[0][0] * viewport_width * 0.5f;  // [Ansicht+0xc] (0x40dd00)
+    fv.focal_pixels = focal_pixels;
     std::vector<FlareQuad> quads;
     for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
         if (!cars_[i].vehicle) continue;
@@ -231,7 +249,8 @@ void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float 
     // Grenzpolygons um die Kamera durch (0x544e90); hier alle der Strecke, die Abstandsgrenze (200 m) blendet aus.
     for (const FlareLight& lamp : lamps_) build_flare(lamp, fv, quads);
     flare_quads_ = quads.size();
-    renderer_->draw_flares(device_, quads, view_proj);
+    // 0x409b70: with light streaks the flares go into the fading target instead of the scene.
+    flare_layer([&] { renderer_->draw_flares(device_, quads, view_proj); });
 }
 
 void RaceEffects::end_scene() {

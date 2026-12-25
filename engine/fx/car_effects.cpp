@@ -410,40 +410,22 @@ void CarEffects::update(const CarFxInput& car, float dt) {
     }
 }
 
-void CarEffects::contact(int car_id, Vec3 position, Vec3 normal, Vec3 velocity, int surf, float impulse,
-                         float closing_speed) {
-    if (surf < 0 || surf >= kSurfaceCount) surf = surface::SolidWall;
-    const SurfaceEffects& se = kSurfaceEffects[size_t(surf)];
-    // Rahmen mit Hochachse = normal (vermutet) an der Kontaktstelle.
-    const Vec3 up = normalize(normal);
-    const Vec3 helper = std::fabs(up.z) < 0.9f ? Vec3{0, 0, 1} : Vec3{1, 0, 0};
-    const Vec3 x = normalize(cross(helper, up));
-    const Vec3 y = cross(up, x);
-    Mat4 frame = Mat4::identity();
-    frame.m[0][0] = x.x;
-    frame.m[0][1] = x.y;
-    frame.m[0][2] = x.z;
-    frame.m[1][0] = y.x;
-    frame.m[1][1] = y.y;
-    frame.m[1][2] = y.z;
-    frame.m[2][0] = up.x;
-    frame.m[2][1] = up.y;
-    frame.m[2][2] = up.z;
-    frame = with_translation(frame, position);
-
-    auto fire = [&](int row, float strength, Vec3 v) {
-        for (Emitter& e : surface_list(row, surf)) {
+void CarEffects::contact(const BodyContact& c) {
+    // 0x466350 takes the surface of the two with the higher priority (+0x30): a wall 0.1, a car 0.
+    const int s = c.with_car ? surface::Car : surface::SolidWall;
+    const Mat4 frame = with_translation(Mat4::identity(), c.point);
+    auto fire = [&](int row, float value, Vec3 velocity) {
+        const SurfaceEffects::Row& r = kSurfaceEffects[size_t(s)].rows[row];
+        if (value <= r.min) return;
+        const float strength = row_strength(r, value);
+        for (Emitter& e : surface_list(row, s)) {
             e.transform = frame;
-            e.velocity = v;
-            system_.emit(e, -strength, 0);  // 0x598260 übergibt keinen Träger
+            e.velocity = velocity;
+            system_.emit(e, -strength, 0);  // 0x598260 passes no carrier
         }
     };
-    // Zeile 6 mit der Schließgeschwindigkeit (0x4659a1..0x465a05), nur über der Untergrenze.
-    if (closing_speed > se.rows[6].min && std::fabs(se.rows[6].max - se.rows[6].min) > 1e-5f)
-        fire(6, clamp01((closing_speed - se.rows[6].min) / (se.rows[6].max - se.rows[6].min)), velocity);
-    // Zeile 5 mit dem Impuls, Geschwindigkeit 0 (0x465a2e..0x465aa7).
-    if (impulse > se.rows[5].min) fire(5, clamp01((impulse - se.rows[5].min) / (se.rows[5].max - se.rows[5].min)), {});
-    (void)car_id;
+    fire(6, c.sliding, c.velocity);  // 0x4658ef..0x465a05
+    fire(5, c.impulse, {});          // 0x465a2e..0x465aa7
 }
 
 }  // namespace nfsu::fx

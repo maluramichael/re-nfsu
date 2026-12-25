@@ -658,7 +658,11 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const Ci
         device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
     }
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    stats_.flares = draw_lamp_flares(device, f, b, 0);
+    const std::function<void()> lamps = [&] { stats_.flares = draw_lamp_flares(device, f, b, 0); };
+    if (view.flare_layer)
+        view.flare_layer(lamps);
+    else
+        lamps();
 
     // Zustand für nachfolgende Zeichner (Auto) zurücksetzen.
     restore_fixed_pipeline(device);

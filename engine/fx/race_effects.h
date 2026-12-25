@@ -11,6 +11,7 @@
 //   fx.end_scene();                          // Szene -> Bildpuffer (0x40a580)
 #include <d3d9.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -33,10 +34,11 @@ class EffectsRenderer;
 
 // Schalter (alle an = Grafikstufe 3 des Originals, GraphicsQuality_Set 0x410ed0).
 struct EffectsOptions {
-    bool motion_blur = true;  // [0x700e98] MOTIONBLUR, nur Stufe 3
-    bool particles = true;    // [0x700ea8], ab Stufe 1
-    bool flares = true;       // [0x700ea0], immer 1
-    bool low_detail = false;  // [0x700eb0] < 2: jeder zweite Partikel fällt weg (Stufen 0 und 1)
+    bool motion_blur = true;    // [0x700e98] MOTIONBLUR, nur Stufe 3
+    bool particles = true;      // [0x700ea8], ab Stufe 1
+    bool flares = true;         // [0x700ea0], immer 1
+    bool light_streaks = true;  // [0x700e9c] LIGHTSTREAKS, nur Stufe 3 (0x409b70)
+    bool low_detail = false;    // [0x700eb0] < 2: jeder zweite Partikel fällt weg (Stufen 0 und 1)
     // Prüfschalter, nicht Original im Rennen: Marke "Sonderkamera aktiv" ([0x73654c]) dauerhaft setzen, damit
     // die Unschärfe auch im Stand mit t = 0.65 läuft (wie im Spiel bei Sprungkamera und Zonenvorschau).
     bool force_special_camera = false;
@@ -80,12 +82,13 @@ public:
     // Die Ansicht aus update() wurde vor der Anzeige verworfen: Unschärfe für die Ersatzansicht neu rechnen.
     void replace_view(Vec3 eye, const Mat4& view);
 
-    // Stoß eines Autos (0x465830). Einheiten vermutet: impulse in t*m/s, closing_speed in m/s.
-    void contact(size_t car, Vec3 position, Vec3 normal, Vec3 velocity, float impulse, float closing_speed,
-                 int surface = surface::SolidWall);
+    // Sparks of one contact (0x465830), only within 50 m of the camera. Call after update().
+    void contact(const BodyContact& c);
 
     bool begin_scene(uint32_t clear_argb);
     void after_world();
+    // Draws flares (street lamps of the city, car lights): with light streaks into the trail target, else directly.
+    void flare_layer(const std::function<void()>& draw_flares);
     void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width);
     void end_scene();
     void release_device_objects() { post_.release(); }  // vor IDirect3DDevice9::Reset
@@ -97,6 +100,8 @@ public:
 
 private:
     CarFxInput car_input(size_t index, const EffectsCar& car, Vec3 eye) const;
+    bool streaks_on() const { return scene_active_ && options_.light_streaks; }
+    void draw_flares(const Mat4& view, const Mat4& view_proj, float focal_pixels);
     void log_status(float dt);  // jede Sekunde eine Zeile ins Log (Tempo, Unschärfe, Partikel, Schlupf, Schein)
 
     IDirect3DDevice9* device_;
@@ -110,6 +115,7 @@ private:
     SpeedBlur blur_;
     SpeedBlur blur_before_;  // Stand vor dem letzten update
     float view_dt_ = 0;
+    Vec3 eye_;
     SpeedBlurFrame frame_;
     std::vector<CarMarkers> markers_;
     std::vector<FlareLight> lamps_;

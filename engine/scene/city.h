@@ -48,6 +48,8 @@ struct CityView {
     // gesetzt ruft draw sie an dieser Stelle (feste Pipeline aktiv, VIEW/PROJECTION gesetzt). Ohne Rückruf
     // zeichnet der Aufrufer die Autos nach draw, dann liegen sie über den Flares.
     std::function<void(IDirect3DDevice9*)> draw_cars;
+    // Set: draws the lamp flares of the player view through it (RaceEffects::flare_layer, light streaks 0x409b70).
+    std::function<void(const std::function<void()>&)> flare_layer;
 };
 
 // Was das letzte draw gezeichnet hat (für Tests und das Protokoll).

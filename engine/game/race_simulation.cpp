@@ -11,7 +11,8 @@
 namespace nfsu {
 namespace {
 
-constexpr float kMaxLane = 8.0f;  // m, größte Spur der KI quer zur Route (eigener Wert)
+constexpr size_t kKeptContacts = 64;  // nobody takes them in a run without graphics
+constexpr float kMaxLane = 8.0f;      // m, größte Spur der KI quer zur Route (eigener Wert)
 
 // KI-Befehle auf die Fahrphysik: gleiche Lenkrichtung (beide positiv = Kurswinkel wächst = links, y links).
 // Rückwärts: Mit Automatik legt Vehicle bei Stillstand und Bremse den Rückwärtsgang ein und tauscht dann
@@ -380,10 +381,21 @@ void RaceSimulation::physics_step(bool running) {
                 }
             }
     if (traffic_) step_traffic(running);
+    collect_body_contacts();
     clock_ += step;
     if (drift_) update_drift();
     update_style();
     step_impact_ = 0;
+}
+
+void RaceSimulation::collect_body_contacts() {
+    auto take = [this](Vehicle& v) {
+        const BodyContacts c = v.take_contacts();
+        for (int i = 0; i < c.count && body_contacts_.size() < kKeptContacts; ++i)
+            body_contacts_.push_back(c.list[static_cast<size_t>(i)]);
+    };
+    for (const SimRacer& r : racers_) take(*r.vehicle);
+    for (size_t k = 0; traffic_ && k < traffic_->size(); ++k) take(*traffic_->car(k).vehicle);
 }
 
 // Ein Bild der Drift-Wertung mit dem Stand des Spielers (game/drift_scoring.h).

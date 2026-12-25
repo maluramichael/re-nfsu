@@ -218,7 +218,7 @@ Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in
 - **Lichtbaum 0x80135000** (TRACKB, `LightPack_Load 0x540f10` Zweig 0x541026): gelesen wird er nicht. Er gehört vermutlich zum Autolicht (I).
 - **Autos in der Spiegelung**: wie `RenderFrame_DrawCars` die Autos für Ansicht 4 klappt, ist nicht nachgelesen; der Test nimmt die Regel von 0x445ec0 (I).
 - **Gruppenquader** (`0x40c910`: Gruppenflag Bit 0 oder Ansichtsflag 0x04, sonst `0x40db20` je Gruppe) ist nicht umgesetzt; jede Gruppe einer sichtbaren Platzierung wird gezeichnet, außer denen ohne Textur (siehe "Fehlende Texturen").
-- **Emitter** (`DrawEmitters 0x4ae650`, `Emitters_DrawFlares 0x4ae7d0`), Partikel, Autolicht-Flares (`0x570d00`, `0x570c70`) und Lichtstreifen (`0x409b70`) sind nicht in diesem Paket.
+- **Emitter** (`DrawEmitters 0x4ae650`, `Emitters_DrawFlares 0x4ae7d0`), Partikel und Autolicht-Flares (`0x570d00`, `0x570c70`) sind nicht in diesem Paket. Light streaks (`0x409b70`): see module-effects.md.
 - **Lampen-Flares**: die neun geneigten Lampen von 1001 und andere Flare-Typen als 0, 7, 8, 9 sind nicht gegen das Spiel geprüft; der Zweig mit `[0x735550] != 0` (alle Lampenlisten ohne Grenzpolygon) ist nicht umgesetzt.
 - **Zeitbasis**: `[0x73ad24]` (UV-Verschiebung) und `[0x6f08a0]`/`[0x6f0888]` (Texturanimation) laufen im Spiel als Zähler; dass beide hier als Sekunden seit dem Laden laufen dürfen, ist I.
 - **Spielerkamera**: das Spiel baut die Projektion der Spieleransicht mit `0x40dd00` (horizontale Streckung 1.1, Verhältnis * 1.21); die App nimmt `Mat4::perspective` (nicht dieses Paket). Spiegelziel und Bild haben nur bei 4:3 dasselbe Verhältnis; bei anderem Fensterformat verschiebt sich die Spiegelung leicht, wie im Spiel auch (I).

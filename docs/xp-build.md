@@ -149,7 +149,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Im Stillstand ein Zittern von etwa 0,03 m/s (Ruhedämpfung wie im Original, Vergleich auf dem XP-Testrechner offen). Belag je Rad aus der Kollision mit Haftung, Gleiten und Rollwiderstand der Tabelle 0x6ef2f0 (`module-dynamics.md` "Beläge").
 
 **Grafik**
-- Lichtschein der Autos: Flare-Typ je Marker und Textur-Tabelle 0x72fa14 ungeklärt. LIGHTSTREAKS 0x409b70, Weltemitter (0x35020) und Smokeables fehlen.
+- Lichtschein der Autos: Flare-Typ je Marker und Textur-Tabelle 0x72fa14 ungeklärt. Weltemitter (0x35020) und Smokeables fehlen.
 - Autos: Vinyls, Abziehbilder, Neon fehlen; Laternen der Strecke (LightTree 0x5413e0) wirken nicht aufs Autolicht; Radmatrizen des Spiels (FUN_0042a120) nicht gelesen.
 - Cubemap-Seiten ohne Partikel und Schein; Seitenkameras (0x40ad60) nicht gegen das Original geprüft.
 - Zuschauer ohne Knochenanimation, kein echtes Streaming, Strecke 1001 vermisst 3 Texturen, 1201 60. Die Teststrecke 1099 lädt mit dem Streckenlader (39 Blöcke, Himmel, Start; 02.12.2026); nur das Laden der ganzen `STREAML1RX.BUN` über den alten Weg scheitert an TRN_GUARDRAIL_01.

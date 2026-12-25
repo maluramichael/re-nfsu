@@ -40,7 +40,7 @@ Race | Drag races | drag_shift_rules,drag_launch,drag_manual_shift,drag_engine_b
 Race | AI opponents on all tracks | race_ai_lap_1001,race_ai_all_tracks,rubber_band_tuning
 Race | Traffic | traffic_road_networks_all_tracks,traffic_models_assemble,traffic_start_grid,traffic_recycles_around_player,traffic_stops_or_passes_obstacle,traffic_hit_gets_physics,traffic_level_per_race,traffic_race_sim,traffic_drag_race
 Race | Time trial mode with records | -
-Race | Sparks, light trails and damage-free scrapes | -
+Race | Sparks, light trails and damage-free scrapes | sparks_surface_thresholds,sparks_wall_scrape,light_trails_fade
 Race | Split screen | -
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 Race | Style points with in-race display, summary and vinyl unlocks | style_continuous_and_single_items,style_sections_laps_and_collisions,style_near_miss_and_traffic,style_air_spin_draft_shortcut_purge,style_finish_and_modes,style_drift_extras,style_booking_and_save,style_table_from_game_data,style_race_sim,style_screens

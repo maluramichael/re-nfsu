@@ -20,6 +20,7 @@
 #include <cstdint>
 
 #include "core/math.h"
+#include "physics/body_contact.h"
 #include "physics/car_info.h"
 #include "physics/drag_shift.h"
 #include "physics/ground.h"
@@ -105,6 +106,13 @@ public:
     // CarCollisionBody. true, wenn sich die Autos berührt haben; impulse bekommt den Betrag des Stoßes (0, wenn sie
     // auseinanderfahren), wie ihn 0x465830 an die Crashkamera 0x465d00 weitergibt.
     static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
+
+    // Contacts that pushed the car since the last call (walls; car against car is noted on car a only).
+    BodyContacts take_contacts() {
+        const BodyContacts c = contacts_;
+        contacts_.count = 0;
+        return c;
+    }
 
     // Zustand
     Vec3 position() const;  // Modellursprung in der Welt
@@ -345,6 +353,7 @@ private:
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0
     float engine_torque_ = 0;
     int wheels_on_ground_ = 0;
+    BodyContacts contacts_;
     float forward_speed_ = 0;
     int perf_class_ = 3;      // RideInfo+0x424
     float perf_measure_ = 0;  // RideInfo+0x428

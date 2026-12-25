@@ -6,7 +6,7 @@
 //   Car::EmitEffect 0x569a00: wählt die Emitterliste (Arten 1..5 je Oberfläche aus der Tabelle 0x734460, sonst
 //   die Liste des Autos), setzt Ort und Geschwindigkeit und ruft ParticleEmitter_Update 0x402d30 mit -Stärke
 //   für System B ([0x78e9e0], bewegt mit dem Weltschritt in 0x420b40).
-//   Zusammenstoß 0x465830 -> 0x598260: Funken/Splitter je Oberfläche aus Stoßgröße und Schließgeschwindigkeit.
+//   Zusammenstoß 0x465830 -> 0x598260: Funken/Splitter je Oberfläche aus Stoßgröße und Rutschgeschwindigkeit.
 // Welche Partikel-Definitionen zu einer Liste gehören, steht in ihrem Gruppennamen (+0x1f0): die Oberflächentabelle
 // nennt z. B. "XETT_ROAD_SK" für Qualm auf Asphalt, die Definition XETT_RoadSk_SmkA trägt genau diese Gruppe;
 // Autolisten tragen die Namen der Effektarten (CARFX_NITRO -> XES_NOS_FlameA).
@@ -18,6 +18,7 @@
 
 #include "core/math.h"
 #include "fx/particle_system.h"
+#include "physics/body_contact.h"
 
 namespace nfsu::fx {
 
@@ -42,7 +43,7 @@ const char* car_fx_name(CarFx kind);  // "CARFX_NITRO" usw.
 
 // Oberflächen-Effekttabelle (0x6ef2d0, 0x94 Byte je Oberfläche, 29 Einträge): je Zeile Gruppenname und
 // Schwellen min..max, aus denen eine Stärke 0..1 wird. Zeilen: 0 Überfahren (mph), 1 Überfahren 2 (mph),
-// 2 Qualm (Schlupf), 3 Spritzer (Schlupf längs), 4 Aufsetzen, 5 Stoß (Impuls), 6 Stoß (Schließgeschwindigkeit).
+// 2 Qualm (Schlupf), 3 Spritzer (Schlupf längs), 4 Aufsetzen, 5 Stoß (Impuls), 6 Schleifen (Tempo entlang der Fläche).
 struct SurfaceEffects {
     const char* name;
     struct Row {
@@ -95,11 +96,9 @@ public:
     // 0x4286a0 für ein Auto. dt: Weltschritt (die Rutschzeit läuft in Echtzeit über [0x73ad34]).
     void update(const CarFxInput& car, float dt);
 
-    // 0x465830: Stoß an position. impulse = |Impuls| (Zeile 5), closing_speed (Zeile 6), Einheiten vermutet.
-    // normal: Hochachse des Emitters (das Spiel kopiert dort eine Kontaktmatrix, 0x598290; Ausrichtung vermutet).
-    // velocity: Geschwindigkeit für die Zeile-6-Emitter (Zeile 5 bekommt 0, 0x465a8f..0x465a9f).
-    void contact(int car_id, Vec3 position, Vec3 normal, Vec3 velocity, int surface, float impulse,
-                 float closing_speed);
+    // 0x465830: sparks of one contact. Row 5 fires with the impulse (velocity 0), row 6 with the speed along the
+    // surface (the velocity of the faster body). The emitters stand upright at the contact point (0x598260).
+    void contact(const BodyContact& c);
 
     // Für Tests und Anzeige: Qualmstärke je Rad aus dem letzten update (car+0x3a4+i*4).
     float skid_level(int car_id, int wheel) const;

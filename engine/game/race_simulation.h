@@ -14,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/track_data.h"
@@ -163,6 +164,8 @@ public:
         player_impact_ = 0;
         return j;
     }
+    // Contacts of all cars since the last call, for the sparks (0x465830).
+    std::vector<BodyContact> take_body_contacts() { return std::exchange(body_contacts_, {}); }
     // Wandberührung des Spielers seit dem letzten Abruf (für den Ton): ob berührt, und der größte Stoß.
     struct WallHit {
         bool touched = false;
@@ -178,6 +181,7 @@ private:
     void physics_step(bool running);
     void update_slipstream();
     float resolve_walls(Vehicle& v);  // größter Wandstoß
+    void collect_body_contacts();
     void update_drift();
     void handle_events();
     bool out_of_race(size_t i) const { return i != 0 && race_->racer(i).knocked_out; }  // ausgeschiedener Gegner
@@ -190,6 +194,7 @@ private:
     std::vector<SimRacer> racers_;  // [0] = Spieler
     VehicleControls player_controls_;
     std::vector<SphereContact> contacts_;
+    std::vector<BodyContact> body_contacts_;
     std::vector<RaceEvent> events_;
     float accumulator_ = 0;
     double step_ = kStep;  // Schritt dieses Bildes, in der Zeitlupe kürzer
