@@ -1,5 +1,4 @@
-// Menu speech (engine/audio/speech.h). The tables here are made up for the test: the real one is data of Speed.exe
-// and is not part of the repository.
+// Menu speech (engine/audio/speech.h). Apart from speech_original_table the tables here are made up for the test.
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -52,6 +51,17 @@ NFSU_TEST(speech_picker) {
     check(picker.pick("rival 7", line) && line.event == 0x59 && line.stream == 7, "a fixed line of event 0x59");
     check(picker.pick("cover 0000abcd", line) && line.event == 0x59 && line.stream >= 5, "a random line of 0x59");
     check(!picker.pick("screen x", line) && !picker.pick("briefing 8", line), "no line, no speech");
+}
+
+NFSU_TEST(speech_original_table) {
+    const SpeechTable& table = original_speech_table();
+    check(table.lines.size() == 95 && SpeechPicker(table).stream_count() == 277, "95 events with 277 lines");
+    // Every cue of the table gives a line.
+    SpeechPicker picker(table);
+    SpeechLine line;
+    size_t spoken = 0;
+    for (const auto& [cue, value] : table.cues) spoken += picker.pick(cue, line) ? 1 : 0;
+    check(!table.cues.empty() && spoken == table.cues.size(), "every cue has a line");
 }
 
 NFSU_TEST_DATA(speech_player) {

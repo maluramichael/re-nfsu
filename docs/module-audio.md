@@ -139,7 +139,7 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 
 Speed.exe speaks only in its menus. All callers of `PlaySpeechStream` 0x51c830 are menu code, there is no race commentary. The 277 lines are grouped into 95 events; a line is stream "lines of the earlier events" + line (0x539b10), chosen at random and not repeated until all lines of the event were heard (0x5396a0).
 
-The mapping from menu situation to event is data of Speed.exe and is **not part of this repository**. The engine reads it from `speech_table.txt` in the game folder; without that file the log says `Speech: off` and everything else works. Format (`#` starts a comment):
+The mapping from menu situation to event is data of Speed.exe: numbers only, in `audio/speech_data.cpp` (checking it in was decided on NFS-5784). Its text form (`#` starts a comment):
 
 ```
 lines <count of event 0> <count of event 1> ...
@@ -158,7 +158,7 @@ Flow: `FrontEndFlow::take_speech_cues` -> `MenuMode::speak` -> `GameAudio::say`;
 
 Not built: the Junkman and reward part screens (0x4c6cb0, 0x4c7790) do not exist here yet.
 
-Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_player` (real bank, mixed offline), `speech_screen_cues` (career menus raise the cues).
+Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_original_table`, `speech_player` (real bank, mixed offline), `speech_screen_cues` (career menus raise the cues).
 
 ## Offene Punkte
 

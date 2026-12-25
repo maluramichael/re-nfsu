@@ -2,7 +2,7 @@
 // Menu speech of the original (Caliko06 docs/re/sound.md section 6): SpeechStreams holds 277 lines, grouped into
 // events; a line is stream sum(lines of the earlier events) + line (0x539b10). Speed.exe speaks only in its menus,
 // never during a race (docs/module-audio.md "Speech"). Which menu situation asks for which event is data of
-// Speed.exe: it is read from speech_table.txt in the game folder and is not part of this repository.
+// Speed.exe (speech_data.cpp).
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -24,6 +24,9 @@ struct SpeechTable {
     // Throws std::runtime_error on a malformed line.
     static SpeechTable parse(const std::string& text);
 };
+
+// The table of Speed.exe (speech_data.cpp).
+const SpeechTable& original_speech_table();
 
 struct SpeechLine {
     int event = -1;

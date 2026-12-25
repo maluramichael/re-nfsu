@@ -66,7 +66,7 @@ Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,ga
 Game | Save and load | career_rules_and_save
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
 Audio | Tyres, wind, collisions and menu sounds | audio_race_tyres,audio_race_events,audio_race_collisions,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
-Audio | Speech and race commentary | -
+Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,speech_player,speech_screen_cues
 Audio | Music playlist selection | audio_playlist,audio_music_player
 Audio | Now playing display with track and artist | audio_song_titles,frontend_song_chyron
 Extras | Installer | -

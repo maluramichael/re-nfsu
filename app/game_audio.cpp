@@ -5,7 +5,6 @@
 
 #include "audio/device.h"
 #include "audio/stream_bank.h"
-#include "core/file.h"
 #include "core/log.h"
 
 namespace nfsu::app {
@@ -14,16 +13,11 @@ namespace {
 constexpr float kMenuMusic = 0.6f;
 constexpr float kRaceMusic = 0.35f;  // leiser, damit Motor und Reifen durchkommen (eigener Wert)
 
-// Speech needs the table of the player (audio/speech.h) and a speech bank of any language, English first. nullptr,
-// with the reason in the log, if one of the two is missing.
+// The speech bank of the installed language. nullptr, with the reason in the log, if it is missing or does not fit
+// the table of the original.
 std::unique_ptr<audio::SpeechPlayer> open_speech(audio::Mixer& mixer, const std::string& data_dir) {
-    const std::optional<std::string> text = read_text_file(path_join(data_dir, "speech_table.txt"));
-    if (!text) {
-        log_line("Speech: off, no speech_table.txt in the game folder");
-        return nullptr;
-    }
     try {
-        audio::SpeechPicker picker(audio::SpeechTable::parse(*text), uint32_t(std::time(nullptr)));
+        audio::SpeechPicker picker(audio::original_speech_table(), uint32_t(std::time(nullptr)));
         const std::string path = audio::installed_speech_bank(data_dir);
         auto bank = std::make_shared<audio::StreamBank>(path);
         if (int(bank->count()) != picker.stream_count()) {
