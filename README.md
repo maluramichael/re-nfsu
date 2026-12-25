@@ -47,7 +47,7 @@ Recorded by `tools/shots.ps1` from the current build.
 ## Status
 
 <!-- status:start -->
-**Features: 59 of 68 (87 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 11/11, Race 10/13, Career 10/13, Customise 6/6, Game 1/1, Audio 4/5, Extras 1/3. As of 2026-12-25 18:04, details in [docs/progress.md](docs/progress.md).
+**Features: 60 of 68 (88 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 11/11, Race 10/13, Career 10/13, Customise 6/6, Game 1/1, Audio 5/5, Extras 1/3. As of 2026-12-25 19:33, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
