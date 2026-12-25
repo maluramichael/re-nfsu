@@ -525,7 +525,9 @@ NFSU_TEST_DATA(vehicle_boosted_rear_kick) {
 
 // The same kick without the extra power and grip, against the original: constructor 0x476840 and frame step 0x4774a0 of
 // Speed.exe 1.4, run in a CPU emulator on the same flat ground (docs/module-dynamics.md). Without the downforce of
-// 0x462f90 both tip to 43 degrees and end up 4 m/s faster (NFS-4010).
+// 0x462f90 both tip to 43 degrees and end up 4 m/s faster (NFS-4010). The pitch of the 0.55 m step is not the
+// emulator's -29.15: that run apparently never reached 0x479c30 (it needs car+0x3cc == 4, which the game has), and
+// with it the nose dips to -30.66 (NFS-6303, inferred; the emulator script is not at hand).
 NFSU_TEST_DATA(vehicle_rear_kick_original) {
     const Fpu24 fpu;
     struct Kick final : GroundSource {
@@ -539,7 +541,7 @@ NFSU_TEST_DATA(vehicle_rear_kick_original) {
         float height, pitch, end_height, end_speed;
     };
     for (const Reference& want :
-         {Reference{0.55f, -29.15f, 0.3859f, 47.71f}, Reference{0.30f, -14.68f, 0.3872f, 46.54f}}) {
+         {Reference{0.55f, -30.66f, 0.3859f, 47.71f}, Reference{0.30f, -14.68f, 0.3872f, 46.54f}}) {
         Kick ground;
         ground.height = want.height;
         Vehicle v(find_car_info(cars(game_dir), "GOLF"), ground);

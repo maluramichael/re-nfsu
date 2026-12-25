@@ -54,6 +54,8 @@ Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an 
 | Startimpuls | 0x479640, 0x454f30 (Tabelle 0x705e44) | unter 15 mph startet der größte Längsschlupf m = min(s, Last/3·s) über 0.5 m/s Takte: Faktor = Tabelle(m) / Spalte [19 + Klasse] der Antriebsartzeile, Zahl = ftol((1.5 − Tabelle)·6 + (Rad & 1)), Takt 0.5 s, zählt nur bei 2.5 m/s Schlupf herunter, Schluss nach 1 s ohne Durchdrehen oder ab 0.3 rad Schräglauf. Gerade Zahl: Räder 1 und 2, ungerade: 0 und 3 (Datenreihenfolge, also je eine Seite; Caliko06 nennt die Räder FL, FR, RL, RR ohne Beleg, dann wären es Diagonalen) |
 | Leistungsklasse | 0x57f2b0, 0x581b30 | Beschleunigungstabelle in 3-mph-Schritten (ein Gangwechsel je Schritt, letzter Wert genullt), auf 64 Punkte über 0..98.3 m/s umgetastet, Integral über (a − k·v²/m) bis der Widerstand gewinnt, Schwellen 0x6b5bd8 {0, 280, 390, 500} → Klasse 3..0, Verkehrsautos 3. Serie: RX7 und SKYLINE 2, sonst 3 |
 | Lenkung | 0x460970, 0x460a80, 0x460de0 | Grenzwinkel aus Tabellen 0x705f48/0x705f84/0x705f70, Pedale; Gegenlenken nach Schwimmwinkel (Tabelle 0x705f20, im Drift 0x705f34 über IsDriftModeActive 0x4607a0; Schalter 7°/5°, 30/40 mph); Ziel = Grenze·Eingabe·phys+0x270, nur nach oben bei 45° gekappt; Lenkgeschwindigkeit 110·Tabellen 0x705f98/0x705f84/0x705fac; unter 1° null; als short gespeichert |
+| Steering history | 0x584500 | Input averaged over the last 0.55 s (at most 33 frames) for limit and rate, rate table averaged over 0.15 s (at most 9); while |average| >= 0.5 and not counter steering the limit does not drop (0x460d74). `physics/steering`, test `steering_like_original` against the emulated routine |
+| Driving aids | 0x42a860, 0x479c30 | After the substeps in PostStep. 0x42a860 (every car with the wheel turned, 1 to 30 m/s, three wheels down, here not in drift): rotation damping (table 0x706490) and a torque that turns the steered wheels into the direction of travel. 0x479c30 (front wheel drive, not in drift, both front wheels driving, below 44.7 m/s): pitch torque -1.75 times cg height times front force. `physics/assists`, tests `steer_assist_like_original`, `front_drive_torque_like_original` |
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 
@@ -80,7 +82,6 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Startzustand | Leerlauf, Kupplung offen; Motor im Leerlauf | CarState+0x398/+0x3a0 vor dem ersten Bild unbekannt |
 | Zufall 0x46d760 | eigener Zustand je Auto aus dem Namen | Original global; so sind Läufe wiederholbar |
 | Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
-| Lenkverlauf SteerHistory 0x584500 | Einzelwerte: Driver+0x14 = abs(Eingabe), Driver+0x48 = Tabelle 0x705f98 des aktuellen Werts | Fenstergröße nicht gelesen |
 | Kollisionsstempel in 0x460a80 | entfällt | Wandmodell fehlt |
 | Belag | Asphalt (0x6ef2f4/0x6ef2f8/0x6ef2fc = 1), kein Fahrbahnrauschen 0x441d80 | `GroundHit` liefert keinen Belag |
 | Wände | eigenes Modell in `resolve_contact`: herausschieben, Stoß am tiefsten Eckpunkt (Stoßzahl 0.2, Reibung 0.3) | Reaktion über 0x440e00/0x440d30 nicht nachgebaut; `GroundHit::is_wall` zählt nur als "kein Boden" |
@@ -102,7 +103,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 - Handbremsen-Haltezeit RealDriver+0x280 (0x461a6d..0x461ac8): solange die Zeit läuft und das Auto fast steht, ist die Handbremse 1. Wer sie setzt, ist nicht gelesen.
 - Leistungsklasse: Werte des Spiels zum Abgleich liegen im Speicherabbild nicht vor.
 - Nitro: Tank, Zünden, Stop und Motorzuschlag (Tabelle 0x6fff34) nachgebaut (`Vehicle::nitrous_update`, Test `dynamics_nitrous`). Aus dem Code gelesen brennt ein Druck den ganzen Rest nach Abzug eines Schusses; ob das Spiel sich so anfühlt, ist ungeprüft. 0x479e20 ist kein Nitro, sondern eine verschleierte Tempoprüfung (XOR-Werte gegen die theoretische Höchstgeschwindigkeit). Offen: Flammen.
-- Lenkhilfskraft 0x42a860 und 0x479c30 (Frontantrieb, langsam): Aufrufbedingungen hängen an Objekten car+0x30/+0x34.
+- Driving aid 0x42a860: the gate object car+0x1c is unidentified (writer not found). Assumed set in street and drag races, left off in drift, where the stabiliser makes the autopilot lose three of the four drift events.
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
 - Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, senkrecht mal 0.25, Anwendung 0x46a260/0x584f60). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Offen: Kontaktsuche über GJK und Aufprallzeit (0x467700, 0x471de0) statt unserer Kugeln, Wiederholung über mehrere Punkte, Sonderfall Reibung 0.1. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über Quader-Überlappung in der Ebene (eigen), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
 - Höchstgeschwindigkeitsbremse body+0x1e4 (phys+0x290, bei Serienautos 0).
@@ -147,6 +148,8 @@ Until NFS-4010 the forces of 0x462f90 were missing. The car was too fast at the 
 | Lowest pitch, step 0.30 m | −14.7° | −14.9° | −22.7° |
 | Lowest pitch, step 0.80 m | −29.2° | −29.6° | −68.3° |
 | Speed after the 0.55 m step | 47.7 m/s | 47.7 m/s | 51.6 m/s |
+
+The rebuild column is from before NFS-6303. Since then the front drive torque 0x479c30 is rebuilt and the 0.55 m step dips to −30.7° (0.30 m: −15.6°). The emulator run apparently never reached it (the routine needs car+0x3cc == 4; inferred, the script is not at hand).
 
 With 0x462f90 switched off the original tips to −43.3° as well. Coasting and braking (GOLF, SKYLINE, RX7) slow down like the original to within about 5 %.
 

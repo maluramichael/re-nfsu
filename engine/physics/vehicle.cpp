@@ -6,6 +6,7 @@
 
 #include "core/sim_math.h"
 #include "core/xorshift.h"
+#include "physics/assists.h"
 #include "physics/dynamics_tables.h"
 #include "physics/surface_table.h"
 
@@ -140,16 +141,6 @@ constexpr float kClutchHoldHandbrake = 0.6f;  // 0x6cca0c (0x4617a6)
 constexpr float kForwardSpeed = 0.5f;         // 0x7003a4
 constexpr float kReverseFast = -30.0f;        // 0x7003a8
 constexpr float kReverseLatchSpeed = -2.0f;   // 0x7003ac
-
-// Lenkung 0x460970, 0x460a80, 0x460de0
-constexpr float kSteerThrottleMix = 0.8f;     // 0x6b7384
-constexpr float kCounterOnDeg = 7.0f;         // 0x70013c
-constexpr float kCounterOffDeg = 5.0f;        // 0x700140
-constexpr float kCounterOnSpeed = 13.4108f;   // 0x700148
-constexpr float kCounterOffSpeed = 17.8811f;  // 0x70014c
-constexpr float kSteerMaxDeg = 45.0f;         // 0x6cc948
-constexpr float kSteerRateBase = 110.0f;      // 0x6b7380
-constexpr float kSteerDeadDeg = 1.0f;         // 0x6b7390
 
 float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -501,9 +492,7 @@ void Vehicle::reset(Vec3 position, float heading) {
     vel_prev_ = {};
     forward_accel_ = 0;
     handbrake_ramp_ = 1;
-    steer_deg_ = 0;
-    steer_input_prev_ = 0;
-    countersteer_ = false;
+    steering_ = Steering{};
     gear_request_ = -1;
     reverse_latch_ = false;
     throttle_ = brake_ = handbrake_ = 0;
@@ -955,7 +944,7 @@ void Vehicle::aux_suspension(Wheel& w) {
     float steer = 0;
     if (w.steer_index >= 0) {
         // 0x588240: Lenkwinkel a aus dem Lenk-short, kurveninneres Rad a, äußeres L*a / (a*T + L).
-        const int16_t raw_short = static_cast<int16_t>(static_cast<int>(steer_deg_ * 65536.0f) / 360);
+        const int16_t raw_short = static_cast<int16_t>(static_cast<int>(steering_.degrees() * 65536.0f) / 360);
         float a = static_cast<float>(static_cast<uint16_t>(raw_short)) * (kTwoPi / 65536.0f);
         if (a > kPi) a -= kTwoPi;
         const bool positive = a >= 0;
@@ -1212,7 +1201,7 @@ void Vehicle::aero_forces() {
     add_force_at(body_.force, body_.torque, body_.axis[2] * (-rear * lift), body_.axis[0] * -1.0f);  // 0x705f10
 }
 
-// PhysicsMover::PostStep 0x4783c0 (ohne 0x479c30, 0x42a860 und die dritte Art 0x479510).
+// PhysicsMover::PostStep 0x4783c0 (ohne die dritte Art 0x479510).
 void Vehicle::post_step() {
     aero_forces();
     // Wheel::SetContactAndLoad 0x586f10: Aufstandspunkt und Last aus der Federkraft.
@@ -1237,14 +1226,44 @@ void Vehicle::post_step() {
         arm = arm - body_.axis[2] * (dot(arm, body_.axis[2]) * (1.0f - 1.0f / boost_grip_));
         add_force_at(body_.force, body_.torque, w.world_force, arm);
     }
+    front_drive_assist();
     // Car::UpdateSpeed 0x4791f0: Drehdämpfung, solange weniger als zwei Räder aufliegen.
     if (wheels_on_ground_ < 2) {
         const float k = -dyn::kAirSpin(length(body_.omega)) * body_.mass;
         body_.torque = body_.torque + body_.omega * k;
     }
+    steer_assist();
     if (boost_grip_ > 1) level_boosted();
     if (mode_ == DriveMode::Drag && wheels_on_ground_ >= 4) drag_pitch();
     if (mode_ == DriveMode::Drift) drift_yaw_damping();
+}
+
+// 0x479c30 (physics/assists.h): not in drift, front wheel force along the car as in 0x587de0.
+void Vehicle::front_drive_assist() {
+    if (mode_ == DriveMode::Drift) return;
+    FrontDriveFrame f;
+    f.axis = {frame_axis_[0], frame_axis_[1], frame_axis_[2]};
+    f.velocity = frame_velocity_;
+    for (size_t i = 0; i < 2; ++i)
+        f.front_long[i] = w_[i].fx * w_[i].local_axis[0].x + w_[i].local_axis[1].x * w_[i].fy;
+    f.cg_height = info_.cg_offset.z;
+    f.rear_drive_split = info_.transmission.rear_drive_split;
+    f.wheels_on_ground = wheels_on_ground_;
+    body_.torque = body_.torque + front_drive_torque(f);
+}
+
+// 0x42a860 (physics/assists.h), axes and speed as at the start of the frame. Left off in drift: the original gates it
+// on an unidentified object (car+0x1c), and with it the autopilot wins one of the drift events 13, 44, 65, 86.
+void Vehicle::steer_assist() {
+    if (mode_ == DriveMode::Drift) return;
+    SteerAssistFrame f;
+    f.omega = body_.omega;
+    f.axis = {frame_axis_[0], frame_axis_[1], frame_axis_[2]};
+    f.velocity = frame_velocity_;
+    f.mass = body_.mass;
+    f.steer = steering_.degrees() * kDegToRad;
+    f.wheels_on_ground = wheels_on_ground_;
+    body_.torque = body_.torque + steer_assist_torque(f);
 }
 
 // Über-Auto (set_boost), nicht aus Speed.exe: aufrichten (#3994). Im Spiel dreht ein Auto nach Wandstoß oder Kante in
@@ -1544,48 +1563,20 @@ void Vehicle::auto_gearbox(int request) {
     }
 }
 
-// Driver::SteerUpdate 0x460970 mit SteerLimitFromSpeed 0x460a80 und SteerRateLimit 0x460de0.
+// Steering (physics/steering.h) with the driver's inputs.
 void Vehicle::steering(const VehicleControls& c, float dt) {
-    const float input = clampf(c.steer, -1, 1);
-    const float v = forward_speed_;
-    // 0x460a80: Grenzwinkel aus Geschwindigkeit, Pedalen und Eingabe.
-    const float pedals = 1.0f - ((throttle_ + 1.0f) - (handbrake_ + brake_) * 0.5f) * 0.5f;
-    float limit = dyn::kSteerInput(std::fabs(input)) *
-                  ((pedals * dyn::kSteerSpeed(v) * kSteerThrottleMix + 1.0f) * dyn::kSteerMax(v));
-    const float slip = v >= kAssistMinSpeed ? slip_angle() : 0.0f;
-    const float slip_deg = std::fabs(slip * kRadToDeg);
-    const float sp = speed();
-    if (!countersteer_) {
-        if (slip_deg > kCounterOnDeg && sp >= kCounterOnSpeed) countersteer_ = true;
-    } else if (slip_deg < kCounterOffDeg || sp < kCounterOffSpeed) {
-        countersteer_ = false;
-    }
-    if (input * slip * kRadToDeg < 0 && (countersteer_ || slip_deg > limit)) {
-        // Gegenlenken: Grenze folgt dem Schwimmwinkel (Drift 0x705f34, sonst 0x705f20).
-        const float f = (mode_ == DriveMode::Drift ? dyn::kCounterSteer : dyn::kCounterSteerStreet)(std::fabs(input));
-        limit = std::min(f * slip_deg, f * kSteerMaxDeg);
-    }
-    if (limit >= kSteerMaxDeg) limit = kSteerMaxDeg;
-    steer_limit_prev_ = limit;
-
-    // 0x460970: Zielwinkel = Grenze * Eingabe * phys+0x270, oben bei 45 gekappt.
-    float target = limit * input * info_.steering_ratio;
-    if (!(target < kSteerMaxDeg)) target = kSteerMaxDeg;
-    // 0x460de0: Lenkgeschwindigkeit in Grad/s. Vermutet: der Verlauf (SteerHistory 0x584500) ist durch den
-    // Einzelwert ersetzt.
-    const float in_rate = dt > 0 ? std::fabs((input - steer_input_prev_) / dt) : 0.0f;
-    const float rate =
-        dyn::kSteerRateInput(std::fabs(input)) * (dyn::kSteerRate(in_rate) * dyn::kSteerSpeed(v) * kSteerRateBase);
-    steer_input_prev_ = input;
-    const float step = rate * dt;
-    const float prev = steer_deg_;
-    float next = target;
-    if (next > prev + step) next = prev + step;
-    if (next < prev - step) next = prev - step;
-    if (std::fabs(next) < kSteerDeadDeg) next = 0;
-    // Driver+0x70 ist ein short (65536 = 360 Grad).
-    const int units = static_cast<int>(next * 65536.0f) / 360;
-    steer_deg_ = static_cast<float>(static_cast<int16_t>(units)) * (360.0f / 65536.0f);
+    SteeringFrame f;
+    f.input = c.steer;
+    f.forward_speed = forward_speed_;
+    f.speed = speed();
+    f.slip_angle = forward_speed_ >= kAssistMinSpeed ? slip_angle() : 0.0f;
+    f.throttle = throttle_;
+    f.brake = brake_;
+    f.handbrake = handbrake_;
+    f.drift = mode_ == DriveMode::Drift;
+    f.now = time_;
+    f.dt = dt;
+    steering_.update(f, info_.steering_ratio);
 }
 
 // PhysicsMover::RefreshCarState 0x4789d0 und die Darstellungswerte.
@@ -1593,6 +1584,7 @@ void Vehicle::refresh_state() {
     forward_speed_ = dot(body_.vel, body_.axis[0]);
     frame_slip_ = slip_angle();
     frame_yaw_ = body_.omega.z;  // CarState+0x98
+    frame_velocity_ = body_.vel;
     for (int k = 0; k < 3; ++k) frame_axis_[k] = body_.axis[k];
     int on = 0;
     for (size_t i = 0; i < 4; ++i) {

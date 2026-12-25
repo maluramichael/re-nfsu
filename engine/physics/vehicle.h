@@ -24,6 +24,7 @@
 #include "physics/car_info.h"
 #include "physics/drag_shift.h"
 #include "physics/ground.h"
+#include "physics/steering.h"
 
 namespace nfsu {
 
@@ -135,8 +136,8 @@ public:
     float rpm() const;
     float engine_output() const { return engine_torque_; }  // Motormoment des letzten Schritts, kN*m
     float clutch() const { return drivetrain_.clutch; }
-    float steer_angle() const { return steer_deg_ * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
-    float shift_up_rpm(int gear) const;                           // Schaltdrehzahl nach 0x46d1c0, gear 1..n
+    float steer_angle() const { return steering_.degrees() * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
+    float shift_up_rpm(int gear) const;                                    // Schaltdrehzahl nach 0x46d1c0, gear 1..n
     float downshift_floor_rpm(int gear) const;  // Automatik 0x46e5b0: unter dieser Drehzahl in gear (2..n) zurück
     int performance_class() const { return perf_class_; }        // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
     float performance_measure() const { return perf_measure_; }  // RideInfo+0x428, Integral der Klasse
@@ -316,6 +317,8 @@ private:
     void steering(const VehicleControls& c, float dt);
     void launch_pulse(float dt);
     void drift_yaw_damping();
+    void front_drive_assist();
+    void steer_assist();
     void level_boosted();
     void drag_pitch();
     bool drag_nitro_kick() const;
@@ -344,10 +347,7 @@ private:
     float time_ = 0;            // eigene Uhr statt DAT_0073ad34 * 0.00025 (Begrenzer)
     float h_ = 0;               // laufender Teilschritt (0x6f0738)
     float handbrake_ramp_ = 1;  // this+0x7c
-    float steer_deg_ = 0;       // Driver+0x70 als Grad
-    float steer_input_prev_ = 0;
-    bool countersteer_ = false;                       // Driver+4
-    float steer_limit_prev_ = 0;                      // Driver+0x74
+    Steering steering_;
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
     bool reverse_latch_ = false;                      // RealDriver+0x2b0
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0
@@ -376,6 +376,7 @@ private:
     float frame_slip_ = 0;  // CarState::GetSlipAngle 0x464ed0
     float frame_yaw_ = 0;   // CarState+0x98
     Vec3 frame_axis_[3];    // car+0x90, +0xa0, +0xb0
+    Vec3 frame_velocity_;   // car+0x70
     struct LaunchPulse {    // CarState+0x3c8..+0x3d4 (0x479640)
         int count = 0;      // +0x3c8: verbleibende Takte
         float timer = 0;    // +0x3cc: Restzeit des Takts
