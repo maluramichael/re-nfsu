@@ -2,7 +2,6 @@
 // Static city geometry packed into shared GPU buffers: one vertex buffer per vertex stride and one
 // 32-bit index buffer. Indices are rebased to absolute vertex offsets, so drawing only selects the
 // stride bucket and passes the packed index offset instead of binding a VBO/VAO per model.
-#ifndef _WIN32
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
@@ -54,4 +53,3 @@ private:
 };
 
 }  // namespace nfsu
-#endif

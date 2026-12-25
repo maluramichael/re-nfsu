@@ -11,7 +11,7 @@
 #include "check.h"
 #include "core/background.h"
 #include "core/file.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/com_ptr.h"
 #endif
 #include "gfx/device.h"
@@ -41,7 +41,7 @@ Mat4 car_at(Vec3 position, Vec3 forward) {
     return m;
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out, UINT width, UINT height) {
     ComPtr<IDirect3DSurface9> back, copy;
     if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
@@ -101,7 +101,7 @@ struct Stage {
         GfxDevice* d3d = device.get();
         window.pump_messages();
         if (!device.begin_frame(kBackground)) return {};
-#ifdef _WIN32
+#if NFSU_D3D9
         setup_fixed_function(d3d);
 #endif
         if (mirror.begin(d3d)) {
@@ -134,7 +134,7 @@ struct Stage {
             mirror.finish(d3d, textures);
         }
         mirror.composite(d3d, full_screen(640, 480));
-#ifdef _WIN32
+#if NFSU_D3D9
         d3d->EndScene();
 #else
         device.end_frame();
@@ -143,7 +143,7 @@ struct Stage {
         if (!read_back(d3d, out, 640, 480)) out.clear();
         const char* dir = std::getenv("NFSU_SHOT_DIR");
         if (behind && dir && *dir) device.save_screenshot(path_join(dir, "rear_view.bmp"));
-#ifdef _WIN32
+#if NFSU_D3D9
         d3d->Present(nullptr, nullptr, nullptr, nullptr);
 #endif
         return out;

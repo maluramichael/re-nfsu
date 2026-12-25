@@ -1,6 +1,5 @@
 #include "gfx/native_sprite.h"
 
-#ifndef _WIN32
 #include <cstddef>
 
 #include "gfx/native_render.h"
@@ -85,4 +84,3 @@ void SpriteRenderer::draw(render::Texture* texture, const render::SamplerDesc& s
 }
 
 }  // namespace nfsu::gfx
-#endif

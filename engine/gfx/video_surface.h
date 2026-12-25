@@ -6,12 +6,12 @@
 
 #include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/com_ptr.h"
 #endif
 
 namespace nfsu {
-#ifndef _WIN32
+#if !NFSU_D3D9
 namespace gfx {
 class SpriteRenderer;
 }
@@ -34,7 +34,7 @@ public:
 
 private:
     GfxDevice* device_;
-#ifdef _WIN32
+#if NFSU_D3D9
     ComPtr<IDirect3DTexture9> texture_;
 #else
     std::unique_ptr<GfxTexture> texture_;

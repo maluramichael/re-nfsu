@@ -37,22 +37,13 @@ Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb
 | Fehlerfenster | `platform/error_box_win32.cpp` | `platform/error_box_sdl.cpp` |
 | Videoaufnahme | `re::VideoRecorder` aus anvil (CreateProcess) | `re::VideoRecorder` aus anvil (popen, ffmpeg per Pipe) |
 | Text of the internal menu and the autopilot display | `platform/text_bitmap_win32.cpp` (GDI) | `platform/text_bitmap_mac.cpp` (Core Text) |
-| Grafik | Direct3D 9 | `engine/gfx_gl/`: dieselbe Teilmenge von Direct3D 9 über OpenGL 4.1 Core |
+| Grafik | Direct3D 9 | nativer OpenGL-Renderer (`engine/render/`) |
 
-Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Direct3D-9-Schnittstelle.
+Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Renderer-Schnittstellen (`engine/render/` bzw. Direct3D 9).
 
-## Grafik: Direct3D-9-Teilmenge über OpenGL
+## Graphics: native renderer
 
-Die Engine zeichnet ausschließlich über `IDirect3DDevice9` (Festfunktion plus Shader 2.0). Auf macOS gibt es dafür kein Direct3D und keinen anvil-Renderer, der GL-Shader kann (die anvil-Fensterschicht arbeitet mit `SDL_Renderer`). Deshalb liefert `engine/gfx_gl/d3d9_shim/d3d9.h` genau die benutzte Teilmenge der Schnittstelle (Geräte, Texturen, Puffer, Deklarationen, Shader, Zustandsblöcke, Abfragen) und `gl_device.cpp` setzt sie auf OpenGL 4.1 Core um. Das ist dasselbe Muster wie bei `os.h`: Windows-förmige Schnittstelle, Spielcode unverändert. Es ist eine plattformeigene Grafikschnittstelle der Engine, keine Übersetzungsschicht für fremde Programme.
-
-- Das Bild wird in D3D-Ausrichtung (Zeile 0 oben) in einen eigenen Bildpuffer gezeichnet, `Present` kopiert es gespiegelt ins Fenster. Der Vertexshader bildet den Clipraum von D3D (z von 0 bis w) auf den von GL ab und setzt den Halbpixelversatz.
-- Die Shader aus `shaders/*.hlsl` sind von Hand nach GLSL 4.10 portiert (`shaders/gl/`), die Registernummern bleiben (`vc[]`, `pc[]`). `tools/embed-glsl.cmake` bettet sie unter denselben Namen ein wie fxc den Bytecode.
-- Die Festfunktion (Beleuchtung, Textur-Stufe 0, Nebel, Alphatest) übernimmt ein Ubershader.
-- Texturen: A8R8G8B8, X8R8G8B8, DXT1, DXT3, DXT5 (S3TC), Rendertexturen und Cubemaps. Abfragen (Occlusion) laufen über `GL_SAMPLES_PASSED`.
-- Mit `NFSU_GL_DEBUG=1` prüft `gl_check` nach jedem Aufruf auf GL-Fehler.
-- `SetRenderTarget` sets viewport and scissor rectangle to the whole new target, as Direct3D 9 does. Without it the half size passes of the speed blur draw one quadrant and the composite lays it, twice as large, over the picture (test `gfx_render_target_sets_viewport`, which runs against real Direct3D 9 on Windows).
-
-Gelernt: Eine Tiefenfläche als `DEPTH_STENCIL_ATTACHMENT` anhängen und danach `DEPTH_ATTACHMENT` auf 0 setzen löst die Tiefe wieder. Tiefe und Schablone getrennt anhängen.
+The renderer is selected separately from the platform with `NFSU_RENDERER=AUTO|D3D9|OPENGL`. Windows defaults to Direct3D 9 (`D3D9`, XP toolset `v141_xp`); macOS and Linux default to the native OpenGL 4.1 Core renderer (`OPENGL`). `D3D9` is rejected on macOS/Linux, and `OPENGL` is not enabled on Windows yet. Shaders live in `shaders/*.hlsl` for Direct3D 9 and `shaders/gl/*.glsl` for OpenGL.
 
 ## Eigenheiten
 

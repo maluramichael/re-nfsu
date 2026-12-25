@@ -22,7 +22,7 @@
 #include "fx/filter_quad.h"
 #include "fx/speed_blur.h"
 #include "gfx/gfx_device.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
 #else
@@ -71,7 +71,7 @@ public:
     int blur_passes() const { return blur_passes_; }
 
 private:
-#ifdef _WIN32
+#if NFSU_D3D9
     bool create_targets(UINT width, UINT height);
     void draw_full_screen(IDirect3DSurface9* target, IDirect3DTexture9* source, DWORD src_blend, DWORD dest_blend);
     // Ein Filterdurchgang: Ziel setzen, Texturen/Gewichte, Viereck zeichnen (Muster von 0x40d090/0x40d370/0x40d6e0).

@@ -1,5 +1,5 @@
 #include "frontend/feng_renderer.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/screen_states.h"
 #endif
 
@@ -8,7 +8,7 @@
 
 #include "gfx/color.h"
 #include "gfx/texture_cache.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "gfx/native_sprite.h"
 #endif
@@ -16,7 +16,7 @@
 namespace nfsu::frontend {
 namespace {
 
-#ifdef _WIN32
+#if NFSU_D3D9
 struct Vertex {
     float x, y, z, rhw;
     D3DCOLOR color;
@@ -232,7 +232,7 @@ std::u16string object_text(const FengObject& object, const ObjectState& state, c
 }
 
 FengRenderer::FengRenderer(GfxDevice* device) : device_(device) {}
-#ifndef _WIN32
+#if !NFSU_D3D9
 FengRenderer::~FengRenderer() = default;
 #endif
 
@@ -258,7 +258,7 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, c
         return a.depth != b.depth ? a.depth > b.depth : a.order > b.order;
     });
 
-#ifndef _WIN32
+#if !NFSU_D3D9
     if (!sprite_) sprite_ = std::make_unique<gfx::SpriteRenderer>(*device_, true, gfx::SpriteMode::Modulate);
     const render::Viewport vp = device_->viewport();
     const int clip_x = int((std::max)(screen.x, float(vp.x)));

@@ -3,7 +3,7 @@
 #include "check.h"
 #include "core/background.h"
 #include "gfx/device.h"
-#if defined(_WIN32)
+#if NFSU_D3D9
 #include "gfx/com_ptr.h"
 #else
 #include "render/device.h"
@@ -18,7 +18,7 @@ NFSU_TEST(gfx_render_target_sets_viewport) {
     const bool shown = false;
     const Window w("nfsu test render target", 320, 240, shown);
     const Device d(w.handle(), w.width(), w.height());
-#if defined(_WIN32)
+#if NFSU_D3D9
     ComPtr<IDirect3DTexture9> half;
     ComPtr<IDirect3DSurface9> target;
     if (FAILED(d.get()->CreateTexture(160, 120, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, half.put(),

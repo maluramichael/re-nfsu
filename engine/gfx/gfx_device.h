@@ -1,8 +1,8 @@
 #pragma once
-// Game-side aliases for the graphics device and textures. Windows keeps the Direct3D 9 types; macOS and Linux
-// use the backend-neutral native renderer interfaces from engine/render/.
+// Game-side aliases for the graphics device and textures. NFSU_D3D9 uses Direct3D 9 types; the native renderer
+// (OPENGL) uses the backend-neutral interfaces from engine/render/, on every platform.
 #include <cstdint>
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 namespace nfsu {
 using GfxDevice = IDirect3DDevice9;

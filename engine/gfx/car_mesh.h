@@ -7,7 +7,7 @@
 #include "gfx/car_lighting.h"
 #include "gfx/gfx_device.h"
 #include "gfx/surface_look.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
 #else
@@ -43,7 +43,7 @@ public:
               const std::vector<SurfaceLook>& looks, bool translucent_pass) const;
 
 private:
-#ifdef _WIN32
+#if NFSU_D3D9
     ComPtr<IDirect3DVertexBuffer9> vertices_;
     ComPtr<IDirect3DIndexBuffer9> indices_;
     uint32_t vertex_count_ = 0;
@@ -54,7 +54,7 @@ private:
     std::vector<MeshGroup> groups_;
 };
 
-#ifdef _WIN32
+#if NFSU_D3D9
 // Vertex- und Pixelshader von car.efx (shaders/car.vs.hlsl, car.ps.hlsl) für ein Gerät.
 std::unique_ptr<ShaderProgram> make_car_program(IDirect3DDevice9* device);
 

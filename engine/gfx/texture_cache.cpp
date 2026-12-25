@@ -12,7 +12,7 @@ bool is_block_format(PixelFormat f) {
     return f == PixelFormat::DXT1 || f == PixelFormat::DXT3 || f == PixelFormat::DXT5;
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 D3DFORMAT to_d3d(PixelFormat f) {
     switch (f) {
         case PixelFormat::DXT1:
@@ -110,7 +110,7 @@ TextureCache::TextureCache(GfxDevice* device) : device_(device) {
 }
 
 void TextureCache::add(const TextureImage& image) {
-#ifdef _WIN32
+#if NFSU_D3D9
     ComPtr<IDirect3DTexture9> tex = create_texture(device_, image);
 #else
     std::unique_ptr<render::Texture> tex = create_texture(device_, image);
@@ -119,7 +119,7 @@ void TextureCache::add(const TextureImage& image) {
         log_line("Textur %s (%ux%u) nicht anlegbar", image.name.c_str(), image.width, image.height);
         return;
     }
-#ifdef _WIN32
+#if NFSU_D3D9
     textures_[image.hash] = tex;
 #else
     textures_[image.hash] = std::move(tex);

@@ -127,7 +127,7 @@ CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) c
 }
 
 void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye, const Mat4& view) {
-#ifdef _WIN32
+#if NFSU_D3D9
     // Reset des Geräts (Größenänderung, verlorenes Gerät) scheitert, solange die D3DPOOL_DEFAULT-Ziele leben.
     // update läuft auch in Bildern, in denen begin_frame ausfällt: hier freigeben, begin_scene legt sie neu an.
     if (device_->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) post_.release();

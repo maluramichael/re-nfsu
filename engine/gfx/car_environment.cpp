@@ -42,7 +42,7 @@ Mat4 CarEnvironment::face_projection() {
     return Mat4::perspective(3.14159265f * 0.5f, 1.0f, 0.5f, 3000.0f);
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 CarEnvironment::CarEnvironment(GfxDevice* device, UINT edge) : edge_(edge) {
     if (FAILED(device->CreateCubeTexture(edge, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, cube_.put(),
                                          nullptr)))

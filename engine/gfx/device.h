@@ -6,7 +6,7 @@
 
 #include "gfx/gfx_device.h"
 #include "platform/os.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
 #else
@@ -20,7 +20,7 @@ namespace nfsu {
 struct NoDeviceError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
-#ifdef _WIN32
+#if NFSU_D3D9
 constexpr bool is_no_device(HRESULT hr) {
     return hr == D3DERR_NOTAVAILABLE || hr == D3DERR_DEVICELOST;
 }
@@ -43,7 +43,7 @@ enum class WithoutGpu { Fail, NullDevice };
 // Auf macOS und Linux steckt dahinter das native Render-Gerät (engine/render/), die Oberfläche bleibt gleich.
 class Device {
 public:
-#ifdef _WIN32
+#if NFSU_D3D9
     Device(HWND window, int width, int height, WithoutGpu without_gpu = WithoutGpu::Fail);
     IDirect3DDevice9* get() const { return device_.get(); }
 #else
@@ -78,7 +78,7 @@ public:
     int height() const { return height_; }
 
 private:
-#ifdef _WIN32
+#if NFSU_D3D9
     bool try_restore();
 
     ComPtr<IDirect3D9> d3d_;

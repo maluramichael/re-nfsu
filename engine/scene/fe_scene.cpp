@@ -13,7 +13,7 @@
 #include "core/hash.h"
 #include "core/log.h"
 #include "fx/effects_renderer.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/com_ptr.h"
 #include "gfx/shader.h"
 #else
@@ -70,7 +70,7 @@ void add_flares(const FeView& view, int mode, const std::vector<fx::FlareLight>&
     for (const fx::FlareLight& l : lights) fx::build_flare(l, fv, out);
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 // Fixed function with the camera of the view, unlit.
 void set_camera(GfxDevice* device, const FeView& view) {
     setup_fixed_function(device);
@@ -308,7 +308,7 @@ void FrontEndScene::add_shared_textures(const std::string& data_dir) {
 }
 
 void FrontEndScene::draw(GfxDevice* device, const FeView& view) const {
-#ifdef _WIN32
+#if NFSU_D3D9
     set_camera(device, view);  // kein Nebel im Frontend (Werte werden nie gelesen)
     if (sky_) {
         // Himmel zuerst mit Einheitsmatrix (CarOverlays_QueueByView, eigentlich der Himmel), ohne Tiefe.
@@ -343,14 +343,14 @@ void FrontEndScene::draw_road(GfxDevice* device, const RoadPass& road, const FeV
                 const bool wet =
                     road.reflection && mesh_effect(m->mesh_flags()) == WorldEffect::Reflect && m->vertex_stride() == 24;
                 if (!wet) {
-#ifdef _WIN32
+#if NFSU_D3D9
                     m->draw(device, textures_, world, &materials_, pass);
 #else
                     m->draw(device, textures_, world, view.view, view.projection, &materials_, pass);
 #endif
                     continue;
                 }
-#ifdef _WIN32
+#if NFSU_D3D9
                 shaders_->bind(device, WorldShaders::Reflect);
                 set_vs_matrix(device, 0, world * view_projection);
 #else
@@ -364,7 +364,7 @@ void FrontEndScene::draw_road(GfxDevice* device, const RoadPass& road, const FeV
 // worldreflect: texel * vertex colour * 2 + wetness (vertex and texel alpha) * mirror image.
 void FrontEndScene::draw_wet(GfxDevice* device, const Model& model, GfxTexture* reflection, WorldPass pass,
                              const Mat4& world, const FeView& view) const {
-#ifdef _WIN32
+#if NFSU_D3D9
     (void)world;
     (void)view;
     device->SetVertexDeclaration(shaders_->world_declaration());
@@ -443,7 +443,7 @@ void FrontEndScene::draw_flares(GfxDevice* device, const FeView& view,
 void FrontEndScene::draw_reflection(GfxDevice* device, const FeView& view, const std::function<void()>& draw_car) {
     reflection_ = nullptr;
     if (!wet_ || mirror_.empty() || !shaders_->ensure_reflection_target(device)) return;
-#ifdef _WIN32
+#if NFSU_D3D9
     ComPtr<IDirect3DSurface9> old_target, old_depth;
     device->GetRenderTarget(0, old_target.put());
     device->GetDepthStencilSurface(old_depth.put());
@@ -501,7 +501,7 @@ void FrontEndScene::draw_reflection(GfxDevice* device, const FeView& view, const
 }
 
 void FrontEndScene::draw_environment(GfxDevice* device, const FeView& view) const {
-#ifdef _WIN32
+#if NFSU_D3D9
     set_camera(device, view);
     draw_road(device, {&environment_, kSideSides, nullptr}, view);
     std::vector<fx::FlareQuad> quads;

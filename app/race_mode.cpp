@@ -217,7 +217,7 @@ RaceSession::~RaceSession() {
 
 void RaceSession::release_device_resources() {
     environment_.reset();
-#ifndef _WIN32
+#if !NFSU_D3D9
     environment_frame_ = 0;
 #endif
     mirror_.release_device_resources();
@@ -696,13 +696,13 @@ void RaceSession::draw() {
         }
     }
     if (environment_) {
-#ifndef _WIN32
+#if !NFSU_D3D9
         if ((environment_frame_++ & 1u) == 0)
 #endif
             environment_->render(
                 d3d, view.eye, view.view,
                 [&](const Mat4& v, const Mat4& p, int) {
-#ifdef _WIN32
+#if NFSU_D3D9
                     setup_fixed_function(d3d);
 #endif
                     CityView face = view;
@@ -717,7 +717,7 @@ void RaceSession::draw() {
                 },
                 clear_color());
         scene.environment = environment_.get();
-#ifdef _WIN32
+#if NFSU_D3D9
         setup_fixed_function(d3d);
 #endif
     }
@@ -746,7 +746,7 @@ void RaceSession::draw() {
         chase_->drop_jump();
         fx_->replace_view(chase_->eye(), chase_->view());
         // Ohne Unschärfe löscht niemand die Tiefe des verworfenen Bildes.
-#ifdef _WIN32
+#if NFSU_D3D9
         d3d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear_color(), 1.0f, 0);
 #else
         d3d->clear(true, true, false, clear_color(), 1.0, 0);
@@ -757,7 +757,7 @@ void RaceSession::draw() {
     fx_->draw_overlays(view.view, view.projection, width);
     fx_->end_scene();
 
-#ifdef _WIN32
+#if NFSU_D3D9
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
     setup_fixed_function(d3d);

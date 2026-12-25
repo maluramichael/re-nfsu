@@ -15,7 +15,7 @@
 #include "fx/particle_system.h"
 #include "fx/post_process.h"
 #include "game/race_simulation.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/com_ptr.h"
 #endif
 #include "gfx/device.h"
@@ -51,7 +51,7 @@ size_t wall_sparks(const std::vector<fx::ParticleEmitterDef>& defs, const BodyCo
 
 // Pixel of the back buffer as 0x00rrggbb.
 uint32_t pixel_at(GfxDevice* d, int x, int y) {
-#ifdef _WIN32
+#if NFSU_D3D9
     ComPtr<IDirect3DSurface9> back, copy;
     if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return 0;
     D3DSURFACE_DESC desc;
@@ -148,7 +148,7 @@ NFSU_TEST(light_trails_fade) {
     fx::PostProcess post(d);
     enum class Lamp { Off, On };
     auto frame = [&](float dt, Lamp lamp_state) {
-#ifdef _WIN32
+#if NFSU_D3D9
         d->BeginScene();
 #else
         if (!device.begin_frame(0xff000000u)) return 0u;
@@ -157,7 +157,7 @@ NFSU_TEST(light_trails_fade) {
         post.fade_light_streaks(dt);
         post.draw_into_streaks([&] {
             if (lamp_state != Lamp::On) return;
-#ifdef _WIN32
+#if NFSU_D3D9
             const D3DRECT lamp{8, 8, 24, 24};
             d->Clear(1, &lamp, D3DCLEAR_TARGET, 0xffffffffu, 1.0f, 0);
 #else
@@ -170,7 +170,7 @@ NFSU_TEST(light_trails_fade) {
         });
         post.add_light_streaks();
         post.apply_post();
-#ifdef _WIN32
+#if NFSU_D3D9
         d->EndScene();
 #else
         device.end_frame();

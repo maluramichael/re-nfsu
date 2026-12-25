@@ -6,13 +6,13 @@
 
 #include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/com_ptr.h"
 #endif
 
 namespace nfsu {
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 namespace gfx {
 class SpriteRenderer;
 }
@@ -21,7 +21,7 @@ class SpriteRenderer;
 class BorderFill {
 public:
     explicit BorderFill(GfxDevice* device);
-#ifndef _WIN32
+#if !NFSU_D3D9
     ~BorderFill();
 #endif
 
@@ -32,7 +32,7 @@ public:
     void release();
 
 private:
-#ifdef _WIN32
+#if NFSU_D3D9
     bool create_targets();
 
     IDirect3DDevice9* device_;

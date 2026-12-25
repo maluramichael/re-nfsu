@@ -1,6 +1,5 @@
 #include "gfx/native_render.h"
 
-#ifndef _WIN32
 #include <stdexcept>
 #include <vector>
 
@@ -69,4 +68,3 @@ void upload_mat4_row(float out[16], const float m[4][4]) {
 }
 
 }  // namespace nfsu::gfx
-#endif

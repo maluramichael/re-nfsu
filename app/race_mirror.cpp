@@ -38,12 +38,12 @@ void RaceSession::draw_mirror(GfxDevice* d3d, const CarScene& scene) {
     cars.view = view.view;
     cars.projection = view.projection;
     view.draw_cars = [&](GfxDevice* d) { draw_cars(d, cars, CarPass::Mirror); };
-#ifdef _WIN32
+#if NFSU_D3D9
     setup_fixed_function(d3d);
 #endif
     city_->draw(d3d, textures_, view);
     fx_->draw_overlays(view.view, view.projection, view.viewport_width);
-#ifdef _WIN32
+#if NFSU_D3D9
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
 #endif

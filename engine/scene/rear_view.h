@@ -8,7 +8,7 @@
 #include "core/math.h"
 #include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
 #else
@@ -51,7 +51,7 @@ public:
     // Before IDirect3DDevice9::Reset.
     void release_device_resources();
     GfxTexture* texture() const {
-#ifdef _WIN32
+#if NFSU_D3D9
         return texture_.get();
 #else
         return texture_.get();
@@ -61,7 +61,7 @@ public:
 private:
     bool ensure_target(GfxDevice* device);
 
-#ifdef _WIN32
+#if NFSU_D3D9
     ComPtr<IDirect3DTexture9> texture_;
     ComPtr<IDirect3DSurface9> surface_, depth_, old_target_, old_depth_;
     D3DVIEWPORT9 old_viewport_ = {};

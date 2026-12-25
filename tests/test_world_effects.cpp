@@ -316,7 +316,7 @@ std::vector<NightSpec> parse_night(const char* text) {
 // Schreibt eine Zieltextur (A8R8G8B8) als 24-Bit-BMP.
 bool save_texture(Device& device, GfxTexture* tex, const std::string& path) {
     if (!tex) return false;
-#ifdef _WIN32
+#if NFSU_D3D9
     IDirect3DDevice9* d3d = device.get();
     ComPtr<IDirect3DSurface9> src, copy;
     if (FAILED(tex->GetSurfaceLevel(0, src.put()))) return false;

@@ -14,7 +14,7 @@
 #include "gfx/color.h"
 #include "gfx/gfx_device.h"
 #include "gfx/model.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "scene/world_pack.h"
 #endif
 #include "scene/world_effects.h"
@@ -105,7 +105,7 @@ public:
     // wieder die feste Pipeline aktiv (keine Shader, Stufen 1..3 ohne Textur).
     void draw(GfxDevice* device, const TextureCache& textures, const CityView& view);
 
-#ifdef _WIN32
+#if NFSU_D3D9
     // Bisherige Schnittstelle: Ansicht und Projektion vom Gerät (GetTransform), Spieleransicht vorwärts.
     // max_distance gilt für den nächsten Punkt des Platzierungsquaders.
     void draw(GfxDevice* device, const TextureCache& textures, Vec3 eye, float max_distance);
@@ -188,7 +188,7 @@ private:
     struct CachedModel {
         WorldEffect base_effect = WorldEffect::World;
         std::vector<CachedGroup> groups;
-#ifndef _WIN32
+#if !NFSU_D3D9
         uint8_t bucket = 0xff;
         uint32_t packed_index_base = 0;
 #endif
@@ -212,7 +212,7 @@ private:
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
-#ifdef _WIN32
+#if NFSU_D3D9
     void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
                     bool reflection_pass);
     void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
@@ -243,7 +243,7 @@ private:
     bool sky_found_ = false;
 
     std::unique_ptr<WorldShaders> shaders_;
-#ifndef _WIN32
+#if !NFSU_D3D9
     WorldPack pack_;
 #endif
     std::vector<TextureAnimation> animations_;

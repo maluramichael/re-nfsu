@@ -404,7 +404,7 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
     const float x0 = wide ? 0.0f : std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
     const float vw = (wide ? float(sw) : std::min(ui.x + ui.w, float(sw))) - x0;
     const float vh = std::min(ui.y + ui.h, float(sh)) - y0;
-#ifdef _WIN32
+#if NFSU_D3D9
     const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
     d3d->SetViewport(&vp);
 #else
@@ -441,13 +441,13 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
         scene_->draw(d3d, view);
     }
     if (car_) {
-#ifdef _WIN32
+#if NFSU_D3D9
         setup_fixed_function(d3d);
 #endif
         car_->draw(d3d, *car_textures_, scene, pose);
     }
     if (tunnel) draw_car_flares(view, pose);
-#ifdef _WIN32
+#if NFSU_D3D9
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
     const D3DVIEWPORT9 full = {0, 0, DWORD(sw), DWORD(sh), 0, 1};

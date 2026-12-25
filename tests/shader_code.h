@@ -7,7 +7,7 @@
 
 namespace nfsu::test {
 
-#ifdef _WIN32
+#if NFSU_D3D9
 inline bool is_vertex_shader(const BYTE* code) {
     DWORD token = 0;
     std::memcpy(&token, code, 4);

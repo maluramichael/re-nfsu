@@ -118,7 +118,7 @@ private:
 class TrackMapRenderer {
 public:
     explicit TrackMapRenderer(GfxDevice* device);
-#ifndef _WIN32
+#if !NFSU_D3D9
     ~TrackMapRenderer();
 #endif
     void draw(const TrackMapView& view, const HudState& state, const TextureCache& textures, uint32_t map_texture,
@@ -126,7 +126,7 @@ public:
 
 private:
     GfxDevice* device_;
-#ifndef _WIN32
+#if !NFSU_D3D9
     struct NativeState;
     std::unique_ptr<NativeState> native_;
 #endif

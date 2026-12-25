@@ -9,7 +9,7 @@
 #include "core/file.h"
 #include "core/log.h"
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "platform/gl_context.h"
 #include "render/device.h"
@@ -18,7 +18,7 @@
 namespace nfsu {
 namespace {
 
-#ifdef _WIN32
+#if NFSU_D3D9
 // d3d9.dll zur Laufzeit laden statt gegen d3d9.lib zu linken (re-playbook HANDBUCH.md Abschnitt 3): Fehlt DirectX 9,
 // startet die Exe trotzdem und sagt, was fehlt. Die DLL bleibt bis zum Ende des Prozesses geladen.
 IDirect3D9* create_d3d9() {
@@ -49,7 +49,7 @@ HRESULT create_null_device(IDirect3D9& d3d, HWND window, D3DPRESENT_PARAMETERS& 
 
 }  // namespace
 
-#ifdef _WIN32
+#if NFSU_D3D9
 Device::Device(HWND window, int width, int height, WithoutGpu without_gpu) : width_(width), height_(height) {
     d3d_ = ComPtr<IDirect3D9>(create_d3d9());
     if (!d3d_) throw std::runtime_error("Direct3DCreate9 failed (is DirectX 9.0c installed?)");
@@ -228,8 +228,21 @@ Device::Device(HWND window, int width, int height, WithoutGpu without_gpu) : wid
         if (!null_ok) throw NoDeviceError("Kein OpenGL-4.1-Core-Kontext verfuegbar");
         log_line("Grafik: kein OpenGL-Kontext, Gerät ohne Rastern");
     }
-    device_ = render::create_device(null_ok && !context_);
-    device_->resize(width_, height_);
+    try {
+        device_ = render::create_device(null_ok && !context_);
+        device_->resize(width_, height_);
+    } catch (...) {
+        // constructor failed: the destructor will not run, release the GL context and device resources here
+        if (device_) {
+            gfx::notify_device_destroyed(device_.get());
+            device_.reset();
+        }
+        if (context_) {
+            platform::gl_destroy_context(context_);
+            context_ = nullptr;
+        }
+        throw;
+    }
 }
 
 Device::~Device() {

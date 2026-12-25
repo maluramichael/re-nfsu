@@ -203,7 +203,7 @@ int run(int argc, char** argv) {
         // Aufnahme: ohne Direct3D-Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
         // weiter und dem Video fehlte das Stück.
         if (recorder) {
-#ifdef _WIN32
+#if NFSU_D3D9
             const bool lost = device.get()->TestCooperativeLevel() == D3DERR_DEVICELOST;
 #else
             const bool lost = false;
@@ -281,7 +281,7 @@ int run(int argc, char** argv) {
         if (opt.turbo && (opt.shot_path.empty() || now < opt.shot_at - 4 * opt.fixed_dt)) continue;
 
         // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame setzt es zurück, vorher müssen die Ziele weg.
-#ifdef _WIN32
+#if NFSU_D3D9
         if (device.get()->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) mode->release_device_resources();
 #endif
         if (!device.begin_frame(mode->clear_color())) {
@@ -290,7 +290,7 @@ int run(int argc, char** argv) {
             continue;
         }
         // Jedes Bild: das Menü verstellt Zustände (Culling, Mischen, Z), die Welt erwartet die feste Pipeline.
-#ifdef _WIN32
+#if NFSU_D3D9
         setup_fixed_function(device.get());
 #endif
         mode->draw();

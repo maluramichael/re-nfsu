@@ -12,7 +12,7 @@
 #include "core/math.h"
 #include "gfx/gfx_device.h"
 #include "platform/os.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
 #else
@@ -48,7 +48,7 @@ public:
     static Mat4 face_projection();
 
 private:
-#ifdef _WIN32
+#if NFSU_D3D9
     ComPtr<IDirect3DCubeTexture9> cube_;
     ComPtr<IDirect3DSurface9> depth_;
 #else

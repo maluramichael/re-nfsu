@@ -83,7 +83,7 @@ private:
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
     std::unique_ptr<CarEnvironment> environment_;    // D3DPOOL_DEFAULT, wird nach einem Reset neu angelegt
-#ifndef _WIN32
+#if !NFSU_D3D9
     uint32_t environment_frame_ = 0;  // native: update the car cubemap every other frame
 #endif
     RearViewMirror mirror_;  // D3DPOOL_DEFAULT

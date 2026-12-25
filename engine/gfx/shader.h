@@ -1,5 +1,4 @@
 #pragma once
-#ifdef _WIN32
 #include <d3d9.h>
 
 #include "core/math.h"
@@ -35,4 +34,3 @@ void set_ps_vector(IDirect3DDevice9* device, UINT reg, float x, float y, float z
 void unbind_shaders(IDirect3DDevice9* device);
 
 }  // namespace nfsu
-#endif
