@@ -237,10 +237,11 @@ NFSU_TEST(pause_option_effects) {
     o = before;
     o.manual_transmission = true;
     check(changed_options(before, o).transmission, "Schaltung");
-    for (bool GameOptions::* flag : {&GameOptions::hud_gauges, &GameOptions::hud_position,
-                                     &GameOptions::hud_leader_board, &GameOptions::hud_lap_info}) {
+    for (bool GameOptions::* flag :
+         {&GameOptions::hud_gauges, &GameOptions::hud_position, &GameOptions::hud_leader_board,
+          &GameOptions::hud_lap_info, &GameOptions::hud_mirror}) {
         o = before;
-        o.*flag = false;
+        o.*flag = !(before.*flag);
         check(changed_options(before, o).hud, "Anzeige-Schalter");
     }
     o = before;
@@ -427,6 +428,19 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Left);
     check(settings.options.track_map == TrackMapMode::TwoD && menu.take_effects().hud, "Karte 2-D");
     press(menu, MenuKey::Back);
+
+    // With the bumper camera Display has a third row, "Rearview Mirror" (0x4c1f43), off at first.
+    menu.set_mirror_row(true);
+    press(menu, MenuKey::Accept);
+    press(menu, MenuKey::Down, 2);
+    check(text_of(menu.player(), "OptionNametext_3").find("Rearview") == 0 && !settings.options.hud_mirror,
+          "mirror row: " + text_of(menu.player(), "OptionNametext_3"));
+    press(menu, MenuKey::Right);
+    check(settings.options.hud_mirror && menu.take_effects().hud, "mirror on");
+    press(menu, MenuKey::Right);
+    check(!settings.options.hud_mirror, "and off again");
+    press(menu, MenuKey::Back);
+    menu.set_mirror_row(false);
 
     // HUD
     press(menu, MenuKey::Down);

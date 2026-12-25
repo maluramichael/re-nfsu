@@ -32,6 +32,7 @@ ProjectionAngles projection_angles(uint16_t fov, float width, float height);
 // m11 = 1/tan(half_y), m22 = f/(f-n), m32 = -n f/(f-n)). Das Original setzt m11 negativ, weil sein
 // Ansichtsraum y nach unten hat; Mat4::look_at hat y oben, daher hier positiv.
 Mat4 game_projection(uint16_t fov, float width, float height, float near_plane, float far_plane);
+Mat4 projection_from_angles(const ProjectionAngles& angles, float near_plane, float far_plane);
 
 // Vertikales Sichtfeld in rad für ein Bild der Größe width x height (2 * half_y).
 float vertical_fov(uint16_t fov, float width, float height);

@@ -47,6 +47,7 @@ constexpr Spec kSpecs[] = {
     {"hud_position", "Game", "HUD position", Kind::Toggle, nullptr},
     {"hud_leader_board", "Game", "HUD leader board", Kind::Toggle, nullptr},
     {"hud_lap_info", "Game", "HUD lap info", Kind::Toggle, nullptr},
+    {"hud_mirror", "Game", "Rearview mirror (bumper camera)", Kind::Toggle, nullptr},
     {"bind_steer_left", "Controls", "Steering (left)", Kind::Key, nullptr},
     {"bind_steer_right", "Controls", "Steering (right)", Kind::Key, nullptr},
     {"bind_throttle", "Controls", "Throttle", Kind::Key, nullptr},

@@ -25,6 +25,7 @@
 #include "scene/car_model.h"
 #include "scene/chase_camera.h"
 #include "scene/city.h"
+#include "scene/rear_view.h"
 #include "scene/traffic_models.h"
 #include "wall_overlay.h"
 
@@ -47,7 +48,11 @@ private:
     void log_events();
     void update_status(float dt);
     void update_hud(float dt);
-    void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
+    // Mirror: the rear view mirror, without the player's own car (0x5710a4).
+    enum class CarPass { World, Reflection, Mirror };
+    void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, CarPass pass) const;
+    bool mirror_shown() const;
+    void draw_mirror(IDirect3DDevice9* d3d, const CarScene& scene);
     void draw_traffic(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(IDirect3DDevice9* d3d);
     void add_input_sources();  // Tastatur und Joystick mit der Belegung aus den Einstellungen
@@ -78,6 +83,7 @@ private:
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
     std::unique_ptr<CarEnvironment> environment_;    // D3DPOOL_DEFAULT, wird nach einem Reset neu angelegt
+    RearViewMirror mirror_;                          // D3DPOOL_DEFAULT
     std::unique_ptr<ChaseCamera> chase_;
     std::unique_ptr<fx::RaceEffects> fx_;
     std::unique_ptr<hud::Hud> hud_;

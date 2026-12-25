@@ -157,7 +157,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Kamera**
 - Rückschritt durch dynamics: `camera_race_sim_1001` meldet einen Ruck Auge-Auto bis 1,56 m (21 Bilder über 5 cm) bei t = 77 s und 9 bis 10 km/h; ohne Wandprüfung 0,05 m. Im camera-Paket (altes Fahrmodell) waren es höchstens 8 cm. Ursache ist die Wandprüfung 0x4838e0 mit der neuen Bewegung des Autos; der Test gibt den Wert nur aus und prüft ihn nicht. `module-camera.md` nennt noch den alten Wert.
-- Standpunkt und Sichtfeld der Sprungkamera vermutet (Straßenbreiten der Routenknoten nicht geladen), TrackCarCameraMover 0x485c00 fehlt, Rückspiegel 0x485300 fehlt.
+- Standpunkt und Sichtfeld der Sprungkamera vermutet (Straßenbreiten der Routenknoten nicht geladen), TrackCarCameraMover 0x485c00 fehlt.
 
 **Anzeige, Eingabe, Oberfläche**
 - HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.

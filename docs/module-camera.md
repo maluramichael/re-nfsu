@@ -77,12 +77,28 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 
 **CameraShakePresets 0x34492** ("ShakeA1".."ShakeC2", `Global/INGAMEB.BUN`): geladen und getestet (9 Datensätze, Arten 1/2/3, Raten 3/4/5, 10 bis 32 Proben). Im Original liest sie nur `FindRandomCameraShake 0x47e080`, dessen einziger Aufrufer der `DemoCameraCoordinator 0x47e300` ist (Vorführ- und Wiederholungskameras). Die Rennkamera verwendet sie nicht, deshalb hier nur der Lader.
 
+## Rear view mirror
+
+`engine/scene/rear_view.h/.cpp`, drawn by `RaceSession::draw_mirror` (`app/race_mode.cpp`).
+
+| What | Value | Original |
+|---|---|---|
+| Camera | eye 0.5 m above the car origin, looking straight back, up = car up | `RearViewMirrorCameraMover::Update 0x485300` |
+| Projection | field of view `0x4e20`, target aspect 0.25, near 0.75, far 192, none of the 1.1 and 1.21 factors | `0x40dd00`, view 3 |
+| Target | 256 x 64, cleared to opaque black, no sky | `0x71aaa0`, `0x409580` |
+| Contents | world with view flags `0x1038` (reverse `0x1034`, detail level 5 only), every car but the player's, particles, light glows, lamp flares | `0x409768`, `0x53e290`, `0x5710a4` |
+| Frame | texture `RVM` over the picture, then `RVM_MASK` into the alpha channel only (both from `Global/INGAMEB.BUN`). Both are drawn by world.efx, which doubles colour and alpha: that makes the thin blue frame visible | `0x409800`, `0x409180` |
+| On screen | (200, 15) to (440, 95) of 640 x 480, mirrored left to right, before the HUD | `0x409eff` |
+| Shown when | the option is on, the camera is inside the car (view 2 or 3), no look back, no jump camera, no drift, the race not over | `0x42e620` (HUD bit `0x1000`), `0x408410` |
+| Option | pause menu, Display, "Rearview Mirror" (only with the bumper camera), off by default; `hud_mirror` in nfsu.ini | `0x4c1ed0`, `0x4bf580`, byte `0x78a3e4` |
+
+Not reproduced: the camera shake on the mirror camera (`0x575040`). The HUD here is 4:3 and centred, so on a wide screen the mirror is narrower than in the original, which stretches it. Tests: `rear_view_rules_and_camera`, `rear_view_image` (`NFSU_SHOT_DIR=<folder>` saves the picture), the row in `pause_menu_flow`.
+
 ## Offen
 
 - TrackCarCameraMover `0x485c00` (Spline durch die Strecke, Federkraft `0x485b90`, Sichtfeld aus der Entfernung) und die Knotenwahl in `0x42c6d0` Fall 0xf/0x10 für einen exakten Standpunkt der Sprungkamera.
 - `Camera::ApplyNoise` für Wiederholungen (Tabelle `0x6b6f08`, fraktales Rauschen `0x47d780`/`0x47d6c0`).
 - DriveCameraMover (Typ 1, `0x489690`) als Rückfall, falls `[0x700aa4]` 0 wäre; im ausgelieferten Spiel nicht aktiv.
-- Rückspiegel (`RearViewMirrorCameraMover 0x485300`, Sichtfeld `0x4e20`).
 - Zweiter Zeilensatz (`Datensatz+0xbb0`, wenn `[0x7364a0] == 3`).
 
 ## Echte Fahrt auf 1001 (Test `camera_race_sim_1001`)

@@ -63,7 +63,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.B
 | Camera (0x4c1ca0) | Favorite Drive Camera, Jump Cameras | die Kamera wechselt schon hinter dem Menü |
 | Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control | Schaltung sofort; Schalthilfe und Stabilitätskontrolle gibt es nicht |
 | Controller (0x4c1e80) | Vibration | keine Kraftrückmeldung. Dazu "Controller Setup" (Ergänzung, siehe unten) |
-| Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort; Customize fehlt, die Spiegelzeile ist weggelassen |
+| Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort; Customize fehlt. Rearview Mirror: only with the bumper camera, at once (`../module-camera.md`) |
 | HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | Platz, Rangliste und Runden sofort; Zwischenzeit fehlt, die Zeile Score ist weggelassen |
 
 Die Schalter der Anzeige sind Bits in `Player+0x30`, gelesen an den Zeilen-Handlern: Gauges 0x40 (0x4bf4a0), Position 0x10 (0x4bfcb0), Lap Info 0x100 (0x4bfd90), Leader Board 0x200 (0x4bfe70), Split Time 0x4 mit Auswahl der Vergleichszeit (0x4bff40). Am Tacho-Bit hängen nach der Maske 0x42e620 auch Nitro, Driftanzeige und Motorhitze: "Gauges: Off" blendet im Drift und im Drag auch diese aus.
@@ -85,7 +85,6 @@ Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine
 - **Tastenbelegung im Rennen:** Für die Rubrik Controller zeigt das gelesene Original nur "Vibration". "Controller Setup" mit `PC_keyboard_config.fng` und `PC_joypad_config.fng` (aus `FrontB.lzc`) ist eine Ergänzung. Dass der Ausgang der Belegung (0x4159a0) nach `MU_PauseOptions_PC.fng` sucht, spricht dafür, dass auch das Original sie von dort erreicht; auf welchem Weg, ist nicht gelesen.
 - **Rangliste:** Nach 0x42e620 braucht sie die Option 0x78a3f9 und das Bit 0x200 des Spielers. Die HUD-Zeile der Pause schaltet das Spielerbit (0x4bfe70); ob die Zeile unter OPTIONS, DISPLAY im Hauptmenü die andere Option stellt, ist nicht gelesen (Annahme). Hier stellen beide Zeilen denselben Wert `hud_leader_board`.
 - Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben vier.
-- "Spiegel" zeigt das Original nur unter einer Bedingung (vermutlich Stoßstangenkamera), die Engine hat keinen Rückspiegel.
 - Das Original fragt vor Restart und Leave Race nach (`MU_PauseConfirm.fng`), hier nicht.
 - Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).
 

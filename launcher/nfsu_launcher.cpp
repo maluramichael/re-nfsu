@@ -177,7 +177,8 @@ void declare_game(re::launcher::Model& model) {
     const std::pair<const char*, const char*> hud[] = {{"hud_gauges", "HUD gauges"},
                                                        {"hud_position", "HUD position"},
                                                        {"hud_leader_board", "HUD leader board"},
-                                                       {"hud_lap_info", "HUD lap info"}};
+                                                       {"hud_lap_info", "HUD lap info"},
+                                                       {"hud_mirror", "Rearview mirror (bumper camera)"}};
     for (const auto& h : hud)
         preset(game_key(model.add("game", Kind::Check, h.first, h.second)).with_words("on", "off"))
             .in_group("On screen");

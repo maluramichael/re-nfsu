@@ -268,6 +268,7 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             if (race_) {
                 r.push_back(toggle(0x5e51cab9, o.hud_gauges, Setting::Gauges));
                 r.push_back(missing(0x111ec4d4, {}, Kind::Action));  // Customize (Lage der Anzeigen)
+                if (mirror_row_) r.push_back(toggle(0xd02c18bc, o.hud_mirror, Setting::Mirror));  // 0x4bf2d0
                 r.push_back(track_map());
                 break;
             }
@@ -354,6 +355,9 @@ void OptionsScreens::change(const Row& row, int step) {
             break;
         case Setting::LapInfo:
             o.hud_lap_info = !o.hud_lap_info;
+            break;
+        case Setting::Mirror:
+            o.hud_mirror = !o.hud_mirror;
             break;
         case Setting::WindowMode: {
             const WindowMode modes[3] = {WindowMode::Windowed, WindowMode::Borderless, WindowMode::Exclusive};

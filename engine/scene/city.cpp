@@ -640,7 +640,7 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const Ci
 
     // 2. Spieleransicht: Himmel, Welt (undurchsichtig, dann gemischt ohne Tiefe schreiben), Lampen-Flares ohne
     //    Tiefe schreiben (0x409a55.., ZWRITE 0 um LampFlares_Draw).
-    if (sky_ && has_track_) {
+    if (view.sky && sky_ && has_track_) {
         draw_sky(device, f, view);
         stats_.sky = true;
     }

@@ -1,0 +1,58 @@
+#pragma once
+// The rear view mirror of the race: RearViewMirrorCameraMover 0x485300 renders view 3 into a 256 x 64 target, lays the
+// textures RVM (frame) and RVM_MASK (outline, alpha) over it (0x409580 before the player view) and the HUD pass
+// 0x409cd0 puts it mirrored at (200, 15)..(440, 95) of the 640 x 480 screen. Details: docs/module-camera.md.
+#include <d3d9.h>
+
+#include <cstdint>
+
+#include "core/math.h"
+#include "gfx/com_ptr.h"
+#include "gfx/viewport.h"
+
+namespace nfsu {
+
+class TextureCache;
+
+// Player::ComputeHudFlags 0x42e620 sets bit 0x1000 and 0x408410 switches the view on.
+struct RearViewState {
+    bool option = true;           // [0x78a3e4], pause menu "Rearview Mirror"
+    int pov = 0;                  // camera view: the mirror only inside the car (virtual 0x48b3c0: not 0, 1, 4)
+    bool look_back = false;       // Player +0x4ad
+    bool special_camera = false;  // jump and crash camera: another mover, outside the car
+    bool drift = false;           // 0x42ab30
+    bool race_over = false;       // the finish mask 0x40004 has no mirror
+};
+bool rear_view_shown(const RearViewState& state);
+
+// 0x485300: eye 0.5 m above the car origin, looking straight back, up = up of the car.
+Vec3 rear_view_eye(const Mat4& car);
+Mat4 rear_view_matrix(const Mat4& car);
+// 0x40dd00 for view 3: half angles fov / 2 and fov / 2 * 64 / 256 (no 1.1 and 1.21), near 0.75, far 192.
+Mat4 rear_view_projection();
+
+constexpr uint16_t kRearViewFov = 0x4e20;
+constexpr UINT kRearViewWidth = 256, kRearViewHeight = 64;  // target 0x71aaa0
+
+class RearViewMirror {
+public:
+    // Binds the mirror target and clears it black. false if it cannot be created (then there is no mirror).
+    bool begin(IDirect3DDevice9* device);
+    // Lays frame and mask over the picture and binds the old target again. textures needs INGAMEB.BUN.
+    void finish(IDirect3DDevice9* device, const TextureCache& textures);
+    // Draws the mirror onto the 640 x 480 screen at ui.
+    void composite(IDirect3DDevice9* device, const ScreenRect& ui) const;
+    // Before IDirect3DDevice9::Reset.
+    void release_device_resources();
+    IDirect3DTexture9* texture() const { return texture_.get(); }
+
+private:
+    bool ensure_target(IDirect3DDevice9* device);
+
+    ComPtr<IDirect3DTexture9> texture_;
+    ComPtr<IDirect3DSurface9> surface_, depth_, old_target_, old_depth_;
+    D3DVIEWPORT9 old_viewport_ = {};
+    bool failed_ = false;
+};
+
+}  // namespace nfsu

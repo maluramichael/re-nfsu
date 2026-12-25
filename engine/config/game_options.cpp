@@ -36,6 +36,7 @@ constexpr SwitchKey kSwitchKeys[] = {
     {"hud_position", &GameOptions::hud_position},
     {"hud_leader_board", &GameOptions::hud_leader_board},
     {"hud_lap_info", &GameOptions::hud_lap_info},
+    {"hud_mirror", &GameOptions::hud_mirror},
 };
 
 bool one_of(const char* choices, const std::string& value) {
@@ -62,6 +63,7 @@ const std::vector<OptionField>& option_fields() {
         {"hud_position", "HUD position", "on|off"},
         {"hud_leader_board", "HUD leader board", "on|off"},
         {"hud_lap_info", "HUD lap info", "on|off"},
+        {"hud_mirror", "Rearview mirror (bumper camera)", "on|off"},
         {"bind_steer_left", "Steering (left)", ""},
         {"bind_steer_right", "Steering (right)", ""},
         {"bind_throttle", "Throttle", ""},

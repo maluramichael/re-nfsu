@@ -53,6 +53,7 @@ public:
     // Tastenbelegung (wie FrontEndFlow, für MenuInput).
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
     const OptionsScreens& options() const { return options_; }
+    void set_mirror_row(bool shown) { options_.set_mirror_row(shown); }
     void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
     void capture_joy(const JoyInput& input) { options_.capture_joy(input, *player_); }
 

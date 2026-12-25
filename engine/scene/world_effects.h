@@ -51,6 +51,9 @@ constexpr uint32_t Reflection = 0x800;  // Straßenspiegelung: Detailstufe 4, Ma
 constexpr uint32_t Mirror = 0x1000;     // Rückspiegel, Autospiegelung: Detailstufe 5, Flag 0x20
 }  // namespace view_flag
 uint32_t reflection_view_flags(bool reverse);
+// Rear view mirror (view 3): 0x408f00 calls 0x53e290 with eax = 0x1000, which adds 0x10, the direction and 0x20.
+// Forward 0x1038.
+uint32_t mirror_view_flags(bool reverse);
 
 // Section__DrawPlacement 0x445ec0, Stufenwahl je Ansicht: Größe <= 1 nichts; Ansichten mit 0x800 nur Stufe 4
 // (Schwelle +0x20, Solid +0x34), mit 0x1000 nur Stufe 5 (+0x22, +0x38), sonst die erste Stufe 0..3.

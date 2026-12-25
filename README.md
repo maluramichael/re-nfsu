@@ -47,7 +47,7 @@ Recorded by `tools/shots.ps1` from the current build.
 ## Status
 
 <!-- status:start -->
-**Features: 58 of 68 (85 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 10/11, Race 10/13, Career 10/13, Customise 6/6, Game 1/1, Audio 4/5, Extras 1/3. As of 2026-12-10 16:12, details in [docs/progress.md](docs/progress.md).
+**Features: 59 of 68 (87 %).** Data 4/4, Graphics 5/5, Display 5/5, Input 2/2, Interface 11/11, Race 10/13, Career 10/13, Customise 6/6, Game 1/1, Audio 4/5, Extras 1/3. As of 2026-12-25 18:04, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -61,7 +61,7 @@ Recorded by `tools/shots.ps1` from the current build.
 | `track` | Free camera through the city of one track, the player car parked at the start. `-walls` shows the collision walls |
 | `car` | One car on display with a rotating camera |
 
-Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): the rear view mirror, split screen, online play, speech and more.
+Working and tested on Windows 11. The first milestone also ran on Windows XP SP3 (GeForce 7800); the current state has not been run on XP yet. Missing pieces are listed in [`docs/xp-build.md`](docs/xp-build.md) (in German): split screen, online play, speech and more.
 
 How the engine is put together: [`docs/architecture.md`](docs/architecture.md). Plan, sources and findings per module (in German) are listed in the index [`docs/README.md`](docs/README.md). Addresses in comments and docs refer to `Speed.exe` version 1.4 and say where a rule or constant was found.
 

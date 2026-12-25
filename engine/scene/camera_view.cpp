@@ -14,7 +14,12 @@ ProjectionAngles projection_angles(uint16_t fov, float width, float height) {
 }
 
 Mat4 game_projection(uint16_t fov, float width, float height, float zn, float zf) {
-    const ProjectionAngles a = projection_angles(fov, width, height);
+    return projection_from_angles(projection_angles(fov, width, height), zn, zf);
+}
+
+Mat4 projection_from_angles(const ProjectionAngles& angles, float near_plane, float far_plane) {
+    const float zn = near_plane, zf = far_plane;
+    const ProjectionAngles& a = angles;
     Mat4 r;
     r.m[0][0] = 1.0f / camera::tan16(a.half_x);
     r.m[1][1] = 1.0f / camera::tan16(a.half_y);

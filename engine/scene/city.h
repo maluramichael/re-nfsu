@@ -31,6 +31,7 @@ struct CityView {
     float viewport_width = 0;  // Bildpunkte, für die projizierte Größe (Detailstufen) und Flares
     uint32_t flags = 0x1a;     // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
     float max_distance = 0;    // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
+    bool sky = true;           // the rear view mirror draws none (0x409580 queues it for the player view only)
 
     // Grafikoptionen des Spiels, Standard Stufe 3 (alles an).
     WorldRenderOptions options;

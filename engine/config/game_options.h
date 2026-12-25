@@ -36,6 +36,8 @@ struct GameOptions {
     bool hud_position = true;
     bool hud_leader_board = true;
     bool hud_lap_info = true;
+    // Display "Rearview Mirror" [0x7588c4]: off in the original until the player switches it on.
+    bool hud_mirror = false;
     ControlBindings bindings = default_bindings();
     // Taste des internen Menüs (docs/module-menu.md), kein Teil der Belegung des Originals; Vorgabe F10 (0x79).
     ActionBinding menu_key{{0x79, 0}, {}};

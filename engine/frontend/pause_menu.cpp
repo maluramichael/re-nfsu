@@ -38,7 +38,8 @@ RaceOptionEffects changed_options(const GameOptions& a, const GameOptions& b) {
     e.jump_camera = a.jump_camera != b.jump_camera;
     e.transmission = a.manual_transmission != b.manual_transmission;
     e.hud = a.track_map != b.track_map || a.hud_gauges != b.hud_gauges || a.hud_position != b.hud_position ||
-            a.hud_leader_board != b.hud_leader_board || a.hud_lap_info != b.hud_lap_info;
+            a.hud_leader_board != b.hud_leader_board || a.hud_lap_info != b.hud_lap_info ||
+            a.hud_mirror != b.hud_mirror;
     e.bindings = !(a.bindings == b.bindings);
     return e;
 }

@@ -44,6 +44,8 @@ public:
     // Pausemenü statt Hauptmenü. Zurück aus der Rubrikenwahl liefert auch dort Screen::MainMenu (= Optionen
     // verlassen). drag: im Dragrennen ist die Schaltung fest.
     void set_race(bool in_race, bool drag = false) { race_ = in_race, drag_ = drag; }
+    // The race camera is inside the car: only then Display has "Rearview Mirror" (0x4c1f27..0x4c1f43).
+    void set_mirror_row(bool shown) { mirror_row_ = shown; }
 
     const char* package(Screen screen) const;
     // Nach dem Laden des Pakets: Texte, Werte und Fokus setzen.
@@ -83,6 +85,7 @@ private:
         Position,
         LeaderBoard,
         LapInfo,
+        Mirror,
         WindowMode,
         Resolution,
         IntegerScale,
@@ -122,7 +125,7 @@ private:
     int column_ = 0;    // Belegung: erste oder zweite Taste
     bool joypad_ = false;
     bool capturing_ = false;
-    bool race_ = false, drag_ = false;
+    bool race_ = false, drag_ = false, mirror_row_ = false;
     std::optional<uint32_t> dialog_;
     OptionsChanges changes_;
 };

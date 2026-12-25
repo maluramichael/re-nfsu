@@ -47,11 +47,6 @@ int32_t ticks(double seconds) {
     return int32_t(seconds * hud::kTicksPerSecond);
 }
 
-// Blickrichtung aus einer Ansichtsmatrix wie Mat4::look_at (Zeilenvektoren): dritte Spalte der Drehung.
-Vec3 view_forward(const Mat4& v) {
-    return normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
-}
-
 }  // namespace
 
 RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
@@ -196,7 +191,7 @@ void RaceSession::load_traffic(IDirect3DDevice9* d3d) {
 void RaceSession::draw_traffic(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const {
     const Traffic* traffic = sim_->traffic();
     if (!traffic || !traffic_models_) return;
-    const Vec3 eye = chase_->eye(), forward = view_forward(chase_->view());
+    const Vec3 eye = scene.eye(), forward = scene.forward();
     std::vector<TrafficInstance> cars;
     for (size_t i = 0; i < traffic->size(); ++i) {
         const TrafficCar& c = traffic->car(i);
@@ -222,6 +217,7 @@ RaceSession::~RaceSession() {
 
 void RaceSession::release_device_resources() {
     environment_.reset();
+    mirror_.release_device_resources();
     city_->release_device_resources();
     fx_->release_device_objects();
 }
@@ -304,6 +300,7 @@ void RaceSession::pause() {
         pause_ = std::make_unique<frontend::PauseMenu>(frontend::PauseMenu::load_packages(ctx_.options.data_dir),
                                                        hud_->language(), ctx_.settings, sim_->drag() != nullptr);
     pause_->open();
+    pause_->set_mirror_row(!is_chase_pov(chase_->pov()));
     menu_input_.sync(ctx_.window);
     log_line("Rennen: Pause");
 }
@@ -351,6 +348,7 @@ void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
         chase_->set_pov(o.drive_camera);
         chase_->cut();  // die neue Ansicht schon hinter dem Menü zeigen
         chase_->update(chase_target_of(*sim_->racer(0).vehicle), 0);
+        pause_->set_mirror_row(!is_chase_pov(chase_->pov()));
     }
     if (changed.transmission) input_.set_automatic(!o.manual_transmission && !sim_->drag());
     if (changed.hud) hud_->set_options(o);
@@ -629,8 +627,9 @@ void RaceSession::update_status(float dt) {
     }
 }
 
-void RaceSession::draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const {
-    for (size_t k = 0; k < models_.size(); ++k) {
+void RaceSession::draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, CarPass pass) const {
+    const bool reflected = pass == CarPass::Reflection;
+    for (size_t k = pass == CarPass::Mirror ? 1 : 0; k < models_.size(); ++k) {
         if (!sim_->car_visible(k)) continue;
         CarPose pose = car_pose_of(*sim_->racer(k).vehicle);
         if (reflected) pose.body = reflected_placement_matrix(pose.body);
@@ -711,15 +710,18 @@ void RaceSession::draw() {
         setup_fixed_function(d3d);
     }
 
+    const bool mirror = mirror_shown();
+    if (mirror) draw_mirror(d3d, scene);
+
     fx_->begin_scene(clear_color());
     view.draw_reflected_cars = [&](IDirect3DDevice9* d) {
         CarScene mirror = CarScene::from_device(d);
         mirror.shadow = false;
-        draw_cars(d, mirror, true);
+        draw_cars(d, mirror, CarPass::Reflection);
     };
     view.draw_cars = [&](IDirect3DDevice9* d) {
         fx_->after_world();
-        draw_cars(d, scene, false);
+        draw_cars(d, scene, CarPass::World);
     };
     city_->draw(d3d, textures_, view);
     // Eigene Regel (#3993): Liegt die Sonderkamera hinter etwas, das nur das Bild kennt (Dächer, Requisiten), endet
@@ -747,6 +749,7 @@ void RaceSession::draw() {
         walls_->draw(d3d, chase_->eye(), 120.0f);
     }
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
+    if (mirror) mirror_.composite(d3d, ui);  // 0x409eff, before the HUD package
     if (!(paused_ && pause_->hides_hud())) hud_->draw(ui);
     if (paused_) {
         hud_->draw_package(pause_->player(), ui);

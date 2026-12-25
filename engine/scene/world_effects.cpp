@@ -53,6 +53,10 @@ uint32_t reflection_view_flags(bool reverse) {
     return view_flag::Reflection | 0x10u | (reverse ? 0x04u : 0x08u) | view_flag::MirrorBelow;
 }
 
+uint32_t mirror_view_flags(bool reverse) {
+    return view_flag::Mirror | 0x20u | 0x10u | (reverse ? 0x04u : 0x08u);
+}
+
 int choose_lod_for_view(uint32_t view_flags, const int16_t min_size[6], const bool present[6], int size,
                         int quality_mode) {
     if (size <= 1) return -1;  // 0x445f4e

@@ -29,6 +29,11 @@ inline Mat4 pose_matrix(Vec3 position, float heading) {
     return m;
 }
 
+// Blickrichtung aus einer Ansichtsmatrix wie Mat4::look_at (Zeilenvektoren): dritte Spalte der Drehung.
+inline Vec3 view_forward(const Mat4& v) {
+    return normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
+}
+
 // Ansicht auf die Stadt aus Auge und Blickziel, Projektion wie BuildProjection 0x40dd00 mit dem Sichtfeld fov
 // (65536 = Vollkreis, Vorgabe der Spielansicht 0x32dc).
 inline CityView city_view(const Device& device, Vec3 eye, Vec3 target, bool reverse, uint16_t fov = CameraView{}.fov) {
