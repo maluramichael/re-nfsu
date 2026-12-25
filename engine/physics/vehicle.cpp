@@ -555,17 +555,15 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     } else if (gear_request_ > 0) {
         gear_request_ = -1;
     }
-    // Startlinie (RealDriver::Update 0x4616b4): Leerlauf und Bremse nach der Pedalauswertung; bei Grün SetLowGear
-    // 0x4615b0.
-    if (mode_ == DriveMode::Drag) {
-        if (start_line_) {
-            gear_request_ = 1;
-            brake_ = 1;
-        } else if (start_released_) {
-            gear_request_ = c.automatic ? -1 : 2;
-        }
-        start_released_ = false;
+    // Start line (RealDriver::Update 0x4616b4): neutral and brake after the pedal evaluation in every race mode
+    // (Race::SetRaceStage 0x434b50 enables it for every driver); SetLowGear 0x4615b0 at green.
+    if (start_line_) {
+        gear_request_ = 1;
+        brake_ = 1;
+    } else if (start_released_) {
+        gear_request_ = c.automatic ? -1 : 2;
     }
+    start_released_ = false;
 
     steering(c, dt);
     nitrous_update(c.nitrous);

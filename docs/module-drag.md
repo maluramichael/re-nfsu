@@ -11,7 +11,7 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 | Datei | Inhalt |
 |---|---|
 | `engine/physics/drag_shift.{h,cpp}` | Regeln ohne Zustand: Schaltfenster, Schaltgüte, Meldung, Schaltlicht, Motorhitze, Schub |
-| `engine/physics/vehicle.{h,cpp}` | Startlinie, Bewertung beim Hochschalten, Schub, Hitze im Antrieb (nur `DriveMode::Drag`) |
+| `engine/physics/vehicle.{h,cpp}` | Startlinie, Bewertung beim Hochschalten, Schub, Hitze im Antrieb (nur `DriveMode::Drag`; the start line works in every race mode) |
 | `engine/game/drag_lanes.{h,cpp}` | Fahrspuren aus dem Straßennetz der Strecke (Chunk 0x34121) |
 | `engine/game/drag_race.{h,cpp}` | Startaufstellung, Spurwahl, Gegner, Ausscheiden, Zähler für HUD und Ergebnis |
 | `engine/hud/hud_drag.cpp` | Schaltlicht, Schaltmeldung, Motorhitze, Nadel über `drag_HUD_test.fng` |
@@ -101,6 +101,10 @@ Hoch (0x461e70) und runter (0x461f40) ändern den Gangwunsch beim Drücken um ei
 vor Grün:  EnableStartLineState: +0x278 = 1; je Bild Gangwunsch = N und Bremse = 1, Gas frei
 bei Grün:  DisableStartLineState: +0x278 = 0; SetLowGear: Gangwunsch = erster Gang
 ```
+
+The start line is not drag-only: `Race::SetRaceStage` 0x434b50 calls EnableStartLineState for every driver until
+stage 4 (GO), in every race mode. Without it, a car that is let go by the momentum hold rolls off in first gear
+(0.6 m during the countdown with a tapped throttle).
 
 N nach 1 ist ein Hochschalten und wird bewertet: die Drehzahl im Moment von Grün zählt gegen die Anfahrdrehzahl
 `up_rpm[1]`. Ein Frühstart ist nicht möglich, eine Strafe dafür wurde nicht gefunden (U).

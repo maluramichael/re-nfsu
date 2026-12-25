@@ -180,10 +180,12 @@ public:
     void set_pre_race(bool on) { pre_race_ = on; }
     bool held_at_start() const { return pre_race_ && hold_.held; }
 
-    // Drag (physics/drag_shift.h, docs/module-drag.md), wirkt nur mit set_mode(DriveMode::Drag).
-    // Startlinie (RealDriver 0x4607f0/0x461510): solange an, stehen Leerlauf und Bremse 1, das Gas bleibt frei und die
-    // Hitzeuhr steht. Beim Ausschalten legt die Handschaltung den ersten Gang ein (das wird als Start bewertet).
+    // Start line (RealDriver 0x4607f0/0x461510), every race mode: while on, neutral and brake 1, the throttle stays
+    // free; switching it off engages first gear (manual) or the automatic. In drag the heat clock also stands and the
+    // start is rated as a shift.
     void set_start_line(bool on);
+
+    // Drag (physics/drag_shift.h, docs/module-drag.md), wirkt nur mit set_mode(DriveMode::Drag).
     void set_drag_factors(float window, float clutch);  // DriveTrain+0xd8 und +0xdc
     // Bereiche der zufälligen Schaltversätze (+0xc8..+0xd4, 0x46d760), im Drag je nach Können der KI.
     void set_shift_offsets(float up_lo, float up_hi, float down_lo, float down_hi);
