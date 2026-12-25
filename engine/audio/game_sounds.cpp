@@ -76,8 +76,8 @@ std::string installed_speech_bank(const std::string& game_dir) {
     std::string path = speech_bank_path(game_dir, "English");
     if (file_exists(path)) return path;
     const std::string folder = path_join(game_dir, "SpeechStreams");
-    for (const DirEntry& e : list_directory(folder, "STRM_*_Speech_MB.ast")) return path_join(folder, e.name);
-    return path;
+    const std::vector<DirEntry> others = list_directory(folder, "STRM_*_Speech_MB.ast");
+    return others.empty() ? path : path_join(folder, others.front().name);
 }
 
 std::string engine_bank_path(const std::string& game_dir, int family, int level) {
