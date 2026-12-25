@@ -194,8 +194,9 @@ void MenuMode::load_car(const std::string& wanted, const CarOptions& options) {
         catalog_->upload_textures(*car_textures_);
         const CarAssembly assembly = assemble_car(*catalog_, wanted, options);
         car_ = std::make_unique<CarModel>(ctx_.device.get(), *car_textures_, assembly);
-        std::vector<uint32_t> solids;
-        for (const Solid& s : assembly.solids) solids.push_back(s.hash);
+        std::vector<uint32_t> solids(assembly.solids.size());
+        std::transform(assembly.solids.begin(), assembly.solids.end(), solids.begin(),
+                       [](const Solid& s) { return s.hash; });
         car_lights_ = fx::load_car_markers(path_join(ctx_.options.data_dir, "Cars"), assembly.car, solids).lights;
     } catch (const std::exception& e) {
         log_line("Menü: Auto %s nicht ladbar (%s)", wanted.c_str(), e.what());
