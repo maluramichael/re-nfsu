@@ -722,20 +722,7 @@ struct ShadowVertex {
 };
 
 #ifndef _WIN32
-struct CarShadowNativeResources {
-    render::Device* device = nullptr;
-    std::unique_ptr<render::Program> program;
-    std::unique_ptr<render::Buffer> params;
-    render::VertexLayout layout;
-    std::unique_ptr<render::Pipeline> normal_pipeline;
-    std::unique_ptr<render::Pipeline> additive_pipeline;
-
-    CarShadowNativeResources(render::Device& dev, bool) : device(&dev) {
-        layout = render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
-                                       {4, 0, 12, 4, render::AttributeType::UByteBGRA, true, 0},
-                                       {6, 0, 16, 2, render::AttributeType::Float, false, 0}},
-                                      {{0, 24}});
-        static const char* const vs = R"GLSL(
+constexpr const char* kShadowVs = R"GLSL(
 layout(std140) uniform ShadowTransform {
     mat4 clip;
 } shadow;
@@ -750,7 +737,7 @@ void main() {
     v_uv = a_texcoord0;
 }
 )GLSL";
-        static const char* const fs = R"GLSL(
+constexpr const char* kShadowFs = R"GLSL(
 uniform sampler2D s0;
 in vec4 v_rgba;
 in vec4 v_uv;
@@ -758,9 +745,24 @@ void main() {
     render_out(texture(s0, v_uv.xy) * v_rgba * 2.0);
 }
 )GLSL";
-        program = gfx::make_program(dev, vs, fs, {{"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}},
-                                    {{"ShadowTransform", 0}}, {{"s0", 0}});
-        params = gfx::make_uniform_buffer(dev, 64);
+
+struct CarShadowNativeResources {
+    render::Device* device = nullptr;
+    std::unique_ptr<render::Program> program;
+    std::unique_ptr<render::Buffer> params;
+    render::VertexLayout layout;
+    std::unique_ptr<render::Pipeline> normal_pipeline;
+    std::unique_ptr<render::Pipeline> additive_pipeline;
+
+    CarShadowNativeResources(render::Device& dev, bool)
+        : device(&dev),
+          program(gfx::make_program(dev, kShadowVs, kShadowFs, {{"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}},
+                                    {{"ShadowTransform", 0}}, {{"s0", 0}})),
+          params(gfx::make_uniform_buffer(dev, 64)),
+          layout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
+                  {4, 0, 12, 4, render::AttributeType::UByteBGRA, true, 0},
+                  {6, 0, 16, 2, render::AttributeType::Float, false, 0}},
+                 {{0, 24}}) {
         for (int i = 0; i < 2; ++i) {
             render::PipelineDesc pd;
             pd.program = program.get();
@@ -781,12 +783,27 @@ void main() {
     }
 };
 
-CarShadowNativeResources& shadow_resources(render::Device* device) {
+std::unordered_map<uint64_t, CarShadowNativeResources*>& shadow_cache() {
     static std::unordered_map<uint64_t, CarShadowNativeResources*> cache;
+    return cache;
+}
+
+CarShadowNativeResources& shadow_resources(render::Device* device) {
+    auto& cache = shadow_cache();
     auto& slot = cache[device->serial()];
     if (!slot) slot = new CarShadowNativeResources(*device, true);
     return *slot;
 }
+
+void release_shadow_resources(const render::Device* device) {
+    auto& cache = shadow_cache();
+    if (auto it = cache.find(device->serial()); it != cache.end()) {
+        delete it->second;
+        cache.erase(it);
+    }
+}
+
+const bool shadow_cleanup_registered = (gfx::register_device_cleanup(release_shadow_resources), true);
 #endif
 
 }  // namespace

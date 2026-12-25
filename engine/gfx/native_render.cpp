@@ -2,8 +2,26 @@
 
 #ifndef _WIN32
 #include <stdexcept>
+#include <vector>
 
 namespace nfsu::gfx {
+namespace {
+
+std::vector<DeviceCleanup>& device_cleanups() {
+    static std::vector<DeviceCleanup> list;
+    return list;
+}
+
+}  // namespace
+
+void register_device_cleanup(DeviceCleanup cleanup) {
+    device_cleanups().push_back(cleanup);
+}
+
+void notify_device_destroyed(const render::Device* device) {
+    if (!device) return;
+    for (DeviceCleanup cleanup : device_cleanups()) cleanup(device);
+}
 
 std::unique_ptr<render::Program> make_program(render::Device& device, const char* vs_source, const char* fs_source,
                                               std::initializer_list<render::AttributeBinding> attributes,
