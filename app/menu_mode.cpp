@@ -332,6 +332,49 @@ void MenuMode::draw() {
     if (!wide) border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
 }
 
+void MenuMode::draw_tunnel_passes(CarScene& scene, const FeView& view, const CarPose& pose) {
+    IDirect3DDevice9* d3d = ctx_.device.get();
+    if (car_) {
+        // Environment map of the car (views 10..15): the road TRFE_ROAD02_Y and the lamps.
+        try {
+            if (!environment_) environment_ = std::make_unique<CarEnvironment>(d3d);
+            environment_->render(
+                d3d, {pose.body.m[3][0], 0, 1}, scene.view,
+                [&](const Mat4& v, const Mat4& p, int) {
+                    scene_->draw_environment(d3d, {v, p, float(CarEnvironment::kEdge)});
+                },
+                0xff000000);
+            scene.environment = environment_.get();
+        } catch (const std::exception& e) {
+            log_line("Menü: keine Cubemap (%s)", e.what());
+        }
+    }
+    // Wet road: the car mirrored at the road (z = -h, m22 = -1), without shadow (0x4b1760, 0x570950).
+    scene_->draw_reflection(d3d, view, [&] {
+        if (!car_) return;
+        CarPose mirrored = pose;
+        mirrored.body.m[2][2] = -1;
+        mirrored.body.m[3][2] = -mirrored.body.m[3][2];
+        CarScene below = scene;
+        below.shadow = false;
+        car_->draw(d3d, *car_textures_, below, mirrored);
+    });
+}
+
+void MenuMode::draw_car_flares(const FeView& view, const CarPose& pose) {
+    const bool traffic = false;
+    std::vector<fx::FlareLight> lights;
+    for (const fx::CarLightMarker& m : car_lights_) {
+        fx::FlareLight l;
+        l.position = m.position + Vec3{pose.body.m[3][0], 0, pose.body.m[3][2]};
+        l.direction = normalize(m.direction);
+        l.type = m.type;
+        l.intensity = fx::car_light_intensity(m.type, 0.0f, traffic);  // 1.0 front, 0.7 rear
+        lights.push_back(l);
+    }
+    scene_->draw_flares(ctx_.device.get(), view, lights);
+}
+
 void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wide) {
     IDirect3DDevice9* d3d = ctx_.device.get();
     const int sw = ctx_.device.width(), sh = ctx_.device.height();
@@ -367,50 +410,16 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
         for (CarWheelPose& w : pose.wheels) w.spin = spin;
     }
     const bool tunnel = scene_ && !cover;  // magazine covers: no tunnel, no flares (0x4e9540, 0x570c70)
+    const FeView view{scene.view, scene.projection, vw};
     if (tunnel) {
-        if (car_) {
-            // Environment map of the car (views 10..15): the road TRFE_ROAD02_Y and the lamps.
-            try {
-                if (!environment_) environment_ = std::make_unique<CarEnvironment>(d3d);
-                environment_->render(
-                    d3d, {pose.body.m[3][0], 0, 1}, scene.view,
-                    [&](const Mat4& v, const Mat4& p, int) {
-                        scene_->draw_environment(d3d, v, p, float(CarEnvironment::kEdge));
-                    },
-                    0xff000000);
-                scene.environment = environment_.get();
-            } catch (const std::exception& e) {
-                log_line("Menü: keine Cubemap (%s)", e.what());
-            }
-        }
-        // Wet road: the car mirrored at the road (z = -h, m22 = -1), without shadow (0x4b1760, 0x570950).
-        scene_->draw_reflection(d3d, scene.view, scene.projection, [&] {
-            if (!car_) return;
-            CarPose mirrored = pose;
-            mirrored.body.m[2][2] = -1;
-            mirrored.body.m[3][2] = -mirrored.body.m[3][2];
-            CarScene below = scene;
-            below.shadow = false;
-            car_->draw(d3d, *car_textures_, below, mirrored);
-        });
-        scene_->draw(d3d, scene.view, scene.projection);
+        draw_tunnel_passes(scene, view, pose);
+        scene_->draw(d3d, view);
     }
     if (car_) {
         setup_fixed_function(d3d);
         car_->draw(d3d, *car_textures_, scene, pose);
     }
-    if (tunnel) {
-        std::vector<fx::FlareLight> lights;
-        for (const fx::CarLightMarker& m : car_lights_) {
-            fx::FlareLight l;
-            l.position = m.position + Vec3{pose.body.m[3][0], 0, pose.body.m[3][2]};
-            l.direction = normalize(m.direction);
-            l.type = m.type;
-            l.intensity = fx::car_light_intensity(m.type, 0.0f, false);  // 1.0 front, 0.7 rear
-            lights.push_back(l);
-        }
-        scene_->draw_flares(d3d, scene.view, scene.projection, vw, lights);
-    }
+    if (tunnel) draw_car_flares(view, pose);
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
     const D3DVIEWPORT9 full = {0, 0, DWORD(sw), DWORD(sh), 0, 1};

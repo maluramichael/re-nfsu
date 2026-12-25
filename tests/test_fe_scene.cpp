@@ -118,7 +118,7 @@ NFSU_TEST_DATA(fe_scene_render) {
         Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);
     auto shot = [&](std::vector<uint32_t>& out) {
         if (!d.begin_frame(0xff000000)) return false;
-        scene.draw(d.get(), view, proj);
+        scene.draw(d.get(), {view, proj});
         d.end_frame();
         return read_back(d.get(), out);
     };
@@ -141,14 +141,15 @@ NFSU_TEST_DATA(fe_scene_render) {
 }
 
 NFSU_TEST(fe_scene_car_swap) {
+    const bool turning = false, turned = true;  // is the camera done?
     FeCarSwap swap;
     swap.request(true);
-    check(swap.state == FeCarSwap::State::Waiting && !swap.update(1.0f, false) && swap.x == 0,
+    check(swap.state == FeCarSwap::State::Waiting && !swap.update(1.0f, turning) && swap.x == 0,
           "the old car waits for the camera");
     int loads = 0;
     float peak = 0, leaving = 0;
     for (int i = 0; i < 400 && swap.state != FeCarSwap::State::Idle; ++i) {
-        const bool load = swap.update(1.0f / 60, true);
+        const bool load = swap.update(1.0f / 60, turned);
         loads += load;
         peak = std::fmax(peak, swap.x);
         if (swap.state == FeCarSwap::State::Leaving) leaving += 1.0f / 60;
@@ -161,94 +162,109 @@ NFSU_TEST(fe_scene_car_swap) {
     first.request(false);
     check(first.state == FeCarSwap::State::Entering && std::fabs(first.x + 15.0f) < 0.01f,
           "without a car it drives straight in");
-    for (int i = 0; i < 45; ++i) first.update(1.0f / 60, true);
+    for (int i = 0; i < 45; ++i) first.update(1.0f / 60, turned);
     // x(0.75 s) = -(sin(247.5 deg) + 1) * 3.414 * 15
     check(std::fabs(first.x + 3.9f) < 0.3f, "drive in eases out: " + std::to_string(first.x));
 }
 
-NFSU_TEST_DATA(fe_scene_stage_two) {
+namespace {
+// Window, device, scene and the orbit camera of the car selection.
+struct Stage {
+    Window window{"nfsu test fe scene 2", 640, 480, false};
+    Device device{window.handle(), window.width(), window.height()};
+    FrontEndScene scene;
+    FeView view;
+
+    explicit Stage(const std::string& data_dir) : scene(device.get(), data_dir) {
+        const FeCameraParams cam = FeCameraParams::orbit();
+        view.view = fe_camera_view(cam);
+        view.projection =
+            Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);
+    }
+};
+
+enum Layers { Dry = 0, Mirror = 1, Flares = 2 };
+
+// One picture of the scene with the given passes; lights: car lights drawn with the flares.
+std::vector<uint32_t> picture(Stage& s, int layers, const std::vector<fx::FlareLight>& lights = {}) {
+    std::vector<uint32_t> out;
+    s.scene.release_device_objects();  // drops the mirror image of the picture before
+    if (!s.device.begin_frame(0xff000000)) return out;
+    if (layers & Mirror) s.scene.draw_reflection(s.device.get(), s.view, {});
+    s.scene.draw(s.device.get(), s.view);
+    if (layers & Flares) s.scene.draw_flares(s.device.get(), s.view, lights);
+    s.device.end_frame();
+    if (!read_back(s.device.get(), out)) out.clear();
+    out.resize(640 * 480);
+    return out;
+}
+
+struct Rows {
+    int from = 0, to = 480;
+};
+
+// Pixels of the rows where the channel at shift got clearly brighter.
+int brighter(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b, int shift, Rows rows = {}) {
+    int n = 0;
+    for (size_t i = size_t(rows.from) * 640; i < size_t(rows.to) * 640; ++i)
+        n += int((b[i] >> shift) & 0xff) > int((a[i] >> shift) & 0xff) + 8;
+    return n;
+}
+}  // namespace
+
+NFSU_TEST_DATA(fe_scene_wet_road) {
     set_background_mode();
-    Window w("nfsu test fe scene 2", 640, 480, false);
-    Device d(w.handle(), w.width(), w.height());
-    FrontEndScene scene(d.get(), game_dir);
-    check(scene.wet_road(), "the road mesh uses worldreflect");
-    check(scene.lamps().size() >= 20, "four ceiling lamps per segment: " + std::to_string(scene.lamps().size()));
-    const FeCameraParams cam = FeCameraParams::orbit();
-    const Mat4 view = fe_camera_view(cam);
-    const Mat4 proj =
-        Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);
-    auto shot = [&](std::vector<uint32_t>& out, bool reflect, bool flares) {
-        scene.release_device_objects();  // drops the mirror image of the frame before
-        if (!d.begin_frame(0xff000000)) return false;
-        if (reflect) scene.draw_reflection(d.get(), view, proj, {});
-        scene.draw(d.get(), view, proj);
-        if (flares) scene.draw_flares(d.get(), view, proj, 640, {});
-        d.end_frame();
-        return read_back(d.get(), out);
-    };
-    std::vector<uint32_t> dry, wet, lit;
-    check(shot(dry, false, false) && shot(wet, true, false) && shot(lit, true, true), "three pictures");
-    if (dry.size() != 640 * 480 || wet.size() != dry.size() || lit.size() != dry.size()) return;
-    auto brighter = [&](const std::vector<uint32_t>& a, const std::vector<uint32_t>& b, int y0, int y1) {
-        int n = 0;
-        for (size_t i = size_t(y0) * 640; i < size_t(y1) * 640; ++i)
-            n += int((b[i] >> 8) & 0xff) > int((a[i] >> 8) & 0xff) + 8;
-        return n;
-    };
-    const int road = brighter(dry, wet, 200, 480), sky = brighter(dry, wet, 0, 180);
+    Stage s(game_dir);
+    check(s.scene.wet_road(), "the road mesh uses worldreflect");
+    const std::vector<uint32_t> dry = picture(s, Dry), wet = picture(s, Mirror);
+    const int road = brighter(dry, wet, 8, {200, 480}), sky = brighter(dry, wet, 8, {0, 180});
     check(road > 2000 && sky == 0, "the mirror image shows on the road only: " + std::to_string(road));
+}
+
+NFSU_TEST_DATA(fe_scene_flares) {
+    set_background_mode();
+    Stage s(game_dir);
+    check(s.scene.lamps().size() >= 20, "four ceiling lamps per segment: " + std::to_string(s.scene.lamps().size()));
     // A tail light behind the car shows from the orbit camera.
     fx::FlareLight tail;
     tail.position = {-2, 0.5f, 0.7f};
     tail.direction = {-1, 0, 0};
     tail.type = 1;
     tail.intensity = 0.7f;
-    std::vector<uint32_t> with_tail;
-    d.begin_frame(0xff000000);
-    scene.draw(d.get(), view, proj);
-    scene.draw_flares(d.get(), view, proj, 640, {tail});
-    d.end_frame();
-    std::vector<uint32_t> without_tail;
-    check(read_back(d.get(), with_tail) && shot(without_tail, false, true), "tail light pictures");
-    int red = 0;
-    for (size_t i = 0; i < with_tail.size() && i < without_tail.size(); ++i)
-        red += int((with_tail[i] >> 16) & 0xff) > int((without_tail[i] >> 16) & 0xff) + 8;
+    const int red = brighter(picture(s, Flares), picture(s, Flares, {tail}), 16);
     check(red > 100, "the tail light glows red: " + std::to_string(red));
     // The ceiling lamps: look up at one ahead (from the standard camera the ceiling hides most of them).
     fx::FlareLight ahead;
     ahead.position = {1000, 0, 0};
-    for (const fx::FlareLight& l : scene.lamps())
+    for (const fx::FlareLight& l : s.scene.lamps())
         if (l.position.x > 15 && l.position.x < ahead.position.x) ahead = l;
-    const Mat4 up = Mat4::look_at(ahead.position + Vec3{-5, 0, -5}, ahead.position, {0, 0, 1});
-    std::vector<uint32_t> dark, glowing;
-    d.begin_frame(0xff000000);
-    scene.draw(d.get(), up, proj);
-    d.end_frame();
-    check(read_back(d.get(), dark), "picture of the ceiling");
-    d.begin_frame(0xff000000);
-    scene.draw(d.get(), up, proj);
-    scene.draw_flares(d.get(), up, proj, 640, {});
-    d.end_frame();
-    check(read_back(d.get(), glowing), "picture of the ceiling with flares");
-    const int glow = brighter(dark, glowing, 0, 480);
+    s.view.view = Mat4::look_at(ahead.position + Vec3{-5, 0, -5}, ahead.position, {0, 0, 1});
+    const int glow = brighter(picture(s, Dry), picture(s, Flares), 8);
     check(glow > 200, "the ceiling lamps glow: " + std::to_string(glow));
+}
+
+NFSU_TEST_DATA(fe_scene_environment) {
+    set_background_mode();
+    Stage s(game_dir);
     // Environment faces: the road variant _Y must reach the cube map.
-    CarEnvironment env(d.get());
+    CarEnvironment env(s.device.get());
     int faces = 0;
+    check(s.device.begin_frame(0xff000000), "frame for the cube faces");  // as in the menu
     env.render(
-        d.get(), {0, 0, 1}, view,
+        s.device.get(), {0, 0, 1}, s.view.view,
         [&](const Mat4& v, const Mat4& p, int) {
-            scene.draw_environment(d.get(), v, p, float(CarEnvironment::kEdge));
+            s.scene.draw_environment(s.device.get(), {v, p, float(CarEnvironment::kEdge)});
             ++faces;
         },
         0xff000000);
+    s.device.end_frame();
     int textured = 0;
     for (int f = 0; f < 6; ++f) {
-        ComPtr<IDirect3DSurface9> face, copy;
+        ComPtr<IDirect3DSurface9> face;
         if (FAILED(env.texture()->GetCubeMapSurface(D3DCUBEMAP_FACES(f), 0, face.put()))) continue;
         std::vector<uint32_t> pixels;
-        if (read_surface(d.get(), face.get(), pixels))
-            for (uint32_t p : pixels) textured += (p & 0xffffff) != 0;
+        if (read_surface(s.device.get(), face.get(), pixels))
+            for (const uint32_t p : pixels) textured += (p & 0xffffff) != 0;
     }
     check(faces == 6 && textured > 500, "environment map has the tunnel: " + std::to_string(textured));
 }

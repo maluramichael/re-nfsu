@@ -40,6 +40,9 @@ private:
     void update_idle_orbit(float dt, bool selecting);
     // Werkstatt und Auto hinter der Oberfläche; cover: Titelseite eines Magazins (Kamera aus der Pose, ohne Werkstatt).
     void draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wide);
+    // Environment map of the car and mirror image of the wet road; sets scene.environment.
+    void draw_tunnel_passes(CarScene& scene, const FeView& view, const CarPose& pose);
+    void draw_car_flares(const FeView& view, const CarPose& pose);
     void update_options();
     void start_career_race(const frontend::CareerStart& start);
 
