@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "core/math.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
 #include "gfx/shader.h"
@@ -16,7 +16,7 @@
 
 namespace nfsu {
 
-#ifdef _WIN32
+#if NFSU_D3D9
 // Die Weltdarstellung des Spiels als Shader (Technik 0 jeder .efx; Effects_CreateAll 0x40e180 nimmt die erste
 // gültige Technik, auf jeder Shader-Model-2-Karte die Shader-Technik) und ihre Zusatzressourcen:
 //   world, worldreflect, worldheadlight, worldheadlightreflect, worldbone (shaders/world*.hlsl),

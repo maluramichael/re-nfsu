@@ -14,7 +14,7 @@ namespace nfsu::hud {
 // Hud::RenderPass 0x409cd0 schaltet vorher Z-Test und Z-Schreiben aus (Renderzustände 7 und 14 = 0).
 class HudRenderer {
 public:
-#ifdef _WIN32
+#if NFSU_D3D9
     explicit HudRenderer(GfxDevice* device) : device_(device) {}
 #else
     explicit HudRenderer(GfxDevice* device);
@@ -24,7 +24,7 @@ public:
 
 private:
     GfxDevice* device_;
-#ifndef _WIN32
+#if !NFSU_D3D9
     struct Scratch;
     std::unique_ptr<gfx::SpriteRenderer> sprite_;
     std::unique_ptr<Scratch> scratch_;

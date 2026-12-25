@@ -1,5 +1,5 @@
 #include "hud/hud_renderer.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/screen_states.h"
 #endif
 
@@ -9,7 +9,7 @@
 
 #include "gfx/color.h"
 #include "gfx/texture_cache.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "gfx/native_sprite.h"
 #endif
@@ -24,7 +24,7 @@ using frontend::ObjectType;
 using frontend::Resource;
 namespace off = frontend::data_offset;
 
-#ifdef _WIN32
+#if NFSU_D3D9
 struct Vertex {
     float x, y, z, rhw;
     D3DCOLOR color;
@@ -230,7 +230,7 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
 
 }  // namespace
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 struct HudRenderer::Scratch {
     std::vector<Quad> quads;
     std::vector<gfx::SpriteVertex> batch;
@@ -242,7 +242,7 @@ HudRenderer::HudRenderer(GfxDevice* device) : device_(device) {}
 
 void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area) {
     if (!assets.textures) return;
-#ifndef _WIN32
+#if !NFSU_D3D9
     if (!scratch_) scratch_ = std::make_unique<Scratch>();
     std::vector<Quad>& quads = scratch_->quads;
     std::vector<StringLayout>& strings = scratch_->strings;
@@ -270,7 +270,7 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
         return a.sequence < b.sequence;
     });
 
-#ifndef _WIN32
+#if !NFSU_D3D9
     if (!sprite_) sprite_ = std::make_unique<gfx::SpriteRenderer>(*device_, true, gfx::SpriteMode::Modulate);
     std::vector<gfx::SpriteVertex>& batch = scratch_->batch;
     batch.clear();
@@ -322,7 +322,7 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
 #endif
 }
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 HudRenderer::~HudRenderer() = default;
 #endif
 

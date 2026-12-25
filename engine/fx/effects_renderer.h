@@ -19,7 +19,7 @@
 #include "fx/particle_system.h"
 #include "gfx/gfx_device.h"
 #include "gfx/texture_cache.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "render/device.h"
 #endif
@@ -43,7 +43,7 @@ public:
     const TextureMaterial* material(uint32_t hash) const;
 
 private:
-#ifdef _WIN32
+#if NFSU_D3D9
     void bind_texture(IDirect3DDevice9* device, uint32_t hash, bool force_blend);
     std::unique_ptr<ShaderProgram> shader_;
 #else

@@ -25,7 +25,7 @@
 #include "gfx/color.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #endif
 #include "gfx/texture_cache.h"
@@ -50,7 +50,7 @@ const CarCatalog& catalog(const std::string& game) {
     return c;
 }
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 void draw_wall(render::Device& device, const Mat4& view, const Mat4& projection, const Vec3 wall[4]) {
     static const char* const kVs = R"GLSL(
 layout(std140) uniform OverlayParams { mat4 clip; };
@@ -591,7 +591,7 @@ NFSU_TEST(gfx_visible_share) {
             if (!device.begin_frame(0xff000000)) return -1.0f;
             // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
             const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
-#ifdef _WIN32
+#if NFSU_D3D9
             setup_fixed_function(d3d);
             d3d->SetRenderState(D3DRS_LIGHTING, FALSE);
             d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));

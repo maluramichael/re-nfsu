@@ -12,7 +12,7 @@
 namespace nfsu {
 class TextureCache;
 namespace gfx {
-#ifndef _WIN32
+#if !NFSU_D3D9
 class SpriteRenderer;
 #endif
 }  // namespace gfx
@@ -37,7 +37,7 @@ std::u16string object_text(const FengObject& object, const ObjectState& state, c
 class FengRenderer {
 public:
     explicit FengRenderer(GfxDevice* device);
-#ifndef _WIN32
+#if !NFSU_D3D9
     ~FengRenderer();
 #endif
 
@@ -45,7 +45,7 @@ public:
 
 private:
     GfxDevice* device_;
-#ifndef _WIN32
+#if !NFSU_D3D9
     std::unique_ptr<gfx::SpriteRenderer> sprite_;
 #endif
 };

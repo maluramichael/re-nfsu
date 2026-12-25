@@ -10,7 +10,7 @@
 #include "platform/os.h"
 #include "shaders/particle_ps.h"
 #include "shaders/particle_vs.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/shader.h"
 #else
 #include "gfx/native_render.h"
@@ -21,7 +21,7 @@ namespace {
 
 constexpr size_t kQuadsPerDraw = 300;  // 0x40484b: alle 300 Vierecke ein Aufruf
 
-#ifdef _WIN32
+#if NFSU_D3D9
 constexpr DWORD kParticleFvf = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1;
 #else
 constexpr float kAlphaRef = 0xaa / 255.0f;
@@ -30,7 +30,7 @@ constexpr float kAlphaRef = 0xaa / 255.0f;
 }  // namespace
 
 EffectsRenderer::EffectsRenderer(GfxDevice* device, const std::string& data_dir) : textures_(device) {
-#ifndef _WIN32
+#if !NFSU_D3D9
     program_ = gfx::make_program(
         *device, reinterpret_cast<const char*>(g_particle_vs), reinterpret_cast<const char*>(g_particle_ps),
         {{"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}}, {{"ViewProj", 0}}, {{"s0", 0}});
@@ -101,7 +101,7 @@ const TextureMaterial* EffectsRenderer::material(uint32_t hash) const {
     return it != materials_.end() ? &it->second : nullptr;
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 void EffectsRenderer::bind_texture(IDirect3DDevice9* device, uint32_t hash, bool force_blend) {
     device->SetTexture(0, textures_.find(hash));
     const TextureMaterial* m = material(hash);

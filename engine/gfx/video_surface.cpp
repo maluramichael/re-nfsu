@@ -3,7 +3,7 @@
 #include <cstring>
 #include <stdexcept>
 
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "gfx/native_sprite.h"
 #endif
@@ -11,7 +11,7 @@
 namespace nfsu {
 
 VideoSurface::VideoSurface(GfxDevice* device, int width, int height) : device_(device) {
-#ifdef _WIN32
+#if NFSU_D3D9
     if (FAILED(device->CreateTexture(UINT(width), UINT(height), 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED, texture_.put(),
                                      nullptr)))
         throw std::runtime_error("Videotextur nicht anlegbar");
@@ -30,7 +30,7 @@ VideoSurface::VideoSurface(GfxDevice* device, int width, int height) : device_(d
 VideoSurface::~VideoSurface() = default;
 
 bool VideoSurface::lock(uint8_t*& pixels, int& pitch) {
-#ifdef _WIN32
+#if NFSU_D3D9
     D3DLOCKED_RECT r;
     if (FAILED(texture_->LockRect(0, &r, nullptr, 0))) return false;
     pixels = static_cast<uint8_t*>(r.pBits);
@@ -46,7 +46,7 @@ bool VideoSurface::lock(uint8_t*& pixels, int& pitch) {
 }
 
 void VideoSurface::unlock() {
-#ifdef _WIN32
+#if NFSU_D3D9
     texture_->UnlockRect(0);
 #else
     texture_->unlock(0);
@@ -65,7 +65,7 @@ bool VideoSurface::upload(const uint32_t* pixels, int width, int height) {
 }
 
 void VideoSurface::draw(const ScreenRect& target, float u0) {
-#ifdef _WIN32
+#if NFSU_D3D9
     struct Vertex {
         float x, y, z, rhw, u, v;
     };

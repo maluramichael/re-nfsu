@@ -3,7 +3,7 @@
 #include "gfx/texture_cache.h"
 #include "scene/camera_cubic_mover.h"
 #include "scene/camera_view.h"
-#ifdef _WIN32
+#if NFSU_D3D9
 #include "gfx/screen_states.h"
 #else
 #include "gfx/native_render.h"
@@ -25,7 +25,7 @@ Vec3 row(const Mat4& m, int i) {
     return {m.m[i][0], m.m[i][1], m.m[i][2]};
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 struct Vertex {
     float x, y, z, rhw;
     D3DCOLOR color;
@@ -102,7 +102,7 @@ Mat4 rear_view_projection() {
     return projection_from_angles(a, kNear, kFar);
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 bool RearViewMirror::ensure_target(GfxDevice* d) {
     if (texture_) return true;
     if (failed_) return false;

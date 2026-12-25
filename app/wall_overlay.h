@@ -30,11 +30,11 @@ private:
         float x, y, z;
         uint32_t color;
     };
-#ifndef _WIN32
+#if !NFSU_D3D9
     struct NativeResources;
 #endif
     std::vector<Vertex> lines_;
-#ifndef _WIN32
+#if !NFSU_D3D9
     mutable std::unique_ptr<NativeResources> native_;
 #endif
 };

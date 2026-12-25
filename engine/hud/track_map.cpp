@@ -6,7 +6,7 @@
 #include "core/hash.h"
 #include "gfx/color.h"
 #include "gfx/texture_cache.h"
-#ifndef _WIN32
+#if !NFSU_D3D9
 #include "gfx/native_render.h"
 #include "gfx/native_sprite.h"
 #endif
@@ -293,7 +293,7 @@ void TrackMapView::icons(const HudState& state, std::vector<MapIcon>& out) const
     out.resize(used);
 }
 
-#ifdef _WIN32
+#if NFSU_D3D9
 void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, const TextureCache& textures,
                             uint32_t map_texture, const ScreenRect& screen) {
     struct Vertex {

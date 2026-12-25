@@ -17,7 +17,7 @@
 #include "shaders/worldreflect_ps.h"
 #include "shaders/worldreflect_vs.h"
 
-#ifdef _WIN32
+#if NFSU_D3D9
 namespace nfsu {
 namespace {
 
