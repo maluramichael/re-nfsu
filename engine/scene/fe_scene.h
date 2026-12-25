@@ -4,21 +4,28 @@
 // 0x4ae222..0x4ae381, Kamera SelectCarCameraMover 0x486c80/0x4870c0/0x487680), am Dekompilat des Caliko06-Klons
 // (Commit 78f6fc3) gelesen; Einzelheiten in docs/frontend/hintergrundszene.md Abschnitt "Hintergrundszene".
 //
-// Stufe 1 des Nachbaus: Himmel, fünf Straßensegmente, Tempo mit Annäherung und Pendeln, Kamera aus dem
-// Parametersatz. Noch nicht: nasse Straße (TRFE_ROAD02_Z, Spiegelung), Umgebungskarte (TRFE_ROAD02_Y), Flares
-// der Deckenlampen, Ab- und Einfahrt beim Autowechsel.
+// Sky, five road segments, speed with ramp and sway, camera from the parameter set; wet road (planar reflection of
+// TRFE_ROAD02_Z and the mirrored car), environment map faces (TRFE_ROAD02_Y), flares of the ceiling lamps and drive
+// off / drive in on a car change.
 #include <d3d9.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "core/math.h"
+#include "fx/lamp_flares.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
 
 namespace nfsu {
+
+class WorldShaders;
+namespace fx {
+class EffectsRenderer;
+}
 
 // Parametersatz der Frontend-Kamera (SelectCarCameraMover +0x40, 16 floats, hier die benutzten).
 struct FeCameraParams {
@@ -34,6 +41,7 @@ struct FeCameraParams {
     static FeCameraParams preset0();  // Hauptmenü, "dramatisch" fest (Literale im Konstruktor 0x486c80)
     // Fester Satz aus den elf Werten einer Magazin-Pose (Modus 5, 0x487b20 aus 0x4b07b8..0x4b0808).
     static FeCameraParams pose(const std::array<float, 11>& v);
+    bool operator==(const FeCameraParams& o) const;
     static FeCameraParams blend(const FeCameraParams& a, const FeCameraParams& b, float s);  // Winkel kürzester Weg
 };
 
@@ -71,11 +79,31 @@ struct FeRoadMotion {
     float shown_kmh() const;  // mit Pendeln
 };
 
+// Car change (GarageMainScreen 0x4b0340, state screen+0xec): the camera moves down, the old car leaves with constant
+// acceleration (x = a/2 t^2, a = 2 * 25 m / (1.5 s)^2), the new one comes in from -15 m in 1.5 s (0x4b01c0, 0x4b0270).
+// Pure, testable without a device.
+struct FeCarSwap {
+    enum class State { Idle, Waiting, Leaving, Entering };
+    static constexpr float kSeconds = 1.5f;  // 0x6b6b3c, 0x6b6b40
+    State state = State::Idle;
+    float t = 0;
+    float x = 0;       // offset of the car along the road, m
+    float travel = 0;  // distance the car covered by itself (wheels)
+    // Another car is wanted. Without a car on screen it drives straight in.
+    void request(bool have_car);
+    // camera_ready: the camera finished its move (Waiting -> Leaving).
+    // Returns true in the step in which the old car is gone: load the new one now.
+    bool update(float dt, bool camera_ready);
+};
+
 class FrontEndScene {
 public:
+    ~FrontEndScene();
     // Solids aus FrontEnd/FrontB.lzc, Texturen aus FrontEnd/Road_Segment.bin, fehlende aus Global/GLOBALB.BUN.
     // Wirft, wenn die Dateien fehlen.
     FrontEndScene(IDirect3DDevice9* device, const std::string& data_dir);
+    FrontEndScene(const FrontEndScene&) = delete;
+    FrontEndScene& operator=(const FrontEndScene&) = delete;
 
     // Texturen und Zeichenzustände der Szene (für Prüfungen).
     const TextureCache& textures() const { return textures_; }
@@ -88,15 +116,46 @@ public:
     // Himmel und Straße mit gesetzter Ansicht und Projektion (vor dem Auto zeichnen).
     void draw(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection) const;
 
+    // Wet road (RenderFrameMain 0x409580, view 4): 320 x 240 with the pre-mirrored road TRFE_ROAD02_Z, the car
+    // mirrored by draw_car (may be empty) and the lamp flares in mode 2. draw() then lays it on the road. Target,
+    // depth and viewport are restored. Call before draw() with the same view and projection.
+    void draw_reflection(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection,
+                         const std::function<void()>& draw_car);
+    // One face of the cars' environment map (views 10..15): road TRFE_ROAD02_Y and lamp flares in mode 1. The sky
+    // stays empty: FrontB.lzc has no SKYDOME_ENVMAP.
+    void draw_environment(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection,
+                          float viewport_width) const;
+    // Ceiling lamps (flare type 9 at the markers TRFE_ROAD02_FLARE) and the lights of the cars, after road and cars.
+    void draw_flares(IDirect3DDevice9* device, const Mat4& view, const Mat4& projection, float viewport_width,
+                     const std::vector<fx::FlareLight>& car_lights) const;
+    // Ceiling lamps of the player view at the current road position.
+    std::vector<fx::FlareLight> lamps(int segments_each_side = 2) const;
+    bool wet_road() const { return wet_; }  // a road mesh uses worldreflect
+    // Before IDirect3DDevice9::Reset (render target of the reflection).
+    void release_device_objects();
+
 private:
     // Was Road_Segment.bin nicht hat: aus GLOBALB.BUN, sonst durchsichtig (siehe .cpp).
     void add_shared_textures(const std::string& data_dir);
+    // 2 n + 1 segments of one variant; reflection: texture for the worldreflect meshes (else fixed function).
+    void draw_road(IDirect3DDevice9* device, const std::vector<std::unique_ptr<Model>>& models, int n,
+                   const Mat4& view_projection, IDirect3DTexture9* reflection) const;
+    float segment_x(int k, int n) const;
+    void add_flares(const Mat4& view, const Mat4& projection, float viewport_width, int mode,
+                    const std::vector<fx::FlareLight>& lights, std::vector<fx::FlareQuad>& out) const;
 
     TextureCache textures_;
     MaterialTable materials_;
     std::vector<uint32_t> used_textures_;
     std::vector<std::unique_ptr<Model>> segment_;  // TRFE_ROAD02_A, _02_A .. _09_A
     std::unique_ptr<Model> sky_;
+    std::vector<std::unique_ptr<Model>> mirror_;       // TRFE_ROAD02_Z
+    std::vector<std::unique_ptr<Model>> environment_;  // TRFE_ROAD02_Y
+    std::vector<std::pair<Vec3, Vec3>> lamp_markers_;  // position and axis in segment space
+    std::unique_ptr<WorldShaders> shaders_;
+    std::unique_ptr<fx::EffectsRenderer> flares_;
+    IDirect3DTexture9* reflection_ = nullptr;  // filled by draw_reflection for this frame
+    bool wet_ = false;
     FeRoadMotion motion_;
 };
 

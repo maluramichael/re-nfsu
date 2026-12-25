@@ -21,7 +21,7 @@
 namespace nfsu::frontend {
 
 // Blick der Kamera auf das Auto; das Spiel hat je Kategorie eigene Kameras (nicht gelesen, eigene Wahl).
-enum class GarageView { Orbit, Front, Rear, Side };
+enum class GarageView { Orbit, Front, Rear, Side, Hood, Roof, Spoiler, Wheel, Exhaust, Headlight };
 
 class GarageScreens {
 public:

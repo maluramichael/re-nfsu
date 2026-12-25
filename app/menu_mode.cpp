@@ -10,8 +10,10 @@
 #include "career_direct.h"
 #include "career_store.h"
 #include "config/settings.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "display.h"
+#include "fx/race_effects.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "movie_mode.h"
@@ -147,27 +149,54 @@ void MenuMode::update_options() {
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),
 // sonst das gewählte oder das Karriereauto mit seinen Optikteilen, in der Garage mit der Vorschau. Tempo der Straße:
-// 50 km/h im Hauptmenü, 20 in Autowahl und Garage (0x4ae222..).
+// 50 km/h im Hauptmenü, 20 in Autowahl und Garage (0x4ae222..). Another car drives in after the old one has left;
+// new parts of the same car appear at once. The original builds FE_SKYLINE only on the first visit of the main menu
+// (DAT_0078eb10), later the last car stays.
 void MenuMode::update_car(float dt) {
     const frontend::FrontEndFlow& flow = menu_.flow();
     const bool selecting = flow.shows_car();
     if (scene_) scene_->motion().update(dt, selecting ? 20.0f : 50.0f);
     std::string wanted = flow.shown_car();
     CarOptions options;
-    if (wanted.empty())
-        wanted = "SKYLINE";
-    else
+    if (!wanted.empty())
         options.parts = flow.shown_parts();
+    else if (car_)
+        wanted = car_name_, options.parts = car_parts_;
+    else
+        wanted = "SKYLINE";
+    const bool other = wanted != car_name_;
+    // Update before the request: the camera has to turn to the departing car first (update_camera, this frame).
+    const bool gone = swap_.update(dt, cam_t_ >= cam_duration_);
+    if (flow.cover_pose())
+        swap_ = FeCarSwap();  // a magazine cover shows its car at once
+    else if (other && scene_ && swap_.state == FeCarSwap::State::Idle) {
+        // The dramatic preset of the main menu does not lower (0x487cc0 does nothing in state 1).
+        lower_ = !(cam_to_ == FeCameraParams::preset0());
+        swap_.request(car_ != nullptr);
+    }
+    // While the old car leaves it stays as it is.
+    if (swap_.state == FeCarSwap::State::Waiting || swap_.state == FeCarSwap::State::Leaving) return;
+    // A further change while the new car drives in waits until it has arrived.
+    if (swap_.state == FeCarSwap::State::Entering && car_ && other && !gone) return;
+    if (gone || other || options.parts != car_parts_ || !car_) load_car(wanted, options);
+}
+
+void MenuMode::load_car(const std::string& wanted, const CarOptions& options) {
     if (wanted == car_name_ && options.parts == car_parts_ && car_) return;
     car_name_ = wanted;
     car_parts_ = options.parts;
+    car_lights_.clear();
     try {
         if (!catalog_) catalog_ = std::make_unique<CarCatalog>(ctx_.options.data_dir);
         // Neuer Texturspeicher je Auto: sonst sammelt jede probierte Lackfarbe ihre eigene Haut an.
         car_.reset();
         car_textures_ = std::make_unique<TextureCache>(ctx_.device.get());
         catalog_->upload_textures(*car_textures_);
-        car_ = std::make_unique<CarModel>(ctx_.device.get(), *car_textures_, assemble_car(*catalog_, wanted, options));
+        const CarAssembly assembly = assemble_car(*catalog_, wanted, options);
+        car_ = std::make_unique<CarModel>(ctx_.device.get(), *car_textures_, assembly);
+        std::vector<uint32_t> solids;
+        for (const Solid& s : assembly.solids) solids.push_back(s.hash);
+        car_lights_ = fx::load_car_markers(path_join(ctx_.options.data_dir, "Cars"), assembly.car, solids).lights;
     } catch (const std::exception& e) {
         log_line("Menü: Auto %s nicht ladbar (%s)", wanted.c_str(), e.what());
         car_.reset();
@@ -189,36 +218,83 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
                         begin_career_event(*ctx_.career, e->id, start.difficulty)));
 }
 
-// Kamera: Hauptmenü fest auf Preset 0, Autowahl auf dem Standard-Orbit; Wechsel mit weichem Übergang
-// s = (sin(t/T * 180 - 90) + 1) / 2 (SelectCarCameraMover 0x4870c0, Zustand 0/2).
+// Camera of the screen: main menu fixed on preset 0, car selection on the standard orbit, garage on the part being
+// browsed. The angles per part are our own (the original has a table by part type, 0x6fb0b0, not copied). While the
+// car changes the orbit camera moves as in 0x487cc0 / 0x487da0.
+FeCameraParams MenuMode::camera_goal() const {
+    const frontend::FrontEndFlow& flow = menu_.flow();
+    if (!flow.shows_car()) return FeCameraParams::preset0();  // dramatic preset: the camera does not follow
+    FeCameraParams goal = FeCameraParams::orbit();
+    if (swap_.state == FeCarSwap::State::Waiting && lower_) {
+        goal.elevation = std::max(95.0f, cam_to_.elevation);
+        goal.yaw = 55;
+        return goal;
+    }
+    if (swap_.state == FeCarSwap::State::Leaving) {
+        goal.elevation = 115;
+        goal.yaw = 0;
+        return goal;
+    }
+    if (flow.screen() != frontend::Screen::Garage) return goal;
+    auto pose = [&](float yaw, float elevation, float distance, Vec3 target) {
+        goal.yaw = yaw, goal.elevation = elevation, goal.distance = distance, goal.target = target;
+    };
+    switch (flow.garage().view()) {
+        case frontend::GarageView::Front:
+            pose(222, 93, 5, goal.target);
+            break;
+        case frontend::GarageView::Rear:
+            pose(112, 93, 5, goal.target);
+            break;
+        case frontend::GarageView::Side:
+            pose(170, 92, 5.2f, goal.target);
+            break;
+        case frontend::GarageView::Hood:
+            pose(250, 112, 4.6f, {0.9f, 0, 0.8f});
+            break;
+        case frontend::GarageView::Roof:
+            pose(200, 115, 5, {0, 0, 1});
+            break;
+        case frontend::GarageView::Spoiler:
+            pose(105, 101, 5.3f, {-1.3f, 0, 0.9f});
+            break;
+        case frontend::GarageView::Wheel:
+            pose(160, 91, 3.6f, {1.1f, 0.6f, 0.4f});
+            goal.offset = {0, 0.25f, 0};
+            break;
+        case frontend::GarageView::Exhaust:
+            pose(108, 91, 3.8f, {-1.6f, 0.2f, 0.45f});
+            goal.offset = {0, 0.35f, 0};
+            break;
+        case frontend::GarageView::Headlight:
+            pose(248, 92, 3.8f, {1.6f, 0.2f, 0.65f});
+            goal.offset = {0, 0.4f, 0};
+            break;
+        case frontend::GarageView::Orbit:
+            break;
+    }
+    return goal;
+}
+
+// Wechsel mit weichem Übergang s = (sin(t/T * 180 - 90) + 1) / 2 (SelectCarCameraMover 0x4870c0, Zustand 0/2).
 void MenuMode::update_camera(float dt) {
     const bool selecting = menu_.flow().shows_car();
-    FeCameraParams goal = selecting ? FeCameraParams::orbit() : FeCameraParams::preset0();
-    if (menu_.flow().screen() == frontend::Screen::Garage) {
-        // Blick auf das gewählte Teil (eigene Winkel; die Kameras je Kategorie des Spiels sind nicht gelesen).
-        switch (menu_.flow().garage().view()) {
-            case frontend::GarageView::Front:
-                goal.yaw = 222, goal.distance = 5;
-                break;
-            case frontend::GarageView::Rear:
-                goal.yaw = 112, goal.distance = 5;
-                break;
-            case frontend::GarageView::Side:
-                goal.yaw = 168, goal.distance = 5;
-                break;
-            case frontend::GarageView::Orbit:
-                break;
-        }
-    }
-    if (goal.yaw != cam_to_.yaw || goal.fov != cam_to_.fov) {
+    const FeCameraParams goal = camera_goal();
+    if (!(goal == cam_to_)) {
         const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
         cam_from_ = FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
         cam_to_ = goal;
-        cam_duration_ = fe_camera_transition_seconds(cam_from_, cam_to_);
+        // Car change: twice the time when lowering, 3.2 times when following (0x6b6d58, 0x6b6d5c).
+        const float factor = swap_.state == FeCarSwap::State::Waiting && lower_ ? 2.0f
+                             : swap_.state == FeCarSwap::State::Leaving         ? 3.2f
+                                                                                : 1.0f;
+        cam_duration_ = factor * fe_camera_transition_seconds(cam_from_, cam_to_);
+        // The new car drives in on the standard view: hard cut (0x487e20).
         cam_t_ = 0;
+        if (selecting && swap_.state == FeCarSwap::State::Entering && swap_.t == 0) cam_t_ = cam_duration_;
     }
     cam_t_ = std::min(cam_t_ + dt, cam_duration_);
-    update_idle_orbit(dt, selecting);
+    update_idle_orbit(dt, selecting && swap_.state == FeCarSwap::State::Idle);
 }
 
 // Leerlauf-Orbit (Spezifikation 2.6): zählt nur, wenn die Kamera ruht und nichts gedrückt wird. Die erste Eingabe
@@ -273,20 +349,66 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
     const float half_v = std::atan(std::tan(cam.fov * 3.14159265f / 360.0f) * 0.75f);
     const float fov = 2.0f * std::atan(std::tan(half_v) * vh / ui.h);
     CarScene scene;
+    // While the old car leaves, the camera looks after it (state 2 of the mover, P12 = x of the car).
+    if (!cover && swap_.state == FeCarSwap::State::Leaving) cam.target.x += swap_.x;
     scene.view = fe_camera_view(cam);
     scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
     scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
     scene.time = scene_ ? scene_->motion().time : 0.0f;
-    if (scene_ && !cover) scene_->draw(d3d, scene.view, scene.projection);
+
+    // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
+    // Straßenweg (Umfang 2 pi r). ponytail: Radius fest 0,32 m statt aus dem Radteil.
+    CarPose pose;
     if (car_) {
-        // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
-        // Straßenweg (Umfang 2 pi r). ponytail: Radius fest 0,32 m statt aus dem Radteil.
-        CarPose pose;
+        pose.body.m[3][0] = cover ? 0.0f : swap_.x;
         pose.body.m[3][2] = car_->ground_offset() + 0.02f;
-        const float spin = scene_ && !cover ? -scene_->motion().distance / 0.32f : 0.0f;
+        const float spin = scene_ && !cover ? -(scene_->motion().distance + swap_.travel) / 0.32f : 0.0f;
         for (CarWheelPose& w : pose.wheels) w.spin = spin;
+    }
+    const bool tunnel = scene_ && !cover;  // magazine covers: no tunnel, no flares (0x4e9540, 0x570c70)
+    if (tunnel) {
+        if (car_) {
+            // Environment map of the car (views 10..15): the road TRFE_ROAD02_Y and the lamps.
+            try {
+                if (!environment_) environment_ = std::make_unique<CarEnvironment>(d3d);
+                environment_->render(
+                    d3d, {pose.body.m[3][0], 0, 1}, scene.view,
+                    [&](const Mat4& v, const Mat4& p, int) {
+                        scene_->draw_environment(d3d, v, p, float(CarEnvironment::kEdge));
+                    },
+                    0xff000000);
+                scene.environment = environment_.get();
+            } catch (const std::exception& e) {
+                log_line("Menü: keine Cubemap (%s)", e.what());
+            }
+        }
+        // Wet road: the car mirrored at the road (z = -h, m22 = -1), without shadow (0x4b1760, 0x570950).
+        scene_->draw_reflection(d3d, scene.view, scene.projection, [&] {
+            if (!car_) return;
+            CarPose mirrored = pose;
+            mirrored.body.m[2][2] = -1;
+            mirrored.body.m[3][2] = -mirrored.body.m[3][2];
+            CarScene below = scene;
+            below.shadow = false;
+            car_->draw(d3d, *car_textures_, below, mirrored);
+        });
+        scene_->draw(d3d, scene.view, scene.projection);
+    }
+    if (car_) {
         setup_fixed_function(d3d);
         car_->draw(d3d, *car_textures_, scene, pose);
+    }
+    if (tunnel) {
+        std::vector<fx::FlareLight> lights;
+        for (const fx::CarLightMarker& m : car_lights_) {
+            fx::FlareLight l;
+            l.position = m.position + Vec3{pose.body.m[3][0], 0, pose.body.m[3][2]};
+            l.direction = normalize(m.direction);
+            l.type = m.type;
+            l.intensity = fx::car_light_intensity(m.type, 0.0f, false);  // 1.0 front, 0.7 rear
+            lights.push_back(l);
+        }
+        scene_->draw_flares(d3d, scene.view, scene.projection, vw, lights);
     }
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);

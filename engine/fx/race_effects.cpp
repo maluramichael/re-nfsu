@@ -54,12 +54,11 @@ void RaceEffects::set_track(int track_id) {
 
 RaceEffects::~RaceEffects() = default;
 
-void RaceEffects::add_car(size_t index, const std::string& car, const std::vector<uint32_t>& solid_hashes) {
-    if (markers_.size() <= index) markers_.resize(index + 1);
-    CarMarkers& out = markers_[index];
-    out = {};
-    const std::string path = path_join(path_join(car_dir_, car), "GEOMETRY.BIN");
-    if (!file_exists(path)) return;
+CarMarkers load_car_markers(const std::string& car_dir, const std::string& car,
+                            const std::vector<uint32_t>& solid_hashes) {
+    CarMarkers out;
+    const std::string path = path_join(path_join(car_dir, car), "GEOMETRY.BIN");
+    if (!file_exists(path)) return out;
     const auto all = load_solid_markers(ChunkFile::load(path));
     // 0x56cc40 geht die 30 Teile des Autos durch; je Markername zählt hier der erste Fund.
     auto consider = [&](const std::vector<SolidMarker>& list) {
@@ -84,6 +83,12 @@ void RaceEffects::add_car(size_t index, const std::string& car, const std::vecto
     }
     log_line("Effekte: %s mit %u Lichtern, %u Auspuffmarkern", car.c_str(), unsigned(out.lights.size()),
              unsigned(out.exhausts.size()));
+    return out;
+}
+
+void RaceEffects::add_car(size_t index, const std::string& car, const std::vector<uint32_t>& solid_hashes) {
+    if (markers_.size() <= index) markers_.resize(index + 1);
+    markers_[index] = load_car_markers(car_dir_, car, solid_hashes);
 }
 
 CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) const {

@@ -7,7 +7,7 @@ briefing | Event briefing with three difficulties                     | -mode me
 drift    | Drift race with points, multiplier and leaderboard         | -mode race -event drift -track 1301 -autodrive -shot-at 20
 drag     | Drag race with manual shifting, shift light and engine heat | -mode race -event drag -track 1201 -autodrive -shot-at 12
 sprint   | Sprint through downtown with nitrous and reflections       | -mode race -event sprint -track 1102 -autodrive -tune 3 -shot-at 12
-cars     | Car selection with the car in 3D                           | -mode menu -keys accept,accept,accept -shot-at 5
+cars     | Car selection with the car in 3D                           | -mode menu -keys accept,accept,accept -shot-at 9
 tuning   | Performance upgrades per path                              | -mode menu -keys accept,accept,accept,customize,right,down,right -shot-at 8
 magazines | Magazine covers earned in career mode                   | -mode menu -career ../shots/gallery-magazines.txt -keys up,accept,down,down,down,right,accept -shot-at 22
 cover    | A magazine front page with the car you drove back then     | -mode menu -career ../shots/gallery-magazines.txt -keys up,accept,down,down,down,right,accept,accept -shot-at 22

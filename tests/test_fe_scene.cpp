@@ -9,6 +9,7 @@
 #include "check.h"
 #include "core/background.h"
 #include "core/hash.h"
+#include "gfx/car_environment.h"
 #include "gfx/com_ptr.h"
 #include "gfx/device.h"
 #include "platform/window.h"
@@ -20,6 +21,28 @@ using nfsu::test::check;
 namespace {
 bool close3(Vec3 a, Vec3 b, float eps = 0.01f) {
     return std::fabs(a.x - b.x) < eps && std::fabs(a.y - b.y) < eps && std::fabs(a.z - b.z) < eps;
+}
+
+bool read_surface(IDirect3DDevice9* d, IDirect3DSurface9* surface, std::vector<uint32_t>& out) {
+    D3DSURFACE_DESC desc;
+    surface->GetDesc(&desc);
+    ComPtr<IDirect3DSurface9> copy;
+    if (FAILED(d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
+                                              nullptr)) ||
+        FAILED(d->GetRenderTargetData(surface, copy.get())))
+        return false;
+    D3DLOCKED_RECT lr;
+    if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
+    out.resize(size_t(desc.Width) * desc.Height);
+    for (UINT y = 0; y < desc.Height; ++y)
+        std::memcpy(&out[size_t(y) * desc.Width], static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch,
+                    desc.Width * 4);
+    copy->UnlockRect();
+    return true;
+}
+bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out) {
+    ComPtr<IDirect3DSurface9> back;
+    return SUCCEEDED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) && read_surface(d, back.get(), out);
 }
 }  // namespace
 
@@ -97,21 +120,7 @@ NFSU_TEST_DATA(fe_scene_render) {
         if (!d.begin_frame(0xff000000)) return false;
         scene.draw(d.get(), view, proj);
         d.end_frame();
-        ComPtr<IDirect3DSurface9> back, copy;
-        if (FAILED(d.get()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
-        D3DSURFACE_DESC desc;
-        back->GetDesc(&desc);
-        if (FAILED(d.get()->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM,
-                                                        copy.put(), nullptr)) ||
-            FAILED(d.get()->GetRenderTargetData(back.get(), copy.get())))
-            return false;
-        D3DLOCKED_RECT lr;
-        if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
-        out.resize(640 * 480);
-        for (int y = 0; y < 480; ++y)
-            std::memcpy(&out[size_t(y) * 640], static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch, 640 * 4);
-        copy->UnlockRect();
-        return true;
+        return read_back(d.get(), out);
     };
     std::vector<uint32_t> a, b;
     check(shot(a), "Szene gezeichnet und gelesen");
@@ -129,4 +138,117 @@ NFSU_TEST_DATA(fe_scene_render) {
     int changed = 0;
     for (size_t i = 0; i < a.size(); i += 7) changed += (a[i] != b[i]);
     check(changed > 2000, "nach 2 s Fahrt hat sich die Straße bewegt (" + std::to_string(changed) + " Proben anders)");
+}
+
+NFSU_TEST(fe_scene_car_swap) {
+    FeCarSwap swap;
+    swap.request(true);
+    check(swap.state == FeCarSwap::State::Waiting && !swap.update(1.0f, false) && swap.x == 0,
+          "the old car waits for the camera");
+    int loads = 0;
+    float peak = 0, leaving = 0;
+    for (int i = 0; i < 400 && swap.state != FeCarSwap::State::Idle; ++i) {
+        const bool load = swap.update(1.0f / 60, true);
+        loads += load;
+        peak = std::fmax(peak, swap.x);
+        if (swap.state == FeCarSwap::State::Leaving) leaving += 1.0f / 60;
+        if (load) check(std::fabs(swap.x + 15.0f) < 0.01f, "the new car starts 15 m behind");
+    }
+    check(loads == 1 && swap.state == FeCarSwap::State::Idle && swap.x == 0, "one load, the new car ends at 0");
+    check(leaving > 1.4f && leaving < 1.6f && peak > 24.0f && peak <= 25.01f, "25 m in 1.5 s");
+    check(std::fabs(swap.travel - 40.0f) < 0.5f, "wheels covered 25 m out and 15 m in");
+    FeCarSwap first;
+    first.request(false);
+    check(first.state == FeCarSwap::State::Entering && std::fabs(first.x + 15.0f) < 0.01f,
+          "without a car it drives straight in");
+    for (int i = 0; i < 45; ++i) first.update(1.0f / 60, true);
+    // x(0.75 s) = -(sin(247.5 deg) + 1) * 3.414 * 15
+    check(std::fabs(first.x + 3.9f) < 0.3f, "drive in eases out: " + std::to_string(first.x));
+}
+
+NFSU_TEST_DATA(fe_scene_stage_two) {
+    set_background_mode();
+    Window w("nfsu test fe scene 2", 640, 480, false);
+    Device d(w.handle(), w.width(), w.height());
+    FrontEndScene scene(d.get(), game_dir);
+    check(scene.wet_road(), "the road mesh uses worldreflect");
+    check(scene.lamps().size() >= 20, "four ceiling lamps per segment: " + std::to_string(scene.lamps().size()));
+    const FeCameraParams cam = FeCameraParams::orbit();
+    const Mat4 view = fe_camera_view(cam);
+    const Mat4 proj =
+        Mat4::perspective(2 * std::atan(std::tan(cam.fov * 3.14159265f / 360) * 0.75f), 4.0f / 3, 0.1f, 1000);
+    auto shot = [&](std::vector<uint32_t>& out, bool reflect, bool flares) {
+        scene.release_device_objects();  // drops the mirror image of the frame before
+        if (!d.begin_frame(0xff000000)) return false;
+        if (reflect) scene.draw_reflection(d.get(), view, proj, {});
+        scene.draw(d.get(), view, proj);
+        if (flares) scene.draw_flares(d.get(), view, proj, 640, {});
+        d.end_frame();
+        return read_back(d.get(), out);
+    };
+    std::vector<uint32_t> dry, wet, lit;
+    check(shot(dry, false, false) && shot(wet, true, false) && shot(lit, true, true), "three pictures");
+    if (dry.size() != 640 * 480 || wet.size() != dry.size() || lit.size() != dry.size()) return;
+    auto brighter = [&](const std::vector<uint32_t>& a, const std::vector<uint32_t>& b, int y0, int y1) {
+        int n = 0;
+        for (size_t i = size_t(y0) * 640; i < size_t(y1) * 640; ++i)
+            n += int((b[i] >> 8) & 0xff) > int((a[i] >> 8) & 0xff) + 8;
+        return n;
+    };
+    const int road = brighter(dry, wet, 200, 480), sky = brighter(dry, wet, 0, 180);
+    check(road > 2000 && sky == 0, "the mirror image shows on the road only: " + std::to_string(road));
+    // A tail light behind the car shows from the orbit camera.
+    fx::FlareLight tail;
+    tail.position = {-2, 0.5f, 0.7f};
+    tail.direction = {-1, 0, 0};
+    tail.type = 1;
+    tail.intensity = 0.7f;
+    std::vector<uint32_t> with_tail;
+    d.begin_frame(0xff000000);
+    scene.draw(d.get(), view, proj);
+    scene.draw_flares(d.get(), view, proj, 640, {tail});
+    d.end_frame();
+    std::vector<uint32_t> without_tail;
+    check(read_back(d.get(), with_tail) && shot(without_tail, false, true), "tail light pictures");
+    int red = 0;
+    for (size_t i = 0; i < with_tail.size() && i < without_tail.size(); ++i)
+        red += int((with_tail[i] >> 16) & 0xff) > int((without_tail[i] >> 16) & 0xff) + 8;
+    check(red > 100, "the tail light glows red: " + std::to_string(red));
+    // The ceiling lamps: look up at one ahead (from the standard camera the ceiling hides most of them).
+    fx::FlareLight ahead;
+    ahead.position = {1000, 0, 0};
+    for (const fx::FlareLight& l : scene.lamps())
+        if (l.position.x > 15 && l.position.x < ahead.position.x) ahead = l;
+    const Mat4 up = Mat4::look_at(ahead.position + Vec3{-5, 0, -5}, ahead.position, {0, 0, 1});
+    std::vector<uint32_t> dark, glowing;
+    d.begin_frame(0xff000000);
+    scene.draw(d.get(), up, proj);
+    d.end_frame();
+    check(read_back(d.get(), dark), "picture of the ceiling");
+    d.begin_frame(0xff000000);
+    scene.draw(d.get(), up, proj);
+    scene.draw_flares(d.get(), up, proj, 640, {});
+    d.end_frame();
+    check(read_back(d.get(), glowing), "picture of the ceiling with flares");
+    const int glow = brighter(dark, glowing, 0, 480);
+    check(glow > 200, "the ceiling lamps glow: " + std::to_string(glow));
+    // Environment faces: the road variant _Y must reach the cube map.
+    CarEnvironment env(d.get());
+    int faces = 0;
+    env.render(
+        d.get(), {0, 0, 1}, view,
+        [&](const Mat4& v, const Mat4& p, int) {
+            scene.draw_environment(d.get(), v, p, float(CarEnvironment::kEdge));
+            ++faces;
+        },
+        0xff000000);
+    int textured = 0;
+    for (int f = 0; f < 6; ++f) {
+        ComPtr<IDirect3DSurface9> face, copy;
+        if (FAILED(env.texture()->GetCubeMapSurface(D3DCUBEMAP_FACES(f), 0, face.put()))) continue;
+        std::vector<uint32_t> pixels;
+        if (read_surface(d.get(), face.get(), pixels))
+            for (uint32_t p : pixels) textured += (p & 0xffffff) != 0;
+    }
+    check(faces == 6 && textured > 500, "environment map has the tunnel: " + std::to_string(textured));
 }

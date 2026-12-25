@@ -568,40 +568,54 @@ CarPartChoices GarageScreens::preview() const {
 
 GarageView GarageScreens::view() const {
     if (pages_.empty()) return GarageView::Orbit;
-    const Page& p = pages_.back();
+    Page p = pages_.back();
+    // The category screen already looks at the highlighted category (GarageChooseVisualCategoryScreen 0x505f13).
+    if (is_list(p.kind)) {
+        const std::vector<Entry> list = entries();
+        if (!list.empty()) p = list[std::min(p.index, list.size() - 1)].next;
+    }
     if (p.kind == Kind::Paint) {
         if (p.vinyl_layer >= 0) return GarageView::Side;
         switch (p.area) {
             case PaintArea::Spoiler:
+                return GarageView::Spoiler;
             case PaintArea::Muffler:
-                return GarageView::Rear;
+                return GarageView::Exhaust;
             case PaintArea::Engine:
-                return GarageView::Front;
+                return GarageView::Hood;
             case PaintArea::Rims:
             case PaintArea::Calipers:
-                return GarageView::Side;
+                return GarageView::Wheel;
             default:
                 return GarageView::Orbit;
         }
     }
-    if (p.kind == Kind::VinylList) return p.type == VinylType::Hood ? GarageView::Front : GarageView::Side;
+    if (p.kind == Kind::VinylList) return p.type == VinylType::Hood ? GarageView::Hood : GarageView::Side;
     if (p.kind == Kind::DecalLayout || p.kind == Kind::DecalPlace || p.kind == Kind::DecalBrands) {
-        if (p.zone == DecalZone::Windshield || p.zone == DecalZone::Hood) return GarageView::Front;
+        if (p.zone == DecalZone::Hood) return GarageView::Hood;
+        if (p.zone == DecalZone::Windshield) return GarageView::Front;
         return p.zone == DecalZone::RearWindow ? GarageView::Rear : GarageView::Side;
     }
     if (p.kind != Kind::Parts) return GarageView::Orbit;
     switch (p.category) {
         case PartCategory::FrontBumper:
-        case PartCategory::Hood:
-        case PartCategory::Roof:
-        case PartCategory::Headlight:
         case PartCategory::WindowTint:
             return GarageView::Front;
+        case PartCategory::Hood:
+            return GarageView::Hood;
+        case PartCategory::Roof:
+            return GarageView::Roof;
+        case PartCategory::Headlight:
+            return GarageView::Headlight;
         case PartCategory::RearBumper:
-        case PartCategory::Spoiler:
         case PartCategory::Brakelight:
-        case PartCategory::MufflerTip:
             return GarageView::Rear;
+        case PartCategory::Spoiler:
+            return GarageView::Spoiler;
+        case PartCategory::MufflerTip:
+            return GarageView::Exhaust;
+        case PartCategory::Rims:
+            return GarageView::Wheel;
         default:
             return GarageView::Side;
     }

@@ -51,6 +51,15 @@ struct EffectsCar {
     bool traffic = false;  // Verkehrsauto (Typ 3): andere Lichtstärken (0x56d8d0)
 };
 
+// Light and exhaust markers of a car from <car_dir>/<car>/GEOMETRY.BIN, only of the solids in solid_hashes (the parts
+// of the assembled car; empty = all). Empty without the file.
+struct CarMarkers {
+    std::vector<CarLightMarker> lights;
+    std::vector<Mat4> exhausts;
+};
+CarMarkers load_car_markers(const std::string& car_dir, const std::string& car,
+                            const std::vector<uint32_t>& solid_hashes);
+
 class RaceEffects {
 public:
     RaceEffects(IDirect3DDevice9* device, const std::string& data_dir, EffectsOptions options = {});
@@ -87,10 +96,6 @@ public:
     size_t flare_quads() const { return flare_quads_; }
 
 private:
-    struct CarMarkers {
-        std::vector<CarLightMarker> lights;
-        std::vector<Mat4> exhausts;
-    };
     CarFxInput car_input(size_t index, const EffectsCar& car, Vec3 eye) const;
     void log_status(float dt);  // jede Sekunde eine Zeile ins Log (Tempo, Unschärfe, Partikel, Schlupf, Schein)
 

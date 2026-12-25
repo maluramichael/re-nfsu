@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "frontend/front_end.h"
+#include "fx/lamp_flares.h"
 #include "gfx/border_fill.h"
+#include "gfx/car_environment.h"
 #include "gfx/texture_cache.h"
 #include "mode.h"
 #include "scene/car_model.h"
@@ -22,12 +24,18 @@ public:
     const char* name() const override { return "menu"; }
     void update(float dt) override;
     void draw() override;
-    void release_device_resources() override { border_.release(); }
+    void release_device_resources() override {
+        border_.release();
+        environment_.reset();
+        if (scene_) scene_->release_device_objects();
+    }
     void observe(autopilot::Scene& scene) const override;
 
 private:
     void press_scripted(float dt);
     void update_car(float dt);
+    void load_car(const std::string& wanted, const CarOptions& options);
+    FeCameraParams camera_goal() const;
     void update_camera(float dt);
     void update_idle_orbit(float dt, bool selecting);
     // Werkstatt und Auto hinter der Oberfläche; cover: Titelseite eines Magazins (Kamera aus der Pose, ohne Werkstatt).
@@ -44,6 +52,10 @@ private:
     std::unique_ptr<CarModel> car_;
     std::string car_name_;
     CarPartChoices car_parts_;
+    std::vector<fx::CarLightMarker> car_lights_;
+    FeCarSwap swap_;                               // drive off / drive in on a car change
+    bool lower_ = true;                            // the camera lowers before the old car leaves
+    std::unique_ptr<CarEnvironment> environment_;  // environment map of the car, default pool
     // Hintergrundszene: Auto fährt durch den Tunnel (scene/fe_scene.h); nullptr, wenn die Daten fehlen.
     std::unique_ptr<FrontEndScene> scene_;
     FeCameraParams cam_from_, cam_to_ = FeCameraParams::preset0();
