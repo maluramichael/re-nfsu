@@ -2,6 +2,7 @@
 // Driver steering: Driver::SteerUpdate 0x460930/0x460970 with SteerLimitFromSpeed 0x460a80, SteerRateLimit 0x460de0
 // and the running average 0x584500, checked against the original routine in an emulator (tests/test_steering).
 #include <array>
+#include <cstddef>
 
 namespace nfsu {
 
@@ -12,13 +13,13 @@ public:
     explicit TimedAverage(float window) : window_(window) {}
 
     float add(float value, float now) {
-        value_[size_t(head_)] = value;
-        time_[size_t(head_)] = now;
+        value_[std::size_t(head_)] = value;
+        time_[std::size_t(head_)] = now;
         head_ = (head_ + 1) % N;
         if (count_ < N) ++count_;
-        while (now - time_[size_t((head_ - count_ + N) % N)] > window_) --count_;
+        while (now - time_[std::size_t((head_ - count_ + N) % N)] > window_) --count_;
         float sum = 0;
-        for (int i = 1; i <= count_; ++i) sum += value_[size_t((head_ - i + N) % N)];
+        for (int i = 1; i <= count_; ++i) sum += value_[std::size_t((head_ - i + N) % N)];
         return sum / float(count_);
     }
 
