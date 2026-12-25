@@ -302,10 +302,14 @@ struct ModelDeviceResources {
 };
 
 // Resources live as long as their GL context. The serial of the device prevents aliasing when a test creates
-// another device at the same address; entries are intentionally kept until process exit (no GL calls in
-// static destructors after the context is gone).
-ModelDeviceResources& model_resources(render::Device* device) {
+// another device at the same address; Device notifies us before the context goes away so entries are freed.
+std::unordered_map<uint64_t, ModelDeviceResources*>& model_cache() {
     static std::unordered_map<uint64_t, ModelDeviceResources*> cache;
+    return cache;
+}
+
+ModelDeviceResources& model_resources(render::Device* device) {
+    auto& cache = model_cache();
     auto& slot = cache[device->serial()];
     if (!slot) {
         slot = new ModelDeviceResources();
@@ -380,8 +384,13 @@ void main() {
 }
 )GLSL";
 
-ProbeResources& probe_resources(render::Device* device) {
+std::unordered_map<uint64_t, ProbeResources*>& probe_cache() {
     static std::unordered_map<uint64_t, ProbeResources*> cache;
+    return cache;
+}
+
+ProbeResources& probe_resources(render::Device* device) {
+    auto& cache = probe_cache();
     auto& slot = cache[device->serial()];
     if (!slot) {
         slot = new ProbeResources();
@@ -409,6 +418,20 @@ ProbeResources& probe_resources(render::Device* device) {
     }
     return *slot;
 }
+
+void release_model_resources(const render::Device* device) {
+    const uint64_t serial = device->serial();
+    if (auto it = model_cache().find(serial); it != model_cache().end()) {
+        delete it->second;
+        model_cache().erase(it);
+    }
+    if (auto it = probe_cache().find(serial); it != probe_cache().end()) {
+        delete it->second;
+        probe_cache().erase(it);
+    }
+}
+
+const bool model_cleanup_registered = (gfx::register_device_cleanup(release_model_resources), true);
 
 }  // namespace
 

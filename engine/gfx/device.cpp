@@ -10,6 +10,7 @@
 #include "core/log.h"
 
 #ifndef _WIN32
+#include "gfx/native_render.h"
 #include "platform/gl_context.h"
 #include "render/device.h"
 #endif
@@ -232,6 +233,7 @@ Device::Device(HWND window, int width, int height, WithoutGpu without_gpu) : wid
 }
 
 Device::~Device() {
+    if (device_) gfx::notify_device_destroyed(device_.get());
     device_.reset();
     if (context_) platform::gl_destroy_context(context_);
 }

@@ -174,8 +174,13 @@ struct CarNativeResources {
     GfxCubeTexture* environment = nullptr;
 };
 
-CarNativeResources& car_resources(render::Device* device) {
+std::unordered_map<uint64_t, CarNativeResources*>& car_cache() {
     static std::unordered_map<uint64_t, CarNativeResources*> cache;
+    return cache;
+}
+
+CarNativeResources& car_resources(render::Device* device) {
+    auto& cache = car_cache();
     auto& slot = cache[device->serial()];
     if (!slot) {
         slot = new CarNativeResources();
@@ -203,6 +208,16 @@ CarNativeResources& car_resources(render::Device* device) {
     }
     return *slot;
 }
+
+void release_car_resources(const render::Device* device) {
+    auto& cache = car_cache();
+    if (auto it = cache.find(device->serial()); it != cache.end()) {
+        delete it->second;
+        cache.erase(it);
+    }
+}
+
+const bool car_cleanup_registered = (gfx::register_device_cleanup(release_car_resources), true);
 
 render::Pipeline* car_pipeline(CarNativeResources& res, bool blend, bool alpha_test, render::CullMode cull) {
     uint64_t key = uint64_t(blend ? 1 : 0);
