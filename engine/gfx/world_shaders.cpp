@@ -133,6 +133,13 @@ static_assert(sizeof(BoneParamsData) ==
                   12 * kVec4Bytes + 16 * kMat4Bytes + WorldShaders::kInstanceChunk * (kMat4Bytes + kVec4Bytes),
               "std140 BoneParams layout");
 
+uint32_t params_block_size(int program) {
+    if (program == WorldShaders::Headlight || program == WorldShaders::HeadlightReflect)
+        return sizeof(HeadlightParamsData);
+    if (program == WorldShaders::Bone) return sizeof(BoneParamsData);
+    return sizeof(WorldParamsData);
+}
+
 const char* const kAttrPosition = "a_position";
 const char* const kAttrColor = "a_color0";
 const char* const kAttrUv = "a_texcoord0";
@@ -166,6 +173,12 @@ render::VertexLayout layout_skinned() {
 
 WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64>& ramp_texels)
     : device_(device), layout_world_(layout_world()), layout_car_(layout_car()), layout_skinned_(layout_skinned()) {
+    const uint32_t alignment = device_->uniform_buffer_alignment() ? device_->uniform_buffer_alignment() : 1u;
+    for (int i = 0; i < ProgramCount; ++i) {
+        Arena& arena = arenas_[size_t(i)];
+        arena.block_size = params_block_size(i);
+        arena.stride = (arena.block_size + alignment - 1) / alignment * alignment;
+    }
     const std::initializer_list<render::AttributeBinding> attrs = {{kAttrPosition, 0},    {"a_blendweight", 1},
                                                                    {"a_blendindices", 2}, {"a_normal", 3},
                                                                    {kAttrColor, 4},       {kAttrUv, 6}};
@@ -310,6 +323,79 @@ void WorldShaders::upload_bone_batch(const Mat4* clips, const Vec3* local_eyes, 
         bp.local_eye[i][3] = 1.0f;
     }
     bone_params_->update(0, &bp, sizeof(bp));
+}
+
+namespace {
+uint32_t arena_append(std::vector<uint8_t>& bytes, uint32_t& used, uint32_t stride, const void* data, uint32_t size) {
+    const uint32_t offset = used;
+    used += stride;
+    if (bytes.size() < used) bytes.resize(used);
+    std::memcpy(bytes.data() + offset, data, size);
+    return offset;
+}
+}  // namespace
+
+void WorldShaders::arena_reset() {
+    for (Arena& arena : arenas_) arena.used = 0;
+}
+
+uint32_t WorldShaders::arena_add_world(Program p, const Mat4* clips, uint32_t count, float uv_shift_u,
+                                       float uv_shift_v) {
+    if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
+    WorldParamsData wp{};
+    wp.uv_shift[0] = uv_shift_u;
+    wp.uv_shift[1] = uv_shift_v;
+    for (uint32_t i = 0; i < count; ++i) gfx::upload_mat4_row(wp.clip[i], clips[i].m);
+    return arena_append(arenas_[size_t(p)].bytes, arenas_[size_t(p)].used, arenas_[size_t(p)].stride, &wp, sizeof(wp));
+}
+
+uint32_t WorldShaders::arena_add_headlight(Program p, const Mat4* clips, const Mat4* lamp_clips, uint32_t count,
+                                           float uv_shift_u, float uv_shift_v) {
+    if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
+    HeadlightParamsData hp{};
+    hp.uv_shift[0] = uv_shift_u;
+    hp.uv_shift[1] = uv_shift_v;
+    hp.light_color[0] = 0.8f;
+    hp.light_color[1] = 0.8f;
+    hp.light_color[2] = 0.9f;
+    hp.light_color[3] = 0.0f;
+    for (uint32_t i = 0; i < count; ++i) {
+        gfx::upload_mat4_row(hp.clip[i], clips[i].m);
+        gfx::upload_mat4_row(hp.lamp_clip[i], lamp_clips[i].m);
+    }
+    return arena_append(arenas_[size_t(p)].bytes, arenas_[size_t(p)].used, arenas_[size_t(p)].stride, &hp, sizeof(hp));
+}
+
+uint32_t WorldShaders::arena_add_bone(Program p, const Mat4* clips, const Vec3* local_eyes, uint32_t count) {
+    if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
+    BoneParamsData bp{};
+    bp.diffuse_min[0] = bp.diffuse_min[1] = bp.diffuse_min[2] = 1.0f;
+    bp.diffuse_min[3] = 0.5f;
+    bp.light_poly[0][0] = bp.light_poly[0][1] = bp.light_poly[0][2] = bp.light_poly[0][3] = 0.5f;
+    const Mat4 ident = Mat4::identity();
+    for (int b = 0; b < 16; ++b) gfx::upload_mat4_row(bp.bones[b], ident.m);
+    for (uint32_t i = 0; i < count; ++i) {
+        gfx::upload_mat4_row(bp.clip[i], clips[i].m);
+        bp.local_eye[i][0] = local_eyes[i].x;
+        bp.local_eye[i][1] = local_eyes[i].y;
+        bp.local_eye[i][2] = local_eyes[i].z;
+        bp.local_eye[i][3] = 1.0f;
+    }
+    return arena_append(arenas_[size_t(p)].bytes, arenas_[size_t(p)].used, arenas_[size_t(p)].stride, &bp, sizeof(bp));
+}
+
+void WorldShaders::arena_upload(Program p) {
+    Arena& arena = arenas_[size_t(p)];
+    if (arena.used == 0) return;
+    if (!arena.buffer || arena.buffer_capacity < arena.used) {
+        uint32_t capacity = 4096;
+        while (capacity < arena.used) capacity *= 2;
+        arena.buffer = device_->create_buffer(
+            render::BufferDesc{capacity, render::BufferKind::Uniform, render::BufferUsage::Dynamic, false});
+        arena.buffer_capacity = capacity;
+    }
+    arena.buffer->update(0, arena.bytes.data(), arena.used);
+    device_->set_constant_buffer(0, arena.buffer.get(), 0, arena.used);
 }
 
 bool WorldShaders::ensure_reflection_target(render::Device* device) {

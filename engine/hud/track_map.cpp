@@ -178,7 +178,14 @@ MapVertex TrackMapView::project(float px, float py) const {
 }
 
 std::vector<MapVertex> TrackMapView::map_polygon(const HudState& state) const {
-    if (!row_->draw) return {};
+    std::vector<MapVertex> out;
+    map_polygon(state, out);
+    return out;
+}
+
+void TrackMapView::map_polygon(const HudState& state, std::vector<MapVertex>& out) const {
+    out.clear();
+    if (!row_->draw) return;
     float pu, pv;
     player_uv(state, pu, pv);
     float uv[4][2];
@@ -193,12 +200,21 @@ std::vector<MapVertex> TrackMapView::map_polygon(const HudState& state) const {
         v.alpha = float(ftol(v.alpha * row_->alpha));  // 0x58f4a2: Byte mal Zeile +0x34
         poly.push_back(v);
     }
-    return clip_to_rect(poly, clip_x0(), clip_y0(), clip_x1(), clip_y1());
+    out = clip_to_rect(poly, clip_x0(), clip_y0(), clip_x1(), clip_y1());
 }
 
 std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
     std::vector<MapIcon> out;
-    if (!row_->draw) return out;
+    icons(state, out);
+    return out;
+}
+
+void TrackMapView::icons(const HudState& state, std::vector<MapIcon>& out) const {
+    size_t used = 0;
+    if (!row_->draw) {
+        out.clear();
+        return;
+    }
     float pu, pv;
     player_uv(state, pu, pv);
     float uv[4][2];
@@ -239,7 +255,8 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
         const float rx = -fy, ry = fx;
         const float corner[4][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}};  // Ecken zu UV oben links .. unten links
         const float tuv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-        MapIcon icon;
+        if (used == out.size()) out.emplace_back();
+        MapIcon& icon = out[used];
         icon.texture = tex;
         for (int k = 0; k < 3; ++k) icon.bgr[k] = bgr[k];
         std::vector<MapVertex> poly;
@@ -253,7 +270,7 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
             poly.push_back(mv);
         }
         icon.poly = clip_to_rect(poly, clip_x0(), clip_y0(), clip_x1(), clip_y1());
-        if (!icon.poly.empty()) out.push_back(std::move(icon));
+        if (!icon.poly.empty()) ++used;
     };
     // Halbe Symbolgröße: Größe * 0.5 * 2 * (Zugabe + Halbe) (0x58f640: fVar1 = 2 * (+0x10 + map+0x70)).
     if (state.has_start_line && row_->rotate_icons) {
@@ -273,7 +290,7 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
             const uint8_t* col = c.followed ? kFollowedColor : (c.human ? kHumanColor : kOpponentColor);
             add(c.x, c.y, c.heading, row_->icon_size * hx, row_->icon_size * hy, marker, col);
         }
-    return out;
+    out.resize(used);
 }
 
 #ifdef _WIN32
@@ -342,6 +359,10 @@ void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, con
 #else
 struct TrackMapRenderer::NativeState {
     std::unique_ptr<gfx::SpriteRenderer> sprite;
+    std::vector<gfx::SpriteVertex> vertices;
+    std::vector<gfx::SpriteVertex> icon_vertices;
+    std::vector<MapVertex> map_polygon;
+    std::vector<MapIcon> icons;
 };
 
 TrackMapRenderer::TrackMapRenderer(GfxDevice* device) : device_(device) {}
@@ -356,24 +377,49 @@ void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, con
     const float sx = screen.w / 640.0f, sy = screen.h / 480.0f;
     const render::SamplerDesc sampler = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Point);
     const render::StateSnapshot saved = device_->save_state();
+    auto make_vertex = [&](const MapVertex& p, const uint8_t bgr[3]) {
+        gfx::SpriteVertex v;
+        v.x = screen.x + p.x * sx - 0.5f;
+        v.y = screen.y + p.y * sy - 0.5f;
+        v.z = 0;
+        v.rhw = p.q;
+        v.color = color_argb(uint8_t(p.alpha), bgr[2], bgr[1], bgr[0]);
+        v.u = p.uq / p.q;
+        v.v = p.vq / p.q;
+        return v;
+    };
     auto emit = [&](const std::vector<MapVertex>& poly, const uint8_t bgr[3], GfxTexture* tex) {
         if (poly.size() < 3) return;
-        std::vector<gfx::SpriteVertex> v(poly.size());
-        for (size_t i = 0; i < poly.size(); ++i) {
-            const MapVertex& p = poly[i];
-            v[i].x = screen.x + p.x * sx - 0.5f;
-            v[i].y = screen.y + p.y * sy - 0.5f;
-            v[i].z = 0;
-            v[i].rhw = p.q;
-            v[i].color = color_argb(uint8_t(p.alpha), bgr[2], bgr[1], bgr[0]);
-            v[i].u = p.uq / p.q;
-            v[i].v = p.vq / p.q;
-        }
+        std::vector<gfx::SpriteVertex>& v = native_->vertices;
+        v.resize(poly.size());
+        for (size_t i = 0; i < poly.size(); ++i) v[i] = make_vertex(poly[i], bgr);
         native_->sprite->draw(tex, sampler, v.data(), uint32_t(v.size()), render::PrimitiveTopology::TriangleFan);
     };
     const uint8_t grey[3] = {0x80, 0x80, 0x80};
-    emit(view.map_polygon(state), grey, textures.find(map_texture));
-    for (const MapIcon& icon : view.icons(state)) emit(icon.poly, icon.bgr, textures.find(icon.texture));
+    view.map_polygon(state, native_->map_polygon);
+    emit(native_->map_polygon, grey, textures.find(map_texture));
+    view.icons(state, native_->icons);
+    GfxTexture* batch_texture = nullptr;
+    auto flush_icons = [&]() {
+        if (native_->icon_vertices.empty()) return;
+        native_->sprite->draw(batch_texture, sampler, native_->icon_vertices.data(),
+                              uint32_t(native_->icon_vertices.size()), render::PrimitiveTopology::TriangleList);
+        native_->icon_vertices.clear();
+    };
+    for (const MapIcon& icon : native_->icons) {
+        if (icon.poly.size() < 3) continue;
+        GfxTexture* tex = textures.find(icon.texture);
+        if (tex != batch_texture) {
+            flush_icons();
+            batch_texture = tex;
+        }
+        for (size_t i = 1; i + 1 < icon.poly.size(); ++i) {
+            native_->icon_vertices.push_back(make_vertex(icon.poly[0], icon.bgr));
+            native_->icon_vertices.push_back(make_vertex(icon.poly[i], icon.bgr));
+            native_->icon_vertices.push_back(make_vertex(icon.poly[i + 1], icon.bgr));
+        }
+    }
+    flush_icons();
     device_->restore_state(saved);
 }
 #endif

@@ -127,6 +127,7 @@ City::City(GfxDevice* device, TextureCache& textures, const std::string& stream_
 #endif
     resolve_models();
     count_missing_textures(textures);
+    build_group_cache(textures);
     log_line(
         "Stadt %s (ohne Strecke): %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
         "%u Texturen fehlen",
@@ -181,6 +182,7 @@ City::City(GfxDevice* device, TextureCache& textures, const std::string& data_di
 #endif
     resolve_models();
     count_missing_textures(textures);
+    build_group_cache(textures);
     load_lamps(trackb);
     log_line(
         "Stadt %s (Strecke %d, %s): %u Blöcke, %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
@@ -292,6 +294,28 @@ void City::count_missing_textures(const TextureCache& textures) {
     used_texture_count_ = seen.size();
 }
 
+void City::build_group_cache(const TextureCache& textures) {
+    group_cache_.clear();
+    group_cache_.reserve(models_.size());
+    for (const auto& entry : models_) {
+        const Model& model = *entry.second;
+        CachedModel cached;
+        cached.base_effect = mesh_effect(model.mesh_flags());
+#ifndef _WIN32
+        const WorldPack::ModelRange range = pack_.locate(&model);
+        cached.bucket = uint8_t(range.bucket);
+        cached.packed_index_base = range.index_base;
+#endif
+        for (const MeshGroup& g : model.groups()) {
+            const uint32_t texture_hash = model.group_texture(g);
+            const TextureMaterial* mat = materials_.find(texture_hash);
+            cached.groups.push_back(CachedGroup{&g, mat, texture_hash, mat && mat->blend != TextureBlend::None,
+                                                textures.drawable(texture_hash)});
+        }
+        group_cache_.emplace(&model, std::move(cached));
+    }
+}
+
 void City::load_lamps(const ChunkFile& trackb) {
     // Gespiegelte Höhe je Lampe (0x5447c0 beim ersten Zeichnen über GroundQuery__FindSurfaceBelow 0x440a40).
     const TrackCollision collision = TrackCollision::load(trackb);
@@ -390,32 +414,31 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
     commands_.clear();
     for (const DrawItem& d : items) {
         const Model& m = *d.model;
-        const WorldEffect effect = remap_effect(mesh_effect(m.mesh_flags()), d.in_headlight && f.headlight, f.options);
+        const auto cache_it = group_cache_.find(&m);
+        if (cache_it == group_cache_.end()) continue;
+        const CachedModel& cached = cache_it->second;
+        const WorldEffect effect = remap_effect(cached.base_effect, d.in_headlight && f.headlight, f.options);
         const WorldShaders::Program prog = program_of(effect);
-        for (const MeshGroup& g : m.groups()) {
-            const uint32_t hash = m.group_texture(g);
-            const TextureMaterial* mat = materials_.find(hash);
-            const TextureBlend blend = mat ? mat->blend : TextureBlend::None;
-            if ((blend != TextureBlend::None) != (pass == WorldPass::Blended)) continue;
+        for (const CachedGroup& cg : cached.groups) {
+            if (cg.blended != (pass == WorldPass::Blended)) continue;
             // Unbekannte Textur oder DEFAULTALPHA: nicht zeichnen. Geprüft wird der Hash des Solids, nicht das Bild
             // der Texturanimation (das Spiel prüft den Eintrag beim Einreihen).
-            if (!f.textures->drawable(hash)) {
+            if (!cg.drawable) {
                 ++stats_.groups_without_texture;
                 continue;
             }
             DrawCommand command;
             command.model = &m;
             command.world = d.world;
-            command.group = &g;
-            command.material = mat;
-            command.texture_hash = hash;
+            command.group = cg.group;
+            command.material = cg.material;
+            command.texture_hash = cg.texture_hash;
             command.effect = effect;
             command.program = uint8_t(prog);
             command.sequence = uint32_t(commands_.size());
 #ifndef _WIN32
-            const WorldPack::ModelRange range = pack_.locate(&m);
-            command.bucket = uint8_t(range.bucket);
-            command.packed_index_base = range.index_base;
+            command.bucket = cached.bucket;
+            command.packed_index_base = cached.packed_index_base;
 #endif
             commands_.push_back(command);
         }
@@ -555,14 +578,22 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
         ++stats_.groups_by_effect[size_t(c.effect)];
     }
 #else
+    struct NativeBatch {
+        render::Pipeline* pipeline = nullptr;
+        uint32_t arena_offset = 0;
+        uint32_t block_size = 0;
+        GfxTexture* texture = nullptr;
+        uint32_t index_count = 0;
+        uint32_t first_index = 0;
+        uint32_t instance_count = 0;
+        WorldShaders::Program program = WorldShaders::World;
+        uint8_t bucket = 0xff;
+    };
     const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
     const render::SamplerDesc clamp = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Linear);
-    int program = -1;
-    int bound_bucket = -1;
-    GfxTexture* bound_texture = nullptr;
-    bool texture_valid = false;
-    render::Pipeline* bound_pipeline = nullptr;
-    render::Buffer* bound_params = nullptr;
+    shaders_->arena_reset();
+    std::vector<NativeBatch> batches;
+    batches.reserve(commands_.size());
     for (size_t i = 0; i < commands_.size();) {
         const DrawCommand& first = commands_[i];
         const Model& m = *first.model;
@@ -605,44 +636,63 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
             ++stats_.groups_by_effect[size_t(c.effect)];
         }
 
-        if (pipe != bound_pipeline) {
-            device->bind_pipeline(pipe);
-            bound_pipeline = pipe;
+        NativeBatch batch;
+        batch.pipeline = pipe;
+        batch.texture = tex;
+        batch.index_count = first.group->index_count;
+        batch.first_index = first_index;
+        batch.instance_count = batch_count;
+        batch.program = prog;
+        batch.bucket = first.bucket;
+        if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
+            batch.arena_offset = shaders_->arena_add_headlight(prog, clips, lamp_clips, batch_count, o.u, o.v);
+        else if (prog == WorldShaders::Bone)
+            batch.arena_offset = shaders_->arena_add_bone(prog, clips, local_eyes, batch_count);
+        else
+            batch.arena_offset = shaders_->arena_add_world(prog, clips, batch_count, o.u, o.v);
+        batch.block_size = shaders_->arena_block_size(prog);
+        batches.push_back(batch);
+        i = end;
+    }
+    for (int p = 0; p < WorldShaders::ProgramCount; ++p) {
+        const auto prog = static_cast<WorldShaders::Program>(p);
+        if (shaders_->arena_used(prog) == 0) continue;
+        shaders_->arena_upload(prog);
+    }
+
+    int program = -1;
+    int bound_bucket = -1;
+    GfxTexture* bound_texture = nullptr;
+    bool texture_valid = false;
+    render::Pipeline* bound_pipeline = nullptr;
+    for (const NativeBatch& batch : batches) {
+        if (batch.pipeline != bound_pipeline) {
+            device->bind_pipeline(batch.pipeline);
+            bound_pipeline = batch.pipeline;
         }
-        if (int(prog) != program) {
-            program = int(prog);
-            render::Buffer* params = shaders_->params(prog);
-            if (params != bound_params) {
-                device->set_constant_buffer(0, params);
-                bound_params = params;
-            }
-            if (prog == WorldShaders::Reflect) {
+        if (int(batch.program) != program) {
+            program = int(batch.program);
+            if (batch.program == WorldShaders::Reflect) {
                 device->set_texture(1, reflection_pass ? nullptr : f.reflection, wrap);
-            } else if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect) {
+            } else if (batch.program == WorldShaders::Headlight || batch.program == WorldShaders::HeadlightReflect) {
                 device->set_texture(1, f.headlight_texture, clamp);
                 device->set_texture(2, shaders_->headlight_ramp(), clamp);
-                if (prog == WorldShaders::HeadlightReflect)
+                if (batch.program == WorldShaders::HeadlightReflect)
                     device->set_texture(3, reflection_pass ? nullptr : f.reflection, wrap);
             }
         }
-        if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
-            shaders_->upload_headlight_batch(clips, lamp_clips, batch_count, o.u, o.v);
-        else if (prog == WorldShaders::Bone)
-            shaders_->upload_bone_batch(clips, local_eyes, batch_count);
-        else
-            shaders_->upload_world_batch(clips, batch_count, o.u, o.v);
-        if (int(first.bucket) != bound_bucket) {
-            pack_.bind(device, int(first.bucket));
-            bound_bucket = int(first.bucket);
+        device->bind_uniform_range(0, shaders_->arena_buffer(batch.program), batch.arena_offset, batch.block_size);
+        if (int(batch.bucket) != bound_bucket) {
+            pack_.bind(device, int(batch.bucket));
+            bound_bucket = int(batch.bucket);
         }
-        if (!texture_valid || tex != bound_texture) {
-            device->set_texture(0, tex, wrap);
-            bound_texture = tex;
+        if (!texture_valid || batch.texture != bound_texture) {
+            device->set_texture(0, batch.texture, wrap);
+            bound_texture = batch.texture;
             texture_valid = true;
         }
-        device->draw_indexed(render::PrimitiveTopology::TriangleList, first.group->index_count, first_index, 0,
-                             batch_count);
-        i = end;
+        device->draw_indexed(render::PrimitiveTopology::TriangleList, batch.index_count, batch.first_index, 0,
+                             batch.instance_count);
     }
 #endif
 }

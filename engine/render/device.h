@@ -167,6 +167,10 @@ public:
     virtual void set_texture(uint32_t slot, Texture* texture, const SamplerDesc& sampler) = 0;
     virtual void set_cube_texture(uint32_t slot, CubeTexture* texture, const SamplerDesc& sampler) = 0;
     virtual void set_constant_buffer(uint32_t slot, Buffer* buffer, uint32_t offset = 0, uint32_t size = 0) = 0;
+    // Binds a slice of a uniform buffer that was uploaded with set_constant_buffer in the same frame.
+    virtual void bind_uniform_range(uint32_t slot, Buffer* buffer, uint32_t offset, uint32_t size) = 0;
+    // Required offset alignment for bind_uniform_range slices.
+    virtual uint32_t uniform_buffer_alignment() const = 0;
     virtual void draw(PrimitiveTopology topology, uint32_t first_vertex, uint32_t vertex_count,
                       uint32_t instance_count = 1) = 0;
     virtual void draw_indexed(PrimitiveTopology topology, uint32_t index_count, uint32_t first_index = 0,

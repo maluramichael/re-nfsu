@@ -120,6 +120,9 @@ private:
     std::vector<FlareLight> lamps_;
     std::string data_dir_;
     std::vector<EffectsCar> cars_;  // Stand des letzten update (für die Lichter)
+    std::vector<CarFxInput> car_inputs_;
+    std::vector<ParticleBatch> particle_batches_;
+    std::vector<FlareQuad> flare_quads_scratch_;
     float step_accumulator_ = 0;
     float log_timer_ = 0;
     bool scene_active_ = false;

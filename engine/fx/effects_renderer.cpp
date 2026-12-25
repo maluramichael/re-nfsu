@@ -220,10 +220,25 @@ void EffectsRenderer::draw_flares(render::Device* device, const std::vector<Flar
     gfx::upload_mat4_row(matrix, view_proj.m);
     view_proj_->update(0, matrix, sizeof(matrix));
     device->set_constant_buffer(0, view_proj_.get());
+    for (auto& vertices : flare_vertices_) vertices.clear();
     for (const FlareQuad& q : quads) {
-        bind_texture(device, kFlareTextureHashes[size_t(q.texture)], false);
-        device->draw_indexed_immediate(render::PrimitiveTopology::TriangleList, 4, q.corners.data(),
-                                       sizeof(ParticleVertex), indices_.data(), 6, false);
+        if (q.texture < 0 || q.texture >= int(flare_vertices_.size())) continue;
+        std::vector<ParticleVertex>& vertices = flare_vertices_[size_t(q.texture)];
+        vertices.insert(vertices.end(), q.corners.begin(), q.corners.end());
+    }
+    // All three flare textures are additive, so drawing them grouped by texture in batches gives the same
+    // image with one texture bind and a few indexed draws instead of one draw per quad.
+    for (size_t texture = 0; texture < flare_vertices_.size(); ++texture) {
+        const std::vector<ParticleVertex>& vertices = flare_vertices_[texture];
+        const size_t count = vertices.size() / 4;
+        if (count == 0) continue;
+        bind_texture(device, kFlareTextureHashes[texture], false);
+        for (size_t first = 0; first < count; first += kQuadsPerDraw) {
+            const size_t n = (std::min)(kQuadsPerDraw, count - first);
+            device->draw_indexed_immediate(render::PrimitiveTopology::TriangleList, uint32_t(n * 4),
+                                           vertices.data() + first * 4, sizeof(ParticleVertex), indices_.data(),
+                                           uint32_t(n * 6), false);
+        }
     }
     device->restore_state(saved);
 }
