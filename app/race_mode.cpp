@@ -753,7 +753,7 @@ void RaceSession::draw() {
 #if NFSU_D3D9
         d3d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear_color(), 1.0f, 0);
 #else
-        d3d->clear(true, true, false, clear_color(), 1.0, 0);
+        d3d->clear(render::ClearPlanes::ColorDepth, clear_color());
 #endif
         draw();  // ohne Sonderkamera, also ohne zweite Prüfung
         return;
@@ -766,7 +766,7 @@ void RaceSession::draw() {
     d3d->SetPixelShader(nullptr);
     setup_fixed_function(d3d);
 #endif
-    if (walls_) walls_->draw(d3d, view.view, view.projection, chase_->eye(), 120.0f);
+    if (walls_) walls_->draw(d3d, {view.view, view.projection, chase_->eye(), 120.0f});
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     if (mirror) mirror_.composite(d3d, ui);  // 0x409eff, before the HUD package
     if (!(paused_ && pause_->hides_hud())) hud_->draw(ui);

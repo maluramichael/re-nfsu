@@ -2,13 +2,12 @@
 
 namespace nfsu::app {
 
-void WallOverlay::draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Mat4& view,
-                               const Mat4& projection) const {
+void WallOverlay::draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Window& window) {
     const Mat4 identity = Mat4::identity();
     // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): D3DTS_WORLD ist 256, Makro des SDK
     device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&identity));
-    device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
-    device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&projection));
+    device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&window.view));
+    device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&window.projection));
     device->SetTexture(0, nullptr);
     device->SetRenderState(D3DRS_LIGHTING, FALSE);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);

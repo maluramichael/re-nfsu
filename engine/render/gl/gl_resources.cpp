@@ -68,9 +68,9 @@ GlTexture::GlTexture(const TextureDesc& desc, std::shared_ptr<GlState> state)
     track_live(static_cast<Texture*>(this));
     if (levels_ == 0) levels_ = 1;
     staging_.resize(levels_);
-    locked_.assign(levels_, false);
-    readonly_.assign(levels_, false);
-    filled_.assign(levels_, false);
+    locked_ = std::vector<bool>(levels_);
+    readonly_ = std::vector<bool>(levels_);
+    filled_ = std::vector<bool>(levels_);
 
     state_->api().glGenTextures(1, &id_);
     TextureBindingGuard guard(state_, GL_TEXTURE_2D, id_);
@@ -145,7 +145,8 @@ void GlTexture::read_level(uint32_t level, void* data) {
     read_level_into(state_, id_, GL_TEXTURE_2D, level, width(level), height(level), format_, data);
 }
 
-TextureData GlTexture::lock(uint32_t level, bool read_only) {
+TextureData GlTexture::lock(uint32_t level, LockMode mode) {
+    const bool read_only = mode == LockMode::Read;
     if (level >= levels_ || locked_[level]) return {};
     const uint32_t w = width(level), h = height(level);
     const uint32_t pitch = level_pitch(format_, w);
@@ -233,7 +234,8 @@ GlCubeTexture::~GlCubeTexture() {
     }
 }
 
-TextureData GlCubeTexture::lock(CubeFace face, uint32_t level, bool read_only) {
+TextureData GlCubeTexture::lock(CubeFace face, uint32_t level, LockMode mode) {
+    const bool read_only = mode == LockMode::Read;
     if (level >= levels_) return {};
     const size_t idx = size_t(face) * levels_ + level;
     if (locked_[idx]) return {};

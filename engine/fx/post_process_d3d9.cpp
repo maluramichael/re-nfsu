@@ -11,8 +11,6 @@
 namespace nfsu::fx {
 namespace {
 constexpr float kByteToWeight = 1.0f / 255.0f;
-constexpr DWORD kStreakFade = 0x008296b4;  // 0x409bca: D3DRS_BLENDFACTOR of the fading pass
-constexpr float kStreakStep = 1.0f / 60.0f;
 constexpr DWORD kFilterFvf = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX4;
 }  // namespace
 
@@ -146,7 +144,7 @@ void PostProcessD3D9::apply_speed_blur(const SpeedBlurFrame& frame) {
     IDirect3DTexture9* const composite[4] = {blur_[0].get(), blur_[0].get(), blur_[0].get(), blur_[0].get()};
     run_pass(scene_surface_.get(), composite, one, base_filter_quad(), true, D3DBLEND_BLENDFACTOR,
              D3DBLEND_INVBLENDFACTOR);
-    ++blur_passes_;
+    count_blur_pass();
 
     // Wie das Spiel am Ende jedes Durchgangs: Ziel und Viewport des aktuellen Eintrags zurück.
     device_->SetRenderTarget(0, scene_surface_.get());
@@ -157,19 +155,14 @@ void PostProcessD3D9::apply_speed_blur(const SpeedBlurFrame& frame) {
     device_->SetViewport(&viewport);
 }
 
-void PostProcessD3D9::fade_light_streaks(float dt) {
-    streak_due_ += dt;
-    streak_step_ = scene_ && (streak_reset_ || streak_due_ >= 0.75f * kStreakStep);
-    if (!streak_step_) return;
-    streak_due_ = std::clamp(streak_due_ - kStreakStep, -0.25f * kStreakStep, kStreakStep);
+void PostProcessD3D9::fade_trail(uint32_t fade) {
     // The source is not used (factor ZERO); any texture that is not the target.
-    device_->SetRenderState(D3DRS_BLENDFACTOR, streak_reset_ ? 0 : kStreakFade);
-    streak_reset_ = false;
+    device_->SetRenderState(D3DRS_BLENDFACTOR, fade);
     draw_full_screen(streak_surface_.get(), scene_.get(), D3DBLEND_ZERO, D3DBLEND_BLENDFACTOR);
 }
 
 void PostProcessD3D9::draw_into_streaks(const std::function<void()>& draw_flares) {
-    if (!scene_ || !streak_step_) return;
+    if (!scene_ || !streak_step()) return;
     D3DVIEWPORT9 viewport;
     device_->GetViewport(&viewport);
     device_->SetRenderTarget(0, streak_surface_.get());

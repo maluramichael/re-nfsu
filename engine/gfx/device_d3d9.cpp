@@ -126,25 +126,7 @@ bool Device::read_back_buffer(std::vector<uint8_t>& bgra) {
 bool Device::save_screenshot(const std::string& path) {
     std::vector<uint8_t> bgra;
     if (!read_back_buffer(bgra)) return false;
-    const uint32_t w = uint32_t(width()), h = uint32_t(height()), row = (w * 3 + 3) & ~3u;
-    if (bgra.size() != size_t(w) * h * 4) return false;
-    std::vector<uint8_t> bmp(54 + size_t(row) * h);
-    auto put32 = [&](size_t at, uint32_t v) { std::memcpy(&bmp[at], &v, 4); };
-    bmp[0] = 'B';
-    bmp[1] = 'M';
-    put32(2, uint32_t(bmp.size()));
-    put32(10, 54);
-    put32(14, 40);
-    put32(18, w);
-    put32(22, h);
-    bmp[26] = 1;
-    bmp[28] = 24;
-    for (uint32_t y = 0; y < h; ++y) {
-        const uint8_t* src = &bgra[size_t(y) * w * 4];
-        uint8_t* dst = &bmp[54 + size_t(h - 1 - y) * row];
-        for (uint32_t x = 0; x < w; ++x) std::memcpy(dst + x * 3, src + x * 4, 3);
-    }
-    return write_file(path, bmp.data(), bmp.size());
+    return write_bmp(path, uint32_t(width()), uint32_t(height()), bgra);
 }
 
 void Device::resize(int width, int height) {

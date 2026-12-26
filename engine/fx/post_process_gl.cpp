@@ -12,8 +12,6 @@
 namespace nfsu::fx {
 namespace {
 constexpr float kByteToWeight = 1.0f / 255.0f;
-constexpr DWORD kStreakFade = 0x008296b4;  // 0x409bca: D3DRS_BLENDFACTOR of the fading pass
-constexpr float kStreakStep = 1.0f / 60.0f;
 }  // namespace
 
 PostProcessGl::PostProcessGl(GfxDevice* device)
@@ -28,7 +26,7 @@ PostProcessGl::PostProcessGl(GfxDevice* device)
         *device, reinterpret_cast<const char*>(g_filter_vs), reinterpret_cast<const char*>(g_filter_ps),
         {{"a_position", 0}, {"a_texcoord0", 6}, {"a_texcoord1", 7}, {"a_texcoord2", 8}, {"a_texcoord3", 9}},
         {{"FilterParams", 0}}, {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
-    auto make_pipeline = [&](bool blend, render::BlendFactor src, render::BlendFactor dst) {
+    auto make_pipeline = [&](render::BlendFactor src, render::BlendFactor dst) {
         render::PipelineDesc pd;
         pd.program = filter_.get();
         pd.layout = &layout_;
@@ -36,15 +34,15 @@ PostProcessGl::PostProcessGl(GfxDevice* device)
         pd.depth.write = false;
         pd.cull = render::CullMode::None;
         pd.alpha_test = false;
-        pd.blend.enabled = blend;
+        pd.blend.enabled = src != render::BlendFactor::One || dst != render::BlendFactor::Zero;
         pd.blend.src = src;
         pd.blend.dst = dst;
         return device->create_pipeline(pd);
     };
-    filter_opaque_ = make_pipeline(false, render::BlendFactor::One, render::BlendFactor::Zero);
-    filter_blend_ = make_pipeline(true, render::BlendFactor::BlendFactor, render::BlendFactor::InvBlendFactor);
-    filter_fade_ = make_pipeline(true, render::BlendFactor::Zero, render::BlendFactor::BlendFactor);
-    filter_add_ = make_pipeline(true, render::BlendFactor::One, render::BlendFactor::One);
+    filter_opaque_ = make_pipeline(render::BlendFactor::One, render::BlendFactor::Zero);
+    filter_blend_ = make_pipeline(render::BlendFactor::BlendFactor, render::BlendFactor::InvBlendFactor);
+    filter_fade_ = make_pipeline(render::BlendFactor::Zero, render::BlendFactor::BlendFactor);
+    filter_add_ = make_pipeline(render::BlendFactor::One, render::BlendFactor::One);
     params_ = gfx::make_uniform_buffer(*device, sizeof(float) * 16);
     sampler_ = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::None);
 }
@@ -99,14 +97,15 @@ bool PostProcessGl::create_targets(int width, int height) {
         release();
         return false;
     }
-    streak_surface_ = device_->create_render_target(streak_.get());
+    // With the depth of the scene, as SetRenderTarget keeps it in D3D9: the flares of the trail stay occluded.
+    streak_surface_ = device_->create_render_target(streak_.get(), 0, scene_depth_.get());
     if (!streak_surface_) {
         release();
         return false;
     }
     device_->set_render_target(streak_surface_.get());
     device_->set_viewport({0, 0, width, height});
-    device_->clear(true, false, false, 0, 1.0, 0);
+    device_->clear(render::ClearPlanes::Color, 0);
     width_ = width;
     height_ = height;
     log_line("Effekte: Szenenziel %dx%d, Unschärfeziele %dx%d (A8R8G8B8)", width, height, width / 2, height / 2);
@@ -129,7 +128,7 @@ bool PostProcessGl::begin_scene_target(uint32_t clear_argb) {
     device_->set_render_target(scene_surface_.get());
     device_->set_viewport({0, 0, width_, height_});
     // 0x40a890 löscht das neue Ziel einmal; im Bild löscht SceneRTSelect 0x40abd0 Farbe und Tiefe.
-    device_->clear(true, true, false, clear_argb, 1.0, 0);
+    device_->clear(render::ClearPlanes::ColorDepth, clear_argb);
     return true;
 }
 
@@ -163,20 +162,14 @@ void PostProcessGl::draw_full_screen(render::RenderTarget* target, render::Textu
     }
 }
 
-void PostProcessGl::fade_light_streaks(float dt) {
-    streak_due_ += dt;
-    streak_step_ = scene_ && (streak_reset_ || streak_due_ >= 0.75f * kStreakStep);
-    if (!streak_step_) return;
-    streak_due_ = std::clamp(streak_due_ - kStreakStep, -0.25f * kStreakStep, kStreakStep);
-    const uint32_t fade = streak_reset_ ? 0u : kStreakFade;
-    device_->set_blend_color(float((fade >> 16) & 0xff) / 255.0f, float((fade >> 8) & 0xff) / 255.0f,
-                             float(fade & 0xff) / 255.0f, float((fade >> 24) & 0xff) / 255.0f);
-    streak_reset_ = false;
+void PostProcessGl::fade_trail(uint32_t fade) {
+    device_->set_blend_color(render::argb_red(fade), render::argb_green(fade), render::argb_blue(fade),
+                             render::argb_alpha(fade));
     draw_full_screen(streak_surface_.get(), scene_.get(), filter_fade_.get());
 }
 
 void PostProcessGl::draw_into_streaks(const std::function<void()>& draw_flares) {
-    if (!scene_ || !streak_step_) return;
+    if (!scene_ || !streak_step()) return;
     const render::StateSnapshot saved = device_->save_state();
     device_->set_render_target(streak_surface_.get());
     device_->set_viewport({0, 0, width_, height_});
@@ -213,7 +206,7 @@ void PostProcessGl::apply_speed_blur(const SpeedBlurFrame& frame) {
     for (float& c : one[0]) c = 255.0f * kByteToWeight;
     render::Texture* const composite[4] = {blur_[0].get(), blur_[0].get(), blur_[0].get(), blur_[0].get()};
     run_pass(scene_surface_.get(), composite, one, base_filter_quad(), true);
-    ++blur_passes_;
+    count_blur_pass();
 
     device_->restore_state(saved);
 }

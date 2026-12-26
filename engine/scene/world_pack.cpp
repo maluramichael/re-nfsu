@@ -9,11 +9,11 @@ namespace {
 
 int bucket_for_stride(uint32_t stride) {
     switch (stride) {
-        case solid_stride::World:
+        case solid_stride::kWorld:
             return 0;
-        case solid_stride::Car:
+        case solid_stride::kCar:
             return 1;
-        case solid_stride::Skinned:
+        case solid_stride::kSkinned:
             return 2;
         default:
             return -1;

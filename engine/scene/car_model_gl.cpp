@@ -21,7 +21,7 @@ struct CarShadowNativeResources {
     std::unique_ptr<render::Pipeline> normal_pipeline;
     std::unique_ptr<render::Pipeline> additive_pipeline;
 
-    CarShadowNativeResources(render::Device& dev, bool)
+    explicit CarShadowNativeResources(render::Device& dev)
         : device(&dev),
           program(gfx::make_program(
               dev, reinterpret_cast<const char*>(g_shadow_vs), reinterpret_cast<const char*>(g_shadow_ps),
@@ -59,7 +59,7 @@ std::unordered_map<uint64_t, CarShadowNativeResources*>& shadow_cache() {
 CarShadowNativeResources& shadow_resources(render::Device* device) {
     auto& cache = shadow_cache();
     auto& slot = cache[device->serial()];
-    if (!slot) slot = new CarShadowNativeResources(*device, true);
+    if (!slot) slot = new CarShadowNativeResources(*device);
     return *slot;
 }
 

@@ -7,7 +7,15 @@
 
 #include "render/device.h"
 
+namespace nfsu {
+struct Solid;
+}
+
 namespace nfsu::gfx {
+
+// Static vertex and index buffer with the data of a solid. Throws if one cannot be created.
+void upload_solid(render::Device& device, const Solid& solid, std::unique_ptr<render::Buffer>& vertices,
+                  std::unique_ptr<render::Buffer>& indices);
 
 std::unique_ptr<render::Program> make_program(render::Device& device, const char* vs_source, const char* fs_source,
                                               std::initializer_list<render::AttributeBinding> attributes,

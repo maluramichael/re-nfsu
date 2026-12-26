@@ -21,6 +21,8 @@ std::optional<std::string> read_text_file(const std::string& path);
 // Writes a whole file, replacing any existing content. Returns false on failure.
 bool write_file(const std::string& path, const void* data, size_t size);
 bool write_text_file(const std::string& path, const std::string& text);
+// Writes a 24 bit BMP of a picture with 4 bytes per pixel (B, G, R, unused), first row on top.
+bool write_bmp(const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& bgra);
 
 // Binary output file, truncated on open and closed in the destructor. Movable, not copyable.
 class FileWriter {

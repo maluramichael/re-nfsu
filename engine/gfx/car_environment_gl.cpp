@@ -38,7 +38,7 @@ void CarEnvironment::render(GfxDevice* device, Vec3 eye, const Mat4& camera_view
     next_face_ = (next_face_ + 1) % 6;
     device->set_render_target(face_targets_[size_t(face)].get());
     device->set_viewport({0, 0, int(edge_), int(edge_)});
-    device->clear(true, true, false, clear_color, 1.0, 0);
+    device->clear(render::ClearPlanes::ColorDepth, clear_color);
     const Mat4 view = face_view(face, eye, camera_view);
     if (draw_world) draw_world(view, projection, face);
     device->restore_state(saved);

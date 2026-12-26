@@ -5,6 +5,8 @@
 #include <stdexcept>
 
 #include "core/file.h"
+
+#include <cstring>
 #include "core/file_internal.h"
 
 namespace nfsu {
@@ -104,6 +106,28 @@ bool write_file(const std::string& path, const void* data, size_t size) {
 
 bool write_text_file(const std::string& path, const std::string& text) {
     return write_file(path, text.data(), text.size());
+}
+
+bool write_bmp(const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& bgra) {
+    const uint32_t row = (width * 3 + 3) & ~3u;
+    if (bgra.size() != size_t(width) * height * 4) return false;
+    std::vector<uint8_t> bmp(54 + size_t(row) * height);
+    auto put32 = [&](size_t at, uint32_t v) { std::memcpy(&bmp[at], &v, 4); };
+    bmp[0] = 'B';
+    bmp[1] = 'M';
+    put32(2, uint32_t(bmp.size()));
+    put32(10, 54);
+    put32(14, 40);
+    put32(18, width);
+    put32(22, height);
+    bmp[26] = 1;
+    bmp[28] = 24;
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint8_t* src = &bgra[size_t(y) * width * 4];
+        uint8_t* dst = &bmp[54 + size_t(height - 1 - y) * row];
+        for (uint32_t x = 0; x < width; ++x) std::memcpy(dst + x * 3, src + x * 4, 3);
+    }
+    return write_file(path, bmp.data(), bmp.size());
 }
 
 }  // namespace nfsu

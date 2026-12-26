@@ -297,14 +297,7 @@ public:
         builtin_.alpha_func = static_cast<int>(CompareFunc::Always);
         vao_cache_.reserve(1024);
         create_back_buffer(width_, height_);
-        current_target_ = back_target_.get();
-        state_->bind_both_fbo(back_target_->fbo());
-        set_viewport({0, 0, width_, height_});
-        scissor_x_ = 0;
-        scissor_y_ = 0;
-        scissor_w_ = width_;
-        scissor_h_ = height_;
-        state_->set_scissor(0, 0, width_, height_);
+        bind_back_buffer();
         state_->set_scissor_enabled(false);
         state_->set_resource_observer(this);
     }
@@ -348,7 +341,7 @@ public:
         set_render_target(back_target_.get());
         set_viewport({0, 0, width_, height_});
         set_scissor_enabled(false);
-        clear(true, true, false, clear_argb, 1.0, 0);
+        clear(ClearPlanes::ColorDepth, clear_argb, 1.0, 0);
         return true;
     }
 
@@ -372,7 +365,7 @@ public:
         state_->bind_read_fbo(back_target_->fbo());
         state_->bind_draw_fbo(0);
         state_->set_scissor_enabled(false);
-        state_->set_color_mask(true, true, true, true);
+        state_->set_color_mask(ColorMask{});
         const bool same = dw == width_ && dh == height_;
         state_->note_call();
         state_->api().glBlitFramebuffer(0, 0, width_, height_, 0, dh, dw, 0, GL_COLOR_BUFFER_BIT,
@@ -389,16 +382,7 @@ public:
         width_ = width;
         height_ = height;
         create_back_buffer(width_, height_);
-        if (was_back || current_target_ == nullptr) {
-            current_target_ = back_target_.get();
-            state_->bind_both_fbo(back_target_->fbo());
-            set_viewport({0, 0, width_, height_});
-            scissor_x_ = 0;
-            scissor_y_ = 0;
-            scissor_w_ = width_;
-            scissor_h_ = height_;
-            state_->set_scissor(0, 0, width_, height_);
-        }
+        if (was_back || current_target_ == nullptr) bind_back_buffer();
     }
 
     int width() const override { return width_; }
@@ -429,25 +413,7 @@ public:
     bool save_screenshot(const std::string& path) override {
         std::vector<uint8_t> bgra;
         if (!read_back_buffer(bgra)) return false;
-        const uint32_t w = uint32_t(width_), h = uint32_t(height_), row = (w * 3 + 3) & ~3u;
-        if (bgra.size() != size_t(w) * h * 4) return false;
-        std::vector<uint8_t> bmp(54 + size_t(row) * h);
-        auto put32 = [&](size_t at, uint32_t v) { std::memcpy(&bmp[at], &v, 4); };
-        bmp[0] = 'B';
-        bmp[1] = 'M';
-        put32(2, uint32_t(bmp.size()));
-        put32(10, 54);
-        put32(14, 40);
-        put32(18, w);
-        put32(22, h);
-        bmp[26] = 1;
-        bmp[28] = 24;
-        for (uint32_t y = 0; y < h; ++y) {
-            const uint8_t* src = &bgra[size_t(y) * w * 4];
-            uint8_t* dst = &bmp[54 + size_t(h - 1 - y) * row];
-            for (uint32_t x = 0; x < w; ++x) std::memcpy(dst + x * 3, src + x * 4, 3);
-        }
-        return write_file(path, bmp.data(), bmp.size());
+        return write_bmp(path, uint32_t(width_), uint32_t(height_), bgra);
     }
 
     RenderTarget* back_buffer_target() const override { return back_target_.get(); }
@@ -498,24 +464,22 @@ public:
         state_->set_scissor_enabled(enabled);
     }
 
-    void clear(bool color, bool depth, bool stencil, uint32_t argb, double depth_value, int stencil_value) override {
+    void clear(ClearPlanes planes, uint32_t argb, double depth_value, int stencil_value) override {
+        const bool depth = planes != ClearPlanes::Color;
+        const bool stencil = planes == ClearPlanes::All;
         const PipelineDesc* active = pipeline_ ? &pipeline_->desc() : nullptr;
-        state_->set_color_mask(true, true, true, true);
+        state_->set_color_mask(ColorMask{});
         state_->set_depth_mask(true);
-        if (color) state_->set_clear_color(argb_red(argb), argb_green(argb), argb_blue(argb), argb_alpha(argb));
+        state_->set_clear_color(argb_red(argb), argb_green(argb), argb_blue(argb), argb_alpha(argb));
         if (depth) state_->set_clear_depth(depth_value);
         if (stencil) state_->set_clear_stencil(stencil_value);
-        GLbitfield mask = 0;
-        if (color) mask |= GL_COLOR_BUFFER_BIT;
+        GLbitfield mask = GL_COLOR_BUFFER_BIT;
         if (depth) mask |= GL_DEPTH_BUFFER_BIT;
         if (stencil) mask |= GL_STENCIL_BUFFER_BIT;
-        if (mask) {
-            state_->note_call();
-            state_->api().glClear(mask);
-        }
+        state_->note_call();
+        state_->api().glClear(mask);
         if (active) {
-            state_->set_color_mask(active->color_mask.r, active->color_mask.g, active->color_mask.b,
-                                   active->color_mask.a);
+            state_->set_color_mask(active->color_mask);
             state_->set_depth_mask(active->depth.write);
         }
         state_->check("Clear");
@@ -591,7 +555,7 @@ public:
         state_->set_depth_mask(d.depth.write);
         state_->set_blend(d.blend.enabled, gl_blend(d.blend.src), gl_blend(d.blend.dst));
         state_->set_cull(d.cull);
-        state_->set_color_mask(d.color_mask.r, d.color_mask.g, d.color_mask.b, d.color_mask.a);
+        state_->set_color_mask(d.color_mask);
         const int alpha_enabled = d.alpha_test ? 1 : 0;
         const int alpha_func = static_cast<int>(d.alpha_func);
         const int alpha_ref = static_cast<int>(std::lround(std::clamp(d.alpha_ref, 0.0f, 1.0f) * 255.0f));
@@ -633,14 +597,7 @@ public:
 
     void set_texture(uint32_t slot, Texture* texture, const SamplerDesc& sampler) override {
         if (slot >= 16) return;
-        GLuint sampler_id = 0;
-        if (!(sampler_descs_[slot] == sampler && sampler_ids_[slot] != 0)) {
-            sampler_descs_[slot] = sampler;
-            sampler_id = get_sampler(sampler);
-            sampler_ids_[slot] = sampler_id;
-        } else {
-            sampler_id = sampler_ids_[slot];
-        }
+        const GLuint sampler_id = slot_sampler(slot, sampler);
         const uint64_t epoch = state_->texture_epoch();
         if (textures_[slot] != texture || cube_textures_[slot] != nullptr || texture_epochs_[slot] != epoch) {
             textures_[slot] = texture;
@@ -656,14 +613,7 @@ public:
 
     void set_cube_texture(uint32_t slot, CubeTexture* texture, const SamplerDesc& sampler) override {
         if (slot >= 16) return;
-        GLuint sampler_id = 0;
-        if (!(sampler_descs_[slot] == sampler && sampler_ids_[slot] != 0)) {
-            sampler_descs_[slot] = sampler;
-            sampler_id = get_sampler(sampler);
-            sampler_ids_[slot] = sampler_id;
-        } else {
-            sampler_id = sampler_ids_[slot];
-        }
+        const GLuint sampler_id = slot_sampler(slot, sampler);
         const uint64_t epoch = state_->texture_epoch();
         if (cube_textures_[slot] != texture || textures_[slot] != nullptr || texture_epochs_[slot] != epoch) {
             textures_[slot] = nullptr;
@@ -789,7 +739,7 @@ public:
                         uint32_t instance_count) override {
         if (!pipeline_ || vertex_count == 0 || stride == 0) return;
         const uint32_t bytes = vertex_count * stride;
-        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, BufferKind::Vertex, false, bytes, vertices);
+        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, {bytes, BufferKind::Vertex, BufferUsage::Dynamic}, vertices);
         Buffer* prev_vb = vertex_buffers_[0];
         GlBuffer* prev_gl = vertex_gl_[0];
         GLuint prev_id = vertex_ids_[0];
@@ -819,9 +769,9 @@ public:
         if (!pipeline_ || vertex_count == 0 || index_count == 0 || stride == 0) return;
         const uint32_t vbytes = vertex_count * stride;
         const uint32_t ibytes = index_count * (index32 ? 4u : 2u);
-        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, BufferKind::Vertex, false, vbytes, vertices);
-        GlBuffer* ibuf = acquire_stream(index32 ? stream_ibo32_pool_ : stream_ibo16_pool_, BufferKind::Index, index32,
-                                        ibytes, indices);
+        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, {vbytes, BufferKind::Vertex, BufferUsage::Dynamic}, vertices);
+        GlBuffer* ibuf = acquire_stream(index32 ? stream_ibo32_pool_ : stream_ibo16_pool_,
+                                        {ibytes, BufferKind::Index, BufferUsage::Dynamic, index32}, indices);
         Buffer* prev_vb = vertex_buffers_[0];
         GlBuffer* prev_gl = vertex_gl_[0];
         GLuint prev_id = vertex_ids_[0];
@@ -966,6 +916,26 @@ private:
         buffer_types_.clear();
     }
 
+    // Draws to the back buffer again, viewport and scissor over its whole size.
+    void bind_back_buffer() {
+        current_target_ = back_target_.get();
+        state_->bind_both_fbo(back_target_->fbo());
+        set_viewport({0, 0, width_, height_});
+        scissor_x_ = 0;
+        scissor_y_ = 0;
+        scissor_w_ = width_;
+        scissor_h_ = height_;
+        state_->set_scissor(0, 0, width_, height_);
+    }
+
+    GLuint slot_sampler(uint32_t slot, const SamplerDesc& sampler) {
+        if (!(sampler_descs_[slot] == sampler && sampler_ids_[slot] != 0)) {
+            sampler_descs_[slot] = sampler;
+            sampler_ids_[slot] = get_sampler(sampler);
+        }
+        return sampler_ids_[slot];
+    }
+
     void create_back_buffer(int w, int h) {
         if (w <= 0) w = 1;
         if (h <= 0) h = 1;
@@ -1084,15 +1054,17 @@ private:
         std::vector<uint32_t> free_list;
     };
 
-    GlBuffer* acquire_stream(StreamPool& pool, BufferKind kind, bool index32, uint32_t bytes, const void* data) {
+    GlBuffer* acquire_stream(StreamPool& pool, const BufferDesc& desc, const void* data) {
+        const uint32_t bytes = desc.size;
         uint32_t index = 0;
         if (!pool.free_list.empty()) {
             index = pool.free_list.back();
             pool.free_list.pop_back();
         } else {
             StreamPoolEntry entry;
-            entry.buffer = std::make_unique<GlBuffer>(
-                BufferDesc{(std::max)(bytes, 256u), kind, BufferUsage::Dynamic, index32}, state_);
+            BufferDesc pooled = desc;
+            pooled.size = (std::max)(bytes, 256u);
+            entry.buffer = std::make_unique<GlBuffer>(pooled, state_);
             index = uint32_t(pool.entries.size());
             pool.entries.push_back(std::move(entry));
         }
@@ -1485,7 +1457,7 @@ public:
     uint32_t mip_levels() const override { return levels_; }
     Format format() const override { return format_; }
     bool render_target() const override { return rt_; }
-    TextureData lock(uint32_t level, bool) override {
+    TextureData lock(uint32_t level, LockMode) override {
         if (level >= levels_) return {};
         const size_t bytes = size_t(level_pitch(format_, width(level))) * level_rows(format_, height(level));
         if (staging_.size() < bytes) staging_.resize(bytes);
@@ -1508,7 +1480,9 @@ public:
     uint32_t mip_levels() const override { return levels_; }
     Format format() const override { return format_; }
     bool render_target() const override { return rt_; }
-    TextureData lock(CubeFace, uint32_t, bool) override { return {staging_.data(), int(level_pitch(format_, edge_))}; }
+    TextureData lock(CubeFace, uint32_t, LockMode) override {
+        return {staging_.data(), int(level_pitch(format_, edge_))};
+    }
     void unlock(CubeFace, uint32_t) override {}
 
 private:
@@ -1622,7 +1596,7 @@ public:
     Viewport viewport() const override { return viewport_; }
     void set_scissor(int, int, int, int) override {}
     void set_scissor_enabled(bool) override {}
-    void clear(bool, bool, bool, uint32_t, double, int) override {}
+    void clear(ClearPlanes, uint32_t, double, int) override {}
     void set_blend_color(float, float, float, float) override {}
     std::unique_ptr<Texture> create_texture(const TextureDesc& d) override { return std::make_unique<NullTexture>(d); }
     std::unique_ptr<CubeTexture> create_cube_texture(const CubeTextureDesc& d) override {

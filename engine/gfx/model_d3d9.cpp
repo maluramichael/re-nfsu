@@ -34,23 +34,9 @@ Model::Model(GfxDevice* device, const Solid& solid)
       stride_(solid.vertex_stride),
       texture_hashes_(solid.texture_hashes) {
     if (!supports(solid)) throw std::runtime_error(solid.name + ": Vertexformat nicht unterstützt");
-    // Benachbarte Gruppen mit derselben Textur und lückenlos folgendem Indexbereich werden zu einem
-    // Zeichenaufruf zusammengefasst. Innerhalb des Modells ist die Reihenfolge gleich, das Ergebnis also unverändert.
-    groups_.reserve(solid.groups.size());
-    for (const MeshGroup& g : solid.groups) {
-        if (g.index_count == 0) continue;
-        if (!groups_.empty()) {
-            MeshGroup& prev = groups_.back();
-            if (prev.start_index + prev.index_count == g.start_index && group_texture(prev) == group_texture(g) &&
-                prev.material_slot == g.material_slot && prev.flags == g.flags) {
-                prev.index_count += g.index_count;
-                continue;
-            }
-        }
-        groups_.push_back(g);
-    }
-    lit_ = stride_ != solid_stride::World;
-    if (stride_ == solid_stride::Skinned) {
+    merge_groups(solid);
+    lit_ = stride_ != solid_stride::kWorld;
+    if (stride_ == solid_stride::kSkinned) {
         if (FAILED(device->CreateVertexDeclaration(kSkinnedElements, declaration_.put())))
             throw std::runtime_error(solid.name + ": Vertexdeklaration nicht anlegbar");
     } else {

@@ -88,7 +88,7 @@ void BorderFill::draw(const ScreenRect& inner, int screen_w, int screen_h, bool 
         device_->set_scissor_enabled(true);
         for (const RECT& r : rects) {
             device_->set_scissor(r.left, r.top, r.right - r.left, r.bottom - r.top);
-            device_->clear(true, false, false, color_xrgb(0, 0, 0));
+            device_->clear(render::ClearPlanes::Color, color_xrgb(0, 0, 0));
         }
         device_->restore_state(saved);
         return;

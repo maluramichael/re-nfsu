@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "assets/solid.h"
+
 namespace nfsu::gfx {
 namespace {
 
@@ -65,6 +67,25 @@ render::SamplerDesc wrap_sampler(render::Filter filter, render::MipFilter mip) {
 void upload_mat4_row(float out[16], const float m[4][4]) {
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c) out[r * 4 + c] = m[c][r];
+}
+
+void upload_solid(render::Device& device, const Solid& solid, std::unique_ptr<render::Buffer>& vertices,
+                  std::unique_ptr<render::Buffer>& indices) {
+    render::BufferDesc vd;
+    vd.size = uint32_t(solid.vertices.size());
+    vd.kind = render::BufferKind::Vertex;
+    vd.usage = render::BufferUsage::Static;
+    vertices = device.create_buffer(vd);
+    if (!vertices) throw std::runtime_error(solid.name + ": Vertexpuffer nicht anlegbar");
+    vertices->update(0, solid.vertices.data(), vd.size);
+    render::BufferDesc id;
+    id.size = uint32_t(solid.indices.size() * 2);
+    id.kind = render::BufferKind::Index;
+    id.usage = render::BufferUsage::Static;
+    id.index32 = false;
+    indices = device.create_buffer(id);
+    if (!indices) throw std::runtime_error(solid.name + ": Indexpuffer nicht anlegbar");
+    indices->update(0, solid.indices.data(), id.size);
 }
 
 }  // namespace nfsu::gfx

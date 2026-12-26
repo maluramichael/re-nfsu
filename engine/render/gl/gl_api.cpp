@@ -27,8 +27,7 @@ bool GlApi::load(void* (*loader)(const char*)) {
     return ok;
 }
 
-bool GlApi::gl_check(const char* where, bool debug) const {
-    if (!debug) return true;
+bool GlApi::gl_check(const char* where) const {
     bool clean = true;
     for (GLenum e = glGetError(); e != GL_NO_ERROR; e = glGetError()) {
         clean = false;

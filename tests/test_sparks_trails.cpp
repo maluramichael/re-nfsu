@@ -143,6 +143,7 @@ NFSU_TEST_DATA(sparks_wall_scrape) {
 // 0x409b70: what is drawn into the trail target stays and fades by 0x8296b4 per step of 1/60 s.
 NFSU_TEST(light_trails_fade) {
     const Window window{"nfsu light_trails", 64, 64};
+    // NOLINTNEXTLINE(misc-const-correctness): begin_frame is const in the D3D9 device only
     Device device{window.handle(), window.width(), window.height()};
     GfxDevice* d = device.get();
     fx::PostProcess post(d);
@@ -164,7 +165,7 @@ NFSU_TEST(light_trails_fade) {
             const render::StateSnapshot saved = d->save_state();
             d->set_scissor_enabled(true);
             d->set_scissor(8, 8, 16, 16);
-            d->clear(true, false, false, 0xffffffffu, 1.0, 0);
+            d->clear(render::ClearPlanes::Color, 0xffffffffu);
             d->restore_state(saved);
 #endif
         });

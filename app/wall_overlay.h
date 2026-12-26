@@ -21,18 +21,27 @@ public:
     ~WallOverlay();
     WallOverlay(const WallOverlay&) = delete;
     WallOverlay& operator=(const WallOverlay&) = delete;
+    WallOverlay(WallOverlay&&) = delete;
+    WallOverlay& operator=(WallOverlay&&) = delete;
 
-    // Zeichnet Linien im Umkreis radius um center mit den übergebenen Matrizen.
-    void draw(GfxDevice* device, const Mat4& view, const Mat4& projection, Vec3 center, float radius) const;
+    // What is drawn: the lines within radius around center, seen through view and projection.
+    struct Window {
+        const Mat4& view;
+        const Mat4& projection;
+        Vec3 center;
+        float radius = 0;
+    };
+    void draw(GfxDevice* device, const Window& window) const;
 
 private:
     struct Vertex {
         float x, y, z;
         uint32_t color;
     };
-    void draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Mat4& view,
-                      const Mat4& projection) const;
-#if !NFSU_D3D9
+#if NFSU_D3D9
+    static void draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Window& window);
+#else
+    void draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Window& window) const;
     struct NativeResources;
     struct NativeResourcesDeleter {
         void operator()(NativeResources* resources) const;

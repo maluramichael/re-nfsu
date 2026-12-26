@@ -119,21 +119,7 @@ render::Pipeline* car_pipeline(CarNativeResources& res, bool blend, bool alpha_t
 
 CarMesh::CarMesh(GfxDevice* device, const Solid& solid) : groups_(solid.groups) {
     if (!supports(solid)) throw std::runtime_error(solid.name + ": kein Auto-Vertexformat (36 Byte)");
-    render::BufferDesc vd;
-    vd.size = uint32_t(solid.vertices.size());
-    vd.kind = render::BufferKind::Vertex;
-    vd.usage = render::BufferUsage::Static;
-    vertices_ = device->create_buffer(vd);
-    if (!vertices_) throw std::runtime_error(solid.name + ": Vertexpuffer nicht anlegbar");
-    vertices_->update(0, solid.vertices.data(), vd.size);
-    render::BufferDesc id;
-    id.size = uint32_t(solid.indices.size() * 2);
-    id.kind = render::BufferKind::Index;
-    id.usage = render::BufferUsage::Static;
-    id.index32 = false;
-    indices_ = device->create_buffer(id);
-    if (!indices_) throw std::runtime_error(solid.name + ": Indexpuffer nicht anlegbar");
-    indices_->update(0, solid.indices.data(), id.size);
+    gfx::upload_solid(*device, solid, vertices_, indices_);
 }
 
 void CarMesh::draw(GfxDevice* device, const TextureCache& textures, const CarDrawParams& p,

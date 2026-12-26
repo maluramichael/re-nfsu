@@ -22,6 +22,7 @@
 #include <d3d9.h>
 
 #include "fx/filter_quad.h"
+#include "fx/post_process_common.h"
 #include "fx/speed_blur.h"
 #include "gfx/com_ptr.h"
 #include "gfx/gfx_device.h"
@@ -32,12 +33,10 @@ class ShaderProgram;
 
 namespace nfsu::fx {
 
-class PostProcessD3D9 {
+class PostProcessD3D9 : public PostProcessCommon {
 public:
     explicit PostProcessD3D9(GfxDevice* device);
-    ~PostProcessD3D9();
-    PostProcessD3D9(const PostProcessD3D9&) = delete;
-    PostProcessD3D9& operator=(const PostProcessD3D9&) = delete;
+    ~PostProcessD3D9() override;
 
     // Setzt das Szenenziel (mit der Tiefe des Geräts) und löscht es. Legt die Ziele bei Bedarf an
     // (Größe = aktueller Bildpuffer). false: kein Szenenziel, es wird direkt in den Bildpuffer gezeichnet.
@@ -47,15 +46,9 @@ public:
     // BLENDFACTOR ins Szenenziel. Ohne Szenenziel oder bei frame.active == false nichts.
     void apply_speed_blur(const SpeedBlurFrame& frame);
 
-    // Light streaks 0x409b70: a second target of window size keeps the flares and fades by 0x8296b4 per step (red
-    // 0.51, green 0.59, blue 0.71). At most 60 steps a second, so the trail does not depend on the frame rate.
-    // Per frame: fade after begin_scene_target, draw every flare of the frame through draw_into_streaks (depth of
-    // the scene; skipped on frames without a step), then add_light_streaks adds the target onto the scene.
-    void fade_light_streaks(float dt);
+    // Light streaks, see PostProcessCommon.
     void draw_into_streaks(const std::function<void()>& draw_flares);
     void add_light_streaks();
-    // The frame drawn so far is thrown away: the next fade empties the trail and draws into it again.
-    void reset_light_streaks() { streak_reset_ = true; }
 
     // 0x40a580: Szenenziel 1:1 (Gewicht 1, ohne Mischen) in den Bildpuffer, danach wieder dorthin zeichnen.
     void apply_post();
@@ -64,8 +57,6 @@ public:
     void release();
 
     bool enabled() const { return static_cast<bool>(scene_); }
-    // Für Tests und das Protokoll.
-    int blur_passes() const { return blur_passes_; }
 
 private:
     bool create_targets(UINT width, UINT height);
@@ -83,12 +74,11 @@ private:
     ComPtr<IDirect3DSurface9> back_buffer_;      // gemerkt in begin_scene_target
     ComPtr<IDirect3DTexture9> streak_;           // [0x71aba4]
     ComPtr<IDirect3DSurface9> streak_surface_;   // [0x71abb0]
-    float streak_due_ = 0;                       // seconds not yet faded
-    bool streak_step_ = false;                   // this frame draws into the trail
-    bool streak_reset_ = false;
     UINT width_ = 0, height_ = 0;
-    bool failed_ = false;  // Anlegen ging schon einmal schief: nicht jedes Bild neu versuchen
-    int blur_passes_ = 0;
+    void fade_trail(uint32_t fade) override;
+    bool has_scene_target() const override { return enabled(); }
+
+    bool failed_ = false;  // creating the targets failed once: not again every frame
 };
 
 }  // namespace nfsu::fx

@@ -127,7 +127,7 @@ void TrackViewer::draw() {
     d3d->SetPixelShader(nullptr);
     setup_fixed_function(d3d);
 #endif
-    if (walls_) walls_->draw(d3d, view.view, view.projection, camera_.position, 150.0f);
+    if (walls_) walls_->draw(d3d, {view.view, view.projection, camera_.position, 150.0f});
 }
 
 CarViewer::CarViewer(Context& ctx) : ctx_(ctx), textures_(ctx.device.get()) {

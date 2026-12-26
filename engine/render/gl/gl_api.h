@@ -309,7 +309,7 @@ struct GlApi {
 #undef NFSU_GL_FIELD
 
     bool load(void* (*loader)(const char*));
-    bool gl_check(const char* where, bool debug) const;
+    bool gl_check(const char* where) const;
 };
 
 }  // namespace nfsu::render::gl

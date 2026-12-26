@@ -23,7 +23,7 @@ public:
     virtual uint32_t mip_levels() const = 0;
     virtual Format format() const = 0;
     virtual bool render_target() const = 0;
-    virtual TextureData lock(uint32_t level = 0, bool read_only = false) = 0;
+    virtual TextureData lock(uint32_t level = 0, LockMode mode = LockMode::Write) = 0;
     virtual void unlock(uint32_t level = 0) = 0;
 };
 
@@ -34,7 +34,7 @@ public:
     virtual uint32_t mip_levels() const = 0;
     virtual Format format() const = 0;
     virtual bool render_target() const = 0;
-    virtual TextureData lock(CubeFace face, uint32_t level = 0, bool read_only = false) = 0;
+    virtual TextureData lock(CubeFace face, uint32_t level = 0, LockMode mode = LockMode::Write) = 0;
     virtual void unlock(CubeFace face, uint32_t level = 0) = 0;
 };
 
@@ -143,8 +143,7 @@ public:
     virtual Viewport viewport() const = 0;
     virtual void set_scissor(int x, int y, int width, int height) = 0;
     virtual void set_scissor_enabled(bool enabled) = 0;
-    virtual void clear(bool color, bool depth, bool stencil, uint32_t argb, double depth_value = 1.0,
-                       int stencil_value = 0) = 0;
+    virtual void clear(ClearPlanes planes, uint32_t argb, double depth_value = 1.0, int stencil_value = 0) = 0;
     virtual void set_blend_color(float r, float g, float b, float a) = 0;
 
     // ---- resources ----

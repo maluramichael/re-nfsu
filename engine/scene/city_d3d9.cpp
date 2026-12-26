@@ -15,7 +15,6 @@
 
 namespace nfsu {
 using city_detail::FlareVertex;
-using city_detail::program_of;
 using city_detail::to_local;
 namespace {
 // RenderQueue_BindMaterial 0x40f43c: mov esi, 0xaa als ALPHAREF, wenn Texturrecord +0x55 == 1.
@@ -29,10 +28,8 @@ void set_sampler(GfxDevice* d, DWORD stage, D3DTEXTUREADDRESS address) {
 }
 }  // namespace
 
-void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, bool reflection_pass,
-                           bool depth_test, bool depth_write) {
-    (void)depth_test;
-    (void)depth_write;
+void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, DrawKind kind) {
+    const bool reflection_pass = kind == DrawKind::Reflection;
     int program = -1;
     const Mat4* bound_world = nullptr;
     const Model* bound_model = nullptr;
@@ -80,9 +77,9 @@ void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pas
         }
         if (&m != bound_model) {
             m.bind_buffers(device);
-            device->SetVertexDeclaration(m.skinned()                              ? shaders_->bone_declaration()
-                                         : m.vertex_stride() == solid_stride::Car ? shaders_->lit_declaration()
-                                                                                  : shaders_->world_declaration());
+            device->SetVertexDeclaration(m.skinned()                               ? shaders_->bone_declaration()
+                                         : m.vertex_stride() == solid_stride::kCar ? shaders_->lit_declaration()
+                                                                                   : shaders_->world_declaration());
             bound_model = &m;
         }
         if (c.world != bound_world) {
@@ -148,16 +145,7 @@ void City::draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::
     set_vs_vector(device, 4, 0, 0, 0, 0);
     // Aufeinanderfolgende Flares mit derselben Textur als eine Dreiecksliste: gleiche Dreiecke in gleicher
     // Reihenfolge, ein Zeichenaufruf statt einem je Flare.
-    std::vector<FlareVertex> batch;
-    batch.reserve(verts.size() / 2);
-    for (size_t k = 0; k < textures.size();) {
-        const uint32_t texture = textures[k];
-        batch.clear();
-        while (k < textures.size() && textures[k] == texture) {
-            const FlareVertex* v = &verts[k * 4];
-            batch.insert(batch.end(), {v[0], v[1], v[2], v[0], v[2], v[3]});
-            ++k;
-        }
+    city_detail::for_each_flare_run(verts, textures, [&](uint32_t texture, const std::vector<FlareVertex>& batch) {
         const TextureMaterial* mat = materials_.find(texture);
         const TextureBlend blend = mat ? mat->blend : TextureBlend::Additive;
         device->SetRenderState(D3DRS_ALPHATESTENABLE, mat && mat->alpha_test ? TRUE : FALSE);
@@ -166,7 +154,7 @@ void City::draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::
         device->SetRenderState(D3DRS_DESTBLEND, blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
         device->SetTexture(0, f.textures->find(texture));
         device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(FlareVertex));
-    }
+    });
 }
 
 void City::restore_fixed_pipeline(GfxDevice* device) {
@@ -215,9 +203,9 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
             stats_.reflected_placements = reflected_items_.size();
             device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
             device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-            draw_items(device, rf, reflected_items_, WorldPass::Opaque, true);
+            draw_items(device, rf, reflected_items_, WorldPass::Opaque, DrawKind::Reflection);
             device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-            draw_items(device, rf, reflected_items_, WorldPass::Blended, true);
+            draw_items(device, rf, reflected_items_, WorldPass::Blended, DrawKind::Reflection);
             device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
             device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
             if (view.draw_reflected_cars) {
@@ -244,9 +232,9 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
     }
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    draw_items(device, f, items_, WorldPass::Opaque, false);
+    draw_items(device, f, items_, WorldPass::Opaque, DrawKind::World);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    draw_items(device, f, items_, WorldPass::Blended, false);
+    draw_items(device, f, items_, WorldPass::Blended, DrawKind::World);
     // 0x409580: nach der Welt die Autos (DrawRaceCarList, DrawShowcaseCarList), dann Emitter und Partikel, zuletzt
     // die Flares. Zeichnet der Aufrufer die Autos erst nach draw, verdecken sie Flares davor.
     if (view.draw_cars) {

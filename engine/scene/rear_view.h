@@ -38,6 +38,10 @@ Mat4 rear_view_matrix(const Mat4& car);
 Mat4 rear_view_projection();
 
 constexpr int kRearViewFov = 0x4e20;
+constexpr uint32_t kFrameHash = 0x0000dbd4;  // string_hash("RVM"), 0x408610
+constexpr uint32_t kMaskHash = 0xcf29d0df;   // string_hash("RVM_MASK")
+// HUD pass 0x409eff..0x409f6a, 640 x 480: x 440 is the left edge of the target (u = 0), so the picture is mirrored.
+constexpr float kLeft = 200, kTop = 15, kRight = 440, kBottom = 95;
 constexpr int kRearViewWidth = 256, kRearViewHeight = 64;  // target 0x71aaa0
 
 class RearViewMirror {

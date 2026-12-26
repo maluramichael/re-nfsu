@@ -290,6 +290,24 @@ void FrontEndScene::add_shared_textures(const std::string& data_dir) {
 }
 
 // Segment k at x = sides * 100 - frac - k * 100 (0x4ae530/0x4ae650): the road moves to -x, the car stands still.
+void FrontEndScene::draw_road(GfxDevice* device, const RoadPass& road, const FeView& view) const {
+    for (const WorldPass pass : {WorldPass::Opaque, WorldPass::Blended})
+        for (int k = 0; k <= 2 * road.sides; ++k) {
+            Mat4 world = Mat4::identity();
+            world.m[3][0] = segment_x(k, road.sides);
+            world.m[3][2] = fe_detail::kRoadZ;
+            for (const auto& m : *road.models) {
+                const bool wet =
+                    road.reflection && mesh_effect(m->mesh_flags()) == WorldEffect::Reflect && m->vertex_stride() == 24;
+                const RoadMesh mesh{*m, world, pass, wet ? road.reflection : nullptr};
+                if (wet)
+                    draw_wet(device, mesh, view);
+                else
+                    draw_dry(device, mesh, view);
+            }
+        }
+}
+
 float FrontEndScene::segment_x(int k, int sides) const {
     return float(sides - k) * kSegment - std::fmod(motion_.position, kSegment);
 }

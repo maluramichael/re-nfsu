@@ -35,35 +35,19 @@ void FrontEndScene::draw(GfxDevice* device, const FeView& view) const {
     draw_road(device, {&segment_, kMainSides, reflection_}, view);
 }
 
-void FrontEndScene::draw_road(GfxDevice* device, const RoadPass& road, const FeView& view) const {
-    const Mat4 view_projection = view.view * view.projection;
-    for (const WorldPass pass : {WorldPass::Opaque, WorldPass::Blended})
-        for (int k = 0; k <= 2 * road.sides; ++k) {
-            Mat4 world = Mat4::identity();
-            world.m[3][0] = segment_x(k, road.sides);
-            world.m[3][2] = kRoadZ;
-            for (const auto& m : *road.models) {
-                const bool wet =
-                    road.reflection && mesh_effect(m->mesh_flags()) == WorldEffect::Reflect && m->vertex_stride() == 24;
-                if (!wet) {
-                    m->draw(device, textures_, world, &materials_, pass);
-                    continue;
-                }
-                shaders_->bind(device, WorldShaders::Reflect);
-                set_vs_matrix(device, 0, world * view_projection);
-                draw_wet(device, *m, road.reflection, pass, world, view);
-            }
-        }
+void FrontEndScene::draw_dry(GfxDevice* device, const RoadMesh& mesh, const FeView& view) const {
+    (void)view;
+    mesh.model.draw(device, textures_, mesh.world, &materials_, mesh.pass);
 }
 
 // worldreflect: texel * vertex colour * 2 + wetness (vertex and texel alpha) * mirror image.
-void FrontEndScene::draw_wet(GfxDevice* device, const Model& model, GfxTexture* reflection, WorldPass pass,
-                             const Mat4& world, const FeView& view) const {
-    (void)world;
-    (void)view;
+void FrontEndScene::draw_wet(GfxDevice* device, const RoadMesh& mesh, const FeView& view) const {
+    const Model& model = mesh.model;
+    shaders_->bind(device, WorldShaders::Reflect);
+    set_vs_matrix(device, 0, mesh.world * (view.view * view.projection));
     device->SetVertexDeclaration(shaders_->world_declaration());
     model.bind_buffers(device);
-    device->SetTexture(1, reflection);
+    device->SetTexture(1, mesh.reflection);
     for (DWORD stage = 0; stage < 2; ++stage)
         for (const D3DSAMPLERSTATETYPE filter : {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER})
             device->SetSamplerState(stage, filter, D3DTEXF_LINEAR);
@@ -71,7 +55,7 @@ void FrontEndScene::draw_wet(GfxDevice* device, const Model& model, GfxTexture* 
         const uint32_t hash = model.group_texture(g);
         const TextureMaterial* mat = materials_.find(hash);
         const bool blended = mat && mat->blend != TextureBlend::None;
-        if (blended != (pass == WorldPass::Blended)) continue;
+        if (blended != (mesh.pass == WorldPass::Blended)) continue;
         device->SetRenderState(D3DRS_ALPHATESTENABLE, mat && mat->alpha_test ? TRUE : FALSE);
         device->SetRenderState(D3DRS_ALPHAREF, 0xaa);
         device->SetRenderState(D3DRS_ALPHABLENDENABLE, blended ? TRUE : FALSE);

@@ -225,10 +225,11 @@ private:
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
+    // What the items are drawn for: the road reflection gets no reflection texture, the sky no depth.
+    enum class DrawKind : uint8_t { World, Reflection, Sky };
     void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
-                    bool reflection_pass, bool depth_test = true, bool depth_write = true);
-    void render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, bool reflection_pass, bool depth_test,
-                         bool depth_write);
+                    DrawKind kind);
+    void render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, DrawKind kind);
     void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
     size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
     void draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::vector<city_detail::FlareVertex>& verts,

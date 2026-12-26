@@ -54,7 +54,6 @@ float box_distance(Vec3 p, Vec3 lo, Vec3 hi) {
 using city_detail::FlareVertex;
 using city_detail::program_of;
 using city_detail::row3;
-using city_detail::to_local;
 
 }  // namespace
 
@@ -153,7 +152,7 @@ void City::load_block(GfxDevice* device, TextureCache& textures, const ChunkFile
 #if NFSU_D3D9
         auto model = std::make_unique<Model>(device, s);
 #else
-        auto model = std::make_unique<Model>(device, s, false);
+        auto model = std::make_unique<Model>(device, s, ModelBuffers::Packed);
         pack_.add(model.get(), s);
 #endif
         models_.emplace(s.hash, std::move(model));
@@ -344,7 +343,7 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
 }
 
 void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
-                      bool reflection_pass, bool depth_test, bool depth_write) {
+                      DrawKind kind) {
     commands_.clear();
     for (const DrawItem& d : items) {
         const Model& m = *d.model;
@@ -407,7 +406,7 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
 #endif
     }
 
-    render_commands(device, f, pass, reflection_pass, depth_test, depth_write);
+    render_commands(device, f, pass, kind);
 }
 
 void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view) {
@@ -424,14 +423,14 @@ void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    draw_items(device, sky, items, WorldPass::Opaque, false);
-    draw_items(device, sky, items, WorldPass::Blended, false);
+    draw_items(device, sky, items, WorldPass::Opaque, DrawKind::Sky);
+    draw_items(device, sky, items, WorldPass::Blended, DrawKind::Sky);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 #else
-    draw_items(device, sky, items, WorldPass::Opaque, false, false, false);
-    draw_items(device, sky, items, WorldPass::Blended, false, false, false);
+    draw_items(device, sky, items, WorldPass::Opaque, DrawKind::Sky);
+    draw_items(device, sky, items, WorldPass::Blended, DrawKind::Sky);
 #endif
 }
 

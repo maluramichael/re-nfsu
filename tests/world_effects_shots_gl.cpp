@@ -13,7 +13,7 @@ namespace nfsu::test {
 bool save_texture(Device& device, GfxTexture* tex, const std::string& path) {
     if (!tex) return false;
     (void)device;
-    const render::TextureData data = tex->lock(0, true);
+    const render::TextureData data = tex->lock(0, render::LockMode::Read);
     if (!data.bits) return false;
     const uint32_t w = tex->width(), h = tex->height(), row = (w * 3 + 3) & ~3u;
     const bool bgra = tex->format() == render::Format::BGRA8 || tex->format() == render::Format::BGRX8;

@@ -64,6 +64,12 @@ enum class CubeFace : uint8_t {
     NegativeZ,
 };
 
+// Which planes clear() empties.
+enum class ClearPlanes : uint8_t { Color, ColorDepth, All };
+
+// How Texture::lock hands out a level.
+enum class LockMode : uint8_t { Write, Read };
+
 struct TextureDesc {
     uint32_t width = 1;
     uint32_t height = 1;

@@ -196,7 +196,8 @@ void GlState::set_cull(CullMode mode) {
     changed(Counter::Pipeline);
 }
 
-void GlState::set_color_mask(bool r, bool g, bool b, bool a) {
+void GlState::set_color_mask(const ColorMask& mask) {
+    const bool r = mask.r, g = mask.g, b = mask.b, a = mask.a;
     if (color_mask_[0] == r && color_mask_[1] == g && color_mask_[2] == b && color_mask_[3] == a) return;
     call();
     api_->glColorMask(r ? GL_TRUE : GL_FALSE, g ? GL_TRUE : GL_FALSE, b ? GL_TRUE : GL_FALSE, a ? GL_TRUE : GL_FALSE);

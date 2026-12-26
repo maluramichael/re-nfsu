@@ -18,8 +18,9 @@ using city_detail::FlareVertex;
 using city_detail::program_of;
 using city_detail::to_local;
 
-void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, bool reflection_pass,
-                           bool depth_test, bool depth_write) {
+void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, DrawKind kind) {
+    const bool reflection_pass = kind == DrawKind::Reflection;
+    const bool depth = kind != DrawKind::Sky;
     struct NativeBatch {
         render::Pipeline* pipeline = nullptr;
         uint32_t arena_offset = 0;
@@ -43,8 +44,8 @@ void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pas
         const bool blended = pass == WorldPass::Blended;
         const bool additive = blended && first.material && first.material->blend == TextureBlend::Additive;
         const bool alpha_test = first.material && first.material->alpha_test;
-        render::Pipeline* pipe = shaders_->pipeline(prog, m.vertex_stride(), depth_test, blended ? false : depth_write,
-                                                    blended, additive, alpha_test);
+        const WorldShaders::DrawState state{depth, !blended && depth, blended, additive, alpha_test};
+        render::Pipeline* pipe = shaders_->pipeline(prog, m.vertex_stride(), state);
         UvOffset o;
         if ((prog == WorldShaders::World || prog == WorldShaders::Headlight) && first.material &&
             f.options.texture_animation)
@@ -144,29 +145,21 @@ void City::draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::
     shaders_->upload_world_batch(&flare_clip, 1, 0, 0);
     render::Buffer* params = shaders_->params(WorldShaders::World);
     const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
-    std::vector<FlareVertex> batch;
-    batch.reserve(verts.size() / 2);
-    for (size_t k = 0; k < textures.size();) {
-        const uint32_t texture = textures[k];
-        batch.clear();
-        while (k < textures.size() && textures[k] == texture) {
-            const FlareVertex* v = &verts[k * 4];
-            batch.insert(batch.end(), {v[0], v[1], v[2], v[0], v[2], v[3]});
-            ++k;
-        }
+    city_detail::for_each_flare_run(verts, textures, [&](uint32_t texture, const std::vector<FlareVertex>& batch) {
         const TextureMaterial* mat = materials_.find(texture);
         const TextureBlend blend = mat ? mat->blend : TextureBlend::Additive;
-        const bool blend_on = blend != TextureBlend::None;
-        const bool additive = blend == TextureBlend::Additive;
-        const bool alpha_test = mat && mat->alpha_test;
-        render::Pipeline* pipe =
-            shaders_->pipeline(WorldShaders::World, solid_stride::World, true, false, blend_on, additive, alpha_test);
+        WorldShaders::DrawState state;
+        state.depth_write = false;
+        state.blend = blend != TextureBlend::None;
+        state.additive = blend == TextureBlend::Additive;
+        state.alpha_test = mat && mat->alpha_test;
+        render::Pipeline* pipe = shaders_->pipeline(WorldShaders::World, solid_stride::kWorld, state);
         device->bind_pipeline(pipe);
         device->set_constant_buffer(0, params);
         device->set_texture(0, f.textures->find(texture), wrap);
         device->draw_immediate(render::PrimitiveTopology::TriangleList, uint32_t(batch.size()), batch.data(),
                                sizeof(FlareVertex));
-    }
+    });
 }
 
 void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const CityView& view, FrameState& f,
@@ -184,7 +177,7 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
             const render::Viewport reflection_vp{0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight};
             device->set_render_target(shaders_->reflection_target());
             device->set_viewport(reflection_vp);
-            device->clear(true, true, true, 0xff000000, 1.0, 0);
+            device->clear(render::ClearPlanes::All, 0xff000000);
 
             FrameState rf = f;
             rf.headlight = false;  // Flag 0x200 gilt nur beim Einreihen der Spieleransicht
@@ -193,8 +186,8 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
                 collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal,
                         reflected_items_, nullptr, nullptr, nullptr);
                 stats_.reflected_placements = reflected_items_.size();
-                draw_items(device, rf, reflected_items_, WorldPass::Opaque, true);
-                draw_items(device, rf, reflected_items_, WorldPass::Blended, true);
+                draw_items(device, rf, reflected_items_, WorldPass::Opaque, DrawKind::Reflection);
+                draw_items(device, rf, reflected_items_, WorldPass::Blended, DrawKind::Reflection);
                 if (view.draw_reflected_cars) {
                     view.draw_reflected_cars(device);
                     device->set_render_target(shaders_->reflection_target());
@@ -215,8 +208,8 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
         draw_sky(device, f, view);
         stats_.sky = true;
     }
-    draw_items(device, f, items_, WorldPass::Opaque, false);
-    draw_items(device, f, items_, WorldPass::Blended, false);
+    draw_items(device, f, items_, WorldPass::Opaque, DrawKind::World);
+    draw_items(device, f, items_, WorldPass::Blended, DrawKind::World);
     if (view.draw_cars) {
         view.draw_cars(device);
         device->set_render_target(saved.target);

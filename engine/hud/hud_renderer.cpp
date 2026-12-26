@@ -111,7 +111,7 @@ std::vector<std::u16string> split_lines(const std::u16string& text) {
     std::vector<std::u16string> lines(1);
     bool double_dollar = false;
     for (size_t i = 0; i < text.size(); ++i) {
-        char16_t c = text[i];
+        const char16_t c = text[i];
         if (c == u'\n' || c == u'^') {
             lines.emplace_back();
             continue;
@@ -128,6 +128,38 @@ std::vector<std::u16string> split_lines(const std::u16string& text) {
         lines.back().push_back(c);
     }
     return lines;
+}
+
+// The glyph rectangles of cache.text in cache.font, relative to the anchor of the object.
+void layout_glyphs(StringLayout& cache) {
+    cache.glyphs.clear();
+    const frontend::Font* font = cache.font;
+    uint32_t tex_w = 0, tex_h = 0;
+    texture_size(cache.texture, tex_w, tex_h);
+    const float tw = float(tex_w), th = float(tex_h);
+    const std::vector<std::u16string> lines = split_lines(cache.text);
+    const float leading = float(cache.leading);
+    const float step = font->line_height + leading;
+    const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * leading;
+    float y = (cache.justification & 4) ? -0.5f * total : (cache.justification & 8) ? -total : 0.0f;
+    for (const std::u16string& line : lines) {
+        const float lw = font->line_width(line);
+        float x = (cache.justification & 1) ? -0.5f * lw : (cache.justification & 2) ? -lw : 0.0f;
+        for (char16_t const c : line) {
+            const frontend::Glyph* g = font->find(c);
+            if (!g) continue;
+            if (g->width > 0 && g->height > 0) {
+                // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
+                const float x0 = x + g->x_offset, y0 = y + g->y_offset;
+                const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
+                const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
+                cache.glyphs.push_back(
+                    {x0 * cache.sx, y0 * cache.sy, x1 * cache.sx, y1 * cache.sy, uv.u0, uv.v0, uv.u1, uv.v1});
+            }
+            x += g->advance;
+        }
+        y += step;
+    }
 }
 
 void string_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
@@ -153,29 +185,7 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
         cache.sy = sy;
         cache.justification = int(o.justification);
         cache.leading = int(o.leading);
-        cache.glyphs.clear();
-        const float tw = float(tex_w), th = float(tex_h);
-        const std::vector<std::u16string> lines = split_lines(text);
-        const float step = font->line_height + float(o.leading);
-        const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
-        float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
-        for (const std::u16string& line : lines) {
-            const float lw = font->line_width(line);
-            float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
-            for (char16_t c : line) {
-                const frontend::Glyph* g = font->find(c);
-                if (!g) continue;
-                if (g->width > 0 && g->height > 0) {
-                    // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
-                    const float x0 = x + g->x_offset, y0 = y + g->y_offset;
-                    const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
-                    const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
-                    cache.glyphs.push_back({x0 * sx, y0 * sy, x1 * sx, y1 * sy, uv.u0, uv.v0, uv.u1, uv.v1});
-                }
-                x += g->advance;
-            }
-            y += step;
-        }
+        layout_glyphs(cache);
         cache.valid = true;
     }
     const Color color = to_d3d(w.color);

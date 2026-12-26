@@ -18,12 +18,12 @@ namespace nfsu {
 namespace {
 
 render::VertexLayout make_layout(uint32_t stride) {
-    if (stride == solid_stride::World)
+    if (stride == solid_stride::kWorld)
         return render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                      {4, 0, 12, 4, render::AttributeType::UByteBGRA, true, 0},
                                      {6, 0, 16, 2, render::AttributeType::Float, false, 0}},
                                     {{0, 24}});
-    if (stride == solid_stride::Car)
+    if (stride == solid_stride::kCar)
         return render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                      {3, 0, 12, 3, render::AttributeType::Float, false, 0},
                                      {4, 0, 24, 4, render::AttributeType::UByteBGRA, true, 0},
@@ -78,7 +78,7 @@ ModelDeviceResources& model_resources(render::Device* device) {
 
 render::Pipeline* model_pipeline(ModelDeviceResources& res, bool modulate2x, uint32_t stride, bool blend, bool additive,
                                  bool alpha_test, bool depth_test, bool depth_write) {
-    const int layout_index = stride == solid_stride::World ? 0 : (stride == solid_stride::Car ? 1 : 2);
+    const int layout_index = stride == solid_stride::kWorld ? 0 : (stride == solid_stride::kCar ? 1 : 2);
     uint64_t key = uint64_t(modulate2x ? 1 : 0);
     key = key * 3 + uint64_t(layout_index);
     key = key * 2 + (blend ? 1 : 0);
@@ -131,7 +131,7 @@ ProbeResources& probe_resources(render::Device* device) {
     if (!slot) {
         slot = new ProbeResources();
         slot->device = device;
-        slot->layout = render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0}}, {{0, 12}});
+        slot->layout = render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float}}, {{0, 12}});
         slot->program =
             gfx::make_program(*device, reinterpret_cast<const char*>(g_probe_vs),
                               reinterpret_cast<const char*>(g_probe_ps), {{"a_position", 0}}, {{"ProbeTransform", 0}});
@@ -173,47 +173,20 @@ const bool model_cleanup_registered = (gfx::register_device_cleanup(release_mode
 
 }  // namespace
 
-Model::Model(GfxDevice* device, const Solid& solid) : Model(device, solid, true) {}
+Model::Model(GfxDevice* device, const Solid& solid) : Model(device, solid, ModelBuffers::Own) {}
 
-Model::Model(GfxDevice* device, const Solid& solid, bool create_buffers)
+Model::Model(GfxDevice* device, const Solid& solid, ModelBuffers buffers)
     : mesh_flags_(solid.mesh_flags), stride_(solid.vertex_stride), texture_hashes_(solid.texture_hashes) {
     if (!supports(solid)) throw std::runtime_error(solid.name + ": Vertexformat nicht unterstützt");
-    groups_.reserve(solid.groups.size());
-    for (const MeshGroup& g : solid.groups) {
-        if (g.index_count == 0) continue;
-        if (!groups_.empty()) {
-            MeshGroup& prev = groups_.back();
-            if (prev.start_index + prev.index_count == g.start_index && group_texture(prev) == group_texture(g) &&
-                prev.material_slot == g.material_slot && prev.flags == g.flags) {
-                prev.index_count += g.index_count;
-                continue;
-            }
-        }
-        groups_.push_back(g);
-    }
-    lit_ = stride_ != solid_stride::World;
-    if (!create_buffers) return;
+    merge_groups(solid);
+    lit_ = stride_ != solid_stride::kWorld;
+    if (buffers == ModelBuffers::Packed) return;
 
-    render::BufferDesc vd;
-    vd.size = uint32_t(solid.vertices.size());
-    vd.kind = render::BufferKind::Vertex;
-    vd.usage = render::BufferUsage::Static;
-    vertices_ = device->create_buffer(vd);
-    if (!vertices_) throw std::runtime_error(solid.name + ": Vertexpuffer nicht anlegbar");
-    vertices_->update(0, solid.vertices.data(), vd.size);
-
-    render::BufferDesc id;
-    id.size = uint32_t(solid.indices.size() * 2);
-    id.kind = render::BufferKind::Index;
-    id.usage = render::BufferUsage::Static;
-    id.index32 = false;
-    indices_ = device->create_buffer(id);
-    if (!indices_) throw std::runtime_error(solid.name + ": Indexpuffer nicht anlegbar");
-    indices_->update(0, solid.indices.data(), id.size);
+    gfx::upload_solid(*device, solid, vertices_, indices_);
 }
 
 void Model::require_buffers() const {
-    if (!vertices_ || !indices_) throw std::logic_error("Model: Puffer nicht angelegt (create_buffers=false)");
+    if (!vertices_ || !indices_) throw std::logic_error("Model: Puffer nicht angelegt (ModelBuffers::Packed)");
 }
 
 void Model::draw(GfxDevice* device, const TextureCache& textures, const Mat4& world, const Mat4& view,

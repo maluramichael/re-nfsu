@@ -22,6 +22,10 @@ public:
     // Maße als Zweierpotenzen (512 x 256, 512 x 512 bei den Filmen). Wirft, wenn die Textur nicht geht.
     VideoSurface(GfxDevice* device, int width, int height);
     ~VideoSurface();
+    VideoSurface(const VideoSurface&) = delete;
+    VideoSurface& operator=(const VideoSurface&) = delete;
+    VideoSurface(VideoSurface&&) = delete;
+    VideoSurface& operator=(VideoSurface&&) = delete;
 
     // Sperrt die Textur und gibt Zeiger und Zeilenabstand (32 Bit je Pixel). false: jetzt nicht möglich.
     bool lock(uint8_t*& pixels, int& pitch);

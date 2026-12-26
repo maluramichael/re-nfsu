@@ -56,10 +56,16 @@ uint8_t at(const std::vector<uint8_t>& bgra, int w, int x, int y, int channel) {
     return bgra[(size_t(y) * size_t(w) + size_t(x)) * 4 + size_t(channel)];
 }
 
+TextureDesc target_desc(Format format) {
+    TextureDesc desc{64, 64, 1, format};
+    desc.render_target = true;
+    return desc;
+}
+
 }  // namespace
 
 NFSU_TEST(render_gl_smoke) {
-    nfsu::Window window("nfsu render smoke", 256, 256, false);
+    nfsu::Window window("nfsu render smoke", 256, 256);
     void* context = nfsu::platform::gl_create_context(window.handle());
     check(context != nullptr, "OpenGL-Kontext anlegbar");
     if (!context) return;
@@ -82,7 +88,7 @@ NFSU_TEST(render_gl_smoke) {
         device->end_frame(false);
 
         // RGBA texture upload/readback and sampled quad.
-        auto texture = device->create_texture(TextureDesc{2, 2, 1, Format::RGBA8, false, false});
+        auto texture = device->create_texture(TextureDesc{2, 2, 1, Format::RGBA8});
         {
             TextureData data = texture->lock(0);
             check(data.bits != nullptr && data.pitch == 8, "RGBA texture lock");
@@ -91,14 +97,14 @@ NFSU_TEST(render_gl_smoke) {
             };
             if (data.bits) std::memcpy(data.bits, pixels, sizeof(pixels));
             texture->unlock(0);
-            TextureData back = texture->lock(0, true);
+            TextureData back = texture->lock(0, LockMode::Read);
             check(back.bits != nullptr, "RGBA texture readback lock");
             if (back.bits) check(std::memcmp(back.bits, pixels, sizeof(pixels)) == 0, "RGBA texture readback");
             texture->unlock(0);
         }
 
         // BGRA8 upload/readback roundtrip.
-        auto bgra_texture = device->create_texture(TextureDesc{2, 1, 1, Format::BGRA8, false, false});
+        auto bgra_texture = device->create_texture(TextureDesc{2, 1, 1, Format::BGRA8});
         {
             TextureData data = bgra_texture->lock(0);
             uint8_t* p = static_cast<uint8_t*>(data.bits);
@@ -111,7 +117,7 @@ NFSU_TEST(render_gl_smoke) {
             p[6] = 70;
             p[7] = 80;
             bgra_texture->unlock(0);
-            TextureData back = bgra_texture->lock(0, true);
+            TextureData back = bgra_texture->lock(0, LockMode::Read);
             const uint8_t* q = static_cast<const uint8_t*>(back.bits);
             check(q[0] == 10 && q[1] == 20 && q[2] == 30 && q[3] == 40 && q[4] == 50 && q[5] == 60 && q[6] == 70 &&
                       q[7] == 80,
@@ -196,8 +202,8 @@ void main() {
         device->end_frame(false);
 
         // Render target: 64x64 color + D24S8 depth, clear, immediate quad, texture readback.
-        auto rt_color = device->create_texture(TextureDesc{64, 64, 1, Format::RGBA8, true, false});
-        auto rt_depth = device->create_texture(TextureDesc{64, 64, 1, Format::Depth24Stencil8, true, false});
+        auto rt_color = device->create_texture(target_desc(Format::RGBA8));
+        auto rt_depth = device->create_texture(target_desc(Format::Depth24Stencil8));
         auto rt = device->create_render_target(rt_color.get(), 0, rt_depth.get());
         check(rt->width() == 64 && rt->height() == 64, "render target size");
         check(rt->color_texture() == rt_color.get(), "render target color texture");
@@ -205,7 +211,7 @@ void main() {
         const StateSnapshot saved = device->save_state();
         device->set_render_target(rt.get());
         device->set_viewport({0, 0, 64, 64});
-        device->clear(true, true, false, 0xFF00FF00u, 1.0, 0);
+        device->clear(ClearPlanes::ColorDepth, 0xFF00FF00u);
         device->bind_pipeline(pipeline.get());
         device->set_texture(0, texture.get(), sampler);
         const Vertex small[4] = {
@@ -216,7 +222,7 @@ void main() {
         };
         device->draw_immediate(PrimitiveTopology::TriangleStrip, 4, small, sizeof(Vertex));
         {
-            TextureData data = rt_color->lock(0, true);
+            TextureData data = rt_color->lock(0, LockMode::Read);
             check(data.bits != nullptr, "render target readback lock");
             if (const uint8_t* p = static_cast<const uint8_t*>(data.bits)) {
                 check(p[0] == 255 && p[1] == 0 && p[2] == 0 && p[3] == 255, "render target top-left red");
@@ -233,7 +239,7 @@ void main() {
         // snapshot. Restoring must not dereference the freed objects.
         {
             const StateSnapshot active = device->save_state();
-            auto transient_texture = device->create_texture(TextureDesc{2, 2, 1, Format::RGBA8, false, false});
+            auto transient_texture = device->create_texture(TextureDesc{2, 2, 1, Format::RGBA8});
             device->set_texture(0, transient_texture.get(), sampler);
             const StateSnapshot with_texture = device->save_state();
             transient_texture.reset();
@@ -261,7 +267,7 @@ void main() {
 // Compiles and links every native GLSL shader pair with the interface bindings the game uses, so a
 // syntax or interface regression in shaders/gl/*.glsl fails here instead of at runtime.
 NFSU_TEST(render_gl_shaders_compile) {
-    nfsu::Window window("nfsu shader compile", 64, 64, false);
+    nfsu::Window window("nfsu shader compile", 64, 64);
     void* context = nfsu::platform::gl_create_context(window.handle());
     check(context != nullptr, "OpenGL context for shaders");
     if (!context) return;

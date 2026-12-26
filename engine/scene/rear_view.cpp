@@ -32,7 +32,7 @@ Mat4 rear_view_matrix(const Mat4& car) {
 Mat4 rear_view_projection() {
     ProjectionAngles a;
     a.half_x = kRearViewFov / 2;
-    a.half_y = int(kRearViewFov * kRearViewHeight / kRearViewWidth / 2);
+    a.half_y = kRearViewFov * kRearViewHeight / kRearViewWidth / 2;
     return projection_from_angles(a, kNear, kFar);
 }
 

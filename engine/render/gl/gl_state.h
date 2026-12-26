@@ -13,7 +13,6 @@
 #include "render/types.h"
 
 namespace nfsu::render::gl {
-
 class GlResourceObserver {
 public:
     virtual ~GlResourceObserver() = default;
@@ -29,19 +28,17 @@ public:
 
     void init(bool debug);
     void check(const char* where) const {
-        if (debug_) api_->gl_check(where, true);
+        if (debug_) api_->gl_check(where);
     }
     bool debug() const { return debug_; }
     const GlApi& api() const { return *api_; }
 
-    // ---- framebuffer ----
     void bind_draw_fbo(GLuint fbo);
     void bind_read_fbo(GLuint fbo);
     void bind_both_fbo(GLuint fbo);
     GLuint draw_fbo() const { return draw_fbo_; }
     GLuint read_fbo() const { return read_fbo_; }
 
-    // ---- fixed pipeline ----
     void set_viewport(int x, int y, int w, int h);
     void set_scissor(int x, int y, int w, int h);
     void set_scissor_enabled(bool on);
@@ -51,12 +48,11 @@ public:
     void set_blend(bool on, GLenum src, GLenum dst);
     void set_blend_color(float r, float g, float b, float a);
     void set_cull(CullMode mode);
-    void set_color_mask(bool r, bool g, bool b, bool a);
+    void set_color_mask(const ColorMask& mask);
     void set_clear_color(float r, float g, float b, float a);
     void set_clear_depth(double depth);
     void set_clear_stencil(int stencil);
 
-    // ---- program and resources ----
     void use_program(GLuint program) {
         if (program_known_ && program_ == program) return;
         call();

@@ -6,12 +6,6 @@
 namespace nfsu {
 namespace {
 
-constexpr uint32_t kFrameHash = 0x0000dbd4;  // string_hash("RVM"), 0x408610
-constexpr uint32_t kMaskHash = 0xcf29d0df;   // string_hash("RVM_MASK")
-
-// HUD pass 0x409eff..0x409f6a, 640 x 480: x 440 is the left edge of the target (u = 0), so the picture is mirrored.
-constexpr float kLeft = 200, kTop = 15, kRight = 440, kBottom = 95;
-
 struct Quad {
     float x0, y0, x1, y1;
     uint32_t color;
@@ -70,7 +64,7 @@ bool RearViewMirror::begin(GfxDevice* d) {
     saved_valid_ = true;
     d->set_render_target(target_.get());
     d->set_viewport({0, 0, kRearViewWidth, kRearViewHeight});
-    d->clear(true, true, true, 0xff000000, 1.0, 0);
+    d->clear(render::ClearPlanes::All, 0xff000000);
     return true;
 }
 

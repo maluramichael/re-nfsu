@@ -153,10 +153,16 @@ private:
     // Was Road_Segment.bin nicht hat: aus GLOBALB.BUN, sonst durchsichtig (siehe .cpp).
     void add_shared_textures(const std::string& data_dir);
     std::unique_ptr<Model> make_model(GfxDevice* device, const Solid& solid);
+    // One mesh of one road segment.
+    struct RoadMesh {
+        const Model& model;
+        Mat4 world;
+        WorldPass pass = WorldPass::Opaque;
+        GfxTexture* reflection = nullptr;  // set: a wet mesh, drawn with worldreflect
+    };
     void draw_road(GfxDevice* device, const RoadPass& road, const FeView& view) const;
-    // One road mesh with worldreflect.
-    void draw_wet(GfxDevice* device, const Model& model, GfxTexture* reflection, WorldPass pass, const Mat4& world,
-                  const FeView& view) const;
+    void draw_dry(GfxDevice* device, const RoadMesh& mesh, const FeView& view) const;
+    void draw_wet(GfxDevice* device, const RoadMesh& mesh, const FeView& view) const;
     float segment_x(int k, int sides) const;
 
     TextureCache textures_;

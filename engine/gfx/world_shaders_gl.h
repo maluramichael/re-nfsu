@@ -30,9 +30,16 @@ public:
     render::Buffer* params(Program p) const;
     render::Texture* headlight_ramp() const { return ramp_.get(); }
 
+    struct DrawState {
+        bool depth_test = true;
+        bool depth_write = true;
+        bool blend = false;
+        bool additive = false;
+        bool alpha_test = false;
+        render::CullMode cull = render::CullMode::None;
+    };
     // Returns a cached pipeline for the program, vertex stride (24, 36 or 60) and draw state.
-    render::Pipeline* pipeline(Program p, uint32_t stride, bool depth_test, bool depth_write, bool blend, bool additive,
-                               bool alpha_test, render::CullMode cull = render::CullMode::None);
+    render::Pipeline* pipeline(Program p, uint32_t stride, const DrawState& state);
 
     void upload_world_batch(const Mat4* clips, uint32_t count, float uv_shift_u, float uv_shift_v);
     void upload_headlight_batch(const Mat4* clips, const Mat4* lamp_clips, uint32_t count, float uv_shift_u,

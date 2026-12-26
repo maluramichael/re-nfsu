@@ -42,7 +42,7 @@ public:
     uint32_t mip_levels() const override { return levels_; }
     Format format() const override { return format_; }
     bool render_target() const override { return render_target_; }
-    TextureData lock(uint32_t level = 0, bool read_only = false) override;
+    TextureData lock(uint32_t level = 0, LockMode mode = LockMode::Write) override;
     void unlock(uint32_t level = 0) override;
 
     GLuint id() const { return id_; }
@@ -73,7 +73,7 @@ public:
     uint32_t mip_levels() const override { return levels_; }
     Format format() const override { return format_; }
     bool render_target() const override { return render_target_; }
-    TextureData lock(CubeFace face, uint32_t level = 0, bool read_only = false) override;
+    TextureData lock(CubeFace face, uint32_t level = 0, LockMode mode = LockMode::Write) override;
     void unlock(CubeFace face, uint32_t level = 0) override;
 
     GLuint id() const { return id_; }

@@ -21,6 +21,28 @@ namespace nfsu {
 // (0x40c910).
 constexpr uint32_t kDefaultAlphaHash = 0x66994f4a;
 
+inline bool is_block_format(PixelFormat f) {
+    return f == PixelFormat::DXT1 || f == PixelFormat::DXT3 || f == PixelFormat::DXT5;
+}
+
+// Calls upload(level, rows_of_pixels, row_bytes, rows) for each of the mip levels of the image (DXT: a row is a row of
+// blocks). false as soon as upload returns false.
+template <class Upload>
+bool for_each_mip(const TextureImage& img, uint32_t levels, Upload upload) {
+    const bool block = is_block_format(img.format);
+    size_t src = 0;
+    uint32_t w = img.width, h = img.height;
+    for (uint32_t level = 0; level < levels; ++level) {
+        const size_t level_bytes = mip_level_bytes(img.format, w, h);
+        const uint32_t rows = block ? (h + 3) / 4 : h;
+        if (!upload(level, img.pixels.data() + src, level_bytes / rows, rows)) return false;
+        src += level_bytes;
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+    }
+    return true;
+}
+
 // Texturen nach Namens-Hash. Unbekannte Hashes liefern eine weiße Ersatztextur (für Oberflächen und HUD, die
 // damit rechnen); Meshgruppen fragen vorher drawable().
 class TextureCache {
@@ -37,14 +59,17 @@ public:
     size_t size() const { return textures_.size(); }
 
 private:
-    GfxDevice* device_;
 #if NFSU_D3D9
-    std::unordered_map<uint32_t, ComPtr<IDirect3DTexture9>> textures_;
-    ComPtr<IDirect3DTexture9> fallback_;
+    using Handle = ComPtr<IDirect3DTexture9>;
 #else
-    std::unordered_map<uint32_t, std::unique_ptr<render::Texture>> textures_;
-    std::unique_ptr<render::Texture> fallback_;
+    using Handle = std::unique_ptr<render::Texture>;
 #endif
+    // Uploads the picture; empty if the device cannot create it. One per backend.
+    Handle create(const TextureImage& image) const;
+
+    GfxDevice* device_;
+    std::unordered_map<uint32_t, Handle> textures_;
+    Handle fallback_;
 };
 
 }  // namespace nfsu

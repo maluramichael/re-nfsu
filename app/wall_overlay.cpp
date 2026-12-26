@@ -36,17 +36,17 @@ WallOverlay::WallOverlay(const TrackCollision& collision) {
 
 WallOverlay::~WallOverlay() = default;
 
-void WallOverlay::draw(GfxDevice* device, const Mat4& view, const Mat4& projection, Vec3 center, float radius) const {
+void WallOverlay::draw(GfxDevice* device, const Window& window) const {
     std::vector<Vertex> visible;
-    const float r2 = radius * radius;
+    const float r2 = window.radius * window.radius;
     for (size_t i = 0; i + 1 < lines_.size(); i += 2) {
-        const float dx = lines_[i].x - center.x, dy = lines_[i].y - center.y;
+        const float dx = lines_[i].x - window.center.x, dy = lines_[i].y - window.center.y;
         if (dx * dx + dy * dy > r2) continue;
         visible.push_back(lines_[i]);
         visible.push_back(lines_[i + 1]);
     }
     if (visible.empty()) return;
-    draw_visible(device, visible, view, projection);
+    draw_visible(device, visible, window);
 }
 
 }  // namespace nfsu::app

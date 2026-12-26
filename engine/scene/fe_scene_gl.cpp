@@ -19,30 +19,14 @@ void FrontEndScene::draw(GfxDevice* device, const FeView& view) const {
     device->restore_state(saved);
 }
 
-void FrontEndScene::draw_road(GfxDevice* device, const RoadPass& road, const FeView& view) const {
-    const Mat4 view_projection = view.view * view.projection;
-    for (const WorldPass pass : {WorldPass::Opaque, WorldPass::Blended})
-        for (int k = 0; k <= 2 * road.sides; ++k) {
-            Mat4 world = Mat4::identity();
-            world.m[3][0] = segment_x(k, road.sides);
-            world.m[3][2] = kRoadZ;
-            for (const auto& m : *road.models) {
-                const bool wet =
-                    road.reflection && mesh_effect(m->mesh_flags()) == WorldEffect::Reflect && m->vertex_stride() == 24;
-                if (!wet) {
-                    m->draw(device, textures_, world, view.view, view.projection, &materials_, pass);
-                    continue;
-                }
-                (void)view_projection;
-                draw_wet(device, *m, road.reflection, pass, world, view);
-            }
-        }
+void FrontEndScene::draw_dry(GfxDevice* device, const RoadMesh& mesh, const FeView& view) const {
+    mesh.model.draw(device, textures_, mesh.world, view.view, view.projection, &materials_, mesh.pass);
 }
 
 // worldreflect: texel * vertex colour * 2 + wetness (vertex and texel alpha) * mirror image.
-void FrontEndScene::draw_wet(GfxDevice* device, const Model& model, GfxTexture* reflection, WorldPass pass,
-                             const Mat4& world, const FeView& view) const {
-    const Mat4 clip = world * view.view * view.projection;
+void FrontEndScene::draw_wet(GfxDevice* device, const RoadMesh& mesh, const FeView& view) const {
+    const Model& model = mesh.model;
+    const Mat4 clip = mesh.world * view.view * view.projection;
     shaders_->upload_world_batch(&clip, 1, 0.0f, 0.0f);
     const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
     model.bind_buffers(device);
@@ -50,15 +34,17 @@ void FrontEndScene::draw_wet(GfxDevice* device, const Model& model, GfxTexture* 
         const uint32_t hash = model.group_texture(g);
         const TextureMaterial* mat = materials_.find(hash);
         const bool blended = mat && mat->blend != TextureBlend::None;
-        if (blended != (pass == WorldPass::Blended)) continue;
-        const bool additive = mat && mat->blend == TextureBlend::Additive;
-        const bool alpha_test = mat && mat->alpha_test;
-        render::Pipeline* pipe = shaders_->pipeline(WorldShaders::Reflect, model.vertex_stride(), true, !blended,
-                                                    blended, additive, alpha_test);
+        if (blended != (mesh.pass == WorldPass::Blended)) continue;
+        WorldShaders::DrawState state;
+        state.depth_write = !blended;
+        state.blend = blended;
+        state.additive = mat && mat->blend == TextureBlend::Additive;
+        state.alpha_test = mat && mat->alpha_test;
+        render::Pipeline* pipe = shaders_->pipeline(WorldShaders::Reflect, model.vertex_stride(), state);
         device->bind_pipeline(pipe);
         device->set_constant_buffer(0, shaders_->params(WorldShaders::Reflect));
         device->set_texture(0, textures_.find(hash), wrap);
-        device->set_texture(1, reflection, wrap);
+        device->set_texture(1, mesh.reflection, wrap);
         model.draw_group(device, g);
     }
 }
@@ -69,7 +55,7 @@ void FrontEndScene::draw_reflection(GfxDevice* device, const FeView& view, const
     const render::StateSnapshot saved = device->save_state();
     device->set_render_target(shaders_->reflection_target());
     device->set_viewport({0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight});
-    device->clear(true, true, false, 0xff000000, 1.0, 0);
+    device->clear(render::ClearPlanes::ColorDepth, 0xff000000);
 
     draw_road(device, {&mirror_, kSideSides, nullptr}, view);
     if (draw_car) {
