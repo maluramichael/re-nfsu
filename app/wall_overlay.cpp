@@ -34,7 +34,9 @@ WallOverlay::WallOverlay(const TrackCollision& collision) {
     }
 }
 
-void WallOverlay::draw(IDirect3DDevice9* device, Vec3 center, float radius) const {
+WallOverlay::~WallOverlay() = default;
+
+void WallOverlay::draw(GfxDevice* device, const Mat4& view, const Mat4& projection, Vec3 center, float radius) const {
     std::vector<Vertex> visible;
     const float r2 = radius * radius;
     for (size_t i = 0; i + 1 < lines_.size(); i += 2) {
@@ -44,19 +46,7 @@ void WallOverlay::draw(IDirect3DDevice9* device, Vec3 center, float radius) cons
         visible.push_back(lines_[i + 1]);
     }
     if (visible.empty()) return;
-    const Mat4 identity = Mat4::identity();
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): D3DTS_WORLD ist 256, Makro des SDK
-    device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&identity));
-    device->SetTexture(0, nullptr);
-    device->SetRenderState(D3DRS_LIGHTING, FALSE);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
-    device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-    device->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE);
-    device->DrawPrimitiveUP(D3DPT_LINELIST, UINT(visible.size() / 2), visible.data(), sizeof(Vertex));
-    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-    device->SetRenderState(D3DRS_LIGHTING, TRUE);
+    draw_visible(device, visible, view, projection);
 }
 
 }  // namespace nfsu::app

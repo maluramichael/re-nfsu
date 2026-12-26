@@ -1,10 +1,13 @@
 #include "hud/hud_renderer.h"
+#if NFSU_D3D9
 #include "gfx/screen_states.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
+#include "gfx/color.h"
 #include "gfx/texture_cache.h"
 
 namespace nfsu::hud {
@@ -16,30 +19,17 @@ using frontend::ObjectData;
 using frontend::ObjectType;
 using frontend::Resource;
 namespace off = frontend::data_offset;
+using detail::CachedGlyph;
+using detail::Quad;
+using detail::StringLayout;
+using detail::Vertex;
 
-struct Vertex {
-    float x, y, z, rhw;
-    D3DCOLOR color;
-    float u, v;
-};
-constexpr DWORD kFvf = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
 constexpr float kScreenW = 640, kScreenH = 480;
 
-struct Quad {
-    IDirect3DTexture9* texture;
-    Vertex v[4];
-};
-
-struct DrawItem {
-    float depth;
-    int order;
-    std::vector<Quad> quads;
-};
-
 // Farbe B, G, R, A (0..255) -> D3DCOLOR (wie frontend/feng_renderer.cpp).
-D3DCOLOR to_d3d(const float c[4]) {
-    auto ch = [](float v) { return DWORD(std::lround(std::min(255.0f, std::max(0.0f, v)))); };
-    return D3DCOLOR_ARGB(ch(c[3]), ch(c[2]), ch(c[1]), ch(c[0]));
+Color to_d3d(const float c[4]) {
+    auto ch = [](float v) { return uint32_t(std::lround(std::min(255.0f, std::max(0.0f, v)))); };
+    return color_argb(ch(c[3]), ch(c[2]), ch(c[1]), ch(c[0]));
 }
 
 class Mapper {
@@ -47,7 +37,7 @@ public:
     // screen: Lage des virtuellen Schirms im Bildpuffer (gfx/viewport.h ui_rect, ein Faktor für beide Achsen).
     Mapper(const WorldTransform& w, const ScreenRect& area)
         : w_(w), ox_(area.x), oy_(area.y), sx_(area.w / kScreenW), sy_(area.h / kScreenH) {}
-    void put(Vertex& v, float ox, float oy, D3DCOLOR color, float u, float t) const {
+    void put(Vertex& v, float ox, float oy, Color color, float u, float t) const {
         const float x = w_.origin_x + w_.axis_x[0] * ox + w_.axis_y[0] * oy;
         const float y = w_.origin_y + w_.axis_x[1] * ox + w_.axis_y[1] * oy;
         v.x = ox_ + (x + kScreenW * 0.5f) * sx_ - 0.5f;
@@ -73,11 +63,11 @@ bool chain_visible(const HudScreen& s, int object) {
 }
 
 void image_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
-                 const ScreenRect& area, std::vector<Quad>& out) {
+                 const ScreenRect& area, float depth, int order, int& sequence, std::vector<Quad>& out) {
     const FengObject& o = s.package().objects[i];
     const ObjectData d = s.data(i);
-    IDirect3DTexture9* const fallback = a.textures->find(0);
-    IDirect3DTexture9* tex = fallback;
+    GfxTexture* const fallback = a.textures->find(0);
+    GfxTexture* tex = fallback;
     // Bild ohne Ressource (track_map_placeholder): nur Platzhalter, keine Textur, nicht gezeichnet (vermutet).
     if (o.resource < 0 && !s.player().state(i).texture_hash) return;
     if (o.resource >= 0 && size_t(o.resource) < s.package().resources.size()) {
@@ -85,13 +75,13 @@ void image_quads(const HudScreen& s, int i, const WorldTransform& w, const front
         if (r.kind == Resource::Texture) tex = a.textures->find(r.name_hash);
     }
     if (const uint32_t h = s.player().state(i).texture_hash) {
-        IDirect3DTexture9* code_tex = a.textures->find(h);
+        GfxTexture* code_tex = a.textures->find(h);
         if (code_tex != fallback) tex = code_tex;
     }
     const float hx = d.f(off::Size) * 0.5f, hy = d.f(off::Size + 1) * 0.5f;  // 0x4f6d10, 0x6cc7dc
     const float u0 = d.f(off::UpperLeft), v0 = d.f(off::UpperLeft + 1);
     const float u1 = d.f(off::LowerRight), v1 = d.f(off::LowerRight + 1);
-    D3DCOLOR col[4];
+    Color col[4];
     if (o.type == ObjectType::ColoredImage && o.data_dwords >= off::CornerColors + 16) {
         for (int k = 0; k < 4; ++k) {
             float c[4];
@@ -101,11 +91,14 @@ void image_quads(const HudScreen& s, int i, const WorldTransform& w, const front
             col[k] = to_d3d(c);
         }
     } else {
-        for (D3DCOLOR& c : col) c = to_d3d(w.color);
+        for (Color& c : col) c = to_d3d(w.color);
     }
     const Mapper m(w, area);
     Quad q;
     q.texture = tex;
+    q.depth = depth;
+    q.order = order;
+    q.sequence = sequence++;
     m.put(q.v[0], -hx, -hy, col[0], u0, v0);
     m.put(q.v[1], hx, -hy, col[1], u1, v0);
     m.put(q.v[2], hx, hy, col[2], u1, v1);
@@ -138,86 +131,100 @@ std::vector<std::u16string> split_lines(const std::u16string& text) {
 }
 
 void string_quads(const HudScreen& s, int i, const WorldTransform& w, const frontend::FengAssets& a,
-                  const ScreenRect& area, std::vector<Quad>& out) {
+                  const ScreenRect& area, float depth, int order, int& sequence, std::vector<Quad>& out,
+                  StringLayout& cache) {
     const FengObject& o = s.package().objects[i];
     if (o.resource < 0 || size_t(o.resource) >= s.package().resources.size() || !a.fonts) return;
     const Font* font = frontend::find_font(*a.fonts, s.package().resources[o.resource].name_hash);
     if (!font) return;
-    IDirect3DTexture9* tex = a.textures->find(font->texture_hash);
-    D3DSURFACE_DESC desc;
-    if (FAILED(tex->GetLevelDesc(0, &desc)) || desc.Width == 0 || desc.Height == 0) return;
-    const float tw = float(desc.Width), th = float(desc.Height);
+    GfxTexture* tex = a.textures->find(font->texture_hash);
+    uint32_t tex_w = 0, tex_h = 0;
+    texture_size(tex, tex_w, tex_h);
+    if (tex_w == 0 || tex_h == 0) return;
     const ObjectData d = s.data(i);
-    const std::vector<std::u16string> lines = split_lines(frontend::object_text(o, s.player().state(i), a.language));
-    const float step = font->line_height + float(o.leading);
-    const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
-    float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
     const float sx = d.f(off::Size), sy = d.f(off::Size + 1);
-    const D3DCOLOR color = to_d3d(w.color);
-    const Mapper m(w, area);
-    for (const std::u16string& line : lines) {
-        const float lw = font->line_width(line);
-        float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
-        for (char16_t c : line) {
-            const frontend::Glyph* g = font->find(c);
-            if (!g) continue;
-            if (g->width > 0 && g->height > 0) {
-                // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
-                const float x0 = x + g->x_offset, y0 = y + g->y_offset;
-                const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
-                const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
-                const float u0 = uv.u0, v0 = uv.v0, u1 = uv.u1, v1 = uv.v1;
-                Quad q;
-                q.texture = tex;
-                m.put(q.v[0], x0 * sx, y0 * sy, color, u0, v0);
-                m.put(q.v[1], x1 * sx, y0 * sy, color, u1, v0);
-                m.put(q.v[2], x1 * sx, y1 * sy, color, u1, v1);
-                m.put(q.v[3], x0 * sx, y1 * sy, color, u0, v1);
-                out.push_back(q);
+    const std::u16string text = frontend::object_text(o, s.player().state(i), a.language);
+    if (!cache.valid || cache.text != text || cache.font != font || cache.texture != tex || cache.sx != sx ||
+        cache.sy != sy || cache.justification != int(o.justification) || cache.leading != int(o.leading)) {
+        cache.text = text;
+        cache.font = font;
+        cache.texture = tex;
+        cache.sx = sx;
+        cache.sy = sy;
+        cache.justification = int(o.justification);
+        cache.leading = int(o.leading);
+        cache.glyphs.clear();
+        const float tw = float(tex_w), th = float(tex_h);
+        const std::vector<std::u16string> lines = split_lines(text);
+        const float step = font->line_height + float(o.leading);
+        const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
+        float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
+        for (const std::u16string& line : lines) {
+            const float lw = font->line_width(line);
+            float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
+            for (char16_t c : line) {
+                const frontend::Glyph* g = font->find(c);
+                if (!g) continue;
+                if (g->width > 0 && g->height > 0) {
+                    // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
+                    const float x0 = x + g->x_offset, y0 = y + g->y_offset;
+                    const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
+                    const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
+                    cache.glyphs.push_back({x0 * sx, y0 * sy, x1 * sx, y1 * sy, uv.u0, uv.v0, uv.u1, uv.v1});
+                }
+                x += g->advance;
             }
-            x += g->advance;
+            y += step;
         }
-        y += step;
+        cache.valid = true;
+    }
+    const Color color = to_d3d(w.color);
+    const Mapper m(w, area);
+    for (const CachedGlyph& g : cache.glyphs) {
+        Quad q;
+        q.texture = tex;
+        q.depth = depth;
+        q.order = order;
+        q.sequence = sequence++;
+        m.put(q.v[0], g.x0, g.y0, color, g.u0, g.v0);
+        m.put(q.v[1], g.x1, g.y0, color, g.u1, g.v0);
+        m.put(q.v[2], g.x1, g.y1, color, g.u1, g.v1);
+        m.put(q.v[3], g.x0, g.y1, color, g.u0, g.v1);
+        out.push_back(q);
     }
 }
-
 }  // namespace
 
 void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area) {
     if (!assets.textures) return;
-    std::vector<DrawItem> items;
+#if !NFSU_D3D9
+    if (!scratch_) scratch_ = std::make_unique<Scratch>();
+    std::vector<Quad>& quads = scratch_->quads;
+    std::vector<StringLayout>& strings = scratch_->strings;
+    strings.resize(screen.object_count());
+#else
+    std::vector<Quad> quads;
+    std::vector<StringLayout> strings(screen.object_count());
+#endif
+    quads.clear();
+    int sequence = 0;
     for (size_t i = 0; i < screen.object_count(); ++i) {
         const FengObject& o = screen.package().objects[i];
         if (o.type != ObjectType::Image && o.type != ObjectType::ColoredImage && o.type != ObjectType::String) continue;
         if (!chain_visible(screen, int(i))) continue;
         const WorldTransform w = screen.world(int(i));
         if (w.color[3] <= 0.5f) continue;  // 0x4f5d80 übergeht Objekte mit Alpha 0
-        DrawItem item{w.depth, int(i), {}};
         if (o.type == ObjectType::String)
-            string_quads(screen, int(i), w, assets, area, item.quads);
+            string_quads(screen, int(i), w, assets, area, w.depth, int(i), sequence, quads, strings[i]);
         else
-            image_quads(screen, int(i), w, assets, area, item.quads);
-        if (!item.quads.empty()) items.push_back(std::move(item));
+            image_quads(screen, int(i), w, assets, area, w.depth, int(i), sequence, quads);
     }
-    std::sort(items.begin(), items.end(), [](const DrawItem& a, const DrawItem& b) {
-        return a.depth != b.depth ? a.depth > b.depth : a.order > b.order;
+    std::sort(quads.begin(), quads.end(), [](const Quad& a, const Quad& b) {
+        if (a.depth != b.depth) return a.depth > b.depth;
+        if (a.order != b.order) return a.order > b.order;
+        return a.sequence < b.sequence;
     });
-
-    IDirect3DDevice9* d = device_;
-    set_screen_states(d, D3DTOP_MODULATE);
-    d->SetFVF(kFvf);
-    for (const DrawItem& item : items)
-        for (const Quad& q : item.quads) {
-            d->SetTexture(0, q.texture);
-            d->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, q.v, sizeof(Vertex));
-        }
-    d->SetTexture(0, nullptr);
-    d->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-    d->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    draw_quads(quads);
 }
 
 }  // namespace nfsu::hud

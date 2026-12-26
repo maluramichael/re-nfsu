@@ -13,19 +13,13 @@
 #include "core/hash.h"
 #include "core/log.h"
 #include "fx/effects_renderer.h"
-#include "gfx/shader.h"
 #include "gfx/world_shaders.h"
+#include "scene/fe_scene_detail.h"
 #include "scene/world_effects.h"
 
 namespace nfsu {
+using namespace fe_detail;
 namespace {
-constexpr float kDeg = 3.14159265f / 180.0f;
-constexpr float kSegment = 100.0f;  // Länge eines Segments in m (gemessen an TRFE_ROAD02_A .. 09_A)
-constexpr float kLoop = 200.0f;     // Schleifenlänge (0x4ae530)
-constexpr float kRoadZ = 0.291f;    // z-Versatz der Straße (0x4ae650)
-constexpr int kMainSides = 2;       // segments each side of the car in the main view (0x6fb048)
-constexpr int kSideSides = 1;       // in reflection and environment map (0x6fb04c, 0x6fb050)
-constexpr int kLampFlare = 9;       // flare type of the ceiling lamps
 
 Vec3 rotate_x(Vec3 v, float a) {
     const float c = std::cos(a), s = std::sin(a);
@@ -50,6 +44,10 @@ Vec3 lerp(Vec3 a, Vec3 b, float s) {
     return a + (b - a) * s;
 }
 
+}  // namespace
+
+namespace fe_detail {
+
 // Flares of the lights as seen by one camera (mode 0 main, 1 environment map, 2 mirror image).
 void add_flares(const FeView& view, int mode, const std::vector<fx::FlareLight>& lights,
                 std::vector<fx::FlareQuad>& out) {
@@ -65,16 +63,7 @@ void add_flares(const FeView& view, int mode, const std::vector<fx::FlareLight>&
     for (const fx::FlareLight& l : lights) fx::build_flare(l, fv, out);
 }
 
-// Fixed function with the camera of the view, unlit.
-void set_camera(IDirect3DDevice9* device, const FeView& view) {
-    setup_fixed_function(device);
-    device->SetVertexShader(nullptr);
-    device->SetPixelShader(nullptr);
-    device->SetRenderState(D3DRS_LIGHTING, FALSE);
-    device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
-    device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
-}
-}  // namespace
+}  // namespace fe_detail
 
 FeCameraParams FeCameraParams::orbit() {
     return {};
@@ -208,7 +197,7 @@ bool FeCarSwap::update(float dt, bool camera_ready) {
 
 FrontEndScene::~FrontEndScene() = default;
 
-FrontEndScene::FrontEndScene(IDirect3DDevice9* device, const std::string& data_dir) : textures_(device) {
+FrontEndScene::FrontEndScene(GfxDevice* device, const std::string& data_dir) : textures_(device) {
     const ChunkFile roads = ChunkFile::load(path_join(data_dir, "FrontEnd\\Road_Segment.bin"));
     textures_.add_all(load_texture_packs(roads));
     materials_.add_all(load_texture_materials(roads));
@@ -244,14 +233,13 @@ FrontEndScene::FrontEndScene(IDirect3DDevice9* device, const std::string& data_d
         environment_.empty() ? "nein" : "ja", lamp_markers_.size());
 }
 
-std::unique_ptr<Model> FrontEndScene::make_model(IDirect3DDevice9* device, const Solid& solid) {
+std::unique_ptr<Model> FrontEndScene::make_model(GfxDevice* device, const Solid& solid) {
     used_textures_.insert(used_textures_.end(), solid.texture_hashes.begin(), solid.texture_hashes.end());
     return std::make_unique<Model>(device, solid);
 }
 
 // Variants per render pass (0x4ada60): _Z for the reflection, _Y for the environment map; only piece 0 has them.
-void FrontEndScene::load_variants(IDirect3DDevice9* device, const std::vector<Solid>& solids,
-                                  const std::string& data_dir) {
+void FrontEndScene::load_variants(GfxDevice* device, const std::vector<Solid>& solids, const std::string& data_dir) {
     for (const auto& m : segment_) wet_ = wet_ || mesh_effect(m->mesh_flags()) == WorldEffect::Reflect;
     const auto markers = load_solid_markers(ChunkFile::load(path_join(data_dir, "FrontEnd\\FrontB.lzc")));
     for (const Solid& s : solids) {
@@ -301,74 +289,9 @@ void FrontEndScene::add_shared_textures(const std::string& data_dir) {
     }
 }
 
-void FrontEndScene::draw(IDirect3DDevice9* device, const FeView& view) const {
-    set_camera(device, view);  // kein Nebel im Frontend (Werte werden nie gelesen)
-    if (sky_) {
-        // Himmel zuerst mit Einheitsmatrix (CarOverlays_QueueByView, eigentlich der Himmel), ohne Tiefe.
-        device->SetRenderState(D3DRS_ZENABLE, FALSE);
-        sky_->draw(device, textures_, Mat4::identity(), &materials_);
-        device->SetRenderState(D3DRS_ZENABLE, TRUE);
-    }
-    draw_road(device, {&segment_, kMainSides, reflection_}, view.view * view.projection);
-}
-
 // Segment k at x = sides * 100 - frac - k * 100 (0x4ae530/0x4ae650): the road moves to -x, the car stands still.
 float FrontEndScene::segment_x(int k, int sides) const {
     return float(sides - k) * kSegment - std::fmod(motion_.position, kSegment);
-}
-
-void FrontEndScene::draw_road(IDirect3DDevice9* device, const RoadPass& road, const Mat4& view_projection) const {
-    for (const WorldPass pass : {WorldPass::Opaque, WorldPass::Blended})
-        for (int k = 0; k <= 2 * road.sides; ++k) {
-            Mat4 world = Mat4::identity();
-            world.m[3][0] = segment_x(k, road.sides);
-            world.m[3][2] = kRoadZ;
-            for (const auto& m : *road.models) {
-                const bool wet =
-                    road.reflection && mesh_effect(m->mesh_flags()) == WorldEffect::Reflect && m->vertex_stride() == 24;
-                if (!wet) {
-                    m->draw(device, textures_, world, &materials_, pass);
-                    continue;
-                }
-                shaders_->bind(device, WorldShaders::Reflect);
-                set_vs_matrix(device, 0, world * view_projection);
-                draw_wet(device, *m, road.reflection, pass);
-            }
-        }
-}
-
-// worldreflect: texel * vertex colour * 2 + wetness (vertex and texel alpha) * mirror image.
-void FrontEndScene::draw_wet(IDirect3DDevice9* device, const Model& model, IDirect3DTexture9* reflection,
-                             WorldPass pass) const {
-    device->SetVertexDeclaration(shaders_->world_declaration());
-    model.bind_buffers(device);
-    device->SetTexture(1, reflection);
-    for (DWORD stage = 0; stage < 2; ++stage)
-        for (const D3DSAMPLERSTATETYPE filter : {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER})
-            device->SetSamplerState(stage, filter, D3DTEXF_LINEAR);
-    for (const MeshGroup& g : model.groups()) {
-        const uint32_t hash = model.group_texture(g);
-        const TextureMaterial* mat = materials_.find(hash);
-        const bool blended = mat && mat->blend != TextureBlend::None;
-        if (blended != (pass == WorldPass::Blended)) continue;
-        device->SetRenderState(D3DRS_ALPHATESTENABLE, mat && mat->alpha_test ? TRUE : FALSE);
-        device->SetRenderState(D3DRS_ALPHAREF, 0xaa);
-        device->SetRenderState(D3DRS_ALPHABLENDENABLE, blended ? TRUE : FALSE);
-        device->SetRenderState(D3DRS_ZWRITEENABLE, blended ? FALSE : TRUE);
-        if (blended) {
-            device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-            device->SetRenderState(D3DRS_DESTBLEND,
-                                   mat->blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
-        }
-        device->SetTexture(0, textures_.find(hash));
-        model.draw_group(device, g);
-    }
-    device->SetTexture(1, nullptr);
-    device->SetVertexShader(nullptr);
-    device->SetPixelShader(nullptr);
-    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 
 std::vector<fx::FlareLight> FrontEndScene::lamps(int sides) const {
@@ -384,57 +307,11 @@ std::vector<fx::FlareLight> FrontEndScene::lamps(int sides) const {
     return out;
 }
 
-void FrontEndScene::draw_flares(IDirect3DDevice9* device, const FeView& view,
+void FrontEndScene::draw_flares(GfxDevice* device, const FeView& view,
                                 const std::vector<fx::FlareLight>& car_lights) const {
     std::vector<fx::FlareQuad> quads;
     add_flares(view, 0, lamps(kMainSides), quads);
     add_flares(view, 0, car_lights, quads);
-    flares_->draw_flares(device, quads, view.view * view.projection);
-}
-
-void FrontEndScene::draw_reflection(IDirect3DDevice9* device, const FeView& view,
-                                    const std::function<void()>& draw_car) {
-    reflection_ = nullptr;
-    if (!wet_ || mirror_.empty() || !shaders_->ensure_reflection_target(device)) return;
-    ComPtr<IDirect3DSurface9> old_target, old_depth;
-    device->GetRenderTarget(0, old_target.put());
-    device->GetDepthStencilSurface(old_depth.put());
-    D3DVIEWPORT9 old_viewport = {};
-    device->GetViewport(&old_viewport);
-    device->SetRenderTarget(0, shaders_->reflection_surface());
-    device->SetDepthStencilSurface(shaders_->reflection_depth());
-    const D3DVIEWPORT9 vp = {0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight, 0.0f, 1.0f};
-    device->SetViewport(&vp);
-    device->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xff000000, 1.0f, 0);
-
-    set_camera(device, view);
-    draw_road(device, {&mirror_, kSideSides, nullptr}, view.view * view.projection);
-    if (draw_car) {
-        setup_fixed_function(device);
-        draw_car();
-        device->SetVertexShader(nullptr);
-        device->SetPixelShader(nullptr);
-    }
-    // Lamp flares in mode 2: at the mirrored height (record +0x1c = -z), 0x6b6358/5c.
-    std::vector<fx::FlareLight> mirrored = lamps(kSideSides);
-    for (fx::FlareLight& l : mirrored) l.position.z = -l.position.z;
-    FeView target = view;
-    target.width = float(WorldShaders::kReflectionWidth);
-    std::vector<fx::FlareQuad> quads;
-    add_flares(target, 2, mirrored, quads);
-    flares_->draw_flares(device, quads, view.view * view.projection);
-
-    device->SetRenderTarget(0, old_target.get());
-    device->SetDepthStencilSurface(old_depth.get());
-    device->SetViewport(&old_viewport);
-    reflection_ = shaders_->reflection_texture();
-}
-
-void FrontEndScene::draw_environment(IDirect3DDevice9* device, const FeView& view) const {
-    set_camera(device, view);
-    draw_road(device, {&environment_, kSideSides, nullptr}, view.view * view.projection);
-    std::vector<fx::FlareQuad> quads;
-    add_flares(view, 1, lamps(kSideSides), quads);
     flares_->draw_flares(device, quads, view.view * view.projection);
 }
 

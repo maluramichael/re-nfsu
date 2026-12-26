@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/hash.h"
+#include "gfx/color.h"
 #include "gfx/texture_cache.h"
 #include "hud/hud_formulas.h"
 
@@ -173,7 +174,14 @@ MapVertex TrackMapView::project(float px, float py) const {
 }
 
 std::vector<MapVertex> TrackMapView::map_polygon(const HudState& state) const {
-    if (!row_->draw) return {};
+    std::vector<MapVertex> out;
+    map_polygon(state, out);
+    return out;
+}
+
+void TrackMapView::map_polygon(const HudState& state, std::vector<MapVertex>& out) const {
+    out.clear();
+    if (!row_->draw) return;
     float pu, pv;
     player_uv(state, pu, pv);
     float uv[4][2];
@@ -188,12 +196,21 @@ std::vector<MapVertex> TrackMapView::map_polygon(const HudState& state) const {
         v.alpha = float(ftol(v.alpha * row_->alpha));  // 0x58f4a2: Byte mal Zeile +0x34
         poly.push_back(v);
     }
-    return clip_to_rect(poly, clip_x0(), clip_y0(), clip_x1(), clip_y1());
+    out = clip_to_rect(poly, clip_x0(), clip_y0(), clip_x1(), clip_y1());
 }
 
 std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
     std::vector<MapIcon> out;
-    if (!row_->draw) return out;
+    icons(state, out);
+    return out;
+}
+
+void TrackMapView::icons(const HudState& state, std::vector<MapIcon>& out) const {
+    size_t used = 0;
+    if (!row_->draw) {
+        out.clear();
+        return;
+    }
     float pu, pv;
     player_uv(state, pu, pv);
     float uv[4][2];
@@ -234,7 +251,8 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
         const float rx = -fy, ry = fx;
         const float corner[4][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}};  // Ecken zu UV oben links .. unten links
         const float tuv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-        MapIcon icon;
+        if (used == out.size()) out.emplace_back();
+        MapIcon& icon = out[used];
         icon.texture = tex;
         for (int k = 0; k < 3; ++k) icon.bgr[k] = bgr[k];
         std::vector<MapVertex> poly;
@@ -248,7 +266,7 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
             poly.push_back(mv);
         }
         icon.poly = clip_to_rect(poly, clip_x0(), clip_y0(), clip_x1(), clip_y1());
-        if (!icon.poly.empty()) out.push_back(std::move(icon));
+        if (!icon.poly.empty()) ++used;
     };
     // Halbe Symbolgröße: Größe * 0.5 * 2 * (Zugabe + Halbe) (0x58f640: fVar1 = 2 * (+0x10 + map+0x70)).
     if (state.has_start_line && row_->rotate_icons) {
@@ -268,70 +286,7 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
             const uint8_t* col = c.followed ? kFollowedColor : (c.human ? kHumanColor : kOpponentColor);
             add(c.x, c.y, c.heading, row_->icon_size * hx, row_->icon_size * hy, marker, col);
         }
-    return out;
-}
-
-void TrackMapRenderer::draw(const TrackMapView& view, const HudState& state, const TextureCache& textures,
-                            uint32_t map_texture, const ScreenRect& screen) {
-    struct Vertex {
-        float x, y, z, rhw;
-        D3DCOLOR color;
-        float u, v;
-    };
-    const float sx = screen.w / 640.0f, sy = screen.h / 480.0f;
-    auto emit = [&](const std::vector<MapVertex>& poly, const uint8_t bgr[3], IDirect3DTexture9* tex) {
-        if (poly.size() < 3) return;
-        std::vector<Vertex> v(poly.size());
-        for (size_t i = 0; i < poly.size(); ++i) {
-            const MapVertex& p = poly[i];
-            v[i].x = screen.x + p.x * sx - 0.5f;
-            v[i].y = screen.y + p.y * sy - 0.5f;
-            v[i].z = 0;
-            v[i].rhw = p.q;  // perspektivisch richtige Interpolation von u, v (projektive Koordinaten in 0x58f090)
-            v[i].color = D3DCOLOR_ARGB(uint8_t(p.alpha), bgr[2], bgr[1], bgr[0]);
-            v[i].u = p.uq / p.q;
-            v[i].v = p.vq / p.q;
-        }
-        device_->SetTexture(0, tex);
-        device_->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, UINT(v.size() - 2), v.data(), sizeof(Vertex));
-    };
-    IDirect3DDevice9* d = device_;
-    d->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-    d->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    d->SetRenderState(D3DRS_LIGHTING, FALSE);
-    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-    d->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-    d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    d->SetVertexShader(nullptr);
-    d->SetPixelShader(nullptr);
-    // ePoly-Farbe 0x80 gilt als 1.0 (Vorgabe 0x80808080 in 0x40be70): MODULATE2X (vermutet, die Zustände
-    // aus 0x40f3d0 / 0x410550 sind nicht gelesen).
-    d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
-    d->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-    d->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-    d->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE2X);
-    d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-    d->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-    d->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-    d->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-    d->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-    d->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-    d->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-    const uint8_t grey[3] = {0x80, 0x80, 0x80};
-    emit(view.map_polygon(state), grey, textures.find(map_texture));
-    for (const MapIcon& icon : view.icons(state)) emit(icon.poly, icon.bgr, textures.find(icon.texture));
-    d->SetTexture(0, nullptr);
-    d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-    d->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-    d->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-    d->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    out.resize(used);
 }
 
 }  // namespace nfsu::hud

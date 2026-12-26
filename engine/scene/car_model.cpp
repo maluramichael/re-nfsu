@@ -18,7 +18,12 @@
 #include "gfx/car_environment.h"
 #include "gfx/car_mesh.h"
 #include "gfx/car_skin.h"
+#if NFSU_D3D9
 #include "gfx/shader.h"
+#else
+#include "gfx/native_render.h"
+#include "platform/os.h"
+#endif
 #include "gfx/texture_cache.h"
 
 namespace nfsu {
@@ -709,12 +714,7 @@ private:
     std::vector<uint32_t> marker_solids_;
 };
 
-// Schatten: Vertex wie world.efx (FVF XYZ | DIFFUSE | TEX1).
-struct ShadowVertex {
-    float x, y, z;
-    D3DCOLOR color;
-    float u, v;
-};
+using ShadowVertex = car_model_detail::ShadowVertex;
 
 }  // namespace
 
@@ -784,13 +784,6 @@ CarAssembly assemble_car(const CarCatalog& catalog, const std::string& car, cons
     return Builder(catalog, car, options).build();
 }
 
-CarScene CarScene::from_device(IDirect3DDevice9* device) {
-    CarScene s;
-    device->GetTransform(D3DTS_VIEW, reinterpret_cast<D3DMATRIX*>(&s.view));
-    device->GetTransform(D3DTS_PROJECTION, reinterpret_cast<D3DMATRIX*>(&s.projection));
-    return s;
-}
-
 Vec3 CarScene::eye() const {
     // v_Ansicht = v * R + t, also Auge = -t * R^T (R orthogonal, auch mit Determinante -1).
     const float t[3] = {view.m[3][0], view.m[3][1], view.m[3][2]};
@@ -824,7 +817,7 @@ Mat4 car_wheel_matrix(const CarPiece& piece, const CarWheelMount& mount, const C
     return piece.local * wheel * translation({0, mount.lateral, 0});
 }
 
-CarModel::CarModel(IDirect3DDevice9* device, TextureCache& textures, const CarAssembly& assembly)
+CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly& assembly)
     : car_(assembly.car),
       ground_offset_(assembly.ground_offset),
       bounds_min_(assembly.bounds_min),
@@ -832,8 +825,12 @@ CarModel::CarModel(IDirect3DDevice9* device, TextureCache& textures, const CarAs
       shadow_texture_(assembly.shadow_texture),
       shadow_texture_front_end_(assembly.shadow_texture_front_end),
       neon_(assembly.neon),
-      wheel_mounts_(assembly.wheel_mounts),
-      program_(make_car_program(device)) {
+      wheel_mounts_(assembly.wheel_mounts)
+#if NFSU_D3D9
+      ,
+      program_(make_car_program(device))
+#endif
+{
     textures.add_all(assembly.textures);
     for (const Solid& s : assembly.solids) meshes_.push_back(std::make_unique<CarMesh>(device, s));
     for (const CarPiece& p : assembly.pieces) pieces_.push_back({meshes_.at(p.solid).get(), p});
@@ -842,45 +839,63 @@ CarModel::CarModel(IDirect3DDevice9* device, TextureCache& textures, const CarAs
 
 CarModel::~CarModel() = default;
 
+#if NFSU_D3D9
 void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const {
     CarPose pose;
     pose.body = world;
     draw(device, textures, CarScene::from_device(device), pose);
 }
+#endif
 
-void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, const CarScene& scene,
-                    const CarPose& pose) const {
+void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const {
+#if NFSU_D3D9
     device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&scene.view));
     device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&scene.projection));
+#endif
     if (scene.shadow) draw_shadow(device, textures, scene, pose);
 
     // Lichtaufbau einmal je Auto in der Welt (PathB 0x542e40), dann je Teil in dessen Raum (0x542400, 0x542c20).
-    const HarmonicCoeffs world_sh = studio_harmonics_world(scene.forward(), scene.lighting);
+    const Vec3 forward = scene.forward();
+    if (!harmonics_valid_ || harmonics_forward_.x != forward.x || harmonics_forward_.y != forward.y ||
+        harmonics_forward_.z != forward.z || harmonics_lighting_ != scene.lighting) {
+        harmonics_world_ = studio_harmonics_world(forward, scene.lighting);
+        harmonics_forward_ = forward;
+        harmonics_lighting_ = scene.lighting;
+        harmonics_valid_ = true;
+    }
     const Vec3 eye = scene.eye();
-    std::vector<CarDrawParams> params(pieces_.size());
+    params_.resize(pieces_.size());
     for (size_t i = 0; i < pieces_.size(); ++i) {
         const CarPiece& info = pieces_[i].info;
         const Mat4 local =
             info.wheel >= 0 ? car_wheel_matrix(info, wheel_mounts_[info.wheel], pose.wheels[info.wheel]) : info.local;
-        CarDrawParams& p = params[i];
+        CarDrawParams& p = params_[i];
         p.world = local * pose.body;
         p.view = scene.view;
         p.projection = scene.projection;
         const Mat4 frame = rigid(p.world);
-        p.rig.harmonic = sh_to_local(world_sh, frame);
+        p.rig.harmonic = sh_to_local(harmonics_world_, frame);
         p.rig.local_eye = local_eye_position(frame, eye);
         p.reflections = scene.environment != nullptr;
     }
+#if NFSU_D3D9
     begin_car_pass(device, *program_, scene.environment ? scene.environment->texture() : nullptr);
+#else
+    const render::StateSnapshot saved = device->save_state();
+    begin_car_pass(device, scene.environment ? scene.environment->texture() : nullptr);
+#endif
     // Undurchsichtig vor durchsichtig (eigene Reihenfolge; die Warteschlange des Spiels sortiert nach Effekt und
     // Textur).
     for (bool translucent : {false, true})
         for (size_t i = 0; i < pieces_.size(); ++i)
-            pieces_[i].mesh->draw(device, textures, params[i], pieces_[i].info.looks, translucent);
+            pieces_[i].mesh->draw(device, textures, params_[i], pieces_[i].info.looks, translucent);
     end_car_pass(device);
+#if !NFSU_D3D9
+    device->restore_state(saved);
+#endif
 }
 
-void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& textures, const CarScene& scene,
+void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, const CarScene& scene,
                            const CarPose& pose) const {
     const bool front_end = scene.lighting == CarLightingScene::FrontEnd;
     // Ohne Schattentextur kein Schatten: 0x56ac62 sucht sie ohne Ersatz, Render springt bei 0 vorbei (0x56f22f).
@@ -899,7 +914,7 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
     const int alpha = std::min(
         254,
         std::max(0, static_cast<int>(up * (1.0f - lift) * (front_end ? kShadowAlphaFrontEnd : kShadowAlphaInGame))));
-    const D3DCOLOR color = (D3DCOLOR(alpha) << 24) | 0x808080;
+    const uint32_t color = (uint32_t(alpha) << 24) | 0x808080u;
 
     ShadowVertex v[16];
     for (int j = 0; j < 4; ++j)
@@ -922,57 +937,7 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
             for (uint16_t q : {a, b, d, a, d, c}) idx[n++] = q;
         }
 
-    // world.efx (Technik world_fixed): Farbe und Alpha = Textur * Vertexfarbe * 2, Alphablending, ohne Tiefenschreiben.
-    DWORD saved[8];
-    const D3DRENDERSTATETYPE states[8] = {D3DRS_LIGHTING,        D3DRS_ALPHABLENDENABLE, D3DRS_ZWRITEENABLE,
-                                          D3DRS_SRCBLEND,        D3DRS_DESTBLEND,        D3DRS_CULLMODE,
-                                          D3DRS_ALPHATESTENABLE, D3DRS_ZENABLE};
-    for (int i = 0; i < 8; ++i) device->GetRenderState(states[i], &saved[i]);
-    DWORD stage[6];
-    const D3DTEXTURESTAGESTATETYPE stage_states[6] = {D3DTSS_COLOROP, D3DTSS_COLORARG1, D3DTSS_COLORARG2,
-                                                      D3DTSS_ALPHAOP, D3DTSS_ALPHAARG1, D3DTSS_ALPHAARG2};
-    for (int i = 0; i < 6; ++i) device->GetTextureStageState(0, stage_states[i], &stage[i]);
-    DWORD addr_u, addr_v;
-    device->GetSamplerState(0, D3DSAMP_ADDRESSU, &addr_u);
-    device->GetSamplerState(0, D3DSAMP_ADDRESSV, &addr_v);
-
-    const Mat4 identity = Mat4::identity();
-    device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&identity));
-    device->SetRenderState(D3DRS_LIGHTING, FALSE);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-    device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
-    device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-    device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE2X);
-    device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-    // 0x56a130 setzt am Schattentexturobjekt +0x51 = 2 (vermutet Adressmodus CLAMP).
-    device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-    device->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-    if (shadow) {
-        device->SetTexture(0, textures.find(hash));
-        device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 16, 18, idx, D3DFMT_INDEX16, v, sizeof(ShadowVertex));
-    }
-    // Zweiter Durchgang über dasselbe Gitter: Unterbodenlicht (Render 0x56dc30, Schleife über Schatten und Neon).
-    const uint32_t glow = neon ? car_neon_argb(neon_, scene.time, up * (1.0f - lift)) : 0;
-    if (glow >> 24) {
-        for (ShadowVertex& sv : v) sv.color = glow;
-        if (neon_.additive) device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-        device->SetTexture(0, textures.find(neon_.texture));
-        device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 16, 18, idx, D3DFMT_INDEX16, v, sizeof(ShadowVertex));
-    }
-
-    for (int i = 0; i < 8; ++i) device->SetRenderState(states[i], saved[i]);
-    for (int i = 0; i < 6; ++i) device->SetTextureStageState(0, stage_states[i], stage[i]);
-    device->SetSamplerState(0, D3DSAMP_ADDRESSU, addr_u);
-    device->SetSamplerState(0, D3DSAMP_ADDRESSV, addr_v);
+    draw_shadow_batch(device, textures, scene, v, idx, shadow, neon, up, hash);
 }
 
 }  // namespace nfsu

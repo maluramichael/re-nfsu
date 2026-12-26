@@ -14,10 +14,10 @@
 #include "core/file.h"
 #include "core/hash.h"
 #include "core/log.h"
-#include "gfx/shader.h"
 #include "gfx/texture_cache.h"
 #include "gfx/world_shaders.h"
 #include "physics/track_collision.h"
+#include "scene/city_detail.h"
 
 namespace nfsu {
 namespace {
@@ -29,9 +29,6 @@ constexpr uint32_t kSkydomeEnvmapHash = 0x72923c81;  // "SKYDOME_ENVMAP"
 
 // Effect_BindHeadlightTextures 0x40e740 / 0x40e900: Texture_FindByHash("HEADLIGHTS"), liegt in GLOBALB.
 constexpr uint32_t kHeadlightsTextureHash = 0x28eefa9c;
-
-// RenderQueue_BindMaterial 0x40f43c: mov esi, 0xaa als ALPHAREF, wenn Texturrecord +0x55 == 1.
-constexpr DWORD kWorldAlphaRef = 0xaa;
 
 // Sektionen 2601..2699 sind Rennüberlagerungen je Strecke (Absperrungen, Startgrafik); 2600 gilt immer
 // (BuildWantedSet 0x444b50 nimmt 2600 fest, die Strecke ergänzt ihre über 0x34154, für 1001 nur 2601).
@@ -47,10 +44,6 @@ ChunkFile load_first(const std::string& dir, std::initializer_list<const char*> 
     throw std::runtime_error("keine der Dateien gefunden in " + dir + ": " + *names.begin());
 }
 
-Vec3 row3(const Mat4& m, int r) {
-    return {m.m[r][0], m.m[r][1], m.m[r][2]};
-}
-
 float box_distance(Vec3 p, Vec3 lo, Vec3 hi) {
     const float dx = std::max(std::max(lo.x - p.x, 0.0f), p.x - hi.x);
     const float dy = std::max(std::max(lo.y - p.y, 0.0f), p.y - hi.y);
@@ -58,64 +51,22 @@ float box_distance(Vec3 p, Vec3 lo, Vec3 hi) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// Starre Umkehrung (Drehung + Verschiebung, wie Matrix_InvertRigid 0x40bc10), für LocalEyePos.
-Vec3 to_local(const Mat4& world, Vec3 p) {
-    const Vec3 d = p - row3(world, 3);
-    return {dot(d, row3(world, 0)) / std::max(1e-6f, dot(row3(world, 0), row3(world, 0))),
-            dot(d, row3(world, 1)) / std::max(1e-6f, dot(row3(world, 1), row3(world, 1))),
-            dot(d, row3(world, 2)) / std::max(1e-6f, dot(row3(world, 2), row3(world, 2)))};
-}
-
-WorldShaders::Program program_of(WorldEffect e) {
-    switch (e) {
-        case WorldEffect::Headlight:
-            return WorldShaders::Headlight;
-        case WorldEffect::Reflect:
-            return WorldShaders::Reflect;
-        case WorldEffect::HeadlightReflect:
-            return WorldShaders::HeadlightReflect;
-        case WorldEffect::Bone:
-            return WorldShaders::Bone;
-        default:
-            return WorldShaders::World;  // Platz 5 (car.efx) kommt in der Stadt nicht vor
-    }
-}
-
-void set_sampler(IDirect3DDevice9* d, DWORD stage, D3DTEXTUREADDRESS address) {
-    d->SetSamplerState(stage, D3DSAMP_ADDRESSU, address);
-    d->SetSamplerState(stage, D3DSAMP_ADDRESSV, address);
-    d->SetSamplerState(stage, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-    d->SetSamplerState(stage, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-    d->SetSamplerState(stage, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-}
-
-struct FlareVertex {
-    float x, y, z;
-    D3DCOLOR color;
-    float u, v;
-};
+using city_detail::FlareVertex;
+using city_detail::program_of;
+using city_detail::row3;
+using city_detail::to_local;
 
 }  // namespace
 
-// Was ein Bild über alle Durchgänge braucht.
-struct City::FrameState {
-    const TextureCache* textures = nullptr;
-    WorldRenderOptions options;
-    Mat4 view_projection;
-    bool headlight = false;
-    Mat4 headlight_vp;
-    IDirect3DTexture9* headlight_texture = nullptr;
-    IDirect3DTexture9* reflection = nullptr;
-    float seconds = 0;
-    Vec3 eye;
-    FlareView flare_view;
-};
-
-City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& stream_path) {
+City::City(GfxDevice* device, TextureCache& textures, const std::string& stream_path) {
     shaders_ = std::make_unique<WorldShaders>(device, headlight_ramp_texels());
     load_block(device, textures, ChunkFile::load(stream_path));
+#if !NFSU_D3D9
+    pack_.build(device);
+#endif
     resolve_models();
     count_missing_textures(textures);
+    build_group_cache(textures);
     log_line(
         "Stadt %s (ohne Strecke): %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
         "%u Texturen fehlen",
@@ -123,7 +74,7 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
         unsigned(placement_count_), unsigned(missing_textures_.size()));
 }
 
-City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& data_dir, int track_id) {
+City::City(GfxDevice* device, TextureCache& textures, const std::string& data_dir, int track_id) {
     shaders_ = std::make_unique<WorldShaders>(device, headlight_ramp_texels());
     const std::string tracks = path_join(data_dir, "Tracks");
     const std::string id = std::to_string(track_id);
@@ -165,8 +116,12 @@ City::City(IDirect3DDevice9* device, TextureCache& textures, const std::string& 
                    ChunkFile::from_bytes(read_file_range(files[row.file_index], row.offset, row.size), row.name));
         ++blocks;
     }
+#if !NFSU_D3D9
+    pack_.build(device);
+#endif
     resolve_models();
     count_missing_textures(textures);
+    build_group_cache(textures);
     load_lamps(trackb);
     log_line(
         "Stadt %s (Strecke %d, %s): %u Blöcke, %u Sektionen, %u Modelle (%u Formate offen), %u Platzierungen, "
@@ -184,7 +139,7 @@ bool City::section_wanted(int16_t id) const {
     return std::find(stream_.always.begin(), stream_.always.end(), id) != stream_.always.end();
 }
 
-void City::load_block(IDirect3DDevice9* device, TextureCache& textures, const ChunkFile& file) {
+void City::load_block(GfxDevice* device, TextureCache& textures, const ChunkFile& file) {
     textures.add_all(load_texture_packs(file));
     materials_.add_all(load_texture_materials(file));
     for (TextureAnimation& a : load_texture_animations(file)) animations_.push_back(std::move(a));
@@ -195,7 +150,13 @@ void City::load_block(IDirect3DDevice9* device, TextureCache& textures, const Ch
             if (s.vertex_count) ++unsupported_;  // ohne Vertices: Platzhalter wie "__DELETEME"
             continue;
         }
-        models_.emplace(s.hash, std::make_unique<Model>(device, s));
+#if NFSU_D3D9
+        auto model = std::make_unique<Model>(device, s);
+#else
+        auto model = std::make_unique<Model>(device, s, false);
+        pack_.add(model.get(), s);
+#endif
+        models_.emplace(s.hash, std::move(model));
     }
 
     const std::vector<ScenerySection> sections = load_scenery_sections(file);
@@ -272,6 +233,28 @@ void City::count_missing_textures(const TextureCache& textures) {
     used_texture_count_ = seen.size();
 }
 
+void City::build_group_cache(const TextureCache& textures) {
+    group_cache_.clear();
+    group_cache_.reserve(models_.size());
+    for (const auto& entry : models_) {
+        const Model& model = *entry.second;
+        CachedModel cached;
+        cached.base_effect = mesh_effect(model.mesh_flags());
+#if !NFSU_D3D9
+        const WorldPack::ModelRange range = pack_.locate(&model);
+        cached.bucket = uint8_t(range.bucket);
+        cached.packed_index_base = range.index_base;
+#endif
+        for (const MeshGroup& g : model.groups()) {
+            const uint32_t texture_hash = model.group_texture(g);
+            const TextureMaterial* mat = materials_.find(texture_hash);
+            cached.groups.push_back(CachedGroup{&g, mat, texture_hash, mat && mat->blend != TextureBlend::None,
+                                                textures.drawable(texture_hash)});
+        }
+        group_cache_.emplace(&model, std::move(cached));
+    }
+}
+
 void City::load_lamps(const ChunkFile& trackb) {
     // Gespiegelte Höhe je Lampe (0x5447c0 beim ersten Zeichnen über GroundQuery__FindSurfaceBelow 0x440a40).
     const TrackCollision collision = TrackCollision::load(trackb);
@@ -303,12 +286,14 @@ size_t City::lamp_count() const {
     return n;
 }
 
-IDirect3DTexture9* City::reflection_texture() const {
+GfxTexture* City::reflection_texture() const {
     return shaders_ ? shaders_->reflection_texture() : nullptr;
 }
 
 void City::release_device_resources() {
     if (shaders_) shaders_->release_default_pool();
+    reflection_valid_ = false;
+    reflection_frame_ = 0;
 }
 
 void City::update_texture_animation(float seconds) {
@@ -358,98 +343,74 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
     }
 }
 
-void City::draw_items(IDirect3DDevice9* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
-                      bool reflection_pass) {
-    int program = -1;
-    const Mat4* bound_world = nullptr;
-    const Model* bound_model = nullptr;
+void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
+                      bool reflection_pass, bool depth_test, bool depth_write) {
+    commands_.clear();
     for (const DrawItem& d : items) {
         const Model& m = *d.model;
-        const WorldEffect effect = remap_effect(mesh_effect(m.mesh_flags()), d.in_headlight && f.headlight, f.options);
+        const auto cache_it = group_cache_.find(&m);
+        if (cache_it == group_cache_.end()) continue;
+        const CachedModel& cached = cache_it->second;
+        const WorldEffect effect = remap_effect(cached.base_effect, d.in_headlight && f.headlight, f.options);
         const WorldShaders::Program prog = program_of(effect);
-        for (const MeshGroup& g : m.groups()) {
-            const uint32_t hash = m.group_texture(g);
-            const TextureMaterial* mat = materials_.find(hash);
-            const TextureBlend blend = mat ? mat->blend : TextureBlend::None;
-            if ((blend != TextureBlend::None) != (pass == WorldPass::Blended)) continue;
+        for (const CachedGroup& cg : cached.groups) {
+            if (cg.blended != (pass == WorldPass::Blended)) continue;
             // Unbekannte Textur oder DEFAULTALPHA: nicht zeichnen. Geprüft wird der Hash des Solids, nicht das Bild
             // der Texturanimation (das Spiel prüft den Eintrag beim Einreihen).
-            if (!f.textures->drawable(hash)) {
+            if (!cg.drawable) {
                 ++stats_.groups_without_texture;
                 continue;
             }
-
-            if (int(prog) != program) {
-                shaders_->bind(device, prog);
-                program = int(prog);
-                bound_world = nullptr;
-                // Sampler wie die sampler_state-Blöcke der .efx.
-                set_sampler(device, 0, D3DTADDRESS_WRAP);
-                if (prog == WorldShaders::Reflect) {
-                    device->SetTexture(1, reflection_pass ? nullptr : f.reflection);
-                    set_sampler(device, 1, D3DTADDRESS_WRAP);
-                } else if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect) {
-                    device->SetTexture(1, f.headlight_texture);
-                    set_sampler(device, 1, D3DTADDRESS_CLAMP);
-                    device->SetTexture(2, shaders_->headlight_ramp());
-                    set_sampler(device, 2, D3DTADDRESS_CLAMP);
-                    if (prog == WorldShaders::HeadlightReflect) {
-                        device->SetTexture(3, reflection_pass ? nullptr : f.reflection);
-                        set_sampler(device, 3, D3DTADDRESS_WRAP);
-                    }
-                    set_ps_vector(device, 0, kHeadlightColor[0], kHeadlightColor[1], kHeadlightColor[2],
-                                  kHeadlightColor[3]);
-                }
-            }
-            if (&m != bound_model) {
-                m.bind_buffers(device);
-                device->SetVertexDeclaration(m.skinned()               ? shaders_->bone_declaration()
-                                             : m.vertex_stride() == 36 ? shaders_->lit_declaration()
-                                                                       : shaders_->world_declaration());
-                bound_model = &m;
-            }
-            if (d.world != bound_world) {
-                set_vs_matrix(device, 0, *d.world * f.view_projection);  // 0x410400: Welt * Ansicht +0x80
-                if (prog == WorldShaders::Headlight || prog == WorldShaders::HeadlightReflect)
-                    set_vs_matrix(device, 5, headlight_texture_matrix(*d.world, f.headlight_vp));
-                if (prog == WorldShaders::Bone) {
-                    // Ruhehaltung: alle Knochen Einheitsmatrix. HarmonicCoeff, DiffuseMin und DiffuseRange setzt
-                    // im Spiel CarRender_LitBodyPathA (0x446730) aus Lichtern der Strecke; hier Annahme:
-                    // gleichmäßiges Grau 0.5, damit Licht * Textur * 2 die Textur ergibt.
-                    const Vec3 le = to_local(*d.world, f.eye);
-                    set_vs_vector(device, 4, le.x, le.y, le.z, 1);
-                    set_vs_vector(device, 5, 0.5f, 0.5f, 0.5f, 0.5f);
-                    for (UINT r = 6; r < 15; ++r) set_vs_vector(device, r, 0, 0, 0, 0);
-                    set_vs_vector(device, 15, 1, 1, 1, 0.5f);
-                    set_vs_vector(device, 16, 0, 0, 0, 0);
-                    for (UINT b = 0; b < 16; ++b) set_vs_matrix(device, 17 + b * 4, Mat4::identity());
-                }
-                bound_world = d.world;
-            }
-            // RenderQueue_BindMaterial 0x40f3d0: Alphatest, Mischen, Tiefe schreiben, UV-Verschiebung.
-            device->SetRenderState(D3DRS_ALPHATESTENABLE, mat && mat->alpha_test ? TRUE : FALSE);
-            device->SetRenderState(D3DRS_ALPHAREF, kWorldAlphaRef);
-            if (pass == WorldPass::Blended) {
-                device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-                device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-                device->SetRenderState(D3DRS_DESTBLEND,
-                                       blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
-            }
-            if (prog == WorldShaders::World || prog == WorldShaders::Headlight) {
-                // Nur Plätze 0 und 1 haben TextureOffset (0x40f590: cmp [effect], 0 / 1).
-                UvOffset o;
-                if (mat && f.options.texture_animation) o = texture_scroll(*mat, f.seconds);
-                set_vs_vector(device, 4, o.u, o.v, 0, 0);
-            }
-            auto remap = texture_remap_.find(hash);
-            device->SetTexture(0, f.textures->find(remap != texture_remap_.end() ? remap->second : hash));
-            m.draw_group(device, g);
-            ++stats_.groups_by_effect[size_t(effect)];
+            DrawCommand command;
+            command.model = &m;
+            command.world = d.world;
+            command.group = cg.group;
+            command.material = cg.material;
+            command.texture_hash = cg.texture_hash;
+            command.effect = effect;
+            command.program = uint8_t(prog);
+            command.sequence = uint32_t(commands_.size());
+#if !NFSU_D3D9
+            command.bucket = cached.bucket;
+            command.packed_index_base = cached.packed_index_base;
+#endif
+            commands_.push_back(command);
         }
     }
+
+    // Undurchsichtige Flächen dürfen umsortiert werden; nach Programm, Effekt, Modell, Textur und Welt gruppiert
+    // sinken Programm-, Puffer- und Texturwechsel. Unter macOS/Linux kommt der Stride-Bucket vor dem Modell dazu,
+    // weil die gepackten Puffer nur beim Bucket-Wechsel gebunden werden. Gemischte Flächen behalten ihre
+    // Reihenfolge.
+    if (pass == WorldPass::Opaque) {
+#if NFSU_D3D9
+        std::stable_sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
+            if (a.program != b.program) return a.program < b.program;
+            if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
+            if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
+            if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
+            if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
+            return false;
+        });
+#else
+        // std::sort avoids stable_sort's temporary allocation; the sequence tie-breaker keeps the
+        // original order for equal keys, so groups of one placement stay adjacent and share uploads.
+        std::sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
+            if (a.program != b.program) return a.program < b.program;
+            if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
+            if (a.bucket != b.bucket) return a.bucket < b.bucket;
+            if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
+            if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
+            if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
+            return a.sequence < b.sequence;
+        });
+#endif
+    }
+
+    render_commands(device, f, pass, reflection_pass, depth_test, depth_write);
 }
 
-void City::draw_sky(IDirect3DDevice9* device, const FrameState& f, const CityView& view) {
+void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view) {
     // Kuppel mit 6.256 m Radius um (-692, 2132, 0): eigene ferne Projektion, ohne Tiefe, vor allem anderen.
     Mat4 proj = view.projection;
     const float zn = 1.0f, zf = 20000.0f;
@@ -458,18 +419,23 @@ void City::draw_sky(IDirect3DDevice9* device, const FrameState& f, const CityVie
     FrameState sky = f;
     sky.view_projection = view.view * proj;
     sky.headlight = false;
+    const std::vector<DrawItem> items = {{sky_, &sky_world_, false}};
+#if NFSU_D3D9
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    const std::vector<DrawItem> items = {{sky_, &sky_world_, false}};
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     draw_items(device, sky, items, WorldPass::Opaque, false);
     draw_items(device, sky, items, WorldPass::Blended, false);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+#else
+    draw_items(device, sky, items, WorldPass::Opaque, false, false, false);
+    draw_items(device, sky, items, WorldPass::Blended, false, false, false);
+#endif
 }
 
-size_t City::draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int boundary, int mode) {
+size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode) {
     // LampFlares_Draw 0x544f30: Grenzpolygon der Kamera, dessen Sichtliste; je Sektion mit id % 100 < 10 einmal
     // (0x544e90, Merker +0 der Tabelle 0x740b50), Quader der Sektion gegen die Sichtpyramide, dann jeder Record.
     // Außerhalb aller Polygone zeichnet das Spiel keine Lampen (iVar2 == 0).
@@ -499,43 +465,12 @@ size_t City::draw_lamp_flares(IDirect3DDevice9* device, const FrameState& f, int
     if (textures.empty()) return 0;
     // 0x5443f0 -> 0x40c300: world.efx (der Effekt ist vorher gewählt), Einheitsmatrix, Material der Flare-Textur
     // (HEADLIGHTGLOW: +0x56 = 2 additiv, +0x55 = 2 ohne Alphatest), Fächer aus 2 Dreiecken.
-    shaders_->bind(device, WorldShaders::World);
-    device->SetVertexDeclaration(shaders_->world_declaration());
-    set_sampler(device, 0, D3DTADDRESS_WRAP);
-    set_vs_matrix(device, 0, f.view_projection);
-    set_vs_vector(device, 4, 0, 0, 0, 0);
-    for (size_t k = 0; k < textures.size(); ++k) {
-        const TextureMaterial* mat = materials_.find(textures[k]);
-        const TextureBlend blend = mat ? mat->blend : TextureBlend::Additive;
-        device->SetRenderState(D3DRS_ALPHATESTENABLE, mat && mat->alpha_test ? TRUE : FALSE);
-        device->SetRenderState(D3DRS_ALPHABLENDENABLE, blend != TextureBlend::None ? TRUE : FALSE);
-        device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-        device->SetRenderState(D3DRS_DESTBLEND, blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
-        device->SetTexture(0, f.textures->find(textures[k]));
-        device->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, &verts[k * 4], sizeof(FlareVertex));
-    }
+    draw_lamp_batches(device, f, verts, textures);
     return textures.size();
 }
 
-void City::restore_fixed_pipeline(IDirect3DDevice9* device) {
-    unbind_shaders(device);
-    for (DWORD s = 1; s < 4; ++s) {
-        device->SetTexture(s, nullptr);
-        device->SetSamplerState(s, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-        device->SetSamplerState(s, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-    }
-    device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    device->SetRenderState(D3DRS_ALPHAREF, 0x40);
-    device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-}
-
-void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const CityView& view) {
+void City::draw(GfxDevice* device, const TextureCache& textures, const CityView& view) {
     stats_ = CityDrawStats{};
-    device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view.view));
-    device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&view.projection));
 
     FrameState f;
     f.textures = &textures;
@@ -591,97 +526,7 @@ void City::draw(IDirect3DDevice9* device, const TextureCache& textures, const Ci
     stats_.placements = items_.size();
     for (const DrawItem& d : items_) stats_.headlight_placements += d.in_headlight ? 1 : 0;
 
-    device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-    device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
-
-    // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 wählen und schwarz löschen (SceneRTSelect 0x40abd0:
-    //    Clear(0, 0, 7, 0xff000000, 1.0, 0)). Bei ROADREFLECTION >= 2 Welt und Autos, dann Lampen-Flares (Modus 2).
-    if (view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device)) {
-        ComPtr<IDirect3DSurface9> old_target, old_depth;
-        device->GetRenderTarget(0, old_target.put());
-        device->GetDepthStencilSurface(old_depth.put());
-        D3DVIEWPORT9 old_vp = {};
-        device->GetViewport(&old_vp);
-        device->SetRenderTarget(0, shaders_->reflection_surface());
-        device->SetDepthStencilSurface(shaders_->reflection_depth());
-        const D3DVIEWPORT9 vp = {0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight, 0.0f, 1.0f};
-        device->SetViewport(&vp);
-        device->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, 0xff000000, 1.0f, 0);
-
-        FrameState rf = f;
-        rf.headlight = false;  // Flag 0x200 gilt nur beim Einreihen der Spieleransicht
-        if (view.options.road_reflection > 1) {
-            reflected_items_.clear();
-            collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal,
-                    reflected_items_, nullptr, nullptr, nullptr);
-            stats_.reflected_placements = reflected_items_.size();
-            device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-            device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-            draw_items(device, rf, reflected_items_, WorldPass::Opaque, true);
-            device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-            draw_items(device, rf, reflected_items_, WorldPass::Blended, true);
-            device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-            device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-            if (view.draw_reflected_cars) {
-                restore_fixed_pipeline(device);
-                view.draw_reflected_cars(device);
-            }
-        }
-        device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-        stats_.reflected_flares = draw_lamp_flares(device, rf, b, 2);
-        device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-        device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-
-        device->SetRenderTarget(0, old_target.get());
-        device->SetDepthStencilSurface(old_depth.get());
-        device->SetViewport(&old_vp);
-        f.reflection = shaders_->reflection_texture();
-    }
-
-    // 2. Spieleransicht: Himmel, Welt (undurchsichtig, dann gemischt ohne Tiefe schreiben), Lampen-Flares ohne
-    //    Tiefe schreiben (0x409a55.., ZWRITE 0 um LampFlares_Draw).
-    if (view.sky && sky_ && has_track_) {
-        draw_sky(device, f, view);
-        stats_.sky = true;
-    }
-    device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    draw_items(device, f, items_, WorldPass::Opaque, false);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    draw_items(device, f, items_, WorldPass::Blended, false);
-    // 0x409580: nach der Welt die Autos (DrawRaceCarList, DrawShowcaseCarList), dann Emitter und Partikel, zuletzt
-    // die Flares. Zeichnet der Aufrufer die Autos erst nach draw, verdecken sie Flares davor.
-    if (view.draw_cars) {
-        restore_fixed_pipeline(device);
-        view.draw_cars(device);
-        device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-        device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
-    }
-    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    const std::function<void()> lamps = [&] { stats_.flares = draw_lamp_flares(device, f, b, 0); };
-    if (view.flare_layer)
-        view.flare_layer(lamps);
-    else
-        lamps();
-
-    // Zustand für nachfolgende Zeichner (Auto) zurücksetzen.
-    restore_fixed_pipeline(device);
-    if (!keep_device_resources_) shaders_->release_default_pool();
-}
-
-void City::draw(IDirect3DDevice9* device, const TextureCache& textures, Vec3 eye, float max_distance) {
-    CityView v;
-    device->GetTransform(D3DTS_VIEW, reinterpret_cast<D3DMATRIX*>(&v.view));
-    device->GetTransform(D3DTS_PROJECTION, reinterpret_cast<D3DMATRIX*>(&v.projection));
-    D3DVIEWPORT9 vp = {};
-    device->GetViewport(&vp);
-    v.viewport_width = float(vp.Width);
-    v.eye = eye;
-    // Mat4::look_at legt die Blickachse in die dritte Spalte.
-    v.forward = normalize({v.view.m[0][2], v.view.m[1][2], v.view.m[2][2]});
-    v.flags = player_view_flags(false);
-    v.max_distance = max_distance;
-    draw(device, textures, v);
+    draw_renderer(device, textures, view, f, frustum, ids, b, focal);
 }
 
 float City::height_near(Vec3 p) const {

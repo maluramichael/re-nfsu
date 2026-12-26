@@ -42,7 +42,7 @@ public:
     void release_device_resources() override;
     bool captures_mouse() const override { return !paused_ && !post_; }
     void observe(autopilot::Scene& scene) const override;
-    D3DCOLOR clear_color() const override { return City::clear_color(); }
+    Color clear_color() const override { return City::clear_color(); }
 
 private:
     void log_events();
@@ -50,11 +50,11 @@ private:
     void update_hud(float dt);
     // The mirror never shows the player's own car (0x5710a4), the other passes not from inside it (inside_car).
     enum class CarPass { World, Reflection, Mirror };
-    void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, CarPass pass) const;
+    void draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass) const;
     bool mirror_shown() const;
-    void draw_mirror(IDirect3DDevice9* d3d, const CarScene& scene);
-    void draw_traffic(IDirect3DDevice9* d3d, const CarScene& scene, bool reflected) const;
-    void load_traffic(IDirect3DDevice9* d3d);
+    void draw_mirror(GfxDevice* d3d, const CarScene& scene);
+    void draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const;
+    void load_traffic(GfxDevice* d3d);
     void add_input_sources();  // Tastatur und Joystick mit der Belegung aus den Einstellungen
     void pause();
     void resume();
@@ -83,7 +83,9 @@ private:
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
     std::unique_ptr<CarEnvironment> environment_;    // D3DPOOL_DEFAULT, wird nach einem Reset neu angelegt
-    RearViewMirror mirror_;                          // D3DPOOL_DEFAULT
+#if !NFSU_D3D9
+#endif
+    RearViewMirror mirror_;  // D3DPOOL_DEFAULT
     std::unique_ptr<ChaseCamera> chase_;
     std::unique_ptr<fx::RaceEffects> fx_;
     std::unique_ptr<hud::Hud> hud_;
@@ -92,6 +94,7 @@ private:
     PlayerInput input_;
     VehicleControls controls_;
     audio::RaceSoundInput sound_;  // sammelt die Ereignisse eines Bilds
+    std::vector<fx::EffectsCar> fx_cars_;
 
     // Uhr der Anzeige in Sekunden (0x73ad34 * 0.00025). Beginnt über 0, weil 0 dort "nicht gesetzt" heißt.
     double clock_ = 1.0;

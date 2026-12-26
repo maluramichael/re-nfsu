@@ -4,12 +4,12 @@
 // ein gekipptes, perspektivisch projiziertes und auf ein Rechteck beschnittenes Viereck gezeichnet,
 // darüber kleine gedrehte Symbole für Startlinie und Autos (ePoly-Weg 0x40be70/0x40bef0).
 // Geometrie hier ohne D3D, Zeichnen in TrackMapRenderer.
-#include <d3d9.h>
-
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "assets/chunk.h"
+#include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
 #include "hud/hud_state.h"
 
@@ -88,7 +88,9 @@ public:
     void update(const HudState& state, float dt_seconds);
 
     std::vector<MapVertex> map_polygon(const HudState& state) const;  // 0x58f090
-    std::vector<MapIcon> icons(const HudState& state) const;          // 0x58f640 je Symbol
+    void map_polygon(const HudState& state, std::vector<MapVertex>& out) const;
+    std::vector<MapIcon> icons(const HudState& state) const;  // 0x58f640 je Symbol
+    void icons(const HudState& state, std::vector<MapIcon>& out) const;
     const MapModeRow& row() const { return *row_; }
     uint16_t radar_angle() const { return radar_; }
 
@@ -115,12 +117,19 @@ private:
 // Zeichnet Karte und Symbole (Hud::RenderPass 0x409cd0 ruft TrackMap::Draw nach den FEng-Paketen).
 class TrackMapRenderer {
 public:
-    explicit TrackMapRenderer(IDirect3DDevice9* device) : device_(device) {}
+    explicit TrackMapRenderer(GfxDevice* device);
+#if !NFSU_D3D9
+    ~TrackMapRenderer();
+#endif
     void draw(const TrackMapView& view, const HudState& state, const TextureCache& textures, uint32_t map_texture,
               const ScreenRect& screen);
 
 private:
-    IDirect3DDevice9* device_;
+    GfxDevice* device_;
+#if !NFSU_D3D9
+    struct NativeState;
+    std::unique_ptr<NativeState> native_;
+#endif
 };
 
 }  // namespace nfsu::hud

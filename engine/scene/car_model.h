@@ -1,6 +1,4 @@
 #pragma once
-#include <d3d9.h>
-
 #include <array>
 #include <memory>
 #include <string>
@@ -13,7 +11,14 @@
 #include "assets/texture_pack.h"
 #include "core/math.h"
 #include "gfx/car_lighting.h"
+#include "gfx/car_mesh.h"
+#include "gfx/gfx_device.h"
 #include "gfx/surface_look.h"
+#include "scene/car_model_detail.h"
+#if NFSU_D3D9
+#include <d3d9.h>
+#include "gfx/com_ptr.h"
+#endif
 
 namespace nfsu {
 
@@ -157,8 +162,10 @@ struct CarScene {
     bool shadow = true;  // Schatten unter dem Auto (Option [0x700e7c], Render 0x56dc30)
     float time = 0;      // Sekunden, für das pulsierende Neon
 
+#if NFSU_D3D9
     // Ansicht und Projektion vom Gerät (D3DTS_VIEW, D3DTS_PROJECTION), für Aufrufer ohne eigene Szene.
     static CarScene from_device(IDirect3DDevice9* device);
+#endif
     Vec3 eye() const;      // Kameraposition in der Welt
     Vec3 forward() const;  // Blickrichtung in der Welt
 };
@@ -171,16 +178,18 @@ Mat4 car_wheel_matrix(const CarPiece& piece, const CarWheelMount& mount, const C
 class CarModel {
 public:
     // Lädt die Texturen der Assembly in den Cache (die geteilten über CarCatalog::upload_textures).
-    CarModel(IDirect3DDevice9* device, TextureCache& textures, const CarAssembly& assembly);
+    CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly& assembly);
     ~CarModel();
     CarModel(const CarModel&) = delete;
     CarModel& operator=(const CarModel&) = delete;
 
     // Zeichnet erst Schatten, dann alle undurchsichtigen, dann alle durchsichtigen Gruppen mit car.efx.
     // Setzt die Zustände danach zurück.
-    void draw(IDirect3DDevice9* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
+    void draw(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
+#if NFSU_D3D9
     // Alte Schnittstelle: Ansicht vom Gerät, Rennlicht, keine Cubemap, Räder in Ruhe.
     void draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const;
+#endif
 
     const std::string& car() const { return car_; }
     float ground_offset() const { return ground_offset_; }
@@ -190,8 +199,10 @@ private:
         const CarMesh* mesh;
         CarPiece info;
     };
-    void draw_shadow(IDirect3DDevice9* device, const TextureCache& textures, const CarScene& scene,
-                     const CarPose& pose) const;
+    void draw_shadow(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
+    void draw_shadow_batch(GfxDevice* device, const TextureCache& textures, const CarScene& scene,
+                           car_model_detail::ShadowVertex* v, const uint16_t* idx, bool shadow, bool neon, float up,
+                           uint32_t hash) const;
 
     std::string car_;
     float ground_offset_ = 0;
@@ -199,9 +210,16 @@ private:
     uint32_t shadow_texture_ = 0, shadow_texture_front_end_ = 0;
     CarNeon neon_;
     std::array<CarWheelMount, 4> wheel_mounts_{};
+#if NFSU_D3D9
     std::unique_ptr<ShaderProgram> program_;
+#endif
     std::vector<std::unique_ptr<CarMesh>> meshes_;
     std::vector<Piece> pieces_;
+    mutable bool harmonics_valid_ = false;
+    mutable Vec3 harmonics_forward_;
+    mutable CarLightingScene harmonics_lighting_ = CarLightingScene::InGame;
+    mutable HarmonicCoeffs harmonics_world_;
+    mutable std::vector<CarDrawParams> params_;
 };
 
 }  // namespace nfsu

@@ -34,9 +34,11 @@
 #include "scene/city.h"
 #include "scene/world_effects.h"
 #include "scene/world_view.h"
+#include "world_effects_shots.h"
 
 using namespace nfsu;
 using nfsu::test::check;
+using nfsu::test::save_texture;
 
 namespace {
 std::string str(size_t v) {
@@ -313,40 +315,6 @@ std::vector<NightSpec> parse_night(const char* text) {
     return out;
 }
 
-// Schreibt eine Zieltextur (A8R8G8B8) als 24-Bit-BMP.
-bool save_texture(IDirect3DDevice9* d3d, IDirect3DTexture9* tex, const std::string& path) {
-    if (!tex) return false;
-    ComPtr<IDirect3DSurface9> src, copy;
-    if (FAILED(tex->GetSurfaceLevel(0, src.put()))) return false;
-    D3DSURFACE_DESC desc;
-    src->GetDesc(&desc);
-    if (FAILED(d3d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
-                                                nullptr)) ||
-        FAILED(d3d->GetRenderTargetData(src.get(), copy.get())))
-        return false;
-    D3DLOCKED_RECT lr;
-    if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
-    const uint32_t w = desc.Width, h = desc.Height, row = (w * 3 + 3) & ~3u;
-    std::vector<uint8_t> bmp(54 + size_t(row) * h);
-    auto put32 = [&](size_t at, uint32_t v) { std::memcpy(&bmp[at], &v, 4); };
-    bmp[0] = 'B';
-    bmp[1] = 'M';
-    put32(2, uint32_t(bmp.size()));
-    put32(10, 54);
-    put32(14, 40);
-    put32(18, w);
-    put32(22, h);
-    bmp[26] = 1;
-    bmp[28] = 24;
-    for (uint32_t y = 0; y < h; ++y) {
-        const uint8_t* s = static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch;
-        uint8_t* d = &bmp[54 + size_t(h - 1 - y) * row];
-        for (uint32_t x = 0; x < w; ++x) std::memcpy(d + x * 3, s + x * 4, 3);
-    }
-    copy->UnlockRect();
-    return write_file(path, bmp.data(), bmp.size());
-}
-
 }  // namespace
 
 NFSU_TEST(world_night_shots) {
@@ -362,7 +330,7 @@ NFSU_TEST(world_night_shots) {
 
     Window window("nfsu world_render nacht", 1024, 768);
     Device device(window.handle(), window.width(), window.height());
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     for (const NightSpec& spec : specs) {
         TextureCache textures(d3d);
         City city(d3d, textures, game_dir, spec.track);
@@ -403,11 +371,20 @@ NFSU_TEST(world_night_shots) {
                 view.options.road_reflection = 0;
                 view.options.light_glow = 0;
             }
-            view.draw_cars = [&](IDirect3DDevice9* dev) { car.draw(dev, textures, car_world); };
+            CarScene car_scene;
+            car_scene.view = view.view;
+            car_scene.projection = view.projection;
+            view.draw_cars = [&](GfxDevice* dev) {
+                CarPose pose;
+                pose.body = car_world;
+                car.draw(dev, textures, car_scene, pose);
+            };
             if (!plain) {
                 view.headlight_car = &car_world;
-                view.draw_reflected_cars = [&](IDirect3DDevice9* dev) {
-                    car.draw(dev, textures, reflected_placement_matrix(car_world));
+                view.draw_reflected_cars = [&](GfxDevice* dev) {
+                    CarPose pose;
+                    pose.body = reflected_placement_matrix(car_world);
+                    car.draw(dev, textures, car_scene, pose);
                 };
             }
 
@@ -416,14 +393,12 @@ NFSU_TEST(world_night_shots) {
                 check(false, "Gerät verloren");
                 return;
             }
-            setup_fixed_function(d3d);
             city.draw(d3d, textures, view);
-            d3d->EndScene();
             const std::string base = path_join(
                 dir, "nacht_" + std::to_string(spec.track) + "_" + std::to_string(node) + (plain ? "_stufe0" : ""));
             const bool saved = device.save_screenshot(base + ".bmp");
-            if (!plain) save_texture(d3d, city.reflection_texture(), base + "_spiegel.bmp");
-            d3d->Present(nullptr, nullptr, nullptr, nullptr);
+            if (!plain) save_texture(device, city.reflection_texture(), base + "_spiegel.bmp");
+            device.end_frame(false);
             const CityDrawStats& st = city.last_stats();
             check(saved && st.placements > 0,
                   base + ": Bereich " + std::to_string(st.boundary_id) + ", " + str(st.placements) +
@@ -442,7 +417,6 @@ NFSU_TEST(world_night_shots) {
                     for (int k = 0; k < 200; ++k) {
                         window.pump_messages();
                         if (!device.begin_frame(City::clear_color())) break;
-                        setup_fixed_function(d3d);
                         city.draw(d3d, textures, view);
                         device.end_frame();
                     }

@@ -10,6 +10,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "gfx/car_environment.h"
+#include "gfx/color.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
@@ -56,7 +57,7 @@ NFSU_TEST(car_render_screenshots) {
     const CarCatalog cat(game_dir);
     Window window("nfsu car_render", 1024, 768);
     Device device(window.handle(), window.width(), window.height());
-    IDirect3DDevice9* d3d = device.get();
+    GfxDevice* d3d = device.get();
     TextureCache textures(d3d);
     cat.upload_textures(textures);
     const Mat4 proj = Mat4::perspective(0.8f, 1024.0f / 768.0f, 0.1f, 3000.0f);
@@ -76,10 +77,9 @@ NFSU_TEST(car_render_screenshots) {
         env.render(
             d3d, eye, view,
             [&](const Mat4& v, const Mat4& p, int) {
-                setup_fixed_function(d3d);
                 city.draw(d3d, textures, view_for(eye, v, p, float(CarEnvironment::kEdge)));
             },
-            D3DCOLOR_XRGB(0, 0, 0));
+            color_xrgb(0, 0, 0));
     };
 
     struct Shot {
@@ -106,14 +106,13 @@ NFSU_TEST(car_render_screenshots) {
             const CarPose pose;
             for (int frame = 0; frame < 3; ++frame) {
                 window.pump_messages();
-                check(device.begin_frame(D3DCOLOR_XRGB(40, 44, 52)), std::string(s.car) + ": Bild begonnen");
+                check(device.begin_frame(color_xrgb(40, 44, 52)), std::string(s.car) + ": Bild begonnen");
                 if (with_env) {
                     // Cubemap mit derselben Blickrichtung wie die Garagenkamera, Auge am Start der Strecke.
                     const Vec3 world_eye = start + eye + Vec3{0, 0, 1.0f};
                     render_env(world_eye, Mat4::look_at(world_eye, start + Vec3{0, 0, 1.3f}, {0, 0, 1}));
                     scene.environment = &env;
                 }
-                setup_fixed_function(d3d);
                 car.draw(d3d, textures, scene, pose);
                 device.end_frame();
             }
@@ -132,9 +131,8 @@ NFSU_TEST(car_render_screenshots) {
             scene.environment = &env;
             for (int frame = 0; frame < 3; ++frame) {
                 window.pump_messages();
-                check(device.begin_frame(D3DCOLOR_XRGB(0, 0, 0)), std::string(s.car) + ": Streckenbild begonnen");
+                check(device.begin_frame(color_xrgb(0, 0, 0)), std::string(s.car) + ": Streckenbild begonnen");
                 render_env(eye, scene.view);
-                setup_fixed_function(d3d);
                 city.draw(d3d, textures, view_for(eye, scene.view, proj, 1024));
                 car.draw(d3d, textures, scene, pose);
                 device.end_frame();
@@ -158,8 +156,7 @@ NFSU_TEST(car_render_screenshots) {
         }
         for (int frame = 0; frame < 3; ++frame) {
             window.pump_messages();
-            device.begin_frame(D3DCOLOR_XRGB(40, 44, 52));
-            setup_fixed_function(d3d);
+            device.begin_frame(color_xrgb(40, 44, 52));
             car.draw(d3d, textures, scene, pose);
             device.end_frame();
         }

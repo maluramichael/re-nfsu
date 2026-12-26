@@ -1,10 +1,11 @@
 // SDL2-Gegenstück zu window_win32.cpp (macOS, Linux): dieselbe Schnittstelle (platform/window.h), Fenster mit
 // OpenGL-Kontext-Wunsch für die Grafik (gfx/device). Tasten kommen als Virtual-Key (anvil re::sdl::vk_from_key),
-// damit Tastenzustand, Belegung und Menü unter Windows und hier dieselben sind. Alle Größen in echten Pixeln
-// (High-DPI: SDL_GL_GetDrawableSize), wie anvil::sdl.
+// damit Tastenzustand, Belegung und Menü unter Windows und hier dieselben sind. Die Bildpuffergröße entspricht
+// der Fenstergröße; auf Retina skaliert das System die Oberfläche, statt viermal so viele Pixel zu rendern.
 #include <SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "core/background.h"
@@ -35,7 +36,7 @@ Window::Window(const std::string& title, int width, int height, bool visible) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
     // Hintergrundmodus und unsichtbare Fenster der Tests: nie gezeigt, gezeichnet wird in einen eigenen Puffer.
     if (!visible || background_mode()) flags |= SDL_WINDOW_HIDDEN;
     SDL_Window* win =
@@ -218,7 +219,7 @@ void Window::place_sdl(int x, int y, int w, int h, bool bordered) {
     SDL_GetWindowSize(win, &lw, &lh);
     const double fx = pw > 0 && lw > 0 ? double(pw) / lw : 1.0;
     const double fy = ph > 0 && lh > 0 ? double(ph) / lh : 1.0;
-    SDL_SetWindowSize(win, int(w / fx + 0.5), int(h / fy + 0.5));
+    SDL_SetWindowSize(win, int(std::lround(w / fx)), int(std::lround(h / fy)));
     // Hintergrundmodus: jeder Modus bleibt ohne Anzeige (Fenster versteckt), nichts wird bewegt.
     if (!background_mode()) SDL_SetWindowPosition(win, x, y);
     SDL_PumpEvents();

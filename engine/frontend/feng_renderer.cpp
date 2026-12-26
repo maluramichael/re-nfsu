@@ -1,41 +1,34 @@
 #include "frontend/feng_renderer.h"
+#if NFSU_D3D9
 #include "gfx/screen_states.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
 
+#include "frontend/feng_renderer_detail.h"
+#include "gfx/color.h"
 #include "gfx/texture_cache.h"
+#if !NFSU_D3D9
+#include "gfx/native_sprite.h"
+#endif
 
 namespace nfsu::frontend {
 namespace {
 
-struct Vertex {
-    float x, y, z, rhw;
-    D3DCOLOR color;
-    float u, v;
-};
-constexpr DWORD kFvf = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
+using detail::DrawItem;
+using detail::Quad;
+using detail::Vertex;
 
 // Virtueller FEng-Schirm (PC): 640 x 480, Ursprung Mitte. Beleg: die Menüknöpfe in MU_Main_PC.fng liegen
 // bei x 260 rechtsbündig, die Leiste MenuBacking_6 beginnt bei x = -322, also am linken Rand.
 constexpr float kScreenW = 640, kScreenH = 480;
 
-struct Quad {
-    IDirect3DTexture9* texture;
-    Vertex v[4];  // oben links, oben rechts, unten rechts, unten links
-};
-
-struct DrawItem {
-    float depth;
-    int order;
-    std::vector<Quad> quads;
-};
-
 // Farbe B, G, R, A (0..255) -> D3DCOLOR. Reihenfolge B, G, R: die Leisten mit (192, 128, 0) erscheinen
 // im Spiel blau (Caliko06 docs/media/garage.png zeigt die Originaldarstellung).
-D3DCOLOR to_d3d(const float c[4]) {
-    auto ch = [](float v) { return DWORD(std::lround(std::min(255.0f, std::max(0.0f, v)))); };
-    return D3DCOLOR_ARGB(ch(c[3]), ch(c[2]), ch(c[1]), ch(c[0]));
+Color to_d3d(const float c[4]) {
+    auto ch = [](float v) { return uint32_t(std::lround(std::min(255.0f, std::max(0.0f, v)))); };
+    return color_argb(ch(c[3]), ch(c[2]), ch(c[1]), ch(c[0]));
 }
 
 class Mapper {
@@ -45,7 +38,7 @@ public:
         : w_(w), ox_(screen.x), oy_(screen.y), sx_(screen.w / kScreenW), sy_(screen.h / kScreenH) {}
 
     // Punkt im Objektraum (Pixel des virtuellen Schirms) -> Bildpuffer.
-    void put(Vertex& v, float ox, float oy, D3DCOLOR color, float u, float t) const {
+    void put(Vertex& v, float ox, float oy, Color color, float u, float t) const {
         const float x = w_.origin_x + w_.axis_x[0] * ox + w_.axis_y[0] * oy;
         const float y = w_.origin_y + w_.axis_x[1] * ox + w_.axis_y[1] * oy;
         v.x = ox_ + (x + kScreenW * 0.5f) * sx_ - 0.5f;
@@ -72,21 +65,21 @@ void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, co
                  const ScreenRect& screen, std::vector<Quad>& out) {
     const FengObject& o = player.package().objects[i];
     const ObjectData& d = player.state(i).data;
-    IDirect3DTexture9* const fallback = a.textures->find(0);  // weiße Ersatztextur
-    IDirect3DTexture9* tex = fallback;
+    GfxTexture* const fallback = a.textures->find(0);  // weiße Ersatztextur
+    GfxTexture* tex = fallback;
     if (o.resource >= 0 && size_t(o.resource) < player.package().resources.size()) {
         const Resource& r = player.package().resources[o.resource];
         if (r.kind == Resource::Texture) tex = a.textures->find(r.name_hash);
     }
     if (const uint32_t h = player.state(i).texture_hash) {
-        IDirect3DTexture9* code_tex = a.textures->find(h);
+        GfxTexture* code_tex = a.textures->find(h);
         if (code_tex != fallback) tex = code_tex;  // fehlt die Textur, bleibt die aus dem Paket
     }
     // FEObject::GetTopLeft 0x4f6d10: oben links = Position - Size * 0.5 (0.5 = Speed.exe 0x6cc7dc).
     const float hx = d.f(data_offset::Size) * 0.5f, hy = d.f(data_offset::Size + 1) * 0.5f;
     const float u0 = d.f(data_offset::UpperLeft), v0 = d.f(data_offset::UpperLeft + 1);
     const float u1 = d.f(data_offset::LowerRight), v1 = d.f(data_offset::LowerRight + 1);
-    D3DCOLOR col[4];
+    Color col[4];
     if (o.type == ObjectType::ColoredImage && o.data_dwords >= data_offset::CornerColors + 16) {
         for (int k = 0; k < 4; ++k) {
             float c[4];
@@ -96,7 +89,7 @@ void image_quads(const PackagePlayer& player, int i, const WorldTransform& w, co
             col[k] = to_d3d(c);
         }
     } else {
-        for (D3DCOLOR& c : col) c = to_d3d(w.color);
+        for (Color& c : col) c = to_d3d(w.color);
     }
     const Mapper m(w, screen);
     Quad q;
@@ -169,10 +162,11 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
     const Resource& r = player.package().resources[o.resource];
     const Font* font = find_font(*a.fonts, r.name_hash);
     if (!font) return;
-    IDirect3DTexture9* tex = a.textures->find(font->texture_hash);
-    D3DSURFACE_DESC desc;
-    if (FAILED(tex->GetLevelDesc(0, &desc)) || desc.Width == 0 || desc.Height == 0) return;
-    const float tw = float(desc.Width), th = float(desc.Height);
+    GfxTexture* tex = a.textures->find(font->texture_hash);
+    uint32_t tex_w = 0, tex_h = 0;
+    texture_size(tex, tex_w, tex_h);
+    if (tex_w == 0 || tex_h == 0) return;
+    const float tw = float(tex_w), th = float(tex_h);
 
     const std::vector<std::u16string> lines =
         wrap(split_lines(object_text(o, st, a.language)), *font, float(o.max_width));
@@ -181,7 +175,7 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
     // Ausrichtung FUN_004f48b0: Bit 0 x - Breite / 2, Bit 1 x - Breite, Bit 2 y - Höhe / 2, Bit 3 y - Höhe.
     float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
     const float sx = st.data.f(data_offset::Size), sy = st.data.f(data_offset::Size + 1);
-    const D3DCOLOR color = to_d3d(w.color);
+    const Color color = to_d3d(w.color);
     const Mapper m(w, screen);
     for (const std::u16string& line : lines) {
         const float lw = font->line_width(line);
@@ -219,7 +213,10 @@ std::u16string object_text(const FengObject& object, const ObjectState& state, c
     return object.text;
 }
 
-FengRenderer::FengRenderer(IDirect3DDevice9* device) : device_(device) {}
+FengRenderer::FengRenderer(GfxDevice* device) : device_(device) {}
+#if !NFSU_D3D9
+FengRenderer::~FengRenderer() = default;
+#endif
 
 void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen) {
     if (!assets.textures) return;
@@ -243,35 +240,7 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, c
         return a.depth != b.depth ? a.depth > b.depth : a.order > b.order;
     });
 
-    IDirect3DDevice9* d = device_;
-    // Einfaches MODULATE mit voller Vertexfarbe. WHITE16X16 hat Texel 0x80808080 (GLOBALB.BUN), die Leisten
-    // werden dadurch dunkel. Das passt zur Originaldarstellung: in Caliko06 docs/media/garage.png hat die
-    // obere Leiste von MU_HorizontalBrowserBack etwa RGB (15, 51, 68); mit MODULATE2X käme (0, 128, 193).
-    set_screen_states(d, D3DTOP_MODULATE);
-    d->SetFVF(kFvf);
-    // Auf das Rechteck der Oberfläche beschneiden: Die Pakete halten Objekte außerhalb von 640x480 bereit
-    // (Platzhalter wie "lay menubar"), die auf einem Breitbild sonst neben dem 4:3-Bild stünden.
-    D3DVIEWPORT9 vp;
-    d->GetViewport(&vp);
-    const RECT clip = {LONG((std::max)(screen.x, float(vp.X))), LONG((std::max)(screen.y, float(vp.Y))),
-                       LONG((std::min)(screen.x + screen.w, float(vp.X + vp.Width))),
-                       LONG((std::min)(screen.y + screen.h, float(vp.Y + vp.Height)))};
-    d->SetScissorRect(&clip);
-    d->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
-    for (const DrawItem& item : items) {
-        for (const Quad& q : item.quads) {
-            d->SetTexture(0, q.texture);
-            d->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, q.v, sizeof(Vertex));
-        }
-    }
-    d->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
-    d->SetTexture(0, nullptr);
-    d->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-    d->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    draw_items(items, screen);
 }
 
 }  // namespace nfsu::frontend

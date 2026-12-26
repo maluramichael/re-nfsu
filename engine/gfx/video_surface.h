@@ -1,19 +1,27 @@
 #pragma once
 // Ein Bild, das sich jeden Takt ändern kann (Filme): Textur in D3DPOOL_MANAGED (übersteht ein Reset) und ein
 // Rechteck, das sie linear gefiltert in ein Zielrechteck des Bildpuffers zieht.
-#include <d3d9.h>
-
 #include <cstdint>
+#include <memory>
 
-#include "gfx/com_ptr.h"
+#include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
+#if NFSU_D3D9
+#include "gfx/com_ptr.h"
+#endif
 
 namespace nfsu {
+#if !NFSU_D3D9
+namespace gfx {
+class SpriteRenderer;
+}
+#endif
 
 class VideoSurface {
 public:
     // Maße als Zweierpotenzen (512 x 256, 512 x 512 bei den Filmen). Wirft, wenn die Textur nicht geht.
-    VideoSurface(IDirect3DDevice9* device, int width, int height);
+    VideoSurface(GfxDevice* device, int width, int height);
+    ~VideoSurface();
 
     // Sperrt die Textur und gibt Zeiger und Zeilenabstand (32 Bit je Pixel). false: jetzt nicht möglich.
     bool lock(uint8_t*& pixels, int& pitch);
@@ -25,8 +33,13 @@ public:
     void draw(const ScreenRect& target, float u0 = 0);
 
 private:
-    IDirect3DDevice9* device_;
+    GfxDevice* device_;
+#if NFSU_D3D9
     ComPtr<IDirect3DTexture9> texture_;
+#else
+    std::unique_ptr<GfxTexture> texture_;
+    std::unique_ptr<gfx::SpriteRenderer> sprite_;
+#endif
 };
 
 }  // namespace nfsu

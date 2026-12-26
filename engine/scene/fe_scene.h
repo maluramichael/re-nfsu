@@ -7,8 +7,6 @@
 // Sky, five road segments, speed with ramp and sway, camera from the parameter set; wet road (planar reflection of
 // TRFE_ROAD02_Z and the mirrored car), environment map faces (TRFE_ROAD02_Y), flares of the ceiling lamps and drive
 // off / drive in on a car change.
-#include <d3d9.h>
-
 #include <array>
 #include <functional>
 #include <memory>
@@ -18,12 +16,13 @@
 #include "assets/solid.h"
 #include "core/math.h"
 #include "fx/lamp_flares.h"
+#include "gfx/gfx_device.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
+#include "gfx/world_shaders_fwd.h"
 
 namespace nfsu {
 
-class WorldShaders;
 namespace fx {
 class EffectsRenderer;
 }
@@ -108,7 +107,7 @@ public:
     ~FrontEndScene();
     // Solids aus FrontEnd/FrontB.lzc, Texturen aus FrontEnd/Road_Segment.bin, fehlende aus Global/GLOBALB.BUN.
     // Wirft, wenn die Dateien fehlen.
-    FrontEndScene(IDirect3DDevice9* device, const std::string& data_dir);
+    FrontEndScene(GfxDevice* device, const std::string& data_dir);
     FrontEndScene(const FrontEndScene&) = delete;
     FrontEndScene& operator=(const FrontEndScene&) = delete;
     FrontEndScene(FrontEndScene&&) = delete;
@@ -123,17 +122,17 @@ public:
     FeRoadMotion& motion() { return motion_; }
     const FeRoadMotion& motion() const { return motion_; }
     // Himmel und Straße mit gesetzter Ansicht und Projektion (vor dem Auto zeichnen).
-    void draw(IDirect3DDevice9* device, const FeView& view) const;
+    void draw(GfxDevice* device, const FeView& view) const;
 
     // Wet road (RenderFrameMain 0x409580, view 4): 320 x 240 with the pre-mirrored road TRFE_ROAD02_Z, the car
     // mirrored by draw_car (may be empty) and the lamp flares in mode 2. draw() then lays it on the road. Target,
     // depth and viewport are restored. Call before draw() with the same view.
-    void draw_reflection(IDirect3DDevice9* device, const FeView& view, const std::function<void()>& draw_car);
+    void draw_reflection(GfxDevice* device, const FeView& view, const std::function<void()>& draw_car);
     // One face of the cars' environment map (views 10..15): road TRFE_ROAD02_Y and lamp flares in mode 1. The sky
     // stays empty: FrontB.lzc has no SKYDOME_ENVMAP.
-    void draw_environment(IDirect3DDevice9* device, const FeView& view) const;
+    void draw_environment(GfxDevice* device, const FeView& view) const;
     // Ceiling lamps (flare type 9 at the markers TRFE_ROAD02_FLARE) and the lights of the cars, after road and cars.
-    void draw_flares(IDirect3DDevice9* device, const FeView& view, const std::vector<fx::FlareLight>& car_lights) const;
+    void draw_flares(GfxDevice* device, const FeView& view, const std::vector<fx::FlareLight>& car_lights) const;
     // Ceiling lamps of the player view at the current road position.
     std::vector<fx::FlareLight> lamps(int sides = 2) const;
     bool wet_road() const { return wet_; }  // a road mesh uses worldreflect
@@ -146,17 +145,18 @@ private:
     struct RoadPass {
         const Models* models;
         int sides;
-        IDirect3DTexture9* reflection;
+        GfxTexture* reflection;
     };
 
     // Variants of the road per render pass and the lamp markers.
-    void load_variants(IDirect3DDevice9* device, const std::vector<Solid>& solids, const std::string& data_dir);
+    void load_variants(GfxDevice* device, const std::vector<Solid>& solids, const std::string& data_dir);
     // Was Road_Segment.bin nicht hat: aus GLOBALB.BUN, sonst durchsichtig (siehe .cpp).
     void add_shared_textures(const std::string& data_dir);
-    std::unique_ptr<Model> make_model(IDirect3DDevice9* device, const Solid& solid);
-    void draw_road(IDirect3DDevice9* device, const RoadPass& road, const Mat4& view_projection) const;
+    std::unique_ptr<Model> make_model(GfxDevice* device, const Solid& solid);
+    void draw_road(GfxDevice* device, const RoadPass& road, const FeView& view) const;
     // One road mesh with worldreflect.
-    void draw_wet(IDirect3DDevice9* device, const Model& model, IDirect3DTexture9* reflection, WorldPass pass) const;
+    void draw_wet(GfxDevice* device, const Model& model, GfxTexture* reflection, WorldPass pass, const Mat4& world,
+                  const FeView& view) const;
     float segment_x(int k, int sides) const;
 
     TextureCache textures_;
@@ -169,7 +169,7 @@ private:
     std::vector<std::pair<Vec3, Vec3>> lamp_markers_;  // position and axis in segment space
     std::unique_ptr<WorldShaders> shaders_;
     std::unique_ptr<fx::EffectsRenderer> flares_;
-    IDirect3DTexture9* reflection_ = nullptr;  // filled by draw_reflection for this frame
+    GfxTexture* reflection_ = nullptr;  // filled by draw_reflection for this frame
     bool wet_ = false;
     FeRoadMotion motion_;
 };

@@ -7,12 +7,19 @@
 //    aus der Hauptkamera): car.efx schlägt mit dem Spiegelvektor im Ansichtsraum nach (t0 = refl * WorldView).
 //  - In die Seiten kommt die Welt (bei Grafikstufe >= 2, [0x700e78]), Partikel und Lichtschein, nie ein Auto
 //    (RenderFrameMain 0x409580, Schleife 0x40967c..0x40975d). Wer die Welt zeichnet, liefert der Aufrufer.
-#include <d3d9.h>
-
 #include <functional>
 
 #include "core/math.h"
+#include "gfx/gfx_device.h"
+#include "platform/os.h"
+#if NFSU_D3D9
+#include <d3d9.h>
 #include "gfx/com_ptr.h"
+#else
+#include <array>
+#include <memory>
+#include "render/device.h"
+#endif
 
 namespace nfsu {
 
@@ -20,16 +27,15 @@ class CarEnvironment {
 public:
     static constexpr UINT kEdge = 128;  // [0x702a84]
 
-    explicit CarEnvironment(IDirect3DDevice9* device, UINT edge = kEdge);
+    explicit CarEnvironment(GfxDevice* device, UINT edge = kEdge);
 
-    // Zeichnet alle sechs Seiten (Grafikstufe 3: Tabelle 0x702ac0 Zeile 12, alle Seiten jedes Bild).
-    // draw_world(view, projection, face) zeichnet die Welt mit den übergebenen Matrizen (ohne Autos).
-    // Danach sind Renderziel, Tiefenfläche und Viewport wie vorher.
+    // Draws all six faces every call; draw_world(view, projection, face) draws the world with the
+    // given matrices (no cars). Render target, depth surface and viewport are restored afterwards.
     using DrawWorld = std::function<void(const Mat4& view, const Mat4& projection, int face)>;
-    void render(IDirect3DDevice9* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
-                D3DCOLOR clear_color);
+    void render(GfxDevice* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
+                uint32_t clear_color);
 
-    IDirect3DCubeTexture9* texture() const { return cube_.get(); }
+    GfxCubeTexture* texture() const;
 
     // Ansicht einer Seite (D3DCUBEMAP_FACES-Reihenfolge +X, -X, +Y, -Y, +Z, -Z) im Ansichtsraum der Kamera:
     // Welt -> Kamera (ohne Verschiebung, Auge im Ursprung) -> Seitenkamera nach den D3D-Cubemap-Regeln.
@@ -38,8 +44,14 @@ public:
     static Mat4 face_projection();
 
 private:
+#if NFSU_D3D9
     ComPtr<IDirect3DCubeTexture9> cube_;
     ComPtr<IDirect3DSurface9> depth_;
+#else
+    std::unique_ptr<render::CubeTexture> cube_;
+    std::unique_ptr<render::Texture> depth_;
+    std::array<std::unique_ptr<render::RenderTarget>, 6> face_targets_;
+#endif
     UINT edge_;
 };
 

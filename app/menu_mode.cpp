@@ -354,7 +354,7 @@ void MenuMode::draw() {
 }
 
 void MenuMode::draw_tunnel_passes(CarScene& scene, const FeView& view, const CarPose& pose) {
-    IDirect3DDevice9* d3d = ctx_.device.get();
+    GfxDevice* d3d = ctx_.device.get();
     if (car_) {
         // Environment map of the car (views 10..15): the road TRFE_ROAD02_Y and the lamps.
         try {
@@ -397,15 +397,19 @@ void MenuMode::draw_car_flares(const FeView& view, const CarPose& pose) {
 }
 
 void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wide) {
-    IDirect3DDevice9* d3d = ctx_.device.get();
+    GfxDevice* d3d = ctx_.device.get();
     const int sw = ctx_.device.width(), sh = ctx_.device.height();
     // Viewport = sichtbarer Teil des Rechtecks. Ragt es über (aufgerundeter Faktor), wird mittig beschnitten:
     // gleiche Brennweite, Sichtwinkel im Verhältnis sichtbar/ganz kleiner.
     const float x0 = wide ? 0.0f : std::max(ui.x, 0.0f), y0 = std::max(ui.y, 0.0f);
     const float vw = (wide ? float(sw) : std::min(ui.x + ui.w, float(sw))) - x0;
     const float vh = std::min(ui.y + ui.h, float(sh)) - y0;
+#if NFSU_D3D9
     const D3DVIEWPORT9 vp = {DWORD(x0), DWORD(y0), DWORD(vw), DWORD(vh), 0, 1};
     d3d->SetViewport(&vp);
+#else
+    d3d->set_viewport({int(x0), int(y0), int(vw), int(vh)});
+#endif
     const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
     FeCameraParams cam = cover ? FeCameraParams::pose(cover->values)
                                : FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
@@ -437,14 +441,20 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
         scene_->draw(d3d, view);
     }
     if (car_) {
+#if NFSU_D3D9
         setup_fixed_function(d3d);
+#endif
         car_->draw(d3d, *car_textures_, scene, pose);
     }
     if (tunnel) draw_car_flares(view, pose);
+#if NFSU_D3D9
     d3d->SetVertexShader(nullptr);
     d3d->SetPixelShader(nullptr);
     const D3DVIEWPORT9 full = {0, 0, DWORD(sw), DWORD(sh), 0, 1};
     d3d->SetViewport(&full);
+#else
+    d3d->set_viewport({0, 0, sw, sh});
+#endif
 }
 
 }  // namespace nfsu::app

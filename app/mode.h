@@ -2,8 +2,6 @@
 // Spielmodi von nfsu.exe. Die Hauptschleife (main.cpp) kennt nur diese Schnittstelle: je Bild update, dann
 // draw zwischen begin_frame und end_frame. Ein Modus wechselt in einen anderen über request(); main.cpp
 // zerstört dann den alten Modus (Texturen, Stadt) und baut den neuen über make_mode.
-#include <d3d9.h>
-
 #include <array>
 #include <memory>
 #include <optional>
@@ -11,6 +9,7 @@
 #include <vector>
 
 #include "assets/car_livery.h"
+#include "gfx/color.h"
 #include "options.h"
 
 namespace nfsu {
@@ -66,7 +65,7 @@ public:
     virtual const char* name() const = 0;
     virtual void update(float dt) = 0;
     virtual void draw() = 0;
-    virtual D3DCOLOR clear_color() const { return D3DCOLOR_XRGB(0, 0, 0); }
+    virtual Color clear_color() const { return color_xrgb(0, 0, 0); }
     // Vor IDirect3DDevice9::Reset (Fenstergröße, verlorenes Gerät): alle D3DPOOL_DEFAULT-Ressourcen freigeben.
     // Der Modus legt sie beim nächsten draw selbst neu an.
     virtual void release_device_resources() {}

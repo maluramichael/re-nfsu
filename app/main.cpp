@@ -195,11 +195,19 @@ int run(int argc, char** argv) {
     double done_at = 0;
     bool paused = false;
     int dropped = 0;  // Bilder, die der Aufnahme fehlen
+    const char* prof_env = std::getenv("NFSU_GL_PROFILE");
+    const bool profile_frames = prof_env && *prof_env && std::string(prof_env) != "0";
+    uint64_t profile_count = 0, profile_update_ns = 0, profile_draw_ns = 0;
     while (mode && window.pump_messages()) {
+        const auto frame_start = std::chrono::steady_clock::now();
         // Aufnahme: ohne Direct3D-Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
         // weiter und dem Video fehlte das Stück.
         if (recorder) {
+#if NFSU_D3D9
             const bool lost = device.get()->TestCooperativeLevel() == D3DERR_DEVICELOST;
+#else
+            const bool lost = false;
+#endif
             if (lost != paused)
                 log_line(lost ? "Aufnahme: kein Direct3D-Gerät, Spiel und Aufnahme stehen"
                               : "Aufnahme: Gerät wieder da");
@@ -266,23 +274,37 @@ int run(int argc, char** argv) {
             continue;
         }
 
+        const auto update_end = std::chrono::steady_clock::now();
+
         // -turbo: nicht zeichnen (kein Present, kein Warten auf VSync); nur die letzten Bilder vor -shot, damit
         // Zustände, die erst beim Zeichnen entstehen (Unschärfe, Spiegelung), gefüllt sind.
         if (opt.turbo && (opt.shot_path.empty() || now < opt.shot_at - 4 * opt.fixed_dt)) continue;
 
         // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame setzt es zurück, vorher müssen die Ziele weg.
+#if NFSU_D3D9
         if (device.get()->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) mode->release_device_resources();
+#endif
         if (!device.begin_frame(mode->clear_color())) {
             if (recorder) ++dropped;
             sleep_ms(50);
             continue;
         }
         // Jedes Bild: das Menü verstellt Zustände (Culling, Mischen, Z), die Welt erwartet die feste Pipeline.
+#if NFSU_D3D9
         setup_fixed_function(device.get());
+#endif
         mode->draw();
         internal_menu.draw(device.get(), device.width(), device.height());
         if (pilot && (opt.showcase || recorder)) pilot->draw(device.get(), device.width(), device.height());
         device.end_frame(!recorder);
+        const auto draw_end = std::chrono::steady_clock::now();
+        if (profile_frames) {
+            profile_update_ns +=
+                uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(update_end - frame_start).count());
+            profile_draw_ns +=
+                uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(draw_end - update_end).count());
+            ++profile_count;
+        }
         if (recorder) recorder->frame(device);
         if (!opt.shot_path.empty() && now >= opt.shot_at) {
             log_line("Bild %s (Modus %s): %s", opt.shot_path.c_str(), mode->name(),
@@ -290,6 +312,10 @@ int run(int argc, char** argv) {
             break;
         }
     }
+    if (profile_frames && profile_count > 0)
+        log_line("Rahmenprofil: %.0f Frames, Update %.3f ms/Frame, Zeichnen %.3f ms/Frame", double(profile_count),
+                 double(profile_update_ns) / double(profile_count) / 1e6,
+                 double(profile_draw_ns) / double(profile_count) / 1e6);
     if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());
     if (pilot && !reported) exit_code = pilot->finish();
     if (recorder && !recorder->finish() && exit_code == 0) exit_code = 1;
