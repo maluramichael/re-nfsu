@@ -1,0 +1,67 @@
+# For coding agents
+
+re-nfsu is a new engine in C++17 for Need for Speed Underground (PC, 2003). It reads the data files of the player's own installation and has to behave like the original game. It runs down to Windows XP, and builds on macOS and Linux. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+
+The starting knowledge about formats, names and behaviour comes from the browser port by Caliko06 ([nfsu-browser](https://github.com/Caliko06/need-for-speed-underground-browser), commit `78f6fc3`). Plan: [docs/xp-build.md](docs/xp-build.md). Index of all documents: [docs/README.md](docs/README.md).
+
+## Hard limits
+
+- Never add game files, textures, decrypted `.efx` files, original programs, memory dumps or decompiler output, also not renamed or translated line by line. Nothing about removing SafeDisc. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name the program and address as the source, for example `Speed.exe 1.4, 0x42a860`.
+- Caliko06's browser port: read it and rebuild, name the source (file and section) in a code comment or in `docs/`. Take no code from it and run nothing from it that you have not read.
+- Whole tables from the original executable (more than about 16 values) are an open question of the content check. Do not add new ones without asking the maintainer.
+- Never check in credentials, machine names, user paths or internal addresses. Everything checked in is public, also this file, `docs/` and the whole history. `.gitignore` covers `.local/`, `*.exe` and `*.bin`; run `git status` before every commit. What must not go out stays below `.local/`.
+- Never download the game or ask for a download. Without game data, work with the tests that need none.
+- Do not invent how the original behaves. Look in `docs/`, measure, or ask your user. Mark what is a guess as a guess, in the code comment and in the pull request.
+- Do not claim a test, a race or a screenshot you did not run. Say what is untested.
+- Do not open issues or pull requests without your user having read them.
+
+## Build and test
+
+| System | Command |
+|---|---|
+| Windows | `pwsh -File tools/build.ps1` (CMake, Visual Studio 2022, `-A Win32 -T v141_xp`) builds to `.local/bin/nfsu.exe` and `.local/bin/nfsu_test.exe`, then runs the tests |
+| macOS | `sh tools/build-mac.sh [-t] [-a]` (clang, SDL2, OpenGL 4.1, arm64); `-a` installs `NFSU.app` to `/Applications` ([docs/macos.md](docs/macos.md)) |
+| Linux | `sh tools/build-linux.sh [-t]` (gcc or clang, SDL2, OpenGL), without a screen under `xvfb-run -a` ([docs/linux.md](docs/linux.md)) |
+| One test | `.local/bin/nfsu_test.exe .local/game [name]` |
+| Before a pull request | `pwsh -File tools/check.ps1` (macOS and Linux: `sh tools/check.sh`) and `uv run --no-project python -I tools/check_files.py` |
+
+- Before it compiles, `tools/check-names.ps1` refuses two types with the same name in `engine/`.
+- The test program puts itself into a job object with 4 GB per process (`NFSU_TEST_MEM_MB`, 0 turns it off). Unattended agent runs take at most 1 GB (`NFSU_TEST_MEM_MB=1024`).
+- Game data lie in `.local/game/`, a copy of your user's installation. Work trees use the one of the main work tree (`git rev-parse --git-common-dir`).
+- Tests that need game data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data drives whole races and careers and takes long (`career_all_stages_drive` alone about 6 minutes on Windows); run the tests of your module first.
+- Tests and starts run in the background and without sound: `NFSU_BACKGROUND=1`, on macOS also `SDL_AUDIODRIVER=dummy` and `-background -mute`.
+
+See a change without opening a window (needs game data):
+
+```
+.local/bin/nfsu.exe -data <game folder> -mode race -track 1001 -autodrive -shot picture.bmp -shot-at 12 -fixed-dt 0.0333
+.local/bin/nfsu.exe -data <game folder> -mode menu -keys accept -shot picture.bmp -shot-at 6
+```
+
+Look at the picture before you say it is right.
+
+## Where things are
+
+| Folder | |
+|---|---|
+| `engine/core`, `engine/assets`, `engine/platform`, `engine/gfx` | bytes and maths, readers for the game files, window and input, renderers |
+| `engine/scene`, `engine/physics`, `engine/game` | city, cars, cameras; vehicle dynamics; race rules, AI, career |
+| `engine/frontend`, `engine/hud`, `engine/audio`, `engine/media`, `engine/fx` | menus, race HUD, sound, movies, effects |
+| `app/`, `launcher/`, `setup/`, `winui/` | the game's executable, launcher, installer |
+| `tests/` | `test_<module>.cpp`, `NFSU_TEST(name)`, with game data `NFSU_TEST_DATA(name)` |
+
+Layers and data flow: [docs/architecture.md](docs/architecture.md). Every option of `nfsu.exe`: [docs/xp-build.md](docs/xp-build.md#nfsuexe). What works and what is missing: [docs/progress.md](docs/progress.md). Tools are in `tools/`, see [docs/building.md](docs/building.md).
+
+## Conventions the compiler does not tell you
+
+- The original behaviour is the default or stays selectable. An improvement is an option.
+- A new switch or setting gets its control in `launcher/nfsu_launcher.cpp` in the same commit; `tests/test_launcher.cpp` fails otherwise.
+- Common code of the sister projects comes from [anvil](https://github.com/maluramichael/anvil) (FetchContent, a fixed tag in `CMakeLists.txt`). Change it there, never as a copy here.
+- Windows XP has to keep working: 32 bit, `v141_xp`, C++17, no newer imports (`tools/xp_check.py`). Platform code goes behind `engine/platform` (`_win32`, `_posix`, `_sdl` files).
+- Races run bit for bit the same on Windows, macOS and Linux ([docs/race/same-on-all-platforms.md](docs/race/same-on-all-platforms.md)).
+- Python only through `uv run --no-project python -I`.
+- Linear history: no merge commits, rebase your branch. Stage your own files by path.
+- Documents in `docs/` are in English, plain and short, without em-dashes. `docs/progress.*` and the status block in the README are generated, do not edit them.
+- The gallery comes from `tools/shots.py` and `docs/images/shots.txt`. Take it again before you push a change that can be seen.
+- README, LICENSE and NOTICE are in English. License Apache-2.0 (the unchanged text in `LICENSE`), copyright and the request to name the author in `NOTICE`. The README keeps the badges under its title.
+- One topic per pull request, no unrelated clean-up. Fill in the template, with screenshots when something can be seen.

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How to test
+    url: https://github.com/maluramichael/re-nfsu/blob/master/docs/testing.md
+    about: What to look at, race mode by race mode, with links to a video of the original

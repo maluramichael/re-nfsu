@@ -1,0 +1,71 @@
+# Help us test
+
+You need your own copy of the game and an evening. No code, no tools. The best testers are people who remember how Need for Speed Underground felt.
+
+The automated tests know that a career can be finished. They do not know whether a car feels right. That is what we ask you for.
+
+## How it works
+
+1. Install the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) and point it to your game ([manual](manual.md)).
+2. Pick a line from the table. To start there without the menus, open the launcher, go to Workshop, set "Mode" to Race and pick the event and the track under "Direct start".
+3. Drive it next to the original: the real game if you can run it, otherwise the video.
+4. [Open an issue](https://github.com/maluramichael/re-nfsu/issues/new/choose) and tell us what differs. "Everything felt right" is a useful report too.
+
+One race looked at closely helps more than a quick run through all of them.
+
+## What can be played
+
+The video is a [playthrough of the PC original](https://www.youtube.com/watch?v=F9jB3mtl6hc) (its menus are in Polish), the links jump to the first time each thing shows up.
+
+| What | Direct start | In the original |
+|---|---|---|
+| Prologue, the first race | GO UNDERGROUND on a new profile | [3:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=180s) |
+| Story movies | career | [5:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=300s) |
+| Circuit | Circuit, track 1001 | [7:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=420s) |
+| Sprint | Sprint, track 1102 | [10:20](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=620s) |
+| Lap knockout | Knockout, track 1001 | [12:20](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=740s) |
+| Visual upgrades | GO UNDERGROUND or QUICK RACE, car selection | [16:10](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=970s) |
+| Drift | Drift, track 1301 | [16:20](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=980s) |
+| Drag | Drag, track 1201 | [18:20](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=1100s) |
+| Tournament | career | [20:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=1200s) |
+| Performance upgrades | QUICK RACE, car selection | [28:30](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=1710s) |
+| Time trial | career | [29:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=1740s) |
+| The finale | end of the career | [6:58:40](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=25120s) |
+
+The current public release, 0.5.0, has the career from the prologue to the finale and quick races in all these modes. It does not have speech in the menus, the rear view mirror, sparks and light streaks, or the newer steering: those are in the source and come with the next release. Split screen, online play, unique parts with their reward screens and DVD covers are missing everywhere, and time trial records are not kept yet. The full list: [progress.md](progress.md).
+
+## What to look at
+
+**Feel.** Does the car steer, brake and slide the way you remember? Does it turn in too fast or too late? Does the camera follow as it did? Does a jump land right?
+
+**Speed.** How fast is the same car on the same stretch? How long does a lap take? How does nitrous pull? Times and the speedometer beat impressions.
+
+**Collisions and damage.** What happens at a wall, at another car, in traffic? When does the engine blow in a drag race, and how much does a crash cost?
+
+**Mechanics.** Gear changes and the shift light, drift points and multiplier, style points, lap knockout, rewards, money and unlocks. Does anything count that should not, or the other way round?
+
+**Opponents and traffic.** Do the opponents drive the way they did? Do they catch up too much or too little? Is there as much traffic?
+
+**Career.** Race map, briefings, tournaments, movies, magazines: at the right moment and in the right order? Do winning and losing work?
+
+**Languages.** The engine shows the English texts and speech for now, whatever language your copy has. Tell us which one you have and whether the game starts with it. Is a text cut off, missing or broken? Do menus, movies or speech differ from what you remember?
+
+## What a good report has
+
+- the race or menu, and roughly where you were
+- what happens here, and what the original does
+- how you know: the real game, a video with the time, or your memory. Memory is fine, just say so
+- a screenshot or a short clip if something can be seen
+- the version of the engine (bottom left in the launcher), your system and the language of your copy
+- the difficulty and whether you used keyboard, wheel or pad
+
+Numbers beat adjectives, but a feeling is a start. "The drift ends too early" is enough for us to go and measure it. If you can measure it yourself: "from the start to the bridge, 14 seconds in the original, 11 here".
+
+Please do not attach files of the game. Screenshots and clips are fine.
+
+Whoever sends a report that helps gets a place with their avatar in the [README](../README.md#contributors), if they like. Just say so in the issue.
+
+## Also wanted
+
+- Does it run on a real Windows XP machine?
+- Does it run with your release of the game (which country, which disc or store)?
