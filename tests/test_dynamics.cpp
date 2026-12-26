@@ -20,6 +20,7 @@ using namespace nfsu::test;
 namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
+constexpr bool kInGear = true;
 
 std::string fmt(const char* f, ...) {
     char buf[256];
@@ -483,6 +484,45 @@ NFSU_TEST_DATA(dynamics_pre_race_hold) {
     v.set_pre_race(false);
     for (int i = 0; i < 120; ++i) v.step(gas, kDt);
     check(v.gear() == 1 && v.speed() > 5.0f, fmt("nach Gruen: Gang %d, %.2f m/s", v.gear(), v.speed()));
+}
+
+NFSU_TEST_DATA(dynamics_reset_state) {
+    // Car::UpdateResetState 0x42a530: car+0x38 = 0 normal, 1 Aufprall (Stoß >= 30, 0x465d00), 2 Kontakt
+    // ([car+0x3c]+0x1c > 0). Zustand 1 endet nach 0.1 s mit vier Raedern am Boden und ohne Kontakt.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    v.set_mode(DriveMode::Street, 1);
+    VehicleControls idle;
+    for (int i = 0; i < 30; ++i) v.step(idle, kDt);
+    check(v.reset_state() == 0 && v.wheels_on_ground() == 4,
+          fmt("Ruhe: Zustand %d, Raeder %d", v.reset_state(), v.wheels_on_ground()));
+    // Kontakt: resolve_contact zaehlt [car+0x3c]+0x1c, das naechste Bild geht 0 -> 2, ohne Kontakt zurueck auf 0.
+    v.resolve_contact({-1, 0, 0}, 0.05f);
+    v.step(idle, kDt);
+    check(v.reset_state() == 2, fmt("Kontakt: Zustand 2 (%d)", v.reset_state()));
+    v.step(idle, kDt);
+    check(v.reset_state() == 0, fmt("nach Kontakt: Zustand 0 (%d)", v.reset_state()));
+    // Aufprall: Auto-Auto-Stoß >= 30 setzt Zustand 1 (SpecialCamCaller 0x465d00), Wandstoß nicht (Typ 3).
+    Vehicle w(rx7, ground), o(rx7, ground);
+    w.set_mode(DriveMode::Street, 1);
+    o.set_mode(DriveMode::Street, 1);
+    w.reset({0, 0, 0}, 0);
+    o.reset({3.0f, 0, 0}, 0);
+    w.glide({0, 0, 0}, 0, 30.0f, kInGear);
+    float j = 0;
+    const bool hit = Vehicle::collide(w, o, &j);
+    check(hit && j >= 30.0f && w.reset_state() == 1 && o.reset_state() == 1,
+          fmt("Aufprall Stoß %.1f -> Zustand %d/%d", j, w.reset_state(), o.reset_state()));
+    Vehicle wall(rx7, ground);
+    wall.set_mode(DriveMode::Street, 1);
+    wall.reset({0, 0, 0}, 0);
+    wall.glide({0, 0, 0}, 0, 50.0f, kInGear);
+    const float wall_j = wall.resolve_contact({-1, 0, 0}, 0.05f);
+    check(wall_j >= 30.0f && wall.reset_state() == 0,
+          fmt("Wandstoß %.1f setzt keinen Aufprallzustand (%d)", wall_j, wall.reset_state()));
+    for (int i = 0; i < 12; ++i) w.step(idle, kDt);
+    check(w.reset_state() == 0, fmt("nach 0.2 s: Zustand 0 (%d)", w.reset_state()));
 }
 
 NFSU_TEST_DATA(dynamics_drift_clutch_hold) {

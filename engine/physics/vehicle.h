@@ -130,6 +130,7 @@ public:
     Vec3 up() const { return body_.axis[2]; }
     bool grounded() const { return wheels_on_ground_ > 0; }
     int wheels_on_ground() const { return wheels_on_ground_; }  // CarState+0x38c
+    int reset_state() const { return reset_state_; }            // car+0x38: 0 normal, 1 impact, 2 contact
 
     int gear() const { return drivetrain_.gear - 1; }  // -1 R, 0 N, 1..n (intern 0 R, 1 N, 2.. wie 0x46d9f0)
     bool shifting() const { return drivetrain_.target != drivetrain_.gear || drivetrain_.state != 3; }
@@ -328,6 +329,7 @@ private:
     void nitrous_stop();
     int64_t ticks() const { return int64_t(time_ * 4000.0); }
     float collision_inv_mass() const;
+    float collision_inertia_scale() const;
     float collision_term(Vec3 r, Vec3 n) const;
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
     void shift_horizontal(Vec3 d);
@@ -335,6 +337,7 @@ private:
     const TireInfo& tire_of(const Wheel& w) const { return w.axle == 0 ? info_.front_tire : info_.rear_tire; }
     const SuspensionInfo& susp_of(const Wheel& w) const { return info_.suspension[static_cast<size_t>(w.axle)]; }
     void refresh_state();
+    void update_reset_state();
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;
 
@@ -372,6 +375,10 @@ private:
     } nitro_;
     float power_scale_ = 1;                   // car+0x404 (Gummiband)
     float slipstream_ = 0;                    // car+0x47c
+    bool aero_active_ = true;                 // PhysicsMover+0x50+0x30, off in reset state car+0x38 == 1
+    int reset_state_ = 0;                     // car+0x38: 0 normal, 1 impact, 2 contact (0x42a530)
+    int collision_contacts_ = 0;              // [car+0x3c]+0x1c: active collision contacts in this frame
+    double reset_timer_ = 0;                  // car+0x4cc: timestamp for the 0.1 s after an impact
     float boost_power_ = 1, boost_grip_ = 1;  // Über-Auto
     DriveMode mode_ = DriveMode::Street;
     int difficulty_ = 1;       // [0x78a3fc]
