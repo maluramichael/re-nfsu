@@ -714,97 +714,7 @@ private:
     std::vector<uint32_t> marker_solids_;
 };
 
-// Schatten: Vertex wie world.efx (FVF XYZ | DIFFUSE | TEX1).
-struct ShadowVertex {
-    float x, y, z;
-    uint32_t color;
-    float u, v;
-};
-
-#if !NFSU_D3D9
-constexpr const char* kShadowVs = R"GLSL(
-layout(std140) uniform ShadowTransform {
-    mat4 clip;
-} shadow;
-in vec4 a_position;
-in vec4 a_color0;
-in vec4 a_texcoord0;
-out vec4 v_rgba;
-out vec4 v_uv;
-void main() {
-    gl_Position = render_to_clip(vec4(a_position.xyz, 1.0) * shadow.clip);
-    v_rgba = render_bgra(a_color0);
-    v_uv = a_texcoord0;
-}
-)GLSL";
-constexpr const char* kShadowFs = R"GLSL(
-uniform sampler2D s0;
-in vec4 v_rgba;
-in vec4 v_uv;
-void main() {
-    render_out(texture(s0, v_uv.xy) * v_rgba * 2.0);
-}
-)GLSL";
-
-struct CarShadowNativeResources {
-    render::Device* device = nullptr;
-    std::unique_ptr<render::Program> program;
-    std::unique_ptr<render::Buffer> params;
-    render::VertexLayout layout;
-    std::unique_ptr<render::Pipeline> normal_pipeline;
-    std::unique_ptr<render::Pipeline> additive_pipeline;
-
-    CarShadowNativeResources(render::Device& dev, bool)
-        : device(&dev),
-          program(gfx::make_program(dev, kShadowVs, kShadowFs, {{"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}},
-                                    {{"ShadowTransform", 0}}, {{"s0", 0}})),
-          params(gfx::make_uniform_buffer(dev, 64)),
-          layout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
-                  {4, 0, 12, 4, render::AttributeType::UByteBGRA, true, 0},
-                  {6, 0, 16, 2, render::AttributeType::Float, false, 0}},
-                 {{0, 24}}) {
-        for (int i = 0; i < 2; ++i) {
-            render::PipelineDesc pd;
-            pd.program = program.get();
-            pd.layout = &layout;
-            pd.depth.test = true;
-            pd.depth.write = false;
-            pd.depth.func = render::CompareFunc::LessEqual;
-            pd.blend.enabled = true;
-            pd.blend.src = render::BlendFactor::SrcAlpha;
-            pd.blend.dst = i == 0 ? render::BlendFactor::InvSrcAlpha : render::BlendFactor::One;
-            pd.cull = render::CullMode::None;
-            auto pipe = dev.create_pipeline(pd);
-            if (i == 0)
-                normal_pipeline = std::move(pipe);
-            else
-                additive_pipeline = std::move(pipe);
-        }
-    }
-};
-
-std::unordered_map<uint64_t, CarShadowNativeResources*>& shadow_cache() {
-    static std::unordered_map<uint64_t, CarShadowNativeResources*> cache;
-    return cache;
-}
-
-CarShadowNativeResources& shadow_resources(render::Device* device) {
-    auto& cache = shadow_cache();
-    auto& slot = cache[device->serial()];
-    if (!slot) slot = new CarShadowNativeResources(*device, true);
-    return *slot;
-}
-
-void release_shadow_resources(const render::Device* device) {
-    auto& cache = shadow_cache();
-    if (auto it = cache.find(device->serial()); it != cache.end()) {
-        delete it->second;
-        cache.erase(it);
-    }
-}
-
-const bool shadow_cleanup_registered = (gfx::register_device_cleanup(release_shadow_resources), true);
-#endif
+using ShadowVertex = car_model_detail::ShadowVertex;
 
 }  // namespace
 
@@ -873,15 +783,6 @@ TextureAlpha CarCatalog::texture_alpha(uint32_t hash) const {
 CarAssembly assemble_car(const CarCatalog& catalog, const std::string& car, const CarOptions& options) {
     return Builder(catalog, car, options).build();
 }
-
-#if NFSU_D3D9
-CarScene CarScene::from_device(IDirect3DDevice9* device) {
-    CarScene s;
-    device->GetTransform(D3DTS_VIEW, reinterpret_cast<D3DMATRIX*>(&s.view));
-    device->GetTransform(D3DTS_PROJECTION, reinterpret_cast<D3DMATRIX*>(&s.projection));
-    return s;
-}
-#endif
 
 Vec3 CarScene::eye() const {
     // v_Ansicht = v * R + t, also Auge = -t * R^T (R orthogonal, auch mit Determinante -1).
@@ -1036,80 +937,7 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
             for (uint16_t q : {a, b, d, a, d, c}) idx[n++] = q;
         }
 
-#if NFSU_D3D9
-    // world.efx (Technik world_fixed): Farbe und Alpha = Textur * Vertexfarbe * 2, Alphablending, ohne Tiefenschreiben.
-    DWORD saved[8];
-    const D3DRENDERSTATETYPE states[8] = {D3DRS_LIGHTING,        D3DRS_ALPHABLENDENABLE, D3DRS_ZWRITEENABLE,
-                                          D3DRS_SRCBLEND,        D3DRS_DESTBLEND,        D3DRS_CULLMODE,
-                                          D3DRS_ALPHATESTENABLE, D3DRS_ZENABLE};
-    for (int i = 0; i < 8; ++i) device->GetRenderState(states[i], &saved[i]);
-    DWORD stage[6];
-    const D3DTEXTURESTAGESTATETYPE stage_states[6] = {D3DTSS_COLOROP, D3DTSS_COLORARG1, D3DTSS_COLORARG2,
-                                                      D3DTSS_ALPHAOP, D3DTSS_ALPHAARG1, D3DTSS_ALPHAARG2};
-    for (int i = 0; i < 6; ++i) device->GetTextureStageState(0, stage_states[i], &stage[i]);
-    DWORD addr_u, addr_v;
-    device->GetSamplerState(0, D3DSAMP_ADDRESSU, &addr_u);
-    device->GetSamplerState(0, D3DSAMP_ADDRESSV, &addr_v);
-
-    const Mat4 identity = Mat4::identity();
-    device->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX*>(&identity));
-    device->SetRenderState(D3DRS_LIGHTING, FALSE);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-    device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
-    device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-    device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE2X);
-    device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-    device->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-    // 0x56a130 setzt am Schattentexturobjekt +0x51 = 2 (vermutet Adressmodus CLAMP).
-    device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-    device->SetFVF(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-    if (shadow) {
-        device->SetTexture(0, textures.find(hash));
-        device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 16, 18, idx, D3DFMT_INDEX16, v, sizeof(ShadowVertex));
-    }
-    // Zweiter Durchgang über dasselbe Gitter: Unterbodenlicht (Render 0x56dc30, Schleife über Schatten und Neon).
-    const uint32_t glow = neon ? car_neon_argb(neon_, scene.time, up * (1.0f - lift)) : 0;
-    if (glow >> 24) {
-        for (ShadowVertex& sv : v) sv.color = glow;
-        if (neon_.additive) device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-        device->SetTexture(0, textures.find(neon_.texture));
-        device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 16, 18, idx, D3DFMT_INDEX16, v, sizeof(ShadowVertex));
-    }
-
-    for (int i = 0; i < 8; ++i) device->SetRenderState(states[i], saved[i]);
-    for (int i = 0; i < 6; ++i) device->SetTextureStageState(0, stage_states[i], stage[i]);
-    device->SetSamplerState(0, D3DSAMP_ADDRESSU, addr_u);
-    device->SetSamplerState(0, D3DSAMP_ADDRESSV, addr_v);
-#else
-    const render::StateSnapshot saved = device->save_state();
-    CarShadowNativeResources& res = shadow_resources(device);
-    float params[16];
-    gfx::upload_mat4_row(params, (scene.view * scene.projection).m);
-    res.params->update(0, params, sizeof(params));
-    const render::SamplerDesc sampler = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Linear);
-    auto issue = [&](const ShadowVertex* vertices, render::Texture* texture, bool additive) {
-        device->bind_pipeline(additive ? res.additive_pipeline.get() : res.normal_pipeline.get());
-        device->set_constant_buffer(0, res.params.get());
-        device->set_texture(0, texture, sampler);
-        device->draw_indexed_immediate(render::PrimitiveTopology::TriangleList, 16, vertices, sizeof(ShadowVertex), idx,
-                                       54, false);
-    };
-    if (shadow) issue(v, textures.find(hash), false);
-    const uint32_t glow = neon ? car_neon_argb(neon_, scene.time, up * (1.0f - lift)) : 0;
-    if (glow >> 24) {
-        for (ShadowVertex& sv : v) sv.color = glow;
-        issue(v, textures.find(neon_.texture), neon_.additive);
-    }
-    device->restore_state(saved);
-#endif
+    draw_shadow_batch(device, textures, scene, v, idx, shadow, neon, up, hash);
 }
 
 }  // namespace nfsu

@@ -6,41 +6,23 @@
 #include <algorithm>
 #include <cmath>
 
+#include "frontend/feng_renderer_detail.h"
 #include "gfx/color.h"
 #include "gfx/texture_cache.h"
 #if !NFSU_D3D9
-#include "gfx/native_render.h"
 #include "gfx/native_sprite.h"
 #endif
 
 namespace nfsu::frontend {
 namespace {
 
-#if NFSU_D3D9
-struct Vertex {
-    float x, y, z, rhw;
-    D3DCOLOR color;
-    float u, v;
-};
-constexpr DWORD kFvf = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
-#else
-using Vertex = gfx::SpriteVertex;
-#endif
+using detail::DrawItem;
+using detail::Quad;
+using detail::Vertex;
 
 // Virtueller FEng-Schirm (PC): 640 x 480, Ursprung Mitte. Beleg: die Menüknöpfe in MU_Main_PC.fng liegen
 // bei x 260 rechtsbündig, die Leiste MenuBacking_6 beginnt bei x = -322, also am linken Rand.
 constexpr float kScreenW = 640, kScreenH = 480;
-
-struct Quad {
-    GfxTexture* texture;
-    Vertex v[4];  // oben links, oben rechts, unten rechts, unten links
-};
-
-struct DrawItem {
-    float depth;
-    int order;
-    std::vector<Quad> quads;
-};
 
 // Farbe B, G, R, A (0..255) -> D3DCOLOR. Reihenfolge B, G, R: die Leisten mit (192, 128, 0) erscheinen
 // im Spiel blau (Caliko06 docs/media/garage.png zeigt die Originaldarstellung).
@@ -258,79 +240,7 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, c
         return a.depth != b.depth ? a.depth > b.depth : a.order > b.order;
     });
 
-#if !NFSU_D3D9
-    if (!sprite_) sprite_ = std::make_unique<gfx::SpriteRenderer>(*device_, true, gfx::SpriteMode::Modulate);
-    const render::Viewport vp = device_->viewport();
-    const int clip_x = int((std::max)(screen.x, float(vp.x)));
-    const int clip_y = int((std::max)(screen.y, float(vp.y)));
-    const int clip_x1 = int((std::min)(screen.x + screen.w, float(vp.x + vp.width)));
-    const int clip_y1 = int((std::min)(screen.y + screen.h, float(vp.y + vp.height)));
-    device_->set_scissor(clip_x, clip_y, clip_x1 - clip_x, clip_y1 - clip_y);
-    device_->set_scissor_enabled(true);
-    std::vector<Vertex> batch;
-    GfxTexture* batch_texture = nullptr;
-    const render::SamplerDesc sampler = gfx::clamp_sampler(render::Filter::Linear);
-    auto flush = [&]() {
-        if (batch.empty()) return;
-        sprite_->draw(batch_texture, sampler, batch.data(), uint32_t(batch.size()));
-        batch.clear();
-    };
-    for (const DrawItem& item : items) {
-        for (const Quad& q : item.quads) {
-            if (q.texture != batch_texture) {
-                flush();
-                batch_texture = q.texture;
-            }
-            batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
-        }
-    }
-    flush();
-    device_->set_scissor_enabled(false);
-#else
-    IDirect3DDevice9* d = device_;
-    // Einfaches MODULATE mit voller Vertexfarbe. WHITE16X16 hat Texel 0x80808080 (GLOBALB.BUN), die Leisten
-    // werden dadurch dunkel. Das passt zur Originaldarstellung: in Caliko06 docs/media/garage.png hat die
-    // obere Leiste von MU_HorizontalBrowserBack etwa RGB (15, 51, 68); mit MODULATE2X käme (0, 128, 193).
-    set_screen_states(d, D3DTOP_MODULATE);
-    d->SetFVF(kFvf);
-    // Auf das Rechteck der Oberfläche beschneiden: Die Pakete halten Objekte außerhalb von 640x480 bereit
-    // (Platzhalter wie "lay menubar"), die auf einem Breitbild sonst neben dem 4:3-Bild stünden.
-    D3DVIEWPORT9 vp;
-    d->GetViewport(&vp);
-    const RECT clip = {LONG((std::max)(screen.x, float(vp.X))), LONG((std::max)(screen.y, float(vp.Y))),
-                       LONG((std::min)(screen.x + screen.w, float(vp.X + vp.Width))),
-                       LONG((std::min)(screen.y + screen.h, float(vp.Y + vp.Height)))};
-    d->SetScissorRect(&clip);
-    d->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
-    // Vierecke mit gleicher Textur in einer Dreiecksliste zeichnen: gleiche Dreiecke in gleicher
-    // Reihenfolge, aber ein Zeichenaufruf statt einem je Viereck.
-    std::vector<Vertex> batch;
-    GfxTexture* batch_texture = nullptr;
-    auto flush = [&]() {
-        if (batch.empty()) return;
-        d->SetTexture(0, batch_texture);
-        d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(Vertex));
-        batch.clear();
-    };
-    for (const DrawItem& item : items) {
-        for (const Quad& q : item.quads) {
-            if (q.texture != batch_texture) {
-                flush();
-                batch_texture = q.texture;
-            }
-            batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
-        }
-    }
-    flush();
-    d->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
-    d->SetTexture(0, nullptr);
-    d->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-    d->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-#endif
+    draw_items(items, screen);
 }
 
 }  // namespace nfsu::frontend

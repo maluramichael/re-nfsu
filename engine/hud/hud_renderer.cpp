@@ -9,10 +9,6 @@
 
 #include "gfx/color.h"
 #include "gfx/texture_cache.h"
-#if !NFSU_D3D9
-#include "gfx/native_render.h"
-#include "gfx/native_sprite.h"
-#endif
 
 namespace nfsu::hud {
 namespace {
@@ -23,42 +19,12 @@ using frontend::ObjectData;
 using frontend::ObjectType;
 using frontend::Resource;
 namespace off = frontend::data_offset;
+using detail::CachedGlyph;
+using detail::Quad;
+using detail::StringLayout;
+using detail::Vertex;
 
-#if NFSU_D3D9
-struct Vertex {
-    float x, y, z, rhw;
-    D3DCOLOR color;
-    float u, v;
-};
-constexpr DWORD kFvf = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
-#else
-using Vertex = gfx::SpriteVertex;
-#endif
 constexpr float kScreenW = 640, kScreenH = 480;
-
-struct Quad {
-    GfxTexture* texture = nullptr;
-    Vertex v[4];
-    float depth = 0;
-    int order = 0;
-    int sequence = 0;
-};
-
-struct CachedGlyph {
-    float x0, y0, x1, y1;
-    float u0, v0, u1, v1;
-};
-
-struct StringLayout {
-    std::u16string text;
-    const frontend::Font* font = nullptr;
-    GfxTexture* texture = nullptr;
-    float sx = 0, sy = 0;
-    int justification = 0;
-    int leading = 0;
-    std::vector<CachedGlyph> glyphs;
-    bool valid = false;
-};
 
 // Farbe B, G, R, A (0..255) -> D3DCOLOR (wie frontend/feng_renderer.cpp).
 Color to_d3d(const float c[4]) {
@@ -227,18 +193,7 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
         out.push_back(q);
     }
 }
-
 }  // namespace
-
-#if !NFSU_D3D9
-struct HudRenderer::Scratch {
-    std::vector<Quad> quads;
-    std::vector<gfx::SpriteVertex> batch;
-    std::vector<StringLayout> strings;
-};
-
-HudRenderer::HudRenderer(GfxDevice* device) : device_(device) {}
-#endif
 
 void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area) {
     if (!assets.textures) return;
@@ -269,61 +224,7 @@ void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& asse
         if (a.order != b.order) return a.order > b.order;
         return a.sequence < b.sequence;
     });
-
-#if !NFSU_D3D9
-    if (!sprite_) sprite_ = std::make_unique<gfx::SpriteRenderer>(*device_, true, gfx::SpriteMode::Modulate);
-    std::vector<gfx::SpriteVertex>& batch = scratch_->batch;
-    batch.clear();
-    GfxTexture* batch_texture = nullptr;
-    const render::SamplerDesc sampler = gfx::clamp_sampler(render::Filter::Linear);
-    auto flush = [&]() {
-        if (batch.empty()) return;
-        sprite_->draw(batch_texture, sampler, batch.data(), uint32_t(batch.size()));
-        batch.clear();
-    };
-    for (const Quad& q : quads) {
-        if (q.texture != batch_texture) {
-            flush();
-            batch_texture = q.texture;
-        }
-        batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
-    }
-    flush();
-#else
-    IDirect3DDevice9* d = device_;
-    set_screen_states(d, D3DTOP_MODULATE);
-    d->SetFVF(kFvf);
-    // Vierecke mit gleicher Textur in einer Dreiecksliste zeichnen: gleiche Dreiecke in gleicher
-    // Reihenfolge, aber ein Zeichenaufruf statt einem je Viereck.
-    std::vector<Vertex> batch;
-    batch.reserve(quads.size() * 6);
-    GfxTexture* batch_texture = nullptr;
-    auto flush = [&]() {
-        if (batch.empty()) return;
-        d->SetTexture(0, batch_texture);
-        d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch.size() / 3), batch.data(), sizeof(Vertex));
-        batch.clear();
-    };
-    for (const Quad& q : quads) {
-        if (q.texture != batch_texture) {
-            flush();
-            batch_texture = q.texture;
-        }
-        batch.insert(batch.end(), {q.v[0], q.v[1], q.v[2], q.v[0], q.v[2], q.v[3]});
-    }
-    flush();
-    d->SetTexture(0, nullptr);
-    d->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-    d->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-#endif
+    draw_quads(quads);
 }
-
-#if !NFSU_D3D9
-HudRenderer::~HudRenderer() = default;
-#endif
 
 }  // namespace nfsu::hud

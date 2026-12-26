@@ -11,11 +11,15 @@ else()
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|mac)\\.(cpp|h)$")
 endif()
 if(NFSU_RENDERER_RESOLVED STREQUAL "D3D9")
+  # Renderer files: shared translation units call the selected backend implementation (*_d3d9.cpp).
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_gl\\.(cpp|h)$")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/gl/")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx/native_(render|sprite)\\.(cpp|h)$")
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/scene/world_pack\\.(cpp|h)$")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/platform/gl_context_sdl\\.(cpp|h)$")
 else()
   # Native renderer (OpenGL): D3D9-only helpers are out.
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_d3d9\\.(cpp|h)$")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx/shader\\.(cpp|h)$")
 endif()
 

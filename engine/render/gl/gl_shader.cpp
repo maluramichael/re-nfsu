@@ -6,73 +6,18 @@
 #include <vector>
 
 #include "core/log.h"
+#include "platform/os.h"
+#include "shaders/prelude_ps.h"
+#include "shaders/prelude_vs.h"
 
 namespace nfsu::render::gl {
 namespace {
 
 constexpr GLuint kInvalidIndex = 0xFFFFFFFFu;
 
-const char* const kBuiltinUniforms = R"GLSL(
-uniform vec4 render_viewport;
-uniform vec2 render_inv_viewport;
-uniform int render_alpha_enabled;
-uniform int render_alpha_func;
-uniform int render_alpha_ref;
-)GLSL";
-
-std::string vertex_prelude() {
-    return std::string(kBuiltinUniforms) + R"GLSL(
-// Legacy-style projection input: clip z in [0,w], y up, rasterized into row-0-top targets.
-vec4 render_to_clip(vec4 c) {
-    c.z = 2.0 * c.z - c.w;
-    c.y = -c.y;
-    c.xy += render_inv_viewport * c.w;
-    return c;
-}
-// Top-left pixel coordinates (0..viewport) to the renderer's row-0-top clip space.
-vec4 render_pixel_to_clip(vec2 pixel, float z) {
-    vec2 ndc = (pixel + 0.5 - render_viewport.xy) / render_viewport.zw * 2.0 - 1.0;
-    return vec4(ndc, 2.0 * z - 1.0, 1.0);
-}
-// Normalized BGRA vertex bytes (D3DCOLOR order) to RGBA.
-vec4 render_bgra(vec4 c) {
-    return c.bgra;
-}
-)GLSL";
-}
-
-std::string fragment_prelude() {
-    return std::string(kBuiltinUniforms) + R"GLSL(
-out vec4 render_frag_color;
-
-bool render_alpha_pass(int a) {
-    int r = render_alpha_ref;
-    switch (render_alpha_func) {
-        case 0: return false;
-        case 1: return a < r;
-        case 2: return a == r;
-        case 3: return a <= r;
-        case 4: return a > r;
-        case 5: return a != r;
-        case 6: return a >= r;
-        default: return true;
-    }
-}
-
-void render_out(vec4 c) {
-    c = clamp(c, 0.0, 1.0);
-    if (render_alpha_enabled != 0) {
-        int a = int(c.a * 255.0 + 0.5);
-        if (!render_alpha_pass(a)) discard;
-    }
-    render_frag_color = c;
-}
-)GLSL";
-}
-
 std::string build_source(ShaderStage stage, const char* source) {
     std::string out = "#version 330 core\n";
-    out += stage == ShaderStage::Vertex ? vertex_prelude() : fragment_prelude();
+    out += reinterpret_cast<const char*>(stage == ShaderStage::Vertex ? g_prelude_vs : g_prelude_ps);
     out += "\n#line 1\n";
     out += source ? source : "";
     out += "\n";

@@ -50,13 +50,7 @@ public:
     void composite(GfxDevice* device, const ScreenRect& ui) const;
     // Before IDirect3DDevice9::Reset.
     void release_device_resources();
-    GfxTexture* texture() const {
-#if NFSU_D3D9
-        return texture_.get();
-#else
-        return texture_.get();
-#endif
-    }
+    GfxTexture* texture() const { return texture_.get(); }
 
 private:
     bool ensure_target(GfxDevice* device);

@@ -14,6 +14,7 @@
 #include "gfx/car_mesh.h"
 #include "gfx/gfx_device.h"
 #include "gfx/surface_look.h"
+#include "scene/car_model_detail.h"
 #if NFSU_D3D9
 #include <d3d9.h>
 #include "gfx/com_ptr.h"
@@ -199,6 +200,9 @@ private:
         CarPiece info;
     };
     void draw_shadow(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
+    void draw_shadow_batch(GfxDevice* device, const TextureCache& textures, const CarScene& scene,
+                           car_model_detail::ShadowVertex* v, const uint16_t* idx, bool shadow, bool neon, float up,
+                           uint32_t hash) const;
 
     std::string car_;
     float ground_offset_ = 0;

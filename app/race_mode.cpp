@@ -217,9 +217,6 @@ RaceSession::~RaceSession() {
 
 void RaceSession::release_device_resources() {
     environment_.reset();
-#if !NFSU_D3D9
-    environment_frame_ = 0;
-#endif
     mirror_.release_device_resources();
     city_->release_device_resources();
     fx_->release_device_objects();
@@ -696,26 +693,23 @@ void RaceSession::draw() {
         }
     }
     if (environment_) {
-#if !NFSU_D3D9
-        if ((environment_frame_++ & 1u) == 0)
-#endif
-            environment_->render(
-                d3d, view.eye, view.view,
-                [&](const Mat4& v, const Mat4& p, int) {
+        environment_->render(
+            d3d, view.eye, view.view,
+            [&](const Mat4& v, const Mat4& p, int) {
 #if NFSU_D3D9
-                    setup_fixed_function(d3d);
+                setup_fixed_function(d3d);
 #endif
-                    CityView face = view;
-                    face.view = v;
-                    face.projection = p;
-                    face.forward = view_forward(v);
-                    face.viewport_width = float(CarEnvironment::kEdge);
-                    face.headlight_car = nullptr;
-                    face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
-                    face.options.headlights = 0;
-                    city_->draw(d3d, textures_, face);
-                },
-                clear_color());
+                CityView face = view;
+                face.view = v;
+                face.projection = p;
+                face.forward = view_forward(v);
+                face.viewport_width = float(CarEnvironment::kEdge);
+                face.headlight_car = nullptr;
+                face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
+                face.options.headlights = 0;
+                city_->draw(d3d, textures_, face);
+            },
+            clear_color());
         scene.environment = environment_.get();
 #if NFSU_D3D9
         setup_fixed_function(d3d);

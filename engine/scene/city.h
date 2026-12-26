@@ -14,16 +14,17 @@
 #include "gfx/color.h"
 #include "gfx/gfx_device.h"
 #include "gfx/model.h"
+#include "gfx/world_shaders_fwd.h"
 #if !NFSU_D3D9
 #include "scene/world_pack.h"
 #endif
+#include "scene/city_detail.h"
 #include "scene/world_effects.h"
 #include "scene/world_view.h"
 
 namespace nfsu {
 
 class TextureCache;
-class WorldShaders;
 
 // Eine Ansicht auf die Stadt.
 struct CityView {
@@ -201,7 +202,19 @@ private:
         Vec3 lo, hi;
         std::vector<Lamp> lamps;
     };
-    struct FrameState;
+    // Was ein Bild über alle Durchgänge braucht.
+    struct FrameState {
+        const TextureCache* textures = nullptr;
+        WorldRenderOptions options;
+        Mat4 view_projection;
+        bool headlight = false;
+        Mat4 headlight_vp;
+        GfxTexture* headlight_texture = nullptr;
+        GfxTexture* reflection = nullptr;
+        float seconds = 0;
+        Vec3 eye;
+        FlareView flare_view;
+    };
 
     void load_block(GfxDevice* device, TextureCache& textures, const ChunkFile& file);
     void resolve_models();
@@ -212,17 +225,18 @@ private:
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
-#if NFSU_D3D9
-    void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
-                    bool reflection_pass);
-    void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
-    size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
-    void restore_fixed_pipeline(GfxDevice* device);
-#else
     void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
                     bool reflection_pass, bool depth_test = true, bool depth_write = true);
+    void render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, bool reflection_pass, bool depth_test,
+                         bool depth_write);
     void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
     size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
+    void draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::vector<city_detail::FlareVertex>& verts,
+                           const std::vector<uint32_t>& textures);
+    void draw_renderer(GfxDevice* device, const TextureCache& textures, const CityView& view, FrameState& f,
+                       const Frustum& frustum, const std::vector<int16_t>& ids, int boundary, float focal);
+#if NFSU_D3D9
+    void restore_fixed_pipeline(GfxDevice* device);
 #endif
     void update_texture_animation(float seconds);
 
