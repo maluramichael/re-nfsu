@@ -563,3 +563,28 @@ NFSU_TEST_DATA(vehicle_rear_kick_original) {
         check(std::fabs(v.speed() - want.end_speed) < 0.3f, what + "speed " + std::to_string(v.speed()));
     }
 }
+
+NFSU_TEST_DATA(vehicle_copy_semantics) {
+    // Vehicle is copied by value by the autopilot planners; the copy must not
+    // keep pointers into the original's CarInfo member.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    std::unique_ptr<Vehicle> copy;
+    {
+        Vehicle original(rx7, ground);
+        original.reset({0, 0, 0}, 0);
+        VehicleControls c;
+        c.throttle = 1;
+        for (int i = 0; i < 30; ++i) original.step(c, kDt);
+        copy = std::make_unique<Vehicle>(original);
+    }
+    VehicleControls c;
+    c.throttle = 1;
+    for (int i = 0; i < 120; ++i) copy->step(c, kDt);
+    check(std::isfinite(copy->position().x) && std::isfinite(copy->speed()) && copy->speed() > 10.0f,
+          fmt("Kopie fährt nach dem Ende des Originals: v %.2f m/s, x %.2f m", copy->speed(), copy->position().x));
+    Vehicle second = *copy;
+    for (int i = 0; i < 60; ++i) second.step(c, kDt);
+    check(std::isfinite(second.position().x) && second.speed() > 15.0f,
+          fmt("zweite Kopie fährt weiter: v %.2f m/s, x %.2f m", second.speed(), second.position().x));
+}

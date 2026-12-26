@@ -130,6 +130,7 @@ public:
     Vec3 up() const { return body_.axis[2]; }
     bool grounded() const { return wheels_on_ground_ > 0; }
     int wheels_on_ground() const { return wheels_on_ground_; }  // CarState+0x38c
+    int reset_state() const { return reset_state_; }            // car+0x38: 0 normal, 1 impact, 2 contact
 
     int gear() const { return drivetrain_.gear - 1; }  // -1 R, 0 N, 1..n (intern 0 R, 1 N, 2.. wie 0x46d9f0)
     bool shifting() const { return drivetrain_.target != drivetrain_.gear || drivetrain_.state != 3; }
@@ -174,9 +175,10 @@ public:
     void set_mode(DriveMode mode, int difficulty);
     DriveMode mode() const { return mode_; }
     // Vor dem Start (Spielzustand 2 und 3, PhysicsMover 0x477e09..0x477f1b): Nach jedem Teilschritt löscht das
-    // Original den Impuls body+0x70, solange PhysicsMover+0x68 gesetzt ist. Das Auto steht, Motor, Kupplung und Räder
-    // laufen frei (Gas lässt die Räder durchdrehen). Gas über 0.5 hält fest; lässt der Fahrer danach los, gibt das
-    // Original das Auto zweimal (+0x6c = 2) für 0.4 bis 0.55 s frei. Ab dem Start (Zustand 4) ohne Wirkung.
+    // Original den Impuls body+0x70, solange PhysicsMover+0x68 gesetzt ist. Gas bis 0.5 hält fest und spannt die
+    // Freigabe (+0x69); Gas darüber gibt das Auto, wenn +0x69 und +0x6c es zulassen, für 0.4 bis 0.55 s frei
+    // (+0x6c = 2). Motor, Kupplung und Räder laufen frei (Gas lässt die Räder durchdrehen). Ab dem Start (Zustand 4)
+    // ohne Wirkung. Die Startlinie (set_start_line) hält vor dem Start zusätzlich auf Leerlauf und Bremse 1.
     void set_pre_race(bool on) { pre_race_ = on; }
     bool held_at_start() const { return pre_race_ && hold_.held; }
 
@@ -246,20 +248,19 @@ private:
         float slide_scale = 1;           // +0x180
         int surface = 0;  // +0x150 Belag (physics/surface_table): Driftfaktor der Hinterräder (0x479350), sonst 1
         float slip_angle = 0;
-        Vec3 local_axis[3];              // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
-        Vec3 world_axis[3];              // +0x70
-        Vec3 hub;                        // +0xa0
-        Vec3 hub_velocity;               // +0xf0
-        const TireInfo* tire = nullptr;  // +0x18
+        Vec3 local_axis[3];  // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
+        Vec3 world_axis[3];  // +0x70
+        Vec3 hub;            // +0xa0
+        Vec3 hub_velocity;   // +0xf0
+        int axle = 0;  // 0 front, 1 rear; replaces the original tire+0x18 / susp+0x14 pointers for safe value copies
         // Federbein
-        const SuspensionInfo* susp = nullptr;  // +0x14
-        int partner = 0;                       // +0x18 (Stabilisator)
-        Vec3 attach;                           // +0x90: Radposition minus Schwerpunkt
-        float preload = 0;                     // +0x88
-        float x = 0, x_rate = 0;               // +0x1c, +0x20
-        float spring_force = 0;                // +0x24
-        bool spring_contact = false;           // +0x80
-        int steer_index = -1;                  // +0xac: Lenkmatrix 0 oder 1, -1 = ungelenkt
+        int partner = 0;              // +0x18 (Stabilisator)
+        Vec3 attach;                  // +0x90: Radposition minus Schwerpunkt
+        float preload = 0;            // +0x88
+        float x = 0, x_rate = 0;      // +0x1c, +0x20
+        float spring_force = 0;       // +0x24
+        bool spring_contact = false;  // +0x80
+        int steer_index = -1;         // +0xac: Lenkmatrix 0 oder 1, -1 = ungelenkt
     };
     struct Engine {                // Engine 0x46c7c0
         float omega = 0;           // +0x14 (Zustand)
@@ -328,11 +329,15 @@ private:
     void nitrous_stop();
     int64_t ticks() const { return int64_t(time_ * 4000.0); }
     float collision_inv_mass() const;
+    float collision_inertia_scale() const;
     float collision_term(Vec3 r, Vec3 n) const;
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
     void shift_horizontal(Vec3 d);
     std::array<Vec3, 4> box_corners() const;
+    const TireInfo& tire_of(const Wheel& w) const { return w.axle == 0 ? info_.front_tire : info_.rear_tire; }
+    const SuspensionInfo& susp_of(const Wheel& w) const { return info_.suspension[static_cast<size_t>(w.axle)]; }
     void refresh_state();
+    void update_reset_state();
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;
 
@@ -350,6 +355,7 @@ private:
     float h_ = 0;               // laufender Teilschritt (0x6f0738)
     float handbrake_ramp_ = 1;  // this+0x7c
     Steering steering_;
+    double last_collision_time_ = -1.0e9;             // [[car+0x3c]+0x14c], time of the last body contact
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
     bool reverse_latch_ = false;                      // RealDriver+0x2b0
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0
@@ -369,6 +375,10 @@ private:
     } nitro_;
     float power_scale_ = 1;                   // car+0x404 (Gummiband)
     float slipstream_ = 0;                    // car+0x47c
+    bool aero_active_ = true;                 // PhysicsMover+0x50+0x30, off in reset state car+0x38 == 1
+    int reset_state_ = 0;                     // car+0x38: 0 normal, 1 impact, 2 contact (0x42a530)
+    int collision_contacts_ = 0;              // [car+0x3c]+0x1c: active collision contacts in this frame
+    double reset_timer_ = 0;                  // car+0x4cc: timestamp for the 0.1 s after an impact
     float boost_power_ = 1, boost_grip_ = 1;  // Über-Auto
     DriveMode mode_ = DriveMode::Street;
     int difficulty_ = 1;       // [0x78a3fc]

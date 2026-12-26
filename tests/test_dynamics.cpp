@@ -20,6 +20,7 @@ using namespace nfsu::test;
 namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
+constexpr bool kInGear = true;
 
 std::string fmt(const char* f, ...) {
     char buf[256];
@@ -451,39 +452,77 @@ NFSU_TEST_DATA(dynamics_downshift_floor) {
 
 NFSU_TEST_DATA(dynamics_pre_race_hold) {
     // PhysicsMover 0x477e09..0x477f1b vor dem Start: Impuls nach jedem Teilschritt null, solange +0x68 gesetzt ist.
-    // Konstruktor: +0x68 = 1, +0x69 = 1, +0x6c = 2. Ohne Gas gibt das erste Bild das Auto für 0.4..0.55 s frei.
+    // Konstruktor: +0x68 = 1, +0x69 = 1, +0x6c = 2. 0x477e54..0x477e65 vergleicht Gas mit 0.5: bis 0.5 setzt
+    // (+0x69, +0x68), darueber loest (+0x69 && +0x6c) eine Freigabe von 0.4..0.55 s aus.
     FlatGround ground;
-    const CarInfo& info = find_car_info(cars(game_dir), "SKYLINE");
+    const CarInfo& info = find_car_info(cars(game_dir), "RSX");
     Vehicle v(info, ground);
+    v.set_mode(DriveMode::Street, 1);
     v.set_pre_race(true);
+    v.set_start_line(true);  // wie Race::SetRaceStage 0x434b50 vor dem Start: Leerlauf und Bremse 1
     VehicleControls idle;
     v.step(idle, kDt);
-    const bool released = !v.held_at_start();
+    const bool held_idle = v.held_at_start();
     for (int i = 0; i < 36; ++i) v.step(idle, kDt);  // 0.6 s
-    check(released && v.held_at_start(),
-          fmt("ohne Gas erst frei (%d), nach 0.6 s gehalten (%d)", released, v.held_at_start()));
-    // Mit Gas: gehalten, das Auto steht, der Antrieb läuft (im 1. Gang hält die Reibung der Räder den Motor bei
-    // Leerlauf: das Moment am Rad reicht nicht, um die Gleitreibung zu überwinden).
+    check(held_idle && v.held_at_start(), fmt("ohne Gas sofort gehalten (%d, %d)", held_idle, v.held_at_start()));
+    // Mit Gas: das erste Bild loest die Freigabe aus, danach haelt +0x68 wieder. Die Startlinie haelt das Auto
+    // dabei auf Leerlauf und Bremse 1, es rollt nicht.
     VehicleControls gas;
     gas.throttle = 1;
     const Vec3 start = v.position();
-    float max_slip = 0;
-    for (int i = 0; i < 120; ++i) {
-        v.step(gas, kDt);
-        max_slip = std::fmax(max_slip, v.wheel(0).slip_speed);
-    }
+    v.step(gas, kDt);
+    const bool released = !v.held_at_start();
+    for (int i = 0; i < 35; ++i) v.step(gas, kDt);  // zusammen 0.6 s
     const Vec3 d = v.position() - start;
-    check(v.held_at_start() && std::sqrt(dot(d, d)) < 0.1f && v.gear() == 1,
-          fmt("mit Gas gehalten: %.3f m bewegt, Schlupf bis %.1f m/s, %.0f U/min", std::sqrt(dot(d, d)), max_slip,
-              v.rpm()));
-    // Start mit durchdrehenden Rädern gegen Start aus dem Stand: Zeit bis 60 mph.
+    check(released && v.held_at_start(),
+          fmt("mit Gas erst frei (%d), nach 0.6 s gehalten (%d)", released, v.held_at_start()));
+    check(
+        v.gear() == 0 && std::sqrt(dot(d, d)) < 0.1f && v.speed() < 0.1f,
+        fmt("mit Gas an der Startlinie: %.3f m bewegt, Gang %d, %.2f m/s", std::sqrt(dot(d, d)), v.gear(), v.speed()));
+    // Bei Gruen (SetLowGear 0x4615b0): Automatik waehlt den ersten Gang, das Auto faehrt mit Gas los.
+    v.set_start_line(false);
     v.set_pre_race(false);
-    float t_rev = 0, t_cold = 0;
-    while (v.forward_speed() < 26.82f && t_rev < 20) v.step(gas, kDt), t_rev += kDt;
-    Vehicle cold(info, ground);
-    while (cold.forward_speed() < 26.82f && t_cold < 20) cold.step(gas, kDt), t_cold += kDt;
-    check(t_rev < 20 && t_cold < 20,
-          fmt("SKYLINE 0-60 mph nach Gas im Countdown %.2f s, aus dem Stand %.2f s", t_rev, t_cold));
+    for (int i = 0; i < 120; ++i) v.step(gas, kDt);
+    check(v.gear() == 1 && v.speed() > 5.0f, fmt("nach Gruen: Gang %d, %.2f m/s", v.gear(), v.speed()));
+}
+
+NFSU_TEST_DATA(dynamics_reset_state) {
+    // Car::UpdateResetState 0x42a530: car+0x38 = 0 normal, 1 Aufprall (Stoß >= 30, 0x465d00), 2 Kontakt
+    // ([car+0x3c]+0x1c > 0). Zustand 1 endet nach 0.1 s mit vier Raedern am Boden und ohne Kontakt.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    v.set_mode(DriveMode::Street, 1);
+    VehicleControls idle;
+    for (int i = 0; i < 30; ++i) v.step(idle, kDt);
+    check(v.reset_state() == 0 && v.wheels_on_ground() == 4,
+          fmt("Ruhe: Zustand %d, Raeder %d", v.reset_state(), v.wheels_on_ground()));
+    // Kontakt: resolve_contact zaehlt [car+0x3c]+0x1c, das naechste Bild geht 0 -> 2, ohne Kontakt zurueck auf 0.
+    v.resolve_contact({-1, 0, 0}, 0.05f);
+    v.step(idle, kDt);
+    check(v.reset_state() == 2, fmt("Kontakt: Zustand 2 (%d)", v.reset_state()));
+    v.step(idle, kDt);
+    check(v.reset_state() == 0, fmt("nach Kontakt: Zustand 0 (%d)", v.reset_state()));
+    // Aufprall: Auto-Auto-Stoß >= 30 setzt Zustand 1 (SpecialCamCaller 0x465d00), Wandstoß nicht (Typ 3).
+    Vehicle w(rx7, ground), o(rx7, ground);
+    w.set_mode(DriveMode::Street, 1);
+    o.set_mode(DriveMode::Street, 1);
+    w.reset({0, 0, 0}, 0);
+    o.reset({3.0f, 0, 0}, 0);
+    w.glide({0, 0, 0}, 0, 30.0f, kInGear);
+    float j = 0;
+    const bool hit = Vehicle::collide(w, o, &j);
+    check(hit && j >= 30.0f && w.reset_state() == 1 && o.reset_state() == 1,
+          fmt("Aufprall Stoß %.1f -> Zustand %d/%d", j, w.reset_state(), o.reset_state()));
+    Vehicle wall(rx7, ground);
+    wall.set_mode(DriveMode::Street, 1);
+    wall.reset({0, 0, 0}, 0);
+    wall.glide({0, 0, 0}, 0, 50.0f, kInGear);
+    const float wall_j = wall.resolve_contact({-1, 0, 0}, 0.05f);
+    check(wall_j >= 30.0f && wall.reset_state() == 0,
+          fmt("Wandstoß %.1f setzt keinen Aufprallzustand (%d)", wall_j, wall.reset_state()));
+    for (int i = 0; i < 12; ++i) w.step(idle, kDt);
+    check(w.reset_state() == 0, fmt("nach 0.2 s: Zustand 0 (%d)", w.reset_state()));
 }
 
 NFSU_TEST_DATA(dynamics_drift_clutch_hold) {

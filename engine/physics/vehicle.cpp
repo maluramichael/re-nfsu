@@ -8,6 +8,7 @@
 #include "core/xorshift.h"
 #include "physics/assists.h"
 #include "physics/dynamics_tables.h"
+#include "physics/surface_noise.h"
 #include "physics/surface_table.h"
 
 // Nachbau des PhysicsMover von Speed.exe 1.4. Jede Funktion nennt ihre Originaladresse(n). Konstanten stehen
@@ -141,6 +142,8 @@ constexpr float kClutchHoldHandbrake = 0.6f;  // 0x6cca0c (0x4617a6)
 constexpr float kForwardSpeed = 0.5f;         // 0x7003a4
 constexpr float kReverseFast = -30.0f;        // 0x7003a8
 constexpr float kReverseLatchSpeed = -2.0f;   // 0x7003ac
+constexpr float kResetGraceTime = 0.1f;       // 0x6b7c00 (Car::UpdateResetState 0x42a530)
+constexpr float kCrashImpulse = 30.0f;        // 0x6b72bc (SpecialCamCaller 0x465d00)
 
 float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -314,8 +317,7 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         const CarWheelInfo& wi = info_.wheels[i];
         w.radius = wi.radius;
         w.inertia = kWheelInertia;
-        w.tire = i < 2 ? &info_.front_tire : &info_.rear_tire;
-        w.susp = &info_.suspension[i / 2];
+        w.axle = i < 2 ? 0 : 1;
         w.partner = static_cast<int>(i ^ 1u);  // 0x476840: Paare (0, 1) und (2, 3)
         w.steer_index = i < 2 ? static_cast<int>(i) : -1;
         WheelState& v = view_[i];
@@ -386,7 +388,9 @@ float Vehicle::random_range(float lo, float hi) {
 void Vehicle::pre_race_hold() {
     StartHold& s = hold_;
     if (s.duration < ticks() - s.since) s.held = true;  // 0x477e21..0x477e49 (fcompp: Dauer < vergangen)
-    if (throttle_ > kHoldThrottle) {
+    // 0x477e54..0x477e65: FCOMP throttle, 0.5; TEST AH,0x41; JNZ 0x477eec. C0 or C3 set means throttle <= 0.5:
+    // pressed and held. Above that the release fires when +0x69 and +0x6c allow it.
+    if (throttle_ <= kHoldThrottle) {
         s.pressed = true;
         s.held = true;
     } else if (s.pressed && s.releases != 0) {
@@ -459,6 +463,8 @@ void Vehicle::reset(Vec3 position, float heading) {
         w.direction = 1;
         w.attach = info_.wheels[i].position - info_.cg_offset;
         w.normal = {0, 0, 1};
+        w.slide_scale = 1.0f;
+        w.grip_scale = 1.0f;
     }
     engine_ = Engine{};
     engine_.omega = info_.engine.idle_rpm * kRpmToRadPerSec;
@@ -589,9 +595,37 @@ void Vehicle::step(const VehicleControls& c, float dt) {
         if (pre_race_) pre_race_hold();
     }
     refresh_state();
+    // Car::UpdateResetState 0x42a530 and then clear the contact counter for the next frame's collisions.
+    update_reset_state();
+    collision_contacts_ = 0;
     // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
     forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);
     vel_prev_ = body_.vel;
+}
+
+// Car::UpdateResetState 0x42a530: car+0x38 0 normal, 1 impact, 2 contact. [car+0x3c]+0x1c counts active collision
+// contacts (CollisionBodyWitness 0x467220/0x4672a0); car+0x4cc is the timestamp in seconds.
+void Vehicle::update_reset_state() {
+    if (reset_state_ == 0) {
+        if (collision_contacts_ > 0) reset_state_ = 2;  // 0x42a5a6
+        return;
+    }
+    if (reset_state_ == 1) {
+        if (collision_contacts_ != 0 || wheels_on_ground_ != 4) {
+            reset_timer_ = 0.0;  // 0x42a59f
+            return;
+        }
+        if (reset_timer_ == 0.0) {
+            reset_timer_ = double(time_);  // 0x42a565
+            return;
+        }
+        if (double(time_) - reset_timer_ < kResetGraceTime) return;
+    } else {
+        if (reset_state_ != 2) return;
+        if (collision_contacts_ != 0) return;  // 0x42a53f
+        if (wheels_on_ground_ != 4) return;
+    }
+    reset_state_ = 0;
 }
 
 void Vehicle::set_mode(DriveMode mode, int difficulty) {
@@ -617,13 +651,17 @@ void Vehicle::frame_setup(float dt) {
         w_[i].inertia = kWheelInertia;
     }
 
-    // car+0x38 == 0: Schalter body+0x130/+0x134/+0x138 an; ohne Radkontakt +0x138 aus. Im Rennen (0x477729) ist die
-    // Ruhedämpfung +0x130 aus, sobald Gas > 0.3, oder wenn alle vier Räder aufliegen und |vorn.z| > 0.15
-    // (CarState+0x38c, +0x58 vom Bild davor).
-    body_.rest_damping =
-        !(throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch));
-    body_.damp_spin = true;
-    body_.use_ground_inertia = wheels_on_ground_ != 0;
+    // car+0x38: state 0/2 enables body+0x130/+0x134/+0x138 and aero, state 1 disables them. Without wheel contact
+    // +0x138 is off. In the race (0x477729, state 4) rest damping +0x130 is off as soon as throttle > 0.3 or all four
+    // wheels are on the ground and |forward.z| > 0.15 (CarState+0x38c, +0x58 from the previous frame).
+    const bool body_active = reset_state_ != 1;
+    body_.rest_damping = body_active;
+    body_.damp_spin = body_active;
+    body_.use_ground_inertia = body_active && wheels_on_ground_ != 0;
+    aero_active_ = body_active;
+    if (!pre_race_ &&
+        (throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch)))
+        body_.rest_damping = false;
     body_.yaw_cap = info_.yaw_limit;  // body+0x1e0 = phys+0x288 (CarState+0x3c0 == 0)
 
     // Grundgriff this+0x78 (1.0) mal 0.85 (0x6ffdd8), außer im Drift (im Drag gilt er, 0x4774a0).
@@ -911,7 +949,7 @@ void Vehicle::aux_wheel(Wheel& w) {
 
 // Suspension::Update 0x588580 mit Suspension::FindGround 0x587070 und TwoWheelAckermanSteering 0x588240.
 void Vehicle::aux_suspension(Wheel& w) {
-    const SuspensionInfo& s = *w.susp;
+    const SuspensionInfo& s = susp_of(w);
     Vec3 attach_world;
     to_world(w.attach, attach_world);
     const Vec3 p = body_.pos + attach_world;
@@ -921,8 +959,11 @@ void Vehicle::aux_suspension(Wheel& w) {
     if (ground_.query(p, hit) && !hit.is_wall) {
         w.normal = hit.normal;
         w.surface = hit.surface;
+        // Original: Noise2D_Value 0x441d80 from surface row +0x18/+0x1c and lattice 0x7009d8.
+        // Own deterministic value-noise approximation, see physics/surface_noise.h.
+        const float height = hit.height + surface_noise(hit.surface, p.x, p.y);
         const float c = dot(body_.axis[2], hit.normal);
-        if (!(c < kNoGroundCos)) t = ((hit.height - p.z) * hit.normal.z) / c;
+        if (!(c < kNoGroundCos)) t = ((height - p.z) * hit.normal.z) / c;
     }
     const float raw = t + w.radius;
     const float old = w.x;
@@ -1149,7 +1190,7 @@ void Vehicle::aux_drivetrain() {
 void Vehicle::bottom_out() {
     bool any = false;
     for (Wheel& w : w_) {
-        if (w.x != w.susp->max_travel) continue;
+        if (w.x != susp_of(w).max_travel) continue;
         Vec3 r;
         to_world(w.attach + Vec3{0, 0, w.x}, r);
         const Vec3 vp = body_.vel + cross(body_.omega, r);
@@ -1180,6 +1221,7 @@ void Vehicle::bottom_out() {
 // and nose and acts one metre in front of and behind the centre of gravity, so it holds the pitch angle. In the air the
 // original splits the sum 0.4 / 0.41 and scales it with up.z. The slipstream (car+0x47c) only takes away drag.
 void Vehicle::aero_forces() {
+    if (!aero_active_) return;                         // PhysicsMover+0x50+0x30 = car+0x38 == 0 or 2
     const float s = length(body_.vel) / power_scale_;  // aero+8 = car+0x404
     const float coast = 1.0f - throttle_;              // aero+0x10
     const bool grounded = float(wheels_on_ground_) * 0.25f >= kAeroGrounded;
@@ -1225,8 +1267,9 @@ void Vehicle::post_step() {
         add_force_at(body_.force, body_.torque, w.world_force, arm);
     }
     front_drive_assist();
-    // Car::UpdateSpeed 0x4791f0: Drehdämpfung, solange weniger als zwei Räder aufliegen.
-    if (wheels_on_ground_ < 2) {
+    // Car::UpdateSpeed 0x4791f0: spin damping while fewer than two wheels touch the ground (not in reset state
+    // car+0x38 == 1/2).
+    if (reset_state_ != 1 && reset_state_ != 2 && wheels_on_ground_ < 2) {
         const float k = -dyn::kAirSpin(length(body_.omega)) * body_.mass;
         body_.torque = body_.torque + body_.omega * k;
     }
@@ -1440,7 +1483,7 @@ void Vehicle::lock_test(Wheel& w, float limit) {
 
 // Wheel::LateralForceCurve 0x587740 (Zweig [0x6f0868] = 1).
 float Vehicle::lateral_curve(const Wheel& w, float load, float slip_abs) const {
-    const TireInfo& t = *w.tire;
+    const TireInfo& t = tire_of(w);
     const float idx = ((slip_abs * kRadToDeg) / t.peak_slip_deg) * 12.0f * 0.5f;  // 0x6ccbb4 = 12
     const int i = static_cast<int>(idx);
     const float x = (kLateralLoad * load) / t.load_scale;
@@ -1467,11 +1510,11 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = surface_grip(w.surface).slide * w.tire->sliding_friction * w.slide_scale * w.grip_scale *
+        float mu = surface_grip(w.surface).slide * tire_of(w).sliding_friction * w.slide_scale * w.grip_scale *
                    power_scale_ * boost_grip_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
-        if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
+        if (kSlideSpeed < std::fabs(w.slip) || tire_of(w).peak_slip_deg < std::fabs(alpha) || w.locked) {
             // Gleiten: Kraft entlang des Schlupfvektors mit der Gleitgrenze. tire[+0] (Grad) gegen alpha (rad)
             // wie im Original, greift also praktisch nie.
             w.sliding = true;
@@ -1500,7 +1543,7 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = surface_grip(w.surface).grip * w.tire->static_friction * w.slide_scale * w.grip_scale *
+    const float limit = surface_grip(w.surface).grip * tire_of(w).static_friction * w.slide_scale * w.grip_scale *
                         power_scale_ * w.load * boost_grip_;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
@@ -1573,6 +1616,8 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
     f.drift = mode_ == DriveMode::Drift;
     f.now = time_;
     f.dt = dt;
+    f.collision_age = static_cast<float>(double(time_) - last_collision_time_);
+    f.top_speed = top_speed_;
     steering_.update(f, info_.steering_ratio);
 }
 
@@ -1746,12 +1791,16 @@ float Vehicle::collision_inv_mass() const {
     return std::min(body_.inv_mass, 1.0f / kMinMass);
 }
 
+float Vehicle::collision_inertia_scale() const {
+    return reset_state_ == 1 ? 1.0f : kInertiaScale;  // 0x6b7280: 1.0 after an impact (car+0x38 == 1)
+}
+
 float Vehicle::collision_term(Vec3 r, Vec3 n) const {
-    return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * kInertiaScale, r));
+    return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * collision_inertia_scale(), r));
 }
 
 // CarCollisionBody::ApplyImpulse 0x46a260: Impuls mal min(1, (1/1.85) / (1/m)), dann RigidBody 0x584f60: Impuls auf
-// 1000 begrenzt, Drehstoß r × J auf 10 begrenzt und mal 0.4.
+// 1000 begrenzt, Drehstoß r × J auf 10 begrenzt und mal 0.4 (1.0 nach einem Unfall).
 void Vehicle::apply_collision_impulse(Vec3 r, Vec3 impulse) {
     impulse = impulse * (collision_inv_mass() / body_.inv_mass);
     const float il = length(impulse);
@@ -1760,7 +1809,7 @@ void Vehicle::apply_collision_impulse(Vec3 r, Vec3 impulse) {
     const float al = length(ang);
     if (al > kAngularImpulseClamp) ang = ang * (kAngularImpulseClamp / al);
     body_.momentum = body_.momentum + impulse;
-    body_.ang_momentum = body_.ang_momentum + ang * kInertiaScale;
+    body_.ang_momentum = body_.ang_momentum + ang * collision_inertia_scale();
     body_.vel = body_.momentum * body_.inv_mass;
     body_.omega = omega_from(body_.ang_momentum);
 }
@@ -1791,6 +1840,8 @@ float Vehicle::resolve_contact(Vec3 normal, float depth) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return 0;
+    last_collision_time_ = double(time_);  // CarCollisionBody+0x14c
+    ++collision_contacts_;                 // [car+0x3c]+0x1c (CollisionBodyWitness 0x467220)
     n = n * (1 / len);
     shift_horizontal(n * depth);
     const std::array<Vec3, 4> corners = box_corners();
@@ -1854,6 +1905,10 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
             n = (amin + amax) > (bmin + bmax) ? ax : ax * -1.0f;  // von b nach a
         }
     }
+    a.last_collision_time_ = double(a.time_);
+    b.last_collision_time_ = double(b.time_);
+    ++a.collision_contacts_;  // [car+0x3c]+0x1c
+    ++b.collision_contacts_;
     // Berührpunkt: Ecken, die im anderen Quader liegen (Halbebenen der vier Kanten, Umlaufsinn egal).
     auto inside = [](const Vec3& p, const Vec3 q[4]) {
         int sign = 0;
@@ -1882,20 +1937,26 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     const Vec3 ra = point - a.body_.pos, rb = point - b.body_.pos;
     const Vec3 vrel = (a.body_.vel + cross(a.body_.omega, ra)) - (b.body_.vel + cross(b.body_.omega, rb));
     const float vn = dot(vrel, n);
+    float hit = 0;
     if (vn < 0) {
         const float denom = a.collision_term(ra, n) + b.collision_term(rb, n);
         const float max_inv = std::max(a.collision_inv_mass(), b.collision_inv_mass());
         const Vec3 impulse = contact_impulse(n, vn, vrel - n * vn, denom, max_inv);
-        if (impulse_out) *impulse_out = length(impulse);
+        hit = length(impulse);
+        if (impulse_out) *impulse_out = hit;
         BodyContact contact;
         contact.point = point;
         contact.velocity = length(a.body_.vel) >= length(b.body_.vel) ? a.body_.vel : b.body_.vel;
-        contact.impulse = length(impulse);
+        contact.impulse = hit;
         contact.sliding = length(vrel - n * vn);
         contact.with_car = true;
         a.contacts_.add(contact);
         a.apply_collision_impulse(ra, impulse);
         b.apply_collision_impulse(rb, impulse * -1.0f);
+    }
+    if (hit >= kCrashImpulse) {
+        if (a.reset_state_ == 0) a.reset_state_ = 1;  // SpecialCamCaller 0x465d00
+        if (b.reset_state_ == 0) b.reset_state_ = 1;
     }
     a.refresh_state();
     b.refresh_state();
