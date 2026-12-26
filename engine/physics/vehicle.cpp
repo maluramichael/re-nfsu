@@ -1578,6 +1578,8 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
     f.drift = mode_ == DriveMode::Drift;
     f.now = time_;
     f.dt = dt;
+    f.collision_age = static_cast<float>(double(time_) - last_collision_time_);
+    f.top_speed = top_speed_;
     steering_.update(f, info_.steering_ratio);
 }
 
@@ -1796,6 +1798,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return 0;
+    last_collision_time_ = double(time_);  // CarCollisionBody+0x14c
     n = n * (1 / len);
     shift_horizontal(n * depth);
     const std::array<Vec3, 4> corners = box_corners();
@@ -1859,6 +1862,8 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
             n = (amin + amax) > (bmin + bmax) ? ax : ax * -1.0f;  // von b nach a
         }
     }
+    a.last_collision_time_ = double(a.time_);
+    b.last_collision_time_ = double(b.time_);
     // Berührpunkt: Ecken, die im anderen Quader liegen (Halbebenen der vier Kanten, Umlaufsinn egal).
     auto inside = [](const Vec3& p, const Vec3 q[4]) {
         int sign = 0;
