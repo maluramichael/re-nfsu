@@ -107,9 +107,11 @@ void build_flare(const FlareLight& light, const FlareView& view, std::vector<Fla
     }
 }
 
-float car_light_intensity(int type, float brake, bool traffic) {
-    float head = traffic ? 0.0f : 1.0f;        // 0x6b5d9c bzw. 0 für Typ 3
-    float tail = traffic ? 0.85f : 0.7f;       // 0x6b5da4 / 0x6b5da0
+float car_light_intensity(int type, float brake, bool traffic, bool lights_on) {
+    const float head_base = traffic ? 0.0f : 1.0f;             // 0x6b5d9c bzw. 0 für Typ 3
+    const float tail_base = traffic ? 0.85f : 0.7f;            // 0x6b5da4 / 0x6b5da0
+    const float head = head_base + (lights_on ? 1.0f : 0.0f);  // 0x6cc7bc, Car::LightsOnForDraw 0x5693b0
+    float tail = tail_base;
     if (brake > 0.05f) tail += 16.0f * brake;  // 0x6b5db0, 0x6b5dac
     const float v = type == 0 ? head : tail;
     return v > 1.0f ? 1.0f : v;

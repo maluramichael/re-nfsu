@@ -278,6 +278,9 @@ NFSU_TEST(effects_lamp_flares) {
     check(car_light_intensity(0, 0, false) == 1.0f && near_eq(car_light_intensity(1, 0, false), 0.7f) &&
               car_light_intensity(1, 1, false) == 1.0f,
           "Stärken 0x56d8d0: Scheinwerfer 1, Rücklicht 0.7, gebremst 1");
+    check(car_light_intensity(0, 0, true) == 1.0f && car_light_intensity(0, 0, true, false) == 0.0f &&
+              near_eq(car_light_intensity(1, 0, true), 0.85f) && car_light_intensity(1, 1, true) == 1.0f,
+          "Verkehr: Scheinwerfer mit LightsOnForDraw 1 (sonst 0), Rücklicht 0.85");
 }
 
 NFSU_TEST_DATA(effects_street_lamps) {

@@ -147,7 +147,7 @@ Rennen ohne Verkehr fahren unverändert.
 ## Zeichnen und Anzeige
 
 - Je Auto und Lack ein `CarModel`, beim Rennstart alle geladen. Gezeichnet wird bis 300 m und höchstens 15 m hinter der Kamera (E), auch in der Straßenspiegelung. Kinematische Autos neigen sich mit der Steigung der Spur.
-- Lichter wie bei Verkehrsautos (0x56d8d0: Scheinwerferschein 0, Rücklicht 0,85).
+- Lichter wie bei Verkehrsautos (0x56d8d0: Scheinwerferschein 1 mit Car::LightsOnForDraw 0x5693b0, Rücklicht 0,85).
 - Die Minimap zeigt keinen Verkehr: `TrackMap::Draw` 0x58e810 zeichnet die Listenabschnitte `[0, 0x1c)`, `[0x1c, 0x20)` und `[0x20, 0x24)`, der Verkehr liegt in `[0x24, 0x18)` (D, Abschnitte nach 0x583350).
 
 ## Einstellung
