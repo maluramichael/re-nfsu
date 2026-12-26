@@ -59,6 +59,7 @@ void* gl_create_context(void* window_handle) {
     SDL_GLContext context = SDL_GL_CreateContext(window);
     if (!context) return nullptr;
     SDL_GL_MakeCurrent(window, context);
+    SDL_GL_SetSwapInterval(1);  // VSync by default, matching Direct3D 9
     return context;
 }
 
