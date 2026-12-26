@@ -8,6 +8,7 @@
 #include "core/xorshift.h"
 #include "physics/assists.h"
 #include "physics/dynamics_tables.h"
+#include "physics/surface_noise.h"
 #include "physics/surface_table.h"
 
 // Nachbau des PhysicsMover von Speed.exe 1.4. Jede Funktion nennt ihre Originaladresse(n). Konstanten stehen
@@ -922,8 +923,11 @@ void Vehicle::aux_suspension(Wheel& w) {
     if (ground_.query(p, hit) && !hit.is_wall) {
         w.normal = hit.normal;
         w.surface = hit.surface;
+        // Original: Noise2D_Value 0x441d80 from surface row +0x18/+0x1c and lattice 0x7009d8.
+        // Own deterministic value-noise approximation, see physics/surface_noise.h.
+        const float height = hit.height + surface_noise(hit.surface, p.x, p.y);
         const float c = dot(body_.axis[2], hit.normal);
-        if (!(c < kNoGroundCos)) t = ((hit.height - p.z) * hit.normal.z) / c;
+        if (!(c < kNoGroundCos)) t = ((height - p.z) * hit.normal.z) / c;
     }
     const float raw = t + w.radius;
     const float old = w.x;

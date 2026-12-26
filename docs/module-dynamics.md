@@ -83,13 +83,13 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Zufall 0x46d760 | eigener Zustand je Auto aus dem Namen | Original global; so sind Läufe wiederholbar |
 | Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
 | Kollisionsstempel in 0x460a80 | entfällt | Wandmodell fehlt |
-| Belag | Asphalt (0x6ef2f4/0x6ef2f8/0x6ef2fc = 1), kein Fahrbahnrauschen 0x441d80 | `GroundHit` liefert keinen Belag |
+| Belag | Asphalt (0x6ef2f4/0x6ef2f8/0x6ef2fc = 1), Fahrbahnrauschen 0x441d80 durch eigenen deterministischen Value-Noise ersetzt | `GroundHit` liefert den Belag; die Rauschspalten und die Raster 0x7009d8 werden aus der Exe nicht übernommen (eigene Näherung, Tabellenpolitik) |
 | Wände | eigenes Modell in `resolve_contact`: herausschieben, Stoß am tiefsten Eckpunkt (Stoßzahl 0.2, Reibung 0.3) | Reaktion über 0x440e00/0x440d30 nicht nachgebaut; `GroundHit::is_wall` zählt nur als "kein Boden" |
 | Handschaltung | Gangwunsch = aktueller Zielgang ± 1 über RealDriver+0x1d4 | Tastenhandler 0x461e10 ff. nicht gelesen |
 
 ## Beläge (Karte 3524)
 
-`physics/surface_table`: Tabelle 0x6ef2f0 der Speed.exe 1.4, 29 Zeilen zu 0x94 Byte, davon die drei Spalten, die die Radphysik liest: Haftung +4 (0x5878a2), Gleiten +8 (0x587546), Rollwiderstand +0xc (0x5871af, Faktor auf 0.002 * Radgeschwindigkeit). Die Strecken benutzen auch die Beläge 12 bis 16 und 25 (Bodenpolygone: 15 mit 6387, 16 mit 54494, 13 mit 2258); auf 13 bis 15 greift ein Auto 4 % weniger. Der Rollwiderstand wirkt nur auf die Drehung des Rads (auf 14 anderthalbfach); weil die Längskraft aus dem Antriebsmoment kommt, bremst er das Auto selbst kaum. Test `surface_table`, `surface_physics`.
+`physics/surface_table`: Tabelle 0x6ef2f0 der Speed.exe 1.4, 29 Zeilen zu 0x94 Byte, davon die drei Spalten, die die Radphysik liest: Haftung +4 (0x5878a2), Gleiten +8 (0x587546), Rollwiderstand +0xc (0x5871af, Faktor auf 0.002 * Radgeschwindigkeit). Fahrbahnrauschen im Original: Noise2D 0x441d80 aus +0x18/+0x1c und Raster 0x7009d8; hier durch eine eigene deterministische Value-Noise-Näherung in `physics/surface_noise` ersetzt (keine Daten aus der Exe). Die Strecken benutzen auch die Beläge 12 bis 16 und 25 (Bodenpolygone: 15 mit 6387, 16 mit 54494, 13 mit 2258); auf 13 bis 15 greift ein Auto 4 % weniger. Der Rollwiderstand wirkt nur auf die Drehung des Rads (auf 14 anderthalbfach); weil die Längskraft aus dem Antriebsmoment kommt, bremst er das Auto selbst kaum. Test `surface_table`, `surface_physics`.
 
 ## Offen
 

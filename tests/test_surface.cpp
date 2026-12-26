@@ -6,6 +6,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "physics/car_info.h"
+#include "physics/surface_noise.h"
 #include "physics/surface_table.h"
 #include "physics/vehicle.h"
 
@@ -74,6 +75,12 @@ NFSU_TEST(surface_table) {
           "Belag 14: 0.96 / 0.948 / 1.5");
     check(surface_grip(28).grip == 0.99f && surface_grip(28).slide == 0.9813f, "letzte Zeile 28");
     check(surface_grip(29).grip == 1 && surface_grip(-1).rolling == 1, "außerhalb wie Asphalt");
+    check(surface_noise(0, 12.3f, -4.5f) == 0.0f && surface_noise(22, 12.3f, -4.5f) == 0.0f &&
+              surface_noise(14, 12.3f, -4.5f) == surface_noise(14, 12.3f, -4.5f) &&
+              std::fabs(surface_noise(14, 12.3f, -4.5f)) <= 0.05f,
+          "Fahrbahnrauschen: glatte Beläge 0, Belag 14 deterministisch und begrenzt");
+    check(std::fabs(surface_noise(14, 3.7f, 2.1f)) > 1e-4f && std::fabs(surface_noise(14, 3.7f, 2.1f)) <= 0.05f,
+          "Fahrbahnrauschen: Belag 14 bei (3.7, 2.1) ungleich 0 und begrenzt");
     float grip = 0, slide = 0, rolling = 0;
     for (int s = 0; s < kSurfaceCount; ++s) {
         grip += surface_grip(s).grip;
