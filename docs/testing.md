@@ -13,6 +13,15 @@ The automated tests know that a career can be finished. They do not know whether
 
 One race looked at closely helps more than a quick run through all of them.
 
+## Jump straight to a race or event
+
+1. In the launcher, open the Game page, switch on "Teleporter for testers" and press Play.
+2. Press F10, anywhere in the menus or in a race.
+3. Press Page Up once: that is the Teleporter tab.
+4. Choose a career event or a track with the left and right arrow keys, move to "Start the event" or "Start on the track" and press Enter.
+
+"After the jump" decides what car you get: yours, the one of a new game, or yours with every performance part. Your save game is not touched.
+
 ## What can be played
 
 The video is a [playthrough of the PC original](https://www.youtube.com/watch?v=F9jB3mtl6hc) (its menus are in Polish), the links jump to the first time each thing shows up.

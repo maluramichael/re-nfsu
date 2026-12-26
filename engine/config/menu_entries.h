@@ -23,6 +23,12 @@ std::string internal_menu_label(std::string_view id);
 // als Name der ersten Taste) werden hier in die der ini übersetzt. s muss den Speicher überleben.
 re::menu::Store settings_store(Settings& s);
 
+// Rows of the Teleporter tab, shown only with cheats on: what the player has after the jump, a career event and a
+// track to jump to (names from the game data, kept alive by the caller, not empty), and their two actions. Nothing of
+// it is stored in the ini.
+std::vector<re::menu::Entry> teleporter_entries(const std::vector<const char*>& events,
+                                                const std::vector<const char*>& tracks);
+
 // Hooks mit Beschriftung und Tastennamen; act ruft der Aufrufer selbst ein.
 re::menu::Hooks internal_menu_hooks();
 

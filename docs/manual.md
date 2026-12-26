@@ -50,6 +50,10 @@ Alt+Enter switches between a window and fullscreen (borderless, or exclusive wit
 
 The engine decodes the original `.mad` movies itself. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` plays them), story movies play before and after career races, and Escape, Enter or a mouse click skips a movie. `-movie <name>` plays a single one. During a race the mouse pointer is kept inside the window and hidden.
 
+## Teleporter for testers
+
+Switch on "Teleporter for testers" on the launcher's Game page (`cheats = 1` in `nfsu.ini`). F10, in the menus or in a race, then has a Teleporter tab (Page Up once) that starts every career event and every track. "After the jump" chooses your car: as carried, as in a new game, or with every performance part. Jumps run on a copy of your career, your save game stays as it is. Details: [module-menu.md](module-menu.md#teleporter-for-testers).
+
 ## Autopilot
 
 An autopilot (`tools/autopilot.ps1`, or `-showcase` to watch) plays the game from program start with the same inputs as a player, in the menus and in the races. In its last run from a fresh profile (53 minutes) it won the prologue and all 112 career events and reached the finale and the credits. It uses one help: an overpowered player car (engine torque x3, grip x2.2). Its drivers also plan by simulating copies of their own car a few seconds ahead, which a human cannot do. It buys performance and visual parts in the shop menus, and no opponent, rule or time limit is changed. Details: [durchspielen.md](durchspielen.md) (German).

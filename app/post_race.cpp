@@ -75,7 +75,7 @@ ModeRequest leave_career_race(Context& ctx) {
         quit.mode = "quit";
         return quit;
     }
-    back.career_return = true;
+    back.career_return = ctx.career == ctx.home_career;  // after a teleporter jump: main menu
     // Zurück in den Knotenpunkt über den Sieg- oder Niederlagenfilm (MU_UG_NewCareerExtroFMV).
     return with_movies(ctx.options.data_dir, {won ? story_won_film(event) : event.movie_lost}, back);
 }

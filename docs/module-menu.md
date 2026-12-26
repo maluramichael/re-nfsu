@@ -19,8 +19,21 @@ Nach Playbook Abschnitt 37: ein Menü im laufenden Spiel, in dem man Einstellung
 | Game | Intro überspringen, Verkehr, Getriebe, Einheiten, Streckenkarte, Kamera, Sprungkamera, vier HUD-Anzeigen | `skip_intro`, `traffic`, `transmission`, `speed_units`, `track_map`, `drive_camera`, `jump_camera`, `hud_*` |
 | Controls | erste Taste jeder Aktion, Menütaste | `bind_*` (Platz 1), `bind_menu` |
 | Saves | "Save career now" | schreibt den Spielstand des aktuellen Profils |
+| Teleporter | nur mit `cheats = 1`, siehe unten | nichts |
 
 Die Tabelle steht einmal in `engine/config/menu_entries.cpp`. Der Test `internal_menu_covers_option_fields` hält sie gleich mit `option_fields()`: Kommt ein Schlüssel des OPTIONS-Menüs dazu, schlägt er fehl, bis das interne Menü eine Zeile hat. Der Launcher erzeugt seine Felder aus derselben Liste, `bind_menu` steht dort automatisch auf dem Reiter "Controls".
+
+## Teleporter for testers
+
+With "Teleporter for testers" switched on in the launcher (Game page, `cheats = 1` in `nfsu.ini`) the menu has a last tab Teleporter. It opens wherever the menu opens, in the main menu and in a race.
+
+| Row | |
+|---|---|
+| After the jump | As carried (the car, parts and money of the current career), As in a new game (start car, nothing bought), Everything (as carried, with every performance part) |
+| Career event, Start the event | every career event of `FrontEnd/FrontB.lzc`, from its first stage, without the story movie before it |
+| Track, Reverse, Start on the track | every track of the track table in `Global/GLOBALB.BUN` whose race file is there, once per single player mode it allows; laps and opponents as in a quick race |
+
+Without a career, or before the first car is chosen, "As carried" and "Everything" use the start car of a new game. A jump runs on a copy of the career without a save file (`app/teleporter.*`, `engine/frontend/teleport.*`), so results, money, records and style points of a jumped race are gone when it ends, and no save of the player is written. It ends in the main menu, where the own career is back. A race of the own career that a jump leaves is dropped without being booked.
 
 ## Speichern
 
@@ -28,11 +41,11 @@ Beim Schließen gehen die Werte in die laufenden Einstellungen (Lautstärke wirk
 
 ## Wann es nie öffnet
 
-Im Hintergrundmodus, mit `-autopilot`, `-showcase`, `-turbo` und `-shot` (Playbook Abschnitt 18 und 30). Für Prüfläufe öffnet `NFSU_OPEN_MENU=1` es auch dort gleich beim Start (kein Schalter, kein Launcher-Feld): `NFSU_OPEN_MENU=1 NFSU_BACKGROUND=1 nfsu.exe -data <spiel> -shot menu.bmp -shot-at 3`.
+Im Hintergrundmodus, mit `-autopilot`, `-showcase`, `-turbo` und `-shot` (Playbook Abschnitt 18 und 30). `NFSU_MENU_TEST=1` allows it there for a test that presses the keys itself, `NFSU_MENU_TEST=cheats` also turns the teleporter on (hidden runs do not read `nfsu.ini`). Für Prüfläufe öffnet `NFSU_OPEN_MENU=1` es auch dort gleich beim Start (kein Schalter, kein Launcher-Feld): `NFSU_OPEN_MENU=1 NFSU_BACKGROUND=1 nfsu.exe -data <spiel> -shot menu.bmp -shot-at 3`.
 
 ## Bewusste Lücken
 
-- **Entwickler-Reiter** (Cheats, Teleporter, Entwicklerschalter, Playbook Abschnitt 37) gibt es noch nicht: Der Launcher hat keine Freischaltung dafür, und das Spiel hat keine Cheats. Das Gerüst unterstützt Zeilen mit `developer = true` (nur nach `set_developer(true)`).
+- **Cheats and developer switches** (Playbook section 37) have no tab yet; only the teleporter is there.
 - **Original-Modus** (Playbook Abschnitt 11) gibt es in nfsu noch nicht; das Menü enthält ohnehin nur Einstellungen.
 - **Sprache**: Beschriftungen sind englisch wie der Launcher; die Hooks des Gerüsts erlauben später eine Übersetzung.
 - **Spielstände**: nur "Save career now"; das Wählen und Laden von Profilen läuft über die Menüs des Originals (`frontend/spielerprofile.md`).
@@ -46,4 +59,6 @@ Im Hintergrundmodus, mit `-autopilot`, `-showcase`, `-turbo` und `-shot` (Playbo
 | `engine/config/menu_entries.*` | Zeilen, Beschriftung, Verbindung zu `Settings`, ohne Fenster |
 | `app/internal_menu.*` | Tasten, Zeichnen, Übernehmen, Aktion "Save career now" |
 | `app/main.cpp` | `InternalMenu::frame` vor dem Modus (offen: Spiel steht), `draw` danach |
+| `app/teleporter.*`, `engine/frontend/teleport.*` | the jumps, the list of tracks and events, the copied career |
 | `tests/test_internal_menu.cpp` | Zeilen, Werte hin und zurück, Navigation, Tastenbelegung |
+| `tests/test_teleport.cpp`, `tests/test_teleport_keys.cpp` | rows, list, copied career; jumps in the real program with key messages (Windows) |

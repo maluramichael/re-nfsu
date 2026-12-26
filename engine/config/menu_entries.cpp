@@ -64,6 +64,13 @@ constexpr Spec kSpecs[] = {
     {"save_career", "Saves", "Save career now", Kind::Action, nullptr},
 };
 
+constexpr const char* kTeleporter = "Teleporter";
+constexpr const char* kKits[] = {"As carried", "As in a new game", "Everything"};
+constexpr const char* kTeleporterLabels[][2] = {
+    {"tp_kit", "After the jump"}, {"tp_event", "Career event"}, {"tp_go_event", "Start the event"},
+    {"tp_track", "Track"},        {"tp_reverse", "Reverse"},    {"tp_go_track", "Start on the track"},
+};
+
 // Namen eines Choice als Felder von const char*, die so lange leben wie das Programm.
 struct Names {
     std::vector<std::string> text;
@@ -159,7 +166,21 @@ const std::vector<Entry>& internal_menu_entries() {
 std::string internal_menu_label(std::string_view id) {
     for (const Spec& sp : kSpecs)
         if (id == sp.id) return sp.label;
+    for (const auto& row : kTeleporterLabels)
+        if (id == row[0]) return row[1];
     return std::string(id);
+}
+
+std::vector<Entry> teleporter_entries(const std::vector<const char*>& events, const std::vector<const char*>& tracks) {
+    const auto choice = [](const char* id, const char* const* names, size_t count) {
+        Entry e{id, kTeleporter, Kind::Choice};
+        e.names = names;
+        e.max = int(count) - 1;
+        return e;
+    };
+    return {choice("tp_kit", kKits, std::size(kKits)),  choice("tp_event", events.data(), events.size()),
+            {"tp_go_event", kTeleporter, Kind::Action}, choice("tp_track", tracks.data(), tracks.size()),
+            {"tp_reverse", kTeleporter, Kind::Toggle},  {"tp_go_track", kTeleporter, Kind::Action}};
 }
 
 re::menu::Store settings_store(Settings& s) {

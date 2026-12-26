@@ -48,6 +48,13 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
     const std::string track = r.track.empty() ? ctx.options.track : r.track;
     log_line("Modus %s%s%s", r.mode.c_str(), r.mode == "race" || r.mode == "track" ? ", Strecke " : "",
              r.mode == "race" || r.mode == "track" ? track.c_str() : "");
+    if (r.sandbox) {  // teleporter jump
+        ctx.sandbox = r.sandbox;
+        ctx.career = ctx.sandbox.get();
+    } else if (r.mode == "menu" && ctx.career != ctx.home_career) {
+        log_line("Teleporter: back to the player's career");
+        ctx.career = ctx.home_career;
+    }
     if (r.mode == "menu") return std::make_unique<MenuMode>(ctx, r);
     if (r.mode == "race") {
         ModeRequest race = r;
@@ -166,6 +173,7 @@ int run(int argc, char** argv) {
     restore_snapshot(opt);
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings};
+    ctx.home_career = career.get();
     std::unique_ptr<AutopilotGlue> pilot;
     if (opt.autopilot) {
         pilot = std::make_unique<AutopilotGlue>(opt);
@@ -173,11 +181,16 @@ int run(int argc, char** argv) {
     }
     // Internes Menü (F10): nie im Hintergrundmodus, im Autopiloten, Zuschauen und bei -turbo.
     // NFSU_OPEN_MENU=1 (nur zum Prüfen, kein Schalter): erlaubt es auch im Hintergrundlauf und öffnet es gleich.
-    const bool menu_test = std::getenv("NFSU_OPEN_MENU") != nullptr;
+    // NFSU_MENU_TEST=1 erlaubt es nur, der Test drückt die Menütaste selbst. NFSU_MENU_TEST=cheats also turns the
+    // teleporter on, as hidden runs do not read nfsu.ini.
+    const bool menu_open_now = std::getenv("NFSU_OPEN_MENU") != nullptr;
+    const char* const test_value = std::getenv("NFSU_MENU_TEST");
+    const bool menu_test = menu_open_now || test_value != nullptr;
+    if (test_value && std::string(test_value) == "cheats") settings.cheats = true;
     InternalMenu internal_menu(ctx, ini,
                                menu_test || (!opt.background && !nfsu::background_mode() && !opt.autopilot &&
                                              !opt.showcase && !opt.turbo && opt.shot_path.empty()));
-    if (menu_test) internal_menu.open();
+    if (menu_open_now) internal_menu.open();
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
     std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 
@@ -240,7 +253,7 @@ int run(int argc, char** argv) {
         }
         const bool menu_open = internal_menu.frame(dt);  // offen: das Spiel steht
         if (menu_open) steps = 0;
-        std::optional<ModeRequest> next;
+        std::optional<ModeRequest> next = internal_menu.take_jump();  // Teleporter
         for (int i = 0; i < steps && !next; ++i) {
             if (pilot) pilot->frame(ctx, *mode, step);
             mode->update(step);

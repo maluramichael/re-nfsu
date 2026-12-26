@@ -16,6 +16,7 @@
 #include "platform/os.h"
 #include "platform/text_bitmap.h"
 #include "platform/window.h"
+#include "teleporter.h"
 
 namespace nfsu::app {
 namespace {
@@ -30,14 +31,19 @@ constexpr std::uint32_t kPanel = 0xFF101018u;
 }  // namespace
 
 InternalMenu::InternalMenu(Context& ctx, std::string ini_path, bool allowed)
-    : ctx_(ctx), ini_path_(std::move(ini_path)), menu_(internal_menu_entries(), internal_menu_hooks()) {
-    menu_.set_allowed(allowed);
-    // Aktion "Save career now" im Reiter Saves.
+    : ctx_(ctx), ini_path_(std::move(ini_path)), entries_(internal_menu_entries()), menu_({}, {}) {
+    if (allowed && ctx.settings.cheats) {
+        try {
+            teleporter_ = std::make_unique<Teleporter>(ctx);
+            const std::vector<re::menu::Entry> rows = teleporter_->entries();
+            entries_.insert(entries_.end(), rows.begin(), rows.end());
+        } catch (const std::exception& e) {
+            log_line("Menu: no teleporter (%s)", e.what());
+        }
+    }
     re::menu::Hooks hooks = internal_menu_hooks();
-    hooks.act = [this](const char* id) {
-        if (std::strcmp(id, "save_career") == 0 && ctx_.career) ctx_.career->save();
-    };
-    menu_ = re::menu::Menu(internal_menu_entries(), hooks);
+    hooks.act = [this](const char* id) { act(id); };
+    menu_ = re::menu::Menu(entries_, hooks);
     menu_.set_allowed(allowed);
 }
 
@@ -49,6 +55,35 @@ bool InternalMenu::menu_key_pressed() const {
     return false;
 }
 
+bool InternalMenu::closing_key_held() const {
+    for (const int vk : ctx_.settings.options.menu_key.keys)
+        if (vk && ctx_.window.key_down(vk)) return true;
+    return down_[VK_ESCAPE] || down_[VK_BACK] || down_[VK_RETURN];  // Return: it starts a teleporter jump
+}
+
+// "Save career now" of the Saves tab and the two jumps of the Teleporter tab.
+void InternalMenu::act(const std::string& id) {
+    if (id == "save_career" && ctx_.career) ctx_.career->save();
+    if (!teleporter_) return;
+    try {
+        jump_ = teleporter_->jump(id, menu_);
+    } catch (const std::exception& e) {
+        log_line("Teleporter: %s", e.what());
+    }
+}
+
+// The chosen row in the log, for testers reporting a problem and for the test that presses the keys.
+void InternalMenu::log_selection() {
+    const std::vector<const re::menu::Entry*> rows = menu_.rows();
+    if (!menu_.is_open() || size_t(menu_.row()) >= rows.size()) return;
+    const re::menu::Entry& e = *rows[size_t(menu_.row())];
+    std::string line = menu_.tabs()[size_t(menu_.tab())] + " / " + internal_menu_label(e.id);
+    if (e.kind != re::menu::Kind::Action) line += " = " + menu_.shown(e);
+    if (line == logged_) return;
+    log_line("Menu: %s", line.c_str());
+    logged_ = std::move(line);
+}
+
 void InternalMenu::open() {
     // Without a text backend (Linux) the menu would be a black square that stops the game.
     if (!TextBitmap(1, 1, {"Arial", 15}).ok()) return;
@@ -56,10 +91,12 @@ void InternalMenu::open() {
     menu_.open();
     if (!menu_.is_open()) return;
     opened_with_.clear();
-    for (const re::menu::Entry& e : internal_menu_entries()) opened_with_.push_back(menu_.value(e.id));
+    for (const re::menu::Entry& e : entries_) opened_with_.push_back(menu_.value(e.id));
     escape_closes_ = ctx_.window.escape_closes();
     ctx_.window.set_escape_closes(false);  // Escape gehört dem Menü
     drawn_.clear();
+    logged_.clear();
+    log_selection();
 }
 
 void InternalMenu::close() {
@@ -131,7 +168,8 @@ void InternalMenu::handle_keys(const Keys& edge) {
     if (edge[VK_PRIOR]) menu_.nav(Nav::PrevTab);
     if (edge[VK_NEXT] || edge[VK_TAB]) menu_.nav(Nav::NextTab);
     if (edge[VK_RETURN]) menu_.nav(Nav::Activate);
-    if (edge[VK_ESCAPE] || edge[VK_BACK]) close();
+    log_selection();
+    if (jump_ || edge[VK_ESCAPE] || edge[VK_BACK]) close();
 }
 
 bool InternalMenu::frame(float dt) {
@@ -147,7 +185,7 @@ bool InternalMenu::frame(float dt) {
     }
     for (int vk = 1; vk < 255; ++vk) down_[size_t(vk)] = ctx_.window.key_down(vk);
     // The key that closed the menu stays its own until released, else the screen below sees it as Back.
-    closing_ = (was_open || closing_) && !menu_.is_open() && (down_[VK_ESCAPE] || down_[VK_BACK]);
+    closing_ = (was_open || closing_) && !menu_.is_open() && closing_key_held();
     // Was im Menü getippt und losgelassen wurde, gehört dem Spiel nicht (sonst bestätigt das Schließen mit Enter dort).
     if (was_open || closing_ || menu_.is_open()) {
         ctx_.window.forget_releases();
@@ -181,7 +219,7 @@ void InternalMenu::draw(IDirect3DDevice9* device, int screen_w, int screen_h) {
     // Zustand als Text: gezeichnet wird nur, wenn er sich ändert.
     std::string state =
         std::to_string(menu_.tab()) + ":" + std::to_string(menu_.row()) + ":" + (menu_.capturing() ? "c" : "-");
-    for (const re::menu::Entry& e : internal_menu_entries()) state += "," + std::to_string(menu_.value(e.id));
+    for (const re::menu::Entry& e : entries_) state += "," + std::to_string(menu_.value(e.id));
     if (state != drawn_) {
         draw_into_bitmap();
         drawn_ = state;

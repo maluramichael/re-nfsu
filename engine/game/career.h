@@ -82,6 +82,11 @@ public:
     // Eingebaute Stufen für UpgradeSpec::level.
     const std::array<int, 11>& levels() const { return levels_; }
     bool all_unlocked_upgrades_bought() const;  // 0x5a1fa0
+    // Every performance part bought and installed, locked or not (teleporter "Everything").
+    void install_all_upgrades() {
+        bought_.fill(uint8_t((1 << kUpgradeLevels) - 1));
+        for (int path = 0; path < kUpgradePaths; ++path) levels_[size_t(path)] = kUpgradeLevels;
+    }
     // 0x5a2040: kein offenes Event außer Turnieren, und die fehlenden Teile sind teurer als das Bargeld.
     bool stuck() const;
     EntryLock entry_lock(uint32_t id) const;

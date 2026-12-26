@@ -13,6 +13,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "display.h"
+#include "frontend/teleport.h"
 #include "fx/race_effects.h"
 #include "game_audio.h"
 #include "gfx/device.h"
@@ -21,25 +22,6 @@
 #include "post_race.h"
 
 namespace nfsu::app {
-namespace {
-
-// Quick-Race-Modus als Rennart wie -event (freie Fahrt und Mehrspieler fahren wie ein Rundkurs).
-const char* event_name(frontend::RaceMode m) {
-    switch (m) {
-        case frontend::RaceMode::Sprint:
-            return "sprint";
-        case frontend::RaceMode::LapKnockout:
-            return "knockout";
-        case frontend::RaceMode::Drag:
-            return "drag";
-        case frontend::RaceMode::Drift:
-            return "drift";
-        default:
-            return "circuit";
-    }
-}
-
-}  // namespace
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), border_(ctx.device.get()) {
@@ -133,7 +115,7 @@ void MenuMode::update(float dt) {
         next.track = std::to_string(r->track_id);
         next.reverse = r->reverse;
         next.from_menu = true;
-        next.event = event_name(r->mode);
+        next.event = race_event_name(r->mode);
         next.car = r->car;
         next.has_levels = true;
         next.levels = r->levels;
