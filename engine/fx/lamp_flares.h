@@ -88,8 +88,10 @@ struct CarLightMarker {
 };
 // Stärken wie 0x56d8d0: Scheinwerfer 1.0 (0x6b5d9c), Rücklicht 0.7 (0x6b5da0), beim Bremsen +1.0 bzw.
 // bei Bremswert > 0.05 (0x6b5db0) +16 * Bremswert (0x6b5dac), alles auf höchstens 1 begrenzt.
-// Verkehrsautos (Typ 3): Scheinwerfer 0, Rücklicht 0.85 (0x6b5da4).
-float car_light_intensity(int type, float brake, bool traffic);
+// Verkehrsautos (Typ 3): Scheinwerfer-Basis 0, Rücklicht 0.85 (0x6b5da4). Steht das Licht an
+// (Car::LightsOnForDraw 0x5693b0; für Typ 3 immer 1), kommen auf die Scheinwerfer 1.0 dazu (0x6cc7bc),
+// also ebenfalls 1.0 nach dem Begrenzen.
+float car_light_intensity(int type, float brake, bool traffic, bool lights_on = true);
 bool is_car_light(uint32_t marker_hash, int* type);
 
 // Straßenlampen einer Strecke: Chunk 0x135102 (LampFlareRecords, 0x50 Byte je Eintrag, Daten ab der 16-Byte-Grenze)
