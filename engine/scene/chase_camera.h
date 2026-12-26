@@ -73,6 +73,9 @@ public:
     // Zeitlupe der Sonderkameras: Faktor für die Spielzeit (1 normal, 0.4 im Sprung).
     float time_scale() const { return jump_.time_scale(); }
     int special_mode() const { return jump_.mode(); }
+    // camera+0x280 (0x48bcb0): hood and bumper view name the own car, and the world pass 0x571050 and the road
+    // reflection 0x570db0 then leave it out. Chase views and the jump and crash camera show it.
+    bool inside_car() const { return !jump_.active() && !mover_.chase(); }
     // Das gezeichnete Bild zeigt das Auto nicht (Dächer und Requisiten ohne Kollision, #3993): Sonderkamera aus und
     // Verfolgeransicht noch für dieses Bild, damit es neu gezeichnet werden kann.
     void drop_jump();

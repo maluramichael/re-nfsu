@@ -224,6 +224,7 @@ NFSU_TEST_DATA(camera_jump_handover_below_car) {
         cam.update(car, kDt);
     }
     check(cam.special_mode() != 0, "Sprungkamera steht");
+    check(!cam.inside_car(), "the jump camera shows the own car");
     const Vec3 stand = cam.eye();
     ChaseTarget car = cruising(stand.x, 40.0f);
     car.position = {stand.x, stand.y - 2.0f, stand.z + 7.0f};  // 7 m darüber
@@ -366,6 +367,13 @@ NFSU_TEST_DATA(camera_pov_cycle_and_look_back) {
     hood.set_pov(2);
     ChaseTarget t = cruising(10, 10);
     hood.update(t, kDt);
+    // The own car is left out exactly in the views inside it (0x48bcb0).
+    for (int pov = 0; pov <= 4; ++pov) {
+        ChaseCamera view(rx7);
+        view.set_pov(pov);
+        view.update(t, kDt);
+        check(view.inside_car() == (pov == 2 || pov == 3), say("POV %d: inside the car %d", pov, view.inside_car()));
+    }
     const CameraRow* row2 = rx7.camera_row(2);
     check(row2 && close_to(row2->distance, 0.716f, 1e-3f) && row2->aux == 500, "RX7 Zeile 2: +0.716 / Neigung 500");
     if (!row2) return;

@@ -630,7 +630,8 @@ void RaceSession::update_status(float dt) {
 
 void RaceSession::draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, CarPass pass) const {
     const bool reflected = pass == CarPass::Reflection;
-    for (size_t k = pass == CarPass::Mirror ? 1 : 0; k < models_.size(); ++k) {
+    const bool without_own = pass == CarPass::Mirror || chase_->inside_car();
+    for (size_t k = without_own ? 1 : 0; k < models_.size(); ++k) {
         if (!sim_->car_visible(k)) continue;
         CarPose pose = car_pose_of(*sim_->racer(k).vehicle);
         if (reflected) pose.body = reflected_placement_matrix(pose.body);

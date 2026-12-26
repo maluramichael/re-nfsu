@@ -48,7 +48,7 @@ private:
     void log_events();
     void update_status(float dt);
     void update_hud(float dt);
-    // Mirror: the rear view mirror, without the player's own car (0x5710a4).
+    // The mirror never shows the player's own car (0x5710a4), the other passes not from inside it (inside_car).
     enum class CarPass { World, Reflection, Mirror };
     void draw_cars(IDirect3DDevice9* d3d, const CarScene& scene, CarPass pass) const;
     bool mirror_shown() const;
