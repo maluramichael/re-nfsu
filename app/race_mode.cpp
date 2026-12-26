@@ -349,6 +349,7 @@ void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
         chase_->cut();  // die neue Ansicht schon hinter dem Menü zeigen
         chase_->update(chase_target_of(*sim_->racer(0).vehicle), 0);
         pause_->set_mirror_row(!is_chase_pov(chase_->pov()));
+        fx_->camera_cut();  // new camera position: no speed-blur spike from the old eye
     }
     if (changed.transmission) input_.set_automatic(!o.manual_transmission && !sim_->drag());
     if (changed.hud) hud_->set_options(o);
