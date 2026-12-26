@@ -337,8 +337,8 @@ NFSU_TEST(launcher_binds_the_keys_of_the_engine) {
 
 NFSU_TEST(launcher_theme_is_readable) {
     for (const std::string& problem : re::launcher::ui::theme_problems(launcher::theme())) check(false, problem);
-    check(!launcher::theme().title.empty() && !launcher::theme().lettering.empty() && !launcher::theme().spine.empty() &&
-              !launcher::theme().icon.empty(),
+    check(!launcher::theme().title.empty() && !launcher::theme().lettering.empty() &&
+              !launcher::theme().spine.empty() && !launcher::theme().icon.empty(),
           "title picture, lettering, spine and icon");
 }
 
