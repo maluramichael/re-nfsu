@@ -729,7 +729,9 @@ void RaceSession::draw() {
 
     fx_->begin_scene(clear_color());
     view.draw_reflected_cars = [&](GfxDevice* d) {
-        CarScene mirror = scene;
+        CarScene mirror;  // only the camera: no environment map on the reflected cars
+        mirror.view = scene.view;
+        mirror.projection = scene.projection;
         mirror.shadow = false;
         draw_cars(d, mirror, CarPass::Reflection);
     };

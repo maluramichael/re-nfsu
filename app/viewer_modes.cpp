@@ -114,7 +114,9 @@ void TrackViewer::draw() {
     }
     const CarPose pose = car_pose_at(car_world_);
     view.draw_reflected_cars = [&](GfxDevice* d) {
-        CarScene mirror = scene;
+        CarScene mirror;  // only the camera: no environment map on the reflected cars
+        mirror.view = scene.view;
+        mirror.projection = scene.projection;
         mirror.shadow = false;
         car_->draw(d, textures_, mirror, car_pose_at(reflected_placement_matrix(car_world_)));
     };
