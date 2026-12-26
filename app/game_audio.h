@@ -24,8 +24,8 @@ class AudioDevice;
 namespace nfsu::app {
 
 // Wie der Ton läuft. mute: gar kein Ton. record: kein Tongerät, der Mischer wird von der Aufnahme (app/recorder.h)
-// gepumpt. music = false (-showcase-nomusic): kein EA Trax und keine Liedeinblendung, Effekte, Motor und Sprache
-// bleiben.
+// gepumpt. music = false (-showcase-nomusic): kein EA Trax, keine Liedeinblendung und stumme Filme (ihre Tonspur
+// trägt Musik), Effekte, Motor und Menüsprache bleiben.
 struct AudioMode {
     bool mute = false;
     bool record = false;

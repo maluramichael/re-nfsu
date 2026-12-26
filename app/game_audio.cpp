@@ -143,7 +143,8 @@ void GameAudio::race_frame(const audio::RaceSoundInput& in, float dt) {
 
 std::shared_ptr<audio::Voice> GameAudio::play_movie(std::shared_ptr<const audio::PcmSound> sound) {
     stop_all();
-    if (!mixer_ || !sound || sound->samples.empty()) return nullptr;
+    // A film has one sound track with its music in it: without music (no music_) the films are silent.
+    if (!mixer_ || !music_ || !sound || sound->samples.empty()) return nullptr;
     movie_ =
         mixer_->play(std::make_unique<audio::SampleSource>(std::move(sound), false), 1.0f, audio::SoundGroup::Speech);
     return movie_;

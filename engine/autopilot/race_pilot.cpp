@@ -14,14 +14,14 @@ constexpr float kRescueAfter = 3.0f;      // Drift: s ohne Fortschritt, dann fä
 constexpr float kRescueDistance = 40.0f;  // Drift: m, die er weiterbringt, dann wieder driften
 constexpr float kRespotPause = 3.0f;      // s zwischen zwei Mal Zurücksetzen (das Rennen sperrt 2 s)
 // Drift per attempt: the speed (m/s) above which the driver lifts off, and whether the probe runs are judged by the
-// game's drift scoring or by the planner's own estimate. Order measured on events 13, 44, 65 and 86 (NFS-6328): the
-// first entry wins 13, 44 and 65, the second wins 86.
+// game's drift scoring or by the planner's own estimate. The first entry wins events 3, 13, 44, 65 and 86 on its
+// first attempt (NFS-6391), the others are the retries.
 struct DriftTry {
     float speed;
     bool game_score;
 };
-constexpr DriftTry kDriftTries[] = {{36.0f, false}, {30.0f, false}, {42.0f, true},
-                                    {24.0f, true},  {20.0f, false}, {27.0f, true}};
+constexpr DriftTry kDriftTries[] = {{42.0f, true}, {36.0f, false}, {30.0f, false},
+                                    {24.0f, true}, {20.0f, false}, {27.0f, true}};
 
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;

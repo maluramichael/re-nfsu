@@ -17,7 +17,7 @@ constexpr int kFollowSteps = 72;            // 1,2 s zurück zur Linie (bei 0,6 
 constexpr float kMinPlanSpeed = 6.0f;       // m/s, darunter nur der Linie nach
 constexpr float kMinSlip = 0.09f;           // rad, ab hier zählt die Wertung
 constexpr float kSpinSlip = 1.25f;          // rad, darüber dreht sich das Auto
-constexpr float kLineRoom = 3.0f;           // m neben der Linie ohne Abzug
+constexpr float kLineRoom = 8.0f;           // m neben der Linie ohne Abzug (with 3 m event 3 was lost, NFS-6391)
 constexpr float kPointWeight = 0.02f;       // Wertungspunkte gegen die Abzüge für Lage und Richtung
 
 float wrap_angle(float a) {
