@@ -1,0 +1,65 @@
+# Building
+
+## Windows
+
+Building is done on Windows 10 or 11, it does not work on Windows XP itself. You need:
+
+- Visual Studio 2022 with the "MSVC v141" toolset and "C++ Windows XP Support for VS 2017 (v141)"
+- CMake and git
+- [uv](https://docs.astral.sh/uv/) for the Python tools
+- A Windows 10/11 SDK (for `fxc`, which compiles the shaders to vs/ps_2_0)
+
+```
+pwsh -File tools/build.ps1     # configures Win32 / v141_xp, builds, runs the tests against .local/game
+```
+
+The exes land in `.local/bin`: `nfsu.exe`, the launcher, the setup and `nfsu_test.exe`. Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files; `nfsu_test.exe .local/game <name>` runs one case. `pwsh -File tools/validate.ps1` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
+
+A tag `v*` builds setup and launcher on GitHub and publishes a release.
+
+## macOS
+
+The engine builds natively on Apple Silicon (clang, SDL2, OpenGL 4.1, no Wine or other compatibility layer). There is no download yet, you build it yourself:
+
+```
+brew install cmake sdl2
+sh tools/build-mac.sh -a       # builds NFSU.app with SDL inside and installs it to /Applications
+```
+
+Copy your installation to `~/Games/nfsu`, or put `NFSU.app` into the game folder, then double-click the app. Details: [macos.md](macos.md).
+
+## Linux
+
+The engine builds natively on Linux (gcc or clang, SDL2, OpenGL). There is no download, you build it yourself with `sh tools/build-linux.sh`. Launcher and setup are not built there. Details: [linux.md](linux.md).
+
+## Checks
+
+`pwsh -File tools/check.ps1` checks format, lint and the tests under AddressSanitizer, with `-Full` also for leaks; on macOS and Linux `sh tools/check.sh`. `uv run --no-project python -I tools/check_files.py` refuses game files and decompiled code.
+
+## Layout
+
+| Folder | What is in it |
+|---|---|
+| `engine/core`, `engine/assets` | bytes, files, maths; chunk files, JDLZ, textures, models, track data |
+| `engine/gfx`, `engine/gfx_gl`, `shaders/` | Direct3D 9 device, materials, car lighting; the OpenGL path |
+| `engine/scene`, `engine/fx`, `engine/hud` | city, cars, cameras; blur, particles, flares; race HUD |
+| `engine/physics`, `engine/game` | vehicle dynamics; race rules, AI, career |
+| `engine/frontend`, `engine/audio`, `engine/media`, `engine/net` | menus; sound; movies; lobby protocol |
+| `engine/config`, `engine/platform` | settings and game folder; window and input |
+| `app/`, `launcher/`, `setup/`, `winui/` | the game, the launcher, the installer, window code shared by the last two |
+| `tests/`, `validate/`, `lobby_server/` | tests, data validation tool, lobby server |
+
+More in [architecture.md](architecture.md).
+
+## Tools
+
+| Tool | For |
+|---|---|
+| `tools/try.ps1` | starts a freshly built feature straight at the spot it concerns, without menus (`pwsh -File tools/try.ps1 sprung`, a list without a name, one line per spot in `tools/try.txt`); with `-Shot` it runs invisibly and saves a screenshot to `.local/shots`. Test and background runs keep their window off screen and never take the focus; clicking its taskbar button moves it to the main screen, closing it sends it away again and the run goes on |
+| `tools/autopilot.ps1` | plays the whole game, see the [manual](manual.md#autopilot) |
+| `tools/shots.py` | takes the gallery of the README again, list in `docs/images/shots.txt`; `uv run --no-project --with pillow python -I tools/shots.py` |
+| `tools/progress.py` | progress chart, [progress.md](progress.md) and the status block of the README |
+| `tools/xp_check.py` | finds imports Windows XP does not have |
+| `tools/make-icon.ps1` | draws the icon of `nfsu.exe` with its red "re" badge, so it is not mistaken for the original game. It uses nothing from the game |
+
+![re-nfsu icon](images/icon.png)

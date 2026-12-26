@@ -66,7 +66,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `validate/` | `nfsu_validate.exe`: Offscreen-Rendering aller Autos und Strecken, Szenarien, Bericht | `module-validation.md` |
 | `shaders/` | HLSL-Nachbauten der Original-Effekte (car, world*, filter, particle, flat), beim Bauen mit fxc zu vs/ps_2_0 | |
 | `tests/` | `nfsu_test.exe`: alle Leser und Module gegen die echten Dateien | |
-| `tools/` | `build.ps1`, `validate.ps1`, `shots.ps1` (Galerie) | |
+| `tools/` | `build.ps1`, `validate.ps1`, `shots.py` (Galerie) | |
 
 ## nfsu.exe
 

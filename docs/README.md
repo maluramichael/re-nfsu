@@ -6,6 +6,9 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 
 | Datei | Inhalt |
 |---|---|
+| [manual.md](manual.md) | Manual: requirements, install, launcher, modes, window and settings (English) |
+| [building.md](building.md) | Building on Windows, macOS, Linux, checks, layout, tools (English) |
+| [testing.md](testing.md) | What testers can play and what to look at (English) |
 | [architecture.md](architecture.md) | Programme, Schichten, Datenfluss, Hauptschleife, Tabellen aus der Exe, Prüfungen (englisch) |
 | [xp-build.md](xp-build.md) | Ziel, Quellen, Technik, Aufbau, Optionen von `nfsu.exe`, XP-Prüfung, offene Punkte |
 | [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Ablauf, Hilfen, Stand, Messfahrten |
