@@ -1,5 +1,5 @@
 #pragma once
-// What re-nfsu adds to the launcher of anvil ("Big Box", docs/launcher.md): one control per setting of nfsu.ini and
+// What re-nfsu adds to the launcher of anvil (docs/launcher.md): one control per setting of nfsu.ini and
 // per start switch of nfsu.exe, the game folder, the title picture and the colours. No window here, so nfsu_test
 // drives it (tests/test_launcher.cpp).
 #include <string>

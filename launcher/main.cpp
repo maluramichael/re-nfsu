@@ -1,4 +1,4 @@
-// re-nfsu-launcher.exe: the launcher of anvil ("Big Box") with the controls of nfsu_launcher.h. Play writes what was
+// re-nfsu-launcher.exe: the launcher of anvil with the controls of nfsu_launcher.h. Play writes what was
 // changed to nfsu.ini beside the program and starts nfsu.exe; game folder and workshop switches go to launcher.ini.
 // Switches for runs without a mouse (docs/launcher.md): -data, -config <folder>, -set <id>=<value>, -save, -play,
 // -tab <page or number>, -shot <png>, -quit, -background, -size WxH, -scale N.

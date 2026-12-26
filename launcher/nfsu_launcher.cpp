@@ -8,8 +8,8 @@
 #include "config/settings.h"
 #include "validation/inventory.h"
 
-extern const unsigned char nfsu_title[], nfsu_icon[];
-extern const unsigned int nfsu_title_size, nfsu_icon_size;
+extern const unsigned char nfsu_title[], nfsu_lettering[], nfsu_spine[], nfsu_icon[];
+extern const unsigned int nfsu_title_size, nfsu_lettering_size, nfsu_spine_size, nfsu_icon_size;
 
 namespace nfsu::launcher {
 
@@ -122,7 +122,7 @@ std::string window_size_problem(const re::launcher::Model&, const std::string& v
     return "Window size: choose Automatic or enter at least 320 x 240.";
 }
 
-// The workshop switches that "Play" would add, for the line on the closed box.
+// The workshop switches that "Play" would add, for the line on the start page.
 std::string added_switches(const re::launcher::Model& model) {
     std::string out;
     for (const Control& c : model.controls())
@@ -369,6 +369,8 @@ ui::Theme theme() {
     t.play = ui::rgb(0xC41E24);  // the red of the "re" badge
     t.on_play = ui::rgb(0xFFFFFF);
     ui::decode_png(nfsu_title, nfsu_title_size, &t.title);
+    ui::decode_png(nfsu_lettering, nfsu_lettering_size, &t.lettering);
+    ui::decode_png(nfsu_spine, nfsu_spine_size, &t.spine);
     ui::decode_png(nfsu_icon, nfsu_icon_size, &t.icon);
     t.name = "Need for Speed Underground";
     t.folder_hint = "Choose the folder with Global, Tracks and Cars.";

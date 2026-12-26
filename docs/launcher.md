@@ -1,18 +1,19 @@
 # Launcher (re-nfsu-launcher.exe)
 
-The launcher core and its "Big Box" window come from [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher`, `anvil::launcher_ui`, `docs/launcher.md` and `docs/launcher-ui.md` there). This repository only adds what belongs to the game: theme, controls, ini formats and the game folder check (`launcher/nfsu_launcher.cpp`). Widgets or launcher logic that are missing are added in anvil, not here.
+The launcher core and its window come from [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher`, `anvil::launcher_ui`, `docs/launcher.md` and `docs/launcher-ui.md` there). This repository only adds what belongs to the game: theme, controls, ini formats and the game folder check (`launcher/nfsu_launcher.cpp`). Widgets or launcher logic that are missing are added in anvil, not here.
 
-The launcher lies beside `nfsu.exe` (after the setup in `%LOCALAPPDATA%\Programs\re-nfsu`, while developing in `.local/bin`), is built like the engine (v141_xp, static runtime, subsystem 5.01) and speaks English only. The closed box shows Play, Save, Exit, the game folder and one button per page. "Play" saves, starts `nfsu.exe` and closes the launcher. "Exit" does not save.
+The launcher lies beside `nfsu.exe` (after the setup in `%LOCALAPPDATA%\Programs\re-nfsu`, while developing in `.local/bin`), is built like the engine (v141_xp, static runtime, subsystem 5.01) and speaks English only. The start page shows the title picture next to Play, Save, Exit, the game folder and one button per page. "Play" saves, starts `nfsu.exe` and closes the launcher. "Exit" does not save.
 
 ## Theme
 
 | Part | Source |
 |---|---|
-| Title picture | `launcher/art/title.png`, a screenshot of a race, cropped to portrait without the HUD |
+| Title picture | `launcher/art/title.png`, a portrait view rendered by the engine without the HUD |
+| Name of the game | `launcher/art/lettering.png` on the title picture, `launcher/art/spine.png` on the spine of the settings pages; both cut from the game's loading screen |
 | Icon | `docs/images/icon.png` (`tools/make-icon.ps1`), `app/nfsu.ico` as the icon of the exe |
 | Colours | `theme()`; the test `launcher_theme_is_readable` checks their contrast |
 
-Title picture and icon are built into the exe. The Archivo fonts of anvil are too; `NOTICE` carries their license.
+The pictures and the icon are built into the exe. The Archivo fonts of anvil are too; `NOTICE` carries their license.
 
 ## Where values are kept
 
@@ -30,7 +31,7 @@ The game writes window mode and size back to `nfsu.ini` when it ends.
 
 ## Game folder
 
-The order of the default (`engine/config/game_folder.cpp`, also used by the setup): `-data`, `launcher.ini`, the setup's entry under Apps (value `GameDir`), EA's entry (`HKLM\SOFTWARE\EA GAMES\Need For Speed Underground`, value `Install Dir`, for a 32-bit program under `WOW6432Node`), the folder of the exe. The first candidate with all required files wins (`docs/installer.md` lists them). If one is missing, the box names it and "Play" stays off.
+The order of the default (`engine/config/game_folder.cpp`, also used by the setup): `-data`, `launcher.ini`, the setup's entry under Apps (value `GameDir`), EA's entry (`HKLM\SOFTWARE\EA GAMES\Need For Speed Underground`, value `Install Dir`, for a 32-bit program under `WOW6432Node`), the folder of the exe. The first candidate with all required files wins (`docs/installer.md` lists them). If one is missing, the start page names it and "Play" stays off.
 
 ## Controls
 
@@ -59,7 +60,7 @@ Notes:
 
 - "Skip intro movies" covers the movies before the main menu only, the story movies of the career always play (`docs/module-movies.md`).
 - The lists for track and car are filled from the game folder, typing a value works too. "(Default)" and empty fields add no switch.
-- Workshop switches that "Play" would add are named on the closed box, so a remembered switch does not run unnoticed. The workshop page shows the whole command line.
+- Workshop switches that "Play" would add are named on the start page, so a remembered switch does not run unnoticed. The workshop page shows the whole command line.
 - With `-background`, `-shot`, `-quit` or `-turbo` the engine does not read `nfsu.ini`. "Pass display and intro too" then passes `-window`, `-res`, `-integer`, `-borders` and `-skipintro` or `-intro`, and `-traffic 0` if traffic is off.
 - Keys are captured as Windows key codes and written with the engine's names, so a German layout keeps its keys. Escape ends the capture; the page's reset button brings the defaults back, Escape included.
 
