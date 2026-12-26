@@ -39,6 +39,9 @@ constexpr float kSpecialStreak = 0.5f;         // 0x6cc7dc
 constexpr float kStreakScale = 1.2f;           // 0x6ccc64
 constexpr double kSecondPass = 4.0;            // 0x6cc9d8 (double)
 constexpr float kBlendScale = 1.5f;            // 0x6ccc0c
+// Own stabilisation, not in the original: suppress per-frame camera/eye jitter in the streak.
+constexpr float kSmoothingTime = 0.12f;  // seconds; exponential filter time constant
+constexpr float kMaxFrameAlpha = 0.35f;  // cap at very low frame rates / hitches
 }  // namespace speed_blur_const
 
 // Was die Durchgänge eines Bildes brauchen.
@@ -63,7 +66,11 @@ float step_special_ramp(float n, bool special_camera);
 class SpeedBlur {
 public:
     // Nach einem Kameraschnitt: 0x47d070 kopiert dann die aktuelle Matrix in die vorige (Geschwindigkeit 0).
-    void cut() { fresh_ = true; }
+    void cut() {
+        fresh_ = true;
+        have_velocity_ = false;
+        smoothed_velocity_ = {};
+    }
 
     // view: Welt -> Ansicht wie für das Zeichnen (D3D-Zeilenvektoren). dt: Bildzeit in s.
     // special_camera: Sprungkamera, Zeitlupe, Zonenvorschau ([0x73654c]); im Rennen ohne diese Kameras false.
@@ -73,7 +80,9 @@ public:
 
 private:
     bool fresh_ = true;
+    bool have_velocity_ = false;
     Vec3 previous_eye_;
+    Vec3 smoothed_velocity_;  // filtered view-space eye velocity for a stable streak
     float special_ = 0;
 };
 

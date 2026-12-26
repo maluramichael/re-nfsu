@@ -66,18 +66,34 @@ SpeedBlurFrame evaluate_speed_blur(Vec3 view_velocity, float speed, float specia
 
 SpeedBlurFrame SpeedBlur::update(Vec3 eye, const Mat4& view, float dt, bool special_camera) {
     // Geschwindigkeit wie Camera::SetCameraMatrix 0x47d070: (Position - vorige) / dt, nach einem Schnitt 0.
+    // Smooth in view space: road bumps and camera shake change the eye height and the view rotation every
+    // frame; the raw derivative makes the streak direction and strength jitter, increasingly with speed.
+    const bool sample = !fresh_ && dt > 0;
     Vec3 velocity;
-    if (!fresh_ && dt > 0) velocity = (eye - previous_eye_) * (1.0f / dt);
+    if (sample) velocity = (eye - previous_eye_) * (1.0f / dt);
     fresh_ = false;
     previous_eye_ = eye;
 
     special_ = step_special_ramp(special_, special_camera);
-    const float speed = std::sqrt(dot(velocity, velocity));
     // 0x5ac443 mit dem Kameraobjekt (Matrix +0, w = 0): nur Drehung.
     const Vec3 rotated{velocity.x * view.m[0][0] + velocity.y * view.m[1][0] + velocity.z * view.m[2][0],
                        velocity.x * view.m[0][1] + velocity.y * view.m[1][1] + velocity.z * view.m[2][1],
                        velocity.x * view.m[0][2] + velocity.y * view.m[1][2] + velocity.z * view.m[2][2]};
-    return evaluate_speed_blur(rotated, speed, special_);
+    if (sample) {
+        if (!have_velocity_) {
+            // First valid sample (after start or a cut): take it as is so the first real frame has the
+            // original strength instead of a one-frame ramp from zero.
+            smoothed_velocity_ = rotated;
+            have_velocity_ = true;
+        } else {
+            float alpha = 1.0f - std::exp(-dt / speed_blur_const::kSmoothingTime);
+            if (alpha > speed_blur_const::kMaxFrameAlpha) alpha = speed_blur_const::kMaxFrameAlpha;
+            if (alpha < 0.0f) alpha = 0.0f;
+            smoothed_velocity_ = smoothed_velocity_ + (rotated - smoothed_velocity_) * alpha;
+        }
+    }
+    const float speed = std::sqrt(dot(smoothed_velocity_, smoothed_velocity_));
+    return evaluate_speed_blur(smoothed_velocity_, speed, special_);
 }
 
 }  // namespace nfsu::fx
