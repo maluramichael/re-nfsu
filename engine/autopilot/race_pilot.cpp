@@ -13,9 +13,16 @@ constexpr float kStallTime = 6.0f;        // s, dann "Zurücksetzen"
 constexpr float kRescueAfter = 3.0f;      // Drift: s ohne Fortschritt, dann fährt der Straßenfahrer
 constexpr float kRescueDistance = 40.0f;  // Drift: m, die er weiterbringt, dann wieder driften
 constexpr float kRespotPause = 3.0f;      // s zwischen zwei Mal Zurücksetzen (das Rennen sperrt 2 s)
-// Drift je Wiederholung: Tempo (m/s), über dem er das Gas wegnimmt. Ungerade Wiederholungen bewerten die
-// Probefahrten mit eigener Schätzung statt mit der Wertung des Spiels.
-constexpr float kDriftSpeed[] = {24.0f, 30.0f, 20.0f, 36.0f, 27.0f, 42.0f};
+// Drift per attempt: the speed (m/s) above which the driver lifts off, and whether the probe runs are judged by the
+// game's drift scoring or by the planner's own estimate. Order measured on events 13, 44, 65 and 86 (NFS-6328): the
+// first entry wins 13, 44 and 65, the second wins 86.
+struct DriftTry {
+    float speed;
+    bool game_score;
+};
+constexpr DriftTry kDriftTries[] = {{36.0f, false}, {30.0f, false}, {42.0f, true},
+                                    {24.0f, true},  {20.0f, false}, {27.0f, true}};
+
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
 }
@@ -70,9 +77,8 @@ RacePilot::RacePilot(const RaceSimulation& sim, int attempt) : sim_(sim) {
     const float from = route.project(car.position()).distance;
     line_->follow_line(build_ai_corridor(route, sim.collision(), sim.track().zones, car.position(), from), from,
                        ai_ground_probe(sim.collision()));
-    drift_ = std::make_unique<DriftPlanner>(route, sim.collision(), *line_,
-                                            kDriftSpeed[size_t(attempt) % (sizeof(kDriftSpeed) / sizeof(float))], sim,
-                                            attempt % 2 == 0);  // jede zweite Wiederholung schätzt wieder selbst
+    const DriftTry& way = kDriftTries[size_t(attempt) % std::size(kDriftTries)];
+    drift_ = std::make_unique<DriftPlanner>(route, sim.collision(), *line_, way.speed, sim, way.game_score);
 }
 
 bool RacePilot::wants_respot(float dt) {

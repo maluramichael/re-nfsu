@@ -1250,10 +1250,9 @@ void Vehicle::front_drive_assist() {
     body_.torque = body_.torque + front_drive_torque(f);
 }
 
-// 0x42a860 (physics/assists.h), axes and speed as at the start of the frame. Left off in drift: the original gates it
-// on an unidentified object (car+0x1c), and with it the autopilot wins one of the drift events 13, 44, 65, 86.
+// 0x42a860 (physics/assists.h), axes and speed as at the start of the frame. In every mode, drift included: the
+// original asks for car+0x1c, the race record every player and opponent gets when a race is set up (0x434a80).
 void Vehicle::steer_assist() {
-    if (mode_ == DriveMode::Drift) return;
     SteerAssistFrame f;
     f.omega = body_.omega;
     f.axis = {frame_axis_[0], frame_axis_[1], frame_axis_[2]};
