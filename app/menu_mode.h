@@ -21,6 +21,11 @@ class MenuMode final : public Mode {
 public:
     // request.career_return: gleich in den Underground-Knotenpunkt (nach einem Karriererennen).
     MenuMode(Context& ctx, const ModeRequest& request);
+    ~MenuMode() override;
+    MenuMode(const MenuMode&) = delete;
+    MenuMode& operator=(const MenuMode&) = delete;
+    MenuMode(MenuMode&&) = delete;
+    MenuMode& operator=(MenuMode&&) = delete;
     const char* name() const override { return "menu"; }
     void update(float dt) override;
     void draw() override;

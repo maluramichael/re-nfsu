@@ -925,7 +925,7 @@ void FrontEndFlow::press(MenuKey key) {
         sounds_.push_back(static_cast<UiSound>(key));
     else if (key == MenuKey::Accept || (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_))
         sounds_.push_back(UiSound::Select);
-    else if (key == MenuKey::Back && (dialog_ || screen_ != Screen::MainMenu || profiles_.has_profile()))
+    else if (key == MenuKey::Back)
         sounds_.push_back(UiSound::Back);
     if (dialog_) {
         press_dialog(key);
@@ -1010,9 +1010,12 @@ void FrontEndFlow::press(MenuKey key) {
         }
         case MenuKey::Back:
             // Zurück 0x911ab364: Modusauswahl -> Hauptmenü (0x4b7a94), Streckenwahl -> Modusauswahl, im Hauptmenü
-            // nach Rückfrage abmelden (0x4b35d1, dann MU_UG_NewOrLoad_PC2.fng bei 0x4b3399).
+            // nach Rückfrage abmelden (0x4b35d1, dann MU_UG_NewOrLoad_PC2.fng bei 0x4b3399). Without a
+            // profile (test switches, no career data) there is nothing to log out of: ask about quitting.
             if (screen_ == Screen::MainMenu && profiles_.has_profile())
                 open_question(Question::LogOut, text_of(kLogOutQuestion));
+            else if (screen_ == Screen::MainMenu)
+                open_question(Question::Quit, text_of(kQuitQuestion));
             else if (screen_ == Screen::ModeSelect)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::TrackSelect)

@@ -44,6 +44,7 @@ const char* event_name(frontend::RaceMode m) {
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), border_(ctx.device.get()) {
     menu_.flow().set_settings(&ctx.settings);
+    ctx.window.set_escape_closes(false);  // Escape is Back in the menu, quitting only after a question
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);
     } catch (const std::exception& e) {
@@ -58,6 +59,10 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     }
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
+}
+
+MenuMode::~MenuMode() {
+    ctx_.window.set_escape_closes(true);
 }
 
 void MenuMode::observe(autopilot::Scene& scene) const {
@@ -155,14 +160,12 @@ void MenuMode::speak() {
 }
 
 // Änderungen aus OPTIONS übernehmen: Ton und nfsu.ini sofort, Fenster über die Hauptschleife beim Verlassen der
-// Grafik. In der Tastenbelegung und auf der Profilseite gehört Escape dem Menü und schließt nicht das Fenster.
+// Grafik.
 void MenuMode::update_options() {
     const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
     if (changes.audio) ctx_.audio.set_volumes(ctx_.settings.options);
     if (changes.display) ctx_.display.request(ctx_.settings.display);
     if (changes.save) ctx_.display.save_options(ctx_.settings.options);
-    const frontend::Screen screen = menu_.flow().screen();
-    ctx_.window.set_escape_closes(screen != frontend::Screen::OptionsControls && screen != frontend::Screen::Profile);
 }
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),

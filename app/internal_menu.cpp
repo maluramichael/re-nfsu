@@ -146,12 +146,14 @@ bool InternalMenu::frame(float dt) {
         handle_keys(edge);
     }
     for (int vk = 1; vk < 255; ++vk) down_[size_t(vk)] = ctx_.window.key_down(vk);
+    // The key that closed the menu stays its own until released, else the screen below sees it as Back.
+    closing_ = (was_open || closing_) && !menu_.is_open() && (down_[VK_ESCAPE] || down_[VK_BACK]);
     // Was im Menü getippt und losgelassen wurde, gehört dem Spiel nicht (sonst bestätigt das Schließen mit Enter dort).
-    if (was_open || menu_.is_open()) {
+    if (was_open || closing_ || menu_.is_open()) {
         ctx_.window.forget_releases();
         ctx_.window.take_chars();
     }
-    return menu_.is_open();
+    return menu_.is_open() || closing_;
 }
 
 void InternalMenu::draw_into_bitmap() {

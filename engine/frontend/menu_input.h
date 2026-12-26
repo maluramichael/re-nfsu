@@ -1,14 +1,13 @@
 #pragma once
 // Menütasten aus dem Tastaturzustand (Window::key_down meldet nur gedrückt oder nicht): Flanken von Pfeilen, Enter,
 // Rücktaste, C, D, Q und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
-// poll_front_end setzt für das Hauptmenü Namenseingabe und Escape der Profilseite darauf.
+// poll_front_end setzt für das Hauptmenü Namenseingabe und Escape (wie Zurück) darauf.
 #include "platform/os.h"
 
 #include <memory>
 #include <string>
 
 #include "frontend/menu_key.h"
-#include "frontend/screen.h"
 #include "game/player_input.h"
 #include "platform/joystick.h"
 
@@ -128,8 +127,9 @@ private:
 };
 
 // Hauptmenü. Beim Tippen eines Profilnamens zählen die Zeichen (Keyboard::take_chars wie Window), als Tasten nur
-// links und rechts für die Schreibmarke. Sonst wirkt Escape nur auf der Profilseite und dort wie Zurück.
-// Flow: wie FrontEndFlow (typing, type_char, screen und was MenuInput::poll braucht).
+// links und rechts für die Schreibmarke. Otherwise Escape is Back, as in the original (menu action Back, table
+// 0x7032d8).
+// Flow: wie FrontEndFlow (typing, type_char und was MenuInput::poll braucht).
 template <class Keyboard, class Flow>
 void poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
     struct Target {
@@ -150,7 +150,7 @@ void poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
     input.poll(keyboard, target);
     if (target.typing) {
         for (const char c : chars) flow.type_char(c);
-    } else if (input.escaped() && flow.screen() == Screen::Profile) {
+    } else if (input.escaped()) {
         flow.press(MenuKey::Back);
     }
 }

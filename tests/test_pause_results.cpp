@@ -106,11 +106,9 @@ struct FakeTarget {
     void capture_joy(const JoyInput&) {}
     // Wie FrontEndFlow auf der Profilseite.
     bool entering = false;
-    Screen shown = Screen::MainMenu;
     std::string name;
     bool typing() const { return entering; }
     void type_char(char c) { name += c; }
-    Screen screen() const { return shown; }
 };
 
 // Pakete aus INGAMEB.BUN wie hud::Hud::show_screen, ohne Gerät.
@@ -194,7 +192,6 @@ NFSU_TEST(pause_menu_keys) {
     poll_front_end(input, keys, target);
     check(target.name.empty() && target.pressed.empty(), "ohne Namenseingabe werden Zeichen verworfen");
     target.entering = true;
-    target.shown = Screen::Profile;
     keys.down = {'D', VK_LEFT, VK_ESCAPE};
     keys.typed = "Dq";
     poll_front_end(input, keys, target);
@@ -206,14 +203,7 @@ NFSU_TEST(pause_menu_keys) {
     target.pressed.clear();
     keys.down = {VK_ESCAPE};
     poll_front_end(input, keys, target);
-    check(target.pressed == std::vector<MenuKey>{MenuKey::Back}, "Escape auf der Profilseite wie Zurück");
-    target.shown = Screen::MainMenu;
-    keys.down.clear();
-    poll_front_end(input, keys, target);
-    target.pressed.clear();
-    keys.down = {VK_ESCAPE};
-    poll_front_end(input, keys, target);
-    check(target.pressed.empty(), "sonst gehört Escape dem Fenster");
+    check(target.pressed == std::vector<MenuKey>{MenuKey::Back}, "Escape wie Zurück");
 
     MenuKey k = MenuKey::Up;
     check(parse_menu_key("enter", k) && k == MenuKey::Accept && !parse_menu_key("pause", k), "Namen aus -keys");

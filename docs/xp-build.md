@@ -96,7 +96,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 `-autopilot` spielt vom Programmstart an mit denselben Eingaben wie ein Spieler (`docs/durchspielen.md`). `-showcase` ist derselbe Lauf in einem sichtbaren Fenster ohne Fokus. `-overcar <leistung>[,<griff>]` (1 bis 3) macht nur das Spielerauto stärker. `-speed` lässt die Spielzeit schneller laufen (8 heißt achtfach, die Physik rechnet weiter in festen Schritten).
 
-Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options wie in `frontend/optionen-und-pause.md`), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). In den anderen Modi schließt Escape das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
+Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, Options, Leave Race; Options wie in `frontend/optionen-und-pause.md`), nach dem Ziel kommt das Ergebnis (PostRaceResults.fng, Enter geht ins Menü). Im Menü geht Escape eine Ebene zurück (`frontend/pakete-und-formate.md`), in den anderen Modi schließt es das Fenster. Läufe mit `-shot` oder `-quit` zeigen bei Fehlern kein Meldungsfenster, der Fehler steht in `nfsu.log`.
 
 ### Anzeige
 

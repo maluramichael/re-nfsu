@@ -7,14 +7,14 @@ Dateien: `engine/frontend/profile_screens.*`, `text_entry.h`, `engine/game/profi
 ### Ablauf
 
 - Die Startfolge des Originals (Tabelle 0x6fa1a4) endet mit `LS_Splash_PC.fng` und `MU_UG_NewOrLoad_PC2.fng`: die Profilwahl kommt vor dem Hauptmenü. `LS_Splash_PC` ist nicht gebaut.
-- Zurück im Hauptmenü fragt in `GenericDialog.fng` (0xea9cda09, "This will log you out of the game", Cancel vorgewählt) und führt zur Profilwahl. `GenericDialog.fng` und `GenericOKDialog.fng` liegen in `Global/GLOBALB.BUN`.
+- Zurück (Rücktaste oder Escape) im Hauptmenü fragt in `GenericDialog.fng` (0xea9cda09, "This will log you out of the game", Cancel vorgewählt) und führt zur Profilwahl. `GenericDialog.fng` und `GenericOKDialog.fng` liegen in `Global/GLOBALB.BUN`.
 - Nach einem Rennen bleibt das Profil geladen.
 
 ### Bildschirm
 
 - `MU_UG_NewOrLoad_PC2.fng`: `NewProfile`, darunter fünf Zeilen `Player_DATA_01..05` mit den Knöpfen `menubar1..5`. Zuletzt benutzte Profile stehen oben. Mit Profilen ist das erste gewählt, sonst `NewProfile`. Hoch und runter rollt die Liste, über dem ersten Profil liegt `NewProfile`, kein Umlauf. Die Beschreibung wechselt zwischen "Enter new profile here" und "Load your existing profile".
 - Leiste `PC_menubar.fng` mit Quit, Next und Delete Profile (die drei `*_tag`-Objekte des Pakets). Tasten Q (0x4e7067) und D (0x4e71e3).
-- Delete fragt "Are you sure you want to delete the profile named %s?", Quit "QUIT TO WINDOWS ?", beide mit vorgewähltem Cancel. Zurück tut auf der Seite nichts.
+- Delete fragt "Are you sure you want to delete the profile named %s?", Quit "QUIT TO WINDOWS ?", beide mit vorgewähltem Cancel. Zurück und Escape tun auf der Seite nichts (beim Tippen löscht bzw. bricht die Taste die Eingabe ab).
 
 ### Namenseingabe
 

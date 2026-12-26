@@ -259,8 +259,10 @@ NFSU_TEST_DATA(audio_menu_events) {
     frontend::FrontEndFlow flow = frontend::FrontEndFlow::load(game_dir);
     using frontend::MenuKey;
     using frontend::UiSound;
-    flow.press(MenuKey::Back);
-    check(flow.take_ui_sounds().empty(), "Menü: Zurück im Hauptmenü ist still");
+    flow.press(MenuKey::Back);  // without a profile: asks about quitting
+    flow.press(MenuKey::Back);  // and closes the question
+    check(flow.take_ui_sounds() == std::vector<UiSound>{UiSound::Back, UiSound::Dialog, UiSound::Back},
+          "Menü: Zurück im Hauptmenü fragt");
     flow.press(MenuKey::Down);
     flow.press(MenuKey::Up);
     flow.press(MenuKey::Accept);

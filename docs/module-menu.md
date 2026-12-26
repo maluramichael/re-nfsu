@@ -4,7 +4,7 @@ Nach Playbook Abschnitt 37: ein Menü im laufenden Spiel, in dem man Einstellung
 
 ## Bedienung
 
-- **F10** öffnet und schließt es (Escape oder Rücktaste schließen ebenfalls). Die Taste ist einstellbar: im Menü selbst (Reiter Controls, Zeile "Internal menu (in game)", Enter, dann die neue Taste; Escape bricht ab) und im Launcher (Reiter Controls, Schlüssel `bind_menu` in `nfsu.ini`).
+- **F10** öffnet und schließt es (Escape oder Rücktaste schließen ebenfalls und wirken bis zum Loslassen nicht auf den Bildschirm darunter). Die Taste ist einstellbar: im Menü selbst (Reiter Controls, Zeile "Internal menu (in game)", Enter, dann die neue Taste; Escape bricht ab) und im Launcher (Reiter Controls, Schlüssel `bind_menu` in `nfsu.ini`).
 - Hoch und runter wählen die Zeile, links und rechts ändern den Wert (gehaltene Taste wiederholt), Bild hoch und Bild runter oder Tab wechseln den Reiter, Enter aktiviert Aktionen und Tastenzeilen.
 - Solange es offen ist, steht das Spiel still, Eingaben gehen nicht an den Modus (Tastenfreigaben und getippte Zeichen werden verworfen), Escape schließt nicht das Fenster, die Maus wird freigegeben.
 - Gezeichnet wird als eigene Textur über dem Spiel (GDI-Text wie die Anzeige des Autopiloten), mindestens 512 x 512 Pixel, bei großem Fenster größer.

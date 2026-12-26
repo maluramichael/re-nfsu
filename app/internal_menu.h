@@ -56,7 +56,8 @@ private:
     std::array<float, 256> held_{};  // Sekunden, die eine Taste schon gehalten wird (0 = nicht gedrückt)
     std::array<bool, 256> down_{};
     bool escape_closes_ = true;
-    std::string drawn_;  // Zustand, der in der Textur steht
+    bool closing_ = false;  // closed, but Escape or Backspace still held
+    std::string drawn_;     // Zustand, der in der Textur steht
     std::unique_ptr<VideoSurface> surface_;
 };
 

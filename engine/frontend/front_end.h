@@ -22,9 +22,10 @@ namespace nfsu::frontend {
 //   jedes Bild: menu.handle_input(window); menu.update(dt); menu.draw(w, h);
 //               if (auto r = menu.take_race_request()) { ... Rennen r->track_id im Modus r->mode ... }
 //
-// Tasten: Pfeile wählen, Enter bestätigt, Rücktaste geht zurück (Escape schließt in Window das Fenster). Wartet die
-// Tastenbelegung auf eine Eingabe, geht die nächste Taste bzw. der nächste Joystick-Eingang an sie. Auf USER PROFILE
-// löscht D das markierte Profil und Q beendet (nach Rückfrage).
+// Tasten: Pfeile wählen, Enter bestätigt, Rücktaste und Escape gehen zurück (im Hauptmenü mit Rückfrage zum Abmelden,
+// ohne Profil zum Beenden; der Aufrufer schaltet dafür Window::set_escape_closes aus). Wartet die Tastenbelegung auf
+// eine Eingabe, geht die nächste Taste bzw. der nächste Joystick-Eingang an sie. Auf USER PROFILE löscht D das
+// markierte Profil und Q beendet (nach Rückfrage).
 class FrontEnd {
 public:
     FrontEnd(IDirect3DDevice9* device, const std::string& data_dir, const std::string& language = "English");

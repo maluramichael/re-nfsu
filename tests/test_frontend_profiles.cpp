@@ -8,6 +8,7 @@
 #include "core/hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
+#include "frontend/menu_input.h"
 #include "game/career.h"
 #include "game/profiles.h"
 #include "temp_folder.h"
@@ -50,6 +51,24 @@ std::string dialog_package(const FrontEndFlow& flow) {
 void type(FrontEndFlow& flow, const std::string& s) {
     for (const char c : s) flow.type_char(c);
 }
+// One press of Escape the way the menu reads it from the keyboard.
+struct EscapeKey {
+    struct Keyboard {
+        bool down = false;
+        bool key_down(int k) const { return down && k == VK_ESCAPE; }
+        static HWND handle() { return nullptr; }
+        static std::string take_chars() { return {}; }
+    };
+    FrontEndFlow& flow;
+    Keyboard keys{};
+    MenuInput input{};
+    void operator()() {
+        keys.down = true;
+        poll_front_end(input, keys, flow);
+        keys.down = false;
+        poll_front_end(input, keys, flow);
+    }
+};
 // Hauptmenü -> Rückfrage -> OK.
 void log_out(FrontEndFlow& flow) {
     flow.press(MenuKey::Back);
@@ -246,6 +265,56 @@ NFSU_TEST_DATA(frontend_profiles_off) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     flow.set_career(&career);
     flow.set_profiles(nullptr);
-    flow.press(MenuKey::Back);
-    check(flow.screen() == FrontEndFlow::Screen::MainMenu && !flow.dialog(), "Hauptmenü ohne Abmelden");
+    // Without a profile there is nothing to log out of: Escape asks about quitting.
+    EscapeKey escape{flow};
+    escape();
+    check(flow.screen() == FrontEndFlow::Screen::MainMenu && flow.asking(), "Escape fragt");
+    flow.press(MenuKey::Accept);  // vorgewählt ist Cancel
+    check(!flow.dialog() && !flow.take_quit_request(), "Cancel bleibt");
+    escape();
+    escape();
+    check(!flow.dialog() && !flow.take_quit_request(), "Escape in der Frage bleibt");
+    escape();
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(flow.take_quit_request(), "OK beendet");
+}
+
+// Escape through the keyboard as in the game: one level back in a submenu, log out after a question in the main menu;
+// quitting only on the profile screen with Q and OK.
+NFSU_TEST_DATA(frontend_escape) {
+    const TempFolder dir("nfsu_test_fe_escape");
+    Career career = load_career(game_dir);
+    Profiles profiles(dir.path(), dir.file("alt.txt"));
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(&profiles);
+    flow.press(MenuKey::Accept);  // neues Profil
+    type(flow, "Alex\r");
+    check(flow.screen() == FrontEndFlow::Screen::MainMenu, "Hauptmenü");
+    EscapeKey escape{flow};
+    flow.press(MenuKey::Right);  // Quick Race
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::ModeSelect, "Untermenü");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::TrackSelect, "Streckenwahl");
+    escape();
+    check(flow.screen() == FrontEndFlow::Screen::ModeSelect, "eine Ebene zurück");
+    escape();
+    check(flow.screen() == FrontEndFlow::Screen::MainMenu && !flow.dialog(), "Hauptmenü");
+    escape();
+    check(flow.asking() && !flow.take_quit_request(), "Frage statt Beenden");
+    flow.press(MenuKey::Accept);  // vorgewählt ist Cancel
+    check(!flow.dialog() && flow.screen() == FrontEndFlow::Screen::MainMenu, "Cancel bleibt");
+    escape();
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::Profile, "OK meldet ab");
+    escape();
+    check(flow.screen() == FrontEndFlow::Screen::Profile && !flow.dialog(), "Profilseite hat kein Zurück");
+    flow.press(MenuKey::Quit);
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(flow.take_quit_request(), "Q und OK beenden");
 }
