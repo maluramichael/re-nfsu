@@ -37,6 +37,38 @@ SteeringFrame frame(int n) {
 
 }  // namespace
 
+NFSU_TEST(steering_collision_stamp) {
+    // 0x460a80: after a body contact the steering limit is scaled for 1 s relative to 0.7 of the theoretical top
+    // speed. The factor is the exact piecewise linear interpolation of table 0x705fe0 (data 0x705fc0):
+    // (0,0.2), (0.2,0.5), (0.5,0.7), (0.7,1).
+    const auto steer_at = [](float age) {
+        Steering steering;
+        SteeringFrame f;
+        f.input = 1;
+        f.forward_speed = 15;
+        f.speed = 15;
+        f.throttle = 1;
+        f.dt = 1.0f / 60.0f;
+        f.top_speed = 40;
+        for (int n = 0; n < 30; ++n) {
+            f.now = float(n + 1) / 60.0f;
+            f.collision_age = age;
+            steering.update(f, 1.0f);
+        }
+        return steering.degrees();
+    };
+    const float clear = steer_at(2.0f);
+    const float hit0 = steer_at(0.0f), hit02 = steer_at(0.2f), hit05 = steer_at(0.5f), hit07 = steer_at(0.7f);
+    check(hit07 == clear, "Kollisionsstempel: Faktor 1 nach 0.7 s");
+    check(std::fabs(hit0) < std::fabs(hit02) && std::fabs(hit02) < std::fabs(hit05) &&
+              std::fabs(hit05) < std::fabs(clear),
+          "Kollisionsstempel: Limit steigt mit dem Abstand zum Kontakt");
+    check(std::fabs(std::fabs(hit0) / std::fabs(clear) - 0.5714f) < 0.03f &&
+              std::fabs(std::fabs(hit02) / std::fabs(clear) - 0.7321f) < 0.03f &&
+              std::fabs(std::fabs(hit05) / std::fabs(clear) - 0.8393f) < 0.03f,
+          "Kollisionsstempel: Werte wie Tabelle 0x705fe0");
+}
+
 NFSU_TEST(steering_like_original) {
     constexpr float kSum = 15666.0f;
     const struct {

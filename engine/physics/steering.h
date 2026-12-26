@@ -38,6 +38,8 @@ struct SteeringFrame {
     float throttle = 0, brake = 0, handbrake = 0;
     bool drift = false;  // drift mode: other counter steering table
     float now = 0, dt = 0;
+    float collision_age = -1.0f;  // seconds since the last body contact, negative = none
+    float top_speed = 0;          // m/s, theoretical top speed for the collision speed share
 };
 
 class Steering {
