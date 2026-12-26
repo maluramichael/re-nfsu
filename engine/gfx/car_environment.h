@@ -29,10 +29,8 @@ public:
 
     explicit CarEnvironment(GfxDevice* device, UINT edge = kEdge);
 
-    // The native backend renders one cube face per call, cycling through all six (like the original
-    // face-cycle table for g_ReflectionQuality 0x700e74): the first six calls fill every face, later
-    // calls refresh one face. This keeps the environment reflection at a fraction of the city draw
-    // calls. Windows still renders all six faces per call.
+    // All six faces on every call, in both backends: the faces hang on the camera, so faces left over from
+    // earlier frames show the wrong picture as soon as the camera turns (NFS-6343).
     // draw_world(view, projection, face) draws the world with the given matrices (no cars).
     // Render target, depth surface and viewport are restored afterwards.
     using DrawWorld = std::function<void(const Mat4& view, const Mat4& projection, int face)>;
@@ -55,7 +53,6 @@ private:
     std::unique_ptr<render::CubeTexture> cube_;
     std::unique_ptr<render::Texture> depth_;
     std::array<std::unique_ptr<render::RenderTarget>, 6> face_targets_;
-    int next_face_ = 0;
 #endif
     UINT edge_;
 };
