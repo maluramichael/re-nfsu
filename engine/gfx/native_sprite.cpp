@@ -3,44 +3,12 @@
 #include <cstddef>
 
 #include "gfx/native_render.h"
+#include "platform/os.h"
+#include "shaders/sprite_ps.h"
+#include "shaders/sprite_vs.h"
 
 namespace nfsu::gfx {
 namespace {
-
-const char* const kSpriteVs = R"GLSL(
-in vec4 a_position;
-in vec4 a_color0;
-in vec2 a_texcoord0;
-out vec4 v_color;
-out vec2 v_uv;
-void main() {
-    vec4 clip = render_pixel_to_clip(a_position.xy, a_position.z);
-    float inv_w = 1.0 / a_position.w;
-    gl_Position = vec4(clip.xyz * inv_w, inv_w);
-    v_color = render_bgra(a_color0);
-    v_uv = a_texcoord0;
-}
-)GLSL";
-
-const char* const kSpriteFs = R"GLSL(
-layout(std140) uniform SpriteParams {
-    int sprite_mode;
-    int pad0;
-    int pad1;
-    int pad2;
-} sprite_params;
-uniform sampler2D s0;
-in vec4 v_color;
-in vec2 v_uv;
-void main() {
-    vec4 texel = texture(s0, v_uv);
-    vec4 c;
-    if (sprite_params.sprite_mode == 0) c = texel * v_color;
-    else if (sprite_params.sprite_mode == 1) c = clamp(texel * v_color * 2.0, 0.0, 1.0);
-    else c = texel;
-    render_out(c);
-}
-)GLSL";
 
 struct SpriteParams {
     int mode;
@@ -56,8 +24,9 @@ SpriteRenderer::SpriteRenderer(render::Device& device, bool blend, SpriteMode mo
                {4, 0, offsetof(SpriteVertex, color), 4, render::AttributeType::UByteBGRA, true, 0},
                {6, 0, offsetof(SpriteVertex, u), 2, render::AttributeType::Float, false, 0}},
               {{0, sizeof(SpriteVertex)}}) {
-    program_ = make_program(device_, kSpriteVs, kSpriteFs, {{"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}},
-                            {{"SpriteParams", 0}}, {{"s0", 0}});
+    program_ =
+        make_program(device_, reinterpret_cast<const char*>(g_sprite_vs), reinterpret_cast<const char*>(g_sprite_ps),
+                     {{"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}}, {{"SpriteParams", 0}}, {{"s0", 0}});
     render::PipelineDesc pd;
     pd.program = program_.get();
     pd.layout = &layout_;

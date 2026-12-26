@@ -19,8 +19,19 @@
 #include "shaders/filter_vs.h"
 #include "shaders/flat_ps.h"
 #include "shaders/flat_vs.h"
+#include "shaders/model1x_ps.h"
+#include "shaders/model2x_ps.h"
+#include "shaders/model_vs.h"
+#include "shaders/overlay_ps.h"
+#include "shaders/overlay_vs.h"
 #include "shaders/particle_ps.h"
 #include "shaders/particle_vs.h"
+#include "shaders/probe_ps.h"
+#include "shaders/probe_vs.h"
+#include "shaders/shadow_ps.h"
+#include "shaders/shadow_vs.h"
+#include "shaders/sprite_ps.h"
+#include "shaders/sprite_vs.h"
 #include "shaders/world_ps.h"
 #include "shaders/world_vs.h"
 #include "shaders/worldbone_ps.h"
@@ -290,6 +301,14 @@ NFSU_TEST(render_gl_shaders_compile) {
                 {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
         compile("particle", g_particle_vs, g_particle_ps, sprite_attrs, {{"ViewProj", 0}}, {{"s0", 0}});
         compile("flat", g_flat_vs, g_flat_ps, sprite_attrs, {{"ViewProj", 0}}, {{"s0", 0}});
+        compile("model2x", g_model_vs, g_model2x_ps, world_attrs, {{"ModelTransform", 0}}, {{"s0", 0}});
+        compile("model1x", g_model_vs, g_model1x_ps, world_attrs, {{"ModelTransform", 0}}, {{"s0", 0}});
+        compile("probe", g_probe_vs, g_probe_ps, {{"a_position", 0}}, {{"ProbeTransform", 0}}, {});
+        compile("sprite", g_sprite_vs, g_sprite_ps, sprite_attrs, {{"SpriteParams", 0}}, {{"s0", 0}});
+        compile("shadow", g_shadow_vs, g_shadow_ps, {{"a_position", 0}, {"a_color0", 4}, {"a_texcoord0", 6}},
+                {{"ShadowTransform", 0}}, {{"s0", 0}});
+        compile("overlay", g_overlay_vs, g_overlay_ps, {{"a_position", 0}, {"a_color0", 4}}, {{"OverlayParams", 0}},
+                {});
     }
     nfsu::platform::gl_destroy_context(context);
 }

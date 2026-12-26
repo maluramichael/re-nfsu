@@ -1,10 +1,12 @@
 #include "gfx/world_shaders.h"
 
+#include <cstddef>
 #include <cstring>
 #include <stdexcept>
 
 #include "assets/solid.h"
 #include "core/log.h"
+#include "gfx/native_render.h"
 #include "platform/os.h"
 #include "shaders/world_ps.h"
 #include "shaders/world_vs.h"
@@ -17,88 +19,6 @@
 #include "shaders/worldreflect_ps.h"
 #include "shaders/worldreflect_vs.h"
 
-#if NFSU_D3D9
-namespace nfsu {
-namespace {
-
-// 24-Byte-Vertex der Stadt (world.efx VS_INPUT position, color, texcoord).
-const D3DVERTEXELEMENT9 kWorldElements[] = {
-    {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-    {0, 12, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-    {0, 16, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-    D3DDECL_END()};
-
-const D3DVERTEXELEMENT9 kLitElements[] = {{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-                                          {0, 24, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-                                          {0, 28, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-                                          D3DDECL_END()};
-
-// 60-Byte-Vertex (worldbone.efx VS_INPUT position, normal, color, texcoord, blendweight, blendindices).
-const D3DVERTEXELEMENT9 kBoneElements[] = {
-    {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-    {0, 12, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
-    {0, 24, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-    {0, 28, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-    {0, 36, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_BLENDWEIGHT, 0},
-    {0, 48, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_BLENDINDICES, 0},
-    D3DDECL_END()};
-
-}  // namespace
-
-WorldShaders::WorldShaders(IDirect3DDevice9* device, const std::array<uint32_t, 64>& ramp_texels) {
-    programs_[World] = std::make_unique<ShaderProgram>(device, g_world_vs, g_world_ps);
-    programs_[Reflect] = std::make_unique<ShaderProgram>(device, g_worldreflect_vs, g_worldreflect_ps);
-    programs_[Headlight] = std::make_unique<ShaderProgram>(device, g_worldheadlight_vs, g_worldheadlight_ps);
-    programs_[HeadlightReflect] =
-        std::make_unique<ShaderProgram>(device, g_worldheadlightreflect_vs, g_worldheadlightreflect_ps);
-    programs_[Bone] = std::make_unique<ShaderProgram>(device, g_worldbone_vs, g_worldbone_ps);
-    if (FAILED(device->CreateVertexDeclaration(kWorldElements, world_decl_.put())) ||
-        FAILED(device->CreateVertexDeclaration(kBoneElements, bone_decl_.put())) ||
-        FAILED(device->CreateVertexDeclaration(kLitElements, lit_decl_.put())))
-        throw std::runtime_error("Vertexdeklaration der Welt nicht anlegbar");
-
-    // RampTexture_Create 0x40e560: CreateTexture(64, 1, 1 Stufe, 0, A8R8G8B8). Das Spiel nimmt D3DPOOL_MANAGED (1).
-    if (FAILED(device->CreateTexture(64, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, ramp_.put(), nullptr)))
-        throw std::runtime_error("Scheinwerfer-Rampe nicht anlegbar");
-    D3DLOCKED_RECT lr = {};
-    if (FAILED(ramp_->LockRect(0, &lr, nullptr, 0))) throw std::runtime_error("Scheinwerfer-Rampe nicht sperrbar");
-    std::memcpy(lr.pBits, ramp_texels.data(), sizeof(ramp_texels));
-    ramp_->UnlockRect(0);
-}
-
-void WorldShaders::bind(IDirect3DDevice9* device, Program p) const {
-    programs_[p]->bind(device);
-}
-
-bool WorldShaders::ensure_reflection_target(IDirect3DDevice9* device) {
-    if (reflection_) return true;
-    if (reflection_failed_) return false;
-    if (FAILED(device->CreateTexture(kReflectionWidth, kReflectionHeight, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
-                                     D3DPOOL_DEFAULT, reflection_.put(), nullptr)) ||
-        FAILED(reflection_->GetSurfaceLevel(0, reflection_surface_.put())) ||
-        FAILED(device->CreateDepthStencilSurface(kReflectionWidth, kReflectionHeight, D3DFMT_D24S8, D3DMULTISAMPLE_NONE,
-                                                 0, TRUE, reflection_depth_.put(), nullptr))) {
-        log_line("Straßenspiegelung: Ziel 320 x 240 nicht anlegbar, zeichne ohne");
-        release_default_pool();
-        reflection_failed_ = true;
-        return false;
-    }
-    return true;
-}
-
-void WorldShaders::release_default_pool() {
-    reflection_surface_.reset();
-    reflection_depth_.reset();
-    reflection_.reset();
-}
-
-}  // namespace nfsu
-#else
-#include <cstddef>
-
-#include "gfx/native_render.h"
-#include "platform/os.h"
-
 namespace nfsu {
 namespace {
 
@@ -107,18 +27,18 @@ constexpr size_t kMat4Bytes = 64;
 
 struct WorldParamsData {
     float uv_shift[4];
-    float clip[WorldShaders::kInstanceChunk][16];
+    float clip[WorldShadersGl::kInstanceChunk][16];
 };
-static_assert(sizeof(WorldParamsData) == kVec4Bytes + WorldShaders::kInstanceChunk * kMat4Bytes,
+static_assert(sizeof(WorldParamsData) == kVec4Bytes + WorldShadersGl::kInstanceChunk * kMat4Bytes,
               "std140 WorldTransform layout");
 
 struct HeadlightParamsData {
     float uv_shift[4];
     float light_color[4];
-    float clip[WorldShaders::kInstanceChunk][16];
-    float lamp_clip[WorldShaders::kInstanceChunk][16];
+    float clip[WorldShadersGl::kInstanceChunk][16];
+    float lamp_clip[WorldShadersGl::kInstanceChunk][16];
 };
-static_assert(sizeof(HeadlightParamsData) == 2 * kVec4Bytes + 2 * WorldShaders::kInstanceChunk * kMat4Bytes,
+static_assert(sizeof(HeadlightParamsData) == 2 * kVec4Bytes + 2 * WorldShadersGl::kInstanceChunk * kMat4Bytes,
               "std140 HeadlightTransform layout");
 
 struct BoneParamsData {
@@ -126,17 +46,17 @@ struct BoneParamsData {
     float diffuse_range[4];
     float light_poly[10][4];
     float bones[16][16];
-    float clip[WorldShaders::kInstanceChunk][16];
-    float local_eye[WorldShaders::kInstanceChunk][4];
+    float clip[WorldShadersGl::kInstanceChunk][16];
+    float local_eye[WorldShadersGl::kInstanceChunk][4];
 };
 static_assert(sizeof(BoneParamsData) ==
-                  12 * kVec4Bytes + 16 * kMat4Bytes + WorldShaders::kInstanceChunk * (kMat4Bytes + kVec4Bytes),
+                  12 * kVec4Bytes + 16 * kMat4Bytes + WorldShadersGl::kInstanceChunk * (kMat4Bytes + kVec4Bytes),
               "std140 BoneParams layout");
 
 uint32_t params_block_size(int program) {
-    if (program == WorldShaders::Headlight || program == WorldShaders::HeadlightReflect)
+    if (program == WorldShadersGl::Headlight || program == WorldShadersGl::HeadlightReflect)
         return sizeof(HeadlightParamsData);
-    if (program == WorldShaders::Bone) return sizeof(BoneParamsData);
+    if (program == WorldShadersGl::Bone) return sizeof(BoneParamsData);
     return sizeof(WorldParamsData);
 }
 
@@ -171,7 +91,7 @@ render::VertexLayout layout_skinned() {
 
 }  // namespace
 
-WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64>& ramp_texels)
+WorldShadersGl::WorldShadersGl(render::Device* device, const std::array<uint32_t, 64>& ramp_texels)
     : device_(device), layout_world_(layout_world()), layout_car_(layout_car()), layout_skinned_(layout_skinned()) {
     const uint32_t alignment = device_->uniform_buffer_alignment() ? device_->uniform_buffer_alignment() : 1u;
     for (int i = 0; i < ProgramCount; ++i) {
@@ -235,14 +155,14 @@ WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64
     ramp_->unlock(0);
 }
 
-render::Buffer* WorldShaders::params(Program p) const {
+render::Buffer* WorldShadersGl::params(Program p) const {
     if (p == Headlight || p == HeadlightReflect) return headlight_params_.get();
     if (p == Bone) return bone_params_.get();
     return world_params_.get();
 }
 
-render::Pipeline* WorldShaders::pipeline(Program p, uint32_t stride, bool depth_test, bool depth_write, bool blend,
-                                         bool additive, bool alpha_test, render::CullMode cull) {
+render::Pipeline* WorldShadersGl::pipeline(Program p, uint32_t stride, bool depth_test, bool depth_write, bool blend,
+                                           bool additive, bool alpha_test, render::CullMode cull) {
     render::VertexLayout* layout = nullptr;
     if (stride == solid_stride::World)
         layout = &layout_world_;
@@ -281,7 +201,7 @@ render::Pipeline* WorldShaders::pipeline(Program p, uint32_t stride, bool depth_
     return raw;
 }
 
-void WorldShaders::upload_world_batch(const Mat4* clips, uint32_t count, float uv_shift_u, float uv_shift_v) {
+void WorldShadersGl::upload_world_batch(const Mat4* clips, uint32_t count, float uv_shift_u, float uv_shift_v) {
     if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     WorldParamsData wp{};
     wp.uv_shift[0] = uv_shift_u;
@@ -290,8 +210,8 @@ void WorldShaders::upload_world_batch(const Mat4* clips, uint32_t count, float u
     world_params_->update(0, &wp, sizeof(wp));
 }
 
-void WorldShaders::upload_headlight_batch(const Mat4* clips, const Mat4* lamp_clips, uint32_t count, float uv_shift_u,
-                                          float uv_shift_v) {
+void WorldShadersGl::upload_headlight_batch(const Mat4* clips, const Mat4* lamp_clips, uint32_t count, float uv_shift_u,
+                                            float uv_shift_v) {
     if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     HeadlightParamsData hp{};
     hp.uv_shift[0] = uv_shift_u;
@@ -307,7 +227,7 @@ void WorldShaders::upload_headlight_batch(const Mat4* clips, const Mat4* lamp_cl
     headlight_params_->update(0, &hp, sizeof(hp));
 }
 
-void WorldShaders::upload_bone_batch(const Mat4* clips, const Vec3* local_eyes, uint32_t count) {
+void WorldShadersGl::upload_bone_batch(const Mat4* clips, const Vec3* local_eyes, uint32_t count) {
     if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     BoneParamsData bp{};
     bp.diffuse_min[0] = bp.diffuse_min[1] = bp.diffuse_min[2] = 1.0f;
@@ -335,12 +255,12 @@ uint32_t arena_append(std::vector<uint8_t>& bytes, uint32_t& used, uint32_t stri
 }
 }  // namespace
 
-void WorldShaders::arena_reset() {
+void WorldShadersGl::arena_reset() {
     for (Arena& arena : arenas_) arena.used = 0;
 }
 
-uint32_t WorldShaders::arena_add_world(Program p, const Mat4* clips, uint32_t count, float uv_shift_u,
-                                       float uv_shift_v) {
+uint32_t WorldShadersGl::arena_add_world(Program p, const Mat4* clips, uint32_t count, float uv_shift_u,
+                                         float uv_shift_v) {
     if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     WorldParamsData wp{};
     wp.uv_shift[0] = uv_shift_u;
@@ -349,8 +269,8 @@ uint32_t WorldShaders::arena_add_world(Program p, const Mat4* clips, uint32_t co
     return arena_append(arenas_[size_t(p)].bytes, arenas_[size_t(p)].used, arenas_[size_t(p)].stride, &wp, sizeof(wp));
 }
 
-uint32_t WorldShaders::arena_add_headlight(Program p, const Mat4* clips, const Mat4* lamp_clips, uint32_t count,
-                                           float uv_shift_u, float uv_shift_v) {
+uint32_t WorldShadersGl::arena_add_headlight(Program p, const Mat4* clips, const Mat4* lamp_clips, uint32_t count,
+                                             float uv_shift_u, float uv_shift_v) {
     if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     HeadlightParamsData hp{};
     hp.uv_shift[0] = uv_shift_u;
@@ -366,7 +286,7 @@ uint32_t WorldShaders::arena_add_headlight(Program p, const Mat4* clips, const M
     return arena_append(arenas_[size_t(p)].bytes, arenas_[size_t(p)].used, arenas_[size_t(p)].stride, &hp, sizeof(hp));
 }
 
-uint32_t WorldShaders::arena_add_bone(Program p, const Mat4* clips, const Vec3* local_eyes, uint32_t count) {
+uint32_t WorldShadersGl::arena_add_bone(Program p, const Mat4* clips, const Vec3* local_eyes, uint32_t count) {
     if (count > kInstanceChunk) throw std::logic_error("WorldShaders: Instanzstapel zu groß");
     BoneParamsData bp{};
     bp.diffuse_min[0] = bp.diffuse_min[1] = bp.diffuse_min[2] = 1.0f;
@@ -384,7 +304,7 @@ uint32_t WorldShaders::arena_add_bone(Program p, const Mat4* clips, const Vec3* 
     return arena_append(arenas_[size_t(p)].bytes, arenas_[size_t(p)].used, arenas_[size_t(p)].stride, &bp, sizeof(bp));
 }
 
-void WorldShaders::arena_upload(Program p) {
+void WorldShadersGl::arena_upload(Program p) {
     Arena& arena = arenas_[size_t(p)];
     if (arena.used == 0) return;
     if (!arena.buffer || arena.buffer_capacity < arena.used) {
@@ -398,7 +318,7 @@ void WorldShaders::arena_upload(Program p) {
     device_->set_constant_buffer(0, arena.buffer.get(), 0, arena.used);
 }
 
-bool WorldShaders::ensure_reflection_target(render::Device* device) {
+bool WorldShadersGl::ensure_reflection_target(render::Device* device) {
     if (reflection_) return true;
     if (reflection_failed_) return false;
     render::TextureDesc cd;
@@ -431,11 +351,10 @@ bool WorldShaders::ensure_reflection_target(render::Device* device) {
     return true;
 }
 
-void WorldShaders::release_default_pool() {
+void WorldShadersGl::release_default_pool() {
     reflection_target_.reset();
     reflection_depth_.reset();
     reflection_.reset();
 }
 
 }  // namespace nfsu
-#endif

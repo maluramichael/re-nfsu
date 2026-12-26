@@ -19,10 +19,10 @@
 #include "gfx/gfx_device.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
+#include "gfx/world_shaders_fwd.h"
 
 namespace nfsu {
 
-class WorldShaders;
 namespace fx {
 class EffectsRenderer;
 }

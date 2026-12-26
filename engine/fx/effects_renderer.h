@@ -43,6 +43,7 @@ public:
     const TextureMaterial* material(uint32_t hash) const;
 
 private:
+    void init_backend(GfxDevice* device);
 #if NFSU_D3D9
     void bind_texture(IDirect3DDevice9* device, uint32_t hash, bool force_blend);
     std::unique_ptr<ShaderProgram> shader_;
