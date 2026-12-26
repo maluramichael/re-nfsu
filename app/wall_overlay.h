@@ -30,12 +30,17 @@ private:
         float x, y, z;
         uint32_t color;
     };
+    void draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Mat4& view,
+                      const Mat4& projection) const;
 #if !NFSU_D3D9
     struct NativeResources;
+    struct NativeResourcesDeleter {
+        void operator()(NativeResources* resources) const;
+    };
 #endif
     std::vector<Vertex> lines_;
 #if !NFSU_D3D9
-    mutable std::unique_ptr<NativeResources> native_;
+    mutable std::unique_ptr<NativeResources, NativeResourcesDeleter> native_;
 #endif
 };
 

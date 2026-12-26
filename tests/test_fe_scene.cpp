@@ -267,7 +267,6 @@ NFSU_TEST_DATA(fe_scene_environment) {
     CarEnvironment env(s.device.get());
     int faces = 0;
     check(s.device.begin_frame(0xff000000), "frame for the cube faces");  // as in the menu
-#if NFSU_D3D9
     env.render(
         s.device.get(), {0, 0, 1}, s.view.view,
         [&](const Mat4& v, const Mat4& p, int) {
@@ -275,16 +274,6 @@ NFSU_TEST_DATA(fe_scene_environment) {
             ++faces;
         },
         0xff000000);
-#else
-    for (int i = 0; i < 6; ++i)
-        env.render(
-            s.device.get(), {0, 0, 1}, s.view.view,
-            [&](const Mat4& v, const Mat4& p, int) {
-                s.scene.draw_environment(s.device.get(), {v, p, float(CarEnvironment::kEdge)});
-                ++faces;
-            },
-            0xff000000);
-#endif
     s.device.end_frame();
 #if NFSU_D3D9
     int textured = 0;

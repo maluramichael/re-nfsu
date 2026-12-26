@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "frontend/feng_player.h"
+#include "frontend/feng_renderer_detail.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
 #include "gfx/gfx_device.h"
@@ -44,6 +45,8 @@ public:
     void draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen);
 
 private:
+    void draw_items(const std::vector<detail::DrawItem>& items, const ScreenRect& screen);
+
     GfxDevice* device_;
 #if !NFSU_D3D9
     std::unique_ptr<gfx::SpriteRenderer> sprite_;
