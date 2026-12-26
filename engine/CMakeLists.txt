@@ -10,8 +10,6 @@ elseif(APPLE)
 else()
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|mac)\\.(cpp|h)$")
 endif()
-# Alter D3D9-auf-OpenGL-Shim: auf keiner Plattform mehr Teil des Builds.
-list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx_gl/")
 if(NFSU_RENDERER_RESOLVED STREQUAL "D3D9")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/gl/")
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx/native_(render|sprite)\\.(cpp|h)$")
