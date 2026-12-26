@@ -386,7 +386,9 @@ float Vehicle::random_range(float lo, float hi) {
 void Vehicle::pre_race_hold() {
     StartHold& s = hold_;
     if (s.duration < ticks() - s.since) s.held = true;  // 0x477e21..0x477e49 (fcompp: Dauer < vergangen)
-    if (throttle_ > kHoldThrottle) {
+    // 0x477e54..0x477e65: FCOMP throttle, 0.5; TEST AH,0x41; JNZ 0x477eec. C0 or C3 set means throttle <= 0.5:
+    // pressed and held. Above that the release fires when +0x69 and +0x6c allow it.
+    if (throttle_ <= kHoldThrottle) {
         s.pressed = true;
         s.held = true;
     } else if (s.pressed && s.releases != 0) {
