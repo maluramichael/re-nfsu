@@ -58,7 +58,7 @@ struct Options {
     float showcase_speed = 1;          // -showcase-speed <n>
     bool showcase_sound = false;       // -showcase-sound, sonst stumm
     bool showcase_hold = false;        // -showcase-hold: Fenster nach dem Ende offen lassen
-    bool showcase_nomusic = false;  // -showcase-nomusic: ohne Musik, Filme stumm; Effekte, Motor, Sprache bleiben
+    bool showcase_nomusic = false;     // -showcase-nomusic: ohne Musik, Filme stumm; sonst alle Töne
     // -showcase-record <datei.mp4>: derselbe Lauf unsichtbar in 1x als Video 1920x1080 mit Ton (app/recorder.h)
     std::string record_path;
 };
