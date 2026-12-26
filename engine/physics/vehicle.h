@@ -247,20 +247,19 @@ private:
         float slide_scale = 1;           // +0x180
         int surface = 0;  // +0x150 Belag (physics/surface_table): Driftfaktor der Hinterräder (0x479350), sonst 1
         float slip_angle = 0;
-        Vec3 local_axis[3];              // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
-        Vec3 world_axis[3];              // +0x70
-        Vec3 hub;                        // +0xa0
-        Vec3 hub_velocity;               // +0xf0
-        const TireInfo* tire = nullptr;  // +0x18
+        Vec3 local_axis[3];  // +0xb0: Radachsen im Fahrzeugsystem (mit Lenkung)
+        Vec3 world_axis[3];  // +0x70
+        Vec3 hub;            // +0xa0
+        Vec3 hub_velocity;   // +0xf0
+        int axle = 0;  // 0 front, 1 rear; replaces the original tire+0x18 / susp+0x14 pointers for safe value copies
         // Federbein
-        const SuspensionInfo* susp = nullptr;  // +0x14
-        int partner = 0;                       // +0x18 (Stabilisator)
-        Vec3 attach;                           // +0x90: Radposition minus Schwerpunkt
-        float preload = 0;                     // +0x88
-        float x = 0, x_rate = 0;               // +0x1c, +0x20
-        float spring_force = 0;                // +0x24
-        bool spring_contact = false;           // +0x80
-        int steer_index = -1;                  // +0xac: Lenkmatrix 0 oder 1, -1 = ungelenkt
+        int partner = 0;              // +0x18 (Stabilisator)
+        Vec3 attach;                  // +0x90: Radposition minus Schwerpunkt
+        float preload = 0;            // +0x88
+        float x = 0, x_rate = 0;      // +0x1c, +0x20
+        float spring_force = 0;       // +0x24
+        bool spring_contact = false;  // +0x80
+        int steer_index = -1;         // +0xac: Lenkmatrix 0 oder 1, -1 = ungelenkt
     };
     struct Engine {                // Engine 0x46c7c0
         float omega = 0;           // +0x14 (Zustand)
@@ -333,6 +332,8 @@ private:
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
     void shift_horizontal(Vec3 d);
     std::array<Vec3, 4> box_corners() const;
+    const TireInfo& tire_of(const Wheel& w) const { return w.axle == 0 ? info_.front_tire : info_.rear_tire; }
+    const SuspensionInfo& susp_of(const Wheel& w) const { return info_.suspension[static_cast<size_t>(w.axle)]; }
     void refresh_state();
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;
