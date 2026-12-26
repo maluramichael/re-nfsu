@@ -202,6 +202,8 @@ private:
         Vec3 lo, hi;
         std::vector<Lamp> lamps;
     };
+    // What the items are drawn for: the road reflection gets no reflection texture, the sky no depth.
+    enum class DrawKind : uint8_t { World, Reflection, Sky };
     // Was ein Bild über alle Durchgänge braucht.
     struct FrameState {
         const TextureCache* textures = nullptr;
@@ -214,6 +216,7 @@ private:
         float seconds = 0;
         Vec3 eye;
         FlareView flare_view;
+        DrawKind kind = DrawKind::World;
     };
 
     void load_block(GfxDevice* device, TextureCache& textures, const ChunkFile& file);
@@ -225,11 +228,10 @@ private:
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
-    // What the items are drawn for: the road reflection gets no reflection texture, the sky no depth.
-    enum class DrawKind : uint8_t { World, Reflection, Sky };
-    void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
-                    DrawKind kind);
-    void render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, DrawKind kind);
+    void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass);
+    void collect_reflected(const CityView& view, const std::vector<int16_t>& ids, const Frustum& frustum, float focal);
+    static void sort_opaque(std::vector<DrawCommand>& commands);
+    void render_commands(GfxDevice* device, const FrameState& f, WorldPass pass);
     void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
     size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
     void draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::vector<city_detail::FlareVertex>& verts,

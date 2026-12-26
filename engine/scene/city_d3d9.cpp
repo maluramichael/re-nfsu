@@ -28,8 +28,8 @@ void set_sampler(GfxDevice* d, DWORD stage, D3DTEXTUREADDRESS address) {
 }
 }  // namespace
 
-void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, DrawKind kind) {
-    const bool reflection_pass = kind == DrawKind::Reflection;
+void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass) {
+    const bool reflection_pass = f.kind == DrawKind::Reflection;
     int program = -1;
     const Mat4* bound_world = nullptr;
     const Model* bound_model = nullptr;
@@ -196,16 +196,14 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
 
         FrameState rf = f;
         rf.headlight = false;  // Flag 0x200 gilt nur beim Einreihen der Spieleransicht
+        rf.kind = DrawKind::Reflection;
         if (view.options.road_reflection > 1) {
-            reflected_items_.clear();
-            collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal,
-                    reflected_items_, nullptr, nullptr, nullptr);
-            stats_.reflected_placements = reflected_items_.size();
+            collect_reflected(view, ids, frustum, focal);
             device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
             device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-            draw_items(device, rf, reflected_items_, WorldPass::Opaque, DrawKind::Reflection);
+            draw_items(device, rf, reflected_items_, WorldPass::Opaque);
             device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-            draw_items(device, rf, reflected_items_, WorldPass::Blended, DrawKind::Reflection);
+            draw_items(device, rf, reflected_items_, WorldPass::Blended);
             device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
             device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
             if (view.draw_reflected_cars) {
@@ -232,9 +230,9 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
     }
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    draw_items(device, f, items_, WorldPass::Opaque, DrawKind::World);
+    draw_items(device, f, items_, WorldPass::Opaque);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    draw_items(device, f, items_, WorldPass::Blended, DrawKind::World);
+    draw_items(device, f, items_, WorldPass::Blended);
     // 0x409580: nach der Welt die Autos (DrawRaceCarList, DrawShowcaseCarList), dann Emitter und Partikel, zuletzt
     // die Flares. Zeichnet der Aufrufer die Autos erst nach draw, verdecken sie Flares davor.
     if (view.draw_cars) {

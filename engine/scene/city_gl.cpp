@@ -18,9 +18,9 @@ using city_detail::FlareVertex;
 using city_detail::program_of;
 using city_detail::to_local;
 
-void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass, DrawKind kind) {
-    const bool reflection_pass = kind == DrawKind::Reflection;
-    const bool depth = kind != DrawKind::Sky;
+void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pass) {
+    const bool reflection_pass = f.kind == DrawKind::Reflection;
+    const bool depth = f.kind != DrawKind::Sky;
     struct NativeBatch {
         render::Pipeline* pipeline = nullptr;
         uint32_t arena_offset = 0;
@@ -181,13 +181,11 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
 
             FrameState rf = f;
             rf.headlight = false;  // Flag 0x200 gilt nur beim Einreihen der Spieleransicht
+            rf.kind = DrawKind::Reflection;
             if (view.options.road_reflection > 1) {
-                reflected_items_.clear();
-                collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal,
-                        reflected_items_, nullptr, nullptr, nullptr);
-                stats_.reflected_placements = reflected_items_.size();
-                draw_items(device, rf, reflected_items_, WorldPass::Opaque, DrawKind::Reflection);
-                draw_items(device, rf, reflected_items_, WorldPass::Blended, DrawKind::Reflection);
+                collect_reflected(view, ids, frustum, focal);
+                draw_items(device, rf, reflected_items_, WorldPass::Opaque);
+                draw_items(device, rf, reflected_items_, WorldPass::Blended);
                 if (view.draw_reflected_cars) {
                     view.draw_reflected_cars(device);
                     device->set_render_target(shaders_->reflection_target());
@@ -208,8 +206,8 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
         draw_sky(device, f, view);
         stats_.sky = true;
     }
-    draw_items(device, f, items_, WorldPass::Opaque, DrawKind::World);
-    draw_items(device, f, items_, WorldPass::Blended, DrawKind::World);
+    draw_items(device, f, items_, WorldPass::Opaque);
+    draw_items(device, f, items_, WorldPass::Blended);
     if (view.draw_cars) {
         view.draw_cars(device);
         device->set_render_target(saved.target);

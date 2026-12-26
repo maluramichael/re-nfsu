@@ -65,7 +65,7 @@ private:
     using Handle = std::unique_ptr<render::Texture>;
 #endif
     // Uploads the picture; empty if the device cannot create it. One per backend.
-    Handle create(const TextureImage& image) const;
+    Handle create(const TextureImage& img) const;
 
     GfxDevice* device_;
     std::unordered_map<uint32_t, Handle> textures_;

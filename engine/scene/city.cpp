@@ -342,8 +342,44 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
     }
 }
 
-void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass,
-                      DrawKind kind) {
+void City::collect_reflected(const CityView& view, const std::vector<int16_t>& ids, const Frustum& frustum,
+                             float focal) {
+    reflected_items_.clear();
+    collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal, reflected_items_,
+            nullptr, nullptr, nullptr);
+    stats_.reflected_placements = reflected_items_.size();
+}
+
+// Undurchsichtige Flächen dürfen umsortiert werden; nach Programm, Effekt, Modell, Textur und Welt gruppiert
+// sinken Programm-, Puffer- und Texturwechsel. Unter macOS/Linux kommt der Stride-Bucket vor dem Modell dazu,
+// weil die gepackten Puffer nur beim Bucket-Wechsel gebunden werden. Gemischte Flächen behalten ihre
+// Reihenfolge.
+void City::sort_opaque(std::vector<DrawCommand>& commands) {
+#if NFSU_D3D9
+    std::stable_sort(commands.begin(), commands.end(), [](const DrawCommand& a, const DrawCommand& b) {
+        if (a.program != b.program) return a.program < b.program;
+        if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
+        if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
+        if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
+        if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
+        return false;
+    });
+#else
+    // std::sort avoids stable_sort's temporary allocation; the sequence tie-breaker keeps the
+    // original order for equal keys, so groups of one placement stay adjacent and share uploads.
+    std::sort(commands.begin(), commands.end(), [](const DrawCommand& a, const DrawCommand& b) {
+        if (a.program != b.program) return a.program < b.program;
+        if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
+        if (a.bucket != b.bucket) return a.bucket < b.bucket;
+        if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
+        if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
+        if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
+        return a.sequence < b.sequence;
+    });
+#endif
+}
+
+void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass) {
     commands_.clear();
     for (const DrawItem& d : items) {
         const Model& m = *d.model;
@@ -377,36 +413,9 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
         }
     }
 
-    // Undurchsichtige Flächen dürfen umsortiert werden; nach Programm, Effekt, Modell, Textur und Welt gruppiert
-    // sinken Programm-, Puffer- und Texturwechsel. Unter macOS/Linux kommt der Stride-Bucket vor dem Modell dazu,
-    // weil die gepackten Puffer nur beim Bucket-Wechsel gebunden werden. Gemischte Flächen behalten ihre
-    // Reihenfolge.
-    if (pass == WorldPass::Opaque) {
-#if NFSU_D3D9
-        std::stable_sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
-            if (a.program != b.program) return a.program < b.program;
-            if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
-            if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
-            if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
-            if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
-            return false;
-        });
-#else
-        // std::sort avoids stable_sort's temporary allocation; the sequence tie-breaker keeps the
-        // original order for equal keys, so groups of one placement stay adjacent and share uploads.
-        std::sort(commands_.begin(), commands_.end(), [](const DrawCommand& a, const DrawCommand& b) {
-            if (a.program != b.program) return a.program < b.program;
-            if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
-            if (a.bucket != b.bucket) return a.bucket < b.bucket;
-            if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
-            if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
-            if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
-            return a.sequence < b.sequence;
-        });
-#endif
-    }
+    if (pass == WorldPass::Opaque) sort_opaque(commands_);
 
-    render_commands(device, f, pass, kind);
+    render_commands(device, f, pass);
 }
 
 void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view) {
@@ -418,19 +427,20 @@ void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view
     FrameState sky = f;
     sky.view_projection = view.view * proj;
     sky.headlight = false;
+    sky.kind = DrawKind::Sky;
     const std::vector<DrawItem> items = {{sky_, &sky_world_, false}};
 #if NFSU_D3D9
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    draw_items(device, sky, items, WorldPass::Opaque, DrawKind::Sky);
-    draw_items(device, sky, items, WorldPass::Blended, DrawKind::Sky);
+    draw_items(device, sky, items, WorldPass::Opaque);
+    draw_items(device, sky, items, WorldPass::Blended);
     device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 #else
-    draw_items(device, sky, items, WorldPass::Opaque, DrawKind::Sky);
-    draw_items(device, sky, items, WorldPass::Blended, DrawKind::Sky);
+    draw_items(device, sky, items, WorldPass::Opaque);
+    draw_items(device, sky, items, WorldPass::Blended);
 #endif
 }
 

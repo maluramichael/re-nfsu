@@ -43,13 +43,15 @@ public:
     const TextureMaterial* material(uint32_t hash) const;
 
 private:
+    // Particles always blend (0x40488e), flares only if their texture record says so.
+    enum class Blending : uint8_t { FromTexture, Always };
     void init_backend(GfxDevice* device);
 #if NFSU_D3D9
-    void bind_texture(IDirect3DDevice9* device, uint32_t hash, bool force_blend);
+    void bind_texture(IDirect3DDevice9* device, uint32_t hash, Blending blending);
     std::unique_ptr<ShaderProgram> shader_;
 #else
     render::Pipeline* pipeline_for(bool blend_enabled, bool additive, bool alpha_test);
-    void bind_texture(render::Device* device, uint32_t hash, bool force_blend);
+    void bind_texture(render::Device* device, uint32_t hash, Blending blending);
     std::unique_ptr<render::Program> program_;
     std::unique_ptr<render::Pipeline> pipelines_[3][2];  // blend off / alpha / additive, alpha test off / on
     std::unique_ptr<render::Buffer> view_proj_;

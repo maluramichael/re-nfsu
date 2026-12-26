@@ -20,12 +20,13 @@ void EffectsRenderer::init_backend(GfxDevice* device) {
     shader_ = std::make_unique<ShaderProgram>(device, g_particle_vs, g_particle_ps);
 }
 
-void EffectsRenderer::bind_texture(IDirect3DDevice9* device, uint32_t hash, bool force_blend) {
+void EffectsRenderer::bind_texture(IDirect3DDevice9* device, uint32_t hash, Blending blending) {
     device->SetTexture(0, textures_.find(hash));
     const TextureMaterial* m = material(hash);
     const TextureBlend blend = m ? m->blend : TextureBlend::None;
     // 0x40f3d0 -> RenderState_SetTranslucency 0x410550: 1 -> SRCALPHA/INVSRCALPHA, 2 -> SRCALPHA/ONE.
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, (force_blend || blend != TextureBlend::None) ? TRUE : FALSE);
+    device->SetRenderState(D3DRS_ALPHABLENDENABLE,
+                           (blending == Blending::Always || blend != TextureBlend::None) ? TRUE : FALSE);
     device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
     device->SetRenderState(D3DRS_DESTBLEND, blend == TextureBlend::Additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
     // RenderState_SetAlphaTest 0x410650: +0x55 == 1 -> Alphatest mit Referenz 0xaa.
@@ -53,7 +54,7 @@ void EffectsRenderer::draw_particles(IDirect3DDevice9* device, const std::vector
     device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
     device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
     for (const ParticleBatch& b : batches) {
-        bind_texture(device, b.def->texture_hash, true);
+        bind_texture(device, b.def->texture_hash, Blending::Always);
         const size_t quads = b.vertices.size() / 4;
         for (size_t first = 0; first < quads; first += kQuadsPerDraw) {
             const size_t n = (std::min)(kQuadsPerDraw, quads - first);
@@ -85,7 +86,7 @@ void EffectsRenderer::draw_flares(IDirect3DDevice9* device, const std::vector<Fl
     device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
     device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
     for (const FlareQuad& q : quads) {
-        bind_texture(device, kFlareTextureHashes[size_t(q.texture)], false);
+        bind_texture(device, kFlareTextureHashes[size_t(q.texture)], Blending::FromTexture);
         device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, 4, 2, indices_.data(), D3DFMT_INDEX16, q.corners.data(),
                                        sizeof(ParticleVertex));
     }

@@ -52,10 +52,10 @@ render::Pipeline* EffectsRenderer::pipeline_for(bool blend_enabled, bool additiv
     return pipelines_[blend][alpha_test ? 1 : 0].get();
 }
 
-void EffectsRenderer::bind_texture(render::Device* device, uint32_t hash, bool force_blend) {
+void EffectsRenderer::bind_texture(render::Device* device, uint32_t hash, Blending blending) {
     const TextureMaterial* m = material(hash);
     const TextureBlend blend = m ? m->blend : TextureBlend::None;
-    const bool blend_enabled = force_blend || blend != TextureBlend::None;
+    const bool blend_enabled = blending == Blending::Always || blend != TextureBlend::None;
     const bool additive = blend == TextureBlend::Additive;
     const bool test = m && m->alpha_test;
     device->bind_pipeline(pipeline_for(blend_enabled, additive, test));
@@ -71,7 +71,7 @@ void EffectsRenderer::draw_particles(render::Device* device, const std::vector<P
     view_proj_->update(0, matrix, sizeof(matrix));
     device->set_constant_buffer(0, view_proj_.get());
     for (const ParticleBatch& b : batches) {
-        bind_texture(device, b.def->texture_hash, true);
+        bind_texture(device, b.def->texture_hash, Blending::Always);
         const size_t quads = b.vertices.size() / 4;
         for (size_t first = 0; first < quads; first += kQuadsPerDraw) {
             const size_t n = (std::min)(kQuadsPerDraw, quads - first);
@@ -102,7 +102,7 @@ void EffectsRenderer::draw_flares(render::Device* device, const std::vector<Flar
         const std::vector<ParticleVertex>& vertices = flare_vertices_[texture];
         const size_t count = vertices.size() / 4;
         if (count == 0) continue;
-        bind_texture(device, kFlareTextureHashes[texture], false);
+        bind_texture(device, kFlareTextureHashes[texture], Blending::FromTexture);
         for (size_t first = 0; first < count; first += kQuadsPerDraw) {
             const size_t n = (std::min)(kQuadsPerDraw, count - first);
             device->draw_indexed_immediate(render::PrimitiveTopology::TriangleList, uint32_t(n * 4),
