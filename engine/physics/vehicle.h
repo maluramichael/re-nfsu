@@ -174,9 +174,10 @@ public:
     void set_mode(DriveMode mode, int difficulty);
     DriveMode mode() const { return mode_; }
     // Vor dem Start (Spielzustand 2 und 3, PhysicsMover 0x477e09..0x477f1b): Nach jedem Teilschritt löscht das
-    // Original den Impuls body+0x70, solange PhysicsMover+0x68 gesetzt ist. Das Auto steht, Motor, Kupplung und Räder
-    // laufen frei (Gas lässt die Räder durchdrehen). Gas über 0.5 hält fest; lässt der Fahrer danach los, gibt das
-    // Original das Auto zweimal (+0x6c = 2) für 0.4 bis 0.55 s frei. Ab dem Start (Zustand 4) ohne Wirkung.
+    // Original den Impuls body+0x70, solange PhysicsMover+0x68 gesetzt ist. Gas bis 0.5 hält fest und spannt die
+    // Freigabe (+0x69); Gas darüber gibt das Auto, wenn +0x69 und +0x6c es zulassen, für 0.4 bis 0.55 s frei
+    // (+0x6c = 2). Motor, Kupplung und Räder laufen frei (Gas lässt die Räder durchdrehen). Ab dem Start (Zustand 4)
+    // ohne Wirkung. Die Startlinie (set_start_line) hält vor dem Start zusätzlich auf Leerlauf und Bremse 1.
     void set_pre_race(bool on) { pre_race_ = on; }
     bool held_at_start() const { return pre_race_ && hold_.held; }
 
