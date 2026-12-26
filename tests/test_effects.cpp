@@ -3,6 +3,7 @@
 // 0x4286a0, 0x5443f0 gerechnet (Rechnung im Kommentar).
 #include "platform/os.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -91,6 +92,32 @@ NFSU_TEST(effects_speed_blur_formula) {
     const SpeedBlurFrame s = blur.update({1, 0, 1}, view, 1.0f / 60);
     check(near_eq(s.speed, 60.0f, 1e-2f) && s.active, "Augengeschwindigkeit aus der Positionsänderung");
     check(near_eq(s.pass1[0], 0.002625f, 1e-5f), "vorwärts: c = 1 im Ansichtsraum");
+
+    // Ein einzelner Höhenstoß (Kamera auf Bodenwelle) darf den Streifen nicht sofort mitreißen.
+    const SpeedBlurFrame bump = blur.update({2, 1, 1}, view, 1.0f / 60);
+    check(bump.speed > s.speed && bump.speed < 70.0f,
+          "Bodenwelle: Geschwindigkeit geglättet, ist " + std::to_string(bump.speed));
+    blur.cut();
+    const SpeedBlurFrame cut = blur.update({10, 1, 1}, view, 1.0f / 60);
+    check(!cut.active && cut.speed == 0.0f, "nach Kameraschnitt ein Bild ohne Unschärfe");
+    const SpeedBlurFrame resumed = blur.update({11, 1, 1}, view, 1.0f / 60);
+    check(resumed.active && near_eq(resumed.speed, 60.0f, 1e-1f), "erster Messwert nach dem Schnitt");
+
+    // Wechselnder dt und Zittern der Augenhöhe: die Stärke ändert sich nur gebremst.
+    SpeedBlur jitter;
+    jitter.update({0, 0, 1}, view, 1.0f / 60);
+    SpeedBlurFrame previous = jitter.update({1, 0, 1}, view, 1.0f / 60);
+    float worst = 0;
+    Vec3 eye{1, 0, 1};
+    for (int i = 0; i < 60; ++i) {
+        const float dt = i % 2 ? 1.0f / 60 : 1.0f / 30;
+        eye.x += 1;
+        eye.y = i % 2 ? 0.15f : -0.15f;
+        const SpeedBlurFrame next = jitter.update(eye, view, dt);
+        worst = (std::max)(worst, std::fabs(next.strength - previous.strength));
+        previous = next;
+    }
+    check(worst < 0.15f, "Streifenstärke bei zitterndem dt begrenzt, größter Sprung " + std::to_string(worst));
 }
 
 NFSU_TEST(effects_filter_quads) {
@@ -278,6 +305,9 @@ NFSU_TEST(effects_lamp_flares) {
     check(car_light_intensity(0, 0, false) == 1.0f && near_eq(car_light_intensity(1, 0, false), 0.7f) &&
               car_light_intensity(1, 1, false) == 1.0f,
           "Stärken 0x56d8d0: Scheinwerfer 1, Rücklicht 0.7, gebremst 1");
+    check(car_light_intensity(0, 0, true) == 1.0f && car_light_intensity(0, 0, true, false) == 0.0f &&
+              near_eq(car_light_intensity(1, 0, true), 0.85f) && car_light_intensity(1, 1, true) == 1.0f,
+          "Verkehr: Scheinwerfer mit LightsOnForDraw 1 (sonst 0), Rücklicht 0.85");
 }
 
 NFSU_TEST_DATA(effects_street_lamps) {

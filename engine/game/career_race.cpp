@@ -14,7 +14,8 @@ std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::
     // Event 0 erzwingt das Spielerauto (EventDesc +0xd0, Preset-Hash): der Prolog läuft vor der Autowahl.
     const CarPreset* forced = event.forced_car ? find_car_preset(presets, event.forced_car) : nullptr;
     std::vector<CareerEntrant> out = {{0, player_name, forced ? forced->car : player_car, forced ? forced->hash : 0}};
-    const std::string& own_car = out.front().car;
+    // Copy: push_back below can reallocate out and would invalidate a reference to out.front().car.
+    const std::string own_car = out.front().car;
     const int n = career_opponent_count(event);
     for (int k = 0; k < n; ++k) {
         const CareerOpponent& op = event.opponents[size_t(k)];
