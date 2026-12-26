@@ -35,13 +35,15 @@ struct Context {
     Window& window;
     Device& device;
     GameAudio& audio;
-    Display& display;                      // Fenstermodus, Lage der 640x480-Oberfläche (app/display.h)
-    CareerStore* career;                   // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
-    std::vector<std::string> menu_keys;    // -keys, die Menüs arbeiten sie nacheinander ab
-    Settings& settings;                    // nfsu.ini samt OPTIONS-Menü (config/settings.h), die Menüs ändern sie
-    const ActionState* pad = nullptr;      // Gamepad des Autopiloten (-autopilot, -showcase), sonst nullptr
-    CareerStore* home_career = nullptr;    // the player's own career; career points elsewhere after a teleporter jump
-    std::shared_ptr<CareerStore> sandbox;  // the copy a teleporter jump runs on, until the next menu
+    Display& display;                    // Fenstermodus, Lage der 640x480-Oberfläche (app/display.h)
+    CareerStore* career;                 // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
+    std::vector<std::string> menu_keys;  // -keys, die Menüs arbeiten sie nacheinander ab
+    Settings& settings;                  // nfsu.ini samt OPTIONS-Menü (config/settings.h), die Menüs ändern sie
+    const ActionState* pad = nullptr;    // Gamepad des Autopiloten (-autopilot, -showcase), sonst nullptr
+    CareerStore* home_career = nullptr;  // the player's own career; career points elsewhere after a teleporter jump
+    // the copy a teleporter jump runs on, until the next menu. The {} keeps clang quiet about initializers that leave
+    // it out.
+    std::shared_ptr<CareerStore> sandbox{};  // NOLINT(readability-redundant-member-init)
 };
 
 struct ModeRequest {
@@ -60,7 +62,9 @@ struct ModeRequest {
     // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then.
     std::vector<std::string> movies{};
     std::shared_ptr<const ModeRequest> then{};
-    std::shared_ptr<CareerStore> sandbox;  // teleporter jump: career of this race and what follows it
+    // teleporter jump: career of this race and what follows it. The {} keeps clang quiet about initializers that leave
+    // it out.
+    std::shared_ptr<CareerStore> sandbox{};  // NOLINT(readability-redundant-member-init)
 };
 
 class Mode {
