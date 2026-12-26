@@ -314,8 +314,7 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         const CarWheelInfo& wi = info_.wheels[i];
         w.radius = wi.radius;
         w.inertia = kWheelInertia;
-        w.tire = i < 2 ? &info_.front_tire : &info_.rear_tire;
-        w.susp = &info_.suspension[i / 2];
+        w.axle = i < 2 ? 0 : 1;
         w.partner = static_cast<int>(i ^ 1u);  // 0x476840: Paare (0, 1) und (2, 3)
         w.steer_index = i < 2 ? static_cast<int>(i) : -1;
         WheelState& v = view_[i];
@@ -913,7 +912,7 @@ void Vehicle::aux_wheel(Wheel& w) {
 
 // Suspension::Update 0x588580 mit Suspension::FindGround 0x587070 und TwoWheelAckermanSteering 0x588240.
 void Vehicle::aux_suspension(Wheel& w) {
-    const SuspensionInfo& s = *w.susp;
+    const SuspensionInfo& s = susp_of(w);
     Vec3 attach_world;
     to_world(w.attach, attach_world);
     const Vec3 p = body_.pos + attach_world;
@@ -1151,7 +1150,7 @@ void Vehicle::aux_drivetrain() {
 void Vehicle::bottom_out() {
     bool any = false;
     for (Wheel& w : w_) {
-        if (w.x != w.susp->max_travel) continue;
+        if (w.x != susp_of(w).max_travel) continue;
         Vec3 r;
         to_world(w.attach + Vec3{0, 0, w.x}, r);
         const Vec3 vp = body_.vel + cross(body_.omega, r);
@@ -1442,7 +1441,7 @@ void Vehicle::lock_test(Wheel& w, float limit) {
 
 // Wheel::LateralForceCurve 0x587740 (Zweig [0x6f0868] = 1).
 float Vehicle::lateral_curve(const Wheel& w, float load, float slip_abs) const {
-    const TireInfo& t = *w.tire;
+    const TireInfo& t = tire_of(w);
     const float idx = ((slip_abs * kRadToDeg) / t.peak_slip_deg) * 12.0f * 0.5f;  // 0x6ccbb4 = 12
     const int i = static_cast<int>(idx);
     const float x = (kLateralLoad * load) / t.load_scale;
@@ -1469,11 +1468,11 @@ void Vehicle::tire_forces(Wheel& w) {
     if (w.slip < -kSlideSpeed && w.torque < 0 && ht == 0) w.torque *= kAntiLock;
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
-        float mu = surface_grip(w.surface).slide * w.tire->sliding_friction * w.slide_scale * w.grip_scale *
+        float mu = surface_grip(w.surface).slide * tire_of(w).sliding_friction * w.slide_scale * w.grip_scale *
                    power_scale_ * boost_grip_;  // +0x17c
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
-        if (kSlideSpeed < std::fabs(w.slip) || w.tire->peak_slip_deg < std::fabs(alpha) || w.locked) {
+        if (kSlideSpeed < std::fabs(w.slip) || tire_of(w).peak_slip_deg < std::fabs(alpha) || w.locked) {
             // Gleiten: Kraft entlang des Schlupfvektors mit der Gleitgrenze. tire[+0] (Grad) gegen alpha (rad)
             // wie im Original, greift also praktisch nie.
             w.sliding = true;
@@ -1502,7 +1501,7 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = surface_grip(w.surface).grip * w.tire->static_friction * w.slide_scale * w.grip_scale *
+    const float limit = surface_grip(w.surface).grip * tire_of(w).static_friction * w.slide_scale * w.grip_scale *
                         power_scale_ * w.load * boost_grip_;
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
