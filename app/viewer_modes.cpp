@@ -42,10 +42,10 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
     // der erste Knoten kann auf einem Mittelstreifen ohne Boden liegen, docs/module-collision.md).
     const ChunkFile trackb = ChunkFile::load(path_join(path_join(opt.data_dir, "Tracks"), "TRACKB" + track + ".lzc"));
     const TrackData data = load_track_data(trackb);
-    const TrackCollision collision = TrackCollision::load(trackb);
+    collision_ = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
     if (data.nodes.size() >= 2) {
         Vec3 start = {data.nodes[0].x, data.nodes[0].y, 0};
-        if (!collision.ground_height_at(start.x, start.y, start.z)) start.z = city_->height_near(start);
+        if (!collision_->ground_height_at(start.x, start.y, start.z)) start.z = city_->height_near(start);
         const Vec3 dir = normalize(Vec3{data.nodes[1].x - start.x, data.nodes[1].y - start.y, 0});
         car_world_ = pose_matrix({start.x, start.y, start.z + car_->ground_offset()}, std::atan2(dir.y, dir.x));
         camera_.position = start - dir * 12.0f + Vec3{0, 0, 4.0f};
@@ -58,8 +58,10 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
         camera_.yaw = opt.cam[3] * kDeg;
         camera_.pitch = opt.cam[4] * kDeg;
     }
-    if (opt.walls) walls_ = std::make_unique<WallOverlay>(collision);
+    if (opt.walls) walls_ = std::make_unique<WallOverlay>(*collision_);
 }
+
+TrackViewer::~TrackViewer() = default;
 
 void TrackViewer::update(float dt) {
     clock_ += dt;
@@ -81,6 +83,7 @@ void TrackViewer::draw() {
     scene.view = view.view;
     scene.projection = view.projection;
     scene.lighting = CarLightingScene::InGame;
+    scene.ground = collision_.get();
     if (!environment_) {
         try {
             environment_ = std::make_unique<CarEnvironment>(d3d);

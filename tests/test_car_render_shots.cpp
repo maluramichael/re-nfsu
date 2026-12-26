@@ -130,6 +130,7 @@ NFSU_TEST(car_render_screenshots) {
             scene.view = Mat4::look_at(eye, car_pos + Vec3{0, 0, 0.5f}, {0, 0, 1});
             scene.projection = proj;
             scene.environment = &env;
+            scene.ground = &collision;
             for (int frame = 0; frame < 3; ++frame) {
                 window.pump_messages();
                 check(device.begin_frame(D3DCOLOR_XRGB(0, 0, 0)), std::string(s.car) + ": Streckenbild begonnen");

@@ -15,11 +15,16 @@
 #include "scene/free_camera.h"
 #include "wall_overlay.h"
 
+namespace nfsu {
+class TrackCollision;
+}
+
 namespace nfsu::app {
 
 class TrackViewer final : public Mode {
 public:
     TrackViewer(Context& ctx, const std::string& track);
+    ~TrackViewer() override;
     const char* name() const override { return "track"; }
     void update(float dt) override;
     void draw() override;
@@ -35,6 +40,7 @@ private:
     Mat4 car_world_ = Mat4::identity();
     FreeCamera camera_;
     std::unique_ptr<WallOverlay> walls_;
+    std::unique_ptr<TrackCollision> collision_;
     double clock_ = 0;  // Sekunden seit Start, für Texturanimation (wie race_mode, folgt -fixed-dt)
 };
 

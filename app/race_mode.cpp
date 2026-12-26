@@ -684,6 +684,7 @@ void RaceSession::draw() {
     scene.projection = view.projection;
     scene.lighting = CarLightingScene::InGame;
     scene.time = float(clock_);
+    scene.ground = &sim_->collision();
 
     if (!environment_) {
         try {
