@@ -20,6 +20,7 @@
 #include "gfx/car_skin.h"
 #include "gfx/shader.h"
 #include "gfx/texture_cache.h"
+#include "physics/ground.h"
 
 namespace nfsu {
 namespace {
@@ -908,7 +909,16 @@ void CarModel::draw_shadow(IDirect3DDevice9* device, const TextureCache& texture
             // Gitterpunkt in Autokoordinaten, Boden unter dem Auto bei z = -Bodenabstand (statt Bodenabfrage).
             const Vec3 local = {x0 + (x1 - x0) * i / 3.0f, y0 + (y1 - y0) * j / 3.0f, -ground_offset_};
             Vec3 p = transform_point(local, pose.body);
-            p.z = (front_end ? kShadowFloorFrontEnd : p.z + kShadowLiftInGame);
+            if (front_end) {
+                p.z = kShadowFloorFrontEnd;
+            } else if (scene.ground) {
+                // Render 0x56ee20: GroundQuery__FindSurfaceBelow 0x440a40 per grid point, so the shadow
+                // follows slopes and does not sink under the road when the body rolls/bounces.
+                GroundHit hit;
+                p.z = scene.ground->query(p, hit) ? hit.height + kShadowLiftInGame : p.z + kShadowLiftInGame;
+            } else {
+                p.z += kShadowLiftInGame;
+            }
             if ((((k >> 1) ^ k) & 5) == 5) p.z += kShadowInnerLift;
             v[k] = {p.x, p.y, p.z, color, float(i) / 3.0f, float(j) / 3.0f};
         }

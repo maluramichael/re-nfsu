@@ -19,6 +19,7 @@ namespace nfsu {
 
 class CarEnvironment;
 class CarMesh;
+class GroundSource;
 class ShaderProgram;
 class TextureCache;
 
@@ -154,6 +155,8 @@ struct CarScene {
     CarLightingScene lighting = CarLightingScene::InGame;
     // Umgebungs-Cubemap; nullptr = Grafikstufe 0 ([0x700e74] = 0): Envmap-Terme 0 (0x40fae0).
     const CarEnvironment* environment = nullptr;
+    // Ground under the car for the in-game shadow (TrackCollision; nullptr = flat plane below the car).
+    const GroundSource* ground = nullptr;
     bool shadow = true;  // Schatten unter dem Auto (Option [0x700e7c], Render 0x56dc30)
     float time = 0;      // Sekunden, für das pulsierende Neon
 
