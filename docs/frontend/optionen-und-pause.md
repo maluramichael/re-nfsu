@@ -17,7 +17,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen; Funktionsname
 
 ### Rubrikenwahl und Liste
 
-Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d4610) mit Beschreibung (0x4d44d0). SAVE/LOAD und TRAILERS melden "disabled", CREDITS zeigt den Abspann, EA GAMES TRAX die Liedliste (`trax_screen.*`, `docs/module-audio.md`). Die Liste ist `MU_Options_PC.fng`: `Setup` 0x4d0b70 blendet alle zehn Zeilen aus, jede Rubrik zeigt ihre. Die Knöpfe `OptionName_N` reichen Highlight und Unhighlight mit Antwortart 1 an Balken und Beschriftung weiter; `PackagePlayer` wertet diese Art nicht aus, der Bildschirmcode tut es hier selbst.
+Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d4610) mit Beschreibung (0x4d44d0). SAVE/LOAD: [spielerprofile.md](spielerprofile.md#save-games-nfs-6426), TRAILERS: siehe unten. CREDITS zeigt den Abspann, EA GAMES TRAX die Liedliste (`trax_screen.*`, `docs/module-audio.md`). Die Liste ist `MU_Options_PC.fng`: `Setup` 0x4d0b70 blendet alle zehn Zeilen aus, jede Rubrik zeigt ihre. Die Knöpfe `OptionName_N` reichen Highlight und Unhighlight mit Antwortart 1 an Balken und Beschriftung weiter; `PackagePlayer` wertet diese Art nicht aus, der Bildschirmcode tut es hier selbst.
 
 | Rubrik | Zeilen (Fundstelle) | Wirkung |
 |---|---|---|
@@ -35,7 +35,7 @@ Hinter "Configure Graphics Card" stehen die Anzeigeeinstellungen der Engine auf 
 
 ### Speichern
 
-Alles liegt in `nfsu.ini` (`engine/config/settings.cpp`, Liste in `game_options.cpp`) und wird nach jeder Änderung geschrieben, nicht in Hintergrundläufen (die Anzeige beim Verlassen der Grafik). `-keys` kennt zusätzlich `key:<Name>` für die wartende Tastenbelegung.
+Mit geladenem Profil stehen die Werte in dessen Datei ([spielerprofile.md](spielerprofile.md#settings-per-profile-nfs-6426)), sonst und für die Anzeige gilt: Alles liegt in `nfsu.ini` (`engine/config/settings.cpp`, Liste in `game_options.cpp`) und wird nach jeder Änderung geschrieben, nicht in Hintergrundläufen (die Anzeige beim Verlassen der Grafik). `-keys` kennt zusätzlich `key:<Name>` für die wartende Tastenbelegung.
 
 ### Annahmen und Abweichungen
 
@@ -48,6 +48,12 @@ Alles liegt in `nfsu.ini` (`engine/config/settings.cpp`, Liste in `game_options.
 ### Prüfung
 
 `nfsu_test options_` (Schreibweise der ini, Wirkung auf die Eingabe, alle Bildschirme und Meldungen auf den Originalpaketen). Bilder im Bilderordner `3517/`, aufgenommen mit `-keys` und `-shot`.
+
+### Trailers (NFS-6426)
+
+Speed.exe 1.4, 0x4d3f30: the list has one row, "NASCAR Thunder 2004" in the American version and "SSX 3" in the others. The handler 0x4d6160 plays `MOVIES\NASCAR.mad` or `MOVIES\intSSX.mad` (names built at 0x4d60d9) on `TrailerMovie.fng` and returns to the list when the movie ends or is skipped.
+
+The engine shows a row for each of the two files that is in the `Movies` folder of the copy and plays it like the other movies ([module-movies.md](../module-movies.md)). With neither file TRAILERS reports "disabled"; this is our own rule. Test: `trailers_screen`.
 
 ## Pausemenü und Ergebnis (07.12.2026, Karte 3535)
 

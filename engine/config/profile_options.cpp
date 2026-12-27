@@ -18,8 +18,7 @@ bool is_binding(const OptionField& f) {
 std::string format_profile_options(const ProfileOptions& p) {
     std::string out = "# Options of one player profile. ini.*: nfsu.ini when they were saved.\n";
     for (const OptionField& f : option_fields()) out += f.key + (" = " + option_value(p.options, f.key)) + "\n";
-    for (const OptionField& f : option_fields())
-        out += kIniPrefix + f.key + " = " + option_value(p.ini, f.key) + "\n";
+    for (const OptionField& f : option_fields()) out += kIniPrefix + f.key + " = " + option_value(p.ini, f.key) + "\n";
     return out;
 }
 

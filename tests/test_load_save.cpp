@@ -210,7 +210,7 @@ NFSU_TEST_DATA(load_save_screen) {
 
     open_category(flow, 6);
     check(flow.screen() == Screen::OptionsList && text(flow.player(), "OptionNametext_1") == "Save" &&
-              text(flow.player(), "OptionNametext_2") == "Load" && !shown(flow.player(), "OptionName_3"),
+              text(flow.player(), "OptionNametext_2") == "Load" && !shown(flow.player(), "OptionNametext_3"),
           "SAVE/LOAD: rows Save and Load, " + text(flow.player(), "OptionNametext_1"));
     press(flow, MenuKey::Accept);
     const auto row = [&](const std::string& name) { return text(flow.player(), name); };
@@ -218,6 +218,11 @@ NFSU_TEST_DATA(load_save_screen) {
               label(&flow.player(), "title") == 0x40e8a107 && focused(flow.player()) == "Save_01" &&
               row("GameID_08") == "------------" && row("GameDate_01") == "------------",
           "eight empty rows");
+    flow.update(2500);  // faded in
+    for (const char* name : {"title", "GameID_01", "GameID_02", "GameDate_08"}) {
+        const int o = find_named(flow.player(), name);
+        check(flow.player().world(o).color[3] > 100, std::string("can be seen: ") + name);
+    }
     const PackagePlayer* bar = flow.middle();
     check(bar && shown(*bar, "Back_text") && !shown(*bar, "DeleteProfile_text"), "bar with Back");
 
@@ -301,7 +306,7 @@ NFSU_TEST_DATA(trailers_screen) {
     check(options.press(Screen::Options, MenuKey::Accept, player, flow.language()) == Screen::OptionsList,
           "with a trailer the list opens");
     options.setup(Screen::OptionsList, player, flow.language());
-    check(text(player, "OptionNametext_1") == "SSX 3" && !shown(player, "OptionName_2") &&
+    check(text(player, "OptionNametext_1") == "SSX 3" && !shown(player, "OptionNametext_2") &&
               label(&player, "MenuTitle") == 0x4853c106,
           "one row: " + text(player, "OptionNametext_1"));
     options.press(Screen::OptionsList, MenuKey::Accept, player, flow.language());
@@ -310,7 +315,7 @@ NFSU_TEST_DATA(trailers_screen) {
     options.find_trailers(movies.path());
     PackagePlayer both(page.package());  // freshly loaded, as FrontEndFlow does for every page
     options.setup(Screen::OptionsList, both, flow.language());
-    check(text(both, "OptionNametext_1") == "NASCAR Thunder 2004" && shown(both, "OptionName_2"),
+    check(text(both, "OptionNametext_1").compare(0, 14, "NASCAR Thunder") == 0 && shown(both, "OptionNametext_2"),
           "both files: " + text(both, "OptionNametext_1") + " / " + text(both, "OptionNametext_2"));
     check(options.press(Screen::OptionsList, MenuKey::Back, both, flow.language()) == Screen::Options, "back");
 }

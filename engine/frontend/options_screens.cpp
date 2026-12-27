@@ -464,8 +464,9 @@ void OptionsScreens::setup_list(PackagePlayer& player, const LanguageTable& lang
         for (const RaceEntry& e : kRaceEntries)
             if (e.category == category_) set_named_text(player, "OptionTitle", language_label(language, e.title));
     } else {
-        static const uint32_t titles[] = {0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u, 2429576738u,
-                                          0 /* HUD: pause menu only */, 0x767e408e, 0x4853c106};
+        static const uint32_t titles[] = {
+            0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u, 2429576738u, 0 /* HUD: pause menu only */,
+            0x767e408e, 0x4853c106};
         const int title = find_named(player, "MenuTitle");
         if (title >= 0) player.set_label(title, titles[int(category_)]);
     }

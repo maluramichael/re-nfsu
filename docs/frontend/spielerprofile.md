@@ -28,6 +28,29 @@ Dateien: `engine/frontend/profile_screens.*`, `text_entry.h`, `engine/game/profi
 - Gibt es noch den Stand `nfsu-career.txt` aus der Zeit ohne Profile, bekommt ihn das allererste Profil als Kopie. Die Datei bleibt unverändert liegen. Das ist eine eigene Regel, das Original kennt den Fall nicht.
 - Ein unbrauchbarer Stand wird vor dem Überschreiben als `.bad` aufgehoben.
 
+### Settings per profile (NFS-6426)
+
+Original (Speed.exe 1.4): next to the save game every profile has `<name>.opt` (written by 0x41e200, read by 0x41e330: sound, race presets, HUD and camera of each player, song list) and `<name>.cfg` (0x41c7a0, 0x41c680: graphics details and controls). Create 0x41cf40, load 0x41d030 and the automatic save 0x4c96f0 write both, delete 0x41dd60 removes them.
+
+Engine: `engine/config/profile_options.*`, one file `profile-<Name>.ini` with the keys of the OPTIONS menu as in `nfsu.ini`.
+
+- A profile without this file starts with the values of `nfsu.ini`, so profiles from older versions keep their settings.
+- With a profile loaded, OPTIONS, the pause menu and the F10 menu save these keys to the profile. `nfsu.ini` keeps its values.
+- The file also remembers the values of `nfsu.ini` (`ini.<key>`). A key that was changed in the launcher since then wins over the profile when it is loaded. The controls change as a whole, so that no key serves two actions. This rule is our own, the original has no launcher.
+- Window mode, resolution, scaling, borders, language and the other keys of `nfsu.ini` belong to the computer and stay common to all profiles. The original keeps its graphics details in the `.cfg` of the profile.
+- Hidden runs do not read `nfsu.ini`; there a profile plays with what it saved.
+
+### Save games (NFS-6426)
+
+`PC_LoadSave.fng` (constructor 0x416d10, messages 0x417290, rows 0x416fc0) in `engine/frontend/load_save_screen.*`: eight rows with name and date, "------------" in a free one. OPTIONS, SAVE/LOAD (0x4d3b60) leads there with "Save" or "Load", SAVE in the Underground menu (0x4eaff0) with "Save". Back returns to where it was opened.
+
+- Save: Accept on a free row starts typing the name in the row (0x416f40), at most 18 letters and digits. An empty name or Escape cancels. A used row asks "Overwrite Existing Save Game?" first (0x417210). Then the save game and the running state of the profile are written (0x417060). "Save Failed" (0x4170a0) offers Retry, which asks for the name again.
+- Load: a free row does nothing, a used one asks first (0x4171a0). Then the loaded career is the running state and is saved as such (0x417160), the page stays open. "Load Failed" (0x417100) offers Retry; the running career is unchanged then.
+- A save game holds the career with garage and records, not the options (0x4ab120, 0x4ab200).
+- Files: `profile-<Name>-save-<1..8>.txt`, a line `nfsu-save 1`, name, date, then the text of `Career::save`. The original writes `<name><n>.ugd` (0x41d8a0). Deleting the profile deletes them.
+- The date reads `2026-12-27 13:05` in every language. The original uses the short date format of Windows.
+- Without a profile (`-career`) SAVE/LOAD reports "disabled" and SAVE in the Underground menu writes the career file as before.
+
 ### Testschalter
 
 Profile gibt es nur beim normalen Spielen oder mit `-profiles <ordner>` (auch im Hintergrund). Mit `-career`, mit `-keys` ohne `-profiles` und in Hintergrundläufen läuft alles wie vorher ohne Profilwahl; `-event-id` verlangt `-career`; `-autopilot` legt seine Profile in einen eigenen Ordner. `-keys` kennt zusätzlich `type:<Name>`, `escape`, `delete` und `quit`, z. B. `-profiles .local/profile -keys accept,type:Max,accept`.
@@ -40,10 +63,8 @@ Profile gibt es nur beim normalen Spielen oder mit `-profiles <ordner>` (auch im
 ### Offen
 
 - Am Bild geprüft sind nur die eigenen Aufnahmen (Bilderordner `3534/`, mit `-profiles`, `-keys` und `-shot`), ein Vergleich mit dem Original fehlt. Die beiden grauen Balken unten rechts stehen so im Paket; ob das Spiel sie ausblendet, ist nicht gelesen.
-- Einstellungen (Ton, Kamera, Belegung) gelten für alle Profile (`nfsu.ini`); das Original führt sie je Profil (`.opt`, `.cfg`).
-- `PC_LoadSave.fng` (mehrere Spielstände je Profil) ist nicht gebaut.
 - Das Hauptmenü des Originals kann einmal "Driver Profile" mit "Create Profile" und "Load Profile" zeigen (0x4b325a); wann, ist nicht gelesen.
 - Die Autolisten des Originals lassen gesperrte Autos weg (0x4bc170), die Engine zeigt sie mit Schloss.
 - `PlayerName_P1` in `GarageMain.fng` zeigt im Original den Spielernamen (0x4b09ed), in der Engine weiter den Namen des Autos.
 - Keine Maus (Zeilen anklicken, Rollpfeile).
-- Tests: `profiles_names_and_saves`, `profiles_keep_the_save_from_before`, `profiles_name_entry_rules`, `frontend_profiles`, `frontend_profiles_list`, `frontend_profiles_off`.
+- Tests: `profiles_names_and_saves`, `profiles_keep_the_save_from_before`, `profiles_name_entry_rules`, `frontend_profiles`, `frontend_profiles_list`, `frontend_profiles_off`, `profile_options_text`, `options_per_profile`, `profile_save_slots`, `load_save_screen`.

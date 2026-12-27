@@ -172,8 +172,8 @@ void MenuMode::speak() {
     }
 }
 
-// Änderungen aus OPTIONS übernehmen: Ton und Datei (Profil oder nfsu.ini) sofort, Fenster über die Hauptschleife beim Verlassen der
-// Grafik.
+// Änderungen aus OPTIONS übernehmen: Ton und Datei (Profil oder nfsu.ini) sofort, Fenster über die Hauptschleife beim
+// Verlassen der Grafik.
 void MenuMode::update_options() {
     const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
     if (changes.audio) ctx_.audio.set_volumes(ctx_.settings.options);
