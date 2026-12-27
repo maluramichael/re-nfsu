@@ -503,3 +503,30 @@ NFSU_TEST_DATA(menu_mouse_pause) {
     hand.click("OptionName_1");
     check(menu.take_action() == PauseAction::Resume, "RESUME clicked");
 }
+
+// Quick race by mouse alone: car, track, the arrows of the options, Accept.
+NFSU_TEST_DATA(menu_mouse_race_options) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Hand hand(flow, game_dir, flow.language());
+    flow.update(3000);
+    hand.click("QuickRace");
+    hand.click("Mode_1");
+    hand.bar("Next_button");
+    check(flow.screen() == Screen::TrackSelect, "NEXT leads from the car to the track");
+    const int first = flow.track_id();
+    hand.click("mouse_over_R");
+    check(flow.track_id() != first, "the arrow changes the track");
+    hand.click("mouse_over_select");
+    check(flow.screen() == Screen::RaceOptions, "a click on the track leads to the options");
+    flow.update(1000);
+    const QuickRaceOptions& o = flow.quick_race().of(RaceMode::Circuit);
+    hand.click("option1_arrow_R_button");
+    check(o.laps == 3 && focused(flow.player()) == "Option1Text", "one lap more");
+    hand.click("option3_arrow_L_button");
+    check(o.traffic == 0 && focused(flow.player()) == "Option3Text", "less traffic, its row is chosen");
+    hand.hover("option4_arrow_R_button");
+    check(o.skill == 1 && focused(flow.player()) == "Option4Text", "hovering only chooses the row");
+    hand.bar("Next_button");
+    const auto r = flow.take_race_request();
+    check(r && r->options.laps == 3 && r->options.traffic == 0, "NEXT starts the race");
+}

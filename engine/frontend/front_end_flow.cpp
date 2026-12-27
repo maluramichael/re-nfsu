@@ -1285,6 +1285,8 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::UgShop:
             point_parts(mouse);
             return std::nullopt;
+        case Screen::RaceOptions:
+            return point_race_options(mouse);
         case Screen::TrackSelect:
         case Screen::CarSelect:
         case Screen::RideSelect:

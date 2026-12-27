@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/character_roster.h"
@@ -87,18 +88,10 @@ public:
 
     std::optional<RaceRequest> take_race_request();
     // Töne seit dem letzten Aufruf, in der Reihenfolge der Tasten.
-    std::vector<UiSound> take_ui_sounds() {
-        std::vector<UiSound> out;
-        out.swap(sounds_);
-        return out;
-    }
+    std::vector<UiSound> take_ui_sounds() { return std::exchange(sounds_, {}); }
 
     // Cues of the original's menu speech since the last call (audio/speech.h), "leave" where the screen changed.
-    std::vector<std::string> take_speech_cues() {
-        std::vector<std::string> out;
-        out.swap(speech_);
-        return out;
-    }
+    std::vector<std::string> take_speech_cues() { return std::exchange(speech_, {}); }
 
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
     void set_career(Career* career) {
@@ -116,11 +109,7 @@ public:
                             (screen_ == Screen::LoadSave && load_save_.typing()));
     }
     void type_char(char c);
-    bool take_quit_request() {
-        const bool q = quit_;
-        quit_ = false;
-        return q;
-    }
+    bool take_quit_request() { return std::exchange(quit_, {}); }
     // Rückfrage mit zwei Knöpfen offen (GenericDialog.fng).
     bool asking() const { return question_ != Question::None; }
     const ProfileScreens& profile_screens() const { return profiles_; }
@@ -132,11 +121,7 @@ public:
     // Kameraeinstellung der offenen Titelseite, sonst nullptr. Dann liegt background() hinter dem Auto.
     const CoverPose* cover_pose() const;
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
-    std::optional<MenuMovie> take_movie_request() {
-        std::optional<MenuMovie> m;
-        m.swap(movie_);
-        return m;
-    }
+    std::optional<MenuMovie> take_movie_request() { return std::exchange(movie_, std::nullopt); }
     bool take_save_request() {
         const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
         save_ = false;
@@ -210,6 +195,7 @@ private:
     void focus_race_option(int button);
     void move_race_option(int dy);
     void step_race_option(int step);
+    std::optional<MenuKey> point_race_options(const MenuMouse& mouse);
     const TrackInfo* track_info() const;
     std::u16string best_time_text() const;
     void setup_garage_back();

@@ -70,7 +70,7 @@ Race | Sparks, light trails and damage-free scrapes | sparks_surface_thresholds,
 Race | Split screen | -
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 # NFS-6423
-Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks
+Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks,menu_mouse_race_options
 # NFS-6429
 Race | Split times, leaderboard views, nitrous colours, drift milestones | -
 # NFS-6416

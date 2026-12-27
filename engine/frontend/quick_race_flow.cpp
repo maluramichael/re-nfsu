@@ -313,6 +313,22 @@ void FrontEndFlow::step_race_option(int step) {
     if (!sounds_.empty()) sounds_.pop_back();  // on "Accept" there is nothing to change
 }
 
+// The arrows of a row change its value, a click on a row or on "Accept" starts the race like the key (0x4eff20).
+std::optional<MenuKey> FrontEndFlow::point_race_options(const MenuMouse& mouse) {
+    for (int n = 1; n <= int(quick_race_rows(mode_).size()); ++n) {
+        for (const MenuKey key : {MenuKey::Left, MenuKey::Right}) {
+            const char* side = key == MenuKey::Left ? "_arrow_L_button" : "_arrow_R_button";
+            if (!mouse.in_rect(*player_, "option" + std::to_string(n) + side)) continue;  // never drawn
+            focus_race_option(find_named(*player_, option_name(n, "Text")));
+            return mouse.clicked() ? std::optional(key) : std::nullopt;
+        }
+    }
+    const int button = mouse.button(*player_);
+    if (button < 0) return std::nullopt;
+    focus_race_option(button);
+    return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
+}
+
 // Best time or drift points of the chosen track, 0x4bab90 to 0x4bafc8: the record of the profile, without one the value
 // of the track table.
 std::u16string FrontEndFlow::best_time_text() const {

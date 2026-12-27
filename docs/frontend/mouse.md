@@ -21,6 +21,7 @@ A click ends in the same `press(MenuKey)` as the key, so sound, locks and questi
 - **Buttons:** 0x4eff20. The first button under the pointer gets the focus, but only while the pointer moves, so a resting pointer does not fight the keyboard. A click on it is Accept.
 - **Arrows:** `mouse_over_L`, `_R`, `_U`, `_D` (0x4f7d30). `mouse_over_select` lies over the selected picture and is Accept. The pictures beside it are not clickable.
 - **Options:** 0x4d1da0 in the main menu, 0x4c19e0 in the pause: `option_buttonL_NN` and `option_buttonR_NN` lower and raise the row, also for sliders.
+- **Race options of the quick race:** `optionN_arrow_L_button` and `optionN_arrow_R_button` change the value of a row, a click on a row or on "Accept" starts the race ([quick-race.md](quick-race.md)).
 - **EA Trax:** 0x4d5120. `Left_button_01` and `Right_button_01` change the play mode, `_03` to `_06` switch the song of a row, but only of the chosen one. `UP_scrolling_arrow` and `DOWN_scrolling_arrow` scroll, the small ones with `01` beside "Move Track" move the song at once.
 - **Colours:** 0x4dc3f0, the arrows `Colorpick_Arrow_*` around the colour and `Materialpick_Arrow_*` for the colour group. **Vinyl layers:** 0x4e3960, `mouse_over_L_02` and `_R_02` move the layer, `COLOUR_VINYL_BUTTON` opens its colours.
 - **Bar:** `PC_menubar.fng` lies over every screen that has an object `DisplayMenuBar` (0x4f7f60). Objects called `back_tag`, `next_tag`, `quit_tag`, `customize_tag`, `stock_tag` and so on choose its entries (0x4f8000, 0x4e6ac0). Clicks: 0x4e7320. This is the way back by mouse, no package answers to the right button. While a question is open only BACK and NEXT work (0x4e7600; there QUIT stays active, but it would only ask again).
@@ -47,4 +48,4 @@ Hidden runs (`NFSU_BACKGROUND`, `-background`), watched ones (`-showcase`), the 
 
 ## Tests
 
-`menu_mouse_pixels` (every pixel at five sizes and borders leads to the point drawn there), `menu_mouse_window_state`, `menu_mouse_main_menu_and_options`, `menu_mouse_trax`, `menu_mouse_profiles`, `menu_mouse_save_games`, `menu_mouse_garage`, `menu_mouse_race_map`, `menu_mouse_reward`, `menu_mouse_pause`, `menu_mouse_results`; on macOS and Linux also `window_hidden_runs_ignore_the_mouse`.
+`menu_mouse_pixels` (every pixel at five sizes and borders leads to the point drawn there), `menu_mouse_window_state`, `menu_mouse_main_menu_and_options`, `menu_mouse_trax`, `menu_mouse_profiles`, `menu_mouse_save_games`, `menu_mouse_garage`, `menu_mouse_race_map`, `menu_mouse_reward`, `menu_mouse_race_options`, `menu_mouse_pause`, `menu_mouse_results`; on macOS and Linux also `window_hidden_runs_ignore_the_mouse`.
