@@ -1336,6 +1336,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::Options:
         case Screen::OptionsList:
         case Screen::OptionsControls:
+        case Screen::OptionsTrax:
             return options_.point(screen_, mouse, *player_, language_);
         case Screen::Profile:
             return profiles_.point(mouse, *player_);

@@ -207,6 +207,51 @@ NFSU_TEST_DATA(menu_mouse_main_menu_and_options) {
     check(!first.empty(), "the menu starts with a selection");
 }
 
+NFSU_TEST_DATA(menu_mouse_trax) {
+    Settings settings;
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_settings(&settings);
+    flow.update(3000);
+    Hand<FrontEndFlow> hand(flow, game_dir, flow.language());
+    hand.use(kScreens[1]);
+    hand.click("Options");
+    hand.click("EATrax");
+    check(flow.screen() == Screen::OptionsTrax, "EA GAMES TRAX clicked");
+    if (flow.screen() != Screen::OptionsTrax) return;
+    const TraxScreen& trax = flow.options().trax();
+    const SongList& songs = settings.options.songs;
+    const auto on = [&](const char* object) { hand.on(&flow.player(), object); };
+
+    on("Right_button_01");
+    check(songs.random, "arrow beside the play mode: RANDOM");
+    on("Left_button_01");
+    check(!songs.random, "and back");
+
+    const SongMode first = songs.entries[0].mode;
+    on("Right_button_03");
+    check(songs.entries[0].mode != first, "arrow of the chosen row switches the song");
+    on("Left_button_03");
+    check(songs.entries[0].mode == first, "the left one switches it back");
+
+    flow.take_option_changes();
+    on("TrackNumber_DATA_03");
+    check(trax.selected() == 2 && flow.take_option_changes().preview == songs.entries[2].song,
+          "a click on a row chooses it and plays the song");
+    on("DOWN_scrolling_arrow");
+    on("DOWN_scrolling_arrow");
+    check(trax.selected() == 4, "the big arrow scrolls down");
+    on("UP_scrolling_arrow");
+    check(trax.selected() == 3, "and up");
+
+    const int song = songs.entries[3].song;
+    on("DOWN_scrolling_arrow01");
+    check(songs.entries[4].song == song && trax.selected() == 4 && !trax.grabbed(), "the small arrow moves the song");
+    on("UP_scrolling_arrow01");
+    check(songs.entries[3].song == song && trax.selected() == 3, "and back");
+    hand.bar("Back_button");
+    check(flow.screen() == Screen::Options, "BACK of the bar");
+}
+
 NFSU_TEST_DATA(menu_mouse_profiles) {
     const nfsu::test::TempFolder dir("nfsu_test_mouse_profiles");
     Career career = load_career(game_dir);

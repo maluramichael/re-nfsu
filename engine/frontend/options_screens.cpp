@@ -190,6 +190,12 @@ std::optional<MenuKey> OptionsScreens::point(Screen screen, const MenuMouse& mou
                                              const LanguageTable& language) {
     if (screen == Screen::Options) return point_selector(mouse, player);
     if (screen == Screen::OptionsList) return point_list(mouse, player, language);
+    if (screen == Screen::OptionsTrax) {
+        bool picked = false;
+        const std::optional<MenuKey> key = trax_.point(mouse, player, picked);
+        if (picked) changes_.preview = settings().options.songs.entries[size_t(trax_.selected())].song;
+        return key;
+    }
     return point_controls(mouse, player);
 }
 

@@ -67,6 +67,13 @@ void TraxScreen::show(PackagePlayer& player, const LanguageTable& language, cons
     }
 }
 
+void TraxScreen::select(int place, PackagePlayer& player) {
+    light(player, selected_ - top_, kDark);
+    selected_ = place;
+    top_ = std::clamp(top_, selected_ - kRows + 1, selected_);
+    light(player, selected_ - top_, kLit);
+}
+
 // One place up or down, no wrap (0x4f9060); a grabbed song goes along. true: the order has changed.
 bool TraxScreen::step(int delta, PackagePlayer& player, SongList& list) {
     run(player, delta < 0 ? "UP_scrolling_arrow" : "DOWN_scrolling_arrow", "pressed");
@@ -78,12 +85,34 @@ bool TraxScreen::step(int delta, PackagePlayer& player, SongList& list) {
         return false;
     }
     if (held) std::swap(list.entries[size_t(selected_)], list.entries[size_t(to)]);
-    light(player, selected_ - top_, kDark);
-    selected_ = to;
-    top_ = std::clamp(top_, selected_ - kRows + 1, selected_);
-    light(player, selected_ - top_, kLit);
+    select(to, player);
     if (held) run_row(player, selected_ - top_, "Release");
     return held;
+}
+
+std::optional<MenuKey> TraxScreen::point(const MenuMouse& mouse, PackagePlayer& player, bool& picked) {
+    if (!mouse.clicked()) return std::nullopt;
+    if (mouse.in_rect(player, "Left_button_01") || mouse.in_rect(player, "Right_button_01")) return MenuKey::Accept;
+    if (mouse.in_rect(player, "UP_scrolling_arrow")) return MenuKey::Up;
+    if (mouse.in_rect(player, "DOWN_scrolling_arrow")) return MenuKey::Down;
+    const bool up = mouse.in_rect(player, "UP_scrolling_arrow01");
+    if (up || mouse.in_rect(player, "DOWN_scrolling_arrow01")) {
+        grabbed_ = true;
+        return up ? MenuKey::Up : MenuKey::Down;
+    }
+    for (int row = 0; row < kRows; ++row) {
+        if (top_ + row == selected_) {  // the arrows of the other rows do nothing in the original
+            if (mouse.in_rect(player, "Left_button_0" + std::to_string(row + 3))) return MenuKey::Left;
+            if (mouse.in_rect(player, "Right_button_0" + std::to_string(row + 3))) return MenuKey::Right;
+        } else if (mouse.in_rect(player, row_name("trax_backing_0", row))) {
+            if (grabbed_) run_row(player, selected_ - top_, "Release");
+            grabbed_ = false;
+            select(top_ + row, player);
+            picked = true;
+            return std::nullopt;
+        }
+    }
+    return std::nullopt;
 }
 
 bool TraxScreen::press(MenuKey key, PackagePlayer& player, const LanguageTable& language, SongList& list) {
