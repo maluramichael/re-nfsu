@@ -1,5 +1,6 @@
 // Jump camera on the real roads (scene/jump_shot, game/road_preview): where it stands, that it sees the car (#3993),
 // and two real jumps.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
