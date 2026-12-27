@@ -582,13 +582,13 @@ void FrontEndFlow::press_options(MenuKey key) {
     else if (next)
         show(*next);
     else if (const std::optional<uint32_t> message = options_.take_dialog())
-        open_dialog(*message, false);
+        open_dialog(*message);
 }
 
 void FrontEndFlow::open_career_dialog() {
     const std::optional<uint32_t> message = career_.take_dialog();
     if (!message) return;
-    open_dialog(*message, false);
+    open_dialog(*message);
     finale_dialog_ = CareerScreens::is_finale_message(*message);
     const std::u16string* text = language_.find(*message);
     const size_t at = text ? text->find(u"%d") : std::u16string::npos;
@@ -750,6 +750,13 @@ void FrontEndFlow::take_reward() {
 
 // GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
 // Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
+void FrontEndFlow::set_career(Career* career) {
+    career_.set_career(career);
+    if (!career) return;
+    career->set_cover_data(covers_);
+    career->set_part_database(garage_.part_database());  // for the stars of the tournaments
+}
+
 void FrontEndFlow::open_dialog(uint32_t message, bool question) {
     const FengPackage* p = find_package(packages_, kDialog);
     if (!p) return;
@@ -907,7 +914,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 show(Screen::UgStats);
             } else
                 // CUSTOMIZE RIDE braucht die Karrieredaten.
-                open_dialog(kFeatureDisabledText, false);
+                open_dialog(kFeatureDisabledText);
             break;
         case Screen::ModeSelect:
             for (const auto& [o, m] : mode_buttons_) {

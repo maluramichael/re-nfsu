@@ -84,19 +84,13 @@ public:
     std::optional<RaceRequest> take_race_request();
     // Töne seit dem letzten Aufruf, in der Reihenfolge der Tasten.
     std::vector<UiSound> take_ui_sounds() { return std::exchange(sounds_, {}); }
-
     // Cues of the original's menu speech since the last call (audio/speech.h), "leave" where the screen changed.
     std::vector<std::string> take_speech_cues() { return std::exchange(speech_, {}); }
 
     // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
-    void set_career(Career* career) {
-        career_.set_career(career);
-        if (career) career->set_cover_data(covers_);
-        if (career) career->set_part_database(garage_.part_database());  // Rufsterne der Turniere
-    }
-    // Spielerprofile (game/profiles.h, profile_screens.h), nach set_career aufrufen. Ist noch keins geladen, beginnt
-    // das Menü mit USER PROFILE (Startfolge des Originals: ... LS_Splash_PC, MU_UG_NewOrLoad_PC2, Tabelle 0x6fa1a4);
-    // Zurück im Hauptmenü meldet nach Rückfrage wieder ab. Ohne diesen Aufruf gibt es keine Profile.
+    void set_career(Career* career);
+    // Player profiles (game/profiles.h, profile_screens.h), call after set_career. With none loaded the menu begins
+    // with USER PROFILE (0x6fa1a4), Back in the main menu logs off after a question. Without the call: no profiles.
     void set_profiles(Profiles* profiles);
     // Namenseingabe: true, solange Zeichen (type_char) statt Menütasten zählen; links/rechts bewegen die Schreibmarke.
     bool typing() const {
@@ -141,8 +135,7 @@ public:
     void open_trailers();
 
     // PLAY ONLINE (online_screens.h). The app tells every frame what there is and takes what the player wants.
-    void set_online(OnlineView view) { online_.set_view(std::move(view)); }
-    std::vector<OnlineRequest> take_online_requests() { return online_.take_requests(); }
+    OnlineScreens& online() { return online_; }
     void open_online();                    // after a race between games
     void online_failed(uint32_t message);  // hosting, joining or the room came to an end
     CarPartChoices ride_parts() const;     // of the chosen car, from CUSTOMIZE RIDE
@@ -223,7 +216,7 @@ private:
     void press_magazines(MenuKey key);
     void open_cover(int slot);
     void setup_cover();
-    void open_dialog(uint32_t message, bool question);
+    void open_dialog(uint32_t message, bool question = false);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
     enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series };
     void open_question(Question question, const std::u16string& text);

@@ -190,7 +190,8 @@ std::string NetPlay::status() const {
     if (game_.is_host())
         return "waiting for players, " + std::to_string(game_.player_count()) + " of " +
                std::to_string(setup_.max_players);
-    return game_.self() ? "waiting for the host to start" : "connecting to " + net::address_string(*setup_.host);
+    if (game_.self() || !setup_.host) return "waiting for the host to start";
+    return "connecting to " + net::address_string(*setup_.host);
 }
 
 std::optional<ModeRequest> NetPlay::race_request() const {

@@ -187,6 +187,7 @@ void ResultsFlow::show_drag_stats(size_t racer) {
 
 // The page of the drag statistics with only the name, the place and the points: the rest needs a drag race.
 void ResultsFlow::show_reputation() {
+    if (!reputation_) return;
     page_ = Page::Reputation;
     shown_for_ = 0;
     open_screen("PostRaceStats.fng");
@@ -195,8 +196,8 @@ void ResultsFlow::show_reputation() {
     own.place = sim_.race().racer(0).position;
     fill_drag_stats(*screen_, own);
     for (int row = 1; row <= 5; ++row)
-        for (const char* part : {"DataName_", "Data_"}) show_named(*screen_, part + std::to_string(row), false);
-    for (const char* arrow : {"mouse_over_L", "mouse_over_R"}) show_named(*screen_, arrow, false);
+        for (const char* part : {"DataName_", "Data_"}) hide_named(*screen_, part + std::to_string(row));
+    for (const char* arrow : {"mouse_over_L", "mouse_over_R"}) hide_named(*screen_, arrow);
     fill_reputation(*screen_, *reputation_);
     log_line("Race: online reputation %+d", *reputation_);
 }

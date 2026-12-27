@@ -34,12 +34,12 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ## Status
 
 <!-- status:start -->
-**Features: 91 of 98 (93 %).** Data 4/4, Graphics 5/8, Display 5/5, Input 2/3, Interface 17/17, Career 18/18, Race 21/23, Customise 7/7, Game 1/1, Audio 7/7, Extras 4/5. As of 2026-12-27 21:34, details in [docs/progress.md](docs/progress.md).
+**Features: 93 of 99 (94 %).** Data 4/4, Graphics 5/8, Display 5/5, Input 2/3, Interface 17/17, Career 18/18, Race 21/23, Customise 7/7, Game 1/1, Audio 7/7, Extras 6/6. As of 2026-12-27 21:34, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: split screen, the menu for online play (a race over the network starts from the command line), and a number of details in the race display, sound, city and options. The full list is in [docs/progress.md](docs/progress.md). The newer work, such as speech in the menus and the rear view mirror, comes with the next release.
+Still missing: split screen, and a number of details in the race display, sound, city and options. The full list is in [docs/progress.md](docs/progress.md). The newer work, such as speech in the menus and the rear view mirror, comes with the next release.
 
 ## Screenshots
 

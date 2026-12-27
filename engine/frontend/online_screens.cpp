@@ -121,8 +121,8 @@ void OnlineScreens::setup(Screen screen, PackagePlayer& page) {
     if (screen == Screen::OnlineRoom) setup_room(page);
 }
 
-void OnlineScreens::update(Screen screen, float dt_ms, PackagePlayer& page) {
-    entry_.update(dt_ms);
+void OnlineScreens::update(Screen screen, double dt_ms, PackagePlayer& page) {
+    entry_.update(static_cast<float>(dt_ms));
     if (screen == Screen::OnlineMenu) show_menu(page);
     if (screen == Screen::OnlineGames) show_games(page);
     if (screen == Screen::OnlineRoom) show_room(page);
@@ -157,7 +157,7 @@ void OnlineScreens::setup_menu(PackagePlayer& page) {
     page.set_label(find_named(page, kMenuRows[kHostRow]), kCreateGame);
     page.set_label(find_named(page, kMenuRows[kJoinRow]), kJoinGame);
     for (const char* name : {"RANKING", "Online_Options"}) {
-        show_named(page, name, false);
+        hide_named(page, name);
         page.set_enabled(find_named(page, name), false);
     }
     run_named(page, "Description", "FadeIn");
@@ -210,11 +210,11 @@ OnlineScreens::Outcome OnlineScreens::type(char c, PackagePlayer& page) {
 
 void OnlineScreens::setup_modes(PackagePlayer& page) {
     appear(page);
-    show_named(page, "RoomName_Title", false);
-    show_named(page, "PlayerName_Title", false);
+    hide_named(page, "RoomName_Title");
+    hide_named(page, "PlayerName_Title");
     for (const char* name :
          {"INFO GROUP", "GameMode_DATA", "mouse_over_L", "mouse_over_R", "mouse_over_U", "mouse_over_D"})
-        show_named(page, name, false);
+        hide_named(page, name);
     for (int slot = 1; slot <= kModeSlots; ++slot) {
         const int row = find_named(page, numbered("RoomName_DATA", slot));
         const bool used = slot <= static_cast<int>(kModeRows.size());
@@ -257,7 +257,7 @@ void OnlineScreens::setup_games(PackagePlayer& page) {
     for (const char* name : {"CHAT TITLE GROUP", "Rep_Title", "CarName_Title", "Disc_Title", "RaceMode_Area_Title_2",
                              "CreateGame", "ButtonIcon", "mouse_over_L", "mouse_over_R", "mouse_over_L_02",
                              "mouse_over_R_02", "mouse_over_U_02", "mouse_over_D_02"})
-        show_named(page, name, false);
+        hide_named(page, name);
     page.set_label(find_named(page, "RaceMode_Area_Title"), kJoinGame);
     set_named_text(page, "NumberOfPlayers_Title", std::u16string());
     set_named_text(page, "Generic_Title", std::u16string(u"MODE"));  // no such word in the texts of the original

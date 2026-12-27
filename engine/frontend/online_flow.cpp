@@ -11,7 +11,7 @@ void FrontEndFlow::open_online() {
 
 void FrontEndFlow::online_failed(uint32_t message) {
     if (screen_ == Screen::OnlineRoom) show(online_.before_room());
-    open_dialog(message, false);
+    open_dialog(message);
 }
 
 void FrontEndFlow::press_online(MenuKey key) {
@@ -22,7 +22,7 @@ void FrontEndFlow::online_result(const OnlineScreens::Outcome& outcome) {
     if (outcome.next == Screen::CarSelect && cars_.empty()) return;
     online_car_ = outcome.next == Screen::CarSelect;
     if (outcome.next) show(*outcome.next);
-    if (outcome.message != 0) open_dialog(outcome.message, false);
+    if (outcome.message != 0) open_dialog(outcome.message);
 }
 
 CarPartChoices FrontEndFlow::ride_parts() const {

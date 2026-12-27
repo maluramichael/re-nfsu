@@ -96,7 +96,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
 | `movie` | Filme aus `Movies/` (Vorspann, Story, `-movie <name>`), danach der Folgemodus (`module-movies.md`) | Esc, Enter, Mausklick überspringen |
 
-`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s (im Rennen hält `pause` an, die weiteren Tasten gehen ins Pausemenü). `mouse:X:Y` bewegt dabei den Mauszeiger, `click:X:Y` klickt, in Punkten des Menüschirms (640x480, Ursprung in der Mitte, [frontend/mouse.md](frontend/mouse.md)). Beides dient Läufen ohne Tastatur.
+`-autodrive` lässt die KI das Spielerauto fahren, `-keys` drückt Menütasten im Abstand von 0,8 s (im Rennen hält `pause` an, die weiteren Tasten gehen ins Pausemenü). `mouse:X:Y` bewegt dabei den Mauszeiger, `click:X:Y` klickt, in Punkten des Menüschirms (640x480, Ursprung in der Mitte, [frontend/mouse.md](frontend/mouse.md)). `wait` drückt nichts und wartet eine Taste lang. Beides dient Läufen ohne Tastatur.
 
 `-autopilot` spielt vom Programmstart an mit denselben Eingaben wie ein Spieler (`docs/durchspielen.md`). `-showcase` ist derselbe Lauf in einem sichtbaren Fenster ohne Fokus. `-overcar <leistung>[,<griff>]` (1 bis 3) macht nur das Spielerauto stärker. `-speed` lässt die Spielzeit schneller laufen (8 heißt achtfach, die Physik rechnet weiter in festen Schritten).
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace nfsu {
 namespace {
@@ -42,7 +43,7 @@ int reputation_after_race(const std::vector<ReputationEntry>& players, size_t ow
         if (!other_finished) return me.reputation;
         change = -std::min(share_lost(me.place, players.size()) * me.reputation, kMostLost);
     }
-    const auto after = static_cast<int>(me.reputation + change + 0.5);
+    const auto after = static_cast<int>(std::lround(me.reputation + change));
     return std::clamp(after, kLowestReputation, kHighestReputation);
 }
 

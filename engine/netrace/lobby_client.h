@@ -71,8 +71,8 @@ private:
     void ask_for_host();
     void report_game();
     void open_ways();
-    // The question is due: never asked, or without an answer for too long. Counts the try.
-    bool due(std::optional<Question>& question);
+    // The question if it is due: never asked, or without an answer for too long. Counts the try. Otherwise nullptr.
+    const Question* due(std::optional<Question>& question);
 
     net::DatagramTransport& line_;
     net::NetAddress server_;

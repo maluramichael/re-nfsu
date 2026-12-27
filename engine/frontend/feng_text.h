@@ -31,6 +31,10 @@ inline void show_named(PackagePlayer& p, const std::string& name, bool visible) 
     if (o >= 0) p.set_visible(o, visible);
 }
 
+inline void hide_named(PackagePlayer& p, const std::string& name) {
+    p.set_visible(find_named(p, name), false);
+}
+
 // Blendet alle Objekte aus, deren Name so beginnt.
 inline void hide_prefixed(PackagePlayer& p, const std::string& prefix) {
     const std::vector<FengObject>& objs = p.package().objects;

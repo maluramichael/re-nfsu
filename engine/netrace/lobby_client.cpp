@@ -74,32 +74,37 @@ void LobbyClient::update(double now) {
     if (game_ && now >= next_report_) report_game();
 }
 
-bool LobbyClient::due(std::optional<Question>& question) {
-    if (question && now_ - question->asked < kAnswerWithin) return false;
-    if (!question) question = Question{new_nonce(), 0, 0};
-    if (question->tries >= kSilentAfter) state_ = State::Silent;
-    question->asked = now_;
-    ++question->tries;
-    return true;
+const LobbyClient::Question* LobbyClient::due(std::optional<Question>& question) {
+    if (question && now_ - question->asked < kAnswerWithin) return nullptr;
+    Question& asked = question ? *question : question.emplace(Question{new_nonce(), 0, 0});
+    if (asked.tries >= kSilentAfter) state_ = State::Silent;
+    asked.asked = now_;
+    ++asked.tries;
+    return &asked;
 }
 
 void LobbyClient::ask_for_page() {
-    if (due(page_question_)) line_.send(server_, net::encode_list(page_question_->nonce, page_));
+    if (const Question* q = due(page_question_)) line_.send(server_, net::encode_list(q->nonce, page_));
 }
 
 void LobbyClient::ask_for_host() {
-    if (!due(join_question_)) return;
-    if (join_question_->tries > kSilentAfter) {
+    if (!wanted_) return;
+    const uint32_t wanted = *wanted_;
+    const Question* q = due(join_question_);
+    if (!q) return;
+    if (q->tries > kSilentAfter) {
         wanted_.reset();
         join_question_.reset();
         join_answer_ = JoinAnswer{};
         return;
     }
-    line_.send(server_, net::encode_join(join_question_->nonce, *wanted_));
+    line_.send(server_, net::encode_join(q->nonce, wanted));
 }
 
 void LobbyClient::report_game() {
-    if (due(report_question_)) line_.send(server_, net::encode_register(report_question_->nonce, *game_));
+    if (!game_) return;
+    const net::SessionInfo& game = *game_;
+    if (const Question* q = due(report_question_)) line_.send(server_, net::encode_register(q->nonce, game));
 }
 
 void LobbyClient::open_ways() {

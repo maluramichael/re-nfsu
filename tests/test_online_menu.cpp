@@ -39,12 +39,12 @@ FrontEndFlow online_menu(const std::string& game_dir) {
 }
 
 void show(FrontEndFlow& flow, OnlineView view) {
-    flow.set_online(std::move(view));
+    flow.online().set_view(std::move(view));
     flow.update(16);
 }
 
 OnlineRequest only_request(FrontEndFlow& flow, Kind kind, const std::string& what) {
-    const std::vector<OnlineRequest> requests = flow.take_online_requests();
+    const std::vector<OnlineRequest> requests = flow.online().take_requests();
     check(requests.size() == 1 && requests.front().kind == kind, what);
     return requests.empty() ? OnlineRequest{} : requests.front();
 }
@@ -74,7 +74,7 @@ NFSU_TEST_DATA(online_menu_host) {
     check(only_request(flow, Kind::Change, "left on the laps changes them").race.laps == 1, "one lap less");
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
-    check(flow.dialog() && flow.take_online_requests().empty(), "nobody starts alone");
+    check(flow.dialog() && flow.online().take_requests().empty(), "nobody starts alone");
     press(flow, MenuKey::Accept);
     view.room->players.push_back({"Guest", "CIVIC", 100, 80});
     show(flow, view);
@@ -92,7 +92,7 @@ NFSU_TEST_DATA(online_menu_join) {
     press(flow, MenuKey::Accept);
     check(flow.screen() == Screen::OnlineGames, "Join Game: list");
     press(flow, MenuKey::Accept);
-    check(flow.screen() == Screen::OnlineGames && flow.take_online_requests().empty(), "an empty list has nothing");
+    check(flow.screen() == Screen::OnlineGames && flow.online().take_requests().empty(), "an empty list has nothing");
 
     OnlineView view;
     view.lobby_down = true;
@@ -111,14 +111,14 @@ NFSU_TEST_DATA(online_menu_join) {
     show(flow, view);
     press(flow, MenuKey::Accept);
     check(only_request(flow, Kind::Join, "Accept joins").game == 8, "the chosen game, also when another one is gone");
-    check(flow.screen() == Screen::OnlineRoom && flow.take_online_requests().empty(), "waiting in the room");
+    check(flow.screen() == Screen::OnlineRoom && flow.online().take_requests().empty(), "waiting in the room");
 
     view.room = OnlineRoom{false, {{"Boss", "GOLF", 700, std::nullopt}, {"Me", "CIVIC", 100, 80}}, OnlineRace{}};
     show(flow, view);
     check(shown(flow, "JoinGameTitle") == "(hidden)", "a guest cannot start");
     press(flow, MenuKey::Right);
     press(flow, MenuKey::Up);
-    check(flow.take_online_requests().empty(), "or change anything");
+    check(flow.online().take_requests().empty(), "or change anything");
     flow.online_failed(0xd23a8f2b);
     check(flow.screen() == Screen::OnlineGames && flow.dialog(), "the end of the game leads back to the list");
 }

@@ -83,7 +83,7 @@ public:
     Outcome type(char c, PackagePlayer& page);
     bool typing() const { return entry_.active(); }
     std::optional<MenuKey> point(Screen screen, const MenuMouse& mouse, PackagePlayer& page);
-    void update(Screen screen, float dt_ms, PackagePlayer& page);
+    void update(Screen screen, double dt_ms, PackagePlayer& page);
 
 private:
     void setup_menu(PackagePlayer& page);

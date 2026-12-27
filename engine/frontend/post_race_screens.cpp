@@ -84,9 +84,8 @@ void fill_drag_stats(PackagePlayer& p, const DragStats& s) {
 
 void fill_reputation(PackagePlayer& p, int change) {
     const int title = find_named(p, "Rep_WonLoss_Data_Title"), data = find_named(p, "Rep_WonLoss_Data");
-    show_named(p, "ONLINE_REP_GROUP", true);
     if (title < 0 || data < 0) return;
-    p.set_visible(title, true);
+    for (const int part : {find_named(p, "ONLINE_REP_GROUP"), title}) p.set_visible(part, /*visible=*/true);
     p.set_visible(data, change != 0);
     p.set_label(title, change > 0 ? kRepWon : change < 0 ? kRepLost : kRepEven);
     p.set_text(data, widen(std::to_string(std::abs(change))));

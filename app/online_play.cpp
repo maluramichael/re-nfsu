@@ -84,7 +84,7 @@ frontend::OnlineRace race_of(const netrace::RacePlan& plan) {
 OnlinePlay::OnlinePlay(Context& ctx, frontend::FrontEndFlow& flow) : ctx_(ctx), flow_(flow) {}
 
 std::optional<ModeRequest> OnlinePlay::update() {
-    for (const frontend::OnlineRequest& request : flow_.take_online_requests()) take(request);
+    for (const frontend::OnlineRequest& request : flow_.online().take_requests()) take(request);
     if (ctx_.net) {
         if (const std::optional<net::EndReason> reason = ctx_.net->game().ended()) {
             log_line("Online: %s", net::end_reason_text(*reason));
@@ -99,7 +99,7 @@ std::optional<ModeRequest> OnlinePlay::update() {
     } else {
         stop_looking();
     }
-    if (is_online_screen(flow_.screen())) flow_.set_online(view());
+    if (is_online_screen(flow_.screen())) flow_.online().set_view(view());
     return std::nullopt;
 }
 
@@ -137,9 +137,11 @@ void OnlinePlay::set_lobby() {
                                                  : static_cast<uint16_t>(std::stoi(setting.substr(colon + 1)));
         if (!lobby_) lookup_ = std::make_unique<HostLookup>(setting.substr(0, colon));
     }
-    if (!lobby_ && lookup_ && lookup_->ip()) {
-        lobby_ = net::NetAddress{*lookup_->ip(), lobby_port_};
-        log_line("Online: lobby server %s is %s", setting.c_str(), net::address_string(*lobby_).c_str());
+    if (lobby_ || !lookup_) return;
+    if (const auto ip = lookup_->ip()) {
+        const net::NetAddress found{*ip, lobby_port_};
+        lobby_ = found;
+        log_line("Online: lobby server %s is %s", setting.c_str(), net::address_string(found).c_str());
     }
 }
 
@@ -272,7 +274,7 @@ frontend::OnlineView OnlinePlay::view() const {
     const netrace::NetGame& game = ctx_.net->game();
     frontend::OnlineRoom& room = view.room.emplace();
     room.host = game.is_host();
-    if (game.room()) room.race = race_of(*game.room());
+    if (const auto& plan = game.room()) room.race = race_of(*plan);
     if (!game.self()) return view;
     for (const std::optional<netrace::NetPlayer>& p : game.players()) {
         if (!p || p->gone || !p->described) continue;
