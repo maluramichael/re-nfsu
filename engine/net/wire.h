@@ -21,6 +21,7 @@ public:
         u8(uint8_t(n));
         bytes_.insert(bytes_.end(), s.begin(), s.begin() + std::ptrdiff_t(n));
     }
+    void bytes(const std::vector<uint8_t>& data) { bytes_.insert(bytes_.end(), data.begin(), data.end()); }
     // Auf mindestens n Byte mit Nullen auffüllen.
     void pad_to(size_t n) {
         if (bytes_.size() < n) bytes_.resize(n, 0);
@@ -51,6 +52,13 @@ public:
         std::string s(reinterpret_cast<const char*>(data_ + pos_), n);
         pos_ += n;
         return s;
+    }
+    // Everything that is left.
+    std::vector<uint8_t> rest() {
+        if (!ok_) return {};
+        std::vector<uint8_t> out(data_ + pos_, data_ + size_);
+        pos_ = size_;
+        return out;
     }
     bool ok() const { return ok_; }
     size_t remaining() const { return size_ - pos_; }

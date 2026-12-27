@@ -27,6 +27,14 @@ endif()
 # test_movie_flow_posix.cpp and test_teleport_keys.cpp start the real program.
 add_dependencies(nfsu_test nfsu)
 target_compile_definitions(nfsu_test PRIVATE NFSU_APP_EXE="$<TARGET_FILE:nfsu>")
+# The second process of test_game_session.cpp.
+add_executable(nfsu_net_peer net_peer/main.cpp)
+target_link_libraries(nfsu_net_peer PRIVATE nfsu_engine)
+if(WIN32)
+  set_target_properties(nfsu_net_peer PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
+endif()
+add_dependencies(nfsu_test nfsu_net_peer)
+target_compile_definitions(nfsu_test PRIVATE NFSU_NET_PEER_EXE="$<TARGET_FILE:nfsu_net_peer>")
 if(WIN32)
   # test_installer.cpp runs the built setup, which carries nfsu.exe and the launcher.
   add_dependencies(nfsu_test re_nfsu_setup)

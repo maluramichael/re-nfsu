@@ -19,10 +19,10 @@ A module only includes modules from the layers below it, or the ones named in it
 |---|---|---|---|
 | Shared | anvil | Code shared with the sister projects, namespace `re`: log, background mode, scaling, memory limit, leak check, test runner | nothing |
 | Base | `engine/core` | Byte readers, files, maths; log and background mode forward to anvil | anvil |
-| Base | `engine/platform` | Window, keyboard, joystick (DirectInput 8) | core |
+| Base | `engine/platform` | Window, keyboard, joystick (DirectInput 8), UDP socket | core, net (`transport.h`, packet size) |
 | Data | `engine/assets` | Chunk files, JDLZ, textures, solids, scenery, track data, collision data | core |
 | Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
-| Data | `engine/net` | Lobby protocol and the adapter to the shared lobby core in anvil (no Windows headers, builds on Linux); no sockets, so tests run without a network | anvil |
+| Data | `engine/net` | Lobby protocol and the adapter to the shared lobby core in anvil; sessions between games (host, player, LAN search). No system headers and no sockets, so tests run without a network | anvil |
 | Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist) | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, config (bindings), core |

@@ -67,7 +67,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [module-car_visual.md](module-car_visual.md) | Auto aus der Teile-Datenbank, Texturen, Aufkleber, Lack |
 | [module-effects.md](module-effects.md) | Unschärfe, Partikel, Lichtschein |
 | [module-audio.md](module-audio.md) | DirectSound, Formate, EA Trax, Fahr- und Menügeräusche |
-| [module-net.md](module-net.md) | Lobby-Server und Protokoll |
+| [module-net.md](module-net.md) | Games over the network (who computes what, protocol, protection) and the lobby server |
 | [module-validation.md](module-validation.md) | `nfsu_validate`: Massenprüfung und Offscreen-Bilder |
 
 ## Archiv
