@@ -50,13 +50,6 @@ constexpr OverCar autopilot_car(DriveMode mode) {
     return mode == DriveMode::Drift ? kAutopilotDriftCar : kAutopilotCar;
 }
 
-// The car of another player in a race between games.
-struct RemoteEntry {
-    std::string name, car;
-    UpgradeSpec upgrades;
-    int start = 0;  // number of the player, gives the place on the grid
-};
-
 struct RaceSetup {
     int track_id = 1001;
     int laps = 2;

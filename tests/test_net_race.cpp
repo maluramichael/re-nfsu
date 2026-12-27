@@ -15,10 +15,10 @@ using namespace nfsu::netrace;
 using nfsu::test::check;
 using nfsu::test::FakeNetwork;
 using nfsu::test::FakeSocket;
+using nfsu::test::kHostAddress;
 
 namespace {
 
-constexpr net::NetAddress kHostAddress{0xc6336401, net::kDefaultGamePort};
 constexpr double kFrame = 1.0 / 60;
 
 CarDescription car_of(uint8_t number) {

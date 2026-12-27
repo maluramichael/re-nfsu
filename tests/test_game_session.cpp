@@ -21,13 +21,13 @@ using namespace nfsu::net;
 using nfsu::test::check;
 using nfsu::test::FakeNetwork;
 using nfsu::test::FakeSocket;
+using nfsu::test::kHostAddress;
 using Kind = SessionEvent::Kind;
 
 namespace {
 
 constexpr uint32_t kGameVersion = 7;
 constexpr double kFrame = 0.02;
-constexpr NetAddress kHostAddress{0xc6336401, kDefaultGamePort};
 
 std::vector<uint8_t> bytes(const std::string& text) {
     return {text.begin(), text.end()};

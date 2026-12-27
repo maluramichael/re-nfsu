@@ -3,10 +3,20 @@
 // In between it drives on here with the inputs of its owner, as in Speed.exe 1.4: a position is put into the car, which
 // then does the steps from the time of sending up to now (0x4375e0), and the difference to what was shown so far wears
 // off over the next steps (0x438030).
+#include <string>
+
+#include "physics/car_info.h"
 #include "physics/vehicle.h"
 #include "physics/vehicle_motion.h"
 
 namespace nfsu {
+
+// The car of another player in a race between games.
+struct RemoteEntry {
+    std::string name, car;
+    UpgradeSpec upgrades;
+    int start = 0;  // number of the player, gives the place on the grid
+};
 
 struct RemoteState {
     VehicleMotion motion;

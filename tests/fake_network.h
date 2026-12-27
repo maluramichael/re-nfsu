@@ -6,9 +6,12 @@
 #include <vector>
 
 #include "core/xorshift.h"
+#include "net/game_protocol.h"
 #include "net/transport.h"
 
 namespace nfsu::test {
+
+constexpr net::NetAddress kHostAddress{0xc6336401, net::kDefaultGamePort};
 
 // A network in memory that loses, delays, doubles and swaps datagrams.
 struct FakeNetwork {

@@ -62,6 +62,12 @@ std::vector<Message> one_of_each() {
             LapReport{2, 98765}, FinishReport{result},           table, TableSeen{}};
 }
 
+RaceRules rules(int laps) {
+    RaceRules r;
+    r.laps = laps;
+    return r;
+}
+
 PlayerResult home(uint32_t time, float points = 0) {
     PlayerResult r;
     r.ending = Ending::Finished;
@@ -154,7 +160,7 @@ NFSU_TEST(net_race_clock) {
 }
 
 NFSU_TEST(net_race_referee) {
-    RaceReferee race({2, false, false}, {0, 1, 2});
+    RaceReferee race(rules(2), {0, 1, 2});
     check(race.take_change() && !race.take_change(), "the first table is new, once");
     race.finish(1, home(1000));
     check(ending_of(race, 1) == Ending::Running, "nobody finishes without laps");
@@ -172,7 +178,9 @@ NFSU_TEST(net_race_referee) {
     check(ending_of(race, 2) == Ending::Disconnected && place_of(race, 2) == 3 && race.table().complete,
           "who leaves before it is last, and the race is over");
 
-    RaceReferee drift({1, false, true}, {0, 1});
+    RaceRules by_points = rules(1);
+    by_points.by_points = true;
+    RaceReferee drift(by_points, {0, 1});
     for (const uint8_t player : {uint8_t{0}, uint8_t{1}}) drift.lap(player, {1, 1000});
     drift.finish(0, home(1000, 500));
     drift.finish(1, home(1200, 800));
@@ -180,7 +188,9 @@ NFSU_TEST(net_race_referee) {
 }
 
 NFSU_TEST(net_race_referee_knockout) {
-    RaceReferee race({3, true, false}, {0, 1, 2, 3});
+    RaceRules knockout = rules(3);
+    knockout.knockout = true;
+    RaceReferee race(knockout, {0, 1, 2, 3});
     race.lap(0, {1, 1000});
     race.lap(1, {1, 1100});
     race.lap(2, {1, 1300});
