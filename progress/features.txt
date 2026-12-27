@@ -28,6 +28,7 @@ Interface | In-race HUD and track map | hud_tach_formulas,hud_text_formulas,hud_
 Interface | Pause menu and results | pause_menu_keys,pause_option_effects,pause_hud_options,pause_menu_flow,results_quick_race,results_tournament_pages
 Interface | Options menu | options_settings_round_trip,options_screens_flow
 Interface | Intro movies, skippable | movie_video_matches_reference,movie_player_timing,movie_skip_keys
+Interface | Language of your own copy | language_of_the_copy,language_setting,language_movies,language_texts_of_the_copy,language_event_films
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
 Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off
 Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_menu_flow
