@@ -26,19 +26,20 @@ enum class Screen {
     OptionsList,
     OptionsControls,
     OptionsTrax,  // EA GAMES TRAX (trax_screen.h)
-    RideSelect,  // CUSTOMIZE RIDE: Autowahl (MU_MainMenuCarCustomize)
-    Garage,      // Optik und Knoten der Garage (garage_screens.h)
-    Profile,     // USER PROFILE vor dem Hauptmenü (profile_screens.h)
-    Credits,     // OPTIONS, CREDITS (credits_screen.h)
-    UgReward,    // unique part from TJ or Samantha after a won event (reward_screens.h)
+    RideSelect,   // CUSTOMIZE RIDE: Autowahl (MU_MainMenuCarCustomize)
+    Garage,       // Optik und Knoten der Garage (garage_screens.h)
+    Profile,      // USER PROFILE vor dem Hauptmenü (profile_screens.h)
+    Credits,      // OPTIONS, CREDITS (credits_screen.h)
+    UgReward,     // unique part from TJ or Samantha after a won event (reward_screens.h)
 };
 
 // Name für Logzeilen.
 inline const char* screen_name(Screen s) {
     static const char* const kNames[] = {
-        "MainMenu", "ModeSelect", "TrackSelect", "CarSelect", "Tuning", "UgMenu", "UgMap", "UgBriefing", "UgShop",
-        "UgRank", "UgStats", "UgExplained", "UgChooseCar", "UgMagazine", "UgMagazineList", "UgCover", "Options",
-        "OptionsList", "OptionsControls", "OptionsTrax", "RideSelect", "Garage", "Profile", "Credits", "UgReward"};
+        "MainMenu",       "ModeSelect", "TrackSelect", "CarSelect",   "Tuning",          "UgMenu",      "UgMap",
+        "UgBriefing",     "UgShop",     "UgRank",      "UgStats",     "UgExplained",     "UgChooseCar", "UgMagazine",
+        "UgMagazineList", "UgCover",    "Options",     "OptionsList", "OptionsControls", "OptionsTrax", "RideSelect",
+        "Garage",         "Profile",    "Credits",     "UgReward"};
     return kNames[static_cast<int>(s)];
 }
 
@@ -47,8 +48,7 @@ inline bool is_career_screen(Screen s) {
 }
 
 inline bool is_options_screen(Screen s) {
-    return s == Screen::Options || s == Screen::OptionsList || s == Screen::OptionsControls ||
-           s == Screen::OptionsTrax;
+    return s == Screen::Options || s == Screen::OptionsList || s == Screen::OptionsControls || s == Screen::OptionsTrax;
 }
 
 }  // namespace nfsu::frontend
