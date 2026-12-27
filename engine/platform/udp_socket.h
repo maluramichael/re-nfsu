@@ -1,6 +1,8 @@
 #pragma once
 // A UDP socket over IPv4 that never waits. udp_socket_win32.cpp (Winsock 2, Windows XP), udp_socket_posix.cpp.
 #include <cstdint>
+#include <optional>
+#include <vector>
 
 #include "net/transport.h"
 
