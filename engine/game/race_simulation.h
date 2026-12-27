@@ -25,6 +25,7 @@
 #include "game/quick_race.h"
 #include "game/race.h"
 #include "game/racing_line.h"
+#include "game/remote_car.h"
 #include "game/rubber_band.h"
 #include "game/style_points.h"
 #include "game/traffic.h"
@@ -48,6 +49,13 @@ constexpr OverCar kAutopilotDriftCar{3.0f, 1.6f};
 constexpr OverCar autopilot_car(DriveMode mode) {
     return mode == DriveMode::Drift ? kAutopilotDriftCar : kAutopilotCar;
 }
+
+// The car of another player in a race between games.
+struct RemoteEntry {
+    std::string name, car;
+    UpgradeSpec upgrades;
+    int start = 0;  // number of the player, gives the place on the grid
+};
 
 struct RaceSetup {
     int track_id = 1001;
@@ -92,6 +100,9 @@ struct RaceSetup {
     // danach (0x44c0e0). traffic_cars = false (nfsu.ini traffic = off) lässt nur die Autos weg.
     int traffic_level = 0;
     bool traffic_cars = true;
+    // Race between games (engine/netrace): the other players take the place of opponent_cars and nobody else drives.
+    std::vector<RemoteEntry> remotes;
+    int start = 0;         // as RemoteEntry::start, for the player of this game
     float time_limit = 0;  // Zeitfahrt: Limit in s (EventDesc +0x1c), für den Zeitbonus der Style-Punkte
 };
 
@@ -101,6 +112,8 @@ void apply_quick_race_options(const QuickRaceOptions& options, bool own_laps, Ra
 
 struct SimRacer {
     std::string car;
+    std::string name;                   // of a player in another game, else empty
+    std::unique_ptr<RemoteCar> remote;  // driven in another game
     std::unique_ptr<Vehicle> vehicle;
     std::unique_ptr<AiDriver> ai;       // Gegner; beim Spieler nur mit autodrive
     std::unique_ptr<LineDriver> pilot;  // statt ai: Prüffahrer in Zeitfahrten mit autodrive
@@ -148,6 +161,14 @@ public:
     // Ereignisse seit dem letzten Aufruf (nach der Ausführung, zum Anzeigen und Protokollieren).
     std::vector<RaceEvent> take_events();
     void request_player_reset();
+
+    // Race between games (race_simulation_remote.cpp): what this game tells the others about its car, and what comes
+    // in about theirs. age: seconds since it was sent.
+    [[nodiscard]] RemoteState own_state() const;
+    void set_remote_state(size_t racer, const RemoteState& state, float age);
+    void set_outcome(size_t racer, const RaceOutcome& outcome) { race_->set_outcome(racer, outcome); }
+    void set_remote_points(size_t racer, float points);  // drift
+    bool between_games() const { return race_->config().between_games; }
 
     const Race& race() const { return *race_; }
     const TrackInfo& track_info() const { return info_; }
@@ -215,7 +236,11 @@ private:
     void collect_body_contacts();
     void update_drift();
     void handle_events();
-    bool out_of_race(size_t i) const { return i != 0 && race_->racer(i).knocked_out; }  // ausgeschiedener Gegner
+    bool out_of_race(size_t i) const {  // ausgeschiedener Gegner
+        return i != 0 && (race_->racer(i).knocked_out || race_->racer(i).retired == kDisconnected);
+    }
+    bool can_crash(size_t i) const { return !race_->racer(i).finished && !racers_[i].remote; }
+    static std::vector<StartPose> grid_between_games(const std::vector<StartPose>& marks, const RaceSetup& setup);  // by racer
 
     TrackInfo info_;
     TrackData track_;

@@ -31,6 +31,12 @@ VehicleControls to_vehicle(const DriveControls& d) {
     return v;
 }
 
+std::vector<std::string> remote_names(const RaceSetup& setup) {
+    std::vector<std::string> names;
+    for (const RemoteEntry& e : setup.remotes) names.push_back(e.name);
+    return names;
+}
+
 }  // namespace
 
 void apply_quick_race_options(const QuickRaceOptions& options, bool own_laps, RaceSetup& setup) {
@@ -57,6 +63,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     for (CarInfo& c : car_infos_) {
         bool drives = c.name == setup.player_car || (setup.traffic_level != 0 && !c.tuner);
         for (const std::string& name : setup.opponent_cars) drives = drives || c.name == name;
+        for (const RemoteEntry& e : setup.remotes) drives = drives || c.name == e.car;
         if (drives) load_car_hull(c, data_dir);
     }
     ai_tuning_ = load_racer_ai_tuning(globalb);
@@ -70,11 +77,14 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     RaceConfig config = RaceConfig::for_track(info_, setup.laps, setup.reverse);
     config.knockout = setup.knockout;
     config.free_run = setup.free_run;
+    config.between_games = !setup.remotes.empty();
     race_ = std::make_unique<Race>(track_, config, collision_.get());
 
     std::vector<std::string> cars = {setup.player_car};
     // Im Drift keine Gegner auf der Strecke (EventDesc +0x128 im Drift 0, rivals.md); sie punkten nur in der Wertung.
-    if (setup.mode != DriveMode::Drift && !setup.free_run)
+    if (config.between_games)
+        for (const RemoteEntry& e : setup.remotes) cars.push_back(e.car);
+    else if (setup.mode != DriveMode::Drift && !setup.free_run)
         cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
     // Drag: vier Startplätze, Spieler und Gegner werden darauf verteilt (game/drag_race).
     const bool dragging = setup.mode == DriveMode::Drag;
@@ -87,14 +97,17 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d);
     }
     std::vector<StartPose> grid = race_->grid(dragging ? 4 : int(cars.size()));
-    if (dragging) {
+    if (config.between_games) {
+        grid = grid_between_games(grid, setup);
+    } else if (dragging) {
         const std::vector<StartPose> marks = grid;
         const std::vector<int> slots = DragRace::grid_slots(int(cars.size()), setup.career, setup.seed);
         for (size_t k = 0; k < cars.size(); ++k) grid[k] = marks[size_t(slots[k])];
     }
     uint32_t skill_seed = setup.seed;
     for (size_t k = 0; k < cars.size(); ++k) {
-        const bool human = k == 0;
+        const RemoteEntry* other = config.between_games && k > 0 ? &setup.remotes[k - 1] : nullptr;
+        const bool human = k == 0 || other;
         race_->add_racer(human ? "Spieler" : cars[k], human);
         SimRacer r;
         r.car = cars[k];
@@ -103,6 +116,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             r.skill = ai_tuning_.rolled_skill(setup.difficulty, next_random(skill_seed));
         const CarInfo& stock = find_car_info(car_infos_, cars[k]);
         UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
+        if (other) spec = other->upgrades;
         // SpawnOpponents 0x4b4040: tune the opponent to the player's rating or to its own fixed one.
         const bool rated = !human && k - 1 < setup.opponent_ratings.size();
         const int rating = rated ? setup.opponent_ratings[k - 1] : -1;
@@ -118,13 +132,13 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->set_human_driver(human);
         if (rated && rating < 0) r.vehicle->set_performance_class(racers_[0].vehicle->performance_class());
-        if (human) r.vehicle->set_stability_control(setup.stability_control);
+        if (k == 0) r.vehicle->set_stability_control(setup.stability_control);
         r.vehicle->reset(grid[k].position, grid[k].heading);
         // Entwicklerschalter Über-Auto: nur das Spielerauto.
-        if (human) r.vehicle->set_boost(setup.over_car.power, setup.over_car.grip);
-        const bool computer_drives = !human || setup.autodrive;
+        if (k == 0) r.vehicle->set_boost(setup.over_car.power, setup.over_car.grip);
+        const bool computer_drives = !human || (k == 0 && setup.autodrive);
         if (drag_) drag_->add(*r.vehicle, computer_drives, r.skill);  // statt AiDriver
-        const bool line_pilot = human && setup.autodrive && setup.time_trial && info_.open;
+        const bool line_pilot = k == 0 && setup.autodrive && setup.time_trial && info_.open;
         if (line_pilot) {
             const Route& route = race_->route();
             const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
@@ -151,6 +165,10 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             r.ai->set_visibility(ai_wall_sight(*collision_));
             if (blocks) r.ai->set_rivals(&rivals_, k, ai_road_probe(*collision_));
         }
+        if (other) {
+            r.name = other->name;
+            r.remote = std::make_unique<RemoteCar>();
+        }
         racers_.push_back(std::move(r));
     }
     build_ai_line(grid);
@@ -162,6 +180,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                                 me.performance_measure(), setup.difficulty, track_.zones,
                                                 setup.reverse ? 1 : 0, setup.opponent_cars, uint32_t(setup.track_id),
                                                 setup.opponent_skills, setup.drift_factor);
+        if (config.between_games) drift_->set_players(remote_names(setup));
     }
     // Verkehr (0x4b3ac0). Der Prüffahrer der Zeitfahrten plant seine Fahrt im Voraus und sieht ihn nicht, mit ihm
     // fährt keiner (eigene Regel der Prüfhilfe).
@@ -257,7 +276,7 @@ void RaceSimulation::step_traffic(bool running) {
         float j = 0;
         if (!traffic_->collide(*racers_[i].vehicle, &j)) continue;
         ++traffic_contacts_;
-        if (drag_ && running && !race_->racer(i).finished) drag_->impact(i, j);
+        if (drag_ && running && can_crash(i)) drag_->impact(i, j);
         if (i == 0) {
             player_impact_ = (std::max)(player_impact_, j);
             step_traffic_hit_ = (std::max)(step_traffic_hit_, j);
@@ -366,13 +385,16 @@ void RaceSimulation::physics_step(bool running) {
             r.knocked_for += step;
             if (r.knocked_for >= kKnockoutFade) continue;  // verschwunden: keine Fahrphysik mehr
         }
+        if (r.remote) r.remote->before_step(*r.vehicle, step);
         // Vor dem Start hält PhysicsMover 0x477e09 jedes Auto über den Impuls fest (Vehicle::set_pre_race); der Spieler
         // kann dabei Gas geben, der Antrieb läuft frei. Vor den Fahrern setzen: der Prüffahrer plant mit einer Kopie.
         r.vehicle->set_pre_race(!running);
         // Race::SetRaceStage 0x434b50 enables the start line for every race mode before the start.
         r.vehicle->set_start_line(!running);
         VehicleControls c;
-        if (drag_) {
+        if (r.remote) {
+            c = r.remote->controls();
+        } else if (drag_) {
             c = drag_->controls(i, player_controls_, running, race_->racer(i).finished, step);
             if (i == 0) player_controls_.shift = 0, player_controls_.nitrous = false;
         } else if (r.ai) {
@@ -420,7 +442,7 @@ void RaceSimulation::physics_step(bool running) {
             player_wall_.impact = (std::max)(player_wall_.impact, wall);
         }
         if (drag_) {
-            const bool racing = running && !race_->racer(i).finished;
+            const bool racing = running && can_crash(i);
             if (racing) drag_->impact(i, wall);
             drag_->after_step(i, racing);
         }
@@ -433,10 +455,11 @@ void RaceSimulation::physics_step(bool running) {
                 !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
                 if (drag_ && running) {
-                    if (!race_->racer(i).finished) drag_->impact(i, j);
-                    if (!race_->racer(k).finished) drag_->impact(k, j);
+                    if (can_crash(i)) drag_->impact(i, j);
+                    if (can_crash(k)) drag_->impact(k, j);
                 }
                 if (i == 0) {
+                    if (racers_[k].remote) racers_[k].remote->bumped(j);
                     player_impact_ = (std::max)(player_impact_, j);
                     step_car_hit_ = (std::max)(step_car_hit_, j);
                     if (j > step_impact_) step_impact_ = j, step_wall_ = false;
@@ -540,6 +563,7 @@ void RaceSimulation::update(float dt, double time_scale) {
 
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
+        if (r.remote) continue;  // its own game puts it back
         // Eigene Regel: Ein Auto (auch der Spieler), das durch die Welt gefallen ist (die eigene Kontaktsuche ist
         // nur waagrecht), kommt zurück auf die Route.
         if (running && !race_->racer(i).finished && fell_out(*r.vehicle) &&

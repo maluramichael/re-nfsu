@@ -26,6 +26,7 @@
 #include "physics/drag_shift.h"
 #include "physics/ground.h"
 #include "physics/steering.h"
+#include "physics/vehicle_motion.h"
 
 namespace nfsu {
 
@@ -130,6 +131,11 @@ public:
     // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move
     // apart), as 0x465830 passes it to the crash camera 0x465d00.
     static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
+
+    // A car of another game (vehicle_motion.cpp). The wheels keep their springs, the tank its contents.
+    [[nodiscard]] VehicleMotion motion() const;
+    void set_motion(const VehicleMotion& m);
+    void set_pose(Vec3 center_of_mass, Vec3 forward, Vec3 left);
 
     // Contacts that pushed the car since the last call (walls; car against car is noted on car a only).
     BodyContacts take_contacts() {

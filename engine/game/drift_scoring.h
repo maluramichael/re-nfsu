@@ -54,6 +54,11 @@ public:
                  int difficulty, const std::vector<TrackZone>& zones, int direction, std::vector<std::string> names,
                  uint32_t seed, const std::vector<int>& skills = {}, float event_factor = 1.0f);
 
+    // Race between games: the board has the other players instead of the scoring opponents (0x43de90), and their
+    // points come from their games. The id of a player is his racer.
+    void set_players(const std::vector<std::string>& others);
+    void set_points(int id, float points);
+
     void update(const DriftFrame& f);
 
     int multiplier() const { return mult_; }             // +0x18, 1..5

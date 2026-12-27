@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "check.h"
-#include "core/xorshift.h"
+#include "fake_network.h"
 #include "net/lan_search.h"
 #include "net/session.h"
 #include "platform/udp_socket.h"
@@ -19,6 +19,8 @@
 using namespace nfsu;
 using namespace nfsu::net;
 using nfsu::test::check;
+using nfsu::test::FakeNetwork;
+using nfsu::test::FakeSocket;
 using Kind = SessionEvent::Kind;
 
 namespace {
@@ -30,52 +32,6 @@ constexpr NetAddress kHostAddress{0xc6336401, kDefaultGamePort};
 std::vector<uint8_t> bytes(const std::string& text) {
     return {text.begin(), text.end()};
 }
-
-// A network in memory that loses, delays, doubles and swaps datagrams.
-struct FakeNetwork {
-    double now = 0;
-    double loss = 0, delay = 0, jitter = 0, doubled = 0;
-    size_t sent = 0;
-
-    void put(const NetAddress& from, const NetAddress& to, const std::vector<uint8_t>& data) {
-        ++sent;
-        const int copies = random() < doubled ? 2 : 1;
-        for (int i = 0; i < copies; ++i)
-            if (random() >= loss) flying.push_back({now + delay + jitter * random(), to, {from, data}});
-    }
-    std::optional<Datagram> take(const NetAddress& to) {
-        auto best = flying.end();
-        for (auto it = flying.begin(); it != flying.end(); ++it)
-            if (it->to == to && it->at <= now && (best == flying.end() || it->at < best->at)) best = it;
-        if (best == flying.end()) return std::nullopt;
-        Datagram out = std::move(best->packet);
-        flying.erase(best);
-        return out;
-    }
-    double random() { return xorshift_next(seed) / 4294967296.0; }
-
-    struct Flying {
-        double at;
-        NetAddress to;
-        Datagram packet;
-    };
-    std::vector<Flying> flying;
-    uint32_t seed = 12345;
-};
-
-struct FakeSocket final : DatagramTransport {
-    FakeSocket(FakeNetwork& net, const NetAddress& own) : network(net), address(own) {}
-    void send(const NetAddress& to, const std::vector<uint8_t>& data) override {
-        last = data;
-        network.put(address, to, data);
-    }
-    std::optional<Datagram> receive() override { return muted ? std::nullopt : network.take(address); }
-
-    bool muted = false;
-    std::vector<uint8_t> last;
-    FakeNetwork& network;
-    NetAddress address;
-};
 
 HostInfo host_info(uint8_t max_players = kMaxPlayers) {
     HostInfo info;

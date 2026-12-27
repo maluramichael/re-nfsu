@@ -217,7 +217,7 @@ void Race::update(float dt, const std::vector<VehicleState>& states) {
     if (state_ == RaceState::Running) {
         // Reihenfolge wie 0x435570: erst die Wertung, dann Ausscheiden, dann Rundenziel.
         rank();
-        if (config_.knockout) knock_out();
+        if (config_.knockout && !config_.between_games) knock_out();
         finish_laps();
         rank();
         if (std::all_of(racers_.begin(), racers_.end(), [](const RacerStatus& r) { return r.finished; }))
@@ -234,7 +234,7 @@ void Race::update_racer(int i, const VehicleState& s) {
         r.prev_percent = r.percent;  // 0x4333c0: +0x1c beginnt beim aktuellen Wert, keine Überfahrt
         has_sample_[i] = true;
     }
-    if (state_ == RaceState::Running && !r.finished) {
+    if (state_ == RaceState::Running && !r.finished && !elsewhere(i)) {
         count_crossings(i);
         const bool was = r.wrong_way;
         r.wrong_way = test_wrong_way(i, s);
@@ -321,7 +321,7 @@ void Race::knock_out() {
 void Race::finish_laps() {
     if (lap_target_ == 0) return;  // free run
     for (const int i : standings()) {
-        if (racers_[i].finished || racers_[i].max_lap < lap_target_) continue;
+        if (racers_[i].finished || racers_[i].max_lap < lap_target_ || elsewhere(i)) continue;
         int place = 1;
         while (std::any_of(racers_.begin(), racers_.end(),
                            [place](const RacerStatus& r) { return r.finished && r.finish_place == place; }))
@@ -416,6 +416,32 @@ void Race::retire(int racer, int reason) {
     r.finish_place = int(racers_.size()) - retired_count_++;
     r.finish_time = race_time_;
     emit(RaceEventType::Retired, racer, reason, race_time_);
+}
+
+void Race::set_progress(size_t racer, int lap, int max_lap, float progress) {
+    RacerStatus& r = racers_.at(racer);
+    if (r.finished) return;
+    r.lap = lap;
+    r.max_lap = max_lap;
+    r.progress = progress;
+}
+
+void Race::set_outcome(size_t racer, const RaceOutcome& outcome) {
+    RacerStatus& r = racers_.at(racer);
+    const bool known = r.finished && r.knocked_out == outcome.knocked_out && r.retired == outcome.retired;
+    r.finished = true;
+    r.finish_place = outcome.place;
+    r.finish_time = outcome.time;
+    r.best_lap = outcome.best_lap;
+    r.knocked_out = outcome.knocked_out;
+    r.retired = outcome.retired;
+    if (known) return;
+    const int i = static_cast<int>(racer);
+    if (outcome.retired) {
+        emit(RaceEventType::Retired, i, outcome.retired, outcome.time);
+    } else {
+        emit(outcome.knocked_out ? RaceEventType::KnockedOut : RaceEventType::Finished, i, outcome.place, outcome.time);
+    }
 }
 
 StartPose Race::reset_pose(const VehicleState& state) const {

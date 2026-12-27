@@ -62,6 +62,17 @@ DriftScoring::DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuni
         if (z.type == kDriftZone && (z.selector < 0 || z.selector == direction)) zones_.push_back({z, 0});
 }
 
+void DriftScoring::set_players(const std::vector<std::string>& others) {
+    opponents_.clear();
+    board_.resize(1);  // the player of this game
+    for (const std::string& name : others) board_.push_back({name, static_cast<int>(board_.size()), false, 0});
+}
+
+void DriftScoring::set_points(int id, float points) {
+    for (DriftScore& s : board_)
+        if (!s.human && s.id == id) s.points = points;
+}
+
 bool DriftScoring::take_reset_request() {
     return std::exchange(reset_request_, false);
 }

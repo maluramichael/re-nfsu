@@ -31,6 +31,9 @@ struct RaceConfig {
     bool knockout = false;  // Lap Knock Out ([0x78a30c] = 3): je Runde scheidet der Letzte aus
     // Free run (0x4b5090): lap target 0, laps are counted but nobody ever finishes (0x434270, 0x435a17).
     bool free_run = false;
+    // Race between games: racer 0 is the one of this game, the others come in with set_progress, and the host of the
+    // game gives out the places (set_outcome). Until then racer 0 has the best place that is free.
+    bool between_games = false;
 
     // Übernimmt open aus der Streckenliste.
     static RaceConfig for_track(const TrackInfo& info, int laps, bool reverse);
@@ -68,6 +71,18 @@ struct RaceEvent {
     int value = 0;
     double time = 0;
     StartPose pose;
+};
+
+// retired of a racer whose game is gone; the state of the original with the text "Disconnected" (0x49d5b0).
+constexpr int kDisconnected = 10;
+
+// How the race ended for one racer, as the host of a race between games says.
+struct RaceOutcome {
+    int place = 0;
+    double time = 0;
+    double best_lap = 0;
+    bool knocked_out = false;
+    int retired = 0;  // reason as in RacerStatus
 };
 
 // Stand eines Teilnehmers. Feldnamen nach dem Rekord 0x13c Byte (0x4333c0, 0x4338c0).
@@ -145,6 +160,10 @@ public:
 
     // Ausscheiden (Drag, 0x43577c..0x43584b): bekommt den letzten freien Platz. Ohne Wirkung nach dem Ziel.
     void retire(int racer, int reason);
+    // Race between games: where the car of another game is, and how the race ended for one of them. The outcome may
+    // come again with another place, when somebody was faster but his message slower.
+    void set_progress(size_t racer, int lap, int max_lap, float progress);
+    void set_outcome(size_t racer, const RaceOutcome& outcome);
     // Zurücksetzen auf die Route (Taste, KI verloren): erzeugt ein Reset-Ereignis mit der Pose.
     // false, wenn der letzte Reset dieses Teilnehmers weniger als 2 s her ist (dann kein Ereignis).
     bool request_reset(int racer, const VehicleState& state);
@@ -160,6 +179,7 @@ private:
     void update_racer(int i, const VehicleState& s);
     void count_crossings(int i);
     void knock_out();    // 0x4356dc..0x435756
+    bool elsewhere(int i) const { return config_.between_games && i != 0; }  // driven in another game
     void finish_laps();  // 0x435a17: Rundenziel erreicht
     void finish(int i, int place, RaceEventType type);
     bool test_wrong_way(int i, const VehicleState& s);

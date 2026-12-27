@@ -1,0 +1,104 @@
+#pragma once
+// One game of a race between games, from joining to the start signal and until everybody knows the result: who takes
+// part with which car, the common clock, the start, and the packets during the race (docs/module-net.md "The race").
+// Without sockets and without a clock of its own, like net/session.h.
+#include <array>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "net/session.h"
+#include "netrace/race_messages.h"
+#include "netrace/shared_clock.h"
+
+namespace nfsu::netrace {
+
+struct NetPlayer {
+    std::string name;
+    std::optional<CarDescription> car;
+    bool loaded = false;
+    bool gone = false;
+    uint32_t latency = 0;  // ticks for one way
+};
+
+// What the race has to know. Everything else stays in NetGame.
+struct NetGameEvent {
+    uint8_t player = 0;
+    std::variant<LapReport, FinishReport, RaceTable, StatePacket::Car> what;
+};
+
+struct HostSettings {
+    net::HostInfo info;
+    std::string player_name;
+};
+
+class NetGame {
+public:
+    static constexpr double kStateInterval = 0.1;  // s, 10 per second, Speed.exe 1.4, 0x6f3d8c
+
+    // The transport must live longer than the game.
+    NetGame(net::DatagramTransport& transport, const HostSettings& settings, CarDescription car);
+    NetGame(net::DatagramTransport& transport, const net::NetAddress& host, const net::JoinRequest& request,
+            CarDescription car);
+
+    // Once per frame. now in seconds, never goes back.
+    void update(double now);
+
+    bool is_host() const { return host_.has_value(); }
+    // Our number, as soon as the host has taken us.
+    std::optional<uint8_t> self() const { return self_; }
+    const std::array<std::optional<NetPlayer>, net::kMaxPlayers>& players() const { return players_; }
+    size_t player_count() const;
+    // Player: why the connection is over. Never set for the host.
+    std::optional<net::EndReason> ended() const { return ended_; }
+
+    // Host: everybody has said which car, the race can be announced.
+    bool ready() const;
+    void announce(const RacePlan& plan);
+    // Set once the host has announced the race and all cars are known.
+    const std::optional<RacePlan>& plan() const { return plan_; }
+    void report_loaded() { loaded_ = true; }
+    // Seconds since the start signal, the same in every game. Negative before it.
+    std::optional<double> race_clock() const;
+
+    // During the race.
+    std::vector<NetGameEvent> take_events();
+    void send(const Message& message);
+    void set_car(const StatePacket::Car& car) { car_ = car; }
+    // Host: every player has seen the complete table or is gone, so nobody misses him.
+    bool everyone_knows_result() const;
+
+private:
+    void handle(const net::SessionEvent& event);
+    void joined(uint8_t player, const std::string& name);
+    void left(uint8_t player);
+    void handle_message(uint8_t player, const Message& message);
+    void from_player(uint8_t player, const Message& message);
+    void from_host(const Message& message);
+    void handle_state(uint8_t player, const StatePacket& state);
+    void send_state();
+    void send_loaded_when_ready();
+    void start_when_loaded();
+    uint32_t ticks() const { return to_ticks(now_ - *epoch_) + 1; }  // 0 means "none"
+
+    std::optional<net::GameHost> host_;
+    std::optional<net::GameClient> client_;
+    std::optional<uint8_t> self_;
+    CarDescription own_car_;
+    std::array<std::optional<NetPlayer>, net::kMaxPlayers> players_;
+    std::array<bool, net::kMaxPlayers> knows_result_{};
+    std::array<uint32_t, net::kMaxPlayers> last_sent_{};      // clock of the player in his last state
+    std::array<uint32_t, net::kMaxPlayers> last_received_{};  // when it came, our clock
+    std::optional<net::EndReason> ended_;
+    std::optional<RacePlan> plan_;
+    std::optional<uint32_t> start_;  // ticks on the clock of the host
+    SharedClock clock_;
+    bool loaded_ = false, told_loaded_ = false;
+    std::optional<StatePacket::Car> car_;
+    std::vector<NetGameEvent> events_;
+    std::optional<double> epoch_, last_state_;
+    double now_ = 0;
+};
+
+}  // namespace nfsu::netrace
