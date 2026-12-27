@@ -17,6 +17,7 @@
 #include "frontend/load_save_screen.h"
 #include "frontend/magazine_screen.h"
 #include "frontend/menu_bar.h"
+#include "frontend/menu_car.h"
 #include "frontend/menu_key.h"
 #include "frontend/menu_mouse.h"
 #include "frontend/menu_requests.h"
@@ -30,16 +31,6 @@
 #include "frontend/track_table.h"
 
 namespace nfsu::frontend {
-
-// Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
-struct MenuCar {
-    std::string name;
-    std::string label;
-    bool always_free = false;  // CarTypeInfo +0xc58 == 0: nie gesperrt
-    int price = 0;             // CarTypeInfo +0xc7c
-    std::string maker;         // CarTypeInfo +0xc0
-    bool still = false;        // its picture in the row does not pulse: the cars 0x10 to 0x13 (0x4bc170)
-};
 
 // Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Autowahl (mit Tuning) -> Streckenwahl ->
 // Rennoptionen -> RaceRequest (quick_race_flow.cpp). Autowahl und Tuning sind eigene Bildschirme auf den
