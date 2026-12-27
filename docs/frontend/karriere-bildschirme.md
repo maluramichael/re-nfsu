@@ -56,7 +56,7 @@ Nach dem Finale zeigt das Original (Event 113): Film `19_FIN` (`MU_UG_NewCareerE
 
 ## Magazine
 
-- 27 Plätze (Tabelle 0x744aa0, `game/magazines.h`): `MAGAZINE_RACE_1..11` auf 0..10 (Belohnung Art 1 von 11 Events), `MAGAZINE_TASK_1..16` auf 11..26: Leistungsstufen 1..3 (TASK_1..3), erster Rufstern (4), Optikstufen (5..8), Streckenrekorde (9..12), Online-Ruf (13..16, ohne Server unerreichbar).
+- 27 Plätze (Tabelle 0x744aa0, `game/magazines.h`): `MAGAZINE_RACE_1..11` auf 0..10 (Belohnung Art 1 von 11 Events), `MAGAZINE_TASK_1..16` auf 11..26: Leistungsstufen 1..3 (TASK_1..3), erster Rufstern (4), Optikstufen (5..8), Streckenrekorde (9..12), Online-Ruf (13..16, `module-net.md`, "Online reputation").
 - TASK_1..4 werden beim Betreten des Knotenpunkts geprüft: alle neun Leistungspfade auf der Stufe (0x51aed0), Rufsterne des Karriereautos mindestens 1 (0x51b382).
 - Ein Sieg trägt die Belohnung ein und merkt sie zum Zeigen vor (Spielstandzeile `magazines`). Vor dem Knotenpunkt kommt `MU_UG_MagazineGiveth.fng` mit Name und Kurztext.
 - Die Sprachschlüssel sind ein gemeinsamer Anfang plus Nummer; nur `RACE_3` und `TASK_13` haben im Original den Namen vertauscht (0x6fa120).

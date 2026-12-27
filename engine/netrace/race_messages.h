@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "assets/car_livery.h"
+#include "game/online_reputation.h"
 #include "game/remote_car.h"
 #include "net/game_protocol.h"
 #include "physics/car_info.h"
@@ -21,15 +22,19 @@ constexpr double kTicksPerSecond = 4000;
 [[nodiscard]] uint32_t to_ticks(double seconds);
 [[nodiscard]] double to_seconds(uint32_t ticks);
 
-// Player to host: the car somebody wants to drive (MSG_R_BI_CARDESCRIPTION).
+// Counts up when a message changes. Part of the version two games compare before they play together.
+constexpr int kRaceProtocolVersion = 2;
+
+// Player to host: the car somebody wants to drive (MSG_R_BI_CARDESCRIPTION), and how good he is.
 struct CarDescription {
     std::string car;
     std::string paint, rim;  // as the switches -paint and -rim, empty = stock
     UpgradeSpec upgrades;
     CarPartChoices parts;
+    uint32_t reputation = kLowestReputation;  // game/online_reputation.h
 };
 
-// Host to all, once per player before the plan.
+// Host to all, for every player: when somebody has joined or changed, and before the plan.
 struct Entrant {
     uint8_t player = 0;
     std::string name;
@@ -42,8 +47,14 @@ struct RacePlan {
     uint8_t laps = 1;
     DriveMode mode = DriveMode::Street;
     bool reverse = false, knockout = false;
+    bool sprint = false;  // one way, only for what the menu shows
     uint8_t difficulty = 1;
     uint32_t seed = 1;
+};
+
+// Host to all while the players wait: the race the host has chosen so far. Nothing starts with it.
+struct RoomPlan {
+    RacePlan plan;
 };
 
 // Player to host: the race is loaded.
@@ -85,8 +96,8 @@ struct RaceTable {
 // Player to host: the complete table has arrived, the host may go.
 struct TableSeen {};
 
-using Message =
-    std::variant<CarDescription, Entrant, RacePlan, Loaded, StartSignal, LapReport, FinishReport, RaceTable, TableSeen>;
+using Message = std::variant<CarDescription, Entrant, RacePlan, Loaded, StartSignal, LapReport, FinishReport, RaceTable,
+                             TableSeen, RoomPlan>;
 [[nodiscard]] std::vector<uint8_t> encode(const Message& message);
 [[nodiscard]] std::optional<Message> decode(const std::vector<uint8_t>& data);
 

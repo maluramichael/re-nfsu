@@ -307,6 +307,7 @@ int run(int argc, char** argv) {
             show_due -= float(steps) * kShowStep;
             step = kShowStep;
         }
+        ctx.now = now;
         if (ctx.net) ctx.net->update(now);
         const bool menu_open = internal_menu.frame(dt);  // offen: das Spiel steht
         if (menu_open) steps = 0;

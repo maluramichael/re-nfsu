@@ -151,7 +151,7 @@ Compared with recordings of the original (career races 43 to 47 and 51): the vie
 
 ## Offen
 
-- The online widgets are not rebuilt.
+- The online widgets in the race are not rebuilt.
 - LapText rückt auf offenen Routen neben die Rundenzahl (0x496010 mit +10, 0x6cca94): nicht nachgebaut.
 - Karte: Rahmen (MAPBACK/TRACKMAPFRAME, 0x58fa50) zeichnet das Original nie (+0x39 = 0 in allen Zeilen), deshalb auch hier nicht. Ziellinie auf Sprintstrecken: zweites START_LINE-Symbol bei [0x78a318] an Rennen +0x55c/+0x560 (0x58e810), hier am Ende der Route (`HudState::has_finish_line`). Der Tausch der Winkel bei rückwärts ([0x78a2fc] == 1) entfällt, weil die Richtung aus der Route kommt. Zoom-Modus 10 fehlt.
 - Die FEng-Mischung (MODULATE, Farbreihenfolge B, G, R, A) ist vom Frontend übernommen und dort am Bild geprüft, nicht im PC-Renderer 0x514530 gelesen.

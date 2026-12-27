@@ -121,13 +121,14 @@ ModeRequest leave_career_race(Context& ctx) {
 }
 
 PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request)
-    : ctx_(ctx), request_(request) {
+    : ctx_(ctx), request_(request), laps_(sim.race().lap_target()) {
     CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : request.series.get();
     if (run) record_run_stage(*run, sim);
     flow_ =
         std::make_unique<frontend::ResultsFlow>([&hud](const std::string& package) { return hud.show_screen(package); },
                                                 hud.language(), sim, run, player_name(ctx));
     flow_->set_bar(hud.package("PC_menubar.fng"), hud.package("GenericDialog.fng"));
+    show_reputation();
     // -event-id ohne Tastatur: die Seiten laufen allein weiter.
     if (career_direct(ctx.options) && ctx.options.autodrive) flow_->set_auto_advance(kDirectPage);
     // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00).
@@ -158,6 +159,18 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     }
 }
 
+void PostRace::show_reputation() {
+    if (!ctx_.net) return;
+    flow_->set_reputation(ctx_.net->reputation_after(laps_) - net_reputation(ctx_));
+    // Test runs go on alone, but not while others are driving: the game of a host ends with him.
+    if (ctx_.options.autodrive && ctx_.net->complete()) flow_->set_auto_advance(kDirectPage);
+}
+
+void PostRace::refresh() {
+    show_reputation();
+    flow_->refresh();
+}
+
 void PostRace::draw_windows(hud::Hud& hud, const ScreenRect& ui) const {
     if (const frontend::PackagePlayer* bar = flow_->bar()) hud.draw_package(*bar, ui);
     if (const frontend::PackagePlayer* question = flow_->question()) hud.draw_package(*question, ui);
@@ -167,6 +180,11 @@ std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, f
     const std::optional<frontend::ResultsExit> exit = flow_->update(keys, dt);
     if (!exit) return std::nullopt;
     const bool counted = ctx_.career && ctx_.career->career && !flow_->restarted();
+    if (counted && ctx_.net) {
+        const int before = net_reputation(ctx_), after = ctx_.net->reputation_after(laps_);
+        log_line("Online reputation: %d, before the race %d", after, before);
+        ctx_.career->career->set_online_reputation(after);
+    }
     if (counted) {
         ctx_.career->career->stats().add(stats_);
         ctx_.career->career->grant_magazine(record_slot_);
@@ -192,7 +210,7 @@ std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, f
         case frontend::ResultsExit::Menu:
             break;
     }
-    return ModeRequest{"menu", "", false, false};
+    return menu_after_race(ctx_);
 }
 
 }  // namespace nfsu::app

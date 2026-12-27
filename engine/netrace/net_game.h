@@ -57,6 +57,9 @@ public:
     // Host: everybody has said which car, the race can be announced.
     bool ready() const;
     void announce(const RacePlan& plan);
+    // Host: what is planned so far, for everybody who waits. Player: what the host has told.
+    void set_room(const RacePlan& plan);
+    const std::optional<RacePlan>& room() const { return room_; }
     // Set once the host has announced the race and all cars are known.
     const std::optional<RacePlan>& plan() const { return plan_; }
     // Our number for the time after the announcement. Throws std::logic_error before it.
@@ -83,6 +86,7 @@ private:
     void from_host(const Message& message);
     void handle_state(uint8_t player, const StatePacket& state);
     void send_state();
+    void send_entrants();
     void send_loaded_when_ready();
     void start_when_loaded();
     uint32_t ticks() const { return to_ticks(now_ - epoch_) + 1; }  // 0 means "none"
@@ -96,7 +100,7 @@ private:
     std::array<uint32_t, net::kMaxPlayers> last_sent_{};      // clock of the player in his last state
     std::array<uint32_t, net::kMaxPlayers> last_received_{};  // when it came, our clock
     std::optional<net::EndReason> ended_;
-    std::optional<RacePlan> plan_;
+    std::optional<RacePlan> plan_, room_;
     std::optional<uint32_t> start_;  // ticks on the clock of the host
     SharedClock clock_;
     bool loaded_ = false, told_loaded_ = false;

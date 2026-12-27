@@ -48,7 +48,7 @@ enum class ResultsExit {
 
 class ResultsFlow {
 public:
-    enum class Page { Results, DragStats, Standings, Style, Reward, Menu };
+    enum class Page { Results, DragStats, Reputation, Standings, Style, Reward, Menu };
     // Zeigt ein Paket aus INGAMEB.BUN (hud::Hud::show_screen).
     using ShowScreen = std::function<PackagePlayer*(const std::string& package)>;
 
@@ -62,6 +62,8 @@ public:
     // Style-Punkte des Rennens: nach den Ergebnisseiten kommt StyleAnimator.fng (nur mit Summe ungleich 0, 0x49e0b0),
     // danach je neuer Belohnung RewardPopup.fng. Vor dem ersten update setzen.
     void set_style(StyleResult style) { style_ = std::move(style); }
+    // Race between games: change of the online reputation, on a page after the places. Call it again with refresh().
+    void set_reputation(int change) { reputation_ = change; }
     // Etappe oder Event neu begonnen: die Punkte dieses Rennens werden nicht verbucht (0x4973d0).
     bool restarted() const { return restarted_; }
     std::optional<ResultsExit> update(const ResultsKeys& keys, float dt);
@@ -91,6 +93,7 @@ private:
     void show_results();
     void fill_results();
     void show_drag_stats(size_t racer);
+    void show_reputation();
     void show_standings();
     void show_menu();
     void show_style();
@@ -117,6 +120,7 @@ private:
     size_t style_shown_ = 0;  // laufender Posten, rows.size() = Endansicht
     float style_clock_ = 0;
     size_t reward_ = 0;
+    std::optional<int> reputation_;
     bool restarted_ = false;
 };
 

@@ -202,7 +202,9 @@ NFSU_TEST_DATA(options_screens_flow) {
     press(flow, MenuKey::Down, 2);
     check(focused(flow) == "Online", "unten PLAY ONLINE");
     press(flow, MenuKey::Accept);
-    expect_dialog(flow, kServerDownText, "PLAY ONLINE");
+    check(flow.screen() == Screen::OnlineMenu, "PLAY ONLINE opens its own menu");
+    press(flow, MenuKey::Back);
+    check(focused(flow) == "Online", "and Back leads to where it came from");
     press(flow, MenuKey::Up);
     check(focused(flow) == "Options", "darüber OPTIONS");
     press(flow, MenuKey::Accept);

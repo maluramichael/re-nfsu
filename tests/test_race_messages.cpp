@@ -59,8 +59,8 @@ std::vector<Message> one_of_each() {
     RaceTable table;
     table.players[1] = result;
     table.players[3].emplace();
-    return {some_car(),          Entrant{2, "Boss", some_car()}, plan,  Loaded{},   StartSignal{123456},
-            LapReport{2, 98765}, FinishReport{result},           table, TableSeen{}};
+    return {some_car(),          Entrant{2, "Boss", some_car()}, plan,  Loaded{},    StartSignal{123456},
+            LapReport{2, 98765}, FinishReport{result},           table, TableSeen{}, RoomPlan{plan}};
 }
 
 RaceRules rules(int laps) {

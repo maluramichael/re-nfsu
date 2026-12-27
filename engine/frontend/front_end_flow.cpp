@@ -256,6 +256,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::LoadSave       ? kLoadSave
                                                           : kTuning;
     if (is_options_screen(screen)) name = options_.package(screen);
+    if (is_online_screen(screen)) name = OnlineScreens::package(screen);
     const Screen from = screen_;
     background_.reset();
     middle_.reset();
@@ -279,8 +280,9 @@ void FrontEndFlow::show(Screen screen) {
     screen_ = screen;
     log_line("Frontend: %s", name);
     if (screen == Screen::MainMenu) {
-        player_->set_focus(is_options_screen(from) ? object("Options")
-                                                   : player_->package().find_object(kQuickRaceButton));
+        player_->set_focus(is_options_screen(from)  ? object("Options")
+                           : is_online_screen(from) ? object("Online")
+                                                    : player_->package().find_object(kQuickRaceButton));
         show_main_description();
     } else if (screen == Screen::Profile) {
         profiles_.setup(*player_);
@@ -304,6 +306,9 @@ void FrontEndFlow::show(Screen screen) {
     } else if (screen == Screen::Credits) {
         // Das Paket setzt auch Leiste und Überschrift selbst.
         credits_.setup(*player_, language_);
+    } else if (is_online_screen(screen)) {
+        online_.set_data(&tracks_, &language_);
+        online_.setup(screen, *player_);
     } else if (is_options_screen(screen))
         options_.setup(screen, *player_, language_);
     else if (screen == Screen::ModeSelect)
@@ -552,6 +557,8 @@ void FrontEndFlow::type_char(char c) {
     if (!typing()) return;
     if (screen_ == Screen::LoadSave)
         load_save_result(load_save_.type(c, *player_));
+    else if (is_online_screen(screen_))
+        online_result(online_.type(c, *player_));
     else
         profile_result(profiles_.type(c, *player_));
 }
@@ -891,8 +898,8 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 options_.reset();
                 show(Screen::Options);
             } else if (object_hash == feng_hash("Online"))
-                // Das Spiel ginge zu MU_Online_NetworkLogin.fng; die Server gibt es nicht mehr.
-                open_dialog(kServerDownText, false);
+                // The original logs in first (MU_Online_NetworkLogin.fng). There are no accounts any more.
+                show(Screen::OnlineMenu);
             else if (object_hash == feng_hash("Customize") && career_.career() && !cars_.empty())
                 show(Screen::RideSelect);
             else if (object_hash == feng_hash("STATISTICS")) {
@@ -906,6 +913,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             for (const auto& [o, m] : mode_buttons_) {
                 if (player_->package().objects[o].hash != object_hash) continue;
                 mode_ = m;
+                online_car_ = false;
                 series_.clear();
                 show(cars_.empty() ? after_car() : Screen::CarSelect);
                 return;
@@ -983,7 +991,11 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::UgMagazineList:  // eigene Tasten (press_magazines)
         case Screen::UgReward:        // press_reward
-        case Screen::LoadSave:        // press_load_save
+        case Screen::OnlineMenu:      // press_online
+        case Screen::OnlineModes:
+        case Screen::OnlineGames:
+        case Screen::OnlineRoom:
+        case Screen::LoadSave:  // press_load_save
         case Screen::UgStats:
         case Screen::UgCover:  // Titelseite: nur Zurück (Zeile mit UgCover in press)
             break;             // eigene Tasten (press_options, press_profile)
@@ -1039,6 +1051,10 @@ void FrontEndFlow::press(MenuKey key) {
     }
     if (screen_ == Screen::LoadSave) {
         press_load_save(key);
+        return;
+    }
+    if (is_online_screen(screen_)) {
+        press_online(key);
         return;
     }
     if (is_options_screen(screen_)) {
@@ -1143,7 +1159,7 @@ void FrontEndFlow::press(MenuKey key) {
             else if (screen_ == Screen::UgChooseCar)
                 break;  // das erste Auto muss gewählt werden
             else if (screen_ == Screen::CarSelect)
-                show(Screen::ModeSelect);
+                show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
             else if (screen_ == Screen::Tuning)
                 show(Screen::CarSelect);
             else if (screen_ == Screen::Garage)
@@ -1264,6 +1280,11 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
             return profiles_.point(mouse, *player_);
         case Screen::LoadSave:
             return load_save_.point(mouse, *player_);
+        case Screen::OnlineMenu:
+        case Screen::OnlineModes:
+        case Screen::OnlineGames:
+        case Screen::OnlineRoom:
+            return online_.point(screen_, mouse, *player_);
         case Screen::UgMagazineList:
             return magazines_.point(mouse, *player_);
         case Screen::Garage: {
@@ -1339,6 +1360,7 @@ void FrontEndFlow::update(float dt_ms) {
     player_->update(dt_ms);
     if (screen_ == Screen::Profile) profiles_.update(dt_ms, *player_);
     if (screen_ == Screen::LoadSave) load_save_.update(dt_ms, *player_);
+    if (is_online_screen(screen_)) online_.update(screen_, dt_ms, *player_);
     if (screen_ == Screen::Credits) credits_.update(dt_ms, *player_);
     handle_notifications();
     show_performance();

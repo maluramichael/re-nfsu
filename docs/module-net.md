@@ -5,7 +5,7 @@ Two parts, both with our own protocols, not compatible with the original's onlin
 - **Lobby server** (`nfsu-lobby`): shows who hosts and introduces players to each other. It never carries race traffic.
 - **Connection between games**: the race itself runs directly between the players, over the internet by IP address or on the LAN.
 
-What is still open: the menu with host list and lobby (NFS-6442). Until then a race starts from the command line, see [The race](#the-race).
+A race starts from [the menu](#the-menu) or from the command line, see [The race](#the-race).
 
 # Games over the network
 
@@ -47,6 +47,37 @@ Message types of the original, number = first byte (names at 0x6bd5b0, handler o
 | 7 | R_BI_DRIVERFINISH | | |
 
 The host waits in state 1 until every player has reported state 3 (0x546b0a), and in state 4 until every one has reported state 6 (0x546a7d). Two seconds later it sets the start time with a margin for the slowest connection (0x5469aa) and goes to state 6. A position carries the time of its sender, an older one than the last is dropped (0x5470b4).
+
+## The menu
+
+PLAY ONLINE uses the original packages. The online service of the original had accounts, chat, friends and rankings; we have none of that, so these parts of the pages stay hidden.
+
+| Page | Package | What it does |
+|---|---|---|
+| Menu | `MU_OnlineMenu.fng` | Create Game, Join Game, SELECT CAR, JOIN IP ADDRESS; shows the own reputation |
+| Modes | `MU_OnlineGameModeSelect.fng` | circuit, sprint, drag, drift, lap knockout |
+| Games | `MU_OnlineGameRoom.fng` | hosts of the LAN first, then those of the lobby server: name, mode, connection, players |
+| Room | `MU_Online4PlayerGameDialogueBox.fng` | who is there with reputation, car and latency; the host chooses track and laps and starts |
+
+- **Create Game** opens the port 3658 (or `-net-port`), answers on the LAN and registers at the lobby server. A start needs a second player.
+- **Join Game** asks the LAN and the lobby server at the same time. A game that both know is shown once, as LAN. Only games of the same version are listed. If the server does not answer, the page says so with the text of the original, and the LAN still works.
+- **JOIN IP ADDRESS** takes `a.b.c.d` or `a.b.c.d:port`, typed in the row.
+- After the race the menu comes back.
+
+**The lobby server is a setting:** `lobby = <host>[:port]` in `nfsu.ini`, `-lobby` on the command line, "Lobby server" in the launcher. `none` asks no server. Hidden runs ask none unless `-lobby` is given, and look for LAN games on this computer only.
+
+Assumptions: every track is open online, the limits of the latency bars are ours, "MODE" as the title of a column and "JOIN IP ADDRESS" are our texts, and which script lights which row is read from the names in the packages.
+
+## Online reputation
+
+The rule of the original needs no server, only the reputation and the place of every player (`Speed.exe` 1.4, 0x438b60, called from 0x43d8c0, sum of the others 0x43da30). `engine/game/online_reputation.*` has it, the player tells the own reputation with the car.
+
+- **The winner** gets a tenth of what the others have together, at most 10,000, times a factor for the laps. Only who reached the finish wins points.
+- **The others** lose by their place, but only if somebody else has finished.
+- The value stays between 100 and 99,999,999. It is part of the profile (`onlinereputation` in the save) and booked when the player leaves the results, which have a page for it (0x497aaf to 0x497b58).
+- **Magazines** `MAGAZINE_TASK_13` to `16` come at 500, 1,000, 2,500 and 5,000 points (0x51b720, called from 0x4aba58).
+
+Different from the original: the bonus for 19 of the tracks (+0.1 to +0.4 on the factor) is missing, because its table is only in the program. Assumptions: a new profile starts at 100, and who leaves during the race keeps the points. Every game books its own points, so a player can cheat with them.
 
 ## The race
 
@@ -103,15 +134,16 @@ No traffic and no computer opponents, because every game would compute them diff
 
 | Kind | Direction | Content |
 |---|---|---|
-| 1 CarDescription | player to host | car, paint, rims, levels, parts |
+| 1 CarDescription | player to host | car, paint, rims, levels, parts, online reputation |
 | 2 Entrant | host to all | number, name, car of a player |
-| 3 RacePlan | host to all | track, laps, mode, direction, knockout, difficulty, seed |
+| 3 RacePlan | host to all | track, laps, mode, direction, knockout, sprint, difficulty, seed |
 | 4 Loaded | player to host | |
 | 5 StartSignal | host to all | time on the clock of the host |
 | 6 LapReport | player to host | lap, time since GO |
 | 7 FinishReport | player to host | how it ended, time, best lap, points, top speed, shifts |
 | 8 RaceTable | host to all | the same per player with the place, and whether it is complete |
 | 9 TableSeen | player to host | so the host knows when he can go |
+| 10 RoomPlan | host to all | what the host has chosen so far, before the start |
 
 The state packet has the times for the clock and, while the race runs, the car. Times are in ticks of 0.00025 s, the clock of the original. Every number has a range; a packet with a value outside or not a number is dropped. Names of cars and parts take letters, digits and underscores only.
 
@@ -161,7 +193,7 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 
 - `LanSearch` asks 255.255.255.255:3658 every second and lists the hosts that answer; after 4 s without an answer a host disappears. The system sends the broadcast to one network card only, so with several networks direct IP is the safe way.
 - `parse_address` reads `a.b.c.d` or `a.b.c.d:port`. Names are not looked up, IPv6 is not supported.
-- A host behind a router needs UDP 3658 forwarded, or the introduction by the lobby server (NFS-6442).
+- A host behind a router needs UDP 3658 forwarded, or the introduction by the lobby server.
 
 ## Use
 
@@ -181,9 +213,14 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 | Places | `engine/netrace/race_referee.*` |
 | One race over the network | `engine/netrace/net_race.*`, `engine/game/race_simulation_remote.cpp`, `remote_car.*`, `engine/physics/vehicle_motion.*` |
 | Switches, waiting for players | `app/net_play.*`, `app/race_net.cpp` |
+| Pages of PLAY ONLINE | `engine/frontend/online_screens.*`, `online_flow.cpp` |
+| Between the pages and the network | `app/online_play.*`, `app/net_line.h` |
+| The game's side of the lobby server | `engine/netrace/lobby_client.*`, `engine/platform/host_lookup*` |
+| Reputation | `engine/game/online_reputation.*` |
 | Bad line on purpose | `engine/netrace/bad_line.h` |
 | Tests of the connection, one with a second process | `tests/test_game_session.cpp`, `tests/net_peer/` |
 | Tests of the race, one with the whole program twice | `tests/test_race_messages.cpp`, `tests/test_net_race.cpp`, `tests/test_net_race_posix.cpp` |
+| Tests of the menu, one with two whole programs and a lobby server in the test | `tests/test_online_menu.cpp`, `tests/test_lobby_client.cpp`, `tests/test_online_reputation.cpp`, `tests/test_online_play_posix.cpp` |
 
 # Lobby server
 
@@ -242,5 +279,3 @@ Environment variables or command line (the command line wins, `nfsu-lobby -help`
 - Check a running server: `uv run --no-project python -I lobby_server/probe.py <host> [port]` (registers a session, reads the list, asks for an introduction, unregisters).
 
 No credentials in the repository.
-
-The address of the lobby server becomes a setting of the game with NFS-6442.

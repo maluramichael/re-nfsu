@@ -43,6 +43,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 |---|---|---|
 | (box) | Game folder | `-data` |
 | Game | Skip intro movies | `skip_intro` (`-skipintro`, `-intro`) |
+| Online | Lobby server | `lobby` = `<host>[:port]` or `none` ([module-net.md](module-net.md#the-menu)) |
 | Game | Traffic as in the original | `traffic` = `original` or `off` |
 | Game | Quick race with several tracks | `multi_track` = `0` or `1` ([frontend/quick-race.md](frontend/quick-race.md)) |
 | Game | Transmission, Stability control, Shift assist, Speedometer units, Drive camera, Jump camera, Drag cameras, Track line (drag) | `transmission`, `stability_control`, `shift_assist`, `speed_units`, `drive_camera`, `jump_camera`, `drag_cameras`, `drag_track_line` |
@@ -70,7 +71,7 @@ Notes:
 - With `-background`, `-shot`, `-quit` or `-turbo` the engine does not read `nfsu.ini`. "Pass display and intro too" then passes `-window`, `-res`, `-integer`, `-borders` and `-skipintro` or `-intro`, and `-traffic 0` if traffic is off.
 - Keys are captured as Windows key codes and written with the engine's names, so a German layout keeps its keys. Escape ends the capture; the page's reset button brings the defaults back, Escape included.
 
-There are no mods and no online page, the engine has no mod interface and the lobby is chosen in the game.
+There are no mods and no online page, the engine has no mod interface and games are chosen in the menu of the game.
 
 ## Switches for runs without a mouse
 

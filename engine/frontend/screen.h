@@ -34,20 +34,29 @@ enum class Screen {
     UgReward,     // unique part from TJ or Samantha after a won event (reward_screens.h)
     LoadSave,     // save games of the profile (load_save_screen.h)
     RaceOptions,  // options of the quick race (MU_QuickRaceOptions_PC)
+    OnlineMenu,   // PLAY ONLINE (online_screens.h)
+    OnlineModes,  // race to host
+    OnlineGames,  // list of games to join
+    OnlineRoom,   // the players wait for the host
 };
 
 // Name für Logzeilen.
 inline const char* screen_name(Screen s) {
     static const char* const kNames[] = {
-        "MainMenu",       "ModeSelect", "TrackSelect", "CarSelect",   "Tuning",          "UgMenu",      "UgMap",
-        "UgBriefing",     "UgShop",     "UgRank",      "UgStats",     "UgExplained",     "UgChooseCar", "UgMagazine",
-        "UgMagazineList", "UgCover",    "Options",     "OptionsList", "OptionsControls", "OptionsTrax", "OptionsHud",
-        "RideSelect",     "Garage",     "Profile",     "Credits",     "UgReward",        "LoadSave",    "RaceOptions"};
+        "MainMenu",       "ModeSelect",  "TrackSelect", "CarSelect",   "Tuning",          "UgMenu",      "UgMap",
+        "UgBriefing",     "UgShop",      "UgRank",      "UgStats",     "UgExplained",     "UgChooseCar", "UgMagazine",
+        "UgMagazineList", "UgCover",     "Options",     "OptionsList", "OptionsControls", "OptionsTrax", "OptionsHud",
+        "RideSelect",     "Garage",      "Profile",     "Credits",     "UgReward",        "LoadSave",    "RaceOptions",
+        "OnlineMenu",     "OnlineModes", "OnlineGames", "OnlineRoom"};
     return kNames[static_cast<int>(s)];
 }
 
 inline bool is_career_screen(Screen s) {
     return s == Screen::UgMenu || s == Screen::UgMap || s == Screen::UgBriefing || s == Screen::UgShop;
+}
+
+inline bool is_online_screen(Screen s) {
+    return s == Screen::OnlineMenu || s == Screen::OnlineModes || s == Screen::OnlineGames || s == Screen::OnlineRoom;
 }
 
 inline bool is_options_screen(Screen s) {

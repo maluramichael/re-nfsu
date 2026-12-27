@@ -31,6 +31,8 @@ struct DragStats {
     int top_speed_kmh = 0;
     int perfect = 0, shifts = 0;
 };
+// Race between games: the points of online reputation won or lost (0x497aaf), on the same page.
+void fill_reputation(PackagePlayer& player, int change);
 void fill_drag_stats(PackagePlayer& player, const DragStats& stats);
 
 // Abrechnung der Style-Punkte eines Rennens (StyleAnimator.fng 0x49f8b0) und der Hinweis auf Freigeschaltetes

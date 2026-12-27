@@ -13,6 +13,7 @@
 #include "gfx/car_environment.h"
 #include "gfx/texture_cache.h"
 #include "mode.h"
+#include "online_play.h"
 #include "scene/car_model.h"
 #include "scene/fe_scene.h"
 
@@ -52,6 +53,7 @@ private:
 
     Context& ctx_;
     frontend::FrontEnd menu_;
+    OnlinePlay online_;
     float key_timer_ = 1.5f;
     // Auto der Autowahl und Garage, erst beim ersten Bedarf geladen.
     std::unique_ptr<TextureCache> car_textures_;

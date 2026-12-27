@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "core/log.h"
+#include "frontend/feng_text.h"
 #include "game/career_race.h"
 
 namespace nfsu::frontend {
@@ -161,6 +162,8 @@ void ResultsFlow::show_results() {
 void ResultsFlow::refresh() {
     if (page_ == Page::Results) fill_results();
     if (page_ == Page::DragStats) fill_drag_stats(*screen_, race_drag_stats(sim_, run_, stats_racer_, player_));
+    if (reputation_ && (page_ == Page::Reputation || (page_ == Page::DragStats && stats_racer_ == 0)))
+        fill_reputation(*screen_, *reputation_);
 }
 
 void ResultsFlow::fill_results() {
@@ -177,8 +180,25 @@ void ResultsFlow::show_drag_stats(size_t racer) {
     const DragStats s = race_drag_stats(sim_, run_, racer, player_);
     open_screen("PostRaceStats.fng");
     fill_drag_stats(*screen_, s);
+    if (reputation_ && racer == 0) fill_reputation(*screen_, *reputation_);
     log_line("Rennen: Statistik %s %s, Höchsttempo %d km/h, %d von %d Schaltungen perfekt",
              sim_.racer(racer).car.c_str(), s.time.c_str(), s.top_speed_kmh, s.perfect, s.shifts);
+}
+
+// The page of the drag statistics with only the name, the place and the points: the rest needs a drag race.
+void ResultsFlow::show_reputation() {
+    page_ = Page::Reputation;
+    shown_for_ = 0;
+    open_screen("PostRaceStats.fng");
+    DragStats own;
+    own.name = player_;
+    own.place = sim_.race().racer(0).position;
+    fill_drag_stats(*screen_, own);
+    for (int row = 1; row <= 5; ++row)
+        for (const char* part : {"DataName_", "Data_"}) show_named(*screen_, part + std::to_string(row), false);
+    for (const char* arrow : {"mouse_over_L", "mouse_over_R"}) show_named(*screen_, arrow, false);
+    fill_reputation(*screen_, *reputation_);
+    log_line("Race: online reputation %+d", *reputation_);
 }
 
 void ResultsFlow::show_standings() {
@@ -336,6 +356,10 @@ std::optional<ResultsExit> ResultsFlow::update(const ResultsKeys& keys, float dt
         if (!keys.accept && !keys.back && !pilot) return std::nullopt;
         if (page_ == Page::Results && sim_.drag()) {
             show_drag_stats(0);
+            return std::nullopt;
+        }
+        if (page_ == Page::Results && reputation_) {
+            show_reputation();
             return std::nullopt;
         }
         if (run_ && page_ != Page::Standings && run_->is_tournament())

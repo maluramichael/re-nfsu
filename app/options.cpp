@@ -58,7 +58,7 @@ const char* usage() {
            "[-reverse]\n"
            "          [-event circuit|sprint|knockout|freerun|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys "
-           "accept,mouse:X:Y,click:X:Y]\n"
+           "accept,wait,mouse:X:Y,click:X:Y]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-renderer auto|d3d9|opengl] [-look original|enhanced]\n"
@@ -69,7 +69,8 @@ const char* usage() {
            "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold] [-showcase-nomusic] | -showcase-record "
            "<video.mp4>]\n"
            "          [-net-host <players> | -net-join <ip[:port]>] [-net-port <n>] [-net-name <name>] "
-           "[-net-line <ms>,<percent lost>]";
+           "[-net-line <ms>,<percent lost>]\n"
+           "          [-lobby <host[:port]>|none]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -79,6 +80,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
         s.display.width = 1024;
         s.display.height = 768;
         s.display.integer_scale = false;
+        s.lobby = kNoLobby;  // hidden runs only ask a server they are told to
     } else {
         load_settings(ini_path, s);
     }
@@ -96,6 +98,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
     if (const auto renderer = render::parse_backend(opt.renderer)) s.display.renderer = *renderer;
     if (const auto look = render::parse_look(opt.look)) s.display.look = *look;
     if (opt.skip_intro >= 0) s.skip_intro = opt.skip_intro != 0;
+    if (!opt.lobby.empty()) s.lobby = opt.lobby;
     if (!opt.language.empty()) s.language = opt.language;
     return s;
 }
@@ -241,7 +244,12 @@ Options parse_options(int argc, char** argv) {
             o.net_port = std::atoi(value().c_str());
         else if (a == "-net-name")
             o.net_name = value();
-        else if (a == "-net-line")
+        else if (a == "-lobby") {
+            o.lobby = value();
+            if (!is_lobby_setting(o.lobby))
+                throw std::runtime_error("-lobby takes a server like example.org:26191 or none\n" +
+                                         std::string(usage()));
+        } else if (a == "-net-line")
             read_net_line(value(), o);
         else if (a == "-event-id")
             o.event_id = std::atoi(value().c_str());

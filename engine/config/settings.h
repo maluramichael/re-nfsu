@@ -15,6 +15,7 @@
 //   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
 //   multi_track = 1 | 0                              quick race with several tracks in a row (default 0)
 //   cheats     = 1 | 0                               teleporter for testers in the F10 menu (default 0)
+//   lobby      = <host[:port]> | none               server with the list of games for PLAY ONLINE
 //   language   = auto | English | French | ...        texts, speech and movies (core/language.h), default auto
 // Dazu die Schlüssel des OPTIONS-Menüs (Ton, Spiel, Belegung): config/game_options.h.
 #include <string>
@@ -37,15 +38,22 @@ struct DisplaySettings {
     render::Look look = render::Look::Original;
 };
 
+constexpr const char* kDefaultLobby = "games.devnetik.de:26191";
+constexpr const char* kNoLobby = "none";
+
 struct Settings {
     DisplaySettings display;
     bool skip_intro = true;
-    bool traffic = true;            // traffic = original
-    bool multi_track = false;       // seventh mode of the quick race: a series of 3 to 8 races
-    bool cheats = false;            // teleporter in the internal menu
+    bool traffic = true;       // traffic = original
+    bool multi_track = false;  // seventh mode of the quick race: a series of 3 to 8 races
+    bool cheats = false;       // teleporter in the internal menu
+    std::string lobby = kDefaultLobby;
     std::string language = "auto";  // of the copy, or one of core/language.h
     GameOptions options;
 };
+
+// "host", "host:port" or "none".
+[[nodiscard]] bool is_lobby_setting(const std::string& value);
 
 // Splits "key = value" and drops a comment. false for empty and comment lines.
 bool split_setting_line(std::string line, std::string& key, std::string& value);

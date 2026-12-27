@@ -22,6 +22,7 @@
 #include "assets/track_data.h"
 #include "game/car_customization.h"
 #include "game/magazine_cover.h"
+#include "game/online_reputation.h"
 #include "game/quick_race.h"
 #include "game/race_records.h"
 #include "game/race_stats.h"
@@ -180,6 +181,11 @@ public:
     QuickRaceSettings& quick_race() { return quick_race_; }
     void add_style_points(int points) { style_points_ = style_points_ + points < 0 ? 0 : style_points_ + points; }
 
+    // Online reputation (game/online_reputation.h). Setting it also gives the magazines it has earned. Not part of a
+    // career: a new one keeps it, but wins the magazines again.
+    int online_reputation() const { return online_reputation_; }
+    void set_online_reputation(int points);
+
     float spent() const { return spent_; }
     float cash() const { return cash_; }
     float earned() const { return earned_; }
@@ -217,6 +223,7 @@ private:
     std::string car_;
     int difficulty_ = 1;
     int style_points_ = 0;
+    int online_reputation_ = kLowestReputation;
     uint32_t magazines_ = 0, announce_ = 0;  // ein Bit je Platz
     std::shared_ptr<const MagazineCoverData> covers_;
     std::map<int, MagazineCover> cover_of_;  // je Platz

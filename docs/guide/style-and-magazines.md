@@ -80,5 +80,5 @@ The covers are only to look at, nothing else depends on them (C). What each one 
 - **15, Option:** needs one star. Two or three visual parts are enough (W, G, P).
 - **19, DUB:** the unique hood, rims, spoiler and vinyl from Samantha, everything else at level 3 (E). After a trade look again whether all of it is still on the car.
 - **20 to 23, records on hard:** one track of each kind is enough (E). For the drag, shift cleanly, keep the nitrous for fifth gear and watch the engine heat (G).
-- **24 to 27, online:** they need the official online service (C, W).
+- **24 to 27, online:** in the original they need the official online service (C, W). Here races between players over PLAY ONLINE earn the reputation ([module-net.md](../module-net.md#online-reputation)).
 - **28, Racer X:** the PlayStation 2 guide describes one more cover, for a race against "Racer X" on Market Street after the career (C, G). The files of the PC game have 27 (E).

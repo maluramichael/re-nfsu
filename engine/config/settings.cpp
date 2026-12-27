@@ -1,5 +1,6 @@
 #include "config/settings.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -19,7 +20,7 @@ std::string trim(const std::string& s) {
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
            k == "renderer" || k == "look" || k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" ||
-           k == kSongsKey || k == "multi_track" || find_option_field(k) != nullptr;
+           k == kSongsKey || k == "multi_track" || k == "lobby" || find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {
@@ -39,6 +40,8 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
         s.cheats = value == "1";
     else if (key == "traffic" && (value == "original" || value == "off"))
         s.traffic = value == "original";
+    else if (key == "lobby" && is_lobby_setting(value))
+        s.lobby = value;
     else if (key == "language" && (value == "auto" || find_language(value)))
         s.language = value == "auto" ? "auto" : find_language(value)->name;
     else
@@ -47,6 +50,19 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
 }
 
 }  // namespace
+
+bool is_lobby_setting(const std::string& value) {
+    const size_t colon = value.find(':');
+    const std::string host = value.substr(0, colon);
+    const auto allowed = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+    };
+    if (host.empty() || host.size() > 253 || !std::all_of(host.begin(), host.end(), allowed)) return false;
+    if (colon == std::string::npos) return true;
+    const std::string port = value.substr(colon + 1);
+    const bool number = !port.empty() && port.size() <= 5 && port.find_first_not_of("0123456789") == std::string::npos;
+    return number && std::atoi(port.c_str()) >= 1 && std::atoi(port.c_str()) <= 65535;
+}
 
 bool split_setting_line(std::string line, std::string& key, std::string& value) {
     const size_t c = line.find_first_of("#;");
@@ -103,6 +119,7 @@ std::string format_settings(const Settings& s, const std::string& previous) {
                   s.skip_intro ? 1 : 0, s.traffic ? "original" : "off", s.multi_track ? 1 : 0, s.cheats ? 1 : 0,
                   s.language.c_str());
     std::string out = buf;
+    out += "lobby = " + s.lobby + "\n";
     for (const OptionField& f : option_fields())
         out += std::string(f.key) + " = " + option_value(s.options, f.key) + "\n";
     out += std::string(kSongsKey) + " = " + option_value(s.options, kSongsKey) + "\n";

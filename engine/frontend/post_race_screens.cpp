@@ -1,6 +1,7 @@
 #include "frontend/post_race_screens.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <numeric>
 
 #include "frontend/feng_text.h"
@@ -13,6 +14,9 @@ constexpr uint32_t kPointsEarned = 0x5cf5f8bd;  // "Points Earned:" (0x49ae59)
 constexpr uint32_t kTotalPoints = 0x8cc45ab2;   // "Total Points:" (0x49af07)
 constexpr uint32_t kStyleReward = 0x6a765215;   // "Style Reward" (0x49eb40)
 constexpr uint32_t kUnlocked = 0x32f16f00;      // "Congratulations!^You have unlocked...^%s" (0x49eaea)
+constexpr uint32_t kRepWon = 0x2d609c3d;        // "REP WON:"
+constexpr uint32_t kRepLost = 0xd96e1caa;       // "REP LOST:"
+constexpr uint32_t kRepEven = 0x89beadc5;       // "REP: BROKE EVEN"
 constexpr float kBarLeft = -180.0f;             // 0x49f8b0 +0x18: linke Kante des Belohnungsbalkens
 constexpr float kBarWidth = 406.0f;             // +0x14
 
@@ -76,6 +80,16 @@ void fill_drag_stats(PackagePlayer& p, const DragStats& s) {
     set_named_text(p, "Data_5", std::to_string(s.shifts ? s.perfect * 100 / s.shifts : 0) + " %");
     set_named_text(p, "RacerName", s.name);
     set_named_text(p, "RaceFinishedPosition", s.place > 0 ? std::to_string(s.place) : "-");
+}
+
+void fill_reputation(PackagePlayer& p, int change) {
+    const int title = find_named(p, "Rep_WonLoss_Data_Title"), data = find_named(p, "Rep_WonLoss_Data");
+    show_named(p, "ONLINE_REP_GROUP", true);
+    if (title < 0 || data < 0) return;
+    p.set_visible(title, true);
+    p.set_visible(data, change != 0);
+    p.set_label(title, change > 0 ? kRepWon : change < 0 ? kRepLost : kRepEven);
+    p.set_text(data, widen(std::to_string(std::abs(change))));
 }
 
 int StyleResult::sum() const {

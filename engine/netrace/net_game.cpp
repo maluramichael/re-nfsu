@@ -105,6 +105,8 @@ void NetGame::from_player(uint8_t player, const Message& message) {
         if (plan_) return;
         p->car = *car;
         p->described = true;
+        send_entrants();
+        if (room_) send(RoomPlan{*room_});
     } else if (std::holds_alternative<Loaded>(message)) {
         p->loaded = true;
     } else if (std::holds_alternative<TableSeen>(message)) {
@@ -119,6 +121,8 @@ void NetGame::from_player(uint8_t player, const Message& message) {
 void NetGame::from_host(const Message& message) {
     if (const auto* entrant = std::get_if<Entrant>(&message)) {
         joined(entrant->player, entrant->name, &entrant->car);
+    } else if (const auto* room = std::get_if<RoomPlan>(&message)) {
+        room_ = room->plan;
     } else if (const auto* plan = std::get_if<RacePlan>(&message)) {
         if (plan_ || !self_ || !players_.at(*self_)) return;
         for (std::optional<NetPlayer>& p : players_)
@@ -175,10 +179,21 @@ bool NetGame::ready() const {
 void NetGame::announce(const RacePlan& plan) {
     if (!host_ || plan_ || !ready()) return;
     host_->set_open(false);
-    for (size_t i = 0; i < players_.size(); ++i)
-        if (const std::optional<NetPlayer>& p = players_[i]) send(Entrant{static_cast<uint8_t>(i), p->name, p->car});
+    send_entrants();
     send(plan);
     plan_ = plan;
+}
+
+void NetGame::send_entrants() {
+    for (size_t i = 0; i < players_.size(); ++i)
+        if (const std::optional<NetPlayer>& p = players_[i]; p && p->described)
+            send(Entrant{static_cast<uint8_t>(i), p->name, p->car});
+}
+
+void NetGame::set_room(const RacePlan& plan) {
+    if (!host_ || plan_) return;
+    room_ = plan;
+    send(RoomPlan{plan});
 }
 
 void NetGame::send_loaded_when_ready() {

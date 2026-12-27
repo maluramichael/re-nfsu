@@ -360,7 +360,7 @@ void RaceSession::update_pause(float dt) {
             request(request_);
             break;
         case frontend::PauseAction::Leave:
-            request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
+            request(request_.career ? leave_career_race(ctx_) : menu_after_race(ctx_));
             break;
         case frontend::PauseAction::Quit:
             request(ModeRequest{"quit", "", false, false});
@@ -492,7 +492,7 @@ void RaceSession::update(float dt) {
     const bool back = ctx_.window.key_down(VK_BACK);
     if (back && !back_held_ && from_menu_) {
         // Rücktaste verlässt das Rennen: in der Karriere eine Niederlage.
-        request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
+        request(request_.career ? leave_career_race(ctx_) : menu_after_race(ctx_));
     }
     back_held_ = back;
 

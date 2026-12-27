@@ -11,7 +11,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen; Funktionsname
 | Knopf | Hier |
 |---|---|
 | OPTIONS | Optionen (unten) |
-| PLAY ONLINE | Meldung 0xd97a0791 "The master server is currently down. Please try again later." (die Server gibt es nicht mehr; Wahl des Textes ist unsere) |
+| PLAY ONLINE | host, list of games, join by address ([module-net.md](../module-net.md#the-menu)) |
 | STATISTICS | `MU_UG_StatsScreen.fng` (`frontend/karriere-bildschirme.md`, Statistik) |
 | CUSTOMIZE RIDE | Garage (`module-garage.md`); ohne Karrieredaten dieselbe Meldung |
 

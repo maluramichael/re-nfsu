@@ -21,6 +21,7 @@
 #include "frontend/menu_key.h"
 #include "frontend/menu_mouse.h"
 #include "frontend/menu_requests.h"
+#include "frontend/online_screens.h"
 #include "frontend/options_screens.h"
 #include "frontend/profile_screens.h"
 #include "frontend/rank_screen.h"
@@ -100,7 +101,7 @@ public:
     // Namenseingabe: true, solange Zeichen (type_char) statt Menütasten zählen; links/rechts bewegen die Schreibmarke.
     bool typing() const {
         return !dialog_ && ((screen_ == Screen::Profile && profiles_.typing()) ||
-                            (screen_ == Screen::LoadSave && load_save_.typing()));
+                            (screen_ == Screen::LoadSave && load_save_.typing()) || online_.typing());
     }
     void type_char(char c);
     bool take_quit_request() { return std::exchange(quit_, {}); }
@@ -138,6 +139,13 @@ public:
     // OPTIONS, TRAILERS: the movie the player chose; the app plays it and comes back with open_trailers().
     std::optional<std::string> take_trailer() { return options_.take_trailer(); }
     void open_trailers();
+
+    // PLAY ONLINE (online_screens.h). The app tells every frame what there is and takes what the player wants.
+    void set_online(OnlineView view) { online_.set_view(std::move(view)); }
+    std::vector<OnlineRequest> take_online_requests() { return online_.take_requests(); }
+    void open_online();                    // after a race between games
+    void online_failed(uint32_t message);  // hosting, joining or the room came to an end
+    CarPartChoices ride_parts() const;     // of the chosen car, from CUSTOMIZE RIDE
     const LoadSaveScreen& load_save() const { return load_save_; }
     // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
@@ -228,6 +236,8 @@ private:
     void profile_result(const ProfileScreens::Outcome& outcome);
     std::u16string text_of(uint32_t label) const;
     void press_options(MenuKey key);
+    void press_online(MenuKey key);
+    void online_result(const OnlineScreens::Outcome& outcome);
     void show_main_description();
     void show_tuning();
     void change_level(int step);
@@ -272,6 +282,8 @@ private:
     std::shared_ptr<const CarRatings> ratings_;  // for the bars, shared with garage_
     ProfileScreens profiles_;
     LoadSaveScreen load_save_;
+    OnlineScreens online_;
+    bool online_car_ = false;  // the car selection was opened from PLAY ONLINE
     CreditsScreen credits_;
     RankScreen rank_;
     StatsScreen stats_;

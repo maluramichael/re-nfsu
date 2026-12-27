@@ -44,6 +44,8 @@ template <>
 constexpr uint8_t kTypeOf<RaceTable> = 8;
 template <>
 constexpr uint8_t kTypeOf<TableSeen> = 9;
+template <>
+constexpr uint8_t kTypeOf<RoomPlan> = 10;
 
 void write(FieldWriter& w, const CarDescription& c) {
     w.text(c.car);
@@ -57,6 +59,7 @@ void write(FieldWriter& w, const CarDescription& c) {
         w.u8(c.parts[i].first);
         w.u32(c.parts[i].second);
     }
+    w.u32(c.reputation);
 }
 
 void read(FieldReader& r, CarDescription& c) {
@@ -70,7 +73,8 @@ void read(FieldReader& r, CarDescription& c) {
         const uint8_t slot = r.u8();
         c.parts.emplace_back(slot, r.u32());
     }
-    if (c.car.empty()) r.reject();
+    c.reputation = r.u32();
+    if (c.car.empty() || c.reputation > uint32_t{kHighestReputation}) r.reject();
 }
 
 void write(FieldWriter& w, const Entrant& e) {
@@ -91,6 +95,7 @@ void write(FieldWriter& w, const RacePlan& p) {
     w.u8(static_cast<uint8_t>(p.mode));
     w.u8(p.reverse ? 1 : 0);
     w.u8(p.knockout ? 1 : 0);
+    w.u8(p.sprint ? 1 : 0);
     w.u8(p.difficulty);
     w.u32(p.seed);
 }
@@ -101,9 +106,18 @@ void read(FieldReader& r, RacePlan& p) {
     p.mode = r.one_of<DriveMode::Drift>();
     p.reverse = r.flag();
     p.knockout = r.flag();
+    p.sprint = r.flag();
     p.difficulty = r.up_to(kMaxDifficulty);
     p.seed = r.u32();
     if (p.laps == 0) r.reject();
+}
+
+void write(FieldWriter& w, const RoomPlan& room) {
+    write(w, room.plan);
+}
+
+void read(FieldReader& r, RoomPlan& room) {
+    read(r, room.plan);
 }
 
 void write(FieldWriter& /*w*/, const Loaded& /*message*/) {}

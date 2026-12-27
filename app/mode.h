@@ -49,6 +49,7 @@ struct Context {
     std::shared_ptr<CareerStore> sandbox{};  // NOLINT(readability-redundant-member-init)
     // race between games (app/net_play.h), from the first wait until the next menu
     std::shared_ptr<NetPlay> net{};  // NOLINT(readability-redundant-member-init)
+    double now = 0;                  // s, the time Context::net gets
 };
 
 struct ModeRequest {
@@ -70,6 +71,7 @@ struct ModeRequest {
     bool career = false;
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt
     bool open_garage = false;    // menu: into the career garage, after its first movie
+    bool online = false;         // menu: back in PLAY ONLINE after a race between games
     bool trailers = false;       // menu: back in OPTIONS, TRAILERS after one was played
     // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then. "disclaimer" has a then too.
     std::vector<std::string> movies{};

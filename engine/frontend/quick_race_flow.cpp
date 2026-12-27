@@ -81,6 +81,7 @@ bool FrontEndFlow::track_locked() const {
 
 // Several tracks need the number of races and laps before the first track is chosen, so the options come first there.
 Screen FrontEndFlow::after_car() const {
+    if (online_car_) return Screen::OnlineMenu;
     return mode_ == RaceMode::SeveralTracks ? Screen::RaceOptions : Screen::TrackSelect;
 }
 
@@ -213,10 +214,7 @@ void FrontEndFlow::start_quick_race() {
     r.car = car();
     r.levels = levels_;
     r.options = quick_race().of(mode_);
-    if (const Career* c = career_.career()) {
-        const auto ride = c->garage().rides.find(car());
-        if (ride != c->garage().rides.end()) r.parts = ride->second;
-    }
+    r.parts = ride_parts();
     if (mode_ == RaceMode::SeveralTracks && !series_.empty()) {
         r.series = series_;
         r.track_id = series_.front().track;

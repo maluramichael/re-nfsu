@@ -24,7 +24,7 @@ Part of the [guide to the original game](README.md). Letters in brackets name th
 
 **Where is my saved game?** On Windows XP, W names the folder "NFS Underground" below the application data for all users. This engine keeps its own profiles and never writes there ([karriere.md](../race/karriere.md), German).
 
-**Does the online mode still work?** The original needed an EA account and EA's servers, and the manual allows EA to end the service (M). The guides are from 2003 and 2004 and cannot say what became of it. This engine has its own ([module-net.md](../module-net.md)).
+**Does the online mode still work?** The original needed an EA account and EA's servers, and the manual allows EA to end the service (M). The guides are from 2003 and 2004 and cannot say what became of it. This engine has its own behind PLAY ONLINE: LAN, direct IP and a list of games ([module-net.md](../module-net.md#the-menu)).
 
 **Which starting car?** The Miata for corners and drift, the Neon for top speed (C, W). More: [cars.md](cars.md).
 

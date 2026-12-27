@@ -337,6 +337,13 @@ void Career::award_task_magazines() {
     const unsigned visual = parts_ ? visual_magazines(*parts_, garage_.career) : 0u;
     for (int level = 1; level <= 4; ++level)
         if (visual >> (level - 1) & 1u) grant_magazine(kMagazineRaceSlots - 1 + 4 + level);
+    set_online_reputation(online_reputation_);  // a new career has lost them, the reputation has not
+}
+
+void Career::set_online_reputation(int points) {
+    online_reputation_ = std::clamp(points, kLowestReputation, kHighestReputation);
+    const int earned = reputation_magazines(online_reputation_);
+    for (int level = 1; level <= earned; ++level) grant_magazine(kMagazineRaceSlots - 1 + 12 + level);
 }
 
 int Career::new_magazine() const {
@@ -371,6 +378,7 @@ std::string Career::save() const {
     if (garage_movie_seen_) body << "garagemovie 1\n";
     if (pending_reward_) body << "reward " << pending_reward_ << "\n";
     if (style_points_) body << "style " << style_points_ << "\n";
+    if (online_reputation_ != kLowestReputation) body << "onlinereputation " << online_reputation_ << "\n";
     if (magazines_) body << "magazines " << magazines_ << " " << announce_ << "\n";
     for (const auto& [slot, c] : cover_of_) {
         const CoverChoice& k = c.choice;
@@ -399,6 +407,7 @@ bool Career::load(const std::string& text) {
     float cash = 0, earned = 0, spent = 0;
     std::string car, status, bought, levels;    // bought und levels fehlen in Ständen von Meilenstein 1
     int difficulty = 1, active = 1, style = 0;  // style fehlt in Ständen vor Karte 3555
+    int online_reputation = kLowestReputation;  // missing in saves before NFS-6442
     std::string junkman;
     int garage_movie = 0;
     uint32_t pending_reward = 0;
@@ -439,6 +448,8 @@ bool Career::load(const std::string& text) {
             in >> pending_reward;
         else if (key == "style")
             in >> style;
+        else if (key == "onlinereputation")
+            in >> online_reputation;
         else if (key == "magazines")
             in >> magazines >> announce;
         else if (key == "cover") {
@@ -492,6 +503,7 @@ bool Career::load(const std::string& text) {
     if (!active_) car_.clear();
     garage_ = std::move(garage);
     style_points_ = style > 0 ? style : 0;
+    online_reputation_ = std::clamp(online_reputation, kLowestReputation, kHighestReputation);
     stats_ = stats;
     magazines_ = magazines;
     announce_ = announce & magazines;

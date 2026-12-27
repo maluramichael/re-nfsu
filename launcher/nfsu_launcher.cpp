@@ -193,6 +193,14 @@ void declare_game(re::launcher::Model& model) {
     preset(game_key(model.add("game", Kind::Check, "drag_cameras", "Drag cameras")).with_words("on", "off"))
         .with_help("Film cameras on the drag tracks 14th and Vine. In the original they can be chosen but never run.")
         .in_group("Driving");
+    preset(game_key(model.add("game", Kind::Text, "lobby", "Lobby server")))
+        .with_help("Server with the list of games for PLAY ONLINE. none: only the local network and addresses.")
+        .with_check([](const re::launcher::Model&, const std::string& value) {
+            return std::string(is_lobby_setting(value) ? "" : "Lobby server: a name like example.org:26191, or none.");
+        })
+        .as_switch("-lobby")
+        .passed_when(as_switches)
+        .in_group("Online");
     choice("track_map", "Track map", {{"3d", "3D"}, {"2d", "2D"}, {"off", "Off"}}).in_group("On screen");
     choice("hud_split_time", "HUD split time",
            {{"leader", "Race leader"},

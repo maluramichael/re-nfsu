@@ -25,7 +25,10 @@
 namespace nfsu::app {
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
-    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir, ctx.language.name), border_(ctx.device.get()) {
+    : ctx_(ctx),
+      menu_(ctx.device.get(), ctx.options.data_dir, ctx.language.name),
+      online_(ctx, menu_.flow()),
+      border_(ctx.device.get()) {
     menu_.flow().set_settings(&ctx.settings);
     ctx.window.take_mouse();              // a click from before belongs to what was there before
     ctx.window.set_escape_closes(false);  // Escape is Back in the menu, quitting only after a question
@@ -50,6 +53,7 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     songs.reserve(kSongCount);
     for (int k = 0; k < kSongCount; ++k) songs.push_back({audio::song_info(k).title, audio::song_info(k).artist});
     menu_.flow().set_songs(std::move(songs));
+    if (request.online) menu_.flow().open_online();
     if (request.trailers) menu_.flow().open_trailers();
     if (!request.explainer.empty()) menu_.flow().open_mode_list(request.explainer);
     ctx.audio.play_menu_music();
@@ -71,6 +75,7 @@ void MenuMode::press_scripted(float dt) {
     key_timer_ = 0.8f;
     const std::string k = ctx_.menu_keys.front();
     ctx_.menu_keys.erase(ctx_.menu_keys.begin());
+    if (k == "wait") return;
     // "key:W" ist die Taste W für die Tastenbelegung, die gerade auf eine Eingabe wartet.
     if (k.compare(0, 4, "key:") == 0) {
         log_line("Menü: Eingabe %s", k.c_str());
@@ -128,6 +133,11 @@ void MenuMode::update(float dt) {
     }
     if (auto s = menu_.flow().take_career_start()) {
         start_career_race(*s);
+        return;
+    }
+    if (std::optional<ModeRequest> race = online_.update()) {
+        if (ctx_.career) ctx_.career->save();
+        request(std::move(*race));
         return;
     }
     if (auto r = menu_.take_race_request()) {
