@@ -55,5 +55,6 @@ void main() {
 
     vec3 env = texture(s1, (vec4(mirror, 0.0) * car.world_view).xyz).rgb *
                (car.envmap_min.rgb + curve(facing, car.powers.y) * car.envmap_range.rgb);
-    render_out(vec4(surface.rgb + surface.a * (0.5 * gloss + 4.0 * env), surface.a));
+    vec3 lit = surface.rgb + surface.a * (0.5 * gloss + 4.0 * env);
+    render_out(vec4(min(lit, vec3(car.powers.z)), surface.a));
 }

@@ -8,7 +8,7 @@ float4 BaseLow : register(c2);
 float4 BaseSpan : register(c3);
 float4 GlossLow : register(c4);
 float4 GlossSpan : register(c5);
-float4 Exponents : register(c6);
+float4 Exponents : register(c6);  // z: brightest value
 float4x4 ObjToView : register(c7);
 float4 LightPoly[10] : register(c11);
 
@@ -31,5 +31,6 @@ float4 main(float2 uv : TEXCOORD0, float3 normal : TEXCOORD1, float3 eye : TEXCO
 
     const float3 env = texCUBE(surroundings, mul(mirror, (float3x3)ObjToView)).rgb *
                        (EnvLow.rgb + pow(facing, Exponents.y) * EnvSpan.rgb);
-    return float4(surface.rgb + surface.a * (0.5 * gloss + 4.0 * env), saturate(surface.a));
+    const float3 lit = surface.rgb + surface.a * (0.5 * gloss + 4.0 * env);
+    return float4(min(lit, Exponents.z), saturate(surface.a));
 }

@@ -187,6 +187,9 @@ void CarMesh::draw(GfxDevice* device, const TextureCache& textures, const CarDra
         std::memcpy(d.envmap_range, m.envmap_range, sizeof(d.envmap_range));
         d.powers[0] = m.specular_power;
         d.powers[1] = m.envmap_power;
+        // Enhanced look: glass is cut off at white before it is blended, as in a target with 8 bits. Else a bright
+        // reflection makes it opaque.
+        d.powers[2] = look.translucent ? 1.0f : 16.0f;
         std::memcpy(d.light_poly, p.rig.harmonic.c, sizeof(d.light_poly));
         res.params->update(0, &d, sizeof(d));
 
