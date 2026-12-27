@@ -2,7 +2,26 @@
 
 ## Zeitfahrten
 
-Rennbedingung 2, Karriere-Rennart 4 (Events 7, 15, 26, 47, 68, 77, 97). Stand 07.12.2026: **Keines der Limits ist durch einen Lauf belegt.** Die Regeln sind richtig gelesen, ob die Limits mit unserer Fahrphysik zu schaffen sind, ist offen.
+Rennbedingung 2, Karriere-Rennart 4 (Events 7, 15, 26, 47, 68, 77, 97). Stand 27.12.2026 (Karte 3474): **Mit dem Autopiloten ist jedes Limit auf jeder Schwierigkeit erreichbar, auch mit dem Serienauto** (Abschnitt "Messung mit dem Autopiloten"). Ob ein Mensch es schafft und ob das Original dieselben Zeiten fährt, ist nicht gemessen.
+
+### Messung mit dem Autopiloten (27.12.2026)
+
+The autopilot (`engine/autopilot/road_planner`) drives the time trials with copies of its car and the real physics (`docs/durchspielen.md`, "Wie er fährt"). The older numbers further down (`-autodrive` driver and the calculation) are far above these: that driver is a weaker line follower, not the physics limit. Measured with `pilot_event` (`NFSU_PILOT_CAR=1,1`: the stock car, no power or grip factor; player GOLF with the parts the career has paid for at that point; fixed seed; traffic on; no resets), master `4712d02`:
+
+| Event | Track | Autopilot time | Limit easy / medium / hard |
+|---|---|---|---|
+| 7 | 1102 r | 93.1 | 115 / 105 / 95 |
+| 15 | 1104 | 145.6 | 172 / 162 / 152 |
+| 26 | 1105 | 134.4 | 170 / 156 / 144 |
+| 47 | 1103 r | 121.8 (117.0 in the 2nd way of driving) | 138 / 128 / 120 |
+| 68 | 1106 | 115.1 | 147 / 137 / 127 |
+| 77 | 1107 r | 134.0 | 159 / 147 / 136 |
+| 97 | 1109 | 107.2 | 137 / 126 / 117 |
+
+- Easy and medium: every event is won on the first way of driving. Hard: all but event 47, which misses by 1.8 s on the first way and is won with 117.0 s on the second. With the seeds 1, 2 and 3 added to the race seed it wins on the 1st, 5th and 5th way (118.5, 116.9, 117.7 s): **event 47 on hard is the tight one**, the others have 2 to 12 s to spare (event 7: 1.9 s).
+- With the over-car (power x3, grip x2.2, what a full run uses) hard is won with 17 to 41 s to spare on 47, 68, 77 and 97 (91.3, 82.6, 96.7, 79.1 s).
+- What it shows: a sequence of key presses that wins exists with the stock car and our physics. It does not show that a human can do it; the autopilot looks ahead with copies of its car and touches walls 11 to 73 times per run. On event 7 and on 47 (hard) it has under 2 s to spare.
+- The original's own times are still not measured (Speed.exe is under copy protection here, the test machine was not free). So whether our physics is slower than the original stays open; the evidence is only that no limit is out of reach.
 
 ### Regeln des Originals
 

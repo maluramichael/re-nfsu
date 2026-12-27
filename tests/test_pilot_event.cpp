@@ -7,6 +7,7 @@
 //   NFSU_PILOT_MODEL=MIATA  the player's car (default GOLF, the one the autopilot buys in a run from the start)
 //   NFSU_PILOT_SEED=5       added to the seed of the race (default 0 = as in the game): is a win robust or luck?
 //   NFSU_PILOT_FIRST=2      first way of driving (default 0), to measure a single one
+//   NFSU_PILOT_DIFFICULTY=2 0 easy, 1 medium (default), 2 hard: time trial limit and opponents follow it
 //   NFSU_PILOT_TRACE=0.5    alle 0,5 s Ort, Tempo und Fortschritt (Drag: auch Spur, freie Strecke, Hitze)
 // Je Stelle über 45 Grad Rollwinkel eine Zeile "Rolle" mit Rennzeit, Dauer, Winkel, Tempo und Ort.
 #include <algorithm>
@@ -53,6 +54,7 @@ NFSU_TEST_DATA(pilot_event) {
     const int attempts = env_int("NFSU_PILOT_ATTEMPTS", 1);
     const int first = env_int("NFSU_PILOT_FIRST", 0);
     const int seed = env_int("NFSU_PILOT_SEED", 0);
+    const int difficulty = env_int("NFSU_PILOT_DIFFICULTY", 1);
     const char* every = std::getenv("NFSU_PILOT_TRACE");
     const float trace = every ? float(std::atof(every)) : 0.0f;
 
@@ -85,7 +87,7 @@ NFSU_TEST_DATA(pilot_event) {
         }
         career.buy_unlocked_upgrades();
         const CareerEvent& e = *career.event(target);
-        CareerRun run(e, 1, career_entrants(e, career.car(), presets));
+        CareerRun run(e, difficulty, career_entrants(e, career.car(), presets));
         for (;;) {
             bool won = false;
             for (int attempt = first; attempt < first + attempts && !won; ++attempt) {
@@ -125,7 +127,7 @@ NFSU_TEST_DATA(pilot_event) {
                             run.stage_index() + 1, setup.track_id, setup.reverse ? " rückwärts" : "", attempt + 1,
                             won ? "vorn" : "nicht vorn", run.row(run.stage_index(), 0)->place, me.finish_time,
                             me.finished ? "" : " (nicht im Ziel)");
-                if (e.mode == 4) std::printf(", Limit %.0f s", double(e.time_limit[1]));
+                if (e.mode == 4) std::printf(", Limit %.0f s", double(e.time_limit[run.difficulty()]));
                 if (sim.drift() && !sim.drift()->leaderboard().empty())
                     std::printf(", %.0f Punkte (Sieger %.0f)", sim.drift()->total(),
                                 double(sim.drift()->leaderboard().front().points));
