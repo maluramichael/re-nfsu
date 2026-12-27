@@ -6,10 +6,11 @@
 #include <string>
 #include <vector>
 
+#include "core/race_time.h"
+
 namespace nfsu::hud {
 
-constexpr int32_t kTicksPerSecond = 4000;  // 1 / 0x6cca38
-constexpr int32_t kNoTime = 0;             // Zeitfeld leer (FormatRaceTime 0x586580 prüft 0 und 0x7fffffff)
+constexpr int32_t kNoTime = 0;  // Zeitfeld leer (FormatRaceTime 0x586580 prüft 0 und 0x7fffffff)
 
 // Ein Auto für die Karte (TrackMap::Draw 0x58e810 liest car+0x60/+0x64 und den Kurs car+0x3b4).
 struct HudMapCar {
@@ -42,17 +43,17 @@ struct HudState {
     float nitro_left = 0;     // seconds still in the tank (0x449f80), colours the bars
 
     // --- Runden und Zeiten (HudLapCounter 0x4a1820, HudPosition 0x4a01a0) ---
-    int laps_done = 0;                   // racer+9, abgeschlossene Runden
-    int laps_total = 2;                  // Rennen +0x530
-    bool free_run = false;               // 0x432a10: "/N" off, up to lap 99, no style points
-    bool open_route = false;             // 0x78a2fc == 1 (Sprint): "/N" aus, Runde bis 98
-    int32_t lap_start_ticks = kNoTime;   // racer+0x24 + 4 * Runde: Rennzeit beim Rundenbeginn
-    int32_t best_lap_ticks = kNoTime;    // racer+0x60 + 4 * Runde, 0 = keine
-    int32_t last_lap_ticks = kNoTime;    // racer+0x38 + 4 * Runde: Zeit der letzten Runde (bei Ziel)
-    int32_t time_limit_ticks = kNoTime;  // Time trial: limit 0x78a310, kNoTime = no limit
-    int32_t clock_ticks = 0;             // Uhr 0x73ad34 (Ticks seit Rennbeginn genügen)
-    int32_t race_ticks = 0;              // Rennzeit, Rennen +0x14
-    bool finished = false;               // racer+0xd
+    int laps_done = 0;                     // racer+9, abgeschlossene Runden
+    int laps_total = 2;                    // Rennen +0x530
+    bool free_run = false;                 // 0x432a10: "/N" off, up to lap 99, no style points
+    bool open_route = false;               // 0x78a2fc == 1 (Sprint): "/N" aus, Runde bis 98
+    int32_t lap_start_ticks = kNoTime;     // racer+0x24 + 4 * Runde: Rennzeit beim Rundenbeginn
+    int32_t best_lap_ticks = kUnsetTicks;  // racer+0x60 + 4 * Runde
+    int32_t last_lap_ticks = kNoTime;      // racer+0x38 + 4 * Runde: Zeit der letzten Runde (bei Ziel)
+    int32_t time_limit_ticks = kNoTime;    // Time trial: limit 0x78a310, kNoTime = no limit
+    int32_t clock_ticks = 0;               // Uhr 0x73ad34 (Ticks seit Rennbeginn genügen)
+    int32_t race_ticks = 0;                // Rennzeit, Rennen +0x14
+    bool finished = false;                 // racer+0xd
 
     // --- Split time (HudSplitTime 0x4a1bf0) ---
     int checkpoint = 0;                    // racer+6, highest section reached; a rise is racer+0xe

@@ -1,23 +1,16 @@
 #include "game/race_records.h"
 
 #include <cmath>
-#include <cstdio>
 #include <istream>
 #include <ostream>
 
+#include "core/race_time.h"
 #include "game/race_simulation.h"
 
 namespace nfsu {
 namespace {
 constexpr size_t kMaxRows = 320;  // 0x4a9e70
 }  // namespace
-
-std::string format_record_time(int ticks) {
-    char text[32];
-    std::snprintf(text, sizeof(text), "%2d:%02d.%02d", ticks / kTicksPerSecond / 60, ticks / kTicksPerSecond % 60,
-                  ticks % kTicksPerSecond * 100 / kTicksPerSecond);
-    return text;
-}
 
 bool RaceRecords::add_time(int track, int laps, bool reverse, double best_lap_seconds) {
     const int ticks = int(std::lround(best_lap_seconds * kTicksPerSecond));

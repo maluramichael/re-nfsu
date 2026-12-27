@@ -57,13 +57,6 @@ bool shift_light_on(float rpm, float shift_rpm, int shift_class, int game_gear, 
 uint32_t position_suffix_hash(int position);
 constexpr uint32_t kMissingTextHash = 0xc01a6f63;
 
-// FormatRaceTime 0x586580 mit Time_TicksToClockParts 0x5864f0 und BuildTimeString 0x586090,
-// Zeitstil 0x6ee6f0 = 2 (Doppelpunkte). flags: Bit 0 Minus, Bit 1 Plus, Bit 2 Nullen statt Striche.
-// Leer (0 oder 0x7fffffff): Vorlage allein, z. B. "--:--:--" (Bit 2: "00:00:00").
-std::string format_race_time(int32_t ticks, uint32_t flags);
-constexpr uint32_t kTimePlus = 2;
-constexpr uint32_t kTimeZeros = 4;
-
 // NitrousGauge::SetStageAvailability 0x4a64b0: colour of the six bars for total seconds in the tank when full and left
 // seconds in it. Bar 6 empties last; bars[0] is NOS_bar_6_1. Only the alpha of base changes.
 std::array<uint32_t, 6> nitro_bar_colors(uint32_t base, float total, float left);

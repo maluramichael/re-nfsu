@@ -314,7 +314,7 @@ std::u16string FrontEndFlow::best_time_text() const {
                text_of(laps == 1 ? kLapLabel : kLapsLabel) + u")";
     }
     const int ticks = record ? record->value : track->default_lap_ticks[reverse() ? 1 : 0];
-    return text_of(kBestTimeLabel) + u" " + widen(format_record_time(ticks));
+    return text_of(kBestTimeLabel) + u" " + widen(format_race_time(ticks, 0, time_style_));
 }
 
 }  // namespace nfsu::frontend

@@ -90,7 +90,8 @@ NFSU_TEST_DATA(hud_split_time) {
         check(!d.visible("SplitTimeText"), "nothing before the first checkpoint");
         d.state.checkpoint = 1;
         d.frame();
-        check(d.visible("SplitTimeText") && d.text("SplitTimeText") == format_race_time(2 * kSecond, kTimePlus),
+        check(d.visible("SplitTimeText") &&
+                  d.text("SplitTimeText") == format_race_time(2 * kSecond, kTimePlus, TimeStyle::Points),
               "checkpoint: behind the leader, " + d.text("SplitTimeText"));
         check(d.script("SplitTimeText", "ZoominRed"), "behind: red");
         d.frame(2.9);
@@ -101,7 +102,7 @@ NFSU_TEST_DATA(hud_split_time) {
         d.state.reference_gap_ticks = -kSecond;
         d.frame();
         check(d.visible("SplitTimeText") && d.script("SplitTimeText", "ZoominGreen") &&
-                  d.text("SplitTimeText") == format_race_time(-kSecond, kTimePlus),
+                  d.text("SplitTimeText") == format_race_time(-kSecond, kTimePlus, TimeStyle::Points),
               "in the lead: green and negative, " + d.text("SplitTimeText"));
     }
     HudSettings off = split_mode(SplitTimeMode::Off);
@@ -137,7 +138,7 @@ NFSU_TEST_DATA(hud_split_time_of_laps) {
             d.frame();
             check(d.visible("SplitTimeText") == (l.shown != 0), std::string(what) + ": shown or not");
             if (l.shown != 0)
-                check(d.text("SplitTimeText") == format_race_time(l.shown, kTimePlus) &&
+                check(d.text("SplitTimeText") == format_race_time(l.shown, kTimePlus, TimeStyle::Points) &&
                           d.script("SplitTimeText", l.shown > 0 ? "ZoominRed" : "ZoominGreen"),
                       std::string(what) + ": " + d.text("SplitTimeText"));
             d.frame(3.5);
@@ -167,7 +168,8 @@ NFSU_TEST_DATA(hud_leaderboard_views) {
     d.state.board[2].status = 0xd4293449;
     d.frame();
     const auto main_view = [&](const std::string& what) {
-        check(d.text("LBData_1") == format_race_time(-3 * kSecond, kTimePlus), what + ": gap " + d.text("LBData_1"));
+        check(d.text("LBData_1") == format_race_time(-3 * kSecond, kTimePlus, TimeStyle::Points),
+              what + ": gap " + d.text("LBData_1"));
         check(d.text("LBData_2") == "Me", what + ": the player's own row has the name");
         check(d.label("LBData_3") == 0xd4293449, what + ": a racer in the finish has a text");
     };

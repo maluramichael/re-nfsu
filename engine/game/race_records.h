@@ -14,17 +14,12 @@ namespace nfsu {
 
 class RaceSimulation;
 
-constexpr int kTicksPerSecond = 4000;  // 0x6cc9fc
-constexpr int kMaxRecordLaps = 10;     // 0x4babd3: the menu looks at 0 to 10 laps
+constexpr int kMaxRecordLaps = 10;  // 0x4babd3: the menu looks at 0 to 10 laps
 
 struct RaceRecord {
     int laps = 0;
     int value = 0;  // ticks, or points on drift tracks
 };
-
-// "mm:ss.hh" with a blank instead of a leading zero, hundredths cut off (0x586580, 0x586090). The original separates
-// the parts with ' and " in some languages, here it is the English form everywhere.
-std::string format_record_time(int ticks);
 
 class RaceRecords {
 public:

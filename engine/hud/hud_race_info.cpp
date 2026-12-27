@@ -48,7 +48,7 @@ void HudModel::update_split(const HudState& s) {
     }
     const int32_t value = passed ? split_value(s, settings_.split_time, lap_done) : 0;
     if (value != 0) {
-        screen_.set_text(split_text_, format_race_time(value, kTimePlus));
+        screen_.set_text(split_text_, format_race_time(value, kTimePlus, settings_.time_style));
         if (!split_shown_) {  // 0x4a1ee0: a time still on the screen only changes its text
             split_since_ = s.clock_ticks;
             screen_.run_script(split_text_, value > 0 ? "ZoominRed" : "ZoominGreen");
@@ -87,7 +87,7 @@ void HudModel::show_board_value(int object, const HudState::BoardRow& r, const H
     else if (r.status != 0)
         screen_.set_label(object, r.status);  // 0x4a31e0
     else
-        screen_.set_text(object, format_race_time(r.gap_ticks, kTimePlus));
+        screen_.set_text(object, format_race_time(r.gap_ticks, kTimePlus, settings_.time_style));
 }
 
 void HudModel::update_leaderboard(const HudState& s) {

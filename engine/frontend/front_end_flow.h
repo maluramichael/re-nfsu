@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "assets/character_roster.h"
+#include "core/race_time.h"
 #include "frontend/career_screens.h"
 #include "frontend/credits_screen.h"
 #include "frontend/feng_package.h"
@@ -258,6 +259,7 @@ private:
     QuickRaceSettings own_quick_race_;
     std::vector<QuickRaceStage> series_;  // tracks chosen so far in the mode with several tracks
     bool decimal_comma_ = false;          // all languages but English and Korean (0x4ba7b0)
+    TimeStyle time_style_ = TimeStyle::Points;
     std::optional<RaceRequest> request_;
     std::vector<UiSound> sounds_;
     std::vector<std::string> speech_;

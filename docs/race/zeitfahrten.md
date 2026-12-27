@@ -32,7 +32,7 @@ The autopilot (`engine/autopilot/road_planner`) drives the time trials with copi
 | Sieg | Zeit echt kleiner als das Limit | V 0x5a2f10 |
 | Display | The lap clock (`CurrentLapTime`) shows the time left: lap start - clock + limit, with zeros (flag 4). Only in race condition 2 (`[0x78a30c]`), with a limit (`[0x78a310]`) and `[0x78a368]` = 0. Rebuilt in `HudModel::update_laps` | V 0x4a1820, 0x4a1932..0x4a19ac |
 | Lap total | Shown as in a circuit (`1/ 1`); only race condition 1 on an open route hides it | V 0x4a1874, footage of event 7 |
-| At zero | Nothing ends. The clock shows `00:00:00`, then goes on with a minus sign (`-0:05:00`), and the race runs to the finish line, where the time decides. The race update 0x435570 compares the limit only for a racer who has just completed a lap | V 0x586580 (0x5865fe), 0x4358fb..0x435953 |
+| At zero | Nothing ends. The clock shows `0:00.00`, then goes on with a minus sign (`-0:05.00`), and the race runs to the finish line, where the time decides. The race update 0x435570 compares the limit only for a racer who has just completed a lap | V 0x586580 (0x5865fe), 0x4358fb..0x435953 |
 | Verkehr | `+0x134` der Eventzeile wählt die Verkehrsstufe; über 0 setzt 0x4b3ac0 auf Sprintstrecken 12 Autos. Events 15, 26, 47 und 97 haben Verkehr, 7, 68 und 77 nicht | V 0x4b5df0, 0x4b3ac0 |
 
 Seit Karte 3457 fährt der Verkehr mit (`module-traffic.md`), außer beim Prüffahrer (`-autodrive`), der ihn nicht sieht. Die Zeiten unten sind ohne Verkehr gemessen. Er macht das Original schwerer, erklärt also nicht, warum unsere Zeiten zu lang sind.

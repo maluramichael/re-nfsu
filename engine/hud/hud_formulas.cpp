@@ -17,15 +17,6 @@ float fold_degrees(float a) {
     return a;
 }
 
-// Zwei Ziffern rückwärts ab Stelle pos; blank_leading: führende Null als Leerzeichen
-// (BuildTimeString 0x586090: "if (v % 10 == 0 && v < 10) ' '").
-void put_digits(std::string& s, size_t pos, int v, bool blank_leading) {
-    for (int k = 0; k < 2; ++k) {
-        s[pos - k] = (blank_leading && v % 10 == 0 && v < 10) ? ' ' : char('0' + v % 10);
-        v /= 10;
-    }
-}
-
 }  // namespace
 
 int32_t ftol(double v) {
@@ -118,53 +109,6 @@ uint32_t position_suffix_hash(int position) {
                                          0xbc4cae38, 0xbd383957, 0xe2ab0284, 0x438da7c0, 0xbcdd9448};
     if (position == 10) return 0xbcdd9448;
     return kSuffix[unsigned(position) % 10];
-}
-
-std::string format_race_time(int32_t ticks, uint32_t flags) {
-    const bool zeros = (flags & kTimeZeros) != 0;
-    if (ticks == 0 || ticks == 0x7fffffff) return zeros ? "00:00:00" : "--:--:--";
-    if (ticks < 0) flags |= 1;
-    const int32_t t = ticks < 0 ? -ticks : ticks;
-    // Time_TicksToClockParts 0x5864f0
-    const int32_t whole = t / 4000;
-    const int hours = whole / 3600, minutes = (whole % 3600) / 60, seconds = (whole % 3600) % 60;
-    const int hundredths = ((t % 4000) * 1000 / 4000) / 10;
-    std::string s;
-    if (hours != 0) {
-        s = zeros ? "00h:00:00" : "--h:--:--";  // Stil 2: Fall "default" (0x6b963c / 0x6b9630)
-        put_digits(s, 1, hours, true);
-        put_digits(s, 5, minutes, false);
-        put_digits(s, 8, seconds, false);
-    } else if (minutes != 0) {
-        s = zeros ? "00:00:00" : "--:--:--";  // 0x6b95f4 / 0x6c72dc
-        put_digits(s, 1, minutes, true);
-        put_digits(s, 4, seconds, false);
-        put_digits(s, 7, hundredths, false);
-    } else if (seconds != 0) {
-        if (zeros) {
-            s = " 0:00:00";  // 0x6b95b8
-            s[1] = '0';
-            put_digits(s, 4, seconds, false);
-        } else {
-            s = "   --:--";  // 0x6b95ac
-            put_digits(s, 4, seconds, true);
-        }
-        put_digits(s, 7, hundredths, false);
-    } else {
-        if (zeros) {
-            s = " 0:00:00";
-            s[1] = '0';
-            put_digits(s, 4, 0, false);
-        } else {
-            s = "    0:--";  // 0x6b957c
-        }
-        put_digits(s, 7, hundredths, false);
-    }
-    if (flags & 1)
-        s[0] = '-';
-    else if (flags & 2)
-        s[0] = '+';
-    return s;
 }
 
 int countdown_number(int32_t since_countdown, int32_t since_start, float step) {

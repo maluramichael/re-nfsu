@@ -344,7 +344,7 @@ void HudModel::update_position(const HudState& s) {
     screen_.set_text(pos_racers_, fmt("/%d", s.racers));
     if (s.finished) finish_hold_ = s.clock_ticks;  // racer+0x1c -> +0xd
     if (float(s.clock_ticks - finish_hold_) * kTick >= 3.0f) shown_race_ticks_ = s.race_ticks;
-    screen_.set_text(race_time_, format_race_time(shown_race_ticks_, 0));
+    screen_.set_text(race_time_, format_race_time(shown_race_ticks_, 0, settings_.time_style));
 }
 
 // HudSpeedTrapDrift::Update 0x4a7660 (Regeln docs/drift/punkte-rennablauf-hud.md Abschnitt 6).
@@ -431,20 +431,18 @@ void HudModel::update_laps(const HudState& s) {
         screen_.set_label(current_lap_, 0x61c9b7a2);
     } else if (limited) {
         // Time trial (0x4a1932..0x4a19ac): the time left. Nothing stops it at zero, it goes on with a minus sign.
-        screen_.set_text(current_lap_,
-                         format_race_time(s.lap_start_ticks - s.clock_ticks + s.time_limit_ticks, kTimeZeros));
+        const int32_t left = s.lap_start_ticks - s.clock_ticks + s.time_limit_ticks;
+        screen_.set_text(current_lap_, format_race_time(left, kTimeZeros, settings_.time_style));
     } else {
         if (s.finished) {
             lap_hold_ = s.clock_ticks;
             shown_lap_ticks_ = s.last_lap_ticks;
         }
         if (float(s.clock_ticks - lap_hold_) * kTick > 3.0f) shown_lap_ticks_ = s.clock_ticks - s.lap_start_ticks;
-        screen_.set_text(current_lap_, format_race_time(shown_lap_ticks_, kTimeZeros));
+        screen_.set_text(current_lap_, format_race_time(shown_lap_ticks_, kTimeZeros, settings_.time_style));
     }
-    if (float(s.best_lap_ticks) * kTick == 0.0f)
-        screen_.set_text(best_lap_, "--:--:--");
-    else
-        screen_.set_text(best_lap_, format_race_time(s.best_lap_ticks, kTimeZeros));
+    // 0x4a1abd writes dashes for a best lap of exactly 0, which no race has: it starts as kUnsetTicks (0x4333c0).
+    screen_.set_text(best_lap_, format_race_time(s.best_lap_ticks, kTimeZeros, settings_.time_style));
 }
 
 void HudModel::update_wrong_way(const HudState& s) {

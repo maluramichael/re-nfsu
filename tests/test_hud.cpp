@@ -171,30 +171,8 @@ NFSU_TEST(hud_tach_formulas) {
     check(!shift_light_on(6900, 7000, 0, 2, false), "Schaltlicht nur im Schaltmodus");
 }
 
-// FormatRaceTime 0x586580 (Stil 0x6ee6f0 = 2), Countdown 0x434d10 / 0x434dd0 / 0x4a8000, Platz 0x6ee6f8.
+// Countdown 0x434d10 / 0x434dd0 / 0x4a8000, Platz 0x6ee6f8.
 NFSU_TEST(hud_text_formulas) {
-    const struct {
-        int32_t ticks;
-        uint32_t flags;
-        const char* text;
-    } cases[] = {
-        {0, 0, "--:--:--"},
-        {0, 4, "00:00:00"},
-        {65 * 4000 + 2000, 4, " 1:05:50"},
-        {65 * 4000 + 2000, 0, " 1:05:50"},
-        {12 * 4000 + 1360, 4, " 0:12:34"},
-        {12 * 4000 + 1360, 0, "   12:34"},
-        {3 * 4000 + 200, 0, "    3:05"},
-        {2000, 0, "    0:50"},
-        {2000, 4, " 0:00:50"},
-        {754 * 4000, 4, "12:34:00"},
-        {-(5 * 4000), 4, "-0:05:00"},
-        {3725 * 4000, 0, " 1h:02:05"},
-    };
-    for (const auto& c : cases) {
-        const std::string s = format_race_time(c.ticks, c.flags);
-        check(s == c.text, "Zeit " + std::to_string(c.ticks) + "/" + std::to_string(c.flags) + " -> '" + s + "'");
-    }
     // Countdown mit 0.9 s je Ziffer (Rennen +0xc, 0x6b79e0)
     check(countdown_number(-1, -1, 0.9f) == 0, "kein Countdown -> 0");
     check(countdown_number(0, -1, 0.9f) == 3 && countdown_number(3599, -1, 0.9f) == 3, "0..0.9 s -> 3");
@@ -315,15 +293,39 @@ NFSU_TEST_DATA(hud_time_trial_limit) {
           "before GO the empty label");
     const int total = s.find("NumberLaps");
     check(total >= 0 && s.visible(total), "a time trial shows the lap total on an open route too");
-    shows(0, " 1:55:00");
-    shows(50 * kTicksPerSecond, " 1:05:00");
-    shows(115 * kTicksPerSecond - 2000, " 0:00:50");
-    shows(115 * kTicksPerSecond, "00:00:00");
-    shows(120 * kTicksPerSecond, "-0:05:00");
+    shows(0, " 1:55.00");
+    shows(50 * kTicksPerSecond, " 1:05.00");
+    shows(115 * kTicksPerSecond - 2000, " 0:00.50");
+    shows(115 * kTicksPerSecond, " 0:00.00");
+    shows(120 * kTicksPerSecond, "-0:05.00");
     check((m.mask().lo & 0x400) != 0, "the lap display stays after zero");
     st.time_limit_ticks = kNoTime;
-    shows(50 * kTicksPerSecond, " 0:50:00");
+    shows(50 * kTicksPerSecond, " 0:50.00");
     check(!s.visible(total), "a sprint without a limit hides the lap total");
+}
+
+// Best lap (0x4a1a91..0x4a1ae0): zeros until a lap is done, in the style of the language.
+NFSU_TEST_DATA(hud_best_lap) {
+    const std::vector<frontend::FengPackage> pkgs = load_ingame_packages(game_dir);
+    const auto shown = [&](int32_t best, TimeStyle style) {
+        HudSettings settings;
+        settings.time_style = style;
+        HudModel m(single_race_package(pkgs), settings);
+        HudState st;
+        st.best_lap_ticks = best;
+        m.update(st, 1.0f / 60);
+        std::string text;
+        for (const char16_t c : m.screen().player().state(m.screen().find("BestLapTime")).text)
+            text += static_cast<char>(c);
+        return text;
+    };
+    check(HudState().best_lap_ticks == kUnsetTicks, "a race starts without a best lap");
+    const int32_t lap = 89 * kTicksPerSecond + 3520;
+    check(shown(kUnsetTicks, TimeStyle::Points) == " 0:00.00" && shown(lap, TimeStyle::Points) == " 1:29.88",
+          "English");
+    check(shown(kUnsetTicks, TimeStyle::Colons) == " 0:00:00" && shown(lap, TimeStyle::Colons) == " 1:29:88", "German");
+    check(shown(kUnsetTicks, TimeStyle::Quotes) == " 0'00\"00" && shown(lap, TimeStyle::Quotes) == " 1'29\"88",
+          "French");
 }
 
 NFSU_TEST_DATA(hud_track_map) {

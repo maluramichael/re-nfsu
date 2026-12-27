@@ -61,8 +61,18 @@ Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
 ### Platz, Runden, Zeiten
 
 - HudPosition::Update 0x4a01a0: `"%d"` Platz, Endung über Sprachtext (Platz 10 -> 0xbcdd9448, sonst Tabelle 0x6ee6f8[Platz % 10], Ersatz 0xc01a6f63), `"/%d"` Fahrer. Rennzeit (falls das Objekt da ist): eingefroren, solange racer+0xd gesetzt ist, sonst nach 3 s (0x6cc7ac) Rennen +0x14.
-- HudLapCounter::Update 0x4a1820: `"%2d"` Runde + 1, `"/%2d"` Rundenziel (bei offener Route aus, Runde bis 98). Aktuelle Runde: ohne Startzeit Label 0x61c9b7a2 ("--:--.--"), im Ziel 3 s die letzte Rundenzeit, sonst Uhr - Rundenbeginn. In a time trial the time left instead, negative after the limit (0x4a1932..0x4a19ac, [race/zeitfahrten.md](race/zeitfahrten.md)). Beste Runde: `"--:--:--"` bei 0, sonst Zeit. Flag 4 (Nullen).
-- FormatRaceTime 0x586580 mit Time_TicksToClockParts 0x5864f0 und BuildTimeString 0x586090, Zeitstil 0x6ee6f0 = 2 (Doppelpunkte): Vorlagen 0x6b9570..0x6b963c und 0x6c72dc, Ziffern rückwärts, führende Null als Leerzeichen, Zehntel als Hundertstel = ms / 10. Zwölf Fälle getestet (z. B. 1:05,50 -> `" 1:05:50"`, 12,34 s ohne Flag -> `"   12:34"`).
+- HudLapCounter::Update 0x4a1820: `"%2d"` Runde + 1, `"/%2d"` Rundenziel (bei offener Route aus, Runde bis 98). Aktuelle Runde: ohne Startzeit Label 0x61c9b7a2 ("--:--.--"), im Ziel 3 s die letzte Rundenzeit, sonst Uhr - Rundenbeginn. In a time trial the time left instead, negative after the limit (0x4a1932..0x4a19ac, [race/zeitfahrten.md](race/zeitfahrten.md)). Best lap: the time with flag 4 (zeros). Setting up a racer (0x4333c0) stores 0x7fffffff as best lap (racer+0x60), which the formatter writes as `0:00.00`, so an empty best lap shows zeros. The dashes of 0x4a1abd need a best lap of exactly 0, which no race has.
+- Times: FormatRaceTime 0x586580 with Time_TicksToClockParts 0x5864f0 and BuildTimeString 0x586090, ours is `format_race_time` in `engine/core/race_time.*`. Flag 1 is minus (set by itself for negative times), 2 plus, 4 zeros. Hundredths are cut off, a leading zero is a blank. 0 and 0x7fffffff are written as no time passed: `0:00.00` with flag 4, `0.00` without.
+- Separators: 0x6ee6f0 is the number of the current language (names at 0x6ee650, written at 0x59fac5), and the jump tables of 0x586090 (0x586488, 0x5864a0, 0x5864b8, 0x5864d0) choose by it:
+
+  | Languages | Time | From one hour |
+  |---|---|---|
+  | English (0), Dutch (5), Korean (7), Chinese (8) | `1:29.88` | `1h:02:05` |
+  | German (2), Spanish (4), Swedish (6) | `1:29:88` | `1h:02:05` |
+  | French (1), Italian (3) | `1'29"88` | `1h:02'05"` |
+
+  PC footage of an English race shows the points and the empty best lap `0:00.00`; the other languages are read in the code only.
+- A sign takes the blank in front. From 10 minutes (or 10 hours) on there is none, then the text moves right by one and loses its last digit: `+12:34.5` (0x586171, 0x586291).
 
 ### Countdown (HudTimedMessage::Update 0x4a8000)
 

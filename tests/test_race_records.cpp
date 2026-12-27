@@ -50,9 +50,6 @@ NFSU_TEST(records_rules) {
     check(r.add_points(1301, 2, kForward, 5000.4f) && !r.add_points(1301, 2, kForward, 5000) &&
               r.add_points(1301, 2, kForward, 6000) && r.shown(1301, kForward)->value == 6000,
           "drift: more points win");
-    check(format_record_time(318000) == " 1:19.50" && format_record_time(4000 * 754 + 3999) == "12:34.99" &&
-              format_record_time(4000 * 5) == " 0:05.00",
-          "minutes, seconds, hundredths cut off");
 }
 
 NFSU_TEST(records_saved_per_profile) {
@@ -150,5 +147,6 @@ NFSU_TEST_DATA(records_after_a_race) {
     check(me.finished && records.add_race(sim) && !records.add_race(sim), "finished race is a record, once");
     const auto r = records.shown(1102, kForward);
     check(r && r->laps == 1 && std::abs(double(r->value) / kTicksPerSecond - me.finish_time) < 0.001,
-          "sprint: the race time is the record (" + (r ? format_record_time(r->value) : std::string("none")) + ")");
+          "sprint: the race time is the record (" +
+              (r ? format_race_time(r->value, 0, TimeStyle::Points) : std::string("none")) + ")");
 }

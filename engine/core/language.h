@@ -5,12 +5,15 @@
 #include <string>
 #include <vector>
 
+#include "core/race_time.h"
+
 namespace nfsu {
 
 struct GameLanguage {
     const char* name;          // Languages/<name>.bin and SpeechStreams/STRM_<name>_Speech_MB.ast
     const char* movie;         // logo_<movie>.mad and <movie>_drag.mad
     const char* story_prefix;  // GR01_DAY.mad; "" where the story movies have no files of their own
+    TimeStyle time_style;
 };
 
 // In the order of the original, English first.

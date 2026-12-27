@@ -9,6 +9,7 @@
 #include "assets/chunk.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "core/language.h"
 #include "core/log.h"
 #include "frontend/career_map.h"
 #include "frontend/feng_hash.h"
@@ -136,6 +137,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
                         t.maker, i >= 0x10 && i <= 0x13});
     }
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
+    if (const GameLanguage* l = find_language(language)) flow.time_style_ = l->time_style;
     flow.decimal_comma_ = language != "English" && language != "Korean";
     flow.roster_ = CharacterRoster::load(frontb);
     flow.covers_ = std::make_shared<const MagazineCoverData>(load_magazine_cover_data(globalb));

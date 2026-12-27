@@ -16,9 +16,11 @@ std::string lower(std::string s) {
 
 const std::vector<GameLanguage>& game_languages() {
     static const std::vector<GameLanguage> languages = {
-        {"English", "eng", ""},   {"French", "fre", "FR"},  {"German", "ger", "GR"},
-        {"Italian", "ita", "IT"}, {"Spanish", "spa", "SP"}, {"Dutch", "dut", ""},
-        {"Swedish", "swe", ""},   {"Korean", "eng", ""},    {"Chinese", "eng", ""},
+        {"English", "eng", "", TimeStyle::Points},   {"French", "fre", "FR", TimeStyle::Quotes},
+        {"German", "ger", "GR", TimeStyle::Colons},  {"Italian", "ita", "IT", TimeStyle::Quotes},
+        {"Spanish", "spa", "SP", TimeStyle::Colons}, {"Dutch", "dut", "", TimeStyle::Points},
+        {"Swedish", "swe", "", TimeStyle::Colons},   {"Korean", "eng", "", TimeStyle::Points},
+        {"Chinese", "eng", "", TimeStyle::Points},
     };
     return languages;
 }

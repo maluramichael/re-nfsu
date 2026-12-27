@@ -25,7 +25,7 @@ uint32_t car_label(const std::string& car, const frontend::LanguageTable& langua
 }
 
 int32_t ticks(double seconds) {
-    return int32_t(seconds * hud::kTicksPerSecond);
+    return int32_t(seconds * kTicksPerSecond);
 }
 
 }  // namespace
@@ -52,8 +52,7 @@ void RaceSession::add_race_info(hud::HudState& s) {
     s.drift_milestone = sim_->take_drift_milestone();
     const std::vector<int> order = race.standings();
     const auto gap = [&](const RacerStatus& a, const RacerStatus& b) {
-        return int32_t(
-            std::floor(time_gap(sim_->lap_time_table(), a, b, race.race_time()) * hud::kTicksPerSecond + 0.5));
+        return int32_t(std::floor(time_gap(sim_->lap_time_table(), a, b, race.race_time()) * kTicksPerSecond + 0.5));
     };
     if (order.size() > 1) {
         s.has_reference = true;
@@ -103,7 +102,7 @@ void RaceSession::add_lap_info(hud::HudState& s) const {
     s.race_ticks = ticks(race.race_time());
     if (race_begin_ > 0) s.lap_start_ticks = ticks(race_begin_ + me.lap_start_time);
     if (sim_->time_limit() > 0) s.time_limit_ticks = ticks(sim_->time_limit());
-    s.best_lap_ticks = ticks(me.best_lap);
+    s.best_lap_ticks = me.best_lap > 0 ? ticks(me.best_lap) : kUnsetTicks;
     s.last_lap_ticks = me.lap_times.empty() ? hud::kNoTime : ticks(me.lap_times.back());
     s.position = me.position;
     s.racers = int(race.racer_count());

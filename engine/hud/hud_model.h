@@ -35,6 +35,7 @@ struct HudSettings {
     bool countdown_widget = true;                           // 0x700e8c == 0 setzt hi 0x20000
     bool drift = false;                                     // Driftrennen: Paket HUD_Drift.fng
     bool drag = false;                                      // Dragrennen: Paket drag_HUD_test.fng
+    TimeStyle time_style = TimeStyle::Points;               // how the language writes times
 };
 
 // Die Anzeigeoptionen (nfsu.ini, Pausemenü) in die Schalter der Anzeige; drift, drag und Countdown bleiben.
