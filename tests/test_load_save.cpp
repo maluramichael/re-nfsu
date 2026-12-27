@@ -1,6 +1,7 @@
 // Options and save games per player profile (config/profile_options.h, game/profiles.h) and the screens SAVE/LOAD
 // (PC_LoadSave.fng) and TRAILERS on the original packages.
 #include <string>
+#include <utility>
 
 #include "assets/chunk.h"
 #include "check.h"
@@ -89,6 +90,19 @@ struct Session {
     }
 };
 
+std::string row(const FrontEndFlow& flow, const std::string& name) {
+    return text(flow.player(), name);
+}
+// A new profile with a career, its list of save games open: OPTIONS, SAVE/LOAD, "Save".
+void open_save_games(Session& s) {
+    press(s.flow, MenuKey::Accept);
+    type(s.flow, "Max\r");
+    s.career.new_game("MIATA", 1, 100);
+    s.profiles.save(s.career);
+    open_category(s.flow, 6);
+    press(s.flow, MenuKey::Accept);
+}
+
 }  // namespace
 
 NFSU_TEST(profile_options_text) {
@@ -98,12 +112,17 @@ NFSU_TEST(profile_options_text) {
     check(p.options.volume[kMusic] == 4 && p.ini.volume[kMusic] == 4, "no file: the values of nfsu.ini");
     p.options.volume[kMusic] = 7;
     p.options.speed_in_mph = true;
+    p.options.songs.random = !ini.songs.random;
+    std::swap(p.options.songs.entries[0], p.options.songs.entries[1]);
     p.options.bindings.bind_key(GameAction::Throttle, 0, 'W');
     const std::string file = format_profile_options(p);
 
     ProfileOptions back = parse_profile_options(file, &ini);
     for (const OptionField& f : option_fields())
         check(option_value(back.options, f.key) == option_value(p.options, f.key), std::string("round trip ") + f.key);
+    check(format_songs(back.options.songs) == format_songs(p.options.songs) &&
+              back.options.songs.random != ini.songs.random,
+          "the songs of EA Trax belong to the profile too");
     check(parse_profile_options(file, nullptr).options.volume[kMusic] == 7, "hidden run: as saved");
 
     // The launcher changes nfsu.ini afterwards.
@@ -203,20 +222,10 @@ NFSU_TEST_DATA(load_save_screen) {
     const TempFolder dir("nfsu_test_fe_slots");
     Session s(game_dir, dir);
     FrontEndFlow& flow = s.flow;
-    press(flow, MenuKey::Accept);
-    type(flow, "Max\r");
-    s.career.new_game("MIATA", 1, 100);
-    s.profiles.save(s.career);
-
-    open_category(flow, 6);
-    check(flow.screen() == Screen::OptionsList && text(flow.player(), "OptionNametext_1") == "Save" &&
-              text(flow.player(), "OptionNametext_2") == "Load" && !shown(flow.player(), "OptionNametext_3"),
-          "SAVE/LOAD: rows Save and Load, " + text(flow.player(), "OptionNametext_1"));
-    press(flow, MenuKey::Accept);
-    const auto row = [&](const std::string& name) { return text(flow.player(), name); };
+    open_save_games(s);
     check(flow.screen() == Screen::LoadSave && flow.player().package().name == "PC_LoadSave.fng" &&
               label(&flow.player(), "title") == 0x40e8a107 && focused(flow.player()) == "Save_01" &&
-              row("GameID_08") == "------------" && row("GameDate_01") == "------------",
+              row(flow, "GameID_08") == "------------" && row(flow, "GameDate_01") == "------------",
           "eight empty rows");
     flow.update(2500);  // faded in
     for (const char* name : {"title", "GameID_01", "GameID_02", "GameDate_08"}) {
@@ -230,16 +239,19 @@ NFSU_TEST_DATA(load_save_screen) {
     press(flow, MenuKey::Up);
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
-    check(flow.typing() && row("GameID_02") == "|", "typing in row 2");
+    check(flow.typing() && row(flow, "GameID_02") == "|", "typing in row 2");
     type(flow, "Lap 1xx");
     press(flow, MenuKey::Back);
     press(flow, MenuKey::Back);
-    check(flow.screen() == Screen::LoadSave && row("GameID_02").compare(0, 4, "Lap1") == 0, "backspace while typing");
+    check(flow.screen() == Screen::LoadSave && row(flow, "GameID_02").compare(0, 4, "Lap1") == 0,
+          "backspace while typing");
     type(flow, "\x1b");
-    check(!flow.typing() && row("GameID_02") == "------------" && !s.profiles.slot_used(1), "Escape saves nothing");
+    check(!flow.typing() && row(flow, "GameID_02") == "------------" && !s.profiles.slot_used(1),
+          "Escape saves nothing");
     press(flow, MenuKey::Accept);
     type(flow, "Start\r");
-    check(!flow.dialog() && row("GameID_02") == "Start" && row("GameDate_02").size() == 16, "saved with name and date");
+    check(!flow.dialog() && row(flow, "GameID_02") == "Start" && row(flow, "GameDate_02").size() == 16,
+          "saved with name and date");
 
     // Used row: ask first.
     s.career.new_game("GOLF", 1, 0);
@@ -253,8 +265,22 @@ NFSU_TEST_DATA(load_save_screen) {
     type(flow, "\x1b");
     press(flow, MenuKey::Back);
     check(flow.screen() == Screen::OptionsList, "back to the options");
+    check(flow.screen() == Screen::OptionsList && text(flow.player(), "OptionNametext_1") == "Save" &&
+              text(flow.player(), "OptionNametext_2") == "Load" && !shown(flow.player(), "OptionNametext_3"),
+          "SAVE/LOAD: rows Save and Load, " + text(flow.player(), "OptionNametext_1"));
+}
 
-    // Load.
+NFSU_TEST_DATA(load_save_screen_loads) {
+    const TempFolder dir("nfsu_test_fe_load");
+    Session s(game_dir, dir);
+    FrontEndFlow& flow = s.flow;
+    open_save_games(s);
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    type(flow, "Start\r");
+    s.career.new_game("GOLF", 1, 0);
+    press(flow, MenuKey::Back);
+
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
     check(label(&flow.player(), "title") == 0xaa3f09d8, "title Load Game");
@@ -275,8 +301,14 @@ NFSU_TEST_DATA(load_save_screen) {
           "Load Failed offers Retry");
     press(flow, MenuKey::Accept);
     check(!flow.dialog(), "Cancel closes");
+}
 
-    // SAVE in the Underground menu opens the same page.
+// SAVE in the Underground menu opens the same page.
+NFSU_TEST_DATA(load_save_from_underground) {
+    const TempFolder dir("nfsu_test_fe_hub");
+    Session s(game_dir, dir);
+    FrontEndFlow& flow = s.flow;
+    open_save_games(s);
     flow.open_underground_menu();
     press(flow, MenuKey::Accept);  // a magazine, if one waits
     flow.open_underground_menu();

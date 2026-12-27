@@ -128,7 +128,7 @@ private:
 
     std::vector<Row> rows(const LanguageTable& language) const;
     void change(const Row& row, int step);
-    void setup_selector(PackagePlayer& player);
+    void setup_selector(PackagePlayer& player) const;
     bool available(int category) const;
     void setup_list(PackagePlayer& player, const LanguageTable& language);
     void show_list(PackagePlayer& player, const LanguageTable& language);

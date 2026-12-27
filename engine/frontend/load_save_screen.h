@@ -42,7 +42,7 @@ public:
     Outcome accept(PackagePlayer& page);
     Outcome type(char c, PackagePlayer& page);
     Outcome answer(bool yes, PackagePlayer& page);
-    void update(float dt_ms, PackagePlayer& page);
+    void update(double dt_ms, PackagePlayer& page);
     bool typing() const { return entry_.active(); }
 
     // Text and first button of the window (language labels).

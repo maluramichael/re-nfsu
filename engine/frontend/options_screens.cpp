@@ -123,7 +123,7 @@ void OptionsScreens::open_trailers() {
 
 void OptionsScreens::set_options(const GameOptions& options) {
     settings().options = options;
-    changes_.audio = true;
+    changes_.audio = changes_.songs = true;
 }
 
 bool OptionsScreens::available(int category) const {
@@ -185,7 +185,7 @@ std::optional<Screen> OptionsScreens::press_trax(MenuKey key, PackagePlayer& pla
 
 // ---- Rubrikenwahl ----
 
-void OptionsScreens::setup_selector(PackagePlayer& player) {
+void OptionsScreens::setup_selector(PackagePlayer& player) const {
     if (race_) {
         for (const char* n : {"Debug", "OptionsIcon", "AcceptText"}) show_named(player, n, false);
         const int debug = find_named(player, "Debug");

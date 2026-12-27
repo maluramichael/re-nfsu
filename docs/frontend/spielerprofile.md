@@ -67,4 +67,4 @@ Profile gibt es nur beim normalen Spielen oder mit `-profiles <ordner>` (auch im
 - Die Autolisten des Originals lassen gesperrte Autos weg (0x4bc170), die Engine zeigt sie mit Schloss.
 - `PlayerName_P1` in `GarageMain.fng` zeigt im Original den Spielernamen (0x4b09ed), in der Engine weiter den Namen des Autos.
 - Keine Maus (Zeilen anklicken, Rollpfeile).
-- Tests: `profiles_names_and_saves`, `profiles_keep_the_save_from_before`, `profiles_name_entry_rules`, `frontend_profiles`, `frontend_profiles_list`, `frontend_profiles_off`, `profile_options_text`, `options_per_profile`, `profile_save_slots`, `load_save_screen`.
+- Tests: `profiles_names_and_saves`, `profiles_keep_the_save_from_before`, `profiles_name_entry_rules`, `frontend_profiles`, `frontend_profiles_list`, `frontend_profiles_off`, `profile_options_text`, `options_per_profile`, `profile_save_slots`, `load_save_screen`, `load_save_screen_loads`, `load_save_from_underground`.

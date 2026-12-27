@@ -96,7 +96,7 @@ XP-Tauglichkeit: `dumpbin /imports nfsu_test.exe` zeigt DSOUND.dll nur mit Ordin
 
 ## Lautstärken
 
-Fünf Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`, `Speech`, `Tire`. Vorgabe je 0.9 wie im Original (Konstruktor 0x4aa200). Wirksam ist Stimme mal Gruppe mal Gesamtregler (Original: Gesamt mal Kategorie, 0x51cb70). Die sechs Regler unter OPTIONS, AUDIO (`nfsu.ini` `volume_*`) setzt `GameAudio::set_volumes`. Der Regler des Originals für die Umgebung fällt in `Effects`, Schaltgeräusche zählen zu `Engine`, die Reifenbänke zu `Tire`, Filmton zu `Speech`.
+Fünf Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`, `Speech`, `Tire`. Vorgabe je 0.9 wie im Original (Konstruktor 0x4aa200). Wirksam ist Stimme mal Gruppe mal Gesamtregler (Original: Gesamt mal Kategorie, 0x51cb70). Die sechs Regler unter OPTIONS, AUDIO (`nfsu.ini` `volume_*`) setzt `GameAudio::set_volumes`; mit Profil stehen sie und die Liedliste in dessen Datei ([spielerprofile.md](frontend/spielerprofile.md#settings-per-profile-nfs-6426)). Der Regler des Originals für die Umgebung fällt in `Effects`, Schaltgeräusche zählen zu `Engine`, die Reifenbänke zu `Tire`, Filmton zu `Speech`.
 
 ## EA Trax
 

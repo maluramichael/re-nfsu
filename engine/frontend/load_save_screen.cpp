@@ -149,9 +149,9 @@ LoadSaveScreen::Outcome LoadSaveScreen::answer(bool yes, PackagePlayer& page) {
     return {};
 }
 
-void LoadSaveScreen::update(float dt_ms, PackagePlayer& page) {
+void LoadSaveScreen::update(double dt_ms, PackagePlayer& page) {
     if (!entry_.active()) return;
-    entry_.update(dt_ms);
+    entry_.update(float(dt_ms));
     show_entry(page);
 }
 

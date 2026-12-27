@@ -55,6 +55,13 @@ void expect_dialog(FrontEndFlow& flow, uint32_t message, const std::string& what
     check(flow.dialog() == nullptr, what + ": Enter schließt");
 }
 
+void expect_disabled(FrontEndFlow& flow, const std::string& name) {
+    if (name == "GameTrailers" && flow.screen() == FrontEndFlow::Screen::OptionsList)
+        press(flow, MenuKey::Back);  // this copy has a trailer
+    else
+        expect_dialog(flow, kFeatureDisabledText, name);
+}
+
 }  // namespace
 
 NFSU_TEST(options_bindings_in_ini) {
@@ -188,7 +195,8 @@ NFSU_TEST_DATA(options_screens_flow) {
     press(flow, MenuKey::Accept);
     check(flow.screen() == Screen::Options && focused(flow) == "Audio", "OPTIONS: Rubrikenwahl auf AUDIO");
 
-    // SAVE/LOAD without a profile and TRAILERS without a trailer say so (with: test_load_save.cpp), CREDITS zeigt den Abspann (EA GAMES TRAX: options_trax_screen).
+    // SAVE/LOAD without a profile and TRAILERS without a trailer say so (with: test_load_save.cpp), CREDITS zeigt den
+    // Abspann (EA GAMES TRAX: options_trax_screen).
     press(flow, MenuKey::Down, 6);
     for (const char* name : {"SavingOptions", "Credits", "GameTrailers"}) {
         check(focused(flow) == name, std::string("Fokus ") + name);
@@ -198,10 +206,7 @@ NFSU_TEST_DATA(options_screens_flow) {
             press(flow, MenuKey::Back);
             check(flow.screen() == Screen::Options && focused(flow) == name, "zurück auf CREDITS");
         } else {
-            if (std::string(name) == "GameTrailers" && flow.screen() == Screen::OptionsList)
-                press(flow, MenuKey::Back);  // this copy has a trailer
-            else
-                expect_dialog(flow, kFeatureDisabledText, name);
+            expect_disabled(flow, name);
         }
         press(flow, MenuKey::Down);
     }
