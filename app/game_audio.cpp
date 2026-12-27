@@ -66,6 +66,7 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, const std::string
 GameAudio::~GameAudio() {
     // Stimmen vor dem Gerät freigeben; das Gerät hält den Mischfaden.
     if (mixer_) mixer_->stop_all();
+    engines_.reset();
     race_.reset();
     menu_.reset();
     speech_.reset();
@@ -119,6 +120,7 @@ std::optional<int> GameAudio::take_new_song() {
 }
 
 void GameAudio::end_race() {
+    engines_.reset();
     race_.reset();
     race_sounds_ = audio::RaceSounds();
 }
@@ -132,19 +134,21 @@ void GameAudio::menu_sound(audio::MenuSound sound) {
     if (menu_) menu_->execute(audio::menu_command(sound));
 }
 
-void GameAudio::start_race(const audio::RaceCarSound& car) {
+void GameAudio::start_race(const audio::RaceCarSound& car, const std::vector<audio::EngineCar>& engines) {
     end_race();
     if (!mixer_) return;
     if (speech_) speech_->stop();
     if (music_) music_->enter(audio::MusicContext::Race, kRaceMusic);
     race_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::race_sound_paths(data_dir_, car));
     for (const audio::SampleRef ref : audio::race_samples()) race_->sample(ref);
+    engines_ = std::make_unique<audio::EngineSounds>(*mixer_, data_dir_, engines);
     log_line("Ton: Auto %d, Motor %d, Reifen %d, Nitro %d%s", car.car_index, car.engine_level, car.tyre_level,
              car.nitrous_level, car.drift ? ", Drift" : "");
 }
 
-void GameAudio::race_frame(const audio::RaceSoundInput& in, float dt) {
+void GameAudio::race_frame(const audio::RaceSoundInput& in, const audio::EngineFrame& engines, float dt) {
     if (race_) race_->execute(race_sounds_.update(in, dt));
+    if (engines_) engines_->update(engines, dt);
 }
 
 std::shared_ptr<audio::Voice> GameAudio::play_movie(std::shared_ptr<const audio::PcmSound> sound) {

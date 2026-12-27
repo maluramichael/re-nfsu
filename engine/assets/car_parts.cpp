@@ -22,6 +22,7 @@ constexpr size_t kPhysicsOffset = 0x110;
 constexpr size_t kWheelOffset = kPhysicsOffset + 0x10;
 constexpr size_t kWheelStride = 0x30;
 constexpr size_t kMaterialSize = 0xa0;
+constexpr size_t kEngineSoundOffset = 0x9c0, kEngineSoundSize = 0x64;
 
 const Chunk* find_child(const std::vector<Chunk>& chunks, uint32_t id) {
     for (const Chunk& c : chunks)
@@ -31,6 +32,34 @@ const Chunk* find_child(const std::vector<Chunk>& chunks, uint32_t id) {
 
 Vec3 read_vec3(ByteView v, size_t offset) {
     return {v.read<float>(offset), v.read<float>(offset + 4), v.read<float>(offset + 8)};
+}
+
+EngineSoundInfo read_engine_sound(ByteView r) {
+    EngineSoundInfo s;
+    s.engine_volume = r.read<int16_t>(0x0a);
+    s.exhaust_volume = r.read<int16_t>(0x0c);
+    s.up_drop = r.read<int16_t>(0x14);
+    s.up_drop_ms = r.read<int16_t>(0x16);
+    s.up_over = r.read<int16_t>(0x18);
+    s.up_over_ms = r.read<int16_t>(0x1a);
+    s.up_push_ms = r.read<int16_t>(0x1c);
+    s.up_push = r.read<float>(0x20);
+    s.down_drop = r.read<int16_t>(0x28);
+    s.down_drop_ms = r.read<int16_t>(0x2a);
+    s.down_blip = r.read<int16_t>(0x2c);
+    s.down_blip_ms = r.read<int16_t>(0x2e);
+    s.down_fall = r.read<int16_t>(0x30);
+    s.down_fall_ms = r.read<int16_t>(0x32);
+    s.down_join = r.read<float>(0x34);
+    s.view_angle = r.read<int16_t>(0x3c);
+    s.hood_view_angle = r.read<int16_t>(0x3e);
+    s.surge_seconds = r.read<float>(0x40);
+    s.surge_shift = r.read<float>(0x44);
+    s.surge_volume = r.read<float>(0x48);
+    s.surge_engine = r.read<float>(0x4c);
+    s.surge_fall_ms = r.read<int16_t>(0x50);
+    s.pitch = r.read<int16_t>(0x52);
+    return s;
 }
 
 Vec3 scale(Vec3 v, float s) {
@@ -175,6 +204,9 @@ std::vector<CarTypeInfo> load_car_types(const ChunkFile& globalb) {
                 wheel.track = r.read<float>(o + 0x1c);
                 wheel.wide_track = r.read<float>(o + 0x20);
             }
+            for (size_t k = 0; k < c.engine_sound.size(); ++k)
+                c.engine_sound[k] =
+                    read_engine_sound(r.sub(kEngineSoundOffset + k * kEngineSoundSize, kEngineSoundSize));
             out.push_back(std::move(c));
         }
         return out;

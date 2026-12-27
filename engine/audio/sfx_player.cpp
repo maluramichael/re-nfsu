@@ -10,7 +10,7 @@ namespace {
 
 SoundGroup group_of(Bank bank) {
     if (bank == Bank::Skid) return SoundGroup::Tire;
-    return bank == Bank::Engine || bank == Bank::Shift ? SoundGroup::Engine : SoundGroup::Effects;
+    return bank == Bank::Shift ? SoundGroup::Engine : SoundGroup::Effects;
 }
 
 }  // namespace

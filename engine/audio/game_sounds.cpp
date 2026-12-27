@@ -43,7 +43,6 @@ BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car)
     const char* const shift[4] = {"SHIFTING_SML_MB.abk", "SHIFTING_MED_MB.abk", "SHIFTING_MED_MB.abk",
                                   "SHIFTING_LRG_MB.abk"};
     const auto set = [&p](Bank bank, std::string path) { p[static_cast<size_t>(bank)] = std::move(path); };
-    set(Bank::Engine, engine_bank_path(game_dir, family, engine));
     set(Bank::Shift, path_join(car_dir(game_dir, family, engine), shift[engine]));
     set(Bank::Skid,
         bank_file(game_dir, "SKIDS",

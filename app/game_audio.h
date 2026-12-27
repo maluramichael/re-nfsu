@@ -7,7 +7,9 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "audio/engine_sound.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
 #include "audio/music_player.h"
@@ -67,9 +69,10 @@ public:
     bool say(const std::string& cue);
     void leave_speech_screen();
     // Rennen: Rennlieder der Liste, Bänke für das Auto laden.
-    void start_race(const audio::RaceCarSound& car);
+    // engines: every racer, the player first (engine_cars in race_sound_input.h).
+    void start_race(const audio::RaceCarSound& car, const std::vector<audio::EngineCar>& engines);
     // Je Bild im Rennen (auch in der Pause, in.paused).
-    void race_frame(const audio::RaceSoundInput& in, float dt);
+    void race_frame(const audio::RaceSoundInput& in, const audio::EngineFrame& engines, float dt);
     // Fahrgeräusche aus (Rennen verlassen); Musik und der letzte Menüton laufen weiter.
     void end_race();
     void stop_all();
@@ -83,11 +86,12 @@ private:
     audio::Mixer* mixer_ = nullptr;  // der Mischer von device_ oder offline_, nullptr ohne Ton
     audio::MusicPlaylist playlist_;
     std::shared_ptr<audio::StreamBank> music_bank_;
-    // Alle drei halten Stimmen oder den Mischer des Geräts: vor ihm abbauen.
+    // Sie halten Stimmen oder den Mischer des Geräts: vor ihm abbauen.
     std::unique_ptr<audio::MusicPlayer> music_;
     int announced_song_ = -1;
     std::unique_ptr<audio::SfxPlayer> menu_;
     std::unique_ptr<audio::SfxPlayer> race_;
+    std::unique_ptr<audio::EngineSounds> engines_;
     std::unique_ptr<audio::SpeechPlayer> speech_;
     std::shared_ptr<audio::Voice> movie_;  // speech waits for the film to end
     audio::RaceSounds race_sounds_;

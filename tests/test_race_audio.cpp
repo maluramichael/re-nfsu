@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../app/race_sound_input.h"
+#include "audio/engine_sound.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
 #include "audio/music_player.h"
@@ -36,8 +37,6 @@ constexpr float kDt = 1.0f / 60.0f;
 RaceSoundInput rolling(float speed) {
     RaceSoundInput in;
     in.speed = speed;
-    in.rpm_fraction = 0.5f;
-    in.throttle = 0.5f;
     for (WheelSound& w : in.wheels) w.grounded = true;
     return in;
 }
@@ -260,8 +259,7 @@ NFSU_TEST(audio_race_events) {
     RaceSoundInput in = rolling(0);
     in.countdown = 3;
     std::vector<SoundCommand> c = s.update(in, kDt);
-    check(count(c, SoundOp::Shot, Bank::Common) == 1 && count(c, SoundOp::Start, Bank::Engine, 1) == 1,
-          "Start: Countdownton und Motorschleife");
+    check(count(c, SoundOp::Shot, Bank::Common) == 1, "Start: Countdownton");
     in = rolling(0);
     check(count(run(s, in, 30), SoundOp::Shot, Bank::Common) == 0, "Start: ohne Ereignis kein weiterer Ton");
     in.go = true;
@@ -291,11 +289,12 @@ NFSU_TEST(audio_race_events) {
     check(slow > 0 && fast > slow, "Fahrtwind: wächst mit dem Tempo, " + str(slow) + " < " + str(fast));
     check(loop_volume(run(s, rolling(5), 120), LoopChannel::Wind) == 0.0f, "Fahrtwind: im Schritttempo aus");
 
-    in = rolling(5);
+    run(s, rolling(40), 60);
+    in = rolling(40);
     in.paused = true;
     in.go = true;
     c = s.update(in, kDt);
-    check(count(c, SoundOp::Shot, Bank::Common) == 0 && loop_volume(c, LoopChannel::Engine) == 0.0f,
+    check(count(c, SoundOp::Shot, Bank::Common) == 0 && loop_volume(c, LoopChannel::Wind) == 0.0f,
           "Pause: Schleifen stumm, keine Einzeltöne");
 }
 
@@ -382,12 +381,18 @@ NFSU_TEST_DATA(audio_race_mix) {
     {
         SfxPlayer sfx(mixer, race_sound_paths(game_dir, {1, 0, 1, 0, false}));
         RaceSounds sounds;
+        EngineCar car;
+        car.info.engine_volume = 24500;
+        car.info.exhaust_volume = 32767;
+        EngineSounds engines(mixer, game_dir, {car});
+        EngineFrame engine;
+        engine.cars.resize(1);
+        engine.cars[0].drive.gear = 2;
+        engine.ear = {-6, 0, 2};
         constexpr int kStep = 735;  // 1/60 s bei 44100 Hz
         for (int frame = 0; frame < 12 * 60; ++frame) {
             const float t = float(frame) * kDt;
             RaceSoundInput in = rolling(t < 3 ? 0.0f : (std::min)(70.0f, (t - 3) * 14));
-            in.throttle = t < 3 ? 0.0f : 1.0f;
-            in.rpm_fraction = t < 3 ? 0.1f : std::fmod(t, 2.0f) / 2.0f;
             if (frame == 60) in.countdown = 3;
             if (frame == 114) in.countdown = 2;
             if (frame == 168) in.countdown = 1;
@@ -399,7 +404,12 @@ NFSU_TEST_DATA(audio_race_mix) {
             if (frame == 570) in.wall_impact = 18, in.wall_contact = true;
             if (t > 9.5f && t < 10.5f) in.wall_contact = true;
             if (frame == 660) in.car_impact = 9;
+            EngineDrive& drive = engine.cars[0].drive;
+            drive.throttle = t < 3 ? 0.0f : 1.0f;
+            drive.torque = drive.throttle * 100;
+            drive.rpm = t < 3 ? 1000 : 1000 + 9000 * std::fmod(t, 2.0f) / 2.0f;
             sfx.execute(sounds.update(in, kDt));
+            engines.update(engine, kDt);
             pcm.resize(pcm.size() + 2 * kStep);
             mixer.render(pcm.data() + pcm.size() - 2 * kStep, kStep);
         }
@@ -436,7 +446,7 @@ NFSU_TEST_DATA(audio_race_drive) {
     for (; frames < 45 * 60; ++frames) {
         sim.update(kDt);
         for (const RaceEvent& e : sim.take_events()) app::add_sound_event(in, e);
-        app::fill_sound_input(in, sim, 0.7f, sim.take_player_impact());
+        app::fill_sound_input(in, sim, sim.take_player_impact());
         for (const SoundCommand& c : sounds.update(in, kDt)) {
             if (c.op != SoundOp::Shot && c.channel == LoopChannel::SkidSide) side = c.op != SoundOp::Stop;
             if (c.op != SoundOp::Shot && c.channel == LoopChannel::SkidSpin) spin = c.op != SoundOp::Stop;

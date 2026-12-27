@@ -1,15 +1,16 @@
 # Modul audio: Ton über DirectSound 8
 
-Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp` und `tests/test_race_audio.cpp`.
+Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`, `tests/test_race_audio.cpp` und `tests/test_engine_sound.cpp`.
 
 ## Was das Modul kann
 
 - Musik, Umgebung, Sonderströme und Sprache aus den Strombänken `SNDSTREAMS/*.ast` und `SpeechStreams/*.ast` lesen und als EA-XA dekodieren, blockweise beim Abspielen (die Musikdatei hat 133 MB und wird nur eingeblendet, nicht geladen).
-- Proben aus den Soundbänken `Sound/**/*.abk` lesen (PCM 16 Bit und EA-XA) mit Schleifenpunkten. Das x86-Codemodul in jeder `.abk` wird nicht ausgeführt, gelesen wird nur die BNKl-Bank.
+- Proben aus den Soundbänken `Sound/**/*.abk` lesen (PCM 16 Bit und EA-XA) mit Schleifenpunkten. Das x86-Codemodul in jeder `.abk` wird nicht ausgeführt. The mixing rules of the engine banks are read from it, see [Engine sound](#engine-sound).
 - Eigener Software-Mischer: beliebig viele Stimmen, jede mit eigener Abtastrate, Tonhöhe, Lautstärke und Balance, lineare Interpolation, Ausgabe 16 Bit Stereo.
 - Ausgabe über DirectSound 8: ein Ringpuffer von 500 ms, ein Mischfaden füllt ihn alle 10 ms rund 100 ms vor dem Abspielzeiger. Fällt das Gerät aus, läuft das Spiel stumm weiter (`try_open_audio`).
 - WAV-Schreiber zum Anhören dekodierter Ströme.
 - Fahrgeräusche (Reifen, Fahrtwind, Stöße, Schleifen an der Wand, Nitro, Schalten), Countdown und Menütöne.
+- Engines of the player and the opponents, eight voices per car as in the original.
 - EA Trax: Liedliste mit Schalter je Lied, wie im Original der Reihe nach.
 - Lautstärkeregler je Gruppe Musik, Effekte, Motor, Filmton, Reifen und ein Gesamtregler.
 
@@ -28,6 +29,8 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/device.h` | `AudioDevice(HWND, rate = 44100)`, `mixer()`, `try_open_audio(HWND)` |
 | `audio/game_sounds.h` | Pfade (`music_bank_path`, `speech_bank_path`, `engine_bank_path`, ...), `song_stream_index`, `kFirstMenuSong`, `engine_family_for_car`, `race_sound_paths`, `menu_sound_paths` |
 | `audio/race_sounds.h` | Welcher Ton wann: `RaceSounds::update(RaceSoundInput, dt)` ergibt `SoundCommand`s, `menu_command(MenuSound)`. Ohne Gerät und ohne Dateien |
+| `audio/sound_patch.h` | `SoundPatch::load(path)`: mixing rules of an engine bank; `PatchState(patch)`: `set(param, value)`, `tick(ms)`, `voices()` |
+| `audio/engine_sound.h` | `EngineSound` (one car, no device), `EngineSounds(mixer, game_dir, cars)`: `update(EngineFrame, dt)`; `engine_distance_volume`, `engine_doppler`, `choose_engine_banks` |
 | `audio/sfx_player.h` | `SfxPlayer(mixer, BankPaths)`: führt die Befehle aus, lädt und merkt sich die Proben |
 | `audio/playlist.h` | `MusicPlaylist`: `entry`, `mode`, `set_mode`, `move`, `next(context)` |
 | `audio/music_player.h` | `MusicPlayer(mixer, playlist, factory)`: `enter(context, volume)`, `preview`, `update`, `stop` |
@@ -143,7 +146,7 @@ Assumptions: that RANDOM leads to the random choice above (the branch from the s
 
 Weg eines Tons: `RaceSimulation` -> `app/race_sound_input.cpp` füllt `RaceSoundInput` -> `RaceSounds::update` (Zeitschritt vom Modus) -> `SoundCommand` -> `SfxPlayer` -> `Mixer`. Menü: `FrontEndFlow::take_ui_sounds` -> `GameAudio::menu_sound`.
 
-Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; der ist nicht entschlüsselt.
+Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read only for the engine banks so far.
 
 | Ton | Belegt | Annahme |
 |---|---|---|
@@ -155,7 +158,70 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 | Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0) | Platz 1 Schleife, 3 Zünden, 2 Ende |
 | Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1; Lautstärke 0.4 |
 | Countdown | nichts gefunden: weder die Rennanzeige (0x4a8020) noch der Kamerawechsel (0x47ee50) noch der Rennzustand (0x434b50) rufen einen Ton | Menüton "hoch" für 3, 2, 1 und "Auswahl" für LOS |
-| Motor | Familie und Stufe wählen die Bank | eine Schleife (Platz 1) mit Tonhöhe |
+| Motor | see [Engine sound](#engine-sound) | |
+
+## Engine sound
+
+NFS-6432. Every car plays two banks at once, `ENG` (engine) and `EXH` (exhaust) of its family and engine level, each with four loops. Addresses are from Speed.exe 1.4 (US).
+
+Way of a sound: `RaceSimulation` -> `fill_engine_frame` in `app/race_sound_input.cpp` -> `EngineSounds::update` -> `EngineSound` per car (what the engine does) -> `PatchState` per bank (what the four voices do) -> `Mixer`.
+
+### The mixing rules in the bank
+
+The module in front of the samples is a list of node calls with copies between them, without a branch or loop. `SoundPatch` reads it as a wiring list and refuses anything else; it is never executed. Constants and curves are read from the player's file at run time, no table is in this repository.
+
+| Part of the file | Place |
+|---|---|
+| Size of the module | +0x18 |
+| Descriptor of the module, start of the program | +0x1c, there +0x28 |
+| List of the calls: count, offsets of the operands; the operand is an index into the node table 0x6e9ae8 | +0x30 |
+| List of all cells that hold an address in the module | +0x34 |
+| Template of an instance | found through the list above: every curve node starts with such an address |
+
+| Node | Address | Does |
+|---|---|---|
+| 1 parameters | 0x64c660 | 4/5 engine speed 0..1024, 6/7 load 0..1024, 8/9 volume, 18 pitch (engine/exhaust) |
+| 15 curve | 0x64cdd0 | reads a table with linear steps between its values |
+| 17 select, 25 quotient, 31 difference, 35 product | 0x64cf90, 0x64d120, 0x64db50, 0x64d0b0 | integer arithmetic |
+| 29 ramp | 0x64da70 | moves to its target within 150 ms |
+| 27 voice | 0x64d860 | sample, on or off, pitch (0x1000 = as recorded), volume (0..0x7fff, linear), 0x64d160 and 0x64d1e0 |
+| 0, 4, 10, 13, 28 | 0x64c650, 0x64c690, 0x64cb90, 0x64cc60, 0x64d960 | start, end, does the bank still fit, vibrato: without effect for the engine, not built |
+
+What comes out of it, the same in all 32 banks:
+
+- Places 1 and 2 are the engine **coasting** (overrun), 3 and 4 **under load**. The load fades between the two pairs along a cosine. The volume of each side follows its own curve over the engine speed.
+- Within a pair the odd place plays the low speeds, **idle** included, the even place the **high revs**; the change between them is a curve over the engine speed.
+- One pitch curve moves all four. The recording for high revs plays at half the pitch. C0U0 goes from 0.17 to 5.1 times the recorded pitch, C1U3 from 0.22 to 3.0.
+- A voice whose volume is 0 is switched off and starts from its beginning later.
+
+The sound server evaluates the nodes every 10 to 100 ms (0x651edf); here every 10 ms.
+
+### What the engine does
+
+`EngineSoundInfo` in `assets/car_parts.h`: 0x64 bytes per engine level in CarTypeInfo from +0x9c0 (0x526420). Speeds are 1/10000 of the highest engine speed. The original steps once per frame, here in fixed steps of 1/60 s.
+
+| Rule | Address |
+|---|---|
+| Engine speed, throttle and torque of the car | 0x52c3f0 |
+| Load is the mean of the throttle over ten frames | 0x527080, 0x584270 |
+| Upshift (from 3000 on): load cut within 50 ms, speed falls, then starts above the real speed and joins it, with a push in volume | 0x526af0, 0x5292b0, 0x529530 |
+| Downshift: speed falls, blip above the real speed with full load, falls again, joins the real speed; 0.7 times as long in first gear | 0x5293e0, 0x529530, 0x529a00 |
+| Shapes of these movements: linear, slow start, slow end | 0x532670, 0x5326f0 |
+| Volume: engine and exhaust fade against each other with the angle between camera and car, fixed value in the hood view | 0x529cd0, 0x52c140, 0x52e8c0 |
+| Build-up: from 50 % of the highest speed (60 % from third gear on) both volumes grow under load, faster in low gears, and fall on the overrun | 0x529ea0, 0x529f50, 0x529fb0, 0x52a040 |
+| Mixer category and distance | 0x526aa0 |
+
+Opponents follow the same rules with these differences: load is 0 or 100, with half a second before it changes (0x523b30, 0x523c30); the engine speed is held for the first 300 ms of a shift (0x523990, 0x523a70); the angle is fixed (0x523560); their pitch gets a step of 500 out of 2000 per car, so that equal cars differ (0x5234c0), and the Doppler effect (0x52f030). They are heard up to 150 m ahead, 120 m to the side and 100 m behind (preset 0x6f4260, curve 0x52e26c, mix of the directions 0x52e380). The game keeps the engine of the player and one more in memory; opponents with another engine take turns with the two (0x51dec0, 0x523e00).
+
+### Assumptions
+
+- Distance and direction of an opponent are taken from the camera, its speed for the Doppler effect from the player's car. Which of the two points the original uses for the distance is not certain.
+- The second engine in memory is the first other family among the opponents, with its highest level.
+- The build-up is also applied to the opponents.
+- Own values: overall level (as loud as the single loop before), width of the panning, limit of the Doppler speed.
+- Nobody has compared it with a recording of the original yet.
+
+Tests (`tests/test_engine_sound.cpp`): `audio_engine_patch_curves` (volume and pitch over engine speed and load in all 32 banks), `audio_engine_patch_values` (curve ends of C0U0, fade-in), `audio_engine_patch_damaged`, `audio_engine_shift`, `audio_engine_volume`, `audio_engine_distance`, `audio_engine_run_up` (24 s through the gears, writes `audio/engine_run_up.wav` next to the test program's folder), `audio_engine_opponents`.
 
 ## Speech
 
@@ -185,8 +251,7 @@ Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_origin
 ## Offene Punkte
 
 - Angehört hat noch niemand etwas davon; die Annahmen oben sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
-- Motorklang ist nur eine Schleife mit Tonhöhe. Das Spiel mischt vier Stimmketten über Kurven aus dem Patch-Modul (sound.md Abschnitt 5, Bedeutung I).
-- Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Töne der anderen Autos mit Lage im Raum, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
+- Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Töne der anderen Autos außer dem Motor, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.

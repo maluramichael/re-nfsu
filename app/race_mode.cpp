@@ -156,7 +156,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     add_input_sources();
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
     ctx.audio.start_race({catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
-                          setup.mode == DriveMode::Drift});
+                          setup.mode == DriveMode::Drift},
+                         engine_cars(*sim_, catalog.cars()));
     ctx.window.set_title("nfsu  |  " + sim_->track_info().name);
     log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
              track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
@@ -419,7 +420,9 @@ void RaceSession::update(float dt) {
             update_results(dt);
         audio::RaceSoundInput silent;
         silent.paused = true;  // Fahrgeräusche schweigen, die Musik läuft weiter
-        ctx_.audio.race_frame(silent, dt);
+        audio::EngineFrame engines;
+        engines.paused = true;
+        ctx_.audio.race_frame(silent, engines, dt);
         update_hud(dt);
         return;
     }
@@ -477,11 +480,10 @@ void RaceSession::update(float dt) {
     fx_->update(game_dt, fx_cars_, chase_->eye(), chase_->view());
     for (const BodyContact& c : sim_->take_body_contacts()) fx_->contact(c);
 
-    const float throttle = sim_->drag()        ? sim_->racer(0).last_controls.throttle
-                           : sim_->racer(0).ai ? 0.7f
-                                               : controls_.throttle;
-    fill_sound_input(sound_, *sim_, throttle, car_impact);
-    ctx_.audio.race_frame(sound_, game_dt);
+    fill_sound_input(sound_, *sim_, car_impact);
+    const audio::EngineView view = chase_->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
+    fill_engine_frame(engines_, *sim_, chase_->camera_view(), view);
+    ctx_.audio.race_frame(sound_, engines_, game_dt);
     sound_ = {};  // Ereignisfelder gelten nur für ein Bild
 
     if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished) {

@@ -129,6 +129,34 @@ struct CarWheel {
     float wide_track = 0;  // +0x20, dasselbe mit Breitbau (Slot 6 belegt)
 };
 
+// How the engine of a car sounds, one record of 0x64 bytes per engine level from CarTypeInfo+0x9c0 (Speed.exe 1.4,
+// 0x526420). Speeds are in 1/10000 of the highest engine speed, times in ms. Used by audio/engine_sound.h.
+struct EngineSoundInfo {
+    int engine_volume = 0;     // +0x0a, 0..0x7fff
+    int exhaust_volume = 0;    // +0x0c
+    int up_drop = 0;           // +0x14 shifting up: the speed falls by this
+    int up_drop_ms = 0;        // +0x16
+    int up_over = 0;           // +0x18 then starts this far above the real speed and joins it
+    int up_over_ms = 0;        // +0x1a
+    int up_push_ms = 0;        // +0x1c extra volume at that moment
+    float up_push = 0;         // +0x20 its share
+    int down_drop = 0;         // +0x28 shifting down: falls by this
+    int down_drop_ms = 0;      // +0x2a
+    int down_blip = 0;         // +0x2c then rises this far above the real speed
+    int down_blip_ms = 0;      // +0x2e
+    int down_fall = 0;         // +0x30 and comes down again by this
+    int down_fall_ms = 0;      // +0x32
+    float down_join = 0;       // +0x34 ms per unit until it is back at the real speed
+    int view_angle = 0;        // +0x3c 0 only the exhaust .. 1024 only the engine: behind the car
+    int hood_view_angle = 0;   // +0x3e and from the hood camera
+    double surge_seconds = 0;  // +0x40 build-up at high speed under load, for gear ratio 1
+    float surge_shift = 0;     // +0x44 what an upshift takes from it
+    float surge_volume = 0;    // +0x48 what it adds to both volumes
+    float surge_engine = 0;    // +0x4c how far the engine follows the louder exhaust
+    int surge_fall_ms = 0;     // +0x50
+    int pitch = 0;             // +0x52, 0x3fff = twice as high
+};
+
 // CarTypeInfo, 0xc90 Byte je Auto, 35 Autos (Lader 0x57c8b0; Caliko06 tuning.md Abschnitt 1, carinfo.py cars()).
 struct CarTypeInfo {
     int index = 0;
@@ -145,6 +173,7 @@ struct CarTypeInfo {
     std::vector<uint8_t> traffic_paints;  // Lack-id n = <AUTO>_SKINn (Zuordnung vermutet)
     uint32_t rim_outer_radius = 0;        // +0xdc Reifen-Außenmaß in Zoll, wählt die Felgen (0x50e7c0)
     std::array<CarWheel, 4> wheels{};     // Reihenfolge der Daten: vorn links, vorn rechts, hinten rechts, hinten links
+    std::array<EngineSoundInfo, 4> engine_sound{};  // per engine level
 
     bool is_traffic() const { return usage == 2; }
     uint32_t hash() const { return string_hash(name); }

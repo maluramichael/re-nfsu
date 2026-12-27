@@ -1,7 +1,7 @@
 #pragma once
 // Welcher Ton wann: macht aus dem Zustand des Spielerautos und den Ereignissen der Simulation Befehle für den
 // Mischer. Kein Gerät, keine Dateien, keine eigene Uhr (dt kommt vom Modus, core/frame_clock.h). Ausgeführt
-// werden die Befehle von sfx_player.h.
+// werden die Befehle von sfx_player.h. The engines of all cars have their own logic in engine_sound.h.
 //
 // Belegt und angenommen steht je Ton in docs/module-audio.md "Fahr- und Menügeräusche". Kurz: die Bank je Ton,
 // die Wahl nach Ausbaustufe, die Menütöne und die Verstärkung des Schlupfs stammen aus Speed.exe bzw. den
@@ -14,8 +14,8 @@
 namespace nfsu::audio {
 
 // Welche Bank (Pfade in game_sounds.h, race_sound_paths).
-enum class Bank : uint8_t { Common, Engine, Shift, Skid, Wind, Impact, Scrape, Nitrous };
-constexpr int kBankCount = 8;
+enum class Bank : uint8_t { Common, Shift, Skid, Wind, Impact, Scrape, Nitrous };
+constexpr int kBankCount = 7;
 using BankPaths = std::array<std::string, kBankCount>;  // Index = Bank, leer = keine
 
 struct SampleRef {
@@ -24,8 +24,8 @@ struct SampleRef {
 };
 
 // Eine Schleife je Kanal.
-enum class LoopChannel : uint8_t { Engine, SkidSide, SkidSpin, Wind, Scrape, Nitrous };
-constexpr int kLoopChannels = 6;
+enum class LoopChannel : uint8_t { SkidSide, SkidSpin, Wind, Scrape, Nitrous };
+constexpr int kLoopChannels = 5;
 
 enum class SoundOp : uint8_t {
     Shot,   // sample einmal abspielen
@@ -36,8 +36,8 @@ enum class SoundOp : uint8_t {
 
 struct SoundCommand {
     SoundOp op = SoundOp::Shot;
-    LoopChannel channel = LoopChannel::Engine;  // nicht bei Shot
-    SampleRef sample;                           // nur Shot und Start
+    LoopChannel channel = LoopChannel::SkidSide;  // nicht bei Shot
+    SampleRef sample;                             // nur Shot und Start
     float volume = 0;
     float pitch = 1;
 };
@@ -58,9 +58,7 @@ struct WheelSound {
 
 // Stand eines Bilds. Die Ereignisfelder (countdown, go, Stöße) gelten genau für dieses Bild.
 struct RaceSoundInput {
-    float speed = 0;         // m/s
-    float rpm_fraction = 0;  // 0 Leerlauf .. 1 Höchstdrehzahl
-    float throttle = 0;      // 0..1
+    float speed = 0;  // m/s
     std::array<WheelSound, 4> wheels{};
     bool shifting = false;
     bool nitrous = false;

@@ -48,13 +48,13 @@ SampleRef menu_sample(MenuSound sound) {
 }
 
 SoundCommand menu_command(MenuSound sound) {
-    return {SoundOp::Shot, LoopChannel::Engine, menu_sample(sound), 0.8f, 1.0f};
+    return {SoundOp::Shot, LoopChannel{}, menu_sample(sound), 0.8f, 1.0f};
 }
 
 std::vector<SampleRef> race_samples() {
     std::vector<SampleRef> all = {menu_sample(MenuSound::Up), menu_sample(MenuSound::Select)};  // Countdown
     // Je Bank die höchste benutzte Platznummer: alle Plätze ab 1.
-    const std::pair<Bank, int> used[] = {{Bank::Engine, 1}, {Bank::Shift, 2},  {Bank::Skid, 2},   {Bank::Wind, 1},
+    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},  {Bank::Skid, 2},   {Bank::Wind, 1},
                                          {Bank::Impact, 6}, {Bank::Scrape, 1}, {Bank::Nitrous, 3}};
     for (const auto& [bank, last] : used)
         for (int slot = 1; slot <= last; ++slot) all.push_back({bank, static_cast<uint8_t>(slot)});
@@ -84,7 +84,7 @@ void RaceSounds::loop(LoopChannel channel, SampleRef sample, float target, float
 }
 
 void RaceSounds::shot(SampleRef sample, float volume, std::vector<SoundCommand>& out) const {
-    out.push_back({SoundOp::Shot, LoopChannel::Engine, sample, std::clamp(volume, 0.0f, 1.0f), 1.0f});
+    out.push_back({SoundOp::Shot, LoopChannel{}, sample, std::clamp(volume, 0.0f, 1.0f), 1.0f});
 }
 
 // Bank nach Rennart und Reifenstufe (Namenstabelle 0x6f7f88); Platz 1 fürs Quietschen quer, 2 für durchdrehende
@@ -138,11 +138,6 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     }
     if (in.countdown > 0) shot(menu_sample(MenuSound::Up), 0.6f, out);  // Annahme, siehe Doku
     if (in.go) shot(menu_sample(MenuSound::Select), 0.7f, out);
-
-    // Motor: eine Schleife, Tonhöhe linear über die Drehzahl (eigene Näherung, sound.md Abschnitt 5 ist offen).
-    const float r = std::clamp(in.rpm_fraction, 0.0f, 1.0f);
-    loop(LoopChannel::Engine, {Bank::Engine, 1}, 0.25f + 0.2f * std::clamp(in.throttle, 0.0f, 1.0f), 0.6f + 1.4f * r,
-         dt, out);
 
     // Schalten: FX_SHIFTING_01 mit Index 1 beim Auskuppeln (PlayDisengageSnd 0x528d70), 0 beim Einkuppeln
     // (PlayEngageSnd 0x528f80); Index k auf Platz k + 1 (Annahme).
