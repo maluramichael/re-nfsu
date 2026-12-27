@@ -31,7 +31,7 @@ StatePacket some_state() {
     packet.sent = 4000;
     packet.latency = 200;
     packet.echo[2] = {77, 5};
-    StatePacket::Car& car = packet.car.emplace();
+    CarReport& car = packet.car.emplace();
     car.race_time = 12345;
     car.go_time = 2345;
     car.state.motion.position = {100.5f, -2000.25f, 12};

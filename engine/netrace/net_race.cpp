@@ -94,7 +94,7 @@ void NetRace::advance() {
 }
 
 void NetRace::handle(const NetGameEvent& event) {
-    if (const auto* car = std::get_if<StatePacket::Car>(&event.what)) {
+    if (const auto* car = std::get_if<CarReport>(&event.what)) {
         place_car(event.player, *car);
     } else if (const auto* table = std::get_if<RaceTable>(&event.what)) {
         apply(*table);
@@ -107,7 +107,7 @@ void NetRace::handle(const NetGameEvent& event) {
     }
 }
 
-void NetRace::place_car(uint8_t player, const StatePacket::Car& car) {
+void NetRace::place_car(uint8_t player, const CarReport& car) {
     const std::optional<size_t> racer = racers_.at(player);
     if (!racer || *racer == 0 || car.race_time <= newest_car_.at(player)) return;
     const double age = simulated_ - to_seconds(car.race_time);

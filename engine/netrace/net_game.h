@@ -26,7 +26,7 @@ struct NetPlayer {
 // What the race has to know. Everything else stays in NetGame.
 struct NetGameEvent {
     uint8_t player = 0;
-    std::variant<LapReport, FinishReport, RaceTable, StatePacket::Car> what;
+    std::variant<LapReport, FinishReport, RaceTable, CarReport> what;
 };
 
 struct HostSettings {
@@ -68,7 +68,7 @@ public:
     // During the race.
     std::vector<NetGameEvent> take_events();
     void send(const Message& message);
-    void set_car(const StatePacket::Car& car) { car_ = car; }
+    void set_car(const CarReport& car) { car_ = car; }
     // Leaves the game, the others see it at once.
     void close();
     // Host: every player has seen the complete table or is gone, so nobody misses him.
@@ -100,7 +100,7 @@ private:
     std::optional<uint32_t> start_;  // ticks on the clock of the host
     SharedClock clock_;
     bool loaded_ = false, told_loaded_ = false;
-    std::optional<StatePacket::Car> car_;
+    std::optional<CarReport> car_;
     std::vector<NetGameEvent> events_;
     std::optional<double> last_state_;
     bool started_ = false;

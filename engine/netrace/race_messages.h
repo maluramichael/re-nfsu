@@ -96,17 +96,19 @@ struct ClockEcho {
     uint32_t held = 0;  // how long the host had it, ticks
 };
 
+// A car on the road. Not inside StatePacket: libstdc++ refuses std::optional::emplace there.
+struct CarReport {
+    uint32_t race_time = 0;  // ticks since the start signal
+    uint32_t go_time = 0;    // ticks since GO, as in the reports
+    RemoteState state;
+};
+
 // State packet of a player, ten times a second from joining to the end.
 struct StatePacket {
     uint32_t sent = 0;                             // ticks on the clock of the sender
     uint32_t latency = 0;                          // ticks for one way, measured by a player
     std::array<ClockEcho, net::kMaxPlayers> echo;  // only from the host
-    struct Car {
-        uint32_t race_time = 0;  // ticks since the start signal
-        uint32_t go_time = 0;    // ticks since GO, as in the reports
-        RemoteState state;
-    };
-    std::optional<Car> car;  // once the race runs
+    std::optional<CarReport> car;                  // once the race runs
 };
 [[nodiscard]] std::vector<uint8_t> encode_state(const StatePacket& packet);
 [[nodiscard]] std::optional<StatePacket> decode_state(const std::vector<uint8_t>& data);

@@ -35,7 +35,7 @@ public:
 
 private:
     void handle(const NetGameEvent& event);
-    void place_car(uint8_t player, const StatePacket::Car& car);
+    void place_car(uint8_t player, const CarReport& car);
     void advance();
     void report_own_race();
     void send_own_car();

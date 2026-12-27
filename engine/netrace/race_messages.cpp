@@ -333,7 +333,7 @@ std::optional<StatePacket> decode_state(const std::vector<uint8_t>& data) {
         e.held = r.u32();
     }
     if (r.flag()) {
-        StatePacket::Car& car = packet.car.emplace();
+        CarReport& car = packet.car.emplace();
         car.race_time = r.u32();
         car.go_time = r.u32();
         read(r, car.state);
