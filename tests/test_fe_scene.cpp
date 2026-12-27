@@ -47,12 +47,27 @@ bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out) {
     ComPtr<IDirect3DSurface9> back;
     return SUCCEEDED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) && read_surface(d, back.get(), out);
 }
+bool read_cube_face(IDirect3DDevice9* d, const CarEnvironment& env, int face, std::vector<uint32_t>& out) {
+    ComPtr<IDirect3DSurface9> surface;
+    return SUCCEEDED(env.texture()->GetCubeMapSurface(D3DCUBEMAP_FACES(face), 0, surface.put())) &&
+           read_surface(d, surface.get(), out);
+}
 #else
 bool read_back(GfxDevice* d, std::vector<uint32_t>& out) {
     std::vector<uint8_t> bgra;
     if (!d->read_back_buffer(bgra) || bgra.size() % 4 != 0) return false;
     out.resize(bgra.size() / 4);
     std::memcpy(out.data(), bgra.data(), bgra.size());
+    return true;
+}
+bool read_cube_face(GfxDevice*, const CarEnvironment& env, int face, std::vector<uint32_t>& out) {
+    const auto side = static_cast<render::CubeFace>(face);
+    const render::TextureData data = env.texture()->lock(side, 0, render::LockMode::Read);
+    if (!data.bits) return false;
+    const uint32_t edge = env.texture()->edge();
+    out.resize(size_t(edge) * edge);
+    std::memcpy(out.data(), data.bits, out.size() * 4);  // no padding: the pitch of a 32 bit format is edge * 4
+    env.texture()->unlock(side, 0);
     return true;
 }
 #endif
@@ -276,17 +291,17 @@ NFSU_TEST_DATA(fe_scene_environment) {
         },
         0xff000000);
     s.device.end_frame();
-#if NFSU_D3D9
-    int textured = 0;
+    check(faces == 6, "six cube faces drawn: " + std::to_string(faces));
+    int lit[6] = {};
+    std::string counts;
     for (int f = 0; f < 6; ++f) {
-        ComPtr<IDirect3DSurface9> face;
-        if (FAILED(env.texture()->GetCubeMapSurface(D3DCUBEMAP_FACES(f), 0, face.put()))) continue;
         std::vector<uint32_t> pixels;
-        if (read_surface(s.device.get(), face.get(), pixels))
-            for (const uint32_t p : pixels) textured += (p & 0xffffff) != 0;
+        check(read_cube_face(s.device.get(), env, f, pixels), "cube face read: " + std::to_string(f));
+        for (const uint32_t p : pixels) lit[f] += (p & 0xffffff) != 0;
+        counts += " " + std::to_string(lit[f]);
     }
-    check(faces == 6 && textured > 500, "environment map has the tunnel: " + std::to_string(textured));
-#else
-    check(faces == 6 && env.texture() != nullptr, "environment map has the tunnel: " + std::to_string(faces));
-#endif
+    // The glow of the lamps alone lights about 950 pixels of -X, with the tunnel it is about 5000.
+    check(lit[1] > 3000, "environment map has the tunnel, lit pixels +X -X +Y -Y +Z -Z:" + counts);
+    // TRFE_ROAD02_Y is only the ceiling (z = 4.9 to 11.8 m, measured): bright above, nothing below.
+    check(lit[2] > 500 && lit[3] == 0, "the ceiling is on the upper face, the lower one stays black");
 }
