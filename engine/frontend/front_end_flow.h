@@ -132,9 +132,9 @@ public:
     }
     // Entwicklerschalter [0x735e74] des Originals: GO UNDERGROUND legt die Karriere ohne Prolog an (Tests, -event-id).
     void set_skip_prolog(bool skip) { career_.set_skip_prolog(skip); }
-    void open_underground_menu();  // nach einem Karriererennen (0x4ab670, Fall 6)
-    void open_career_garage();     // after the movie of the first visit
-    void open_briefing(uint32_t event);  // after the movie the map showed before it
+    void open_underground_menu();                       // nach einem Karriererennen (0x4ab670, Fall 6)
+    void open_career_garage();                          // after the movie of the first visit
+    void open_briefing(uint32_t event);                 // after the movie the map showed before it
     void open_mode_list(const std::string& explainer);  // after eng_drag or drift
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins

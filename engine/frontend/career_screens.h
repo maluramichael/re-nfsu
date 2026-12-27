@@ -59,7 +59,7 @@ public:
     static bool is_finale_message(uint32_t message);
 
     uint32_t briefing_event() const { return briefing_event_; }
-    uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
+    uint32_t map_event() const;       // gewähltes Event der Karte, 0 = keins
     void pick_event(uint32_t event);  // cursor of the map and briefing on this event
     const CareerShop& shop() const { return shop_; }
     void look_at_part(int row, int level) { shop_.look_at(row, level); }

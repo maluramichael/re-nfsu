@@ -57,7 +57,8 @@ ModeRequest with_movies(const std::string& data_dir, const GameLanguage& languag
     return r;
 }
 
-MovieMode::MovieMode(Context& ctx, const ModeRequest& request) : ctx_(ctx), files_(request.movies), names_(request.movie_names) {
+MovieMode::MovieMode(Context& ctx, const ModeRequest& request)
+    : ctx_(ctx), files_(request.movies), names_(request.movie_names) {
     if (request.then)
         then_ = *request.then;
     else

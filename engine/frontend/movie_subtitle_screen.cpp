@@ -18,7 +18,8 @@ MovieSubtitleScreen::MovieSubtitleScreen(GfxDevice* device, const std::string& d
         textures_.add_all(load_texture_packs(ChunkFile::load(path_join(data_dir, rel))));
     const ChunkFile texts = ChunkFile::load(path_join(data_dir, "Languages\\" + language + ".bin"));
     fonts_ = load_fonts(texts);
-    for (Font& f : load_fonts(ChunkFile::load(path_join(data_dir, "Global\\GLOBALA.BUN")))) fonts_.push_back(std::move(f));
+    for (Font& f : load_fonts(ChunkFile::load(path_join(data_dir, "Global\\GLOBALA.BUN"))))
+        fonts_.push_back(std::move(f));
     language_ = LanguageTable::load(texts);
     const ChunkFile frontb = ChunkFile::load(path_join(data_dir, "FrontEnd\\FrontB.lzc"));
     packages_ = load_feng_packages(frontb);

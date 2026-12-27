@@ -944,8 +944,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             } else if (const auto next = career_.accept(screen_, object_hash)) {
                 show(*next);
                 if (screen_ == Screen::UgBriefing) movie_before_the_briefing();
-            }
-            else if (screen_ == Screen::UgShop)
+            } else if (screen_ == Screen::UgShop)
                 career_.move(screen_, 0, 0, *player_, background_.get(), language_);
             else
                 open_career_dialog();
