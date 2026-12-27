@@ -21,13 +21,17 @@ struct NoGround : GroundSource {
     bool query(const Vec3& /*p*/, GroundHit& /*out*/) const override { return false; }
 };
 
+struct Goal {
+    float rating = 0;
+    int nitrous = 0;  // the player's level
+    DriveMode mode = DriveMode::Street;
+};
+
 class Search {
 public:
-    Search(const CarInfo& stock, const UpgradeSpec& start, float target, int nitrous, DriveMode mode)
-        : stock_(stock), spec_(start), target_(target), nitrous_(nitrous), mode_(mode) {
-        rate();
-    }
-    bool close(float tolerance) const { return std::fabs(target_ - rating_) <= tolerance; }
+    // Starts with the car without parts.
+    Search(const CarInfo& stock, const Goal& goal) : stock_(stock), goal_(goal) { rate(); }
+    bool close(float tolerance) const { return std::fabs(goal_.rating - rating_) <= tolerance; }
     void restart(const UpgradeSpec& spec) {
         spec_ = spec;
         rate();
@@ -42,7 +46,7 @@ public:
                 for (size_t i = 0; i < 4 && !close(tolerance); ++i) {
                     if (!(subset >> i & 1u)) continue;
                     int& level = spec_.level[kMoved[i]];
-                    level = rating_ < target_ ? std::min(level + 1, 3) : std::max(level - 1, 0);
+                    level = rating_ < goal_.rating ? std::min(level + 1, 3) : std::max(level - 1, 0);
                     rate();
                 }
                 follow();
@@ -51,21 +55,19 @@ public:
     const UpgradeSpec& spec() const { return spec_; }
 
 private:
-    void rate() { rating_ = ride_rating(stock_, spec_, mode_).value; }
+    void rate() { rating_ = ride_rating(stock_, spec_, goal_.mode).value; }
     void follow() {
         int sum = 0;
         for (const size_t path : kMoved) sum += spec_.level[path];
         const int mean = std::clamp((sum + 2) / 4, 0, 3);
         for (const size_t path : kFollowing) spec_.level[path] = mean;
-        spec_.level[kNitrous] = nitrous_ >= 0 && nitrous_ <= 3 ? nitrous_ : mean;
+        spec_.level[kNitrous] = goal_.nitrous >= 0 && goal_.nitrous <= 3 ? goal_.nitrous : mean;
         rate();
     }
 
     const CarInfo& stock_;
+    Goal goal_;
     UpgradeSpec spec_;
-    float target_;
-    int nitrous_;
-    DriveMode mode_;
     float rating_ = 0;
 };
 
@@ -79,7 +81,7 @@ RideRating ride_rating(const CarInfo& stock, const UpgradeSpec& spec, DriveMode 
 
 UpgradeSpec match_player_rating(const CarInfo& stock, const UpgradeSpec& player, float player_rating, DriveMode mode) {
     // The original first asks whether the car without parts is close enough already.
-    Search s(stock, {}, player_rating, player.level[kNitrous], mode);
+    Search s(stock, {player_rating, player.level[kNitrous], mode});
     for (float tolerance = kTolerance; !s.close(tolerance); tolerance *= 2.0f) {
         s.restart(player);
         s.round(tolerance);
@@ -93,7 +95,7 @@ float fixed_rating_target(int rating) {
 }
 
 UpgradeSpec match_fixed_rating(const CarInfo& stock, int rating, int player_nitrous, DriveMode mode) {
-    Search s(stock, {}, fixed_rating_target(rating), player_nitrous, mode);
+    Search s(stock, {fixed_rating_target(rating), player_nitrous, mode});
     for (float tolerance = kTolerance; !s.close(tolerance); tolerance *= 2.0f) {
         s.round(tolerance);
         if (s.close(tolerance)) break;

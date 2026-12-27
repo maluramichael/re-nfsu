@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -77,6 +77,7 @@ float covered(const Route& route, const Chase& c, bool* blocking = nullptr) {
     AiSettings s;
     s.aggression = c.aggression;
     AiDriver driver(route, s);
+    const bool racing = true;
     std::vector<RoadRacer> cars(2);
     std::vector<RoadObstacle> parked;
     driver.set_rivals(&cars, 0);
@@ -84,7 +85,7 @@ float covered(const Route& route, const Chase& c, bool* blocking = nullptr) {
     VehicleState me;
     me.forward = {1, 0, 0};
     me.position = {100, 0, 0};
-    driver.update(me, c.wait, true);
+    driver.update(me, c.wait, racing);
     me.velocity = {30, 0, 0};
     for (int step = 0; step < 120; ++step) {
         me.position.x += 0.5f;
@@ -92,17 +93,50 @@ float covered(const Route& route, const Chase& c, bool* blocking = nullptr) {
         cars[0] = {here.distance, here.lateral, 30, 30, 2.3f, 0, false};
         cars[1] = {here.distance - c.gap, 3.0f, 30 + c.closing, 30 + c.closing, 2.3f, 0, c.human};
         parked.assign(1, RoadObstacle{here.distance + 35.0f, 3.0f});
-        driver.update(me, 1.0f / 60.0f, true);
+        driver.update(me, 1.0f / 60.0f, racing);
     }
     if (blocking) *blocking = driver.blocking();
     return driver.evade_offset();
+}
+
+struct OpenEvents {
+    uint32_t first = 0;
+    bool only_tournaments = true;
+};
+OpenEvents open_events(const Career& c) {
+    OpenEvents open;
+    for (uint32_t id = 1; id < 114; ++id) {
+        if (c.status(id) != EventStatus::Open) continue;
+        if (!open.first) open.first = id;
+        if (c.event(id)->kind != 1) open.only_tournaments = false;
+    }
+    return open;
+}
+
+// The safety race a player without money gets here, as a copy: empty when parts are not what is missing.
+std::optional<CareerEvent> safety_race_when_broke(Career broke) {
+    if (broke.all_unlocked_upgrades_bought()) return std::nullopt;
+    broke.spend(int(broke.cash()));
+    broke.refresh_open_events();
+    for (uint32_t id = 120; id <= 122; ++id)
+        if (broke.status(id) == EventStatus::Open) return *broke.event(id);
+    return std::nullopt;
+}
+
+// The middle opponent on easy and hard and the last one on hard tell the bands apart.
+bool skills_of_band(const CareerEvent& safety, int band) {
+    const int want[3][3] = {{1, 4, 4}, {2, 4, 4}, {3, 5, 6}};
+    const std::vector<CareerOpponent>& op = safety.opponents;
+    return op.size() == 3 && op[1].skill[0] == want[band][0] && op[1].skill[2] == want[band][1] &&
+           op[2].skill[2] == want[band][2];
 }
 
 }  // namespace
 
 NFSU_TEST(opponent_block_by_aggression) {
     const TrackData road = straight_road();
-    const Route route(road, false);
+    const bool backwards = false;
+    const Route route(road, backwards);
     auto lane = [&](Chase c) { return covered(route, c); };
     auto is = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
 
@@ -167,8 +201,11 @@ NFSU_TEST_DATA(career_opponent_ratings) {
     check(fixed == 10, "ten opponent rows with a fixed rating: " + std::to_string(fixed));
     check(same, "nitrous level from the player");
     check(reached, "each reaches its target, or it has all parts and still is too slow");
+}
 
-    // Rating -1: every tuner car follows the player's rating.
+// Rating -1: every tuner car follows the player's rating.
+NFSU_TEST_DATA(career_opponents_match_the_player) {
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     float off = 0, before = 0;
     int cars = 0;
     bool follows = true;
@@ -189,8 +226,14 @@ NFSU_TEST_DATA(career_opponent_ratings) {
     before /= float(cars);
     check(follows, "each car reaches the player's rating, or it has no or all parts");
     check(off < before, text("mean distance to the player %.1f points, with the same levels %.1f", off, before));
+}
 
-    // The race uses it: event 113 (rating 9) and event 1 (rating -1).
+// The race uses it: event 113 (rating 9) and event 1 (rating -1).
+NFSU_TEST_DATA(career_race_tunes_opponents) {
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const ChunkFile file = frontb(game_dir);
+    const std::vector<CareerEvent> events = load_career_events(file);
+    const std::vector<CarPreset> presets = load_car_presets(file);
     for (const uint32_t id : {113u, 1u}) {
         const CareerEvent& e = *find_career_event(events, id);
         const CareerRun run(e, 1, career_entrants(e, "GOLF", presets));
@@ -217,33 +260,16 @@ NFSU_TEST_DATA(career_safety_race_skills) {
     bool right = true;
     for (int turn = 0; turn < 200 && !c.finished(); ++turn) {
         c.refresh_open_events();
-        uint32_t next = 0;
-        bool only_tournaments = true;
-        for (uint32_t id = 1; id < 114; ++id) {
-            if (c.status(id) != EventStatus::Open) continue;
-            if (!next) next = id;
-            if (c.event(id)->kind != 1) only_tournaments = false;
+        const OpenEvents open = open_events(c);
+        if (!open.first) break;
+        const std::optional<CareerEvent> safety = open.only_tournaments ? safety_race_when_broke(c) : std::nullopt;
+        if (safety) {
+            const int band = open.first < 50 ? 0 : open.first < 78 ? 1 : 2;
+            ++seen[band];
+            right = right && skills_of_band(*safety, band);
         }
-        if (!next) break;
-        if (only_tournaments && !c.all_unlocked_upgrades_bought()) {
-            Career broke = c;
-            broke.spend(int(broke.cash()));
-            broke.refresh_open_events();
-            uint32_t safety = 0;
-            for (uint32_t id = 120; id <= 122; ++id)
-                if (broke.status(id) == EventStatus::Open) safety = id;
-            if (safety) {
-                const int band = next < 50 ? 0 : next < 78 ? 1 : 2;
-                ++seen[band];
-                // Middle opponent on easy and hard, and the last one on hard, tell the bands apart.
-                const std::vector<CareerOpponent>& op = broke.event(safety)->opponents;
-                const int want[3][3] = {{1, 4, 4}, {2, 4, 4}, {3, 5, 6}};
-                right = right && op.size() == 3 && op[1].skill[0] == want[band][0] && op[1].skill[2] == want[band][1] &&
-                        op[2].skill[2] == want[band][2];
-            }
-        }
-        c.start_event(next);
-        c.win_event(next, 1);
+        c.start_event(open.first);
+        c.win_event(open.first, 1);
     }
     check(right && seen[0] > 0 && seen[1] > 0 && seen[2] > 0,
           text("safety race skills by progress, seen %.0f, %.0f, %.0f times", seen[0], seen[1], seen[2]));
