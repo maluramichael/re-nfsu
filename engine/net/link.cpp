@@ -1,5 +1,6 @@
 #include "net/link.h"
 
+#include <cstddef>
 #include <utility>
 
 namespace nfsu::net {
