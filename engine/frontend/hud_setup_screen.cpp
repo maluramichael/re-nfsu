@@ -65,11 +65,8 @@ void HudSetupScreen::open(PackagePlayer& player, const LanguageTable& language, 
 
 // The buttons hand their light on to bar, caption and value, as in the other lists of the options.
 void HudSetupScreen::select(int row, PackagePlayer& player) {
-    if (row_ != row) forward_message(player, find_named(player, kRows[row_].button), message::Unhighlight);
     row_ = row;
-    const int button = find_named(player, kRows[row].button);
-    player.set_focus(button);
-    forward_message(player, button, message::Highlight);
+    player.set_focus(find_named(player, kRows[row].button));
 }
 
 bool HudSetupScreen::press(MenuKey key, PackagePlayer& player, const LanguageTable& language, GameOptions& options) {
@@ -79,7 +76,7 @@ bool HudSetupScreen::press(MenuKey key, PackagePlayer& player, const LanguageTab
     }
     if (key != MenuKey::Left && key != MenuKey::Right) return false;
     const SetupRow& row = kRows[row_];
-    forward_message(player, find_named(player, row.button), key == MenuKey::Left ? message::kLeft : message::kRight);
+    player.send(find_named(player, row.button), key == MenuKey::Left ? message::kLeft : message::kRight);
     if (row.flag)
         options.*(row.flag) = !(options.*(row.flag));
     else  // Left goes forward here (0x4d6af0), in the pause menu it goes back (0x4bff40)

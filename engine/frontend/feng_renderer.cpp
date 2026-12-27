@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "frontend/feng_renderer_detail.h"
 #include "gfx/color.h"
@@ -179,10 +180,19 @@ float text_top(const FengObject& o, float height) {
     return (o.justification & 4) ? -0.5f * height : (o.justification & 8) ? -height : 0.0f;
 }
 
+// Texts of the console versions that the PC version never draws (label hashes at 0x4f274a): Help, Accept,
+// Customize Car, Customize Mode, two without a text, Keyboard, Back, Color Vinyl, SELECT, Exit, View Magazine.
+bool console_only(uint32_t label) {
+    constexpr uint32_t kLabels[] = {0x00169268, 0x4f876b6f, 0x5d6a55a6, 0x3825db8f, 0x15417b53, 0x02e8dfc7,
+                                    0xa877a234, 0x001335f0, 0x2616b630, 0x93b5083a, 0xc51937ab, 0x1cb516e6};
+    return std::find(std::begin(kLabels), std::end(kLabels), label) != std::end(kLabels);
+}
+
 void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a,
                   const ScreenRect& screen, std::vector<Quad>& out) {
     const FengObject& o = player.package().objects[i];
     const ObjectState& st = player.state(i);
+    if (!st.has_text && console_only(st.label_hash)) return;
     const Font* font = font_of(player, i, a.fonts);
     if (!font) return;
     GfxTexture* tex = a.textures->find(font->texture_hash);
@@ -282,7 +292,7 @@ void FengRenderer::draw_image(GfxTexture* texture, float x, float y, float width
                               const ScreenRect& screen) {
     const Mapper m(WorldTransform(), screen);
     const Color white = color_argb(255, 255, 255, 255);
-    Quad q;
+    Quad q{};
     q.texture = texture;
     m.put(q.v[0], x, y, white, 0, 0);
     m.put(q.v[1], x + width, y, white, 1, 0);

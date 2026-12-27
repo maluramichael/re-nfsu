@@ -62,7 +62,7 @@ Our own rules, because the original never shows this mode: the options come befo
 
 ## Focus on the options screen
 
-A row consists of several objects. The button hands the messages Highlight, Unhighlight, left and right on to its label, value, bar and arrow: that is answer kind 1 in `MsgR` (message `Ru` to object `Rt`). This screen follows it (`send_along`), the player of the packages does not do it in general yet.
+A row consists of several objects. The button hands the messages Highlight, Unhighlight, left and right on to its label, value, bar and arrow: that is answer kind 1 in `MsgR` (message `Ru` to object `Rt`). `PackagePlayer::send` follows it.
 
 ## Assumptions and open points
 

@@ -12,6 +12,7 @@
 #include "core/file.h"
 #include "frontend/career_map.h"
 #include "frontend/feng_hash.h"
+#include "frontend/feng_text.h"
 #include "frontend/front_end.h"
 #include "frontend/front_end_flow.h"
 #include "game/career.h"
@@ -42,7 +43,8 @@ NFSU_TEST_DATA(frontend_scripts) {
     // Init blendet die Knopftexte in 1400 ms ein (Alpha 455 - 455 = 0 am Anfang, 455 - 200 = 255 am Ende).
     check(alpha_of(p, stats) == 0,
           "STATISTICS am Anfang unsichtbar (Alpha " + std::to_string(alpha_of(p, stats)) + ")");
-    flow.update(3000);
+    flow.update(1400);
+    flow.update(1600);  // the light starts when Init has ended
     check(alpha_of(p, stats) == 255, "STATISTICS nach 3 s sichtbar (Alpha " + std::to_string(alpha_of(p, stats)) + ")");
     // Fokus auf QuickRace: dessen HighLight-Skript schickt 0xabc08912 an hightlight02, dessen Gruppe wird sichtbar.
     check(p.focus() == qr, "Fokus startet auf QuickRace (Caliko06 frontend_menu.md)");
@@ -57,6 +59,51 @@ NFSU_TEST_DATA(frontend_scripts) {
     const WorldTransform w = p.world(screen);
     check(std::fabs(w.origin_x + 5.6f) < 0.01f && std::fabs(w.origin_y + 111.155f) < 0.01f,
           "MenuScreen nach Init bei (-5.6, -111.155)");
+}
+
+// The chosen button fades in together with the others and lights up after that, as in the original (response kind 0x301
+// at 0x4f1040, highlight after the Init script at 0x4b3304).
+NFSU_TEST_DATA(frontend_highlight_after_intro) {
+    const auto white = [](const PackagePlayer& p, int o) {
+        return p.state(size_t(o)).data.i(data_offset::Color) == 242;
+    };
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    const PackagePlayer& p = flow.player();
+    const int quick = p.package().find_object(0xde511657), stats = p.package().find_object(0xf20e404a);
+    const int bar = p.package().find_guid(0xd30ee);
+    check(p.focus() == quick && alpha_of(p, quick) == 0 && alpha_of(p, bar) == 0, "QUICK RACE starts invisible");
+    flow.update(1360);
+    check(alpha_of(p, quick) == alpha_of(p, stats) && !white(p, quick), "all buttons fade in together");
+    flow.update(40);
+    check(alpha_of(p, quick) == 255 && white(p, quick) && !white(p, stats), "then QUICK RACE lights up");
+    flow.press(MenuKey::Down);
+    check(white(p, stats) && !white(p, quick), "the arrow key moves the light");
+
+    flow.press(MenuKey::Back);
+    const PackagePlayer* question = flow.dialog();
+    check(question != nullptr, "question of the main menu");
+    if (!question) return;
+    const int yes = find_named(*question, "button1"), no = find_named(*question, "button2");
+    check(question->focus() == no && alpha_of(*question, no) == 0, "Cancel starts invisible");
+    flow.update(650);
+    check(alpha_of(*question, no) == alpha_of(*question, yes) && alpha_of(*question, no) > 0,
+          "OK and Cancel fade in together");
+    flow.press(MenuKey::Left);  // still fading in: the light goes to the button chosen by then
+    flow.update(50);
+    flow.update(20);
+    check(white(*question, yes) && !white(*question, no), "then the chosen button lights up");
+    const int yes_bar = question->package().find_guid(0x7732), no_bar = question->package().find_guid(0xc0e3);
+    flow.press(MenuKey::Right);
+    flow.update(200);
+    check(alpha_of(*question, no_bar) == 255 && alpha_of(*question, yes_bar) == 0, "only the bar of Cancel is lit");
+    flow.press(MenuKey::Left);
+    flow.update(200);
+    check(alpha_of(*question, yes_bar) == 255 && alpha_of(*question, no_bar) == 0, "only the bar of OK is lit");
+
+    FrontEndFlow early = FrontEndFlow::load(game_dir);
+    early.press(MenuKey::Down);
+    early.update(1400);
+    check(white(early.player(), stats) && !white(early.player(), quick), "a key during the fade moves the light too");
 }
 
 // Die Ringe neben dem Logo drehen sich nur: die Rotation bleibt in jedem Augenblick eine Drehung (Länge 1), sie

@@ -69,11 +69,8 @@ void LoadSaveScreen::show_row(PackagePlayer& page, int slot) const {
 
 // The buttons Save_0N hand Highlight and Unhighlight on to the texts and the bar of their row.
 void LoadSaveScreen::focus(PackagePlayer& page, int slot) {
-    if (slot != slot_) forward_message(page, find_named(page, numbered("Save", slot_)), message::Unhighlight);
     slot_ = slot;
-    const int button = find_named(page, numbered("Save", slot));
-    page.set_focus(button);
-    forward_message(page, button, message::Highlight);
+    page.set_focus(find_named(page, numbered("Save", slot)));
 }
 
 void LoadSaveScreen::move(int dy, PackagePlayer& page) {

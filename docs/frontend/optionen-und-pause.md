@@ -17,7 +17,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen; Funktionsname
 
 ### Rubrikenwahl und Liste
 
-Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d4610) mit Beschreibung (0x4d44d0). SAVE/LOAD: [spielerprofile.md](spielerprofile.md#save-games-nfs-6426), TRAILERS: siehe unten. CREDITS zeigt den Abspann, EA GAMES TRAX die Liedliste (`trax_screen.*`, `docs/module-audio.md`). Die Liste ist `MU_Options_PC.fng`: `Setup` 0x4d0b70 blendet alle zehn Zeilen aus, jede Rubrik zeigt ihre. Die Knöpfe `OptionName_N` reichen Highlight und Unhighlight mit Antwortart 1 an Balken und Beschriftung weiter; `PackagePlayer` wertet diese Art nicht aus, der Bildschirmcode tut es hier selbst.
+Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d4610) mit Beschreibung (0x4d44d0). SAVE/LOAD: [spielerprofile.md](spielerprofile.md#save-games-nfs-6426), TRAILERS: siehe unten. CREDITS zeigt den Abspann, EA GAMES TRAX die Liedliste (`trax_screen.*`, `docs/module-audio.md`). Die Liste ist `MU_Options_PC.fng`: `Setup` 0x4d0b70 blendet alle zehn Zeilen aus, jede Rubrik zeigt ihre. Die Knöpfe `OptionName_N` reichen Highlight und Unhighlight mit Antwortart 1 an Balken und Beschriftung weiter.
 
 | Rubrik | Zeilen (Fundstelle) | Wirkung |
 |---|---|---|

@@ -203,6 +203,7 @@
   "frontend_fonts",
   "frontend_glyph_uv",
   "frontend_hash",
+  "frontend_highlight_after_intro",
   "frontend_language",
   "frontend_navigation",
   "frontend_package_main",

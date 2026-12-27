@@ -13,7 +13,12 @@ namespace {
 constexpr uint8_t kColorTrack = 6;       // Spurart Farbe: vier int (Dump MU_Main_PC: Spur "Color" hat Art 6)
 constexpr uint8_t kQuaternionTrack = 5;  // Spurart Rotation: x, y, z, w (Dump: Spuren auf Dword 10 haben Art 5)
 constexpr uint32_t kScriptLoop = 1;      // 'Sh' +8 Bit 0 bei "pulse" (800 ms, blinkt): Schleife (Annahme)
-constexpr int kMaxMessageDepth = 16;     // Schutz gegen Nachrichtenschleifen zwischen Objekten
+// Response kinds of 'MsgR' (Speed.exe 1.4, 0x4f1040). The conditions test the script that runs on the object.
+namespace response {
+constexpr uint32_t kRunScript = 0, kForward = 1, kNotify = 2, kIfScript = 0x300, kIfNotScript = 0x301, kElse = 0x500,
+                   kEndIf = 0x501;
+}
+constexpr int kMaxMessageDepth = 16;  // Schutz gegen Nachrichtenschleifen zwischen Objekten
 
 float as_float(uint32_t v) {
     float f;
@@ -60,6 +65,27 @@ Quat quat_multiply(const Quat& base, const Quat& d) {
             base[3] * d[1] + d[3] * base[1] + (d[2] * base[0] - base[2] * d[0]),
             base[3] * d[2] + d[3] * base[2] + (d[0] * base[1] - base[0] * d[1]),
             base[3] * d[3] - (base[0] * d[0] + base[1] * d[1] + base[2] * d[2])};
+}
+
+// Index of the Else or EndIf that ends the branch at position at (0x4fe500).
+size_t end_of_branch(const std::vector<Response>& responses, size_t at) {
+    int depth = 1;
+    while (++at < responses.size()) {
+        const uint32_t kind = responses[at].kind;
+        if (kind == response::kIfScript || kind == response::kIfNotScript) ++depth;
+        if (kind == response::kEndIf) --depth;
+        if (depth == 0 || (kind == response::kElse && depth == 1)) break;
+    }
+    return at;
+}
+
+// Buttons with this condition ignore the highlight while their Init script fades them in.
+bool waits_for_init(const FengObject& o) {
+    for (const MessageHandler& h : o.handlers)
+        for (const Response& r : h.responses)
+            if (h.message == message::Highlight && r.kind == response::kIfNotScript && r.param == script::Init)
+                return true;
+    return false;
 }
 
 }  // namespace
@@ -170,6 +196,10 @@ void PackagePlayer::update(float dt_ms) {
             apply_tracks(int(i));
             st.script = nullptr;
             if (s->chain != 0) run_script(int(i), s->chain);
+            // When the menu has faded in (message 0x35f8620b), the screen code of the original highlights the current
+            // button, for example at 0x4b3304. Until then its own condition refuses the highlight.
+            if (int(i) == focus_ && s->hash == script::Init && waits_for_init(package_->objects[i]))
+                run_script(focus_, script::Highlight);
             continue;
         }
         st.time = t;
@@ -184,14 +214,20 @@ void PackagePlayer::send(int object, uint32_t message) {
     const FengObject& o = package_->objects[object];
     for (const MessageHandler& h : o.handlers) {
         if (h.message != message) continue;
-        for (const Response& r : h.responses) {
-            // Antwortarten aus den Daten: 0 = Skript Ru starten, 2 = Nachricht Ru an den Bildschirmcode.
-            // 0x301 und 0x501 kommen bei Knöpfen vor (Ru = Init bzw. 0), Bedeutung offen.
-            if (r.kind == 0) {
+        for (size_t i = 0; i < h.responses.size(); ++i) {
+            const Response& r = h.responses[i];
+            const Script* running = states_[object].script;
+            const bool matches = running && running->hash == r.param;
+            if (r.kind == response::kRunScript) {
                 const int target = r.target == 0 ? object : package_->find_guid(r.target);
                 run_script(target, r.param);
-            } else if (r.kind == 2) {
+            } else if (r.kind == response::kForward) {
+                send(package_->find_guid(r.target), r.param);  // targets without an object are broadcasts, not built
+            } else if (r.kind == response::kNotify) {
                 notifications_.push_back({r.param, o.hash});
+            } else if ((r.kind == response::kIfScript && !matches) || (r.kind == response::kIfNotScript && matches) ||
+                       r.kind == response::kElse) {
+                i = end_of_branch(h.responses, i);
             }
         }
     }

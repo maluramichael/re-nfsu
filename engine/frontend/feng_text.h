@@ -37,18 +37,6 @@ inline void hide_prefixed(PackagePlayer& p, const std::string& prefix) {
         if (objs[i].name.compare(0, prefix.size(), prefix) == 0) p.set_visible(int(i), false);
 }
 
-// Hands a message on to the objects named in the responses of kind 1, which PackagePlayer does not evaluate itself.
-inline void forward_message(PackagePlayer& p, int object, uint32_t message) {
-    if (object < 0) return;
-    for (const MessageHandler& h : p.package().objects[size_t(object)].handlers) {
-        if (h.message != message) continue;
-        for (const Response& r : h.responses) {
-            const int target = r.kind == 1 ? p.package().find_guid(r.target) : -1;
-            if (target >= 0) p.send(target, r.param);
-        }
-    }
-}
-
 // Geldbetrag für ein FEng-Textobjekt: "$$" ist das Dollarzeichen, ein einzelnes "$" beendet die Ausgabe (dort steht
 // im Spiel ein Tastensymbol).
 inline std::u16string money(int amount) {

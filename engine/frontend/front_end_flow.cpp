@@ -1092,7 +1092,10 @@ void FrontEndFlow::press(MenuKey key) {
             } else if (screen_ == Screen::TrackSelect) {
                 move_track((dx + dy) < 0 ? -1 : 1);
             } else if (screen_ == Screen::RaceOptions) {
-                dx != 0 ? step_race_option(dx) : move_race_option(dy);
+                if (dx != 0)
+                    step_race_option(dx);
+                else
+                    player_->move_focus(0, dy);
             } else if (player_->move_focus(dx, dy)) {
                 on_focus_changed();
             }

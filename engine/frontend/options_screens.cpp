@@ -244,9 +244,7 @@ void OptionsScreens::setup_selector(PackagePlayer& player) const {
         for (const char* n : {"Debug", "OptionsIcon", "AcceptText"}) show_named(player, n, false);
         const int debug = find_named(player, "Debug");
         if (debug >= 0) player.set_enabled(debug, false);
-        const int button = find_named(player, kRaceEntries[selected_].object);
-        player.set_focus(button);
-        forward_message(player, button, message::Highlight);
+        player.set_focus(find_named(player, kRaceEntries[selected_].object));
         return;
     }
     for (const Entry& e : kEntries) run(player, find_named(player, e.object), "Idle");
@@ -260,10 +258,7 @@ void OptionsScreens::setup_selector(PackagePlayer& player) const {
 }
 
 void OptionsScreens::select_entry(PackagePlayer& player, int entry) {
-    if (race_)
-        forward_message(player, find_named(player, kRaceEntries[selected_].object), message::Unhighlight);
-    else
-        run(player, find_named(player, numbered("Highlight%02d", selected_ + 1)), "UnHighLight");
+    if (!race_) run(player, find_named(player, numbered("Highlight%02d", selected_ + 1)), "UnHighLight");
     selected_ = entry;
     setup_selector(player);
 }
@@ -600,12 +595,10 @@ void OptionsScreens::show_list(PackagePlayer& player, const LanguageTable& langu
     }
 }
 
-// OptionName_N sind unsichtbare Knöpfe. Ihre Antworten (Art 1: Nachricht an ein anderes Objekt) bringen Balken und
-// Text zum Leuchten; PackagePlayer wertet diese Art nicht selbst aus.
+// OptionName_N are invisible buttons that forward the message to the bar and the text of their row.
 void OptionsScreens::focus_row(PackagePlayer& player, int row) {
     auto light = [&](int n, uint32_t message) {
-        forward_message(player, find_named(player, numbered("OptionName_%d", n)), message);
-        // Im Paket des Pausemenüs reichen die Knöpfe nichts weiter: die Beschriftung direkt ansprechen.
+        // The buttons of the pause menu forward nothing: send it to the caption.
         const int label = race_ ? find_named(player, numbered("OptionNametext_%d", n)) : -1;
         if (label >= 0) player.send(label, message);
     };

@@ -192,8 +192,6 @@ private:
     Screen after_car() const;
     void setup_race_options();
     void show_race_options();
-    void focus_race_option(int button);
-    void move_race_option(int dy);
     void step_race_option(int step);
     std::optional<MenuKey> point_race_options(const MenuMouse& mouse);
     const TrackInfo* track_info() const;

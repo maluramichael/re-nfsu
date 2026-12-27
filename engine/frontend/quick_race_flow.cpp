@@ -51,20 +51,6 @@ uint32_t row_label(QuickRaceRow row) {
     return 0;
 }
 
-constexpr uint32_t kForward = 1;  // kind of an answer: hand a message on to another object
-
-// The rows of the package pass their messages on: button, label, value and marking bar, or the arrow of the side.
-// PackagePlayer::send only runs the scripts of the object itself.
-void send_along(PackagePlayer& player, int object, uint32_t message, int depth = 0) {
-    if (object < 0 || depth > 3) return;
-    player.send(object, message);
-    for (const MessageHandler& h : player.package().objects[size_t(object)].handlers) {
-        if (h.message != message) continue;
-        for (const Response& r : h.responses)
-            if (r.kind == kForward) send_along(player, player.package().find_guid(r.target), r.param, depth + 1);
-    }
-}
-
 std::string option_name(int n, const char* part) {
     return "Option" + std::to_string(n) + part;
 }
@@ -255,22 +241,7 @@ void FrontEndFlow::setup_race_options() {
             show_named(*player_, "option" + std::to_string(n) + part, used);
     }
     show_race_options();
-    focus_race_option(find_named(*player_, option_name(1, "Text")));
-}
-
-void FrontEndFlow::focus_race_option(int button) {
-    const int before = player_->focus();
-    player_->set_focus(button);
-    if (button == before) return;
-    send_along(*player_, before, message::Unhighlight);
-    send_along(*player_, button, message::Highlight);
-}
-
-void FrontEndFlow::move_race_option(int dy) {
-    const int before = player_->focus();
-    if (!player_->move_focus(0, dy)) return;
-    send_along(*player_, before, message::Unhighlight);
-    send_along(*player_, player_->focus(), message::Highlight);
+    player_->set_focus(find_named(*player_, option_name(1, "Text")));
 }
 
 void FrontEndFlow::show_race_options() {
@@ -305,7 +276,7 @@ void FrontEndFlow::step_race_option(int step) {
     for (int n = 1; n <= int(rows.size()); ++n) {
         if (player_->focus() != find_named(*player_, option_name(n, "Text"))) continue;
         step_quick_race_row(quick_race().of(mode_), rows[size_t(n - 1)], step);
-        send_along(*player_, player_->focus(), step < 0 ? message::kLeft : message::kRight);
+        player_->send(player_->focus(), step < 0 ? message::kLeft : message::kRight);
         show_race_options();
         return;
     }
@@ -318,13 +289,13 @@ std::optional<MenuKey> FrontEndFlow::point_race_options(const MenuMouse& mouse) 
         for (const MenuKey key : {MenuKey::Left, MenuKey::Right}) {
             const char* side = key == MenuKey::Left ? "_arrow_L_button" : "_arrow_R_button";
             if (!mouse.in_rect(*player_, "option" + std::to_string(n) + side)) continue;  // never drawn
-            focus_race_option(find_named(*player_, option_name(n, "Text")));
+            player_->set_focus(find_named(*player_, option_name(n, "Text")));
             return mouse.clicked() ? std::optional(key) : std::nullopt;
         }
     }
     const int button = mouse.button(*player_);
     if (button < 0) return std::nullopt;
-    focus_race_option(button);
+    player_->set_focus(button);
     return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
 }
 
