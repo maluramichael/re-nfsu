@@ -354,7 +354,8 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
         if (cache_it == group_cache_.end()) continue;
         const CachedModel& cached = cache_it->second;
         const WorldEffect effect = remap_effect(cached.base_effect, d.in_headlight && f.headlight, f.options);
-        const WorldShaders::Program prog = program_of(effect);
+        const WorldShaders::Program prog =
+            f.kind == DrawKind::LampShadow ? WorldShaders::LampDepth : program_of(effect);
         for (const CachedGroup& cg : cached.groups) {
             if (cg.blended != (pass == WorldPass::Blended)) continue;
             // Unbekannte Textur oder DEFAULTALPHA: nicht zeichnen. Geprüft wird der Hash des Solids, nicht das Bild

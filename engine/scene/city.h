@@ -24,6 +24,8 @@ namespace nfsu {
 class TextureCache;
 class WorldShaders;
 
+using CastPlacer = std::function<void(const Mat4& world)>;
+
 // Eine Ansicht auf die Stadt.
 struct CityView {
     Vec3 eye;
@@ -50,6 +52,9 @@ struct CityView {
     // gesetzt ruft draw sie an dieser Stelle. Ohne Rückruf
     // zeichnet der Aufrufer die Autos nach draw, dann liegen sie über den Flares.
     std::function<void(GfxDevice*)> draw_cars;
+    // Set: draws the cars that stand in the headlights into the picture of their shadows (enhanced look). Calls place
+    // with the world matrix of each part before it draws the part.
+    std::function<void(GfxDevice*, const CastPlacer& place)> cast_cars;
     // Set: draws the lamp flares of the player view through it (RaceEffects::flare_layer, light streaks 0x409b70).
     std::function<void(const std::function<void()>&)> flare_layer;
 };
@@ -190,8 +195,9 @@ private:
         Vec3 lo, hi;
         std::vector<Lamp> lamps;
     };
-    // What the items are drawn for: the road reflection gets no reflection texture, the sky no depth.
-    enum class DrawKind : uint8_t { World, Reflection, Sky };
+    // What the items are drawn for: the road reflection gets no reflection texture, the sky no depth, the shadows of
+    // the headlights only a distance.
+    enum class DrawKind : uint8_t { World, Reflection, Sky, LampShadow };
     // Was ein Bild über alle Durchgänge braucht.
     struct FrameState {
         const TextureCache* textures = nullptr;
@@ -223,6 +229,8 @@ private:
     Batch make_batch(const FrameState& f, WorldPass pass, size_t begin);
     uint32_t batch_params(const FrameState& f, const Batch& batch);
     void draw_batches(GfxDevice* device, const FrameState& f);
+    void draw_lamp_shadow(GfxDevice* device, const CityView& view, const FrameState& f, const std::vector<int16_t>& ids,
+                          float focal);
     void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
     size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
     void draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::vector<city_detail::FlareVertex>& verts,
@@ -254,7 +262,7 @@ private:
     std::vector<LampSection> lamp_sections_;
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
-    std::vector<DrawItem> items_, reflected_items_;
+    std::vector<DrawItem> items_, reflected_items_, casting_items_;
     std::vector<DrawCommand> commands_;
     std::vector<Batch> batches_;
     CityDrawStats stats_;

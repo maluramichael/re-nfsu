@@ -831,6 +831,20 @@ CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly&
 
 CarModel::~CarModel() = default;
 
+Mat4 CarModel::piece_world(const CarPiece& piece, const CarPose& pose) const {
+    const Mat4 local =
+        piece.wheel >= 0 ? car_wheel_matrix(piece, wheel_mounts_[piece.wheel], pose.wheels[piece.wheel]) : piece.local;
+    return local * pose.body;
+}
+
+void CarModel::draw_shape(GfxDevice* device, const CarPose& pose,
+                          const std::function<void(const Mat4& world)>& place) const {
+    for (const Piece& piece : pieces_) {
+        place(piece_world(piece.info, pose));
+        piece.mesh->draw_shape(device, piece.info.looks);
+    }
+}
+
 void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const {
     if (scene.shadow) draw_shadow(device, textures, scene, pose);
 
@@ -846,11 +860,8 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
     const Vec3 eye = scene.eye();
     params_.resize(pieces_.size());
     for (size_t i = 0; i < pieces_.size(); ++i) {
-        const CarPiece& info = pieces_[i].info;
-        const Mat4 local =
-            info.wheel >= 0 ? car_wheel_matrix(info, wheel_mounts_[info.wheel], pose.wheels[info.wheel]) : info.local;
         CarDrawParams& p = params_[i];
-        p.world = local * pose.body;
+        p.world = piece_world(pieces_[i].info, pose);
         p.view = scene.view;
         p.projection = scene.projection;
         const Mat4 frame = rigid(p.world);

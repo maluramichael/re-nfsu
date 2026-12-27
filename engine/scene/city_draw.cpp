@@ -95,7 +95,10 @@ void City::draw_batches(GfxDevice* device, const FrameState& f) {
             } else if (program == WorldShaders::Headlight || program == WorldShaders::HeadlightReflect) {
                 device->set_texture(1, f.headlight_texture, clamp);
                 device->set_texture(2, shaders_->headlight_ramp(), clamp);
-                if (program == WorldShaders::HeadlightReflect) device->set_texture(3, reflection, wrap);
+                const bool wet = program == WorldShaders::HeadlightReflect;
+                if (wet) device->set_texture(3, reflection, wrap);
+                if (const LampShadow* shadow = shaders_->lamp_shadow())
+                    device->set_texture(wet ? 4 : 3, shadow->distances(), gfx::clamp_sampler(render::Filter::Point));
             }
         }
         const auto p = static_cast<WorldShaders::Program>(program);
@@ -131,10 +134,33 @@ void City::draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::
     });
 }
 
+void City::draw_lamp_shadow(GfxDevice* device, const CityView& view, const FrameState& f,
+                            const std::vector<int16_t>& ids, float focal) {
+    FrameState lamp = f;
+    lamp.view_projection = LampShadow::clip(f.headlight_vp);
+    lamp.kind = DrawKind::LampShadow;
+    casting_items_.clear();
+    collect(view, ids, view.flags, false, Frustum(lamp.view_projection), nullptr, focal, casting_items_, nullptr,
+            nullptr, nullptr);
+    shaders_->lamp_shadow()->begin(*device);
+    draw_items(device, lamp, casting_items_, WorldPass::Opaque);
+    if (!view.cast_cars) return;
+    device->bind_pipeline(shaders_->pipeline(WorldShaders::LampDepth, solid_stride::kCar, {}));
+    view.cast_cars(device, [&](const Mat4& world) {
+        shaders_->upload_world(world * lamp.view_projection);
+        device->set_constant_buffer(0, shaders_->world_params());
+    });
+}
+
 void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f, const Frustum& frustum,
                          const std::vector<int16_t>& ids, int boundary, float focal) {
     const int b = boundary;
     const render::StateSnapshot saved = device->save_state();
+    if (f.headlight && shaders_->lamp_shadow()) {
+        draw_lamp_shadow(device, view, f, ids, focal);
+        device->set_render_target(saved.target);
+        device->set_viewport(saved.viewport);
+    }
     // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 (enhanced look: larger) wählen und schwarz löschen.
     if (view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device)) {
         device->set_render_target(shaders_->reflection_target());

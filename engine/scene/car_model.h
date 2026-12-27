@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -182,6 +183,9 @@ public:
     // Setzt die Zustände danach zurück.
     void draw(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
 
+    // Only the opaque triangles, with the pipeline that is bound. Calls place with the world matrix of every part.
+    void draw_shape(GfxDevice* device, const CarPose& pose, const std::function<void(const Mat4& world)>& place) const;
+
     const std::string& car() const { return car_; }
     float ground_offset() const { return ground_offset_; }
 
@@ -190,6 +194,7 @@ private:
         const CarMesh* mesh;
         CarPiece info;
     };
+    Mat4 piece_world(const CarPiece& piece, const CarPose& pose) const;
     void draw_shadow(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
     void draw_shadow_batch(GfxDevice* device, const TextureCache& textures, const CarScene& scene,
                            car_model_detail::ShadowVertex* v, const uint16_t* idx, bool shadow, bool neon, float up,

@@ -197,9 +197,9 @@ void RaceSession::load_traffic(GfxDevice* d3d) {
     log_line("Rennen: Verkehr mit %u Modellen", unsigned(traffic_models_->model_count()));
 }
 
-void RaceSession::draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const {
+std::vector<TrafficInstance> RaceSession::visible_traffic(const CarScene& scene) const {
     const Traffic* traffic = sim_->traffic();
-    if (!traffic || !traffic_models_) return;
+    if (!traffic || !traffic_models_) return {};
     const Vec3 eye = scene.eye(), forward = scene.forward();
     std::vector<TrafficInstance> cars;
     for (size_t i = 0; i < traffic->size(); ++i) {
@@ -213,10 +213,25 @@ void RaceSession::draw_traffic(GfxDevice* d3d, const CarScene& scene, bool refle
             t.pose.body = traffic->world_matrix(i);
             for (CarWheelPose& w : t.pose.wheels) w.spin = c.wheel_angle;
         }
-        if (reflected) t.pose.body = reflected_placement_matrix(t.pose.body);
         cars.push_back(t);
     }
+    return cars;
+}
+
+void RaceSession::draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const {
+    std::vector<TrafficInstance> cars = visible_traffic(scene);
+    if (cars.empty()) return;
+    if (reflected)
+        for (TrafficInstance& t : cars) t.pose.body = reflected_placement_matrix(t.pose.body);
     traffic_models_->draw(d3d, scene, cars);
+}
+
+// The lamps sit inside the player's own car, so it casts nothing.
+void RaceSession::cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place) const {
+    for (size_t k = 1; k < models_.size(); ++k)
+        if (sim_->car_visible(k)) models_[k]->draw_shape(d3d, car_pose_of(*sim_->racer(k).vehicle), place);
+    for (const TrafficInstance& t : visible_traffic(scene))
+        if (t.model) t.model->draw_shape(d3d, t.pose, place);
 }
 
 RaceSession::~RaceSession() {
@@ -676,6 +691,7 @@ void RaceSession::draw() {
         fx_->after_world();
         draw_cars(d, scene, CarPass::World);
     };
+    view.cast_cars = [&](GfxDevice* d, const CastPlacer& place) { cast_cars(d, scene, place); };
     view.flare_layer = [&](const std::function<void()>& draw) { fx_->flare_layer(draw); };
     city_->draw(d3d, textures_, view);
     // Eigene Regel (#3993): Liegt die Sonderkamera hinter etwas, das nur das Bild kennt (Dächer, Requisiten), endet

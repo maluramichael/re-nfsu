@@ -69,6 +69,8 @@ private:
     void draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass) const;
     bool mirror_shown() const;
     void draw_mirror(GfxDevice* d3d, const CarScene& scene);
+    std::vector<TrafficInstance> visible_traffic(const CarScene& scene) const;
+    void cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place) const;
     void draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(GfxDevice* d3d);
     void add_input_sources();  // Tastatur und Joystick mit der Belegung aus den Einstellungen

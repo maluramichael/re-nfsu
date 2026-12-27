@@ -158,9 +158,11 @@ void CarMesh::draw(GfxDevice* device, const TextureCache& textures, const CarDra
     const Mat4 world_view = p.world * p.view;
     const Mat4 clip = world_view * p.projection;
     const render::SamplerDesc diffuse_sampler = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
-    // The environment cube has a single mip level; mipmap filtering would make it incomplete (and Apple's
-    // GL reports it as unloadable). D3D9's CLAMP/LINEAR with one level samples level 0 directly.
-    const render::SamplerDesc cube_sampler = gfx::clamp_sampler(render::Filter::Linear);
+    // In the original look the environment cube has a single mip level; mipmap filtering would make it incomplete (and
+    // Apple's GL reports it as unloadable). D3D9's CLAMP/LINEAR with one level samples level 0 directly.
+    const bool levels = device->look() == render::Look::Enhanced && res.environment;
+    const render::SamplerDesc cube_sampler =
+        gfx::clamp_sampler(render::Filter::Linear, levels ? render::MipFilter::Linear : render::MipFilter::None);
     device->set_vertex_buffer(0, vertices_.get(), 0, kStride);
     device->set_index_buffer(indices_.get());
     device->set_constant_buffer(0, res.params.get());
@@ -195,6 +197,15 @@ void CarMesh::draw(GfxDevice* device, const TextureCache& textures, const CarDra
         const MeshGroup& g = groups_[i];
         device->draw_indexed(render::PrimitiveTopology::TriangleList, g.index_count, g.start_index);
     }
+}
+
+void CarMesh::draw_shape(GfxDevice* device, const std::vector<SurfaceLook>& looks) const {
+    device->set_vertex_buffer(0, vertices_.get(), 0, kStride);
+    device->set_index_buffer(indices_.get());
+    for (size_t i = 0; i < groups_.size(); ++i)
+        if (!looks[i].translucent)
+            device->draw_indexed(render::PrimitiveTopology::TriangleList, groups_[i].index_count,
+                                 groups_[i].start_index);
 }
 
 void begin_car_pass(GfxDevice* device, GfxCubeTexture* environment) {

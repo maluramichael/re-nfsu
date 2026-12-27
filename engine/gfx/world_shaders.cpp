@@ -9,6 +9,8 @@
 #include "core/log.h"
 #include "gfx/draw_helpers.h"
 #include "platform/os.h"
+#include "shaders/lampdepth_ps.h"
+#include "shaders/lampdepth_vs.h"
 #include "shaders/world_ps.h"
 #include "shaders/world_vs.h"
 #include "shaders/worldbone_ps.h"
@@ -17,6 +19,8 @@
 #include "shaders/worldheadlight_vs.h"
 #include "shaders/worldheadlightreflect_ps.h"
 #include "shaders/worldheadlightreflect_vs.h"
+#include "shaders/worldheadlightreflectshadow_ps.h"
+#include "shaders/worldheadlightshadow_ps.h"
 #include "shaders/worldreflect_ps.h"
 #include "shaders/worldreflect_vs.h"
 
@@ -113,6 +117,9 @@ render::VertexLayout layout_skinned() {
                                 {{0, solid_stride::kSkinned}});
 }
 
+const std::initializer_list<render::AttributeBinding> kAttributes = {
+    {kAttrPosition, 0}, {"a_blendweight", 1}, {"a_blendindices", 2}, {"a_normal", 3}, {kAttrColor, 4}, {kAttrUv, 6}};
+
 // What every block of a program starts with.
 HeadlightParamsData headlight_head() {
     HeadlightParamsData hp{};
@@ -144,23 +151,19 @@ WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64
     };
     start(World, WorldParamsData{}, offsetof(WorldParamsData, clip), kMat4Bytes);
     start(Reflect, WorldParamsData{}, offsetof(WorldParamsData, clip), kMat4Bytes);
+    start(LampDepth, WorldParamsData{}, offsetof(WorldParamsData, clip), kMat4Bytes);
     start(Headlight, headlight_head(), offsetof(HeadlightParamsData, at), kHeadlightPlacement);
     start(HeadlightReflect, headlight_head(), offsetof(HeadlightParamsData, at), kHeadlightPlacement);
     start(Bone, bone_head(), offsetof(BoneParamsData, at), kBonePlacement);
-    const std::initializer_list<render::AttributeBinding> attrs = {{kAttrPosition, 0},    {"a_blendweight", 1},
-                                                                   {"a_blendindices", 2}, {"a_normal", 3},
-                                                                   {kAttrColor, 4},       {kAttrUv, 6}};
     auto make = [&](const render::ShaderCode& vs, const render::ShaderCode& ps,
                     const render::UniformBlockBinding& block, std::initializer_list<render::SamplerBinding> samplers) {
-        return gfx::make_program(*device_, vs, ps, {attrs, {block}, samplers});
+        return gfx::make_program(*device_, vs, ps, {kAttributes, {block}, samplers});
     };
     const render::UniformBlockBinding world = {"WorldTransform", 0, world_constants()};
-    const render::UniformBlockBinding headlight = {"HeadlightTransform", 0, headlight_constants()};
     programs_[World] = make(g_world_vs, g_world_ps, world, {{"s0", 0}});
     programs_[Reflect] = make(g_worldreflect_vs, g_worldreflect_ps, world, {{"s0", 0}, {"s1", 1}});
-    programs_[Headlight] = make(g_worldheadlight_vs, g_worldheadlight_ps, headlight, {{"s0", 0}, {"s1", 1}, {"s2", 2}});
-    programs_[HeadlightReflect] = make(g_worldheadlightreflect_vs, g_worldheadlightreflect_ps, headlight,
-                                       {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
+    programs_[LampDepth] = make(g_lampdepth_vs, g_lampdepth_ps, world, {{"s0", 0}});
+    make_headlight_programs();
     programs_[Bone] = make(g_worldbone_vs, g_worldbone_ps, {"BoneParams", 0, bone_constants()}, {{"s0", 0}});
 
     world_params_ = gfx::make_uniform_buffer(*device_, sizeof(WorldParamsData));
@@ -176,6 +179,21 @@ WorldShaders::WorldShaders(render::Device* device, const std::array<uint32_t, 64
     if (!data.bits) throw std::runtime_error("Scheinwerfer-Rampe nicht sperrbar");
     std::memcpy(data.bits, ramp_texels.data(), sizeof(ramp_texels));
     ramp_->unlock(0);
+}
+
+void WorldShaders::make_headlight_programs() {
+    if (LampShadow::supported(*device_)) lamp_shadow_ = std::make_unique<LampShadow>(*device_);
+    const bool shadow = lamp_shadow_ != nullptr;
+    const render::UniformBlockBinding block = {"HeadlightTransform", 0, headlight_constants()};
+    std::vector<render::SamplerBinding> samplers = {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}};
+    if (shadow) samplers.push_back({"s4", 4});
+    programs_[HeadlightReflect] = gfx::make_program(
+        *device_, g_worldheadlightreflect_vs, shadow ? g_worldheadlightreflectshadow_ps : g_worldheadlightreflect_ps,
+        {kAttributes, {block}, samplers});
+    samplers.pop_back();
+    programs_[Headlight] =
+        gfx::make_program(*device_, g_worldheadlight_vs, shadow ? g_worldheadlightshadow_ps : g_worldheadlight_ps,
+                          {kAttributes, {block}, samplers});
 }
 
 render::Pipeline* WorldShaders::pipeline(Program p, uint32_t stride, const GroupState& state) {

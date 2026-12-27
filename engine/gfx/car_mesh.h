@@ -37,6 +37,9 @@ public:
     void draw(GfxDevice* device, const TextureCache& textures, const CarDrawParams& params,
               const std::vector<SurfaceLook>& looks, bool translucent_pass) const;
 
+    // Only the triangles of the opaque groups, with the pipeline that is bound.
+    void draw_shape(GfxDevice* device, const std::vector<SurfaceLook>& looks) const;
+
 private:
     std::unique_ptr<render::Buffer> vertices_;
     std::unique_ptr<render::Buffer> indices_;
