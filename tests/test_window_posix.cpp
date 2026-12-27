@@ -19,9 +19,11 @@ SDL_Window* sdl_of(const Window& w) {
     return static_cast<SDL_Window*>(w.handle());
 }
 
-void push_key(const Window& w, SDL_Keycode key, Uint16 mod, bool down) {
+constexpr bool kVisible = false;
+
+void press_key(const Window& w, SDL_Keycode key, Uint16 mod) {
     SDL_Event e = {};
-    e.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    e.type = SDL_KEYDOWN;
     e.key.windowID = SDL_GetWindowID(sdl_of(w));
     e.key.keysym.sym = key;
     e.key.keysym.mod = mod;
@@ -44,7 +46,7 @@ std::string size_text(int w, int h) {
 
 NFSU_TEST(window_sizes_are_real_pixels) {
     set_background_mode();
-    Window w("nfsu test sizes", 1280, 960, false);
+    const Window w("nfsu test sizes", 1280, 960, kVisible);
     int pw = 0, ph = 0, lw = 0, lh = 0;
     SDL_GL_GetDrawableSize(sdl_of(w), &pw, &ph);
     SDL_GetWindowSize(sdl_of(w), &lw, &lh);
@@ -69,7 +71,7 @@ NFSU_TEST(window_sizes_are_real_pixels) {
 
 NFSU_TEST(window_size_changes_arrive) {
     set_background_mode();
-    Window w("nfsu test resize", 1280, 960, false);
+    Window w("nfsu test resize", 1280, 960, kVisible);
     w.pump_messages();
     w.take_resized();
     w.set_windowed(1024, 768);
@@ -86,9 +88,9 @@ NFSU_TEST(window_size_changes_arrive) {
 
 NFSU_TEST(window_focus_loss_lets_go_of_the_keys) {
     set_background_mode();
-    Window w("nfsu test focus", 640, 480, false);
+    Window w("nfsu test focus", 640, 480, kVisible);
     w.pump_messages();
-    push_key(w, SDLK_UP, KMOD_NONE, true);
+    press_key(w, SDLK_UP, KMOD_NONE);
     w.pump_messages();
     check(w.key_down(VK_UP), "the throttle key is down");
     push_window_event(w, SDL_WINDOWEVENT_FOCUS_LOST);
@@ -97,7 +99,7 @@ NFSU_TEST(window_focus_loss_lets_go_of_the_keys) {
     w.set_mouse_capture(true);
     check(!w.mouse_captured(), "a window in the background never takes the mouse");
 
-    push_key(w, SDLK_RETURN, KMOD_LGUI, true);
+    press_key(w, SDLK_RETURN, KMOD_LGUI);
     w.pump_messages();
     check(w.take_fullscreen_toggle() && !w.key_down(VK_RETURN), "Cmd+Enter switches the mode and is no Enter");
     check(!w.take_fullscreen_toggle(), "once");

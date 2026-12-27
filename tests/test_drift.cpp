@@ -103,6 +103,24 @@ NFSU_TEST_DATA(drift_scoring) {
     z.update(in);
     check(first > 0 && z.leaderboard()[0].points == first && z.player_place() == 4,
           "Zone in Runde 0: Gegner führen mit " + std::to_string(first) + ", kein zweites Mal je Runde");
+}
+
+NFSU_TEST_DATA(drift_finish_keeps_the_board) {
+    const ChunkFile globalb = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
+    const StyleItemDesc d = load_style_item(globalb, 0);
+    const RacerAiTuning t = load_racer_ai_tuning(globalb);
+    // One zone around the start gives the opponents their points.
+    TrackZone zone;
+    zone.type = DriftScoring::kDriftZone;
+    zone.selector = -1;
+    zone.polygon = {{-10, -10, 0}, {10, -10, 0}, {10, 10, 0}, {-10, 10, 0}};
+    zone.tail[6] = 5000;
+    DriftFrame in = drifting(2, 0.1f, 0);
+    in.x = in.y = 0;
+    DriftScoring z(d, t, 0, 400, 1, {zone}, 0, {"A", "B", "C"}, 7);
+    z.update(in);
+    const float first = z.leaderboard()[0].points;
+    check(first > 0 && z.player_place() == 4, "the opponents lead with " + std::to_string(first));
 
     // The finish leaves the opponents their points and counts a drift that is still valid for the player's place.
     DriftFrame end = drifting(3, 0.2f, 0);
@@ -110,7 +128,7 @@ NFSU_TEST_DATA(drift_scoring) {
     for (int i = 0; i < 10; ++i) z.update(end);
     check(z.leaderboard()[0].points == first && !z.leaderboard()[0].human && z.player_place() == 4,
           "Finish: the leader keeps " + std::to_string(z.leaderboard()[0].points) + " points");
-    DriftScoring w(d, t, 0, 400, 1, td.zones, 0, {"A", "B", "C"}, 7);
+    DriftScoring w(d, t, 0, 400, 1, {zone}, 0, {"A", "B", "C"}, 7);
     w.update(in);
     float along = in.progress;
     double at = in.now;
