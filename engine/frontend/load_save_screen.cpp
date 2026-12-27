@@ -81,6 +81,16 @@ void LoadSaveScreen::move(int dy, PackagePlayer& page) {
     focus(page, std::clamp(slot_ + dy, 0, kSaveSlots - 1));
 }
 
+std::optional<MenuKey> LoadSaveScreen::point(const MenuMouse& mouse, PackagePlayer& page) {
+    if (entry_.active()) return std::nullopt;
+    for (int i = 0; i < kSaveSlots; ++i) {
+        if (!mouse.over(page, numbered("Save", i))) continue;
+        if (i != slot_) focus(page, i);
+        return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
+    }
+    return std::nullopt;
+}
+
 void LoadSaveScreen::show_entry(PackagePlayer& page) const {
     set_named_text(page, numbered("GameID", slot_), entry_.shown());
 }

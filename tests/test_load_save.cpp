@@ -232,7 +232,7 @@ NFSU_TEST_DATA(load_save_screen) {
         const int o = find_named(flow.player(), name);
         check(flow.player().world(o).color[3] > 100, std::string("can be seen: ") + name);
     }
-    const PackagePlayer* bar = flow.middle();
+    const PackagePlayer* bar = flow.bar();
     check(bar && shown(*bar, "Back_text") && !shown(*bar, "DeleteProfile_text"), "bar with Back");
 
     // Free row: the name is typed in the row.

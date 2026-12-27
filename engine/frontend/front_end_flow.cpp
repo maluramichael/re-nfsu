@@ -438,9 +438,7 @@ void FrontEndFlow::press_load_save(MenuKey key) {
             else
                 show(load_save_.from());
             break;
-        case MenuKey::Quit:
-            if (!load_save_.typing()) open_question(Question::Quit, text_of(kQuitQuestion));
-            break;
+        case MenuKey::Quit:  // press asks before it comes here
         case MenuKey::Delete:
         case MenuKey::Customize:
             break;
@@ -1340,6 +1338,8 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
             return options_.point(screen_, mouse, *player_, language_);
         case Screen::Profile:
             return profiles_.point(mouse, *player_);
+        case Screen::LoadSave:
+            return load_save_.point(mouse, *player_);
         case Screen::UgMagazineList:
             return magazines_.point(mouse, *player_);
         case Screen::Garage: {

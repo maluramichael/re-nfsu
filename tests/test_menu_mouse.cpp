@@ -331,6 +331,45 @@ NFSU_TEST_DATA(menu_mouse_profiles) {
     check(flow.screen() == Screen::MainMenu && profiles.current() == profiles.names()[0], "a click loads the profile");
 }
 
+// OPTIONS, SAVE/LOAD: a save game by mouse, the name from the keyboard.
+NFSU_TEST_DATA(menu_mouse_save_games) {
+    const nfsu::test::TempFolder dir("nfsu_test_mouse_saves");
+    Settings settings;
+    Career career = load_career(game_dir);
+    Profiles profiles(dir.path(), dir.file("none.txt"));
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_settings(&settings);
+    flow.set_career(&career);
+    flow.set_skip_prolog(true);
+    flow.set_profiles(&profiles);
+    flow.update(3000);
+    Hand<FrontEndFlow> hand(flow, game_dir, flow.language());
+    hand.use(kScreens[4]);
+    hand.click("NewProfile");
+    type(flow, "Ann");
+    hand.bar("Next_button");
+
+    hand.click("Options");
+    hand.click("SavingOptions");
+    hand.click("OptionName_1");
+    check(flow.screen() == Screen::LoadSave && flow.load_save().saving(), "SAVE/LOAD, the first row saves");
+    if (flow.screen() != Screen::LoadSave) return;
+    hand.hover("Save_03");
+    check(flow.load_save().selected() == 2 && !flow.typing(), "hover chooses a row");
+    hand.click("Save_03");
+    check(flow.typing(), "a click asks for the name");
+    type(flow, "Mouse");
+    hand.hover("Save_05");
+    check(flow.load_save().selected() == 2, "the row stays while the name is typed");
+    hand.bar("Next_button");
+    check(!flow.typing() && profiles.slot(2) && profiles.slot(2)->name == "Mouse", "NEXT saves");
+    hand.click("Save_03");
+    check(flow.dialog() != nullptr, "a used row asks first");
+    hand.dialog("button2");
+    hand.bar("Back_button");
+    check(flow.screen() == Screen::OptionsList, "BACK of the bar");
+}
+
 NFSU_TEST_DATA(menu_mouse_garage) {
     Career career = load_career(game_dir);
     FrontEndFlow flow = FrontEndFlow::load(game_dir);

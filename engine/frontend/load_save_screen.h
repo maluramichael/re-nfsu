@@ -4,9 +4,12 @@
 // Underground menu for saving. Fills the package from game/profiles.h and answers the keys; which package runs and the
 // windows with questions belong to FrontEndFlow. No graphics. docs/frontend/spielerprofile.md, section "Save games".
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "frontend/feng_player.h"
+#include "frontend/menu_key.h"
+#include "frontend/menu_mouse.h"
 #include "frontend/screen.h"
 #include "frontend/text_entry.h"
 
@@ -38,6 +41,8 @@ public:
 
     void setup(PackagePlayer& page);
     void move(int dy, PackagePlayer& page);
+    // Mouse: the row under the pointer is chosen, a click is Accept. Not while a name is typed.
+    std::optional<MenuKey> point(const MenuMouse& mouse, PackagePlayer& page);
     void cursor(int dx, PackagePlayer& page);
     Outcome accept(PackagePlayer& page);
     Outcome type(char c, PackagePlayer& page);
