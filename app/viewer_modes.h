@@ -10,21 +10,17 @@
 #include "gfx/car_environment.h"
 #include "gfx/texture_cache.h"
 #include "mode.h"
+#include "physics/track_collision.h"
 #include "scene/car_model.h"
 #include "scene/city.h"
 #include "scene/free_camera.h"
 #include "wall_overlay.h"
-
-namespace nfsu {
-class TrackCollision;
-}
 
 namespace nfsu::app {
 
 class TrackViewer final : public Mode {
 public:
     TrackViewer(Context& ctx, const std::string& track);
-    ~TrackViewer() override;
     const char* name() const override { return "track"; }
     void update(float dt) override;
     void draw() override;

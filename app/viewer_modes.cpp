@@ -61,8 +61,6 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
     if (opt.walls) walls_ = std::make_unique<WallOverlay>(*collision_);
 }
 
-TrackViewer::~TrackViewer() = default;
-
 void TrackViewer::update(float dt) {
     clock_ += dt;
     camera_.update(ctx_.window, dt);

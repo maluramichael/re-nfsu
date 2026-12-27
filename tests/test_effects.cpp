@@ -92,6 +92,14 @@ NFSU_TEST(effects_speed_blur_formula) {
     const SpeedBlurFrame s = blur.update({1, 0, 1}, view, 1.0f / 60);
     check(near_eq(s.speed, 60.0f, 1e-2f) && s.active, "Augengeschwindigkeit aus der Positionsänderung");
     check(near_eq(s.pass1[0], 0.002625f, 1e-5f), "vorwärts: c = 1 im Ansichtsraum");
+}
+
+// Own stabilisation (SpeedBlur::update), not in the original: bumps, cuts and a jittering dt.
+NFSU_TEST(effects_speed_blur_smoothing) {
+    const Mat4 view = Mat4::look_at({0, 0, 1}, {10, 0, 1}, {0, 0, 1});
+    SpeedBlur blur;
+    blur.update({0, 0, 1}, view, 1.0f / 60);
+    const SpeedBlurFrame s = blur.update({1, 0, 1}, view, 1.0f / 60);
 
     // Ein einzelner Höhenstoß (Kamera auf Bodenwelle) darf den Streifen nicht sofort mitreißen.
     const SpeedBlurFrame bump = blur.update({2, 1, 1}, view, 1.0f / 60);
@@ -305,8 +313,10 @@ NFSU_TEST(effects_lamp_flares) {
     check(car_light_intensity(0, 0, false) == 1.0f && near_eq(car_light_intensity(1, 0, false), 0.7f) &&
               car_light_intensity(1, 1, false) == 1.0f,
           "Stärken 0x56d8d0: Scheinwerfer 1, Rücklicht 0.7, gebremst 1");
-    check(car_light_intensity(0, 0, true) == 1.0f && car_light_intensity(0, 0, true, false) == 0.0f &&
-              near_eq(car_light_intensity(1, 0, true), 0.85f) && car_light_intensity(1, 1, true) == 1.0f,
+    const bool traffic = true;
+    const bool lights_off = false;
+    check(car_light_intensity(0, 0, traffic) == 1.0f && car_light_intensity(0, 0, traffic, lights_off) == 0.0f &&
+              near_eq(car_light_intensity(1, 0, traffic), 0.85f) && car_light_intensity(1, 1, traffic) == 1.0f,
           "Verkehr: Scheinwerfer mit LightsOnForDraw 1 (sonst 0), Rücklicht 0.85");
 }
 
