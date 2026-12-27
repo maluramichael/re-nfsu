@@ -1,5 +1,7 @@
 #include "fx/particle_defs.h"
 
+#include <algorithm>
+
 #include "core/hash.h"
 
 namespace nfsu::fx {
@@ -25,8 +27,9 @@ ParticleEmitterDef read_def(const ByteView& r) {
     d.key = r.read<uint32_t>(0x08);
     d.texture_hash = r.read<uint32_t>(0x0c);
     d.direction_mode = r.read<uint8_t>(0x18);
-    d.atlas_u_bits = r.read<uint8_t>(0x19);
-    d.atlas_v_bits = r.read<uint8_t>(0x1a);
+    // At most 16 x 16 pictures: a larger value only comes from a broken file.
+    d.atlas_u_bits = (std::min)(r.read<uint8_t>(0x19), uint8_t(4));
+    d.atlas_v_bits = (std::min)(r.read<uint8_t>(0x1a), uint8_t(4));
     d.anim_rate = r.read<uint8_t>(0x1b);
     d.random_frame = r.read<uint8_t>(0x1c);
     d.random_spin = r.read<uint8_t>(0x1d);

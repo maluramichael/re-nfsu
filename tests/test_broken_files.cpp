@@ -41,6 +41,7 @@
 #include "frontend/font.h"
 #include "frontend/language.h"
 #include "fx/particle_defs.h"
+#include "fx/world_emitters.h"
 #include "game/rubber_band.h"
 #include "game/style_points.h"
 #include "hud/track_map.h"
@@ -98,6 +99,18 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"fonts", [](const ChunkFile& f) { frontend::load_fonts(f); }},
         {"language", [](const ChunkFile& f) { frontend::LanguageTable::load(f); }},
         {"particles", [](const ChunkFile& f) { fx::load_particle_defs(f); }},
+        {"world emitters",
+         [](const ChunkFile& f) {
+             fx::ParticleSystem system;
+             fx::WorldEmitters world(f, {}, system);
+             if (world.emitters().empty()) return;
+             const auto& m = world.emitters().front().transform.m;
+             system.set_viewers({{m[3][0], m[3][1], m[3][2]}});
+             for (int i = 0; i < 30; ++i) {
+                 world.update(1.0f / 60);
+                 system.update(1.0f / 60);
+             }
+         }},
         {"AI tuning", [](const ChunkFile& f) { load_racer_ai_tuning(f); }},
         {"style items", [](const ChunkFile& f) { load_style_items(f); }},
         {"car infos", [](const ChunkFile& f) { load_car_infos(f); }},

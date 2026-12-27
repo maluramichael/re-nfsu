@@ -30,6 +30,38 @@ bool is_wheel_kind(CarFx k) {
     return k == CarFx::SkidSmoke || k == CarFx::TireSpew || k == CarFx::BlownTire || k == CarFx::DriveOnFlatTire;
 }
 
+// Position lists of a car (car+0x62c, built by CarRenderInfo 0x56a130): 0 origin, 1 front axle, 2 rear axle, 3 left
+// side, 4 right side, 5..8 the wheels, 10 the exhaust markers. An effect spawns at every point of its list.
+constexpr int kExhaustList = 10;
+
+Vec3 list_point(const CarFxInput& car, int list) {
+    auto middle = [&](int a, int b) { return (car.wheels[size_t(a)].centre + car.wheels[size_t(b)].centre) * 0.5f; };
+    switch (list) {
+        case 1:
+            return middle(0, 1);
+        case 2:
+            return middle(2, 3);
+        case 3:
+            return middle(0, 3);
+        case 4:
+            return middle(1, 2);
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+            return car.wheels[size_t(list - 5)].centre;
+        default:
+            return {};
+    }
+}
+
+Mat4 moved_to(const Mat4& world, Vec3 local) {
+    Mat4 m = world;
+    for (int k = 0; k < 3; ++k)
+        m.m[3][k] += local.x * world.m[0][k] + local.y * world.m[1][k] + local.z * world.m[2][k];
+    return m;
+}
+
 Mat4 with_translation(Mat4 m, Vec3 p) {
     m.m[3][0] = p.x;
     m.m[3][1] = p.y;
@@ -316,25 +348,50 @@ void CarEffects::emit(CarFx kind, const CarFxInput& car, float intensity, int su
     system_.set_owner_velocity(car.id, car.velocity);
     for (Emitter& e : *list) {
         e.velocity = velocity;
-        if (at_wheel) {
-            e.transform = with_translation(car.world, car.wheels[size_t(wheel)].position);
-            system_.emit(e, -intensity, car.id);
-        } else if ((e.def->position_kind == 10 || e.def->position_kind == 1) && !car.exhausts.empty()) {
-            // Positionsliste des Autos (+0x62c + Art * 8): für 10 und 1 hier die Auspuffmarker (vermutet).
+        const int place = at_wheel ? 5 + wheel : e.def->position_kind;
+        if (place == kExhaustList) {
             for (const Mat4& marker : car.exhausts) {
                 e.transform = marker * car.world;
                 system_.emit(e, -intensity, car.id);
             }
         } else {
-            e.transform = car.world;
+            e.transform = moved_to(car.world, list_point(car, place));
             system_.emit(e, -intensity, car.id);
         }
     }
 }
 
+void CarEffects::surface_drive_over(const CarFxInput& car) {
+    const float mph = car.speed * kMetersPerSecondToMph;  // local_44 = car+0x3d4 * 2.237
+    const int s = (car.ground_surface >= 0 && car.ground_surface < kSurfaceCount) ? car.ground_surface : surface::Road;
+    const SurfaceEffects& se = kSurfaceEffects[size_t(s)];
+    float a = se.rows[0].group[0] ? row_strength(se.rows[0], mph) : 0.0f;
+    float b = se.rows[1].group[0] ? row_strength(se.rows[1], mph) : 0.0f;
+    if (a + b > 0) {
+        const float over = (a + b) - 1.0f;
+        if (over > 0) {
+            // Überlappung: die Zeile mit der kleineren Schwelle gibt 2 * Überschuss ab (0x428b4f..0x428b8d).
+            if (se.rows[1].min <= se.rows[0].min) {
+                b -= over + over;
+                if (b <= 0) b = 0;
+            } else {
+                a -= over + over;
+            }
+        }
+        if (a > 0) emit(CarFx::DriveOver, car, a, s, -1, nullptr);
+        if (b > 0) emit(CarFx::DriveOver2, car, b, s, -1, nullptr);
+    }
+    landing(car, s);
+}
+
+// 0x428bde..0x428c84: the bump stop impulses of all four wheels, row 4 of the surface under the car.
+void CarEffects::landing(const CarFxInput& car, int s) {
+    const SurfaceEffects::Row& row = kSurfaceEffects[size_t(s)].rows[4];
+    if (car.bottom_out > row.min) emit(CarFx::BottomOut, car, row_strength(row, car.bottom_out), s, -1, nullptr);
+}
+
 void CarEffects::update(const CarFxInput& car, float dt) {
     CarState& st = state_for(car.id);
-    const float mph = car.speed * kMetersPerSecondToMph;  // local_44 = car+0x3d4 * 2.237
     int grounded = 0;
 
     for (int i = 0; i < 4; ++i) {
@@ -371,28 +428,7 @@ void CarEffects::update(const CarFxInput& car, float dt) {
         }
     }
 
-    // Überfahren (0x428a3c..0x428bd8): mehr als zwei Räder am Boden, Oberfläche unter dem Auto, Tempo in mph.
-    if (grounded > 2) {
-        const int s =
-            (car.ground_surface >= 0 && car.ground_surface < kSurfaceCount) ? car.ground_surface : surface::Road;
-        const SurfaceEffects& se = kSurfaceEffects[size_t(s)];
-        float a = se.rows[0].group[0] ? row_strength(se.rows[0], mph) : 0.0f;
-        float b = se.rows[1].group[0] ? row_strength(se.rows[1], mph) : 0.0f;
-        if (a + b > 0) {
-            const float over = (a + b) - 1.0f;
-            if (over > 0) {
-                // Überlappung: die Zeile mit der kleineren Schwelle gibt 2 * Überschuss ab (0x428b4f..0x428b8d).
-                if (se.rows[1].min <= se.rows[0].min) {
-                    b -= over + over;
-                    if (b <= 0) b = 0;
-                } else {
-                    a -= over + over;
-                }
-            }
-            if (a > 0) emit(CarFx::DriveOver, car, a, s, -1, nullptr);
-            if (b > 0) emit(CarFx::DriveOver2, car, b, s, -1, nullptr);
-        }
-    }
+    if (grounded > 2) surface_drive_over(car);
 
     // Nitro (0x428e3c..0x428e5e): solange aktiv, Stärke 1.
     if (car.nitro) emit(CarFx::Nitro, car, 1.0f, surface::Road, -1, nullptr);

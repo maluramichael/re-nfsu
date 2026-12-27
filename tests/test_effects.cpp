@@ -9,6 +9,7 @@
 #include <string>
 
 #include "assets/chunk.h"
+#include "assets/texture_pack.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -18,6 +19,10 @@
 #include "fx/particle_defs.h"
 #include "fx/particle_system.h"
 #include "fx/speed_blur.h"
+#include "fx/world_emitters.h"
+#include "physics/car_info.h"
+#include "physics/ground.h"
+#include "physics/vehicle.h"
 #include "shader_code.h"
 #include "shaders/filter_ps.h"
 #include "shaders/filter_vs.h"
@@ -255,7 +260,7 @@ NFSU_TEST_DATA(effects_car_skid_smoke) {
     for (int i = 0; i < 4; ++i) {
         car.wheels[size_t(i)].grounded = true;
         car.wheels[size_t(i)].slip_x = 30;  // (30 - 5) / 35 = 0.714
-        car.wheels[size_t(i)].position = {float(i), 0, 0};
+        car.wheels[size_t(i)].centre = {float(i), 0, 0};
     }
     for (int i = 0; i < 60; ++i) fx.update(car, 1.0f / 60);  // 1 s rutschen -> Anlauf 0.5
     check(near_eq(fx.skid_level(1, 0), (25.0f / 35.0f) * 0.5f, 1e-4f),
@@ -270,6 +275,117 @@ NFSU_TEST_DATA(effects_car_skid_smoke) {
     for (auto& w : rolling.wheels) w.slip_x = 2;
     for (int i = 0; i < 60; ++i) calm.update(rolling, 1.0f / 60);
     check(quiet.particle_count() == 0, "Schlupf unter 5: kein Qualm");
+}
+
+namespace {
+
+Vec3 emitter_position(const Emitter& e) {
+    return {e.transform.m[3][0], e.transform.m[3][1], e.transform.m[3][2]};
+}
+
+const Emitter* find_emitter(const WorldEmitters& world, const std::string& name) {
+    for (const Emitter& e : world.emitters())
+        if (e.def->name == name) return &e;
+    return nullptr;
+}
+
+ChunkFile track_1001(const std::string& game_dir) {
+    return ChunkFile::load(path_join(path_join(game_dir, "Tracks"), "TRACKB1001.lzc"));
+}
+
+// Four wheels like a car at the origin, all on the ground: VL, VR, HR, HL.
+CarFxInput standing_car() {
+    CarFxInput car;
+    car.id = 1;
+    const Vec3 centres[4] = {{1.2f, 0.7f, 0}, {1.2f, -0.7f, 0}, {-1.2f, -0.7f, 0}, {-1.2f, 0.7f, 0}};
+    for (size_t i = 0; i < 4; ++i) {
+        car.wheels[i].grounded = true;
+        car.wheels[i].centre = centres[i];
+    }
+    return car;
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(effects_world_emitters) {
+    const auto global = load_defs(game_dir);
+    ParticleSystem sys;
+    WorldEmitters world(track_1001(game_dir), global, sys);
+    check(world.emitters().size() == 65, "Strecke 1001: 65 Emitter, sind " + std::to_string(world.emitters().size()));
+
+    // Every emitter has a texture the renderer loads (the TPK of INGAMEB).
+    std::vector<uint32_t> textures;
+    for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"))))
+        textures.push_back(t.hash);
+    for (const Emitter& e : world.emitters())
+        check(std::find(textures.begin(), textures.end(), e.def->texture_hash) != textures.end(),
+              "Textur " + e.def->texture_name + " für " + e.def->name);
+
+    // Rhythm of the tug boat: 2 s on, 0.5 s off, without variance.
+    const Emitter* boat = find_emitter(world, "XE_Tugboat_01");
+    check(boat && boat->state == 1 && near_eq(boat->timer, 2.0f), "Schlepper: an, 2 s");
+    for (int i = 0; i < 130; ++i) world.update(1.0f / 60);
+    check(boat->state == 0, "Schlepper nach 2,17 s aus");
+    for (int i = 0; i < 30; ++i) world.update(1.0f / 60);
+    check(boat->state == 1, "Schlepper nach 2,67 s wieder an");
+
+    // A chimney smokes with 6 particles a second when the camera is near, and not from 600 m on.
+    ParticleSystem near_sys, far_sys;
+    WorldEmitters near_world(track_1001(game_dir), global, near_sys), far_world(track_1001(game_dir), global, far_sys);
+    const Emitter* chimney = find_emitter(near_world, "XE_ChimStackA_13");
+    check(chimney != nullptr, "Schornstein XE_ChimStackA_13");
+    near_sys.set_viewers({emitter_position(*chimney)});
+    far_sys.set_viewers({emitter_position(*chimney) + Vec3{100000, 0, 0}});
+    for (int i = 0; i < 60; ++i) {
+        near_world.update(1.0f / 60);
+        far_world.update(1.0f / 60);
+    }
+    check(near_sys.particle_count() >= 6, "Nah: Rauch, " + std::to_string(near_sys.particle_count()));
+    check(far_sys.particle_count() == 0, "Fern: nichts");
+}
+
+NFSU_TEST_DATA(effects_landing) {
+    const auto defs = load_defs(game_dir);
+    // Row 4 of ROAD: XEBO_ROAD from a sum of 1 on, full at 2.
+    auto land = [&](float sum, int surf) {
+        ParticleSystem sys;
+        sys.set_viewers({{0, 0, 0}});
+        CarEffects fx(defs, sys);
+        CarFxInput car = standing_car();
+        car.bottom_out = sum;
+        car.ground_surface = surf;
+        fx.update(car, 1.0f / 60);
+        return sys.build({0, 1, 0}, {0, 0, 1});
+    };
+    check(land(0.9f, surface::Road).empty(), "unter der Schwelle nichts");
+    check(land(1.5f, surface::SolidWall).empty(), "Belag ohne Gruppe: nichts");
+
+    bool smoke = false, sparks_at_rear_axle = false;
+    for (const ParticleBatch& b : land(1.5f, surface::Road)) {
+        const Vec3 first{b.vertices[0].x, b.vertices[0].y, b.vertices[0].z};
+        if (b.def->group != "XEBO_ROAD") continue;
+        if (b.def->name == "XEBO_ROAD_SmokeA") smoke = std::fabs(first.x) < 1.0f;  // list 0: the origin
+        // List 2 (rear axle, x = -1.2) plus the offset 0.749 of the definition.
+        if (b.def->name == "XEBO_ROAD_SprksA") sparks_at_rear_axle = std::fabs(first.x - (-0.45f)) < 0.4f;
+    }
+    check(smoke, "Staub in der Automitte");
+    check(sparks_at_rear_axle, "Funken an der Hinterachse");
+}
+
+NFSU_TEST_DATA(effects_landing_from_a_drop) {
+    // The physics sums the bump stop impulses (0x476240): resting adds nothing, a fall of 3 m does.
+    const std::vector<CarInfo> cars = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const CarInfo& info = find_car_info(cars, "GOLF");
+    const FlatGround ground(0);
+    Vehicle v(info, ground);
+    v.reset({0, 0, 0}, 0);
+    const VehicleControls idle;
+    for (int i = 0; i < 120; ++i) v.step(idle, 1.0f / 60);
+    const float resting = v.bottom_out_total();
+    v.set_pose({0, 0, 3.0f + info.cg_offset.z + info.wheels[0].radius}, {1, 0, 0}, {0, 1, 0});
+    for (int i = 0; i < 120; ++i) v.step(idle, 1.0f / 60);
+    check(resting == 0, "in Ruhe kein Aufsetzen");
+    check(v.bottom_out_total() > 1.0f, "Fall: Summe über der Schwelle, ist " + std::to_string(v.bottom_out_total()));
 }
 
 NFSU_TEST(effects_lamp_flares) {

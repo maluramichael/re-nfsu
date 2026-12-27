@@ -65,7 +65,7 @@ float skid_ramp(float slide_seconds);
 
 // Was der Effektteil von einem Auto braucht (Felder des Autos in 0x4286a0).
 struct CarFxWheel {
-    Vec3 position;                 // Aufstandspunkt in der Welt (steht für die Positionsliste 5..8 des Rades, vermutet)
+    Vec3 centre;                   // wheel centre in car space (CarTypeInfo phys+0x10, position lists 5..8)
     bool grounded = false;         // car+0x350+i
     int surface = surface::Road;   // car+0x354+i*4
     float slip_x = 0, slip_y = 0;  // car+0x374+i*8 (vermutet: Schlupfgeschwindigkeit längs/quer in m/s)
@@ -73,18 +73,19 @@ struct CarFxWheel {
 };
 
 struct CarFxInput {
-    int id = 1;                     // Träger-Kennung für Partikelgruppen (> 0)
-    Mat4 world = Mat4::identity();  // Zeilen vorn, links, oben, Position
-    Vec3 velocity;                  // car+0x70
-    float speed = 0;                // car+0x3d4, m/s
-    std::array<CarFxWheel, 4> wheels{};
+    int id = 1;                                // Träger-Kennung für Partikelgruppen (> 0)
+    Mat4 world = Mat4::identity();             // Zeilen vorn, links, oben, Position
+    Vec3 velocity;                             // car+0x70
+    float speed = 0;                           // car+0x3d4, m/s
+    std::array<CarFxWheel, 4> wheels{};        // VL, VR, HR, HL
+    float bottom_out = 0;                      // bump stop impulses since the last step (car+0x330..0x33c)
     int ground_surface = surface::Road;        // GroundQuery__FindSurfaceBelow unter car+0x60 (0x428a3c)
     float camera_distance = 0;                 // Argument von 0x4286a0 (Abstand zur Kamera, 0x421400)
     bool human = true;                         // car+0x3d8 == 1
     bool nitro = false;                        // Nitro aktiv (0x428dfe..0x428e5e)
     float gear = 1;                            // Gang, +0.5 während des Schaltens ((car+0x10)+0x14, +0x40)
     float rpm = 0, idle_rpm = 0, max_rpm = 1;  // car+0x3e0, CarTypeInfo +0x1f0/+0x1f8
-    std::vector<Mat4> exhausts;                // Auspuffmarker im Autoraum (Liste der Position 10/1, vermutet)
+    std::vector<Mat4> exhausts;                // exhaust markers in car space (position list 10)
 };
 
 class CarEffects {
@@ -106,6 +107,8 @@ public:
 private:
     struct CarState;
     CarState& state_for(int id);
+    void surface_drive_over(const CarFxInput& car);
+    void landing(const CarFxInput& car, int surface);
     // 0x569a00
     void emit(CarFx kind, const CarFxInput& car, float intensity, int surface, int wheel,
               const Vec3* velocity_override);

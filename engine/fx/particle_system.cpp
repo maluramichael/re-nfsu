@@ -20,6 +20,7 @@ constexpr float kMaxLife = 60.0f;                  // 0x6cc8b0
 constexpr float kMaxSpeedPacked = 65535.0f;        // 0x6ccd08
 constexpr float kMaxInterval = 240.0f;             // 0x6cc91c
 constexpr float kIdleInterval = 0.1f;              // 0x6cc7b8
+constexpr float kMinInterval = 1.0f / 10000;       // the rates of the game are far below 10000 a second
 
 // Particles_DrawSystem 0x4041f0..0x404227 hasht "XETT_RoadSDr_SprayA" und überspringt seine Partikel beim
 // Zeichnen (als Zahl, weil v141 string_hash im constexpr-Kontext als Überlauf warnt; Test prüft den Namen).
@@ -140,6 +141,19 @@ int ParticleSystem::acquire_group(Emitter& e, int owner) {
     return int(index);
 }
 
+// 0x402dae: Startwert des Emitters aus dem globalen Zustand.
+void ParticleSystem::seed(Emitter& e) {
+    if (e.seed != 0) return;
+    global_seed_ = next_random(global_seed_);
+    e.seed = global_seed_ & 0x7fffffffu;
+}
+
+float ParticleSystem::draw(Emitter& e) {
+    seed(e);
+    e.seed = next_random(e.seed);
+    return random01(e.seed);
+}
+
 void ParticleSystem::emit(Emitter& e, float amount, int owner) {
     const ParticleEmitterDef* d = e.def;
     if (!d) return;
@@ -151,11 +165,7 @@ void ParticleSystem::emit(Emitter& e, float amount, int owner) {
         const Vec3 v = origin - viewers_[i];
         if (std::sqrt(dot(v, v)) <= d->range) near = true;
     }
-    // 0x402dae: Startwert des Emitters aus dem globalen Zustand.
-    if (e.seed == 0) {
-        global_seed_ = next_random(global_seed_);
-        e.seed = global_seed_ & 0x7fffffffu;
-    }
+    seed(e);
     if (!near) return;
     if (!(e.state == 1 || amount < 0)) return;
 
@@ -265,8 +275,8 @@ void ParticleSystem::emit(Emitter& e, float amount, int owner) {
                     interval = 1.0f / rate;
                     if (interval > kMaxInterval)
                         interval = kMaxInterval;
-                    else if (interval < 0)
-                        interval = 0;
+                    else if (interval < kMinInterval)
+                        interval = kMinInterval;  // only a broken file: the loop must end
                 }
             } while (remaining >= interval);
 

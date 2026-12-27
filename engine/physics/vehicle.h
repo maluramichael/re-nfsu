@@ -239,6 +239,9 @@ public:
     void set_engine_heat(float h) { heat_.heat = h; }                   // Totalschaden: 1.5 (0x465d00)
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
+    // Sum of all bump stop impulses since the start (bottom_out, t*m/s). The original sums them per frame in
+    // car+0x330 (0x476240) for the landing effects; a reader takes the difference.
+    float bottom_out_total() const { return bottom_out_total_; }
     const CarInfo& info() const { return info_; }
 
     // Weltmatrix des Modells (Zeilenvektoren wie D3D): Zeilen vorn, links, oben, Modellursprung.
@@ -420,6 +423,7 @@ private:
     float engine_torque_ = 0;
     int wheels_on_ground_ = 0;
     BodyContacts contacts_;
+    float bottom_out_total_ = 0;  // only read by the effects, never by the physics
     float forward_speed_ = 0;
     PerformanceMeasure measure_;
     static constexpr float kNitroTick = 0.00025f;  // 0x6cca38

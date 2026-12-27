@@ -7,6 +7,7 @@
 #include <string>
 
 #include "core/math.h"
+#include "fx/race_effects.h"
 #include "gfx/car_environment.h"
 #include "gfx/texture_cache.h"
 #include "mode.h"
@@ -30,6 +31,8 @@ private:
     Context& ctx_;
     TextureCache textures_;
     std::unique_ptr<City> city_;
+    std::unique_ptr<fx::RaceEffects> fx_;  // only the city's emitters: smoke, steam, water
+    float fx_dt_ = 0;
     std::unique_ptr<CarModel> car_;
     std::unique_ptr<CarEnvironment> environment_;
     Mat4 car_world_ = Mat4::identity();

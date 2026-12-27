@@ -139,6 +139,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     // Effekte: Lichter und Auspuffmarker je Auto. Die Straßenlampen zeichnet City (0x544f30 mit Sektionswahl
     // 0x544e90), deshalb hier kein set_track, sonst lägen sie doppelt im Bild.
     fx_ = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir);
+    fx_->load_world_emitters(track_id_);
     for (size_t k = 0; k < sim_->racer_count(); ++k) fx_->add_car(k, sim_->racer(k).car, car_solids[k]);
     load_traffic(d3d);
 

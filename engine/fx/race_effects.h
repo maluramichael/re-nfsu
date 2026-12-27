@@ -11,6 +11,7 @@
 //   fx.end_scene();                          // Szene -> Bildpuffer (0x40a580)
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "fx/particle_system.h"
 #include "fx/post_process.h"
 #include "fx/speed_blur.h"
+#include "fx/world_emitters.h"
 #include "gfx/gfx_device.h"
 
 namespace nfsu {
@@ -74,6 +76,10 @@ public:
     void set_track(int track_id);
     size_t lamp_count() const { return lamps_.size(); }
 
+    // Smoke, steam and the other emitters standing in the city (world_emitters.h). Without the file: none.
+    void load_world_emitters(int track_id);
+    size_t world_emitter_count() const { return world_ ? world_->emitters().size() : 0; }
+
     // Ein Bild. Intern feste Weltschritte von 1/60 s wie RaceSimulation::kStep (vermutet: der Weltschritt
     // 0x420b40 des Spiels läuft ebenso fest).
     void update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye, const Mat4& view);
@@ -107,6 +113,7 @@ private:
     std::string car_dir_;
     std::vector<ParticleEmitterDef> defs_;
     ParticleSystem system_;
+    std::unique_ptr<WorldEmitters> world_;
     std::unique_ptr<CarEffects> car_fx_;
     std::unique_ptr<EffectsRenderer> renderer_;
     PostProcess post_;
@@ -120,6 +127,7 @@ private:
     std::string data_dir_;
     std::vector<EffectsCar> cars_;  // Stand des letzten update (für die Lichter)
     std::vector<CarFxInput> car_inputs_;
+    std::vector<std::optional<float>> landed_;  // bottom_out_total of each car that the effects have seen
     std::vector<ParticleBatch> particle_batches_;
     std::vector<FlareQuad> flare_quads_scratch_;
     float step_accumulator_ = 0;

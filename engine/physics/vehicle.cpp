@@ -1244,6 +1244,7 @@ void Vehicle::bottom_out() {
         const float into = -dot(w.normal, vp);
         if (into < 0) continue;
         const float j = kBottomOut * into * body_.mass;
+        bottom_out_total_ += j;
         // RigidBody 0x584e30: Impuls und Drehimpuls, je auf 1000 bzw. 10 begrenzt.
         Vec3 imp = w.normal * j;
         const float il = length(imp);

@@ -15,8 +15,9 @@ Graphics | City streaming, sections and scenery | world_track_stream_1001,world_
 Graphics | Road reflection, headlights, lamp flares | world_reflection_view_rules,world_headlight_projector,world_lamp_flares_1001
 Graphics | Car rendering with car.efx lighting and paint | car_render_sh_single_light,car_render_material_constants,car_render_skin,car_two_paints
 Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_particle_emission,effects_car_skid_smoke
-# NFS-6436
-Graphics | Smoke and steam emitters, smokeable props, landing effects | -
+Graphics | Smoke and steam emitters of the city, landing effects | effects_world_emitters,effects_landing,effects_landing_from_a_drop
+# NFS-6705
+Graphics | Smokeable street props: knock over, fly and come back | -
 # NFS-6437
 Graphics | Moving spectators and street light on the cars | -
 # NFS-6438

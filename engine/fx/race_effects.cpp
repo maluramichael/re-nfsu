@@ -55,6 +55,14 @@ void RaceEffects::set_track(int track_id) {
 
 RaceEffects::~RaceEffects() = default;
 
+void RaceEffects::load_world_emitters(int track_id) {
+    const std::string path = path_join(path_join(data_dir_, "Tracks"), "TRACKB" + std::to_string(track_id) + ".lzc");
+    if (!file_exists(path)) return;
+    system_.clear();
+    world_ = std::make_unique<WorldEmitters>(ChunkFile::load(path), defs_, system_);
+    log_line("Effekte: Strecke %d mit %u Weltemittern (0x35020)", track_id, unsigned(world_emitter_count()));
+}
+
 CarMarkers load_car_markers(const std::string& car_dir, const std::string& car,
                             const std::vector<uint32_t>& solid_hashes) {
     CarMarkers out;
@@ -107,11 +115,19 @@ CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) c
     in.rpm = v.rpm();
     in.idle_rpm = v.info().engine.idle_rpm;
     in.max_rpm = v.info().engine.max_rpm;
+    bool found_ground = false;
     for (int i = 0; i < 4; ++i) {
         const WheelState& w = v.wheel(i);
         CarFxWheel& o = in.wheels[size_t(i)];
-        o.position = w.contact;
+        o.centre = v.info().wheels[size_t(i)].position;
         o.grounded = w.grounded;
+        o.surface = w.surface;
+        // The original asks for the ground under the middle of the car (0x428a3c); here the first wheel on the ground
+        // (guess).
+        if (w.grounded && !found_ground) {
+            in.ground_surface = w.surface;
+            found_ground = true;
+        }
         o.front = w.front;
         // Schlupf: längs wheel+0x160 (Radumfang - Fahrt), quer = Geschwindigkeit des Aufstandspunkts entlang der
         // Radquerachse (vermutet als Bedeutung von car+0x374).
@@ -136,20 +152,33 @@ void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye
     if (!options_.particles) return;
     system_.set_viewers({eye});
     car_inputs_.resize(cars.size());
-    for (size_t i = 0; i < cars.size(); ++i)
-        if (cars[i].vehicle) car_inputs_[i] = car_input(i, cars[i], eye);
+    landed_.resize(cars.size());
+    for (size_t i = 0; i < cars.size(); ++i) {
+        if (!cars[i].vehicle) {
+            landed_[i].reset();
+            continue;
+        }
+        car_inputs_[i] = car_input(i, cars[i], eye);
+        // What a car summed before it was first seen (again) is no landing.
+        const float total = cars[i].vehicle->bottom_out_total();
+        if (!landed_[i]) landed_[i] = total;
+        car_inputs_[i].bottom_out = total - *landed_[i];
+    }
     // Weltschritt 0x420b40: erst System B bewegen (0x421012), dann je Auto die Effekte (0x4210e3).
     step_accumulator_ += dt;
     int steps = 0;
     while (step_accumulator_ >= kWorldStep && steps < 8) {
         step_accumulator_ -= kWorldStep;
         ++steps;
+        if (world_) world_->update(kWorldStep);  // 0x403a60: emitters first, then the particles move
         system_.update(kWorldStep);
         for (size_t i = 0; i < cars.size(); ++i) {
             if (!cars[i].vehicle) continue;
-            const CarFxInput& in = car_inputs_[i];
-            if (in.camera_distance > 150.0f) continue;  // 0x421080: nur Autos unter 150 m (0x6b7c54)
-            car_fx_->update(in, kWorldStep);
+            CarFxInput& in = car_inputs_[i];
+            if (in.camera_distance <= 150.0f) car_fx_->update(in, kWorldStep);  // 0x421080: 0x6b7c54
+            // Each landing counts once, also when a frame has no world step or several.
+            landed_[i] = cars[i].vehicle->bottom_out_total();
+            in.bottom_out = 0;
         }
     }
     if (steps == 8) step_accumulator_ = 0;

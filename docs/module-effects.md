@@ -12,6 +12,7 @@ Hinweis zu Adressen: Codeadressen stimmen zwischen Abbild und Dekompilat überei
 | `fx/filter_quad.*` | 0x40d370, 0x40d090, 0x40d6e0 | Vollbild-Vierecke der Filterdurchgänge (Ecken, uv, Versätze) |
 | `fx/post_process.*` | SceneRTCreate 0x40a890, BlurCreateRTs 0x40cb80, RenderFrame 0x40a580 | Szenen-Render-Target, `begin_scene_target`, `apply_speed_blur`, `apply_post`, `release` |
 | `fx/particle_defs.*` | Particle_Load 0x402820 | Partikel-Definitionen (Chunk 0x35021) aus `Global/GLOBALB.BUN` |
+| `fx/world_emitters.*` | 0x402820, 0x402bd0, 0x403a60 | the emitters standing in the city, with their on and off rhythm |
 | `fx/particle_system.*` | 0x402d30, 0x403a60, 0x404110, Pools 0x402720 | Partikelsystem: `emit`, `update`, `build` (Ecken für das Zeichnen) |
 | `fx/car_effects.*` | Car::UpdateEffects 0x4286a0, 0x569a00, 0x465830, 0x598260 | wann Autos Qualm, Nitroflammen, Fehlzündung und Stoßfunken ausstoßen |
 | `fx/lamp_flares.*` | 0x56cc40, 0x56d8d0, 0x5447c0, 0x5443f0, 0x544f30 | Lichtschein an Autolichtern und Straßenlampen |
@@ -38,7 +39,7 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 
 ### Partikel (0x402d30, 0x403a60, 0x404110)
 
-- Definitionen: Chunk 0x35021 (Version 4, 0x220 Byte), 90 Einträge in `Global/GLOBALB.BUN`. Schlüssel +0x08 = bStringHash(Name +0x180), Textur +0x0c = bStringHash(Texturname +0x1c0), Gruppe +0x1f0 verbindet Definition und Auslöser. Die Feldbedeutungen stehen je Feld mit der lesenden Adresse in `fx/particle_defs.h`. Instanzen 0x35020 (90 Stück, ebenfalls GLOBALB) sind Weltemitter, hier noch nicht benutzt.
+- Definitionen: Chunk 0x35021 (Version 4, 0x220 Byte), 90 Einträge in `Global/GLOBALB.BUN`. Schlüssel +0x08 = bStringHash(Name +0x180), Textur +0x0c = bStringHash(Texturname +0x1c0), Gruppe +0x1f0 verbindet Definition und Auslöser. Die Feldbedeutungen stehen je Feld mit der lesenden Adresse in `fx/particle_defs.h`. Die 90 Instanzen 0x35020 in GLOBALB stehen auf Zustand 3 und stoßen nie aus (Prüfstand des Partikeleditors); die Emitter der Stadt liegen je Strecke, siehe "City emitters".
 - Ausstoß 0x402d30 vollständig nachgebaut: Reichweite gegen drei Betrachter (+0x80), Startwert je Emitter aus dem globalen Xorshift, Menge = Zeit (Weltemitter) oder -Stärke (Autoeffekte, Restzeit danach 0), Schleife "solange Rest >= Abstand", Richtung als Kegel um die Hochachse (drei Zufallsdrehungen X, Y, Z um ±Streuung/2) oder Kurs 360° + Neigung, Ort im Quader +0x60/+0x70 durch die Emittermatrix, Startbild, Leben, Startwinkel, Tempo, Mitnahme der Emittergeschwindigkeit, Reihenfolge der Zufallszahlen wie im Disassemblat, Leben höchstens 60 s, Packen wie im Spiel (Leben * 1024, Tempo * 128, Richtung * 127), nächster Abstand 1/Rate (höchstens 240 s, bei Rate <= 0 0.1 s). Auf Grafikstufe 0/1 entsteht nur jeder zweite Partikel (0x4037c7, `low_detail`).
 - Gruppen wie im Spiel: Emitter und Träger bilden eine Gruppe; wechselt der Träger, entsteht eine neue (die Emitterlisten der Oberflächen sind für alle Autos gemeinsam, 0x734460). Pools 1000 Partikel, 400 Gruppen.
 - Bewegung 0x403a60: Leben in Ticks (dt * 1024, abgeschnitten), Atlasbild weiter alle 1024/Rate Ticks, je Achse quadratischer Widerstand gegen die Bewegung, Schwerkraft nur auf z, Ort mit der neuen Geschwindigkeit, Geschwindigkeit neu gepackt; Partikel mit `follow_owner` laufen mit dem Auto mit.
@@ -67,14 +68,31 @@ Read in the decompile and checked in the disassembly of the own memory image.
 - The surface of the two bodies with the higher priority (+0x30) wins (0x466350): wall 0.1 over car 0. CAR has a group only in row 5 (XECI_CAR), so two cars scrape without sparks.
 - Scraping does no damage: the original has no damage model, nothing is stored on the car.
 - LIGHTSTREAKS ([0x700e9c], only graphics level 3, 0x409b70): a target of window size is faded by the blend factor 0x8296b4 (red 0.51, green 0.59, blue 0.71), every flare of the player view is drawn into it with the depth of the scene (lamp flares 0x544f30, car lights), then it is added onto the scene (ONE, ONE). A standing lamp therefore settles at about 2 times its red and 3.4 times its blue, the blue-white bloom seen in footage of the PC game. Here: `PostProcess::fade_light_streaks` / `draw_into_streaks` / `add_light_streaks`, at most 60 steps a second (the original steps once per rendered frame).
-- Not rebuilt: world emitter flares (0x4ae7d0).
+- `0x4ae650` and `0x4ae7d0` are not part of the city: they draw the road segments and flares of the menu background (object 0x746dd0, `engine/scene/fe_scene`).
+
+### City emitters (NFS-6436)
+
+Chimneys, smoke stacks, chemical vats, furnaces, steam, vapours, fountains, the waterfall, sparks and bird flocks.
+
+- Data: each `Tracks/TRACKB<id>.lzc` holds its own definitions (0x35021) and placed emitters (0x35020, version 5, data aligned to 16 bytes: version at +8, count at +0xc, records of 0xc0 bytes from +0x10). Record: +0x08 own name hash, +0x0c key of the definition, +0x10 state, +0x30 world matrix, +0x70 velocity, +0x80 name. Track 1001 has 65, 1109 has 208, the drag tracks 50, several tracks none.
+- Loading: `Particle_Load` 0x402820 appends the definitions to the list of GLOBALB, binds each emitter by key (0x402b40, first match) and queues it (`ParticleEmitter_Queue` 0x402bd0). States 2 and 3 never emit.
+- Rhythm (0x403a60, world step 1/60 s): state 1 emits, state 0 pauses. A phase lasts `time - var * time + random(var * time)` seconds with the emitter's own generator (on: definition +0x20/+0x24, off: +0x28/+0x2c). Time 0 means the state never changes (smoke stacks). The rest of a step is carried into the next phase.
+- Distance: only the range of the definition (+0x80, 200..999 m) against the camera, as for every emitter (0x402d30).
+- The emitters share the pools with the cars (1000 particles, 400 groups). With the city emitters the pool is often full, mostly on tracks with many emitters (1109). The cars get the particles freed in a step first, so smoke goes on, but a burst like a hard landing gets fewer particles than it asks for. The original has the same pools and order.
+
+### Landing and positions on the car (NFS-6436)
+
+- Landing (0x4286a0, block 0x428bde..0x428c84, only with more than two wheels on the ground): the sum of the bump stop impulses of the four wheels since the last step (car+0x330..0x33c, written by 0x476240) against row 4 of the surface under the car. Above `min` the group of that row spawns with strength `(sum - min) / (max - min)`: `XEBO_ROAD` (flash, smoke, sparks) or `XEBO_DIRT` (dust, gravel), from 1 to 2 t*m/s on road and dirt. The original also plays a sound there, not rebuilt here.
+- Physics only counts the impulses (`Vehicle::bottom_out_total`), it does not change.
+- Positions (car+0x62c, built by 0x56a130, chosen by definition +0x58): 0 origin, 1 front axle, 2 rear axle, 3 left side, 4 right side, 5..8 wheels (centre, CarTypeInfo phys+0x10), 10 exhaust markers. An effect spawns at every point of its list (0x569a00).
+- The surface of each wheel now comes from the collision polygon (`WheelState::surface`), so tyre smoke and drive-over effects differ by surface.
 
 ## Vermutet (nicht belegt)
 
 - Achsen der Kameramatrix 0x78d270 (blur.md lässt Richtung und Vorzeichen offen): hier gleich den eigenen Ansichtsachsen (x rechts, y oben, z vorn), also c > 0 bei Vorwärtsfahrt; das Bild zeigt dann einen Zoom aus der Mitte heraus.
 - Bedeutung und Einheit von car+0x374 (Schlupf je Rad): hier Längsschlupf `WheelState::slip_speed` und Quergeschwindigkeit des Aufstandspunkts, in m/s.
 - Unit of the impulse in a contact (0x465830): t*m/s, as our solver gives it.
-- Positionslisten des Autos (car+0x62c + Art * 8): Räder (Listen 5..8) sind hier die Aufstandspunkte, die Listen 1 und 10 (Nitro, NOS-Abblasen) die Auspuffmarker. Spritzer nur an den Hinterrädern (das Spiel nimmt Rad 0 und 1 aus, welche das sind, ist offen).
+- Spritzer nur an den Hinterrädern (das Spiel nimmt Rad 0 und 1 aus, welche das sind, ist offen). The surface under the car for drive-over and landing effects is the one of the first wheel on the ground (the original queries the ground under car+0x60).
 - Ausrichtung f = dot(Lichtachse, Richtung zum Auge) und Ausblendung über den quadrierten Abstand (32000..40000, also 179..200 m); Bytefolge der Scheinfarbe als RGB (gestützt durch die rote Bremslicht-Lage 128,0,0).
 - Fester Weltschritt 1/60 s für Partikel und Autoeffekte (Aufruf aus 0x420b40 mit dem Weltschritt), Startwert des globalen Zufalls (Laufzeitwert 0x54cc6b50 aus dem Abbild), bSin 0x564b10 (Polynom) als `std::sin`, `0x5ac443` als Transformation mit w = 0 für Richtungen und w = 1 für Orte.
 - Indexfolge der Partikelvierecke (0,1,2), (0,2,3); 0x5447c0 geht nur die Lampen der Sektionen um die Kamera durch, hier alle der Strecke (die Abstandsgrenze blendet ohnehin aus).
@@ -95,8 +113,8 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 ## Offen
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
-- Weltemitter (Instanzen 0x35020, Ein/Aus-Takt 0x402bd0/0x403a60, System A [0x78e980] mit 1/60 s aus 0x40a580), Smokeables und Requisiten-Emitter.
-- Aufsetzen (Zeile 4, Federwege car+0x330..0x33c), Schäden (Arten 6..9, 14..28), Belagtyp je Rad (immer ROAD, die Kollision kennt keinen Belag).
+- Smokeables (knockable street props, class table 0x34026 and instances 0x34027 of TRACKB, code 0x595280..0x5977f0) and their emitters.
+- Schäden (Arten 6..9, 14..28), the landing sound.
 - Partikel und Schein in Spiegelungs- und Würfelansichten (Modus 2), Sichtbarkeitsmaske je Ansicht (owner+0x534) und das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
 - Größenprüfung des Autos vor dem Schein (FUN_00545180 < 4 Pixel), Lichtzustand bei Schäden (0x56db4c).
 

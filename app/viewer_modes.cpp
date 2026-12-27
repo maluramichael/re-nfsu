@@ -35,6 +35,8 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
     const Options& opt = ctx.options;
     const int id = std::atoi(track.c_str());
     city_ = std::make_unique<City>(ctx.device.get(), textures_, opt.data_dir, id);
+    fx_ = std::make_unique<fx::RaceEffects>(ctx.device.get(), opt.data_dir);
+    fx_->load_world_emitters(id);
     car_ = load_car(ctx, textures_);
 
     // Start: erster Routenknoten, Richtung zum zweiten, Höhe aus der Kollision (Rückfall: Schätzung der Stadt,
@@ -62,6 +64,7 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
 
 void TrackViewer::update(float dt) {
     clock_ += dt;
+    fx_dt_ = dt;
     camera_.update(ctx_.window, dt);
 }
 
@@ -110,6 +113,8 @@ void TrackViewer::draw() {
     };
     view.draw_cars = [&](GfxDevice* d) { car_->draw(d, textures_, scene, pose); };
     city_->draw(d3d, textures_, view);
+    fx_->update(fx_dt_, {}, view.eye, view.view);
+    fx_->draw_overlays(view.view, view.projection, float(d3d->width()));
     if (walls_) walls_->draw(d3d, {view.view, view.projection, camera_.position, 150.0f});
 }
 

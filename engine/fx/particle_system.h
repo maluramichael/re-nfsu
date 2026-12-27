@@ -80,6 +80,9 @@ public:
     // owner: Kennung des Trägers (0 = keiner), owner_velocity für follow_owner.
     void emit(Emitter& emitter, float amount, int owner = 0);
 
+    // Next number 0..1 of the emitter's own generator (0x401f30); seeds it on first use.
+    float draw(Emitter& emitter);
+
     // Geschwindigkeit eines Trägers für Partikel mit follow_owner (im Spiel liest 0x403dca owner+0x70 live).
     void set_owner_velocity(int owner, Vec3 velocity);
 
@@ -116,6 +119,7 @@ private:
     };
 
     int acquire_group(Emitter& e, int owner);
+    void seed(Emitter& e);  // 0x402dae
     Vec3 owner_velocity(int owner) const;
 
     std::vector<Group> groups_;
