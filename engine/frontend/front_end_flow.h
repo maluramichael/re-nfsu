@@ -17,6 +17,7 @@
 #include "frontend/menu_bar.h"
 #include "frontend/menu_key.h"
 #include "frontend/menu_mouse.h"
+#include "frontend/menu_requests.h"
 #include "frontend/options_screens.h"
 #include "frontend/profile_screens.h"
 #include "frontend/rank_screen.h"
@@ -27,27 +28,6 @@
 #include "frontend/track_table.h"
 
 namespace nfsu::frontend {
-
-// Wunsch des Menüs nach außen: dieses Rennen starten (entspricht QuickRace::StartRaceByMode 0x4b5c00
-// mit [0x777cc8] = Modus und Einstellungssatz +8 = Strecke, +0xc = rückwärts; Caliko06 frontend_menu.md).
-struct RaceRequest {
-    RaceMode mode = RaceMode::Circuit;
-    int track_id = 0;
-    bool reverse = false;
-    std::string car;               // CarTypeInfo-Name, leer = Vorgabe
-    std::array<int, 11> levels{};  // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
-    CarPartChoices parts;          // Optik des Autos aus CUSTOMIZE RIDE
-};
-
-// Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
-enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog, Refused };
-
-// Movie the menu wants to play; the app plays it and comes back to the career, garage: into the garage. The flow itself
-// goes on at once, so without an app (or without the file) nothing is missing.
-struct MenuMovie {
-    std::string name;
-    bool garage = false;
-};
 
 // Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
 struct MenuCar {

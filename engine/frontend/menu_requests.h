@@ -1,0 +1,32 @@
+#pragma once
+// What the menus ask of the program around them: a race, a sound, a movie. FrontEndFlow hands them out.
+#include <array>
+#include <string>
+
+#include "assets/car_livery.h"
+#include "frontend/track_table.h"
+
+namespace nfsu::frontend {
+
+// Wunsch des Menüs nach außen: dieses Rennen starten (entspricht QuickRace::StartRaceByMode 0x4b5c00
+// mit [0x777cc8] = Modus und Einstellungssatz +8 = Strecke, +0xc = rückwärts; Caliko06 frontend_menu.md).
+struct RaceRequest {
+    RaceMode mode = RaceMode::Circuit;
+    int track_id = 0;
+    bool reverse = false;
+    std::string car;               // CarTypeInfo-Name, leer = Vorgabe
+    std::array<int, 11> levels{};  // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
+    CarPartChoices parts;          // Optik des Autos aus CUSTOMIZE RIDE
+};
+
+// Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
+enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog, Refused };
+
+// Movie the menu wants to play; the app plays it and comes back to the career, garage: into the garage. The flow itself
+// goes on at once, so without an app (or without the file) nothing is missing.
+struct MenuMovie {
+    std::string name;
+    bool garage = false;
+};
+
+}  // namespace nfsu::frontend
