@@ -21,6 +21,7 @@ using nfsu::test::check;
 namespace {
 
 constexpr int kSize = 64;
+constexpr bool kHidden = false;
 constexpr uint32_t kBlack = 0xff000000u;
 
 struct WorldVertex {  // solid_stride::kWorld
@@ -123,7 +124,7 @@ NFSU_TEST(render_headlight_shadow) {
 #endif
     set_background_mode();
     for (const Backend backend : kBackends) {
-        const Window window("nfsu enhanced look", 256, 256, false);
+        const Window window("nfsu enhanced look", 256, 256, kHidden);
         DeviceDesc desc{window.handle(), window.width(), window.height(), backend};
         desc.look = Look::Enhanced;
         const std::unique_ptr<Device> device = create_device(desc);

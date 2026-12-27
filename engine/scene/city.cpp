@@ -447,7 +447,7 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     f.flare_view.up = {view.view.m[0][1], view.view.m[1][1], view.view.m[2][1]};
     f.flare_view.forward = {view.view.m[0][2], view.view.m[1][2], view.view.m[2][2]};
     f.flare_view.view_projection = f.view_projection;
-    const float focal = view.projection.m[0][0] * view.viewport_width * 0.5f;  // 0x40dcb0
+    const float focal = view.focal();
     f.flare_view.focal = focal;
     if (view.options.texture_animation)
         update_texture_animation(f.seconds);

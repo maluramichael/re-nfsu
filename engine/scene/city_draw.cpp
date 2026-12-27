@@ -79,10 +79,23 @@ void City::render_commands(GfxDevice* device, const FrameState& f, WorldPass pas
     draw_batches(device, f);
 }
 
-void City::draw_batches(GfxDevice* device, const FrameState& f) {
+// What a program reads besides the texture of the group.
+void City::bind_program_textures(GfxDevice* device, const FrameState& f, int program) const {
     const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
     const render::SamplerDesc clamp = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Linear);
     GfxTexture* reflection = f.kind == DrawKind::Reflection ? nullptr : f.reflection;
+    if (program == WorldShaders::Reflect) device->set_texture(1, reflection, wrap);
+    if (program != WorldShaders::Headlight && program != WorldShaders::HeadlightReflect) return;
+    device->set_texture(1, f.headlight_texture, clamp);
+    device->set_texture(2, shaders_->headlight_ramp(), clamp);
+    const bool wet = program == WorldShaders::HeadlightReflect;
+    if (wet) device->set_texture(3, reflection, wrap);
+    if (const LampShadow* shadow = shaders_->lamp_shadow())
+        device->set_texture(wet ? 4 : 3, shadow->distances(), gfx::clamp_sampler(render::Filter::Point));
+}
+
+void City::draw_batches(GfxDevice* device, const FrameState& f) {
+    const render::SamplerDesc wrap = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);
     int program = -1;
     const Batch* last = nullptr;
     for (const Batch& batch : batches_) {
@@ -90,16 +103,7 @@ void City::draw_batches(GfxDevice* device, const FrameState& f) {
         if (!last || batch.pipeline != last->pipeline) device->bind_pipeline(batch.pipeline);
         if (int(batch.first->program) != program) {
             program = int(batch.first->program);
-            if (program == WorldShaders::Reflect) {
-                device->set_texture(1, reflection, wrap);
-            } else if (program == WorldShaders::Headlight || program == WorldShaders::HeadlightReflect) {
-                device->set_texture(1, f.headlight_texture, clamp);
-                device->set_texture(2, shaders_->headlight_ramp(), clamp);
-                const bool wet = program == WorldShaders::HeadlightReflect;
-                if (wet) device->set_texture(3, reflection, wrap);
-                if (const LampShadow* shadow = shaders_->lamp_shadow())
-                    device->set_texture(wet ? 4 : 3, shadow->distances(), gfx::clamp_sampler(render::Filter::Point));
-            }
+            bind_program_textures(device, f, program);
         }
         const auto p = static_cast<WorldShaders::Program>(program);
         device->bind_uniform_range(0, shaders_->arena_buffer(p), batch.params, shaders_->arena_block_size(p));
@@ -135,12 +139,12 @@ void City::draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::
 }
 
 void City::draw_lamp_shadow(GfxDevice* device, const CityView& view, const FrameState& f,
-                            const std::vector<int16_t>& ids, float focal) {
+                            const std::vector<int16_t>& ids) {
     FrameState lamp = f;
     lamp.view_projection = LampShadow::clip(f.headlight_vp);
     lamp.kind = DrawKind::LampShadow;
     casting_items_.clear();
-    collect(view, ids, view.flags, false, Frustum(lamp.view_projection), nullptr, focal, casting_items_, nullptr,
+    collect(view, ids, view.flags, false, Frustum(lamp.view_projection), nullptr, view.focal(), casting_items_, nullptr,
             nullptr, nullptr);
     shaders_->lamp_shadow()->begin(*device);
     draw_items(device, lamp, casting_items_, WorldPass::Opaque);
@@ -157,7 +161,7 @@ void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f,
     const int b = boundary;
     const render::StateSnapshot saved = device->save_state();
     if (f.headlight && shaders_->lamp_shadow()) {
-        draw_lamp_shadow(device, view, f, ids, focal);
+        draw_lamp_shadow(device, view, f, ids);
         device->set_render_target(saved.target);
         device->set_viewport(saved.viewport);
     }

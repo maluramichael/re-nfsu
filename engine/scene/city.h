@@ -33,9 +33,10 @@ struct CityView {
     Mat4 view;     // row vectors, as the original hands them to Direct3D
     Mat4 projection;
     float viewport_width = 0;  // Bildpunkte, für die projizierte Größe (Detailstufen) und Flares
-    uint32_t flags = 0x1a;     // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
-    float max_distance = 0;    // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
-    bool sky = true;           // the rear view mirror draws none (0x409580 queues it for the player view only)
+    float focal() const { return projection.m[0][0] * viewport_width * 0.5f; }  // 0x40dcb0
+    uint32_t flags = 0x1a;   // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
+    float max_distance = 0;  // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
+    bool sky = true;         // the rear view mirror draws none (0x409580 queues it for the player view only)
 
     // Grafikoptionen des Spiels, Standard Stufe 3 (alles an).
     WorldRenderOptions options;
@@ -229,8 +230,9 @@ private:
     Batch make_batch(const FrameState& f, WorldPass pass, size_t begin);
     uint32_t batch_params(const FrameState& f, const Batch& batch);
     void draw_batches(GfxDevice* device, const FrameState& f);
-    void draw_lamp_shadow(GfxDevice* device, const CityView& view, const FrameState& f, const std::vector<int16_t>& ids,
-                          float focal);
+    void draw_lamp_shadow(GfxDevice* device, const CityView& view, const FrameState& f,
+                          const std::vector<int16_t>& ids);
+    void bind_program_textures(GfxDevice* device, const FrameState& f, int program) const;
     void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
     size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
     void draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::vector<city_detail::FlareVertex>& verts,

@@ -117,7 +117,7 @@ render::VertexLayout layout_skinned() {
                                 {{0, solid_stride::kSkinned}});
 }
 
-const std::initializer_list<render::AttributeBinding> kAttributes = {
+constexpr std::initializer_list<render::AttributeBinding> kAttributes = {
     {kAttrPosition, 0}, {"a_blendweight", 1}, {"a_blendindices", 2}, {"a_normal", 3}, {kAttrColor, 4}, {kAttrUv, 6}};
 
 // What every block of a program starts with.
