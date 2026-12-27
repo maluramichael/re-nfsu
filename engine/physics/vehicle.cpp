@@ -7,6 +7,7 @@
 #include "core/sim_math.h"
 #include "core/xorshift.h"
 #include "physics/assists.h"
+#include "physics/body_force.h"
 #include "physics/dynamics_tables.h"
 #include "physics/surface_table.h"
 
@@ -26,8 +27,6 @@ constexpr float kRadToDeg = 57.2958f;        // 0x6cc9f4
 constexpr float kGravity = 9.8f;             // 0x7000ac (RigidBody 0x585810), 0x6ccce0 (0x477100)
 
 // RigidBody (0x584cd0, 0x584e30, 0x585410, 0x585810)
-constexpr float kForceClamp = 1200.0f;         // 0x6b5b44: je Kraftbeitrag
-constexpr float kTorqueClamp = 100.0f;         // 0x6b5b48: je Momentbeitrag
 constexpr float kImpulseClamp = 1000.0f;       // 0x6b5b4c
 constexpr float kAngularImpulseClamp = 10.0f;  // 0x6b5b50
 constexpr float kRestSpeed = 4.0f;             // 0x6b5b6c
@@ -146,9 +145,6 @@ constexpr float kCrashImpulse = 30.0f;        // 0x6b72bc (SpecialCamCaller 0x46
 float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
-float length(Vec3 v) {
-    return std::sqrt(dot(v, v));
-}
 
 // Atan2ToAngle16 0x564db0 mit der Faltung aus 0x587330/0x587830: Winkel der Geschwindigkeit gegen die Radachse,
 // bei Rückwärtsfahrt um pi gedreht, Ergebnis in (-pi, pi].
@@ -167,17 +163,6 @@ float wrap_pi(float a) {
     while (a > kPi) a -= kTwoPi;
     while (a <= -kPi) a += kTwoPi;
     return a;
-}
-
-// RigidBody::AddClampedForceAt 0x584cd0: Kraft und Moment r x F je Beitrag auf 1200 bzw. 100 begrenzt.
-void add_force_at(Vec3& force, Vec3& torque, Vec3 f, Vec3 r) {
-    const float fl = length(f);
-    if (fl > kForceClamp) f = f * (kForceClamp / fl);
-    force = force + f;
-    Vec3 t = cross(r, f);
-    const float tl = length(t);
-    if (tl > kTorqueClamp) t = t * (kTorqueClamp / tl);
-    torque = torque + t;
 }
 
 // 3x3-Inverse wie 0x565060 (Adjunkte durch Determinante).
@@ -530,6 +515,21 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     update_reset_state();
     collision_contacts_ = 0;
 
+    pedals(c);
+    driver_clutch(c);
+
+    steering(c, dt);
+    nitrous_update(c.nitrous);
+
+    drive_frame(dt);
+    refresh_state();
+    // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
+    forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);
+    vel_prev_ = body_.vel;
+}
+
+// What RealDriver makes of the pedals, the shift keys and the start line: throttle, brake, handbrake, wished gear.
+void Vehicle::pedals(const VehicleControls& c) {
     // RealDriver 0x461a60: Pedale. Unter 0.5 m/s wird die Bremse zum Rückwärtsgas und fordert R an.
     const float v = forward_speed_;
     float gas = clampf(c.throttle, 0, 1);
@@ -582,11 +582,10 @@ void Vehicle::step(const VehicleControls& c, float dt) {
         gear_request_ = c.automatic ? -1 : 2;
     }
     start_released_ = false;
-    driver_clutch(c);
+}
 
-    steering(c, dt);
-    nitrous_update(c.nitrous);
-
+// The frame of the full physics, 0x4774a0 from the pedals on.
+void Vehicle::drive_frame(float dt) {
     // 0x4774a0: Pedale bereinigen (car+0x3d8 != 1).
     if (throttle_ <= brake_ || throttle_ <= handbrake_) {
         if (throttle_ < kPedalCleanup) throttle_ = 0;
@@ -610,10 +609,6 @@ void Vehicle::step(const VehicleControls& c, float dt) {
         integrate(h);
         if (pre_race_) pre_race_hold();
     }
-    refresh_state();
-    // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
-    forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);
-    vel_prev_ = body_.vel;
 }
 
 // Car::UpdateResetState 0x42a530: car+0x38 0 normal, 1 impact, 2 contact. [car+0x3c]+0x1c counts active collision
@@ -654,16 +649,12 @@ bool Vehicle::drag_nitro_kick() const {
 // 0x4774a0 vor den Teilschritten: Masse und Vorspannung (0x477100), Körperschalter, Griffwerte je Rad.
 void Vehicle::body_switches() {
     // car+0x38: state 0/2 enables body+0x130/+0x134/+0x138 and aero, state 1 disables them. Without wheel contact
-    // +0x138 is off. In the race (0x477729, state 4) rest damping +0x130 is off as soon as throttle > 0.3 or all four
-    // wheels are on the ground and |forward.z| > 0.15 (CarState+0x38c, +0x58 from the previous frame).
+    // +0x138 is off.
     const bool body_active = reset_state_ != 1;
     body_.rest_damping = body_active;
     body_.damp_spin = body_active;
     body_.use_ground_inertia = body_active && wheels_on_ground_ != 0;
     aero_active_ = body_active;
-    if (!pre_race_ &&
-        (throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch)))
-        body_.rest_damping = false;
 }
 
 void Vehicle::frame_setup(float dt) {
@@ -679,6 +670,11 @@ void Vehicle::frame_setup(float dt) {
     }
 
     body_switches();
+    // In the race (0x477729, state 4) rest damping +0x130 is off as soon as throttle > 0.3 or all four wheels are on
+    // the ground and |forward.z| > 0.15 (CarState+0x38c, +0x58 from the previous frame).
+    if (!pre_race_ &&
+        (throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch)))
+        body_.rest_damping = false;
     body_.yaw_cap = yaw_torque_cap();  // body+0x1e0
 
     // Base grip this+0x78 (1.0) times 0.85 (0x6ffdd8), but not in drift (in drag it applies, 0x4774a0) and not without
@@ -963,6 +959,14 @@ void Vehicle::aux_wheel(Wheel& w) {
         w.direction = 1;
 }
 
+// The steering angle in rad as the driver stores it, a 16 bit angle (RealDriver+0x1d0).
+float Vehicle::steer_word_angle() const {
+    const int16_t raw_short = static_cast<int16_t>(static_cast<int>(steering_.degrees() * 65536.0f) / 360);
+    float a = static_cast<float>(static_cast<uint16_t>(raw_short)) * (kTwoPi / 65536.0f);
+    if (a > kPi) a -= kTwoPi;
+    return a;
+}
+
 // Suspension::Update 0x588580 mit Suspension::FindGround 0x587070 und TwoWheelAckermanSteering 0x588240.
 void Vehicle::aux_suspension(Wheel& w) {
     const SuspensionInfo& s = susp_of(w);
@@ -998,9 +1002,7 @@ void Vehicle::aux_suspension(Wheel& w) {
     float steer = 0;
     if (w.steer_index >= 0) {
         // 0x588240: Lenkwinkel a aus dem Lenk-short, kurveninneres Rad a, äußeres L*a / (a*T + L).
-        const int16_t raw_short = static_cast<int16_t>(static_cast<int>(steering_.degrees() * 65536.0f) / 360);
-        float a = static_cast<float>(static_cast<uint16_t>(raw_short)) * (kTwoPi / 65536.0f);
-        if (a > kPi) a -= kTwoPi;
+        const float a = steer_word_angle();
         const bool positive = a >= 0;
         const float aa = std::fabs(a);
         const float wheelbase = info_.wheels[0].position.x - info_.wheels[2].position.x;
@@ -1223,6 +1225,15 @@ void Vehicle::shift_boost() {
 // PhysicsMover 0x477300 mit Suspension 0x588ab0: Stoß, wenn ein Federbein am oberen Anschlag in den Boden fährt;
 // danach alles mit Schritt 0 nachrechnen. Vermutet: 0x47ac00 liefert im Rennen 0.
 void Vehicle::bottom_out() {
+    if (!bottom_out_impulses()) return;
+    const float h = h_;
+    h_ = 0;
+    aux_all();
+    h_ = h;
+}
+
+// true when a wheel hit the stop and pushed the body.
+bool Vehicle::bottom_out_impulses() {
     bool any = false;
     for (Wheel& w : w_) {
         if (w.x != susp_of(w).max_travel) continue;
@@ -1243,12 +1254,7 @@ void Vehicle::bottom_out() {
         body_.ang_momentum = body_.ang_momentum + ang;
         any = true;
     }
-    if (any) {
-        const float h = h_;
-        h_ = 0;
-        aux_all();
-        h_ = h;
-    }
+    return any;
 }
 
 // Aerodynamics 0x462f90, first call of PostStep 0x4783c0. Drag k * v * |v| against the velocity, doubled when coasting
