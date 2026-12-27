@@ -6,7 +6,7 @@
 #   pwsh -File tools/try.ps1 alle -Shot       jede Stelle der Reihe nach unsichtbar, je ein Bild
 #   pwsh -File tools/try.ps1 zuschauen [-From 3 -To 6] [-Speed 4]
 #                                             der Autopilot fährt die Events als Kachel, ohne Fokus und Ton (braucht
-#                                             Schnappschüsse aus tools/autopilot.ps1, Esc oder X beendet ihn)
+#                                             Schnappschüsse aus tools/autopilot.py, Esc oder X beendet ihn)
 # [-Card 3751] legt die Bilder zusätzlich nach ~/.claude/screenshots/re-nfsu/<Karte>/. [-Bin <ordner mit nfsu.exe>].
 param(
 	[string]$Name = "",
@@ -65,9 +65,9 @@ function Start-Spot($spot) {
 }
 
 if ($Name -eq "zuschauen") {
-	# Eigene Kopie der Schnappschüsse, damit der Lauf die Profile von tools/autopilot.ps1 nicht verändert.
+	# Eigene Kopie der Schnappschüsse, damit der Lauf die Profile von tools/autopilot.py nicht verändert.
 	$source = Join-Path $repo ".local/autopilot/profiles/snapshots"
-	if (-not (Test-Path (Join-Path $source "before-$From.txt"))) { throw "kein Schnappschuss vor Event $From, erst tools/autopilot.ps1 bis dorthin fahren" }
+	if (-not (Test-Path (Join-Path $source "before-$From.txt"))) { throw "kein Schnappschuss vor Event $From, erst tools/autopilot.py bis dorthin fahren" }
 	$profiles = Join-Path $repo ".local/try/profiles"
 	Remove-Item $profiles -Recurse -ErrorAction SilentlyContinue
 	New-Item -ItemType Directory -Force (Join-Path $profiles "snapshots") | Out-Null

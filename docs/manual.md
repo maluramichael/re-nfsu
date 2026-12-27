@@ -60,7 +60,7 @@ Switch on "Teleporter for testers" on the launcher's Game page (`cheats = 1` in 
 
 ## Autopilot
 
-An autopilot (`tools/autopilot.ps1`, or `-showcase` to watch) plays the game from program start with the same inputs as a player, in the menus and in the races. In its last run from a fresh profile (53 minutes) it won the prologue and all 112 career events and reached the finale and the credits. It uses one help: an overpowered player car (engine torque x3, grip x2.2). Its drivers also plan by simulating copies of their own car a few seconds ahead, which a human cannot do. It buys performance and visual parts in the shop menus, and no opponent, rule or time limit is changed. Details: [durchspielen.md](durchspielen.md) (German).
+An autopilot (`tools/autopilot.py`, or `-showcase` to watch) plays the game from program start with the same inputs as a player, in the menus and in the races. In its last run from a fresh profile (53 minutes) it won the prologue and all 112 career events and reached the finale and the credits. It uses one help: an overpowered player car (engine torque x3, grip x2.2). Its drivers also plan by simulating copies of their own car a few seconds ahead, which a human cannot do. It buys performance and visual parts in the shop menus, and no opponent, rule or time limit is changed. Details: [durchspielen.md](durchspielen.md) (German).
 
 ## Problems
 

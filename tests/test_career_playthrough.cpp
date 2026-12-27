@@ -170,7 +170,7 @@ NFSU_TEST_DATA(career_playthrough_with_losses) {
 
 // Jede Kombination aus Strecke, Richtung und Rennart, die die Karriere verlangt, einmal anfahren: Das Rennen lädt,
 // die Renn-KI bringt das Spielerauto vom Start weg, die Ergebniszeilen sind vollständig. Bis ins Ziel fährt der
-// Autopilot (tools/autopilot.ps1), für alle Kombinationen dauert das zu lange für die Tests.
+// Autopilot (tools/autopilot.py), für alle Kombinationen dauert das zu lange für die Tests.
 NFSU_TEST_DATA(career_all_stages_drive) {
     const Fpu24 fpu;
     const CareerData data = load_data(game_dir);

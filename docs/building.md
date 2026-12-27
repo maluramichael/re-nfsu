@@ -56,7 +56,7 @@ More in [architecture.md](architecture.md).
 | Tool | For |
 |---|---|
 | `tools/try.ps1` | starts a freshly built feature straight at the spot it concerns, without menus (`pwsh -File tools/try.ps1 sprung`, a list without a name, one line per spot in `tools/try.txt`); with `-Shot` it runs invisibly and saves a screenshot to `.local/shots`. Test and background runs keep their window off screen and never take the focus; clicking its taskbar button moves it to the main screen, closing it sends it away again and the run goes on |
-| `tools/autopilot.ps1` | plays the whole game, see the [manual](manual.md#autopilot) |
+| `tools/autopilot.py` | plays the whole game, see the [manual](manual.md#autopilot) |
 | `tools/shots.py` | takes the gallery of the README again, list in `docs/images/shots.txt`; `uv run --no-project --with pillow python -I tools/shots.py` |
 | `tools/progress.py` | progress chart, [progress.md](progress.md) and the status block of the README |
 | `tools/xp_check.py` | finds imports Windows XP does not have |
