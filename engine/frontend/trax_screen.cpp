@@ -140,6 +140,7 @@ bool TraxScreen::press(MenuKey key, PackagePlayer& player, const LanguageTable& 
         case MenuKey::Back:
         case MenuKey::Delete:
         case MenuKey::Quit:
+        case MenuKey::Tutorial:
             return false;
     }
     show(player, language, list);

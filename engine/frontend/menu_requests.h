@@ -1,6 +1,7 @@
 #pragma once
 // What the menu asks the app for: a race, a sound, a movie.
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,8 @@ enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog, Refused };
 struct MenuMovie {
     std::string name;
     bool garage = false;
+    uint32_t briefing = 0;  // back into the briefing of this event
+    bool tutorial = false;  // explainer of drag or drift: back into the quick race mode list
 };
 
 }  // namespace nfsu::frontend

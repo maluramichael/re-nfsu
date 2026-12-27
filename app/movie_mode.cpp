@@ -6,7 +6,9 @@
 #include "audio/mixer.h"
 #include "autopilot/autopilot.h"
 #include "core/file.h"
+#include "core/language.h"
 #include "core/log.h"
+#include "frontend/movie_subtitle_screen.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/video_surface.h"
@@ -31,7 +33,7 @@ double now_seconds() {
 
 ModeRequest with_movies(const std::string& data_dir, const GameLanguage& language,
                         const std::vector<std::string>& names, ModeRequest then) {
-    std::vector<std::string> files;
+    std::vector<std::string> files, played;
     const std::string folder = path_join(data_dir, "Movies");
     for (const std::string& name : names) {
         if (name.empty()) continue;
@@ -40,6 +42,7 @@ ModeRequest with_movies(const std::string& data_dir, const GameLanguage& languag
             const std::string path = path_join(folder, candidate + ".mad");
             if (!file_exists(path)) continue;
             files.push_back(path);
+            played.push_back(name);
             found = true;
             break;
         }
@@ -49,11 +52,12 @@ ModeRequest with_movies(const std::string& data_dir, const GameLanguage& languag
     ModeRequest r;
     r.mode = "movie";
     r.movies = std::move(files);
+    r.movie_names = std::move(played);
     r.then = std::make_shared<const ModeRequest>(std::move(then));
     return r;
 }
 
-MovieMode::MovieMode(Context& ctx, const ModeRequest& request) : ctx_(ctx), files_(request.movies) {
+MovieMode::MovieMode(Context& ctx, const ModeRequest& request) : ctx_(ctx), files_(request.movies), names_(request.movie_names) {
     if (request.then)
         then_ = *request.then;
     else
@@ -61,6 +65,14 @@ MovieMode::MovieMode(Context& ctx, const ModeRequest& request) : ctx_(ctx), file
     ctx.audio.stop_all();
     ctx.window.set_escape_closes(false);
     ctx.window.set_title("nfsu");
+    if (shows_movie_subtitles(ctx.language)) {
+        try {
+            subtitles_ = std::make_unique<frontend::MovieSubtitleScreen>(ctx.device.get(), ctx.options.data_dir,
+                                                                         ctx.language.name);
+        } catch (const std::exception& e) {
+            log_line("Film: no subtitles (%s)", e.what());
+        }
+    }
     open_next();
 }
 
@@ -97,6 +109,7 @@ bool MovieMode::open_next() {
             player_ = std::make_unique<media::MoviePlayer>(*movie_);
             surface_ = std::make_unique<VideoSurface>(ctx_.device.get(), movie_->width(), movie_->height());
             sound_started_ = false;
+            subtitled_ = subtitles_ && next_ <= names_.size() && subtitles_->open(names_[next_ - 1]);
             decode_seconds_ = 0;
             ctx_.window.forget_releases();
             log_line("Film: %s, %d x %d, %u Bilder, %.1f s", path.c_str(), movie_->width(), movie_->height(),
@@ -160,6 +173,9 @@ void MovieMode::update(float dt) {
                 upload();
                 decode_seconds_ += now_seconds() - begin;
             }
+            if (subtitled_)
+                if (const std::u16string* text = subtitles_->update(player_->seconds(), dt * 1000.0f))
+                    log_line("Film: subtitle at %.1f s: %s", player_->seconds(), frontend::to_utf8(*text).c_str());
             if (player_->finished()) open_next();
         } catch (const std::exception& e) {
             log_line("Film: %s", e.what());
@@ -175,7 +191,9 @@ void MovieMode::update(float dt) {
 void MovieMode::draw() {
     if (!surface_ || !player_ || !player_->frame()) return;
     // Ohne Ganzzahlregel: beim Film darf nichts über den Rand ragen, und die Quelle ist ohnehin gestreckt.
-    surface_->draw(ui_rect(ctx_.device.width(), ctx_.device.height(), false));
+    const ScreenRect screen = ui_rect(ctx_.device.width(), ctx_.device.height(), false);
+    surface_->draw(screen);
+    if (subtitled_) subtitles_->draw(screen);
 }
 
 }  // namespace nfsu::app

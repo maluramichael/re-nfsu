@@ -542,6 +542,7 @@ void FrontEndFlow::press_profile(MenuKey key) {
         }
         case MenuKey::Quit:
         case MenuKey::Customize:
+        case MenuKey::Tutorial:
             break;
     }
 }
@@ -763,6 +764,34 @@ void FrontEndFlow::show_map_track() {
         if (t.id == id) show_track_map(*background_, id, t.allows(RaceMode::Sprint));
 }
 
+// The explainer of the focused mode (0x4b7d32: only drag and drift have one, 0x4c3a40 picks the movie).
+void FrontEndFlow::play_tutorial() {
+    if (screen_ != Screen::ModeSelect || dialog_) return;
+    for (const auto& [o, m] : mode_buttons_) {
+        if (o != player_->focus() || (m != RaceMode::Drag && m != RaceMode::Drift)) continue;
+        movie_ = MenuMovie{m == RaceMode::Drag ? "eng_drag" : "drift"};
+        movie_->tutorial = true;
+        sounds_.push_back(UiSound::Select);
+    }
+}
+
+void FrontEndFlow::open_mode_list(const std::string& explainer) {
+    mode_ = explainer == "drift" ? RaceMode::Drift : RaceMode::Drag;
+    show(Screen::ModeSelect);
+}
+
+void FrontEndFlow::movie_before_the_briefing() {
+    const uint32_t id = career_.briefing_event();
+    const CareerEvent* e = career_.career()->event(id);
+    if (e && movie_before_briefing(id) && !e->movie_before.empty()) movie_ = MenuMovie{e->movie_before, false, id};
+}
+
+void FrontEndFlow::open_briefing(uint32_t event) {
+    if (!career_.career() || !career_.career()->active()) return;
+    career_.pick_event(event);
+    show(Screen::UgBriefing);
+}
+
 void FrontEndFlow::open_underground_menu() {
     garage_.close();
     if (career_.career() && career_.career()->active()) show(career_.hub());
@@ -912,8 +941,10 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 open_career_garage();
             } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("SAVE") && profiles_.has_profile()) {
                 open_load_save(true);  // 0x4eb0d1; without a profile career_ only saves the running state
-            } else if (const auto next = career_.accept(screen_, object_hash))
+            } else if (const auto next = career_.accept(screen_, object_hash)) {
                 show(*next);
+                if (screen_ == Screen::UgBriefing) movie_before_the_briefing();
+            }
             else if (screen_ == Screen::UgShop)
                 career_.move(screen_, 0, 0, *player_, background_.get(), language_);
             else
@@ -1130,6 +1161,9 @@ void FrontEndFlow::press(MenuKey key) {
                 garage_result(garage_.extra());
             }
             break;
+        case MenuKey::Tutorial:
+            play_tutorial();
+            break;
         case MenuKey::Delete:
         case MenuKey::Quit:
             break;  // Delete: only on the profile page, Quit: above
@@ -1260,8 +1294,13 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
             const bool taken = mouse.over(*player_, "mouse_over_select") || mouse.over(*player_, "button");
             return taken ? std::optional(MenuKey::Accept) : std::nullopt;
         }
-        case Screen::MainMenu:
         case Screen::ModeSelect:
+            // The hint "[T] Play ... Tutorial" beside drag and drift takes a click too (0x4b7dd0).
+            if (mouse.clicked() && (mouse.in_rect(*player_, "mouse_over_select_01") ||
+                                    mouse.in_rect(*player_, "mouse_over_select_02")))
+                return MenuKey::Tutorial;
+            return point_buttons(mouse);
+        case Screen::MainMenu:
         case Screen::UgMenu:
         case Screen::UgBriefing:
         case Screen::UgExplained:

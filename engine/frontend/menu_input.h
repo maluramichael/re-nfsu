@@ -1,6 +1,6 @@
 #pragma once
 // Menütasten aus dem Tastaturzustand (Window::key_down meldet nur gedrückt oder nicht): Flanken von Pfeilen, Enter,
-// Rücktaste, C, Z, D, Q und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
+// Rücktaste, C, Z, D, Q, T und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
 // poll_front_end setzt für das Hauptmenü Namenseingabe und Escape (wie Zurück) darauf.
 #include "platform/os.h"
 
@@ -33,6 +33,8 @@ inline bool parse_menu_key(const std::string& name, MenuKey& out) {
         out = MenuKey::Delete;
     else if (name == "quit")
         out = MenuKey::Quit;
+    else if (name == "tutorial")
+        out = MenuKey::Tutorial;
     else
         return false;
     return true;
@@ -51,7 +53,7 @@ public:
     }
 
     // true: dieses Bild gehörte dem Menü (Pfeil, Enter, Rücktaste, Escape oder die Belegung wartet auf eine Eingabe).
-    // Die Buchstaben C, D, Q zählen nicht dazu: der Spieler kann sie auch auf die Pause legen.
+    // Die Buchstaben C, D, Q, T zählen nicht dazu: der Spieler kann sie auch auf die Pause legen.
     template <class Keyboard, class Target>
     bool poll(const Keyboard& keyboard, Target& target) {
         escaped_ = false;
@@ -81,11 +83,11 @@ public:
     bool escaped() const { return escaped_; }
 
 private:
-    static constexpr int kKeys = 10;
+    static constexpr int kKeys = 11;
     // In der Reihenfolge von MenuKey. Last Z: PC_menubar shows it for "Default Settings" and "Change to stock", which
     // are the same MenuKey as C here.
-    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C', 'D', 'Q', 'Z'};
-    static_assert(int(MenuKey::Up) == 0 && int(MenuKey::Accept) == 4 && int(MenuKey::Quit) == kKeys - 2,
+    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C', 'D', 'Q', 'T', 'Z'};
+    static_assert(int(MenuKey::Up) == 0 && int(MenuKey::Accept) == 4 && int(MenuKey::Tutorial) == kKeys - 2,
                   "kCodes folgt MenuKey");
 
     template <class Keyboard, class Target>

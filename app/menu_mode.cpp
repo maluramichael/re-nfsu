@@ -39,7 +39,9 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
         menu_.flow().set_career(ctx.career->career.get());
         // Ohne geladenes Profil beginnt das Menü mit USER PROFILE; nach einem Rennen ist eines geladen.
         menu_.flow().set_profiles(ctx.career->profiles.get());
-        if (request.open_garage)
+        if (request.open_briefing)
+            menu_.flow().open_briefing(request.open_briefing);
+        else if (request.open_garage)
             menu_.flow().open_career_garage();
         else if (request.career_return)
             menu_.flow().open_underground_menu();
@@ -49,6 +51,7 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     for (int k = 0; k < kSongCount; ++k) songs.push_back({audio::song_info(k).title, audio::song_info(k).artist});
     menu_.flow().set_songs(std::move(songs));
     if (request.trailers) menu_.flow().open_trailers();
+    if (!request.explainer.empty()) menu_.flow().open_mode_list(request.explainer);
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
 }
@@ -151,8 +154,10 @@ bool MenuMode::start_movie() {
     if (!movie) return false;
     ModeRequest back;
     back.mode = "menu";
-    back.career_return = true;
+    back.career_return = !movie->tutorial;
+    if (movie->tutorial) back.explainer = movie->name;
     back.open_garage = movie->garage;
+    back.open_briefing = movie->briefing;
     const ModeRequest next = with_movies(ctx_.options.data_dir, ctx_.language, {movie->name}, back);
     if (next.mode != "movie") return false;  // no such file: the menu already shows what follows
     if (menu_.flow().take_save_request() && ctx_.career) ctx_.career->save();
@@ -257,7 +262,7 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
         return;
     }
     // Story-Film vor dem Rennen (nur vor der ersten Etappe).
-    request(with_movies(ctx_.options.data_dir, ctx_.language, {e->movie_before},
+    request(with_movies(ctx_.options.data_dir, ctx_.language, {movie_before_race(*e)},
                         begin_career_event(*ctx_.career, e->id, start.difficulty)));
 }
 

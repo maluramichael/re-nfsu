@@ -114,6 +114,7 @@ std::optional<Screen> OptionsScreens::press_controls(MenuKey key, PackagePlayer&
         }
         case MenuKey::Delete:
         case MenuKey::Quit:
+        case MenuKey::Tutorial:
             break;
     }
     show_controls(player);

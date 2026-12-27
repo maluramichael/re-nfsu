@@ -25,6 +25,10 @@ const std::vector<GameLanguage>& game_languages() {
     return languages;
 }
 
+bool shows_movie_subtitles(const GameLanguage& language) {
+    return !*language.story_prefix && std::string(language.name) != "English";
+}
+
 const GameLanguage* find_language(const std::string& text) {
     // "English UK" and "Chinese (Traditional)": the first word names the language.
     const std::string word = lower(text.substr(0, text.find(' ')));

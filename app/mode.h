@@ -70,6 +70,9 @@ struct ModeRequest {
     bool trailers = false;       // menu: back in OPTIONS, TRAILERS after one was played
     // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then. "disclaimer" has a then too.
     std::vector<std::string> movies{};
+    std::vector<std::string> movie_names{};  // base name of each, for its subtitles
+    uint32_t open_briefing = 0;              // menu: into the briefing of this event, after its movie
+    std::string explainer{};                 // menu: back to the quick race mode list, after this explainer
     std::shared_ptr<const ModeRequest> then{};
     // teleporter jump: career of this race and what follows it. The {} keeps clang quiet about initializers that leave
     // it out.

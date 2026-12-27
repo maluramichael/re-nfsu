@@ -70,6 +70,14 @@ uint32_t CareerScreens::map_event() const {
     return career_->open_events()[std::min(map_index_, career_->open_events().size() - 1)];
 }
 
+void CareerScreens::pick_event(uint32_t event) {
+    briefing_event_ = event;
+    if (!career_) return;
+    const auto& open = career_->open_events();
+    const auto at = std::find(open.begin(), open.end(), event);
+    if (at != open.end()) map_index_ = size_t(at - open.begin());
+}
+
 // Event 0 gewonnen -> Knotenpunkt (Fortsetzen) oder Autowahl; sonst MU_UG_Explained, dessen Accept den Prolog startet
 // (Film 01_DAY, Event 0 auf Strecke 1003). Der Entwicklerschalter [0x735e74] nimmt den Überspring-Pfad: Reset, Event 0
 // starten und gewinnen, Startauto kaufen, Knotenpunkt.

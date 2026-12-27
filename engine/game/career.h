@@ -44,6 +44,17 @@ enum class Purchase { Bought, Installed, Locked, NoMoney };
 // Safety = erst ein Safety Race fahren, Upgrades = Turnier erst mit allen freien Leistungsteilen.
 enum class EntryLock { None, Stars, SafetyRace, Upgrades };
 
+// The movie of these events plays when the map picks them, before the briefing; the start after it shows none
+// (Speed.exe 1.4, 0x4c4ee0). All others play theirs after the briefing (0x4c5e43).
+inline bool movie_before_briefing(uint32_t event) {
+    return event == 7 || event == 15 || event == 92;
+}
+
+// The movie between the briefing and the race, empty for those the map has shown already.
+inline std::string movie_before_race(const CareerEvent& event) {
+    return movie_before_briefing(event.id) ? std::string() : event.movie_before;
+}
+
 class Career {
 public:
     explicit Career(std::vector<CareerEvent> events, std::vector<UpgradePrice> prices = {});

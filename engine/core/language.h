@@ -16,6 +16,10 @@ struct GameLanguage {
     TimeStyle time_style;
 };
 
+// The original prints subtitles under its movies for the languages 5 to 8, Dutch, Swedish, Korean and Chinese: those
+// without speech in the story movies of their own (Speed.exe 1.4, 0x4e8420).
+bool shows_movie_subtitles(const GameLanguage& language);
+
 // In the order of the original, English first.
 const std::vector<GameLanguage>& game_languages();
 

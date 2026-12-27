@@ -14,6 +14,9 @@ class VideoSurface;
 namespace audio {
 class Voice;
 }
+namespace frontend {
+class MovieSubtitleScreen;
+}
 namespace media {
 class EaMovie;
 class MoviePlayer;
@@ -44,7 +47,9 @@ private:
     void start_sound();
 
     Context& ctx_;
-    std::vector<std::string> files_;
+    std::vector<std::string> files_, names_;
+    std::unique_ptr<frontend::MovieSubtitleScreen> subtitles_;
+    bool subtitled_ = false;  // the running movie has lines
     ModeRequest then_;
     size_t next_ = 0;
     bool done_ = false;

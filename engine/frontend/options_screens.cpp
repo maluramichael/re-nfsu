@@ -664,6 +664,7 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
         case MenuKey::Customize:
         case MenuKey::Delete:
         case MenuKey::Quit:
+        case MenuKey::Tutorial:
             break;
     }
     return std::nullopt;

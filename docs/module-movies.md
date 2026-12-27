@@ -88,10 +88,24 @@ Beleg: Der Bildschirmablauf (Konstruktor 0x4de1e0) nimmt aus der Zeigertabelle a
 
 Offen oder anders als im Original:
 
-- Bei den Events 7, 15 und 92 spielt das Original den Film schon vor dem Briefing, hier kommt er nach dem Bestätigen vor dem Rennen.
 - Event 0 (Prolog) zeigt `01_DAY` vor und `02_FAN_S` nach dem Sieg; beim ersten Garagenbesuch einer Karriere läuft `04_GUM_S` ([frontend/reward-screens.md](frontend/reward-screens.md)).
-- Untertitel (`MovieSubtitles`, im Original nur für Sprache 5 bis 8) fehlen.
-- Die Erklärfilme `drag` und `drift` sind abspielbar (`-movie drift`), aber nirgends angebunden.
+
+### Order around the briefing
+
+The career map and the briefing each start movies (Speed.exe 1.4):
+
+- Events 7, 15 and 92: accepting the event on the map plays `movie_before`, then the briefing opens (map screen 0x4c4fdb, the three ids in 0x4c4ee0). The start from the briefing shows no movie.
+- All others: the movie runs between the briefing and the race (0x4c5e43).
+
+Engine: `movie_before_briefing` and `movie_before_race` in `engine/game/career.h`. Test `movie_order_around_briefing`.
+
+### Drag and drift explainers
+
+The quick race mode list shows "[T] Play Drag Tutorial" (or Drift) on the focused mode; the hint is part of `MU_QuickRaceModeSelect.fng`. The screen opens `MU_UG_MovieTheaterViewer.fng` for mode 5 or 6 (0x4b7d32), which plays `eng_drag` (in the language of the copy) or `drift` (0x4c3a40). After the movie the list is back on that mode. A mouse click on the hint opens it too (0x4b7dd0). Tests `movie_explainers`, `menu_mouse_explainer`.
+
+### Subtitles
+
+Chunk `0x39010` in `FrontEnd/FrontB.lzc` holds 20 entries, one per movie name (`05_ENG`, `02_FAN_s`, `DRIFT`, `ENG_DRAG`): per line a second and a language hash (loader 0x5ab640, `engine/assets/movie_subtitles.h`). A line shows once the movie is past its second (0x5ab5a0) in the object `SubTitleString` of the movie package. The original does this only for the languages 5 to 8: Dutch, Swedish, Korean and Chinese (0x4e8420), so does the engine (`shows_movie_subtitles`). The log has one line `Film: subtitle at ...` per text. Tests `movie_subtitle_format`, `movie_subtitle_line`. Seen on screen: Dutch and Korean; Chinese needs the texts of a Chinese copy.
 
 ## Aufwand
 

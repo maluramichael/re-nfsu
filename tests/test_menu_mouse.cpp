@@ -3,6 +3,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "assets/chunk.h"
@@ -197,6 +198,23 @@ void use_quit(Hand<FrontEndFlow>& hand, FrontEndFlow& flow) {
 }
 
 }  // namespace
+
+// The hint "[T] Play ... Tutorial" beside DRAG and DRIFT takes a click.
+NFSU_TEST_DATA(menu_mouse_explainer) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.update(3000);
+    Hand<FrontEndFlow> hand(flow, game_dir, flow.language());
+    hand.click("QuickRace");
+    flow.update(3000);
+    for (const auto& [button, field, movie] : {std::tuple{"Mode_3", "mouse_over_select_01", "eng_drag"},
+                                               std::tuple{"Mode_4", "mouse_over_select_02", "drift"}}) {
+        hand.hover(button);
+        flow.update(3000);
+        hand.on(&flow.player(), field);
+        const std::optional<MenuMovie> played = flow.take_movie_request();
+        check(played && played->name == movie, std::string("a click on the hint beside ") + button);
+    }
+}
 
 NFSU_TEST_DATA(menu_mouse_main_menu_and_options) {
     Settings settings;
