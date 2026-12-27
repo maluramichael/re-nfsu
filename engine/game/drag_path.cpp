@@ -145,7 +145,7 @@ DragPath::Field DragPath::field_ahead(const LaneUser& me, size_t rows) const {
     return out;
 }
 
-void DragPath::add_traffic(Field& field, const LaneUser& me, const std::vector<ObstacleForecast>& traffic) const {
+void DragPath::add_traffic(Field& field, const LaneUser& me, const std::vector<ObstacleForecast>& traffic) {
     const size_t rows = field.size() / size_t(kCells);
     for (const ObstacleForecast& forecast : traffic) {
         if (std::fabs(forecast.at[0].height - me.height) > kOtherLevel) continue;
@@ -168,7 +168,7 @@ void DragPath::add_traffic(Field& field, const LaneUser& me, const std::vector<O
     }
 }
 
-void DragPath::add_rivals(Field& field, const LaneUser& me, const std::vector<LaneUser>& rivals) const {
+void DragPath::add_rivals(Field& field, const LaneUser& me, const std::vector<LaneUser>& rivals) {
     const size_t rows = field.size() / size_t(kCells);
     for (const LaneUser& r : rivals) {
         // He who drives beside me cannot come over, however much he steers: I hold my lane.

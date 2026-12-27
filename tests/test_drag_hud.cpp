@@ -93,7 +93,7 @@ NFSU_TEST_DATA(drag_track_line) {
         check(screen.world(screen.find(name)).origin_x < kHalfScreen - 30.0f, std::string(name) + " on the screen");
     check((screen.color(screen.find("track_map_line")) >> 24) != 0, "the line can be seen");
 
-    GameOptions off;
+    const GameOptions off;
     model.set_options(off);
     check(screen.world(screen.find("track_map_line")).origin_x > kHalfScreen, "off again: back to its place");
 }

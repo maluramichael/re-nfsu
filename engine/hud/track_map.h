@@ -112,7 +112,7 @@ private:
     // Texturkoordinaten der vier Ecken (0x590b50), Reihenfolge oben links, oben rechts, unten rechts, unten links.
     void corner_uvs(float pu, float pv, float uv[4][2]) const;
 
-    std::vector<MapIcon> line_icons(const HudState& state) const;
+    std::vector<MapIcon> line_icons(const HudState& state, float line_x) const;
 
     TrackMapBounds bounds_;
     std::optional<float> line_x_;

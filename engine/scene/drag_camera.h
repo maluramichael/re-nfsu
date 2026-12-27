@@ -37,8 +37,7 @@ private:
 
     int key_at(float distance) const;
     void start_key(const DragCameraKey& key);
-    void take_over(const DragCameraKey& key, const ChaseTarget& car, float dt, const CameraHandover& before,
-                   bool at_end);
+    void take_over(const DragCameraKey& key, const ChaseTarget& car, const CameraHandover& before, bool at_end);
 
     std::vector<DragCameraKey> keys_;
     float route_length_ = 0;

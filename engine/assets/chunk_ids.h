@@ -37,6 +37,5 @@ constexpr uint32_t SceneryInstances = 0x00034103;
 
 // Strecke (TRACKB*.lzc)
 constexpr uint32_t TrackPathNodes = 0x00034149;
-constexpr uint32_t DragCameras = 0x0003b200;
 
 }  // namespace nfsu::chunk_id

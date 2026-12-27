@@ -261,7 +261,7 @@ NFSU_TEST_DATA(drag_way_around_obstacles) {
     const Fpu24 fpu;
     // 1214 from the lane in the middle: posts at 843 m, then a barrier across the middle at 890 m. Only the ramps
     // outside lead on, so the way there needs a lane change long before the barrier (engine/game/drag_path).
-    RaceSimulation sim(game_dir, drag_setup(1214));
+    const RaceSimulation sim(game_dir, drag_setup(1214));
     const Route& route = sim.race().route();
     const DragPath path(route, sim.collision(), sim.drag()->lanes(), sim.racer(0).vehicle->position());
     LaneUser me;

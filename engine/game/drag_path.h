@@ -55,8 +55,8 @@ private:
     void add_lanes(size_t row, const std::vector<float>& lanes);
     void add_wall_margin();
     Field field_ahead(const LaneUser& me, size_t rows) const;
-    void add_traffic(Field& field, const LaneUser& me, const std::vector<ObstacleForecast>& traffic) const;
-    void add_rivals(Field& field, const LaneUser& me, const std::vector<LaneUser>& rivals) const;
+    static void add_traffic(Field& field, const LaneUser& me, const std::vector<ObstacleForecast>& traffic);
+    static void add_rivals(Field& field, const LaneUser& me, const std::vector<LaneUser>& rivals);
 
     // Places the cheapest way passes, in metres across, one per move of the search.
     static std::vector<float> cheapest_way(const Field& field, const LaneUser& me, size_t moves);

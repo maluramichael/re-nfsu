@@ -2,11 +2,10 @@
 
 #include <stdexcept>
 
-#include "assets/chunk_ids.h"
-
 namespace nfsu {
 namespace {
 
+constexpr uint32_t kChunk = 0x0003b200;
 constexpr uint32_t kMagic = 0x12345678;
 constexpr uint32_t kVersion = 4;  // the original also reads 0..3 with shorter keys (0x47fcc0), no file has them
 constexpr size_t kHeader = 8;
@@ -36,7 +35,7 @@ std::vector<DragCameraKey> load_drag_camera_keys(const ChunkFile& trackb) {
     std::vector<DragCameraKey> out;
     for (const Chunk& c : trackb.top_level()) {
         const ByteView p = c.payload;
-        if (c.id != chunk_id::DragCameras || p.empty()) continue;
+        if (c.id != kChunk || p.empty()) continue;
         if (p.read<uint32_t>(0) != kMagic || p.read<uint32_t>(4) != kVersion || (p.size - kHeader) % kKeySize != 0)
             throw std::runtime_error(trackb.name() + ": drag cameras 0x3b200 in an unknown layout");
         for (size_t o = kHeader; o < p.size; o += kKeySize) out.push_back(read_key(p.sub(o, kKeySize)));

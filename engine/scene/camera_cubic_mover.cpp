@@ -232,7 +232,7 @@ void CubicCameraMover::update(const ChaseTarget& car, float dt, const TrackColli
     view_.near_plane = row_.pov == kPovBumper ? kNearPov3 : kNearChase;
 
     if (snap_on_start) pov_class_changed_ = false;
-    CameraFrame m = set_desired(row_, car, snap_on_start || pov_class_changed_);
+    const CameraFrame m = set_desired(row_, car, snap_on_start || pov_class_changed_);
     pov_class_changed_ = false;
 
     if (snap_on_start) {

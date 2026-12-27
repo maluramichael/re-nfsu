@@ -49,11 +49,10 @@ void DragCamera::start_key(const DragCameraKey& key) {
 }
 
 // 0x483e30, 0x483ea0, 0x483fb0: the end of the key next to the car is where the old camera is now.
-void DragCamera::take_over(const DragCameraKey& key, const ChaseTarget& car, float dt, const CameraHandover& before,
+void DragCamera::take_over(const DragCameraKey& key, const ChaseTarget& car, const CameraHandover& before,
                            bool at_end) {
     const CameraFrame frame = CameraFrame::along(look_.value(), car.position);
-    const auto carry = [&](Ramp<Vec3>& ramp, bool on_car, Vec3 place, Vec3 velocity) {
-        const Vec3 now = place + velocity * dt;
+    const auto carry = [&](Ramp<Vec3>& ramp, bool on_car, Vec3 now, Vec3 velocity) {
         (at_end ? ramp.to : ramp.from) = on_car ? frame.to_local(now) : now;
         const Vec3 rate = on_car ? frame.turned_in(velocity - car.velocity) : velocity;
         (at_end ? ramp.to_rate : ramp.from_rate) = rate * kTakeOverSeconds;
@@ -78,7 +77,12 @@ bool DragCamera::update(const ChaseTarget& car, float dt, const CameraHandover& 
     if (key_ < 0) look_.snap();
     if (key_ != index) {
         start_key(key);
-        if (key.take_over) take_over(key, car, dt, before, u > 0.5f);
+        if (key.take_over) {
+            CameraHandover now = before;
+            now.eye = before.eye + before.eye_velocity * dt;
+            now.target = before.target + before.target_velocity * dt;
+            take_over(key, car, now, u > 0.5f);
+        }
         key_ = index;
     }
     look_.step(dt);

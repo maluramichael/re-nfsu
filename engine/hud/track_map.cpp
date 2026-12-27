@@ -206,12 +206,12 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
 }
 
 // The player left of the line, the others right of it, all pointing at it.
-std::vector<MapIcon> TrackMapView::line_icons(const HudState& state) const {
+std::vector<MapIcon> TrackMapView::line_icons(const HudState& state, float line_x) const {
     constexpr float kBeside = 9.0f, kHalfSize = 5.0f;
     std::vector<MapIcon> out;
     for (const HudMapCar& c : state.cars) {
         const float side = c.human ? -1.0f : 1.0f;
-        const float x = *line_x_ + side * kBeside;
+        const float x = line_x + side * kBeside;
         const float y = clip_y1() + (clip_y0() - clip_y1()) * std::clamp(c.progress, 0.0f, 1.0f);
         MapIcon icon;
         icon.texture = string_hash("CAR_MARKERB");
@@ -228,7 +228,7 @@ std::vector<MapIcon> TrackMapView::line_icons(const HudState& state) const {
 
 void TrackMapView::icons(const HudState& state, std::vector<MapIcon>& out) const {
     if (line_x_) {
-        out = line_icons(state);
+        out = line_icons(state, *line_x_);
         return;
     }
     size_t used = 0;
