@@ -34,7 +34,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ## Status
 
 <!-- status:start -->
-**Features: 80 of 94 (85 %).** Data 4/4, Graphics 5/8, Display 5/5, Input 2/3, Interface 15/17, Race 17/23, Career 17/17, Customise 6/6, Game 1/1, Audio 6/7, Extras 2/3. As of 2026-12-27 14:25, details in [docs/progress.md](docs/progress.md).
+**Features: 81 of 94 (86 %).** Data 4/4, Graphics 5/8, Display 5/5, Input 2/3, Interface 16/17, Race 17/23, Career 17/17, Customise 6/6, Game 1/1, Audio 6/7, Extras 2/3. As of 2026-12-27 14:25, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
