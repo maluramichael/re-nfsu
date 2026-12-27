@@ -567,7 +567,7 @@ NFSU_TEST_DATA(vehicle_rear_kick_original) {
 NFSU_TEST_DATA(vehicle_copy_semantics) {
     // Vehicle is copied by value by the autopilot planners; the copy must not
     // keep pointers into the original's CarInfo member.
-    FlatGround ground;
+    const FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     std::unique_ptr<Vehicle> copy;
     {

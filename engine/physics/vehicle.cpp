@@ -642,6 +642,20 @@ bool Vehicle::drag_nitro_kick() const {
 }
 
 // 0x4774a0 vor den Teilschritten: Masse und Vorspannung (0x477100), Körperschalter, Griffwerte je Rad.
+void Vehicle::body_switches() {
+    // car+0x38: state 0/2 enables body+0x130/+0x134/+0x138 and aero, state 1 disables them. Without wheel contact
+    // +0x138 is off. In the race (0x477729, state 4) rest damping +0x130 is off as soon as throttle > 0.3 or all four
+    // wheels are on the ground and |forward.z| > 0.15 (CarState+0x38c, +0x58 from the previous frame).
+    const bool body_active = reset_state_ != 1;
+    body_.rest_damping = body_active;
+    body_.damp_spin = body_active;
+    body_.use_ground_inertia = body_active && wheels_on_ground_ != 0;
+    aero_active_ = body_active;
+    if (!pre_race_ &&
+        (throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch)))
+        body_.rest_damping = false;
+}
+
 void Vehicle::frame_setup(float dt) {
     // PhysicsMover::SetMassAndInertia 0x477100: Vorspannung = Gewicht plus Abtrieb, nach Achslast geteilt.
     const float cgx = info_.cg_offset.x;  // 0x6ffde4 = 1
@@ -654,17 +668,7 @@ void Vehicle::frame_setup(float dt) {
         w_[i].inertia = kWheelInertia;
     }
 
-    // car+0x38: state 0/2 enables body+0x130/+0x134/+0x138 and aero, state 1 disables them. Without wheel contact
-    // +0x138 is off. In the race (0x477729, state 4) rest damping +0x130 is off as soon as throttle > 0.3 or all four
-    // wheels are on the ground and |forward.z| > 0.15 (CarState+0x38c, +0x58 from the previous frame).
-    const bool body_active = reset_state_ != 1;
-    body_.rest_damping = body_active;
-    body_.damp_spin = body_active;
-    body_.use_ground_inertia = body_active && wheels_on_ground_ != 0;
-    aero_active_ = body_active;
-    if (!pre_race_ &&
-        (throttle_ > kRestThrottle || (wheels_on_ground_ == 4 && std::fabs(frame_axis_[0].z) > kRestPitch)))
-        body_.rest_damping = false;
+    body_switches();
     body_.yaw_cap = info_.yaw_limit;  // body+0x1e0 = phys+0x288 (CarState+0x3c0 == 0)
 
     // Grundgriff this+0x78 (1.0) mal 0.85 (0x6ffdd8), außer im Drift (im Drag gilt er, 0x4774a0).

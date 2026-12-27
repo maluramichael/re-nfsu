@@ -489,11 +489,11 @@ NFSU_TEST_DATA(dynamics_pre_race_hold) {
 NFSU_TEST_DATA(dynamics_reset_state) {
     // Car::UpdateResetState 0x42a530: car+0x38 = 0 normal, 1 Aufprall (Stoß >= 30, 0x465d00), 2 Kontakt
     // ([car+0x3c]+0x1c > 0). Zustand 1 endet nach 0.1 s mit vier Raedern am Boden und ohne Kontakt.
-    FlatGround ground;
+    const FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     Vehicle v(rx7, ground);
     v.set_mode(DriveMode::Street, 1);
-    VehicleControls idle;
+    const VehicleControls idle;
     for (int i = 0; i < 30; ++i) v.step(idle, kDt);
     check(v.reset_state() == 0 && v.wheels_on_ground() == 4,
           fmt("Ruhe: Zustand %d, Raeder %d", v.reset_state(), v.wheels_on_ground()));
@@ -528,7 +528,7 @@ NFSU_TEST_DATA(dynamics_reset_state) {
 NFSU_TEST_DATA(dynamics_crash_turns_more) {
     // 0x46bae0 sets state 1 (0x46c3ee) before ApplyImpulse (0x46c5d2): the crashing hit itself turns with 1.0, a hit
     // below 30 with 0.4. Both angular impulses run into the limit of 10, so the yaw rates compare the factors alone.
-    FlatGround ground;
+    const FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     const auto hit = [&](float speed, float& j) {
         Vehicle a(rx7, ground), b(rx7, ground);
@@ -546,7 +546,7 @@ NFSU_TEST_DATA(dynamics_crash_turns_more) {
 
 NFSU_TEST_DATA(dynamics_collision_stamp_human) {
     // Only the human's driver narrows the steering after a contact (RealDriver 0x4616a0).
-    FlatGround ground;
+    const FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     const auto steer_after_contact = [&](bool human) {
         Vehicle v(rx7, ground);

@@ -3,43 +3,7 @@
 #include <cmath>
 
 namespace nfsu::camera {
-namespace {
-
-// Oberflächentabelle 0x6ef2d0 (Schrittweite 0x94), Byte +0xd "von der Kamera übergangen". Gelesen aus dem
-// Speicherabbild, in zwei Abbildern gleich. Die Rauschspalten stehen in physics/surface_table.cpp.
-constexpr bool kIgnored[kSurfaceCount] = {
-    false,  // 0 NONE
-    false,  // 1 ROAD
-    false,  // 2 ROAD_WET
-    false,  // 3 ROAD_DRIFT
-    false,  // 4 ROAD_SMOKE_1
-    false,  // 5 ROAD_SMOKE_2
-    false,  // 6 ROAD_SMOKE_3
-    false,  // 7 ROAD_BRIDGE
-    false,  // 8 DIRT
-    false,  // 9 GRAVEL
-    false,  // 10 ROUGH_ROAD
-    false,  // 11 COBBLESTONE
-    false,  // 12 STAIRS
-    false,  // 13 PUDDLE
-    false,  // 14 DEEP_WATER
-    false,  // 15 GRASS
-    false,  // 16 SIDEWALK
-    false,  // 17 WOOD
-    false,  // 18 PLASTIC
-    true,   // 19 GLASS
-    false,  // 20 SOLID_WALL
-    true,   // 21 SEE_THROUGH_WALL
-    true,   // 22 PLANT
-    true,   // 23 POST
-    true,   // 24 PILLAR
-    true,   // 25 METAL_GRATE
-    true,   // 26 METAL
-    true,   // 27 CHAINLINK
-    true,   // 28 CAR
-};
-
-}  // namespace
+namespace {}  // namespace
 
 float sin16(int angle) {
     const int a = angle & 0xffff;
@@ -80,7 +44,9 @@ float lookup_zero_outside(const CurvePoint* p, size_t n, float x) {
 
 bool surface_blocks_camera(int surface) {
     if (surface < 0 || surface >= kSurfaceCount) return true;
-    return !kIgnored[surface];
+    // Table 0x6ef2d0, byte +0xd: ignored are 19 GLASS, 21 SEE_THROUGH_WALL and 22..28 (PLANT, POST, PILLAR,
+    // METAL_GRATE, METAL, CHAINLINK, CAR).
+    return surface != 19 && surface <= 20;
 }
 
 }  // namespace nfsu::camera

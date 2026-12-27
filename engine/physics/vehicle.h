@@ -341,6 +341,7 @@ private:
     const SuspensionInfo& susp_of(const Wheel& w) const { return info_.suspension[static_cast<size_t>(w.axle)]; }
     void refresh_state();
     void update_reset_state();
+    void body_switches();  // damping, ground inertia and aero switches of the frame
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;
 
