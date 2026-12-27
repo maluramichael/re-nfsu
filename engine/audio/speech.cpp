@@ -43,25 +43,10 @@ SpeechTable SpeechTable::parse(const std::string& text) {
     return table;
 }
 
-SpeechPicker::SpeechPicker(SpeechTable table, uint32_t seed) : table_(std::move(table)), state_(seed ? seed : 1) {}
+SpeechPicker::SpeechPicker(SpeechTable table, uint32_t seed) : table_(std::move(table)), lines_(seed) {}
 
 int SpeechPicker::stream_count() const {
     return std::accumulate(table_.lines.begin(), table_.lines.end(), 0);
-}
-
-int SpeechPicker::random_line(int event) {
-    std::vector<bool>& heard = heard_[event];
-    heard.resize(size_t(table_.lines[size_t(event)]));
-    if (std::find(heard.begin(), heard.end(), false) == heard.end()) heard.assign(heard.size(), false);
-    state_ ^= state_ << 13;  // xorshift
-    state_ ^= state_ >> 17;
-    state_ ^= state_ << 5;
-    const auto unheard = size_t(std::count(heard.begin(), heard.end(), false));  // never 0 after the reset above
-    size_t left = state_ % (std::max)(unheard, size_t(1));
-    size_t line = 0;
-    while (heard[line] || left-- > 0) ++line;
-    heard[line] = true;
-    return int(line);
 }
 
 bool SpeechPicker::pick(const std::string& cue, SpeechLine& out) {
@@ -70,7 +55,7 @@ bool SpeechPicker::pick(const std::string& cue, SpeechLine& out) {
     const bool fixed = names_a_line(cue);
     const int event = fixed ? kFixedLineEvent : found->second;
     if (event < 0 || size_t(event) >= table_.lines.size() || table_.lines[size_t(event)] <= 0) return false;
-    const int line = fixed && found->second >= 0 ? found->second : random_line(event);
+    const int line = fixed && found->second >= 0 ? found->second : lines_.pick(event, table_.lines[size_t(event)]);
     if (line >= table_.lines[size_t(event)]) return false;
     out = {event, line, std::accumulate(table_.lines.begin(), table_.lines.begin() + event, 0) + line};
     return true;

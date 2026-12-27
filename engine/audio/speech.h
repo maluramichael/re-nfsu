@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "audio/mixer.h"
+#include "audio/sound_random.h"
 
 namespace nfsu::audio {
 
@@ -45,11 +46,8 @@ public:
     int stream_count() const;  // streams the speech bank must have
 
 private:
-    int random_line(int event);
-
     SpeechTable table_;
-    std::map<int, std::vector<bool>> heard_;  // per event
-    uint32_t state_;
+    UnheardPicker lines_;
 };
 
 // Speaks cues one after the other on the Speech group of the mixer.
