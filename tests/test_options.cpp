@@ -241,14 +241,15 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(settings.options.jump_camera == 0, "und aus");
     press(flow, MenuKey::Back);
 
-    // CAR: Schaltung; Stability Control gibt es nicht.
+    // CAR: transmission and stability control.
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
     press(flow, MenuKey::Right);
     check(settings.options.manual_transmission && text_of(flow, "OptionData_1") == "Manual", "Handschaltung");
     press(flow, MenuKey::Down);
+    check(text_of(flow, "OptionData_2") == "On", "stability control is on by default");
     press(flow, MenuKey::Right);
-    expect_dialog(flow, kFeatureDisabledText, "Stability Control");
+    check(!settings.options.stability_control && text_of(flow, "OptionData_2") == "Off", "stability control off");
     press(flow, MenuKey::Back);
 
     // CONTROLLER: Tastenbelegung.

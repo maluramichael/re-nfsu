@@ -73,6 +73,7 @@ private:
     ModeRequest request_;  // für Restart
     bool paused_ = false;
     frontend::MenuPointer pointer_;   // in the pause menu and on the pages after the race
+    bool computer_drives_ = false;    // -autodrive or -autopilot
     frontend::MenuInput menu_input_;  // Tasten im Pausemenü
     float key_timer_ = 0.8f;          // -keys
     std::unique_ptr<PostRace> post_;  // Bildschirme nach dem Ziel

@@ -114,6 +114,9 @@ public:
     void set_automatic(bool automatic) { automatic_ = automatic; }
     bool automatic() const { return automatic_; }
 
+    // Drag: without it the driver works the clutch (VehicleControls::shift_assist).
+    void set_shift_assist(bool on) { shift_assist_ = on; }
+
     // Fahrbefehle für diesen Frame (Schaltwunsch nur im Frame des Tastendrucks).
     VehicleControls controls() const;
 
@@ -123,6 +126,7 @@ private:
     std::vector<std::unique_ptr<InputSource>> sources_;
     ActionState current_, previous_;
     bool automatic_ = true;
+    bool shift_assist_ = true;
 };
 
 }  // namespace nfsu

@@ -82,8 +82,8 @@ Zwei Adressen aus dem Auftrag sind nicht Teil der Spurwahl des Menschen: 0x45cff
 
 #### 2.2 Handschaltung
 
-Im Drag fährt der Mensch immer mit Handschaltung (V 0x4b56ac, in der Karriere 0x4b6057). Es ist Getriebeart 1, nicht die
-Art 3 mit Kupplungspedal.
+In drag the player always shifts by hand (V 0x4b56ac, in the career 0x4b6057). It is gearbox type 1. With the option
+"Shift Assist" off it is type 3 with a clutch pedal (`module-dynamics.md`, "Stability control and shift assist").
 
 | RealDriver | Bedeutung |
 |---|---|
@@ -93,7 +93,7 @@ Art 3 mit Kupplungspedal.
 | +0x284 | Getriebeart (0 Automatik, 1 Hand, 2 Sport, 3 Hand mit Kupplung) |
 
 Hoch (0x461e70) und runter (0x461f40) ändern den Gangwunsch beim Drücken um eins, gerechnet vom Wunsch aus. Aus N führt
-"runter" nicht in R. "Missed Shift!" gibt es im Drag nicht (nur Art 3, V 0x46e894).
+"runter" nicht in R. "Missed Shift!" (0x75941dc1) gibt es nur mit Art 3 (V 0x46e894).
 
 #### 2.3 Startlinie (V 0x4607f0, 0x4616b4, 0x461510, 0x4615b0)
 

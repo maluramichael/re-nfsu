@@ -21,6 +21,7 @@ constexpr BindingKey kBindingKeys[] = {
     {"bind_shift_up", GameAction::ShiftUp},    {"bind_shift_down", GameAction::ShiftDown},
     {"bind_look_back", GameAction::LookBack},  {"bind_camera", GameAction::Camera},
     {"bind_reset", GameAction::Respot},        {"bind_pause", GameAction::Pause},
+    {"bind_clutch", GameAction::Clutch},
 };
 
 constexpr const char* kVolumeKeys[kVolumeCount] = {"volume_master", "volume_speech", "volume_music",
@@ -32,6 +33,8 @@ struct SwitchKey {
     bool GameOptions::* value;
 };
 constexpr SwitchKey kSwitchKeys[] = {
+    {"stability_control", &GameOptions::stability_control},
+    {"shift_assist", &GameOptions::shift_assist},
     {"hud_gauges", &GameOptions::hud_gauges},
     {"hud_position", &GameOptions::hud_position},
     {"hud_leader_board", &GameOptions::hud_leader_board},
@@ -56,6 +59,8 @@ const std::vector<OptionField>& option_fields() {
         {"volume_tire", "Tire volume", NFSU_VOLUMES},
         {"trax_play", "EA Trax play mode", "sequential|random"},
         {"transmission", "Transmission", "auto|manual"},
+        {"stability_control", "Stability control", "on|off"},
+        {"shift_assist", "Shift assist (drag)", "on|off"},
         {"speed_units", "Speedometer units", "kmh|mph"},
         {"track_map", "Track map", "3d|2d|off"},
         {"drive_camera", "Drive camera", "far|close|bumper"},
@@ -77,6 +82,7 @@ const std::vector<OptionField>& option_fields() {
         {"bind_camera", "Camera change", ""},
         {"bind_reset", "Reset car", ""},
         {"bind_pause", "Pause game", ""},
+        {"bind_clutch", "Clutch (drag, without shift assist)", ""},
         {"bind_menu", "Internal menu (in game)", ""},
     };
     return fields;

@@ -94,6 +94,10 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     setup.autodrive = opt.autodrive;
     const GameOptions& chosen = ctx.settings.options;  // OPTIONS-Menü bzw. nfsu.ini
     input_.set_automatic(!chosen.manual_transmission);
+    input_.set_shift_assist(chosen.shift_assist);
+    // The computer drives with the aids on: its driving is tuned to them.
+    computer_drives_ = opt.autodrive || opt.autopilot;
+    setup.stability_control = chosen.stability_control || computer_drives_;
     setup.over_car = {opt.over_power, opt.over_grip};  // Entwicklerschalter -overcar, nur Spielerauto
     if (opt.autopilot && !opt.over_car_given) setup.over_car = autopilot_car(setup.mode);
     setup.tune = opt.tune;
@@ -363,7 +367,11 @@ void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
         pause_->set_mirror_row(!is_chase_pov(chase_->pov()));
         fx_->camera_cut();  // new camera position: no speed-blur spike from the old eye
     }
-    if (changed.transmission) input_.set_automatic(!o.manual_transmission && !sim_->drag());
+    if (changed.transmission) {
+        input_.set_automatic(!o.manual_transmission && !sim_->drag());
+        input_.set_shift_assist(o.shift_assist);
+    }
+    if (changed.stability_control) sim_->set_stability_control(o.stability_control || computer_drives_);
     if (changed.hud) hud_->set_options(o);
     if (changed.bindings) {
         input_.clear_sources();

@@ -90,6 +90,7 @@ ControlBindings make_defaults() {
     set(GameAction::LookBack, 'B', VK_CONTROL, Kind::Button, 4);       // 0x30, 0x9d
     set(GameAction::Pause, VK_ESCAPE, 'P');                            // 0x01, 0x19
     set(GameAction::Respot, 'R', VK_HOME, Kind::Button, 6);            // 0x13, 0xc7
+    set(GameAction::Clutch, 'X', 0);                                   // own choice
     return b;
 }
 

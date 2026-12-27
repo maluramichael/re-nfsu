@@ -63,8 +63,6 @@ constexpr float kRampUp = 1.0f;                             // 0x6b70fc
 constexpr float kRampDown = 20.0f;                          // 0x6b7100
 constexpr float kRampMin = 0.5f;                            // 0x6b7104
 constexpr float kHandbrakeRear[4] = {0, 0, 1, 1};           // 0x6ffe28
-constexpr float kHandbrakeBoostAbove = 0.2f;                // 0x6cc960
-constexpr float kHandbrakeBoost = 0.5f;                     // 0x6cc7dc
 constexpr float kPedalCleanup = 0.5f;                       // 0x6cc7dc
 constexpr float kBurnoutThrottle = 0.8f;                    // 0x6cc95c
 constexpr float kBurnoutSpeedMph = 10.0f;                   // 0x6cca94
@@ -110,10 +108,11 @@ constexpr float kRateMinStep = 0.0001f;  // 0x6ccab0
 constexpr float kBottomOut = 0.2f;       // 0x6f073c
 
 // Engine 0x46cff0, 0x46ca90
-constexpr float kTorqueBoost = 1.05f;    // 0x700024, nur mit Engine+0x74 = Datensatz+0xd8 (bei allen Autos 0)
-constexpr float kLimiterMargin = 50.0f;  // 0x6b7214
-constexpr float kLimiterBrake = 4.0f;    // 0x6b7210
-constexpr float kNeutralBrake = 0.85f;   // 0x6b723c
+constexpr float kTorqueBoost = 1.05f;     // 0x700024, nur mit Engine+0x74 = Datensatz+0xd8 (bei allen Autos 0)
+constexpr float kLimiterMargin = 50.0f;   // 0x6b7214
+constexpr float kLimiterBrake = 4.0f;     // 0x6b7210
+constexpr float kNeutralBrake = 0.85f;    // 0x6b723c
+constexpr float kFreeEngineBrake = 0.4f;  // 0x6cca20, without stability control
 
 // DriveTrain 0x46db60, 0x46dfa0, 0x46e020, 0x46e270, 0x46e360, 0x46e440, 0x46e540, 0x46e580, 0x46e5b0
 constexpr float kClutchRate[4] = {-3.0f, 0.0f, 1.5f, 0.0f};  // 0x700034 je Zustand
@@ -428,11 +427,11 @@ float Vehicle::shift_window() const {
 }
 
 // DriveTrain 0x46e940, nur im Drag und nur beim Hochschalten: Güte aus Drehzahl gegen Hochschaltdrehzahl.
-void Vehicle::rate_shift() {
+void Vehicle::rate_shift(float rpm) {
     if (mode_ != DriveMode::Drag) return;
     const int g = drivetrain_.gear;
     if (g < 1 || drivetrain_.target <= g) return;
-    drivetrain_.launch = drag::shift_quality(rpm(), drivetrain_.up_rpm[static_cast<size_t>(g)], shift_window());
+    drivetrain_.launch = drag::shift_quality(rpm, drivetrain_.up_rpm[static_cast<size_t>(g)], shift_window());
 }
 
 // Setzt das Auto auf den Boden. Entspricht ChildBody::SetPlacement 0x584b80 und PhysicsMover::InitWheelParams
@@ -478,6 +477,9 @@ void Vehicle::reset(Vec3 position, float heading) {
     drivetrain_.last_slip_rpm = 0;
     drivetrain_.launch = 0;
     drivetrain_.hold_open = false;
+    drivetrain_.foot_clutch = false;
+    drivetrain_.missed_shift = 0;
+    drivetrain_.engaged_rpm = 0;
     drivetrain_.idle_brake = drivetrain_.row[24];
     reset_state_ = 0;
     collision_contacts_ = 0;
@@ -576,6 +578,7 @@ void Vehicle::step(const VehicleControls& c, float dt) {
         gear_request_ = c.automatic ? -1 : 2;
     }
     start_released_ = false;
+    driver_clutch(c);
 
     steering(c, dt);
     nitrous_update(c.nitrous);
@@ -589,7 +592,10 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     }
     engine_.throttle = throttle_;
     // Getriebe: DriveTrain 0x46e5b0 mit der Anforderung des Fahrers (vtable+0x24 / +0x2c).
-    auto_gearbox(gear_request_);
+    if (drivetrain_.foot_clutch)
+        foot_gearbox(gear_request_);
+    else
+        auto_gearbox(gear_request_);
 
     frame_setup(dt);
 
@@ -669,10 +675,11 @@ void Vehicle::frame_setup(float dt) {
     }
 
     body_switches();
-    body_.yaw_cap = info_.yaw_limit;  // body+0x1e0 = phys+0x288 (CarState+0x3c0 == 0)
+    body_.yaw_cap = yaw_torque_cap();  // body+0x1e0
 
-    // Grundgriff this+0x78 (1.0) mal 0.85 (0x6ffdd8), außer im Drift (im Drag gilt er, 0x4774a0).
-    float grip = mode_ == DriveMode::Drift ? 1.0f : kBaseGrip;
+    // Base grip this+0x78 (1.0) times 0.85 (0x6ffdd8), but not in drift (in drag it applies, 0x4774a0) and not without
+    // stability control (0x47777b).
+    float grip = mode_ == DriveMode::Drift || !stability_control_ ? 1.0f : kBaseGrip;
     const float mph = forward_speed_ * kMph;
     if (handbrake_ < kPedalCleanup)
         handbrake_ramp_ = std::min(kRampUp * dt + handbrake_ramp_, 1.0f);
@@ -692,15 +699,13 @@ void Vehicle::frame_setup(float dt) {
             w.brake = mph * kBurnoutBrake;
         }
         // Handbremse nur hinten (0x6ffe28), über 0.2 plus 0.5.
-        float hb = kHandbrakeRear[i] * handbrake_;
-        if (hb > kHandbrakeBoostAbove) hb += kHandbrakeBoost;
-        w.handbrake = hb;
+        w.handbrake = handbrake_with_boost(kHandbrakeRear[i] * handbrake_, slip, mph);
         // Wheel::RearGripAssist 0x4773f0 auf die Hinterräder, über die Schleife aufsummiert (Rad 3 doppelt);
         // nicht im Drift.
         if (i >= 2 && mode_ != DriveMode::Drift) {
             float assist = 1.0f + std::fabs(body_.axis[0].z);
             if (!(w.handbrake > kAssistHandbrake && std::fabs(slip) < kAssistHandbrakeSlip)) {
-                const float k = info_.rear_assist_base + info_.rear_assist_gain;
+                const float k = rear_grip_gain();
                 assist += std::min(kAssistCap, k * (speed() / kAssistSpeed) * std::fabs(slip));
             }
             grip = ((assist - 1.0f) * handbrake_ramp_ + 1.0f) * grip;
@@ -830,13 +835,13 @@ void Vehicle::integrate(float h) {
     const float t_engine = engine_torque_now();
     engine_torque_ = t_engine;
     const float denginge = (t_engine + engine_.reaction) / info_.engine.inertia;
-    // DriveTrain::GetDerivative 0x46dfa0 ([+0x60] != 3; [+0x68] und [+0xdc] nur im Drag ungleich 0 bzw. 1).
+    // DriveTrain::GetDerivative 0x46dfa0 ([+0x60] == 3: 0; [+0x68] und [+0xdc] nur im Drag ungleich 0 bzw. 1).
     float rate = info_.transmission.clutch_rate * (mode_ == DriveMode::Drag ? clutch_factor_ : 1.0f);
     if (drivetrain_.launch > 0)
         rate *= drivetrain_.launch + 1.0f;
     else if (drivetrain_.launch < 0 && drivetrain_.target >= 3)
         rate *= 0.35f;  // 0x6b7204
-    const float dclutch = rate * kClutchRate[drivetrain_.state];
+    const float dclutch = drivetrain_.foot_clutch ? 0.0f : rate * kClutchRate[drivetrain_.state];
 
     // 2. Euler.
     body_.pos = body_.pos + dpos * h;
@@ -1060,7 +1065,12 @@ float Vehicle::engine_torque_now() const {
     float drag = -((1.0f - thr) * brake(rpm));
     if (engine_.limiter_until > 0 && drivetrain_.gear != 1) drag *= kLimiterBrake;
     float t = drag + drive;
-    if (t < 0 && drivetrain_.gear == 1) t *= kNeutralBrake;
+    if (t < 0) {
+        if (drivetrain_.gear == 1)
+            t *= kNeutralBrake;
+        else if (!stability_control_)
+            t *= kFreeEngineBrake;  // 0x46d19f
+    }
     return t;
 }
 
@@ -1127,10 +1137,26 @@ void Vehicle::sync_wheels_to_engine(float engine_omega) {
     if (t.rear_drive_split < kSplitMax) axle(w_[0], w_[1], t.final_drive_front);
 }
 
-// DriveTrain::Update 0x46db60 (Zweig [+0x60] != 3).
+// DriveTrain::Update 0x46db60, closed clutch in gear: engine and driven wheels turn together.
+void Vehicle::sync_engine_and_wheels() {
+    DriveTrain& d = drivetrain_;
+    const float diff = d.shaft_omega - engine_.omega;
+    if (engine_.throttle > kDriveThrottle && driven_slip() > 0) {
+        d.shaft_omega = engine_.omega;
+        sync_wheels_to_engine(engine_.omega);
+    } else if (diff > 0) {
+        engine_.omega += diff * kEnginePull;  // [0x6fff2c] = 1: nur nach oben ziehen
+    }
+}
+
+// DriveTrain::Update 0x46db60 (branch [+0x60] != 3; the driver's own clutch is aux_foot_drivetrain).
 void Vehicle::aux_drivetrain() {
     DriveTrain& d = drivetrain_;
     d.shaft_omega = shaft_speed();
+    if (d.foot_clutch) {
+        aux_foot_drivetrain();
+        return;
+    }
     switch (d.state) {
         case 3:
             d.idle_brake = d.row[24];
@@ -1139,13 +1165,7 @@ void Vehicle::aux_drivetrain() {
             // schon beim Schaltwunsch, nicht erst beim Einkuppeln.
             if (mode_ == DriveMode::Drag && d.launch > 0 && boost_start_ == 0) boost_start_ = time_;
             if (d.gear != 1) {
-                const float diff = d.shaft_omega - engine_.omega;
-                if (engine_.throttle > kDriveThrottle && driven_slip() > 0) {
-                    d.shaft_omega = engine_.omega;
-                    sync_wheels_to_engine(engine_.omega);
-                } else if (diff > 0) {
-                    engine_.omega += diff * kEnginePull;  // [0x6fff2c] = 1: nur nach oben ziehen
-                }
+                sync_engine_and_wheels();
                 if (idling()) d.state = 0;
             }
             if (d.gear != d.target) {
@@ -1182,7 +1202,12 @@ void Vehicle::aux_drivetrain() {
             }
             break;
     }
-    // 0x46df05: Schub nach dem Einkuppeln; nach 0.5 s enden Schub und Güte.
+    shift_boost();
+}
+
+// 0x46df05: Schub nach dem Einkuppeln; nach 0.5 s enden Schub und Güte.
+void Vehicle::shift_boost() {
+    DriveTrain& d = drivetrain_;
     if (mode_ == DriveMode::Drag && d.state == 3 && boost_start_ > 0) {
         const float t = time_ - boost_start_;
         const float scale = drag::boost_scale(d.launch, t);
@@ -1517,7 +1542,8 @@ void Vehicle::tire_forces(Wheel& w) {
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
         float mu = surface_grip(w.surface).slide * tire_of(w).sliding_friction * w.slide_scale * w.grip_scale *
-                   power_scale_ * boost_grip_;  // +0x17c
+                   power_scale_ * boost_grip_;             // +0x17c
+        if (!stability_control_) mu *= free_rear_grip(w);  // 0x58754f
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
         if (kSlideSpeed < std::fabs(w.slip) || tire_of(w).peak_slip_deg < std::fabs(alpha) || w.locked) {
@@ -1549,8 +1575,9 @@ void Vehicle::tire_clamp(Wheel& w) {
         w.fx *= kDriveBoost;
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
-    const float limit = surface_grip(w.surface).grip * tire_of(w).static_friction * w.slide_scale * w.grip_scale *
-                        power_scale_ * w.load * boost_grip_;
+    float limit = surface_grip(w.surface).grip * tire_of(w).static_friction * w.slide_scale * w.grip_scale *
+                  power_scale_ * w.load * boost_grip_;
+    if (!stability_control_) limit *= free_rear_grip(w);  // 0x5878ae
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;
     } else {
@@ -1576,14 +1603,14 @@ void Vehicle::auto_gearbox(int request) {
     if (request != -1) {
         if (request == d.gear || request == d.target) return;
         d.target = request;
-        rate_shift();  // 0x46e925: bei jedem Hochschalten, auch N -> 1
+        rate_shift(rpm());  // 0x46e925: bei jedem Hochschalten, auch N -> 1
         return;
     }
     const int g = d.gear;
     const float rpm = engine_.omega * kRadPerSecToRpm;
     if (g < 2) {
         d.target = 2;
-        if (d.state == 3) rate_shift();  // 0x46e72c
+        if (d.state == 3) rate_shift(rpm);  // 0x46e72c
         return;
     }
     if (d.state != 3) return;
@@ -1604,7 +1631,7 @@ void Vehicle::auto_gearbox(int request) {
         for (const Wheel& w : w_) all = all && w.in_contact && w.slip < kUpShiftSlip;
         if (all) {
             d.target = g + 1;
-            rate_shift();
+            rate_shift(rpm);
         }
     }
 }

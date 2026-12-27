@@ -88,7 +88,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 |---|---|---|
 | Rundung `_ftol_nocw` | schneidet ab | Bruchteil wird in 0x583ea0 separat mit Float_Truncate gebildet |
 | Orthonormieren 0x40bd40 | vorn normieren, links = oben × vorn, oben = vorn × links | Reihenfolge nicht gelesen |
-| Spielzustände | Rennen (`*DAT_0073619c == 4`) ab GO, davor Zustand 2/3 über `Vehicle::set_pre_race` (RaceSimulation im Countdown); Rennart über `Vehicle::set_mode` (Straße, Drag, Drift statt der Schalter [0x78a344]/[0x78a345]), CarState+0x3c0 = 0, car+0x38 über `Vehicle::update_reset_state` (0x42a530; Zustand 1/2 schaltet body+0x130/+0x134/+0x138 und Aero ab), car+0x86c = 0 | Werte zur Laufzeit |
+| Spielzustände | Rennen (`*DAT_0073619c == 4`) ab GO, davor Zustand 2/3 über `Vehicle::set_pre_race` (RaceSimulation im Countdown); Rennart über `Vehicle::set_mode` (Straße, Drag, Drift statt der Schalter [0x78a344]/[0x78a345]), CarState+0x3c0 from the option Stability Control (below), car+0x38 über `Vehicle::update_reset_state` (0x42a530; Zustand 1/2 schaltet body+0x130/+0x134/+0x138 und Aero ab), car+0x86c = 0 | Werte zur Laufzeit |
 | Zufall der Startfreigabe 0x564a80 | derselbe Xorshift, Zustand des Autos statt des globalen 0x6f227c | wiederholbare Läufe |
 | Countdown für KI und Prüffahrer | Handbremse 1, kein Gas (eigene Regel in `RaceSimulation`) | ob die KI im Original vor dem Start Gas gibt, ist nicht gelesen |
 | Bremsschalter car+0x3c→+0x1c | 0 (Bremsmoment ·0.15 bei Rückwärtsschlupf aktiv) | Wert unbekannt |
@@ -105,12 +105,35 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 
 `physics/surface_table`: Tabelle 0x6ef2f0 der Speed.exe 1.4, 29 Zeilen zu 0x94 Byte, davon die drei Spalten, die die Radphysik liest: Haftung +4 (0x5878a2), Gleiten +8 (0x587546), Rollwiderstand +0xc (0x5871af, Faktor auf 0.002 * Radgeschwindigkeit). Die Strecken benutzen auch die Beläge 12 bis 16 und 25 (Bodenpolygone: 15 mit 6387, 16 mit 54494, 13 mit 2258); auf 13 bis 15 greift ein Auto 4 % weniger. Der Rollwiderstand wirkt nur auf die Drehung des Rads (auf 14 anderthalbfach); weil die Längskraft aus dem Antriebsmoment kommt, bremst er das Auto selbst kaum. Test `surface_table`, `surface_physics`.
 
+## Stability control and shift assist
+
+Code: `physics/vehicle_driver_options.cpp`, tests `tests/test_driving_aids.cpp`. Read in the disassembly of Speed.exe 1.4.
+
+**Stability control.** The options menu stores it at 0x758964 (toggle 0x4d0180, text 0x4d0030): 0 is "On" and the default, 1 is "Off". The race copies it to car+0x400, which is CarState+0x3c0 (0x431020). On is how the engine has always driven, so the race hashes of the default did not change. Off changes this:
+
+| Address | Effect of Off |
+|---|---|
+| 0x47777b | Base grip 1.0 instead of 0.85 on all wheels |
+| 0x477960 | The extra 0.5 on a pulled handbrake only comes above 0.3 rad slide angle and below 80 mph |
+| 0x4773f0, 0x42a0c0 | The rear grip help (phys+0x284) is gone, except for about two seconds after a contact (points at 0x706450) |
+| 0x477c1c | Yaw torque limit from phys+0x28c instead of phys+0x288. Where it is 0 (RX7, GOLF, SKYLINE): 20 while the car turns out of a slide of more than 0.1 rad, else none |
+| 0x5872b0 | Rear wheels have 15 % less sliding and static grip up to 30 mph, all of it from 50 mph; not for a locked or backwards turning wheel |
+| 0x46d19f | Engine brake in gear times 0.4 |
+
+Two more places read the value and are not built: the DriveCameraMover (0x489c03), which the shipped game does not use, and the MellowMover of the opponents (0x474da0). The option only counts for the player's car; the computer (`-autodrive`, `-autopilot`) drives with it on.
+
+**Shift assist.** It is the gearbox type RealDriver+0x284 in a drag race (0x4be9a0, 0x4beca0): 1 "On" is the manual gearbox of `module-drag.md`, 3 "Off" gives the clutch to the driver.
+
+- The clutch follows the pedal at once (0x46dac0): above 0.95 closed, below 0.05 open. The drive train no longer moves it (0x46dfa0, 0x46db7f) and the throttle always counts in full.
+- A gear only goes in while the clutch is open. Otherwise the shift is missed (0x46e894): "Missed Shift!" and no throttle for 0.45 s (0x46dec3). A good shift is rated by the engine speed before the clutch opened.
+- Into and out of neutral and reverse the car still shifts by itself (0x4616e6), so the start works as before. The engine stays in this state until the gear is in; the original looks again every frame.
+
 ## Offen
 
 - Drift- und Dragmodus (`DriveMode`, Test `dynamics_drift_drag`):
   - Drift: `upgraded(..., DriveMode::Drift)` mischt nach 0x57f2b0 Masse (Zeile[9 + Gewicht]), Bodenträgheit +0x160 (Zeile[13 + Gewicht]) und Reifengriff (vorn 1 - Zeile[4], hinten Zeile[4], je mal Zeile[5 + Reifen]) zur Serie zurück und rastet +0x1c0 auf Zeile[18] (Heck 0.825). Die Schleife über die Reifen läuft laut Maschinencode genau einmal. Im Fahren: Grundgriff 1.0 statt 0.85, keine Heckhilfe 0x4773f0, Gegenlenktabelle 0x705f34, Gierdämpfung 0x479350 je Teilschritt mit Stand vom Bildanfang (Spalte = Schwierigkeit, Paartabelle 0x779aa4 in der eigenen Exe), Gleitfaktor wheel+0x180 der Hinterräder aus 0x705e1c.
   - Drag: Grundgriff 0.85 und Heckhilfe bleiben. 0x479290 hebt die Front: Moment -k um die Linksachse, k = Vorwärtsbeschleunigung (car+0x80 nach 0x426930) mal 1.5, begrenzt auf -3..4, mit Nitro 7, nur unter 5° Schräglauf. In den ersten 0.5 s Nitro (Engine+0x88 = Zündzeit, gesetzt in 0x4774a0) Motormoment mal 1.5 (0x46cff0) und Griff mal 0.6.
-  - Motorhitze, Startlinie und Schaltbewertung 0x46e940 im Drag: `docs/module-drag.md` (das Drag-Getriebe ist die Handschaltung +0x60 = 1, nicht 3).
+  - Motorhitze, Startlinie und Schaltbewertung 0x46e940 im Drag: `docs/module-drag.md` (das Drag-Getriebe ist die Handschaltung +0x60 = 1, ohne Schalthilfe 3).
   - Offen: die dritte Art [0x78a346] mit fester Dämpfung -25 (0x479510, Schalter ungeklärt), 0x47a090 ist kein Startassistent, sondern eine Messfahrt fürs Debugging (Schalter 0x735fb0, 0-60-Messung) und wird nicht gebraucht.
 - Startimpuls 0x479640: Teil 1 (Griff mal 1 + DriveTrain+0x68 / Spalte) ist nachgebaut. DriveTrain+0x68 schreibt nur die Drag-Schaltbewertung 0x46e940 (0x46e968..0x46ea1c: 0, 0.5, 0.85, 1, −1), im Straßenrennen bleibt es 0 (`module-drag.md`). Rücksetz-Schonzeit 0x4280a0 und Rennzustand 0x736194 == 4 sind nicht abgefragt (gilt immer).
 - Anfahren (Karte 3474): Der Abstand zum geloggten Lauf aus Caliko06 `docs/re/accel.md` (SKYLINE mit Teilen nach 1 s 9.9 m/s, bei uns 7.6 m/s) bleibt. Auf Anweisungsebene stimmt die Kette: Raddrehträgheit 0.01 (0x477100 schreibt 0x6f076c je Bild nach wheel+0x2c, gelesen in 0x587170 und 0x478570), Motorträgheit phys Motor +0xc (0x46cf80, Faktor 0x6b7240 = 1.0), Kupplung 0.04·c·Δomega in rad/s (0x46e270), Haftzweig −Schlupf/(r·h). Im 1. Gang gehen damit rund 28 % des Radmoments in Rad- und Motordrehung (4 · 0.01 / r² = 0.375 t, 0.0002 · (i·fd)² / r² = 0.345 t zur Masse 1.2 t). Das Modell in accel.md, das den Lauf trifft, rechnet ohne Drehträgheit und mit 1.05. Der Lauf selbst ist kein Beleg für das ausgelieferte Spiel: accel.md Abschnitt 6 nennt offen, ob das ausgelieferte Spiel mit demselben Spielstand 3.1 bis 3.3 s fährt (Referenzlauf unter Wine steht aus), und `feel_patch_plan.md` ("Not in this plan") sagt, dass der "Original mode" des Browser-Ports nicht das ausgelieferte Spiel ist, sondern mit denselben Patches läuft.

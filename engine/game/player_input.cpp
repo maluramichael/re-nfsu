@@ -112,6 +112,8 @@ VehicleControls PlayerInput::controls() const {
     c.steer = current_.has_steer_axis ? current_.steer_axis
                                       : current_.get(GameAction::Left) - current_.get(GameAction::Right);
     c.automatic = automatic_;
+    c.shift_assist = shift_assist_;
+    c.clutch = current_.get(GameAction::Clutch);
     if (pressed(GameAction::ShiftUp))
         c.shift = 1;
     else if (pressed(GameAction::ShiftDown))

@@ -23,7 +23,7 @@ Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d46
 |---|---|---|
 | AUDIO (0x4d1f30) | Volume, Speech and Movie, Music, Sound Effects, Car, Tire Volume; Regler 0 bis 1 in Schritten von 0,1 auf zehn Balken, im Abbild alle 0,9 | wirksam = Gesamt mal Regler (0x5a4d13), sofort; je Regler eine Gruppe des Mischers (`docs/module-audio.md`) |
 | CAMERA (0x4d2700) | Favorite Drive Camera: Far, Close, Bumper Cam (Plätze 0x758928); Jump Cameras: Regler 0 bis 255, Schritt 64 | Startansicht und Stufe der Sprungkamera |
-| CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung. Stability Control gibt es in der Physik nicht (Meldung) |
+| CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung; Stability Control: `../module-dynamics.md` |
 | CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Keine Kraftrückmeldung (Meldung) |
 | DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte, Tacho und Rangliste. HUD-Einrichtung fehlt (Meldung) |
 
@@ -67,7 +67,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.B
 |---|---|---|
 | Audio (0x4c1b50) | Volume, Music, Speech and Movie auf den Schiebereglern 4, 5, 3 | sofort an den Mischer; Effekte, Auto und Reifen stehen nur im Hauptmenü |
 | Camera (0x4c1ca0) | Favorite Drive Camera, Jump Cameras | die Kamera wechselt schon hinter dem Menü |
-| Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control | Schaltung sofort; Schalthilfe und Stabilitätskontrolle gibt es nicht |
+| Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control | all at once, `../module-dynamics.md`; see the notes on both below |
 | Controller (0x4c1e80) | Vibration | keine Kraftrückmeldung. Dazu "Controller Setup" (Ergänzung, siehe unten) |
 | Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort; Customize fehlt. Rearview Mirror: only with the bumper camera, at once (`../module-camera.md`) |
 | HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | Platz, Rangliste und Runden sofort; Zwischenzeit fehlt, die Zeile Score ist weggelassen |
@@ -90,6 +90,8 @@ Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine
 
 - **Tastenbelegung im Rennen:** Für die Rubrik Controller zeigt das gelesene Original nur "Vibration". "Controller Setup" mit `PC_keyboard_config.fng` und `PC_joypad_config.fng` (aus `FrontB.lzc`) ist eine Ergänzung. Dass der Ausgang der Belegung (0x4159a0) nach `MU_PauseOptions_PC.fng` sucht, spricht dafür, dass auch das Original sie von dort erreicht; auf welchem Weg, ist nicht gelesen.
 - **Rangliste:** Nach 0x42e620 braucht sie die Option 0x78a3f9 und das Bit 0x200 des Spielers. Die HUD-Zeile der Pause schaltet das Spielerbit (0x4bfe70); ob die Zeile unter OPTIONS, DISPLAY im Hauptmenü die andere Option stellt, ist nicht gelesen (Annahme). Hier stellen beide Zeilen denselben Wert `hud_leader_board`.
+- **Stability Control in the pause menu:** the row handler 0x4beec0 always writes 1 (Off) to the car, whatever the row shows. That looks like a bug of the original; here the car gets the value shown.
+- **Shift Assist:** the PC version 1.4 has the row and its code, but cannot reach them: in a drag race 0x4c1dc0 only shows the row "Damage" (0x78a336), which is missing here. No key of the original works the clutch either. Here the row is shown, and the clutch has a key of its own, X (`bind_clutch`).
 - Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben vier.
 - Das Original fragt vor Restart und Leave Race nach (`MU_PauseConfirm.fng`), hier nicht.
 - Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).

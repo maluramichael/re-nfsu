@@ -16,7 +16,7 @@ Nach Playbook Abschnitt 37: ein Menü im laufenden Spiel, in dem man Einstellung
 | Interface | Ganzzahl-Skalierung, Ränder | `integer`, `borders` |
 | Graphics | Fenstermodus, Ziel von Alt+Enter | `window`, `fullscreen` |
 | Sound | sechs Lautstärken | `volume_*` |
-| Game | Intro überspringen, Verkehr, Getriebe, Einheiten, Streckenkarte, Kamera, Sprungkamera, vier HUD-Anzeigen | `skip_intro`, `traffic`, `transmission`, `speed_units`, `track_map`, `drive_camera`, `jump_camera`, `hud_*` |
+| Game | Intro überspringen, Verkehr, Getriebe, Stability Control, Shift Assist, Einheiten, Streckenkarte, Kamera, Sprungkamera, vier HUD-Anzeigen | `skip_intro`, `traffic`, `transmission`, `stability_control`, `shift_assist`, `speed_units`, `track_map`, `drive_camera`, `jump_camera`, `hud_*` |
 | Controls | erste Taste jeder Aktion, Menütaste | `bind_*` (Platz 1), `bind_menu` |
 | Saves | "Save career now" | schreibt den Spielstand des aktuellen Profils |
 | Teleporter | nur mit `cheats = 1`, siehe unten | nichts |

@@ -19,6 +19,7 @@ constexpr uint32_t kPerfectShiftLabel = 0x0598b065;  // "Perfect Shift!"
 constexpr uint32_t kGoodShiftLabel = 0x27d2dd45;     // "Good Shift!"
 constexpr uint32_t kShortShiftLabel = 0x2303d76c;    // "Short Shift!"
 constexpr uint32_t kOverRevLabel = 0x27d75cd8;       // "Over Rev!"
+constexpr uint32_t kMissedShiftLabel = 0x75941dc1;   // "Missed Shift!" (0x4a4f10), only without the shift assist
 uint32_t shift_message(float quality);
 inline bool perfect_shift(float quality) {
     return quality > 0.5f;

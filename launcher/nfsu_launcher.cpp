@@ -177,6 +177,12 @@ void declare_game(re::launcher::Model& model) {
         .as_switch("-language")
         .passed_when(as_switches);
     choice("transmission", "Transmission", {{"auto", "Automatic"}, {"manual", "Manual"}}).in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "stability_control", "Stability control")).with_words("on", "off"))
+        .with_help("Off: the car slides more easily, for power slides.")
+        .in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "shift_assist", "Shift assist (drag)")).with_words("on", "off"))
+        .with_help("Off: gears only go in with the clutch key pressed.")
+        .in_group("Driving");
     choice("speed_units", "Speedometer units", {{"kmh", "km/h"}, {"mph", "mph"}}).in_group("Driving");
     choice("drive_camera", "Drive camera", {{"far", "Far"}, {"close", "Close"}, {"bumper", "Bumper"}})
         .in_group("Driving");

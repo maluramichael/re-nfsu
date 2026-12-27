@@ -80,6 +80,7 @@ struct RaceSetup {
     // Zeitfahrt: Mit autodrive fährt der Prüffahrer (game/racing_line.h) statt der Routen-KI.
     bool time_trial = false;
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
+    bool stability_control = true;       // option of the player, only for the player's car
     int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14
     bool career = false;                 // Karriere-Event (Drag: Faktoren und Startplatz, game/drag_race)
     uint32_t seed = 1;                   // Drag: Tausch der Startplätze; Zufall des Verkehrs
@@ -149,6 +150,8 @@ public:
     bool fell_out(const Vehicle& car) const;
     size_t racer_count() const { return racers_.size(); }
     const SimRacer& racer(size_t i) const { return racers_.at(i); }
+    // Pause menu: the player's option in the running race.
+    void set_stability_control(bool on) { racers_.at(0).vehicle->set_stability_control(on); }
     VehicleState state_of(size_t i) const;
     // false: ausgeschiedener Gegner, in diesem Bild nicht zeichnen (blinkt, danach weg).
     bool car_visible(size_t i) const;

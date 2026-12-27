@@ -28,6 +28,9 @@ constexpr int kJumpCameraStep = 64;
 struct GameOptions {
     std::array<int, kVolumeCount> volume{9, 9, 9, 9, 9, 9};  // 0..10, im Abbild alle 0,9
     bool manual_transmission = false;
+    // Car "Stability Control" [0x758964] and, in drag, "Shift Assist" (0x4be9a0): on is how the car drives by default.
+    bool stability_control = true;
+    bool shift_assist = true;
     bool speed_in_mph = false;
     TrackMapMode track_map = TrackMapMode::ThreeD;
     int drive_camera = 0;  // 0 Far, 1 Close, 2 Bumper Cam (CameraPov 0..2)

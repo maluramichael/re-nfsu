@@ -227,6 +227,13 @@ NFSU_TEST(pause_option_effects) {
     o = before;
     o.manual_transmission = true;
     check(changed_options(before, o).transmission, "Schaltung");
+    o = before;
+    o.shift_assist = false;
+    check(changed_options(before, o).transmission && !changed_options(before, o).stability_control, "shift assist");
+    o = before;
+    o.stability_control = false;
+    check(changed_options(before, o).stability_control && !changed_options(before, o).transmission,
+          "stability control");
     for (bool GameOptions::* flag :
          {&GameOptions::hud_gauges, &GameOptions::hud_position, &GameOptions::hud_leader_board,
           &GameOptions::hud_lap_info, &GameOptions::hud_mirror}) {
@@ -377,17 +384,23 @@ NFSU_TEST_DATA(pause_menu_flow) {
     check(settings.options.manual_transmission && menu.take_effects().transmission, "Handschaltung");
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Right);
-    expect_disabled(menu, "Stability Control");
+    check(!settings.options.stability_control && menu.take_effects().stability_control &&
+              text_of(menu.player(), "OptionData_2") == "Off",
+          "stability control off at once");
+    press(menu, MenuKey::Back);
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Accept);
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Right);
+    expect_disabled(menu, "Vibration");
     press(menu, MenuKey::Right);
     check(menu.dialog() != nullptr, "Meldung wieder offen");
     escape(menu);
     check(menu.dialog() == nullptr && menu.player().package().name == "MU_PauseOptions_PC.fng",
           "Escape schließt nur die Meldung");
-    press(menu, MenuKey::Back);
 
     // CONTROLLER: Belegung auf den Paketen des Hauptmenüs.
-    press(menu, MenuKey::Down);
-    press(menu, MenuKey::Accept);
+    press(menu, MenuKey::Up);
     press(menu, MenuKey::Accept);
     check(menu.player().package().name == "PC_keyboard_config.fng" && menu.hides_hud(),
           "Tastenbelegung offen, ohne Anzeige dahinter");
@@ -469,7 +482,9 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(drag, MenuKey::Accept);
     check(text_of(drag.player(), "OptionNametext_1") == "Shift Assist:", "Drag: Shift Assist");
     press(drag, MenuKey::Right);
-    expect_disabled(drag, "Shift Assist");
+    check(!drag_settings.options.shift_assist && drag.take_effects().transmission &&
+              text_of(drag.player(), "OptionData_1") == "Off",
+          "shift assist off");
     check(!drag_settings.options.manual_transmission, "Schaltung unverändert");
 }
 

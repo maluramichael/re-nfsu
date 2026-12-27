@@ -98,6 +98,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->set_human_driver(human);
         if (rated && rating < 0) r.vehicle->set_performance_class(racers_[0].vehicle->performance_class());
+        if (human) r.vehicle->set_stability_control(setup.stability_control);
         r.vehicle->reset(grid[k].position, grid[k].heading);
         // Entwicklerschalter Über-Auto: nur das Spielerauto.
         if (human) r.vehicle->set_boost(setup.over_car.power, setup.over_car.grip);

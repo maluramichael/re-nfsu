@@ -37,6 +37,9 @@ struct VehicleControls {
     float handbrake = 0;  // 0..1
     int shift = 0;        // +1 hoch, -1 runter: einmalige Anforderung je Tastendruck (nur ohne Automatik)
     bool automatic = true;
+    float clutch = 0;  // clutch pedal 0..1, 1 = pressed; only without the shift assist
+    bool shift_assist =
+        true;              // off (drag, manual gears): the driver works the clutch, RealDriver+0x284 = 3 instead of 1
     bool nitrous = false;  // Nitrotaste gedrückt (einmal je Druck): 0x431900 -> CarState::StartNitrous 0x4654f0
 };
 
@@ -164,6 +167,10 @@ public:
     // The human's car: only its driver (RealDriver, 0x460930 is called from 0x4616a0 alone) narrows the steering after
     // a body contact. AI and traffic steer without that.
     void set_human_driver(bool on) { human_driver_ = on; }
+    // Option "Stability Control" (car+0x400, CarState+0x3c0: 0 on, 1 off). On is how the car drives by default; off
+    // takes the help away, see docs/module-dynamics.md.
+    void set_stability_control(bool on) { stability_control_ = on; }
+    bool stability_control() const { return stability_control_; }
     float slipstream() const { return slipstream_; }
     // Entwicklerschalter Über-Auto (-overcar, nicht aus Speed.exe): Faktor auf das Motormoment und auf die Reifenkräfte
     // (Seitenführung und Haftgrenzen). 1 = wie das Spiel. Mit mehr Griff richtet es sich außerdem selbst auf
@@ -196,11 +203,13 @@ public:
     void set_drag_factors(float window, float clutch);  // DriveTrain+0xd8 und +0xdc
     // Bereiche der zufälligen Schaltversätze (+0xc8..+0xd4, 0x46d760), im Drag je nach Können der KI.
     void set_shift_offsets(float up_lo, float up_hi, float down_lo, float down_hi);
-    float shift_quality() const { return drivetrain_.launch; }  // DriveTrain+0x68: -1 .. 1
-    float shift_window() const;                                 // Schaltfenster des Gangs mal Faktor, für das HUD
-    float engine_heat() const { return heat_.heat; }            // Engine+0x8c
-    bool engine_blown() const { return heat_.blown; }           // Engine+0x94
-    void set_engine_heat(float h) { heat_.heat = h; }           // Totalschaden: 1.5 (0x465d00)
+    float shift_quality() const { return drivetrain_.launch; }    // DriveTrain+0x68: -1 .. 1
+    float shift_window() const;                                   // Schaltfenster des Gangs mal Faktor, für das HUD
+    float engine_heat() const { return heat_.heat; }              // Engine+0x8c
+    bool engine_blown() const { return heat_.blown; }             // Engine+0x94
+    bool foot_clutch() const { return drivetrain_.foot_clutch; }  // the driver works the clutch himself
+    bool missed_shift() const { return drivetrain_.missed_shift > 0; }  // gear change with the clutch engaged, 0.45 s
+    void set_engine_heat(float h) { heat_.heat = h; }                   // Totalschaden: 1.5 (0x465d00)
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
     const CarInfo& info() const { return info_; }
@@ -288,6 +297,9 @@ private:
         float up_offset = 0, down_offset = 0;  // +0x78, +0x7c
         std::array<float, 10> up_rpm{};        // +0x80
         std::array<float, 10> down_rpm{};      // +0xa4
+        bool foot_clutch = false;              // +0x60 == 3: the clutch follows the driver's pedal
+        float missed_shift = 0;                // +0x5c: time of a gear change without the clutch, 0 = none
+        float engaged_rpm = 0;                 // +0x6c: engine speed while the clutch was last closed
         float idle_brake = 0;                  // +0xe4
         const float* row = nullptr;            // +0x1c: Zeile der Tabelle 0x6f0fc0 nach Antriebsart
     };
@@ -320,7 +332,16 @@ private:
     bool idling() const;
     void sync_wheels_to_engine(float engine_omega);
     void auto_gearbox(int request);
-    void rate_shift();
+    void foot_gearbox(int request);
+    void driver_clutch(const VehicleControls& c);
+    void aux_foot_drivetrain();
+    void shift_boost();
+    void sync_engine_and_wheels();
+    float handbrake_with_boost(float handbrake, float slip, float mph) const;
+    float rear_grip_gain() const;
+    float yaw_torque_cap() const;
+    float free_rear_grip(const Wheel& w) const;
+    void rate_shift(float rpm);
     void random_offsets();
     void steering(const VehicleControls& c, float dt);
     void launch_pulse(float dt);
@@ -364,6 +385,7 @@ private:
     static constexpr double kNeverHit = -1.0e9;
     double last_collision_time_ = kNeverHit;  // [[car+0x3c]+0x14c], time of the last body contact
     bool human_driver_ = false;
+    bool stability_control_ = true;
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
     bool reverse_latch_ = false;                      // RealDriver+0x2b0
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0

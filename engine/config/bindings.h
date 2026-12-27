@@ -25,6 +25,7 @@ enum class GameAction : int {
     Hud,        // 0xb
     Pause,      // 0xc
     Respot,     // 0xe
+    Clutch,     // not in the table: the original has the pedal (event 0x97, 0x98 in 0x461ff0), but no key for it
     Count
 };
 

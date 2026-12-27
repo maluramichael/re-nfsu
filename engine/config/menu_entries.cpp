@@ -40,6 +40,8 @@ constexpr Spec kSpecs[] = {
     {"skip_intro", "Game", "Skip intro movies", Kind::Toggle, nullptr},
     {"traffic", "Game", "Traffic", Kind::Choice, "original|off"},
     {"transmission", "Game", "Transmission", Kind::Choice, "auto|manual"},
+    {"stability_control", "Game", "Stability control", Kind::Toggle, nullptr},
+    {"shift_assist", "Game", "Shift assist (drag)", Kind::Toggle, nullptr},
     {"speed_units", "Game", "Speedometer units", Kind::Choice, "kmh|mph"},
     {"track_map", "Game", "Track map", Kind::Choice, "3d|2d|off"},
     {"drive_camera", "Game", "Drive camera", Kind::Choice, "far|close|bumper"},
@@ -61,6 +63,7 @@ constexpr Spec kSpecs[] = {
     {"bind_camera", "Controls", "Camera change", Kind::Key, nullptr},
     {"bind_reset", "Controls", "Reset car", Kind::Key, nullptr},
     {"bind_pause", "Controls", "Pause game", Kind::Key, nullptr},
+    {"bind_clutch", "Controls", "Clutch (drag, without shift assist)", Kind::Key, nullptr},
     {"bind_menu", "Controls", "Internal menu (in game)", Kind::Key, nullptr},
     {"save_career", "Saves", "Save career now", Kind::Action, nullptr},
 };

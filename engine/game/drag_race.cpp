@@ -338,6 +338,11 @@ void DragRace::after_step(size_t i, bool racing) {
         ++c.message_count;
     }
     c.last_gear = gear;
+    if (racing && v.missed_shift() && !c.missed_shift) {
+        c.message = drag::kMissedShiftLabel;
+        ++c.message_count;
+    }
+    c.missed_shift = v.missed_shift();
     if (!racing) return;
     c.top_speed = (std::max)(c.top_speed, v.speed());
     if (c.status == 0 && v.engine_blown()) c.status = kDragBlownEngine;

@@ -100,6 +100,8 @@ private:
         DriveCamera,
         JumpCamera,
         Transmission,
+        StabilityControl,
+        ShiftAssist,
         ControllerSetup,
         TrackMap,
         SpeedUnits,

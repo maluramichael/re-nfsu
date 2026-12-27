@@ -20,11 +20,14 @@ struct RaceOptionEffects {
     bool volumes = false;
     bool camera = false;
     bool jump_camera = false;
-    bool transmission = false;
+    bool transmission = false;  // Transmission or Shift Assist
+    bool stability_control = false;
     bool hud = false;  // Karte, Tacho, Platz, Runden, Rangliste
     bool bindings = false;
 
-    bool any() const { return volumes || camera || jump_camera || transmission || hud || bindings; }
+    bool any() const {
+        return volumes || camera || jump_camera || transmission || stability_control || hud || bindings;
+    }
 };
 RaceOptionEffects changed_options(const GameOptions& before, const GameOptions& after);
 

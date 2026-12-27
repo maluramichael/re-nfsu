@@ -39,7 +39,8 @@ struct DragCar {
     bool ai = false;
     int skill = 4;  // Können 0..9, in der Karriere je Gegner
     int last_gear = 0;
-    float launch_rpm = 0;  // Gegner: Drehzahl an der Linie relativ zur Anfahrdrehzahl
+    bool missed_shift = false;  // state of Vehicle::missed_shift in the step before
+    float launch_rpm = 0;       // Gegner: Drehzahl an der Linie relativ zur Anfahrdrehzahl
     float launch_gas = 0.3f;
     float change_wait = 0;
     float nitro_wait = 0;

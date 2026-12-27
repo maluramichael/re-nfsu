@@ -379,13 +379,13 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             break;
         }
         case OptionsCategory::Car:
-            // Im Dragrennen heißt die erste Zeile "Shift Assist" (0x4be9a0); die Engine hat keine Schalthilfe.
+            // In a drag race the first row is "Shift Assist" (0x4be9a0).
             if (race_ && drag_)
-                r.push_back(missing(0x890fa231, off, Kind::Choice));
+                r.push_back(toggle(0x890fa231, o.shift_assist, Setting::ShiftAssist));
             else
                 r.push_back(choice(0x30003d27, text(language, o.manual_transmission ? 0x1b3a2485 : 0x61cb0720),
                                    Setting::Transmission));
-            r.push_back(missing(0x15aa8262, off, Kind::Choice));  // Stability Control: die Physik hat keine
+            r.push_back(toggle(0x15aa8262, o.stability_control, Setting::StabilityControl));  // 0x4d0180
             break;
         case OptionsCategory::Controller:
             // Das Original zeigt im Pausemenü nur "Vibration"; die Tastenbelegung dort ist eine Ergänzung.
@@ -468,6 +468,12 @@ void OptionsScreens::change(const Row& row, int step) {
         }
         case Setting::Transmission:
             o.manual_transmission = !o.manual_transmission;
+            break;
+        case Setting::StabilityControl:
+            o.stability_control = !o.stability_control;
+            break;
+        case Setting::ShiftAssist:
+            o.shift_assist = !o.shift_assist;
             break;
         case Setting::TrackMap: {
             // Rechts: 3-D, Off, 2-D (0x4d0760).
