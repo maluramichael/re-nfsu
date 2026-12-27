@@ -68,6 +68,8 @@ Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (
 
 ## Stand
 
+**27.12.2026 (NFS-6391):** A run from the start on the current physics wins events 1 to 78 (one retry at event 62) and stops at drag event 79, lost in all eight attempts (NFS-6405). The full run below is from before the original steering (NFS-6303).
+
 Lauf von vorn am 13.12.2026 mit frischem Profil (`tools/autopilot.ps1`, MEDIUM, Über-Auto, 54 Minuten echt): **Prolog und alle 112 Events gewonnen, Finale und Abspann erreicht, Ergebnis BESTANDEN (Exit 0).**
 
 Ergebniszeile: 112 Events gefahren, 112 gewonnen, 3 verloren, 8 wiederholt, 143 Etappen, 92 mal zurückgesetzt, 112 mal gespeichert und neu geladen (Stand jedes Mal gleich), Finale ja, Abspann ja, Hilfen: 1 (Über-Auto Leistung x3, Griff x2.2).
