@@ -68,7 +68,7 @@ Before you write:
 While you write:
 
 - The simplest thing that works. No layers, options or interfaces for a need nobody has yet.
-- One function, one job: at most 60 lines, 4 parameters and 3 levels of nesting. Return early instead of nesting deeper.
+- One function, one job: at most 60 lines, 4 parameters and 3 levels of nesting. Return early instead of nesting deeper. Split along real steps: a plain sequence in one place reads better than ten helpers that are each called once.
 - Make state and data flow visible: pass in what a function needs, `const` where nothing changes, no mutable globals. Keep calculation apart from drawing, files and input.
 - Names say what a thing is, with its unit where that matters. Numbers with a meaning get a named constant in one place, with their source.
 - Comments say why, or where a fact comes from. No commented-out code, no unused code.
@@ -83,6 +83,25 @@ When you see one of these in code you touch, clean it up:
 | a function that does several things | split it into named steps |
 | code in the wrong layer | move it down, or behind an interface ([docs/architecture.md](docs/architecture.md#layers)) |
 | dead code, wrong comments, misleading names | delete or correct them |
+
+C++17 in this project:
+
+- Every resource has one owner that frees it in its destructor. Values and `std::vector` first, then `std::unique_ptr` with `std::make_unique`, `std::shared_ptr` only when several owners really share it. No `new`, `delete` or `malloc`. A raw pointer or reference never owns.
+- Write classes that need no destructor, copy or move functions of their own. A class that wraps a handle defines or deletes all five.
+- Give every member and variable a value where it is declared. Use `enum class` or a struct with named fields instead of a bare `true` or `false` in a call.
+- A missing value is `std::optional`, not -1 or an empty string. Broken data throws an exception with a message that names the file. Put `[[nodiscard]]` on new functions whose result must not be ignored.
+- `std::string_view` and `ByteView` own nothing: take them as parameters, do not store them or return one to a local or temporary object.
+- Game files are untrusted input. Read them through `ByteView` (`engine/core/bytes.h`), which checks the range, never by casting a pointer. Check counts and offsets before you allocate or loop.
+- Files go through `engine/core/file.h`, time through `engine/core/frame_clock.h`. Add up time in `double` or whole ticks, not in `float`.
+- `static_cast` where a conversion is meant, no C casts. Warnings are errors, with MSVC and with clang: fix the cause, do not silence them.
+
+Races are the same bit for bit on every system, and small things break that ([why](docs/race/same-on-all-platforms.md)). In `engine/game`, `engine/physics` and `engine/autopilot`:
+
+- Angle functions come from `engine/core/sim_math.h`, never from `std::`. No fast-math, no reordering of float expressions "because it is the same".
+- Random numbers come from the seeded generator (`engine/core/xorshift.h`), never from `std::rand`, `std::random_device` or the clock.
+- No result may depend on the order of an `unordered_map` or `unordered_set`, on pointer values or on the order of threads. Threads write to a place of their own, as in `engine/autopilot/parallel.h`.
+
+Windows XP: the build uses `/Zc:threadSafeInit-`, so a `static` variable inside a function is not safe when two threads reach it first. Set it up before the threads start. `std::shared_mutex` needs functions XP does not have.
 
 How far to go:
 
