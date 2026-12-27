@@ -43,8 +43,6 @@ Interface | Menus with the mouse alone | menu_mouse_pixels,menu_mouse_window_sta
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
 Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off
 Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_menu_flow
-# NFS-6424
-Interface | Mouse control in the menus | -
 # NFS-6426
 Interface | Save and load screen, trailers, settings per profile | profile_options_text,options_per_profile,profile_save_slots,load_save_screen,load_save_screen_loads,load_save_from_underground,trailers_screen
 # NFS-6430
@@ -96,8 +94,6 @@ Career | Career logic runs from a new game to the finale, every stage loads and 
 Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
 Career | Reputation stars: style point factor and tournament requirement | reputation_formula,reputation_from_game_data,reputation_tournament_lock,reputation_screens
 Career | Unique parts and reward screens | reward_offers,reward_junkman_screen,reward_samantha_screen,reward_wide_body,reward_autopilot,reward_save_lines,car_trade_keeps_unique_parts
-# NFS-6419
-Career | Fixed opponent ratings, aggression and safety race skills | -
 Career | Rankings | rank_roster_and_places,rank_screen_pages
 Career | Magazine covers (the original has no DVD covers) | career_magazines,career_magazine_popup,record_magazines,magazine_cover_tables,magazine_cover_choice,magazine_cover_textures,magazine_screen_icons,magazine_screen_grid,magazine_screen_cover,magazine_screen_sound,career_no_dvd_covers
 Career | Statistics screens | stats_counters_and_save,stats_screen_pages
