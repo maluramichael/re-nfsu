@@ -46,6 +46,9 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
         // 0x4b4040: Werte außerhalb 0..9 werden -1, die KI nimmt dann max(0, Können).
         const int skill = e.opponents.at(k - 1).skill[run.difficulty()];
         setup.opponent_skills.push_back(skill >= 0 && skill <= 9 ? skill : 0);
+        const CareerOpponent& op = e.opponents[k - 1];
+        setup.opponent_ratings.push_back(op.rating);
+        setup.opponent_aggression.push_back(op.aggression <= 2 ? op.aggression : 1);  // 0x4b420b
     }
     // 0x4b5df0: EventDesc +0x134 nach [0x78a2f0]; Verkehr und Kurve des Gummibands.
     setup.traffic_level = race_traffic_level(int(e.traffic_level), setup.mode == DriveMode::Drift, -1);

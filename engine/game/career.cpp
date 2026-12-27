@@ -18,6 +18,21 @@ uint32_t checksum(const std::string& s) {  // FNV-1a, nur gegen kaputte oder ang
     for (unsigned char c : s) h = (h ^ c) * 16777619u;
     return h;
 }
+
+// ScaleCashEvent 0x5a1b10: purse and opponent skills follow the smallest open event of another kind.
+void scale_cash_event(CareerEvent& cash, uint32_t progress) {
+    if (progress == 0 || progress > 113) return;
+    const int band = progress < 50 ? 0 : progress < 78 ? 1 : 2;
+    static const float purse[3][3] = {{225, 300, 375}, {525, 700, 825}, {2250, 3000, 3750}};
+    for (int d = 0; d < 3; ++d) cash.purse[d] = purse[band][d];
+    // Skill of each opponent on easy, every difficulty adds one. One opponent breaks the rule: the second one of the
+    // first band has 1, 3, 4.
+    static const int easy_skill[3][3] = {{1, 2, 2}, {3, 2, 2}, {3, 3, 4}};
+    for (size_t k = 0; k < cash.opponents.size() && k < 3; ++k)
+        for (int d = 0; d < 3; ++d) cash.opponents[k].skill[d] = int16_t(easy_skill[band][k] + d);
+    if (band == 0 && cash.opponents.size() > 1) cash.opponents[1].skill[0] = 1;
+}
+
 }  // namespace
 
 int upgrade_category(int path) {
@@ -233,14 +248,10 @@ void Career::open_cash_event() {
     }
     if (!cash || cash->id >= 256) return;
     status_[cash->id] = uint8_t(EventStatus::Open);
-    // ScaleCashEvent 0x5a1b10: Preisgeld nach dem kleinsten offenen anderen Event. Das Original überschreibt auch die
-    // Gegner-Skills (27 Werte); hier bleiben die aus den Daten.
     uint32_t progress = 0;
     for (uint32_t id = 0; id < 256 && !progress; ++id)
         if (status(id) == EventStatus::Open && event(id) && event(id)->kind != 8) progress = id;
-    const int band = progress < 50 ? 0 : progress < 78 ? 1 : 2;
-    static const float kPurse[3][3] = {{225, 300, 375}, {525, 700, 825}, {2250, 3000, 3750}};
-    for (int d = 0; d < 3; ++d) cash->purse[d] = kPurse[band][d];
+    scale_cash_event(*cash, progress);
 }
 
 EntryLock Career::entry_lock(uint32_t id) const {

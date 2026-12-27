@@ -35,6 +35,8 @@ struct AiSettings {
     // Ausweichen vor Hindernissen (Verkehr): eigene Maße in m.
     float half_width = 1.0f;
     float half_length = 2.3f;
+    // Aggression class 0..2 of a career opponent (entrant +0x736), -1: never blocks. See AiDriver::set_rivals.
+    int aggression = -1;
 };
 
 class AiDriver {
@@ -83,6 +85,17 @@ public:
         obstacles_ = obstacles;
         drivable_ = std::move(drivable);
     }
+    // Optional: the racers of the race, current before every update, self is the own entry. With an aggression class
+    // the driver covers the lane of a racer that comes up from behind (Block action, finder 0x450ec0, update 0x451230).
+    // Classes 0 and 1 drop that as soon as traffic is in the way, class 2 holds on to it: its action ranks above Avoid
+    // (0x77a340 = 200, 200, 400 against 300).
+    // drivable as in set_obstacles.
+    void set_rivals(const std::vector<RoadRacer>* rivals, size_t self, std::function<bool(Vec3)> drivable = {}) {
+        rivals_ = rivals;
+        drivable_ = std::move(drivable);
+        self_ = self;
+    }
+    bool blocking() const { return blocking_; }
     float evade_offset() const { return evade_; }  // zusätzliche Querablage wegen eines Hindernisses
 
     const AiSettings& settings() const { return settings_; }
@@ -97,11 +110,29 @@ private:
     int entry(float distance) const;        // Eintrag der Ausweichtabelle zu dieser Strecke
 
     Vec3 visible_target(const VehicleState& car, float distance, float lateral, float lookahead) const;
+    struct Obstruction {
+        float gap = 1e9f;  // frei bis hierher
+        float speed = 0;
+        bool found = false;
+    };
+    // Erstes Hindernis, das bei der Lage extra im Weg wäre.
+    Obstruction obstruction(const VehicleState& car, const RouteSample& here, float speed, float extra) const;
+    // Straße ohne Wand auf der Lage extra bis reach m voraus.
+    bool open_road(const VehicleState& car, const RouteSample& here, float extra, float reach) const;
+    // The racer behind to block now, nullptr without one.
+    const RoadRacer* chaser(const VehicleState& car, const RouteSample& here, float speed) const;
+    // Lateral shift for this step from blocking and evading, returns the speed limit.
+    float choose_lane(const VehicleState& car, const RouteSample& here, float speed, float dt);
+    void move_lane(float goal, float step);
     // Neue Ausweichlage und Höchsttempo wegen der Hindernisse.
     float avoid_obstacles(const VehicleState& car, const RouteSample& here, float speed, float dt);
 
     const std::vector<RoadObstacle>* obstacles_ = nullptr;
     std::function<bool(Vec3)> drivable_;
+    const std::vector<RoadRacer>* rivals_ = nullptr;
+    size_t self_ = 0;
+    bool blocking_ = false;
+    float race_clock_ = 0;  // s since the start
     float evade_ = 0;       // aktuelle Querablage
     float evade_goal_ = 0;  // gewählte Ausweichlage
     const Route& route_;

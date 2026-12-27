@@ -61,10 +61,14 @@ struct RaceSetup {
     int ai_skill = 4;
     // Karriere: Können je Gegner (EventDesc Gegnerzeile +0x10 je Schwierigkeit), sonst ai_skill.
     std::vector<int> opponent_skills;
-    float rubber_strength = 1.0f;  // S des Gummibands ([0x78a404] = EventDesc +0x12c, Schnellrennen 1.0)
-    float drift_factor = 1.0f;     // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
-    // Leistungsstufe 0..3 aller Pfade (BuildCarPhysicsInfo 0x575960). Die KI übernimmt die Stufen des Spielers
-    // (Gegner mit Wertung -1, Caliko06 rivals.md).
+    // Career: fixed car rating per opponent (EventDesc opponent row +0x16), -1 tunes to the player's rating
+    // (physics/ride_rating.h). Without an entry the opponent drives the player's levels unchanged.
+    std::vector<int> opponent_ratings;
+    std::vector<int> opponent_aggression;  // career: class 0..2 per opponent (+0x18), without an entry none blocks
+    float rubber_strength = 1.0f;          // S des Gummibands ([0x78a404] = EventDesc +0x12c, Schnellrennen 1.0)
+    float drift_factor = 1.0f;  // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
+    // Leistungsstufe 0..3 aller Pfade (BuildCarPhysicsInfo 0x575960). Ohne opponent_ratings übernimmt
+    // die KI die Stufen des Spielers.
     int tune = 0;
     // Stufen je Pfad aus der Garage; gesetzt ersetzt es tune (für Spieler und KI).
     std::optional<UpgradeSpec> upgrades;
@@ -90,6 +94,7 @@ struct SimRacer {
     std::unique_ptr<LineDriver> pilot;  // statt ai: Prüffahrer in Zeitfahrten mit autodrive
     float stuck_for = 0;                // Sekunden ohne kStuckDistance Fortschritt (nur KI)
     int skill = 4;                      // 0..9 (KI-Fahrer vtable+0x58)
+    UpgradeSpec upgrades;               // levels the car drives with
     Vec3 anchor;                        // Ort, an dem diese Zeit begann
     VehicleControls last_controls;      // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
     float rubber_timer = 0;             // Zeit seit der letzten Gummiband-Rechnung (ctx+0x420)
@@ -186,6 +191,7 @@ public:
 private:
     void physics_step(bool running);
     void update_slipstream();
+    void update_rivals();
     float resolve_walls(Vehicle& v);  // größter Wandstoß
     void collect_body_contacts();
     void update_drift();
@@ -226,6 +232,7 @@ private:
     std::unique_ptr<DriftScoring> drift_;
     std::unique_ptr<DragRace> drag_;
     std::unique_ptr<Traffic> traffic_;     // nach race_ und collision_: hält Referenzen darauf
+    std::vector<RoadRacer> rivals_;        // one entry per racer, for the opponents' Block action
     std::vector<RoadObstacle> obstacles_;  // der Verkehr, wie ihn die Gegner sehen
     int traffic_contacts_ = 0;
     int traffic_level_ = 0;
