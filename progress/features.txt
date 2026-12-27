@@ -44,8 +44,6 @@ Interface | Player profiles and name entry | profiles_names_and_saves,profiles_k
 Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_menu_flow
 # NFS-6424
 Interface | Mouse control in the menus | -
-# NFS-6425
-Interface | EA Trax screen with a saved playlist | -
 # NFS-6426
 Interface | Save and load screen, trailers, settings per profile | -
 # NFS-6430
