@@ -435,6 +435,7 @@ void Race::set_outcome(size_t racer, const RaceOutcome& outcome) {
     r.best_lap = outcome.best_lap;
     r.knocked_out = outcome.knocked_out;
     r.retired = outcome.retired;
+    rank();  // also when the race is over here and update() leaves the order alone
     if (known) return;
     const int i = static_cast<int>(racer);
     if (outcome.retired) {

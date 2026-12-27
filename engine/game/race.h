@@ -178,9 +178,9 @@ private:
     void setup_boundaries();
     void update_racer(int i, const VehicleState& s);
     void count_crossings(int i);
-    void knock_out();    // 0x4356dc..0x435756
+    void knock_out();                                                        // 0x4356dc..0x435756
     bool elsewhere(int i) const { return config_.between_games && i != 0; }  // driven in another game
-    void finish_laps();  // 0x435a17: Rundenziel erreicht
+    void finish_laps();                                                      // 0x435a17: Rundenziel erreicht
     void finish(int i, int place, RaceEventType type);
     bool test_wrong_way(int i, const VehicleState& s);
     const TrackZone* find_zone(int first_type, int last_type, float x, float y) const;

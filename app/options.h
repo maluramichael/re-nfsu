@@ -62,6 +62,13 @@ struct Options {
     bool showcase_nomusic = false;     // -showcase-nomusic: ohne Musik, Filme stumm; sonst alle Töne
     // -showcase-record <datei.mp4>: derselbe Lauf unsichtbar in 1x als Video 1920x1080 mit Ton (app/recorder.h)
     std::string record_path;
+    // Race between games (app/net_play.h): -net-host <players> waits for the others and starts the race of -track,
+    // -event and -laps, -net-join <ip[:port]> takes part in it.
+    int net_host = 0;
+    std::string net_join;
+    int net_port = 0;                               // -net-port, 0: 3658 as host, else any free one
+    std::string net_name;                           // -net-name, empty = name of the profile
+    double net_delay_ms = 0, net_loss_percent = 0;  // -net-line <ms>,<percent>: a bad line on purpose, for tests
 };
 
 Options parse_options(int argc, char** argv);

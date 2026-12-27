@@ -11,6 +11,7 @@
 #include "game/reward_parts.h"
 #include "game_audio.h"
 #include "movie_mode.h"
+#include "net_play.h"
 #include "options.h"
 #include "scene_util.h"
 
@@ -51,6 +52,7 @@ ModeRequest series_race(ModeRequest race) {
 }  // namespace
 
 std::string player_name(const Context& ctx) {
+    if (ctx.net) return ctx.net->own_name();
     return ctx.career ? ctx.career->player_name() : "Player";
 }
 

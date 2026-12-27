@@ -46,6 +46,12 @@ public:
         if (v > limit) valid_ = false;
         return v;
     }
+    // An enumeration that counts from 0 to Last.
+    template <auto Last>
+    decltype(Last) one_of() {
+        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): up_to has checked it
+        return static_cast<decltype(Last)>(up_to(static_cast<uint8_t>(Last)));
+    }
     bool flag() { return up_to(1) != 0; }
     // A name of a car or a part: they become file names, so nothing but letters, digits and underscores.
     std::string identifier(size_t limit) {

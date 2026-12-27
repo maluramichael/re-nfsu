@@ -18,6 +18,7 @@ public:
     PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request);
     // Liefert den Moduswechsel, wenn die Seiten durch sind.
     std::optional<ModeRequest> update(const frontend::ResultsKeys& keys, float dt);
+    void refresh() { flow_->refresh(); }  // the places have changed (race between games)
     const frontend::ResultsFlow* flow() const { return flow_.get(); }
     frontend::ResultsKeys point(const frontend::MenuPointer& pointer, const std::vector<frontend::Font>* fonts) {
         return flow_->point(pointer, fonts);

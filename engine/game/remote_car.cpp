@@ -7,14 +7,14 @@ namespace nfsu {
 namespace {
 
 // Speed.exe 1.4
-constexpr float kSilence = 4.0f;         // s without a message until the inputs are let go, 0x6b79b4
-constexpr float kWearOff = 0.1f;         // of the difference per step, 0x6b79b8
-constexpr float kBumpImpulse = 1.0f;     // a weaker push is not worth it, 0x700a58
-constexpr float kDeafPerAge = 1.05f;     // 0x6b79bc
+constexpr float kSilence = 4.0f;          // s without a message until the inputs are let go, 0x6b79b4
+constexpr float kWearOff = 0.1f;          // of the difference per step, 0x6b79b8
+constexpr float kBumpImpulse = 1.0f;      // a weaker push is not worth it, 0x700a58
+constexpr float kDeafPerAge = 1.05f;      // 0x6b79bc
 constexpr float kLongestDeafness = 1.0f;  // s, 0x6b79c4
 // Our own: further away than this the car jumps, for example because its owner was put back on the route.
-constexpr float kJump = 10.0f;         // m
-constexpr float kSmallestCos = 0.7f;   // of the angle between both directions
+constexpr float kJump = 10.0f;        // m
+constexpr float kSmallestCos = 0.7f;  // of the angle between both directions
 
 }  // namespace
 

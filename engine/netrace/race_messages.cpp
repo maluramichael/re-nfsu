@@ -10,10 +10,10 @@ namespace nfsu::netrace {
 namespace {
 
 // Limits of what a car can do, wide enough for everything that happens in a race.
-constexpr float kMaxCoordinate = 20000;    // m
-constexpr float kMaxSpeed = 250;           // m/s
-constexpr float kMaxSpin = 1000;           // angular momentum
-constexpr float kMaxWheelSpeed = 2000;     // rad/s
+constexpr float kMaxCoordinate = 20000;  // m
+constexpr float kMaxSpeed = 250;         // m/s
+constexpr float kMaxSpin = 1000;         // angular momentum
+constexpr float kMaxWheelSpeed = 2000;   // rad/s
 constexpr float kMaxRpm = 30000;
 constexpr float kMaxProgress = 200;  // laps
 constexpr float kMaxPoints = 1e8f;
@@ -98,7 +98,7 @@ void write(FieldWriter& w, const RacePlan& p) {
 void read(FieldReader& r, RacePlan& p) {
     p.track = r.u16();
     p.laps = r.up_to(kMaxLaps);
-    p.mode = static_cast<DriveMode>(r.up_to(static_cast<uint8_t>(DriveMode::Drift)));
+    p.mode = r.one_of<DriveMode::Drift>();
     p.reverse = r.flag();
     p.knockout = r.flag();
     p.difficulty = r.up_to(kMaxDifficulty);
@@ -141,7 +141,7 @@ void write(FieldWriter& w, const PlayerResult& p) {
 }
 
 void read(FieldReader& r, PlayerResult& p) {
-    p.ending = static_cast<Ending>(r.up_to(static_cast<uint8_t>(Ending::Disconnected)));
+    p.ending = r.one_of<Ending::Disconnected>();
     p.place = r.up_to(net::kMaxPlayers);
     p.time = r.u32();
     p.best_lap = r.u32();

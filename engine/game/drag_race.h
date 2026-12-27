@@ -49,6 +49,12 @@ struct DragCar {
     bool blocked = false;  // Gegner: keine Lücke voraus, er bremst
 };
 
+// What the statistics show of a car that drives in another game.
+struct DragShifts {
+    float top_speed = 0;  // m/s
+    int shifts = 0, perfect = 0;
+};
+
 class DragRace {
 public:
     // route und walls müssen das Objekt überleben.
@@ -70,6 +76,11 @@ public:
     void impact(size_t i, float impulse);
 
     const DragCar& car(size_t i) const { return cars_.at(i); }
+    void set_shifts(size_t i, const DragShifts& s) {
+        cars_.at(i).top_speed = s.top_speed;
+        cars_.at(i).shifts = s.shifts;
+        cars_.at(i).perfect = s.perfect;
+    }
     // Kopie dieses Rennens, in der Teilnehmer 0 das Auto v fährt: für Probefahrten mit der Spurwahl des Spiels
     // (autopilot/drag_planner). Das Original bleibt, wie es ist; v muss die Kopie überleben.
     DragRace with_player(Vehicle& v) const {

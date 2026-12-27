@@ -33,6 +33,7 @@ VehicleControls to_vehicle(const DriveControls& d) {
 
 std::vector<std::string> remote_names(const RaceSetup& setup) {
     std::vector<std::string> names;
+    names.reserve(setup.remotes.size());
     for (const RemoteEntry& e : setup.remotes) names.push_back(e.name);
     return names;
 }

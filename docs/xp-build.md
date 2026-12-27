@@ -78,7 +78,10 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]
          [-skipintro | -intro] [-movie <name>] [-language auto|English|German|...]
          [-autopilot | -showcase [-showcase-window x,y,b,h] [-showcase-speed 0.5..20] [-showcase-sound] [-showcase-hold] [-showcase-nomusic] | -showcase-record <video.mp4>]
+         [-net-host <players> | -net-join <ip[:port]>] [-net-port <n>] [-net-name <name>] [-net-line <ms>,<percent lost>]
 ```
+
+`-net-host 2` waits for one more player and then starts the race of `-track`, `-event`, `-laps`, `-reverse` and `-difficulty`; `-net-join <address>` takes part in it with the car of `-car`, `-paint`, `-rim` and `-tune` ([module-net.md](module-net.md#the-race)). While waiting, only the title of the window says what is going on. `-net-line 100,2` makes the own line worse on purpose: 100 ms for one way, 2 % of the packets lost.
 
 `-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Im Menü wählt man nach der Strecke das Auto (MU_QuickRaceCarSelect.fng über GarageMain.fng, Auto in 3D mit Frontend-Licht) und mit C die Stufen der neun Leistungspfade (MU_PerformanceStats.fng); Auto und Stufen gehen ins Rennen, die KI übernimmt die Stufen.
 

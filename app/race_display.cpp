@@ -12,7 +12,7 @@
 namespace nfsu::app {
 namespace {
 
-constexpr uint32_t kKnockedOutLabel = 0x5d82dba2, kFinishedLabel = 0xd4293449;
+constexpr uint32_t kKnockedOutLabel = 0x5d82dba2, kFinishedLabel = 0xd4293449, kDisconnectedLabel = 0xa7db717f;
 
 // Text of the car name (0x4c2a50): CAR_MODEL_NAME_<car>. The TIBURON has one text per region; which one the original
 // takes depends on the version of the game, here the European one (assumption).
@@ -35,11 +35,18 @@ hud::HudState::BoardRow RaceSession::board_row(int id, const std::string& car, b
     const CareerRun* run = request_.career && ctx_.career ? ctx_.career->run.get() : nullptr;
     const CareerEntrant* e = run && !human ? run->entrant(id) : nullptr;
     hud::HudState::BoardRow row;
-    row.name = human ? player_name(ctx_) : e ? e->name : car;
+    row.name = human ? player_name(ctx_) : e ? e->name : net_name(id, car);
     row.points = points;
     row.human = human;
     row.car_label = car_label(e ? e->car : car, hud_->language());
     return row;
+}
+
+// Names of the players in a race between games, else the car.
+std::string RaceSession::net_name(int id, const std::string& car) const {
+    if (!net_race_) return car;
+    const size_t racer = sim_->drift() ? size_t(id) : size_t(id - 100 + 1);
+    return sim_->racer(racer).name;
 }
 
 // Split time and leaderboard: gaps along the racing line (game/lap_time_table).
@@ -65,6 +72,8 @@ void RaceSession::add_race_info(hud::HudState& s) {
         // Racer +0x10, table 0x4a33f8. The other states exist only in drag and online races.
         if (r.knocked_out)
             row.status = kKnockedOutLabel;
+        else if (r.retired == kDisconnected)
+            row.status = kDisconnectedLabel;
         else if (r.finished)
             row.status = kFinishedLabel;
         else
@@ -108,7 +117,7 @@ void RaceSession::add_lap_info(hud::HudState& s) const {
     s.racers = int(race.racer_count());
     // Rennen +0x24 minus ausgeschiedene Fahrer (Zustand 3).
     for (size_t k = 0; k < race.racer_count(); ++k) s.racers -= race.racer(k).knocked_out ? 1 : 0;
-    s.countdown_begin = ticks(countdown_begin_);
+    s.countdown_begin = countdown_begin_ > 0 ? ticks(countdown_begin_) : hud::kNoTime;
     s.race_begin = race_begin_ > 0 ? ticks(race_begin_) : hud::kNoTime;
     s.countdown_step = race.config().countdown_step;
     s.wrong_way = me.wrong_way;
@@ -131,7 +140,11 @@ void RaceSession::add_drift_info(hud::HudState& s, const DriftScoring& d) const 
     // DriftGauge 0x4a7b00: |Schräglauf| in Grad, 0 bei Rückwärtsfahrt, höchstens 90.
     s.drift_angle = v.forward_speed() < 0 ? 0.0f : (std::min)(90.0f, std::fabs(v.slip_angle()) * 57.29578f);
     for (const DriftScore& r : d.leaderboard())
-        s.board.push_back(board_row(r.id, r.human ? sim_->racer(0).car : r.name, r.human, int(r.points)));
+        s.board.push_back(board_row(r.id,
+                                    r.human     ? sim_->racer(0).car
+                                    : net_race_ ? sim_->racer(size_t(r.id)).car
+                                                : r.name,
+                                    r.human, int(r.points)));
     s.position = d.player_place();
     s.racers = int(d.leaderboard().size());
 }

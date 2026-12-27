@@ -12,8 +12,8 @@ std::vector<StartPose> RaceSimulation::grid_between_games(const std::vector<Star
     for (const RemoteEntry& e : setup.remotes) starts.push_back(e.start);
     std::vector<int> places(starts.size());
     for (size_t i = 0; i < places.size(); ++i)  // gaps in the numbers do not count
-        places[i] = static_cast<int>(
-            std::count_if(starts.begin(), starts.end(), [&](int other) { return other < starts[i]; }));
+        places[i] =
+            static_cast<int>(std::count_if(starts.begin(), starts.end(), [&](int other) { return other < starts[i]; }));
     if (setup.mode == DriveMode::Drag) {
         const std::vector<int> slots = DragRace::grid_slots(static_cast<int>(starts.size()), false, setup.seed);
         for (int& p : places) p = slots[static_cast<size_t>(p)];
@@ -52,6 +52,10 @@ void RaceSimulation::set_remote_state(size_t racer, const RemoteState& state, fl
 
 void RaceSimulation::set_remote_points(size_t racer, float points) {
     if (drift_) drift_->set_points(static_cast<int>(racer), points);
+}
+
+void RaceSimulation::set_remote_shifts(size_t racer, const DragShifts& shifts) {
+    if (drag_) drag_->set_shifts(racer, shifts);
 }
 
 }  // namespace nfsu

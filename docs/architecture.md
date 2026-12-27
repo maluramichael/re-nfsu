@@ -26,6 +26,7 @@ A module only includes modules from the layers below it, or the ones named in it
 | Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist) | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, config (bindings), core |
+| Simulation | `engine/netrace` | A race between games: messages, common clock, places by the host; drives a `RaceSimulation` ([module-net.md](module-net.md#the-race)). `engine/game` knows nothing of the network | game, physics, net, core |
 | Drawing | `engine/gfx` | Direct3D 9 device, shaders, textures, car materials, UI rectangle | assets, core, anvil (scaling) |
 | Drawing | `engine/fx` | Particles, flares, speed blur | gfx, physics, assets, core |
 | Drawing | `engine/scene` | City streaming, car models, cameras | gfx, fx, physics, platform, assets, core |

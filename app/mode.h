@@ -28,6 +28,7 @@ namespace nfsu::app {
 
 class Display;
 class GameAudio;
+class NetPlay;
 struct CareerStore;
 
 // Was alle Modi teilen. Lebt so lange wie die Hauptschleife.
@@ -46,6 +47,8 @@ struct Context {
     // the copy a teleporter jump runs on, until the next menu. The {} keeps clang quiet about initializers that leave
     // it out.
     std::shared_ptr<CareerStore> sandbox{};  // NOLINT(readability-redundant-member-init)
+    // race between games (app/net_play.h), from the first wait until the next menu
+    std::shared_ptr<NetPlay> net{};  // NOLINT(readability-redundant-member-init)
 };
 
 struct ModeRequest {

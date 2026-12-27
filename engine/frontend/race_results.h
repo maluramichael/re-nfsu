@@ -65,6 +65,8 @@ public:
     // Etappe oder Event neu begonnen: die Punkte dieses Rennens werden nicht verbucht (0x4973d0).
     bool restarted() const { return restarted_; }
     std::optional<ResultsExit> update(const ResultsKeys& keys, float dt);
+    // Race between games: somebody else has finished, the page shows it.
+    void refresh();
     // Bar and "QUIT TO WINDOWS ?" of the pages; without them the pages have neither.
     void set_bar(const FengPackage* bar, const FengPackage* question) {
         bar_package_ = bar;
@@ -87,6 +89,7 @@ private:
     void make_bar();
     std::optional<ResultsExit> answer(const ResultsKeys& keys);
     void show_results();
+    void fill_results();
     void show_drag_stats(size_t racer);
     void show_standings();
     void show_menu();

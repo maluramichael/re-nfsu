@@ -168,6 +168,7 @@ public:
     void set_remote_state(size_t racer, const RemoteState& state, float age);
     void set_outcome(size_t racer, const RaceOutcome& outcome) { race_->set_outcome(racer, outcome); }
     void set_remote_points(size_t racer, float points);  // drift
+    void set_remote_shifts(size_t racer, const DragShifts& shifts);
     bool between_games() const { return race_->config().between_games; }
 
     const Race& race() const { return *race_; }
@@ -240,7 +241,8 @@ private:
         return i != 0 && (race_->racer(i).knocked_out || race_->racer(i).retired == kDisconnected);
     }
     bool can_crash(size_t i) const { return !race_->racer(i).finished && !racers_[i].remote; }
-    static std::vector<StartPose> grid_between_games(const std::vector<StartPose>& marks, const RaceSetup& setup);  // by racer
+    static std::vector<StartPose> grid_between_games(const std::vector<StartPose>& marks,
+                                                     const RaceSetup& setup);  // by racer
 
     TrackInfo info_;
     TrackData track_;

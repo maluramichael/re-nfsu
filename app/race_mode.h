@@ -22,6 +22,7 @@
 #include "gfx/texture_cache.h"
 #include "hud/hud.h"
 #include "mode.h"
+#include "netrace/net_race.h"
 #include "post_race.h"
 #include "scene/car_model.h"
 #include "scene/chase_camera.h"
@@ -48,6 +49,11 @@ public:
 
 private:
     void log_events();
+    // Race between games: joins this race to the connection, and one frame of it. Goes on in the pause menu and on the
+    // pages after the race, the others do not wait. Returns the seconds the race moved.
+    void start_net_race();
+    float update_net_race(const VehicleControls& controls, float dt);
+    float step_race(float dt);
     void update_status(float dt);
     void update_hud(float dt);
     // Parts of update_hud, race_display.cpp.
@@ -57,6 +63,7 @@ private:
     void add_drift_info(hud::HudState& s, const DriftScoring& d) const;
     void add_drag_info(hud::HudState& s, const DragRace& d) const;
     void add_map_info(hud::HudState& s) const;
+    std::string net_name(int id, const std::string& car) const;
     hud::HudState::BoardRow board_row(int id, const std::string& car, bool human, int points) const;
     // The mirror never shows the player's own car (0x5710a4), the other passes not from inside it (inside_car).
     enum class CarPass { World, Reflection, Mirror };
@@ -93,6 +100,7 @@ private:
     TextureCache textures_;
     std::unique_ptr<City> city_;
     std::unique_ptr<RaceSimulation> sim_;
+    std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr

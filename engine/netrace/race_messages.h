@@ -85,8 +85,8 @@ struct RaceTable {
 // Player to host: the complete table has arrived, the host may go.
 struct TableSeen {};
 
-using Message = std::variant<CarDescription, Entrant, RacePlan, Loaded, StartSignal, LapReport, FinishReport, RaceTable,
-                             TableSeen>;
+using Message =
+    std::variant<CarDescription, Entrant, RacePlan, Loaded, StartSignal, LapReport, FinishReport, RaceTable, TableSeen>;
 [[nodiscard]] std::vector<uint8_t> encode(const Message& message);
 [[nodiscard]] std::optional<Message> decode(const std::vector<uint8_t>& data);
 

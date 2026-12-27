@@ -16,8 +16,9 @@ bool same(const PlayerResult& a, const PlayerResult& b) {
 bool same(const RaceTable& a, const RaceTable& b) {
     if (a.complete != b.complete) return false;
     for (size_t i = 0; i < a.players.size(); ++i) {
-        if (a.players[i].has_value() != b.players[i].has_value()) return false;
-        if (a.players[i] && !same(*a.players[i], *b.players[i])) return false;
+        const std::optional<PlayerResult>&left = a.players[i], &right = b.players[i];
+        if (left.has_value() != right.has_value()) return false;
+        if (left && right && !same(*left, *right)) return false;
     }
     return true;
 }

@@ -1,6 +1,7 @@
 #include "netrace/net_game.h"
 
 #include <algorithm>
+#include <stdexcept>
 #include <utility>
 
 namespace nfsu::netrace {
@@ -15,8 +16,7 @@ constexpr uint32_t kStartPerLatency = 4;    // 0x6cce00
 NetGame::NetGame(net::DatagramTransport& transport, const HostSettings& settings, CarDescription car)
     : self_(net::kHostPlayer), own_car_(std::move(car)) {
     host_.emplace(transport, settings.info, settings.player_name);
-    joined(net::kHostPlayer, settings.player_name);
-    players_[net::kHostPlayer]->car = own_car_;
+    joined(net::kHostPlayer, settings.player_name, &own_car_);
 }
 
 NetGame::NetGame(net::DatagramTransport& transport, const net::NetAddress& host, const net::JoinRequest& request,
@@ -27,8 +27,12 @@ NetGame::NetGame(net::DatagramTransport& transport, const net::NetAddress& host,
 
 void NetGame::update(double now) {
     now_ = now;
-    if (!epoch_) epoch_ = now;
-    for (const net::SessionEvent& e : host_ ? host_->update(now) : client_->update(now)) handle(e);
+    if (!started_) epoch_ = now;
+    started_ = true;
+    if (host_)
+        for (const net::SessionEvent& e : host_->update(now)) handle(e);
+    if (client_)
+        for (const net::SessionEvent& e : client_->update(now)) handle(e);
     if (ended_ || !self_) return;
     if (host_) {
         start_when_loaded();
@@ -68,9 +72,12 @@ void NetGame::handle(const net::SessionEvent& event) {
     }
 }
 
-void NetGame::joined(uint8_t player, const std::string& name) {
+void NetGame::joined(uint8_t player, const std::string& name, const CarDescription* car) {
     if (plan_) return;  // too late for this race
-    players_.at(player).emplace().name = name;
+    NetPlayer& p = players_.at(player).emplace();
+    p.name = name;
+    if (car) p.car = *car;
+    p.described = car != nullptr;
     last_sent_.at(player) = 0;
 }
 
@@ -95,7 +102,9 @@ void NetGame::from_player(uint8_t player, const Message& message) {
     std::optional<NetPlayer>& p = players_.at(player);
     if (!p) return;
     if (const auto* car = std::get_if<CarDescription>(&message)) {
-        if (!plan_) p->car = *car;
+        if (plan_) return;
+        p->car = *car;
+        p->described = true;
     } else if (std::holds_alternative<Loaded>(message)) {
         p->loaded = true;
     } else if (std::holds_alternative<TableSeen>(message)) {
@@ -109,14 +118,11 @@ void NetGame::from_player(uint8_t player, const Message& message) {
 
 void NetGame::from_host(const Message& message) {
     if (const auto* entrant = std::get_if<Entrant>(&message)) {
-        if (plan_) return;
-        NetPlayer& p = players_.at(entrant->player).emplace();
-        p.name = entrant->name;
-        p.car = entrant->car;
+        joined(entrant->player, entrant->name, &entrant->car);
     } else if (const auto* plan = std::get_if<RacePlan>(&message)) {
-        if (plan_ || !players_.at(*self_)) return;
+        if (plan_ || !self_ || !players_.at(*self_)) return;
         for (std::optional<NetPlayer>& p : players_)
-            if (p && !p->car) p.reset();
+            if (p && !p->described) p.reset();
         plan_ = *plan;
     } else if (const auto* start = std::get_if<StartSignal>(&message)) {
         if (!start_) start_ = start->at;
@@ -133,7 +139,7 @@ void NetGame::handle_state(uint8_t player, const StatePacket& state) {
     last_sent_.at(player) = state.sent;
     last_received_.at(player) = ticks();
     // Once the start is fixed the clock must not move any more: every car would jump.
-    if (client_ && player == net::kHostPlayer && !start_) clock_.answer(state, state.echo.at(*self_), ticks());
+    if (client_ && self_ && player == net::kHostPlayer && !start_) clock_.answer(state, state.echo.at(*self_), ticks());
     if (state.car && plan_) events_.push_back({player, *state.car});
 }
 
@@ -151,21 +157,26 @@ void NetGame::send_state() {
     const std::vector<uint8_t> data = encode_state(packet);
     if (host_) {
         host_->send_state(data);
-    } else {
+    } else if (client_) {
         client_->send_state(data);
     }
 }
 
+uint8_t NetGame::number() const {
+    if (!plan_ || !self_) throw std::logic_error("Net race: nobody has announced one yet");
+    return *self_;
+}
+
 bool NetGame::ready() const {
     return std::all_of(players_.begin(), players_.end(),
-                       [](const std::optional<NetPlayer>& p) { return !p || p->car.has_value(); });
+                       [](const std::optional<NetPlayer>& p) { return !p || p->described; });
 }
 
 void NetGame::announce(const RacePlan& plan) {
     if (!host_ || plan_ || !ready()) return;
     host_->set_open(false);
     for (size_t i = 0; i < players_.size(); ++i)
-        if (const std::optional<NetPlayer>& p = players_[i]) send(Entrant{static_cast<uint8_t>(i), p->name, *p->car});
+        if (const std::optional<NetPlayer>& p = players_[i]) send(Entrant{static_cast<uint8_t>(i), p->name, p->car});
     send(plan);
     plan_ = plan;
 }
@@ -203,14 +214,21 @@ std::vector<NetGameEvent> NetGame::take_events() {
 void NetGame::send(const Message& message) {
     if (host_) {
         host_->send_message(encode(message));
-    } else if (!ended_) {
+    } else if (client_ && !ended_) {
         client_->send_message(encode(message));
     }
 }
 
+void NetGame::close() {
+    if (host_) host_->close();
+    if (client_) client_->close();
+}
+
 bool NetGame::everyone_knows_result() const {
-    for (size_t i = 0; i < players_.size(); ++i)
-        if (players_[i] && !players_[i]->gone && i != net::kHostPlayer && !knows_result_[i]) return false;
+    for (size_t i = 0; i < players_.size(); ++i) {
+        const std::optional<NetPlayer>& p = players_[i];
+        if (p && !p->gone && i != net::kHostPlayer && !knows_result_[i]) return false;
+    }
     return true;
 }
 

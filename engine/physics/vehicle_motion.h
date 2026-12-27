@@ -10,8 +10,8 @@ namespace nfsu {
 struct VehicleMotion {
     Vec3 position;  // centre of mass, m
     Vec3 forward{1, 0, 0}, left{0, 1, 0};
-    Vec3 velocity;                   // m/s
-    Vec3 spin;                       // angular momentum, the same car makes the same turn rate of it
+    Vec3 velocity;                       // m/s
+    Vec3 spin;                           // angular momentum, the same car makes the same turn rate of it
     std::array<float, 4> wheel_speed{};  // rad/s
     float rpm = 0;
     int gear = 0;  // -1 reverse, 0 neutral, 1..n

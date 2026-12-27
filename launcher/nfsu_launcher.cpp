@@ -371,6 +371,15 @@ void declare_driving_and_view(re::launcher::Model& model) {
     w.path("-profiles", "Profiles", PathKind::Folder);
 }
 
+void declare_net_race(re::launcher::Model& model) {
+    const Workshop w{model, "Race between games"};
+    w.whole("-net-host", "Host for players", {2, 4}).with_help("Waits until that many are there, then starts.");
+    w.add(Kind::Text, "-net-join", "Join host").with_help("Address of the host, for example 192.0.2.16.");
+    w.whole("-net-port", "Port", {1, 65535});
+    w.add(Kind::Text, "-net-name", "Player name");
+    w.add(Kind::Text, "-net-line", "Bad line").with_help("Delay in ms and percent lost, for example 100,2.");
+}
+
 void declare_test_runs(re::launcher::Model& model) {
     const Workshop w{model, "Test runs"};
     w.add(Kind::Check, "-background", "Background mode");
@@ -427,14 +436,15 @@ ui::Theme theme() {
 
 const std::vector<const char*>& one_time_switches() {
     // -autopilot and -showcase* start a run instead of the game, -autopilot-from/-to alone make the engine refuse.
-    static const std::vector<const char*> names = {"-background",     "-shot",
-                                                   "-shot-at",        "-quit",
-                                                   "-turbo",          "-autopilot",
-                                                   "-autopilot-from", "-autopilot-to",
-                                                   "-showcase",       "-showcase-window",
-                                                   "-showcase-speed", "-showcase-sound",
-                                                   "-showcase-hold",  "-showcase-nomusic",
-                                                   "-showcase-record"};
+    static const std::vector<const char*> names = {"-background",      "-shot",
+                                                   "-shot-at",         "-quit",
+                                                   "-turbo",           "-autopilot",
+                                                   "-autopilot-from",  "-autopilot-to",
+                                                   "-showcase",        "-showcase-window",
+                                                   "-showcase-speed",  "-showcase-sound",
+                                                   "-showcase-hold",   "-showcase-nomusic",
+                                                   "-showcase-record", "-net-host",
+                                                   "-net-join"};
     return names;
 }
 
@@ -462,6 +472,7 @@ void Launcher::declare() {
     model.add_page("workshop", "Workshop", kDeveloperPage);
     declare_direct_start(model);
     declare_driving_and_view(model);
+    declare_net_race(model);
     declare_test_runs(model);
 }
 

@@ -5,7 +5,7 @@ Two parts, both with our own protocols, not compatible with the original's onlin
 - **Lobby server** (`nfsu-lobby`): shows who hosts and introduces players to each other. It never carries race traffic.
 - **Connection between games**: the race itself runs directly between the players, over the internet by IP address or on the LAN.
 
-What is still open: the race over the connection (NFS-6441) and the menu with host list and lobby (NFS-6442). Nothing in the game starts a session yet.
+What is still open: the menu with host list and lobby (NFS-6442). Until then a race starts from the command line, see [The race](#the-race).
 
 # Games over the network
 
@@ -24,14 +24,14 @@ What this means for us: the engines do not have to run in step, so a slow comput
 |---|---|---|---|
 | Players | 4 | 0x73ddc0 to 0x73de20 | 4 |
 | Port | UDP 3658 | 0x6f1f3c | the same |
-| Positions per second | 10 | 0x6f3d8c, used in 0x547c60 | the caller decides (NFS-6441) |
+| Positions per second | 10 | 0x6f3d8c, used in 0x547c60 | the same (`NetGame`) |
 | Sign of life | every 1 s | 0x6b6328 (host), 0x6b631c (player) | the same |
 | Partner is lost after | 20 s without a packet | 0x6b632c (host), 0x6b6320 (player) | the same |
 | Gives up joining after | 10 s | 0x6b62e8, used in 0x54e141 | the same |
 
 The host numbers itself 0 and the others 1 to 3. The original draws the numbers at random (0x546cb0).
 
-### Notes for the race (NFS-6441)
+### Messages of the original
 
 Message types of the original, number = first byte (names at 0x6bd5b0, handler of the host 0x546e60, of the player 0x547e00). `R` is reliable, `U` is not; `SC` goes from the host to a player, `CS` the other way, `BI` both ways:
 
@@ -48,9 +48,76 @@ Message types of the original, number = first byte (names at 0x6bd5b0, handler o
 
 The host waits in state 1 until every player has reported state 3 (0x546b0a), and in state 4 until every one has reported state 6 (0x546a7d). Two seconds later it sets the start time with a margin for the slowest connection (0x5469aa) and goes to state 6. A position carries the time of its sender, an older one than the last is dropped (0x5470b4).
 
+## The race
+
+`engine/netrace` drives a `RaceSimulation` over a session. Circuit, sprint, knockout, drag and drift work, for two to four players.
+
+```
+nfsu -net-host 2 -track 1001 -event circuit -laps 2 -car RX7
+nfsu -net-join 192.0.2.16 -car CIVIC
+```
+
+### Common start
+
+1. Every player tells the host the car (model, paint, rims, parts, upgrade levels). When the wanted number is there, the host closes the game, sends all cars and the plan (track, mode, laps, seed), and everybody loads.
+2. Meanwhile the clocks are compared: every state packet carries the time of its sender, the host sends the time of a player's last packet back together with how long he held it. Half of the rest is the latency, as in the original (0x547130, 0x548090). The original corrects its clock after five differences in one direction; we take the fastest of at least eight answers, and the clock stands still once the start is fixed.
+3. When all have loaded, the host names the start: now + 2 s (0x6ccc00) + 0.25 s (0x6cc90c) + four times the longest latency (0x6cce00), set in 0x5469aa. Every game begins its countdown at that moment. In the tests the games start less than 0.02 s apart.
+
+A game that was held up catches up with the clock. Nobody can pause the race: in the pause menu it goes on without input. There is no slow motion, and Restart only closes the menu.
+
+The start places go by the number of the player. In drag they are dealt with the seed of the host, as 0x4b4610 does.
+
+### The other cars
+
+Ten times a second (0x6f3d8c) every game sends its own car: place, speed, direction, spin, wheel speeds, engine speed, gear, nitrous, pedals and steering, like the original (written in 0x4373d0), plus lap, progress and drift points. The receiver puts it into the car and drives it forward by the age of the packet (0x4375e0).
+
+- **In between** the car drives on with the last inputs. After 4 s without a packet they are let go (0x6b79b4, 0x437fa0).
+- **Differences** to what was on the screen wear off by 10 % per step (0x6b79b8, 0x438030). Above 10 m the car jumps (our own limit), for example when its owner was put back on the road.
+- **Contacts** are computed in every game for itself. After a push above 1.0 (0x700a58) new packets of that car are ignored for 1.05 times the latency, at most 1 s (0x6b79bc, 0x6b79c4), because its owner does not know of the push yet.
+- **Damage** in drag, laps and resets of a car are decided only by the game that drives it.
+
+With 100 ms delay and 2 % loss the car of the host is on average 0.1 to 0.5 m away from its place in the other game.
+
+The original moves the other cars with its simpler physics (MellowMover 0x4740d0), ours use the full one.
+
+### Laps, places, result
+
+A player reports every lap and the finish with the time of their own race (`MSG_R_BI_DRIVERFINISH` in the original, sent only by the game that drives the car, 0x43be30). The host sorts by these times, so a slow line costs no place, and sends the table to all after every change. Until the table is complete, places can still change. Every game shows the table of the host, so the results are the same.
+
+- **Drift** goes by points. The board has the players and no computer opponents (0x43de90, 0x43e0d3).
+- **Knockout:** the slowest of every lap is out. The host waits until the lap report of a driver has arrived or his car was seen later without the lap. There are as many laps as players less one, our own rule: offline there are always four cars.
+- **Checked by the host:** a finish needs all laps before it, and it counts once. The original checks laps and time in the same place (0x43be30).
+
+### Somebody leaves
+
+- **A player:** his car blinks and disappears, he is last with "Disconnected" (0x49d5b0, state 10). Who leaves after the finish keeps the place.
+- **The host:** the race is over for everybody who was not at the finish yet, except for the own car. Every game drives its race to the end alone and gives the places itself.
+
+### Assumptions
+
+No traffic and no computer opponents, because every game would compute them differently. The over-car switch has no effect.
+
+### Messages of the race
+
+`engine/netrace/race_messages.h`. Reliable, first byte = kind:
+
+| Kind | Direction | Content |
+|---|---|---|
+| 1 CarDescription | player to host | car, paint, rims, levels, parts |
+| 2 Entrant | host to all | number, name, car of a player |
+| 3 RacePlan | host to all | track, laps, mode, direction, knockout, difficulty, seed |
+| 4 Loaded | player to host | |
+| 5 StartSignal | host to all | time on the clock of the host |
+| 6 LapReport | player to host | lap, time since GO |
+| 7 FinishReport | player to host | how it ended, time, best lap, points, top speed, shifts |
+| 8 RaceTable | host to all | the same per player with the place, and whether it is complete |
+| 9 TableSeen | player to host | so the host knows when he can go |
+
+The state packet has the times for the clock and, while the race runs, the car. Times are in ticks of 0.00025 s, the clock of the original. Every number has a range; a packet with a value outside or not a number is dropped. Names of cars and parts take letters, digits and underscores only.
+
 ## Lag and lost packets
 
-- **States** (positions) are sent once and never repeated. They are numbered per player, only the newest counts. Moving the other cars between two states is part of the race (NFS-6441).
+- **States** (positions) are sent once and never repeated. They are numbered per player, only the newest counts. How the other cars move between two states: [The other cars](#the-other-cars).
 - **Messages** (joined, left, finish) arrive exactly once and in order. Each has a number, every packet carries the newest number received without a gap, and what is not confirmed goes out again after 0.2 s. A message that arrives too early waits for the missing one.
 - **Queue full** (256 unconfirmed messages): the connection ends with the reason "too slow".
 - **Leaving** is sent three times and not confirmed. If all three are lost, the timeout notices.
@@ -83,7 +150,7 @@ Everything received is untrusted:
 
 - Every reader checks length and range. Too short, too long, unknown or out of range: dropped without an answer.
 - A connection only listens to packets with its address **and** its 64-bit token.
-- A player can only speak for its own car: the host compares the number.
+- A player can only speak for its own car: the host compares the number. Plan, start and table are taken from the host only.
 - Limits: 10 packets per second and address for strangers, 100 per player at the host, 200 from the host at a player, 256 packets per frame.
 - Answers to strangers are never longer than the question (128 bytes), so a forged sender gains nothing.
 - A slot counts only once the player has answered with its token. Without that it is free again after 5 s.
@@ -109,7 +176,14 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 | Session of host and player | `engine/net/session.h`, `game_host.cpp`, `game_client.cpp` |
 | Hosts on the LAN | `engine/net/lan_search.*` |
 | UDP socket (Winsock 2 on XP, BSD sockets) | `engine/platform/udp_socket*` |
-| Tests, one with a second process | `tests/test_game_session.cpp`, `tests/net_peer/` |
+| Messages of the race and their checks | `engine/netrace/race_messages.*`, `field_codec.h` |
+| Joining, common clock, start | `engine/netrace/net_game.*`, `shared_clock.h` |
+| Places | `engine/netrace/race_referee.*` |
+| One race over the network | `engine/netrace/net_race.*`, `engine/game/race_simulation_remote.cpp`, `remote_car.*`, `engine/physics/vehicle_motion.*` |
+| Switches, waiting for players | `app/net_play.*`, `app/race_net.cpp` |
+| Bad line on purpose | `engine/netrace/bad_line.h` |
+| Tests of the connection, one with a second process | `tests/test_game_session.cpp`, `tests/net_peer/` |
+| Tests of the race, one with the whole program twice | `tests/test_race_messages.cpp`, `tests/test_net_race.cpp`, `tests/test_net_race_posix.cpp` |
 
 # Lobby server
 

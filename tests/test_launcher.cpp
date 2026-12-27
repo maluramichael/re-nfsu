@@ -189,7 +189,10 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
                                                           {"-turbo", "1"},
                                                           {"-movie", "THX_logo"},
                                                           {"-event-id", "6"},
-                                                          {"-overcar", "1.5,2"}};
+                                                          {"-overcar", "1.5,2"},
+                                                          {"-net-port", "4000"},
+                                                          {"-net-name", "Night Rider"},
+                                                          {"-net-line", "100,2"}};
     for (const auto& v : values) s.set(v.first, v.second);
     for (const re::launcher::Problem& p : s.app.problems(false)) check(false, p.text);
     const nfsu::app::Options o = parse_command_line(s.command_line());
@@ -203,6 +206,8 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     check(o.time_scale == 2.5f, "-speed 2,5 arrives as 2.5");
     check(o.turbo && o.movie == "THX_logo", "-turbo and -movie");
     check(o.event_id == 6, "-event-id");
+    check(o.net_port == 4000 && o.net_name == "Night Rider" && o.net_delay_ms == 100 && o.net_loss_percent == 2,
+          "-net-port, -net-name, -net-line");
     check(o.cam.size() == 5 && o.cam[2] == 3.5f && o.cam[4] == -10.0f, "-cam");
     check(o.keys.size() == 3 && o.keys[1] == "accept", "-keys");
     check(o.career_file == "C:\\With space\\save.txt" && o.shot_path == "a b.bmp", "paths with spaces");

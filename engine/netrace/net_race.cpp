@@ -30,8 +30,8 @@ Ending ending_of(const RacerStatus& racer) {
 }  // namespace
 
 RaceSetup make_race_setup(const NetGame& game) {
-    const RacePlan& plan = game.plan().value();
-    const uint8_t self = game.self().value();
+    const uint8_t self = game.number();
+    const RacePlan plan = game.plan().value_or(RacePlan{});
     RaceSetup s;
     s.track_id = plan.track;
     s.laps = plan.laps;
@@ -46,26 +46,22 @@ RaceSetup make_race_setup(const NetGame& game) {
         const std::optional<NetPlayer>& p = game.players()[i];
         if (!p) continue;
         if (i == self) {
-            s.player_car = p->car->car;
-            s.upgrades = p->car->upgrades;
+            s.player_car = p->car.car;
+            s.upgrades = p->car.upgrades;
         } else {
-            s.remotes.push_back({p->name, p->car->car, p->car->upgrades, static_cast<int>(i)});
+            s.remotes.push_back({p->name, p->car.car, p->car.upgrades, static_cast<int>(i)});
         }
     }
     return s;
 }
 
 NetRace::NetRace(NetGame& game, RaceSimulation& simulation)
-    : game_(game), simulation_(simulation), self_(game.self().value()) {
+    : game_(game), simulation_(simulation), self_(game.number()) {
     racers_[self_] = 0;
     size_t next = 1;
     for (const uint8_t player : player_numbers())
         if (player != self_) racers_.at(player) = next++;
-    if (game_.is_host()) {
-        const RaceConfig& config = simulation_.race().config();
-        referee_.emplace(RaceRules{simulation_.race().lap_target(), config.knockout, simulation_.drift() != nullptr},
-                         player_numbers());
-    }
+    if (game_.is_host()) referee_ = make_referee();
     game_.report_loaded();
 }
 
@@ -83,8 +79,8 @@ void NetRace::update() {
         report_own_race();
         send_own_car();
     }
-    if (game_.ended() && !referee_ && !table_.complete) go_on_alone();
-    if (referee_) judge();
+    if (game_.ended() && !referee_ && !table_.complete) referee_ = referee_for_one();
+    if (referee_) judge(*referee_);
 }
 
 void NetRace::advance() {
@@ -161,38 +157,51 @@ void NetRace::send_own_car() {
     game_.set_car({to_ticks(simulated_), to_ticks(simulation_.race().race_time()), simulation_.own_state()});
 }
 
-void NetRace::judge() {
+RaceReferee NetRace::make_referee() const {
+    const Race& race = simulation_.race();
+    return {{race.lap_target(), race.config().knockout, simulation_.drift() != nullptr}, player_numbers()};
+}
+
+void NetRace::judge(RaceReferee& referee) {
     const uint32_t now = to_ticks(simulation_.race().race_time());
     if (game_.is_host()) {
-        referee_->seen(self_, now, simulation_.race().racer(0).max_lap);
-        for (const uint8_t player : player_numbers())
-            if (game_.players().at(player)->gone) referee_->left(player, now);
+        referee.seen(self_, now, simulation_.race().racer(0).max_lap);
+        for (size_t i = 0; i < game_.players().size(); ++i) {
+            const std::optional<NetPlayer>& p = game_.players()[i];
+            if (p && p->gone) referee.left(static_cast<uint8_t>(i), now);
+        }
     }
-    if (!referee_->take_change()) return;
-    if (game_.is_host()) game_.send(referee_->table());
-    apply(referee_->table());
+    if (!referee.take_change()) return;
+    if (game_.is_host()) game_.send(referee.table());
+    apply(referee.table());
 }
 
 // The host is gone, and with him everybody whose race was still open. This game drives its race to the end.
-void NetRace::go_on_alone() {
-    const RaceConfig& config = simulation_.race().config();
-    referee_.emplace(RaceRules{simulation_.race().lap_target(), config.knockout, simulation_.drift() != nullptr},
-                     player_numbers());
+RaceReferee NetRace::referee_for_one() const {
+    RaceReferee referee = make_referee();
     const uint32_t now = to_ticks(simulation_.race().race_time());
     for (const uint8_t player : player_numbers()) {
         const std::optional<PlayerResult>& known = table_.players.at(player);
         if (known && known->ending != Ending::Running) {
-            referee_->adopt(player, *known);
+            referee.adopt(player, *known);
         } else if (player != self_) {
-            referee_->left(player, now);
+            referee.left(player, now);
         }
     }
-    for (const LapReport& lap : laps_) referee_->lap(self_, lap);
-    if (finish_) referee_->finish(self_, finish_->result);
+    for (const LapReport& lap : laps_) referee.lap(self_, lap);
+    if (finish_) referee.finish(self_, finish_->result);
+    return referee;
+}
+
+bool NetRace::take_table_change() {
+    const bool changed = table_changed_;
+    table_changed_ = false;
+    return changed;
 }
 
 void NetRace::apply(const RaceTable& table) {
     table_ = table;
+    table_changed_ = true;
     for (size_t player = 0; player < table.players.size(); ++player) {
         const std::optional<PlayerResult>& result = table.players[player];
         const std::optional<size_t> racer = racers_[player];
@@ -204,7 +213,9 @@ void NetRace::apply(const RaceTable& table) {
         outcome.knocked_out = result->ending == Ending::KnockedOut;
         outcome.retired = retired_reason(result->ending);
         simulation_.set_outcome(*racer, outcome);
-        if (*racer != 0) simulation_.set_remote_points(*racer, result->points);
+        if (*racer == 0) continue;
+        simulation_.set_remote_points(*racer, result->points);
+        simulation_.set_remote_shifts(*racer, {result->top_speed, result->shifts, result->perfect_shifts});
     }
 }
 

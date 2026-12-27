@@ -44,16 +44,30 @@ struct Game {
         }
     }
 
-    void load(const std::string& data) {
+    void load(const std::string& data, bool slides) {
         RaceSetup setup = make_race_setup(*net);
-        setup.autodrive = true;
+        setup.autodrive = !slides;
         simulation = std::make_unique<RaceSimulation>(data, setup);
         race = std::make_unique<NetRace>(*net, *simulation);
+        if (slides) slider = std::make_unique<AiDriver>(simulation->race().route());
     }
     void frame(double now) {
         if (gone) return;
         net->update(now + clock_ahead);
+        if (slider) slide();
         if (race) race->update();
+    }
+    // Follows the route and pulls the handbrake in bends, for drift points.
+    void slide() {
+        const VehicleState car = simulation->state_of(0);
+        const DriveControls d =
+            slider->update(car, static_cast<float>(kFrame), simulation->race().state() == RaceState::Running);
+        VehicleControls c;
+        c.throttle = d.throttle;
+        c.brake = d.brake;
+        c.steer = d.steer;
+        c.handbrake = car.speed() > 12 && std::fabs(d.steer) > 0.3f ? 1.0f : 0.0f;
+        simulation->set_player_controls(c);
     }
 
     net::NetAddress address;
@@ -63,10 +77,11 @@ struct Game {
     std::unique_ptr<NetGame> net;
     std::unique_ptr<RaceSimulation> simulation;
     std::unique_ptr<NetRace> race;
+    std::unique_ptr<AiDriver> slider;
 };
 
 struct Meeting {
-    Meeting(const std::string& data, size_t count, const RacePlan& plan) {
+    Meeting(const std::string& data, size_t count, const RacePlan& plan, bool last_one_slides = false) {
         network.delay = 0.1;
         network.loss = 0.02;
         for (size_t i = 0; i < count; ++i) games.push_back(std::make_unique<Game>(network, static_cast<uint8_t>(i)));
@@ -74,7 +89,7 @@ struct Meeting {
         games[0]->net->announce(plan);
         run(20, [&] { return all([](const Game& g) { return g.net->plan().has_value(); }); });
         check(all([](const Game& g) { return g.net->plan().has_value(); }), "everybody knows the plan");
-        for (const auto& g : games) g->load(data);
+        for (const auto& g : games) g->load(data, last_one_slides && g == games.back());
     }
 
     template <class Until>
@@ -142,9 +157,9 @@ void check_same_result(const Meeting& m, const std::string& mode) {
             const auto racer = g->race->racer_of(p);
             if (!racer) continue;
             const RacerStatus& s = g->simulation->race().racer(*racer);
-            check(s.finished && s.finish_place == int(g->race->table().players[p]->place) &&
-                      s.position == s.finish_place,
-                  mode + ": and the simulation has the places too");
+            check(
+                s.finished && s.finish_place == int(g->race->table().players[p]->place) && s.position == s.finish_place,
+                mode + ": and the simulation has the places too");
         }
     }
     const double mean = m.distance_sum / m.distance_count;
@@ -186,11 +201,19 @@ NFSU_TEST_DATA(net_race_drag) {
 }
 
 NFSU_TEST_DATA(net_race_drift) {
-    Meeting m(game_dir, 2, plan_of(1301, 1, DriveMode::Drift));
+    Meeting m(game_dir, 2, plan_of(1301, 3, DriveMode::Drift), true);
     m.run_to_the_end(400);
     check_same_result(m, "drift");
-    for (const auto& g : m.games)
-        check(g->simulation->drift()->leaderboard().size() == 2, "the board has the two players and nobody else");
+    check(m.games[0]->race->table().players[1]->points > 0, "the sliding car has points");
+    for (const auto& g : m.games) {
+        const auto board = g->simulation->drift()->leaderboard();
+        check(board.size() == 2, "the board has the two players and nobody else");
+        for (const DriftScore& s : board) {
+            const auto& table = g->race->table().players;
+            const size_t player = s.human ? *g->net->self() : 1 - *g->net->self();
+            check(s.points == table[player]->points, "with the points of the result: " + std::to_string(s.points));
+        }
+    }
 }
 
 NFSU_TEST_DATA(net_race_knockout) {

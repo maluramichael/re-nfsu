@@ -24,6 +24,31 @@ std::vector<int> int_list(const std::string& list) {
     return out;
 }
 
+// "100,2": 100 ms for one way and 2 % lost.
+void read_net_line(const std::string& text, Options& o) {
+    const size_t comma = text.find(',');
+    o.net_delay_ms = std::atof(text.c_str());
+    o.net_loss_percent = comma == std::string::npos ? 0 : std::atof(text.c_str() + comma + 1);
+    if (!(o.net_delay_ms >= 0 && o.net_delay_ms <= 1000 && o.net_loss_percent >= 0 && o.net_loss_percent <= 50))
+        throw std::runtime_error("-net-line takes 0..1000 ms and 0..50 percent\n" + std::string(usage()));
+}
+
+void check_net_options(const Options& o) {
+    if (o.net_host == 0 && o.net_join.empty()) return;
+    if (o.net_host != 0 && !o.net_join.empty())
+        throw std::runtime_error("-net-host and -net-join exclude each other\n" + std::string(usage()));
+    if (o.net_host != 0 && (o.net_host < 2 || o.net_host > 4))
+        throw std::runtime_error("-net-host takes 2..4 players\n" + std::string(usage()));
+    if (o.net_port < 0 || o.net_port > 65535)
+        throw std::runtime_error("-net-port takes 1..65535\n" + std::string(usage()));
+    if (o.event == "freerun") throw std::runtime_error("-event freerun has no net race\n" + std::string(usage()));
+    // Every game has to run as fast as the others.
+    if (o.fixed_dt > 0 || o.turbo || o.time_scale != 1 || o.autopilot || o.event_id >= 0)
+        throw std::runtime_error(
+            "-net-host and -net-join exclude -fixed-dt, -turbo, -speed, -autopilot and -event-id\n" +
+            std::string(usage()));
+}
+
 }  // namespace
 
 const char* usage() {
@@ -40,7 +65,9 @@ const char* usage() {
            "          [-overcar <power>[,<grip>]] [-autopilot [-autopilot-from <n>] [-autopilot-to <n>] | -showcase "
            "[-showcase-window x,y,w,h]\n"
            "          [-showcase-speed <n>] [-showcase-sound] [-showcase-hold] [-showcase-nomusic] | -showcase-record "
-           "<video.mp4>]";
+           "<video.mp4>]\n"
+           "          [-net-host <players> | -net-join <ip[:port]>] [-net-port <n>] [-net-name <name>] "
+           "[-net-line <ms>,<percent lost>]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -198,6 +225,16 @@ Options parse_options(int argc, char** argv) {
             o.career_file = value();
         else if (a == "-profiles")
             o.profile_dir = value();
+        else if (a == "-net-host")
+            o.net_host = std::atoi(value().c_str());
+        else if (a == "-net-join")
+            o.net_join = value();
+        else if (a == "-net-port")
+            o.net_port = std::atoi(value().c_str());
+        else if (a == "-net-name")
+            o.net_name = value();
+        else if (a == "-net-line")
+            read_net_line(value(), o);
         else if (a == "-event-id")
             o.event_id = std::atoi(value().c_str());
         else if (a == "-keys") {
@@ -271,6 +308,7 @@ Options parse_options(int argc, char** argv) {
     if (o.event != "circuit" && o.event != "sprint" && o.event != "knockout" && o.event != "freerun" &&
         o.event != "drag" && o.event != "drift")
         throw std::runtime_error("Unknown event type " + o.event + "\n" + usage());
+    check_net_options(o);
     return o;
 }
 

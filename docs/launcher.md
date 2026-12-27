@@ -54,6 +54,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | Workshop | Mode, Track, Car, Event, Laps, Opponents | `-mode`, `-track`, `-car`, `-event`, `-laps`, `-opponents` |
 | Workshop | Difficulty, Tuning, Traffic, Reverse, Paint, Rims, Career event | `-difficulty`, `-tune`, `-traffic`, `-reverse`, `-paint`, `-rim`, `-event-id` |
 | Workshop | AI drives, Over-car, Mute, Debug, Show collision walls | `-autodrive`, `-overcar`, `-mute`, `-debug`, `-walls` |
+| Workshop | Host for players, Join host, Port, Player name, Bad line | `-net-host`, `-net-join`, `-net-port`, `-net-name`, `-net-line` |
 | Workshop | Time scale, Camera, Menu keys, Movie, Save file, Profiles | `-speed`, `-cam`, `-keys`, `-movie`, `-career`, `-profiles` |
 | Workshop | Background mode, Screenshot to, at second, Quit after, Fixed time step, Turbo | `-background`, `-shot`, `-shot-at`, `-quit`, `-fixed-dt`, `-turbo` |
 | Workshop | Autopilot, from event, to event | `-autopilot`, `-autopilot-from`, `-autopilot-to` |

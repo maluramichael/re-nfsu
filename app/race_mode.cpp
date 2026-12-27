@@ -15,6 +15,7 @@
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "net_play.h"
 #include "platform/os.h"
 #include "platform/window.h"
 #include "quick_race_setup.h"
@@ -64,7 +65,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     const CarCatalog& catalog = *catalog_;
     RaceSetup setup;
     const CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
-    if (run) {
+    if (ctx.net) {
+        setup = netrace::make_race_setup(ctx.net->game());
+    } else if (run) {
         setup = career_race_setup(*run, request.levels, request.junkman);
     } else if (request.series) {
         setup = career_race_setup(*request.series, request.levels, request.junkman);
@@ -82,18 +85,18 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     // The computer drives with the aids on: its driving is tuned to them.
     computer_drives_ = opt.autodrive || opt.autopilot;
     setup.stability_control = chosen.stability_control || computer_drives_;
-    setup.over_car = {opt.over_power, opt.over_grip};  // Entwicklerschalter -overcar, nur Spielerauto
+    if (!ctx.net) setup.over_car = {opt.over_power, opt.over_grip};  // Entwicklerschalter -overcar, nur Spielerauto
     if (opt.autopilot && !opt.over_car_given) setup.over_car = autopilot_car(setup.mode);
     setup.tune = opt.tune;
     // -traffic geht vor Event und nfsu.ini; traffic = off lässt nur die Autos weg.
-    if (opt.traffic >= 0)
+    if (opt.traffic >= 0 && !ctx.net)
         setup.traffic_level = race_traffic_level(setup.traffic_level, setup.mode == DriveMode::Drift, opt.traffic);
-    setup.traffic_cars = opt.traffic >= 0 || ctx.settings.traffic;
+    setup.traffic_cars = !ctx.net && (opt.traffic >= 0 || ctx.settings.traffic);
     // Zufall (Startplätze im Drag 0x4b4610, Verkehr): Prüfläufe starten fest. Der Wert kommt nicht aus der Uhr
     // (core/frame_clock.h ist die einzige Zeitquelle).
     static uint32_t races = 0;
     const bool repeatable = opt.fixed_dt > 0 || !opt.shot_path.empty() || opt.quit_after > 0;
-    setup.seed = repeatable ? uint32_t(track_id_) : GetCurrentProcessId() * 31u + ++races;
+    if (!ctx.net) setup.seed = repeatable ? uint32_t(track_id_) : GetCurrentProcessId() * 31u + ++races;
     if (setup.mode == DriveMode::Drag) input_.set_automatic(false);  // im Drag immer Handschaltung (0x4b56ac)
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
     log_line("Rennen: Art %s, Schwierigkeit %d, Verkehrsstufe %d (%u Autos)", event_.c_str(), setup.difficulty,
@@ -106,16 +109,21 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         const SimRacer& r = sim_->racer(k);
         const bool human = k == 0;
-        const std::string paint = human && request.car == opt.car ? opt.paint
-                                  : human                         ? ""
-                                                                  : kOpponentPaints[(k - 1) % 3];
+        const netrace::CarDescription* net_car = ctx.net ? &ctx.net->car_of_racer(k) : nullptr;
+        const std::string paint = net_car                           ? net_car->paint
+                                  : human && request.car == opt.car ? opt.paint
+                                  : human                           ? ""
+                                                                    : kOpponentPaints[(k - 1) % 3];
+        const std::string rim = net_car ? net_car->rim : human && request.car == opt.car ? opt.rim : "";
         // Karrieregegner tragen Lack und Anbauteile ihres Presets.
         const CarPreset* preset = run && !human && k < run->entrants().size()
                                       ? find_car_preset(ctx.career->presets, run->entrants()[k].preset)
                                       : nullptr;
-        const CarPartChoices parts = human ? request.car_parts : preset ? preset->parts : CarPartChoices();
-        const CarAssembly assembly =
-            assemble(catalog, r.car, paint, human && request.car == opt.car ? opt.rim : "", parts);
+        const CarPartChoices parts = net_car  ? net_car->parts
+                                     : human  ? request.car_parts
+                                     : preset ? preset->parts
+                                              : CarPartChoices();
+        const CarAssembly assembly = assemble(catalog, r.car, paint, rim, parts);
         if (human && !parts.empty())
             log_line("Rennen: Spielerauto mit %u Optikteilen aus der Garage", unsigned(parts.size()));
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
@@ -154,7 +162,10 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     hud::apply_hud_options(chosen, hud_settings);
     hud_ = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_, hud_settings, ctx_.language.name);
     hud_->set_car(player.info().engine.max_rpm, player.info().engine.redline_rpm);
-    countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
+    if (ctx.net)
+        start_net_race();
+    else
+        countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
 
     add_input_sources();
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
@@ -227,8 +238,9 @@ void RaceSession::release_device_resources() {
 void RaceSession::log_events() {
     for (const RaceEvent& e : sim_->take_events()) {
         add_sound_event(sound_, e);
-        const char* who =
-            e.racer >= 0 && size_t(e.racer) < sim_->racer_count() ? sim_->racer(size_t(e.racer)).car.c_str() : "-";
+        const SimRacer* racer =
+            e.racer >= 0 && size_t(e.racer) < sim_->racer_count() ? &sim_->racer(size_t(e.racer)) : nullptr;
+        const char* who = !racer ? "-" : racer->name.empty() ? racer->car.c_str() : racer->name.c_str();
         switch (e.type) {
             case RaceEventType::Countdown:
                 log_line("Rennen: Countdown %d", e.value);
@@ -257,7 +269,9 @@ void RaceSession::log_events() {
                 break;
             case RaceEventType::Retired:
                 log_line("Rennen: %s ausgeschieden, %s", who,
-                         e.value == kDragBlownEngine ? "Motorschaden" : "Totalschaden");
+                         e.value == kDisconnected      ? "disconnected"
+                         : e.value == kDragBlownEngine ? "Motorschaden"
+                                                       : "Totalschaden");
                 break;
             case RaceEventType::Reset:
                 log_line("Rennen: %s zurückgesetzt auf (%.1f, %.1f, %.1f)", who, e.pose.position.x, e.pose.position.y,
@@ -335,6 +349,10 @@ void RaceSession::update_pause(float dt) {
             resume();
             break;
         case frontend::PauseAction::Restart:
+            if (net_race_) {
+                resume();  // nobody can start the race of the others again
+                break;
+            }
             request(request_);
             break;
         case frontend::PauseAction::Leave:
@@ -446,6 +464,7 @@ void RaceSession::update(float dt) {
             update_pause(dt);
         else
             update_results(dt);
+        if (net_race_) clock_ += update_net_race({}, dt);
         audio::RaceSoundInput silent;
         silent.paused = true;  // Fahrgeräusche schweigen, die Musik läuft weiter
         audio::EngineFrame engines;
@@ -473,15 +492,12 @@ void RaceSession::update(float dt) {
     }
     back_held_ = back;
 
-    // Zeitlupe der Sprung- und Crashkamera (0x42da40): die ganze Spielzeit läuft langsamer.
-    const float game_dt = dt * chase_->time_scale();
     controls_ = input_.controls();
-    sim_->set_player_controls(controls_);
-    sim_->update(game_dt, chase_->time_scale());
+    const float game_dt = step_race(dt);
     const float car_impact = sim_->take_player_impact();
     if (car_impact > 0) chase_->notify_vehicle_impact(car_impact);  // 0x465d00
     clock_ += game_dt;
-    log_events();
+    if (!net_race_) log_events();
 
     chase_->update(camera_target(), game_dt);
 
@@ -521,6 +537,16 @@ void RaceSession::update(float dt) {
     }
     update_hud(dt);
     update_status(dt);
+}
+
+// One frame of the race with the input of the player. Returns its length in game time.
+float RaceSession::step_race(float dt) {
+    if (net_race_) return update_net_race(controls_, dt);
+    // Zeitlupe der Sprung- und Crashkamera (0x42da40): die ganze Spielzeit läuft langsamer.
+    const float game_dt = dt * chase_->time_scale();
+    sim_->set_player_controls(controls_);
+    sim_->update(game_dt, chase_->time_scale());
+    return game_dt;
 }
 
 void RaceSession::update_status(float dt) {

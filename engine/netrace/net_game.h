@@ -16,7 +16,8 @@ namespace nfsu::netrace {
 
 struct NetPlayer {
     std::string name;
-    std::optional<CarDescription> car;
+    CarDescription car;
+    bool described = false;  // car is set
     bool loaded = false;
     bool gone = false;
     uint32_t latency = 0;  // ticks for one way
@@ -58,6 +59,8 @@ public:
     void announce(const RacePlan& plan);
     // Set once the host has announced the race and all cars are known.
     const std::optional<RacePlan>& plan() const { return plan_; }
+    // Our number for the time after the announcement. Throws std::logic_error before it.
+    uint8_t number() const;
     void report_loaded() { loaded_ = true; }
     // Seconds since the start signal, the same in every game. Negative before it.
     std::optional<double> race_clock() const;
@@ -66,12 +69,14 @@ public:
     std::vector<NetGameEvent> take_events();
     void send(const Message& message);
     void set_car(const StatePacket::Car& car) { car_ = car; }
+    // Leaves the game, the others see it at once.
+    void close();
     // Host: every player has seen the complete table or is gone, so nobody misses him.
     bool everyone_knows_result() const;
 
 private:
     void handle(const net::SessionEvent& event);
-    void joined(uint8_t player, const std::string& name);
+    void joined(uint8_t player, const std::string& name, const CarDescription* car = nullptr);
     void left(uint8_t player);
     void handle_message(uint8_t player, const Message& message);
     void from_player(uint8_t player, const Message& message);
@@ -80,7 +85,7 @@ private:
     void send_state();
     void send_loaded_when_ready();
     void start_when_loaded();
-    uint32_t ticks() const { return to_ticks(now_ - *epoch_) + 1; }  // 0 means "none"
+    uint32_t ticks() const { return to_ticks(now_ - epoch_) + 1; }  // 0 means "none"
 
     std::optional<net::GameHost> host_;
     std::optional<net::GameClient> client_;
@@ -97,8 +102,9 @@ private:
     bool loaded_ = false, told_loaded_ = false;
     std::optional<StatePacket::Car> car_;
     std::vector<NetGameEvent> events_;
-    std::optional<double> epoch_, last_state_;
-    double now_ = 0;
+    std::optional<double> last_state_;
+    bool started_ = false;
+    double epoch_ = 0, now_ = 0;
 };
 
 }  // namespace nfsu::netrace

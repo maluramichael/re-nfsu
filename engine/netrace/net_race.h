@@ -11,7 +11,8 @@
 
 namespace nfsu::netrace {
 
-// The race of the plan for this game: own car as racer 0, then the others by their numbers. NetGame::plan must be set.
+// The race of the plan for this game: own car as racer 0, then the others by their numbers. Throws std::logic_error
+// without a plan.
 // Computer opponents and traffic are left out, every game would compute them differently.
 [[nodiscard]] RaceSetup make_race_setup(const NetGame& game);
 
@@ -25,6 +26,10 @@ public:
 
     // What the host says about the race so far. Empty before the first message.
     const RaceTable& table() const { return table_; }
+    // true once after every change of the table.
+    [[nodiscard]] bool take_table_change();
+    // Seconds since the start signal, 0 before it. The race itself starts with its countdown there.
+    double simulated() const { return simulated_; }
     // Racer in the simulation of a player.
     std::optional<size_t> racer_of(uint8_t player) const { return racers_.at(player); }
 
@@ -34,8 +39,9 @@ private:
     void advance();
     void report_own_race();
     void send_own_car();
-    void judge();
-    void go_on_alone();
+    [[nodiscard]] RaceReferee make_referee() const;
+    void judge(RaceReferee& referee);
+    [[nodiscard]] RaceReferee referee_for_one() const;
     void apply(const RaceTable& table);
     std::vector<uint8_t> player_numbers() const;
     [[nodiscard]] PlayerResult own_result() const;
@@ -47,6 +53,7 @@ private:
     std::array<uint32_t, net::kMaxPlayers> newest_car_{};
     std::optional<RaceReferee> referee_;  // host, or a player whose host is gone
     RaceTable table_;
+    bool table_changed_ = false;
     std::vector<LapReport> laps_;  // own
     std::optional<FinishReport> finish_;
     double simulated_ = 0;  // s since the start signal

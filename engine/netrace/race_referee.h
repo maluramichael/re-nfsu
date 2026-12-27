@@ -10,8 +10,8 @@
 namespace nfsu::netrace {
 
 struct RaceRules {
-    int laps = 1;           // Race::lap_target
-    bool knockout = false;  // the last of every lap is out
+    int laps = 1;            // Race::lap_target
+    bool knockout = false;   // the last of every lap is out
     bool by_points = false;  // drift
 };
 

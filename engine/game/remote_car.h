@@ -27,7 +27,8 @@ public:
         controls_ = state.controls;
         age_ = age;
         car.set_motion(state.motion);
-        for (float left = age; left >= step; left -= step) drive();
+        const int steps = static_cast<int>(age / step);
+        for (int i = 0; i < steps; ++i) drive();
         keep_shown(car, shown);
     }
     // Before every step: brings the car closer to where it really is.

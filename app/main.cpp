@@ -36,6 +36,7 @@
 #include "menu_mode.h"
 #include "mode.h"
 #include "movie_mode.h"
+#include "net_play.h"
 #include "options.h"
 #include "platform/error_box.h"
 #include "platform/os.h"
@@ -58,7 +59,11 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
         log_line("Teleporter: back to the player's career");
         ctx.career = ctx.home_career;
     }
-    if (r.mode == "menu") return std::make_unique<MenuMode>(ctx, r);
+    if (r.mode == "menu") {
+        ctx.net.reset();
+        return std::make_unique<MenuMode>(ctx, r);
+    }
+    if (r.mode == "net") return std::make_unique<NetWaitMode>(ctx);
     if (r.mode == "race") {
         ModeRequest race = r;
         race.track = track;
@@ -104,6 +109,7 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     const Options& opt = ctx.options;
     // -event-id: ohne Menü und Filme ins Karriererennen.
     if (career_direct(opt)) return make_mode(ctx, start_career_direct(ctx));
+    if (net_play_wanted(opt)) return make_mode(ctx, {"net", opt.track, opt.reverse, false});
     // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
     const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
     if (!opt.movie.empty() || intro) {
@@ -299,6 +305,7 @@ int run(int argc, char** argv) {
             show_due -= float(steps) * kShowStep;
             step = kShowStep;
         }
+        if (ctx.net) ctx.net->update(now);
         const bool menu_open = internal_menu.frame(dt);  // offen: das Spiel steht
         if (menu_open) steps = 0;
         std::optional<ModeRequest> next = internal_menu.take_jump();  // Teleporter
