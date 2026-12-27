@@ -10,7 +10,7 @@ The launcher lies beside `nfsu.exe` (after the setup in `%LOCALAPPDATA%\Programs
 |---|---|
 | Title picture | `launcher/art/title.png`, a portrait view rendered by the engine without the HUD |
 | Name of the game | `launcher/art/lettering.png` on the title picture, `launcher/art/spine.png` on the spine of the settings pages; both cut from the game's loading screen |
-| Icon | `docs/images/icon.png` (`tools/make-icon.ps1`), `app/nfsu.ico` as the icon of the exe |
+| Icon | `docs/images/icon.png` (`tools/make_icon.py`), `app/nfsu.ico` as the icon of the exe |
 | Colours | `theme()`; the test `launcher_theme_is_readable` checks their contrast |
 
 The pictures and the icon are built into the exe. The Archivo fonts of anvil are too; `NOTICE` carries their license.

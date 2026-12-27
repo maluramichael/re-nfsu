@@ -1,4 +1,4 @@
-# NFSU-Engine. Bauen: pwsh -File tools/build.ps1 (Windows) bzw. tools/build-linux.sh / tools/build-mac.sh.
+# NFSU-Engine. Bauen: uv run --no-project python -I tools/build.py (Windows) bzw. tools/build-linux.sh / tools/build-mac.sh.
 # Windows XP baut mit Visual Studio 2022, Toolset v141_xp (C++17, Windows SDK 7.1A, XP SP3 als Mindestversion).
 # Renderer (D3D9/OPENGL) und Plattform sind getrennt wählbar; siehe docs/macos.md und docs/linux.md.
 cmake_minimum_required(VERSION 3.20)
@@ -27,10 +27,10 @@ if(WIN32 AND NFSU_RENDERER_RESOLVED STREQUAL "OPENGL")
   message(FATAL_ERROR "NFSU_RENDERER=OPENGL on Windows is not supported yet; use NFSU_RENDERER=D3D9")
 endif()
 
-# Windows: nur mit dem XP-Toolset v141_xp (Win32). Die Prüf-Builds von tools/check.ps1 (RE_CHECK, v143 mit Ninja) sind
+# Windows: nur mit dem XP-Toolset v141_xp (Win32). Die Prüf-Builds von tools/check.py (RE_CHECK, v143 mit Ninja) sind
 # die einzige Ausnahme. macOS (arm64, tools/build-mac.sh) und Linux bauen die Engine nativ mit SDL2 (docs/macos.md).
 if(WIN32 AND NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))
-  message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.ps1)")
+  message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.py)")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -47,14 +47,14 @@ endif()
 
 # Renderer compile definitions are attached to nfsu_engine in engine/CMakeLists.txt (PUBLIC), so they reach
 # app/tests/launcher but do not leak into third-party targets such as anvil.
-# Versionsnummer für Launcher und Setup (tools/build.ps1 -Version x.y.z, im Workflow Tag oder dev-<commit>).
+# Versionsnummer für Launcher und Setup (tools/build.py --version x.y.z, im Workflow Tag oder dev-<commit>).
 set(NFSU_VERSION "0.0.0" CACHE STRING "Versionsnummer von re-nfsu")
 add_compile_definitions(NFSU_VERSION="${NFSU_VERSION}")
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
 include(cmake/ReCheck.cmake)
 
 # Gemeinsamer Code der Nachbauten: anvil (https://github.com/maluramichael/anvil), immer auf einem festen Tag, nie auf
-# master. Tag anheben: uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "pwsh -File tools/build.ps1"
+# master. Tag anheben: uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"
 # (das Spiel hat kein ctest). Lokal live gegen einen Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>.
 # lobby_server/Dockerfile liest den Tag aus der FetchContent_Declare-Zeile.
 include(FetchContent)

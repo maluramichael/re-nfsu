@@ -6,7 +6,7 @@
 //                 [--scenario <datei>] [--list] [--help]
 //   nfsu_validate --merge [--out <ordner>]     führt alle <ordner>/results-*.tsv zu einem Bericht zusammen
 //
-// Parallel: tools/validate.ps1 startet n Instanzen mit --shard 0/n .. n-1/n und ruft danach --merge auf.
+// Parallel: tools/validate.py startet n Instanzen mit --shard 0/n .. n-1/n und ruft danach --merge auf.
 #include <windows.h>
 
 #include <algorithm>
@@ -95,7 +95,7 @@ Options parse_options(int argc, char** argv) {
     Options o;
     const std::string exe = exe_directory();
     // Neben der Exe liegt das Spiel (wie bei nfsu.exe), sonst die lokale Kopie .local/game neben .local/bin.
-    // Worktrees ohne eigene Kopie: tools/validate.ps1 übergibt -data mit der Kopie des Hauptarbeitsbaums.
+    // Worktrees ohne eigene Kopie: tools/validate.py übergibt -data mit der Kopie des Hauptarbeitsbaums.
     o.data_dir = file_exists(path_join(exe, "Tracks/TRACKB1001.lzc")) ? exe : path_join(parent_dir(exe), "game");
     o.out_dir = path_join(parent_dir(exe), "validate");                             // .local/bin -> .local/validate
     o.scenario_dir = path_join(parent_dir(parent_dir(exe)), "validate/scenarios");  // Quellbaum: validate/scenarios

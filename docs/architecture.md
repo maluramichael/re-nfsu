@@ -40,7 +40,7 @@ Two rules follow from the table:
 - `engine/game` and `engine/physics` never include drawing code. A whole race runs headless in the tests (`game/race_simulation.h`), and the career can be played through without a window.
 - Programs hold only glue: reading options, creating the window and device, wiring input to the simulation and the simulation to the renderers. Logic that two programs need lives in `engine/`.
 
-[anvil](https://github.com/maluramichael/anvil) is fetched by CMake (`FetchContent`) on a fixed tag; changes go into anvil, then the tag is raised with `tools/anvil_bump.py`. The format step of `tools/check.ps1` fails if the tag is not `vX.Y.Z`.
+[anvil](https://github.com/maluramichael/anvil) is fetched by CMake (`FetchContent`) on a fixed tag; changes go into anvil, then the tag is raised with `tools/anvil_bump.py`. The format step of `tools/check.py` fails if the tag is not `vX.Y.Z`.
 
 ## Data flow
 
@@ -102,7 +102,7 @@ Unattended runs never take focus, never go fullscreen and make no sound (`core/b
 
 ## Checks
 
-`pwsh -File tools/build.ps1` is the shipping build (`v141_xp`). `pwsh -File tools/check.ps1` checks the own code with the tools of Visual Studio 2022, in separate Ninja and v143 builds under `.local/build-check` (CMake variable `RE_CHECK`, binaries in `.local/bin-asan` and `.local/bin-leak`):
+`uv run --no-project python -I tools/build.py` is the shipping build (`v141_xp`). `uv run --no-project python -I tools/check.py` checks the own code with the tools of Visual Studio 2022, in separate Ninja and v143 builds under `.local/build-check` (CMake variable `RE_CHECK`, binaries in `.local/bin-asan` and `.local/bin-leak`):
 
 | Step | What it does |
 |---|---|

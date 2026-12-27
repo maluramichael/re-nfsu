@@ -103,7 +103,7 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 
 ## Prüfung (30.11.2026, Entwicklungsrechner)
 
-- `pwsh -File tools/build.ps1`: gebaut unter /W4 /WX, `nfsu_test` BESTANDEN. Fälle `effects_*`: Shader-Versionen, Unschärfeformel (60 m/s: t 0.35, Verschiebung 0.002625, Blendfaktor 133; 200 m/s: 0.65 / 248; Sonderkamera nach 5 Bildern), Filtervierecke, 90 Definitionen mit Schlüsseln und Kurven, Ausstoß (Stärke 1 bei Rate 1 = zwei Partikel, Gruppenwechsel je Träger, Zeitbetrieb 10/s), Leben und Steigen des Qualms, Qualmstärke nach 1 s (0.714 * 0.5), Scheingröße (1.44 m bei 10 m, Laterne 2.93 m), 425 Laternen in TRACKB1001.
+- `uv run --no-project python -I tools/build.py`: gebaut unter /W4 /WX, `nfsu_test` BESTANDEN. Fälle `effects_*`: Shader-Versionen, Unschärfeformel (60 m/s: t 0.35, Verschiebung 0.002625, Blendfaktor 133; 200 m/s: 0.65 / 248; Sonderkamera nach 5 Bildern), Filtervierecke, 90 Definitionen mit Schlüsseln und Kurven, Ausstoß (Stärke 1 bei Rate 1 = zwei Partikel, Gruppenwechsel je Träger, Zeitbetrieb 10/s), Leben und Steigen des Qualms, Qualmstärke nach 1 s (0.714 * 0.5), Scheingröße (1.44 m bei 10 m, Laterne 2.93 m), 425 Laternen in TRACKB1001.
 - Rennen 1001 mit `-autodrive` und vorübergehend eingebauter Integration, Bilder im Bilderordner (nicht im Repo):
   - `runde2-effects-reifenqualm.png`, `-reifenqualm-wand.png`: Qualm der durchdrehenden Räder (Spieler-Schlupf bis 48 m/s, Stärke bis 0.88).
   - `runde2-effects-unschaerfe-133kmh.png` (Auge rund 37 m/s, t 0.12, Blendfaktor 45: schwach, wie im Original bei diesem Tempo) und `-ohne-unschaerfe.png` (ungefähr gleiche Stelle, eigener Lauf mit MOTIONBLUR aus; die Läufe sind nicht bildgenau gleich).

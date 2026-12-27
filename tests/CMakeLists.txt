@@ -32,7 +32,7 @@ if(WIN32)
   # Konsolenprogramm, Subsystem-Version 5.01 für XP.
   set_target_properties(nfsu_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
 endif()
-# Prüf-Builds (tools/check.ps1): ASan (Schatten, Redzones, Quarantäne) und der Debug-Heap sprengen mit Spieldaten die
+# Prüf-Builds (tools/check.py): ASan (Schatten, Redzones, Quarantäne) und der Debug-Heap sprengen mit Spieldaten die
 # 2 GB Adressraum eines 32-Bit-Prozesses. Die Speichergrenze (NFSU_TEST_MEM_MB) gilt weiter.
 if(WIN32 AND RE_CHECK)
   set_property(TARGET nfsu_test APPEND_STRING PROPERTY LINK_FLAGS " /LARGEADDRESSAWARE")

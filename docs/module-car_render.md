@@ -79,7 +79,7 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 ## Prüfen
 
 ```
-pwsh -File tools/build.ps1                                   # nfsu_test mit car_render_*-Fällen
+uv run --no-project python -I tools/build.py                                   # nfsu_test mit car_render_*-Fällen
 $env:NFSU_CAR_RENDER_SHOTS = "<ordner>"; .local/bin/nfsu_test.exe <spielverzeichnis> car_render_screenshots
 $env:NFSU_CAR_CENSUS = "1"; .local/bin/nfsu_test.exe <spielverzeichnis> car_render_mesh_flag_census
 ```

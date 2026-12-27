@@ -4,7 +4,7 @@
 // Fälle bekommen das Spielverzeichnis als game_dir. Fälle, die Spieldaten brauchen, heißen NFSU_TEST_DATA(name):
 // ohne Spieldaten (GitHub-Build) werden sie als übersprungen gemeldet. Ebenso jeder Fall, der kein D3D9-Gerät
 // bekommt (no_device.h), dafür braucht der Fall selbst nichts zu tun.
-// Im Leck-Build (tools/check.ps1 -Only leak) läuft jeder Fall zweimal, er muss deshalb wiederholbar sein.
+// Im Leck-Build (tools/check.py --only leak) läuft jeder Fall zweimal, er muss deshalb wiederholbar sein.
 #include <string>
 #include <vector>
 

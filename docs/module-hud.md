@@ -114,6 +114,6 @@ Tastatur und Joystick lesen eine Belegungstabelle (`engine/config/bindings.h`, S
 
 | Prüfung | Ergebnis (30.11.2026, Entwicklungsrechner) |
 |---|---|
-| `pwsh -File tools/build.ps1` | baut unter `/W4 /WX`, `nfsu_test` BESTANDEN |
+| `uv run --no-project python -I tools/build.py` | baut unter `/W4 /WX`, `nfsu_test` BESTANDEN |
 | `nfsu_test hud_` | Formeln (Nadel, Turbo, Sinusreihe, Zifferblatt, Gang, Tempo, Schaltlicht), 12 Zeitformate, Countdown, Sprachtexte (KM/H, MPH, st, nd, GO, WRONG WAY, Race Over, ...), Widgetablauf (Maske, Nadel 129.5 Grad, 3 -> GO -> weg, FadeIn -> Blink -> FadeOut, Rennende), Kartenrahmen 1001, Beschneidung |
 | `NFSU_HUD_SHOT=<ordner> nfsu_test <spiel> hud_screenshots` | neun Bilder, siehe oben |

@@ -10,10 +10,10 @@ Building is done on Windows 10 or 11, it does not work on Windows XP itself. You
 - A Windows 10/11 SDK (for `fxc`, which compiles the shaders to vs/ps_2_0)
 
 ```
-pwsh -File tools/build.ps1     # configures Win32 / v141_xp, builds, runs the tests against .local/game
+uv run --no-project python -I tools/build.py     # configures Win32 / v141_xp, builds, runs the tests against .local/game
 ```
 
-The exes land in `.local/bin`: `nfsu.exe`, the launcher, the setup and `nfsu_test.exe`. Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files; `nfsu_test.exe .local/game <name>` runs one case. `pwsh -File tools/validate.ps1` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
+The exes land in `.local/bin`: `nfsu.exe`, the launcher, the setup and `nfsu_test.exe`. Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files; `nfsu_test.exe .local/game <name>` runs one case. `uv run --no-project python -I tools/validate.py` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
 
 A tag `v*` builds setup and launcher on GitHub and publishes a release.
 
@@ -34,7 +34,7 @@ The engine builds natively on Linux (gcc or clang, SDL2, OpenGL). There is no do
 
 ## Checks
 
-`pwsh -File tools/check.ps1` checks format, lint and the tests under AddressSanitizer, with `-Full` also for leaks; on macOS and Linux `sh tools/check.sh`. `uv run --no-project python -I tools/check_files.py` refuses game files and decompiled code.
+`uv run --no-project python -I tools/check.py` checks format, lint and the tests under AddressSanitizer, with `--full` also for leaks; on macOS and Linux `sh tools/check.sh`. `uv run --no-project python -I tools/check_files.py` refuses game files and decompiled code.
 
 ## Layout
 
@@ -55,11 +55,11 @@ More in [architecture.md](architecture.md).
 
 | Tool | For |
 |---|---|
-| `tools/try.ps1` | starts a freshly built feature straight at the spot it concerns, without menus (`pwsh -File tools/try.ps1 sprung`, a list without a name, one line per spot in `tools/try.txt`); with `-Shot` it runs invisibly and saves a screenshot to `.local/shots`. Test and background runs keep their window off screen and never take the focus; clicking its taskbar button moves it to the main screen, closing it sends it away again and the run goes on |
+| `tools/try.py` | starts a freshly built feature straight at the spot it concerns, without menus (`uv run --no-project python -I tools/try.py sprung`, a list without a name, one line per spot in `tools/try.txt`); with `--shot` it runs invisibly and saves a screenshot to `.local/shots`. Test and background runs keep their window off screen and never take the focus; clicking its taskbar button moves it to the main screen, closing it sends it away again and the run goes on |
 | `tools/autopilot.py` | plays the whole game, see the [manual](manual.md#autopilot) |
 | `tools/shots.py` | takes the gallery of the README again, list in `docs/images/shots.txt`; `uv run --no-project --with pillow python -I tools/shots.py` |
 | `tools/progress.py` | progress chart, [progress.md](progress.md) and the status block of the README |
 | `tools/xp_check.py` | finds imports Windows XP does not have |
-| `tools/make-icon.ps1` | draws the icon of `nfsu.exe` with its red "re" badge, so it is not mistaken for the original game. It uses nothing from the game |
+| `tools/make_icon.py` | draws the icon of `nfsu.exe` with its red "re" badge, so it is not mistaken for the original game. It uses nothing from the game |
 
 ![re-nfsu icon](images/icon.png)

@@ -1,4 +1,4 @@
-# Frisch Gebautes direkt anspielen: tools/try.ps1 (mit echter Maus und Tastatur oder unsichtbar mit -Shot).
+# Frisch Gebautes direkt anspielen: tools/try.py (mit echter Maus und Tastatur oder unsichtbar mit --shot).
 # name|Beschreibung|Schalter von nfsu.exe
 # Neues Merkmal gebaut: hier eine Zeile dazu.
 menue|Hauptmenü mit der Garagenszene|-mode menu

@@ -8,9 +8,6 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
-[*.{ps1,psm1}]
-indent_style = tab
-
 [*.{yml,yaml,json}]
 indent_size = 2
 

@@ -30,7 +30,7 @@ public:
 
 private:
     void snapshot(const Context& ctx, uint32_t event) const;
-    // Jede Stelle mit Rollwinkel über 45 Grad ins Log (#3994, tools/roll-spots.ps1).
+    // Jede Stelle mit Rollwinkel über 45 Grad ins Log (#3994, tools/roll_spots.py).
     void watch_roll(const autopilot::Scene& scene, float dt);
     // Jede Aufnahme der Sprungkamera ins Log, zum Ansehen im Video (#3993).
     void watch_jump_camera(const autopilot::Scene& scene);

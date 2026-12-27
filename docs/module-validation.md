@@ -1,6 +1,6 @@
 # Modul validation: Massenprüfung und Offscreen-Rendering
 
-Paket "validation". `nfsu_validate.exe` lädt jede Chunk-Datei der Installation mit den vorhandenen Lesern, rendert jedes Auto und jede Strecke offscreen in PNG-Bilder, führt Szenario-Dateien aus und schreibt einen Bericht (`report.html` mit Bildergalerie, Befunden und Zahlen, dazu `report.json`). Mehrere Instanzen teilen sich die Arbeit über `--shard i/n`, `tools/validate.ps1` startet sie parallel und führt die Ergebnisse zusammen.
+Paket "validation". `nfsu_validate.exe` lädt jede Chunk-Datei der Installation mit den vorhandenen Lesern, rendert jedes Auto und jede Strecke offscreen in PNG-Bilder, führt Szenario-Dateien aus und schreibt einen Bericht (`report.html` mit Bildergalerie, Befunden und Zahlen, dazu `report.json`). Mehrere Instanzen teilen sich die Arbeit über `--shard i/n`, `tools/validate.py` startet sie parallel und führt die Ergebnisse zusammen.
 
 ## Aufbau
 
@@ -16,16 +16,16 @@ Paket "validation". `nfsu_validate.exe` lädt jede Chunk-Datei der Installation 
 | `validate/stage` | Bühne: Stadt (mit Cache je STREAM-Datei), Route, Auto, Kamera, ein Bild zeichnen |
 | `validate/main.cpp` | Kommandozeile, Arbeitsplan, Szenario-Befehle, Ablauf, Bericht |
 | `validate/scenarios/*.txt` | Beispielszenarien (Rennstart 1001, Sprint-Kamerafahrt 1102, Drag 1301) |
-| `tools/validate.ps1` | n Instanzen parallel, Exitcodes als Befund, danach `--merge` |
+| `tools/validate.py` | n Instanzen parallel, Exitcodes als Befund, danach `--merge` |
 | `tests/test_validation.cpp` | Ergebnisformat, Scheiben, Parser, PNG-Prüfsummen, Bestand, Dateiprüfung gegen echte Dateien |
 
-Die D3D-freien Teile liegen unter `engine/validation`, damit `nfsu_test` sie ohne Änderung an `tests/CMakeLists.txt` erreicht. Nur `validate/` kennt D3D. `nfsu_validate.exe` kopiert sich per POST_BUILD selbst nach `.local/bin`, weil `tools/build.ps1` nur `nfsu.exe` und `nfsu_test.exe` kopiert. Geprüft mit `dumpbin`: Importe nur `d3d9.dll`, `KERNEL32.dll`, `USER32.dll`, Betriebssystem- und Subsystemversion 5.01, `/LARGEADDRESSAWARE`.
+Die D3D-freien Teile liegen unter `engine/validation`, damit `nfsu_test` sie ohne Änderung an `tests/CMakeLists.txt` erreicht. Nur `validate/` kennt D3D. `nfsu_validate.exe` kopiert sich per POST_BUILD selbst nach `.local/bin`, weil `tools/build.py` nur `nfsu.exe` und `nfsu_test.exe` kopiert. Geprüft mit `dumpbin`: Importe nur `d3d9.dll`, `KERNEL32.dll`, `USER32.dll`, Betriebssystem- und Subsystemversion 5.01, `/LARGEADDRESSAWARE`.
 
 ## Aufruf
 
 ```
-pwsh -File tools/build.ps1                     # baut auch nfsu_validate.exe
-pwsh -File tools/validate.ps1 [-Jobs 8]         # alles, parallel, Bericht nach .local/validate/report.html
+uv run --no-project python -I tools/build.py                     # baut auch nfsu_validate.exe
+uv run --no-project python -I tools/validate.py [--jobs 8]         # alles, parallel, Bericht nach .local/validate/report.html
 .local/bin/nfsu_validate.exe --only cars --filter RX7
 .local/bin/nfsu_validate.exe --scenario validate/scenarios/rennstart_1001.txt
 .local/bin/nfsu_validate.exe --list --shard 2/8 # zeigt, was Scheibe 2 von 8 tun würde
@@ -36,7 +36,7 @@ Optionen: `-data <spiel>` (Standard: Exe-Ordner, sonst `game` neben dem Exe-Ordn
 
 Arbeitsschritte: `file:<pfad>` je Chunk-Datei, `car:<ordner>` je `Cars/*/GEOMETRY.BIN`, `track:<id>` je `Tracks/TRACKB<id>.lzc`, `scenario:<name>` je `*.txt` im Szenario-Ordner. Schritt k gehört Scheibe k mod n; gefiltert wird vorher, damit jede Scheibe dieselbe Liste sieht.
 
-Fehler in Modulen dürfen den Lauf nicht anhalten: `SetErrorMode` ohne Fehlerdialoge, jeder Schritt in `try`, jeder Leser in der Dateiprüfung für sich. Stürzt eine Instanz trotzdem ab, steht in ihrer Ergebnisdatei ein `begin` ohne `end`; der Bericht macht daraus einen Fehler, `validate.ps1` ergänzt Exitcode und erste Zeile von stderr.
+Fehler in Modulen dürfen den Lauf nicht anhalten: `SetErrorMode` ohne Fehlerdialoge, jeder Schritt in `try`, jeder Leser in der Dateiprüfung für sich. Stürzt eine Instanz trotzdem ab, steht in ihrer Ergebnisdatei ein `begin` ohne `end`; der Bericht macht daraus einen Fehler, `validate.py` ergänzt Exitcode und erste Zeile von stderr.
 
 ## Szenario-Format
 
@@ -79,7 +79,7 @@ Erweiterungspunkte: neue Szenario-Befehle über `ScenarioRunner::add_command` (E
 
 ## Lauf über alle Daten (30.11.2026, Entwicklungsrechner)
 
-`pwsh -File tools/validate.ps1 -Jobs 8`: 10 bis 11 s; eine Instanz allein: 55 s, gleiche Zahlen.
+`uv run --no-project python -I tools/validate.py --jobs 8`: 10 bis 11 s; eine Instanz allein: 55 s, gleiche Zahlen.
 
 | Zahl | Wert |
 |---|---|

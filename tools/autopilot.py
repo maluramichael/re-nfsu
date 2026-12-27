@@ -9,12 +9,14 @@
                                        PATH), next to it a .txt with commit, duration and helps
 
 Windows, macOS and Linux. Run it before a push; it needs the game data, so it does not run on GitHub. No visible
-window, no focus, no sound. Build first (tools/build.ps1, build-mac.sh or build-linux.sh). Log and profile are in
+window, no focus, no sound. Build first (tools/build.py, build-mac.sh or build-linux.sh). Log and profile are in
 .local/autopilot/, with --record in .local/video/. With --record the game and ffmpeg may use 4096 MB each
 (NFSU_TEST_MEM_MB changes it; x264 fails with 1536 MB).
 
 Exit 0: goal reached with no help except the over-car. Otherwise 1 (check), 2 (stuck), 124 (time limit).
 """
+from __future__ import annotations
+
 import argparse
 import csv
 import os
@@ -26,9 +28,9 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-PROGRAM = {"win32": ".local/bin/nfsu.exe", "darwin": ".local/build-mac/app/nfsu"}.get(
-    sys.platform, ".local/build-linux/app/nfsu")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from machine import PROGRAM, REPO, game_folder, git, minimised
+
 CHECK_S = 30  # between two looks at the time limit and the screen saver
 
 
@@ -40,19 +42,6 @@ def problems(result: str, part: bool) -> list[str]:
     if not part:
         found += [f"{goal} nicht erreicht" for goal in ("Finale", "Abspann") if f"{goal} ja" not in result]
     return found
-
-
-def game_folder() -> Path:
-    """.local/game here or in the main work tree, else NFSU_GAME_DIR, else ~/Games/nfsu like the build scripts."""
-    git = subprocess.run(["git", "-C", REPO, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                         capture_output=True, encoding="utf-8")
-    main = Path(git.stdout.strip()).parent if git.returncode == 0 else REPO
-    places = [REPO / ".local/game", main / ".local/game",
-              Path(os.environ.get("NFSU_GAME_DIR") or Path.home() / "Games/nfsu")]
-    for place in places:
-        if place.is_dir():
-            return place
-    sys.exit("no game data, looked in: " + ", ".join(map(str, places)))
 
 
 class Awake:
@@ -103,14 +92,10 @@ class Awake:
 def play(command: list[str], folder: Path, limit_s: float) -> int | None:
     """Exit code of the game, None after the time limit."""
     env = {**os.environ, "NFSU_BACKGROUND": "1"}
-    extra = {}
-    if sys.platform == "win32":
-        info = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=7)  # minimised, no focus
-        extra["startupinfo"] = info
-    else:
+    if sys.platform != "win32":
         env.setdefault("SDL_AUDIODRIVER", "dummy")
     end = time.monotonic() + limit_s
-    game = subprocess.Popen(command, cwd=folder, env=env, **extra)
+    game = subprocess.Popen(command, cwd=folder, env=env, **minimised())
     awake = None
     try:
         awake = Awake(game.pid)
@@ -143,10 +128,8 @@ def options(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main() -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     o = options()
-    program = (o.bin.resolve() / Path(PROGRAM).name) if o.bin else REPO / PROGRAM
+    program = o.bin.resolve() / PROGRAM.name if o.bin else PROGRAM
     if not program.is_file():
         sys.exit(f"{program} is missing, build first (docs/building.md)")
     game = o.game.resolve() if o.game else game_folder()
@@ -169,8 +152,7 @@ def main() -> int:
         command += ["-autopilot-to", str(o.to)]
     video = commit = None
     if o.record:
-        commit = subprocess.run(["git", "-C", REPO, "rev-parse", "--short", "HEAD"], capture_output=True, encoding="utf-8",
-                                check=True).stdout.strip()
+        commit = git("rev-parse", "--short", "HEAD") or sys.exit("git names no commit for the video")
         o.record.mkdir(parents=True, exist_ok=True)
         video = o.record.resolve() / f"{stamp[:8]}-re-nfsu-{commit}.mp4"
         command += ["-showcase-record", str(video), "-showcase-nomusic"]

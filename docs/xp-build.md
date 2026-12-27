@@ -31,7 +31,7 @@ Wo die Notizen nicht reichen, liegt das komplette Ghidra-Dekompilat im Klon (`ce
 
 ## Technik
 
-- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A. Mindestversion 5.01 (XP). Bauen: `pwsh -File tools/build.ps1`.
+- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A. Mindestversion 5.01 (XP). Bauen: `uv run --no-project python -I tools/build.py`.
 - Grafik: Direct3D 9 (`d3d9.dll`, auf XP mit DirectX 9.0c vorhanden). Kein D3DX: Matrizen und Texturladen selbst, DXT1/3/5 direkt als `D3DFMT_DXT*`.
 - Eingabe: Win32-Tastaturnachrichten hinter `InputSource` (`game/player_input`), DirectInput 8 für Lenkräder und Pads kommt als zweite Quelle.
 - Ton: DirectSound 8 (`DSOUND.dll`, nur Ordinal 11 = `DirectSoundCreate8`), eigener Mischer.
@@ -66,7 +66,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `validate/` | `nfsu_validate.exe`: Offscreen-Rendering aller Autos und Strecken, Szenarien, Bericht | `module-validation.md` |
 | `shaders/` | HLSL-Nachbauten der Original-Effekte (car, world*, filter, particle, flat), beim Bauen mit fxc zu vs/ps_2_0 | |
 | `tests/` | `nfsu_test.exe`: alle Leser und Module gegen die echten Dateien | |
-| `tools/` | `build.ps1`, `validate.ps1`, `shots.py` (Galerie) | |
+| `tools/` | `build.py`, `validate.py`, `shots.py` (Galerie) | |
 
 ## nfsu.exe
 
@@ -107,7 +107,7 @@ Gleiches Verhalten wie in den anderen Nachbauten (re-playbook HANDBUCH.md Abschn
 - **Ränder:** Das Menü liegt ganz im 4:3-Rechteck, auch das Auto der Autowahl (Viewport auf den sichtbaren Teil, Sichtwinkel im Verhältnis kleiner). Außen unscharf (sichtbarer Teil über 160x120 auf 32x24 verkleinert, gestreckt, mit Grau 96 abgedunkelt) oder schwarz (`engine/gfx/border_fill.*`, eigene Festlegung wie re-sacredgold). Im Rennen gibt es keine Ränder.
 - **Maus:** Im Rennen (nicht in Pause und Ergebnis) bleibt der Zeiger in der Zeichenfläche (`ClipCursor`, je Bild neu) und ist dort ausgeblendet (`WM_SETCURSOR`). Frei in Menü und Ansichten, bei Alt-Tab, Verkleinern und Fokusverlust (`Window::set_mouse_capture`, `Mode::captures_mouse`).
 - **nfsu.ini** neben der Exe: `window` (Modus beim Start), `fullscreen` (wohin Alt+Enter schaltet), `width`/`height` (Fenster), `integer`, `borders`, `skip_intro` (Intro-Filme überspringen, Vorgabe 1; Schalter `-skipintro` bzw. `-intro`), `language` (Texte, Sprache und Filme, Vorgabe `auto`; Schalter `-language`, [manual.md](manual.md#language)). Das Lesen und Schreiben liegt in `engine/config/settings.cpp`, unbekannte Schlüssel bleiben erhalten. Das Spiel schreibt die Anzeigewerte beim Umschalten und Beenden. Mit `skip_intro = 0` läuft vor dem Menü der Vorspann (`module-movies.md`). Ohne Datei: Fenster mit dem größten Vielfachen von 640x480, das auf die Arbeitsfläche passt (1080p: 1280x960). Die Kommandozeile geht vor.
-- **Hintergrundmodus** (`NFSU_BACKGROUND=1`, `-background`, immer bei `-shot` und `-quit`; `engine/core/background.h`): Fenster minimiert ohne Fokus (D3D9 zeichnet in den Bildpuffer weiter, `-shot` liest ihn; Moduswechsel über `SetWindowPlacement`, nie `SW_RESTORE`), kein Vollbild, Alt+Enter wirkungslos, Maus nie eingefangen, kein Ton, keine Meldungsfenster, `nfsu.ini` weder gelesen noch geschrieben (Fenster 1024x768, Oberfläche nicht ganzzahlig, damit Testbilder gleich bleiben). `tools/build.ps1` setzt ihn für `nfsu_test`.
+- **Hintergrundmodus** (`NFSU_BACKGROUND=1`, `-background`, immer bei `-shot` und `-quit`; `engine/core/background.h`): Fenster minimiert ohne Fokus (D3D9 zeichnet in den Bildpuffer weiter, `-shot` liest ihn; Moduswechsel über `SetWindowPlacement`, nie `SW_RESTORE`), kein Vollbild, Alt+Enter wirkungslos, Maus nie eingefangen, kein Ton, keine Meldungsfenster, `nfsu.ini` weder gelesen noch geschrieben (Fenster 1024x768, Oberfläche nicht ganzzahlig, damit Testbilder gleich bleiben). `tools/build.py` setzt ihn für `nfsu_test`.
 - **Automatische Tests** (`tests/test_display.cpp`, re-playbook HANDBUCH.md Abschnitt 22, unsichtbare Fenster, Eingaben per PostMessage, nie ClipCursor, nie exklusives Vollbild, synthetischer Inhalt ohne Spieldaten): `display_scale_table` (Faktortabelle mit 10-%-Regel und 25-%-Grenze), `display_window_modes` (Stil, Lage gleich rcMonitor, zurück mit alter Zeichenfläche, Moduswahl ohne Wechsel), `display_alt_enter_and_keys` (einmal umschalten, gehalten nicht, Enter keine Taste, WM_SYSCHAR verschluckt, Enter allein bleibt Taste, Fokusverlust löscht alle Tasten), `display_mouse_capture_decision` (Mausfang als reine Entscheidung `Window::capture_decision`, frei beim Ziehen), `display_borders` (Bildkante bei x=320, unscharf getönt und dunkler, schwarz 0), `display_device_reset` (Textur nach Reset im Bild), `display_background_foreground` (Vordergrund unverändert). Schrift: `frontend_glyph_uv` (alle 985 Zeichen: Abgriffe nur auf Glyphe und leerem Rand). Nicht zutreffend: Maus zurückrechnen, Mausrad, Kamera mit der Maus (die Oberfläche hat keine Maus). Nur von Hand prüfbar: exklusives Vollbild am echten Monitor, XP.
 
 ## Bildreihenfolge im Rennen

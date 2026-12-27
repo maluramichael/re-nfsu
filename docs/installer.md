@@ -11,7 +11,7 @@ Ein Win32-Programm mit einem englischen Dialog (`HANDBUCH.md` Abschnitt 2), geba
 3. Installieren nach `%LOCALAPPDATA%\Programs\re-nfsu`, ohne Adminrechte: `nfsu.exe`, `re-nfsu-launcher.exe`, `LICENSE.txt` und `NOTICE.txt` (Apache-2.0 und Nennung des Urhebers, #3637), eine Kopie des Setups, Verknüpfung "re-nfsu" auf den Launcher im Startmenü und auf Wunsch auf dem Desktop, Apps-Eintrag unter `HKCU\...\Uninstall\re-nfsu` (Wert `GameDir` merkt den Spielordner). Der Ordner des Spiels wird nur gelesen.
 4. Deinstallieren (Knopf im Setup oder Apps-Eintrag): Engine, Launcher, `LICENSE.txt`, `NOTICE.txt`, Setup-Kopie, Logs, Verknüpfungen und Apps-Eintrag weg. `nfsu.ini`, `launcher.ini`, der Ordner `nfsu-profiles` mit den Spielerprofilen und ein alter Spielstand `nfsu-career.txt` bleiben, dann bleibt auch der Ordner. Die Setup-Kopie löscht sich über ein kurz wartendes `cmd`.
 
-Still: `re-nfsu-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninstall`. Protokoll immer in `%TEMP%\re-nfsu-setup.log`. Versionsnummer: `pwsh -File tools/build.ps1 -Version 0.1.0`.
+Still: `re-nfsu-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninstall`. Protokoll immer in `%TEMP%\re-nfsu-setup.log`. Versionsnummer: `uv run --no-project python -I tools/build.py --version 0.1.0`.
 
 | Exitcode | Bedeutung |
 |---|---|

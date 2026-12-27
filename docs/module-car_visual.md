@@ -151,6 +151,6 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 ## Prüfen
 
 ```
-pwsh -File tools/build.ps1                     # nfsu_test mit car_*-Fällen
+uv run --no-project python -I tools/build.py                     # nfsu_test mit car_*-Fällen
 $env:NFSU_CAR_SHOTS = "<ordner>"; .local/bin/nfsu_test.exe <spielverzeichnis> car_model_screenshots
 ```

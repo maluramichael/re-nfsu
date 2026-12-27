@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- Own drawing, no assets from the game: the motif of tools/make-icon.ps1 (asphalt tile, neon "U" with speed lines, red "re" badge) on the 824 px tile of macOS. -->
+  <!-- Own drawing, no assets from the game: the motif of tools/make_icon.py (asphalt tile, neon "U" with speed lines, red "re" badge) on the 824 px tile of macOS. -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2e3448"/>

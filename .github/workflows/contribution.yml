@@ -17,6 +17,7 @@ jobs:
           fetch-depth: 0
       - run: python3 -I tools/test_check_files.py
       - run: python3 -I tools/test_autopilot.py
+      - run: python3 -I tools/test_tools.py
       - run: python3 -I tools/check_files.py "$BASE..$HEAD"
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
