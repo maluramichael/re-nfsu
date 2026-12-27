@@ -120,6 +120,10 @@ public:
     explicit TrackMapRenderer(GfxDevice* device);
 #if !NFSU_D3D9
     ~TrackMapRenderer();
+    TrackMapRenderer(const TrackMapRenderer&) = delete;
+    TrackMapRenderer& operator=(const TrackMapRenderer&) = delete;
+    TrackMapRenderer(TrackMapRenderer&&) = delete;
+    TrackMapRenderer& operator=(TrackMapRenderer&&) = delete;
 #endif
     void draw(const TrackMapView& view, const HudState& state, const TextureCache& textures, uint32_t map_texture,
               const ScreenRect& screen);

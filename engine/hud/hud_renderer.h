@@ -23,6 +23,10 @@ public:
 #else
     explicit HudRenderer(GfxDevice* device);
     ~HudRenderer();
+    HudRenderer(const HudRenderer&) = delete;
+    HudRenderer& operator=(const HudRenderer&) = delete;
+    HudRenderer(HudRenderer&&) = delete;
+    HudRenderer& operator=(HudRenderer&&) = delete;
 #endif
     void draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area);
 

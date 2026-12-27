@@ -40,6 +40,10 @@ public:
     explicit FengRenderer(GfxDevice* device);
 #if !NFSU_D3D9
     ~FengRenderer();
+    FengRenderer(const FengRenderer&) = delete;
+    FengRenderer& operator=(const FengRenderer&) = delete;
+    FengRenderer(FengRenderer&&) = delete;
+    FengRenderer& operator=(FengRenderer&&) = delete;
 #endif
 
     void draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen);

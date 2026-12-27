@@ -23,6 +23,10 @@ public:
 
     WorldPack();
     ~WorldPack();
+    WorldPack(const WorldPack&) = delete;
+    WorldPack& operator=(const WorldPack&) = delete;
+    WorldPack(WorldPack&&) = delete;
+    WorldPack& operator=(WorldPack&&) = delete;
 
     // Appends a model's vertices and rebased indices to the CPU-side pack. The model must stay alive.
     void add(const Model* model, const Solid& solid);

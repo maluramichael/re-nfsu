@@ -17,7 +17,12 @@ struct TextureData {
 
 class Texture {
 public:
+    Texture() = default;
     virtual ~Texture() = default;
+    Texture(const Texture&) = delete;
+    Texture& operator=(const Texture&) = delete;
+    Texture(Texture&&) = delete;
+    Texture& operator=(Texture&&) = delete;
     virtual uint32_t width(uint32_t level = 0) const = 0;
     virtual uint32_t height(uint32_t level = 0) const = 0;
     virtual uint32_t mip_levels() const = 0;
@@ -29,7 +34,12 @@ public:
 
 class CubeTexture {
 public:
+    CubeTexture() = default;
     virtual ~CubeTexture() = default;
+    CubeTexture(const CubeTexture&) = delete;
+    CubeTexture& operator=(const CubeTexture&) = delete;
+    CubeTexture(CubeTexture&&) = delete;
+    CubeTexture& operator=(CubeTexture&&) = delete;
     virtual uint32_t edge() const = 0;
     virtual uint32_t mip_levels() const = 0;
     virtual Format format() const = 0;
@@ -40,7 +50,12 @@ public:
 
 class Buffer {
 public:
+    Buffer() = default;
     virtual ~Buffer() = default;
+    Buffer(const Buffer&) = delete;
+    Buffer& operator=(const Buffer&) = delete;
+    Buffer(Buffer&&) = delete;
+    Buffer& operator=(Buffer&&) = delete;
     virtual uint32_t size() const = 0;
     virtual BufferKind kind() const = 0;
     virtual void update(uint32_t offset, const void* data, uint32_t bytes) = 0;
@@ -50,13 +65,23 @@ public:
 
 class Shader {
 public:
+    Shader() = default;
     virtual ~Shader() = default;
+    Shader(const Shader&) = delete;
+    Shader& operator=(const Shader&) = delete;
+    Shader(Shader&&) = delete;
+    Shader& operator=(Shader&&) = delete;
     virtual ShaderStage stage() const = 0;
 };
 
 class Program {
 public:
+    Program() = default;
     virtual ~Program() = default;
+    Program(const Program&) = delete;
+    Program& operator=(const Program&) = delete;
+    Program(Program&&) = delete;
+    Program& operator=(Program&&) = delete;
 };
 
 class VertexLayout {
@@ -81,12 +106,22 @@ private:
 
 class Pipeline {
 public:
+    Pipeline() = default;
     virtual ~Pipeline() = default;
+    Pipeline(const Pipeline&) = delete;
+    Pipeline& operator=(const Pipeline&) = delete;
+    Pipeline(Pipeline&&) = delete;
+    Pipeline& operator=(Pipeline&&) = delete;
 };
 
 class RenderTarget {
 public:
+    RenderTarget() = default;
     virtual ~RenderTarget() = default;
+    RenderTarget(const RenderTarget&) = delete;
+    RenderTarget& operator=(const RenderTarget&) = delete;
+    RenderTarget(RenderTarget&&) = delete;
+    RenderTarget& operator=(RenderTarget&&) = delete;
     virtual int width() const = 0;
     virtual int height() const = 0;
     virtual Texture* color_texture() const = 0;
@@ -94,7 +129,12 @@ public:
 
 class Query {
 public:
+    Query() = default;
     virtual ~Query() = default;
+    Query(const Query&) = delete;
+    Query& operator=(const Query&) = delete;
+    Query(Query&&) = delete;
+    Query& operator=(Query&&) = delete;
     virtual void begin() = 0;
     virtual void end() = 0;
     virtual bool available() const = 0;
@@ -122,7 +162,12 @@ struct StateSnapshot {
 
 class Device {
 public:
+    Device() = default;
     virtual ~Device() = default;
+    Device(const Device&) = delete;
+    Device& operator=(const Device&) = delete;
+    Device(Device&&) = delete;
+    Device& operator=(Device&&) = delete;
     // Unique per-device instance id, for per-device caches that must not alias a recreated device.
     virtual uint64_t serial() const = 0;
 

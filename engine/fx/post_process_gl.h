@@ -31,6 +31,10 @@ class PostProcessGl : public PostProcessCommon {
 public:
     explicit PostProcessGl(GfxDevice* device);
     ~PostProcessGl() override;
+    PostProcessGl(const PostProcessGl&) = delete;
+    PostProcessGl& operator=(const PostProcessGl&) = delete;
+    PostProcessGl(PostProcessGl&&) = delete;
+    PostProcessGl& operator=(PostProcessGl&&) = delete;
 
     // Setzt das Szenenziel (mit der Tiefe des Geräts) und löscht es. Legt die Ziele bei Bedarf an
     // (Größe = aktueller Bildpuffer). false: kein Szenenziel, es wird direkt in den Bildpuffer gezeichnet.

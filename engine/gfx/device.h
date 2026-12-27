@@ -27,9 +27,11 @@ constexpr bool is_no_device(HRESULT hr) {
 using DisplayMode = D3DDISPLAYMODE;
 #else
 using DisplayMode = struct DisplayModeData {
+    // NOLINTBEGIN(readability-identifier-naming): the names of D3DDISPLAYMODE, callers are the same on Windows
     unsigned int Width = 0;
     unsigned int Height = 0;
     unsigned int RefreshRate = 0;
+    // NOLINTEND(readability-identifier-naming)
 };
 #endif
 // Exitcode von nfsu_validate bei NoDeviceError. Nicht 3: damit endet auch abort().
@@ -51,6 +53,8 @@ public:
     ~Device();
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
+    Device(Device&&) = delete;
+    Device& operator=(Device&&) = delete;
     GfxDevice* get() const { return device_.get(); }
 #endif
 
