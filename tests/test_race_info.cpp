@@ -155,7 +155,9 @@ NFSU_TEST(hud_leaderboard_order) {
 }
 
 NFSU_TEST_DATA(hud_leaderboard_views) {
-    const uint32_t golf = string_hash("CAR_MODEL_NAME_GOLF"), civic = string_hash("CAR_MODEL_NAME_CIVIC");
+    // std::string: hashed at run time, v141 reports the overflow in a constant expression (C4307)
+    const uint32_t golf = string_hash(std::string("CAR_MODEL_NAME_GOLF"));
+    const uint32_t civic = string_hash(std::string("CAR_MODEL_NAME_CIVIC"));
     Display d(game_dir);
     d.state.board = {row("Ann", -3 * kSecond, golf), player_row(civic), row("Ben", kSecond, civic)};
     d.state.board[2].status = 0xd4293449;
