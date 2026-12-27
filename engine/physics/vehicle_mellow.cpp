@@ -284,7 +284,7 @@ void Vehicle::Mellow::gearbox() const {
 // PostStep 0x474d10.
 void Vehicle::Mellow::add_forces() const {
     const float heading = cut_angle(car.heading());
-    const float friction = friction_of(car.perf_measure_);
+    const float friction = friction_of(car.measure_.value);
     Body& b = car.body_;
     for (Wheel& w : car.w_) {
         w.in_contact = w.spring_contact;
