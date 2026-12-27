@@ -6,7 +6,7 @@ Runde 2. Auftrag: Kamera exakt wie das Original. Quellen: Ghidra-Dekompilat im C
 
 | Datei | Inhalt | Original |
 |---|---|---|
-| `engine/scene/camera_math.*` | Winkel in 1/65536, Kurven, Fahrbahnrauschen, Oberflächentabelle | `0x564b10`, `0x564db0`, `0x583f20`, `0x574b70`, `0x441d80`, `0x6ef2d0` |
+| `engine/scene/camera_math.*` | Winkel in 1/65536, Kurven, Kamera-Spalte der Oberflächentabelle; das Fahrbahnrauschen `0x441d80` liegt in `physics/surface_table` | `0x564b10`, `0x564db0`, `0x583f20`, `0x574b70`, `0x6ef2d0` |
 | `engine/scene/camera_cubic.*` | kubischer Nachführer, Zeiten je Ansicht, Mittelwert über 4 Bilder | `0x593d40`, `0x4831c0`, `0x42ad10`, `0x48ead0`/`0x48ad90` mit `0x705c70`, `0x48eb70`/`0x48ec00` |
 | `engine/scene/camera_cubic_mover.*` | Verfolger-, Hauben-, Stoßstangenkamera | `CubicCameraMover` ctor `0x48afd0`, Update `0x48bcb0`, SetDesired `0x48b8c0`, `0x48b530`, `0x48b7a0`, `0x48b410`, `0x483370`, `0x483430`, `0x483b90`/`0x4838e0`/`0x441030`, Übernahme `0x483e30`/`0x483ea0`/`0x483fb0` |
 | `engine/scene/camera_shake.*` | Kamerastoß bei harten Schlägen, Shake-Daten 0x34492 | `0x575200`, `0x574eb0`, `0x575040`, `0x574e60`, Lader `0x47dcd0` |

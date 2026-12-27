@@ -5,60 +5,39 @@
 namespace nfsu::camera {
 namespace {
 
-// Oberflächentabelle 0x6ef2d0 (Schrittweite 0x94): +0x18 Frequenz, +0x1c Stärke des Fahrbahnrauschens,
-// +0xd "von der Kamera übergangen". Gelesen aus dem Speicherabbild, in zwei Abbildern gleich.
-struct SurfaceCameraInfo {
-    float frequency;  // +0x18
-    float amplitude;  // +0x1c
-    bool ignored;     // +0xd
+// Oberflächentabelle 0x6ef2d0 (Schrittweite 0x94), Byte +0xd "von der Kamera übergangen". Gelesen aus dem
+// Speicherabbild, in zwei Abbildern gleich. Die Rauschspalten stehen in physics/surface_table.cpp.
+constexpr bool kIgnored[kSurfaceCount] = {
+    false,    // 0 NONE
+    false,    // 1 ROAD
+    false,    // 2 ROAD_WET
+    false,    // 3 ROAD_DRIFT
+    false,    // 4 ROAD_SMOKE_1
+    false,    // 5 ROAD_SMOKE_2
+    false,    // 6 ROAD_SMOKE_3
+    false,    // 7 ROAD_BRIDGE
+    false,   // 8 DIRT
+    false,   // 9 GRAVEL
+    false,   // 10 ROUGH_ROAD
+    false,  // 11 COBBLESTONE
+    false,  // 12 STAIRS
+    false,   // 13 PUDDLE
+    false,   // 14 DEEP_WATER
+    false,   // 15 GRASS
+    false,   // 16 SIDEWALK
+    false,   // 17 WOOD
+    false,   // 18 PLASTIC
+    true,    // 19 GLASS
+    false,   // 20 SOLID_WALL
+    true,    // 21 SEE_THROUGH_WALL
+    true,     // 22 PLANT
+    true,     // 23 POST
+    true,     // 24 PILLAR
+    true,     // 25 METAL_GRATE
+    true,     // 26 METAL
+    true,     // 27 CHAINLINK
+    true,     // 28 CAR
 };
-constexpr SurfaceCameraInfo kSurfaces[kSurfaceCount] = {
-    {1.0f, 0.0f, false},    // 0 NONE
-    {1.0f, 0.0f, false},    // 1 ROAD
-    {1.0f, 0.0f, false},    // 2 ROAD_WET
-    {1.0f, 0.0f, false},    // 3 ROAD_DRIFT
-    {1.0f, 0.0f, false},    // 4 ROAD_SMOKE_1
-    {1.0f, 0.0f, false},    // 5 ROAD_SMOKE_2
-    {1.0f, 0.0f, false},    // 6 ROAD_SMOKE_3
-    {1.0f, 0.0f, false},    // 7 ROAD_BRIDGE
-    {1.0f, 0.05f, false},   // 8 DIRT
-    {1.0f, 0.02f, false},   // 9 GRAVEL
-    {1.0f, 0.02f, false},   // 10 ROUGH_ROAD
-    {3.0f, 0.048f, false},  // 11 COBBLESTONE
-    {3.0f, 0.048f, false},  // 12 STAIRS
-    {1.0f, 0.01f, false},   // 13 PUDDLE
-    {1.0f, 0.03f, false},   // 14 DEEP_WATER
-    {1.0f, 0.05f, false},   // 15 GRASS
-    {1.1f, 0.03f, false},   // 16 SIDEWALK
-    {1.0f, 0.01f, false},   // 17 WOOD
-    {1.0f, 0.01f, false},   // 18 PLASTIC
-    {1.0f, 0.01f, true},    // 19 GLASS
-    {1.0f, 0.01f, false},   // 20 SOLID_WALL
-    {1.0f, 0.01f, true},    // 21 SEE_THROUGH_WALL
-    {1.0f, 0.0f, true},     // 22 PLANT
-    {1.0f, 0.0f, true},     // 23 POST
-    {1.0f, 0.0f, true},     // 24 PILLAR
-    {1.0f, 0.0f, true},     // 25 METAL_GRATE
-    {1.0f, 0.0f, true},     // 26 METAL
-    {1.0f, 0.0f, true},     // 27 CHAINLINK
-    {1.0f, 0.0f, true},     // 28 CAR
-};
-
-// Gitterwerte 0x7009d8 (16 floats).
-constexpr float kNoiseLattice[16] = {-0.5f, -0.2f, 0.5f, 0.2f,  -0.4f, -0.1f, 0.2f,  0.5f,
-                                     -0.2f, -0.5f, 0.4f, -0.3f, 0.3f,  0.0f,  -0.2f, 0.1f};
-
-float lattice(int i, int j) {
-    const int h = (-5 * i * j - 3 * (i + 1) * (j + 1)) & 15;
-    return kNoiseLattice[h];
-}
-
-// Float_Truncate 0x4387e0 mit der Korrektur des Aufrufers: Abrunden.
-float floor_like_game(float v) {
-    float t = static_cast<float>(ftol(v));
-    if (v < t) t -= 1.0f;
-    return t;
-}
 
 }  // namespace
 
@@ -99,25 +78,9 @@ float lookup_zero_outside(const CurvePoint* p, size_t n, float x) {
     return (x - p[i].x) * ((p[i + 1].y - p[i].y) / (p[i + 1].x - p[i].x)) + p[i].y;
 }
 
-float surface_noise(int surface, float x, float y) {
-    if (surface < 0 || surface >= kSurfaceCount) return 0;
-    const SurfaceCameraInfo& s = kSurfaces[surface];
-    const float fx = s.frequency * x;
-    const float fy = s.frequency * y;
-    const float gx = floor_like_game(fx);
-    const float gy = floor_like_game(fy);
-    const int i = ftol(gx);
-    const int j = ftol(gy);
-    const float u = fx - gx;
-    const float w = fy - gy;
-    const float v = lattice(i + 1, j + 1) * w * u + lattice(i, j + 1) * (1 - u) * w + lattice(i + 1, j) * (1 - w) * u +
-                    lattice(i, j) * (1 - u) * (1 - w);
-    return v * s.amplitude;
-}
-
 bool surface_blocks_camera(int surface) {
     if (surface < 0 || surface >= kSurfaceCount) return true;
-    return !kSurfaces[surface].ignored;
+    return !kIgnored[surface];
 }
 
 }  // namespace nfsu::camera

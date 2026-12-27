@@ -479,6 +479,10 @@ void Vehicle::reset(Vec3 position, float heading) {
     drivetrain_.launch = 0;
     drivetrain_.hold_open = false;
     drivetrain_.idle_brake = drivetrain_.row[24];
+    reset_state_ = 0;
+    collision_contacts_ = 0;
+    reset_timer_ = 0;
+    last_collision_time_ = kNeverHit;
     boost_start_ = 0;  // die Motorhitze bleibt über ein Zurücksetzen erhalten (im Spiel offen)
     heat_.clock = time_;
     pulse_ = LaunchPulse{};
@@ -516,6 +520,9 @@ void Vehicle::reset(Vec3 position, float heading) {
 void Vehicle::step(const VehicleControls& c, float dt) {
     if (!(dt > 0)) return;
     time_ += dt;
+    // Car::Update 0x4264d9 calls UpdateResetState 0x42a530 before the physics, with the contacts of the frame before.
+    update_reset_state();
+    collision_contacts_ = 0;
 
     // RealDriver 0x461a60: Pedale. Unter 0.5 m/s wird die Bremse zum Rückwärtsgas und fordert R an.
     const float v = forward_speed_;
@@ -594,9 +601,6 @@ void Vehicle::step(const VehicleControls& c, float dt) {
         if (pre_race_) pre_race_hold();
     }
     refresh_state();
-    // Car::UpdateResetState 0x42a530 and then clear the contact counter for the next frame's collisions.
-    update_reset_state();
-    collision_contacts_ = 0;
     // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
     forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);
     vel_prev_ = body_.vel;
@@ -958,8 +962,10 @@ void Vehicle::aux_suspension(Wheel& w) {
     if (ground_.query(p, hit) && !hit.is_wall) {
         w.normal = hit.normal;
         w.surface = hit.surface;
+        // 0x5870e8: the road noise of the surface is added to the ground height.
+        const float height = hit.height + surface_noise(hit.surface, p.x, p.y);
         const float c = dot(body_.axis[2], hit.normal);
-        if (!(c < kNoGroundCos)) t = ((hit.height - p.z) * hit.normal.z) / c;
+        if (!(c < kNoGroundCos)) t = ((height - p.z) * hit.normal.z) / c;
     }
     const float raw = t + w.radius;
     const float old = w.x;
@@ -1612,7 +1618,7 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
     f.drift = mode_ == DriveMode::Drift;
     f.now = time_;
     f.dt = dt;
-    f.collision_age = static_cast<float>(double(time_) - last_collision_time_);
+    f.collision_age = human_driver_ ? static_cast<float>(double(time_) - last_collision_time_) : -1.0f;
     f.top_speed = top_speed_;
     steering_.update(f, info_.steering_ratio);
 }
@@ -1947,12 +1953,14 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
         contact.sliding = length(vrel - n * vn);
         contact.with_car = true;
         a.contacts_.add(contact);
+        // 0x46bae0 calls 0x465830 -> 0x465d00 (0x46c3ee) before it applies the impulse (0x46c5d2), so the crashing
+        // hit already turns the cars with the factor of state 1.
+        if (hit >= kCrashImpulse) {
+            if (a.reset_state_ == 0) a.reset_state_ = 1;
+            if (b.reset_state_ == 0) b.reset_state_ = 1;
+        }
         a.apply_collision_impulse(ra, impulse);
         b.apply_collision_impulse(rb, impulse * -1.0f);
-    }
-    if (hit >= kCrashImpulse) {
-        if (a.reset_state_ == 0) a.reset_state_ = 1;  // SpecialCamCaller 0x465d00
-        if (b.reset_state_ == 0) b.reset_state_ = 1;
     }
     a.refresh_state();
     b.refresh_state();

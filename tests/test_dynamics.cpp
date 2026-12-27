@@ -525,6 +525,70 @@ NFSU_TEST_DATA(dynamics_reset_state) {
     check(w.reset_state() == 0, fmt("nach 0.2 s: Zustand 0 (%d)", w.reset_state()));
 }
 
+NFSU_TEST_DATA(dynamics_crash_turns_more) {
+    // 0x46bae0 sets state 1 (0x46c3ee) before ApplyImpulse (0x46c5d2): the crashing hit itself turns with 1.0, a hit
+    // below 30 with 0.4. Both angular impulses run into the limit of 10, so the yaw rates compare the factors alone.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    const auto hit = [&](float speed, float& j) {
+        Vehicle a(rx7, ground), b(rx7, ground);
+        a.reset({0, 0, 0}, 0);
+        b.reset({4.0f, 1.2f, 0}, 0);
+        a.glide({0, 0, 0}, 0, speed);
+        Vehicle::collide(a, b, &j);
+        return std::fabs(b.yaw_rate());
+    };
+    float soft_j = 0, hard_j = 0;
+    const float soft = hit(27.0f, soft_j), hard = hit(45.0f, hard_j);
+    check(soft_j > 12 && soft_j < 30 && hard_j >= 30 && std::fabs(hard / soft - 2.5f) < 0.05f,
+          fmt("yaw %.4f at %.1f, %.4f at %.1f", soft, soft_j, hard, hard_j));
+}
+
+NFSU_TEST_DATA(dynamics_collision_stamp_human) {
+    // Only the human's driver narrows the steering after a contact (RealDriver 0x4616a0).
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    const auto steer_after_contact = [&](bool human) {
+        Vehicle v(rx7, ground);
+        v.set_human_driver(human);
+        v.reset({0, 0, 0}, 0);
+        VehicleControls c;
+        c.throttle = 1;
+        for (int i = 0; i < 300; ++i) v.step(c, kDt);
+        v.resolve_contact({1, 0, 0}, 0.001f);  // moving away from the wall: a contact without an impulse
+        c.steer = 1;
+        for (int i = 0; i < 20; ++i) v.step(c, kDt);
+        return std::fabs(v.steer_angle());
+    };
+    const float human = steer_after_contact(true), other = steer_after_contact(false);
+    check(human < 0.9f * other, fmt("steering %.3f rad human, %.3f rad AI", human, other));
+}
+
+NFSU_TEST_DATA(dynamics_road_noise) {
+    // 0x5870e8 adds the noise of the surface to the ground height under each wheel.
+    class Surface final : public GroundSource {
+    public:
+        explicit Surface(int s) : surface_(s) {}
+        bool query(const Vec3&, GroundHit& out) const override {
+            out = GroundHit{0, {0, 0, 1}, false};
+            out.surface = static_cast<uint8_t>(surface_);
+            return true;
+        }
+
+    private:
+        int surface_;
+    };
+    const Surface road(1), grass(15);
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    float spread = 0;
+    Vehicle a(rx7, road), b(rx7, grass);
+    a.reset({0.3f, 0.6f, 0}, 0);
+    b.reset({0.3f, 0.6f, 0}, 0);
+    for (int i = 0; i < 120; ++i) a.step({}, kDt), b.step({}, kDt);
+    for (int k = 0; k < 4; ++k) spread = std::fmax(spread, std::fabs(a.wheel(k).compression - b.wheel(k).compression));
+    check(spread > 0.005f, fmt("compression differs by %.4f m on grass", spread));
+}
+
 NFSU_TEST_DATA(dynamics_drift_clutch_hold) {
     // RealDriver::Update 0x461773: im Drift DriveTrain+0x74 = Handbremse > 0.6. DriveTrain::Update 0x46db60 schickt
     // dann jeden Zustand nach 1 (offen) und lässt das Gas voll zählen (Engine+0x80 = 1): der Motor dreht frei hoch.

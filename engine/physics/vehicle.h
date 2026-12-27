@@ -159,6 +159,9 @@ public:
     float power_scale() const { return power_scale_; }
     // car+0x47c: share of the drag that a car in front takes away (physics/slipstream.h), stays until the next call.
     void set_slipstream(float share) { slipstream_ = share; }
+    // The human's car: only its driver (RealDriver, 0x460930 is called from 0x4616a0 alone) narrows the steering after
+    // a body contact. AI and traffic steer without that.
+    void set_human_driver(bool on) { human_driver_ = on; }
     float slipstream() const { return slipstream_; }
     // Entwicklerschalter Über-Auto (-overcar, nicht aus Speed.exe): Faktor auf das Motormoment und auf die Reifenkräfte
     // (Seitenführung und Haftgrenzen). 1 = wie das Spiel. Mit mehr Griff richtet es sich außerdem selbst auf
@@ -355,7 +358,9 @@ private:
     float h_ = 0;               // laufender Teilschritt (0x6f0738)
     float handbrake_ramp_ = 1;  // this+0x7c
     Steering steering_;
-    double last_collision_time_ = -1.0e9;             // [[car+0x3c]+0x14c], time of the last body contact
+    static constexpr double kNeverHit = -1.0e9;
+    double last_collision_time_ = kNeverHit;          // [[car+0x3c]+0x14c], time of the last body contact
+    bool human_driver_ = false;
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
     bool reverse_latch_ = false;                      // RealDriver+0x2b0
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0

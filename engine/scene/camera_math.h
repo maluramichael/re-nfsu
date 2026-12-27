@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "core/math.h"
+#include "physics/surface_table.h"
 
 namespace nfsu::camera {
 
@@ -45,14 +46,8 @@ float lookup_clamped(const CurvePoint* points, size_t count, float x);
 // Kurve 0x574b70 der Kamerastöße: außerhalb [x0, xn) ist der Wert 0, dazwischen linear.
 float lookup_zero_outside(const CurvePoint* points, size_t count, float x);
 
-// Oberflächenart des Kollisionspolygons (Zeilenbyte +2, 0x440a40) als Index in die Tabelle 0x6ef2d0
-// (Schrittweite 0x94, Namen ab +0: NONE, ROAD, ..., CAR; 29 Einträge).
-constexpr int kSurfaceCount = 29;
-
-// Noise2D_Value 0x441d80: Wertrauschen über (x, y) für unebene Fahrbahn. Frequenz +0x18 und Stärke +0x1c der
-// Oberfläche, 16 Gitterwerte 0x7009d8, Gitter-Hash (-5*i*j - 3*(i+1)*(j+1)) & 15, bilinear.
-// Straßen (0..7) haben Stärke 0, das Rauschen wirkt nur auf Erde, Schotter, Kopfstein, Gras usw.
-float surface_noise(int surface, float x, float y);
+// Road noise 0x441d80, shared with the suspension (physics/surface_table.h).
+using nfsu::surface_noise;
 
 // Ob die Kamera Polygone dieser Oberfläche bei der Wandprüfung beachtet (Byte +0xd der Tabelle 0x6ef2d0,
 // gelesen in 0x4838e0 als 0x6ef2dd[surface * 0x94]): Glas, durchsichtige Wände, Pflanzen, Pfosten, Säulen,
