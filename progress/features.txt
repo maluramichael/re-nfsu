@@ -59,6 +59,7 @@ Career | Reputation stars: style point factor and tournament requirement | reput
 Career | Unique parts and reward screens | -
 Career | Rankings, magazine covers, statistics screens | rank_roster_and_places,rank_screen_pages,career_magazines,career_magazine_popup,record_magazines,magazine_cover_tables,magazine_cover_choice,magazine_cover_textures,magazine_screen_grid,magazine_screen_cover,career_no_dvd_covers,stats_counters_and_save,stats_screen_pages
 Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,launcher_command_line_reaches_the_engine
+Career | Trade the career car: price, parts and rating carried over, saved | car_trade_cost,car_trade_parts,car_trade_save_and_reload,garage_trade_screens
 Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
 Customise | Body kits, spoilers, hoods and roof scoops | parts_shop_career,parts_shop_categories,garage_buy_and_install,garage_all_parts_assemble
 Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dynamics_upgrades

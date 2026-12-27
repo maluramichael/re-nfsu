@@ -61,6 +61,11 @@ void Career::buy_car(const std::string& car, int car_price) {
     spent_ += float(car_price);
 }
 
+void Career::trade_car(const std::string& car, int cost, CarPartChoices parts) {
+    buy_car(car, cost);
+    garage_.career = std::move(parts);
+}
+
 void Career::new_game(const std::string& car, int difficulty, int car_price) {
     // Überspring-Pfad: Event 0 direkt gewonnen (StartEvent setzt 3, WinEvent 2), sein Preisgeld kommt aufs Konto.
     begin_prolog(difficulty);

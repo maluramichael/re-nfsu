@@ -3,7 +3,8 @@
 // Lackmenü (MU_GaragePaintMod) und Farbwahl (PC_ColorPicker), die Vinylseiten (MU_GarageVinyl*) und die
 // Aufkleberseiten (MU_GarageDecals_*). Füllt die Pakete aus game/parts_shop.h und game/livery_shop.h und wertet die
 // Tasten aus; welches Paket läuft, steht in package(). Ohne Grafik, belegt in docs/module-garage.md.
-// garage_screens.cpp: Teile und Farben; garage_livery_screens.cpp: Vinyls und Aufkleber.
+// garage_screens.cpp: Teile und Farben; garage_livery_screens.cpp: Vinyls und Aufkleber; garage_trade_screens.cpp:
+// trading the career car (MU_UG_TradeCareerCar, MU_PerformanceStats, MU_UG_TradeCarConfirm).
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -15,6 +16,7 @@
 #include "assets/style_rewards.h"
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
+#include "game/car_trade.h"
 #include "game/livery_shop.h"
 #include "game/parts_shop.h"
 
@@ -40,6 +42,8 @@ public:
 
     void set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars,
                   std::vector<StyleReward> rewards = {});
+    // Without them the garage has no "Trade In".
+    void set_ratings(std::shared_ptr<const CarRatings> ratings) { ratings_ = std::move(ratings); }
     const std::shared_ptr<const CarPartDatabase>& part_database() const { return parts_; }
     // false ohne Teiledaten oder bei unbekanntem Auto.
     bool open(Career& career, const std::string& car, bool career_mode);
@@ -68,6 +72,8 @@ public:
     // Teile des gezeigten Autos mit der Vorschau des markierten Teils.
     CarPartChoices preview() const;
     GarageView view() const;
+    // The highlighted car while trading, else nullptr.
+    const TradeOffer* offer() const;
     // Markiertes Teil der Liste, Farbwahl oder Vinylliste, sonst nullptr.
     const ShopItem* selected() const;
     size_t index() const { return pages_.empty() ? 0 : pages_.back().index; }
@@ -90,6 +96,9 @@ private:
         DecalLayout,
         DecalPlace,
         DecalBrands,
+        Trade,
+        TradeStats,    // index 0: the car traded in, 1: the new one
+        TradeConfirm,  // index 0: OK, 1: Cancel
     };
     struct Page {
         Kind kind = Kind::Hub;
@@ -167,6 +176,12 @@ private:
     const CarPart* decal_at(size_t index) const;  // nullptr = "Remove Decal"
     void select_brand(Page& page) const;
 
+    // Trading the career car
+    bool trading() const { return offer() != nullptr; }
+    Result accept_trade();
+    void trade_move(int dx);
+    void show_trade(PackagePlayer& page, const LanguageTable& language);
+
     void show_reputation(PackagePlayer& back) const;
     void show_list(PackagePlayer& page, const LanguageTable& language);
     void show_parts(PackagePlayer& page, const LanguageTable& language);
@@ -178,6 +193,8 @@ private:
     std::shared_ptr<const CarPartDatabase> parts_;
     std::vector<CarTypeInfo> cars_;
     std::vector<StyleReward> rewards_;
+    std::shared_ptr<const CarRatings> ratings_;
+    std::vector<TradeOffer> offers_;
     Career* career_ = nullptr;
     std::unique_ptr<PartsShop> shop_;
     std::vector<Page> pages_;

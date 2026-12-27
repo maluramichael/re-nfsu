@@ -12,11 +12,11 @@ constexpr uint8_t kRimBrandSlot = 118;
 constexpr int kPaintRow = 0, kExhaustRow = 2;
 // Leistungspfade mit eigenem Sichtteil: Motor und Bremsen (career.h).
 constexpr int kEnginePath = 2, kBrakePath = 8;
-// Wagen ohne Platz für die großen Spoiler (Heckklappe): CarTypeInfo-Index 0, 1 und 5 (0x507540, "NOHATCHBACK").
+}  // namespace
+
 bool is_hatchback(int car_index) {
     return car_index == 0 || car_index == 1 || car_index == 5;
 }
-}  // namespace
 
 uint8_t category_slot(PartCategory category) {
     switch (category) {

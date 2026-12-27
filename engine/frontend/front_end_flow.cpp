@@ -141,6 +141,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     flow.magazines_.set_icons(icons);
     flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
                           load_style_rewards(globalb));
+    flow.garage_.set_ratings(std::make_shared<const CarRatings>(CarRatings::load(globalb)));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
     if (int(types.size()) > kCareerStartCar)
         flow.career_start_car_ = types[kCareerStartCar].name, flow.career_start_price_ = types[kCareerStartCar].price;

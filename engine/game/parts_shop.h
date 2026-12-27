@@ -31,6 +31,8 @@ enum class PartCategory {
 };
 
 uint8_t category_slot(PartCategory category);
+// Wagen ohne Platz für die großen Spoiler (Heckklappe): CarTypeInfo-Index 0, 1 und 5 (0x507540, "NOHATCHBACK").
+bool is_hatchback(int car_index);
 // Zeile der Preisliste (FrontB 0x34a01) und der Belohnungen zu einem Slot, -1 = kostenlos und nie gesperrt
 // (Sprung in 0x5a03d0).
 int visual_price_row(int slot);

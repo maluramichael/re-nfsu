@@ -54,6 +54,9 @@ public:
     // Nach dem Prolog-Sieg wählt der Spieler sein Auto (MU_UG_ChooseCareerCar), buy_car bucht es.
     void begin_prolog(int difficulty = 1);
     void buy_car(const std::string& car, int car_price);
+    // Another career car with its parts (0x4c3730): cash minus cost, "spent" plus cost, both also for a negative cost
+    // (money back). The performance parts stay. Rules and price: game/car_trade.h.
+    void trade_car(const std::string& car, int cost, CarPartChoices parts);
     // Event 0 gewonnen, aber das erste Auto noch nicht gewählt.
     bool needs_first_car() const { return active_ && car_.empty() && status(0) == EventStatus::Won; }
     // Zustand wie direkt nach dem Anlegen: keine Karriere, keine Autos aus CUSTOMIZE RIDE (Profilwechsel). Events und

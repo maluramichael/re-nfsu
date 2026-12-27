@@ -58,6 +58,6 @@ Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben 
 - Keine Vinyls und Aufkleber (`module-garage.md`), keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
 - Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.
 - Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
-- Kein Autotausch, nur ein Karriereauto. MAGAZINES, Statistik und Rangliste stehen (`frontend/karriere-bildschirme.md`).
+- Der Autotausch läuft über "Trade In" in der Garage (`module-garage.md` "Trading the career car"). MAGAZINES, Statistik und Rangliste stehen (`frontend/karriere-bildschirme.md`).
 - **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft. Zahlen und Stand in `race/zeitfahrten.md`.
 - Die KI blieb auf den Sprintstrecken 1102, 1104, 1106, 1107 und 1109 hängen (Route neben der Straße). Seit Karte 3514 fährt sie auf einer Linie aus den Kollisionsdaten und kommt auf allen Strecken an (`race/ki-rennen.md`); mit Verkehr nicht gemessen.

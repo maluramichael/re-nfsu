@@ -14,9 +14,10 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 | `engine/assets/style_rewards.h/.cpp` | Belohnungen je Style-Punktestand aus GLOBALB 0x34a08 |
 | `engine/frontend/garage_screens.h/.cpp` | `GarageScreens`: die Seiten der Garage auf den Paketen, Tasten, Rückfrage |
 | `engine/frontend/garage_livery_screens.cpp` | die Lack-, Vinyl- und Aufkleberseiten |
+| `engine/game/car_trade.h/.cpp`, `engine/frontend/garage_trade_screens.cpp` | Trading the career car: offer, price, parts; the three screens |
 | `engine/gfx/car_skin.*` | Teilefarben in der Lackhaut, gefärbte Radtextur |
 | `engine/scene/car_model.*` | Tönung (115), Neon (116) und Teilefarben (37 bis 41) am Auto |
-| `tests/test_parts_shop.cpp`, `tests/test_garage_screens.cpp`, `tests/test_livery.cpp` | Regeln, Spielstand, Weg durch die Pakete, Zusammenbau |
+| `tests/test_parts_shop.cpp`, `tests/test_garage_screens.cpp`, `tests/test_livery.cpp`, `tests/test_car_trade.cpp` | Regeln, Spielstand, Weg durch die Pakete, Zusammenbau |
 
 `FrontEndFlow` kennt nur `Screen::Garage` und `Screen::RideSelect` und reicht die Tasten weiter; welches Paket läuft, sagt `GarageScreens::package()`.
 
@@ -24,7 +25,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 
 | Seite | Paket | Einträge |
 |---|---|---|
-| Knoten | `MU_Garage.fng` | Visual, Performance (nur Karriere, führt auf die bisherige Übersicht der Leistungsteile) |
+| Knoten | `MU_Garage.fng` | Visual, Performance (nur Karriere, führt auf die bisherige Übersicht der Leistungsteile), Trade In (nur Karriere, "Trading the career car") |
 | Visual | `MU_GaragePartsChooseVisual.fng` | Body, Rims, Accessories, Paint, Decals, Vinyl |
 | Karosserie | `MU_GaragePartsCategoryVisual.fng` | Frontstoßstange, Heckstoßstange, Schweller, Spoiler, Haube, Dachhutze |
 | Zubehör | `MU_GarageAccessoriesCategory.fng` | Neon, Scheinwerfer, Rückleuchten, Endrohr, Scheibentönung |
@@ -204,6 +205,25 @@ Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Ge
 
 Jedes markierte Teil baut das Auto neu auf (Geometrie lesen, Lackhaut mischen, neuer Texturspeicher). Gemessen auf dem Entwicklungsrechner mit der MIATA: rund 43 ms je Wechsel, beim ersten Mal 63 ms. Auf dem XP-Testrechner nicht gemessen; ruckelt das Blättern dort, hilft ein Zwischenspeicher für die Geometrie.
 
+## Trading the career car
+
+Read in the disassembly of an own copy of Speed.exe 1.4 (card NFS-6418). The third entry of the career garage, "Trade In" (0x504e84), leads through three screens:
+
+| Screen | Package | What it does |
+|---|---|---|
+| List | `MU_UG_TradeCareerCar.fng` (0x4c2ed0, keys 0x4c3480) | Left and right choose the car and stop at both ends (0x4c3390). The new car stands there with the parts of the old one, above it the maker, the price line and the logo `SECONDARY_LOGO_<CAR>` (0x4c2b00) |
+| Performance | `MU_PerformanceStats.fng` in the modes 1 and 2 of `[0x745e4c]` (keys 0x509450) | First the car traded in, then the new one; Back goes the same way |
+| Question | `MU_UG_TradeCarConfirm.fng` (0x4c3670, keys 0x4c3860) | OK trades and returns to the garage, Cancel returns to the list, Back to the performance of the new car |
+
+- **Offer (V, 0x4c3240):** every tuner car with a folder that is unlocked (0x5a1630), except the career car.
+- **Price (V, 0x4c2ed0, 0x4c3730):** 3500 for each point of the performance value, `(measure - 140) * 10 / 631` with the measure of the performance class (0x57f260, not clamped). Both cars count with the installed performance parts. A faster car costs money ("Trade In Cost"), a slower one pays money out ("Trade In Rebate"). The purchase price of the cars plays no part. The amount goes off the cash and onto the money spent, also when it is negative. Without enough cash there is a message and no trade (0x4c34f7).
+- **Performance parts (V, 0x4c2e1b):** stay installed and bought.
+- **Body parts (V, 0x57fb80):** bumpers, skirts, roof, hood, spoiler, wide body and lights become the part of the new car with the same level and number. From a saloon to a hatchback (index 0, 1, 5) the spoiler is always number 1 of the level (0x57fde1). On level 1 that is GRIFTER, which the parts list hides on hatchbacks; on the GOLF of our engine no spoiler is to be seen then. Exhaust tip, rims, tint, neon, paint, colours and decals stay as they are. Decal areas keep place and layout, a body vinyl `<CAR>_BODY_n` becomes the one of the new car. Parts in other slots go back to stock.
+- **Rating:** follows from the parts, so the stars stay as long as every part has its counterpart.
+- **Bought parts (V, 0x5a34d0):** the original remembers most body parts by level and number, without the car. Ours holds part hashes, so a trade adds the same parts of the new car and keeps the old entries: what was bought once is free on every later car.
+
+Assumptions **(A)**: the list follows the car table; the question starts on Cancel; the 3D car stays the new one on the performance screens. Not built: the bars for acceleration, top speed and handling on the performance screens (0x509af0, 0x5802c0, 0x5801b0, 0x580400) and the HONDA name of the INTEGRA in other regions (0x4c3341).
+
 ## Nicht nachgebaut
 
 - Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
@@ -212,5 +232,5 @@ Jedes markierte Teil baut das Auto neu auf (Geometrie lesen, Lackhaut mischen, n
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Breitbau und alle Teile der Stufe 4:** im Original nur als Junkman- oder Samantha-Preis zu bekommen, diese Bildschirme fehlen.
 - CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
-- Wertebalken, "Presets", Autotausch, der Film `04_GUM` beim ersten Besuch, der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
+- Wertebalken (auch im Leistungsvergleich beim Autotausch), "Presets", der Film `04_GUM` beim ersten Besuch, der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
 - Die Straße bremst in Felgen- und Farbwahl nicht auf 1 km/h ab.

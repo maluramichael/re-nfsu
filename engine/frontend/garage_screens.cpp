@@ -20,6 +20,7 @@ constexpr uint32_t kCustomHood = 0x169b8024;  // "Installing a custom hood will 
 // Sprachtexte der Auswahlseiten (Konstruktoren 0x504be0, 0x505780, 0x506210, 0x512d10).
 constexpr uint32_t kVisual = 0x80f95bd3;
 constexpr uint32_t kPerformance = 0x02d0e7f1;
+constexpr uint32_t kTradeIn = 0x55da25c5;  // "Trade In", 0x504e84
 constexpr uint32_t kBody = 0x001371ad;
 constexpr uint32_t kRims = 0x001c1f5a;
 constexpr uint32_t kAccessories = 0xa12c3d13;
@@ -85,6 +86,7 @@ void GarageScreens::close() {
     pages_.clear();
     items_.clear();
     brands_.clear();
+    offers_.clear();
     items_valid_ = false;
     dialog_.reset();
     asking_ = Ask::None;
@@ -93,6 +95,7 @@ void GarageScreens::close() {
 
 const std::string& GarageScreens::car() const {
     static const std::string none;
+    if (const TradeOffer* o = offer()) return o->car.name;
     return shop_ ? shop_->car().name : none;
 }
 
@@ -130,17 +133,24 @@ const char* GarageScreens::package() const {
             return "MU_GarageDecals_Slot.fng";
         case Kind::DecalBrands:
             return "MU_GarageDecals_Brand.fng";
+        case Kind::Trade:
+            return "MU_UG_TradeCareerCar.fng";
+        case Kind::TradeStats:
+            return "MU_PerformanceStats.fng";
+        case Kind::TradeConfirm:
+            return "MU_UG_TradeCarConfirm.fng";
     }
     return "MU_Garage.fng";
 }
 
 bool GarageScreens::own_bar() const {
-    return kind() == Kind::Paint || kind() == Kind::VinylLayers;
+    return kind() == Kind::Paint || kind() == Kind::VinylLayers || kind() == Kind::TradeStats ||
+           kind() == Kind::TradeConfirm;
 }
 
 bool GarageScreens::is_list(Kind k) const {
     return k != Kind::Parts && k != Kind::Paint && k != Kind::VinylLayers && k != Kind::VinylList &&
-           k != Kind::DecalBrands;
+           k != Kind::DecalBrands && k != Kind::Trade && k != Kind::TradeStats && k != Kind::TradeConfirm;
 }
 
 std::vector<GarageScreens::Entry> GarageScreens::entries() const {
@@ -161,6 +171,7 @@ std::vector<GarageScreens::Entry> GarageScreens::entries() const {
             if (shop_->career_mode()) {
                 page(kPerformance, "BROWSER_PERFORMANCE", Kind::Hub);
                 out.back().performance = true;
+                if (ratings_) page(kTradeIn, "BROWSER_TRADE_IN", Kind::Trade);
             }
             break;
         case Kind::Visual:
@@ -261,6 +272,7 @@ void GarageScreens::select_installed() {
 
 void GarageScreens::enter(Page page) {
     items_valid_ = false;
+    if (page.kind == Kind::Trade) offers_ = trade_offers(*career_, *parts_, cars_, *ratings_);
     if (page.kind == Kind::Paint) {
         // Mit der Gruppe der eingebauten Farbe beginnen.
         const uint32_t paint = part_choice(shop_->installed(), paint_slot(page.area));
@@ -278,6 +290,10 @@ void GarageScreens::move(int dx, int dy) {
     if (pages_.empty() || (dx == 0 && dy == 0)) return;
     if (kind() == Kind::VinylLayers) {
         livery_move(dx, dy);
+        return;
+    }
+    if (trading()) {
+        trade_move(dx);
         return;
     }
     const size_t n = count();
@@ -346,6 +362,10 @@ GarageScreens::Result GarageScreens::accept() {
             return accept_vinyl();
         case Kind::DecalBrands:
             return accept_decal();
+        case Kind::Trade:
+        case Kind::TradeStats:
+        case Kind::TradeConfirm:
+            return accept_trade();
         default:
             break;
     }
@@ -537,6 +557,11 @@ GarageScreens::Result GarageScreens::back() {
         return Result::Leave;
     }
     Page& p = pages_.back();
+    // From the new car back to the old one, same screen (0x509450).
+    if (p.kind == Kind::TradeStats && p.index > 0) {
+        p.index = 0;
+        return Result::Stay;
+    }
     // In den Vinylfarben erst zur vorigen Farbe (0x4dafa0).
     if (p.kind == Kind::Paint && p.vinyl_layer >= 0 && p.colour > 0) {
         --p.colour;
@@ -551,6 +576,7 @@ GarageScreens::Result GarageScreens::back() {
 
 CarPartChoices GarageScreens::preview() const {
     if (!shop_) return {};
+    if (const TradeOffer* o = offer()) return o->parts;
     const Kind k = kind();
     if (k == Kind::VinylList || k == Kind::DecalBrands) return livery_preview();
     const ShopItem* item = selected();
@@ -765,7 +791,8 @@ void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer*
             show_reputation(*back);
         else
             for (const char* n : {"rep_star", "RepFillMeter", "repBar"}) hide_prefixed(*back, n);
-        const std::u16string name = widen(shop_->car().maker.empty() ? car() : shop_->car().maker + " " + car());
+        const std::string& maker = trading() ? offer()->car.maker : shop_->car().maker;
+        const std::u16string name = widen(maker.empty() ? car() : maker + " " + car());
         set_named_text(*back, "PlayerName_P1", name);
         show_named(*back, "cashola", shop_->career_mode());
         std::u16string bank = language_text(language, 0x0013c45e, u"Bank: %s");
@@ -788,6 +815,11 @@ void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer*
             break;
         case Kind::DecalBrands:
             show_decals(page, language);
+            break;
+        case Kind::Trade:
+        case Kind::TradeStats:
+        case Kind::TradeConfirm:
+            show_trade(page, language);
             break;
         default:
             show_list(page, language);
