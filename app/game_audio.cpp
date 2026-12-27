@@ -13,12 +13,13 @@ namespace {
 constexpr float kMenuMusic = 0.6f;
 constexpr float kRaceMusic = 0.35f;  // leiser, damit Motor und Reifen durchkommen (eigener Wert)
 
-// The speech bank of the installed language. nullptr, with the reason in the log, if it is missing or does not fit
+// The speech bank of the chosen language. nullptr, with the reason in the log, if it is missing or does not fit
 // the table of the original.
-std::unique_ptr<audio::SpeechPlayer> open_speech(audio::Mixer& mixer, const std::string& data_dir) {
+std::unique_ptr<audio::SpeechPlayer> open_speech(audio::Mixer& mixer, const std::string& data_dir,
+                                                 const std::string& language) {
     try {
         audio::SpeechPicker picker(audio::original_speech_table(), uint32_t(std::time(nullptr)));
-        const std::string path = audio::installed_speech_bank(data_dir);
+        const std::string path = audio::installed_speech_bank(data_dir, language);
         auto bank = std::make_shared<audio::StreamBank>(path);
         if (int(bank->count()) != picker.stream_count()) {
             log_line("Speech: off, the table has %d lines, %s has %u", picker.stream_count(), path.c_str(),
@@ -34,7 +35,8 @@ std::unique_ptr<audio::SpeechPlayer> open_speech(audio::Mixer& mixer, const std:
 
 }  // namespace
 
-GameAudio::GameAudio(HWND window, const std::string& data_dir, AudioMode mode) : data_dir_(data_dir) {
+GameAudio::GameAudio(HWND window, const std::string& data_dir, const std::string& language, AudioMode mode)
+    : data_dir_(data_dir) {
     if (mode.mute) {
         log_line("Ton: abgeschaltet (-mute)");
         return;
@@ -58,7 +60,7 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, AudioMode mode) :
         log_line("Ton: ohne Musik (-showcase-nomusic)");
     menu_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::menu_sound_paths(data_dir_));
     menu_->sample(audio::menu_sample(audio::MenuSound::Up));  // Bank jetzt laden, nicht beim ersten Tastendruck
-    speech_ = open_speech(*mixer_, data_dir_);
+    speech_ = open_speech(*mixer_, data_dir_, language);
 }
 
 GameAudio::~GameAudio() {

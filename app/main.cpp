@@ -20,10 +20,12 @@
 #include "autopilot_snapshot.h"
 #include "career_direct.h"
 #include "career_store.h"
+#include "config/game_folder.h"
 #include "core/background.h"
 #include "core/file.h"
 #include "core/frame_clock.h"
 #include "core/log.h"
+#include "frontend/language.h"
 #include "display.h"
 #include "game_audio.h"
 #include "gfx/device.h"
@@ -83,6 +85,19 @@ void sleep_ms(int ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 
+// English instead of a language whose text table is only a placeholder.
+const GameLanguage& shown_language(const std::string& data_dir, const GameLanguage& chosen) {
+    try {
+        const std::string path = path_join(data_dir, std::string("Languages\\") + chosen.name + ".bin");
+        if (frontend::LanguageTable::load(ChunkFile::load(path)).filled()) return chosen;
+        log_line("Language: %s.bin has no texts, taking English", chosen.name);
+    } catch (const std::exception& e) {
+        log_line("Language: %s", e.what());  // no game folder: the first mode says what is missing
+        return chosen;
+    }
+    return game_languages().front();
+}
+
 std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     const Options& opt = ctx.options;
     // -event-id: ohne Menü und Filme ins Karriererennen.
@@ -92,7 +107,7 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     if (!opt.movie.empty() || intro) {
         const std::vector<std::string> names =
             opt.movie.empty() ? media::intro_movie_names() : std::vector<std::string>{opt.movie};
-        const ModeRequest r = with_movies(opt.data_dir, names, {"menu", "", false, false});
+        const ModeRequest r = with_movies(opt.data_dir, ctx.language, names, {"menu", "", false, false});
         if (r.mode == "movie") return make_mode(ctx, r);
     }
     if (!opt.mode.empty()) return make_mode(ctx, {opt.mode, opt.track, opt.reverse, false});
@@ -131,6 +146,10 @@ int run(int argc, char** argv) {
     const std::string ini = path_join(program_directory(), "nfsu.ini");
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
+    const std::string installed = installed_language();
+    const GameLanguage& language = shown_language(opt.data_dir, pick_language(opt.data_dir, settings.language, installed));
+    log_line("Language: %s (setting %s, registry %s)", language.name, settings.language.c_str(),
+             installed.empty() ? "-" : installed.c_str());
     // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab). Sie gilt je Prozess auch für
     // ffmpeg, und x264 (-preset slow) braucht bei vielen Kernen mehr als 1,5 GB: mit 1,5 GB endete die Aufnahme mit
     // "Cannot allocate memory" (#3929).
@@ -165,14 +184,14 @@ int run(int argc, char** argv) {
     display.open(window, device);
     // nach dem Fenster: wird vor ihm zerstört
     GameAudio audio(
-        window.handle(), opt.data_dir,
+        window.handle(), opt.data_dir, language.name,
         {opt.mute || (opt.background && !opt.showcase_sound && !recording), recording, !opt.showcase_nomusic});
     std::unique_ptr<Recorder> recorder;
     if (recording) recorder = std::make_unique<Recorder>(opt.record_path, *audio.mixer());
     audio.set_volumes(settings.options);
     restore_snapshot(opt);
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
-    Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings};
+    Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings, language};
     ctx.home_career = career.get();
     std::unique_ptr<AutopilotGlue> pilot;
     if (opt.autopilot) {

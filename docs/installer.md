@@ -31,7 +31,7 @@ Alles, was ein Start ohne weitere Schalter wirklich öffnet: Menü und ein Renne
 | `Global\GLOBALA.BUN` | Schriften in Menü und Rennanzeige |
 | `Global\INGAMEB.BUN` | Rennanzeige |
 | `FrontEnd\FrontB.lzc` | Menü, Karriere |
-| `Languages\English.bin` | Texte (die Engine lädt derzeit immer Englisch) |
+| `Languages\English.bin` | Texte; `language` wählt eine der neun Dateien ([manual.md](manual.md#language)), ohne die Wahl gilt die der Kopie |
 | `Languages\LanguageTextures.bin` | Schriften im Menü |
 | `Tracks\TRACKB1001.lzc` | Standardstrecke |
 | `Tracks\STREAML1RA.BUN` | Stadt dieser Strecke |

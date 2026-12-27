@@ -35,7 +35,7 @@ const char* usage() {
            "accept,accept,accept]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
-           "          [-skipintro | -intro] [-movie <name>]\n"
+           "          [-skipintro | -intro] [-movie <name>] [-language auto|English|German|...]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
            "          [-overcar <power>[,<grip>]] [-autopilot [-autopilot-from <n>] [-autopilot-to <n>] | -showcase "
            "[-showcase-window x,y,w,h]\n"
@@ -65,6 +65,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
     if (opt.integer_scale >= 0) s.display.integer_scale = opt.integer_scale != 0;
     if (!opt.borders.empty()) s.display.blur_borders = opt.borders == "blur";
     if (opt.skip_intro >= 0) s.skip_intro = opt.skip_intro != 0;
+    if (!opt.language.empty()) s.language = opt.language;
     return s;
 }
 
@@ -110,6 +111,12 @@ Options parse_options(int argc, char** argv) {
             if (level.size() != 1 || level[0] < '0' || level[0] > '3')
                 throw std::runtime_error("-traffic takes 0..3\n" + std::string(usage()));
             o.traffic = level[0] - '0';
+        } else if (a == "-language") {
+            const std::string name = value();
+            const GameLanguage* found = find_language(name);
+            if (!found && name != "auto")
+                throw std::runtime_error("-language takes auto or a language of the game\n" + std::string(usage()));
+            o.language = found ? found->name : "auto";
         } else if (a == "-mute")
             o.mute = true;
         else if (a == "-background")

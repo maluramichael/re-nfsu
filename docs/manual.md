@@ -50,6 +50,10 @@ Alt+Enter switches between a window and fullscreen (borderless, or exclusive wit
 
 The engine decodes the original `.mad` movies itself. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` plays them), story movies play before and after career races, and Escape, Enter or a mouse click skips a movie. `-movie <name>` plays a single one. During a race the mouse pointer is kept inside the window and hidden.
 
+## Language
+
+The engine plays in the language of your copy. `language = auto` in `nfsu.ini` takes what the original's installer wrote into the registry, without that entry the speech the copy has, without that English. On the Game page of the launcher, or with `-language German`, you choose one of the nine yourself: English, French, German, Italian, Spanish, Dutch, Swedish, Korean, Chinese. Every copy carries the texts of the other languages, but speech and movies only of its own, so those stay in your copy's language where the chosen one has none. A Western copy has only a placeholder for Chinese and then shows English. A few words of the car shop that the game has no text for (LOCKED, OWNED, BOUGHT, NO CASH, CASH, Price, LV) are English in every language.
+
 ## Teleporter for testers
 
 Switch on "Teleporter for testers" on the launcher's Game page (`cheats = 1` in `nfsu.ini`). F10, in the menus or in a race, then has a Teleporter tab (Page Up once) that starts every career event and every track. "After the jump" chooses your car: as carried, as in a new game, or with every performance part. Jumps run on a copy of your career, your save game stays as it is. Details: [module-menu.md](module-menu.md#teleporter-for-testers).

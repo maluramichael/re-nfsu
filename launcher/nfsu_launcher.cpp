@@ -5,6 +5,7 @@
 
 #include "config/bindings.h"
 #include "config/game_folder.h"
+#include "config/language.h"
 #include "config/settings.h"
 #include "validation/inventory.h"
 
@@ -169,6 +170,12 @@ void declare_game(re::launcher::Model& model) {
     const auto choice = [&](const char* key, const char* label, std::vector<Choice> choices) -> Control& {
         return preset(game_key(model.add("game", Kind::Choice, key, label)).with_choices(std::move(choices)));
     };
+    std::vector<Choice> languages = {{"auto", "As the copy"}};
+    for (const GameLanguage& l : game_languages()) languages.push_back({l.name, l.name});
+    choice("language", "Language", std::move(languages))
+        .with_help("Menus, race texts, speech and movies, as far as the copy has them.")
+        .as_switch("-language")
+        .passed_when(as_switches);
     choice("transmission", "Transmission", {{"auto", "Automatic"}, {"manual", "Manual"}}).in_group("Driving");
     choice("speed_units", "Speedometer units", {{"kmh", "km/h"}, {"mph", "mph"}}).in_group("Driving");
     choice("drive_camera", "Drive camera", {{"far", "Far"}, {"close", "Close"}, {"bumper", "Bumper"}})

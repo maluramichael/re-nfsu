@@ -49,4 +49,10 @@ inline std::u16string language_label(const LanguageTable& language, const std::s
     return widen(name);
 }
 
+// Sprachtext nach Hash, sonst der englische Wortlaut.
+inline std::u16string language_text(const LanguageTable& language, uint32_t hash, const char16_t* english) {
+    if (const std::u16string* s = language.find(hash)) return *s;
+    return english;
+}
+
 }  // namespace nfsu::frontend

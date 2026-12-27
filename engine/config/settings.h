@@ -12,10 +12,12 @@
 //   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
 //   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
 //   cheats     = 1 | 0                               teleporter for testers in the F10 menu (default 0)
+//   language   = auto | English | French | ...        texts, speech and movies (config/language.h), default auto
 // Dazu die Schlüssel des OPTIONS-Menüs (Ton, Spiel, Belegung): config/game_options.h.
 #include <string>
 
 #include "config/game_options.h"
+#include "config/language.h"
 #include "gfx/viewport.h"
 
 namespace nfsu {
@@ -33,6 +35,7 @@ struct Settings {
     bool skip_intro = true;
     bool traffic = true;  // traffic = original
     bool cheats = false;  // teleporter in the internal menu
+    std::string language = "auto";  // of the copy, or one of config/language.h
     GameOptions options;
 };
 

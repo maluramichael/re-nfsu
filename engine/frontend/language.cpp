@@ -62,6 +62,12 @@ const std::u16string* LanguageTable::find(uint32_t hash) const {
     return it == strings_.end() ? nullptr : &it->second;
 }
 
+bool LanguageTable::filled() const {
+    size_t texts = 0;
+    for (const auto& entry : strings_) texts += entry.second.empty() ? 0u : 1u;
+    return texts * 2 > strings_.size();
+}
+
 std::string to_utf8(const std::u16string& s) {
     std::string out;
     for (char16_t c : s) {

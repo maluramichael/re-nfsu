@@ -57,6 +57,17 @@ std::string read_registry_string(HKEY root, const char* key, const char* value) 
 }
 #endif
 
+std::string installed_language() {
+#ifdef _WIN32
+    // The original tries both keys (Speed.exe 1.4, 0x401160 to 0x401200).
+    for (const char* key : {kEaKey, "SOFTWARE\\EA GAMES\\NFS Underground"}) {
+        std::string value = read_registry_string(HKEY_LOCAL_MACHINE, key, "Language");
+        if (!value.empty()) return value;
+    }
+#endif
+    return "";
+}
+
 std::string pick_game_folder(const std::vector<std::string>& candidates) {
     for (const std::string& dir : candidates)
         if (check_game_folder(dir).ok) return dir;

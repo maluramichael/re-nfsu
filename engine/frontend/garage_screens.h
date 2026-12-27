@@ -169,7 +169,7 @@ private:
 
     void show_reputation(PackagePlayer& back) const;
     void show_list(PackagePlayer& page, const LanguageTable& language);
-    void show_parts(PackagePlayer& page);
+    void show_parts(PackagePlayer& page, const LanguageTable& language);
     void show_paint(PackagePlayer& page, const LanguageTable& language);
     void show_layers(PackagePlayer& page, const LanguageTable& language);
     void show_vinyls(PackagePlayer& page);

@@ -644,7 +644,7 @@ void GarageScreens::show_list(PackagePlayer& page, const LanguageTable& language
     set_named_text(page, "CustomizeButton", std::u16string(u"C"));
 }
 
-void GarageScreens::show_parts(PackagePlayer& page) {
+void GarageScreens::show_parts(PackagePlayer& page, const LanguageTable& language) {
     const Page& p = pages_.back();
     const ShopItem* item = selected();
     // Alle Teile einer Kategorie tragen dasselbe Symbol (Tabelle 0x706530); gezeigt werden die Nachbarn.
@@ -656,7 +656,7 @@ void GarageScreens::show_parts(PackagePlayer& page) {
     show_event_thumbs(page, icons, at);
 
     std::u16string heading;
-    if (item) heading = widen(item->part->name) + (shop_->is_installed(*item) ? u" (INSTALLED)" : u"");
+    if (item) heading = widen(item->part->name) + (shop_->is_installed(*item) ? u" (" + language_text(language, 0xed56be1f, u"INSTALLED") + u")" : u"");
     for (const char* n : {"PartsHeading", "RimHeading"}) set_named_text(page, n, heading);
     show_named(page, "LockedIcon", item && item->locked);
     const bool priced = item && item->price > 0;
@@ -766,11 +766,14 @@ void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer*
         const std::u16string name = widen(shop_->car().maker.empty() ? car() : shop_->car().maker + " " + car());
         set_named_text(*back, "PlayerName_P1", name);
         show_named(*back, "cashola", shop_->career_mode());
-        set_named_text(*back, "cashola", u"Bank: " + money(int(career_->cash())));
+        std::u16string bank = language_text(language, 0x0013c45e, u"Bank: %s");
+        if (const size_t slot = bank.find(u"%s"); slot != std::u16string::npos)
+            bank.replace(slot, 2, money(int(career_->cash())));
+        set_named_text(*back, "cashola", bank);
     }
     switch (kind()) {
         case Kind::Parts:
-            show_parts(page);
+            show_parts(page, language);
             break;
         case Kind::Paint:
             show_paint(page, language);

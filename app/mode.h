@@ -39,6 +39,7 @@ struct Context {
     CareerStore* career;                 // Karriere mit Spielstand (app/career_store.h), nullptr ohne Eventdaten
     std::vector<std::string> menu_keys;  // -keys, die Menüs arbeiten sie nacheinander ab
     Settings& settings;                  // nfsu.ini samt OPTIONS-Menü (config/settings.h), die Menüs ändern sie
+    const GameLanguage& language;        // of texts, speech and movies, fixed for the run (config/language.h)
     const ActionState* pad = nullptr;    // Gamepad des Autopiloten (-autopilot, -showcase), sonst nullptr
     CareerStore* home_career = nullptr;  // the player's own career; career points elsewhere after a teleporter jump
     // the copy a teleporter jump runs on, until the next menu. The {} keeps clang quiet about initializers that leave

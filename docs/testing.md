@@ -57,7 +57,7 @@ The current public release, 0.5.0, has the career from the prologue to the final
 
 **Career.** Race map, briefings, tournaments, movies, magazines: at the right moment and in the right order? Do winning and losing work?
 
-**Languages.** The engine shows the English texts and speech for now, whatever language your copy has. Tell us which one you have and whether the game starts with it. Is a text cut off, missing or broken? Do menus, movies or speech differ from what you remember?
+**Languages.** The engine plays in the language of your copy, and the launcher lets you choose another ([manual.md](manual.md#language)). Tell us which copy you have and whether the right language comes up by itself. Is a text cut off, missing or broken? Do menus, movies or speech differ from what you remember? Korean and Chinese are hardly tried: a Chinese copy not at all.
 
 ## What a good report has
 

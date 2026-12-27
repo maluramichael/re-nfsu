@@ -34,7 +34,7 @@ struct AudioMode {
 
 class GameAudio {
 public:
-    GameAudio(HWND window, const std::string& data_dir, AudioMode mode);
+    GameAudio(HWND window, const std::string& data_dir, const std::string& language, AudioMode mode);
     ~GameAudio();
     GameAudio(const GameAudio&) = delete;
     GameAudio& operator=(const GameAudio&) = delete;

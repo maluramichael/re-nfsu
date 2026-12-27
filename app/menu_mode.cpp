@@ -24,7 +24,7 @@
 namespace nfsu::app {
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
-    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir), border_(ctx.device.get()) {
+    : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir, ctx.language.name), border_(ctx.device.get()) {
     menu_.flow().set_settings(&ctx.settings);
     ctx.window.set_escape_closes(false);  // Escape is Back in the menu, quitting only after a question
     try {
@@ -218,7 +218,7 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
         return;
     }
     // Story-Film vor dem Rennen (nur vor der ersten Etappe).
-    request(with_movies(ctx_.options.data_dir, {e->movie_before},
+    request(with_movies(ctx_.options.data_dir, ctx_.language, {e->movie_before},
                         begin_career_event(*ctx_.career, e->id, start.difficulty)));
 }
 

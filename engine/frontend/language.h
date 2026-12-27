@@ -20,6 +20,8 @@ public:
     // nullptr, wenn der Hash fehlt.
     const std::u16string* find(uint32_t hash) const;
     size_t size() const { return strings_.size(); }
+    // false for a placeholder: a Western copy carries Chinese.bin with 22 of its 3846 texts filled.
+    bool filled() const;
 
 private:
     std::unordered_map<uint32_t, std::u16string> strings_;

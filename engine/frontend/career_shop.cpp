@@ -19,6 +19,9 @@ void CareerShop::open(Career& career, PackagePlayer& player, PackagePlayer* gara
     row_ = 0;
     level_ = career.levels()[size_t(path())];
     note_.clear();
+    // The words the table of the game has; LOCKED, OWNED and the other notes of this shop are our own and stay English.
+    installed_ = language_text(language, 0xed56be1f, u"INSTALLED");
+    stock_ = language_text(language, 0x03b83203, u"STOCK");
     for (int i = 0; i < 9; ++i) {
         const int o = find_named(player, "Upgrade_" + std::to_string(i + 1));
         if (o >= 0)
@@ -45,7 +48,7 @@ bool CareerShop::accept() {
     const int before = career_->levels()[size_t(path())];
     const Purchase r = career_->buy_upgrade(path(), level_);
     note_ = r == Purchase::Bought      ? u"BOUGHT"
-            : r == Purchase::Installed ? u"INSTALLED"
+            : r == Purchase::Installed ? installed_.c_str()
             : r == Purchase::Locked    ? u"LOCKED"
                                        : u"NO CASH";
     log_line("Frontend: Teil Pfad %d Stufe %d: %s, Bargeld %.0f", path(), level_,
@@ -73,13 +76,13 @@ void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
                 if (!career_->upgrade_unlocked(p, level_))
                     state = u"LOCKED";
                 else if (level_ == career_->levels()[size_t(p)])
-                    state = u"INSTALLED";
+                    state = installed_;
                 else if (career_->upgrade_bought(p, level_))
                     state = u"OWNED";
                 else
                     state = money(career_->upgrade_price(p, level_));
             }
-            const std::u16string name = level_ == 0 ? u"STOCK" : widen("LV " + std::to_string(level_));
+            const std::u16string name = level_ == 0 ? stock_ : widen("LV " + std::to_string(level_));
             set_named_text(player, "PerfStatsTitle", name + u"  " + state);
         }
         // Stufenfelder Upgrade_<Stufe>_<Zeile> (0 = S, 4 = U für Junkman): nur das der gezeigten Stufe.

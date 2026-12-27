@@ -4,19 +4,26 @@
 
 namespace nfsu::media {
 
-std::vector<std::string> movie_name_candidates(const std::string& name) {
-    std::vector<std::string> out{name};
-    if (name == "logo_eng") {
-        for (const char* lang : {"ger", "fre", "ita", "spa", "dut", "swe"}) out.push_back(std::string("logo_") + lang);
+std::vector<std::string> movie_name_candidates(const std::string& name, const GameLanguage& language) {
+    std::vector<std::string> out;
+    // The logo and the drag tutorial come once per language (table 0x6f9180): the chosen one first, English next.
+    if (name == "logo_eng" || name == "eng_drag") {
+        const std::string before = name == "logo_eng" ? "logo_" : "";
+        const std::string after = name == "eng_drag" ? "_drag" : "";
+        out = {before + language.movie + after, name};
+        for (const GameLanguage& l : game_languages()) out.push_back(before + l.movie + after);
         return out;
     }
-    // Story- und Erklärfilme: Deutsch, Französisch, Italienisch und Spanisch haben ein Kürzel davor; bei
-    // Namen mit zwei Unterstrichen (02_FAN_S -> GR02FANS) fallen die Unterstriche weg.
+    // Story and tutorial films: German, French, Italian and Spanish put a tag in front; names with two underscores
+    // lose them (02_FAN_S -> GR02FANS).
     std::string stem = name;
     if (std::count(stem.begin(), stem.end(), '_') >= 2)
         stem.erase(std::remove(stem.begin(), stem.end(), '_'), stem.end());
-    for (const char* prefix : {"GR", "FR", "IT", "SP"})
-        out.push_back(prefix + std::string(name == "drift" ? "_" : "") + stem);
+    const auto tagged = [&](const char* tag) { return tag + std::string(name == "drift" ? "_" : "") + stem; };
+    if (*language.story_prefix) out.push_back(tagged(language.story_prefix));
+    out.push_back(name);
+    for (const GameLanguage& l : game_languages())
+        if (*l.story_prefix) out.push_back(tagged(l.story_prefix));
     return out;
 }
 

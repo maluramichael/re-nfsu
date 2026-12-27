@@ -2,7 +2,7 @@
 
 You do not have to write code. Driving a race and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
 
-**Tell us which language your copy has.** The engine shows the English texts and speech for now, and we cannot try every release of the game. A copy that does not start, a missing text, a broken character: tell us.
+**Tell us which language your copy has.** The engine plays in the language of your copy, and we cannot try every release of the game. A copy that does not start, a missing text, a broken character: tell us.
 
 **Screenshots always help**, in every issue and every pull request. Best are two of the same spot: the original and ours. A short clip is even better for driving and camera.
 

@@ -24,7 +24,8 @@ namespace nfsu::app {
 
 // Der Wunsch "erst diese Filme, dann then". names sind Film- oder Grundnamen (media/movie_names.h); leere und
 // fehlende fallen weg. Bleibt keiner übrig, kommt then unverändert zurück.
-ModeRequest with_movies(const std::string& data_dir, const std::vector<std::string>& names, ModeRequest then);
+ModeRequest with_movies(const std::string& data_dir, const GameLanguage& language, const std::vector<std::string>& names,
+                        ModeRequest then);
 
 class MovieMode final : public Mode {
 public:

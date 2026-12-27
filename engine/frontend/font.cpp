@@ -22,7 +22,14 @@ Font parse_font(ByteView p, const std::string& where) {
     Font f;
     f.name = ascii(p.sub(0, 0x100));
     f.texture_name = ascii(p.sub(0x100, 0x100));
-    f.hash = feng_hash(f.name);
+    // Korean.bin names its two text fonts "..._korean", Chinese.bin "..._chinese": they stand in for the fonts the
+    // packages ask for (Speed.exe 1.4, one list of fonts per language, 0x6ee570 and 0x6ee5e0). The language file is
+    // loaded before GLOBALA.BUN, so find_font meets them first.
+    std::string_view asked = f.name;
+    for (const std::string_view suffix : {"_korean", "_chinese"})
+        if (asked.size() > suffix.size() && asked.substr(asked.size() - suffix.size()) == suffix)
+            asked.remove_suffix(suffix.size());
+    f.hash = feng_hash(asked);
     f.texture_hash = feng_hash(f.texture_name);
     const ByteView fntf = p.sub(0x200, p.size - 0x200);
     if (fntf.read<uint32_t>(0) != kFntfMagic) throw std::runtime_error(where + ": Schrift " + f.name + " ohne FNTF");

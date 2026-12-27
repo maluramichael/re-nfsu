@@ -159,7 +159,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     hud_settings.drift = sim_->drift() != nullptr;
     hud_settings.drag = sim_->drag() != nullptr;
     hud::apply_hud_options(chosen, hud_settings);
-    hud_ = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_, hud_settings);
+    hud_ = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_, hud_settings, ctx_.language.name);
     hud_->set_car(player.info().engine.max_rpm, player.info().engine.redline_rpm);
     countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
 

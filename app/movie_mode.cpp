@@ -29,13 +29,14 @@ double now_seconds() {
 
 }  // namespace
 
-ModeRequest with_movies(const std::string& data_dir, const std::vector<std::string>& names, ModeRequest then) {
+ModeRequest with_movies(const std::string& data_dir, const GameLanguage& language, const std::vector<std::string>& names,
+                        ModeRequest then) {
     std::vector<std::string> files;
     const std::string folder = path_join(data_dir, "Movies");
     for (const std::string& name : names) {
         if (name.empty()) continue;
         bool found = false;
-        for (const std::string& candidate : media::movie_name_candidates(name)) {
+        for (const std::string& candidate : media::movie_name_candidates(name, language)) {
             const std::string path = path_join(folder, candidate + ".mad");
             if (!file_exists(path)) continue;
             files.push_back(path);

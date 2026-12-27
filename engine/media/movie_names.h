@@ -6,10 +6,13 @@
 #include <string>
 #include <vector>
 
+#include "config/language.h"
+
 namespace nfsu::media {
 
-// Mögliche Dateinamen ohne Verzeichnis und ".mad", der Grundname zuerst.
-std::vector<std::string> movie_name_candidates(const std::string& name);
+// Possible file names without folder and ".mad", best first: the chosen language, English, the others.
+std::vector<std::string> movie_name_candidates(const std::string& name,
+                                               const GameLanguage& language = game_languages().front());
 
 // Vorspann in der europäischen Fassung: EA-Logo, THX, Titelfilm. Zwischen THX und Titelfilm zeigt das Original
 // den Hinweisbildschirm LS_Disclaimer_PC.fng (Tabelle 0x6fa1bc, Bildschirmfolge ab 0x4de1e0).
