@@ -187,6 +187,12 @@ bool RaceSimulation::reset_racer(size_t i, const VehicleState& state, float ahea
     return race_->request_reset_to(int(i), pose);
 }
 
+bool RaceSimulation::fell_out(const Vehicle& car) const {
+    if (car.velocity().z >= -kFallSpeed || car.wheels_on_ground() != 0) return false;
+    GroundHit road;
+    return !collision_->query(car.position(), road) || car.position().z - road.height > kLandingHeight;
+}
+
 std::vector<TrafficRacer> RaceSimulation::racer_view() const {
     std::vector<TrafficRacer> out;
     for (size_t i = 0; i < racers_.size(); ++i) {
@@ -480,10 +486,9 @@ void RaceSimulation::update(float dt, double time_scale) {
 
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
-        // Eigene Regel: Fällt ein Auto (auch der Spieler) senkrecht schneller als kFallSpeed, ist es durch die
-        // Welt gefallen (die eigene Kontaktsuche ist nur waagrecht): zurück auf die Route.
-        if (running && !race_->racer(i).finished && r.vehicle->velocity().z < -kFallSpeed &&
-            r.vehicle->wheels_on_ground() == 0 &&
+        // Eigene Regel: Ein Auto (auch der Spieler), das durch die Welt gefallen ist (die eigene Kontaktsuche ist
+        // nur waagrecht), kommt zurück auf die Route.
+        if (running && !race_->racer(i).finished && fell_out(*r.vehicle) &&
             (r.same_reset > 0 ? reset_ahead(i, states[i], 30.0f) : reset_racer(i, states[i], 0.0f)))
             continue;
         const bool computer = r.ai || (drag_ && drag_->car(i).ai);

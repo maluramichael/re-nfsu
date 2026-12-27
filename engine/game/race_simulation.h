@@ -111,6 +111,7 @@ public:
     static constexpr float kNoProgressTime = 15.0f;
     static constexpr float kNoProgressDistance = 20.0f;
     static constexpr float kFallSpeed = 25.0f;
+    static constexpr float kLandingHeight = 10.0f;  // m above the road: a fast fall this close is a jump that lands
     // Ein ausgeschiedener Gegner blinkt so lange und verschwindet dann (0x4350d0: car+0x888 = 2.0 aus 0x6b7b58,
     // car+0x8a8 = 1; 0x570b90 lässt das Zeichnen danach aus).
     static constexpr float kKnockoutFade = 2.0f;
@@ -135,6 +136,9 @@ public:
     const TrackInfo& track_info() const { return info_; }
     const TrackData& track() const { return track_; }
     const TrackCollision& collision() const { return *collision_; }
+    // Own rule: the car falls faster than kFallSpeed and no road is near below it, so it fell through the world.
+    // Without the look at the road a jump was put back to a standstill just before it landed (1206 above 240 km/h).
+    bool fell_out(const Vehicle& car) const;
     size_t racer_count() const { return racers_.size(); }
     const SimRacer& racer(size_t i) const { return racers_.at(i); }
     VehicleState state_of(size_t i) const;

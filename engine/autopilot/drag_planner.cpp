@@ -72,7 +72,7 @@ float DragPlanner::probe(const Plan& plan) const {
         const RouteSample me = route.project(p);
         travelled += route.wrap_distance(me.distance, at);
         at = me.distance;
-        if (car.velocity().z < -25.0f && car.wheels_on_ground() == 0) return travelled - 1000.0f;
+        if (sim_.fell_out(car)) return travelled - 1000.0f;
         const float t = float(i) * kStep;
         auto meet = [&](float distance, float lateral, float height, float half_length, float half_width) {
             if (std::fabs(height - p.z) > 4.0f) return false;

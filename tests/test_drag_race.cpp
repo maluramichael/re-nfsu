@@ -174,6 +174,35 @@ NFSU_TEST_DATA(drag_player_race) {
           "Start und jede Schaltung gezählt und perfekt");
 }
 
+NFSU_TEST_DATA(drag_jump_is_no_fall) {
+    const Fpu24 fpu;
+    // The crest of 1206 at 270 km/h: the car lands with more than kFallSpeed. That is a jump, not a fall through the
+    // world, and must not put the car back to a standstill (NFS-6405).
+    const RaceSimulation sim(game_dir, drag_setup(1206));
+    Vehicle car = *sim.racer(0).vehicle;
+    car.set_pre_race(false);
+    car.set_start_line(false);
+    constexpr bool kInGear = true;
+    car.glide({-560, 787, 30.5f}, 0, 270 / 3.6f, kInGear);
+    float fastest = 0;
+    bool out = false;
+    for (int i = 0; i < 150; ++i) {
+        car.step({}, kDt);
+        fastest = (std::min)(fastest, car.velocity().z);
+        out = out || sim.fell_out(car);
+    }
+    check(fastest < -RaceSimulation::kFallSpeed && !out && car.wheels_on_ground() == 4,
+          "the jump lands: vertical speed " + std::to_string(fastest) + ", z " + std::to_string(car.position().z));
+    // Below the world the same fall is one.
+    car.glide({-400, 787, -60}, 0, 10);
+    out = false;
+    for (int i = 0; i < 150; ++i) {
+        car.step({}, kDt);
+        out = out || sim.fell_out(car);
+    }
+    check(out, "a car below the world falls out of it");
+}
+
 NFSU_TEST_DATA(drag_career_pilot) {
     const Fpu24 fpu;
     // Der Autopilot (Über-Auto) muss den Drag mit Spureingaben und eigenem Schalten gewinnen.
