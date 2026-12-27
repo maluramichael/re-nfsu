@@ -42,9 +42,12 @@ RemoteState RaceSimulation::own_state() const {
 void RaceSimulation::set_remote_state(size_t racer, const RemoteState& state, float age) {
     SimRacer& r = racers_.at(racer);
     if (!r.remote || out_of_race(racer)) return;
-    r.remote->receive(*r.vehicle, state, age, kStep, [&] {
-        r.vehicle->step(r.remote->controls(), kStep);
-        resolve_walls(*r.vehicle);
+    r.remote->receive(*r.vehicle, state, age, [&] {
+        const int steps = static_cast<int>(age / kStep);
+        for (int i = 0; i < steps; ++i) {
+            r.vehicle->step(r.remote->controls(), kStep);
+            resolve_walls(*r.vehicle);
+        }
     });
     race_->set_progress(racer, state.lap, state.max_lap, state.progress);
     set_remote_points(racer, state.points);

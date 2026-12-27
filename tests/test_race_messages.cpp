@@ -1,4 +1,5 @@
 // Messages of a race between games, the common clock and the decisions of the host (engine/netrace).
+#include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
@@ -125,7 +126,8 @@ NFSU_TEST(net_race_broken_messages) {
         if (!state || !state->car) continue;
         const VehicleMotion& m = state->car->state.motion;
         const float sum = m.position.x + m.velocity.y + m.spin.z + m.rpm + m.forward.x + m.left.y;
-        if (!(sum > -1e6f && sum < 1e6f)) check(false, "a number without limits came through");
+        const bool bounded = std::fabs(sum) < 1e6f;  // false for NaN
+        if (!bounded) check(false, "a number without limits came through");
     }
     StatePacket bad = some_state();
     bad.car->state.motion.position.x = std::numeric_limits<float>::quiet_NaN();

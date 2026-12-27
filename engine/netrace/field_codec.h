@@ -1,6 +1,7 @@
 #pragma once
 // Numbers with a range for the packets of a race. A reader of a value that is out of range or not a number at all
 // marks the packet as bad.
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -55,11 +56,11 @@ public:
     bool flag() { return up_to(1) != 0; }
     // A name of a car or a part: they become file names, so nothing but letters, digits and underscores.
     std::string identifier(size_t limit) {
-        std::string s = text();
-        for (const char c : s)
-            if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
-                valid_ = false;
-        if (s.size() > limit) valid_ = false;
+        const std::string s = text();
+        const auto allowed = [](char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+        };
+        if (s.size() > limit || !std::all_of(s.begin(), s.end(), allowed)) valid_ = false;
         return valid_ ? s : std::string();
     }
     void reject() { valid_ = false; }

@@ -28,17 +28,16 @@ struct RemoteState {
 
 class RemoteCar {
 public:
-    // age: seconds since the owner sent it. drive does one step of the car.
-    template <class Drive>
-    void receive(Vehicle& car, const RemoteState& state, float age, float step, Drive drive) {
+    // age: seconds since the owner sent it. drive_on drives the car that far.
+    template <class DriveOn>
+    void receive(Vehicle& car, const RemoteState& state, float age, DriveOn drive_on) {
         silent_for_ = 0;
         if (deaf_for_ > 0) return;
         const VehicleMotion shown = car.motion();
         controls_ = state.controls;
         age_ = age;
         car.set_motion(state.motion);
-        const int steps = static_cast<int>(age / step);
-        for (int i = 0; i < steps; ++i) drive();
+        drive_on();
         keep_shown(car, shown);
     }
     // Before every step: brings the car closer to where it really is.

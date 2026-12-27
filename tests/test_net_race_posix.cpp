@@ -30,11 +30,7 @@ public:
         argv.reserve(args.size() + 1);
         for (std::string& a : args) argv.push_back(a.data());
         argv.push_back(nullptr);
-        pid_ = fork();
-        if (pid_ == 0) {
-            execv(argv[0], argv.data());
-            _exit(127);
-        }
+        start(argv);
     }
     HiddenGame(const HiddenGame&) = delete;
     HiddenGame& operator=(const HiddenGame&) = delete;
@@ -58,6 +54,13 @@ public:
     }
 
 private:
+    void start(const std::vector<char*>& argv) {
+        pid_ = fork();
+        if (pid_ != 0) return;
+        execv(argv[0], argv.data());
+        _exit(127);
+    }
+
     fs::path folder_;
     pid_t pid_ = -1;
 };

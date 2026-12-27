@@ -29,7 +29,8 @@ void read_net_line(const std::string& text, Options& o) {
     const size_t comma = text.find(',');
     o.net_delay_ms = std::atof(text.c_str());
     o.net_loss_percent = comma == std::string::npos ? 0 : std::atof(text.c_str() + comma + 1);
-    if (!(o.net_delay_ms >= 0 && o.net_delay_ms <= 1000 && o.net_loss_percent >= 0 && o.net_loss_percent <= 50))
+    const auto within = [](double value, double most) { return value >= 0 && value <= most; };
+    if (!within(o.net_delay_ms, 1000) || !within(o.net_loss_percent, 50))
         throw std::runtime_error("-net-line takes 0..1000 ms and 0..50 percent\n" + std::string(usage()));
 }
 

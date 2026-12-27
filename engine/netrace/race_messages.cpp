@@ -25,25 +25,25 @@ constexpr uint8_t kMaxParts = 100;
 constexpr size_t kMaxIdentifier = 40;
 
 template <class T>
-constexpr uint8_t type_of = 0;
+constexpr uint8_t kTypeOf = 0;
 template <>
-constexpr uint8_t type_of<CarDescription> = 1;
+constexpr uint8_t kTypeOf<CarDescription> = 1;
 template <>
-constexpr uint8_t type_of<Entrant> = 2;
+constexpr uint8_t kTypeOf<Entrant> = 2;
 template <>
-constexpr uint8_t type_of<RacePlan> = 3;
+constexpr uint8_t kTypeOf<RacePlan> = 3;
 template <>
-constexpr uint8_t type_of<Loaded> = 4;
+constexpr uint8_t kTypeOf<Loaded> = 4;
 template <>
-constexpr uint8_t type_of<StartSignal> = 5;
+constexpr uint8_t kTypeOf<StartSignal> = 5;
 template <>
-constexpr uint8_t type_of<LapReport> = 6;
+constexpr uint8_t kTypeOf<LapReport> = 6;
 template <>
-constexpr uint8_t type_of<FinishReport> = 7;
+constexpr uint8_t kTypeOf<FinishReport> = 7;
 template <>
-constexpr uint8_t type_of<RaceTable> = 8;
+constexpr uint8_t kTypeOf<RaceTable> = 8;
 template <>
-constexpr uint8_t type_of<TableSeen> = 9;
+constexpr uint8_t kTypeOf<TableSeen> = 9;
 
 void write(FieldWriter& w, const CarDescription& c) {
     w.text(c.car);
@@ -180,7 +180,7 @@ std::optional<Message> decode_as(uint8_t type, FieldReader& r) {
         return std::nullopt;
     } else {
         using T = std::variant_alternative_t<I, Message>;
-        if (type != type_of<T>) return decode_as<I + 1>(type, r);
+        if (type != kTypeOf<T>) return decode_as<I + 1>(type, r);
         T message;
         read(r, message);
         if (!r.complete()) return std::nullopt;
@@ -293,7 +293,7 @@ std::vector<uint8_t> encode(const Message& message) {
     FieldWriter w;
     std::visit(
         [&w](const auto& m) {
-            w.u8(type_of<std::decay_t<decltype(m)>>);
+            w.u8(kTypeOf<std::decay_t<decltype(m)>>);
             write(w, m);
         },
         message);

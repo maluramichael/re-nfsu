@@ -51,14 +51,14 @@ struct Game {
         race = std::make_unique<NetRace>(*net, *simulation);
         if (slides) slider = std::make_unique<AiDriver>(simulation->race().route());
     }
-    void frame(double now) {
+    void frame(double now) const {
         if (gone) return;
         net->update(now + clock_ahead);
         if (slider) slide();
         if (race) race->update();
     }
     // Follows the route and pulls the handbrake in bends, for drift points.
-    void slide() {
+    void slide() const {
         const VehicleState car = simulation->state_of(0);
         const DriveControls d =
             slider->update(car, static_cast<float>(kFrame), simulation->race().state() == RaceState::Running);

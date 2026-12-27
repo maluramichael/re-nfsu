@@ -163,7 +163,7 @@ NetWaitMode::NetWaitMode(Context& ctx) : ctx_(ctx) {
 }
 
 void NetWaitMode::update(float /*dt*/) {
-    netrace::NetGame& game = ctx_.net->game();
+    const netrace::NetGame& game = ctx_.net->game();
     if (const std::optional<net::EndReason> reason = game.ended())
         throw std::runtime_error(std::string("Net race: ") + net::end_reason_text(*reason));
     if (const std::optional<netrace::RacePlan>& plan = game.plan()) {
