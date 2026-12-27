@@ -22,7 +22,7 @@ CarDescription some_car() {
     car.paint = "GLOSS_L1_COLOR01";
     car.upgrades = UpgradeSpec::all(2);
     car.upgrades.junkman[3] = true;
-    car.parts = {{7, 0x12345678u}, {19, 0xffffffffu}};
+    car.parts = {{uint8_t{7}, 0x12345678u}, {uint8_t{19}, 0xffffffffu}};
     return car;
 }
 
