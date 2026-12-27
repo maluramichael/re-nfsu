@@ -55,7 +55,7 @@ Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben 
 - Der Prolog läuft (`frontend/karriere-bildschirme.md`); den Überspring-Pfad des Originals gibt es nur noch als Schalter für Tests. Die Story-Filme vor dem ersten Rennen eines Events und nach Sieg oder Niederlage laufen (`app/movie_mode`, `module-movies.md`).
 - Time-Trial fährt als Sprint allein.
 - Rufsterne der Turniere (`+0x18`) werden beim Annehmen im Briefing geprüft (`module-garage.md` "Rufsterne"). Der Autopilot kauft dafür Optikteile über die Menüs (Karte 3588, `durchspielen.md`).
-- Keine Vinyls und Aufkleber (`module-garage.md`), keine Junkman-Teile (Stufe 4, Wahlbildschirm `MU_UG_JunkmanGiveth.fng`), keine Samantha- und Belohnungsbildschirme. "Collect Reward" führt wie "Continue" in den Knotenpunkt.
+- Unique parts from TJ and Samantha, their screens and the order of reward, movie and magazine: [frontend/reward-screens.md](../frontend/reward-screens.md).
 - Feste Gegnerwertungen 7, 8, 9 (10 Gegnerzeilen) und die Aggressionsklasse wirken nicht; alle Gegner fahren mit den Stufen des Spielers.
 - Safety Races behalten die Gegner-Skills aus den Daten (das Original überschreibt sie).
 - Der Autotausch läuft über "Trade In" in der Garage (`module-garage.md` "Trading the career car"). MAGAZINES, Statistik und Rangliste stehen (`frontend/karriere-bildschirme.md`).

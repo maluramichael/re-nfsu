@@ -62,8 +62,13 @@ std::optional<Styling> wanted_styling(const Career& career, const CarPartDatabas
     if (!parts || !wanted_stars(career)) return std::nullopt;
     std::optional<Styling> best;
     float best_value = 0;
+    const bool wide = part_choice(career.garage().career, uint8_t(CarSlot::WideBody)) != 0;
     auto consider = [&](PartCategory category) {
         const uint8_t slot = category_slot(category);
+        // A wide body closes the pages of the parts it replaces.
+        if (wide && (category == PartCategory::FrontBumper || category == PartCategory::RearBumper ||
+                     category == PartCategory::Skirt))
+            return;
         const int row = visual_price_row(slot);
         if (row < 0) return;
         const int has = installed_level(career, *parts, slot);
@@ -213,6 +218,7 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
     const CarPartDatabase* parts = menu.garage().part_database().get();
     if (const frontend::PackagePlayer* dialog = menu.dialog()) {
         if (menu.asking()) {
+            if (menu.screen() == Screen::UgReward) return {MenuKey::Accept};  // the first part, the focus is on OK
             if (reload_ != Reload::LogOut) return {MenuKey::Back};
             // "Warning! This will log you out": OK ist button1, der Fokus steht auf Cancel.
             if (dialog->focus() != frontend::find_named(*dialog, "button1")) return {MenuKey::Left};
@@ -238,6 +244,7 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
             return {toward(menu, to_credits_ ? "Options" : "UndergroundMode")};
         case Screen::UgExplained:
             return {toward(menu, "Accept_button")};
+        case Screen::UgReward:
         case Screen::UgMagazine:
             return {MenuKey::Accept};
         case Screen::UgChooseCar:

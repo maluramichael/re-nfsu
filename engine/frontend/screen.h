@@ -29,6 +29,7 @@ enum class Screen {
     Garage,      // Optik und Knoten der Garage (garage_screens.h)
     Profile,     // USER PROFILE vor dem Hauptmenü (profile_screens.h)
     Credits,     // OPTIONS, CREDITS (credits_screen.h)
+    UgReward,    // unique part from TJ or Samantha after a won event (reward_screens.h)
 };
 
 // Name für Logzeilen.
@@ -37,7 +38,7 @@ inline const char* screen_name(Screen s) {
                                          "UgMenu",   "UgMap",       "UgBriefing",  "UgShop",          "UgRank",
                                          "UgStats",  "UgExplained", "UgChooseCar", "UgMagazine",      "UgMagazineList",
                                          "UgCover",  "Options",     "OptionsList", "OptionsControls", "RideSelect",
-                                         "Garage",   "Profile",     "Credits"};
+                                         "Garage",   "Profile",     "Credits",     "UgReward"};
     return kNames[static_cast<int>(s)];
 }
 

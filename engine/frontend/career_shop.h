@@ -29,6 +29,10 @@ public:
     int level() const { return level_; }
 
 private:
+    // What the header says about the chosen level: the result of the last Accept, else locked, installed, owned or the
+    // price.
+    std::u16string level_state() const;
+
     Career* career_ = nullptr;
     int row_ = 0;
     int level_ = 0;

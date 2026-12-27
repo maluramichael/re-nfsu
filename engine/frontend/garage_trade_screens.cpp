@@ -99,7 +99,8 @@ void GarageScreens::show_trade(PackagePlayer& page, const LanguageTable& languag
         for (int row = 0; row < 9; ++row)
             for (int level = 0; level <= 4; ++level)
                 show_named(page, "Upgrade_" + std::to_string(level) + "_" + std::to_string(row + 1),
-                           level == career_->levels()[size_t(kTuningPath[row])]);
+                           level == career_->levels()[size_t(kTuningPath[row])] ||
+                               (level == 4 && career_->junkman()[size_t(kTuningPath[row])]));
         return;
     }
     std::vector<std::string> icons;

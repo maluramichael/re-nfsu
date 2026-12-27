@@ -23,7 +23,7 @@ Ablauf nach dem Original (Handler 0x4b3513, `StartRaceFromEvent` 0x4b5df0, `MU_U
 
 Autowahl: Pfeile links und rechts blättern durch die Autos, die frei oder freigeschaltet sind und höchstens so viel kosten wie das Bargeld (Auswahl nach 0x4c42d0 nicht vollständig belegt, hier so gebaut); `CarCost` zeigt "Cost:" und den Preis; Accept bucht das Auto (`Career::buy_car`, wie `Career::BuyCar` 0x5a2540) und geht in den Knotenpunkt, Zurück tut nichts, weil das erste Auto fehlt. Der Entwicklerschalter des Originals ([0x735e74]) heißt hier `FrontEndFlow::set_skip_prolog`: GO UNDERGROUND legt die Karriere dann wie vorher ohne Prolog an (Tests). Der Autopilot spielt den Prolog wie ein Mensch. Tests: `nfsu_test career_prolog`, `autopilot_menus`.
 
-Offen: Bedeutung des Worts [0x76026c] (Suffix `_E` statt `_S`), Verhalten nach verlorenem Prolog im Original (hier Hauptmenü, die Karriere bleibt mit Event 0 im Status verloren, GO UNDERGROUND zeigt wieder den Willkommenstext), Untertitel (`SubTitleString`).
+Das Wort [0x76026c] (Suffix `_E` statt `_S`) heißt "Karriereauto vorhanden" ([reward-screens.md](reward-screens.md)). Offen: Verhalten nach verlorenem Prolog im Original (hier Hauptmenü, die Karriere bleibt mit Event 0 im Status verloren, GO UNDERGROUND zeigt wieder den Willkommenstext), Untertitel (`SubTitleString`).
 
 ## Statistik (10.12.2026, Karte 3367)
 

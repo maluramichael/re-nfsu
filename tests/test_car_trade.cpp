@@ -161,6 +161,37 @@ NFSU_TEST_DATA(car_trade_parts) {
     check(part_choice(vinyls, 31) == 0x6789, "other vinyls stay");
 }
 
+// The unique parts of the reward screens (docs/frontend/reward-screens.md) and a trade.
+NFSU_TEST_DATA(car_trade_keeps_unique_parts) {
+    Data d(game_dir);
+    Career& c = d.career;
+    c.new_game("MIATA", 1, d.car("MIATA").price);
+    for (uint32_t id = 1; id <= 20; ++id) c.win_event(id, 1);
+    c.take_junkman(0);
+    const CarPart* wide = nullptr;
+    for (const CarPart& p : d.parts->parts())
+        if (!wide && p.slot == uint8_t(CarSlot::WideBody) && p.car_hash == d.car("MIATA").hash() && p.level == 4)
+            wide = &p;
+    if (!wide) return check(false, "the MIATA has a wide body");
+    set_part_choice(c.garage().career, int(CarSlot::WideBody), wide->part_hash);
+    c.garage().owned.insert(Garage::owned_key(wide->slot, wide->part_hash));
+
+    const std::vector<TradeOffer> offers = trade_offers(c, *d.parts, d.cars, d.ratings);
+    const TradeOffer* offer = find_offer(offers, "CIVIC");
+    if (!offer) return check(false, "CIVIC is offered");
+    const float want =
+        (d.ratings.rating("CIVIC", c.levels(), c.junkman()) - d.ratings.rating("MIATA", c.levels(), c.junkman())) *
+        3500;
+    check(d.ratings.rating("CIVIC", c.levels(), c.junkman()) > d.ratings.rating("CIVIC", c.levels()),
+          "a Junkman part raises the performance value");
+    check(std::fabs(float(offer->cost) - want) <= 1, fmt("CIVIC costs %.0f, Junkman part included", offer->cost));
+    const std::array<bool, 11> junkman = c.junkman();
+    check(trade_career_car(c, *d.parts, d.cars, *offer), "trade goes through");
+    check(c.junkman() == junkman && c.junkman()[0], "the Junkman part stays");
+    const PartsShop shop(*d.parts, d.car("CIVIC"), c, true);
+    check(shop.wide_body_owned() && shop.wide_body_installed(), "the new car has a wide body of its own, owned");
+}
+
 NFSU_TEST_DATA(car_trade_save_and_reload) {
     Data d(game_dir);
     Career& c = d.career;

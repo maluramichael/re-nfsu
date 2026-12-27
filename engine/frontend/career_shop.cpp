@@ -60,6 +60,15 @@ bool CareerShop::accept() {
     return r == Purchase::Bought || (r == Purchase::Installed && before != level_);
 }
 
+std::u16string CareerShop::level_state() const {
+    if (!note_.empty()) return note_;
+    const int p = path();
+    if (!career_->upgrade_unlocked(p, level_)) return u"LOCKED";
+    if (level_ == career_->levels()[size_t(p)]) return installed_;
+    if (career_->upgrade_bought(p, level_)) return u"OWNED";
+    return money(career_->upgrade_price(p, level_));
+}
+
 void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
     if (!career_) return;
     for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED"}) hide_prefixed(player, n);
@@ -71,23 +80,14 @@ void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
         if (selected) {
             // Zustand der gewählten Stufe in der Kopfzeile, das Geld auf dem Namensschild der Garage. Längere Texte
             // bricht das Paket um.
-            std::u16string state = note_;
-            if (state.empty()) {
-                if (!career_->upgrade_unlocked(p, level_))
-                    state = u"LOCKED";
-                else if (level_ == career_->levels()[size_t(p)])
-                    state = installed_;
-                else if (career_->upgrade_bought(p, level_))
-                    state = u"OWNED";
-                else
-                    state = money(career_->upgrade_price(p, level_));
-            }
             const std::u16string name = level_ == 0 ? stock_ : widen("LV " + std::to_string(level_));
-            set_named_text(player, "PerfStatsTitle", name + u"  " + state);
+            set_named_text(player, "PerfStatsTitle", name + u"  " + level_state());
         }
-        // Stufenfelder Upgrade_<Stufe>_<Zeile> (0 = S, 4 = U für Junkman): nur das der gezeigten Stufe.
+        // Stufenfelder Upgrade_<Stufe>_<Zeile> (0 = S): nur das der gezeigten Stufe; 4 = U, das Einzelstück vom
+        // Junkman, steht daneben (0x509786).
         for (int l = 0; l <= 4; ++l)
-            show_named(player, "Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1), l == shown);
+            show_named(player, "Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1),
+                       l == shown || (l == 4 && career_->junkman()[size_t(p)]));
     }
     if (garage) set_named_text(*garage, "PlayerName_P1", u"CASH " + money(int(career_->cash())));
 }

@@ -1,6 +1,7 @@
 // The speech table of Speed.exe 1.4 in the text form of audio/speech.h: which event a menu situation asks for. It holds
 // numbers only, no audio and no text. Checking it in was decided on the card (NFS-5784). Sources: lines per event
-// 0x6f6bc8, briefing 0x6fa5d0, rival 0x4c5200 with 0x6f8728, result 0x6fa738, screen 0x6fa7f0 with the flag bits of
+// 0x6f6bc8, briefing 0x6fa5d0, rival 0x4c5200 with 0x6f8728, result 0x6fa738, junkman
+// 0x4c6c00, samantha 0x4c76d0, screen 0x6fa7f0 with the flag bits of
 // 0x7469c0 and 0x50a898, cover 0x744ab0 with 0x6f88f8 and 0x6f8728.
 #include "audio/speech.h"
 
@@ -77,6 +78,13 @@ result 67 57
 result 73 58
 result 108 94
 result 59 19
+junkman 7 24
+junkman 26 26
+junkman 97 32
+samantha 15 48
+samantha 47 53
+samantha 68 53
+samantha 77 60
 screen MU_GaragePartsCategoryVisual.fng 63
 screen MU_GaragePaintMod.fng 74
 screen MU_GarageVinylLayerV2.fng 84

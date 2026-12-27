@@ -21,6 +21,8 @@ enum class VinylType { Side, Hood, Manufacturer, Body, Unique };
 constexpr int kVinylTypes = 5;
 // Gruppen (Unterindex der Vinylteile) einer Art; Side und Hood haben mehrere (0x4e4c40).
 std::vector<int> vinyl_groups(VinylType type);
+// The colours a new vinyl starts with (GetDefaultVinylColors 0x4d9fa0).
+void set_default_vinyl_colours(const CarPartDatabase& parts, CarPartChoices& choices, int layer);
 int vinyl_remap_colours(const CarPart& vinyl);  // Attribut NUMREMAPCOLOURS, 0 = nicht färbbar
 
 // Zonen in MU_GarageDecals_Zone (0x50fb00).
@@ -82,7 +84,6 @@ public:
 private:
     bool reached(StyleRewardKind kind, uint32_t value) const;
     const CarPart* vinyl(uint32_t hash) const;
-    void default_colours(CarPartChoices& choices, int layer) const;
     void set_decal(CarPartChoices& choices, DecalZone zone, int layout, int place, const CarPart* decal) const;
 
     PartsShop& shop_;

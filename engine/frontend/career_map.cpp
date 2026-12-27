@@ -55,26 +55,33 @@ void show_track_map(PackagePlayer& scroller, int track_id, bool sprint) {
 }
 
 void show_event_thumbs(PackagePlayer& map, const std::vector<std::string>& icons, size_t selected) {
-    const int master = find_named(map, "master_thumb");
+    std::vector<uint32_t> textures;
+    textures.reserve(icons.size());
+    for (const std::string& icon : icons) textures.push_back(feng_hash(icon));
+    show_thumbs(map, "thumb", textures, selected);
+}
+
+void show_thumbs(PackagePlayer& page, const char* thumb_name, const std::vector<uint32_t>& textures, size_t selected) {
+    const int master = find_named(page, "master_thumb");
     if (master < 0) return;
-    map.set_visible(master, false);
-    const ObjectData m = map.state(size_t(master)).data;
+    page.set_visible(master, false);
+    const ObjectData m = page.state(size_t(master)).data;
     const float width = m.f(data_offset::Size), height = m.f(data_offset::Size + 1);
     const float center_x = m.f(data_offset::Position), center_y = m.f(data_offset::Position + 1);
-    uint32_t thumb = feng_hash("thumb");  // ohne const: sonst meldet v141 den Überlauf der Hashrechnung (C4307)
+    const uint32_t thumb = feng_hash(thumb_name);
     size_t item = 0;
-    for (size_t i = 0; i < map.object_count(); ++i) {
-        if (map.package().objects[i].hash != thumb) continue;
-        if (item >= icons.size()) {
-            map.set_visible(int(i), false);
+    for (size_t i = 0; i < page.object_count(); ++i) {
+        if (page.package().objects[i].hash != thumb) continue;
+        if (item >= textures.size()) {
+            page.set_visible(int(i), false);
             continue;
         }
         // 0x4f8b80: Mitte im Abstand der Breite, Größe 1 - |x| / 320, Unterkante bleibt, Alpha mit der dritten Potenz.
         const float x = center_x + (float(item) - float(selected)) * width;
         const float s = std::max(0.0f, 1.0f - std::fabs(x) / kThumbVanish);
-        map.set_visible(int(i), std::fabs(x) <= kThumbWindow);
-        map.place(int(i), x, center_y + height * (1 - s) * 0.5f, width * s, height * s, int(255.0f * s * s * s));
-        map.set_texture(int(i), feng_hash(icons[item]));
+        page.set_visible(int(i), std::fabs(x) <= kThumbWindow);
+        page.place(int(i), x, center_y + height * (1 - s) * 0.5f, width * s, height * s, int(255.0f * s * s * s));
+        page.set_texture(int(i), textures[item]);
         ++item;
     }
 }

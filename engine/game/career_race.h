@@ -25,7 +25,10 @@ std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::
 
 // Rennen der laufenden Etappe: Strecke, Runden, Richtung, Rennart, Autos, Leistungsstufen, Schwierigkeit, je Gegner
 // das Können und die Gummiband-Stärke des Events.
-RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& levels);
+// junkman: the unique parts of the player (Career::junkman). Every car of the race gets levels and unique parts of the
+// player (0x57f75d copies both).
+RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& levels,
+                            const std::array<bool, 11>& junkman = {});
 
 // Ergebniszeilen aus dem Rennen: Platz nach Zieleinlauf, sonst nach Position. Teilnehmer k des Rennens ist
 // Eintrag k der Teilnehmerliste.

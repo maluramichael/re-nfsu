@@ -190,6 +190,9 @@ GarageScreens::Result GarageScreens::accept_entry(const Entry& entry) {
     Page next = entry.next;
     next.icon = entry.icon;
     switch (kind()) {
+        case Kind::Body:
+            if (entry.locked) return Result::Refused;
+            break;
         case Kind::PaintMod:
             if (!shop_->area_paintable(next.area)) {
                 notice(kStockPaint);

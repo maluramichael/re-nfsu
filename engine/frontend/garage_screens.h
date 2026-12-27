@@ -33,6 +33,7 @@ public:
         Changed,      // anderes Paket (package())
         Leave,        // Garage verlassen
         Performance,  // Leistungsteile (nur Karriere)
+        Refused,      // locked entry
     };
     // Meldungsfenster: Rückfrage (Rücktaste = nein), Meldung mit OK oder Wahl zwischen zwei Knöpfen.
     struct Dialog {
@@ -47,7 +48,7 @@ public:
     void set_ratings(std::shared_ptr<const CarRatings> ratings) { ratings_ = std::move(ratings); }
     const std::shared_ptr<const CarPartDatabase>& part_database() const { return parts_; }
     // false ohne Teiledaten oder bei unbekanntem Auto.
-    bool open(Career& career, const std::string& car, bool career_mode);
+    bool open(Career& career, const std::string& car, bool career_mode = true);
     void close();
     bool is_open() const { return shop_ != nullptr; }
     bool career_mode() const { return shop_ && shop_->career_mode(); }
@@ -57,6 +58,8 @@ public:
     bool own_bar() const;
     // Paket der Seite füllen; bar = MU_HorizontalBrowserBack.fng, back = GarageMain.fng.
     void show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language);
+    // Name plate, bank and stars of GarageMain and the empty bar over it, also for the reward screens.
+    void show_frame(PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language) const;
 
     void move(int dx, int dy);
     // Taste "C": Farbgruppe wechseln, Vinyl färben, Aufkleber schwarz oder weiß, in CUSTOMIZE RIDE am Knoten
@@ -68,6 +71,9 @@ public:
     Result answer(bool yes);
     void cancel();  // Meldungsfenster mit zwei Knöpfen ohne Wahl geschlossen
     bool take_save_request();
+
+    // The shop for a car, nullptr without data.
+    std::unique_ptr<PartsShop> make_shop(Career& career, const std::string& car, bool career_mode = true) const;
 
     const std::string& car() const;
     // Teile des gezeigten Autos mit der Vorschau des markierten Teils.

@@ -86,8 +86,15 @@ public:
     // Eingebaute Stufen für UpgradeSpec::level.
     const std::array<int, 11>& levels() const { return levels_; }
     bool all_unlocked_upgrades_bought() const;  // 0x5a1fa0
+    // Unique parts from the Junkman, one flag per path (UpgradeSpec::junkman, [0x75f1f4 + path * 4] in Speed.exe). They
+    // come on top of the installed level and stay.
+    const std::array<bool, 11>& junkman() const { return junkman_; }
+    void take_junkman(int path) {
+        if (path >= 0 && path < kUpgradePaths) junkman_[size_t(path)] = true;
+    }
     // Every performance part bought and installed, locked or not (teleporter "Everything").
     void install_all_upgrades() {
+        for (int path = 0; path < kUpgradePaths; ++path) take_junkman(path);
         bought_.fill(uint8_t((1 << kUpgradeLevels) - 1));
         for (int path = 0; path < kUpgradePaths; ++path) levels_[size_t(path)] = kUpgradeLevels;
     }
@@ -134,6 +141,15 @@ public:
         if (slot >= 0 && slot < 32) announce_ &= ~(1u << slot);
     }
 
+    // Won event whose unique part is still to be chosen, 0 = none. Saved, so that closing the game on the reward screen
+    // does not cost the part (our own: the original keeps it only in memory).
+    uint32_t pending_reward() const { return pending_reward_; }
+    void set_pending_reward(uint32_t event_id) { pending_reward_ = event_id; }
+
+    // The movie before the first visit of the garage, once per career ([0x76026f], hub 0x4eb05e).
+    bool garage_movie_seen() const { return garage_movie_seen_; }
+    void mark_garage_movie_seen() { garage_movie_seen_ = true; }
+
     // Speech lines that are spoken only once per career, [0x76029c] in Speed.exe. key has no blanks.
     bool speech_heard(const std::string& key) const { return heard_.count(key) != 0; }
     void mark_speech_heard(const std::string& key) { heard_.insert(key); }
@@ -176,6 +192,9 @@ private:
     std::shared_ptr<const CarPartDatabase> parts_;
     std::array<uint8_t, kUpgradePaths> bought_{};  // Bit l-1: Stufe l gekauft
     std::array<int, 11> levels_{};
+    std::array<bool, 11> junkman_{};
+    bool garage_movie_seen_ = false;
+    uint32_t pending_reward_ = 0;
     uint8_t status_[256] = {};
     std::vector<uint32_t> open_;
     bool active_ = false;

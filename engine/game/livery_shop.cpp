@@ -202,11 +202,11 @@ const CarPart* LiveryShop::layer_vinyl(int layer) const {
 }
 
 // GetDefaultVinylColors 0x4d9fa0 mit der Zuordnung aus 0x4e6390.
-void LiveryShop::default_colours(CarPartChoices& choices, int layer) const {
+void set_default_vinyl_colours(const CarPartDatabase& parts, CarPartChoices& choices, int layer) {
     static const char* const kDefaults[kColoursPerLayer] = {"VINYL_L1_COLOR02", "VINYL_L1_COLOR01", "VINYL_L1_COLOR03",
                                                             "VINYL_L1_COLOR04"};
     for (int c = 0; c < kColoursPerLayer; ++c)
-        if (const CarPart* p = shop_.database().find_by_name(CarSlot::BasePaint, kDefaults[c]))
+        if (const CarPart* p = parts.find_by_name(CarSlot::BasePaint, kDefaults[c]))
             set_part_choice(choices, vinyl_colour_slot(layer, c), p->part_hash);
 }
 
@@ -216,7 +216,7 @@ CarPartChoices LiveryShop::preview_vinyl(const ShopItem& item, int layer) const 
     for (int l = 0; l < kVinylMenuLayers; ++l)
         if (part_choice(out, vinyl_layer_slot(l)) == item.choice) set_part_choice(out, vinyl_layer_slot(l), 0);
     set_part_choice(out, vinyl_layer_slot(layer), item.choice);
-    if (!part_choice(out, vinyl_colour_slot(layer, 0))) default_colours(out, layer);
+    if (!part_choice(out, vinyl_colour_slot(layer, 0))) set_default_vinyl_colours(shop_.database(), out, layer);
     return out;
 }
 
@@ -225,7 +225,7 @@ bool LiveryShop::install_vinyl(const ShopItem& item, int layer) {
     for (int l = 0; l < kVinylMenuLayers; ++l)
         if (l != layer && part_choice(shop_.installed(), vinyl_layer_slot(l)) == item.choice) remove_vinyl(l);
     CarPartChoices& choices = shop_.choices();
-    default_colours(choices, layer);
+    set_default_vinyl_colours(shop_.database(), choices, layer);
     set_part_choice(choices, vinyl_layer_slot(layer), item.choice);
     if (shop_.career_mode()) shop_.career().garage().owned.insert(Garage::owned_key(kVinylType, item.choice));
     return true;

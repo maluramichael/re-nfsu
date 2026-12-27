@@ -68,7 +68,7 @@ Nach Karte 3508 (`smooth_at` nach Bogenlänge, die Fahrlinie entsteht auf der ge
 - **Mittel:** keines, 0,5 bis 11 % darüber (26 und 97 am knappsten).
 - **Schwer:** nirgends, 9 bis 20 % darüber, mit Junkman noch 5 bis 17 %.
 - Ein anderes freigeschaltetes Auto hilft nicht (nur 77: RX7 162,0 s statt 163,5 s). Der MIATA hat bei uns die höchste Querbeschleunigung.
-- Junkman-Teile (Stufe 4) vergibt unser Spiel nicht. Gerechnet sind alle Belohnungen der vorher gewonnenen Events; ob man im Original je Event nur eines wählt (`MU_UG_JunkmanGiveth.fng`), ist ungeprüft.
+- Junkman parts (level 4): the game gives one per event ([../frontend/reward-screens.md](../frontend/reward-screens.md)). The calculation counts all rewards of the events won before, so it is the upper limit.
 - Der Prüffahrer reagiert auf kleinste Rechenunterschiede (Strahlsuche), seine Zeiten schwanken zwischen zwei Physikständen um bis zu 15 %. Für den Vergleich zählt die Rechnung.
 
 ### Wo die Physik zu langsam sein kann

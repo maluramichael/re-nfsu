@@ -57,6 +57,8 @@ constexpr uint32_t kDeleteQuestion = 0x2c8ec31d;  // "Are you sure you want to d
 constexpr uint32_t kCostLabel = 0x4f4fcc33;       // "Cost:" (CarCost 0x4c44c0)
 constexpr uint32_t kLogOutQuestion = 0xea9cda09;  // "Warning! This will log you out of the game! ..."
 constexpr uint32_t kQuitQuestion = 0xfd61c7e0;    // "QUIT TO WINDOWS ?"
+constexpr uint32_t kRewardQuestion = 0x9da49222;  // "Would you like to choose this part?"
+constexpr const char* kGarageMovie = "04_GUM_S";  // 0x4e8180
 
 constexpr uint32_t kBestTimeObject = 0x8b7e7e2b;  // text of the track selection (0x4bafc3), name unknown
 constexpr uint32_t kBestTimeLabel = 0xf2fd350c;   // "Best Time:"
@@ -162,6 +164,7 @@ std::string FrontEndFlow::shown_car() const {
     const Career* c = career_.career();
     if (screen_ == Screen::Garage) return garage_.car();
     if (screen_ == Screen::UgCover) return cover_.car;
+    if (screen_ == Screen::UgReward) return c ? c->car() : std::string();
     if (shows_car()) return car();
     return c && c->active() && is_career_screen(screen_) ? c->car() : std::string();
 }
@@ -170,6 +173,7 @@ CarPartChoices FrontEndFlow::shown_parts() const {
     const Career* c = career_.career();
     if (screen_ == Screen::Garage) return garage_.preview();
     if (screen_ == Screen::UgCover) return cover_.parts;
+    if (screen_ == Screen::UgReward) return reward_.preview();
     if (!c) return {};
     if (shows_car()) {
         const auto ride = c->garage().rides.find(car());
@@ -198,6 +202,9 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
         case GarageScreens::Result::Changed:
             show(Screen::Garage);
             break;
+        case GarageScreens::Result::Refused:
+            sounds_.back() = UiSound::Refused;  // instead of the sound of the key
+            break;
         case GarageScreens::Result::Stay: {
             garage_.show(*player_, middle_.get(), background_.get(), language_);
             const std::optional<GarageScreens::Dialog> d = garage_.take_dialog();
@@ -217,6 +224,8 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
 }
 
 void FrontEndFlow::show(Screen screen) {
+    // A unique part comes before everything else after a race (0x4ab670).
+    if (screen == Screen::UgMenu && open_reward()) screen = Screen::UgReward;
     const char* name = screen == Screen::MainMenu         ? kMainMenu
                        : screen == Screen::ModeSelect     ? kModeSelect
                        : screen == Screen::TrackSelect    ? kTrackSelect
@@ -234,6 +243,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgCover        ? kCover
                        : screen == Screen::RideSelect     ? kRideSelect
                        : screen == Screen::Garage         ? garage_.package()
+                       : screen == Screen::UgReward       ? reward_.package()
                        : screen == Screen::Profile        ? kProfile
                        : screen == Screen::Credits        ? kCredits
                                                           : kTuning;
@@ -300,6 +310,17 @@ void FrontEndFlow::show(Screen screen) {
         const FengPackage* bar = find_package(packages_, kBrowserBack);
         if (bar && !garage_.own_bar()) middle_ = std::make_unique<PackagePlayer>(*bar);
         garage_.show(*player_, middle_.get(), background_.get(), language_);
+    } else if (screen == Screen::UgReward) {
+        setup_garage_back();
+        if (const FengPackage* bar = find_package(packages_, kBrowserBack))
+            middle_ = std::make_unique<PackagePlayer>(*bar);
+        garage_.show_frame(middle_.get(), background_.get(), language_);
+        if (middle_) {  // the mark beside the picture: "U" (state 4 of 0x4f9b70)
+            const int mark = find_named(*middle_, "UpgradeLevelIcon");
+            middle_->set_texture(mark, string_hash("UPGRADE_LEVEL_UNIQUE"));
+            middle_->set_visible(mark, mark >= 0);
+        }
+        reward_.setup(*player_, language_);
     } else if (is_career_screen(screen)) {
         if (screen == Screen::UgShop) setup_garage_back();
         career_.setup(screen, *player_, background_.get(), language_);
@@ -420,6 +441,9 @@ void FrontEndFlow::press_dialog(MenuKey key) {
         case Question::Quit:
             quit_ = true;
             break;
+        case Question::Reward:
+            take_reward();
+            break;
         case Question::Garage:
         case Question::None:
             break;
@@ -536,7 +560,7 @@ bool FrontEndFlow::in_career() const {
     if (screen_ == Screen::Garage) return garage_career_;
     if (screen_ == Screen::UgStats) return stats_from_ != Screen::MainMenu;
     return is_career_screen(screen_) || screen_ == Screen::UgRank || screen_ == Screen::UgChooseCar ||
-           screen_ == Screen::UgMagazine || screen_ == Screen::UgMagazineList;
+           screen_ == Screen::UgMagazine || screen_ == Screen::UgMagazineList || screen_ == Screen::UgReward;
 }
 
 // Where Speed.exe asks for speech (docs/module-audio.md "Speech"): the ctor of a career screen (0x4cd2a0, once per
@@ -559,6 +583,9 @@ void FrontEndFlow::cue_speech(const std::string& package) {
     if (!in_career()) return;
     speech_.push_back("screen " + (screen_ == Screen::UgShop ? what : package));
     if (screen_ == Screen::UgChooseCar) speech_.push_back("screen " + package + ":2");  // 0x4c40d2
+    if (screen_ == Screen::UgReward)                                                    // 0x4c6c00, 0x4c76d0
+        speech_.push_back((reward_.giver() == RewardGiver::Junkman ? "junkman " : "samantha ") +
+                          std::to_string(career_.career()->pending_reward()));
     if (screen_ != Screen::UgBriefing) return;
     const CareerEvent* e = career_.career()->event(career_.briefing_event());
     if (!e) return;
@@ -604,6 +631,44 @@ void FrontEndFlow::close_magazine() {
     show(Screen::UgMenu);  // zeigt das nächste wartende
 }
 
+// The reward screen of the event that was just won. The movie of that event follows it (0x4c72d0).
+bool FrontEndFlow::open_reward() {
+    Career* c = career_.career();
+    const CareerEvent* e = c && c->pending_reward() ? c->event(c->pending_reward()) : nullptr;
+    if (!e) return false;
+    if (reward_.open(*c, *e, garage_.make_shop(*c, c->car()))) {
+        garage_.open(*c, c->car());  // for the name plate and the bars around the row
+        return true;
+    }
+    c->set_pending_reward(0);
+    return false;
+}
+
+void FrontEndFlow::press_reward(MenuKey key) {
+    if (key == MenuKey::Left || key == MenuKey::Right) {
+        // The row has ends: a key that does not move it stays silent.
+        if (reward_.move(key == MenuKey::Left ? -1 : 1, *player_, language_))
+            sounds_.push_back(static_cast<UiSound>(key));
+    } else if (key == MenuKey::Accept) {
+        sounds_.push_back(UiSound::Select);
+        if (reward_.intro()) return reward_.end_intro(*player_);
+        open_question(Question::Reward, text_of(kRewardQuestion));
+        if (dialog_) dialog_->set_focus(find_named(*dialog_, "button1"));
+    }
+}
+
+void FrontEndFlow::take_reward() {
+    Career* c = career_.career();
+    reward_.take();
+    const CareerEvent* e = c->event(c->pending_reward());
+    if (e && !e->movie_won.empty()) movie_ = MenuMovie{e->movie_won};
+    c->set_pending_reward(0);
+    reward_.close();
+    garage_.close();
+    save_ = true;
+    show(Screen::UgMenu);
+}
+
 // GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
 // Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
 void FrontEndFlow::open_dialog(uint32_t message, bool question) {
@@ -631,6 +696,10 @@ void FrontEndFlow::show_map_track() {
 void FrontEndFlow::open_underground_menu() {
     garage_.close();
     if (career_.career() && career_.career()->active()) show(career_.hub());
+}
+
+void FrontEndFlow::open_career_garage() {
+    if (career_.career() && career_.career()->active()) open_garage(career_.career()->car(), true);
 }
 
 // GarageMain.fng als Hintergrund: Name des Autos in PlayerName_P1; Bank, Ruf und Stil gehören zur Karriere.
@@ -882,7 +951,13 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 show(Screen::UgStats);
             } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("CUSTOMIZE")) {
                 // Garage der Karriere (0x504990(1, "MU_Garage.fng"), Caliko06 garage.md Abschnitt 1).
-                if (career_.career()) open_garage(career_.career()->car(), true);
+                // The first visit of a career begins with a movie (0x4eb05e).
+                if (career_.career() && !career_.career()->garage_movie_seen()) {
+                    career_.career()->mark_garage_movie_seen();
+                    save_ = true;
+                    movie_ = MenuMovie{kGarageMovie, true};
+                }
+                open_career_garage();
             } else if (const auto next = career_.accept(screen_, object_hash))
                 show(*next);
             else if (screen_ == Screen::UgShop)
@@ -922,6 +997,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             close_magazine();
             break;
         case Screen::UgMagazineList:  // eigene Tasten (press_magazines)
+        case Screen::UgReward:        // press_reward
         case Screen::UgStats:
         case Screen::UgCover:  // Titelseite: nur Zurück (Zeile mit UgCover in press)
             break;             // eigene Tasten (press_options, press_profile)
@@ -946,6 +1022,7 @@ void FrontEndFlow::press(MenuKey key) {
                   "MenuKey und UiSound zählen die Pfeile gleich");
     // Die Titelseite kennt nur Zurück (0x513c90).
     if (screen_ == Screen::UgCover && !dialog_ && key != MenuKey::Back) return;
+    if (screen_ == Screen::UgReward && !dialog_) return press_reward(key);
     // Auf der Profilseite gibt es kein Zurück und beim Tippen keine Pfeiltöne.
     const bool on_profile = screen_ == Screen::Profile && !dialog_;
     const bool silent = on_profile && (key == MenuKey::Back || (arrow && profiles_.typing()));

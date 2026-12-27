@@ -59,6 +59,7 @@ ModeRequest track_jump(const CareerStore& store, const TeleportTrack& track, boo
     r.car = c.car();
     r.has_levels = true;
     r.levels = c.levels();
+    r.junkman = c.junkman();
     r.car_parts = c.garage().career;
     return r;
 }

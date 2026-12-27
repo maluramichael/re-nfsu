@@ -17,6 +17,7 @@
 #include "frontend/options_screens.h"
 #include "frontend/profile_screens.h"
 #include "frontend/rank_screen.h"
+#include "frontend/reward_screens.h"
 #include "frontend/screen.h"
 #include "frontend/song_chyron.h"
 #include "frontend/stats_screen.h"
@@ -37,6 +38,13 @@ struct RaceRequest {
 
 // Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
 enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog, Refused };
+
+// Movie the menu wants to play; the app plays it and comes back to the career, garage: into the garage. The flow itself
+// goes on at once, so without an app (or without the file) nothing is missing.
+struct MenuMovie {
+    std::string name;
+    bool garage = false;
+};
 
 // Auto der Autowahl: Ordnername (CarTypeInfo +0) und Anzeigename (Hersteller +0xc0 und Name).
 struct MenuCar {
@@ -128,6 +136,11 @@ public:
     // Kameraeinstellung der offenen Titelseite, sonst nullptr. Dann liegt background() hinter dem Auto.
     const CoverPose* cover_pose() const;
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
+    std::optional<MenuMovie> take_movie_request() {
+        std::optional<MenuMovie> m;
+        m.swap(movie_);
+        return m;
+    }
     bool take_save_request() {
         const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
         save_ = false;
@@ -136,6 +149,7 @@ public:
     // Entwicklerschalter [0x735e74] des Originals: GO UNDERGROUND legt die Karriere ohne Prolog an (Tests, -event-id).
     void set_skip_prolog(bool skip) { career_.set_skip_prolog(skip); }
     void open_underground_menu();  // nach einem Karriererennen (0x4ab670, Fall 6)
+    void open_career_garage();     // after the movie of the first visit
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins
 
@@ -151,7 +165,7 @@ public:
     // Autowahl, Tuning und Garage zeigen das gewählte Auto in 3D hinter dem Paket.
     bool shows_car() const {
         return screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::RideSelect ||
-               screen_ == Screen::Garage || screen_ == Screen::UgChooseCar;
+               screen_ == Screen::Garage || screen_ == Screen::UgChooseCar || screen_ == Screen::UgReward;
     }
     const std::string& car() const;
     // Auto und Optikteile im Hintergrund: gewähltes Auto, Karriereauto oder leer (Hauptmenü).
@@ -159,6 +173,13 @@ public:
     CarPartChoices shown_parts() const;
     GarageScreens& garage() { return garage_; }
     const GarageScreens& garage() const { return garage_; }
+    const RewardScreens& reward() const { return reward_; }
+    // The part of the car the camera looks at.
+    GarageView car_view() const {
+        return screen_ == Screen::Garage     ? garage_.view()
+               : screen_ == Screen::UgReward ? reward_.view()
+                                             : GarageView::Orbit;
+    }
     const std::array<int, 11>& levels() const { return levels_; }
     int tuning_row() const { return tuning_row_; }
 
@@ -182,12 +203,15 @@ private:
     void open_career_dialog();
     void setup_magazine();
     void close_magazine();
+    bool open_reward();
+    void press_reward(MenuKey key);
+    void take_reward();
     void press_magazines(MenuKey key);
     void open_cover(int slot);
     void setup_cover();
     void open_dialog(uint32_t message, bool question);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
-    enum class Question { None, DeleteProfile, LogOut, Quit, Garage };
+    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward };
     void open_question(Question question, const std::u16string& text);
     void press_dialog(MenuKey key);
     void press_profile(MenuKey key);
@@ -237,6 +261,8 @@ private:
     StatsScreen stats_;
     Screen stats_from_ = Screen::MainMenu;  // dorthin geht Zurück aus STATISTICS
     MagazineScreen magazines_;
+    RewardScreens reward_;
+    std::optional<MenuMovie> movie_;
     std::shared_ptr<const MagazineCoverData> covers_;
     MagazineCover cover_;  // offene Titelseite
     CharacterRoster roster_;

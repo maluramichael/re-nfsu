@@ -67,7 +67,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     RaceSetup setup;
     const CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
     if (run) {
-        setup = career_race_setup(*run, request.levels);
+        setup = career_race_setup(*run, request.levels, request.junkman);
     } else {
         setup.track_id = track_id_;
         setup.laps = opt.laps;
@@ -77,6 +77,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         if (request.has_levels) {
             UpgradeSpec spec;
             spec.level = request.levels;
+            spec.junkman = request.junkman;
             setup.upgrades = spec;
         }
         setup.difficulty = opt.difficulty;

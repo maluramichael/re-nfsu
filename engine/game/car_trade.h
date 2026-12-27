@@ -20,7 +20,8 @@ class CarRatings {
 public:
     explicit CarRatings(std::vector<CarInfo> cars) : cars_(std::move(cars)) {}
     static CarRatings load(const ChunkFile& globalb) { return CarRatings(load_car_infos(globalb)); }
-    float rating(const std::string& car, const std::array<int, 11>& levels) const;
+    float rating(const std::string& car, const std::array<int, 11>& levels,
+                 const std::array<bool, 11>& junkman = {}) const;
 
 private:
     std::vector<CarInfo> cars_;

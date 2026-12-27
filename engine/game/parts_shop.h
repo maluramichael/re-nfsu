@@ -28,6 +28,7 @@ enum class PartCategory {
     WindowTint,
     Rims,
     Paint,
+    WideBody,
 };
 
 uint8_t category_slot(PartCategory category);
@@ -47,6 +48,11 @@ constexpr int kPaintAreas = 6;
 uint8_t paint_slot(PaintArea area);  // 30, 41, 38, 37, 39, 40
 // Marke der Lackteile für Vinylfarben.
 uint32_t vinyl_colour_brand();
+
+// The large spoilers (brand "NOHATCHBACK") are not offered for hatchbacks (0x507540).
+bool spoiler_fits(const CarTypeInfo& car, const CarPart& part);
+// A custom hood takes the decals of the hood away.
+void clear_hood_decals(CarPartChoices& choices);
 
 struct ShopItem {
     const CarPart* part = nullptr;
@@ -76,6 +82,11 @@ public:
     std::vector<ShopItem> items(PartCategory category, uint32_t brand = 0) const;
     // Die Felgenmarken (Slot 118).
     std::vector<const CarPart*> rim_brands() const;
+
+    // A wide body replaces bumpers and skirts: with one installed those pages stay closed (0x506db0). The list of wide
+    // bodies exists as soon as one is owned (0x5056c0).
+    bool wide_body_owned() const;
+    bool wide_body_installed() const;
 
     // Farben: Bereich angeboten (Motor, Bremse und Endrohr erst mit freiem Tuning), und lässt er sich färben
     // (Serienteile nicht).

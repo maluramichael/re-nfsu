@@ -37,7 +37,10 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
         menu_.flow().set_career(ctx.career->career.get());
         // Ohne geladenes Profil beginnt das Menü mit USER PROFILE; nach einem Rennen ist eines geladen.
         menu_.flow().set_profiles(ctx.career->profiles.get());
-        if (request.career_return) menu_.flow().open_underground_menu();
+        if (request.open_garage)
+            menu_.flow().open_career_garage();
+        else if (request.career_return)
+            menu_.flow().open_underground_menu();
     }
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
@@ -93,6 +96,7 @@ void MenuMode::update(float dt) {
                   "frontend::UiSound und audio::MenuSound zählen gleich");
     for (const frontend::UiSound s : menu_.flow().take_ui_sounds())
         ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
+    if (start_movie()) return;  // before the speech of the screen that follows the movie
     speak();
     update_car(dt);
     update_camera(dt);
@@ -122,6 +126,21 @@ void MenuMode::update(float dt) {
         next.car_parts = r->parts;
         request(next);
     }
+}
+
+// Movies the menu itself asks for: before the first visit of the garage, and the one of an event after its reward.
+bool MenuMode::start_movie() {
+    const std::optional<frontend::MenuMovie> movie = menu_.flow().take_movie_request();
+    if (!movie) return false;
+    ModeRequest back;
+    back.mode = "menu";
+    back.career_return = true;
+    back.open_garage = movie->garage;
+    const ModeRequest next = with_movies(ctx_.options.data_dir, ctx_.language, {movie->name}, back);
+    if (next.mode != "movie") return false;  // no such file: the menu already shows what follows
+    if (menu_.flow().take_save_request() && ctx_.career) ctx_.career->save();
+    request(next);
+    return true;
 }
 
 // Speech of the screens: a "screen" line is spoken once per career, remembered in the save game.
@@ -239,11 +258,10 @@ FeCameraParams MenuMode::camera_goal() const {
         goal.yaw = 0;
         return goal;
     }
-    if (flow.screen() != frontend::Screen::Garage) return goal;
     auto pose = [&](float yaw, float elevation, float distance, Vec3 target) {
         goal.yaw = yaw, goal.elevation = elevation, goal.distance = distance, goal.target = target;
     };
-    switch (flow.garage().view()) {
+    switch (flow.car_view()) {
         case frontend::GarageView::Front:
             pose(222, 93, 5, goal.target);
             break;

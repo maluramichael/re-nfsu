@@ -47,6 +47,8 @@ std::string step_of(const autopilot::Scene& scene) {
                 return "Karriere: Teile";
             case Screen::UgMagazine:
                 return "Karriere: Magazin";
+            case Screen::UgReward:
+                return "Karriere: Einzelstück";
             case Screen::Credits:
                 return "Abspann";
             default:

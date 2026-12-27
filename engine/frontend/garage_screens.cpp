@@ -49,12 +49,17 @@ void GarageScreens::set_data(std::shared_ptr<const CarPartDatabase> parts, std::
 
 bool GarageScreens::open(Career& career, const std::string& car, bool career_mode) {
     close();
-    const auto it = std::find_if(cars_.begin(), cars_.end(), [&](const CarTypeInfo& c) { return c.name == car; });
-    if (!parts_ || it == cars_.end()) return false;
+    shop_ = make_shop(career, car, career_mode);
+    if (!shop_) return false;
     career_ = &career;
-    shop_ = std::make_unique<PartsShop>(*parts_, *it, career, career_mode);
     pages_ = {Page{}};
     return true;
+}
+
+std::unique_ptr<PartsShop> GarageScreens::make_shop(Career& career, const std::string& car, bool career_mode) const {
+    const auto it = std::find_if(cars_.begin(), cars_.end(), [&](const CarTypeInfo& c) { return c.name == car; });
+    if (!parts_ || it == cars_.end()) return nullptr;
+    return std::make_unique<PartsShop>(*parts_, *it, career, career_mode);
 }
 
 void GarageScreens::close() {
@@ -166,6 +171,10 @@ std::vector<GarageScreens::Entry> GarageScreens::entries() const {
             parts(0xc93b73fd, "VISUAL_PART_SPOILER", PartCategory::Spoiler);
             parts(0x0016bd49, "VISUAL_PART_HOOD", PartCategory::Hood);
             parts(0x90c81258, "VISUAL_PART_ROOF_SCOOP", PartCategory::Roof);
+            // The wide body from Samantha, once it is owned. While it is on the car, bumpers and skirts are locked
+            // (0x506db0, 0x506f30).
+            if (shop_->wide_body_owned()) parts(0x0b4e4315, "VISUAL_PART_WIDE_BODY_KIT", PartCategory::WideBody);
+            for (size_t i = 0; i < 3; ++i) out[i].locked = shop_->wide_body_installed();
             break;
         case Kind::Accessories:
             parts(0x0019dd0f, "VISUAL_PART_NEON", PartCategory::Neon);
@@ -613,54 +622,13 @@ void GarageScreens::show_parts(PackagePlayer& page, const LanguageTable& languag
     if (priced) set_named_text(page, "PartsPrice", u"Price: " + money(item->price));
 }
 
-// DisplayReputation 0x4b0fd0: Stern i leuchtet ab i Sternen, "Rep_X<i>" markiert den Faktor der Style-Punkte, die zehn
-// Balken zeigen den Weg zum nächsten Stern. Gezeigt wird die Wertung mit dem markierten Teil; das Spiel wechselt
-// zwischen eingebaut und Vorschau und vergrößert den obersten Stern (beides nicht nachgebaut).
-void GarageScreens::show_reputation(PackagePlayer& back) const {
-    const float stars = car_reputation(*parts_, career_->prices(), preview());
-    const auto paint = [&](const std::string& name, bool lit) {
-        const int o = find_named(back, name);
-        if (o < 0) return;
-        if (lit)
-            back.set_color(o, 0xb7, 0xbf, 0x00);
-        else
-            back.set_color(o, 0x00, 0x80, 0xc0);
-    };
-    for (int i = 1; i <= 5; ++i) {
-        paint("rep_star_" + std::to_string(i), stars >= float(i));
-        paint("Rep_X" + std::to_string(i), stars >= float(i) && stars < float(i + 1));
-    }
-    const float fraction = stars < 5.0f ? stars - float(int(stars)) : 0.0f;
-    for (int k = 0; k < 10; ++k) paint("RepFillMeter_bar0" + std::to_string(k), fraction >= 0.15f + 0.1f * float(k));
-}
-
 void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language) {
     if (!shop_ || pages_.empty()) return;
     // Hilfe-Knöpfe ohne Ziel. MU_Garage hat vier lose Balken "TopMenu(n)" mitten im Bild, die erst der Spielcode
     // bewegt; ohne ihn lägen sie über dem Auto.
     for (const char* n : {"HelpIcon", "font_arial", "TopMenu(11", "TopMenu(72)"})
         if (kind() != Kind::VinylLayers) hide_prefixed(page, n);
-    if (bar)
-        for (const char* n : {"UpgradeLevelIcon", "Unlocked_Icon"}) show_named(*bar, n, false);
-    if (back) {
-        // Wertebalken rechnet der Nachbau nicht.
-        for (const char* n : {"Acceleration", "TopSpeed", "Handling", "ACCEL_BAR", "TOP_SPEED_BAR", "HANDLING_BAR",
-                              "AccelHypo", "TopSpeedHypo", "HandlingHypo", "BACK_BAR"})
-            hide_prefixed(*back, n);
-        // Rufsterne nur in der Karriere (0x4b0665).
-        if (shop_->career_mode())
-            show_reputation(*back);
-        else
-            for (const char* n : {"rep_star", "RepFillMeter", "repBar"}) hide_prefixed(*back, n);
-        const std::string& maker = trading() ? offer()->car.maker : shop_->car().maker;
-        const std::u16string name = widen(maker.empty() ? car() : maker + " " + car());
-        set_named_text(*back, "PlayerName_P1", name);
-        show_named(*back, "cashola", shop_->career_mode());
-        std::u16string bank = language_text(language, 0x0013c45e, u"Bank: %s");
-        if (const size_t slot = bank.find(u"%s"); slot != std::u16string::npos)
-            bank.replace(slot, 2, money(int(career_->cash())));
-        set_named_text(*back, "cashola", bank);
-    }
+    show_frame(bar, back, language);
     switch (kind()) {
         case Kind::Parts:
             show_parts(page, language);

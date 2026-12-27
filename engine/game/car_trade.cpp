@@ -129,9 +129,11 @@ const CarTypeInfo* find_type(const std::vector<CarTypeInfo>& cars, const std::st
 
 }  // namespace
 
-float CarRatings::rating(const std::string& car, const std::array<int, 11>& levels) const {
+float CarRatings::rating(const std::string& car, const std::array<int, 11>& levels,
+                         const std::array<bool, 11>& junkman) const {
     UpgradeSpec spec;
     spec.level = levels;
+    spec.junkman = junkman;
     const FlatGround ground;
     const Vehicle vehicle(upgraded(find_car_info(cars_, car), spec), ground);
     return (vehicle.performance_measure() - kMeasureMin) * 10.0f / (kMeasureMax - kMeasureMin);
@@ -154,10 +156,10 @@ std::vector<TradeOffer> trade_offers(const Career& career, const CarPartDatabase
     std::vector<TradeOffer> out;
     const CarTypeInfo* mine = find_type(cars, career.car());
     if (!mine) return out;
-    const float old_rating = ratings.rating(mine->name, career.levels());
+    const float old_rating = ratings.rating(mine->name, career.levels(), career.junkman());
     for (const CarTypeInfo& c : cars) {
         if (c.usage != 0 || c.geometry_path.empty() || c.name == mine->name || !career.car_unlocked(c.hash())) continue;
-        out.push_back({c, trade_cost(old_rating, ratings.rating(c.name, career.levels())),
+        out.push_back({c, trade_cost(old_rating, ratings.rating(c.name, career.levels(), career.junkman())),
                        carry_over_parts(db, *mine, c, career.garage().career)});
     }
     return out;

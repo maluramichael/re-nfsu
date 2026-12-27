@@ -156,7 +156,7 @@ lines <count of event 0> <count of event 1> ...
 
 Flow: `FrontEndFlow::take_speech_cues` -> `MenuMode::speak` -> `GameAudio::say`; the line after a race comes from `leave_career_race`. Leaving a screen cuts its line, the one after a race plays on. Films hold the queue back, the start of a race empties it. The log names every line (`Speech: <cue> -> event, line, stream`) and what was mixed of it (`Speech: stream n mixed x s, peak p`). Lines spoken once are saved as `heard <key>` in the career. The bank is `STRM_English_Speech_MB.ast`, or the one of the installed language.
 
-Not built: the Junkman and reward part screens (0x4c6cb0, 0x4c7790) do not exist here yet.
+The reward screens (`0x4c6c00`, `0x4c76d0`) have their own cues, `junkman <event>` and `samantha <event>`. The table of the original also names events 68 and 85 for the Junkman; no event of the data leads there.
 
 Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_original_table`, `speech_player` (real bank, mixed offline), `speech_screen_cues` (career menus raise the cues).
 

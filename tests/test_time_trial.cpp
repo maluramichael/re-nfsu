@@ -169,7 +169,7 @@ NFSU_TEST_DATA(race_time_trials) {
         career.start_event(id);
         career.win_event(id, 1);
         for (const CareerReward& r :
-             e.rewards)  // Junkman-Teile: Art 0, Stufe 4 (im Original; unser Spiel vergibt keine)
+             e.rewards)  // Junkman-Teile: Art 0, Stufe 4 (hier alle; im Spiel eines je Event, game/reward_parts.h)
             for (int path = 0; path < kUpgradePaths; ++path)
                 if (r.kind == 0 && r.arg == 4 && int(r.value) == upgrade_category(path)) junkman[size_t(path)] = true;
     }

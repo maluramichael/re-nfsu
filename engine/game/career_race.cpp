@@ -26,7 +26,8 @@ std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::
     return out;
 }
 
-RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& levels) {
+RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& levels,
+                            const std::array<bool, 11>& junkman) {
     const CareerEvent& e = run.event();
     const CareerStage& stage = run.stage();
     RaceSetup setup;
@@ -53,6 +54,7 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
     setup.drift_factor = e.ai_factor[run.difficulty()];
     UpgradeSpec spec;
     spec.level = levels;
+    spec.junkman = junkman;
     setup.upgrades = spec;
     return setup;
 }

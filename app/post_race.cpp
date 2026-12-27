@@ -8,6 +8,7 @@
 #include "game/car_reputation.h"
 #include "game/career_race.h"
 #include "game/magazines.h"
+#include "game/reward_parts.h"
 #include "game_audio.h"
 #include "movie_mode.h"
 #include "options.h"
@@ -17,11 +18,12 @@ namespace {
 
 constexpr float kDirectPage = 2.0f;  // Sekunden je Seite bei -event-id mit -autodrive
 
-// Siegfilm nach dem Rennen (MU_UG_NewCareerExtroFMV 0x4e87e3): im Prolog trägt der Name das Suffix _S ("%s_S", die
-// Ausgabe _E zeigt das Original bei gesetztem Wort [0x76026c], dessen Bedeutung nicht geklärt ist), sonst der Name wie
-// er ist. Die Niederlage zeigt den Namen ohne Suffix (02_FAN), dazu gibt es keine Datei.
-std::string story_won_film(const CareerEvent& event) {
-    return event.id == 0 && !event.movie_won.empty() ? event.movie_won + "_S" : event.movie_won;
+// Siegfilm nach dem Rennen (MU_UG_NewCareerExtroFMV 0x4e87e3): im Prolog trägt der Name ein Suffix, _S solange der
+// Fahrer noch kein Karriereauto hat, sonst _E (Wort [0x76026c], gesetzt beim Autokauf 0x5a2540). Alle anderen Namen
+// bleiben, wie sie sind. Die Niederlage zeigt den Namen ohne Suffix (02_FAN), dazu gibt es keine Datei.
+std::string story_won_film(const CareerEvent& event, const Career& career) {
+    if (event.id != 0 || event.movie_won.empty()) return event.movie_won;
+    return event.movie_won + (career.car().empty() ? "_S" : "_E");
 }
 
 }  // namespace
@@ -41,6 +43,7 @@ ModeRequest career_race_request(const CareerStore& store) {
     next.car = run.entrants().front().car;
     next.career = true;
     next.levels = store.career->levels();  // eingebaute Leistungsteile
+    next.junkman = store.career->junkman();
     if (const CarPreset* forced = find_car_preset(store.presets, run.entrants().front().preset))
         next.car_parts = forced->parts;  // Prolog: Auto und Anbauteile des Presets
     else if (next.car == store.career->car())
@@ -65,6 +68,9 @@ ModeRequest leave_career_race(Context& ctx) {
     const uint32_t id = event.id;
     const bool won = finish_career_run(career, *ctx.career->run);
     ctx.career->run.reset();
+    const bool reward =
+        won && reward_giver(event) != RewardGiver::None && ctx.career == ctx.home_career && !career_direct(ctx.options);
+    if (reward) career.set_pending_reward(id);
     log_line("Karriere: Event %u %s, Bargeld %.0f", id, won ? "gewonnen" : "verloren", career.cash());
     ctx.career->save();
     // The line after some won events, as the result screen closes (0x49bad9).
@@ -76,8 +82,10 @@ ModeRequest leave_career_race(Context& ctx) {
         return quit;
     }
     back.career_return = ctx.career == ctx.home_career;  // after a teleporter jump: main menu
+    if (reward) return back;  // the menu shows the reward first and asks for the movie of the event after it
     // Zurück in den Knotenpunkt über den Sieg- oder Niederlagenfilm (MU_UG_NewCareerExtroFMV).
-    return with_movies(ctx.options.data_dir, ctx.language, {won ? story_won_film(event) : event.movie_lost}, back);
+    return with_movies(ctx.options.data_dir, ctx.language, {won ? story_won_film(event, career) : event.movie_lost},
+                       back);
 }
 
 PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request) : ctx_(ctx) {

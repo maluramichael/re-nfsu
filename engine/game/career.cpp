@@ -44,6 +44,9 @@ void Career::begin_prolog(int difficulty) {
     cash_ = earned_ = spent_ = 0;
     bought_ = {};
     levels_ = {};
+    junkman_ = {};
+    garage_movie_seen_ = false;
+    pending_reward_ = 0;
     garage_.new_career();
     magazines_ = announce_ = 0;
     cover_of_.clear();
@@ -348,6 +351,14 @@ std::string Career::save() const {
     body << "\nstatus ";
     for (uint8_t s : status_) body << char('0' + s);
     body << "\n" << garage_.save();
+    // Missing in saves from before card NFS-5779.
+    if (std::find(junkman_.begin(), junkman_.end(), true) != junkman_.end()) {
+        body << "junkman ";
+        for (const bool j : junkman_) body << (j ? '1' : '0');
+        body << "\n";
+    }
+    if (garage_movie_seen_) body << "garagemovie 1\n";
+    if (pending_reward_) body << "reward " << pending_reward_ << "\n";
     if (style_points_) body << "style " << style_points_ << "\n";
     if (magazines_) body << "magazines " << magazines_ << " " << announce_ << "\n";
     for (const auto& [slot, c] : cover_of_) {
@@ -376,6 +387,9 @@ bool Career::load(const std::string& text) {
     float cash = 0, earned = 0, spent = 0;
     std::string car, status, bought, levels;    // bought und levels fehlen in Ständen von Meilenstein 1
     int difficulty = 1, active = 1, style = 0;  // style fehlt in Ständen vor Karte 3555
+    std::string junkman;
+    int garage_movie = 0;
+    uint32_t pending_reward = 0;
     Garage garage;
     RaceStats stats;  // fehlt in Ständen vor Karte 3367
     uint32_t magazines = 0, announce = 0;
@@ -404,6 +418,12 @@ bool Career::load(const std::string& text) {
             in >> bought;
         else if (key == "levels")
             in >> levels;
+        else if (key == "junkman")
+            in >> junkman;
+        else if (key == "garagemovie")
+            in >> garage_movie;
+        else if (key == "reward")
+            in >> pending_reward;
         else if (key == "style")
             in >> style;
         else if (key == "magazines")
@@ -430,6 +450,8 @@ bool Career::load(const std::string& text) {
     if (status.size() != 256 || car.empty()) return false;
     if (!bought.empty() && bought.size() != bought_.size()) return false;
     if (!levels.empty() && levels.size() != levels_.size()) return false;
+    if (!junkman.empty() && (junkman.size() != junkman_.size() || junkman.find_first_not_of("01") != std::string::npos))
+        return false;
     for (char c : bought)
         if (c < '0' || c > '7') return false;
     for (char c : levels)
@@ -442,6 +464,10 @@ bool Career::load(const std::string& text) {
     levels_ = {};
     for (size_t i = 0; i < bought.size(); ++i) bought_[i] = uint8_t(bought[i] - '0');
     for (size_t i = 0; i < levels.size(); ++i) levels_[i] = levels[i] - '0';
+    junkman_ = {};
+    for (size_t i = 0; i < junkman.size(); ++i) junkman_[i] = junkman[i] == '1';
+    garage_movie_seen_ = garage_movie != 0;
+    pending_reward_ = pending_reward;
     cash_ = cash;
     earned_ = earned;
     spent_ = spent;

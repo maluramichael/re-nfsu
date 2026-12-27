@@ -24,6 +24,7 @@ void show_track_map(PackagePlayer& scroller, int track_id, bool sprint);
 
 // Die Symbolreihe (FEListBox 0x4f8370..0x4f8b80): die "thumb"-Objekte tragen der Reihe nach die Events, das gewählte
 // steht an der Stelle von "master_thumb".
+void show_thumbs(PackagePlayer& page, const char* thumb_name, const std::vector<uint32_t>& textures, size_t selected);
 void show_event_thumbs(PackagePlayer& map, const std::vector<std::string>& icons, size_t selected);
 
 }  // namespace nfsu::frontend

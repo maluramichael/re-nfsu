@@ -50,14 +50,14 @@ Race | Style points with in-race display, summary and vinyl unlocks | style_cont
 Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
 Career | Story movies before and after career races | movie_video_matches_reference,movie_audio_matches_reference,movie_file_names
 Career | Prologue in the given car and first car choice | career_prolog,autopilot_menus
-Career | Story sequence and garage movies | -
+Career | Story sequence and garage movies | career_story_movies,career_garage_movie
 Career | Tournaments with stage points, overall standings and next race | career_tournament_points,career_single_event_win,career_post_race_screens,career_tournament_drive
 Career | Opponents drive the preset cars, skills and rubber band of each event | career_opponent_presets
 Career | Performance part shop, reward unlocks, tournament lock and safety races | career_rewards_and_unlocks,career_locks_and_safety_race,career_shop_and_dialog_screens
 Career | Career logic runs from a new game to the finale, every stage loads and finishes | career_playthrough,career_playthrough_with_losses,career_all_stages_drive
 Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
 Career | Reputation stars: style point factor and tournament requirement | reputation_formula,reputation_from_game_data,reputation_tournament_lock,reputation_screens
-Career | Unique parts and reward screens | -
+Career | Unique parts and reward screens | reward_offers,reward_junkman_screen,reward_samantha_screen,reward_wide_body,reward_autopilot,reward_save_lines,car_trade_keeps_unique_parts
 Career | Rankings, magazine covers, statistics screens | rank_roster_and_places,rank_screen_pages,career_magazines,career_magazine_popup,record_magazines,magazine_cover_tables,magazine_cover_choice,magazine_cover_textures,magazine_screen_grid,magazine_screen_cover,career_no_dvd_covers,stats_counters_and_save,stats_screen_pages
 Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,launcher_command_line_reaches_the_engine
 Career | Trade the career car: price, parts and rating carried over, saved | car_trade_cost,car_trade_parts,car_trade_save_and_reload,garage_trade_screens

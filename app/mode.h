@@ -55,10 +55,12 @@ struct ModeRequest {
     std::string car{};        // Spielerauto aus der Autowahl; leer = -car
     bool has_levels = false;  // Leistungsstufen aus dem Tuning (sonst -tune)
     std::array<int, 11> levels{};
-    CarPartChoices car_parts{};  // Optikteile des Spielerautos (game/car_customization.h)
+    std::array<bool, 11> junkman{};  // unique performance parts (Career::junkman)
+    CarPartChoices car_parts{};      // Optikteile des Spielerautos (game/car_customization.h)
     // Karriere: Rennen der laufenden Etappe aus Context::career->run (game/career_run.h), nicht aus den Optionen.
     bool career = false;
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt
+    bool open_garage = false;    // menu: into the career garage, after its first movie
     // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then.
     std::vector<std::string> movies{};
     std::shared_ptr<const ModeRequest> then{};

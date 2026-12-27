@@ -18,6 +18,16 @@ bool is_hatchback(int car_index) {
     return car_index == 0 || car_index == 1 || car_index == 5;
 }
 
+bool spoiler_fits(const CarTypeInfo& car, const CarPart& part) {
+    return part.slot != uint8_t(CarSlot::Spoiler) || !is_hatchback(car.index) ||
+           part.brand_hash != string_hash("NOHATCHBACK");
+}
+
+void clear_hood_decals(CarPartChoices& choices) {
+    set_part_choice(choices, uint8_t(CarSlot::DecalHood), 0);
+    for (int k = 0; k < 8; ++k) set_part_choice(choices, uint8_t(int(CarSlot::DecalTexture) + k), 0);
+}
+
 uint8_t category_slot(PartCategory category) {
     switch (category) {
         case PartCategory::FrontBumper:
@@ -46,6 +56,8 @@ uint8_t category_slot(PartCategory category) {
             return uint8_t(CarSlot::Wheel);
         case PartCategory::Paint:
             return uint8_t(CarSlot::BasePaint);
+        case PartCategory::WideBody:
+            return uint8_t(CarSlot::WideBody);
     }
     return 0;
 }
@@ -250,18 +262,36 @@ std::vector<ShopItem> PartsShop::items(PartCategory category, uint32_t brand) co
                 break;
         }
         if (!take) continue;
-        // Stufe 4 sind die Einzelstücke aus den Junkman- und Samantha-Preisen; nur besessene werden gezeigt (nicht
-        // nachgebaut, also nie). Spoiler "NOHATCHBACK" fehlen bei den Schrägheckwagen.
+        // Stufe 4 sind die Einzelstücke aus den Samantha-Preisen (game/reward_parts.h); nur besessene werden gezeigt.
         const bool owned = career_.garage().owned.count(Garage::owned_key(slot, p.part_hash)) != 0;
         if (p.level >= 4 && !owned) continue;
-        if (category == PartCategory::Spoiler && is_hatchback(car_.index) && p.brand_hash == string_hash("NOHATCHBACK"))
-            continue;
+        if (!spoiler_fits(car_, p)) continue;
         // CUSTOMIZE RIDE: Teile über Stufe 1 nur mit Besitz oder nach dem Finale (0x507540, Zweig [0x745e40] == 2).
         if (!career_mode_ && p.level > 1 && !owned && !career_.finished()) continue;
         (mine ? own : shared).push_back(item(p));
     }
     own.insert(own.end(), shared.begin(), shared.end());
+    // There is no stock wide body: the first entry is the stock body, it takes the wide one off (0x5076a9).
+    if (const CarPart* body = category == PartCategory::WideBody && wide_body_installed()
+                                  ? db_.stock_part(car_hash, CarSlot::Body)
+                                  : nullptr) {
+        ShopItem off;
+        off.part = body;
+        off.slot = slot;
+        own.insert(own.begin(), off);
+    }
     return own;
+}
+
+bool PartsShop::wide_body_owned() const {
+    return std::any_of(db_.parts().begin(), db_.parts().end(), [&](const CarPart& p) {
+        return p.slot == uint8_t(CarSlot::WideBody) && p.car_hash == car_.hash() &&
+               career_.garage().owned.count(Garage::owned_key(p.slot, p.part_hash)) != 0;
+    });
+}
+
+bool PartsShop::wide_body_installed() const {
+    return part_choice(installed(), uint8_t(CarSlot::WideBody)) != 0;
 }
 
 const CarPartChoices& PartsShop::installed() const {
@@ -296,10 +326,7 @@ Purchase PartsShop::install(const ShopItem& item) {
         career_.garage().owned.insert(Garage::owned_key(item.slot, item.choice));
     set_part_choice(choices(), item.slot, item.choice);
     // "Installing a custom hood will remove all hood decals."
-    if (item.slot == uint8_t(CarSlot::Hood) && item.choice) {
-        set_part_choice(choices(), uint8_t(CarSlot::DecalHood), 0);
-        for (int k = 0; k < 8; ++k) set_part_choice(choices(), uint8_t(int(CarSlot::DecalTexture) + k), 0);
-    }
+    if (item.slot == uint8_t(CarSlot::Hood) && item.choice) clear_hood_decals(choices());
     return result;
 }
 
