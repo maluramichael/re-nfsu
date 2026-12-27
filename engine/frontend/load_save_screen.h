@@ -46,8 +46,8 @@ public:
     bool typing() const { return entry_.active(); }
 
     // Text and first button of the window (language labels).
-    static uint32_t question_text(Ask ask);
-    static uint32_t yes_label(Ask ask);
+    static uint32_t question_text(Ask what);
+    static uint32_t yes_label(Ask what);
 
 private:
     Outcome ask(Ask what) {

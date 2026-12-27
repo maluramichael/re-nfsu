@@ -63,15 +63,15 @@ public:
     bool save_options(const GameOptions& options);
 
     // Save games of the running profile, slot 0..kSaveSlots-1. nullopt: empty or not readable.
-    std::optional<SaveSlot> slot(int slot) const;
-    bool slot_used(int slot) const;  // a file is there, readable or not
-    bool write_slot(int slot, const std::string& name, const Career& career) const;
+    std::optional<SaveSlot> slot(int index) const;
+    bool slot_used(int index) const;  // a file is there, readable or not
+    bool write_slot(int index, const std::string& name, const Career& career) const;
     // false: career stays as it is.
-    bool read_slot(int slot, Career& career) const;
+    bool read_slot(int index, Career& career) const;
 
     std::string save_path(const std::string& name) const;
     std::string options_path(const std::string& name) const;
-    std::string slot_path(const std::string& name, int slot) const;
+    std::string slot_path(const std::string& name, int index) const;
 
 private:
     size_t find(const std::string& name) const;  // names_.size(): nicht da

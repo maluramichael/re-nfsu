@@ -97,8 +97,8 @@ std::string Profiles::options_path(const std::string& name) const {
     return path_join(folder_, "profile-" + name + ".ini");
 }
 
-std::string Profiles::slot_path(const std::string& name, int slot) const {
-    return path_join(folder_, "profile-" + name + "-save-" + std::to_string(slot + 1) + ".txt");
+std::string Profiles::slot_path(const std::string& name, int index) const {
+    return path_join(folder_, "profile-" + name + "-save-" + std::to_string(index + 1) + ".txt");
 }
 
 void Profiles::read_options(const std::string& name) {
@@ -116,35 +116,35 @@ bool Profiles::save_options(const GameOptions& options) {
     return ok;
 }
 
-std::optional<SaveSlot> Profiles::slot(int slot) const {
+std::optional<SaveSlot> Profiles::slot(int index) const {
     std::string text, career;
     SaveSlot s;
-    if (current_.empty() || !read_text(slot_path(current_, slot), text) || !split_slot(text, s, career))
+    if (current_.empty() || !read_text(slot_path(current_, index), text) || !split_slot(text, s, career))
         return std::nullopt;
     return s;
 }
 
-bool Profiles::slot_used(int slot) const {
-    return !current_.empty() && file_exists(slot_path(current_, slot));
+bool Profiles::slot_used(int index) const {
+    return !current_.empty() && file_exists(slot_path(current_, index));
 }
 
-bool Profiles::write_slot(int slot, const std::string& name, const Career& career) const {
-    if (current_.empty() || slot < 0 || slot >= kSaveSlots || name.empty()) return false;
-    const std::string path = slot_path(current_, slot);
+bool Profiles::write_slot(int index, const std::string& name, const Career& career) const {
+    if (current_.empty() || index < 0 || index >= kSaveSlots || name.empty()) return false;
+    const std::string path = slot_path(current_, index);
     const bool ok =
         write_text(path, std::string(kSlotHeader) + "\n" + name + "\n" + date_and_time() + "\n" + career.save());
     log_line("Save game: %s %s", ok ? "written to" : "cannot write", path.c_str());
     return ok;
 }
 
-bool Profiles::read_slot(int slot, Career& career) const {
+bool Profiles::read_slot(int index, Career& career) const {
     std::string text, body;
     SaveSlot s;
     Career loaded = career;
     loaded.reset();
-    const bool ok = !current_.empty() && read_text(slot_path(current_, slot), text) && split_slot(text, s, body) &&
+    const bool ok = !current_.empty() && read_text(slot_path(current_, index), text) && split_slot(text, s, body) &&
                     loaded.load(body);
-    log_line("Save game %d of %s: %s", slot + 1, current_.c_str(), ok ? "loaded" : "not usable");
+    log_line("Save game %d of %s: %s", index + 1, current_.c_str(), ok ? "loaded" : "not usable");
     if (ok) career = std::move(loaded);
     return ok;
 }

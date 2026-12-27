@@ -22,8 +22,8 @@ std::string numbered(const char* name, int slot) {
 
 }  // namespace
 
-uint32_t LoadSaveScreen::question_text(Ask ask) {
-    switch (ask) {
+uint32_t LoadSaveScreen::question_text(Ask what) {
+    switch (what) {
         case Ask::Overwrite:
             return 0x4e20c880;  // "Overwrite Existing Save Game?" (0x417210)
         case Ask::Load:
@@ -38,8 +38,8 @@ uint32_t LoadSaveScreen::question_text(Ask ask) {
     return 0;
 }
 
-uint32_t LoadSaveScreen::yes_label(Ask ask) {
-    return ask == Ask::SaveFailed || ask == Ask::LoadFailed ? kRetry : kOk;
+uint32_t LoadSaveScreen::yes_label(Ask what) {
+    return what == Ask::SaveFailed || what == Ask::LoadFailed ? kRetry : kOk;
 }
 
 void LoadSaveScreen::open(bool saving, Screen from) {
