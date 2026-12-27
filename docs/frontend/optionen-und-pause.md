@@ -25,9 +25,27 @@ Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d46
 | CAMERA (0x4d2700) | Favorite Drive Camera: Far, Close, Bumper Cam (Plätze 0x758928); Jump Cameras: Regler 0 bis 255, Schritt 64 | Startansicht und Stufe der Sprungkamera |
 | CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung; Stability Control: `../module-dynamics.md` |
 | CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Keine Kraftrückmeldung (Meldung) |
-| DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte, Tacho und Rangliste. HUD-Einrichtung fehlt (Meldung) |
+| DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte, Tacho und Rangliste. Setup Player HUD: see [below](#setup-player-hud) |
 
 Hinter "Configure Graphics Card" stehen die Anzeigeeinstellungen der Engine auf derselben Liste (Titel "GRAPHICS"): Window Mode, Resolution (die fünf Größen aus `PC_graphics.fng` und 1600x900, 1600x1200, 1920x1080), Integer Scaling, Borders. Das ist eine eigene Aufteilung: das Original wählt dort Detailstufe und Auflösung der Grafikkarte. Fenstermodus und Größe wirken beim Verlassen des Bildschirms.
+
+### Setup Player HUD
+
+`MU_OptionsHUD.fng`, "HUD SETUP" (`engine/frontend/hud_setup_screen.*`; Speed.exe 1.4: row 0x4d0620, handler 0x4d0850, factory 0x4d6210, set-up 0x4d6270, messages 0x4d67b0, mouse 0x4d6690). It chooses which gauges the race shows. **The original has no screen that moves a gauge**: the places are fixed in the HUD packages.
+
+| Row | Setting (player 1) | Player bit | Key |
+|---|---|---|---|
+| Gauges | 0x7588c6 (0x4d6a30) | 0x40 | `hud_gauges` |
+| Position | 0x7588c8 (0x4d6a70) | 0x10 | `hud_position` |
+| Lap Info | 0x7588ca (0x4d6ab0) | 0x100 | `hud_lap_info` |
+| Split Time: Race Leader, Lap Record, Best Lap, Last Lap, Off | 0x7588d4, 0 to 4 (0x4d6af0) | 0x4, clear when Off | `hud_split_time` = `leader`, `record`, `best`, `last`, `off` |
+| Score | 0x7588cc (0x4d6b40) | 0x400 | `hud_score` |
+
+- 0x4b47a0 copies the settings into the player when a race starts. The leader board (0x7588c5, bit 0x200) has its own row in DISPLAY.
+- First values (0x4a9dd0): everything on, split time against the race leader.
+- Left goes forward through the split times here and Right goes back (0x4d6af0). In the pause menu it is the other way round (0x4bff40). Both ends wrap.
+- The original keeps a second set of values for the second player on one screen (0x7588c7 and so on), which this engine does not have.
+- The values belong to the player profile. Test: `tests/test_hud_setup.cpp`.
 
 ### Tastenbelegung
 
@@ -69,14 +87,14 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.B
 | Camera (0x4c1ca0) | Favorite Drive Camera, Jump Cameras | die Kamera wechselt schon hinter dem Menü |
 | Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control | all at once, `../module-dynamics.md`; see the notes on both below |
 | Controller (0x4c1e80) | Vibration | keine Kraftrückmeldung. Dazu "Controller Setup" (Ergänzung, siehe unten) |
-| Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort; Customize fehlt. Rearview Mirror: only with the bumper camera, at once (`../module-camera.md`) |
-| HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | Platz, Rangliste und Runden sofort; Zwischenzeit fehlt, die Zeile Score ist weggelassen |
+| Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort. Customize: see below. Rearview Mirror: only with the bumper camera, at once (`../module-camera.md`) |
+| HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | all at once |
 
-Die Schalter der Anzeige sind Bits in `Player+0x30`, gelesen an den Zeilen-Handlern: Gauges 0x40 (0x4bf4a0), Position 0x10 (0x4bfcb0), Lap Info 0x100 (0x4bfd90), Leader Board 0x200 (0x4bfe70), Split Time 0x4 mit Auswahl der Vergleichszeit (0x4bff40). Am Tacho-Bit hängen nach der Maske 0x42e620 auch Nitro, Driftanzeige und Motorhitze: "Gauges: Off" blendet im Drift und im Drag auch diese aus.
+Die Schalter der Anzeige sind Bits in `Player+0x30`, gelesen an den Zeilen-Handlern: Gauges 0x40 (0x4bf4a0), Position 0x10 (0x4bfcb0), Lap Info 0x100 (0x4bfd90), Leader Board 0x200 (0x4bfe70), Split Time 0x4 mit Auswahl der Vergleichszeit (0x4bff40), Score 0x400 (0x4c00a0). Am Tacho-Bit hängen nach der Maske 0x42e620 auch Nitro, Driftanzeige und Motorhitze: "Gauges: Off" blendet im Drift und im Drag auch diese aus.
 
 Rubrik 6 (EA Trax) hat in der Rubrikenwahl keinen Knopf, "Debug" (7) ist ausgeblendet. Was es nicht gibt, meldet `GenericOKDialog.fng` (aus `GLOBALB.BUN`) mit demselben Text wie im Hauptmenü.
 
-Neue Schlüssel in `nfsu.ini` (und damit Felder im Launcher): `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info`, je `on` oder `off`. Die Zeile "Leader Board" unter OPTIONS, DISPLAY im Hauptmenü stellt jetzt denselben Wert. Gespeichert wird nach jeder Änderung wie im Hauptmenü, nicht in Hintergrundläufen.
+Neue Schlüssel in `nfsu.ini` (und damit Felder im Launcher): `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info`, `hud_score`, je `on` oder `off`, und `hud_split_time`. Die Zeile "Leader Board" unter OPTIONS, DISPLAY im Hauptmenü stellt jetzt denselben Wert. Gespeichert wird nach jeder Änderung wie im Hauptmenü, nicht in Hintergrundläufen.
 
 ### Bedienung
 
@@ -89,10 +107,11 @@ Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine
 ### Annahmen und Abweichungen
 
 - **Tastenbelegung im Rennen:** Für die Rubrik Controller zeigt das gelesene Original nur "Vibration". "Controller Setup" mit `PC_keyboard_config.fng` und `PC_joypad_config.fng` (aus `FrontB.lzc`) ist eine Ergänzung. Dass der Ausgang der Belegung (0x4159a0) nach `MU_PauseOptions_PC.fng` sucht, spricht dafür, dass auch das Original sie von dort erreicht; auf welchem Weg, ist nicht gelesen.
+- **Customize in the pause menu:** the original (row 0x4bf270, handler 0x4bf770) opens `PC_Customize_Graphics.fng`, "Customize Display Settings", with details of the graphics card (car and world detail, reflections, shadows, light trails). It has nothing to do with the gauges. Here the row opens the engine's own GRAPHICS list, the same as "Configure Graphics Card" in the main menu.
 - **Rangliste:** Nach 0x42e620 braucht sie die Option 0x78a3f9 und das Bit 0x200 des Spielers. Die HUD-Zeile der Pause schaltet das Spielerbit (0x4bfe70); ob die Zeile unter OPTIONS, DISPLAY im Hauptmenü die andere Option stellt, ist nicht gelesen (Annahme). Hier stellen beide Zeilen denselben Wert `hud_leader_board`.
 - **Stability Control in the pause menu:** the row handler 0x4beec0 always writes 1 (Off) to the car, whatever the row shows. That looks like a bug of the original; here the car gets the value shown.
 - **Shift Assist:** the PC version 1.4 has the row and its code, but cannot reach them: in a drag race 0x4c1dc0 only shows the row "Damage" (0x78a336), which is missing here. No key of the original works the clutch either. Here the row is shown, and the clutch has a key of its own, X (`bind_clutch`).
-- Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben vier.
+- Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben fünf.
 - Das Original fragt vor Restart und Leave Race nach (`MU_PauseConfirm.fng`), hier nicht.
 - Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).
 

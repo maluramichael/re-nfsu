@@ -979,6 +979,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::OptionsList:
         case Screen::OptionsControls:
         case Screen::OptionsTrax:
+        case Screen::OptionsHud:
         case Screen::Profile:
         case Screen::Credits:
         case Screen::UgExplained:
@@ -1269,6 +1270,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::OptionsList:
         case Screen::OptionsControls:
         case Screen::OptionsTrax:
+        case Screen::OptionsHud:
             return options_.point(screen_, mouse, *player_, language_);
         case Screen::Profile:
             return profiles_.point(mouse, *player_);

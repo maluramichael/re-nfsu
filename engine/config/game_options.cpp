@@ -26,6 +26,7 @@ constexpr BindingKey kBindingKeys[] = {
 
 constexpr const char* kVolumeKeys[kVolumeCount] = {"volume_master", "volume_speech", "volume_music",
                                                    "volume_sfx",    "volume_car",    "volume_tire"};
+constexpr const char* kSplitTimes[] = {"leader", "record", "best", "last", "off"};  // SplitTimeMode 0..4
 constexpr const char* kCameras[3] = {"far", "close", "bumper"};
 
 struct SwitchKey {
@@ -39,6 +40,7 @@ constexpr SwitchKey kSwitchKeys[] = {
     {"hud_position", &GameOptions::hud_position},
     {"hud_leader_board", &GameOptions::hud_leader_board},
     {"hud_lap_info", &GameOptions::hud_lap_info},
+    {"hud_score", &GameOptions::hud_score},
     {"hud_mirror", &GameOptions::hud_mirror},
 };
 
@@ -69,6 +71,8 @@ const std::vector<OptionField>& option_fields() {
         {"hud_position", "HUD position", "on|off"},
         {"hud_leader_board", "HUD leader board", "on|off"},
         {"hud_lap_info", "HUD lap info", "on|off"},
+        {"hud_split_time", "HUD split time", "leader|record|best|last|off"},
+        {"hud_score", "HUD score", "on|off"},
         {"hud_mirror", "Rearview mirror (bumper camera)", "on|off"},
         {"bind_steer_left", "Steering (left)", ""},
         {"bind_steer_right", "Steering (right)", ""},
@@ -136,6 +140,7 @@ std::string option_value(const GameOptions& o, const std::string& key) {
         return o.track_map == TrackMapMode::TwoD ? "2d" : o.track_map == TrackMapMode::Off ? "off" : "3d";
     if (key == "drive_camera") return kCameras[o.drive_camera >= 0 && o.drive_camera < 3 ? o.drive_camera : 0];
     if (key == "jump_camera") return std::to_string(o.jump_camera);
+    if (key == "hud_split_time") return kSplitTimes[size_t(o.split_time)];
     for (const SwitchKey& k : kSwitchKeys)
         if (key == k.key) return o.*k.value ? "on" : "off";
     return {};
@@ -161,6 +166,9 @@ bool set_option(GameOptions& o, const std::string& key, const std::string& value
         o.track_map = value == "2d" ? TrackMapMode::TwoD : value == "off" ? TrackMapMode::Off : TrackMapMode::ThreeD;
     if (key == "drive_camera") o.drive_camera = value == "close" ? 1 : value == "bumper" ? 2 : 0;
     if (key == "jump_camera") o.jump_camera = std::atoi(value.c_str());
+    if (key == "hud_split_time")
+        for (int i = 0; i <= int(SplitTimeMode::Off); ++i)
+            if (value == kSplitTimes[i]) o.split_time = SplitTimeMode(i);
     for (const SwitchKey& k : kSwitchKeys)
         if (key == k.key) o.*k.value = value == "on";
     return true;

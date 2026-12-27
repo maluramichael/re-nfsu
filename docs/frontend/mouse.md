@@ -20,7 +20,7 @@ A click ends in the same `press(MenuKey)` as the key, so sound, locks and questi
 - **Hit test:** 0x4f7660 with the rectangle of 0x4f76c0. A picture is its position plus and minus half its size, a text its drawn width and height with its justification, a group the union of its children. Edges count.
 - **Buttons:** 0x4eff20. The first button under the pointer gets the focus, but only while the pointer moves, so a resting pointer does not fight the keyboard. A click on it is Accept.
 - **Arrows:** `mouse_over_L`, `_R`, `_U`, `_D` (0x4f7d30). `mouse_over_select` lies over the selected picture and is Accept. The pictures beside it are not clickable.
-- **Options:** 0x4d1da0 in the main menu, 0x4c19e0 in the pause: `option_buttonL_NN` and `option_buttonR_NN` lower and raise the row, also for sliders.
+- **Options:** 0x4d1da0 in the main menu, 0x4c19e0 in the pause: `option_buttonL_NN` and `option_buttonR_NN` lower and raise the row, also for sliders. Setup Player HUD: 0x4d6690, `arrow_L_button_optionN` and `arrow_R_button_optionN`.
 - **Race options of the quick race:** `optionN_arrow_L_button` and `optionN_arrow_R_button` change the value of a row, a click on a row or on "Accept" starts the race ([quick-race.md](quick-race.md)).
 - **EA Trax:** 0x4d5120. `Left_button_01` and `Right_button_01` change the play mode, `_03` to `_06` switch the song of a row, but only of the chosen one. `UP_scrolling_arrow` and `DOWN_scrolling_arrow` scroll, the small ones with `01` beside "Move Track" move the song at once.
 - **Colours:** 0x4dc3f0, the arrows `Colorpick_Arrow_*` around the colour and `Materialpick_Arrow_*` for the colour group. **Vinyl layers:** 0x4e3960, `mouse_over_L_02` and `_R_02` move the layer, `COLOUR_VINYL_BUTTON` opens its colours.

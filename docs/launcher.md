@@ -44,7 +44,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | Game | Traffic as in the original | `traffic` = `original` or `off` |
 | Game | Quick race with several tracks | `multi_track` = `0` or `1` ([frontend/quick-race.md](frontend/quick-race.md)) |
 | Game | Transmission, Stability control, Shift assist, Speedometer units, Drive camera, Jump camera | `transmission`, `stability_control`, `shift_assist`, `speed_units`, `drive_camera`, `jump_camera` |
-| Game | Track map, HUD gauges, HUD position, HUD leader board, HUD lap info | `track_map`, `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info` |
+| Game | Track map, HUD gauges, HUD position, HUD leader board, HUD lap info, HUD score, HUD split time | `track_map`, `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info`, `hud_score`, `hud_split_time` |
 | Picture | Window mode, Alt+Enter switches to, Window size | `window` (`-window`), `fullscreen`, `width` and `height` (`-res`) |
 | Picture | Whole-number scaling, Borders around menu | `integer` (`-integer`), `borders` (`-borders`) |
 | Sound | six volumes, 0 to 10; EA Trax play mode and songs (`module-audio.md`, easier in the game) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire`, `trax_play`, `trax_songs` |

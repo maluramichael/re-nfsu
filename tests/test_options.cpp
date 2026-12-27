@@ -301,7 +301,9 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(settings.options.speed_in_mph && text_of(flow, "OptionData_2") == "MPH", "mph");
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
-    expect_dialog(flow, kFeatureDisabledText, "Setup Player HUD");
+    check(flow.screen() == Screen::OptionsHud, "Setup Player HUD");  // tests/test_hud_setup.cpp
+    press(flow, MenuKey::Back);
+    check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_3", "back on Setup Player HUD");
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
     check(text_of(flow, "OptionNametext_1") == "Window Mode:" && text_of(flow, "OptionData_2") == "1024 x 768",

@@ -21,6 +21,9 @@ constexpr int kVolumeSteps = 10;  // 0..1 in Schritten von 0,1 auf zehn Balken
 // Werte des Spiels für die Streckenkarte ([0x7588dc], 0x4d04b0).
 enum class TrackMapMode : int { ThreeD = 1, TwoD = 3, Off = 6 };
 
+// "Split Time": the time the player is compared with ([0x7588d4], texts at 0x4d69c0).
+enum class SplitTimeMode : int { RaceLeader = 0, LapRecord = 1, BestLap = 2, LastLap = 3, Off = 4 };
+
 // Sprungkamera: 0..255 in Schritten von 64 ([0x758941]), 0 = aus, 128 = Vorgabe.
 constexpr int kJumpCameraMax = 255;
 constexpr int kJumpCameraStep = 64;
@@ -35,11 +38,14 @@ struct GameOptions {
     TrackMapMode track_map = TrackMapMode::ThreeD;
     int drive_camera = 0;  // 0 Far, 1 Close, 2 Bumper Cam (CameraPov 0..2)
     int jump_camera = 128;
-    // Anzeigen im Rennen aus dem Pausemenü: Display "Gauges", HUD "Position", "Leader Board", "Lap Info".
+    // Gauges of the race, from Setup Player HUD (hud_setup_screen.h) and the pause menu. The original starts with all
+    // of them on and the race leader as split time (0x4a9dd0).
     bool hud_gauges = true;
     bool hud_position = true;
     bool hud_leader_board = true;
     bool hud_lap_info = true;
+    bool hud_score = true;  // style points
+    SplitTimeMode split_time = SplitTimeMode::RaceLeader;
     // Display "Rearview Mirror" [0x7588c4]: off in the original until the player switches it on.
     bool hud_mirror = false;
     SongList songs;  // EA GAMES TRAX, keys trax_play and kSongsKey

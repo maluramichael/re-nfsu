@@ -22,16 +22,17 @@ struct HudMask {
 };
 
 // Spielerschalter Player +0x30 (Anzeigeoptionen) und Optionen, die 0x42e620 liest. Die Schalter setzt das Pausemenü
-// (Gauges 0x4bf4a0: 0x40, Position 0x4bfcb0: 0x10, Lap Info 0x4bfd90: 0x100, Leader Board 0x4bfe70: 0x200);
-// die Vorgaben stammen nicht aus dem Dekompilat: alle Anzeigen an (vermutet).
+// (Gauges 0x4bf4a0: 0x40, Position 0x4bfcb0: 0x10, Lap Info 0x4bfd90: 0x100, Leader Board 0x4bfe70: 0x200,
+// Split Time 0x4bff40: 0x4, Score 0x4c00a0: 0x400). At first all are on (0x4a9dd0).
 struct HudSettings {
-    uint32_t features = 0x100 | 0x40 | 0x10 | 0x4;  // Runden, Tacho, Platz, Zwischenzeit
-    int saved_map_mode = 1;                         // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
-    bool rear_view = false;                         // 0x78a3f4 (Rückspiegel, Bit 0x1000)
-    bool leader_board = true;                       // 0x78a3f9 (Rangliste, Bit 0x800000)
-    bool countdown_widget = true;                   // 0x700e8c == 0 setzt hi 0x20000
-    bool drift = false;                             // Driftrennen: Paket HUD_Drift.fng
-    bool drag = false;                              // Dragrennen: Paket drag_HUD_test.fng
+    uint32_t features = 0x400 | 0x100 | 0x40 | 0x10 | 0x4;  // Score, Runden, Tacho, Platz, Zwischenzeit
+    SplitTimeMode split_time = SplitTimeMode::RaceLeader;   // Player +0x26
+    int saved_map_mode = 1;                                 // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
+    bool rear_view = false;                                 // 0x78a3f4 (Rückspiegel, Bit 0x1000)
+    bool leader_board = true;                               // 0x78a3f9 (Rangliste, Bit 0x800000)
+    bool countdown_widget = true;                           // 0x700e8c == 0 setzt hi 0x20000
+    bool drift = false;                                     // Driftrennen: Paket HUD_Drift.fng
+    bool drag = false;                                      // Dragrennen: Paket drag_HUD_test.fng
 };
 
 // Die Anzeigeoptionen (nfsu.ini, Pausemenü) in die Schalter der Anzeige; drift, drag und Countdown bleiben.

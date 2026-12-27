@@ -20,8 +20,10 @@ constexpr float kTick = 0.00025f;  // 0x6cca38
 }  // namespace
 
 void apply_hud_options(const GameOptions& o, HudSettings& s) {
-    // Player +0x30: 0x100 Runden, 0x40 Tacho, 0x10 Platz, 0x4 Zwischenzeit (die hat die Anzeige noch nicht).
-    s.features = 0x4u | (o.hud_lap_info ? 0x100u : 0u) | (o.hud_gauges ? 0x40u : 0u) | (o.hud_position ? 0x10u : 0u);
+    // Player +0x30, set from the options in 0x4b47a0; 0x4 follows the choice of the split time (0x4bff40).
+    s.features = (o.hud_score ? 0x400u : 0u) | (o.hud_lap_info ? 0x100u : 0u) | (o.hud_gauges ? 0x40u : 0u) |
+                 (o.hud_position ? 0x10u : 0u) | (o.split_time != SplitTimeMode::Off ? 0x4u : 0u);
+    s.split_time = o.split_time;
     s.saved_map_mode = int(o.track_map);
     s.leader_board = o.hud_leader_board;
 }
@@ -41,8 +43,8 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         if (f & 0x10) lo |= 0x200;   // Platz
         // 0x800000 (Rangliste) braucht zusätzlich die Option 0x78a3f9 und kein Spezialkamera-Abklingen.
         if (set.rear_view) lo |= 0x1000;
-        // Style-Punkte (0x42ea07: Spielerschalter 0x400, Vorgabe an vermutet).
-        if (s.style && !s.free_run) lo |= 0x20000;  // 0x42ea17
+        // Style points: "Score", player switch 0x400 (0x42ea07).
+        if ((f & 0x400) && s.style && !s.free_run) lo |= 0x20000;  // 0x42ea17
         // Drag: keine Runden und keine Zwischenzeit.
         if (s.drag) lo &= ~0x588u;
         // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.

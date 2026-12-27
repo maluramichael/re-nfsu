@@ -191,10 +191,18 @@ void declare_game(re::launcher::Model& model) {
     choice("jump_camera", "Jump camera", {{"0", "0"}, {"64", "64"}, {"128", "128"}, {"192", "192"}, {"255", "255"}})
         .in_group("Driving");
     choice("track_map", "Track map", {{"3d", "3D"}, {"2d", "2D"}, {"off", "Off"}}).in_group("On screen");
+    choice("hud_split_time", "HUD split time",
+           {{"leader", "Race leader"},
+            {"record", "Lap record"},
+            {"best", "Best lap"},
+            {"last", "Last lap"},
+            {"off", "Off"}})
+        .in_group("On screen");
     const std::pair<const char*, const char*> hud[] = {{"hud_gauges", "HUD gauges"},
                                                        {"hud_position", "HUD position"},
                                                        {"hud_leader_board", "HUD leader board"},
                                                        {"hud_lap_info", "HUD lap info"},
+                                                       {"hud_score", "HUD score"},
                                                        {"hud_mirror", "Rearview mirror (bumper camera)"}};
     for (const auto& h : hud)
         preset(game_key(model.add("game", Kind::Check, h.first, h.second)).with_words("on", "off"))

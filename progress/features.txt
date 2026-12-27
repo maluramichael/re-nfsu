@@ -45,8 +45,7 @@ Interface | Player profiles and name entry | profiles_names_and_saves,profiles_k
 Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_menu_flow
 # NFS-6426
 Interface | Save and load screen, trailers, settings per profile | profile_options_text,options_per_profile,profile_save_slots,load_save_screen,load_save_screen_loads,load_save_from_underground,trailers_screen
-# NFS-6430
-Interface | Placing the gauges of the race display | -
+Interface | Choosing the gauges of the race display, saved per profile | hud_setup_options,hud_setup_screen,hud_setup_in_the_race,hud_setup_mouse
 # NFS-6431
 Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | -
 # NFS-6421

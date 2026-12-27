@@ -42,7 +42,7 @@ RaceOptionEffects changed_options(const GameOptions& a, const GameOptions& b) {
     e.stability_control = a.stability_control != b.stability_control;
     e.hud = a.track_map != b.track_map || a.hud_gauges != b.hud_gauges || a.hud_position != b.hud_position ||
             a.hud_leader_board != b.hud_leader_board || a.hud_lap_info != b.hud_lap_info ||
-            a.hud_mirror != b.hud_mirror;
+            a.hud_mirror != b.hud_mirror || a.hud_score != b.hud_score || a.split_time != b.split_time;
     e.bindings = !(a.bindings == b.bindings);
     return e;
 }

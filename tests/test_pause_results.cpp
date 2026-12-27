@@ -240,7 +240,7 @@ NFSU_TEST(pause_option_effects) {
     aid_effects(before);
     for (bool GameOptions::* flag :
          {&GameOptions::hud_gauges, &GameOptions::hud_position, &GameOptions::hud_leader_board,
-          &GameOptions::hud_lap_info, &GameOptions::hud_mirror}) {
+          &GameOptions::hud_lap_info, &GameOptions::hud_score, &GameOptions::hud_mirror}) {
         o = before;
         o.*flag = !(before.*flag);
         check(changed_options(before, o).hud, "Anzeige-Schalter");
@@ -434,7 +434,12 @@ NFSU_TEST_DATA(pause_menu_flow) {
     check(!settings.options.hud_gauges && menu.take_effects().hud, "Tacho aus");
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Accept);
-    expect_disabled(menu, "Customize");
+    check(text_of(menu.player(), "OptionTitle") == "GRAPHICS" &&
+              text_of(menu.player(), "OptionNametext_1") == "Window Mode:",
+          "Customize: the settings of the graphics card");
+    menu.take_changes();
+    press(menu, MenuKey::Back);
+    check(menu.take_changes().display && focused(menu.player()) == "OptionName_2", "back on Customize");
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Left);
     check(settings.options.track_map == TrackMapMode::TwoD && menu.take_effects().hud, "Karte 2-D");
@@ -457,15 +462,23 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Accept);
     press(menu, MenuKey::Right);
-    expect_disabled(menu, "Split Time");
+    check(settings.options.split_time == SplitTimeMode::LapRecord &&
+              text_of(menu.player(), "OptionData_1") == "Lap Record" && menu.take_effects().hud,
+          "Split Time: Right goes forward");
+    press(menu, MenuKey::Left, 2);
+    check(settings.options.split_time == SplitTimeMode::Off && text_of(menu.player(), "OptionData_1") == "Off",
+          "and Left wraps to Off");
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Right);
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Right);
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Right);
-    check(!settings.options.hud_position && !settings.options.hud_leader_board && !settings.options.hud_lap_info,
-          "Platz, Rangliste, Runden aus");
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Right);
+    check(!settings.options.hud_position && !settings.options.hud_leader_board && !settings.options.hud_lap_info &&
+              !settings.options.hud_score,
+          "Platz, Rangliste, Runden, Score aus");
     check(menu.take_effects().hud, "Anzeige neu setzen");
     escape(menu);
     escape(menu);

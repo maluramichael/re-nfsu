@@ -14,6 +14,7 @@
 
 #include "config/settings.h"
 #include "frontend/feng_player.h"
+#include "frontend/hud_setup_screen.h"
 #include "frontend/language.h"
 #include "frontend/menu_key.h"
 #include "frontend/menu_mouse.h"
@@ -106,10 +107,13 @@ private:
         TrackMap,
         SpeedUnits,
         ConfigureGraphics,
+        SetupHud,
         Gauges,
         Position,
         LeaderBoard,
         LapInfo,
+        SplitTime,
+        Score,
         Mirror,
         WindowMode,
         Resolution,
@@ -148,6 +152,7 @@ private:
     std::optional<Screen> press_selector(MenuKey key, PackagePlayer& player);
     std::optional<Screen> press_list(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     std::optional<Screen> press_trax(MenuKey key, PackagePlayer& player, const LanguageTable& language);
+    std::optional<Screen> press_hud_setup(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     std::optional<Screen> press_controls(MenuKey key, PackagePlayer& player);
 
     Settings own_;
@@ -165,6 +170,7 @@ private:
     std::optional<uint32_t> dialog_;
     OptionsChanges changes_;
     TraxScreen trax_;
+    HudSetupScreen hud_setup_;
 };
 
 }  // namespace nfsu::frontend
