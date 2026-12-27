@@ -1,16 +1,20 @@
 #pragma once
-// Random numbers of the sounds. A generator of their own: a sound must never move the random numbers of the simulation,
-// or races would no longer run bit for bit the same.
+// Random numbers of the sounds, from the generator of the original but with a state of their own: a sound must never
+// move the random numbers of the simulation, or races would no longer run bit for bit the same.
 #include <cstddef>
 #include <cstdint>
 #include <map>
 #include <vector>
 
+#include "core/xorshift.h"
+
 namespace nfsu::audio {
 
 class SoundRandom {
 public:
-    explicit SoundRandom(uint32_t seed) : state_(seed ? seed : 1) {}
+    explicit SoundRandom(uint32_t seed) : state_(seed) {
+        for (int k = 0; k < 4; ++k) next();  // the generator hands out the seed first, neighbouring ones are alike
+    }
 
     // 0..n-1
     int below(int n) { return static_cast<int>(next() % static_cast<uint32_t>(n)); }
@@ -19,12 +23,7 @@ public:
     }
 
 private:
-    uint32_t next() {  // xorshift32
-        state_ ^= state_ << 13;
-        state_ ^= state_ >> 17;
-        state_ ^= state_ << 5;
-        return state_;
-    }
+    uint32_t next() { return xorshift_next(state_); }
     uint32_t state_;
 };
 
