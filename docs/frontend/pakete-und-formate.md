@@ -96,7 +96,7 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 
 - Antwortarten 1, 0x301 und 0x501 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
 - Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
-- Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge und Bestzeit, kein Rückwärts, keine Mehrstreckenliste. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
+- Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge, kein Rückwärts, keine Mehrstreckenliste. Bestzeit: `race/records.md`. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
 - Hauptmenü: PLAY ONLINE "Server down" (`frontend/optionen-und-pause.md`). GO UNDERGROUND steht in `race/karriere.md`, CUSTOMIZE RIDE in `module-garage.md`.
 - Escape ist im Menü wie Rücktaste "Zurück" (im Original liegt die Menüaktion Back, Tabelle 0x7032d8, auf beiden; Caliko06 `tools/blog_dev.py`). Im Hauptmenü fragt Zurück nach dem Abmelden (0x4b35d1), ohne Profil "QUIT TO WINDOWS ?"; beides mit vorgewähltem Cancel. `MenuMode` schaltet dafür das Schließen des Fensters durch Escape ab. In den Betrachter-Modi schließt Escape weiter das Fenster.
 - Maus, DirectInput, Ton (`NotifySoundMessage`) fehlen.

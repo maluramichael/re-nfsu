@@ -59,6 +59,13 @@ constexpr uint32_t kCostLabel = 0x4f4fcc33;       // "Cost:" (CarCost 0x4c44c0)
 constexpr uint32_t kLogOutQuestion = 0xea9cda09;  // "Warning! This will log you out of the game! ..."
 constexpr uint32_t kQuitQuestion = 0xfd61c7e0;    // "QUIT TO WINDOWS ?"
 
+constexpr uint32_t kBestTimeObject = 0x8b7e7e2b;  // text of the track selection (0x4bafc3), name unknown
+constexpr uint32_t kBestTimeLabel = 0xf2fd350c;   // "Best Time:"
+constexpr uint32_t kPointsLabel = 0xbd13dad3;     // "POINTS:"
+constexpr uint32_t kLapLabel = 0x5f160315;        // "Lap"
+constexpr uint32_t kLapsLabel = 0xbf9c;           // "Laps"
+constexpr int kDefaultDriftLaps = 4;              // 0x4bad69
+
 constexpr uint32_t kQuickRaceButton = 0xde511657;  // Objekt "QuickRace" in MU_Main_PC (frontend_menu.md)
 
 // Die sechs Knöpfe des Hauptmenüs mit ihrer Beschreibung (Screen_MU_Main_PC 0x4b31b0).
@@ -788,6 +795,10 @@ void FrontEndFlow::show_track() {
     const std::u16string* name = language_.find(string_hash(track_name_label(track_id())));
     player_->set_text(o, name ? *name : u"?");
     show_named(*player_, "LockedIcon", track_locked());
+    if (const int best = player_->package().find_object(kBestTimeObject); best >= 0) {
+        player_->set_visible(best, !track_locked());  // 0x4baeb9
+        player_->set_text(best, best_time_text());
+    }
     // Streckenbilder TRACK_<id>_ICON (128 x 64, FrontB.lzc): Mitte = gewählte Strecke, daneben die Nachbarn.
     const int center = int(thumbs_.size()) / 2;
     const int count = int(track_ids_.size());
@@ -795,6 +806,25 @@ void FrontEndFlow::show_track() {
         const int idx = ((int(track_index_) + k - center) % count + count) % count;
         player_->set_texture(thumbs_[k], feng_hash("TRACK_" + std::to_string(track_ids_[idx]) + "_ICON"));
     }
+}
+
+// Best time or drift points of the chosen track, 0x4bab90 to 0x4bafc8: the record of the profile, without one the value
+// of the track table.
+std::u16string FrontEndFlow::best_time_text() const {
+    const auto track =
+        std::find_if(tracks_.begin(), tracks_.end(), [&](const TrackInfo& t) { return t.id == track_id(); });
+    if (track == tracks_.end()) return {};
+    constexpr int kForward = 0;  // the menu has no reverse races yet
+    const Career* c = career_.career();
+    const std::optional<RaceRecord> record = c ? c->records().shown(track->id, kForward != 0) : std::nullopt;
+    if (track->allows(RaceMode::Drift)) {
+        const int laps = record ? record->laps : kDefaultDriftLaps;
+        const int points = record ? record->value : track->default_points[kForward];
+        return text_of(kPointsLabel) + widen(" " + std::to_string(points) + " (" + std::to_string(laps) + " ") +
+               text_of(laps == 1 ? kLapLabel : kLapsLabel) + u")";
+    }
+    const int ticks = record ? record->value : track->default_lap_ticks[kForward];
+    return text_of(kBestTimeLabel) + u" " + widen(format_record_time(ticks));
 }
 
 void FrontEndFlow::on_accept(uint32_t object_hash) {

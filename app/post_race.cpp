@@ -114,6 +114,11 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
         result.drift_points = sim.drift() ? int(sim.drift()->total()) : 0;
         result.laps = me.max_lap;
         record_slot_ = record_magazine_slot(sim.track_info(), result);
+        // Best time of the profile, right after the race and also before a restart (0x4a9e70, called from 0x423f56).
+        if (ctx.career->career->records().add_race(sim)) {
+            log_line("Race: new record on track %d (%d laps)", int(sim.track_info().id), sim.race().lap_target());
+            ctx.career->save();
+        }
         log_line("Style: %d Punkte im Rennen, Ruf %.2f", sim.style().total(), stars);
         flow_->set_style(frontend::style_result(sim.style(), career.style_points(), style_rewards_, stars));
     }

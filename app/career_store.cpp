@@ -57,8 +57,9 @@ void CareerStore::save() const {
         if (career) profiles->save(*career);
         return;
     }
-    // Auch ohne Karriere: die Autos aus CUSTOMIZE RIDE und die Style-Punkte aus dem Schnellrennen.
-    if (path.empty() || !career || (!career->active() && career->garage().empty() && career->style_points() == 0))
+    // Auch ohne Karriere: die Autos aus CUSTOMIZE RIDE, die Style-Punkte und Bestzeiten aus dem Schnellrennen.
+    if (path.empty() || !career ||
+        (!career->active() && career->garage().empty() && career->style_points() == 0 && career->records().empty()))
         return;
     const bool ok = write_text_file(path, career->save());
     log_line("Karriere: %s %s", ok ? "gespeichert in" : "nicht schreibbar:", path.c_str());

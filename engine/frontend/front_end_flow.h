@@ -169,6 +169,7 @@ private:
     void setup_mode_select();
     void setup_track_select();
     void show_track();
+    std::u16string best_time_text() const;
     void setup_garage_back();
     void open_garage(const std::string& car, bool career_mode);
     void garage_result(GarageScreens::Result result);

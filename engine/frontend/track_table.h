@@ -26,6 +26,11 @@ struct TrackInfo {
     std::string internal_name;
     int id = 0;
     uint32_t mode_mask = 0;
+    // What the track selection shows without a record of the player, per direction (0x4bad3f, 0x4bada3; 0 = forward):
+    // lap in ticks of 1/4000 s (from the ms at +0x7c, +0x80) and drift points (+0x84, +0x88). The magazine rule
+    // 0x4aa0d9 reads the same fields the other way round (assets/track_data.h).
+    int32_t default_lap_ticks[2] = {};
+    int32_t default_points[2] = {};
 
     bool allows(RaceMode mode) const;
 };

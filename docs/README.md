@@ -27,6 +27,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [race/ki-rennen.md](race/ki-rennen.md) | KI-Fahrer über ganze Rennen |
 | [race/same-on-all-platforms.md](race/same-on-all-platforms.md) | Races run bit for bit the same on Windows and macOS: cause, rules, tests |
 | [race/zeitfahrten.md](race/zeitfahrten.md) | Zeitfahrten, Zeitlimits, Prüffahrer |
+| [race/records.md](race/records.md) | Best times per track: rules of the original, profile, track selection |
 | [race/karriere.md](race/karriere.md) | Go Underground: Schichten, Regeln, Freischaltungen, Spielstand, Abweichungen |
 | [drift/ablauf-und-multiplikator.md](drift/ablauf-und-multiplikator.md) | Drift-Wertung: Eingänge, Intensität, Multiplikator, Bonusbelag |
 | [drift/punkte-rennablauf-hud.md](drift/punkte-rennablauf-hud.md) | Drift-Wertung: Punkte, Rennablauf, Drift-HUD, Tabellen |

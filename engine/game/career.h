@@ -22,6 +22,7 @@
 #include "assets/track_data.h"
 #include "game/car_customization.h"
 #include "game/magazine_cover.h"
+#include "game/race_records.h"
 #include "game/race_stats.h"
 
 namespace nfsu {
@@ -140,6 +141,9 @@ public:
     // Statistik des Profils (game/race_stats.h), für MU_UG_StatsScreen.
     const RaceStats& stats() const { return stats_; }
     RaceStats& stats() { return stats_; }
+    // Best times of the profile (game/race_records.h); a new career keeps them.
+    const RaceRecords& records() const { return records_; }
+    RaceRecords& records() { return records_; }
     void add_style_points(int points) { style_points_ = style_points_ + points < 0 ? 0 : style_points_ + points; }
 
     float spent() const { return spent_; }
@@ -181,6 +185,7 @@ private:
     std::map<int, MagazineCover> cover_of_;  // je Platz
     std::set<std::string> heard_;
     RaceStats stats_;
+    RaceRecords records_;
     Garage garage_;
 };
 
