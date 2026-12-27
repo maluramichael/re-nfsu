@@ -201,7 +201,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                       traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
         // Die eigenen Gegner weichen ihm aus (Straße: Boden nahe der Autohöhe, keine Wand).
         if (drag_) drag_->set_traffic(&forecasts_);
-        for (SimRacer& r : racers_)
+        for (const SimRacer& r : racers_)
             if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));
     }
     setup_style(globalb, setup);
