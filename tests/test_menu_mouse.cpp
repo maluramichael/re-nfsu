@@ -335,6 +335,32 @@ NFSU_TEST_DATA(menu_mouse_race_map) {
     check(flow.take_career_start().has_value(), "and starts the race");
 }
 
+NFSU_TEST_DATA(menu_mouse_reward) {
+    Career career = load_career(game_dir);
+    career.new_game("MIATA", 1, 0);
+    for (uint32_t id = 1; id < 16; ++id)
+        if (career.event(id)) career.start_event(id), career.win_event(id, 1);
+    while (career.new_magazine() >= 0) career.magazine_shown(career.new_magazine());
+    career.set_pending_reward(15);  // Samantha gives a hood away
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.update(3000);
+    Hand<FrontEndFlow> hand(flow, game_dir, flow.language());
+    hand.use(kScreens[2]);
+    hand.click("UndergroundMode");
+    check(flow.screen() == Screen::UgReward, "the reward screen comes first");
+    if (flow.screen() != Screen::UgReward) return;
+    hand.click("mouse_over_R");
+    check(flow.reward().intro() && flow.reward().index() == 0, "the text is still up, the arrow does nothing");
+    hand.click("mouse_over_select");
+    check(!flow.reward().intro(), "a click takes the text away");
+    hand.click("mouse_over_R");
+    check(flow.reward().index() == 1, "arrow: next part");
+    hand.click("mouse_over_select");
+    hand.dialog("button1");
+    check(flow.screen() != Screen::UgReward && career.pending_reward() == 0, "OK takes it");
+}
+
 NFSU_TEST_DATA(menu_mouse_pause) {
     Settings settings;
     const LanguageTable language = LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));

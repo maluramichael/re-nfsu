@@ -1360,6 +1360,13 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
             if (!mouse.clicked()) return std::nullopt;
             if (const std::optional<MenuKey> arrow = mouse.arrow(*player_)) return arrow;
             return mouse.over(*player_, "mouse_over_select") ? std::optional(MenuKey::Accept) : std::nullopt;
+        case Screen::UgReward: {
+            if (!mouse.clicked()) return std::nullopt;
+            const std::optional<MenuKey> arrow = mouse.arrow(*player_);
+            if (arrow && !reward_.intro()) return arrow;
+            const bool taken = mouse.over(*player_, "mouse_over_select") || mouse.over(*player_, "button");
+            return taken ? std::optional(MenuKey::Accept) : std::nullopt;
+        }
         case Screen::MainMenu:
         case Screen::ModeSelect:
         case Screen::UgMenu:

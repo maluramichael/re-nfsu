@@ -45,4 +45,4 @@ Hidden runs (`NFSU_BACKGROUND`, `-background`), watched ones (`-showcase`), the 
 
 ## Tests
 
-`menu_mouse_pixels` (every pixel at five sizes and borders leads to the point drawn there), `menu_mouse_window_state`, `menu_mouse_main_menu_and_options`, `menu_mouse_profiles`, `menu_mouse_garage`, `menu_mouse_race_map`, `menu_mouse_pause`, `menu_mouse_results`; on macOS and Linux also `window_hidden_runs_ignore_the_mouse`.
+`menu_mouse_pixels` (every pixel at five sizes and borders leads to the point drawn there), `menu_mouse_window_state`, `menu_mouse_main_menu_and_options`, `menu_mouse_profiles`, `menu_mouse_garage`, `menu_mouse_race_map`, `menu_mouse_reward`, `menu_mouse_pause`, `menu_mouse_results`; on macOS and Linux also `window_hidden_runs_ignore_the_mouse`.
