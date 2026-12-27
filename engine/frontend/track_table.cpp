@@ -1,5 +1,6 @@
 #include "frontend/track_table.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -20,7 +21,7 @@ uint32_t mode_bit(RaceMode mode) {
             return 0x40;
         case RaceMode::FreeRun:
             return 0x10;
-        case RaceMode::Multiplayer:
+        case RaceMode::SeveralTracks:
             return 0x20;
         case RaceMode::Drag:
             return 0x02;
@@ -46,6 +47,8 @@ std::vector<TrackInfo> load_track_table(const ChunkFile& file) {
             t.internal_name = row.read_string(0, 0x20);
             t.id = row.read<int16_t>(0x6c);
             t.mode_mask = row.read<uint32_t>(0x74);
+            t.length_m = row.read<uint32_t>(0x78);
+            t.region = row.read<uint32_t>(0xa0);
             for (size_t k = 0; k < 2; ++k) {
                 t.default_lap_ticks[k] = int32_t(std::lround(row.read<float>(0x7c + 4 * k) * kTicksPerMs));
                 t.default_points[k] = row.read<int32_t>(0x84 + 4 * k);
@@ -57,8 +60,22 @@ std::vector<TrackInfo> load_track_table(const ChunkFile& file) {
     throw std::runtime_error(file.name() + ": keine Streckentabelle 0x34201");
 }
 
-std::string track_name_label(int track_id) {
-    return "TRACK_NAME_" + std::to_string(track_id);
+std::string track_name_label(int track_id, bool reverse) {
+    return (reverse ? "REVERSE_TRACK_NAME_" : "TRACK_NAME_") + std::to_string(track_id);
+}
+
+std::vector<TrackEntry> quick_race_tracks(const std::vector<TrackInfo>& tracks, RaceMode mode) {
+    std::vector<const TrackInfo*> sorted;
+    for (const TrackInfo& t : tracks)
+        if (t.allows(mode)) sorted.push_back(&t);
+    std::stable_sort(sorted.begin(), sorted.end(),
+                     [](const TrackInfo* a, const TrackInfo* b) { return a->region < b->region; });
+    std::vector<TrackEntry> out;
+    out.reserve(2 * sorted.size());
+    for (const TrackInfo* t : sorted) out.push_back({t->id, false});
+    for (const TrackInfo* t : sorted)
+        if (!t->allows(RaceMode::Drift)) out.push_back({t->id, true});
+    return out;
 }
 
 }  // namespace nfsu::frontend

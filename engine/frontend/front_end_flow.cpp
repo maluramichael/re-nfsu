@@ -26,6 +26,7 @@ constexpr const char* kMainMenu = "MU_Main_PC.fng";
 constexpr const char* kModeSelect = "MU_QuickRaceModeSelect.fng";
 constexpr const char* kTrackSelect = "MU_QuickRaceTrackSelect.fng";
 constexpr const char* kBrowserBack = "MU_HorizontalBrowserBack.fng";
+constexpr const char* kRaceOptions = "MU_QuickRaceOptions_PC.fng";
 constexpr const char* kCarSelect = "MU_QuickRaceCarSelect.fng";
 constexpr const char* kTuning = "MU_PerformanceStats.fng";
 constexpr const char* kGarageMain = "GarageMain.fng";
@@ -61,13 +62,6 @@ constexpr uint32_t kQuitQuestion = 0xfd61c7e0;    // "QUIT TO WINDOWS ?"
 constexpr uint32_t kRewardQuestion = 0x9da49222;  // "Would you like to choose this part?"
 constexpr const char* kGarageMovie = "04_GUM_S";  // 0x4e8180
 
-constexpr uint32_t kBestTimeObject = 0x8b7e7e2b;  // text of the track selection (0x4bafc3), name unknown
-constexpr uint32_t kBestTimeLabel = 0xf2fd350c;   // "Best Time:"
-constexpr uint32_t kPointsLabel = 0xbd13dad3;     // "POINTS:"
-constexpr uint32_t kLapLabel = 0x5f160315;        // "Lap"
-constexpr uint32_t kLapsLabel = 0xbf9c;           // "Laps"
-constexpr int kDefaultDriftLaps = 4;              // 0x4bad69
-
 constexpr uint32_t kQuickRaceButton = 0xde511657;  // Objekt "QuickRace" in MU_Main_PC (frontend_menu.md)
 
 // Die sechs Knöpfe des Hauptmenüs mit ihrer Beschreibung (Screen_MU_Main_PC 0x4b31b0).
@@ -83,19 +77,21 @@ constexpr MainEntry kMainEntries[] = {
 // Modusknöpfe wie Screen_MU_QuickRaceModeSelect::SetupModeButtons 0x4b70c0: der Reihe nach Mode_1.. mit
 // Beschriftung (Sprachtext-Hash) und Beschreibung (für das Objekt "Description", FUN_004b7a30).
 // Das Spiel zeigt einen Modus nur, wenn er freigeschaltet ist (Bytes 0x75899e, 0x7589be, 0x758aa6,
-// 0x758ad2, 0x7589de, 0x7589fe); hier sind alle frei.
+// 0x758ad2, 0x7589de, 0x7589fe, hier QuickRaceOptions::unlocked). A new profile has all of them open. The last entry
+// is not in the list of the original, it is the setting multi_track.
 struct ModeEntry {
     RaceMode mode;
     uint32_t label;
     uint32_t description;
 };
 constexpr ModeEntry kModes[] = {
-    {RaceMode::Circuit, 0xd14b7fcd, 0xf167c5b0},      // QUICKRACE_MODE_CIRCUIT, DESC_CIRCUIT
-    {RaceMode::Sprint, 0x817e429a, 0x4467d81d},       // QUICKRACE_MODE_SPRINT, DESC_SPRINT
-    {RaceMode::Drag, 0x8d9a96d8, 0x330aef9b},         // QUICKRACE_MODE_DRAG, MODE_RACE_DRAG-Text
-    {RaceMode::Drift, 0x40ed9413, 0x94690536},        // QUICKRACE_MODE_DRIFT, DESC_DRIFT
-    {RaceMode::LapKnockout, 0x7019fb10, 0x33039093},  // QUICKRACE_MODE_LAP_KO
-    {RaceMode::FreeRun, 0xcc4e72b1, 0x79c8e073},      // QUICKRACE_MODE_FREERUN, DESC_FREE_RUN
+    {RaceMode::Circuit, 0xd14b7fcd, 0xf167c5b0},        // QUICKRACE_MODE_CIRCUIT, DESC_CIRCUIT
+    {RaceMode::Sprint, 0x817e429a, 0x4467d81d},         // QUICKRACE_MODE_SPRINT, DESC_SPRINT
+    {RaceMode::Drag, 0x8d9a96d8, 0x330aef9b},           // QUICKRACE_MODE_DRAG, MODE_RACE_DRAG-Text
+    {RaceMode::Drift, 0x40ed9413, 0x94690536},          // QUICKRACE_MODE_DRIFT, DESC_DRIFT
+    {RaceMode::LapKnockout, 0x7019fb10, 0x33039093},    // QUICKRACE_MODE_LAP_KO
+    {RaceMode::FreeRun, 0xcc4e72b1, 0x79c8e073},        // QUICKRACE_MODE_FREERUN, DESC_FREE_RUN
+    {RaceMode::SeveralTracks, 0xcda558a7, 0x6e93f7aa},  // QUICKRACE_MODE_TOURNAMENT, DESC_TOURNAMENT
 };
 constexpr int kModeSlots = 7;  // Mode_1 .. Mode_7 im Paket
 
@@ -117,6 +113,7 @@ FrontEndFlow::FrontEndFlow(std::vector<FengPackage> packages, LanguageTable lang
     require(packages_, kModeSelect);
     require(packages_, kTrackSelect);
     require(packages_, kBrowserBack);
+    require(packages_, kRaceOptions);
     chyron_ = SongChyron(find_package(packages_, "Chyron.fng"));
     show(Screen::MainMenu);
 }
@@ -136,6 +133,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
         if (!t.is_traffic() && file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
             cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0, t.price});
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
+    flow.decimal_comma_ = language != "English" && language != "Korean";
     flow.roster_ = CharacterRoster::load(frontb);
     flow.covers_ = std::make_shared<const MagazineCoverData>(load_magazine_cover_data(globalb));
     std::array<uint32_t, kMagazineSlots> icons{};
@@ -231,6 +229,7 @@ void FrontEndFlow::show(Screen screen) {
     const char* name = screen == Screen::MainMenu         ? kMainMenu
                        : screen == Screen::ModeSelect     ? kModeSelect
                        : screen == Screen::TrackSelect    ? kTrackSelect
+                       : screen == Screen::RaceOptions    ? kRaceOptions
                        : screen == Screen::CarSelect      ? kCarSelect
                        : screen == Screen::UgMenu         ? kUgMenu
                        : screen == Screen::UgMap          ? kUgMap
@@ -257,17 +256,17 @@ void FrontEndFlow::show(Screen screen) {
     dialog_.reset();
     bar_.reset();
     question_ = Question::None;
-    if (screen == Screen::UgMap && find_package(packages_, kUgMapBack)) {
+    if ((screen == Screen::UgMap || screen == Screen::TrackSelect) && find_package(packages_, kUgMapBack)) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kUgMapBack));
         // Platzhalter "Difficulty: Extreme" gehören zur Streckenwahl.
         for (const char* n : {"Difficulty", "Level"}) hide_prefixed(*background_, n);
         hide_track_map(*background_);
     }
     if (screen == Screen::TrackSelect) {
-        background_ = std::make_unique<PackagePlayer>(require(packages_, kBrowserBack));
+        middle_ = std::make_unique<PackagePlayer>(require(packages_, kBrowserBack));
         // "S"-Marke (Upgrade_Level_Stock.tga) gehört zum Teile-Browser der Garage; welche Seite sie zeigt,
         // steuert Screen_MU_HorizontalBrowserBack::SetPageState 0x4f9b70 (nicht gelesen). Hier aus.
-        background_->set_visible(background_->package().find_object(feng_hash("UpgradeLevelIcon")), false);
+        middle_->set_visible(middle_->package().find_object(feng_hash("UpgradeLevelIcon")), false);
     }
     if (screen == Screen::UgCover) background_ = std::make_unique<PackagePlayer>(require(packages_, kCoverBack));
     player_ = std::make_unique<PackagePlayer>(require(packages_, name));
@@ -305,6 +304,8 @@ void FrontEndFlow::show(Screen screen) {
         setup_mode_select();
     else if (screen == Screen::TrackSelect)
         setup_track_select();
+    else if (screen == Screen::RaceOptions)
+        setup_race_options();
     else if (screen == Screen::UgChooseCar)
         setup_garage_back(), setup_choose_car();
     else if (screen == Screen::CarSelect || screen == Screen::RideSelect)
@@ -351,11 +352,6 @@ bool FrontEndFlow::car_locked() const {
            !c->car_unlocked(string_hash(car()));
 }
 
-bool FrontEndFlow::track_locked() const {
-    const Career* c = career_.career();
-    return c && (c->active() || profiles_.has_profile()) && !track_ids_.empty() && !c->track_unlocked(track_id(), 0);
-}
-
 void FrontEndFlow::set_profiles(Profiles* profiles) {
     profiles_.set_data(profiles, career_.career());
     load_save_.set_data(profiles, career_.career());
@@ -398,8 +394,9 @@ void FrontEndFlow::reset_career_state() {
     levels_ = {};
     tuning_row_ = 0;
     mode_ = RaceMode::Circuit;
-    track_ids_.clear();
+    track_entries_.clear();
     track_index_ = 0;
+    series_.clear();
 }
 
 void FrontEndFlow::open_trailers() {
@@ -502,6 +499,9 @@ void FrontEndFlow::press_dialog(MenuKey key) {
             break;
         case Question::Reward:
             take_reward();
+            break;
+        case Question::Series:
+            start_quick_race();
             break;
         case Question::LoadSave:
         case Question::Garage:
@@ -870,7 +870,8 @@ void FrontEndFlow::setup_mode_select() {
         // FUN_004b6fe0 graut einen Modus ohne Strecken aus (FUN_004ab5c0 zählt Strecken mit Maskenbit).
         bool has_track = false;
         for (const TrackInfo& t : tracks_) has_track = has_track || t.allows(e.mode);
-        if (!has_track) continue;
+        if (!has_track || !quick_race().of(e.mode).unlocked) continue;
+        if (e.mode == RaceMode::SeveralTracks && !options_.settings().multi_track) continue;
         const int o = object(("Mode_" + std::to_string(slot++)).c_str());
         if (o < 0) break;
         player_->set_visible(o, true);
@@ -891,75 +892,6 @@ void FrontEndFlow::on_focus_changed() {
         for (const ModeEntry& e : kModes)
             if (e.mode == m) player_->set_label(object("Description"), e.description);
     }
-}
-
-void FrontEndFlow::setup_track_select() {
-    // Teile, die der Spielcode nur bei Bedarf zeigt: Controller-Hinweis, Schloss, Rückwärts-Symbol,
-    // Zwei-Spieler-Kopf, Mehrstreckenliste und die Schwierigkeitsanzeige. Hier: ein Spieler, vorwärts.
-    for (const char* name : {"ControllerMessage", "LockedIcon", "Track_Reverse", "SplitScreen",
-                             "MultiTrackSelect_Group", "Difficulty", "Level"})
-        hide_prefixed(*player_, name);
-    // Vorschaubilder: die fünf track_thumb-Objekte, die nach Init in der Reihe oben stehen (y = -204,
-    // x = -233 .. 228; die Mitte heißt track_thumb_master). Das Spiel setzt dort die Streckenbilder ein.
-    thumbs_.clear();
-    for (size_t i = 0; i < player_->object_count(); ++i) {
-        const std::string& n = player_->package().objects[i].name;
-        if (n.compare(0, 11, "track_thumb") != 0) continue;
-        const WorldTransform w = player_->world(int(i));
-        if (std::fabs(w.origin_x) <= 320 && std::fabs(w.origin_y + 204) < 10) thumbs_.push_back(int(i));
-    }
-    std::sort(thumbs_.begin(), thumbs_.end(),
-              [&](int a, int b) { return player_->world(a).origin_x < player_->world(b).origin_x; });
-    const int previous = track_ids_.empty() ? 0 : track_id();
-    track_ids_.clear();
-    track_index_ = 0;
-    for (const TrackInfo& t : tracks_) {
-        if (!t.allows(mode_) || !language_.find(string_hash(track_name_label(t.id)))) continue;
-        if (t.id == previous) track_index_ = track_ids_.size();
-        track_ids_.push_back(t.id);
-    }
-    show_track();
-}
-
-void FrontEndFlow::show_track() {
-    const int o = object("Track");
-    if (track_ids_.empty()) {
-        player_->set_text(o, u"-");
-        return;
-    }
-    const std::u16string* name = language_.find(string_hash(track_name_label(track_id())));
-    player_->set_text(o, name ? *name : u"?");
-    show_named(*player_, "LockedIcon", track_locked());
-    if (const int best = player_->package().find_object(kBestTimeObject); best >= 0) {
-        player_->set_visible(best, !track_locked());  // 0x4baeb9
-        player_->set_text(best, best_time_text());
-    }
-    // Streckenbilder TRACK_<id>_ICON (128 x 64, FrontB.lzc): Mitte = gewählte Strecke, daneben die Nachbarn.
-    const int center = int(thumbs_.size()) / 2;
-    const int count = int(track_ids_.size());
-    for (int k = 0; k < int(thumbs_.size()); ++k) {
-        const int idx = ((int(track_index_) + k - center) % count + count) % count;
-        player_->set_texture(thumbs_[k], feng_hash("TRACK_" + std::to_string(track_ids_[idx]) + "_ICON"));
-    }
-}
-
-// Best time or drift points of the chosen track, 0x4bab90 to 0x4bafc8: the record of the profile, without one the value
-// of the track table.
-std::u16string FrontEndFlow::best_time_text() const {
-    const auto track =
-        std::find_if(tracks_.begin(), tracks_.end(), [&](const TrackInfo& t) { return t.id == track_id(); });
-    if (track == tracks_.end()) return {};
-    constexpr int kForward = 0;  // the menu has no reverse races yet
-    const Career* c = career_.career();
-    const std::optional<RaceRecord> record = c ? c->records().shown(track->id, kForward != 0) : std::nullopt;
-    if (track->allows(RaceMode::Drift)) {
-        const int laps = record ? record->laps : kDefaultDriftLaps;
-        const int points = record ? record->value : track->default_points[kForward];
-        return text_of(kPointsLabel) + widen(" " + std::to_string(points) + " (" + std::to_string(laps) + " ") +
-               text_of(laps == 1 ? kLapLabel : kLapsLabel) + u")";
-    }
-    const int ticks = record ? record->value : track->default_lap_ticks[kForward];
-    return text_of(kBestTimeLabel) + u" " + widen(format_record_time(ticks));
 }
 
 void FrontEndFlow::on_accept(uint32_t object_hash) {
@@ -990,19 +922,19 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             for (const auto& [o, m] : mode_buttons_) {
                 if (player_->package().objects[o].hash != object_hash) continue;
                 mode_ = m;
-                show(Screen::TrackSelect);
+                series_.clear();
+                show(cars_.empty() ? after_car() : Screen::CarSelect);
                 return;
             }
             break;
         case Screen::TrackSelect:
-            if (!track_ids_.empty() && !track_locked()) {
-                if (cars_.empty()) {
-                    request_ = RaceRequest{mode_, track_id(), false, "", levels_, {}};
-                    log_line("Frontend: Rennen Modus %d, Strecke %d", int(mode_), track_id());
-                } else {
-                    show(Screen::CarSelect);
-                }
-            }
+            accept_track();
+            break;
+        case Screen::RaceOptions:  // on every row (0xc407210)
+            if (mode_ == RaceMode::SeveralTracks)
+                show(Screen::TrackSelect);
+            else
+                start_quick_race();
             break;
         case Screen::UgMenu:
         case Screen::UgMap:
@@ -1041,9 +973,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
-            if (car_locked()) break;
-            request_ = RaceRequest{mode_, track_id(), false, car(), levels_, shown_parts()};
-            log_line("Frontend: Rennen Modus %d, Strecke %d, Auto %s", int(mode_), track_id(), car().c_str());
+            if (!car_locked()) show(after_car());
             break;
         case Screen::Options:
         case Screen::OptionsList:
@@ -1159,10 +1089,9 @@ void FrontEndFlow::press(MenuKey key) {
                 show_map_track();
                 if (screen_ == Screen::UgShop) cue_speech(kTuning);
             } else if (screen_ == Screen::TrackSelect) {
-                if (track_ids_.empty()) break;
-                const int step = (dx + dy) < 0 ? -1 : 1;
-                track_index_ = (track_index_ + track_ids_.size() + size_t(step)) % track_ids_.size();
-                show_track();
+                move_track((dx + dy) < 0 ? -1 : 1);
+            } else if (screen_ == Screen::RaceOptions) {
+                dx != 0 ? step_race_option(dx) : move_race_option(dy);
             } else if (player_->move_focus(dx, dy)) {
                 on_focus_changed();
             }
@@ -1195,7 +1124,7 @@ void FrontEndFlow::press(MenuKey key) {
             break;
         }
         case MenuKey::Back:
-            // Zurück 0x911ab364: Modusauswahl -> Hauptmenü (0x4b7a94), Streckenwahl -> Modusauswahl, im Hauptmenü
+            // Zurück 0x911ab364: Modusauswahl -> Hauptmenü (0x4b7a94), Autowahl -> Modusauswahl, im Hauptmenü
             // nach Rückfrage abmelden (0x4b35d1, dann MU_UG_NewOrLoad_PC2.fng bei 0x4b3399). Without a
             // profile (test switches, no career data) there is nothing to log out of: ask about quitting.
             if (screen_ == Screen::MainMenu && profiles_.has_profile())
@@ -1205,8 +1134,13 @@ void FrontEndFlow::press(MenuKey key) {
             else if (screen_ == Screen::ModeSelect)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::TrackSelect)
-                show(Screen::ModeSelect);
-            else if (screen_ == Screen::Credits)
+                leave_track_select();
+            else if (screen_ == Screen::RaceOptions) {
+                save_ = true;
+                show(mode_ != RaceMode::SeveralTracks ? Screen::TrackSelect
+                     : cars_.empty()                  ? Screen::ModeSelect
+                                                      : Screen::CarSelect);
+            } else if (screen_ == Screen::Credits)
                 show(Screen::Options);
             else if (screen_ == Screen::UgRank)
                 show(Screen::UgMenu);
@@ -1223,7 +1157,7 @@ void FrontEndFlow::press(MenuKey key) {
             else if (screen_ == Screen::UgChooseCar)
                 break;  // das erste Auto muss gewählt werden
             else if (screen_ == Screen::CarSelect)
-                show(Screen::TrackSelect);
+                show(Screen::ModeSelect);
             else if (screen_ == Screen::Tuning)
                 show(Screen::CarSelect);
             else if (screen_ == Screen::Garage)

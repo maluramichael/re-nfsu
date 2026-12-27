@@ -116,19 +116,8 @@ NFSU_TEST_DATA(frontend_navigation) {
     check(flow.screen() == FrontEndFlow::Screen::MainMenu, "Rücktaste: zurück ins Hauptmenü");
     flow.press(MenuKey::Accept);
     flow.press(MenuKey::Accept);  // Circuit
-    check(flow.screen() == FrontEndFlow::Screen::TrackSelect && flow.mode() == RaceMode::Circuit,
-          "Enter auf CIRCUIT: Streckenwahl im Modus Circuit");
-    check(flow.track_ids().size() == 8 && flow.track_id() == 1001,
-          "Circuit: 8 Strecken, erste 1001 (" + std::to_string(flow.track_ids().size()) + ")");
-    flow.press(MenuKey::Right);
-    check(flow.track_id() == 1002, "Pfeil rechts: Strecke 1002");
-    flow.press(MenuKey::Left);
-    flow.press(MenuKey::Left);
-    check(flow.track_id() == 1008, "zweimal links: umlaufend auf 1008");
-    check(!flow.take_race_request(), "noch kein Rennwunsch");
-    flow.press(MenuKey::Accept);
     check(!flow.take_race_request() && flow.screen() == FrontEndFlow::Screen::CarSelect && !flow.car().empty(),
-          "Enter: Autowahl mit " + flow.car());
+          "Enter auf CIRCUIT: Autowahl mit " + flow.car());
     // Autowahl: rechts nächstes Auto, C Tuning, dort Motor (erste Zeile, Pfad 2) auf Stufe 2, Rücktaste zurück.
     const std::string first = flow.car();
     flow.press(MenuKey::Right);
@@ -139,9 +128,21 @@ NFSU_TEST_DATA(frontend_navigation) {
     check(flow.screen() == FrontEndFlow::Screen::Tuning && flow.levels()[2] == 2, "Tuning: Motor Stufe 2");
     flow.press(MenuKey::Back);
     flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::TrackSelect && flow.mode() == RaceMode::Circuit,
+          "Enter: Streckenwahl im Modus Circuit");
+    const std::vector<TrackEntry>& tracks = flow.track_entries();
+    check(tracks.size() == 16 && flow.track_id() == 1003 && !flow.reverse(),
+          "Circuit: 8 Strecken in zwei Richtungen, erste 1003 (" + std::to_string(tracks.size()) + ")");
+    flow.press(MenuKey::Left);
+    check(flow.track_id() == 1003, "die Liste läuft nicht um");
+    flow.press(MenuKey::Right);
+    check(flow.track_id() == 1005, "Pfeil rechts: Strecke 1005");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::RaceOptions && !flow.take_race_request(), "Enter: Rennoptionen");
+    flow.press(MenuKey::Accept);
     const auto r = flow.take_race_request();
-    check(r && r->mode == RaceMode::Circuit && r->track_id == 1008 && r->car == flow.car() && r->levels[2] == 2,
-          "Enter: RaceRequest Circuit 1008 mit Auto und Motor Stufe 2");
+    check(r && r->mode == RaceMode::Circuit && r->track_id == 1005 && r->car == flow.car() && r->levels[2] == 2,
+          "Enter: RaceRequest Circuit 1005 mit Auto und Motor Stufe 2");
     check(!flow.take_race_request(), "Rennwunsch wird nur einmal geliefert");
 }
 

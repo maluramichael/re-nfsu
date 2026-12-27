@@ -1,10 +1,12 @@
 #pragma once
-// What the menus ask of the program around them: a race, a sound, a movie. FrontEndFlow hands them out.
+// What the menu asks the app for: a race, a sound, a movie.
 #include <array>
 #include <string>
+#include <vector>
 
-#include "assets/car_livery.h"
 #include "frontend/track_table.h"
+#include "game/car_customization.h"
+#include "game/quick_race.h"
 
 namespace nfsu::frontend {
 
@@ -14,9 +16,11 @@ struct RaceRequest {
     RaceMode mode = RaceMode::Circuit;
     int track_id = 0;
     bool reverse = false;
-    std::string car;               // CarTypeInfo-Name, leer = Vorgabe
-    std::array<int, 11> levels{};  // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
-    CarPartChoices parts;          // Optik des Autos aus CUSTOMIZE RIDE
+    std::string car;                     // CarTypeInfo-Name, leer = Vorgabe
+    std::array<int, 11> levels{};        // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
+    CarPartChoices parts;                // Optik des Autos aus CUSTOMIZE RIDE
+    QuickRaceOptions options;            // laps, skill, traffic and catch-up of the options screen
+    std::vector<QuickRaceStage> series;  // several tracks in a row, else empty; track_id is the first
 };
 
 // Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).

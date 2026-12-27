@@ -26,6 +26,19 @@ std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::
     return out;
 }
 
+CareerRun quick_race_series(const std::vector<QuickRaceStage>& stages, int difficulty, const CareerEntrant& player,
+                            const std::vector<std::string>& opponent_cars) {
+    CareerEvent event;
+    event.kind = 1;
+    for (const QuickRaceStage& s : stages)
+        event.stages.push_back({int16_t(s.track), uint8_t(s.laps), uint8_t(s.reverse ? 1 : 0)});
+    std::vector<CareerEntrant> entrants = {player};
+    for (size_t k = 0; k < opponent_cars.size(); ++k)
+        entrants.push_back({100 + int(k), opponent_cars[k], opponent_cars[k], 0});
+    event.opponents.resize(opponent_cars.size());
+    return CareerRun(std::move(event), difficulty, std::move(entrants));
+}
+
 RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& levels,
                             const std::array<bool, 11>& junkman) {
     const CareerEvent& e = run.event();

@@ -3,6 +3,7 @@
 // Karriereregeln stehen in game/career_run. Hier nur das Eintragen der Etappe und die Moduswechsel.
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "frontend/race_results.h"
 #include "game/race_stats.h"
@@ -26,6 +27,7 @@ public:
 
 private:
     Context& ctx_;
+    ModeRequest request_;
     std::unique_ptr<frontend::ResultsFlow> flow_;
     std::vector<StyleReward> style_rewards_;
     int style_points_ = 0;  // wird beim Verlassen der Seiten verbucht
@@ -37,6 +39,8 @@ private:
 std::string player_name(const Context& ctx);
 // Rennen der laufenden Etappe des Karriere-Events als Moduswunsch (ctx.career->run muss gesetzt sein).
 ModeRequest career_race_request(const CareerStore& store);
+// First race of several tracks in a row: the opponents and the empty points table for all of them.
+ModeRequest first_series_race(const Context& ctx, ModeRequest race, const std::vector<QuickRaceStage>& stages);
 // Karriere-Event verlassen (auch mitten drin: Niederlage, 0x4abb50), speichern wie der Autosave 0x4c96f0 und zurück
 // in den Knotenpunkt, davor der Story-Film des Events für Sieg oder Niederlage.
 ModeRequest leave_career_race(Context& ctx);

@@ -37,11 +37,11 @@ struct MenuCar {
     int price = 0;             // CarTypeInfo +0xc7c
 };
 
-// Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Streckenwahl -> Autowahl (mit Tuning) ->
-// RaceRequest. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: das Spiel baut die Listen dort im
-// Code (MU_QuickRaceCarSelect, MU_GaragePerformanceTuner); hier wechseln die Pfeiltasten Auto, Pfad und Stufe.
-// Lädt die Pakete aus FrontEnd/FrontB.lzc, Sprachtexte aus Languages/<Sprache>.bin und die
-// Streckentabelle aus Global/GLOBALB.BUN.
+// Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Autowahl (mit Tuning) -> Streckenwahl ->
+// Rennoptionen -> RaceRequest (quick_race_flow.cpp). Autowahl und Tuning sind eigene Bildschirme auf den
+// Originalpaketen: das Spiel baut die Listen dort im Code (MU_QuickRaceCarSelect, MU_GaragePerformanceTuner); hier
+// wechseln die Pfeiltasten Auto, Pfad und Stufe. Lädt die Pakete aus FrontEnd/FrontB.lzc, Sprachtexte aus
+// Languages/<Sprache>.bin und die Streckentabelle aus Global/GLOBALB.BUN.
 class FrontEndFlow {
 public:
     using Screen = frontend::Screen;
@@ -77,8 +77,13 @@ public:
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
     // Strecken des gewählten Modus (Maske +0x74) mit Namen im Sprachtext.
-    const std::vector<int>& track_ids() const { return track_ids_; }
-    int track_id() const { return track_ids_.empty() ? 0 : track_ids_[track_index_]; }
+    const std::vector<TrackEntry>& track_entries() const { return track_entries_; }
+    int track_id() const { return track_entries_.empty() ? 0 : track_entries_[track_index_].id; }
+    bool reverse() const { return !track_entries_.empty() && track_entries_[track_index_].reverse; }
+    // Choices of a mode: those of the profile, without a career (test switches) the menu's own.
+    QuickRaceSettings& quick_race();
+    const QuickRaceSettings& quick_race() const;
+    const std::vector<QuickRaceStage>& series() const { return series_; }
 
     std::optional<RaceRequest> take_race_request();
     // Töne seit dem letzten Aufruf, in der Reihenfolge der Tasten.
@@ -193,6 +198,19 @@ private:
     void setup_mode_select();
     void setup_track_select();
     void show_track();
+    void show_track_length();
+    void show_series();
+    void move_track(int step);
+    void accept_track();
+    void leave_track_select();
+    void start_quick_race();
+    Screen after_car() const;
+    void setup_race_options();
+    void show_race_options();
+    void focus_race_option(int button);
+    void move_race_option(int dy);
+    void step_race_option(int step);
+    const TrackInfo* track_info() const;
     std::u16string best_time_text() const;
     void setup_garage_back();
     void open_garage(const std::string& car, bool career_mode);
@@ -214,7 +232,7 @@ private:
     void setup_cover();
     void open_dialog(uint32_t message, bool question);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
-    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave };
+    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series };
     void open_question(Question question, const std::u16string& text);
     void press_dialog(MenuKey key);
     void press_profile(MenuKey key);
@@ -246,9 +264,11 @@ private:
     Screen screen_ = Screen::MainMenu;
     RaceMode mode_ = RaceMode::Circuit;
     std::vector<std::pair<int, RaceMode>> mode_buttons_;  // Objekt Mode_N -> Modus
-    std::vector<int> track_ids_;
+    std::vector<TrackEntry> track_entries_;
     size_t track_index_ = 0;
-    std::vector<int> thumbs_;  // track_thumb-Objekte der Vorschaureihe, von links nach rechts
+    QuickRaceSettings own_quick_race_;
+    std::vector<QuickRaceStage> series_;  // tracks chosen so far in the mode with several tracks
+    bool decimal_comma_ = false;          // all languages but English and Korean (0x4ba7b0)
     std::optional<RaceRequest> request_;
     std::vector<UiSound> sounds_;
     std::vector<std::string> speech_;

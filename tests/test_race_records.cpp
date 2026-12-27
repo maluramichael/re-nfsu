@@ -87,19 +87,31 @@ NFSU_TEST_DATA(records_in_track_selection) {
     flow.set_career(&career);
     flow.press(MenuKey::Accept);
     flow.press(MenuKey::Accept);  // circuit
+    flow.press(MenuKey::Accept);  // car
+    const auto go_to = [&](int id, bool reverse) {
+        for (int i = 0; i < 40; ++i) flow.press(MenuKey::Left);
+        for (int i = 0; i < 40 && (flow.track_id() != id || flow.reverse() != reverse); ++i) flow.press(MenuKey::Right);
+    };
+    go_to(1001, kForward);
     check(flow.screen() == Screen::TrackSelect && flow.track_id() == 1001, "track selection on 1001");
     check(best_text(flow) == "Best Time:  1:11.60", "without a record the time of the track table: " + best_text(flow));
     career.records().add_time(1002, 2, kForward, 65.432);
-    flow.press(MenuKey::Right);
+    career.records().add_time(1002, 2, kReverse, 66.5);
+    go_to(1002, kForward);
     check(best_text(flow) == "Best Time:  1:05.43", "record of 1002: " + best_text(flow));
+    go_to(1002, kReverse);
+    check(best_text(flow) == "Best Time:  1:06.50", "record of 1002 in reverse: " + best_text(flow));
 
-    flow.press(MenuKey::Back);
+    flow.press(MenuKey::Back);  // car
+    flow.press(MenuKey::Back);  // mode
     for (int i = 0; i < 3; ++i) flow.press(MenuKey::Down);
     flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);
+    go_to(1301, kForward);
     check(flow.mode() == RaceMode::Drift && flow.track_id() == 1301, "drift tracks");
     check(best_text(flow) == "POINTS: 100587 (4 Laps)", "drift points of the track table: " + best_text(flow));
     career.records().add_points(1302, 1, kForward, 777);
-    flow.press(MenuKey::Right);
+    go_to(1302, kForward);
     check(best_text(flow) == "POINTS: 777 (1 Lap)", "drift record: " + best_text(flow));
 
     // A locked track shows no time (0x4baeb9).
@@ -109,11 +121,13 @@ NFSU_TEST_DATA(records_in_track_selection) {
     menu.set_career(&locked);
     menu.press(MenuKey::Accept);
     menu.press(MenuKey::Accept);
+    menu.press(MenuKey::Accept);
+    for (int i = 0; i < 40; ++i) menu.press(MenuKey::Left);
     int open = 0, closed = 0, wrong = 0;
-    for (size_t i = 0; i < menu.track_ids().size(); ++i) {
+    for (size_t i = 0; i < menu.track_entries().size(); ++i) {
         const PackagePlayer& p = menu.player();
         const bool visible = p.state(size_t(p.package().find_object(0x8b7e7e2b))).visible;
-        const bool unlocked = locked.track_unlocked(menu.track_id(), 0);
+        const bool unlocked = locked.track_unlocked(menu.track_id(), menu.reverse() ? 1 : 0);
         ++(unlocked ? open : closed);
         wrong += visible != unlocked;
         menu.press(MenuKey::Right);

@@ -32,6 +32,7 @@ enum class Screen {
     Credits,      // OPTIONS, CREDITS (credits_screen.h)
     UgReward,     // unique part from TJ or Samantha after a won event (reward_screens.h)
     LoadSave,     // save games of the profile (load_save_screen.h)
+    RaceOptions,  // options of the quick race (MU_QuickRaceOptions_PC)
 };
 
 // Name für Logzeilen.
@@ -40,7 +41,7 @@ inline const char* screen_name(Screen s) {
         "MainMenu",       "ModeSelect", "TrackSelect", "CarSelect",   "Tuning",          "UgMenu",      "UgMap",
         "UgBriefing",     "UgShop",     "UgRank",      "UgStats",     "UgExplained",     "UgChooseCar", "UgMagazine",
         "UgMagazineList", "UgCover",    "Options",     "OptionsList", "OptionsControls", "OptionsTrax", "RideSelect",
-        "Garage",         "Profile",    "Credits",     "UgReward",    "LoadSave"};
+        "Garage",         "Profile",    "Credits",     "UgReward",    "LoadSave",        "RaceOptions"};
     return kNames[static_cast<int>(s)];
 }
 

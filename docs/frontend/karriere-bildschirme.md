@@ -10,7 +10,7 @@
 - **Symbolreihe** (Liste 0x4c4a60, FEListBox 0x4f8370 bis 0x4f8b80): `master_thumb` und alle `thumb` sind aus, je offenem Event trägt ein `thumb` das Bild `MODE_ICON_<Art>` bzw. `..._TOURNAMENT` (0x4c4920). Das gewählte steht an der Stelle von `master_thumb`, die Nachbarn eine Breite (128) daneben. Größe 1 - |x| / 320, Unterkante fest, Alpha mal Größe hoch drei, sichtbar nur bis |x| = 200.
 - **Runden** nur bei Rundkurs, Drift und Knockout (0x4c4c60).
 - "Incoming Message" und "Accept Message" unten wechseln aus den Paketskripten, das ist so vorgesehen (Handler 0x4c4f50 startet dieselben Skripte).
-- **Noch nicht:** weiches Rollen der Reihe und das Pulsieren des gewählten Symbols (0x4f89d0), Cash und Eintrittsgeld (Objekte fehlen im PC-Paket), die Streckenwahl im Quick Race nutzt die Karte noch nicht.
+- **Noch nicht:** weiches Rollen der Reihe und das Pulsieren des gewählten Symbols (0x4f89d0), Cash und Eintrittsgeld (Objekte fehlen im PC-Paket).
 - **Tests:** `frontend_race_map`.
 
 ## Willkommenstext (10.12.2026, Karte 3367)

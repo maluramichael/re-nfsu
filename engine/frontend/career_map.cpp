@@ -54,21 +54,22 @@ void show_track_map(PackagePlayer& scroller, int track_id, bool sprint) {
     scroller.run_script(effect, feng_hash("Pulse"));
 }
 
-void show_event_thumbs(PackagePlayer& map, const std::vector<std::string>& icons, size_t selected) {
+void show_event_thumbs(PackagePlayer& map, const std::vector<std::string>& icons, size_t selected,
+                       const ThumbNames& names) {
     std::vector<uint32_t> textures;
     textures.reserve(icons.size());
     for (const std::string& icon : icons) textures.push_back(feng_hash(icon));
-    show_thumbs(map, "thumb", textures, selected);
+    show_thumbs(map, names, textures, selected);
 }
 
-void show_thumbs(PackagePlayer& page, const char* thumb_name, const std::vector<uint32_t>& textures, size_t selected) {
-    const int master = find_named(page, "master_thumb");
+void show_thumbs(PackagePlayer& page, const ThumbNames& names, const std::vector<uint32_t>& textures, size_t selected) {
+    const int master = find_named(page, names.master);
     if (master < 0) return;
     page.set_visible(master, false);
     const ObjectData m = page.state(size_t(master)).data;
     const float width = m.f(data_offset::Size), height = m.f(data_offset::Size + 1);
     const float center_x = m.f(data_offset::Position), center_y = m.f(data_offset::Position + 1);
-    const uint32_t thumb = feng_hash(thumb_name);
+    const uint32_t thumb = feng_hash(names.item);
     size_t item = 0;
     for (size_t i = 0; i < page.object_count(); ++i) {
         if (page.package().objects[i].hash != thumb) continue;

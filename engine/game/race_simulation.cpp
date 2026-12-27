@@ -33,6 +33,17 @@ VehicleControls to_vehicle(const DriveControls& d) {
 
 }  // namespace
 
+void apply_quick_race_options(const QuickRaceOptions& options, bool own_laps, RaceSetup& setup) {
+    if (own_laps) setup.laps = options.laps;
+    setup.difficulty = options.skill;
+    setup.catch_up = options.catch_up;
+    setup.traffic_level = race_traffic_level(options.traffic, setup.mode == DriveMode::Drift, -1);
+    setup.opponent_skills.clear();
+    setup.opponent_ratings.clear();  // tuning to a rating and blocking belong to the career
+    setup.opponent_aggression.clear();
+    setup.roll_skills = true;
+}
+
 RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& setup) {
     const ChunkFile globalb = ChunkFile::load(path_join(path_join(data_dir, "Global"), "GLOBALB.BUN"));
     const std::vector<TrackInfo> tracks = load_track_infos(globalb);
@@ -75,12 +86,15 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         const std::vector<int> slots = DragRace::grid_slots(int(cars.size()), setup.career, setup.seed);
         for (size_t k = 0; k < cars.size(); ++k) grid[k] = marks[size_t(slots[k])];
     }
+    uint32_t skill_seed = setup.seed;
     for (size_t k = 0; k < cars.size(); ++k) {
         const bool human = k == 0;
         race_->add_racer(human ? "Spieler" : cars[k], human);
         SimRacer r;
         r.car = cars[k];
         r.skill = !human && k - 1 < setup.opponent_skills.size() ? setup.opponent_skills[k - 1] : setup.ai_skill;
+        if (!human && setup.roll_skills && k - 1 >= setup.opponent_skills.size())
+            r.skill = ai_tuning_.rolled_skill(setup.difficulty, next_random(skill_seed));
         const CarInfo& stock = find_car_info(car_infos_, cars[k]);
         UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
         // SpawnOpponents 0x4b4040: tune the opponent to the player's rating or to its own fixed one.

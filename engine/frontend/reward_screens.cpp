@@ -105,7 +105,7 @@ void RewardScreens::show(PackagePlayer& page, const LanguageTable& language) {
         for (const BodyOffer& o : parts_) icons.push_back(o.icon);
         set_named_text(page, "UniqueType", part() ? widen(part()->name) : std::u16string());
     }
-    show_thumbs(page, "car_thumb", icons, index_);
+    show_thumbs(page, {"car_thumb"}, icons, index_);
 }
 
 void RewardScreens::take() {

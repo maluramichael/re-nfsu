@@ -70,8 +70,14 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     const CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
     if (run) {
         setup = career_race_setup(*run, request.levels, request.junkman);
+    } else if (request.series) {
+        setup = career_race_setup(*request.series, request.levels, request.junkman);
     } else {
         setup = quick_race_setup(opt, request, catalog);
+    }
+    if (request.options) {
+        const bool own_laps = !request.series && !setup.knockout && setup.mode != DriveMode::Drag;
+        apply_quick_race_options(*request.options, own_laps, setup);
     }
     setup.autodrive = opt.autodrive;
     const GameOptions& chosen = ctx.settings.options;  // OPTIONS-Menü bzw. nfsu.ini

@@ -39,7 +39,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: split screen, online play, the track selection and race options of quick race, mouse control in the menus, and a number of details in the race display, sound, city and options. The full list is in [docs/progress.md](docs/progress.md). The newer work, such as speech in the menus and the rear view mirror, comes with the next release.
+Still missing: split screen, online play, mouse control in the menus, and a number of details in the race display, sound, city and options. The full list is in [docs/progress.md](docs/progress.md). The newer work, such as speech in the menus and the rear view mirror, comes with the next release.
 
 ## Screenshots
 
@@ -63,6 +63,10 @@ Still missing: split screen, online play, the track selection and race options o
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/cars.jpg" alt="Car selection with the car in 3D"><br>Car selection with the car in 3D</td>
+<td width="50%"><img src="docs/images/tracks.jpg" alt="Track selection with map, length and best time"><br>Track selection with map, length and best time</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/options.jpg" alt="Race options of the quick race, kept per profile"><br>Race options of the quick race, kept per profile</td>
 <td width="50%"><img src="docs/images/tuning.jpg" alt="Performance upgrades per path"><br>Performance upgrades per path</td>
 </tr>
 <tr>

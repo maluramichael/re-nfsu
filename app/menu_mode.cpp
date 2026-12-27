@@ -139,6 +139,8 @@ void MenuMode::update(float dt) {
         next.has_levels = true;
         next.levels = r->levels;
         next.car_parts = r->parts;
+        next.options = r->options;
+        if (!r->series.empty()) next = first_series_race(ctx_, next, r->series);
         request(next);
     }
 }

@@ -19,7 +19,7 @@ std::string trim(const std::string& s) {
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
            k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" || k == kSongsKey ||
-           find_option_field(k) != nullptr;
+           k == "multi_track" || find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {
@@ -33,6 +33,8 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
     const bool flag = value == "0" || value == "1";
     if (key == "skip_intro" && flag)
         s.skip_intro = value == "1";
+    else if (key == "multi_track" && flag)
+        s.multi_track = value == "1";
     else if (key == "cheats" && flag)
         s.cheats = value == "1";
     else if (key == "traffic" && (value == "original" || value == "off"))
@@ -90,10 +92,10 @@ std::string format_settings(const Settings& s, const std::string& previous) {
     std::snprintf(buf, sizeof(buf),
                   "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
                   "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nskip_intro = %d\n"
-                  "traffic = %s\ncheats = %d\nlanguage = %s\n",
+                  "traffic = %s\nmulti_track = %d\ncheats = %d\nlanguage = %s\n",
                   window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
                   d.blur_borders ? "blur" : "black", s.skip_intro ? 1 : 0, s.traffic ? "original" : "off",
-                  s.cheats ? 1 : 0, s.language.c_str());
+                  s.multi_track ? 1 : 0, s.cheats ? 1 : 0, s.language.c_str());
     std::string out = buf;
     for (const OptionField& f : option_fields())
         out += std::string(f.key) + " = " + option_value(s.options, f.key) + "\n";

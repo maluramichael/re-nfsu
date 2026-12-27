@@ -86,7 +86,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 | Modus | Inhalt | Tasten |
 |---|---|---|
-| `menu` (Standard) | Hauptmenü aus `FrontB.lzc`, QUICK RACE → Modus → Strecke, Enter startet das Rennen. Nach dem Ziel (6 s) oder mit der Rücktaste geht es zurück ins Menü. GO UNDERGROUND führt in die Karriere (siehe `docs/race/karriere.md`). Scheitert das Menü beim Laden, gibt es eine Fehlermeldung (mit `-debug` startet `race`) | Pfeile, Enter, Rücktaste |
+| `menu` (Standard) | Hauptmenü aus `FrontB.lzc`, QUICK RACE → Modus → Auto → Strecke → Rennoptionen, Enter startet das Rennen ([frontend/quick-race.md](frontend/quick-race.md)). Runden, Können und Aufholhilfe kommen aus den Rennoptionen statt aus `-laps` und `-difficulty`, `-opponents` und `-traffic` gelten weiter. Nach dem Ziel (6 s) oder mit der Rücktaste geht es zurück ins Menü. GO UNDERGROUND führt in die Karriere (siehe `docs/race/karriere.md`). Scheitert das Menü beim Laden, gibt es eine Fehlermeldung (mit `-debug` startet `race`) | Pfeile, Enter, Rücktaste |
 | `race` | Strecke mit Stadt, Himmel, Straßenspiegelung und Scheinwerfern, Autos mit car.efx und Fahrphysik nach PhysicsMover, Verfolgerkamera nach CubicCameraMover, Unschärfe, Qualm, Lichtschein, Rennanzeige (HUD), bis zu 3 KI-Gegner, Countdown, Runden, Platz, Falschfahrt, Zurücksetzen, Motor- und Musikton. Der Stand aller Autos und die Bildzeit alle 5 s in `nfsu.log` | Pfeile fahren, Umschalt Handbremse, A/Z schalten, C Kamera, B oder Strg Rückblick, R zurücksetzen (Tabelle 0x702c98) |
 | `track` | Stadt einer Strecke mit freier Kamera, Spielerauto steht am Start. `-walls` zeichnet die Kollisionswände, `-cam` setzt die Kamera | W/A/S/D, Q/E, Pfeile, Umschalt |
 | `car` | ein Auto zum Ansehen, Kamera kreist | Pfeile |
@@ -162,7 +162,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 **Anzeige, Eingabe, Oberfläche**
 - HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
 - DirectInput 8 (`platform/joystick`, `JoystickSource`): erstes Spielgerät wie EZWheel 0x418e10/0x419220, Belegung eigen (X lenkt, Y Gas/Bremse, Knöpfe 0..6, Steuerkreuz), ohne Kraftrückmeldung und ohne Menüsteuerung; mangels Gerät auf dem Entwicklungsrechner nur die Zuordnung getestet (`input_joystick_mapping`). Exe importiert dafür DINPUT8.dll (auf XP vorhanden).
-- Frontend: Beschreibungszeile leer, Streckenwahl ohne Karte. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: die Listen, Vorschaubilder, Markenlogos, Wertebalken und Preise baut das Spiel im Code (GarageMainScreen 0x4af620, GaragePerfTuner 0x50a5d0), das ist nicht nachgebaut; die optischen Teile der Garage (Karosserie, Felgen, Lack, Vinyls, Abziehbilder) fehlen.
+- Frontend: Beschreibungszeile leer. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: die Listen, Vorschaubilder, Markenlogos, Wertebalken und Preise baut das Spiel im Code (GarageMainScreen 0x4af620, GaragePerfTuner 0x50a5d0), das ist nicht nachgebaut; die optischen Teile der Garage (Karosserie, Felgen, Lack, Vinyls, Abziehbilder) fehlen.
 
 **Ton**
 - Nicht angehört. Motor ist eine Schleife mit Tonhöhe statt der vier Stimmketten.

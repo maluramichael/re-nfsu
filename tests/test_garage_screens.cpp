@@ -143,10 +143,10 @@ NFSU_TEST_DATA(garage_customize_ride) {
 
     press(flow, {MenuKey::Back, MenuKey::Back, MenuKey::Back, MenuKey::Back, MenuKey::Back});
     check(flow.screen() == Screen::MainMenu, "zurück ins Hauptmenü");
-    // Schnellrennen: Rundkurs, erste Strecke, dasselbe Auto.
+    // Quick race: circuit, the same car, first track, options as they are.
     const int quick = find_named(flow.player(), "QuickRace");
     for (int i = 0; i < 8 && flow.player().focus() != quick; ++i) press(flow, {MenuKey::Up});
-    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept});
+    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept});
     const auto race = flow.take_race_request();
     check(race && race->car == car && part_choice(race->parts, 30) == paint, "das Rennen bekommt die Teile");
 }

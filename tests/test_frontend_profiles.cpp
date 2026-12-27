@@ -142,26 +142,33 @@ NFSU_TEST_DATA(frontend_profiles) {
           "neues Profil Eva beginnt ohne Karriere");
     flow.press(MenuKey::Accept);  // QUICK RACE
     flow.press(MenuKey::Accept);  // Circuit
-    flow.press(MenuKey::Accept);  // Strecke 1001
-    check(flow.screen() == Screen::TrackSelect && flow.track_id() == 1001, "Strecke 1001 ist am Anfang gesperrt");
-    while (flow.track_id() != 1003) flow.press(MenuKey::Right);
-    flow.press(MenuKey::Accept);
-    check(flow.screen() == Screen::CarSelect, "1003 ist frei: Autowahl");
+    check(flow.screen() == Screen::CarSelect, "Autowahl");
     auto locked = [&] { return shown(flow.player(), "LockedIcon") || shown(flow.player(), "locked_icon"); };
     check(!locked(), "erstes Auto ist frei (+0xc58 == 0): " + flow.car());
     const std::string first = flow.car();
     flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::TrackSelect && career.track_unlocked(flow.track_id(), 0),
+          "die Streckenwahl beginnt auf einer freien Strecke");
+    const int open_track = flow.track_id();
+    for (int i = 0; i < 20 && flow.track_id() != 1001; ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::TrackSelect && flow.track_id() == 1001, "Strecke 1001 ist am Anfang gesperrt");
+    for (int i = 0; i < 20 && flow.track_id() != open_track; ++i) flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);  // Rennoptionen
     check(flow.take_race_request().has_value(), "ein neues Profil kann sofort ein Rennen fahren");
+    flow.press(MenuKey::Back);
+    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::CarSelect, "zurück zur Autowahl");
     int taken = 0, free = 0;
     do {
         flow.press(MenuKey::Right);
         locked() ? ++taken : ++free;
-    } while (flow.car() != first);
+    } while (flow.car() != first && taken + free < 100);
     check(taken == 12 && free == 8, "8 Autos frei, 12 gesperrt: " + std::to_string(free) + "/" + std::to_string(taken));
-    while (!locked()) flow.press(MenuKey::Right);
+    for (int i = 0; i < 100 && !locked(); ++i) flow.press(MenuKey::Right);
     flow.press(MenuKey::Accept);
-    check(!flow.take_race_request(), "ein gesperrtes Auto startet nicht");
-    flow.press(MenuKey::Back);
+    check(flow.screen() == Screen::CarSelect, "ein gesperrtes Auto führt nicht weiter");
     flow.press(MenuKey::Back);
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::MainMenu && !flow.dialog(), "zurück im Hauptmenü");
@@ -298,7 +305,7 @@ NFSU_TEST_DATA(frontend_escape) {
     flow.press(MenuKey::Accept);
     check(flow.screen() == FrontEndFlow::Screen::ModeSelect, "Untermenü");
     flow.press(MenuKey::Accept);
-    check(flow.screen() == FrontEndFlow::Screen::TrackSelect, "Streckenwahl");
+    check(flow.screen() == FrontEndFlow::Screen::CarSelect, "Autowahl");
     escape();
     check(flow.screen() == FrontEndFlow::Screen::ModeSelect, "eine Ebene zurück");
     escape();

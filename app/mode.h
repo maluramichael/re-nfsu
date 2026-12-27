@@ -9,10 +9,12 @@
 #include <vector>
 
 #include "assets/car_livery.h"
+#include "game/quick_race.h"
 #include "gfx/color.h"
 #include "options.h"
 
 namespace nfsu {
+class CareerRun;
 class Device;
 class Window;
 struct ActionState;
@@ -57,6 +59,10 @@ struct ModeRequest {
     std::array<int, 11> levels{};
     std::array<bool, 11> junkman{};  // unique performance parts (Career::junkman)
     CarPartChoices car_parts{};      // Optikteile des Spielerautos (game/car_customization.h)
+    // Quick race from the menu: what the options screen says instead of -laps and -difficulty.
+    std::optional<QuickRaceOptions> options{};  // NOLINT(readability-redundant-member-init)
+    // Several tracks in a row: the run with its stages and points, shared by the races of the series.
+    std::shared_ptr<CareerRun> series{};  // NOLINT(readability-redundant-member-init)
     // Karriere: Rennen der laufenden Etappe aus Context::career->run (game/career_run.h), nicht aus den Optionen.
     bool career = false;
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt

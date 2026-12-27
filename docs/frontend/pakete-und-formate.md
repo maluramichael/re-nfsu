@@ -25,6 +25,7 @@ Alles unter `engine/frontend/`. Leser und Ablauf kennen kein D3D, nur `feng_rend
 | `feng_player.h/.cpp` | Abspielen: Init-Skripte, Spuren, Skriptereignisse, Antworten, Knopfauswahl, Weltlage |
 | `feng_renderer.h/.cpp` | Zeichnen als 2D-Vierecke mit D3D9 (Bilder, CBV-Bilder, Text) |
 | `front_end_flow.h/.cpp` | Menüablauf ohne Grafik: Hauptmenü, Modusauswahl, Streckenwahl, `RaceRequest`; reicht die Karrierebildschirme weiter |
+| `quick_race_flow.cpp` | Streckenwahl und Rennoptionen des Schnellrennens ([quick-race.md](quick-race.md)) |
 | `screen.h` | Liste der Bildschirme |
 | `career_screens.h/.cpp` | Karriere: Knotenpunkt, Karte, Briefing mit Auftraggeber und Sperrmeldungen (`race/karriere.md`) |
 | `career_map.h/.cpp` | RACE MAP: Streckenkarte und Symbolreihe (`frontend/karriere-bildschirme.md`) |
@@ -90,13 +91,11 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 - Bit 31 der Objektflags blendet auf dem PC nichts aus. `RenderObject` (0x4f5640) prüft nur Bit 0 (unsichtbar). Der Zeichendurchlauf 0x4f04e0 überspringt Bit 31 nur, wenn Byte 0 der FEngine null ist, und der Konstruktor von cFEng setzt es auf 1 (0x4f52a3). Was wie ein vom Code eingeblendetes Objekt aussieht, blendet der Spielcode selbst aus: `ControllerMessageBG` in der Streckenwahl per `FEng_SetInvisible` (0x4b7ffa).
 - Knöpfe ohne `MsgR` (Mode_N) bekommen beim Fokuswechsel direkt ihr Skript "Highlight"/"Unhighlight" (Namen FEObject::FireHighlight 0x4f8dd0, nicht gelesen).
 - Navigation: nächster sichtbarer Knopf in Pfeilrichtung, am Ende umlaufend. Das Original sucht in FUN_004fa140 (nicht gelesen). Startfokus QuickRace wie in Caliko06 beobachtet.
-- Alle Quick-Race-Modi gelten als freigeschaltet.
 
 ## Offen
 
-- Antwortarten 1, 0x301 und 0x501 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
+- Antwortart 1 in `MsgR` (Nachricht `Ru` an Objekt `Rt` weiterreichen) wertet nur der Optionsbildschirm des Schnellrennens aus ([quick-race.md](quick-race.md)). 0x301 und 0x501, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
 - Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
-- Streckenwahl: Mitte bleibt schwarz (im Spiel Streckenkarte/3D-Szene, MU_TrackMapScroller.fng, TSELECT.BIN), keine Länge, kein Rückwärts, keine Mehrstreckenliste. Bestzeit: `race/records.md`. Autowahl (MU_QuickRaceCarSelect) und Rennoptionen werden übersprungen.
 - Hauptmenü: PLAY ONLINE "Server down" (`frontend/optionen-und-pause.md`). GO UNDERGROUND steht in `race/karriere.md`, CUSTOMIZE RIDE in `module-garage.md`.
 - Escape ist im Menü wie Rücktaste "Zurück" (im Original liegt die Menüaktion Back, Tabelle 0x7032d8, auf beiden; Caliko06 `tools/blog_dev.py`). Im Hauptmenü fragt Zurück nach dem Abmelden (0x4b35d1), ohne Profil "QUIT TO WINDOWS ?"; beides mit vorgewähltem Cancel. `MenuMode` schaltet dafür das Schließen des Fensters durch Escape ab. In den Betrachter-Modi schließt Escape weiter das Fenster.
 - Die Maus steht in [mouse.md](mouse.md).

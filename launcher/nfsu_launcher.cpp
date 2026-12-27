@@ -165,6 +165,8 @@ void declare_game(re::launcher::Model& model) {
     preset(
         game_key(model.add("game", Kind::Check, "traffic", "Traffic as in the original")).with_words("original", "off"))
         .with_help("Other cars on the roads. Each event has its own traffic level, drift has none.");
+    preset(game_key(model.add("game", Kind::Check, "multi_track", "Quick race with several tracks")))
+        .with_help("One more mode in Quick Race: 3 to 8 tracks in a row, with points for every race.");
     preset(game_key(model.add("game", Kind::Check, "cheats", "Teleporter for testers")))
         .with_help("Adds a Teleporter tab to the F10 menu that starts every track and career event.");
     const auto choice = [&](const char* key, const char* label, std::vector<Choice> choices) -> Control& {

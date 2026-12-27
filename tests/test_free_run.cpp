@@ -118,14 +118,23 @@ NFSU_TEST_DATA(free_run_from_menu) {
     for (int k = 0; k < 7 && focused_label() != 0xcc4e72b1u; ++k) flow.press(MenuKey::Down);
     check(focused_label() == 0xcc4e72b1u, "FREE RUN is in the list");
     flow.press(MenuKey::Accept);
-    check(flow.screen() == FrontEndFlow::Screen::TrackSelect && flow.mode() == RaceMode::FreeRun,
-          "choice of the track");
-    check(flow.track_ids() == std::vector<int>{1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008},
-          "the eight tracks with mode bit 0x10");
+    check(flow.screen() == FrontEndFlow::Screen::CarSelect && flow.mode() == RaceMode::FreeRun, "choice of the car");
     flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::TrackSelect, "choice of the track");
+    std::vector<int> forward, reverse;
+    for (const frontend::TrackEntry& e : flow.track_entries()) (e.reverse ? reverse : forward).push_back(e.id);
+    std::sort(forward.begin(), forward.end());
+    std::sort(reverse.begin(), reverse.end());
+    const std::vector<int> circuits = {1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008};
+    check(forward == circuits && reverse == circuits, "the eight tracks with mode bit 0x10, in both directions");
+    const int track = flow.track_id();
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::RaceOptions, "options of the race");
+    flow.press(MenuKey::Right);  // traffic is its only row
     flow.press(MenuKey::Accept);
     const auto r = flow.take_race_request();
-    check(r && r->mode == RaceMode::FreeRun && r->track_id == 1001, "the choice of the car starts the free run");
+    check(r && r->mode == RaceMode::FreeRun && r->track_id == track, "the options start the free run");
+    check(r && r->options.traffic == 2, "with the traffic of the options");
     check(std::string(race_event_name(RaceMode::FreeRun)) == "freerun", "the race gets the event freerun");
 }
 

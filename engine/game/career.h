@@ -22,6 +22,7 @@
 #include "assets/track_data.h"
 #include "game/car_customization.h"
 #include "game/magazine_cover.h"
+#include "game/quick_race.h"
 #include "game/race_records.h"
 #include "game/race_stats.h"
 
@@ -163,6 +164,9 @@ public:
     // Best times of the profile (game/race_records.h); a new career keeps them.
     const RaceRecords& records() const { return records_; }
     RaceRecords& records() { return records_; }
+    // Options of the quick race per mode, as the records part of the profile and not of the career.
+    const QuickRaceSettings& quick_race() const { return quick_race_; }
+    QuickRaceSettings& quick_race() { return quick_race_; }
     void add_style_points(int points) { style_points_ = style_points_ + points < 0 ? 0 : style_points_ + points; }
 
     float spent() const { return spent_; }
@@ -208,6 +212,7 @@ private:
     std::set<std::string> heard_;
     RaceStats stats_;
     RaceRecords records_;
+    QuickRaceSettings quick_race_;
     Garage garage_;
 };
 

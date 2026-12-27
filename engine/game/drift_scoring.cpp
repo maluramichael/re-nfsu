@@ -30,11 +30,6 @@ constexpr float kReverseDelay = 1.0f;      // 0x6b7924
 constexpr float kReverseCountdown = 3.0f;  // 0x6b7928
 constexpr float kOpponentMin = 0.65f;      // 0x6b7904
 
-float next_random(uint32_t& s) {
-    s = s * 1664525u + 1013904223u;
-    return float(s >> 8) * (1.0f / 16777216.0f);
-}
-
 }  // namespace
 
 // BuildLeaderBoard 0x43de90 und Init 0x43dd40 für das Einzelrennen: der Spieler und 3 Wertungsgegner.
@@ -52,13 +47,7 @@ DriftScoring::DriftScoring(const StyleItemDesc& drift, const RacerAiTuning& tuni
     const int d = std::clamp(difficulty, 0, 2);
     for (int j = 0; j < 3; ++j) {
         // Skill -1 im Schnellrennen: Wurf 0x4b4590 gegen die Verteilung der Schwierigkeit (RacerAITuning [482 + 10 d]).
-        const float roll = next_random(seed);
-        int skill = 9;
-        for (int i = 0; i < 10; ++i)
-            if (roll <= tuning.v[size_t(482 + 10 * d + i)]) {
-                skill = i;
-                break;
-            }
+        int skill = tuning.rolled_skill(d, next_random(seed));
         // Karriere: Können aus der Gegnerzeile statt des Wurfs.
         if (size_t(j) < skills.size()) skill = std::clamp(skills[size_t(j)], 0, 9);
         Opponent o;

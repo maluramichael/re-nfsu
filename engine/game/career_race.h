@@ -23,6 +23,11 @@ std::vector<CareerEntrant> career_entrants(const CareerEvent& event, const std::
                                            const std::vector<CarPreset>& presets,
                                            const std::string& player_name = "Player");
 
+// Several tracks in a row of the quick race. The original runs them as a tournament (0x4b52a0, object [0x777ccc]), so
+// points and pages are those of a career tournament.
+CareerRun quick_race_series(const std::vector<QuickRaceStage>& stages, int difficulty, const CareerEntrant& player,
+                            const std::vector<std::string>& opponent_cars);
+
 // Rennen der laufenden Etappe: Strecke, Runden, Richtung, Rennart, Autos, Leistungsstufen, Schwierigkeit, je Gegner
 // das Können und die Gummiband-Stärke des Events.
 // junkman: the unique parts of the player (Career::junkman). Every car of the race gets levels and unique parts of the

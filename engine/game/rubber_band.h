@@ -29,7 +29,21 @@ struct RacerAiTuning {
     // (0x462b30 laut Caliko06 race_ai.md). Daten: 35 bei Können 0, 30 bei Können 9; race_ai.md nennt 35 bis 17 und
     // vermischt damit +0x34 mit +0x38 (rivals.md: 35/30 und 17/15). Bedeutung als Nitro-Wartezeit vermutet.
     float nitro_wait(int skill) const { return v[224 + size_t(skill < 0 ? 0 : skill > 9 ? 9 : skill) * 21 + 13]; }
+    // Skill 0..9 of an opponent without one of its own (0x4b4590): roll 0..1 against the distribution of the
+    // difficulty 0..2 (0x77a400 + 0x28 * difficulty).
+    int rolled_skill(int difficulty, float roll) const {
+        const size_t first = 482 + 10 * size_t(difficulty < 0 ? 0 : difficulty > 2 ? 2 : difficulty);
+        for (size_t i = 0; i < 10; ++i)
+            if (roll <= v[first + i]) return int(i);
+        return 9;
+    }
 };
+
+// Next roll 0..1 of a race, s is the state.
+inline float next_random(uint32_t& s) {
+    s = s * 1664525u + 1013904223u;
+    return float(s >> 8) * (1.0f / 16777216.0f);
+}
 
 // Wirft, wenn GLOBALB den Chunk 0x34b00 nicht in der erwarteten Größe hat.
 RacerAiTuning load_racer_ai_tuning(const ChunkFile& globalb);

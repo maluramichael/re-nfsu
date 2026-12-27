@@ -4,20 +4,11 @@
 #include <vector>
 
 #include "assets/chunk.h"
+#include "game/quick_race.h"
 
 namespace nfsu::frontend {
 
-// Quick-Race-Modi, Werte wie QuickRace_Mode [0x777cc8] in Speed.exe (Caliko06 names_frontend.tsv 0x777cc8:
-// 0 circuit, 1 sprint, 2 lap KO, 3 free run, 4 multiplayer, 5 drag, 6 drift).
-enum class RaceMode : int {
-    Circuit = 0,
-    Sprint = 1,
-    LapKnockout = 2,
-    FreeRun = 3,
-    Multiplayer = 4,
-    Drag = 5,
-    Drift = 6
-};
+using RaceMode = QuickRaceMode;
 
 // Eine Zeile der Streckentabelle (Chunk 0x34201 in Global/GLOBALB.BUN, 0xfc Byte je Strecke, 31 Zeilen).
 // +0x00 interner Name ("CT1 - Market St."), +0x6c s16 Strecken-Nummer (Caliko06 frontend_menu.md:
@@ -31,6 +22,8 @@ struct TrackInfo {
     // 0x4aa0d9 reads the same fields the other way round (assets/track_data.h).
     int32_t default_lap_ticks[2] = {};
     int32_t default_points[2] = {};
+    uint32_t length_m = 0;  // +0x78, only the sprints have one
+    uint32_t region = 0;    // +0xa0, order of the track selection (0x4b9fd0)
 
     bool allows(RaceMode mode) const;
 };
@@ -42,6 +35,15 @@ uint32_t mode_bit(RaceMode mode);
 std::vector<TrackInfo> load_track_table(const ChunkFile& file);
 
 // Labelname des Streckennamens im Sprachtext: "TRACK_NAME_<id>" (Caliko06 frontend_menu.md, WORLD-Zeile).
-std::string track_name_label(int track_id);
+std::string track_name_label(int track_id, bool reverse = false);
+
+// One place of the track selection.
+struct TrackEntry {
+    int id = 0;
+    bool reverse = false;
+};
+// The list of a mode (0x4ba100, 0x4b9fd0): all tracks forward, then all in reverse, both by region. Drift has no
+// reverse tracks.
+std::vector<TrackEntry> quick_race_tracks(const std::vector<TrackInfo>& tracks, RaceMode mode);
 
 }  // namespace nfsu::frontend

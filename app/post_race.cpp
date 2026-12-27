@@ -12,6 +12,7 @@
 #include "game_audio.h"
 #include "movie_mode.h"
 #include "options.h"
+#include "scene_util.h"
 
 namespace nfsu::app {
 namespace {
@@ -24,6 +25,27 @@ constexpr float kDirectPage = 2.0f;  // Sekunden je Seite bei -event-id mit -aut
 std::string story_won_film(const CareerEvent& event, const Career& career) {
     if (event.id != 0 || event.movie_won.empty()) return event.movie_won;
     return event.movie_won + (career.car().empty() ? "_S" : "_E");
+}
+
+// Places and points of the race that just ended, for a career event as for a series.
+void record_run_stage(CareerRun& run, const RaceSimulation& sim) {
+    run.record_stage(career_stage_rows(sim, run));
+    for (const StageRow& r : run.rows(run.stage_index())) {
+        const CareerEntrant* e = run.entrant(r.id);
+        log_line("Karriere: Platz %d %s (%s)%s, Punkte %d, gesamt %d", r.place, e ? e->name.c_str() : "?",
+                 e ? e->car.c_str() : "?", r.finished ? "" : ", nicht im Ziel", run.stage_points(r.id),
+                 run.total_points(r.id));
+    }
+}
+
+// The race of the current stage of a series.
+ModeRequest series_race(ModeRequest race) {
+    const CareerStage& stage = race.series->stage();
+    race.track = std::to_string(stage.track);
+    race.reverse = stage.reverse != 0;
+    log_line("Series: race %d of %d, track %d%s, %d laps", race.series->stage_index() + 1, race.series->stage_count(),
+             int(stage.track), race.reverse ? " in reverse" : "", int(stage.laps));
+    return race;
 }
 
 }  // namespace
@@ -60,6 +82,14 @@ ModeRequest career_race_request(const CareerStore& store) {
     return next;
 }
 
+ModeRequest first_series_race(const Context& ctx, ModeRequest race, const std::vector<QuickRaceStage>& stages) {
+    const CarCatalog catalog(ctx.options.data_dir);
+    race.series = std::make_shared<CareerRun>(
+        quick_race_series(stages, race.options ? race.options->skill : 1, {0, player_name(ctx), race.car, 0},
+                          pick_opponents(catalog, race.car, ctx.options.opponents)));
+    return series_race(std::move(race));
+}
+
 ModeRequest leave_career_race(Context& ctx) {
     ModeRequest back{"menu", "", false, false};
     if (!ctx.career || !ctx.career->career || !ctx.career->run) return back;
@@ -88,17 +118,10 @@ ModeRequest leave_career_race(Context& ctx) {
                        back);
 }
 
-PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request) : ctx_(ctx) {
-    CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
-    if (run) {
-        run->record_stage(career_stage_rows(sim, *run));
-        for (const StageRow& r : run->rows(run->stage_index())) {
-            const CareerEntrant* e = run->entrant(r.id);
-            log_line("Karriere: Platz %d %s (%s)%s, Punkte %d, gesamt %d", r.place, e ? e->name.c_str() : "?",
-                     e ? e->car.c_str() : "?", r.finished ? "" : ", nicht im Ziel", run->stage_points(r.id),
-                     run->total_points(r.id));
-        }
-    }
+PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const ModeRequest& request)
+    : ctx_(ctx), request_(request) {
+    CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : request.series.get();
+    if (run) record_run_stage(*run, sim);
     flow_ =
         std::make_unique<frontend::ResultsFlow>([&hud](const std::string& package) { return hud.show_screen(package); },
                                                 hud.language(), sim, run, player_name(ctx));
@@ -118,7 +141,7 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
         const RacerStatus& me = sim.race().racer(0);
         RaceRecordInput result;
         result.reverse = sim.race().config().reverse;
-        result.difficulty = run ? run->difficulty() : ctx.options.difficulty;
+        result.difficulty = run ? run->difficulty() : request.options ? request.options->skill : ctx.options.difficulty;
         result.best_lap = me.best_lap;
         result.drift_points = sim.drift() ? int(sim.drift()->total()) : 0;
         result.laps = me.max_lap;
@@ -156,8 +179,10 @@ std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, f
     }
     switch (*exit) {
         case frontend::ResultsExit::LeaveEvent:
+            if (request_.series) break;
             return leave_career_race(ctx_);
         case frontend::ResultsExit::RunStage:
+            if (request_.series) return series_race(request_);
             if (!ctx_.career) break;
             return career_race_request(*ctx_.career);
         case frontend::ResultsExit::Quit:

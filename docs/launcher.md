@@ -42,6 +42,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | (box) | Game folder | `-data` |
 | Game | Skip intro movies | `skip_intro` (`-skipintro`, `-intro`) |
 | Game | Traffic as in the original | `traffic` = `original` or `off` |
+| Game | Quick race with several tracks | `multi_track` = `0` or `1` ([frontend/quick-race.md](frontend/quick-race.md)) |
 | Game | Transmission, Stability control, Shift assist, Speedometer units, Drive camera, Jump camera | `transmission`, `stability_control`, `shift_assist`, `speed_units`, `drive_camera`, `jump_camera` |
 | Game | Track map, HUD gauges, HUD position, HUD leader board, HUD lap info | `track_map`, `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info` |
 | Picture | Window mode, Alt+Enter switches to, Window size | `window` (`-window`), `fullscreen`, `width` and `height` (`-res`) |

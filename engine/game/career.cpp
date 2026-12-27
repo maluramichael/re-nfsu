@@ -381,6 +381,7 @@ std::string Career::save() const {
     for (const std::string& key : heard_) body << "heard " << key << "\n";
     if (stats_.starts() > 0) stats_.write(body);
     records_.write(body);
+    quick_race_.write(body);
     const std::string text = body.str();
     char sum[32];
     std::snprintf(sum, sizeof(sum), "sum %08x\n", checksum(text));
@@ -406,7 +407,8 @@ bool Career::load(const std::string& text) {
     uint32_t magazines = 0, announce = 0;
     std::map<int, MagazineCover> covers;
     std::set<std::string> heard;
-    RaceRecords records;  // missing in saves before NFS-5780
+    RaceRecords records;           // missing in saves before NFS-5780
+    QuickRaceSettings quick_race;  // lines only for changed modes, missing in saves before NFS-6423
     while (in >> key) {
         bool known = false;
         if (!garage.load_line(key, in, known)) return false;
@@ -457,6 +459,8 @@ bool Career::load(const std::string& text) {
             stats.read(in);
         else if (key == "record" && !records.read(in))
             return false;
+        else if (key == "quickrace" && !quick_race.read(in))
+            return false;
     }
     if (status.size() != 256 || car.empty()) return false;
     if (!bought.empty() && bought.size() != bought_.size()) return false;
@@ -494,6 +498,7 @@ bool Career::load(const std::string& text) {
     cover_of_ = std::move(covers);
     heard_ = std::move(heard);
     records_ = std::move(records);
+    quick_race_ = quick_race;
     open_.clear();
     return true;
 }

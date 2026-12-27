@@ -156,6 +156,30 @@ NFSU_TEST_DATA(career_locks_and_safety_race) {
           "Safety Races wiederholen sich, bis das Geld reicht: " + std::to_string(races));
 }
 
+// From QUICK RACE in the main menu: locked cars and tracks do not lead on, open ones start the race.
+static void check_quick_race_locks(FrontEndFlow& flow, const Career& c) {
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);  // erster Modus (Circuit)
+    flow.update(500);
+    check(flow.screen() == Screen::CarSelect, "Autowahl");
+    for (int i = 0; i < 40 && flow.car() != "FOCUS"; ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::CarSelect, "gesperrter FOCUS führt nicht weiter");
+    for (int i = 0; i < 40 && flow.car() != "MIATA"; ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    flow.update(500);
+    check(flow.screen() == Screen::TrackSelect, "Streckenwahl");
+    for (int i = 0; i < 20 && c.track_unlocked(flow.track_id(), 0); ++i) flow.press(MenuKey::Right);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::TrackSelect,
+          "gesperrte Strecke " + std::to_string(flow.track_id()) + " führt nicht weiter");
+    for (int i = 0; i < 20 && (flow.track_id() != 1003 || flow.reverse()); ++i) flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::RaceOptions, "Rennoptionen");
+    flow.press(MenuKey::Accept);
+    check(flow.take_race_request().has_value(), "die MIATA fährt");
+}
+
 NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     Career c = load_career(game_dir);
@@ -212,24 +236,7 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     flow.press(MenuKey::Down);  // von UndergroundMode auf QuickRace
     flow.press(MenuKey::Up);
     for (int i = 0; i < 8 && flow.player().focus() != object("QuickRace"); ++i) flow.press(MenuKey::Down);
-    flow.press(MenuKey::Accept);
-    flow.press(MenuKey::Accept);  // erster Modus (Circuit)
-    flow.update(500);
-    check(flow.screen() == Screen::TrackSelect, "Streckenwahl");
-    for (int i = 0; i < 20 && c.track_unlocked(flow.track_id(), 0); ++i) flow.press(MenuKey::Right);
-    flow.press(MenuKey::Accept);
-    check(flow.screen() == Screen::TrackSelect,
-          "gesperrte Strecke " + std::to_string(flow.track_id()) + " führt nicht weiter");
-    for (int i = 0; i < 20 && flow.track_id() != 1003; ++i) flow.press(MenuKey::Right);
-    flow.press(MenuKey::Accept);
-    flow.update(500);
-    check(flow.screen() == Screen::CarSelect, "Autowahl");
-    for (int i = 0; i < 40 && flow.car() != "FOCUS"; ++i) flow.press(MenuKey::Right);
-    flow.press(MenuKey::Accept);
-    check(!flow.take_race_request(), "gesperrter FOCUS startet kein Rennen");
-    for (int i = 0; i < 40 && flow.car() != "MIATA"; ++i) flow.press(MenuKey::Right);
-    flow.press(MenuKey::Accept);
-    check(flow.take_race_request().has_value(), "die MIATA fährt");
+    check_quick_race_locks(flow, c);
 
     // Sperrmeldung im Briefing: Turnier 9 ohne die freien Teile.
     FrontEndFlow lock = FrontEndFlow::load(game_dir);

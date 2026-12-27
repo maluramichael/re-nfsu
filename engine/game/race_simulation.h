@@ -21,6 +21,7 @@
 #include "game/ai_driver.h"
 #include "game/drag_race.h"
 #include "game/drift_scoring.h"
+#include "game/quick_race.h"
 #include "game/race.h"
 #include "game/racing_line.h"
 #include "game/rubber_band.h"
@@ -65,8 +66,10 @@ struct RaceSetup {
     // (physics/ride_rating.h). Without an entry the opponent drives the player's levels unchanged.
     std::vector<int> opponent_ratings;
     std::vector<int> opponent_aggression;  // career: class 0..2 per opponent (+0x18), without an entry none blocks
-    float rubber_strength = 1.0f;          // S des Gummibands ([0x78a404] = EventDesc +0x12c, Schnellrennen 1.0)
-    float drift_factor = 1.0f;  // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
+    // Quick race from the menu: opponents without a skill of their own roll one by the difficulty (0x4b42a1).
+    bool roll_skills = false;
+    float rubber_strength = 1.0f;  // S des Gummibands ([0x78a404] = EventDesc +0x12c, Schnellrennen 1.0)
+    float drift_factor = 1.0f;     // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
     // Leistungsstufe 0..3 aller Pfade (BuildCarPhysicsInfo 0x575960). Ohne opponent_ratings übernimmt
     // die KI die Stufen des Spielers.
     int tune = 0;
@@ -90,6 +93,10 @@ struct RaceSetup {
     bool traffic_cars = true;
     float time_limit = 0;  // Zeitfahrt: Limit in s (EventDesc +0x1c), für den Zeitbonus der Style-Punkte
 };
+
+// What the options screen says (0x4b49e0 to 0x4b59b0). Laps count in circuit and drift, the other modes and the stages
+// of a series have their own.
+void apply_quick_race_options(const QuickRaceOptions& options, bool own_laps, RaceSetup& setup);
 
 struct SimRacer {
     std::string car;

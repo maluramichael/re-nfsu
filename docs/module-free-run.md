@@ -4,7 +4,7 @@ FREE RUN of the quick race: alone on a circuit, with traffic, without an end. Th
 
 ## Start
 
-Menu: QUICK RACE, FREE RUN, track, car. The list has every track with mode bit 0x10 in the track table, which are the eight circuits 1001 to 1008. Direct start: `nfsu.exe -mode race -event freerun -track 1001`. The teleporter (F10) lists the same tracks as "Free run".
+Menu: QUICK RACE, FREE RUN, car, track, options ([quick-race.md](frontend/quick-race.md)). The list has every track with mode bit 0x10 in the track table, which are the eight circuits 1001 to 1008, in both directions. Direct start: `nfsu.exe -mode race -event freerun -track 1001`. The teleporter (F10) lists the same tracks as "Free run".
 
 ## Rules
 
@@ -13,7 +13,7 @@ Menu: QUICK RACE, FREE RUN, track, car. The list has every track with mode bit 0
 | Set-up | 0x4b5090: race kind 1 like a circuit, one player, no opponents | `RaceSetup::free_run` |
 | End | lap target 0 (`[0x78a31c]`). 0x434270 keeps the 0, 0x435a17 then skips the check of the finish | `RaceConfig::free_run`, `Race::lap_target()` is 0 |
 | Is it a free run? | 0x432a10: kind 1, lap target 0, `[0x78a368]` 0 | `RaceConfig::free_run` |
-| Traffic | level from the options of the mode (+0x18), by the street rules below | level 1 like the other quick races |
+| Traffic | level from the options of the mode (+0x18), by the street rules below | the same, level 1 with a direct start |
 | Lap display | 0x4a1874: without "/N", counts up to 99 | `HudState::free_run` |
 | Lap times | current and best lap run as in a race | the same |
 | Style points | not shown (0x42ea17) | not shown |
@@ -47,7 +47,6 @@ When a car needs a new place, and the spawn points in front of the player, are t
 - The word "Laps" stays where it is; the original moves it next to the number (0x4a18e5), as on open routes.
 - The pause menu shows the same HUD rows in all race types; the original shows only split time and lap info in a free run (0x4c2230).
 - `[0x78a337]` (option +0x20 of the mode, used at 0x42edb6) is not examined.
-- There is no choice of traffic level in the menu; `-traffic 0..3` sets it.
 
 ## Tests
 

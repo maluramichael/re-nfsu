@@ -162,7 +162,7 @@ Rennen ohne Verkehr fahren unverändert.
 | `-traffic 0..3` | Stufe fest (None, Light, Medium, Heavy), geht vor Event und ini. Drift bleibt ohne. |
 | Launcher | Game: "Traffic as in the original"; Developer: "Traffic" |
 
-Hintergrundläufe lesen die ini nicht, dort gilt die Vorgabe. Einen Menüpunkt im Schnellrennen gibt es nicht.
+Hintergrundläufe lesen die ini nicht, dort gilt die Vorgabe. Im Schnellrennen aus dem Menü gilt die Stufe des Optionsbildschirms ([frontend/quick-race.md](frontend/quick-race.md)), `-traffic` geht vor.
 
 ## Offen
 

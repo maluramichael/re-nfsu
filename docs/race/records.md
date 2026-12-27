@@ -28,8 +28,6 @@ After the race the original does not mention a record. It stores a mark in the r
 ## Open
 
 - The original writes minutes and seconds with ' and " in some languages (0x586090), here it is the English form everywhere.
-- Reverse races cannot be chosen in the menu yet, so only forward records are shown.
-- `TrackLength` and `Sprint_BG_1` to `Sprint_BG_5` in the same function (0x4ba530): shown only on sprint tracks (mode bit 4), the length is +0x78 of the track table in metres, "%3.1f" km or miles. Not built.
 - Read in the code and not compared with the running original.
 
 Tests: `records_rules`, `records_saved_per_profile`, `records_in_track_selection`, `records_after_a_race`.
