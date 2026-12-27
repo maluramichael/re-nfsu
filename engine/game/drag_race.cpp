@@ -23,9 +23,9 @@ constexpr float kLookPerSpeed = 0.6f, kLookMin = 8.0f, kLookMax = 45.0f;
 constexpr float kFullSteerAngle = 0.25f;  // rad Kursfehler für vollen Einschlag
 constexpr float kYawDamping = 0.8f;       // Einschlag je rad/s Gierrate
 constexpr float kSteerQuiet = 0.03f, kSteerBase = 0.2f;
-constexpr float kKeyThreshold = 0.5f;  // Lenkeingabe, ab der sie als Spurtaste gilt
-constexpr float kLaneHalf = 1.8f;      // m: gleiche Spur
-constexpr float kDecideEvery = 0.1f;                      // s zwischen zwei Spurentscheidungen
+constexpr float kKeyThreshold = 0.5f;    // Lenkeingabe, ab der sie als Spurtaste gilt
+constexpr float kLaneHalf = 1.8f;        // m: gleiche Spur
+constexpr float kDecideEvery = 0.1f;     // s zwischen zwei Spurentscheidungen
 constexpr float kBraking = 9.0f;         // m/s², what the opponents count on when they brake
 constexpr float kBrakeSeconds = 1.2f;    // ohne so viel freie Fahrt wird gebremst
 constexpr float kTopGearMargin = 50.0f;  // U/min unter der Redline im höchsten Gang

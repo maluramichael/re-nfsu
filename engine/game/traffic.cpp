@@ -35,8 +35,8 @@ constexpr float kMph = 0.447f;             // 0x6cc7a0
 constexpr float kAmbientIgnores = 20.0f;   // 0x6ccb4c: Spawnpunkt-Autos übersehen schnellere Rennautos
 constexpr float kJunctionRange = 30.0f;    // 0x6b76ec
 // Eigene Werte (kinematisches Fahren, die Fahrphysik des Originals ersetzt).
-constexpr float kBrake = 6.0f, kHardBrake = 10.0f;                 // m/s²
-constexpr float kLookRange = 45.0f;                                // m Sicht des Fahrers, mindestens
+constexpr float kBrake = 6.0f, kHardBrake = 10.0f;  // m/s²
+constexpr float kLookRange = 45.0f;                 // m Sicht des Fahrers, mindestens
 constexpr float kLookSeconds = 2.5f;
 constexpr float kLookStep = 4.0f;
 constexpr float kNoLaneSpeed = 6.0f;    // Spurtempo 0 in den Daten

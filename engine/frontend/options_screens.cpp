@@ -341,7 +341,7 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
         }
         case OptionsCategory::Camera: {
             const uint32_t cameras[3] = {0xa618, 0x029248f5, 0xf7a348fa};  // Far, Close, Bumper Cam
-            constexpr uint32_t kDragCameras = 0x9200eaed;  // fourth choice in a drag race (0x4be510)
+            constexpr uint32_t kDragCameras = 0x9200eaed;                  // fourth choice in a drag race (0x4be510)
             const uint32_t chosen = race_ && drag_ && o.drag_cameras ? kDragCameras : cameras[o.drive_camera % 3];
             r.push_back(choice(0xcadb45d2, text(language, chosen), Setting::DriveCamera));
             Row jump = row(0xee3ea0d4, {}, Kind::Knob, Setting::JumpCamera);

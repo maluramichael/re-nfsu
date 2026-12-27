@@ -115,7 +115,7 @@ NFSU_TEST_DATA(traffic_drag_race) {
         }
     check(cars > 0 && home + crashed == total, "Drag mit Verkehr: kein Auto bleibt hängen");
     check(home * 10 >= total * 9, "Drag mit Verkehr: mindestens neun von zehn im Ziel (" + std::to_string(home) +
-                                     " von " + std::to_string(total) + ")");
+                                      " von " + std::to_string(total) + ")");
 }
 
 // 1202 has no spawn points and 1210 allows none of its eight in race direction.

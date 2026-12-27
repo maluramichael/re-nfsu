@@ -10,9 +10,9 @@
 namespace nfsu {
 namespace {
 
-constexpr float kLookSeconds = 0.2f;          // 0x6b6f6c
-constexpr float kHalfFilm = 1.33f * 12.0f;    // mm, 0x6b6c9c * 0x6b6ca0
-constexpr float kTakeOverSeconds = 1.0f;      // duration of the axes that carry the old camera over (0x48ce30)
+constexpr float kLookSeconds = 0.2f;        // 0x6b6f6c
+constexpr float kHalfFilm = 1.33f * 12.0f;  // mm, 0x6b6c9c * 0x6b6ca0
+constexpr float kTakeOverSeconds = 1.0f;    // duration of the axes that carry the old camera over (0x48ce30)
 
 // 0x48ce30: field of view of a focal length, 65536 = 360 degrees.
 float fov_of(float focal) {

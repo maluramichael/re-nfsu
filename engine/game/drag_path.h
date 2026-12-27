@@ -2,8 +2,8 @@
 // The way of a drag opponent through the next 200 m, around walls, traffic and the other racers.
 // Speed.exe 1.4 searches a route over the lanes of the road network too (0x45cff0, called from
 // AIActionAvoidCrossTraffic). Own rebuild: the road is a grid of places along and across the race route, and a short
-// search finds the cheapest way over it. Obstacles that stand in a row at different sides (tracks 1207 and 1214) need two
-// lane changes one after the other, which a choice of one lane does not see.
+// search finds the cheapest way over it. Obstacles that stand in a row at different sides (tracks 1207 and 1214) need
+// two lane changes one after the other, which a choice of one lane does not see.
 #include <vector>
 
 #include "core/math.h"

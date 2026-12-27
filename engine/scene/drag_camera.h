@@ -19,7 +19,8 @@ class DragCamera {
 public:
     DragCamera(std::vector<DragCameraKey> keys, float route_length);
 
-    // Next frame. false: here the normal camera shows the race. before: the picture up to now, for a key that takes over.
+    // Next frame. false: here the normal camera shows the race. before: the picture up to now, for a key that takes
+    // over.
     bool update(const ChaseTarget& car, float dt, const CameraHandover& before);
     const CameraView& view() const { return view_; }
     // Another camera is on: the next key starts anew.

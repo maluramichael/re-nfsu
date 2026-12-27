@@ -38,7 +38,7 @@ constexpr float kTurnCost = 1.0f;         // for each change of the slope
 constexpr float kUnreached = 1e9f;
 
 constexpr float kTrafficGap = 1.5f, kTrafficMargin = 0.4f;  // m kept free along and across
-constexpr float kDoubt = 2.0f;      // m around it that count as near: the forecast may be off
+constexpr float kDoubt = 2.0f;                              // m around it that count as near: the forecast may be off
 constexpr float kTouching = 10.0f;  // m: a rival touched nearer than this is no reason to brake any more
 constexpr float kRivalGap = 0.5f, kRivalMargin = 0.2f;
 constexpr float kOtherLevel = 5.0f;  // m of height: another road above or below
@@ -93,7 +93,8 @@ DragPath::DragPath(const Route& route, const TrackCollision& walls, const DragLa
     add_wall_margin();
 }
 
-// height: of the row before, each column on its own. On 1214 the outer lanes climb a ramp beside the middle of the road.
+// height: of the row before, each column on its own. On 1214 the outer lanes climb a ramp beside the middle of the
+// road.
 void DragPath::add_walls(size_t row, const RouteSample& middle, const TrackCollision& walls, Heights& height) {
     const Vec3 across = lateral_axis(middle.tangent);
     const Heights before = height;
@@ -126,8 +127,8 @@ void DragPath::add_wall_margin() {
     const Field plain = field_;
     for (size_t row = 0; row * size_t(kCells) < field_.size(); ++row)
         for (int cell = 0; cell < kCells; ++cell) {
-            const bool near = (cell > 0 && plain[at(row, cell - 1)].hit) ||
-                              (cell + 1 < kCells && plain[at(row, cell + 1)].hit);
+            const bool near =
+                (cell > 0 && plain[at(row, cell - 1)].hit) || (cell + 1 < kCells && plain[at(row, cell + 1)].hit);
             if (near && !plain[at(row, cell)].hit) field_[at(row, cell)].cost += kNearCost;
         }
 }

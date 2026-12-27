@@ -153,8 +153,7 @@ void Hud::draw(const ScreenRect& screen) {
     renderer_.draw(model_->screen(), assets, screen);
     // TrackMap::Draw 0x58e810 läuft nur mit Kartenobjekt (+0xbc), Textur gefunden (+0xbc = 0 sonst) und Bit 1.
     const bool drawable = map_ && (map_->is_line() || textures_.find(map_texture_) != textures_.find(0));
-    if (drawable && (model_->mask().lo & 1))
-        map_renderer_.draw(*map_, last_, textures_, map_texture_, screen);
+    if (drawable && (model_->mask().lo & 1)) map_renderer_.draw(*map_, last_, textures_, map_texture_, screen);
     if (screen_) screen_renderer_.draw(*screen_, assets, screen);
     if (chyron_.player()) screen_renderer_.draw(*chyron_.player(), assets, screen);
 }

@@ -250,9 +250,9 @@ private:
     bool step_purge_ = false;  // Nitrotaste vor dem Start
     std::unique_ptr<DriftScoring> drift_;
     std::unique_ptr<DragRace> drag_;
-    std::unique_ptr<Traffic> traffic_;     // nach race_ und collision_: hält Referenzen darauf
-    std::vector<RoadRacer> rivals_;        // one entry per racer, for the opponents' Block action
-    std::vector<RoadObstacle> obstacles_;  // der Verkehr, wie ihn die Gegner sehen
+    std::unique_ptr<Traffic> traffic_;         // nach race_ und collision_: hält Referenzen darauf
+    std::vector<RoadRacer> rivals_;            // one entry per racer, for the opponents' Block action
+    std::vector<RoadObstacle> obstacles_;      // der Verkehr, wie ihn die Gegner sehen
     std::vector<ObstacleForecast> forecasts_;  // drag races: the same with the next seconds
     int traffic_contacts_ = 0;
     int traffic_level_ = 0;

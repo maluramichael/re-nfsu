@@ -268,8 +268,8 @@ NFSU_TEST_DATA(drag_way_around_obstacles) {
     me.distance = 760;
     me.speed = 50;
     const DragWay way = path.plan(me, 160, {}, nullptr);
-    check(way.free > 170 && std::fabs(way.lane) > 7, "way around the barrier: free " + std::to_string(way.free) +
-                                                         " m, lateral " + std::to_string(way.lane));
+    check(way.free > 170 && std::fabs(way.lane) > 7,
+          "way around the barrier: free " + std::to_string(way.free) + " m, lateral " + std::to_string(way.lane));
     // At the edge of the grid and still on the way out: no crash, and it leads back.
     me.distance = 300;
     me.lateral = -16;
@@ -287,7 +287,8 @@ NFSU_TEST_DATA(drag_way_around_obstacles) {
     for (RoadObstacle& o : standing.at) o.distance = 380, o.lateral = me.lateral;
     const std::vector<ObstacleForecast> traffic = {standing};
     const DragWay around = path.plan(me, 80, {}, &traffic);
-    check(!around.brake && around.free > 80 && std::fabs(around.lane - me.lateral) > 2.4f, "drives around a standing car");
+    check(!around.brake && around.free > 80 && std::fabs(around.lane - me.lateral) > 2.4f,
+          "drives around a standing car");
 }
 
 NFSU_TEST_DATA(drag_ai_race) {
