@@ -18,6 +18,8 @@
 #include "render/device.h"
 #include "shaders/car_ps.h"
 #include "shaders/car_vs.h"
+#include "shaders/carsmooth_ps.h"
+#include "shaders/carsmooth_vs.h"
 #include "shaders/filter_ps.h"
 #include "shaders/filter_vs.h"
 #include "shaders/flat_ps.h"
@@ -616,6 +618,7 @@ NFSU_TEST(render_shaders) {
                 {{"HeadlightTransform", 0}}, {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
         compile("worldbone", g_worldbone_vs, g_worldbone_ps, world_attrs, {{"BoneParams", 0}}, {{"s0", 0}});
         compile("car", g_car_vs, g_car_ps, car_attrs, {{"CarParams", 0}}, {{"s0", 0}, {"s1", 1}});
+        compile("carsmooth", g_carsmooth_vs, g_carsmooth_ps, car_attrs, {{"CarParams", 0}}, {{"s0", 0}, {"s1", 1}});
         compile("glowbright", g_filter_vs, g_glowbright_ps, filter_attrs, {{"FilterParams", 0}},
                 {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
         compile("glowcompose", g_filter_vs, g_glowcompose_ps, filter_attrs, {{"FilterParams", 0}},

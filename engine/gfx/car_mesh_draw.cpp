@@ -12,6 +12,8 @@
 #include "platform/os.h"
 #include "shaders/car_ps.h"
 #include "shaders/car_vs.h"
+#include "shaders/carsmooth_ps.h"
+#include "shaders/carsmooth_vs.h"
 
 namespace nfsu {
 namespace {
@@ -44,6 +46,19 @@ std::vector<render::ConstantRange> car_constants() {
             {offsetof(CarParamsData, powers), 25, 1},      {offsetof(CarParamsData, envmap_min), 0, 2, 0, kPixel}};
 }
 
+// Registers of shaders/carsmooth.vs.hlsl and carsmooth.ps.hlsl.
+std::vector<render::ConstantRange> smooth_car_constants() {
+    constexpr auto kPixel = render::ShaderStage::Fragment;
+    return {{offsetof(CarParamsData, clip), 0, 4},
+            {offsetof(CarParamsData, local_eye), 8, 1},
+            {offsetof(CarParamsData, light_poly), 9, 10},
+            {offsetof(CarParamsData, envmap_min), 0, 2, 0, kPixel},
+            {offsetof(CarParamsData, diffuse_min), 2, 4, 0, kPixel},  // up to specular_range
+            {offsetof(CarParamsData, powers), 6, 1, 0, kPixel},
+            {offsetof(CarParamsData, world_view), 7, 4, 0, kPixel},
+            {offsetof(CarParamsData, light_poly), 11, 10, 0, kPixel}};
+}
+
 struct CarResources {
     render::Device* device = nullptr;
     std::unique_ptr<render::Program> program;
@@ -71,10 +86,12 @@ CarResources& car_resources(render::Device* device) {
                                              {3, 0, 12, 3, render::AttributeType::Float, false, 0},
                                              {6, 0, 28, 2, render::AttributeType::Float, false, 0}},
                                             {{0, 36}});
-        slot->program = gfx::make_program(*device, g_car_vs, g_car_ps,
-                                          {{{"a_position", 0}, {"a_normal", 3}, {"a_texcoord0", 6}},
-                                           {{"CarParams", 0, car_constants()}},
-                                           {{"s0", 0}, {"s1", 1}}});
+        const bool smooth = device->look() == render::Look::Enhanced;
+        slot->program =
+            gfx::make_program(*device, smooth ? g_carsmooth_vs : g_car_vs, smooth ? g_carsmooth_ps : g_car_ps,
+                              {{{"a_position", 0}, {"a_normal", 3}, {"a_texcoord0", 6}},
+                               {{"CarParams", 0, smooth ? smooth_car_constants() : car_constants()}},
+                               {{"s0", 0}, {"s1", 1}}});
         slot->params = gfx::make_uniform_buffer(*device, sizeof(CarParamsData));
         render::CubeTextureDesc fallback_desc;
         fallback_desc.edge = 1;
