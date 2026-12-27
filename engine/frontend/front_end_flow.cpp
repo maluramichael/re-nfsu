@@ -442,6 +442,7 @@ void FrontEndFlow::press_load_save(MenuKey key) {
         case MenuKey::Quit:  // press asks before it comes here
         case MenuKey::Delete:
         case MenuKey::Customize:
+        case MenuKey::Tutorial:
             break;
     }
 }
