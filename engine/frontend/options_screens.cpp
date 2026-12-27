@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 
 #include "core/file.h"
@@ -183,6 +184,77 @@ std::optional<Screen> OptionsScreens::press_trax(MenuKey key, PackagePlayer& pla
     return std::nullopt;
 }
 
+// ---- Mouse ----
+
+std::optional<MenuKey> OptionsScreens::point(Screen screen, const MenuMouse& mouse, PackagePlayer& player,
+                                             const LanguageTable& language) {
+    if (screen == Screen::Options) return point_selector(mouse, player);
+    if (screen == Screen::OptionsList) return point_list(mouse, player, language);
+    return point_controls(mouse, player);
+}
+
+std::optional<MenuKey> OptionsScreens::point_selector(const MenuMouse& mouse, PackagePlayer& player) {
+    for (int i = 0; i < (race_ ? kRaceEntryCount : kEntryCount); ++i) {
+        if (!mouse.over(player, race_ ? kRaceEntries[i].object : kEntries[i].object)) continue;
+        if (i != selected_) select_entry(player, i);
+        return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
+    }
+    return std::nullopt;
+}
+
+// Targets of 0x4d1da0 (main menu) and 0x4c19e0 (pause): "option_buttonL_NN" is Left, "option_buttonR_NN" Right, both
+// also for the sliders. A click on the track of a slider takes one step towards the pointer.
+std::optional<MenuKey> OptionsScreens::point_list(const MenuMouse& mouse, PackagePlayer& player,
+                                                  const LanguageTable& language) {
+    const std::vector<Row> list = rows(language);
+    for (int i = 0; i < int(list.size()); ++i) {
+        const int n = i + 1;
+        const Row& row = list[size_t(i)];
+        const bool left = mouse.in_rect(player, numbered("option_buttonL_%02d", n));
+        const bool right = mouse.in_rect(player, numbered("option_buttonR_%02d", n));
+        if (!left && !right && !mouse.over(player, numbered("OptionName_%d", n))) continue;
+        if (i != row_) focus_row(player, i);
+        if (!mouse.clicked()) return std::nullopt;
+        if (row.kind == Kind::Action || !row.available()) return MenuKey::Accept;
+        if (left) return MenuKey::Left;
+        if (right) return MenuKey::Right;
+        if (row.kind == Kind::Choice || row.max <= 0) return std::nullopt;
+        const std::string track =
+            row.kind == Kind::Volume ? numbered("VolSliderBase_%d", n) : numbered("SliderBase_%d", row.slider);
+        const std::optional<MenuRect> bar = mouse.rect(player, find_named(player, track));
+        if (!bar || !bar->contains(mouse.pointer().x, mouse.pointer().y)) return std::nullopt;
+        const float at = (mouse.pointer().x - bar->x0) / (bar->x1 - bar->x0) * float(row.max);
+        return at > float(row.level) ? MenuKey::Right : MenuKey::Left;
+    }
+    return std::nullopt;
+}
+
+// The texts of the keys can be as short as "-", so each has a field as high as the row pitch (20) around its place.
+std::optional<MenuKey> OptionsScreens::point_controls(const MenuMouse& mouse, PackagePlayer& player) {
+    if (capturing_) return std::nullopt;
+    if (mouse.over(player, joypad_ ? "keyboard_text" : "joypad_text")) {
+        if (!mouse.clicked()) return std::nullopt;
+        row_ = -1;
+        return MenuKey::Right;
+    }
+    for (int i = 0; i < kControlCount; ++i) {
+        const std::string name = kControlRows[i].name;
+        const int first = find_named(player, name + "_map"), second = find_named(player, name + "_map_2");
+        if (first < 0 || second < 0) continue;
+        const WorldTransform a = player.world(first), b = player.world(second);
+        const float x = mouse.pointer().x, middle = (a.origin_x + b.origin_x) * 0.5f, half = middle - a.origin_x;
+        if (std::fabs(mouse.pointer().y - a.origin_y) > 10 || x < -300 || x > b.origin_x + half) continue;
+        const int column = !joypad_ && x > middle ? 1 : 0;
+        if (i != row_ || column != column_) {
+            row_ = i;
+            column_ = column;
+            show_controls(player);
+        }
+        return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
+    }
+    return std::nullopt;
+}
+
 // ---- Rubrikenwahl ----
 
 void OptionsScreens::setup_selector(PackagePlayer& player) const {
@@ -205,14 +277,19 @@ void OptionsScreens::setup_selector(PackagePlayer& player) const {
     run(player, description, "FadeIn");
 }
 
+void OptionsScreens::select_entry(PackagePlayer& player, int entry) {
+    if (race_)
+        forward_message(player, find_named(player, kRaceEntries[selected_].object), message::Unhighlight);
+    else
+        run(player, find_named(player, numbered("Highlight%02d", selected_ + 1)), "UnHighLight");
+    selected_ = entry;
+    setup_selector(player);
+}
+
 std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer& player) {
     if (key == MenuKey::Up || key == MenuKey::Down) {
-        if (race_)
-            forward_message(player, find_named(player, kRaceEntries[selected_].object), message::Unhighlight);
-        else
-            run(player, find_named(player, numbered("Highlight%02d", selected_ + 1)), "UnHighLight");
-        selected_ = step_in(selected_, key == MenuKey::Up ? -1 : 1, race_ ? kRaceEntryCount : kEntryCount);
-        setup_selector(player);
+        select_entry(player,
+                     step_in(selected_, key == MenuKey::Up ? -1 : 1, race_ ? kRaceEntryCount : kEntryCount));
     } else if (key == MenuKey::Accept) {
         if (!race_ && std::string(kEntries[selected_].object) == "Credits") {
             return Screen::Credits;
@@ -629,7 +706,7 @@ void OptionsScreens::show_controls(PackagePlayer& player) {
     if (joypad_)  // eine Spalte: die Überschrift "Secondary" fällt weg
         for (size_t i = 0; i < player.object_count(); ++i)
             if (player.package().objects[i].label_hash == 3110323385u) player.set_visible(int(i), false);
-    std::string hint = "Enter: change   C: defaults   Backspace: back";
+    std::string hint = "Enter: change   Z: defaults   Backspace: back";
     if (capturing_) hint = joypad_ ? "Press a button or move an axis. Escape cancels." : "Press a key. Escape cancels.";
     if (row_ < 0) hint = "Left/Right: keyboard or joypad";
     set_named_text(player, "Description", hint);

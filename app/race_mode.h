@@ -41,6 +41,7 @@ public:
     void draw() override;
     void release_device_resources() override;
     bool captures_mouse() const override { return !paused_ && !post_; }
+    bool draws_pointer() const override { return !captures_mouse() && pointer_.inside; }
     void observe(autopilot::Scene& scene) const override;
     Color clear_color() const override { return City::clear_color(); }
 
@@ -71,6 +72,7 @@ private:
     std::string event_;
     ModeRequest request_;  // für Restart
     bool paused_ = false;
+    frontend::MenuPointer pointer_;   // in the pause menu and on the pages after the race
     frontend::MenuInput menu_input_;  // Tasten im Pausemenü
     float key_timer_ = 0.8f;          // -keys
     std::unique_ptr<PostRace> post_;  // Bildschirme nach dem Ziel

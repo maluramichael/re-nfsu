@@ -14,6 +14,7 @@
 #include "frontend/feng_renderer.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
+#include "frontend/menu_mouse.h"
 #include "frontend/song_chyron.h"
 #include "gfx/gfx_device.h"
 #include "gfx/texture_cache.h"
@@ -40,6 +41,10 @@ public:
     // Ein Paket, das der Aufrufer selbst führt (Pausemenü, frontend/pause_menu), mit den Texturen der Anzeige
     // zeichnen. Nach draw().
     void draw_package(const frontend::PackagePlayer& player, const ScreenRect& screen);
+    void draw_pointer(const frontend::MenuPointer& pointer, const ScreenRect& screen);
+    // Package of INGAMEB.BUN, nullptr if it is not there.
+    const frontend::FengPackage* package(const std::string& name) const;
+    const std::vector<frontend::Font>& fonts() const { return fonts_; }
     // Neues Lied: Einblendung (frontend/song_chyron.h) über der Anzeige.
     void show_song(const std::string& title, const std::string& artist) { chyron_.show(title, artist); }
     // Anzeigeoptionen im laufenden Rennen übernehmen (Karte, Tacho, Platz, Runden, Rangliste).

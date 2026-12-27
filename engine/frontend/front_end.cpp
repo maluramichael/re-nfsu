@@ -50,6 +50,16 @@ FrontEnd::FrontEnd(GfxDevice* device, const std::string& data_dir, const std::st
       flow_(FrontEndFlow::load(data_dir, language)),
       renderer_(device) {}
 
+void FrontEnd::handle_input(Window& window) {
+    poll_front_end(input_, window, flow_);
+    pointer_ = menu_pointer(window.take_mouse(), screen_);
+    flow_.point(pointer_, &fonts_);
+}
+
+void FrontEnd::draw_pointer(const MenuPointer& pointer, const ScreenRect& screen) {
+    if (pointer.inside) draw_menu_pointer(renderer_, textures_, pointer, screen);
+}
+
 void FrontEnd::draw_behind(const ScreenRect& screen) {
     if (const PackagePlayer* back = flow_.background())
         renderer_.draw(*back, FengAssets{&textures_, &fonts_, &flow_.language()}, screen);
@@ -57,11 +67,13 @@ void FrontEnd::draw_behind(const ScreenRect& screen) {
 
 void FrontEnd::draw(const ScreenRect& screen) {
     const FengAssets assets{&textures_, &fonts_, &flow_.language()};
+    screen_ = screen;
     // Auf der Titelseite hat draw_behind den Hintergrund schon vor dem Auto gezeichnet.
     if (const PackagePlayer* back = flow_.background())
         if (!flow_.cover_pose()) renderer_.draw(*back, assets, screen);
     if (const PackagePlayer* middle = flow_.middle()) renderer_.draw(*middle, assets, screen);
     renderer_.draw(flow_.player(), assets, screen);
+    if (const PackagePlayer* bar = flow_.bar()) renderer_.draw(*bar, assets, screen);
     if (const PackagePlayer* dialog = flow_.dialog()) renderer_.draw(*dialog, assets, screen);
     if (const PackagePlayer* chyron = flow_.chyron()) renderer_.draw(*chyron, assets, screen);
 }

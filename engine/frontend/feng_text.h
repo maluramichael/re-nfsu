@@ -1,6 +1,5 @@
 #pragma once
 // Kleine Helfer für Bildschirme, die ihre Texte im Code setzen: Objekte über ihren Namen ansprechen.
-#include <initializer_list>
 #include <string>
 
 #include "core/hash.h"
@@ -47,16 +46,6 @@ inline void forward_message(PackagePlayer& p, int object, uint32_t message) {
             const int target = r.kind == 1 ? p.package().find_guid(r.target) : -1;
             if (target >= 0) p.send(target, r.param);
         }
-    }
-}
-
-// PC_menubar.fng holds every button of every screen: keep only those whose names start like this (0x4e6ac0).
-inline void show_menubar_buttons(PackagePlayer& bar, std::initializer_list<const char*> prefixes) {
-    const std::vector<FengObject>& objs = bar.package().objects;
-    for (size_t i = 0; i < objs.size(); ++i) {
-        bool wanted = false;
-        for (const char* p : prefixes) wanted = wanted || objs[i].name.rfind(p, 0) == 0;
-        if (objs[i].parent < 0 && !wanted) bar.set_visible(int(i), false);
     }
 }
 

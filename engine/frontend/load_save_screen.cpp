@@ -50,10 +50,8 @@ void LoadSaveScreen::open(bool saving, Screen from) {
     entry_.stop();
 }
 
-void LoadSaveScreen::setup(PackagePlayer& page, PackagePlayer* menubar) {
+void LoadSaveScreen::setup(PackagePlayer& page) {
     entry_.stop();
-    // The package names its buttons with quit_tag, next_tag and back_tag.
-    if (menubar) show_menubar_buttons(*menubar, {"Quit_", "Next_", "Back_"});
     // The package fades its parts in with events sent to all objects (script "CALL" of its first object), which
     // PackagePlayer does not deliver: start "APPEAR" here, as for the controls page of the options.
     for (size_t i = 0; i < page.object_count(); ++i) page.run_script(int(i), feng_hash("APPEAR"));

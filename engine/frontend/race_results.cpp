@@ -115,7 +115,7 @@ ResultsFlow::ResultsFlow(ShowScreen show, const LanguageTable& language, const R
 void ResultsFlow::show_results() {
     page_ = Page::Results;
     shown_for_ = 0;
-    screen_ = show_("PostRaceResults.fng");
+    open_screen("PostRaceResults.fng");
     const bool tournament = run_ && run_->is_tournament();
     fill_post_race_results(
         *screen_, tournament ? tournament_rows(*run_, false) : race_result_rows(sim_, run_, language_, player_),
@@ -128,7 +128,7 @@ void ResultsFlow::show_drag_stats(size_t racer) {
     shown_for_ = 0;
     stats_racer_ = racer;
     const DragStats s = race_drag_stats(sim_, run_, racer, player_);
-    screen_ = show_("PostRaceStats.fng");
+    open_screen("PostRaceStats.fng");
     fill_drag_stats(*screen_, s);
     log_line("Rennen: Statistik %s %s, Höchsttempo %d km/h, %d von %d Schaltungen perfekt",
              sim_.racer(racer).car.c_str(), s.time.c_str(), s.top_speed_kmh, s.perfect, s.shifts);
@@ -137,7 +137,7 @@ void ResultsFlow::show_drag_stats(size_t racer) {
 void ResultsFlow::show_standings() {
     page_ = Page::Standings;
     shown_for_ = 0;
-    screen_ = show_("PostRaceResults.fng");
+    open_screen("PostRaceResults.fng");
     fill_post_race_results(*screen_, tournament_rows(*run_, true), language_);
     log_line("Karriere: Gesamtwertung nach Etappe %d von %d", run_->stage_index() + 1, run_->stage_count());
 }
@@ -146,7 +146,7 @@ void ResultsFlow::show_menu() {
     page_ = Page::Menu;
     shown_for_ = 0;
     buttons_ = post_race_buttons(*run_);
-    screen_ = show_("PostRaceMenu.fng");
+    open_screen("PostRaceMenu.fng");
     fill_post_race_menu(*screen_, buttons_);
     log_line("Karriere: Menü nach dem Rennen (%u Knöpfe)", unsigned(buttons_.size()));
 }
@@ -160,7 +160,7 @@ void ResultsFlow::show_style() {
     shown_for_ = 0;
     style_shown_ = 0;
     style_clock_ = 0;
-    screen_ = show_("StyleAnimator.fng");
+    open_screen("StyleAnimator.fng");
     fill_style_animator(*screen_, style_, style_shown_, player_);
     log_line("Rennen: Style-Punkte %d x %d, %u Posten", style_.sum(), style_.multiplier, unsigned(style_.rows.size()));
 }
@@ -169,7 +169,7 @@ void ResultsFlow::show_reward(size_t index) {
     page_ = Page::Reward;
     shown_for_ = 0;
     reward_ = index;
-    screen_ = show_("RewardPopup.fng");
+    open_screen("RewardPopup.fng");
     fill_reward_popup(*screen_, style_.unlocked[index], language_);
     log_line("Rennen: Style-Belohnung %u von %u", unsigned(index + 1), unsigned(style_.unlocked.size()));
 }
@@ -203,7 +203,55 @@ std::optional<ResultsExit> ResultsFlow::choose(PostRaceAction action) {
     return std::nullopt;
 }
 
+void ResultsFlow::open_screen(const std::string& package) {
+    screen_ = show_(package);
+    make_bar();
+}
+
+void ResultsFlow::make_bar() {
+    bar_ = screen_ ? MenuBar::for_screen(bar_package_, *screen_) : nullptr;
+}
+
+std::optional<ResultsExit> ResultsFlow::answer(const ResultsKeys& keys) {
+    if (keys.left) choose_answer(*question_, MenuKey::Left);
+    if (keys.right) choose_answer(*question_, MenuKey::Right);
+    if (!keys.accept && !keys.back) return std::nullopt;
+    const bool quit = keys.accept && answer_is_ok(*question_);
+    question_.reset();
+    return quit ? std::optional(ResultsExit::Quit) : std::nullopt;
+}
+
+ResultsKeys ResultsFlow::point(const MenuPointer& pointer, const std::vector<Font>* fonts) {
+    ResultsKeys keys;
+    if (!screen_ || (!pointer.moved && !pointer.clicked)) return keys;
+    const MenuMouse mouse(pointer, fonts, &language_);
+    if (bar_ && !question_) {
+        if (const std::optional<BarAction> action = bar_->point(mouse)) {
+            if (!pointer.clicked) return keys;
+            keys.back = action == BarAction::Back;
+            keys.accept = action == BarAction::Next;
+            if (action == BarAction::Quit && question_package_) question_ = quit_question(*question_package_);
+            return keys;
+        }
+    }
+    PackagePlayer& front = question_ ? *question_ : *screen_;
+    if (question_ || page_ == Page::Menu) {
+        const int button = mouse.button(front);
+        if (button >= 0) front.set_focus(button);
+        keys.accept = pointer.clicked && button >= 0;
+        return keys;
+    }
+    if (!pointer.clicked) return keys;
+    const std::optional<MenuKey> arrow = mouse.arrow(front);
+    keys.left = arrow == MenuKey::Left;
+    keys.right = arrow == MenuKey::Right;
+    // Pages without NEXT in the bar (statistics, reward) go on with a click anywhere else.
+    keys.accept = !arrow && !(bar_ && bar_->has(BarAction::Next));
+    return keys;
+}
+
 std::optional<ResultsExit> ResultsFlow::update(const ResultsKeys& keys, float dt) {
+    if (question_) return answer(keys);
     shown_for_ += dt;
     const bool pilot = auto_advance_ > 0 && shown_for_ > auto_advance_;
     if (page_ == Page::Style) {

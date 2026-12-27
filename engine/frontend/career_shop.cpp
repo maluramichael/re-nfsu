@@ -43,6 +43,13 @@ void CareerShop::move_level(int step) {
     note_.clear();
 }
 
+void CareerShop::look_at(int row, int level) {
+    if (!career_) return;
+    row_ = std::clamp(row, 0, 8);
+    level_ = std::clamp(level, 0, kUpgradeLevels);
+    note_.clear();
+}
+
 bool CareerShop::accept() {
     if (!career_) return false;
     const int before = career_->levels()[size_t(path())];

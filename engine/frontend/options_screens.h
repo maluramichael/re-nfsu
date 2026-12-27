@@ -16,6 +16,7 @@
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
 #include "frontend/menu_key.h"
+#include "frontend/menu_mouse.h"
 #include "frontend/screen.h"
 #include "frontend/trax_screen.h"
 
@@ -68,6 +69,9 @@ public:
     void setup(Screen screen, PackagePlayer& player, const LanguageTable& language);
     // Taste: Zielbildschirm (auch derselbe, dann wird neu geladen) oder nullopt.
     std::optional<Screen> press(Screen screen, MenuKey key, PackagePlayer& player, const LanguageTable& language);
+    // Mouse: the entry or row under the pointer is selected; for a click the key that does the same.
+    std::optional<MenuKey> point(Screen screen, const MenuMouse& mouse, PackagePlayer& player,
+                                 const LanguageTable& language);
     // Meldung für GenericOKDialogMedium.fng.
     std::optional<uint32_t> take_dialog();
     OptionsChanges take_changes();
@@ -135,6 +139,10 @@ private:
     void focus_row(PackagePlayer& player, int row);
     void setup_controls(PackagePlayer& player);
     void show_controls(PackagePlayer& player);
+    void select_entry(PackagePlayer& player, int entry);
+    std::optional<MenuKey> point_selector(const MenuMouse& mouse, PackagePlayer& player);
+    std::optional<MenuKey> point_list(const MenuMouse& mouse, PackagePlayer& player, const LanguageTable& language);
+    std::optional<MenuKey> point_controls(const MenuMouse& mouse, PackagePlayer& player);
     std::optional<Screen> press_selector(MenuKey key, PackagePlayer& player);
     std::optional<Screen> press_list(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     std::optional<Screen> press_trax(MenuKey key, PackagePlayer& player, const LanguageTable& language);

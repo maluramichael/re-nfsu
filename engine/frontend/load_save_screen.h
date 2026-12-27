@@ -36,7 +36,7 @@ public:
     Screen from() const { return from_; }
     int selected() const { return slot_; }
 
-    void setup(PackagePlayer& page, PackagePlayer* menubar);
+    void setup(PackagePlayer& page);
     void move(int dy, PackagePlayer& page);
     void cursor(int dx, PackagePlayer& page);
     Outcome accept(PackagePlayer& page);

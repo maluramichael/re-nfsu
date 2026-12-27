@@ -61,6 +61,7 @@ public:
     uint32_t briefing_event() const { return briefing_event_; }
     uint32_t map_event() const;  // gewähltes Event der Karte, 0 = keins
     const CareerShop& shop() const { return shop_; }
+    void look_at_part(int row, int level) { shop_.look_at(row, level); }
     std::optional<CareerStart> take_start();
     bool take_save_request();  // SAVE im Knotenpunkt, neue Karriere
 

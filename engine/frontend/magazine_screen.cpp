@@ -68,6 +68,18 @@ MagazineScreen::Move MagazineScreen::move(int dx, int dy, PackagePlayer& page) {
     return result;
 }
 
+std::optional<MenuKey> MagazineScreen::point(const MenuMouse& mouse, PackagePlayer& page) {
+    for (int i = 0; i < kCells; ++i) {
+        if (!mouse.over(page, numbered("MagThumb", i + 1))) continue;
+        if (i != cell_) {
+            cell_ = i;
+            show(page);
+        }
+        return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
+    }
+    return mouse.clicked() ? mouse.arrow(page) : std::nullopt;
+}
+
 void MagazineScreen::show(PackagePlayer& page) const {
     for (int i = 0; i < kCells; ++i) {
         const int slot = first_ + i, n = i + 1;

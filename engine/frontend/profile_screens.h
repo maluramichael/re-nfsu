@@ -5,9 +5,11 @@
 // docs/frontend/spielerprofile.md Abschnitt "Spielerprofile".
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "frontend/feng_player.h"
+#include "frontend/menu_mouse.h"
 #include "frontend/text_entry.h"
 
 namespace nfsu {
@@ -36,8 +38,10 @@ public:
     const GameOptions* options() const;  // of the loaded profile, nullptr without one
 
     // Paket frisch geladen: Liste füllen, Auswahl auf das erste Profil, ohne Profile auf NEW DRIVER PROFILE.
-    void setup(PackagePlayer& page, PackagePlayer* menubar);
+    void setup(PackagePlayer& page);
     void move(int dy, PackagePlayer& page);
+    // Mouse: row under the pointer selected; for a click the key that does the same. Not while typing a name.
+    std::optional<MenuKey> point(const MenuMouse& mouse, PackagePlayer& page);
     void cursor(int dx, PackagePlayer& page);
     Outcome accept(PackagePlayer& page);
     Outcome type(char c, PackagePlayer& page);

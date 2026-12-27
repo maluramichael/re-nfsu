@@ -154,13 +154,36 @@ std::vector<std::u16string> wrap(const std::vector<std::u16string>& lines, const
     return out;
 }
 
+const Font* font_of(const PackagePlayer& player, int i, const std::vector<Font>* fonts) {
+    const FengObject& o = player.package().objects[size_t(i)];
+    if (o.resource < 0 || size_t(o.resource) >= player.package().resources.size() || !fonts) return nullptr;
+    return find_font(*fonts, player.package().resources[size_t(o.resource)].name_hash);
+}
+
+std::vector<std::u16string> text_lines(const PackagePlayer& player, int i, const Font& font,
+                                       const LanguageTable* language) {
+    const FengObject& o = player.package().objects[size_t(i)];
+    return wrap(split_lines(object_text(o, player.state(size_t(i)), language)), font, float(o.max_width));
+}
+
+// Justification FUN_004f48b0: bit 0 x - width / 2, bit 1 x - width, bit 2 y - height / 2, bit 3 y - height.
+float line_left(const FengObject& o, float width) {
+    return (o.justification & 1) ? -0.5f * width : (o.justification & 2) ? -width : 0.0f;
+}
+
+float text_height(const FengObject& o, const Font& font, size_t lines) {
+    return float(lines) * font.line_height + float(lines - 1) * float(o.leading);
+}
+
+float text_top(const FengObject& o, float height) {
+    return (o.justification & 4) ? -0.5f * height : (o.justification & 8) ? -height : 0.0f;
+}
+
 void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, const FengAssets& a,
                   const ScreenRect& screen, std::vector<Quad>& out) {
     const FengObject& o = player.package().objects[i];
     const ObjectState& st = player.state(i);
-    if (o.resource < 0 || size_t(o.resource) >= player.package().resources.size() || !a.fonts) return;
-    const Resource& r = player.package().resources[o.resource];
-    const Font* font = find_font(*a.fonts, r.name_hash);
+    const Font* font = font_of(player, i, a.fonts);
     if (!font) return;
     GfxTexture* tex = a.textures->find(font->texture_hash);
     uint32_t tex_w = 0, tex_h = 0;
@@ -168,18 +191,14 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
     if (tex_w == 0 || tex_h == 0) return;
     const float tw = float(tex_w), th = float(tex_h);
 
-    const std::vector<std::u16string> lines =
-        wrap(split_lines(object_text(o, st, a.language)), *font, float(o.max_width));
+    const std::vector<std::u16string> lines = text_lines(player, i, *font, a.language);
     const float step = font->line_height + float(o.leading);
-    const float total = float(lines.size()) * font->line_height + float(lines.size() - 1) * float(o.leading);
-    // Ausrichtung FUN_004f48b0: Bit 0 x - Breite / 2, Bit 1 x - Breite, Bit 2 y - Höhe / 2, Bit 3 y - Höhe.
-    float y = (o.justification & 4) ? -0.5f * total : (o.justification & 8) ? -total : 0.0f;
+    float y = text_top(o, text_height(o, *font, lines.size()));
     const float sx = st.data.f(data_offset::Size), sy = st.data.f(data_offset::Size + 1);
     const Color color = to_d3d(w.color);
     const Mapper m(w, screen);
     for (const std::u16string& line : lines) {
-        const float lw = font->line_width(line);
-        float x = (o.justification & 1) ? -0.5f * lw : (o.justification & 2) ? -lw : 0.0f;
+        float x = line_left(o, font->line_width(line));
         for (char16_t c : line) {
             const Glyph* g = font->find(c);
             if (!g) continue;
@@ -213,6 +232,22 @@ std::u16string object_text(const FengObject& object, const ObjectState& state, c
     return object.text;
 }
 
+std::optional<TextBox> text_box(const PackagePlayer& player, int object, const std::vector<Font>* fonts,
+                                const LanguageTable* language) {
+    const Font* font = font_of(player, object, fonts);
+    if (!font) return std::nullopt;
+    const FengObject& o = player.package().objects[size_t(object)];
+    const ObjectData& d = player.state(size_t(object)).data;
+    const std::vector<std::u16string> lines = text_lines(player, object, *font, language);
+    float width = 0;
+    for (const std::u16string& line : lines) width = std::max(width, font->line_width(line));
+    if (width <= 0) return std::nullopt;
+    const float height = text_height(o, *font, lines.size());
+    const float sx = d.f(data_offset::Size), sy = d.f(data_offset::Size + 1);
+    const float x = line_left(o, width), y = text_top(o, height);
+    return TextBox{x * sx, y * sy, (x + width) * sx, (y + height) * sy};
+}
+
 FengRenderer::FengRenderer(GfxDevice* device) : device_(device) {}
 #if !NFSU_D3D9
 FengRenderer::~FengRenderer() = default;
@@ -241,6 +276,19 @@ void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, c
     });
 
     draw_items(items, screen);
+}
+
+void FengRenderer::draw_image(GfxTexture* texture, float x, float y, float width, float height,
+                              const ScreenRect& screen) {
+    const Mapper m(WorldTransform(), screen);
+    const Color white = color_argb(255, 255, 255, 255);
+    Quad q;
+    q.texture = texture;
+    m.put(q.v[0], x, y, white, 0, 0);
+    m.put(q.v[1], x + width, y, white, 1, 0);
+    m.put(q.v[2], x + width, y + height, white, 1, 1);
+    m.put(q.v[3], x, y + height, white, 0, 1);
+    draw_items({DrawItem{0, 0, {q}}}, screen);
 }
 
 }  // namespace nfsu::frontend

@@ -21,6 +21,8 @@ public:
     void open(Career& career, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);
     void move_row(int step);    // Pfad wählen
     void move_level(int step);  // Stufe 0..3 ansehen
+    void look_at(int row, int level);
+    int row() const { return row_; }
     // Gewählte Stufe kaufen oder einbauen; true, wenn sich die Karriere geändert hat.
     bool accept();
     void show(PackagePlayer& player, PackagePlayer* garage);

@@ -102,6 +102,7 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     flow_ =
         std::make_unique<frontend::ResultsFlow>([&hud](const std::string& package) { return hud.show_screen(package); },
                                                 hud.language(), sim, run, player_name(ctx));
+    flow_->set_bar(hud.package("PC_menubar.fng"), hud.package("GenericDialog.fng"));
     // -event-id ohne Tastatur: die Seiten laufen allein weiter.
     if (career_direct(ctx.options) && ctx.options.autodrive) flow_->set_auto_advance(kDirectPage);
     // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00).
@@ -154,6 +155,8 @@ std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, f
         case frontend::ResultsExit::RunStage:
             if (!ctx_.career) break;
             return career_race_request(*ctx_.career);
+        case frontend::ResultsExit::Quit:
+            return ModeRequest{"quit", "", false, false};
         case frontend::ResultsExit::Menu:
             break;
     }

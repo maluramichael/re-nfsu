@@ -17,6 +17,7 @@
 #include "assets/style_rewards.h"
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
+#include "frontend/menu_mouse.h"
 #include "game/car_trade.h"
 #include "game/livery_shop.h"
 #include "game/parts_shop.h"
@@ -62,6 +63,14 @@ public:
     void show_frame(PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language) const;
 
     void move(int dx, int dy);
+    // Mouse: what a click on the page does. changed: something was selected without a key, show the page again.
+    struct Click {
+        std::optional<MenuKey> key;
+        bool changed = false;
+    };
+    Click point(const MenuMouse& mouse, const PackagePlayer& page);
+    // The key "C" does something on this page.
+    bool has_extra() const;
     // Taste "C": Farbgruppe wechseln, Vinyl färben, Aufkleber schwarz oder weiß, in CUSTOMIZE RIDE am Knoten
     // "Change to stock".
     Result extra();
@@ -178,6 +187,10 @@ private:
     Result open_layout(const Page& page);
     Result pop_to(Kind kind);
     void livery_move(int dx, int dy);
+    void step_finish(int step);
+    static constexpr int kColourFields = 60;  // ColorElement_1..60 in PC_ColorPicker
+    std::array<const ShopItem*, kColourFields + 1> colour_fields() const;
+    Click point_paint(const MenuMouse& mouse, const PackagePlayer& page);
     CarPartChoices livery_preview() const;
     const std::vector<DecalBrand>& brands() const;
     const CarPart* decal_at(size_t index) const;  // nullptr = "Remove Decal"

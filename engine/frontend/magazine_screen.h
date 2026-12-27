@@ -4,8 +4,10 @@
 // (FrontEndFlow::open_cover).
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "frontend/feng_player.h"
+#include "frontend/menu_mouse.h"
 #include "game/magazines.h"
 
 namespace nfsu {
@@ -24,6 +26,8 @@ public:
     void open(const Career* career, PackagePlayer& page);
     // Pfeiltaste; bei Moved klingt der Pfeil, bei Refused (rechts oder unten am Listenende) der Ablehnton.
     Move move(int dx, int dy, PackagePlayer& page);
+    // Mouse: magazine under the pointer selected; for a click the key that does the same.
+    std::optional<MenuKey> point(const MenuMouse& mouse, PackagePlayer& page);
     // Das gewählte Magazin ist gewonnen.
     bool selected_owned() const;
     int selected() const { return first_ + cell_; }  // gewählter Platz

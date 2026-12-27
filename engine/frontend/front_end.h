@@ -31,15 +31,19 @@ public:
 
     // Flanken der Tasten aus dem Fensterzustand (Window::key_down meldet nur gedrückt/nicht gedrückt), bei der
     // Namenseingabe die getippten Zeichen.
-    void handle_input(Window& window) { poll_front_end(input_, window, flow_); }
+    // Mouse: the pointer of the window on screen, the rectangle draw() got last.
+    void handle_input(Window& window);
     void press(MenuKey key) { flow_.press(key); }
     void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
     // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).
     void draw(const ScreenRect& screen);
+    // Pointer of the menu, above everything else.
+    void draw_pointer(const MenuPointer& pointer, const ScreenRect& screen);
     // Titelseite: ihr Hintergrund liegt hinter dem 3D-Auto, also vor der Szene zeichnen.
     void draw_behind(const ScreenRect& screen);
 
     std::optional<RaceRequest> take_race_request() { return flow_.take_race_request(); }
+    const MenuPointer& pointer() const { return pointer_; }
     const FrontEndFlow& flow() const { return flow_; }
     FrontEndFlow& flow() { return flow_; }
 
@@ -50,6 +54,8 @@ private:
     FrontEndFlow flow_;
     FengRenderer renderer_;
     MenuInput input_;
+    ScreenRect screen_;  // of the last draw
+    MenuPointer pointer_;
 };
 
 }  // namespace nfsu::frontend

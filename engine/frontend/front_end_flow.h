@@ -14,7 +14,9 @@
 #include "frontend/language.h"
 #include "frontend/load_save_screen.h"
 #include "frontend/magazine_screen.h"
+#include "frontend/menu_bar.h"
 #include "frontend/menu_key.h"
+#include "frontend/menu_mouse.h"
 #include "frontend/options_screens.h"
 #include "frontend/profile_screens.h"
 #include "frontend/rank_screen.h"
@@ -69,6 +71,9 @@ public:
     static FrontEndFlow load(const std::string& data_dir, const std::string& language = "English");
 
     void press(MenuKey key);
+    // Mouse, once per frame. A moving pointer selects, a click does what the key for it would do (press).
+    // fonts: to measure the texts that are buttons.
+    void point(const MenuPointer& pointer, const std::vector<Font>* fonts);
     // Anzahl der Tasten bisher (Leerlauf der Kamera, scene/fe_scene.h FeIdleOrbit).
     unsigned presses() const { return presses_; }
     void update(float dt_ms);
@@ -81,6 +86,8 @@ public:
     const PackagePlayer* background() const { return background_.get(); }
     // Zweites Hintergrundpaket darüber (Leiste der Garage) oder nullptr.
     const PackagePlayer* middle() const { return middle_.get(); }
+    // Bar with BACK, NEXT and QUIT (menu_bar.h) or nullptr.
+    const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
     // Meldungsfenster über dem Bildschirm oder nullptr. Meldungen (GenericOKDialogMedium.fng, GenericOKDialog.fng)
     // schließen Annehmen und Zurück; Rückfragen mit zwei Knöpfen (GenericDialog.fng) wählen links und rechts.
     const PackagePlayer* dialog() const { return dialog_.get(); }
@@ -194,6 +201,13 @@ public:
 
 private:
     void show(Screen screen);
+    void setup_bar();
+    void press_bar(BarAction action);
+    void point_dialog(const MenuMouse& mouse);
+    std::optional<MenuKey> point_screen(const MenuMouse& mouse);
+    std::optional<MenuKey> point_buttons(const MenuMouse& mouse);
+    void point_parts(const MenuMouse& mouse);
+    void ask_quit();
     void cue_speech(const std::string& package);
     bool in_career() const;
     void setup_mode_select();
@@ -247,6 +261,7 @@ private:
     std::unique_ptr<PackagePlayer> background_;
     std::unique_ptr<PackagePlayer> middle_;
     std::unique_ptr<PackagePlayer> dialog_;
+    std::unique_ptr<MenuBar> bar_;
     unsigned presses_ = 0;
     Screen screen_ = Screen::MainMenu;
     RaceMode mode_ = RaceMode::Circuit;

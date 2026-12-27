@@ -15,7 +15,6 @@ namespace {
 constexpr uint32_t kApplyPaint = 0x1a99a17f;  // "Apply this Paint?"
 constexpr uint32_t kBuyLevel2 = 0x8b02a985;   // "Buy Level 2 Paints ?"
 constexpr uint32_t kBuyLevel3 = 0x77447e66;   // "Buy Level 3 Paints ?"
-constexpr int kColourFields = 60;             // ColorElement_1..60 in PC_ColorPicker
 // Überschrift der Farbwahl je Bereich (PaintArea, 0x4d7a30).
 constexpr uint32_t kAreaHeadings[kPaintAreas] = {0xdc339c44, 0xf1bd5749, 0xdb8099eb,
                                                  0x343216e4, 0x9374c3e5, 0xa6343aec};
@@ -129,8 +128,39 @@ void GarageScreens::show_paint(PackagePlayer& page, const LanguageTable& languag
     show_colour_levels(page);
 }
 
-// Die Farben auf ihren Feldern, der Rahmen auf der markierten.
-void GarageScreens::show_colour_fields(PackagePlayer& page) const {
+// 0x4dc3f0 knows the arrows around the colour and the two of the colour group. A click on a field of the table is an
+// addition of ours.
+GarageScreens::Click GarageScreens::point_paint(const MenuMouse& mouse, const PackagePlayer& page) {
+    constexpr struct {
+        const char* object;
+        MenuKey key;
+    } kTargets[] = {{"Colorpick_Arrow_L", MenuKey::Left},
+                    {"Colorpick_Arrow_R", MenuKey::Right},
+                    {"Colorpick_Arrow_UP", MenuKey::Up},
+                    {"Colorpick_Arrow_DOWN", MenuKey::Down},
+                    {"color_select_button", MenuKey::Accept}};
+    Click c;
+    for (const auto& t : kTargets)
+        if (mouse.over(page, t.object)) c.key = t.key;
+    if (c.key) return c;
+    const bool left = mouse.over(page, "Materialpick_Arrow_L(95)");
+    if (left || mouse.over(page, "Materialpick_Arrow_R")) {
+        step_finish(left ? -1 : 1);
+        c.changed = true;
+        return c;
+    }
+    const auto on_field = colour_fields();
+    for (size_t f = 1; f < on_field.size(); ++f) {
+        if (!on_field[f] || !mouse.over(page, "ColorElement_" + std::to_string(f))) continue;
+        pages_.back().index = size_t(on_field[f] - items().data());
+        c.changed = true;
+        break;
+    }
+    return c;
+}
+
+// The colour on each field of the table, nullptr for the free ones.
+std::array<const ShopItem*, GarageScreens::kColourFields + 1> GarageScreens::colour_fields() const {
     std::array<int, 4> used{};
     std::array<const ShopItem*, kColourFields + 1> on_field{};
     for (const ShopItem& item : items()) {
@@ -138,6 +168,12 @@ void GarageScreens::show_colour_fields(PackagePlayer& page) const {
         const int field = first_field(level) + used[size_t(level)]++;
         if (field <= kColourFields) on_field[size_t(field)] = &item;
     }
+    return on_field;
+}
+
+// Die Farben auf ihren Feldern, der Rahmen auf der markierten.
+void GarageScreens::show_colour_fields(PackagePlayer& page) const {
+    const auto on_field = colour_fields();
     for (int f = 1; f <= kColourFields; ++f) {
         const ShopItem* item = on_field[size_t(f)];
         const int o = find_named(page, "ColorElement_" + std::to_string(f));

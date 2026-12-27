@@ -41,14 +41,11 @@ const GameOptions* ProfileScreens::options() const {
     return has_profile() ? &profiles_->options() : nullptr;
 }
 
-void ProfileScreens::setup(PackagePlayer& page, PackagePlayer* menubar) {
+void ProfileScreens::setup(PackagePlayer& page) {
     entry_.stop();
     index_ = top_ = 0;
     highlighted_ = 0;
     show_named(page, "help", false);
-    // Leiste: Das Paket nennt seine Knöpfe über quit_tag, next_tag und DeleteProfile_tag (0x4e6ac0 blendet die
-    // übrigen Einträge aus).
-    if (menubar) show_menubar_buttons(*menubar, {"Quit_", "Next_", "DeleteProfile_"});
     show(page);
     select(page, !profiles_ || profiles_->names().empty());
 }
@@ -100,6 +97,25 @@ void ProfileScreens::move(int dy, PackagePlayer& page) {
     }
     show(page);
     select(page, false);
+}
+
+std::optional<MenuKey> ProfileScreens::point(const MenuMouse& mouse, PackagePlayer& page) {
+    if (!profiles_ || entry_.active()) return std::nullopt;
+    const std::optional<MenuKey> click = mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
+    if (mouse.over(page, "NewProfile")) {
+        if (!on_new_) select(page, true);
+        return click;
+    }
+    for (int row = 1; row <= kRows; ++row) {
+        const size_t index = top_ + size_t(row) - 1;
+        if (index >= profiles_->names().size() || !mouse.over(page, bar_name(row))) continue;
+        if (on_new_ || index != index_) {
+            index_ = index;
+            select(page, false);
+        }
+        return click;
+    }
+    return mouse.clicked() ? mouse.arrow(page) : std::nullopt;
 }
 
 void ProfileScreens::show_entry(PackagePlayer& page) {

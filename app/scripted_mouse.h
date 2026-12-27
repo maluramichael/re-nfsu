@@ -1,0 +1,28 @@
+#pragma once
+// Mouse in -keys: "mouse:X:Y" moves the pointer, "click:X:Y" also presses. X and Y count on the menu screen, 640 x 480
+// with the origin in the middle, as in the FEng packages.
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+#include "core/log.h"
+#include "gfx/viewport.h"
+#include "platform/window.h"
+
+namespace nfsu::app {
+
+inline bool press_scripted_mouse(Window& window, const std::string& key, const ScreenRect& screen) {
+    const bool click = key.compare(0, 6, "click:") == 0;
+    if (!click && key.compare(0, 6, "mouse:") != 0) return false;
+    float x = 0, y = 0;
+    if (std::sscanf(key.c_str() + 6, "%f:%f", &x, &y) != 2) {
+        log_line("-keys: '%s' is not %.5s:X:Y", key.c_str(), key.c_str());
+        return true;
+    }
+    log_line("-keys: %s", key.c_str());
+    window.inject_mouse(int(std::floor(screen.x + (x + 320.0f) * screen.w / float(kVirtualWidth))),
+                        int(std::floor(screen.y + (y + 240.0f) * screen.h / float(kVirtualHeight))), click);
+    return true;
+}
+
+}  // namespace nfsu::app

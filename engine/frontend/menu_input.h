@@ -1,6 +1,6 @@
 #pragma once
 // Menütasten aus dem Tastaturzustand (Window::key_down meldet nur gedrückt oder nicht): Flanken von Pfeilen, Enter,
-// Rücktaste, C, D, Q und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
+// Rücktaste, C, Z, D, Q und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
 // poll_front_end setzt für das Hauptmenü Namenseingabe und Escape (wie Zurück) darauf.
 #include "platform/os.h"
 
@@ -69,7 +69,7 @@ public:
             keys_[i] = down;
             if (!edge) continue;
             used = used || i <= int(MenuKey::Back);
-            target.press(static_cast<MenuKey>(i));
+            target.press(i < kKeys - 1 ? static_cast<MenuKey>(i) : MenuKey::Customize);
         }
         const bool escape = keyboard.key_down(VK_ESCAPE);
         escaped_ = escape && !escape_;
@@ -81,10 +81,11 @@ public:
     bool escaped() const { return escaped_; }
 
 private:
-    static constexpr int kKeys = 9;
-    // In der Reihenfolge von MenuKey.
-    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C', 'D', 'Q'};
-    static_assert(int(MenuKey::Up) == 0 && int(MenuKey::Accept) == 4 && int(MenuKey::Quit) == kKeys - 1,
+    static constexpr int kKeys = 10;
+    // In der Reihenfolge von MenuKey. Last Z: PC_menubar shows it for "Default Settings" and "Change to stock", which
+    // are the same MenuKey as C here.
+    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C', 'D', 'Q', 'Z'};
+    static_assert(int(MenuKey::Up) == 0 && int(MenuKey::Accept) == 4 && int(MenuKey::Quit) == kKeys - 2,
                   "kCodes folgt MenuKey");
 
     template <class Keyboard, class Target>

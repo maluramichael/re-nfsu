@@ -20,12 +20,14 @@
 #include "movie_mode.h"
 #include "platform/window.h"
 #include "post_race.h"
+#include "scripted_mouse.h"
 
 namespace nfsu::app {
 
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir, ctx.language.name), border_(ctx.device.get()) {
     menu_.flow().set_settings(&ctx.settings);
+    ctx.window.take_mouse();  // a click from before belongs to what was there before
     ctx.window.set_escape_closes(false);  // Escape is Back in the menu, quitting only after a question
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);
@@ -72,6 +74,7 @@ void MenuMode::press_scripted(float dt) {
         menu_.flow().capture_key(parse_key_name(k.substr(4)));
         return;
     }
+    if (press_scripted_mouse(ctx_.window, k, ctx_.display.ui_rect(ctx_.device))) return;
     // Namenseingabe: "type:Alex" tippt den Namen, "escape" bricht ab.
     if (k.compare(0, 5, "type:") == 0 || k == "escape") {
         log_line("Menü: Eingabe %s", k.c_str());
@@ -366,6 +369,7 @@ void MenuMode::draw() {
     if (in_3d) draw_stage(ui, cover, wide);
     menu_.draw(ui);
     if (!wide) border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
+    if (ctx_.window.own_pointer()) menu_.draw_pointer(menu_.pointer(), ui);
 }
 
 void MenuMode::draw_tunnel_passes(CarScene& scene, const FeView& view, const CarPose& pose) {

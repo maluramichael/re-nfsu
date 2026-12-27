@@ -83,6 +83,8 @@ public:
     // Maus im Fenster einfangen und ausblenden, solange das Fenster vorn ist (Rennen läuft). Menü, Pause und
     // Ansichten lassen sie frei.
     virtual bool captures_mouse() const { return false; }
+    // The mode draws the pointer of the game itself (draw() asks Window::own_pointer), the one of the system is hidden.
+    virtual bool draws_pointer() const { return false; }
     // Nur lesen: was gerade zu sehen ist, für den Autopiloten.
     virtual void observe(autopilot::Scene& /*scene*/) const {}
 

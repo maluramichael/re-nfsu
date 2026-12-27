@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "frontend/menu_bar.h"
+#include "frontend/menu_mouse.h"
 #include "frontend/post_race_screens.h"
 #include "game/race_simulation.h"
 
@@ -41,6 +43,7 @@ enum class ResultsExit {
     Menu,        // Schnellrennen: Hauptmenü
     LeaveEvent,  // Karriere-Event abschließen oder aufgeben
     RunStage,    // die laufende Etappe fahren (run ist dafür schon vorgerückt oder zurückgesetzt)
+    Quit,        // QUIT of the bar, answered with OK: end of the program
 };
 
 class ResultsFlow {
@@ -62,6 +65,16 @@ public:
     // Etappe oder Event neu begonnen: die Punkte dieses Rennens werden nicht verbucht (0x4973d0).
     bool restarted() const { return restarted_; }
     std::optional<ResultsExit> update(const ResultsKeys& keys, float dt);
+    // Bar and "QUIT TO WINDOWS ?" of the pages; without them the pages have neither.
+    void set_bar(const FengPackage* bar, const FengPackage* question) {
+        bar_package_ = bar;
+        question_package_ = question;
+        make_bar();
+    }
+    const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
+    const PackagePlayer* question() const { return question_.get(); }
+    // Mouse: selects the button under the pointer; returns the keys that do the same as a click.
+    ResultsKeys point(const MenuPointer& pointer, const std::vector<Font>* fonts);
 
     Page page() const { return page_; }
     size_t stats_racer() const { return stats_racer_; }  // Fahrer auf der Statistikseite
@@ -70,6 +83,9 @@ public:
     int focused() const;
 
 private:
+    void open_screen(const std::string& package);
+    void make_bar();
+    std::optional<ResultsExit> answer(const ResultsKeys& keys);
     void show_results();
     void show_drag_stats(size_t racer);
     void show_standings();
@@ -85,6 +101,10 @@ private:
     CareerRun* run_ = nullptr;  // nullptr: Schnellrennen
     std::string player_;
     PackagePlayer* screen_ = nullptr;
+    const FengPackage* bar_package_ = nullptr;
+    const FengPackage* question_package_ = nullptr;
+    std::unique_ptr<MenuBar> bar_;
+    std::unique_ptr<PackagePlayer> question_;
     Page page_ = Page::Results;
     size_t stats_racer_ = 0;
     std::vector<PostRaceButton> buttons_;

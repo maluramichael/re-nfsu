@@ -219,6 +219,35 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
+bool Window::real_mouse_counts() const {
+    return !background_mode() && !spectator_ && !ignore_mouse_;
+}
+
+void Window::mouse_at(int x, int y) {
+    // Windows reports a move also when something else changed under a resting pointer.
+    if (!mouse_.inside || x != mouse_.x || y != mouse_.y) mouse_.moved = true;
+    mouse_.x = x;
+    mouse_.y = y;
+    mouse_.inside = x >= 0 && y >= 0 && x < width_ && y < height_;
+}
+
+void Window::mouse_gone() {
+    mouse_.inside = mouse_.moved = mouse_.clicked = false;
+}
+
+void Window::inject_mouse(int x, int y, bool click) {
+    mouse_at(x, y);
+    if (click) mouse_.clicked = true;
+}
+
+void Window::set_own_pointer(bool on) {
+    if (on == own_pointer_) return;
+    own_pointer_ = on;
+    // WM_SETCURSOR only comes with the next movement.
+    if (mouse_.inside && !captured_ && !background_mode())
+        SetCursor(on ? nullptr : LoadCursor(nullptr, IDC_ARROW));
+}
+
 void Window::inject_key(int vk, bool down) {
     injected_ = true;
     handle_message(down ? WM_KEYDOWN : WM_KEYUP, WPARAM(vk), 0);
@@ -316,8 +345,24 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_SYSKEYUP:
             release_key(int(wp & 0xff));
             return 0;
+        case WM_MOUSEMOVE:
+            if (!real_mouse_counts()) return 0;
+            mouse_at(short(LOWORD(lp)), short(HIWORD(lp)));
+            if (!tracking_) {
+                TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, hwnd_, 0};
+                tracking_ = TrackMouseEvent(&track) != FALSE;
+            }
+            return 0;
+        case WM_MOUSELEAVE:
+            tracking_ = false;
+            if (real_mouse_counts()) mouse_gone();
+            return 0;
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK:
+            if (real_mouse_counts()) {
+                mouse_at(short(LOWORD(lp)), short(HIWORD(lp)));
+                mouse_.clicked = true;
+            }
             keys_[VK_LBUTTON] = true;
             return 0;
         case WM_RBUTTONDOWN:
@@ -339,7 +384,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             break;
         case WM_SETCURSOR:
             // Eingefangen: in der Zeichenfläche kein Zeiger (statt ShowCursor, dessen Zähler sich verzählen kann).
-            if (captured_ && LOWORD(lp) == HTCLIENT) {
+            if ((captured_ || own_pointer_) && LOWORD(lp) == HTCLIENT) {
                 SetCursor(nullptr);
                 return TRUE;
             }
@@ -357,6 +402,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             // Tasten nicht festhalten, deren Loslassen ein anderes Fenster bekommt (Alt nach Alt-Tab).
             for (bool& k : keys_) k = false;
             for (bool& k : stale_) k = false;
+            mouse_gone();
             update_capture();
             break;
         case WM_SIZE:

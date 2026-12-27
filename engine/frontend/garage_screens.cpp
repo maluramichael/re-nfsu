@@ -285,13 +285,61 @@ void GarageScreens::move(int dx, int dy) {
     p.index = (p.index + n + size_t(dx + dy < 0 ? -1 : 1)) % n;
 }
 
+void GarageScreens::step_finish(int step) {
+    Page& p = pages_.back();
+    const int n = int(shop_->paint_groups(p.area).size());
+    p.finish = (p.finish + step + n) % n;
+    items_valid_ = false;
+    select_installed();
+}
+
+bool GarageScreens::has_extra() const {
+    if (!shop_ || pages_.empty()) return false;
+    const Page& p = pages_.back();
+    if (p.kind == Kind::Hub) return !shop_->career_mode();
+    return p.kind == Kind::DecalBrands || p.kind == Kind::VinylLayers || (p.kind == Kind::Paint && p.vinyl_layer < 0);
+}
+
+// Lists: arrows and the selected picture, as everywhere (0x4f7d30).
+GarageScreens::Click GarageScreens::point(const MenuMouse& mouse, const PackagePlayer& page) {
+    Click c;
+    if (!shop_ || pages_.empty()) return c;
+    Page& p = pages_.back();
+    if (p.kind == Kind::TradeConfirm) {
+        for (size_t i = 0; i < 2; ++i) {
+            if (!mouse.over(page, i == 0 ? "button1" : "button2")) continue;
+            c.changed = p.index != i;
+            p.index = i;
+            if (mouse.clicked()) c.key = MenuKey::Accept;
+        }
+        return c;
+    }
+    if (!mouse.clicked()) return c;
+    if (p.kind == Kind::Paint) return point_paint(mouse, page);
+    if (p.kind == Kind::VinylLayers) {
+        if (mouse.over(page, "mouse_over_L_02")) c.key = MenuKey::Up;
+        if (mouse.over(page, "mouse_over_R_02")) c.key = MenuKey::Down;
+        if (mouse.over(page, "COLOUR_VINYL_BUTTON")) c.key = MenuKey::Customize;
+        if (!c.key) c.key = mouse.arrow(page);
+        for (int layer = 0; layer < kVinylMenuLayers && !c.key; ++layer) {
+            if (!mouse.over(page, "Vinyl_Thumb_" + std::to_string(layer + 1))) continue;
+            c.changed = size_t(layer) != p.index;
+            p.index = size_t(layer);
+            if (!c.changed) c.key = MenuKey::Accept;
+            break;
+        }
+        return c;
+    }
+    c.key = mouse.arrow(page);
+    if (!c.key && mouse.over(page, "mouse_over_select")) c.key = MenuKey::Accept;
+    return c;
+}
+
 GarageScreens::Result GarageScreens::extra() {
     if (!shop_ || pages_.empty()) return Result::Stay;
     Page& p = pages_.back();
     if (p.kind == Kind::Paint && p.vinyl_layer < 0) {
-        p.finish = (p.finish + 1) % int(shop_->paint_groups(p.area).size());
-        items_valid_ = false;
-        select_installed();
+        step_finish(1);
     } else if (p.kind == Kind::DecalBrands) {
         p.black = !p.black;
     } else if (p.kind == Kind::VinylLayers) {

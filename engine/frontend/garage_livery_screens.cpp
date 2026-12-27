@@ -331,8 +331,7 @@ void GarageScreens::show_layers(PackagePlayer& page, const LanguageTable& langua
     set_named_text(page, "Vinyl_Layer", heading);
     if (const std::u16string* s = language.find(0x0645f90e)) set_named_text(page, "Vinyl_layer_heading", *s);
     const bool colourable = vinyl && vinyl_remap_colours(*vinyl) > 0;
-    for (const char* n : {"COLOUR_VINYL_BUTTON", "HelpIcon(96)", "font_arial(97)"}) show_named(page, n, colourable);
-    set_named_text(page, "HelpIcon(96)", std::string("C"));
+    show_named(page, "COLOUR_VINYL_BUTTON", colourable);
     for (const char* n : {"HelpIcon", "font_arial"}) show_named(page, n, false);
 }
 

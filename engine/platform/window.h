@@ -5,6 +5,15 @@
 
 namespace nfsu {
 
+// Mouse for the menus: position in pixels of the back buffer. moved and clicked (left button pressed, also when it was
+// released within the same frame) count since the last Window::take_mouse.
+struct MouseState {
+    int x = 0, y = 0;
+    bool inside = false;  // over the client area
+    bool moved = false;
+    bool clicked = false;
+};
+
 // Hauptfenster mit Nachrichtenschleife und Tastenzustand. Unter Windows Win32 (window_win32.cpp), sonst SDL2
 // (window_sdl.cpp, OpenGL-Fenster). Den Fenstermodus stellt app/display.cpp über
 // set_windowed/set_borderless/set_popup um (Namen wie in re-sacredgold, engine/platform/window.h dort).
@@ -40,6 +49,20 @@ public:
         out.swap(chars_);
         return out;
     }
+
+    // Mouse for the menus. Hidden and scripted runs ignore the real mouse (background mode, spectator, ignore_mouse),
+    // there only inject_mouse counts.
+    MouseState take_mouse() {
+        const MouseState m = mouse_;
+        mouse_.moved = mouse_.clicked = false;
+        return m;
+    }
+    void ignore_mouse(bool on) { ignore_mouse_ = on; }
+    // From the program (-keys mouse:x,y, tests), in pixels of the back buffer.
+    void inject_mouse(int x, int y, bool click);
+    // The menu draws its own pointer: hide the one of the system over the client area.
+    void set_own_pointer(bool on);
+    bool own_pointer() const { return own_pointer_; }
 
     // Eingaben aus dem Programm (Autopilot) wie von der Tastatur: sie gehen durch dieselbe Nachrichtenbehandlung.
     void inject_key(int virtual_key, bool down);
@@ -97,8 +120,13 @@ private:
     void handle_event(const void* sdl_event);  // SDL_Event
     void place_sdl(int x, int y, int w, int h, bool bordered);
     void refresh_size();
+    void show_system_pointer();
+    void real_mouse_at(int x, int y);
 #endif
     void update_capture();
+    bool real_mouse_counts() const;
+    void mouse_at(int x, int y);
+    void mouse_gone();
 
     HWND hwnd_ = nullptr;
     int width_ = 0;
@@ -110,10 +138,14 @@ private:
     bool released_[256] = {};  // losgelassen und noch nicht abgeholt
     bool stale_[256] = {};     // beim letzten forget_releases schon gedrückt
     void release_key(int virtual_key);
+    MouseState mouse_;
+    bool ignore_mouse_ = false;
+    bool own_pointer_ = false;
     bool escape_closes_ = true;
     bool spectator_ = false;
 #ifdef _WIN32
     bool injected_ = false;  // die Nachricht kommt gerade aus inject_*
+    bool tracking_ = false;  // WM_MOUSELEAVE is ordered
 #else
     bool focused_ = true;
     bool visible_ = true;

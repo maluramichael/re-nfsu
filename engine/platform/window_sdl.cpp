@@ -143,6 +143,47 @@ void Window::forget_releases() {
     }
 }
 
+bool Window::real_mouse_counts() const {
+    return !background_mode() && !spectator_ && !ignore_mouse_;
+}
+
+void Window::mouse_at(int x, int y) {
+    // Windows reports a move also when something else changed under a resting pointer.
+    if (!mouse_.inside || x != mouse_.x || y != mouse_.y) mouse_.moved = true;
+    mouse_.x = x;
+    mouse_.y = y;
+    mouse_.inside = x >= 0 && y >= 0 && x < width_ && y < height_;
+}
+
+void Window::mouse_gone() {
+    mouse_.inside = mouse_.moved = mouse_.clicked = false;
+}
+
+void Window::inject_mouse(int x, int y, bool click) {
+    mouse_at(x, y);
+    if (click) mouse_.clicked = true;
+}
+
+void Window::set_own_pointer(bool on) {
+    own_pointer_ = on;
+    show_system_pointer();
+}
+
+// SDL counts nothing: one place decides, for the race (captured) and for the menu (own pointer).
+void Window::show_system_pointer() {
+    if (background_mode()) return;
+    const int wanted = captured_ || own_pointer_ ? SDL_DISABLE : SDL_ENABLE;
+    if (SDL_ShowCursor(SDL_QUERY) != wanted) SDL_ShowCursor(wanted);
+}
+
+void Window::real_mouse_at(int x, int y) {
+    // Events come in points of the window, the menu counts pixels of the drawable.
+    int w = 0, h = 0;
+    SDL_GetWindowSize(sdl_window(hwnd_), &w, &h);
+    if (w <= 0 || h <= 0) return;
+    mouse_at(int(std::floor((x + 0.5) * width_ / w)), int(std::floor((y + 0.5) * height_ / h)));
+}
+
 void Window::inject_key(int vk, bool down) {
     if (down) {
         keys_[vk & 0xff] = true;
@@ -181,6 +222,9 @@ void Window::handle_event(const void* ev) {
                     refresh_size();
                     update_capture();
                     break;
+                case SDL_WINDOWEVENT_LEAVE:
+                    if (real_mouse_counts()) mouse_gone();
+                    break;
                 case SDL_WINDOWEVENT_FOCUS_GAINED:
                     focused_ = true;
                     update_capture();
@@ -190,6 +234,7 @@ void Window::handle_event(const void* ev) {
                     focused_ = false;
                     for (bool& k : keys_) k = false;
                     for (bool& k : stale_) k = false;
+                    mouse_gone();
                     update_capture();
                     break;
                 default:
@@ -226,7 +271,14 @@ void Window::handle_event(const void* ev) {
             for (const char* p = e.text.text; *p; ++p)
                 if (static_cast<unsigned char>(*p) < 0x80) inject_char(*p);  // ANSI wie unter Windows
             break;
+        case SDL_MOUSEMOTION:
+            if (e.motion.windowID == id_ && real_mouse_counts()) real_mouse_at(e.motion.x, e.motion.y);
+            break;
         case SDL_MOUSEBUTTONDOWN:
+            if (e.button.windowID == id_ && e.button.button == SDL_BUTTON_LEFT && real_mouse_counts()) {
+                real_mouse_at(e.button.x, e.button.y);
+                mouse_.clicked = true;
+            }
             if (e.button.button == SDL_BUTTON_LEFT) keys_[VK_LBUTTON] = true;
             if (e.button.button == SDL_BUTTON_RIGHT) keys_[VK_RBUTTON] = true;
             break;
@@ -341,13 +393,12 @@ void Window::update_capture() {
     const bool active = capture_decision(want_capture_, background_mode(), foreground, minimized, moving_);
     if (active) {
         SDL_SetWindowGrab(win, SDL_TRUE);  // in der Zeichenfläche halten
-        if (!captured_) SDL_ShowCursor(SDL_DISABLE);
         captured_ = true;
     } else if (captured_) {
         SDL_SetWindowGrab(win, SDL_FALSE);
-        SDL_ShowCursor(SDL_ENABLE);
         captured_ = false;
     }
+    show_system_pointer();
 }
 
 void Window::show_tile(int x, int y, int w, int h) {

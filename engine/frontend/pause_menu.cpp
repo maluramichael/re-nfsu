@@ -18,15 +18,17 @@ namespace {
 constexpr uint32_t kListLabels[4] = {0xf6601088, 0x80833fc2, 0xb34993c9, 0x2086fd56};
 constexpr const char* kList = "MU_Pause_PC.fng";
 constexpr const char* kDialog = "GenericOKDialog.fng";
+constexpr const char* kQuestion = "GenericDialog.fng";
+constexpr const char* kMenubar = "PC_menubar.fng";
 
 struct PackageSource {
     const char* file;
-    const char* names[3];
+    const char* names[4];
 };
 constexpr PackageSource kSources[] = {
-    {"Global\\INGAMEB.BUN", {"MU_Pause_PC.fng", "MU_PauseOptionsSelector.fng", "MU_PauseOptions_PC.fng"}},
-    {"FrontEnd\\FrontB.lzc", {"PC_keyboard_config.fng", "PC_joypad_config.fng", nullptr}},
-    {"Global\\GLOBALB.BUN", {kDialog, nullptr, nullptr}},
+    {"Global\\INGAMEB.BUN", {"MU_Pause_PC.fng", "MU_PauseOptionsSelector.fng", "MU_PauseOptions_PC.fng", kMenubar}},
+    {"FrontEnd\\FrontB.lzc", {"PC_keyboard_config.fng", "PC_joypad_config.fng", nullptr, nullptr}},
+    {"Global\\GLOBALB.BUN", {kDialog, kQuestion, nullptr, nullptr}},
 };
 
 }  // namespace
@@ -88,6 +90,7 @@ void PauseMenu::show_list(const char* focus) {
         if (o >= 0) player_->set_label(o, kListLabels[i]);
     }
     player_->set_focus(find_named(*player_, focus));
+    bar_ = MenuBar::for_screen(&require(kMenubar), *player_);
 }
 
 void PauseMenu::show(Screen screen) {
@@ -96,10 +99,12 @@ void PauseMenu::show(Screen screen) {
     dialog_.reset();
     player_ = std::make_unique<PackagePlayer>(require(name));
     options_.setup(screen, *player_, language_);
+    bar_ = MenuBar::for_screen(&require(kMenubar), *player_);
     log_line("Pause: %s", name);
 }
 
 void PauseMenu::open_dialog(uint32_t message) {
+    quitting_ = false;
     dialog_ = std::make_unique<PackagePlayer>(require(kDialog));
     sounds_.push_back(UiSound::Dialog);
     const int text = find_named(*dialog_, "message_blurb");
@@ -109,12 +114,58 @@ void PauseMenu::open_dialog(uint32_t message) {
     dialog_->set_focus(button);
 }
 
+// QUIT of the bar: "QUIT TO WINDOWS ?" with Cancel chosen (0x4e7320).
+void PauseMenu::ask_quit() {
+    dialog_ = quit_question(require(kQuestion));
+    quitting_ = true;
+    sounds_.push_back(UiSound::Dialog);
+}
+
+void PauseMenu::press_dialog(MenuKey key) {
+    if (quitting_ && choose_answer(*dialog_, key)) {
+        sounds_.push_back(static_cast<UiSound>(key));
+        return;
+    }
+    if (key != MenuKey::Accept && key != MenuKey::Back) return;
+    if (quitting_ && key == MenuKey::Accept && answer_is_ok(*dialog_)) action_ = PauseAction::Quit;
+    quitting_ = false;
+    dialog_.reset();
+    sounds_.push_back(key == MenuKey::Accept ? UiSound::Select : UiSound::Back);
+}
+
+void PauseMenu::press_bar(BarAction action) {
+    if (action == BarAction::Back) press(MenuKey::Back);
+    if (action == BarAction::Quit && !dialog_ && !capturing()) ask_quit();
+    if (action == BarAction::Extra && !dialog_) press(MenuKey::Customize);
+}
+
+void PauseMenu::point(const MenuPointer& pointer, const std::vector<Font>* fonts) {
+    if (!pointer.moved && !pointer.clicked) return;
+    const MenuMouse mouse(pointer, fonts, &language_);
+    if (bar_) {
+        if (const std::optional<BarAction> action = bar_->point(mouse)) {
+            if (pointer.clicked) press_bar(*action);
+            return;
+        }
+    }
+    if (!dialog_ && screen_) {
+        if (const std::optional<MenuKey> key = options_.point(*screen_, mouse, *player_, language_)) press(*key);
+        return;
+    }
+    PackagePlayer& front = dialog_ ? *dialog_ : *player_;
+    const int button = mouse.button(front);
+    if (button < 0) return;
+    front.set_focus(button);
+    if (pointer.clicked) press(MenuKey::Accept);
+}
+
 void PauseMenu::press(MenuKey key) {
     if (dialog_) {
-        if (key == MenuKey::Accept || key == MenuKey::Back) {
-            dialog_.reset();
-            sounds_.push_back(key == MenuKey::Accept ? UiSound::Select : UiSound::Back);
-        }
+        press_dialog(key);
+        return;
+    }
+    if (key == MenuKey::Quit) {
+        if (bar_ && !capturing()) ask_quit();
         return;
     }
     const bool arrow = key == MenuKey::Up || key == MenuKey::Down || key == MenuKey::Left || key == MenuKey::Right;
@@ -164,6 +215,7 @@ void PauseMenu::escape() {
 }
 
 void PauseMenu::update(float dt_ms) {
+    if (bar_) bar_->update(dt_ms);
     if (dialog_) {
         dialog_->update(dt_ms);
         dialog_->take_notifications();

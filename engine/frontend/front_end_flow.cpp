@@ -255,6 +255,7 @@ void FrontEndFlow::show(Screen screen) {
     background_.reset();
     middle_.reset();
     dialog_.reset();
+    bar_.reset();
     question_ = Question::None;
     if (screen == Screen::UgMap && find_package(packages_, kUgMapBack)) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kUgMapBack));
@@ -277,11 +278,9 @@ void FrontEndFlow::show(Screen screen) {
                                                    : player_->package().find_object(kQuickRaceButton));
         show_main_description();
     } else if (screen == Screen::Profile) {
-        if (const FengPackage* bar = find_package(packages_, kMenubar)) middle_ = std::make_unique<PackagePlayer>(*bar);
-        profiles_.setup(*player_, middle_.get());
+        profiles_.setup(*player_);
     } else if (screen == Screen::LoadSave) {
-        if (const FengPackage* bar = find_package(packages_, kMenubar)) middle_ = std::make_unique<PackagePlayer>(*bar);
-        load_save_.setup(*player_, middle_.get());
+        load_save_.setup(*player_);
     } else if (screen == Screen::UgRank) {
         rank_.set_source(career_.career(), &roster_, &language_);
         rank_.open(*player_, profiles_.current_name());
@@ -334,6 +333,7 @@ void FrontEndFlow::show(Screen screen) {
         open_career_dialog();
     } else
         setup_garage_back(), show_tuning();
+    setup_bar();
     cue_speech(name);
     // Wartet ein Magazin, kommt es vor dem Knotenpunkt (0x4ab640); eine Meldung (Finale) hat Vorrang.
     if (screen == Screen::UgMenu && !dialog_ && career_.career()) {
@@ -539,8 +539,6 @@ void FrontEndFlow::press_profile(MenuKey key) {
             break;
         }
         case MenuKey::Quit:
-            if (!profiles_.typing()) open_question(Question::Quit, text_of(kQuitQuestion));
-            break;
         case MenuKey::Customize:
             break;
     }
@@ -1113,6 +1111,10 @@ void FrontEndFlow::press(MenuKey key) {
         press_dialog(key);
         return;
     }
+    if (key == MenuKey::Quit) {  // the key Q the bar shows
+        if (bar_ && bar_->has(BarAction::Quit) && !typing() && !capturing()) ask_quit();
+        return;
+    }
     if (screen_ == Screen::UgMagazineList && key != MenuKey::Back) {
         press_magazines(key);
         return;
@@ -1201,7 +1203,7 @@ void FrontEndFlow::press(MenuKey key) {
             if (screen_ == Screen::MainMenu && profiles_.has_profile())
                 open_question(Question::LogOut, text_of(kLogOutQuestion));
             else if (screen_ == Screen::MainMenu)
-                open_question(Question::Quit, text_of(kQuitQuestion));
+                ask_quit();
             else if (screen_ == Screen::ModeSelect)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::TrackSelect)
@@ -1243,13 +1245,156 @@ void FrontEndFlow::press(MenuKey key) {
             break;
         case MenuKey::Delete:
         case MenuKey::Quit:
-            break;  // nur auf der Profilseite
+            break;  // Delete: only on the profile page, Quit: above
     }
+}
+
+void FrontEndFlow::setup_bar() {
+    bar_ = MenuBar::for_screen(find_package(packages_, kMenubar), *player_);
+    if (bar_ && screen_ == Screen::Garage && !garage_.has_extra()) bar_->hide(BarAction::Extra);
+}
+
+void FrontEndFlow::ask_quit() {
+    open_question(Question::Quit, text_of(kQuitQuestion));
+}
+
+// Clicks on the bar (0x4e7320). While a window is open only its answers count (0x4e7600): NEXT is its button, BACK
+// closes it.
+void FrontEndFlow::press_bar(BarAction action) {
+    if (typing()) {
+        // NEXT takes the name that is being typed, everything else drops it.
+        type_char(action == BarAction::Next ? '\r' : '\x1b');
+        if (action != BarAction::Quit) return;
+    }
+    switch (action) {
+        case BarAction::Back:
+            press(MenuKey::Back);
+            break;
+        case BarAction::Next:
+            if (!capturing()) press(MenuKey::Accept);
+            break;
+        case BarAction::Quit:
+            if (!dialog_ && !capturing()) ask_quit();
+            break;
+        case BarAction::Extra:
+            if (!dialog_) press(MenuKey::Customize);
+            break;
+        case BarAction::DeleteProfile:
+            if (!dialog_) press(MenuKey::Delete);
+            break;
+    }
+}
+
+void FrontEndFlow::point_dialog(const MenuMouse& mouse) {
+    const int button = mouse.button(*dialog_);
+    if (button < 0) return;
+    dialog_->set_focus(button);
+    if (mouse.clicked()) press(MenuKey::Accept);
+}
+
+// Screens that are a list of buttons: the first one under the pointer gets the focus (0x4eff20).
+std::optional<MenuKey> FrontEndFlow::point_buttons(const MenuMouse& mouse) {
+    const int button = mouse.button(*player_);
+    if (button < 0) return std::nullopt;
+    if (button != player_->focus()) {
+        player_->set_focus(button);
+        on_focus_changed();
+    }
+    return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
+}
+
+// Nine paths with a field per level (our own page, career_shop.h): a click looks at that level, one on the level that
+// is already chosen takes it. The original covers the whole page with "mouse_over_select".
+void FrontEndFlow::point_parts(const MenuMouse& mouse) {
+    if (!mouse.clicked()) return;
+    const bool shop = screen_ == Screen::UgShop;
+    for (int row = 0; row < 9; ++row) {
+        for (int level = 0; level <= 3; ++level) {
+            if (!mouse.in_rect(*player_, "Upgrade_" + std::to_string(level) + "_" + std::to_string(row + 1))) continue;
+            int& tuned = levels_[size_t(kTuningPath[row])];
+            const bool chosen = shop ? career_.shop().row() == row && career_.shop().level() == level
+                                     : tuning_row_ == row && tuned == level;
+            if (shop && chosen) {
+                press(MenuKey::Accept);
+            } else if (shop) {
+                career_.look_at_part(row, level);
+                career_.move(screen_, 0, 0, *player_, background_.get(), language_);
+                cue_speech(kTuning);
+            } else {
+                tuning_row_ = row;
+                tuned = level;
+                show_tuning();
+            }
+            if (!chosen) sounds_.push_back(UiSound::Right);
+            return;
+        }
+    }
+}
+
+std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
+    switch (screen_) {
+        case Screen::Options:
+        case Screen::OptionsList:
+        case Screen::OptionsControls:
+            return options_.point(screen_, mouse, *player_, language_);
+        case Screen::Profile:
+            return profiles_.point(mouse, *player_);
+        case Screen::UgMagazineList:
+            return magazines_.point(mouse, *player_);
+        case Screen::Garage: {
+            const GarageScreens::Click click = garage_.point(mouse, *player_);
+            if (click.changed) garage_result(GarageScreens::Result::Stay);
+            return click.key;
+        }
+        case Screen::Tuning:
+        case Screen::UgShop:
+            point_parts(mouse);
+            return std::nullopt;
+        case Screen::TrackSelect:
+        case Screen::CarSelect:
+        case Screen::RideSelect:
+        case Screen::UgChooseCar:
+        case Screen::UgMap:
+        case Screen::UgRank:
+        case Screen::UgStats:
+            if (!mouse.clicked()) return std::nullopt;
+            if (const std::optional<MenuKey> arrow = mouse.arrow(*player_)) return arrow;
+            return mouse.over(*player_, "mouse_over_select") ? std::optional(MenuKey::Accept) : std::nullopt;
+        case Screen::MainMenu:
+        case Screen::ModeSelect:
+        case Screen::UgMenu:
+        case Screen::UgBriefing:
+        case Screen::UgExplained:
+        case Screen::UgMagazine:
+            return point_buttons(mouse);
+        case Screen::UgCover:
+        case Screen::Credits:
+            break;  // only the bar
+    }
+    return std::nullopt;
+}
+
+void FrontEndFlow::point(const MenuPointer& pointer, const std::vector<Font>* fonts) {
+    if (!pointer.moved && !pointer.clicked) return;
+    const MenuMouse mouse(pointer, fonts, &language_);
+    if (bar_) {
+        if (const std::optional<BarAction> action = bar_->point(mouse)) {
+            if (pointer.clicked) press_bar(*action);
+            return;
+        }
+    }
+    if (dialog_) {
+        point_dialog(mouse);
+        return;
+    }
+    if (typing() && pointer.clicked && !mouse.over(*player_, "NewProfile")) type_char('\x1b');
+    if (const std::optional<MenuKey> key = point_screen(mouse)) press(*key);
 }
 
 void FrontEndFlow::update(float dt_ms) {
     if (background_) background_->update(dt_ms);
     if (middle_) middle_->update(dt_ms);
+    if (bar_) bar_->update(dt_ms);
     if (dialog_) dialog_->update(dt_ms);
     chyron_.update(dt_ms / 1000.0f);
     player_->update(dt_ms);

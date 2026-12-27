@@ -110,6 +110,14 @@ void Hud::draw_package(const frontend::PackagePlayer& player, const ScreenRect& 
     screen_renderer_.draw(player, {&textures_, &fonts_, &language_}, screen);
 }
 
+void Hud::draw_pointer(const frontend::MenuPointer& pointer, const ScreenRect& screen) {
+    if (pointer.inside) frontend::draw_menu_pointer(screen_renderer_, textures_, pointer, screen);
+}
+
+const frontend::FengPackage* Hud::package(const std::string& name) const {
+    return frontend::find_package(packages_, name);
+}
+
 void Hud::set_car(float max_rpm, float redline_rpm) {
     GfxTexture* const fallback = textures_.find(0);
     model_->choose_tach_faces(max_rpm, redline_rpm, [&](uint32_t h) { return textures_.find(h) != fallback; });

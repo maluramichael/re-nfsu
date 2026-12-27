@@ -20,6 +20,7 @@
 #include "race_sound_input.h"
 #include "scene/world_effects.h"
 #include "scene_util.h"
+#include "scripted_mouse.h"
 
 namespace nfsu::app {
 namespace {
@@ -307,6 +308,7 @@ void RaceSession::pause() {
     pause_->open();
     pause_->set_mirror_row(!is_chase_pov(chase_->pov()));
     menu_input_.sync(ctx_.window);
+    ctx_.window.take_mouse();  // clicks during the race are not meant for the menu
     log_line("Rennen: Pause");
 }
 
@@ -324,6 +326,8 @@ void RaceSession::update_pause(float dt) {
     input_.update();
     if (menu_input_.escaped() || (!used && input_.pressed(GameAction::Pause))) pause_->escape();
     press_scripted(dt);
+    pointer_ = frontend::menu_pointer(ctx_.window.take_mouse(), ctx_.display.ui_rect(ctx_.device));
+    pause_->point(pointer_, &hud_->fonts());
     pause_->update(dt * 1000.0f);
     for (const frontend::UiSound s : pause_->take_sounds()) ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
     apply_options(pause_->take_effects());
@@ -337,6 +341,9 @@ void RaceSession::update_pause(float dt) {
             break;
         case frontend::PauseAction::Leave:
             request(request_.career ? leave_career_race(ctx_) : ModeRequest{"menu", "", false, false});
+            break;
+        case frontend::PauseAction::Quit:
+            request(ModeRequest{"quit", "", false, false});
             break;
         case frontend::PauseAction::None:
             break;
@@ -381,6 +388,8 @@ void RaceSession::press_scripted(float dt) {
             pause_->escape();
         else
             pause();
+    } else if (press_scripted_mouse(ctx_.window, k, ctx_.display.ui_rect(ctx_.device))) {
+        // done
     } else if (k.compare(0, 4, "key:") == 0) {
         pause_->capture_key(parse_key_name(k.substr(4)));
     } else if (frontend::parse_menu_key(k, key)) {
@@ -392,13 +401,14 @@ void RaceSession::press_scripted(float dt) {
 
 // Nach dem Ziel übernimmt PostRace (post_race.h).
 void RaceSession::update_results(float dt) {
-    frontend::ResultsKeys keys;
-    keys.up = key_pressed(VK_UP);
-    keys.down = key_pressed(VK_DOWN);
-    keys.left = key_pressed(VK_LEFT);
-    keys.right = key_pressed(VK_RIGHT);
-    keys.accept = key_pressed(VK_RETURN);
-    keys.back = key_pressed(VK_ESCAPE);
+    pointer_ = frontend::menu_pointer(ctx_.window.take_mouse(), ctx_.display.ui_rect(ctx_.device));
+    frontend::ResultsKeys keys = post_->point(pointer_, &hud_->fonts());
+    keys.up |= key_pressed(VK_UP);
+    keys.down |= key_pressed(VK_DOWN);
+    keys.left |= key_pressed(VK_LEFT);
+    keys.right |= key_pressed(VK_RIGHT);
+    keys.accept |= key_pressed(VK_RETURN);
+    keys.back |= key_pressed(VK_ESCAPE);
     if (keys.up) ctx_.audio.menu_sound(audio::MenuSound::Up);
     if (keys.down) ctx_.audio.menu_sound(audio::MenuSound::Down);
     if (keys.left) ctx_.audio.menu_sound(audio::MenuSound::Left);
@@ -483,7 +493,10 @@ void RaceSession::update(float dt) {
 
     if (sim_->race().racer(0).finished || sim_->race().state() == RaceState::Finished) {
         finished_for_ += dt;
-        if (finished_for_ > kFinishLinger) post_ = std::make_unique<PostRace>(ctx_, *hud_, *sim_, request_);
+        if (finished_for_ > kFinishLinger) {
+            post_ = std::make_unique<PostRace>(ctx_, *hud_, *sim_, request_);
+            ctx_.window.take_mouse();
+        }
     }
     update_hud(dt);
     update_status(dt);
@@ -776,8 +789,13 @@ void RaceSession::draw() {
     if (!(paused_ && pause_->hides_hud())) hud_->draw(ui);
     if (paused_) {
         hud_->draw_package(pause_->player(), ui);
+        if (const frontend::PackagePlayer* bar = pause_->bar()) hud_->draw_package(*bar, ui);
         if (const frontend::PackagePlayer* dialog = pause_->dialog()) hud_->draw_package(*dialog, ui);
+    } else if (post_) {
+        if (const frontend::PackagePlayer* bar = post_->flow()->bar()) hud_->draw_package(*bar, ui);
+        if (const frontend::PackagePlayer* question = post_->flow()->question()) hud_->draw_package(*question, ui);
     }
+    if (ctx_.window.own_pointer()) hud_->draw_pointer(pointer_, ui);
 }
 
 }  // namespace nfsu::app

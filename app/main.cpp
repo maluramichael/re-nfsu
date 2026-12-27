@@ -183,6 +183,8 @@ int run(int argc, char** argv) {
     Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
                   recording ? Recorder::kHeight : window.height(), unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail);
     display.open(window, device);
+    // Runs that press their keys themselves ignore the mouse of whoever sits in front.
+    window.ignore_mouse(!display.may_capture_mouse() || opt.autopilot || opt.autodrive || !opt.keys.empty());
     // nach dem Fenster: wird vor ihm zerstört
     GameAudio audio(
         window.handle(), opt.data_dir, language.name,
@@ -292,6 +294,8 @@ int run(int argc, char** argv) {
             next = mode->take_request();
         }
         audio.update();  // EA Trax: nächstes Lied, wenn eines zu Ende ist
+        window.set_own_pointer(mode->draws_pointer() && !menu_open);
+        if (menu_open) window.take_mouse();  // clicks in the internal menu do not reach the game
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse() && !menu_open);
         if (pilot && pilot->done()) {
             if (!reported)

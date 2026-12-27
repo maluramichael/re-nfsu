@@ -18,6 +18,9 @@ public:
     // Liefert den Moduswechsel, wenn die Seiten durch sind.
     std::optional<ModeRequest> update(const frontend::ResultsKeys& keys, float dt);
     const frontend::ResultsFlow* flow() const { return flow_.get(); }
+    frontend::ResultsKeys point(const frontend::MenuPointer& pointer, const std::vector<frontend::Font>* fonts) {
+        return flow_->point(pointer, fonts);
+    }
 
 private:
     Context& ctx_;

@@ -34,6 +34,7 @@ public:
         environment_.reset();
         if (scene_) scene_->release_device_objects();
     }
+    bool draws_pointer() const override { return menu_.pointer().inside; }
     void observe(autopilot::Scene& scene) const override;
 
 private:

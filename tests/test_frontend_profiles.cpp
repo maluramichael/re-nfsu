@@ -96,7 +96,7 @@ NFSU_TEST_DATA(frontend_profiles) {
           "ohne Profil beginnt das Menü mit MU_UG_NewOrLoad_PC2");
     check(focused(flow.player()) == "NewProfile" && !shown(flow.player(), "Player_DATA_01"),
           "leere Liste: NEW DRIVER PROFILE gewählt, keine Zeilen");
-    const PackagePlayer* bar = flow.middle();
+    const PackagePlayer* bar = flow.bar();
     check(bar && shown(*bar, "Quit_text") && shown(*bar, "Next_text") && shown(*bar, "DeleteProfile_text") &&
               !shown(*bar, "Back_text") && !shown(*bar, "Customize_text") && !shown(*bar, "Default_text"),
           "Leiste: Quit, Next, Delete Profile");

@@ -12,7 +12,7 @@
 
 namespace nfsu::frontend {
 
-enum class PauseAction { None, Resume, Restart, Leave };
+enum class PauseAction { None, Resume, Restart, Leave, Quit };
 
 // Was sich an den Einstellungen geändert hat und im laufenden Rennen neu gesetzt werden muss. Die Tachoeinheit liest
 // die Anzeige jedes Bild selbst.
@@ -40,12 +40,15 @@ public:
     // Rennen angehalten: Liste mit Fokus auf "Resume Race".
     void open();
     void press(MenuKey key);
+    // Mouse, once per frame (as FrontEndFlow::point).
+    void point(const MenuPointer& pointer, const std::vector<Font>* fonts);
     // Escape oder die belegte Pausetaste: eine Ebene zurück, auf der Liste geht das Rennen weiter.
     void escape();
     void update(float dt_ms);
 
     const PackagePlayer& player() const { return *player_; }
     const PackagePlayer* dialog() const { return dialog_.get(); }
+    const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
     bool in_options() const { return screen_.has_value(); }
     // Die Pakete der Tastenbelegung dunkeln nichts ab, die Anzeige läge quer darüber.
     bool hides_hud() const { return screen_ == Screen::OptionsControls; }
@@ -68,6 +71,9 @@ private:
     void show_list(const char* focus);
     void show(Screen screen);
     void open_dialog(uint32_t message);
+    void ask_quit();
+    void press_dialog(MenuKey key);
+    void press_bar(BarAction action);
     const FengPackage& require(const char* name) const;
 
     std::vector<FengPackage> packages_;
@@ -77,6 +83,8 @@ private:
     std::optional<Screen> screen_;  // nullopt: die Liste
     std::unique_ptr<PackagePlayer> player_;
     std::unique_ptr<PackagePlayer> dialog_;
+    bool quitting_ = false;  // the open window is "QUIT TO WINDOWS ?"
+    std::unique_ptr<MenuBar> bar_;
     GameOptions applied_;
     PauseAction action_ = PauseAction::None;
     std::vector<UiSound> sounds_;
