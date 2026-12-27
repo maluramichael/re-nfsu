@@ -25,7 +25,7 @@ The starting knowledge about formats, names and behaviour comes from the browser
 | One test | `.local/bin/nfsu_test.exe .local/game [name]` |
 | Before a pull request | `uv run --no-project python -I tools/check.py` (macOS and Linux: `sh tools/check.sh`) and `uv run --no-project python -I tools/check_files.py` |
 
-- Before it compiles, `tools/check_names.py` refuses two types with the same name in `engine/`.
+- Before it compiles, `tools/check_names.py` refuses two types with the same name in `engine/`, and names of Direct3D or OpenGL outside the backends of the renderer ([docs/render-backends.md](docs/render-backends.md)).
 - The test program puts itself into a job object with 4 GB per process (`NFSU_TEST_MEM_MB`, 0 turns it off). Unattended agent runs take at most 1 GB (`NFSU_TEST_MEM_MB=1024`).
 - Game data lie in `.local/game/`, a copy of your user's installation. Work trees use the one of the main work tree (`git rev-parse --git-common-dir`).
 - Tests that need game data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data drives whole races and careers and takes long (`career_all_stages_drive` alone about 6 minutes on Windows); run the tests of your module first.

@@ -30,6 +30,13 @@ class Names(unittest.TestCase):
         self.assertEqual(check_names.type_names(text), {"a::b::One", "a::b::Two", "a::b::c::Three", "a::b::Four", "Five"})
 
 
+    def test_graphics_api(self):
+        self.assertEqual(check_names.graphics_api("int a;  // IDirect3DDevice9\n/* glClear(1) */ D3DCOLOR_x glow(2);"),
+                         ["D3DCOLOR_x"])
+        self.assertEqual(check_names.graphics_api('#include "render/gl/gl_api.h"\nIDirect3DDevice9* d; glClear(GL_ZERO);'),
+                         ['#include "render/gl/', "GL_ZERO", "IDirect3DDevice9", "glClear"])
+
+
 class Sauber(unittest.TestCase):
     def test_files_finds_duplicates_in_other_files(self):
         with tempfile.TemporaryDirectory() as folder:
