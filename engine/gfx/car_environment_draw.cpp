@@ -9,7 +9,7 @@ namespace nfsu {
 CarEnvironment::CarEnvironment(GfxDevice* device) : edge_(kEdge * render::picture_scale(device->look())) {
     render::CubeTextureDesc cd;
     cd.edge = uint32_t(edge_);
-    cd.mip_levels = 1;
+    cd.mip_levels = device->look() == render::Look::Enhanced ? 0 : 1;  // the original has one level
     cd.format = render::Format::BGRA8;
     cd.render_target = true;
     cube_ = device->create_cube_texture(cd);
@@ -35,5 +35,6 @@ void CarEnvironment::render(GfxDevice* device, Vec3 eye, const Mat4& camera_view
         if (draw_world) draw_world(view, projection, face);
     }
     device->restore_state(saved);
+    if (device->look() == render::Look::Enhanced) cube_->build_levels();
 }
 }  // namespace nfsu

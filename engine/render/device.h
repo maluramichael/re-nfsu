@@ -50,6 +50,8 @@ public:
     virtual bool render_target() const = 0;
     virtual TextureData lock(CubeFace face, uint32_t level = 0, LockMode mode = LockMode::Write) = 0;
     virtual void unlock(CubeFace face, uint32_t level = 0) = 0;
+    // Render targets with a full chain of levels: makes the smaller levels from the largest one.
+    virtual void build_levels() = 0;
 };
 
 class Buffer {

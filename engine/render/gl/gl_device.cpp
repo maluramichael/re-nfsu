@@ -342,6 +342,7 @@ public:
         scissor_w_ = rt->width();
         scissor_h_ = rt->height();
         state_->set_scissor(0, 0, rt->width(), rt->height());
+        apply_alpha_test();
     }
 
     void set_viewport(const Viewport& vp) override {
@@ -483,7 +484,21 @@ public:
         state_->set_blend(d.blend.enabled, gl_blend(d.blend.src), gl_blend(d.blend.dst));
         state_->set_cull(d.cull);
         state_->set_color_mask(d.color_mask);
-        const int alpha_enabled = d.alpha_test ? 1 : 0;
+        apply_alpha_test();
+    }
+
+    // With several samples per pixel the alpha test cuts out part of a pixel (shaders/gl/prelude.ps.glsl).
+    void apply_alpha_test() {
+        if (!pipeline_) return;
+        const PipelineDesc& d = pipeline_->desc();
+        auto* color = current_target_ ? dynamic_cast<GlTexture*>(current_target_->color_texture()) : nullptr;
+        const bool partial = d.alpha_test && !d.blend.enabled && color && color->target() == GL_TEXTURE_2D_MULTISAMPLE;
+        if (partial != partial_alpha_) {
+            const GlApi& gl = state_->api();
+            partial ? gl.glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE) : gl.glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+            partial_alpha_ = partial;
+        }
+        const int alpha_enabled = partial ? 2 : d.alpha_test ? 1 : 0;
         const int alpha_func = static_cast<int>(d.alpha_func);
         const int alpha_ref = static_cast<int>(std::lround(std::clamp(d.alpha_ref, 0.0f, 1.0f) * 255.0f));
         if (builtin_.alpha_enabled != alpha_enabled || builtin_.alpha_func != alpha_func ||
@@ -1322,6 +1337,7 @@ private:
     uint64_t serial_ = 0;
     Look look_ = Look::Original;
     uint32_t max_samples_ = 1;
+    bool partial_alpha_ = false;  // GL_SAMPLE_ALPHA_TO_COVERAGE is on
     GLint max_anisotropy_ = 1;
     uint64_t frames_ = 0;
     std::array<uint64_t, size_t(GlState::Counter::Count)> prof_counters_{};
@@ -1369,6 +1385,7 @@ public:
         return {staging_.data(), int(level_pitch(format_, edge_))};
     }
     void unlock(CubeFace, uint32_t) override {}
+    void build_levels() override {}
 
 private:
     uint32_t edge_, levels_;

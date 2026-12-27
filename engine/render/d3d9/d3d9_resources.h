@@ -120,6 +120,7 @@ public:
     bool render_target() const override { return desc_.render_target; }
     TextureData lock(CubeFace face, uint32_t level = 0, LockMode mode = LockMode::Write) override;
     void unlock(CubeFace face, uint32_t level = 0) override;
+    void build_levels() override;
 
     IDirect3DCubeTexture9* texture() const { return texture_.get(); }
     ComPtr<IDirect3DSurface9> surface(CubeFace face, uint32_t level) const;

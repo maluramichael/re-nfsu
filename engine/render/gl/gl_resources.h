@@ -82,6 +82,7 @@ public:
     bool render_target() const override { return render_target_; }
     TextureData lock(CubeFace face, uint32_t level = 0, LockMode mode = LockMode::Write) override;
     void unlock(CubeFace face, uint32_t level = 0) override;
+    void build_levels() override;
 
     GLuint id() const { return id_; }
     static GLenum target(CubeFace face) { return GL_TEXTURE_CUBE_MAP_POSITIVE_X + static_cast<GLenum>(face); }

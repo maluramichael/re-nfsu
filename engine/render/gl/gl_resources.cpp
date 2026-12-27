@@ -267,6 +267,11 @@ GlCubeTexture::~GlCubeTexture() {
     }
 }
 
+void GlCubeTexture::build_levels() {
+    const TextureBindingGuard guard(gl_state(), GL_TEXTURE_CUBE_MAP, id_);
+    gl_state()->api().glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
+}
+
 TextureData GlCubeTexture::lock(CubeFace face, uint32_t level, LockMode mode) {
     const bool read_only = mode == LockMode::Read;
     if (level >= levels_) return {};

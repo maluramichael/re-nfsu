@@ -186,13 +186,19 @@ D3d9CubeTexture::~D3d9CubeTexture() {
 
 bool D3d9CubeTexture::create() {
     IDirect3DDevice9* d = context_->device.get();
-    if (FAILED(d->CreateCubeTexture(desc_.edge, desc_.mip_levels, desc_.render_target ? D3DUSAGE_RENDERTARGET : 0,
-                                    d3d_format(desc_.format), desc_.render_target ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
-                                    texture_.put(), nullptr)))
+    DWORD usage = desc_.render_target ? D3DUSAGE_RENDERTARGET : 0;
+    // The driver makes the smaller levels. One that cannot leaves the texture with its largest level.
+    if (desc_.render_target && desc_.mip_levels == 0) usage |= D3DUSAGE_AUTOGENMIPMAP;
+    if (FAILED(d->CreateCubeTexture(desc_.edge, desc_.mip_levels, usage, d3d_format(desc_.format),
+                                    desc_.render_target ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED, texture_.put(), nullptr)))
         return false;
     if (desc_.render_target)
         for (int face = 0; face < 6; ++face) d->ColorFill(surface(CubeFace(face), 0).get(), nullptr, 0);
     return true;
+}
+
+void D3d9CubeTexture::build_levels() {
+    if (texture_) texture_->GenerateMipSubLevels();
 }
 
 void D3d9CubeTexture::release() {
