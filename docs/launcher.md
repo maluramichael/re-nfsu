@@ -49,6 +49,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | Game | Track map, HUD gauges, HUD position, HUD leader board, HUD lap info, HUD score, HUD split time | `track_map`, `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info`, `hud_score`, `hud_split_time` |
 | Picture | Window mode, Alt+Enter switches to, Window size | `window` (`-window`), `fullscreen`, `width` and `height` (`-res`) |
 | Picture | Whole-number scaling, Borders around menu | `integer` (`-integer`), `borders` (`-borders`) |
+| Picture | Renderer: Automatic, Direct3D 9, OpenGL | `renderer` (`-renderer`), see [render-backends.md](render-backends.md) |
 | Sound | six volumes, 0 to 10; EA Trax play mode and songs (`module-audio.md`, easier in the game) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire`, `trax_play`, `trax_songs` |
 | Controls | per action two keys and one input of a wheel or gamepad | `bind_*` |
 | Workshop | Mode, Track, Car, Event, Laps, Opponents | `-mode`, `-track`, `-car`, `-event`, `-laps`, `-opponents` |

@@ -9,6 +9,7 @@
 //   width, height                                    Zeichenfläche im Fenster (fehlt: größtes Vielfaches von 640x480)
 //   integer    = 1 | 0                               Oberfläche ganzzahlig skalieren (gfx/viewport.h)
 //   borders    = blur | black                        Ränder um das Menü
+//   renderer   = auto | d3d9 | opengl                what draws (default auto: d3d9 on Windows, else opengl)
 //   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
 //   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
 //   multi_track = 1 | 0                              quick race with several tracks in a row (default 0)
@@ -20,6 +21,7 @@
 #include "config/game_options.h"
 #include "core/language.h"
 #include "gfx/viewport.h"
+#include "render/backend.h"
 
 namespace nfsu {
 
@@ -29,6 +31,7 @@ struct DisplaySettings {
     int width = 0, height = 0;  // 0: Vorgabe nach Monitor
     bool integer_scale = true;
     bool blur_borders = true;
+    render::Backend renderer = render::Backend::Auto;
 };
 
 struct Settings {

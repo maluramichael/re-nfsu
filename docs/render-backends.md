@@ -5,9 +5,11 @@ The game draws through one interface, `engine/render/device.h`. Behind it sits a
 | Backend | Folder | Used on | Why |
 |---|---|---|---|
 | Direct3D 9, shader model 2 | `engine/render/d3d9` | Windows, XP included | The original draws with Direct3D 9. It is the only API with drivers for XP on every card of that time. |
-| OpenGL 4.1 Core | `engine/render/gl` | macOS, Linux | 4.1 is the last version Apple ships. |
+| OpenGL 4.1 Core | `engine/render/gl` | macOS, Linux, by choice Windows | 4.1 is the last version Apple ships. |
 
-`engine/render/device.cpp` picks the backend.
+`renderer = auto | d3d9 | opengl` in `nfsu.ini`, `-renderer` or "Renderer" in the launcher choose at start. `auto` is Direct3D 9 on Windows and OpenGL everywhere else. One Windows program holds both. It loads `d3d9.dll` and `opengl32.dll` only when it uses them, so it starts on Windows XP without OpenGL 4.1. A renderer that cannot start gives way to `auto`, and `nfsu.log` says why. The line `Renderer:` there names the one that draws.
+
+With OpenGL there is no exclusive full screen: the game takes a borderless window instead.
 
 ## What the interface asks for
 
@@ -28,14 +30,14 @@ A vertex shader without an HLSL file is for vertices that are already in screen 
 
 ## Tests
 
-- `tests/test_render_backend.cpp` is the contract: what is drawn where, blending, culling, targets, freed resources, a new window size. It runs against the backend of the platform and needs no game data.
-- `tools/compare_renderers.py` takes the same twelve scenes with both backends and compares the pictures.
+- `tests/test_render_backend.cpp` is the contract: what is drawn where, blending, culling, targets, freed resources, a new window size. It runs against every backend of the platform, on Windows against both, and needs no game data.
+- `tools/compare_renderers.py` takes the same twelve scenes with Direct3D 9, OpenGL on Windows and OpenGL on Linux and compares the pictures. `--times` measures the frame times of both on Windows. On Windows both draw almost the same pixels. The pictures from Linux differ a little everywhere, because the software renderer there filters textures in its own way.
 
 ## Add a backend
 
 1. Make a folder in `engine/render/` with a class derived from `render::Device` and a `create_device`.
 2. Add the shader language as a field of `ShaderCode` and to `tools/embed-shader.cmake`.
-3. Add it to `engine/render/device.cpp` and to the source lists in `engine/CMakeLists.txt`.
+3. Add its name to `engine/render/backend.h` and the launcher, and itself to `engine/render/device.cpp` and to the source lists in `engine/CMakeLists.txt`.
 4. Make `render_*` of `tests/test_render_backend.cpp` pass, then compare the scenes.
 
 A backend that can do more (a newer OpenGL with a better picture) keeps to the interface for everything the original draws. What it adds is an option that is off by default.

@@ -6,6 +6,12 @@
 
 // NOLINTBEGIN(readability-identifier-naming): the types, constants and functions keep their official OpenGL names, so
 // that the code reads like the OpenGL reference.
+#ifdef _WIN32
+#define NFSU_GL_CALL __stdcall  // opengl32.dll and the driver
+#else
+#define NFSU_GL_CALL
+#endif
+
 namespace nfsu::render::gl {
 
 using GLenum = uint32_t;
@@ -309,7 +315,7 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
 
 struct GlApi {
     // NOLINTNEXTLINE(bugprone-macro-parentheses): args is a function parameter list in a declarator
-#define NFSU_GL_FIELD(ret, name, args) ret(*name) args = nullptr;
+#define NFSU_GL_FIELD(ret, name, args) ret(NFSU_GL_CALL* name) args = nullptr;
     NFSU_GL_FUNCTIONS(NFSU_GL_FIELD)
 #undef NFSU_GL_FIELD
 

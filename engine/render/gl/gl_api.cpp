@@ -16,11 +16,11 @@ bool optional_symbol(const char* name) {
 bool GlApi::load(void* (*loader)(const char*)) {
     bool ok = true;
     // args is a function parameter list in a declarator, it cannot be parenthesized.
-#define NFSU_GL_LOAD(ret, name, args)                                                             \
-    name = reinterpret_cast<ret(*) args>(loader(#name)); /* NOLINT(bugprone-macro-parentheses) */ \
-    if (!name && !optional_symbol(#name)) {              /* NOLINT(bugprone-macro-parentheses) */ \
-        log_line("GL: Funktion %s fehlt", #name);                                                 \
-        ok = false;                                                                               \
+#define NFSU_GL_LOAD(ret, name, args)                                                                         \
+    name = reinterpret_cast<ret(NFSU_GL_CALL*) args>(loader(#name)); /* NOLINT(bugprone-macro-parentheses) */ \
+    if (!name && !optional_symbol(#name)) {                          /* NOLINT(bugprone-macro-parentheses) */ \
+        log_line("GL: Funktion %s fehlt", #name);                                                             \
+        ok = false;                                                                                           \
     }
     NFSU_GL_FUNCTIONS(NFSU_GL_LOAD)
 #undef NFSU_GL_LOAD

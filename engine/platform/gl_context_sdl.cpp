@@ -76,10 +76,6 @@ void gl_present() {
     SDL_GL_SwapWindow(window);
 }
 
-void gl_swap_buffers() {
-    if (SDL_Window* window = SDL_GL_GetCurrentWindow()) SDL_GL_SwapWindow(window);
-}
-
 bool gl_current_window_hidden() {
     SDL_Window* window = SDL_GL_GetCurrentWindow();
     return !window || (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) != 0;

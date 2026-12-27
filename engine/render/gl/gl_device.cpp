@@ -293,6 +293,7 @@ public:
     int width() const override { return width_; }
     int height() const override { return height_; }
     uint64_t serial() const override { return serial_; }
+    Backend backend() const override { return Backend::OpenGl; }
 
     bool read_back_buffer(std::vector<uint8_t>& bgra) override {
         const size_t row_bytes = size_t(width_) * 4;
@@ -1443,6 +1444,7 @@ public:
     int width() const override { return width_; }
     int height() const override { return height_; }
     uint64_t serial() const override { return serial_; }
+    Backend backend() const override { return Backend::OpenGl; }
     bool read_back_buffer(std::vector<uint8_t>&) override { return false; }
     bool save_screenshot(const std::string&) override { return false; }
     RenderTarget* back_buffer_target() const override { return back_target_.get(); }

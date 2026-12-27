@@ -80,6 +80,7 @@ public:
     D3d9Device& operator=(D3d9Device&&) = delete;
 
     uint64_t serial() const override { return serial_; }
+    Backend backend() const override { return Backend::Direct3D9; }
 
     // ---- frame ----
 

@@ -76,6 +76,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
          [-autodrive] [-overcar p[,g]] [-speed 0.1..20] [-turbo] [-debug] [-career <datei>] [-mute] [-background] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]
+         [-renderer auto|d3d9|opengl]
          [-skipintro | -intro] [-movie <name>] [-language auto|English|German|...]
          [-autopilot | -showcase [-showcase-window x,y,b,h] [-showcase-speed 0.5..20] [-showcase-sound] [-showcase-hold] [-showcase-nomusic] | -showcase-record <video.mp4>]
          [-net-host <players> | -net-join <ip[:port]>] [-net-port <n>] [-net-name <name>] [-net-line <ms>,<percent lost>]

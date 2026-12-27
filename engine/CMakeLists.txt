@@ -10,10 +10,8 @@ elseif(APPLE)
 else()
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|mac)\\.(cpp|h)$")
 endif()
-# Backends of the renderer (engine/render/device.h): Direct3D 9 on Windows, OpenGL everywhere else.
-if(WIN32)
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/gl/")
-else()
+# Backends of the renderer (engine/render/device.h): OpenGL everywhere, Direct3D 9 on Windows.
+if(NOT WIN32)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/d3d9/")
 endif()
 
@@ -88,4 +86,5 @@ if(NOT WIN32)
     target_link_libraries(nfsu_engine PUBLIC OpenGL::GL)
   endif()
 endif()
-# d3d9.dll wird zur Laufzeit geladen (render/d3d9/d3d9_device.cpp), deshalb kein d3d9.lib.
+# d3d9.dll and opengl32.dll are loaded at run time (render/d3d9/d3d9_device.cpp, platform/gl_context_win32.cpp): no
+# d3d9.lib and no opengl32.lib.

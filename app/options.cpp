@@ -61,6 +61,7 @@ const char* usage() {
            "accept,mouse:X:Y,click:X:Y]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
+           "          [-renderer auto|d3d9|opengl]\n"
            "          [-skipintro | -intro] [-movie <name>] [-language auto|English|German|...]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
            "          [-overcar <power>[,<grip>]] [-autopilot [-autopilot-from <n>] [-autopilot-to <n>] | -showcase "
@@ -92,6 +93,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
     }
     if (opt.integer_scale >= 0) s.display.integer_scale = opt.integer_scale != 0;
     if (!opt.borders.empty()) s.display.blur_borders = opt.borders == "blur";
+    if (const auto renderer = render::parse_backend(opt.renderer)) s.display.renderer = *renderer;
     if (opt.skip_intro >= 0) s.skip_intro = opt.skip_intro != 0;
     if (!opt.language.empty()) s.language = opt.language;
     return s;
@@ -216,6 +218,8 @@ Options parse_options(int argc, char** argv) {
             o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
         else if (a == "-borders")
             o.borders = value();
+        else if (a == "-renderer")
+            o.renderer = value();
         else if (a == "-skipintro")
             o.skip_intro = 1;
         else if (a == "-intro")
@@ -259,6 +263,8 @@ Options parse_options(int argc, char** argv) {
         throw std::runtime_error("Unknown window mode " + o.window + "\n" + usage());
     if (!o.borders.empty() && o.borders != "blur" && o.borders != "black")
         throw std::runtime_error("-borders takes blur or black\n" + std::string(usage()));
+    if (!o.renderer.empty() && !render::parse_backend(o.renderer))
+        throw std::runtime_error("-renderer takes auto, d3d9 or opengl\n" + std::string(usage()));
     if (o.event_id < -1 || o.event_id > 255)
         throw std::runtime_error("-event-id takes 0..255\n" + std::string(usage()));
     if (!o.profile_dir.empty() && !o.career_file.empty())

@@ -209,7 +209,9 @@ int run(int argc, char** argv) {
     // Bildschirm kein Gerät hergibt (#3741).
     const bool unseen = opt.autopilot && !watched && !recording && opt.shot_path.empty();
     Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
-                  recording ? Recorder::kHeight : window.height(), unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail);
+                  recording ? Recorder::kHeight : window.height(),
+                  {unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail, settings.display.renderer});
+    log_line("Renderer: %s", render::backend_name(device.get()->backend()));
     display.open(window, device);
     // Runs that press their keys themselves ignore the mouse of whoever sits in front.
     window.ignore_mouse(!display.may_capture_mouse() || opt.autopilot || opt.autodrive || !opt.keys.empty());

@@ -19,10 +19,15 @@ constexpr int kExitNoDevice = 77;
 // NullDevice nimmt ein Gerät ohne Rastern (unbeaufsichtigte Autopilot-Läufe bei gesperrtem Bildschirm).
 enum class WithoutGpu { Fail, NullDevice };
 
+struct DeviceOptions {
+    WithoutGpu without_gpu = WithoutGpu::Fail;
+    render::Backend backend = render::Backend::Auto;
+};
+
 // The graphics device of the game's window. Which backend draws is decided in engine/render/device.cpp.
 class Device {
 public:
-    Device(HWND window, int width, int height, WithoutGpu without_gpu = WithoutGpu::Fail);
+    Device(HWND window, int width, int height, const DeviceOptions& options = {});
     ~Device();
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;

@@ -1,16 +1,17 @@
-"""Takes the same scenes with Direct3D 9 (Windows build) and OpenGL (Linux build in WSL) and compares the pictures.
+"""Takes the same scenes with Direct3D 9 and OpenGL (Windows build) and OpenGL on Linux (build in WSL) and compares the
+pictures.
 
     uv run --no-project --with pillow --with numpy python -I tools/compare_renderers.py
         [--only a,b] [--before <folder>] [--accept] [--times]
 
 Runs on Windows, needs the game data, tools/build.py and, in WSL, tools/build-linux.sh with xvfb.
 
-Without options: OpenGL against Direct3D 9, every scene has to stay below its two limits in compare_renderers.txt.
+Without options: OpenGL on both systems against Direct3D 9, every scene has to stay below its two limits in compare_renderers.txt.
 --before <folder>  also every renderer against its own pictures of an earlier run: the check for a change that only
                    moves code. Two runs of the same build differ in small spots of the races, up to 165 pixels by at
                    most 14 of 255, with both renderers. The cause is not known.
 --accept           writes the measured values plus a margin into compare_renderers.txt. Look at the pictures first.
---times            frame times of the Direct3D 9 build in one race, best of three runs.
+--times            frame times of both renderers of the Windows build in one race, best of three runs.
 
 Two values per scene. "far": share of the pixels where one colour channel differs by more than 24 of 255 (as in
 tools/oracle_compare.py of the playbook), finds wrong shapes. "mean": mean difference of the channel that differs most,
@@ -40,7 +41,7 @@ NOISE = (300, 16)  # --before: so many pixels may differ, by at most so much
 MARGIN = (1.25, 1.02)  # of --accept, far and mean; two runs hardly differ
 PARALLEL = 8      # runs at the same time
 LIMIT_S = 600     # per picture, llvmpipe draws on the processor
-RENDERERS = ("d3d9", "gl")
+RENDERERS = ("d3d9", "opengl", "gl")  # gl: OpenGL on Linux
 WSL = ["wsl.exe", "-d", os.environ.get("NFSU_WSL", "Ubuntu-24.04"), "--"]
 TIMED = ["-mode", "race", "-track", "1003", "-autodrive", "-quit", "15"]
 
@@ -92,9 +93,9 @@ def start(renderer: str, args: list[str], home: Path, extra: dict[str, str] | No
     """One hidden run with an empty career, so that every run starts the same."""
     args = ["-career", str(home / "career.txt"), *FIXED, *args]
     data = machine.game_folder()
-    if renderer == "d3d9":
+    if renderer != "gl":
         exe = REPO / ".local/bin/nfsu.exe"
-        command = [str(exe), "-data", str(data), *args]
+        command = [str(exe), "-data", str(data), "-renderer", renderer, *args]
         env = {**os.environ, "NFSU_BACKGROUND": "1", **(extra or {})}
     else:
         exe = REPO / ".local/build-linux/app/nfsu"
@@ -107,6 +108,14 @@ def start(renderer: str, args: list[str], home: Path, extra: dict[str, str] | No
         raise SystemExit(f"not there: {exe}")
     subprocess.run(command, cwd=exe.parent, env=env, timeout=LIMIT_S, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+
+
+def check_opengl_starts() -> None:
+    """A renderer that cannot start gives way to Direct3D 9, and then the pictures would be the same for no reason."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
+        start("opengl", ["-mode", "menu", "-quit", "1"], Path(home))
+    if "Renderer: opengl" not in (REPO / ".local/bin/nfsu.log").read_text(encoding="utf-8", errors="replace"):
+        raise SystemExit("OpenGL does not start on this computer, see .local/bin/nfsu.log")
 
 
 def take(scenes, folder: Path) -> None:
@@ -129,18 +138,18 @@ def load(path: Path):
         return numpy.asarray(picture.convert("RGB"))
 
 
-def times() -> None:
+def times(renderer: str) -> None:
     log, best = REPO / ".local/bin/nfsu.log", None
     for _ in range(3):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
-            start("d3d9", TIMED, Path(home), {"NFSU_GL_PROFILE": "1"})
+            start(renderer, TIMED, Path(home), {"NFSU_GL_PROFILE": "1"})
         found = re.findall(r"Frame profile: .*?draw ([\d.]+)/.*", log.read_text(encoding="utf-8", errors="replace"))
         lines = re.findall(r"Frame profile: .*", log.read_text(encoding="utf-8", errors="replace"))
         if not found:
             raise SystemExit(f"no frame profile in {log}")
         print(lines[-1])
         best = min(best or 1e9, float(found[-1]))
-    print(f"best median of drawing: {best:.3f} ms")
+    print(f"{renderer}: best median of drawing {best:.3f} ms")
 
 
 def main() -> int:
@@ -152,8 +161,10 @@ def main() -> int:
     options = parser.parse_args()
     if not machine.WINDOWS:
         raise SystemExit("needs Windows with WSL")
+    check_opengl_starts()
     if options.times:
-        times()
+        for renderer in RENDERERS[:2]:
+            times(renderer)
         return 0
     text = SCENES.read_text(encoding="utf-8")
     scenes = read_scenes(text)
@@ -171,15 +182,19 @@ def main() -> int:
     bad, measured = 0, {}
     for name, (far_limit, mean_limit, _) in scenes.items():
         now = {renderer: load(folder / f"{name}-{renderer}.bmp") for renderer in RENDERERS}
-        far, mean, difference = measure(now["d3d9"], now["gl"])
-        measured[name] = (far, mean)
-        difference.save(folder / f"{name}-difference.png")
-        over = (far > far_limit or mean > mean_limit) and not options.accept
-        bad += over
-        print(f"{name:11} gl against d3d9: far {far:.2f} % (limit {far_limit:.2f}), mean {mean:.2f} "
-              f"(limit {mean_limit:.2f}){'  TOO FAR' if over else ''}")
+        for renderer in RENDERERS[1:]:
+            far, mean, difference = measure(now["d3d9"], now[renderer])
+            measured[name] = tuple(max(pair) for pair in zip(measured.get(name, (0, 0)), (far, mean)))
+            difference.save(folder / f"{name}-{renderer}-difference.png")
+            over = (far > far_limit or mean > mean_limit) and not options.accept
+            bad += over
+            print(f"{name:11} {renderer} against d3d9: far {far:.2f} % (limit {far_limit:.2f}), mean {mean:.2f} "
+                  f"(limit {mean_limit:.2f}){'  TOO FAR' if over else ''}")
         for renderer in RENDERERS if options.before else ():
-            old = load(options.before / f"{name}-{renderer}.bmp")
+            earlier = options.before / f"{name}-{renderer}.bmp"
+            if not earlier.is_file():
+                continue
+            old = load(earlier)
             pixels, most = changed(now[renderer], old)
             other = pixels > NOISE[0] or most > NOISE[1]
             bad += other

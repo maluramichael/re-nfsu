@@ -252,6 +252,11 @@ void declare_picture(re::launcher::Model& model) {
                .with_choices({{"blur", "Blurred"}, {"black", "Black"}}))
         .as_switch("-borders")
         .passed_when(as_switches);
+    preset(game_key(model.add("picture", Kind::Choice, "renderer", "Renderer"))
+               .with_choices({{"auto", "Automatic"}, {"d3d9", "Direct3D 9"}, {"opengl", "OpenGL"}}))
+        .with_help("Automatic is Direct3D 9. OpenGL needs a graphics card with version 4.1.")
+        .as_switch("-renderer")
+        .passed_when(as_switches);
 }
 
 void declare_sound(re::launcher::Model& model) {

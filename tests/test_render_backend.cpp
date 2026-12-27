@@ -177,16 +177,31 @@ std::array<FlatVertex, 4> full_quad(uint32_t color, float z = 0) {
 
 constexpr float kIdentity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
-// Runs the case inside a frame.
+#ifdef _WIN32
+constexpr Backend kBackends[] = {Backend::Direct3D9, Backend::OpenGl};
+#else
+constexpr Backend kBackends[] = {Backend::OpenGl};
+#endif
+
 template <class Case>
-void with_device(const Case& run) {
-    nfsu::set_background_mode();
+void with_backend(Backend backend, const Case& run) {
     const nfsu::Window window("nfsu render backend", 256, 256, kHidden);
-    const std::unique_ptr<Device> device = create_device({window.handle(), window.width(), window.height(), false});
+    const std::unique_ptr<Device> device = create_device({window.handle(), window.width(), window.height(), backend});
+    if (device->backend() != backend) {
+        std::printf("     %s does not start here, not checked\n", nfsu::render::backend_name(backend));
+        return;
+    }
     check(device->begin_frame(kBlack), "frame starts");
     run(*device);
     device->end_frame(false);
     nfsu::gfx::notify_device_destroyed(device.get());
+}
+
+// Runs the case inside a frame, once with every backend.
+template <class Case>
+void with_device(const Case& run) {
+    nfsu::set_background_mode();
+    for (const Backend backend : kBackends) with_backend(backend, run);
 }
 
 }  // namespace

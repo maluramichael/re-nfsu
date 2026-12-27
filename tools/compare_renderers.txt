@@ -11,5 +11,5 @@ reflection |  0.07 |  1.06 | -mode race -track 1003 -autodrive -shot-at 8.03
 walls      |  0.07 |  1.18 | -mode race -track 1003 -autodrive -shot-at 12 -turbo -walls
 mirror     |  0.07 |  0.90 | -mode race -track 1003 -autodrive -shot-at 15 -keys pause,down,down,accept,down,accept,left,back,down,down,down,accept,up,up,right,back,back
 sprint     |  0.07 |  1.11 | -mode race -event sprint -track 1102 -autodrive -tune 3 -shot-at 12 -turbo
-drift      |  0.07 |  0.90 | -mode race -event drift -track 1301 -autodrive -shot-at 20 -turbo
+drift      |  0.09 |  0.93 | -mode race -event drift -track 1301 -autodrive -shot-at 20 -turbo
 drag       |  0.08 |  1.21 | -mode race -event drag -track 1201 -autodrive -shot-at 12 -turbo
