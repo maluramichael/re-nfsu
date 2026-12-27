@@ -4,25 +4,12 @@
 #include <string>
 #include <vector>
 
+#include "net/address.h"
 #include "net/lobby_protocol.h"
 #include "re/lobby.h"
 #include "re/lobby_server.h"
 
 namespace nfsu::net {
-
-struct NetAddress {
-    uint32_t ip = 0;  // IPv4, Host-Byte-Reihenfolge
-    uint16_t port = 0;
-    bool valid() const { return ip != 0 && port != 0; }
-};
-
-struct Datagram {
-    NetAddress addr;
-    std::vector<uint8_t> data;
-};
-
-std::string ip_string(uint32_t ip);
-std::string address_string(const NetAddress& addr);
 
 struct LobbyProtocol {
     using Address = NetAddress;

@@ -4,6 +4,7 @@
 #   - allein (Linux, Container): make -C lobby_server (Dockerfile), braucht nur g++ mit C++17 und BSD-Sockets.
 # Nur engine/net und der Lobby-Kern aus anvil, keine Fremdbibliotheken.
 add_executable(nfsu-lobby main.cpp
+  ${CMAKE_SOURCE_DIR}/engine/net/address.cpp
   ${CMAKE_SOURCE_DIR}/engine/net/lobby.cpp
   ${CMAKE_SOURCE_DIR}/engine/net/lobby_protocol.cpp)
 target_include_directories(nfsu-lobby PRIVATE ${CMAKE_SOURCE_DIR}/engine)

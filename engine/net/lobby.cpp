@@ -1,29 +1,8 @@
 #include "net/lobby.h"
 
+#include "net/clean_name.h"
+
 namespace nfsu::net {
-
-std::string ip_string(uint32_t ip) {
-    return std::to_string(ip >> 24) + "." + std::to_string((ip >> 16) & 255) + "." + std::to_string((ip >> 8) & 255) +
-           "." + std::to_string(ip & 255);
-}
-
-std::string address_string(const NetAddress& addr) {
-    return ip_string(addr.ip) + ":" + std::to_string(addr.port);
-}
-
-namespace {
-
-std::string clean_name(const std::string& raw) {
-    std::string out;
-    for (const char c : raw) {
-        const auto b = static_cast<unsigned char>(c);
-        if (b >= 0x20 && b < 0x7f) out.push_back(c);
-        if (out.size() >= kMaxSessionNameBytes) break;
-    }
-    return out;
-}
-
-}  // namespace
 
 re::lobby::Parsed<SessionInfo> LobbyProtocol::parse(const uint8_t* data, size_t n) {
     re::lobby::Parsed<SessionInfo> p;
@@ -38,7 +17,7 @@ re::lobby::Parsed<SessionInfo> LobbyProtocol::parse(const uint8_t* data, size_t 
     switch (h.type) {
         case LobbyMsg::Register:
             if (!decode_register(r, &p.info)) return p;
-            p.info.name = clean_name(p.info.name);
+            p.info.name = clean_name(p.info.name, kMaxSessionNameBytes);
             if (p.info.name.empty()) p.info.name = "NFSU";
             p.kind = re::lobby::Kind::Register;
             return p;
