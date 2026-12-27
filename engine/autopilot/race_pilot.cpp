@@ -21,7 +21,8 @@ struct DriftTry {
     bool game_score;
 };
 constexpr DriftTry kDriftTries[] = {{42.0f, true}, {36.0f, false}, {30.0f, false},
-                                    {24.0f, true}, {20.0f, false}, {27.0f, true}};
+                                    {24.0f, true}, {20.0f, false}, {27.0f, true},
+                                    {33.0f, false}};
 
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
