@@ -288,19 +288,14 @@ int run(int argc, char** argv) {
         const float dt = frame_clock.step(now);
         if (opt.quit_after > 0 && now > opt.quit_after) break;
         if (window.take_fullscreen_toggle()) {  // Alt+Enter
-            mode->release_device_resources();
             display.toggle(window, device);
             settings.display = display.settings();  // OPTIONS zeigt Modus und Größe, die gelten
         }
         if (display.pending()) {  // OPTIONS: Fenstermodus oder Größe geändert
-            mode->release_device_resources();
             display.apply_request(window, device);
             settings.display = display.settings();
         }
-        if (window.take_resized() && !recorder) {
-            mode->release_device_resources();  // D3DPOOL_DEFAULT-Ziele (Cubemap, Spiegelung, Unschärfe) vor dem Reset
-            device.resize(window.width(), window.height());
-        }
+        if (window.take_resized() && !recorder) device.resize(window.width(), window.height());
 
         // Ein Schritt des Spiels, beim Zuschauen mehrere je Bild.
         int steps = 1;

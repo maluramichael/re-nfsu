@@ -277,11 +277,6 @@ GfxTexture* City::reflection_texture() const {
     return shaders_ ? shaders_->reflection_texture() : nullptr;
 }
 
-void City::release_device_resources() {
-    if (shaders_) shaders_->release_default_pool();
-    reflection_valid_ = false;
-}
-
 void City::update_texture_animation(float seconds) {
     // TexAnim::Update 0x545ea0: Eintrag i bekommt die D3D-Textur von Eintrag (i + Bild) % n. Hier als Umleitung
     // der Hashes, die TextureCache bleibt unverändert.
@@ -494,7 +489,7 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     stats_.placements = items_.size();
     for (const DrawItem& d : items_) stats_.headlight_placements += d.in_headlight ? 1 : 0;
 
-    draw_renderer(device, textures, view, f, frustum, ids, b, focal);
+    draw_renderer(device, view, f, frustum, ids, b, focal);
 }
 
 float City::height_near(Vec3 p) const {

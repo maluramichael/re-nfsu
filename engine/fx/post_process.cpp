@@ -57,7 +57,7 @@ PostProcess::PostProcess(GfxDevice* device)
 
 PostProcess::~PostProcess() = default;
 
-void PostProcess::release() {
+void PostProcess::release_targets() {
     scene_.reset();
     scene_depth_.reset();
     scene_surface_.reset();
@@ -72,7 +72,7 @@ void PostProcess::release() {
 }
 
 bool PostProcess::create_targets(int width, int height) {
-    release();
+    release_targets();
     if (width <= 0 || height <= 0 || width / 2 <= 0 || height / 2 <= 0) return false;
     render::TextureDesc color;
     color.width = uint32_t(width);
@@ -102,13 +102,13 @@ bool PostProcess::create_targets(int width, int height) {
     }
     streak_ = device_->create_texture(color);
     if (!scene_ || !scene_surface_ || !blur_[0] || !blur_[1] || !blur_surface_[0] || !blur_surface_[1] || !streak_) {
-        release();
+        release_targets();
         return false;
     }
     // With the depth of the scene, as SetRenderTarget keeps it in D3D9: the flares of the trail stay occluded.
     streak_surface_ = device_->create_render_target(streak_.get(), 0, scene_depth_.get());
     if (!streak_surface_) {
-        release();
+        release_targets();
         return false;
     }
     device_->set_render_target(streak_surface_.get());

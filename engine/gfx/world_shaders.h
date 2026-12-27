@@ -56,9 +56,9 @@ public:
     bool ensure_reflection_target(render::Device* device);
     render::Texture* reflection_texture() const { return reflection_.get(); }
     render::RenderTarget* reflection_target() const { return reflection_target_.get(); }
-    void release_default_pool();
 
 private:
+    void release_reflection_target();
     float* placement(Program p, uint32_t offset, uint32_t index);
 
     render::Device* device_ = nullptr;

@@ -29,11 +29,6 @@ public:
     const char* name() const override { return "menu"; }
     void update(float dt) override;
     void draw() override;
-    void release_device_resources() override {
-        border_.release();
-        environment_.reset();
-        if (scene_) scene_->release_device_objects();
-    }
     bool draws_pointer() const override { return menu_.pointer().inside; }
     void observe(autopilot::Scene& scene) const override;
 

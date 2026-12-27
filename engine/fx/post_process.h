@@ -13,8 +13,7 @@
 //   ... Autos, Partikel, Lichtschein ...
 //   post.apply_post();                   // 0x40a580: Szene -> Bildpuffer
 // Geht ein Render-Target nicht anzulegen, zeichnet alles wie bisher direkt in den Bildpuffer (enabled() false).
-// Vor IDirect3DDevice9::Reset (Größenänderung, verlorenes Gerät) release() aufrufen: die Ziele liegen in
-// D3DPOOL_DEFAULT; begin_scene_target legt sie danach neu an.
+// begin_scene_target makes the targets anew when the back buffer has another size.
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -51,13 +50,11 @@ public:
     // 0x40a580: Szenenziel 1:1 (Gewicht 1, ohne Mischen) in den Bildpuffer, danach wieder dorthin zeichnen.
     void apply_post();
 
-    // Gibt die Ziele frei (vor Reset). Shader und Zustand bleiben.
-    void release();
-
     bool enabled() const { return static_cast<bool>(scene_); }
 
 private:
     bool create_targets(int width, int height);
+    void release_targets();
     // All four taps read the same picture.
     void run_pass(render::RenderTarget* target, render::Texture* source, const FilterPass& pass,
                   render::Pipeline* pipeline);

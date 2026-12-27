@@ -137,8 +137,8 @@ public:
 
 private:
     GfxDevice* device_;
-    struct NativeState;
-    std::unique_ptr<NativeState> native_;
+    struct MapState;
+    std::unique_ptr<MapState> map_state_;
 };
 
 }  // namespace nfsu::hud

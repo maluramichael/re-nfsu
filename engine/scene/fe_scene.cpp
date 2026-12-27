@@ -256,11 +256,6 @@ void FrontEndScene::load_variants(GfxDevice* device, const std::vector<Solid>& s
     }
 }
 
-void FrontEndScene::release_device_objects() {
-    shaders_->release_default_pool();
-    reflection_ = nullptr;
-}
-
 // Das Spiel sucht Texturen in allen geladenen Paketen (Solid_ResolveTextures 0x53f9b0, Texture_FindByHash 0x5461c0),
 // also auch im ständig geladenen GLOBALB.BUN: dort liegt HEADLIGHTGLOW, der Lichtschein an den Pfeilern (additiv).
 // Findet es nichts, nimmt es DEFAULTALPHA (0x735514), eine vollständig durchsichtige Textur. Ohne beides zeichnet die

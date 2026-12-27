@@ -28,11 +28,10 @@ public:
     void initial_size(int& w, int& h) const;
     // Nach dem Anlegen von Fenster und Gerät: Startmodus einstellen.
     void open(Window& window, Device& device);
-    // Alt+Enter: Fenster <-> Vollbild. Vorher müssen die D3DPOOL_DEFAULT-Ressourcen frei sein.
+    // Alt+Enter: window <-> full screen.
     void toggle(Window& window, Device& device);
-    // Neue Werte aus den Optionen (beim Verlassen der Grafik): Ganzzahl und Ränder gelten gleich, Fenstermodus und
-    // Größe stellt die Hauptschleife mit apply_request ein, nachdem die D3DPOOL_DEFAULT-Ressourcen frei sind.
-    // Im Hintergrundmodus passiert nichts.
+    // New values from the options (on leaving the graphics page): whole numbers and borders count at once, the main
+    // loop sets window mode and size with apply_request between two frames. Nothing happens in background mode.
     void request(const DisplaySettings& wanted);
     bool pending() const { return pending_; }
     void apply_request(Window& window, Device& device);

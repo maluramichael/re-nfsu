@@ -153,5 +153,4 @@ NFSU_TEST(light_trails_fade) {
     check(pixel_at(d, 48, 48) == 0, "nothing beside the lamp");
     post.reset_light_streaks();
     check(frame(0, Lamp::Off) == 0, "a thrown away frame leaves no trail");
-    post.release();
 }

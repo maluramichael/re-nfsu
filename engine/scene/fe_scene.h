@@ -123,7 +123,7 @@ public:
     FeRoadMotion& motion() { return motion_; }
     const FeRoadMotion& motion() const { return motion_; }
     // Himmel und Straße mit gesetzter Ansicht und Projektion (vor dem Auto zeichnen).
-    void draw(GfxDevice* device, const FeView& view) const;
+    void draw(GfxDevice* device, const FeView& view);
 
     // Wet road (RenderFrameMain 0x409580, view 4): 320 x 240 with the pre-mirrored road TRFE_ROAD02_Z, the car
     // mirrored by draw_car (may be empty) and the lamp flares in mode 2. draw() then lays it on the road. Target,
@@ -137,8 +137,6 @@ public:
     // Ceiling lamps of the player view at the current road position.
     std::vector<fx::FlareLight> lamps(int sides = 2) const;
     bool wet_road() const { return wet_; }  // a road mesh uses worldreflect
-    // Before IDirect3DDevice9::Reset (render target of the reflection).
-    void release_device_objects();
 
 private:
     using Models = std::vector<std::unique_ptr<Model>>;
@@ -176,7 +174,7 @@ private:
     std::vector<std::pair<Vec3, Vec3>> lamp_markers_;  // position and axis in segment space
     std::unique_ptr<WorldShaders> shaders_;
     std::unique_ptr<fx::EffectsRenderer> flares_;
-    GfxTexture* reflection_ = nullptr;  // filled by draw_reflection for this frame
+    GfxTexture* reflection_ = nullptr;  // from draw_reflection to the next draw
     bool wet_ = false;
     FeRoadMotion motion_;
 };

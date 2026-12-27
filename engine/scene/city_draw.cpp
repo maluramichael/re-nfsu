@@ -131,15 +131,12 @@ void City::draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::
     });
 }
 
-void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const CityView& view, FrameState& f,
-                         const Frustum& frustum, const std::vector<int16_t>& ids, int boundary, float focal) {
+void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f, const Frustum& frustum,
+                         const std::vector<int16_t>& ids, int boundary, float focal) {
     const int b = boundary;
-    (void)textures;
     const render::StateSnapshot saved = device->save_state();
     // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 wählen und schwarz löschen.
-    if (!view.options.road_reflection || !has_track_) {
-        reflection_valid_ = false;
-    } else if (shaders_->ensure_reflection_target(device)) {
+    if (view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device)) {
         const render::Viewport reflection_vp{0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight};
         device->set_render_target(shaders_->reflection_target());
         device->set_viewport(reflection_vp);
@@ -161,7 +158,6 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
         stats_.reflected_flares = draw_lamp_flares(device, rf, b, 2);
         device->set_render_target(saved.target);
         device->set_viewport(saved.viewport);
-        reflection_valid_ = true;
         f.reflection = shaders_->reflection_texture();
     }
 
@@ -184,10 +180,6 @@ void City::draw_renderer(GfxDevice* device, const TextureCache& textures, const 
     else
         lamps();
     device->restore_state(saved);
-    if (!keep_device_resources_) {
-        shaders_->release_default_pool();
-        reflection_valid_ = false;
-    }
 }
 
 }  // namespace nfsu

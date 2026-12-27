@@ -47,12 +47,11 @@ public:
     void finish(GfxDevice* device, const TextureCache& textures);
     // Draws the mirror onto the 640 x 480 screen at ui.
     void composite(GfxDevice* device, const ScreenRect& ui) const;
-    // Before IDirect3DDevice9::Reset.
-    void release_device_resources();
     GfxTexture* texture() const { return texture_.get(); }
 
 private:
     bool ensure_target(GfxDevice* device);
+    void release_target();
 
     std::unique_ptr<render::Texture> texture_;
     std::unique_ptr<render::Texture> depth_;

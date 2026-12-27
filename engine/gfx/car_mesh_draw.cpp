@@ -44,7 +44,7 @@ std::vector<render::ConstantRange> car_constants() {
             {offsetof(CarParamsData, powers), 25, 1},      {offsetof(CarParamsData, envmap_min), 0, 2, 0, kPixel}};
 }
 
-struct CarNativeResources {
+struct CarResources {
     render::Device* device = nullptr;
     std::unique_ptr<render::Program> program;
     std::unique_ptr<render::Buffer> params;
@@ -56,16 +56,16 @@ struct CarNativeResources {
     GfxCubeTexture* environment = nullptr;
 };
 
-std::unordered_map<uint64_t, std::unique_ptr<CarNativeResources>>& car_cache() {
-    static std::unordered_map<uint64_t, std::unique_ptr<CarNativeResources>> cache;
+std::unordered_map<uint64_t, std::unique_ptr<CarResources>>& car_cache() {
+    static std::unordered_map<uint64_t, std::unique_ptr<CarResources>> cache;
     return cache;
 }
 
-CarNativeResources& car_resources(render::Device* device) {
+CarResources& car_resources(render::Device* device) {
     auto& cache = car_cache();
     auto& slot = cache[device->serial()];
     if (!slot) {
-        slot = std::make_unique<CarNativeResources>();
+        slot = std::make_unique<CarResources>();
         slot->device = device;
         slot->layout = render::VertexLayout({{0, 0, 0, 3, render::AttributeType::Float, false, 0},
                                              {3, 0, 12, 3, render::AttributeType::Float, false, 0},
@@ -98,7 +98,7 @@ void release_car_resources(const render::Device* device) {
 
 const bool car_cleanup_registered = (gfx::register_device_cleanup(release_car_resources), true);
 
-render::Pipeline* car_pipeline(CarNativeResources& res, bool blend, bool alpha_test, render::CullMode cull) {
+render::Pipeline* car_pipeline(CarResources& res, bool blend, bool alpha_test, render::CullMode cull) {
     uint64_t key = uint64_t(blend ? 1 : 0);
     key = key * 2 + (alpha_test ? 1 : 0);
     key = key * 3 + uint64_t(cull);
@@ -137,7 +137,7 @@ void CarMesh::draw(GfxDevice* device, const TextureCache& textures, const CarDra
     for (const SurfaceLook& l : looks) any = any || l.translucent == translucent_pass;
     if (!any) return;
 
-    CarNativeResources& res = car_resources(device);
+    CarResources& res = car_resources(device);
     const Mat4 world_view = p.world * p.view;
     const Mat4 clip = world_view * p.projection;
     const render::SamplerDesc diffuse_sampler = gfx::wrap_sampler(render::Filter::Linear, render::MipFilter::Linear);

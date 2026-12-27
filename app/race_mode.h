@@ -41,7 +41,6 @@ public:
     const char* name() const override { return "race"; }
     void update(float dt) override;
     void draw() override;
-    void release_device_resources() override;
     bool captures_mouse() const override { return !paused_ && !post_; }
     bool draws_pointer() const override { return !captures_mouse() && pointer_.inside; }
     void observe(autopilot::Scene& scene) const override;
@@ -104,8 +103,8 @@ private:
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
-    std::unique_ptr<CarEnvironment> environment_;    // D3DPOOL_DEFAULT, wird nach einem Reset neu angelegt
-    RearViewMirror mirror_;                          // D3DPOOL_DEFAULT
+    std::unique_ptr<CarEnvironment> environment_;
+    RearViewMirror mirror_;
     std::unique_ptr<ChaseCamera> chase_;
     std::unique_ptr<fx::RaceEffects> fx_;
     std::unique_ptr<hud::Hud> hud_;

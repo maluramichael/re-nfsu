@@ -25,11 +25,10 @@ public:
     // Nach dem Zeichnen der Oberfläche, vor end_frame: füllt alles außerhalb von inner. Ohne Wirkung, wenn inner
     // den Bildpuffer deckt.
     void draw(const ScreenRect& inner, int screen_w, int screen_h, bool blur);
-    // Vor IDirect3DDevice9::Reset (Ziele liegen in D3DPOOL_DEFAULT).
-    void release();
 
 private:
     bool create_targets();
+    void release_targets();
 
     GfxDevice* device_;
     std::unique_ptr<gfx::SpriteRenderer> sprite_;

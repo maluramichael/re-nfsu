@@ -1,5 +1,7 @@
 #include "scene/fe_scene.h"
 
+#include <utility>
+
 #include "fx/effects_renderer.h"
 #include "gfx/draw_helpers.h"
 #include "gfx/texture_cache.h"
@@ -10,12 +12,12 @@
 namespace nfsu {
 using namespace fe_detail;
 
-void FrontEndScene::draw(GfxDevice* device, const FeView& view) const {
+void FrontEndScene::draw(GfxDevice* device, const FeView& view) {
     const render::StateSnapshot saved = device->save_state();
     if (sky_)
         sky_->draw(device, textures_, Mat4::identity(), view.view, view.projection, &materials_, WorldPass::Opaque,
                    false, false);
-    draw_road(device, {&segment_, kMainSides, reflection_}, view);
+    draw_road(device, {&segment_, kMainSides, std::exchange(reflection_, nullptr)}, view);
     device->restore_state(saved);
 }
 

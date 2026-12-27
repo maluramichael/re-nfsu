@@ -35,7 +35,6 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
     const Options& opt = ctx.options;
     const int id = std::atoi(track.c_str());
     city_ = std::make_unique<City>(ctx.device.get(), textures_, opt.data_dir, id);
-    city_->keep_device_resources(true);  // release_device_resources() vor jedem Reset
     car_ = load_car(ctx, textures_);
 
     // Start: erster Routenknoten, Richtung zum zweiten, Höhe aus der Kollision (Rückfall: Schätzung der Stadt,
@@ -64,11 +63,6 @@ TrackViewer::TrackViewer(Context& ctx, const std::string& track) : ctx_(ctx), te
 void TrackViewer::update(float dt) {
     clock_ += dt;
     camera_.update(ctx_.window, dt);
-}
-
-void TrackViewer::release_device_resources() {
-    environment_.reset();
-    city_->release_device_resources();
 }
 
 void TrackViewer::draw() {

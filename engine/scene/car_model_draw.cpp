@@ -13,7 +13,7 @@
 namespace nfsu {
 namespace {
 
-struct CarShadowNativeResources {
+struct CarShadowResources {
     render::Device* device = nullptr;
     std::unique_ptr<render::Program> program;
     std::unique_ptr<render::Buffer> params;
@@ -21,7 +21,7 @@ struct CarShadowNativeResources {
     std::unique_ptr<render::Pipeline> normal_pipeline;
     std::unique_ptr<render::Pipeline> additive_pipeline;
 
-    explicit CarShadowNativeResources(render::Device& dev)
+    explicit CarShadowResources(render::Device& dev)
         : device(&dev),
           program(gfx::make_program(
               dev, g_shadow_vs, g_shadow_ps,
@@ -51,15 +51,15 @@ struct CarShadowNativeResources {
     }
 };
 
-std::unordered_map<uint64_t, std::unique_ptr<CarShadowNativeResources>>& shadow_cache() {
-    static std::unordered_map<uint64_t, std::unique_ptr<CarShadowNativeResources>> cache;
+std::unordered_map<uint64_t, std::unique_ptr<CarShadowResources>>& shadow_cache() {
+    static std::unordered_map<uint64_t, std::unique_ptr<CarShadowResources>> cache;
     return cache;
 }
 
-CarShadowNativeResources& shadow_resources(render::Device* device) {
+CarShadowResources& shadow_resources(render::Device* device) {
     auto& cache = shadow_cache();
     auto& slot = cache[device->serial()];
-    if (!slot) slot = std::make_unique<CarShadowNativeResources>(*device);
+    if (!slot) slot = std::make_unique<CarShadowResources>(*device);
     return *slot;
 }
 
@@ -77,7 +77,7 @@ void CarModel::draw_shadow_batch(GfxDevice* device, const TextureCache& textures
                                  uint32_t hash) const {
     const float lift = 0.0f;
     const render::StateSnapshot saved = device->save_state();
-    CarShadowNativeResources& res = shadow_resources(device);
+    CarShadowResources& res = shadow_resources(device);
     float params[16];
     gfx::upload_mat4_row(params, (scene.view * scene.projection).m);
     res.params->update(0, params, sizeof(params));

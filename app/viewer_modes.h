@@ -24,7 +24,6 @@ public:
     const char* name() const override { return "track"; }
     void update(float dt) override;
     void draw() override;
-    void release_device_resources() override;
     Color clear_color() const override { return City::clear_color(); }
 
 private:

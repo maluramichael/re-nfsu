@@ -178,7 +178,6 @@ enum Layers { Dry = 0, Mirror = 1, Flares = 2 };
 // One picture of the scene with the given passes; lights: car lights drawn with the flares.
 std::vector<uint32_t> picture(Stage& s, int layers, const std::vector<fx::FlareLight>& lights = {}) {
     std::vector<uint32_t> out;
-    s.scene.release_device_objects();  // drops the mirror image of the picture before
     if (!s.device.begin_frame(0xff000000)) return out;
     if (layers & Mirror) s.scene.draw_reflection(s.device.get(), s.view, {});
     s.scene.draw(s.device.get(), s.view);

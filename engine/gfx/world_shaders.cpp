@@ -298,21 +298,21 @@ bool WorldShaders::ensure_reflection_target(render::Device* device) {
     reflection_depth_ = device->create_texture(dd);
     if (!reflection_ || !reflection_depth_) {
         log_line("Straßenspiegelung: Ziel 320 x 240 nicht anlegbar, zeichne ohne");
-        release_default_pool();
+        release_reflection_target();
         reflection_failed_ = true;
         return false;
     }
     reflection_target_ = device->create_render_target(reflection_.get(), 0, reflection_depth_.get());
     if (!reflection_target_) {
         log_line("Straßenspiegelung: Ziel 320 x 240 nicht anlegbar, zeichne ohne");
-        release_default_pool();
+        release_reflection_target();
         reflection_failed_ = true;
         return false;
     }
     return true;
 }
 
-void WorldShaders::release_default_pool() {
+void WorldShaders::release_reflection_target() {
     reflection_target_.reset();
     reflection_depth_.reset();
     reflection_.reset();

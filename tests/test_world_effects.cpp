@@ -6,7 +6,6 @@
 //   set NFSU_SHOT_DIR=<ordner>   [NFSU_SHOT_TRACKS=1001:0,40,80;1201:5;1301:5]   [NFSU_SHOT_PLAIN=1]
 //   nfsu_test.exe <spiel> world_night_shots
 // NFSU_SHOT_PLAIN=1 zeichnet zum Vergleich mit Stufe 0 (keine Spiegelung, kein Scheinwerfer, keine Flares).
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -334,7 +333,6 @@ NFSU_TEST(world_night_shots) {
     for (const NightSpec& spec : specs) {
         TextureCache textures(d3d);
         City city(d3d, textures, game_dir, spec.track);
-        city.keep_device_resources(true);  // Spiegelziel nach draw noch lesen (kein Reset in diesem Test)
         const CarCatalog catalog(game_dir);
         catalog.upload_textures(textures);
         const CarModel car(d3d, textures, assemble_car(catalog, "RX7", CarOptions()));
@@ -407,27 +405,6 @@ NFSU_TEST(world_night_shots) {
                       str(st.groups_by_effect[0]) + "/" + str(st.groups_by_effect[1]) + "/" +
                       str(st.groups_by_effect[2]) + "/" + str(st.groups_by_effect[3]) + "/" +
                       str(st.groups_by_effect[4]) + ", Flares " + str(st.flares) + " + " + str(st.reflected_flares));
-
-            // NFSU_SHOT_BENCH=1: 200 Bilder mit und ohne Freigabe des Spiegelziels je Bild (City::draw Ende).
-            const char* bench = std::getenv("NFSU_SHOT_BENCH");
-            if (bench && *bench == '1') {
-                for (int keep = 1; keep >= (plain ? 1 : 0); --keep) {
-                    city.keep_device_resources(keep != 0);
-                    const auto t0 = std::chrono::steady_clock::now();
-                    for (int k = 0; k < 200; ++k) {
-                        window.pump_messages();
-                        if (!device.begin_frame(City::clear_color())) break;
-                        city.draw(d3d, textures, view);
-                        device.end_frame();
-                    }
-                    const double ms =
-                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() /
-                        200.0;
-                    std::printf("     Bildzeit %s: %.3f ms (%s)\n", base.c_str(), ms,
-                                keep ? "Spiegelziel behalten" : "Spiegelziel je Bild neu");
-                }
-                city.keep_device_resources(true);
-            }
         }
     }
 }

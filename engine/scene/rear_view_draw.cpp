@@ -12,7 +12,7 @@ struct Quad {
     bool flipped;
 };
 
-void native_draw_quad(gfx::SpriteRenderer& sprite, render::Texture* texture, const Quad& q) {
+void draw_quad(gfx::SpriteRenderer& sprite, render::Texture* texture, const Quad& q) {
     const float u0 = q.flipped ? 1.0f : 0.0f, u1 = 1.0f - u0;
     const gfx::SpriteVertex v[4] = {{q.x0, q.y0, 0, 1, q.color, u0, 0},
                                     {q.x1, q.y0, 0, 1, q.color, u1, 0},
@@ -43,13 +43,13 @@ bool RearViewMirror::ensure_target(GfxDevice* d) {
     depth_ = d->create_texture(dd);
     if (!texture_ || !depth_) {
         failed_ = true;
-        release_device_resources();
+        release_target();
         return false;
     }
     target_ = d->create_render_target(texture_.get(), 0, depth_.get());
     if (!target_) {
         failed_ = true;
-        release_device_resources();
+        release_target();
         return false;
     }
     return true;
@@ -71,8 +71,8 @@ void RearViewMirror::finish(GfxDevice* d, const TextureCache& textures) {
         mask_sprite_ = std::make_unique<gfx::SpriteRenderer>(*d, false, gfx::SpriteMode::Modulate2x,
                                                              render::ColorMask{false, false, false, true});
     const Quad whole = {0, 0, float(kRearViewWidth), float(kRearViewHeight), 0xffffffffu, false};
-    if (textures.contains(kFrameHash)) native_draw_quad(*frame_sprite_, textures.find(kFrameHash), whole);
-    if (textures.contains(kMaskHash)) native_draw_quad(*mask_sprite_, textures.find(kMaskHash), whole);
+    if (textures.contains(kFrameHash)) draw_quad(*frame_sprite_, textures.find(kFrameHash), whole);
+    if (textures.contains(kMaskHash)) draw_quad(*mask_sprite_, textures.find(kMaskHash), whole);
     if (saved_valid_) d->restore_state(saved_);
     saved_valid_ = false;
 }
@@ -83,13 +83,13 @@ void RearViewMirror::composite(GfxDevice* d, const ScreenRect& ui) const {
         composite_sprite_ = std::make_unique<gfx::SpriteRenderer>(*d, true, gfx::SpriteMode::Modulate2x);
     const float sx = ui.w / kVirtualWidth, sy = ui.h / kVirtualHeight;
     const render::StateSnapshot saved = d->save_state();
-    native_draw_quad(*composite_sprite_, texture_.get(),
-                     {ui.x + kLeft * sx - 0.5f, ui.y + kTop * sy - 0.5f, ui.x + kRight * sx - 0.5f,
-                      ui.y + kBottom * sy - 0.5f, 0x80808080u, true});
+    draw_quad(*composite_sprite_, texture_.get(),
+              {ui.x + kLeft * sx - 0.5f, ui.y + kTop * sy - 0.5f, ui.x + kRight * sx - 0.5f, ui.y + kBottom * sy - 0.5f,
+               0x80808080u, true});
     d->restore_state(saved);
 }
 
-void RearViewMirror::release_device_resources() {
+void RearViewMirror::release_target() {
     target_.reset();
     depth_.reset();
     texture_.reset();

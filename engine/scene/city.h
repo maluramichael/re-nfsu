@@ -27,9 +27,9 @@ class WorldShaders;
 // Eine Ansicht auf die Stadt.
 struct CityView {
     Vec3 eye;
-    Vec3 forward;              // normiert, Blickrichtung
-    Mat4 view;                 // wie an D3DTS_VIEW übergeben
-    Mat4 projection;           // wie an D3DTS_PROJECTION übergeben
+    Vec3 forward;  // normiert, Blickrichtung
+    Mat4 view;     // row vectors, as the original hands them to Direct3D
+    Mat4 projection;
     float viewport_width = 0;  // Bildpunkte, für die projizierte Größe (Detailstufen) und Flares
     uint32_t flags = 0x1a;     // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
     float max_distance = 0;    // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
@@ -43,11 +43,11 @@ struct CityView {
     // kein Scheinwerfer (im Spiel schaltet 0x408410 Ansicht 8 nur im Rennen mit Spieleransicht ein).
     const Mat4* headlight_car = nullptr;
     // Bei road_reflection >= 2 zeichnet das Spiel die Autos auch in die Spiegelung (0x409580: RenderFrame_DrawCars,
-    // DrawShowcaseCarList für Ansicht 0x7405e0). Wird aufgerufen, während das Spiegelziel gebunden ist und
-    // D3DTS_VIEW/PROJECTION gesetzt sind; die Weltmatrix spiegelt man mit reflected_placement_matrix.
+    // DrawShowcaseCarList für Ansicht 0x7405e0). Wird aufgerufen, während das Spiegelziel gebunden ist;
+    // die Weltmatrix spiegelt man mit reflected_placement_matrix.
     std::function<void(GfxDevice*)> draw_reflected_cars;
     // Autos der Spieleransicht. RenderFrameMain 0x409580 zeichnet sie nach der Welt und vor den Lampen-Flares;
-    // gesetzt ruft draw sie an dieser Stelle (feste Pipeline aktiv, VIEW/PROJECTION gesetzt). Ohne Rückruf
+    // gesetzt ruft draw sie an dieser Stelle. Ohne Rückruf
     // zeichnet der Aufrufer die Autos nach draw, dann liegen sie über den Flares.
     std::function<void(GfxDevice*)> draw_cars;
     // Set: draws the lamp flares of the player view through it (RaceEffects::flare_layer, light streaks 0x409b70).
@@ -100,18 +100,8 @@ public:
     City(const City&) = delete;
     City& operator=(const City&) = delete;
 
-    // Setzt D3DTS_VIEW und D3DTS_PROJECTION aus view; sie bleiben danach gesetzt (für das Auto). Danach ist
-    // wieder die feste Pipeline aktiv (keine Shader, Stufen 1..3 ohne Textur).
+    // Leaves target, viewport and state of the device as they were.
     void draw(GfxDevice* device, const TextureCache& textures, const CityView& view);
-
-    // Vor IDirect3DDevice9::Reset aufrufen (Fenstergröße, verlorenes Gerät): gibt das Spiegelziel in
-    // D3DPOOL_DEFAULT frei; das nächste draw legt es neu an.
-    void release_device_resources();
-
-    // Ohne Aufruf (Standard) gibt draw das Spiegelziel am Ende jedes Bilds wieder frei, damit ein
-    // Device::resize oder Reset zwischen zwei Bildern nicht an einer D3DPOOL_DEFAULT-Ressource scheitert.
-    // Wer vor jedem Reset release_device_resources aufruft, kann es mit true über Bilder hinweg behalten.
-    void keep_device_resources(bool keep) { keep_device_resources_ = keep; }
 
     // Grobe Bodenhöhe: Oberkante des flachsten Weltkoordinaten-Stücks (Straße) über p, sonst die
     // Höhe der nächsten Platzierung. Für Kamerastart und Tests, bis die Kollision da ist.
@@ -237,8 +227,8 @@ private:
     size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
     void draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::vector<city_detail::FlareVertex>& verts,
                            const std::vector<uint32_t>& textures);
-    void draw_renderer(GfxDevice* device, const TextureCache& textures, const CityView& view, FrameState& f,
-                       const Frustum& frustum, const std::vector<int16_t>& ids, int boundary, float focal);
+    void draw_renderer(GfxDevice* device, const CityView& view, FrameState& f, const Frustum& frustum,
+                       const std::vector<int16_t>& ids, int boundary, float focal);
     void update_texture_animation(float seconds);
 
     std::unordered_map<uint32_t, std::unique_ptr<Model>> models_;
@@ -262,8 +252,6 @@ private:
     std::vector<TextureAnimation> animations_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;  // Texturanimation: Hash -> gezeigter Hash
     std::vector<LampSection> lamp_sections_;
-    bool keep_device_resources_ = false;
-    bool reflection_valid_ = false;  // the reflection target holds this frame
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
     std::vector<DrawItem> items_, reflected_items_;

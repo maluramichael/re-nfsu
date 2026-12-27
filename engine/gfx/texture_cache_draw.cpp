@@ -7,7 +7,7 @@
 namespace nfsu {
 namespace {
 
-render::Format to_native(PixelFormat f) {
+render::Format render_format(PixelFormat f) {
     switch (f) {
         case PixelFormat::DXT1:
             return render::Format::DXT1;
@@ -29,7 +29,7 @@ TextureCache::Handle TextureCache::create(const TextureImage& img) const {
     desc.width = img.width;
     desc.height = img.height;
     desc.mip_levels = img.mip_count ? img.mip_count : 1;
-    desc.format = to_native(img.format);
+    desc.format = render_format(img.format);
     auto tex = device_->create_texture(desc);
     if (!tex) return {};
 

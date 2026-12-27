@@ -38,7 +38,7 @@ BorderFill::BorderFill(GfxDevice* device) : device_(device) {}
 
 BorderFill::~BorderFill() = default;
 
-void BorderFill::release() {
+void BorderFill::release_targets() {
     mid_rt_.reset();
     small_rt_.reset();
     mid_.reset();
@@ -50,13 +50,13 @@ bool BorderFill::create_targets() {
     mid_.reset(create_color_target(device_, kBorderMidW, kBorderMidH));
     small_.reset(create_color_target(device_, kBorderSmallW, kBorderSmallH));
     if (!mid_ || !small_) {
-        release();
+        release_targets();
         return false;
     }
     mid_rt_ = device_->create_render_target(mid_.get());
     small_rt_ = device_->create_render_target(small_.get());
     if (!mid_rt_ || !small_rt_) {
-        release();
+        release_targets();
         return false;
     }
     if (!sprite_) sprite_ = std::make_unique<gfx::SpriteRenderer>(*device_, false, gfx::SpriteMode::Modulate);

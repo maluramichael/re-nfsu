@@ -90,7 +90,6 @@ public:
     void flare_layer(const std::function<void()>& draw_flares);
     void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width);
     void end_scene();
-    void release_device_objects() { post_.release(); }  // vor IDirect3DDevice9::Reset (Windows) / Größenänderung
 
     const SpeedBlurFrame& blur_frame() const { return frame_; }
     const ParticleSystem& particles() const { return system_; }

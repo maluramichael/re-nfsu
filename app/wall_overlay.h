@@ -39,12 +39,12 @@ private:
         uint32_t color;
     };
     void draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Window& window) const;
-    struct NativeResources;
-    struct NativeResourcesDeleter {
-        void operator()(NativeResources* resources) const;
+    struct Resources;
+    struct ResourcesDeleter {
+        void operator()(Resources* resources) const;
     };
     std::vector<Vertex> lines_;
-    mutable std::unique_ptr<NativeResources, NativeResourcesDeleter> native_;
+    mutable std::unique_ptr<Resources, ResourcesDeleter> resources_;
 };
 
 }  // namespace nfsu::app

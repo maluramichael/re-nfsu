@@ -1,6 +1,6 @@
 #pragma once
-// Ein Bild, das sich jeden Takt ändern kann (Filme): Textur in D3DPOOL_MANAGED (übersteht ein Reset) und ein
-// Rechteck, das sie linear gefiltert in ein Zielrechteck des Bildpuffers zieht.
+// A picture that can change every tick (movies): a texture and a rectangle that draws it with a linear filter into a
+// part of the back buffer.
 #include <cstdint>
 #include <memory>
 

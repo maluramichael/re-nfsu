@@ -10,7 +10,7 @@
 
 namespace nfsu::app {
 
-struct WallOverlay::NativeResources {
+struct WallOverlay::Resources {
     render::Device* device = nullptr;
     uint64_t serial = 0;
     std::unique_ptr<render::Program> program;
@@ -18,7 +18,7 @@ struct WallOverlay::NativeResources {
     std::unique_ptr<render::Buffer> params;
     render::VertexLayout layout;
 
-    explicit NativeResources(render::Device* dev) : device(dev), serial(dev->serial()) {
+    explicit Resources(render::Device* dev) : device(dev), serial(dev->serial()) {
         layout = render::VertexLayout({{0, 0, offsetof(Vertex, x), 3, render::AttributeType::Float},
                                        {4, 0, offsetof(Vertex, color), 4, render::AttributeType::UByteBGRA, true, 0}},
                                       {{0, sizeof(Vertex)}});
@@ -36,19 +36,19 @@ struct WallOverlay::NativeResources {
     }
 };
 
-void WallOverlay::NativeResourcesDeleter::operator()(NativeResources* resources) const {
-    std::default_delete<NativeResources>()(resources);
+void WallOverlay::ResourcesDeleter::operator()(Resources* resources) const {
+    std::default_delete<Resources>()(resources);
 }
 
 void WallOverlay::draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Window& window) const {
-    if (!native_ || native_->device != device || native_->serial != device->serial())
-        native_.reset(std::make_unique<NativeResources>(device).release());
+    if (!resources_ || resources_->device != device || resources_->serial != device->serial())
+        resources_.reset(std::make_unique<Resources>(device).release());
     const render::StateSnapshot saved = device->save_state();
     float params[16];
     gfx::upload_mat4_row(params, (window.view * window.projection).m);
-    native_->params->update(0, params, sizeof(params));
-    device->bind_pipeline(native_->pipeline.get());
-    device->set_constant_buffer(0, native_->params.get());
+    resources_->params->update(0, params, sizeof(params));
+    device->bind_pipeline(resources_->pipeline.get());
+    device->set_constant_buffer(0, resources_->params.get());
     device->draw_immediate(render::PrimitiveTopology::LineList, uint32_t(visible.size()), visible.data(),
                            sizeof(Vertex));
     device->restore_state(saved);

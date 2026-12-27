@@ -72,7 +72,7 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - Undurchsichtig vor gemischt (Runde 1): das Spiel zeichnet nach Effekt sortiert in Warteschlangenreihenfolge. Bleibt so, weil gemischte Flächen keine Tiefe schreiben.
 - Flag 0x200 über die Scheinwerferpyramide statt über eine eigene Liste von Ansicht 8 (R4).
 - Während das Spiegelziel gezeichnet wird, liest ein spiegelnder Effekt darin statt des Ziels eine leere Textur (schwarz, also wie `world`). Im Spiel wäre das Ziel zugleich Quelle; vorkommen kann es nur bei 0x240/0x260-Platzierungen mit Straßenmesh.
-- Das Spiegelziel liegt in D3DPOOL_DEFAULT. Damit `Device::resize` (Reset) nicht scheitert, gibt `City::draw` es am Ende jedes Bilds frei, solange der Aufrufer nicht `keep_device_resources(true)` setzt. Gemessen mit `NFSU_SHOT_BENCH=1` (200 Bilder, Entwicklungsrechner, VSync an): 1001 Knoten 0 24,46 ms behalten gegen 24,53 ms neu, Knoten 40 19,53 gegen 20,63, Knoten 80 19,41 gegen 19,21, 1201/5 23,08 gegen 24,21, 1301/30 19,35 gegen 19,53. Der Unterschied liegt unter 1,2 ms. Stufe 0 (ohne Spiegelung, Scheinwerfer, Flares) braucht an 1001/0 und /40 20,36 und 17,66 ms: die Effekte kosten 2 bis 4 ms, der Rest ist Sektionswahl und Zeichenaufrufe wie in Runde 1.
+- The reflection target stays for the whole track. A reset of the Direct3D 9 device is handled inside the backend ([render-backends.md](render-backends.md)).
 - `worldbone`: Knochen in Ruhehaltung (Einheitsmatrizen), Licht als gleichmäßiges Grau 0.5 (Annahme, I). Wer HarmonicCoeff, DiffuseMin und DiffuseRange für die Welt setzt, ist nicht nachgelesen (U).
 
 ## Fehlende Texturen (V)
@@ -135,7 +135,7 @@ Bilder Runde 1: `world_render-vorher-1001-start.png`, `world_render-1001-knoten0
 | `engine/scene/world_view.h/.cpp` | `player_view_flags`, `placement_visible`, `projected_size`, `choose_lod`, `select_sections`, `wanted_sections`, `Frustum`, `world_view_matrix` |
 | `engine/scene/city.h/.cpp` | `City`: Laden und Zeichnen (Spiegelung, Spieleransicht, Flares), `CityView`, `CityDrawStats` |
 | `engine/gfx/model.h/.cpp` | `Model`: Puffer und Gruppen (`bind_buffers`, `draw_group`), `Model::draw` (feste Pipeline, nfsu_validate), `MaterialTable` |
-| `tests/test_world_effects.cpp` | 7 Fälle gegen Abbild-Konstanten und Daten, dazu `world_night_shots` (Bildbelege, mit `NFSU_SHOT_BENCH=1` auch Bildzeiten; nur mit `NFSU_SHOT_DIR`) |
+| `tests/test_world_effects.cpp` | 7 Fälle gegen Abbild-Konstanten und Daten, dazu `world_night_shots` (Bildbelege, nur mit `NFSU_SHOT_DIR`) |
 | `tests/test_world_render.cpp` | Runde 1: 7 Fälle, `world_render_shots` |
 | `tests/test_world_textures.cpp` | `world_textures_all_tracks`: alle 31 Strecken laden, fehlende Hashes gegen Obergrenzen, ausgelassene Gruppen entlang der Route (etwa 17 s) |
 

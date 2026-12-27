@@ -89,9 +89,6 @@ public:
     virtual void update(float dt) = 0;
     virtual void draw() = 0;
     virtual Color clear_color() const { return color_xrgb(0, 0, 0); }
-    // Vor IDirect3DDevice9::Reset (Fenstergröße, verlorenes Gerät): alle D3DPOOL_DEFAULT-Ressourcen freigeben.
-    // Der Modus legt sie beim nächsten draw selbst neu an.
-    virtual void release_device_resources() {}
     // Maus im Fenster einfangen und ausblenden, solange das Fenster vorn ist (Rennen läuft). Menü, Pause und
     // Ansichten lassen sie frei.
     virtual bool captures_mouse() const { return false; }

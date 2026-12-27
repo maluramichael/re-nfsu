@@ -23,7 +23,6 @@ public:
     void update(float dt) override;
     void draw() override;
     void observe(autopilot::Scene& scene) const override;
-    void release_device_resources() override { border_.release(); }
 
 private:
     Context& ctx_;

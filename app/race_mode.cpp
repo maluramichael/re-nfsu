@@ -103,7 +103,6 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
              setup.traffic_level, sim_->traffic() ? unsigned(sim_->traffic()->size()) : 0u);
 
     city_ = std::make_unique<City>(d3d, textures_, opt.data_dir, track_id_);
-    city_->keep_device_resources(true);  // release_device_resources() vor jedem Reset
     catalog.upload_textures(textures_);
     std::vector<std::vector<uint32_t>> car_solids;
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
@@ -223,13 +222,6 @@ void RaceSession::draw_traffic(GfxDevice* d3d, const CarScene& scene, bool refle
 RaceSession::~RaceSession() {
     ctx_.audio.end_race();
     ctx_.window.set_escape_closes(true);
-}
-
-void RaceSession::release_device_resources() {
-    environment_.reset();
-    mirror_.release_device_resources();
-    city_->release_device_resources();
-    fx_->release_device_objects();
 }
 
 void RaceSession::log_events() {
