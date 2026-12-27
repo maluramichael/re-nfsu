@@ -5,7 +5,6 @@ if(NOT WIN32)
   # ersetzt durch die Hintergrundläufe der Engine (docs/macos.md).
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|installer|mem_limit|teleport_keys|validate_scenarios)\\.cpp$")
   if(NOT APPLE)
-    list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_launcher\\.cpp$")  # no launcher on Linux yet
     # Linux hat noch keine TextBitmap-Plattform (engine/platform/text_bitmap_linux.cpp).
     list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_text_bitmap\\.cpp$")
   endif()
@@ -13,11 +12,7 @@ else()
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_posix\\.cpp$")
 endif()
 add_executable(nfsu_test ${NFSU_TEST_SOURCES})
-if(WIN32 OR APPLE)
-  target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
-else()
-  target_link_libraries(nfsu_test PRIVATE nfsu_engine)
-endif()
+target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
 # test_movie_flow_posix.cpp and test_teleport_keys.cpp start the real program.
 add_dependencies(nfsu_test nfsu)
 target_compile_definitions(nfsu_test PRIVATE NFSU_APP_EXE="$<TARGET_FILE:nfsu>")

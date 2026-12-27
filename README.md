@@ -80,11 +80,21 @@ The pictures are from the engine itself and show data of the original game.
 
 ## Get started
 
+**Windows**
+
 1. Download `re-nfsu-setup.exe` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) and run it.
 2. Pick the folder of your installed Need for Speed Underground. The setup only reads it.
 3. Start "re-nfsu" from the start menu and press Play.
 
-It is made for Windows XP SP3 and later and tested on Windows 11. The first milestone ran on an XP machine, the current state has not been tried there. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". macOS and Linux are built from source. Everything else is in the [manual](docs/manual.md).
+**Linux** (64-bit PC, also Steam Deck), from the release after 0.5.0 on
+
+1. Download `re-nfsu-linux-x86_64.tar.gz` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) and unpack it.
+2. Start `re-nfsu-launcher` in the unpacked folder and choose the folder of your Need for Speed Underground, a copy from a Windows PC or an installation under Wine. The engine only reads it.
+3. Press Play.
+
+**macOS** is [built from source](docs/macos.md).
+
+The Windows version is made for Windows XP SP3 and later and tested on Windows 11. The first milestone ran on an XP machine, the current state has not been tried there. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
 ## Documentation
 

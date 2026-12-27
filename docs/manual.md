@@ -4,6 +4,7 @@
 
 - Windows XP SP3 or newer, including 64-bit Windows 10 and 11.
 - A Direct3D 9 graphics card with Shader Model 2.0.
+- Or Linux: a 64-bit PC with glibc 2.28 or newer (Debian 10, Ubuntu 20.04, SteamOS 3 or later) and OpenGL 4.1.
 - Your own installed copy of Need for Speed Underground.
 
 No compiler is needed. The engine reads the data files of the installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.
@@ -17,6 +18,16 @@ Every build checks the setup for x86, subsystem and OS version 5.1 and imports t
 3. Start "re-nfsu" from the start menu.
 
 Details of the setup: [installer.md](installer.md) (German).
+
+### Linux
+
+The archive comes with the release after 0.5.0.
+
+1. Download `re-nfsu-linux-x86_64.tar.gz` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) and unpack it to a folder you may write to: `tar xzf re-nfsu-linux-x86_64.tar.gz`. Settings, save games and logs are kept there, beside the programs.
+2. Copy the folder of your installed game to the computer, or use the one that Wine, Lutris or Proton made. Upper and lower case in the file names do not matter.
+3. Start `./re-nfsu-launcher`, choose that folder and press Play. Without the launcher: `./nfsu -data <game folder>`.
+
+For an update unpack the new archive over the old folder. What does not work yet on Linux: [linux.md](linux.md#open).
 
 ## Launcher
 

@@ -2,7 +2,7 @@
 
 The launcher core and its window come from [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher`, `anvil::launcher_ui`, `docs/launcher.md` and `docs/launcher-ui.md` there). This repository only adds what belongs to the game: theme, controls, ini formats and the game folder check (`launcher/nfsu_launcher.cpp`). Widgets or launcher logic that are missing are added in anvil, not here.
 
-The launcher lies beside `nfsu.exe` (after the setup in `%LOCALAPPDATA%\Programs\re-nfsu`, while developing in `.local/bin`), is built like the engine (v141_xp, static runtime, subsystem 5.01) and speaks English only. The start page shows the title picture next to Play, Save, Exit, the game folder and one button per page. "Play" saves, starts `nfsu.exe` and closes the launcher. "Exit" does not save.
+On macOS and Linux the same launcher is built with SDL2; there it asks for the folder with the dialog of the system (Linux: zenity or kdialog, the path can also be typed). The launcher lies beside `nfsu.exe` (after the setup in `%LOCALAPPDATA%\Programs\re-nfsu`, while developing in `.local/bin`), is built like the engine (v141_xp, static runtime, subsystem 5.01) and speaks English only. The start page shows the title picture next to Play, Save, Exit, the game folder and one button per page. "Play" saves, starts `nfsu.exe` and closes the launcher. "Exit" does not save.
 
 ## Theme
 

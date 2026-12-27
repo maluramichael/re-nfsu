@@ -15,7 +15,7 @@ uv run --no-project python -I tools/build.py     # configures Win32 / v141_xp, b
 
 The exes land in `.local/bin`: `nfsu.exe`, the launcher, the setup and `nfsu_test.exe`. Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files; `nfsu_test.exe .local/game <name>` runs one case. `uv run --no-project python -I tools/validate.py` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
 
-A tag `v*` builds setup and launcher on GitHub and publishes a release.
+A tag `v*` builds the Windows setup and the Linux archive on GitHub and publishes a release with both.
 
 ## macOS
 
@@ -30,7 +30,7 @@ Copy your installation to `~/Games/nfsu`, or put `NFSU.app` into the game folder
 
 ## Linux
 
-The engine builds natively on Linux (gcc or clang, SDL2, OpenGL). There is no download, you build it yourself with `sh tools/build-linux.sh`. Launcher and setup are not built there. Details: [linux.md](linux.md).
+The engine builds natively on Linux (gcc or clang, SDL2, OpenGL). Build it yourself with `sh tools/build-linux.sh`. `uv run --no-project python -I tools/linux_package.py build` makes the archive for players, engine and launcher, in a Docker container. Details: [linux.md](linux.md).
 
 ## Checks
 

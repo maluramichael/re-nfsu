@@ -11,9 +11,24 @@ sh tools/build-linux.sh -t        # builds into .local/build-linux and runs nfsu
 
 Requirements: cmake, a C++17 compiler, SDL2 and OpenGL development headers (for example `libsdl2-dev` and `libgl1-mesa-dev` on Debian/Ubuntu). The first configure fetches anvil (shared code, fixed tag in `CMakeLists.txt`) from GitHub and needs network. Against a local checkout: `ANVIL_DIR=<path> sh tools/build-linux.sh`.
 
-Game folder: a copy of your own installation (folder with `Global/`, `Cars/`, `Tracks/`), outside the repository, for example by rsync to `~/Games/nfsu`. `NFSU_GAME_DIR` sets the game folder for the tests (default `~/Games/nfsu`). Tests run without sound and without a foreground window (`SDL_AUDIODRIVER=dummy`, `NFSU_BACKGROUND=1`), with the memory limit from `NFSU_TEST_MEM_MB`. `nfsu_test` skips the Win32-only tests (`display`, `game_folder`, `launcher`, `mem_limit`, `validate_scenarios`), same as on macOS, and `text_bitmap`.
+Game folder: a copy of your own installation (folder with `Global/`, `Cars/`, `Tracks/`), outside the repository, for example by rsync to `~/Games/nfsu`. `NFSU_GAME_DIR` sets the game folder for the tests (default `~/Games/nfsu`). Tests run without sound and without a foreground window (`SDL_AUDIODRIVER=dummy`, `NFSU_BACKGROUND=1`), with the memory limit from `NFSU_TEST_MEM_MB`. `nfsu_test` skips the Win32-only tests (`display`, `game_folder`, `mem_limit`, `validate_scenarios`), same as on macOS, and `text_bitmap`.
 
 Without a display, run the tests under a virtual one: `xvfb-run -a sh tools/build-linux.sh -t`.
+
+## The download
+
+A release carries `re-nfsu-linux-x86_64.tar.gz`: one folder with `nfsu`, `re-nfsu-launcher`, a README for players and the licences. An archive and no AppImage, because the engine keeps `nfsu.ini`, save games and logs beside the program, and an AppImage is read-only inside.
+
+```
+uv run --no-project python -I tools/linux_package.py build     # needs Docker, output in .local/bin
+uv run --no-project python -I tools/linux_package.py try --image fedora:43 --data ~/Games/nfsu
+```
+
+- `build` compiles in AlmaLinux 8 (`tools/linux/Dockerfile`), whose glibc 2.28 is the oldest the programs then start on, and runs the tests without game data. A program built on Ubuntu 24.04 would ask for glibc 2.38 or so and not start on Debian 12 or Ubuntu 22.04.
+- SDL2 and the C++ library are linked into the programs. The script stops if a program needs either from the system, or a newer glibc.
+- `try` unpacks the archive on another distribution, starts launcher and game on a virtual screen and reads the log. With `--data` the game drives a race and leaves a picture in `.local/linux-try`.
+- Docker builds for the processor it runs on: on an ARM Mac the archive is called `aarch64` and is good for trying only.
+- GitHub does both steps on every push (job `linux` in `.github/workflows/build.yml`, Debian 12) and keeps the archive as an artifact of the run.
 
 ## Tested
 
@@ -21,7 +36,6 @@ Ubuntu 24.04 in WSL2: gcc 13 and clang 18 build without warnings, all tests pass
 
 ## Open
 
-- CI job for Linux.
-- Launcher and setup are not built on Linux.
+- No setup: the archive is unpacked by hand, no entry in the menu of the desktop.
 - Text in the internal menu and the autopilot display is not drawn yet, so the internal menu (F10) does not open.
 - Window, input, audio and graphics use the shared POSIX/SDL2 and OpenGL parts; their limits are listed in [macos.md](macos.md).

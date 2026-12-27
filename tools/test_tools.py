@@ -1,4 +1,4 @@
-"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, machine and sauber"""
+"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, linux_package, machine and sauber"""
 import contextlib
 import io
 import subprocess
@@ -16,6 +16,7 @@ import check_names
 import check_recomp
 import check_unused_parameters
 import compare_renderers
+import linux_package
 import machine
 import sauber
 
@@ -91,6 +92,37 @@ class Renderers(unittest.TestCase):
         self.assertEqual(compare_renderers.read_scenes(changed),
                          {"menu": (0.06, 0.58, ["-mode", "menu", "-shot-at", "4"]), "race": (0.1, 1.0, ["-mode", "race"])})
         self.assertTrue(changed.startswith("# name | far | mean | arguments\n"))
+
+
+class LinuxPackage(unittest.TestCase):
+    def test_reads_libraries_and_newest_glibc(self):
+        dump = """  NEEDED               libm.so.6
+  NEEDED               libc.so.6
+  required from libc.so.6:
+    0x06969187 0x00 04 GLIBC_2.27
+    0x09691972 0x00 05 GLIBC_2.2.5
+    0x0963cf85 0x00 06 GLIBC_PRIVATE
+"""
+        self.assertEqual(linux_package.needs(dump), (["libm.so.6", "libc.so.6"], (2, 27)))
+
+    def started(self, log, game_exit, picture, with_data):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / linux_package.FOLDER).mkdir()
+            (folder / linux_package.FOLDER / "nfsu.log").write_text(log, encoding="utf-8")
+            (folder / "launcher.exit").write_text("0\n", encoding="utf-8")
+            (folder / "launcher.png").touch()
+            (folder / "game.exit").write_text(game_exit, encoding="utf-8")
+            if picture:
+                (folder / "game.bmp").touch()
+            return linux_package.try_problems(folder, with_data)
+
+    def test_judges_the_start_by_log_exit_code_and_picture(self):
+        missing = "Renderer: opengl, look: original\nFehler: /game/Global\\GLOBALA.BUN"
+        self.assertEqual(self.started(missing, "1", False, False), [])
+        self.assertEqual(len(self.started("SDL video: no display", "1", False, False)), 2)
+        self.assertEqual(self.started("Renderer: opengl", "0", True, True), [])
+        self.assertEqual(self.started("Renderer: opengl", "139", False, True), ["the game drew no race"])
 
 
 class Recomp(unittest.TestCase):
