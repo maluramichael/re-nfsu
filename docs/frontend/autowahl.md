@@ -18,4 +18,4 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
   Nitro (Pfade 2, 6, 7, 5, 3, 8, 0, 1, 4 in `UpgradeSpec`). Hoch/runter wählt die Zeile ("> "), links/rechts die Stufe 0..3;
   sichtbar bleibt nur das Feld `Upgrade_<Stufe>_<Zeile>` der eingebauten Stufe (0 = S, 4 = U für Junkman, nicht wählbar).
 - Das Spiel baut diese Listen im Code (GarageMainScreen 0x4af620, ChooseGaragePerfPath 0x509dd0, GaragePerfTuner 0x50a5d0,
-  Caliko06 `docs/re/garage.md`); Preise und Wertebalken sind nicht nachgebaut.
+  Caliko06 `docs/re/garage.md`); Preise sind nicht nachgebaut. The bars are in [module-garage.md](../module-garage.md#performance-bars).

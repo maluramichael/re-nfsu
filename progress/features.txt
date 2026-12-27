@@ -94,6 +94,7 @@ Career | Statistics screens | stats_counters_and_save,stats_screen_pages
 Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,launcher_command_line_reaches_the_engine
 Career | Trade the career car: price, parts and rating carried over, saved | car_trade_cost,car_trade_parts,car_trade_save_and_reload,garage_trade_screens
 Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
+Customise | Bars for acceleration, top speed and handling | performance_bar_fields,car_performance_values,garage_performance_bars,garage_trade_screens
 Customise | Body kits, spoilers, hoods and roof scoops | parts_shop_career,parts_shop_categories,garage_buy_and_install,garage_all_parts_assemble
 Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dynamics_upgrades
 Customise | Paint and body parts colours | livery_paint_rules,livery_car_assembly,garage_paint_screens

@@ -199,6 +199,8 @@ private:
     const TrackInfo* track_info() const;
     std::u16string best_time_text() const;
     void setup_garage_back();
+    UpgradeSpec shown_upgrades() const;
+    void show_performance();
     void open_garage(const std::string& car, bool career_mode);
     void garage_result(GarageScreens::Result result);
     void show_map_track();
@@ -270,6 +272,7 @@ private:
     CareerScreens career_;
     OptionsScreens options_;
     GarageScreens garage_;
+    std::shared_ptr<const CarRatings> ratings_;  // for the bars, shared with garage_
     ProfileScreens profiles_;
     LoadSaveScreen load_save_;
     CreditsScreen credits_;

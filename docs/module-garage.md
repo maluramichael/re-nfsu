@@ -222,7 +222,22 @@ Read in the disassembly of an own copy of Speed.exe 1.4 (card NFS-6418). The thi
 - **Rating:** follows from the parts, so the stars stay as long as every part has its counterpart.
 - **Bought parts (V, 0x5a34d0):** the original remembers most body parts by level and number, without the car. Ours holds part hashes, so a trade adds the same parts of the new car and keeps the old entries: what was bought once is free on every later car.
 
-Assumptions **(A)**: the list follows the car table; the question starts on Cancel; the 3D car stays the new one on the performance screens. Not built: the bars for acceleration, top speed and handling on the performance screens (0x509af0, 0x5802c0, 0x5801b0, 0x580400) and the HONDA name of the INTEGRA in other regions (0x4c3341).
+Assumptions **(A)**: the list follows the car table; the question starts on Cancel; the 3D car stays the new one on the performance screens. Not built: the HONDA name of the INTEGRA in other regions (0x4c3341).
+
+## Performance bars
+
+Acceleration, top speed and handling as in Speed.exe 1.4, each from 0.03 to 1 (`engine/physics/car_performance.*`, `engine/frontend/performance_bars.*`, `performance_flow.cpp`). Read from the disassembly **(V)**, not compared with a running original.
+
+| Value | Rule | Source |
+|---|---|---|
+| Acceleration | the integral of acceleration less drag, up to 100 mph only, from 136 to 562, counts 72 %; nitrous 20 %; transmission level 8 % | 0x5802c0 |
+| Top speed | speed where the drag wins, from 128 to 207 mph, counts 82.5 %; nitrous 17.5 % | 0x5801b0 |
+| Handling | grip 25.5 %, brakes 22.5 %, springs and stabilisers 26.5 %, low weight 29.5 %, drive 10 % (best with 60 % on the rear wheels). The weights add up to more than 1 | 0x580400 |
+| Limits | grip, brakes, springs, weight and nitrous count between the smallest and largest value of all tuner cars, without parts and with level 1 to 3 plus the unique parts. They are worked out from the car data at the start | 0x581d30 |
+| Fields on `MU_PerformanceStats.fng` | twelve per bar: 12.05 times the value are bright, at least ten stand dim behind them | 0x59f030 |
+| Bars on `GarageMain.fng` | the left end stays, the length follows the value. The markers show only in the performance shop | 0x4aeee0, 0x4aef50 |
+
+The bars stand for the car on the screen: with the career's parts in the career, with those of the quick race in the car selection and CUSTOMIZE RIDE, without parts when choosing the first career car. While `MU_PerformanceStats.fng` is open the group `Stats` of the garage is hidden (0x2401cd38). Our performance shop is one page instead of several and keeps it, because the cash stands there: its garage bars show the car as it is, the markers and the fields at the top the level looked at **(A)**.
 
 ## Nicht nachgebaut
 
@@ -232,5 +247,5 @@ Assumptions **(A)**: the list follows the car table; the question starts on Canc
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).
 - CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
-- Wertebalken (auch im Leistungsvergleich beim Autotausch), "Presets", der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
+- "Presets", der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
 - Die Straße bremst in Felgen- und Farbwahl nicht auf 1 km/h ab.

@@ -144,7 +144,8 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     flow.magazines_.set_icons(icons);
     flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
                           load_style_rewards(globalb));
-    flow.garage_.set_ratings(std::make_shared<const CarRatings>(CarRatings::load(globalb)));
+    flow.ratings_ = std::make_shared<const CarRatings>(CarRatings::load(globalb));
+    flow.garage_.set_ratings(flow.ratings_);
     flow.options_.find_trailers(path_join(data_dir, "Movies"));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
     if (int(types.size()) > kCareerStartCar)
@@ -1299,6 +1300,7 @@ void FrontEndFlow::update(float dt_ms) {
     if (screen_ == Screen::LoadSave) load_save_.update(dt_ms, *player_);
     if (screen_ == Screen::Credits) credits_.update(dt_ms, *player_);
     handle_notifications();
+    show_performance();
 }
 
 std::optional<RaceRequest> FrontEndFlow::take_race_request() {

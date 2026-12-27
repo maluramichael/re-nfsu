@@ -80,6 +80,10 @@ const std::string& GarageScreens::car() const {
     return shop_ ? shop_->car().name : none;
 }
 
+const std::string& GarageScreens::rated_car() const {
+    return shop_ && kind() == Kind::TradeStats && pages_.back().index == 0 ? shop_->car().name : car();
+}
+
 const char* GarageScreens::package() const {
     switch (kind()) {
         case Kind::Hub:

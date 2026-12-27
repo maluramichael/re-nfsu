@@ -139,6 +139,10 @@ float CarRatings::rating(const std::string& car, const std::array<int, 11>& leve
     return (vehicle.performance_measure() - kMeasureMin) * 10.0f / (kMeasureMax - kMeasureMin);
 }
 
+CarPerformance CarRatings::performance(const std::string& car, const UpgradeSpec& spec) const {
+    return car_performance(find_car_info(cars_, car), spec, limits_);
+}
+
 int trade_cost(float old_rating, float new_rating) {
     return int((old_rating - new_rating) * -kCashPerPoint);
 }

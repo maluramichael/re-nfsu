@@ -11,6 +11,7 @@
 #include "assets/chunk.h"
 #include "game/career.h"
 #include "physics/car_info.h"
+#include "physics/car_performance.h"
 
 namespace nfsu {
 
@@ -18,13 +19,16 @@ namespace nfsu {
 // clamped (0x57f260: (RideInfo +0x428 - 140) * 10 / 631).
 class CarRatings {
 public:
-    explicit CarRatings(std::vector<CarInfo> cars) : cars_(std::move(cars)) {}
+    explicit CarRatings(std::vector<CarInfo> cars) : cars_(std::move(cars)), limits_(performance_limits(cars_)) {}
     static CarRatings load(const ChunkFile& globalb) { return CarRatings(load_car_infos(globalb)); }
     float rating(const std::string& car, const std::array<int, 11>& levels,
                  const std::array<bool, 11>& junkman = {}) const;
+    // The three bars of the menus (physics/car_performance.h).
+    [[nodiscard]] CarPerformance performance(const std::string& car, const UpgradeSpec& spec) const;
 
 private:
     std::vector<CarInfo> cars_;
+    PerformanceLimits limits_;
 };
 
 // What the player pays, negative = what he gets: 3500 for each point of the performance value (0x6ccdd8).

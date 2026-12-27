@@ -38,10 +38,6 @@ void GarageScreens::show_frame(PackagePlayer* bar, PackagePlayer* back, const La
     if (bar)
         for (const char* n : {"UpgradeLevelIcon", "Unlocked_Icon"}) hide_prefixed(*bar, n);
     if (back) {
-        // Wertebalken rechnet der Nachbau nicht.
-        for (const char* n : {"Acceleration", "TopSpeed", "Handling", "ACCEL_BAR", "TOP_SPEED_BAR", "HANDLING_BAR",
-                              "AccelHypo", "TopSpeedHypo", "HandlingHypo", "BACK_BAR"})
-            hide_prefixed(*back, n);
         // Rufsterne nur in der Karriere (0x4b0665).
         if (shop_->career_mode())
             show_reputation(*back);

@@ -43,6 +43,14 @@ struct VehicleControls {
     bool nitrous = false;  // Nitrotaste gedrückt (einmal je Druck): 0x431900 -> CarState::StartNitrous 0x4654f0
 };
 
+// What a car does with full throttle on a flat road, worked out from its data (0x57f2b0).
+struct PerformanceMeasure {
+    int car_class = 3;     // RideInfo+0x424, 0 fastest to 3
+    float value = 0;       // RideInfo+0x428, integral of acceleration less drag over the speed
+    float to_100_mph = 0;  // the same integral up to 100 mph only, for the bar of the menus (0x5802c0)
+    float top_speed = 0;   // m/s, where the drag takes all of the acceleration
+};
+
 // Darstellungs- und Effektwerte eines Rads, nach jedem step() aktuell.
 struct WheelState {
     Vec3 contact;        // Aufstandspunkt in der Welt (wheel+0x130)
@@ -143,11 +151,12 @@ public:
     float steer_angle() const { return steering_.degrees() * kDegToRad; }  // Lenkeinschlag (Mittelwert der Vorderräder)
     float shift_up_rpm(int gear) const;                                    // Schaltdrehzahl nach 0x46d1c0, gear 1..n
     float downshift_floor_rpm(int gear) const;  // Automatik 0x46e5b0: unter dieser Drehzahl in gear (2..n) zurück
-    int performance_class() const { return perf_class_; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
+    int performance_class() const { return measure_.car_class; }  // RideInfo+0x424, 0 schnellste bis 3 (0x57f2b0)
     // The career gives its opponents the player's class (0x57f700 writes RideInfo+0x424 last).
-    void set_performance_class(int c) { perf_class_ = c; }
-    float performance_measure() const { return perf_measure_; }  // RideInfo+0x428, Integral der Klasse
-    float theoretical_top_speed() const { return top_speed_; }  // m/s, wo der Luftwiderstand die Beschleunigung einholt
+    void set_performance_class(int c) { measure_.car_class = c; }
+    float performance_measure() const { return measure_.value; }  // RideInfo+0x428, Integral der Klasse
+    float measure_to_100_mph() const { return measure_.to_100_mph; }
+    float theoretical_top_speed() const { return measure_.top_speed; }  // m/s
     int launch_pulses() const { return pulse_.count; }
     bool rest_damping() const { return body_.rest_damping; }  // Ruhedämpfung body+0x130 im letzten Bild
     int clutch_state() const { return drivetrain_.state; }    // DriveTrain+0x44: 0 öffnet, 1 offen, 2 schließt, 3 zu
@@ -393,9 +402,7 @@ private:
     int wheels_on_ground_ = 0;
     BodyContacts contacts_;
     float forward_speed_ = 0;
-    int perf_class_ = 3;      // RideInfo+0x424
-    float perf_measure_ = 0;  // RideInfo+0x428
-    float top_speed_ = 0;
+    PerformanceMeasure measure_;
     static constexpr float kNitroTick = 0.00025f;  // 0x6cca38
     struct NitroTank {                             // CarState+0x3b0..+0x3bc
         int32_t total = 0;                         // +0x3b0

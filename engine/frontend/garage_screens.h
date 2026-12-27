@@ -85,6 +85,8 @@ public:
     std::unique_ptr<PartsShop> make_shop(Career& career, const std::string& car, bool career_mode = true) const;
 
     const std::string& car() const;
+    // The car the bars stand for: car(), on the first page of the trade the car given away.
+    const std::string& rated_car() const;
     // Teile des gezeigten Autos mit der Vorschau des markierten Teils.
     CarPartChoices preview() const;
     GarageView view() const;

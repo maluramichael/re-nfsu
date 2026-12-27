@@ -1,0 +1,50 @@
+// Which car and which parts the bars for acceleration, top speed and handling stand for on each screen
+// (performance_bars.h, docs/module-garage.md "Performance bars").
+#include <string>
+
+#include "frontend/feng_text.h"
+#include "frontend/front_end_flow.h"
+#include "frontend/performance_bars.h"
+#include "game/career.h"
+
+namespace nfsu::frontend {
+
+UpgradeSpec FrontEndFlow::shown_upgrades() const {
+    UpgradeSpec spec;
+    if (screen_ == Screen::UgChooseCar) return spec;  // a new career starts without parts
+    const Career* c = career_.career();
+    const bool career_car = screen_ == Screen::UgShop || screen_ == Screen::UgReward ||
+                            (screen_ == Screen::Garage && garage_.career_mode());
+    if (career_car && c) {
+        spec.level = c->levels();
+        spec.junkman = c->junkman();
+    } else {
+        spec.level = levels_;
+    }
+    return spec;
+}
+
+void FrontEndFlow::show_performance() {
+    if (!ratings_ || !background_ || background_->package().name.find("GarageMain") == std::string::npos) return;
+    const bool stats_page = player_->package().name.find("MU_PerformanceStats") != std::string::npos;
+    const std::string name = screen_ == Screen::Garage ? garage_.rated_car() : shown_car();
+    if (name.empty()) return;
+
+    const UpgradeSpec installed = shown_upgrades();
+    const CarPerformance now = ratings_->performance(name, installed);
+    if (screen_ == Screen::UgShop) {
+        // Our shop is one page for the two of the original: the bars of the garage show the car as it is, their
+        // markers and the fields at the top the level looked at.
+        UpgradeSpec looked_at = installed;
+        looked_at.level[size_t(career_.shop().path())] = career_.shop().level();
+        const CarPerformance preview = ratings_->performance(name, looked_at);
+        show_garage_bars(*background_, now, &preview);
+        show_stat_fields(*player_, preview);
+        return;
+    }
+    show_garage_bars(*background_, now);
+    show_named(*background_, "Stats", !stats_page);  // message 0x2401cd38
+    if (stats_page) show_stat_fields(*player_, now);
+}
+
+}  // namespace nfsu::frontend

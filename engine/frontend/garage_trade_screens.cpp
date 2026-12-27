@@ -91,10 +91,7 @@ void GarageScreens::show_trade(PackagePlayer& page, const LanguageTable& languag
     }
     if (p.kind == Kind::TradeStats) {
         page.set_label(find_named(page, "PerfStatsTitle"), p.index == 0 ? kTradeFrom : kTradeTo);
-        // The bars for acceleration, top speed and handling (0x509af0) are not computed yet, so they stay away here.
-        for (const char* n : {"Bar1_", "Bar2_", "Bar3_", "AccelTitle", "TopSpeedTitle", "HandlingTitle", "INSTALLED",
-                              "OWNED", "NOT_OWNED", "Colour_"})
-            hide_prefixed(page, n);
+        for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED", "Colour_"}) hide_prefixed(page, n);
         // The new car takes over the performance parts, so both pages show the same levels.
         for (int row = 0; row < 9; ++row)
             for (int level = 0; level <= 4; ++level)

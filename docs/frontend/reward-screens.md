@@ -46,5 +46,4 @@ VISUAL, BODY has a seventh entry as soon as one wide body is owned (`0x5056c0`).
 
 - The open choice is saved (`reward <event>`), so closing the game on the reward screen does not cost the part. The original keeps it in memory only.
 - The camera looks at the kind of part with the angles of our garage, not with the original's table (assumption).
-- The value bars are off, as in the garage.
 - Save game lines: `junkman` (one digit per path), `garagemovie`, `reward`. Older saves load without them.

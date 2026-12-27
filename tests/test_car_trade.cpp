@@ -1,5 +1,6 @@
 // Trading the career car (game/car_trade.h, frontend/garage_trade_screens.cpp): price, parts, saving, screens.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -14,6 +15,7 @@
 #include "core/hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
+#include "frontend/performance_bars.h"
 #include "game/car_reputation.h"
 #include "game/car_trade.h"
 #include "game/parts_shop.h"
@@ -82,8 +84,38 @@ std::u16string text(const PackagePlayer& p, const char* name) {
     return o >= 0 && p.state(size_t(o)).has_text ? p.state(size_t(o)).text : std::u16string();
 }
 
+// Bright fields of the three bars on MU_PerformanceStats.fng.
+std::array<int, 3> lit_fields(const PackagePlayer& page) {
+    std::array<int, 3> lit{};
+    for (size_t bar = 0; bar < lit.size(); ++bar)
+        for (int i = 1; i <= kBarFields; ++i) {
+            const int o = find_named(page, "Bar" + std::to_string(bar + 1) + "_Top_b" + std::to_string(i));
+            if (o >= 0 && page.state(size_t(o)).visible) ++lit[bar];
+        }
+    return lit;
+}
+
+std::array<int, 3> expected_fields(const CarPerformance& p) {
+    return {bar_fields(p.acceleration).bright, bar_fields(p.top_speed).bright, bar_fields(p.handling).bright};
+}
+
 bool is_page(const FrontEndFlow& flow, const char* name) {
     return flow.screen() == Screen::Garage && flow.player().package().name.find(name) != std::string::npos;
+}
+
+// On the page of the old car: forward to the new one, back and forward again, with the bars of each.
+void compare_trade_bars(FrontEndFlow& flow, const Data& d, const std::string& wanted) {
+    UpgradeSpec parts;
+    parts.level = d.career.levels();
+    const std::array<int, 3> old_bars = lit_fields(flow.player());
+    check(old_bars == expected_fields(d.ratings.performance(d.career.car(), parts)), "bars of the old car");
+    press(flow, {MenuKey::Accept});
+    const std::array<int, 3> new_bars = lit_fields(flow.player());
+    check(new_bars == expected_fields(d.ratings.performance(wanted, parts)), "bars of the new car");
+    check(old_bars != new_bars, "the two cars have different bars");
+    press(flow, {MenuKey::Back});
+    check(lit_fields(flow.player()) == old_bars, "back shows the bars of the old car again");
+    press(flow, {MenuKey::Accept});
 }
 
 // Every aftermarket body part of one car on another one: how many were looked at, how many got another level or number.
@@ -284,7 +316,7 @@ NFSU_TEST_DATA(garage_trade_screens) {
     const float cash = c.cash();
     press(flow, {MenuKey::Accept});
     check(is_page(flow, "MU_PerformanceStats.fng"), "performance of the old car");
-    press(flow, {MenuKey::Accept, MenuKey::Back, MenuKey::Accept});
+    compare_trade_bars(flow, d, wanted);
     check(is_page(flow, "MU_PerformanceStats.fng"), "performance of the new car, back leads to the old one");
     press(flow, {MenuKey::Accept});
     check(is_page(flow, "MU_UG_TradeCarConfirm.fng"), "question before the trade");

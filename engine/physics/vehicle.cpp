@@ -215,6 +215,7 @@ float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_c
 constexpr int kAccelSteps = 75;               // 0x581c28: Zwischentabelle 0x78efa8
 constexpr float kAccelSpeedStep = 1.341082f;  // 0x6ba014 = 0x6b5bd4 (3 mph)
 constexpr float kAccelSpeedMax = 98.346f;     // 0x6ba018
+constexpr float kHundredMph = 44.702728f;     // 0x6ccc60
 constexpr int kRideAccelPoints = 64;          // RideInfo+0x410, Konstruktor 0x417510 (Tabelle ab +0x310)
 constexpr float kClassThreshold[4] = {0.0f, 280.0f, 390.0f, 500.0f};  // 0x6b5bd8
 
@@ -241,11 +242,10 @@ constexpr dyn::PairTable kPulseGrip{6, kPulseGripPts};
 // auf 64 Punkte über 0..98.3 m/s umgetastet. Die Klasse integriert (Beschleunigung - Luftwiderstand k v² / m) bis
 // der Widerstand gewinnt und vergleicht mit 0x6b5bd8. Verkehrsautos (Datensatz+0xc54 != 0) haben Klasse 3.
 // Upgrades und die Drift/Drag-Anpassungen davor (Tuningzeilen) fehlen: Serienauto im Straßenrennen.
-int compute_performance_class(const CarInfo& info, const std::array<float, 9>& torque,
-                              const std::array<float, 10>& up_rpm, float& integral, float& top_speed) {
-    integral = 0;
-    top_speed = 0;
-    if (!info.tuner) return 3;
+PerformanceMeasure measure_performance(const CarInfo& info, const std::array<float, 9>& torque,
+                                       const std::array<float, 10>& up_rpm) {
+    PerformanceMeasure out;
+    if (!info.tuner) return out;
     const TransmissionInfo& t = info.transmission;
     const float split = t.rear_drive_split;                                                       // phys+0x1c0
     const float radius = split * info.wheels[2].radius + (1.0f - split) * info.wheels[0].radius;  // +0x80, +0x20
@@ -278,13 +278,18 @@ int compute_performance_class(const CarInfo& info, const std::array<float, 9>& t
     for (float v = 0; v < kAccelSpeedMax; v += kAccelSpeedStep) {
         const float a = table(v);
         const float drag = v * info.drag * v / info.mass;  // ride+0x2c0 = phys+0x260, ride+0x170 = phys+0x110
-        top_speed = v;  // RideInfo::GetTheoreticalTopSpeed 0x580240 (vermutet: Ende der Integration)
+        out.top_speed = v;  // RideInfo::GetTheoreticalTopSpeed 0x580240 walks the same steps
         if (a < drag) break;
-        integral += (a - drag) * kAccelSpeedStep;
+        const float gain = (a - drag) * kAccelSpeedStep;
+        out.value += gain;
+        if (v < kHundredMph) out.to_100_mph += gain;
     }
-    for (int i = 3; i >= 0; --i)
-        if (kClassThreshold[i] < integral) return 3 - i;
-    return 3;  // ponytail: ohne Treffer bleibt im Spiel der alte Wert (0xff); Klasse 3 als Rückfall
+    for (int i = 3; i >= 0; --i) {
+        if (!(kClassThreshold[i] < out.value)) continue;
+        out.car_class = 3 - i;
+        break;
+    }
+    return out;  // ponytail: ohne Treffer bleibt im Spiel der alte Wert (0xff); Klasse 3 als Rückfall
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -356,9 +361,8 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
         drivetrain_.down_rpm[static_cast<size_t>(g + 1)] = std::fabs(r) > kSpinEpsilon ? (r_next / r) * x : 0.0f;
     }
     drivetrain_.up_rpm[static_cast<size_t>(n + 1)] = e.redline_rpm;
-    perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm, perf_measure_,
-                                            top_speed_);  // vor dem Faktor auf Eintrag 1
-    drivetrain_.up_rpm[1] *= drivetrain_.row[23];         // 0x46d390: [+0x84] *= Zeile[+0x5c]
+    measure_ = measure_performance(info_, torque_curve_, drivetrain_.up_rpm);  // vor dem Faktor auf Eintrag 1
+    drivetrain_.up_rpm[1] *= drivetrain_.row[23];                              // 0x46d390: [+0x84] *= Zeile[+0x5c]
     // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
     uint32_t seed = 0x2d0;
     for (char ch : info_.name) seed = seed * 33u + static_cast<unsigned char>(ch);
@@ -423,7 +427,7 @@ void Vehicle::set_drag_factors(float window, float clutch) {
 float Vehicle::shift_window() const {
     const int g = drivetrain_.gear;
     if (g < 1 || g > info_.transmission.gear_count + 1) return 0;
-    return drag::shift_window(perf_class_, g) * window_factor_;
+    return drag::shift_window(measure_.car_class, g) * window_factor_;
 }
 
 // DriveTrain 0x46e940, nur im Drag und nur beim Hochschalten: Güte aus Drehzahl gegen Hochschaltdrehzahl.
@@ -730,7 +734,7 @@ void Vehicle::frame_setup(float dt) {
 //    Solange Takte übrig sind: ungerade Zahl -> Räder 0 und 3, gerade -> Räder 1 und 2 (Datenreihenfolge, also
 //    linke bzw. rechte Seite) Griff mal Faktor.
 void Vehicle::launch_pulse(float dt) {
-    const float column = drivetrain_.row[19 + perf_class_];
+    const float column = drivetrain_.row[19 + measure_.car_class];
     if (drivetrain_.launch > 0) {
         const float boost = std::min(drivetrain_.launch * (1.0f / column), 1.0f) + 1.0f;
         for (Wheel& w : w_) w.grip_scale *= boost;
@@ -1650,7 +1654,7 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
     f.now = time_;
     f.dt = dt;
     f.collision_age = human_driver_ ? static_cast<float>(double(time_) - last_collision_time_) : -1.0f;
-    f.top_speed = top_speed_;
+    f.top_speed = measure_.top_speed;
     steering_.update(f, info_.steering_ratio);
 }
 
@@ -1707,7 +1711,7 @@ void Vehicle::glide(Vec3 position, float heading, float speed, bool in_gear) {
     body_.vel = body_.axis[0] * speed;
     body_.momentum = body_.vel * body_.mass;
     if (!in_gear) return;
-    // Kleinster Vorwärtsgang, dessen Drehzahl unter dem Schaltpunkt liegt (Rechnung wie compute_performance_class).
+    // Kleinster Vorwärtsgang, dessen Drehzahl unter dem Schaltpunkt liegt (Rechnung wie measure_performance).
     const TransmissionInfo& t = info_.transmission;
     const float split = t.rear_drive_split;
     const float radius = split * info_.wheels[2].radius + (1.0f - split) * info_.wheels[0].radius;
