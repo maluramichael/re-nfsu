@@ -306,7 +306,8 @@ NFSU_TEST_DATA(hud_time_trial_limit) {
         st.clock_ticks = st.lap_start_ticks + ticks_since_go;
         m.update(st, 1.0f / 60);
         const std::u16string& t = s.player().state(lap).text;
-        const std::string got(t.begin(), t.end());
+        std::string got;
+        for (const char16_t c : t) got += static_cast<char>(c);
         check(got == expected, std::to_string(ticks_since_go) + " ticks after GO: '" + got + "'");
     };
     m.update(st, 1.0f / 60);
