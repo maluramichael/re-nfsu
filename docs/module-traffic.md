@@ -108,9 +108,9 @@ Streckenzeile (GLOBALB 0x34201): `+0xc0 + 2 * Stufe + Richtung` Anzahl der Autos
 
 Das Gummiband wählt seine Kurve nach derselben Zahl (Stufe 2 oder 3, V 0x44c0e0). Die Engine hat sie bisher nie gesetzt. Jetzt fahren die Gegner in Events der Stufen 2 und 3 mit der anderen Kurve.
 
-### Zwei Regelsätze
+### Two sets of rules
 
-Das Original setzt Verkehr im Drag nach anderen Regeln als in allen übrigen Rennen (0x421a50 fragt "ist Drag", nicht "ist Rennen"). Aufstellung und Nachsetzen unten sind die **Drag-Regeln**; die Engine nimmt sie bisher auch für Rundkurs, Sprint und Knockout. Die **Straßenregeln** (0x598fb0, 0x59a2c0) stehen in [module-free-run.md](module-free-run.md#street-rules-of-the-traffic) und gelten bisher nur im Free Run (`TrafficSetup::street_rules`).
+The original places traffic in drag races by other rules than in all other races (0x421a50 asks "is this a drag race", not "is this a race"). The engine chooses the same way (`TrafficSetup::street_rules`, set in `engine/game/race_simulation.cpp`), in quick races and in the career. The start and the new places described below are the **drag rules**. The **street rules** (0x598fb0, 0x59a2c0) of circuit, sprint, knockout and free run are in [module-free-run.md](module-free-run.md#street-rules-of-the-traffic).
 
 ### Aufstellung
 
@@ -202,7 +202,6 @@ Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.
 - Zustand geparkter Autos im Original (`Car_SetMode` 0x426110) und der Aufrufer von 0x583c00.
 - Der Prüffahrer der Zeitfahrten (`-autodrive`) plant im Voraus und sieht keinen Verkehr; mit ihm fährt keiner. Ob die Zeitlimits mit Verkehr zu schaffen sind, ist damit nicht geprüft.
 - Dichter Verkehr ist für die eigenen Gegner schwer: Auf 1202 mit `-traffic 3` und `-autodrive` brauchte das Spielerauto 51,3 s statt 38,6 s und hatte lange Berührungen mit Verkehr (vermutlich schiebt die Kriechregel in stehende Wracks).
-- Rundkurs, Sprint und Knockout fahren noch mit den Drag-Regeln statt mit den Straßenregeln (siehe "Zwei Regelsätze"). Die Umstellung ändert jedes Rennen mit Verkehr.
 - Auf XP noch nicht gelaufen, Bildzeit mit 22 Autos dort nicht gemessen.
 
 ## Tests
@@ -213,4 +212,4 @@ Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.
 | `tests/test_traffic_drive.cpp` | `traffic_level_rules`, `traffic_level_per_race`, `traffic_lane_path`, `traffic_start_grid`, `traffic_recycles_around_player`, `traffic_stops_or_passes_obstacle`, `traffic_hit_gets_physics`, `traffic_waits_before_start` |
 | `tests/test_traffic_junctions.cpp` | `traffic_junction_right_of_way`, `traffic_brakes_before_crest` (made up roads), `traffic_junctions_all_tracks` (two cars meet at all 49 junctions, from every side), `traffic_long_run_without_jams` (heavy traffic, 5 minutes per track behind a moving player and 2 minutes at each junction), `traffic_node_slopes_match_heights`, `traffic_ignores_difficulty` |
 | `tests/test_free_run.cpp` | `free_run_traffic`: Straßenregeln auf acht Strecken in beiden Richtungen |
-| `tests/test_traffic_race.cpp` | `traffic_race_sim` (1001 und 1102 mit je drei Startwerten), `traffic_drag_race` (all six drag tracks), `traffic_drag_crossing` (cars from side streets cross the strip) |
+| `tests/test_traffic_race.cpp` | `traffic_race_sim` (1001 und 1102 mit je drei Startwerten), `traffic_rules_per_race` (street rules in circuit, sprint and knockout, drag rules in drag races), `traffic_drag_race` (all six drag tracks), `traffic_drag_crossing` (cars from side streets cross the strip) |

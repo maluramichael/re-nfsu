@@ -130,7 +130,9 @@ NFSU_TEST_DATA(traffic_level_per_race) {
     setup.traffic_level = 2;
     {
         const RaceSimulation sim(game_dir, setup);
-        check(sim.traffic() && sim.traffic()->size() == 12, "Stufe 2 auf 1001: 12 Autos");
+        const int cars = sim.traffic() ? int(sim.traffic()->size()) : 0;
+        // Street rules: a car that finds no place in 100 tries does not exist (0x598fb0), as in free_run_traffic.
+        check(cars >= 10 && cars <= 12, "level 2 on 1001: " + std::to_string(cars) + " of 12 cars have a place");
     }
     setup.traffic_cars = false;
     check(!RaceSimulation(game_dir, setup).traffic(), "traffic = off: keine Autos");

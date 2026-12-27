@@ -172,7 +172,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         t.level = traffic_level_;
         t.reverse = setup.reverse;
         t.seed = setup.seed;
-        t.street_rules = setup.free_run;
+        t.street_rules = !dragging;
         t.start_distance = race_->route().project(grid[0].position).distance;
         std::vector<TrafficRacer> start = racer_view();
         for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
