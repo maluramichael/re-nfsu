@@ -23,7 +23,7 @@ The run ends only when the player leaves it: pause, LEAVE RACE (or Backspace, as
 
 ## Street rules of the traffic
 
-The original has two sets of rules for placing traffic. 0x421a50 chooses: it asks "is this a drag race". Older notes read it as "is this a race" and took 0x598fb0 and 0x59a2c0 for rules of the free run alone. They belong to every race without drag. In this engine only the free run uses them so far (`TrafficSetup::street_rules`, `engine/game/traffic_street.cpp`); circuit, sprint and knockout still use the drag rules of [module-traffic.md](module-traffic.md).
+The original has two sets of rules for placing traffic. 0x421a50 chooses: it asks "is this a drag race". Older notes read it as "is this a race" and took 0x598fb0 and 0x59a2c0 for rules of the free run alone. They belong to every race without drag. This engine does the same (`TrafficSetup::street_rules`, `engine/game/traffic_street.cpp`): drag races use the drag rules of [module-traffic.md](module-traffic.md), all other races the street rules below.
 
 | | Drag | Street |
 |---|---|---|
@@ -50,4 +50,4 @@ When a car needs a new place, and the spawn points in front of the player, are t
 
 ## Tests
 
-`tests/test_free_run.cpp`: `free_run_from_menu` (key presses from the main menu to the race request), `free_run_does_not_end` (ten minutes and more laps than a race has), `free_run_hud`, `free_run_traffic` (eight tracks, both directions).
+`tests/test_free_run.cpp`: `free_run_from_menu` (key presses from the main menu to the race request), `free_run_does_not_end` (ten minutes and more laps than a race has), `free_run_hud`, `free_run_traffic` (eight tracks, both directions). `tests/test_traffic_race.cpp`: `traffic_rules_per_race` (which race uses which rules).

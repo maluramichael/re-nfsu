@@ -89,7 +89,7 @@ struct TrafficSetup {
     uint32_t seed = 1;
     float start_distance = 0;  // Strecke des Startplatzes in Rennrichtung (Sperrzone)
     // The original places traffic by one set of rules in drag races and by another one in all other races (0x421a50).
-    // false: the drag rules, which the other races of this engine use too so far. true: the street rules (free run).
+    // false: the drag rules. true: the street rules.
     bool street_rules = false;
 };
 

@@ -48,7 +48,7 @@ struct RaceSetup {
     bool catch_up = true;
     bool knockout = false;  // Lap Knock Out (RaceConfig::knockout)
     // Free run of the quick race (0x4b5090): alone on the track without an end (RaceConfig::free_run), opponent_cars is
-    // ignored. The traffic follows the rules of street races (TrafficSetup::street_rules).
+    // ignored.
     bool free_run = false;
     // Zeitfahrt: Mit autodrive fährt der Prüffahrer (game/racing_line.h) statt der Routen-KI.
     bool time_trial = false;

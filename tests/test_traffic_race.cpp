@@ -1,4 +1,5 @@
 // Ganze Rennen mit Verkehr: Die eigenen Gegner weichen aus oder bremsen und kommen ins Ziel.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -81,7 +82,54 @@ Crossings crossings(const std::string& game_dir, int track, int level, uint32_t 
     return out;
 }
 
+// Most traffic cars that got a new place within one second. The street rules move one car per second at most
+// (0x6b5a30), the drag rules up to 22 every 0.3 s.
+int most_moves_in_a_second(const std::string& game_dir, const RaceSetup& setup) {
+    constexpr int kStepsPerSecond = 60, kSeconds = 60;
+    RaceSimulation sim(game_dir, setup);
+    std::vector<int> moved = {sim.traffic()->teleports()};  // after each step
+    int most = 0;
+    for (int step = 1; step <= kSeconds * kStepsPerSecond; ++step) {
+        sim.update(RaceSimulation::kStep);
+        moved.push_back(sim.traffic()->teleports());
+        // One step less than a second: two moves exactly one second apart do not count together.
+        const int before = step >= kStepsPerSecond ? moved[size_t(step - kStepsPerSecond + 1)] : moved.front();
+        most = (std::max)(most, moved.back() - before);
+    }
+    return most;
+}
+
 }  // namespace
+
+// 0x421a50 asks "is this a drag race": every other race places its traffic by the street rules.
+NFSU_TEST_DATA(traffic_rules_per_race) {
+    const Fpu24 fpu;
+    struct Case {
+        const char* name;
+        int track;
+        DriveMode mode;
+        bool knockout, career;
+    };
+    for (const Case& c :
+         {Case{"circuit", 1001, DriveMode::Street, false, false},
+          Case{"career circuit", 1001, DriveMode::Street, false, true},
+          Case{"sprint", 1102, DriveMode::Street, false, false}, Case{"knockout", 1001, DriveMode::Street, true, false},
+          Case{"drag", 1201, DriveMode::Drag, false, false}}) {
+        RaceSetup setup;
+        setup.track_id = c.track;
+        setup.laps = 4;
+        setup.mode = c.mode;
+        setup.knockout = c.knockout;
+        setup.career = c.career;
+        setup.autodrive = true;
+        setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+        setup.traffic_level = 3;
+        const int most = most_moves_in_a_second(game_dir, setup);
+        const bool drag = c.mode == DriveMode::Drag;
+        check(drag ? most > 1 : most == 1, std::string(c.name) + ": " + (drag ? "drag" : "street") + " rules, " +
+                                               std::to_string(most) + " cars moved within a second");
+    }
+}
 
 // Dragrennen mit Verkehr: Die Gegner wählen Spuren an den Autos vorbei.
 NFSU_TEST_DATA(traffic_drag_race) {
