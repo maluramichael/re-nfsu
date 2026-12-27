@@ -175,7 +175,7 @@ void MovieMode::update(float dt) {
                 decode_seconds_ += now_seconds() - begin;
             }
             if (subtitled_)
-                if (const std::u16string* text = subtitles_->update(player_->seconds(), dt * 1000.0f))
+                if (const std::u16string* text = subtitles_->update(player_->seconds(), dt))
                     log_line("Film: subtitle at %.1f s: %s", player_->seconds(), frontend::to_utf8(*text).c_str());
             if (player_->finished()) open_next();
         } catch (const std::exception& e) {

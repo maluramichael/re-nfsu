@@ -18,8 +18,8 @@ public:
 
     // The next movie, by its base name (media/movie_names.h). false: it has no lines.
     bool open(const std::string& movie);
-    // seconds into the movie. Returns the text when a new line starts, else nullptr.
-    const std::u16string* update(double seconds, float dt_ms);
+    // seconds into the movie, dt since the last call. Returns the text when a new line starts, else nullptr.
+    const std::u16string* update(double seconds, double dt);
     void draw(const ScreenRect& screen);
 
 private:

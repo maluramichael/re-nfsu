@@ -50,9 +50,9 @@ bool MovieSubtitleScreen::open(const std::string& movie) {
     return true;
 }
 
-const std::u16string* MovieSubtitleScreen::update(double seconds, float dt_ms) {
+const std::u16string* MovieSubtitleScreen::update(double seconds, double dt) {
     if (!player_ || line_ < 0) return nullptr;
-    player_->update(dt_ms);
+    player_->update(static_cast<float>(dt * 1000.0));  // the package scripts count in milliseconds
     const uint32_t label = subtitle_at(*movie_, seconds);
     if (label == label_) return nullptr;
     label_ = label;
