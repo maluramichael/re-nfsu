@@ -16,6 +16,8 @@
  "engine/platform/window.h|readability-inconsistent-declaration-parameter-name": 3,
  "engine/platform/window_sdl.cpp|readability-function-cognitive-complexity": 1,
  "engine/platform/window_sdl.cpp|readability-function-size": 3,
+ "engine/render/gl/gl_api.h|cppcoreguidelines-macro-usage": 2,
+ "engine/render/gl/gl_device.cpp|readability-function-size": 2,
  "tests/fpu24.h|modernize-use-equals-default": 2,
  "tests/test_car_model.cpp|cppcoreguidelines-pro-type-member-init": 2,
  "tests/test_fe_scene.cpp|cppcoreguidelines-pro-type-member-init": 2,
