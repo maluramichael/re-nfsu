@@ -16,7 +16,7 @@ namespace {
 namespace fs = std::filesystem;
 using Clock = std::chrono::steady_clock;
 
-const std::string kOnline = "down,down,down,down,accept,";
+constexpr const char* kOnline = "down,down,down,down,accept,";
 
 std::string times(int count, const std::string& key) {
     std::string out;
@@ -72,8 +72,8 @@ NFSU_TEST_DATA(online_play_lobby_race) {
     LocalLobby lobby;
     const std::string port = std::to_string(20000 + getpid() % 20000);
     // A drag race: Create Game, third mode, down to Start Game. The first tries come too early and say so.
-    const std::string create = kOnline + "accept,down,down,accept,down," + times(60, "accept");
-    const std::string join = kOnline + "down,accept," + times(12, "wait") + "accept";
+    const std::string create = std::string(kOnline) + "accept,down,down,accept,down," + times(60, "accept");
+    const std::string join = std::string(kOnline) + "down,accept," + times(12, "wait") + "accept";
     const auto career = [&](const char* name) { return (folder.path / name).string(); };
     fs::create_directories(folder.path);
     std::string first, second, first_points, second_points;
@@ -109,9 +109,11 @@ NFSU_TEST_DATA(online_play_lan) {
     const std::string port = std::to_string(20001 + getpid() % 20000);
     // Hidden runs look for games on this computer only, at the port of -net-port.
     const std::vector<std::string> line = {"-lobby", "none", "-net-port", port};
-    const HiddenGame a(folder.path / "host", arguments(game_dir, "Boss", kOnline + "accept,accept") + line);
-    const HiddenGame b(folder.path / "player",
-                       arguments(game_dir, "Guest", kOnline + "down,accept," + times(8, "wait") + "accept") + line);
+    const HiddenGame a(folder.path / "host",
+                       arguments(game_dir, "Boss", std::string(kOnline) + "accept,accept") + line);
+    const HiddenGame b(
+        folder.path / "player",
+        arguments(game_dir, "Guest", std::string(kOnline) + "down,accept," + times(8, "wait") + "accept") + line);
     const auto end = Clock::now() + std::chrono::seconds(60);
     const std::string both = "Net race: 2 player";
     while ((a.logged(both).empty() || b.logged(both).empty()) && Clock::now() < end)

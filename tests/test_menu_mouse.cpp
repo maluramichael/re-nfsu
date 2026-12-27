@@ -548,3 +548,38 @@ NFSU_TEST_DATA(menu_mouse_race_options) {
     const auto r = flow.take_race_request();
     check(r && r->options.laps == 3 && r->options.traffic == 0, "NEXT starts the race");
 }
+
+// PLAY ONLINE by mouse alone: a game to host with its settings, and one from the list.
+NFSU_TEST_DATA(menu_mouse_online) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Hand hand(flow, game_dir, flow.language());
+    flow.update(3000);
+    hand.click("Online");
+    check(flow.screen() == Screen::OnlineMenu, "PLAY ONLINE clicked");
+    flow.update(3000);
+    hand.click("RankedGame");
+    check(flow.screen() == Screen::OnlineModes, "Create Game clicked");
+    flow.update(3000);
+    hand.click("RoomName_DATA03");
+    std::vector<OnlineRequest> asked = flow.online().take_requests();
+    check(asked.size() == 1 && asked[0].race.mode == RaceMode::Drag, "the third mode is drag");
+    flow.update(3000);
+    hand.click("mouse_over_R_01");
+    asked = flow.online().take_requests();
+    check(asked.size() == 1 && asked[0].kind == OnlineRequest::Kind::Change, "the arrow changes the track");
+    hand.click("CancelGameTitle");
+    asked = flow.online().take_requests();
+    check(asked.size() == 1 && asked[0].kind == OnlineRequest::Kind::Leave, "Cancel clicked");
+    hand.bar("Back_button");
+    check(flow.screen() == Screen::OnlineMenu, "BACK of the bar");
+
+    flow.update(3000);
+    hand.click("UnrankGame");
+    OnlineView view;
+    view.games = {{1, "First", RaceMode::Circuit, 1, 4, true}, {2, "Second", RaceMode::Drag, 1, 4, false}};
+    flow.online().set_view(view);
+    flow.update(3000);
+    hand.click("HighLight_02");
+    asked = flow.online().take_requests();
+    check(asked.size() == 1 && asked[0].kind == OnlineRequest::Kind::Join && asked[0].game == 2, "second game joined");
+}

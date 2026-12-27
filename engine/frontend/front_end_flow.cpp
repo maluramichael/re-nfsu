@@ -748,8 +748,6 @@ void FrontEndFlow::take_reward() {
     show(Screen::UgMenu);
 }
 
-// GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
-// Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
 void FrontEndFlow::set_career(Career* career) {
     career_.set_career(career);
     if (!career) return;
@@ -757,6 +755,8 @@ void FrontEndFlow::set_career(Career* career) {
     career->set_part_database(garage_.part_database());  // for the stars of the tournaments
 }
 
+// GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
+// Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
 void FrontEndFlow::open_dialog(uint32_t message, bool question) {
     const FengPackage* p = find_package(packages_, kDialog);
     if (!p) return;
@@ -1275,6 +1275,15 @@ void FrontEndFlow::point_parts(const MenuMouse& mouse) {
     }
 }
 
+static std::optional<MenuKey> point_reward(const MenuMouse& mouse, const PackagePlayer& page,
+                                           const RewardScreens& reward) {
+    if (!mouse.clicked()) return std::nullopt;
+    const std::optional<MenuKey> arrow = mouse.arrow(page);
+    if (arrow && !reward.intro()) return arrow;
+    const bool taken = mouse.over(page, "mouse_over_select") || mouse.over(page, "button");
+    return taken ? std::optional(MenuKey::Accept) : std::nullopt;
+}
+
 std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
     switch (screen_) {
         case Screen::Options:
@@ -1315,13 +1324,8 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
             if (!mouse.clicked()) return std::nullopt;
             if (const std::optional<MenuKey> arrow = mouse.arrow(*player_)) return arrow;
             return mouse.over(*player_, "mouse_over_select") ? std::optional(MenuKey::Accept) : std::nullopt;
-        case Screen::UgReward: {
-            if (!mouse.clicked()) return std::nullopt;
-            const std::optional<MenuKey> arrow = mouse.arrow(*player_);
-            if (arrow && !reward_.intro()) return arrow;
-            const bool taken = mouse.over(*player_, "mouse_over_select") || mouse.over(*player_, "button");
-            return taken ? std::optional(MenuKey::Accept) : std::nullopt;
-        }
+        case Screen::UgReward:
+            return point_reward(mouse, *player_, reward_);
         case Screen::ModeSelect:
             // The hint "[T] Play ... Tutorial" beside drag and drift takes a click too (0x4b7dd0).
             if (mouse.clicked() &&

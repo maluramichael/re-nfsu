@@ -87,7 +87,10 @@ public:
 
 private:
     void setup_menu(PackagePlayer& page);
-    void setup_modes(PackagePlayer& page);
+    // Mouse: the arrows of the room, and the button under the pointer becomes the chosen one.
+    std::optional<MenuKey> point_arrows(const MenuMouse& mouse, PackagePlayer& page);
+    void choose_button(Screen screen, int button, PackagePlayer& page);
+    void setup_modes(PackagePlayer& page) const;
     void setup_games(PackagePlayer& page);
     void setup_room(PackagePlayer& page);
     void show_menu(PackagePlayer& page) const;

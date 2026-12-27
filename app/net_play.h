@@ -22,9 +22,9 @@ struct NetSetup {
     netrace::RacePlan plan;
     uint8_t mode = 0;  // QuickRaceMode, for the lists
     int max_players = net::kMaxPlayers;
-    int start_with = 0;                      // starts by itself with so many players, 0: with start()
-    std::optional<net::NetAddress> lobby{};  // server that shows the game
-    bool from_menu = false;                  // goes back to PLAY ONLINE after the race
+    int start_with = 0;                    // starts by itself with so many players, 0: with start()
+    std::optional<net::NetAddress> lobby;  // server that shows the game
+    bool from_menu = false;                // goes back to PLAY ONLINE after the race
 };
 
 // Games of different versions do not play together: they compute the cars differently.

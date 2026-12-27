@@ -208,7 +208,7 @@ OnlineScreens::Outcome OnlineScreens::type(char c, PackagePlayer& page) {
 
 // ---- race to host
 
-void OnlineScreens::setup_modes(PackagePlayer& page) {
+void OnlineScreens::setup_modes(PackagePlayer& page) const {
     appear(page);
     hide_named(page, "RoomName_Title");
     hide_named(page, "PlayerName_Title");
@@ -440,36 +440,50 @@ OnlineScreens::Outcome OnlineScreens::press_room(MenuKey key, PackagePlayer& pag
 
 // ---- mouse
 
-std::optional<MenuKey> OnlineScreens::point(Screen screen, const MenuMouse& mouse, PackagePlayer& page) {
-    const std::optional<MenuKey> accept = mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
-    if (screen == Screen::OnlineRoom && mouse.clicked() && room_row_open(kTrackRow))
-        for (const int row : {kTrackRow, kLapsRow})
-            for (const char* side : {"L", "R"}) {
-                const std::string arrow = numbered("mouse_over_" + std::string(side) + "_", row + 1);
-                if (!room_row_open(row) || !mouse.over(page, arrow)) continue;
-                focus_room_row(row, page);
-                return *side == 'L' ? MenuKey::Left : MenuKey::Right;
-            }
-    const int button = mouse.button(page);
-    if (button < 0) return std::nullopt;
-    const auto is = [&](const std::string& name) { return find_named(page, name) == button; };
+std::optional<MenuKey> OnlineScreens::point_arrows(const MenuMouse& mouse, PackagePlayer& page) {
+    for (const int row : {kTrackRow, kLapsRow}) {
+        if (!room_row_open(row)) continue;
+        const bool left = mouse.over(page, numbered("mouse_over_L_", row + 1));
+        if (!left && !mouse.over(page, numbered("mouse_over_R_", row + 1))) continue;
+        focus_room_row(row, page);
+        return left ? MenuKey::Left : MenuKey::Right;
+    }
+    return std::nullopt;
+}
+
+void OnlineScreens::choose_button(Screen screen, int button, PackagePlayer& page) {
+    // Number of the button in a list of names, or nothing.
+    const auto number = [&](int count, const auto& name) -> std::optional<int> {
+        for (int i = 0; i < count; ++i)
+            if (find_named(page, name(i)) == button) return i;
+        return std::nullopt;
+    };
     if (screen == Screen::OnlineMenu) {
-        for (size_t row = 0; row < kMenuRows.size(); ++row)
-            if (is(kMenuRows[row])) menu_row_ = static_cast<int>(row);
+        const auto name = [](int i) { return std::string(kMenuRows[static_cast<size_t>(i)]); };
+        menu_row_ = number(static_cast<int>(kMenuRows.size()), name).value_or(menu_row_);
         page.set_focus(button);
     } else if (screen == Screen::OnlineModes) {
-        for (size_t row = 0; row < kModeRows.size(); ++row)
-            if (is(numbered("RoomName_DATA", static_cast<int>(row) + 1))) mode_row_ = static_cast<int>(row);
+        const auto name = [](int i) { return numbered("RoomName_DATA", i + 1); };
+        mode_row_ = number(static_cast<int>(kModeRows.size()), name).value_or(mode_row_);
         page.set_focus(button);
     } else if (screen == Screen::OnlineGames) {
-        for (size_t slot = 0; slot < static_cast<size_t>(kGameSlots); ++slot)
-            if (is(numbered("HighLight_", static_cast<int>(slot) + 1)) && first_game_ + slot < view_.games.size())
-                chosen_game_ = view_.games[first_game_ + slot].key;
+        const std::optional<int> slot = number(kGameSlots, [](int i) { return numbered("HighLight_", i + 1); });
+        const size_t game = first_game_ + static_cast<size_t>(slot.value_or(0));
+        if (slot && game < view_.games.size()) chosen_game_ = view_.games[game].key;
     } else {
-        for (int row = kTrackRow; row <= kLeaveRow; ++row)
-            if (is(kRoomRows[static_cast<size_t>(row)]) && row != room_row_) focus_room_row(row, page);
+        const auto name = [](int i) { return std::string(kRoomRows[static_cast<size_t>(i)]); };
+        const std::optional<int> row = number(static_cast<int>(kRoomRows.size()), name);
+        if (row && *row != room_row_) focus_room_row(*row, page);
     }
-    return accept;
+}
+
+std::optional<MenuKey> OnlineScreens::point(Screen screen, const MenuMouse& mouse, PackagePlayer& page) {
+    if (screen == Screen::OnlineRoom && mouse.clicked())
+        if (const std::optional<MenuKey> arrow = point_arrows(mouse, page)) return arrow;
+    const int button = mouse.button(page);
+    if (button < 0) return std::nullopt;
+    choose_button(screen, button, page);
+    return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
 }
 
 }  // namespace nfsu::frontend

@@ -49,6 +49,21 @@ NFSU_TEST(settings_ini) {
     check(format_settings(s).find("traffic = off") != std::string::npos, "traffic wird geschrieben");
 }
 
+NFSU_TEST(settings_lobby_server) {
+    Settings s;
+    check(s.lobby == kDefaultLobby, "PLAY ONLINE has a server without a setting");
+    parse_settings("lobby = example.org:4000\n", s);
+    check(s.lobby == "example.org:4000" && format_settings(s).find("lobby = example.org:4000") != std::string::npos,
+          "lobby is read and written");
+    for (const char* wrong :
+         {"lobby = a b\n", "lobby = :5\n", "lobby = host:\n", "lobby = host:70000\n", "lobby = h:1x\n"})
+        parse_settings(wrong, s);
+    check(s.lobby == "example.org:4000", "a wrong one changes nothing");
+    check(nfsu::app::effective_settings(parse({"-background"}), "").lobby == kNoLobby &&
+              nfsu::app::effective_settings(parse({"-background", "-lobby", "192.0.2.1"}), "").lobby == "192.0.2.1",
+          "a hidden run asks no server unless it is told to");
+}
+
 NFSU_TEST(settings_ini_and_command_line) {
     using nfsu::app::Options;
     check(parse({"-traffic", "3"}).traffic == 3 && parse({}).traffic == -1, "-traffic 0..3, sonst je Rennen");
@@ -62,18 +77,6 @@ NFSU_TEST(settings_ini_and_command_line) {
     check(parse({"-skipintro"}).skip_intro == 1, "-skipintro setzt 1");
     check(parse({"-intro"}).skip_intro == 0, "-intro setzt 0");
     check(parse({}).skip_intro == -1, "ohne Schalter: aus ini oder Vorgabe");
-
-    check(s.lobby == kDefaultLobby, "PLAY ONLINE has a server without a setting");
-    parse_settings("lobby = example.org:4000\n", s);
-    check(s.lobby == "example.org:4000" && format_settings(s).find("lobby = example.org:4000") != std::string::npos,
-          "lobby is read and written");
-    for (const char* wrong :
-         {"lobby = a b\n", "lobby = :5\n", "lobby = host:\n", "lobby = host:70000\n", "lobby = h:1x\n"})
-        parse_settings(wrong, s);
-    check(s.lobby == "example.org:4000", "a wrong one changes nothing");
-    check(nfsu::app::effective_settings(parse({"-background"}), "").lobby == kNoLobby &&
-              nfsu::app::effective_settings(parse({"-background", "-lobby", "192.0.2.1"}), "").lobby == "192.0.2.1",
-          "a hidden run asks no server unless it is told to");
 
     // Reihenfolge an einer echten Datei
     const TempFolder folder("nfsu_test_settings");
