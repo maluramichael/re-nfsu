@@ -90,14 +90,15 @@ How far to go:
 - A clean-up changes no behaviour, and races stay bit for bit the same. It gets its own commit, apart from the feature or fix, with the tests run before and after. If no test covers the place, write one first or leave it and say so.
 - Odd-looking code may copy an oddity of the original. If a comment or a document names a source for it, keep the behaviour.
 
-Check it, takes seconds and needs neither a build nor game data (`git add` new files first, the messages are in German):
+Changed a lot? Then look for regressions before you call it done:
+
+- Run the tests of the modules you changed and of those that use them, and compare with the state before your change. A test that passed before and fails now is yours to fix, not to adapt or skip.
+- Try `tools/sauber.py`. It lists long files, duplicates, wrong layers and commented-out code in seconds, without a build or game data. It is a hint, not a gate: fix what makes sense in the code you touched, old findings elsewhere can stay. `git add` new files first; the messages are in German.
 
 ```
-uv run --no-project python -I tools/sauber.py --only text --files <your files>   # long files, duplicates, wrong layers, dead code
-uv run --no-project python -I tools/sauber.py --only text --gate                 # fails when a file got worse
+uv run --no-project python -I tools/sauber.py --only text --files <your files>   # findings in your files
+uv run --no-project python -I tools/sauber.py --only text --gate                 # only what got worse than before
 ```
-
-Old findings are listed in `.sauber-basis.json`. Never raise a number there to get through.
 
 ## Conventions the compiler does not tell you
 
