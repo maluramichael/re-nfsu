@@ -1,5 +1,7 @@
 #include "audio/playlist.h"
 
+#include <algorithm>
+
 namespace nfsu::audio {
 
 bool MusicPlaylist::plays(SongMode mode, MusicContext context) {
@@ -51,9 +53,9 @@ int MusicPlaylist::next_random(MusicContext context) {
     random_ ^= random_ << 13;  // xorshift
     random_ ^= random_ >> 17;
     random_ ^= random_ << 5;
-    int count = 0;
+    uint32_t count = 0;
     for (uint32_t m = left; m != 0; m &= m - 1) ++count;
-    int skip = static_cast<int>(random_ % static_cast<uint32_t>(count));
+    int skip = static_cast<int>(random_ % (std::max)(count, 1u));
     int song = 0;
     while ((left & (1u << song)) == 0 || skip-- > 0) ++song;
     left &= ~(1u << song);

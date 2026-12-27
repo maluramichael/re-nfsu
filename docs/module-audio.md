@@ -130,7 +130,7 @@ Read in Speed.exe 1.4 (US); there the list lies at 0x758b58 and the masks at 0x7
 
 `core/song_list` holds the choice (order, switches, play mode), `audio/playlist` picks the songs, `frontend/trax_screen` shows `EA_TRAX_Jukebox.fng`: arrows as above, C grabs a song (the next arrow moves it one place), Enter changes the play mode. `nfsu.ini` keeps it in `trax_songs` (all 26 songs in play order, `1 race, 2 off, ...`, a damaged line is ignored) and `trax_play` (`sequential` or `random`); the launcher shows both on its Sound page.
 
-Changing the place plays the next song of the new place, restarting a race keeps the running song. Tests: `audio_playlist`, `audio_playlist_rounds`, `audio_playlist_saved`, `audio_music_player`, `options_trax_screen`.
+Changing the place plays the next song of the new place, restarting a race keeps the running song. Tests: `audio_playlist`, `audio_playlist_rounds`, `audio_playlist_saved`, `audio_music_player`, `options_trax_screen`, `options_trax_order`.
 
 Assumptions: that RANDOM leads to the random choice above (the branch from the switch to it was not found), one place shared by menu and race, Enter for the play mode. Different from the original: a song already heard in this round can still be listened to. Missing: the album line, the mouse on this screen, the variants of the package for the radio brand.
 

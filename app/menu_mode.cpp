@@ -43,6 +43,7 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
             menu_.flow().open_underground_menu();
     }
     std::vector<frontend::SongText> songs;
+    songs.reserve(kSongCount);
     for (int k = 0; k < kSongCount; ++k) songs.push_back({audio::song_info(k).title, audio::song_info(k).artist});
     menu_.flow().set_songs(std::move(songs));
     ctx.audio.play_menu_music();

@@ -11,6 +11,8 @@ namespace nfsu::frontend {
 namespace {
 
 constexpr int kRows = 4;
+constexpr const char* kLit = "HighLight";  // scripts of a row
+constexpr const char* kDark = "UnHighLight";
 constexpr uint32_t kSequential = 0x0197392b, kRandom = 0x1a4e8ad1;
 constexpr uint32_t kModeLabels[] = {0x9cce9f86, 0x36a174a0, 0x36a42006, 0x9cce64c4};  // Off, Menu, Race, All
 
@@ -26,17 +28,26 @@ void run(PackagePlayer& player, const std::string& object, const char* script) {
     if (o >= 0) player.run_script(o, feng_hash(script));
 }
 
+void run_row(PackagePlayer& player, int row, const char* script) {
+    for (const char* n : kRowTexts) run(player, row_name(n, row), script);
+}
+
+void light(PackagePlayer& player, int row, const char* script) {  // the row with its number and background
+    run_row(player, row, script);
+    for (const char* n : {"TrackNumber_DATA_0", "trax_backing_0"}) run(player, row_name(n, row), script);
+}
+
 }  // namespace
 
 void TraxScreen::open(PackagePlayer& player, const LanguageTable& language, const SongList& list) {
     selected_ = top_ = 0;
     grabbed_ = false;
     // Texts of the console's help line and of its shoulder buttons.
-    for (const char* n : {"HelpIcon", "help", "ConduitMdITC_TT14i", "arrow6", "arrow7", "White16x20", "White16x21"})
-        show_named(player, n, false);
-    for (const char* n : {"JOYEVENT", "R_L_TRIGGERS", "TrackTitle_DATA_06"}) hide_prefixed(player, n);
+    for (const char* n : {"HelpIcon", "help", "ConduitMdITC_TT14i", "arrow6", "arrow7", "White16x20", "White16x21",
+                          "JOYEVENT", "R_L_TRIGGERS", "TrackTitle_DATA_06"})
+        hide_prefixed(player, n);
     show(player, language, list);
-    light(player, 0, true);
+    light(player, 0, kLit);
 }
 
 void TraxScreen::show(PackagePlayer& player, const LanguageTable& language, const SongList& list) const {
@@ -56,30 +67,21 @@ void TraxScreen::show(PackagePlayer& player, const LanguageTable& language, cons
     }
 }
 
-void TraxScreen::run_row(PackagePlayer& player, int row, const char* script) const {
-    for (const char* n : kRowTexts) run(player, row_name(n, row), script);
-}
-
-void TraxScreen::light(PackagePlayer& player, int row, bool on) const {
-    const char* script = on ? "HighLight" : "UnHighLight";
-    run_row(player, row, script);
-    for (const char* n : {"TrackNumber_DATA_0", "trax_backing_0"}) run(player, row_name(n, row), script);
-}
-
 // One place up or down, no wrap (0x4f9060); a grabbed song goes along. true: the order has changed.
 bool TraxScreen::step(int delta, PackagePlayer& player, SongList& list) {
     run(player, delta < 0 ? "UP_scrolling_arrow" : "DOWN_scrolling_arrow", "pressed");
     const int to = std::clamp(selected_ + delta, 0, kSongCount - 1);
-    const bool held = std::exchange(grabbed_, false);
+    const bool held = grabbed_;
+    grabbed_ = false;
     if (to == selected_) {
-        if (held) light(player, selected_ - top_, true);
+        if (held) light(player, selected_ - top_, kLit);
         return false;
     }
     if (held) std::swap(list.entries[size_t(selected_)], list.entries[size_t(to)]);
-    light(player, selected_ - top_, false);
+    light(player, selected_ - top_, kDark);
     selected_ = to;
     top_ = std::clamp(top_, selected_ - kRows + 1, selected_);
-    light(player, selected_ - top_, true);
+    light(player, selected_ - top_, kLit);
     if (held) run_row(player, selected_ - top_, "Release");
     return held;
 }

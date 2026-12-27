@@ -72,7 +72,7 @@ Game | Save and load | career_rules_and_save
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
 Audio | Tyres, wind, collisions and menu sounds | audio_race_tyres,audio_race_events,audio_race_collisions,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
 Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,speech_player,speech_screen_cues
-Audio | EA Trax: place and order of each song, play mode, saved | audio_playlist,audio_playlist_rounds,audio_playlist_saved,audio_music_player,options_trax_screen
+Audio | EA Trax: place and order of each song, play mode, saved | audio_playlist,audio_playlist_rounds,audio_playlist_saved,audio_music_player,options_trax_screen,options_trax_order
 Audio | Now playing display with track and artist | audio_song_titles,frontend_song_chyron
 Extras | Installer | -
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_reads_and_keeps_nfsu_ini

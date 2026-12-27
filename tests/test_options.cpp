@@ -188,19 +188,15 @@ NFSU_TEST_DATA(options_screens_flow) {
     press(flow, MenuKey::Accept);
     check(flow.screen() == Screen::Options && focused(flow) == "Audio", "OPTIONS: Rubrikenwahl auf AUDIO");
 
-    // Speichern und Trailer melden sich, EA GAMES TRAX und CREDITS haben eigene Bildschirme.
-    press(flow, MenuKey::Down, 5);
-    for (const char* name : {"EATrax", "SavingOptions", "Credits", "GameTrailers"}) {
+    // Speichern und Trailer melden sich, CREDITS zeigt den Abspann (EA GAMES TRAX: options_trax_screen).
+    press(flow, MenuKey::Down, 6);
+    for (const char* name : {"SavingOptions", "Credits", "GameTrailers"}) {
         check(focused(flow) == name, std::string("Fokus ") + name);
         press(flow, MenuKey::Accept);
         if (std::string(name) == "Credits") {
             check(flow.screen() == Screen::Credits && flow.credits().line_count() > 100, "Abspann offen");
             press(flow, MenuKey::Back);
             check(flow.screen() == Screen::Options && focused(flow) == name, "zurück auf CREDITS");
-        } else if (std::string(name) == "EATrax") {
-            check(flow.screen() == Screen::OptionsTrax, "EA GAMES TRAX offen");
-            press(flow, MenuKey::Back);
-            check(flow.screen() == Screen::Options && focused(flow) == name, "zurück auf EA GAMES TRAX");
         } else {
             expect_dialog(flow, kFeatureDisabledText, name);
         }
@@ -311,13 +307,13 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(flow.screen() == Screen::MainMenu && focused(flow) == "Options", "zurück ins Hauptmenü auf OPTIONS");
 }
 
-// EA GAMES TRAX on the original package: four rows over 26 songs, switch, play mode, moving a song, what is reported.
-NFSU_TEST_DATA(options_trax_screen) {
-    using Screen = FrontEndFlow::Screen;
-    FrontEndFlow flow = FrontEndFlow::load(game_dir);
-    Settings settings;
+namespace {
+
+// OPTIONS, EA GAMES TRAX, just opened.
+void open_trax(FrontEndFlow& flow, Settings& settings) {
     flow.set_settings(&settings);
     std::vector<SongText> texts;
+    texts.reserve(kSongCount);
     for (int k = 0; k < kSongCount; ++k) texts.push_back({"title " + std::to_string(k), "artist " + std::to_string(k)});
     flow.set_songs(texts);
     flow.update(3000);
@@ -326,7 +322,16 @@ NFSU_TEST_DATA(options_trax_screen) {
     press(flow, MenuKey::Down, 5);
     flow.take_option_changes();
     press(flow, MenuKey::Accept);
-    check(flow.screen() == Screen::OptionsTrax, "screen open");
+    check(flow.screen() == FrontEndFlow::Screen::OptionsTrax, "screen open");
+}
+
+}  // namespace
+
+// EA GAMES TRAX on the original package: four rows over 26 songs, switch and play mode, what is reported.
+NFSU_TEST_DATA(options_trax_screen) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Settings settings;
+    open_trax(flow, settings);
     check(flow.take_option_changes().preview == 0, "the first song is played");
     check(text_of(flow, "TrackNumber_DATA_01") == "01" && text_of(flow, "TrackTitle_DATA_01") == "title 0" &&
               text_of(flow, "ArtistName_DATA_04") == "artist 3" && text_of(flow, "AlbumTitle_DATA_01").empty(),
@@ -341,13 +346,21 @@ NFSU_TEST_DATA(options_trax_screen) {
     check(songs.entries[0].mode == SongMode::Off, "right of All: Off");
     press(flow, MenuKey::Left, 2);
     check(songs.entries[0].mode == SongMode::Race && text_of(flow, "ToggleOnOff_01") == race, "left twice: Race");
-    OptionsChanges changes = flow.take_option_changes();
+    const OptionsChanges changes = flow.take_option_changes();
     check(changes.save && changes.songs && !changes.preview, "a switch is saved and does not restart the song");
 
     press(flow, MenuKey::Accept);
     check(songs.random, "play mode RANDOM");
     press(flow, MenuKey::Accept);
     check(!songs.random, "play mode SEQUENTIAL");
+}
+
+// The same screen: scrolling, moving a song and the way back.
+NFSU_TEST_DATA(options_trax_order) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Settings settings;
+    open_trax(flow, settings);
+    const SongList& songs = settings.options.songs;
 
     // The window of four rows follows the selection and stops at both ends.
     press(flow, MenuKey::Up);
@@ -371,8 +384,9 @@ NFSU_TEST_DATA(options_trax_screen) {
     check(songs.entries[24].song == 25 && flow.options().trax().selected() == 23, "the next arrow only selects");
     flow.take_option_changes();
     press(flow, MenuKey::Back);
-    changes = flow.take_option_changes();
-    check(flow.screen() == Screen::Options && focused(flow) == "EATrax" && changes.save && changes.preview_end,
+    const OptionsChanges changes = flow.take_option_changes();
+    check(flow.screen() == FrontEndFlow::Screen::Options && focused(flow) == "EATrax" && changes.save &&
+              changes.preview_end,
           "back to OPTIONS, saved, music goes on");
 }
 

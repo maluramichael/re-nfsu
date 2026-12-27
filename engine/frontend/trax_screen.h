@@ -7,6 +7,7 @@
 //   C            grab the song or put it down (0x4d5d80, 0x4d5df0); the next arrow moves it one place (0x4d5790)
 //   Enter        SEQUENTIAL or RANDOM (0x4d5910; in the original on the shoulder buttons or by mouse, Enter is ours)
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/song_list.h"
@@ -36,8 +37,6 @@ public:
 
 private:
     void show(PackagePlayer& player, const LanguageTable& language, const SongList& list) const;
-    void run_row(PackagePlayer& player, int row, const char* script) const;
-    void light(PackagePlayer& player, int row, bool on) const;
     bool step(int delta, PackagePlayer& player, SongList& list);
 
     std::vector<SongText> songs_;
