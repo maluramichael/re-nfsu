@@ -210,8 +210,9 @@ NFSU_TEST_DATA(career_opponents_match_the_player) {
     int cars = 0;
     bool follows = true;
     for (const char* mine : {"MIATA", "GOLF", "SKYLINE"})
-        for (int level = 0; level <= 3; ++level) {
-            const UpgradeSpec player = UpgradeSpec::all(level);
+        for (int level = 0; level <= 4; ++level) {  // 4: all parts and the unique ones on top
+            UpgradeSpec player = UpgradeSpec::all(std::min(level, 3));
+            if (level == 4) player.junkman.fill(true);
             const float target = ride_rating(find_car_info(infos, mine), player).value;
             for (const CarInfo& car : infos) {
                 if (!car.tuner) continue;
