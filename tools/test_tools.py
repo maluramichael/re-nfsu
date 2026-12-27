@@ -1,6 +1,9 @@
-"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp and machine"""
+"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, machine and sauber"""
+import contextlib
+import io
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -12,6 +15,7 @@ import check
 import check_names
 import check_recomp
 import machine
+import sauber
 
 RECOMP = b'{"game": "g", "system": "s", "type": "port", "status": "playable"%s}'
 SLOT = f"import sys; sys.path.insert(0, {str(TOOLS)!r}); import machine, time\nwith machine.build_slot(): "
@@ -22,6 +26,23 @@ class Names(unittest.TestCase):
         text = ("namespace a::b {\nstruct One {\n  struct Inner {\nenum class Two : int {\nclass Forward;\n"
                 "namespace c {\nclass Three final : One {\n}  // namespace c\nunion Four {\n}  // namespace a::b\nstruct Five {\n")
         self.assertEqual(check_names.type_names(text), {"a::b::One", "a::b::Two", "a::b::c::Three", "a::b::Four", "Five"})
+
+
+class Sauber(unittest.TestCase):
+    def test_files_finds_duplicates_in_other_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            block = "".join(f"int value_{i} = compute_{i}(first, second);\n" for i in range(12))
+            for name, text in {"tools/check.py": 'FOLDERS = "engine"\nEXTENSIONS = "cpp"\n', "engine/core/a.cpp": block,
+                               "engine/core/b.cpp": block, "engine/core/c.cpp": "int other;\n"}.items():
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_text(text, encoding="utf-8")
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            subprocess.run(["git", "-C", folder, "add", "."], check=True, capture_output=True)
+            for name, expected in (("a", True), ("b", True), ("c", False)):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    sauber.main(["--repo", folder, "--only", "text", "--files", f"engine/core/{name}.cpp"])
+                self.assertEqual("[sauber-doppelt]" in out.getvalue(), expected, name)
 
 
 class Recomp(unittest.TestCase):
