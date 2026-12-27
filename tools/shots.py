@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parent.parent
 # Project
 EXE = {"win32": ".local/bin/nfsu.exe", "darwin": ".local/build-mac/app/nfsu"}  # below the repo, by sys.platform
 BACKGROUND_ENV = "NFSU_BACKGROUND"  # background mode (handbook 18)
-FIXED = ["-res", "1280x960", "-fixed-dt", "0.0333", "-mute"]  # for every picture
+FIXED = ["-res", "1280x960", "-language", "English", "-fixed-dt", "0.0333", "-mute"]  # for every picture
 DATA = "-data"  # switch of the game folder
 SHOT = "-shot"  # switch of the picture file (BMP)
 LIMIT_S = 300  # per picture
