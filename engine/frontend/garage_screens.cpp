@@ -656,7 +656,9 @@ void GarageScreens::show_parts(PackagePlayer& page, const LanguageTable& languag
     show_event_thumbs(page, icons, at);
 
     std::u16string heading;
-    if (item) heading = widen(item->part->name) + (shop_->is_installed(*item) ? u" (" + language_text(language, 0xed56be1f, u"INSTALLED") + u")" : u"");
+    if (item)
+        heading = widen(item->part->name) +
+                  (shop_->is_installed(*item) ? u" (" + language_text(language, 0xed56be1f, u"INSTALLED") + u")" : u"");
     for (const char* n : {"PartsHeading", "RimHeading"}) set_named_text(page, n, heading);
     show_named(page, "LockedIcon", item && item->locked);
     const bool priced = item && item->price > 0;

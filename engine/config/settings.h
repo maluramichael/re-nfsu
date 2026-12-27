@@ -33,8 +33,8 @@ struct DisplaySettings {
 struct Settings {
     DisplaySettings display;
     bool skip_intro = true;
-    bool traffic = true;  // traffic = original
-    bool cheats = false;  // teleporter in the internal menu
+    bool traffic = true;            // traffic = original
+    bool cheats = false;            // teleporter in the internal menu
     std::string language = "auto";  // of the copy, or one of config/language.h
     GameOptions options;
 };

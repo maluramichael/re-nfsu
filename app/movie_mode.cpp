@@ -29,8 +29,8 @@ double now_seconds() {
 
 }  // namespace
 
-ModeRequest with_movies(const std::string& data_dir, const GameLanguage& language, const std::vector<std::string>& names,
-                        ModeRequest then) {
+ModeRequest with_movies(const std::string& data_dir, const GameLanguage& language,
+                        const std::vector<std::string>& names, ModeRequest then) {
     std::vector<std::string> files;
     const std::string folder = path_join(data_dir, "Movies");
     for (const std::string& name : names) {

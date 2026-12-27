@@ -25,8 +25,8 @@
 #include "core/file.h"
 #include "core/frame_clock.h"
 #include "core/log.h"
-#include "frontend/language.h"
 #include "display.h"
+#include "frontend/language.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
@@ -147,7 +147,8 @@ int run(int argc, char** argv) {
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
     const std::string installed = installed_language();
-    const GameLanguage& language = shown_language(opt.data_dir, pick_language(opt.data_dir, settings.language, installed));
+    const GameLanguage& language =
+        shown_language(opt.data_dir, pick_language(opt.data_dir, settings.language, installed));
     log_line("Language: %s (setting %s, registry %s)", language.name, settings.language.c_str(),
              installed.empty() ? "-" : installed.c_str());
     // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab). Sie gilt je Prozess auch für

@@ -16,7 +16,7 @@ std::string lower(std::string s) {
 
 const std::vector<GameLanguage>& game_languages() {
     static const std::vector<GameLanguage> languages = {
-        {"English", "eng", ""},   {"French", "fre", "FR"}, {"German", "ger", "GR"},
+        {"English", "eng", ""},   {"French", "fre", "FR"},  {"German", "ger", "GR"},
         {"Italian", "ita", "IT"}, {"Spanish", "spa", "SP"}, {"Dutch", "dut", ""},
         {"Swedish", "swe", ""},   {"Korean", "eng", ""},    {"Chinese", "eng", ""},
     };
@@ -37,8 +37,8 @@ const GameLanguage& pick_language(const std::string& game_dir, const std::string
         return l && file_exists(path_join(path_join(game_dir, "Languages"), std::string(l->name) + ".bin"));
     };
     const auto has_speech = [&](const GameLanguage& l) {
-        return file_exists(path_join(path_join(game_dir, "SpeechStreams"),
-                                     std::string("STRM_") + l.name + "_Speech_MB.ast"));
+        return file_exists(
+            path_join(path_join(game_dir, "SpeechStreams"), std::string("STRM_") + l.name + "_Speech_MB.ast"));
     };
     for (const std::string& text : {setting, installed})
         if (const GameLanguage* l = find_language(text); has_texts(l)) return *l;
