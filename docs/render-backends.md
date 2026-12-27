@@ -40,4 +40,4 @@ A vertex shader without an HLSL file is for vertices that are already in screen 
 3. Add its name to `engine/render/backend.h` and the launcher, and itself to `engine/render/device.cpp` and to the source lists in `engine/CMakeLists.txt`.
 4. Make `render_*` of `tests/test_render_backend.cpp` pass, then compare the scenes.
 
-A backend that can do more (a newer OpenGL with a better picture) keeps to the interface for everything the original draws. What it adds is an option that is off by default.
+A backend that can do more (a newer OpenGL with a better picture) keeps to the interface for everything the original draws. What it adds is an option that is off by default, as the [enhanced look](enhanced-look.md) is.
