@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 
+// NOLINTBEGIN(readability-identifier-naming): the types, constants and functions keep their official OpenGL names, so
+// that the code reads like the OpenGL reference.
 namespace nfsu::render::gl {
 
 using GLenum = uint32_t;
@@ -313,3 +315,4 @@ struct GlApi {
 };
 
 }  // namespace nfsu::render::gl
+// NOLINTEND(readability-identifier-naming)

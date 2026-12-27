@@ -1,6 +1,7 @@
 #include "render/gl/gl_resources.h"
 
-#include <cstring>
+#include <algorithm>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -132,52 +133,39 @@ GlProgram::~GlProgram() {
     }
 }
 
-void GlProgram::sync_builtin(const float viewport[4], const float inv_viewport[2], int alpha_enabled, int alpha_func,
-                             int alpha_ref, uint64_t generation) {
-    // The device bumps the generation only when viewport or alpha-test state changes, so an unchanged
-    // frame state costs one integer compare per draw.
-    if (builtin_sync_generation_ == generation) return;
-    bool viewport_changed = !builtin_valid_;
-    if (!viewport_changed)
-        for (int i = 0; i < 4; ++i)
-            if (viewport[i] != builtin_viewport_cache_[i]) viewport_changed = true;
-    bool inv_changed = !builtin_valid_;
-    if (!inv_changed)
-        for (int i = 0; i < 2; ++i)
-            if (inv_viewport[i] != builtin_inv_cache_[i]) inv_changed = true;
-    const bool alpha_changed = !builtin_valid_ || alpha_enabled != builtin_alpha_enabled_cache_ ||
-                               alpha_func != builtin_alpha_func_cache_ || alpha_ref != builtin_alpha_ref_cache_;
+void GlProgram::sync_builtin(const BuiltinState& wanted) {
+    // The generation only changes with the viewport or the alpha test, so an unchanged frame state costs one integer
+    // compare per draw.
+    const BuiltinState& synced = builtin_synced_;
+    if (builtin_valid_ && synced.generation == wanted.generation) return;
+    const bool viewport_changed =
+        !builtin_valid_ || !std::equal(std::begin(wanted.viewport), std::end(wanted.viewport), synced.viewport);
+    const bool inv_changed = !builtin_valid_ || !std::equal(std::begin(wanted.inv_viewport),
+                                                            std::end(wanted.inv_viewport), synced.inv_viewport);
+    const bool alpha_changed = !builtin_valid_ || wanted.alpha_enabled != synced.alpha_enabled ||
+                               wanted.alpha_func != synced.alpha_func || wanted.alpha_ref != synced.alpha_ref;
     if (!viewport_changed && !inv_changed && !alpha_changed) return;
     const GlApi& gl = state_->api();
     if (viewport_changed && builtin_viewport_ >= 0) {
         state_->note_call();
-        gl.glUniform4fv(builtin_viewport_, 1, viewport);
+        gl.glUniform4fv(builtin_viewport_, 1, wanted.viewport);
     }
     if (inv_changed && builtin_inv_viewport_ >= 0) {
         state_->note_call();
-        gl.glUniform2f(builtin_inv_viewport_, inv_viewport[0], inv_viewport[1]);
+        gl.glUniform2f(builtin_inv_viewport_, wanted.inv_viewport[0], wanted.inv_viewport[1]);
     }
     if (alpha_changed) {
-        if (builtin_alpha_enabled_ >= 0) {
+        const auto set_int = [&](GLint location, int value) {
+            if (location < 0) return;
             state_->note_call();
-            gl.glUniform1i(builtin_alpha_enabled_, alpha_enabled);
-        }
-        if (builtin_alpha_func_ >= 0) {
-            state_->note_call();
-            gl.glUniform1i(builtin_alpha_func_, alpha_func);
-        }
-        if (builtin_alpha_ref_ >= 0) {
-            state_->note_call();
-            gl.glUniform1i(builtin_alpha_ref_, alpha_ref);
-        }
+            gl.glUniform1i(location, value);
+        };
+        set_int(builtin_alpha_enabled_, wanted.alpha_enabled);
+        set_int(builtin_alpha_func_, wanted.alpha_func);
+        set_int(builtin_alpha_ref_, wanted.alpha_ref);
     }
-    std::memcpy(builtin_viewport_cache_, viewport, 4 * sizeof(float));
-    std::memcpy(builtin_inv_cache_, inv_viewport, 2 * sizeof(float));
-    builtin_alpha_enabled_cache_ = alpha_enabled;
-    builtin_alpha_func_cache_ = alpha_func;
-    builtin_alpha_ref_cache_ = alpha_ref;
+    builtin_synced_ = wanted;
     builtin_valid_ = true;
-    builtin_sync_generation_ = generation;
 }
 
 }  // namespace nfsu::render::gl

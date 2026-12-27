@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "render/device.h"
+#include "render/gl/gl_live_resource.h"
 #include "render/gl/gl_state.h"
 
 namespace nfsu::render::gl {
@@ -36,6 +37,8 @@ public:
     ~GlTexture() override;
     GlTexture(const GlTexture&) = delete;
     GlTexture& operator=(const GlTexture&) = delete;
+    GlTexture(GlTexture&&) = delete;
+    GlTexture& operator=(GlTexture&&) = delete;
 
     uint32_t width(uint32_t level = 0) const override;
     uint32_t height(uint32_t level = 0) const override;
@@ -68,6 +71,8 @@ public:
     ~GlCubeTexture() override;
     GlCubeTexture(const GlCubeTexture&) = delete;
     GlCubeTexture& operator=(const GlCubeTexture&) = delete;
+    GlCubeTexture(GlCubeTexture&&) = delete;
+    GlCubeTexture& operator=(GlCubeTexture&&) = delete;
 
     uint32_t edge() const override { return edge_; }
     uint32_t mip_levels() const override { return levels_; }
@@ -77,7 +82,7 @@ public:
     void unlock(CubeFace face, uint32_t level = 0) override;
 
     GLuint id() const { return id_; }
-    GLenum target(CubeFace face) const { return GL_TEXTURE_CUBE_MAP_POSITIVE_X + static_cast<GLenum>(face); }
+    static GLenum target(CubeFace face) { return GL_TEXTURE_CUBE_MAP_POSITIVE_X + static_cast<GLenum>(face); }
 
 private:
     GLuint id_ = 0;
@@ -101,6 +106,8 @@ public:
     ~GlBuffer() override;
     GlBuffer(const GlBuffer&) = delete;
     GlBuffer& operator=(const GlBuffer&) = delete;
+    GlBuffer(GlBuffer&&) = delete;
+    GlBuffer& operator=(GlBuffer&&) = delete;
 
     uint32_t size() const override { return size_; }
     BufferKind kind() const override { return kind_; }
@@ -135,6 +142,8 @@ public:
     ~GlShader() override;
     GlShader(const GlShader&) = delete;
     GlShader& operator=(const GlShader&) = delete;
+    GlShader(GlShader&&) = delete;
+    GlShader& operator=(GlShader&&) = delete;
 
     ShaderStage stage() const override { return stage_; }
     GLuint id() const { return id_; }
@@ -145,16 +154,28 @@ private:
     ShaderStage stage_ = ShaderStage::Vertex;
 };
 
+// Viewport and alpha test as the shaders see them (render_* uniforms). The device raises the generation with every
+// change.
+struct BuiltinState {
+    float viewport[4] = {};
+    float inv_viewport[2] = {};
+    int alpha_enabled = 0;
+    int alpha_func = 0;
+    int alpha_ref = 0;
+    uint64_t generation = 1;
+};
+
 class GlProgram final : public Program {
 public:
     GlProgram(const ProgramDesc& desc, const std::shared_ptr<GlState>& state);
     ~GlProgram() override;
     GlProgram(const GlProgram&) = delete;
     GlProgram& operator=(const GlProgram&) = delete;
+    GlProgram(GlProgram&&) = delete;
+    GlProgram& operator=(GlProgram&&) = delete;
 
     GLuint id() const { return id_; }
-    void sync_builtin(const float viewport[4], const float inv_viewport[2], int alpha_enabled, int alpha_func,
-                      int alpha_ref, uint64_t generation);
+    void sync_builtin(const BuiltinState& wanted);
 
 private:
     std::shared_ptr<GlState> state_;
@@ -164,13 +185,8 @@ private:
     GLint builtin_alpha_enabled_ = -1;
     GLint builtin_alpha_func_ = -1;
     GLint builtin_alpha_ref_ = -1;
-    bool builtin_valid_ = false;
-    uint64_t builtin_sync_generation_ = 0;
-    float builtin_viewport_cache_[4] = {};
-    float builtin_inv_cache_[2] = {};
-    int builtin_alpha_enabled_cache_ = 0;
-    int builtin_alpha_func_cache_ = 0;
-    int builtin_alpha_ref_cache_ = 0;
+    bool builtin_valid_ = false;  // false until the first sync: builtin_synced_ says nothing yet
+    BuiltinState builtin_synced_;
 };
 
 class GlPipeline final : public Pipeline, private GlLiveResource {
@@ -179,6 +195,8 @@ public:
     ~GlPipeline() override = default;
     GlPipeline(const GlPipeline&) = delete;
     GlPipeline& operator=(const GlPipeline&) = delete;
+    GlPipeline(GlPipeline&&) = delete;
+    GlPipeline& operator=(GlPipeline&&) = delete;
 
     GlProgram* program() const { return program_; }
     const PipelineDesc& desc() const { return desc_; }
@@ -191,14 +209,22 @@ private:
     uint64_t layout_hash_ = 0;
 };
 
+// One mip level of one side of a cube texture.
+struct CubeLevel {
+    GlCubeTexture* cube = nullptr;
+    CubeFace face = CubeFace::PositiveX;
+    uint32_t level = 0;
+};
+
 class GlRenderTarget final : public RenderTarget, private GlLiveResource {
 public:
     GlRenderTarget(GlTexture* color, uint32_t level, GlTexture* depth, std::shared_ptr<GlState> state);
-    GlRenderTarget(GlCubeTexture* cube, CubeFace face, uint32_t level, GlTexture* depth,
-                   std::shared_ptr<GlState> state);
+    GlRenderTarget(const CubeLevel& color, GlTexture* depth, std::shared_ptr<GlState> state);
     ~GlRenderTarget() override;
     GlRenderTarget(const GlRenderTarget&) = delete;
     GlRenderTarget& operator=(const GlRenderTarget&) = delete;
+    GlRenderTarget(GlRenderTarget&&) = delete;
+    GlRenderTarget& operator=(GlRenderTarget&&) = delete;
 
     int width() const override { return width_; }
     int height() const override { return height_; }
@@ -206,7 +232,12 @@ public:
     GLuint fbo() const { return fbo_; }
 
 private:
-    void create_attachments(GlTexture* color, GlCubeTexture* cube, CubeFace face, uint32_t level, GlTexture* depth);
+    struct ColorAttachment {
+        GLenum target = GL_TEXTURE_2D;
+        GLuint texture = 0;  // 0: no color
+        uint32_t level = 0;
+    };
+    void create_attachments(const ColorAttachment& color, const GlTexture* depth);
 
     GLuint fbo_ = 0;
     int width_ = 0, height_ = 0;
@@ -219,6 +250,8 @@ public:
     ~GlQuery() override;
     GlQuery(const GlQuery&) = delete;
     GlQuery& operator=(const GlQuery&) = delete;
+    GlQuery(GlQuery&&) = delete;
+    GlQuery& operator=(GlQuery&&) = delete;
 
     void begin() override;
     void end() override;

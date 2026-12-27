@@ -13,9 +13,15 @@
 #include "render/types.h"
 
 namespace nfsu::render::gl {
+
 class GlResourceObserver {
 public:
+    GlResourceObserver() = default;
     virtual ~GlResourceObserver() = default;
+    GlResourceObserver(const GlResourceObserver&) = delete;
+    GlResourceObserver& operator=(const GlResourceObserver&) = delete;
+    GlResourceObserver(GlResourceObserver&&) = delete;
+    GlResourceObserver& operator=(GlResourceObserver&&) = delete;
     virtual void resource_destroyed(const void* resource) = 0;
 };
 
@@ -270,31 +276,6 @@ private:
     std::unordered_set<const void*> live_resources_;
 
     std::array<uint64_t, size_t(Counter::Count)> counters_{};
-};
-
-// Base for GL resource implementations that can be referenced by the device's binding shadow or a
-// state snapshot. The resource is registered for its whole lifetime and unregistered before memory
-// is released, so the observer can drop cached pointers before they dangle.
-class GlLiveResource {
-public:
-    explicit GlLiveResource(std::shared_ptr<GlState> state) : state_(std::move(state)) {}
-    ~GlLiveResource() {
-        if (key_) state_->unregister_resource(key_);
-    }
-    GlLiveResource(const GlLiveResource&) = delete;
-    GlLiveResource& operator=(const GlLiveResource&) = delete;
-
-protected:
-    // The device caches and snapshots resources through their public interface pointers. Register that
-    // pointer, not the offset GlLiveResource subobject of a multiply inherited implementation.
-    void track_live(const void* key) {
-        key_ = key;
-        state_->register_resource(key_);
-    }
-    std::shared_ptr<GlState> state_;
-
-private:
-    const void* key_ = nullptr;
 };
 
 }  // namespace nfsu::render::gl

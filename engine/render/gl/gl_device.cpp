@@ -12,6 +12,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "platform/gl_context.h"
+#include "render/gl/gl_driver_log.h"
 #include "render/gl/gl_resources.h"
 #include "render/gl/gl_state.h"
 
@@ -19,15 +20,6 @@ namespace nfsu::render {
 namespace {
 
 using namespace gl;
-
-struct BuiltinData {
-    float viewport[4] = {};
-    float inv_viewport[2] = {};
-    int alpha_enabled = 0;
-    int alpha_func = 0;
-    int alpha_ref = 0;
-    uint64_t generation = 1;
-};
 
 GLenum gl_primitive(PrimitiveTopology t) {
     switch (t) {
@@ -172,107 +164,6 @@ bool profile_enabled() {
     return on;
 }
 
-std::string extract_mesa_version(const std::string& text) {
-    const size_t at = text.find("Mesa ");
-    if (at == std::string::npos) return {};
-    const size_t start = at + 5;
-    const size_t end = text.find_first_of(" )", start);
-    return text.substr(start, end == std::string::npos ? std::string::npos : end - start);
-}
-
-void log_gl_stack_once(const GlApi& gl) {
-    static bool logged = false;
-    if (logged) return;
-    logged = true;
-    const platform::GlPlatformInfo p = platform::gl_platform_info();
-    std::string line = "GL platform: platform=" + p.platform + " video_driver=" + p.video_driver;
-    if (p.video_driver == "x11" && p.session_type == "wayland") line += " (XWayland)";
-    line += " session=" + (p.session_type.empty() ? std::string("-") : p.session_type);
-    line += " sdl=" + p.sdl_version;
-    if (!p.kernel.empty()) line += " kernel=" + p.kernel;
-    if (!p.display.empty()) line += " DISPLAY=" + p.display;
-    if (!p.wayland_display.empty()) line += " WAYLAND_DISPLAY=" + p.wayland_display;
-    log_line("%s", line.c_str());
-
-    auto str = [&](GLenum name) {
-        const char* s = reinterpret_cast<const char*>(gl.glGetString(name));
-        return std::string(s ? s : "?");
-    };
-    const std::string vendor = str(GL_VENDOR);
-    const std::string renderer = str(GL_RENDERER);
-    const std::string version = str(GL_VERSION);
-    const std::string glsl = str(GL_SHADING_LANGUAGE_VERSION);
-    log_line("GL context: vendor=%s renderer=%s version=%s glsl=%s", vendor.c_str(), renderer.c_str(), version.c_str(),
-             glsl.c_str());
-    const std::string mesa =
-        extract_mesa_version(version).empty() ? extract_mesa_version(renderer) : extract_mesa_version(version);
-    if (!mesa.empty())
-        log_line("GL driver: mesa=%s", mesa.c_str());
-    else
-        log_line("GL driver: version=%s", version.c_str());
-
-    GLint max_texture = 0, max_cube = 0, tex_units = 0, ubo_size = 0, ubo_bindings = 0, vertex_uniforms = 0,
-          fragment_uniforms = 0, max_samples = 0, max_rb = 0, max_viewport[2] = {};
-    gl.glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture);
-    gl.glGetIntegerv(GL_MAX_CUBE_MAP_TEXTURE_SIZE, &max_cube);
-    gl.glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &tex_units);
-    gl.glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &ubo_size);
-    gl.glGetIntegerv(GL_MAX_UNIFORM_BUFFER_BINDINGS, &ubo_bindings);
-    gl.glGetIntegerv(GL_MAX_VERTEX_UNIFORM_COMPONENTS, &vertex_uniforms);
-    gl.glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &fragment_uniforms);
-    gl.glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
-    gl.glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &max_rb);
-    gl.glGetIntegerv(GL_MAX_VIEWPORT_DIMS, max_viewport);
-    log_line(
-        "GL limits: max_texture=%d max_cube=%d tex_units=%d ubo_size=%d ubo_bindings=%d vertex_uniforms=%d "
-        "fragment_uniforms=%d max_samples=%d max_renderbuffer=%d max_viewport=%dx%d",
-        int(max_texture), int(max_cube), int(tex_units), int(ubo_size), int(ubo_bindings), int(vertex_uniforms),
-        int(fragment_uniforms), int(max_samples), int(max_rb), int(max_viewport[0]), int(max_viewport[1]));
-
-    int extension_count = 0, s3tc = 0, anisotropic = 0, debug_output = 0;
-    if (gl.glGetStringi) {
-        GLint num = 0;
-        gl.glGetIntegerv(GL_NUM_EXTENSIONS, &num);
-        if (num > 0) extension_count = num;
-        for (GLint i = 0; i < num; ++i) {
-            const char* ext = reinterpret_cast<const char*>(gl.glGetStringi(GL_EXTENSIONS, GLuint(i)));
-            if (!ext) continue;
-            if (std::strcmp(ext, "GL_EXT_texture_compression_s3tc") == 0 ||
-                std::strcmp(ext, "GL_ARB_texture_compression_s3tc") == 0)
-                s3tc = 1;
-            else if (std::strcmp(ext, "GL_EXT_texture_filter_anisotropic") == 0 ||
-                     std::strcmp(ext, "GL_ARB_texture_filter_anisotropic") == 0)
-                anisotropic = 1;
-            else if (std::strcmp(ext, "GL_KHR_debug") == 0)
-                debug_output = 1;
-        }
-    }
-    log_line("GL extensions: count=%d s3tc=%d anisotropic=%d debug_output=%d", extension_count, s3tc, anisotropic,
-             debug_output);
-
-    std::string overrides;
-    static const char* const kOverrideNames[] = {
-        "MESA_GL_VERSION_OVERRIDE",
-        "MESA_GLSL_VERSION_OVERRIDE",
-        "MESA_LOADER_DRIVER_OVERRIDE",
-        "GALLIUM_DRIVER",
-        "LIBGL_ALWAYS_SOFTWARE",
-        "DRI_PRIME",
-        "RADV_DEBUG",
-        "SDL_VIDEODRIVER",
-        "SDL_VIDEO_X11_FORCE_EGL",
-        "NFSU_GL_DEBUG",
-        "NFSU_GL_PROFILE",
-    };
-    for (const char* name : kOverrideNames) {
-        const char* value = std::getenv(name);
-        if (!value || !*value) continue;
-        if (!overrides.empty()) overrides += " ";
-        overrides += std::string(name) + "=" + value;
-    }
-    if (!overrides.empty()) log_line("GL overrides: %s", overrides.c_str());
-}
-
 class GlDevice final : public Device, private GlResourceObserver {
 public:
     GlDevice(std::shared_ptr<GlState> state, int width, int height)
@@ -286,14 +177,13 @@ public:
         const char* version = reinterpret_cast<const char*>(gl.glGetString(GL_VERSION));
         const char* renderer = reinterpret_cast<const char*>(gl.glGetString(GL_RENDERER));
         log_line("Grafik: %s (%s)", renderer ? renderer : "?", version ? version : "?");
-        log_gl_stack_once(gl);
+        log_driver_once(gl);
         state_->note_call();
         state_->api().glGenVertexArrays(1, &dummy_vao_);
         state_->bind_vao(dummy_vao_);
         GLint ubo_align = 0;
         gl.glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &ubo_align);
         uniform_align_ = ubo_align > 0 ? uint32_t(ubo_align) : 1u;
-        builtin_ = {};
         builtin_.alpha_func = static_cast<int>(CompareFunc::Always);
         vao_cache_.reserve(1024);
         create_back_buffer(width_, height_);
@@ -301,6 +191,11 @@ public:
         state_->set_scissor_enabled(false);
         state_->set_resource_observer(this);
     }
+
+    GlDevice(const GlDevice&) = delete;
+    GlDevice& operator=(const GlDevice&) = delete;
+    GlDevice(GlDevice&&) = delete;
+    GlDevice& operator=(GlDevice&&) = delete;
 
     ~GlDevice() override {
         state_->set_resource_observer(nullptr);
@@ -531,7 +426,7 @@ public:
         auto* c = dynamic_cast<GlCubeTexture*>(cube);
         auto* d = depth ? dynamic_cast<GlTexture*>(depth) : nullptr;
         if (!c || (depth && !d)) throw std::runtime_error("Wuerfel-Renderziel mit fremder Textur");
-        return std::make_unique<GlRenderTarget>(c, face, level, d, state_);
+        return std::make_unique<GlRenderTarget>(CubeLevel{c, face, level}, d, state_);
     }
 
     std::unique_ptr<Query> create_query() override { return std::make_unique<GlQuery>(state_); }
@@ -571,16 +466,10 @@ public:
     void set_vertex_buffer(uint32_t slot, Buffer* buffer, uint32_t offset, uint32_t stride) override {
         if (slot >= 8) return;
         const uint64_t epoch = state_->buffer_epoch();
-        if (vertex_buffers_[slot] == buffer && vertex_offsets_[slot] == offset && vertex_strides_[slot] == stride &&
-            vertex_epochs_[slot] == epoch)
-            return;
-        vertex_buffers_[slot] = buffer;
-        vertex_offsets_[slot] = offset;
-        vertex_strides_[slot] = stride;
+        VertexSlot& v = vertex_[slot];
+        if (v.buffer == buffer && v.offset == offset && v.stride == stride && v.epoch == epoch) return;
         GlBuffer* gl = to_gl_buffer(buffer);
-        vertex_gl_[slot] = gl;
-        vertex_ids_[slot] = gl ? gl->id() : 0;
-        vertex_epochs_[slot] = epoch;
+        v = {buffer, gl, gl ? gl->id() : 0, offset, stride, epoch};
         ++vertex_binding_epoch_;
     }
 
@@ -631,70 +520,53 @@ public:
         if (slot >= 16) return;
         const uint64_t epoch = state_->buffer_epoch();
         GlBuffer* gl = to_gl_buffer(buffer);
-        if (gl && gl->kind() == BufferKind::Uniform) {
-            const uint32_t version = gl->uniform_version();
-            if (uniform_buffers_[slot] == buffer && uniform_offsets_[slot] == offset && uniform_sizes_[slot] == size &&
-                uniform_epochs_[slot] == epoch && uniform_versions_[slot] == version &&
-                uniform_frames_[slot] == uniform_generation_)
-                return;
-            uniform_buffers_[slot] = buffer;
-            uniform_offsets_[slot] = offset;
-            uniform_sizes_[slot] = size;
-            uniform_gl_[slot] = gl;
+        const bool streamed = gl && gl->kind() == BufferKind::Uniform;
+        const uint32_t version = streamed ? gl->uniform_version() : 0;
+        UniformSlot& u = uniforms_[slot];
+        if (u.buffer == buffer && u.offset == offset && u.size == size && u.epoch == epoch && u.version == version &&
+            u.frame == uniform_generation_)
+            return;
+        u.buffer = buffer;
+        u.offset = offset;
+        u.size = size;
+        if (streamed) {
+            u.gl = gl;
             uniform_active_mask_ |= (1u << slot);
-            upload_uniform_slot(slot, buffer, gl, offset, size, epoch);
+            upload_uniform_slot(slot, epoch);
             return;
         }
-        if (uniform_buffers_[slot] == buffer && uniform_offsets_[slot] == offset && uniform_sizes_[slot] == size &&
-            uniform_epochs_[slot] == epoch && uniform_versions_[slot] == 0 &&
-            uniform_frames_[slot] == uniform_generation_)
-            return;
-        uniform_buffers_[slot] = buffer;
-        uniform_offsets_[slot] = offset;
-        uniform_sizes_[slot] = size;
-        uniform_versions_[slot] = 0;
-        uniform_gl_[slot] = nullptr;
-        uniform_ids_[slot] = gl ? gl->id() : 0;
-        uniform_epochs_[slot] = epoch;
-        uniform_frames_[slot] = uniform_generation_;
+        u.gl = nullptr;
+        u.id = gl ? gl->id() : 0;
+        u.version = 0;
+        u.epoch = epoch;
+        u.frame = uniform_generation_;
         uniform_active_mask_ &= ~(1u << slot);
-        state_->bind_uniform_buffer(int(slot), uniform_ids_[slot], offset, size);
+        state_->bind_uniform_buffer(int(slot), u.id, offset, size);
     }
 
     void bind_uniform_range(uint32_t slot, Buffer* buffer, uint32_t offset, uint32_t size) override {
         if (slot >= 16) return;
         GlBuffer* gl = to_gl_buffer(buffer);
         if (!gl || gl->kind() != BufferKind::Uniform) return;
-        const uint32_t version = gl->uniform_version();
-        UniformUploadCache& cache = gl->uniform_upload_cache();
-        if (cache.pool_index < uniform_pool_.size() && cache.token != 0 && cache.version == version) {
-            UniformPoolEntry& e = uniform_pool_[cache.pool_index];
-            if (!e.free && e.token == cache.token && e.last_frame + kUniformFrames > uniform_generation_) {
-                const uint64_t epoch = state_->buffer_epoch();
-                uniform_buffers_[slot] = buffer;
-                uniform_offsets_[slot] = offset;
-                uniform_sizes_[slot] = size;
-                uniform_gl_[slot] = gl;
-                uniform_ids_[slot] = e.id;
-                uniform_versions_[slot] = version;
-                uniform_epochs_[slot] = epoch;
-                uniform_frames_[slot] = uniform_generation_;
-                uniform_active_mask_ |= (1u << slot);
-                state_->bind_uniform_buffer(int(slot), e.id, offset, size);
-                return;
-            }
+        UniformSlot& u = uniforms_[slot];
+        const uint64_t epoch = state_->buffer_epoch();
+        if (const UniformPoolEntry* e = cached_upload(*gl)) {
+            u = {buffer, gl, e->id, offset, size, gl->uniform_version(), epoch, uniform_generation_};
+            uniform_active_mask_ |= (1u << slot);
+            state_->bind_uniform_buffer(int(slot), e->id, offset, size);
+            return;
         }
         // The buffer was updated without being uploaded in this frame; upload it whole, then bind the slice.
-        upload_uniform_slot(slot, buffer, gl, 0, 0, state_->buffer_epoch());
-        const UniformUploadCache& fresh = gl->uniform_upload_cache();
-        if (fresh.pool_index < uniform_pool_.size() && fresh.token != 0 && fresh.version == version) {
-            const UniformPoolEntry& e = uniform_pool_[fresh.pool_index];
-            if (!e.free && e.token == fresh.token) {
-                uniform_offsets_[slot] = offset;
-                uniform_sizes_[slot] = size;
-                uniform_ids_[slot] = e.id;
-                state_->bind_uniform_buffer(int(slot), e.id, offset, size);
-            }
+        u.buffer = buffer;
+        u.gl = gl;
+        u.offset = 0;
+        u.size = 0;
+        upload_uniform_slot(slot, epoch);
+        if (const UniformPoolEntry* e = cached_upload(*gl)) {
+            u.offset = offset;
+            u.size = size;
+            u.id = e->id;
+            state_->bind_uniform_buffer(int(slot), e->id, offset, size);
         }
     }
 
@@ -735,68 +607,31 @@ public:
         state_->check("DrawIndexed");
     }
 
-    void draw_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices, uint32_t stride,
-                        uint32_t instance_count) override {
+    void draw_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices,
+                        uint32_t stride) override {
         if (!pipeline_ || vertex_count == 0 || stride == 0) return;
-        const uint32_t bytes = vertex_count * stride;
-        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, {bytes, BufferKind::Vertex, BufferUsage::Dynamic}, vertices);
-        Buffer* prev_vb = vertex_buffers_[0];
-        GlBuffer* prev_gl = vertex_gl_[0];
-        GLuint prev_id = vertex_ids_[0];
-        uint32_t prev_off = vertex_offsets_[0];
-        uint32_t prev_stride = vertex_strides_[0];
-        uint64_t prev_epoch = vertex_epochs_[0];
-        vertex_buffers_[0] = vbuf;
-        vertex_gl_[0] = vbuf;
-        vertex_ids_[0] = vbuf->id();
-        vertex_offsets_[0] = 0;
-        vertex_strides_[0] = stride;
-        vertex_epochs_[0] = state_->buffer_epoch();
-        ++vertex_binding_epoch_;
+        const VertexSlot previous = vertex_[0];
+        stage_immediate_vertices(vertices, vertex_count * stride, stride);
         state_->add(GlState::Counter::ImmediateDraws);
-        draw(topology, 0, vertex_count, instance_count);
-        vertex_buffers_[0] = prev_vb;
-        vertex_gl_[0] = prev_gl;
-        vertex_ids_[0] = prev_id;
-        vertex_offsets_[0] = prev_off;
-        vertex_strides_[0] = prev_stride;
-        vertex_epochs_[0] = prev_epoch;
+        draw(topology, 0, vertex_count, 1);
+        vertex_[0] = previous;
         ++vertex_binding_epoch_;
     }
 
     void draw_indexed_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices,
                                 uint32_t stride, const void* indices, uint32_t index_count, bool index32) override {
         if (!pipeline_ || vertex_count == 0 || index_count == 0 || stride == 0) return;
-        const uint32_t vbytes = vertex_count * stride;
-        const uint32_t ibytes = index_count * (index32 ? 4u : 2u);
-        GlBuffer* vbuf = acquire_stream(stream_vbo_pool_, {vbytes, BufferKind::Vertex, BufferUsage::Dynamic}, vertices);
-        GlBuffer* ibuf = acquire_stream(index32 ? stream_ibo32_pool_ : stream_ibo16_pool_,
-                                        {ibytes, BufferKind::Index, BufferUsage::Dynamic, index32}, indices);
-        Buffer* prev_vb = vertex_buffers_[0];
-        GlBuffer* prev_gl = vertex_gl_[0];
-        GLuint prev_id = vertex_ids_[0];
-        uint32_t prev_off = vertex_offsets_[0];
-        uint32_t prev_stride = vertex_strides_[0];
-        uint64_t prev_epoch = vertex_epochs_[0];
-        Buffer* prev_ib = index_buffer_;
-        vertex_buffers_[0] = vbuf;
-        vertex_gl_[0] = vbuf;
-        vertex_ids_[0] = vbuf->id();
-        vertex_offsets_[0] = 0;
-        vertex_strides_[0] = stride;
-        vertex_epochs_[0] = state_->buffer_epoch();
-        ++vertex_binding_epoch_;
-        set_index_buffer(ibuf);
+        const VertexSlot previous = vertex_[0];
+        Buffer* previous_indices = index_buffer_;
+        stage_immediate_vertices(vertices, vertex_count * stride, stride);
+        const uint32_t index_bytes = index_count * (index32 ? 4u : 2u);
+        set_index_buffer(acquire_stream(index32 ? stream_ibo32_pool_ : stream_ibo16_pool_,
+                                        {index_bytes, BufferKind::Index, BufferUsage::Dynamic, index32}, indices));
         state_->add(GlState::Counter::ImmediateDraws);
         draw_indexed(topology, index_count, 0, 0, 1);
-        vertex_buffers_[0] = prev_vb;
-        vertex_gl_[0] = prev_gl;
-        vertex_ids_[0] = prev_id;
-        vertex_offsets_[0] = prev_off;
-        vertex_strides_[0] = prev_stride;
-        vertex_epochs_[0] = prev_epoch;
+        vertex_[0] = previous;
         ++vertex_binding_epoch_;
-        set_index_buffer(prev_ib);
+        set_index_buffer(previous_indices);
     }
 
     StateSnapshot save_state() const override {
@@ -810,18 +645,18 @@ public:
         s.scissor_enabled = scissor_enabled_;
         s.pipeline = pipeline_;
         for (int i = 0; i < 8; ++i) {
-            s.vertex_buffers[i] = vertex_buffers_[i];
-            s.vertex_offsets[i] = vertex_offsets_[i];
-            s.vertex_strides[i] = vertex_strides_[i];
+            s.vertex_buffers[i] = vertex_[i].buffer;
+            s.vertex_offsets[i] = vertex_[i].offset;
+            s.vertex_strides[i] = vertex_[i].stride;
         }
         s.index_buffer = index_buffer_;
         for (int i = 0; i < 16; ++i) {
             s.textures[i] = textures_[i];
             s.cube_textures[i] = cube_textures_[i];
             s.sampler_descs[i] = sampler_descs_[i];
-            s.uniform_buffers[i] = uniform_buffers_[i];
-            s.uniform_offsets[i] = uniform_offsets_[i];
-            s.uniform_sizes[i] = uniform_sizes_[i];
+            s.uniform_buffers[i] = uniforms_[i].buffer;
+            s.uniform_offsets[i] = uniforms_[i].offset;
+            s.uniform_sizes[i] = uniforms_[i].size;
         }
         for (int i = 0; i < 4; ++i) s.blend_color[i] = blend_color_[i];
         return s;
@@ -853,6 +688,33 @@ public:
     }
 
 private:
+    // What a vertex buffer slot is bound to. epoch: GlState::buffer_epoch() of the lookup, an older one is stale.
+    struct VertexSlot {
+        Buffer* buffer = nullptr;
+        GlBuffer* gl = nullptr;
+        GLuint id = 0;
+        uint32_t offset = 0;
+        uint32_t stride = 0;
+        uint64_t epoch = 0;
+    };
+    // The same for a uniform block. gl is only set for buffers of kind Uniform, which are uploaded when they are used;
+    // version and frame (uniform_generation_) say which content the slot has.
+    struct UniformSlot {
+        Buffer* buffer = nullptr;
+        GlBuffer* gl = nullptr;
+        GLuint id = 0;
+        uint32_t offset = 0;
+        uint32_t size = 0;
+        uint32_t version = 0;
+        uint64_t epoch = 0;
+        uint64_t frame = 0;
+    };
+
+    struct VaoEntry {
+        GLuint vao = 0;
+        GLuint index_buffer = 0;
+    };
+
     void resource_destroyed(const void* resource) override {
         // A resource can disappear while its pointer is still cached as the current binding (for
         // example when a mode releases its textures or a per-frame shader pool is reset). Clear
@@ -862,21 +724,37 @@ private:
             current_target_ = back_target_.get();
             if (back_target_) state_->bind_both_fbo(back_target_->fbo());
         }
-        for (int i = 0; i < 8; ++i) {
-            if (vertex_buffers_[i] != resource) continue;
-            vertex_buffers_[i] = nullptr;
-            vertex_gl_[i] = nullptr;
-            vertex_ids_[i] = 0;
-            vertex_epochs_[i] = state_->buffer_epoch();
+        forget_geometry(resource);
+        forget_textures(resource);
+        forget_uniforms(resource);
+        // Uniform buffers have no GL name, so their destruction cannot be detected by an epoch
+        // check in the typed lookup cache. Drop the cache on every resource destruction; this is
+        // cold compared with drawing. A destroyed pipeline may also release its VertexLayout,
+        // whose address the VAO fast path compares without hashing.
+        last_vao_valid_ = false;
+        last_buffer_ = nullptr;
+        last_gl_buffer_ = nullptr;
+        buffer_types_.clear();
+    }
+
+    void forget_geometry(const void* resource) {
+        for (VertexSlot& v : vertex_) {
+            if (v.buffer != resource) continue;
+            v.buffer = nullptr;
+            v.gl = nullptr;
+            v.id = 0;
+            v.epoch = state_->buffer_epoch();
             ++vertex_binding_epoch_;
         }
-        if (index_buffer_ == resource) {
-            index_buffer_ = nullptr;
-            index_gl_ = nullptr;
-            index_id_ = 0;
-            index_epoch_ = state_->buffer_epoch();
-            ++vertex_binding_epoch_;
-        }
+        if (index_buffer_ != resource) return;
+        index_buffer_ = nullptr;
+        index_gl_ = nullptr;
+        index_id_ = 0;
+        index_epoch_ = state_->buffer_epoch();
+        ++vertex_binding_epoch_;
+    }
+
+    void forget_textures(const void* resource) {
         for (int i = 0; i < 16; ++i) {
             if (textures_[i] == resource) {
                 textures_[i] = nullptr;
@@ -888,15 +766,6 @@ private:
                 cube_ids_[i] = 0;
                 texture_epochs_[i] = state_->texture_epoch();
             }
-            if (uniform_buffers_[i] == resource) {
-                uniform_buffers_[i] = nullptr;
-                uniform_gl_[i] = nullptr;
-                uniform_ids_[i] = 0;
-                uniform_versions_[i] = 0;
-                uniform_epochs_[i] = state_->buffer_epoch();
-                uniform_frames_[i] = 0;
-                uniform_active_mask_ &= ~(1u << i);
-            }
         }
         if (last_texture_ == resource) {
             last_texture_ = nullptr;
@@ -906,14 +775,20 @@ private:
             last_cube_ = nullptr;
             last_gl_cube_ = nullptr;
         }
-        // Uniform buffers have no GL name, so their destruction cannot be detected by an epoch
-        // check in the typed lookup cache. Drop the cache on every resource destruction; this is
-        // cold compared with drawing. A destroyed pipeline may also release its VertexLayout,
-        // whose address the VAO fast path compares without hashing.
-        last_vao_valid_ = false;
-        last_buffer_ = nullptr;
-        last_gl_buffer_ = nullptr;
-        buffer_types_.clear();
+    }
+
+    void forget_uniforms(const void* resource) {
+        for (uint32_t i = 0; i < 16; ++i) {
+            UniformSlot& u = uniforms_[i];
+            if (u.buffer != resource) continue;
+            u.buffer = nullptr;
+            u.gl = nullptr;
+            u.id = 0;
+            u.version = 0;
+            u.epoch = state_->buffer_epoch();
+            u.frame = 0;
+            uniform_active_mask_ &= ~(1u << i);
+        }
     }
 
     // Draws to the back buffer again, viewport and scissor over its whole size.
@@ -929,7 +804,7 @@ private:
     }
 
     GLuint slot_sampler(uint32_t slot, const SamplerDesc& sampler) {
-        if (!(sampler_descs_[slot] == sampler && sampler_ids_[slot] != 0)) {
+        if (!(sampler_descs_[slot] == sampler) || sampler_ids_[slot] == 0) {
             sampler_descs_[slot] = sampler;
             sampler_ids_[slot] = get_sampler(sampler);
         }
@@ -1079,7 +954,7 @@ private:
         return entry.buffer.get();
     }
 
-    void retire_stream_pool(StreamPool& pool) {
+    void retire_stream_pool(StreamPool& pool) const {
         for (uint32_t i = 0; i < uint32_t(pool.entries.size()); ++i) {
             StreamPoolEntry& e = pool.entries[i];
             if (!e.free && e.last_frame + kUniformFrames <= uniform_generation_) {
@@ -1089,54 +964,46 @@ private:
         }
     }
 
-    void upload_uniform_slot(uint32_t slot, Buffer* buffer, GlBuffer* gl, uint32_t offset, uint32_t size,
-                             uint64_t epoch) {
-        const uint32_t version = gl->uniform_version();
-        const uint32_t buf_size = gl->size();
-        if (offset > buf_size) return;
-        const uint32_t range_size = size ? size : buf_size - offset;
-        uniform_buffers_[slot] = buffer;
-        uniform_offsets_[slot] = offset;
-        uniform_sizes_[slot] = size;
-        uniform_gl_[slot] = gl;
-        uniform_versions_[slot] = version;
-        uniform_epochs_[slot] = epoch;
-        uniform_frames_[slot] = uniform_generation_;
-        if (range_size == 0 || offset + range_size > buf_size) {
-            uniform_ids_[slot] = 0;
+    // Puts vertices that live only for one draw into slot 0. The caller puts the previous slot back.
+    void stage_immediate_vertices(const void* vertices, uint32_t bytes, uint32_t stride) {
+        GlBuffer* gl = acquire_stream(stream_vbo_pool_, {bytes, BufferKind::Vertex, BufferUsage::Dynamic}, vertices);
+        vertex_[0] = {gl, gl, gl->id(), 0, stride, state_->buffer_epoch()};
+        ++vertex_binding_epoch_;
+    }
+
+    // The upload of the buffer's current content, while it has not been recycled.
+    const UniformPoolEntry* cached_upload(GlBuffer& buffer) const {
+        const UniformUploadCache& cache = buffer.uniform_upload_cache();
+        if (cache.pool_index >= uniform_pool_.size() || cache.token == 0) return nullptr;
+        const UniformPoolEntry& e = uniform_pool_[cache.pool_index];
+        const bool current = !e.free && e.token == cache.token && cache.version == buffer.uniform_version() &&
+                             e.last_frame + kUniformFrames > uniform_generation_;
+        return current ? &e : nullptr;
+    }
+
+    // Uploads what the slot's buffer, offset and size ask for (size 0: up to the end) and binds it.
+    void upload_uniform_slot(uint32_t slot, uint64_t epoch) {
+        UniformSlot& u = uniforms_[slot];
+        GlBuffer& buffer = *u.gl;
+        if (u.offset > buffer.size()) return;
+        const uint32_t range_size = u.size ? u.size : buffer.size() - u.offset;
+        u.version = buffer.uniform_version();
+        u.epoch = epoch;
+        u.frame = uniform_generation_;
+        if (range_size == 0 || u.offset + range_size > buffer.size()) {
+            u.id = 0;
             state_->bind_uniform_buffer(int(slot), 0, 0, 0);
             return;
         }
-        // Unchanged buffers keep their uploaded buffer while it has not been recycled.
-        UniformAllocation slice;
-        bool cached = false;
-        if (offset == 0 && range_size == buf_size) {
-            UniformUploadCache& cache = gl->uniform_upload_cache();
-            if (cache.pool_index < uniform_pool_.size() && cache.token != 0) {
-                UniformPoolEntry& e = uniform_pool_[cache.pool_index];
-                if (!e.free && e.token == cache.token && cache.version == version &&
-                    e.last_frame + kUniformFrames > uniform_generation_) {
-                    slice = {e.id, cache.pool_index, e.token};
-                    cached = true;
-                }
-            }
-            if (!cached) {
-                slice = uniform_upload(slot, gl->uniform_data(), range_size);
-                cache.pool_index = slice.pool_index;
-                cache.token = slice.token;
-                cache.version = version;
-                cached = true;
-            }
+        const bool whole = u.offset == 0 && range_size == buffer.size();
+        if (const UniformPoolEntry* e = whole ? cached_upload(buffer) : nullptr) {
+            u.id = e->id;
+        } else {
+            const UniformAllocation slice = uniform_upload(slot, buffer.uniform_data() + u.offset, range_size);
+            if (u.offset == 0) buffer.uniform_upload_cache() = {slice.pool_index, slice.token, u.version};
+            u.id = slice.id;
         }
-        if (!cached) slice = uniform_upload(slot, gl->uniform_data() + offset, range_size);
-        if (offset == 0 && !cached) {
-            UniformUploadCache& cache = gl->uniform_upload_cache();
-            cache.pool_index = slice.pool_index;
-            cache.token = slice.token;
-            cache.version = version;
-        }
-        uniform_ids_[slot] = slice.id;
-        state_->bind_uniform_buffer(int(slot), slice.id, 0, 0);
+        state_->bind_uniform_buffer(int(slot), u.id, 0, 0);
     }
 
     void sync_uniform_slots() {
@@ -1148,25 +1015,22 @@ private:
         while (mask) {
             const uint32_t slot = uint32_t(__builtin_ctz(mask));
             mask &= mask - 1;
-            GlBuffer* gl = uniform_gl_[slot];
-            if (!gl) continue;
-            if (uniform_frames_[slot] == uniform_generation_ && uniform_versions_[slot] == gl->uniform_version() &&
-                uniform_epochs_[slot] == epoch)
-                continue;
-            upload_uniform_slot(slot, uniform_buffers_[slot], gl, uniform_offsets_[slot], uniform_sizes_[slot], epoch);
+            const UniformSlot& u = uniforms_[slot];
+            if (!u.gl) continue;
+            if (u.frame == uniform_generation_ && u.version == u.gl->uniform_version() && u.epoch == epoch) continue;
+            upload_uniform_slot(slot, epoch);
         }
     }
 
     bool flush_draw_state(int32_t base_vertex = 0) {
         if (!pipeline_) return false;
         sync_uniform_slots();
-        pipeline_->program()->sync_builtin(builtin_.viewport, builtin_.inv_viewport, builtin_.alpha_enabled,
-                                           builtin_.alpha_func, builtin_.alpha_ref, builtin_.generation);
+        pipeline_->program()->sync_builtin(builtin_);
         sync_vertex_layout(*pipeline_, base_vertex);
         return true;
     }
 
-    void sync_vertex_layout(GlPipeline& p, int32_t base_vertex) {
+    void sync_vertex_layout(const GlPipeline& p, int32_t base_vertex) {
         const VertexLayout* layout = p.layout();
         if (!layout) return;
         const uint64_t epoch = state_->buffer_epoch();
@@ -1182,99 +1046,86 @@ private:
             state_->adopt_element_buffer(index_id_);
             return;
         }
-        uint32_t effective_offsets[8] = {};
-        uint32_t effective_strides[8] = {};
-        VaoKey key;
-        key.layout = layout;
-        key.layout_hash = p.layout_hash();
-        for (uint32_t i = 0; i < layout->stream_count(); ++i) {
-            const VertexLayout::Stream& st = layout->streams()[i];
-            if (st.slot >= 8) continue;
-            effective_strides[st.slot] = vertex_strides_[st.slot] ? vertex_strides_[st.slot] : st.stride;
-            effective_offsets[st.slot] = uint32_t(int64_t(vertex_offsets_[st.slot]) +
-                                                  int64_t(base_vertex) * int64_t(effective_strides[st.slot]));
-            key.buffers[st.slot] = vertex_ids_[st.slot];
-            key.offsets[st.slot] = effective_offsets[st.slot];
-            key.strides[st.slot] = effective_strides[st.slot];
-        }
+        const VaoKey key = staged_vao_key(p, base_vertex);
         // Consecutive groups of one model share layout, buffers and offsets; reuse the last VAO
         // entry without hashing the key again.
-        if (last_vao_valid_ && last_vao_key_.layout == key.layout && last_vao_key_.layout_hash == key.layout_hash &&
-            std::memcmp(last_vao_key_.buffers, key.buffers, sizeof(key.buffers)) == 0 &&
-            std::memcmp(last_vao_key_.offsets, key.offsets, sizeof(key.offsets)) == 0 &&
-            std::memcmp(last_vao_key_.strides, key.strides, sizeof(key.strides)) == 0) {
+        if (last_vao_valid_ && last_vao_key_ == key) {
             state_->bind_vao(last_vao_.vao);
-            if (last_vao_.index_buffer == index_id_) {
-                state_->adopt_element_buffer(index_id_);
-            } else {
-                state_->bind_buffer(GL_ELEMENT_ARRAY_BUFFER, index_id_);
-                last_vao_.index_buffer = index_id_;
-                if (auto lit = vao_cache_.find(last_vao_key_); lit != vao_cache_.end())
-                    lit->second.index_buffer = index_id_;
+            if (bind_vao_indices(last_vao_)) {
+                if (auto it = vao_cache_.find(key); it != vao_cache_.end()) it->second.index_buffer = index_id_;
             }
-            last_vao_layout_ = layout;
-            last_vao_base_ = base_vertex;
-            last_vertex_binding_epoch_ = vertex_binding_epoch_;
-            state_->check("VertexLayout");
-            return;
-        }
-        GLuint vao = 0;
-        GLuint cached_index = 0;
-        auto it = vao_cache_.find(key);
-        if (it != vao_cache_.end()) {
-            vao = it->second.vao;
-            cached_index = it->second.index_buffer;
         } else {
-            state_->note_call();
-            state_->api().glGenVertexArrays(1, &vao);
-            state_->bind_vao(vao);
-            const GlApi& gl = state_->api();
-            for (uint32_t i = 0; i < layout->stream_count(); ++i) {
-                const VertexLayout::Stream& st = layout->streams()[i];
-                if (st.slot >= 8) continue;
-                GlBuffer* vb = vertex_gl_[st.slot];
-                if (!vb) continue;
-                state_->bind_buffer(GL_ARRAY_BUFFER, vb->id());
-                const uint32_t stride = effective_strides[st.slot];
-                const uint32_t base = effective_offsets[st.slot];
-                const uint32_t n = layout->attribute_count();
-                for (uint32_t a = 0; a < n; ++a) {
-                    const VertexAttribute& attr = layout->attributes()[a];
-                    if (attr.buffer_slot != st.slot) continue;
-                    GLenum type = GL_FLOAT;
-                    GLint size = GLint(attr.components);
-                    GLboolean normalized = attr.normalized ? GL_TRUE : GL_FALSE;
-                    if (attr.type == AttributeType::UByte || attr.type == AttributeType::UByteBGRA) {
-                        type = GL_UNSIGNED_BYTE;
-                        normalized = GL_TRUE;
-                        if (attr.type == AttributeType::UByteBGRA) size = 4;
-                    }
-                    state_->note_call(attr.divisor != 0 ? 3 : 2);
-                    gl.glEnableVertexAttribArray(attr.location);
-                    gl.glVertexAttribPointer(attr.location, size, type, normalized, GLsizei(stride),
-                                             reinterpret_cast<const void*>(uintptr_t(base + attr.offset)));
-                    if (attr.divisor != 0) gl.glVertexAttribDivisor(attr.location, attr.divisor);
-                    state_->add(GlState::Counter::VertexAttribs);
-                }
-            }
-            state_->add(GlState::Counter::VertexLayouts);
-            it = vao_cache_.emplace(key, VaoEntry{vao, 0}).first;
-            cached_index = 0;
+            auto it = vao_cache_.find(key);
+            if (it == vao_cache_.end()) it = vao_cache_.emplace(key, VaoEntry{create_vao(*layout, key), 0}).first;
+            state_->bind_vao(it->second.vao);
+            bind_vao_indices(it->second);
+            last_vao_key_ = key;
+            last_vao_ = it->second;
+            last_vao_valid_ = true;
         }
-        state_->bind_vao(vao);
-        if (cached_index == index_id_) {
-            state_->adopt_element_buffer(index_id_);
-        } else {
-            state_->bind_buffer(GL_ELEMENT_ARRAY_BUFFER, index_id_);
-            it->second.index_buffer = index_id_;
-        }
-        last_vao_key_ = key;
-        last_vao_ = it->second;
         last_vao_layout_ = layout;
         last_vao_base_ = base_vertex;
         last_vertex_binding_epoch_ = vertex_binding_epoch_;
-        last_vao_valid_ = true;
         state_->check("VertexLayout");
+    }
+
+    // The layout with the vertex buffers that are set now. base_vertex goes into the offsets.
+    VaoKey staged_vao_key(const GlPipeline& p, int32_t base_vertex) const {
+        VaoKey key;
+        key.layout = p.layout();
+        key.layout_hash = p.layout_hash();
+        for (uint32_t i = 0; i < key.layout->stream_count(); ++i) {
+            const VertexLayout::Stream& st = key.layout->streams()[i];
+            if (st.slot >= 8) continue;
+            const VertexSlot& v = vertex_[st.slot];
+            const uint32_t stride = v.stride ? v.stride : st.stride;
+            key.buffers[st.slot] = v.id;
+            key.offsets[st.slot] = uint32_t(int64_t(v.offset) + int64_t(base_vertex) * int64_t(stride));
+            key.strides[st.slot] = stride;
+        }
+        return key;
+    }
+
+    // Gives the bound VAO the current index buffer. True if it had another one.
+    bool bind_vao_indices(VaoEntry& entry) {
+        if (entry.index_buffer == index_id_) {
+            state_->adopt_element_buffer(index_id_);
+            return false;
+        }
+        state_->bind_buffer(GL_ELEMENT_ARRAY_BUFFER, index_id_);
+        entry.index_buffer = index_id_;
+        return true;
+    }
+
+    GLuint create_vao(const VertexLayout& layout, const VaoKey& key) {
+        GLuint vao = 0;
+        state_->note_call();
+        state_->api().glGenVertexArrays(1, &vao);
+        state_->bind_vao(vao);
+        for (uint32_t i = 0; i < layout.stream_count(); ++i) {
+            const uint32_t slot = layout.streams()[i].slot;
+            if (slot >= 8 || !vertex_[slot].gl) continue;
+            state_->bind_buffer(GL_ARRAY_BUFFER, vertex_[slot].gl->id());
+            for (uint32_t a = 0; a < layout.attribute_count(); ++a) {
+                const VertexAttribute& attr = layout.attributes()[a];
+                if (attr.buffer_slot == slot) set_attribute_pointer(attr, key.strides[slot], key.offsets[slot]);
+            }
+        }
+        state_->add(GlState::Counter::VertexLayouts);
+        return vao;
+    }
+
+    void set_attribute_pointer(const VertexAttribute& attr, uint32_t stride, uint32_t base) {
+        const GlApi& gl = state_->api();
+        const bool bytes = attr.type == AttributeType::UByte || attr.type == AttributeType::UByteBGRA;
+        const GLint size = attr.type == AttributeType::UByteBGRA ? 4 : GLint(attr.components);
+        const GLboolean normalized = bytes || attr.normalized ? GL_TRUE : GL_FALSE;
+        state_->note_call(attr.divisor != 0 ? 3 : 2);
+        gl.glEnableVertexAttribArray(attr.location);
+        gl.glVertexAttribPointer(attr.location, size, bytes ? GL_UNSIGNED_BYTE : GL_FLOAT, normalized, GLsizei(stride),
+                                 reinterpret_cast<const void*>(uintptr_t(base + attr.offset)));
+        if (attr.divisor != 0) gl.glVertexAttribDivisor(attr.location, attr.divisor);
+        state_->add(GlState::Counter::VertexAttribs);
     }
 
     GlBuffer* to_gl_buffer(Buffer* buffer) {
@@ -1365,12 +1216,8 @@ private:
     std::unique_ptr<GlTexture> back_color_;
     std::unique_ptr<GlTexture> back_depth_;
     std::unique_ptr<GlRenderTarget> back_target_;
-    struct VaoEntry {
-        GLuint vao = 0;
-        GLuint index_buffer = 0;
-    };
     GLuint dummy_vao_ = 0;
-    BuiltinData builtin_{};
+    BuiltinState builtin_;
     std::vector<UniformPoolEntry> uniform_pool_;
     std::vector<uint32_t> uniform_free_;
     uint32_t uniform_align_ = 1;
@@ -1383,12 +1230,7 @@ private:
     int scissor_x_ = 0, scissor_y_ = 0, scissor_w_ = 0, scissor_h_ = 0;
     bool scissor_enabled_ = false;
     GlPipeline* pipeline_ = nullptr;
-    Buffer* vertex_buffers_[8] = {};
-    GlBuffer* vertex_gl_[8] = {};
-    GLuint vertex_ids_[8] = {};
-    uint32_t vertex_offsets_[8] = {};
-    uint32_t vertex_strides_[8] = {};
-    uint64_t vertex_epochs_[8] = {};
+    VertexSlot vertex_[8];
     Buffer* index_buffer_ = nullptr;
     GlBuffer* index_gl_ = nullptr;
     GLuint index_id_ = 0;
@@ -1400,14 +1242,7 @@ private:
     uint64_t texture_epochs_[16] = {};
     SamplerDesc sampler_descs_[16];
     GLuint sampler_ids_[16] = {};
-    Buffer* uniform_buffers_[16] = {};
-    GlBuffer* uniform_gl_[16] = {};
-    GLuint uniform_ids_[16] = {};
-    uint32_t uniform_offsets_[16] = {};
-    uint32_t uniform_sizes_[16] = {};
-    uint32_t uniform_versions_[16] = {};
-    uint64_t uniform_epochs_[16] = {};
-    uint64_t uniform_frames_[16] = {};
+    UniformSlot uniforms_[16];
     float blend_color_[4] = {0, 0, 0, 0};
     std::unordered_map<SamplerDesc, GLuint, SamplerHash> samplers_;
     std::unordered_map<VaoKey, VaoEntry, VaoKeyHash> vao_cache_;
@@ -1527,7 +1362,7 @@ private:
 
 class NullProgram final : public Program {
 public:
-    explicit NullProgram(const ProgramDesc& d) : desc_(d) {}
+    explicit NullProgram(ProgramDesc d) : desc_(std::move(d)) {}
     const ProgramDesc& desc() const { return desc_; }
 
 private:
@@ -1567,15 +1402,13 @@ public:
 
 class NullDevice final : public Device {
 public:
-    explicit NullDevice(int w, int h) : serial_(next_device_serial()), width_(w), height_(h) {
-        TextureDesc cd;
-        cd.width = uint32_t(std::max(1, w));
-        cd.height = uint32_t(std::max(1, h));
-        cd.render_target = true;
-        back_color_ = std::make_unique<NullTexture>(cd);
-        back_target_ = std::make_unique<NullRenderTarget>(std::max(1, w), std::max(1, h), back_color_.get());
-        current_target_ = back_target_.get();
-    }
+    explicit NullDevice(int w, int h)
+        : serial_(next_device_serial()),
+          width_(w),
+          height_(h),
+          back_color_(std::make_unique<NullTexture>(back_buffer_desc(w, h))),
+          back_target_(std::make_unique<NullRenderTarget>(std::max(1, w), std::max(1, h), back_color_.get())),
+          current_target_(back_target_.get()) {}
     bool begin_frame(uint32_t) override { return true; }
     void end_frame(bool) override {}
     void resize(int w, int h) override {
@@ -1636,7 +1469,7 @@ public:
     uint32_t uniform_buffer_alignment() const override { return 256; }
     void draw(PrimitiveTopology, uint32_t, uint32_t, uint32_t) override {}
     void draw_indexed(PrimitiveTopology, uint32_t, uint32_t, int32_t, uint32_t) override {}
-    void draw_immediate(PrimitiveTopology, uint32_t, const void*, uint32_t, uint32_t) override {}
+    void draw_immediate(PrimitiveTopology, uint32_t, const void*, uint32_t) override {}
     void draw_indexed_immediate(PrimitiveTopology, uint32_t, const void*, uint32_t, const void*, uint32_t,
                                 bool) override {}
     StateSnapshot save_state() const override {
@@ -1665,6 +1498,14 @@ public:
     }
 
 private:
+    static TextureDesc back_buffer_desc(int w, int h) {
+        TextureDesc desc;
+        desc.width = uint32_t(std::max(1, w));
+        desc.height = uint32_t(std::max(1, h));
+        desc.render_target = true;
+        return desc;
+    }
+
     uint64_t serial_ = 0;
     int width_, height_;
     Viewport viewport_;

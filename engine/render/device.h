@@ -220,7 +220,7 @@ public:
     virtual void draw_indexed(PrimitiveTopology topology, uint32_t index_count, uint32_t first_index = 0,
                               int32_t base_vertex = 0, uint32_t instance_count = 1) = 0;
     virtual void draw_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices,
-                                uint32_t stride, uint32_t instance_count = 1) = 0;
+                                uint32_t stride) = 0;
     virtual void draw_indexed_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices,
                                         uint32_t stride, const void* indices, uint32_t index_count,
                                         bool index32 = false) = 0;
