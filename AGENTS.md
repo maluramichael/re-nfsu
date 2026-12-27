@@ -60,6 +60,8 @@ Layers and data flow: [docs/architecture.md](docs/architecture.md). Every option
 
 Write code like an experienced engine programmer: simple, direct, easy to follow from top to bottom. Leave every place you work in a little cleaner than you found it. This holds for code that was there before you too.
 
+Read these two before larger work, they hold for all our game rebuilds: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). The short form:
+
 Before you write:
 
 - Search for what you need first. If a helper, type or constant exists, use it. If it nearly fits, extend it, and check all its callers.
@@ -71,7 +73,9 @@ While you write:
 - One function, one job: at most 60 lines, 4 parameters and 3 levels of nesting. Return early instead of nesting deeper. Split along real steps: a plain sequence in one place reads better than ten helpers that are each called once.
 - Make state and data flow visible: pass in what a function needs, `const` where nothing changes, no mutable globals. Keep calculation apart from drawing, files and input.
 - Names say what a thing is, with its unit where that matters. Numbers with a meaning get a named constant in one place, with their source.
-- Comments say why, or where a fact comes from. No commented-out code, no unused code.
+- A comment says only what the code cannot: a trap, a reason, the source of a fact, an oddity of the original. Never what the next line does. Comments get old, so read the code itself, and change or delete the comment together with the code. No commented-out code, no unused code.
+- A variable earns its line when it names something new, is used more than once or is expensive. No leftovers in the diff.
+- Name a class after what it does, not `Manager`, `Helper` or `Util`. No chains like `a->b()->c()->d()`: pass in what is needed.
 - Measure before you make something faster, and write the numbers in the pull request.
 
 When you see one of these in code you touch, clean it up:
@@ -111,6 +115,7 @@ How far to go:
 
 Changed a lot? Then look for regressions before you call it done:
 
+- A new reader of a file format gets a case in `tests/test_broken_files.cpp`. It damages files on purpose, the only allowed answers are success or an exception.
 - Run the tests of the modules you changed and of those that use them, and compare with the state before your change. A test that passed before and fails now is yours to fix, not to adapt or skip.
 - Try `tools/sauber.py`. It lists long files, duplicates, wrong layers and commented-out code in seconds, without a build or game data. It is a hint, not a gate: fix what makes sense in the code you touched, old findings elsewhere can stay. `git add` new files first; the messages are in German.
 
@@ -121,6 +126,7 @@ uv run --no-project python -I tools/sauber.py --only text --gate                
 
 ## Conventions the compiler does not tell you
 
+- Everything others see is in English: code, names, comments, commits, branches, issues, pull requests, reviews, documents, messages to other developers and their agents. Older German comments are translated when you change the code next to them. What you talk about with your own user is up to you.
 - The original behaviour is the default or stays selectable. An improvement is an option.
 - A run plays in the language of the copy, hidden runs too. Pictures and videos for the public pass `-language English`, and tests that read texts load `English.bin`.
 - A new switch or setting gets its control in `launcher/nfsu_launcher.cpp` in the same commit; `tests/test_launcher.cpp` fails otherwise.
