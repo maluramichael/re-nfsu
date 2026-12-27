@@ -155,10 +155,6 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 - Zuschauer ohne Knochenanimation, kein echtes Streaming, Strecke 1001 vermisst 3 Texturen, 1201 60. Die Teststrecke 1099 lädt mit dem Streckenlader (39 Blöcke, Himmel, Start; 02.12.2026); nur das Laden der ganzen `STREAML1RX.BUN` über den alten Weg scheitert an TRN_GUARDRAIL_01.
 - Bildzeit: Sektionswahl und Zeichenaufrufe nicht optimiert (Hüllbaum 0x34104 ungenutzt). Das Original zeichnet die sechs Cubemap-Seiten auch in jedem Bild (alle Ansichten fest aktiv, RenderViews_InitLists 0x40ac80). Echte Zahlen kommen erst vom XP-Testrechner.
 
-**Kamera**
-- Rückschritt durch dynamics: `camera_race_sim_1001` meldet einen Ruck Auge-Auto bis 1,56 m (21 Bilder über 5 cm) bei t = 77 s und 9 bis 10 km/h; ohne Wandprüfung 0,05 m. Im camera-Paket (altes Fahrmodell) waren es höchstens 8 cm. Ursache ist die Wandprüfung 0x4838e0 mit der neuen Bewegung des Autos; der Test gibt den Wert nur aus und prüft ihn nicht. `module-camera.md` nennt noch den alten Wert.
-- Standpunkt und Sichtfeld der Sprungkamera vermutet (Straßenbreiten der Routenknoten nicht geladen), TrackCarCameraMover 0x485c00 fehlt.
-
 **Anzeige, Eingabe, Oberfläche**
 - HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
 - DirectInput 8 (`platform/joystick`, `JoystickSource`): erstes Spielgerät wie EZWheel 0x418e10/0x419220, Belegung eigen (X lenkt, Y Gas/Bremse, Knöpfe 0..6, Steuerkreuz), ohne Kraftrückmeldung und ohne Menüsteuerung; mangels Gerät auf dem Entwicklungsrechner nur die Zuordnung getestet (`input_joystick_mapping`). Exe importiert dafür DINPUT8.dll (auf XP vorhanden).

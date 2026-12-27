@@ -3,11 +3,29 @@
 #include <cmath>
 
 namespace nfsu::camera {
-namespace {}  // namespace
-
 float sin16(int angle) {
     const int a = angle & 0xffff;
     return std::sin(static_cast<float>(a) * kAngle16ToRad);
+}
+
+Mat4 rotation_x(int angle) {
+    const float s = sin16(angle), c = cos16(angle);
+    Mat4 r = Mat4::identity();
+    r.m[1][1] = c;
+    r.m[1][2] = s;
+    r.m[2][1] = -s;
+    r.m[2][2] = c;
+    return r;
+}
+
+Mat4 rotation_y(int angle) {
+    const float s = sin16(angle), c = cos16(angle);
+    Mat4 r = Mat4::identity();
+    r.m[0][0] = c;
+    r.m[0][2] = -s;
+    r.m[2][0] = s;
+    r.m[2][2] = c;
+    return r;
 }
 
 int16_t atan2_16(float x, float y) {

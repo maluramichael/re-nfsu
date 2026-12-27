@@ -14,7 +14,10 @@ Runde 2. Auftrag: Kamera exakt wie das Original. Quellen: Ghidra-Dekompilat im C
 | `engine/scene/camera_view.*` | Ausgabe einer Ansicht, Projektion des Spiels | `0x40dd00`, Kamera-Objekt `+0xbc/+0xc0/+0xc4` |
 | `engine/scene/camera_target.h` | Eingaben vom Auto (Offsets `car+0x..`) | |
 | `engine/scene/chase_camera.*` | Fassade für die App: setzt alles zusammen, Ansicht wechseln `0x42e020`, Rückblick | |
-| `tests/test_camera.cpp` | 13 Fälle gegen Werte aus Abbild und Dekompilat, einer davon eine echte Fahrt auf 1001 | |
+| `engine/scene/jump_shot.*` | places and picture of the jump camera | `0x42c4b0`, `0x42c6d0` cases 0xf and 0x10, `TrackCarCameraMover 0x485c00` |
+| `engine/game/road_preview.*` | the road nodes ahead of a car | `0x5a53c0`, `0x5a5c30`, `0x5a6860` |
+| `engine/scene/camera_noise.*` | noise of the drag race | `0x483640`, `0x47d780`, `0x47d6c0`, table `0x6b6f08` |
+| `tests/test_camera.cpp`, `test_camera_ride.cpp`, `test_camera_noise.cpp`, `test_jump_shot.cpp`, `test_jump_sight.cpp` | values from image and decompilation, real drives on 1001 and 1007, noise, places and picture of the jump camera, its line of sight on whole tracks | |
 
 ## Exakt wie im Original
 
@@ -54,15 +57,21 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 
 **Sprung- und Crashkamera.** Auslöser, Gates, Kurven und Zeiten wie `0x426930`: Test alle 8 Bilder, kein Rad am Boden, Tempo über 27.4 m/s (Stufe 0x80), Vorhersage 2.24 s, Start ab 1.5 m Höhe und 1.5 s Flug; Zeitlupe 0.4 für 8 s, Sperre 5 s je Modus, Ende beim ersten Bodenkontakt (im Crash: 4 Räder und 0.5 s), Wechsel in die Landeansicht nach der halben Flugzeit. Crashkamera ab Stoß 35 gegen ein Auto (`0x465d00`), verunfallt ab 30.
 
+**Places of the jump camera** (`0x42c4b0`, `0x42c6d0`). The game looks at the road nodes ahead of the car: at least 50 m or two seconds of driving, 10 to 40 nodes, along the race. The first eye stands two nodes before the first node that is 75 m behind the first one, 2 m inside the road edge and 1 m above the road, on the side the car does not fly to. The second one stands two nodes from the start, on the other side. If the straight line from car to eye leaves the road at one of the nodes between, both change sides, and the game does not check that second choice. With fewer than five nodes there is no camera, and none within 40 m of (1415, -920) on track 1001 and of (1290.9, -905) on 1002.
+
+**Picture of the jump camera** (`TrackCarCameraMover 0x485c00`). The eye stands still. The car stands 0.4 of half the picture beside the middle and 0.2 below it, so the road ahead of it is in view. The take-off is seen with 20 degrees. In the landing view the field of view goes from 20 to 12.25 degrees while the car drives on to the node of the first eye. Here it goes there in a straight line, the original uses a spline that differs by less than 0.02 degrees. The landing eye is raised to the height of the car (`0x426e00`).
+
+**Camera noise** (`Camera::ApplyNoise 0x483640`). Runs every frame, but only the drag race has a table with strength (`0x6b6f08`, factor 1.0). The table of the other races (`0x6b6eb8`) has the factor 0.0 at index 16, which silences every amplitude (`0x47d840`). In a drag race the picture moves by some millimetres and turns by up to about 2 degrees. The strength follows the speed of the eye (`0x705b28`: 10 m/s 0, 40 m/s 0.4, 55 m/s 0.8, 100 m/s 0.95) and grows by 0.2 with nitrous, which also makes it 1.8 times as fast. Two waves of fractal noise (`0x47d780`, six octaves) drive each of the four channels. A narrow field of view turns less, so that the shift on the screen stays the same. The drag cameras use it too (`0x48d69e`).
+
 **Nach dem Zurücksetzen.** `cut()` legt den Verfolger neu an wie der ctor `0x48afd0` ohne Vorgänger: alles springt ans Ziel. Nach der Sprungkamera übernimmt der neue Verfolger Auge, Blickpunkt und deren Geschwindigkeit der vorigen Ansicht (`0x483ea0`, `0x483fb0`) und springt nur, wenn das Auge mehr als 20 m vom Ziel liegt (`0x6b6e20`).
 
 ## Bewusste Abweichungen und Vermutetes
 
 | Punkt | Hier | Original | Grund |
 |---|---|---|---|
-| Standpunkt der Sprungkamera | Route 75 m voraus (sonst 55, 35 m, dann Straßenmitte), 2 m vor der Wand quer zur Route, ohne Wand 8 m neben der Mitte, Boden + 1 m; Sicht gegen die ganze Kollision (Wände, Decken, Fahrbahnen) auf dem vorhergesagten Flug alle 0,2 s bis zur ersten Wand im Flugweg, nicht steiler als 45 Grad; ohne freien Standpunkt startet die Sonderkamera nicht, und wird das Auto während der Aufnahme verdeckt, endet sie. Dächer und Requisiten ohne Kollision findet eine Occlusion-Query auf ein Rechteck knapp vor dem Auto (`visible_share`): unter 60 % sichtbar endet die Sonderkamera noch im selben Bild: es wird mit der Verfolgerkamera neu gezeichnet (`ChaseCamera::drop_jump`), sonst blitzt das verdeckte Bild auf (Testfälle `camera_jump_abort`, `camera_jump_sight`, `camera_jump_flights`, `gfx_visible_share`) | Straßenrand +-2 m eines Routenknotens rund 75 m voraus (`0x42c6d0` Fall 0xf, Knotenbreiten über vtable `0x6c8f5c`); Sichtlinie muss in der Straße bleiben (`0x457300`, `0x457180`), sonst andere Seite ungeprüft (`0x42cf12`) | Straßenbreiten der Routenknoten sind nicht geladen; ungeprüft landete die Kamera hinter Mauern (#3993) |
-| Sichtfeld der Sprungkamera | `2 * atan2(Abstand, 0.25 * 30 m)` | `0x485c00` mit Spline- und Federmodell des TrackCarCameraMover | Datenquelle von `local_70` nicht verfolgt |
-| Landeansicht (Mover 0x10) | gleicher Standpunkt, beim Wechsel neu gesetzt | eigener Mover | wie oben |
+| Sight of the jump camera | the same places, but the camera does not start when the collision (walls, ceilings, road) hides the car or the eye looks down by more than 45 degrees, and it ends when that happens during the shot. Roofs and scenery without collision are found by an occlusion query on a rectangle in front of the car (`visible_share`): under 60 % visible, the same frame is drawn again with the chase camera (`ChaseCamera::drop_jump`) | starts and stays | in bends the unchecked second side can stand behind a wall (#3993). Tests `camera_jump_abort`, `camera_jump_sight`, `camera_jump_flights`, `gfx_visible_share` |
+| Road ahead of the jump camera | nearest node looked up at every start, a change of road takes the new node at once | remembers its node, moves sideways to a branch by 0.04 per metre | differs only at branches |
+| Axes of the noise | as in the table, view space with y up | y down | the motion is random, its direction cannot be seen |
 | Flugvorhersage | Struktur und Konstanten belegt; Zeitversatz bei Start in der Luft (`fStack_84`) nicht übernommen | `0x429cf0` | Ghidra-Ausgabe an der Stelle widersprüchlich |
 | Crash-Zustand zurück | nach 0.5 s auf allen 4 Rädern | Schreiber von `car+0x38 = 0` nicht gesucht | |
 | Vorzeichen des Kamerastoßes | Ansichtsraum mit y oben | Spielansicht hat y unten (Projektion `m11` negativ) | Richtung des Nickens kann umgekehrt sein |
@@ -72,8 +81,6 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 | Reihenfolge Stoß/Wand | Wand vor dem Look-at, Stoß danach | Stoß, dann Wand mit Neuaufbau des Look-at | nur reine Drehung, Unterschied vernachlässigbar |
 | Sinus | `std::sin` | Taylorreihe `0x564b10` | Fehler unter 1e-6 |
 | Senkrechte Geschwindigkeit | `chase_target_of` markiert `velocity` als waagrecht, die Kamera ergänzt z aus der Höhenänderung je Bild | `car+0x70` ist dreidimensional | `Vehicle::velocity()` ist waagrecht (`vertical_speed_` getrennt). Ohne z blieb der Kamerarahmen bergab waagrecht, das Auge lag unter der Straße und die Wandprüfung zog es jedes Bild ans Auto (Ruck bis 1.4 m auf 1001 bei 59..61 s) |
-
-**Kamerarauschen `Camera::ApplyNoise 0x483640`.** Läuft im Original jedes Bild, ist im Rennen aber stumm: Die Parametertabelle `0x6b6eb8` hat an Index 16 den Faktor 0.0, alle Amplituden (`0x47d840`: `p16 * p17 * p[8..15]`) sind damit 0. Nur mit `[0x78a334]` oder `[0x7361a0]` nimmt das Spiel `0x6b6f08` (Faktor 1.0). Nicht nachgebaut.
 
 **CameraShakePresets 0x34492** ("ShakeA1".."ShakeC2", `Global/INGAMEB.BUN`): geladen und getestet (9 Datensätze, Arten 1/2/3, Raten 3/4/5, 10 bis 32 Proben). Im Original liest sie nur `FindRandomCameraShake 0x47e080`, dessen einziger Aufrufer der `DemoCameraCoordinator 0x47e300` ist (Vorführ- und Wiederholungskameras). Die Rennkamera verwendet sie nicht, deshalb hier nur der Lader.
 
@@ -104,20 +111,19 @@ Not reproduced: the camera shake on the mirror camera (`0x575040`). The HUD here
 
 ## Offen
 
-- TrackCarCameraMover `0x485c00` (Spline durch die Strecke, Federkraft `0x485b90`, Sichtfeld aus der Entfernung) und die Knotenwahl in `0x42c6d0` Fall 0xf/0x10 für einen exakten Standpunkt der Sprungkamera.
-- `Camera::ApplyNoise` für Wiederholungen (Tabelle `0x6b6f08`, fraktales Rauschen `0x47d780`/`0x47d6c0`).
 - DriveCameraMover (Typ 1, `0x489690`) als Rückfall, falls `[0x700aa4]` 0 wäre; im ausgelieferten Spiel nicht aktiv.
 - Zweiter Zeilensatz (`Datensatz+0xbb0`, wenn `[0x7364a0] == 3`).
 
-## Echte Fahrt auf 1001 (Test `camera_race_sim_1001`)
+## Real drives (tests `camera_race_sim_1001`, `camera_race_sim_1007`)
 
-RaceSimulation ohne Grafik, Spieler per KI, 150 s bei dt = 1/60, Kamera mit Streckenkollision:
+RaceSimulation without graphics, the AI drives the player, dt = 1/60, camera with the collision of the track and the road for the jump camera. Jerk is the second difference of eye minus car from frame to frame.
 
-| Messung | Ergebnis |
-|---|---|
-| Sprungkamera | 0 Starts (1001 hat keinen Sprung, kein Bild ohne Bodenkontakt) |
-| Kamerastöße | 12 in 150 s, Stärke 0.09..0.16 |
-| zweite Differenz Auge minus Auto | höchstens 0.081 m, 37 Bilder über 5 cm; ohne Wandprüfung gleich |
+| Track | Time | In the air | Jump camera | Jerk | Jerk without the check against walls | Limit in the test |
+|---|---|---|---|---|---|---|
+| 1001 | 150 s | 146 frames | 0 | 0.036 m | 0.036 m | 0.05 m |
+| 1007 | 80 s | 44 frames | 0 | 0.178 m | 0.041 m | 0.25 m, 0.05 m without walls |
+
+The jerk of up to 1.56 m that 1001 once had is gone. On 1007 the car squeezes along a wall at 10 m/s, and the check of the original (`0x4838e0`) pushes the eye away when the edge of the wall comes near. A lap on 1002, 1003, 1004, 1005, 1006, 1008, 1102 and 1104 stayed below 0.052 m.
 
 Die Kamerastöße kommen von senkrechten Beschleunigungsspitzen der Bodenführung in `Vehicle` (Gewicht 2.0 auf z, Schwelle 250): `vertical_speed_ = (Ziel - z) / dt` beim Aufsetzen. Ob das Original auf derselben Strecke ähnlich oft stößt, ist nicht gemessen.
 

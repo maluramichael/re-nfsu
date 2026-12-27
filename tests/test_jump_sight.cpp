@@ -1,103 +1,139 @@
-// Standpunkt der Sprungkamera (#3993): alle 50 m ein fliegendes Auto auf der Route, die Kamera muss es beim
-// Auslösen sehen (keine Wand, keine Decke dazwischen).
+// Jump camera on the real roads (scene/jump_shot, game/road_preview): where it stands, that it sees the car (#3993),
+// and two real jumps.
 #include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "assets/chunk.h"
+#include "assets/road_network.h"
 #include "assets/track_data.h"
 #include "check.h"
 #include "core/file.h"
-#include "game/route.h"
+#include "game/road_preview.h"
 #include "physics/track_collision.h"
 #include "scene/camera_jump.h"
+#include "scene/jump_shot.h"
 
 using namespace nfsu;
 using nfsu::test::check;
 
+namespace {
+
+enum class Way { Forward, Reverse };
+
+struct TrackRoads {
+    TrackRoads(const std::string& game_dir, const std::string& id, Way way)
+        : file(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB" + id + ".lzc"))),
+          collision(TrackCollision::load(file)),
+          roads(load_road_network(file)),
+          route(load_track_data(file), way == Way::Reverse),
+          track(std::stoi(id)) {}
+
+    RoadAhead ahead() const {
+        return [this](Vec3 position, float speed) {
+            if (jump_camera_blocked(track, position)) return std::vector<RoadStep>{};
+            return road_preview(roads, route, {0, position, speed});
+        };
+    }
+    bool hides(Vec3 car, Vec3 eye) const {
+        SegmentHit hit;
+        return collision.sweep(car + Vec3{0, 0, 1}, eye, polygon_kind::All, hit);
+    }
+
+    ChunkFile file;
+    TrackCollision collision;
+    RoadNetwork roads;
+    Route route;
+    int track;
+};
+
+// A car in the air above a node of the race road.
+ChaseTarget flying_over(const RoadNode& node, const Route& route) {
+    ChaseTarget car;
+    car.position = node.position + Vec3{0, 0, 2.0f};
+    car.forward = node.travel(route.reverse() ? 1 : 0);
+    car.velocity = car.forward * 50.0f;
+    car.route_distance = route.project(car.position).distance;
+    return car;
+}
+
+struct Survey {
+    int shots = 0, hidden = 0, off_road = 0, refused = 0, too_far = 0;
+};
+
+void look(const TrackRoads& t, const ChaseTarget& car, Survey& out) {
+    const std::vector<RoadStep> road = t.ahead()(car.position, 50.0f);
+    const std::optional<JumpShot> shot = find_jump_shot(road, car, &t.collision);
+    if (!shot) {
+        ++out.refused;
+        return;
+    }
+    ++out.shots;
+    if (t.hides(car.position, shot->takeoff)) ++out.hidden;
+    const Vec3 way = shot->takeoff - car.position;
+    const float distance = std::sqrt(dot(way, way));
+    if (distance < 30.0f || distance > 100.0f) ++out.too_far;
+    const auto inside = [&](Vec3 eye) {
+        return std::any_of(road.begin(), road.end(), [&](const RoadStep& s) {
+            const Vec3 d = eye - s.node;
+            const float along = d.x * s.travel.x + d.y * s.travel.y, across = dot(d, s.across());
+            return std::fabs(along) < 0.1f && across > s.left && across < s.right;
+        });
+    };
+    if (!inside(shot->takeoff) || !inside(shot->landing)) ++out.off_road;
+}
+
+}  // namespace
+
 NFSU_TEST_DATA(camera_jump_sight) {
-    for (const char* id : {"1001", "1005"}) {
-        const ChunkFile trackb = ChunkFile::load(path_join(game_dir, std::string("Tracks/TRACKB") + id + ".lzc"));
-        const TrackCollision collision = TrackCollision::load(trackb);
-        const TrackData track = load_track_data(trackb);
-        constexpr bool kReverse = false;
-        const Route route(track, kReverse);
-        int shots = 0, hidden = 0, skipped = 0, refused = 0;
-        float z = 0;
-        for (int i = 0; static_cast<float>(i) * 5.0f < route.length(); ++i) {
-            const float d = static_cast<float>(i) * 5.0f;
-            const RouteSample at = route.at(d);
-            GroundHit ground;
-            if (i == 0 && collision.ground_height_at(at.point.x, at.point.y, z)) continue;
-            if (collision.query({at.point.x, at.point.y, z + 1.0f}, ground)) z = ground.height;
-            if (i % 10 != 0) continue;
-            ChaseTarget car;
-            car.position = {at.point.x, at.point.y, z + 2.0f};
-            car.forward = at.tangent;
-            car.velocity = at.tangent * 50.0f;
-            JumpCamera camera;
-            camera.set_road(
-                [&](Vec3 from, float meters, RoadPoint& road) { return road_ahead(route, from, meters, road); });
-            SegmentHit hit;
-            // Die linear verbundenen Routenknoten führen stellenweise durch eine Wand: kein Platz für ein Auto.
-            const Vec3 eye_height = car.position + Vec3{0, 0, 1};
-            std::vector<SphereContact> contacts;
-            if (collision.sphere_contacts(eye_height, 2.5f, polygon_kind::Solid, contacts) ||
-                collision.sweep(eye_height, eye_height + car.forward * 8.0f, polygon_kind::Solid, hit) ||
-                collision.sweep(eye_height, eye_height - car.forward * 8.0f, polygon_kind::Solid, hit)) {
-                ++skipped;
-                continue;
-            }
-            if (!camera.on_vehicle_impact(50.0f, car, &collision, &collision)) {
-                ++refused;
-                continue;
-            }
-            ++shots;
-            if (collision.sweep(eye_height, camera.view().eye, polygon_kind::All, hit)) ++hidden;
+    for (const char* id : {"1001", "1002"}) {
+        const TrackRoads t(game_dir, id, Way::Forward);
+        Survey seen;
+        for (const RoadSection& s : t.roads.sections) {
+            if (!s.racing_line[0]) continue;
+            for (size_t i = 0; i < s.nodes.size(); i += 5) look(t, flying_over(s.nodes[i], t.route), seen);
         }
-        std::printf("     %s: %d Standpunkte, %d verdeckt, %d Stellen ohne Platz, %d ohne Kamera\n", id, shots, hidden,
-                    skipped, refused);
-        check(shots > 20 && hidden == 0, "Sprungkamera sieht das Auto");
-        check(refused * 8 <= shots, "Sprungkamera fällt höchstens an jeder neunten Stelle aus");
+        std::printf("     %s: %d places, car hidden at %d, no camera at %d\n", id, seen.shots, seen.hidden,
+                    seen.refused);
+        check(seen.shots > 100 && seen.off_road == 0, "eyes stand on the road, 2 m inside its edge");
+        check(seen.too_far == 0, "between 30 and 100 m from the car");
+        // The original looks at the road only: in bends a wall hides the car. The own rule then keeps the chase camera.
+        check(seen.hidden * 5 < seen.shots, "the way along the road is free nearly everywhere");
     }
 }
 
-// Zwei Sprünge, an denen die Kamera im Video das Auto verlor (Zustand beim Absprung aus pilot_event mit dem
-// Über-Auto). Das Auto fliegt die Wurfparabel; solange die Sonderkamera läuft, muss sie es sehen.
+// Two jumps at which the camera lost the car (state at the take-off from the autopilot with the super car). The car
+// flies its parabola; as long as the camera runs it has to see it.
 namespace {
 
-struct Jump {
-    const char* track = nullptr;
-    bool reverse = false;
-    Vec3 position, velocity;
-};
-
 struct Seen {
-    int shown = 0, hidden = 0, steep = 0;
+    int shown = 0, landing = 0, hidden = 0, steep = 0;
 };
 
-Seen fly(const Jump& jump, const TrackCollision& collision, const Route& route) {
+Seen fly(const TrackRoads& t, Vec3 position, Vec3 velocity) {
     JumpCamera camera;
-    camera.set_road([&](Vec3 from, float meters, RoadPoint& road) { return road_ahead(route, from, meters, road); });
+    camera.set_road(t.ahead());
     Seen seen;
     for (int frame = 0; frame < 600; ++frame) {
-        const float t = static_cast<float>(frame) / 60.0f;
+        const float flown = static_cast<float>(frame) / 60.0f;  // s
         ChaseTarget car;
-        car.position = jump.position + jump.velocity * t;
-        car.position.z -= 4.9f * t * t;
-        car.velocity = jump.velocity;
-        car.velocity.z -= 9.8f * t;
+        car.position = position + velocity * flown;
+        car.position.z -= 4.9f * flown * flown;
+        car.velocity = velocity;
+        car.velocity.z -= 9.8f * flown;
         car.forward = car.velocity * (1.0f / std::sqrt(dot(car.velocity, car.velocity)));
         car.wheels_on_ground = 0;
+        car.route_distance = t.route.project(car.position).distance;
         GroundHit ground;
-        if (car.velocity.z < 0 && collision.query(car.position, ground) && car.position.z - ground.height < 0.3f) break;
-        camera.update(car, 1.0f / 60, &collision, &collision);
+        if (car.velocity.z < 0 && t.collision.query(car.position, ground) && car.position.z - ground.height < 0.3f)
+            break;
+        camera.update(car, 1.0f / 60, &t.collision, &t.collision);
         if (!camera.active()) continue;
         ++seen.shown;
+        if (camera.mode() == JumpCamera::Landing) ++seen.landing;
         const Vec3 d = car.position - camera.view().eye;
-        SegmentHit hit;
-        if (collision.sweep(car.position + Vec3{0, 0, 1}, camera.view().eye, polygon_kind::All, hit)) ++seen.hidden;
+        if (t.hides(car.position, camera.view().eye)) ++seen.hidden;
         if (d.z > 0 && d.z * d.z > d.x * d.x + d.y * d.y) ++seen.steep;
     }
     return seen;
@@ -106,17 +142,12 @@ Seen fly(const Jump& jump, const TrackCollision& collision, const Route& route) 
 }  // namespace
 
 NFSU_TEST_DATA(camera_jump_flights) {
-    const Jump jumps[] = {{"1006", true, {630, -193, 46.4f}, {-8, 56, 17}},
-                          {"1002", false, {1285, -908, 50.5f}, {40, 60, 12.8f}}};
-    for (const Jump& jump : jumps) {
-        const ChunkFile trackb =
-            ChunkFile::load(path_join(game_dir, std::string("Tracks/TRACKB") + jump.track + ".lzc"));
-        const TrackCollision collision = TrackCollision::load(trackb);
-        const TrackData track = load_track_data(trackb);
-        const Route route(track, jump.reverse);
-        const Seen seen = fly(jump, collision, route);
-        std::printf("     %s: Sprungkamera %d Bilder, %d verdeckt, %d steil\n", jump.track, seen.shown, seen.hidden,
-                    seen.steep);
-        check(seen.shown > 30 && seen.hidden == 0 && seen.steep == 0, "Sprungkamera zeigt den Sprung");
-    }
+    const Seen seen = fly({game_dir, "1006", Way::Reverse}, {630, -193, 46.4f}, {-8, 56, 17});
+    std::printf("     1006: %d frames, landing %d, hidden %d, steep %d\n", seen.shown, seen.landing, seen.hidden,
+                seen.steep);
+    check(seen.shown > 30 && seen.landing > 0 && seen.hidden == 0 && seen.steep == 0, "the camera shows the jump");
+    const TrackRoads bridge(game_dir, "1002", Way::Forward);
+    const Vec3 place = {1285, -908, 50.5f};
+    check(bridge.ahead()(place, 72).empty() && !road_preview(bridge.roads, bridge.route, {0, place, 72}).empty(),
+          "1002: no camera at the jump the original leaves out (0x42c4b0)");
 }

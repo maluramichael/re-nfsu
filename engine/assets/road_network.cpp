@@ -30,6 +30,7 @@ RoadNode read_node(ByteView n) {
     out.backward = {n.read<float>(0x14), n.read<float>(0x18), 0.0f};
     out.width_left = n.read<float>(0x24);
     out.width_right = n.read<float>(0x28);
+    out.cross_slope = n.read<float>(0x2c);
     out.slope[0] = n.read<float>(0x30);
     out.slope[1] = n.read<float>(0x34);
     out.route_distance = n.read<float>(0x38);

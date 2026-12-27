@@ -181,6 +181,7 @@ public:
     StyleMode style_mode() const { return style_mode_; }
     // Seconds along the racing line of the player's performance class, for the gaps of the race display.
     const LapTimeTable& lap_time_table() const { return lap_times_; }
+    const RoadNetwork& roads() const { return roads_; }
     // Limit of a time trial in s (0x78a310), 0 in every other race.
     double time_limit() const { return double(time_limit_); }
     // Strecke des Spielers im laufenden Rennen in m (Statistik "Total Mileage").
@@ -238,6 +239,7 @@ private:
     // Style-Punkte (race_simulation_style.cpp)
     void setup_style(const ChunkFile& globalb, const RaceSetup& setup);
     void update_style();
+    RoadNetwork roads_;
     LapTimeTable lap_times_;
     std::unique_ptr<StylePoints> style_;
     StyleMode style_mode_ = StyleMode::Circuit;

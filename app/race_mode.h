@@ -71,8 +71,8 @@ private:
     void update_pause(float dt);
     void apply_options(const frontend::RaceOptionEffects& changed);
     void choose_camera(const GameOptions& options);  // and cut to it
+    void press_scripted(float dt);                   // -keys
     ChaseTarget camera_target() const;
-    void press_scripted(float dt);  // -keys
     void update_results(float dt);
     bool key_pressed(int vk);  // Flanke einer Taste (Window meldet nur gedrückt oder nicht)
 

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <vector>
+#include <optional>
 
 #include "physics/ground.h"
 #include "physics/track_collision.h"
@@ -31,76 +31,16 @@ constexpr float kShortFlightWait = 5.0f;      // 0x6cc954
 constexpr float kCrashImpulse = 30.0f;        // 0x6b72bc
 constexpr float kCrashCamImpulse = 35.0f;     // 0x6b72b8
 constexpr float kImpulseClamp = 50.0f;        // 0x6b72c0
-constexpr float kEyeLift = 1.0f;              // 0x42c6d0 Fall 0xf: Boden + 1
-// Vermutet, siehe Kopf von camera_jump.h.
-constexpr float kShotAhead = 53.0f;
-constexpr float kShotSide = 8.0f;
-constexpr float kEdgeInset = 2.0f;     // 0x6b7aac
-constexpr float kRoadHalfMax = 12.0f;  // so weit wird quer zur Route nach der Wand gesucht (eigene Regel)
-constexpr float kSightStep = 0.2f;     // s zwischen den geprüften Punkten des Flugs
-constexpr float kShotSize = 30.0f;
-constexpr float kFitScale = 0.25f;  // 0x6b6c94
+
+float speed_of(const ChaseTarget& car) {
+    return car.speed >= 0 ? car.speed : std::sqrt(dot(car.velocity, car.velocity));
+}
 
 float ground_below(const GroundSource* ground, Vec3 p, float fallback) {
     if (!ground) return fallback;
     GroundHit hit;
     if (ground->query(p, hit) && !hit.is_wall) return hit.height;
     return fallback;
-}
-
-struct ShotSite {
-    const ChaseTarget& car;
-    const GroundSource* ground;
-    const TrackCollision* collision;
-};
-
-// Auge über dem Boden unter (to.x, to.y), in Schritten vom Auto aus verfolgt, damit Brücken und Tunnel der
-// Fahrbahn folgen.
-Vec3 eye_on_ground(const ShotSite& site, Vec3 to) {
-    const Vec3 from = site.car.position;
-    const Vec3 d = to - from;
-    const int steps = 1 + static_cast<int>(std::sqrt(d.x * d.x + d.y * d.y) / 5.0f);
-    float z = ground_below(site.ground, from, from.z);
-    for (int i = 1; i <= steps; ++i) {
-        const float t = static_cast<float>(i) / static_cast<float>(steps);
-        z = ground_below(site.ground, {from.x + d.x * t, from.y + d.y * t, z + 1.0f}, z);
-    }
-    return {to.x, to.y, z + kEyeLift};
-}
-
-// Straßenrand: 2 m vor der Wand quer zur Route, ohne Wand kShotSide neben der Mitte.
-Vec3 road_edge(const ShotSite& site, const RoadPoint& road, float side) {
-    const Vec3 middle = eye_on_ground(site, road.center);
-    const Vec3 reach = road.across * (side * kRoadHalfMax);
-    float offset = kShotSide;
-    SegmentHit hit;
-    if (site.collision && site.collision->sweep(middle, middle + reach, polygon_kind::Solid, hit))
-        offset = (std::max)(hit.t * kRoadHalfMax - kEdgeInset, 0.0f);
-    return eye_on_ground(site, road.center + road.across * (side * offset));
-}
-
-// Kandidaten in der Reihenfolge der Wahl: Straßenränder, Straßenmitte, neben der Fahrtrichtung.
-std::vector<Vec3> standpoints(const ShotSite& site, const RoadAhead& road_at) {
-    const ChaseTarget& car = site.car;
-    std::vector<Vec3> out;
-    RoadPoint road;
-    if (road_at) {
-        for (const float ahead : {75.0f, 55.0f, 35.0f}) {
-            if (!road_at(car.position, ahead, road)) continue;
-            const float side = dot(car.velocity, road.across) >= 0 ? 1.0f : -1.0f;
-            out.push_back(road_edge(site, road, side));
-            out.push_back(road_edge(site, road, -side));
-        }
-        for (const float ahead : {35.0f, 20.0f})
-            if (road_at(car.position, ahead, road)) out.push_back(eye_on_ground(site, road.center));
-    }
-    Vec3 dir = {car.velocity.x, car.velocity.y, 0};
-    const float l = std::sqrt(dot(dir, dir));
-    dir = l > 0.1f ? dir * (1.0f / l) : Vec3{car.forward.x, car.forward.y, 0};
-    const Vec3 side = {-dir.y, dir.x, 0};
-    for (const float s : {1.0f, -1.0f, 0.0f})
-        out.push_back(eye_on_ground(site, car.position + dir * kShotAhead + side * (s * kShotSide)));
-    return out;
 }
 
 // Sieht das Auge das Auto bei at? Keine Fläche dazwischen (auch keine Fahrbahndecke) und nicht steiler als 45 Grad:
@@ -110,24 +50,6 @@ bool sees(const TrackCollision* collision, Vec3 at, Vec3 eye) {
     if (d.z > 0 && d.z * d.z > d.x * d.x + d.y * d.y) return false;
     SegmentHit hit;
     return !collision || !collision->sweep({at.x, at.y, at.z + 1.0f}, eye, polygon_kind::All, hit);
-}
-
-// Sieht das Auge das Auto jetzt und auf dem vorhergesagten Flug? Ab der ersten Wand im Flugweg fliegt das Auto
-// anders als vorhergesagt, dort endet die Vorschau (die Prüfung je Bild gilt weiter).
-bool sees_flight(const TrackCollision* collision, const ChaseTarget& car, float flight, Vec3 eye) {
-    const int steps = 1 + static_cast<int>(flight / kSightStep);
-    Vec3 last = car.position;
-    for (int i = 0; i <= steps; ++i) {
-        const float t = flight * static_cast<float>(i) / static_cast<float>(steps);
-        Vec3 p = car.position + car.velocity * t;
-        p.z -= kHalf * kGravity * t * t;
-        const Vec3 up = {0, 0, 1};
-        SegmentHit wall;
-        if (collision && collision->sweep(last + up, p + up, polygon_kind::Wall, wall)) return true;
-        if (!sees(collision, p, eye)) return false;
-        last = p;
-    }
-    return true;
 }
 
 }  // namespace
@@ -147,7 +69,7 @@ float jump_min_time(int level) {
 
 FlightPrediction predict_flight(const ChaseTarget& car, float lookahead, const GroundSource& ground) {
     FlightPrediction out;
-    const float speed = car.speed >= 0 ? car.speed : std::sqrt(dot(car.velocity, car.velocity));
+    const float speed = speed_of(car);
     const float g = car.downforce * kDownforceScale * speed / (car.mass > 0 ? car.mass : 1.0f) + kGravity;
 
     // Mittel der vier Radunterseiten in der Welt (0x429d78..0x429dfb, Faktor 0.25 = 0x6cc90c).
@@ -187,40 +109,21 @@ bool JumpCamera::start(Mode mode, const ChaseTarget& car, const GroundSource* gr
     // 0x42da40: Stufe 0 schaltet ab, Sperre 5 s seit dem letzten Start dieses Modus.
     if (level_ == 0) return false;
     if (now_ - mode_started_[mode] < kCooldown) return false;
-    const Mode before = mode_;
-    mode_ = mode;
-    if (!place_shot(car, ground, collision)) {
-        mode_ = before;
-        return false;
+    if (mode == TakeOff) {
+        const std::optional<JumpShot> shot =
+            road_ ? find_jump_shot(road_(car.position, speed_of(car)), car, ground) : std::nullopt;
+        if (!shot) return false;
+        shot_ = *shot;
+    } else {
+        start_landing(shot_, car, ground);
     }
     mode_started_[mode] = now_;
+    const CameraView view = jump_view(shot_, mode == Landing ? JumpPicture::Landing : JumpPicture::TakeOff, car);
+    if (!sees(collision, car.position, view.eye)) return false;
+    mode_ = mode;
     slow_until_ = now_ + kSlowSeconds;  // SlowMoStart(0.4, 8.0)
-    aim(car);
+    view_ = view;
     return true;
-}
-
-bool JumpCamera::place_shot(const ChaseTarget& car, const GroundSource* ground, const TrackCollision* collision) {
-    // Auto jetzt und auf dem vorhergesagten Flug (beim Landeschuss die zweite Hälfte).
-    const float flight = mode_ == Landing ? kHalf * prediction_.flight_time : prediction_.flight_time;
-    const std::vector<Vec3> eyes = standpoints({car, ground, collision}, road_);
-    const auto eye =
-        std::find_if(eyes.begin(), eyes.end(), [&](const Vec3& e) { return sees_flight(collision, car, flight, e); });
-    if (eye == eyes.end()) return false;
-    view_.eye = *eye;
-    view_.up = {0, 0, 1};
-    view_.near_plane = 0.5f;  // 0x6b6cd0
-    return true;
-}
-
-void JumpCamera::aim(const ChaseTarget& car) {
-    view_.target = car.position;
-    Vec3 d = view_.target - view_.eye;
-    float dist = std::sqrt(dot(d, d));
-    if (dist < 1.0f) dist = 1.0f;  // 0x485dd5: Abstand unter 1 als 1
-    const int half = camera::atan2_16(dist, kFitScale * kShotSize);
-    view_.fov = static_cast<uint16_t>(half * 2);
-    if (dot(d, d) < 1e-6f) d = {1, 0, 0};
-    view_.view = Mat4::look_at(view_.eye, view_.eye + d, view_.up);
 }
 
 bool JumpCamera::on_vehicle_impact(float impulse, const ChaseTarget& car, const GroundSource* ground,
@@ -233,6 +136,17 @@ bool JumpCamera::on_vehicle_impact(float impulse, const ChaseTarget& car, const 
     if (m < kCrashCamImpulse || mode_ == TakeOff || mode_ == Landing) return false;
     prediction_ = {};  // kein Flug vorhergesagt
     return start(TakeOff, car, ground, collision);
+}
+
+// 0x426930: does the car fly far enough for the camera?
+void JumpCamera::check_flight(const ChaseTarget& car, const GroundSource& ground, const TrackCollision* collision) {
+    if (mode_ != None || car.wheels_on_ground != 0 || car.wrong_way || level_ == 0) return;
+    if (speed_of(car) <= jump_speed_threshold(level_)) return;
+    prediction_ = predict_flight(car, jump_lookahead(level_), ground);
+    const float wait = prediction_.flight_time >= kLongFlight ? kHalf * prediction_.flight_time : kShortFlightWait;
+    flight_end_ = now_ + wait;
+    if (jump_min_height(level_) < prediction_.max_height && jump_min_time(level_) < prediction_.flight_time)
+        start(TakeOff, car, &ground, collision);
 }
 
 bool JumpCamera::update(const ChaseTarget& car, float dt, const GroundSource* ground, const TrackCollision* collision) {
@@ -252,15 +166,9 @@ bool JumpCamera::update(const ChaseTarget& car, float dt, const GroundSource* gr
     // Crash-Zustand zurück (vermutet: nach dem Aufsetzen auf allen Rädern, Zeit wie das Kamera-Ende).
     if (crashed_ && wheels == 4 && now_ - crash_time_ > kCrashLanding && mode_ == None) crashed_ = false;
 
-    const float speed = car.speed >= 0 ? car.speed : std::sqrt(dot(car.velocity, car.velocity));
-    if ((frame_ + 3) % 8 == 0 && mode_ == None && wheels == 0 && !car.wrong_way && level_ != 0 &&
-        jump_speed_threshold(level_) < speed && ground) {
-        prediction_ = predict_flight(car, jump_lookahead(level_), *ground);
-        const float wait = prediction_.flight_time >= kLongFlight ? kHalf * prediction_.flight_time : kShortFlightWait;
-        flight_end_ = now_ + wait;
-        if (jump_min_height(level_) < prediction_.max_height && jump_min_time(level_) < prediction_.flight_time)
-            start(TakeOff, car, ground, collision);
-    }
+    if ((frame_ + 3) % 8 == 0 && ground) check_flight(car, *ground, collision);
+    // 0x426e00: the car is falling and still above the place of the landing picture: that one moves up.
+    if (mode_ == TakeOff && car.velocity.z < 0) shot_.landing.z = (std::max)(shot_.landing.z, car.position.z);
 
     // Wechsel in die Landeansicht (0x426e0e..0x4270d0).
     if (mode_ == TakeOff) {
@@ -276,7 +184,7 @@ bool JumpCamera::update(const ChaseTarget& car, float dt, const GroundSource* gr
         mode_ = None;
         ended = true;
     }
-    if (mode_ != None) aim(car);
+    if (mode_ != None) view_ = jump_view(shot_, mode_ == Landing ? JumpPicture::Landing : JumpPicture::TakeOff, car);
     return ended;
 }
 

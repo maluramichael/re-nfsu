@@ -30,6 +30,10 @@ inline float tan16(int angle) {
     return sin16(angle) / cos16(angle);
 }
 
+// Turns about the x and the y axis (0x40b990: rows [1 0 0], [0 c s], [0 -s c]; 0x40ba40).
+Mat4 rotation_x(int angle);
+Mat4 rotation_y(int angle);
+
 // Atan2ToAngle16 0x564db0: Winkel von (x, y) als s16. Das Original liest eine Arkustangens-Tabelle
 // (0x564cd0); hier std::atan2, gerundet auf ganze Einheiten (Tabellenfehler nicht nachgebaut, vermutet < 1).
 int16_t atan2_16(float x, float y);

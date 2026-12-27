@@ -25,11 +25,12 @@ struct RoadNode {
     Vec3 backward;             // +0x14/+0x18: Richtung zum vorigen Knoten
     float width_left = 0;      // +0x24: road edge left of the node in node order, m (0x5aab20)
     float width_right = 0;     // +0x28: road edge right of it
+    float cross_slope = 0;     // +0x2c: rise per metre to the right in node order (0x4422b0)
     float slope[2] = {};       // +0x30/+0x34: rise per metre to the next / to the previous node (0x4550c0, 0x4551d0)
     float route_distance = 0;  // +0x38: Strecke auf der Rennroute in Knotenrichtung der Route (0x442570)
     std::array<float, 2 * kTrafficLanes> lane_offset{};   // +0x52: s16 in 1/256 m, entlang (ty, -tx) der Seite
     std::array<uint8_t, 2 * kTrafficLanes> lane_speed{};  // +0x75: Tempo der Spur in m/s (0x42adf0)
-    std::array<float, 2 * kRacingLines> line_offset{};    // +0x3c: s16 in 1/256 m, along (ty, -tx) of forward
+    std::array<float, 2 * kRacingLines> line_offset{};    // +0x3c: s16 in 1/256 m, along (ty, -tx) of travel()
     std::array<uint8_t, 2 * kRacingLines> line_speed{};   // +0x6a: speed of the line in m/s
     uint8_t link[2] = {0xff, 0xff};                       // +0x81/+0x82: Index in RoadNetwork::links, 0xff = keiner
     uint32_t flags = 0;                                   // +0x84

@@ -27,26 +27,6 @@ constexpr float kYawScale = 2000.0f;              // 0x704514
 constexpr uint32_t kShakePresetChunk = 0x34492;
 constexpr size_t kPresetSize = 0x230;
 
-// D3DX-Drehungen (0x40b990: Zeilen [1 0 0], [0 c s], [0 -s c]).
-Mat4 rotation_x(int angle) {
-    const float s = camera::sin16(angle), c = camera::cos16(angle);
-    Mat4 r = Mat4::identity();
-    r.m[1][1] = c;
-    r.m[1][2] = s;
-    r.m[2][1] = -s;
-    r.m[2][2] = c;
-    return r;
-}
-Mat4 rotation_y(int angle) {
-    const float s = camera::sin16(angle), c = camera::cos16(angle);
-    Mat4 r = Mat4::identity();
-    r.m[0][0] = c;
-    r.m[0][2] = -s;
-    r.m[2][0] = s;
-    r.m[2][2] = c;
-    return r;
-}
-
 Vec3 transform_normal(Vec3 v, const Mat4& m) {
     return {v.x * m.m[0][0] + v.y * m.m[1][0] + v.z * m.m[2][0], v.x * m.m[0][1] + v.y * m.m[1][1] + v.z * m.m[2][1],
             v.x * m.m[0][2] + v.y * m.m[1][2] + v.z * m.m[2][2]};
@@ -103,7 +83,7 @@ Mat4 ImpactShake::apply(const Mat4& view, float time_scale) const {
     int pitch = 0, yaw = 0;
     angles(view, pitch, yaw);
     // 0x575183..0x5751f0: M = Rx(pitch) * Ry(yaw) * Rz(0), Ansicht = Ansicht * M.
-    return view * (rotation_x(pitch) * rotation_y(yaw));
+    return view * (camera::rotation_x(pitch) * camera::rotation_y(yaw));
 }
 
 std::vector<CameraShakePreset> load_camera_shake_presets(const ChunkFile& file) {

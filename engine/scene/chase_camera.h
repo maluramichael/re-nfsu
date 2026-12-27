@@ -3,6 +3,7 @@
 //   - CubicCameraMover (scene/camera_cubic_mover.h): Verfolger-, Hauben- und Stoßstangenkamera, Typ 0x11.
 //   - ImpactShake (scene/camera_shake.h): Stoß bei harten Schlägen, 0x575200 / 0x575040.
 //   - JumpCamera (scene/camera_jump.h): Sprung- und Crashkamera, Sonderkameras 6 und 7.
+//   - Camera noise (scene/camera_noise.h): trembles with speed, only in drag races, 0x483640.
 //   - Ansicht wechseln wie Player::CyclePOV 0x42e020, Rückblick wie Ereignis 0x76 (0x431ad8).
 // Eingaben: Fahrzeugzustand (ChaseTarget) und Spielzeit dt. Ausgaben: Ansicht (eye, look_target, view),
 // Sichtfeld (fov16, fov_y, projection) und der Zeitfaktor der Zeitlupe (time_scale).
@@ -45,10 +46,12 @@ public:
 
     // Rückblick, solange gehalten (mover+0x45).
     void set_look_back(bool on) { mover_.set_look_back(on); }
-    // Route für den Standpunkt der Sprungkamera (camera_jump.h).
+    // The road ahead for the place of the jump camera (camera_jump.h). Without it there is no jump or crash camera.
     void set_jump_road(RoadAhead road) { road_ = std::move(road), jump_.set_road(road_); }
     // Sprungkamera: Stufe 0..255 ([0x78a3fa], 0x80 Standard, 0 aus).
     void set_jump_camera_level(int level) { jump_.set_level(level); }
+    // The picture trembles with speed (scene/camera_noise): in drag races.
+    void set_noise(bool on) { noise_ = on; }
     // Stoß gegen ein anderes Auto (Impuls). Startet ab 35 die Crashkamera, ab 30 gilt das Auto als verunfallt.
     void notify_vehicle_impact(float impulse);
 
@@ -96,6 +99,8 @@ private:
     const GroundSource* ground_ = nullptr;
     const TrackCollision* collision_ = nullptr;
     RoadAhead road_;
+    bool noise_ = false;
+    double clock_ = 0;  // game time, s
 
     std::array<int, 4> slots_ = {0, 1, 2, 4};  // 0x758928
     int slot_ = 0;                             // 0x758938
@@ -110,6 +115,7 @@ private:
     // Verfolger ab der jetzigen Ansicht neu anlegen (Übernahme aus der Sprungansicht).
     void take_over();
     CameraHandover handover() const;
+    void start_over(ChaseTarget& car);
     void follow(const ChaseTarget& car, float dt);
 
     std::optional<DragCamera> drag_camera_;

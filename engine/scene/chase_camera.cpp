@@ -6,6 +6,7 @@
 #include "physics/ground.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
+#include "scene/camera_noise.h"
 
 namespace nfsu {
 
@@ -18,6 +19,7 @@ ChaseTarget chase_target_of(const Vehicle& vehicle) {
     t.velocity = vehicle.velocity();
     t.velocity_horizontal_only = false;  // seit dynamics ist velocity() die 3D-Geschwindigkeit des Körpers (car+0x70)
     t.speed = vehicle.speed();
+    t.nitrous = vehicle.nitrous_on();
     int grounded = 0;
     for (int i = 0; i < 4; ++i) grounded += vehicle.wheel(i).grounded ? 1 : 0;
     t.wheels_on_ground = grounded;
@@ -113,6 +115,8 @@ void ChaseCamera::follow(const ChaseTarget& car, float dt) {
     drag_shown_ = drag;
     // CubicCameraMover::Update 0x48c17c: ApplyCameraShake auf die fertige Ansicht.
     view_.view = shake_.apply(view_.view, time_scale());
+    if (noise_)  // 0x48c1b0
+        view_.view = apply_camera_noise(view_.view, {eye_velocity_, car.nitrous, clock_, view_.fov});
     // Blickachse der gedrehten Ansicht (Spalte 2 der Ansichtsmatrix) als Blickpunkt.
     const Vec3 d = view_.target - view_.eye;
     const float dist = std::sqrt(dot(d, d));
@@ -128,6 +132,18 @@ void ChaseCamera::drop_jump() {
     jump_shown_ = false;
     prev_eye_ = view_.eye;
     prev_target_ = view_.target;
+}
+
+// A cut: no special camera, a new follower without a handover (it jumps), acceleration from the start.
+void ChaseCamera::start_over(ChaseTarget& car) {
+    pending_cut_ = false;
+    const int level = jump_.level();
+    jump_ = JumpCamera{};
+    jump_.set_level(level);
+    jump_.set_road(road_);
+    mover_.restart();
+    car.acceleration = {};
+    have_prev_ = false;
 }
 
 void ChaseCamera::update(const ChaseTarget& target, float dt) {
@@ -147,18 +163,9 @@ void ChaseCamera::update(const ChaseTarget& target, float dt) {
         if (collision_ && collision_->surface_below(car.position, hit)) car.surface = hit.surface;
     }
     car.crashed = car.crashed || jump_.crashed();
-    if (pending_cut_) {
-        // Schnitt: Sonderkamera aus, Verfolger neu und ohne Übernahme (springt), Beschleunigung neu.
-        pending_cut_ = false;
-        const int level = jump_.level();
-        jump_ = JumpCamera{};
-        jump_.set_level(level);
-        jump_.set_road(road_);
-        mover_.restart();
-        car.acceleration = {};
-        have_prev_ = false;
-    }
+    if (pending_cut_) start_over(car);
 
+    clock_ += dt;
     // Stoß (0x575200 im Rennablauf 0x420fd2, Ablauf 0x574eb0).
     shake_.update(dt);
     shake_.on_acceleration(car.acceleration, jump_.mode() == JumpCamera::Landing, mover_.pov() == kPovBumper);

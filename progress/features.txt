@@ -74,8 +74,7 @@ Race | Wall and car contact search as in the original | -
 Race | Simpler physics of opponents and hit traffic, as in the original | -
 Race | Drag crossing traffic, drag cameras and track line | traffic_drag_crossing,drag_ai_race,drag_way_around_obstacles,drag_camera_keys_of_tracks,drag_camera_by_distance,drag_camera_places,pause_menu_drag_cameras,drag_track_line,drag_track_line_cars
 Race | Traffic junctions, braking curve and driver skill | traffic_junction_right_of_way,traffic_junctions_all_tracks,traffic_long_run_without_jams,traffic_brakes_before_crest,traffic_node_slopes_match_heights,traffic_ignores_difficulty
-# NFS-6439
-Race | Jump camera and camera noise as in the original | -
+Race | Jump camera and camera noise as in the original | jump_shot_places,jump_shot_changes_side_when_line_leaves_road,jump_shot_picture,road_preview_follows_the_race,camera_jump_sight,camera_jump_flights,camera_race_sim_1001,camera_noise_strength_by_speed,camera_noise_moves_the_picture,camera_noise_only_in_drag
 Race | Style points with in-race display, summary and vinyl unlocks | style_continuous_and_single_items,style_sections_laps_and_collisions,style_near_miss_and_traffic,style_air_spin_draft_shortcut_purge,style_finish_and_modes,style_drift_extras,style_booking_and_save,style_table_from_game_data,style_race_sim,style_screens
 Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
 Career | Story movies before and after career races | movie_video_matches_reference,movie_audio_matches_reference,movie_file_names

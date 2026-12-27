@@ -14,6 +14,7 @@
 #include "physics/vehicle.h"
 #include "scene/camera_jump.h"
 #include "scene/chase_camera.h"
+#include "straight_road.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -188,6 +189,7 @@ NFSU_TEST_DATA(vehicle_crash_camera) {
     float j = 0;
     const bool hit = Vehicle::collide(a, b, &j);
     JumpCamera cam;
+    cam.set_road(nfsu::test::straight_road);
     const bool started = cam.on_vehicle_impact(j, chase_target_of(a), nullptr, nullptr);
     check(hit && j > 0, "Crash: Stoß " + std::to_string(j) + " bei " + std::to_string(a.speed()) + " m/s danach");
     check(started == (j >= 35.0f) && cam.crashed() == (j >= 30.0f),

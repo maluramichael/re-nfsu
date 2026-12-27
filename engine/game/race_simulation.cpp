@@ -148,7 +148,8 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         racers_.push_back(std::move(r));
     }
     build_ai_line(grid);
-    lap_times_ = LapTimeTable(load_road_network(trackb), *race_, racers_[0].vehicle->performance_class());
+    roads_ = load_road_network(trackb);
+    lap_times_ = LapTimeTable(roads_, *race_, racers_[0].vehicle->performance_class());
     if (setup.mode == DriveMode::Drift) {
         const Vehicle& me = *racers_[0].vehicle;
         drift_ = std::make_unique<DriftScoring>(load_style_item(globalb, 0), ai_tuning_, me.performance_class(),
@@ -170,7 +171,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         std::vector<TrafficRacer> start = racer_view();
         for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
         traffic_ =
-            std::make_unique<Traffic>(load_road_network(trackb), track_.zones, info_, race_->route(), *collision_,
+            std::make_unique<Traffic>(roads_, track_.zones, info_, race_->route(), *collision_,
                                       traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
         // Die eigenen Gegner weichen ihm aus (Straße: Boden nahe der Autohöhe, keine Wand).
         if (drag_) drag_->set_traffic(&forecasts_);
