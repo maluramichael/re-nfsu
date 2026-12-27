@@ -32,7 +32,9 @@ uv run --no-project python -I tools/linux_package.py try --image fedora:43 --dat
 
 ## Tested
 
-Ubuntu 24.04 in WSL2: gcc 13 and clang 18 build without warnings, all tests pass with game data (gcc, Mesa llvmpipe under xvfb), also on a case-sensitive copy of the data with lower-cased names. Not tried: a real desktop with a GPU, sound output, gamepads.
+Ubuntu 24.04 in WSL2: gcc 13 and clang 18 build without warnings, all tests pass with game data (gcc, Mesa llvmpipe under xvfb), also on a case-sensitive copy of the data with lower-cased names. The archive (2026-12-27, containers with Mesa llvmpipe on a virtual screen): launcher and game start on Debian 12, Ubuntu 20.04 and 22.04 and Fedora 43. On Ubuntu 22.04 it drew a race, on Debian 12 the launcher started the game up to the main menu.
+
+Not tried: a real desktop with a GPU, a Steam Deck, Wayland, sound output, gamepads, the folder dialog of the launcher.
 
 ## Open
 
