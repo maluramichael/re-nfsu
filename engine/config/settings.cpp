@@ -80,8 +80,8 @@ void parse_settings(const std::string& text, Settings& s) {
             d.integer_scale = value == "1";
         else if (key == "borders" && (value == "blur" || value == "black"))
             d.blur_borders = value == "blur";
-        else if (key == "renderer" && render::parse_backend(value))
-            d.renderer = *render::parse_backend(value);
+        else if (key == "renderer")
+            d.renderer = render::parse_backend(value).value_or(d.renderer);
         else
             set_option(s.options, key, value);  // unbekannt oder ungültig: nichts ändert sich
     }

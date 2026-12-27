@@ -614,6 +614,7 @@ public:
         state_->check("Draw");
     }
 
+    // NOLINTNEXTLINE(readability-function-size): render::Device gives the parameters
     void draw_indexed(PrimitiveTopology topology, uint32_t index_count, uint32_t first_index, int32_t base_vertex,
                       uint32_t instance_count, uint32_t) override {
         if (instance_count == 0 || index_count == 0) return;
@@ -647,6 +648,7 @@ public:
         ++vertex_binding_epoch_;
     }
 
+    // NOLINTNEXTLINE(readability-function-size): render::Device gives the parameters
     void draw_indexed_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices,
                                 uint32_t stride, const void* indices, uint32_t index_count, bool index32) override {
         if (!pipeline_ || vertex_count == 0 || index_count == 0 || stride == 0) return;

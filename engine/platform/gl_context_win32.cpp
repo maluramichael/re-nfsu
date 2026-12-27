@@ -57,7 +57,7 @@ struct WindowContext {
 
     explicit WindowContext(HWND w) : window(w), dc(GetDC(w)) {}
     ~WindowContext() {
-        if (context) {
+        if (context && wgl().make_current && wgl().delete_context) {
             wgl().make_current(nullptr, nullptr);
             wgl().delete_context(context);
         }

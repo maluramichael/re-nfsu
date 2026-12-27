@@ -12,8 +12,16 @@
 
 namespace nfsu::test {
 
-NFSU_TEST(settings_ini_and_command_line) {
-    using nfsu::app::Options;
+namespace {
+
+nfsu::app::Options parse(std::vector<const char*> args) {
+    args.insert(args.begin(), "nfsu.exe");
+    return nfsu::app::parse_options(static_cast<int>(args.size()), const_cast<char**>(args.data()));
+}
+
+}  // namespace
+
+NFSU_TEST(settings_ini) {
     Settings s;
     check(s.skip_intro, "Vorgabe: Intro-Filme überspringen");
     parse_settings("skip_intro = 0\n", s);
@@ -37,11 +45,10 @@ NFSU_TEST(settings_ini_and_command_line) {
     parse_settings("traffic = 2\n", s);
     check(!s.traffic, "ungültiger Wert ändert nichts");
     check(format_settings(s).find("traffic = off") != std::string::npos, "traffic wird geschrieben");
+}
 
-    auto parse = [](std::vector<const char*> args) {
-        args.insert(args.begin(), "nfsu.exe");
-        return nfsu::app::parse_options(static_cast<int>(args.size()), const_cast<char**>(args.data()));
-    };
+NFSU_TEST(settings_ini_and_command_line) {
+    using nfsu::app::Options;
     check(parse({"-traffic", "3"}).traffic == 3 && parse({}).traffic == -1, "-traffic 0..3, sonst je Rennen");
     bool refused = false;
     try {

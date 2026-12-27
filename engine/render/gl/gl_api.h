@@ -25,7 +25,6 @@ using GLchar = char;
 using GLubyte = uint8_t;
 using GLintptr = std::ptrdiff_t;
 using GLsizeiptr = std::ptrdiff_t;
-using GLsync = struct __GLsync*;
 
 constexpr GLenum GL_FALSE = 0;
 constexpr GLenum GL_TRUE = 1;
@@ -195,6 +194,8 @@ constexpr GLenum GL_INVALID_VALUE = 0x0501;
 constexpr GLenum GL_INVALID_OPERATION = 0x0502;
 constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
 
+// One list for the members and for loading them, so a macro.
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
 #define NFSU_GL_FUNCTIONS(X)                                                                                           \
     X(const GLubyte*, glGetString, (GLenum name))                                                                      \
     X(const GLubyte*, glGetStringi, (GLenum name, GLuint index))                                                       \
@@ -308,13 +309,11 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
     X(void, glBeginQuery, (GLenum target, GLuint id))                                                                  \
     X(void, glEndQuery, (GLenum target))                                                                               \
     X(void, glGetQueryObjectuiv, (GLuint id, GLenum pname, GLuint * params))                                           \
-    X(GLsync, glFenceSync, (GLenum condition, GLbitfield flags))                                                       \
-    X(GLenum, glClientWaitSync, (GLsync sync, GLbitfield flags, uint64_t timeout))                                     \
-    X(void, glDeleteSync, (GLsync sync))                                                                               \
     X(void, glGetQueryObjectiv, (GLuint id, GLenum pname, GLint * params))
 
 struct GlApi {
-    // NOLINTNEXTLINE(bugprone-macro-parentheses): args is a function parameter list in a declarator
+    // NOLINTNEXTLINE(bugprone-macro-parentheses,cppcoreguidelines-macro-usage): args is a function parameter list in a
+    // declarator
 #define NFSU_GL_FIELD(ret, name, args) ret(NFSU_GL_CALL* name) args = nullptr;
     NFSU_GL_FUNCTIONS(NFSU_GL_FIELD)
 #undef NFSU_GL_FIELD
