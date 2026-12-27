@@ -343,9 +343,10 @@ NFSU_TEST_DATA(traffic_hit_gets_physics) {
     check(hit && impulse > 0 && t->car(0).state == TrafficState::Hit && t->hits() == 1,
           "Treffer: Stoß " + f1(impulse) + ", das Auto bekommt Fahrphysik");
     check(racer_car.speed() > 1.0f, "der Stoß schiebt das Rennauto an (" + f1(racer_car.speed()) + " m/s)");
-    t->step(dt, {racer}, true);
+    constexpr bool kRunning = true;
+    t->step(dt, {racer}, kRunning);
     check(t->car(0).vehicle->mover() == Mover::Full, "hit by the player: full physics");
-    for (int s = 0; s < 60 * 10; ++s) t->step(dt, {racer}, true);
+    for (int s = 0; s < 60 * 10; ++s) t->step(dt, {racer}, kRunning);
     check(t->car(0).state == TrafficState::Hit && t->car(0).vehicle->speed() < 1.0f,
           "nach 10 s steht das getroffene Auto (" + f1(t->car(0).vehicle->speed()) + " m/s)");
     // Ist der Spieler weit vorbei, bekommt es einen neuen Platz oder wird geparkt.

@@ -60,16 +60,41 @@ Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an 
 | Road noise | 0x5870e8, 0x441d80, 0x6ef2d0 +0x18/+0x1c, 0x7009d8 | `surface_noise(surface, x, y)` is added to the ground height under each wheel (`physics/surface_table`, shared with the camera). Test `dynamics_road_noise` |
 | Driving aids | 0x42a860, 0x479c30 | After the substeps in PostStep. 0x42a860 (every car with the wheel turned, 1 to 30 m/s, three wheels down, drift included): rotation damping (table 0x706490) and a torque that turns the steered wheels into the direction of travel. 0x479c30 (front wheel drive, not in drift, both front wheels driving, below 44.7 m/s): pitch torque -1.75 times cg height times front force. `physics/assists`, tests `steer_assist_like_original`, `front_drive_torque_like_original` |
 
-## The second physics class of the original: MellowMover (not rebuilt)
+## The second physics class: MellowMover
 
-Read in the machine code of `Speed.exe` 1.4 (NFS-6409). The original has two vehicle physics. This document describes the full one (`PhysMov`, constructor 0x476840, car+0x28 = 1). The other is a cheaper one that the program calls `MellowMover` (constructor 0x4740d0, car+0x28 = 3, frame update 0x474a90, PostStep 0x474d10).
+The original has two vehicle physics. The rest of this document describes the full one (`PhysMov`, constructor 0x476840, car+0x28 = 1). The other is a cheaper one that the program calls `MellowMover` (constructor 0x4740d0, car+0x28 = 3, frame 0x474a90, PostStep 0x474d10). Read in the machine code of `Speed.exe` 1.4 (NFS-6409, NFS-6448), rebuilt in `physics/vehicle_mellow.cpp` and `game/mover_choice.h`.
 
-- **Who drives with it:** 0x425150 picks the class. Drag races give every car the full physics. In all other races only the human player gets it (inferred from the racer type +0x4 = 1), the opponents get the MellowMover. An opponent that is hit by a car with car+0x18 set (inferred: the player's) changes to the full physics (0x44c860) and goes back after 5 s (0x6b7708), once all four wheels are down (0x44b3bb). Traffic is switched to the MellowMover when it is hit (0x46a002).
-- **How it differs:** substeps of 0.0084 s (0x6fff10) instead of 0.0044 s, and one component (0x475070, not read) in place of engine, drivetrain and suspension. Aerodynamics (0x462f90) and steering aid (0x42a860) are shared. The front drive torque 0x479c30 is not called.
-- **0x474dd0** is called only from its PostStep (0x474d28) and does nothing in reset state 1 (car+0x38, after an impact). In state 2 it keeps running, unlike 0x4791f0.
-  - With fewer than two wheels on the ground it damps the rotation: torque = -omega times mass times table 0x705e98 over the amount of omega (0 up to 0.1 rad/s, then rising to 20 at 2 rad/s). It is the counterpart of 0x4791f0 in the full physics, which starts at 0.4 rad/s.
-  - With no wheel on the ground and up.z above 0.1 it also computes two torques meant to turn the car into its direction of travel and to level it. Their size is (cosine - 1) times mass times 100, never positive, and anything below 0.00001 is replaced by zero. So apart from rounding they do nothing.
-- **In the engine:** the class is missing, and 0x474dd0 with it. Opponents and traffic that was hit drive with `Vehicle`, the full physics, whose own spin damping 0x4791f0 is already off in reset states 1 and 2. 0x474dd0 must not be added to `Vehicle`: the full physics never calls it.
+**Who drives with it** (0x425150)
+
+- The player, and everybody in a drag race: full physics. Opponents: MellowMover.
+- Until the start and for 5 s after it, opponents have the full physics: their time is set again in every frame of the countdown (0x44b372).
+- A car the player hits, opponent or traffic, gets the full physics for 5 s (0x44c860, 0x6b7708). When the time is over and not all four wheels are down, it gets one more second (0x44b3bb).
+- A car that has finished or is out of the race goes back to the full physics (0x44b378).
+- Traffic that is hit by anybody else gets the MellowMover (0x46a002).
+- Place, speed, wheel speeds, gear and engine speed go over (0x426110), the springs start anew and compute twice, so there is no jerk (0x474640, 0x4782c0).
+
+**How it computes**
+
+- Substeps of at most 0.0084 s (0x6fff10) instead of 0.0044 s. Body, aerodynamics (0x462f90) and steering aid (0x42a860) are the ones of the full physics. The rest is one part (0x475070).
+- **Wheel loads** 0x475460: weight and downforce, shared by the place of the axles. After an impact (car+0x38 = 1) with 12.25 instead of 9.8 m/s2.
+- **Springs** 0x475a00: spring, damper and anti-roll bar as in the full physics, but straight below the car and without road noise.
+- **Engine and gearbox** 0x4757d0: no clutch. The engine turns with the driven wheels, between idle and maximum speed. Gears change at once, several in one step if need be, at the shift points of the full physics without their random part.
+- **Wheels** 0x475530: drive torque times final drive, gear and share of the axle, brake torque, and the tyre force with a lever that grows with the speed (0.05 at a stand, 0.5 from 20 m/s, 0x705e78), all by an inertia of 0.008. A brake above 0.95 locks a wheel that turns slower than 30 rad/s, below 0.2 it is free again. The handbrake counts as half a brake on all four wheels.
+- **Tyres** 0x475d00: force = 1.25 times load times slip in m/s, along and across the wheel alike, up to four times the load. Above a slip of 0.05 m/s it is multiplied by the friction of the car, 0.25 to 0.5 by its rating (0x474203). There is no slip angle curve and no loss of grip in a slide.
+- **Rubber band** (car+0x404): above 1 it counts 3 times on the drive and 2.5 times on the tyre force.
+- **0x474dd0** damps the rotation with fewer than two wheels down: torque = -omega times mass times table 0x705e98 (0 up to 0.1 rad/s, 20 from 2 rad/s), not in reset state 1. Its two torques for a car in the air are zero apart from rounding. The full physics has 0x4791f0 instead.
+
+**Compared with the original:** the original routines, run in an emulator with the same inputs, and the engine end less than 0.5 m apart after 10 s (standing start, braking to a stop and into reverse uphill, corners with rubber band, a 2.5 m drop; `mellow_mover_like_the_original`). One known difference: after a switch the original computes the downforce of the very first substep as if no wheel were on the ground.
+
+**What it changes**, stock cars on a flat road, full physics / MellowMover:
+
+| Car | 0-60 mph | 0-100 mph | speed after 60 s | braking from 40 m/s | cornering at 30 m/s |
+|---|---|---|---|---|---|
+| Civic | 8.8 / 9.0 s | 21.9 / 25.6 s | 61 / 54 m/s | 56 / 18 m | 22 / 42 m/s2 |
+| RX7 | 4.9 / 4.9 s | 11.0 / 12.0 s | 76 / 72 m/s | 57 / 19 m | 23 / 48 m/s2 |
+| Skyline | 4.6 / 2.6 s | 10.3 / 6.1 s | 84 / 109 m/s | 52 / 15 m | 22 / 49 m/s2 |
+
+The race times of the opponents hardly change (mean of 32 races with three opponents each: 169.8 s before, 168.7 s after), because the AI driver plans with its own limits for corners and brakes. Whether those limits are the ones of the original is a question of its own.
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 
@@ -97,7 +122,6 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Zufall 0x46d760 | eigener Zustand je Auto aus dem Namen | Original global; so sind Läufe wiederholbar |
 | Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
 | Contacts for stamp and reset state | one count per wall or car contact and step (`resolve_contact`, `collide`) | the original counts pairs of its GJK collision system (0x467220, 0x4672a0) |
-| Physics of opponents and hit traffic | full physics (`Vehicle`) for every car | the original uses its MellowMover there, see above; not rebuilt |
 | Walls | contact search below; pushed out after the step instead of stopping at the time of impact | `GroundHit::is_wall` only counts as "no ground" |
 | Handschaltung | Gangwunsch = aktueller Zielgang ± 1 über RealDriver+0x1d4 | Tastenhandler 0x461e10 ff. nicht gelesen |
 
@@ -190,7 +214,7 @@ Code: `physics/vehicle_driver_options.cpp`, tests `tests/test_driving_aids.cpp`.
 | 0x5872b0 | Rear wheels have 15 % less sliding and static grip up to 30 mph, all of it from 50 mph; not for a locked or backwards turning wheel |
 | 0x46d19f | Engine brake in gear times 0.4 |
 
-Two more places read the value and are not built: the DriveCameraMover (0x489c03), which the shipped game does not use, and the MellowMover of the opponents (0x474da0). The option only counts for the player's car; the computer (`-autodrive`, `-autopilot`) drives with it on.
+Two more places read the value: the DriveCameraMover (0x489c03), which the shipped game does not use and which is not built, and the MellowMover (0x474da0), where it has no effect here because only opponents drive with it. The option only counts for the player's car; the computer (`-autodrive`, `-autopilot`) drives with it on.
 
 **Shift assist.** It is the gearbox type RealDriver+0x284 in a drag race (0x4be9a0, 0x4beca0): 1 "On" is the manual gearbox of `module-drag.md`, 3 "Off" gives the clutch to the driver.
 
