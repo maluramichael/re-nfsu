@@ -60,6 +60,17 @@ Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an 
 | Road noise | 0x5870e8, 0x441d80, 0x6ef2d0 +0x18/+0x1c, 0x7009d8 | `surface_noise(surface, x, y)` is added to the ground height under each wheel (`physics/surface_table`, shared with the camera). Test `dynamics_road_noise` |
 | Driving aids | 0x42a860, 0x479c30 | After the substeps in PostStep. 0x42a860 (every car with the wheel turned, 1 to 30 m/s, three wheels down, drift included): rotation damping (table 0x706490) and a torque that turns the steered wheels into the direction of travel. 0x479c30 (front wheel drive, not in drift, both front wheels driving, below 44.7 m/s): pitch torque -1.75 times cg height times front force. `physics/assists`, tests `steer_assist_like_original`, `front_drive_torque_like_original` |
 
+## The second physics class of the original: MellowMover (not rebuilt)
+
+Read in the machine code of `Speed.exe` 1.4 (NFS-6409). The original has two vehicle physics. This document describes the full one (`PhysMov`, constructor 0x476840, car+0x28 = 1). The other is a cheaper one that the program calls `MellowMover` (constructor 0x4740d0, car+0x28 = 3, frame update 0x474a90, PostStep 0x474d10).
+
+- **Who drives with it:** 0x425150 picks the class. Drag races give every car the full physics. In all other races only the human player gets it (inferred from the racer type +0x4 = 1), the opponents get the MellowMover. An opponent that is hit by a car with car+0x18 set (inferred: the player's) changes to the full physics (0x44c860) and goes back after 5 s (0x6b7708), once all four wheels are down (0x44b3bb). Traffic is switched to the MellowMover when it is hit (0x46a002).
+- **How it differs:** substeps of 0.0084 s (0x6fff10) instead of 0.0044 s, and one component (0x475070, not read) in place of engine, drivetrain and suspension. Aerodynamics (0x462f90) and steering aid (0x42a860) are shared. The front drive torque 0x479c30 is not called.
+- **0x474dd0** is called only from its PostStep (0x474d28) and does nothing in reset state 1 (car+0x38, after an impact). In state 2 it keeps running, unlike 0x4791f0.
+  - With fewer than two wheels on the ground it damps the rotation: torque = -omega times mass times table 0x705e98 over the amount of omega (0 up to 0.1 rad/s, then rising to 20 at 2 rad/s). It is the counterpart of 0x4791f0 in the full physics, which starts at 0.4 rad/s.
+  - With no wheel on the ground and up.z above 0.1 it also computes two torques meant to turn the car into its direction of travel and to level it. Their size is (cosine - 1) times mass times 100, never positive, and anything below 0.00001 is replaced by zero. So apart from rounding they do nothing.
+- **In the engine:** the class is missing, and 0x474dd0 with it. Opponents and traffic that was hit drive with `Vehicle`, the full physics, whose own spin damping 0x4791f0 is already off in reset states 1 and 2. 0x474dd0 must not be added to `Vehicle`: the full physics never calls it.
+
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 
 ## Eigenheiten des Originals, die so bleiben
@@ -86,6 +97,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Zufall 0x46d760 | eigener Zustand je Auto aus dem Namen | Original global; so sind Läufe wiederholbar |
 | Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
 | Contacts for stamp and reset state | own collision model (`resolve_contact`, `collide`), one count per frame | the original counts pairs of its GJK collision system (0x467220, 0x4672a0) |
+| Physics of opponents and hit traffic | full physics (`Vehicle`) for every car | the original uses its MellowMover there, see above; not rebuilt |
 | Wände | eigenes Modell in `resolve_contact`: herausschieben, Stoß am tiefsten Eckpunkt (Stoßzahl 0.2, Reibung 0.3) | Reaktion über 0x440e00/0x440d30 nicht nachgebaut; `GroundHit::is_wall` zählt nur als "kein Boden" |
 | Handschaltung | Gangwunsch = aktueller Zielgang ± 1 über RealDriver+0x1d4 | Tastenhandler 0x461e10 ff. nicht gelesen |
 
