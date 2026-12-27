@@ -24,6 +24,7 @@ using nfsu::test::check;
 namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
+constexpr bool kInGear = true;
 
 struct Slope final : GroundSource {
     explicit Slope(float slope_rise) : rise(slope_rise) {}
@@ -62,7 +63,7 @@ void compare(const std::string& game_dir, const char* what, const Drive& d) {
     const Fpu24 fpu;
     Slope ground(d.rise);
     Vehicle v(car_info(game_dir, d.car), ground);
-    if (d.speed > 0) v.glide({}, 0.3f, d.speed, true);
+    if (d.speed > 0) v.glide({}, 0.3f, d.speed, kInGear);
     v.set_mover(Mover::Mellow);
     size_t next = 0;
     for (int frame = 0; next < d.expected.size(); ++frame) {
@@ -151,7 +152,7 @@ NFSU_TEST_DATA(mellow_mover_like_the_original) {
 NFSU_TEST_DATA(mover_switch_keeps_the_ride) {
     const FlatGround ground;
     Vehicle v(car_info(game_dir, "RX7"), ground);
-    v.glide({}, 0, 30, true);
+    v.glide({}, 0, 30, kInGear);
     VehicleControls c;
     c.throttle = 1;
     for (int i = 0; i < 60; ++i) v.step(c, kDt);
@@ -173,7 +174,7 @@ NFSU_TEST_DATA(mover_switch_keeps_the_ride) {
 NFSU_TEST_DATA(mover_choice_time) {
     Slope ground(0);
     Vehicle v(car_info(game_dir, "RX7"), ground);
-    v.glide({}, 0, 30, true);
+    v.glide({}, 0, 30, kInGear);
     const auto full_seconds = [&](MoverChoice& choice, const std::function<void(int)>& each) {
         int frames = 0;
         do {
