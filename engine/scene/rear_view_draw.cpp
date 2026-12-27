@@ -27,20 +27,10 @@ void draw_quad(gfx::SpriteRenderer& sprite, render::Texture* texture, const Quad
 bool RearViewMirror::ensure_target(GfxDevice* d) {
     if (texture_) return true;
     if (failed_) return false;
-    render::TextureDesc cd;
-    cd.width = uint32_t(kRearViewWidth);
-    cd.height = uint32_t(kRearViewHeight);
-    cd.mip_levels = 1;
-    cd.format = render::Format::BGRA8;
-    cd.render_target = true;
-    texture_ = d->create_texture(cd);
-    render::TextureDesc dd;
-    dd.width = uint32_t(kRearViewWidth);
-    dd.height = uint32_t(kRearViewHeight);
-    dd.mip_levels = 1;
-    dd.format = render::Format::Depth24Stencil8;
-    dd.render_target = true;
-    depth_ = d->create_texture(dd);
+    const int scale = render::picture_scale(d->look());
+    const int width = kRearViewWidth * scale, height = kRearViewHeight * scale;
+    texture_ = d->create_texture(render::target_desc(width, height, render::Format::BGRA8));
+    depth_ = d->create_texture(render::target_desc(width, height, render::Format::Depth24Stencil8));
     if (!texture_ || !depth_) {
         failed_ = true;
         release_target();
@@ -60,7 +50,6 @@ bool RearViewMirror::begin(GfxDevice* d) {
     saved_ = d->save_state();
     saved_valid_ = true;
     d->set_render_target(target_.get());
-    d->set_viewport({0, 0, kRearViewWidth, kRearViewHeight});
     d->clear(render::ClearPlanes::All, 0xff000000);
     return true;
 }
@@ -70,7 +59,7 @@ void RearViewMirror::finish(GfxDevice* d, const TextureCache& textures) {
     if (!mask_sprite_)
         mask_sprite_ = std::make_unique<gfx::SpriteRenderer>(*d, false, gfx::SpriteMode::Modulate2x,
                                                              render::ColorMask{false, false, false, true});
-    const Quad whole = {0, 0, float(kRearViewWidth), float(kRearViewHeight), 0xffffffffu, false};
+    const Quad whole = {0, 0, float(target_->width()), float(target_->height()), 0xffffffffu, false};
     if (textures.contains(kFrameHash)) draw_quad(*frame_sprite_, textures.find(kFrameHash), whole);
     if (textures.contains(kMaskHash)) draw_quad(*mask_sprite_, textures.find(kMaskHash), whole);
     if (saved_valid_) d->restore_state(saved_);

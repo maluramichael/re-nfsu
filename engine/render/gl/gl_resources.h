@@ -49,14 +49,16 @@ public:
     void unlock(uint32_t level = 0) override;
 
     GLuint id() const { return id_; }
+    GLenum target() const { return samples_ > 1 ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D; }
 
 private:
+    void allocate_samples();
     void allocate_level(uint32_t level, const void* data);
     void update_level(uint32_t level, const void* data);
     void read_level(uint32_t level, void* data);
 
     GLuint id_ = 0;
-    uint32_t width_ = 0, height_ = 0, levels_ = 0;
+    uint32_t width_ = 0, height_ = 0, levels_ = 0, samples_ = 1;
     Format format_ = Format::Unknown;
     bool render_target_ = false;
     std::vector<std::vector<uint8_t>> staging_;

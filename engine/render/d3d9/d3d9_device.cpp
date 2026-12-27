@@ -45,7 +45,8 @@ bool no_device(HRESULT hr) {
 
 class D3d9Device final : public Device, private ResourceObserver {
 public:
-    explicit D3d9Device(const DeviceDesc& desc) : serial_(next_device_serial()), context_(std::make_shared<Context>()) {
+    explicit D3d9Device(const DeviceDesc& desc)
+        : serial_(next_device_serial()), look_(desc.look), context_(std::make_shared<Context>()) {
         d3d_ = ComPtr<IDirect3D9>(create_d3d9());
         if (!d3d_) throw std::runtime_error("Direct3DCreate9 failed (is DirectX 9.0c installed?)");
         D3DADAPTER_IDENTIFIER9 id = {};
@@ -64,6 +65,7 @@ public:
         create_device(desc.allow_null);
         d_ = context_->device.get();
         log_line("D3D9-Gerät %dx%d", desc.width, desc.height);
+        read_limits();
 
         back_target_ = std::make_unique<D3d9RenderTarget>(context_);
         context_->observer = this;
@@ -81,6 +83,10 @@ public:
 
     uint64_t serial() const override { return serial_; }
     Backend backend() const override { return Backend::Direct3D9; }
+    Look look() const override { return look_; }
+    uint32_t max_samples(Format color) const override {
+        return color == Format::RGBA16F ? max_float_samples_ : max_samples_;
+    }
 
     // ---- frame ----
 
@@ -502,6 +508,37 @@ private:
         throw std::runtime_error(what);
     }
 
+    void read_limits() {
+        D3DCAPS9 caps = {};
+        if (SUCCEEDED(d_->GetDeviceCaps(&caps)) && caps.TextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC)
+            max_anisotropy_ = (std::max)(DWORD(1), caps.MaxAnisotropy);
+        D3DDEVICE_CREATION_PARAMETERS made = {};
+        D3DDISPLAYMODE mode = {};
+        if (FAILED(d_->GetCreationParameters(&made)) || FAILED(d_->GetDisplayMode(0, &mode))) return;
+        max_samples_ = most_samples(made, D3DFMT_A8R8G8B8);
+        constexpr DWORD kUse = D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING | D3DUSAGE_QUERY_FILTER;
+        if (SUCCEEDED(d3d_->CheckDeviceFormat(made.AdapterOrdinal, made.DeviceType, mode.Format, kUse, D3DRTYPE_TEXTURE,
+                                              D3DFMT_A16B16G16R16F)))
+            max_float_samples_ = most_samples(made, D3DFMT_A16B16G16R16F);
+    }
+
+    uint32_t most_samples(const D3DDEVICE_CREATION_PARAMETERS& made, D3DFORMAT color) const {
+        const auto supports = [&](D3DFORMAT format, uint32_t samples) {
+            return SUCCEEDED(d3d_->CheckDeviceMultiSampleType(made.AdapterOrdinal, made.DeviceType, format, TRUE,
+                                                              D3DMULTISAMPLE_TYPE(samples), nullptr));
+        };
+        for (const uint32_t samples : {8u, 4u, 2u})
+            if (supports(color, samples) && supports(D3DFMT_D24S8, samples)) return samples;
+        return 1;
+    }
+
+    // The enhanced look reads mipmapped textures with the anisotropic filter.
+    DWORD min_filter(const SamplerDesc& s) const {
+        const bool anisotropic = look_ == Look::Enhanced && max_anisotropy_ > 1 && s.min_filter == Filter::Linear &&
+                                 s.mip_filter != MipFilter::None;
+        return anisotropic ? DWORD(D3DTEXF_ANISOTROPIC) : d3d_filter(s.min_filter);
+    }
+
     bool restore() {
         const HRESULT state = d_->TestCooperativeLevel();
         if (state == D3D_OK) return !reset_failed_ || SUCCEEDED(reset());
@@ -558,6 +595,7 @@ private:
         std::memset(&vs_constants_, 0xff, sizeof(vs_constants_));
         std::memset(&ps_constants_, 0xff, sizeof(ps_constants_));
         render_state(D3DRS_LIGHTING, FALSE);
+        for (uint32_t i = 0; i < kTextures; ++i) sampler_state(i, D3DSAMP_MAXANISOTROPY, max_anisotropy_);
         pipeline_ = nullptr;
         target_ = nullptr;
         set_render_target(nullptr);
@@ -620,7 +658,7 @@ private:
             sampler_state(i, D3DSAMP_ADDRESSU, d3d_address(t.sampler.address_u));
             sampler_state(i, D3DSAMP_ADDRESSV, d3d_address(t.sampler.address_v));
             sampler_state(i, D3DSAMP_ADDRESSW, d3d_address(t.sampler.address_w));
-            sampler_state(i, D3DSAMP_MINFILTER, d3d_filter(t.sampler.min_filter));
+            sampler_state(i, D3DSAMP_MINFILTER, min_filter(t.sampler));
             sampler_state(i, D3DSAMP_MAGFILTER, d3d_filter(t.sampler.mag_filter));
             sampler_state(i, D3DSAMP_MIPFILTER, d3d_mip_filter(t.sampler.mip_filter));
         }
@@ -701,6 +739,10 @@ private:
     }
 
     uint64_t serial_ = 0;
+    Look look_ = Look::Original;
+    uint32_t max_samples_ = 1;
+    uint32_t max_float_samples_ = 0;
+    DWORD max_anisotropy_ = 1;
     ComPtr<IDirect3D9> d3d_;
     ContextPtr context_;
     IDirect3DDevice9* d_ = nullptr;

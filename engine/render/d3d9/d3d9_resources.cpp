@@ -24,6 +24,8 @@ D3DFORMAT d3d_format(Format format) {
             return D3DFMT_D24S8;
         case Format::Depth16:
             return D3DFMT_D16;
+        case Format::RGBA16F:
+            return D3DFMT_A16B16G16R16F;
         case Format::Unknown:
             break;
     }
@@ -109,14 +111,18 @@ D3d9Texture::~D3d9Texture() {
 
 bool D3d9Texture::create() {
     IDirect3DDevice9* d = context_->device.get();
+    const auto samples = desc_.samples > 1 ? D3DMULTISAMPLE_TYPE(desc_.samples) : D3DMULTISAMPLE_NONE;
     if (is_depth(desc_.format)) {
         // Cards without D24S8 (the device then has D16 too, see D3d9Device).
         for (const D3DFORMAT f : {d3d_format(desc_.format), D3DFMT_D24X8, D3DFMT_D16})
-            if (SUCCEEDED(d->CreateDepthStencilSurface(desc_.width, desc_.height, f, D3DMULTISAMPLE_NONE, 0, TRUE,
-                                                       surface_.put(), nullptr)))
+            if (SUCCEEDED(d->CreateDepthStencilSurface(desc_.width, desc_.height, f, samples, 0, TRUE, surface_.put(),
+                                                       nullptr)))
                 return true;
         return false;
     }
+    if (samples != D3DMULTISAMPLE_NONE)
+        return SUCCEEDED(d->CreateRenderTarget(desc_.width, desc_.height, d3d_format(desc_.format), samples, 0, FALSE,
+                                               surface_.put(), nullptr));
     const DWORD usage = desc_.render_target ? D3DUSAGE_RENDERTARGET : 0;
     const D3DPOOL pool = desc_.render_target ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED;
     if (FAILED(d->CreateTexture(desc_.width, desc_.height, desc_.mip_levels, usage, d3d_format(desc_.format), pool,

@@ -6,21 +6,15 @@
 
 namespace nfsu {
 
-CarEnvironment::CarEnvironment(GfxDevice* device, UINT edge) : edge_(edge) {
+CarEnvironment::CarEnvironment(GfxDevice* device) : edge_(kEdge * render::picture_scale(device->look())) {
     render::CubeTextureDesc cd;
-    cd.edge = edge;
+    cd.edge = uint32_t(edge_);
     cd.mip_levels = 1;
     cd.format = render::Format::BGRA8;
     cd.render_target = true;
     cube_ = device->create_cube_texture(cd);
     if (!cube_) throw std::runtime_error("Umgebungs-Cubemap nicht anlegbar (CreateCubeTexture)");
-    render::TextureDesc dd;
-    dd.width = edge;
-    dd.height = edge;
-    dd.mip_levels = 1;
-    dd.format = render::Format::Depth24Stencil8;
-    dd.render_target = true;
-    depth_ = device->create_texture(dd);
+    depth_ = device->create_texture(render::target_desc(edge_, edge_, render::Format::Depth24Stencil8));
     if (!depth_) throw std::runtime_error("Tiefenfläche der Umgebungs-Cubemap nicht anlegbar");
     for (int face = 0; face < 6; ++face) {
         face_targets_[size_t(face)] =
@@ -35,7 +29,7 @@ void CarEnvironment::render(GfxDevice* device, Vec3 eye, const Mat4& camera_view
     const Mat4 projection = face_projection();
     for (int face = 0; face < 6; ++face) {
         device->set_render_target(face_targets_[size_t(face)].get());
-        device->set_viewport({0, 0, int(edge_), int(edge_)});
+        device->set_viewport({0, 0, edge_, edge_});
         device->clear(render::ClearPlanes::ColorDepth, clear_color);
         const Mat4 view = face_view(face, eye, camera_view);
         if (draw_world) draw_world(view, projection, face);

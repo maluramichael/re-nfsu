@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "render/backend.h"
+#include "render/look.h"
 #include "render/types.h"
 
 namespace nfsu::render {
@@ -180,6 +181,10 @@ public:
     // Unique per-device instance id, for per-device caches that must not alias a recreated device.
     virtual uint64_t serial() const = 0;
     virtual Backend backend() const = 0;  // the one that draws, never Auto
+    virtual Look look() const = 0;
+    // The most samples per pixel, up to 8, a target of this colour format with depth can have. 1: no multisampling,
+    // 0: no target of this format that can be blended into and read with a filter.
+    virtual uint32_t max_samples(Format color) const = 0;
 
     // ---- frame / presentation ----
     // false: the device is lost and this frame has to be left out. The backend brings everything back by itself,
@@ -282,6 +287,7 @@ struct DeviceDesc {
     Backend backend =
         Backend::Auto;        // Auto: Direct3D 9 on Windows, else OpenGL. One that cannot start gives way to Auto.
     bool allow_null = false;  // without a graphics device take one that draws nothing (unattended runs)
+    Look look = Look::Original;
 };
 
 // Throws NoDeviceError if there is no graphics device.

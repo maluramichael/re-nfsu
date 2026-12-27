@@ -282,29 +282,19 @@ void WorldShaders::arena_upload(Program p) {
 bool WorldShaders::ensure_reflection_target(render::Device* device) {
     if (reflection_) return true;
     if (reflection_failed_) return false;
-    render::TextureDesc cd;
-    cd.width = kReflectionWidth;
-    cd.height = kReflectionHeight;
-    cd.mip_levels = 1;
-    cd.format = render::Format::BGRA8;
-    cd.render_target = true;
-    render::TextureDesc dd;
-    dd.width = kReflectionWidth;
-    dd.height = kReflectionHeight;
-    dd.mip_levels = 1;
-    dd.format = render::Format::Depth24Stencil8;
-    dd.render_target = true;
-    reflection_ = device->create_texture(cd);
-    reflection_depth_ = device->create_texture(dd);
+    const int scale = render::picture_scale(device->look());
+    const int width = kReflectionWidth * scale, height = kReflectionHeight * scale;
+    reflection_ = device->create_texture(render::target_desc(width, height, render::Format::BGRA8));
+    reflection_depth_ = device->create_texture(render::target_desc(width, height, render::Format::Depth24Stencil8));
     if (!reflection_ || !reflection_depth_) {
-        log_line("Straßenspiegelung: Ziel 320 x 240 nicht anlegbar, zeichne ohne");
+        log_line("Straßenspiegelung: Ziel %d x %d nicht anlegbar, zeichne ohne", width, height);
         release_reflection_target();
         reflection_failed_ = true;
         return false;
     }
     reflection_target_ = device->create_render_target(reflection_.get(), 0, reflection_depth_.get());
     if (!reflection_target_) {
-        log_line("Straßenspiegelung: Ziel 320 x 240 nicht anlegbar, zeichne ohne");
+        log_line("Straßenspiegelung: Ziel %d x %d nicht anlegbar, zeichne ohne", width, height);
         release_reflection_target();
         reflection_failed_ = true;
         return false;

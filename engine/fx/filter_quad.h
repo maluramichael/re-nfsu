@@ -26,6 +26,9 @@ struct FilterPass {
 
 // Grundviereck: alle vier Abgriffe mit uv (0,0), (1,0), (1,1), (0,1) (0x40d6e0, 0x40d370 vor den Versätzen).
 FilterQuad base_filter_quad();
+// The same quad moved by half a pixel of a target of this size. It covers every sample of the target and reads the
+// source at the centres of its pixels. The original leaves half a pixel out on the left and at the top.
+FilterQuad centred(FilterQuad quad, int target_width, int target_height);
 
 // BlurDownsample4Tap 0x40d370: Abgriff k bekommt den Versatz (dx, dy) aus der Tabelle (in Texeln der Quelle)
 // mal 1/Breite bzw. 1/Höhe der Quelltextur (GetLevelDesc).

@@ -18,7 +18,7 @@ public:
     WorldShaders(render::Device* device, const std::array<uint32_t, 64>& ramp_texels);
 
     enum Program { World, Reflect, Headlight, HeadlightReflect, Bone, ProgramCount };
-    static constexpr int kReflectionWidth = 0x140, kReflectionHeight = 0xf0;
+    static constexpr int kReflectionWidth = 0x140, kReflectionHeight = 0xf0;  // of the original look
     // Up to this many placements share one parameter block and one instanced draw call (32 measured no faster). Keep
     // the array sizes in shaders/gl/world*.glsl in sync with this value.
     static constexpr uint32_t kInstanceChunk = 8;
@@ -55,7 +55,9 @@ public:
 
     bool ensure_reflection_target(render::Device* device);
     render::Texture* reflection_texture() const { return reflection_.get(); }
-    render::RenderTarget* reflection_target() const { return reflection_target_.get(); }
+    render::RenderTarget* reflection_target() const {
+        return reflection_target_.get();
+    }  // binding it sets the viewport
 
 private:
     void release_reflection_target();

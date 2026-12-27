@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "frontend/front_end.h"
+#include "fx/enhanced_picture.h"
 #include "fx/lamp_flares.h"
 #include "gfx/border_fill.h"
 #include "gfx/car_environment.h"
@@ -68,6 +69,7 @@ private:
     float cam_t_ = 1, cam_duration_ = 1;
     FeIdleOrbit idle_orbit_;  // Leerlauf der Autowahl und Garage: Kamera dreht nach 30 s um das Auto
     unsigned seen_presses_ = 0;
+    fx::EnhancedPicture enhanced_;
     BorderFill border_;  // Ränder um das 4:3-Menü
 };
 

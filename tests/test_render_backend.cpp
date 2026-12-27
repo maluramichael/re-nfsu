@@ -22,6 +22,8 @@
 #include "shaders/filter_vs.h"
 #include "shaders/flat_ps.h"
 #include "shaders/flat_vs.h"
+#include "shaders/glowbright_ps.h"
+#include "shaders/glowcompose_ps.h"
 #include "shaders/model1x_ps.h"
 #include "shaders/model2x_ps.h"
 #include "shaders/model_vs.h"
@@ -261,6 +263,34 @@ NFSU_TEST(render_targets) {
         device.restore_state(saved);
         check(device.current_target() == device.back_buffer_target(), "restore brings the target back");
         check(device.viewport().width == saved.viewport.width, "restore brings the viewport back");
+    });
+}
+
+// A slanted edge: with several samples per pixel some pixels on it are between the two colours.
+NFSU_TEST(render_multisampling) {
+    with_device([](Device& device) {
+        check(device.look() == Look::Original, "the original look unless asked for");
+        const uint32_t samples = device.max_samples(Format::BGRA8);
+        if (samples < 4) return;
+        const auto depth = device.create_texture(target_desc(kSize, kSize, Format::Depth24Stencil8, samples));
+        const auto color = device.create_texture(target_desc(kSize, kSize, Format::BGRA8, samples));
+        const auto target = device.create_render_target(color.get(), 0, depth.get());
+        check(!color->lock(0, LockMode::Read).bits, "samples cannot be read one by one");
+        device.set_render_target(target.get());
+        device.clear(ClearPlanes::ColorDepth, kBlack);
+        const auto white = make_texture(device, 1, {kWhite});
+        SpriteRenderer sprite(device, kOpaque, SpriteMode::Modulate);
+        const SpriteVertex triangle[3] = {
+            {0, 0, 0, 1, kWhite, 0, 0}, {float(kSize), 0, 0, 1, kWhite, 0, 0}, {0, 20, 0, 1, kWhite, 0, 0}};
+        sprite.draw(white.get(), point(), {triangle, 3, PrimitiveTopology::TriangleList});
+        const Canvas canvas(device);
+        device.copy_scaled(target.get(), {0, 0, kSize, kSize}, canvas.target.get());
+        const auto p = canvas.pixels();
+        int between = 0;
+        for (const uint32_t argb : p) between += (argb & 0xffu) > 0 && (argb & 0xffu) < 0xffu ? 1 : 0;
+        check_pixel(p, {2, 2}, kWhite, "inside");
+        check_pixel(p, {60, 60}, kBlack, "outside");
+        check(between > kSize / 2, "the edge is smooth");
     });
 }
 
@@ -586,6 +616,10 @@ NFSU_TEST(render_shaders) {
                 {{"HeadlightTransform", 0}}, {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
         compile("worldbone", g_worldbone_vs, g_worldbone_ps, world_attrs, {{"BoneParams", 0}}, {{"s0", 0}});
         compile("car", g_car_vs, g_car_ps, car_attrs, {{"CarParams", 0}}, {{"s0", 0}, {"s1", 1}});
+        compile("glowbright", g_filter_vs, g_glowbright_ps, filter_attrs, {{"FilterParams", 0}},
+                {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
+        compile("glowcompose", g_filter_vs, g_glowcompose_ps, filter_attrs, {{"FilterParams", 0}},
+                {{"s0", 0}, {"s1", 1}});
         compile("filter", g_filter_vs, g_filter_ps, filter_attrs, {{"FilterParams", 0}},
                 {{"s0", 0}, {"s1", 1}, {"s2", 2}, {"s3", 3}});
         compile("particle", g_particle_vs, g_particle_ps, sprite_attrs, {{"ViewProj", 0}}, {{"s0", 0}});

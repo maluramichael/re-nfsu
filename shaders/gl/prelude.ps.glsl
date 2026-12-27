@@ -20,7 +20,8 @@ bool render_alpha_pass(int a) {
 }
 
 void render_out(vec4 c) {
-    c = clamp(c, 0.0, 1.0);
+    // Targets with 8 bits cut off what is brighter than white, those of the enhanced look keep it. max also drops NaN.
+    c = vec4(max(vec3(0.0), c.rgb), clamp(c.a, 0.0, 1.0));
     if (render_alpha_enabled != 0) {
         int a = int(c.a * 255.0 + 0.5);
         if (!render_alpha_pass(a)) discard;

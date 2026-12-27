@@ -28,7 +28,7 @@ void RaceSession::draw_mirror(GfxDevice* d3d, const CarScene& scene) {
     view.view = rear_view_matrix(player);
     view.forward = view_forward(view.view);
     view.projection = rear_view_projection();
-    view.viewport_width = float(kRearViewWidth);
+    view.viewport_width = float(mirror_.width());
     view.flags = mirror_view_flags(reverse_);
     view.time = float(clock_);
     view.sky = false;

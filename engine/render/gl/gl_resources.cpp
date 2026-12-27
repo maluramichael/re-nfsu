@@ -82,6 +82,7 @@ GlTexture::GlTexture(const TextureDesc& desc, std::shared_ptr<GlState> state)
       width_(desc.width),
       height_(desc.height),
       levels_(desc.mip_levels == 0 ? full_chain(desc.width, desc.height) : desc.mip_levels),
+      samples_(desc.samples),
       format_(desc.format),
       render_target_(desc.render_target) {
     track_live(static_cast<Texture*>(this));
@@ -92,6 +93,10 @@ GlTexture::GlTexture(const TextureDesc& desc, std::shared_ptr<GlState> state)
     filled_ = std::vector<bool>(levels_);
 
     gl_state()->api().glGenTextures(1, &id_);
+    if (samples_ > 1) {
+        allocate_samples();
+        return;
+    }
     const TextureBindingGuard guard(gl_state(), GL_TEXTURE_2D, id_);
     const GlApi& gl = gl_state()->api();
     gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
@@ -123,6 +128,15 @@ uint32_t GlTexture::width(uint32_t level) const {
 }
 uint32_t GlTexture::height(uint32_t level) const {
     return mip_dim(height_, level);
+}
+
+void GlTexture::allocate_samples() {
+    const GlApi& gl = gl_state()->api();
+    gl.glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, id_);  // a binding of its own, beside the one GlState remembers
+    gl.glTexImage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, GLsizei(samples_), format_info(format_).internal,
+                               GLsizei(width_), GLsizei(height_), GL_TRUE);
+    gl.glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0);
+    gl_state()->check("CreateTexture multisampled");
 }
 
 void GlTexture::allocate_level(uint32_t level, const void* data) {
@@ -166,7 +180,7 @@ void GlTexture::read_level(uint32_t level, void* data) {
 
 TextureData GlTexture::lock(uint32_t level, LockMode mode) {
     const bool read_only = mode == LockMode::Read;
-    if (level >= levels_ || locked_[level]) return {};
+    if (samples_ > 1 || level >= levels_ || locked_[level]) return {};
     const uint32_t w = width(level), h = height(level);
     const uint32_t pitch = level_pitch(format_, w);
     const size_t bytes = size_t(pitch) * level_rows(format_, h);
@@ -402,7 +416,7 @@ GlRenderTarget::GlRenderTarget(GlTexture* color, uint32_t level, GlTexture* dept
       height_(int(color ? color->height(level) : 0)),
       color_(color) {
     track_live(static_cast<RenderTarget*>(this));
-    create_attachments({GL_TEXTURE_2D, color ? color->id() : 0, level}, depth);
+    create_attachments({color ? color->target() : GL_TEXTURE_2D, color ? color->id() : 0, level}, depth);
 }
 
 GlRenderTarget::GlRenderTarget(const CubeLevel& color, GlTexture* depth, std::shared_ptr<GlState> state)
@@ -427,7 +441,7 @@ void GlRenderTarget::create_attachments(const ColorAttachment& color, const GlTe
     if (depth) {
         const bool stencil = depth->format() == Format::Depth24Stencil8;
         gl.glFramebufferTexture2D(GL_FRAMEBUFFER, stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
-                                  GL_TEXTURE_2D, depth->id(), 0);
+                                  depth->target(), depth->id(), 0);
     }
     const GLenum status = gl.glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE) log_line("GL: Framebuffer unvollstaendig (0x%x)", status);

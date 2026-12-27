@@ -88,7 +88,7 @@ public:
     void unlock(uint32_t level = 0) override;
 
     IDirect3DTexture9* texture() const { return texture_.get(); }
-    // The depth surface, or one level of a colour render target.
+    // The depth or multisampled surface, or one level of a colour render target.
     ComPtr<IDirect3DSurface9> surface(uint32_t level) const;
 
 private:
@@ -99,7 +99,7 @@ private:
     TextureDesc desc_;
     uint32_t levels_ = 0;
     ComPtr<IDirect3DTexture9> texture_;
-    ComPtr<IDirect3DSurface9> surface_;    // depth formats
+    ComPtr<IDirect3DSurface9> surface_;    // depth formats and multisampled targets
     ComPtr<IDirect3DSurface9> read_back_;  // while a render target is locked for reading
     LiveEntry live_;
 };

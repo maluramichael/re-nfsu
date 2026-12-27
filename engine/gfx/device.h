@@ -22,6 +22,7 @@ enum class WithoutGpu { Fail, NullDevice };
 struct DeviceOptions {
     WithoutGpu without_gpu = WithoutGpu::Fail;
     render::Backend backend = render::Backend::Auto;
+    render::Look look = render::Look::Original;
 };
 
 // The graphics device of the game's window. Which backend draws is decided in engine/render/device.cpp.

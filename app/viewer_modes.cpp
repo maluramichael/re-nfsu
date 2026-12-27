@@ -91,7 +91,7 @@ void TrackViewer::draw() {
                 face.view = v;
                 face.projection = p;
                 face.forward = normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
-                face.viewport_width = float(CarEnvironment::kEdge);
+                face.viewport_width = float(environment_->edge());
                 face.headlight_car = nullptr;
                 face.options.road_reflection = 0;
                 face.options.headlights = 0;

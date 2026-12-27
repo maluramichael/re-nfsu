@@ -45,6 +45,12 @@ GlFormatInfo format_info(Format format) {
             i.depth = true;
             i.pixel_bytes = 2;
             break;
+        case Format::RGBA16F:
+            i.internal = GL_RGBA16F;
+            i.format = GL_RGBA;
+            i.type = GL_HALF_FLOAT;
+            i.pixel_bytes = 8;
+            break;
         case Format::Unknown:
         default:
             i.internal = GL_RGBA8;

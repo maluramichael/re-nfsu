@@ -37,7 +37,7 @@ constexpr uint32_t kFrameHash = 0x0000dbd4;  // string_hash("RVM"), 0x408610
 constexpr uint32_t kMaskHash = 0xcf29d0df;   // string_hash("RVM_MASK")
 // HUD pass 0x409eff..0x409f6a, 640 x 480: x 440 is the left edge of the target (u = 0), so the picture is mirrored.
 constexpr float kLeft = 200, kTop = 15, kRight = 440, kBottom = 95;
-constexpr int kRearViewWidth = 256, kRearViewHeight = 64;  // target 0x71aaa0
+constexpr int kRearViewWidth = 256, kRearViewHeight = 64;  // target 0x71aaa0, original look
 
 class RearViewMirror {
 public:
@@ -48,6 +48,7 @@ public:
     // Draws the mirror onto the 640 x 480 screen at ui.
     void composite(GfxDevice* device, const ScreenRect& ui) const;
     GfxTexture* texture() const { return texture_.get(); }
+    int width() const { return target_ ? target_->width() : kRearViewWidth; }
 
 private:
     bool ensure_target(GfxDevice* device);

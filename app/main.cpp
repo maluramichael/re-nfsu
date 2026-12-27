@@ -208,10 +208,11 @@ int run(int argc, char** argv) {
     // Autopilot ohne Bild (kein Zusehen, keine Aufnahme, kein -shot): läuft auch, wenn Direct3D 9 bei gesperrtem
     // Bildschirm kein Gerät hergibt (#3741).
     const bool unseen = opt.autopilot && !watched && !recording && opt.shot_path.empty();
-    Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
-                  recording ? Recorder::kHeight : window.height(),
-                  {unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail, settings.display.renderer});
-    log_line("Renderer: %s", render::backend_name(device.get()->backend()));
+    Device device(
+        window.handle(), recording ? Recorder::kWidth : window.width(), recording ? Recorder::kHeight : window.height(),
+        {unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail, settings.display.renderer, settings.display.look});
+    log_line("Renderer: %s, look: %s", render::backend_name(device.get()->backend()),
+             render::look_name(device.get()->look()));
     display.open(window, device);
     // Runs that press their keys themselves ignore the mouse of whoever sits in front.
     window.ignore_mouse(!display.may_capture_mouse() || opt.autopilot || opt.autodrive || !opt.keys.empty());

@@ -135,11 +135,9 @@ void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f,
                          const std::vector<int16_t>& ids, int boundary, float focal) {
     const int b = boundary;
     const render::StateSnapshot saved = device->save_state();
-    // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 wählen und schwarz löschen.
+    // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 (enhanced look: larger) wählen und schwarz löschen.
     if (view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device)) {
-        const render::Viewport reflection_vp{0, 0, WorldShaders::kReflectionWidth, WorldShaders::kReflectionHeight};
         device->set_render_target(shaders_->reflection_target());
-        device->set_viewport(reflection_vp);
         device->clear(render::ClearPlanes::All, 0xff000000);
 
         FrameState rf = f;
@@ -152,7 +150,6 @@ void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f,
             if (view.draw_reflected_cars) {
                 view.draw_reflected_cars(device);
                 device->set_render_target(shaders_->reflection_target());
-                device->set_viewport(reflection_vp);
             }
         }
         stats_.reflected_flares = draw_lamp_flares(device, rf, b, 2);

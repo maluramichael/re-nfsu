@@ -369,11 +369,13 @@ void MenuMode::draw() {
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     // Titelseite eines Magazins: 4:3 ohne Werkstatt, Auto mit stehenden Rädern vor dem Hintergrundbild.
     const CoverPose* cover = menu_.flow().cover_pose();
-    if (cover) menu_.draw_behind(ui);
     // MAGAZINES: Tunnel aus (0x4e9662) und deckender Hintergrund im Paket, also ganz ohne 3D.
     const bool in_3d = (scene_ || car_) && menu_.flow().screen() != frontend::Screen::UgMagazineList;
+    if (in_3d) enhanced_.begin(*ctx_.device.get(), clear_color());
+    if (cover) menu_.draw_behind(ui);
     const bool wide = !cover && in_3d && sw * kVirtualHeight > sh * kVirtualWidth;
     if (in_3d) draw_stage(ui, cover, wide);
+    enhanced_.end(*ctx_.device.get());
     menu_.draw(ui);
     if (!wide) border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
     if (ctx_.window.own_pointer()) menu_.draw_pointer(menu_.pointer(), ui);
@@ -388,7 +390,7 @@ void MenuMode::draw_tunnel_passes(CarScene& scene, const FeView& view, const Car
             environment_->render(
                 d3d, {pose.body.m[3][0], 0, 1}, scene.view,
                 [&](const Mat4& v, const Mat4& p, int) {
-                    scene_->draw_environment(d3d, {v, p, float(CarEnvironment::kEdge)});
+                    scene_->draw_environment(d3d, {v, p, float(environment_->edge())});
                 },
                 0xff000000);
             scene.environment = environment_.get();

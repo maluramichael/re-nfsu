@@ -14,6 +14,7 @@ enum class Format : uint8_t {
     DXT5,
     Depth24Stencil8,
     Depth16,
+    RGBA16F,  // render targets only: keeps what is brighter than white
 };
 
 enum class ShaderStage : uint8_t { Vertex, Fragment };
@@ -76,7 +77,20 @@ struct TextureDesc {
     Format format = Format::BGRA8;
     bool render_target = false;
     bool dynamic = false;
+    // More than one: only for render targets with one level. Shaders cannot read it, Device::copy_scaled averages the
+    // samples into a plain target of the same size. At most Device::max_samples.
+    uint32_t samples = 1;
 };
+
+inline TextureDesc target_desc(int width, int height, Format format, uint32_t samples = 1) {
+    TextureDesc desc;
+    desc.width = static_cast<uint32_t>(width);
+    desc.height = static_cast<uint32_t>(height);
+    desc.format = format;
+    desc.render_target = true;
+    desc.samples = samples;
+    return desc;
+}
 
 struct CubeTextureDesc {
     uint32_t edge = 1;

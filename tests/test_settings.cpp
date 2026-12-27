@@ -28,13 +28,15 @@ NFSU_TEST(settings_ini) {
     check(!s.skip_intro, "ini skip_intro = 0 schaltet die Filme ein");
     parse_settings("skip_intro = 7 ; ungültig\n", s);
     check(!s.skip_intro, "ungültiger Wert ändert nichts");
-    parse_settings("renderer = opengl\nrenderer = glide\n", s);
+    parse_settings("renderer = opengl\nrenderer = glide\nlook = enhanced\nlook = shiny\n", s);
     check(s.display.renderer == render::Backend::OpenGl, "renderer: an unknown name changes nothing");
+    check(s.display.look == render::Look::Enhanced, "look: an unknown name changes nothing");
 
     const std::string text = format_settings(s, "# alt\nwindow = borderless\nmod_dir = mods\nskip_intro = 1\n");
     Settings back;
     parse_settings(text, back);
     check(back.display.renderer == render::Backend::OpenGl, "renderer is written and read again");
+    check(back.display.look == render::Look::Enhanced, "look is written and read again");
     check(!back.skip_intro && back.display.mode == WindowMode::Windowed,
           "bekannte Werte kommen aus s, nicht aus der alten Datei");
     check(text.find("mod_dir = mods") != std::string::npos, "unbekannter Schlüssel bleibt erhalten");

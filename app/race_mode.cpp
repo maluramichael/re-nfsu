@@ -651,7 +651,7 @@ void RaceSession::draw() {
                 face.view = v;
                 face.projection = p;
                 face.forward = view_forward(v);
-                face.viewport_width = float(CarEnvironment::kEdge);
+                face.viewport_width = float(environment_->edge());
                 face.headlight_car = nullptr;
                 face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
                 face.options.headlights = 0;

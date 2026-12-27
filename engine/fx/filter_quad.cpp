@@ -28,6 +28,14 @@ FilterQuad base_filter_quad() {
     return q;
 }
 
+FilterQuad centred(FilterQuad quad, int target_width, int target_height) {
+    for (FilterVertex& v : quad) {
+        v.x -= 1.0f / float(target_width);
+        v.y += 1.0f / float(target_height);
+    }
+    return quad;
+}
+
 FilterQuad downsample_quad(uint32_t source_width, uint32_t source_height) {
     FilterQuad q = base_filter_quad();
     // 0x40d47c..0x40d4b4: 1.0 / Breite, 1.0 / Höhe (vorzeichenlos über fild + 2^32 bei negativ).

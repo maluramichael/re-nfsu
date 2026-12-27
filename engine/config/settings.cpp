@@ -18,7 +18,7 @@ std::string trim(const std::string& s) {
 
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
-           k == "renderer" || k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" ||
+           k == "renderer" || k == "look" || k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" ||
            k == kSongsKey || k == "multi_track" || find_option_field(k) != nullptr;
 }
 
@@ -82,6 +82,8 @@ void parse_settings(const std::string& text, Settings& s) {
             d.blur_borders = value == "blur";
         else if (key == "renderer")
             d.renderer = render::parse_backend(value).value_or(d.renderer);
+        else if (key == "look")
+            d.look = render::parse_look(value).value_or(d.look);
         else
             set_option(s.options, key, value);  // unbekannt oder ungültig: nichts ändert sich
     }
@@ -94,11 +96,12 @@ std::string format_settings(const Settings& s, const std::string& previous) {
     std::snprintf(buf, sizeof(buf),
                   "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
                   "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nrenderer = "
-                  "%s\nskip_intro = %d\n"
+                  "%s\nlook = %s\nskip_intro = %d\n"
                   "traffic = %s\nmulti_track = %d\ncheats = %d\nlanguage = %s\n",
                   window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
-                  d.blur_borders ? "blur" : "black", render::backend_name(d.renderer), s.skip_intro ? 1 : 0,
-                  s.traffic ? "original" : "off", s.multi_track ? 1 : 0, s.cheats ? 1 : 0, s.language.c_str());
+                  d.blur_borders ? "blur" : "black", render::backend_name(d.renderer), render::look_name(d.look),
+                  s.skip_intro ? 1 : 0, s.traffic ? "original" : "off", s.multi_track ? 1 : 0, s.cheats ? 1 : 0,
+                  s.language.c_str());
     std::string out = buf;
     for (const OptionField& f : option_fields())
         out += std::string(f.key) + " = " + option_value(s.options, f.key) + "\n";

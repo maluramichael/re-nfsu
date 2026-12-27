@@ -47,6 +47,8 @@ constexpr GLenum GL_RGB = 0x1907;
 constexpr GLenum GL_RGBA = 0x1908;
 constexpr GLenum GL_BGRA = 0x80E1;
 constexpr GLenum GL_RGBA8 = 0x8058;
+constexpr GLenum GL_RGBA16F = 0x881A;
+constexpr GLenum GL_HALF_FLOAT = 0x140B;
 constexpr GLenum GL_UNSIGNED_INT_8_8_8_8_REV = 0x8367;
 
 constexpr GLenum GL_DEPTH_COMPONENT = 0x1902;
@@ -62,6 +64,9 @@ constexpr GLenum GL_COMPRESSED_RGBA_S3TC_DXT3_EXT = 0x83F2;
 constexpr GLenum GL_COMPRESSED_RGBA_S3TC_DXT5_EXT = 0x83F3;
 
 constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
+constexpr GLenum GL_TEXTURE_2D_MULTISAMPLE = 0x9100;
+constexpr GLenum GL_TEXTURE_MAX_ANISOTROPY = 0x84FE;
+constexpr GLenum GL_MAX_TEXTURE_MAX_ANISOTROPY = 0x84FF;
 constexpr GLenum GL_TEXTURE_CUBE_MAP = 0x8513;
 constexpr GLenum GL_TEXTURE_CUBE_MAP_POSITIVE_X = 0x8515;
 constexpr GLenum GL_TEXTURE0 = 0x84C0;
@@ -250,6 +255,9 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
     X(void, glTexImage2D,                                                                                              \
       (GLenum target, GLint level, GLint internal_format, GLsizei width, GLsizei height, GLint border, GLenum format,  \
        GLenum type, const void* pixels))                                                                               \
+    X(void, glTexImage2DMultisample,                                                                                   \
+      (GLenum target, GLsizei samples, GLenum internal_format, GLsizei width, GLsizei height,                          \
+       GLboolean fixed_sample_locations))                                                                              \
     X(void, glTexSubImage2D,                                                                                           \
       (GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format,         \
        GLenum type, const void* pixels))                                                                               \

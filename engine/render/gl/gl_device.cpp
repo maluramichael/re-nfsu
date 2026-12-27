@@ -174,19 +174,21 @@ using ContextPtr = std::unique_ptr<void, ContextDeleter>;
 
 class GlDevice final : public Device, private GlResourceObserver {
 public:
-    GlDevice(ContextPtr context, std::shared_ptr<GlState> state, int width, int height)
+    GlDevice(ContextPtr context, std::shared_ptr<GlState> state, const DeviceDesc& desc)
         : context_(std::move(context)),
           state_(std::move(state)),
           debug_(debug_enabled()),
           profile_(profile_enabled()),
-          width_(width),
-          height_(height),
-          serial_(next_device_serial()) {
+          width_(desc.width),
+          height_(desc.height),
+          serial_(next_device_serial()),
+          look_(desc.look) {
         const GlApi& gl = state_->api();
         const char* version = reinterpret_cast<const char*>(gl.glGetString(GL_VERSION));
         const char* renderer = reinterpret_cast<const char*>(gl.glGetString(GL_RENDERER));
         log_line("Grafik: %s (%s)", renderer ? renderer : "?", version ? version : "?");
         log_driver_once(gl);
+        read_limits(gl);
         state_->note_call();
         state_->api().glGenVertexArrays(1, &dummy_vao_);
         state_->bind_vao(dummy_vao_);
@@ -294,6 +296,8 @@ public:
     int height() const override { return height_; }
     uint64_t serial() const override { return serial_; }
     Backend backend() const override { return Backend::OpenGl; }
+    Look look() const override { return look_; }
+    uint32_t max_samples(Format) const override { return max_samples_; }
 
     bool read_back_buffer(std::vector<uint8_t>& bgra) override {
         const size_t row_bytes = size_t(width_) * 4;
@@ -865,6 +869,15 @@ private:
         back_target_ = std::make_unique<GlRenderTarget>(back_color_.get(), 0, back_depth_.get(), state_);
     }
 
+    void read_limits(const GlApi& gl) {
+        GLint samples = 1;
+        gl.glGetIntegerv(GL_MAX_SAMPLES, &samples);
+        max_samples_ = samples >= 8 ? 8 : samples >= 4 ? 4 : 1;
+        // Not in the core before 4.6, but every driver has it. Without it the call fails and leaves the 1.
+        gl.glGetIntegerv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &max_anisotropy_);
+        gl.glGetError();
+    }
+
     GLuint get_sampler(const SamplerDesc& d) {
         auto it = samplers_.find(d);
         if (it != samplers_.end()) return it->second;
@@ -876,6 +889,10 @@ private:
         gl.glSamplerParameteri(id, GL_TEXTURE_WRAP_R, GLint(gl_address(d.address_w)));
         gl.glSamplerParameteri(id, GL_TEXTURE_MAG_FILTER, d.mag_filter == Filter::Linear ? GL_LINEAR : GL_NEAREST);
         gl.glSamplerParameteri(id, GL_TEXTURE_MIN_FILTER, gl_min_filter(d));
+        // The enhanced look reads mipmapped textures with the anisotropic filter.
+        if (look_ == Look::Enhanced && max_anisotropy_ > 1 && d.min_filter == Filter::Linear &&
+            d.mip_filter != MipFilter::None)
+            gl.glSamplerParameteri(id, GL_TEXTURE_MAX_ANISOTROPY, max_anisotropy_);
         samplers_.emplace(d, id);
         return id;
     }
@@ -1303,6 +1320,9 @@ private:
     StreamPool stream_ibo32_pool_;
 
     uint64_t serial_ = 0;
+    Look look_ = Look::Original;
+    uint32_t max_samples_ = 1;
+    GLint max_anisotropy_ = 1;
     uint64_t frames_ = 0;
     std::array<uint64_t, size_t(GlState::Counter::Count)> prof_counters_{};
 };
@@ -1430,12 +1450,14 @@ public:
 
 class NullDevice final : public Device {
 public:
-    explicit NullDevice(int w, int h)
+    explicit NullDevice(const DeviceDesc& desc)
         : serial_(next_device_serial()),
-          width_(w),
-          height_(h),
-          back_color_(std::make_unique<NullTexture>(back_buffer_desc(w, h))),
-          back_target_(std::make_unique<NullRenderTarget>(std::max(1, w), std::max(1, h), back_color_.get())),
+          width_(desc.width),
+          height_(desc.height),
+          look_(desc.look),
+          back_color_(std::make_unique<NullTexture>(back_buffer_desc(width_, height_))),
+          back_target_(
+              std::make_unique<NullRenderTarget>(std::max(1, width_), std::max(1, height_), back_color_.get())),
           current_target_(back_target_.get()) {}
     bool begin_frame(uint32_t) override { return true; }
     void end_frame(bool) override {}
@@ -1447,6 +1469,8 @@ public:
     int height() const override { return height_; }
     uint64_t serial() const override { return serial_; }
     Backend backend() const override { return Backend::OpenGl; }
+    Look look() const override { return look_; }
+    uint32_t max_samples(Format) const override { return 1; }
     bool read_back_buffer(std::vector<uint8_t>&) override { return false; }
     bool save_screenshot(const std::string&) override { return false; }
     RenderTarget* back_buffer_target() const override { return back_target_.get(); }
@@ -1538,6 +1562,7 @@ private:
 
     uint64_t serial_ = 0;
     int width_, height_;
+    Look look_;
     Viewport viewport_;
     std::unique_ptr<NullTexture> back_color_;
     std::unique_ptr<NullRenderTarget> back_target_;
@@ -1557,12 +1582,12 @@ std::unique_ptr<Device> create_device(const DeviceDesc& desc) {
         if (api->load(platform::gl_proc_address)) {
             auto state = std::make_shared<GlState>(api);
             state->init(debug_enabled());
-            return std::make_unique<GlDevice>(std::move(context), std::move(state), desc.width, desc.height);
+            return std::make_unique<GlDevice>(std::move(context), std::move(state), desc);
         }
     }
     if (!desc.allow_null) throw NoDeviceError("Kein OpenGL-4.1-Core-Kontext verfuegbar");
     log_line("Grafik: kein OpenGL-Kontext, Gerät ohne Rastern");
-    return std::make_unique<NullDevice>(desc.width, desc.height);
+    return std::make_unique<NullDevice>(desc);
 }
 
 }  // namespace nfsu::render::gl

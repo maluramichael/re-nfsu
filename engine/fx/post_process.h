@@ -18,10 +18,13 @@
 #include <functional>
 #include <memory>
 
+#include "fx/filter_passes.h"
 #include "fx/filter_quad.h"
+#include "fx/glow.h"
 #include "fx/post_process_common.h"
 #include "fx/speed_blur.h"
 #include "gfx/gfx_device.h"
+#include "gfx/multisample.h"
 #include "render/device.h"
 
 namespace nfsu::fx {
@@ -50,32 +53,36 @@ public:
     // 0x40a580: Szenenziel 1:1 (Gewicht 1, ohne Mischen) in den Bildpuffer, danach wieder dorthin zeichnen.
     void apply_post();
 
-    bool enabled() const { return static_cast<bool>(scene_); }
+    bool enabled() const { return static_cast<bool>(scene_.target); }
 
 private:
     bool create_targets(int width, int height);
+    void create_multisampled(const gfx::SceneFormat& format);
+    // Where the scene and the flares of the trail are drawn. With several samples per pixel these are targets of
+    // their own, and read_scene and read_streaks give the averaged pictures.
+    render::RenderTarget* scene_target() const {
+        return scene_ms_.target ? scene_ms_.target.get() : scene_.target.get();
+    }
+    render::RenderTarget* streak_target() const {
+        return streak_ms_.target ? streak_ms_.target.get() : streak_.target.get();
+    }
+    render::Texture* read_scene();
+    render::Texture* read_streaks();
     void release_targets();
     // All four taps read the same picture.
-    void run_pass(render::RenderTarget* target, render::Texture* source, const FilterPass& pass,
-                  render::Pipeline* pipeline);
-    void draw_full_screen(render::RenderTarget* target, render::Texture* source, render::Pipeline* pipeline);
+    void run_pass(render::RenderTarget* target, render::Texture* source, const FilterPass& pass, FilterBlend blend);
+    void draw_full_screen(render::RenderTarget* target, render::Texture* source, FilterBlend blend);
 
     render::Device* device_;
-    std::unique_ptr<render::Program> filter_;
-    std::unique_ptr<render::Pipeline> filter_opaque_;
-    std::unique_ptr<render::Pipeline> filter_blend_;
-    std::unique_ptr<render::Pipeline> filter_fade_;
-    std::unique_ptr<render::Pipeline> filter_add_;
-    std::unique_ptr<render::Buffer> params_;
-    render::VertexLayout layout_;
-    render::SamplerDesc sampler_;
-    std::unique_ptr<render::Texture> scene_;
+    FilterPasses passes_;
+    std::unique_ptr<Glow> glow_;  // enhanced look only
     std::unique_ptr<render::Texture> scene_depth_;
-    std::unique_ptr<render::RenderTarget> scene_surface_;
-    std::unique_ptr<render::Texture> blur_[2];
-    std::unique_ptr<render::RenderTarget> blur_surface_[2];
-    std::unique_ptr<render::Texture> streak_;
-    std::unique_ptr<render::RenderTarget> streak_surface_;
+    gfx::ColorTarget scene_;
+    gfx::ColorTarget blur_[2];
+    gfx::ColorTarget streak_;
+    std::unique_ptr<render::Texture> depth_ms_;  // enhanced look only
+    gfx::ColorTarget scene_ms_;
+    gfx::ColorTarget streak_ms_;
     render::RenderTarget* back_buffer_ = nullptr;  // gemerkt in begin_scene_target
     int width_ = 0, height_ = 0;
     void fade_trail(uint32_t fade) override;

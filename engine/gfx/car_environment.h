@@ -20,9 +20,10 @@ namespace nfsu {
 
 class CarEnvironment {
 public:
-    static constexpr UINT kEdge = 128;  // [0x702a84]
+    static constexpr int kEdge = 128;  // [0x702a84], original look
 
-    explicit CarEnvironment(GfxDevice* device, UINT edge = kEdge);
+    explicit CarEnvironment(GfxDevice* device);
+    int edge() const { return edge_; }
 
     // All six faces on every call, in both backends: the faces hang on the camera, so faces left over from
     // earlier frames show the wrong picture as soon as the camera turns (NFS-6343).
@@ -44,7 +45,7 @@ private:
     std::unique_ptr<render::CubeTexture> cube_;
     std::unique_ptr<render::Texture> depth_;
     std::array<std::unique_ptr<render::RenderTarget>, 6> face_targets_;
-    UINT edge_;
+    int edge_;
 };
 
 }  // namespace nfsu
