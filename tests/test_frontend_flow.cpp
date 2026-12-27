@@ -404,15 +404,16 @@ NFSU_TEST_DATA(frontend_race_map_pulse) {
     RaceMap map(game_dir);
     if (!map.open()) return;
     int low = 255, high = 0;
-    float small = 1000, large = 0;
+    float narrowest = 1000, widest = 0;
     for (int i = 0; i < 80; ++i) {
         map.flow.update(1000.0f / 60);
         const RaceMap::Icon at = map.icon(0);
         low = std::min(low, at.alpha), high = std::max(high, at.alpha);
-        small = std::min(small, at.width), large = std::max(large, at.width);
+        narrowest = std::min(narrowest, at.width), widest = std::max(widest, at.width);
     }
     check(low >= 127 && low < 135 && high == 255, "alpha pulses from half to full");
-    check(small < 126.4f && small > 126 && large > 127.9f && large < 128.1f, "size pulses from 98.5 to 100 %");
+    check(narrowest < 126.4f && narrowest > 126 && widest > 127.9f && widest < 128.1f,
+          "size pulses from 98.5 to 100 %");
 }
 
 // The row scrolls to a new event within half a second (0x4f8910).
