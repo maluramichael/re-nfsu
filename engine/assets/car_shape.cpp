@@ -1,5 +1,7 @@
 #include "assets/car_shape.h"
 
+#include <stdexcept>
+
 namespace nfsu {
 namespace {
 
@@ -23,6 +25,7 @@ CarShape load_car_shape(const ChunkFile& geometry, const std::string& car) {
             const ByteView list = parts[i + 2].aligned_payload(file, 16);
             for (size_t o = 0; o + kStride <= v.size; o += kStride) {
                 const size_t count = v.read<uint16_t>(o + 0x8), first = v.read<uint16_t>(o + 0xa);
+                if (count > v.size / kStride) throw std::runtime_error(geometry.name() + ": car shape neighbours");
                 std::vector<uint16_t> adjacent(count);
                 for (size_t k = 0; k < count; ++k) adjacent[k] = list.read<uint16_t>((first + k) * 2);
                 shape.neighbours.push_back(std::move(adjacent));

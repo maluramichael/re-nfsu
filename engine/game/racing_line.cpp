@@ -325,8 +325,8 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
 float resolve_wall_contacts(const TrackCollision& collision, Vehicle& v, std::vector<SphereContact>& scratch,
                             int& contacts) {
     float impact = 0;
-    // Nur Flag-2-Wände. Zwei Durchgänge für Ecken: je der tiefste Kontakt, weil an jeder Naht zwei Nachbarvierecke
-    // melden (module-collision.md). Die Kugel um die Hülle sucht nur die Polygone in der Nähe.
+    // Flag 2 walls only. Two passes for corners, each takes the deepest contact, because two neighbouring quads report
+    // every seam (module-collision.md). The sphere around the hull only finds the polygons near the car.
     for (int pass = 0; pass < 2; ++pass) {
         collision.sphere_contacts(v.center_of_mass(), v.hull_radius(), polygon_kind::Wall, scratch);
         Vehicle::WallContact deepest, hit;

@@ -126,9 +126,9 @@ public:
     // Returns the size of the impulse (0 if the car already moves away).
     float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr);
 
-    // Auto gegen Auto: Überlappung der beiden Hüllen (hull_overlap), Stoß nach Contact::ResolveImpulse 0x46bae0
-    // zwischen zwei CarCollisionBody. true, wenn sich die Autos berührt haben; impulse bekommt den Betrag des Stoßes
-    // (0, wenn sie auseinanderfahren), wie ihn 0x465830 an die Crashkamera 0x465d00 weitergibt.
+    // Car against car: overlap of the two hulls (hull_overlap), impulse as Contact::ResolveImpulse 0x46bae0 between
+    // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move
+    // apart), as 0x465830 passes it to the crash camera 0x465d00.
     static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
 
     // Contacts that pushed the car since the last call (walls; car against car is noted on car a only).

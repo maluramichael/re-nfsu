@@ -1911,7 +1911,7 @@ bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, Wal
     return true;
 }
 
-// Wand: waagrecht herausschieben, dann Stoß gegen ein Streckenpolygon (Masse 0) am Berührpunkt.
+// Wall: push out horizontally, then the impulse against a track polygon (mass 0) at the contact point.
 float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
@@ -1952,9 +1952,9 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point) {
     return j;
 }
 
-// Auto gegen Auto: die Hüllen beider Autos (hull_overlap), je zur Hälfte auseinanderschieben, Berührpunkt = Mittel
-// der Ecken, die im anderen Körper liegen. Stoß zwischen zwei CarCollisionBody wie oben, ohne den senkrechten Faktor
-// (gilt nur gegen Streckenpolygone).
+// Car against car: the hulls of both (hull_overlap), each moved half the way apart, contact point = mean of the
+// vertices inside the other body. The impulse between two CarCollisionBody is the one above without the vertical
+// factor, which counts against track polygons only.
 bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     if (impulse_out) *impulse_out = 0;
     const Vec3 apart = b.body_.pos - a.body_.pos;
@@ -1966,7 +1966,7 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     HullPush push;
     if (!hull_overlap(*a.hull_, other, a.to_body({0, 0, 1}), push)) return false;
     Vec3 n;
-    a.to_world(push.dir, n);  // von b nach a
+    a.to_world(push.dir, n);  // from b to a
     n.z = 0;
     n = normalize(n);
 

@@ -5,12 +5,12 @@
 // Verbindet die Pakete:
 //   assets/track_data (Route, Zonen, Marker), physics/track_collision (GroundSource, Wände),
 //   physics/vehicle (PhysicsMover 0x4774a0), game/race (RaceManager), game/ai_driver.
-// Eigene Regeln der Integration (nicht aus Speed.exe), im Code markiert: Herausschieben aus Wänden je Schritt,
-// Festhalten im Countdown über die Handbremse, Zurücksetzen festgefahrener KI-Autos (Stillstand, kein Fortschritt
-// auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI, Spur der KI vom Startplatz,
-// gemeinsame fahrbare Linie aller KI-Autos aus den Kollisionsdaten und Zurücksetzen der KI auf ihre eigene Linie.
-// Aus Speed.exe: Gummiband der KI (game/rubber_band.h, 0x44bd10), Stoß Auto gegen Auto (Vehicle::collide) und der
-// Verkehr (game/traffic.h).
+// Rules of the integration that are our own (not from Speed.exe), marked in the code: pushing cars out of walls
+// after each step, holding them with the handbrake in the countdown, resetting stuck AI cars (standing, no progress on
+// the route), resetting after a free fall through the world, the sight test of the AI, its lane from the grid slot, one
+// drivable line for all AI cars from the collision data and resetting the AI to its own line.
+// From Speed.exe: the rubber band of the AI (game/rubber_band.h, 0x44bd10), the impulse car against car
+// (Vehicle::collide) and the traffic (game/traffic.h).
 #include <memory>
 #include <optional>
 #include <string>

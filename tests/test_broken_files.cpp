@@ -12,6 +12,7 @@
 
 #include "assets/car_parts.h"
 #include "assets/car_presets.h"
+#include "assets/car_shape.h"
 #include "assets/character_roster.h"
 #include "assets/chunk.h"
 #include "assets/chunk_ids.h"
@@ -46,6 +47,7 @@
 #include "media/ea_movie.h"
 #include "media/mad_decoder.h"
 #include "physics/car_info.h"
+#include "physics/convex_hull.h"
 #include "scene/camera_shake.h"
 #include "temp_folder.h"
 
@@ -67,6 +69,11 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"car types", [](const ChunkFile& f) { load_car_types(f); }},
         {"materials", [](const ChunkFile& f) { load_materials(f); }},
         {"car presets", [](const ChunkFile& f) { load_car_presets(f); }},
+        {"car shape",
+         [](const ChunkFile& f) {
+             const CarShape shape = load_car_shape(f, "4DR_SEDAN");
+             ConvexHull::from_mesh(shape.points, shape.neighbours);
+         }},
         {"characters", [](const ChunkFile& f) { CharacterRoster::load(f); }},
         {"collision", [](const ChunkFile& f) { CollisionData::load(f); }},
         {"magazine covers", [](const ChunkFile& f) { load_magazine_cover_data(f); }},
