@@ -11,7 +11,7 @@ The starting knowledge about formats, names and behaviour comes from the browser
 - Whole tables from the original executable (more than about 16 values) are an open question of the content check. Do not add new ones without asking the maintainer.
 - Never check in credentials, machine names, user paths or internal addresses. Everything checked in is public, also this file, `docs/` and the whole history. `.gitignore` covers `.local/`, `*.exe` and `*.bin`; run `git status` before every commit. What must not go out stays below `.local/`.
 - Never download the game or ask for a download. Without game data, work with the tests that need none.
-- Do not invent how the original behaves. Look in `docs/`, measure, or ask your user. Mark what is a guess as a guess, in the code comment and in the pull request.
+- Do not invent how the original behaves. Look in `docs/` ([docs/guide](docs/guide/README.md) for how the game plays), measure, or ask your user. Mark what is a guess as a guess, in the code comment and in the pull request.
 - Do not claim a test, a race or a screenshot you did not run. Say what is untested.
 - Do not open issues or pull requests without your user having read them.
 
@@ -39,6 +39,10 @@ See a change without opening a window (needs game data):
 ```
 
 Look at the picture before you say it is right.
+
+## Questions about the original game
+
+What does race 47 unlock, what does a level 2 turbo cost, how many style points for the Vortex car, where is the shortcut in Olympic Square: look in [docs/guide](docs/guide/README.md) first, before you search the web or ask. It has all 112 career races, prices, unlocks and tips, put together from the game files and five guides. Facts marked E come from the game files. The other letters are players' reports: good for how it feels, but check them in the data before you build a rule from them.
 
 ## Where things are
 

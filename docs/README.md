@@ -11,6 +11,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [testing.md](testing.md) | What testers can play and what to look at (English) |
 | [architecture.md](architecture.md) | Programme, Schichten, Datenfluss, Hauptschleife, Tabellen aus der Exe, Prüfungen (englisch) |
 | [xp-build.md](xp-build.md) | Ziel, Quellen, Technik, Aufbau, Optionen von `nfsu.exe`, XP-Prüfung, offene Punkte |
+| [guide/](guide/README.md) | Guide to the original game: all career races, prices, unlocks, style rewards, magazines, tracks, tips from the walkthroughs (English) |
 | [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Ablauf, Hilfen, Stand, Messfahrten |
 | [progress.md](progress.md) | Funktionsliste mit Teststand (erzeugt von `tools/progress.py`) |
 | [launcher.md](launcher.md) | Launcher: controls, files, switches for runs without a mouse |

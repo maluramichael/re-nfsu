@@ -1,3 +1,5 @@
 # Fehlalarme der Hook-Prüfung (.githooks/re-history): regulärer Ausdruck gegen "pfad:zeile:text", eine je Zeile.
 # Der Hook-Test legt absichtlich Benutzerpfade, IPs und Tailnet-Namen als Prüffälle an.
 ^tools/test_history\.sh:
+# Name of a hood in the game.
+^docs/guide/parts-visual\.md:[0-9]+:- Level 3: Trident, 

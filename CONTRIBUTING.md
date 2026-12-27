@@ -15,6 +15,7 @@ The code you bring is your own. How you find out what the original does is up to
 - **Small fix:** just open a pull request.
 - **Anything larger:** open an issue first and say what you plan. That saves you from building something that is already in progress.
 - **Looking for something?** See the [open issues](https://github.com/maluramichael/re-nfsu/issues) and the list of what works and what is missing in [docs/progress.md](docs/progress.md).
+- **How does the original play?** What unlocks where, what costs what, how a race goes: [docs/guide](docs/guide/README.md).
 - **Questions and ideas:** the [Discord](https://malura.de/go/discord?ref=re-nfsu) or an issue.
 
 ## What matters to us

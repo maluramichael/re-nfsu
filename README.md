@@ -90,6 +90,7 @@ It is made for Windows XP SP3 and later and tested on Windows 11. The first mile
 | [Building](docs/building.md) | tools, command line, tests, folders |
 | [Architecture](docs/architecture.md) | how the engine is built |
 | [macOS](docs/macos.md), [Linux](docs/linux.md) | the native builds |
+| [Guide to the original](docs/guide/README.md) | all career races, prices, unlocks, tips |
 | [Progress](docs/progress.md) | feature list with its tests |
 | [Index](docs/README.md) | notes per module and on the formats, mostly in German |
 
