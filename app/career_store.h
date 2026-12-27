@@ -19,6 +19,7 @@
 namespace nfsu::app {
 
 struct Options;
+struct Context;
 
 struct CareerStore {
     std::unique_ptr<Career> career;
@@ -33,5 +34,10 @@ struct CareerStore {
     // Fahrername in Ergebnissen: das geladene Profil, sonst "Player".
     std::string player_name() const;
 };
+
+// The settings of the OPTIONS menu after a change: into the player's profile, without one into nfsu.ini. false: no
+// profile is loaded.
+bool save_options_to_profile(const Context& ctx);
+void save_options(const Context& ctx);
 
 }  // namespace nfsu::app

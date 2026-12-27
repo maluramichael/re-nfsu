@@ -46,6 +46,7 @@ constexpr const char* kCover = "DummyMagazine.fng";
 constexpr const char* kCoverBack = "DummyMagazineBack.fng";  // hinter dem Auto (0x4f5e90)
 constexpr const char* kUgExplained = "MU_UG_Explained.fng";
 constexpr const char* kChooseCar = "MU_UG_ChooseCareerCar.fng";
+constexpr const char* kLoadSave = "PC_LoadSave.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
 // Die Fenster des Originals für Rückfragen und Meldungen, aus Global/GLOBALB.BUN.
 constexpr const char* kQuestion = "GenericDialog.fng";
@@ -143,6 +144,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
                           load_style_rewards(globalb));
     flow.garage_.set_ratings(std::make_shared<const CarRatings>(CarRatings::load(globalb)));
+    flow.options_.find_trailers(path_join(data_dir, "Movies"));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
     if (int(types.size()) > kCareerStartCar)
         flow.career_start_car_ = types[kCareerStartCar].name, flow.career_start_price_ = types[kCareerStartCar].price;
@@ -246,6 +248,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgReward       ? reward_.package()
                        : screen == Screen::Profile        ? kProfile
                        : screen == Screen::Credits        ? kCredits
+                       : screen == Screen::LoadSave       ? kLoadSave
                                                           : kTuning;
     if (is_options_screen(screen)) name = options_.package(screen);
     const Screen from = screen_;
@@ -276,6 +279,9 @@ void FrontEndFlow::show(Screen screen) {
     } else if (screen == Screen::Profile) {
         if (const FengPackage* bar = find_package(packages_, kMenubar)) middle_ = std::make_unique<PackagePlayer>(*bar);
         profiles_.setup(*player_, middle_.get());
+    } else if (screen == Screen::LoadSave) {
+        if (const FengPackage* bar = find_package(packages_, kMenubar)) middle_ = std::make_unique<PackagePlayer>(*bar);
+        load_save_.setup(*player_, middle_.get());
     } else if (screen == Screen::UgRank) {
         rank_.set_source(career_.career(), &roster_, &language_);
         rank_.open(*player_, profiles_.current_name());
@@ -352,6 +358,7 @@ bool FrontEndFlow::track_locked() const {
 
 void FrontEndFlow::set_profiles(Profiles* profiles) {
     profiles_.set_data(profiles, career_.career());
+    load_save_.set_data(profiles, career_.career());
     if (profiles_.enabled() && !profiles_.has_profile()) show(Screen::Profile);
 }
 
@@ -373,7 +380,13 @@ void FrontEndFlow::profile_result(const ProfileScreens::Outcome& outcome) {
         dialog_->set_focus(button);
     }
     if (!outcome.chosen) return;
-    // Was am Stand des vorigen Profils hing, beginnt neu.
+    reset_career_state();
+    if (const GameOptions* o = profiles_.options()) options_.set_options(*o);
+    show(Screen::MainMenu);
+}
+
+// Was am Stand des vorigen Profils (or the state before a save game was loaded) hing, beginnt neu.
+void FrontEndFlow::reset_career_state() {
     Career* career = career_.career();
     const bool skip_prolog = career_.skip_prolog();  // Entwicklerschalter, nicht je Profil
     career_ = CareerScreens();
@@ -387,7 +400,51 @@ void FrontEndFlow::profile_result(const ProfileScreens::Outcome& outcome) {
     mode_ = RaceMode::Circuit;
     track_ids_.clear();
     track_index_ = 0;
-    show(Screen::MainMenu);
+}
+
+void FrontEndFlow::open_trailers() {
+    options_.open_trailers();
+    show(Screen::OptionsList);
+}
+
+void FrontEndFlow::open_load_save(bool saving) {
+    load_save_.open(saving, screen_);
+    show(Screen::LoadSave);
+}
+
+void FrontEndFlow::load_save_result(const LoadSaveScreen::Outcome& outcome) {
+    if (outcome.loaded) reset_career_state();
+    if (outcome.ask == LoadSaveScreen::Ask::None) return;
+    open_question(Question::LoadSave, text_of(LoadSaveScreen::question_text(outcome.ask)));
+    if (dialog_) dialog_->set_label(find_named(*dialog_, "button1"), LoadSaveScreen::yes_label(outcome.ask));
+}
+
+void FrontEndFlow::press_load_save(MenuKey key) {
+    switch (key) {
+        case MenuKey::Up:
+        case MenuKey::Down:
+            load_save_.move(key == MenuKey::Up ? -1 : 1, *player_);
+            break;
+        case MenuKey::Left:
+        case MenuKey::Right:
+            load_save_.cursor(key == MenuKey::Left ? -1 : 1, *player_);
+            break;
+        case MenuKey::Accept:
+            load_save_result(load_save_.accept(*player_));
+            break;
+        case MenuKey::Back:
+            if (load_save_.typing())
+                type_char('\b');
+            else
+                show(load_save_.from());
+            break;
+        case MenuKey::Quit:
+            if (!load_save_.typing()) open_question(Question::Quit, text_of(kQuitQuestion));
+            break;
+        case MenuKey::Delete:
+        case MenuKey::Customize:
+            break;
+    }
 }
 
 void FrontEndFlow::open_question(Question question, const std::u16string& text) {
@@ -429,6 +486,10 @@ void FrontEndFlow::press_dialog(MenuKey key) {
             garage_result(garage_.answer(yes));
         return;
     }
+    if (question == Question::LoadSave) {
+        load_save_result(load_save_.answer(yes, *player_));
+        return;
+    }
     if (!yes) return;
     switch (question) {
         case Question::DeleteProfile:
@@ -444,6 +505,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
         case Question::Reward:
             take_reward();
             break;
+        case Question::LoadSave:
         case Question::Garage:
         case Question::None:
             break;
@@ -485,7 +547,11 @@ void FrontEndFlow::press_profile(MenuKey key) {
 }
 
 void FrontEndFlow::type_char(char c) {
-    if (typing()) profile_result(profiles_.type(c, *player_));
+    if (!typing()) return;
+    if (screen_ == Screen::LoadSave)
+        load_save_result(load_save_.type(c, *player_));
+    else
+        profile_result(profiles_.type(c, *player_));
 }
 
 void FrontEndFlow::show_main_description() {
@@ -500,7 +566,11 @@ void FrontEndFlow::show_main_description() {
 }
 
 void FrontEndFlow::press_options(MenuKey key) {
-    if (const auto next = options_.press(screen_, key, *player_, language_))
+    options_.set_saves(profiles_.has_profile());
+    const std::optional<Screen> next = options_.press(screen_, key, *player_, language_);
+    if (next == Screen::LoadSave)
+        open_load_save(options_.save_chosen());
+    else if (next)
         show(*next);
     else if (const std::optional<uint32_t> message = options_.take_dialog())
         open_dialog(*message, false);
@@ -958,6 +1028,8 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                     movie_ = MenuMovie{kGarageMovie, true};
                 }
                 open_career_garage();
+            } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("SAVE") && profiles_.has_profile()) {
+                open_load_save(true);  // 0x4eb0d1; without a profile career_ only saves the running state
             } else if (const auto next = career_.accept(screen_, object_hash))
                 show(*next);
             else if (screen_ == Screen::UgShop)
@@ -999,6 +1071,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::UgMagazineList:  // eigene Tasten (press_magazines)
         case Screen::UgReward:        // press_reward
+        case Screen::LoadSave:        // press_load_save
         case Screen::UgStats:
         case Screen::UgCover:  // Titelseite: nur Zurück (Zeile mit UgCover in press)
             break;             // eigene Tasten (press_options, press_profile)
@@ -1027,8 +1100,9 @@ void FrontEndFlow::press(MenuKey key) {
     // Auf der Profilseite gibt es kein Zurück und beim Tippen keine Pfeiltöne.
     const bool on_profile = screen_ == Screen::Profile && !dialog_;
     const bool silent = on_profile && (key == MenuKey::Back || (arrow && profiles_.typing()));
+    const bool typed = screen_ == Screen::LoadSave && typing() && (key == MenuKey::Back || arrow);
     // Die Magazinliste wählt ihre Töne selbst (press_magazines).
-    if (silent || (screen_ == Screen::UgMagazineList && !dialog_ && key != MenuKey::Back)) {
+    if (silent || typed || (screen_ == Screen::UgMagazineList && !dialog_ && key != MenuKey::Back)) {
     } else if (arrow && (!dialog_ || question_ != Question::None))
         sounds_.push_back(static_cast<UiSound>(key));
     else if (key == MenuKey::Accept || (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_))
@@ -1045,6 +1119,10 @@ void FrontEndFlow::press(MenuKey key) {
     }
     if (screen_ == Screen::Profile) {
         press_profile(key);
+        return;
+    }
+    if (screen_ == Screen::LoadSave) {
+        press_load_save(key);
         return;
     }
     if (is_options_screen(screen_)) {
@@ -1176,6 +1254,7 @@ void FrontEndFlow::update(float dt_ms) {
     chyron_.update(dt_ms / 1000.0f);
     player_->update(dt_ms);
     if (screen_ == Screen::Profile) profiles_.update(dt_ms, *player_);
+    if (screen_ == Screen::LoadSave) load_save_.update(dt_ms, *player_);
     if (screen_ == Screen::Credits) credits_.update(dt_ms, *player_);
     handle_notifications();
 }

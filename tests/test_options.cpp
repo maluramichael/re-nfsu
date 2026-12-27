@@ -188,7 +188,7 @@ NFSU_TEST_DATA(options_screens_flow) {
     press(flow, MenuKey::Accept);
     check(flow.screen() == Screen::Options && focused(flow) == "Audio", "OPTIONS: Rubrikenwahl auf AUDIO");
 
-    // Speichern und Trailer melden sich, CREDITS zeigt den Abspann (EA GAMES TRAX: options_trax_screen).
+    // SAVE/LOAD without a profile and TRAILERS without a trailer say so (with: test_load_save.cpp), CREDITS zeigt den Abspann (EA GAMES TRAX: options_trax_screen).
     press(flow, MenuKey::Down, 6);
     for (const char* name : {"SavingOptions", "Credits", "GameTrailers"}) {
         check(focused(flow) == name, std::string("Fokus ") + name);
@@ -198,7 +198,10 @@ NFSU_TEST_DATA(options_screens_flow) {
             press(flow, MenuKey::Back);
             check(flow.screen() == Screen::Options && focused(flow) == name, "zurück auf CREDITS");
         } else {
-            expect_dialog(flow, kFeatureDisabledText, name);
+            if (std::string(name) == "GameTrailers" && flow.screen() == Screen::OptionsList)
+                press(flow, MenuKey::Back);  // this copy has a trailer
+            else
+                expect_dialog(flow, kFeatureDisabledText, name);
         }
         press(flow, MenuKey::Down);
     }

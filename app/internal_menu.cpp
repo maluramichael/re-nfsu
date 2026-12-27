@@ -126,7 +126,13 @@ void InternalMenu::apply(const std::vector<int>& before) {
         changed = true;
     }
     if (!changed) return;
+    // The rows of the OPTIONS menu belong to the loaded profile, nfsu.ini keeps its values for them.
+    const GameOptions ini_options = file.options;
     persisted.save(settings_store(file));
+    if (save_options_to_profile(ctx_))
+        file.options = ini_options;
+    else if (ctx_.home_career && ctx_.home_career->profiles)
+        ctx_.home_career->profiles->set_ini_options(file.options);  // for the profile chosen next
     if (!save_settings(ini_path_, file)) log_line("Menü: %s nicht schreibbar", ini_path_.c_str());
 }
 

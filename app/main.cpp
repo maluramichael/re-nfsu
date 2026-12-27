@@ -195,6 +195,9 @@ int run(int argc, char** argv) {
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings, language};
     ctx.home_career = career.get();
+    // Hidden runs and -showcase do not read nfsu.ini: there a profile keeps its options as they were saved.
+    if (career && career->profiles && !opt.background && !opt.showcase)
+        career->profiles->set_ini_options(settings.options);
     std::unique_ptr<AutopilotGlue> pilot;
     if (opt.autopilot) {
         pilot = std::make_unique<AutopilotGlue>(opt);

@@ -6,6 +6,8 @@
 #include "core/background.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "display.h"
+#include "mode.h"
 #include "options.h"
 
 namespace nfsu::app {
@@ -63,6 +65,18 @@ void CareerStore::save() const {
         return;
     const bool ok = write_text_file(path, career->save());
     log_line("Karriere: %s %s", ok ? "gespeichert in" : "nicht schreibbar:", path.c_str());
+}
+
+bool save_options_to_profile(const Context& ctx) {
+    // During a teleporter jump career is a copy without profiles; the options still belong to the player.
+    Profiles* profiles = ctx.home_career ? ctx.home_career->profiles.get() : nullptr;
+    if (!profiles || profiles->current().empty()) return false;
+    profiles->save_options(ctx.settings.options);
+    return true;
+}
+
+void save_options(const Context& ctx) {
+    if (!save_options_to_profile(ctx)) ctx.display.save_options(ctx.settings.options);
 }
 
 }  // namespace nfsu::app

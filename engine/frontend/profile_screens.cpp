@@ -37,6 +37,10 @@ std::string ProfileScreens::current_name() const {
     return enabled() ? profiles_->current() : std::string();
 }
 
+const GameOptions* ProfileScreens::options() const {
+    return has_profile() ? &profiles_->options() : nullptr;
+}
+
 void ProfileScreens::setup(PackagePlayer& page, PackagePlayer* menubar) {
     entry_.stop();
     index_ = top_ = 0;
@@ -44,15 +48,7 @@ void ProfileScreens::setup(PackagePlayer& page, PackagePlayer* menubar) {
     show_named(page, "help", false);
     // Leiste: Das Paket nennt seine Knöpfe über quit_tag, next_tag und DeleteProfile_tag (0x4e6ac0 blendet die
     // übrigen Einträge aus).
-    if (menubar) {
-        const std::vector<FengObject>& objects = menubar->package().objects;
-        for (size_t i = 0; i < objects.size(); ++i) {
-            const std::string& n = objects[i].name;
-            const bool wanted =
-                n.rfind("Quit_", 0) == 0 || n.rfind("Next_", 0) == 0 || n.rfind("DeleteProfile_", 0) == 0;
-            if (objects[i].parent < 0 && !wanted) menubar->set_visible(int(i), false);
-        }
-    }
+    if (menubar) show_menubar_buttons(*menubar, {"Quit_", "Next_", "DeleteProfile_"});
     show(page);
     select(page, !profiles_ || profiles_->names().empty());
 }

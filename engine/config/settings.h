@@ -39,6 +39,8 @@ struct Settings {
     GameOptions options;
 };
 
+// Splits "key = value" and drops a comment. false for empty and comment lines.
+bool split_setting_line(std::string line, std::string& key, std::string& value);
 void parse_settings(const std::string& text, Settings& s);
 // Text der ini. "previous" ist der alte Dateiinhalt: Zeilen mit unbekannten Schlüsseln werden übernommen.
 std::string format_settings(const Settings& s, const std::string& previous = "");

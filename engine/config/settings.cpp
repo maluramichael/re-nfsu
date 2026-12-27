@@ -16,17 +16,6 @@ std::string trim(const std::string& s) {
     return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
 }
 
-// Zerlegt eine Zeile in Schlüssel und Wert ohne Kommentar; false bei Leer- und Kommentarzeilen.
-bool split_line(std::string line, std::string& key, std::string& value) {
-    const size_t c = line.find_first_of("#;");
-    if (c != std::string::npos) line.erase(c);
-    const size_t eq = line.find('=');
-    if (eq == std::string::npos) return false;
-    key = trim(line.substr(0, eq));
-    value = trim(line.substr(eq + 1));
-    return !key.empty();
-}
-
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
            k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" || k == kSongsKey ||
@@ -57,12 +46,22 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
 
 }  // namespace
 
+bool split_setting_line(std::string line, std::string& key, std::string& value) {
+    const size_t c = line.find_first_of("#;");
+    if (c != std::string::npos) line.erase(c);
+    const size_t eq = line.find('=');
+    if (eq == std::string::npos) return false;
+    key = trim(line.substr(0, eq));
+    value = trim(line.substr(eq + 1));
+    return !key.empty();
+}
+
 void parse_settings(const std::string& text, Settings& s) {
     DisplaySettings& d = s.display;
     std::istringstream in(text);
     std::string line, key, value;
     while (std::getline(in, line)) {
-        if (!split_line(line, key, value)) continue;
+        if (!split_setting_line(line, key, value)) continue;
         const int number = std::atoi(value.c_str());
         const bool flag = value == "0" || value == "1";
         WindowMode m;
@@ -102,7 +101,7 @@ std::string format_settings(const Settings& s, const std::string& previous) {
     std::istringstream in(previous);
     std::string line, key, value;
     while (std::getline(in, line))
-        if (split_line(line, key, value) && !is_known_key(key)) out += trim(line) + "\n";
+        if (split_setting_line(line, key, value) && !is_known_key(key)) out += trim(line) + "\n";
     return out;
 }
 

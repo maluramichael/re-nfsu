@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdio>
 
+#include "core/file.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 
@@ -12,7 +13,7 @@ namespace {
 
 // Die neun Knöpfe der Rubrikenwahl von oben nach unten mit ihrer Beschreibung (GetBlurbHashFromName 0x4d44d0) und
 // der Rubrik (OptionsSelectorScreen::NotificationMessage 0x4d4610). CREDITS führt zu Credits.fng
-// (credits_screen.h); EA Trax hat einen eigenen (trax_screen.h); Speichern/Laden und Trailer gibt es noch nicht.
+// (credits_screen.h); EA Trax hat einen eigenen (trax_screen.h).
 struct Entry {
     const char* object;
     uint32_t blurb;
@@ -25,12 +26,21 @@ constexpr Entry kEntries[] = {
     {"Controller", 0x3105a734, int(OptionsCategory::Controller)},
     {"Display", 0xadb16706, int(OptionsCategory::Display)},
     {"EATrax", 0x5c5dbd35, -1},
-    {"SavingOptions", 0xda207fff, -1},
+    {"SavingOptions", 0xda207fff, int(OptionsCategory::SaveLoad)},
     {"Credits", 0x74b1a1fe, -1},
-    {"GameTrailers", 0xb24c4236, -1},
+    {"GameTrailers", 0xb24c4236, int(OptionsCategory::Trailers)},
 };
+constexpr int kTrailersEntry = 8;
 constexpr int kEntryCount = int(sizeof(kEntries) / sizeof(kEntries[0]));
 constexpr int kRowSlots = 10;  // OptionName_1..10 in MU_Options_PC
+
+// TRAILERS (0x4d3f30): the original has one row, NASCAR Thunder 2004 in the American version and SSX 3 in the others.
+// It builds the file name in 0x4d5fb0. Here a trailer is offered when its file is in the player's copy.
+struct Trailer {
+    const char* file;
+    uint32_t label;
+};
+constexpr Trailer kTrailers[] = {{"NASCAR", 0x817d507c}, {"intSSX", 0x34c9cc95}};
 
 // Rubrikenwahl im Rennen (Handler 0x4c28c0: Rubrik 0 Audio bis 5 HUD). "Debug" (Rubrik 7) bleibt aus.
 struct RaceEntry {
@@ -93,6 +103,35 @@ void OptionsScreens::reset() {
     capturing_ = false;
 }
 
+void OptionsScreens::find_trailers(const std::string& movie_folder) {
+    trailers_.clear();
+    for (size_t i = 0; i < sizeof(kTrailers) / sizeof(kTrailers[0]); ++i)
+        if (file_exists(path_join(movie_folder, std::string(kTrailers[i].file) + ".mad"))) trailers_.push_back(i);
+}
+
+std::optional<std::string> OptionsScreens::take_trailer() {
+    std::optional<std::string> t;
+    t.swap(trailer_);
+    return t;
+}
+
+void OptionsScreens::open_trailers() {
+    selected_ = kTrailersEntry;
+    category_ = OptionsCategory::Trailers;
+    row_ = 0;
+}
+
+void OptionsScreens::set_options(const GameOptions& options) {
+    settings().options = options;
+    changes_.audio = true;
+}
+
+bool OptionsScreens::available(int category) const {
+    if (category == int(OptionsCategory::SaveLoad)) return saves_;
+    if (category == int(OptionsCategory::Trailers)) return !trailers_.empty();
+    return category >= 0;
+}
+
 std::optional<uint32_t> OptionsScreens::take_dialog() {
     std::optional<uint32_t> d;
     d.swap(dialog_);
@@ -146,18 +185,6 @@ std::optional<Screen> OptionsScreens::press_trax(MenuKey key, PackagePlayer& pla
 
 // ---- Rubrikenwahl ----
 
-// PackagePlayer wertet Antworten der Art 1 (Nachricht an ein anderes Objekt) nicht selbst aus.
-void OptionsScreens::forward(PackagePlayer& player, int object, uint32_t message) const {
-    if (object < 0) return;
-    for (const MessageHandler& h : player.package().objects[size_t(object)].handlers) {
-        if (h.message != message) continue;
-        for (const Response& r : h.responses) {
-            const int target = r.kind == 1 ? player.package().find_guid(r.target) : -1;
-            if (target >= 0) player.send(target, r.param);
-        }
-    }
-}
-
 void OptionsScreens::setup_selector(PackagePlayer& player) {
     if (race_) {
         for (const char* n : {"Debug", "OptionsIcon", "AcceptText"}) show_named(player, n, false);
@@ -165,7 +192,7 @@ void OptionsScreens::setup_selector(PackagePlayer& player) {
         if (debug >= 0) player.set_enabled(debug, false);
         const int button = find_named(player, kRaceEntries[selected_].object);
         player.set_focus(button);
-        forward(player, button, message::Highlight);
+        forward_message(player, button, message::Highlight);
         return;
     }
     for (const Entry& e : kEntries) run(player, find_named(player, e.object), "Idle");
@@ -181,7 +208,7 @@ void OptionsScreens::setup_selector(PackagePlayer& player) {
 std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer& player) {
     if (key == MenuKey::Up || key == MenuKey::Down) {
         if (race_)
-            forward(player, find_named(player, kRaceEntries[selected_].object), message::Unhighlight);
+            forward_message(player, find_named(player, kRaceEntries[selected_].object), message::Unhighlight);
         else
             run(player, find_named(player, numbered("Highlight%02d", selected_ + 1)), "UnHighLight");
         selected_ = step_in(selected_, key == MenuKey::Up ? -1 : 1, race_ ? kRaceEntryCount : kEntryCount);
@@ -191,7 +218,7 @@ std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer&
             return Screen::Credits;
         } else if (!race_ && std::string(kEntries[selected_].object) == "EATrax") {
             return Screen::OptionsTrax;
-        } else if (!race_ && kEntries[selected_].category < 0) {
+        } else if (!race_ && !available(kEntries[selected_].category)) {
             dialog_ = kFeatureDisabledText;
         } else {
             category_ = race_ ? kRaceEntries[selected_].category : OptionsCategory(kEntries[selected_].category);
@@ -304,6 +331,13 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             r.push_back(toggle(0xa9877c52, o.hud_leader_board, Setting::LeaderBoard));
             r.push_back(toggle(0xcd432be5, o.hud_lap_info, Setting::LapInfo));
             break;
+        case OptionsCategory::SaveLoad:  // 0x4d3b60
+            r.push_back(row(0xa8f5ef7a, {}, Kind::Action, Setting::SaveGame));
+            r.push_back(row(0xc73ca184, {}, Kind::Action, Setting::LoadGame));
+            break;
+        case OptionsCategory::Trailers:
+            for (const size_t i : trailers_) r.push_back(row(kTrailers[i].label, {}, Kind::Action, Setting::Trailer));
+            break;
         case OptionsCategory::Graphics: {
             const DisplaySettings& d = s.display;
             auto own = [&](const char* label, const std::u16string& value, Setting setting) {
@@ -403,6 +437,9 @@ void OptionsScreens::change(const Row& row, int step) {
         case Setting::None:
         case Setting::ControllerSetup:
         case Setting::ConfigureGraphics:
+        case Setting::SaveGame:
+        case Setting::LoadGame:
+        case Setting::Trailer:
             break;
     }
 }
@@ -427,7 +464,8 @@ void OptionsScreens::setup_list(PackagePlayer& player, const LanguageTable& lang
         for (const RaceEntry& e : kRaceEntries)
             if (e.category == category_) set_named_text(player, "OptionTitle", language_label(language, e.title));
     } else {
-        static const uint32_t titles[] = {0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u, 2429576738u};
+        static const uint32_t titles[] = {0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u, 2429576738u,
+                                          0 /* HUD: pause menu only */, 0x767e408e, 0x4853c106};
         const int title = find_named(player, "MenuTitle");
         if (title >= 0) player.set_label(title, titles[int(category_)]);
     }
@@ -490,7 +528,7 @@ void OptionsScreens::show_list(PackagePlayer& player, const LanguageTable& langu
 // Text zum Leuchten; PackagePlayer wertet diese Art nicht selbst aus.
 void OptionsScreens::focus_row(PackagePlayer& player, int row) {
     auto light = [&](int n, uint32_t message) {
-        forward(player, find_named(player, numbered("OptionName_%d", n)), message);
+        forward_message(player, find_named(player, numbered("OptionName_%d", n)), message);
         // Im Paket des Pausemenüs reichen die Knöpfe nichts weiter: die Beschriftung direkt ansprechen.
         const int label = race_ ? find_named(player, numbered("OptionNametext_%d", n)) : -1;
         if (label >= 0) player.send(label, message);
@@ -530,6 +568,10 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
                 category_ = OptionsCategory::Graphics;
                 row_ = 0;
                 return Screen::OptionsList;
+            } else if (row.setting == Setting::SaveGame || row.setting == Setting::LoadGame) {
+                return Screen::LoadSave;  // saving: the first row, save_chosen()
+            } else if (row.setting == Setting::Trailer) {
+                trailer_ = kTrailers[trailers_[size_t(row_)]].file;
             }
             break;
         case MenuKey::Back:

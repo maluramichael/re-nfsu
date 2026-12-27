@@ -26,14 +26,15 @@ constexpr uint32_t kFeatureDisabledText = 0xf3bd7d4e;  // "Sorry, this feature i
 constexpr uint32_t kServerDownText = 0xd97a0791;       // "The master server is currently down. Please try again later."
 
 // Rubriken der Liste. Graphics ist der Bildschirm hinter "Configure Graphics Card" mit den Anzeigeeinstellungen
-// der Engine (Fenstermodus, Auflösung, Ganzzahl, Ränder). Hud gibt es nur im Pausemenü.
-enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics, Hud };
+// der Engine (Fenstermodus, Auflösung, Ganzzahl, Ränder). Hud gibt es nur im Pausemenü. SaveLoad leads to the save
+// games (load_save_screen.h), Trailers plays a movie.
+enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics, Hud, SaveLoad, Trailers };
 
 // Was die App nach einer Änderung tun muss.
 struct OptionsChanges {
     bool audio = false;          // Lautstärken sofort übernehmen
     bool display = false;        // Fenster und Oberfläche neu einstellen (beim Verlassen der Grafik)
-    bool save = false;           // Einstellungen des Menüs in nfsu.ini schreiben (nach jeder Änderung)
+    bool save = false;           // Einstellungen des Menüs speichern: im Profil, ohne Profil in nfsu.ini
     bool songs = false;          // hand the song list to the music
     std::optional<int> preview;  // EA Trax: play this song now
     bool preview_end = false;    // EA Trax left: on with the list
@@ -50,6 +51,17 @@ public:
     void set_race(bool in_race, bool drag = false) { race_ = in_race, drag_ = drag; }
     // The race camera is inside the car: only then Display has "Rearview Mirror" (0x4c1f27..0x4c1f43).
     void set_mirror_row(bool shown) { mirror_row_ = shown; }
+
+    // SAVE/LOAD needs a loaded profile, TRAILERS a trailer in the folder; else both report "disabled".
+    void set_saves(bool possible) { saves_ = possible; }
+    void find_trailers(const std::string& movie_folder);
+    // Movie name without folder and ending the player chose.
+    std::optional<std::string> take_trailer();
+    void open_trailers();  // the next setup shows the list of trailers
+    // SAVE/LOAD left for Screen::LoadSave: with "Save" or with "Load".
+    bool save_chosen() const { return row_ == 0; }
+    // Options of the profile just loaded.
+    void set_options(const GameOptions& options);
 
     const char* package(Screen screen) const;
     // Nach dem Laden des Pakets: Texte, Werte und Fokus setzen.
@@ -97,6 +109,9 @@ private:
         Resolution,
         IntegerScale,
         Borders,
+        SaveGame,
+        LoadGame,
+        Trailer,
     };
     struct Row {
         std::u16string label;
@@ -114,7 +129,7 @@ private:
     std::vector<Row> rows(const LanguageTable& language) const;
     void change(const Row& row, int step);
     void setup_selector(PackagePlayer& player);
-    void forward(PackagePlayer& player, int object, uint32_t message) const;
+    bool available(int category) const;
     void setup_list(PackagePlayer& player, const LanguageTable& language);
     void show_list(PackagePlayer& player, const LanguageTable& language);
     void focus_row(PackagePlayer& player, int row);
@@ -134,6 +149,9 @@ private:
     bool joypad_ = false;
     bool capturing_ = false;
     bool race_ = false, drag_ = false, mirror_row_ = false;
+    bool saves_ = false;
+    std::vector<size_t> trailers_;  // indices into kTrailers
+    std::optional<std::string> trailer_;
     std::optional<uint32_t> dialog_;
     OptionsChanges changes_;
     TraxScreen trax_;

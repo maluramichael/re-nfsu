@@ -327,7 +327,7 @@ void RaceSession::update_pause(float dt) {
     pause_->update(dt * 1000.0f);
     for (const frontend::UiSound s : pause_->take_sounds()) ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
     apply_options(pause_->take_effects());
-    if (pause_->take_changes().save) ctx_.display.save_options(ctx_.settings.options);
+    if (pause_->take_changes().save) save_options(ctx_);
     switch (pause_->take_action()) {
         case frontend::PauseAction::Resume:
             resume();

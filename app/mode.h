@@ -61,6 +61,7 @@ struct ModeRequest {
     bool career = false;
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt
     bool open_garage = false;    // menu: into the career garage, after its first movie
+    bool trailers = false;       // menu: back in OPTIONS, TRAILERS after one was played
     // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then.
     std::vector<std::string> movies{};
     std::shared_ptr<const ModeRequest> then{};

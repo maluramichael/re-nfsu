@@ -46,6 +46,7 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     songs.reserve(kSongCount);
     for (int k = 0; k < kSongCount; ++k) songs.push_back({audio::song_info(k).title, audio::song_info(k).artist});
     menu_.flow().set_songs(std::move(songs));
+    if (request.trailers) menu_.flow().open_trailers();
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
 }
@@ -112,6 +113,13 @@ void MenuMode::update(float dt) {
         request(quit);
         return;
     }
+    if (const std::optional<std::string> trailer = menu_.flow().take_trailer()) {
+        ModeRequest back;
+        back.mode = "menu";
+        back.trailers = true;
+        request(with_movies(ctx_.options.data_dir, ctx_.language, {*trailer}, back));
+        return;
+    }
     if (auto s = menu_.flow().take_career_start()) {
         start_career_race(*s);
         return;
@@ -164,7 +172,7 @@ void MenuMode::speak() {
     }
 }
 
-// Änderungen aus OPTIONS übernehmen: Ton und nfsu.ini sofort, Fenster über die Hauptschleife beim Verlassen der
+// Änderungen aus OPTIONS übernehmen: Ton und Datei (Profil oder nfsu.ini) sofort, Fenster über die Hauptschleife beim Verlassen der
 // Grafik.
 void MenuMode::update_options() {
     const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
@@ -173,7 +181,7 @@ void MenuMode::update_options() {
     if (changes.preview) ctx_.audio.preview_song(*changes.preview);
     if (changes.preview_end) ctx_.audio.end_preview();
     if (changes.display) ctx_.display.request(ctx_.settings.display);
-    if (changes.save) ctx_.display.save_options(ctx_.settings.options);
+    if (changes.save) save_options(ctx_);
 }
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),

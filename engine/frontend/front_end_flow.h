@@ -12,6 +12,7 @@
 #include "frontend/feng_player.h"
 #include "frontend/garage_screens.h"
 #include "frontend/language.h"
+#include "frontend/load_save_screen.h"
 #include "frontend/magazine_screen.h"
 #include "frontend/menu_key.h"
 #include "frontend/options_screens.h"
@@ -118,7 +119,10 @@ public:
     // Zurück im Hauptmenü meldet nach Rückfrage wieder ab. Ohne diesen Aufruf gibt es keine Profile.
     void set_profiles(Profiles* profiles);
     // Namenseingabe: true, solange Zeichen (type_char) statt Menütasten zählen; links/rechts bewegen die Schreibmarke.
-    bool typing() const { return screen_ == Screen::Profile && !dialog_ && profiles_.typing(); }
+    bool typing() const {
+        return !dialog_ && ((screen_ == Screen::Profile && profiles_.typing()) ||
+                            (screen_ == Screen::LoadSave && load_save_.typing()));
+    }
     void type_char(char c);
     bool take_quit_request() {
         const bool q = quit_;
@@ -158,6 +162,10 @@ public:
     OptionsChanges take_option_changes() { return options_.take_changes(); }
     void set_songs(std::vector<SongText> songs) { options_.trax().set_songs(std::move(songs)); }
     const OptionsScreens& options() const { return options_; }
+    // OPTIONS, TRAILERS: the movie the player chose; the app plays it and comes back with open_trailers().
+    std::optional<std::string> take_trailer() { return options_.take_trailer(); }
+    void open_trailers();
+    const LoadSaveScreen& load_save() const { return load_save_; }
     // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
     void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
@@ -212,10 +220,14 @@ private:
     void setup_cover();
     void open_dialog(uint32_t message, bool question);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
-    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward };
+    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave };
     void open_question(Question question, const std::u16string& text);
     void press_dialog(MenuKey key);
     void press_profile(MenuKey key);
+    void open_load_save(bool saving);
+    void press_load_save(MenuKey key);
+    void load_save_result(const LoadSaveScreen::Outcome& outcome);
+    void reset_career_state();
     void profile_result(const ProfileScreens::Outcome& outcome);
     std::u16string text_of(uint32_t label) const;
     void press_options(MenuKey key);
@@ -257,6 +269,7 @@ private:
     OptionsScreens options_;
     GarageScreens garage_;
     ProfileScreens profiles_;
+    LoadSaveScreen load_save_;
     CreditsScreen credits_;
     RankScreen rank_;
     StatsScreen stats_;

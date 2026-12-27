@@ -1,6 +1,7 @@
 #include "game/profiles.h"
 
 #include <algorithm>
+#include <ctime>
 #include <optional>
 #include <sstream>
 
@@ -12,6 +13,7 @@ namespace nfsu {
 namespace {
 
 constexpr const char* kList = "profiles.txt";
+constexpr const char* kSlotHeader = "nfsu-save 1";
 
 char upper(char c) {
     return c >= 'a' && c <= 'z' ? char(c - 'a' + 'A') : c;
@@ -34,6 +36,27 @@ bool write_text(const std::string& path, const std::string& text) {
     const std::string next = path + ".tmp";
     if (!write_text_file(next, text)) return false;
     return replace_file(next, path);
+}
+
+// "2026-12-27 13:05" on the player's clock.
+std::string date_and_time() {
+    const std::time_t now = std::time(nullptr);
+    char buf[32] = {};
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): only the main thread asks for the time
+    if (const std::tm* t = std::localtime(&now)) std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", t);
+    return buf;
+}
+
+// Header, name and date, one per line; the rest is Career::save().
+bool split_slot(const std::string& text, SaveSlot& slot, std::string& career) {
+    std::istringstream in(text);
+    std::string header;
+    if (!std::getline(in, header) || header != kSlotHeader) return false;
+    if (!std::getline(in, slot.name) || !std::getline(in, slot.date) || slot.name.empty()) return false;
+    const std::streamoff at = in.tellg();
+    if (at < 0) return false;
+    career = text.substr(size_t(at));
+    return true;
 }
 
 }  // namespace
@@ -68,6 +91,62 @@ bool Profiles::contains(const std::string& name) const {
 
 std::string Profiles::save_path(const std::string& name) const {
     return path_join(folder_, "profile-" + name + ".txt");
+}
+
+std::string Profiles::options_path(const std::string& name) const {
+    return path_join(folder_, "profile-" + name + ".ini");
+}
+
+std::string Profiles::slot_path(const std::string& name, int slot) const {
+    return path_join(folder_, "profile-" + name + "-save-" + std::to_string(slot + 1) + ".txt");
+}
+
+void Profiles::read_options(const std::string& name) {
+    std::string text;
+    read_text(options_path(name), text);
+    options_ = parse_profile_options(text, ini_ ? &*ini_ : nullptr);
+}
+
+bool Profiles::save_options(const GameOptions& options) {
+    if (current_.empty()) return false;
+    options_.options = options;
+    const std::string path = options_path(current_);
+    const bool ok = write_text(path, format_profile_options(options_));
+    if (!ok) log_line("Options: cannot write %s", path.c_str());
+    return ok;
+}
+
+std::optional<SaveSlot> Profiles::slot(int slot) const {
+    std::string text, career;
+    SaveSlot s;
+    if (current_.empty() || !read_text(slot_path(current_, slot), text) || !split_slot(text, s, career))
+        return std::nullopt;
+    return s;
+}
+
+bool Profiles::slot_used(int slot) const {
+    return !current_.empty() && file_exists(slot_path(current_, slot));
+}
+
+bool Profiles::write_slot(int slot, const std::string& name, const Career& career) const {
+    if (current_.empty() || slot < 0 || slot >= kSaveSlots || name.empty()) return false;
+    const std::string path = slot_path(current_, slot);
+    const bool ok =
+        write_text(path, std::string(kSlotHeader) + "\n" + name + "\n" + date_and_time() + "\n" + career.save());
+    log_line("Save game: %s %s", ok ? "written to" : "cannot write", path.c_str());
+    return ok;
+}
+
+bool Profiles::read_slot(int slot, Career& career) const {
+    std::string text, body;
+    SaveSlot s;
+    Career loaded = career;
+    loaded.reset();
+    const bool ok = !current_.empty() && read_text(slot_path(current_, slot), text) && split_slot(text, s, body) &&
+                    loaded.load(body);
+    log_line("Save game %d of %s: %s", slot + 1, current_.c_str(), ok ? "loaded" : "not usable");
+    if (ok) career = std::move(loaded);
+    return ok;
 }
 
 bool Profiles::write_list() const {
@@ -112,6 +191,7 @@ ProfileCreated Profiles::create(const std::string& name, Career& career) {
     }
     current_ = name;
     read_career(name, career);
+    read_options(name);
     log_line("Profil %s angelegt", name.c_str());
     return ProfileCreated::Ok;
 }
@@ -123,6 +203,7 @@ bool Profiles::select(const std::string& name, Career& career) {
     if (!write_list()) log_line("Profil: Reihenfolge nicht gespeichert (%s)", folder_.c_str());
     current_ = names_.front();
     read_career(current_, career);
+    read_options(current_);
     log_line("Profil %s geladen", current_.c_str());
     return true;
 }
@@ -132,7 +213,12 @@ bool Profiles::remove(const std::string& name) {
     if (at >= names_.size()) return false;
     const std::string stored = names_[at];
     const std::string path = save_path(stored);
-    if (file_exists(path) && !remove_file(path)) return false;
+    // The options and the save games go too (0x41dd60), first: what stays of a failed delete is still a profile.
+    std::vector<std::string> files = {options_path(stored)};
+    for (int i = 0; i < kSaveSlots; ++i) files.push_back(slot_path(stored, i));
+    files.push_back(path);
+    for (const std::string& f : files)
+        if (file_exists(f) && !remove_file(f)) return false;
     names_.erase(names_.begin() + at);
     if (same_name(current_, stored)) current_.clear();
     log_line("Profil %s gelöscht", stored.c_str());

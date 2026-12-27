@@ -13,6 +13,7 @@
 namespace nfsu {
 class Career;
 class Profiles;
+struct GameOptions;
 }  // namespace nfsu
 
 namespace nfsu::frontend {
@@ -31,6 +32,8 @@ public:
     bool enabled() const { return profiles_ && career_; }
     bool has_profile() const;          // ein Profil ist geladen
     std::string current_name() const;  // Name des geladenen Profils, leer ohne
+
+    const GameOptions* options() const;  // of the loaded profile, nullptr without one
 
     // Paket frisch geladen: Liste füllen, Auswahl auf das erste Profil, ohne Profile auf NEW DRIVER PROFILE.
     void setup(PackagePlayer& page, PackagePlayer* menubar);
