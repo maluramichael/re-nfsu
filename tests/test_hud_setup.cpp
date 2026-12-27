@@ -176,23 +176,31 @@ NFSU_TEST_DATA(hud_setup_mouse) {
     Start s(game_dir, dir);
     for (const char c : std::string("Max\r")) s.flow.type_char(c);
     open_setup(s.flow);
-    const auto point = [&](const char* object, bool click) {
+    const auto pointer_on = [&](const char* object) {
         const WorldTransform at = s.flow.player().world(find_named(s.flow.player(), object));
         MenuPointer p;
         p.x = at.origin_x;
         p.y = at.origin_y;
         p.inside = p.moved = true;
-        p.clicked = click;
+        return p;
+    };
+    const auto hover = [&](const char* object) {
+        s.flow.point(pointer_on(object), nullptr);
+        s.flow.update(150);
+    };
+    const auto click = [&](const char* object) {
+        MenuPointer p = pointer_on(object);
+        p.clicked = true;
         s.flow.point(p, nullptr);
         s.flow.update(150);
     };
-    point("LapInfoName", false);
+    hover("LapInfoName");
     check(focused(s.flow.player()) == "LapInfoName" && values(s.flow) == "On,On,On,Race Leader,On", "pointing selects");
-    point("LapInfoName", true);
+    click("LapInfoName");
     check(values(s.flow) == "On,On,On,Race Leader,On", "a click beside the arrows changes nothing");
-    point("arrow_R_button_option2", true);
-    point("arrow_L_button_option4", true);
-    point("arrow_L_button_option5", true);
+    click("arrow_R_button_option2");
+    click("arrow_L_button_option4");
+    click("arrow_L_button_option5");
     check(values(s.flow) == "On,Off,On,Lap Record,Off" && focused(s.flow.player()) == "ScoreName",
           "arrows of any row: " + values(s.flow));
 }

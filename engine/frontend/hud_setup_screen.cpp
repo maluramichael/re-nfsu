@@ -10,8 +10,6 @@ namespace {
 
 constexpr uint32_t kTitle = 0x16175623;  // "Setup Player HUD"
 constexpr uint32_t kOn = 0x63c, kOff = 0xccfa;
-// What a row gets for the arrow keys; it lights its arrow and hands them to the screen.
-constexpr uint32_t kLeft = 0x9120409e, kRight = 0xb5971bf1;
 
 // Rows from top to bottom. flag: On and Off, nullptr is the split time.
 struct SetupRow {
@@ -81,7 +79,7 @@ bool HudSetupScreen::press(MenuKey key, PackagePlayer& player, const LanguageTab
     }
     if (key != MenuKey::Left && key != MenuKey::Right) return false;
     const SetupRow& row = kRows[row_];
-    forward_message(player, find_named(player, row.button), key == MenuKey::Left ? kLeft : kRight);
+    forward_message(player, find_named(player, row.button), key == MenuKey::Left ? message::Left : message::Right);
     if (row.flag)
         options.*(row.flag) = !(options.*(row.flag));
     else  // Left goes forward here (0x4d6af0), in the pause menu it goes back (0x4bff40)

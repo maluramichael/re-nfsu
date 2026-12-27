@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdio>
 
 #include "core/file.h"
@@ -59,19 +58,6 @@ constexpr RaceEntry kRaceEntries[] = {
     {"Hud", OptionsCategory::Hud, "MU_PAUSE_HUD"},
 };
 constexpr int kRaceEntryCount = int(sizeof(kRaceEntries) / sizeof(kRaceEntries[0]));
-
-// Zeilen der Belegung in der Reihenfolge des Pakets (Objekte <name>_text, <name>_map, <name>_map_2).
-struct ControlRow {
-    const char* name;
-    GameAction action;
-};
-constexpr ControlRow kControlRows[] = {
-    {"Steering_L", GameAction::Left},   {"Steering_R", GameAction::Right},     {"Throttle", GameAction::Throttle},
-    {"Brake", GameAction::Brake},       {"Ebrake", GameAction::Handbrake},     {"Nitro", GameAction::Nitrous},
-    {"Shift_up", GameAction::ShiftUp},  {"Shift_down", GameAction::ShiftDown}, {"Lookback", GameAction::LookBack},
-    {"Cam_change", GameAction::Camera}, {"Reset", GameAction::Respot},         {"Pause", GameAction::Pause},
-};
-constexpr int kControlCount = int(sizeof(kControlRows) / sizeof(kControlRows[0]));
 
 // Die fünf Auflösungen aus PC_graphics.fng (Res_01..05), dazu drei heutige.
 constexpr int kSizes[][2] = {{640, 480},   {800, 600},  {1024, 768},  {1280, 960},
@@ -247,32 +233,6 @@ std::optional<MenuKey> OptionsScreens::point_list(const MenuMouse& mouse, Packag
         if (!bar || !bar->contains(mouse.pointer().x, mouse.pointer().y)) return std::nullopt;
         const float at = (mouse.pointer().x - bar->x0) / (bar->x1 - bar->x0) * float(row.max);
         return at > float(row.level) ? MenuKey::Right : MenuKey::Left;
-    }
-    return std::nullopt;
-}
-
-// The texts of the keys can be as short as "-", so each has a field as high as the row pitch (20) around its place.
-std::optional<MenuKey> OptionsScreens::point_controls(const MenuMouse& mouse, PackagePlayer& player) {
-    if (capturing_) return std::nullopt;
-    if (mouse.over(player, joypad_ ? "keyboard_text" : "joypad_text")) {
-        if (!mouse.clicked()) return std::nullopt;
-        row_ = -1;
-        return MenuKey::Right;
-    }
-    for (int i = 0; i < kControlCount; ++i) {
-        const std::string name = kControlRows[i].name;
-        const int first = find_named(player, name + "_map"), second = find_named(player, name + "_map_2");
-        if (first < 0 || second < 0) continue;
-        const WorldTransform a = player.world(first), b = player.world(second);
-        const float x = mouse.pointer().x, middle = (a.origin_x + b.origin_x) * 0.5f, half = middle - a.origin_x;
-        if (std::fabs(mouse.pointer().y - a.origin_y) > 10 || x < -300 || x > b.origin_x + half) continue;
-        const int column = !joypad_ && x > middle ? 1 : 0;
-        if (i != row_ || column != column_) {
-            row_ = i;
-            column_ = column;
-            show_controls(player);
-        }
-        return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
     }
     return std::nullopt;
 }
@@ -707,122 +667,6 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
             break;
     }
     return std::nullopt;
-}
-
-// ---- Tastenbelegung ----
-
-void OptionsScreens::setup_controls(PackagePlayer& player) {
-    for (const char* n : {"Hud_key_", "device", "shadow_tab_04", "shadow_tab_05", "shadow_tab_06"})
-        hide_prefixed(player, n);
-    for (size_t i = 0; i < player.object_count(); ++i) run(player, int(i), "APPEAR");
-    for (const char* n : {"keyboard_text", "joypad_text", "wheel_text"}) run(player, find_named(player, n), "idle");
-    run(player, find_named(player, joypad_ ? "joypad_text" : "keyboard_text"), "pressed");
-    // Lenkräder nutzen dieselbe Belegung wie Joypads, der Reiter ist deshalb ohne Funktion.
-    run(player, find_named(player, "wheel_text"), "Disabled");
-    run(player, find_named(player, "Description"), "FadeIn");
-}
-
-void OptionsScreens::show_controls(PackagePlayer& player) {
-    const ControlBindings& b = settings().options.bindings;
-    for (int i = 0; i < kControlCount; ++i) {
-        const std::string name = kControlRows[i].name;
-        const ActionBinding& a = b[kControlRows[i].action];
-        const bool focused = i == row_;
-        const int label = find_named(player, name + "_text");
-        if (label >= 0) player.send(label, focused ? message::Highlight : message::Unhighlight);
-        const char* const suffix[2] = {"_map", "_map_2"};
-        for (int c = 0; c < 2; ++c) {
-            const int o = find_named(player, name + suffix[c]);
-            if (o < 0) continue;
-            const bool here = focused && (joypad_ ? c == 0 : c == column_);
-            std::string value = joypad_ ? joy_name(a.joy) : key_name(a.keys[c]);
-            if (value == "None") value = "-";
-            if (here && capturing_) value = "...";
-            player.set_visible(o, !joypad_ || c == 0);
-            player.set_text(o, widen(value));
-            player.send(o, here ? message::Highlight : message::Unhighlight);
-        }
-    }
-    if (joypad_)  // eine Spalte: die Überschrift "Secondary" fällt weg
-        for (size_t i = 0; i < player.object_count(); ++i)
-            if (player.package().objects[i].label_hash == 3110323385u) player.set_visible(int(i), false);
-    std::string hint = "Enter: change   Z: defaults   Backspace: back";
-    if (capturing_) hint = joypad_ ? "Press a button or move an axis. Escape cancels." : "Press a key. Escape cancels.";
-    if (row_ < 0) hint = "Left/Right: keyboard or joypad";
-    set_named_text(player, "Description", hint);
-}
-
-std::optional<Screen> OptionsScreens::press_controls(MenuKey key, PackagePlayer& player) {
-    if (capturing_) {
-        if (key == MenuKey::Back) cancel_capture(player);
-        return std::nullopt;
-    }
-    switch (key) {
-        case MenuKey::Up:
-        case MenuKey::Down:
-            // -1 ist die Reiterzeile über der ersten Aktion.
-            row_ = step_in(row_ + 1, key == MenuKey::Up ? -1 : 1, kControlCount + 1) - 1;
-            break;
-        case MenuKey::Left:
-        case MenuKey::Right:
-            if (row_ < 0) {
-                joypad_ = !joypad_;
-                column_ = 0;
-                return Screen::OptionsControls;
-            }
-            column_ = joypad_ ? 0 : 1 - column_;
-            break;
-        case MenuKey::Accept:
-            if (row_ >= 0) capturing_ = true;
-            break;
-        case MenuKey::Back:
-            changes_.save = true;
-            category_ = OptionsCategory::Controller;
-            row_ = 0;
-            return Screen::OptionsList;
-        case MenuKey::Customize: {
-            changes_.save = true;
-            ControlBindings& b = settings().options.bindings;
-            for (size_t i = 0; i < kGameActionCount; ++i) {
-                if (joypad_)
-                    b.action[i].joy = default_bindings().action[i].joy;
-                else
-                    b.action[i].keys = default_bindings().action[i].keys;
-            }
-            break;
-        }
-        case MenuKey::Delete:
-        case MenuKey::Quit:
-            break;
-    }
-    show_controls(player);
-    return std::nullopt;
-}
-
-void OptionsScreens::capture_key(int virtual_key, PackagePlayer& player) {
-    if (!capturing_) return;
-    if (virtual_key == 0x1b) {  // Escape
-        cancel_capture(player);
-        return;
-    }
-    if (joypad_ || row_ < 0 || !is_bindable_key(virtual_key)) return;
-    settings().options.bindings.bind_key(kControlRows[row_].action, column_, virtual_key);
-    changes_.save = true;
-    capturing_ = false;
-    show_controls(player);
-}
-
-void OptionsScreens::capture_joy(const JoyInput& input, PackagePlayer& player) {
-    if (!capturing_ || !joypad_ || row_ < 0 || !input) return;
-    settings().options.bindings.bind_joy(kControlRows[row_].action, input);
-    changes_.save = true;
-    capturing_ = false;
-    show_controls(player);
-}
-
-void OptionsScreens::cancel_capture(PackagePlayer& player) {
-    capturing_ = false;
-    show_controls(player);
 }
 
 }  // namespace nfsu::frontend

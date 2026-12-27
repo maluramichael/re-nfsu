@@ -25,6 +25,8 @@ constexpr uint32_t Accept = 0x0c407210;       // Taste "Auswahl" auf dem aktiven
 constexpr uint32_t Back = 0x911ab364;         // Taste "Zurück"
 constexpr uint32_t Highlight = 0xabc08912;    // Knopf bekommt den Fokus (cFEng::SetCurrentButton 0x4f5ed0)
 constexpr uint32_t Unhighlight = 0x55d1e635;  // Knopf verliert den Fokus (ebenda)
+// Arrow keys on a row of the options: the row lights its arrow (0x4d6af0, 0x4bff40).
+constexpr uint32_t Left = 0x9120409e, Right = 0xb5971bf1;
 }  // namespace message
 
 // Skript-Hashes (FEng::HashName der Skriptnamen, im Paket als 'Sh' gespeichert).

@@ -145,6 +145,8 @@ private:
     void focus_row(PackagePlayer& player, int row);
     void setup_controls(PackagePlayer& player);
     void show_controls(PackagePlayer& player);
+    void show_binding(PackagePlayer& player, int row, int column);
+    std::string controls_hint() const;
     void select_entry(PackagePlayer& player, int entry);
     std::optional<MenuKey> point_selector(const MenuMouse& mouse, PackagePlayer& player);
     std::optional<MenuKey> point_list(const MenuMouse& mouse, PackagePlayer& player, const LanguageTable& language);

@@ -312,6 +312,36 @@ static void car_rows(PauseMenu& menu, const Settings& settings) {
           "stability control off at once");
 }
 
+static void display_rows(PauseMenu& menu, const Settings& settings) {
+    // DISPLAY: Gauges, Customize, Track Map Modes.
+    press(menu, MenuKey::Accept);
+    menu.take_effects();
+    press(menu, MenuKey::Right);
+    check(!settings.options.hud_gauges && menu.take_effects().hud, "Tacho aus");
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Accept);
+    check(text_of(menu.player(), "OptionTitle") == "GRAPHICS" &&
+              text_of(menu.player(), "OptionNametext_1") == "Window Mode:",
+          "Customize: the settings of the graphics card");
+    menu.take_changes();
+    press(menu, MenuKey::Back);
+    check(menu.take_changes().display && focused(menu.player()) == "OptionName_2", "back on Customize");
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Left);
+    check(settings.options.track_map == TrackMapMode::TwoD && menu.take_effects().hud, "Karte 2-D");
+    press(menu, MenuKey::Back);
+}
+
+static void split_time_row(PauseMenu& menu, const Settings& settings) {
+    press(menu, MenuKey::Right);
+    check(settings.options.split_time == SplitTimeMode::LapRecord &&
+              text_of(menu.player(), "OptionData_1") == "Lap Record" && menu.take_effects().hud,
+          "Split Time: Right goes forward");
+    press(menu, MenuKey::Left, 2);
+    check(settings.options.split_time == SplitTimeMode::Off && text_of(menu.player(), "OptionData_1") == "Off",
+          "and Left wraps to Off");
+}
+
 NFSU_TEST_DATA(pause_menu_flow) {
     const LanguageTable language = english(game_dir);
     Settings settings;
@@ -426,24 +456,8 @@ NFSU_TEST_DATA(pause_menu_flow) {
     expect_disabled(menu, "Vibration");
     press(menu, MenuKey::Back);
 
-    // DISPLAY: Gauges, Customize, Track Map Modes.
     press(menu, MenuKey::Down);
-    press(menu, MenuKey::Accept);
-    menu.take_effects();
-    press(menu, MenuKey::Right);
-    check(!settings.options.hud_gauges && menu.take_effects().hud, "Tacho aus");
-    press(menu, MenuKey::Down);
-    press(menu, MenuKey::Accept);
-    check(text_of(menu.player(), "OptionTitle") == "GRAPHICS" &&
-              text_of(menu.player(), "OptionNametext_1") == "Window Mode:",
-          "Customize: the settings of the graphics card");
-    menu.take_changes();
-    press(menu, MenuKey::Back);
-    check(menu.take_changes().display && focused(menu.player()) == "OptionName_2", "back on Customize");
-    press(menu, MenuKey::Down);
-    press(menu, MenuKey::Left);
-    check(settings.options.track_map == TrackMapMode::TwoD && menu.take_effects().hud, "Karte 2-D");
-    press(menu, MenuKey::Back);
+    display_rows(menu, settings);
 
     // With the bumper camera Display has a third row, "Rearview Mirror" (0x4c1f43), off at first.
     menu.set_mirror_row(true);
@@ -461,13 +475,7 @@ NFSU_TEST_DATA(pause_menu_flow) {
     // HUD
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Accept);
-    press(menu, MenuKey::Right);
-    check(settings.options.split_time == SplitTimeMode::LapRecord &&
-              text_of(menu.player(), "OptionData_1") == "Lap Record" && menu.take_effects().hud,
-          "Split Time: Right goes forward");
-    press(menu, MenuKey::Left, 2);
-    check(settings.options.split_time == SplitTimeMode::Off && text_of(menu.player(), "OptionData_1") == "Off",
-          "and Left wraps to Off");
+    split_time_row(menu, settings);
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Right);
     press(menu, MenuKey::Down);

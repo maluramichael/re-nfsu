@@ -51,7 +51,6 @@ uint32_t row_label(QuickRaceRow row) {
     return 0;
 }
 
-constexpr uint32_t kLeft = 0x9120409e, kRight = 0xb5971bf1;
 constexpr uint32_t kForward = 1;  // kind of an answer: hand a message on to another object
 
 // The rows of the package pass their messages on: button, label, value and marking bar, or the arrow of the side.
@@ -306,7 +305,7 @@ void FrontEndFlow::step_race_option(int step) {
     for (int n = 1; n <= int(rows.size()); ++n) {
         if (player_->focus() != find_named(*player_, option_name(n, "Text"))) continue;
         step_quick_race_row(quick_race().of(mode_), rows[size_t(n - 1)], step);
-        send_along(*player_, player_->focus(), step < 0 ? kLeft : kRight);
+        send_along(*player_, player_->focus(), step < 0 ? message::Left : message::Right);
         show_race_options();
         return;
     }
