@@ -29,6 +29,8 @@ One-time switches count for the next start only, are never written to `launcher.
 
 The game writes window mode and size back to `nfsu.ini` when it ends.
 
+The launcher's own window opens in the size it was closed with, also maximized. anvil keeps it in `launcher-window.ini` in the user folder (`%APPDATA%\re-nfsu` on Windows); runs with `-background` or `-size` leave it alone.
+
 ## Game folder
 
 The order of the default (`engine/config/game_folder.cpp`, also used by the setup): `-data`, `launcher.ini`, the setup's entry under Apps (value `GameDir`), EA's entry (`HKLM\SOFTWARE\EA GAMES\Need For Speed Underground`, value `Install Dir`, for a 32-bit program under `WOW6432Node`), the folder of the exe. The first candidate with all required files wins (`docs/installer.md` lists them). If one is missing, the start page names it and "Play" stays off.
