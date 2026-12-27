@@ -7,6 +7,8 @@
 // here: without that a line with changing delay carries only a few messages per second (test net_bad_line).
 #include <deque>
 #include <map>
+#include <optional>
+#include <vector>
 
 #include "net/game_protocol.h"
 #include "net/transport.h"
