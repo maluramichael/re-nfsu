@@ -39,7 +39,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: split screen, online play, the unique parts with their reward screens, DVD covers and time trial records. The newer work, such as speech in the menus and the rear view mirror, comes with the next release.
+Still missing: split screen, online play, the unique parts with their reward screens, and time trial records. The newer work, such as speech in the menus and the rear view mirror, comes with the next release.
 
 ## Screenshots
 

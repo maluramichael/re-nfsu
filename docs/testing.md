@@ -41,7 +41,7 @@ The video is a [playthrough of the PC original](https://www.youtube.com/watch?v=
 | Time trial | career | [29:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=1740s) |
 | The finale | end of the career | [6:58:40](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=25120s) |
 
-The current public release, 0.5.0, has the career from the prologue to the finale and quick races in all these modes. It does not have speech in the menus, the rear view mirror, sparks and light streaks, or the newer steering: those are in the source and come with the next release. Split screen, online play, unique parts with their reward screens and DVD covers are missing everywhere, and time trial records are not kept yet. The full list: [progress.md](progress.md).
+The current public release, 0.5.0, has the career from the prologue to the finale and quick races in all these modes. It does not have speech in the menus, the rear view mirror, sparks and light streaks, or the newer steering: those are in the source and come with the next release. Split screen, online play, and unique parts with their reward screens are missing everywhere, and time trial records are not kept yet. The full list: [progress.md](progress.md).
 
 ## What to look at
 

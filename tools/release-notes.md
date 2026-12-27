@@ -10,4 +10,4 @@ New since 0.4.0:
 - A game window started in the background comes to the front from the taskbar
 - macOS build from source (see docs/macos.md)
 
-Known gaps: no unique parts or reward screens, no DVD covers, no rear view mirror, no split screen or online play, no speech. Several career time trials are very tight on medium and hard; they still need to be measured against the original. The launcher was checked with scripted runs on Windows 11, not yet by hand or on Windows XP. The setup is not signed.
+Known gaps: no unique parts or reward screens, no rear view mirror, no split screen or online play, no speech. Several career time trials are very tight on medium and hard; they still need to be measured against the original. The launcher was checked with scripted runs on Windows 11, not yet by hand or on Windows XP. The setup is not signed.
