@@ -1,7 +1,7 @@
 #pragma once
 // Menütasten aus dem Tastaturzustand (Window::key_down meldet nur gedrückt oder nicht): Flanken von Pfeilen, Enter,
-// Rücktaste, C, Z, D, Q, T und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen es.
-// poll_front_end setzt für das Hauptmenü Namenseingabe und Escape (wie Zurück) darauf.
+// Rücktaste, C, Z, D, Q, T und Escape, dazu die Aufnahme für die Tastenbelegung. Menü (FrontEnd) und Pausemenü nutzen
+// es. poll_front_end setzt für das Hauptmenü Namenseingabe und Escape (wie Zurück) darauf.
 #include "platform/os.h"
 
 #include <memory>
@@ -86,7 +86,8 @@ private:
     static constexpr int kKeys = 11;
     // In der Reihenfolge von MenuKey. Last Z: PC_menubar shows it for "Default Settings" and "Change to stock", which
     // are the same MenuKey as C here.
-    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, 'C', 'D', 'Q', 'T', 'Z'};
+    static constexpr int kCodes[kKeys] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK,
+                                          'C',   'D',     'Q',     'T',      'Z'};
     static_assert(int(MenuKey::Up) == 0 && int(MenuKey::Accept) == 4 && int(MenuKey::Tutorial) == kKeys - 2,
                   "kCodes folgt MenuKey");
 

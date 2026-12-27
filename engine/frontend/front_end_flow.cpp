@@ -1295,8 +1295,8 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         }
         case Screen::ModeSelect:
             // The hint "[T] Play ... Tutorial" beside drag and drift takes a click too (0x4b7dd0).
-            if (mouse.clicked() && (mouse.in_rect(*player_, "mouse_over_select_01") ||
-                                    mouse.in_rect(*player_, "mouse_over_select_02")))
+            if (mouse.clicked() &&
+                (mouse.in_rect(*player_, "mouse_over_select_01") || mouse.in_rect(*player_, "mouse_over_select_02")))
                 return MenuKey::Tutorial;
             return point_buttons(mouse);
         case Screen::MainMenu:
