@@ -68,6 +68,8 @@ Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (
 
 ## Stand
 
+**27.12.2026 (NFS-5779):** Run from the start with the unique parts of TJ and Samantha (`frontend/reward-screens.md`): **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** The autopilot takes the first part on each of the eight reward screens. 6 lost, 14 repeated, 145 stages, 151 resets, one help (the over-car), 18:29 minutes real time beside other load. More repeats than the run below: events 90, 93, 105 and 109 were lost once or twice. Probable reason, not measured: the Junkman parts come on top of the factors of the over-car, and all rivals get them too.
+
 **27.12.2026 (NFS-6405):** Run from the start with a fresh profile on the current physics (`tools/autopilot.py` on a Mac, MEDIUM, over-car, 7:35 minutes real time): **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 1 lost, 5 repeated, 140 stages, 70 resets, one help (the over-car). 107 events on the first attempt; the drift events 65, 86, 90, 105 and 109 took two. Not run on Windows.
 
 The run before (NFS-6391) stopped at drag event 79. The car landed behind the crest of 1206 with more than 25 m/s, the engine took that for a fall through the world and put it back to a standstill (`RaceSimulation::fell_out`, `docs/race/rennablauf.md`). With the look at the road, event 79 is won in 23 of 24 measured races (12 seeds, first two ways of driving).
