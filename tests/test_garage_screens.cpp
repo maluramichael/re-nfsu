@@ -166,7 +166,7 @@ NFSU_TEST_DATA(garage_icons) {
             press(flow, {MenuKey::Right});
         }
     };
-    walk(2);                         // Knoten
+    walk(3);                         // Knoten
     press(flow, {MenuKey::Accept});  // Visual
     walk(6);
     press(flow, {MenuKey::Accept});  // Body
@@ -190,8 +190,8 @@ NFSU_TEST_DATA(garage_icons) {
         textures.insert(t.hash);
     int missing = 0;
     for (uint32_t h : shown) missing += textures.count(h) == 0;
-    // 2 am Knoten, 6 unter Visual, 6 Karosserie, 7 Marken, 5 Zubehör.
-    check(shown.size() == 26 && missing == 0, "26 verschiedene Symbole, alle vorhanden (" +
+    // 3 am Knoten, 6 unter Visual, 6 Karosserie, 7 Marken, 5 Zubehör.
+    check(shown.size() == 27 && missing == 0, "27 verschiedene Symbole, alle vorhanden (" +
                                                   std::to_string(shown.size()) + ", fehlen " + std::to_string(missing) +
                                                   ")");
 }
