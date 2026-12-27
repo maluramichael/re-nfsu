@@ -163,6 +163,12 @@ private:
     bool start_in_side_street(TrafficCar& car, const std::vector<TrafficRacer>& grid);
     bool start_anywhere(TrafficCar& car, const std::vector<TrafficRacer>& grid);
     bool move_along_road(size_t i, const std::vector<TrafficRacer>& racers, float spacing);
+    RoadSpot random_road_node(int side);
+    bool free_at_start(float distance, const std::vector<TrafficRacer>& grid) const;
+    bool free_in_race(float distance, float spacing, size_t self, const std::vector<TrafficRacer>& racers) const;
+    bool search_forward(const TrafficRacer& player);
+    bool place_anew(size_t i, RoadSpot spot, int side, int lane);
+    float node_distance(const RoadNode& node) const;
     void teleport(const std::vector<TrafficRacer>& racers);
     bool needs_move(const TrafficCar& car, const TrafficRacer& player) const;
     bool move_to_spawn_point(size_t i, const TrafficRacer& player);
