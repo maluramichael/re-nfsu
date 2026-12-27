@@ -58,7 +58,7 @@ Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
 ### Platz, Runden, Zeiten
 
 - HudPosition::Update 0x4a01a0: `"%d"` Platz, Endung über Sprachtext (Platz 10 -> 0xbcdd9448, sonst Tabelle 0x6ee6f8[Platz % 10], Ersatz 0xc01a6f63), `"/%d"` Fahrer. Rennzeit (falls das Objekt da ist): eingefroren, solange racer+0xd gesetzt ist, sonst nach 3 s (0x6cc7ac) Rennen +0x14.
-- HudLapCounter::Update 0x4a1820: `"%2d"` Runde + 1, `"/%2d"` Rundenziel (bei offener Route aus, Runde bis 98). Aktuelle Runde: ohne Startzeit Label 0x61c9b7a2 ("--:--.--"), im Ziel 3 s die letzte Rundenzeit, sonst Uhr - Rundenbeginn. Beste Runde: `"--:--:--"` bei 0, sonst Zeit. Flag 4 (Nullen).
+- HudLapCounter::Update 0x4a1820: `"%2d"` Runde + 1, `"/%2d"` Rundenziel (bei offener Route aus, Runde bis 98). Aktuelle Runde: ohne Startzeit Label 0x61c9b7a2 ("--:--.--"), im Ziel 3 s die letzte Rundenzeit, sonst Uhr - Rundenbeginn. In a time trial the time left instead, negative after the limit (0x4a1932..0x4a19ac, [race/zeitfahrten.md](race/zeitfahrten.md)). Beste Runde: `"--:--:--"` bei 0, sonst Zeit. Flag 4 (Nullen).
 - FormatRaceTime 0x586580 mit Time_TicksToClockParts 0x5864f0 und BuildTimeString 0x586090, Zeitstil 0x6ee6f0 = 2 (Doppelpunkte): Vorlagen 0x6b9570..0x6b963c und 0x6c72dc, Ziffern rückwärts, führende Null als Leerzeichen, Zehntel als Hundertstel = ms / 10. Zwölf Fälle getestet (z. B. 1:05,50 -> `" 1:05:50"`, 12,34 s ohne Flag -> `"   12:34"`).
 
 ### Countdown (HudTimedMessage::Update 0x4a8000)

@@ -74,6 +74,30 @@ float estimate(RacingLine line, const CarInfo& info) {
 
 }  // namespace
 
+// The limit of all seven time trials reaches the race at every difficulty, other events have none.
+NFSU_TEST_DATA(race_time_trial_limits) {
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    const std::vector<CarPreset> presets = load_car_presets(frontb);
+    std::vector<uint32_t> ids;
+    bool same = true, others_none = true;
+    for (const CareerEvent& e : load_career_events(frontb)) {
+        if (e.stages.empty()) continue;
+        if (e.mode == 4) ids.push_back(e.id);
+        for (int d = 0; d < 3; ++d) {
+            const RaceSetup setup = career_race_setup(CareerRun(e, d, career_entrants(e, "MIATA", presets)), {});
+            if (e.mode == 4)
+                same = same && setup.time_trial && setup.time_limit > 0 && setup.time_limit == e.time_limit[d];
+            else
+                others_none = others_none && !setup.time_trial && setup.time_limit == 0;
+            if (e.id == 7 && d == 0)
+                check(RaceSimulation(game_dir, setup).time_limit() == 115.0, "event 7, easy: 115 s in the race");
+        }
+    }
+    check(ids == std::vector<uint32_t>{7, 15, 26, 47, 68, 77, 97}, "the seven time trials");
+    check(same, "limit of each difficulty in the race setup");
+    check(others_none, "no limit in other events");
+}
+
 NFSU_TEST_DATA(race_time_trials) {
     const Fpu24 fpu;
     const char* wanted = std::getenv("NFSU_TEST_TIME_TRIALS");

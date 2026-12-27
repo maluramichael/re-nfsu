@@ -518,6 +518,7 @@ void RaceSession::update_hud(float dt) {
     s.clock_ticks = ticks(clock_);
     s.race_ticks = ticks(race.race_time());
     if (race_begin_ > 0) s.lap_start_ticks = ticks(race_begin_ + me.lap_start_time);
+    if (sim_->time_limit() > 0) s.time_limit_ticks = ticks(sim_->time_limit());
     s.best_lap_ticks = ticks(me.best_lap);
     s.last_lap_ticks = me.lap_times.empty() ? hud::kNoTime : ticks(me.lap_times.back());
     s.finished = me.finished;

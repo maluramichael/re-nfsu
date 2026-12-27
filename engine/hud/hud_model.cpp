@@ -424,7 +424,8 @@ void HudModel::update_nos(const HudState& s) {
 void HudModel::update_laps(const HudState& s) {
     // HudLapCounter::Update 0x4a1820
     int lap = s.laps_done;
-    if (s.open_route) {
+    const bool limited = s.time_limit_ticks != kNoTime && s.time_limit_ticks != 0x7fffffff;
+    if (s.open_route && !limited) {  // 0x4a1874: race condition 1 only, a time trial (2) shows "1/ 1"
         screen_.set_visible(lap_total_, false);
         if (lap > 98) lap = 98;  // 0x62
         // LapText rückt rechts neben LapNumber (+10, 0x6cca94); nicht nachgebaut.
@@ -435,6 +436,10 @@ void HudModel::update_laps(const HudState& s) {
     screen_.set_text(lap_number_, fmt("%2d", lap + 1));
     if (s.lap_start_ticks == kNoTime || s.lap_start_ticks == 0x7fffffff) {
         screen_.set_label(current_lap_, 0x61c9b7a2);
+    } else if (limited) {
+        // Time trial (0x4a1932..0x4a19ac): the time left. Nothing stops it at zero, it goes on with a minus sign.
+        screen_.set_text(current_lap_,
+                         format_race_time(s.lap_start_ticks - s.clock_ticks + s.time_limit_ticks, kTimeZeros));
     } else {
         if (s.finished) {
             lap_hold_ = s.clock_ticks;

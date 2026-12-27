@@ -31,7 +31,7 @@ void RaceSimulation::setup_style(const ChunkFile& globalb, const RaceSetup& setu
                                                            : StyleMode::Circuit;
     style_ = std::make_unique<StylePoints>(load_style_items(globalb), mode);
     style_mode_ = mode;
-    style_time_limit_ = setup.time_trial ? setup.time_limit : 0.0f;
+    time_limit_ = setup.time_trial ? setup.time_limit : 0.0f;
     style_direction_ = setup.reverse ? 1 : 0;
     // Höhe des Modellursprungs über dem Boden im Stand, Bezug für die Sprunghöhe.
     const Vec3 p = racers_[0].vehicle->position();
@@ -50,7 +50,7 @@ void RaceSimulation::update_style() {
         f.place = drift_ ? place : me.finish_place;
         f.racers = int(race_->racer_count());
         f.finish_time = me.finish_time;
-        f.time_limit = style_time_limit_;
+        f.time_limit = time_limit_;
         f.retired = me.retired;
         style_->finish(f);
     } else {

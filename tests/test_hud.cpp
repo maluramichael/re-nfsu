@@ -290,6 +290,41 @@ NFSU_TEST_DATA(hud_model) {
     check(s.visible(ro) && !s.visible(needle), "Rennende: Meldung statt Tacho (Maske 0x40004)");
 }
 
+// Time trial (0x4a1820, 0x4a1932..0x4a19ac): the lap clock shows the time left, zero ends nothing.
+NFSU_TEST_DATA(hud_time_trial_limit) {
+    const std::vector<frontend::FengPackage> pkgs = load_ingame_packages(game_dir);
+    HudModel m(single_race_package(pkgs));
+    const HudScreen& s = m.screen();
+    const int lap = s.find("CurrentLapTime");
+    HudState st;
+    st.open_route = true;
+    st.racers = 1;
+    st.time_limit_ticks = 115 * kTicksPerSecond;  // event 7, easy
+    st.clock_ticks = 2 * kTicksPerSecond;
+    auto shows = [&](int32_t ticks_since_go, const char* expected) {
+        st.lap_start_ticks = 5 * kTicksPerSecond;
+        st.clock_ticks = st.lap_start_ticks + ticks_since_go;
+        m.update(st, 1.0f / 60);
+        const std::u16string& t = s.player().state(lap).text;
+        const std::string got(t.begin(), t.end());
+        check(got == expected, std::to_string(ticks_since_go) + " ticks after GO: '" + got + "'");
+    };
+    m.update(st, 1.0f / 60);
+    check(lap >= 0 && s.player().state(lap).label_hash == 0x61c9b7a2 && !s.player().state(lap).has_text,
+          "before GO the empty label");
+    const int total = s.find("NumberLaps");
+    check(total >= 0 && s.visible(total), "a time trial shows the lap total on an open route too");
+    shows(0, " 1:55:00");
+    shows(50 * kTicksPerSecond, " 1:05:00");
+    shows(115 * kTicksPerSecond - 2000, " 0:00:50");
+    shows(115 * kTicksPerSecond, "00:00:00");
+    shows(120 * kTicksPerSecond, "-0:05:00");
+    check((m.mask().lo & 0x400) != 0, "the lap display stays after zero");
+    st.time_limit_ticks = kNoTime;
+    shows(50 * kTicksPerSecond, " 0:50:00");
+    check(!s.visible(total), "a sprint without a limit hides the lap total");
+}
+
 NFSU_TEST_DATA(hud_track_map) {
     TrackMapBounds b;
     check(load_track_map_bounds(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")), 1001, b),

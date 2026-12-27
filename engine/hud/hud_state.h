@@ -40,15 +40,16 @@ struct HudState {
     float nitro_seconds = 0;  // car+0x3f0 in Sekunden; > 0 zeigt SR_NOS_Text
 
     // --- Runden und Zeiten (HudLapCounter 0x4a1820, HudPosition 0x4a01a0) ---
-    int laps_done = 0;                  // racer+9, abgeschlossene Runden
-    int laps_total = 2;                 // Rennen +0x530
-    bool open_route = false;            // 0x78a2fc == 1 (Sprint): "/N" aus, Runde bis 98
-    int32_t lap_start_ticks = kNoTime;  // racer+0x24 + 4 * Runde: Rennzeit beim Rundenbeginn
-    int32_t best_lap_ticks = kNoTime;   // racer+0x60 + 4 * Runde, 0 = keine
-    int32_t last_lap_ticks = kNoTime;   // racer+0x38 + 4 * Runde: Zeit der letzten Runde (bei Ziel)
-    int32_t clock_ticks = 0;            // Uhr 0x73ad34 (Ticks seit Rennbeginn genügen)
-    int32_t race_ticks = 0;             // Rennzeit, Rennen +0x14
-    bool finished = false;              // racer+0xd
+    int laps_done = 0;                   // racer+9, abgeschlossene Runden
+    int laps_total = 2;                  // Rennen +0x530
+    bool open_route = false;             // 0x78a2fc == 1 (Sprint): "/N" aus, Runde bis 98
+    int32_t lap_start_ticks = kNoTime;   // racer+0x24 + 4 * Runde: Rennzeit beim Rundenbeginn
+    int32_t best_lap_ticks = kNoTime;    // racer+0x60 + 4 * Runde, 0 = keine
+    int32_t last_lap_ticks = kNoTime;    // racer+0x38 + 4 * Runde: Zeit der letzten Runde (bei Ziel)
+    int32_t time_limit_ticks = kNoTime;  // Time trial: limit 0x78a310, kNoTime = no limit
+    int32_t clock_ticks = 0;             // Uhr 0x73ad34 (Ticks seit Rennbeginn genügen)
+    int32_t race_ticks = 0;              // Rennzeit, Rennen +0x14
+    bool finished = false;               // racer+0xd
 
     // --- Platz ---
     int position = 1;     // racer+0x1c -> +0xa

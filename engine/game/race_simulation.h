@@ -160,6 +160,8 @@ public:
     // Style-Punkte des Spielers (game/style_points). Abgeschlossen im ersten Physikschritt nach seinem Ziel.
     const StylePoints& style() const { return *style_; }
     StyleMode style_mode() const { return style_mode_; }
+    // Limit of a time trial in s (0x78a310), 0 in every other race.
+    double time_limit() const { return double(time_limit_); }
     // Strecke des Spielers im laufenden Rennen in m (Statistik "Total Mileage").
     float player_meters() const { return player_meters_; }
     std::vector<StyleNotice> take_style_notices() { return style_->take_notices(); }
@@ -214,7 +216,7 @@ private:
     void update_style();
     std::unique_ptr<StylePoints> style_;
     StyleMode style_mode_ = StyleMode::Circuit;
-    float style_time_limit_ = 0;
+    float time_limit_ = 0;
     int style_direction_ = 0;
     float ride_height_ = 0;
     float step_car_hit_ = 0;  // Stoß des Spielers gegen ein Auto im laufenden Schritt, davon Verkehr
