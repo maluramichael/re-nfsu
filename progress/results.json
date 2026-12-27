@@ -233,6 +233,7 @@
   "hud_time_trial_limit",
   "hud_track_map",
   "input_joystick_mapping",
+  "installer_silent_install_and_uninstall",
   "internal_menu_covers_option_fields",
   "internal_menu_navigation_and_keys",
   "internal_menu_reads_and_writes_settings",
