@@ -173,9 +173,9 @@ void read(FieldReader& r, RaceTable& t) {
         if (r.flag()) read(r, p.emplace());
 }
 
-// Tries the type at I and, if it is another one, the next.
+// Tries the type at I and, if it is another one, the next. The end needs no parameters, MSVC 2017 warns about that.
 template <size_t I = 0>
-std::optional<Message> decode_as(uint8_t type, FieldReader& r) {
+std::optional<Message> decode_as([[maybe_unused]] uint8_t type, [[maybe_unused]] FieldReader& r) {
     if constexpr (I == std::variant_size_v<Message>) {
         return std::nullopt;
     } else {
