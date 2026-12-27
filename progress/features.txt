@@ -41,14 +41,11 @@ Interface | Intro movies, skippable | movie_video_matches_reference,movie_player
 Interface | Language of your own copy | language_of_the_copy,language_setting,language_movies,language_texts_of_the_copy,language_event_films
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
 Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off
-Interface | Settings per player profile | profile_options_text,options_per_profile
-Interface | Eight save games per profile, saved and loaded in the options | profile_save_slots,load_save_screen,load_save_screen_loads,load_save_from_underground
-Interface | Trailers in the options | trailers_screen
 Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_menu_flow
 # NFS-6424
 Interface | Mouse control in the menus | -
 # NFS-6426
-Interface | Save and load screen, trailers, settings per profile | -
+Interface | Save and load screen, trailers, settings per profile | profile_options_text,options_per_profile,profile_save_slots,load_save_screen,load_save_screen_loads,load_save_from_underground,trailers_screen
 # NFS-6430
 Interface | Placing the gauges of the race display | -
 # NFS-6431
