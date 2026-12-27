@@ -63,16 +63,16 @@ constexpr SurfaceNoise kNoise[kSurfaceCount] = {
     {1.1f, 0.03f},   // 16 SIDEWALK
     {1.0f, 0.01f},   // 17 WOOD
     {1.0f, 0.01f},   // 18 PLASTIC
-    {1.0f, 0.01f},    // 19 GLASS
+    {1.0f, 0.01f},   // 19 GLASS
     {1.0f, 0.01f},   // 20 SOLID_WALL
-    {1.0f, 0.01f},    // 21 SEE_THROUGH_WALL
-    {1.0f, 0.0f},     // 22 PLANT
-    {1.0f, 0.0f},     // 23 POST
-    {1.0f, 0.0f},     // 24 PILLAR
-    {1.0f, 0.0f},     // 25 METAL_GRATE
-    {1.0f, 0.0f},     // 26 METAL
-    {1.0f, 0.0f},     // 27 CHAINLINK
-    {1.0f, 0.0f},     // 28 CAR
+    {1.0f, 0.01f},   // 21 SEE_THROUGH_WALL
+    {1.0f, 0.0f},    // 22 PLANT
+    {1.0f, 0.0f},    // 23 POST
+    {1.0f, 0.0f},    // 24 PILLAR
+    {1.0f, 0.0f},    // 25 METAL_GRATE
+    {1.0f, 0.0f},    // 26 METAL
+    {1.0f, 0.0f},    // 27 CHAINLINK
+    {1.0f, 0.0f},    // 28 CAR
 };
 
 // Gitterwerte 0x7009d8 (16 floats).

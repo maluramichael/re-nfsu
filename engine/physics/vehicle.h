@@ -359,7 +359,7 @@ private:
     float handbrake_ramp_ = 1;  // this+0x7c
     Steering steering_;
     static constexpr double kNeverHit = -1.0e9;
-    double last_collision_time_ = kNeverHit;          // [[car+0x3c]+0x14c], time of the last body contact
+    double last_collision_time_ = kNeverHit;  // [[car+0x3c]+0x14c], time of the last body contact
     bool human_driver_ = false;
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
     bool reverse_latch_ = false;                      // RealDriver+0x2b0
