@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <array>
 #include <string>
-#include <vector>
 
 #include "core/log.h"
 #include "frontend/career_map.h"
@@ -36,6 +35,16 @@ uint32_t group_text(uint32_t brand) {
 // Reihenfolge und Zeilen der Farbwahl: Stufe 1 hat eine Zehnerreihe, Stufe 2 zwei, Stufe 3 drei.
 int first_field(int level) {
     return level <= 1 ? 1 : level == 2 ? 11 : 31;
+}
+
+struct Rgb {
+    int red, green, blue;
+};
+
+// Die Pakettextur ist halbgrau (White16x16 = 0x80), deshalb die doppelte Farbe.
+Rgb shown_colour(const CarPart& part) {
+    auto twice = [&](uint32_t attribute) { return int(std::min(255u, part.attribute_or(attribute, 0) * 2)); };
+    return {twice(car_attr::Red), twice(car_attr::Green), twice(car_attr::Blue)};
 }
 
 }  // namespace
@@ -98,7 +107,7 @@ void GarageScreens::apply_colours() {
 
 void GarageScreens::show_paint(PackagePlayer& page, const LanguageTable& language) {
     const Page& p = pages_.back();
-    for (const char* n : {"DEBUG_STRING", "DebugPaintDisplayName"}) show_named(page, n, false);
+    for (const char* n : {"DEBUG_STRING", "DebugPaintDisplayName", "ConduitMdITC_TT14i(76)"}) hide_prefixed(page, n);
     const bool vinyl = p.vinyl_layer >= 0;
     for (const char* n : {"VinylLayerString", "VinylLayerBox", "VinylThumbBox", "VinylThumb"})
         show_named(page, n, vinyl);
@@ -114,36 +123,39 @@ void GarageScreens::show_paint(PackagePlayer& page, const LanguageTable& languag
     set_named_text(page, "ConduitMdITC_TT14i", std::string("C"));
     show_named(page, "ConduitMdITC_TT14i", switchable);
     for (const char* n : {"Materialpick_Arrow_R", "Materialpick_Arrow_L(95)"}) show_named(page, n, switchable);
-    show_named(page, "ConduitMdITC_TT14i(76)", false);
 
+    show_colour_fields(page);
+    show_colour_levels(page);
+}
+
+// Die Farben auf ihren Feldern, der Rahmen auf der markierten.
+void GarageScreens::show_colour_fields(PackagePlayer& page) const {
     std::array<int, 4> used{};
-    std::vector<bool> shown(kColourFields + 1, false);
-    for (size_t i = 0; i < items().size(); ++i) {
-        const ShopItem& item = items()[i];
+    std::array<const ShopItem*, kColourFields + 1> on_field{};
+    for (const ShopItem& item : items()) {
         const int level = std::clamp(item.level, 1, 3);
         const int field = first_field(level) + used[size_t(level)]++;
-        const int o = find_named(page, "ColorElement_" + std::to_string(field));
-        if (o < 0 || field > kColourFields) continue;
-        shown[size_t(field)] = true;
-        // Die Pakettextur ist halbgrau (White16x16 = 0x80), deshalb die doppelte Farbe.
-        const uint32_t r = item.part->attribute_or(car_attr::Red, 0), g = item.part->attribute_or(car_attr::Green, 0),
-                       b = item.part->attribute_or(car_attr::Blue, 0);
-        const int red = int(std::min(255u, r * 2)), green = int(std::min(255u, g * 2)),
-                  blue = int(std::min(255u, b * 2));
-        page.set_color(o, red, green, blue);
-        if (i == p.index) {
-            // Rahmen "Cursor" auf das Feld, die Farbe auch in die große Anzeige.
-            const ObjectData& d = page.state(size_t(o)).data;
-            const int cursor = find_named(page, "Cursor");
-            if (cursor >= 0)
-                page.place(cursor, d.f(data_offset::Position), d.f(data_offset::Position + 1), 16, 16, 255);
-            page.set_color(find_named(page, "CurrentColor"), red, green, blue);
-        }
-        page.set_visible(o, true);
+        if (field <= kColourFields) on_field[size_t(field)] = &item;
     }
-    for (int f = 1; f <= kColourFields; ++f)
-        if (!shown[size_t(f)]) show_named(page, "ColorElement_" + std::to_string(f), false);
-    // Schloss über Stufe 2 und 3, solange sie nicht gekauft sind; der Preis nur an der markierten Stufe (0x4dbf90).
+    for (int f = 1; f <= kColourFields; ++f) {
+        const ShopItem* item = on_field[size_t(f)];
+        const int o = find_named(page, "ColorElement_" + std::to_string(f));
+        if (o < 0) continue;
+        page.set_visible(o, item != nullptr);
+        if (!item) continue;
+        const Rgb c = shown_colour(*item->part);
+        page.set_color(o, c.red, c.green, c.blue);
+        if (item != selected()) continue;
+        // Rahmen "Cursor" auf das Feld, die Farbe auch in die große Anzeige.
+        const ObjectData& d = page.state(size_t(o)).data;
+        const int cursor = find_named(page, "Cursor");
+        if (cursor >= 0) page.place(cursor, d.f(data_offset::Position), d.f(data_offset::Position + 1), 16, 16, 255);
+        page.set_color(find_named(page, "CurrentColor"), c.red, c.green, c.blue);
+    }
+}
+
+// Schloss über Stufe 2 und 3, solange sie nicht gekauft sind; der Preis nur an der markierten Stufe (0x4dbf90).
+void GarageScreens::show_colour_levels(PackagePlayer& page) const {
     const ShopItem* item = selected();
     for (int level = 1; level <= 3; ++level) {
         const std::string n = std::to_string(level);

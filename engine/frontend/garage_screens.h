@@ -187,6 +187,8 @@ private:
     void show_list(PackagePlayer& page, const LanguageTable& language);
     void show_parts(PackagePlayer& page, const LanguageTable& language);
     void show_paint(PackagePlayer& page, const LanguageTable& language);
+    void show_colour_fields(PackagePlayer& page) const;
+    void show_colour_levels(PackagePlayer& page) const;
     void show_layers(PackagePlayer& page, const LanguageTable& language);
     void show_vinyls(PackagePlayer& page);
     void show_decals(PackagePlayer& page, const LanguageTable& language);
