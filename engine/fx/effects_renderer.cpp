@@ -7,9 +7,6 @@
 #include "assets/texture_pack.h"
 #include "core/file.h"
 #include "core/log.h"
-#if NFSU_D3D9
-#include "gfx/shader.h"
-#endif
 
 namespace nfsu::fx {
 namespace {

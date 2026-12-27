@@ -60,9 +60,7 @@ using city_detail::row3;
 City::City(GfxDevice* device, TextureCache& textures, const std::string& stream_path) {
     shaders_ = std::make_unique<WorldShaders>(device, headlight_ramp_texels());
     load_block(device, textures, ChunkFile::load(stream_path));
-#if !NFSU_D3D9
     pack_.build(device);
-#endif
     resolve_models();
     count_missing_textures(textures);
     build_group_cache(textures);
@@ -115,9 +113,7 @@ City::City(GfxDevice* device, TextureCache& textures, const std::string& data_di
                    ChunkFile::from_bytes(read_file_range(files[row.file_index], row.offset, row.size), row.name));
         ++blocks;
     }
-#if !NFSU_D3D9
     pack_.build(device);
-#endif
     resolve_models();
     count_missing_textures(textures);
     build_group_cache(textures);
@@ -149,12 +145,8 @@ void City::load_block(GfxDevice* device, TextureCache& textures, const ChunkFile
             if (s.vertex_count) ++unsupported_;  // ohne Vertices: Platzhalter wie "__DELETEME"
             continue;
         }
-#if NFSU_D3D9
-        auto model = std::make_unique<Model>(device, s);
-#else
         auto model = std::make_unique<Model>(device, s, ModelBuffers::Packed);
         pack_.add(model.get(), s);
-#endif
         models_.emplace(s.hash, std::move(model));
     }
 
@@ -239,11 +231,7 @@ void City::build_group_cache(const TextureCache& textures) {
         const Model& model = *entry.second;
         CachedModel cached;
         cached.base_effect = mesh_effect(model.mesh_flags());
-#if !NFSU_D3D9
-        const WorldPack::ModelRange range = pack_.locate(&model);
-        cached.bucket = uint8_t(range.bucket);
-        cached.packed_index_base = range.index_base;
-#endif
+        cached.packed = pack_.locate(&model);
         for (const MeshGroup& g : model.groups()) {
             const uint32_t texture_hash = model.group_texture(g);
             const TextureMaterial* mat = materials_.find(texture_hash);
@@ -292,7 +280,6 @@ GfxTexture* City::reflection_texture() const {
 void City::release_device_resources() {
     if (shaders_) shaders_->release_default_pool();
     reflection_valid_ = false;
-    reflection_frame_ = 0;
 }
 
 void City::update_texture_animation(float seconds) {
@@ -351,32 +338,17 @@ void City::collect_reflected(const CityView& view, const std::vector<int16_t>& i
 }
 
 // Undurchsichtige Flächen dürfen umsortiert werden; nach Programm, Effekt, Modell, Textur und Welt gruppiert
-// sinken Programm-, Puffer- und Texturwechsel. Unter macOS/Linux kommt der Stride-Bucket vor dem Modell dazu,
-// weil die gepackten Puffer nur beim Bucket-Wechsel gebunden werden. Gemischte Flächen behalten ihre
-// Reihenfolge.
+// sinken Programm-, Puffer- und Texturwechsel. Gemischte Flächen behalten ihre Reihenfolge.
 void City::sort_opaque(std::vector<DrawCommand>& commands) {
-#if NFSU_D3D9
-    std::stable_sort(commands.begin(), commands.end(), [](const DrawCommand& a, const DrawCommand& b) {
-        if (a.program != b.program) return a.program < b.program;
-        if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
-        if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
-        if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
-        if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
-        return false;
-    });
-#else
     // std::sort avoids stable_sort's temporary allocation; the sequence tie-breaker keeps the
     // original order for equal keys, so groups of one placement stay adjacent and share uploads.
     std::sort(commands.begin(), commands.end(), [](const DrawCommand& a, const DrawCommand& b) {
-        if (a.program != b.program) return a.program < b.program;
-        if (a.effect != b.effect) return uint8_t(a.effect) < uint8_t(b.effect);
-        if (a.bucket != b.bucket) return a.bucket < b.bucket;
+        if (a.order != b.order) return a.order < b.order;
         if (a.model != b.model) return std::less<const Model*>()(a.model, b.model);
         if (a.texture_hash != b.texture_hash) return a.texture_hash < b.texture_hash;
         if (a.world != b.world) return std::less<const Mat4*>()(a.world, b.world);
         return a.sequence < b.sequence;
     });
-#endif
 }
 
 void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass) {
@@ -405,10 +377,8 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
             command.effect = effect;
             command.program = uint8_t(prog);
             command.sequence = uint32_t(commands_.size());
-#if !NFSU_D3D9
-            command.bucket = cached.bucket;
-            command.packed_index_base = cached.packed_index_base;
-#endif
+            command.packed = &cached.packed;
+            command.order = uint32_t(prog) << 16 | uint32_t(effect) << 8 | uint32_t(cached.packed.bucket);
             commands_.push_back(command);
         }
     }
@@ -429,19 +399,8 @@ void City::draw_sky(GfxDevice* device, const FrameState& f, const CityView& view
     sky.headlight = false;
     sky.kind = DrawKind::Sky;
     const std::vector<DrawItem> items = {{sky_, &sky_world_, false}};
-#if NFSU_D3D9
-    device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
     draw_items(device, sky, items, WorldPass::Opaque);
     draw_items(device, sky, items, WorldPass::Blended);
-    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-    device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-#else
-    draw_items(device, sky, items, WorldPass::Opaque);
-    draw_items(device, sky, items, WorldPass::Blended);
-#endif
 }
 
 size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode) {

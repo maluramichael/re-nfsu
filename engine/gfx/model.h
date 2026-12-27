@@ -3,17 +3,12 @@
 #include <unordered_map>
 #include <vector>
 
+#include <memory>
 #include "assets/solid.h"
 #include "assets/texture_material.h"
 #include "core/math.h"
 #include "gfx/gfx_device.h"
-#if NFSU_D3D9
-#include <d3d9.h>
-#include "gfx/com_ptr.h"
-#else
-#include <memory>
 #include "render/device.h"
-#endif
 
 namespace nfsu {
 
@@ -46,34 +41,22 @@ enum class WorldPass { Opaque, Blended };
 //            Tabelle 0x701440): wie 36 Byte, dazu float3 Gewichte und float3 Knochenindizes
 //            (worldbone.efx VS_INPUT position, normal, color, texcoord, blendweight, blendindices;
 //            Gewichte 1/0/0 oder 0.5/0.5/0 in STREAML1RA). Gezeichnet in Ruhehaltung ohne Knochen.
-#if !NFSU_D3D9
 // Packed: the geometry sits in the shared buffers of scene/world_pack.h.
 enum class ModelBuffers : uint8_t { Own, Packed };
-#endif
 
 class Model {
 public:
     Model(GfxDevice* device, const Solid& solid);
-#if !NFSU_D3D9
     // City packs all static geometry into shared buffers (scene/world_pack.h) and only keeps the
     // Model metadata; no per-model GPU buffers are created for ModelBuffers::Packed.
     Model(GfxDevice* device, const Solid& solid, ModelBuffers buffers);
-#endif
 
     static bool supports(const Solid& solid);
 
-#if NFSU_D3D9
-    // Autos und Teile ohne Materialtabelle: Licht über Normalen, kein Alphatest.
-    // Mit materials (Frontend-Szene, scene/fe_scene.h): je Gruppe Alphatest (ALPHAREF 0xaa) bzw. Mischen nach dem
-    // Texturrecord; pass wählt undurchsichtige oder gemischte Gruppen (gemischte ohne Tiefenschreiben).
-    void draw(GfxDevice* device, const TextureCache& textures, const Mat4& world,
-              const MaterialTable* materials = nullptr, WorldPass pass = WorldPass::Opaque) const;
-#else
     // Native frontend scene draw with explicit view/projection and the same material passes as the fixed pipeline.
     void draw(GfxDevice* device, const TextureCache& textures, const Mat4& world, const Mat4& view,
               const Mat4& projection, const MaterialTable* materials = nullptr, WorldPass pass = WorldPass::Opaque,
               bool depth_test = true, bool depth_write = true) const;
-#endif
 
     // Windows-Stadt (scene/city.cpp zeichnet mit den Shadern aus gfx/world_shaders.h): Puffer binden, dann je
     // Gruppe draw_group. Vertexdeklaration und Shader setzt der Aufrufer. Auf macOS/Linux packt WorldPack die
@@ -90,31 +73,15 @@ public:
 
 private:
     void merge_groups(const Solid& solid);
-#if NFSU_D3D9
-    void bind(GfxDevice* device, const Mat4& world) const;
-    ComPtr<IDirect3DVertexBuffer9> vertices_;
-    ComPtr<IDirect3DIndexBuffer9> indices_;
-    ComPtr<IDirect3DVertexDeclaration9> declaration_;  // nur 60 Byte
-    DWORD fvf_ = 0;
-#else
     void require_buffers() const;
     std::unique_ptr<render::Buffer> vertices_;
     std::unique_ptr<render::Buffer> indices_;
-#endif
     bool lit_ = false;
     uint32_t mesh_flags_ = 0;
-#if NFSU_D3D9
-    uint32_t vertex_count_ = 0;
-#endif
     uint32_t stride_ = 0;
     std::vector<MeshGroup> groups_;
     std::vector<uint32_t> texture_hashes_;
 };
-
-#if NFSU_D3D9
-// Gemeinsame Zustände der festen Pipeline: Tiefe, Licht, Texturfilter.
-void setup_fixed_function(GfxDevice* device);
-#endif
 
 // Rechteck in der Welt, dem Auge zugewandt.
 struct ProbeRect {
@@ -123,7 +90,8 @@ struct ProbeRect {
 };
 
 // Anteil des Rechtecks, vor dem laut Tiefenpuffer nichts liegt (0 bis 1; 1 ohne Occlusion-Query oder außerhalb des
-// Bilds). Wartet auf das Ergebnis, lässt Farben, Tiefen und Zustände stehen.
+// Bilds). Das Ergebnis ist das des vorigen Aufrufs, sonst müsste das Spiel auf die Grafikkarte warten. Farben,
+// Tiefen und Zustände bleiben stehen.
 float visible_share(GfxDevice* device, const Mat4& view, const Mat4& projection, const ProbeRect& rect);
 
 }  // namespace nfsu

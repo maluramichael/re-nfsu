@@ -3,13 +3,9 @@
 #include <unordered_map>
 #include <vector>
 
+#include <memory>
 #include "assets/texture_pack.h"
 #include "gfx/gfx_device.h"
-#if NFSU_D3D9
-#include "gfx/com_ptr.h"
-#else
-#include <memory>
-#endif
 
 namespace nfsu {
 
@@ -59,11 +55,7 @@ public:
     size_t size() const { return textures_.size(); }
 
 private:
-#if NFSU_D3D9
-    using Handle = ComPtr<IDirect3DTexture9>;
-#else
     using Handle = std::unique_ptr<render::Texture>;
-#endif
     // Uploads the picture; empty if the device cannot create it. One per backend.
     Handle create(const TextureImage& img) const;
 

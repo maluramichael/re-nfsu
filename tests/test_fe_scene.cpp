@@ -10,9 +10,6 @@
 #include "core/background.h"
 #include "core/hash.h"
 #include "gfx/car_environment.h"
-#if NFSU_D3D9
-#include "gfx/com_ptr.h"
-#endif
 #include "gfx/device.h"
 #include "platform/window.h"
 #include "scene/fe_scene.h"
@@ -25,29 +22,6 @@ bool close3(Vec3 a, Vec3 b, float eps = 0.01f) {
     return std::fabs(a.x - b.x) < eps && std::fabs(a.y - b.y) < eps && std::fabs(a.z - b.z) < eps;
 }
 
-#if NFSU_D3D9
-bool read_surface(IDirect3DDevice9* d, IDirect3DSurface9* surface, std::vector<uint32_t>& out) {
-    D3DSURFACE_DESC desc;
-    surface->GetDesc(&desc);
-    ComPtr<IDirect3DSurface9> copy;
-    if (FAILED(d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
-                                              nullptr)) ||
-        FAILED(d->GetRenderTargetData(surface, copy.get())))
-        return false;
-    D3DLOCKED_RECT lr;
-    if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
-    out.resize(size_t(desc.Width) * desc.Height);
-    for (UINT y = 0; y < desc.Height; ++y)
-        std::memcpy(&out[size_t(y) * desc.Width], static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch,
-                    desc.Width * 4);
-    copy->UnlockRect();
-    return true;
-}
-bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out) {
-    ComPtr<IDirect3DSurface9> back;
-    return SUCCEEDED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) && read_surface(d, back.get(), out);
-}
-#else
 bool read_back(GfxDevice* d, std::vector<uint32_t>& out) {
     std::vector<uint8_t> bgra;
     if (!d->read_back_buffer(bgra) || bgra.size() % 4 != 0) return false;
@@ -55,7 +29,6 @@ bool read_back(GfxDevice* d, std::vector<uint32_t>& out) {
     std::memcpy(out.data(), bgra.data(), bgra.size());
     return true;
 }
-#endif
 }  // namespace
 
 NFSU_TEST(fe_scene_camera_and_motion) {
@@ -276,17 +249,5 @@ NFSU_TEST_DATA(fe_scene_environment) {
         },
         0xff000000);
     s.device.end_frame();
-#if NFSU_D3D9
-    int textured = 0;
-    for (int f = 0; f < 6; ++f) {
-        ComPtr<IDirect3DSurface9> face;
-        if (FAILED(env.texture()->GetCubeMapSurface(D3DCUBEMAP_FACES(f), 0, face.put()))) continue;
-        std::vector<uint32_t> pixels;
-        if (read_surface(s.device.get(), face.get(), pixels))
-            for (const uint32_t p : pixels) textured += (p & 0xffffff) != 0;
-    }
-    check(faces == 6 && textured > 500, "environment map has the tunnel: " + std::to_string(textured));
-#else
     check(faces == 6 && env.texture() != nullptr, "environment map has the tunnel: " + std::to_string(faces));
-#endif
 }

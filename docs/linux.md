@@ -1,6 +1,6 @@
 # Linux build (native, SDL2 and OpenGL)
 
-The engine builds natively on Linux with gcc or clang, SDL2 and OpenGL. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)); the renderer is selected with `NFSU_RENDERER=AUTO|D3D9|OPENGL` and defaults to OpenGL (`D3D9` is rejected at configure time). The Windows path (XP, Direct3D 9, DirectSound, Win32) stays unchanged.
+The engine builds natively on Linux with gcc or clang, SDL2 and OpenGL. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)) and draws with the OpenGL backend ([render-backends.md](render-backends.md)).
 
 ## Build and run
 

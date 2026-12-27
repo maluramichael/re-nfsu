@@ -40,11 +40,11 @@ void Display::apply(Window& window, Device& device, WindowMode mode) {
         window.monitor_size(mw, mh);
         DisplayMode dm = {};
         if (device.find_mode(mw, mh, dm)) {
-            window.set_popup(int(dm.Width), int(dm.Height));
+            window.set_popup(dm.width, dm.height);
             if (device.set_exclusive(dm)) {
                 window.take_resized();
                 current_ = mode;
-                log_line("Anzeige: exklusiv %ux%u %u Hz", dm.Width, dm.Height, dm.RefreshRate);
+                log_line("Anzeige: exklusiv %dx%d %u Hz", dm.width, dm.height, dm.refresh_rate);
                 return;
             }
         }

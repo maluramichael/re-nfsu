@@ -1,7 +1,4 @@
 #include "hud/hud_renderer.h"
-#if NFSU_D3D9
-#include "gfx/screen_states.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -204,15 +201,10 @@ void string_quads(const HudScreen& s, int i, const WorldTransform& w, const fron
 
 void HudRenderer::draw(const HudScreen& screen, const frontend::FengAssets& assets, const ScreenRect& area) {
     if (!assets.textures) return;
-#if !NFSU_D3D9
     if (!scratch_) scratch_ = std::make_unique<Scratch>();
     std::vector<Quad>& quads = scratch_->quads;
     std::vector<StringLayout>& strings = scratch_->strings;
     strings.resize(screen.object_count());
-#else
-    std::vector<Quad> quads;
-    std::vector<StringLayout> strings(screen.object_count());
-#endif
     quads.clear();
     int sequence = 0;
     for (size_t i = 0; i < screen.object_count(); ++i) {

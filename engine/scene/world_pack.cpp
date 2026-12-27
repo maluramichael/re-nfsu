@@ -39,14 +39,12 @@ void WorldPack::add(const Model* model, const Solid& solid) {
     bucket.vertices.insert(bucket.vertices.end(), solid.vertices.begin(), solid.vertices.end());
     bucket.vertex_count += solid.vertex_count;
 
-    Entry entry;
-    entry.bucket = b;
-    entry.index_base = uint32_t(indices_.size());
+    const ModelRange entry = {b, uint32_t(indices_.size()), base_vertex, solid.vertex_count};
     if (solid.indices.size() > UINT32_MAX - indices_.size())
         throw std::overflow_error("WorldPack: Indexliste läuft über");
-    for (uint16_t index : solid.indices) {
+    for (const uint16_t index : solid.indices) {
         if (index >= solid.vertex_count) throw std::runtime_error("WorldPack: Index außerhalb des Modells");
-        indices_.push_back(base_vertex + index);
+        indices_.push_back(index);
     }
     entries_.emplace(model, entry);
 }
@@ -65,13 +63,12 @@ void WorldPack::build(GfxDevice* device) {
         bucket.vertices.shrink_to_fit();
     }
     if (!indices_.empty()) {
-        if (indices_.size() > UINT32_MAX / sizeof(uint32_t))
+        if (indices_.size() > UINT32_MAX / sizeof(uint16_t))
             throw std::overflow_error("WorldPack: Indexpuffer zu groß");
         render::BufferDesc desc;
-        desc.size = uint32_t(indices_.size() * sizeof(uint32_t));
+        desc.size = uint32_t(indices_.size() * sizeof(uint16_t));
         desc.kind = render::BufferKind::Index;
         desc.usage = render::BufferUsage::Static;
-        desc.index32 = true;
         index_buffer_ = device->create_buffer(desc);
         if (!index_buffer_) throw std::runtime_error("Stadt: gepackter Indexpuffer nicht anlegbar");
         index_buffer_->update(0, indices_.data(), desc.size);
@@ -83,7 +80,7 @@ void WorldPack::build(GfxDevice* device) {
 WorldPack::ModelRange WorldPack::locate(const Model* model) const {
     auto it = entries_.find(model);
     if (it == entries_.end()) throw std::logic_error("WorldPack: Modell nicht gepackt");
-    return {it->second.bucket, it->second.index_base};
+    return it->second;
 }
 
 void WorldPack::bind(GfxDevice* device, int b) const {

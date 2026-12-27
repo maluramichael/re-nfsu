@@ -1,11 +1,14 @@
 // Native GLSL version of shaders/worldbone.vs.hlsl.
+struct Placement {
+    mat4 clip;
+    vec4 local_eye;
+};
 layout(std140) uniform BoneParams {
     vec4 diffuse_min;
     vec4 diffuse_range;
     vec4 light_poly[10];
     mat4 bones[16];
-    mat4 clip[8];
-    vec4 local_eye[8];
+    Placement at[8];
 } bone;
 in vec4 a_position;
 in vec4 a_normal;
@@ -44,13 +47,13 @@ void main() {
     vec3 nin = a_normal.xyz;
     vec3 n = (vec4(nin, 0.0) * bone.bones[b0]).xyz;
 
-    vec3 to_eye = bone.local_eye[instance].xyz - p.xyz;
+    vec3 to_eye = bone.at[instance].local_eye.xyz - p.xyz;
     to_eye *= inversesqrt(max(dot(to_eye, to_eye), 1e-10));
     vec4 blend = bone.diffuse_min + dot(to_eye, n) * bone.diffuse_range;
     vec4 light = light_poly_at(bone.light_poly, n) * blend;
     light.w = blend.w;
 
-    gl_Position = render_to_clip(p * bone.clip[instance]);
+    gl_Position = render_to_clip(p * bone.at[instance].clip);
     v_rgba = clamp(light, 0.0, 1.0);
     v_uv = a_texcoord0;
 }

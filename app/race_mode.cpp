@@ -227,9 +227,6 @@ RaceSession::~RaceSession() {
 
 void RaceSession::release_device_resources() {
     environment_.reset();
-#if !NFSU_D3D9
-    environment_frame_ = 0;
-#endif
     mirror_.release_device_resources();
     city_->release_device_resources();
     fx_->release_device_objects();
@@ -655,30 +652,21 @@ void RaceSession::draw() {
         }
     }
     if (environment_) {
-#if !NFSU_D3D9
-        if ((environment_frame_++ & 1u) == 0)
-#endif
-            environment_->render(
-                d3d, view.eye, view.view,
-                [&](const Mat4& v, const Mat4& p, int) {
-#if NFSU_D3D9
-                    setup_fixed_function(d3d);
-#endif
-                    CityView face = view;
-                    face.view = v;
-                    face.projection = p;
-                    face.forward = view_forward(v);
-                    face.viewport_width = float(CarEnvironment::kEdge);
-                    face.headlight_car = nullptr;
-                    face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
-                    face.options.headlights = 0;
-                    city_->draw(d3d, textures_, face);
-                },
-                clear_color());
+        environment_->render(
+            d3d, view.eye, view.view,
+            [&](const Mat4& v, const Mat4& p, int) {
+                CityView face = view;
+                face.view = v;
+                face.projection = p;
+                face.forward = view_forward(v);
+                face.viewport_width = float(CarEnvironment::kEdge);
+                face.headlight_car = nullptr;
+                face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
+                face.options.headlights = 0;
+                city_->draw(d3d, textures_, face);
+            },
+            clear_color());
         scene.environment = environment_.get();
-#if NFSU_D3D9
-        setup_fixed_function(d3d);
-#endif
     }
 
     const bool mirror = mirror_shown();
@@ -707,22 +695,13 @@ void RaceSession::draw() {
         chase_->drop_jump();
         fx_->replace_view(chase_->eye(), chase_->view());
         // Ohne Unschärfe löscht niemand die Tiefe des verworfenen Bildes.
-#if NFSU_D3D9
-        d3d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear_color(), 1.0f, 0);
-#else
         d3d->clear(render::ClearPlanes::ColorDepth, clear_color());
-#endif
         draw();  // ohne Sonderkamera, also ohne zweite Prüfung
         return;
     }
     fx_->draw_overlays(view.view, view.projection, width);
     fx_->end_scene();
 
-#if NFSU_D3D9
-    d3d->SetVertexShader(nullptr);
-    d3d->SetPixelShader(nullptr);
-    setup_fixed_function(d3d);
-#endif
     if (walls_) walls_->draw(d3d, {view.view, view.projection, chase_->eye(), 120.0f});
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     if (mirror) mirror_.composite(d3d, ui);  // 0x409eff, before the HUD package

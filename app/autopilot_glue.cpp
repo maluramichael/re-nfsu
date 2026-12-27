@@ -178,9 +178,6 @@ void AutopilotGlue::draw(GfxDevice* device, int screen_w, int screen_h) {
     // Zwei Zeilen und Rand, oben rechts.
     const float scale = float(screen_h) / 1080.0f;
     const float w = float(text_width_) * scale, h = float(kOverlayHeight) * scale;
-#if NFSU_D3D9
-    setup_fixed_function(device);
-#endif
     surface_->draw({float(screen_w) - w - 16 * scale, 16 * scale, w, h},
                    1.0f - float(text_width_) / float(kOverlayWidth));
 }

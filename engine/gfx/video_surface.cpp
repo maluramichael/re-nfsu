@@ -1,9 +1,7 @@
 #include "gfx/video_surface.h"
 
 #include <cstring>
-#if !NFSU_D3D9
-#include "gfx/native_sprite.h"
-#endif
+#include "gfx/sprite.h"
 
 namespace nfsu {
 

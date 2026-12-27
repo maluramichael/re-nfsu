@@ -1,0 +1,41 @@
+# Render backends
+
+The game draws through one interface, `engine/render/device.h`. Behind it sits a backend: a folder in `engine/render/` that turns the calls into those of a graphics API. No file outside of these folders knows which one is running.
+
+| Backend | Folder | Used on | Why |
+|---|---|---|---|
+| Direct3D 9, shader model 2 | `engine/render/d3d9` | Windows, XP included | The original draws with Direct3D 9. It is the only API with drivers for XP on every card of that time. |
+| OpenGL 4.1 Core | `engine/render/gl` | macOS, Linux | 4.1 is the last version Apple ships. |
+
+`engine/render/device.cpp` picks the backend.
+
+## What the interface asks for
+
+It asks for what a Direct3D 9 card can do, so the same drawing code runs on XP. Newer features are not part of it.
+
+- State is set as a whole with a pipeline (blending, depth, culling, alpha test, colour mask, vertex layout, program).
+- Shader parameters are blocks in memory. OpenGL binds them as uniform buffers. Direct3D 9 has registers only, so a drawing module says beside the block which part goes to which registers (`ConstantRange`). Without that the whole block starts at vertex register 0.
+- Instances: OpenGL draws them in one call. Direct3D 9 draws one call per instance with that instance's part of the block (`ConstantRange::instance_stride`).
+- Indices have 16 bits where possible, with a base vertex. Not every Direct3D 9 card takes 32.
+- Whoever may lose the device deals with it alone. Direct3D 9 has to free all render targets before a reset: the backend does that and makes them again. The game sees one frame left out.
+- Pixels have their centre on whole numbers when vertices come in screen coordinates, as in Direct3D 9. The first row of a picture is the top one.
+
+## Shaders
+
+Each shader exists in each language: `shaders/<name>.<vs|ps>.hlsl` for Direct3D 9 (compiled with `fxc` while building) and `shaders/gl/<name>.<vs|ps>.glsl` for OpenGL. The build puts both into one `render::ShaderCode g_<name>_<stage>`. A change goes into both files.
+
+A vertex shader without an HLSL file is for vertices that are already in screen coordinates. Direct3D 9 needs no shader for them.
+
+## Tests
+
+- `tests/test_render_backend.cpp` is the contract: what is drawn where, blending, culling, targets, freed resources, a new window size. It runs against the backend of the platform and needs no game data.
+- `tools/compare_renderers.py` takes the same twelve scenes with both backends and compares the pictures.
+
+## Add a backend
+
+1. Make a folder in `engine/render/` with a class derived from `render::Device` and a `create_device`.
+2. Add the shader language as a field of `ShaderCode` and to `tools/embed-shader.cmake`.
+3. Add it to `engine/render/device.cpp` and to the source lists in `engine/CMakeLists.txt`.
+4. Make `render_*` of `tests/test_render_backend.cpp` pass, then compare the scenes.
+
+A backend that can do more (a newer OpenGL with a better picture) keeps to the interface for everything the original draws. What it adds is an option that is off by default.

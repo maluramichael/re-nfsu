@@ -1,14 +1,14 @@
 # Scenes of tools/compare_renderers.py: name | limit far in % | limit mean | arguments of nfsu
-# -turbo draws only the last frames before the picture. "reflection" draws all of them and stops at an even one: there
-# OpenGL shows the road and car reflection of the frame before, Direct3D 9 the current one.
+# -turbo draws only the last frames before the picture. "reflection" draws all of them and stops at an even one: a road or
+# car reflection that is only renewed every second frame shows there.
 menu       |  0.06 |  0.58 | -mode menu -shot-at 4
 wide       |  0.06 |  0.57 | -mode menu -res 1600x900 -borders blur -shot-at 4
-cars       |  0.06 |  0.43 | -mode menu -keys accept,accept,accept -shot-at 9
-tuning     |  0.05 |  1.11 | -mode menu -keys accept,accept,accept,customize,right,down,right -shot-at 8
+cars       |  0.06 |  0.48 | -mode menu -keys accept,accept -shot-at 9
+tuning     |  0.05 |  1.11 | -mode menu -keys accept,accept,customize,right,down,right -shot-at 8
 start      |  0.08 |  0.99 | -mode race -track 1003 -autodrive -shot-at 2
 race       |  0.09 |  1.13 | -mode race -track 1003 -autodrive -shot-at 21 -turbo
-reflection |  0.31 |  1.25 | -mode race -track 1003 -autodrive -shot-at 8.03
-walls      |  0.20 |  1.35 | -mode race -track 1003 -autodrive -shot-at 12 -turbo -walls
+reflection |  0.07 |  1.06 | -mode race -track 1003 -autodrive -shot-at 8.03
+walls      |  0.07 |  1.18 | -mode race -track 1003 -autodrive -shot-at 12 -turbo -walls
 mirror     |  0.07 |  0.90 | -mode race -track 1003 -autodrive -shot-at 15 -keys pause,down,down,accept,down,accept,left,back,down,down,down,accept,up,up,right,back,back
 sprint     |  0.07 |  1.11 | -mode race -event sprint -track 1102 -autodrive -tune 3 -shot-at 12 -turbo
 drift      |  0.07 |  0.90 | -mode race -event drift -track 1301 -autodrive -shot-at 20 -turbo

@@ -6,16 +6,11 @@
 
 #include "gfx/gfx_device.h"
 #include "gfx/viewport.h"
-#if NFSU_D3D9
-#include "gfx/com_ptr.h"
-#endif
 
 namespace nfsu {
-#if !NFSU_D3D9
 namespace gfx {
 class SpriteRenderer;
 }
-#endif
 
 class VideoSurface {
 public:
@@ -38,12 +33,8 @@ public:
 
 private:
     GfxDevice* device_;
-#if NFSU_D3D9
-    ComPtr<IDirect3DTexture9> texture_;
-#else
     std::unique_ptr<GfxTexture> texture_;
     std::unique_ptr<gfx::SpriteRenderer> sprite_;
-#endif
 };
 
 }  // namespace nfsu

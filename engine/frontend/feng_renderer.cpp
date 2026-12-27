@@ -1,7 +1,4 @@
 #include "frontend/feng_renderer.h"
-#if NFSU_D3D9
-#include "gfx/screen_states.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -9,10 +6,8 @@
 
 #include "frontend/feng_renderer_detail.h"
 #include "gfx/color.h"
+#include "gfx/sprite.h"
 #include "gfx/texture_cache.h"
-#if !NFSU_D3D9
-#include "gfx/native_sprite.h"
-#endif
 
 namespace nfsu::frontend {
 namespace {
@@ -256,9 +251,7 @@ std::optional<TextBox> text_box(const PackagePlayer& player, int object, const s
 }
 
 FengRenderer::FengRenderer(GfxDevice* device) : device_(device) {}
-#if !NFSU_D3D9
 FengRenderer::~FengRenderer() = default;
-#endif
 
 void FengRenderer::draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen) {
     if (!assets.textures) return;

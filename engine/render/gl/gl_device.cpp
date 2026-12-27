@@ -1,4 +1,4 @@
-#include "render/device.h"
+#include "render/gl/gl_device.h"
 
 #include <algorithm>
 #include <chrono>
@@ -16,10 +16,8 @@
 #include "render/gl/gl_resources.h"
 #include "render/gl/gl_state.h"
 
-namespace nfsu::render {
+namespace nfsu::render::gl {
 namespace {
-
-using namespace gl;
 
 GLenum gl_primitive(PrimitiveTopology t) {
     switch (t) {
@@ -151,11 +149,6 @@ bool debug_enabled() {
     return on;
 }
 
-uint64_t next_device_serial() {
-    static uint64_t next = 1;
-    return next++;
-}
-
 bool profile_enabled() {
     static const bool on = [] {
         const char* v = std::getenv("NFSU_GL_PROFILE");
@@ -174,10 +167,16 @@ bool profile_finish() {
     return on;
 }
 
+struct ContextDeleter {
+    void operator()(void* context) const { platform::gl_destroy_context(context); }
+};
+using ContextPtr = std::unique_ptr<void, ContextDeleter>;
+
 class GlDevice final : public Device, private GlResourceObserver {
 public:
-    GlDevice(std::shared_ptr<GlState> state, int width, int height)
-        : state_(std::move(state)),
+    GlDevice(ContextPtr context, std::shared_ptr<GlState> state, int width, int height)
+        : context_(std::move(context)),
+          state_(std::move(state)),
           debug_(debug_enabled()),
           profile_(profile_enabled()),
           width_(width),
@@ -411,8 +410,25 @@ public:
         return std::make_unique<GlBuffer>(desc, state_);
     }
 
-    std::unique_ptr<Shader> create_shader(ShaderStage stage, const char* source) override {
-        return std::make_unique<GlShader>(stage, source, state_);
+    void copy_scaled(RenderTarget* from, const Viewport& part, RenderTarget* to) override {
+        const GLuint prev_draw = state_->draw_fbo();
+        const GLuint prev_read = state_->read_fbo();
+        state_->bind_read_fbo(static_cast<GlRenderTarget*>(from)->fbo());
+        state_->bind_draw_fbo(static_cast<GlRenderTarget*>(to)->fbo());
+        state_->set_scissor_enabled(false);
+        state_->set_color_mask(ColorMask{});
+        state_->note_call();
+        state_->api().glBlitFramebuffer(part.x, part.y, part.x + part.width, part.y + part.height, 0, 0, to->width(),
+                                        to->height(), GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        state_->bind_read_fbo(prev_read);
+        state_->bind_draw_fbo(prev_draw);
+        state_->set_scissor_enabled(scissor_enabled_);
+        if (pipeline_) state_->set_color_mask(pipeline_->desc().color_mask);
+        state_->check("CopyScaled");
+    }
+
+    std::unique_ptr<Shader> create_shader(ShaderStage stage, const ShaderCode& code) override {
+        return std::make_unique<GlShader>(stage, code, state_);
     }
 
     std::unique_ptr<Program> create_program(const ProgramDesc& desc) override {
@@ -598,9 +614,9 @@ public:
     }
 
     void draw_indexed(PrimitiveTopology topology, uint32_t index_count, uint32_t first_index, int32_t base_vertex,
-                      uint32_t instance_count) override {
+                      uint32_t instance_count, uint32_t) override {
         if (instance_count == 0 || index_count == 0) return;
-        if (!flush_draw_state(base_vertex)) return;
+        if (!flush_draw_state()) return;
         GlBuffer* ib = index_gl_;
         if (!ib) return;
         const bool index32 = ib->index32();
@@ -609,10 +625,11 @@ public:
         const void* ptr = reinterpret_cast<const void*>(byte_offset);
         state_->note_call();
         if (instance_count > 1)
-            state_->api().glDrawElementsInstanced(gl_primitive(topology), GLsizei(index_count), type, ptr,
-                                                  GLsizei(instance_count));
+            state_->api().glDrawElementsInstancedBaseVertex(gl_primitive(topology), GLsizei(index_count), type, ptr,
+                                                            GLsizei(instance_count), base_vertex);
         else
-            state_->api().glDrawElements(gl_primitive(topology), GLsizei(index_count), type, ptr);
+            state_->api().glDrawElementsBaseVertex(gl_primitive(topology), GLsizei(index_count), type, ptr,
+                                                   base_vertex);
         state_->add(GlState::Counter::Draws);
         state_->add(GlState::Counter::IndexedDraws);
         state_->check("DrawIndexed");
@@ -639,7 +656,7 @@ public:
         set_index_buffer(acquire_stream(index32 ? stream_ibo32_pool_ : stream_ibo16_pool_,
                                         {index_bytes, BufferKind::Index, BufferUsage::Dynamic, index32}, indices));
         state_->add(GlState::Counter::ImmediateDraws);
-        draw_indexed(topology, index_count, 0, 0, 1);
+        draw_indexed(topology, index_count, 0, 0, 1, vertex_count);
         vertex_[0] = previous;
         ++vertex_binding_epoch_;
         set_index_buffer(previous_indices);
@@ -832,7 +849,7 @@ private:
         cd.width = uint32_t(w);
         cd.height = uint32_t(h);
         cd.mip_levels = 1;
-        cd.format = Format::RGBA8;
+        cd.format = Format::BGRA8;
         cd.render_target = true;
         back_color_ = std::make_unique<GlTexture>(cd, state_);
         TextureDesc dd;
@@ -1024,7 +1041,8 @@ private:
         if (mask == 0) return;
         const uint64_t epoch = state_->buffer_epoch();
         while (mask) {
-            const uint32_t slot = uint32_t(__builtin_ctz(mask));
+            uint32_t slot = 0;
+            while (!(mask & (1u << slot))) ++slot;
             mask &= mask - 1;
             const UniformSlot& u = uniforms_[slot];
             if (!u.gl) continue;
@@ -1033,15 +1051,15 @@ private:
         }
     }
 
-    bool flush_draw_state(int32_t base_vertex = 0) {
+    bool flush_draw_state() {
         if (!pipeline_) return false;
         sync_uniform_slots();
         pipeline_->program()->sync_builtin(builtin_);
-        sync_vertex_layout(*pipeline_, base_vertex);
+        sync_vertex_layout(*pipeline_);
         return true;
     }
 
-    void sync_vertex_layout(const GlPipeline& p, int32_t base_vertex) {
+    void sync_vertex_layout(const GlPipeline& p) {
         const VertexLayout* layout = p.layout();
         if (!layout) return;
         const uint64_t epoch = state_->buffer_epoch();
@@ -1049,15 +1067,14 @@ private:
             clear_vao_cache();
             vao_cache_epoch_ = epoch;
         }
-        // Most consecutive draws reuse the same pipeline layout, vertex/index buffers and base vertex;
+        // Most consecutive draws reuse the same pipeline layout and vertex/index buffers;
         // the staged bindings did not change and the cached VAO is still bound.
-        if (last_vao_valid_ && last_vao_layout_ == layout && last_vao_base_ == base_vertex &&
-            last_vertex_binding_epoch_ == vertex_binding_epoch_ && state_->current_vao() == last_vao_.vao &&
-            last_vao_.index_buffer == index_id_) {
+        if (last_vao_valid_ && last_vao_layout_ == layout && last_vertex_binding_epoch_ == vertex_binding_epoch_ &&
+            state_->current_vao() == last_vao_.vao && last_vao_.index_buffer == index_id_) {
             state_->adopt_element_buffer(index_id_);
             return;
         }
-        const VaoKey key = staged_vao_key(p, base_vertex);
+        const VaoKey key = staged_vao_key(p);
         // Consecutive groups of one model share layout, buffers and offsets; reuse the last VAO
         // entry without hashing the key again.
         if (last_vao_valid_ && last_vao_key_ == key) {
@@ -1075,13 +1092,12 @@ private:
             last_vao_valid_ = true;
         }
         last_vao_layout_ = layout;
-        last_vao_base_ = base_vertex;
         last_vertex_binding_epoch_ = vertex_binding_epoch_;
         state_->check("VertexLayout");
     }
 
-    // The layout with the vertex buffers that are set now. base_vertex goes into the offsets.
-    VaoKey staged_vao_key(const GlPipeline& p, int32_t base_vertex) const {
+    // The layout with the vertex buffers that are set now.
+    VaoKey staged_vao_key(const GlPipeline& p) const {
         VaoKey key;
         key.layout = p.layout();
         key.layout_hash = p.layout_hash();
@@ -1091,7 +1107,7 @@ private:
             const VertexSlot& v = vertex_[st.slot];
             const uint32_t stride = v.stride ? v.stride : st.stride;
             key.buffers[st.slot] = v.id;
-            key.offsets[st.slot] = uint32_t(int64_t(v.offset) + int64_t(base_vertex) * int64_t(stride));
+            key.offsets[st.slot] = v.offset;
             key.strides[st.slot] = stride;
         }
         return key;
@@ -1220,6 +1236,7 @@ private:
         last_vao_layout_ = nullptr;
     }
 
+    ContextPtr context_;  // first member: goes last
     std::shared_ptr<GlState> state_;
     bool debug_ = false;
     bool profile_ = false;
@@ -1260,7 +1277,6 @@ private:
     VaoKey last_vao_key_;
     VaoEntry last_vao_;
     const VertexLayout* last_vao_layout_ = nullptr;
-    int32_t last_vao_base_ = 0;
     uint64_t last_vertex_binding_epoch_ = 0;
     uint64_t vertex_binding_epoch_ = 0;
     bool last_vao_valid_ = false;
@@ -1362,13 +1378,11 @@ private:
 
 class NullShader final : public Shader {
 public:
-    NullShader(ShaderStage s, const char* src) : stage_(s), src_(src ? src : "") {}
+    explicit NullShader(ShaderStage s) : stage_(s) {}
     ShaderStage stage() const override { return stage_; }
-    const std::string& source() const { return src_; }
 
 private:
     ShaderStage stage_;
-    std::string src_;
 };
 
 class NullProgram final : public Program {
@@ -1442,13 +1456,14 @@ public:
     void set_scissor_enabled(bool) override {}
     void clear(ClearPlanes, uint32_t, double, int) override {}
     void set_blend_color(float, float, float, float) override {}
+    void copy_scaled(RenderTarget*, const Viewport&, RenderTarget*) override {}
     std::unique_ptr<Texture> create_texture(const TextureDesc& d) override { return std::make_unique<NullTexture>(d); }
     std::unique_ptr<CubeTexture> create_cube_texture(const CubeTextureDesc& d) override {
         return std::make_unique<NullCubeTexture>(d);
     }
     std::unique_ptr<Buffer> create_buffer(const BufferDesc& d) override { return std::make_unique<NullBuffer>(d); }
-    std::unique_ptr<Shader> create_shader(ShaderStage s, const char* src) override {
-        return std::make_unique<NullShader>(s, src);
+    std::unique_ptr<Shader> create_shader(ShaderStage s, const ShaderCode&) override {
+        return std::make_unique<NullShader>(s);
     }
     std::unique_ptr<Program> create_program(const ProgramDesc& d) override { return std::make_unique<NullProgram>(d); }
     std::unique_ptr<Pipeline> create_pipeline(const PipelineDesc& d) override {
@@ -1479,7 +1494,7 @@ public:
     void bind_uniform_range(uint32_t, Buffer*, uint32_t, uint32_t) override {}
     uint32_t uniform_buffer_alignment() const override { return 256; }
     void draw(PrimitiveTopology, uint32_t, uint32_t, uint32_t) override {}
-    void draw_indexed(PrimitiveTopology, uint32_t, uint32_t, int32_t, uint32_t) override {}
+    void draw_indexed(PrimitiveTopology, uint32_t, uint32_t, int32_t, uint32_t, uint32_t) override {}
     void draw_immediate(PrimitiveTopology, uint32_t, const void*, uint32_t) override {}
     void draw_indexed_immediate(PrimitiveTopology, uint32_t, const void*, uint32_t, const void*, uint32_t,
                                 bool) override {}
@@ -1532,24 +1547,18 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Device> create_device(bool allow_null) {
-    const platform::GlContextInfo info = platform::current_gl_context();
-    if (info.available) {
+std::unique_ptr<Device> create_device(const DeviceDesc& desc) {
+    if (ContextPtr context{platform::gl_create_context(desc.window)}) {
         auto api = std::make_shared<GlApi>();
         if (api->load(platform::gl_proc_address)) {
             auto state = std::make_shared<GlState>(api);
             state->init(debug_enabled());
-            const int w = info.drawable_width > 0 ? info.drawable_width : 640;
-            const int h = info.drawable_height > 0 ? info.drawable_height : 480;
-            return std::make_unique<GlDevice>(state, w, h);
+            return std::make_unique<GlDevice>(std::move(context), std::move(state), desc.width, desc.height);
         }
     }
-    if (allow_null) {
-        log_line("Grafik: kein OpenGL-Kontext, Gerät ohne Rastern");
-        return std::make_unique<NullDevice>(info.drawable_width > 0 ? info.drawable_width : 640,
-                                            info.drawable_height > 0 ? info.drawable_height : 480);
-    }
-    throw std::runtime_error("Kein OpenGL-4.1-Core-Kontext verfuegbar");
+    if (!desc.allow_null) throw NoDeviceError("Kein OpenGL-4.1-Core-Kontext verfuegbar");
+    log_line("Grafik: kein OpenGL-Kontext, Gerät ohne Rastern");
+    return std::make_unique<NullDevice>(desc.width, desc.height);
 }
 
-}  // namespace nfsu::render
+}  // namespace nfsu::render::gl

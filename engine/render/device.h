@@ -1,8 +1,10 @@
 #pragma once
-// Backend-neutral renderer interface. The game owns no graphics API objects, only these interfaces.
-// The OpenGL 4.1 Core backend lives in engine/render/gl/.
+// The renderer as the game sees it. The game owns no graphics API objects, only these interfaces. Backends: Direct3D 9
+// in engine/render/d3d9/ (Windows, also XP), OpenGL 4.1 Core in engine/render/gl/. tests/test_render_backend.cpp
+// checks what a backend has to keep to.
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -160,6 +162,12 @@ struct StateSnapshot {
     float blend_color[4] = {0, 0, 0, 0};
 };
 
+// The system gives no graphics device just now (screen asleep or locked, no graphics card, no OpenGL). Tests and
+// nfsu_validate then report "skipped" (re-playbook HANDBUCH.md section 22), every other error stays an error.
+struct NoDeviceError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 class Device {
 public:
     Device() = default;
@@ -172,6 +180,8 @@ public:
     virtual uint64_t serial() const = 0;
 
     // ---- frame / presentation ----
+    // false: the device is lost and this frame has to be left out. The backend brings everything back by itself,
+    // render targets are black then.
     virtual bool begin_frame(uint32_t clear_argb) = 0;
     virtual void end_frame(bool present = true) = 0;
     virtual void resize(int width, int height) = 0;
@@ -179,6 +189,18 @@ public:
     virtual int height() const = 0;
     virtual bool read_back_buffer(std::vector<uint8_t>& bgra) = 0;
     virtual bool save_screenshot(const std::string& path) = 0;
+    // Lost and not to be had back yet.
+    virtual bool lost() const { return false; }
+
+    // ---- window modes, only where the backend changes the mode of the screen itself ----
+    virtual bool set_windowed(int width, int height) {
+        resize(width, height);
+        return true;
+    }
+    virtual bool set_exclusive(const DisplayMode&) { return false; }
+    // The nearest mode of the screen. false: there is no exclusive full screen.
+    virtual bool find_mode(int /*width*/, int /*height*/, DisplayMode&) const { return false; }
+    virtual bool exclusive() const { return false; }
 
     // ---- targets and raster state ----
     virtual RenderTarget* back_buffer_target() const = 0;
@@ -190,12 +212,15 @@ public:
     virtual void set_scissor_enabled(bool enabled) = 0;
     virtual void clear(ClearPlanes planes, uint32_t argb, double depth_value = 1.0, int stencil_value = 0) = 0;
     virtual void set_blend_color(float r, float g, float b, float a) = 0;
+    // Copies a part of the colour of one target over the whole other one, scaled with a linear filter. The only way to
+    // read the back buffer: Direct3D 9 has no texture for it.
+    virtual void copy_scaled(RenderTarget* from, const Viewport& part, RenderTarget* to) = 0;
 
     // ---- resources ----
     virtual std::unique_ptr<Texture> create_texture(const TextureDesc& desc) = 0;
     virtual std::unique_ptr<CubeTexture> create_cube_texture(const CubeTextureDesc& desc) = 0;
     virtual std::unique_ptr<Buffer> create_buffer(const BufferDesc& desc) = 0;
-    virtual std::unique_ptr<Shader> create_shader(ShaderStage stage, const char* source) = 0;
+    virtual std::unique_ptr<Shader> create_shader(ShaderStage stage, const ShaderCode& code) = 0;
     virtual std::unique_ptr<Program> create_program(const struct ProgramDesc& desc) = 0;
     virtual std::unique_ptr<Pipeline> create_pipeline(const PipelineDesc& desc) = 0;
     virtual std::unique_ptr<RenderTarget> create_render_target(Texture* color, uint32_t level = 0,
@@ -217,8 +242,10 @@ public:
     virtual uint32_t uniform_buffer_alignment() const = 0;
     virtual void draw(PrimitiveTopology topology, uint32_t first_vertex, uint32_t vertex_count,
                       uint32_t instance_count = 1) = 0;
+    // vertex_count: how many vertices from base_vertex on the indices reach, 0: the rest of the buffer. Direct3D 9
+    // transforms that many when the processor does it.
     virtual void draw_indexed(PrimitiveTopology topology, uint32_t index_count, uint32_t first_index = 0,
-                              int32_t base_vertex = 0, uint32_t instance_count = 1) = 0;
+                              int32_t base_vertex = 0, uint32_t instance_count = 1, uint32_t vertex_count = 0) = 0;
     virtual void draw_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices,
                                 uint32_t stride) = 0;
     virtual void draw_indexed_immediate(PrimitiveTopology topology, uint32_t vertex_count, const void* vertices,
@@ -235,10 +262,9 @@ struct SamplerBinding {
     uint32_t unit = 0;
 };
 
-// Name->location attribute bindings, name->slot uniform block bindings and sampler uniform -> texture unit
-// bindings. Attribute locations are passed to glBindAttribLocation before linking, uniform blocks via
-// glUniformBlockBinding after linking and samplers via glUniform1i while the program is current; no GLSL
-// 4.2+ layout binding qualifiers are required in shader sources.
+// A pair of shaders and the names of their inputs. The attribute locations mean the same in every shader: 0 position,
+// 1 blend weight, 2 blend indices, 3 normal, 4 and 5 colour, 6 to 9 texture coordinates. Direct3D 9 turns them into
+// semantics, OpenGL binds the names before and after linking (no layout qualifiers of GLSL 4.2 needed).
 struct ProgramDesc {
     Shader* vertex = nullptr;
     Shader* fragment = nullptr;
@@ -247,8 +273,17 @@ struct ProgramDesc {
     std::vector<SamplerBinding> samplers;
 };
 
-// Creates the platform GL 4.1 Core device from the current context. If allow_null is true and no
-// context or GL functions are available, returns a no-op device (used by headless autopilot runs).
-std::unique_ptr<Device> create_device(bool allow_null = false);
+struct DeviceDesc {
+    void* window = nullptr;  // HWND or SDL_Window*
+    int width = 0;
+    int height = 0;
+    bool allow_null = false;  // without a graphics device take one that draws nothing (unattended runs)
+};
+
+// Throws NoDeviceError if there is no graphics device.
+std::unique_ptr<Device> create_device(const DeviceDesc& desc);
+
+// For the backends: the next Device::serial.
+uint64_t next_device_serial();
 
 }  // namespace nfsu::render

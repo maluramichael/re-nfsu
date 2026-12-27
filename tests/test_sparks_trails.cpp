@@ -15,9 +15,6 @@
 #include "fx/particle_system.h"
 #include "fx/post_process.h"
 #include "game/race_simulation.h"
-#if NFSU_D3D9
-#include "gfx/com_ptr.h"
-#endif
 #include "gfx/device.h"
 #include "platform/window.h"
 
@@ -51,22 +48,6 @@ size_t wall_sparks(const std::vector<fx::ParticleEmitterDef>& defs, const BodyCo
 
 // Pixel of the back buffer as 0x00rrggbb.
 uint32_t pixel_at(GfxDevice* d, int x, int y) {
-#if NFSU_D3D9
-    ComPtr<IDirect3DSurface9> back, copy;
-    if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return 0;
-    D3DSURFACE_DESC desc;
-    back->GetDesc(&desc);
-    if (FAILED(d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
-                                              nullptr)) ||
-        FAILED(d->GetRenderTargetData(back.get(), copy.get())))
-        return 0;
-    D3DLOCKED_RECT lr;
-    if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return 0;
-    uint32_t value = 0;
-    std::memcpy(&value, static_cast<const uint8_t*>(lr.pBits) + y * lr.Pitch + x * 4, 4);
-    copy->UnlockRect();
-    return value & 0xffffffu;
-#else
     std::vector<uint8_t> bgra;
     if (!d->read_back_buffer(bgra)) return 0;
     const int w = d->width(), h = d->height();
@@ -74,7 +55,6 @@ uint32_t pixel_at(GfxDevice* d, int x, int y) {
     uint32_t value = 0;
     std::memcpy(&value, bgra.data() + (size_t(y) * size_t(w) + size_t(x)) * 4, 4);
     return value & 0xffffffu;
-#endif
 }
 
 bool near_colour(uint32_t c, int r, int g, int b) {
@@ -149,33 +129,20 @@ NFSU_TEST(light_trails_fade) {
     fx::PostProcess post(d);
     enum class Lamp { Off, On };
     auto frame = [&](float dt, Lamp lamp_state) {
-#if NFSU_D3D9
-        d->BeginScene();
-#else
         if (!device.begin_frame(0xff000000u)) return 0u;
-#endif
         check(post.begin_scene_target(0xff000000u), "scene target");
         post.fade_light_streaks(dt);
         post.draw_into_streaks([&] {
             if (lamp_state != Lamp::On) return;
-#if NFSU_D3D9
-            const D3DRECT lamp{8, 8, 24, 24};
-            d->Clear(1, &lamp, D3DCLEAR_TARGET, 0xffffffffu, 1.0f, 0);
-#else
             const render::StateSnapshot saved = d->save_state();
             d->set_scissor_enabled(true);
             d->set_scissor(8, 8, 16, 16);
             d->clear(render::ClearPlanes::Color, 0xffffffffu);
             d->restore_state(saved);
-#endif
         });
         post.add_light_streaks();
         post.apply_post();
-#if NFSU_D3D9
-        d->EndScene();
-#else
         device.end_frame();
-#endif
         return pixel_at(d, 16, 16);
     };
     const float step = 1.0f / 60;

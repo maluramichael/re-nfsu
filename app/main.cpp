@@ -264,21 +264,16 @@ int run(int argc, char** argv) {
     int dropped = 0;  // Bilder, die der Aufnahme fehlen
     const char* prof_env = std::getenv("NFSU_GL_PROFILE");
     const bool profile_frames = prof_env && *prof_env && std::string(prof_env) != "0";
-    std::vector<float> profile_ms;  // every frame, for the distribution
+    std::vector<float> profile_ms;                                      // every frame, for the distribution
     std::vector<double> profile_update, profile_draw, profile_present;  // ms per frame
     while (mode && window.pump_messages()) {
         const auto frame_start = std::chrono::steady_clock::now();
-        // Aufnahme: ohne Direct3D-Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
+        // Aufnahme: ohne Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
         // weiter und dem Video fehlte das Stück.
         if (recorder) {
-#if NFSU_D3D9
-            const bool lost = device.get()->TestCooperativeLevel() == D3DERR_DEVICELOST;
-#else
-            const bool lost = false;
-#endif
+            const bool lost = device.lost();
             if (lost != paused)
-                log_line(lost ? "Aufnahme: kein Direct3D-Gerät, Spiel und Aufnahme stehen"
-                              : "Aufnahme: Gerät wieder da");
+                log_line(lost ? "Aufnahme: kein Grafikgerät, Spiel und Aufnahme stehen" : "Aufnahme: Gerät wieder da");
             paused = lost;
             if (lost) {
                 sleep_ms(50);
@@ -351,19 +346,12 @@ int run(int argc, char** argv) {
         // Zustände, die erst beim Zeichnen entstehen (Unschärfe, Spiegelung), gefüllt sind.
         if (opt.turbo && (opt.shot_path.empty() || now < opt.shot_at - 4 * opt.fixed_dt)) continue;
 
-        // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame setzt es zurück, vorher müssen die Ziele weg.
-#if NFSU_D3D9
-        if (device.get()->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) mode->release_device_resources();
-#endif
+        // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame holt es zurück, sobald es geht.
         if (!device.begin_frame(mode->clear_color())) {
             if (recorder) ++dropped;
             sleep_ms(50);
             continue;
         }
-        // Jedes Bild: das Menü verstellt Zustände (Culling, Mischen, Z), die Welt erwartet die feste Pipeline.
-#if NFSU_D3D9
-        setup_fixed_function(device.get());
-#endif
         mode->draw();
         internal_menu.draw(device.get(), device.width(), device.height());
         if (pilot && (opt.showcase || recorder)) pilot->draw(device.get(), device.width(), device.height());

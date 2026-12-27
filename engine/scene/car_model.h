@@ -15,10 +15,6 @@
 #include "gfx/gfx_device.h"
 #include "gfx/surface_look.h"
 #include "scene/car_model_detail.h"
-#if NFSU_D3D9
-#include <d3d9.h>
-#include "gfx/com_ptr.h"
-#endif
 
 namespace nfsu {
 
@@ -165,10 +161,6 @@ struct CarScene {
     bool shadow = true;  // Schatten unter dem Auto (Option [0x700e7c], Render 0x56dc30)
     float time = 0;      // Sekunden, für das pulsierende Neon
 
-#if NFSU_D3D9
-    // Ansicht und Projektion vom Gerät (D3DTS_VIEW, D3DTS_PROJECTION), für Aufrufer ohne eigene Szene.
-    static CarScene from_device(IDirect3DDevice9* device);
-#endif
     Vec3 eye() const;      // Kameraposition in der Welt
     Vec3 forward() const;  // Blickrichtung in der Welt
 };
@@ -189,10 +181,6 @@ public:
     // Zeichnet erst Schatten, dann alle undurchsichtigen, dann alle durchsichtigen Gruppen mit car.efx.
     // Setzt die Zustände danach zurück.
     void draw(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
-#if NFSU_D3D9
-    // Alte Schnittstelle: Ansicht vom Gerät, Rennlicht, keine Cubemap, Räder in Ruhe.
-    void draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const;
-#endif
 
     const std::string& car() const { return car_; }
     float ground_offset() const { return ground_offset_; }
@@ -213,9 +201,6 @@ private:
     uint32_t shadow_texture_ = 0, shadow_texture_front_end_ = 0;
     CarNeon neon_;
     std::array<CarWheelMount, 4> wheel_mounts_{};
-#if NFSU_D3D9
-    std::unique_ptr<ShaderProgram> program_;
-#endif
     std::vector<std::unique_ptr<CarMesh>> meshes_;
     std::vector<Piece> pieces_;
     mutable bool harmonics_valid_ = false;

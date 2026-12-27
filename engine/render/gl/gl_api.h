@@ -216,6 +216,9 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
     X(void, glDrawArraysInstanced, (GLenum mode, GLint first, GLsizei count, GLsizei instances))                       \
     X(void, glDrawElementsInstanced,                                                                                   \
       (GLenum mode, GLsizei count, GLenum type, const void* indices, GLsizei instances))                               \
+    X(void, glDrawElementsBaseVertex, (GLenum mode, GLsizei count, GLenum type, const void* indices, GLint base))      \
+    X(void, glDrawElementsInstancedBaseVertex,                                                                         \
+      (GLenum mode, GLsizei count, GLenum type, const void* indices, GLsizei instances, GLint base))                   \
     X(void, glGenBuffers, (GLsizei n, GLuint * buffers))                                                               \
     X(void, glDeleteBuffers, (GLsizei n, const GLuint* buffers))                                                       \
     X(void, glBindBuffer, (GLenum target, GLuint buffer))                                                              \

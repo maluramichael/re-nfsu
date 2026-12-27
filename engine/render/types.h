@@ -1,13 +1,12 @@
 #pragma once
-// Backend-neutral value types of the native renderer. Everything here is shared by the OpenGL 4.1
-// backend; only features of the GL 4.1 Core profile may be used behind it.
+// Value types of the renderer that every backend shares (Direct3D 9 with shader model 2, OpenGL 4.1 Core).
 #include <cstdint>
+#include <vector>
 
 namespace nfsu::render {
 
 enum class Format : uint8_t {
     Unknown = 0,
-    RGBA8,
     BGRA8,
     BGRX8,  // BGRA bytes, alpha is forced to 1 when sampled
     DXT1,
@@ -74,7 +73,7 @@ struct TextureDesc {
     uint32_t width = 1;
     uint32_t height = 1;
     uint32_t mip_levels = 1;  // 0: full chain down to 1x1
-    Format format = Format::RGBA8;
+    Format format = Format::BGRA8;
     bool render_target = false;
     bool dynamic = false;
 };
@@ -82,7 +81,7 @@ struct TextureDesc {
 struct CubeTextureDesc {
     uint32_t edge = 1;
     uint32_t mip_levels = 1;  // 0: full chain
-    Format format = Format::RGBA8;
+    Format format = Format::BGRA8;
     bool render_target = false;
 };
 
@@ -107,14 +106,32 @@ struct SamplerDesc {
     }
 };
 
+// One shader in the language of every backend that has it, embedded by engine/CMakeLists.txt.
+struct ShaderCode {
+    const char* glsl = nullptr;     // shaders/gl/<name>.glsl
+    const uint8_t* d3d9 = nullptr;  // shaders/<name>.hlsl, compiled. Null for a vertex shader: the vertices are already
+                                    // in screen coordinates (x, y in pixels, z, 1/w) and Direct3D 9 needs none.
+};
+
 struct AttributeBinding {
     const char* name = nullptr;
     uint32_t location = 0;
 };
 
+// Where a part of a uniform block goes on hardware without uniform buffers: registers of four floats of one stage.
+struct ConstantRange {
+    uint32_t offset = 0;  // bytes from the start of the block
+    uint32_t first_register = 0;
+    uint32_t count = 0;            // registers
+    uint32_t instance_stride = 0;  // bytes to the same part of the next instance, 0: all instances share it
+    ShaderStage stage = ShaderStage::Vertex;
+};
+
 struct UniformBlockBinding {
     const char* name = nullptr;
     uint32_t binding = 0;
+    // Empty: the whole block from vertex register 0. The "= {}" keeps clang's -Wmissing-field-initializers quiet.
+    std::vector<ConstantRange> constants = {};  // NOLINT(readability-redundant-member-init)
 };
 
 struct VertexAttribute {
@@ -165,6 +182,13 @@ struct Viewport {
     int y = 0;
     int width = 0;
     int height = 0;
+};
+
+// A mode of the screen for exclusive full screen.
+struct DisplayMode {
+    int width = 0;
+    int height = 0;
+    uint32_t refresh_rate = 0;
 };
 
 // Clear color as 0xAARRGGBB, matching the game's existing color values.

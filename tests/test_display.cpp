@@ -18,7 +18,6 @@
 #include "core/background.h"
 #include "core/file.h"
 #include "gfx/border_fill.h"
-#include "gfx/com_ptr.h"
 #include "gfx/device.h"
 #include "gfx/viewport.h"
 #include "platform/window.h"
@@ -38,23 +37,11 @@ bool close_to(float a, float b) {
 }
 
 // Pixel des Bildpuffers als XRGB lesen (nach end_frame).
-bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out, int& w, int& h) {
-    ComPtr<IDirect3DSurface9> back, copy;
-    if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
-    D3DSURFACE_DESC desc;
-    back->GetDesc(&desc);
-    if (FAILED(d->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(),
-                                              nullptr)) ||
-        FAILED(d->GetRenderTargetData(back.get(), copy.get())))
-        return false;
-    D3DLOCKED_RECT lr;
-    if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
-    w = int(desc.Width);
-    h = int(desc.Height);
-    out.resize(size_t(w) * h);
-    for (int y = 0; y < h; ++y)
-        std::memcpy(&out[size_t(y) * w], static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch, size_t(w) * 4);
-    copy->UnlockRect();
+bool read_back(Device& d, std::vector<uint32_t>& out) {
+    std::vector<uint8_t> bgra;
+    if (!d.read_back_buffer(bgra)) return false;
+    out.resize(bgra.size() / 4);
+    std::memcpy(out.data(), bgra.data(), out.size() * 4);
     return true;
 }
 
@@ -114,8 +101,8 @@ NFSU_TEST(display_window_modes) {
     check((GetWindowLongA(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION, "Fenster wieder mit Rahmen (WS_CAPTION)");
     check(d.set_windowed(w.width(), w.height()) && d.width() == 640 && !d.exclusive(),
           "Bildpuffer zurück, nicht exklusiv");
-    D3DDISPLAYMODE m = {};
-    check(d.find_mode(mw, mh, m) && m.Width > 0, "Moduswahl fürs exklusive Vollbild findet einen Modus (ohne Wechsel)");
+    DisplayMode m;
+    check(d.find_mode(mw, mh, m) && m.width > 0, "Moduswahl fürs exklusive Vollbild findet einen Modus (ohne Wechsel)");
 }
 
 // 4. Alt+Enter und 7. Eingaben.
@@ -187,16 +174,18 @@ NFSU_TEST(display_borders) {
     check(ui.x == 320 && ui.y == 60 && ui.w == 1280 && ui.h == 960, "1920x1080: Oberfläche 1280x960 bei (320, 60)");
 
     std::vector<uint32_t> img[2];
-    int iw = 0, ih = 0;
     for (int k = 0; k < 2; ++k) {
         if (!d.begin_frame(0xff000000)) continue;
         // Synthetischer Inhalt: linke Hälfte rot, rechte Hälfte grün, ganz im 4:3-Rechteck.
-        const D3DRECT left = {320, 60, 960, 1020}, right = {960, 60, 1600, 1020};
-        d.get()->Clear(1, &left, D3DCLEAR_TARGET, D3DCOLOR_XRGB(200, 40, 40), 1, 0);
-        d.get()->Clear(1, &right, D3DCLEAR_TARGET, D3DCOLOR_XRGB(40, 200, 40), 1, 0);
+        d.get()->set_scissor_enabled(true);
+        d.get()->set_scissor(320, 60, 640, 960);
+        d.get()->clear(render::ClearPlanes::Color, 0xffc82828);
+        d.get()->set_scissor(960, 60, 640, 960);
+        d.get()->clear(render::ClearPlanes::Color, 0xff28c828);
+        d.get()->set_scissor_enabled(false);
         border.draw(ui, d.width(), d.height(), k == 0);
         d.end_frame();
-        check(read_back(d.get(), img[k], iw, ih) && iw == 1920, "Bild aus dem Bildpuffer gelesen");
+        check(read_back(d, img[k]) && d.width() == 1920, "Bild aus dem Bildpuffer gelesen");
     }
     if (img[0].size() != size_t(1920) * 1080 || img[1].size() != img[0].size()) return;
     auto px = [&](int k, int x, int y) { return img[k][size_t(y) * 1920 + x] & 0xffffff; };
@@ -209,48 +198,7 @@ NFSU_TEST(display_borders) {
     check(px(0, 600, 500) == px(1, 600, 500), "Inhalt mit beiden Randarten gleich");
 }
 
-// 9. Geräteverlust: erzwungener Reset behält Texturen (D3DPOOL_MANAGED) und Bild.
-NFSU_TEST(display_device_reset) {
-    set_background_mode();
-    Window w("nfsu test reset", 256, 256, false);
-    Device d(w.handle(), w.width(), w.height());
-    ComPtr<IDirect3DTexture9> tex;
-    D3DLOCKED_RECT lr;
-    if (FAILED(d.get()->CreateTexture(4, 4, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, tex.put(), nullptr)) ||
-        FAILED(tex->LockRect(0, &lr, nullptr, 0))) {
-        check(false, "Textur anlegen");
-        return;
-    }
-    for (int y = 0; y < 4; ++y)
-        for (int x = 0; x < 4; ++x) static_cast<uint32_t*>(lr.pBits)[y * (lr.Pitch / 4) + x] = 0xff3366cc;
-    tex->UnlockRect(0);
-    auto draw = [&](std::vector<uint32_t>& out) {
-        struct V {
-            float x, y, z, rhw, u, v;
-        };
-        const float s = float(d.width());
-        const V q[4] = {{-0.5f, -0.5f, 0, 1, 0, 0},
-                        {s - 0.5f, -0.5f, 0, 1, 1, 0},
-                        {s - 0.5f, s - 0.5f, 0, 1, 1, 1},
-                        {-0.5f, s - 0.5f, 0, 1, 0, 1}};
-        int ow = 0, oh = 0;
-        if (!d.begin_frame(0xff000000)) return false;
-        d.get()->SetRenderState(D3DRS_LIGHTING, FALSE);
-        d.get()->SetRenderState(D3DRS_ZENABLE, FALSE);
-        d.get()->SetTexture(0, tex.get());
-        d.get()->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-        d.get()->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-        d.get()->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
-        d.get()->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, q, sizeof(V));
-        d.get()->SetTexture(0, nullptr);
-        d.end_frame();
-        return read_back(d.get(), out, ow, oh);
-    };
-    std::vector<uint32_t> a, b;
-    check(draw(a) && (a[128 * 256 + 128] & 0xffffff) == 0x3366cc, "vor dem Reset: Textur im Bild");
-    check(d.set_windowed(256, 256), "erzwungener Reset");
-    check(draw(b) && (b[128 * 256 + 128] & 0xffffff) == 0x3366cc, "nach dem Reset: Textur und Bild erhalten");
-}
+// 9. Geräteverlust: test_render_backend.cpp, render_resize.
 
 #ifdef _WIN32
 // 10a. Taskleisten-Klick auf ein Hintergrundfenster (#3751): Aktivierung und Verkleinern/Wiederherstellen zählen, alles

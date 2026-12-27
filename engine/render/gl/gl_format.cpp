@@ -7,12 +7,6 @@ namespace nfsu::render::gl {
 GlFormatInfo format_info(Format format) {
     GlFormatInfo i;
     switch (format) {
-        case Format::RGBA8:
-            i.internal = GL_RGBA8;
-            i.format = GL_RGBA;
-            i.type = GL_UNSIGNED_BYTE;
-            i.pixel_bytes = 4;
-            break;
         case Format::BGRA8:
         case Format::BGRX8:
             i.internal = GL_RGBA8;

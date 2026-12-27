@@ -14,17 +14,15 @@
 #include "gfx/color.h"
 #include "gfx/gfx_device.h"
 #include "gfx/model.h"
-#include "gfx/world_shaders_fwd.h"
-#if !NFSU_D3D9
-#include "scene/world_pack.h"
-#endif
 #include "scene/city_detail.h"
 #include "scene/world_effects.h"
+#include "scene/world_pack.h"
 #include "scene/world_view.h"
 
 namespace nfsu {
 
 class TextureCache;
+class WorldShaders;
 
 // Eine Ansicht auf die Stadt.
 struct CityView {
@@ -106,12 +104,6 @@ public:
     // wieder die feste Pipeline aktiv (keine Shader, Stufen 1..3 ohne Textur).
     void draw(GfxDevice* device, const TextureCache& textures, const CityView& view);
 
-#if NFSU_D3D9
-    // Bisherige Schnittstelle: Ansicht und Projektion vom Gerät (GetTransform), Spieleransicht vorwärts.
-    // max_distance gilt für den nächsten Punkt des Platzierungsquaders.
-    void draw(GfxDevice* device, const TextureCache& textures, Vec3 eye, float max_distance);
-#endif
-
     // Vor IDirect3DDevice9::Reset aufrufen (Fenstergröße, verlorenes Gerät): gibt das Spiegelziel in
     // D3DPOOL_DEFAULT frei; das nächste draw legt es neu an.
     void release_device_resources();
@@ -172,12 +164,21 @@ private:
         const Mat4* world = nullptr;
         const MeshGroup* group = nullptr;
         const TextureMaterial* material = nullptr;
+        const WorldPack::ModelRange* packed = nullptr;
         uint32_t texture_hash = 0;
+        uint32_t order = 0;     // program, effect and vertex buffer: what costs most to change comes first
+        uint32_t sequence = 0;  // keeps the order of equal ones
         WorldEffect effect = WorldEffect::World;
         uint8_t program = 0;
-        uint8_t bucket = 0xff;
-        uint32_t packed_index_base = 0;
-        uint32_t sequence = 0;  // tie-breaker that keeps the original order after std::sort
+    };
+    // Placements of one group that are drawn in one call.
+    struct Batch {
+        const DrawCommand* first = nullptr;  // and the count - 1 commands behind it
+        uint32_t count = 0;
+        UvOffset uv;
+        uint32_t params = 0;  // place in the arena of the program
+        render::Pipeline* pipeline = nullptr;
+        GfxTexture* texture = nullptr;
     };
     struct CachedGroup {
         const MeshGroup* group = nullptr;
@@ -189,10 +190,7 @@ private:
     struct CachedModel {
         WorldEffect base_effect = WorldEffect::World;
         std::vector<CachedGroup> groups;
-#if !NFSU_D3D9
-        uint8_t bucket = 0xff;
-        uint32_t packed_index_base = 0;
-#endif
+        WorldPack::ModelRange packed;
     };
     struct Lamp {
         LampFlareInput input;
@@ -232,15 +230,15 @@ private:
     void collect_reflected(const CityView& view, const std::vector<int16_t>& ids, const Frustum& frustum, float focal);
     static void sort_opaque(std::vector<DrawCommand>& commands);
     void render_commands(GfxDevice* device, const FrameState& f, WorldPass pass);
+    Batch make_batch(const FrameState& f, WorldPass pass, size_t begin);
+    uint32_t batch_params(const FrameState& f, const Batch& batch);
+    void draw_batches(GfxDevice* device, const FrameState& f);
     void draw_sky(GfxDevice* device, const FrameState& f, const CityView& view);
     size_t draw_lamp_flares(GfxDevice* device, const FrameState& f, int boundary, int mode);
     void draw_lamp_batches(GfxDevice* device, const FrameState& f, const std::vector<city_detail::FlareVertex>& verts,
                            const std::vector<uint32_t>& textures);
     void draw_renderer(GfxDevice* device, const TextureCache& textures, const CityView& view, FrameState& f,
                        const Frustum& frustum, const std::vector<int16_t>& ids, int boundary, float focal);
-#if NFSU_D3D9
-    void restore_fixed_pipeline(GfxDevice* device);
-#endif
     void update_texture_animation(float seconds);
 
     std::unordered_map<uint32_t, std::unique_ptr<Model>> models_;
@@ -260,19 +258,17 @@ private:
     bool sky_found_ = false;
 
     std::unique_ptr<WorldShaders> shaders_;
-#if !NFSU_D3D9
     WorldPack pack_;
-#endif
     std::vector<TextureAnimation> animations_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;  // Texturanimation: Hash -> gezeigter Hash
     std::vector<LampSection> lamp_sections_;
     bool keep_device_resources_ = false;
-    bool reflection_valid_ = false;  // native: reflection target holds a rendered frame
-    uint32_t reflection_frame_ = 0;  // native: throttles the reflection pass to every other frame
+    bool reflection_valid_ = false;  // the reflection target holds this frame
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
     std::vector<DrawItem> items_, reflected_items_;
     std::vector<DrawCommand> commands_;
+    std::vector<Batch> batches_;
     CityDrawStats stats_;
 };
 

@@ -1,9 +1,12 @@
 // Native GLSL version of shaders/worldheadlightreflect.ps.hlsl.
+struct Placement {
+    mat4 clip;
+    mat4 lamp_clip;
+};
 layout(std140) uniform HeadlightTransform {
     vec4 uv_shift;
     vec4 light_color;
-    mat4 clip[8];
-    mat4 lamp_clip[8];
+    Placement at[8];
 } headlight;
 uniform sampler2D s0;
 uniform sampler2D s1;

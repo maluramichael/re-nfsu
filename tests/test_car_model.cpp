@@ -24,13 +24,13 @@
 #include "gfx/car_skin.h"
 #include "gfx/color.h"
 #include "gfx/device.h"
+#include "gfx/draw_helpers.h"
 #include "gfx/model.h"
-#if !NFSU_D3D9
-#include "gfx/native_render.h"
-#endif
 #include "gfx/texture_cache.h"
 #include "platform/window.h"
 #include "scene/car_model.h"
+#include "shaders/probe_ps.h"
+#include "shaders/probe_vs.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -50,17 +50,9 @@ const CarCatalog& catalog(const std::string& game) {
     return c;
 }
 
-#if !NFSU_D3D9
 void draw_wall(render::Device& device, const Mat4& view, const Mat4& projection, const Vec3 wall[4]) {
-    static const char* const kVs = R"GLSL(
-layout(std140) uniform OverlayParams { mat4 clip; };
-in vec4 a_position;
-void main() { gl_Position = render_to_clip(vec4(a_position.xyz, 1.0) * clip); }
-)GLSL";
-    static const char* const kFs = R"GLSL(
-void main() { render_out(vec4(0.0, 0.0, 0.0, 1.0)); }
-)GLSL";
-    auto program = gfx::make_program(device, kVs, kFs, {{"a_position", 0}}, {{"OverlayParams", 0}});
+    auto program =
+        gfx::make_program(device, g_probe_vs, g_probe_ps, {{{"a_position", 0}}, {{"ProbeTransform", 0}}, {}});
     render::VertexLayout layout({{0, 0, 0, 3, render::AttributeType::Float, false, 0}}, {{0, sizeof(Vec3)}});
     render::PipelineDesc pd;
     pd.program = program.get();
@@ -80,7 +72,6 @@ void main() { render_out(vec4(0.0, 0.0, 0.0, 1.0)); }
     device.draw_immediate(render::PrimitiveTopology::TriangleStrip, 4, wall, sizeof(Vec3));
     device.restore_state(saved);
 }
-#endif
 
 }  // namespace
 
@@ -592,16 +583,7 @@ NFSU_TEST(gfx_visible_share) {
             if (!device.begin_frame(0xff000000)) return -1.0f;
             // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
             const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
-#if NFSU_D3D9
-            setup_fixed_function(d3d);
-            d3d->SetRenderState(D3DRS_LIGHTING, FALSE);
-            d3d->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&view));
-            d3d->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&projection));
-            d3d->SetFVF(D3DFVF_XYZ);
-            d3d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, wall, sizeof(Vec3));
-#else
             draw_wall(*d3d, view, projection, wall);
-#endif
             s = visible_share(d3d, view, projection, {{0, 0, 0}, 1.5f, 1.0f});
             device.end_frame();
             if (done(s)) break;

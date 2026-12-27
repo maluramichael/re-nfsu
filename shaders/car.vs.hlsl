@@ -21,7 +21,6 @@ float4 Exponents : register(c25);   // x: Glanz, y: Umgebung
 struct Vertex {
     float4 pos : POSITION;
     float4 nrm : NORMAL;
-    float4 unused : COLOR0;
     float4 uv : TEXCOORD0;
 };
 

@@ -7,14 +7,9 @@
 
 #include "core/math.h"
 #include "gfx/gfx_device.h"
+#include "gfx/sprite.h"
 #include "gfx/viewport.h"
-#if NFSU_D3D9
-#include <d3d9.h>
-#include "gfx/com_ptr.h"
-#else
-#include "gfx/native_sprite.h"
 #include "render/device.h"
-#endif
 
 namespace nfsu {
 
@@ -59,11 +54,6 @@ public:
 private:
     bool ensure_target(GfxDevice* device);
 
-#if NFSU_D3D9
-    ComPtr<IDirect3DTexture9> texture_;
-    ComPtr<IDirect3DSurface9> surface_, depth_, old_target_, old_depth_;
-    D3DVIEWPORT9 old_viewport_ = {};
-#else
     std::unique_ptr<render::Texture> texture_;
     std::unique_ptr<render::Texture> depth_;
     std::unique_ptr<render::RenderTarget> target_;
@@ -72,7 +62,6 @@ private:
     mutable std::unique_ptr<gfx::SpriteRenderer> composite_sprite_;
     render::StateSnapshot saved_{};
     bool saved_valid_ = false;
-#endif
     bool failed_ = false;
 };
 

@@ -37,13 +37,13 @@ Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb
 | Fehlerfenster | `platform/error_box_win32.cpp` | `platform/error_box_sdl.cpp` |
 | Videoaufnahme | `re::VideoRecorder` aus anvil (CreateProcess) | `re::VideoRecorder` aus anvil (popen, ffmpeg per Pipe) |
 | Text of the internal menu and the autopilot display | `platform/text_bitmap_win32.cpp` (GDI) | `platform/text_bitmap_mac.cpp` (Core Text) |
-| Grafik | Direct3D 9 | nativer OpenGL-Renderer (`engine/render/`) |
+| Grafik | Direct3D 9 (`engine/render/d3d9`) | OpenGL 4.1 (`engine/render/gl`) |
 
-Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Renderer-Schnittstellen (`engine/render/` bzw. Direct3D 9).
+Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Renderer-Schnittstelle (`engine/render/device.h`).
 
-## Graphics: native renderer
+## Graphics
 
-The renderer is selected separately from the platform with `NFSU_RENDERER=AUTO|D3D9|OPENGL`. Windows defaults to Direct3D 9 (`D3D9`, XP toolset `v141_xp`); macOS and Linux default to the native OpenGL 4.1 Core renderer (`OPENGL`). `D3D9` is rejected on macOS/Linux, and `OPENGL` is not enabled on Windows yet. Shaders live in `shaders/*.hlsl` for Direct3D 9 and `shaders/gl/*.glsl` for OpenGL.
+macOS draws with the OpenGL 4.1 backend. How the renderer is built and which rules a backend keeps: [render-backends.md](render-backends.md).
 
 ### Measured frame times
 

@@ -14,9 +14,7 @@
 namespace nfsu {
 class TextureCache;
 namespace gfx {
-#if !NFSU_D3D9
 class SpriteRenderer;
-#endif
 }  // namespace gfx
 }  // namespace nfsu
 
@@ -47,13 +45,11 @@ std::optional<TextBox> text_box(const PackagePlayer& player, int object, const s
 class FengRenderer {
 public:
     explicit FengRenderer(GfxDevice* device);
-#if !NFSU_D3D9
     ~FengRenderer();
     FengRenderer(const FengRenderer&) = delete;
     FengRenderer& operator=(const FengRenderer&) = delete;
     FengRenderer(FengRenderer&&) = delete;
     FengRenderer& operator=(FengRenderer&&) = delete;
-#endif
 
     void draw(const PackagePlayer& player, const FengAssets& assets, const ScreenRect& screen);
     // A single picture with its top left corner at (x, y) of the menu screen (origin in the middle).
@@ -63,9 +59,7 @@ private:
     void draw_items(const std::vector<detail::DrawItem>& items, const ScreenRect& screen);
 
     GfxDevice* device_;
-#if !NFSU_D3D9
     std::unique_ptr<gfx::SpriteRenderer> sprite_;
-#endif
 };
 
 }  // namespace nfsu::frontend

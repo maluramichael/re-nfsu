@@ -17,12 +17,10 @@
 #include "core/math.h"
 #include "fx/lamp_flares.h"
 #include "fx/particle_system.h"
+#include "gfx/draw_helpers.h"
 #include "gfx/gfx_device.h"
 #include "gfx/texture_cache.h"
-#if !NFSU_D3D9
-#include "gfx/native_render.h"
 #include "render/device.h"
-#endif
 
 namespace nfsu {
 class ShaderProgram;
@@ -46,10 +44,6 @@ private:
     // Particles always blend (0x40488e), flares only if their texture record says so.
     enum class Blending : uint8_t { FromTexture, Always };
     void init_backend(GfxDevice* device);
-#if NFSU_D3D9
-    void bind_texture(IDirect3DDevice9* device, uint32_t hash, Blending blending);
-    std::unique_ptr<ShaderProgram> shader_;
-#else
     render::Pipeline* pipeline_for(bool blend_enabled, bool additive, bool alpha_test);
     void bind_texture(render::Device* device, uint32_t hash, Blending blending);
     std::unique_ptr<render::Program> program_;
@@ -58,7 +52,6 @@ private:
     render::VertexLayout layout_;
     render::SamplerDesc sampler_;
     std::array<std::vector<ParticleVertex>, 3> flare_vertices_;
-#endif
     TextureCache textures_;
     std::unordered_map<uint32_t, TextureMaterial> materials_;
     std::vector<uint16_t> indices_;

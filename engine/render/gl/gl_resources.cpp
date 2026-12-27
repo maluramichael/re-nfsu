@@ -62,9 +62,7 @@ void read_level_into(const std::shared_ptr<GlState>& state, const LevelImage& im
     state->bind_read_fbo(prev_read);
     state->api().glDeleteFramebuffers(1, &fbo);
     state->forget_fbo(fbo);
-    if (image.format == Format::RGBA8) {
-        std::memcpy(out, rgba.data(), rgba.size());
-    } else if (image.format == Format::BGRA8 || image.format == Format::BGRX8) {
+    if (image.format == Format::BGRA8 || image.format == Format::BGRX8) {
         uint8_t* dst = static_cast<uint8_t*>(out);
         for (size_t i = 0; i < pixels; ++i) {
             dst[i * 4 + 0] = rgba[i * 4 + 2];

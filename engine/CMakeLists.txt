@@ -2,7 +2,7 @@
 file(GLOB_RECURSE NFSU_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 
 # Je Teil und Plattform eine Datei (file_win32.cpp / file_posix.cpp, window_win32.cpp / window_sdl.cpp, ...): der
-# Glob nimmt die der Zielplattform (docs/macos.md). Rendererdateien wählt der Renderer, nicht die Plattform.
+# Glob nimmt die der Zielplattform (docs/macos.md).
 if(WIN32)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(posix|sdl|mac|linux)\\.(cpp|h)$")
 elseif(APPLE)
@@ -10,24 +10,19 @@ elseif(APPLE)
 else()
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_(win32|dsound|mac)\\.(cpp|h)$")
 endif()
-if(NFSU_RENDERER_RESOLVED STREQUAL "D3D9")
-  # Renderer files: shared translation units call the selected backend implementation (*_d3d9.cpp).
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_gl\\.(cpp|h)$")
+# Backends of the renderer (engine/render/device.h): Direct3D 9 on Windows, OpenGL everywhere else.
+if(WIN32)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/gl/")
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx/native_(render|sprite)\\.(cpp|h)$")
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/scene/world_pack\\.(cpp|h)$")
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/platform/gl_context_sdl\\.(cpp|h)$")
 else()
-  # Native renderer (OpenGL): D3D9-only helpers are out.
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "_d3d9\\.(cpp|h)$")
-  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/gfx/shader\\.(cpp|h)$")
+  list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/d3d9/")
 endif()
 
-if(NFSU_RENDERER_RESOLVED STREQUAL "D3D9")
-  # Shader: shaders/<name>.vs.hlsl und shaders/<name>.ps.hlsl werden beim Bauen mit fxc aus dem Windows 10 SDK
-  # zu Bytecode-Headern (vs_2_0 / ps_2_0, Einstieg main) übersetzt: <build>/shaders/<name>_vs.h mit
-  # "const BYTE g_<name>_vs[]". Zur Laufzeit braucht es damit weder D3DX noch einen Compiler (XP-tauglich).
-  # fxc kann kein ps_1_x mehr; vs_2_0/ps_2_0 laufen auf jeder DirectX-9-Karte mit Shader Model 2 (XP-Testrechner: GeForce 7800).
+# Shaders: shaders/gl/<name>.<vs|ps>.glsl for OpenGL, shaders/<name>.<vs|ps>.hlsl for Direct3D 9. Both end up in
+# <build>/shaders/<name>_<stage>.h as render::ShaderCode g_<name>_<stage>, so a drawing module names one shader and the
+# backend takes its language. HLSL is compiled here with fxc from the Windows 10 SDK (vs_2_0 / ps_2_0, entry main):
+# at run time neither D3DX nor a compiler is needed, which suits XP. fxc knows no ps_1_x any more; shader model 2 runs on
+# every DirectX 9 card that has it (XP test machine: GeForce 7800).
+if(WIN32)
   find_program(NFSU_FXC fxc
     HINTS "C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x86"
     PATHS "C:/Program Files (x86)/Windows Kits/10/bin"
@@ -35,55 +30,46 @@ if(NFSU_RENDERER_RESOLVED STREQUAL "D3D9")
   if(NOT NFSU_FXC)
     message(FATAL_ERROR "fxc.exe nicht gefunden (Windows 10 SDK)")
   endif()
-  file(GLOB NFSU_SHADER_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*.hlsl)
-  set(NFSU_SHADER_HEADERS)
-  foreach(src ${NFSU_SHADER_SOURCES})
-    get_filename_component(file ${src} NAME)                 # car.vs.hlsl
-    string(REGEX MATCH "^(.+)\\.(vs|ps)\\.hlsl$" ok ${file})
-    if(NOT ok)
-      message(FATAL_ERROR "Shader ${file}: Name muss <name>.vs.hlsl oder <name>.ps.hlsl sein")
-    endif()
-    set(name ${CMAKE_MATCH_1})
-    set(stage ${CMAKE_MATCH_2})
-    set(out ${CMAKE_BINARY_DIR}/shaders/${name}_${stage}.h)
-    add_custom_command(OUTPUT ${out}
-      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/shaders
-      COMMAND ${NFSU_FXC} /nologo /O3 /T ${stage}_2_0 /E main /Vn g_${name}_${stage} /Fh ${out} ${src}
-      DEPENDS ${src} ${CMAKE_SOURCE_DIR}/shaders/common.hlsli
-      COMMENT "fxc ${file}" VERBATIM)
-    list(APPEND NFSU_SHADER_HEADERS ${out})
-  endforeach()
-else()
-  # Native renderer (OpenGL): dieselben Namen und Felder, aber GLSL-Text aus shaders/gl/ statt Bytecode.
-  file(GLOB NFSU_SHADER_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/gl/*.glsl)
-  set(NFSU_SHADER_HEADERS)
-  foreach(src ${NFSU_SHADER_SOURCES})
-    get_filename_component(file ${src} NAME)                 # car.vs.glsl
-    string(REGEX MATCH "^(.+)\\.(vs|ps)\\.glsl$" ok ${file})
-    if(NOT ok)
-      message(FATAL_ERROR "Shader ${file}: Name muss <name>.vs.glsl oder <name>.ps.glsl sein")
-    endif()
-    set(name ${CMAKE_MATCH_1})
-    set(stage ${CMAKE_MATCH_2})
-    set(out ${CMAKE_BINARY_DIR}/shaders/${name}_${stage}.h)
-    add_custom_command(OUTPUT ${out}
-      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/shaders
-      COMMAND ${CMAKE_COMMAND} -DIN=${src} -DOUT=${out} -DNAME=g_${name}_${stage} -P ${CMAKE_SOURCE_DIR}/tools/embed-glsl.cmake
-      DEPENDS ${src} ${CMAKE_SOURCE_DIR}/tools/embed-glsl.cmake
-      COMMENT "glsl ${file}" VERBATIM)
-    list(APPEND NFSU_SHADER_HEADERS ${out})
-  endforeach()
+endif()
+file(GLOB NFSU_SHADER_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/gl/*.glsl)
+file(GLOB NFSU_HLSL_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*.hlsl)
+set(NFSU_SHADER_HEADERS)
+foreach(src ${NFSU_SHADER_SOURCES})
+  get_filename_component(file ${src} NAME)                 # car.vs.glsl
+  string(REGEX MATCH "^(.+)\\.(vs|ps)\\.glsl$" ok ${file})
+  if(NOT ok)
+    message(FATAL_ERROR "Shader ${file}: Name muss <name>.vs.glsl oder <name>.ps.glsl sein")
+  endif()
+  set(name ${CMAKE_MATCH_1})
+  set(stage ${CMAKE_MATCH_2})
+  set(out ${CMAKE_BINARY_DIR}/shaders/${name}_${stage}.h)
+  set(hlsl ${CMAKE_SOURCE_DIR}/shaders/${name}.${stage}.hlsl)
+  set(bytecode)
+  list(REMOVE_ITEM NFSU_HLSL_SOURCES ${hlsl})
+  if(WIN32 AND EXISTS ${hlsl})
+    set(bytecode ${CMAKE_BINARY_DIR}/shaders/d3d9/${name}_${stage}.h)
+    add_custom_command(OUTPUT ${bytecode}
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/shaders/d3d9
+      COMMAND ${NFSU_FXC} /nologo /O3 /T ${stage}_2_0 /E main /Vn g_${name}_${stage}_d3d9 /Fh ${bytecode} ${hlsl}
+      DEPENDS ${hlsl} ${CMAKE_SOURCE_DIR}/shaders/common.hlsli
+      COMMENT "fxc ${name}.${stage}.hlsl" VERBATIM)
+  endif()
+  add_custom_command(OUTPUT ${out}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/shaders
+    COMMAND ${CMAKE_COMMAND} -DIN=${src} -DOUT=${out} -DNAME=${name}_${stage} -DBYTECODE=${bytecode}
+            -P ${CMAKE_SOURCE_DIR}/tools/embed-shader.cmake
+    DEPENDS ${src} ${bytecode} ${CMAKE_SOURCE_DIR}/tools/embed-shader.cmake
+    COMMENT "glsl ${file}" VERBATIM)
+  list(APPEND NFSU_SHADER_HEADERS ${out} ${bytecode})
+endforeach()
+if(NFSU_HLSL_SOURCES)
+  message(FATAL_ERROR "Shaders without a partner in shaders/gl: ${NFSU_HLSL_SOURCES}")
 endif()
 
 # Eigenes Ziel für die erzeugten Shader-Header: tools/check.py braucht sie schon beim Lint.
 add_custom_target(nfsu_shaders DEPENDS ${NFSU_SHADER_HEADERS})
 add_library(nfsu_engine STATIC ${NFSU_ENGINE_SOURCES} ${NFSU_SHADER_HEADERS})
 target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_BINARY_DIR})
-if(NFSU_RENDERER_RESOLVED STREQUAL "D3D9")
-  target_compile_definitions(nfsu_engine PUBLIC NFSU_D3D9=1 NFSU_OPENGL=0)
-else()
-  target_compile_definitions(nfsu_engine PUBLIC NFSU_D3D9=0 NFSU_OPENGL=1)
-endif()
 if(WIN32)
   # dsound: Tonausgabe (engine/audio/device_dsound.cpp), dsound.lib aus dem Windows SDK 7.1A, XP-tauglich.
   # ws2_32: UDP socket (engine/platform/udp_socket_win32.cpp).
@@ -94,7 +80,7 @@ else()
     target_link_libraries(nfsu_engine PUBLIC "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
   endif()
 endif()
-if(NFSU_RENDERER_RESOLVED STREQUAL "OPENGL")
+if(NOT WIN32)
   if(APPLE)
     target_link_libraries(nfsu_engine PUBLIC "-framework OpenGL")
   else()
@@ -102,4 +88,4 @@ if(NFSU_RENDERER_RESOLVED STREQUAL "OPENGL")
     target_link_libraries(nfsu_engine PUBLIC OpenGL::GL)
   endif()
 endif()
-# D3D9: d3d9.dll wird zur Laufzeit geladen (gfx/device.cpp), deshalb kein d3d9.lib.
+# d3d9.dll wird zur Laufzeit geladen (render/d3d9/d3d9_device.cpp), deshalb kein d3d9.lib.

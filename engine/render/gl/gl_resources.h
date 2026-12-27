@@ -138,7 +138,7 @@ private:
 
 class GlShader final : public Shader {
 public:
-    GlShader(ShaderStage stage, const char* source, const std::shared_ptr<GlState>& state);
+    GlShader(ShaderStage stage, const ShaderCode& code, const std::shared_ptr<GlState>& state);
     ~GlShader() override;
     GlShader(const GlShader&) = delete;
     GlShader& operator=(const GlShader&) = delete;

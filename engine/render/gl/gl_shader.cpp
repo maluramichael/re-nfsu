@@ -18,7 +18,7 @@ constexpr GLuint kInvalidIndex = 0xFFFFFFFFu;
 
 std::string build_source(ShaderStage stage, const char* source) {
     std::string out = "#version 330 core\n";
-    out += reinterpret_cast<const char*>(stage == ShaderStage::Vertex ? g_prelude_vs : g_prelude_ps);
+    out += stage == ShaderStage::Vertex ? g_prelude_vs.glsl : g_prelude_ps.glsl;
     out += "\n#line 1\n";
     out += source ? source : "";
     out += "\n";
@@ -49,12 +49,12 @@ std::string program_log(const GlState& state, GLuint id) {
 
 }  // namespace
 
-GlShader::GlShader(ShaderStage stage, const char* source, const std::shared_ptr<GlState>& state)
+GlShader::GlShader(ShaderStage stage, const ShaderCode& code, const std::shared_ptr<GlState>& state)
     : state_(state), stage_(stage) {
     const GlApi& gl = state_->api();
     id_ = gl.glCreateShader(stage == ShaderStage::Vertex ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
     if (!id_) throw std::runtime_error("Shader-Objekt nicht anlegbar");
-    const std::string text = build_source(stage, source);
+    const std::string text = build_source(stage, code.glsl);
     const char* ptr = text.c_str();
     const GLint len = GLint(text.size());
     gl.glShaderSource(id_, 1, &ptr, &len);

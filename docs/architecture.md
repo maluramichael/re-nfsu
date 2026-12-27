@@ -1,6 +1,6 @@
 # Architecture
 
-re-nfsu is a static engine library (`engine/`) with a few small programs on top of it. Everything is C++17, built for Windows XP (`v141_xp`, Win32), Direct3D 9, no third-party libraries.
+re-nfsu is a static engine library (`engine/`) with a few small programs on top of it. Everything is C++17, built for Windows XP (`v141_xp`, Win32), Direct3D 9 on Windows and OpenGL elsewhere, no third-party libraries on Windows.
 
 ## Programs
 
@@ -27,7 +27,8 @@ A module only includes modules from the layers below it, or the ones named in it
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, config (bindings), core |
 | Simulation | `engine/netrace` | A race between games: messages, common clock, places by the host; drives a `RaceSimulation` ([module-net.md](module-net.md#the-race)). `engine/game` knows nothing of the network | game, physics, net, core |
-| Drawing | `engine/gfx` | Direct3D 9 device, shaders, textures, car materials, UI rectangle | assets, core, anvil (scaling) |
+| Renderer | `engine/render` | the interface to the graphics card and its backends, Direct3D 9 and OpenGL ([render-backends.md](render-backends.md)) | core, platform |
+| Drawing | `engine/gfx` | shaders, textures, car materials, sprites, UI rectangle | render, assets, core, anvil (scaling) |
 | Drawing | `engine/fx` | Particles, flares, speed blur | gfx, physics, assets, core |
 | Drawing | `engine/scene` | City streaming, car models, cameras | gfx, fx, physics, platform, assets, core |
 | Interface | `engine/frontend` | The original menu packages (FEng), fonts, language, menu flow, options screens, pause menu, result pages | gfx, game, platform, assets, config, core |

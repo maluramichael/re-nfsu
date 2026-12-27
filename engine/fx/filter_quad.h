@@ -17,6 +17,12 @@ struct FilterVertex {
 static_assert(sizeof(FilterVertex) == 0x30, "Eckenlayout wie im Spiel (Schrittweite 0x30)");
 
 using FilterQuad = std::array<FilterVertex, 4>;
+using FilterWeights = std::array<float, 16>;  // four taps, each red, green, blue, alpha
+
+struct FilterPass {
+    FilterWeights weights;
+    FilterQuad quad;
+};
 
 // Grundviereck: alle vier Abgriffe mit uv (0,0), (1,0), (1,1), (0,1) (0x40d6e0, 0x40d370 vor den Versätzen).
 FilterQuad base_filter_quad();

@@ -38,19 +38,13 @@ private:
         float x, y, z;
         uint32_t color;
     };
-#if NFSU_D3D9
-    static void draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Window& window);
-#else
     void draw_visible(GfxDevice* device, const std::vector<Vertex>& visible, const Window& window) const;
     struct NativeResources;
     struct NativeResourcesDeleter {
         void operator()(NativeResources* resources) const;
     };
-#endif
     std::vector<Vertex> lines_;
-#if !NFSU_D3D9
     mutable std::unique_ptr<NativeResources, NativeResourcesDeleter> native_;
-#endif
 };
 
 }  // namespace nfsu::app

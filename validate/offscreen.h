@@ -1,6 +1,6 @@
 #pragma once
-// D3D9 ohne sichtbares Fenster: verstecktes Fenster als Geräteträger, Zeichnen in den Bildpuffer ohne Present,
-// danach Auslesen über GetRenderTargetData. Kein Vsync, kein Fokus, mehrere Instanzen stören sich nicht.
+// Zeichnen ohne sichtbares Fenster: verstecktes Fenster als Geräteträger, Zeichnen in den Bildpuffer ohne Present,
+// danach Auslesen. Kein Vsync, kein Fokus, mehrere Instanzen stören sich nicht.
 #include <windows.h>
 
 #include <cstdint>
@@ -36,7 +36,7 @@ class Offscreen {
 public:
     Offscreen(int width, int height);
 
-    IDirect3DDevice9* d3d() const { return device_->get(); }
+    GfxDevice* gfx() const { return device_->get(); }
     int width() const { return width_; }
     int height() const { return height_; }
 

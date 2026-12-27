@@ -127,22 +127,18 @@ private:
 class TrackMapRenderer {
 public:
     explicit TrackMapRenderer(GfxDevice* device);
-#if !NFSU_D3D9
     ~TrackMapRenderer();
     TrackMapRenderer(const TrackMapRenderer&) = delete;
     TrackMapRenderer& operator=(const TrackMapRenderer&) = delete;
     TrackMapRenderer(TrackMapRenderer&&) = delete;
     TrackMapRenderer& operator=(TrackMapRenderer&&) = delete;
-#endif
     void draw(const TrackMapView& view, const HudState& state, const TextureCache& textures, uint32_t map_texture,
               const ScreenRect& screen);
 
 private:
     GfxDevice* device_;
-#if !NFSU_D3D9
     struct NativeState;
     std::unique_ptr<NativeState> native_;
-#endif
 };
 
 }  // namespace nfsu::hud

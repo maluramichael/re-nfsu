@@ -11,9 +11,6 @@
 #include "check.h"
 #include "core/background.h"
 #include "core/file.h"
-#if NFSU_D3D9
-#include "gfx/com_ptr.h"
-#endif
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "gfx/texture_cache.h"
@@ -41,25 +38,6 @@ Mat4 car_at(Vec3 position, Vec3 forward) {
     return m;
 }
 
-#if NFSU_D3D9
-bool read_back(IDirect3DDevice9* d, std::vector<uint32_t>& out, UINT width, UINT height) {
-    ComPtr<IDirect3DSurface9> back, copy;
-    if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put()))) return false;
-    D3DSURFACE_DESC desc;
-    back->GetDesc(&desc);
-    if (desc.Width != width || desc.Height != height ||
-        FAILED(d->CreateOffscreenPlainSurface(width, height, desc.Format, D3DPOOL_SYSTEMMEM, copy.put(), nullptr)) ||
-        FAILED(d->GetRenderTargetData(back.get(), copy.get())))
-        return false;
-    D3DLOCKED_RECT lr;
-    if (FAILED(copy->LockRect(&lr, nullptr, D3DLOCK_READONLY))) return false;
-    out.resize(size_t(width) * height);
-    for (UINT y = 0; y < height; ++y)
-        std::memcpy(&out[size_t(y) * width], static_cast<const uint8_t*>(lr.pBits) + size_t(y) * lr.Pitch, width * 4);
-    copy->UnlockRect();
-    return true;
-}
-#else
 bool read_back(GfxDevice* d, std::vector<uint32_t>& out, UINT width, UINT height) {
     std::vector<uint8_t> bgra;
     if (!d->read_back_buffer(bgra) || bgra.size() != size_t(width) * size_t(height) * 4) return false;
@@ -67,7 +45,6 @@ bool read_back(GfxDevice* d, std::vector<uint32_t>& out, UINT width, UINT height
     std::memcpy(out.data(), bgra.data(), bgra.size());
     return true;
 }
-#endif
 
 // Track 1001 from a route node, the player looking along the route, on a 640 x 480 picture.
 struct Stage {
@@ -101,9 +78,6 @@ struct Stage {
         GfxDevice* d3d = device.get();
         window.pump_messages();
         if (!device.begin_frame(kBackground)) return {};
-#if NFSU_D3D9
-        setup_fixed_function(d3d);
-#endif
         if (mirror.begin(d3d)) {
             CityView view;
             view.eye = rear_view_eye(player);
@@ -134,18 +108,11 @@ struct Stage {
             mirror.finish(d3d, textures);
         }
         mirror.composite(d3d, full_screen(640, 480));
-#if NFSU_D3D9
-        d3d->EndScene();
-#else
         device.end_frame();
-#endif
         std::vector<uint32_t> out;
         if (!read_back(d3d, out, 640, 480)) out.clear();
         const char* dir = std::getenv("NFSU_SHOT_DIR");
         if (behind && dir && *dir) device.save_screenshot(path_join(dir, "rear_view.bmp"));
-#if NFSU_D3D9
-        d3d->Present(nullptr, nullptr, nullptr, nullptr);
-#endif
         return out;
     }
 };

@@ -3,7 +3,6 @@
 // Nebel gibt es nicht: das PC-Spiel schaltet ihn nie ein (0x408bb0 setzt FOGENABLE 0, Caliko06 render_pc.md).
 struct Corner {
     float4 clip : POSITION;
-    float4 unused : COLOR0;
     float2 tap[4] : TEXCOORD0;
 };
 

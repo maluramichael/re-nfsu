@@ -10,15 +10,6 @@
 namespace nfsu::test {
 
 NFSU_TEST(gfx_no_device_only) {
-#if NFSU_D3D9
-    check(is_no_device(D3DERR_NOTAVAILABLE) && is_no_device(D3DERR_DEVICELOST),
-          "0x8876086A und 0x88760868: kein Gerät");
-    check(!is_no_device(D3DERR_INVALIDCALL) && !is_no_device(D3DERR_OUTOFVIDEOMEMORY) && !is_no_device(E_FAIL),
-          "jeder andere HRESULT bleibt ein Fehler");
-#else
-    check(true, "kein Direct3D-9-Gerät mit diesem Renderer");
-#endif
-
     // So schreibt anvils src/test_main.cpp die Datei.
     const std::string before =
         "{\n  \"cases\": {\n    \"a\": true,\n    \"b\": false,\n    \"c\": true\n  },\n  \"skipped\": [\n  ]\n}\n";
@@ -42,7 +33,7 @@ NFSU_TEST(gfx_cmdline_filter_detection) {
           "empty third argument followed by another argument is no filter");
 }
 
-#if NFSU_D3D9
+#ifdef _WIN32
 // Gerät ohne Rastern für unbeaufsichtigte Läufe (#3741). NFSU_SOFTWARE_DEVICE tut so, als gäbe die Grafikkarte nichts
 // her.
 NFSU_TEST(gfx_null_device_for_unseen_runs) {

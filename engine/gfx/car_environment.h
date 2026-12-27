@@ -9,17 +9,12 @@
 //    (RenderFrameMain 0x409580, Schleife 0x40967c..0x40975d). Wer die Welt zeichnet, liefert der Aufrufer.
 #include <functional>
 
+#include <array>
+#include <memory>
 #include "core/math.h"
 #include "gfx/gfx_device.h"
 #include "platform/os.h"
-#if NFSU_D3D9
-#include <d3d9.h>
-#include "gfx/com_ptr.h"
-#else
-#include <array>
-#include <memory>
 #include "render/device.h"
-#endif
 
 namespace nfsu {
 
@@ -46,14 +41,9 @@ public:
     static Mat4 face_projection();
 
 private:
-#if NFSU_D3D9
-    ComPtr<IDirect3DCubeTexture9> cube_;
-    ComPtr<IDirect3DSurface9> depth_;
-#else
     std::unique_ptr<render::CubeTexture> cube_;
     std::unique_ptr<render::Texture> depth_;
     std::array<std::unique_ptr<render::RenderTarget>, 6> face_targets_;
-#endif
     UINT edge_;
 };
 

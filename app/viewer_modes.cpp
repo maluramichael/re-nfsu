@@ -93,9 +93,6 @@ void TrackViewer::draw() {
         environment_->render(
             d3d, view.eye, view.view,
             [&](const Mat4& v, const Mat4& p, int) {
-#if NFSU_D3D9
-                setup_fixed_function(d3d);
-#endif
                 CityView face = view;
                 face.view = v;
                 face.projection = p;
@@ -108,9 +105,6 @@ void TrackViewer::draw() {
             },
             clear_color());
         scene.environment = environment_.get();
-#if NFSU_D3D9
-        setup_fixed_function(d3d);
-#endif
     }
     const CarPose pose = car_pose_at(car_world_);
     view.draw_reflected_cars = [&](GfxDevice* d) {
@@ -122,11 +116,6 @@ void TrackViewer::draw() {
     };
     view.draw_cars = [&](GfxDevice* d) { car_->draw(d, textures_, scene, pose); };
     city_->draw(d3d, textures_, view);
-#if NFSU_D3D9
-    d3d->SetVertexShader(nullptr);
-    d3d->SetPixelShader(nullptr);
-    setup_fixed_function(d3d);
-#endif
     if (walls_) walls_->draw(d3d, {view.view, view.projection, camera_.position, 150.0f});
 }
 

@@ -18,14 +18,10 @@
 #include "gfx/car_environment.h"
 #include "gfx/car_mesh.h"
 #include "gfx/car_skin.h"
-#if NFSU_D3D9
-#include "gfx/shader.h"
-#else
-#include "gfx/native_render.h"
-#include "platform/os.h"
-#endif
+#include "gfx/draw_helpers.h"
 #include "gfx/texture_cache.h"
 #include "physics/ground.h"
+#include "platform/os.h"
 
 namespace nfsu {
 namespace {
@@ -826,12 +822,7 @@ CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly&
       shadow_texture_(assembly.shadow_texture),
       shadow_texture_front_end_(assembly.shadow_texture_front_end),
       neon_(assembly.neon),
-      wheel_mounts_(assembly.wheel_mounts)
-#if NFSU_D3D9
-      ,
-      program_(make_car_program(device))
-#endif
-{
+      wheel_mounts_(assembly.wheel_mounts) {
     textures.add_all(assembly.textures);
     for (const Solid& s : assembly.solids) meshes_.push_back(std::make_unique<CarMesh>(device, s));
     for (const CarPiece& p : assembly.pieces) pieces_.push_back({meshes_.at(p.solid).get(), p});
@@ -840,19 +831,7 @@ CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly&
 
 CarModel::~CarModel() = default;
 
-#if NFSU_D3D9
-void CarModel::draw(IDirect3DDevice9* device, const TextureCache& textures, const Mat4& world) const {
-    CarPose pose;
-    pose.body = world;
-    draw(device, textures, CarScene::from_device(device), pose);
-}
-#endif
-
 void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const {
-#if NFSU_D3D9
-    device->SetTransform(D3DTS_VIEW, reinterpret_cast<const D3DMATRIX*>(&scene.view));
-    device->SetTransform(D3DTS_PROJECTION, reinterpret_cast<const D3DMATRIX*>(&scene.projection));
-#endif
     if (scene.shadow) draw_shadow(device, textures, scene, pose);
 
     // Lichtaufbau einmal je Auto in der Welt (PathB 0x542e40), dann je Teil in dessen Raum (0x542400, 0x542c20).
@@ -879,21 +858,15 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
         p.rig.local_eye = local_eye_position(frame, eye);
         p.reflections = scene.environment != nullptr;
     }
-#if NFSU_D3D9
-    begin_car_pass(device, *program_, scene.environment ? scene.environment->texture() : nullptr);
-#else
     const render::StateSnapshot saved = device->save_state();
     begin_car_pass(device, scene.environment ? scene.environment->texture() : nullptr);
-#endif
     // Undurchsichtig vor durchsichtig (eigene Reihenfolge; die Warteschlange des Spiels sortiert nach Effekt und
     // Textur).
     for (bool translucent : {false, true})
         for (size_t i = 0; i < pieces_.size(); ++i)
             pieces_[i].mesh->draw(device, textures, params_[i], pieces_[i].info.looks, translucent);
     end_car_pass(device);
-#if !NFSU_D3D9
     device->restore_state(saved);
-#endif
 }
 
 void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, const CarScene& scene,
