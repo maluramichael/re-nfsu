@@ -39,23 +39,31 @@ void project(const std::vector<Vec3>& points, Vec3 axis, float& lo, float& hi) {
     }
 }
 
-// false if the axis separates the two
-bool test_axis(const ConvexHull& a, const ConvexHull& b, Vec3 axis, Vec3 up, HullPush& best) {
-    const float len = length(axis);
-    if (len < 1e-4f) return true;
-    axis = axis * (1 / len);
-    float alo = 0, ahi = 0, blo = 0, bhi = 0;
-    project(a.points, axis, alo, ahi);
-    project(b.points, axis, blo, bhi);
-    const float plus = bhi - alo, minus = ahi - blo;  // move a along +axis or -axis
-    if (plus <= 0 || minus <= 0) return false;
-    const Vec3 flat = axis - up * dot(axis, up);
-    const float horizontal = length(flat);
-    if (horizontal < 0.1f) return true;  // would only lift the car
-    const float depth = std::min(plus, minus) / horizontal;
-    if (depth < best.depth) best = {flat * ((plus < minus ? 1.0f : -1.0f) / horizontal), depth};
-    return true;
-}
+// The shortest move of a out of b over the axes tried so far.
+struct Overlap {
+    const ConvexHull& a;
+    const ConvexHull& b;
+    Vec3 up;
+    HullPush best{{}, 1e30f};
+
+    // false if the axis separates the two
+    bool test(Vec3 axis) {
+        const float len = length(axis);
+        if (len < 1e-4f) return true;
+        axis = axis * (1 / len);
+        float alo = 0, ahi = 0, blo = 0, bhi = 0;
+        project(a.points, axis, alo, ahi);
+        project(b.points, axis, blo, bhi);
+        const float plus = bhi - alo, minus = ahi - blo;  // move a along +axis or -axis
+        if (plus <= 0 || minus <= 0) return false;
+        const Vec3 flat = axis - up * dot(axis, up);
+        const float horizontal = length(flat);
+        if (horizontal < 0.1f) return true;  // would only lift the car
+        const float depth = std::min(plus, minus) / horizontal;
+        if (depth < best.depth) best = {flat * ((plus < minus ? 1.0f : -1.0f) / horizontal), depth};
+        return true;
+    }
+};
 
 }  // namespace
 
@@ -87,7 +95,7 @@ ConvexHull ConvexHull::from_mesh(const std::vector<Vec3>& points,
                     std::find(neighbours[j].begin(), neighbours[j].end(), k) == neighbours[j].end())
                     continue;
                 // three vertices joined with each other: a face if the whole hull lies on one side
-                Vec3 n = normalize(cross(points[j] - points[i], points[k] - points[i]));
+                const Vec3 n = normalize(cross(points[j] - points[i], points[k] - points[i]));
                 float lo = 0, hi = 0;
                 project(h.points, n, lo, hi);
                 const float at = dot(n, points[i]);
@@ -148,17 +156,17 @@ bool ConvexHull::contains(Vec3 p, float margin) const {
 }
 
 bool hull_overlap(const ConvexHull& a, const ConvexHull& b, Vec3 up, HullPush& out) {
-    HullPush best{{}, 1e30f};
+    Overlap o{a, b, up};
     // the faces of b first: a wall or the other car's side separates most pairs at once
     for (const Vec3& n : b.normals)
-        if (!test_axis(a, b, n, up, best)) return false;
+        if (!o.test(n)) return false;
     for (const Vec3& n : a.normals)
-        if (!test_axis(a, b, n, up, best)) return false;
+        if (!o.test(n)) return false;
     for (const Vec3& ea : a.edges)
         for (const Vec3& eb : b.edges)
-            if (!test_axis(a, b, cross(ea, eb), up, best)) return false;
-    if (best.depth >= 1e30f) return false;
-    out = best;
+            if (!o.test(cross(ea, eb))) return false;
+    if (o.best.depth >= 1e30f) return false;
+    out = o.best;
     return true;
 }
 

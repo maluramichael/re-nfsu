@@ -340,7 +340,7 @@ NFSU_TEST(collision_hull_overlap) {
           "wall 0.3 m inside the front: push back 0.3 m");
     check(!hull_overlap(car, wall(2.01f, -5, 2.01f, 5, {-1, 0, 0}), up, push), "wall 1 cm ahead: apart");
     // From behind: the face is 1.5 m behind the front of the car's rear, the slab reaches back to x = -2.2.
-    check(hull_overlap(car, wall(-3.2f, -5, -3.2f, 5, {-1, 0, 0}), up, push) == false, "behind the slab: apart");
+    check(!hull_overlap(car, wall(-3.2f, -5, -3.2f, 5, {-1, 0, 0}), up, push), "behind the slab: apart");
     check(hull_overlap(car, wall(-2.8f, -5, -2.8f, 5, {-1, 0, 0}), up, push) && std::fabs(push.depth - 0.2f) < 1e-4f,
           "the back of the slab is solid too, 1 m behind the face");
     // The end of a wall pokes 0.25 m into the middle of the side, between the places of the former two spheres.
@@ -383,7 +383,7 @@ NFSU_TEST_DATA(collision_car_shapes) {
           "GOLF: extents of the hull");
 
     // The end of a wall that pokes 0.25 m into the middle of the right side pushes the car 0.25 m to the left.
-    FlatGround flat(0);
+    const FlatGround flat(0);
     Vehicle v(find_car_info(cars, "GOLF"), flat);
     v.reset({0, 0, 0}, 0);
     const Vec3 at = v.position();

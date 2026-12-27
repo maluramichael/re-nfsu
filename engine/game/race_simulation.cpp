@@ -112,7 +112,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.upgrades = spec;
         bool tuned = false;
         for (int l : spec.level) tuned = tuned || l > 0;
-        for (bool j : spec.junkman) tuned = tuned || j;
+        for (const bool j : spec.junkman) tuned = tuned || j;
         const bool rebuild = tuned || setup.mode == DriveMode::Drift;
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
