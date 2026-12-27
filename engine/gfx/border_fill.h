@@ -23,6 +23,10 @@ public:
     explicit BorderFill(GfxDevice* device);
 #if !NFSU_D3D9
     ~BorderFill();
+    BorderFill(const BorderFill&) = delete;
+    BorderFill& operator=(const BorderFill&) = delete;
+    BorderFill(BorderFill&&) = delete;
+    BorderFill& operator=(BorderFill&&) = delete;
 #endif
 
     // Nach dem Zeichnen der Oberfläche, vor end_frame: füllt alles außerhalb von inner. Ohne Wirkung, wenn inner
