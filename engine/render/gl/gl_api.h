@@ -312,8 +312,8 @@ constexpr GLenum GL_OUT_OF_MEMORY = 0x0505;
     X(void, glGetQueryObjectiv, (GLuint id, GLenum pname, GLint * params))
 
 struct GlApi {
-    // NOLINTNEXTLINE(bugprone-macro-parentheses,cppcoreguidelines-macro-usage): args is a function parameter list in a
-    // declarator
+    // args is the parameter list of a function, it cannot stand in parentheses.
+    // NOLINTNEXTLINE(bugprone-macro-parentheses,cppcoreguidelines-macro-usage)
 #define NFSU_GL_FIELD(ret, name, args) ret(NFSU_GL_CALL* name) args = nullptr;
     NFSU_GL_FUNCTIONS(NFSU_GL_FIELD)
 #undef NFSU_GL_FIELD
