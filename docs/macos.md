@@ -45,6 +45,17 @@ Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` u
 
 The renderer is selected separately from the platform with `NFSU_RENDERER=AUTO|D3D9|OPENGL`. Windows defaults to Direct3D 9 (`D3D9`, XP toolset `v141_xp`); macOS and Linux default to the native OpenGL 4.1 Core renderer (`OPENGL`). `D3D9` is rejected on macOS/Linux, and `OPENGL` is not enabled on Windows yet. Shaders live in `shaders/*.hlsl` for Direct3D 9 and `shaders/gl/*.glsl` for OpenGL.
 
+### Measured frame times
+
+`NFSU_GL_PROFILE=1` writes draw calls, state changes and the mean time per frame to `nfsu.log` at the end of a run. Measured on an Apple M5 Max in the first career race (event 0, track 1003) at 4112x2580, hidden window, on 2026-12-27 with other work running on the machine:
+
+| Renderer | Frame time |
+|---|---|
+| Direct3D 9 subset on OpenGL (`3f78001`) | 61 to 76 ms, mean of 5 s each, first 15 s |
+| native OpenGL renderer | median 5.1 ms, 99 % below 11.5 ms, first 165 s |
+
+The second row was taken with a `glFinish` after every frame (a local change, not in the code), so it includes the work of the graphics card. A visible window with vsync was not measured.
+
 ## Eigenheiten
 
 - Alle Größen sind echte Pixel; auf Retina ist das Fenster in Punkten halb so groß.
