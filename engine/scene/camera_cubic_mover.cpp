@@ -9,9 +9,6 @@
 namespace nfsu {
 namespace {
 
-// Blickkurve 0x705b20 -> 0x705b10: unter 8 m/s blickt die Kamera längs des Autos, ab 13 m/s längs der Fahrt.
-constexpr camera::CurvePoint kLookBlend[2] = {{8.0f, 0.0f}, {13.0f, 1.0f}};
-constexpr float kReverseFlip = -2.0f;    // 0x6ccc08
 constexpr float kLevelSeconds = 2.0f;    // 0x6b6e2c: Neigung des Blicks baut sich in der Luft über 2 s ab
 constexpr float kCrashScale = 1.3f;      // 0x6b6eb0
 constexpr float kHandoverLimit = 20.0f;  // 0x6b6e20
@@ -26,14 +23,6 @@ constexpr float kSweepLift = 0.5f;   // eigene Regel, siehe clip_against_world
 constexpr float kWallGap = 0.7f;     // 0x6b6c98 (Boden), 0x4838d0 -> 0x6b6c88 (Wände, vtable+0x2c)
 constexpr float kCarGap = 0.7f;      // 0x6b6c84
 constexpr int kPushPasses = 3;
-
-// 0x567370: Einheitsvektor, bei Länge 0 (1, 0, 0).
-Vec3 normalize_or_x(Vec3 v) {
-    const float l = std::sqrt(dot(v, v));
-    if (l == 0) return {1, 0, 0};
-    const float inv = 1.0f / l;
-    return v * inv;
-}
 
 Vec3 clamp_each(Vec3 v, Vec3 lo, Vec3 hi) {
     // 0x483430: erst nach unten (max mit lo), dann nach oben (min mit hi).
@@ -84,20 +73,14 @@ void CubicCameraMover::restart(std::optional<CameraHandover> handover) {
     handover_ = handover;
 }
 
-CubicCameraMover::Frame CubicCameraMover::set_desired(const CameraRow& row, const ChaseTarget& car, bool snap) {
+CameraFrame CubicCameraMover::set_desired(const CameraRow& row, const ChaseTarget& car, bool snap) {
     const bool chase = is_chase_pov(row.pov);
-    const float speed = car.speed >= 0 ? car.speed : std::sqrt(dot(car.velocity, car.velocity));
 
     // --- 0x48b530: Ziel der Blickrichtung ---
     if (chase) {
         // Im Crash mit höchstens 2 Rädern am Boden bleibt die Richtung stehen (0x48b555..0x48b574).
         if (snap || !car.crashed || car.wheels_on_ground > 2) {
-            Vec3 v = car.velocity;
-            const float along = dot(v, car.forward);
-            if (along < 0) v = v + car.forward * (along * kReverseFlip);  // rückwärts: gespiegelt
-            const float f = camera::lookup_clamped(kLookBlend, 2, speed);
-            v = normalize_or_x(v);
-            Vec3 dir = v * f + car.forward * (1.0f - f);
+            Vec3 dir = travel_direction(car);
             // Neigung: (Uhr - mover+0x4c) * 0.00025 / 2, abgezogen von 1, geklemmt 0..1.
             float level = 1.0f - (now_ - grounded_stamp_) / kLevelSeconds;
             if (!(level > 0)) level = 0;
@@ -112,13 +95,9 @@ CubicCameraMover::Frame CubicCameraMover::set_desired(const CameraRow& row, cons
     }
 
     // --- 0x48b7a0: Kamerarahmen ---
-    Frame m;
+    CameraFrame m;
     if (chase) {
-        m.r0 = normalize_or_x(look_.value());
-        m.r2 = {0, 0, 1};
-        m.r1 = cross(m.r2, m.r0);  // nicht normiert, wie im Original
-        m.r2 = cross(m.r0, m.r1);
-        m.origin = car.position;  // car+0x50
+        m = CameraFrame::along(look_.value(), car.position);  // car+0x50
     } else {
         // 0x424ba0(car+0x90, car+0x60)
         m.r0 = car.forward;
@@ -253,22 +232,19 @@ void CubicCameraMover::update(const ChaseTarget& car, float dt, const TrackColli
     view_.near_plane = row_.pov == kPovBumper ? kNearPov3 : kNearChase;
 
     if (snap_on_start) pov_class_changed_ = false;
-    Frame m = set_desired(row_, car, snap_on_start || pov_class_changed_);
+    CameraFrame m = set_desired(row_, car, snap_on_start || pov_class_changed_);
     pov_class_changed_ = false;
 
     if (snap_on_start) {
         // ctor 0x48b1f7..0x48b2d0: Übernahme aus der vorigen Ansicht, sonst (oder ab 20 m) springen.
         bool snap_all = true;
         if (handover_) {
-            const Vec3 o = m.origin;
-            auto to_local = [&](Vec3 p) { return Vec3{dot(p - o, m.r0), dot(p - o, m.r1), dot(p - o, m.r2)}; };
-            auto dir_local = [&](Vec3 v) { return Vec3{dot(v, m.r0), dot(v, m.r1), dot(v, m.r2)}; };
             fov_.value = handover_->fov;
             fov_.rate = 0;
-            eye_.set_value(to_local(handover_->eye + handover_->eye_velocity * dt),
-                           dir_local((handover_->eye_velocity - car.velocity) * tuning_.eye_time));
-            target_.set_value(to_local(handover_->target + handover_->target_velocity * dt),
-                              dir_local((handover_->target_velocity - car.velocity) * tuning_.target_time));
+            eye_.set_value(m.to_local(handover_->eye + handover_->eye_velocity * dt),
+                           m.turned_in((handover_->eye_velocity - car.velocity) * tuning_.eye_time));
+            target_.set_value(m.to_local(handover_->target + handover_->target_velocity * dt),
+                              m.turned_in((handover_->target_velocity - car.velocity) * tuning_.target_time));
             const Vec3 gap = eye_.value() - eye_.target();
             snap_all = std::sqrt(dot(gap, gap)) > kHandoverLimit;
             for (CubicAxis* ax : {&fov_, &eye_.x, &eye_.y, &eye_.z, &target_.x, &target_.y, &target_.z})

@@ -18,6 +18,7 @@
 
 #include "physics/car_info.h"
 #include "scene/camera_cubic.h"
+#include "scene/camera_frame.h"
 #include "scene/camera_target.h"
 #include "scene/camera_view.h"
 
@@ -79,12 +80,9 @@ public:
     const CubicVec3& look_direction() const { return look_; }
 
 private:
-    struct Frame {
-        Vec3 r0, r1, r2, origin;  // Zeilen wie D3D: vorn, quer, oben, Ursprung
-    };
     CameraRow row_for(int pov) const;
     // 0x48b8c0 mit 0x48b530 und 0x48b7a0. Gibt den Kamerarahmen zurück.
-    Frame set_desired(const CameraRow& row, const ChaseTarget& car, bool snap);
+    CameraFrame set_desired(const CameraRow& row, const ChaseTarget& car, bool snap);
     void clip_against_world(const ChaseTarget& car, const TrackCollision& collision, Vec3& eye) const;
 
     std::array<CameraRow, 5> rows_{};
