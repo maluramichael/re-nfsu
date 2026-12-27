@@ -450,6 +450,13 @@ NFSU_TEST(player_input_mapping) {
     src->next.steer_axis = -0.25f;
     input.update();
     check(input.controls().steer == -0.25f, "Lenkachse hat Vorrang vor den Tasten");
+    // The clutch pedal (drag without the shift assist) is analog.
+    src->next.raise(GameAction::Clutch, 0.5f);
+    input.update();
+    check(input.controls().clutch == 0.5f && input.controls().shift_assist,
+          "clutch half pressed, assist on by default");
+    input.set_shift_assist(false);
+    check(!input.controls().shift_assist, "assist off");
     // Standardbelegung: alle Aktionen außer Count haben mindestens eine Taste.
     bool all = true;
     for (size_t i = 0; i < kGameActionCount; ++i) {
@@ -457,8 +464,8 @@ NFSU_TEST(player_input_mapping) {
         for (const KeyBinding& b : default_keyboard_bindings()) found = found || static_cast<size_t>(b.action) == i;
         all = all && found;
     }
-    check(all && default_keyboard_bindings().size() == 25,
-          "Standardbelegung: 25 Tasten aus 0x702c98, jede Aktion belegt");
+    check(all && default_keyboard_bindings().size() == 26,
+          "default keys: 25 from 0x702c98 and the clutch, no action without a key");
 }
 
 // Größter Rollwinkel in Grad bei vier Sekunden vollem Einschlag auf ebenem Boden, angefahren bis target (m/s).
