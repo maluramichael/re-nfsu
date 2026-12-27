@@ -1,9 +1,12 @@
 // What re-nfsu adds to the launcher of anvil (launcher/nfsu_launcher.h): every switch and every ini key of the engine
 // has a control, the engine reads the built command line and nfsu.ini back, launcher.ini keeps what it should.
+#ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
+#endif
 
 #include <algorithm>
+#include <cstdlib>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -45,19 +48,48 @@ struct Started {
     }
 };
 
-// Splits like the C runtime of the engine and reads with its parser.
-nfsu::app::Options parse_command_line(const std::string& arguments) {
-    const std::string line = "nfsu.exe " + arguments;
+// Splits like the C runtime of the engine.
+std::vector<std::string> split_command_line(const std::string& line) {
+    std::vector<std::string> parts;
+#ifdef _WIN32
     const std::wstring wide(line.begin(), line.end());  // test values are ASCII
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(wide.c_str(), &argc);
-    std::vector<std::string> parts;
     for (int i = 0; i < argc; ++i) {
         std::string& part = parts.emplace_back();
         for (const wchar_t* c = argv[i]; *c; ++c) part += static_cast<char>(*c);  // ASCII, v143 warns else (C4244)
     }
     // NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion): LocalFree takes the array as HLOCAL
     LocalFree(argv);
+#else
+    // The same rules by hand: 2n backslashes before a quote are n and the quote counts, 2n + 1 are n and a plain quote.
+    bool quoted = false, open = false;
+    for (size_t i = 0; i < line.size(); ++i) {
+        if (!quoted && line[i] == ' ') {
+            open = false;
+            continue;
+        }
+        if (!open) parts.emplace_back(), open = true;
+        size_t slashes = 0;
+        while (i < line.size() && line[i] == '\\') ++slashes, ++i;
+        const bool quote = i < line.size() && line[i] == '"';
+        parts.back().append(quote ? slashes / 2 : slashes, '\\');
+        if (quote && slashes % 2 == 0)
+            quoted = !quoted;
+        else if (quote)
+            parts.back() += '"';
+        else if (slashes > 0)
+            --i;  // the character after the backslashes is looked at next
+        else
+            parts.back() += line[i];
+    }
+#endif
+    return parts;
+}
+
+// Reads with the parser of the engine.
+nfsu::app::Options parse_command_line(const std::string& arguments) {
+    std::vector<std::string> parts = split_command_line("nfsu.exe " + arguments);
     std::vector<char*> pointers;
     pointers.reserve(parts.size());
     for (std::string& p : parts) pointers.push_back(&p[0]);
@@ -65,8 +97,12 @@ nfsu::app::Options parse_command_line(const std::string& arguments) {
     const bool was_background = background_mode();
     const nfsu::app::Options options = nfsu::app::parse_options(int(pointers.size()), pointers.data());
     if (!was_background) {
+#ifdef _WIN32
         SetEnvironmentVariableA("NFSU_BACKGROUND", nullptr);
         _putenv_s("NFSU_BACKGROUND", "");
+#else
+        unsetenv("NFSU_BACKGROUND");
+#endif
     }
     return options;
 }

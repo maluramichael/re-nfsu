@@ -1,10 +1,11 @@
 # Ein Testprogramm aus allen tests/test_*.cpp. Jede Datei registriert ihre Fälle mit NFSU_TEST (check.h).
 file(GLOB NFSU_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 if(NOT WIN32)
-  # Fälle, die Win32 selbst prüfen (Fensternachrichten, Registry, Job Object, CreateProcess, Launcher): auf macOS
+  # Fälle, die Win32 selbst prüfen (Fensternachrichten, Registry, Job Object, CreateProcess): auf macOS
   # ersetzt durch die Hintergrundläufe der Engine (docs/macos.md).
-  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|launcher|mem_limit|teleport_keys|validate_scenarios)\\.cpp$")
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|mem_limit|teleport_keys|validate_scenarios)\\.cpp$")
   if(NOT APPLE)
+    list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_launcher\\.cpp$")  # no launcher on Linux yet
     # Linux hat noch keine TextBitmap-Plattform (engine/platform/text_bitmap_linux.cpp).
     list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_text_bitmap\\.cpp$")
   endif()
@@ -18,7 +19,7 @@ else()
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_d3d9\\.(cpp|h)$")
 endif()
 add_executable(nfsu_test ${NFSU_TEST_SOURCES})
-if(WIN32)
+if(WIN32 OR APPLE)
   target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
 else()
   target_link_libraries(nfsu_test PRIVATE nfsu_engine)

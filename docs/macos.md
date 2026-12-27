@@ -56,22 +56,39 @@ The renderer is selected separately from the platform with `NFSU_RENDERER=AUTO|D
 
 The second row was taken with a `glFinish` after every frame (a local change, not in the code), so it includes the work of the graphics card. A visible window with vsync was not measured.
 
+One race per mode, measured the same way on 2026-12-27 (4112x2580, 35 s from the start, three opponents and traffic where the mode has them) while other builds loaded all cores:
+
+| Race | Track | median | 95 % below | 99 % below |
+|---|---|---|---|---|
+| Circuit | 1003 | 8.5 ms | 20.0 ms | 42.6 ms |
+| Sprint | 1102 | 8.0 ms | 21.5 ms | 32.0 ms |
+| Lap knockout | 1001 | 7.3 ms | 11.5 ms | 17.9 ms |
+| Drag | 1201 | 8.6 ms | 16.4 ms | 32.9 ms |
+| Drift | 1301 | 4.9 ms | 15.6 ms | 25.4 ms |
+
 ## Eigenheiten
 
-- Alle Größen sind echte Pixel; auf Retina ist das Fenster in Punkten halb so groß.
+- All sizes are real pixels, in `nfsu.ini` and on the command line too; on Retina the window is half as large in points (`PixelScale` in `window_sdl.cpp`, test `window_sizes_are_real_pixels`).
 - Exklusives Vollbild gibt es nicht (`EnumAdapterModes` liefert keine Modi), die Anzeige fällt auf randlos zurück.
 - Internal menu and autopilot display draw their text through `TextBitmap` (`engine/platform/text_bitmap.h`), with the fonts that both systems ship (Arial, Tahoma). The Mac places glyphs by the rules of GDI (whole pixels, rounded advances, no kerning), so widths and positions are the ones of Windows; only the anti-aliasing of the strokes differs. Test `text_bitmap`.
 - clang läuft mit `-ffp-contract=off`, damit die Gleitkommarechnung nicht durch Fused-Multiply-Add abweicht. Der x87-24-Bit-Modus des Windows-Tests (`Fpu24`) entfällt auf arm64.
 - Races run bit for bit as on Windows, because the simulation takes its angle functions from `engine/core/sim_math.h` (`docs/race/same-on-all-platforms.md`).
 - `long` ist unter macOS 8 Byte breit; Formate nutzen feste Breiten.
 
-## Belegt
+## Tested
 
-Native Läufe im Hintergrund mit echten Spieldaten: Hauptmenü, Autoviewer, Strecke, Rennen mit Gegnern, HUD, nasser Straße, Spiegelung und Autolack (Bilder in der Prüfseite zu Karte 3328). `nfsu_test` ohne die Win32-Tests (`display`, `game_folder`, `launcher`, `mem_limit`, `validate_scenarios`).
+2026-12-27, hidden and silent, with game data and a fresh profile:
+
+- `nfsu_test` with the launcher cases, without the cases that need Win32 (`display`, `game_folder`, `mem_limit`, `teleport_keys`, `validate_scenarios`). `tests/test_window_posix.cpp` covers the SDL window: sizes on Retina, change of size, loss of focus, Cmd+Enter.
+- One race each of circuit, sprint, lap knockout, drag and drift up to the results, with traffic, pause, options and rear view mirror.
+- Main menu, car selection, performance, paint, decals, neon, race map, magazines, statistics, options, credits, movies, all pages of the launcher.
+- The autopilot from a new profile: prologue and events 1 to 12 won, each on the first attempt.
+- `NFSU.app` with the game data beside it.
 
 ## Offen
 
 - Gegenprobe der Änderungen am gemeinsamen Code auf Windows.
+- By eye and hand: the visible window (borderless, dragging the frame, moving between two displays), sound by ear, a real gamepad.
 
 ## Checks before a push
 

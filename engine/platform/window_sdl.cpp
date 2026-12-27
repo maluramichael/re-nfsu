@@ -1,7 +1,7 @@
 // SDL2-Gegenstück zu window_win32.cpp (macOS, Linux): dieselbe Schnittstelle (platform/window.h), Fenster mit
 // OpenGL-Kontext-Wunsch für die Grafik (gfx/device). Tasten kommen als Virtual-Key (anvil re::sdl::vk_from_key),
-// damit Tastenzustand, Belegung und Menü unter Windows und hier dieselben sind. Die Bildpuffergröße entspricht
-// der Fenstergröße; auf Retina skaliert das System die Oberfläche, statt viermal so viele Pixel zu rendern.
+// damit Tastenzustand, Belegung und Menü unter Windows und hier dieselben sind. All sizes are real pixels, as on
+// Windows; SDL counts in points, on a Retina display a point has two pixels per axis (PixelScale).
 #include <SDL.h>
 
 #include <algorithm>
@@ -26,21 +26,51 @@ void init_video_once() {
         throw std::runtime_error(std::string("SDL video: ") + SDL_GetError());
 }
 
-}  // namespace
-
-Window::Window(const std::string& title, int width, int height, bool visible) {
-    init_video_once();
+void set_gl_attributes() {
     // OpenGL 4.1 Core: die höchste Fassung, die macOS (auch auf Apple Silicon) anbietet.
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
+}
+
+// Pixels per point of the display a window is on.
+struct PixelScale {
+    double x = 1, y = 1;
+
+    explicit PixelScale(SDL_Window* win) {
+        int pw = 0, ph = 0, lw = 0, lh = 0;
+        SDL_GL_GetDrawableSize(win, &pw, &ph);
+        SDL_GetWindowSize(win, &lw, &lh);
+        if (pw > 0 && lw > 0) x = double(pw) / lw;
+        if (ph > 0 && lh > 0) y = double(ph) / lh;
+    }
+    int points_x(int pixels) const { return int(std::lround(pixels / x)); }
+    int points_y(int pixels) const { return int(std::lround(pixels / y)); }
+};
+
+// The same for the main display before there is a window: SDL2 tells it only through one, so a hidden one asks.
+PixelScale main_display_scale() {
+    set_gl_attributes();
+    SDL_Window* probe = SDL_CreateWindow("", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 64, 64,
+                                         SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_ALLOW_HIGHDPI);
+    const PixelScale scale(probe);
+    if (probe) SDL_DestroyWindow(probe);
+    return scale;
+}
+
+}  // namespace
+
+Window::Window(const std::string& title, int width, int height, bool visible) {
+    init_video_once();
+    const PixelScale scale = main_display_scale();
+    set_gl_attributes();
+    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
     // Hintergrundmodus und unsichtbare Fenster der Tests: nie gezeigt, gezeichnet wird in einen eigenen Puffer.
     if (!visible || background_mode()) flags |= SDL_WINDOW_HIDDEN;
-    SDL_Window* win =
-        SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, flags);
+    SDL_Window* win = SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                       scale.points_x(width), scale.points_y(height), flags);
     if (!win) {
         SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
         throw std::runtime_error(std::string("SDL_CreateWindow fehlgeschlagen: ") + SDL_GetError());
@@ -213,13 +243,8 @@ void Window::place_sdl(int x, int y, int w, int h, bool bordered) {
     SDL_Window* win = sdl_window(hwnd_);
     SDL_SetWindowFullscreen(win, 0);
     SDL_SetWindowBordered(win, bordered ? SDL_TRUE : SDL_FALSE);
-    // w und h sind Pixel, SDL rechnet in Punkten (High-DPI): Verhältnis aus der aktuellen Zeichenfläche.
-    int pw = 0, ph = 0, lw = 0, lh = 0;
-    SDL_GL_GetDrawableSize(win, &pw, &ph);
-    SDL_GetWindowSize(win, &lw, &lh);
-    const double fx = pw > 0 && lw > 0 ? double(pw) / lw : 1.0;
-    const double fy = ph > 0 && lh > 0 ? double(ph) / lh : 1.0;
-    SDL_SetWindowSize(win, int(std::lround(w / fx)), int(std::lround(h / fy)));
+    const PixelScale scale(win);
+    SDL_SetWindowSize(win, scale.points_x(w), scale.points_y(h));
     // Hintergrundmodus: jeder Modus bleibt ohne Anzeige (Fenster versteckt), nichts wird bewegt.
     if (!background_mode()) SDL_SetWindowPosition(win, x, y);
     SDL_PumpEvents();
@@ -232,8 +257,9 @@ void Window::set_windowed(int client_width, int client_height) {
     work_area(mw, mh);
     SDL_Rect usable = {};
     SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(sdl_window(hwnd_)), &usable);
-    const int x = usable.x + (client_width < mw ? (mw - client_width) / 2 : 0);
-    const int y = usable.y + (client_height < mh ? (mh - client_height) / 2 : 0);
+    const PixelScale scale(sdl_window(hwnd_));
+    const int x = usable.x + (client_width < mw ? scale.points_x((mw - client_width) / 2) : 0);
+    const int y = usable.y + (client_height < mh ? scale.points_y((mh - client_height) / 2) : 0);
     place_sdl(x, y, client_width, client_height, true);
 }
 
@@ -259,26 +285,17 @@ bool Window::minimized() const {
 void Window::work_area(int& w, int& h) const {
     SDL_Rect r = {};
     if (SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(sdl_window(hwnd_)), &r) != 0) r = {0, 0, 1024, 768};
-    // in Pixeln, nicht Punkten
-    int pw = 0, lw = 0, ph = 0, lh = 0;
-    SDL_GL_GetDrawableSize(sdl_window(hwnd_), &pw, &ph);
-    SDL_GetWindowSize(sdl_window(hwnd_), &lw, &lh);
-    const double fx = pw > 0 && lw > 0 ? double(pw) / lw : 1.0;
-    const double fy = ph > 0 && lh > 0 ? double(ph) / lh : 1.0;
-    w = int(r.w * fx);
-    h = int(r.h * fy);
+    const PixelScale scale(sdl_window(hwnd_));
+    w = int(r.w * scale.x);
+    h = int(r.h * scale.y);
 }
 
 void Window::monitor_size(int& w, int& h) const {
     SDL_Rect r = {};
     if (SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(sdl_window(hwnd_)), &r) != 0) r = {0, 0, 1024, 768};
-    int pw = 0, lw = 0, ph = 0, lh = 0;
-    SDL_GL_GetDrawableSize(sdl_window(hwnd_), &pw, &ph);
-    SDL_GetWindowSize(sdl_window(hwnd_), &lw, &lh);
-    const double fx = pw > 0 && lw > 0 ? double(pw) / lw : 1.0;
-    const double fy = ph > 0 && lh > 0 ? double(ph) / lh : 1.0;
-    w = int(r.w * fx);
-    h = int(r.h * fy);
+    const PixelScale scale(sdl_window(hwnd_));
+    w = int(r.w * scale.x);
+    h = int(r.h * scale.y);
 }
 
 void Window::frame_size(int& w, int& h) {
@@ -292,9 +309,10 @@ void Window::primary_work_area(int& w, int& h) {
     init_video_once();
     SDL_Rect r = {0, 0, 1024, 768};
     SDL_GetDisplayUsableBounds(0, &r);
+    const PixelScale scale = main_display_scale();
     SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
-    w = r.w;
-    h = r.h;
+    w = int(r.w * scale.x);
+    h = int(r.h * scale.y);
 }
 
 void Window::set_mouse_capture(bool want) {
@@ -310,7 +328,9 @@ RECT Window::client_screen_rect() const {
     if (!hwnd_) return {0, 0, 0, 0};
     int x = 0, y = 0;
     SDL_GetWindowPosition(sdl_window(hwnd_), &x, &y);
-    return {x, y, x + width_, y + height_};
+    const PixelScale scale(sdl_window(hwnd_));
+    const int left = int(std::lround(x * scale.x)), top = int(std::lround(y * scale.y));
+    return {left, top, left + width_, top + height_};
 }
 
 void Window::update_capture() {
@@ -332,8 +352,9 @@ void Window::update_capture() {
 
 void Window::show_tile(int x, int y, int w, int h) {
     SDL_Window* win = sdl_window(hwnd_);
-    SDL_SetWindowPosition(win, x, y);
-    SDL_SetWindowSize(win, w, h);
+    const PixelScale scale(win);
+    SDL_SetWindowPosition(win, scale.points_x(x), scale.points_y(y));
+    SDL_SetWindowSize(win, scale.points_x(w), scale.points_y(h));
     SDL_ShowWindow(win);
     visible_ = true;
     refresh_size();

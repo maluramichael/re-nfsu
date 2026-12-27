@@ -1,0 +1,104 @@
+// The SDL window (engine/platform/window_sdl.cpp) hidden and without focus: sizes are real pixels also on a Retina
+// display, changes of size arrive, the loss of focus lets go of the keys. Events come from SDL_PushEvent. The visible
+// part (borderless in its own Space, a real drag at the frame) needs a person.
+#include <SDL.h>
+
+#include <string>
+
+#include "check.h"
+#include "core/background.h"
+#include "platform/os.h"
+#include "platform/window.h"
+
+using namespace nfsu;
+using nfsu::test::check;
+
+namespace {
+
+SDL_Window* sdl_of(const Window& w) {
+    return static_cast<SDL_Window*>(w.handle());
+}
+
+void push_key(const Window& w, SDL_Keycode key, Uint16 mod, bool down) {
+    SDL_Event e = {};
+    e.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    e.key.windowID = SDL_GetWindowID(sdl_of(w));
+    e.key.keysym.sym = key;
+    e.key.keysym.mod = mod;
+    SDL_PushEvent(&e);
+}
+
+void push_window_event(const Window& w, SDL_WindowEventID id) {
+    SDL_Event e = {};
+    e.type = SDL_WINDOWEVENT;
+    e.window.windowID = SDL_GetWindowID(sdl_of(w));
+    e.window.event = Uint8(id);
+    SDL_PushEvent(&e);
+}
+
+std::string size_text(int w, int h) {
+    return std::to_string(w) + "x" + std::to_string(h);
+}
+
+}  // namespace
+
+NFSU_TEST(window_sizes_are_real_pixels) {
+    set_background_mode();
+    Window w("nfsu test sizes", 1280, 960, false);
+    int pw = 0, ph = 0, lw = 0, lh = 0;
+    SDL_GL_GetDrawableSize(sdl_of(w), &pw, &ph);
+    SDL_GetWindowSize(sdl_of(w), &lw, &lh);
+    check(w.width() == 1280 && w.height() == 960 && pw == 1280 && ph == 960,
+          "asked for 1280x960, drawable " + size_text(pw, ph) + ", " + size_text(lw, lh) + " points");
+
+    SDL_Rect bounds = {};
+    SDL_GetDisplayBounds(0, &bounds);
+#ifdef __APPLE__
+    check((SDL_GetWindowFlags(sdl_of(w)) & SDL_WINDOW_ALLOW_HIGHDPI) != 0, "the window takes the full Retina size");
+#endif
+
+    int mw = 0, mh = 0;
+    w.monitor_size(mw, mh);
+    check(mw == int(bounds.w * (double(pw) / lw)) && mh == int(bounds.h * (double(ph) / lh)),
+          "monitor in pixels: " + size_text(mw, mh));
+    int ww = 0, wh = 0, aw = 0, ah = 0;
+    w.work_area(ww, wh);
+    Window::primary_work_area(aw, ah);
+    check(aw == ww && ah == wh, "work area before and with a window: " + size_text(aw, ah));
+}
+
+NFSU_TEST(window_size_changes_arrive) {
+    set_background_mode();
+    Window w("nfsu test resize", 1280, 960, false);
+    w.pump_messages();
+    w.take_resized();
+    w.set_windowed(1024, 768);
+    check(w.width() == 1024 && w.height() == 768 && w.take_resized(),
+          "set_windowed: " + size_text(w.width(), w.height()));
+    int lw = 0, lh = 0;
+    SDL_GetWindowSize(sdl_of(w), &lw, &lh);
+    SDL_SetWindowSize(sdl_of(w), lw * 3 / 4, lh / 2);  // as if dragged at the frame
+    w.pump_messages();
+    check(w.width() == 768 && w.height() == 384 && w.take_resized(),
+          "the drawing area follows the window: " + size_text(w.width(), w.height()));
+    check(!w.take_resized(), "told once");
+}
+
+NFSU_TEST(window_focus_loss_lets_go_of_the_keys) {
+    set_background_mode();
+    Window w("nfsu test focus", 640, 480, false);
+    w.pump_messages();
+    push_key(w, SDLK_UP, KMOD_NONE, true);
+    w.pump_messages();
+    check(w.key_down(VK_UP), "the throttle key is down");
+    push_window_event(w, SDL_WINDOWEVENT_FOCUS_LOST);
+    w.pump_messages();
+    check(!w.key_down(VK_UP), "without focus it is up, its release goes to another window");
+    w.set_mouse_capture(true);
+    check(!w.mouse_captured(), "a window in the background never takes the mouse");
+
+    push_key(w, SDLK_RETURN, KMOD_LGUI, true);
+    w.pump_messages();
+    check(w.take_fullscreen_toggle() && !w.key_down(VK_RETURN), "Cmd+Enter switches the mode and is no Enter");
+    check(!w.take_fullscreen_toggle(), "once");
+}
