@@ -37,6 +37,17 @@ constexpr float kEvadeMargin = 0.6f;   // m Luft neben dem Hindernis
 constexpr float kEvadeRate = 10.0f;    // m/s, so schnell wandert die Ziellage
 constexpr float kEvadeProbe = 8.0f;    // m zwischen den Prüfpunkten der Ausweichlage
 constexpr float kCreepSpeed = 3.0f;    // m/s: an stehenden Hindernissen vorbeischieben statt ewig zu warten
+
+// Block action (finder 0x450ec0).
+constexpr float kBlockAfter = 12.0f;         // s after the start (0x700a9c, 0x435ca0)
+constexpr float kBlockMinSpeed = 10.0f;      // m/s of the car behind (0x6b7648)
+constexpr float kBlockReach = 50.0f;         // m (0x6b7644)
+constexpr float kBlockLosing = 5.0f;         // m/s: a car that falls back this fast is let go (0x6b7640)
+constexpr float kBlockNearHuman = 35.0f;     // m: the player is blocked here without closing in (0x6b763c)
+constexpr float kBlockSecondsHuman = 30.0f;  // s until it would be alongside (0x6b7634)
+constexpr float kBlockSecondsRival = 2.0f;   // (0x6b7638)
+constexpr float kBlockNodeSpacing = 9.5f;    // m: the line moves 1 m to the side per road node (0x7061e8, 0x45c640),
+                                             // mean distance of the nodes in chunk 0x34121, measured on six tracks
 constexpr float kEvadeSteps[] = {0.0f, 2.5f, -2.5f, 4.0f, -4.0f, 6.0f, -6.0f, 8.0f, -8.0f};
 
 }  // namespace
@@ -270,70 +281,119 @@ void AiDriver::notify_reset() {
     evade_goal_ = 0;
 }
 
+AiDriver::Obstruction AiDriver::obstruction(const VehicleState& car, const RouteSample& here, float speed,
+                                            float extra) const {
+    const float sight = std::max(kEvadeSight, speed * kEvadeSeconds);
+    Obstruction out;
+    for (const RoadObstacle& o : *obstacles_) {
+        if (std::fabs(o.height - car.position.z) > 5.0f) continue;
+        const float distance = route_.wrap_distance(o.distance, here.distance);
+        const float length = o.half_length + settings_.half_length;
+        const float closing = speed - o.speed;
+        if (distance < -length || distance > std::max(sight, closing * kEvadeSeconds)) continue;
+        if (distance > length + 4.0f && closing <= 0.5f) continue;  // fährt vorneweg
+        // Querlage bei der Begegnung (Querverkehr und Spurwechsel).
+        const float until = closing > 1.0f ? std::min(3.0f, std::max(0.0f, distance - length) / closing) : 0.0f;
+        const float there = o.lateral + o.lateral_speed * until;
+        const float mine = settings_.lane_offset + avoid_offset(o.distance) + extra;
+        const float room = o.half_width + settings_.half_width + kEvadeMargin;
+        const bool in_line = std::fabs(there - mine) < room;
+        // Kurz davor zählt auch, wo das Auto wirklich ist.
+        const bool under_nose = distance < speed * 0.6f + length && std::fabs(there - here.lateral) < room &&
+                                std::fabs(mine - there) < std::fabs(mine - here.lateral);
+        if (!in_line && !under_nose) continue;
+        if (distance - length < out.gap) out = {distance - length, o.speed, true};
+    }
+    return out;
+}
+
+bool AiDriver::open_road(const VehicleState& car, const RouteSample& here, float extra, float reach) const {
+    if (!drivable_ || extra == 0.0f) return true;
+    // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Abtastweite, die Rundung spielt keine Rolle
+    for (float x = kEvadeProbe; x <= reach; x += kEvadeProbe) {
+        const float d = here.distance + x;
+        Vec3 p = route_.smooth_at(d, settings_.lane_offset + avoid_offset(d) + extra).point;
+        p.z = car.position.z;
+        if (!drivable_(p)) return false;
+    }
+    return true;
+}
+
+// Block finder 0x450ec0. Only the nearest racer behind counts, and only from 10 m/s on. The gap is negative and has
+// both half lengths on top, as in the original.
+const RoadRacer* AiDriver::chaser(const VehicleState& car, const RouteSample& here, float speed) const {
+    if (settings_.aggression < 0 || !rivals_ || race_clock_ <= kBlockAfter) return nullptr;
+    const RoadRacer* follower = nullptr;
+    float behind = -1e9f;
+    for (size_t i = 0; i < rivals_->size(); ++i) {
+        const RoadRacer& r = (*rivals_)[i];
+        if (i == self_ || r.speed < kBlockMinSpeed || std::fabs(r.height - car.position.z) > 5.0f) continue;
+        const float d = route_.wrap_distance(r.distance, here.distance);
+        if (d < 0 && d > behind) behind = d, follower = &r;
+    }
+    if (!follower) return nullptr;
+    const float gap = behind - follower->half_length - settings_.half_length;
+    const float closing = follower->along - speed;
+    if (gap <= -kBlockReach || closing <= -kBlockLosing) return nullptr;
+    const bool soon = closing > 0.001f && -gap / closing <= (follower->human ? kBlockSecondsHuman : kBlockSecondsRival);
+    return soon || (follower->human && gap > -kBlockNearHuman) ? follower : nullptr;
+}
+
+void AiDriver::move_lane(float goal, float step) {
+    evade_goal_ = goal;
+    evade_ += std::clamp(goal - evade_, -step, step);
+}
+
+// The original picks one action by rank (0x44d8b0): Avoid has 300, Block the value of the aggression class.
+float AiDriver::choose_lane(const VehicleState& car, const RouteSample& here, float speed, float dt) {
+    const float block_step = speed / kBlockNodeSpacing * dt;
+    const RoadRacer* behind = chaser(car, here, speed);
+    if (behind) {
+        // Onto the lane of the other car (0x451230 hands its lateral position to 0x45c370), measured against the own
+        // line. 0x45c640 stops at the edge of the road, here at the last share that is free.
+        const float full = behind->lateral - settings_.lane_offset - avoid_offset(behind->distance);
+        float goal = 0;
+        for (const float share : {1.0f, 0.75f, 0.5f, 0.25f})
+            if (open_road(car, here, full * share, std::max(16.0f, speed))) {
+                goal = full * share;
+                break;
+            }
+        const bool stubborn = settings_.aggression == 2;
+        if (stubborn || !obstacles_ ||
+            (!obstruction(car, here, speed, evade_).found && !obstruction(car, here, speed, goal).found)) {
+            blocking_ = true;
+            move_lane(goal, block_step);
+            return settings_.max_speed;
+        }
+    }
+    blocking_ = false;
+    if (obstacles_) return avoid_obstacles(car, here, speed, dt);
+    move_lane(0.0f, block_step);
+    return settings_.max_speed;
+}
+
 // Eigene Regel: Hindernisse, denen sich das Auto nähert und die seine Linie schneiden. Die erste seitliche Lage ohne
 // solches Hindernis und mit freier Straße wird angefahren; gibt es keine, bremst es auf die Strecke davor.
 float AiDriver::avoid_obstacles(const VehicleState& car, const RouteSample& here, float speed, float dt) {
     float cap = settings_.max_speed;
-    const float sight = std::max(kEvadeSight, speed * kEvadeSeconds);
-    struct Block {
-        float gap = 1e9f;  // frei bis hierher
-        float speed = 0;
-        bool found = false;
-    };
-    // Erstes Hindernis, das bei der Lage extra im Weg wäre.
-    auto blocking = [&](float extra) {
-        Block out;
-        for (const RoadObstacle& o : *obstacles_) {
-            if (std::fabs(o.height - car.position.z) > 5.0f) continue;
-            const float distance = route_.wrap_distance(o.distance, here.distance);
-            const float length = o.half_length + settings_.half_length;
-            const float closing = speed - o.speed;
-            if (distance < -length || distance > std::max(sight, closing * kEvadeSeconds)) continue;
-            if (distance > length + 4.0f && closing <= 0.5f) continue;  // fährt vorneweg
-            // Querlage bei der Begegnung (Querverkehr und Spurwechsel).
-            const float until = closing > 1.0f ? std::min(3.0f, std::max(0.0f, distance - length) / closing) : 0.0f;
-            const float there = o.lateral + o.lateral_speed * until;
-            const float mine = settings_.lane_offset + avoid_offset(o.distance) + extra;
-            const float room = o.half_width + settings_.half_width + kEvadeMargin;
-            const bool in_line = std::fabs(there - mine) < room;
-            // Kurz davor zählt auch, wo das Auto wirklich ist.
-            const bool under_nose = distance < speed * 0.6f + length && std::fabs(there - here.lateral) < room &&
-                                    std::fabs(mine - there) < std::fabs(mine - here.lateral);
-            if (!in_line && !under_nose) continue;
-            if (distance - length < out.gap) out = {distance - length, o.speed, true};
-        }
-        return out;
-    };
-    // Straße ohne Wand auf der Ausweichlage bis kurz hinter das Hindernis.
-    auto open_road = [&](float extra, float reach) {
-        if (!drivable_ || extra == 0.0f) return true;
-        // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Abtastweite, die Rundung spielt keine Rolle
-        for (float x = kEvadeProbe; x <= reach; x += kEvadeProbe) {
-            const float d = here.distance + x;
-            Vec3 p = route_.smooth_at(d, settings_.lane_offset + avoid_offset(d) + extra).point;
-            p.z = car.position.z;
-            if (!drivable_(p)) return false;
-        }
-        return true;
-    };
-
-    const Block straight = blocking(0.0f);
+    const Obstruction straight = obstruction(car, here, speed, 0.0f);
     if (!straight.found) {
         // Zurück auf die Linie, sobald sie frei ist.
         evade_goal_ = 0;
-    } else if (blocking(evade_goal_).found) {
+    } else if (obstruction(car, here, speed, evade_goal_).found) {
         const float reach = std::clamp(straight.gap + 12.0f, 16.0f, 48.0f);
         bool found = false;
         float best = 0;
         for (const float extra : kEvadeSteps) {
-            if (extra == 0.0f || blocking(extra).found || !open_road(extra, reach)) continue;
+            if (extra == 0.0f || obstruction(car, here, speed, extra).found || !open_road(car, here, extra, reach))
+                continue;
             // Möglichst nahe an der jetzigen Lage.
             if (!found || std::fabs(extra - evade_) < std::fabs(best - evade_)) best = extra, found = true;
         }
         if (found) evade_goal_ = best;
     }
 
-    const Block ahead = blocking(evade_goal_);
+    const Obstruction ahead = obstruction(car, here, speed, evade_goal_);
     if (ahead.found) {
         const float room = std::max(0.0f, ahead.gap - 3.0f) * (ahead.speed < 0 ? 0.5f : 1.0f);
         const float other = std::max(0.0f, ahead.speed);
@@ -401,7 +461,9 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
         }
     }
     float cap = settings_.max_speed;
-    if (obstacles_ && race_running) cap = avoid_obstacles(car, here, std::max(0.0f, speed), dt);
+    if (race_running) race_clock_ += dt;
+    if (race_running && (obstacles_ || settings_.aggression >= 0))
+        cap = choose_lane(car, here, std::max(0.0f, speed), dt);
     target_ = visible_target(car, here.distance, settings_.lane_offset + shift + evade_, lookahead);
     const Vec3 fwd = normalize({car.forward.x, car.forward.y, 0.0f});
     const Vec3 to = {target_.x - car.position.x, target_.y - car.position.y, 0.0f};

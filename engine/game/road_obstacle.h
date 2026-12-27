@@ -14,4 +14,15 @@ struct RoadObstacle {
     float height = 0;  // z, gegen Brücken und Unterführungen
 };
 
+// A racer as the others see it on the race route (AiDriver::set_rivals).
+struct RoadRacer {
+    float distance = 0;  // along the route in race direction
+    float lateral = 0;   // across the route along lateral_axis
+    float along = 0;     // speed along the route, m/s
+    float speed = 0;     // total speed, m/s
+    float half_length = 2.3f;
+    float height = 0;
+    bool human = false;
+};
+
 }  // namespace nfsu

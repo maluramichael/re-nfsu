@@ -6,6 +6,7 @@
 #include "assets/chunk.h"
 #include "core/file.h"
 #include "game/ai_line.h"
+#include "physics/ride_rating.h"
 #include "physics/slipstream.h"
 
 namespace nfsu {
@@ -81,7 +82,14 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.car = cars[k];
         r.skill = !human && k - 1 < setup.opponent_skills.size() ? setup.opponent_skills[k - 1] : setup.ai_skill;
         const CarInfo& stock = find_car_info(car_infos_, cars[k]);
-        const UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
+        UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
+        // SpawnOpponents 0x4b4040: tune the opponent to the player's rating or to its own fixed one.
+        const bool rated = !human && k - 1 < setup.opponent_ratings.size();
+        const int rating = rated ? setup.opponent_ratings[k - 1] : -1;
+        if (rated)
+            spec = rating < 0 ? match_player_rating(stock, spec, racers_[0].vehicle->performance_measure(), setup.mode)
+                              : match_fixed_rating(stock, rating, spec.level[4], setup.mode);
+        r.upgrades = spec;
         bool tuned = false;
         for (int l : spec.level) tuned = tuned || l > 0;
         for (bool j : spec.junkman) tuned = tuned || j;
@@ -89,6 +97,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->set_human_driver(human);
+        if (rated && rating < 0) r.vehicle->set_performance_class(racers_[0].vehicle->performance_class());
         r.vehicle->reset(grid[k].position, grid[k].heading);
         // Entwicklerschalter Über-Auto: nur das Spielerauto.
         if (human) r.vehicle->set_boost(setup.over_car.power, setup.over_car.grip);
@@ -115,8 +124,11 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             s.recover_time = 2.5f;
             s.stuck_time = 1.0f;
             s.recover_cooldown = 4.0f;
+            const bool blocks = !human && k - 1 < setup.opponent_aggression.size();
+            if (blocks) s.aggression = setup.opponent_aggression[k - 1];
             r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
             r.ai->set_visibility(ai_wall_sight(*collision_));
+            if (blocks) r.ai->set_rivals(&rivals_, k, ai_road_probe(*collision_));
         }
         racers_.push_back(std::move(r));
     }
@@ -307,10 +319,23 @@ void RaceSimulation::update_slipstream() {
     for (size_t n = 0; n < racers.size(); ++n) racers_[racers[n]].vehicle->set_slipstream(slipstream(n, sources));
 }
 
+// What the opponents see of each other and of the player (AiDriver::set_rivals), one entry per racer.
+void RaceSimulation::update_rivals() {
+    rivals_.assign(racers_.size(), {});  // speed 0: a car that is out blocks nobody and is not blocked
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        if (out_of_race(i)) continue;
+        const Vehicle& v = *racers_[i].vehicle;
+        const RouteSample& s = race_->racer(i).sample;
+        rivals_[i] = {s.distance,     s.lateral, dot(v.velocity(), s.tangent), v.speed(), v.info().dimensions.x * 0.5f,
+                      v.position().z, i == 0};
+    }
+}
+
 void RaceSimulation::physics_step(bool running) {
     const auto step = static_cast<float>(step_);
     update_slipstream();
     if (traffic_) traffic_->obstacles(obstacles_);
+    update_rivals();
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
         if (out_of_race(i)) {
