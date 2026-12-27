@@ -10,7 +10,11 @@
 #include "assets/track.h"
 #include "check.h"
 #include "core/file.h"
+#include "physics/car_info.h"
+#include "physics/convex_hull.h"
+#include "physics/ground.h"
 #include "physics/track_collision.h"
+#include "physics/vehicle.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -319,4 +323,78 @@ NFSU_TEST_DATA(collision_wall_heights) {
     }
     check(walls > 0 && spans * 10 >= walls * 9, "Boden innerhalb der Wandhöhe bei " + std::to_string(spans) + " von " +
                                                     std::to_string(walls) + " Wänden ohne Flag 4 (" + per_track + " )");
+}
+
+// Contact search of the car bodies (docs/module-dynamics.md "Contact search").
+NFSU_TEST(collision_hull_overlap) {
+    // A body of 4 x 2 x 1 m around the origin against the 1 m slab of a wall (0x473480).
+    const ConvexHull car = ConvexHull::box({-2, -1, 0}, {2, 1, 1});
+    const Vec3 up = {0, 0, 1};
+    const auto wall = [](float x0, float y0, float x1, float y1, Vec3 n) {
+        const Vec3 v[4] = {{x0, y0, -1}, {x1, y1, -1}, {x1, y1, 3}, {x0, y0, 3}};
+        return ConvexHull::slab(v, 4, n, 1.0f);
+    };
+    HullPush push;
+    check(hull_overlap(car, wall(1.7f, -5, 1.7f, 5, {-1, 0, 0}), up, push) && std::fabs(push.depth - 0.3f) < 1e-4f &&
+              push.dir.x < -0.99f,
+          "wall 0.3 m inside the front: push back 0.3 m");
+    check(!hull_overlap(car, wall(2.01f, -5, 2.01f, 5, {-1, 0, 0}), up, push), "wall 1 cm ahead: apart");
+    // From behind: the face is 1.5 m behind the front of the car's rear, the slab reaches back to x = -2.2.
+    check(hull_overlap(car, wall(-3.2f, -5, -3.2f, 5, {-1, 0, 0}), up, push) == false, "behind the slab: apart");
+    check(hull_overlap(car, wall(-2.8f, -5, -2.8f, 5, {-1, 0, 0}), up, push) && std::fabs(push.depth - 0.2f) < 1e-4f,
+          "the back of the slab is solid too, 1 m behind the face");
+    // The end of a wall pokes 0.25 m into the middle of the side, between the places of the former two spheres.
+    check(hull_overlap(car, wall(0, 0.75f, 0, 6, {-1, 0, 0}), up, push) && std::fabs(push.depth - 0.25f) < 1e-4f &&
+              push.dir.y < -0.99f,
+          "wall end in the side: push sideways by 0.25 m, depth " + fmt("%.3f", push.depth));
+    const std::vector<Vec3> cut = clip_to_hull({{0, 0.75f, -1}, {0, 6, -1}, {0, 6, 3}, {0, 0.75f, 3}}, car);
+    Vec3 mid;
+    for (const Vec3& p : cut) mid = mid + p * (1.0f / static_cast<float>(cut.size()));
+    check(cut.size() == 4 && std::fabs(mid.x) < 1e-4f && std::fabs(mid.y - 0.875f) < 1e-4f &&
+              std::fabs(mid.z - 0.5f) < 1e-4f,
+          "the part of the wall face inside the car");
+    // A body standing on the road above a wall of the level below does not touch it.
+    const ConvexHull high = ConvexHull::box({-2, -1, 3.2f}, {2, 1, 4});
+    check(!hull_overlap(high, wall(0, -5, 0, 5, {-1, 0, 0}), up, push), "wall top below the body: apart");
+}
+
+NFSU_TEST_DATA(collision_car_shapes) {
+    // Every car has its hull in GEOMETRY.BIN (chunks 0x39200..0x39202, loader 0x472b00).
+    std::vector<CarInfo> cars = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    size_t with = 0, whole = 0;
+    for (CarInfo& c : cars) {
+        load_car_hull(c, game_dir);
+        if (!c.hull) continue;
+        ++with;
+        // A closed triangle mesh has 2n - 4 faces; a few cars have both diagonals of a flat quad, so more.
+        if (c.hull->faces.size() >= 2 * c.hull->points.size() - 4) ++whole;
+    }
+    check(with == cars.size(), "a hull for " + std::to_string(with) + " of " + std::to_string(cars.size()) + " cars");
+    check(whole == with, "hulls without a hole: " + std::to_string(whole));
+    const ConvexHull& golf = *find_car_info(cars, "GOLF").hull;
+    Vec3 lo = golf.points[0], hi = golf.points[0];
+    for (const Vec3& p : golf.points) {
+        lo = {std::fmin(lo.x, p.x), std::fmin(lo.y, p.y), std::fmin(lo.z, p.z)};
+        hi = {std::fmax(hi.x, p.x), std::fmax(hi.y, p.y), std::fmax(hi.z, p.z)};
+    }
+    check(golf.points.size() == 41 && golf.faces.size() == 78, "GOLF: 41 points, 78 faces");
+    check(std::fabs(lo.x + 2.167f) < 1e-3f && std::fabs(hi.x - 2.073f) < 1e-3f && std::fabs(lo.y + 0.885f) < 1e-3f &&
+              std::fabs(hi.y - 0.887f) < 1e-3f && std::fabs(lo.z - 0.183f) < 1e-3f && std::fabs(hi.z - 1.269f) < 1e-3f,
+          "GOLF: extents of the hull");
+
+    // The end of a wall that pokes 0.25 m into the middle of the right side pushes the car 0.25 m to the left.
+    FlatGround flat(0);
+    Vehicle v(find_car_info(cars, "GOLF"), flat);
+    v.reset({0, 0, 0}, 0);
+    const Vec3 at = v.position();
+    const float y = at.y + lo.y + 0.25f;
+    const float x = at.x - 0.3f;  // the face, the car's centre of mass in front of it
+    const Vec3 end[4] = {{x, y - 5, -1}, {x, y, -1}, {x, y, 3}, {x, y - 5, 3}};
+    Vehicle::WallContact hit;
+    const bool touched = v.wall_contact(end, 4, {1, 0, 0}, hit);
+    check(touched && std::fabs(hit.depth - 0.25f) < 0.02f && hit.normal.y > 0.99f,
+          "wall end in the side of the GOLF: depth " + fmt("%.3f", hit.depth));
+    // The same polygon seen from behind (0x467390) is no wall.
+    const Vec3 back[4] = {end[1], end[0], end[3], end[2]};
+    check(!v.wall_contact(back, 4, {-1, 0, 0}, hit), "back face of a wall: no contact");
 }

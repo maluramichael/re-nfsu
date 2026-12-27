@@ -22,6 +22,7 @@
 #include "core/math.h"
 #include "physics/body_contact.h"
 #include "physics/car_info.h"
+#include "physics/convex_hull.h"
 #include "physics/drag_shift.h"
 #include "physics/ground.h"
 #include "physics/steering.h"
@@ -109,14 +110,25 @@ public:
     // Ein Bild. Bei gleichem dt und gleichen Eingaben bitgenau wiederholbar.
     void step(const VehicleControls& controls, float dt);
 
-    // Wandkontakt von außen (TrackCollision::sphere_contacts): schiebt das Auto waagrecht um depth entlang normal
-    // heraus und nimmt die Geschwindigkeit in die Wand hinein weg. Eigenes Modell, siehe docs/module-dynamics.md.
-    // Gibt den Betrag des Stoßes zurück (0, wenn das Auto sich schon von der Wand wegbewegt).
-    float resolve_contact(Vec3 normal, float depth);
+    // A contact of the body with a wall polygon: the car's hull against the 1 m slab behind the face (0x46a440,
+    // 0x473480). false if they are apart. `normal` points from the wall to the car, `point` is relative to the
+    // centre of mass in world directions.
+    struct WallContact {
+        Vec3 normal;
+        float depth = 0;
+        Vec3 point;
+    };
+    bool wall_contact(const Vec3* corners, int count, Vec3 face_normal, WallContact& out) const;
+    // Radius of the hull around the centre of mass.
+    float hull_radius() const { return hull_->radius; }
+    // Wall contact: push the car `depth` metres out along normal (horizontal part only) and take away the speed into
+    // the wall (Contact::ResolveImpulse 0x46bae0). Without `point` the deepest points of the hull take the impulse.
+    // Returns the size of the impulse (0 if the car already moves away).
+    float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr);
 
-    // Auto gegen Auto: Quader-Überlappung in der Ebene, Stoß nach Contact::ResolveImpulse 0x46bae0 zwischen zwei
-    // CarCollisionBody. true, wenn sich die Autos berührt haben; impulse bekommt den Betrag des Stoßes (0, wenn sie
-    // auseinanderfahren), wie ihn 0x465830 an die Crashkamera 0x465d00 weitergibt.
+    // Auto gegen Auto: Überlappung der beiden Hüllen (hull_overlap), Stoß nach Contact::ResolveImpulse 0x46bae0
+    // zwischen zwei CarCollisionBody. true, wenn sich die Autos berührt haben; impulse bekommt den Betrag des Stoßes
+    // (0, wenn sie auseinanderfahren), wie ihn 0x465830 an die Crashkamera 0x465d00 weitergibt.
     static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
 
     // Contacts that pushed the car since the last call (walls; car against car is noted on car a only).
@@ -368,7 +380,7 @@ private:
     float collision_term(Vec3 r, Vec3 n) const;
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
     void shift_horizontal(Vec3 d);
-    std::array<Vec3, 4> box_corners() const;
+    Vec3 to_body(Vec3 world) const;  // a direction in world axes seen in body axes
     const TireInfo& tire_of(const Wheel& w) const { return w.axle == 0 ? info_.front_tire : info_.rear_tire; }
     const SuspensionInfo& susp_of(const Wheel& w) const { return info_.suspension[static_cast<size_t>(w.axle)]; }
     void refresh_state();
@@ -378,6 +390,7 @@ private:
     Vec3 omega_from(Vec3 l) const;
 
     CarInfo info_;
+    std::shared_ptr<const ConvexHull> hull_;  // body axes, origin at the centre of mass
     const GroundSource& ground_;
     std::array<float, 9> torque_curve_{};
 

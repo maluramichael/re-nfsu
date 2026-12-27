@@ -63,8 +63,8 @@ int nearest_line_point(const RacingLine& line, Vec3 p, int from, bool closed = f
 VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, int index, float offset, float pace,
                                    bool closed = false);
 
-// Wandkontakt eines Autos mit zwei Kugeln (vorn, hinten), nur Flag-2-Wände (eigene Regel der Integration, siehe
-// race_simulation.h). Gibt den größten Stoß zurück und zählt die Kontakte.
+// Contact of a car's collision hull with the flag 2 walls (docs/module-dynamics.md "Contact search"). Returns the
+// hardest hit and counts the contacts.
 float resolve_wall_contacts(const TrackCollision& collision, Vehicle& car, std::vector<SphereContact>& scratch,
                             int& contacts);
 

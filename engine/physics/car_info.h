@@ -5,11 +5,13 @@
 // Offsets "phys+X" sind relativ zu Datensatz+0x110, so wie Caliko06 sie schreibt.
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "core/math.h"
+#include "physics/convex_hull.h"
 
 namespace nfsu {
 
@@ -127,6 +129,10 @@ struct CarInfo {
     int nitrous_shots = 0;       // +0x2a4
     float nitrous_strength = 0;  // +0x2ac: Faktor auf die Nitrotabelle 0x6fff34, solange Nitro brennt (0x46cff0)
 
+    // Collision hull from the car's GEOMETRY.BIN in model coordinates (load_car_hull); without it a box of
+    // `dimensions`.
+    std::shared_ptr<const ConvexHull> hull;
+
     std::vector<uint8_t> record;  // ganzer Datensatz (0xc90 Byte) für die Tuning-Tabellen
 
     std::array<CameraRow, 5> camera_rows{};      // Datensatz+0xb60 (Satz 1)
@@ -166,6 +172,8 @@ CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec, DriveMode mode =
 
 // Liest alle CarTypeInfo-Datensätze aus GLOBALB.BUN. Wirft, wenn der Chunk fehlt oder die Größe nicht passt.
 std::vector<CarInfo> load_car_infos(const ChunkFile& globalb);
+// Sets info.hull from <data_dir>/Cars/<name>/GEOMETRY.BIN; leaves it empty if the file or the shape is missing.
+void load_car_hull(CarInfo& info, const std::string& data_dir);
 
 // Sucht nach Namen (z.B. "RX7"); wirft mit lesbarer Meldung, wenn es den Namen nicht gibt.
 const CarInfo& find_car_info(const std::vector<CarInfo>& cars, std::string_view name);

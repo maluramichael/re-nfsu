@@ -96,10 +96,35 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Startzustand | Leerlauf, Kupplung offen; Motor im Leerlauf | CarState+0x398/+0x3a0 vor dem ersten Bild unbekannt |
 | Zufall 0x46d760 | eigener Zustand je Auto aus dem Namen | Original global; so sind Läufe wiederholbar |
 | Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
-| Contacts for stamp and reset state | own collision model (`resolve_contact`, `collide`), one count per frame | the original counts pairs of its GJK collision system (0x467220, 0x4672a0) |
+| Contacts for stamp and reset state | one count per wall or car contact and step (`resolve_contact`, `collide`) | the original counts pairs of its GJK collision system (0x467220, 0x4672a0) |
 | Physics of opponents and hit traffic | full physics (`Vehicle`) for every car | the original uses its MellowMover there, see above; not rebuilt |
-| Wände | eigenes Modell in `resolve_contact`: herausschieben, Stoß am tiefsten Eckpunkt (Stoßzahl 0.2, Reibung 0.3) | Reaktion über 0x440e00/0x440d30 nicht nachgebaut; `GroundHit::is_wall` zählt nur als "kein Boden" |
+| Walls | contact search below; pushed out after the step instead of stopping at the time of impact | `GroundHit::is_wall` only counts as "no ground" |
 | Handschaltung | Gangwunsch = aktueller Zielgang ± 1 über RealDriver+0x1d4 | Tastenhandler 0x461e10 ff. nicht gelesen |
+
+## Contact search
+
+Which cars and walls touch, as in `Speed.exe` 1.4. Sources: the decompiled functions named below, read only.
+
+| Original | Here |
+|---|---|
+| Body of a car: the convex hull `<NAME>_CV` of `Cars/<NAME>/GEOMETRY.BIN` (chunks 0x39200..0x39202, loader 0x472b00, chosen by name 0x57f0d0), around the centre of mass (0x469b00, 0x472e40) | the same hull (`assets/car_shape`, `physics/convex_hull`, `CarInfo::hull`); without one a box of the dimensions |
+| Body of a wall: one per track polygon, the face and 1.0 m behind it (0x46a440, 0x473480, thickness 0x6b7270) | the same slab (`ConvexHull::slab`), for the flag 2 polygons (the original builds a body for every polygon near the car, road polygons included: 0x469810, distance filter 0x469a00) |
+| Distance of two bodies by GJK (0x471de0), then the time of impact within the step (0x467700); contact points from GJK | overlap test by separating axes after the step (`hull_overlap`), shortest horizontal move apart; the contact point is the car's deepest points, or the part of the wall face inside the car when a wall end sticks into a side |
+| Sphere test before GJK (0x467390): a wall counts only while the car's centre of mass is in front of its face | the same test, then a radius test |
+
+The bodies are the same in both, what differs is the moment inside one step. The original stops at the time of impact, here the car is moved out after the step (at 60 Hz at most 1.3 m of travel at 80 m/s, the car is 4.4 m long).
+
+Until 2026-12-27 the walls were tested against two spheres of 1 m radius and cars against each other as flat boxes of the dimensions. Measured against the hulls, this was wrong by:
+
+| Case | Two spheres | Hull |
+|---|---|---|
+| Half width at the middle of the car (GOLF), a wall end or post against the side | 0.00 m, went 0.88 m into the car | 0.88 m |
+| Front, head on (MIATA) | 2.30 m ahead of the model origin, hit 0.46 m early | 1.84 m |
+| Corners of the SUV | up to 0.59 m inside the wall | contact |
+| Traffic BUS, 12.5 m long | up to 4.21 m inside the wall | contact |
+| Under the road: walls of the level below (TRACKB1003 bridge, ramp on 1105) | reached, needed an own rule (card 3514) | the GOLF hull starts 0.183 m above the model origin, so never reached |
+
+Reference numbers of the game data (test `collision_car_shapes`): GOLF hull 41 points and 78 triangles, x -2.167..2.073, y -0.885..0.887, z 0.183..1.269 m. Not rebuilt: the hulls of the scenery props (`CS_*`, `ZCS_*`, `ZCV_*` in TRACKB), the second hull of a widebody kit (name 0x57f020), and the bodies of the other polygons (flag 0 road: bottoming out; flag 8).
 
 ## Beläge (Karte 3524)
 
@@ -142,7 +167,7 @@ Two more places read the value and are not built: the DriveCameraMover (0x489c03
 - Nitro: Tank, Zünden, Stop und Motorzuschlag (Tabelle 0x6fff34) nachgebaut (`Vehicle::nitrous_update`, Test `dynamics_nitrous`). Aus dem Code gelesen brennt ein Druck den ganzen Rest nach Abzug eines Schusses; ob das Spiel sich so anfühlt, ist ungeprüft. 0x479e20 ist kein Nitro, sondern eine verschleierte Tempoprüfung (XOR-Werte gegen die theoretische Höchstgeschwindigkeit). Offen: Flammen.
 - Driving aid 0x42a860: the gate car+0x1c is the racer's race record (`RacingCar`, constructor 0x4333c0; +0x14 is the race progress). 0x434a80 creates one for every player and AI opponent each time a race is set up (call at 0x422047, whatever the mode), traffic has none. So the aid runs in drift too.
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
-- Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, senkrecht mal 0.25, Anwendung 0x46a260/0x584f60). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Offen: Kontaktsuche über GJK und Aufprallzeit (0x467700, 0x471de0) statt unserer Kugeln, Wiederholung über mehrere Punkte, Sonderfall Reibung 0.1. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über Quader-Überlappung in der Ebene (eigen), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
+- Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, senkrecht mal 0.25, Anwendung 0x46a260/0x584f60). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Kontaktsuche: Abschnitt "Contact search". Offen: Wiederholung über mehrere Punkte, Sonderfall Reibung 0.1. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über die Hüllen beider Autos (`hull_overlap`), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
 - Höchstgeschwindigkeitsbremse body+0x1e4 (phys+0x290, bei Serienautos 0).
 - Upgrades: `upgraded(stock, UpgradeSpec)` baut BuildCarPhysicsInfo 0x575960 nach (alle elf Pfade und Junkman-Teile, Test `dynamics_upgrades` gegen die GOLF-Werte aus tuning.md). Danach wie 0x57f2b0 die Driftmischung (siehe oben) und der Abtriebszuschlag (Satz+0x7d0 + Satz+0x800) mal (Gewicht + Fahrwerk + Reifen) / 9. Gummiband: `Vehicle::set_power_scale` (car+0x404 über 0x479160) wirkt auf Motormoment und Gleit-/Haftgrenze; der Sonderfall mal 0.4 (car+0x86c) und die Bremse body+0x1e8 (bei Serie 0) fehlen.
 

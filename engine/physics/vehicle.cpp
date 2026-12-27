@@ -303,6 +303,18 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
     if (!(info_.mass > 0) || t.gear_count < 1 || t.gear_count > 6)
         throw std::runtime_error("Auto " + info_.name + ": Masse oder Gangzahl unplausibel");
 
+    // Collision body: the hull of the game files around the centre of mass, else a box of the dimensions.
+    const Vec3 axes[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    if (info_.hull) {
+        hull_ = std::make_shared<const ConvexHull>(info_.hull->placed(axes, info_.cg_offset * -1.0f));
+    } else {
+        const Vec3 half = {info_.dimensions.x * 0.5f, info_.dimensions.y * 0.5f,
+                           std::max(info_.dimensions.z, 0.5f) * 0.5f};
+        const Vec3 cg = info_.cg_offset;
+        hull_ = std::make_shared<const ConvexHull>(
+            ConvexHull::box({-half.x - cg.x, -half.y - cg.y, -half.z}, {half.x - cg.x, half.y - cg.y, half.z}));
+    }
+
     // Körper: Masse phys+0x110, Inverse der Trägheit phys+0x120 (body+0x150) und dieselbe mit Izz * phys+0x160
     // (body+0x190, gilt mit Bodenkontakt).
     body_.mass = info_.mass;
@@ -1809,6 +1821,7 @@ constexpr float kMinDeltaV = 0.3f;          // 0x70009c
 constexpr float kFullFrictionSpeed = 1.0f;  // 0x7000a8
 constexpr float kNoFrictionSpeed = 1e-5f;   // 0x6ccb7c
 constexpr float kVerticalScale = 0.25f;     // 0x6b7268
+constexpr float kWallThickness = 1.0f;      // 0x6b7270, depth of the body of a wall polygon
 
 // Stoß aus Normalgeschwindigkeit vn (< 0), Tangente t, Nenner und größtem 1/m.
 Vec3 contact_impulse(Vec3 n, float vn, Vec3 t, float denom, float max_inv_mass) {
@@ -1860,20 +1873,46 @@ void Vehicle::shift_horizontal(Vec3 d) {
     }
 }
 
-// Ecken des Karosseriequaders (phys+0x114) relativ zum Schwerpunkt in Weltrichtung, in Höhe des Schwerpunkts.
-// Reihenfolge vorn links, vorn rechts, hinten rechts, hinten links.
-std::array<Vec3, 4> Vehicle::box_corners() const {
-    const float hl = info_.dimensions.x * 0.5f, hw = info_.dimensions.y * 0.5f;
-    const Vec3 local[4] = {{hl, hw, 0}, {hl, -hw, 0}, {-hl, -hw, 0}, {-hl, hw, 0}};
-    std::array<Vec3, 4> out;
-    for (size_t k = 0; k < 4; ++k) to_world(local[k] - Vec3{info_.cg_offset.x, info_.cg_offset.y, 0}, out[k]);
-    return out;
+Vec3 Vehicle::to_body(Vec3 w) const {
+    return {dot(w, body_.axis[0]), dot(w, body_.axis[1]), dot(w, body_.axis[2])};
 }
 
-// Wand (eigene Kontaktsuche, das Original findet Kontakte über GJK und Aufprallzeit, CollisionBodyWitness 0x467700,
-// 0x471de0): waagrecht herausschieben, Berührpunkt = tiefste Karosserie-Ecke (gleich tiefe gemittelt), dann Stoß
-// gegen ein Streckenpolygon (Masse 0).
-float Vehicle::resolve_contact(Vec3 normal, float depth) {
+bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, WallContact& out) const {
+    // A wall counts from the front only: the sphere test 0x467390 reports "apart" while the car's centre of mass is
+    // behind the face, so its bodies never get to the distance test. Without this a car hits the far side of a pillar.
+    if (dot(face_normal, body_.pos - corners[0]) <= 0) return false;
+    std::array<Vec3, 4> local{};
+    for (int i = 0; i < count; ++i) local[static_cast<size_t>(i)] = to_body(corners[i] - body_.pos);
+    const Vec3 n = to_body(face_normal);
+    const ConvexHull slab = ConvexHull::slab(local.data(), count, n, kWallThickness);
+    HullPush push;
+    if (!hull_overlap(*hull_, slab, to_body({0, 0, 1}), push)) return false;
+
+    // Where the impulse acts: the points of the car that are furthest in the wall. A wall end or a post may stick
+    // into the side of the car, then those points lie outside the wall and the part of its face inside the car counts.
+    float least = 1e9f;
+    for (const Vec3& p : hull_->points) least = std::min(least, dot(p, push.dir));
+    Vec3 point;
+    int found = 0;
+    for (const Vec3& p : hull_->points)
+        if (dot(p, push.dir) < least + 0.02f) point = point + p, ++found;
+    point = point * (1.0f / static_cast<float>(found));
+    if (!slab.contains(point - n * dot(point - local[0], n), 0.05f)) {
+        const std::vector<Vec3> inside = clip_to_hull({local.begin(), local.begin() + count}, *hull_);
+        if (!inside.empty()) {
+            point = {};
+            for (const Vec3& p : inside) point = point + p;
+            point = point * (1.0f / static_cast<float>(inside.size()));
+        }
+    }
+    out.depth = push.depth;
+    to_world(push.dir, out.normal);
+    to_world(point, out.point);
+    return true;
+}
+
+// Wand: waagrecht herausschieben, dann Stoß gegen ein Streckenpolygon (Masse 0) am Berührpunkt.
+float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return 0;
@@ -1881,14 +1920,19 @@ float Vehicle::resolve_contact(Vec3 normal, float depth) {
     ++collision_contacts_;                 // [car+0x3c]+0x1c (CollisionBodyWitness 0x467220)
     n = n * (1 / len);
     shift_horizontal(n * depth);
-    const std::array<Vec3, 4> corners = box_corners();
-    float least = 1e9f;
-    for (const Vec3& c : corners) least = std::min(least, dot(c, n));
     Vec3 r;
-    int count = 0;
-    for (const Vec3& c : corners)
-        if (dot(c, n) < least + 0.05f) r = r + c, ++count;
-    r = r * (1.0f / static_cast<float>(count));
+    if (point) {
+        r = *point;
+    } else {
+        const Vec3 dir = to_body(n);
+        float least = 1e9f;
+        for (const Vec3& p : hull_->points) least = std::min(least, dot(p, dir));
+        Vec3 sum;
+        int count = 0;
+        for (const Vec3& p : hull_->points)
+            if (dot(p, dir) < least + 0.05f) sum = sum + p, ++count;
+        to_world(sum * (1.0f / static_cast<float>(count)), r);
+    }
     const Vec3 vp = body_.vel + cross(body_.omega, r);
     const float vn = dot(vp, n);
     float j = 0;
@@ -1908,69 +1952,49 @@ float Vehicle::resolve_contact(Vec3 normal, float depth) {
     return j;
 }
 
-// Auto gegen Auto: Überlappung der Karosseriequader in der Ebene (eigene Suche, Trennachsen der vier Kanten),
-// je zur Hälfte auseinanderschieben, Berührpunkt = Mittel der Ecken, die im anderen Quader liegen. Stoß zwischen
-// zwei CarCollisionBody wie oben, ohne den senkrechten Faktor (gilt nur gegen Streckenpolygone).
+// Auto gegen Auto: die Hüllen beider Autos (hull_overlap), je zur Hälfte auseinanderschieben, Berührpunkt = Mittel
+// der Ecken, die im anderen Körper liegen. Stoß zwischen zwei CarCollisionBody wie oben, ohne den senkrechten Faktor
+// (gilt nur gegen Streckenpolygone).
 bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     if (impulse_out) *impulse_out = 0;
-    const std::array<Vec3, 4> ca = a.box_corners(), cb = b.box_corners();
-    Vec3 pa[4], pb[4];
-    for (size_t k = 0; k < 4; ++k) {
-        pa[k] = a.body_.pos + ca[k];
-        pb[k] = b.body_.pos + cb[k];
-        pa[k].z = pb[k].z = 0;
-    }
-    const Vec3 axes[4] = {a.body_.axis[0], a.body_.axis[1], b.body_.axis[0], b.body_.axis[1]};
-    float best = 1e9f;
+    const Vec3 apart = b.body_.pos - a.body_.pos;
+    const float reach = a.hull_->radius + b.hull_->radius;
+    if (dot(apart, apart) > reach * reach) return false;
+    // b seen from a's body axes
+    const Vec3 axes[3] = {a.to_body(b.body_.axis[0]), a.to_body(b.body_.axis[1]), a.to_body(b.body_.axis[2])};
+    const ConvexHull other = b.hull_->placed(axes, a.to_body(apart));
+    HullPush push;
+    if (!hull_overlap(*a.hull_, other, a.to_body({0, 0, 1}), push)) return false;
     Vec3 n;
-    for (Vec3 ax : axes) {
-        ax.z = 0;
-        const float l = length(ax);
-        if (l < 1e-4f) continue;
-        ax = ax * (1.0f / l);
-        float amin = 1e9f, amax = -1e9f, bmin = 1e9f, bmax = -1e9f;
-        for (int k = 0; k < 4; ++k) {
-            amin = std::min(amin, dot(pa[k], ax));
-            amax = std::max(amax, dot(pa[k], ax));
-            bmin = std::min(bmin, dot(pb[k], ax));
-            bmax = std::max(bmax, dot(pb[k], ax));
-        }
-        const float overlap = std::min(amax, bmax) - std::max(amin, bmin);
-        if (overlap <= 0) return false;
-        if (overlap < best) {
-            best = overlap;
-            n = (amin + amax) > (bmin + bmax) ? ax : ax * -1.0f;  // von b nach a
-        }
-    }
+    a.to_world(push.dir, n);  // von b nach a
+    n.z = 0;
+    n = normalize(n);
+
     a.last_collision_time_ = double(a.time_);
     b.last_collision_time_ = double(b.time_);
     ++a.collision_contacts_;  // [car+0x3c]+0x1c
     ++b.collision_contacts_;
-    // Berührpunkt: Ecken, die im anderen Quader liegen (Halbebenen der vier Kanten, Umlaufsinn egal).
-    auto inside = [](const Vec3& p, const Vec3 q[4]) {
-        int sign = 0;
-        for (int k = 0; k < 4; ++k) {
-            const Vec3 e = q[(k + 1) % 4] - q[k];
-            const float side = e.x * (p.y - q[k].y) - e.y * (p.x - q[k].x);
-            const int s = side > 0 ? 1 : -1;
-            if (sign == 0)
-                sign = s;
-            else if (s != sign)
-                return false;
-        }
-        return true;
-    };
-    Vec3 point;
+    Vec3 sum;
     int count = 0;
-    for (int k = 0; k < 4; ++k) {
-        if (inside(pa[k], pb)) point = point + pa[k], ++count;
-        if (inside(pb[k], pa)) point = point + pb[k], ++count;
+    for (const Vec3& p : a.hull_->points)
+        if (other.contains(p, 0)) sum = sum + p, ++count;
+    for (const Vec3& p : other.points)
+        if (a.hull_->contains(p, 0)) sum = sum + p, ++count;
+    if (!count) {  // edge against edge: between the two furthest points
+        Vec3 pa = a.hull_->points.front(), pb = other.points.front();
+        for (const Vec3& p : a.hull_->points)
+            if (dot(p, push.dir) < dot(pa, push.dir)) pa = p;
+        for (const Vec3& p : other.points)
+            if (dot(p, push.dir) > dot(pb, push.dir)) pb = p;
+        sum = pa + pb;
+        count = 2;
     }
-    point = count ? point * (1.0f / float(count)) : (a.body_.pos + b.body_.pos) * 0.5f;
-    point.z = (a.body_.pos.z + b.body_.pos.z) * 0.5f;
+    Vec3 point;
+    a.to_world(sum * (1.0f / static_cast<float>(count)), point);
+    point = point + a.body_.pos;
 
-    a.shift_horizontal(n * (best * 0.5f));
-    b.shift_horizontal(n * (-best * 0.5f));
+    a.shift_horizontal(n * (push.depth * 0.5f));
+    b.shift_horizontal(n * (-push.depth * 0.5f));
     const Vec3 ra = point - a.body_.pos, rb = point - b.body_.pos;
     const Vec3 vrel = (a.body_.vel + cross(a.body_.omega, ra)) - (b.body_.vel + cross(b.body_.omega, rb));
     const float vn = dot(vrel, n);

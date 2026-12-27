@@ -4,7 +4,9 @@
 #include <stdexcept>
 #include <utility>
 
+#include "assets/car_shape.h"
 #include "assets/chunk.h"
+#include "core/file.h"
 #include "physics/dynamics_tables.h"
 
 namespace nfsu {
@@ -245,7 +247,9 @@ CarInfo upgraded(const CarInfo& stock, const UpgradeSpec& spec, DriveMode mode) 
     const float aero_levels = float(lv(0) + lv(1) + lv(7)) * (1.0f / 9.0f);  // 0x6ccb88
     for (size_t k = 0; k < 3; ++k)
         of(0x264 + 4 * k) += (tf(0x6c0 + 4 * k) + tf(0x6f0 + 4 * k)) * aero_levels * aero_scale;
-    return parse_record(ByteView{rec.data(), rec.size()});
+    CarInfo built = parse_record(ByteView{rec.data(), rec.size()});
+    built.hull = stock.hull;
+    return built;
 }
 
 std::array<float, 9> CarInfo::effective_torque() const {
@@ -274,6 +278,14 @@ std::vector<CarInfo> load_car_infos(const ChunkFile& globalb) {
     }
     if (cars.empty()) throw std::runtime_error(globalb.name() + ": kein CarTypeInfo-Chunk 0x34600");
     return cars;
+}
+
+void load_car_hull(CarInfo& info, const std::string& data_dir) {
+    const std::string path = path_join(path_join(path_join(data_dir, "Cars"), info.name), "GEOMETRY.BIN");
+    if (!file_exists(path)) return;
+    const CarShape shape = load_car_shape(ChunkFile::load(path), info.name);
+    if (!shape.points.empty())
+        info.hull = std::make_shared<const ConvexHull>(ConvexHull::from_mesh(shape.points, shape.neighbours));
 }
 
 const CarInfo& find_car_info(const std::vector<CarInfo>& cars, std::string_view name) {

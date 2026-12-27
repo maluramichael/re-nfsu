@@ -325,23 +325,17 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
 float resolve_wall_contacts(const TrackCollision& collision, Vehicle& v, std::vector<SphereContact>& scratch,
                             int& contacts) {
     float impact = 0;
-    // Zwei Kugeln (vorn, hinten), ein Auto ist rund 4,4 m lang. Nur Flag-2-Wände; Flag-8-Flächen zeigen meist nach
-    // unten (Unterseiten, module-collision.md) und würden das Auto in den Boden drücken.
-    const Vec3 up = v.up() * 0.6f;
-    for (const float along : {1.3f, -1.3f}) {
-        const Vec3 center = v.position() + v.forward() * along + up;
-        if (collision.sphere_contacts(center, 1.0f, polygon_kind::Wall, scratch) == 0) continue;
-        // Nur den tiefsten Kontakt auflösen: an jeder Naht melden zwei Nachbarvierecke (module-collision.md).
-        // Kontakte unterhalb des Schwerpunkts zählen nicht: Die Kugel reicht 0,4 m unter den Boden, traf so die
-        // Oberkante von Wänden der Ebene darunter und warf das Auto aus voller Fahrt zurück (TRACKB1003 auf der Brücke
-        // bei (960, 359): Wand 34 reicht von z 38,8 bis 51,5, die Fahrbahn darüber liegt bei 51,7; TRACKB1105 an der
-        // Sprungkante bei (1288, -911)). Im Spiel ist das Auto ein Körper über dem Boden (GJK, 0x4655f0..0x46a930), der
-        // solche Kanten nicht erreicht. Eigene Regel, Karte 3514.
-        const SphereContact* deepest = nullptr;
-        for (const SphereContact& c : scratch)
-            if (dot(c.point - v.position(), v.up()) >= 0.0f && (!deepest || c.depth > deepest->depth)) deepest = &c;
-        if (!deepest) continue;
-        impact = (std::max)(impact, v.resolve_contact(deepest->normal, deepest->depth));
+    // Nur Flag-2-Wände. Zwei Durchgänge für Ecken: je der tiefste Kontakt, weil an jeder Naht zwei Nachbarvierecke
+    // melden (module-collision.md). Die Kugel um die Hülle sucht nur die Polygone in der Nähe.
+    for (int pass = 0; pass < 2; ++pass) {
+        collision.sphere_contacts(v.center_of_mass(), v.hull_radius(), polygon_kind::Wall, scratch);
+        Vehicle::WallContact deepest, hit;
+        for (const SphereContact& c : scratch) {
+            const CollisionPolygon& p = collision.data().polygons()[c.polygon];
+            if (v.wall_contact(p.v, p.vertex_count, p.normal, hit) && hit.depth > deepest.depth) deepest = hit;
+        }
+        if (deepest.depth <= 0) break;
+        impact = (std::max)(impact, v.resolve_contact(deepest.normal, deepest.depth, &deepest.point));
         ++contacts;
     }
     return impact;

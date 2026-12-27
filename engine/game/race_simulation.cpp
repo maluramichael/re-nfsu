@@ -53,6 +53,12 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                  " fehlt in der Streckenliste (GLOBALB 0x34201)");
     info_ = *info;
     car_infos_ = load_car_infos(globalb);
+    // Collision hulls of the cars that can be on the road.
+    for (CarInfo& c : car_infos_) {
+        bool drives = c.name == setup.player_car || (setup.traffic_level != 0 && !c.tuner);
+        for (const std::string& name : setup.opponent_cars) drives = drives || c.name == name;
+        if (drives) load_car_hull(c, data_dir);
+    }
     ai_tuning_ = load_racer_ai_tuning(globalb);
     rubber_strength_ = setup.rubber_strength;
     catch_up_ = setup.catch_up;

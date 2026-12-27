@@ -5,7 +5,7 @@
 // Verbindet die Pakete:
 //   assets/track_data (Route, Zonen, Marker), physics/track_collision (GroundSource, Wände),
 //   physics/vehicle (PhysicsMover 0x4774a0), game/race (RaceManager), game/ai_driver.
-// Eigene Regeln der Integration (nicht aus Speed.exe), im Code markiert: Wandkontakt mit zwei Kugeln je Auto,
+// Eigene Regeln der Integration (nicht aus Speed.exe), im Code markiert: Herausschieben aus Wänden je Schritt,
 // Festhalten im Countdown über die Handbremse, Zurücksetzen festgefahrener KI-Autos (Stillstand, kein Fortschritt
 // auf der Route), Zurücksetzen bei freiem Fall durch die Welt, Sichtprüfung der KI, Spur der KI vom Startplatz,
 // gemeinsame fahrbare Linie aller KI-Autos aus den Kollisionsdaten und Zurücksetzen der KI auf ihre eigene Linie.
