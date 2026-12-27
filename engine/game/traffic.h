@@ -166,6 +166,7 @@ private:
     RoadSpot random_road_node(int side);
     bool free_at_start(float distance, const std::vector<TrafficRacer>& grid) const;
     bool free_in_race(float distance, float spacing, size_t self, const std::vector<TrafficRacer>& racers) const;
+    int pick_either_side(const RoadSection& s, int& side);
     bool search_forward(const TrafficRacer& player);
     bool place_anew(size_t i, RoadSpot spot, int side, int lane);
     float node_distance(const RoadNode& node) const;

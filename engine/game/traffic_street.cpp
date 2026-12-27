@@ -152,6 +152,14 @@ bool Traffic::search_forward(const TrafficRacer& player) {
     return player.wrong_way ? !race : race;
 }
 
+// 0x5995e0: a lane of this side, without one a lane of the other side.
+int Traffic::pick_either_side(const RoadSection& s, int& side) {
+    const int lane = pick_lane(s, side, -1);
+    if (lane >= 0) return lane;
+    side = 1 - side;
+    return pick_lane(s, side, -1);
+}
+
 // 0x59a2c0: follows the road from the player for 250 m, then on in steps of the spacing until a place is free. The
 // branches at road ends are those of LanePath (the original walks with 0x4563d0, not read completely).
 bool Traffic::move_along_road(size_t i, const std::vector<TrafficRacer>& racers, float spacing) {
@@ -168,7 +176,12 @@ bool Traffic::move_along_road(size_t i, const std::vector<TrafficRacer>& racers,
         const float d = route_.wrap_distance(race_distance, player.route_distance);
         return reverse_ ? -d : d;
     };
+    // A car on the road only moves closer to the player on its side.
     const float before = from_player(car.route_distance);
+    const auto farther = [&](float now) {
+        if (car.state == TrafficState::Parked) return false;
+        return forward ? before > 0 && now > before : before < 0 && now < before;
+    };
     float walked = kPlayerGap;
     while (walked < route_.length()) {
         const RoadSection& section = road.section();
@@ -176,12 +189,10 @@ bool Traffic::move_along_road(size_t i, const std::vector<TrafficRacer>& racers,
         const RoadNode& at = section.nodes[size_t(node)];
         const float distance = node_distance(at), now = from_player(distance);
         if (now > kFarthest) return false;
-        int lane_side = side, lane = pick_lane(section, side, -1);
-        if (lane < 0) lane_side = 1 - side, lane = pick_lane(section, lane_side, -1);  // 0x5995e0
+        int lane_side = side;
+        const int lane = pick_either_side(section, lane_side);
         if (lane >= 0 && at.traffic_allowed(side) && free_in_race(distance, spacing, i, racers)) {
-            // A car on the road only moves closer to the player on its side.
-            const bool farther = forward ? before > 0 && now > before : before < 0 && now < before;
-            if (car.state != TrafficState::Parked && farther) return false;
+            if (farther(now)) return false;
             return place_anew(i, {network_.section_index[size_t(section.id)], node}, lane_side, lane);
         }
         if (spacing >= kNoSpacing) return false;  // the next step would leave every track

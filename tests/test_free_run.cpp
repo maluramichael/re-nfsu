@@ -31,17 +31,18 @@ RaceSetup free_run(int track, bool reverse = false) {
 
 struct Moves {
     int road = 0, side_street = 0, wrong_place = 0, too_many = 0, met = 0;
+    std::vector<Vec3> last;  // positions of the step before
 };
 
 // Counts one step: cars that jumped to a new place, and once per second the cars near the player.
-void count_step(const RaceSimulation& sim, bool reverse, bool full_second, std::vector<Vec3>& last, Moves& m) {
+void count_step(const RaceSimulation& sim, bool reverse, bool full_second, Moves& m) {
     const Traffic& traffic = *sim.traffic();
     const Vec3 player = sim.racer(0).vehicle->position();
     for (size_t i = 0; i < traffic.size(); ++i) {
         const TrafficCar& c = traffic.car(i);
         const Vec3 now = c.vehicle->position();
-        const bool moved = std::hypot(now.x - last[i].x, now.y - last[i].y) > 12.0f;
-        last[i] = now;
+        const bool moved = std::hypot(now.x - m.last[i].x, now.y - m.last[i].y) > 12.0f;
+        m.last[i] = now;
         if (c.state == TrafficState::Parked) continue;
         m.met += full_second && std::hypot(now.x - player.x, now.y - player.y) < 100.0f;
         if (!moved) continue;
@@ -65,14 +66,14 @@ void check_traffic(const std::string& game_dir, int track, bool reverse) {
     // On a full track 100 tries can fail to find a place, the car is missing then.
     check(int(traffic.size()) <= table && int(traffic.size()) >= table - 2,
           id + ": " + std::to_string(traffic.size()) + " of " + std::to_string(table) + " cars have a place");
-    std::vector<Vec3> last(traffic.size());
-    for (size_t i = 0; i < traffic.size(); ++i) last[i] = traffic.car(i).vehicle->position();
     Moves m;
+    m.last.resize(traffic.size());
+    for (size_t i = 0; i < traffic.size(); ++i) m.last[i] = traffic.car(i).vehicle->position();
     int before = 0;
     for (int s = 0; s < 60 * 90; ++s) {
         sim.update(RaceSimulation::kStep);
         sim.take_events();
-        count_step(sim, reverse, s % 60 == 0, last, m);
+        count_step(sim, reverse, s % 60 == 0, m);
         if (s % 60 == 59) {
             m.too_many += traffic.teleports() - before > 2;
             before = traffic.teleports();
