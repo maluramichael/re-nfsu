@@ -4,8 +4,12 @@
 //   NFSU_PILOT_EVENT=7,15   Events
 //   NFSU_PILOT_ATTEMPTS=4   höchstens so viele Fahrweisen je Etappe (Vorgabe 1)
 //   NFSU_PILOT_CAR=3,2.2    Über-Auto Leistung,Griff (Vorgabe autopilot_car(mode))
+//   NFSU_PILOT_MODEL=MIATA  the player's car (default GOLF, the one the autopilot buys in a run from the start)
+//   NFSU_PILOT_SEED=5       added to the seed of the race (default 0 = as in the game): is a win robust or luck?
+//   NFSU_PILOT_FIRST=2      first way of driving (default 0), to measure a single one
 //   NFSU_PILOT_TRACE=0.5    alle 0,5 s Ort, Tempo und Fortschritt (Drag: auch Spur, freie Strecke, Hitze)
 // Je Stelle über 45 Grad Rollwinkel eine Zeile "Rolle" mit Rennzeit, Dauer, Winkel, Tempo und Ort.
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -47,12 +51,21 @@ NFSU_TEST_DATA(pilot_event) {
     const char* car = std::getenv("NFSU_PILOT_CAR");
     if (car) std::sscanf(car, "%f,%f", &over.power, &over.grip);
     const int attempts = env_int("NFSU_PILOT_ATTEMPTS", 1);
+    const int first = env_int("NFSU_PILOT_FIRST", 0);
+    const int seed = env_int("NFSU_PILOT_SEED", 0);
     const char* every = std::getenv("NFSU_PILOT_TRACE");
     const float trace = every ? float(std::atof(every)) : 0.0f;
 
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
     const std::vector<CarTypeInfo> types = load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     const std::vector<CarPreset> presets = load_car_presets(frontb);
+    const char* model = std::getenv("NFSU_PILOT_MODEL");
+    const std::string player = model ? model : "GOLF";
+    const auto type = std::find_if(types.begin(), types.end(), [&](const CarTypeInfo& t) { return t.name == player; });
+    if (type == types.end()) {
+        check(false, "no car " + player);
+        return;
+    }
 
     for (const char* p = wanted; p && *p;) {
         const uint32_t target = uint32_t(std::atoi(p));
@@ -60,7 +73,7 @@ NFSU_TEST_DATA(pilot_event) {
         if (*p) ++p;
 
         Career career(load_career_events(frontb), load_upgrade_prices(frontb));
-        career.new_game(types.at(kCareerStartCar).name, 1, types.at(kCareerStartCar).price);
+        career.new_game(type->name, 1, type->price);
         uint32_t id = 0;
         while ((id = career.next_event()) != 0 && id != target) {
             career.start_event(id);
@@ -75,11 +88,11 @@ NFSU_TEST_DATA(pilot_event) {
         CareerRun run(e, 1, career_entrants(e, career.car(), presets));
         for (;;) {
             bool won = false;
-            for (int attempt = 0; attempt < attempts && !won; ++attempt) {
+            for (int attempt = first; attempt < first + attempts && !won; ++attempt) {
                 const auto start = std::chrono::steady_clock::now();
                 RaceSetup setup = career_race_setup(run, career.levels());
                 setup.over_car = car ? over : autopilot_car(setup.mode);
-                setup.seed = uint32_t(setup.track_id);  // wie app/race_mode mit festem Zeitschritt
+                setup.seed = uint32_t(setup.track_id + seed);  // wie app/race_mode mit festem Zeitschritt
                 RaceSimulation sim(game_dir, setup);
                 float next_trace = 0;
                 RollWatch roll;

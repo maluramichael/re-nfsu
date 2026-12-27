@@ -68,9 +68,11 @@ Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (
 
 ## Stand
 
-**27.12.2026 (NFS-6391):** A run from the start on the current physics wins events 1 to 78 (one retry at event 62) and stops at drag event 79, lost in all eight attempts (NFS-6405). The full run below is from before the original steering (NFS-6303).
+**27.12.2026 (NFS-6405):** Run from the start with a fresh profile on the current physics (`tools/autopilot.py` on a Mac, MEDIUM, over-car, 7:35 minutes real time): **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 1 lost, 5 repeated, 140 stages, 70 resets, one help (the over-car). 107 events on the first attempt; the drift events 65, 86, 90, 105 and 109 took two. Not run on Windows.
 
-Lauf von vorn am 13.12.2026 mit frischem Profil (`tools/autopilot.py`, MEDIUM, Über-Auto, 54 Minuten echt): **Prolog und alle 112 Events gewonnen, Finale und Abspann erreicht, Ergebnis BESTANDEN (Exit 0).**
+The run before (NFS-6391) stopped at drag event 79. The car landed behind the crest of 1206 with more than 25 m/s, the engine took that for a fall through the world and put it back to a standstill (`RaceSimulation::fell_out`, `docs/race/rennablauf.md`). With the look at the road, event 79 is won in 23 of 24 measured races (12 seeds, first two ways of driving).
+
+Earlier run: Lauf von vorn am 13.12.2026 mit frischem Profil (`tools/autopilot.py`, MEDIUM, Über-Auto, 54 Minuten echt): **Prolog und alle 112 Events gewonnen, Finale und Abspann erreicht, Ergebnis BESTANDEN (Exit 0).**
 
 Ergebniszeile: 112 Events gefahren, 112 gewonnen, 3 verloren, 8 wiederholt, 143 Etappen, 92 mal zurückgesetzt, 112 mal gespeichert und neu geladen (Stand jedes Mal gleich), Finale ja, Abspann ja, Hilfen: 1 (Über-Auto Leistung x3, Griff x2.2).
 
@@ -103,7 +105,7 @@ Lauf auf **schwer** am 09.12.2026 (`tools/autopilot.py --difficulty 2`, Über-Au
 NFSU_PILOT_EVENT=7,15 NFSU_PILOT_ATTEMPTS=4 .local/bin/nfsu_test.exe <spiel> pilot_event
 ```
 
-`NFSU_PILOT_CAR=3,2.2` wählt das Über-Auto, `NFSU_PILOT_TRACE=1` schreibt jede Sekunde Ort und Tempo. Das ist ein Messwerkzeug und kein Nachweis: Die Events davor gelten als gewonnen, Leistungsteile sind ohne Menü gekauft, und die Rufsterne werden nicht geprüft. Die Zeitlupe der Sprungkamera gibt es nur im Spiel, einzelne Zeiten weichen deshalb ab.
+The player's car is the GOLF, the one the autopilot buys in a run from the start (`NFSU_PILOT_MODEL` takes another one; before NFS-6405 the test drove the MIATA and so said nothing about the full run). `NFSU_PILOT_SEED=5` changes the start grid and the traffic, `NFSU_PILOT_FIRST=2` starts with the third way of driving: together they show whether a win is safe or luck. `NFSU_PILOT_CAR=3,2.2` wählt das Über-Auto, `NFSU_PILOT_TRACE=1` schreibt jede Sekunde Ort und Tempo. Das ist ein Messwerkzeug und kein Nachweis: Die Events davor gelten als gewonnen, Leistungsteile sind ohne Menü gekauft, und die Rufsterne werden nicht geprüft. Die Zeitlupe der Sprungkamera gibt es nur im Spiel, einzelne Zeiten weichen deshalb ab.
 
 ## Was fehlt
 
