@@ -25,15 +25,17 @@ float lane_speed(float v) {
 }
 
 bool walk(LanePath& path, float meters) {
-    for (; meters > 0; meters -= kWalkStep)
+    while (meters > 0) {
         if (!path.advance((std::min)(meters, kWalkStep))) return false;
+        meters -= kWalkStep;
+    }
     return true;
 }
 
 }  // namespace
 
-// 0x598c80: a random usable side street, on a random node between its start node and its middle (0x598f00). The distance
-// to other cars is the straight line (0x59b130).
+// 0x598c80: a random usable side street, on a random node between its start node and its middle (0x598f00). The
+// distance to other cars is the straight line (0x59b130).
 bool Traffic::start_in_side_street(TrafficCar& car, const std::vector<TrafficRacer>& grid) {
     const int dir = reverse_ ? 1 : 0;
     const float spacing = info_.traffic_spacing[dir];
@@ -60,17 +62,17 @@ bool Traffic::start_in_side_street(TrafficCar& car, const std::vector<TrafficRac
             return dot(d, d) < spacing * spacing;
         };
         if (std::any_of(grid.begin(), grid.end(), [&](const TrafficRacer& r) { return close(r.position); }) ||
-            std::any_of(cars_.begin(), cars_.end(),
-                        [&](const TrafficCar& c) { return close(c.vehicle->position()); }))
+            std::any_of(cars_.begin(), cars_.end(), [&](const TrafficCar& c) { return close(c.vehicle->position()); }))
             continue;
-        place(car, path,
-              (std::min)(p.speed_mph[size_t(2 * level_ + dir)] * kMph, lane_speed(path.speed_limit())), index);
+        place(car, path, (std::min)(p.speed_mph[size_t(2 * level_ + dir)] * kMph, lane_speed(path.speed_limit())),
+              index);
         return true;
     }
     return false;
 }
 
-// 0x598fb0: any node of the roads, every one with the same chance (0x59b2c0), where traffic may stand in both directions.
+// 0x598fb0: any node of the roads, every one with the same chance (0x59b2c0), where traffic may stand in both
+// directions.
 bool Traffic::start_anywhere(TrafficCar& car, const std::vector<TrafficRacer>& grid) {
     const int dir = reverse_ ? 1 : 0;
     const float spacing = info_.traffic_spacing[dir];
@@ -144,7 +146,8 @@ bool Traffic::move_along_road(size_t i, const std::vector<TrafficRacer>& racers,
         if (lane >= 0 && at.traffic_allowed(side) && !near_player && !near_traffic(distance, spacing, int(i)) &&
             !behind_racer(distance, spacing, racers)) {
             // A car on the road only moves closer to the player on its side.
-            if (car.state != TrafficState::Parked && (forward ? before > 0 && now > before : before < 0 && now < before))
+            if (car.state != TrafficState::Parked &&
+                (forward ? before > 0 && now > before : before < 0 && now < before))
                 return false;
             const int index = network_.section_index[size_t(section.id)];
             const LanePath path(network_, index, node, lane_side, lane);

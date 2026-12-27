@@ -42,9 +42,8 @@ std::vector<TeleportTrack> teleport_tracks(const std::vector<frontend::TrackInfo
         const auto add = [&](RaceMode mode) {
             out.push_back({t.id, mode, std::to_string(t.id) + " " + mode_label(mode) + ": " + t.internal_name});
         };
-        for (const RaceMode mode :
-             {RaceMode::Circuit, RaceMode::Sprint, RaceMode::LapKnockout, RaceMode::FreeRun, RaceMode::Drag,
-              RaceMode::Drift})
+        for (const RaceMode mode : {RaceMode::Circuit, RaceMode::Sprint, RaceMode::LapKnockout, RaceMode::FreeRun,
+                                    RaceMode::Drag, RaceMode::Drift})
             if (t.allows(mode)) add(mode);
         if (out.size() == before) add(RaceMode::Circuit);
     }

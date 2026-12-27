@@ -268,8 +268,8 @@ Options parse_options(int argc, char** argv) {
     if (o.opponents > 3) o.opponents = 3;
     if (o.tune < 0 || o.tune > 3) o.tune = 0;
     if (o.difficulty < 0 || o.difficulty > 2) o.difficulty = 1;
-    if (o.event != "circuit" && o.event != "sprint" && o.event != "knockout" && o.event != "freerun" && o.event != "drag" &&
-        o.event != "drift")
+    if (o.event != "circuit" && o.event != "sprint" && o.event != "knockout" && o.event != "freerun" &&
+        o.event != "drag" && o.event != "drift")
         throw std::runtime_error("Unknown event type " + o.event + "\n" + usage());
     return o;
 }

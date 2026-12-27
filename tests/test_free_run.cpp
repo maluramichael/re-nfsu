@@ -60,7 +60,8 @@ NFSU_TEST_DATA(free_run_from_menu) {
     for (int k = 0; k < 7 && focused_label() != 0xcc4e72b1u; ++k) flow.press(MenuKey::Down);
     check(focused_label() == 0xcc4e72b1u, "FREE RUN is in the list");
     flow.press(MenuKey::Accept);
-    check(flow.screen() == FrontEndFlow::Screen::TrackSelect && flow.mode() == RaceMode::FreeRun, "choice of the track");
+    check(flow.screen() == FrontEndFlow::Screen::TrackSelect && flow.mode() == RaceMode::FreeRun,
+          "choice of the track");
     check(flow.track_ids() == std::vector<int>{1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008},
           "the eight tracks with mode bit 0x10");
     flow.press(MenuKey::Accept);
@@ -101,12 +102,13 @@ NFSU_TEST_DATA(free_run_traffic) {
             RaceSimulation sim(game_dir, free_run(track, reverse));
             const Traffic& traffic = *sim.traffic();
             const Route& route = sim.race().route();
+            // NOLINTNEXTLINE(bugprone-signed-char-misuse): s8 as in 0x4b3ac0
             const int table = sim.track_info().traffic_count[2 * kQuickRaceTraffic + (reverse ? 1 : 0)];
             // On a full track 100 tries can fail to find a place, the car is missing then.
             check(int(traffic.size()) <= table && int(traffic.size()) >= table - 2,
                   id + ": " + std::to_string(traffic.size()) + " of " + std::to_string(table) + " cars have a place");
-            std::vector<Vec3> last;
-            for (size_t i = 0; i < traffic.size(); ++i) last.push_back(traffic.car(i).vehicle->position());
+            std::vector<Vec3> last(traffic.size());
+            for (size_t i = 0; i < traffic.size(); ++i) last[i] = traffic.car(i).vehicle->position();
             int road = 0, side_street = 0, wrong_place = 0, too_many = 0, met = 0, before = 0;
             for (int s = 0; s < 60 * 90; ++s) {
                 sim.update(RaceSimulation::kStep);
@@ -138,7 +140,8 @@ NFSU_TEST_DATA(free_run_traffic) {
             std::printf("     %s: %u cars, moved %d along the road, %d in side streets, %d times one within 100 m\n",
                         id.c_str(), unsigned(traffic.size()), road, side_street, met);
             check(road + side_street > 0 && met > 0, id + ": the player meets traffic");
-            check(wrong_place == 0, id + ": new places at least 250 m away, at most 500 m along the nodes (" + std::to_string(wrong_place) + ")");
+            check(wrong_place == 0, id + ": new places at least 250 m away, at most 500 m along the nodes (" +
+                                        std::to_string(wrong_place) + ")");
             check(too_many == 0, id + ": one car per second");
         }
 }
