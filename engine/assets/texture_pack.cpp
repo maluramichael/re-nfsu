@@ -159,6 +159,11 @@ std::vector<TextureImage> load_texture_packs(const ChunkFile& file, const std::v
     std::vector<Pack> packs;
     uint32_t node_key = 0;
 
+    const auto current = [&]() -> Pack& {
+        if (packs.empty()) throw std::runtime_error(file.name() + ": texture data in front of its pack");
+        return packs.back();
+    };
+
     file.walk([&](const Chunk& c, int) {
         const ByteView p = c.payload;
         switch (c.id) {
@@ -167,25 +172,24 @@ std::vector<TextureImage> load_texture_packs(const ChunkFile& file, const std::v
                 packs.back().chunk_offset = c.offset;
                 break;
             case TexturePackHeader:
-                if (packs.empty()) throw std::runtime_error("TPK-Kopf ohne Paket");
-                packs.back().name = p.read_string(0x04, 0x1c);
-                packs.back().key = p.read<uint32_t>(0x60);
+                current().name = p.read_string(0x04, 0x1c);
+                current().key = p.read<uint32_t>(0x60);
                 break;
             case TexturePackStreams:
                 for (size_t k = 0; k + kStreamEntrySize <= p.size; k += kStreamEntrySize) {
                     const uint32_t hash = p.read<uint32_t>(k);
                     const uint32_t offset = p.read<uint32_t>(k + 4);
                     const uint32_t length = p.read<uint32_t>(k + 8);
-                    packs.back().streams[hash] = {packs.back().chunk_offset + offset, length};
+                    current().streams[hash] = {current().chunk_offset + offset, length};
                 }
                 break;
             case TextureRecords:
                 for (size_t k = 0; k + kRecordSize <= p.size; k += kRecordSize)
-                    packs.back().records.push_back(read_record(p.sub(k, kRecordSize)));
+                    current().records.push_back(read_record(p.sub(k, kRecordSize)));
                 break;
             case TextureGpuEntries:
                 for (size_t k = 0; k + kGpuEntrySize <= p.size; k += kGpuEntrySize)
-                    packs.back().gpu_formats.push_back(p.read<uint32_t>(k + 0x14));
+                    current().gpu_formats.push_back(p.read<uint32_t>(k + 0x14));
                 break;
             case TexturePackDataNode:
                 node_key = p.read<uint32_t>(0x0c);

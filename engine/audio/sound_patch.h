@@ -93,8 +93,9 @@ private:
     int32_t curve(uint32_t at) const;
     int32_t ramp(uint32_t at, float ms);
     int32_t voice(uint32_t at);
-    int32_t& cell(uint32_t at) { return cells_[at / 4]; }
-    int32_t cell(uint32_t at) const { return cells_[at / 4]; }
+    // Checked: where a node lies comes from the file.
+    int32_t& cell(uint32_t at) { return cells_.at(at / 4); }
+    int32_t cell(uint32_t at) const { return cells_.at(at / 4); }
     float real(uint32_t at) const;
     void set_real(uint32_t at, float v);
 

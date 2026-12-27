@@ -6,6 +6,12 @@
 #include "core/file.h"
 
 namespace nfsu {
+namespace {
+
+// The files of the game nest at most 4 deep. Without a limit a broken file ends the stack.
+constexpr int kMaxDepth = 32;
+
+}  // namespace
 
 ByteView Chunk::aligned_payload(const ByteView& file, size_t alignment) const {
     const size_t start = align_up(payload_offset(), alignment);
@@ -54,6 +60,7 @@ void ChunkFile::walk(const std::function<void(const Chunk&, int)>& visit) const 
 }
 
 void ChunkFile::walk_range(ByteView range, int depth, const std::function<void(const Chunk&, int)>& visit) const {
+    if (depth > kMaxDepth) throw std::runtime_error(name_ + ": chunks nested too deep");
     for (const Chunk& c : children(range)) {
         visit(c, depth);
         if (c.is_container()) walk_range(c.payload, depth + 1, visit);

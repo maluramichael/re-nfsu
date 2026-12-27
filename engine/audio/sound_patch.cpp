@@ -20,8 +20,17 @@ constexpr uint32_t kLastNodeSize = 0x10;  // the node that ends the patch
 // fistp with the rounding mode of the game: to the nearest, halves to the even number.
 int32_t to_int(double v) {
     if (v >= 2147483647.0) return INT32_MAX;
-    if (v <= -2147483648.0) return INT32_MIN;
+    if (!(v > -2147483648.0)) return INT32_MIN;  // also not a number, as fistp does
     return static_cast<int32_t>(std::nearbyint(v));
+}
+
+// The registers of the original wrap around, a signed int in C++ must not.
+int32_t wrapping_add(int32_t a, int32_t b) {
+    return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b));
+}
+
+int32_t wrapping_sub(int32_t a, int32_t b) {
+    return static_cast<int32_t>(static_cast<uint32_t>(a) - static_cast<uint32_t>(b));
 }
 
 // Offsets of one byte have a sign.
@@ -233,12 +242,12 @@ PatchState::PatchState(std::shared_ptr<const SoundPatch> patch)
 
 float PatchState::real(uint32_t at) const {
     float v = 0;
-    std::memcpy(&v, &cells_[at / 4], sizeof(v));
+    std::memcpy(&v, &cells_.at(at / 4), sizeof(v));
     return v;
 }
 
 void PatchState::set_real(uint32_t at, float v) {
-    std::memcpy(&cells_[at / 4], &v, sizeof(v));
+    std::memcpy(&cells_.at(at / 4), &v, sizeof(v));
 }
 
 void PatchState::set(PatchParam param, int value) {
@@ -256,7 +265,7 @@ void PatchState::tick(float ms) {
                 value = cell(op.at);
                 break;
             case SoundPatch::Step::Add:
-                value += cell(op.at);
+                value = wrapping_add(value, cell(op.at));
                 break;
             case SoundPatch::Step::Store:
                 cell(op.at) = value;
@@ -274,9 +283,10 @@ int32_t PatchState::call(const SoundPatch::Op& op, float ms) {
         case Node::Product:
             return to_int(float(double(cell(at + 8)) * cell(at + 4) * real(at)));
         case Node::Difference:
-            return (std::max)(cell(at), cell(at + 4) - cell(at + 8));
+            return (std::max)(cell(at), wrapping_sub(cell(at + 4), cell(at + 8)));
         case Node::Quotient:
-            return cell(at + 4) != 0 ? cell(at) / cell(at + 4) : 0;
+            // In 64 bits: the smallest int divided by -1 does not fit and stops the program.
+            return cell(at + 4) != 0 ? static_cast<int32_t>(int64_t(cell(at)) / cell(at + 4)) : 0;
         case Node::Select: {
             const int32_t index = cell(at + 4), count = cell(at) & 0xff;
             return index > 0 && index <= count ? cell(at + 4 + 4 * uint32_t(index)) : 0;
@@ -297,11 +307,11 @@ int32_t PatchState::curve(uint32_t at) const {
     const uint32_t record = static_cast<uint32_t>(cell(at));
     const int32_t low = header.read<int32_t>(record + 4), high = header.read<int32_t>(record + 8);
     const float scale = header.read<float>(record + 0xc);
-    const int32_t x = std::clamp(cell(at + 0xc), low, (std::max)(low, high)) - low;
+    const int32_t x = wrapping_sub(std::clamp(cell(at + 0xc), low, (std::max)(low, high)), low);
     if (scale == 1.0f) return curve_value(header, record, x);
     const float place = float(x) * scale;
     const int32_t i = to_int(place - 0.5f);
-    const int32_t a = curve_value(header, record, i), b = curve_value(header, record, i + 1);
+    const int32_t a = curve_value(header, record, i), b = curve_value(header, record, wrapping_add(i, 1));
     return to_int(float(a) + (float(b) - float(a)) * (place - float(i)));
 }
 

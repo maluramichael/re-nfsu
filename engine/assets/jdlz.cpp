@@ -1,5 +1,6 @@
 #include "assets/jdlz.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace nfsu {
@@ -36,6 +37,11 @@ private:
     size_t pos_ = 16;  // hinter dem Kopf
 };
 
+// The size in the header is not to be trusted, a broken one asks for 4 GB. The best a stream can do is 4098 bytes for
+// a match of two. What is above the reserve still fits, the output then grows with the data.
+constexpr size_t kMaxGrowth = 4098 / 2;
+constexpr size_t kMaxReserve = size_t(16) << 20;
+
 struct Match {
     size_t length;
     size_t distance;
@@ -61,8 +67,10 @@ bool is_jdlz(ByteView d) {
 std::vector<uint8_t> jdlz_decompress(ByteView d) {
     if (!is_jdlz(d)) throw std::runtime_error("kein JDLZ-Kopf");
     const size_t target = d.read<uint32_t>(8);
+    if (target / kMaxGrowth > d.size)
+        throw std::runtime_error("JDLZ: the stream is too short for the size in its header");
     std::vector<uint8_t> out;
-    out.reserve(target);
+    out.reserve((std::min)(target, kMaxReserve));
 
     Source src(d);
     ControlBits kind, form;
