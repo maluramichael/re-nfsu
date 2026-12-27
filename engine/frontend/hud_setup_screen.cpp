@@ -79,7 +79,7 @@ bool HudSetupScreen::press(MenuKey key, PackagePlayer& player, const LanguageTab
     }
     if (key != MenuKey::Left && key != MenuKey::Right) return false;
     const SetupRow& row = kRows[row_];
-    forward_message(player, find_named(player, row.button), key == MenuKey::Left ? message::Left : message::Right);
+    forward_message(player, find_named(player, row.button), key == MenuKey::Left ? message::kLeft : message::kRight);
     if (row.flag)
         options.*(row.flag) = !(options.*(row.flag));
     else  // Left goes forward here (0x4d6af0), in the pause menu it goes back (0x4bff40)

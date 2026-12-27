@@ -305,7 +305,7 @@ void FrontEndFlow::step_race_option(int step) {
     for (int n = 1; n <= int(rows.size()); ++n) {
         if (player_->focus() != find_named(*player_, option_name(n, "Text"))) continue;
         step_quick_race_row(quick_race().of(mode_), rows[size_t(n - 1)], step);
-        send_along(*player_, player_->focus(), step < 0 ? message::Left : message::Right);
+        send_along(*player_, player_->focus(), step < 0 ? message::kLeft : message::kRight);
         show_race_options();
         return;
     }

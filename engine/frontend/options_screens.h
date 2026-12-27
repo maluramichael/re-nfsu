@@ -143,7 +143,7 @@ private:
     void setup_list(PackagePlayer& player, const LanguageTable& language);
     void show_list(PackagePlayer& player, const LanguageTable& language);
     void focus_row(PackagePlayer& player, int row);
-    void setup_controls(PackagePlayer& player);
+    void setup_controls(PackagePlayer& player) const;
     void show_controls(PackagePlayer& player);
     void show_binding(PackagePlayer& player, int row, int column);
     std::string controls_hint() const;

@@ -29,7 +29,7 @@ void start(PackagePlayer& player, const char* object, const char* script) {
 
 }  // namespace
 
-void OptionsScreens::setup_controls(PackagePlayer& player) {
+void OptionsScreens::setup_controls(PackagePlayer& player) const {
     for (const char* n : {"Hud_key_", "device", "shadow_tab_04", "shadow_tab_05", "shadow_tab_06"})
         hide_prefixed(player, n);
     for (size_t i = 0; i < player.object_count(); ++i) player.run_script(int(i), feng_hash("APPEAR"));
