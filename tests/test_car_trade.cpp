@@ -140,8 +140,8 @@ NFSU_TEST_DATA(car_trade_parts) {
     for (const CarPart* p : d.parts->parts_for(miata.hash(), CarSlot(24)))
         if (p->name.find("SMALL") != std::string::npos) small = p;
     if (!small) return check(false, "MIATA has the small layout on the left panel");
-    const CarPartChoices shared{{17, 0x1234}, {24, small->part_hash}, {30, 0x2345},
-                                {41, 0x3456}, {99, 0x4567},           {115, 0x5678}};
+    const CarPartChoices shared{{uint8_t(17), 0x1234U}, {uint8_t(24), small->part_hash}, {uint8_t(30), 0x2345U},
+                                {uint8_t(41), 0x3456U}, {uint8_t(99), 0x4567U},          {uint8_t(115), 0x5678U}};
     const CarPartChoices moved = carry_over_parts(*d.parts, miata, civic, shared);
     bool kept = true;
     for (const int slot : {17, 30, 41, 99, 115})
@@ -156,7 +156,8 @@ NFSU_TEST_DATA(car_trade_parts) {
         return 0u;
     };
     const uint32_t from = body_vinyl("MIATA", 2), to = body_vinyl("CIVIC", 2);
-    const CarPartChoices vinyls = carry_over_parts(*d.parts, miata, civic, {{31, 0x6789}, {33, from}});
+    const CarPartChoices vinyls =
+        carry_over_parts(*d.parts, miata, civic, {{uint8_t(31), 0x6789U}, {uint8_t(33), from}});
     check(from && to && part_choice(vinyls, 33) == to, "body vinyl 2 becomes body vinyl 2 of the new car");
     check(part_choice(vinyls, 31) == 0x6789, "other vinyls stay");
 }
