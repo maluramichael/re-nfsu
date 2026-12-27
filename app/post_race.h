@@ -21,6 +21,8 @@ public:
     frontend::ResultsKeys point(const frontend::MenuPointer& pointer, const std::vector<frontend::Font>* fonts) {
         return flow_->point(pointer, fonts);
     }
+    // The bar and the question of QUIT over the page.
+    void draw_windows(hud::Hud& hud, const ScreenRect& ui) const;
 
 private:
     Context& ctx_;

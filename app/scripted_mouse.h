@@ -20,8 +20,12 @@ inline bool press_scripted_mouse(Window& window, const std::string& key, const S
         return true;
     }
     log_line("-keys: %s", key.c_str());
-    window.inject_mouse(int(std::floor(screen.x + (x + 320.0f) * screen.w / float(kVirtualWidth))),
-                        int(std::floor(screen.y + (y + 240.0f) * screen.h / float(kVirtualHeight))), click);
+    const int px = int(std::floor(screen.x + (x + 320.0f) * screen.w / float(kVirtualWidth)));
+    const int py = int(std::floor(screen.y + (y + 240.0f) * screen.h / float(kVirtualHeight)));
+    if (click)
+        window.inject_click(px, py);
+    else
+        window.inject_mouse(px, py);
     return true;
 }
 

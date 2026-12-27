@@ -143,34 +143,13 @@ void Window::forget_releases() {
     }
 }
 
-bool Window::real_mouse_counts() const {
-    return !background_mode() && !spectator_ && !ignore_mouse_;
-}
-
-void Window::mouse_at(int x, int y) {
-    // Windows reports a move also when something else changed under a resting pointer.
-    if (!mouse_.inside || x != mouse_.x || y != mouse_.y) mouse_.moved = true;
-    mouse_.x = x;
-    mouse_.y = y;
-    mouse_.inside = x >= 0 && y >= 0 && x < width_ && y < height_;
-}
-
-void Window::mouse_gone() {
-    mouse_.inside = mouse_.moved = mouse_.clicked = false;
-}
-
-void Window::inject_mouse(int x, int y, bool click) {
-    mouse_at(x, y);
-    if (click) mouse_.clicked = true;
-}
-
 void Window::set_own_pointer(bool on) {
     own_pointer_ = on;
     show_system_pointer();
 }
 
 // SDL counts nothing: one place decides, for the race (captured) and for the menu (own pointer).
-void Window::show_system_pointer() {
+void Window::show_system_pointer() const {
     if (background_mode()) return;
     const int wanted = captured_ || own_pointer_ ? SDL_DISABLE : SDL_ENABLE;
     if (SDL_ShowCursor(SDL_QUERY) != wanted) SDL_ShowCursor(wanted);

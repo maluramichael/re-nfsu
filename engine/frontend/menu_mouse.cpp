@@ -1,7 +1,6 @@
 #include "frontend/menu_mouse.h"
 
 #include <algorithm>
-#include <iterator>
 
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
@@ -94,10 +93,9 @@ std::optional<MenuKey> MenuMouse::arrow(const PackagePlayer& player) const {
                    {"mouse_over_R", MenuKey::Right},
                    {"mouse_over_U", MenuKey::Up},
                    {"mouse_over_D", MenuKey::Down}};
-    const auto hit =
-        std::find_if(std::begin(kArrows), std::end(kArrows), [&](const auto& a) { return over(player, a.object); });
-    if (hit == std::end(kArrows)) return std::nullopt;
-    return hit->key;
+    for (const auto& a : kArrows)
+        if (over(player, a.object)) return a.key;
+    return std::nullopt;
 }
 
 void draw_menu_pointer(FengRenderer& renderer, const TextureCache& textures, const MenuPointer& pointer,

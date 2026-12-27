@@ -27,7 +27,7 @@ using nfsu::test::check;
 namespace {
 
 // Rectangles of the menu screen in the window: 1:1, twice as large, borders at the sides and above with odd factors.
-const ScreenRect kScreens[] = {
+constexpr ScreenRect kScreens[] = {
     {0, 0, 640, 480}, {0, 0, 1280, 960}, {240, 0, 1440, 1080}, {0, 40.5f, 1023, 767.25f}, {171.5f, 0, 1023, 767}};
 
 Career load_career(const std::string& game_dir) {
@@ -37,8 +37,22 @@ Career load_career(const std::string& game_dir) {
 
 std::vector<Font> english_fonts(const std::string& game_dir) {
     std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
-    for (Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
+    for (const Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
     return fonts;
+}
+
+MouseState moved_to(int x, int y) {
+    MouseState m;
+    m.x = x;
+    m.y = y;
+    m.inside = m.moved = true;
+    return m;
+}
+
+MouseState clicked_at(int x, int y) {
+    MouseState m = moved_to(x, y);
+    m.clicked = true;
+    return m;
 }
 
 // A hand on the mouse. Target: FrontEndFlow or PauseMenu.
@@ -52,12 +66,9 @@ public:
 
     // Moves to a point of the menu screen and presses there.
     void at(float x, float y, bool click = true) {
-        MouseState m;
-        m.x = int(std::floor(screen_.x + (x + 320) * screen_.w / 640));
-        m.y = int(std::floor(screen_.y + (y + 240) * screen_.h / 480));
-        m.inside = m.moved = true;
-        m.clicked = click;
-        target_.point(menu_pointer(m, screen_), &fonts_);
+        const int px = int(std::floor(screen_.x + (x + 320) * screen_.w / 640));
+        const int py = int(std::floor(screen_.y + (y + 240) * screen_.h / 480));
+        target_.point(menu_pointer(click ? clicked_at(px, py) : moved_to(px, py), screen_), &fonts_);
         target_.update(16);
     }
 
@@ -97,14 +108,14 @@ NFSU_TEST(menu_mouse_pixels) {
         const int width = int(s.x * 2 + s.w), height = int(s.y * 2 + s.h);
         int wrong = 0;
         for (int px = 0; px < width; ++px) {
-            const MenuPointer p = menu_pointer({px, height / 2, true, true, true}, s);
+            const MenuPointer p = menu_pointer(clicked_at(px, height / 2), s);
             // The renderer puts menu x on the pixel coordinate s.x + (x + 320) * s.w / 640 - 0.5.
             const float drawn = s.x + (p.x + 320) * s.w / 640 - 0.5f;
             const bool on_menu = float(px) + 0.5f >= s.x && float(px) + 0.5f <= s.x + s.w;
             if (std::fabs(drawn - float(px)) > 0.01f || p.inside != on_menu || p.clicked != on_menu) ++wrong;
         }
         for (int py = 0; py < height; ++py) {
-            const MenuPointer p = menu_pointer({width / 2, py, true, true, false}, s);
+            const MenuPointer p = menu_pointer(moved_to(width / 2, py), s);
             const float drawn = s.y + (p.y + 240) * s.h / 480 - 0.5f;
             const bool on_menu = float(py) + 0.5f >= s.y && float(py) + 0.5f <= s.y + s.h;
             if (std::fabs(drawn - float(py)) > 0.01f || p.inside != on_menu || p.clicked) ++wrong;
@@ -112,24 +123,80 @@ NFSU_TEST(menu_mouse_pixels) {
         check(wrong == 0, name + ": every pixel leads to the point drawn there, the borders to none, wrong: " +
                               std::to_string(wrong));
     }
-    check(!menu_pointer({10, 10, false, true, true}, kScreens[0]).clicked, "outside the window nothing is clicked");
+    MouseState outside = clicked_at(10, 10);
+    outside.inside = false;
+    check(!menu_pointer(outside, kScreens[0]).clicked, "outside the window nothing is clicked");
 }
 
 NFSU_TEST(menu_mouse_window_state) {
     set_background_mode();
-    Window w("nfsu test mouse", 640, 480, false);
+    constexpr bool kShow = false;
+    Window w("nfsu test mouse", 640, 480, kShow);
     check(!w.take_mouse().inside, "no mouse at the start");
-    w.inject_mouse(100, 50, true);
-    w.inject_mouse(101, 50, false);
+    w.inject_click(100, 50);
+    w.inject_mouse(101, 50);
     MouseState m = w.take_mouse();
     check(m.x == 101 && m.y == 50 && m.inside && m.moved && m.clicked, "a short click between two frames counts");
     m = w.take_mouse();
     check(m.inside && !m.moved && !m.clicked, "and counts once");
-    w.inject_mouse(101, 50, false);
+    w.inject_mouse(101, 50);
     check(!w.take_mouse().moved, "a resting pointer does not move");
-    w.inject_mouse(640, 50, false);
+    w.inject_mouse(640, 50);
     check(!w.take_mouse().inside, "the pixel behind the last one is outside");
 }
+
+namespace {
+
+// OPTIONS, AUDIO and back.
+void use_volumes(Hand<FrontEndFlow>& hand, const FrontEndFlow& flow, const Settings& settings) {
+    hand.click("Audio");
+    check(flow.screen() == Screen::OptionsList, "AUDIO clicked");
+    const int before = settings.options.volume[2];
+    hand.on(&flow.player(), "option_buttonL_03");
+    check(settings.options.volume[2] < before, "minus of the third row turns the music down");
+    const int down = settings.options.volume[2];
+    hand.on(&flow.player(), "option_buttonR_03");
+    check(settings.options.volume[2] > down, "plus turns it up");
+    const int up = settings.options.volume[2];
+    hand.at(110, -62);
+    check(settings.options.volume[2] < up, "a click at the left end of the slider turns it down");
+    hand.bar("Back_button");
+    check(flow.screen() == Screen::Options, "back to the sections");
+}
+
+// OPTIONS, CONTROLLER, a key and the tab of the pad, back to the main menu.
+void use_key_page(Hand<FrontEndFlow>& hand, FrontEndFlow& flow) {
+    hand.click("Controller");
+    hand.click("OptionName_1");
+    check(flow.screen() == Screen::OptionsControls, "CONTROLLER, the keys");
+    const PackagePlayer& keys = flow.player();
+    const WorldTransform nitro = keys.world(find_named(keys, "Nitro_map"));
+    hand.at(nitro.origin_x + 5, nitro.origin_y);
+    check(flow.capturing(), "a click on a key waits for the new one");
+    hand.at(0, 0);
+    check(flow.capturing(), "the mouse does not become the key");
+    flow.capture_key('X');
+    check(!flow.capturing(), "a key ends it");
+    hand.click("joypad_text");
+    check(flow.options().joypad_tab(), "the tab of the pad");
+    hand.bar("MultiButton");
+    hand.bar("Back_button");
+    hand.bar("Back_button");
+    hand.bar("Back_button");
+}
+
+// QUIT of the bar.
+void use_quit(Hand<FrontEndFlow>& hand, FrontEndFlow& flow) {
+    hand.bar("Quit_button");
+    check(flow.dialog() && focused(*flow.dialog()) == "button2", "QUIT asks, Cancel chosen");
+    hand.dialog("button2");
+    check(!flow.dialog() && !flow.take_quit_request(), "Cancel stays");
+    hand.bar("Quit_button");
+    hand.dialog("button1");
+    check(flow.take_quit_request(), "OK ends the game");
+}
+
+}  // namespace
 
 NFSU_TEST_DATA(menu_mouse_main_menu_and_options) {
     Settings settings;
@@ -156,54 +223,24 @@ NFSU_TEST_DATA(menu_mouse_main_menu_and_options) {
     hand.hover("Options");
     flow.press(MenuKey::Up);
     const std::string chosen = focused(flow.player());
-    flow.point({200, 26, true, false, false}, nullptr);
+    MenuPointer resting;
+    resting.x = 200;
+    resting.y = 26;
+    resting.inside = true;
+    flow.point(resting, nullptr);
     check(chosen != "Options" && focused(flow.player()) == chosen, "a resting pointer leaves the keyboard alone");
 
     hand.click("Options");
     check(flow.screen() == Screen::Options, "OPTIONS clicked");
-    hand.click("Audio");
-    check(flow.screen() == Screen::OptionsList, "AUDIO clicked");
-    const int before = settings.options.volume[2];
-    hand.on(&flow.player(), "option_buttonL_03");
-    check(settings.options.volume[2] < before, "minus of the third row turns the music down");
-    const int down = settings.options.volume[2];
-    hand.on(&flow.player(), "option_buttonR_03");
-    check(settings.options.volume[2] > down, "plus turns it up");
-    const int up = settings.options.volume[2];
-    hand.at(110, -62);
-    check(settings.options.volume[2] < up, "a click at the left end of the slider turns it down");
-    hand.bar("Back_button");
-    check(flow.screen() == Screen::Options, "back to the sections");
+    use_volumes(hand, flow, settings);
 
     hand.click("Display");
-    const bool lists = flow.screen() == Screen::OptionsList;
+    check(flow.screen() == Screen::OptionsList, "DISPLAY clicked");
     hand.bar("Back_button");
-    hand.click("Controller");
-    hand.click("OptionName_1");
-    check(lists && flow.screen() == Screen::OptionsControls, "CONTROLLER, the keys");
-    const PackagePlayer& keys = flow.player();
-    const WorldTransform nitro = keys.world(find_named(keys, "Nitro_map"));
-    hand.at(nitro.origin_x + 5, nitro.origin_y);
-    check(flow.capturing(), "a click on a key waits for the new one");
-    hand.at(0, 0);
-    check(flow.capturing(), "the mouse does not become the key");
-    flow.capture_key('X');
-    check(!flow.capturing(), "a key ends it");
-    hand.click("joypad_text");
-    check(flow.options().joypad_tab(), "the tab of the pad");
-    hand.bar("MultiButton");
-    hand.bar("Back_button");
-    hand.bar("Back_button");
-    hand.bar("Back_button");
+    use_key_page(hand, flow);
     check(flow.screen() == Screen::MainMenu, "all the way back");
 
-    hand.bar("Quit_button");
-    check(flow.dialog() && focused(*flow.dialog()) == "button2", "QUIT asks, Cancel chosen");
-    hand.dialog("button2");
-    check(!flow.dialog() && !flow.take_quit_request(), "Cancel stays");
-    hand.bar("Quit_button");
-    hand.dialog("button1");
-    check(flow.take_quit_request(), "OK ends the game");
+    use_quit(hand, flow);
     check(!first.empty(), "the menu starts with a selection");
 }
 

@@ -792,8 +792,7 @@ void RaceSession::draw() {
         if (const frontend::PackagePlayer* bar = pause_->bar()) hud_->draw_package(*bar, ui);
         if (const frontend::PackagePlayer* dialog = pause_->dialog()) hud_->draw_package(*dialog, ui);
     } else if (post_) {
-        if (const frontend::PackagePlayer* bar = post_->flow()->bar()) hud_->draw_package(*bar, ui);
-        if (const frontend::PackagePlayer* question = post_->flow()->question()) hud_->draw_package(*question, ui);
+        post_->draw_windows(*hud_, ui);
     }
     if (ctx_.window.own_pointer()) hud_->draw_pointer(pointer_, ui);
 }

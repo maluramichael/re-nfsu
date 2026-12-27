@@ -133,6 +133,11 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     }
 }
 
+void PostRace::draw_windows(hud::Hud& hud, const ScreenRect& ui) const {
+    if (const frontend::PackagePlayer* bar = flow_->bar()) hud.draw_package(*bar, ui);
+    if (const frontend::PackagePlayer* question = flow_->question()) hud.draw_package(*question, ui);
+}
+
 std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, float dt) {
     const std::optional<frontend::ResultsExit> exit = flow_->update(keys, dt);
     if (!exit) return std::nullopt;

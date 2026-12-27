@@ -37,7 +37,10 @@ std::string lower(std::string s) {
 // consoles ("Help", "Customize Car", icons of their buttons), which would show through the bar: they go too, as texts
 // and "Help" groups in the field of the bar.
 void hide_console_help(PackagePlayer& screen) {
-    for (const char* n : {"BottomMenu", "BottomMenu_1"}) show_named(screen, n, false);
+    for (const char* n : {"BottomMenu", "BottomMenu_1"}) {
+        const int o = find_named(screen, n);
+        if (o >= 0) screen.set_visible(o, false);
+    }
     for (size_t i = 0; i < screen.object_count(); ++i) {
         const FengObject& o = screen.package().objects[i];
         if (o.parent >= 0) continue;
@@ -86,9 +89,8 @@ void MenuBar::hide(BarAction action) {
     }
 }
 
-void MenuBar::light(int entry, bool on) {
-    if (entry >= 0)
-        player_.send(find_named(player_, kEntries[entry].text), on ? message::Highlight : message::Unhighlight);
+void MenuBar::send(int entry, uint32_t message) {
+    if (entry >= 0) player_.send(find_named(player_, kEntries[entry].text), message);
 }
 
 std::optional<BarAction> MenuBar::point(const MenuMouse& mouse) {
@@ -96,8 +98,8 @@ std::optional<BarAction> MenuBar::point(const MenuMouse& mouse) {
     for (int e = 0; e < kEntryCount && hit < 0; ++e)
         if ((shown_ & (1u << e)) && mouse.in_rect(player_, kEntries[e].button)) hit = e;
     if (hit != lit_) {
-        light(lit_, false);
-        light(hit, true);
+        send(lit_, message::Unhighlight);
+        send(hit, message::Highlight);
         lit_ = hit;
     }
     if (hit < 0) return std::nullopt;

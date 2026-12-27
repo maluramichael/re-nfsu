@@ -51,7 +51,7 @@ public:
     }
 
     // Mouse for the menus. Hidden and scripted runs ignore the real mouse (background mode, spectator, ignore_mouse),
-    // there only inject_mouse counts.
+    // there only inject_mouse and inject_click count.
     MouseState take_mouse() {
         const MouseState m = mouse_;
         mouse_.moved = mouse_.clicked = false;
@@ -59,7 +59,8 @@ public:
     }
     void ignore_mouse(bool on) { ignore_mouse_ = on; }
     // From the program (-keys mouse:x,y, tests), in pixels of the back buffer.
-    void inject_mouse(int x, int y, bool click);
+    void inject_mouse(int x, int y) { mouse_at(x, y); }
+    void inject_click(int x, int y);
     // The menu draws its own pointer: hide the one of the system over the client area.
     void set_own_pointer(bool on);
     bool own_pointer() const { return own_pointer_; }
@@ -120,7 +121,7 @@ private:
     void handle_event(const void* sdl_event);  // SDL_Event
     void place_sdl(int x, int y, int w, int h, bool bordered);
     void refresh_size();
-    void show_system_pointer();
+    void show_system_pointer() const;
     void real_mouse_at(int x, int y);
 #endif
     void update_capture();

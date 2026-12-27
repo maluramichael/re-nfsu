@@ -102,20 +102,19 @@ void ProfileScreens::move(int dy, PackagePlayer& page) {
 std::optional<MenuKey> ProfileScreens::point(const MenuMouse& mouse, PackagePlayer& page) {
     if (!profiles_ || entry_.active()) return std::nullopt;
     const std::optional<MenuKey> click = mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
-    if (mouse.over(page, "NewProfile")) {
-        if (!on_new_) select(page, true);
-        return click;
+    const bool on_new = mouse.over(page, "NewProfile");
+    size_t index = index_;
+    bool hit = on_new;
+    for (int row = 1; row <= kRows && !hit; ++row) {
+        index = top_ + size_t(row) - 1;
+        hit = index < profiles_->names().size() && mouse.over(page, bar_name(row));
     }
-    for (int row = 1; row <= kRows; ++row) {
-        const size_t index = top_ + size_t(row) - 1;
-        if (index >= profiles_->names().size() || !mouse.over(page, bar_name(row))) continue;
-        if (on_new_ || index != index_) {
-            index_ = index;
-            select(page, false);
-        }
-        return click;
+    if (!hit) return mouse.clicked() ? mouse.arrow(page) : std::nullopt;
+    if (on_new != on_new_ || index != index_) {
+        index_ = index;
+        select(page, on_new);
     }
-    return mouse.clicked() ? mouse.arrow(page) : std::nullopt;
+    return click;
 }
 
 void ProfileScreens::show_entry(PackagePlayer& page) {

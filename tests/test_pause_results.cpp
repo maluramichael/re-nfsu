@@ -594,11 +594,23 @@ NFSU_TEST_DATA(results_tournament_pages) {
     check(exit && *exit == ResultsExit::LeaveEvent, "letzte Etappe: Continue verlässt das Event");
 }
 
+namespace {
+
+MenuPointer pressed_at(float x, float y) {
+    MenuPointer p;
+    p.x = x;
+    p.y = y;
+    p.inside = p.moved = p.clicked = true;
+    return p;
+}
+
+}  // namespace
+
 // The same pages with the mouse: bar at the bottom left, buttons of the menu, "QUIT TO WINDOWS ?".
 NFSU_TEST_DATA(menu_mouse_results) {
     const LanguageTable language = english(game_dir);
     std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
-    for (Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
+    for (const Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
     RaceSetup setup;
     setup.track_id = 1001;
     setup.laps = 1;
@@ -616,10 +628,10 @@ NFSU_TEST_DATA(menu_mouse_results) {
         const std::optional<MenuRect> r = on ? measure.rect(*on, object(*on, name)) : std::optional<MenuRect>();
         check(r.has_value(), name + " is on the screen");
         if (!r) return std::optional<ResultsExit>();
-        const MenuPointer p{(r->x0 + r->x1) / 2, (r->y0 + r->y1) / 2, true, true, true};
+        const MenuPointer p = pressed_at((r->x0 + r->x1) / 2, (r->y0 + r->y1) / 2);
         return flow.update(flow.point(p, &fonts), 0.1f);
     };
-    flow.update(flow.point({0, 0, true, true, true}, &fonts), 0.1f);
+    flow.update(flow.point(pressed_at(0, 0), &fonts), 0.1f);
     check(flow.page() == ResultsFlow::Page::Results, "a click on the table does nothing");
     click(flow.bar(), "Quit_button");
     check(flow.question() && focused(*flow.question()) == "button2", "QUIT asks, Cancel chosen");
@@ -634,8 +646,10 @@ NFSU_TEST_DATA(menu_mouse_results) {
 
     ResultsFlow last(screens.show(), language, sim, &run);
     last.set_bar(find_package(packages, "PC_menubar.fng"), find_package(packages, "GenericDialog.fng"));
-    last.point({-251, 226, true, true, true}, &fonts);
-    last.point({-115, 33, true, true, false}, &fonts);
+    last.point(pressed_at(-251, 226), &fonts);
+    MenuPointer over_ok = pressed_at(-115, 33);
+    over_ok.clicked = false;
+    last.point(over_ok, &fonts);
     exit = last.update(accept(), 0.1f);
     check(exit && *exit == ResultsExit::Quit, "OK ends the game");
 }
