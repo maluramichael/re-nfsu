@@ -49,6 +49,7 @@ void SfxPlayer::execute(const SoundCommand& c) {
             std::shared_ptr<Voice> v =
                 mixer_.play(std::make_unique<SampleSource>(sound, looping), c.volume, group_of(c.sample.bank));
             v->set_pitch(c.pitch);
+            v->set_pan(c.pan);
             if (looping) loop = std::move(v);
             break;
         }
@@ -56,6 +57,7 @@ void SfxPlayer::execute(const SoundCommand& c) {
             if (!loop) return;
             loop->set_volume(c.volume);
             loop->set_pitch(c.pitch);
+            loop->set_pan(c.pan);
             break;
         case SoundOp::Stop:
             if (loop) loop->stop();

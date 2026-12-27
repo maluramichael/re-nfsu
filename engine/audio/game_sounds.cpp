@@ -50,6 +50,13 @@ BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car)
     set(Bank::Wind, bank_file(game_dir, "IG_GLOBAL", "WIND_00_MB.abk"));
     set(Bank::Impact, bank_file(game_dir, "IG_GLOBAL", "IMPACT_MB.abk"));
     set(Bank::Scrape, bank_file(game_dir, "IG_GLOBAL", "SCRAPE_MB.abk"));
+    set(Bank::Road, bank_file(game_dir, "IG_GLOBAL", "ROADNOISE_00_MB.abk"));
+    // Name table 0x6f8090. The variants A to D of each bank (0x6f80a4 and on) are left out: what chooses them is open.
+    const char* const turbo[4] = {"TURBO_00_MB.abk", "TURBO_00_MB.abk", "TURBO_01_MB.abk", "TURBO_02_MB.abk"};
+    set(Bank::Turbo, bank_file(game_dir, "TURBO", turbo[std::clamp(car.turbo_level, 0, 3)]));
+    set(Bank::Exhaust,
+        path_join(car_dir(game_dir, family, engine), engine >= 2 ? "Sparkchatter_01.abk" : "Sparkchatter_00.abk"));
+    set(Bank::Street, bank_file(game_dir, "IG_GLOBAL", "ENV_COMMON_MB.abk"));
     set(Bank::Nitrous, bank_file(game_dir, "NOS", car.nitrous_level >= 2 ? "Nitrous_01_MB.abk" : "Nitrous_00_MB.abk"));
     return p;
 }

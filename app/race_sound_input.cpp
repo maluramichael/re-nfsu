@@ -6,6 +6,30 @@
 #include "audio/game_sounds.h"
 
 namespace nfsu::app {
+namespace {
+
+const CarTypeInfo* find_type(const std::vector<CarTypeInfo>& types, const std::string& car) {
+    const auto found = std::find_if(types.begin(), types.end(), [&](const CarTypeInfo& t) { return t.name == car; });
+    return found == types.end() ? nullptr : &*found;
+}
+
+// Car types with the horn of a truck (0x524940).
+bool has_large_horn(int car_index) {
+    switch (car_index) {
+        case 0x16:
+        case 0x18:
+        case 0x1a:
+        case 0x1b:
+        case 0x1e:
+        case 0x1f:
+        case 0x20:
+            return true;
+        default:
+            return false;
+    }
+}
+
+}  // namespace
 
 void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event) {
     if (event.type == RaceEventType::Countdown) in.countdown = event.value;
@@ -21,6 +45,8 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim, float car_
         const WheelState& w = v.wheel(k);
         audio::WheelSound& s = in.wheels[static_cast<size_t>(k)];
         s.grounded = w.grounded;
+        s.left = w.left;
+        s.front = w.front;
         s.surface = w.surface;
         s.slip_long = w.slip_speed;
         s.slip_side = rolling ? v.speed() * std::sin(w.slip_angle) : 0.0f;
@@ -40,10 +66,9 @@ std::vector<audio::EngineCar> engine_cars(const RaceSimulation& sim, const std::
         const SimRacer& r = sim.racer(i);
         audio::EngineCar car;
         car.level = std::clamp(r.upgrades.level[kEnginePath], 0, 3);
-        for (const CarTypeInfo& type : types) {
-            if (type.name != r.car) continue;
-            car.family = (std::max)(0, audio::engine_family_for_car(type.index));
-            car.info = type.engine_sound[static_cast<size_t>(car.level)];
+        if (const CarTypeInfo* type = find_type(types, r.car)) {
+            car.family = (std::max)(0, audio::engine_family_for_car(type->index));
+            car.info = type->engine_sound[static_cast<size_t>(car.level)];
         }
         out.push_back(car);
     }
@@ -73,6 +98,56 @@ void fill_engine_frame(audio::EngineFrame& frame, const RaceSimulation& sim, con
     frame.ear = camera.eye;
     frame.look = camera.target - camera.eye;
     frame.view = view;
+}
+
+audio::RaceSoundCar player_sound_car(const RaceSimulation& sim, const std::vector<CarTypeInfo>& types) {
+    constexpr size_t kEnginePath = 2, kTurboPath = 3;  // UpgradeSpec::level
+    const SimRacer& player = sim.racer(0);
+    const auto& turbo = player.vehicle->info().engine.turbo;
+    audio::RaceSoundCar car;
+    car.engine_level = std::clamp(player.upgrades.level[kEnginePath], 0, 3);
+    car.turbo_peak = *std::max_element(turbo.begin(), turbo.end());
+    if (const CarTypeInfo* type = find_type(types, player.car))
+        car.turbo = type->turbo_sound[static_cast<size_t>(std::clamp(player.upgrades.level[kTurboPath], 0, 3))];
+    return car;
+}
+
+std::vector<bool> large_traffic(const RaceSimulation& sim, const std::vector<CarTypeInfo>& types) {
+    std::vector<bool> out;
+    if (!sim.traffic()) return out;
+    for (const TrafficKind& kind : sim.traffic()->kinds()) {
+        const CarTypeInfo* type = find_type(types, kind.car);
+        out.push_back(type && has_large_horn(type->index));
+    }
+    return out;
+}
+
+void fill_sound_scene(audio::RaceSoundInput& in, const RaceSimulation& sim, const audio::EngineFrame& engines,
+                      const std::vector<bool>& large_kinds) {
+    constexpr float kFarAway = 1e6f;  // a parked car is not on the road
+    const Vehicle& player = *sim.racer(0).vehicle;
+    const EngineInfo& e = player.info().engine;
+    const audio::EngineDrive& drive = engines.cars.at(0).drive;
+    in.rpm = drive.rpm;
+    in.rpm_share = std::clamp((player.rpm() - e.idle_rpm) / (std::max)(1.0f, e.max_rpm - e.idle_rpm), 0.0f, 1.0f);
+    in.throttle = drive.throttle;
+    in.load = drive.torque;
+    in.hood = engines.view == audio::EngineView::Hood;
+    in.position = player.position();
+    in.velocity = player.velocity();
+    in.forward = player.forward();
+    in.ear = engines.ear;
+    in.look = engines.look;
+    in.traffic.clear();
+    const Traffic* traffic = sim.traffic();
+    for (size_t i = 0; traffic && i < traffic->size(); ++i) {
+        const TrafficCar& car = traffic->car(i);
+        const bool large = large_kinds.at(static_cast<size_t>(car.kind));
+        if (traffic->visible(i))
+            in.traffic.push_back({car.vehicle->position(), car.vehicle->velocity(), large});
+        else
+            in.traffic.push_back({{kFarAway, kFarAway, 0}, {}, large});
+    }
 }
 
 }  // namespace nfsu::app

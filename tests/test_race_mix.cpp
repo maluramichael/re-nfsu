@@ -1,0 +1,221 @@
+// 18 seconds of a race after a script, through the logic, the banks and the mixer: every sound with its trigger, the
+// level of each section, clipping. Writes .local/audio/race_sounds.wav (never check it in).
+#include "platform/os.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "audio/ambience.h"
+#include "audio/engine_sound.h"
+#include "audio/game_sounds.h"
+#include "audio/mixer.h"
+#include "audio/race_sounds.h"
+#include "audio/sfx_player.h"
+#include "audio/wav.h"
+#include "check.h"
+#include "core/file.h"
+
+using namespace nfsu;
+using namespace nfsu::audio;
+using nfsu::test::check;
+
+namespace {
+
+constexpr float kDt = 1.0f / 60.0f;
+constexpr int kRate = 44100;
+constexpr int kFrame = kRate / 60;
+constexpr int kSeconds = 18;
+
+std::string str(double v) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%.3g", v);
+    return buf;
+}
+
+double rms(const std::vector<int16_t>& s, double from, double to) {
+    const size_t a = size_t(from * kRate) * 2, b = (std::min)(size_t(to * kRate) * 2, s.size());
+    double sum = 0;
+    for (size_t i = a; i < b; ++i) sum += double(s[i]) * s[i];
+    return std::sqrt(sum / double(b - a));
+}
+
+// Start line, launch, shifting, nitrous, skid, wall, car.
+void script_driving(RaceSoundInput& in, int frame, float t) {
+    in.speed = t < 3 ? 0.0f : (std::min)(70.0f, (t - 3) * 14);
+    in.velocity = {in.speed, 0, 0};
+    if (frame == 60) in.countdown = 3;
+    if (frame == 114) in.countdown = 2;
+    if (frame == 168) in.countdown = 1;
+    if (frame == 180) in.go = true;
+    if (t >= 3 && t < 4) in.wheels[2].slip_long = in.wheels[3].slip_long = 7;
+    in.shifting = t >= 5 && t < 5.2f;
+    in.nitrous = t >= 6 && t < 7.5f;
+    if (t >= 8 && t < 9) in.wheels[0].slip_side = 7;
+    if (frame == 570) in.wall_impact = 18;
+    in.wall_contact = t >= 9.5f && t < 10.5f;
+    if (frame == 660) in.car_impact = 9;
+}
+
+// Engine speed and throttle, closed at high speed from 13 s on; a grate at 12 s; a car that comes towards the player.
+RaceSoundInput script(int frame) {
+    const float t = float(frame) * kDt;
+    RaceSoundInput in;
+    for (size_t k = 0; k < in.wheels.size(); ++k) {
+        in.wheels[k].grounded = true;
+        in.wheels[k].left = k % 2 == 0;
+        in.wheels[k].surface = t >= 12 && t < 13 ? 11 : 1;
+    }
+    script_driving(in, frame, t);
+    in.throttle = t < 3 || t >= 13 ? 0.0f : 1.0f;
+    in.load = in.throttle * 100;
+    if (t < 3)
+        in.rpm = 1000;
+    else
+        in.rpm = t < 12 ? 1000 + 9000 * std::fmod(t, 2.0f) / 2.0f : 8000;
+    in.rpm_share = in.rpm / 10000;
+    in.traffic = {{{(17.5f - t) * 85, 3, 0}, {-15, 0, 0}, false}};
+    return in;
+}
+
+struct Played {
+    double time;  // s
+    SampleRef sample;
+};
+
+struct Mix {
+    std::vector<int16_t> pcm;
+    std::vector<Played> played;
+    int missing = 0;  // samples that are not in their bank
+    int city_group = -1;
+};
+
+RaceCarSound car_sound() {
+    RaceCarSound car;
+    car.car_index = 1;
+    car.nitrous_level = 1;
+    car.turbo_level = 3;
+    return car;
+}
+
+RaceSoundCar turbo_car() {
+    RaceSoundCar car;
+    car.turbo_peak = 0.1f;
+    car.turbo = {20000, 28000, 40};
+    return car;
+}
+
+EngineCar engine_car() {
+    EngineCar car;
+    car.info.engine_volume = 24500;
+    car.info.exhaust_volume = 32767;
+    return car;
+}
+
+// The player stays in part A3 of the city.
+AmbienceTrack one_part() {
+    StreamBoundary part;
+    part.id = 103;
+    part.xy = {-10, -10, 10, -10, 10, 10, -10, 10};
+    return {1001, {part}, {}};
+}
+
+void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, double time) {
+    for (const SoundCommand& c : commands) {
+        if (c.op != SoundOp::Shot && c.op != SoundOp::Start) continue;
+        mix.played.push_back({time, c.sample});
+        if (!sfx.sample(c.sample)) ++mix.missing;
+    }
+}
+
+Mix play_script(Mixer& mixer, const std::string& game_dir) {
+    Mix mix;
+    SfxPlayer sfx(mixer, race_sound_paths(game_dir, car_sound()));
+    RaceSounds sounds(turbo_car());
+    EngineSounds engines(mixer, game_dir, {engine_car()});
+    Ambience city(mixer, {std::make_shared<StreamBank>(ambience_stereo_path(game_dir)), nullptr},
+                  original_ambience_table(), one_part(), 1);
+    EngineFrame engine;
+    engine.cars.resize(1);
+    engine.cars[0].drive.gear = 2;
+    engine.ear = {-6, 0, 2};
+    for (int frame = 0; frame < kSeconds * 60; ++frame) {
+        const RaceSoundInput in = script(frame);
+        EngineDrive& drive = engine.cars[0].drive;
+        drive.throttle = in.throttle;
+        drive.torque = in.load;
+        drive.rpm = in.rpm;
+        const std::vector<SoundCommand> commands = sounds.update(in, kDt);
+        note(mix, sfx, commands, frame / 60.0);
+        sfx.execute(commands);
+        engines.update(engine, kDt);
+        city.update(in, kDt);
+        mix.pcm.resize(mix.pcm.size() + size_t{2} * kFrame);
+        mixer.render(mix.pcm.data() + mix.pcm.size() - size_t{2} * kFrame, kFrame);
+    }
+    mix.city_group = city.group();
+    return mix;
+}
+
+// Each sound of the road and the traffic, with what sets it off and when that happens.
+struct Expected {
+    const char* name;
+    Bank bank;
+    int first_slot, last_slot;
+    float from, to;  // s
+};
+constexpr Expected kExpected[] = {
+    {"road noise: wheels roll over asphalt", Bank::Road, 10, 11, 3, 3.5f},
+    {"road transition: wheels roll onto a grate", Bank::Road, 1, 1, 12, 12.1f},
+    {"road noise: the loop of the grate", Bank::Road, 7, 7, 12, 12.1f},
+    {"turbo whistle: throttle opened", Bank::Turbo, 1, 1, 3, 4.5f},
+    {"turbo blow-off: throttle closed", Bank::Turbo, 2, 4, 13, 13.3f},
+    {"exhaust pop: throttle closed at high engine speed", Bank::Exhaust, 1, 5, 13.2f, 15},
+    {"horn: a car comes towards the player", Bank::Street, 6, 7, 16.8f, 17.6f},
+    {"rush: a car passes within 5 m", Bank::Street, 1, 3, 17.3f, 17.7f},
+};
+
+void check_triggers(const Mix& mix) {
+    for (const Expected& e : kExpected) {
+        const bool heard = std::any_of(mix.played.begin(), mix.played.end(), [&](const Played& p) {
+            return p.time >= e.from && p.time < e.to && p.sample.bank == e.bank && p.sample.slot >= e.first_slot &&
+                   p.sample.slot <= e.last_slot;
+        });
+        check(heard, std::string("Mix: ") + e.name);
+    }
+    check(mix.city_group == 18, "Mix: city ambience: the player is in part A3");
+    check(mix.missing == 0, "Mix: every sample is in its bank");
+}
+
+void check_levels(const std::vector<int16_t>& pcm) {
+    const double idle = rms(pcm, 0.2, 0.9), start = rms(pcm, 3.2, 4), fast = rms(pcm, 7.6, 8);
+    check(idle > 100 && start > idle * 1.3 && fast > idle * 1.3,
+          "Mix: idle " + str(idle) + ", launch " + str(start) + ", fast " + str(fast));
+    check(rms(pcm, 9.5, 9.8) > rms(pcm, 9.2, 9.5), "Mix: the hit on the wall raises the level");
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(audio_race_mix) {
+    Mixer mixer(kRate);
+    for (int g = 0; g < kSoundGroups; ++g)  // as in the game
+        mixer.set_group_volume(static_cast<SoundGroup>(g), kDefaultGroupVolume);
+    Mix mix = play_script(mixer, game_dir);
+    check_triggers(mix);
+    check_levels(mix.pcm);
+    const size_t played = mix.pcm.size() / 2;
+    const std::string dir = path_join(exe_directory(), "../audio");
+    make_directory(dir);
+    write_wav(path_join(dir, "race_sounds.wav"), kRate, 2, mix.pcm.data(), played);
+
+    // Loops end with the player, single sounds die away: silence after that.
+    constexpr int kTail = 5 * kRate;
+    mix.pcm.resize((played + kTail) * 2);
+    mixer.render(mix.pcm.data() + played * 2, kTail);
+    check(mixer.voice_count() == 0 && rms(mix.pcm, kSeconds + 4, kSeconds + 5) == 0, "Mix: silent after the end");
+    check(mixer.clipped() < mix.pcm.size() / 500, "Mix: " + str(double(mixer.clipped())) + " values clipped");
+}

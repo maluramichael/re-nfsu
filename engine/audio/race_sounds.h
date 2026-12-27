@@ -7,40 +7,15 @@
 // die Wahl nach Ausbaustufe, die Menütöne und die Verstärkung des Schlupfs stammen aus Speed.exe bzw. den
 // Spieldaten; Lautstärkekurven, Schwellen und die Wahl einzelner Plätze sind eigene Annahmen.
 #include <array>
-#include <cstdint>
-#include <string>
 #include <vector>
 
+#include "audio/exhaust_pops.h"
+#include "audio/road_noise.h"
+#include "audio/sound_commands.h"
+#include "audio/traffic_sounds.h"
+#include "audio/turbo_sound.h"
+
 namespace nfsu::audio {
-
-// Welche Bank (Pfade in game_sounds.h, race_sound_paths).
-enum class Bank : uint8_t { Common, Shift, Skid, Wind, Impact, Scrape, Nitrous };
-constexpr int kBankCount = 7;
-using BankPaths = std::array<std::string, kBankCount>;  // Index = Bank, leer = keine
-
-struct SampleRef {
-    Bank bank = Bank::Common;
-    uint8_t slot = 1;  // Platz in der BNKl-Bank, ab 1
-};
-
-// Eine Schleife je Kanal.
-enum class LoopChannel : uint8_t { SkidSide, SkidSpin, Wind, Scrape, Nitrous };
-constexpr int kLoopChannels = 5;
-
-enum class SoundOp : uint8_t {
-    Shot,   // sample einmal abspielen
-    Start,  // sample als Schleife auf channel
-    Set,    // Lautstärke und Tonhöhe der Schleife auf channel
-    Stop,   // Schleife auf channel beenden
-};
-
-struct SoundCommand {
-    SoundOp op = SoundOp::Shot;
-    LoopChannel channel = LoopChannel::SkidSide;  // nicht bei Shot
-    SampleRef sample;                             // nur Shot und Start
-    float volume = 0;
-    float pitch = 1;
-};
 
 // Menütöne: PlayUISoundFX 0x51c770 mit FEScreenSound_MapEventDefault 0x4ccd20 spielt aus FE_COMMON die Probe
 // 0 (hoch), 1 (runter), 2 (links), 3 (rechts), 4 (Auswahl), 5 (zurück), 10 (Meldungsfenster); Probe k liegt auf
@@ -49,33 +24,20 @@ enum class MenuSound : uint8_t { Up, Down, Left, Right, Select, Back, Dialog, Re
 SampleRef menu_sample(MenuSound sound);
 SoundCommand menu_command(MenuSound sound);
 
-struct WheelSound {
-    bool grounded = false;
-    int surface = 0;      // Belag; 8 und 9 sind Feldweg (Partikel XETT_DIRTRD_DR in der Belagtabelle 0x6ef2f0)
-    float slip_long = 0;  // r * omega - v längs, m/s
-    float slip_side = 0;  // Quergeschwindigkeit am Rad, m/s
-};
-
-// Stand eines Bilds. Die Ereignisfelder (countdown, go, Stöße) gelten genau für dieses Bild.
-struct RaceSoundInput {
-    float speed = 0;  // m/s
-    std::array<WheelSound, 4> wheels{};
-    bool shifting = false;
-    bool nitrous = false;
-    float wall_impact = 0;  // größter Stoß gegen eine Wand (Vehicle::resolve_contact), t*m/s
-    bool wall_contact = false;
-    float car_impact = 0;  // größter Stoß gegen ein Auto (Vehicle::collide)
-    int countdown = 0;     // 3, 2, 1 in dem Bild, in dem die Zahl erscheint
-    bool go = false;
-    bool paused = false;
-};
-
 // Alle Proben, die RaceSounds verlangen kann. Die App lädt sie beim Rennstart, damit nicht der erste Stoß mitten
 // im Rennen eine Bank von der Platte holt.
 std::vector<SampleRef> race_samples();
 
+// What the sounds have to know about the player's car.
+struct RaceSoundCar {
+    int engine_level = 0;  // engine upgrade 0..3
+    float turbo_peak = 0;  // highest value of the turbo curve, 0 = no turbo
+    TurboSoundInfo turbo;
+};
+
 class RaceSounds {
 public:
+    explicit RaceSounds(const RaceSoundCar& car = {}, uint32_t seed = 1);
     // Befehle dieses Bilds, in der Reihenfolge der Ausführung.
     std::vector<SoundCommand> update(const RaceSoundInput& in, float dt);
 
@@ -99,6 +61,10 @@ private:
     float spin_for_ = 0;
     float wall_hold_ = 0;  // Rest, in dem die Wandberührung noch gilt
     float impact_cooldown_ = 0;
+    RoadNoise road_;
+    TurboSound turbo_;
+    ExhaustPops pops_;
+    TrafficSounds street_;
 };
 
 }  // namespace nfsu::audio

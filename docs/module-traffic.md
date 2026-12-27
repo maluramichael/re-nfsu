@@ -165,9 +165,12 @@ Rennen ohne Verkehr fahren unverändert.
 
 Hintergrundläufe lesen die ini nicht, dort gilt die Vorgabe. Im Schnellrennen aus dem Menü gilt die Stufe des Optionsbildschirms ([frontend/quick-race.md](frontend/quick-race.md)), `-traffic` geht vor.
 
+## Horn, passing sound, headlight flash
+
+Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.*`, see [module-audio.md](module-audio.md#road-turbo-exhaust-traffic). The headlight flash (0x44c2e0) has no visible effect in Speed.exe 1.4, the reason stands there too.
+
 ## Offen
 
-- Hupe und Lichthupe (0x44c2e0): Die Samples sind nicht gefunden. Auch das Vorbeifahrgeräusch fehlt (C `EAXTrafficCar::UpdateDriveBy` 0x525480).
 - Kreuzungsvergabe des Originals (0x5aaf10, 22 Laufzeiteinträge je Kreuzung).
 - Bremskurve vor Tempowechseln (0x454f30, Ziel 10 m/s im Blick von max(1,3 * v, 20 m)).
 - Was das "Können" 9/4/0 des Verkehrsfahrers je Schwierigkeit bewirkt (V 0x59b620, 0x582f40).

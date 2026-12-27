@@ -42,6 +42,7 @@ struct RaceCarSound {
     int nitrous_level = 0;  // Pfad 4
     int tyre_level = 0;     // Pfad 7
     bool drift = false;     // Driftrennen: eigene Reifenbänke
+    int turbo_level = 0;    // Pfad 3
 };
 // Bänke eines Rennens nach der Namenstabelle 0x6f7f60 (Schalten SML, MED, MED, LRG je Motorstufe; Reifen
 // SKID_PAV bzw. SKIDS_DRIFT, ab Stufe 2 die "2"; Nitro 00 bis Stufe 1, sonst 01). Der Fahrtwind nimmt WIND_00

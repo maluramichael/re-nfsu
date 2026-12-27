@@ -108,6 +108,7 @@ private:
     VehicleControls controls_;
     audio::RaceSoundInput sound_;  // sammelt die Ereignisse eines Bilds
     audio::EngineFrame engines_;
+    std::vector<bool> large_traffic_;  // per kind of traffic, for its horn
     std::vector<fx::EffectsCar> fx_cars_;
 
     // Uhr der Anzeige in Sekunden (0x73ad34 * 0.00025). Beginnt über 0, weil 0 dort "nicht gesetzt" heißt.

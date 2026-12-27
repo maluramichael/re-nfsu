@@ -109,8 +109,7 @@ Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,s
 Audio | EA Trax: place and order of each song, play mode, saved | audio_playlist,audio_playlist_rounds,audio_playlist_saved,audio_music_player,options_trax_screen,options_trax_order
 Audio | Now playing display with track and artist | audio_song_titles,frontend_song_chyron
 Audio | Engine sound from four voices, as in the original | audio_engine_patch_curves,audio_engine_patch_values,audio_engine_patch_damaged,audio_engine_shift,audio_engine_volume,audio_engine_distance,audio_engine_run_up,audio_engine_opponents
-# NFS-6433
-Audio | Road, turbo, exhaust, ambience and other cars' sounds | -
+Audio | Road, turbo, exhaust, ambience and other cars' sounds | audio_road_noise,audio_turbo,audio_turbo_pressure,audio_exhaust_pops,audio_traffic_rush,audio_traffic_horn,audio_ambience_table,audio_ambience_changes,audio_ambience_on_track,audio_race_mix
 Extras | Installer | installer_silent_install_and_uninstall
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_reads_and_keeps_nfsu_ini
 # NFS-6440 to NFS-6442

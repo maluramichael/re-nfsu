@@ -1,5 +1,5 @@
 // Fahr- und Menügeräusche und EA Trax: Logik ohne Gerät (Befehle), Ausführung offline auf dem Mischer. Kein Test
-// hier öffnet ein Tongerät. Der Mischlauf schreibt .local/audio/race_sounds.wav (nicht einchecken).
+// hier öffnet ein Tongerät. Der Mischlauf steht in test_race_mix.cpp.
 #include "platform/os.h"
 
 #include <algorithm>
@@ -11,14 +11,12 @@
 #include <vector>
 
 #include "../app/race_sound_input.h"
-#include "audio/engine_sound.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
 #include "audio/music_player.h"
 #include "audio/playlist.h"
 #include "audio/race_sounds.h"
 #include "audio/sfx_player.h"
-#include "audio/wav.h"
 #include "check.h"
 #include "config/settings.h"
 #include "core/file.h"
@@ -77,13 +75,6 @@ std::unique_ptr<PcmSource> beep(size_t frames) {
     s->rate = 44100;
     s->samples.assign(frames, 500);
     return std::make_unique<SampleSource>(s, false);
-}
-
-double rms(const std::vector<int16_t>& s, double from, double to) {
-    const size_t a = size_t(from * 44100) * 2, b = (std::min)(size_t(to * 44100) * 2, s.size());
-    double sum = 0;
-    for (size_t i = a; i < b; ++i) sum += double(s[i]) * s[i];
-    return std::sqrt(sum / double(b - a));
 }
 
 }  // namespace
@@ -372,64 +363,6 @@ NFSU_TEST_DATA(audio_race_banks) {
     check(missing == 0, "Bänke: " + std::to_string(missing) + " von " + std::to_string(asked) + " Proben fehlen");
 }
 
-// 12 s nach Drehbuch durch Logik, Bänke und Mischer: Pegel je Abschnitt, Dauer, Übersteuerung.
-NFSU_TEST_DATA(audio_race_mix) {
-    Mixer mixer(44100);
-    for (int g = 0; g < kSoundGroups; ++g)  // Regler wie im Spiel
-        mixer.set_group_volume(static_cast<SoundGroup>(g), kDefaultGroupVolume);
-    std::vector<int16_t> pcm;
-    {
-        SfxPlayer sfx(mixer, race_sound_paths(game_dir, {1, 0, 1, 0, false}));
-        RaceSounds sounds;
-        EngineCar car;
-        car.info.engine_volume = 24500;
-        car.info.exhaust_volume = 32767;
-        EngineSounds engines(mixer, game_dir, {car});
-        EngineFrame engine;
-        engine.cars.resize(1);
-        engine.cars[0].drive.gear = 2;
-        engine.ear = {-6, 0, 2};
-        constexpr int kStep = 735;  // 1/60 s bei 44100 Hz
-        for (int frame = 0; frame < 12 * 60; ++frame) {
-            const float t = float(frame) * kDt;
-            RaceSoundInput in = rolling(t < 3 ? 0.0f : (std::min)(70.0f, (t - 3) * 14));
-            if (frame == 60) in.countdown = 3;
-            if (frame == 114) in.countdown = 2;
-            if (frame == 168) in.countdown = 1;
-            if (frame == 180) in.go = true;
-            if (t >= 3 && t < 4) in.wheels[2].slip_long = in.wheels[3].slip_long = 7;
-            in.shifting = t >= 5 && t < 5.2f;
-            in.nitrous = t >= 6 && t < 7.5f;
-            if (t >= 8 && t < 9) in.wheels[0].slip_side = 7;
-            if (frame == 570) in.wall_impact = 18, in.wall_contact = true;
-            if (t > 9.5f && t < 10.5f) in.wall_contact = true;
-            if (frame == 660) in.car_impact = 9;
-            EngineDrive& drive = engine.cars[0].drive;
-            drive.throttle = t < 3 ? 0.0f : 1.0f;
-            drive.torque = drive.throttle * 100;
-            drive.rpm = t < 3 ? 1000 : 1000 + 9000 * std::fmod(t, 2.0f) / 2.0f;
-            sfx.execute(sounds.update(in, kDt));
-            engines.update(engine, kDt);
-            pcm.resize(pcm.size() + 2 * kStep);
-            mixer.render(pcm.data() + pcm.size() - 2 * kStep, kStep);
-        }
-    }
-    // Schleifen enden mit dem Spieler, Einzeltöne klingen aus: danach Stille.
-    const size_t played = pcm.size() / 2;
-    pcm.resize((played + 5 * 44100) * 2);
-    mixer.render(pcm.data() + played * 2, 5 * 44100);
-    check(played == 12 * 44100, "Mischlauf: 12 s, " + str(double(played) / 44100));
-    check(mixer.voice_count() == 0 && rms(pcm, 16, 17) == 0, "Mischlauf: nach dem Ende still");
-    const double idle = rms(pcm, 0.2, 0.9), start = rms(pcm, 3.2, 4), fast = rms(pcm, 7.6, 8);
-    check(idle > 100 && start > idle * 1.3 && fast > idle * 1.3,
-          "Mischlauf: Leerlauf " + str(idle) + ", Anfahren " + str(start) + ", schnell " + str(fast));
-    check(rms(pcm, 9.5, 9.8) > rms(pcm, 9.2, 9.5), "Mischlauf: der Wandstoß hebt den Pegel");
-    check(mixer.clipped() < pcm.size() / 500, "Mischlauf: " + str(double(mixer.clipped())) + " Werte begrenzt");
-    const std::string dir = path_join(exe_directory(), "../audio");
-    make_directory(dir);
-    write_wav(path_join(dir, "race_sounds.wav"), 44100, 2, pcm.data(), played);
-}
-
 // Dieselbe Brücke wie im Spiel an einem Rennen ohne Fenster: Countdown, LOS, Schalten, Fahrtwind; die Reifen
 // quietschen nicht dauernd.
 NFSU_TEST_DATA(audio_race_drive) {
@@ -438,7 +371,11 @@ NFSU_TEST_DATA(audio_race_drive) {
     setup.autodrive = true;
     setup.opponent_cars = {"SKYLINE", "SUPRA"};
     RaceSimulation sim(game_dir, setup);
-    RaceSounds sounds;
+    const std::vector<CarTypeInfo> types = load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    RaceSounds sounds(app::player_sound_car(sim, types));
+    const std::vector<bool> large = app::large_traffic(sim, types);
+    const CameraView camera;
+    EngineFrame engines;
     RaceSoundInput in;
     std::vector<SoundCommand> all;
     int frames = 0, skidding = 0;
@@ -447,6 +384,8 @@ NFSU_TEST_DATA(audio_race_drive) {
         sim.update(kDt);
         for (const RaceEvent& e : sim.take_events()) app::add_sound_event(in, e);
         app::fill_sound_input(in, sim, sim.take_player_impact());
+        app::fill_engine_frame(engines, sim, camera, EngineView::Outside);
+        app::fill_sound_scene(in, sim, engines, large);
         for (const SoundCommand& c : sounds.update(in, kDt)) {
             if (c.op != SoundOp::Shot && c.channel == LoopChannel::SkidSide) side = c.op != SoundOp::Stop;
             if (c.op != SoundOp::Shot && c.channel == LoopChannel::SkidSpin) spin = c.op != SoundOp::Stop;
@@ -462,6 +401,7 @@ NFSU_TEST_DATA(audio_race_drive) {
           "Rennen: " + std::to_string(digits) + " Countdowntöne, " + std::to_string(go) + " LOS");
     check(shifts >= 2 && shifts < 60, "Rennen: " + std::to_string(shifts) + " Schalttöne in 45 s");
     check(count(all, SoundOp::Start, Bank::Wind) >= 1, "Rennen: Fahrtwind");
+    check(count(all, SoundOp::Start, Bank::Road) >= 2, "Rennen: Straßengeräusch");
     check(skidding < frames / 2, "Rennen: Reifen " + str(double(skidding) / 60) + " s von 45 s");
     check(impacts < 40, "Rennen: " + std::to_string(impacts) + " Stöße");
 }

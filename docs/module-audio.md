@@ -31,6 +31,10 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/race_sounds.h` | Welcher Ton wann: `RaceSounds::update(RaceSoundInput, dt)` ergibt `SoundCommand`s, `menu_command(MenuSound)`. Ohne Gerät und ohne Dateien |
 | `audio/sound_patch.h` | `SoundPatch::load(path)`: mixing rules of an engine bank; `PatchState(patch)`: `set(param, value)`, `tick(ms)`, `voices()` |
 | `audio/engine_sound.h` | `EngineSound` (one car, no device), `EngineSounds(mixer, game_dir, cars)`: `update(EngineFrame, dt)`; `engine_distance_volume`, `engine_doppler`, `choose_engine_banks` |
+| `audio/sound_commands.h` | What the race sounds take and give: `RaceSoundInput`, `SoundCommand`, `Bank`, `LoopChannel` |
+| `audio/road_noise.h`, `turbo_sound.h`, `exhaust_pops.h`, `traffic_sounds.h` | One class per sound, each `update(in, ..., commands)`; held by `RaceSounds` |
+| `audio/ambience.h` | `Ambience(mixer, banks, table, track, seed)`: `update(in, dt)`; `AmbienceTable::parse`, `ambience_track` |
+| `audio/sound_random.h` | `SoundRandom`, `UnheardPicker` (also for the speech) |
 | `audio/sfx_player.h` | `SfxPlayer(mixer, BankPaths)`: führt die Befehle aus, lädt und merkt sich die Proben |
 | `audio/playlist.h` | `MusicPlaylist`: `entry`, `mode`, `set_mode`, `move`, `next(context)` |
 | `audio/music_player.h` | `MusicPlayer(mixer, playlist, factory)`: `enter(context, volume)`, `preview`, `update`, `stop` |
@@ -223,6 +227,56 @@ Opponents follow the same rules with these differences: load is 0 or 100, with h
 
 Tests (`tests/test_engine_sound.cpp`): `audio_engine_patch_curves` (volume and pitch over engine speed and load in all 32 banks), `audio_engine_patch_values` (curve ends of C0U0, fade-in), `audio_engine_patch_damaged`, `audio_engine_shift`, `audio_engine_volume`, `audio_engine_distance`, `audio_engine_run_up` (24 s through the gears, writes `audio/engine_run_up.wav` next to the test program's folder), `audio_engine_opponents`.
 
+## Road, turbo, exhaust, traffic
+
+NFS-6433. Addresses are from Speed.exe 1.4 (US). All of it goes the same way as the driving sounds: `fill_sound_scene` in `app/race_sound_input.cpp` -> `RaceSounds::update` -> `SfxPlayer`. The random numbers are the sounds' own (`audio/sound_random.h`), a race runs bit for bit the same with and without them.
+
+| Sound | Bank and places | Trigger | Address | Code |
+|---|---|---|---|---|
+| Road noise | `ROADNOISE_00`, 5 to 12 loops | a wheel of that side is on the ground; the surface picks the loop, left and right apart. Loudest near 100 mph, quieter from the hood camera | 0x52a890, 0x52cea0, volumes 0x6f4ea8, speed 0x705818 | `road_noise.*` |
+| Road transition | 1 and 2 onto and off surface 11 or 16, 3 and 4 onto surface 14 | the surface under a side changes | 0x52adf0, 0x52cf20 | `road_noise.*` |
+| Turbo whistle | `TURBO_00` to `_02` by turbo level, 1 loop | boost pressure, only with a turbo curve above 0. One second at its limit, then it falls to 59 % within two | 0x46ccc0 (pressure), 0x528830, names 0x6f8090 | `turbo_sound.*` |
+| Blow-off | 2, above 75 % pressure 3 or 4 | the pressure falls by more than 0.2 per frame, mean of three frames | 0x528b60, 0x528470 | `turbo_sound.*` |
+| Exhaust pops | `Sparkchatter_00` for engine level 0 and 1, `_01` above, 1 to 5 in turn | throttle below 30 % and engine speed above 2000 of 10000: first after 0.25 to 1.7 s, then every 0.05 to 1.5 s, shorter at low speed. Silent below 3000 | 0x527480 | `exhaust_pops.*` |
+| Passing traffic | `ENV_COMMON`, 1 to 3 at random | a traffic car within 5 m and more than 25 m/s between the two, once in 3 s per car | 0x525480 | `traffic_sounds.*` |
+| Horn | `ENV_COMMON`, 6 or 7, trucks and buses 8 | player faster than 25 m/s, an oncoming car within 30 m that has the player ahead of it: chance 30 %, certain after 5 s without a horn. 1.2 to 4 s long | 0x5251e0, 0x524bb0, 0x524f30, 0x524940 | `traffic_sounds.*` |
+
+Volumes of whistle and blow-off are in the car's record (`TurboSoundInfo`, CarTypeInfo +0x9c0 + turbo level * 0x64: +0x00, +0x02, +0x10).
+
+**Headlight flash** (0x44c2e0, 0x429100, 0x429190): the original works out the times of a flash, but nothing of it can be seen or heard in 1.4. Its result, car+0x855, is read only by `Car::LightsOnForDraw` 0x5693b0 for the flares (0x56d8d0). Traffic returns 1 there without looking at it, and for racers the light is already at 1.0, where it is cut off. The horn of this path seems to go to an empty function (the call goes through the driver's table, which was not read). So there is nothing to build.
+
+Assumptions:
+
+- The first wheel on the ground decides for its side, the front one before the rear one.
+- The blow-off lasts one second before the whistle may start again; the original waits for the end of the sample.
+- The turbo banks have variants A to D (0x6f80a4 and on). What picks them is open, the plain one is used.
+- The horn uses the reach and Doppler effect of the opponents' engines, the passing sound keeps the direction it started with.
+- Own values: width of the road noise left and right, silence below 0.5 m/s.
+
+## Ambience
+
+The background of the city: a stereo stream that belongs to the part of the city, and single noises at a place. `audio/ambience.*`, streams from `STRM_AMB_Stereo_MB.ast` and `STRM_AMB_MonoPoint_MB.ast`.
+
+- **Part**: the boundary polygon the player is in (chunk 0x34152, the one that also picks the visible sections). Id 203 is part 3 of district B (0x5387c0).
+- **Group**: the track picks a set of rows (0x520280, drag 0x52030c), district and number pick the group (0x538c50). In a tunnel (zone type 5, 0x5383aa) some parts have a group of their own (0x6f5570). Without a group the last one goes on.
+- **Stream**: at random out of the group, none twice until all were heard (0x5396a0).
+- **Change** (0x53ac30): the new one rises within 0.25 to 1.5 s, the old one stays 2 to 9 s longer; the faster the car, the shorter. Into and out of a tunnel 0.25 and 4 s.
+- **Single noises** (0x53a160): entering a part that has some starts one of four, each with a place in the world. Not on drag tracks.
+
+Which part has which group is data of Speed.exe: numbers only, in `audio/ambience_data.cpp` (checking it in was decided on NFS-6433). Its text form (`#` starts a comment):
+
+```
+sizes / volumes <per stereo group>        noise_size <n>    noise_volumes <per group>
+track <id> <set>                          a track that is missing has set 1
+row <set> <district> <group of part 1..9>, -1 none
+tunnel <district> <group of part 1..9>
+noise <district> <part> <4 groups>  <4 places x y z in m>
+```
+
+Assumptions: the reach of the single noises is the one of the opponents' engines; the fades follow a quarter of a circle; the old background keeps its level until its time is over.
+
+Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cpp`): `audio_road_noise`, `audio_turbo`, `audio_turbo_pressure`, `audio_exhaust_pops`, `audio_traffic_rush`, `audio_traffic_horn`, `audio_ambience_table`, `audio_ambience_changes` (real banks, mixed offline), `audio_ambience_on_track` (parts along tracks 1001 and 1104). `audio_race_mix` names each of these sounds with its trigger and writes them all to `race_sounds.wav`.
+
 ## Speech
 
 Speed.exe speaks only in its menus. All callers of `PlaySpeechStream` 0x51c830 are menu code, there is no race commentary. The 277 lines are grouped into 95 events; a line is stream "lines of the earlier events" + line (0x539b10), chosen at random and not repeated until all lines of the event were heard (0x5396a0).
@@ -251,7 +305,7 @@ Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_origin
 ## Offene Punkte
 
 - Angehört hat noch niemand etwas davon; die Annahmen oben sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
-- Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Töne der anderen Autos außer dem Motor, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
+- Nicht gebaut: Aufsetzen und Landen (0x526b50, 0x526c70, 0x526db0), Tunnelhall und Rauschen an Tunnelwänden (0x52b2d0 bis 0x52ba50), Vorbeifahrgeräusche an Objekten (0x535710), eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.

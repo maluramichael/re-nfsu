@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/ambience.h"
 #include "audio/engine_sound.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
@@ -32,6 +33,14 @@ struct AudioMode {
     bool mute = false;
     bool record = false;
     bool music = true;
+};
+
+// What a race sounds like: the player's car, every racer (the player first) and the city around the track.
+struct RaceSoundSetup {
+    audio::RaceCarSound car;
+    audio::RaceSoundCar player;
+    std::vector<audio::EngineCar> engines;  // engine_cars in race_sound_input.h
+    audio::AmbienceTrack ambience;
 };
 
 class GameAudio {
@@ -69,8 +78,7 @@ public:
     bool say(const std::string& cue);
     void leave_speech_screen();
     // Rennen: Rennlieder der Liste, Bänke für das Auto laden.
-    // engines: every racer, the player first (engine_cars in race_sound_input.h).
-    void start_race(const audio::RaceCarSound& car, const std::vector<audio::EngineCar>& engines);
+    void start_race(const RaceSoundSetup& setup);
     // Je Bild im Rennen (auch in der Pause, in.paused).
     void race_frame(const audio::RaceSoundInput& in, const audio::EngineFrame& engines, float dt);
     // Fahrgeräusche aus (Rennen verlassen); Musik und der letzte Menüton laufen weiter.
@@ -92,6 +100,7 @@ private:
     std::unique_ptr<audio::SfxPlayer> menu_;
     std::unique_ptr<audio::SfxPlayer> race_;
     std::unique_ptr<audio::EngineSounds> engines_;
+    std::unique_ptr<audio::Ambience> ambience_;
     std::unique_ptr<audio::SpeechPlayer> speech_;
     std::shared_ptr<audio::Voice> movie_;  // speech waits for the film to end
     audio::RaceSounds race_sounds_;

@@ -155,9 +155,14 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
     add_input_sources();
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
-    ctx.audio.start_race({catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
-                          setup.mode == DriveMode::Drift},
-                         engine_cars(*sim_, catalog.cars()));
+    RaceSoundSetup sounds;
+    sounds.car = {catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
+                  setup.mode == DriveMode::Drift,        parts.level[3]};
+    sounds.player = player_sound_car(*sim_, catalog.cars());
+    sounds.engines = engine_cars(*sim_, catalog.cars());
+    sounds.ambience = audio::ambience_track(track_id_, city_->stream(), sim_->track().zones);
+    ctx.audio.start_race(sounds);
+    large_traffic_ = large_traffic(*sim_, catalog.cars());
     ctx.window.set_title("nfsu  |  " + sim_->track_info().name);
     log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
              track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
@@ -483,6 +488,7 @@ void RaceSession::update(float dt) {
     fill_sound_input(sound_, *sim_, car_impact);
     const audio::EngineView view = chase_->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
     fill_engine_frame(engines_, *sim_, chase_->camera_view(), view);
+    fill_sound_scene(sound_, *sim_, engines_, large_traffic_);
     ctx_.audio.race_frame(sound_, engines_, game_dt);
     sound_ = {};  // Ereignisfelder gelten nur für ein Bild
 

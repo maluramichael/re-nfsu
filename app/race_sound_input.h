@@ -24,4 +24,12 @@ std::vector<audio::EngineCar> engine_cars(const RaceSimulation& sim, const std::
 void fill_engine_frame(audio::EngineFrame& frame, const RaceSimulation& sim, const CameraView& camera,
                        audio::EngineView view);
 
+// Engine level and turbo of the player's car for audio::RaceSounds.
+audio::RaceSoundCar player_sound_car(const RaceSimulation& sim, const std::vector<CarTypeInfo>& types);
+// Which kinds of traffic (Traffic::kinds) are trucks and buses, with the low horn.
+std::vector<bool> large_traffic(const RaceSimulation& sim, const std::vector<CarTypeInfo>& types);
+// The player's engine and place, the camera and the traffic. engines: this frame, from fill_engine_frame.
+void fill_sound_scene(audio::RaceSoundInput& in, const RaceSimulation& sim, const audio::EngineFrame& engines,
+                      const std::vector<bool>& large_kinds);
+
 }  // namespace nfsu::app

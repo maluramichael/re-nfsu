@@ -62,6 +62,10 @@ EngineSoundInfo read_engine_sound(ByteView r) {
     return s;
 }
 
+TurboSoundInfo read_turbo_sound(ByteView r) {
+    return {r.read<int16_t>(0x00), r.read<int16_t>(0x02), r.read<float>(0x10)};
+}
+
 Vec3 scale(Vec3 v, float s) {
     return v * s;
 }
@@ -204,9 +208,11 @@ std::vector<CarTypeInfo> load_car_types(const ChunkFile& globalb) {
                 wheel.track = r.read<float>(o + 0x1c);
                 wheel.wide_track = r.read<float>(o + 0x20);
             }
-            for (size_t k = 0; k < c.engine_sound.size(); ++k)
-                c.engine_sound[k] =
-                    read_engine_sound(r.sub(kEngineSoundOffset + k * kEngineSoundSize, kEngineSoundSize));
+            for (size_t k = 0; k < c.engine_sound.size(); ++k) {
+                const ByteView record = r.sub(kEngineSoundOffset + k * kEngineSoundSize, kEngineSoundSize);
+                c.engine_sound[k] = read_engine_sound(record);
+                c.turbo_sound[k] = read_turbo_sound(record);
+            }
             out.push_back(std::move(c));
         }
         return out;

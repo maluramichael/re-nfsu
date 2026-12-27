@@ -64,7 +64,7 @@ Traffic crosses four layers. `engine/assets/road_network` reads the road graph o
 
 ## Tables from the executable
 
-The repository holds no game files. Rules and data are read from the installation wherever it has them. Five small tables exist only in `Speed.exe` 1.4 and are written into the code (decided by the project owner on 2026-12-07; any further table needs a new decision):
+The repository holds no game files. Rules and data are read from the installation wherever it has them. These tables exist only in `Speed.exe` 1.4 and are written into the code. The project owner decided on each of them; any further table needs a new decision:
 
 | Table | Address | Code |
 |---|---|---|
@@ -73,6 +73,8 @@ The repository holds no game files. Rules and data are read from the installatio
 | Parts that count for reputation stars | 0x6ee3d8 | `game/car_reputation.cpp` |
 | Unique vinyls the shop never offers | 0x4e2680 | `game/livery_shop.cpp` |
 | EA Trax titles and artists | 0x6f4d08 | `audio/song_titles.cpp` |
+| Menu situation to speech event (NFS-5784) | 0x6f6bc8, 0x6fa5d0, 0x6fa738, 0x6fa7f0 | `audio/speech_data.cpp` |
+| Part of the city to ambience (NFS-6433) | 0x6f4f78 to 0x6f6ec8, 0x704e50 | `audio/ambience_data.cpp` |
 
 Each has its address in a comment and a test. Only the columns the engine uses are kept.
 

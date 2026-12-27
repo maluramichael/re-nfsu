@@ -129,6 +129,13 @@ struct CarWheel {
     float wide_track = 0;  // +0x20, dasselbe mit Breitbau (Slot 6 belegt)
 };
 
+// Turbocharger, in the same record as the engine sound but chosen by the turbo level (0x526420).
+struct TurboSoundInfo {
+    int spool_volume = 0;     // +0x00, 0..0x7fff
+    int blow_off_volume = 0;  // +0x02
+    float full = 0;           // +0x10 the whistle is at its loudest here
+};
+
 // How the engine of a car sounds, one record of 0x64 bytes per engine level from CarTypeInfo+0x9c0 (Speed.exe 1.4,
 // 0x526420). Speeds are in 1/10000 of the highest engine speed, times in ms. Used by audio/engine_sound.h.
 struct EngineSoundInfo {
@@ -174,6 +181,7 @@ struct CarTypeInfo {
     uint32_t rim_outer_radius = 0;        // +0xdc Reifen-Außenmaß in Zoll, wählt die Felgen (0x50e7c0)
     std::array<CarWheel, 4> wheels{};     // Reihenfolge der Daten: vorn links, vorn rechts, hinten rechts, hinten links
     std::array<EngineSoundInfo, 4> engine_sound{};  // per engine level
+    std::array<TurboSoundInfo, 4> turbo_sound{};    // per turbo level
 
     bool is_traffic() const { return usage == 2; }
     uint32_t hash() const { return string_hash(name); }
