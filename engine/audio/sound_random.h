@@ -13,7 +13,7 @@ namespace nfsu::audio {
 class SoundRandom {
 public:
     explicit SoundRandom(uint32_t seed) : state_(seed) {
-        for (int k = 0; k < 4; ++k) next();  // the generator hands out the seed first, neighbouring ones are alike
+        for (int k = 0; k < 16; ++k) next();  // the generator hands out the seed first, neighbouring ones are alike
     }
 
     // 0..n-1

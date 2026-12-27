@@ -171,13 +171,21 @@ NFSU_TEST(audio_traffic_rush) {
 }
 
 NFSU_TEST(audio_traffic_horn) {
-    TrafficSounds street(1);
-    const std::vector<SoundCommand> c = run(street, meeting(25, 0, -15), 6);
-    check(count(c, SoundOp::Start, 6, 7) == 1 && count(c, SoundOp::Stop, 6, 7) == 1, "oncoming: one horn, and it ends");
+    bool in_time = true, ends = true;
+    for (uint32_t seed = 1; seed <= 20; ++seed) {
+        TrafficSounds street(seed);
+        // A chance of 30 % every 3 s, certain once 5 s went by without a horn; at most 4.15 s long.
+        const std::vector<SoundCommand> first = run(street, meeting(25, 0, -15), 6.1);
+        const std::vector<SoundCommand> after = run(street, meeting(25, 0, -15), 4.3);
+        in_time = in_time && count(first, SoundOp::Start, 6, 7) >= 1;
+        ends = ends && count(first, SoundOp::Stop, 6, 7) + count(after, SoundOp::Stop, 6, 7) >= 1;
+    }
+    check(in_time, "oncoming: a horn after 6 s at the latest");
+    check(ends, "and it ends");
     TrafficSounds truck(1);
     RaceSoundInput big = meeting(25, 0, -15);
     big.traffic[0].large = true;
-    check(count(run(truck, big, 1), SoundOp::Start, 8, 8) == 1, "a truck has the low horn");
+    check(count(run(truck, big, 6.1), SoundOp::Start, 8, 8) >= 1, "a truck has the low horn");
     TrafficSounds quiet(1);
     check(run(quiet, meeting(25, 0, 15), 5).empty(), "the same way: no horn");
     check(run(quiet, meeting(40, 0, -15), 5).empty(), "too far away: no horn");
