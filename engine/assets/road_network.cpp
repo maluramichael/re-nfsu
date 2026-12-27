@@ -28,6 +28,10 @@ RoadNode read_node(ByteView n) {
     out.position = {n.read<float>(0), n.read<float>(4), n.read<float>(8)};
     out.forward = {n.read<float>(0xc), n.read<float>(0x10), 0.0f};
     out.backward = {n.read<float>(0x14), n.read<float>(0x18), 0.0f};
+    out.width_left = n.read<float>(0x24);
+    out.width_right = n.read<float>(0x28);
+    out.slope[0] = n.read<float>(0x30);
+    out.slope[1] = n.read<float>(0x34);
     out.route_distance = n.read<float>(0x38);
     for (int l = 0; l < 2 * kTrafficLanes; ++l) {
         out.lane_offset[size_t(l)] = float(n.read<int16_t>(0x3c + 2 * size_t(kFirstLane + l))) / 256.0f;
@@ -119,6 +123,7 @@ RoadNetwork load_road_network(const ChunkFile& trackb) {
             if (p.size % kJunctionSize) throw bad(trackb, "Kreuzungen 0x34123 nicht in 0x170-Schritten");
             for (size_t o = 0; o < p.size; o += kJunctionSize) {
                 RoadJunction j;
+                j.type = p.read<int32_t>(o);
                 j.section[0] = p.read<uint8_t>(o + 4);
                 j.section[1] = p.read<uint8_t>(o + 5);
                 j.node[0] = p.read<uint16_t>(o + 8);

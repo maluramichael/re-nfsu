@@ -86,7 +86,7 @@ struct Expected {
 void compare(const std::string& game_dir) {
     for (const Expected& e :
          {Expected{1102, false, 0, 0x4c15005bu, 2, 350}, Expected{1102, true, 0, 0xff8cf5b7u, 0, 700},
-          Expected{1102, false, 1, 0xb5574d0eu, 3, 750}, Expected{1001, false, 1, 0xb1f2a797u, 0, 1044}}) {
+          Expected{1102, false, 1, 0x70113abeu, 3, 650}, Expected{1001, false, 1, 0xb1f2a797u, 0, 1044}}) {
         RaceSetup setup;
         setup.track_id = e.track;
         setup.reverse = e.reverse;

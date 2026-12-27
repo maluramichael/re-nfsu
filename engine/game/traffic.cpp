@@ -39,7 +39,6 @@ constexpr float kAccel = 3.0f, kBrake = 6.0f, kHardBrake = 10.0f;  // m/s²
 constexpr float kLookRange = 45.0f;                                // m Sicht des Fahrers, mindestens
 constexpr float kLookSeconds = 2.5f;
 constexpr float kLookStep = 4.0f;
-constexpr float kJunctionStop = 12.0f;  // m vor der Kreuzung halten
 constexpr float kNoLaneSpeed = 6.0f;    // Spurtempo 0 in den Daten
 constexpr float kWheelRadius = 0.32f;   // nur für die Raddrehung
 constexpr float kNoSpacing = 99999.0f;  // 0x59b3e0
@@ -92,10 +91,10 @@ Traffic::Traffic(RoadNetwork network, const std::vector<TrackZone>& zones, const
       street_rules_(setup.street_rules),
       start_distance_(setup.start_distance),
       random_(setup.seed),
+      junctions_(network_),
       teleport_timer_(setup.street_rules ? kStreetPeriod : kTeleportPeriod) {
     for (const TrackZone& z : zones)
         if (z.type == ZoneTrafficDensity) zones_.push_back(z);
-    junction_holder_.assign(network_.junctions.size(), -1);
     if (level_ == 0 || kinds_.empty() || network_.sections.empty()) return;
 
     // Plätze der Startaufstellung und des Nachsetzens: erlaubte Knoten der Straßen (nicht der Seitenstraßen) mit
@@ -427,6 +426,7 @@ void Traffic::teleport(const std::vector<TrafficRacer>& racers) {
         const size_t i = teleport_next_ = (teleport_next_ + 1) % count;
         if (!needs_move(cars_[i], player)) continue;
         ++moved;
+        junctions_.leave(i);
         if ((random_.chance(share) && move_to_spawn_point(i, player)) ||
             (street_rules_ ? move_along_road(i, racers, spacing) : move_to_route(i, racers, spacing)))
             ++teleports_;
@@ -443,7 +443,7 @@ void Traffic::blockers(size_t self, const std::vector<TrafficRacer>& racers, std
     }
     for (size_t k = 0; k < cars_.size(); ++k) {
         const TrafficCar& c = cars_[k];
-        if (k == self || c.state == TrafficState::Parked) continue;
+        if (k == self || c.state == TrafficState::Parked || junctions_.crossing(self, k)) continue;
         const Vec3 size = c.vehicle->info().dimensions;
         out.push_back({c.vehicle->position(), c.vehicle->velocity(), size.x * 0.5f, size.y * 0.5f, false, int(k)});
     }
@@ -491,77 +491,60 @@ Traffic::Ahead Traffic::look(const LanePath& path, float half_length, float half
     return out;
 }
 
-// Vorfahrt vereinfacht (eigene Regel): Wer zuerst innerhalb 30 m ist, fährt; die andere Straße wartet.
-void Traffic::yield_at_junction(size_t i) {
-    TrafficCar& car = cars_[i];
-    LanePath probe = car.path;
-    float distance = 0;
-    while (distance < kJunctionRange) {
-        const RoadNode& node = probe.next_section().nodes[size_t(probe.next_node())];
-        distance += probe.to_next();
-        const int j = node.junction();
-        if (j < int(junction_holder_.size()) && distance <= kJunctionRange) {
-            int& holder = junction_holder_[size_t(j)];
-            if (holder >= 0 &&
-                (cars_[size_t(holder)].state != TrafficState::Driving ||
-                 flat_distance(cars_[size_t(holder)].vehicle->position(), node.position) > kJunctionRange + 5.0f))
-                holder = -1;
-            if (holder < 0) holder = int(i);
-            if (cars_[size_t(holder)].path.section().id != car.path.section().id) {
-                if (distance > kJunctionStop) {
-                    car.target = (std::min)(car.target, kBrakeSpeed);
-                } else {
-                    car.target = 0;
-                    car.brake_rate = kHardBrake;
-                }
-            }
-            return;
-        }
-        if (!probe.advance(probe.to_next() + 0.01f)) return;
+// Lanes one and two beside the own one, the ones away from the obstacle first (0x453d8f).
+bool Traffic::pass_obstacle(TrafficCar& car, const Ahead& found, float range) {
+    if (car.speed - found.speed > kMaxClosing) return false;
+    const Vec3 size = car.vehicle->info().dimensions;
+    const int away = found.side > 0 ? -1 : 1;
+    for (const int step : {away, -away, 2 * away, -2 * away}) {
+        LanePath other = car.path;
+        if (!other.change_lane(car.path.lane() + step)) continue;
+        other.settle();
+        if (look(other, size.x * 0.5f, size.y * 0.5f, range, blockers_).found) continue;
+        return car.path.change_lane(car.path.lane() + step);
     }
+    return false;
 }
 
-// Ein Denkschritt: Zieltempo 0x583910, Hindernis 0x453c60.
+void Traffic::brake_for(TrafficCar& car, const Ahead& found) {
+    if (found.gap > kBrakeRange) return;
+    const float speed =
+        found.gap <= kStopRange ? (std::max)(0.0f, found.speed - 3.0f) : (std::max)(kBrakeSpeed, found.speed);
+    car.target = (std::min)(car.target, speed);
+    car.brake_rate = kHardBrake;
+}
+
+// 0x454490: without the right of way 6 m/s from 30 m before the stop line on, and a stop at the line.
+void Traffic::yield_at(TrafficCar& car, const JunctionApproach& ahead) {
+    if (junctions_.may_pass(ahead) || ahead.distance > kJunctionRange) return;
+    car.target = (std::min)(car.target, ahead.distance < 0 ? 0.0f : kBrakeSpeed);
+    car.brake_rate = kHardBrake;
+}
+
+// Ein Denkschritt: Zieltempo 0x583910, Hindernis 0x453c60, junction 0x454490.
 void Traffic::think(size_t i, const std::vector<TrafficRacer>& racers) {
     TrafficCar& car = cars_[i];
+    junctions_.leave(i);
     LanePath ahead = car.path;
     ahead.advance((std::max)(kAheadTime * car.speed, kAheadMin));
-    car.target = (std::min)({kCruise, lane_speed(car.path.speed_limit()), lane_speed(ahead.speed_limit())});
+    car.target = (std::min)({crest_speed(car.path, car.speed, kCruise), lane_speed(car.path.speed_limit()),
+                             lane_speed(ahead.speed_limit())});
     car.brake_rate = kBrake;
     if (car.at_end) {
         car.target = 0;
         return;
     }
-    blockers(i, racers, blockers_);
     const Vec3 size = car.vehicle->info().dimensions;
+    const std::optional<JunctionApproach> junction = junctions_.approach(car.path, car.speed, size.x * 0.5f);
+    if (junction) junctions_.enter(i, *junction, car.speed);
+    blockers(i, racers, blockers_);
     const float range = (std::max)(kLookRange, car.speed * kLookSeconds);
     const Ahead found = look(car.path, size.x * 0.5f, size.y * 0.5f, range, blockers_);
-    const float closing = car.speed - found.speed;
-    if (found.found && (closing > 0.5f || found.gap < kStopRange)) {
-        bool changed = false;
-        if (closing <= kMaxClosing) {
-            // Spuren eins und zwei daneben, zuerst die vom Hindernis weg (0x453d8f).
-            const int away = found.side > 0 ? -1 : 1;
-            for (const int step : {away, -away, 2 * away, -2 * away}) {
-                LanePath other = car.path;
-                if (!other.change_lane(car.path.lane() + step)) continue;
-                other.settle();
-                if (look(other, size.x * 0.5f, size.y * 0.5f, range, blockers_).found) continue;
-                changed = car.path.change_lane(car.path.lane() + step);
-                break;
-            }
-        }
-        if (!changed) {
-            if (found.gap <= kStopRange) {
-                car.target = (std::min)(car.target, (std::max)(0.0f, found.speed - 3.0f));
-                car.brake_rate = kHardBrake;
-            } else if (found.gap <= kBrakeRange) {
-                car.target = (std::min)(car.target, (std::max)(kBrakeSpeed, found.speed));
-                car.brake_rate = kHardBrake;
-            }
-        }
-    }
-    yield_at_junction(i);
+    // With a junction ahead a car stays in its lane: that goal goes before the one that avoids obstacles (0x44e020).
+    if (found.found && (car.speed - found.speed > 0.5f || found.gap < kStopRange) &&
+        (junction || !pass_obstacle(car, found, range)))
+        brake_for(car, found);
+    if (junction) yield_at(car, *junction);
 }
 
 void Traffic::drive(size_t i, float dt) {
@@ -615,6 +598,10 @@ void Traffic::roll(TrafficCar& car, float dt) {
 void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool running) {
     if (cars_.empty() || racers.empty()) return;
     if (running) {
+        // Own rule: nobody waits for a wreck or a car that is gone.
+        for (size_t i = 0; i < cars_.size(); ++i)
+            if (cars_[i].state != TrafficState::Driving) junctions_.leave(i);
+        junctions_.release();
         teleport_timer_ -= dt;
         if (teleport_timer_ <= 0) {
             teleport_timer_ += street_rules_ ? kStreetPeriod : kTeleportPeriod;

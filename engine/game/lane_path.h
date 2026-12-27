@@ -59,6 +59,7 @@ public:
     const RoadSection& next_section() const;
     int next_node() const { return to_.node; }
     float to_next() const { return length_ - along_; }
+    float since_node() const { return along_; }
 
 private:
     struct Point {

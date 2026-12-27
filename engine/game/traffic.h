@@ -6,6 +6,7 @@
 //   Neu setzen        TrafficTeleporter::DoTimestep 0x598600, 0x5988c0, 0x598a50, Spawnpunkt 0x599c80 / 0x599fc0,
 //                     Route 0x5999c0, Zonenabstand 0x59b3e0
 //   Fahren            Zieltempo 0x583910, Hindernis 0x453920 / 0x453c60, Denktakt 0x583350
+//   Junctions         0x454490 (traffic_junctions.h), crests 0x5a6bc0
 // Abweichung vom Original (entschieden): Ungestört fährt jedes Auto kinematisch auf seiner Spur
 // (Vehicle::glide), Fahrphysik bekommt es erst nach einem Treffer.
 #include <cstdint>
@@ -20,6 +21,7 @@
 #include "game/lane_path.h"
 #include "game/road_obstacle.h"
 #include "game/route.h"
+#include "game/traffic_junctions.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
@@ -179,7 +181,9 @@ private:
     Ahead look(const LanePath& path, float half_length, float half_width, float range,
                const std::vector<Blocker>& list) const;
     void think(size_t i, const std::vector<TrafficRacer>& racers);
-    void yield_at_junction(size_t i);
+    bool pass_obstacle(TrafficCar& car, const Ahead& found, float range);
+    static void brake_for(TrafficCar& car, const Ahead& found);
+    void yield_at(TrafficCar& car, const JunctionApproach& ahead);
     void drive(size_t i, float dt);
     void roll(TrafficCar& car, float dt);
 
@@ -196,7 +200,7 @@ private:
     TrafficRandom random_;
     std::vector<TrafficCar> cars_;
     std::vector<Candidate> spots_[2];  // je Seite nach Strecke sortiert
-    std::vector<int> junction_holder_;
+    TrafficJunctions junctions_;
     std::vector<Blocker> blockers_;
     std::vector<SphereContact> contacts_;
     float teleport_timer_ = 0;

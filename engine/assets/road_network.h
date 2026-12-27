@@ -23,6 +23,9 @@ struct RoadNode {
     Vec3 position;             // +0
     Vec3 forward;              // +0xc/+0x10: Richtung zum nächsten Knoten
     Vec3 backward;             // +0x14/+0x18: Richtung zum vorigen Knoten
+    float width_left = 0;      // +0x24: road edge left of the node in node order, m (0x5aab20)
+    float width_right = 0;     // +0x28: road edge right of it
+    float slope[2] = {};       // +0x30/+0x34: rise per metre to the next / to the previous node (0x4550c0, 0x4551d0)
     float route_distance = 0;  // +0x38: Strecke auf der Rennroute in Knotenrichtung der Route (0x442570)
     std::array<float, 2 * kTrafficLanes> lane_offset{};   // +0x52: s16 in 1/256 m, entlang (ty, -tx) der Seite
     std::array<uint8_t, 2 * kTrafficLanes> lane_speed{};  // +0x75: Tempo der Spur in m/s (0x42adf0)
@@ -93,6 +96,7 @@ struct TrafficSpawnPoint {
 
 // Kreuzung (0x170 Byte): die zwei Knoten, die sich die Vorfahrt teilen. Der Rest sind Laufzeitfelder.
 struct RoadJunction {
+    int type = 0;             // +0: 1 = the first road has the right of way (0x5aaca0), the only one in the files
     uint8_t section[2] = {};  // +4/+5
     uint16_t node[2] = {};    // +8/+0xa
 };

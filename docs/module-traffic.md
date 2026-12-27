@@ -17,6 +17,7 @@ Adressen globaler Variablen zählen wie unser Speicherabbild. Die Rennstatusfeld
 | `engine/assets/car_parts` | Gewichte und Lacke der Verkehrsautos in `CarTypeInfo` |
 | `engine/game/lane_path` | Zeiger auf einer Spur: Weiterfahren, Abzweige, Spurwechsel |
 | `engine/game/traffic` | Aufstellung, Nachsetzen, Fahren, Hindernisse, Treffer |
+| `engine/game/traffic_junctions` | right of way at junctions, braking before crests |
 | `engine/game/road_obstacle.h` | Hindernis, wie es die eigenen Gegner sehen |
 | `engine/scene/traffic_models` | ein `CarModel` je Auto und Lack |
 
@@ -50,6 +51,8 @@ TRACKB1099 hat kein Straßennetz. Über alle Strecken sind es 94 Spawnpunkte (al
 | +0x270..+0x27b | Spur vorhanden: 11..16 in Knotenrichtung, 17..22 entgegen | V 0x456e90, 0x456fe0 |
 | Knoten +0 | x, y, z | V |
 | +0xc / +0x14 | Richtung zum nächsten / vorigen Knoten | V |
+| +0x24 / +0x28 | road edge left / right of the node in m, seen in node order | V 0x5aab20 |
+| +0x30 / +0x34 | slope to the next / previous node (rise per metre) | V 0x4550c0, 0x4551d0, test `traffic_node_slopes_match_heights` |
 | +0x38 | Strecke auf der Rennroute (rückwärts L minus d) | V 0x442570 |
 | +0x3c + 2 * Spur | s16 Querversatz in 1/256 m | V 0x442590 |
 | +0x6a + Spur | u8 Tempo der Spur in m/s (meist 20, an engen Stellen 6, vereinzelt 0) | V 0x42adf0 |
@@ -62,6 +65,10 @@ Spurmitte: Knoten plus `(ty, -tx)` mal Versatz, `t` ist für die Spuren 11..16 d
 ### Abzweig
 
 `+4` Zielknoten, `+6` Quellknoten, `+9` Zielsektion, `+0xa` Quellsektion, `+0xc` Regel für den Verkehr (2 folgen, 4 zur Hälfte, sonst ignorieren, V 0x583bb0; 4 kommt nicht vor), `+0xd` Fahrtrichtung (D 0x458bd0). Sackgassen verweisen auf sich selbst. Am Sektionsende ohne Abzweig ist Schluss, das Auto wird geparkt (D 0x5a53c0).
+
+### Junction
+
+0x170 bytes: `+0` type, `+4` / `+5` the two sections, `+8` / `+0xa` their nodes. The rest is filled while driving: `+6` / `+7` the nearest traffic car of each road, `+0xc` the road that holds the junction (-1 = free), from `+0x10` on 22 entries of 16 bytes, one per traffic car (used, road, distance, time). All 49 junctions have type 1, and their first road is always the side street of a spawn point (V, test `traffic_junctions_all_tracks`). The code also knows types 2 to 4, they are not built.
 
 ### Spawnpunkt
 
@@ -129,7 +136,27 @@ Abstand auf der Route (D 0x59b3e0, 0x59b8d0): aus der Dichtezone, in der der Spi
 - Zieltempo: min(24,5865 m/s, Spurtempo hier, Spurtempo max(1,3 * v, 8 m) voraus) (D 0x583910).
 - Hindernis voraus mit Überschneidung (0,5 m plus halbe Breiten): bis 40 m/s Annäherung die Spuren eins und zwei daneben prüfen, zuerst die vom Hindernis weg (V 0x453d8f). Ist keine frei, ab 30 m auf 6 m/s, ab 15 m auf null (D 0x453c60). Von hinten reagiert niemand. Autos aus Spawnpunkten übersehen Rennautos über 20 m/s (V 0x4539cf).
 - Sicht, Beschleunigung (3 m/s²), Bremsen (6 und 10 m/s²), Abstand als Stoßstange zu Stoßstange und das Verhalten hinter fahrenden Hindernissen sind eigene Werte (E).
-- Kreuzungen vereinfacht (E): Wer zuerst innerhalb 30 m ist, fährt; die andere Straße bremst auf 6 m/s und hält 12 m davor.
+- With a junction on the way a car does not change lanes for an obstacle, it only brakes (V 0x454490, goes before the obstacle goal).
+
+### Junctions
+
+- **Entry:** in every thinking step a car reports to the first junction on its way (V 0x44ca70, 0x583c80, 0x5a55b0), with the distance of its front bumper to the stop line and the time until then. The way begins at the closest node (V 0x5a67d0) and is max(4 * v, 50 m) long, 10 to 40 nodes (V 0x5a58d0).
+- **Stop line:** 12 m before the edge of the other road (V 0x5a6e10, 0x5aab20).
+- **Right of way** (V 0x5aaca0): the road that holds the junction drives. A free junction goes to the first road (side street) at once, to the second one (race road) only when the nearest car of the first road needs 3 s or more to its line.
+- **Waiting** (V 0x454490): at most 6 m/s from 30 m before the line on, 0 behind the line.
+- **Release** (V 0x5aaf10, each step from 0x59b6d0): the junction is free when no car of the holding road is closer than 12 m to its line or behind it.
+- Two cars on different roads that are both before their lines are no obstacles to each other (V 0x5aad10).
+- **Own rules (E):** a car whose front is on the other road already drives on when everybody there stands. The original stops it, and on 1107, where two junctions follow each other closely, both roads then waited for each other for minutes. Hit cars and cars at the end of their street hold no junction.
+
+A slow player next to a side street can still see a queue: cars at the end of their side street wait there until they are placed again.
+
+### Crests
+
+A car looks max(1.3 * v, 20 m) ahead for the place where the road drops off most, the largest fall of the slope from one node to the next (V 0x583910, 0x5a6bc0, 0x454f30). If the slope falls by more than 0.1, the target speed is 10 m/s from 10 m before that node on, and rises evenly to the normal target at 40 m (V points at 0x6f0908). The original brakes before crests this way, not before changes of the lane speed as was noted here before.
+
+### Driver skill
+
+The difficulty gives every driver a skill of 9, 4 or 0 (V 0x59b620, stored at `+0x4d8`, read through 0x582f40). Everything that reads it belongs to the racing opponents (0x44b060, 0x44b1b0, 0x44bd10, 0x44c010, 0x44c550, 0x44cac0, 0x44d8b0, 0x44dd30). The two traffic strategies (0x44e020, 0x44e140) and the traffic step 0x583350 do not: traffic drives the same on every difficulty (test `traffic_ignores_difficulty`).
 
 ### Treffer
 
@@ -171,9 +198,7 @@ Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.
 
 ## Offen
 
-- Kreuzungsvergabe des Originals (0x5aaf10, 22 Laufzeiteinträge je Kreuzung).
-- Bremskurve vor Tempowechseln (0x454f30, Ziel 10 m/s im Blick von max(1,3 * v, 20 m)).
-- Was das "Können" 9/4/0 des Verkehrsfahrers je Schwierigkeit bewirkt (V 0x59b620, 0x582f40).
+- Cars from side streets stop at the end node of their street. In the original they only get the mark for a new place there (0x5834c0) and drive on to the real end of the road.
 - Zustand geparkter Autos im Original (`Car_SetMode` 0x426110) und der Aufrufer von 0x583c00.
 - Der Prüffahrer der Zeitfahrten (`-autodrive`) plant im Voraus und sieht keinen Verkehr; mit ihm fährt keiner. Ob die Zeitlimits mit Verkehr zu schaffen sind, ist damit nicht geprüft.
 - Dichter Verkehr ist für die eigenen Gegner schwer: Auf 1202 mit `-traffic 3` und `-autodrive` brauchte das Spielerauto 51,3 s statt 38,6 s und hatte lange Berührungen mit Verkehr (vermutlich schiebt die Kriechregel in stehende Wracks).
@@ -186,5 +211,6 @@ Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.
 |---|---|
 | `tests/test_traffic.cpp` | `traffic_road_networks_all_tracks` (alle 31 TRACKB), `traffic_road_matches_route`, `traffic_models_assemble`, `traffic_data_counts_cars_and_levels` |
 | `tests/test_traffic_drive.cpp` | `traffic_level_rules`, `traffic_level_per_race`, `traffic_lane_path`, `traffic_start_grid`, `traffic_recycles_around_player`, `traffic_stops_or_passes_obstacle`, `traffic_hit_gets_physics`, `traffic_waits_before_start` |
+| `tests/test_traffic_junctions.cpp` | `traffic_junction_right_of_way`, `traffic_brakes_before_crest` (made up roads), `traffic_junctions_all_tracks` (two cars meet at all 49 junctions, from every side), `traffic_long_run_without_jams` (heavy traffic, 5 minutes per track behind a moving player and 2 minutes at each junction), `traffic_node_slopes_match_heights`, `traffic_ignores_difficulty` |
 | `tests/test_free_run.cpp` | `free_run_traffic`: Straßenregeln auf acht Strecken in beiden Richtungen |
 | `tests/test_traffic_race.cpp` | `traffic_race_sim` (1001 und 1102 mit je drei Startwerten), `traffic_drag_race` (vier Dragstrecken mit je zwei) |
