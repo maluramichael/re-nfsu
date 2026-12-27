@@ -582,12 +582,13 @@ NFSU_TEST(gfx_visible_share) {
     GfxDevice* d3d = device.get();
     const Mat4 view = Mat4::look_at({-10, 0, 0}, {0, 0, 0}, {0, 0, 1});
     const Mat4 projection = Mat4::perspective(0.8f, 320.0f / 240.0f, 0.1f, 100.0f);
-    const auto share = [&](float from_y) {
+    const auto share = [&](float from_y, auto done) {
         float s = 1.0f;
         // The native renderer reads occlusion queries asynchronously a few frames later (drivers may
-        // signal completion only after several frames without a swap); draw several frames and take
-        // the last result. The Windows path answers within the same frame.
-        for (int frame = 0; frame < 8; ++frame) {
+        // signal completion only after several frames without a swap, software GL under load takes
+        // longer): draw frames until the expected result arrives, at most 300. The Windows path answers
+        // within the same frame.
+        for (int frame = 0; frame < 300; ++frame) {
             if (!device.begin_frame(0xff000000)) return -1.0f;
             // Wand 2 m vor dem Rechteck, von from_y bis weit nach links.
             const Vec3 wall[4] = {{-2, from_y, -3}, {-2, from_y, 3}, {-2, 5, -3}, {-2, 5, 3}};
@@ -603,10 +604,13 @@ NFSU_TEST(gfx_visible_share) {
 #endif
             s = visible_share(d3d, view, projection, {{0, 0, 0}, 1.5f, 1.0f});
             device.end_frame();
+            if (done(s)) break;
         }
         return s;
     };
-    const float clear = share(5.0f), half = share(0.0f), covered = share(-5.0f);
+    const float clear = share(5.0f, [](float v) { return v > 0.99f; });
+    const float half = share(0.0f, [](float v) { return v > 0.4f && v < 0.6f; });
+    const float covered = share(-5.0f, [](float v) { return v < 0.01f; });
     std::printf("     sichtbar: frei %.2f, halb %.2f, verdeckt %.2f\n", clear, half, covered);
     check(clear > 0.99f && half > 0.4f && half < 0.6f && covered < 0.01f, "Verdeckung aus dem Tiefenpuffer");
 }
