@@ -31,10 +31,10 @@ enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics, 
 
 // Was die App nach einer Änderung tun muss.
 struct OptionsChanges {
-    bool audio = false;    // Lautstärken sofort übernehmen
-    bool display = false;  // Fenster und Oberfläche neu einstellen (beim Verlassen der Grafik)
-    bool save = false;     // Einstellungen des Menüs in nfsu.ini schreiben (nach jeder Änderung)
-    bool songs = false;    // hand the song list to the music
+    bool audio = false;          // Lautstärken sofort übernehmen
+    bool display = false;        // Fenster und Oberfläche neu einstellen (beim Verlassen der Grafik)
+    bool save = false;           // Einstellungen des Menüs in nfsu.ini schreiben (nach jeder Änderung)
+    bool songs = false;          // hand the song list to the music
     std::optional<int> preview;  // EA Trax: play this song now
     bool preview_end = false;    // EA Trax left: on with the list
 };

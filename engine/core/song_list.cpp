@@ -11,8 +11,7 @@ constexpr const char* kModeNames[] = {"off", "menu", "race", "all"};  // in the 
 }  // namespace
 
 SongList::SongList() {
-    for (int k = 0; k < kSongCount; ++k)
-        entries[size_t(k)] = {k, k < kFirstMenuSong ? SongMode::Race : SongMode::Menu};
+    for (int k = 0; k < kSongCount; ++k) entries[size_t(k)] = {k, k < kFirstMenuSong ? SongMode::Race : SongMode::Menu};
 }
 
 std::string format_songs(const SongList& list) {

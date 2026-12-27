@@ -140,8 +140,7 @@ std::optional<Screen> OptionsScreens::press_trax(MenuKey key, PackagePlayer& pla
         return Screen::Options;
     }
     if (trax_.press(key, player, language, songs)) changes_.save = changes_.songs = true;
-    if (key == MenuKey::Up || key == MenuKey::Down)
-        changes_.preview = songs.entries[size_t(trax_.selected())].song;
+    if (key == MenuKey::Up || key == MenuKey::Down) changes_.preview = songs.entries[size_t(trax_.selected())].song;
     return std::nullopt;
 }
 

@@ -29,8 +29,8 @@ bool split_line(std::string line, std::string& key, std::string& value) {
 
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
-           k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" ||
-           k == kSongsKey || find_option_field(k) != nullptr;
+           k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" || k == kSongsKey ||
+           find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {

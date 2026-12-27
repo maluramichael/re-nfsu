@@ -174,8 +174,8 @@ NFSU_TEST(audio_playlist_saved) {
 
     // A damaged line must not lose a song: the default stays.
     const std::string good = format_songs(SongList());
-    const std::string bad[] = {"", "1 race", good + ", 1 race", "2" + good.substr(1), "1 loud" + good.substr(6),
-                               "27" + good.substr(1)};
+    const std::string bad[] = {
+        "", "1 race", good + ", 1 race", "2" + good.substr(1), "1 loud" + good.substr(6), "27" + good.substr(1)};
     for (const std::string& line : bad) {
         Settings s;
         parse_settings("trax_songs = " + line + "\n", s);

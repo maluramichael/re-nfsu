@@ -1,6 +1,7 @@
 #pragma once
-// OPTIONS, EA GAMES TRAX on EA_TRAX_Jukebox.fng (EATraxScreen, Speed.exe 1.4: set-up 0x4d5970, keys 0x4d5420). Four rows
-// show a window of the 26 songs in play order. Changes the SongList of the settings; what sounds is up to the caller.
+// OPTIONS, EA GAMES TRAX on EA_TRAX_Jukebox.fng (EATraxScreen, Speed.exe 1.4: set-up 0x4d5970, keys 0x4d5420). Four
+// rows show a window of the 26 songs in play order. Changes the SongList of the settings; what sounds is up to the
+// caller.
 //   Up, Down     other song, it is played at once (0x4d56a0, 0x4d5da0)
 //   Left, Right  Off, Menu, Race, All (0x4d5580)
 //   C            grab the song or put it down (0x4d5d80, 0x4d5df0); the next arrow moves it one place (0x4d5790)
