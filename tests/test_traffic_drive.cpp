@@ -304,7 +304,7 @@ NFSU_TEST_DATA(traffic_stops_or_passes_obstacle) {
     Vec3 last = t->car(0).vehicle->position();
     for (int s = 0; s < 60 * 8; ++s) {
         t->step(dt, {racer}, true);
-        touched = t->collide(obstacle) || touched;
+        touched = t->collide(obstacle, HitBy::Player) || touched;
         if (t->car(0).state != TrafficState::Driving) break;
         changed = changed || t->car(0).path.lane() != lane;
         const Vec3 now = t->car(0).vehicle->position();
@@ -338,11 +338,13 @@ NFSU_TEST_DATA(traffic_hit_gets_physics) {
     bool hit = false;
     for (int s = 0; s < 120 && !hit; ++s) {
         t->step(dt, {racer}, true);
-        hit = t->collide(racer_car, &impulse);
+        hit = t->collide(racer_car, HitBy::Player, &impulse);
     }
     check(hit && impulse > 0 && t->car(0).state == TrafficState::Hit && t->hits() == 1,
           "Treffer: Stoß " + f1(impulse) + ", das Auto bekommt Fahrphysik");
     check(racer_car.speed() > 1.0f, "der Stoß schiebt das Rennauto an (" + f1(racer_car.speed()) + " m/s)");
+    t->step(dt, {racer}, true);
+    check(t->car(0).vehicle->mover() == Mover::Full, "hit by the player: full physics");
     for (int s = 0; s < 60 * 10; ++s) t->step(dt, {racer}, true);
     check(t->car(0).state == TrafficState::Hit && t->car(0).vehicle->speed() < 1.0f,
           "nach 10 s steht das getroffene Auto (" + f1(t->car(0).vehicle->speed()) + " m/s)");

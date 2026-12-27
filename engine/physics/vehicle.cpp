@@ -438,6 +438,7 @@ void Vehicle::reset(Vec3 position, float heading) {
         w.slide_scale = 1.0f;
         w.grip_scale = 1.0f;
     }
+    mover_ = Mover::Full;
     engine_ = Engine{};
     engine_.omega = info_.engine.idle_rpm * kRpmToRadPerSec;
     // Leerlauf (+0x38 = +0x3c = 1) und Kupplung 0 (+0x14) wie DriveTrain::DriveTrain 0x46d390. Der Konstruktor setzt
@@ -506,7 +507,10 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     steering(c, dt);
     nitrous_update(c.nitrous);
 
-    drive_frame(dt);
+    if (mover_ == Mover::Mellow)
+        mellow_frame(dt);
+    else
+        drive_frame(dt);
     refresh_state();
     // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
     forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);

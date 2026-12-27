@@ -89,6 +89,7 @@ Traffic::Traffic(RoadNetwork network, const std::vector<TrackZone>& zones, const
       level_(std::clamp(setup.level, 0, 3)),
       reverse_(setup.reverse),
       street_rules_(setup.street_rules),
+      hit_mover_(setup.hit_mover),
       start_distance_(setup.start_distance),
       random_(setup.seed),
       junctions_(network_),
@@ -240,6 +241,7 @@ void Traffic::place(TrafficCar& car, const LanePath& path, float speed, int spaw
     car.spawn_point = spawn_point;
     car.past_end_node = false;
     car.still_for = 0;
+    car.mover = {};
     car.cursor.reset();
     car.route_distance = race_distance(path);
     pose(car);
@@ -580,6 +582,7 @@ void Traffic::roll(TrafficCar& car, float dt) {
         c.brake = 1;
     else
         c.handbrake = 1;
+    car.mover.update(v, hit_mover_, dt);
     v.step(c, dt);
     resolve_wall_contacts(collision_, v, contacts_, wall_contacts_);
     car.speed = v.speed();
@@ -635,7 +638,7 @@ void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool runni
     }
 }
 
-bool Traffic::collide(Vehicle& racer, float* impulse) {
+bool Traffic::collide(Vehicle& racer, HitBy by, float* impulse) {
     bool touched = false;
     if (impulse) *impulse = 0;
     for (TrafficCar& car : cars_) {
@@ -650,6 +653,7 @@ bool Traffic::collide(Vehicle& racer, float* impulse) {
         if (car.state != TrafficState::Hit) ++hits_;
         car.state = TrafficState::Hit;
         car.still_for = 0;
+        if (by == HitBy::Player) car.mover.full_for_a_while();
     }
     return touched;
 }

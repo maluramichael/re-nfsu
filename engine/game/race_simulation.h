@@ -22,6 +22,7 @@
 #include "game/drag_race.h"
 #include "game/drift_scoring.h"
 #include "game/lap_time_table.h"
+#include "game/mover_choice.h"
 #include "game/race.h"
 #include "game/race_setup.h"
 #include "game/racing_line.h"
@@ -43,6 +44,7 @@ struct SimRacer {
     std::unique_ptr<Vehicle> vehicle;
     std::unique_ptr<AiDriver> ai;       // Gegner; beim Spieler nur mit autodrive
     std::unique_ptr<LineDriver> pilot;  // statt ai: Prüffahrer in Zeitfahrten mit autodrive
+    MoverChoice mover;                  // which physics it drives with
     float stuck_for = 0;                // Sekunden ohne kStuckDistance Fortschritt (nur KI)
     int skill = 4;                      // 0..9 (KI-Fahrer vtable+0x58)
     UpgradeSpec upgrades;               // levels the car drives with
@@ -157,6 +159,7 @@ public:
 
 private:
     void physics_step(bool running);
+    void choose_mover(size_t i, bool running);
     void update_slipstream();
     void update_rivals();
     float resolve_walls(Vehicle& v);  // größter Wandstoß
