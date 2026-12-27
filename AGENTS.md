@@ -56,6 +56,49 @@ What does race 47 unlock, what does a level 2 turbo cost, how many style points 
 
 Layers and data flow: [docs/architecture.md](docs/architecture.md). Every option of `nfsu.exe`: [docs/xp-build.md](docs/xp-build.md#nfsuexe). What works and what is missing: [docs/progress.md](docs/progress.md). Tools are in `tools/`, see [docs/building.md](docs/building.md).
 
+## Code quality
+
+Write code like an experienced engine programmer: simple, direct, easy to follow from top to bottom. Leave every place you work in a little cleaner than you found it. This holds for code that was there before you too.
+
+Before you write:
+
+- Search for what you need first. If a helper, type or constant exists, use it. If it nearly fits, extend it, and check all its callers.
+- Read the whole function you change and who calls it. Fix the cause where it is, not the symptom in one caller.
+
+While you write:
+
+- The simplest thing that works. No layers, options or interfaces for a need nobody has yet.
+- One function, one job: at most 60 lines, 4 parameters and 3 levels of nesting. Return early instead of nesting deeper.
+- Make state and data flow visible: pass in what a function needs, `const` where nothing changes, no mutable globals. Keep calculation apart from drawing, files and input.
+- Names say what a thing is, with its unit where that matters. Numbers with a meaning get a named constant in one place, with their source.
+- Comments say why, or where a fact comes from. No commented-out code, no unused code.
+- Measure before you make something faster, and write the numbers in the pull request.
+
+When you see one of these in code you touch, clean it up:
+
+| You see | Do |
+|---|---|
+| the same logic or value in two places | make it one function or constant that both use. Code that only looks alike but changes for different reasons stays apart |
+| a `.cpp` over 800 or a header over 300 lines | do not let it grow: put new code in a file of its own, and move out the part you work on. Split by topic, not by line count |
+| a function that does several things | split it into named steps |
+| code in the wrong layer | move it down, or behind an interface ([docs/architecture.md](docs/architecture.md#layers)) |
+| dead code, wrong comments, misleading names | delete or correct them |
+
+How far to go:
+
+- Clean up what your task touches. Anything larger or elsewhere: do not start it on the side. Tell your user what you found (file, line, proposal) and suggest a pull request of its own.
+- A clean-up changes no behaviour, and races stay bit for bit the same. It gets its own commit, apart from the feature or fix, with the tests run before and after. If no test covers the place, write one first or leave it and say so.
+- Odd-looking code may copy an oddity of the original. If a comment or a document names a source for it, keep the behaviour.
+
+Check it, takes seconds and needs neither a build nor game data (`git add` new files first, the messages are in German):
+
+```
+uv run --no-project python -I tools/sauber.py --only text --files <your files>   # long files, duplicates, wrong layers, dead code
+uv run --no-project python -I tools/sauber.py --only text --gate                 # fails when a file got worse
+```
+
+Old findings are listed in `.sauber-basis.json`. Never raise a number there to get through.
+
 ## Conventions the compiler does not tell you
 
 - The original behaviour is the default or stays selectable. An improvement is an option.
@@ -69,4 +112,4 @@ Layers and data flow: [docs/architecture.md](docs/architecture.md). Every option
 - Documents in `docs/` are in English, plain and short, without em-dashes. `docs/progress.*` and the status block in the README are generated, do not edit them.
 - The gallery comes from `tools/shots.py` and `docs/images/shots.txt`. Take it again before you push a change that can be seen.
 - README, LICENSE and NOTICE are in English. License Apache-2.0 (the unchanged text in `LICENSE`), copyright and the request to name the author in `NOTICE`. The README keeps the badges under its title.
-- One topic per pull request, no unrelated clean-up. Fill in the template, with screenshots when something can be seen.
+- One topic per pull request. Clean-up of the code you touch belongs to it as its own commit, other clean-up does not ([Code quality](#code-quality)). Fill in the template, with screenshots when something can be seen.

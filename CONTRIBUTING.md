@@ -30,6 +30,8 @@ The code you bring is your own. How you find out what the original does is up to
 
 A bug fix or a new behaviour comes with a test when it can be tested. Code follows `.clang-format`, code comments, commit messages and documents are in English. The Windows build stays on the XP toolset (`v141_xp`, C++17, no imports newer than XP SP3); platform code goes behind `engine/platform`, game code stays shared.
 
+Leave the code you touch a little cleaner than you found it: no copies of the same logic, no files that keep growing. How we do that is in [AGENTS.md](AGENTS.md#code-quality), for people and for AI agents. If you see something bigger that needs a clean-up, open an issue or a pull request of its own.
+
 ## What we need in a pull request
 
 - what changes, and why
