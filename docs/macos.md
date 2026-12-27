@@ -47,7 +47,7 @@ The renderer is selected separately from the platform with `NFSU_RENDERER=AUTO|D
 
 ### Measured frame times
 
-`NFSU_GL_PROFILE=1` writes draw calls, state changes and the mean and spread of the frame times to `nfsu.log` at the end of a run. `NFSU_GL_PROFILE=finish` also waits for the graphics card after every frame (`glFinish`). Use it for hidden runs: they never present, so without it their times are only the work of the processor (median 2.5 ms instead of 6.5 ms in the race below).
+`NFSU_GL_PROFILE=1` writes the times per frame (median and 95 %) for update, drawing and present and their spread to `nfsu.log` at the end of a run, on Windows too; with OpenGL also draw calls and state changes. `NFSU_GL_PROFILE=finish` also waits for the graphics card after every frame (`glFinish`). Use it for hidden runs: they never present, so without it their times are only the work of the processor (median 2.5 ms instead of 6.5 ms in the race below).
 
 ```
 NFSU_GL_PROFILE=finish NFSU_BACKGROUND=1 SDL_AUDIODRIVER=dummy .local/build-mac/app/nfsu -data ~/Games/nfsu \

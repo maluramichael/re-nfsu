@@ -9,6 +9,7 @@
 // Rennen).
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <memory>
@@ -87,6 +88,14 @@ public:
 private:
     std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now();
 };
+
+// "median/95 % below" of a list of times, the list gets sorted.
+std::string median_and_95(std::vector<double>& ms) {
+    std::sort(ms.begin(), ms.end());
+    char text[48];
+    std::snprintf(text, sizeof text, "%.3f/%.3f", ms[ms.size() / 2], ms[ms.size() * 95 / 100]);
+    return text;
+}
 
 void sleep_ms(int ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
@@ -255,8 +264,8 @@ int run(int argc, char** argv) {
     int dropped = 0;  // Bilder, die der Aufnahme fehlen
     const char* prof_env = std::getenv("NFSU_GL_PROFILE");
     const bool profile_frames = prof_env && *prof_env && std::string(prof_env) != "0";
-    uint64_t profile_count = 0, profile_update_ns = 0, profile_draw_ns = 0;
     std::vector<float> profile_ms;  // every frame, for the distribution
+    std::vector<double> profile_update, profile_draw, profile_present;  // ms per frame
     while (mode && window.pump_messages()) {
         const auto frame_start = std::chrono::steady_clock::now();
         // Aufnahme: ohne Direct3D-Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
@@ -358,15 +367,15 @@ int run(int argc, char** argv) {
         mode->draw();
         internal_menu.draw(device.get(), device.width(), device.height());
         if (pilot && (opt.showcase || recorder)) pilot->draw(device.get(), device.width(), device.height());
-        device.end_frame(!recorder);
         const auto draw_end = std::chrono::steady_clock::now();
+        device.end_frame(!recorder);
         if (profile_frames) {
-            profile_update_ns +=
-                uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(update_end - frame_start).count());
-            profile_draw_ns +=
-                uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(draw_end - update_end).count());
-            ++profile_count;
             profile_ms.push_back(std::chrono::duration<float, std::milli>(draw_end - frame_start).count());
+            // Present apart from drawing: on Windows it waits for the screen (VSync).
+            using Ms = std::chrono::duration<double, std::milli>;
+            profile_update.push_back(Ms(update_end - frame_start).count());
+            profile_draw.push_back(Ms(draw_end - update_end).count());
+            profile_present.push_back(Ms(std::chrono::steady_clock::now() - draw_end).count());
         }
         if (recorder) recorder->frame(device);
         if (!opt.shot_path.empty() && now >= opt.shot_at) {
@@ -375,10 +384,10 @@ int run(int argc, char** argv) {
             break;
         }
     }
-    if (profile_frames && profile_count > 0) {
-        log_line("Rahmenprofil: %.0f Frames, Update %.3f ms/Frame, Zeichnen %.3f ms/Frame", double(profile_count),
-                 double(profile_update_ns) / double(profile_count) / 1e6,
-                 double(profile_draw_ns) / double(profile_count) / 1e6);
+    if (!profile_draw.empty()) {
+        log_line("Frame profile: %u frames, update %s, draw %s, present %s ms (median/95 %%)",
+                 unsigned(profile_draw.size()), median_and_95(profile_update).c_str(),
+                 median_and_95(profile_draw).c_str(), median_and_95(profile_present).c_str());
         log_frame_distribution(profile_ms);
     }
     if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());

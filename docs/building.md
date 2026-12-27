@@ -58,6 +58,7 @@ More in [architecture.md](architecture.md).
 | `tools/try.py` | starts a freshly built feature straight at the spot it concerns, without menus (`uv run --no-project python -I tools/try.py sprung`, a list without a name, one line per spot in `tools/try.txt`); with `--shot` it runs invisibly and saves a screenshot to `.local/shots`. Test and background runs keep their window off screen and never take the focus; clicking its taskbar button moves it to the main screen, closing it sends it away again and the run goes on |
 | `tools/autopilot.py` | plays the whole game, see the [manual](manual.md#autopilot) |
 | `tools/shots.py` | takes the gallery of the README again, list in `docs/images/shots.txt`; `uv run --no-project --with pillow python -I tools/shots.py` |
+| `tools/compare_renderers.py` | takes the same scenes with Direct3D 9 (Windows) and OpenGL (WSL) and compares the pictures, `--before <folder>` against an earlier run, `--times` for the frame times; scenes and limits in `tools/compare_renderers.txt`. The limits were measured on one machine: when the first run elsewhere fails, look at the pictures, then `--accept` |
 | `tools/progress.py` | progress chart, [progress.md](progress.md) and the status block of the README |
 | `tools/check_unused_parameters.py` | finds parameters that a branch of `if constexpr` leaves unused, only the release build rejects them (C4100) |
 | `tools/xp_check.py` | finds imports Windows XP does not have |

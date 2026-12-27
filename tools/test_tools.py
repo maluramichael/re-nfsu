@@ -15,6 +15,7 @@ import check
 import check_names
 import check_recomp
 import check_unused_parameters
+import compare_renderers
 import machine
 import sauber
 
@@ -74,6 +75,15 @@ class UnusedParameters(unittest.TestCase):
                 "struct S { template <class T> S(int value) : a_(value), b_{1} { if constexpr (A) { b_ = 2; } } };",
                 "int f(int value) { return 1; }"):  # that one is for the compilers
             self.assertEqual(self.names(code), [], code)
+
+
+class Renderers(unittest.TestCase):
+    def test_limits(self):
+        text = "# name | far | mean | arguments\nmenu |  0.00 |  0.00 | -mode menu -shot-at 4\nrace |  0.10 |  1.00 | -mode race\n"
+        changed = compare_renderers.with_limits(text, {"menu": (0.06, 0.58)})
+        self.assertEqual(compare_renderers.read_scenes(changed),
+                         {"menu": (0.06, 0.58, ["-mode", "menu", "-shot-at", "4"]), "race": (0.1, 1.0, ["-mode", "race"])})
+        self.assertTrue(changed.startswith("# name | far | mean | arguments\n"))
 
 
 class Recomp(unittest.TestCase):
