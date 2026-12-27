@@ -39,7 +39,8 @@ constexpr float kMissedShiftSeconds = 0.45f;  // 0x6b71f8
 // 0x477960: a pulled handbrake bites harder; without stability control only once the car slides.
 float Vehicle::handbrake_with_boost(float handbrake, float slip, float mph) const {
     if (!(handbrake > kBoostAbove)) return handbrake;
-    if (!stability_control_ && !(std::fabs(slip) > kBoostMinSlip && mph < kBoostMaxMph)) return handbrake;
+    const bool sliding = std::fabs(slip) > kBoostMinSlip && mph < kBoostMaxMph;
+    if (!stability_control_ && !sliding) return handbrake;
     return handbrake + kBoost;
 }
 

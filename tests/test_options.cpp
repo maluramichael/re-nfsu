@@ -166,6 +166,19 @@ NFSU_TEST(options_bindings_drive_the_input) {
     check(!detect_joy_input(rest, now), "eine ruhende Achse am Anschlag zählt nicht");
 }
 
+static void car_rows(FrontEndFlow& flow, const Settings& settings) {
+    // CAR: transmission and stability control.
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    press(flow, MenuKey::Right);
+    check(settings.options.manual_transmission && text_of(flow, "OptionData_1") == "Manual", "Handschaltung");
+    press(flow, MenuKey::Down);
+    check(text_of(flow, "OptionData_2") == "On", "stability control is on by default");
+    press(flow, MenuKey::Right);
+    check(!settings.options.stability_control && text_of(flow, "OptionData_2") == "Off", "stability control off");
+    press(flow, MenuKey::Back);
+}
+
 NFSU_TEST_DATA(options_screens_flow) {
     using Screen = FrontEndFlow::Screen;
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
@@ -241,16 +254,7 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(settings.options.jump_camera == 0, "und aus");
     press(flow, MenuKey::Back);
 
-    // CAR: transmission and stability control.
-    press(flow, MenuKey::Down);
-    press(flow, MenuKey::Accept);
-    press(flow, MenuKey::Right);
-    check(settings.options.manual_transmission && text_of(flow, "OptionData_1") == "Manual", "Handschaltung");
-    press(flow, MenuKey::Down);
-    check(text_of(flow, "OptionData_2") == "On", "stability control is on by default");
-    press(flow, MenuKey::Right);
-    check(!settings.options.stability_control && text_of(flow, "OptionData_2") == "Off", "stability control off");
-    press(flow, MenuKey::Back);
+    car_rows(flow, settings);
 
     // CONTROLLER: Tastenbelegung.
     press(flow, MenuKey::Down);

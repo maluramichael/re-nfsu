@@ -37,18 +37,23 @@ void steps(Vehicle& v, const VehicleControls& c, int count) {
     for (int i = 0; i < count; ++i) v.step(c, kDt);
 }
 
+enum class Stability { On, Off };
+enum class Handbrake { Free, Pulled };
+
 // The car rolls at speed in a gear that fits, on level ground.
-Vehicle rolling(const CarInfo& info, const GroundSource& ground, float speed, bool stability) {
+Vehicle rolling(const CarInfo& info, const GroundSource& ground, float speed, Stability stability) {
     Vehicle v(info, ground);
     v.set_human_driver(true);
-    v.set_stability_control(stability);
+    v.set_stability_control(stability == Stability::On);
     v.reset({0, 0, 0}, 0);
-    v.glide({0, 0, 0}, 0, speed, true);
+    constexpr bool kDriven = true;
+    v.glide({0, 0, 0}, 0, speed, kDriven);
     return v;
 }
 
 // Largest slide angle in a bend at 35 m/s, with full throttle or with a short pull at the handbrake.
-float slide_in_bend(Vehicle v, bool handbrake) {
+float slide_in_bend(Vehicle v, Handbrake lever) {
+    const bool handbrake = lever == Handbrake::Pulled;
     VehicleControls c;
     c.steer = 1;
     c.throttle = handbrake ? 0.0f : 1.0f;
@@ -86,16 +91,16 @@ NFSU_TEST_DATA(stability_control_off_drives_freer) {
         const CarInfo info = car(game_dir, name);
         const std::string who = std::string(name) + ", ";
         // Less help for the rear under power: the car slides further.
-        const float slide_on = slide_in_bend(rolling(info, ground, 35, true), false);
-        const float slide_off = slide_in_bend(rolling(info, ground, 35, false), false);
+        const float slide_on = slide_in_bend(rolling(info, ground, 35, Stability::On), Handbrake::Free);
+        const float slide_off = slide_in_bend(rolling(info, ground, 35, Stability::Off), Handbrake::Free);
         check(slide_off > 1.3f * slide_on, who + text("slide under power", slide_on, slide_off));
         // 0x477960: the handbrake only gets its extra bite once the car slides.
-        const float pull_on = slide_in_bend(rolling(info, ground, 35, true), true);
-        const float pull_off = slide_in_bend(rolling(info, ground, 35, false), true);
+        const float pull_on = slide_in_bend(rolling(info, ground, 35, Stability::On), Handbrake::Pulled);
+        const float pull_off = slide_in_bend(rolling(info, ground, 35, Stability::Off), Handbrake::Pulled);
         check(pull_off < 0.7f * pull_on, who + text("slide after the handbrake", pull_on, pull_off));
         // 0x46d19f: 40 % of the engine brake.
-        const float coast_on = speed_after_coasting(rolling(info, ground, 30, true));
-        const float coast_off = speed_after_coasting(rolling(info, ground, 30, false));
+        const float coast_on = speed_after_coasting(rolling(info, ground, 30, Stability::On));
+        const float coast_off = speed_after_coasting(rolling(info, ground, 30, Stability::Off));
         check(coast_off > coast_on + 0.2f && coast_off < 30, who + text("speed after coasting", coast_on, coast_off));
     }
 }

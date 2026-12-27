@@ -211,6 +211,16 @@ NFSU_TEST(pause_menu_keys) {
           "Tasten der Profilseite");
 }
 
+static void aid_effects(const GameOptions& before) {
+    GameOptions o = before;
+    o.shift_assist = false;
+    check(changed_options(before, o).transmission && !changed_options(before, o).stability_control, "shift assist");
+    o = before;
+    o.stability_control = false;
+    check(changed_options(before, o).stability_control && !changed_options(before, o).transmission,
+          "stability control");
+}
+
 NFSU_TEST(pause_option_effects) {
     const GameOptions before;
     check(!changed_options(before, before).any(), "ohne Änderung nichts zu tun");
@@ -227,13 +237,7 @@ NFSU_TEST(pause_option_effects) {
     o = before;
     o.manual_transmission = true;
     check(changed_options(before, o).transmission, "Schaltung");
-    o = before;
-    o.shift_assist = false;
-    check(changed_options(before, o).transmission && !changed_options(before, o).stability_control, "shift assist");
-    o = before;
-    o.stability_control = false;
-    check(changed_options(before, o).stability_control && !changed_options(before, o).transmission,
-          "stability control");
+    aid_effects(before);
     for (bool GameOptions::* flag :
          {&GameOptions::hud_gauges, &GameOptions::hud_position, &GameOptions::hud_leader_board,
           &GameOptions::hud_lap_info, &GameOptions::hud_mirror}) {
@@ -293,6 +297,19 @@ NFSU_TEST_DATA(pause_hud_options) {
     model.set_options(GameOptions());
     model.update(state, 0.1f);
     check(s.visible(needle) && s.visible(position) && s.visible(lap), "und wieder da");
+}
+
+static void car_rows(PauseMenu& menu, const Settings& settings) {
+    // CAR
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Accept);
+    press(menu, MenuKey::Right);
+    check(settings.options.manual_transmission && menu.take_effects().transmission, "Handschaltung");
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Right);
+    check(!settings.options.stability_control && menu.take_effects().stability_control &&
+              text_of(menu.player(), "OptionData_2") == "Off",
+          "stability control off at once");
 }
 
 NFSU_TEST_DATA(pause_menu_flow) {
@@ -377,16 +394,7 @@ NFSU_TEST_DATA(pause_menu_flow) {
     check(settings.options.jump_camera == 0 && menu.take_effects().jump_camera, "Sprungkamera aus");
     press(menu, MenuKey::Back);
 
-    // CAR
-    press(menu, MenuKey::Down);
-    press(menu, MenuKey::Accept);
-    press(menu, MenuKey::Right);
-    check(settings.options.manual_transmission && menu.take_effects().transmission, "Handschaltung");
-    press(menu, MenuKey::Down);
-    press(menu, MenuKey::Right);
-    check(!settings.options.stability_control && menu.take_effects().stability_control &&
-              text_of(menu.player(), "OptionData_2") == "Off",
-          "stability control off at once");
+    car_rows(menu, settings);
     press(menu, MenuKey::Back);
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Accept);
@@ -472,7 +480,10 @@ NFSU_TEST_DATA(pause_menu_flow) {
     check(loaded.options.volume == settings.options.volume && loaded.options.bindings == settings.options.bindings &&
               loaded.options.manual_transmission && loaded.options.drive_camera == 1 && !loaded.options.hud_position,
           "Rundlauf über nfsu.ini");
+}
 
+NFSU_TEST_DATA(pause_menu_drag) {
+    const LanguageTable language = english(game_dir);
     // Im Drag ist die Schaltung fest.
     Settings drag_settings;
     PauseMenu drag(PauseMenu::load_packages(game_dir), language, drag_settings, true);
