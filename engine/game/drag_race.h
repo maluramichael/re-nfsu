@@ -3,9 +3,11 @@
 // Zahlen für HUD und Ergebnis. Eingehängt in game/race_simulation. Spezifikation: docs/module-drag.md.
 // Im Drag lenkt niemand selbst: der Fahrer wählt die Spur, das Auto fährt ihr nach.
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "game/drag_lanes.h"
+#include "game/drag_path.h"
 #include "game/road_obstacle.h"
 #include "game/route.h"
 #include "game/rubber_band.h"
@@ -75,27 +77,25 @@ public:
         copy.vehicles_.at(0) = &v;
         return copy;
     }
+    // Lane a car is put back to: the one of the road next to its own (0x4264d0). An opponent may have been between two.
+    float reset_lane(size_t i) const;
     const DragLanes& lanes() const { return lanes_; }
-    // Eigene Regel der Gegner (und des Autopiloten): die Spur mit der längsten freien Fahrt, ohne Wand und Auto
-    // voraus. Dem Menschen weicht niemand für ihn aus.
-    float clear_lane(size_t i) const;
-    // Freie Strecke in m, wenn Auto i auf diese Spur zieht und ihr folgt (höchstens die Sichtweite).
-    float free_distance(size_t i, float lane) const;
-    // Wie free_distance, dazu der Verkehr: freie Strecke vor Auto i auf dieser Spur (auch für den Autopiloten).
-    float free_ahead(size_t i, float lane) const;
-    // Verkehr, den die Gegner mit meiden (eigene Regel). obstacles muss das Objekt überleben.
-    void set_obstacles(const std::vector<RoadObstacle>* obstacles) { obstacles_ = obstacles; }
+    // Own rule of the opponents: the way around walls, traffic and each other (game/drag_path). Nobody takes it for the
+    // player, but tests may ask for it.
+    DragWay best_way(size_t i) const;
+    // The traffic the opponents avoid (own rule). It has to outlive this object.
+    void set_traffic(const std::vector<ObstacleForecast>* traffic) { traffic_ = traffic; }
 
 private:
-    // Freie Strecke bis zum ersten Verkehrsauto auf dem Weg zu dieser Spur (höchstens range).
-    float traffic_free(size_t i, float lane, float range) const;
-    const std::vector<RoadObstacle>* obstacles_ = nullptr;
+    LaneUser lane_user(size_t i) const;
+    const std::vector<ObstacleForecast>* traffic_ = nullptr;
     void choose_lane(size_t i, int key, float distance, float lateral, float look);
     bool reachable(const Vehicle& v, float distance, float lateral) const;
 
     const Route& route_;
     const TrackCollision& walls_;
     DragLanes lanes_;
+    std::shared_ptr<const DragPath> path_;  // shared by the copies of with_player
     RacerAiTuning tuning_;
     DragSettings settings_;
     std::vector<DragCar> cars_;

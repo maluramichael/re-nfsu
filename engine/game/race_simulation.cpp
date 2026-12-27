@@ -173,7 +173,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             std::make_unique<Traffic>(load_road_network(trackb), track_.zones, info_, race_->route(), *collision_,
                                       traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
         // Die eigenen Gegner weichen ihm aus (Straße: Boden nahe der Autohöhe, keine Wand).
-        if (drag_) drag_->set_obstacles(&obstacles_);
+        if (drag_) drag_->set_traffic(&forecasts_);
         for (SimRacer& r : racers_)
             if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));
     }
@@ -351,6 +351,7 @@ void RaceSimulation::physics_step(bool running) {
     const auto step = static_cast<float>(step_);
     update_slipstream();
     if (traffic_) traffic_->obstacles(obstacles_);
+    if (traffic_ && drag_) traffic_->forecast(forecasts_);
     update_rivals();
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
@@ -483,7 +484,7 @@ void RaceSimulation::handle_events() {
         if (e.type == RaceEventType::Reset && e.racer >= 0 && size_t(e.racer) < racers_.size()) {
             SimRacer& r = racers_[size_t(e.racer)];
             if (drag_) {  // im Drag zurück auf die eigene Spur (0x4264d0)
-                const float lane = drag_->car(size_t(e.racer)).lane;
+                const float lane = drag_->reset_lane(size_t(e.racer));
                 const RouteSample s = race_->route().at(race_->route().project(e.pose.position).distance, lane);
                 e.pose.position.x = s.point.x;
                 e.pose.position.y = s.point.y;

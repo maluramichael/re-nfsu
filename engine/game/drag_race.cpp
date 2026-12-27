@@ -25,25 +25,15 @@ constexpr float kYawDamping = 0.8f;       // Einschlag je rad/s Gierrate
 constexpr float kSteerQuiet = 0.03f, kSteerBase = 0.2f;
 constexpr float kKeyThreshold = 0.5f;  // Lenkeingabe, ab der sie als Spurtaste gilt
 constexpr float kLaneHalf = 1.8f;      // m: gleiche Spur
-constexpr float kPassGap = 12.0f, kPassSeconds = 0.8f;
 constexpr float kDecideEvery = 0.1f;                      // s zwischen zwei Spurentscheidungen
-constexpr float kSightMin = 80.0f, kSightSeconds = 3.5f;  // Sichtweite voraus
-constexpr float kTransitionMin = 20.0f;                   // m, kürzester Spurwechsel
-constexpr float kProbeStep = 6.0f, kHalfWidth = 1.0f;
-constexpr float kKeepSeconds = 2.5f;  // so lange freie Fahrt: kein Wechsel
-constexpr float kChangeCost = 5.0f;   // m Sicht je m Querweg
-constexpr float kKeepBonus = 5.0f;
+constexpr float kBraking = 9.0f;         // m/s², what the opponents count on when they brake
 constexpr float kBrakeSeconds = 1.2f;    // ohne so viel freie Fahrt wird gebremst
 constexpr float kTopGearMargin = 50.0f;  // U/min unter der Redline im höchsten Gang
-constexpr float kAfterChange = 40.0f;    // m hinter dem Ende eines Wechsels, die noch geprüft werden
 constexpr float kLaunchSpeed = 8.0f;     // m/s, darunter Vollgas
 
-float sight(float speed) {
-    return (std::max)(kSightMin, speed * kSightSeconds);
-}
-// Weg eines Spurwechsels: bei hohem Tempo zieht das Auto nur träge quer.
-float transition_length(float speed, float across) {
-    return (std::max)(kTransitionMin, speed * (0.5f + 0.18f * std::fabs(across)));
+// Point ahead the car steers to.
+float look_ahead(float speed) {
+    return std::clamp(speed * kLookPerSpeed, kLookMin, kLookMax);
 }
 
 float wrap_angle(float a) {
@@ -107,6 +97,7 @@ void DragRace::add(Vehicle& v, bool ai, int skill) {
         // Eigene Regel: an der Linie halten die Gegner die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte.
         c.launch_rpm = row[11] + next_unit(rng_) * (row[12] - row[11]);
     }
+    if (!path_) path_ = std::make_shared<DragPath>(route_, walls_, lanes_, v.position());
     cars_.push_back(c);
     vehicles_.push_back(&v);
 }
@@ -156,99 +147,46 @@ void DragRace::choose_lane(size_t i, int key, float distance, float lateral, flo
     c.held = 0;
 }
 
-float DragRace::free_distance(size_t i, float lane) const {
+float DragRace::reset_lane(size_t i) const {
+    return lanes_.nearest(route_.project(vehicles_.at(i)->position()).distance, cars_.at(i).lane);
+}
+
+LaneUser DragRace::lane_user(size_t i) const {
     const Vehicle& v = *vehicles_.at(i);
     const RouteSample here = route_.project(v.position());
-    const float range = sight(v.speed());
-    const float transition = transition_length(v.speed(), lane - here.lateral);
-    // Auch das Ende eines weiten Wechsels prüfen, sonst sieht eine ferne Spur frei aus, weil sie nie erreicht wird.
-    const float probe = (std::max)(range, transition + kAfterChange);
-    Vec3 last[3];
-    float z = v.position().z;
-    for (int step = 0; float(step) * kProbeStep <= probe; ++step) {
-        const float ahead = float(step) * kProbeStep;
-        const float t = std::clamp(ahead / transition, 0.0f, 1.0f);
-        const float lateral = here.lateral + (lane - here.lateral) * t;
-        const RouteSample s = route_.at(here.distance + ahead, lateral);
-        SurfaceHit ground;
-        if (!walls_.surface_at(s.point.x, s.point.y, z + 3.0f, ground))
-            return (std::min)(range, ahead - kProbeStep);  // neben der Straße
-        z = ground.height;
-        const Vec3 side = lateral_axis(s.tangent) * kHalfWidth;
-        const Vec3 mid{s.point.x, s.point.y, z + 0.7f};
-        const Vec3 now[3] = {mid - side, mid, mid + side};
-        SegmentHit hit;
-        for (int k = 0; k < 3; ++k)
-            if (ahead > 0 && walls_.sweep(last[k], now[k], polygon_kind::Wall, hit))
-                return (std::min)(range, ahead - kProbeStep);
-        if (ahead > 0 && walls_.sweep(now[0], now[2], polygon_kind::Wall, hit))
-            return (std::min)(range, ahead - kProbeStep);
-        for (int k = 0; k < 3; ++k) last[k] = now[k];
-    }
-    return range;
+    const Vec3 across = lateral_axis(here.tangent);
+    const float along = dot(v.velocity(), here.tangent);
+    LaneUser u;
+    u.distance = here.distance;
+    u.lateral = here.lateral;
+    u.slope = dot(v.velocity(), across) / (std::max)(along, 1.0f);
+    u.speed = v.speed();
+    u.lane = cars_.at(i).lane;
+    u.half_length = v.info().dimensions.x * 0.5f;
+    u.height = v.position().z;
+    return u;
 }
 
-float DragRace::free_ahead(size_t i, float lane) const {
-    return (std::min)(free_distance(i, lane), traffic_free(i, lane, sight(vehicles_.at(i)->speed())));
-}
-
-float DragRace::traffic_free(size_t i, float lane, float range) const {
-    if (!obstacles_ || obstacles_->empty()) return range;
-    const Vehicle& v = *vehicles_[i];
-    const RouteSample here = route_.project(v.position());
-    const float transition = transition_length(v.speed(), lane - here.lateral);
-    float free = range;
-    for (const RoadObstacle& o : *obstacles_) {
-        if (std::fabs(o.height - v.position().z) > 5.0f) continue;
-        const float gap = o.distance - here.distance;
-        if (gap < -(o.half_length + 2.5f)) continue;
-        const float closing = v.speed() - o.speed;
-        // Wo Auto und Hindernis sich treffen (Gegen- und Querverkehr).
-        const float until = closing > 1.0f ? (std::min)(4.0f, (std::max)(0.0f, gap) / closing) : 0.0f;
-        const float meet = gap + o.speed * until;
-        const float there = o.lateral + o.lateral_speed * until;
-        const float mine = here.lateral + (lane - here.lateral) * std::clamp(meet / transition, 0.0f, 1.0f);
-        if (std::fabs(there - mine) >= o.half_width + kHalfWidth + 0.5f) continue;
-        free = (std::min)(free, (std::max)(0.0f, meet - o.half_length - 2.5f));
-    }
-    return free;
-}
-
-float DragRace::clear_lane(size_t i) const {
-    const DragCar& c = cars_.at(i);
-    const Vehicle& v = *vehicles_[i];
-    const RouteSample here = route_.project(v.position());
-    const float range = sight(v.speed());
-    const float near = (std::max)(kPassGap, v.speed() * kPassSeconds);
-    // Wertung einer Spur: freie Strecke bis zur Wand oder zum Auto voraus, abzüglich des Wegs dorthin.
-    auto score = [&](float lane) {
-        float free = (std::min)(free_distance(i, lane), traffic_free(i, lane, range));
-        for (size_t k = 0; k < cars_.size(); ++k) {
-            if (k == i) continue;
-            const RouteSample o = route_.project(vehicles_[k]->position());
-            const float d = o.distance - here.distance;
-            if (d > -6.0f && d < near && std::fabs(o.lateral - lane) < kLaneHalf) free = (std::min)(free, range * 0.5f);
-        }
-        return free - kChangeCost * (std::max)(std::fabs(lane - c.lane), std::fabs(lane - here.lateral));
-    };
-    float best = c.lane, best_score = score(c.lane);
-    if (best_score >= (std::max)(kSightMin, v.speed() * kKeepSeconds)) return best;
-    // Spuren nah, auf halber Sicht und am Ende der Sicht, dazu halbe Spuren daneben (Lücken zwischen Hindernissen).
-    std::vector<float> candidates = {c.lane - 1.75f, c.lane + 1.75f};
-    for (const float ahead : {transition_length(v.speed(), 3.5f), range * 0.5f, range})
-        for (float lane : lanes_.at(here.distance + ahead)) candidates.push_back(lane);
-    for (float lane : candidates) {
-        const float s = score(lane);
-        if (s > best_score + kKeepBonus) best_score = s, best = lane;
-    }
-    return best;
+DragWay DragRace::best_way(size_t i) const {
+    std::vector<LaneUser> rivals;
+    for (size_t k = 0; k < cars_.size(); ++k)
+        if (k != i) rivals.push_back(lane_user(k));
+    LaneUser me = lane_user(i);
+    const float look = look_ahead(me.speed);
+    DragWay way = path_->plan(me, look, rivals, traffic_);
+    if (way.free >= me.speed * kBrakeSeconds) return way;
+    // No way through at this speed: look for one while braking, a car that crosses is then gone in time.
+    me.braking = kBraking;
+    way = path_->plan(me, look, rivals, traffic_);
+    way.brake = true;
+    return way;
 }
 
 VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool running, bool done, float dt) {
     DragCar& c = cars_.at(i);
     Vehicle& v = *vehicles_[i];
     const RouteSample here = route_.project(v.position());
-    const float look = std::clamp(v.speed() * kLookPerSpeed, kLookMin, kLookMax);
+    const float look = look_ahead(v.speed());
 
     VehicleControls out;
     if (!c.ai) {
@@ -258,12 +196,15 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
         const bool may = running && !done && v.speed() >= kLaneKeyMinSpeed;
         choose_lane(i, may ? key : 0, here.distance, here.lateral, look);
     } else {
-        choose_lane(i, 0, here.distance, here.lateral, look);
-        if (running && !done && v.speed() >= kLaneKeyMinSpeed) {
+        // While it races, an opponent may also stay between two lanes.
+        if (!running || done || v.speed() < kLaneKeyMinSpeed) {
+            choose_lane(i, 0, here.distance, here.lateral, look);
+        } else {
             c.change_wait -= dt;
             if (c.change_wait <= 0) {
-                c.lane = clear_lane(i);
-                c.blocked = free_ahead(i, c.lane) < v.speed() * kBrakeSeconds;
+                const DragWay way = best_way(i);
+                c.lane = way.lane;
+                c.blocked = way.brake;
                 c.change_wait = kDecideEvery;
             }
         }

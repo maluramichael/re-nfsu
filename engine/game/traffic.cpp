@@ -35,7 +35,7 @@ constexpr float kMph = 0.447f;             // 0x6cc7a0
 constexpr float kAmbientIgnores = 20.0f;   // 0x6ccb4c: Spawnpunkt-Autos übersehen schnellere Rennautos
 constexpr float kJunctionRange = 30.0f;    // 0x6b76ec
 // Eigene Werte (kinematisches Fahren, die Fahrphysik des Originals ersetzt).
-constexpr float kAccel = 3.0f, kBrake = 6.0f, kHardBrake = 10.0f;  // m/s²
+constexpr float kBrake = 6.0f, kHardBrake = 10.0f;                 // m/s²
 constexpr float kLookRange = 45.0f;                                // m Sicht des Fahrers, mindestens
 constexpr float kLookSeconds = 2.5f;
 constexpr float kLookStep = 4.0f;
@@ -550,10 +550,7 @@ void Traffic::think(size_t i, const std::vector<TrafficRacer>& racers) {
 void Traffic::drive(size_t i, float dt) {
     TrafficCar& car = cars_[i];
     if (car.at_end) car.target = 0;
-    if (car.speed < car.target)
-        car.speed = (std::min)(car.target, car.speed + kAccel * dt);
-    else
-        car.speed = (std::max)(car.target, car.speed - car.brake_rate * dt);
+    car.speed = car.speed_after(dt);
     if (car.speed > 0 && !car.path.advance(car.speed * dt, &random_)) {
         park(car);  // Straßenende
         return;
@@ -660,30 +657,6 @@ bool Traffic::collide(Vehicle& racer, float* impulse) {
 void Traffic::clear_around(Vec3 p, float radius) {
     for (TrafficCar& car : cars_)
         if (car.state != TrafficState::Parked && flat_distance(car.vehicle->position(), p) < radius) park(car);
-}
-
-void Traffic::obstacles(std::vector<RoadObstacle>& out) {
-    out.clear();
-    for (TrafficCar& car : cars_) {
-        if (car.state == TrafficState::Parked) continue;
-        const Vehicle& v = *car.vehicle;
-        const RouteSample s = car.cursor.update(route_, v.position());
-        if (s.off_route > 60.0f) continue;
-        const Vec3 across = lateral_axis(s.tangent);
-        const Vec3 f = v.forward();
-        const float along = std::fabs(f.x * s.tangent.x + f.y * s.tangent.y);
-        const float sideways = std::fabs(f.x * across.x + f.y * across.y);
-        const float hl = v.info().dimensions.x * 0.5f, hw = v.info().dimensions.y * 0.5f;
-        RoadObstacle o;
-        o.distance = s.distance;
-        o.lateral = s.lateral;
-        o.speed = v.velocity().x * s.tangent.x + v.velocity().y * s.tangent.y;
-        o.lateral_speed = v.velocity().x * across.x + v.velocity().y * across.y;
-        o.half_length = along * hl + sideways * hw;
-        o.half_width = sideways * hl + along * hw;
-        o.height = v.position().z;
-        out.push_back(o);
-    }
 }
 
 Mat4 Traffic::world_matrix(size_t i) const {

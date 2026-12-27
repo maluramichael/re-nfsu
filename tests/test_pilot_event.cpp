@@ -109,12 +109,10 @@ NFSU_TEST_DATA(pilot_event) {
                             s.race().race_time(), v.position().x, v.position().y, v.position().z, v.speed() * 3.6f,
                             s.race().racer(0).progress, roll_degrees(v), s.wall_contacts());
                         if (const DragRace* drag = s.drag()) {
-                            const float lane = drag->car(0).lane;
+                            const DragWay way = drag->best_way(0);
                             std::printf(
-                                "         Spur %5.1f frei %4.0f, beste %5.1f frei %4.0f, Gang %d Hitze %.2f Status "
-                                "%d\n",
-                                lane, drag->free_ahead(0, lane), drag->clear_lane(0),
-                                drag->free_ahead(0, drag->clear_lane(0)), v.gear(), v.engine_heat(),
+                                "         Spur %5.1f, beste %5.1f frei %4.0f, Gang %d Hitze %.2f Status %d\n",
+                                drag->car(0).lane, way.lane, way.free, v.gear(), v.engine_heat(),
                                 drag->car(0).status);
                         }
                     });

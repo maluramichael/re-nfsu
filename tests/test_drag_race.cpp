@@ -58,7 +58,7 @@ struct Driver {
         pressed = due;
         // Hindernissen ausweichen wie ein Mensch: Spurtaste antippen, bis die freie Spur gewählt ist.
         if (dodge && v.speed() > 3.0f) {
-            const float want = sim.drag()->clear_lane(0), have = sim.drag()->car(0).lane;
+            const float want = sim.drag()->best_way(0).lane, have = sim.drag()->car(0).lane;
             const bool tap = std::fabs(want - have) > 2.0f && --wait <= 0;
             if (tap) hold = 6, side = want < have ? 1.0f : -1.0f, wait = 30;
             if (hold > 0) c.steer = side, --hold;
@@ -225,9 +225,7 @@ NFSU_TEST_DATA(drag_career_pilot) {
 
 NFSU_TEST_DATA(drag_ai_setups) {
     const Fpu24 fpu;
-    // Andere Schwierigkeit, Startplätze und Autos. Der erste Fall ist der abgewürgte GOLF (leicht, Kupplungsfaktor
-    // 0.4). Nicht jede Kombination geht gut aus: auf 1214 und 1207 scheitern die Gegner noch an den Hindernissen
-    // (docs/module-drag.md).
+    // Other difficulty, grid and cars. The first case is the GOLF that stalled (easy, clutch factor 0.4).
     struct Case {
         int track, difficulty;
         bool career;
@@ -237,7 +235,10 @@ NFSU_TEST_DATA(drag_ai_setups) {
     const Case cases[] = {{1201, 0, false, 3 * 7919 + 1, {"GOLF", "SKYLINE", "SUPRA", "MIATA"}},
                           {1202, 2, false, 7919, {"SKYLINE", "RSX", "S2000", "IMPREZA"}},
                           {1206, 1, true, 0, {"RX7", "FOCUS", "CIVIC", "ECLIPSE"}},
-                          {1210, 2, true, 0, {"GOLF", "SKYLINE", "SUPRA", "MIATA"}}};
+                          {1207, 1, false, 2 * 7919 + 1, {"GOLF", "SKYLINE", "SUPRA", "MIATA"}},
+                          {1210, 2, true, 0, {"GOLF", "SKYLINE", "SUPRA", "MIATA"}},
+                          {1214, 0, false, 2 * 7919, {"RX7", "FOCUS", "CIVIC", "ECLIPSE"}},
+                          {1214, 2, true, 0, {"SKYLINE", "RSX", "S2000", "IMPREZA"}}};
     for (const Case& c : cases) {
         RaceSetup setup = drag_setup(c.track);
         setup.autodrive = true;
@@ -254,6 +255,39 @@ NFSU_TEST_DATA(drag_ai_setups) {
         check(home == 4, std::to_string(c.track) + " Schwierigkeit " + std::to_string(c.difficulty) +
                              (c.career ? " Karriere: " : " Schnellrennen: ") + std::to_string(home) + " von 4 im Ziel");
     }
+}
+
+NFSU_TEST_DATA(drag_way_around_obstacles) {
+    const Fpu24 fpu;
+    // 1214 from the lane in the middle: posts at 843 m, then a barrier across the middle at 890 m. Only the ramps
+    // outside lead on, so the way there needs a lane change long before the barrier (engine/game/drag_path).
+    RaceSimulation sim(game_dir, drag_setup(1214));
+    const Route& route = sim.race().route();
+    const DragPath path(route, sim.collision(), sim.drag()->lanes(), sim.racer(0).vehicle->position());
+    LaneUser me;
+    me.distance = 760;
+    me.speed = 50;
+    const DragWay way = path.plan(me, 160, {}, nullptr);
+    check(way.free > 170 && std::fabs(way.lane) > 7, "way around the barrier: free " + std::to_string(way.free) +
+                                                         " m, lateral " + std::to_string(way.lane));
+    // At the edge of the grid and still on the way out: no crash, and it leads back.
+    me.distance = 300;
+    me.lateral = -16;
+    me.slope = -0.5f;
+    check(path.plan(me, 60, {}, nullptr).lane > -16, "back from the edge");
+    // A rival beside the car keeps it on its lane, a car standing on the lane does not.
+    me = {};
+    me.distance = 300;
+    me.speed = 30;
+    me.lateral = me.lane = sim.drag()->lanes().nearest(me.distance, 0);
+    LaneUser beside = me;
+    beside.lateral = beside.lane = me.lateral + 3.5f;
+    check(std::fabs(path.plan(me, 40, {beside}, nullptr).lane - me.lateral) < 1.0f, "holds its lane beside a rival");
+    ObstacleForecast standing;
+    for (RoadObstacle& o : standing.at) o.distance = 380, o.lateral = me.lateral;
+    const std::vector<ObstacleForecast> traffic = {standing};
+    const DragWay around = path.plan(me, 80, {}, &traffic);
+    check(!around.brake && around.free > 80 && std::fabs(around.lane - me.lateral) > 2.4f, "drives around a standing car");
 }
 
 NFSU_TEST_DATA(drag_ai_race) {
@@ -275,12 +309,7 @@ NFSU_TEST_DATA(drag_ai_race) {
                         r.retired ? std::to_string(r.retired).c_str() : "");
         }
         std::printf(" Wände %d, Autos %d\n", sim.wall_contacts(), sim.car_contacts());
-        // 1214 ist offen: dort stehen die Hindernisse eng und die Gegner scheitern in jedem zweiten Lauf, im
-        // Standardrennen seit den Physikkorrekturen alle vier Autos mit Totalschaden (Messreihe in
-        // docs/module-drag.md). Verlangt wird dort nur, dass niemand hängen bleibt.
-        const int need = track == 1214 ? 0 : 4;
-        check(home >= need && home + out == 4, std::to_string(track) + ": " + std::to_string(home) +
-                                                   " Autos im Ziel, " + std::to_string(out) +
-                                                   " ausgeschieden, keines hängt");
+        check(home == 4, std::to_string(track) + ": " + std::to_string(home) + " Autos im Ziel, " +
+                             std::to_string(out) + " ausgeschieden");
     }
 }

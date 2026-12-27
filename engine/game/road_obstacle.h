@@ -2,6 +2,10 @@
 // Ein Hindernis auf der Rennroute, wie es die eigenen Gegner (game/ai_driver, game/drag_race) sehen. Eigene
 // Schnittstelle: Die Gegner des Originals fahren auf dem Straßennetz und bekommen ihre Nachbarn von dort.
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+
 namespace nfsu {
 
 struct RoadObstacle {
@@ -12,6 +16,29 @@ struct RoadObstacle {
     float half_length = 2.3f;
     float half_width = 1.0f;
     float height = 0;  // z, gegen Brücken und Unterführungen
+};
+
+// The same obstacle now and in the next seconds, on its lane (Traffic::forecast). The road shifts sideways against the
+// race route, so distance and lateral must not simply be carried on with the speed of now.
+struct ObstacleForecast {
+    static constexpr float kEvery = 0.5f;  // s between two entries
+    static constexpr int kCount = 9;
+    std::array<RoadObstacle, kCount> at;
+
+    // Place and size t seconds from now, between two entries by their share. After the last entry it stays there.
+    RoadObstacle after(float t) const {
+        const float slot = (std::min)(t / kEvery, float(kCount - 1));
+        const auto from = static_cast<std::size_t>(slot);
+        const RoadObstacle& a = at[from];
+        const RoadObstacle& b = at[(std::min)(from + 1, at.size() - 1)];
+        const float share = slot - float(from);
+        RoadObstacle o = a;
+        o.distance += (b.distance - a.distance) * share;
+        o.lateral += (b.lateral - a.lateral) * share;
+        o.half_length += (b.half_length - a.half_length) * share;
+        o.half_width += (b.half_width - a.half_width) * share;
+        return o;
+    }
 };
 
 // A racer as the others see it on the race route (AiDriver::set_rivals).

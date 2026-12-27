@@ -78,6 +78,9 @@ struct TrafficCar {
     float route_distance = 0;
     std::unique_ptr<Vehicle> vehicle;
     RouteCursor cursor;  // Projektion auf die Route für die Gegner
+
+    // Speed dt seconds on: towards the target speed at the car's own rates.
+    float speed_after(float dt) const;
 };
 
 struct TrafficSetup {
@@ -108,6 +111,9 @@ public:
     void clear_around(Vec3 p, float radius);
     // Hindernisse für die Gegner, out wird ersetzt.
     void obstacles(std::vector<RoadObstacle>& out);
+    // The same cars with their next seconds: a driving car stays on its lane, a hit one stays where it is. After
+    // obstacles(). out is replaced. traffic_forecast.cpp.
+    void forecast(std::vector<ObstacleForecast>& out) const;
 
     size_t size() const { return cars_.size(); }
     const TrafficCar& car(size_t i) const { return cars_.at(i); }
