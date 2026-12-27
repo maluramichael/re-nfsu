@@ -23,8 +23,11 @@ Der Hintergrund der Bilder ist eine Füllfarbe; im Rennen liegt die Anzeige übe
 | `engine/hud/hud_screen.h/.cpp` | `HudScreen`: `frontend::PackagePlayer` plus Farbe, Drehung, Größe, die der HUD-Code in den Datenblock schreibt |
 | `engine/hud/hud_renderer.h/.cpp` | Zeichnet ein `HudScreen` (Regeln wie `frontend::FengRenderer`, aber mit Überschreibungen) |
 | `engine/hud/hud_model.h/.cpp` | `HudModel`: HudManager mit Widgets und Sichtbarkeitsmaske, ohne D3D |
+| `engine/hud/hud_race_info.cpp` | Split time, leaderboard with its views, drift milestones (part of `HudModel`) |
+| `engine/game/lap_time_table.h/.cpp` | Time along the racing line, for the gaps between racers |
 | `engine/hud/track_map.h/.cpp` | Minimap: Modustabelle, Kartenrahmen, Projektion, Beschneidung, Symbole, Zeichnen |
 | `engine/hud/hud.h/.cpp` | `Hud`: lädt alles und zeichnet |
+| `tests/test_race_info.cpp` | Split time, leaderboard, nitrous colours, milestones, time table |
 | `tests/test_hud.cpp` | Formeln gegen Werte aus Dekompilat und Abbild, Sprachtexte, Widgets, Karte, Bilder |
 
 `engine/frontend` ist unverändert und wird mitgenutzt (Paketleser, Abspieler, Schriften, Sprachtexte).
@@ -72,7 +75,46 @@ Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
 - Falschfahrt (HudWrongWay::Update 0x4a3c60, offline): Zähler `WrongWay_CountDown` aus, Text Label 0x049a8afc "WRONG WAY". An: FadeIn, danach Blink (Test 0x4f6ce0 "läuft Skript X"). Aus: FadeOut, danach unsichtbar; das Bild hängt dabei wie im Original am Merker des Textes (+0x2c, 0x4a3ed2).
 - Zielflagge: `HUD_SingleRace.fng` enthält keine Flaggengrafik; das Ziel zeigt das Spiel über das Rennende-Widget.
 - Rennende (HudRaceOver::Update 0x4a7d60): einmal Skript "Animate" auf Meldung und Balken; Zustand 3 (ausgeschieden) Text 0xc246a543 "You were knocked out!", sonst Label 0x1f98f615 "Race Over".
-- Nitro (HudNos::Update 0x4a67a0): `SR_NOS_Text` und die sechs Balken `NOS_bar_6_n` bei Nitrovorrat > 0, Stufen 4 und 2 aus.
+- Nitro (HudNos::Update 0x4a67a0): `SR_NOS_Text` und die sechs Balken `NOS_bar_6_n` bei Nitrovorrat > 0, Stufen 4 und 2 aus. Colours: see Nitrous below.
+
+### Split time (HudSplitTime, constructor 0x4a1b50, update 0x4a1bf0)
+
+`SplitTimeText` appears when the player finishes a lap or reaches a new checkpoint, and goes after more than 3 s (0x6cc7ac). Red (script `ZoominRed`) means a positive value, green (`ZoominGreen`) a negative one. The option SPLIT TIME (0x4bff40, texts 0x4bfaa0) picks the reference:
+
+| Value | Name | Shown at | Value on the screen |
+|---|---|---|---|
+| 0 | Race Leader (0x4a1d00) | every checkpoint | gap to the first, or to the second when the player leads (then negative) |
+| 1 | Lap Record (0x4a1e20) | end of a lap | the time of the lap |
+| 2 | Best Lap (0x4a1d90) | end of a lap | last lap minus best lap. A new best lap is compared with the lap before it |
+| 3 | Last Lap (0x4a1e80) | end of a lap, from the second one | last lap minus the lap before |
+| 4 | Off | never | the row clears bit 0x4 of Player+0x30 |
+
+After the first lap, Best Lap shows the lap time with a minus: there is no lap before it, and the original counts that as 0 (assumption, from the field being cleared at 0x433420). A value of 0 shows nothing. If a new value comes while one is still on the screen, only the text changes. The drag package has no split time. The first value is Race Leader (0x4a9dd0).
+
+### Gaps between racers (0x4353e0, `engine/game/lap_time_table`)
+
+The gap is a difference of times, not of metres. When the race is set up, 0x432e80 walks along the racing line of the road network (chunk 0x34121: offset per node at +0x3c, speed at +0x6a, one line per performance class and direction) and fills 256 slots with the time from the finish line to that part of the lap. 0x433340 looks a racer's progress up in it. A part without a node takes the speed of the part before; without any line a lap counts as 180 s (0x6ccd40). If the other racer is in the finish already, its finish time against the race clock is added. Only the display reads the table.
+
+### Leaderboard (HudLeaderboard, constructor 0x4a1f40, update 0x4a2b10)
+
+Four rows of `LeaderText_n` (place), `LBData_n`, `LBBacking_n` and `LBTextBacking_n`. The player's row gets the script `SetPlayerColor` on `LBBacking_n`. The view changes: 10 s main view (0x6cca94), 2 s names (0x6ccc00), 10 s main view, 2 s cars, and again.
+
+| Race | Main view | Names | Cars |
+|---|---|---|---|
+| Drift | points (0x4a34c0) | 0x4a3690 | 0x4a37d0 |
+| Others | gap to the player (0x4a31e0) | 0x4a2ef0 | 0x4a3020 |
+
+Outside drift the player's own row shows the name in every view. Ahead is negative, behind positive. A racer who is knocked out or in the finish has a text instead (table 0x4a33f8: 0x5d82dba2, 0xd4293449). The car name is the text `CAR_MODEL_NAME_<car>` (0x4c2a50). The TIBURON has one per region, here always the European one (assumption). With more than four racers 0x4a3aa0 shows the leader and those next to the player. Conditions from 0x42e945: option on, no time limit, no free run, no drag.
+
+### Nitrous (0x4a64b0)
+
+Six bars share the capacity, `NOS_bar_6_6` empties last. A full bar has the colour from the package, the one being used gets the alpha 192 (0x6ccc04) times what is left of it, an empty one alpha 0. What is left comes from 0x449f80, so it already falls while the nitrous burns.
+
+### Drift milestones (0x43ef30, 0x4a7920, 0x4a7aa0)
+
+When the running drift passes the points of items 4 to 10, `Comment_DATA` shows the name of the item for 2 s (0x6ccc00), every time, also when the item itself no longer gives style points.
+
+Compared with recordings of the original (career races 43 to 47 and 51): the views change after 10 s and 2 s, the gaps, the green split time and "GOOD DRIFT" look the same.
 
 ### Minimap (TrackMap 0x58e540, Draw 0x58e810)
 
@@ -99,10 +141,7 @@ Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
 
 ## Offen
 
-- NitrousGauge::SetStageAvailability 0x4a64b0 (Färbung der Nitrobalken nach Vorrat, Stufen über 0x449f80): nicht nachgebaut, die Balken behalten die Paketfarbe.
-- Split time (HudSplitTime 0x4a1bf0): only registered, so the masks switch it as in the game, no content (option of the reference time 0x4bff40).
-- The race leaderboard (HudLeaderboard 0x4a1f40 / 0x4a3440) shows points in drift only. Its three alternating views (0x4a34c0, 0x4a3690, 0x4a37d0) are not rebuilt.
-- Drift milestones (entries 4 to 10 of the drift display) and the online widgets are not rebuilt.
+- The online widgets are not rebuilt.
 - LapText rückt auf offenen Routen neben die Rundenzahl (0x496010 mit +10, 0x6cca94): nicht nachgebaut.
 - Karte: Rahmen (MAPBACK/TRACKMAPFRAME, 0x58fa50) zeichnet das Original nie (+0x39 = 0 in allen Zeilen), deshalb auch hier nicht. Ziellinie auf Sprintstrecken: zweites START_LINE-Symbol bei [0x78a318] an Rennen +0x55c/+0x560 (0x58e810), hier am Ende der Route (`HudState::has_finish_line`). Der Tausch der Winkel bei rückwärts ([0x78a2fc] == 1) entfällt, weil die Richtung aus der Route kommt. Zoom-Modus 10 fehlt.
 - Die FEng-Mischung (MODULATE, Farbreihenfolge B, G, R, A) ist vom Frontend übernommen und dort am Bild geprüft, nicht im PC-Renderer 0x514530 gelesen.

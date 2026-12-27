@@ -49,6 +49,14 @@ private:
     void log_events();
     void update_status(float dt);
     void update_hud(float dt);
+    // Parts of update_hud, race_display.cpp.
+    void add_car_info(hud::HudState& s) const;
+    void add_lap_info(hud::HudState& s) const;
+    void add_race_info(hud::HudState& s);
+    void add_drift_info(hud::HudState& s, const DriftScoring& d) const;
+    void add_drag_info(hud::HudState& s, const DragRace& d) const;
+    void add_map_info(hud::HudState& s) const;
+    hud::HudState::BoardRow board_row(int id, const std::string& car, bool human, int points) const;
     // The mirror never shows the player's own car (0x5710a4), the other passes not from inside it (inside_car).
     enum class CarPass { World, Reflection, Mirror };
     void draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass) const;

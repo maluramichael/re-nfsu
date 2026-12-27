@@ -33,6 +33,10 @@ RoadNode read_node(ByteView n) {
         out.lane_offset[size_t(l)] = float(n.read<int16_t>(0x3c + 2 * size_t(kFirstLane + l))) / 256.0f;
         out.lane_speed[size_t(l)] = n.read<uint8_t>(0x6a + size_t(kFirstLane + l));
     }
+    for (size_t l = 0; l < out.line_offset.size(); ++l) {
+        out.line_offset[l] = float(n.read<int16_t>(0x3c + 2 * l)) / 256.0f;
+        out.line_speed[l] = n.read<uint8_t>(0x6a + l);
+    }
     out.link[0] = n.read<uint8_t>(0x81);
     out.link[1] = n.read<uint8_t>(0x82);
     out.flags = n.read<uint32_t>(0x84);
@@ -52,6 +56,7 @@ void read_sections(const ChunkFile& file, ByteView p, RoadNetwork& out) {
             throw bad(file, "Sektions-id ungültig oder doppelt");
         for (int l = 0; l < 2 * kTrafficLanes; ++l)
             s.lanes[size_t(l)] = head.read<uint8_t>(kLaneFlags + size_t(kFirstLane + l)) != 0;
+        for (size_t l = 0; l < s.racing_line.size(); ++l) s.racing_line[l] = head.read<uint16_t>(0x34 + l * 0x34) != 0;
         s.nodes.reserve(size_t(count));
         for (int i = 0; i < count; ++i)
             s.nodes.push_back(read_node(p.sub(o + kSectionHeader + size_t(i) * kNodeSize, kNodeSize)));

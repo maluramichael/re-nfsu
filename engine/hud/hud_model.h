@@ -3,6 +3,7 @@
 // (Global/INGAMEB.BUN). Jedes Widget merkt sich beim Bau seine FEng-Objekte (HudWidget::RegisterString
 // 0x49fdb0, HudElement::RegisterImage 0x49fe10), HudManager::SetFlags 0x4a9540 blendet sie je Maskenbit ein
 // oder aus (HudWidget::SetVisible 0x49fec0), HudManager::Update 0x4a9440 schreibt die Werte.
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -84,7 +85,12 @@ private:
     void update_position(const HudState& s);
     void update_nos(const HudState& s);
     void update_drift(const HudState& s, float dt);
-    void update_leaderboard(const HudState& s);
+    // hud_race_info.cpp
+    void update_split(const HudState& s);        // HudSplitTime 0x4a1bf0
+    void update_leaderboard(const HudState& s);  // HudLeaderboard 0x4a2b10
+    void advance_board_view(int32_t now);
+    void show_board_value(int object, const HudState::BoardRow& r, const HudState& s);
+    void update_milestone(const HudState& s);  // 0x4a7920, 0x4a7aa0
     void update_laps(const HudState& s);
     void update_wrong_way(const HudState& s);
     void update_race_over(const HudState& s);
@@ -115,6 +121,23 @@ private:
     Widget nos_;
     int nos_text_ = -1;
     int nos_bars6_[6] = {-1, -1, -1, -1, -1, -1};
+    uint32_t nos_color_ = 0;  // colour of NOS_bar_6_1 in the package (+0x30)
+    // HudSplitTime 0x4a1b50 (0x80)
+    int split_text_ = -1;
+    bool split_shown_ = false;  // +0x28
+    int32_t split_since_ = 0;   // +0x2c
+    int split_checkpoint_ = 0, split_laps_ = 0;
+    // HudLeaderboard 0x4a1f40 (0x800000)
+    struct BoardLine {
+        int data = -1, place = -1, backing = -1, text_backing = -1;
+        int colored = -1;  // -1 none yet, 0 Init, 1 SetPlayerColor
+    };
+    std::array<BoardLine, 4> board_lines_;
+    enum class BoardView { Main, Names, Cars };
+    BoardView board_view_ = BoardView::Main;
+    bool board_cars_next_ = false;  // +0x142
+    bool board_clock_set_ = false;
+    int32_t board_since_ = 0;  // +0x13c
     // HudLapCounter 0x4a1580 (0x508)
     Widget laps_;
     int lap_number_ = -1, lap_total_ = -1, best_lap_ = -1, current_lap_ = -1;
@@ -145,6 +168,8 @@ private:
         drift_mult_ = -1, drift_gate_ = -1, drift_next_ = -1, drift_slow_ = -1, drift_comment_ = -1, drift_points_ = -1,
         drift_title_ = -1;
     int drift_mult_shown_ = 1;
+    bool milestone_shown_ = false;  // +0xad
+    int32_t milestone_since_ = 0;   // +0xb0
     float drift_blink_ = 0, drift_red_for_ = 0;
     bool drift_blink_on_ = true;
     // Drag (Widget heat_)

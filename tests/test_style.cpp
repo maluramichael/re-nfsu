@@ -45,6 +45,7 @@ std::vector<StyleItemDesc> test_rows() {
     for (const int i : {style_item::kTotaled, style_item::kBlownEngine}) rows[size_t(i)].rate = -1;
     for (const int i : {style_item::kVictory, style_item::kCleanRace, style_item::kTimeBonus, style_item::kNosPurge})
         rows[size_t(i)].max_count = 1;
+    rows[style_item::kFirstMilestone].name = 77;
     for (int k = 0; k < 7; ++k) rows[size_t(style_item::kFirstMilestone + k)].min_time = 1000.0f * float(k + 1);
     return rows;
 }
@@ -301,6 +302,7 @@ NFSU_TEST(style_drift_extras) {
     d.step();
     d.step();
     check(d.style.points(style_item::kFirstMilestone) == 100, "erster Meilenstein");
+    check(d.style.take_milestone() == 77 && d.style.take_milestone() == 0, "its text goes to the display once");
     d.f.drift.current = 2500;
     d.step();
     d.step();
@@ -433,7 +435,7 @@ NFSU_TEST_DATA(style_screens) {
         const frontend::FengPackage* p = frontend::find_package(packages, name);
         check(p != nullptr, name + " in INGAMEB.BUN");
         package = name;
-        player = std::make_unique<frontend::PackagePlayer>(*p);
+        player = p ? std::make_unique<frontend::PackagePlayer>(*p) : nullptr;
         return player.get();
     };
     frontend::StyleResult style;

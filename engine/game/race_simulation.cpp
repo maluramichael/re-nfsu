@@ -148,6 +148,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         racers_.push_back(std::move(r));
     }
     build_ai_line(grid);
+    lap_times_ = LapTimeTable(load_road_network(trackb), *race_, racers_[0].vehicle->performance_class());
     if (setup.mode == DriveMode::Drift) {
         const Vehicle& me = *racers_[0].vehicle;
         drift_ = std::make_unique<DriftScoring>(load_style_item(globalb, 0), ai_tuning_, me.performance_class(),

@@ -1,8 +1,10 @@
 #pragma once
 // Reine Rechnungen der Rennanzeige, ohne Grafik, je Funktion mit Originaladresse (Speed.exe 1.4).
 // Konstanten aus dem Speicherabbild der eigenen Installation gelesen (Datei-Offset = Adresse - 0x400000).
+#include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace nfsu::hud {
 
@@ -59,7 +61,16 @@ constexpr uint32_t kMissingTextHash = 0xc01a6f63;
 // Zeitstil 0x6ee6f0 = 2 (Doppelpunkte). flags: Bit 0 Minus, Bit 1 Plus, Bit 2 Nullen statt Striche.
 // Leer (0 oder 0x7fffffff): Vorlage allein, z. B. "--:--:--" (Bit 2: "00:00:00").
 std::string format_race_time(int32_t ticks, uint32_t flags);
+constexpr uint32_t kTimePlus = 2;
 constexpr uint32_t kTimeZeros = 4;
+
+// NitrousGauge::SetStageAvailability 0x4a64b0: colour of the six bars for total seconds in the tank when full and left
+// seconds in it. Bar 6 empties last; bars[0] is NOS_bar_6_1. Only the alpha of base changes.
+std::array<uint32_t, 6> nitro_bar_colors(uint32_t base, float total, float left);
+
+// Which racers the leaderboard shows (0x4a3aa0): the leader, then those next to the player, in order of place.
+// player: index by place. At most rows entries.
+std::vector<int> leaderboard_order(int player, int racers, int rows);
 
 // Race::GetCountdownNumberToDisplay 0x434d10: 0 nichts, 3/2/1, 4 = "GO" (Label 0x2b9adc01).
 // TimedMessage::GetPhaseProgress 0x434dd0: Anteil 0..1 innerhalb der aktuellen Ziffer.

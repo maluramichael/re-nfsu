@@ -21,6 +21,7 @@
 #include "game/ai_driver.h"
 #include "game/drag_race.h"
 #include "game/drift_scoring.h"
+#include "game/lap_time_table.h"
 #include "game/quick_race.h"
 #include "game/race.h"
 #include "game/racing_line.h"
@@ -178,11 +179,15 @@ public:
     // Style-Punkte des Spielers (game/style_points). Abgeschlossen im ersten Physikschritt nach seinem Ziel.
     const StylePoints& style() const { return *style_; }
     StyleMode style_mode() const { return style_mode_; }
+    // Seconds along the racing line of the player's performance class, for the gaps of the race display.
+    const LapTimeTable& lap_time_table() const { return lap_times_; }
     // Limit of a time trial in s (0x78a310), 0 in every other race.
     double time_limit() const { return double(time_limit_); }
     // Strecke des Spielers im laufenden Rennen in m (Statistik "Total Mileage").
     float player_meters() const { return player_meters_; }
     std::vector<StyleNotice> take_style_notices() { return style_->take_notices(); }
+    // Text of the drift milestone reached since the last call, 0 = none.
+    uint32_t take_drift_milestone() { return style_->take_milestone(); }
     float take_player_impact() {
         const float j = player_impact_;
         player_impact_ = 0;
@@ -233,6 +238,7 @@ private:
     // Style-Punkte (race_simulation_style.cpp)
     void setup_style(const ChunkFile& globalb, const RaceSetup& setup);
     void update_style();
+    LapTimeTable lap_times_;
     std::unique_ptr<StylePoints> style_;
     StyleMode style_mode_ = StyleMode::Circuit;
     float time_limit_ = 0;

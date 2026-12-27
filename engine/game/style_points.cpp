@@ -456,6 +456,7 @@ void StylePoints::drift_extras(const StyleFrame& f) {
         const int next = style_item::kFirstMilestone + milestone_;
         if (milestone_ < kMilestones && d.current > desc_[size_t(next)].min_time) {
             trigger(next, 1.0f);
+            milestone_text_ = desc_[size_t(next)].name;
             ++milestone_;
         }
         if (slip_peak_ == 0 || (f.slip * slip_peak_ > 0 && std::fabs(f.slip) > std::fabs(slip_peak_)))

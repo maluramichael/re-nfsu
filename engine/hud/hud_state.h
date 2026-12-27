@@ -38,6 +38,7 @@ struct HudState {
 
     // --- Nitro (HudNos::Update 0x4a67a0) ---
     float nitro_seconds = 0;  // car+0x3f0 in Sekunden; > 0 zeigt SR_NOS_Text
+    float nitro_left = 0;     // seconds still in the tank (0x449f80), colours the bars
 
     // --- Runden und Zeiten (HudLapCounter 0x4a1820, HudPosition 0x4a01a0) ---
     int laps_done = 0;                   // racer+9, abgeschlossene Runden
@@ -51,6 +52,13 @@ struct HudState {
     int32_t clock_ticks = 0;             // Uhr 0x73ad34 (Ticks seit Rennbeginn genügen)
     int32_t race_ticks = 0;              // Rennzeit, Rennen +0x14
     bool finished = false;               // racer+0xd
+
+    // --- Split time (HudSplitTime 0x4a1bf0) ---
+    int checkpoint = 0;                    // racer+6, highest section reached; a rise is racer+0xe
+    int laps_timed = 0;                    // laps with a time, a rise is racer+0xd
+    int32_t previous_lap_ticks = kNoTime;  // time of the lap before the last one, 0 = none
+    bool has_reference = false;            // more than one racer
+    int32_t reference_gap_ticks = 0;       // behind the first (the second when leading), negative = ahead
 
     // --- Platz ---
     int position = 1;     // racer+0x1c -> +0xa
@@ -89,8 +97,12 @@ struct HudState {
         std::string name;
         int points = 0;
         bool human = false;
+        int32_t gap_ticks = 0;   // behind the player, negative = ahead (0x4353e0)
+        uint32_t status = 0;     // text instead of the gap: out of the race or in the finish (0x4a33f8), 0 = none
+        uint32_t car_label = 0;  // text of the car name (0x4c2a50)
     };
-    std::vector<BoardRow> board;  // Rangliste absteigend (leer = aus)
+    std::vector<BoardRow> board;   // every racer by place, in drift by points (empty = no leaderboard)
+    uint32_t drift_milestone = 0;  // text of a milestone reached in this frame (0x43ef30), 0 = none
     // --- Style-Punkte (HudStylePoints 0x4a8200, Update 0x4a83c0, Meldungen 0x4a85e0) ---
     bool style = false;  // Anzeige an (Maskenbit 0x20000)
     int style_total = 0;

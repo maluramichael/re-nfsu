@@ -4,6 +4,7 @@
 // ohne Rennsimulation: der Aufrufer füllt je Physikschritt einen StyleFrame. Regeln, Konstanten und Belege:
 // docs/module-garage.md, "Style-Punkte".
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "assets/style_rewards.h"
@@ -166,6 +167,9 @@ public:
     std::vector<StyleLine> lines() const;
     // Meldungen seit dem letzten Aufruf, je Posten die neueste.
     std::vector<StyleNotice> take_notices();
+    // Text of the milestone (items 4 to 10) the running drift has reached since the last call, 0 = none. The display
+    // shows it on its own (0x43ef30 -> 0x4a7c80), also when the item itself no longer counts.
+    uint32_t take_milestone() { return std::exchange(milestone_text_, 0u); }
 
 private:
     enum State { kValid = 0, kRunning = 1, kReady = 2, kBanked = 3, kDropped = 4 };
@@ -215,6 +219,7 @@ private:
     std::vector<int> shortcuts_;
     // DriftManager +0x58, +0x5c
     int milestone_ = 0;
+    uint32_t milestone_text_ = 0;
     float slip_peak_ = 0;
 };
 

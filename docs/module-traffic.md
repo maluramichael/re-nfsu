@@ -53,6 +53,7 @@ TRACKB1099 hat kein Straßennetz. Über alle Strecken sind es 94 Spawnpunkte (al
 | +0x38 | Strecke auf der Rennroute (rückwärts L minus d) | V 0x442570 |
 | +0x3c + 2 * Spur | s16 Querversatz in 1/256 m | V 0x442590 |
 | +0x6a + Spur | u8 Tempo der Spur in m/s (meist 20, an engen Stellen 6, vereinzelt 0) | V 0x42adf0 |
+| +0x3c + 2 * i, +0x6a + i | racing lines i = 0 to 9 (5 * direction + performance class): offset s16 / 256 m, speed u8 m/s; the section has line i when one of its bytes +0x34 + i * 0x34 and the next is set | V 0x432e80 |
 | +0x81 / +0x82 | Abzweig, 0xff = keiner | V |
 | +0x84 | Bit 25 / 26 Verkehr erlaubt in / gegen Knotenrichtung, Bits 20..24 Kreuzung (31 = keine) | V 0x4420b0, 0x44d570 |
 

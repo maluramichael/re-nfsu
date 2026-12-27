@@ -212,4 +212,33 @@ void hermite_follow(float& value, float& velocity, float target, float t) {
     velocity = (b + b + a * 3.0f * t) * t + v;
 }
 
+std::array<uint32_t, 6> nitro_bar_colors(uint32_t base, float total, float left) {
+    const uint32_t rgb = base & 0xffffff;
+    std::array<uint32_t, 6> out{};
+    out.fill(rgb);  // alpha 0: empty
+    if (total <= 0) return out;
+    const float bars = std::max(0.0f, left / total * 6.0f);
+    const int full = std::min(int(bars), 6);
+    for (int i = 0; i < full; ++i) out[size_t(5 - i)] = base;
+    const float part = bars - float(full);
+    if (full < 6 && part > 0) out[size_t(5 - full)] = uint32_t(int(part * 192.0f)) << 24 | rgb;  // 0x6ccc04
+    return out;
+}
+
+std::vector<int> leaderboard_order(int player, int racers, int rows) {
+    std::vector<int> ahead, behind;
+    // One ahead, one behind, in turns, as long as there is a row besides the leader's and the player's. With more than
+    // four racers the original writes one row too many; it never has more.
+    int left = rows - (player > 0 ? 2 : 1), before = player - 1, after = player + 1;
+    while (left > 0 && (before > 0 || after < racers)) {
+        if (before > 0) ahead.push_back(before--), --left;
+        if (after < racers && left > 0) behind.push_back(after++), --left;
+    }
+    std::vector<int> out = {0};
+    out.insert(out.end(), ahead.rbegin(), ahead.rend());
+    if (player > 0) out.push_back(player);
+    out.insert(out.end(), behind.begin(), behind.end());
+    return out;
+}
+
 }  // namespace nfsu::hud

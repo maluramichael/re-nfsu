@@ -15,6 +15,9 @@ namespace nfsu {
 // Verkehrsspuren: 11..16 fahren in Knotenreihenfolge (Seite 0), 17..22 entgegen (Seite 1). Hier als Seite 0/1 und
 // Spur 0..5 von der Straßenmitte nach außen.
 constexpr int kTrafficLanes = 6;
+// Racing lines per direction, line 0 the fastest (the performance class picks one, 0x432e80). Slots 0 to 4 forward,
+// 5 to 9 in reverse.
+constexpr int kRacingLines = 5;
 
 struct RoadNode {
     Vec3 position;             // +0
@@ -23,6 +26,8 @@ struct RoadNode {
     float route_distance = 0;  // +0x38: Strecke auf der Rennroute in Knotenrichtung der Route (0x442570)
     std::array<float, 2 * kTrafficLanes> lane_offset{};   // +0x52: s16 in 1/256 m, entlang (ty, -tx) der Seite
     std::array<uint8_t, 2 * kTrafficLanes> lane_speed{};  // +0x75: Tempo der Spur in m/s (0x42adf0)
+    std::array<float, 2 * kRacingLines> line_offset{};    // +0x3c: s16 in 1/256 m, along (ty, -tx) of forward
+    std::array<uint8_t, 2 * kRacingLines> line_speed{};   // +0x6a: speed of the line in m/s
     uint8_t link[2] = {0xff, 0xff};                       // +0x81/+0x82: Index in RoadNetwork::links, 0xff = keiner
     uint32_t flags = 0;                                   // +0x84
 
@@ -41,9 +46,10 @@ struct RoadNode {
 };
 
 struct RoadSection {
-    int id = 0;                                   // +0xa, 0..127 (Spawnpunkt-Sektionen ab 100)
-    int list = 0;                                 // +0xc: 1 = Seitenstraße eines Spawnpunkts
-    std::array<bool, 2 * kTrafficLanes> lanes{};  // +0x270..+0x27b
+    int id = 0;                                        // +0xa, 0..127 (Spawnpunkt-Sektionen ab 100)
+    int list = 0;                                      // +0xc: 1 = Seitenstraße eines Spawnpunkts
+    std::array<bool, 2 * kTrafficLanes> lanes{};       // +0x270..+0x27b
+    std::array<bool, 2 * kRacingLines> racing_line{};  // +0x34 + slot * 0x34, one of the first two bytes set
     std::vector<RoadNode> nodes;
 
     bool has_lane(int side, int lane) const {

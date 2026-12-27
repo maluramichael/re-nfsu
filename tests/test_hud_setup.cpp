@@ -156,6 +156,9 @@ NFSU_TEST_DATA(hud_setup_in_the_race) {
     state.racers = 4;
     state.position = 2;
     state.style = true;
+    state.checkpoint = 1;  // just passed, half a second behind the leader
+    state.has_reference = true;
+    state.reference_gap_ticks = hud::kTicksPerSecond / 2;
     // The layout as a profile file brings it.
     GameOptions o;
     for (const char* key : {"hud_gauges", "hud_lap_info", "hud_score", "hud_split_time"}) set_option(o, key, "off");

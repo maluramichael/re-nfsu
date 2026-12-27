@@ -41,7 +41,6 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         if (f & 0x100) lo |= 0x508;  // Rundenzähler
         if (f & 0x4) lo |= 0x80;     // Zwischenzeit
         if (f & 0x10) lo |= 0x200;   // Platz
-        // 0x800000 (Rangliste) braucht zusätzlich die Option 0x78a3f9 und kein Spezialkamera-Abklingen.
         if (set.rear_view) lo |= 0x1000;
         // Style points: "Score", player switch 0x400 (0x42ea07).
         if ((f & 0x400) && s.style && !s.free_run) lo |= 0x20000;  // 0x42ea17
@@ -49,8 +48,10 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         if (s.drag) lo &= ~0x588u;
         // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.
         if (s.racers <= 1 && !s.drift) lo &= ~0x200u;
-        // Rangliste: Option 0x78a3f9 plus Player+0x30 & 0x200; hier an, sobald es eine Rangliste gibt (Drift).
-        if (set.leader_board && !s.board.empty()) lo |= 0x800000;
+        // Leaderboard (0x42e945..0x42e986): option 0x78a3f9 and Player+0x30 & 0x200, no time limit, no free run, no
+        // drag.
+        const bool limited = s.time_limit_ticks != kNoTime && s.time_limit_ticks != 0x7fffffff;
+        if (set.leader_board && !s.board.empty() && !limited && !s.free_run && !s.drag) lo |= 0x800000;
         // Tacho: Player::GetGaugeMode 0x42ebb0 liefert 0x40 in den Kameraansichten 1, 0x11, 0x13..0x16
         // (hier angenommen); dann hi = 0x40000 (Nitro).
         if (f & 0x40) {
@@ -120,6 +121,7 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
     reg(nos_, "nos_fill");
     nos_text_ = reg(nos_, "SR_NOS_Text");
     for (int i = 1; i <= 6; ++i) nos_bars6_[i - 1] = reg(nos_, fmt("NOS_bar_6_%d", i).c_str());
+    if (nos_bars6_[0] >= 0) nos_color_ = screen_.color(nos_bars6_[0]);
     for (int i = 1; i <= 4; ++i) reg(nos_, fmt("NOS_bar_4_%d", i).c_str());
     for (int i = 1; i <= 2; ++i) reg(nos_, fmt("NOS_bar_2_%d", i).c_str());
 
@@ -153,11 +155,15 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
     track_map_.mask_lo = 1;
     for (const char* n : {"track_map_placeholder", "TrackMapStart", "TrackMapFinish"}) reg(track_map_, n);
     split_.mask_lo = 0x80;
-    for (const char* n : {"SplitTimeText", "SplitTimeLapTime"}) reg(split_, n);
+    split_text_ = reg(split_, "SplitTimeText");
     leaderboard_.mask_lo = 0x800000;
-    for (int i = 1; i <= 4; ++i)
-        for (const char* f : {"LBData_%d", "LeaderText_%d", "LBBacking_%d", "LBTextBacking_%d"})
-            reg(leaderboard_, fmt(f, i).c_str());
+    for (int i = 1; i <= 4; ++i) {
+        BoardLine& line = board_lines_[size_t(i - 1)];
+        line.data = reg(leaderboard_, fmt("LBData_%d", i).c_str());
+        line.text_backing = reg(leaderboard_, fmt("LBTextBacking_%d", i).c_str());
+        line.place = reg(leaderboard_, fmt("LeaderText_%d", i).c_str());
+        line.backing = reg(leaderboard_, fmt("LBBacking_%d", i).c_str());
+    }
     style_.mask_lo = 0x20000;
     style_title_ = reg(style_, "Style_Points_Title");
     style_total_ = reg(style_, "SP_DATA");
@@ -253,6 +259,7 @@ void HudModel::update(const HudState& s, float dt_seconds) {
     if (nos_.active(mask_)) update_nos(s);
     if (drift_.active(mask_)) update_drift(s, dt_seconds);
     if (leaderboard_.active(mask_)) update_leaderboard(s);
+    update_split(s);
     if (race_over_.active(mask_)) update_race_over(s);
     if (laps_.active(mask_)) update_laps(s);
     if (wrong_way_.active(mask_)) update_wrong_way(s);
@@ -344,7 +351,7 @@ void HudModel::update_drift(const HudState& s, float dt) {
     screen_.set_rotation_z(driftometer_, s.drift_angle + 90.0f);
     screen_.set_text(drift_angle_, fmt("%d", int(s.drift_angle)));
     screen_.set_visible(drift_trick2_, false);
-    screen_.set_visible(drift_comment_, false);  // Meilensteine (Posten 4..10) nicht nachgebaut
+    update_milestone(s);
     // Multiplikator "X%d", Highlight beim Steigen (0x4a7990).
     screen_.set_text(drift_mult_, fmt("X%d", s.drift_multiplier));
     if (s.drift_multiplier > drift_mult_shown_) screen_.run_script(drift_mult_, "Highlight");
@@ -394,25 +401,6 @@ void HudModel::update_drift(const HudState& s, float dt) {
     screen_.set_visible(drift_title_, show);
 }
 
-// HudLeaderboard 0x4a1f40 / 0x4a3440: bis zu vier Sätze "Platz:" und "Name Punkte". Die drei wechselnden Ansichten
-// (0x4a34c0, 0x4a3690, 0x4a37d0) sind nicht nachgebaut, hier bleibt die Punkteansicht stehen.
-void HudModel::update_leaderboard(const HudState& s) {
-    for (int i = 1; i <= 4; ++i) {
-        const bool on = size_t(i) <= s.board.size();
-        const int data = screen_.find(fmt("LBData_%d", i).c_str()),
-                  text = screen_.find(fmt("LeaderText_%d", i).c_str());
-        screen_.set_visible(data, on);
-        screen_.set_visible(text, on);
-        screen_.set_visible(screen_.find(fmt("LBBacking_%d", i).c_str()), on);
-        screen_.set_visible(screen_.find(fmt("LBTextBacking_%d", i).c_str()), on);
-        if (!on) continue;
-        const HudState::BoardRow& r = s.board[size_t(i - 1)];
-        screen_.set_text(text, fmt("%d:", i));
-        screen_.set_text(data, r.name + " " + fmt("%d", r.points));
-        screen_.set_color(data, r.human ? 0xffffff00 : 0xffffffff);
-    }
-}
-
 void HudModel::update_nos(const HudState& s) {
     // HudNos::Update 0x4a67a0: Text bei Nitrovorrat > 0, Balkenstufe 6 sichtbar, 4 und 2 aus.
     const bool has = s.nitro_seconds > 0.0f;
@@ -420,7 +408,9 @@ void HudModel::update_nos(const HudState& s) {
     for (int o : nos_bars6_) screen_.set_visible(o, has);
     for (int i = 1; i <= 4; ++i) screen_.set_visible(screen_.find(fmt("NOS_bar_4_%d", i).c_str()), false);
     for (int i = 1; i <= 2; ++i) screen_.set_visible(screen_.find(fmt("NOS_bar_2_%d", i).c_str()), false);
-    // NitrousGauge::SetStageAvailability 0x4a64b0 (Färbung je Stufe) nicht nachgebaut.
+    if (!has) return;
+    const std::array<uint32_t, 6> colors = nitro_bar_colors(nos_color_, s.nitro_seconds, s.nitro_left);
+    for (size_t i = 0; i < colors.size(); ++i) screen_.set_color(nos_bars6_[i], colors[i]);
 }
 
 void HudModel::update_laps(const HudState& s) {

@@ -12,11 +12,10 @@ Nachbau der Drift-Wertung von Speed.exe: `engine/game/drift_scoring.{h,cpp}`, ei
   Zonen Typ 6 in 0x43eb00, Rennende 0x4337a0 (Gutschrift/Verfall), HUD-Felder aus 0x4a7660, Rangliste.
 - Eigene Annahmen: Wandstöße zählen als Kollisionsart 3 (Stoß aus `Vehicle::resolve_contact`), Auto gegen Auto als Art 0;
   Gegnernamen sind im Schnellrennen die Autonamen; E (Event-Faktor) = 1.0 im Schnellrennen, in der Karriere
-  `EventDesc+0x13c[Schwierigkeit]` mit dem Können der Gegnerzeilen (`game/career_race`); Uhr der Wertung ist die Simulationsuhr; der Rangliste fehlen die
-  wechselnden Ansichten 0x4a34c0/0x4a3690/0x4a37d0; Text "GAIN X%d WITH" nach dem Vorgabetext des Pakets.
+  `EventDesc+0x13c[Schwierigkeit]` mit dem Können der Gegnerzeilen (`game/career_race`); Uhr der Wertung ist die Simulationsuhr; Text "GAIN X%d WITH" nach dem Vorgabetext des Pakets.
 - Belag je Rad kommt aus der Kollision (wheel+0x150), Belag 3 liegt auf allen Driftstrecken (Test `drift_bonus_surface`); die theoretische Höchstgeschwindigkeit ist das Ende der Integration der Leistungsklasse (vermutet).
 - Die Zusatzposten 1..10 (Bonusbelag, Wand, Pendeln, Meilensteine; nur Stil-Summe) führt `game/style_points`
-  (`module-garage.md`, "Style-Punkte"); der Meilensteintext erscheint in der Style-Meldung, nicht in `Comment_DATA`.
+  (`module-garage.md`, "Style-Punkte"); der Meilensteintext erscheint in der Style-Meldung und in `Comment_DATA` (`module-hud.md`).
 - Fehlt: die zweite Zählung 0x42f650; Platz je Runde; Online.
 
 ## Spezifikation

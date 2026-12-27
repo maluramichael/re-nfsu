@@ -99,5 +99,5 @@ Offen nach Karte 3508 (erledigt mit den Karten 3514 und 3522, `race/ki-rennen.md
 - Bedeutung von `[0x78a2ec]` (Auswahl der Zonen beim Spieler) und des KI-Gegenstücks (virtueller Aufruf +0x40) ist nur aus den Daten erschlossen (Richtung).
 - **KI auf 1003 rückwärts** (Lap Knock Out, Events 5 und 10): Vorher brauchte der Dritte 198 s für die erste Runde. Großteils dieselbe Ursache wie der Start auf 1003 vorwärts (`smooth_at` lag auf 1003 bis 16 m daneben). Gemessen am 07.12.2026 mit `-mode race -track 1003 -reverse -laps 1 -autodrive`: vor Karte 3508 48 Rücksetzungen, zwei Autos im Ziel (191 s und 329 s); danach drei Autos in 123 bis 132 s, der FOCUS hing auf Knoten 23 (876,4, 350,5). Behoben mit Karte 3514 (`race/ki-rennen.md`): alle vier in 105 bis 129 s.
 - Zonentypen 4, 5, 8, 9; TrackInfo +0x68, +0x6a, +0x74, +0x7c..+0x98.
-- Zeitmessung des Spiels (Ticks zu 0,25 ms, 0x6cca38) ist durch Sekunden ersetzt; Zwischenzeit-Vergleich mit Bestzeiten fehlt.
+- Zeitmessung des Spiels (Ticks zu 0,25 ms, 0x6cca38) ist durch Sekunden ersetzt. Split times: `module-hud.md`.
 - Bodenhöhe: Ohne `GroundSource` behalten Startplätze die Markerhöhe und Rücksetzungen die Autohöhe. Die Route selbst ist eben (z = 0), daher kennt die KI keine Höhe.

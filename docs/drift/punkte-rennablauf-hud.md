@@ -216,7 +216,6 @@ Offen (U):
 - Zonenfelder +0x80..+0x90 ({20,40,50,60,70}) ohne Leser in diesem Pfad.
 - E im schnellen Rennen; ob der Ergebnisbildschirm Stil-Summe und Driftsumme verrechnet.
 - Leser von DriftManager+0x28 (Rücksetz-Countdown) und Schreiber von HUD+0xa4.
-- Texte der Hashes (Meilensteine 0x1d1073f0.., 0x4bd1d224, 0x7dd83946): über die Sprachtabellen auflösbar, nicht gemacht.
 
 ### 8. Tabellen
 

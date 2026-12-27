@@ -5,7 +5,6 @@
 #include <cstdlib>
 #include <stdexcept>
 
-#include "audio/song_titles.h"
 #include "autopilot/autopilot.h"
 #include "career_store.h"
 #include "config/settings.h"
@@ -43,10 +42,6 @@ CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const st
                  rim.c_str(), e.what());
         return assemble_car(catalog, car, CarOptions());
     }
-}
-
-int32_t ticks(double seconds) {
-    return int32_t(seconds * hud::kTicksPerSecond);
 }
 
 }  // namespace
@@ -498,113 +493,6 @@ void RaceSession::update(float dt) {
     }
     update_hud(dt);
     update_status(dt);
-}
-
-// Füllt die Eingabe der Rennanzeige aus Fahrzeug, Rennen und Kamera (Felder und Quellen in hud/hud_state.h).
-void RaceSession::update_hud(float dt) {
-    if (const std::optional<int> song = ctx_.audio.take_new_song())
-        hud_->show_song(audio::song_info(*song).title, audio::song_info(*song).artist);
-    const Race& race = sim_->race();
-    const Vehicle& v = *sim_->racer(0).vehicle;
-    const RacerStatus& me = race.racer(0);
-    const EngineInfo& e = v.info().engine;
-    if (race_begin_ == 0 && race.state() != RaceState::Grid && race.state() != RaceState::Countdown)
-        race_begin_ = clock_ - race.race_time();
-
-    hud::HudState s;
-    s.rpm = v.rpm();
-    s.idle_rpm = e.idle_rpm;
-    s.redline_rpm = e.redline_rpm;
-    s.max_rpm = e.max_rpm;
-    s.speed = v.speed();
-    s.metric = !ctx_.settings.options.speed_in_mph;
-    s.gear = v.gear();
-    s.shift_pending = v.shifting();
-    s.shift_up_rpm = v.gear() >= 1 ? v.shift_up_rpm(v.gear()) : 0.0f;
-    s.shift_class = v.performance_class();
-    s.nitro_seconds = v.nitrous_total();       // car+0x3f0 = CarState+0x3b0
-    s.shift_light_mode = !input_.automatic();  // Schaltlicht nur mit Schaltgetriebe (Spieler +0x23)
-
-    s.laps_done = (std::max)(0, me.display_lap(race.lap_target()) - 1);
-    s.laps_total = race.lap_target();
-    s.free_run = race.config().free_run;
-    s.open_route = race.config().open;
-    s.clock_ticks = ticks(clock_);
-    s.race_ticks = ticks(race.race_time());
-    if (race_begin_ > 0) s.lap_start_ticks = ticks(race_begin_ + me.lap_start_time);
-    if (sim_->time_limit() > 0) s.time_limit_ticks = ticks(sim_->time_limit());
-    s.best_lap_ticks = ticks(me.best_lap);
-    s.last_lap_ticks = me.lap_times.empty() ? hud::kNoTime : ticks(me.lap_times.back());
-    s.finished = me.finished;
-    s.position = me.position;
-    s.racers = int(race.racer_count());
-    // Rennen +0x24 minus ausgeschiedene Fahrer (Zustand 3).
-    for (size_t k = 0; k < race.racer_count(); ++k) s.racers -= race.racer(k).knocked_out ? 1 : 0;
-    s.countdown_begin = ticks(countdown_begin_);
-    s.race_begin = race_begin_ > 0 ? ticks(race_begin_) : hud::kNoTime;
-    s.countdown_step = race.config().countdown_step;
-    s.wrong_way = me.wrong_way;
-    s.race_over = me.finished;
-    s.racer_state = me.knocked_out ? 3 : 0;
-    s.style = true;
-    s.style_total = sim_->style().total();
-    for (const StyleNotice& n : sim_->take_style_notices())
-        s.style_notes.push_back({n.item, n.name, int(n.points), n.level, n.continuous, n.dropped, n.banked});
-
-    if (const DriftScoring* d = sim_->drift()) {
-        s.drift = true;
-        s.drift_multiplier = d->multiplier();
-        s.drift_threshold = d->next_threshold();
-        s.drift_current = int(d->current());
-        s.drift_total = int(d->total());
-        s.drift_banked = d->banked();
-        s.drift_dropped = d->dropped();
-        s.drift_losing = d->losing_multiplier();
-        s.drift_too_slow = d->too_slow_to_gain();
-        // DriftGauge 0x4a7b00: |Schräglauf| in Grad, 0 bei Rückwärtsfahrt, höchstens 90.
-        s.drift_angle = v.forward_speed() < 0 ? 0.0f : (std::min)(90.0f, std::fabs(v.slip_angle()) * 57.29578f);
-        for (const DriftScore& r : d->leaderboard())
-            s.board.push_back({r.human ? player_name(ctx_) : r.name, int(r.points), r.human});
-        s.position = d->player_place();
-        s.racers = int(d->leaderboard().size());
-    }
-    if (const DragRace* d = sim_->drag()) {
-        const DragCar& car = d->car(0);
-        s.drag = true;
-        s.engine_heat = v.engine_heat();
-        s.shift_up_rpm = v.gear() >= 0 ? v.shift_up_rpm(v.gear()) : 0.0f;  // auch im Leerlauf (Anfahrdrehzahl)
-        s.shift_window = v.shift_window();
-        s.shift_message = car.message;
-        s.shift_message_count = car.message_count;
-        s.over_rev = v.shift_quality() < 0 && v.rpm() > e.redline_rpm;
-        if (me.retired) s.race_over_label = me.retired == kDragBlownEngine ? kBlownEngineLabel : kTotaledLabel;
-    }
-    for (size_t k = 0; k < sim_->racer_count(); ++k) {
-        if (!sim_->car_visible(k)) continue;
-        const Vehicle& c = *sim_->racer(k).vehicle;
-        s.cars.push_back({c.position().x, c.position().y, c.heading(), k == 0, k == 0});
-    }
-    const Vec3 look = chase_->look_target() - chase_->eye();
-    s.camera_heading = std::atan2(look.y, look.x);
-    // Startlinie (Rennen +0x554/+0x558): hier der erste Startplatz (vermutet nahe der Linie).
-    const std::vector<StartPose> grid = race.grid(1);
-    if (!grid.empty()) {
-        s.has_start_line = true;
-        s.start_x = grid[0].position.x;
-        s.start_y = grid[0].position.y;
-        s.start_heading = grid[0].heading;
-    }
-    // Ziellinie (Rennen +0x55c/+0x560) nur auf offenen Routen: hier das Ende der Route.
-    if (race.config().open) {
-        // Im Drag liegt das Ziel am Zielmarker, die Route läuft dahinter weiter.
-        const float finish = sim_->drag() ? race.boundaries()[size_t(race.finish_index())] * 0.01f : 1.0f;
-        const RouteSample end = race.route().at(race.route().length() * finish);
-        s.has_finish_line = true;
-        s.finish_x = end.point.x;
-        s.finish_y = end.point.y;
-        s.finish_heading = std::atan2(end.tangent.y, end.tangent.x);
-    }
-    hud_->update(s, dt);
 }
 
 void RaceSession::update_status(float dt) {
