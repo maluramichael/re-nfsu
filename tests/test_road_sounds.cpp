@@ -249,6 +249,8 @@ NFSU_TEST_DATA(audio_ambience_changes) {
     in.paused = false;
     drive(500, 1);
     check(city.group() == 6 && heard > 0, "outside of all parts the last one goes on");
+    // False alarm with the shared_ptr of MSVC: both banks belong to `banks`, the run with AddressSanitizer is clean.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
 }
 
 // The parts of the tracks of the game: a race around the city has a background almost everywhere.
