@@ -62,9 +62,10 @@ const CarPart* find_part(const CarPartDatabase& db, uint32_t car, int slot, uint
     return nullptr;
 }
 
-const CarPart* same_part(const CarPartDatabase& db, uint32_t car, int slot, int level, int sub) {
+// The part of the car in the slot and level of another part, with the number sub.
+const CarPart* same_part(const CarPartDatabase& db, uint32_t car, const CarPart& like, int sub) {
     for (const CarPart& p : db.parts())
-        if (p.slot == slot && p.car_hash == car && p.level == level && p.sub == sub) return &p;
+        if (p.slot == like.slot && p.car_hash == car && p.level == like.level && p.sub == sub) return &p;
     return nullptr;
 }
 
@@ -77,10 +78,20 @@ uint32_t body_vinyl(const CarPartDatabase& db, const std::string& car, int numbe
     return 0;
 }
 
-// The value for the slot on the new car, 0 = stock. bought: for the list of bought parts, which the original keeps by
-// level and number (0x5a34d0), without the rule for spoilers on hatchbacks.
-uint32_t carry_over(const CarPartDatabase& db, const CarTypeInfo& from, const CarTypeInfo& to, int slot, uint32_t value,
-                    bool bought) {
+// Installed parts follow 0x57fb80. The list of bought parts is kept by level and number in the original (0x5a34d0), so
+// the rule for spoilers on hatchbacks does not touch it.
+enum class PartList { Installed, Bought };
+
+struct Swap {
+    const CarPartDatabase* parts;
+    const CarTypeInfo *from, *to;
+    PartList list;
+};
+
+// The value for the slot on the new car, 0 = stock.
+uint32_t carry_over(const Swap& swap, int slot, uint32_t value) {
+    const CarPartDatabase& db = *swap.parts;
+    const CarTypeInfo &from = *swap.from, &to = *swap.to;
     switch (carry_rule(slot)) {
         case Carry::Keep:
             return value;
@@ -89,8 +100,9 @@ uint32_t carry_over(const CarPartDatabase& db, const CarTypeInfo& from, const Ca
             if (!old) return 0;
             // From a saloon to a hatchback the original always takes number 1 of the level (0x57fde1), on level 1 a
             // spoiler its own parts list hides there.
-            const bool to_hatch = slot == int(CarSlot::Spoiler) && is_hatchback(to.index) && !is_hatchback(from.index);
-            const CarPart* mine = same_part(db, to.hash(), slot, old->level, to_hatch && !bought ? 1 : old->sub);
+            const bool first = swap.list == PartList::Installed && slot == int(CarSlot::Spoiler) &&
+                               is_hatchback(to.index) && !is_hatchback(from.index);
+            const CarPart* mine = same_part(db, to.hash(), *old, first ? 1 : old->sub);
             return mine ? mine->part_hash : 0;
         }
         case Carry::Zone: {
@@ -132,7 +144,8 @@ int trade_cost(float old_rating, float new_rating) {
 CarPartChoices carry_over_parts(const CarPartDatabase& db, const CarTypeInfo& from, const CarTypeInfo& to,
                                 const CarPartChoices& parts) {
     CarPartChoices out;
-    for (const auto& [slot, value] : parts) set_part_choice(out, slot, carry_over(db, from, to, slot, value, false));
+    const Swap swap{&db, &from, &to, PartList::Installed};
+    for (const auto& [slot, value] : parts) set_part_choice(out, slot, carry_over(swap, slot, value));
     return out;
 }
 
@@ -158,10 +171,10 @@ bool trade_career_car(Career& career, const CarPartDatabase& db, const std::vect
     // entries stay, so trading back finds them again.
     std::set<uint64_t>& owned = career.garage().owned;
     const std::set<uint64_t> before = owned;
+    const Swap swap{&db, mine, &offer.car, PartList::Bought};
     for (const uint64_t key : before) {
         const uint8_t slot = uint8_t(key >> 32);
-        if (const uint32_t value = carry_over(db, *mine, offer.car, slot, uint32_t(key), true))
-            owned.insert(Garage::owned_key(slot, value));
+        if (const uint32_t value = carry_over(swap, slot, uint32_t(key))) owned.insert(Garage::owned_key(slot, value));
     }
     career.trade_car(offer.car.name, offer.cost, offer.parts);
     return true;

@@ -1,9 +1,11 @@
 // Trading the career car (game/car_trade.h, frontend/garage_trade_screens.cpp): price, parts, saving, screens.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "assets/car_parts.h"
 #include "assets/chunk.h"
@@ -84,6 +86,31 @@ bool is_page(const FrontEndFlow& flow, const char* name) {
     return flow.screen() == Screen::Garage && flow.player().package().name.find(name) != std::string::npos;
 }
 
+// Every aftermarket body part of one car on another one: how many were looked at, how many got another level or number.
+std::pair<int, int> compare_body_parts(const Data& d, const CarTypeInfo& from, const CarTypeInfo& to) {
+    int checked = 0, wrong = 0;
+    for (const int slot : {1, 2, 7, 8, 10, 13, 14})
+        for (const CarPart& p : d.parts->parts()) {
+            if (p.car_hash != from.hash() || p.slot != slot || p.level == 0) continue;
+            const CarPartChoices out = carry_over_parts(*d.parts, from, to, {{uint8_t(slot), p.part_hash}});
+            const CarPart* now = part_of(*d.parts, to.name, slot, part_choice(out, uint8_t(slot)));
+            ++checked;
+            if (!now || now->level != p.level || now->sub != p.sub) ++wrong;
+        }
+    return {checked, wrong};
+}
+
+// The first part for sale of three kinds, for the career car.
+void buy_body_parts(Data& d) {
+    PartsShop shop(*d.parts, d.car(d.career.car()), d.career, true);
+    for (const PartCategory category : {PartCategory::FrontBumper, PartCategory::Skirt, PartCategory::Spoiler}) {
+        const std::vector<ShopItem> items = shop.items(category);
+        const auto it =
+            std::find_if(items.begin(), items.end(), [](const ShopItem& i) { return i.price > 0 && !i.locked; });
+        check(it != items.end() && shop.install(*it) == Purchase::Bought, "bought a part");
+    }
+}
+
 }  // namespace
 
 NFSU_TEST(car_trade_cost) {
@@ -95,15 +122,7 @@ NFSU_TEST(car_trade_cost) {
 NFSU_TEST_DATA(car_trade_parts) {
     const Data d(game_dir);
     const CarTypeInfo &miata = d.car("MIATA"), &golf = d.car("GOLF"), &civic = d.car("CIVIC");
-    int checked = 0, wrong = 0;
-    for (const int slot : {1, 2, 7, 8, 10, 13, 14})
-        for (const CarPart& p : d.parts->parts()) {
-            if (p.car_hash != miata.hash() || p.slot != slot || p.level == 0) continue;
-            const CarPartChoices out = carry_over_parts(*d.parts, miata, civic, {{uint8_t(slot), p.part_hash}});
-            const CarPart* now = part_of(*d.parts, "CIVIC", slot, part_choice(out, uint8_t(slot)));
-            ++checked;
-            if (!now || now->level != p.level || now->sub != p.sub) ++wrong;
-        }
+    const auto [checked, wrong] = compare_body_parts(d, miata, civic);
     check(checked > 40 && wrong == 0, fmt("%.0f body parts keep level and number, %.0f wrong", checked, wrong));
 
     const CarPart* spoiler = d.part("MIATA", 11, 2, 3);
@@ -148,15 +167,7 @@ NFSU_TEST_DATA(car_trade_save_and_reload) {
     c.new_game("MIATA", 1, d.car("MIATA").price);
     for (uint32_t id = 1; id <= 20; ++id) c.win_event(id, 1);
     c.buy_unlocked_upgrades();
-    {
-        PartsShop shop(*d.parts, d.car("MIATA"), c, true);
-        for (const PartCategory category : {PartCategory::FrontBumper, PartCategory::Skirt, PartCategory::Spoiler})
-            for (const ShopItem& i : shop.items(category))
-                if (i.price > 0 && !i.locked) {
-                    check(shop.install(i) == Purchase::Bought, "bought " + i.part->name);
-                    break;
-                }
-    }
+    buy_body_parts(d);
     const std::vector<TradeOffer> offers = trade_offers(c, *d.parts, d.cars, d.ratings);
     std::string list;
     for (const TradeOffer& o : offers) list += o.car.name + "=" + std::to_string(o.cost) + " ";
@@ -177,7 +188,7 @@ NFSU_TEST_DATA(car_trade_save_and_reload) {
           fmt("cash %.0f after %.0f", c.cash(), cash));
     check(c.levels() == levels && c.garage().career.size() == old_parts.size() && c.car_stars() == stars,
           fmt("performance parts, body parts and %.2f stars stay", stars));
-    PartsShop shop(*d.parts, d.car("CIVIC"), c, true);
+    const PartsShop shop(*d.parts, d.car("CIVIC"), c, true);
     int installed = 0;
     for (const PartCategory category : {PartCategory::FrontBumper, PartCategory::Skirt, PartCategory::Spoiler})
         for (const ShopItem& i : shop.items(category))

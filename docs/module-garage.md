@@ -13,7 +13,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 | `engine/game/livery_shop.h/.cpp` | `LiveryShop`: Vinyls (Ebenen, Gruppen, Freischaltung) und Aufkleber (Zonen, Layouts, Marken). Ohne Grafik |
 | `engine/assets/style_rewards.h/.cpp` | Belohnungen je Style-Punktestand aus GLOBALB 0x34a08 |
 | `engine/frontend/garage_screens.h/.cpp` | `GarageScreens`: die Seiten der Garage auf den Paketen, Tasten, Rückfrage |
-| `engine/frontend/garage_livery_screens.cpp` | die Lack-, Vinyl- und Aufkleberseiten |
+| `engine/frontend/garage_livery_screens.cpp`, `engine/frontend/garage_paint_screens.cpp` | die Vinyl- und Aufkleberseiten; die Farbwahl |
 | `engine/game/car_trade.h/.cpp`, `engine/frontend/garage_trade_screens.cpp` | Trading the career car: offer, price, parts; the three screens |
 | `engine/gfx/car_skin.*` | Teilefarben in der Lackhaut, gefärbte Radtextur |
 | `engine/scene/car_model.*` | Tönung (115), Neon (116) und Teilefarben (37 bis 41) am Auto |

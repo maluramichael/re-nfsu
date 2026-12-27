@@ -52,7 +52,6 @@ constexpr const char* kQuestion = "GenericDialog.fng";
 constexpr const char* kNotice = "GenericOKDialog.fng";
 
 constexpr uint32_t kOkLabel = 0x639;              // "OK"
-constexpr uint32_t kCancelLabel = 0x541389e5;     // "Cancel"
 constexpr uint32_t kContinueLabel = 0xde02cf84;   // "CONTINUE"
 constexpr uint32_t kDeleteQuestion = 0x2c8ec31d;  // "Are you sure you want to delete^the profile named %s?"
 constexpr uint32_t kCostLabel = 0x4f4fcc33;       // "Cost:" (CarCost 0x4c44c0)

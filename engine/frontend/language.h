@@ -7,6 +7,8 @@
 
 namespace nfsu::frontend {
 
+inline constexpr uint32_t kCancelLabel = 0x541389e5;  // "Cancel"
+
 // Sprachtexte (Chunk 0x39000, je eine Datei Languages/<Sprache>.bin). Lader Speed.exe 0x59fce0,
 // Suche 0x59fc00 -> binäre Suche 0x59fb80. Format laut Caliko06 tools/re/lang.py (Kopfkommentar):
 //   +0x00 u32 Offset Zeichentabelle (u32 n, dann n x u16 Unicode)

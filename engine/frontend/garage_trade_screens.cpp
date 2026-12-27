@@ -20,7 +20,6 @@ constexpr uint32_t kTradeFrom = 0x8bc92e99;      // "Performance of car you are 
 constexpr uint32_t kTradeTo = 0x6bd4fb68;        // "Performance of car you are trading to.."
 constexpr uint32_t kTradeQuestion = 0x14012d64;  // "Do you really want to trade your car?"
 constexpr uint32_t kTradeOk = 0x00000639;
-constexpr uint32_t kTradeCancel = 0x541389e5;
 
 }  // namespace
 
@@ -73,7 +72,7 @@ GarageScreens::Result GarageScreens::accept_trade() {
     // The shop belongs to one car: open the garage again with the new one, on the entry the player came from.
     const size_t entry = pages_.front().index;
     Career& career = *career_;
-    open(career, taken.car.name, true);
+    open(career, taken.car.name, shop_->career_mode());
     pages_.front().index = entry;
     changed();
     return Result::Changed;
@@ -86,7 +85,7 @@ void GarageScreens::show_trade(PackagePlayer& page, const LanguageTable& languag
         const int ok = find_named(page, "button1"), cancel = find_named(page, "button2");
         page.set_label(find_named(page, "message_blurb"), kTradeQuestion);
         page.set_label(ok, kTradeOk);
-        page.set_label(cancel, kTradeCancel);
+        page.set_label(cancel, kCancelLabel);
         page.set_focus(p.index == 0 ? ok : cancel);
         return;
     }

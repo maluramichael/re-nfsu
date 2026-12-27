@@ -13,9 +13,6 @@ namespace {
 
 // "Your bankroll is too low to buy this part" (GaragePartsBrowser::IsBuyingPart 0x508620).
 constexpr uint32_t kTooExpensive = 0x2c0344a3;
-constexpr uint32_t kApplyPaint = 0x1a99a17f;  // "Apply this Paint?"
-constexpr uint32_t kBuyLevel2 = 0x8b02a985;   // "Buy Level 2 Paints ?"
-constexpr uint32_t kBuyLevel3 = 0x77447e66;   // "Buy Level 3 Paints ?"
 constexpr uint32_t kCustomHood = 0x169b8024;  // "Installing a custom hood will remove all hood decals."
 // Sprachtexte der Auswahlseiten (Konstruktoren 0x504be0, 0x505780, 0x506210, 0x512d10).
 constexpr uint32_t kVisual = 0x80f95bd3;
@@ -28,40 +25,19 @@ constexpr uint32_t kPaint = 0x0377653b;
 constexpr uint32_t kDecals = 0x56ab04cb;
 constexpr uint32_t kVinyl = 0x03e871f1;
 
-constexpr int kColourFields = 60;  // ColorElement_1..60 in PC_ColorPicker
-
-// Je Bereich (PaintArea): Eintrag im Lackmenü (0x50c0f0) und Überschrift der Farbwahl (0x4d7a30).
+// Je Bereich (PaintArea): Eintrag im Lackmenü (0x50c0f0).
 struct AreaText {
-    uint32_t entry, heading;
+    uint32_t entry;
     const char* icon;
 };
 constexpr AreaText kAreas[kPaintAreas] = {
-    {0xa3b76154, 0xdc339c44, "PAINT_MOD_BASE"},
-    {0xd223f84a, 0xf1bd5749, "PAINT_MOD_PART_RIMS"},
-    {0xa8d7e6ed, 0xdb8099eb, "PAINT_MOD_PART_SPOILER"},
-    {0x4e875a92, 0x343216e4, "PAINT_MOD_PART_ENGINE_ACCENT"},
-    {0x87b7eb73, 0x9374c3e5, "PAINT_MOD_PART_BRAKE_CALIPERS"},
-    {0xa6343aec, 0xa6343aec, "PAINT_MOD_PART_MUFFLER_TIP"},
+    {0xa3b76154, "PAINT_MOD_BASE"},
+    {0xd223f84a, "PAINT_MOD_PART_RIMS"},
+    {0xa8d7e6ed, "PAINT_MOD_PART_SPOILER"},
+    {0x4e875a92, "PAINT_MOD_PART_ENGINE_ACCENT"},
+    {0x87b7eb73, "PAINT_MOD_PART_BRAKE_CALIPERS"},
+    {0xa6343aec, "PAINT_MOD_PART_MUFFLER_TIP"},
 };
-constexpr uint32_t kVinylColourHeading = 0x92af441f;  // "Vinyl Color 1", 2..4 direkt danach
-
-// Name der Farbgruppe (0x4d7af0).
-uint32_t group_text(uint32_t brand) {
-    if (brand == paint_finish(1)) return 0xa687aa13;  // "Metallic Paint"
-    if (brand == paint_finish(2)) return 0xd604bd5e;  // "Pearlescent Paint"
-    if (brand == vinyl_colour_brand()) return 0x3abf7e22;
-    if (brand == string_hash("CALIPER")) return 0x92be98c0;
-    if (brand == string_hash("HOSE")) return 0xd651f88a;
-    if (brand == string_hash("RIM")) return 0x2d4daee3;
-    if (brand == string_hash("MUFFLER")) return 0x40a99fd9;
-    return 0xd63e2bb0;  // "Gloss Paint"
-}
-
-// Reihenfolge und Zeilen der Farbwahl: Stufe 1 hat eine Zehnerreihe, Stufe 2 zwei, Stufe 3 drei.
-int first_field(int level) {
-    return level <= 1 ? 1 : level == 2 ? 11 : 31;
-}
-
 }  // namespace
 
 void GarageScreens::set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars,
@@ -218,13 +194,6 @@ std::vector<GarageScreens::Entry> GarageScreens::entries() const {
             return livery_entries();
     }
     return out;
-}
-
-uint32_t GarageScreens::colour_group() const {
-    const Page& p = pages_.back();
-    if (p.vinyl_layer >= 0) return vinyl_colour_brand();
-    const std::vector<uint32_t> groups = shop_->paint_groups(p.area);
-    return groups[size_t(p.finish) % groups.size()];
 }
 
 const std::vector<ShopItem>& GarageScreens::items() const {
@@ -404,55 +373,6 @@ void GarageScreens::install() {
     log_line("Garage: %s %s %s%s, Bargeld %.0f", car().c_str(), name.c_str(),
              r == Purchase::Bought ? "gekauft für " : "eingebaut",
              r == Purchase::Bought ? std::to_string(price).c_str() : "", career_->cash());
-}
-
-// Die höchste Stufe unter den gewählten Farben, die noch gekauft werden muss, sonst 0.
-int GarageScreens::colour_level_to_buy() const {
-    const Page& p = pages_.back();
-    const ShopItem* item = selected();
-    int level = item && item->buy_level ? item->level : 0;
-    if (p.vinyl_layer >= 0)
-        for (const ShopItem& i : shop_->colours(vinyl_colour_brand(), 0))
-            for (int c = 0; c < p.colour; ++c)
-                if (i.buy_level && i.choice == p.picked[size_t(c)]) level = std::max(level, i.level);
-    return level;
-}
-
-GarageScreens::Result GarageScreens::accept_colour() {
-    Page& p = pages_.back();
-    const ShopItem* item = selected();
-    if (!item) return Result::Stay;
-    if (p.vinyl_layer >= 0) {
-        p.picked[size_t(p.colour)] = item->choice;
-        // Erst alle Farben wählen, dann fragen (0x4dafa0).
-        if (p.colour + 1 < p.colour_count) {
-            ++p.colour;
-            items_valid_ = false;
-            select_installed();
-            return Result::Stay;
-        }
-    } else if (!item->buy_level && shop_->is_installed(*item)) {
-        return Result::Stay;
-    }
-    if (const int level = colour_level_to_buy())
-        ask(Ask::BuyColours, Dialog{level == 2 ? kBuyLevel2 : kBuyLevel3, true});
-    else
-        ask(Ask::ApplyColours, Dialog{kApplyPaint, true});
-    return Result::Stay;
-}
-
-void GarageScreens::apply_colours() {
-    const Page& p = pages_.back();
-    if (p.vinyl_layer >= 0) {
-        for (int c = 0; c < p.colour_count; ++c)
-            set_part_choice(shop_->choices(), vinyl_colour_slot(p.vinyl_layer, c), p.picked[size_t(c)]);
-        log_line("Garage: %s Vinylfarben Ebene %d", car().c_str(), p.vinyl_layer + 1);
-    } else {
-        const ShopItem* item = selected();
-        if (!item || shop_->install(*item) != Purchase::Installed) return;
-        log_line("Garage: %s Farbe %s in Slot %d", car().c_str(), item->part->name.c_str(), int(item->slot));
-    }
-    changed();
 }
 
 std::optional<GarageScreens::Dialog> GarageScreens::take_dialog() {
@@ -691,65 +611,6 @@ void GarageScreens::show_parts(PackagePlayer& page, const LanguageTable& languag
     show_named(page, "PartsPriceGroup", priced);
     show_named(page, "PartsPrice", priced);
     if (priced) set_named_text(page, "PartsPrice", u"Price: " + money(item->price));
-}
-
-void GarageScreens::show_paint(PackagePlayer& page, const LanguageTable& language) {
-    const Page& p = pages_.back();
-    for (const char* n : {"DEBUG_STRING", "DebugPaintDisplayName"}) show_named(page, n, false);
-    const bool vinyl = p.vinyl_layer >= 0;
-    for (const char* n : {"VinylLayerString", "VinylLayerBox", "VinylThumbBox", "VinylThumb"})
-        show_named(page, n, vinyl);
-    if (vinyl) set_named_text(page, "VinylLayerString", "Layer " + std::to_string(p.vinyl_layer + 1));
-    auto text = [&](const char* object, uint32_t label) {
-        if (const std::u16string* s = language.find(label)) set_named_text(page, object, *s);
-    };
-    const uint32_t group = colour_group();
-    text("ColorCategoryHeader", group_text(group));
-    text("BaseColour", vinyl ? kVinylColourHeading + uint32_t(p.colour) : kAreas[int(p.area)].heading);
-    // Wechsel der Farbgruppe nur, wenn es mehrere gibt.
-    const bool switchable = !vinyl && shop_->paint_groups(p.area).size() > 1;
-    set_named_text(page, "ConduitMdITC_TT14i", std::string("C"));
-    show_named(page, "ConduitMdITC_TT14i", switchable);
-    for (const char* n : {"Materialpick_Arrow_R", "Materialpick_Arrow_L(95)"}) show_named(page, n, switchable);
-    show_named(page, "ConduitMdITC_TT14i(76)", false);
-
-    std::array<int, 4> used{};
-    std::vector<bool> shown(kColourFields + 1, false);
-    for (size_t i = 0; i < items().size(); ++i) {
-        const ShopItem& item = items()[i];
-        const int level = std::clamp(item.level, 1, 3);
-        const int field = first_field(level) + used[size_t(level)]++;
-        const int o = find_named(page, "ColorElement_" + std::to_string(field));
-        if (o < 0 || field > kColourFields) continue;
-        shown[size_t(field)] = true;
-        // Die Pakettextur ist halbgrau (White16x16 = 0x80), deshalb die doppelte Farbe.
-        const uint32_t r = item.part->attribute_or(car_attr::Red, 0), g = item.part->attribute_or(car_attr::Green, 0),
-                       b = item.part->attribute_or(car_attr::Blue, 0);
-        const int red = int(std::min(255u, r * 2)), green = int(std::min(255u, g * 2)),
-                  blue = int(std::min(255u, b * 2));
-        page.set_color(o, red, green, blue);
-        if (i == p.index) {
-            // Rahmen "Cursor" auf das Feld, die Farbe auch in die große Anzeige.
-            const ObjectData& d = page.state(size_t(o)).data;
-            const int cursor = find_named(page, "Cursor");
-            if (cursor >= 0)
-                page.place(cursor, d.f(data_offset::Position), d.f(data_offset::Position + 1), 16, 16, 255);
-            page.set_color(find_named(page, "CurrentColor"), red, green, blue);
-        }
-        page.set_visible(o, true);
-    }
-    for (int f = 1; f <= kColourFields; ++f)
-        if (!shown[size_t(f)]) show_named(page, "ColorElement_" + std::to_string(f), false);
-    // Schloss über Stufe 2 und 3, solange sie nicht gekauft sind; der Preis nur an der markierten Stufe (0x4dbf90).
-    const ShopItem* item = selected();
-    for (int level = 1; level <= 3; ++level) {
-        const std::string n = std::to_string(level);
-        const bool priced = item && item->buy_level && item->level == level;
-        show_named(page, "Price_" + n, priced);
-        if (priced) set_named_text(page, "Price_" + n, money(item->tag));
-        show_named(page, level == 1 ? "PriceBack_01" : "Priceback_0" + n, priced);
-        if (level > 1) show_named(page, "Level" + n + "Locks", !shop_->colour_level_bought(level));
-    }
 }
 
 // DisplayReputation 0x4b0fd0: Stern i leuchtet ab i Sternen, "Rep_X<i>" markiert den Faktor der Style-Punkte, die zehn

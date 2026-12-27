@@ -3,7 +3,8 @@
 // Lackmenü (MU_GaragePaintMod) und Farbwahl (PC_ColorPicker), die Vinylseiten (MU_GarageVinyl*) und die
 // Aufkleberseiten (MU_GarageDecals_*). Füllt die Pakete aus game/parts_shop.h und game/livery_shop.h und wertet die
 // Tasten aus; welches Paket läuft, steht in package(). Ohne Grafik, belegt in docs/module-garage.md.
-// garage_screens.cpp: Teile und Farben; garage_livery_screens.cpp: Vinyls und Aufkleber; garage_trade_screens.cpp:
+// garage_screens.cpp: Teile; garage_paint_screens.cpp: Farben; garage_livery_screens.cpp: Vinyls und Aufkleber;
+// garage_trade_screens.cpp:
 // trading the career car (MU_UG_TradeCareerCar, MU_PerformanceStats, MU_UG_TradeCarConfirm).
 #include <array>
 #include <cstdint>
