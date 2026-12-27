@@ -45,7 +45,13 @@ std::vector<frontend::Font> load_all_fonts(const std::string& data_dir, const st
 }  // namespace
 
 std::vector<frontend::FengPackage> load_ingame_packages(const std::string& data_dir) {
-    return frontend::load_feng_packages(ChunkFile::load(path_join(data_dir, "Global\\INGAMEB.BUN")));
+    std::vector<frontend::FengPackage> out =
+        frontend::load_feng_packages(ChunkFile::load(path_join(data_dir, "Global\\INGAMEB.BUN")));
+    // The question of QUIT on the pages after the race.
+    const std::vector<frontend::FengPackage> global =
+        frontend::load_feng_packages(ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN")));
+    if (const frontend::FengPackage* p = frontend::find_package(global, "GenericDialog.fng")) out.push_back(*p);
+    return out;
 }
 
 const frontend::FengPackage& single_race_package(const std::vector<frontend::FengPackage>& packages) {

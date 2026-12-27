@@ -288,8 +288,7 @@ void OptionsScreens::select_entry(PackagePlayer& player, int entry) {
 
 std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer& player) {
     if (key == MenuKey::Up || key == MenuKey::Down) {
-        select_entry(player,
-                     step_in(selected_, key == MenuKey::Up ? -1 : 1, race_ ? kRaceEntryCount : kEntryCount));
+        select_entry(player, step_in(selected_, key == MenuKey::Up ? -1 : 1, race_ ? kRaceEntryCount : kEntryCount));
     } else if (key == MenuKey::Accept) {
         if (!race_ && std::string(kEntries[selected_].object) == "Credits") {
             return Screen::Credits;

@@ -50,6 +50,10 @@ Alt+Enter switches between a window and fullscreen (borderless, or exclusive wit
 
 The engine decodes the original `.mad` movies itself. Intro movies are skipped by default (`skip_intro = 1`, `-skipintro`; `-intro` plays them), story movies play before and after career races, and Escape, Enter or a mouse click skips a movie. `-movie <name>` plays a single one. During a race the mouse pointer is kept inside the window and hidden.
 
+## Controls in the menus
+
+Everything in the menus, the pause menu and the pages after a race works with the mouse alone: point to select, left click to confirm, click the arrows to scroll. The bar at the bottom left has BACK, NEXT and QUIT, on some pages one more entry. Sliders move one step per click on minus, plus or the track. Keyboard: arrow keys, Enter for NEXT, Backspace or Escape for BACK, and the letter shown in the bar for the rest. Details: [frontend/mouse.md](frontend/mouse.md).
+
 ## Language
 
 The engine plays in the language of your copy. `language = auto` in `nfsu.ini` takes what the original's installer wrote into the registry, without that entry the speech the copy has, without that English. On the Game page of the launcher, or with `-language German`, you choose one of the nine yourself: English, French, German, Italian, Spanish, Dutch, Swedish, Korean, Chinese. Every copy carries the texts of the other languages, but speech and movies only of its own, so those stay in your copy's language where the chosen one has none. A Western copy has only a placeholder for Chinese and then shows English. A few words of the car shop that the game has no text for (LOCKED, OWNED, BOUGHT, NO CASH, CASH, Price, LV) are English in every language.

@@ -75,7 +75,8 @@ private:
     HudState last_;
 };
 
-// Lädt die FEng-Pakete von Global/INGAMEB.BUN und gibt HUD_SingleRace.fng zurück (ohne D3D, für Tests).
+// Lädt die FEng-Pakete von Global/INGAMEB.BUN (dazu GenericDialog.fng aus GLOBALB.BUN) und gibt HUD_SingleRace.fng
+// zurück (ohne D3D, für Tests).
 std::vector<frontend::FengPackage> load_ingame_packages(const std::string& data_dir);
 const frontend::FengPackage& single_race_package(const std::vector<frontend::FengPackage>& packages);
 

@@ -40,7 +40,7 @@ Mit geladenem Profil stehen die Werte in dessen Datei ([spielerprofile.md](spiel
 ### Annahmen und Abweichungen
 
 - Tastennamen sind eigene englische Namen; woher das Spiel seine nimmt, ist nicht gelesen.
-- Bedienung der Belegung (Reiterzeile, C für Vorgaben, eine Taste nur einmal) ist eigene: das Original wird dort mit der Maus bedient (`InitKeyboardConfig` 0x413a70 nicht vollständig gelesen).
+- Tastaturbedienung der Belegung (Reiterzeile, Z oder C für Vorgaben, eine Taste nur einmal) ist eigene: das Original wird dort mit der Maus bedient (`InitKeyboardConfig` 0x413a70 nicht vollständig gelesen). Mit der Maus: [mouse.md](mouse.md).
 - Die Sprungkamera rastet auf 0, 64, 128, 192, 255; der Regler des Spiels rechnet gleitend mit Schritt 64 und Anschlag.
 - Vorgabe der Tachoeinheit ist KM/H wie bisher.
 - Vorgabe der Verfolgerkamera ist Far wie bisher in der Engine. Im Speicherabbild steht der zweite Platz (Close, `[0x758938]` = 1); eine Stelle, die die Vorgabe setzt, ist nicht gefunden, das Abbild kann also eine Wahl des Spielers zeigen. Auch die übrigen Vorgaben (Lautstärken 0,9, Sprungkamera 128, Karte 3-D) stammen aus dem Abbild, nicht aus einem Initialisierer.

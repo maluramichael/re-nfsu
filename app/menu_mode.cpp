@@ -27,7 +27,7 @@ namespace nfsu::app {
 MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     : ctx_(ctx), menu_(ctx.device.get(), ctx.options.data_dir, ctx.language.name), border_(ctx.device.get()) {
     menu_.flow().set_settings(&ctx.settings);
-    ctx.window.take_mouse();  // a click from before belongs to what was there before
+    ctx.window.take_mouse();              // a click from before belongs to what was there before
     ctx.window.set_escape_closes(false);  // Escape is Back in the menu, quitting only after a question
     try {
         scene_ = std::make_unique<FrontEndScene>(ctx.device.get(), ctx.options.data_dir);

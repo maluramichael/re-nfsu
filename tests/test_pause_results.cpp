@@ -593,3 +593,49 @@ NFSU_TEST_DATA(results_tournament_pages) {
     exit = last.update(accept(), 0.1f);  // Fokus auf Button1 = Continue
     check(exit && *exit == ResultsExit::LeaveEvent, "letzte Etappe: Continue verlässt das Event");
 }
+
+// The same pages with the mouse: bar at the bottom left, buttons of the menu, "QUIT TO WINDOWS ?".
+NFSU_TEST_DATA(menu_mouse_results) {
+    const LanguageTable language = english(game_dir);
+    std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
+    for (Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
+    RaceSetup setup;
+    setup.track_id = 1001;
+    setup.laps = 1;
+    setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+    const RaceSimulation sim(game_dir, setup);
+    const std::vector<FengPackage> packages = hud::load_ingame_packages(game_dir);
+    Screens screens(game_dir);
+    CareerRun run = tournament();
+    run.record_stage(player_first());
+    ResultsFlow flow(screens.show(), language, sim, &run);
+    flow.set_bar(find_package(packages, "PC_menubar.fng"), find_package(packages, "GenericDialog.fng"));
+
+    const auto click = [&](const PackagePlayer* on, const std::string& name) {
+        const MenuMouse measure({}, &fonts, &language);
+        const std::optional<MenuRect> r = on ? measure.rect(*on, object(*on, name)) : std::optional<MenuRect>();
+        check(r.has_value(), name + " is on the screen");
+        if (!r) return std::optional<ResultsExit>();
+        const MenuPointer p{(r->x0 + r->x1) / 2, (r->y0 + r->y1) / 2, true, true, true};
+        return flow.update(flow.point(p, &fonts), 0.1f);
+    };
+    flow.update(flow.point({0, 0, true, true, true}, &fonts), 0.1f);
+    check(flow.page() == ResultsFlow::Page::Results, "a click on the table does nothing");
+    click(flow.bar(), "Quit_button");
+    check(flow.question() && focused(*flow.question()) == "button2", "QUIT asks, Cancel chosen");
+    check(!click(flow.question(), "button2") && !flow.question(), "Cancel goes back to the page");
+    click(flow.bar(), "Next_button");
+    check(flow.page() == ResultsFlow::Page::Standings, "NEXT: standings");
+    click(flow.bar(), "Next_button");
+    check(flow.page() == ResultsFlow::Page::Menu, "NEXT: menu");
+    const std::string next = focused(*screens.player);
+    std::optional<ResultsExit> exit = click(screens.player.get(), next);
+    check(exit && *exit == ResultsExit::RunStage, "a click on Next Race drives the next stage");
+
+    ResultsFlow last(screens.show(), language, sim, &run);
+    last.set_bar(find_package(packages, "PC_menubar.fng"), find_package(packages, "GenericDialog.fng"));
+    last.point({-251, 226, true, true, true}, &fonts);
+    last.point({-115, 33, true, true, false}, &fonts);
+    exit = last.update(accept(), 0.1f);
+    check(exit && *exit == ResultsExit::Quit, "OK ends the game");
+}

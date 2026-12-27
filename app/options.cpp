@@ -32,7 +32,7 @@ const char* usage() {
            "[-reverse]\n"
            "          [-event circuit|sprint|knockout|freerun|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys "
-           "accept,accept,accept]\n"
+           "accept,mouse:X:Y,click:X:Y]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-skipintro | -intro] [-movie <name>] [-language auto|English|German|...]\n"

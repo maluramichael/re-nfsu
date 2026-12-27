@@ -104,3 +104,24 @@ NFSU_TEST(window_focus_loss_lets_go_of_the_keys) {
     check(w.take_fullscreen_toggle() && !w.key_down(VK_RETURN), "Cmd+Enter switches the mode and is no Enter");
     check(!w.take_fullscreen_toggle(), "once");
 }
+
+NFSU_TEST(window_hidden_runs_ignore_the_mouse) {
+    set_background_mode();
+    Window w("nfsu test mouse", 640, 480, kVisible);
+    SDL_Event e = {};
+    e.type = SDL_MOUSEBUTTONDOWN;
+    e.button.windowID = SDL_GetWindowID(sdl_of(w));
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.x = 20;
+    e.button.y = 30;
+    SDL_PushEvent(&e);
+    e = {};
+    e.type = SDL_MOUSEMOTION;
+    e.motion.windowID = SDL_GetWindowID(sdl_of(w));
+    e.motion.x = 50;
+    e.motion.y = 60;
+    SDL_PushEvent(&e);
+    w.pump_messages();
+    const MouseState m = w.take_mouse();
+    check(!m.inside && !m.moved && !m.clicked, "movement and click of the real mouse do not reach a hidden run");
+}

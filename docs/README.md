@@ -49,6 +49,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [frontend/autowahl.md](frontend/autowahl.md) | Autowahl und Tuning |
 | [frontend/hintergrundszene.md](frontend/hintergrundszene.md) | 3D-Hintergrundszene des Menüs |
 | [frontend/spielerprofile.md](frontend/spielerprofile.md) | Spielerprofile, Namenseingabe, Speichern |
+| [frontend/mouse.md](frontend/mouse.md) | Mouse in the menus: pointer, hit test, bar with BACK and NEXT |
 | [frontend/optionen-und-pause.md](frontend/optionen-und-pause.md) | Optionen, Hauptmenü, Tastenbelegung, Pausemenü, Ergebnis |
 | [module-garage.md](module-garage.md) | Optisches Tuning, Lack, Vinyls, Aufkleber, Style-Punkte, Rufsterne |
 | [module-hud.md](module-hud.md) | Rennanzeige: Drehzahlmesser, Zeiten, Countdown, Minimap |

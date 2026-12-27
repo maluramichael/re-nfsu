@@ -87,7 +87,8 @@ void MenuBar::hide(BarAction action) {
 }
 
 void MenuBar::light(int entry, bool on) {
-    if (entry >= 0) player_.send(find_named(player_, kEntries[entry].text), on ? message::Highlight : message::Unhighlight);
+    if (entry >= 0)
+        player_.send(find_named(player_, kEntries[entry].text), on ? message::Highlight : message::Unhighlight);
 }
 
 std::optional<BarAction> MenuBar::point(const MenuMouse& mouse) {

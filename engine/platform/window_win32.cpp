@@ -244,8 +244,7 @@ void Window::set_own_pointer(bool on) {
     if (on == own_pointer_) return;
     own_pointer_ = on;
     // WM_SETCURSOR only comes with the next movement.
-    if (mouse_.inside && !captured_ && !background_mode())
-        SetCursor(on ? nullptr : LoadCursor(nullptr, IDC_ARROW));
+    if (mouse_.inside && !captured_ && !background_mode()) SetCursor(on ? nullptr : LoadCursor(nullptr, IDC_ARROW));
 }
 
 void Window::inject_key(int vk, bool down) {

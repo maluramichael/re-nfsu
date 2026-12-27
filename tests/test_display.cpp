@@ -3,8 +3,8 @@
 // selbst und unsichtbar." Fenster unsichtbar, Eingaben per SendMessage/PostMessage an genau dieses Fenster, nie
 // ClipCursor und nie exklusives Vollbild, Bilder aus dem eigenen Bildpuffer, synthetischer Inhalt (keine Spieldaten).
 //
-// Pflichtfälle des Handbuchs, die NFSU nicht hat: 2 (Maus zurückrechnen), Mausrad aus 7 und 8 (Kamera mit der Maus).
-// Die Oberfläche wird nur mit Tastatur, Lenkrad und Pad bedient. Bewusst anders als 5: der Mausfang wird nicht erst
+// Pflichtfälle des Handbuchs, die NFSU nicht hat: Mausrad aus 7 und 8 (Kamera mit der Maus). Fall 2 (Maus
+// zurückrechnen) steht in test_menu_mouse.cpp. Bewusst anders als 5: der Mausfang wird nicht erst
 // durch einen Klick scharf, er gilt, solange ein Rennen läuft (Mode::captures_mouse); von Hand so geprüft.
 #include "platform/os.h"
 
