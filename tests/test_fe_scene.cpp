@@ -29,6 +29,19 @@ bool read_back(GfxDevice* d, std::vector<uint32_t>& out) {
     std::memcpy(out.data(), bgra.data(), bgra.size());
     return true;
 }
+
+std::vector<uint32_t> read_cube_face(render::CubeTexture& cube, render::CubeFace face) {
+    const uint32_t edge = cube.edge();
+    std::vector<uint32_t> pixels(size_t(edge) * edge);
+    const render::TextureData data = cube.lock(face, 0, render::LockMode::Read);
+    check(data.bits != nullptr, "read cube face " + std::to_string(static_cast<int>(face)));
+    const auto* row = static_cast<const uint8_t*>(data.bits);
+    for (uint32_t y = 0; y < edge; ++y) {
+        std::memcpy(&pixels[size_t(y) * edge], row + size_t(y) * data.pitch, edge * sizeof(uint32_t));
+    }
+    cube.unlock(face, 0);
+    return pixels;
+}
 }  // namespace
 
 NFSU_TEST(fe_scene_camera_and_motion) {
@@ -269,5 +282,18 @@ NFSU_TEST_DATA(fe_scene_environment) {
         },
         0xff000000);
     s.device.end_frame();
-    check(faces == 6 && env.texture() != nullptr, "environment map has the tunnel: " + std::to_string(faces));
+    check(faces == 6, "six cube faces drawn: " + std::to_string(faces));
+    auto* cube = env.texture();
+    check(cube != nullptr, "environment cube exists");
+    int lit[6] = {};
+    std::string counts;
+    for (int f = 0; f < 6; ++f) {
+        const auto pixels = read_cube_face(*cube, static_cast<render::CubeFace>(f));
+        for (const uint32_t p : pixels) lit[f] += (p & 0xffffff) != 0;
+        counts += " " + std::to_string(lit[f]);
+    }
+    // The glow of the lamps alone lights about 950 pixels of -X, with the tunnel it is about 5000.
+    check(lit[1] > 3000, "environment map has the tunnel, lit pixels +X -X +Y -Y +Z -Z:" + counts);
+    // TRFE_ROAD02_Y is only the ceiling (z = 4.9 to 11.8 m, measured): bright above, nothing below.
+    check(lit[2] > 500 && lit[3] == 0, "ceiling above and black below, lit pixels +X -X +Y -Y +Z -Z:" + counts);
 }

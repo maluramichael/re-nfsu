@@ -18,11 +18,11 @@ Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/sc
 ## Stage 2 (card 3368)
 
 - **Wet road** (view 4 of `RenderFrameMain` 0x409580): a 320 x 240 target gets `TRFE_ROAD02_Z` (three segments, modelled below z = 0), the car mirrored at z = 0 without shadow and the lamp flares in mode 2. The road mesh of `_A` carries mesh flag 0x40 and is drawn with `worldreflect`, the same shader as in races (`FrontEndScene::draw_reflection`).
-- **Environment map:** six faces per frame with `TRFE_ROAD02_Y` and the lamp flares in mode 1, bound to the car through `CarEnvironment`. The sky stays empty, `FrontB.lzc` has no `SKYDOME_ENVMAP`.
+- **Environment map:** six faces per frame with `TRFE_ROAD02_Y` and the lamp flares in mode 1, bound to the car through `CarEnvironment`. The sky stays empty, `FrontB.lzc` has no `SKYDOME_ENVMAP`. `TRFE_ROAD02_Y` is only the tunnel ceiling (z = 4.9 to 11.8 m, measured), so the lower half of the map is black.
 - **Flares:** flare type 9 at the four `TRFE_ROAD02_FLARE` markers of every segment, and the head and tail lights of the car (1.0 and 0.7). They test depth, so from the standard camera the ceiling structure hides most lamps.
 - **Car change** (`FeCarSwap`, state machine of 0x4b0340): the camera turns (yaw 55, twice the usual time), the old car leaves with 25 m in 1.5 s while the camera follows (elevation 115, yaw 0, 3.2 times), the new one comes in from -15 m in 1.5 s. New parts of the same car and magazine covers appear at once. The first car of the menu drives in.
 - **Cameras per category:** front, rear, side, hood, roof, spoiler, wheel, exhaust and headlight views in `MenuMode::camera_goal`, already on the highlighted category. The angles are our own; the original takes them from a table by part type (0x6fb0b0) that is not copied into this repository.
-- **Tests:** `fe_scene_car_swap`, `fe_scene_wet_road` (mirror image on the road only), `fe_scene_flares` (tail light, ceiling lamp seen from below), `fe_scene_environment` (cube faces).
+- **Tests:** `fe_scene_car_swap`, `fe_scene_wet_road` (mirror image on the road only), `fe_scene_flares` (tail light, ceiling lamp seen from below), `fe_scene_environment` (reads the six cube faces on both renderers: ceiling above, black below).
 - **Underground magazines (Speed.exe 1.4):** The MAGAZINES list draws only its 2D screen and disables the tunnel at 0x4e9662. The cover draws the car between two 2D layers. Its constructor at 0x513780 sets the flag at 0x735768, which skips the `PLATFORM` draw at 0x4b1b70. See [Magazine screens](karriere-bildschirme.md#magazine).
 - **Not rebuilt:** the 120 s idle threshold.
 
