@@ -36,6 +36,7 @@ constexpr Spec kSpecs[] = {
     {"volume_sfx", "Sound", "Sound effects volume", Kind::Number, "0|10"},
     {"volume_car", "Sound", "Car volume", Kind::Number, "0|10"},
     {"volume_tire", "Sound", "Tire volume", Kind::Number, "0|10"},
+    {"trax_play", "Sound", "EA Trax play mode", Kind::Choice, "sequential|random"},
     {"skip_intro", "Game", "Skip intro movies", Kind::Toggle, nullptr},
     {"traffic", "Game", "Traffic", Kind::Choice, "original|off"},
     {"transmission", "Game", "Transmission", Kind::Choice, "auto|manual"},

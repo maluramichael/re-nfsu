@@ -243,6 +243,14 @@ void declare_sound(re::launcher::Model& model) {
         c.whole = true;
         preset(c);
     }
+    preset(game_key(model.add("sound", Kind::Choice, "trax_play", "EA Trax play mode"))
+               .with_choices({{"sequential", "Sequential"}, {"random", "Random"}}));
+    preset(game_key(model.add("sound", Kind::Text, kSongsKey, "EA Trax songs")))
+        .with_help("Song number and off, menu, race or all, in play order. Easier in the game: OPTIONS, EA GAMES TRAX.")
+        .with_check([](const re::launcher::Model&, const std::string& value) {
+            SongList list;
+            return parse_songs(value, list) ? "" : "Needs all 26 songs once, each with off, menu, race or all.";
+        });
 }
 
 // Each action has two keys (captured) and one input of a wheel or gamepad, all three in one key of nfsu.ini.

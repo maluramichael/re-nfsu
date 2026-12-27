@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "config/bindings.h"
+#include "core/song_list.h"
 
 namespace nfsu {
 
@@ -38,6 +39,7 @@ struct GameOptions {
     bool hud_lap_info = true;
     // Display "Rearview Mirror" [0x7588c4]: off in the original until the player switches it on.
     bool hud_mirror = false;
+    SongList songs;  // EA GAMES TRAX, keys trax_play and kSongsKey
     ControlBindings bindings = default_bindings();
     // Taste des internen Menüs (docs/module-menu.md), kein Teil der Belegung des Originals; Vorgabe F10 (0x79).
     ActionBinding menu_key{{0x79, 0}, {}};
@@ -45,6 +47,9 @@ struct GameOptions {
     // Stellung eines Reglers 0..1. Wirksam ist Gesamtregler mal Regler (0x5a4d13), das rechnet der Mischer.
     float slider(VolumeKind kind) const { return float(volume[static_cast<size_t>(kind)]) / kVolumeSteps; }
 };
+
+// Songs in play order with their switch (core/song_list.h). Not an option field: it has no list of choices.
+constexpr const char* kSongsKey = "trax_songs";
 
 struct OptionField {
     const char* key;      // Schlüssel in nfsu.ini

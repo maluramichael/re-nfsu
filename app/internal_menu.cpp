@@ -111,6 +111,7 @@ void InternalMenu::close() {
 void InternalMenu::apply(const std::vector<int>& before) {
     menu_.save(settings_store(ctx_.settings));
     ctx_.audio.set_volumes(ctx_.settings.options);
+    ctx_.audio.set_songs(ctx_.settings.options.songs);
     ctx_.display.request(ctx_.settings.display);
     if (!ctx_.display.may_capture_mouse()) return;  // automatischer Lauf: nichts schreiben
     Settings file;

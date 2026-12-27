@@ -1,42 +1,63 @@
 #include "audio/playlist.h"
 
-#include <algorithm>
-
 namespace nfsu::audio {
 
-MusicPlaylist::MusicPlaylist() {
-    for (int k = 0; k < kSongCount; ++k)
-        entries_[static_cast<size_t>(k)] = {k, k < kFirstMenuSong ? SongMode::Race : SongMode::Menu};
+bool MusicPlaylist::plays(SongMode mode, MusicContext context) {
+    const SongMode bit = context == MusicContext::Menu ? SongMode::Menu : SongMode::Race;
+    return (static_cast<unsigned>(mode) & static_cast<unsigned>(bit)) != 0;
+}
+
+void MusicPlaylist::fill(MusicContext context) {
+    uint32_t& left = left_[static_cast<int>(context)];
+    left = 0;
+    for (const SongEntry& e : list_.entries)
+        if (plays(e.mode, context)) left |= 1u << e.song;
+}
+
+void MusicPlaylist::fill() {
+    fill(MusicContext::Menu);
+    fill(MusicContext::Race);
+}
+
+void MusicPlaylist::set_list(const SongList& list) {
+    if (list == list_) return;
+    list_ = list;
+    fill();
 }
 
 SongMode MusicPlaylist::mode(int song) const {
-    for (const PlaylistEntry& e : entries_)
+    for (const SongEntry& e : list_.entries)
         if (e.song == song) return e.mode;
     return SongMode::Off;
 }
 
-void MusicPlaylist::set_mode(int song, SongMode mode) {
-    for (PlaylistEntry& e : entries_)
-        if (e.song == song) e.mode = mode;
-}
-
-void MusicPlaylist::move(int from, int to) {
-    if (from < 0 || from >= kSongCount || to < 0 || to >= kSongCount || from == to) return;
-    const auto at = entries_.begin();
-    if (from < to)
-        std::rotate(at + from, at + from + 1, at + to + 1);
-    else
-        std::rotate(at + to, at + from, at + from + 1);
-}
-
 int MusicPlaylist::next(MusicContext context) {
-    const uint8_t bit = static_cast<uint8_t>(context == MusicContext::Menu ? SongMode::Menu : SongMode::Race);
+    uint32_t& left = left_[static_cast<int>(context)];
+    if (left == 0) fill(context);
+    if (left == 0) return -1;
+    if (list_.random) return next_random(context);
     for (int tries = 0; tries < kSongCount; ++tries) {
-        const PlaylistEntry& e = entries_[static_cast<size_t>(position_)];
+        const int song = list_.entries[static_cast<size_t>(position_)].song;
         position_ = (position_ + 1) % kSongCount;
-        if (static_cast<uint8_t>(e.mode) & bit) return e.song;
+        if ((left & (1u << song)) == 0) continue;
+        left &= ~(1u << song);
+        return song;
     }
     return -1;
+}
+
+int MusicPlaylist::next_random(MusicContext context) {
+    uint32_t& left = left_[static_cast<int>(context)];
+    random_ ^= random_ << 13;  // xorshift
+    random_ ^= random_ >> 17;
+    random_ ^= random_ << 5;
+    int count = 0;
+    for (uint32_t m = left; m != 0; m &= m - 1) ++count;
+    int skip = static_cast<int>(random_ % static_cast<uint32_t>(count));
+    int song = 0;
+    while ((left & (1u << song)) == 0 || skip-- > 0) ++song;
+    left &= ~(1u << song);
+    return song;
 }
 
 }  // namespace nfsu::audio

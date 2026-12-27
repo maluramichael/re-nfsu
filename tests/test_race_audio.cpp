@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../app/race_sound_input.h"
@@ -18,6 +19,7 @@
 #include "audio/sfx_player.h"
 #include "audio/wav.h"
 #include "check.h"
+#include "config/settings.h"
 #include "core/file.h"
 #include "frontend/front_end_flow.h"
 #include "game/race_simulation.h"
@@ -95,22 +97,90 @@ NFSU_TEST(audio_playlist) {
     check(p.next(MusicContext::Menu) == 19 && p.next(MusicContext::Menu) == 20, "EA Trax: Menü der Reihe nach");
     check(p.next(MusicContext::Race) == 0 && p.next(MusicContext::Race) == 1,
           "EA Trax: Rennen ab der gemerkten Stelle, hinter dem Ende wieder vorn");
-    p.set_mode(2, SongMode::Off);
-    p.set_mode(3, SongMode::Menu);
+    SongList list;
+    list.entries[2].mode = SongMode::Off;
+    list.entries[3].mode = SongMode::Menu;
+    list.entries[5].mode = SongMode::All;
+    p.set_list(list);
     check(p.next(MusicContext::Race) == 4, "EA Trax: aus und nur Menü werden im Rennen übersprungen");
-    p.set_mode(5, SongMode::All);
     check(p.next(MusicContext::Menu) == 5, "EA Trax: All läuft an beiden Orten");
 
     MusicPlaylist order;
-    order.move(3, 0);
-    check(order.entry(0).song == 3 && order.entry(1).song == 0 && order.entry(3).song == 2 && order.entry(4).song == 4,
-          "EA Trax: Lied nach vorn schieben");
-    order.move(0, 3);
-    check(order.entry(0).song == 0 && order.entry(3).song == 3, "EA Trax: und zurück");
+    SongList moved;
+    std::swap(moved.entries[0], moved.entries[3]);
+    order.set_list(moved);
+    check(order.next(MusicContext::Race) == 3 && order.next(MusicContext::Race) == 1, "EA Trax: eigene Reihenfolge");
+    order.previewed(7);
+    check(order.next(MusicContext::Race) == 8, "EA Trax: nach dem Probehören geht es dahinter weiter");
 
     MusicPlaylist silent;
-    for (int s = 0; s < kSongCount; ++s) silent.set_mode(s, SongMode::Off);
+    SongList off;
+    for (SongEntry& e : off.entries) e.mode = SongMode::Off;
+    silent.set_list(off);
     check(silent.next(MusicContext::Race) == -1, "EA Trax: alles aus, keine Musik");
+    off.random = true;
+    silent.set_list(off);
+    check(silent.next(MusicContext::Menu) == -1, "EA Trax: alles aus, auch zufällig keine Musik");
+}
+
+// Every song that is on plays once per round, in both play modes; random mixes the order.
+NFSU_TEST(audio_playlist_rounds) {
+    for (const bool random : {false, true}) {
+        const std::string name = random ? "random" : "sequential";
+        SongList list;
+        list.random = random;
+        list.entries[4].mode = SongMode::Off;
+        MusicPlaylist p(12345);
+        p.set_list(list);
+        std::vector<int> rounds[2];
+        for (std::vector<int>& round : rounds)
+            for (int k = 0; k < kFirstMenuSong - 1; ++k) round.push_back(p.next(MusicContext::Race));
+        for (std::vector<int> round : rounds) {
+            const bool in_order = std::is_sorted(round.begin(), round.end());
+            check(in_order != random, name + ": order of the round");
+            std::sort(round.begin(), round.end());
+            check(std::adjacent_find(round.begin(), round.end()) == round.end(), name + ": no song twice in a round");
+            check(std::find(round.begin(), round.end(), 4) == round.end() && round.back() < kFirstMenuSong,
+                  name + ": only songs that are on in the race");
+        }
+        check((rounds[0] != rounds[1]) == random, name + ": second round");
+    }
+}
+
+// What the player sets survives a restart: written to nfsu.ini, read again, and the song is not played.
+NFSU_TEST(audio_playlist_saved) {
+    Settings before;
+    SongList& songs = before.options.songs;
+    songs.random = true;
+    std::swap(songs.entries[0], songs.entries[1]);
+    songs.entries[0].mode = SongMode::Off;   // song 1, a race song
+    songs.entries[19].mode = SongMode::Off;  // song 19, the first menu song
+    songs.entries[25].mode = SongMode::All;
+    const std::string text = format_settings(before);
+    Settings after;
+    parse_settings(text, after);
+    check(after.options.songs == songs && !(after.options.songs == SongList()), "order, switches and play mode return");
+    check(format_settings(after, text) == text, "written again it is the same file");
+
+    for (const bool random : {false, true}) {
+        after.options.songs.random = random;
+        MusicPlaylist p;
+        p.set_list(after.options.songs);
+        bool heard = false;
+        for (int k = 0; k < 200; ++k)
+            heard = heard || p.next(MusicContext::Race) == 1 || p.next(MusicContext::Menu) == 19;
+        check(!heard, "songs that are off are not played after a restart");
+    }
+
+    // A damaged line must not lose a song: the default stays.
+    const std::string good = format_songs(SongList());
+    const std::string bad[] = {"", "1 race", good + ", 1 race", "2" + good.substr(1), "1 loud" + good.substr(6),
+                               "27" + good.substr(1)};
+    for (const std::string& line : bad) {
+        Settings s;
+        parse_settings("trax_songs = " + line + "\n", s);
+        check(s.options.songs == SongList(), "damaged song list is refused: " + line);
+    }
 }
 
 NFSU_TEST(audio_music_player) {
@@ -134,12 +204,22 @@ NFSU_TEST(audio_music_player) {
     check(player.song() == 0, "Musik: im Rennen die Rennliste");
     player.preview(7);
     check(player.song() == 7, "Musik: Probehören");
+    SongList songs;
+    songs.entries[9].mode = SongMode::Off;
+    list.set_list(songs);
+    player.preview(9);
+    check(player.song() == -1, "Musik: ein abgeschaltetes Lied bleibt beim Probehören still");
+    player.preview(7);
+    player.end_preview();
+    check(player.song() == 8, "Musik: nach dem Bildschirm geht die Liste weiter");
+    player.end_preview();
+    check(player.song() == 8 && started.size() == 6, "Musik: ohne Probehören läuft das Lied weiter");
     mixer.set_group_volume(SoundGroup::Music, 0);
     mixer.render(out.data(), 100);
     check(out[150] == 0, "Musik: hängt am Musikregler");
     player.stop();
     player.update();
-    check(player.song() == -1 && started.size() == 4, "Musik: nach stop kein Nachrücken");
+    check(player.song() == -1 && started.size() == 6, "Musik: nach stop kein Nachrücken");
 }
 
 NFSU_TEST(audio_race_tyres) {

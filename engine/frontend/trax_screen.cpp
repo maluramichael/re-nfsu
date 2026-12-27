@@ -1,0 +1,118 @@
+#include "frontend/trax_screen.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <utility>
+
+#include "frontend/feng_hash.h"
+#include "frontend/feng_text.h"
+
+namespace nfsu::frontend {
+namespace {
+
+constexpr int kRows = 4;
+constexpr uint32_t kSequential = 0x0197392b, kRandom = 0x1a4e8ad1;
+constexpr uint32_t kModeLabels[] = {0x9cce9f86, 0x36a174a0, 0x36a42006, 0x9cce64c4};  // Off, Menu, Race, All
+
+// The texts of a row; album is the fourth column of the song table, which this engine does not carry.
+constexpr const char* kRowTexts[] = {"ArtistName_DATA_0", "TrackTitle_DATA_0", "AlbumTitle_DATA_0", "ToggleOnOff_0"};
+
+std::string row_name(const char* prefix, int row) {
+    return prefix + std::to_string(row + 1);
+}
+
+void run(PackagePlayer& player, const std::string& object, const char* script) {
+    const int o = find_named(player, object);
+    if (o >= 0) player.run_script(o, feng_hash(script));
+}
+
+}  // namespace
+
+void TraxScreen::open(PackagePlayer& player, const LanguageTable& language, const SongList& list) {
+    selected_ = top_ = 0;
+    grabbed_ = false;
+    // Texts of the console's help line and of its shoulder buttons.
+    for (const char* n : {"HelpIcon", "help", "ConduitMdITC_TT14i", "arrow6", "arrow7", "White16x20", "White16x21"})
+        show_named(player, n, false);
+    for (const char* n : {"JOYEVENT", "R_L_TRIGGERS", "TrackTitle_DATA_06"}) hide_prefixed(player, n);
+    show(player, language, list);
+    light(player, 0, true);
+}
+
+void TraxScreen::show(PackagePlayer& player, const LanguageTable& language, const SongList& list) const {
+    const int mode = find_named(player, "TrackMode_Type");
+    if (mode >= 0) player.set_label(mode, list.random ? kRandom : kSequential);
+    for (int row = 0; row < kRows; ++row) {
+        const SongEntry& e = list.entries[size_t(top_ + row)];
+        const SongText text = size_t(e.song) < songs_.size() ? songs_[size_t(e.song)] : SongText{};
+        char number[8];
+        std::snprintf(number, sizeof(number), "%02d", top_ + row + 1);
+        set_named_text(player, row_name("TrackNumber_DATA_0", row), std::string(number));
+        set_named_text(player, row_name("ArtistName_DATA_0", row), text.artist);
+        set_named_text(player, row_name("TrackTitle_DATA_0", row), text.title);
+        set_named_text(player, row_name("AlbumTitle_DATA_0", row), std::string());
+        set_named_text(player, row_name("ToggleOnOff_0", row),
+                       language_text(language, kModeLabels[size_t(e.mode)], u""));
+    }
+}
+
+void TraxScreen::run_row(PackagePlayer& player, int row, const char* script) const {
+    for (const char* n : kRowTexts) run(player, row_name(n, row), script);
+}
+
+void TraxScreen::light(PackagePlayer& player, int row, bool on) const {
+    const char* script = on ? "HighLight" : "UnHighLight";
+    run_row(player, row, script);
+    for (const char* n : {"TrackNumber_DATA_0", "trax_backing_0"}) run(player, row_name(n, row), script);
+}
+
+// One place up or down, no wrap (0x4f9060); a grabbed song goes along. true: the order has changed.
+bool TraxScreen::step(int delta, PackagePlayer& player, SongList& list) {
+    run(player, delta < 0 ? "UP_scrolling_arrow" : "DOWN_scrolling_arrow", "pressed");
+    const int to = std::clamp(selected_ + delta, 0, kSongCount - 1);
+    const bool held = std::exchange(grabbed_, false);
+    if (to == selected_) {
+        if (held) light(player, selected_ - top_, true);
+        return false;
+    }
+    if (held) std::swap(list.entries[size_t(selected_)], list.entries[size_t(to)]);
+    light(player, selected_ - top_, false);
+    selected_ = to;
+    top_ = std::clamp(top_, selected_ - kRows + 1, selected_);
+    light(player, selected_ - top_, true);
+    if (held) run_row(player, selected_ - top_, "Release");
+    return held;
+}
+
+bool TraxScreen::press(MenuKey key, PackagePlayer& player, const LanguageTable& language, SongList& list) {
+    bool changed = false;
+    switch (key) {
+        case MenuKey::Up:
+        case MenuKey::Down:
+            changed = step(key == MenuKey::Up ? -1 : 1, player, list);
+            break;
+        case MenuKey::Left:
+        case MenuKey::Right: {
+            SongMode& mode = list.entries[size_t(selected_)].mode;
+            mode = SongMode((int(mode) + (key == MenuKey::Left ? 3 : 1)) % 4);
+            changed = true;
+            break;
+        }
+        case MenuKey::Accept:
+            list.random = !list.random;
+            changed = true;
+            break;
+        case MenuKey::Customize:
+            grabbed_ = !grabbed_;
+            run_row(player, selected_ - top_, grabbed_ ? "Grab" : "Release");
+            break;
+        case MenuKey::Back:
+        case MenuKey::Delete:
+        case MenuKey::Quit:
+            return false;
+    }
+    show(player, language, list);
+    return changed;
+}
+
+}  // namespace nfsu::frontend

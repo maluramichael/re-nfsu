@@ -54,6 +54,7 @@ const std::vector<OptionField>& option_fields() {
         {"volume_sfx", "Sound effects volume", NFSU_VOLUMES},
         {"volume_car", "Car volume", NFSU_VOLUMES},
         {"volume_tire", "Tire volume", NFSU_VOLUMES},
+        {"trax_play", "EA Trax play mode", "sequential|random"},
         {"transmission", "Transmission", "auto|manual"},
         {"speed_units", "Speedometer units", "kmh|mph"},
         {"track_map", "Track map", "3d|2d|off"},
@@ -121,6 +122,8 @@ std::string option_value(const GameOptions& o, const std::string& key) {
     for (const BindingKey& b : kBindingKeys)
         if (key == b.key) return format_binding(o.bindings[b.action]);
     if (key == "bind_menu") return format_binding(o.menu_key);
+    if (key == "trax_play") return o.songs.random ? "random" : "sequential";
+    if (key == kSongsKey) return format_songs(o.songs);
     if (key == "transmission") return o.manual_transmission ? "manual" : "auto";
     if (key == "speed_units") return o.speed_in_mph ? "mph" : "kmh";
     if (key == "track_map")
@@ -133,6 +136,7 @@ std::string option_value(const GameOptions& o, const std::string& key) {
 }
 
 bool set_option(GameOptions& o, const std::string& key, const std::string& value) {
+    if (key == kSongsKey) return parse_songs(value, o.songs);
     const OptionField* field = find_option_field(key);
     if (!field) return false;
     if (!*field->choices) {
@@ -144,6 +148,7 @@ bool set_option(GameOptions& o, const std::string& key, const std::string& value
     if (!one_of(field->choices, value)) return false;
     for (size_t i = 0; i < kVolumeCount; ++i)
         if (key == kVolumeKeys[i]) o.volume[i] = std::atoi(value.c_str());
+    if (key == "trax_play") o.songs.random = value == "random";
     if (key == "transmission") o.manual_transmission = value == "manual";
     if (key == "speed_units") o.speed_in_mph = value == "mph";
     if (key == "track_map")

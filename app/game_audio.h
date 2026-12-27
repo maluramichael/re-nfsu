@@ -50,9 +50,10 @@ public:
     void set_volume(audio::SoundGroup group, float volume);
     float volume(audio::SoundGroup group) const { return volumes_[static_cast<int>(group)]; }
 
-    // EA Trax: Schalter und Reihenfolge je Lied (Optionsmenü), auch ohne Tongerät.
-    audio::MusicPlaylist& playlist() { return playlist_; }
+    // EA Trax: Schalter, Reihenfolge und Abspielart (Optionsmenü), auch ohne Tongerät.
+    void set_songs(const SongList& songs) { playlist_.set_list(songs); }
     void preview_song(int song);
+    void end_preview();
 
     // Je Bild: nächstes Lied, wenn eines zu Ende ist.
     void update();

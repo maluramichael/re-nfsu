@@ -111,9 +111,30 @@ Aus Speed.exe (Adressen der eigenen Exe; Caliko06 `sound.md` Abschnitt 3 nennt u
 | Liedwahl: von der gemerkten Stelle der Reihe nach, abgeschaltete überspringen, nach 26 Versuchen keine Musik; `[0x77a910] == 3` nimmt die Menümaske | 0x53c3a0, 0x53cbd0 |
 | Sonderfall 99: ein gewähltes Lied (Probehören) | 0x53c58c |
 
-Nachbau: `MusicPlaylist` mit einer gemeinsamen Stelle für Menü und Rennen (Annahme), `MusicPlayer` spielt ein Lied ohne Schleife und holt danach das nächste. Beim Ortswechsel kommt das nächste Lied des neuen Orts; ein Neustart des Rennens behält das laufende. Das Optionsmenü kann je Lied den Schalter setzen (`GameAudio::playlist().set_mode`), die Reihenfolge ändern (`move`) und probehören (`preview_song`). Gespeichert wird die Wahl noch nicht.
+### Play rounds, play mode and the screen
 
-**Titel und Interpret (V, Karte 3524).** `audio/song_titles` hält die ersten zwei Spalten der Liedtabelle 0x6f4d08 (26 Einträge {Titel, Interpret, Album, "IG"/"FE"}, gelesen von 0x51c7b0). Die Titel tragen die Anführungszeichen aus der Exe. Die Sprachdateien nennen die Lieder nur im Abspann, ohne Liednummer und teils anders geschrieben ("Two - Lane Blacktop"). Album und der EA-Trax-Bildschirm (0x4d5be0) sind nicht nachgebaut.
+Read in Speed.exe 1.4 (US); there the list lies at 0x758b58 and the masks at 0x758930 (menu) and 0x758934 (race).
+
+| Fact | Address |
+|---|---|
+| A song that starts leaves its mask, an empty mask is built again: every song that is on plays once per round | 0x53cbd0, 0x53cc6c, 0x53ccba |
+| Play mode 0 SEQUENTIAL, 1 RANDOM, starts at 0 | 0x75892c, 0x520500 |
+| Random choice from the same masks | 0x539847, 0x539dd0 |
+| Listening to a song: the place goes on behind its number, a song in neither mask stays silent | 0x53bee0, 0x53c619, 0x53c6c1 |
+| EATraxScreen: constructor, set-up of the four rows, keys | 0x4d4b10, 0x4d5970, 0x4d5420 |
+| Left and right: Off, Menu, Race, All, wrapping, masks built again | 0x4d5580 |
+| Up and down: other song without wrap, it is played at once | 0x4d56a0, 0x4d5da0 |
+| Grab a song, put it down, move it by one place | 0x4d5d80, 0x4d5df0, 0x4d5790 |
+| Switch between SEQUENTIAL and RANDOM (shoulder buttons or mouse) | 0x4d5910 |
+| Back to OPTIONS, the music starts again from the list | 0x4d54bd, 0x4d4a20 |
+
+`core/song_list` holds the choice (order, switches, play mode), `audio/playlist` picks the songs, `frontend/trax_screen` shows `EA_TRAX_Jukebox.fng`: arrows as above, C grabs a song (the next arrow moves it one place), Enter changes the play mode. `nfsu.ini` keeps it in `trax_songs` (all 26 songs in play order, `1 race, 2 off, ...`, a damaged line is ignored) and `trax_play` (`sequential` or `random`); the launcher shows both on its Sound page.
+
+Changing the place plays the next song of the new place, restarting a race keeps the running song. Tests: `audio_playlist`, `audio_playlist_rounds`, `audio_playlist_saved`, `audio_music_player`, `options_trax_screen`.
+
+Assumptions: that RANDOM leads to the random choice above (the branch from the switch to it was not found), one place shared by menu and race, Enter for the play mode. Different from the original: a song already heard in this round can still be listened to. Missing: the album line, the mouse on this screen, the variants of the package for the radio brand.
+
+**Titel und Interpret (V, Karte 3524).** `audio/song_titles` hält die ersten zwei Spalten der Liedtabelle 0x6f4d08 (26 Einträge {Titel, Interpret, Album, "IG"/"FE"}, gelesen von 0x51c7b0). Die Titel tragen die Anführungszeichen aus der Exe. Die Sprachdateien nennen die Lieder nur im Abspann, ohne Liednummer und teils anders geschrieben ("Two - Lane Blacktop"). Das Album ist nicht übernommen.
 
 **Einblendung.** Beginnt im Menü oder Rennen ein Lied, zeigt `frontend/song_chyron` Titel und Interpret auf `Chyron.fng` (GLOBALB.BUN): 5,2 s, dann Skript "Hide" und nach 1 s weg (0x4d74c0, 0x6b6adc, 0x6b6ae0). Das Feld für das Album bleibt leer. Ohne Ton (`-mute`, Hintergrundmodus) läuft kein Lied, also erscheint nichts. Die Varianten `Chyron_alpine/kenwood/audiobahn.fng` (Wahl des Radios, 0x4d76a0) fehlen.
 
@@ -165,7 +186,6 @@ Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_origin
 - Angehört hat noch niemand etwas davon; die Annahmen oben sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
 - Motorklang ist nur eine Schleife mit Tonhöhe. Das Spiel mischt vier Stimmketten über Kurven aus dem Patch-Modul (sound.md Abschnitt 5, Bedeutung I).
 - Nicht gebaut: Fahrbahnrauschen (`ROADNOISE_00`), Turbo, Auspuffknallen (`Sparkchatter`), Umgebung, Töne der anderen Autos mit Lage im Raum, eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
-- Die Wahl der EA-Trax-Schalter wird noch nicht in `nfsu.ini` gespeichert, den EA-Trax-Bildschirm unter OPTIONS gibt es noch nicht.
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.

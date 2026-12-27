@@ -12,7 +12,7 @@ namespace {
 
 // Die neun Knöpfe der Rubrikenwahl von oben nach unten mit ihrer Beschreibung (GetBlurbHashFromName 0x4d44d0) und
 // der Rubrik (OptionsSelectorScreen::NotificationMessage 0x4d4610). CREDITS führt zu Credits.fng
-// (credits_screen.h); EA Trax, Speichern/Laden und Trailer gibt es noch nicht.
+// (credits_screen.h); EA Trax hat einen eigenen (trax_screen.h); Speichern/Laden und Trailer gibt es noch nicht.
 struct Entry {
     const char* object;
     uint32_t blurb;
@@ -107,6 +107,7 @@ OptionsChanges OptionsScreens::take_changes() {
 
 const char* OptionsScreens::package(Screen screen) const {
     if (screen == Screen::Options) return race_ ? "MU_PauseOptionsSelector.fng" : "MU_OptionsSelector_PC.fng";
+    if (screen == Screen::OptionsTrax) return TraxScreen::kPackage;
     if (screen == Screen::OptionsList) return race_ ? "MU_PauseOptions_PC.fng" : "MU_Options_PC.fng";
     return joypad_ ? "PC_joypad_config.fng" : "PC_keyboard_config.fng";
 }
@@ -116,7 +117,10 @@ void OptionsScreens::setup(Screen screen, PackagePlayer& player, const LanguageT
         setup_selector(player);
     else if (screen == Screen::OptionsList)
         setup_list(player, language);
-    else
+    else if (screen == Screen::OptionsTrax) {
+        trax_.open(player, language, settings().options.songs);
+        changes_.preview = settings().options.songs.entries[0].song;
+    } else
         setup_controls(player), show_controls(player);
 }
 
@@ -124,7 +128,21 @@ std::optional<Screen> OptionsScreens::press(Screen screen, MenuKey key, PackageP
                                             const LanguageTable& language) {
     if (screen == Screen::Options) return press_selector(key, player);
     if (screen == Screen::OptionsList) return press_list(key, player, language);
+    if (screen == Screen::OptionsTrax) return press_trax(key, player, language);
     return press_controls(key, player);
+}
+
+std::optional<Screen> OptionsScreens::press_trax(MenuKey key, PackagePlayer& player, const LanguageTable& language) {
+    SongList& songs = settings().options.songs;
+    if (key == MenuKey::Back) {
+        changes_.save = changes_.songs = changes_.preview_end = true;
+        changes_.preview.reset();
+        return Screen::Options;
+    }
+    if (trax_.press(key, player, language, songs)) changes_.save = changes_.songs = true;
+    if (key == MenuKey::Up || key == MenuKey::Down)
+        changes_.preview = songs.entries[size_t(trax_.selected())].song;
+    return std::nullopt;
 }
 
 // ---- Rubrikenwahl ----
@@ -172,6 +190,8 @@ std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer&
     } else if (key == MenuKey::Accept) {
         if (!race_ && std::string(kEntries[selected_].object) == "Credits") {
             return Screen::Credits;
+        } else if (!race_ && std::string(kEntries[selected_].object) == "EATrax") {
+            return Screen::OptionsTrax;
         } else if (!race_ && kEntries[selected_].category < 0) {
             dialog_ = kFeatureDisabledText;
         } else {

@@ -22,8 +22,10 @@ public:
 
     // Ort betreten: läuft schon ein Lied dieses Orts, bleibt es, sonst kommt das nächste der Liste.
     void enter(MusicContext context, float volume);
-    // Probehören: genau dieses Lied, danach geht es mit der Liste weiter.
+    // Probehören: genau dieses Lied, danach geht es mit der Liste weiter. A song that is off stays silent (0x53c619).
     void preview(int song);
+    // Leaving the EA Trax screen: on with the list (0x4d4a20).
+    void end_preview();
     // Je Bild: ist das Lied zu Ende, startet das nächste.
     void update();
     void stop();
@@ -40,6 +42,7 @@ private:
     MusicContext context_ = MusicContext::Menu;
     float volume_ = 1.0f;
     int song_ = -1;
+    bool previewing_ = false;
 };
 
 }  // namespace nfsu::audio

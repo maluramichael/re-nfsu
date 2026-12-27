@@ -17,6 +17,7 @@
 #include "frontend/language.h"
 #include "frontend/menu_key.h"
 #include "frontend/screen.h"
+#include "frontend/trax_screen.h"
 
 namespace nfsu::frontend {
 
@@ -33,6 +34,9 @@ struct OptionsChanges {
     bool audio = false;    // Lautstärken sofort übernehmen
     bool display = false;  // Fenster und Oberfläche neu einstellen (beim Verlassen der Grafik)
     bool save = false;     // Einstellungen des Menüs in nfsu.ini schreiben (nach jeder Änderung)
+    bool songs = false;    // hand the song list to the music
+    std::optional<int> preview;  // EA Trax: play this song now
+    bool preview_end = false;    // EA Trax left: on with the list
 };
 
 class OptionsScreens {
@@ -65,6 +69,9 @@ public:
     void capture_key(int virtual_key, PackagePlayer& player);
     void capture_joy(const JoyInput& input, PackagePlayer& player);
     void cancel_capture(PackagePlayer& player);
+
+    TraxScreen& trax() { return trax_; }
+    const TraxScreen& trax() const { return trax_; }
 
     int selected_row() const { return row_; }
 
@@ -115,6 +122,7 @@ private:
     void show_controls(PackagePlayer& player);
     std::optional<Screen> press_selector(MenuKey key, PackagePlayer& player);
     std::optional<Screen> press_list(MenuKey key, PackagePlayer& player, const LanguageTable& language);
+    std::optional<Screen> press_trax(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     std::optional<Screen> press_controls(MenuKey key, PackagePlayer& player);
 
     Settings own_;
@@ -128,6 +136,7 @@ private:
     bool race_ = false, drag_ = false, mirror_row_ = false;
     std::optional<uint32_t> dialog_;
     OptionsChanges changes_;
+    TraxScreen trax_;
 };
 
 }  // namespace nfsu::frontend

@@ -5,13 +5,13 @@
 #include <string>
 
 #include "audio/race_sounds.h"
+#include "core/song_list.h"
 
 namespace nfsu::audio {
 
 // Musik: 27 Ströme. Strom 0 (30 s) gehört zu keinem Lied; Lied k (0..25) ist Strom k + 1 (0x53c3a0).
 // Laut Liedtabelle 0x6f4d08 sind Lieder 0..18 für das Rennen ("IG"), 19..25 für die Menüs ("FE").
-constexpr int kSongCount = 26;
-constexpr int kFirstMenuSong = 19;
+// Anzahl und Grenze: core/song_list.h.
 constexpr int song_stream_index(int song) {
     return song + 1;
 }

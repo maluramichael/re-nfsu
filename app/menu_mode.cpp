@@ -42,6 +42,9 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
         else if (request.career_return)
             menu_.flow().open_underground_menu();
     }
+    std::vector<frontend::SongText> songs;
+    for (int k = 0; k < kSongCount; ++k) songs.push_back({audio::song_info(k).title, audio::song_info(k).artist});
+    menu_.flow().set_songs(std::move(songs));
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
 }
@@ -165,6 +168,9 @@ void MenuMode::speak() {
 void MenuMode::update_options() {
     const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
     if (changes.audio) ctx_.audio.set_volumes(ctx_.settings.options);
+    if (changes.songs) ctx_.audio.set_songs(ctx_.settings.options.songs);
+    if (changes.preview) ctx_.audio.preview_song(*changes.preview);
+    if (changes.preview_end) ctx_.audio.end_preview();
     if (changes.display) ctx_.display.request(ctx_.settings.display);
     if (changes.save) ctx_.display.save_options(ctx_.settings.options);
 }

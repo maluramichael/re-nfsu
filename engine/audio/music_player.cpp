@@ -20,7 +20,13 @@ void MusicPlayer::enter(MusicContext context, float volume) {
 }
 
 void MusicPlayer::preview(int song) {
-    start(song);
+    playlist_.previewed(song);
+    start(playlist_.mode(song) == SongMode::Off ? -1 : song);
+    previewing_ = true;
+}
+
+void MusicPlayer::end_preview() {
+    if (previewing_) start(playlist_.next(context_));
 }
 
 void MusicPlayer::update() {
@@ -31,6 +37,7 @@ void MusicPlayer::stop() {
     if (voice_) voice_->stop();
     voice_.reset();
     song_ = -1;
+    previewing_ = false;
 }
 
 void MusicPlayer::start(int song) {

@@ -980,6 +980,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::Options:
         case Screen::OptionsList:
         case Screen::OptionsControls:
+        case Screen::OptionsTrax:
         case Screen::Profile:
         case Screen::Credits:
         case Screen::UgExplained:

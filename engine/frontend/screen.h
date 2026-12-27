@@ -25,6 +25,7 @@ enum class Screen {
     Options,
     OptionsList,
     OptionsControls,
+    OptionsTrax,  // EA GAMES TRAX (trax_screen.h)
     RideSelect,  // CUSTOMIZE RIDE: Autowahl (MU_MainMenuCarCustomize)
     Garage,      // Optik und Knoten der Garage (garage_screens.h)
     Profile,     // USER PROFILE vor dem Hauptmenü (profile_screens.h)
@@ -34,11 +35,10 @@ enum class Screen {
 
 // Name für Logzeilen.
 inline const char* screen_name(Screen s) {
-    static const char* const kNames[] = {"MainMenu", "ModeSelect",  "TrackSelect", "CarSelect",       "Tuning",
-                                         "UgMenu",   "UgMap",       "UgBriefing",  "UgShop",          "UgRank",
-                                         "UgStats",  "UgExplained", "UgChooseCar", "UgMagazine",      "UgMagazineList",
-                                         "UgCover",  "Options",     "OptionsList", "OptionsControls", "RideSelect",
-                                         "Garage",   "Profile",     "Credits",     "UgReward"};
+    static const char* const kNames[] = {
+        "MainMenu", "ModeSelect", "TrackSelect", "CarSelect", "Tuning", "UgMenu", "UgMap", "UgBriefing", "UgShop",
+        "UgRank", "UgStats", "UgExplained", "UgChooseCar", "UgMagazine", "UgMagazineList", "UgCover", "Options",
+        "OptionsList", "OptionsControls", "OptionsTrax", "RideSelect", "Garage", "Profile", "Credits", "UgReward"};
     return kNames[static_cast<int>(s)];
 }
 
@@ -47,7 +47,8 @@ inline bool is_career_screen(Screen s) {
 }
 
 inline bool is_options_screen(Screen s) {
-    return s == Screen::Options || s == Screen::OptionsList || s == Screen::OptionsControls;
+    return s == Screen::Options || s == Screen::OptionsList || s == Screen::OptionsControls ||
+           s == Screen::OptionsTrax;
 }
 
 }  // namespace nfsu::frontend

@@ -36,7 +36,7 @@ std::unique_ptr<audio::SpeechPlayer> open_speech(audio::Mixer& mixer, const std:
 }  // namespace
 
 GameAudio::GameAudio(HWND window, const std::string& data_dir, const std::string& language, AudioMode mode)
-    : data_dir_(data_dir) {
+    : data_dir_(data_dir), playlist_(uint32_t(std::time(nullptr))) {
     if (mode.mute) {
         log_line("Ton: abgeschaltet (-mute)");
         return;
@@ -91,6 +91,10 @@ void GameAudio::set_volumes(const GameOptions& options) {
 
 void GameAudio::preview_song(int song) {
     if (music_) music_->preview(song);
+}
+
+void GameAudio::end_preview() {
+    if (music_) music_->end_preview();
 }
 
 void GameAudio::update() {

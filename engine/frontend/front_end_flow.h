@@ -156,6 +156,7 @@ public:
     // OPTIONS (options_screens.h). settings gehört dem Aufrufer.
     void set_settings(Settings* settings) { options_.set_settings(settings); }
     OptionsChanges take_option_changes() { return options_.take_changes(); }
+    void set_songs(std::vector<SongText> songs) { options_.trax().set_songs(std::move(songs)); }
     const OptionsScreens& options() const { return options_; }
     // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }

@@ -426,14 +426,14 @@ NFSU_TEST(audio_device_live) {
 NFSU_TEST(audio_song_titles) {
     using audio::song_info;
     int titled = 0;
-    for (int song = 0; song < audio::kSongCount; ++song) {
+    for (int song = 0; song < kSongCount; ++song) {
         const std::string title = song_info(song).title;
         titled += title.size() > 2 && title.front() == '"' && title.back() == '"' && *song_info(song).artist != 0;
     }
     check(titled == 26, "26 Lieder mit Titel in Anführungszeichen und Interpret");
     check(std::string(song_info(0).artist) == "Overseer" && std::string(song_info(0).title) == "\"Doomsday\"",
           "Lied 0: Overseer, Doomsday");
-    check(std::string(song_info(audio::kFirstMenuSong).title) == "\"Get Low\"",
+    check(std::string(song_info(kFirstMenuSong).title) == "\"Get Low\"",
           "erstes Menülied (\"FE\" in der Tabelle): Get Low");
     check(std::string(song_info(25).artist) == "T.I." && *song_info(26).title == 0 && *song_info(-1).artist == 0,
           "letztes Lied 25, außerhalb leer");
