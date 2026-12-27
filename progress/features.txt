@@ -51,7 +51,6 @@ Interface | Menu details: disclaimer screen, kerning, race map icons, locked car
 Interface | Movie subtitles, drag and drift explainer movies | -
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
-Race | Contact search with the collision hulls of the cars | collision_hull_overlap,collision_car_shapes
 Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,chase_camera_follow
 Race | Circuit, sprint, knockout and lap counting | race_laps_closed_1001,race_sprint_synthetic,race_ranking_1001,race_sim_1001_circuit,race_sim_1102_sprint
 Race | Time trials: the display counts the limit down | hud_time_trial_limit,race_time_trial_limits
@@ -70,7 +69,7 @@ Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks,menu_mouse_race_options
 Race | Split times, leaderboard views, nitrous colours, drift milestones | hud_split_time,hud_split_time_of_laps,hud_leaderboard_order,hud_leaderboard_views,hud_nitrous_colors,hud_drift_milestone,lap_time_table
 # NFS-6416
-Race | Wall and car contact search as in the original | -
+Race | Wall and car contact search as in the original | collision_hull_overlap,collision_car_shapes
 # NFS-6448
 Race | Simpler physics of opponents and hit traffic, as in the original | -
 Race | Drag crossing traffic, drag cameras and track line | traffic_drag_crossing,drag_ai_race,drag_way_around_obstacles,drag_camera_keys_of_tracks,drag_camera_by_distance,drag_camera_places,pause_menu_drag_cameras,drag_track_line,drag_track_line_cars
