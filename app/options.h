@@ -16,7 +16,7 @@ struct Options {
     std::string rim;    // Felge aus Cars/WHEELS, leer = Serienrad
     int laps = 2;
     int opponents = 3;              // KI-Gegner im Rennen, 0..3
-    std::string event = "circuit";  // Rennart: circuit, sprint, knockout, drag, drift
+    std::string event = "circuit";  // Rennart: circuit, sprint, knockout, freerun, drag, drift
     int difficulty = 1;             // 0 leicht, 1 mittel, 2 schwer ([0x78a3fc])
     int tune = 0;                   // Leistungsstufe 0..3 für alle Pfade (UpgradeSpec::all), Spieler und KI
     // -traffic 0..3: Verkehrsstufe fest (None, Light, Medium, Heavy), -1 = wie im Original je Rennen (und nfsu.ini)

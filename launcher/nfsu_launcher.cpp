@@ -308,9 +308,13 @@ void declare_direct_start(re::launcher::Model& model) {
     track.editable = true;
     track.with_check(track_problem);
     w.choice("-car", "Car", {}).editable = true;
-    w.choice(
-        "-event", "Event",
-        {{"circuit", "Circuit"}, {"sprint", "Sprint"}, {"knockout", "Knockout"}, {"drag", "Drag"}, {"drift", "Drift"}});
+    w.choice("-event", "Event",
+             {{"circuit", "Circuit"},
+              {"sprint", "Sprint"},
+              {"knockout", "Knockout"},
+              {"freerun", "Free run"},
+              {"drag", "Drag"},
+              {"drift", "Drift"}});
     w.whole("-laps", "Laps", {1, 99});
     w.choice("-opponents", "Opponents", {{"0", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}});
     w.choice("-difficulty", "Difficulty", {{"0", "Easy"}, {"1", "Medium"}, {"2", "Hard"}});

@@ -52,7 +52,7 @@ RaceConfig RaceConfig::for_track(const TrackInfo& info, int laps, bool reverse) 
 
 int RacerStatus::display_lap(int target) const {
     const int shown = lap + 1;
-    return shown < 1 ? 1 : (shown > target ? target : shown);
+    return shown < 1 ? 1 : (target > 0 && shown > target ? target : shown);
 }
 
 Race::Race(const TrackData& track, const RaceConfig& config, const GroundSource* ground)
@@ -60,6 +60,7 @@ Race::Race(const TrackData& track, const RaceConfig& config, const GroundSource*
     // 0x434270: Rundenziel; offene Strecke (0x78a318) oder Drag erzwingen 1.
     lap_target_ = config_.laps < 1 ? 1 : config_.laps;
     if (config_.open) lap_target_ = 1;
+    if (config_.free_run) lap_target_ = 0;
     setup_boundaries();
 }
 
@@ -318,6 +319,7 @@ void Race::knock_out() {
 
 // 0x435a17: Wer das Rundenziel erreicht hat, bekommt in Platzreihenfolge den kleinsten freien Platz (0x435bd0).
 void Race::finish_laps() {
+    if (lap_target_ == 0) return;  // free run
     for (const int i : standings()) {
         if (racers_[i].finished || racers_[i].max_lap < lap_target_) continue;
         int place = 1;

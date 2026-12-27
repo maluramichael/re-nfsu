@@ -13,6 +13,8 @@ const char* mode_label(RaceMode mode) {
             return "Sprint";
         case RaceMode::LapKnockout:
             return "Knockout";
+        case RaceMode::FreeRun:
+            return "Free run";
         case RaceMode::Drag:
             return "Drag";
         case RaceMode::Drift:
@@ -41,7 +43,8 @@ std::vector<TeleportTrack> teleport_tracks(const std::vector<frontend::TrackInfo
             out.push_back({t.id, mode, std::to_string(t.id) + " " + mode_label(mode) + ": " + t.internal_name});
         };
         for (const RaceMode mode :
-             {RaceMode::Circuit, RaceMode::Sprint, RaceMode::LapKnockout, RaceMode::Drag, RaceMode::Drift})
+             {RaceMode::Circuit, RaceMode::Sprint, RaceMode::LapKnockout, RaceMode::FreeRun, RaceMode::Drag,
+              RaceMode::Drift})
             if (t.allows(mode)) add(mode);
         if (out.size() == before) add(RaceMode::Circuit);
     }
@@ -59,6 +62,8 @@ const char* race_event_name(RaceMode mode) {
             return "sprint";
         case RaceMode::LapKnockout:
             return "knockout";
+        case RaceMode::FreeRun:
+            return "freerun";
         case RaceMode::Drag:
             return "drag";
         case RaceMode::Drift:

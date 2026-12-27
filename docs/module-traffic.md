@@ -93,12 +93,16 @@ Streckenzeile (GLOBALB 0x34201): `+0xc0 + 2 * Stufe + Richtung` Anzahl der Autos
 | Weg | Stufe | Beleg |
 |---|---|---|
 | Karriere | EventDesc `+0x134` (0 bis 3) | V 0x4b5df0, Sprungtabelle 0x4b62dc |
-| Schnellrennen Rundkurs, Sprint, Knockout, Drag | Optionsblock `+0x18` je Rennart, im Speicherabbild 1 | V 0x4ab510, Werkseinstellung E |
+| Schnellrennen Rundkurs, Sprint, Knockout, Free Run (0x4b5090), Drag | Optionsblock `+0x18` je Rennart, im Speicherabbild 1 | V 0x4ab510, Werkseinstellung E |
 | Drift | immer 0 | V 0x4b59b0 |
 
 `+0x134` hieß in der Engine fälschlich `ai_class`. Von den 116 Events haben 38 keinen, 32 leichten, 36 mittleren und 10 dichten Verkehr, alle 19 Drift-Events keinen (Test).
 
 Das Gummiband wählt seine Kurve nach derselben Zahl (Stufe 2 oder 3, V 0x44c0e0). Die Engine hat sie bisher nie gesetzt. Jetzt fahren die Gegner in Events der Stufen 2 und 3 mit der anderen Kurve.
+
+### Zwei Regelsätze
+
+Das Original setzt Verkehr im Drag nach anderen Regeln als in allen übrigen Rennen (0x421a50 fragt "ist Drag", nicht "ist Rennen"). Aufstellung und Nachsetzen unten sind die **Drag-Regeln**; die Engine nimmt sie bisher auch für Rundkurs, Sprint und Knockout. Die **Straßenregeln** (0x598fb0, 0x59a2c0) stehen in [module-free-run.md](module-free-run.md#street-rules-of-the-traffic) und gelten bisher nur im Free Run (`TrafficSetup::street_rules`).
 
 ### Aufstellung
 
@@ -169,7 +173,7 @@ Hintergrundläufe lesen die ini nicht, dort gilt die Vorgabe. Einen Menüpunkt i
 - Zustand geparkter Autos im Original (`Car_SetMode` 0x426110) und der Aufrufer von 0x583c00.
 - Der Prüffahrer der Zeitfahrten (`-autodrive`) plant im Voraus und sieht keinen Verkehr; mit ihm fährt keiner. Ob die Zeitlimits mit Verkehr zu schaffen sind, ist damit nicht geprüft.
 - Dichter Verkehr ist für die eigenen Gegner schwer: Auf 1202 mit `-traffic 3` und `-autodrive` brauchte das Spielerauto 51,3 s statt 38,6 s und hatte lange Berührungen mit Verkehr (vermutlich schiebt die Kriechregel in stehende Wracks).
-- Freies Fahren (eigene Regeln 0x598fb0, 0x59a2c0) gibt es noch nicht.
+- Rundkurs, Sprint und Knockout fahren noch mit den Drag-Regeln statt mit den Straßenregeln (siehe "Zwei Regelsätze"). Die Umstellung ändert jedes Rennen mit Verkehr.
 - Auf XP noch nicht gelaufen, Bildzeit mit 22 Autos dort nicht gemessen.
 
 ## Tests
@@ -178,4 +182,5 @@ Hintergrundläufe lesen die ini nicht, dort gilt die Vorgabe. Einen Menüpunkt i
 |---|---|
 | `tests/test_traffic.cpp` | `traffic_road_networks_all_tracks` (alle 31 TRACKB), `traffic_road_matches_route`, `traffic_models_assemble`, `traffic_data_counts_cars_and_levels` |
 | `tests/test_traffic_drive.cpp` | `traffic_level_rules`, `traffic_level_per_race`, `traffic_lane_path`, `traffic_start_grid`, `traffic_recycles_around_player`, `traffic_stops_or_passes_obstacle`, `traffic_hit_gets_physics`, `traffic_waits_before_start` |
+| `tests/test_free_run.cpp` | `free_run_traffic`: Straßenregeln auf acht Strecken in beiden Richtungen |
 | `tests/test_traffic_race.cpp` | `traffic_race_sim` (1001 und 1102 mit je drei Startwerten), `traffic_drag_race` (vier Dragstrecken mit je zwei) |

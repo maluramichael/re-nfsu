@@ -29,6 +29,8 @@ struct RaceConfig {
     // hinter Absperrungen liegen. Solange keine Kollision Autos aufhält, kann der Integrator sie abschalten.
     bool zone_resets = true;
     bool knockout = false;  // Lap Knock Out ([0x78a30c] = 3): je Runde scheidet der Letzte aus
+    // Free run (0x4b5090): lap target 0, laps are counted but nobody ever finishes (0x434270, 0x435a17).
+    bool free_run = false;
 
     // Übernimmt open aus der Streckenliste.
     static RaceConfig for_track(const TrackInfo& info, int laps, bool reverse);
@@ -96,7 +98,8 @@ struct RacerStatus {
     bool wrong_way = false;
     RouteSample sample;  // letzte Projektion auf die Route
 
-    // Rundenzahl für die Anzeige "Runde x / n": 1 vor der ersten Zielüberfahrt, nie über das Ziel hinaus.
+    // Rundenzahl für die Anzeige "Runde x / n": 1 vor der ersten Zielüberfahrt, nie über das Ziel hinaus (target 0:
+    // free run, no limit).
     int display_lap(int target) const;
 };
 
@@ -110,7 +113,7 @@ public:
 
     const Route& route() const { return route_; }
     const RaceConfig& config() const { return config_; }
-    int lap_target() const { return lap_target_; }
+    int lap_target() const { return lap_target_; }  // 0 = free run, no end
 
     // Grenzen in Prozent der Route (0x540 im Rennen). start_index/finish_index zeigen hinein.
     const std::vector<float>& boundaries() const { return boundaries_; }

@@ -42,7 +42,7 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
         // 0x800000 (Rangliste) braucht zusätzlich die Option 0x78a3f9 und kein Spezialkamera-Abklingen.
         if (set.rear_view) lo |= 0x1000;
         // Style-Punkte (0x42ea07: Spielerschalter 0x400, Vorgabe an vermutet).
-        if (s.style) lo |= 0x20000;
+        if (s.style && !s.free_run) lo |= 0x20000;  // 0x42ea17
         // Drag: keine Runden und keine Zwischenzeit.
         if (s.drag) lo &= ~0x588u;
         // Allein auf der Strecke (Fahrerzahl 1) und kein Drift: kein Platz.
@@ -425,7 +425,7 @@ void HudModel::update_laps(const HudState& s) {
     // HudLapCounter::Update 0x4a1820
     int lap = s.laps_done;
     const bool limited = s.time_limit_ticks != kNoTime && s.time_limit_ticks != 0x7fffffff;
-    if (s.open_route && !limited) {  // 0x4a1874: race condition 1 only, a time trial (2) shows "1/ 1"
+    if ((s.open_route && !limited) || s.free_run) {  // 0x4a1874: race condition 1 only, a time trial (2) shows "1/ 1"
         screen_.set_visible(lap_total_, false);
         if (lap > 98) lap = 98;  // 0x62
         // LapText rückt rechts neben LapNumber (+10, 0x6cca94); nicht nachgebaut.

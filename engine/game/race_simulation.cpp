@@ -51,11 +51,13 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     collision_ = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
     RaceConfig config = RaceConfig::for_track(info_, setup.laps, setup.reverse);
     config.knockout = setup.knockout;
+    config.free_run = setup.free_run;
     race_ = std::make_unique<Race>(track_, config, collision_.get());
 
     std::vector<std::string> cars = {setup.player_car};
     // Im Drift keine Gegner auf der Strecke (EventDesc +0x128 im Drift 0, rivals.md); sie punkten nur in der Wertung.
-    if (setup.mode != DriveMode::Drift) cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
+    if (setup.mode != DriveMode::Drift && !setup.free_run)
+        cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
     // Drag: vier Startplätze, Spieler und Gegner werden darauf verteilt (game/drag_race).
     const bool dragging = setup.mode == DriveMode::Drag;
     if (dragging) {
@@ -134,6 +136,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         t.level = traffic_level_;
         t.reverse = setup.reverse;
         t.seed = setup.seed;
+        t.street_rules = setup.free_run;
         t.start_distance = race_->route().project(grid[0].position).distance;
         std::vector<TrafficRacer> start = racer_view();
         for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
@@ -204,6 +207,7 @@ std::vector<TrafficRacer> RaceSimulation::racer_view() const {
         r.route_distance = race_->racer(i).sample.distance;
         r.half_length = v.info().dimensions.x * 0.5f;
         r.half_width = v.info().dimensions.y * 0.5f;
+        r.wrong_way = race_->racer(i).wrong_way;
         out.push_back(r);
     }
     return out;

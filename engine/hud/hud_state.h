@@ -42,6 +42,7 @@ struct HudState {
     // --- Runden und Zeiten (HudLapCounter 0x4a1820, HudPosition 0x4a01a0) ---
     int laps_done = 0;                   // racer+9, abgeschlossene Runden
     int laps_total = 2;                  // Rennen +0x530
+    bool free_run = false;               // 0x432a10: "/N" off, up to lap 99, no style points
     bool open_route = false;             // 0x78a2fc == 1 (Sprint): "/N" aus, Runde bis 98
     int32_t lap_start_ticks = kNoTime;   // racer+0x24 + 4 * Runde: Rennzeit beim Rundenbeginn
     int32_t best_lap_ticks = kNoTime;    // racer+0x60 + 4 * Runde, 0 = keine

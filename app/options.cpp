@@ -30,7 +30,7 @@ const char* usage() {
     return "nfsu.exe [-data <game folder>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] "
            "[-reverse]\n"
-           "          [-event circuit|sprint|knockout|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
+           "          [-event circuit|sprint|knockout|freerun|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys "
            "accept,accept,accept]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
@@ -268,7 +268,8 @@ Options parse_options(int argc, char** argv) {
     if (o.opponents > 3) o.opponents = 3;
     if (o.tune < 0 || o.tune > 3) o.tune = 0;
     if (o.difficulty < 0 || o.difficulty > 2) o.difficulty = 1;
-    if (o.event != "circuit" && o.event != "sprint" && o.event != "knockout" && o.event != "drag" && o.event != "drift")
+    if (o.event != "circuit" && o.event != "sprint" && o.event != "knockout" && o.event != "freerun" && o.event != "drag" &&
+        o.event != "drift")
         throw std::runtime_error("Unknown event type " + o.event + "\n" + usage());
     return o;
 }

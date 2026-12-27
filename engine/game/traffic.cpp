@@ -10,9 +10,10 @@ namespace nfsu {
 namespace {
 
 // Konstanten aus Speed.exe (Adresse dahinter).
-constexpr float kTeleportPeriod = 0.3f;    // 0x6b5a34
+constexpr float kTeleportPeriod = 0.3f;    // 0x6b5a34, drag rules
+constexpr float kStreetPeriod = 1.0f;      // 0x6b5a30, street rules
 constexpr float kPlayerGap = 250.0f;       // 0x6b5a38: neue Plätze und Verschwinden erst ab hier
-constexpr int kMovesPerTick = 22;          // 0x598600
+constexpr int kMovesPerTick = 22;          // 0x598600, street rules: 1
 constexpr float kSameSideShare = 0.5f;     // [0x78a2f4]: Anteil in Rennrichtung
 constexpr float kSlowPlayer = 20.0f;       // 0x6b5a50 / 0x6b5a5c, m/s
 constexpr float kSlowPlayerRange = 50.0f;  // 0x6b5a54
@@ -88,9 +89,10 @@ Traffic::Traffic(RoadNetwork network, const std::vector<TrackZone>& zones, const
       kinds_(std::move(kinds)),
       level_(std::clamp(setup.level, 0, 3)),
       reverse_(setup.reverse),
+      street_rules_(setup.street_rules),
       start_distance_(setup.start_distance),
       random_(setup.seed),
-      teleport_timer_(kTeleportPeriod) {
+      teleport_timer_(setup.street_rules ? kStreetPeriod : kTeleportPeriod) {
     for (const TrackZone& z : zones)
         if (z.type == ZoneTrafficDensity) zones_.push_back(z);
     junction_holder_.assign(network_.junctions.size(), -1);
@@ -121,7 +123,10 @@ Traffic::Traffic(RoadNetwork network, const std::vector<TrackZone>& zones, const
         choose_kind(car);
         car.vehicle = std::make_unique<Vehicle>(find_car_info(car_infos, kinds_[size_t(car.kind)].car), collision_);
         // 0x598bf0: auf der Route, sonst an einem Spawnpunkt, sonst gibt es das Auto nicht.
-        if (start_on_route(car, size_t(i), grid) || start_on_spawn_point(car, grid)) cars_.push_back(std::move(car));
+        // Street rules: the other way round.
+        const bool placed = street_rules_ ? start_in_side_street(car, grid) || start_anywhere(car, grid)
+                                          : start_on_route(car, size_t(i), grid) || start_on_spawn_point(car, grid);
+        if (placed) cars_.push_back(std::move(car));
     }
 }
 
@@ -156,18 +161,27 @@ float Traffic::section_distance(const RoadSection& s) const {
     return reverse_ ? route_.length() - d : d;
 }
 
-// Spur des Spielers im Straßennetz: nächster Knoten, dann die Spur, die seiner Querlage am nächsten liegt.
-int Traffic::lane_of(Vec3 p) const {
-    const RoadSection* best_section = nullptr;
-    const RoadNode* best = nullptr;
+Traffic::RoadSpot Traffic::nearest_node(Vec3 p) const {
+    RoadSpot best;
     float best_distance = 1e30f;
-    for (const RoadSection& s : network_.sections)
-        for (const RoadNode& n : s.nodes) {
+    for (size_t s = 0; s < network_.sections.size(); ++s) {
+        const std::vector<RoadNode>& nodes = network_.sections[s].nodes;
+        for (size_t k = 0; k < nodes.size(); ++k) {
+            const RoadNode& n = nodes[k];
             const float dx = n.position.x - p.x, dy = n.position.y - p.y, dz = n.position.z - p.z;
             const float d = dx * dx + dy * dy + 16.0f * dz * dz;  // andere Ebenen zählen kaum
-            if (d < best_distance) best_distance = d, best = &n, best_section = &s;
+            if (d < best_distance) best_distance = d, best = {int(s), int(k)};
         }
-    if (!best) return -1;
+    }
+    return best;
+}
+
+// Spur des Spielers im Straßennetz: nächster Knoten, dann die Spur, die seiner Querlage am nächsten liegt.
+int Traffic::lane_of(Vec3 p) const {
+    const RoadSpot spot = nearest_node(p);
+    if (spot.section < 0) return -1;
+    const RoadSection* best_section = &network_.sections[size_t(spot.section)];
+    const RoadNode* best = &best_section->nodes[size_t(spot.node)];
     const float lateral = (p.x - best->position.x) * best->forward.y - (p.y - best->position.y) * best->forward.x;
     int lane = -1;
     float gap = 1e30f;
@@ -178,6 +192,11 @@ int Traffic::lane_of(Vec3 p) const {
             if (std::fabs(lateral - offset) < gap) gap = std::fabs(lateral - offset), lane = l;
         }
     return lane;
+}
+
+// The lane pick_lane prefers: only drag races look at the player here (0x599660).
+int Traffic::player_lane(const TrafficRacer& player) const {
+    return street_rules_ ? -1 : lane_of(player.position);
 }
 
 // PickLane 0x599660: zur Hälfte die Spur des Spielers, sonst bis zu zehn zufällige Griffe, sonst die erste.
@@ -350,7 +369,7 @@ bool Traffic::move_to_spawn_point(size_t i, const TrafficRacer& player) {
     const RoadSection& section = *network_.section(p.section);
     // Steht der Spieler langsam in der Nähe, kommt das Auto vom Ende der Querstraße her (0x5ab210).
     const int node = fast ? p.node[side] : (side == 0 ? 0 : int(section.nodes.size()) - 1);
-    const int lane = pick_lane(section, side, lane_of(player.position));
+    const int lane = pick_lane(section, side, player_lane(player));
     if (lane < 0) return false;
     LanePath path(network_, network_.section_index[size_t(p.section)], node, side, lane);
     if (fast) path.advance((std::max)(0.0f, side == 0 ? p.along[side] : -p.along[side]));
@@ -403,11 +422,13 @@ void Traffic::teleport(const std::vector<TrafficRacer>& racers) {
     const float share = sim::hypot(player.velocity.x, player.velocity.y) < kSlowPlayer ? kSlowSpawnShare : 1.0f;
     int moved = 0;
     const size_t count = cars_.size();
-    for (size_t step = 0; step < count && moved < kMovesPerTick; ++step) {
+    const int limit = street_rules_ ? 1 : kMovesPerTick;
+    for (size_t step = 0; step < count && moved < limit; ++step) {
         const size_t i = teleport_next_ = (teleport_next_ + 1) % count;
         if (!needs_move(cars_[i], player)) continue;
         ++moved;
-        if ((random_.chance(share) && move_to_spawn_point(i, player)) || move_to_route(i, racers, spacing))
+        if ((random_.chance(share) && move_to_spawn_point(i, player)) ||
+            (street_rules_ ? move_along_road(i, racers, spacing) : move_to_route(i, racers, spacing)))
             ++teleports_;
         else
             park(cars_[i]);
@@ -596,7 +617,7 @@ void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool runni
     if (running) {
         teleport_timer_ -= dt;
         if (teleport_timer_ <= 0) {
-            teleport_timer_ += kTeleportPeriod;
+            teleport_timer_ += street_rules_ ? kStreetPeriod : kTeleportPeriod;
             teleport(racers);
         }
         // 0x583350: höchstens ein Auto je Schritt, jeden zweiten Schritt, reihum.

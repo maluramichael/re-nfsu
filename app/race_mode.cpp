@@ -85,6 +85,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         if (event_ == "drift") setup.mode = DriveMode::Drift;
         // Lap Knock Out fährt auch im Schnellrennen immer 3 Runden (0x4b4e60).
         if (event_ == "knockout") setup.knockout = true, setup.laps = 3;
+        if (event_ == "freerun") setup.free_run = true, setup.opponent_cars.clear();
         // Verkehr wie die Rennoption des Schnellrennens (Optionsblock +0x18), Drift ohne (0x4b59b0).
         setup.traffic_level = race_traffic_level(kQuickRaceTraffic, setup.mode == DriveMode::Drift, -1);
     }
@@ -514,6 +515,7 @@ void RaceSession::update_hud(float dt) {
 
     s.laps_done = (std::max)(0, me.display_lap(race.lap_target()) - 1);
     s.laps_total = race.lap_target();
+    s.free_run = race.config().free_run;
     s.open_route = race.config().open;
     s.clock_ticks = ticks(clock_);
     s.race_ticks = ticks(race.race_time());

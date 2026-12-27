@@ -2,6 +2,7 @@
 // Verkehr auf den Strecken, ohne Grafik. Nachbau nach Speed.exe (Einzelnachweise in docs/module-traffic.md):
 //   Anzahl und Typ    Rennaufbau 0x4b3ac0, Typ- und Lackwahl 0x57d000 / 0x57cfa0
 //   Startaufstellung  entlang der Route 0x5991a0, sonst Spawnpunkt 0x598c80; Platzprüfung 0x59aa60, 0x59b1e0
+//   Street rules      start 0x598c80 / 0x598fb0, moving on 0x59a2c0 (traffic_street.cpp)
 //   Neu setzen        TrafficTeleporter::DoTimestep 0x598600, 0x5988c0, 0x598a50, Spawnpunkt 0x599c80 / 0x599fc0,
 //                     Route 0x5999c0, Zonenabstand 0x59b3e0
 //   Fahren            Zieltempo 0x583910, Hindernis 0x453920 / 0x453c60, Denktakt 0x583350
@@ -51,6 +52,7 @@ struct TrafficRacer {
     float route_distance = 0;  // in Rennrichtung
     float half_length = 2.3f;
     float half_width = 1.0f;
+    bool wrong_way = false;
 };
 
 enum class TrafficState : uint8_t {
@@ -81,6 +83,9 @@ struct TrafficSetup {
     bool reverse = false;
     uint32_t seed = 1;
     float start_distance = 0;  // Strecke des Startplatzes in Rennrichtung (Sperrzone)
+    // The original places traffic by one set of rules in drag races and by another one in all other races (0x421a50).
+    // false: the drag rules, which the other races of this engine use too so far. true: the street rules (free run).
+    bool street_rules = false;
 };
 
 class Traffic {
@@ -139,7 +144,13 @@ private:
     float section_distance(const RoadSection& s) const;
     float ahead_of(float d) const;  // d in [0, L) auf Rundkursen, sonst unverändert
     int pick_lane(const RoadSection& s, int side, int player_lane);
+    struct RoadSpot {  // indices into network_.sections and its nodes, section -1 = none
+        int section = -1;
+        int node = 0;
+    };
+    RoadSpot nearest_node(Vec3 p) const;
     int lane_of(Vec3 p) const;
+    int player_lane(const TrafficRacer& player) const;
     bool near_traffic(float distance, float spacing, int self) const;
     bool behind_racer(float distance, float spacing, const std::vector<TrafficRacer>& racers) const;
     void choose_kind(TrafficCar& car);
@@ -148,6 +159,10 @@ private:
     void pose(TrafficCar& car);
     bool start_on_route(TrafficCar& car, size_t i, const std::vector<TrafficRacer>& grid);
     bool start_on_spawn_point(TrafficCar& car, const std::vector<TrafficRacer>& grid);
+    // Street rules, traffic_street.cpp.
+    bool start_in_side_street(TrafficCar& car, const std::vector<TrafficRacer>& grid);
+    bool start_anywhere(TrafficCar& car, const std::vector<TrafficRacer>& grid);
+    bool move_along_road(size_t i, const std::vector<TrafficRacer>& racers, float spacing);
     void teleport(const std::vector<TrafficRacer>& racers);
     bool needs_move(const TrafficCar& car, const TrafficRacer& player) const;
     bool move_to_spawn_point(size_t i, const TrafficRacer& player);
@@ -169,6 +184,7 @@ private:
     std::vector<TrafficKind> kinds_;
     int level_ = 0;
     bool reverse_ = false;
+    bool street_rules_ = false;
     float start_distance_ = 0;
     TrafficRandom random_;
     std::vector<TrafficCar> cars_;
