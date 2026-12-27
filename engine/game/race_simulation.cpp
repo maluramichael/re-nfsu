@@ -167,6 +167,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         t.reverse = setup.reverse;
         t.seed = setup.seed;
         t.street_rules = setup.free_run;
+        if (drag_) t.hit_mover = Mover::Full;
         t.start_distance = race_->route().project(grid[0].position).distance;
         std::vector<TrafficRacer> start = racer_view();
         for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
@@ -249,7 +250,7 @@ void RaceSimulation::step_traffic(bool running) {
     for (size_t i = 0; i < racers_.size(); ++i) {
         if (out_of_race(i)) continue;
         float j = 0;
-        if (!traffic_->collide(*racers_[i].vehicle, &j)) continue;
+        if (!traffic_->collide(*racers_[i].vehicle, i == 0 ? HitBy::Player : HitBy::Opponent, &j)) continue;
         ++traffic_contacts_;
         if (drag_ && running && !race_->racer(i).finished) drag_->impact(i, j);
         if (i == 0) {
@@ -348,6 +349,15 @@ void RaceSimulation::update_rivals() {
     }
 }
 
+// 0x44b378: the player, drag races and cars that are out of the race use the full physics, the opponents the simple
+// one. They start with the full one, because until the start its time never runs down (0x44b372).
+void RaceSimulation::choose_mover(size_t i, bool running) {
+    SimRacer& r = racers_[i];
+    if (!running) r.mover.full_for_a_while();
+    const bool full = i == 0 || drag_ || race_->racer(i).finished || out_of_race(i);
+    r.mover.update(*r.vehicle, full ? Mover::Full : Mover::Mellow, static_cast<float>(step_));
+}
+
 void RaceSimulation::physics_step(bool running) {
     const auto step = static_cast<float>(step_);
     update_slipstream();
@@ -404,6 +414,7 @@ void RaceSimulation::physics_step(bool running) {
                 r.nitro_wait = 0;
             }
         }
+        choose_mover(i, running);
         r.vehicle->step(c, step);
         if (i == 0 && running) player_meters_ += state_of(0).speed() * step;
         const int walls_before = wall_contacts_;
@@ -431,6 +442,7 @@ void RaceSimulation::physics_step(bool running) {
                     if (!race_->racer(k).finished) drag_->impact(k, j);
                 }
                 if (i == 0) {
+                    racers_[k].mover.full_for_a_while();
                     player_impact_ = (std::max)(player_impact_, j);
                     step_car_hit_ = (std::max)(step_car_hit_, j);
                     if (j > step_impact_) step_impact_ = j, step_wall_ = false;

@@ -44,6 +44,10 @@ inline float contact_long_accel(float ax, float ay, float yaw, Vec3 attach, Vec3
 // |Summe| unter 1e-5 die Hälfte.
 float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_count);
 
+// The two vehicle physics of the original, car+0x28 (0x426110): the full one (PhysMov, 0x476840) and the simple one
+// that opponents and hit traffic drive with (MellowMover, 0x4740d0, vehicle_mellow.cpp).
+enum class Mover : uint8_t { Full, Mellow };
+
 class Vehicle {
 public:
     static constexpr float kSubstepTarget = 0.0044f;  // 0x6ffe14: n = int(dt / 0.0044) + 1 (0x4774a0)
@@ -62,6 +66,10 @@ public:
 
     // Ein Bild. Bei gleichem dt und gleichen Eingaben bitgenau wiederholbar.
     void step(const VehicleControls& controls, float dt);
+
+    // Changes the physics (0x426110). Body, wheel speeds, gear and engine speed go on, the springs start anew.
+    void set_mover(Mover m);
+    Mover mover() const { return mover_; }
 
     // Wandkontakt von außen (TrackCollision::sphere_contacts): schiebt das Auto waagrecht um depth entlang normal
     // heraus und nimmt die Geschwindigkeit in die Wand hinein weg. Eigenes Modell, siehe docs/module-dynamics.md.
@@ -267,8 +275,11 @@ private:
         const float* row = nullptr;            // +0x1c: Zeile der Tabelle 0x6f0fc0 nach Antriebsart
     };
 
+    struct Mellow;  // the simple physics on the state of this car, vehicle_mellow.cpp
+
     void pedals(const VehicleControls& c);
     void drive_frame(float dt);
+    void mellow_frame(float dt);
     void frame_setup(float dt);
     void integrate(float h);
     void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const;
@@ -335,6 +346,7 @@ private:
     void to_world(Vec3 local, Vec3& out) const;
     Vec3 omega_from(Vec3 l) const;
 
+    Mover mover_ = Mover::Full;
     CarInfo info_;
     const GroundSource& ground_;
     std::array<float, 9> torque_curve_{};

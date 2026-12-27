@@ -19,6 +19,7 @@
 #include "assets/track_data.h"
 #include "core/math.h"
 #include "game/lane_path.h"
+#include "game/mover_choice.h"
 #include "game/road_obstacle.h"
 #include "game/route.h"
 #include "game/traffic_junctions.h"
@@ -77,6 +78,7 @@ struct TrafficCar {
     float still_for = 0;    // Hit: Sekunden im Stand
     float route_distance = 0;
     std::unique_ptr<Vehicle> vehicle;
+    MoverChoice mover;   // Hit: which physics it drives with
     RouteCursor cursor;  // Projektion auf die Route für die Gegner
 
     // Speed dt seconds on: towards the target speed at the car's own rates.
@@ -91,7 +93,10 @@ struct TrafficSetup {
     // The original places traffic by one set of rules in drag races and by another one in all other races (0x421a50).
     // false: the drag rules, which the other races of this engine use too so far. true: the street rules (free run).
     bool street_rules = false;
+    Mover hit_mover = Mover::Mellow;  // physics of a car that was hit; drag races use the full one (0x425150)
 };
+
+enum class HitBy : uint8_t { Player, Opponent };
 
 class Traffic {
 public:
@@ -106,7 +111,7 @@ public:
     void step(float dt, const std::vector<TrafficRacer>& racers, bool running);
     // Rennauto gegen den Verkehr (Vehicle::collide). Getroffene Autos fahren danach mit Fahrphysik. impulse: größter
     // Stoßbetrag.
-    bool collide(Vehicle& racer, float* impulse = nullptr);
+    bool collide(Vehicle& racer, HitBy by, float* impulse = nullptr);
     // Eigene Regel: Wird ein Rennauto zurückgesetzt, verschwinden Verkehrsautos um die Stelle.
     void clear_around(Vec3 p, float radius);
     // Hindernisse für die Gegner, out wird ersetzt.
@@ -202,6 +207,7 @@ private:
     int level_ = 0;
     bool reverse_ = false;
     bool street_rules_ = false;
+    Mover hit_mover_ = Mover::Mellow;
     float start_distance_ = 0;
     TrafficRandom random_;
     std::vector<TrafficCar> cars_;
