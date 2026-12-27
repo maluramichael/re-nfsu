@@ -55,6 +55,7 @@ Layers and data flow: [docs/architecture.md](docs/architecture.md). Every option
 ## Conventions the compiler does not tell you
 
 - The original behaviour is the default or stays selectable. An improvement is an option.
+- A run plays in the language of the copy, hidden runs too. Pictures and videos for the public pass `-language English`, and tests that read texts load `English.bin`.
 - A new switch or setting gets its control in `launcher/nfsu_launcher.cpp` in the same commit; `tests/test_launcher.cpp` fails otherwise.
 - Common code of the sister projects comes from [anvil](https://github.com/maluramichael/anvil) (FetchContent, a fixed tag in `CMakeLists.txt`). Change it there, never as a copy here.
 - Windows XP has to keep working: 32 bit, `v141_xp`, C++17, no newer imports (`tools/xp_check.py`). Platform code goes behind `engine/platform` (`_win32`, `_posix`, `_sdl` files).

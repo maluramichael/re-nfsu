@@ -85,17 +85,17 @@ void sleep_ms(int ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 
-// English instead of a language whose text table is only a placeholder.
-const GameLanguage& shown_language(const std::string& data_dir, const GameLanguage& chosen) {
+// false for a language whose text table is only a placeholder.
+bool has_texts(const std::string& data_dir, const GameLanguage& language) {
     try {
-        const std::string path = path_join(data_dir, std::string("Languages\\") + chosen.name + ".bin");
-        if (frontend::LanguageTable::load(ChunkFile::load(path)).filled()) return chosen;
-        log_line("Language: %s.bin has no texts, taking English", chosen.name);
+        const std::string path = path_join(data_dir, std::string("Languages\\") + language.name + ".bin");
+        if (frontend::LanguageTable::load(ChunkFile::load(path)).filled()) return true;
+        log_line("Language: %s.bin has no texts, taking English", language.name);
+        return false;
     } catch (const std::exception& e) {
         log_line("Language: %s", e.what());  // no game folder: the first mode says what is missing
-        return chosen;
+        return true;
     }
-    return game_languages().front();
 }
 
 std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
@@ -147,8 +147,8 @@ int run(int argc, char** argv) {
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
     const std::string installed = installed_language();
-    const GameLanguage& language =
-        shown_language(opt.data_dir, pick_language(opt.data_dir, settings.language, installed));
+    const GameLanguage& picked = pick_language(opt.data_dir, settings.language, installed);
+    const GameLanguage& language = has_texts(opt.data_dir, picked) ? picked : game_languages().front();
     log_line("Language: %s (setting %s, registry %s)", language.name, settings.language.c_str(),
              installed.empty() ? "-" : installed.c_str());
     // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab). Sie gilt je Prozess auch für
