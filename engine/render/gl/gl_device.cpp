@@ -164,6 +164,16 @@ bool profile_enabled() {
     return on;
 }
 
+// NFSU_GL_PROFILE=finish waits for the graphics card after every frame. A hidden window never presents, so without
+// this its frame times leave out what the card still has to do.
+bool profile_finish() {
+    static const bool on = [] {
+        const char* v = std::getenv("NFSU_GL_PROFILE");
+        return v && std::strcmp(v, "finish") == 0;
+    }();
+    return on;
+}
+
 class GlDevice final : public Device, private GlResourceObserver {
 public:
     GlDevice(std::shared_ptr<GlState> state, int width, int height)
@@ -247,6 +257,7 @@ public:
                 prof_counters_[i] += state_->count(GlState::Counter(i));
             state_->reset_counters();
         }
+        if (profile_finish()) state_->api().glFinish();
         rotate_uniform_ring();
         if (!present) return;
         if (platform::gl_current_window_hidden()) return;

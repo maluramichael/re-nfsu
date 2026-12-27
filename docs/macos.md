@@ -47,14 +47,21 @@ The renderer is selected separately from the platform with `NFSU_RENDERER=AUTO|D
 
 ### Measured frame times
 
-`NFSU_GL_PROFILE=1` writes draw calls, state changes and the mean time per frame to `nfsu.log` at the end of a run. Measured on an Apple M5 Max in the first career race (event 0, track 1003) at 4112x2580, hidden window, on 2026-12-27 with other work running on the machine:
+`NFSU_GL_PROFILE=1` writes draw calls, state changes and the mean and spread of the frame times to `nfsu.log` at the end of a run. `NFSU_GL_PROFILE=finish` also waits for the graphics card after every frame (`glFinish`). Use it for hidden runs: they never present, so without it their times are only the work of the processor (median 2.5 ms instead of 6.5 ms in the race below).
+
+```
+NFSU_GL_PROFILE=finish NFSU_BACKGROUND=1 SDL_AUDIODRIVER=dummy .local/build-mac/app/nfsu -data ~/Games/nfsu \
+  -background -mute -career .local/bench.txt -event-id 0 -autodrive -res 4112x2580 -quit 25
+```
+
+Measured on an Apple M5 Max in the first career race (event 0, track 1003) at 4112x2580, hidden window, on 2026-12-27 with other work running on the machine:
 
 | Renderer | Frame time |
 |---|---|
 | Direct3D 9 subset on OpenGL (`3f78001`) | 61 to 76 ms, mean of 5 s each, first 15 s |
 | native OpenGL renderer | median 5.1 ms, 99 % below 11.5 ms, first 165 s |
 
-The second row was taken with a `glFinish` after every frame (a local change, not in the code), so it includes the work of the graphics card. A visible window with vsync was not measured.
+The second row was taken with `NFSU_GL_PROFILE=finish`, so it includes the work of the graphics card. A visible window with vsync was not measured.
 
 One race per mode, measured the same way on 2026-12-27 (4112x2580, 35 s from the start, three opponents and traffic where the mode has them) while other builds loaded all cores:
 

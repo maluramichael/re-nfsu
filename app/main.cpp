@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "autopilot_glue.h"
 #include "autopilot_snapshot.h"
@@ -137,6 +138,17 @@ std::unique_ptr<Mode> switch_mode(Context& ctx, std::unique_ptr<Mode> current, c
     }
 }
 
+// NFSU_GL_PROFILE: a mean hides stutter, so also say how the frames spread and how many miss 60 fps.
+void log_frame_distribution(std::vector<float> ms) {
+    constexpr float kSixtyFps = 1000.0f / 60;
+    std::sort(ms.begin(), ms.end());
+    const auto late = ms.end() - std::upper_bound(ms.begin(), ms.end(), kSixtyFps);
+    log_line(
+        "Frame times: median %.1f ms, 95 %% below %.1f ms, 99 %% below %.1f ms, longest %.1f ms, %d of %d over %.1f ms",
+        ms[ms.size() / 2], ms[ms.size() * 95 / 100], ms[ms.size() * 99 / 100], ms.back(), int(late), int(ms.size()),
+        kSixtyFps);
+}
+
 int run(int argc, char** argv) {
     int exit_code = 0;
     log_open(path_join(program_directory(), "nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
@@ -238,6 +250,7 @@ int run(int argc, char** argv) {
     const char* prof_env = std::getenv("NFSU_GL_PROFILE");
     const bool profile_frames = prof_env && *prof_env && std::string(prof_env) != "0";
     uint64_t profile_count = 0, profile_update_ns = 0, profile_draw_ns = 0;
+    std::vector<float> profile_ms;  // every frame, for the distribution
     while (mode && window.pump_messages()) {
         const auto frame_start = std::chrono::steady_clock::now();
         // Aufnahme: ohne Direct3D-Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
@@ -346,6 +359,7 @@ int run(int argc, char** argv) {
             profile_draw_ns +=
                 uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(draw_end - update_end).count());
             ++profile_count;
+            profile_ms.push_back(std::chrono::duration<float, std::milli>(draw_end - frame_start).count());
         }
         if (recorder) recorder->frame(device);
         if (!opt.shot_path.empty() && now >= opt.shot_at) {
@@ -354,10 +368,12 @@ int run(int argc, char** argv) {
             break;
         }
     }
-    if (profile_frames && profile_count > 0)
+    if (profile_frames && profile_count > 0) {
         log_line("Rahmenprofil: %.0f Frames, Update %.3f ms/Frame, Zeichnen %.3f ms/Frame", double(profile_count),
                  double(profile_update_ns) / double(profile_count) / 1e6,
                  double(profile_draw_ns) / double(profile_count) / 1e6);
+        log_frame_distribution(profile_ms);
+    }
     if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());
     if (pilot && !reported) exit_code = pilot->finish();
     if (recorder && !recorder->finish() && exit_code == 0) exit_code = 1;
