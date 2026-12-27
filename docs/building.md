@@ -59,6 +59,7 @@ More in [architecture.md](architecture.md).
 | `tools/autopilot.py` | plays the whole game, see the [manual](manual.md#autopilot) |
 | `tools/shots.py` | takes the gallery of the README again, list in `docs/images/shots.txt`; `uv run --no-project --with pillow python -I tools/shots.py` |
 | `tools/progress.py` | progress chart, [progress.md](progress.md) and the status block of the README |
+| `tools/check_unused_parameters.py` | finds parameters that a branch of `if constexpr` leaves unused, only the release build rejects them (C4100) |
 | `tools/xp_check.py` | finds imports Windows XP does not have |
 | `tools/make_icon.py` | draws the icon of `nfsu.exe` with its red "re" badge, so it is not mistaken for the original game. It uses nothing from the game |
 

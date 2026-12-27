@@ -1,11 +1,13 @@
 # Lint für den eigenen C++-Code (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/.clang-tidy.
 # Abgewählt, weil Fehlalarm oder Rauschen: valist (meldet korrektes va_start mit den MSVC-Headern),
 # dynamic-static-initializers (funktionslokale statics in Headern), exception-escape (main).
+# clang-diagnostic-unused-parameter: the hook on Windows compiles nothing, so C4100 would only show up in the CI.
 # Nur Prüfungen, die Fehler finden, kein Stil. Jeder Fund bricht ab. tools/check.py prüft die geänderten Dateien.
 Checks: >
   -*,
   bugprone-*,
   clang-analyzer-*,
+  clang-diagnostic-unused-parameter,
   performance-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions,

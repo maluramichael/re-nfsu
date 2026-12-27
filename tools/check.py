@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_recomp
+import check_unused_parameters
 import machine
 from machine import REPO, git, run
 
@@ -131,6 +132,7 @@ class Check:
         if self.o.fix:
             return
         check_recomp.main([])
+        check_unused_parameters.main([str(REPO / f) for f in self.sources])
         # "graphify hook install" writes a user path into the hooks.
         if private := git("grep", "-nIE", r"[A-Za-z]:[\/]+Users[\/]", "--", ".githooks", ".claude/settings.json"):
             sys.exit(f"{private}\nuser path in a committed file: set _PINNED='' in the hooks")

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Checks our own C++ code on macOS and Linux, the counterpart of tools/check.py for the pre-push hook (handbook 26):
-#   sh tools/check.sh          clang-format over all files, a build with AddressSanitizer, clang-tidy with the rules of
-#                              .clang-tidy over the changed .cpp, the tests without game data
+#   sh tools/check.sh          clang-format and check_unused_parameters.py over all files, a build with
+#                              AddressSanitizer, clang-tidy with the rules of .clang-tidy over the changed .cpp, the
+#                              tests without game data
 #   sh tools/check.sh --all    clang-tidy over all .cpp of the build
 #   sh tools/check.sh --fix    formats all files
 # Without tools/build-mac.sh the project has no native build yet, then only the format is checked.
@@ -54,6 +55,8 @@ fi
 
 echo "== check: format"
 format --dry-run --Werror || fail "format differs, run: sh tools/check.sh --fix"
+printf '%s\n' "$sources" | tr '\n' '\0' | xargs -0 uv run --no-project python -I tools/check_unused_parameters.py ||
+  fail "parameters that the Windows release build rejects"
 
 if [ ! -f tools/build-mac.sh ]; then
   echo "check: format is good, no native build yet: lint and tests run on Windows and in the CI"

@@ -1,4 +1,4 @@
-"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, machine and sauber"""
+"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, machine and sauber"""
 import contextlib
 import io
 import subprocess
@@ -14,6 +14,7 @@ sys.path.insert(0, str(TOOLS))
 import check
 import check_names
 import check_recomp
+import check_unused_parameters
 import machine
 import sauber
 
@@ -43,6 +44,36 @@ class Sauber(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()) as out:
                     sauber.main(["--repo", folder, "--only", "text", "--files", f"engine/core/{name}.cpp"])
                 self.assertEqual("[sauber-doppelt]" in out.getvalue(), expected, name)
+
+
+class UnusedParameters(unittest.TestCase):
+    def names(self, code):
+        return [name for _, name in check_unused_parameters.check(code)]
+
+    def test_found(self):
+        # Each of them compiled with v141 (C4100) and v143 (silent), NFS-6637.
+        for code in (
+                "template <size_t I = 0>\nstd::optional<M> f(int value) {\n  if constexpr (I == 3) {\n    return {};\n"
+                "  } else {\n    if (value != I) return f<I + 1>(value);\n    return value;\n  }\n}",
+                "template <class T> int f(T t, int value) { if constexpr (A<T>) { return value + t; } return t; }",
+                "auto f = [](auto t, int value) { if constexpr (A<decltype(t)>) return value; else return 0; };"):
+            self.assertEqual(self.names(code), ["value"], code)
+
+    def test_nested(self):
+        code = ("template <class T> int f(const Car& car, int value = 0) const noexcept { if constexpr (A) { return value; }"
+                " else if constexpr (B) { return car.value; } else { return value + car.x; } }")
+        self.assertEqual(self.names(code), ["car", "value"])
+
+    def test_good(self):
+        for code in (
+                "template <class T> int f(int value) { if constexpr (A) { return value; } else { return -value; } }",
+                "template <class T> int f(int value) { if constexpr (A) return 1; return value; }",
+                "template <class T> int f([[maybe_unused]] int value) { if constexpr (A) return value; return 1; }",
+                "template <class T> int f(T value) { if constexpr (A<decltype(value)>) return 1; else return 2; }",
+                "template <class T> int f(int, const T&, int /*value*/) { if constexpr (A) return 1; return 2; }",
+                "struct S { template <class T> S(int value) : a_(value), b_{1} { if constexpr (A) { b_ = 2; } } };",
+                "int f(int value) { return 1; }"):  # that one is for the compilers
+            self.assertEqual(self.names(code), [], code)
 
 
 class Recomp(unittest.TestCase):
