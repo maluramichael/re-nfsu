@@ -44,7 +44,11 @@ struct Display {
     bool visible(const char* name) const { return model.screen().visible(find(name)); }
     std::string text(const char* name) const {
         const std::u16string& t = model.screen().player().state(find(name)).text;
-        return std::string(t.begin(), t.end());
+        std::string out;
+        for (const char16_t c : t) {
+            out += static_cast<char>(c);  // MSVC: C4244 when the iterators do it
+        }
+        return out;
     }
     uint32_t label(const char* name) const {
         const auto& o = model.screen().player().state(find(name));
