@@ -37,16 +37,14 @@ std::string lower(std::string s) {
 // consoles ("Help", "Customize Car", icons of their buttons), which would show through the bar: they go too, as texts
 // and "Help" groups in the field of the bar.
 void hide_console_help(PackagePlayer& screen) {
-    for (const char* n : {"BottomMenu", "BottomMenu_1"}) {
-        const int o = find_named(screen, n);
-        if (o >= 0) screen.set_visible(o, false);
-    }
     for (size_t i = 0; i < screen.object_count(); ++i) {
         const FengObject& o = screen.package().objects[i];
-        if (o.parent >= 0) continue;
+        const bool covered = o.name == "BottomMenu" || o.name == "BottomMenu_1";
+        if (o.parent >= 0 && !covered) continue;
         const float x = o.data.f(data_offset::Position), y = o.data.f(data_offset::Position + 1);
         const bool help = o.type == ObjectType::Group && lower(o.name).rfind("help", 0) == 0;
-        if ((help || o.type == ObjectType::String) && x < -130 && y > 188 && y < 218) screen.set_visible(int(i), false);
+        const bool in_field = x < -130 && y > 188 && y < 218;
+        if (covered || ((help || o.type == ObjectType::String) && in_field)) screen.set_visible(int(i), false);
     }
 }
 
