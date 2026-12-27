@@ -95,13 +95,12 @@ void DriftScoring::update(const DriftFrame& f) {
     hit_ = 0;
     hit_wall_ = false;
     if (f.finished) {
-        update_leaderboard(f);
         // Rennende 0x4337a0: laufende Drift gutschreiben bzw. verfallen lassen.
         if (item_.state == kValid)
             item_.total += item_.current, item_.state = kBanked;
         else if (item_.state == kRunning)
             item_.current = item_.acc = 0, item_.state = kDropped;
-        board_[0].points = item_.total;
+        update_leaderboard(f);  // after the credit: it counts for the place
         return;
     }
     update_reverse(f);

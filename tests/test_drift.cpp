@@ -103,6 +103,28 @@ NFSU_TEST_DATA(drift_scoring) {
     z.update(in);
     check(first > 0 && z.leaderboard()[0].points == first && z.player_place() == 4,
           "Zone in Runde 0: Gegner führen mit " + std::to_string(first) + ", kein zweites Mal je Runde");
+
+    // The finish leaves the opponents their points and counts a drift that is still valid for the player's place.
+    DriftFrame end = drifting(3, 0.2f, 0);
+    end.finished = true;
+    for (int i = 0; i < 10; ++i) z.update(end);
+    check(z.leaderboard()[0].points == first && !z.leaderboard()[0].human && z.player_place() == 4,
+          "Finish: the leader keeps " + std::to_string(z.leaderboard()[0].points) + " points");
+    DriftScoring w(d, t, 0, 400, 1, td.zones, 0, {"A", "B", "C"}, 7);
+    w.update(in);
+    float along = in.progress;
+    double at = in.now;
+    while (w.current() <= first + 100 && at < in.now + 60) {
+        at += 1.0 / 60.0;
+        along += 0.0001f;
+        w.update(drifting(at, along, 0.4f));
+    }
+    check(w.valid() && w.player_place() == 4, "a running drift is not on the board yet");
+    end.now = at + 1.0 / 60.0;
+    w.update(end);
+    check(w.player_place() == 1 && w.leaderboard()[0].human && w.leaderboard()[0].points == w.total() &&
+              w.leaderboard()[1].points == first,
+          "Finish: the valid drift wins with " + std::to_string(w.total()) + " to " + std::to_string(first));
 }
 
 NFSU_TEST_DATA(drift_race_sim) {
