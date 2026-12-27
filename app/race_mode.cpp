@@ -17,6 +17,7 @@
 #include "gfx/model.h"
 #include "platform/os.h"
 #include "platform/window.h"
+#include "quick_race_setup.h"
 #include "race_sound_input.h"
 #include "scene/world_effects.h"
 #include "scene_util.h"
@@ -70,26 +71,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     if (run) {
         setup = career_race_setup(*run, request.levels, request.junkman);
     } else {
-        setup.track_id = track_id_;
-        setup.laps = opt.laps;
-        setup.reverse = reverse_;
-        setup.player_car = request.car;
-        setup.opponent_cars = pick_opponents(catalog, request.car, opt.opponents);
-        if (request.has_levels) {
-            UpgradeSpec spec;
-            spec.level = request.levels;
-            spec.junkman = request.junkman;
-            setup.upgrades = spec;
-        }
-        setup.difficulty = opt.difficulty;
-        // Rennart: Drag fährt eine Runde (0x434270), Drift und Drag schalten die Fahrphysik um.
-        if (event_ == "drag") setup.mode = DriveMode::Drag, setup.laps = 1;
-        if (event_ == "drift") setup.mode = DriveMode::Drift;
-        // Lap Knock Out fährt auch im Schnellrennen immer 3 Runden (0x4b4e60).
-        if (event_ == "knockout") setup.knockout = true, setup.laps = 3;
-        if (event_ == "freerun") setup.free_run = true, setup.opponent_cars.clear();
-        // Verkehr wie die Rennoption des Schnellrennens (Optionsblock +0x18), Drift ohne (0x4b59b0).
-        setup.traffic_level = race_traffic_level(kQuickRaceTraffic, setup.mode == DriveMode::Drift, -1);
+        setup = quick_race_setup(opt, request, catalog);
     }
     setup.autodrive = opt.autodrive;
     const GameOptions& chosen = ctx.settings.options;  // OPTIONS-Menü bzw. nfsu.ini
