@@ -41,7 +41,7 @@ The engine builds natively on Linux (gcc or clang, SDL2, OpenGL). There is no do
 | Folder | What is in it |
 |---|---|
 | `engine/core`, `engine/assets` | bytes, files, maths; chunk files, JDLZ, textures, models, track data |
-| `engine/gfx`, `engine/gfx_gl`, `shaders/` | Direct3D 9 device, materials, car lighting; the OpenGL path |
+| `engine/gfx`, `shaders/` | Renderer interface with a Direct3D 9 backend (`_d3d9` files, Windows) and a native OpenGL 4.1 backend (`_gl` files, macOS and Linux), materials, car lighting |
 | `engine/scene`, `engine/fx`, `engine/hud` | city, cars, cameras; blur, particles, flares; race HUD |
 | `engine/physics`, `engine/game` | vehicle dynamics; race rules, AI, career |
 | `engine/frontend`, `engine/audio`, `engine/media`, `engine/net` | menus; sound; movies; lobby protocol |
