@@ -99,8 +99,10 @@ Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
 
 ## Offen
 
-- NitrousGauge::SetStageAvailability 0x4a64b0 (Färbung der Nitrobalken nach Vorrat, Stufen über 0x449f80): nicht nachgebaut, die Balken behalten die Paketfarbe. Die Fahrphysik hat ohnehin noch kein Nitro.
-- Rangliste (HudLeaderboard 0x4a1f40 / 0x4a2b10), Zwischenzeit (HudSplitTime 0x4a1bf0), Stilpunkte, Motortemperatur, Drift, Drag-Tacho (HudTachDrag 0x4a3f00), Online: nur registriert (damit die Masken sie richtig schalten), Inhalt nicht nachgebaut. Für die Rangliste fehlt zudem die Option 0x78a3f9.
+- NitrousGauge::SetStageAvailability 0x4a64b0 (Färbung der Nitrobalken nach Vorrat, Stufen über 0x449f80): nicht nachgebaut, die Balken behalten die Paketfarbe.
+- Split time (HudSplitTime 0x4a1bf0): only registered, so the masks switch it as in the game, no content (option of the reference time 0x4bff40).
+- The race leaderboard (HudLeaderboard 0x4a1f40 / 0x4a3440) shows points in drift only. Its three alternating views (0x4a34c0, 0x4a3690, 0x4a37d0) are not rebuilt.
+- Drift milestones (entries 4 to 10 of the drift display) and the online widgets are not rebuilt.
 - LapText rückt auf offenen Routen neben die Rundenzahl (0x496010 mit +10, 0x6cca94): nicht nachgebaut.
 - Karte: Rahmen (MAPBACK/TRACKMAPFRAME, 0x58fa50) zeichnet das Original nie (+0x39 = 0 in allen Zeilen), deshalb auch hier nicht. Ziellinie auf Sprintstrecken: zweites START_LINE-Symbol bei [0x78a318] an Rennen +0x55c/+0x560 (0x58e810), hier am Ende der Route (`HudState::has_finish_line`). Der Tausch der Winkel bei rückwärts ([0x78a2fc] == 1) entfällt, weil die Richtung aus der Route kommt. Zoom-Modus 10 fehlt.
 - Die FEng-Mischung (MODULATE, Farbreihenfolge B, G, R, A) ist vom Frontend übernommen und dort am Bild geprüft, nicht im PC-Renderer 0x514530 gelesen.

@@ -54,6 +54,8 @@ Alles, was ein Start ohne weitere Schalter wirklich öffnet: Menü und ein Renne
 
 Setup und Launcher sind Programme mit Fenster, PowerShell wartet nicht von selbst auf sie. Für den Exitcode: `Start-Process -Wait -PassThru`.
 
+Automated: `nfsu_test`, case `installer_silent_install_and_uninstall` (`tests/test_installer.cpp`) runs the built setup with `/testroot` and a game folder of stubs: exit code 3 for a folder without the game, `/S /game /desktop`, `/S /uninstall`, then the `QuietUninstallString` of the entry with a settings file that has to stay. It needs no game data and runs in the GitHub build.
+
 ## Geprüft (06.12.2026, Entwicklungsrechner, Windows 11)
 
 - `nfsu_test`, Fälle `game_folder_*`: 11 Prüfungen, 0 Fehler (Pflichtdateien, leere Datei, Reihenfolge der Kandidaten, Registry-Wert, echtes Spielverzeichnis, Stadtdatei der Strecke 1001).

@@ -95,7 +95,6 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 ## Offen
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
-- Rückspiegel (Nebenansicht 0x740580 mit RVM/RVM_MASK) gehört nicht zu diesem Paket, fehlt ganz.
 - Weltemitter (Instanzen 0x35020, Ein/Aus-Takt 0x402bd0/0x403a60, System A [0x78e980] mit 1/60 s aus 0x40a580), Smokeables und Requisiten-Emitter.
 - Aufsetzen (Zeile 4, Federwege car+0x330..0x33c), Schäden (Arten 6..9, 14..28), Belagtyp je Rad (immer ROAD, die Kollision kennt keinen Belag).
 - Partikel und Schein in Spiegelungs- und Würfelansichten (Modus 2), Sichtbarkeitsmaske je Ansicht (owner+0x534) und das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).

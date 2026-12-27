@@ -3,6 +3,8 @@
 # Je Zeile: Bereich | Funktion (englisch, erscheint so im README) | Testfälle (kommagetrennt) oder "-"
 # Eine Funktion zählt als erledigt, wenn alle genannten Fälle im letzten vollen Testlauf bestanden haben.
 # "-" heißt: noch kein Nachweis, zählt als offen. Auswertung: tools/progress.py.
+# A "# NFS-<card>" line names the card that builds the open line below it: that card replaces the "-" of the
+# line with its test cases and removes the comment, it does not add a second line.
 
 Data | Read chunk files and JDLZ archives | hash_string,jdlz_stream,chunks_tile_exactly
 Data | Decode textures and models | texture_pack_rx7,solids_rx7,frontend_textures
@@ -13,6 +15,12 @@ Graphics | City streaming, sections and scenery | world_track_stream_1001,world_
 Graphics | Road reflection, headlights, lamp flares | world_reflection_view_rules,world_headlight_projector,world_lamp_flares_1001
 Graphics | Car rendering with car.efx lighting and paint | car_render_sh_single_light,car_render_material_constants,car_render_skin,car_two_paints
 Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_particle_emission,effects_car_skid_smoke
+# NFS-6436
+Graphics | Smoke and steam emitters, smokeable props, landing effects | -
+# NFS-6437
+Graphics | Moving spectators and street light on the cars | -
+# NFS-6438
+Graphics | Brake discs, hood and spoiler paint, door lines of body kits | -
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect
 Display | Window, borderless and Alt+Enter | display_window_modes,display_alt_enter_and_keys
 Display | Blurred or black borders around the menu | display_borders
@@ -20,6 +28,8 @@ Display | Mouse kept in the window during a race | display_mouse_capture_decisio
 Display | Background mode for test runs | display_background_foreground
 Input | Keyboard, focus loss releases keys | display_alt_enter_and_keys,player_input_mapping
 Input | Wheel and gamepad (DirectInput 8) | input_joystick_mapping
+# NFS-6428
+Input | Gamepad vibration and force feedback | -
 Interface | Main menu and quick race flow | frontend_package_main,frontend_navigation
 Interface | Text without artefacts | frontend_glyph_uv
 Interface | Animated car on the road behind the menu | fe_scene_camera_and_motion,fe_scene_render
@@ -32,6 +42,18 @@ Interface | Language of your own copy | language_of_the_copy,language_setting,la
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
 Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off
 Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_menu_flow
+# NFS-6424
+Interface | Mouse control in the menus | -
+# NFS-6425
+Interface | EA Trax screen with a saved playlist | -
+# NFS-6426
+Interface | Save and load screen, trailers, settings per profile | -
+# NFS-6430
+Interface | Placing the gauges of the race display | -
+# NFS-6431
+Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | -
+# NFS-6421
+Interface | Movie subtitles, drag and drift explainer movies | -
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
 Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,chase_camera_follow
@@ -44,8 +66,25 @@ Race | Free run from the menu, without opponents and without an end | free_run_f
 Race | Traffic | traffic_road_networks_all_tracks,traffic_models_assemble,traffic_start_grid,traffic_recycles_around_player,traffic_stops_or_passes_obstacle,traffic_hit_gets_physics,traffic_level_per_race,traffic_race_sim,traffic_drag_race
 Race | Best time of every track, saved per profile and shown in the track selection | records_rules,records_saved_per_profile,records_in_track_selection,records_after_a_race
 Race | Sparks, light trails and damage-free scrapes | sparks_surface_thresholds,sparks_wall_scrape,light_trails_fade
+# NFS-5786
 Race | Split screen | -
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
+# NFS-6423
+Race | Quick race: track map, reverse, several tracks and race options | -
+# NFS-6429
+Race | Split times, leaderboard views, nitrous colours, drift milestones | -
+# NFS-6427
+Race | Driving aids: stability control and shift assist | -
+# NFS-6416
+Race | Wall and car contact search as in the original | -
+# NFS-6448
+Race | Simpler physics of opponents and hit traffic, as in the original | -
+# NFS-6434
+Race | Drag crossing traffic, drag cameras and track line | -
+# NFS-6435
+Race | Traffic junctions, braking curve and driver skill | -
+# NFS-6439
+Race | Jump camera and camera noise as in the original | -
 Race | Style points with in-race display, summary and vinyl unlocks | style_continuous_and_single_items,style_sections_laps_and_collisions,style_near_miss_and_traffic,style_air_spin_draft_shortcut_purge,style_finish_and_modes,style_drift_extras,style_booking_and_save,style_table_from_game_data,style_race_sim,style_screens
 Career | Go Underground career with events and unlocks | career_oracle_run,career_rules_and_save,frontend_career_flow,race_career_events
 Career | Story movies before and after career races | movie_video_matches_reference,movie_audio_matches_reference,movie_file_names
@@ -59,7 +98,11 @@ Career | Career logic runs from a new game to the finale, every stage loads and 
 Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
 Career | Reputation stars: style point factor and tournament requirement | reputation_formula,reputation_from_game_data,reputation_tournament_lock,reputation_screens
 Career | Unique parts and reward screens | reward_offers,reward_junkman_screen,reward_samantha_screen,reward_wide_body,reward_autopilot,reward_save_lines,car_trade_keeps_unique_parts
-Career | Rankings, magazine covers, statistics screens | rank_roster_and_places,rank_screen_pages,career_magazines,career_magazine_popup,record_magazines,magazine_cover_tables,magazine_cover_choice,magazine_cover_textures,magazine_screen_grid,magazine_screen_cover,career_no_dvd_covers,stats_counters_and_save,stats_screen_pages
+# NFS-6419
+Career | Fixed opponent ratings, aggression and safety race skills | -
+Career | Rankings | rank_roster_and_places,rank_screen_pages
+Career | Magazine covers (the original has no DVD covers) | career_magazines,career_magazine_popup,record_magazines,magazine_cover_tables,magazine_cover_choice,magazine_cover_textures,magazine_screen_icons,magazine_screen_grid,magazine_screen_cover,magazine_screen_sound,career_no_dvd_covers
+Career | Statistics screens | stats_counters_and_save,stats_screen_pages
 Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,launcher_command_line_reaches_the_engine
 Career | Trade the career car: price, parts and rating carried over, saved | car_trade_cost,car_trade_parts,car_trade_save_and_reload,garage_trade_screens
 Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
@@ -74,6 +117,11 @@ Audio | Tyres, wind, collisions and menu sounds | audio_race_tyres,audio_race_ev
 Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,speech_player,speech_screen_cues
 Audio | EA Trax: place and order of each song, play mode, saved | audio_playlist,audio_playlist_rounds,audio_playlist_saved,audio_music_player,options_trax_screen,options_trax_order
 Audio | Now playing display with track and artist | audio_song_titles,frontend_song_chyron
-Extras | Installer | -
+# NFS-6432
+Audio | Engine sound from four voices, as in the original | -
+# NFS-6433
+Audio | Road, turbo, exhaust, ambience and other cars' sounds | -
+Extras | Installer | installer_silent_install_and_uninstall
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_reads_and_keeps_nfsu_ini
+# NFS-6440 to NFS-6442
 Extras | LAN and online play | -

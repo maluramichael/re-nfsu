@@ -3,7 +3,7 @@ file(GLOB NFSU_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp 
 if(NOT WIN32)
   # Fälle, die Win32 selbst prüfen (Fensternachrichten, Registry, Job Object, CreateProcess): auf macOS
   # ersetzt durch die Hintergrundläufe der Engine (docs/macos.md).
-  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|mem_limit|teleport_keys|validate_scenarios)\\.cpp$")
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|installer|mem_limit|teleport_keys|validate_scenarios)\\.cpp$")
   if(NOT APPLE)
     list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_launcher\\.cpp$")  # no launcher on Linux yet
     # Linux hat noch keine TextBitmap-Plattform (engine/platform/text_bitmap_linux.cpp).
@@ -27,6 +27,11 @@ endif()
 # test_movie_flow_posix.cpp and test_teleport_keys.cpp start the real program.
 add_dependencies(nfsu_test nfsu)
 target_compile_definitions(nfsu_test PRIVATE NFSU_APP_EXE="$<TARGET_FILE:nfsu>")
+if(WIN32)
+  # test_installer.cpp runs the built setup, which carries nfsu.exe and the launcher.
+  add_dependencies(nfsu_test re_nfsu_setup)
+  target_compile_definitions(nfsu_test PRIVATE NFSU_SETUP_EXE="$<TARGET_FILE:re_nfsu_setup>")
+endif()
 # main() aus anvil (src/test_main.cpp); ohne Global/GlobalB.lzc im Datenordner werden die Daten-Fälle übersprungen.
 re_test_main(nfsu_test NFSU Global/GlobalB.lzc)
 if(WIN32)
