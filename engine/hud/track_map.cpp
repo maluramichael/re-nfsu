@@ -181,7 +181,7 @@ std::vector<MapVertex> TrackMapView::map_polygon(const HudState& state) const {
 
 void TrackMapView::map_polygon(const HudState& state, std::vector<MapVertex>& out) const {
     out.clear();
-    if (!row_->draw) return;
+    if (line_x_ || !row_->draw) return;
     float pu, pv;
     player_uv(state, pu, pv);
     float uv[4][2];
@@ -205,7 +205,32 @@ std::vector<MapIcon> TrackMapView::icons(const HudState& state) const {
     return out;
 }
 
+// The player left of the line, the others right of it, all pointing at it.
+std::vector<MapIcon> TrackMapView::line_icons(const HudState& state) const {
+    constexpr float kBeside = 9.0f, kHalfSize = 5.0f;
+    std::vector<MapIcon> out;
+    for (const HudMapCar& c : state.cars) {
+        const float side = c.human ? -1.0f : 1.0f;
+        const float x = *line_x_ + side * kBeside;
+        const float y = clip_y1() + (clip_y0() - clip_y1()) * std::clamp(c.progress, 0.0f, 1.0f);
+        MapIcon icon;
+        icon.texture = string_hash("CAR_MARKERB");
+        std::copy_n(c.human ? kHumanColor : kOpponentColor, 3, icon.bgr);
+        // The tip of the picture is at its bottom (v = 1), here it goes towards the line.
+        const float tuv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        for (const auto& uv : tuv)
+            icon.poly.push_back({x + side * kHalfSize * (1.0f - 2.0f * uv[1]), y + kHalfSize * (1.0f - 2.0f * uv[0]),
+                                 uv[0], uv[1], 1.0f, 128.0f});
+        out.push_back(std::move(icon));
+    }
+    return out;
+}
+
 void TrackMapView::icons(const HudState& state, std::vector<MapIcon>& out) const {
+    if (line_x_) {
+        out = line_icons(state);
+        return;
+    }
     size_t used = 0;
     if (!row_->draw) {
         out.clear();

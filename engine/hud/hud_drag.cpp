@@ -18,6 +18,9 @@ constexpr const char* kLightScript[4] = {nullptr, "PulseBlue", "PulseGreen", "Pu
 // Bogen der Zifferblätter 3RDPERSONDRAG_<n>LINES um den Drehpunkt der Nadel: 0 unten, letzte Ziffer oben (an den
 // Bildern abgemessen; das Spiel nimmt die Winkel aus 0x4a57d0, deren Quelle offen ist).
 constexpr float kNeedleHalfArc = 45.0f;
+constexpr float kTrackLineShiftX = -235.0f, kTrackLineShiftY = 90.0f;
+constexpr float kTrackLineWidth = 3.0f, kTrackLineHeight = 128.0f;
+constexpr float kTrackLineCentre = 19.0f;  // from its place in the package to the middle of Start and Finish
 
 }  // namespace
 
@@ -31,6 +34,25 @@ void HudModel::build_drag() {
     for (int i = 0; i < 8; ++i) heat_bars_[i] = reg(heat_, ("heat_" + std::to_string(i + 1)).c_str());
     overheat_icon_ = reg(heat_, "konopaoverheat(119)");
     screen_.use_pivot(needle_);
+    place_track_line();
+}
+
+// The package has a line of the track with Start and Finish. The original never shows it: it lies about 200 units right
+// of the screen, the line has alpha 0 and its picture is not in the files. The option brings it in below the style
+// points, with a plain thin line (own place and look).
+void HudModel::place_track_line() {
+    const bool on = settings_.drag_track_line;
+    const int line = screen_.find("track_map_line");
+    if (line < 0) return;
+    for (const int o : {screen_.package().objects[size_t(line)].parent, screen_.find("track_map_placeholder")})
+        screen_.set_shift(o, on ? kTrackLineShiftX : 0.0f, on ? kTrackLineShiftY : 0.0f);
+    if (!on) {
+        screen_.set_color(line, 0x00ffffff);
+        return;
+    }
+    screen_.set_color(line, 0xc0ffffff);
+    screen_.set_size(line, kTrackLineWidth, kTrackLineHeight);
+    screen_.set_shift(line, kTrackLineCentre, 0);
 }
 
 float drag_needle_degrees(float rpm, float max_rpm) {

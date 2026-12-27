@@ -46,6 +46,8 @@ constexpr Spec kSpecs[] = {
     {"track_map", "Game", "Track map", Kind::Choice, "3d|2d|off"},
     {"drive_camera", "Game", "Drive camera", Kind::Choice, "far|close|bumper"},
     {"jump_camera", "Game", "Jump camera", Kind::Choice, "0|64|128|192|255"},
+    {"drag_cameras", "Game", "Drag cameras", Kind::Toggle, nullptr},
+    {"drag_track_line", "Game", "Track line (drag)", Kind::Toggle, nullptr},
     {"hud_gauges", "Game", "HUD gauges", Kind::Toggle, nullptr},
     {"hud_position", "Game", "HUD position", Kind::Toggle, nullptr},
     {"hud_leader_board", "Game", "HUD leader board", Kind::Toggle, nullptr},

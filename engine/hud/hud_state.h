@@ -17,6 +17,7 @@ struct HudMapCar {
     float heading = 0;      // Kurs atan2(y, x) im Bogenmaß
     bool human = false;     // Schleife 1 in 0x58e810 (Spieler, Farbe 0x7313dd) oder 2 (KI, 0x7313e0)
     bool followed = false;  // Auto, dem die Karte folgt (map+0xa8): Farbe 0x7313e9, CAR_MARKERB
+    float progress = 0;     // 0 at the start, 1 in the finish, for the track line of the drag
 };
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach den Anzeigen des Spiels geordnet, eine je Bild

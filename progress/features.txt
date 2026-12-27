@@ -72,8 +72,7 @@ Race | Split times, leaderboard views, nitrous colours, drift milestones | hud_s
 Race | Wall and car contact search as in the original | -
 # NFS-6448
 Race | Simpler physics of opponents and hit traffic, as in the original | -
-# NFS-6434
-Race | Drag crossing traffic, drag cameras and track line | -
+Race | Drag crossing traffic, drag cameras and track line | traffic_drag_crossing,drag_ai_race,drag_way_around_obstacles,drag_camera_keys_of_tracks,drag_camera_by_distance,drag_camera_places,pause_menu_drag_cameras,drag_track_line,drag_track_line_cars
 Race | Traffic junctions, braking curve and driver skill | traffic_junction_right_of_way,traffic_junctions_all_tracks,traffic_long_run_without_jams,traffic_brakes_before_crest,traffic_node_slopes_match_heights,traffic_ignores_difficulty
 # NFS-6439
 Race | Jump camera and camera noise as in the original | -

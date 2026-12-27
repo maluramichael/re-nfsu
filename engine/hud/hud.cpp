@@ -87,7 +87,7 @@ Hud::Hud(GfxDevice* device, const std::string& data_dir, int track_id, const Hud
     has_map_ =
         model_->screen().find("track_map_placeholder") >= 0 &&
         load_track_map_bounds(ChunkFile::load(path_join(data_dir, "Global\\GLOBALB.BUN")), track_id, map_bounds_);
-    if (has_map_)
+    if (has_map_ || model_->track_line_shown())
         build_map();
     else
         log_line("HUD: keine Karte für Strecke %d", track_id);
@@ -104,12 +104,14 @@ void Hud::build_map() {
     map_ = std::make_unique<TrackMapView>(
         map_bounds_, select_map_mode(model_->settings().saved_map_mode), w.origin_x + 320.0f, w.origin_y + 240.0f,
         d.f(frontend::data_offset::Size) * 0.5f, d.f(frontend::data_offset::Size + 1) * 0.5f);
+    if (model_->track_line_shown()) map_->set_line(screen.world(screen.find("track_map_line")).origin_x + 320.0f);
 }
 
 void Hud::set_options(const GameOptions& options) {
     const int map_mode = model_->settings().saved_map_mode;
+    const bool line = model_->track_line_shown();
     model_->set_options(options);
-    if (has_map_ && model_->settings().saved_map_mode != map_mode) build_map();
+    if (model_->track_line_shown() != line || (has_map_ && model_->settings().saved_map_mode != map_mode)) build_map();
 }
 
 void Hud::draw_package(const frontend::PackagePlayer& player, const ScreenRect& screen) {
@@ -150,7 +152,8 @@ void Hud::draw(const ScreenRect& screen) {
     const frontend::FengAssets assets{&textures_, &fonts_, &language_};
     renderer_.draw(model_->screen(), assets, screen);
     // TrackMap::Draw 0x58e810 läuft nur mit Kartenobjekt (+0xbc), Textur gefunden (+0xbc = 0 sonst) und Bit 1.
-    if (map_ && (model_->mask().lo & 1) && textures_.find(map_texture_) != textures_.find(0))
+    const bool drawable = map_ && (map_->is_line() || textures_.find(map_texture_) != textures_.find(0));
+    if (drawable && (model_->mask().lo & 1))
         map_renderer_.draw(*map_, last_, textures_, map_texture_, screen);
     if (screen_) screen_renderer_.draw(*screen_, assets, screen);
     if (chyron_.player()) screen_renderer_.draw(*chyron_.player(), assets, screen);

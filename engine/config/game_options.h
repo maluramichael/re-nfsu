@@ -27,6 +27,7 @@ enum class SplitTimeMode : int { RaceLeader = 0, LapRecord = 1, BestLap = 2, Las
 // Sprungkamera: 0..255 in Schritten von 64 ([0x758941]), 0 = aus, 128 = Vorgabe.
 constexpr int kJumpCameraMax = 255;
 constexpr int kJumpCameraStep = 64;
+constexpr int kDriveCameras = 3;  // Far, Close, Bumper Cam
 
 struct GameOptions {
     std::array<int, kVolumeCount> volume{9, 9, 9, 9, 9, 9};  // 0..10, im Abbild alle 0,9
@@ -38,6 +39,9 @@ struct GameOptions {
     TrackMapMode track_map = TrackMapMode::ThreeD;
     int drive_camera = 0;  // 0 Far, 1 Close, 2 Bumper Cam (CameraPov 0..2)
     int jump_camera = 128;
+    // Two things of the drag that are in the files of the original but never on the screen (docs/module-drag.md).
+    bool drag_cameras = false;     // the cameras of the track (scene/drag_camera.h)
+    bool drag_track_line = false;  // line with the cars from start to finish (hud/hud_drag.cpp)
     // Gauges of the race, from Setup Player HUD (hud_setup_screen.h) and the pause menu. The original starts with all
     // of them on and the race leader as split time (0x4a9dd0).
     bool hud_gauges = true;

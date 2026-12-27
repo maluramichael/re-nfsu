@@ -171,7 +171,7 @@ Im Drag zählt der Stoß wie jeder andere (ab 35 Totalschaden).
 Die Gegner des Originals fahren auf dem Straßennetz und bekommen ihre Nachbarn von dort. Unsere folgen der Route, deshalb ist das Ausweichen eine eigene Regel (E).
 
 - Straße (`AiDriver::set_obstacles`): Hindernisse, denen sich das Auto nähert und die seine Linie schneiden (Querbewegung bis zur Begegnung eingerechnet). Es rückt die Linie um 2,5 bis 8 m zur Seite, wenn dort Boden ohne Wand ist, sonst bremst es auf die Strecke davor. An stehenden Autos kriecht es mit 3 m/s weiter.
-- Drag (`DragRace::set_obstacles`): Der Verkehr zählt bei der Spurwahl und beim Bremsen mit.
+- Drag (`DragRace::set_traffic`, `game/drag_path`): the search for a way takes each traffic car where it will be when the opponent gets there (`ObstacleForecast`), also cars that cross from a side street.
 - Hängt ein Auto mit Verkehr immer wieder auf demselben Rücksetzknoten, geht es je Wiederholung 120 m weiter voraus. Nötig auf 1102: Ein Stoß kann ein Auto in eine Rücksetzzone schieben, und der Routenknoten dort liegt 10 m unter der Straße. Ohne die Regel kamen in drei Läufen nur 9 von 12 Autos ins Ziel, mit 263 Rücksetzungen.
 
 Rennen ohne Verkehr fahren unverändert.
@@ -213,4 +213,4 @@ Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.
 | `tests/test_traffic_drive.cpp` | `traffic_level_rules`, `traffic_level_per_race`, `traffic_lane_path`, `traffic_start_grid`, `traffic_recycles_around_player`, `traffic_stops_or_passes_obstacle`, `traffic_hit_gets_physics`, `traffic_waits_before_start` |
 | `tests/test_traffic_junctions.cpp` | `traffic_junction_right_of_way`, `traffic_brakes_before_crest` (made up roads), `traffic_junctions_all_tracks` (two cars meet at all 49 junctions, from every side), `traffic_long_run_without_jams` (heavy traffic, 5 minutes per track behind a moving player and 2 minutes at each junction), `traffic_node_slopes_match_heights`, `traffic_ignores_difficulty` |
 | `tests/test_free_run.cpp` | `free_run_traffic`: Straßenregeln auf acht Strecken in beiden Richtungen |
-| `tests/test_traffic_race.cpp` | `traffic_race_sim` (1001 und 1102 mit je drei Startwerten), `traffic_drag_race` (vier Dragstrecken mit je zwei) |
+| `tests/test_traffic_race.cpp` | `traffic_race_sim` (1001 und 1102 mit je drei Startwerten), `traffic_drag_race` (all six drag tracks), `traffic_drag_crossing` (cars from side streets cross the strip) |

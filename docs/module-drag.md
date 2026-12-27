@@ -14,13 +14,18 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 | `engine/physics/vehicle.{h,cpp}` | Startlinie, Bewertung beim Hochschalten, Schub, Hitze im Antrieb (nur `DriveMode::Drag`; the start line works in every race mode) |
 | `engine/game/drag_lanes.{h,cpp}` | Fahrspuren aus dem Straßennetz der Strecke (Chunk 0x34121) |
 | `engine/game/drag_race.{h,cpp}` | Startaufstellung, Spurwahl, Gegner, Ausscheiden, Zähler für HUD und Ergebnis |
-| `engine/hud/hud_drag.cpp` | Schaltlicht, Schaltmeldung, Motorhitze, Nadel über `drag_HUD_test.fng` |
+| `engine/game/drag_path.{h,cpp}` | search for the way of an opponent: walls, traffic, rivals, over several lane changes |
+| `engine/game/traffic_forecast.cpp` | where a traffic car will be in the next seconds, also on its way across the road |
+| `engine/assets/drag_camera_keys.{h,cpp}`, `engine/scene/drag_camera.{h,cpp}` | cameras of the track (chunk 0x3b200), an option |
+| `engine/hud/hud_drag.cpp` | Schaltlicht, Schaltmeldung, Motorhitze, Nadel über `drag_HUD_test.fng`, track line (an option) |
 | `app/race_mode.cpp` | Handschaltung und HUD-Werte |
 | `engine/frontend/race_results.cpp`, `post_race_screens.cpp` | Rangliste, danach Statistik (`PostRaceStats.fng`) |
 
 Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_shift`, `drag_engine_blows`),
 `tests/test_drag_race.cpp` (`drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_ai_setups`,
-`drag_career_pilot`), `tests/test_drag_hud.cpp` (`drag_hud_model`).
+`drag_career_pilot`, `drag_way_around_obstacles`), `tests/test_traffic_race.cpp` (`traffic_drag_race`,
+`traffic_drag_crossing`), `tests/test_drag_camera.cpp`, `tests/test_drag_hud.cpp` (`drag_hud_model`, `drag_track_line`,
+`drag_track_line_cars`), `tests/test_pause_results.cpp` (`pause_menu_drag_cameras`).
 
 ## Spezifikation
 
@@ -181,8 +186,41 @@ sind das 0.909, bei 1.0 null. Von 0 bis zum Schaden sind es gut 3.7 s an der Red
 
 ### 6. Gegner (V, soweit nachgebaut)
 
-Gasgrenze 0.93 / 0.97 / 1.0 je Schwierigkeit (0x6b7c20), ab Hitze 0.7 kein Gas und kein Nitro (0x45ffb0). Wie die
-Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist nicht nachgebaut.
+Gasgrenze 0.93 / 0.97 / 1.0 je Schwierigkeit (0x6b7c20), ab Hitze 0.7 kein Gas und kein Nitro (0x45ffb0).
+
+The original plans a route over several lanes (0x45cff0, search 0x45afd0). Ours does the same with rules of its own, see
+"Abweichungen".
+
+### 6a. Crossing traffic (V)
+
+There is no emitter of its own. The name "CrossTrafficEmitters" (0x6b7d18) has no reader, and 0x5ab010 only takes a
+snapshot of a spawn point (called from 0x598510 for each record of chunk 0x34124). Cars that cross the drag strip are the
+normal traffic from the spawn points in the side streets (`module-traffic.md`, window rule 0x599fc0). At 50 m/s the
+window is only 20 m long, so most of them come out beside the player and cross behind the player, in the original too.
+
+In race direction 1202 has no spawn points and 1210 allows none of its eight. With heavy traffic the test counts
+crossings on 1201, 1206, 1207 and 1214.
+
+### 6b. Drag cameras (V)
+
+Chunk 0x3b200 in TRACKB (loader 0x483080, parser 0x482f00): 0x12345678, version 4, then keys of 0x4c bytes
+(`assets/drag_camera_keys.h`). "DragCameras.bin" is only the path a developer tool saved to (0x482fc0). 1201 and 1210
+have the same nine keys, the other tracks an empty chunk.
+
+- Selection 0x42fc00: the last key behind the car (0x480230). Type below 2 or 0x11 is the normal camera. The camera keys
+  have type 0x15 in the files, and the mover that plays them is 0x14 (ctor 0x48c990, 0x48ce30, 0x48d3b0). The movers 0x13
+  (0x48c280) and 0x15 (0x48d6e0) are never created.
+- Eye and target each stand in the world or hang on the car, go from a first to a second value over the length of the key,
+  and can take over the picture of the camera before instead of cutting.
+- **The released game never shows them:** the switch [0x700b5c] is 1 in the file and the code only ever writes 1
+  (0x4be7d2). The pause menu still offers "Drag Cameras" as a fourth choice (0x4be510). Footage of the PC version shows
+  none.
+
+### 6c. Track line (V)
+
+`drag_HUD_test.fng` has a group with `TrackMapStart`, `track_map_line` and `TrackMapFinish`. It lies right of the screen
+(x 505 and more, visible is up to 320), the line has alpha 0, and its picture `track_map_line.tga` is not in the files.
+`SetupDrag` 0x4b55b0 turns the map off (mode 6). So the original never shows a track line.
 
 ### 7. HUD (Paket `drag_HUD_test.fng`, V 0x42b3e4)
 
@@ -200,13 +238,20 @@ Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist
 - **Spurfolger:** Lenkung auf einen Punkt der Spur voraus mit Gierdämpfung und Sockel gegen die Totzone der Lenkung.
 - **Spuren** werden alle auf die Rennroute projiziert statt dem Pfad des Autos entlang gesucht. Ob ein Wechsel erlaubt
   ist, entscheidet ein Strahltest gegen die Wände statt der Verbotstabelle 0x6ee1e8 (Strecken 1206, 1214).
-- **Gegner** nehmen die Spur mit der längsten freien Fahrt (Wände und Autos) und bremsen ohne Lücke. An der Linie halten
-  sie die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte. Unter 8 m/s geben sie Vollgas (mit 0.93 und Kupplungsfaktor
-  0.4 würgen GOLF und CIVIC ab). Im höchsten Gang bleiben sie knapp unter der Redline, sonst gehen auf der Meile die
-  Motoren kaputt. Hängende Gegner werden wie im Straßenrennen zurückgesetzt.
+- **Opponents** search a way ahead over all lanes: walls, traffic where it will be when they get there, and rivals. A
+  change of lane has a cost, and a rival beside them counts as staying in the lane, so nobody pushes. Without a gap they
+  brake.
+- **Gegner** halten an der Linie die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte. Unter 8 m/s geben sie Vollgas (mit
+  0.93 und Kupplungsfaktor 0.4 würgen GOLF und CIVIC ab). Im höchsten Gang bleiben sie knapp unter der Redline, sonst
+  gehen auf der Meile die Motoren kaputt. Hängende Gegner werden wie im Straßenrennen zurückgesetzt.
 - **Nadel:** Bogen von -45 bis +45 Grad um den Drehpunkt, an den Zifferblättern abgemessen. Die Wahl der Bilder
   `3RDPERSONDRAG_*` nach den Schwellen des runden Tachos ist gefolgert, ebenso die Farben des Schaltlichts.
 - **HUD:** nur die nachgebauten Teile sind sichtbar.
+- **Drag cameras** are an option, off as in the original: `drag_cameras` in `nfsu.ini`, the launcher, or "Drag Cameras" in
+  the pause menu of a drag race. Left out because no key uses it: tangents between two camera keys (0x480310) and the
+  check against walls (+7).
+- **Track line** is an option, off as in the original: `drag_track_line`. Place, the plain thin line and the markers are
+  our own: the player left of it, the others right of it, by their progress from start to finish.
 - **Hitze** bleibt über ein Zurücksetzen erhalten (im Spiel offen). Beim Zurücksetzen kommt das Auto auf seine Spur.
 - Die Faktoren der Karriere hängen nur an "Karriere ja oder nein"; EventDesc +0x148 (Gasgrenze 0.93 auf vier Events)
   wird nicht gelesen.
@@ -215,26 +260,20 @@ Aktions-KI auf dem Straßennetz Spuren wählt und dem Querverkehr ausweicht, ist
 - **Countdown:** Zusätzlich zur Startlinie hält die Fahrphysik jedes Auto über den Impuls (PhysicsMover 0x477e09,
   `module-dynamics.md`).
 
-## Zuverlässigkeit der Gegner
+## Reliability of the opponents
 
-Gemessen am 07.12.2026, nach den Physikkorrekturen, mit 216 Läufen ohne Bild (sechs Strecken, drei Fahrzeugsätze,
-drei Schwierigkeiten, Karriere und drei Schnellrennen-Startaufstellungen, auch das Spielerauto von der KI
-gefahren), FPU auf 24 Bit wie im Spiel. In 22 Läufen schied mindestens ein Auto durch Totalschaden aus: 4 von 36 auf
-1207, 18 von 36 auf 1214, keiner auf 1201, 1202, 1206 und 1210. Kein Motorschaden, kein hängendes Auto. Vor den
-Korrekturen (06.12.2026) waren es 20 Läufe (5 auf 1207, 15 auf 1214).
+Measured on 27.12.2026 without a picture: 432 runs, six tracks, no and medium traffic, three sets of cars, three
+difficulties, career and three quick race grids, the player's car driven by the AI too. In one run a car was lost (1201
+with traffic). No blown engine, no car stuck. Before the search for a way it was about 30 of 432. Causes: a thin post on 1214 at 843 m, ramps and a barrier at 880 to 1120 m, and cars that pushed each other sideways.
 
-Die Läufe reagieren auf die Rechengenauigkeit: Direct3D stellt die FPU beim Anlegen des Geräts auf 24 Bit
-(`gfx/device.cpp`), danach rechnet das Rennen um Hundertstel anders. Die Drag-Rennfälle setzen 24 Bit selbst, damit
-sie nicht von der Reihenfolge der Tests abhängen. `drag_ai_race` verlangt auf 1214 nur, dass kein Auto
-hängen bleibt: im Standardrennen scheiden dort seit den Physikkorrekturen alle vier Autos mit Totalschaden aus.
+More seeds find a few more losses, all with traffic or cars side by side: 3 in 288 runs and 5 in 360.
 
-Ausprobiert und verworfen: eine beim Laden berechnete Linie um die Hindernisse (Commit 7e8f799, 39 von 216 Läufen mit
-Ausfall, gemessen mit 53 Bit; die reaktive Wahl hatte dort 22).
+The runs react to the precision of the maths: Direct3D sets the FPU to 24 bit (`gfx/device.cpp`). The drag cases set it
+themselves, so that they do not depend on the order of the tests. `drag_ai_race` wants all four cars home on every track.
+
+Tried and dropped: a line around the obstacles, computed while loading (commit 7e8f799).
 
 ## Offen
 
-- Gegner auf 1207 und 1214.
-- Querverkehr und die beweglichen Hindernisse (CrossTrafficEmitter).
-- Streckenanzeige als senkrechte Linie (`track_map_line`), Drag-Kameras (0x13..0x15, `DragCameras.bin`).
 - Auf dem XP-Testrechner und gegen das Original ungeprüft: Zeiten, Spielgefühl des Spurwechsels, ob Motoren im höchsten
   Gang auch im Original so heiß werden. Von Hand gefahren ist noch niemand.

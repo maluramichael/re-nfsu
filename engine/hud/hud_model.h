@@ -28,6 +28,7 @@ struct HudMask {
 struct HudSettings {
     uint32_t features = 0x400 | 0x100 | 0x40 | 0x10 | 0x4;  // Score, Runden, Tacho, Platz, Zwischenzeit
     SplitTimeMode split_time = SplitTimeMode::RaceLeader;   // Player +0x26
+    bool drag_track_line = false;                           // GameOptions::drag_track_line
     int saved_map_mode = 1;                                 // 0x78a3f6, über TrackMap::SelectMode 0x42e4f0
     bool rear_view = false;                                 // 0x78a3f4 (Rückspiegel, Bit 0x1000)
     bool leader_board = true;                               // 0x78a3f9 (Rangliste, Bit 0x800000)
@@ -57,9 +58,11 @@ public:
     HudScreen& screen() { return screen_; }
     HudMask mask() const { return mask_; }
     const HudSettings& settings() const { return settings_; }
+    bool track_line_shown() const { return settings_.drag && settings_.drag_track_line; }
     // Anzeigeoptionen im laufenden Rennen ändern; wirkt beim nächsten update.
     void set_options(const GameOptions& options) {
         apply_hud_options(options, settings_);
+        if (settings_.drag) place_track_line();
         mask_valid_ = false;
     }
 
@@ -96,6 +99,7 @@ private:
     void update_race_over(const HudState& s);
     void update_countdown(const HudState& s);
     void update_style(const HudState& s, float dt);  // HudStylePoints 0x4a83c0
+    void place_track_line();                         // hud_drag.cpp
     void build_drag();                               // hud_drag.cpp
     void update_drag(const HudState& s);             // HudTachDrag 0x4a4a50, HudEngineHeat 0x4a5b60
 

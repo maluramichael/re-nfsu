@@ -1,6 +1,7 @@
 #include "scene/chase_camera.h"
 
 #include <cmath>
+#include <utility>
 
 #include "physics/ground.h"
 #include "physics/track_collision.h"
@@ -72,8 +73,22 @@ void ChaseCamera::cut() {
     pending_cut_ = true;
 }
 
+void ChaseCamera::set_drag_camera(std::optional<DragCamera> camera) {
+    drag_camera_ = std::move(camera);
+}
+
 Mat4 ChaseCamera::projection(float width, float height) const {
     return game_projection(view_.fov, width, height, view_.near_plane, view_.far_plane);
+}
+
+CameraHandover ChaseCamera::handover() const {
+    CameraHandover h;
+    h.eye = view_.eye;
+    h.eye_velocity = eye_velocity_;
+    h.target = view_.target;
+    h.target_velocity = target_velocity_;
+    h.fov = static_cast<float>(view_.fov);
+    return h;
 }
 
 void ChaseCamera::take_over() {
@@ -83,18 +98,19 @@ void ChaseCamera::take_over() {
         mover_.restart(std::nullopt);
         return;
     }
-    CameraHandover h;
-    h.eye = view_.eye;
-    h.eye_velocity = eye_velocity_;
-    h.target = view_.target;
-    h.target_velocity = target_velocity_;
-    h.fov = static_cast<float>(view_.fov);
-    mover_.restart(h);
+    mover_.restart(handover());
 }
 
 void ChaseCamera::follow(const ChaseTarget& car, float dt) {
-    mover_.update(car, dt, collision_);
-    view_ = mover_.view();
+    const bool drag = drag_camera_ && drag_camera_->update(car, dt, handover());
+    if (drag) {
+        view_ = drag_camera_->view();
+    } else {
+        if (drag_shown_) mover_.restart();  // 0x42fc00: back with a cut
+        mover_.update(car, dt, collision_);
+        view_ = mover_.view();
+    }
+    drag_shown_ = drag;
     // CubicCameraMover::Update 0x48c17c: ApplyCameraShake auf die fertige Ansicht.
     view_.view = shake_.apply(view_.view, time_scale());
     // Blickachse der gedrehten Ansicht (Spalte 2 der Ansichtsmatrix) als Blickpunkt.
@@ -155,6 +171,8 @@ void ChaseCamera::update(const ChaseTarget& target, float dt) {
     if (jump_.active()) {
         view_ = jump_.view();
         look_target_ = view_.target;
+        if (drag_camera_) drag_camera_->leave();
+        drag_shown_ = false;
     } else {
         follow(car, dt);
     }

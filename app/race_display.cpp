@@ -154,10 +154,13 @@ void RaceSession::add_drag_info(hud::HudState& s, const DragRace& d) const {
 // Cars, start and finish line on the track map.
 void RaceSession::add_map_info(hud::HudState& s) const {
     const Race& race = sim_->race();
+    const float from = race.boundaries()[size_t(race.start_index())];
+    const float to = race.boundaries()[size_t(race.finish_index())];
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         if (!sim_->car_visible(k)) continue;
         const Vehicle& c = *sim_->racer(k).vehicle;
-        s.cars.push_back({c.position().x, c.position().y, c.heading(), k == 0, k == 0});
+        const float progress = to > from ? (race.racer(k).percent - from) / (to - from) : 0.0f;
+        s.cars.push_back({c.position().x, c.position().y, c.heading(), k == 0, k == 0, progress});
     }
     const Vec3 look = chase_->look_target() - chase_->eye();
     s.camera_heading = std::atan2(look.y, look.x);

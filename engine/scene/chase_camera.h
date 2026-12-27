@@ -11,6 +11,7 @@
 // 0x6fbdf4 je Ansicht (0x48bbed), das Sichtfeld gleitet beim Ansichtswechsel über 0.75 s (fov_time).
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "core/math.h"
 #include "physics/car_info.h"
@@ -19,6 +20,7 @@
 #include "scene/camera_shake.h"
 #include "scene/camera_target.h"
 #include "scene/camera_view.h"
+#include "scene/drag_camera.h"
 
 namespace nfsu {
 
@@ -75,10 +77,13 @@ public:
     int special_mode() const { return jump_.mode(); }
     // camera+0x280 (0x48bcb0): hood and bumper view name the own car, and the world pass 0x571050 and the road
     // reflection 0x570db0 then leave it out. Chase views and the jump and crash camera show it.
-    bool inside_car() const { return !jump_.active() && !mover_.chase(); }
+    bool inside_car() const { return !jump_.active() && !drag_shown_ && !mover_.chase(); }
     // Das gezeichnete Bild zeigt das Auto nicht (Dächer und Requisiten ohne Kollision, #3993): Sonderkamera aus und
     // Verfolgeransicht noch für dieses Bild, damit es neu gezeichnet werden kann.
     void drop_jump();
+    // The cameras of the drag track (scene/drag_camera), an option. nullopt: the normal camera all the way.
+    void set_drag_camera(std::optional<DragCamera> camera);
+    bool drag_camera_shown() const { return drag_shown_; }
     const CameraView& camera_view() const { return view_; }
     const CubicCameraMover& mover() const { return mover_; }
     const ImpactShake& shake() const { return shake_; }
@@ -104,7 +109,11 @@ private:
 
     // Verfolger ab der jetzigen Ansicht neu anlegen (Übernahme aus der Sprungansicht).
     void take_over();
+    CameraHandover handover() const;
     void follow(const ChaseTarget& car, float dt);
+
+    std::optional<DragCamera> drag_camera_;
+    bool drag_shown_ = false;
 
     bool jump_shown_ = false;  // letztes update() zeigte die Sonderkamera
     bool jump_fresh_ = false;  // ... und erst seit diesem Bild: der Verfolger hat noch nichts verpasst

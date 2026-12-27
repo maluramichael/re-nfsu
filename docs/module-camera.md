@@ -81,6 +81,10 @@ Die Standardkamera ist `CubicCameraMover` (Typ 0x11): `0x42c670` wählt `([0x700
 
 In views 2 and 3 the mover writes the followed car into `camera+0x280` (`0x48bcb0`), views 0, 1, 4 and the other movers clear it. The race car list of the player view (`0x571050`) and of the road reflection (`0x570db0`, same camera object `0x78d270`) skip that car, body and shadow (the shadow is part of `CarRenderInfo::Render 0x56dc30`). The engine asks `ChaseCamera::inside_car()`.
 
+## Drag cameras
+
+`engine/scene/drag_camera.h/.cpp`, an option of the drag race, off as in the original: [module-drag.md](module-drag.md), 6b. `ChaseCamera` asks it first; where the track has no camera key, the normal mover goes on after a cut.
+
 ## Rear view mirror
 
 `engine/scene/rear_view.h/.cpp`, drawn by `RaceSession::draw_mirror` (`app/race_mode.cpp`).

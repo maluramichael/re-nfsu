@@ -26,6 +26,7 @@ void apply_hud_options(const GameOptions& o, HudSettings& s) {
     s.split_time = o.split_time;
     s.saved_map_mode = int(o.track_map);
     s.leader_board = o.hud_leader_board;
+    s.drag_track_line = o.drag_track_line;
 }
 
 HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
@@ -36,7 +37,7 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
     } else {
         // Fall Player +0x20 == 0 (normales Rennen).
         uint32_t lo = 0x140000;
-        if (set.saved_map_mode != 6) lo |= 1;  // Karte, Modus aus 0x78a3f6
+        if (set.saved_map_mode != 6 || (s.drag && set.drag_track_line)) lo |= 1;  // Karte, Modus aus 0x78a3f6
         const uint32_t f = set.features;
         if (f & 0x100) lo |= 0x508;  // Rundenzähler
         if (f & 0x4) lo |= 0x80;     // Zwischenzeit

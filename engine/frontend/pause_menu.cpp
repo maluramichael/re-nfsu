@@ -36,13 +36,14 @@ constexpr PackageSource kSources[] = {
 RaceOptionEffects changed_options(const GameOptions& a, const GameOptions& b) {
     RaceOptionEffects e;
     e.volumes = a.volume != b.volume;
-    e.camera = a.drive_camera != b.drive_camera;
+    e.camera = a.drive_camera != b.drive_camera || a.drag_cameras != b.drag_cameras;
     e.jump_camera = a.jump_camera != b.jump_camera;
     e.transmission = a.manual_transmission != b.manual_transmission || a.shift_assist != b.shift_assist;
     e.stability_control = a.stability_control != b.stability_control;
     e.hud = a.track_map != b.track_map || a.hud_gauges != b.hud_gauges || a.hud_position != b.hud_position ||
             a.hud_leader_board != b.hud_leader_board || a.hud_lap_info != b.hud_lap_info ||
-            a.hud_mirror != b.hud_mirror || a.hud_score != b.hud_score || a.split_time != b.split_time;
+            a.hud_mirror != b.hud_mirror || a.hud_score != b.hud_score || a.split_time != b.split_time ||
+            a.drag_track_line != b.drag_track_line;
     e.bindings = !(a.bindings == b.bindings);
     return e;
 }

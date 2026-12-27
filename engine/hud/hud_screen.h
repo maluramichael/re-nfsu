@@ -44,6 +44,7 @@ public:
     void set_color(int object, uint32_t argb);       // FEObject::SetColor 0x4f75b0
     uint32_t color(int object) const;                // GetHudObjectColor 0x49fc90
     void set_rotation_z(int object, float degrees);  // FEngSetRotationZ 0x4f6a70
+    void set_shift(int object, float dx, float dy);  // from the place in the package
     void set_size(int object, float sx, float sy);   // Datenblock Size (Bilder in Pixeln, Text als Faktor)
     // Drehung um den Drehpunkt (Datenblock Pivot) statt um die Objektmitte, je Objekt eingeschaltet (Drag-Nadel).
     void use_pivot(int object) {
@@ -65,6 +66,7 @@ private:
         std::optional<uint32_t> argb;
         std::optional<float> rotation;  // Grad
         std::optional<float> size_x, size_y;
+        float shift_x = 0, shift_y = 0;
         bool pivot = false;
     };
     frontend::PackagePlayer player_;

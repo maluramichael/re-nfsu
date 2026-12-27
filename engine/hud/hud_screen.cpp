@@ -63,6 +63,12 @@ void HudScreen::set_rotation_z(int object, float degrees) {
     if (object >= 0) overrides_[object].rotation = degrees;
 }
 
+void HudScreen::set_shift(int object, float dx, float dy) {
+    if (object < 0) return;
+    overrides_[object].shift_x = dx;
+    overrides_[object].shift_y = dy;
+}
+
 void HudScreen::set_size(int object, float sx, float sy) {
     if (object < 0) return;
     overrides_[object].size_x = sx;
@@ -92,6 +98,8 @@ frontend::ObjectData HudScreen::data(int object) const {
     }
     if (o.size_x) d.set_f(Size, *o.size_x);
     if (o.size_y) d.set_f(Size + 1, *o.size_y);
+    if (o.shift_x != 0) d.set_f(Position, d.f(Position) + o.shift_x);
+    if (o.shift_y != 0) d.set_f(Position + 1, d.f(Position + 1) + o.shift_y);
     return d;
 }
 

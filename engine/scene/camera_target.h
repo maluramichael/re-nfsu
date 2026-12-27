@@ -22,6 +22,7 @@ struct ChaseTarget {
     // car+0x80: (v - v_vorher) / dt, je Bild gebildet (0x426930). Ohne Angabe bildet die Kamera sie selbst.
     Vec3 acceleration;
     bool has_acceleration = false;
+    float route_distance = 0;  // car+0x814: m on the race route, for the drag cameras
     float speed = -1;          // car+0x3d4 in m/s; < 0: |velocity|
     int wheels_on_ground = 4;  // car+0x3cc, 0..4
     bool crashed = false;      // car+0x38: Crash-Zustand (gesetzt ab Stoß 30, 0x465d00)

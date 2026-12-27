@@ -12,7 +12,7 @@ bool RaceSession::mirror_shown() const {
     s.option = ctx_.settings.options.hud_mirror;
     s.pov = chase_->pov();
     s.look_back = input_.held(GameAction::LookBack);
-    s.special_camera = chase_->special_mode() != 0;
+    s.special_camera = chase_->special_mode() != 0 || chase_->drag_camera_shown();
     s.drift = sim_->drift() != nullptr;
     s.race_over = sim_->race().racer(0).finished;
     return rear_view_shown(s);

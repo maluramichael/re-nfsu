@@ -8,6 +8,7 @@
 #include "autopilot/autopilot.h"
 #include "career_store.h"
 #include "config/settings.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "display.h"
 #include "game/career_race.h"
@@ -140,10 +141,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     chase_->set_jump_road([this](Vec3 from, float meters, RoadPoint& road) {
         return road_ahead(sim_->race().route(), from, meters, road);
     });
-    chase_->set_pov(chosen.drive_camera);
     chase_->set_jump_camera_level(chosen.jump_camera);
-    chase_->cut();
-    chase_->update(chase_target_of(player), 0);
+    choose_camera(chosen);
 
     hud::HudSettings hud_settings;
     hud_settings.drift = sim_->drift() != nullptr;
@@ -345,6 +344,28 @@ void RaceSession::update_pause(float dt) {
     }
 }
 
+ChaseTarget RaceSession::camera_target() const {
+    const RacerStatus& racer = sim_->race().racer(0);
+    ChaseTarget target = chase_target_of(*sim_->racer(0).vehicle);
+    target.wrong_way = racer.wrong_way;
+    target.route_distance = racer.sample.distance;
+    return target;
+}
+
+void RaceSession::choose_camera(const GameOptions& o) {
+    chase_->set_pov(o.drive_camera);
+    std::optional<DragCamera> cameras;
+    if (sim_->drag() && o.drag_cameras) {
+        const std::string trackb = "Tracks/TRACKB" + std::to_string(track_id_) + ".lzc";
+        std::vector<DragCameraKey> keys =
+            load_drag_camera_keys(ChunkFile::load(path_join(ctx_.options.data_dir, trackb)));
+        if (!keys.empty()) cameras.emplace(std::move(keys), sim_->race().route().length());
+    }
+    chase_->set_drag_camera(std::move(cameras));
+    chase_->cut();
+    chase_->update(camera_target(), 0);
+}
+
 // Im Pausemenü geänderte Einstellungen sofort übernehmen.
 void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
     if (!changed.any()) return;
@@ -352,9 +373,7 @@ void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
     if (changed.volumes) ctx_.audio.set_volumes(o);
     if (changed.jump_camera) chase_->set_jump_camera_level(o.jump_camera);
     if (changed.camera) {
-        chase_->set_pov(o.drive_camera);
-        chase_->cut();  // die neue Ansicht schon hinter dem Menü zeigen
-        chase_->update(chase_target_of(*sim_->racer(0).vehicle), 0);
+        choose_camera(o);  // die neue Ansicht schon hinter dem Menü zeigen
         pause_->set_mirror_row(!is_chase_pov(chase_->pov()));
         fx_->camera_cut();  // new camera position: no speed-blur spike from the old eye
     }
@@ -460,10 +479,7 @@ void RaceSession::update(float dt) {
     clock_ += game_dt;
     log_events();
 
-    const Vehicle& player = *sim_->racer(0).vehicle;
-    ChaseTarget target = chase_target_of(player);
-    target.wrong_way = sim_->race().racer(0).wrong_way;
-    chase_->update(target, game_dt);
+    chase_->update(camera_target(), game_dt);
 
     fx_cars_.clear();
     for (size_t k = 0; k < sim_->racer_count(); ++k) {

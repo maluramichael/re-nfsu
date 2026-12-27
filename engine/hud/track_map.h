@@ -6,6 +6,7 @@
 // Geometrie hier ohne D3D, Zeichnen in TrackMapRenderer.
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "assets/chunk.h"
@@ -84,6 +85,11 @@ public:
     // Platzhalter "track_map_placeholder": Mitte (Schirm 0..640 x 0..480) und Halbe (Size * 0.5).
     TrackMapView(const TrackMapBounds& bounds, int mode, float center_x, float center_y, float half_w, float half_h);
 
+    // The track line of the drag (option): no map, the cars stand beside the upright line at x by their progress, with
+    // the start at the bottom of the placeholder. Own rule, the original has the line but nothing on it.
+    void set_line(float x) { line_x_ = x; }
+    bool is_line() const { return line_x_.has_value(); }
+
     // Kartendrehung nachführen (HUD_UpdateRadar 0x58efb0, Glättung 0x5919d0 mit t = dt * 0.9 (0x6b5ac8)).
     void update(const HudState& state, float dt_seconds);
 
@@ -106,7 +112,10 @@ private:
     // Texturkoordinaten der vier Ecken (0x590b50), Reihenfolge oben links, oben rechts, unten rechts, unten links.
     void corner_uvs(float pu, float pv, float uv[4][2]) const;
 
+    std::vector<MapIcon> line_icons(const HudState& state) const;
+
     TrackMapBounds bounds_;
+    std::optional<float> line_x_;
     const MapModeRow* row_;
     float cx_, cy_, hx_, hy_;
     uint16_t radar_ = 0x8000;

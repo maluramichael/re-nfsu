@@ -190,6 +190,9 @@ void declare_game(re::launcher::Model& model) {
         .in_group("Driving");
     choice("jump_camera", "Jump camera", {{"0", "0"}, {"64", "64"}, {"128", "128"}, {"192", "192"}, {"255", "255"}})
         .in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "drag_cameras", "Drag cameras")).with_words("on", "off"))
+        .with_help("Film cameras on the drag tracks 14th and Vine. In the original they can be chosen but never run.")
+        .in_group("Driving");
     choice("track_map", "Track map", {{"3d", "3D"}, {"2d", "2D"}, {"off", "Off"}}).in_group("On screen");
     choice("hud_split_time", "HUD split time",
            {{"leader", "Race leader"},
@@ -197,6 +200,9 @@ void declare_game(re::launcher::Model& model) {
             {"best", "Best lap"},
             {"last", "Last lap"},
             {"off", "Off"}})
+        .in_group("On screen");
+    preset(game_key(model.add("game", Kind::Check, "drag_track_line", "Track line (drag)")).with_words("on", "off"))
+        .with_help("A line from start to finish with the cars on it. The original draws it beside the screen.")
         .in_group("On screen");
     const std::pair<const char*, const char*> hud[] = {{"hud_gauges", "HUD gauges"},
                                                        {"hud_position", "HUD position"},

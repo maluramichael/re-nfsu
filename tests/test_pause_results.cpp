@@ -520,6 +520,27 @@ NFSU_TEST_DATA(pause_menu_drag) {
     check(!drag_settings.options.manual_transmission, "Schaltung unverändert");
 }
 
+// 0x4be510: the row of the camera has a fourth choice in a drag race.
+NFSU_TEST_DATA(pause_menu_drag_cameras) {
+    const LanguageTable language = english(game_dir);
+    for (const bool drag : {true, false}) {
+        Settings settings;
+        PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, drag);
+        press(menu, MenuKey::Down, 2);
+        press(menu, MenuKey::Accept);
+        press(menu, MenuKey::Down);
+        press(menu, MenuKey::Accept);
+        menu.take_effects();
+        press(menu, MenuKey::Left);  // from Far round to the last choice
+        const std::string last = text_of(menu.player(), "OptionData_1");
+        check(settings.options.drag_cameras == drag && settings.options.drive_camera == (drag ? 0 : 2),
+              "last choice: " + last);
+        check((last == "Drag Cameras") == drag && menu.take_effects().camera, "shown at once");
+        press(menu, MenuKey::Right);
+        check(!settings.options.drag_cameras && settings.options.drive_camera == 0, "Right goes on to Far");
+    }
+}
+
 // Zeitlupe (#4007): auch bei Faktor 0,4 bewegt sich das Auto in jedem Bild, nicht nur in jedem zweiten oder dritten.
 NFSU_TEST_DATA(simulation_slow_motion) {
     const Fpu24 fpu;

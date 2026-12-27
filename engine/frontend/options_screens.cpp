@@ -341,7 +341,9 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
         }
         case OptionsCategory::Camera: {
             const uint32_t cameras[3] = {0xa618, 0x029248f5, 0xf7a348fa};  // Far, Close, Bumper Cam
-            r.push_back(choice(0xcadb45d2, text(language, cameras[o.drive_camera % 3]), Setting::DriveCamera));
+            constexpr uint32_t kDragCameras = 0x9200eaed;  // fourth choice in a drag race (0x4be510)
+            const uint32_t chosen = race_ && drag_ && o.drag_cameras ? kDragCameras : cameras[o.drive_camera % 3];
+            r.push_back(choice(0xcadb45d2, text(language, chosen), Setting::DriveCamera));
             Row jump = row(0xee3ea0d4, {}, Kind::Knob, Setting::JumpCamera);
             jump.level = o.jump_camera;
             jump.max = kJumpCameraMax;
@@ -430,9 +432,14 @@ void OptionsScreens::change(const Row& row, int step) {
             changes_.audio = true;
             break;
         }
-        case Setting::DriveCamera:
-            o.drive_camera = step_in(o.drive_camera, step, 3);
+        case Setting::DriveCamera: {
+            const bool drag = race_ && drag_;
+            const int now = drag && o.drag_cameras ? kDriveCameras : o.drive_camera;
+            const int next = step_in(now, step, drag ? kDriveCameras + 1 : kDriveCameras);
+            if (drag) o.drag_cameras = next == kDriveCameras;
+            if (next < kDriveCameras) o.drive_camera = next;
             break;
+        }
         case Setting::JumpCamera: {
             // Stufen 0, 64, 128, 192, 255 (Schritt 64, oben abgeschnitten).
             const int stage = std::clamp((o.jump_camera + kJumpCameraStep / 2) / kJumpCameraStep + step, 0, 4);
