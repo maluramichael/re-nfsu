@@ -1,8 +1,7 @@
 #pragma once
-// Was der Spielcode auf der RACE MAP füllt: Streckenkarte im Hintergrundpaket MU_TrackMapScroller.fng und die
-// Reihe der Event-Symbole in MU_UG_MapScreen.fng. Ohne das stehen dort Platzhalter und weiße, gelb getönte Flächen.
+// Was der Spielcode auf der RACE MAP füllt: die Streckenkarte im Hintergrundpaket MU_TrackMapScroller.fng. Ohne das
+// stehen dort weiße, gelb getönte Flächen. The row of event icons above it is icon_row.h.
 #include <string>
-#include <vector>
 
 #include "frontend/feng_player.h"
 
@@ -21,15 +20,5 @@ void hide_track_map(PackagePlayer& scroller);
 // Karte der Strecke zeigen (0x4bba40, 0x4bb8f0, 0x4bb980): Sprints (Modusmaske Bit 2) nehmen SprintImage und
 // SprintEffect, alle anderen TrackImage und TrackEffect; die Linie pulsiert.
 void show_track_map(PackagePlayer& scroller, int track_id, bool sprint);
-
-// Die Symbolreihe (FEListBox 0x4f8370..0x4f8b80): die "thumb"-Objekte tragen der Reihe nach die Events, das gewählte
-// steht an der Stelle von "master_thumb".
-struct ThumbNames {
-    const char* item = "thumb";
-    const char* master = "master_thumb";
-};
-void show_thumbs(PackagePlayer& page, const ThumbNames& names, const std::vector<uint32_t>& textures, size_t selected);
-void show_event_thumbs(PackagePlayer& map, const std::vector<std::string>& icons, size_t selected,
-                       const ThumbNames& names = {});
 
 }  // namespace nfsu::frontend

@@ -160,15 +160,16 @@ NFSU_TEST_DATA(frontend_profiles) {
     flow.press(MenuKey::Back);
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::CarSelect, "zurück zur Autowahl");
-    int taken = 0, free = 0;
-    do {
+    // The list holds the open cars only (0x4bc170) and ends on both sides (0x4bd0f0).
+    flow.press(MenuKey::Left);
+    check(flow.car() == first, "no car before the first one");
+    int open = 1;
+    for (std::string last = first; open < 100; ++open, last = flow.car()) {
         flow.press(MenuKey::Right);
-        locked() ? ++taken : ++free;
-    } while (flow.car() != first && taken + free < 100);
-    check(taken == 12 && free == 8, "8 Autos frei, 12 gesperrt: " + std::to_string(free) + "/" + std::to_string(taken));
-    for (int i = 0; i < 100 && !locked(); ++i) flow.press(MenuKey::Right);
-    flow.press(MenuKey::Accept);
-    check(flow.screen() == Screen::CarSelect, "ein gesperrtes Auto führt nicht weiter");
+        if (flow.car() == last) break;
+        check(!locked() && flow.car() != "FOCUS", "open car: " + flow.car());
+    }
+    check(open == 8, "8 of the 20 cars are in the list: " + std::to_string(open));
     flow.press(MenuKey::Back);
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::MainMenu && !flow.dialog(), "zurück im Hauptmenü");

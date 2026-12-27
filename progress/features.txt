@@ -46,8 +46,7 @@ Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_
 # NFS-6426
 Interface | Save and load screen, trailers, settings per profile | profile_options_text,options_per_profile,profile_save_slots,load_save_screen,load_save_screen_loads,load_save_from_underground,trailers_screen
 Interface | Choosing the gauges of the race display, saved per profile | hud_setup_options,hud_setup_screen,hud_setup_in_the_race,hud_setup_mouse
-# NFS-6431
-Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | -
+Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | disclaimer_screen,frontend_font_kerning,frontend_race_map_pulse,frontend_race_map_scroll,frontend_car_row,garage_name_plate,career_shop_and_dialog_screens
 # NFS-6421
 Interface | Movie subtitles, drag and drift explainer movies | -
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics

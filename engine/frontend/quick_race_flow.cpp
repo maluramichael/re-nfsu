@@ -10,6 +10,7 @@
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
+#include "frontend/icon_row.h"
 #include "game/career.h"
 
 namespace nfsu::frontend {

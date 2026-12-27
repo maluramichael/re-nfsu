@@ -3,9 +3,9 @@
 #include <algorithm>
 
 #include "core/log.h"
-#include "frontend/career_map.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
+#include "frontend/icon_row.h"
 #include "game/car_reputation.h"
 
 namespace nfsu::frontend {
@@ -650,13 +650,8 @@ void GarageScreens::show_list(PackagePlayer& page, const LanguageTable& language
 void GarageScreens::show_parts(PackagePlayer& page, const LanguageTable& language) {
     const Page& p = pages_.back();
     const ShopItem* item = selected();
-    // Alle Teile einer Kategorie tragen dasselbe Symbol (Tabelle 0x706530); gezeigt werden die Nachbarn.
-    std::vector<std::string> icons;
-    size_t at = 0;
-    if (p.index > 0) icons.push_back(p.icon), at = 1;
-    icons.push_back(p.icon);
-    if (p.index + 1 < items().size()) icons.push_back(p.icon);
-    show_event_thumbs(page, icons, at);
+    // Alle Teile einer Kategorie tragen dasselbe Symbol (Tabelle 0x706530).
+    show_event_thumbs(page, std::vector<std::string>(items().size(), p.icon), p.index);
 
     std::u16string heading;
     if (item)

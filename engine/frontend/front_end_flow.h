@@ -36,6 +36,8 @@ struct MenuCar {
     std::string label;
     bool always_free = false;  // CarTypeInfo +0xc58 == 0: nie gesperrt
     int price = 0;             // CarTypeInfo +0xc7c
+    std::string maker;         // CarTypeInfo +0xc0
+    bool still = false;        // its picture in the row does not pulse: the cars 0x10 to 0x13 (0x4bc170)
 };
 
 // Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Autowahl (mit Tuning) -> Streckenwahl ->
@@ -201,9 +203,10 @@ private:
     void garage_result(GarageScreens::Result result);
     void show_map_track();
     void show_car();
-    void setup_choose_car();
-    void step_choose_car(int dx);
-    bool car_locked() const;
+    void show_garage_name();
+    void setup_car_list();
+    void step_car(int dx);
+    bool car_open(const MenuCar& car) const;
     bool track_locked() const;
     void open_career_dialog();
     void setup_magazine();
@@ -259,7 +262,7 @@ private:
     std::string spoken_screen_;  // what the last cues were made for
     std::vector<MenuCar> cars_;
     size_t car_index_ = 0;
-    std::vector<size_t> choosable_;  // UgChooseCar: Indizes in cars_, die der Spieler wählen darf
+    std::vector<size_t> choosable_;  // indices into cars_: what the open list of cars offers
     std::array<int, 11> levels_{};
     int tuning_row_ = 0;
     std::array<std::u16string, 9> tuning_labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)

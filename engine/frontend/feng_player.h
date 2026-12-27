@@ -1,9 +1,11 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "frontend/feng_package.h"
+#include "frontend/icon_row.h"
 
 namespace nfsu::frontend {
 
@@ -81,6 +83,9 @@ public:
     // Lage, Größe und Alpha vom Code (Listenfelder). Hält das laufende Skript an, sonst schriebe es zurück.
     void place(int object, float x, float y, float width, float height, int alpha);
 
+    // The row of pictures of this page (show_thumbs), runs with the time of the page.
+    std::optional<IconRow>& icon_row() { return icon_row_; }
+
     WorldTransform world(int object) const;
 
     bool has_handler(int object, uint32_t message) const;
@@ -94,6 +99,7 @@ private:
     std::vector<ObjectState> states_;
     std::vector<bool> disabled_;
     std::vector<Notification> notifications_;
+    std::optional<IconRow> icon_row_;
     int focus_ = -1;
     int message_depth_ = 0;
 };

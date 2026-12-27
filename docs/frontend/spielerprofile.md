@@ -64,7 +64,6 @@ Profile gibt es nur beim normalen Spielen oder mit `-profiles <ordner>` (auch im
 
 - Am Bild geprüft sind nur die eigenen Aufnahmen (Bilderordner `3534/`, mit `-profiles`, `-keys` und `-shot`), ein Vergleich mit dem Original fehlt. Die beiden grauen Balken unten rechts stehen so im Paket; ob das Spiel sie ausblendet, ist nicht gelesen.
 - Das Hauptmenü des Originals kann einmal "Driver Profile" mit "Create Profile" und "Load Profile" zeigen (0x4b325a); wann, ist nicht gelesen.
-- Die Autolisten des Originals lassen gesperrte Autos weg (0x4bc170), die Engine zeigt sie mit Schloss.
-- `PlayerName_P1` in `GarageMain.fng` zeigt im Original den Spielernamen (0x4b09ed), in der Engine weiter den Namen des Autos.
+- `PlayerName_P1` in `GarageMain.fng` shows the name of the player (0x4b09ed). Without a profile the engine shows the name of the car there. The bank (`cashola`) is shown in career mode only. Tests: `frontend_profiles`, `garage_name_plate`.
 - Maus (Zeilen, Rollpfeile, Leiste): [mouse.md](mouse.md).
 - Tests: `profiles_names_and_saves`, `profiles_keep_the_save_from_before`, `profiles_name_entry_rules`, `frontend_profiles`, `frontend_profiles_list`, `frontend_profiles_off`, `profile_options_text`, `options_per_profile`, `profile_save_slots`, `load_save_screen`, `load_save_screen_loads`, `load_save_from_underground`.

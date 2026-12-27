@@ -208,14 +208,12 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
     const Color color = to_d3d(w.color);
     const Mapper m(w, screen);
     for (const std::u16string& line : lines) {
-        float x = line_left(o, font->line_width(line));
-        for (char16_t c : line) {
-            const Glyph* g = font->find(c);
-            if (!g) continue;
+        const float left = line_left(o, font->line_width(line));
+        for (const auto& [g, at] : font->place(line)) {
             if (g->width > 0 && g->height > 0) {
                 // FUN_004f4790: Viereck ab (x + Versatz x, y + Versatz y), Breite mindestens 4 (Speed.exe
                 // 0x6cc908 = 4.0), UV mit einem Texel Rand: (u - 1) / B bis (u + Breite + 1) / B.
-                const float x0 = x + g->x_offset, y0 = y + g->y_offset;
+                const float x0 = left + at + g->x_offset, y0 = y + g->y_offset;
                 const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
                 const GlyphUv uv = glyph_uv(*g, tw, th);  // halber Texel Rand statt ganzer (frontend/font.h)
                 const float u0 = uv.u0, v0 = uv.v0, u1 = uv.u1, v1 = uv.v1;
@@ -227,7 +225,6 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
                 m.put(q.v[3], x0 * sx, y1 * sy, color, u0, v1);
                 out.push_back(q);
             }
-            x += g->advance;
         }
         y += step;
     }

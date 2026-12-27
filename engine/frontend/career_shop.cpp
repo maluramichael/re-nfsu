@@ -22,6 +22,7 @@ void CareerShop::open(Career& career, PackagePlayer& player, PackagePlayer* gara
     // The words the table of the game has; LOCKED, OWNED and the other notes of this shop are our own and stay English.
     installed_ = language_text(language, 0xed56be1f, u"INSTALLED");
     stock_ = language_text(language, 0x03b83203, u"STOCK");
+    bank_ = bank_format(language);
     for (int i = 0; i < 9; ++i) {
         const int o = find_named(player, "Upgrade_" + std::to_string(i + 1));
         if (o >= 0)
@@ -85,8 +86,8 @@ void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
         const int shown = selected ? level_ : career_->levels()[size_t(p)];
         set_named_text(player, "Upgrade_" + std::to_string(i + 1), (selected ? u"> " : u"") + labels_[size_t(i)]);
         if (selected) {
-            // Zustand der gewählten Stufe in der Kopfzeile, das Geld auf dem Namensschild der Garage. Längere Texte
-            // bricht das Paket um.
+            // Zustand der gewählten Stufe in der Kopfzeile, das Geld auf der Garage. Längere Texte bricht das
+            // Paket um.
             const std::u16string name = level_ == 0 ? stock_ : widen("LV " + std::to_string(level_));
             set_named_text(player, "PerfStatsTitle", name + u"  " + level_state());
         }
@@ -96,7 +97,7 @@ void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
             show_named(player, "Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1),
                        l == shown || (l == 4 && career_->junkman()[size_t(p)]));
     }
-    if (garage) set_named_text(*garage, "PlayerName_P1", u"CASH " + money(int(career_->cash())));
+    if (garage) show_bank(*garage, bank_, career_->cash());
 }
 
 }  // namespace nfsu::frontend

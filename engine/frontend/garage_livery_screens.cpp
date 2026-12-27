@@ -2,10 +2,10 @@
 // Aufkleber Zone -> Layout -> Platz -> Marke (0x4e2a00..0x4e6390, 0x50fb00..0x512900).
 #include <algorithm>
 
-#include "frontend/career_map.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/garage_screens.h"
+#include "frontend/icon_row.h"
 
 namespace nfsu::frontend {
 namespace {

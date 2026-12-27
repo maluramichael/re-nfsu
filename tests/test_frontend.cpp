@@ -10,9 +10,11 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "frontend/disclaimer_screen.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_package.h"
 #include "frontend/feng_player.h"
+#include "frontend/feng_renderer.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
 #include "frontend/track_table.h"
@@ -66,6 +68,62 @@ NFSU_TEST_DATA(frontend_fonts) {
     const Font* tt21 = find_font(global, feng_hash("ConduitMdITC_TT21i"));
     check(tt21 != nullptr, "GLOBALA.BUN: Schrift conduitmditc_tt21i vorhanden");
     if (tt21) check(tt21->line_height == 27.0f, "TT21i: Zeilenhöhe 27");
+}
+
+// Kerning (Speed.exe 1.4, 0x6387f0): glyphs move, widths do not (0x4f4e09 never finds a pair).
+NFSU_TEST_DATA(frontend_font_kerning) {
+    const std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
+    struct Want {
+        const char* name;
+        size_t pairs;
+    };
+    for (const Want& w : {Want{"font_arial", 78}, Want{"font_arial12", 101}, Want{"font_impact36", 271},
+                          Want{"font_conduitmditctt38bi", 394}, Want{"ConduitMdITC_TT14i", 0}, Want{"lcd_let48", 0}}) {
+        const Font* f = nullptr;
+        for (const Font& x : fonts)
+            if (x.hash == feng_hash(w.name)) f = &x;
+        check(f && f->pairs.size() == w.pairs, std::string(w.name) + ": " + std::to_string(w.pairs) + " pairs");
+        if (!f) continue;
+        size_t used = 0;
+        for (const Glyph& g : f->glyphs) used += g.pair_count;
+        check(used == w.pairs, "every pair belongs to a glyph");
+    }
+    const Font* hud = find_font(fonts, feng_hash("font_conduitmditctt38bi"));
+    if (!hud) return;
+    const Glyph *p = hud->find(u'P'), *comma = hud->find(u',');
+    const auto pair = hud->place(u"P,P");
+    check(p && comma && pair.size() == 3 && pair[0].x == 0 && pair[1].x == float(p->advance - 5),
+          "the comma after a P stands 5 closer");
+    const auto reversed = hud->place(u",P");
+    check(comma && reversed.size() == 2 && reversed[1].x == float(comma->advance), "the order of a pair counts");
+    check(p && comma && hud->line_width(u"P,P") == float(2 * p->advance + comma->advance),
+          "the width for centring and line breaks stays without kerning");
+}
+
+// The notice of the intro (LS_Disclaimer_PC.fng, 0x4de600).
+NFSU_TEST_DATA(disclaimer_screen) {
+    DisclaimerScreen screen(game_dir, "English");
+    const PackagePlayer& page = screen.player();
+    const int body = page.package().find_object(feng_hash("disclaimer_body"));
+    check(body >= 0 && object_text(page.package().objects[size_t(body)], page.state(size_t(body)), &screen.language())
+                               .rfind(u"The cars shown in this game", 0) == 0,
+          "text from the language file");
+    size_t missing = 0;
+    for (const Resource& r : page.package().resources) {
+        uint32_t hash = r.name_hash;
+        if (r.kind == Resource::Font) {
+            const Font* font = find_font(screen.fonts(), hash);
+            hash = font ? font->texture_hash : 0;
+        }
+        bool found = false;
+        for (const TextureImage& image : screen.images()) found = found || image.hash == hash;
+        missing += !found;
+    }
+    check(missing == 0, "all pictures and fonts of the page are loaded (" + std::to_string(missing) + " missing)");
+    for (int i = 0; i < 69; ++i) screen.update(0.1);
+    check(!screen.finished(), "still there after 6.9 s");
+    screen.update(0.2);
+    check(screen.finished(), "over after 7 s");
 }
 
 NFSU_TEST_DATA(frontend_textures) {

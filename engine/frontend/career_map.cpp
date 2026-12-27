@@ -1,19 +1,9 @@
 #include "frontend/career_map.h"
 
-#include <algorithm>
-#include <cmath>
-
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 
 namespace nfsu::frontend {
-namespace {
-// Abstand von der Mitte, bis zu dem ein Eintrag zu sehen ist (0x6ccd18, 0x6ccb70), und bei dem er auf null
-// geschrumpft wäre (0x6cc910, 0x6cc914 = 1/320).
-constexpr float kThumbWindow = 200.0f;
-constexpr float kThumbVanish = 320.0f;
-}  // namespace
-
 std::string track_map_background(int track_id) {
     // Sprints und Drift haben keine eigenen Bilder, sondern zwei gemeinsame Stadtpläne.
     if (track_id >= 1100 && track_id < 1200) {
@@ -52,39 +42,6 @@ void show_track_map(PackagePlayer& scroller, int track_id, bool sprint) {
     scroller.set_visible(back, true);
     scroller.set_visible(effect, true);
     scroller.run_script(effect, feng_hash("Pulse"));
-}
-
-void show_event_thumbs(PackagePlayer& map, const std::vector<std::string>& icons, size_t selected,
-                       const ThumbNames& names) {
-    std::vector<uint32_t> textures;
-    textures.reserve(icons.size());
-    for (const std::string& icon : icons) textures.push_back(feng_hash(icon));
-    show_thumbs(map, names, textures, selected);
-}
-
-void show_thumbs(PackagePlayer& page, const ThumbNames& names, const std::vector<uint32_t>& textures, size_t selected) {
-    const int master = find_named(page, names.master);
-    if (master < 0) return;
-    page.set_visible(master, false);
-    const ObjectData m = page.state(size_t(master)).data;
-    const float width = m.f(data_offset::Size), height = m.f(data_offset::Size + 1);
-    const float center_x = m.f(data_offset::Position), center_y = m.f(data_offset::Position + 1);
-    const uint32_t thumb = feng_hash(names.item);
-    size_t item = 0;
-    for (size_t i = 0; i < page.object_count(); ++i) {
-        if (page.package().objects[i].hash != thumb) continue;
-        if (item >= textures.size()) {
-            page.set_visible(int(i), false);
-            continue;
-        }
-        // 0x4f8b80: Mitte im Abstand der Breite, Größe 1 - |x| / 320, Unterkante bleibt, Alpha mit der dritten Potenz.
-        const float x = center_x + (float(item) - float(selected)) * width;
-        const float s = std::max(0.0f, 1.0f - std::fabs(x) / kThumbVanish);
-        page.set_visible(int(i), std::fabs(x) <= kThumbWindow);
-        page.place(int(i), x, center_y + height * (1 - s) * 0.5f, width * s, height * s, int(255.0f * s * s * s));
-        page.set_texture(int(i), textures[item]);
-        ++item;
-    }
 }
 
 }  // namespace nfsu::frontend

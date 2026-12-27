@@ -27,9 +27,4 @@ std::vector<std::string> movie_name_candidates(const std::string& name, const Ga
     return out;
 }
 
-const std::vector<std::string>& intro_movie_names() {
-    static const std::vector<std::string> names{"logo_eng", "thx_logo", "e3_title"};
-    return names;
-}
-
 }  // namespace nfsu::media

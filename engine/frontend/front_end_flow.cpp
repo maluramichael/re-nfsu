@@ -56,7 +56,6 @@ constexpr const char* kNotice = "GenericOKDialog.fng";
 constexpr uint32_t kOkLabel = 0x639;              // "OK"
 constexpr uint32_t kContinueLabel = 0xde02cf84;   // "CONTINUE"
 constexpr uint32_t kDeleteQuestion = 0x2c8ec31d;  // "Are you sure you want to delete^the profile named %s?"
-constexpr uint32_t kCostLabel = 0x4f4fcc33;       // "Cost:" (CarCost 0x4c44c0)
 constexpr uint32_t kLogOutQuestion = 0xea9cda09;  // "Warning! This will log you out of the game! ..."
 constexpr uint32_t kQuitQuestion = 0xfd61c7e0;    // "QUIT TO WINDOWS ?"
 constexpr uint32_t kRewardQuestion = 0x9da49222;  // "Would you like to choose this part?"
@@ -129,9 +128,13 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     // Autos der Autowahl: alle Tuner (CarTypeInfo +0xc54 == 0) mit eigenem Ordner unter Cars/.
     std::vector<MenuCar> cars;
     const std::vector<CarTypeInfo> types = load_car_types(globalb);
-    for (const CarTypeInfo& t : types)
-        if (!t.is_traffic() && file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
-            cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0, t.price});
+    for (size_t i = 0; i < types.size(); ++i) {
+        const CarTypeInfo& t = types[i];
+        if (t.is_traffic() || !file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
+            continue;
+        cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0, t.price,
+                        t.maker, i >= 0x10 && i <= 0x13});
+    }
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
     flow.decimal_comma_ = language != "English" && language != "Korean";
     flow.roster_ = CharacterRoster::load(frontb);
@@ -306,10 +309,8 @@ void FrontEndFlow::show(Screen screen) {
         setup_track_select();
     else if (screen == Screen::RaceOptions)
         setup_race_options();
-    else if (screen == Screen::UgChooseCar)
-        setup_garage_back(), setup_choose_car();
-    else if (screen == Screen::CarSelect || screen == Screen::RideSelect)
-        setup_garage_back(), show_car();
+    else if (screen == Screen::UgChooseCar || screen == Screen::CarSelect || screen == Screen::RideSelect)
+        setup_garage_back(), setup_car_list();
     else if (screen == Screen::Garage) {
         setup_garage_back();
         // Leiste unter jeder Garagenseite außer der Lackwahl, die ihre eigene mitbringt (0x504be0, 0x505780).
@@ -346,10 +347,10 @@ void FrontEndFlow::show(Screen screen) {
 // Schnellrennen: Autos und Strecken, die ein Karriere-Event als Belohnung nennt, sind bis zu dessen Sieg gesperrt
 // (IsCarUnlocked 0x5a1630, IsTrackUnlocked 0x5a16f0), Autos mit +0xc58 == 0 nie (0x4bc170). Mit geladenem Profil gilt
 // das wie im Original von Anfang an; ohne Profil (Testschalter) erst mit begonnener Karriere, sonst ist alles frei.
-bool FrontEndFlow::car_locked() const {
+bool FrontEndFlow::car_open(const MenuCar& car) const {
     const Career* c = career_.career();
-    return c && (c->active() || profiles_.has_profile()) && !cars_.empty() && !cars_[car_index_].always_free &&
-           !c->car_unlocked(string_hash(car()));
+    return !c || (!c->active() && !profiles_.has_profile()) || car.always_free ||
+           c->car_unlocked(string_hash(car.name));
 }
 
 void FrontEndFlow::set_profiles(Profiles* profiles) {
@@ -768,7 +769,7 @@ void FrontEndFlow::open_career_garage() {
     if (career_.career() && career_.career()->active()) open_garage(career_.career()->car(), true);
 }
 
-// GarageMain.fng als Hintergrund: Name des Autos in PlayerName_P1; Bank, Ruf und Stil gehören zur Karriere.
+// GarageMain.fng als Hintergrund: name of the player in PlayerName_P1; Bank, Ruf und Stil gehören zur Karriere.
 void FrontEndFlow::setup_garage_back() {
     const FengPackage* garage = find_package(packages_, kGarageMain);
     if (!garage) return;
@@ -776,57 +777,7 @@ void FrontEndFlow::setup_garage_back() {
     for (const char* n :
          {"cashola", "Rep_X5", "Rep_X4", "Rep_X3", "Rep_X2", "Rep_X1", "INCOMING_TEXT", "Style_P1", "LoadingVinyl"})
         background_->set_visible(background_->package().find_object(feng_hash(n)), false);
-}
-
-// MU_UG_ChooseCareerCar: die Liste baut 0x4c42d0 aus allen Tunerautos mit Ordner und aufgehobener Sperre (0x5a1630).
-void FrontEndFlow::setup_choose_car() {
-    choosable_.clear();
-    const float cash = career_.career()->cash();
-    for (size_t i = 0; i < cars_.size(); ++i)
-        if ((cars_[i].always_free || career_.career()->car_unlocked(string_hash(cars_[i].name))) &&
-            float(cars_[i].price) <= cash)
-            choosable_.push_back(i);
-    if (choosable_.empty())
-        for (size_t i = 0; i < cars_.size(); ++i) choosable_.push_back(i);
-    car_index_ = choosable_.empty() ? 0 : choosable_.front();
-    show_car();
-}
-
-void FrontEndFlow::step_choose_car(int dx) {
-    if (choosable_.empty() || dx == 0) return;
-    size_t at = 0;
-    while (at + 1 < choosable_.size() && choosable_[at] != car_index_) ++at;
-    at = (at + choosable_.size() + size_t(dx < 0 ? -1 : 1)) % choosable_.size();
-    car_index_ = choosable_[at];
-    show_car();
-}
-
-void FrontEndFlow::show_car() {
-    if (screen_ == Screen::RideSelect) {
-        for (const char* n : {"HelpIcon", "font_arial", "SecondaryCarLogo", "car_thumb", "LockedIcon", "locked_icon"})
-            hide_prefixed(*player_, n);
-        for (const char* n : {"LockedIcon", "locked_icon"}) show_named(*player_, n, car_locked());
-    }
-    if (screen_ == Screen::CarSelect || screen_ == Screen::UgChooseCar) {
-        // Hinweise der Demo-Fassung und der Hilfe-Knopf bleiben aus.
-        // Vorschaureihe (car_thumb), Markenlogo und Schloss setzt das Spiel je Auto; Bilder dafür sind nicht
-        // zugeordnet, deshalb hier aus.
-        for (const char* n : {"DemoDiscPrompt", "HelpIcon", "font_arial", "car_thumb", "SecondaryCarLogo", "LockedIcon",
-                              "locked_icon", "gradient32x3", "bla bla"})
-            hide_prefixed(*player_, n);
-        for (const char* n : {"LockedIcon", "locked_icon"}) show_named(*player_, n, car_locked());
-    }
-    if (screen_ == Screen::UgChooseCar && !cars_.empty()) {
-        // CarCost: Beschriftung "Cost:" und Kaufpreis (0x4c44c0, Format "%s %d" 0x6c7900).
-        const std::u16string cost = text_of(kCostLabel) + u" " + widen(std::to_string(cars_[car_index_].price));
-        set_named_text(*player_, "CarCost", cost);
-        // Vorschaureihe wie in der Autowahl aus: Bilder dazu sind nicht zugeordnet.
-        for (const char* n : {"thumb", "master_thumb"}) hide_prefixed(*player_, n);
-    }
-    if (!background_ || cars_.empty()) return;
-    const std::string& label = cars_[car_index_].label;
-    background_->set_text(background_->package().find_object(feng_hash("PlayerName_P1")),
-                          std::u16string(label.begin(), label.end()));
+    show_garage_name();
 }
 
 // MU_PerformanceStats.fng: je Zeile der Pfadname aus dem Paket plus die Stufe; die gewählte Zeile ist gelb.
@@ -966,14 +917,14 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 open_career_dialog();
             break;
         case Screen::RideSelect:
-            if (!car_locked()) open_garage(car(), false);
+            open_garage(car(), false);
             break;
         case Screen::Garage:
             garage_result(garage_.accept());
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
-            if (!car_locked()) show(after_car());
+            show(after_car());
             break;
         case Screen::Options:
         case Screen::OptionsList:
@@ -1070,12 +1021,9 @@ void FrontEndFlow::press(MenuKey key) {
             if (screen_ == Screen::Garage) {
                 garage_.move(dx, dy);
                 garage_result(GarageScreens::Result::Stay);
-            } else if (screen_ == Screen::UgChooseCar) {
-                step_choose_car(dx);
-            } else if (screen_ == Screen::CarSelect || screen_ == Screen::RideSelect) {
-                if (cars_.empty() || dx == 0) break;
-                car_index_ = (car_index_ + cars_.size() + size_t(dx < 0 ? -1 : 1)) % cars_.size();
-                show_car();
+            } else if (screen_ == Screen::UgChooseCar || screen_ == Screen::CarSelect ||
+                       screen_ == Screen::RideSelect) {
+                step_car(dx);
             } else if (screen_ == Screen::Tuning) {
                 if (dy != 0)
                     tuning_row_ = (tuning_row_ + 9 + dy) % 9, show_tuning();

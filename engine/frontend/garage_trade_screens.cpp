@@ -5,9 +5,9 @@
 #include <cstdlib>
 
 #include "core/log.h"
-#include "frontend/career_map.h"
 #include "frontend/feng_text.h"
 #include "frontend/garage_screens.h"
+#include "frontend/icon_row.h"
 #include "frontend/tuning_rows.h"
 
 namespace nfsu::frontend {

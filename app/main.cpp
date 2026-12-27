@@ -25,13 +25,13 @@
 #include "core/file.h"
 #include "core/frame_clock.h"
 #include "core/log.h"
+#include "disclaimer_mode.h"
 #include "display.h"
 #include "frontend/language.h"
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "internal_menu.h"
-#include "media/movie_names.h"
 #include "menu_mode.h"
 #include "mode.h"
 #include "movie_mode.h"
@@ -68,6 +68,7 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
     if (r.mode == "track") return std::make_unique<TrackViewer>(ctx, track);
     if (r.mode == "car") return std::make_unique<CarViewer>(ctx);
     if (r.mode == "movie") return std::make_unique<MovieMode>(ctx, r);
+    if (r.mode == "disclaimer") return std::make_unique<DisclaimerMode>(ctx, r);
     throw std::runtime_error("Unbekannter Modus " + r.mode);
 }
 
@@ -105,10 +106,10 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
     const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
     if (!opt.movie.empty() || intro) {
-        const std::vector<std::string> names =
-            opt.movie.empty() ? media::intro_movie_names() : std::vector<std::string>{opt.movie};
-        const ModeRequest r = with_movies(opt.data_dir, ctx.language, names, {"menu", "", false, false});
-        if (r.mode == "movie") return make_mode(ctx, r);
+        const ModeRequest menu{"menu", "", false, false};
+        const ModeRequest r = opt.movie.empty() ? intro_request(opt.data_dir, ctx.language, menu)
+                                                : with_movies(opt.data_dir, ctx.language, {opt.movie}, menu);
+        if (r.mode != "menu") return make_mode(ctx, r);
     }
     if (!opt.mode.empty()) return make_mode(ctx, {opt.mode, opt.track, opt.reverse, false});
     try {

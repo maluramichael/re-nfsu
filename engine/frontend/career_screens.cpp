@@ -7,6 +7,7 @@
 #include "frontend/career_map.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
+#include "frontend/icon_row.h"
 #include "game/career.h"
 
 namespace nfsu::frontend {

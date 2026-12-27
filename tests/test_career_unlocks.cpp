@@ -162,10 +162,10 @@ static void check_quick_race_locks(FrontEndFlow& flow, const Career& c) {
     flow.press(MenuKey::Accept);  // erster Modus (Circuit)
     flow.update(500);
     check(flow.screen() == Screen::CarSelect, "Autowahl");
-    for (int i = 0; i < 40 && flow.car() != "FOCUS"; ++i) flow.press(MenuKey::Right);
-    flow.press(MenuKey::Accept);
-    check(flow.screen() == Screen::CarSelect, "gesperrter FOCUS führt nicht weiter");
-    for (int i = 0; i < 40 && flow.car() != "MIATA"; ++i) flow.press(MenuKey::Right);
+    bool focus = false;
+    for (int i = 0; i < 40; ++i) flow.press(MenuKey::Right), focus = focus || flow.car() == "FOCUS";
+    check(!focus, "the locked FOCUS is not in the list");
+    for (int i = 0; i < 40 && flow.car() != "MIATA"; ++i) flow.press(MenuKey::Left);
     flow.press(MenuKey::Accept);
     flow.update(500);
     check(flow.screen() == Screen::TrackSelect, "Streckenwahl");

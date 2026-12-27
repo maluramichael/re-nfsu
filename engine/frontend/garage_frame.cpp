@@ -47,14 +47,7 @@ void GarageScreens::show_frame(PackagePlayer* bar, PackagePlayer* back, const La
             show_reputation(*back);
         else
             for (const char* n : {"rep_star", "RepFillMeter", "repBar"}) hide_prefixed(*back, n);
-        const std::string& maker = trading() ? offer()->car.maker : shop_->car().maker;
-        const std::u16string name = widen(maker.empty() ? car() : maker + " " + car());
-        set_named_text(*back, "PlayerName_P1", name);
-        show_named(*back, "cashola", shop_->career_mode());
-        std::u16string bank = language_text(language, 0x0013c45e, u"Bank: %s");
-        if (const size_t slot = bank.find(u"%s"); slot != std::u16string::npos)
-            bank.replace(slot, 2, money(int(career_->cash())));
-        set_named_text(*back, "cashola", bank);
+        if (shop_->career_mode()) show_bank(*back, bank_format(language), career_->cash());
     }
 }
 

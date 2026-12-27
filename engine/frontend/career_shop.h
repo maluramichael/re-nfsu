@@ -17,7 +17,7 @@ namespace nfsu::frontend {
 
 class CareerShop {
 public:
-    // garage: GarageMain.fng, dessen Namensschild das Bargeld zeigt.
+    // garage: GarageMain.fng, zeigt das Bargeld.
     void open(Career& career, PackagePlayer& player, PackagePlayer* garage, const LanguageTable& language);
     void move_row(int step);    // Pfad wählen
     void move_level(int step);  // Stufe 0..3 ansehen
@@ -38,9 +38,9 @@ private:
     Career* career_ = nullptr;
     int row_ = 0;
     int level_ = 0;
-    std::array<std::u16string, 9> labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
-    std::u16string note_;                     // Ergebnis des letzten Annehmens
-    std::u16string installed_, stock_;        // from the language table of the game
+    std::array<std::u16string, 9> labels_{};   // Pfadnamen aus dem Paket (Upgrade_N)
+    std::u16string note_;                      // Ergebnis des letzten Annehmens
+    std::u16string installed_, stock_, bank_;  // from the language table of the game
 };
 
 }  // namespace nfsu::frontend

@@ -96,10 +96,13 @@ Format nach Caliko06 `tools/re/lang.py`: Zeichentabelle, Anzahl, Tabelle {Hash, 
 - Knöpfe ohne `MsgR` (Mode_N) bekommen beim Fokuswechsel direkt ihr Skript "Highlight"/"Unhighlight" (Namen FEObject::FireHighlight 0x4f8dd0, nicht gelesen).
 - Navigation: nächster sichtbarer Knopf in Pfeilrichtung, am Ende umlaufend. Das Original sucht in FUN_004fa140 (nicht gelesen). Startfokus QuickRace wie in Caliko06 beobachtet.
 
+## Kerning (NFS-6431)
+
+0x6387f0: a glyph record has the number of its pairs at +0x0b and the first one at +0x0c, the table of the font (FNTF +0x18) holds the previous character and a signed amount. Drawing (0x4f48b0, call at 0x4f4bed) adds the amount before the glyph. Measuring (0x4f4d00, call at 0x4f4e09) passes an address instead of the character and never finds a pair, so centring and line breaks use widths without kerning; `Font::line_width` keeps that. Only `font_arial`, `font_arial12`, `font_impact36` and `font_conduitmditctt38bi` have pairs. Not copied: after a wrapped line the original takes the space as the previous character, and while wrapping it compares the kerned position with the width. Test: `frontend_font_kerning`.
+
 ## Offen
 
 - Die Antwortarten 3 und 0x100 bis 0x2c2 in `MsgR`, `Targ` (Empfänger von Rundsendungen) und `PkgR` werden nicht ausgewertet. Rundsendungen (Ziel 0xfffffffb) fehlen, deshalb bleibt die Beschreibung im Hauptmenü leer (das Spiel setzt sie im Code, 0x4b31b0).
-- Kerning (FUN_006387f0) fehlt, Zeichen stehen nur nach Vorschub.
 - Hauptmenü: PLAY ONLINE "Server down" (`frontend/optionen-und-pause.md`). GO UNDERGROUND steht in `race/karriere.md`, CUSTOMIZE RIDE in `module-garage.md`.
 - Escape ist im Menü wie Rücktaste "Zurück" (im Original liegt die Menüaktion Back, Tabelle 0x7032d8, auf beiden; Caliko06 `tools/blog_dev.py`). Im Hauptmenü fragt Zurück nach dem Abmelden (0x4b35d1), ohne Profil "QUIT TO WINDOWS ?"; beides mit vorgewähltem Cancel. `MenuMode` schaltet dafür das Schließen des Fensters durch Escape ab. In den Betrachter-Modi schließt Escape weiter das Fenster.
 - Die Maus steht in [mouse.md](mouse.md).

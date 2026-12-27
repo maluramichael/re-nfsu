@@ -552,6 +552,7 @@ NFSU_TEST_DATA(garage_livery_icons) {
         for (int i = 0; i < count; ++i) {
             collect_thumbs(flow.player(), shown);
             press(flow, {MenuKey::Right});
+            flow.update(600);  // the row scrolls there in half a second
         }
     };
     walk(6);                                                        // Lackmenü

@@ -15,7 +15,9 @@
 #include "frontend/front_end_flow.h"
 #include "game/career.h"
 #include "game/parts_shop.h"
+#include "game/profiles.h"
 #include "scene/car_model.h"
+#include "temp_folder.h"
 
 using namespace nfsu;
 using namespace nfsu::frontend;
@@ -110,6 +112,30 @@ NFSU_TEST_DATA(garage_buy_and_install) {
     check(flow.screen() == Screen::Garage, "und zurück in die Garage");
 }
 
+// The plate of GarageMain.fng names the player (0x4b09ed), the bank is there in career mode only.
+NFSU_TEST_DATA(garage_name_plate) {
+    const nfsu::test::TempFolder folder("garage_name_plate");
+    Career c = load_career(game_dir);
+    Profiles profiles(folder.path());
+    profiles.create("Max", c);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.set_profiles(&profiles);
+    flow.update(3000);
+    auto plate = [&] { return flow.background() ? text_of(*flow.background(), "PlayerName_P1") : std::u16string(); };
+    auto bank_shown = [&] {
+        const int o = flow.background() ? find_named(*flow.background(), "cashola") : -1;
+        return o >= 0 && flow.background()->state(size_t(o)).visible;
+    };
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    check(flow.screen() == Screen::CarSelect && plate() == u"Max" && !bank_shown(), "car selection: player, no bank");
+    press(flow, {MenuKey::Right});
+    check(plate() == u"Max", "and still the player with the next car");
+    press(flow, {MenuKey::Back, MenuKey::Back});
+    open_career_garage(flow);
+    check(flow.screen() == Screen::Garage && plate() == u"Max" && bank_shown(), "career garage: player and bank");
+}
+
 // CUSTOMIZE RIDE aus dem Hauptmenü, ohne begonnene Karriere; das Auto fährt so ins Schnellrennen.
 NFSU_TEST_DATA(garage_customize_ride) {
     Career c = load_career(game_dir);
@@ -164,6 +190,7 @@ NFSU_TEST_DATA(garage_icons) {
         for (int i = 0; i < count; ++i) {
             collect_thumbs(flow.player(), shown);
             press(flow, {MenuKey::Right});
+            flow.update(600);  // the row scrolls there in half a second
         }
     };
     walk(3);                         // Knoten

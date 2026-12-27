@@ -14,8 +14,4 @@ namespace nfsu::media {
 std::vector<std::string> movie_name_candidates(const std::string& name,
                                                const GameLanguage& language = game_languages().front());
 
-// Vorspann in der europäischen Fassung: EA-Logo, THX, Titelfilm. Zwischen THX und Titelfilm zeigt das Original
-// den Hinweisbildschirm LS_Disclaimer_PC.fng (Tabelle 0x6fa1bc, Bildschirmfolge ab 0x4de1e0).
-const std::vector<std::string>& intro_movie_names();
-
 }  // namespace nfsu::media

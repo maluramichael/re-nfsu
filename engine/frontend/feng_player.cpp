@@ -206,6 +206,7 @@ void PackagePlayer::update(float dt_ms) {
         fire_events(int(i), t);
         if (states_[i].script == s) apply_tracks(int(i));
     }
+    if (icon_row_) icon_row_->update(*this, dt_ms);
 }
 
 void PackagePlayer::send(int object, uint32_t message) {

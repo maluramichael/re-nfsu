@@ -144,19 +144,16 @@ void layout_glyphs(StringLayout& cache) {
     float y = (cache.justification & 4) ? -0.5f * total : (cache.justification & 8) ? -total : 0.0f;
     for (const std::u16string& line : lines) {
         const float lw = font->line_width(line);
-        float x = (cache.justification & 1) ? -0.5f * lw : (cache.justification & 2) ? -lw : 0.0f;
-        for (char16_t const c : line) {
-            const frontend::Glyph* g = font->find(c);
-            if (!g) continue;
+        const float left = (cache.justification & 1) ? -0.5f * lw : (cache.justification & 2) ? -lw : 0.0f;
+        for (const auto& [g, at] : font->place(line)) {
             if (g->width > 0 && g->height > 0) {
                 // FUN_004f4790: Breite mindestens 4 (0x6cc908), UV mit einem Texel Rand.
-                const float x0 = x + g->x_offset, y0 = y + g->y_offset;
+                const float x0 = left + at + g->x_offset, y0 = y + g->y_offset;
                 const float x1 = x0 + std::max(float(g->width), 4.0f), y1 = y0 + g->height;
                 const frontend::GlyphUv uv = frontend::glyph_uv(*g, tw, th);  // halber Texel Rand (frontend/font.h)
                 cache.glyphs.push_back(
                     {x0 * cache.sx, y0 * cache.sy, x1 * cache.sx, y1 * cache.sy, uv.u0, uv.v0, uv.u1, uv.v1});
             }
-            x += g->advance;
         }
         y += step;
     }

@@ -18,7 +18,7 @@ std::string ascii(ByteView v) {
 }
 
 Font parse_font(ByteView p, const std::string& where) {
-    if (p.size < 0x200 + 0x18) throw std::runtime_error(where + ": Schriftchunk zu kurz");
+    if (p.size < 0x200 + 0x1c) throw std::runtime_error(where + ": Schriftchunk zu kurz");
     Font f;
     f.name = ascii(p.sub(0, 0x100));
     f.texture_name = ascii(p.sub(0x100, 0x100));
@@ -50,8 +50,17 @@ Font parse_font(ByteView p, const std::string& where) {
         g.v = e.read<uint16_t>(6);
         g.x_offset = static_cast<int8_t>(e.data[9]);
         g.y_offset = static_cast<int8_t>(e.data[10]);
+        g.pair_count = e.data[11];
+        g.first_pair = e.read<uint16_t>(12);
         g.advance = e.read<int16_t>(14);
         f.glyphs.push_back(g);
+    }
+    if (const uint32_t kerning = fntf.read<uint32_t>(0x18); kerning != 0) {
+        const int32_t pairs = fntf.read<int32_t>(kerning);
+        for (int32_t k = 0; k < pairs; ++k) {
+            const ByteView e = fntf.sub(kerning + 4 + size_t(k) * 4, 4);
+            f.pairs.push_back({char16_t(e.read<uint16_t>(0)), static_cast<int8_t>(e.data[2])});
+        }
     }
     std::sort(f.glyphs.begin(), f.glyphs.end(), [](const Glyph& a, const Glyph& b) { return a.code < b.code; });
     return f;
@@ -62,6 +71,26 @@ Font parse_font(ByteView p, const std::string& where) {
 const Glyph* Font::find(char16_t c) const {
     auto it = std::lower_bound(glyphs.begin(), glyphs.end(), c, [](const Glyph& g, char16_t v) { return g.code < v; });
     return it != glyphs.end() && it->code == c ? &*it : nullptr;
+}
+
+std::vector<Font::Placed> Font::place(std::u16string_view line) const {
+    std::vector<Placed> out;
+    out.reserve(line.size());
+    float x = 0;
+    for (size_t i = 0; i < line.size(); ++i) {
+        const Glyph* g = find(line[i]);
+        if (!g) continue;
+        // The amount of the pair is added before the glyph is drawn (0x4f4bed) and stays in the position.
+        const size_t end = std::min(size_t(g->first_pair) + g->pair_count, pairs.size());
+        for (size_t k = g->first_pair; i > 0 && k < end; ++k) {
+            if (pairs[k].previous != line[i - 1]) continue;
+            x += pairs[k].amount;
+            break;
+        }
+        out.push_back({g, x});
+        x += g->advance;
+    }
+    return out;
 }
 
 float Font::line_width(std::u16string_view line) const {

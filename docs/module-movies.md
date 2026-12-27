@@ -11,7 +11,8 @@ Stand 06.12.2026 (Karte 3444). Die Engine spielt `Movies/*.mad` mit eigenem Demu
 | `engine/media/bit_reader.h`, `mpeg1_ac.{h,cpp}` | Bitstrom und die Huffman-Codes aus ISO 11172-2 |
 | `engine/media/yuv.{h,cpp}` | YUV (Videobereich, BT.601) nach BGRA |
 | `engine/media/movie_player.{h,cpp}` | Takt: welches Bild bei welcher Zeit, Abgleich mit dem Ton |
-| `engine/media/movie_names.{h,cpp}` | Grundname zu Dateiname je Sprache, Liste des Vorspanns |
+| `engine/media/movie_names.{h,cpp}` | Grundname zu Dateiname je Sprache |
+| `app/disclaimer_mode.{h,cpp}`, `engine/frontend/disclaimer_screen.{h,cpp}` | Order of the intro (`intro_request`) and the notice between the films |
 | `engine/audio/scdl.{h,cpp}` | Tonblock `SCDl`, gemeinsam mit den Musikströmen (`stream_bank`) |
 | `engine/gfx/video_surface.{h,cpp}` | Textur je Bild und ein Rechteck |
 | `app/movie_mode.{h,cpp}` | Modus `movie`, `with_movies` (erst Filme, dann der Folgemodus) |
@@ -79,7 +80,9 @@ Test `movie_sound_in_real_game_flow` (macOS, needs the game data) starts the pro
 2. `thx_logo` (`LS_THXMovie.fng`)
 3. Titelfilm `e3_title` (`LS_IntroFMV.fng`)
 
-Beleg: Der Bildschirmablauf (Konstruktor 0x4de1e0) nimmt aus der Zeigertabelle ab 0x6fa1a4 je nach `[0x6f21ac]` eine von zwei Folgen. Im Abbild steht dort 1, also DiscError, EAlogo, THXMovie, Disclaimer_PC, IntroFMV, Splash_PC. Die andere Folge (Werte 0 und 5, vermutlich Nordamerika, Annahme) spielt `na_boot` und `psa`; diese Dateien gibt es in der deutschen Installation nicht. Der Hinweisbildschirm zwischen THX und Titelfilm (`LS_Disclaimer_PC.fng`) ist kein Film und fehlt noch.
+Beleg: Der Bildschirmablauf (Konstruktor 0x4de1e0) nimmt aus der Zeigertabelle ab 0x6fa1a4 je nach `[0x6f21ac]` eine von zwei Folgen. Im Abbild steht dort 1, also DiscError, EAlogo, THXMovie, Disclaimer_PC, IntroFMV, Splash_PC. Die andere Folge (values 0 and 5; the US executable has 0 there, the European one 1, so 0 is North America) spielt `na_boot` und `psa`; diese Dateien gibt es in der deutschen Installation nicht.
+
+**Disclaimer** (NFS-6431): between THX and the title film the game shows `LS_Disclaimer_PC.fng`, a page and no film (screen 0x4de600). Its handler 0x4de880 goes on after more than 7.0 seconds (0x6b6ad4) and reads no key, so it cannot be skipped here either. Texts and font come from the language file and `GLOBALA.BUN`, the background is `PC_LOAD`. Test: `disclaimer_screen`.
 
 **Story-Filme** der Karriere aus den Eventdaten (`CareerEvent::movie_before/lost/won`): vor dem Rennstart `movie_before`, beim Verlassen des Rennens (Ergebnis, Aufgeben) `movie_won` oder `movie_lost`. Die Events 7, 15, 16, 78, 92, 111, 112 und 113 haben solche Filme.
 

@@ -328,7 +328,9 @@ NFSU_TEST_DATA(frontend_race_map) {
         if (std::fabs(s.data.f(data_offset::Position)) < 1) {
             ++centred;
             check(s.texture_hash == feng_hash("MODE_ICON_CIRCUIT"), "gewähltes Symbol: MODE_ICON_CIRCUIT");
-            check(std::fabs(s.data.f(data_offset::Size) - 128) < 0.1f && alpha_of(map, int(i)) == 255,
+            // It pulses: 98.5 to 100 % of its size, half to full alpha (0x4f89d0).
+            const float size = s.data.f(data_offset::Size) / 128;
+            check(size > 0.98f && size < 1.001f && alpha_of(map, int(i)) >= 127,
                   "gewähltes Symbol in voller Größe nach 500 ms (Skript überschreibt die Lage nicht)");
         } else {
             check(std::fabs(std::fabs(s.data.f(data_offset::Position)) - 128) < 0.1f && alpha_of(map, int(i)) == 55,
@@ -357,6 +359,126 @@ NFSU_TEST_DATA(frontend_race_map) {
     }
     check(missing == 0,
           "alle Karten, Linien und Symbole der Events vorhanden (fehlen " + std::to_string(missing) + ")");
+}
+
+namespace {
+// Race map of a new career with its first events.
+struct RaceMap {
+    struct Icon {
+        float x = 1e9f, width = 0;
+        int alpha = 0;
+    };
+    FrontEndFlow flow;
+    Career career;
+
+    explicit RaceMap(const std::string& game_dir)
+        : flow(FrontEndFlow::load(game_dir)),
+          career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc")))) {
+        flow.set_career(&career);
+        flow.set_skip_prolog(true);
+        for (const MenuKey key : {MenuKey::Up, MenuKey::Accept, MenuKey::Accept}) flow.press(key);
+        flow.update(500);
+    }
+    bool open() const {
+        const bool ok = flow.screen() == FrontEndFlow::Screen::UgMap && career.open_events().size() >= 3;
+        check(ok, "race map with three events");
+        return ok;
+    }
+    Icon icon(size_t event) const {
+        const CareerEvent* e = career.event(career.open_events()[event]);
+        const PackagePlayer& page = flow.player();
+        size_t item = 0;
+        for (size_t i = 0; i < page.object_count(); ++i) {
+            if (page.package().objects[i].hash != feng_hash("thumb") || item++ != event) continue;
+            const ObjectState& s = page.state(i);
+            check(s.texture_hash == feng_hash(mode_icon_name(e->mode, e->kind == 1)), "icon of the event");
+            return {s.data.f(data_offset::Position), s.data.f(data_offset::Size), int(alpha_of(page, int(i)))};
+        }
+        return {};
+    }
+};
+}  // namespace
+
+// The selected icon pulses (0x4f89d0).
+NFSU_TEST_DATA(frontend_race_map_pulse) {
+    RaceMap map(game_dir);
+    if (!map.open()) return;
+    int low = 255, high = 0;
+    float small = 1000, large = 0;
+    for (int i = 0; i < 80; ++i) {
+        map.flow.update(1000.0f / 60);
+        const RaceMap::Icon at = map.icon(0);
+        low = std::min(low, at.alpha), high = std::max(high, at.alpha);
+        small = std::min(small, at.width), large = std::max(large, at.width);
+    }
+    check(low >= 127 && low < 135 && high == 255, "alpha pulses from half to full");
+    check(small < 126.4f && small > 126 && large > 127.9f && large < 128.1f, "size pulses from 98.5 to 100 %");
+}
+
+// The row scrolls to a new event within half a second (0x4f8910).
+NFSU_TEST_DATA(frontend_race_map_scroll) {
+    RaceMap map(game_dir);
+    if (!map.open()) return;
+    map.flow.press(MenuKey::Right);
+    float last = map.icon(1).x;
+    check(std::fabs(last - 128) < 0.1f, "nothing has moved when the key goes down");
+    bool steady = true;
+    float middle = 0;
+    for (int i = 0; i < 25; ++i) {
+        map.flow.update(20);
+        const float x = map.icon(1).x;
+        steady = steady && x <= last + 0.01f && last - x < 12;
+        last = x;
+        if (i == 11) middle = x;
+    }
+    check(steady && middle > 40 && middle < 90, "it moves to the middle without a jump");
+    check(std::fabs(last) < 0.1f, "and is there after half a second");
+
+    // Pressed twice in a hurry: the second scroll goes on with the speed of the first one.
+    map.flow.press(MenuKey::Left);
+    for (int i = 0; i < 10; ++i) map.flow.update(20);
+    const float before = map.icon(0).x;
+    map.flow.update(5);
+    const float speed = map.icon(0).x - before;
+    map.flow.press(MenuKey::Right);
+    const float turn = map.icon(0).x;
+    map.flow.update(5);
+    check(speed > 0.5f && std::fabs((map.icon(0).x - turn) - speed) < 0.3f,
+          "a new key on the way does not stop the row");
+    map.flow.update(600);
+    check(std::fabs(map.icon(1).x) < 0.1f, "and it arrives where the last key pointed");
+}
+
+// Car selection: maker icons in the row, the logo of the model, and a list with ends.
+NFSU_TEST_DATA(frontend_car_row) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::CarSelect && flow.car() == "GOLF",
+          "car selection starts with the GOLF");
+    std::vector<uint32_t> pictures;
+    for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))))
+        pictures.push_back(t.hash);
+    auto known = [&](uint32_t hash) { return std::find(pictures.begin(), pictures.end(), hash) != pictures.end(); };
+    int cars = 0, bad = 0;
+    for (std::string last; flow.car() != last && cars < 100; ++cars) {
+        last = flow.car();
+        const PackagePlayer& page = flow.player();
+        const int logo = page.package().find_object(feng_hash("SecondaryCarLogo"));
+        if (logo < 0 || !page.state(size_t(logo)).visible || !known(page.state(size_t(logo)).texture_hash)) ++bad;
+        int middle = 0;
+        for (size_t i = 0; i < page.object_count(); ++i) {
+            const ObjectState& s = page.state(i);
+            if (page.package().objects[i].hash != feng_hash("car_thumb") || !s.visible) continue;
+            if (!known(s.texture_hash)) ++bad;
+            middle += std::fabs(s.data.f(data_offset::Position)) < 1;
+        }
+        if (middle != 1) ++bad;
+        flow.press(MenuKey::Right);
+        flow.update(600);
+    }
+    check(cars == 20 && bad == 0, "20 cars without a profile, each with logo and maker (" + std::to_string(cars) +
+                                      ", " + std::to_string(bad) + " wrong)");
 }
 
 // Karriere im Menü ohne Grafik: GO UNDERGROUND -> Knotenpunkt -> Karte -> Briefing -> Startwunsch, Rückwege.

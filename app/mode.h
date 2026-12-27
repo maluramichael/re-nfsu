@@ -49,7 +49,7 @@ struct Context {
 };
 
 struct ModeRequest {
-    std::string mode;  // menu, race, track, car, movie; quit = Programmende (career_direct.h)
+    std::string mode;  // menu, race, track, car, movie, disclaimer; quit = Programmende (career_direct.h)
     std::string track;
     bool reverse = false;
     bool from_menu = false;   // Rennen kehrt nach dem Ziel (oder Rücktaste) ins Menü zurück
@@ -68,7 +68,7 @@ struct ModeRequest {
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt
     bool open_garage = false;    // menu: into the career garage, after its first movie
     bool trailers = false;       // menu: back in OPTIONS, TRAILERS after one was played
-    // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then.
+    // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then. "disclaimer" has a then too.
     std::vector<std::string> movies{};
     std::shared_ptr<const ModeRequest> then{};
     // teleporter jump: career of this race and what follows it. The {} keeps clang quiet about initializers that leave
