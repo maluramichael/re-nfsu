@@ -8,11 +8,12 @@
 namespace nfsu::app {
 
 bool RaceSession::mirror_shown() const {
+    if (split()) return false;
     RearViewState s;
     s.option = ctx_.settings.options.hud_mirror;
-    s.pov = chase_->pov();
-    s.look_back = input_.held(GameAction::LookBack);
-    s.special_camera = chase_->special_mode() != 0 || chase_->drag_camera_shown();
+    s.pov = views_[0].chase->pov();
+    s.look_back = views_[0].input.held(GameAction::LookBack);
+    s.special_camera = views_[0].chase->special_mode() != 0 || views_[0].chase->drag_camera_shown();
     s.drift = sim_->drift() != nullptr;
     s.race_over = sim_->race().racer(0).finished;
     return rear_view_shown(s);
@@ -37,9 +38,9 @@ void RaceSession::draw_mirror(GfxDevice* d3d, const CarScene& scene) {
     CarScene cars = scene;
     cars.view = view.view;
     cars.projection = view.projection;
-    view.draw_cars = [&](GfxDevice* d) { draw_cars(d, cars, CarPass::Mirror); };
+    view.draw_cars = [&](GfxDevice* d) { draw_cars(d, cars, CarPass::Mirror, 0); };
     city_->draw(d3d, textures_, view);
-    fx_->draw_overlays(view.view, view.projection, view.viewport_width);
+    views_[0].fx->draw_overlays(view.view, view.projection, view.viewport_width);
     mirror_.finish(d3d, textures_);
 }
 

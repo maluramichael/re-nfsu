@@ -17,13 +17,13 @@ float axis(SDL_Joystick* j, int i) {
 
 }  // namespace
 
-Joystick::Joystick(HWND window) : window_(window) {
+Joystick::Joystick(HWND window, int index) : window_(window), index_(index) {
     if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0) {
         log_line("Eingabe: SDL-Joystick nicht verfügbar: %s", SDL_GetError());
         return;
     }
     input_ = this;  // Merker: Untersystem läuft
-    open_first();
+    open();
 }
 
 Joystick::~Joystick() {
@@ -38,14 +38,14 @@ void Joystick::close_device() {
     type_ = 0;
 }
 
-void Joystick::open_first() {
-    if (!input_ || SDL_NumJoysticks() < 1) return;
-    SDL_Joystick* j = SDL_JoystickOpen(0);
+void Joystick::open() {
+    if (!input_ || SDL_NumJoysticks() <= index_) return;
+    SDL_Joystick* j = SDL_JoystickOpen(index_);
     if (!j) return;
     device_ = j;
     // Typ wie DI8DEVTYPE: 0x14 Joystick, 0x15 Pad, 0x16 Lenkrad.
     type_ = 0x14;
-    if (SDL_IsGameController(0)) type_ = 0x15;
+    if (SDL_IsGameController(index_)) type_ = 0x15;
     if (SDL_JoystickGetType(j) == SDL_JOYSTICK_TYPE_WHEEL) type_ = 0x16;
     log_line("Eingabe: %s (Typ 0x%x)", SDL_JoystickName(j), type_);
 }
@@ -58,7 +58,7 @@ bool Joystick::poll(JoystickState& out) {
         close_device();
     }
     if (!device_) {
-        if (++polls_ % 64 == 0) open_first();
+        if (++polls_ % 64 == 0) open();
         if (!device_) return false;
     }
     SDL_Joystick* j = static_cast<SDL_Joystick*>(device_);

@@ -81,7 +81,18 @@ Hud::Hud(GfxDevice* device, const std::string& data_dir, int track_id, const Hud
     const frontend::FengPackage* drag =
         settings.drag ? frontend::find_package(packages_, "drag_HUD_test.fng") : nullptr;
     if (settings.drag && !drag) throw std::runtime_error("INGAMEB.BUN: drag_HUD_test.fng fehlt");
-    model_ = std::make_unique<HudModel>(drift ? *drift : drag ? *drag : single_race_package(packages_), settings);
+    // Two players: their own packages, in every mode (Player constructor 0x42b370).
+    const frontend::FengPackage* split = nullptr;
+    if (settings.split_player != 0) {
+        const char* name = settings.split_player == 1 ? "2PHudTop.fng" : "2PHudBot.fng";
+        split = frontend::find_package(packages_, name);
+        if (!split) throw std::runtime_error(std::string("INGAMEB.BUN: missing ") + name);
+    }
+    model_ = std::make_unique<HudModel>(split   ? *split
+                                        : drift ? *drift
+                                        : drag  ? *drag
+                                                : single_race_package(packages_),
+                                        settings);
     // TrackMap 0x58e540: Textur bStringHash("TRACK%d_MAP"), Rahmen aus der Streckenliste, Platzhalter aus dem Paket.
     map_texture_ = string_hash("TRACK" + std::to_string(track_id) + "_MAP");
     has_map_ =

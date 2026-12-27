@@ -46,6 +46,7 @@ public:
     void set_rotation_z(int object, float degrees);  // FEngSetRotationZ 0x4f6a70
     void set_shift(int object, float dx, float dy);  // from the place in the package
     void set_size(int object, float sx, float sy);   // Datenblock Size (Bilder in Pixeln, Text als Faktor)
+    void set_position_x(int object, float x);        // Datenblock Position (Mitte), 0x4f7000
     // Drehung um den Drehpunkt (Datenblock Pivot) statt um die Objektmitte, je Objekt eingeschaltet (Drag-Nadel).
     void use_pivot(int object) {
         if (object >= 0) overrides_[object].pivot = true;
@@ -65,7 +66,7 @@ private:
     struct Override {
         std::optional<uint32_t> argb;
         std::optional<float> rotation;  // Grad
-        std::optional<float> size_x, size_y;
+        std::optional<float> size_x, size_y, x;
         float shift_x = 0, shift_y = 0;
         bool pivot = false;
     };

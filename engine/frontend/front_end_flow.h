@@ -189,6 +189,7 @@ private:
     void leave_track_select();
     void start_quick_race();
     Screen after_car() const;
+    std::vector<QuickRaceRow> option_rows() const;
     void setup_race_options();
     void show_race_options();
     void step_race_option(int step);
@@ -253,6 +254,10 @@ private:
     RaceMode mode_ = RaceMode::Circuit;
     std::vector<std::pair<int, RaceMode>> mode_buttons_;  // Objekt Mode_N -> Modus
     std::vector<TrackEntry> track_entries_;
+    // Split screen, not in the PC original (docs/race/split-screen.md).
+    bool split_ = false;
+    int split_button_ = -1;               // Mode_N that opens the split screen page
+    std::optional<SecondCar> first_car_;  // player 1's choice while player 2 chooses
     size_t track_index_ = 0;
     QuickRaceSettings own_quick_race_;
     std::vector<QuickRaceStage> series_;  // tracks chosen so far in the mode with several tracks

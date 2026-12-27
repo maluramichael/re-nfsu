@@ -71,7 +71,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 ## nfsu.exe
 
 ```
-nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7]
+nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-car RX7] [-car2 SKYLINE]
          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] [-reverse]
          [-autodrive] [-overcar p[,g]] [-speed 0.1..20] [-turbo] [-debug] [-career <datei>] [-mute] [-background] [-walls] [-cam x,y,z,kurs,neigung] [-keys accept,accept,accept]
          [-quit <s>] [-shot <datei.bmp> [-shot-at <s>]] [-fixed-dt <s>]
@@ -83,6 +83,8 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 ```
 
 `-net-host 2` waits for one more player and then starts the race of `-track`, `-event`, `-laps`, `-reverse` and `-difficulty`; `-net-join <address>` takes part in it with the car of `-car`, `-paint`, `-rim` and `-tune` ([module-net.md](module-net.md#the-race)). While waiting, only the title of the window says what is going on. `-net-line 100,2` makes the own line worse on purpose: 100 ms for one way, 2 % of the packets lost. `-lobby` names the lobby server for PLAY ONLINE, `none` asks no server; it wins over `lobby` in `nfsu.ini`.
+
+`-car2 <car>` starts a split screen race for two players ([race/split-screen.md](race/split-screen.md)).
 
 `-tune` setzt alle elf Leistungspfade (Gewicht, Fahrwerk, Motor, Turbo, Nitro, ECU, Getriebe, Reifen, Bremsen, Spoiler, Bodeneffekt) auf eine Stufe, wie BuildCarPhysicsInfo 0x575960 sie aus den Tabellen des CarTypeInfo-Satzes baut; die KI übernimmt die Stufen. Im Menü wählt man nach der Strecke das Auto (MU_QuickRaceCarSelect.fng über GarageMain.fng, Auto in 3D mit Frontend-Licht) und mit C die Stufen der neun Leistungspfade (MU_PerformanceStats.fng); Auto und Stufen gehen ins Rennen, die KI übernimmt die Stufen.
 

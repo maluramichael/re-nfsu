@@ -12,6 +12,7 @@ struct Options {
     std::string mode;      // menu, race, track, car; leer = menu, Rückfall race
     std::string track = "1001";
     std::string car = "RX7";
+    std::string car2;   // -car2: split screen, the second player's car; empty = one player
     std::string paint;  // Lackteil (Slot 30), leer = Serienlack aus car_visual
     std::string rim;    // Felge aus Cars/WHEELS, leer = Serienrad
     int laps = 2;

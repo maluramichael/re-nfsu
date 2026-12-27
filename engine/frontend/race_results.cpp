@@ -52,12 +52,35 @@ std::string racer_name(const SimRacer& racer) {
 
 }  // namespace
 
+std::string split_player_name(const LanguageTable& language, size_t player) {
+    const std::u16string* text = language.find(player == 0 ? 0xd87133bc : 0xd87133bd);
+    return text ? to_utf8(*text) : player == 0 ? "Player 1" : "Player 2";
+}
+
 std::string format_result_time(double s) {
     char buf[32];
     const int m = int(s / 60);
     std::snprintf(buf, sizeof(buf), "%d:%05.2f", m, s - m * 60);
     return buf;
 }
+
+namespace {
+
+// Split screen drift: the two players, the higher score first.
+std::vector<ResultRow> split_drift_rows(const RaceSimulation& sim, const LanguageTable& language) {
+    std::vector<ResultRow> rows;
+    for (size_t k = 0; k < sim.humans(); ++k) {
+        ResultRow r;
+        r.name = split_player_name(language, k);
+        r.car = sim.racer(k).car;
+        r.time = std::to_string(int(sim.drift(k)->total()));
+        rows.push_back(std::move(r));
+    }
+    if (sim.drift(1)->total() > sim.drift(0)->total()) std::swap(rows[0], rows[1]);
+    return rows;
+}
+
+}  // namespace
 
 std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const LanguageTable& language,
                                         const std::string& player) {
@@ -71,6 +94,8 @@ std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerR
     };
     if (sim.drift() && sim.between_games()) return remote_drift_rows(sim, language, player);
     std::vector<ResultRow> rows;
+    const bool split = sim.humans() > 1;
+    if (sim.drift() && split) return split_drift_rows(sim, language);
     if (const DriftScoring* d = sim.drift()) {
         for (const DriftScore& s : d->leaderboard()) {
             ResultRow r;
@@ -93,7 +118,7 @@ std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerR
         const RacerStatus& s = race.racer(k);
         const int id = k == 0 ? 0 : 100 + int(k) - 1;
         ResultRow r;
-        r.name = k == 0 ? player : name_of(id, racer_name(sim.racer(k)));
+        r.name = split ? split_player_name(language, k) : k == 0 ? player : name_of(id, racer_name(sim.racer(k)));
         r.car = sim.racer(k).car;
         r.time = s.finished ? format_result_time(s.finish_time) : "--:--.--";
         if (s.finished && !s.knocked_out && !s.retired && place > 0 && winner > 0)
@@ -177,7 +202,8 @@ void ResultsFlow::show_drag_stats(size_t racer) {
     page_ = Page::DragStats;
     shown_for_ = 0;
     stats_racer_ = racer;
-    const DragStats s = race_drag_stats(sim_, run_, racer, player_);
+    DragStats s = race_drag_stats(sim_, run_, racer, player_);
+    if (sim_.humans() > 1) s.name = split_player_name(language_, racer);
     open_screen("PostRaceStats.fng");
     fill_drag_stats(*screen_, s);
     if (reputation_ && racer == 0) fill_reputation(*screen_, *reputation_);

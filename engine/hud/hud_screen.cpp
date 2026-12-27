@@ -75,6 +75,10 @@ void HudScreen::set_size(int object, float sx, float sy) {
     overrides_[object].size_y = sy;
 }
 
+void HudScreen::set_position_x(int object, float x) {
+    if (object >= 0) overrides_[object].x = x;
+}
+
 bool HudScreen::run_script(int object, const char* name) {
     return object >= 0 && player_.run_script(object, frontend::feng_hash(name));
 }
@@ -98,6 +102,7 @@ frontend::ObjectData HudScreen::data(int object) const {
     }
     if (o.size_x) d.set_f(Size, *o.size_x);
     if (o.size_y) d.set_f(Size + 1, *o.size_y);
+    if (o.x) d.set_f(frontend::data_offset::Position, *o.x);
     if (o.shift_x != 0) d.set_f(Position, d.f(Position) + o.shift_x);
     if (o.shift_y != 0) d.set_f(Position + 1, d.f(Position + 1) + o.shift_y);
     return d;

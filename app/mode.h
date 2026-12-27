@@ -52,6 +52,14 @@ struct Context {
     double now = 0;                  // s, the time Context::net gets
 };
 
+// Split screen: what the second player drives.
+struct SecondPlayer {
+    std::string car;
+    std::array<int, 11> levels{};  // from the menu's car selection
+    bool has_levels = false;
+    CarPartChoices car_parts{};  // NOLINT(readability-redundant-member-init)
+};
+
 struct ModeRequest {
     std::string mode;  // menu, race, track, car, movie, disclaimer; quit = Programmende (career_direct.h)
     std::string track;
@@ -66,7 +74,9 @@ struct ModeRequest {
     // Quick race from the menu: what the options screen says instead of -laps and -difficulty.
     std::optional<QuickRaceOptions> options{};  // NOLINT(readability-redundant-member-init)
     // Several tracks in a row: the run with its stages and points, shared by the races of the series.
-    std::shared_ptr<CareerRun> series{};  // NOLINT(readability-redundant-member-init)
+    std::shared_ptr<CareerRun> series{};   // NOLINT(readability-redundant-member-init)
+    std::optional<SecondPlayer> second{};  // NOLINT(readability-redundant-member-init)  // two players on a split
+                                           // screen (from the menu or -car2)
     // Karriere: Rennen der laufenden Etappe aus Context::career->run (game/career_run.h), nicht aus den Optionen.
     bool career = false;
     bool career_return = false;  // Menü: nach einem Karriererennen in den Underground-Knotenpunkt

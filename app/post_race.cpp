@@ -131,8 +131,9 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     show_reputation();
     // -event-id ohne Tastatur: die Seiten laufen allein weiter.
     if (career_direct(ctx.options) && ctx.options.autodrive) flow_->set_auto_advance(kDirectPage);
-    // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00).
-    if (ctx.career && ctx.career->career) {
+    // Style-Punkte, in der Karriere wie im Schnellrennen (0x496f00). A split screen race books nothing into the
+    // profile: two people drove it (own rule).
+    if (ctx.career && ctx.career->career && sim.humans() == 1) {
         const ChunkFile globalb = ChunkFile::load(path_join(ctx.options.data_dir, "Global\\GLOBALB.BUN"));
         style_rewards_ = load_style_rewards(globalb);
         // Faktor: die Rufsterne des gefahrenen Autos (0x4b4bc6, 0x496f00).

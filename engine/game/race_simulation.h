@@ -11,6 +11,7 @@
 // drivable line for all AI cars from the collision data and resetting the AI to its own line.
 // From Speed.exe: the rubber band of the AI (game/rubber_band.h, 0x44bd10), the impulse car against car
 // (Vehicle::collide) and the traffic (game/traffic.h).
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -22,6 +23,7 @@
 #include "game/drag_race.h"
 #include "game/drift_scoring.h"
 #include "game/lap_time_table.h"
+#include "game/over_car.h"
 #include "game/quick_race.h"
 #include "game/race.h"
 #include "game/racing_line.h"
@@ -35,28 +37,18 @@
 
 namespace nfsu {
 
-// Faktoren des Über-Autos, 1 = wie das Spiel.
-struct OverCar {
-    float power = 1.0f;
-    float grip = 1.0f;
-    bool active() const { return power != 1.0f || grip != 1.0f; }
-};
-// Das Über-Auto, mit dem der Autopilot die Karriere fährt (Vorgabe von -autopilot und -showcase).
-constexpr OverCar kAutopilotCar{3.0f, 2.2f};
-// In drift events it gets less extra grip: the factor also multiplies the downforce (Vehicle::aero_forces), with 2.2
-// the car no longer slides and loses to the scoring opponents (NFS-4010, docs/durchspielen.md).
-constexpr OverCar kAutopilotDriftCar{3.0f, 1.6f};
-constexpr OverCar autopilot_car(DriveMode mode) {
-    return mode == DriveMode::Drift ? kAutopilotDriftCar : kAutopilotCar;
-}
-
 struct RaceSetup {
     int track_id = 1001;
     int laps = 2;
     bool reverse = false;
     std::string player_car = "RX7";
     std::vector<std::string> opponent_cars;  // je Eintrag ein KI-Gegner
-    bool autodrive = false;                  // Spielerauto fährt die KI
+    // Split screen (game type 4 in [0x777b3c]): the car of the second human, empty = one player. Two players race
+    // alone, without AI opponents (0x4b4c6b sets [0x78a314] = 0); no knockout and no free run (the mode screen leaves
+    // them out, 0x4b783f and 0x4b793f).
+    std::string second_car{};                      // NOLINT(readability-redundant-member-init)
+    std::optional<UpgradeSpec> second_upgrades{};  // unset: as player 1. NOLINT(readability-redundant-member-init)
+    bool autodrive = false;                        // Spielerauto fährt die KI
     // Entwicklerschalter Über-Auto (-overcar) nur für das Spielerauto (Vehicle::set_boost).
     OverCar over_car;
     // Können der KI 0..9 (Schnellrennen mittel: 3..5 nach 0x77a428, vermutet die Mitte) und Gummiband an
@@ -144,8 +136,11 @@ public:
     RaceSimulation(const RaceSimulation&) = delete;
     RaceSimulation& operator=(const RaceSimulation&) = delete;
 
+    // Humans are the first racers: 1, or 2 in split screen.
+    static constexpr size_t kMaxHumans = 2;
+    size_t humans() const { return humans_; }
     // Spielereingabe für die nächsten Schritte (ein Schaltwunsch gilt einmal).
-    void set_player_controls(const VehicleControls& c);
+    void set_player_controls(const VehicleControls& c, size_t player = 0);
     // Ein Bild: feste Physikschritte, dann Rennablauf und Ereignisse (Zurücksetzen wird hier ausgeführt).
     // dt ist schon mit time_scale verlangsamt; der Schritt schrumpft mit, damit sich auch in der Zeitlupe
     // in jedem Bild etwas bewegt. Speed.exe gibt der Welt je Bild Bildzeit mal Faktor (0x420110, 0x420b40;
@@ -153,7 +148,7 @@ public:
     void update(float dt, double time_scale = 1.0);
     // Ereignisse seit dem letzten Aufruf (nach der Ausführung, zum Anzeigen und Protokollieren).
     std::vector<RaceEvent> take_events();
-    void request_player_reset();
+    void request_player_reset(size_t player = 0);
 
     // Race between games (race_simulation_remote.cpp): what this game tells the others about its car, and what comes
     // in about theirs. age: seconds since it was sent.
@@ -174,7 +169,9 @@ public:
     size_t racer_count() const { return racers_.size(); }
     const SimRacer& racer(size_t i) const { return racers_.at(i); }
     // Pause menu: the player's option in the running race.
-    void set_stability_control(bool on) { racers_.at(0).vehicle->set_stability_control(on); }
+    void set_stability_control(bool on) {
+        for (size_t p = 0; p < humans_; ++p) racers_.at(p).vehicle->set_stability_control(on);
+    }
     VehicleState state_of(size_t i) const;
     // false: ausgeschiedener Gegner, in diesem Bild nicht zeichnen (blinkt, danach weg).
     bool car_visible(size_t i) const;
@@ -184,8 +181,8 @@ public:
     // Verkehr (game/traffic.h), nullptr ohne. Er zählt weder für das Rennen noch für die Wertung.
     const Traffic* traffic() const { return traffic_.get(); }
     int traffic_contacts() const { return traffic_contacts_; }
-    // Drift-Wertung, nur im Driftrennen (sonst nullptr).
-    const DriftScoring* drift() const { return drift_.get(); }
+    // Drift-Wertung, nur im Driftrennen (sonst nullptr). Each human has their own.
+    const DriftScoring* drift(size_t player = 0) const { return drift_.at(player).get(); }
     double drift_clock() const { return clock_; }  // Uhr der Wertung, für Probefahrten mit einer Kopie
     // Verkehr als Hindernisse auf der Route, Stand des letzten Physikschritts (auch für den Autopiloten).
     const std::vector<RoadObstacle>& obstacles() const { return obstacles_; }
@@ -204,11 +201,7 @@ public:
     std::vector<StyleNotice> take_style_notices() { return style_->take_notices(); }
     // Text of the drift milestone reached since the last call, 0 = none.
     uint32_t take_drift_milestone() { return style_->take_milestone(); }
-    float take_player_impact() {
-        const float j = player_impact_;
-        player_impact_ = 0;
-        return j;
-    }
+    float take_player_impact(size_t player = 0) { return std::exchange(player_impact_.at(player), 0.0f); }
     // Contacts of all cars since the last call, for the sparks (0x465830).
     std::vector<BodyContact> take_body_contacts() { return std::exchange(body_contacts_, {}); }
     // Wandberührung des Spielers seit dem letzten Abruf (für den Ton): ob berührt, und der größte Stoß.
@@ -228,7 +221,9 @@ private:
     void update_rivals();
     float resolve_walls(Vehicle& v);  // größter Wandstoß
     void collect_body_contacts();
-    void update_drift();
+    void update_drift(size_t player);
+    // Catch up between the two players of a split screen race (0x429b10).
+    void update_catch_up();
     void handle_events();
     bool out_of_race(size_t i) const {  // ausgeschiedener Gegner
         return i != 0 && (race_->racer(i).knocked_out || race_->racer(i).retired == kDisconnected);
@@ -236,6 +231,7 @@ private:
     bool can_crash(size_t i) const { return !race_->racer(i).finished && !racers_[i].remote; }
     static std::vector<StartPose> grid_between_games(const std::vector<StartPose>& marks,
                                                      const RaceSetup& setup);  // by racer
+    bool human(size_t i) const { return i < humans_; }                         // at this screen
 
     TrackInfo info_;
     TrackData track_;
@@ -243,7 +239,8 @@ private:
     std::vector<CarInfo> car_infos_;
     std::unique_ptr<Race> race_;    // vor racers_: AiDriver halten race_->route()
     std::vector<SimRacer> racers_;  // [0] = Spieler
-    VehicleControls player_controls_;
+    std::array<VehicleControls, kMaxHumans> player_controls_{};
+    size_t humans_ = 1;
     std::vector<SphereContact> contacts_;
     std::vector<BodyContact> body_contacts_;
     std::vector<RaceEvent> events_;
@@ -251,10 +248,10 @@ private:
     double step_ = kStep;  // Schritt dieses Bildes, in der Zeitlupe kürzer
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
-    float player_impact_ = 0;
+    std::array<float, kMaxHumans> player_impact_{};
     WallHit player_wall_;
-    float step_impact_ = 0;  // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
-    bool step_wall_ = false;
+    std::array<float, kMaxHumans> step_impact_{};  // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
+    std::array<bool, kMaxHumans> step_wall_{};
     double clock_ = 1;  // Uhr der Drift-Wertung in s
     // Style-Punkte (race_simulation_style.cpp)
     void setup_style(const ChunkFile& globalb, const RaceSetup& setup);
@@ -270,7 +267,7 @@ private:
     float step_traffic_hit_ = 0;
     float player_meters_ = 0;
     bool step_purge_ = false;  // Nitrotaste vor dem Start
-    std::unique_ptr<DriftScoring> drift_;
+    std::array<std::unique_ptr<DriftScoring>, kMaxHumans> drift_;
     std::unique_ptr<DragRace> drag_;
     std::unique_ptr<Traffic> traffic_;         // nach race_ und collision_: hält Referenzen darauf
     std::vector<RoadRacer> rivals_;            // one entry per racer, for the opponents' Block action

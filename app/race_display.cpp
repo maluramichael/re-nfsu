@@ -5,6 +5,7 @@
 #include "audio/song_titles.h"
 #include "career_store.h"
 #include "core/hash.h"
+#include "frontend/race_results.h"
 #include "game/lap_time_table.h"
 #include "game_audio.h"
 #include "race_mode.h"
@@ -38,7 +39,7 @@ hud::HudState::BoardRow RaceSession::board_row(int id, const std::string& car, b
     row.name = human ? player_name(ctx_) : e ? e->name : net_name(id, car);
     row.points = points;
     row.human = human;
-    row.car_label = car_label(e ? e->car : car, hud_->language());
+    row.car_label = car_label(e ? e->car : car, views_[0].hud->language());
     return row;
 }
 
@@ -50,13 +51,13 @@ std::string RaceSession::net_name(int id, const std::string& car) const {
 }
 
 // Split time and leaderboard: gaps along the racing line (game/lap_time_table).
-void RaceSession::add_race_info(hud::HudState& s) {
+void RaceSession::add_race_info(hud::HudState& s, size_t player) {
     const Race& race = sim_->race();
-    const RacerStatus& me = race.racer(0);
+    const RacerStatus& me = race.racer(player);
     s.checkpoint = (std::max)(0, me.max_checkpoint);
     s.laps_timed = int(me.lap_times.size());
     if (s.laps_timed >= 2) s.previous_lap_ticks = ticks(me.lap_times[size_t(s.laps_timed) - 2]);
-    s.drift_milestone = sim_->take_drift_milestone();
+    if (!split()) s.drift_milestone = sim_->take_drift_milestone();
     const std::vector<int> order = race.standings();
     const auto gap = [&](const RacerStatus& a, const RacerStatus& b) {
         return int32_t(std::floor(time_gap(sim_->lap_time_table(), a, b, race.race_time()) * kTicksPerSecond + 0.5));
@@ -68,7 +69,9 @@ void RaceSession::add_race_info(hud::HudState& s) {
     if (sim_->drift()) return;  // the drift ranking fills the rows
     for (const int k : order) {
         const RacerStatus& r = race.racer(size_t(k));
-        hud::HudState::BoardRow row = board_row(k == 0 ? 0 : 100 + k - 1, sim_->racer(size_t(k)).car, k == 0, 0);
+        const bool human = size_t(k) < players_;
+        hud::HudState::BoardRow row = board_row(k == 0 ? 0 : 100 + k - 1, sim_->racer(size_t(k)).car, human, 0);
+        if (split()) row.name = frontend::split_player_name(views_[player].hud->language(), size_t(k));
         // Racer +0x10, table 0x4a33f8. The other states exist only in drag and online races.
         if (r.knocked_out)
             row.status = kKnockedOutLabel;
@@ -82,8 +85,8 @@ void RaceSession::add_race_info(hud::HudState& s) {
     }
 }
 
-void RaceSession::add_car_info(hud::HudState& s) const {
-    const Vehicle& v = *sim_->racer(0).vehicle;
+void RaceSession::add_car_info(hud::HudState& s, size_t player) const {
+    const Vehicle& v = *sim_->racer(player).vehicle;
     const EngineInfo& e = v.info().engine;
     s.rpm = v.rpm();
     s.idle_rpm = e.idle_rpm;
@@ -97,12 +100,12 @@ void RaceSession::add_car_info(hud::HudState& s) const {
     s.shift_class = v.performance_class();
     s.nitro_seconds = v.nitrous_total();  // car+0x3f0 = CarState+0x3b0
     s.nitro_left = v.nitrous_left();
-    s.shift_light_mode = !input_.automatic();  // Schaltlicht nur mit Schaltgetriebe (Spieler +0x23)
+    s.shift_light_mode = !views_[player].input.automatic();  // Schaltlicht nur mit Schaltgetriebe (Spieler +0x23)
 }
 
-void RaceSession::add_lap_info(hud::HudState& s) const {
+void RaceSession::add_lap_info(hud::HudState& s, size_t player) const {
     const Race& race = sim_->race();
-    const RacerStatus& me = race.racer(0);
+    const RacerStatus& me = race.racer(player);
     s.laps_done = (std::max)(0, me.display_lap(race.lap_target()) - 1);
     s.laps_total = race.lap_target();
     s.free_run = race.config().free_run;
@@ -126,8 +129,8 @@ void RaceSession::add_lap_info(hud::HudState& s) const {
     s.finished = me.finished;
 }
 
-void RaceSession::add_drift_info(hud::HudState& s, const DriftScoring& d) const {
-    const Vehicle& v = *sim_->racer(0).vehicle;
+void RaceSession::add_drift_info(hud::HudState& s, const DriftScoring& d, size_t player) const {
+    const Vehicle& v = *sim_->racer(player).vehicle;
     s.drift = true;
     s.drift_multiplier = d.multiplier();
     s.drift_threshold = d.next_threshold();
@@ -139,19 +142,33 @@ void RaceSession::add_drift_info(hud::HudState& s, const DriftScoring& d) const 
     s.drift_too_slow = d.too_slow_to_gain();
     // DriftGauge 0x4a7b00: |Schräglauf| in Grad, 0 bei Rückwärtsfahrt, höchstens 90.
     s.drift_angle = v.forward_speed() < 0 ? 0.0f : (std::min)(90.0f, std::fabs(v.slip_angle()) * 57.29578f);
-    for (const DriftScore& r : d.leaderboard())
-        s.board.push_back(board_row(r.id,
-                                    r.human     ? sim_->racer(0).car
-                                    : net_race_ ? sim_->racer(size_t(r.id)).car
-                                                : r.name,
-                                    r.human, int(r.points)));
-    s.position = d.player_place();
-    s.racers = int(d.leaderboard().size());
+    if (!split()) {
+        for (const DriftScore& r : d.leaderboard())
+            s.board.push_back(board_row(r.id,
+                                        r.human     ? sim_->racer(0).car
+                                        : net_race_ ? sim_->racer(size_t(r.id)).car
+                                                    : r.name,
+                                        r.human, int(r.points)));
+        s.position = d.player_place();
+        s.racers = int(d.leaderboard().size());
+        return;
+    }
+    // Split screen: the two players against each other, player 1 ahead on equal points.
+    const int points[2] = {int(sim_->drift(0)->total()), int(sim_->drift(1)->total())};
+    const size_t leader = points[1] > points[0] ? 1 : 0;
+    for (const size_t k : {leader, 1 - leader}) {
+        hud::HudState::BoardRow row = board_row(k == 0 ? 0 : 100, sim_->racer(k).car, true, points[k]);
+        row.name = frontend::split_player_name(views_[player].hud->language(), k);
+        row.human = k == player;
+        s.board.push_back(std::move(row));
+    }
+    s.position = player == leader ? 1 : 2;
+    s.racers = 2;
 }
 
-void RaceSession::add_drag_info(hud::HudState& s, const DragRace& d) const {
-    const Vehicle& v = *sim_->racer(0).vehicle;
-    const DragCar& car = d.car(0);
+void RaceSession::add_drag_info(hud::HudState& s, const DragRace& d, size_t player) const {
+    const Vehicle& v = *sim_->racer(player).vehicle;
+    const DragCar& car = d.car(player);
     s.drag = true;
     s.engine_heat = v.engine_heat();
     s.shift_up_rpm = v.gear() >= 0 ? v.shift_up_rpm(v.gear()) : 0.0f;  // auch im Leerlauf (Anfahrdrehzahl)
@@ -159,12 +176,12 @@ void RaceSession::add_drag_info(hud::HudState& s, const DragRace& d) const {
     s.shift_message = car.message;
     s.shift_message_count = car.message_count;
     s.over_rev = v.shift_quality() < 0 && v.rpm() > v.info().engine.redline_rpm;
-    if (sim_->race().racer(0).retired)
-        s.race_over_label = sim_->race().racer(0).retired == kDragBlownEngine ? kBlownEngineLabel : kTotaledLabel;
+    const int retired = sim_->race().racer(player).retired;
+    if (retired) s.race_over_label = retired == kDragBlownEngine ? kBlownEngineLabel : kTotaledLabel;
 }
 
 // Cars, start and finish line on the track map.
-void RaceSession::add_map_info(hud::HudState& s) const {
+void RaceSession::add_map_info(hud::HudState& s, size_t player) const {
     const Race& race = sim_->race();
     const float from = race.boundaries()[size_t(race.start_index())];
     const float to = race.boundaries()[size_t(race.finish_index())];
@@ -172,9 +189,10 @@ void RaceSession::add_map_info(hud::HudState& s) const {
         if (!sim_->car_visible(k)) continue;
         const Vehicle& c = *sim_->racer(k).vehicle;
         const float progress = to > from ? (race.racer(k).percent - from) / (to - from) : 0.0f;
-        s.cars.push_back({c.position().x, c.position().y, c.heading(), k == 0, k == 0, progress});
+        s.cars.push_back({c.position().x, c.position().y, c.heading(), k == player, k == player, progress});
     }
-    const Vec3 look = chase_->look_target() - chase_->eye();
+    const ChaseCamera& chase = *views_[player].chase;
+    const Vec3 look = chase.look_target() - chase.eye();
     s.camera_heading = std::atan2(look.y, look.x);
     // Startlinie (Rennen +0x554/+0x558): hier der erste Startplatz (vermutet nahe der Linie).
     const std::vector<StartPose> grid = race.grid(1);
@@ -199,23 +217,29 @@ void RaceSession::add_map_info(hud::HudState& s) const {
 // Füllt die Eingabe der Rennanzeige aus Fahrzeug, Rennen und Kamera (Felder und Quellen in hud/hud_state.h).
 void RaceSession::update_hud(float dt) {
     if (const std::optional<int> song = ctx_.audio.take_new_song())
-        hud_->show_song(audio::song_info(*song).title, audio::song_info(*song).artist);
+        views_[0].hud->show_song(audio::song_info(*song).title, audio::song_info(*song).artist);
     const Race& race = sim_->race();
     if (race_begin_ == 0 && race.state() != RaceState::Grid && race.state() != RaceState::Countdown)
         race_begin_ = clock_ - race.race_time();
+    for (size_t p = 0; p < players_; ++p) update_hud(p, dt);
+}
 
+void RaceSession::update_hud(size_t player, float dt) {
     hud::HudState s;
-    add_car_info(s);
-    add_lap_info(s);
-    add_race_info(s);
-    s.style = true;
-    s.style_total = sim_->style().total();
-    for (const StyleNotice& n : sim_->take_style_notices())
-        s.style_notes.push_back({n.item, n.name, int(n.points), n.level, n.continuous, n.dropped, n.banked});
-    if (const DriftScoring* d = sim_->drift()) add_drift_info(s, *d);
-    if (const DragRace* d = sim_->drag()) add_drag_info(s, *d);
-    add_map_info(s);
-    hud_->update(s, dt);
+    add_car_info(s, player);
+    add_lap_info(s, player);
+    add_race_info(s, player);
+    // ponytail: style points are counted for one player only, so split screen shows none.
+    if (!split()) {
+        s.style = true;
+        s.style_total = sim_->style().total();
+        for (const StyleNotice& n : sim_->take_style_notices())
+            s.style_notes.push_back({n.item, n.name, int(n.points), n.level, n.continuous, n.dropped, n.banked});
+    }
+    if (const DriftScoring* d = sim_->drift(player)) add_drift_info(s, *d, player);
+    if (const DragRace* d = sim_->drag()) add_drag_info(s, *d, player);
+    add_map_info(s, player);
+    views_[player].hud->update(s, dt);
 }
 
 }  // namespace nfsu::app

@@ -41,13 +41,13 @@ void RaceSimulation::setup_style(const ChunkFile& globalb, const RaceSetup& setu
 
 void RaceSimulation::update_style() {
     const RacerStatus& me = race_->racer(0);
-    const int place = drift_ ? drift_->player_place() : me.position;
+    const int place = drift_[0] ? drift_[0]->player_place() : me.position;
     if (me.finished) {
         StyleFinish f;
         f.checkpoint = me.max_checkpoint;
         f.lap = me.max_lap;
         f.lap_target = race_->lap_target();
-        f.place = drift_ ? place : me.finish_place;
+        f.place = drift_[0] ? place : me.finish_place;
         f.racers = int(race_->racer_count());
         f.finish_time = me.finish_time;
         f.time_limit = time_limit_;
@@ -77,7 +77,7 @@ void RaceSimulation::update_style() {
         f.position = place;
         f.checkpoint = me.max_checkpoint;
         f.lap = me.max_lap;
-        f.impact = step_impact_;
+        f.impact = step_impact_[0];
         f.car_impact = (std::max)(step_car_hit_, step_traffic_hit_);
         f.traffic_impact = step_traffic_hit_;
         // Abkürzungszone unter dem Auto (0x43fb50, Auswahl wie die Drift-Zonen: Fahrtrichtung).
@@ -98,13 +98,13 @@ void RaceSimulation::update_style() {
             for (size_t i = 0; i < traffic_->size(); ++i)
                 if (traffic_->visible(i))
                     f.others.push_back(style_car(*traffic_->car(i).vehicle, kTrafficIds + int(i)));
-        if (drift_) {
-            f.drift.valid = drift_->valid();
-            f.drift.gaining = drift_->gaining();
-            f.drift.current = drift_->current();
-            f.drift.bonus = drift_->bonus();
-            f.drift.hit = drift_->hit();
-            f.drift.wall = drift_->hit_wall();
+        if (drift_[0]) {
+            f.drift.valid = drift_[0]->valid();
+            f.drift.gaining = drift_[0]->gaining();
+            f.drift.current = drift_[0]->current();
+            f.drift.bonus = drift_[0]->bonus();
+            f.drift.hit = drift_[0]->hit();
+            f.drift.wall = drift_[0]->hit_wall();
         }
         style_->update(f);
     }

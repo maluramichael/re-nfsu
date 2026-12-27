@@ -13,7 +13,8 @@
 
 namespace nfsu::frontend {
 namespace {
-constexpr uint32_t kCostLabel = 0x4f4fcc33;  // "Cost:" (CarCost 0x4c44c0)
+constexpr uint32_t kCostLabel = 0x4f4fcc33;                     // "Cost:" (CarCost 0x4c44c0)
+constexpr uint32_t kPlayerLabel[2] = {0xd87133bc, 0xd87133bd};  // "Player 1", "Player 2"
 }  // namespace
 
 // The original writes the name of the profile in every frame, on all screens over GarageMain.fng (0x4b09ed). Without a
@@ -24,6 +25,13 @@ void FrontEndFlow::show_garage_name() {
     if (name.empty())
         for (const MenuCar& c : cars_)
             if (c.name == shown_car()) name = c.label;
+    // Split screen: the plate says which player is choosing, and what.
+    if (split_ && (screen_ == Screen::CarSelect || screen_ == Screen::Tuning) && !cars_.empty()) {
+        const std::string& car_name = cars_[car_index_].label;
+        set_named_text(*background_, "PlayerName_P1",
+                       text_of(kPlayerLabel[first_car_ ? 1 : 0]) + u": " + widen(car_name));
+        return;
+    }
     set_named_text(*background_, "PlayerName_P1", name);
 }
 

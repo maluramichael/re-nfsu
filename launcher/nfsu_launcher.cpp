@@ -359,6 +359,7 @@ void declare_direct_start(re::launcher::Model& model) {
     track.editable = true;
     track.with_check(track_problem);
     w.choice("-car", "Car", {}).editable = true;
+    w.choice("-car2", "Second player's car (split screen)", {}).editable = true;
     w.choice("-event", "Event",
              {{"circuit", "Circuit"},
               {"sprint", "Sprint"},
@@ -564,13 +565,16 @@ void Launcher::loaded() {
     changed("");
     Control* track = model.find("-track");
     Control* car = model.find("-car");
-    if (!track || !car) return;
+    Control* car2 = model.find("-car2");
+    if (!track || !car || !car2) return;
     track->choices = car->choices = {{"", "(Default)"}};
     if (!folder_state().ok) return;
     const std::string game = ansi(folder());
     for (const std::string& t : validation::find_tracks(game)) track->choices.push_back({t, t});
     for (const std::string& c : validation::find_cars(game))
         if (!validation::is_part_library(c)) car->choices.push_back({c, c});
+    car2->choices = car->choices;
+    car2->choices.front().label = "(One player)";
 }
 
 }  // namespace nfsu::launcher

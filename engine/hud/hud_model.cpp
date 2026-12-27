@@ -62,6 +62,12 @@ HudMask compute_hud_mask(const HudState& s, const HudSettings& set) {
             if (s.drag) lo |= 0x20000000u;   // 0x42e70f: Motorhitze
         }
         lo |= 0x4000;  // Falschfahrt (0x42eb34 ff.)
+        // Two players (0x42ea29, 0x42eb34): style only in drift, no 0x100000, the lower player without the map.
+        if (set.split_player != 0) {
+            if (!s.drift) lo &= ~0x20000u;
+            lo &= ~0x100000u;
+            if (set.split_player == 2) lo &= ~1u;
+        }
         m.lo = lo;
     }
     if (set.countdown_widget) m.hi |= 0x20000;  // DAT_00700e8c == 0
@@ -96,7 +102,10 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
     redline_ = reg(tach_, "Redline");
     shift_light_ = reg(tach_, "Shift_light");
     for (int i = 1; i <= 10; ++i) reg(tach_, fmt("RPM_%d", i).c_str());
-    for (const char* n : {"RPM_bar", "RPM45Corner_Left", "RPM45Corner_Right", "Shift_light_back"}) reg(tach_, n);
+    rpm_bar_ = reg(tach_, "RPM_bar");
+    rpm_bar_left_ = reg(tach_, "RPM45Corner_Left");
+    rpm_bar_right_ = reg(tach_, "RPM45Corner_Right");
+    reg(tach_, "Shift_light_back");
 
     // HudTurbo 0x4a1290
     turbo_.mask_lo = 0x10000060;
@@ -325,10 +334,26 @@ void HudModel::update_tach(const HudState& s) {
     if (!settings_.drag)
         screen_.set_visible(shift_light_,
                             shift_light_on(s.rpm, s.shift_up_rpm, s.shift_class, game_gear, s.shift_light_mode));
+    if (settings_.split_player != 0) update_rpm_bar(s);
     if (tach_face_missing_) {
         screen_.set_visible(dial_, false);
         screen_.set_visible(redline_, false);
     }
+}
+
+// Two players have no needle: a bar grows with the revs and carries its right corner along (0x4a1064). It starts at
+// the right edge of the left corner, ends at 251 at the redline of the engine and never gets wider than 280.
+void HudModel::update_rpm_bar(const HudState& s) {
+    if (rpm_bar_ < 0 || rpm_bar_left_ < 0 || rpm_bar_right_ < 0 || s.max_rpm <= 0) return;
+    using frontend::data_offset::Position, frontend::data_offset::Size;
+    const frontend::ObjectData corner = screen_.data(rpm_bar_left_), bar = screen_.data(rpm_bar_),
+                               end = screen_.data(rpm_bar_right_);
+    const float edge = corner.f(Position) + corner.f(Size) * 0.5f;
+    const float width = (std::min)((251.0f - edge) / s.max_rpm * s.rpm, 280.0f);
+    const float left = bar.f(Position) - bar.f(Size) * 0.5f;
+    screen_.set_size(rpm_bar_, width, bar.f(Size + 1));
+    screen_.set_position_x(rpm_bar_, left + width * 0.5f);
+    screen_.set_position_x(rpm_bar_right_, left + width + end.f(Size) * 0.5f);
 }
 
 void HudModel::update_turbo(const HudState& s) {

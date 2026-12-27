@@ -1,0 +1,191 @@
+// -mode race, the picture: each player's view, the cars in it and what lies over the views.
+#include <cmath>
+
+#include "core/log.h"
+#include "display.h"
+#include "gfx/device.h"
+#include "race_mode.h"
+#include "scene/world_effects.h"
+#include "scene_util.h"
+
+namespace nfsu::app {
+
+void RaceSession::draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass, size_t player) const {
+    const bool reflected = pass == CarPass::Reflection;
+    const bool without_own = pass == CarPass::Mirror || views_[player].chase->inside_car();
+    for (size_t k = 0; k < models_.size(); ++k) {
+        if ((without_own && k == player) || !sim_->car_visible(k)) continue;
+        CarPose pose = car_pose_of(*sim_->racer(k).vehicle);
+        if (reflected) pose.body = reflected_placement_matrix(pose.body);
+        models_[k]->draw(d3d, textures_, scene, pose);
+    }
+    draw_traffic(d3d, scene, reflected);
+}
+
+// Bildreihenfolge wie RenderFrame 0x40a580 und RenderFrameMain 0x409580 (Grafikstufe 3):
+//   1. Cubemap der Autos (sechs Seiten, nur Welt, 0x40967c..0x40975d)
+//   2. Szenenziel wählen (SceneRTSelect 0x40abd0)
+//   3. City::draw: Straßenspiegelung (Ansicht 4, mit Autos), Welt der Spieleransicht, dann über den Rückruf
+//      Geschwindigkeitsunschärfe 0x40cd40 und Autos, danach die Lampen-Flares
+//   4. Partikel 0x404110 und Lichtschein der Autos 0x56d8d0
+//   5. Szene in den Bildpuffer (0x40a6b6), danach Rennanzeige (Hud::RenderPass 0x409cd0)
+namespace {
+
+constexpr float kSplitShift = 0.5f;  // of half a split view, see city_view_of
+
+void set_viewport(GfxDevice* d3d, const ScreenRect& r) {
+    d3d->set_viewport({int(r.x), int(r.y), int(r.w), int(r.h)});
+}
+
+// Punkt 0.2 m außerhalb des Autos (Halbmaße 2.2 x 0.95 x 0.7 m) auf der Linie zum Auge.
+Vec3 in_front_of(const Mat4& car, Vec3 eye) {
+    const Vec3 center = {car.m[3][0], car.m[3][1], car.m[3][2] + 0.3f};
+    const Vec3 to_eye = normalize(eye - center);
+    constexpr float kHalfExtent[3] = {2.2f, 0.95f, 0.7f};
+    float reach = 2.5f;
+    for (int i = 0; i < 3; ++i) {
+        const float along = std::fabs(dot(to_eye, Vec3{car.m[i][0], car.m[i][1], car.m[i][2]}));
+        if (along * reach > kHalfExtent[i]) reach = kHalfExtent[i] / along;
+    }
+    return center + to_eye * (reach + 0.2f);
+}
+
+}  // namespace
+
+void RaceSession::draw() {
+    GfxDevice* d3d = ctx_.device.get();
+    const float width = float(ctx_.device.width()), height = float(ctx_.device.height());
+    if (split()) {
+        // Player 1 above, player 2 below.
+        const float half = std::floor(height / 2);
+        draw_view(0, {0, 0, width, half});
+        draw_view(1, {0, half, width, height - half});
+        set_viewport(d3d, {0, 0, width, height});
+    } else {
+        draw_view(0, {0, 0, width, height});
+    }
+    const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
+    if (mirror_shown()) mirror_.composite(d3d, ui);  // 0x409eff, before the HUD package
+    if (!(paused_ && pause_->hides_hud()))
+        for (size_t p = 0; p < players_; ++p) views_[p].hud->draw(ui);
+    if (paused_) {
+        views_[0].hud->draw_package(pause_->player(), ui);
+        if (const frontend::PackagePlayer* bar = pause_->bar()) views_[0].hud->draw_package(*bar, ui);
+        if (const frontend::PackagePlayer* dialog = pause_->dialog()) views_[0].hud->draw_package(*dialog, ui);
+    } else if (post_) {
+        post_->draw_windows(*views_[0].hud, ui);
+    }
+    if (ctx_.window.own_pointer()) views_[0].hud->draw_pointer(pointer_, ui);
+}
+
+CityView RaceSession::city_view_of(size_t player, const ScreenRect& region) const {
+    const ChaseCamera& chase = *views_[player].chase;
+    CityView view;
+    view.eye = chase.eye();
+    view.view = chase.view();
+    view.forward = view_forward(view.view);
+    view.projection = chase.projection(region.w, region.h);  // BuildProjection 0x40dd00
+    // A half height picture keeps the horizontal angle and so loses the top and the bottom, the own car with it. Own
+    // rule: the cut moves down (less sky, the car in the picture), the scale stays.
+    if (split()) view.projection.m[2][1] = kSplitShift;
+    view.viewport_width = region.w;
+    view.flags = player_view_flags(reverse_);
+    view.time = float(clock_);
+    return view;
+}
+
+void RaceSession::draw_environment(View& own, const CityView& view, CarScene& scene) {
+    GfxDevice* d3d = ctx_.device.get();
+    if (!own.environment) {
+        try {
+            own.environment = std::make_unique<CarEnvironment>(d3d);
+        } catch (const std::exception& e) {
+            log_line("Rennen: keine Cubemap (%s), Autos ohne Spiegelung", e.what());
+        }
+    }
+    if (own.environment) {
+        own.environment->render(
+            d3d, view.eye, view.view,
+            [&](const Mat4& v, const Mat4& p, int) {
+                CityView face = view;
+                face.view = v;
+                face.projection = p;
+                face.forward = view_forward(v);
+                face.viewport_width = float(own.environment->edge());
+                face.headlight_car = nullptr;
+                face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
+                face.options.headlights = 0;
+                city_->draw(d3d, textures_, face);
+            },
+            clear_color());
+        scene.environment = own.environment.get();
+    }
+}
+
+// Eigene Regel (#3993): Liegt die Sonderkamera hinter etwas, das nur das Bild kennt (Dächer, Requisiten), endet
+// sie, und das Bild wird mit der Verfolgerkamera neu gezeichnet. Geprüft wird ein Rechteck knapp vor dem Auto,
+// unter 60 Prozent sichtbar heißt verdeckt. Split screen has no special camera.
+bool RaceSession::drop_hidden_camera(View& own, const CityView& view, const Mat4& car) const {
+    GfxDevice* d3d = ctx_.device.get();
+    ChaseCamera& chase = *own.chase;
+    if (chase.special_mode() == 0 ||
+        visible_share(d3d, view.view, view.projection, {in_front_of(car, view.eye), 1.2f, 0.7f}) >= 0.6f)
+        return false;
+    own.fx->end_scene();
+    chase.drop_jump();
+    own.fx->replace_view(chase.eye(), chase.view());
+    // Ohne Unschärfe löscht niemand die Tiefe des verworfenen Bildes.
+    d3d->clear(render::ClearPlanes::ColorDepth, clear_color());
+    return true;
+}
+
+void RaceSession::draw_view(size_t player, const ScreenRect& region) {
+    GfxDevice* d3d = ctx_.device.get();
+    View& own = views_[player];
+    const ChaseCamera& chase = *own.chase;
+    fx::RaceEffects& fx = *own.fx;
+
+    CityView view = city_view_of(player, region);
+    const Mat4 car = sim_->racer(player).vehicle->world_matrix();
+    view.headlight_car = &car;
+
+    CarScene scene;
+    scene.view = view.view;
+    scene.projection = view.projection;
+    scene.lighting = CarLightingScene::InGame;
+    scene.time = float(clock_);
+    scene.ground = &sim_->collision();
+    scene.lamps = &city_->light_tree();
+
+    draw_environment(own, view, scene);
+
+    if (mirror_shown()) draw_mirror(d3d, scene);
+    if (split()) set_viewport(d3d, region);
+
+    fx.begin_scene(clear_color());
+    view.draw_reflected_cars = [&](GfxDevice* d) {
+        CarScene mirror;  // only the camera: no environment map on the reflected cars
+        mirror.view = scene.view;
+        mirror.projection = scene.projection;
+        mirror.shadow = false;
+        mirror.lamps = scene.lamps;
+        draw_cars(d, mirror, CarPass::Reflection, player);
+    };
+    view.draw_cars = [&](GfxDevice* d) {
+        fx.after_world();
+        draw_cars(d, scene, CarPass::World, player);
+    };
+    view.cast_cars = [&](GfxDevice* d, const CastPlacer& place) { cast_cars(d, scene, place, player); };
+    view.flare_layer = [&](const std::function<void()>& draw) { fx.flare_layer(draw); };
+    city_->draw(d3d, textures_, view);
+    if (drop_hidden_camera(own, view, car)) {
+        draw_view(player, region);  // ohne Sonderkamera, also ohne zweite Prüfung
+        return;
+    }
+    fx.draw_overlays(view.view, view.projection, region.w);
+    fx.end_scene();
+
+    if (walls_) walls_->draw(d3d, {view.view, view.projection, chase.eye(), 120.0f});
+}
+
+}  // namespace nfsu::app

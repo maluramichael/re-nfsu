@@ -36,6 +36,8 @@ struct HudSettings {
     bool drift = false;                                     // Driftrennen: Paket HUD_Drift.fng
     bool drag = false;                                      // Dragrennen: Paket drag_HUD_test.fng
     TimeStyle time_style = TimeStyle::Points;               // how the language writes times
+    // Split screen: 0 one player, 1 upper half (2PHudTop.fng), 2 lower half (2PHudBot.fng).
+    int split_player = 0;
 };
 
 // Die Anzeigeoptionen (nfsu.ini, Pausemenü) in die Schalter der Anzeige; drift, drag und Countdown bleiben.
@@ -85,6 +87,7 @@ private:
     int reg_hash(Widget& w, uint32_t hash);
 
     void update_tach(const HudState& s);
+    void update_rpm_bar(const HudState& s);  // split screen
     void update_turbo(const HudState& s);
     void update_position(const HudState& s);
     void update_nos(const HudState& s);
@@ -168,6 +171,7 @@ private:
     };
     std::vector<StyleEntry> style_queue_;
     // HudTrackMap 0x4a8140 (1), weitere nur registriert und damit ausgeblendet
+    int rpm_bar_ = -1, rpm_bar_left_ = -1, rpm_bar_right_ = -1;
     Widget track_map_, split_, leaderboard_, style_, heat_, drift_, smoke_;
     int driftometer_ = -1, drift_angle_ = -1, drift_total_ = -1, drift_total_title_ = -1, drift_trick2_ = -1,
         drift_mult_ = -1, drift_gate_ = -1, drift_next_ = -1, drift_slow_ = -1, drift_comment_ = -1, drift_points_ = -1,

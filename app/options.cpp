@@ -53,7 +53,7 @@ void check_net_options(const Options& o) {
 }  // namespace
 
 const char* usage() {
-    return "nfsu.exe [-data <game folder>] [-mode menu|race|track|car] [-track 1001] [-car RX7]\n"
+    return "nfsu.exe [-data <game folder>] [-mode menu|race|track|car] [-track 1001] [-car RX7] [-car2 SKYLINE]\n"
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] "
            "[-reverse]\n"
            "          [-event circuit|sprint|knockout|freerun|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
@@ -122,6 +122,8 @@ Options parse_options(int argc, char** argv) {
             o.track = value();
         else if (a == "-car")
             o.car = value();
+        else if (a == "-car2")
+            o.car2 = value();
         else if (a == "-paint")
             o.paint = value();
         else if (a == "-rim")

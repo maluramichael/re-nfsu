@@ -16,6 +16,9 @@
 
 namespace nfsu::frontend {
 
+// Split screen: "Player 1" or "Player 2" in the language of the game, player counts from 0.
+std::string split_player_name(const LanguageTable& language, size_t player);
+
 // "m:ss.hh"
 std::string format_result_time(double seconds);
 

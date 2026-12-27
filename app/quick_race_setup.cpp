@@ -28,6 +28,14 @@ RaceSetup quick_race_setup(const Options& opt, const ModeRequest& request, const
     if (request.event == "freerun") setup.free_run = true, setup.opponent_cars.clear();
     // Verkehr wie die Rennoption des Schnellrennens (Optionsblock +0x18), Drift ohne (0x4b59b0).
     setup.traffic_level = race_traffic_level(kQuickRaceTraffic, setup.mode == DriveMode::Drift, -1);
+    if (request.second) {  // split screen
+        setup.second_car = request.second->car;
+        if (request.second->has_levels) {
+            UpgradeSpec spec;
+            spec.level = request.second->levels;
+            setup.second_upgrades = spec;
+        }
+    }
     return setup;
 }
 

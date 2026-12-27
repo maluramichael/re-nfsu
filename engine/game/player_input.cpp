@@ -1,5 +1,6 @@
 #include "game/player_input.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <utility>
@@ -14,6 +15,22 @@ std::vector<KeyBinding> keyboard_bindings(const ControlBindings& bindings) {
         for (const int vk : bindings.action[i].keys)
             if (vk != 0) out.push_back({static_cast<GameAction>(i), vk});
     return out;
+}
+
+std::vector<KeyBinding> second_player_bindings() {
+    using A = GameAction;
+    return {{A::Throttle, 'W'},  {A::Brake, 'S'},    {A::Left, 'A'},    {A::Right, 'D'},
+            {A::Handbrake, 'G'}, {A::Nitrous, 'F'},  {A::ShiftUp, 'E'}, {A::ShiftDown, 'Q'},
+            {A::Camera, 'V'},    {A::LookBack, 'X'}, {A::Respot, 'T'}};
+}
+
+std::vector<KeyBinding> without_keys(std::vector<KeyBinding> bindings, const std::vector<KeyBinding>& taken) {
+    const auto used = [&](const KeyBinding& b) {
+        return std::any_of(taken.begin(), taken.end(),
+                           [&](const KeyBinding& t) { return t.virtual_key == b.virtual_key; });
+    };
+    bindings.erase(std::remove_if(bindings.begin(), bindings.end(), used), bindings.end());
+    return bindings;
 }
 
 const std::vector<KeyBinding>& default_keyboard_bindings() {

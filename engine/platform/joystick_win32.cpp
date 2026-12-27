@@ -19,8 +19,15 @@ IDirectInputDevice8A* dev(void* p) {
     return static_cast<IDirectInputDevice8A*>(p);
 }
 
-BOOL CALLBACK first_device(const DIDEVICEINSTANCEA* instance, void* context) {
-    *static_cast<DIDEVICEINSTANCEA*>(context) = *instance;
+struct Wanted {
+    int skip = 0;  // devices to pass over before the wanted one
+    DIDEVICEINSTANCEA found{};
+};
+
+BOOL CALLBACK nth_device(const DIDEVICEINSTANCEA* instance, void* context) {
+    Wanted& w = *static_cast<Wanted*>(context);
+    if (w.skip-- > 0) return DIENUM_CONTINUE;
+    w.found = *instance;
     return DIENUM_STOP;
 }
 
@@ -43,7 +50,7 @@ float axis(LONG v) {
 
 }  // namespace
 
-Joystick::Joystick(HWND window) : window_(window) {
+Joystick::Joystick(HWND window, int index) : window_(window), index_(index) {
     IDirectInput8A* input = nullptr;
     if (FAILED(DirectInput8Create(GetModuleHandleA(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8A,
                                   reinterpret_cast<void**>(&input), nullptr))) {
@@ -51,7 +58,7 @@ Joystick::Joystick(HWND window) : window_(window) {
         return;
     }
     input_ = input;
-    open_first();
+    open();
 }
 
 Joystick::~Joystick() {
@@ -67,11 +74,12 @@ void Joystick::close_device() {
     type_ = 0;
 }
 
-void Joystick::open_first() {
+void Joystick::open() {
     if (!input_) return;
-    DIDEVICEINSTANCEA found{};
-    found.dwSize = sizeof(found);
-    di(input_)->EnumDevices(DI8DEVCLASS_GAMECTRL, first_device, &found, DIEDFL_ATTACHEDONLY);
+    Wanted wanted;
+    wanted.skip = index_;
+    di(input_)->EnumDevices(DI8DEVCLASS_GAMECTRL, nth_device, &wanted, DIEDFL_ATTACHEDONLY);
+    const DIDEVICEINSTANCEA& found = wanted.found;
     if (found.guidInstance == GUID{}) return;
     IDirectInputDevice8A* d = nullptr;
     if (FAILED(di(input_)->CreateDevice(found.guidInstance, &d, nullptr))) return;
@@ -95,7 +103,7 @@ void Joystick::open_first() {
 
 bool Joystick::poll(JoystickState& out) {
     if (!device_) {
-        if (input_ && ++polls_ % 64 == 0) open_first();
+        if (input_ && ++polls_ % 64 == 0) open();
         if (!device_) return false;
     }
     IDirectInputDevice8A* d = dev(device_);

@@ -250,7 +250,10 @@ NFSU_TEST_DATA(quick_race_locked_mode) {
 NFSU_TEST_DATA(quick_race_several_tracks) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     flow.press(MenuKey::Accept);
-    check(!visible(flow, "Mode_7"), "not in the menu of the original");
+    press(flow, MenuKey::Up);
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::ModeSelect, "without multi_track the seventh button is split screen, no series");
+    flow.press(MenuKey::Back);
     flow.press(MenuKey::Back);
     Settings settings;
     settings.multi_track = true;

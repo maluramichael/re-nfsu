@@ -6,7 +6,10 @@
 //   Kamera:    scene/chase_camera (CubicCameraMover), Eingabe game/player_input, Ton über GameAudio
 //   Effekte:   fx/race_effects (Unschärfe, Partikel, Lichtschein der Autos)
 //   Anzeige:   hud/hud (HUD_SingleRace.fng)
+// Split screen (ModeRequest::second): two humans, each with a camera, effects, HUD and input of their own, player 1 in
+// the upper half and player 2 in the lower one (2PHudTop.fng and 2PHudBot.fng, Player constructor 0x42b370).
 // Bildreihenfolge wie RenderFrame 0x40a580 / RenderFrameMain 0x409580, siehe draw().
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -47,6 +50,17 @@ public:
     Color clear_color() const override { return City::clear_color(); }
 
 private:
+    // What one human has of their own.
+    struct View {
+        std::unique_ptr<ChaseCamera> chase;
+        std::unique_ptr<fx::RaceEffects> fx;
+        std::unique_ptr<hud::Hud> hud;
+        std::unique_ptr<CarEnvironment> environment;
+        PlayerInput input;
+        VehicleControls controls;
+    };
+    bool split() const { return players_ > 1; }
+
     void log_events();
     // Race between games: joins this race to the connection, and one frame of it. Goes on in the pause menu and on the
     // pages after the race, the others do not wait. Returns the seconds the race moved.
@@ -56,21 +70,27 @@ private:
     void update_status(float dt);
     void update_hud(float dt);
     // Parts of update_hud, race_display.cpp.
-    void add_car_info(hud::HudState& s) const;
-    void add_lap_info(hud::HudState& s) const;
-    void add_race_info(hud::HudState& s);
-    void add_drift_info(hud::HudState& s, const DriftScoring& d) const;
-    void add_drag_info(hud::HudState& s, const DragRace& d) const;
-    void add_map_info(hud::HudState& s) const;
+    void update_hud(size_t player, float dt);
+    void add_car_info(hud::HudState& s, size_t player) const;
+    void add_lap_info(hud::HudState& s, size_t player) const;
+    void add_race_info(hud::HudState& s, size_t player);
+    void add_drift_info(hud::HudState& s, const DriftScoring& d, size_t player) const;
+    void add_drag_info(hud::HudState& s, const DragRace& d, size_t player) const;
+    void add_map_info(hud::HudState& s, size_t player) const;
     std::string net_name(int id, const std::string& car) const;
     hud::HudState::BoardRow board_row(int id, const std::string& car, bool human, int points) const;
     // The mirror never shows the player's own car (0x5710a4), the other passes not from inside it (inside_car).
     enum class CarPass { World, Reflection, Mirror };
-    void draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass) const;
+    void draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass, size_t player) const;
+    // The world as one player sees it, into the given part of the picture.
+    void draw_view(size_t player, const ScreenRect& region);
+    CityView city_view_of(size_t player, const ScreenRect& region) const;  // the camera of one player
+    void draw_environment(View& own, const CityView& view, CarScene& scene);
+    bool drop_hidden_camera(View& own, const CityView& view, const Mat4& car) const;  // true: draw it again
     bool mirror_shown() const;
     void draw_mirror(GfxDevice* d3d, const CarScene& scene);
     std::vector<TrafficInstance> visible_traffic(const CarScene& scene) const;
-    void cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place) const;
+    void cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const;
     void draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(GfxDevice* d3d);
     void add_input_sources();  // Tastatur und Joystick mit der Belegung aus den Einstellungen
@@ -78,9 +98,9 @@ private:
     void resume();
     void update_pause(float dt);
     void apply_options(const frontend::RaceOptionEffects& changed);
-    void choose_camera(const GameOptions& options);  // and cut to it
-    void press_scripted(float dt);                   // -keys
-    ChaseTarget camera_target() const;
+    void choose_camera(size_t player, const GameOptions& options);  // and cut to it
+    ChaseTarget camera_target(size_t player) const;
+    void press_scripted(float dt);  // -keys
     void update_results(float dt);
     bool key_pressed(int vk);  // Flanke einer Taste (Window meldet nur gedrückt oder nicht)
 
@@ -105,15 +125,11 @@ private:
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
-    std::unique_ptr<CarEnvironment> environment_;
-    RearViewMirror mirror_;
-    std::unique_ptr<ChaseCamera> chase_;
-    std::unique_ptr<fx::RaceEffects> fx_;
-    std::unique_ptr<hud::Hud> hud_;
-    std::unique_ptr<frontend::PauseMenu> pause_;  // ab der ersten Pause, nach hud_ (nutzt dessen Sprachtexte)
+    RearViewMirror mirror_;  // one player only
+    std::array<View, RaceSimulation::kMaxHumans> views_;
+    size_t players_ = 1;
+    std::unique_ptr<frontend::PauseMenu> pause_;  // ab der ersten Pause, nach views_ (nutzt Sprachtexte der Anzeige)
     std::unique_ptr<WallOverlay> walls_;
-    PlayerInput input_;
-    VehicleControls controls_;
     audio::RaceSoundInput sound_;  // sammelt die Ereignisse eines Bilds
     audio::EngineFrame engines_;
     std::vector<bool> large_traffic_;  // per kind of traffic, for its horn

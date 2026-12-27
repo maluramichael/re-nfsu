@@ -35,7 +35,7 @@ RemoteState RaceSimulation::own_state() const {
     s.lap = status.lap;
     s.max_lap = status.max_lap;
     s.progress = status.progress;
-    s.points = drift_ ? drift_->total() : 0.0f;
+    s.points = drift_[0] ? drift_[0]->total() : 0.0f;
     return s;
 }
 
@@ -54,7 +54,7 @@ void RaceSimulation::set_remote_state(size_t racer, const RemoteState& state, fl
 }
 
 void RaceSimulation::set_remote_points(size_t racer, float points) {
-    if (drift_) drift_->set_points(static_cast<int>(racer), points);
+    if (drift_[0]) drift_[0]->set_points(static_cast<int>(racer), points);
 }
 
 void RaceSimulation::set_remote_shifts(size_t racer, const DragShifts& shifts) {

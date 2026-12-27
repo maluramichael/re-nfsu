@@ -223,13 +223,27 @@ void FrontEndFlow::start_quick_race() {
     log_line("Frontend: Rennen Modus %d, Strecke %d%s, Auto %s, %d Runden, Können %d, Verkehr %d, Gummiband %d",
              int(mode_), r.track_id, r.reverse ? " rückwärts" : "", r.car.c_str(), r.options.laps, r.options.skill,
              r.options.traffic, int(r.options.catch_up));
+    if (first_car_) {  // split screen: car() is that of player 2
+        r.second = SecondCar{r.car, r.levels, r.parts};
+        r.car = first_car_->car;
+        r.levels = first_car_->levels;
+        r.parts = first_car_->parts;
+        log_line("Frontend: split screen, cars %s and %s", r.car.c_str(), r.second->car.c_str());
+    }
     save_ = true;
     request_ = std::move(r);
 }
 
+// Two players have no opponents, so no opponent skill (the original's options builder leaves the row out, 0x4b84a0).
+std::vector<QuickRaceRow> FrontEndFlow::option_rows() const {
+    std::vector<QuickRaceRow> rows = quick_race_rows(mode_);
+    if (split_) rows.erase(std::remove(rows.begin(), rows.end(), QuickRaceRow::Skill), rows.end());
+    return rows;
+}
+
 // MU_QuickRaceOptions_PC.fng: rows from the top (0x4b8e60), the rest of the five stays hidden.
 void FrontEndFlow::setup_race_options() {
-    const int rows = int(quick_race_rows(mode_).size());
+    const int rows = int(option_rows().size());
     for (int n = 1; n <= kOptionSlots; ++n) {
         const bool used = n <= rows;
         const int button = find_named(*player_, option_name(n, "Text"));
@@ -246,7 +260,7 @@ void FrontEndFlow::setup_race_options() {
 void FrontEndFlow::show_race_options() {
     const QuickRaceOptions& o = quick_race().of(mode_);
     int n = 0;
-    for (const QuickRaceRow row : quick_race_rows(mode_)) {
+    for (const QuickRaceRow row : option_rows()) {
         ++n;
         player_->set_label(find_named(*player_, option_name(n, "TextString")), row_label(row));
         const int value = find_named(*player_, option_name(n, "Data"));
@@ -271,7 +285,7 @@ void FrontEndFlow::show_race_options() {
 }
 
 void FrontEndFlow::step_race_option(int step) {
-    const std::vector<QuickRaceRow>& rows = quick_race_rows(mode_);
+    const std::vector<QuickRaceRow> rows = option_rows();
     for (int n = 1; n <= int(rows.size()); ++n) {
         if (player_->focus() != find_named(*player_, option_name(n, "Text"))) continue;
         step_quick_race_row(quick_race().of(mode_), rows[size_t(n - 1)], step);
@@ -284,7 +298,7 @@ void FrontEndFlow::step_race_option(int step) {
 
 // The arrows of a row change its value, a click on a row or on "Accept" starts the race like the key (0x4eff20).
 std::optional<MenuKey> FrontEndFlow::point_race_options(const MenuMouse& mouse) {
-    for (int n = 1; n <= int(quick_race_rows(mode_).size()); ++n) {
+    for (int n = 1; n <= int(option_rows().size()); ++n) {
         for (const MenuKey key : {MenuKey::Left, MenuKey::Right}) {
             const char* side = key == MenuKey::Left ? "_arrow_L_button" : "_arrow_R_button";
             if (!mouse.in_rect(*player_, "option" + std::to_string(n) + side)) continue;  // never drawn

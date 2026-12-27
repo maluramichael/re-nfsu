@@ -63,8 +63,7 @@ Race | Free run from the menu, without opponents and without an end | free_run_f
 Race | Traffic | traffic_road_networks_all_tracks,traffic_models_assemble,traffic_start_grid,traffic_recycles_around_player,traffic_stops_or_passes_obstacle,traffic_hit_gets_physics,traffic_level_per_race,traffic_race_sim,traffic_drag_race
 Race | Best time of every track, saved per profile and shown in the track selection | records_rules,records_saved_per_profile,records_in_track_selection,records_after_a_race
 Race | Sparks, light trails and damage-free scrapes | sparks_surface_thresholds,sparks_wall_scrape,light_trails_fade
-# NFS-5786
-Race | Split screen | -
+Race | Split screen for two players | split_screen_menu_takes_a_car_for_each_player,split_screen_players_drive_their_own_cars,split_screen_hud_shows_the_map_to_player_one_only,split_screen_race_draws_both_views
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 # NFS-6423
 Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks,menu_mouse_race_options

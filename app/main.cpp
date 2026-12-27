@@ -70,6 +70,7 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
         race.track = track;
         if (race.event.empty()) race.event = ctx.options.event;
         if (race.car.empty()) race.car = ctx.options.car;
+        if (!race.from_menu && !race.career && !ctx.options.car2.empty()) race.second = SecondPlayer{ctx.options.car2};
         return std::make_unique<RaceSession>(ctx, race);
     }
     if (r.mode == "track") return std::make_unique<TrackViewer>(ctx, track);

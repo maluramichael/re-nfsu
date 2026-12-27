@@ -39,7 +39,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: split screen, and a number of details in the race display, sound, city and options. The full list is in [docs/progress.md](docs/progress.md). The newer work, such as speech in the menus and the rear view mirror, comes with the next release.
+Still missing: a number of details in the race display, sound, city and options. The full list is in [docs/progress.md](docs/progress.md). The newer work, such as speech in the menus, the rear view mirror and [split screen for two players](docs/race/split-screen.md), comes with the next release.
 
 ## Screenshots
 

@@ -94,6 +94,10 @@ constexpr ModeEntry kModes[] = {
     {RaceMode::SeveralTracks, 0xcda558a7, 0x6e93f7aa},  // QUICKRACE_MODE_TOURNAMENT, DESC_TOURNAMENT
 };
 constexpr int kModeSlots = 7;  // Mode_1 .. Mode_7 im Paket
+// Two players (the texts and the header object are left over in the PC files): the modes the original code keeps for
+// them (0x4b783f and 0x4b793f skip lap knockout and free run).
+constexpr uint32_t kSplitScreenLabel = 0xc9794da1;  // "SPLIT-SCREEN"
+constexpr uint32_t kSplitCircuitText = 0x644a0367;  // "Head to head lap racing"
 
 const FengPackage& require(const std::vector<FengPackage>& pkgs, const char* name) {
     const FengPackage* p = find_package(pkgs, name);
@@ -280,6 +284,8 @@ void FrontEndFlow::show(Screen screen) {
     screen_ = screen;
     log_line("Frontend: %s", name);
     if (screen == Screen::MainMenu) {
+        split_ = false;
+        first_car_.reset();
         player_->set_focus(is_options_screen(from)  ? object("Options")
                            : is_online_screen(from) ? object("Online")
                                                     : player_->package().find_object(kQuickRaceButton));
@@ -855,8 +861,9 @@ void FrontEndFlow::change_level(int step) {
 
 void FrontEndFlow::setup_mode_select() {
     // Kopfzeile "SPLIT-SCREEN" gilt nur für zwei Spieler ([0x777b4c] == 4, Caliko06 names_frontend.tsv).
-    hide_prefixed(*player_, "splitscreenheader");
+    if (!split_) hide_prefixed(*player_, "splitscreenheader");
     mode_buttons_.clear();
+    split_button_ = -1;
     for (int n = 1; n <= kModeSlots; ++n) {
         const int o = object(("Mode_" + std::to_string(n)).c_str());
         player_->set_visible(o, false);
@@ -864,19 +871,31 @@ void FrontEndFlow::setup_mode_select() {
     }
     int slot = 1;
     int focus = -1;
+    const auto offer = [&](int button, uint32_t label) {
+        player_->set_visible(button, true);
+        player_->set_enabled(button, true);
+        player_->set_label(button, label);
+    };
     for (const ModeEntry& e : kModes) {
         // FUN_004b6fe0 graut einen Modus ohne Strecken aus (FUN_004ab5c0 zählt Strecken mit Maskenbit).
         bool has_track = false;
         for (const TrackInfo& t : tracks_) has_track = has_track || t.allows(e.mode);
         if (!has_track || !quick_race().of(e.mode).unlocked) continue;
         if (e.mode == RaceMode::SeveralTracks && !options_.settings().multi_track) continue;
+        // Split screen has no lap knockout and no free run (0x4b783f, 0x4b793f), and no series of tracks.
+        if (split_ &&
+            (e.mode == RaceMode::LapKnockout || e.mode == RaceMode::FreeRun || e.mode == RaceMode::SeveralTracks))
+            continue;
         const int o = object(("Mode_" + std::to_string(slot++)).c_str());
         if (o < 0) break;
-        player_->set_visible(o, true);
-        player_->set_enabled(o, true);
-        player_->set_label(o, e.label);
+        offer(o, e.label);
         mode_buttons_.push_back({o, e.mode});
         if (focus < 0 || e.mode == mode_) focus = o;  // zuletzt gewählter Modus, sonst der erste
+    }
+    // The button of the split screen page takes the free slot after the modes.
+    if (!split_) {
+        split_button_ = object(("Mode_" + std::to_string(slot)).c_str());
+        if (split_button_ >= 0) offer(split_button_, kSplitScreenLabel);
     }
     player_->set_focus(focus);
     on_focus_changed();
@@ -885,10 +904,14 @@ void FrontEndFlow::setup_mode_select() {
 void FrontEndFlow::on_focus_changed() {
     show_main_description();
     if (screen_ != Screen::ModeSelect) return;
+    if (split_button_ >= 0 && split_button_ == player_->focus())
+        player_->set_label(object("Description"), kSplitScreenLabel);
     for (const auto& [o, m] : mode_buttons_) {
         if (o != player_->focus()) continue;
         for (const ModeEntry& e : kModes)
-            if (e.mode == m) player_->set_label(object("Description"), e.description);
+            if (e.mode == m)
+                player_->set_label(object("Description"),
+                                   split_ && m == RaceMode::Circuit ? kSplitCircuitText : e.description);
     }
 }
 
@@ -917,6 +940,11 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
                 open_dialog(kFeatureDisabledText);
             break;
         case Screen::ModeSelect:
+            if (split_button_ >= 0 && player_->package().objects[split_button_].hash == object_hash) {
+                split_ = true;
+                show(Screen::ModeSelect);
+                return;
+            }
             for (const auto& [o, m] : mode_buttons_) {
                 if (player_->package().objects[o].hash != object_hash) continue;
                 mode_ = m;
@@ -973,6 +1001,12 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
+            if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
+                first_car_ = SecondCar{car(), levels_, shown_parts()};
+                levels_ = {};
+                show(Screen::CarSelect);
+                break;
+            }
             show(after_car());
             break;
         case Screen::Options:
@@ -1101,6 +1135,10 @@ void FrontEndFlow::press(MenuKey key) {
                     step_race_option(dx);
                 else
                     player_->move_focus(0, dy);
+            } else if (screen_ == Screen::ModeSelect && dx != 0 && options_.settings().multi_track) {
+                // The series of tracks takes the seventh button, so Left and Right switch the split screen page.
+                split_ = !split_;
+                show(Screen::ModeSelect);
             } else if (player_->move_focus(dx, dy)) {
                 on_focus_changed();
             }
@@ -1140,6 +1178,8 @@ void FrontEndFlow::press(MenuKey key) {
                 open_question(Question::LogOut, text_of(kLogOutQuestion));
             else if (screen_ == Screen::MainMenu)
                 ask_quit();
+            else if (screen_ == Screen::ModeSelect && split_)
+                split_ = false, show(Screen::ModeSelect);
             else if (screen_ == Screen::ModeSelect)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::TrackSelect)
@@ -1165,7 +1205,11 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::MainMenu);
             else if (screen_ == Screen::UgChooseCar)
                 break;  // das erste Auto muss gewählt werden
-            else if (screen_ == Screen::CarSelect)
+            else if (screen_ == Screen::CarSelect && first_car_) {  // back to player 1
+                levels_ = first_car_->levels;
+                first_car_.reset();
+                show(Screen::CarSelect);
+            } else if (screen_ == Screen::CarSelect)
                 show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
             else if (screen_ == Screen::Tuning)
                 show(Screen::CarSelect);

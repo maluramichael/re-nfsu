@@ -45,6 +45,10 @@ struct KeyBinding {
 // Die belegten Tasten der Tabelle als Liste. Beide Umschalttasten (DIK 0x36, 0x2a) werden VK_SHIFT, weil Window
 // links und rechts nicht trennt.
 std::vector<KeyBinding> keyboard_bindings(const ControlBindings& bindings);
+// Split screen on one keyboard (own keys, the PC original has no second player): W S A D drive, G handbrake, F nitro,
+// E Q shift, V camera, X look back, T respot. The first player keeps his bindings without these keys.
+std::vector<KeyBinding> second_player_bindings();
+std::vector<KeyBinding> without_keys(std::vector<KeyBinding> bindings, const std::vector<KeyBinding>& taken);
 // Standardbelegung der Tastatur aus 0x702c98 (config/bindings.h, default_bindings).
 const std::vector<KeyBinding>& default_keyboard_bindings();
 
@@ -87,8 +91,8 @@ private:
 
 class JoystickSource final : public InputSource {
 public:
-    explicit JoystickSource(HWND window, const ControlBindings& bindings = default_bindings())
-        : joystick_(window), bindings_(bindings) {}
+    explicit JoystickSource(HWND window, const ControlBindings& bindings = default_bindings(), int index = 0)
+        : joystick_(window, index), bindings_(bindings) {}
     void poll(ActionState& state) override;
     const Joystick& joystick() const { return joystick_; }
 

@@ -129,7 +129,7 @@ NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
     source = source.substr(0, source.find_last_of("\\/"));
     source = source.substr(0, source.find_last_of("\\/")) + "/app/options.cpp";
     const std::string code = read_text_file(source).value_or(std::string());
-    const std::regex pattern("a == \"(-[a-z-]+)\"");
+    const std::regex pattern("a == \"(-[a-z][a-z0-9-]*)\"");
     std::vector<std::string> switches;
     for (std::sregex_iterator it(code.begin(), code.end(), pattern), end; it != end; ++it) switches.push_back((*it)[1]);
     check(switches.size() >= 30, "switches found in app/options.cpp: " + std::to_string(switches.size()));
@@ -164,6 +164,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     const std::pair<const char*, const char*> values[] = {{"-mode", "race"},
                                                           {"-track", "1102"},
                                                           {"-car", "SKYLINE"},
+                                                          {"-car2", "PEUGOT"},
                                                           {"-paint", "GLOSS_L1_COLOR03"},
                                                           {"-rim", "BBS_STYLE01_17_23"},
                                                           {"-event", "drift"},
@@ -197,7 +198,7 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     for (const re::launcher::Problem& p : s.app.problems(false)) check(false, p.text);
     const nfsu::app::Options o = parse_command_line(s.command_line());
     check(o.data_dir == data, "-data with spaces and a backslash at the end: " + o.data_dir);
-    check(o.mode == "race" && o.track == "1102" && o.car == "SKYLINE", "mode, track, car");
+    check(o.mode == "race" && o.track == "1102" && o.car == "SKYLINE" && o.car2 == "PEUGOT", "mode, track, car");
     check(o.paint == "GLOSS_L1_COLOR03" && o.rim == "BBS_STYLE01_17_23" && o.event == "drift", "paint, rim, event");
     check(o.laps == 4 && o.opponents == 1 && o.difficulty == 2 && o.tune == 3, "laps, opponents, level, tuning");
     check(o.traffic == 2, "-traffic");

@@ -154,6 +154,7 @@ void MenuMode::update(float dt) {
         next.car_parts = r->parts;
         next.options = r->options;
         if (!r->series.empty()) next = first_series_race(ctx_, next, r->series);
+        if (r->second) next.second = SecondPlayer{r->second->car, r->second->levels, true, r->second->parts};
         request(next);
     }
 }

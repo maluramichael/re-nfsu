@@ -19,7 +19,8 @@ struct JoystickState {
 
 class Joystick {
 public:
-    explicit Joystick(HWND window);
+    // index: the n-th connected game controller, 0 = first (split screen: player 2 takes the second).
+    explicit Joystick(HWND window, int index = 0);
     ~Joystick();
     Joystick(const Joystick&) = delete;
     Joystick& operator=(const Joystick&) = delete;
@@ -31,12 +32,13 @@ public:
     int device_type() const { return type_; }
 
 private:
-    void open_first();
+    void open();
     void close_device();
 
     [[maybe_unused]] HWND window_;  // DirectInput braucht das Fenster, SDL nicht
     void* input_ = nullptr;         // IDirectInput8A*
     void* device_ = nullptr;        // IDirectInputDevice8A*
+    int index_ = 0;
     int type_ = 0;
     int polls_ = 0;
 };

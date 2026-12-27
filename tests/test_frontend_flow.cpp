@@ -156,7 +156,7 @@ NFSU_TEST_DATA(frontend_navigation) {
     const int m1 = p->package().find_object(feng_hash("Mode_1"));
     check(m1 >= 0 && p->state(m1).label_hash == 0xd14b7fcd, "Mode_1 zeigt QUICKRACE_MODE_CIRCUIT");
     const int m7 = p->package().find_object(feng_hash("Mode_7"));
-    check(m7 >= 0 && !p->state(m7).visible, "Mode_7 ausgeblendet");
+    check(m7 >= 0 && p->state(m7).visible && p->state(m7).label_hash == 0xc9794da1, "Mode_7 is SPLIT-SCREEN");
     flow.press(MenuKey::Down);
     check(name_of(*p, p->focus()) == "Mode_2", "Pfeil runter: Mode_2 (Sprint)");
     flow.press(MenuKey::Back);
