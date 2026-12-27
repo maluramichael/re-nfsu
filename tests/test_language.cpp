@@ -1,13 +1,13 @@
-// Which language a run plays in (config/language.h), the ini key and the files that follow from it.
+// Which language a run plays in (core/language.h), the ini key and the files that follow from it.
 #include <algorithm>
 #include <string>
 #include <vector>
 
 #include "assets/track_data.h"
 #include "check.h"
-#include "config/language.h"
 #include "config/settings.h"
 #include "core/file.h"
+#include "core/language.h"
 #include "frontend/feng_hash.h"
 #include "frontend/font.h"
 #include "frontend/language.h"
@@ -36,6 +36,8 @@ struct Copy {
     }
     Copy(const Copy&) = delete;
     Copy& operator=(const Copy&) = delete;
+    Copy(Copy&&) = delete;
+    Copy& operator=(Copy&&) = delete;
 
     void add(const std::string& path) {
         write_text_file(path, "x");

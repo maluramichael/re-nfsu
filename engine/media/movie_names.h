@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "config/language.h"
+#include "core/language.h"
 
 namespace nfsu::media {
 

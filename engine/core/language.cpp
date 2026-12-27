@@ -1,4 +1,4 @@
-#include "config/language.h"
+#include "core/language.h"
 
 #include <cctype>
 

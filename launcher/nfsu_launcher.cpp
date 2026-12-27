@@ -5,8 +5,8 @@
 
 #include "config/bindings.h"
 #include "config/game_folder.h"
-#include "config/language.h"
 #include "config/settings.h"
+#include "core/language.h"
 #include "validation/inventory.h"
 
 extern const unsigned char nfsu_title[], nfsu_lettering[], nfsu_spine[], nfsu_icon[];

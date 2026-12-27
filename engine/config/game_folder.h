@@ -29,7 +29,7 @@ GameFolderCheck check_game_folder(const std::string& dir);
 std::string read_registry_string(HKEY root, const char* key, const char* value);
 #endif
 
-// The value "Language" of the original's registry entry, "" without one (config/language.h).
+// The value "Language" of the original's registry entry, "" without one (core/language.h).
 std::string installed_language();
 
 // Der erste Kandidat, der die Prüfung besteht, sonst der erste nicht leere (damit man sieht, was dort fehlt).
