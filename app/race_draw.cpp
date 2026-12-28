@@ -91,7 +91,7 @@ CityView RaceSession::city_view_of(size_t player, const ScreenRect& region) cons
     if (split()) view.projection.m[2][1] = kSplitShift;
     view.viewport_width = region.w;
     view.flags = player_view_flags(reverse_);
-    view.time = float(clock_);
+    view.time = clock_;
     if (crowd_) view.figures = &crowd_->figures();
     return view;
 }

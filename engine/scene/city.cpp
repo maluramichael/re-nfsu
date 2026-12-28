@@ -445,7 +445,7 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     f.options = view.options;
     f.view_projection = view.view * view.projection;
     f.eye = view.eye;
-    f.seconds = view.time;
+    f.seconds = float(view.time);
     f.flare_view.eye = view.eye;
     f.flare_view.right = {view.view.m[0][0], view.view.m[1][0], view.view.m[2][0]};
     f.flare_view.up = {view.view.m[0][1], view.view.m[1][1], view.view.m[2][1]};

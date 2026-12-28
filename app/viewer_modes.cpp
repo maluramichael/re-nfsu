@@ -72,7 +72,7 @@ void TrackViewer::update(float dt) {
 void TrackViewer::draw() {
     GfxDevice* d3d = ctx_.device.get();
     CityView view = city_view(ctx_.device, camera_.position, camera_.position + camera_.forward(), false);
-    view.time = float(clock_);
+    view.time = clock_;
     view.headlight_car = &car_world_;  // Scheinwerfer des stehenden Autos (Ansicht 8, 0x40a140)
 
     CarScene scene;
