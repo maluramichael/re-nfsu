@@ -230,6 +230,7 @@
   "file_read_write_helpers",
   "file_write_errors",
   "file_writer_lifecycle",
+  "force_feedback_effects",
   "force_feedback_signals",
   "free_run_does_not_end",
   "free_run_from_menu",

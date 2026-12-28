@@ -5,15 +5,15 @@
 #include <dinput.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 #include "core/log.h"
+#include "platform/feedback_effects.h"
 #include "platform/joystick.h"
 
 namespace nfsu {
 namespace {
-
-constexpr DWORD kJoltLength = 150000, kJoltPeriod = 75000;  // microseconds, 0x41a8c0
 
 struct Vibration {  // XINPUT_VIBRATION; the headers of the XP toolset have no XInput
     WORD low = 0, high = 0;
@@ -105,9 +105,9 @@ DIPERIODIC periodic(int magnitude, DWORD period_us) {
     return p;
 }
 
-const GUID& wave_guid(FeedbackWave wave) {
-    if (wave == FeedbackWave::Square) return GUID_Square;
-    return wave == FeedbackWave::Triangle ? GUID_Triangle : GUID_Sine;
+const GUID& wave_guid(EffectKind wave) {
+    if (wave == EffectKind::Square) return GUID_Square;
+    return wave == EffectKind::Triangle ? GUID_Triangle : GUID_Sine;
 }
 
 }  // namespace
@@ -115,7 +115,7 @@ const GUID& wave_guid(FeedbackWave wave) {
 struct Joystick::Feedback {
     bool forces = false;  // DirectInput force feedback, else XInput motors
     FeedbackSignal last;
-    Effect spring, damper, steer, shake, jolt;
+    std::array<Effect, kFeedbackSlots> effects;
     SetVibration vibrate = nullptr;
     Vibration motors;
     DWORD user = 0;
@@ -131,33 +131,26 @@ struct Joystick::Feedback {
     }
 
     void play_forces(IDirectInputDevice8A* d, const FeedbackSignal& s) {
-        if (s.spring != last.spring) {
-            if (s.spring)
-                spring.play(d, GUID_Spring, condition(s.spring, s.spring));
-            else
-                spring.stop();
-        }
-        if (s.damper != last.damper) {
-            if (s.damper)
-                damper.play(d, GUID_Damper, condition(s.damper, 10000));
-            else
-                damper.stop();
-        }
-        if (s.steer != last.steer) {
-            if (s.steer)
-                steer.play(d, GUID_ConstantForce, DICONSTANTFORCE{s.steer});
-            else
-                steer.stop();
-        }
-        if (s.shake != last.shake || s.shake_period_ms != last.shake_period_ms || s.shake_wave != last.shake_wave) {
-            if (s.shake)
-                shake.play(d, wave_guid(s.shake_wave), periodic(s.shake, DWORD(s.shake_period_ms) * 1000));
-            else
-                shake.stop();
-        }
-        if (s.jolt_start) {
-            jolt.stop();
-            jolt.play(d, GUID_Square, periodic(s.jolt, kJoltPeriod), kJoltLength);
+        for (const EffectChange& c : effect_changes(last, s)) play(d, c);
+    }
+
+    void play(IDirectInputDevice8A* d, const EffectChange& c) {
+        Effect& effect = effects[size_t(c.slot)];
+        if (c.length_ms || !c.level) effect.stop();  // a pulse that has run out starts again only after stop()
+        if (!c.level) return;
+        switch (c.kind) {
+            case EffectKind::Spring:
+                effect.play(d, GUID_Spring, condition(c.level, c.saturation));
+                break;
+            case EffectKind::Damper:
+                effect.play(d, GUID_Damper, condition(c.level, c.saturation));
+                break;
+            case EffectKind::Constant:
+                effect.play(d, GUID_ConstantForce, DICONSTANTFORCE{c.level});
+                break;
+            default:
+                effect.play(d, wave_guid(c.kind), periodic(c.level, DWORD(c.period_ms) * 1000),
+                            c.length_ms ? DWORD(c.length_ms) * 1000 : INFINITE);
         }
     }
 
@@ -194,8 +187,7 @@ void Joystick::start_feedback() {
 
 void Joystick::set_feedback(const FeedbackSignal& s) {
     if (!device_) return;
-    const bool silent = !s.spring && !s.damper && !s.steer && !s.shake && !s.jolt;
-    if (!feedback_ && silent) return;
+    if (!feedback_ && is_silent(s)) return;
     if (!feedback_) start_feedback();
     if (feedback_->forces)
         feedback_->play_forces(static_cast<IDirectInputDevice8A*>(device_), s);
