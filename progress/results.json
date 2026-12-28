@@ -615,6 +615,7 @@
   "traffic_data_counts_cars_and_levels",
   "traffic_drag_crossing",
   "traffic_drag_race",
+  "traffic_drives_past_street_ends",
   "traffic_hit_gets_physics",
   "traffic_ignores_difficulty",
   "traffic_junction_right_of_way",
