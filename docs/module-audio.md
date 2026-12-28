@@ -282,6 +282,8 @@ NFS-6929, `engine/audio/prop_hit_sounds.*`. Addresses are from Speed.exe 1.4 (US
 | One sound per contact of a car and a prop. It ends after 0.3 s without a push | 0x530240, 0x7000d8 |
 | Hits of the player always sound, others from strength 10 of 127 on, and none while the prop still sounds | 0x5314e0 |
 | Volume 28500 of 32767, five voices: hits of the player first, then the nearest | 0x6f4f24, 0x52fb60 |
+| The first hit that knocks a water drum loose also starts place 4 of `ROADNOISE_00` (class `FX_ROADNOISE`, index 3, mode 1 as for the road transitions), once per drum | 0x532440, call 0x53259b, class 0x6f81b8 |
+| Its volume: 22000 of 32767, times 16000 at 15 mph rising to 32767 at 60 mph of the car. Side and volume stay as at the start: the function for changing them (0x5322b0) stands in the class's table, no call to it was found | 0x6f4f2c, ramp 0x736750 |
 | Distance: full up to 10 m, silent at 60 m ahead and behind; 8 and 35 m at the side | 0x6f4810 |
 
 The curves from strength to volume, pitch and fade-in stand in the bank and are read from there, as for the engines. A weak hit fades in within up to 167 ms and sounds higher, a hard one starts at once. The pitch also varies at random by up to 150 of 4096 either way. The bank needs two more nodes than the engine banks: 7 draws a random number (0x64ca50), 22 adds up (0x64d0d0).

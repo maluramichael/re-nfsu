@@ -92,6 +92,7 @@ struct PropHitSound {
     Vec3 position;
     float speed = 0;  // m/s the hit gives the prop, 0 while it holds
     bool by_player = false;
+    float car_speed = 0;  // m/s
 };
 
 // Stand eines Bilds. Die Ereignisfelder (countdown, go, Stöße) gelten genau für dieses Bild.

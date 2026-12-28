@@ -79,13 +79,15 @@ void script_places(RaceSoundInput& in, float t) {
 
 // One street prop of each sound after the other, every 0.25 s.
 constexpr float kPropsFrom = 14, kPropEvery = 0.25f;
+constexpr float kPropHitSpeed = 15;  // m/s, of the car and of the prop after the hit
 constexpr std::array<const char*, kPropSounds> kPropKinds{
-    "GARBAGE_BAG",    "TRAFFIC_CONE", "OIL_DRUM",   "SAW_HORSE", "SHOPPING_CART", "ROAD_SIGN_METAL",
-    "ROAD_SIGN_WOOD", "TRASHCAN",     "WATER_DRUM", "WOODBOX",   "METAL_FENCE"};
+    "GARBAGE_BAG",    "TRAFFIC_CONE", "WATER_DRUM", "SAW_HORSE", "SHOPPING_CART", "ROAD_SIGN_METAL",
+    "ROAD_SIGN_WOOD", "TRASHCAN",     "OIL_DRUM",   "WOODBOX",   "METAL_FENCE"};
 void script_props(RaceSoundInput& in, int frame) {
     for (size_t k = 0; k < kPropKinds.size(); ++k) {
         if (frame != static_cast<int>(std::lround((kPropsFrom + kPropEvery * static_cast<float>(k)) * 60))) continue;
-        in.prop_hits.push_back({0, static_cast<int>(k), string_hash(kPropKinds[k]), in.position, 15, true});
+        in.prop_hits.push_back(
+            {0, static_cast<int>(k), string_hash(kPropKinds[k]), in.position, kPropHitSpeed, true, kPropHitSpeed});
     }
 }
 
@@ -232,13 +234,14 @@ constexpr Expected kExpected[] = {
     {"tunnel: the rush on the way out", Bank::Street, 13, 13, 15.48f, 15.55f},
     {"street prop: the player hits a garbage bag", Bank::Impact, 1, 3, 13.98f, 14.05f},
     {"street prop: the player hits a traffic cone", Bank::Impact, 4, 6, 14.23f, 14.3f},
-    {"street prop: the player hits an oil drum", Bank::Impact, 7, 8, 14.48f, 14.55f},
+    {"street prop: the player hits a water drum", Bank::Impact, 23, 25, 14.48f, 14.55f},
+    {"street prop: the water runs out of the drum at its first hit", Bank::Road, 4, 4, 14.48f, 14.55f},
     {"street prop: the player hits a saw horse", Bank::Impact, 9, 11, 14.73f, 14.8f},
     {"street prop: the player hits a shopping cart", Bank::Impact, 12, 13, 14.98f, 15.05f},
     {"street prop: the player hits a metal sign", Bank::Impact, 14, 16, 15.23f, 15.3f},
     {"street prop: the player hits a wooden sign", Bank::Impact, 17, 19, 15.48f, 15.55f},
     {"street prop: the player hits a trash can", Bank::Impact, 20, 22, 15.73f, 15.8f},
-    {"street prop: the player hits a water drum", Bank::Impact, 23, 25, 15.98f, 16.05f},
+    {"street prop: the player hits an oil drum", Bank::Impact, 7, 8, 15.98f, 16.05f},
     {"street prop: the player hits a wooden box", Bank::Impact, 26, 28, 16.23f, 16.3f},
     {"street prop: the player hits a metal fence", Bank::Impact, 29, 29, 16.48f, 16.55f},
 };

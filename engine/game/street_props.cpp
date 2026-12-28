@@ -51,6 +51,7 @@ std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
     std::vector<PropHit> hits;
     if (mode_ == StreetPropsMode::Off) return hits;
     const Vec3 centre = car.position();
+    const float car_speed = car.speed();
     const float reach =
         car.info().hull ? car.info().hull->radius : std::sqrt(dot(car.info().dimensions, car.info().dimensions)) * 0.5f;
     for (size_t i = 0; i < props_.size(); ++i) {
@@ -64,7 +65,8 @@ std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
         const bool stood = prop.body->state() == PropState::Standing;
         PropContact contact;
         if (!car.collide(*prop.body, dt, &contact)) continue;
-        if (contact.impulse > 0) hits.push_back({0, i, prop.type->smack_type, contact.point, contact.first_speed});
+        if (contact.impulse > 0)
+            hits.push_back({0, i, prop.type->smack_type, contact.point, contact.first_speed, car_speed});
         if (stood && prop.body->state() != PropState::Standing) ++knocked_over_;
     }
     return hits;

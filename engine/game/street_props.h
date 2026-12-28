@@ -19,6 +19,7 @@ struct PropHit {
     uint32_t smack_type = 0;  // StreetPropClass::smack_type
     Vec3 point;               // world
     float speed = 0;          // m/s the hit gives the prop, 0 while it holds
+    float car_speed = 0;      // m/s of the car before the hit
 };
 
 class StreetProps {

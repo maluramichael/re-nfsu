@@ -19,6 +19,8 @@ constexpr int kFaintest = 10;                                // of kFullStrength
 constexpr int kVolume = 28500;                               // 0x6f4f24
 constexpr float kFullVolume = 32767;                         //
 constexpr SoundReaches kReach{{10, 60}, {8, 35}, {10, 60}};  // 0x6f4810
+constexpr SampleRef kSpill{Bank::Road, 4};                   // FX_ROADNOISE, index 3 (0x53254c)
+constexpr float kSpillVolume = 22000 / kFullVolume;          // 0x6f4f2c
 constexpr float kTickMs = 10;                                // of the curves, 0x651edf
 constexpr float kLevel = 0.7f;                               // own value: next to the other hits in our mixer
 constexpr float kSounding = 1;                               // s, own value: the original asks the voice
@@ -49,6 +51,14 @@ float advance(PatchState& state, float& unspent, float dt) {
     unspent -= static_cast<float>(ticks) * kTickMs;
     for (int i = 0; i < ticks; ++i) state.tick(kTickMs);
     return static_cast<float>(state.voices().front().volume) / kFullVolume;
+}
+
+// How loud the water of a drum is, by the speed of the car: from 16000 at 15 mph to full at 60 mph (0x736750).
+float spill_level(float car_speed) {
+    constexpr float kSlow = 15, kFast = 60;  // mph
+    constexpr float kLeast = 16000 / kFullVolume;
+    const float share = std::clamp((car_speed * kMphPerMs - kSlow) / (kFast - kSlow), 0.0f, 1.0f);
+    return kLeast + (1 - kLeast) * share;
 }
 
 }  // namespace
@@ -162,6 +172,16 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
     tone.volume = (std::max)(kFadeInFrom, kLevel * voice.level * heard(hit, in));
     tone.pan = pan_of(hit, in);
     voice.sound.play(tone, out);
+    if (prop_sound(hit.smack_type) == PropSound::WaterDrum) spill(hit, in, out);
+}
+
+// Once per drum. The original asks whether the drum has come loose (+0x4c0); one that holds makes no sound at all. Side
+// and volume stay as they are at the start: nothing calls the update 0x5322b0.
+void PropHitSounds::spill(const PropHitSound& hit, const RaceSoundInput& in, std::vector<SoundCommand>& out) {
+    if (std::find(spilled_.begin(), spilled_.end(), hit.prop) != spilled_.end()) return;
+    spilled_.push_back(hit.prop);
+    const float volume = kLevel * kSpillVolume * spill_level(hit.car_speed) * heard(hit, in);
+    out.push_back({SoundOp::Shot, LoopChannel{}, kSpill, volume, 1.0f, pan_of(hit, in)});
 }
 
 void PropHitSounds::update(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {

@@ -78,7 +78,7 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim, float car_
     in.prop_hits.clear();
     for (const PropHit& hit : sim.take_prop_hits())
         in.prop_hits.push_back({static_cast<int>(hit.car), static_cast<int>(hit.prop), hit.smack_type, hit.point,
-                                hit.speed, hit.car < sim.humans()});
+                                hit.speed, hit.car < sim.humans(), hit.car_speed});
 }
 
 std::vector<audio::EngineCar> engine_cars(const RaceSimulation& sim, const std::vector<CarTypeInfo>& types) {
