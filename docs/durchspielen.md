@@ -35,6 +35,8 @@ Fenster von Hintergrund- und Testläufen liegen außerhalb des Bildschirms und n
 5. Nach jedem Event abmelden, Profil neu laden, Stand vergleichen, Schnappschuss für `--from` (`-autopilot-from`) ablegen.
 6. Nach dem Finale den Glückwunsch bestätigen, OPTIONS, CREDITS bis zur letzten Zeile.
 
+The car (NFS-6483): he chooses the GOLF as the first car. Before a drag event he trades it for the MIATA over CUSTOMIZE, TRADE IN, and back before the next other race. If the bank cannot pay the difference, he drives with the car he has. Each event gets one trade at most.
+
 Unbeaufsichtigte Läufe ohne Bild (`-autopilot` ohne Zusehen, ohne `-showcase-record`, ohne `-shot`) laufen auch, wenn Direct3D 9 kein Gerät der Grafikkarte hergibt (Bildschirm gesperrt, `D3DERR_NOTAVAILABLE`): Dann nimmt `Device` ein NULLREF-Gerät, das alle Aufrufe annimmt und nichts rastert (Karte 3741; WARP gibt es für Direct3D 9 nicht, `d3d10warp.dll` hat kein `D3D9GetSWInfo`). Ergebnis und Spielstand bleiben gleich: Teillauf ab Event 3 mit `NFSU_SOFTWARE_DEVICE=1` (erzwingt den Rückfall zum Prüfen) gewinnt Event 3 mit Bargeld 3500 wie mit Grafikkarte, in 12 s. Tests, Spieler und alles mit Bild bekommen weiter `NoDeviceError`.
 
 Hänger erkennt er selbst (Menü 90 s ohne Änderung, Rennen 120 s ohne Fortschritt: Neustart über die Pause, 900 s Rennzeit) und schreibt Bildschirm oder Event und den Zustand ins Log.
@@ -67,6 +69,8 @@ Zwei Befunde, die den Fahrer ausmachen:
 Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (`-overcar`, Faktoren 1 bis 3). In drift events the grip factor is 1.6 (`autopilot_car`): it also multiplies the downforce, with 2.2 the car does not slide any more and loses to the scoring opponents (NFS-4010). Damit der zusätzliche Griff das Auto nicht auf zwei Räder wirft, greifen die Reifenkräfte entsprechend höher an (Hebelarm nach unten durch 2,2); es rollt in der Kurve wie das Serienauto, rund 2 Grad statt bis zu 66. Das Spielerauto ohne Schalter bleibt unverändert (Testfall `vehicle_corner_roll`). Außerdem richtet es sich nach einem Wandstoß und in Sprüngen selbst auf (`level_boosted`, keine Funktion des Originals, Testfall `vehicle_ramp_roll`): Vorher stand es nach Sprüngen bis 85 Grad schräg, jetzt bleibt es in den Events 1 bis 17 unter 45 Grad. `tools/roll_spots.py` listet nach einem Lauf jede Stelle darüber mit Event und Videozeit. Vor der Baustellenrampe in L1RA (Strecke 1006 rückwärts) hält der Fahrer höchstens 162 km/h: Schneller flöge das Auto durch ein Gebäude, das keine Kollision hat. Auch vor der Kuppe mit den Brückenträgern (höchstens 187 km/h) und vor der Rampe auf 1102 rückwärts (151 km/h) geht er vom Gas: Dort flog nur das Über-Auto, und die Verfolgerkamera zog mit ihm durch Träger und Rohre (Testfall `autopilot_construction_ramp`). Jede Aufnahme der Sprungkamera steht ebenso im Log (`Sprungkamera: Event, Video, Dauer`), damit man sie im Video ansehen kann. Sie steht in der Ergebniszeile. Wiederholen, Neustart und Zurücksetzen sind Funktionen des Spiels; ihre Zahl steht dort auch.
 
 ## Stand
+
+**29.12.2026 (NFS-6483):** Run from the start on Windows with the car chosen per race (MIATA for drag, GOLF else), MEDIUM, over-car, 54 minutes real time beside other load: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 40 trades, every drag event on the first attempt, 7 lost, 7 repeated, 146 stages, 8 resets. Drift event 90 took two attempts and 109 seven of the eight allowed.
 
 **27.12.2026 (NFS-5779):** Run from the start with the unique parts of TJ and Samantha (`frontend/reward-screens.md`): **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** The autopilot takes the first part on each of the eight reward screens. 6 lost, 14 repeated, 145 stages, 151 resets, one help (the over-car), 18:29 minutes real time beside other load. More repeats than the run below: events 90, 93, 105 and 109 were lost once or twice. Probable reason, not measured: the Junkman parts come on top of the factors of the over-car, and all rivals get them too.
 
@@ -111,6 +115,6 @@ The player's car is the GOLF, the one the autopilot buys in a run from the start
 
 ## Was fehlt
 
-- **Prolog (Event 0).** Läuft wie im Original: `MU_UG_Explained`, Film `01_DAY`, Rundkurs 1003 mit zwei Runden im vorgegebenen Auto, Film `02_FAN_S`, Autowahl (`frontend/karriere-bildschirme.md`, Prolog und erstes Auto). Der Autopilot fährt ihn wie jedes Event und nimmt das erste bezahlbare Auto.
+- **Prolog (Event 0).** Läuft wie im Original: `MU_UG_Explained`, Film `01_DAY`, Rundkurs 1003 mit zwei Runden im vorgegebenen Auto, Film `02_FAN_S`, Autowahl (`frontend/karriere-bildschirme.md`, Prolog und erstes Auto). Der Autopilot fährt ihn wie jedes Event und nimmt den GOLF.
 - Die Rangliste nach dem Finale gibt es (`frontend/karriere-bildschirme.md` "Rangliste"), MAGAZINES im Knotenpunkt auch.
 - Den Abspann startet das Original nach dem Finale nicht von selbst; der Autopilot öffnet ihn wie ein Spieler über OPTIONS, CREDITS.

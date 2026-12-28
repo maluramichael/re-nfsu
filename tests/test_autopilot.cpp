@@ -84,6 +84,23 @@ void first_car(Menu& m) {
           "erstes Auto gewählt, Event 1 auf MEDIUM " + m.pilot.problem());
 }
 
+// The GOLF as first car. Event 4 is the first drag: he trades to the MIATA in the garage, and back for the next race.
+void car_per_race(Menu& m) {
+    check(m.career.car() == "GOLF", "first car chosen on purpose: " + m.career.car());
+
+    for (const auto& [event, car] : {std::pair<uint32_t, const char*>{4, "MIATA"}, {5, "GOLF"}}) {
+        m.win_up_to(event - 2);
+        // Won but not refreshed, as after a race: the map opens the next events, not the hub.
+        m.career.start_event(event - 1), m.career.win_event(event - 1, 1);
+        m.profiles.save(m.career);
+        m.start.reset();
+        m.flow.open_underground_menu();
+        check(
+            m.run([&] { return m.start.has_value(); }, 1500) && m.start->event_id == event && m.career.car() == car,
+            "event " + std::to_string(event) + " in the " + car + ", not " + m.career.car() + " " + m.pilot.problem());
+    }
+}
+
 }  // namespace
 
 NFSU_TEST_DATA(autopilot_menus) {
@@ -97,6 +114,7 @@ NFSU_TEST_DATA(autopilot_menus) {
           "Profil angelegt, Prolog (Event 0)");
 
     first_car(m);
+    car_per_race(m);
 
     // Nach einem Event: abmelden, Profil neu laden, gleicher Stand.
     m.win_up_to(1);

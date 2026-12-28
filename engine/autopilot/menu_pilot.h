@@ -1,10 +1,12 @@
 #pragma once
 // Menülogik des Autopiloten: liest Bildschirm, Fokus und Karriere und wählt die nächste Taste. Der Weg ist der eines
 // Spielers: Profil anlegen, GO UNDERGROUND, freie Leistungsteile kaufen (CUSTOMIZE), Optikteile, wenn ein Turnier
-// Rufsterne verlangt (CUSTOMIZE, VISUAL: Karosserie, Zubehör, Felgen), Event auf der Karte wählen,
+// Rufsterne verlangt (CUSTOMIZE, VISUAL: Karosserie, Zubehör, Felgen), trade to the car for the next kind of race
+// (CUSTOMIZE, TRADE IN; first car on purpose), Event auf der Karte wählen,
 // Schwierigkeit im Briefing; nach jedem Event abmelden und das Profil neu laden; nach dem Finale OPTIONS, CREDITS.
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "frontend/front_end_flow.h"
@@ -62,6 +64,9 @@ private:
     MenuStep profile(const frontend::FrontEndFlow& menu);
     MenuStep shop(const frontend::FrontEndFlow& menu, const Career& career);
     MenuStep garage(const frontend::FrontEndFlow& menu, const Career& career);
+    // The car for the next event if it is not the career car, else empty.
+    std::string trade_target(const Career& career) const;
+    MenuStep trade(const frontend::FrontEndFlow& menu, const Career& career, const std::string& car);
 
     std::string driver_ = "Autopilot";
     int difficulty_ = 1;
@@ -77,8 +82,9 @@ private:
     int direction_ = 0;
     int tries_ = 0;
     int last_focus_ = -2;
-    int scrolled_ = 0;      // Tasten in der Teileliste ohne Fund
-    size_t rim_brand_ = 0;  // Felgenmarke, die er gerade durchsucht
+    std::set<uint32_t> tried_;  // events he has already traded (or failed to trade) for
+    int scrolled_ = 0;          // Tasten in Teile- oder Autoliste ohne Fund
+    size_t rim_brand_ = 0;      // Felgenmarke, die er gerade durchsucht
     std::string problem_;
 };
 

@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "core/hash.h"
+#include "core/log.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/tuning_rows.h"
@@ -23,6 +24,13 @@ constexpr PartCategory kAccessories[] = {PartCategory::Neon, PartCategory::Headl
 constexpr size_t kVisualBody = 0, kVisualRims = 1, kVisualAccessories = 2;  // Einträge der Seite VISUAL
 constexpr int kRimScroll = 60;  // so viele Felgen je Marke ansehen, dann die nächste Marke
 constexpr size_t kRimBrandTries = 24;
+// The car per kind of race (NFS-6483, measured with tests/test_pilot_event.cpp without the over-car): the MIATA wins
+// the drag events the GOLF loses, the GOLF does all the others.
+constexpr const char* kDragCar = "MIATA";
+constexpr const char* kRoadCar = "GOLF";
+constexpr uint32_t kDragMode = 1;     // CareerEvent::mode
+constexpr size_t kGarageTradeIn = 2;  // entry of the garage hub
+constexpr int kCarScroll = 40;        // more cars than any list of the game has
 
 // Stufe des eingebauten Teils im Slot, 0 = Serie.
 int installed_level(const Career& career, const CarPartDatabase& parts, uint8_t slot) {
@@ -169,6 +177,40 @@ MenuStep MenuPilot::shop(const frontend::FrontEndFlow& menu, const Career& caree
     return {MenuKey::Accept};
 }
 
+std::string MenuPilot::trade_target(const Career& career) const {
+    const uint32_t id = pick_event(career);
+    const CareerEvent* e = id ? career.event(id) : nullptr;
+    if (!e || tried_.count(id)) return {};
+    const char* car = e->mode == kDragMode ? kDragCar : kRoadCar;
+    return career.car() == car ? std::string() : car;
+}
+
+// "Trade In": the list, the performance of both cars, the question. One try per event: a car that costs more than the
+// bank holds, or stars the new car cannot show, would send him back and forth for ever.
+MenuStep MenuPilot::trade(const frontend::FrontEndFlow& menu, const Career& career, const std::string& car) {
+    const frontend::GarageScreens& garage = menu.garage();
+    auto is = [&](const char* name) { return std::strcmp(garage.package(), name) == 0; };
+    if (is("MU_Garage.fng")) {
+        scrolled_ = 0;
+        return {garage.index() == kGarageTradeIn ? MenuKey::Accept : MenuKey::Right};
+    }
+    if (is("MU_PerformanceStats.fng")) return {MenuKey::Accept};
+    if (is("MU_UG_TradeCarConfirm.fng")) {
+        if (garage.index() != 0) return {MenuKey::Left};
+        tried_.insert(pick_event(career));
+        return {MenuKey::Accept};
+    }
+    const TradeOffer* offer = garage.offer();
+    if (!offer) return {MenuKey::Back};
+    const bool found = offer->car.name == car;
+    if (found && float(offer->cost) <= career.cash()) return {MenuKey::Accept};
+    if (!found && ++scrolled_ <= kCarScroll) return {MenuKey::Right};
+    log_line("Autopilot: no trade to %s for event %u (%s)", car.c_str(), pick_event(career),
+             found ? "too expensive" : "not offered");
+    tried_.insert(pick_event(career));
+    return {MenuKey::Back};
+}
+
 // CUSTOMIZE: Leistungsteile über PERFORMANCE, Optikteile über VISUAL, BODY oder ACCESSORIES und die Teileliste.
 MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& career) {
     const frontend::GarageScreens& garage = menu.garage();
@@ -179,7 +221,10 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
     const bool performance = missing_upgrade(career).has_value();
     const std::optional<Styling> style =
         performance ? std::nullopt : wanted_styling(career, garage.part_database().get());
-    if (!performance && !style) return {MenuKey::Back};
+    if (!performance && !style) {
+        const std::string car = trade_target(career);
+        return car.empty() ? MenuStep{MenuKey::Back} : trade(menu, career, car);
+    }
     // Knoten der Garage: VISUAL, PERFORMANCE.
     if (is("MU_Garage.fng")) return choose(performance ? 1 : 0);
     if (!style) return {MenuKey::Back};
@@ -248,12 +293,19 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
         case Screen::UgMagazine:
             return {MenuKey::Accept};
         case Screen::UgChooseCar:
-            return {MenuKey::Accept};  // das zuerst gezeigte Auto, die Liste enthält nur bezahlbare
+            // Only cars he can pay are in the list; without the wanted one he takes what it shows in the end.
+            if (menu.car() == kRoadCar || ++scrolled_ > kCarScroll) {
+                scrolled_ = 0;
+                return {MenuKey::Accept};
+            }
+            return {MenuKey::Right};
         case Screen::UgMenu:
             // Nach dem Finale meldet der Knotenpunkt das erst in einem Fenster; darauf warten.
             if (career.finished() && !finale_seen_) return {};
             if (reload_ == Reload::LogOut || to_credits_) return {MenuKey::Back};
-            return {toward(menu, missing_upgrade(career) || wanted_styling(career, parts) ? "CUSTOMIZE" : "MapScreen")};
+            if (missing_upgrade(career) || wanted_styling(career, parts) || !trade_target(career).empty())
+                return {toward(menu, "CUSTOMIZE")};
+            return {toward(menu, "MapScreen")};
         case Screen::Garage:
             return garage(menu, career);
         case Screen::UgShop:
@@ -265,6 +317,8 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
                     problem_ = "kein fahrbares Event auf der Karte";
                 return {MenuKey::Back};
             }
+            // The map has just opened the next events: first to the garage if the next one wants the other car.
+            if (!trade_target(career).empty()) return {MenuKey::Back};
             if (menu.map_event() != target) return {MenuKey::Right};
             chosen_ = target;
             return {MenuKey::Accept};
