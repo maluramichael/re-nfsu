@@ -1,6 +1,7 @@
-"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, linux_package, machine and sauber"""
+"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, gallery_saves, linux_package, machine, sauber and shots"""
 import contextlib
 import io
+import re
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
@@ -16,9 +18,11 @@ import check_names
 import check_recomp
 import check_unused_parameters
 import compare_renderers
+import gallery_saves
 import linux_package
 import machine
 import sauber
+import shots
 
 RECOMP = b'{"game": "g", "system": "s", "type": "port", "status": "playable"%s}'
 SLOT = f"import sys; sys.path.insert(0, {str(TOOLS)!r}); import machine, time\nwith machine.build_slot(): "
@@ -92,6 +96,56 @@ class Renderers(unittest.TestCase):
         self.assertEqual(compare_renderers.read_scenes(changed),
                          {"menu": (0.06, 0.58, ["-mode", "menu", "-shot-at", "4"]), "race": (0.1, 1.0, ["-mode", "race"])})
         self.assertTrue(changed.startswith("# name | far | mean | arguments\n"))
+
+
+class Gallery(unittest.TestCase):
+    LIST = "menu | Menu | -mode menu\nmap | Map | -mode menu -career nobody.txt -keys up\n"
+
+    def test_a_missing_save_stops_before_the_first_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            saves = Path(folder)
+            with mock.patch.object(shots, "SAVES", saves):
+                scenes = shots.read_list(self.LIST)
+                self.assertIn(str(saves / "nobody.txt"), "".join(shots.missing_saves(scenes)))
+                with mock.patch.dict(sys.modules, {"PIL": mock.Mock()}), mock.patch.object(shots.subprocess, "run") as run:
+                    with self.assertRaisesRegex(SystemExit, "nobody.txt"):
+                        shots.take(scenes, None)
+                    run.assert_not_called()
+                self.assertEqual(shots.missing_saves(scenes[:1]), [])  # --only menu
+                (saves / "nobody.txt").touch()
+                self.assertEqual(shots.missing_saves(scenes), [])
+
+    def test_check_names_a_save_that_no_script_writes(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(shots.check(shots.read_list(self.LIST)), 1)
+        self.assertIn("map: tools/gallery_saves.py does not write nobody.txt", out.getvalue())
+
+    def test_the_game_gets_the_whole_path_of_a_save(self):
+        self.assertEqual(shots.with_save_paths(["-mode", "menu", "-career", "a.txt", "-keys", "up"]),
+                         ["-mode", "menu", "-career", str(shots.SAVES / "a.txt"), "-keys", "up"])
+
+    def test_saves_fit_the_engine(self):
+        engine = (machine.REPO / "engine/game/career.cpp").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r"kVersion = (\d+);", engine)[1], str(gallery_saves.VERSION))
+        # An empty career as the game wrote it, with its sum.
+        empty = ("nfsu-career 1\ncash 0\nearned 0\nspent 0\ncar -\ndifficulty 1\nbought 000000000\n"
+                 "levels 00000000000\nstatus 5" + "0" * 255 + "\n")
+        self.assertEqual(gallery_saves.checksum(empty), 0x82491a11)
+        status = re.search(r"^status (.*)$", gallery_saves.career(last_won=11), re.M)[1]
+        self.assertEqual(status, "2" * 12 + "0" * 244)
+
+    def test_every_write_starts_anew(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in gallery_saves.FILES:
+                gallery_saves.write(name, Path(folder))
+            changed, extra = Path(folder, "gallery-career.txt"), Path(folder, "gallery-profiles/profile-New.txt")
+            before = changed.read_bytes()
+            changed.write_text("changed by the game")
+            extra.touch()
+            for name in gallery_saves.FILES:
+                gallery_saves.write(name, Path(folder))
+            self.assertEqual(changed.read_bytes(), before)
+            self.assertFalse(extra.exists())
 
 
 class LinuxPackage(unittest.TestCase):

@@ -1,7 +1,7 @@
 """Takes the gallery pictures of the README and writes the gallery.
 
     uv run --no-project --with pillow python -I tools/shots.py [--only a,b] [--copy <folder>]   needs the game data
-    uv run --no-project python -I tools/shots.py --check        gallery fits docs/images/shots.txt, all pictures there
+    uv run --no-project python -I tools/shots.py --check        gallery fits docs/images/shots.txt, all pictures and saves there
     uv run --no-project python -I tools/shots.py --readme       writes only the gallery, takes no pictures
 
 Template: re-playbook/templates/tools/shots.py (handbook 21). A project changes only the block "Project" and writes
@@ -9,9 +9,12 @@ docs/images/shots.txt, one line each:  name | caption (English) | arguments of t
     menu   | Main menu               | -mode menu -shot-at 4
     chapel | The hero at the chapel  | -level 1 -cam 1200,800 -shot-at 6
 Every picture: engine in background mode (no window, no focus, no sound), fixed size, from its own frame buffer, saved
-as docs/images/<name>.jpg. The engine must be deterministic then: the same scene gives the same picture.
+as docs/images/<name>.jpg. Save games and profiles stand in .local/shots, tools/gallery_saves.py writes them; when one is
+missing, no picture is taken. The engine must be deterministic then: the same scene gives the same picture.
 The gallery stands between <!-- gallery:start --> and <!-- gallery:end --> in the README, two columns.
 """
+from __future__ import annotations
+
 import argparse
 import html
 import os
@@ -22,14 +25,18 @@ import sys
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gallery_saves
+import machine
+from machine import REPO
 
 # Project
-EXE = {"win32": ".local/bin/nfsu.exe", "darwin": ".local/build-mac/app/nfsu"}  # below the repo, by sys.platform
 BACKGROUND_ENV = "NFSU_BACKGROUND"  # background mode (handbook 18)
 FIXED = ["-res", "1280x960", "-language", "English", "-fixed-dt", "0.0333", "-mute"]  # for every picture
 DATA = "-data"  # switch of the game folder
 SHOT = "-shot"  # switch of the picture file (BMP)
+SAVE_SWITCHES = ("-career", "-profiles")  # their value is a name below SAVES
+SAVES = REPO / ".local/shots"
 LIMIT_S = 300  # per picture
 WIDTH = 1024  # of the JPEG files
 PIXEL = False  # pixel art: nearest neighbour
@@ -76,6 +83,9 @@ def write_readme(shots) -> None:
 
 def check(shots) -> int:
     bad = [f"missing: docs/images/{name}.jpg" for name, _, _ in shots if not (IMAGES / f"{name}.jpg").is_file()]
+    # Only saves that a script writes: one that lies on this machine alone is missing on all others.
+    bad += [f"{name}: tools/gallery_saves.py does not write {save}"
+            for name, _, args in shots for save in saves_of(args) if save not in gallery_saves.FILES]
     text = README.read_text(encoding="utf-8")
     if with_gallery(text, shots) != text:
         bad.append("the gallery in README.md does not fit docs/images/shots.txt: tools/shots.py --readme")
@@ -83,36 +93,45 @@ def check(shots) -> int:
     return 1 if bad else 0
 
 
-def game_folder() -> Path:
-    # In a worktree the game data lie in the main work tree.
-    git = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                         capture_output=True, text=True, check=True)
-    return Path(git.stdout.strip()).parent / ".local/game"
+def saves_of(args: list[str]) -> list[str]:
+    return [value for switch, value in zip(args, args[1:]) if switch in SAVE_SWITCHES]
+
+
+def with_save_paths(args: list[str]) -> list[str]:
+    """The program starts in another folder on every system, so it gets the whole path."""
+    return [str(SAVES / arg) if before in SAVE_SWITCHES else arg for before, arg in zip(["", *args], args)]
+
+
+def missing_saves(shots) -> list[str]:
+    """Without its save game a scene shows the main menu or a movie, and nothing else tells that it is wrong."""
+    return [f"{name}: save game missing: {SAVES / save}, tools/gallery_saves.py does not write it either"
+            for name, _, args in shots for save in saves_of(args)
+            if save not in gallery_saves.FILES and not (SAVES / save).exists()]
 
 
 def take(shots, copy: Path | None) -> list[str]:
     from PIL import Image
-    if sys.platform not in EXE:
-        raise SystemExit(f"no engine for {sys.platform} in EXE")
-    exe, data = REPO / EXE[sys.platform], Path(os.environ.get("NFSU_GAME_DIR") or game_folder())
-    for path in (exe, data):
-        if not path.exists():
-            raise SystemExit(f"not there: {path}")
-    (REPO / ".local/shots").mkdir(parents=True, exist_ok=True)  # profiles and saves that shots.txt names
+    if missing := missing_saves(shots):
+        raise SystemExit("\n".join(missing))
+    exe, data = machine.PROGRAM, machine.game_folder()
+    if not exe.is_file():
+        raise SystemExit(f"not there: {exe}")
     stamp, failed = time.strftime("%Y%m%d-%H%M%S"), []
     # The raw pictures stay as evidence, nobody deletes them.
-    keep = Path.home() / ".claude/screenshots" / REPO.name / "gallery" / stamp
+    keep = Path.home() / ".claude/screenshots" / machine.main_worktree().name / "gallery" / stamp
     keep.mkdir(parents=True, exist_ok=True)
     for name, _, args in shots:
         raw = keep / f"{name}.bmp"
+        for save in saves_of(args):
+            gallery_saves.write(save, SAVES)
         try:
-            code = subprocess.run([str(exe), DATA, str(data), *FIXED, *args, SHOT, str(raw)], cwd=exe.parent,
+            code = subprocess.run([str(exe), DATA, str(data), *FIXED, *with_save_paths(args), SHOT, str(raw)], cwd=exe.parent,
                                   env={**os.environ, BACKGROUND_ENV: "1"}, timeout=LIMIT_S,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
         except subprocess.TimeoutExpired:
-            code = f"stopped after {LIMIT_S} s"
-        if not raw.is_file():
-            print(f"{name}: no picture ({code})")
+            code = f"none, stopped after {LIMIT_S} s"
+        if code != 0 or not raw.is_file():
+            print(f"{name}: no picture (exit {code})")
             failed.append(name)
             continue
         with Image.open(raw) as source:
