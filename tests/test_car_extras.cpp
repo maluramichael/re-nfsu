@@ -1,6 +1,5 @@
 // Brake discs, the door line of body kits and the hood and spoiler layer of the paint (docs/module-car_visual.md).
 #include <cmath>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -84,7 +83,10 @@ NFSU_TEST_DATA(car_brake_discs) {
         const CarWheelMount& mount = stock.wheel_mounts[disc->wheel];
         const Mat4 still = car_wheel_matrix(*disc, mount, CarWheelPose());
         const Mat4 spun = car_wheel_matrix(*disc, mount, turned);
-        check(std::memcmp(still.m, spun.m, sizeof(still.m)) == 0, "the disc does not turn with the wheel");
+        bool same = true;
+        for (int r = 0; r < 4; ++r)
+            for (int c = 0; c < 4; ++c) same = same && still.m[r][c] == spun.m[r][c];
+        check(same, "the disc does not turn with the wheel");
         // Inside the wheel: between the rim face (track) and its back.
         check(std::fabs(still.m[3][1]) < 0.86f && std::fabs(still.m[3][1]) > 0.86f - 0.225f,
               "disc inside the wheel, y " + std::to_string(still.m[3][1]));
