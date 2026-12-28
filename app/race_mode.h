@@ -102,6 +102,7 @@ private:
     void resume();
     void update_pause(float dt);
     void apply_options(const frontend::RaceOptionEffects& changed);
+    void apply_view_options(size_t player, const frontend::RaceOptionEffects& changed);
     void choose_camera(size_t player, const GameOptions& options);  // and cut to it
     ChaseTarget camera_target(size_t player) const;
     void press_scripted(float dt);  // -keys

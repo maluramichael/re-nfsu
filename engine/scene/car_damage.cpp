@@ -1,6 +1,7 @@
 #include "scene/car_damage.h"
 
 #include <algorithm>
+#include <string_view>
 
 #include "core/hash.h"
 
@@ -15,7 +16,7 @@ constexpr float kBreakingHit = 0.2f;         // 0x6b5ae0: a weaker one never tak
 constexpr float kFullLevel = 128.0f;         // 0x6cc7c4
 constexpr int kSideSectors = 8;              // 0x6cc7c0
 
-const char* const kMarkerNames[kBreakableParts] = {
+constexpr std::string_view kMarkerNames[kBreakableParts] = {
     "LEFT_SIDE_MIRROR", "RIGHT_SIDE_MIRROR",  "REAR_LICENSE_PLATE", "LEFT_HEADLIGHT", "RIGHT_HEADLIGHT",
     "LEFT_BRAKELIGHT",  "RIGHT_BRAKELIGHT",   "FRONT_WINDOW",       "REAR_WINDOW",    "LEFT_FRONT_WINDOW",
     "LEFT_REAR_WINDOW", "RIGHT_FRONT_WINDOW", "RIGHT_REAR_WINDOW"};

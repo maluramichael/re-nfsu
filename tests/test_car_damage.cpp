@@ -172,6 +172,6 @@ NFSU_TEST_DATA(car_damage_in_a_race) {
     check(wall.on.show().size() == 1, "on: a wall breaks what is near the hit");
     check(wall.off.show().empty() && wall.off.shown() == DamageStages{}, "off: the car looks whole");
 
-    Crash traffic = crash_of(game_dir, 1206, 3);
+    const Crash traffic = crash_of(game_dir, 1206, 3);
     check(traffic.car.status == kDragTotaled && traffic.car.hit_car, "totaled by a car");
 }

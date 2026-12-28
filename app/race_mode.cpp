@@ -451,31 +451,30 @@ void RaceSession::choose_camera(size_t player, const GameOptions& o) {
     chase.update(camera_target(player), 0);
 }
 
+// The part of apply_options that each player has of their own.
+void RaceSession::apply_view_options(size_t player, const frontend::RaceOptionEffects& changed) {
+    const GameOptions& o = ctx_.settings.options;
+    View& view = views_[player];
+    if (changed.jump_camera && !split()) view.chase->set_jump_camera_level(o.jump_camera);
+    if (changed.camera) {
+        choose_camera(player, o);  // show the new view behind the menu already
+        pause_->set_mirror_row(!split() && !is_chase_pov(view.chase->pov()));
+        view.fx->camera_cut();  // new camera position: no speed-blur spike from the old eye
+    }
+    if (changed.bindings) view.input.clear_sources();
+    if (changed.transmission) {
+        view.input.set_automatic(!o.manual_transmission && !sim_->drag());
+        view.input.set_shift_assist(o.shift_assist);
+    }
+    if (changed.hud) view.hud->set_options(o);
+}
+
 // Im Pausemenü geänderte Einstellungen sofort übernehmen.
 void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
     if (!changed.any()) return;
     const GameOptions& o = ctx_.settings.options;
     if (changed.volumes) ctx_.audio.set_volumes(o);
-    for (size_t p = 0; p < players_; ++p) {
-        View& view = views_[p];
-        if (changed.jump_camera && !split()) view.chase->set_jump_camera_level(o.jump_camera);
-        if (changed.camera) {
-            choose_camera(p, o);  // die neue Ansicht schon hinter dem Menü zeigen
-            pause_->set_mirror_row(!split() && !is_chase_pov(view.chase->pov()));
-            view.fx->camera_cut();  // new camera position: no speed-blur spike from the old eye
-        }
-        if (changed.bindings) view.input.clear_sources();
-    }
-    if (changed.transmission || changed.stability_control || changed.hud) {
-        for (size_t p = 0; p < players_; ++p) {
-            View& view = views_[p];
-            if (changed.transmission) {
-                view.input.set_automatic(!o.manual_transmission && !sim_->drag());
-                view.input.set_shift_assist(o.shift_assist);
-            }
-            if (changed.hud) view.hud->set_options(o);
-        }
-    }
+    for (size_t p = 0; p < players_; ++p) apply_view_options(p, changed);
     if (changed.damage) update_damage();  // 0x4bedb0 redraws the cars behind the menu
     if (changed.stability_control) sim_->set_stability_control(o.stability_control || computer_drives_);
     if (changed.bindings) {
