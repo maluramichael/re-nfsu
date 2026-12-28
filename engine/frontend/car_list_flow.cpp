@@ -14,6 +14,7 @@
 namespace nfsu::frontend {
 namespace {
 constexpr uint32_t kCostLabel = 0x4f4fcc33;                     // "Cost:" (CarCost 0x4c44c0)
+constexpr uint32_t kStyleLabel = 0x29011436;                    // "Style:" (0x4affab)
 constexpr uint32_t kPlayerLabel[2] = {0xd87133bc, 0xd87133bd};  // "Player 1", "Player 2"
 }  // namespace
 
@@ -33,6 +34,15 @@ void FrontEndFlow::show_garage_name() {
         return;
     }
     set_named_text(*background_, "PlayerName_P1", name);
+}
+
+// Style points of the profile (0x4aff90) and reputation of the car (0x4b0fd0) on every screen over GarageMain.fng, in
+// every mode.
+void FrontEndFlow::show_style() {
+    const Career* c = career_.career();
+    if (!c || !background_ || find_named(*background_, "Style_P1") < 0) return;
+    set_named_text(*background_, "Style_P1", text_of(kStyleLabel) + u" " + widen(std::to_string(c->style_points())));
+    garage_.show_reputation(*background_, shown_parts(), c->prices());
 }
 
 // The lists of the car selection (0x4bc170), of CUSTOMIZE RIDE (0x4c66d0) and of the first career car (0x4c42d0) leave

@@ -18,7 +18,9 @@ constexpr ReputationRow kRows[] = {
     {2, 15, 6}, {3, 17, 7}, {4, 115, 6},  {5, 10, 7},  {6, 13, 4}, {8, 11, 7}, {9, 1, 7}, {11, 2, 7},
     {12, 8, 7}, {13, 7, 6}, {14, 116, 7}, {10, 14, 4}, {15, 6, 7}, {0, 30, 7}, {1, 0, 7}, {7, 0, 7},
 };
-constexpr int kDecalRow = 1, kVinylRow = 7;
+constexpr int kPaintRow = 0, kDecalRow = 1, kVinylRow = 7;
+// Every car leaves the factory with a gloss paint of level 1 (CarTypeInfo +0xc5c, installed at 0x4acc5b and 0x4c4294).
+constexpr int kStockPaintLevel = 1;
 constexpr uint8_t kVinylType = 31;
 
 // Stufe (CarPart +0x11) des gewählten Teils im Slot, 0 ohne Wahl.
@@ -48,6 +50,7 @@ int row_level(const CarPartDatabase& parts, const CarPartChoices& choices, const
         if (any_chosen(choices, 0x53, 0x70)) return 2;
         return any_chosen(choices, 0x43, 0x50) ? 1 : 0;
     }
+    if (row.price_row == kPaintRow && !part_choice(choices, row.slot)) return kStockPaintLevel;
     return chosen_level(parts, choices, row.slot, row.slot);
 }
 

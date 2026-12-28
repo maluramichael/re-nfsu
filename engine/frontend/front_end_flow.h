@@ -33,11 +33,10 @@
 
 namespace nfsu::frontend {
 
-// Ablauf der Menüs ohne Grafik: Hauptmenü -> Quick Race (Modus) -> Autowahl (mit Tuning) -> Streckenwahl ->
-// Rennoptionen -> RaceRequest (quick_race_flow.cpp). Autowahl und Tuning sind eigene Bildschirme auf den
-// Originalpaketen: das Spiel baut die Listen dort im Code (MU_QuickRaceCarSelect, MU_GaragePerformanceTuner); hier
-// wechseln die Pfeiltasten Auto, Pfad und Stufe. Lädt die Pakete aus FrontEnd/FrontB.lzc, Sprachtexte aus
-// Languages/<Sprache>.bin und die Streckentabelle aus Global/GLOBALB.BUN.
+// Flow of the menus without graphics: main menu -> quick race (mode) -> car selection (with tuning) -> tracks -> race
+// options -> RaceRequest (quick_race_flow.cpp). The lists of cars and upgrades are built in code, as in the original
+// (MU_QuickRaceCarSelect, MU_GaragePerformanceTuner). Loads the packages from FrontEnd/FrontB.lzc, the texts from
+// Languages/<language>.bin and the track table from Global/GLOBALB.BUN.
 class FrontEndFlow {
 public:
     using Screen = frontend::Screen;
@@ -200,6 +199,7 @@ private:
     void show_map_track();
     void show_car();
     void show_garage_name();
+    void show_style();
     void setup_car_list();
     void step_car(int dx);
     bool car_open(const MenuCar& car) const;

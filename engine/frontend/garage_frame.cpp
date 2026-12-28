@@ -1,4 +1,4 @@
-// What stands around every page of the garage and of the reward screens: name plate, bank and stars of GarageMain.fng
+// What stands around every page of the garage and of the reward screens: bank and stars of GarageMain.fng
 // and the bar MU_HorizontalBrowserBack.fng.
 #include <string>
 
@@ -12,11 +12,12 @@
 
 namespace nfsu::frontend {
 
-// DisplayReputation 0x4b0fd0: Stern i leuchtet ab i Sternen, "Rep_X<i>" markiert den Faktor der Style-Punkte, die zehn
-// Balken zeigen den Weg zum nächsten Stern. Gezeigt wird die Wertung mit dem markierten Teil; das Spiel wechselt
-// zwischen eingebaut und Vorschau und vergrößert den obersten Stern (beides nicht nachgebaut).
-void GarageScreens::show_reputation(PackagePlayer& back) const {
-    const float stars = car_reputation(*parts_, career_->prices(), preview());
+// DisplayReputation 0x4b0fd0, in every mode: star i is lit from i stars on, "Rep_X<i>" marks the factor for the style
+// points, the ten fields show the way to the next star. The rating includes the part looked at; the original switches
+// between installed and preview and enlarges the highest star (neither is rebuilt).
+void GarageScreens::show_reputation(PackagePlayer& back, const CarPartChoices& choices,
+                                    const std::vector<UpgradePrice>& prices) const {
+    const float stars = parts_ ? car_reputation(*parts_, prices, choices) : 0.0f;
     const auto paint = [&](const std::string& name, bool lit) {
         const int o = find_named(back, name);
         if (o < 0) return;
@@ -37,14 +38,7 @@ void GarageScreens::show_frame(PackagePlayer* bar, PackagePlayer* back, const La
     if (!shop_) return;
     if (bar)
         for (const char* n : {"UpgradeLevelIcon", "Unlocked_Icon"}) hide_prefixed(*bar, n);
-    if (back) {
-        // Rufsterne nur in der Karriere (0x4b0665).
-        if (shop_->career_mode())
-            show_reputation(*back);
-        else
-            for (const char* n : {"rep_star", "RepFillMeter", "repBar"}) hide_prefixed(*back, n);
-        if (shop_->career_mode()) show_bank(*back, bank_format(language), career_->cash());
-    }
+    if (back && shop_->career_mode()) show_bank(*back, bank_format(language), career_->cash());
 }
 
 }  // namespace nfsu::frontend

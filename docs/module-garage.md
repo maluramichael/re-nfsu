@@ -173,16 +173,16 @@ Die Stil-Summe ist die Summe der ganzzahligen Posten; der Driftposten selbst zä
 
 | Regel | Quelle |
 |---|---|
-| Punkte S: je Zeile die Punkte der Stufe des eingebauten Teils. Serienteile zählen nicht | 0x5a0798 **(V)** |
+| Punkte S: je Zeile die Punkte der Stufe des eingebauten Teils. Stock parts give nothing, except the paint: every car leaves the factory with a gloss paint of level 1 (CarTypeInfo +0xc5c), which is 30 points and one lit field | 0x5a0798, 0x4acc5b, 0x4c4294 **(V)** |
 | Vinyls: die höchste Stufe der vier Ebenen; Aufkleber: nach dem Platz (Slots 59 bis 64 Stufe 3, 83 bis 112 Stufe 2, 67 bis 80 Stufe 1). Beide Preisarten haben in den Daten 0 Punkte | 0x5a065b, 0x5a06e6 **(V)** |
 | Summen A, B, C: Punkte der Stufe 1, 2, 3 aller Zeilen mit dem passenden Merker. In den Daten 310, 720, 1200 | 0x5a05f0 **(V)** |
 | Sterne: unter A 2 S / A, unter B 2 + 2 (S - A) / (B - A), sonst 4 + (S - B) / (C - B), höchstens 5 | 0x5a07fa **(V)** |
 | Faktor der Style-Punkte: abgerundete Sterne, mindestens 1 | 0x496f00 **(V)** |
 | Turniere verlangen Sterne des Karriereautos (Event +0x18: 14 und 20 einen, 30, 38 und 48 zwei, 66, 69, 80 und 92 drei, 102 vier). Geprüft beim Annehmen im Briefing, vor den anderen Sperren | 0x4c5f20, 0x4c60ab **(V)** |
 | Meldung 0x710de2c6 bei einem Stern, sonst 0x92ca3bd9 mit der Zahl | 0x4c6186 **(V)** |
-| Anzeige in der Karrieregarage: Stern i ab i Sternen, zehn Balken ab 0,15, 0,25, ... zum nächsten Stern. Die Textfelder "Rep_X1" bis "Rep_X5" färbt das Spiel nach dem geltenden Faktor; im Nachbau sind sie gefärbt, aber nicht zu sehen | 0x4b0fd0 **(V)** |
+| Shown on every screen over `GarageMain.fng` and in every mode, not only in the career: star i from i stars on, ten fields from 0.15, 0.25, ... towards the next star. `Rep_X1` to `Rep_X5` get the colour of the factor that counts | 0x4b061c, 0x4b0fd0 **(V)** |
 
-Eigene Annahmen: Der Vorgabelack zählt nicht (nur gewählte Teile, **A**). Die Garage zeigt die Wertung mit dem markierten Teil; das Spiel wechselt zwischen eingebaut und Vorschau und vergrößert den obersten Stern. `-event-id` prüft nichts.
+Eigene Annahmen: Die Garage zeigt die Wertung mit dem markierten Teil; das Spiel wechselt zwischen eingebaut und Vorschau und vergrößert den obersten Stern. `-event-id` prüft nichts.
 
 Alle verlangten Sterne sind mit den bis dahin freien Teilen erreichbar (Test `reputation_tournament_lock`). Wie im Original gibt es für fehlende Sterne kein Safety Race (0x5a2040 fragt nur die Leistungsteile): Wer kein Geld mehr hat und nur noch gesperrte Turniere offen sieht, hängt.
 

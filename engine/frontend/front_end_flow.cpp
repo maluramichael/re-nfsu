@@ -130,17 +130,9 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     for (FengPackage& p : load_feng_packages(globalb))
         if (!find_package(pkgs, p.name)) pkgs.push_back(std::move(p));
     std::vector<TrackInfo> tracks = load_track_table(globalb);
-    // Autos der Autowahl: alle Tuner (CarTypeInfo +0xc54 == 0) mit eigenem Ordner unter Cars/.
-    std::vector<MenuCar> cars;
     const std::vector<CarTypeInfo> types = load_car_types(globalb);
-    for (size_t i = 0; i < types.size(); ++i) {
-        const CarTypeInfo& t = types[i];
-        if (t.is_traffic() || !file_exists(path_join(path_join(path_join(data_dir, "Cars"), t.name), "GEOMETRY.BIN")))
-            continue;
-        cars.push_back({t.name, t.maker.empty() ? t.name : t.maker + " " + t.name, t.unlock_group == 0, t.price,
-                        t.maker, i >= 0x10 && i <= 0x13});
-    }
-    FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
+    auto ratings = std::make_shared<const CarRatings>(CarRatings::load(globalb));
+    FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), menu_cars(data_dir, types, *ratings));
     if (const GameLanguage* l = find_language(language)) flow.time_style_ = l->time_style;
     flow.decimal_comma_ = language != "English" && language != "Korean";
     flow.roster_ = CharacterRoster::load(frontb);
@@ -150,7 +142,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     flow.magazines_.set_icons(icons);
     flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
                           load_style_rewards(globalb));
-    flow.ratings_ = std::make_shared<const CarRatings>(CarRatings::load(globalb));
+    flow.ratings_ = std::move(ratings);
     flow.garage_.set_ratings(flow.ratings_);
     flow.options_.find_trailers(path_join(data_dir, "Movies"));
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
@@ -184,7 +176,7 @@ CarPartChoices FrontEndFlow::shown_parts() const {
     if (screen_ == Screen::Garage) return garage_.preview();
     if (screen_ == Screen::UgCover) return cover_.parts;
     if (screen_ == Screen::UgReward) return reward_.preview();
-    if (!c) return {};
+    if (!c || screen_ == Screen::UgChooseCar) return {};  // a new career starts without parts (0x4c4230)
     if (shows_car()) {
         const auto ride = c->garage().rides.find(car());
         return ride != c->garage().rides.end() ? ride->second : CarPartChoices();
@@ -273,11 +265,10 @@ void FrontEndFlow::show(Screen screen) {
         for (const char* n : {"Difficulty", "Level"}) hide_prefixed(*background_, n);
         hide_track_map(*background_);
     }
-    if (screen == Screen::TrackSelect) {
+    // The bar with the two arrows behind the row of pictures (cars: 0x4bbe99, 0x4c6e4d).
+    if (screen == Screen::TrackSelect || screen == Screen::CarSelect || screen == Screen::RideSelect) {
         middle_ = std::make_unique<PackagePlayer>(require(packages_, kBrowserBack));
-        // "S"-Marke (Upgrade_Level_Stock.tga) gehört zum Teile-Browser der Garage; welche Seite sie zeigt,
-        // steuert Screen_MU_HorizontalBrowserBack::SetPageState 0x4f9b70 (nicht gelesen). Hier aus.
-        middle_->set_visible(middle_->package().find_object(feng_hash("UpgradeLevelIcon")), false);
+        hide_named(*middle_, "UpgradeLevelIcon");  // belongs to the parts of the garage (message 0x50fe8c15)
     }
     if (screen == Screen::UgCover) background_ = std::make_unique<PackagePlayer>(require(packages_, kCoverBack));
     player_ = std::make_unique<PackagePlayer>(require(packages_, name));
@@ -363,7 +354,7 @@ void FrontEndFlow::show(Screen screen) {
 // das wie im Original von Anfang an; ohne Profil (Testschalter) erst mit begonnener Karriere, sonst ist alles frei.
 bool FrontEndFlow::car_open(const MenuCar& car) const {
     const Career* c = career_.career();
-    return !c || (!c->active() && !profiles_.has_profile()) || car.always_free ||
+    return !c || (!c->active() && !profiles_.has_profile()) || car.unlock_group == 0 ||
            c->car_unlocked(string_hash(car.name));
 }
 
@@ -822,13 +813,12 @@ void FrontEndFlow::open_career_garage() {
     if (career_.career() && career_.career()->active()) open_garage(career_.career()->car(), true);
 }
 
-// GarageMain.fng als Hintergrund: name of the player in PlayerName_P1; Bank, Ruf und Stil gehören zur Karriere.
+// GarageMain.fng as background: name of the player, style points and reputation, in a career the bank as well.
 void FrontEndFlow::setup_garage_back() {
     const FengPackage* garage = find_package(packages_, kGarageMain);
     if (!garage) return;
     background_ = std::make_unique<PackagePlayer>(*garage);
-    for (const char* n :
-         {"cashola", "Rep_X5", "Rep_X4", "Rep_X3", "Rep_X2", "Rep_X1", "INCOMING_TEXT", "Style_P1", "LoadingVinyl"})
+    for (const char* n : {"cashola", "LoadingVinyl"})
         background_->set_visible(background_->package().find_object(feng_hash(n)), false);
     show_garage_name();
 }
@@ -1419,6 +1409,7 @@ void FrontEndFlow::update(float dt_ms) {
     if (screen_ == Screen::Credits) credits_.update(dt_ms, *player_);
     handle_notifications();
     show_performance();
+    show_style();
 }
 
 std::optional<RaceRequest> FrontEndFlow::take_race_request() {

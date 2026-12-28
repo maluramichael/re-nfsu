@@ -17,7 +17,7 @@ struct ReputationPoints {
     int a = 0, b = 0, c = 0;
 };
 
-// Eingebaute Teile (CarPartChoices, ohne Eintrag = Serie = keine Punkte) gegen die Preisliste.
+// Installed parts against the price list. A slot without a choice holds the stock part: no points, but for the paint.
 ReputationPoints reputation_points(const CarPartDatabase& parts, const std::vector<UpgradePrice>& prices,
                                    const CarPartChoices& choices);
 // Unter A zählt S linear von 0 bis 2 Sterne, von A bis B bis 4, darüber bis 5. Mehr als 5 gibt es nicht.

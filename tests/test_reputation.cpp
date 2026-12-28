@@ -102,16 +102,17 @@ NFSU_TEST_DATA(reputation_from_game_data) {
     const Data d = load(game_dir);
     CarPartChoices choices;
     const ReputationPoints stock = reputation_points(*d.parts, d.prices, choices);
-    check(stock.score == 0 && stock.a == 310 && stock.b == 720 && stock.c == 1200,
-          "Serie 0 Punkte, Summen A " + std::to_string(stock.a) + ", B " + std::to_string(stock.b) + ", C " +
+    // The gloss paint of the factory is a part of level 1 and gives 30 points (0x4acc5b).
+    check(stock.score == 30 && stock.a == 310 && stock.b == 720 && stock.c == 1200,
+          "stock car 30 points, sums A " + std::to_string(stock.a) + ", B " + std::to_string(stock.b) + ", C " +
               std::to_string(stock.c));
     // Frontstoßstange Stufe 1 (50), Heckstoßstange Stufe 3 (150).
     set_part_choice(choices, 1, part_of(d, 1, 1));
     set_part_choice(choices, 2, part_of(d, 2, 3));
     const ReputationPoints two = reputation_points(*d.parts, d.prices, choices);
-    check(two.score == 200 && std::fabs(car_reputation(*d.parts, d.prices, choices) - 400.0f / 310.0f) < 1e-5f,
-          "zwei Stoßstangen: " + std::to_string(two.score) + " Punkte");
-    check(style_award(1000, car_reputation(*d.parts, d.prices, choices)) == 1000, "1,29 Sterne: Faktor 1");
+    check(two.score == 230 && std::fabs(car_reputation(*d.parts, d.prices, choices) - 460.0f / 310.0f) < 1e-5f,
+          "two bumpers: " + std::to_string(two.score) + " points");
+    check(style_award(1000, car_reputation(*d.parts, d.prices, choices)) == 1000, "1.48 stars: factor 1");
     set_part_choice(choices, 11, part_of(d, 11, 3));
     set_part_choice(choices, 8, part_of(d, 8, 3));
     const float more = car_reputation(*d.parts, d.prices, choices);

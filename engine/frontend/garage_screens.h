@@ -59,8 +59,11 @@ public:
     bool own_bar() const;
     // Paket der Seite füllen; bar = MU_HorizontalBrowserBack.fng, back = GarageMain.fng.
     void show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language);
-    // Name plate, bank and stars of GarageMain and the empty bar over it, also for the reward screens.
+    // Bank of GarageMain and the empty bar over it, also for the reward screens.
     void show_frame(PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language) const;
+    // The five stars of GarageMain.fng and the way to the next one, for a car with these parts.
+    void show_reputation(PackagePlayer& back, const CarPartChoices& choices,
+                         const std::vector<UpgradePrice>& prices) const;
 
     void move(int dx, int dy);
     // Mouse: what a click on the page does. changed: something was selected without a key, show the page again.
@@ -204,7 +207,6 @@ private:
     void trade_move(int dx);
     void show_trade(PackagePlayer& page, const LanguageTable& language);
 
-    void show_reputation(PackagePlayer& back) const;
     void show_list(PackagePlayer& page, const LanguageTable& language);
     void show_parts(PackagePlayer& page, const LanguageTable& language);
     void show_paint(PackagePlayer& page, const LanguageTable& language);
