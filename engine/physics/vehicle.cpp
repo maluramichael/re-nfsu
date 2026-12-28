@@ -1897,7 +1897,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point) {
     const float vn = dot(vp, n);
     float j = 0;
     if (vn < 0) {
-        Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, kCarMaterial);
+        const Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, kCarMaterial);
         j = length(impulse);
         BodyContact contact;
         contact.point = body_.pos + r;
