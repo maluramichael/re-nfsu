@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 
 #include "assets/car_livery.h"
@@ -61,13 +62,6 @@ constexpr int kFirstDecalSlot = 19, kFirstDoorDecalSlot = 22, kFirstWideDecalSlo
 
 // Pseudo-Autos der geteilten Teile (Autohash der Records = bStringHash des Ordnernamens unter Cars/).
 const char* const kSharedPartDirs[] = {"WHEELS", "PLATES", "BRAKES", "EXHAUST"};
-
-// Fensterflächen: Schlüssel im Solid -> Textur bei Schadensstufe 0. CarRenderInfo 0x56a130 legt die Schlüssel an,
-// FUN_0056ca60 setzt die Werte aus den Tabellen 0x6f1b48 (WINDOW, WINDOW_DAMAGE0..2) und 0x6f1b58 (WINDOW2, ...).
-const char* const kWindowKeys[] = {"WINDOW_FRONT",     "WINDOW_REAR",        "WINDOW_LEFT_FRONT",
-                                   "WINDOW_LEFT_REAR", "WINDOW_RIGHT_FRONT", "WINDOW_RIGHT_REAR"};
-// Zweite Fenstergruppe (Einträge 0x1ff..0x213 in 0x56a130); Namen nicht aufgelöst, nur die Hashes sind belegt.
-constexpr uint32_t kWindow2Keys[] = {0x90e09671, 0x13ee21f2, 0xd689a31b, 0xb8f3415c, 0x2433df4e, 0xf95d432f};
 
 // Marker, an denen 0x56a130 Teile anhängt.
 constexpr uint32_t kExhaustMarkers[] = {marker_hash::Exhaust,      marker_hash::LeftExhaust,
@@ -191,6 +185,7 @@ public:
         place_at_markers(CarSlot::Exhaust, kExhaustMarkers, std::size(kExhaustMarkers));
         place_at_markers(CarSlot::LicensePlate, kPlateMarkers, std::size(kPlateMarkers));
         compute_bounds();
+        find_breakable_parts();
         collect_textures();
         // 0x56a130: "%s_SHADOWFE" im Frontend (Spielzustand 3), sonst "%s_SHADOWIG".
         out_.shadow_texture = string_hash(info_.name + "_SHADOWIG");
@@ -333,8 +328,6 @@ private:
             remap(string_hash(car + "_SKIN1"), string_hash(car + "_SKIN" + std::to_string(options_.traffic_skin)));
         // Motorteile: GLOBAL_SKIN1 bekommt dieselbe Haut wie <AUTO>_SKIN1 (0x580c67..0x580c73, Eintrag 0x56a6bd).
         remap(string_hash("GLOBAL_SKIN1"), mapped_texture(string_hash(car + "_SKIN1")));
-        for (const char* key : kWindowKeys) remap(string_hash(key), string_hash("WINDOW"));
-        for (uint32_t key : kWindow2Keys) remap(key, string_hash("WINDOW2"));
         remap_wheel_texture();
         // Fahrerfigur: 0x56a130 setzt für DRIVER den Wert DRIVER_MALE.
         remap(string_hash("DRIVER"), string_hash("DRIVER_MALE"));
@@ -467,7 +460,8 @@ private:
         SurfaceLook look;
         const uint32_t raw_tex =
             g.texture_slot < solid.texture_hashes.size() ? solid.texture_hashes[g.texture_slot] : 0;
-        look.texture = mapped_texture(raw_tex);
+        const std::optional<WindowPane> pane = window_pane(raw_tex);
+        look.texture = pane ? pane->texture(0) : mapped_texture(raw_tex);
         // Aufkleberflächen: je Zone eigene Belegung der Platzhalter DUMMY_DECAL1..8 (0x56c3d0). Leere Plätze bleiben
         // beim Platzhalter, der in keiner Datei steht: dort zeichnet auch das Spiel nichts.
         const int zone = car_decal_zone(static_cast<int>(slot));
@@ -526,7 +520,41 @@ private:
         p.local = local;
         p.wheel = wheel;
         for (const MeshGroup& g : s.groups) p.looks.push_back(look_for(s, g, slot));
+        add_panes(s, p);
         out_.pieces.push_back(std::move(p));
+    }
+
+    void add_panes(const Solid& s, CarPiece& p) const {
+        for (size_t i = 0; i < s.groups.size(); ++i) {
+            const size_t slot = s.groups[i].texture_slot;
+            const auto pane = slot < s.texture_hashes.size() ? window_pane(s.texture_hashes[slot]) : std::nullopt;
+            if (!pane) continue;
+            PaneLooks looks{i, pane->window, {}};
+            for (size_t stage = 0; stage < looks.stages.size(); ++stage) {
+                const uint32_t texture = pane->texture(static_cast<int>(stage));
+                const TextureAlpha alpha = texture_alpha(texture);
+                looks.stages[stage] = {texture, alpha.blend != 0, alpha.usage == 1};
+            }
+            p.panes.push_back(looks);
+        }
+    }
+
+    // 0x58d800: the first marker of each name in the body solids.
+    void find_breakable_parts() {
+        BreakablePlaces& places = out_.breakable;
+        places.bounds_min = out_.bounds_min;
+        places.bounds_max = out_.bounds_max;
+        const PartSource& source = sources_.at(info_.hash());
+        for (const uint32_t solid : marker_solids_) {
+            const auto it = source.markers.find(solid);
+            if (it == source.markers.end()) continue;
+            for (const SolidMarker& m : it->second) {
+                const std::optional<BreakablePart> part = breakable_part(m.hash);
+                if (!part) continue;
+                std::optional<Vec3>& place = places.parts.at(static_cast<size_t>(*part));
+                if (!place) place = m.position();
+            }
+        }
     }
 
     static bool placed_elsewhere(int slot) {
@@ -830,6 +858,7 @@ Mat4 CarModel::piece_world(const CarPiece& piece, const CarPose& pose) const {
 void CarModel::draw_shape(GfxDevice* device, const CarPose& pose,
                           const std::function<void(const Mat4& world)>& place) const {
     for (const Piece& piece : pieces_) {
+        if (piece.lost) continue;
         place(piece_world(piece.info, pose));
         piece.mesh->draw_shape(device, piece.info.looks);
     }
@@ -860,7 +889,8 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
     // Textur).
     for (bool translucent : {false, true})
         for (size_t i = 0; i < pieces_.size(); ++i)
-            pieces_[i].mesh->draw(device, textures, params_[i], pieces_[i].info.looks, translucent);
+            if (!pieces_[i].lost)
+                pieces_[i].mesh->draw(device, textures, params_[i], pieces_[i].info.looks, translucent);
     end_car_pass(device);
     device->restore_state(saved);
 }

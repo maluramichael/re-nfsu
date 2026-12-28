@@ -171,6 +171,9 @@ void declare_driving(re::launcher::Model& model) {
     preset(game_key(model.add("game", Kind::Check, "shift_assist", "Shift assist (drag)")).with_words("on", "off"))
         .with_help("Off: gears only go in with the clutch key pressed.")
         .in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "drag_damage", "Damage (drag)")).with_words("on", "off"))
+        .with_help("Off: the windows stay whole when a car is totaled. The race ends all the same.")
+        .in_group("Driving");
     preset(
         game_key(model.add("game", Kind::Check, "vibration", "Vibration and force feedback")).with_words("on", "off"))
         .with_help("A pad shakes, a wheel pushes back: rough road, puddles, crashes.")

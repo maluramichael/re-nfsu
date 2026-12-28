@@ -87,7 +87,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.B
 |---|---|---|
 | Audio (0x4c1b50) | Volume, Music, Speech and Movie auf den Schiebereglern 4, 5, 3 | sofort an den Mischer; Effekte, Auto und Reifen stehen nur im Hauptmenü |
 | Camera (0x4c1ca0) | Favorite Drive Camera, Jump Cameras | die Kamera wechselt schon hinter dem Menü |
-| Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control | all at once, `../module-dynamics.md`; see the notes on both below |
+| Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control, in a drag race also Damage | all at once, `../module-dynamics.md`; see the notes on both below |
 | Controller (0x4c1e80) | Vibration | `vibration` ([module-input.md](../module-input.md)). Dazu "Controller Setup" (Ergänzung, siehe unten) |
 | Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort. Customize: see below. Rearview Mirror: only with the bumper camera, at once (`../module-camera.md`) |
 | HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | all at once |
@@ -112,7 +112,7 @@ Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine
 - **Customize in the pause menu:** the original (row 0x4bf270, handler 0x4bf770) opens `PC_Customize_Graphics.fng`, "Customize Display Settings", with details of the graphics card (car and world detail, reflections, shadows, light trails). It has nothing to do with the gauges. Here the row opens the engine's own GRAPHICS list, the same as "Configure Graphics Card" in the main menu.
 - **Rangliste:** Nach 0x42e620 braucht sie die Option 0x78a3f9 und das Bit 0x200 des Spielers. Die HUD-Zeile der Pause schaltet das Spielerbit (0x4bfe70); ob die Zeile unter OPTIONS, DISPLAY im Hauptmenü die andere Option stellt, ist nicht gelesen (Annahme). Hier stellen beide Zeilen denselben Wert `hud_leader_board`.
 - **Stability Control in the pause menu:** the row handler 0x4beec0 always writes 1 (Off) to the car, whatever the row shows. That looks like a bug of the original; here the car gets the value shown.
-- **Shift Assist:** the PC version 1.4 has the row and its code, but cannot reach them: in a drag race 0x4c1dc0 only shows the row "Damage" (0x78a336), which is missing here. No key of the original works the clutch either. Here the row is shown, and the clutch has a key of its own, X (`bind_clutch`).
+- **Shift Assist:** the PC version 1.4 has the row and its code, but cannot reach them: in a drag race 0x4c1dc0 only shows the row "Damage" (0x78a336, `../module-drag.md` 5a). No key of the original works the clutch either. Here the row is shown, and the clutch has a key of its own, X (`bind_clutch`).
 - Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben fünf.
 - Das Original fragt vor Restart und Leave Race nach (`MU_PauseConfirm.fng`), hier nicht.
 - Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).

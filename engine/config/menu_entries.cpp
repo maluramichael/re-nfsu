@@ -42,6 +42,7 @@ constexpr Spec kSpecs[] = {
     {"transmission", "Game", "Transmission", Kind::Choice, "auto|manual"},
     {"stability_control", "Game", "Stability control", Kind::Toggle, nullptr},
     {"shift_assist", "Game", "Shift assist (drag)", Kind::Toggle, nullptr},
+    {"drag_damage", "Game", "Damage (drag)", Kind::Toggle, nullptr},
     {"vibration", "Game", "Vibration and force feedback", Kind::Toggle, nullptr},
     {"speed_units", "Game", "Speedometer units", Kind::Choice, "kmh|mph"},
     {"track_map", "Game", "Track map", Kind::Choice, "3d|2d|off"},

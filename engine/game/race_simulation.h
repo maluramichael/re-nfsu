@@ -203,6 +203,10 @@ public:
     float take_player_impact(size_t player = 0) { return std::exchange(player_impact_.at(player), 0.0f); }
     // Contacts of all cars since the last call, for the sparks (0x465830).
     std::vector<BodyContact> take_body_contacts() { return std::exchange(body_contacts_, {}); }
+    // Drag: hits on a racer's body since the last call, for the damage one sees. Empty in every other race.
+    std::vector<BodyHit> take_hits(size_t i) {
+        return i < hits_.size() ? std::exchange(hits_[i], {}) : std::vector<BodyHit>();
+    }
     // Wandberührung des Spielers seit dem letzten Abruf (für den Ton): ob berührt, und der größte Stoß.
     struct WallHit {
         bool touched = false;
@@ -220,6 +224,7 @@ private:
     void update_rivals();
     float resolve_walls(Vehicle& v);  // größter Wandstoß
     void collect_body_contacts();
+    void collect_hits();
     void update_drift(size_t player);
     // Catch up between the two players of a split screen race (0x429b10).
     void update_catch_up();
@@ -242,6 +247,7 @@ private:
     size_t humans_ = 1;
     std::vector<SphereContact> contacts_;
     std::vector<BodyContact> body_contacts_;
+    std::vector<std::vector<BodyHit>> hits_;  // by racer
     std::vector<RaceEvent> events_;
     float accumulator_ = 0;
     double step_ = kStep;  // Schritt dieses Bildes, in der Zeitlupe kürzer

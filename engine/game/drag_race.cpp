@@ -289,10 +289,11 @@ void DragRace::after_step(size_t i, bool racing) {
     if (c.status == 0 && v.engine_blown()) c.status = kDragBlownEngine;
 }
 
-void DragRace::impact(size_t i, float impulse) {
+void DragRace::impact(size_t i, float impulse, CrashInto into) {
     DragCar& c = cars_.at(i);
     if (c.status != 0 || impulse < kCrashImpulse) return;
     c.status = kDragTotaled;
+    c.hit_car = into == CrashInto::Car;
     vehicles_[i]->set_engine_heat(kTotaledHeat);
 }
 

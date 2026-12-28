@@ -209,6 +209,9 @@ static void aid_effects(const GameOptions& before) {
     o.stability_control = false;
     check(changed_options(before, o).stability_control && !changed_options(before, o).transmission,
           "stability control");
+    o = before;
+    o.drag_damage = false;
+    check(changed_options(before, o).damage && !changed_options(before, o).stability_control, "damage");
 }
 
 NFSU_TEST(pause_option_effects) {
@@ -503,6 +506,29 @@ NFSU_TEST_DATA(pause_menu_drag) {
               text_of(drag.player(), "OptionData_1") == "Off",
           "shift assist off");
     check(!drag_settings.options.manual_transmission, "Schaltung unverändert");
+}
+
+// 0x4c1dc0: the row "Damage" stands only in a drag race; ours has the two driving aids above it.
+NFSU_TEST_DATA(pause_menu_drag_damage) {
+    const LanguageTable language = english(game_dir);
+    for (const bool drag : {true, false}) {
+        Settings settings;
+        PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, drag);
+        press(menu, MenuKey::Down, 2);
+        press(menu, MenuKey::Accept);
+        press(menu, MenuKey::Down, 2);
+        press(menu, MenuKey::Accept);
+        check((text_of(menu.player(), "OptionNametext_3") == "Damage:") == drag, "row only in a drag race");
+        if (!drag) continue;
+        check(settings.options.drag_damage && text_of(menu.player(), "OptionData_3") == "On", "on by default");
+        press(menu, MenuKey::Down, 2);
+        press(menu, MenuKey::Right);
+        check(!settings.options.drag_damage && menu.take_effects().damage &&
+                  text_of(menu.player(), "OptionData_3") == "Off",
+              "off");
+        press(menu, MenuKey::Right);
+        check(settings.options.drag_damage && menu.take_effects().damage, "on again");
+    }
 }
 
 // 0x4be510: the row of the camera has a fourth choice in a drag race.

@@ -15,7 +15,9 @@
 #include "gfx/car_mesh.h"
 #include "gfx/gfx_device.h"
 #include "gfx/surface_look.h"
+#include "scene/car_damage.h"
 #include "scene/car_model_detail.h"
+#include "scene/car_windows.h"
 
 namespace nfsu {
 
@@ -93,6 +95,7 @@ struct CarPiece {
     int wheel =
         -1;  // 0..3 für Räder (Reihenfolge wie CarTypeInfo: vorn links, vorn rechts, hinten rechts, hinten links)
     std::vector<SurfaceLook> looks;
+    std::vector<PaneLooks> panes;
 };
 
 // Befestigung eines Rads am Auto (CarTypeInfo und Render 0x56dc30, Schleife ab 0x56e8xx).
@@ -132,6 +135,7 @@ struct CarAssembly {
     uint32_t shadow_texture = 0;  // <AUTO>_SHADOWIG (Rennen) bzw. _SHADOWFE (Frontend), 0x56a130
     uint32_t shadow_texture_front_end = 0;
     CarNeon neon;
+    BreakablePlaces breakable;  // for CarDamage
 };
 
 // Baut ein Serienauto aus der Teile-Datenbank. Wirft bei unbekanntem Auto oder Lack-/Felgennamen.
@@ -191,6 +195,9 @@ public:
     // Only the opaque triangles, with the pipeline that is bound. Calls place with the world matrix of every part.
     void draw_shape(GfxDevice* device, const CarPose& pose, const std::function<void(const Mat4& world)>& place) const;
 
+    // Broken panes, lost mirrors and plates (car_windows.cpp).
+    void set_damage(const DamageStages& damage);
+
     const std::string& car() const { return car_; }
     float ground_offset() const { return ground_offset_; }
 
@@ -198,6 +205,7 @@ private:
     struct Piece {
         const CarMesh* mesh;
         CarPiece info;
+        bool lost = false;  // broken off, not drawn
     };
     Mat4 piece_world(const CarPiece& piece, const CarPose& pose) const;
     void draw_shadow(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
@@ -213,6 +221,7 @@ private:
     std::array<CarWheelMount, 4> wheel_mounts_{};
     std::vector<std::unique_ptr<CarMesh>> meshes_;
     std::vector<Piece> pieces_;
+    DamageStages damage_;
     mutable std::vector<CarDrawParams> params_;
 };
 

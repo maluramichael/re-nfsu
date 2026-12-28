@@ -1855,6 +1855,7 @@ float Vehicle::collision_term(Vec3 r, Vec3 n) const {
 void Vehicle::apply_collision_impulse(Vec3 r, Vec3 impulse) {
     impulse = impulse * (collision_inv_mass() / body_.inv_mass);
     const float il = length(impulse);
+    hits_.add({to_body(body_.pos + r - position()), il});
     if (il > kImpulseClamp) impulse = impulse * (kImpulseClamp / il);
     Vec3 ang = cross(r, impulse);
     const float al = length(ang);

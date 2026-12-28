@@ -143,6 +143,12 @@ public:
         contacts_.count = 0;
         return c;
     }
+    // Impulses on this car since the last call, for the damage one sees (scene/car_damage).
+    BodyHits take_hits() {
+        const BodyHits h = hits_;
+        hits_.count = 0;
+        return h;
+    }
 
     // Zustand
     Vec3 position() const;  // Modellursprung in der Welt
@@ -423,6 +429,7 @@ private:
     float engine_torque_ = 0;
     int wheels_on_ground_ = 0;
     BodyContacts contacts_;
+    BodyHits hits_;
     float bottom_out_total_ = 0;  // only read by the effects, never by the physics
     float forward_speed_ = 0;
     PerformanceMeasure measure_;

@@ -305,7 +305,7 @@ void RaceSimulation::step_traffic(bool running) {
         float j = 0;
         if (!traffic_->collide(*racers_[i].vehicle, &j)) continue;
         ++traffic_contacts_;
-        if (drag_ && running && can_crash(i)) drag_->impact(i, j);
+        if (drag_ && running && can_crash(i)) drag_->impact(i, j, CrashInto::Car);
         if (human(i)) {
             player_impact_[i] = (std::max)(player_impact_[i], j);
             if (i == 0) step_traffic_hit_ = (std::max)(step_traffic_hit_, j);
@@ -484,7 +484,7 @@ void RaceSimulation::physics_step(bool running) {
         }
         if (drag_) {
             const bool racing = running && can_crash(i);
-            if (racing) drag_->impact(i, wall);
+            if (racing) drag_->impact(i, wall, CrashInto::Wall);
             drag_->after_step(i, racing);
         }
     }
@@ -496,8 +496,8 @@ void RaceSimulation::physics_step(bool running) {
                 !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
                 if (drag_ && running) {
-                    if (can_crash(i)) drag_->impact(i, j);
-                    if (can_crash(k)) drag_->impact(k, j);
+                    if (can_crash(i)) drag_->impact(i, j, CrashInto::Car);
+                    if (can_crash(k)) drag_->impact(k, j, CrashInto::Car);
                 }
                 if (i == 0 && racers_[k].remote) racers_[k].remote->bumped(j);
                 for (const size_t p : {i, k}) {
@@ -523,7 +523,17 @@ void RaceSimulation::collect_body_contacts() {
             body_contacts_.push_back(c.list[static_cast<size_t>(i)]);
     };
     for (const SimRacer& r : racers_) take(*r.vehicle);
+    if (drag_) collect_hits();
     for (size_t k = 0; traffic_ && k < traffic_->size(); ++k) take(*traffic_->car(k).vehicle);
+}
+
+void RaceSimulation::collect_hits() {
+    hits_.resize(racers_.size());
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        const BodyHits h = racers_[i].vehicle->take_hits();
+        for (int k = 0; k < h.count && hits_[i].size() < kKeptContacts; ++k)
+            hits_[i].push_back(h.list[static_cast<size_t>(k)]);
+    }
 }
 
 // Ein Bild der Drift-Wertung mit dem Stand des Spielers (game/drift_scoring.h).

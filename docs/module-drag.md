@@ -17,6 +17,7 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 | `engine/game/drag_path.{h,cpp}` | search for the way of an opponent: walls, traffic, rivals, over several lane changes |
 | `engine/game/traffic_forecast.cpp` | where a traffic car will be in the next seconds, also on its way across the road |
 | `engine/assets/drag_camera_keys.{h,cpp}`, `engine/scene/drag_camera.{h,cpp}` | cameras of the track (chunk 0x3b200), an option |
+| `engine/scene/car_damage.{h,cpp}`, `car_windows.{h,cpp}`, `app/race_damage.cpp` | broken parts of a totaled car, the option "Damage" |
 | `engine/hud/hud_drag.cpp` | Schaltlicht, Schaltmeldung, Motorhitze, Nadel über `drag_HUD_test.fng`, track line (an option) |
 | `app/race_mode.cpp` | Handschaltung und HUD-Werte |
 | `engine/frontend/race_results.cpp`, `post_race_screens.cpp` | Rangliste, danach Statistik (`PostRaceStats.fng`) |
@@ -25,7 +26,8 @@ Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_sh
 `tests/test_drag_race.cpp` (`drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_ai_setups`,
 `drag_career_pilot`, `drag_way_around_obstacles`), `tests/test_traffic_race.cpp` (`traffic_drag_race`,
 `traffic_drag_crossing`), `tests/test_drag_camera.cpp`, `tests/test_drag_hud.cpp` (`drag_hud_model`, `drag_track_line`,
-`drag_track_line_cars`), `tests/test_pause_results.cpp` (`pause_menu_drag_cameras`).
+`drag_track_line_cars`), `tests/test_pause_results.cpp` (`pause_menu_drag_cameras`,
+`pause_menu_drag_damage`), `tests/test_car_damage.cpp`.
 
 ## Spezifikation
 
@@ -42,6 +44,7 @@ Globale Variablen stehen mit der Abbild-Adresse, die Ghidra-Adresse in Klammern.
 |---|---|---|
 | 0x78a334 | 0x78a344 | Dragrennen (Karriere und Schnellrennen), V 0x42fdac |
 | 0x7361a0 | 0x7361a8 | Dragrennen, zweiter Schalter, V 0x42fdb8 (I: online) |
+| 0x78a326 | 0x78a336 | option "Damage", V 0x4bedb0 |
 | 0x78a3ec | 0x78a3fc | Schwierigkeit 0..2, V 0x476d97 |
 | 0x78a377 + 0x38 p | 0x78a387 + 0x38 p | Getriebe je Spieler (0 Automatik, 1 Hand), V 0x460324, 0x4b56ac |
 | 0x777b3c | 0x777b4c | Hauptmenü (1 Karriere, 2 Schnellrennen), V 0x476d8f |
@@ -184,6 +187,34 @@ sind das 0.909, bei 1.0 null. Von 0 bis zum Schaden sind es gut 3.7 s an der Red
   0x680ac597 als `%d/%d`, "PERFECT SHIFT %" 0x50b14e9. Gezählt wird jede Hochschaltung, perfekt heißt q > 0.5
   (V 0x433d45).
 
+### 5a. Damage (V)
+
+Addresses as Ghidra shows them. In a drag race the category Car of the pause menu (0x4c1dc0) has one row, "Damage"
+(0x574dd47c). Its handler 0x4bedb0 flips the flag 0x78a336, redraws the damage of every car at once and saves the choice
+in 0x75896c, from where every race setup takes it (0x4b4a5f, 0x4b5640). The flag only changes how cars look: "Totaled!"
+comes with both values.
+
+- **The car takes hits.** Each racer has a damage object (car+0x868, 0x58d750) with 32 sectors around its outline, level
+  0 to 1. Every impulse on the body (0x46a260, after the limit for light cars) goes to 0x58d930 with its point: amount =
+  impulse * 0.013, nothing below 0.05 or with the flag off. The sector of the point gets the whole amount, the four on
+  each side half of the one before. A hit below 0.2 never takes a part to its next stage (0x58da60).
+- **Sector of a point** (0x58d420): the two diagonals of the box around the car part front, right, rear and left, each
+  side has eight sectors.
+- **Parts** (table 0x6f0404): mirrors, plates, lights, windows and radiator belong to the sector of their marker in the
+  solids (0x58d800). A part shows stage 1, 2 or 3 from level 0.25 / 0.5 / 0.75 on, headlights from 0.25 / 0.35 / 0.5,
+  tail lights from 0.25 / 0.45 / 0.65. A car without the marker keeps the part: SUPRA and PEUGOT have none for mirrors
+  and windows (F), and no car has one for the front plate (F).
+- **What one sees** (0x58db20): the panes change to WINDOW_DAMAGE0..2 and WINDOW2_DAMAGE0..2 (0x56ca60). Mirrors and the
+  rear plate are not drawn from stage 2 on (0x56f4eb, 0x56f8a7). Each new stage throws glass, strength 0.1, 0.4 or 1
+  (0x569a00, groups CARFX_BREAK_*). The game files have such emitters only for lights and windows (F). Hardly any shard passes the
+  alpha test of our particle renderer (texture XETT_GLASSB, reference 0xaa of 0x40f3d0). Whether the original shows them
+  is open (U).
+- **When:** only once the car is totaled (0x465d00). If it hit another car and belongs to a human, all sectors go to 1
+  and everything breaks (0x466309 -> 0x58dbe0). At a wall, and for the opponents, only the parts near the hit break. A car
+  that is put back on the road is repaired, a totaled one is not (0x42ddc0).
+- **No effect on driving:** 0x477cd9 lowers the limit of the top speed by up to 3 percent, but that limit is 0 for every
+  car (`module-dynamics.md`). Smoke of engine and radiator (0x428d5f) has no emitters in the game files (F).
+
 ### 6. Gegner (V, soweit nachgebaut)
 
 Gasgrenze 0.93 / 0.97 / 1.0 je Schwierigkeit (0x6b7c20), ab Hitze 0.7 kein Gas und kein Nitro (0x45ffb0).
@@ -252,6 +283,8 @@ have the same nine keys, the other tracks an empty chunk.
   check against walls (+7).
 - **Track line** is an option, off as in the original: `drag_track_line`. Place, the plain thin line and the markers are
   our own: the player left of it, the others right of it, by their progress from start to finish.
+- **Damage** (`drag_damage`): the pause menu keeps Shift Assist and Stability Control above the row, the original has only
+  "Damage" there. That it is on by default is a guess, the start value was not found.
 - **Hitze** bleibt über ein Zurücksetzen erhalten (im Spiel offen). Beim Zurücksetzen kommt das Auto auf seine Spur.
 - Die Faktoren der Karriere hängen nur an "Karriere ja oder nein"; EventDesc +0x148 (Gasgrenze 0.93 auf vier Events)
   wird nicht gelesen.

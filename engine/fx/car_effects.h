@@ -101,6 +101,9 @@ public:
     // surface (the velocity of the faster body). The emitters stand upright at the contact point (0x598260).
     void contact(const BodyContact& c);
 
+    // 0x58db99: glass of a part that breaks. frame: axes of the car at the marker of the part, velocity: of the car.
+    void break_glass(const std::string& group, const Mat4& frame, Vec3 velocity, float strength);
+
     // Für Tests und Anzeige: Qualmstärke je Rad aus dem letzten update (car+0x3a4+i*4).
     float skid_level(int car_id, int wheel) const;
 
@@ -118,6 +121,7 @@ private:
     ParticleSystem& system_;
     // Tabelle 0x734460: je Zeile und Oberfläche die Emitter der Definitionen mit diesem Gruppennamen.
     std::vector<std::vector<Emitter>> surface_lists_;
+    std::vector<Emitter> glass_;  // of all groups CARFX_BREAK_*
     std::vector<std::unique_ptr<CarState>> cars_;
 };
 

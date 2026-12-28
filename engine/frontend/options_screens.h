@@ -104,6 +104,7 @@ private:
         StabilityControl,
         Vibration,
         ShiftAssist,
+        Damage,
         ControllerSetup,
         SecondControllerSetup,
         TrackMap,

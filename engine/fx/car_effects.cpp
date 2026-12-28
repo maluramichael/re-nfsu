@@ -300,6 +300,8 @@ CarEffects::CarEffects(const std::vector<ParticleEmitterDef>& defs, ParticleSyst
                     list.push_back(e);
                 }
         }
+    for (const ParticleEmitterDef& d : defs_)
+        if (d.group.rfind("CARFX_BREAK_", 0) == 0) glass_.emplace_back().def = &d;
 }
 
 CarEffects::~CarEffects() = default;
@@ -443,6 +445,15 @@ void CarEffects::update(const CarFxInput& car, float dt) {
             emit(CarFx::Nitro, car, car.gear * kBackfirePerGear, 1, -1, nullptr);
             st.backfire_armed = false;
         }
+    }
+}
+
+void CarEffects::break_glass(const std::string& group, const Mat4& frame, Vec3 velocity, float strength) {
+    for (Emitter& e : glass_) {
+        if (e.def->group != group) continue;
+        e.transform = frame;
+        e.velocity = velocity;
+        system_.emit(e, -strength, 0);
     }
 }
 

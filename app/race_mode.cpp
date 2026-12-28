@@ -146,6 +146,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         if (first && !parts.empty())
             log_line("Rennen: Spielerauto mit %u Optikteilen aus der Garage", unsigned(parts.size()));
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
+        if (sim_->drag()) damage_.emplace_back(assembly.breakable);
         std::vector<uint32_t> solids;
         solids.reserve(assembly.pieces.size());
         for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
@@ -315,6 +316,7 @@ void RaceSession::log_events() {
             case RaceEventType::Reset:
                 log_line("Rennen: %s zurückgesetzt auf (%.1f, %.1f, %.1f)", who, e.pose.position.x, e.pose.position.y,
                          e.pose.position.z);
+                if (e.racer >= 0 && size_t(e.racer) < damage_.size()) damage_[size_t(e.racer)].repair();
                 if (e.racer >= 0 && size_t(e.racer) < players_) {
                     views_[size_t(e.racer)].chase->cut();
                     views_[size_t(e.racer)].fx->camera_cut();
@@ -474,6 +476,7 @@ void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
             if (changed.hud) view.hud->set_options(o);
         }
     }
+    if (changed.damage) update_damage();  // 0x4bedb0 redraws the cars behind the menu
     if (changed.stability_control) sim_->set_stability_control(o.stability_control || computer_drives_);
     if (changed.bindings) {
         add_input_sources();
@@ -606,6 +609,7 @@ void RaceSession::update(float dt) {
         views_[p].fx->update(game_dt, fx_cars_, views_[p].chase->eye(), views_[p].chase->view());
         for (const BodyContact& c : contacts) views_[p].fx->contact(c);
     }
+    update_damage();
 
     fill_sound_input(sound_, *sim_, car_impact);
     const audio::EngineView view =

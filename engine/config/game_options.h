@@ -35,6 +35,9 @@ struct GameOptions {
     // Car "Stability Control" [0x758964] and, in drag, "Shift Assist" (0x4be9a0): on is how the car drives by default.
     bool stability_control = true;
     bool shift_assist = true;
+    // Car "Damage" in the pause menu of a drag race [0x78a336]: glass that breaks when a car is totaled. On by default
+    // is a guess, the start value of the original was not found.
+    bool drag_damage = true;
     // Controller "Vibration": vibration of a pad and force feedback of a wheel.
     bool vibration = true;
     bool speed_in_mph = false;

@@ -69,6 +69,7 @@ private:
     void start_net_race();
     float update_net_race(const VehicleControls& controls, float dt);
     float step_race(float dt);
+    void update_damage();            // of the cars in a drag race, race_damage.cpp
     void update_feedback(float dt);  // wheel and pad of each player, race_feedback.cpp
     void update_status(float dt);
     void update_hud(float dt);
@@ -126,6 +127,7 @@ private:
     std::unique_ptr<RaceSimulation> sim_;
     std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
+    std::vector<CarDamage> damage_;                  // the same order, only in a drag race
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
     RearViewMirror mirror_;                          // one player only

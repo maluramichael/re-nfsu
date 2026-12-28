@@ -89,6 +89,8 @@ public:
 
     // Sparks of one contact (0x465830), only within 50 m of the camera. Call after update().
     void contact(const BodyContact& c);
+    // Glass of a part that breaks at a place of this car (car space), group: CARFX_BREAK_*. Call after update().
+    void break_glass(const std::string& group, const Vehicle& car, Vec3 place, float strength);
 
     bool begin_scene(uint32_t clear_argb);
     void after_world();

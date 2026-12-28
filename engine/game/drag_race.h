@@ -28,11 +28,14 @@ constexpr int kDragTotaled = 7;      // "Totaled!", Hash 0xe1279c38
 constexpr uint32_t kBlownEngineLabel = 0xa4c878f6;
 constexpr uint32_t kTotaledLabel = 0xe1279c38;
 
+enum class CrashInto { Wall, Car };
+
 struct DragCar {
     float lane = 0;         // Zielspur als Querablage zur Route
     int held = 0;           // gehaltene Spurtaste: -1 links, +1 rechts, 0 keine
     float origin = 0;       // Spur beim Tastendruck
     int status = 0;         // 0 fährt, kDragBlownEngine, kDragTotaled
+    bool hit_car = false;   // totaled by another car, not by a wall
     int shifts = 0;         // Hochschaltungen (UpdateLapCounts 0x433d45)
     int perfect = 0;        // davon mit Güte über 0.5
     uint32_t message = 0;   // Sprachtext der letzten Schaltmeldung
@@ -73,7 +76,7 @@ public:
     // Nach dem Physikschritt: Schaltzähler, Höchsttempo, Motorschaden.
     void after_step(size_t i, bool racing);
     // Stoß auf ein Auto (Wand oder Auto): ab 35 Totalschaden (0x465d00).
-    void impact(size_t i, float impulse);
+    void impact(size_t i, float impulse, CrashInto into);
 
     const DragCar& car(size_t i) const { return cars_.at(i); }
     void set_shifts(size_t i, const DragShifts& s) {

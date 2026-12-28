@@ -364,7 +364,8 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             else
                 r.push_back(choice(0x30003d27, text(language, o.manual_transmission ? 0x1b3a2485 : 0x61cb0720),
                                    Setting::Transmission));
-            r.push_back(toggle(0x15aa8262, o.stability_control, Setting::StabilityControl));  // 0x4d0180
+            r.push_back(toggle(0x15aa8262, o.stability_control, Setting::StabilityControl));      // 0x4d0180
+            if (race_ && drag_) r.push_back(toggle(0x574dd47c, o.drag_damage, Setting::Damage));  // 0x4bedb0
             break;
         case OptionsCategory::Controller:
             // Das Original zeigt im Pausemenü nur "Vibration"; die Tastenbelegung dort ist eine Ergänzung.
@@ -462,6 +463,9 @@ void OptionsScreens::change(const Row& row, int step) {
             break;
         case Setting::ShiftAssist:
             o.shift_assist = !o.shift_assist;
+            break;
+        case Setting::Damage:
+            o.drag_damage = !o.drag_damage;
             break;
         case Setting::Vibration:
             o.vibration = !o.vibration;

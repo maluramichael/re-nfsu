@@ -213,6 +213,14 @@ void RaceEffects::contact(const BodyContact& c) {
     if (options_.particles && x * x + y * y < kSparkDistance * kSparkDistance) car_fx_->contact(c);
 }
 
+void RaceEffects::break_glass(const std::string& group, const Vehicle& car, Vec3 place, float strength) {
+    if (!options_.particles) return;
+    Mat4 frame = car.world_matrix();
+    const Vec3 at = car.position() + car.forward() * place.x + car.left() * place.y + car.up() * place.z;
+    frame.m[3][0] = at.x, frame.m[3][1] = at.y, frame.m[3][2] = at.z;
+    car_fx_->break_glass(group, frame, car.velocity(), strength);
+}
+
 void RaceEffects::replace_view(Vec3 eye, const Mat4& view) {
     blur_ = blur_before_;
     post_.reset_light_streaks();
