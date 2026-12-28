@@ -381,6 +381,30 @@ NFSU_TEST_DATA(vehicle_ground) {
     }
 }
 
+NFSU_TEST_DATA(vehicle_wall_no_climb) {
+    // Full throttle into a wall at x = 30, head on and at an angle: the friction of the wall does not lift the car.
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    const FlatGround flat;
+    for (const float heading : {0.0f, 0.4f, 0.8f, 1.2f}) {
+        Vehicle v(rx7, flat);
+        v.reset({0, 0, 0}, heading);
+        const float rest = v.position().z;
+        VehicleControls c;
+        c.throttle = 1;
+        float rise = 0;
+        int hits = 0;
+        for (int i = 0; i < 600; ++i) {
+            v.step(c, kDt);
+            const float reach =
+                0.5f * (rx7.dimensions.x * std::fabs(v.forward().x) + rx7.dimensions.y * std::fabs(v.forward().y));
+            const float depth = v.position().x + reach - 30;
+            if (depth > 0) v.resolve_contact({-1, 0, 0}, depth), ++hits;
+            rise = (std::max)(rise, v.position().z - rest);
+        }
+        check(hits > 0 && rise < 0.3f, fmt("heading %.1f rad: rises %.3f m, %.0f contacts", heading, rise, hits));
+    }
+}
+
 NFSU_TEST_DATA(chase_camera_follow) {
     FlatGround ground;
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");

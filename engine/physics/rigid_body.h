@@ -16,7 +16,7 @@ inline constexpr float kRestDampLinear = 8.0f;        // 0x6b5b74
 inline constexpr float kRestDampAngular = 2.0f;       // 0x6b5b78
 inline constexpr float kMaxSpeed = 200.0f;            // 0x6f0904
 inline constexpr float kMaxSpin = 250.0f;             // 0x6b5b88
-inline constexpr float kVerticalScale = 0.25f;        // 0x6b7268, upward part of an impulse against the ground
+inline constexpr float kVerticalScale = 0.25f;        // 0x6b7268, upward part on a car from a prop at a wall
 
 // The larger value of the two bodies counts (0x46bae0).
 struct ContactMaterial {

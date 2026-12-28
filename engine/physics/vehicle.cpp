@@ -1786,7 +1786,8 @@ Mat4 Vehicle::wheel_matrix(int i) const {
 //   1/m + n·((I⁻¹(r×n))×r) (CarCollisionBody 0x46a080: 1/m höchstens 1/1.85 (0x6b727c), 0x46a0c0: I⁻¹ mal 0.4
 //   (0x6b7280); Streckenpolygon 0), mindestens 0.3 / größtes 1/m (0x70009c). Reibung max(0.3, 0.3) (0x466910 ->
 //   0x6cc7b4) mal j gegen die Gleitrichtung, unter 1 m/s Gleiten (0x7000a8) anteilig, unter 1e-5 (0x6ccb7c) keine.
-//   Gegen Streckenpolygone (Typ 1) senkrechter Anteil mal 0.25 (0x6b7268), nicht nach unten.
+//   Against a track polygon the whole impulse counts, the factor 0x6b7268 is for a prop at a wall only
+//   (vehicle_props.cpp, docs/module-dynamics.md).
 //   Nicht nachgebaut: Sonderfall Reibung 0.1 (0x46c09b), Wiederholung über mehrere Kontaktpunkte, Streifen (nur
 //   gegen Körpertyp 3, 0x46c620).
 namespace {
@@ -1896,8 +1897,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, uint
     const float vn = dot(vp, n);
     float j = 0;
     if (vn < 0) {
-        Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, kCarMaterial);
-        impulse.z = std::max(impulse.z * kVerticalScale, 0.0f);
+        const Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, kCarMaterial);
         j = length(impulse);
         BodyContact contact;
         contact.point = body_.pos + r;
@@ -1913,8 +1913,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, uint
 }
 
 // Car against car: the hulls of both (hull_overlap), each moved half the way apart, contact point = mean of the
-// vertices inside the other body. The impulse between two CarCollisionBody is the one above without the vertical
-// factor, which counts against track polygons only.
+// vertices inside the other body. The impulse between two CarCollisionBody is the one above.
 bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     if (impulse_out) *impulse_out = 0;
     const Vec3 apart = b.body_.pos - a.body_.pos;
