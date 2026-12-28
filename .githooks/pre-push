@@ -19,7 +19,7 @@
 #    code/08-pruefungen.md). clang-tidy nur über die geänderten .cpp.
 #    RE_CHECK_SKIP=1 git push überspringt 5 und 6, nur wenn der Rechner gerade nicht bauen darf; die CI prüft 5
 #    trotzdem, 6 nicht (sauber.py läuft nur hier, Entscheidung vom 08.12.2026).
-# On Windows check.py runs only format and the lint of the changed files here. The builds and the tests with
+# On Windows check.py runs only format, the lint of the changed files and the release build (v141_xp) here. The tests with
 # AddressSanitizer run on GitHub after the push (build.yml: check.py --full), a release is built only after them.
 # The whole check by hand: uv run --no-project python -I tools/check.py
 rules="$(cd "$(dirname "$0")" && pwd)/re-history"
@@ -59,7 +59,10 @@ if [ -f tools/check.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
     if [ $windows = 1 ]; then
-      uv run --no-project python -I tools/check.py --only format,tidy < /dev/null >&2 || { echo "pre-push: tools/check.py fehlgeschlagen" >&2; exit 1; }
+      steps=format,tidy
+      # The hook comes from the main work tree: a branch from before NFS-6925 has no step xp yet.
+      if grep -q '^STEPS = .*"xp"' tools/check.py; then steps=$steps,xp; fi
+      uv run --no-project python -I tools/check.py --only $steps < /dev/null >&2 || { echo "pre-push: tools/check.py fehlgeschlagen" >&2; exit 1; }
       if [ -f tools/sauber.py ]; then
         uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
       fi

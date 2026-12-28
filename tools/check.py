@@ -1,11 +1,13 @@
-"""Checks our own C++ code on Windows: format, lint, tests with AddressSanitizer, leaks, Linux build in WSL.
+"""Checks our own C++ code on Windows: format, lint, release build, tests with AddressSanitizer, leaks, Linux build in WSL.
 
-    uv run --no-project python -I tools/check.py                 format (all), lint (changed), tests with ASan without game data, linux
-    uv run --no-project python -I tools/check.py --full          also leaks and the tests with game data, if there is any (CI)
+    uv run --no-project python -I tools/check.py                 format (all), lint (changed), xp, tests with ASan without game data, linux
+    uv run --no-project python -I tools/check.py --full          also leaks and the tests with game data, if there is any, but not xp (CI)
     uv run --no-project python -I tools/check.py --fix           formats all files
     uv run --no-project python -I tools/check.py --only format,tidy [--all]   single steps; --all: lint over all files
     --base <ref>   what "changed" is compared with (default: the last pushed state of the branch, else origin/master)
 
+Step xp compiles with v141_xp like tools/build.py, because that compiler reports warnings (errors here) that v143 and
+clang do not know. It runs beside the other steps. CI leaves it out of --full: build.yml makes the release build anyway.
 On macOS and Linux it hands over to tools/check.sh (--fix, --all). Step linux builds the repo in WSL with clang, as
 .github/workflows/platforms.yml does. All tools come from Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 with
 ASan), none from the PATH, so the same versions run here and on GitHub. Check builds are in .local/build-check.
@@ -13,6 +15,7 @@ ASan), none from the PATH, so the same versions run here and on GitHub. Check bu
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -24,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build
 import check_recomp
 import check_unused_parameters
 import machine
@@ -38,8 +42,10 @@ BACKGROUND_ENV = "NFSU_BACKGROUND"
 TIDY_SKIP = "third_party"
 
 TIDY_TARGETS = ("nfsu_shaders",)  # generated headers that clang-tidy reads
-STEPS = ("format", "tidy", "asan", "leak", "linux")
+STEPS = ("format", "tidy", "xp", "asan", "leak", "linux")
 JOBS = 4
+XP_JOBS = 8  # compilers at once in step xp
+XP_LIMIT_S = 2700  # with the wait for a build slot
 TEST_MEM_MB = 3072  # per test process (job object, re/mem_limit.h); only a smaller value from outside stays
 DISTRO = "Ubuntu-24.04"
 
@@ -186,6 +192,16 @@ class Check:
             print(*findings, sep="\n")
             sys.exit(f"clang-tidy has findings in {len(findings)} files")
 
+    def xp(self) -> None:
+        """The release build in a folder of its own, so that it stays warm and never touches .local/build."""
+        if not any(self.vs.glob("MSBuild/Microsoft/VC/v150/Platforms/Win32/PlatformToolsets/v141_xp")):
+            print("no toolset v141_xp (docs/building.md), release build not checked: GitHub builds it after the push")
+            return
+        begin = time.monotonic()
+        os.environ["CL"] = f"/MP{XP_JOBS}"  # cl.exe reads it, the project files stay those of the release
+        build.compile_release(REPO / ".local/build-check/xp")
+        print(f"release build (v141_xp): {time.monotonic() - begin:.0f} s")
+
     def tests(self, mode: str) -> None:
         folder = self.configure(mode)
         with machine.build_slot():
@@ -252,6 +268,27 @@ def distributions() -> set[str]:
     return names
 
 
+@contextlib.contextmanager
+def beside(step: str):
+    """Runs a step in a process of its own while the block runs. Its output comes in one piece at the end."""
+    log = REPO / f".local/build-check/{step}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("wb") as out:
+        process = subprocess.Popen([sys.executable, "-I", __file__, "--only", step], cwd=REPO, stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=subprocess.STDOUT)
+    try:
+        yield
+        code = process.wait(XP_LIMIT_S)
+    except subprocess.TimeoutExpired:
+        sys.exit(f"{step} did not finish within {XP_LIMIT_S // 60} minutes, log: {log}")
+    finally:
+        if process.poll() is None:
+            subprocess.run(["taskkill", "/t", "/f", "/pid", str(process.pid)], capture_output=True)
+    print(log.read_text(encoding="utf-8", errors="replace"), end="")
+    if code:
+        sys.exit(f"check: {step} failed")
+
+
 def wsl(seconds: int, *arguments: str) -> int | None:
     """Exit code, None after the time limit: a hung WSL must not hold a push for ever."""
     process = subprocess.Popen(["wsl.exe", *arguments])
@@ -275,7 +312,7 @@ def options(argv: list[str] | None = None) -> argparse.Namespace:
     elif o.only:
         o.steps = o.only.split(",")
     else:
-        o.steps = [step for step in STEPS if o.full or step != "leak"]
+        o.steps = [step for step in STEPS if step != ("xp" if o.full else "leak")]
     if unknown := set(o.steps) - set(STEPS):
         p.error(f"unknown step {', '.join(sorted(unknown))} ({', '.join(STEPS)})")
     return o
@@ -295,6 +332,16 @@ def main() -> None:
     limit = os.environ.get("NFSU_TEST_MEM_MB", "")
     if not limit.isdigit() or not 0 < int(limit) <= TEST_MEM_MB:
         os.environ["NFSU_TEST_MEM_MB"] = str(TEST_MEM_MB)
+    if "xp" in o.steps and len(o.steps) > 1:
+        o.steps.remove("xp")
+        with beside("xp"):
+            run_steps(o)
+    else:
+        run_steps(o)
+    print("check: all good")
+
+
+def run_steps(o: argparse.Namespace) -> None:
     check = Check(o)
     for step in o.steps:
         print(f"== check: {step}")
@@ -302,7 +349,6 @@ def main() -> None:
             check.tests(step)
         else:
             getattr(check, step)()
-    print("check: all good")
 
 
 if __name__ == "__main__":

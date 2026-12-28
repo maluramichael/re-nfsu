@@ -23,6 +23,18 @@ BUILT = ("app/Release/nfsu.exe", "launcher/Release/re-nfsu-launcher.exe", "setup
          "tests/Release/nfsu_test.exe")
 
 
+def compile_release(build: Path, version: str = "") -> None:
+    """The release build (v141_xp, Win32) in a folder of its own; tools/check.py uses it before a push too."""
+    configure = [] if (build / "nfsu.sln").is_file() else ["-G", "Visual Studio 17 2022", "-A", "Win32", "-T", "v141_xp"]
+    if version:
+        configure.append(f"-DNFSU_VERSION={version}")
+    if configure:
+        run("cmake", "-S", REPO, "-B", build, *configure, failure="CMake configuration failed")
+    with machine.build_slot():
+        run("cmake", "--build", build, "--config", "Release", "--", "/nologo", "/v:minimal", "/p:XPDeprecationWarning=false",
+            failure="build failed")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--no-test", action="store_true")
@@ -38,14 +50,7 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     build, bin_ = REPO / ".local/build", REPO / ".local/bin"
-    configure = [] if (build / "CMakeCache.txt").is_file() else ["-G", "Visual Studio 17 2022", "-A", "Win32", "-T", "v141_xp"]
-    if o.version:
-        configure.append(f"-DNFSU_VERSION={o.version}")
-    if configure:
-        run("cmake", "-S", REPO, "-B", build, *configure, failure="CMake configuration failed")
-    with machine.build_slot():
-        run("cmake", "--build", build, "--config", "Release", "--", "/nologo", "/v:minimal", "/p:XPDeprecationWarning=false",
-            failure="build failed")
+    compile_release(build, o.version or "")
     bin_.mkdir(parents=True, exist_ok=True)
     for exe in BUILT:
         shutil.copy2(build / exe, bin_)

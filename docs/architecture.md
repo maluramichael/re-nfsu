@@ -112,14 +112,15 @@ Unattended runs never take focus, never go fullscreen and make no sound (`core/b
 |---|---|
 | `format` | clang-format over all own code without changing it (`.clang-format`), the fixed anvil tag, and parameters that `if constexpr` leaves unused (`tools/check_unused_parameters.py`) |
 | `tidy` | clang-tidy (`.clang-tidy`: bugs and performance, no style) over the changed `.cpp` files, `-All` for every file |
+| `xp` | the release build (`v141_xp`, like `tools/build.py`) in `.local/build-check/xp`. It runs beside the other steps. Without the toolset it only says so |
 | `asan` | the tests under AddressSanitizer |
 | `leak` | a debug build where every test case runs twice; memory left over by the second run is a failure. Test cases must be repeatable |
 
-Without arguments it runs `format`, `tidy` and `asan`; `-Only <steps>` picks steps. The tests run without game data unless `-Full` is given, which also adds `leak`. Each test process is limited to 3 GB (`NFSU_TEST_MEM_MB`). A false positive of the linter gets a `NOLINTNEXTLINE(check): reason` at the place.
+Without arguments it runs `format`, `tidy`, `xp`, `asan` and `linux`; `--only <steps>` picks steps. The tests run without game data unless `--full` is given, which also adds `leak` and leaves out `xp`. Each test process is limited to 3 GB (`NFSU_TEST_MEM_MB`). A false positive of the linter gets a `NOLINTNEXTLINE(check): reason` at the place.
 
-The pre-push hook runs the default steps, CI runs `-Full` without game data. A run in which no test case ran fails.
+CI runs `--full` without game data and then makes the release build itself. A run in which no test case ran fails.
 
-On Windows the hook runs only `format` and `tidy` and compiles nothing. Unused parameters (MSVC C4100, an error in the release build) are therefore found by clang-tidy (`clang-diagnostic-unused-parameter`), on the Mac by the build. A parameter that only one branch of `if constexpr` uses is reported by v141_xp alone: v143 and clang accept it, so `tools/check_unused_parameters.py` reads the text on both systems. Other warnings that only v141_xp has still show up first in the release build of the CI, as no check before a push uses that compiler.
+On Windows the hook runs only `format`, `tidy` and `xp`, so warnings that only v141_xp reports (C4307, for example) stop the push. A push from macOS or Linux has no such compiler. Unused parameters (MSVC C4100, an error in the release build) are therefore found by clang-tidy (`clang-diagnostic-unused-parameter`), on the Mac by the build. A parameter that only one branch of `if constexpr` uses is reported by v141_xp alone: v143 and clang accept it, so `tools/check_unused_parameters.py` reads the text on both systems. Other warnings that only v141_xp has show up after a push from there, in the release build of the CI.
 
 A test case that gets no Direct3D 9 device (`D3DERR_NOTAVAILABLE` or `D3DERR_DEVICELOST` from `CreateDevice`, for example while the screen sleeps) is reported as skipped, not as passed: `tests/no_device.h` moves it to `skipped` in `test-results.json`, so `tools/progress.py` does not record the run. `nfsu_validate` ends with exit code 77 in that case. Every other device error stays a failure.
 
