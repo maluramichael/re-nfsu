@@ -129,6 +129,13 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Serienräder liegen in der GEOMETRY.BIN des Autos (`RX7_KIT00_WHEEL_A`, `TAXI_TIRE_FRONT_A`); die Teile-DB verweist dorthin. Cars/WHEELS enthält die Zubehörfelgen und wird nur über `CarOptions::rim` geladen.
 - Der Farbton kommt nicht aus dem Material: die Lackmaterialien (z. B. REGPAINTRED) haben fast weiße Diffusfarben und bestimmen nur die Schattierung. Der Farbton steht in den Attributen RED/GREEN/BLUE des Lackteils und geht über die erzeugte Lackhaut ein.
 
+## Brake discs, door lines, hood and spoiler layer
+
+- **Discs** (`scene/car_brakes`, parts of `Cars/BRAKES` in slot 16): every ride has `BRAKE KIT00` (0x57d340). The brake upgrade of a player's car takes the part of its level 1 to 3 (0x504550, previewed in the shop, 0x5046d0), the AI wears the part its preset names. Render 0x56dc30 draws one per wheel, only down to LOD B, with the steering and springs of the wheel but without spin and width. The disc sits at the marker `MARKER_BRAKE` of the wheel solid (0x56a130, y times width / 0.184), without one in the middle of the wheel. On upgraded discs the materials `CALIPER` and `CALLIPER` take the brake colour of slot 39. Assumption: the left side is the mirror image (the constants at 0x6b5ddc..e4 are not read).
+- The original uses LOD B of the disc in a race and LOD A in the front end; here the disc follows the detail level of the car like every other part.
+- **Door line** (GetDoorLineHash 0x5a96b0): `_DOORLINE_WIDEBODY` with a wide body, else `_DOORLINE_KIT` as soon as the front bumper, rear bumper or body is above stock, else `_DOORLINE`.
+- **Hood and spoiler layer** (GetHoodSpoilerHash 0x5a9930): not built. The PC data has no part for slots 35 and 36 and no car has `<AUTO>_HOOD`, `_SPOILER` or `_HOOD_SPOILER`, so the original draws nothing either (test `car_hood_spoiler_layer_has_no_data`).
+
 ## Vermutet (im Code als Annahme markiert)
 
 - Lackhaut: Lackfarbe aus RED/GREEN/BLUE (die liest belegt nur der Farbwähler GetPartColor 0x4d77a0), darüber `<AUTO>_DOORLINE` mit dessen Alpha. Wie das Spiel `<AUTO>_SKIN1` wirklich zusammensetzt, ist bei Caliko06 offen (car_assets.md Abschnitt 5).
@@ -140,8 +147,6 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 ## Offen
 
 - Weltachsen in `app/main.cpp`: `Mat4::look_at` ist linkshändig wie D3DX, die Spielwelt rechtshändig. Ohne Spiegelung der Bild-x-Achse steht jedes Auto (und die Stadt) seitenverkehrt da. Der Bildtest spiegelt deshalb mit `look_at(...) * diag(-1, 1, 1, 1)`; Kamera und Hauptschleife gehören nicht zu diesem Paket.
-- Lackhaut: Ebene Haube/Spoiler (Slots 35/36, kein Preset belegt sie) und die Türlinie `_DOORLINE_KIT`.
-- Bremsscheiben (Slot 16, Cars/BRAKES) zeichnet Render in einem eigenen Raddurchlauf; Serienwagen haben erst mit Bremsen-Tuning ein Teil (garage.md, 0x5047d0), hier weggelassen.
 - Felgenradius: Felgen aus Cars/WHEELS werden nicht skaliert. Die Garage bietet nur die Ausführung im Reifenmaß des Autos an (CarTypeInfo +0xdc, `module-garage.md`); `-rim` und Presets nehmen die genannte Felge.
 - Slot ausblenden per Attribut (0xe80a3b62, RideInfo::UpdatePartsEnabled 0x57ea80): in den Daten nur Hauben, die den Haubenaufkleber ausblenden, daher nicht umgesetzt.
 - Lichtschein (Flares) an den Lichtmarkern (flare_re.md, FUN_0056d8d0) und Schatten (`<AUTO>_SHADOWIG`) fehlen.

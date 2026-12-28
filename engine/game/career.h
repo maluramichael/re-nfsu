@@ -34,6 +34,7 @@ enum class EventStatus : uint8_t { Locked = 0, Open = 1, Won = 2, Started = 3, U
 // Pfade der Leistungsteile in der Reihenfolge von UpgradeSpec: 0 Gewicht, 1 Fahrwerk, 2 Motor, 3 Turbo, 4 Nitro,
 // 5 ECU, 6 Getriebe, 7 Reifen, 8 Bremsen (9, 10 sind Optikteile und zählen hier nicht, 0x5a1fa0 überspringt sie).
 constexpr int kUpgradePaths = 9;
+constexpr int kBrakePath = 8;
 constexpr int kUpgradeLevels = 3;
 // Startauto einer neuen Karriere: CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2)).
 constexpr int kCareerStartCar = 2;

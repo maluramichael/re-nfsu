@@ -11,7 +11,7 @@ constexpr uint8_t kRimBrandSlot = 118;
 // Zeile der Preisliste für Farben und für das Endrohr.
 constexpr int kPaintRow = 0, kExhaustRow = 2;
 // Leistungspfade mit eigenem Sichtteil: Motor und Bremsen (career.h).
-constexpr int kEnginePath = 2, kBrakePath = 8;
+constexpr int kEnginePath = 2;
 }  // namespace
 
 bool is_hatchback(int car_index) {

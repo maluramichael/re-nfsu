@@ -21,7 +21,7 @@ Graphics | Smokeable street props: knock over, fly and come back | -
 Graphics | Street lamps light the cars | light_tree_query,light_tree_cars_1001
 Graphics | Moving spectators | -
 # NFS-6438
-Graphics | Brake discs, hood and spoiler paint, door lines of body kits | -
+Graphics | Brake discs, hood and spoiler paint, door lines of body kits | car_brake_mount,car_brake_discs,car_door_line_of_body_kits,car_hood_spoiler_layer_has_no_data
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect
 Display | Window, borderless and Alt+Enter | display_window_modes,display_alt_enter_and_keys
 Display | Blurred or black borders around the menu | display_borders

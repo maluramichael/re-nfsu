@@ -22,6 +22,8 @@
 #include "gfx/texture_cache.h"
 #include "physics/ground.h"
 #include "platform/os.h"
+#include "scene/car_brakes.h"
+#include "scene/car_paint_skin.h"
 
 namespace nfsu {
 namespace {
@@ -36,7 +38,6 @@ constexpr uint32_t kRimMaterials[] = {0x22719fa9, 0xfd102a92, 0x12049251};  // M
 // Rad: Render 0x56dc30 skaliert das Rad-Solid in y mit Breite / 0.184 (Speed.exe 0x6f1ccc) und verschiebt es um
 // -Breite * 0.5 (0x6f1cc8); die Radmitte liegt bei Spur - Vorzeichen * Breite / 2 (Disassembly ab 0x56f945,
 // Spur aus FUN_0056c250, Breite aus CarTypeInfo+0x134).
-constexpr float kWheelModelWidth = 0.184f;
 constexpr float kWheelHalf = 0.5f;
 
 // 0x40fae0: SpecularPower = [0x7070d4] * Material+0x58.
@@ -220,8 +221,8 @@ private:
         const CarPartDatabase& db = catalog_.parts();
         const uint32_t car_hash = info_.hash();
         for (int s = 0; s < kGeometrySlotCount; ++s) slots_[s] = db.stock_part(car_hash, static_cast<CarSlot>(s));
-        // Bremsscheiben (Slot 16) gibt es erst mit Bremsen-Tuning (garage.md: InstallPhysicsUpgrade 0x5047d0).
-        slots_[static_cast<int>(CarSlot::Brake)] = nullptr;
+        for (const CarPart* p : db.parts_for(string_hash("BRAKES"), CarSlot::Brake))
+            if (p->level == options_.brake_level) slots_[static_cast<int>(CarSlot::Brake)] = p;
         // Kennzeichen: Serienteil des Pseudo-Autos PLATES (Annahme: Tuner tragen es serienmäßig). Verkehrsautos haben
         // keinen Kennzeichenmarker und bekommen keins.
         const int plate = static_cast<int>(CarSlot::LicensePlate);
@@ -265,9 +266,7 @@ private:
                     }
                 continue;
             }
-            if (!paint && !tint && !neon &&
-                (slot >= kGeometrySlotCount || slot == static_cast<uint8_t>(CarSlot::Brake)))
-                continue;
+            if (!paint && !tint && !neon && slot >= kGeometrySlotCount) continue;
             const CarPart* found = nullptr;
             for (const CarPart& p : catalog_.parts().parts()) {
                 if (p.slot != slot || p.part_hash != hash) continue;
@@ -311,7 +310,9 @@ private:
         if (paint_) {
             // Breitbau (andere Türlinie) und Vinyls samt Farben gehören in den Namen: sonst teilen sich zwei Gegner mit
             // gleichem Auto und Lack eine Haut.
-            skin_name_ = car + "_SKIN1_" + paint_->name + (wide() ? "_WIDE" : "");
+            const std::string line = door_line();
+            skin_name_ = car + "_SKIN1_" + paint_->name +
+                         (line == "_DOORLINE_WIDEBODY" ? "_WIDE" : line == "_DOORLINE_KIT" ? "_KIT" : "");
             for (const CarVinylLayer& v : vinyls_) {
                 skin_name_ += "_" + v.texture;
                 for (const CarPart* c : v.colours) skin_name_ += "_" + std::to_string(c ? c->part_hash : 0);
@@ -371,7 +372,7 @@ private:
         const TextureImage* mask = find_texture(src->textures, string_hash("_WHEEL_INNER_MASK", base));
         if (!image || !mask) return;
         const std::string name = info_.name + "_RIM_" + std::to_string(base) + "_" + std::to_string(rim->part_hash);
-        wheel_skin_ = composite_wheel_texture(name, *image, *mask, part_argb(*rim));
+        wheel_skin_ = composite_wheel_texture(name, *image, *mask, car_part_argb(*rim));
         if (wheel_skin_.pixels.empty()) return;
         wheel_skin_.hash = string_hash(name);
         const auto alpha = src->alpha.find(texture);
@@ -393,6 +394,8 @@ private:
             replaced = colour_material(kSpoilerColour, slot);
         } else if (slot == CarSlot::Exhaust && material == kExhaustTipMaterial) {
             replaced = colour_material(kExhaustColour, slot);
+        } else if (slot == CarSlot::Brake && is_caliper_material(material)) {
+            replaced = colour_material(kBrakeColour, slot);
         } else if (slot == CarSlot::Wheel &&
                    std::find(std::begin(kRimMaterials), std::end(kRimMaterials), material) != std::end(kRimMaterials)) {
             replaced = colour_material(kRimColour, slot);
@@ -440,7 +443,12 @@ private:
         return catalog_.texture_alpha(hash);
     }
 
-    bool wide() const { return slots_[static_cast<int>(CarSlot::WideBody)] != nullptr; }
+    const CarPart* slot_part(CarSlot slot) const { return slots_[static_cast<int>(slot)]; }
+    bool wide() const { return slot_part(CarSlot::WideBody) != nullptr; }
+    const char* door_line() const {
+        return door_line_suffix(slot_part(CarSlot::WideBody), slot_part(CarSlot::FrontBumper),
+                                slot_part(CarSlot::RearBumper), slot_part(CarSlot::Body));
+    }
 
     // RideInfo::UpdatePartsEnabled 0x57ea80: mit Breitbau fallen Stoßstangen, Karosserie, Schweller und die
     // Aufkleberflächen 22..25 weg, es gelten die Breitbauflächen 26..29; ohne Breitbau gelten nur 22..25.
@@ -565,6 +573,31 @@ private:
             mount.lateral = track - side * width * kWheelHalf;
             add_piece(*solid, CarSlot::Wheel, local, static_cast<int>(i));
         }
+        place_brakes(*part);
+    }
+
+    void place_brakes(const CarPart& wheel) {
+        const CarPart* part = slot_part(CarSlot::Brake);
+        if (!part || options_.lod >= kBrakeLodEnd) return;
+        const Solid* solid = solid_of(*part, options_.lod);
+        if (!solid) return;
+        const std::vector<SolidMarker> markers = wheel_markers(wheel);
+        for (size_t i = 0; i < info_.wheels.size(); ++i) {
+            const CarWheel& w = info_.wheels[i];
+            const BrakeMount mount = brake_mount(wide() ? w.wide_track : w.track,
+                                                 w.width != 0 ? w.width : kWheelModelWidth, markers);
+            out_.wheel_mounts[i].brake_lateral = mount.lateral;
+            add_piece(*solid, CarSlot::Brake, mount.local, static_cast<int>(i));
+        }
+    }
+
+    // Markers of the LOD A wheel solid.
+    std::vector<SolidMarker> wheel_markers(const CarPart& wheel) {
+        const Solid* a = solid_of(wheel, 0);
+        const PartSource* src = source_for(wheel);
+        if (!a || !src) return {};
+        const auto it = src->markers.find(a->hash);
+        return it != src->markers.end() ? it->second : std::vector<SolidMarker>();
     }
 
     void place_at_markers(CarSlot slot, const uint32_t* hashes, size_t count) {
@@ -592,6 +625,7 @@ private:
     void compute_bounds() {
         Vec3 lo = {1e9f, 1e9f, 1e9f}, hi = {-1e9f, -1e9f, -1e9f};
         for (const CarPiece& p : out_.pieces) {
+            if (p.slot == CarSlot::Brake) continue;  // inside the wheels
             const Solid& s = out_.solids[p.solid];
             Mat4 m = p.local;
             if (p.wheel >= 0) {
@@ -611,12 +645,6 @@ private:
         out_.bounds_max = hi + Vec3{kBoundsMargin, kBoundsMargin, kBoundsMargin};
     }
 
-    // Farbe eines Lack- oder Vinylfarbteils (Slot 30).
-    static uint32_t part_argb(const CarPart& p) {
-        return car_paint_argb(p.attribute_or(car_attr::Red, 128), p.attribute_or(car_attr::Green, 128),
-                              p.attribute_or(car_attr::Blue, 128), p.attribute_or(string_hash("GLOSS"), 0));
-    }
-
     const TextureImage* own_texture(const std::string& name) const {
         const uint32_t h = string_hash(name);
         for (const auto& s : sources_)
@@ -625,65 +653,23 @@ private:
     }
 
     void collect_textures() {
+        TextureImage skin;
         if (paint_) {
-            // CompositeSkin 0x5a9ce0: Grundfarbe mit GLOSS als Alpha, Ebenen Haube/Spoiler (Presets: keine), Vinyls und
-            // Türlinie (GetDoorLineHash 0x5a96b0: <AUTO>_DOORLINE, mit Breitbau _WIDEBODY) mit Maske "<Name>_MASK".
-            const std::string doorline = info_.name + (wide() ? "_DOORLINE_WIDEBODY" : "_DOORLINE");
-            // Vinyls liegen in Cars/<AUTO>/VINYLS.BIN; nur die gebrauchten werden entpackt.
-            std::vector<TextureImage> vinyl_textures;
-            const std::string vinyl_file = path_join(cars_dir(info_.name), "VINYLS.BIN");
-            if (!vinyls_.empty() && file_exists(vinyl_file)) {
-                std::vector<uint32_t> wanted;
-                for (const CarVinylLayer& v : vinyls_) {
-                    wanted.push_back(string_hash(v.texture));
-                    wanted.push_back(string_hash(v.texture + "_MASK"));
-                }
-                vinyl_textures = load_texture_packs(ChunkFile::load(vinyl_file), &wanted);
-                // VINYLS.BIN (alle Records P8) speichert die Palette als B G R A, anders als die übrigen Pakete: den
-                // Tausch von load_texture_packs zurücknehmen. Gefolgert aus den Daten und aus der Gewichtung im Mischer
-                // 0x5a8a50; sonst wirkt die erste Vinylfarbe nicht (einfarbige Vinyls sind rein rot gemalt) und die
-                // Logos tauschen Rot und Blau.
-                for (TextureImage& t : vinyl_textures)
-                    if (t.format == PixelFormat::A8R8G8B8)
-                        for (size_t i = 0; i + 3 < t.pixels.size(); i += 4) std::swap(t.pixels[i], t.pixels[i + 2]);
-            }
-            std::vector<SkinLayer> layers;
-            for (const CarVinylLayer& v : vinyls_) {
-                SkinLayer layer;
-                layer.image = find_texture(vinyl_textures, string_hash(v.texture));
-                layer.mask = find_texture(vinyl_textures, string_hash(v.texture + "_MASK"));
-                if (!layer.image || !layer.mask) {
-                    out_.problems.push_back(v.texture + ": Vinyl oder Maske fehlt");
-                    continue;
-                }
-                layer.remap = v.remap;
-                // Leere Farbplätze: reines Rot, Grün, Blau ohne Alpha (0x5aa1a7: 0xff << 8 * k vor dem Umsortieren).
-                for (size_t c = 0; c < layer.colours.size(); ++c)
-                    layer.colours[c] = v.colours[c] ? part_argb(*v.colours[c]) : 0x00ff0000u >> (8 * c);
-                layers.push_back(layer);
-            }
-            SkinLayer line;
-            line.image = own_texture(doorline);
-            line.mask = own_texture(doorline + "_MASK");
-            layers.push_back(line);
-            // Größe der Haut: wie die Türlinie (GetTempCarSkinTextures 0x5aa2d0 nicht gelesen), sonst 512.
-            const TextureImage* ref = line.image;
-            const uint16_t w = ref ? ref->width : 512, h = ref ? ref->height : 512;
-            const uint8_t mips = ref ? ref->mip_count : 1;
-            size_t skipped = 0;
-            skin_ = composite_car_skin(skin_name_, part_argb(*paint_), layers, w, h, mips, &skipped);
-            skin_.hash = string_hash(skin_name_);
-            if (skipped) out_.problems.push_back(skin_name_ + ": Ebene ohne passende Maske übersprungen");
-            // Teilefarben in ihre Blöcke, ohne Wahl die Grundfarbe (CompositeSkin 0x5a9ce0).
-            if (const TextureImage* pattern = catalog_.shared_texture(string_hash("DUMMY_SKIN1"))) {
-                std::array<uint32_t, 4> blocks{};
-                for (size_t c = 0; c < blocks.size(); ++c) blocks[c] = part_argb(colours_[c] ? *colours_[c] : *paint_);
-                paint_skin_blocks(skin_, *pattern, blocks);
-            }
+            CarSkinSources s;
+            s.name = skin_name_;
+            s.vinyl_file = path_join(cars_dir(info_.name), "VINYLS.BIN");
+            s.paint = paint_;
+            s.vinyls = &vinyls_;
+            std::copy_n(colours_.begin(), s.block_colours.size(), s.block_colours.begin());
+            const std::string line = info_.name + door_line();
+            s.door_line = own_texture(line);
+            s.door_line_mask = own_texture(line + "_MASK");
+            s.block_pattern = catalog_.shared_texture(string_hash("DUMMY_SKIN1"));
+            skin = build_car_skin(s, out_.problems);
         }
         for (auto& s : sources_)
             for (TextureImage& t : s.second.textures) out_.textures.push_back(std::move(t));
-        if (paint_) out_.textures.push_back(std::move(skin_));
+        if (paint_) out_.textures.push_back(std::move(skin));
         if (wheel_skin_.hash) out_.textures.push_back(std::move(wheel_skin_));
     }
 
@@ -697,14 +683,13 @@ private:
     const CarPart* tint_ = nullptr;
     const CarPart* neon_ = nullptr;
     // Farbteile der Slots 37..41: Motor, Spoiler, Bremse, Endrohr, Felgen.
-    static constexpr int kPartColours = 5, kSpoilerColour = 1, kExhaustColour = 3, kRimColour = 4;
+    static constexpr int kPartColours = 5, kSpoilerColour = 1, kBrakeColour = 2, kExhaustColour = 3, kRimColour = 4;
     std::array<const CarPart*, kPartColours> colours_{};
     TextureImage wheel_skin_;
     TextureAlpha wheel_alpha_;
     std::vector<CarVinylLayer> vinyls_;
     CarDecalTextures decals_{};
     std::string skin_name_;  // erzeugte Lackhaut "<AUTO>_SKIN1_<LACK>", leer bei Verkehrsautos und ohne Lackteil
-    TextureImage skin_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;
     std::unordered_map<uint32_t, uint32_t> material_remap_;
     std::unordered_map<uint32_t, size_t> solid_index_;
@@ -796,9 +781,12 @@ Vec3 CarScene::forward() const {
 }
 
 Mat4 car_wheel_matrix(const CarPiece& piece, const CarWheelMount& mount, const CarWheelPose& pose) {
+    // The original passes the brake pass its own wheel matrices without the spin.
+    const bool brake = piece.slot == CarSlot::Brake;
     // Radmatrix (im Spiel aus dem Fahrzeug, FUN_0042a120): Drehung um die Radachse y, dann Lenkung um z, Nabe mit
     // Einfederung. Render nullt deren y-Verschiebung und schiebt danach um den Querversatz.
-    const float cs = std::cos(pose.spin), ss = std::sin(pose.spin);
+    const float angle = brake ? 0.0f : pose.spin;
+    const float cs = std::cos(angle), ss = std::sin(angle);
     Mat4 spin = Mat4::identity();
     spin.m[0][0] = cs;
     spin.m[0][2] = -ss;
@@ -811,7 +799,7 @@ Mat4 car_wheel_matrix(const CarPiece& piece, const CarWheelMount& mount, const C
     steer.m[1][0] = -st;
     steer.m[1][1] = ct;
     const Mat4 wheel = spin * steer * translation({mount.hub.x, 0, mount.hub.z + pose.compression});
-    return piece.local * wheel * translation({0, mount.lateral, 0});
+    return piece.local * wheel * translation({0, brake ? mount.brake_lateral : mount.lateral, 0});
 }
 
 CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly& assembly)

@@ -32,8 +32,9 @@ constexpr float kFinishLinger = 4.0f;    // Sekunden nach dem Ziel bis zum Ergeb
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint,
-                     const std::string& rim, const CarPartChoices& parts) {
+                     const std::string& rim, const CarPartChoices& parts, int brake_level) {
     CarOptions o;
+    o.brake_level = brake_level;
     if (!paint.empty()) o.paint = paint;
     o.rim = rim;
     o.parts = parts;  // Preset des Gegners oder Optik aus der Garage
@@ -122,7 +123,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
                                      : human  ? request.car_parts
                                      : preset ? preset->parts
                                               : CarPartChoices();
-        const CarAssembly assembly = assemble(catalog, r.car, paint, rim, parts);
+        // Upgraded discs come with the brake upgrade of a player's car; the AI wears the part of its preset.
+        const int brake_level = human || net_car ? r.upgrades.level[size_t(kBrakePath)] : 0;
+        const CarAssembly assembly = assemble(catalog, r.car, paint, rim, parts, brake_level);
         if (human && !parts.empty())
             log_line("Rennen: Spielerauto mit %u Optikteilen aus der Garage", unsigned(parts.size()));
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));

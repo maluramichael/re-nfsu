@@ -61,6 +61,7 @@ private:
     std::unique_ptr<CarModel> car_;
     std::string car_name_;
     CarPartChoices car_parts_;
+    int car_brake_level_ = 0;
     std::vector<fx::CarLightMarker> car_lights_;
     FeCarSwap swap_;                               // drive off / drive in on a car change
     bool lower_ = true;                            // the camera lowers before the old car leaves

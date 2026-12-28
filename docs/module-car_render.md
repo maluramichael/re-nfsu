@@ -40,7 +40,7 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 | LocalEyePos | Auge minus Autoposition in Autokoordinaten, Länge auf [2.78, 2.78] begrenzt ([0x6b6348], [0x6b634c]), w = 1 | 0x542c20, Test `car_render_light_rig_constants` |
 | Cubemap-Format | 128 x 128 ([0x702a84]), eine Stufe, RENDERTARGET, A8R8G8B8, Tiefe D24S8; Seiten an der Kamera, keine Autos darin | ReflectionCube_Create 0x40b340, RenderFrameMain 0x409580 |
 | Lackhaut-Grundfarbe | (GLOSS << 24) / BLUE / GREEN / RED aus den Attributen des Lackteils, als ARGB: Alpha = GLOSS (alle Serienlacke 128) | CompositeSkin 0x5a9d46..0x5a9da9, Namen an 0x6c3ce0, 0x6c7a28, 0x6c7a30, 0x6c7a38 |
-| Türlinie | Ebene `<AUTO>_DOORLINE` (Breitbau `_DOORLINE_WIDEBODY`) mit Maske `<Name>_MASK` (String 0x6b7e14); Maske >= 0x80 ersetzt, 0 lässt stehen | GetDoorLineHash 0x5a96b0, CompositeSkin, 0x5a8a50 |
+| Türlinie | Ebene `<AUTO>_DOORLINE` (Bodykit `_DOORLINE_KIT`, Breitbau `_DOORLINE_WIDEBODY`) mit Maske `<Name>_MASK` (String 0x6b7e14); Maske >= 0x80 ersetzt, 0 lässt stehen | GetDoorLineHash 0x5a96b0, CompositeSkin, 0x5a8a50 |
 | Schatten | 4x4-Gitter über den Hüllquader (Kanten + 0.1), Frontend x 1.115 / y 1.0, Rennen 1.05 / 1.05, UV in Dritteln, Farbe 0x808080, Alpha klemm(oben.z) * (Frontend 0x5c, Rennen 0x72), Höhe Frontend 0.02, Rennen Boden + 0.04, innere vier Punkte + 0.08; Textur `<AUTO>_SHADOWFE` bzw. `_SHADOWIG`; Darstellung wie world.efx (Textur * Farbe * 2). Frontend heißt: lokaler Merker `([0x77a910] == 3)`, gesetzt bei 0x56dcc5, gelesen bei 0x56eb33 | Render 0x56eb0f..0x56efc6, 0x56a130 (Textur), Konstanten 0x6b5d88..0x6b5dcc, 0x6f1ad4, 0x6cca58 |
 | Radmatrix | Skalierung y Breite / 0.184, Verschiebung -Breite * 0.5, Radmatrix mit y = 0, danach Querversatz | Render 0x56f945 ff., FUN_0042a120 |
 
@@ -70,7 +70,7 @@ The lamps of a track light the cars. Read in Speed.exe 1.4 through Caliko06's de
 ## Offen
 
 - Lichtschein der Scheinwerfer und Bremslichter (CarRenderInfo::DrawLampFlares 0x56d8d0 -> 0x5447c0 -> 0x5443f0, Beschreiber 0x6f3ef8/0x6f3f34/0x6f3f70, Tabelle 0x6f4150, Texturen 0x72fa14 nur Leser 0x544407/0x5447a5, Typ je Marker +0xd ungeklärt; Caliko06 docs/flare_re.md).
-- Haube/Spoiler-Ebene der Haut (GetHoodSpoilerHash 0x5a9930). Neon (zweiter Schattendurchgang mit animierter Farbe) steht in `module-garage.md`.
+- Neon (zweiter Schattendurchgang mit animierter Farbe) steht in `module-garage.md`. Brake discs, door lines and the hood and spoiler layer of the paint: `module-car_visual.md`.
 - Wert h (Höhe über Grund) für Schattengröße und -alpha, Bodenabfrage.
 - Brems- und Felgenkonstanten des Lichtaufbaus je Rad (0x5437f0 mit Radmatrix) Zeile für Zeile.
 - Gerät-Reset: `CarEnvironment` liegt in D3DPOOL_DEFAULT und muss vor `IDirect3DDevice9::Reset` freigegeben und danach neu angelegt werden.

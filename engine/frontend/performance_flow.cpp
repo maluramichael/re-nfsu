@@ -24,6 +24,12 @@ UpgradeSpec FrontEndFlow::shown_upgrades() const {
     return spec;
 }
 
+int FrontEndFlow::shown_brake_level() const {
+    // The shop previews the brake disc of the level looked at (PreviewPhysicsUpgrade 0x5046d0).
+    if (screen_ == Screen::UgShop && career_.shop().path() == kBrakePath) return career_.shop().level();
+    return shown_upgrades().level[size_t(kBrakePath)];
+}
+
 void FrontEndFlow::show_performance() {
     if (!ratings_ || !background_ || background_->package().name.find("GarageMain") == std::string::npos) return;
     const bool stats_page = player_->package().name.find("MU_PerformanceStats") != std::string::npos;

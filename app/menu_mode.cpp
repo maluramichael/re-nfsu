@@ -216,9 +216,9 @@ void MenuMode::update_car(float dt) {
     std::string wanted = flow.shown_car();
     CarOptions options;
     if (!wanted.empty())
-        options.parts = flow.shown_parts();
+        options.parts = flow.shown_parts(), options.brake_level = flow.shown_brake_level();
     else if (car_)
-        wanted = car_name_, options.parts = car_parts_;
+        wanted = car_name_, options.parts = car_parts_, options.brake_level = car_brake_level_;
     else
         wanted = "SKYLINE";
     const bool other = wanted != car_name_;
@@ -235,13 +235,15 @@ void MenuMode::update_car(float dt) {
     if (swap_.state == FeCarSwap::State::Waiting || swap_.state == FeCarSwap::State::Leaving) return;
     // A further change while the new car drives in waits until it has arrived.
     if (swap_.state == FeCarSwap::State::Entering && car_ && other && !gone) return;
-    if (gone || other || options.parts != car_parts_ || !car_) load_car(wanted, options);
+    if (gone || other || options.parts != car_parts_ || options.brake_level != car_brake_level_ || !car_)
+        load_car(wanted, options);
 }
 
 void MenuMode::load_car(const std::string& wanted, const CarOptions& options) {
-    if (wanted == car_name_ && options.parts == car_parts_ && car_) return;
+    if (wanted == car_name_ && options.parts == car_parts_ && options.brake_level == car_brake_level_ && car_) return;
     car_name_ = wanted;
     car_parts_ = options.parts;
+    car_brake_level_ = options.brake_level;
     car_lights_.clear();
     try {
         if (!catalog_) catalog_ = std::make_unique<CarCatalog>(ctx_.options.data_dir);
