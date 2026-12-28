@@ -647,6 +647,7 @@
   "traffic_recycles_around_player",
   "traffic_road_matches_route",
   "traffic_road_networks_all_tracks",
+  "traffic_rules_per_race",
   "traffic_start_grid",
   "traffic_stops_or_passes_obstacle",
   "traffic_waits_before_start",

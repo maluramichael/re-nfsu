@@ -60,7 +60,7 @@ Race | Drag races | drag_shift_rules,drag_launch,drag_manual_shift,drag_engine_b
 Race | Broken glass on a totaled car in a drag race, can be turned off | car_damage_sectors,car_damage_hits,car_damage_option,car_damage_repair,car_damage_parts_of_cars,car_damage_in_a_race,pause_menu_drag_damage
 Race | AI opponents on all tracks | race_ai_lap_1001,race_ai_all_tracks,rubber_band_tuning
 Race | Free run from the menu, without opponents and without an end | free_run_from_menu,free_run_does_not_end,free_run_hud,free_run_traffic
-Race | Traffic | traffic_road_networks_all_tracks,traffic_models_assemble,traffic_start_grid,traffic_recycles_around_player,traffic_stops_or_passes_obstacle,traffic_hit_gets_physics,traffic_level_per_race,traffic_race_sim,traffic_drag_race
+Race | Traffic | traffic_road_networks_all_tracks,traffic_models_assemble,traffic_start_grid,traffic_recycles_around_player,traffic_stops_or_passes_obstacle,traffic_hit_gets_physics,traffic_level_per_race,traffic_race_sim,traffic_rules_per_race,traffic_drag_race
 Race | Best time of every track, saved per profile and shown in the track selection | records_rules,records_saved_per_profile,records_in_track_selection,records_after_a_race
 Race | Sparks, light trails and damage-free scrapes | sparks_surface_thresholds,sparks_wall_scrape,light_trails_fade
 Race | Split screen for two players | split_screen_menu_takes_a_car_for_each_player,split_screen_players_drive_their_own_cars,split_screen_hud_shows_the_map_to_player_one_only,split_screen_race_draws_both_views,split_screen_views_have_their_own_targets
