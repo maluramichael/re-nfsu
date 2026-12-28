@@ -135,7 +135,7 @@ uv run --no-project python -I tools/sauber.py --only text --gate                
 - Windows XP has to keep working: 32 bit, `v141_xp`, C++17, no newer imports (`tools/xp_check.py`). Platform code goes behind `engine/platform` (`_win32`, `_posix`, `_sdl` files).
 - Races run bit for bit the same on Windows, macOS and Linux ([docs/race/same-on-all-platforms.md](docs/race/same-on-all-platforms.md)).
 - Python only through `uv run --no-project python -I`.
-- Linear history: no merge commits, rebase your branch. Stage your own files by path.
+- Linear history: no merge commits, rebase your branch. The one exception is a contributor's pull request: its commits keep their SHAs, and if `master` moved on, `master` is merged into the pull request's branch. Stage your own files by path.
 - Documents in `docs/` are in English, plain and short, without em-dashes. `docs/progress.*` and the status block in the README are generated, do not edit them.
 - The gallery comes from `tools/shots.py` and `docs/images/shots.txt`. Take it again before you push a change that can be seen.
 - README, LICENSE and NOTICE are in English. License Apache-2.0 (the unchanged text in `LICENSE`), copyright and the request to name the author in `NOTICE`. The README keeps the badges under its title.
