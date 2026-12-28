@@ -34,7 +34,28 @@ uv run --no-project python -I tools/linux_package.py try --image fedora:43 --dat
 
 Ubuntu 24.04 in WSL2: gcc 13 and clang 18 build without warnings, all tests pass with game data (gcc, Mesa llvmpipe under xvfb), also on a case-sensitive copy of the data with lower-cased names. The archive (2026-12-27, containers with Mesa llvmpipe on a virtual screen): launcher and game start on Debian 12, Ubuntu 20.04 and 22.04 and Fedora 43. On Ubuntu 22.04 it drew a race, on Debian 12 the launcher started the game up to the main menu.
 
-Not tried: a real desktop with a GPU, a Steam Deck, Wayland, sound output, gamepads, the folder dialog of the launcher.
+Not tried: a real desktop with a GPU, a Steam Deck, a real Wayland desktop, sound output, gamepads, the folder dialog of the launcher.
+
+## Wayland
+
+SDL 2 picks X11 (XWayland on a Wayland desktop) by itself, also in WSLg. Only `SDL_VIDEODRIVER=wayland` leads to what follows.
+
+A build against the SDL of Ubuntu 24.04 (2.30.0) with libdecor 0.2.2 and its GTK plugin can end with a segmentation fault when a window closes, seen in WSLg with `nfsu_test ... render_`. It happens only now and then, mostly after GTK has warned `gdk_seat_get_keyboard: assertion 'GDK_IS_SEAT (seat)' failed`. The crash is inside SDL, not in our code:
+
+```
+wl_proxy_destroy        libwayland-client (the wl_output was freed before)
+Wayland_VideoQuit       SDL 2.30.0
+SDL_QuitSubSystem
+nfsu::Window::~Window   engine/platform/window_sdl.cpp
+```
+
+A program of 30 lines that only opens and closes SDL windows crashes at the same address. What helps:
+
+- `SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0`: no crash seen without libdecor. On GNOME the window then has no title bar.
+- `SDL_VIDEODRIVER=x11`, the default.
+- A newer SDL: no crash seen with 2.32.10, also not with `SDL_DYNAMIC_API=<path to its libSDL2>` on a finished program.
+
+The download is not affected: it has SDL 2.32.10 built in, without libdecor.
 
 ## Open
 
