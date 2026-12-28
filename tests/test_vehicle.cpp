@@ -395,8 +395,8 @@ NFSU_TEST_DATA(vehicle_wall_no_climb) {
         int hits = 0;
         for (int i = 0; i < 600; ++i) {
             v.step(c, kDt);
-            const float reach = 0.5f * (rx7.dimensions.x * std::fabs(v.forward().x) +
-                                        rx7.dimensions.y * std::fabs(v.forward().y));
+            const float reach =
+                0.5f * (rx7.dimensions.x * std::fabs(v.forward().x) + rx7.dimensions.y * std::fabs(v.forward().y));
             const float depth = v.position().x + reach - 30;
             if (depth > 0) v.resolve_contact({-1, 0, 0}, depth), ++hits;
             rise = (std::max)(rise, v.position().z - rest);
