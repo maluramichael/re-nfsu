@@ -70,7 +70,7 @@ struct CarOptions {
     // Brake discs (Cars/BRAKES, slot 16): 0 the stock disc every ride has (0x57d340), 1..3 the part of the brake
     // upgrade (0x504550). A preset part in `parts` replaces it.
     int brake_level = 0;
-    int traffic_skin = 1;                  // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
+    int traffic_skin = 1;  // Verkehrsautos: <AUTO>_SKIN1..8 aus Cars/TEXTURES.BIN
     // Teile eines Presets (assets/car_presets.h) oder aus der Garage (game/car_customization.h): (Slot, Teilhash
     // CarPart +8), dazu Scheibentönung (115), Neon (116) und die Teilefarben (37..41). Ersetzt Serienteil, paint und
     // rim für Geometrie-Slots und den Lack (0x4b26f0) und bestimmt Aufkleber und Vinyls (assets/car_livery.h). Nennt
@@ -97,8 +97,8 @@ struct CarPiece {
 
 // Befestigung eines Rads am Auto (CarTypeInfo und Render 0x56dc30, Schleife ab 0x56e8xx).
 struct CarWheelMount {
-    Vec3 hub;           // Nabe: x und z, y bleibt 0 (Render nullt die y-Verschiebung der Radmatrix)
-    float lateral = 0;  // Querversatz nach der Radmatrix (Spur und halbe Breite)
+    Vec3 hub;                 // Nabe: x und z, y bleibt 0 (Render nullt die y-Verschiebung der Radmatrix)
+    float lateral = 0;        // Querversatz nach der Radmatrix (Spur und halbe Breite)
     float brake_lateral = 0;  // the same for the brake disc, which also does not turn with the wheel
 };
 

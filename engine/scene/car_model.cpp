@@ -312,7 +312,9 @@ private:
             // gleichem Auto und Lack eine Haut.
             const std::string line = door_line();
             skin_name_ = car + "_SKIN1_" + paint_->name +
-                         (line == "_DOORLINE_WIDEBODY" ? "_WIDE" : line == "_DOORLINE_KIT" ? "_KIT" : "");
+                         (line == "_DOORLINE_WIDEBODY" ? "_WIDE"
+                          : line == "_DOORLINE_KIT"    ? "_KIT"
+                                                       : "");
             for (const CarVinylLayer& v : vinyls_) {
                 skin_name_ += "_" + v.texture;
                 for (const CarPart* c : v.colours) skin_name_ += "_" + std::to_string(c ? c->part_hash : 0);
@@ -584,8 +586,8 @@ private:
         const std::vector<SolidMarker> markers = wheel_markers(wheel);
         for (size_t i = 0; i < info_.wheels.size(); ++i) {
             const CarWheel& w = info_.wheels[i];
-            const BrakeMount mount = brake_mount(wide() ? w.wide_track : w.track,
-                                                 w.width != 0 ? w.width : kWheelModelWidth, markers);
+            const BrakeMount mount =
+                brake_mount(wide() ? w.wide_track : w.track, w.width != 0 ? w.width : kWheelModelWidth, markers);
             out_.wheel_mounts[i].brake_lateral = mount.lateral;
             add_piece(*solid, CarSlot::Brake, mount.local, static_cast<int>(i));
         }

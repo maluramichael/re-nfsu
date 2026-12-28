@@ -74,8 +74,7 @@ NFSU_TEST_DATA(car_brake_discs) {
     const CarAssembly three = assemble_car(catalog, "RX7", upgraded);
     const std::vector<const CarPiece*> discs = pieces_of(stock, CarSlot::Brake);
     check(discs.size() == 4 && pieces_of(three, CarSlot::Brake).size() == 4, "one disc per wheel");
-    check(stock.solids[discs.front()->solid].hash !=
-              three.solids[pieces_of(three, CarSlot::Brake).front()->solid].hash,
+    check(stock.solids[discs.front()->solid].hash != three.solids[pieces_of(three, CarSlot::Brake).front()->solid].hash,
           "level 3 has its own disc");
     check(stock.problems.empty() && three.problems.empty() && three.missing_textures.empty(), "all found");
 
@@ -138,7 +137,8 @@ NFSU_TEST_DATA(car_door_line_of_body_kits) {
     CarOptions roof;
     roof.parts = {choice(catalog, "RX7", CarSlot::Roof, 2)};
     const CarAssembly with_roof = assemble_car(catalog, "RX7", roof);
-    check(roof_texture(with_roof) == string_hash(std::string("RX7_SKIN1_") + kDefaultCarPaint), "a roof scoop does not");
+    check(roof_texture(with_roof) == string_hash(std::string("RX7_SKIN1_") + kDefaultCarPaint),
+          "a roof scoop does not");
 }
 
 // CompositeSkin layer 0 (GetHoodSpoilerHash 0x5a9930) has nothing to draw with the PC data: no part for slots 35 and
