@@ -41,7 +41,7 @@ The video is a [playthrough of the PC original](https://www.youtube.com/watch?v=
 | Time trial | career | [29:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=1740s) |
 | The finale | end of the career | [6:58:40](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=25120s) |
 
-The current public release, 0.5.0, has the career from the prologue to the finale and quick races in all these modes. It does not have speech in the menus, the rear view mirror, sparks and light streaks, best times per track, the newer steering or split screen: those are in the source and come with the next release. Online play and unique parts with their reward screens are missing everywhere. The full list: [progress.md](progress.md).
+The [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) has the career from the prologue to the finale, quick races in all these modes, split screen and online play. Moving spectators and street props you can knock over are still missing. The full list: [progress.md](progress.md).
 
 ## What to look at
 
@@ -77,4 +77,6 @@ Whoever sends a report that helps gets a place with their avatar in the [README]
 ## Also wanted
 
 - Does it run on a real Windows XP machine?
+- Online play between two computers, split screen with two controllers, force feedback on a real wheel.
+- The Linux download on a real desktop or a Steam Deck.
 - Does it run with your release of the game (which country, which disc or store)?

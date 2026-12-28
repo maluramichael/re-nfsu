@@ -21,8 +21,6 @@ Details of the setup: [installer.md](installer.md) (German).
 
 ### Linux
 
-The archive comes with the release after 0.5.0.
-
 1. Download `re-nfsu-linux-x86_64.tar.gz` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) and unpack it to a folder you may write to: `tar xzf re-nfsu-linux-x86_64.tar.gz`. Settings, save games and logs are kept there, beside the programs.
 2. Copy the folder of your installed game to the computer, or use the one that Wine, Lutris or Proton made. Upper and lower case in the file names do not matter.
 3. Start `./re-nfsu-launcher`, choose that folder and press Play. Without the launcher: `./nfsu -data <game folder>`.

@@ -1,13 +1,45 @@
 re-nfsu is a from-scratch engine for Need for Speed Underground (PC, 2003). You need your own copy of the game.
 
-New since 0.4.0:
+## New since 0.5.0
 
-- New launcher: a "box" with Play and the game folder on the front and pages for game, picture, sound and controls. Keys are bound by pressing them, wheel and gamepad inputs are picked from a list. Your nfsu.ini and launcher.ini stay as they are
-- Driving physics closer to the original: drag, downforce and slipstream behind other cars
-- Jump camera no longer shows a blocked view or flips above the car
-- Car selection and garage: the camera circles the car when you do nothing
-- Movies play their sound with the right start and volume
-- A game window started in the background comes to the front from the taskbar
-- macOS build from source (see docs/macos.md)
+**Play together**
+- PLAY ONLINE: host or join a race for up to four players, from the list of the lobby server, on the LAN or by IP address. Circuit, sprint, lap knockout, drag and drift, with online reputation and its magazines. It connects copies of re-nfsu of the same version only, and these races have no computer opponents and no traffic.
+- Split screen for two players in Quick Race: circuit, sprint, drag and drift.
 
-Known gaps: no unique parts or reward screens, no rear view mirror, no split screen or online play, no speech. Several career time trials are very tight on medium and hard; they still need to be measured against the original. The launcher was checked with scripted runs on Windows 11, not yet by hand or on Windows XP. The setup is not signed.
+**Linux**
+- First Linux download for 64-bit PCs: `re-nfsu-linux-x86_64.tar.gz`, see the [manual](https://github.com/maluramichael/re-nfsu/blob/master/docs/manual.md#linux).
+
+**Career and menus**
+- Unique parts with the reward screens of TJ and Samantha, wide bodies and the garage movie
+- Trade your career car in the garage
+- Opponents get the car rating, blocking and safety race skills of their event
+- Movie subtitles, the drag and drift explainers, and the movies before events 7, 15 and 92
+- The menus work with the mouse alone, and Escape goes back instead of closing the game
+- Quick Race: track map with length and reverse, race options, several tracks in a row, free run, best time of every track
+- Save and load screen with eight save games per profile, trailers, EA Trax screen
+- Speech in the menus
+- The game plays in the language of your copy, another one can be picked in the launcher
+- Choose the gauges of the race display; split times, leaderboard views and drift milestones
+
+**Driving**
+- Steering, contacts with cars and walls and the start line are closer to the original
+- Stability control and shift assist can be switched off
+- Vibration and force feedback
+- Rear view mirror
+- Traffic gives way at junctions and brakes before crests, drag opponents steer around walls, traffic and each other
+
+**Picture and sound**
+- Optional enhanced look: smooth edges, sharper roads and reflections, shadows from your headlights (launcher, Picture page)
+- OpenGL renderer next to Direct3D 9
+- Street lamps light the cars, smoke and steam in the city, sparks and light streaks, brake discs, door lines of body kits
+- Engine sound mixed as in the original, sounds of road, turbo, exhaust, traffic and city
+
+**Also**
+- For testers: a teleporter (F10) to every career event and track
+- Broken game files end in an error message instead of a crash
+
+Thanks to shooter0106 and Viktor Sukhov for the OpenGL renderer, the Linux build and many fixes.
+
+## Not there yet
+
+Moving spectators and street props you can knock over. Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.

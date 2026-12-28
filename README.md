@@ -26,6 +26,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 
 - **The career from the prologue to the finale**, with race map, briefings, tournaments, prize money, unlocks, magazines and movies.
 - **Every race mode**: circuit, sprint, lap knockout, drag and drift, with traffic and up to three opponents.
+- **Play together**: [split screen](docs/race/split-screen.md) for two, races over LAN or internet for up to four.
 - **The original feel**: physics, rules and scoring are rebuilt from the original and read values from your copy.
 - **Make it yours**: body kits, rims, paint, vinyls, window tint, neon and performance upgrades.
 - **Modern screens and controls**: any resolution, window or fullscreen, keyboard, wheel or gamepad, every key can be changed.
@@ -39,7 +40,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: a number of details in the race display, sound, city and options. The full list is in [docs/progress.md](docs/progress.md). The newer work, such as speech in the menus, the rear view mirror and [split screen for two players](docs/race/split-screen.md), comes with the next release.
+Still missing: moving spectators, street props you can knock over and smaller details. The full list is in [docs/progress.md](docs/progress.md).
 
 ## Screenshots
 
@@ -89,7 +90,7 @@ The pictures are from the engine itself and show data of the original game.
 2. Pick the folder of your installed Need for Speed Underground. The setup only reads it.
 3. Start "re-nfsu" from the start menu and press Play.
 
-**Linux** (64-bit PC, also Steam Deck), from the release after 0.5.0 on
+**Linux** (64-bit PC; not yet tried on a Steam Deck)
 
 1. Download `re-nfsu-linux-x86_64.tar.gz` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) and unpack it.
 2. Start `re-nfsu-launcher` in the unpacked folder and choose the folder of your Need for Speed Underground, a copy from a Windows PC or an installation under Wine. The engine only reads it.
