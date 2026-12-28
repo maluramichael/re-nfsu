@@ -25,7 +25,7 @@ const std::vector<const char*>& required_game_files();
 GameFolderCheck check_game_folder(const std::string& dir);
 
 #ifdef _WIN32
-// REG_SZ-Wert, leer wenn es ihn nicht gibt.
+// A REG_SZ value of any length, "" if there is none.
 std::string read_registry_string(HKEY root, const char* key, const char* value);
 #endif
 
