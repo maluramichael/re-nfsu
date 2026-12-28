@@ -28,7 +28,7 @@ constexpr int kDragTotaled = 7;      // "Totaled!", Hash 0xe1279c38
 constexpr uint32_t kBlownEngineLabel = 0xa4c878f6;
 constexpr uint32_t kTotaledLabel = 0xe1279c38;
 
-enum class CrashInto { Wall, Car };
+enum class CrashInto { Wall, Car, Train };
 
 struct DragCar {
     float lane = 0;         // Zielspur als Querablage zur Route
@@ -75,7 +75,7 @@ public:
     VehicleControls controls(size_t i, const VehicleControls& player, bool running, bool done, float dt);
     // Nach dem Physikschritt: Schaltzähler, Höchsttempo, Motorschaden.
     void after_step(size_t i, bool racing);
-    // Stoß auf ein Auto (Wand oder Auto): ab 35 Totalschaden (0x465d00).
+    // A hit on car i: totaled from 35 on, by a train from 15 on (0x465d00). The simulation has no trains yet.
     void impact(size_t i, float impulse, CrashInto into);
 
     const DragCar& car(size_t i) const { return cars_.at(i); }

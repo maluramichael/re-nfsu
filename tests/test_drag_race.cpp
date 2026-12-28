@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "check.h"
+#include "core/hash.h"
 #include "fpu24.h"
 #include "game/race_simulation.h"
 #include "physics/drag_shift.h"
@@ -289,6 +290,25 @@ NFSU_TEST_DATA(drag_way_around_obstacles) {
     const DragWay around = path.plan(me, 80, {}, &traffic);
     check(!around.brake && around.free > 80 && std::fabs(around.lane - me.lateral) > 2.4f,
           "drives around a standing car");
+}
+
+// The original tells a train by the hash of its model name and totals a car there from 15 on, else from 35 (0x465dd6).
+NFSU_TEST_DATA(drag_crash_thresholds) {
+    check(string_hash("TrainEngine") == 0x24cebc53u && string_hash("TrainCar") == 0x427a6453u, "names of the models");
+    const RaceSimulation sim(game_dir, drag_setup(1206));
+    const auto totaled = [&](float impulse, CrashInto into) {
+        Vehicle car = *sim.racer(0).vehicle;
+        DragRace drag = sim.drag()->with_player(car);
+        drag.impact(0, impulse, into);
+        check(!drag.car(0).hit_car || into == CrashInto::Car, "only a car counts as a car");
+        return drag.car(0).status == kDragTotaled;
+    };
+    check(!totaled(14.9f, CrashInto::Train) && totaled(15, CrashInto::Train), "train: from 15 on");
+    check(totaled(20, CrashInto::Train), "20 is enough at a train");
+    for (const CrashInto into : {CrashInto::Wall, CrashInto::Car}) {
+        check(!totaled(20, into) && !totaled(34.9f, into), "wall and car: not below 35");
+        check(totaled(35, into), "wall and car: from 35 on");
+    }
 }
 
 NFSU_TEST_DATA(drag_ai_race) {

@@ -181,8 +181,14 @@ sind das 0.909, bei 1.0 null. Von 0 bis zum Schaden sind es gut 3.7 s an der Red
 
 - (V 0x43577c, 0x465d9c) Je Bild: Totalschaden gibt Status 7 "Totaled!" (0xe1279c38), sonst Motorschaden Status 6
   "Blown Engine" (0xa4c878f6). Ausgeschiedene bekommen von hinten den ersten freien Platz.
-- Totalschaden: Stoß (|Δv|, höchstens 50) ab 35 (0x6b72c8), gegen die Modelle 0x24cebc53 und 0x427a6453 schon ab 15
-  (U welche, I Verkehr). Dabei h = 1.5.
+- Totalschaden: Stoß (|Δv|, höchstens 50) ab 35 (0x6b72c8), gegen einen Zug schon ab 15 (0x6b72cc). Dabei h = 1.5.
+- **Trains** (V 0x465dd6..0x465df9): the lower limit counts when the other body is of type 4 and its model has the name
+  hash 0x24cebc53 = `TrainEngine` or 0x427a6453 = `TrainCar`. Both names stand in Speed.exe (0x6ba578 and
+  0x6cac00) and give these hashes with `string_hash`. A train is no car for the damage of 5a (0x4663a0 asks for two
+  bodies of type 0), so only the parts near the hit break. `DragRace::impact` knows trains as `CrashInto::Train`.
+  Ours has no trains yet, so no race gets there. Chunk 0x3b300 of the `TRACKB` files 1201, 1206, 1210, 1214 and 1301
+  to 1304 has one entry for `TrainEngine` and five for train cars, `TrainCar` first (F). Only 1201 also names
+  `TrainEngine` in two links of the road network (chunk 0x34122, +0x10), so a train probably runs only there (guess).
 - Ergebnis (V 0x49cc70): "FINISH TIME" 0xf9d7f4c2, "TIME BEHIND" 0xab44ed8b, "TOP SPEED" 0x5d304669, "PERFECT SHIFTS"
   0x680ac597 als `%d/%d`, "PERFECT SHIFT %" 0x50b14e9. Gezählt wird jede Hochschaltung, perfekt heißt q > 0.5
   (V 0x433d45).

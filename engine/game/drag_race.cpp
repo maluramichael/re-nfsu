@@ -12,6 +12,7 @@ namespace {
 // Aus Speed.exe.
 constexpr float kLaneKeyMinSpeed = 2.0f;                // 0x70031c: Spurwahl erst ab diesem Tempo
 constexpr float kCrashImpulse = 35.0f;                  // 0x6b72c8: Totalschaden
+constexpr float kTrainCrashImpulse = 15.0f;             // 0x6b72cc: the same for TrainEngine and TrainCar
 constexpr float kTotaledHeat = 1.5f;                    // 0x465d00
 constexpr float kAiHeatLift = 0.7f;                     // 0x45ffb0: Gegner gehen vom Gas
 constexpr float kHumanWindow[3] = {3.0f, 1.5f, 1.0f};   // 0x6b70e0: Fensterfaktor des Menschen je Schwierigkeit
@@ -291,7 +292,8 @@ void DragRace::after_step(size_t i, bool racing) {
 
 void DragRace::impact(size_t i, float impulse, CrashInto into) {
     DragCar& c = cars_.at(i);
-    if (c.status != 0 || impulse < kCrashImpulse) return;
+    const float limit = into == CrashInto::Train ? kTrainCrashImpulse : kCrashImpulse;
+    if (c.status != 0 || impulse < limit) return;
     c.status = kDragTotaled;
     c.hit_car = into == CrashInto::Car;
     vehicles_[i]->set_engine_heat(kTotaledHeat);
