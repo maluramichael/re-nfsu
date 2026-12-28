@@ -123,7 +123,13 @@ No other place shortens the z part of a car against a wall: the friction part ha
 
 So a car that scrapes along a wall or meets it with a corner sticks to it more than one that drives into it head on. Rebuilt in `Vehicle::resolve_contact`, test `dynamics_wall_bounce`.
 
-Seen there and not rebuilt: a car with all four wheels on the ground (car+0x3cc == 4) takes a contact at an arm without its part along the car's up axis car+0xb0 (0x46c3f3 to 0x46c52a, both bodies).
+## Arm of a crash
+
+A car with all four wheels on the ground (car+0x3cc == 4) takes the impulse of a crash at an arm without its part along the car's up axis car+0xb0 (0x46c3f3 to 0x46c52a, each of the two bodies by itself). It turns, but the hit does not tip it over. The impulse itself is computed with the full arm.
+
+This holds only while the contact pair is marked at +0x10. 0x465eb4 sets the mark when the contact brings a car into reset state 1: impulse of 30 or more, one of the cars in state 0 until then, and the other body is a car or a train (type 4, 0x4663d0). Walls and street props never get there. A new pair starts without the mark (0x4656b7).
+
+Rebuilt in `Vehicle::collide` for two cars (`Vehicle::crash_arm`), test `dynamics_crash_stays_flat`. Different here: the mark of the original lasts until the two bodies part, the rebuild has no pairs and shortens the arm for the crashing hit alone. Trains are not in the game yet.
 
 ## Contact search
 

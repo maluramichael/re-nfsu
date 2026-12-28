@@ -408,6 +408,7 @@ private:
     float collision_inertia_scale() const;
     float collision_term(Vec3 r, Vec3 n) const;
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
+    Vec3 crash_arm(Vec3 r) const;
     void shift_horizontal(Vec3 d);
     Vec3 to_body(Vec3 world) const;  // a direction in world axes seen in body axes
     const TireInfo& tire_of(const Wheel& w) const { return w.axle == 0 ? info_.front_tire : info_.rear_tire; }

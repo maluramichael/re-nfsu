@@ -578,6 +578,37 @@ NFSU_TEST_DATA(dynamics_crash_turns_more) {
           fmt("yaw %.4f at %.1f, %.4f at %.1f", soft, soft_j, hard, hard_j));
 }
 
+NFSU_TEST_DATA(dynamics_crash_stays_flat) {
+    // 0x46c3f3: a hit from 30 on a car with four wheels on the ground takes the arm without its part along the up axis,
+    // so the car that is hit turns about that axis and tips no more than its inertia couples in (8 %). A softer hit
+    // above the centre of mass tips it over.
+    const FlatGround ground, higher(0.3f);
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    struct Hit {
+        float impulse = 0, tip = 0, turn = 0;
+        int wheels = 0;
+    };
+    const auto hit = [&](float speed) {
+        Vehicle a(rx7, higher), b(rx7, ground);
+        a.reset({0, 0, 0}, 0);
+        b.reset({4.0f, 1.2f, 0}, 0);
+        for (int i = 0; i < 30; ++i) b.step({}, kDt);
+        a.glide({0, 0, 0}, 0, speed);
+        const Vec3 before = b.angular_velocity();
+        Hit h;
+        h.wheels = b.wheels_on_ground();
+        Vehicle::collide(a, b, &h.impulse);
+        const Vec3 change = b.angular_velocity() - before;
+        h.turn = std::fabs(dot(change, b.up()));
+        h.tip = std::sqrt(std::fmax(dot(change, change) - h.turn * h.turn, 0.0f));
+        return h;
+    };
+    const Hit soft = hit(27.0f), hard = hit(45.0f);
+    check(soft.wheels == 4 && soft.impulse < 30 && hard.impulse >= 30, "one hit below 30, one above");
+    check(soft.tip > 0.3f * soft.turn, fmt("soft hit: tips %.4f, turns %.4f rad/s", soft.tip, soft.turn));
+    check(hard.tip < 0.1f * hard.turn, fmt("crash: tips %.4f, turns %.4f rad/s", hard.tip, hard.turn));
+}
+
 NFSU_TEST_DATA(dynamics_collision_stamp_human) {
     // Only the human's driver narrows the steering after a contact (RealDriver 0x4616a0).
     const FlatGround ground;

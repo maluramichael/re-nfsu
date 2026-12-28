@@ -66,6 +66,14 @@ void Vehicle::apply_collision_impulse(Vec3 r, Vec3 impulse) {
     body_.omega = omega_from(body_.ang_momentum);
 }
 
+// 0x46c3f3 to 0x46c52a: a hit that crashes a car (pair+0x10, set at 0x465eb4) does not tip over a car that stands on
+// all four wheels. Its arm loses the part along the up axis, the impulse itself was computed with the full arm.
+Vec3 Vehicle::crash_arm(Vec3 r) const {
+    if (wheels_on_ground_ != 4) return r;
+    const Vec3 up = body_.axis[2];
+    return r - up * dot(r, up);
+}
+
 void Vehicle::shift_horizontal(Vec3 d) {
     d.z = 0;
     body_.pos = body_.pos + d;
@@ -202,12 +210,13 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
         a.contacts_.add(contact);
         // 0x46bae0 calls 0x465830 -> 0x465d00 (0x46c3ee) before it applies the impulse (0x46c5d2), so the crashing
         // hit already turns the cars with the factor of state 1.
-        if (hit >= kCrashImpulse) {
+        const bool crash = hit >= kCrashImpulse && (a.reset_state_ == 0 || b.reset_state_ == 0);
+        if (crash) {
             if (a.reset_state_ == 0) a.reset_state_ = 1;
             if (b.reset_state_ == 0) b.reset_state_ = 1;
         }
-        a.apply_collision_impulse(ra, impulse);
-        b.apply_collision_impulse(rb, impulse * -1.0f);
+        a.apply_collision_impulse(crash ? a.crash_arm(ra) : ra, impulse);
+        b.apply_collision_impulse(crash ? b.crash_arm(rb) : rb, impulse * -1.0f);
     }
     a.refresh_state();
     b.refresh_state();
