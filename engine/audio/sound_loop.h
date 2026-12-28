@@ -2,6 +2,7 @@
 // Voices of the race sounds that a class steers while they play, as commands.
 // SoundLoop: one looped voice as commands for SfxPlayer: starts when it becomes audible, starts anew when the sample
 // changes and ends at silence. The caller owns the volume curve.
+#include <optional>
 #include <vector>
 
 #include "audio/sound_commands.h"
@@ -13,6 +14,7 @@ struct LoopTone {
     float volume = 0;
     float pitch = 1;
     float pan = 0;
+    std::optional<SoundClass> sound_class = std::nullopt;  // as in SoundCommand
 };
 
 class SoundLoop {

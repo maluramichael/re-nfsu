@@ -129,6 +129,7 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
     const Heard heard = heard_from(kReach, in.ear, in.look, hit.position);
     tone.volume = (std::max)(kFadeInFrom, voice.level * heard.volume);
     tone.pan = heard.pan;
+    tone.sound_class = SoundClass::Impacts;
     voice.sound.play(tone, out);
     if (prop_sound(hit.smack_type) == PropSound::WaterDrum) spill(hit, heard, out);
 }

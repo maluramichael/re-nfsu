@@ -617,6 +617,7 @@ void RaceSession::update(float dt) {
     fill_engine_frame(engines_, *sim_, views_[0].chase->camera_view(), view);
     fill_sound_scene(sound_, *sim_, engines_, large_traffic_);
     if (!split()) fill_tunnel(sound_, engines_, sim_->track().zones);  // no tunnel sounds with two players (0x52b2d0)
+    sound_.special_camera = views_[0].chase->special_mode() != 0;
     ctx_.audio.race_frame(sound_, engines_, game_dt);
     sound_ = {};  // Ereignisfelder gelten nur für ein Bild
 

@@ -27,6 +27,7 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/stream_bank.h` | `StreamBank(path)`: `stream(i)` indiziert nur bis i, `count()` die ganze Datei; `StreamDecoder(data, info)`: `read(out, frames)`, `rewind()` |
 | `audio/sound_bank.h` | `SoundBank::load(path)`, `samples()`, `find_slot()`, `decode(sample)` ergibt `PcmSound` |
 | `audio/mixer.h` | `PcmSource`, `SampleSource(sound, loop)`, `StreamSource(bank, index, loop)`, `Voice` (`set_volume`, `set_pan`, `set_pitch`, `stop`, `finished`), `Mixer` (`play(source, volume, group, class)`, `stop_all`, `render`, `set_master_volume`, `set_group_volume`, `set_class_level`) |
+| `audio/menu_mix.h` | `MenuMix`: level of the music in the menu, lower while a line is spoken |
 | `audio/race_mix.h`, `sound_class.h` | `RaceMix(race)`: `update(in, dt)`, `level(class)`, `apply(mixer)`: level of each class of sounds by the state of the race |
 | `audio/device.h` | `AudioDevice(HWND, rate = 44100)`, `mixer()`, `try_open_audio(HWND)` |
 | `audio/game_sounds.h` | Pfade (`music_bank_path`, `speech_bank_path`, `engine_bank_path`, ...), `song_stream_index`, `kFirstMenuSong`, `engine_family_for_car`, `race_sound_paths`, `menu_sound_paths` |
@@ -111,7 +112,7 @@ Fünf Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`, `Speech`, `Ti
 
 ### Level of the whole mix
 
-NFS-6938, NFS-6942. There is no factor on the whole mix. Each sound belongs to a class, and each class has a level that follows the state of the race (`RaceMix` in `audio/race_mix.h`). What is heard is voice times group times class times master. Outside a race every class is at full level. Addresses are from Speed.exe 1.4 (US), levels are out of 32767.
+NFS-6938, NFS-6942, NFS-6947. There is no factor on the whole mix. Each sound belongs to a class, and each class has a level that follows the state of the race (`RaceMix` in `audio/race_mix.h`). What is heard is voice times group times class times master. Outside a race every class is at full level, only the music steps back for speech (`MenuMix` in `audio/menu_mix.h`). Addresses are from Speed.exe 1.4 (US), levels are out of 32767.
 
 **States.** The original has a table of twelve (0x743c98, filled by 0x536df0, 0x6c bytes each: priority, two fade times, levels of eleven classes and eight streams). The state with the highest priority holds.
 
@@ -120,10 +121,15 @@ NFS-6938, NFS-6942. There is no factor on the whole mix. Each sound belongs to a
 | 1 drift, 2 drag, 3 any other race | the kind of the race | 1 | 1.5 s, 1.5 s | 0x51f8d1 |
 | 4 tunnel | the player's car is in one | 5 | 0.1 s, 0.3 s | 0x52b752, 0x52b6e9 |
 | 5 nitrous | while it burns | 10 | none, 0.5 s | 0x5279b6, 0x527954 |
+| 7 special camera | the jump or crash camera shows the player's car | 50 | none, 0.2 s | 0x52c38f, 0x52c377 |
+| 9 speech | a line is spoken or waits, in the menu; not with the slider of the speech at 0.2 or less | 101 | 0.25 s, 2 s | 0x51c8ce, 0x4c5593, 0x5138cb, 0x51d4bd |
 | 10 high speed | fifth gear or higher for more than 6 s, above 150 mph and 6000 of 10000 revs | 11 | 5 s, 0.5 s | 0x52c200 |
+| 11 standing | below 6 mph for more than 3 s, race clock above 3 s | 2 | 3 s, 3 s | 0x52c33d, 0x52c34e |
 
-- A state that begins while a more important one holds is dropped, not kept for later (0x5368b0). High speed asks again in every frame. When a state ends, the most important one left takes over, with the fade-out of the one that ended (0x536a70).
-- Not built: 7 (a mode of the car object, probably jumps and special cameras), 8 (pause, here everything is silent), 9 (speech, turns the music down), 11 (the car stands for more than 3 s, 0x52c33d). State 0 is the menu with its streams at full level, 6 is not used.
+- A state that begins while a more important one holds is dropped, not kept for later (0x5368b0). High speed, standing and the camera ask again in every frame. When a state ends, the most important one left takes over, with the fade-out of the one that ended (0x536a70).
+- State 7 looks at the mode of the player (`[car+0x18]+0x60`): 6 is the jump camera, 7 the crash camera (0x426930, 0x4270c1), the same numbers as `ChaseCamera::special_mode()`. In split screen there are no such cameras here, so the state never comes.
+- State 9 changes only the music: 6300 of 32767. The other classes keep the level of the menu. The original only speaks in its menus, so the state never comes in a race.
+- Not built: 8 (pause, here everything is silent). State 0 is the menu with its streams at full level, 6 is not used.
 
 **Classes.** The volume is multiplied by the level of the class before it goes to the sound server (0x536c20, for hits 0x530740).
 
@@ -135,13 +141,25 @@ NFS-6938, NFS-6942. There is no factor on the whole mix. Each sound belongs to a
 | 4 | tyres | 0x527d22 |
 | 5 | shifting | 0x528e2f |
 | 6 | wind | 0x535cfb |
-| 7 | hits on walls, cars and street props, water of the drum, scraping, landing, bottoming out | 0x530740, 0x5310b5, 0x5324da, 0x526f20 |
-| 8 | road noise | 0x52a366 |
-| 9 | traffic, horns, lamp posts, pillars, mouths of tunnels | 0x525162, 0x533b22, 0x52b7f2 |
+| 7 | hits on walls, cars and street props (`Impacts`), water of the drum, scraping, landing, bottoming out | 0x530740, 0x5310b5, 0x5324da, 0x526f20 |
+| 8 | road noise, the edge of a rough surface (`RoadEdges`) | 0x52a366, 0x52aee4 |
+| 9 | rush of traffic, lamp posts, pillars (`Passing`), horns, mouths of tunnels | 0x525162, 0x533b22, 0x52b7f2 |
 | 10 | engines of the opponents; no state names a level that is built here, so 0x3fe6 holds (0x536d00) | 0x5236a2 |
 | streams 1, 2, 3 | music, background of the city, single noises | 0x53cab1, 0x53bc0c, 0x53a78f |
 
 The levels of the ordinary race, a tunnel and nitrous: engine 18000, 22500, 16000; road noise 24500, 20000, 16000; hits 26500, 28500, 20500. The others are in `audio/race_mix.cpp`.
+
+**Slider of the music.** It moves more than the music (0x5365e0). With s as its place from 0 to 1, without the main volume:
+
+| Sounds | Times | At 0, 0.9 (default), 1 | Address |
+|---|---|---|---|
+| wind, road noise, background of the city, single noises | 1 - sin(s * 90 degrees) | 1, 0.012, 0 | 0x535d59, 0x52ab1f, 0x52ac80, 0x53bc16, 0x53a799 |
+| first sound of a hit, rush of traffic, lamp posts, pillars | (22000 + 10767 * s) / 32767 | 0.67, 0.97, 1 | 0x53138e, 0x52558c, 0x534ce5 |
+
+- So in an ordinary race with the default settings wind, road and city are hardly heard under the music. In drift and drag s counts as 0: they are at full level, whatever the slider says.
+- Scraping, landing, the water of the drum, horns, mouths of tunnels and the edge of a rough surface do not follow the slider.
+- The original reads the sine from a table of 512 steps (0x6f7a1c), here it is calculated. The difference is below 0.004.
+- Own rule: a run without music (`-showcase-nomusic`) counts as slider 0, there is nothing to make room for.
 
 **Panning.** A mono sound keeps its power on the way from one side to the other: 0.707 on both in the middle, 1 at the side (table built at 0x6532e0, read at 0x6533c0). A stereo sound plays at full level on both.
 
@@ -151,9 +169,9 @@ Own values and what is open:
 
 - The volume of the music in a race (0.45) below its level: the volume the original starts a song with was not found. It is as loud next to the engine as before.
 - Menu sounds, countdown and speech have no class here.
-- The original turns city, wind and road noise down further with a factor from the slider of the music (0x5365e0). Not built.
+- The time for state 11 counts in game time. The jump camera slows it down with the game; whether the original does the same was not checked.
 
-Measured with the script of `audio_race_mix` on macOS: 703 of 2.03 million values clipped. The test allows one in 2000. Tests of the levels (`tests/test_race_mix_levels.cpp`): `audio_mix_levels`, `audio_mix_priorities`, `audio_mix_fades`, `audio_mix_high_speed`, `audio_mix_reaches_voices`, `audio_mono_pan`.
+Measured with the script of `audio_race_mix` on macOS: 516 of 2.03 million values clipped, with the slider of the music at 0.9. The test allows one in 2000. Tests of the levels (`tests/test_race_mix_levels.cpp`): `audio_mix_levels`, `audio_mix_priorities`, `audio_mix_fades`, `audio_mix_high_speed`, `audio_mix_standing`, `audio_mix_special_camera`, `audio_mix_music_slider`, `audio_mix_classes_of_commands`, `audio_mix_menu_speech`, `audio_mix_reaches_voices`, `audio_mono_pan`.
 
 ## EA Trax
 

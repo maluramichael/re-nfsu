@@ -112,7 +112,8 @@ void RoadNoise::update(const RaceSoundInput& in, std::vector<SoundCommand>& out)
                        {Bank::Road, static_cast<uint8_t>(shot + 1)},
                        volume * road_noise_level(in.speed),
                        1.0f,
-                       side.pan});
+                       side.pan,
+                       SoundClass::RoadEdges});
     }
     if (index[0] == kPaved && index[1] == kPaved) index[1] = kPavedRight;
     for (size_t k = 0; k < sides_.size(); ++k) roll(sides_[k], index[k], in, out);

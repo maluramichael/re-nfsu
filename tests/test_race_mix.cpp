@@ -62,6 +62,7 @@ WorldHitSound world_hit(int other, float impulse, HitPart part) {
 // Start line, launch, shifting, nitrous, skid, wall, car.
 void script_driving(RaceSoundInput& in, int frame, float t) {
     in.speed = t < 3 ? 0.0f : (std::min)(70.0f, (t - 3) * 14);
+    in.race_time = (std::max)(0.0f, t - 3);
     in.velocity = {in.speed, 0, 0};
     if (frame == 60) in.countdown = 3;
     if (frame == 114) in.countdown = 2;
@@ -194,6 +195,7 @@ Mix play_script(Mixer& mixer, const std::string& game_dir) {
     const BankPaths banks = race_sound_paths(game_dir, car_sound());
     SfxPlayer sfx(mixer, banks);
     RaceMix levels;
+    levels.set_music_slider(kDefaultGroupVolume);  // as in the game
     RaceSounds sounds(turbo_car(), 1, street(), load_race_sound_rules(banks));
     EngineSounds engines(mixer, game_dir, {engine_car()});
     Ambience city(mixer, {std::make_shared<StreamBank>(ambience_stereo_path(game_dir)), nullptr},

@@ -147,9 +147,12 @@ void GameAudio::end_preview() {
     if (music_) music_->end_preview();
 }
 
-void GameAudio::update() {
+void GameAudio::update(float dt) {
     if (music_) music_->update();
     if (speech_ && (!movie_ || movie_->finished())) speech_->update();
+    if (!mixer_ || race_) return;
+    menu_mix_.update(speech_ && speech_->busy(), volume(audio::SoundGroup::Speech), dt);
+    mixer_->set_class_level(audio::SoundClass::Music, menu_mix_.music());
 }
 
 bool GameAudio::say(const std::string& cue) {
@@ -190,6 +193,7 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
     end_race();
     if (!mixer_) return;
     if (speech_) speech_->stop();
+    menu_mix_ = {};
     race_mix_ = audio::RaceMix(setup.mix);
     race_mix_.apply(*mixer_);
     if (music_) music_->enter(audio::MusicContext::Race, kRaceMusic);
@@ -213,6 +217,8 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
 
 void GameAudio::race_frame(const audio::RaceSoundInput& in, const audio::EngineFrame& engines, float dt) {
     if (race_) {
+        // Without music (-showcase-nomusic) nothing has to make room for it.
+        race_mix_.set_music_slider(music_ ? volume(audio::SoundGroup::Music) : 0);
         race_mix_.update(in, dt);
         race_mix_.apply(*mixer_);
         race_->execute(race_sounds_.update(in, dt));

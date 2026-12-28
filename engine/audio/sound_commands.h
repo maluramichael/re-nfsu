@@ -133,11 +133,13 @@ struct RaceSoundInput {
     bool go = false;
     bool paused = false;
     // Engine of the player's car.
-    float rpm = 0;        // 0..10000, share of the highest engine speed
-    float rpm_share = 0;  // 0 idle .. 1 highest engine speed
-    float throttle = 0;   // 0..1
-    float load = 0;       // 0..100, share of the largest torque
-    int gear = 1;         // as EngineDrive::gear: 1 neutral, 2 first gear
+    float rpm = 0;                // 0..10000, share of the highest engine speed
+    float rpm_share = 0;          // 0 idle .. 1 highest engine speed
+    float throttle = 0;           // 0..1
+    float load = 0;               // 0..100, share of the largest torque
+    int gear = 1;                 // as EngineDrive::gear: 1 neutral, 2 first gear
+    double race_time = 0;         // s since GO, 0 before
+    bool special_camera = false;  // the jump or crash camera shows the car
     // Where the player is and what drives around them.
     bool hood = false;  // hood camera
     Vec3 position, velocity, forward{1, 0, 0};

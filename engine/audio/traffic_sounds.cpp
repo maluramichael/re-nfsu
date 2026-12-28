@@ -59,7 +59,8 @@ void TrafficSounds::rush(size_t i, const RaceSoundInput& in, std::vector<SoundCo
                    {Bank::Street, slot},
                    (kRushVolume + (kRushLoud - kRushVolume) * t) / kFullVolume,
                    kRushPitch + (kRushHigh - kRushPitch) * t,
-                   -std::sin(heard_angle(in.ear, in.look, car.position))});
+                   -std::sin(heard_angle(in.ear, in.look, car.position)),
+                   SoundClass::Passing});
     cars_[i].quiet_until = clock_ + kPause;
 }
 

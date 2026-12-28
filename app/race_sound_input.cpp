@@ -54,6 +54,7 @@ void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event) {
 void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
     const Vehicle& v = *sim.racer(0).vehicle;
     in.speed = v.speed();
+    in.race_time = sim.race().race_time();
     // Quer rutschen kann nur ein fahrendes Auto; im Stand ist der Schräglaufwinkel ohne Aussage.
     const bool rolling = v.speed() > 3.0f;
     for (int k = 0; k < 4; ++k) {

@@ -13,14 +13,18 @@ enum class SoundClass : uint8_t {
     Tyres,         // 4
     Shifting,      // 5
     Wind,          // 6
-    Hits,          // 7: walls, cars, street props, scraping, landing, bottoming out
-    Road,          // 8
-    Surroundings,  // 9: traffic, horns, lamp posts, pillars, mouths of tunnels
+    Hits,          // 7: scraping, landing, bottoming out, water of the drum
+    Road,          // 8: the wheels roll
+    Surroundings,  // 9: horns, mouths of tunnels
     Opponents,     // 10: their engines
     Music,         // stream 1
     City,          // stream 2: background of the part of the city
     CityNoise,     // stream 3: single noises at a place
+    // The same levels as Hits, Road and Surroundings, but the slider of the music acts on them in another way.
+    Impacts,    // 7: a wall, a car or a street prop is hit
+    RoadEdges,  // 8: the wheels roll onto or off a rough surface
+    Passing,    // 9: rush of a traffic car, lamp posts, pillars
 };
-constexpr int kSoundClasses = 14;
+constexpr int kSoundClasses = 17;
 
 }  // namespace nfsu::audio

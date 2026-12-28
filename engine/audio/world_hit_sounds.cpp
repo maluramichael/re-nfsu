@@ -67,6 +67,7 @@ void WorldHitSounds::play(Voice& voice, const WorldHitSound& hit, const RaceSoun
     voice.level = tone.volume;
     tone.volume *= heard.volume;
     tone.pan = heard.pan;
+    tone.sound_class = SoundClass::Impacts;
     voice.sound.play(tone, out);
 }
 

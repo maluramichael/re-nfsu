@@ -319,7 +319,7 @@ int run(int argc, char** argv) {
             mode->update(step);
             next = mode->take_request();
         }
-        audio.update();  // EA Trax: nächstes Lied, wenn eines zu Ende ist
+        audio.update(dt);
         window.set_own_pointer(mode->draws_pointer() && !menu_open);
         if (menu_open) window.take_mouse();  // clicks in the internal menu do not reach the game
         window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse() && !menu_open);

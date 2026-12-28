@@ -18,7 +18,7 @@ void SoundLoop::set(const LoopTone& tone, std::vector<SoundCommand>& out) {
     const SoundOp op = on_ && same ? SoundOp::Set : SoundOp::Start;
     sample_ = tone.sample;
     on_ = true;
-    out.push_back({op, channel_, sample_, tone.volume, tone.pitch, tone.pan});
+    out.push_back({op, channel_, sample_, tone.volume, tone.pitch, tone.pan, tone.sound_class});
 }
 
 void SoundLoop::mute(std::vector<SoundCommand>& out) const {
@@ -29,7 +29,7 @@ void HeldShot::play(const LoopTone& tone, std::vector<SoundCommand>& out) {
     if (tone.volume <= kAudible) return;
     tone_ = tone;
     rest_ = kLongestShot;
-    out.push_back({SoundOp::Once, channel_, tone.sample, tone.volume, tone.pitch, tone.pan});
+    out.push_back({SoundOp::Once, channel_, tone.sample, tone.volume, tone.pitch, tone.pan, tone.sound_class});
 }
 
 void HeldShot::set(float volume, float pan, float dt, std::vector<SoundCommand>& out) {

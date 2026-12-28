@@ -44,7 +44,8 @@ void PassingObjects::pass(size_t sphere, const RaceSoundInput& in, std::vector<S
     // The distance to the camera counts from 20 m on (preset 0x6f4c00), a sphere starts closer than that.
     voice.volume = kVolume * (speed - kSilentSpeed) / (kFullSpeed - kSilentSpeed) * ahead(angle) * ahead(angle);
     const auto slot = lamp ? static_cast<uint8_t>(kLampSlot + random_.below(kLampSamples)) : kPillarSlot;
-    voice.sound.play({{Bank::Street, slot}, voice.volume, speed / kPitchSpeed, -std::sin(angle)}, out);
+    voice.sound.play({{Bank::Street, slot}, voice.volume, speed / kPitchSpeed, -std::sin(angle), SoundClass::Passing},
+                     out);
 }
 
 void PassingObjects::update(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {

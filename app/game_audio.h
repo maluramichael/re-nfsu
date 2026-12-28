@@ -12,6 +12,7 @@
 #include "audio/ambience.h"
 #include "audio/engine_sound.h"
 #include "audio/game_sounds.h"
+#include "audio/menu_mix.h"
 #include "audio/mixer.h"
 #include "audio/music_player.h"
 #include "audio/own_music.h"
@@ -77,8 +78,8 @@ public:
     void preview_song(int song);
     void end_preview();
 
-    // Je Bild: nächstes Lied, wenn eines zu Ende ist.
-    void update();
+    // Each frame: the next song and the next spoken line, the music steps back while the menu speaks.
+    void update(float dt);
     // Lied, das seit dem letzten Aufruf neu angefangen hat, für die Einblendung. Ohne Ton nie.
     std::optional<int> take_new_song();
 
@@ -117,6 +118,7 @@ private:
     std::shared_ptr<audio::Voice> movie_;  // speech waits for the film to end
     audio::RaceSounds race_sounds_;
     audio::RaceMix race_mix_;
+    audio::MenuMix menu_mix_;
     float master_ = audio::kDefaultGroupVolume;  // the player's
     float volumes_[audio::kSoundGroups] = {audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
                                            audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
