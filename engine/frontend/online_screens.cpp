@@ -323,7 +323,7 @@ bool OnlineScreens::room_row_open(int row) const {
 
 void OnlineScreens::show_room(PackagePlayer& page) {
     const bool host = view_.room && view_.room->host;
-    const std::optional<OnlineRace> race = view_.room ? view_.room->race : std::nullopt;
+    const OnlineRace* race = view_.room && view_.room->race ? &*view_.room->race : nullptr;
     if (race)
         page.set_label(find_named(page, "Player_Title"), mode_label(race->mode));
     else
@@ -350,10 +350,10 @@ void OnlineScreens::show_players(PackagePlayer& page) const {
              {"PlayerName", "RepTitle", "RepData", "CarTitle", "PlayerCarName", "PingTitle", "Ping_Group_"})
             show_named(page, numbered(name, slot), used);
         const std::optional<int> latency = used ? players[static_cast<size_t>(slot - 1)].latency_ms : std::nullopt;
+        const int bars = latency ? ping_bars(*latency) : 0;
         show_named(page, numbered("PingTitle", slot), latency.has_value());
         for (int icon = 1; icon <= kPingIcons; ++icon)
-            show_named(page, numbered("Ping_" + std::to_string(slot) + "_", icon),
-                       latency && icon <= ping_bars(*latency));
+            show_named(page, numbered("Ping_" + std::to_string(slot) + "_", icon), icon <= bars);
         if (!used) continue;
         const OnlinePlayer& player = players[static_cast<size_t>(slot - 1)];
         set_named_text(page, numbered("PlayerName", slot), player.name);

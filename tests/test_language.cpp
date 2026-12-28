@@ -101,7 +101,7 @@ NFSU_TEST_DATA(language_texts_of_the_copy) {
 
 // Every film the career events name has a file in the language of the copy.
 NFSU_TEST_DATA(language_event_films) {
-    const GameLanguage& language = pick_language(game_dir, "auto", "");
+    const GameLanguage language = pick_language(game_dir, "auto", "");
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
     const std::vector<CareerEvent> events = load_career_events(frontb);
     check(!events.empty(), "career events loaded");

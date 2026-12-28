@@ -47,10 +47,9 @@ else()
   # -ffp-contract=off: Gleitkomma rechnet wie MSVC x86 (keine fusionierten Multiplikationen).
   add_compile_options(-Wall -Wextra -Werror -ffp-contract=off)
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    # gcc guesses the first two from its optimiser: false alarms with std::optional, and others in each version. They
-    # stay warnings, so that a build with a gcc we never tried does not fail. The third takes every reference returned
-    # by a function that was given a temporary string for a dangling one (gcc 13 and later).
-    add_compile_options(-Wno-error=maybe-uninitialized -Wno-error=format-truncation -Wno-dangling-reference)
+    # gcc guesses these two from its optimiser: false alarms with std::optional, and others in each version. They stay
+    # warnings, so that a build with a gcc we never tried does not fail.
+    add_compile_options(-Wno-error=maybe-uninitialized -Wno-error=format-truncation)
   endif()
 endif()
 
