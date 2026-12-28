@@ -19,6 +19,7 @@
 #include "frontend/menu_input.h"
 #include "frontend/pause_menu.h"
 #include "fx/race_effects.h"
+#include "game/force_feedback.h"
 #include "game/player_input.h"
 #include "game/race_simulation.h"
 #include "gfx/car_environment.h"
@@ -57,6 +58,7 @@ private:
         std::unique_ptr<hud::Hud> hud;
         std::unique_ptr<CarEnvironment> environment;
         PlayerInput input;
+        ForceFeedback feedback;
         VehicleControls controls;
     };
     bool split() const { return players_ > 1; }
@@ -67,6 +69,7 @@ private:
     void start_net_race();
     float update_net_race(const VehicleControls& controls, float dt);
     float step_race(float dt);
+    void update_feedback(float dt);  // wheel and pad of each player, race_feedback.cpp
     void update_status(float dt);
     void update_hud(float dt);
     // Parts of update_hud, race_display.cpp.

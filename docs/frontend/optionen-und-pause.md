@@ -24,7 +24,7 @@ Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d46
 | AUDIO (0x4d1f30) | Volume, Speech and Movie, Music, Sound Effects, Car, Tire Volume; Regler 0 bis 1 in Schritten von 0,1 auf zehn Balken, im Abbild alle 0,9 | wirksam = Gesamt mal Regler (0x5a4d13), sofort; je Regler eine Gruppe des Mischers (`docs/module-audio.md`) |
 | CAMERA (0x4d2700) | Favorite Drive Camera: Far, Close, Bumper Cam (Plätze 0x758928); Jump Cameras: Regler 0 bis 255, Schritt 64 | Startansicht und Stufe der Sprungkamera |
 | CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung; Stability Control: `../module-dynamics.md` |
-| CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Keine Kraftrückmeldung (Meldung) |
+| CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Vibration an/aus ([module-input.md](../module-input.md)) |
 | DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte, Tacho und Rangliste. Setup Player HUD: see [below](#setup-player-hud) |
 
 Hinter "Configure Graphics Card" stehen die Anzeigeeinstellungen der Engine auf derselben Liste (Titel "GRAPHICS"): Window Mode, Resolution (die fünf Größen aus `PC_graphics.fng` und 1600x900, 1600x1200, 1920x1080), Integer Scaling, Borders. Das ist eine eigene Aufteilung: das Original wählt dort Detailstufe und Auflösung der Grafikkarte. Fenstermodus und Größe wirken beim Verlassen des Bildschirms.
@@ -86,7 +86,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.B
 | Audio (0x4c1b50) | Volume, Music, Speech and Movie auf den Schiebereglern 4, 5, 3 | sofort an den Mischer; Effekte, Auto und Reifen stehen nur im Hauptmenü |
 | Camera (0x4c1ca0) | Favorite Drive Camera, Jump Cameras | die Kamera wechselt schon hinter dem Menü |
 | Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control | all at once, `../module-dynamics.md`; see the notes on both below |
-| Controller (0x4c1e80) | Vibration | keine Kraftrückmeldung. Dazu "Controller Setup" (Ergänzung, siehe unten) |
+| Controller (0x4c1e80) | Vibration | `vibration` ([module-input.md](../module-input.md)). Dazu "Controller Setup" (Ergänzung, siehe unten) |
 | Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort. Customize: see below. Rearview Mirror: only with the bumper camera, at once (`../module-camera.md`) |
 | HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | all at once |
 

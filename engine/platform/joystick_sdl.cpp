@@ -15,7 +15,22 @@ float axis(SDL_Joystick* j, int i) {
     return std::max(-1.0f, float(SDL_JoystickGetAxis(j, i)) / 32767.0f);
 }
 
+constexpr Uint32 kRumbleMs = 200;  // renewed every frame, so a hanging game stops shaking by itself
+
 }  // namespace
+
+struct Joystick::Feedback {};  // SDL keeps the state of the motors itself
+
+void Joystick::FeedbackDeleter::operator()(Feedback* f) const {
+    delete f;
+}
+
+// Strong motor for impacts, light motor for the road, as on an XInput pad under Windows.
+void Joystick::set_feedback(const FeedbackSignal& s) {
+    if (!device_) return;
+    const auto motor = [](int strength) { return Uint16(std::clamp(strength, 0, 10000) * 65535LL / 10000); };
+    SDL_JoystickRumble(static_cast<SDL_Joystick*>(device_), motor(s.jolt), motor(s.shake), kRumbleMs);
+}
 
 Joystick::Joystick(HWND window, int index) : window_(window), index_(index) {
     if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0) {

@@ -58,6 +58,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [frontend/optionen-und-pause.md](frontend/optionen-und-pause.md) | Optionen, Hauptmenü, Tastenbelegung, Pausemenü, Ergebnis |
 | [module-garage.md](module-garage.md) | Optisches Tuning, Lack, Vinyls, Aufkleber, Style-Punkte, Rufsterne |
 | [module-hud.md](module-hud.md) | Rennanzeige: Drehzahlmesser, Zeiten, Countdown, Minimap |
+| [module-input.md](module-input.md) | Vibration and force feedback: events, strengths, devices |
 | [module-menu.md](module-menu.md) | Internes Menü im laufenden Spiel |
 | [module-movies.md](module-movies.md) | MAD-Filme: Format, Wiedergabe, welche wann laufen |
 

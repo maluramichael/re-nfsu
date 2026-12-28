@@ -163,7 +163,7 @@ Nach Wichtigkeit. Einzelheiten in den Moduldokus.
 
 **Anzeige, Eingabe, Oberfläche**
 - HUD: Mischung der Karte (wirkt im Rennen als heller Kasten) und Symbolausrichtung vermutet, Rangliste fehlt.
-- DirectInput 8 (`platform/joystick`, `JoystickSource`): erstes Spielgerät wie EZWheel 0x418e10/0x419220, Belegung eigen (X lenkt, Y Gas/Bremse, Knöpfe 0..6, Steuerkreuz), ohne Kraftrückmeldung und ohne Menüsteuerung; mangels Gerät auf dem Entwicklungsrechner nur die Zuordnung getestet (`input_joystick_mapping`). Exe importiert dafür DINPUT8.dll (auf XP vorhanden).
+- DirectInput 8 (`platform/joystick`, `JoystickSource`): erstes Spielgerät wie EZWheel 0x418e10/0x419220, Belegung eigen (X lenkt, Y Gas/Bremse, Knöpfe 0..6, Steuerkreuz), Vibration und Kraftrückmeldung siehe [module-input.md](module-input.md), ohne Menüsteuerung; mangels Gerät auf dem Entwicklungsrechner nur die Zuordnung getestet (`input_joystick_mapping`). Exe importiert dafür DINPUT8.dll (auf XP vorhanden).
 - Frontend: Beschreibungszeile leer. Autowahl und Tuning sind eigene Bildschirme auf den Originalpaketen: die Listen, Vorschaubilder, Markenlogos, Wertebalken und Preise baut das Spiel im Code (GarageMainScreen 0x4af620, GaragePerfTuner 0x50a5d0), das ist nicht nachgebaut; die optischen Teile der Garage (Karosserie, Felgen, Lack, Vinyls, Abziehbilder) fehlen.
 
 **Ton**

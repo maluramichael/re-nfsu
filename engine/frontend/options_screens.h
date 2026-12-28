@@ -102,6 +102,7 @@ private:
         JumpCamera,
         Transmission,
         StabilityControl,
+        Vibration,
         ShiftAssist,
         ControllerSetup,
         TrackMap,

@@ -304,9 +304,6 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
     auto choice = [&](uint32_t label, const std::u16string& value, Setting setting) {
         return row(label, value, Kind::Choice, setting);
     };
-    auto missing = [&](uint32_t label, const std::u16string& value, Kind kind) {
-        return row(label, value, kind, Setting::None);
-    };
     auto toggle = [&](uint32_t label, bool value, Setting setting) { return choice(label, value ? on : off, setting); };
     auto track_map = [&] {
         return choice(0xd67d2086,
@@ -363,7 +360,7 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
         case OptionsCategory::Controller:
             // Das Original zeigt im Pausemenü nur "Vibration"; die Tastenbelegung dort ist eine Ergänzung.
             r.push_back(row(0xb1ee5266, {}, Kind::Action, Setting::ControllerSetup));  // Controller Setup
-            r.push_back(missing(0xc4de788b, off, Kind::Choice));                       // Vibration
+            r.push_back(toggle(0xc4de788b, o.vibration, Setting::Vibration));          // Vibration
             break;
         case OptionsCategory::Display:
             if (race_) {
@@ -454,6 +451,9 @@ void OptionsScreens::change(const Row& row, int step) {
             break;
         case Setting::ShiftAssist:
             o.shift_assist = !o.shift_assist;
+            break;
+        case Setting::Vibration:
+            o.vibration = !o.vibration;
             break;
         case Setting::TrackMap: {
             // Rechts: 3-D, Off, 2-D (0x4d0760).

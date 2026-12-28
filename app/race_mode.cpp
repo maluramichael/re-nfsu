@@ -536,6 +536,7 @@ void RaceSession::update(float dt) {
         audio::EngineFrame engines;
         engines.paused = true;
         ctx_.audio.race_frame(silent, engines, dt);
+        update_feedback(dt);
         update_hud(dt);
         return;
     }
@@ -547,6 +548,7 @@ void RaceSession::update(float dt) {
     // Escape pausiert immer, auch wenn die Pause anders belegt ist.
     if (key_pressed(VK_ESCAPE) || pause_key) {
         pause();
+        update_feedback(dt);
         update_hud(dt);
         return;
     }
@@ -567,6 +569,7 @@ void RaceSession::update(float dt) {
 
     for (size_t p = 0; p < players_; ++p) views_[p].controls = views_[p].input.controls();
     const float game_dt = step_race(dt);
+    update_feedback(game_dt);
     float car_impact = 0;  // of the first player, for the sound
     for (size_t p = 0; p < players_; ++p) {
         const float impact = sim_->take_player_impact(p);

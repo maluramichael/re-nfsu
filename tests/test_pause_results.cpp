@@ -64,16 +64,6 @@ void escape(PauseMenu& menu) {
     menu.update(100);
 }
 
-void expect_disabled(PauseMenu& menu, const std::string& what) {
-    const PackagePlayer* d = menu.dialog();
-    check(d != nullptr, what + ": Meldung offen");
-    if (!d) return;
-    const int o = object(*d, "message_blurb");
-    check(o >= 0 && d->state(size_t(o)).label_hash == kFeatureDisabledText, what + ": 'disabled'");
-    press(menu, MenuKey::Accept);
-    check(menu.dialog() == nullptr, what + ": Enter schließt");
-}
-
 struct FakeKeyboard {
     std::set<int> down;
     std::string typed;
@@ -430,12 +420,7 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Accept);
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Right);
-    expect_disabled(menu, "Vibration");
-    press(menu, MenuKey::Right);
-    check(menu.dialog() != nullptr, "Meldung wieder offen");
-    escape(menu);
-    check(menu.dialog() == nullptr && menu.player().package().name == "MU_PauseOptions_PC.fng",
-          "Escape schließt nur die Meldung");
+    check(!settings.options.vibration && menu.take_changes().save, "Vibration off");
 
     // CONTROLLER: Belegung auf den Paketen des Hauptmenüs.
     press(menu, MenuKey::Up);
@@ -453,7 +438,7 @@ NFSU_TEST_DATA(pause_menu_flow) {
     check(menu.player().package().name == "MU_PauseOptions_PC.fng", "zurück zu Controller");
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Right);
-    expect_disabled(menu, "Vibration");
+    check(settings.options.vibration, "Vibration on again");
     press(menu, MenuKey::Back);
 
     press(menu, MenuKey::Down);

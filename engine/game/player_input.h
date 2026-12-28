@@ -35,6 +35,8 @@ class InputSource {
 public:
     virtual ~InputSource() = default;
     virtual void poll(ActionState& state) = 0;
+    // What the car does to the driver's hands (platform/feedback.h); only a device with motors plays it.
+    virtual void feedback(const FeedbackSignal&) {}
 };
 
 struct KeyBinding {
@@ -94,6 +96,7 @@ public:
     explicit JoystickSource(HWND window, const ControlBindings& bindings = default_bindings(), int index = 0)
         : joystick_(window, index), bindings_(bindings) {}
     void poll(ActionState& state) override;
+    void feedback(const FeedbackSignal& signal) override { joystick_.set_feedback(signal); }
     const Joystick& joystick() const { return joystick_; }
 
 private:
@@ -108,6 +111,9 @@ public:
     // Neue Belegung im laufenden Rennen: Quellen weg, danach neu hinzufügen. Der letzte Stand bleibt, damit eine
     // noch gehaltene Taste nicht als neu gedrückt gilt.
     void clear_sources() { sources_.clear(); }
+    void feedback(const FeedbackSignal& signal) {
+        for (const auto& source : sources_) source->feedback(signal);
+    }
 
     // Einmal je Frame: alle Quellen abfragen, Flanken bilden.
     void update();

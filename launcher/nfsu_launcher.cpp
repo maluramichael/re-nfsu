@@ -185,6 +185,10 @@ void declare_game(re::launcher::Model& model) {
     preset(game_key(model.add("game", Kind::Check, "shift_assist", "Shift assist (drag)")).with_words("on", "off"))
         .with_help("Off: gears only go in with the clutch key pressed.")
         .in_group("Driving");
+    preset(
+        game_key(model.add("game", Kind::Check, "vibration", "Vibration and force feedback")).with_words("on", "off"))
+        .with_help("A pad shakes, a wheel pushes back: rough road, puddles, crashes.")
+        .in_group("Driving");
     choice("speed_units", "Speedometer units", {{"kmh", "km/h"}, {"mph", "mph"}}).in_group("Driving");
     choice("drive_camera", "Drive camera", {{"far", "Far"}, {"close", "Close"}, {"bumper", "Bumper"}})
         .in_group("Driving");

@@ -68,6 +68,7 @@ Joystick::~Joystick() {
 
 void Joystick::close_device() {
     if (!device_) return;
+    feedback_.reset();
     dev(device_)->Unacquire();
     dev(device_)->Release();
     device_ = nullptr;

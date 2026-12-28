@@ -36,6 +36,7 @@ struct SwitchKey {
 constexpr SwitchKey kSwitchKeys[] = {
     {"stability_control", &GameOptions::stability_control},
     {"shift_assist", &GameOptions::shift_assist},
+    {"vibration", &GameOptions::vibration},
     {"drag_cameras", &GameOptions::drag_cameras},
     {"drag_track_line", &GameOptions::drag_track_line},
     {"hud_gauges", &GameOptions::hud_gauges},
@@ -65,6 +66,7 @@ const std::vector<OptionField>& option_fields() {
         {"transmission", "Transmission", "auto|manual"},
         {"stability_control", "Stability control", "on|off"},
         {"shift_assist", "Shift assist (drag)", "on|off"},
+        {"vibration", "Vibration and force feedback", "on|off"},
         {"speed_units", "Speedometer units", "kmh|mph"},
         {"track_map", "Track map", "3d|2d|off"},
         {"drive_camera", "Drive camera", "far|close|bumper"},
