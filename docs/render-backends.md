@@ -32,7 +32,7 @@ A vertex shader without an HLSL file is for vertices that are already in screen 
 
 ## Tests
 
-- `tests/test_render_backend.cpp` is the contract: what is drawn where, blending, culling, targets, freed resources, a new window size. It runs against every backend of the platform, on Windows against both, and needs no game data.
+- `tests/test_render_backend.cpp` is the contract: what is drawn where, blending, culling, targets, freed resources, a new window size. It runs against every backend of the platform, on Windows against both, and needs no game data. A backend that does not start makes the case count as skipped on Windows and fail everywhere else.
 - `tools/compare_renderers.py` takes the same twelve scenes with Direct3D 9, OpenGL on Windows and OpenGL on Linux and compares the pictures. `--times` measures the frame times of both on Windows. On Windows both draw almost the same pixels. The pictures from Linux differ a little everywhere, because the software renderer there filters textures in its own way.
 
 ## Add a backend

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "backend_device.h"
 #include "check.h"
 #include "core/background.h"
 #include "gfx/draw_helpers.h"
@@ -127,8 +128,7 @@ NFSU_TEST(render_headlight_shadow) {
         const Window window("nfsu enhanced look", 256, 256, kHidden);
         DeviceDesc desc{window.handle(), window.width(), window.height(), backend};
         desc.look = Look::Enhanced;
-        const std::unique_ptr<Device> device = create_device(desc);
-        if (device->backend() != backend) continue;
+        const std::unique_ptr<Device> device = test::backend_device(desc);
         check(device->begin_frame(kBlack), "frame starts");
         headlight_shadow(*device);
         device->end_frame(false);

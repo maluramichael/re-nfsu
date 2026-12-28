@@ -22,7 +22,7 @@ std::vector<std::string>& skipped_names() {
 
 // Läuft nach main, also nachdem test_main die Datei geschrieben hat.
 void rewrite_results() {
-    std::printf("Ohne D3D9-Gerät übersprungen: %zu Fälle\n", skipped_names().size());
+    std::printf("Skipped without a graphics device: %zu cases\n", skipped_names().size());
 #ifdef _WIN32
     if (__argc > 2 && *__argv[2]) return;  // Lauf mit Filter schreibt keine Datei, dort läge eine alte
 #elif defined(__APPLE__)
@@ -86,7 +86,7 @@ void run_unless_no_device(const char* name, re::test::TestFn body, const std::st
     try {
         body(game_dir);
     } catch (const NoDeviceError& e) {
-        std::printf("     %s übersprungen, kein D3D9-Gerät (%s)\n", name, e.what());
+        std::printf("     %s skipped, no graphics device (%s)\n", name, e.what());
         std::vector<std::string>& names = skipped_names();
         if (names.empty()) std::atexit(rewrite_results);
         // Im Leck-Build läuft der Fall zweimal.

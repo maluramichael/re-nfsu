@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "backend_device.h"
 #include "check.h"
 #include "core/background.h"
 #include "gfx/draw_helpers.h"
@@ -190,11 +191,8 @@ constexpr Backend kBackends[] = {Backend::OpenGl};
 template <class Case>
 void with_backend(Backend backend, const Case& run) {
     const nfsu::Window window("nfsu render backend", 256, 256, kHidden);
-    const std::unique_ptr<Device> device = create_device({window.handle(), window.width(), window.height(), backend});
-    if (device->backend() != backend) {
-        std::printf("     %s does not start here, not checked\n", nfsu::render::backend_name(backend));
-        return;
-    }
+    const std::unique_ptr<Device> device =
+        nfsu::test::backend_device({window.handle(), window.width(), window.height(), backend});
     check(device->begin_frame(kBlack), "frame starts");
     run(*device);
     device->end_frame(false);
