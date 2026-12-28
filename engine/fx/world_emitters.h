@@ -20,6 +20,9 @@ public:
     WorldEmitters(const ChunkFile& track, const std::vector<ParticleEmitterDef>& global_defs, ParticleSystem& system);
     WorldEmitters(const WorldEmitters&) = delete;
     WorldEmitters& operator=(const WorldEmitters&) = delete;
+    WorldEmitters(WorldEmitters&&) = delete;
+    WorldEmitters& operator=(WorldEmitters&&) = delete;
+    ~WorldEmitters() = default;
 
     // One world step: emit, then run the on/off rhythm (0x403a60).
     void update(float dt);
