@@ -191,11 +191,12 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
     if (!mixer_) return;
     if (speech_) speech_->stop();
     if (music_) music_->enter(audio::MusicContext::Race, kRaceMusic);
-    race_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::race_sound_paths(data_dir_, car));
+    const audio::BankPaths banks = audio::race_sound_paths(data_dir_, car);
+    race_ = std::make_unique<audio::SfxPlayer>(*mixer_, banks);
     for (const audio::SampleRef ref : audio::race_samples()) race_->sample(ref);
     engines_ = std::make_unique<audio::EngineSounds>(*mixer_, data_dir_, setup.engines);
     const auto seed = static_cast<uint32_t>(std::time(nullptr));
-    race_sounds_ = audio::RaceSounds(setup.player, seed, setup.spheres);
+    race_sounds_ = audio::RaceSounds(setup.player, seed, setup.spheres, audio::load_race_sound_rules(banks));
     const audio::AmbienceTable& table = audio::original_ambience_table();
     const size_t stereo = static_cast<size_t>(std::accumulate(table.sizes.begin(), table.sizes.end(), 0));
     const size_t mono = table.noise_volumes.size() * static_cast<size_t>(table.noise_size);

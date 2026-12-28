@@ -12,10 +12,15 @@ namespace nfsu::audio {
 namespace {
 
 // Fields at the start of the file. The two lists lie behind the module.
-constexpr size_t kHeaderSize = 0x18, kDescriptor = 0x1c, kCallList = 0x30, kPointerList = 0x34;
-constexpr size_t kDescriptorCode = 0x28;  // in the descriptor: start of the program
-constexpr uint32_t kParamValues = 0x14;   // in the parameter node
-constexpr uint32_t kLastNodeSize = 0x10;  // the node that ends the patch
+constexpr size_t kHeaderSize = 0x18, kDescriptor = 0x1c, kCallList = 0x30, kClassList = 0x38;
+// A program is described by its code, the template of an instance and the size of it (0x64dc20).
+constexpr size_t kDescriptorCode = 0x28, kDescriptorTemplate = 0x2c, kDescriptorSize = 0x30;
+constexpr uint32_t kInstanceHeader = 0x18;  // links of the sound server in front of the cells
+constexpr size_t kClassEntry = 12;          // offset of a field in the descriptor, offset of the name, kind
+constexpr uint32_t kClassField = 4;         // that field
+constexpr uint32_t kClassName = 4;          // the name follows a number of the class
+constexpr uint32_t kParamValues = 0x14;     // in the parameter node
+constexpr uint8_t kSquareWave = 1;
 
 // fistp with the rounding mode of the game: to the nearest, halves to the even number.
 int32_t to_int(double v) {
@@ -48,6 +53,20 @@ std::vector<uint32_t> offset_list(ByteView file, size_t field) {
     return out;
 }
 
+// The descriptor of the program for a class of sounds.
+uint32_t find_descriptor(ByteView file, std::string_view sound_class) {
+    if (sound_class.empty()) return file.read<uint32_t>(kDescriptor);
+    const size_t list = file.read<uint32_t>(kClassList);
+    const uint32_t n = file.read<uint32_t>(list);
+    for (uint32_t i = 0; i < n; ++i) {
+        const size_t entry = list + 4 + kClassEntry * i;
+        const size_t name = size_t(file.read<uint32_t>(entry + 4)) + kClassName;
+        if (file.read_string(name, sound_class.size() + 1) == sound_class)
+            return file.read<uint32_t>(entry) - kClassField;
+    }
+    throw std::runtime_error("no class " + std::string(sound_class));
+}
+
 // Curve record: +0 u8 type (1 = 8 bit, 2 = 16 bit, 4 = 32 bit), +2 u16 count, +4 i32 min, +8 i32 max, +0xc f32 steps
 // per input unit, +0x10 values.
 int32_t curve_value(ByteView header, uint32_t record, int32_t index) {
@@ -76,7 +95,9 @@ struct SoundPatch::ProgramReader {
 private:
     uint8_t byte(size_t at) const { return header.read<uint8_t>(at); }
     uint32_t cell_at(int32_t offset);
+    size_t operand(uint32_t& cell);
     void copy(Step step);
+    void clear_flag();
     void add_immediate();
     void call();
 };
@@ -88,26 +109,38 @@ uint32_t SoundPatch::ProgramReader::cell_at(int32_t offset) {
     return static_cast<uint32_t>(at);
 }
 
-// Between eax and a cell: [esi], [esi + 8 bit] or [esi + 32 bit].
-void SoundPatch::ProgramReader::copy(Step step) {
-    int32_t offset = 0;
-    size_t length = 2;
+// The cell an instruction works on: [esi], [esi + 8 bit] or [esi + 32 bit]. Returns the length up to there.
+size_t SoundPatch::ProgramReader::operand(uint32_t& cell) {
     switch (byte(pc + 1)) {
         case 0x06:
-            break;
+            cell = cell_at(0);
+            return 2;
         case 0x46:
-            offset = short_offset(byte(pc + 2));
-            length = 3;
-            break;
+            cell = cell_at(short_offset(byte(pc + 2)));
+            return 3;
         case 0x86:
-            offset = header.read<int32_t>(pc + 2);
-            length = 6;
-            break;
+            cell = cell_at(header.read<int32_t>(pc + 2));
+            return 6;
         default:
             throw std::runtime_error("unknown operand at " + std::to_string(pc));
     }
-    patch.ops_.push_back({step, Node::Ignored, cell_at(offset)});
+}
+
+// Between eax and a cell.
+void SoundPatch::ProgramReader::copy(Step step) {
+    uint32_t cell = 0;
+    const size_t length = operand(cell);
+    patch.ops_.push_back({step, Node::Ignored, cell});
     pc += length;
+}
+
+// mov byte [cell], 0
+void SoundPatch::ProgramReader::clear_flag() {
+    uint32_t cell = 0;
+    const size_t length = operand(cell);
+    if (byte(pc + length) != 0) throw std::runtime_error("unknown value at " + std::to_string(pc));
+    patch.ops_.push_back({Step::ClearFlag, Node::Ignored, cell});
+    pc += length + 1;
 }
 
 // add esi moves the base on, add esp only tidies the stack.
@@ -126,19 +159,24 @@ void SoundPatch::ProgramReader::call() {
         Node node;
     };
     static constexpr Kind kKinds[] = {
-        {0, Node::Ignored},      // 0x64c650 start flag
-        {1, Node::Params},       // 0x64c660
-        {4, Node::Ignored},      // 0x64c690 ends the patch
-        {10, Node::Ignored},     // 0x64cb90 family and level still fit
-        {13, Node::Ignored},     // 0x64cc60 any of them
-        {15, Node::Curve},       // 0x64cdd0
-        {17, Node::Select},      // 0x64cf90
-        {25, Node::Quotient},    // 0x64d120
-        {27, Node::Voice},       // 0x64d860
-        {28, Node::Ignored},     // 0x64d960 vibrato, the engine leaves its parameters at 0
-        {29, Node::Ramp},        // 0x64da70
-        {31, Node::Difference},  // 0x64db50
-        {35, Node::Product},     // 0x64d0b0
+        {0, Node::Ignored},         // 0x64c650 the game let go of the sound
+        {1, Node::Params},          // 0x64c660
+        {4, Node::Ignored},         // 0x64c690 ends the patch
+        {6, Node::Counter},         // 0x64ca00
+        {7, Node::Random},          // 0x64ca50
+        {10, Node::Trigger},        // 0x64cb90
+        {12, Node::Latch},          // 0x64cc20
+        {13, Node::Ignored},        // 0x64cc60 any of them, only used for the end
+        {15, Node::Curve},          // 0x64cdd0
+        {17, Node::Select},         // 0x64cf90
+        {21, Node::ProductOfMany},  // 0x64d070
+        {22, Node::Sum},            // 0x64d0d0
+        {25, Node::Quotient},       // 0x64d120
+        {27, Node::Voice},          // 0x64d860
+        {28, Node::Wave},           // 0x64d960
+        {29, Node::Ramp},           // 0x64da70
+        {31, Node::Difference},     // 0x64db50
+        {35, Node::Product},        // 0x64d0b0
     };
     if (std::find(calls.begin(), calls.end(), uint32_t(pc + 1)) == calls.end())
         throw std::runtime_error("call without an entry in the call list");
@@ -175,6 +213,9 @@ bool SoundPatch::ProgramReader::step() {
             else
                 copy(Step::Load);
             return true;
+        case 0xc6:
+            clear_flag();
+            return true;
         case 0x81:
         case 0x83:
             add_immediate();
@@ -186,11 +227,12 @@ bool SoundPatch::ProgramReader::step() {
     }
 }
 
-std::shared_ptr<const SoundPatch> SoundPatch::load(const std::string& path) {
-    return parse(read_file(path), path);
+std::shared_ptr<const SoundPatch> SoundPatch::load(const std::string& path, std::string_view sound_class) {
+    return parse(read_file(path), path, sound_class);
 }
 
-std::shared_ptr<const SoundPatch> SoundPatch::parse(std::vector<uint8_t> file, const std::string& name) {
+std::shared_ptr<const SoundPatch> SoundPatch::parse(std::vector<uint8_t> file, const std::string& name,
+                                                    std::string_view sound_class) {
     auto patch = std::make_shared<SoundPatch>();
     try {
         const ByteView d(file.data(), file.size());
@@ -199,46 +241,57 @@ std::shared_ptr<const SoundPatch> SoundPatch::parse(std::vector<uint8_t> file, c
         patch->header_.assign(header.begin(), header.end());
 
         ProgramReader reader{*patch, header, offset_list(d, kCallList)};
-        reader.pc = header.read<uint32_t>(size_t(header.read<uint32_t>(kDescriptor)) + kDescriptorCode);
+        const size_t descriptor = find_descriptor(d, sound_class);
+        reader.pc = header.read<uint32_t>(descriptor + kDescriptorCode);
         while (reader.step()) {
         }
-        if (patch->params_ == 0 || patch->voices_.empty() || patch->curves_.empty())
-            throw std::runtime_error("no engine patch");
-        patch->read_template(offset_list(d, kPointerList), (std::max)(reader.end, reader.base + kLastNodeSize));
+        if (patch->params_ == 0 || patch->voices_.empty()) throw std::runtime_error("no patch with a voice");
+        const uint32_t size = header.read<uint32_t>(descriptor + kDescriptorSize);
+        if (size < kInstanceHeader || size - kInstanceHeader < reader.end)
+            throw std::runtime_error("template too short");
+        patch->read_template(header.read<uint32_t>(descriptor + kDescriptorTemplate) + kInstanceHeader,
+                             size - kInstanceHeader);
     } catch (const std::exception& e) {
         throw std::runtime_error("Sound patch " + name + ": " + e.what());
     }
     return patch;
 }
 
-// The template of a fresh instance lies in the module. Its address stands in no field we know, but every curve node
-// begins with a pointer to its record, and all pointers are in the pointer list.
-void SoundPatch::read_template(const std::vector<uint32_t>& pointers, uint32_t size) {
-    if (!std::is_sorted(pointers.begin(), pointers.end())) throw std::runtime_error("pointer list not sorted");
-    const auto is_template = [&](uint32_t start) {
-        return std::all_of(curves_.begin(), curves_.end(),
-                           [&](uint32_t c) { return std::binary_search(pointers.begin(), pointers.end(), start + c); });
-    };
-    const auto first = std::find_if(pointers.begin(), pointers.end(),
-                                    [&](uint32_t p) { return p > curves_[0] && is_template(p - curves_[0]); });
-    if (first == pointers.end()) throw std::runtime_error("no template");
-    const size_t start = *first - curves_[0];
-
+void SoundPatch::read_template(uint32_t start, uint32_t size) {
     const ByteView header(header_.data(), header_.size());
-    initial_.resize((size_t(size) + 3) / 4);
-    for (size_t i = 0; i < initial_.size(); ++i) initial_[i] = header.read<int32_t>(start + 4 * i);
+    const ByteView cells = header.sub(start, size);
+    initial_.resize(size / 4);
+    for (size_t i = 0; i < initial_.size(); ++i) initial_[i] = cells.read<int32_t>(4 * i);
     for (const uint32_t c : curves_) {
-        const uint32_t record = static_cast<uint32_t>(initial_[c / 4]);
+        const uint32_t record = static_cast<uint32_t>(initial_.at(c / 4));
         const uint16_t count = header.read<uint16_t>(record + 2);
         if (count == 0) throw std::runtime_error("empty curve");
         curve_value(header, record, count - 1);  // throws beyond the end
     }
+    for (const Op& op : ops_) check_node(op);
+}
+
+// What a node says about itself has to fit: how many inputs it has and which wave it plays.
+void SoundPatch::check_node(const Op& op) const {
+    if (op.step != Step::Call) return;
+    const auto cell = [&](uint32_t offset) { return initial_.at((size_t(op.at) + offset) / 4); };
+    const uint32_t first = static_cast<uint32_t>(cell(0));
+    if (op.node == Node::ProductOfMany) cell(4 + 4 * (first & 0xff));
+    if (op.node == Node::Sum) cell(4 * (first & 0xff));
+    if (op.node == Node::Latch) {
+        const uint32_t triggers = first & 0xffff, count = first >> 16 & 0xff;
+        if (triggers % 4 != 0) throw std::runtime_error("triggers between two cells");
+        cell(triggers + 4 * count);
+        cell(4 + 4 * count);
+    }
+    if (op.node == Node::Wave && (first & 0xff) != kSquareWave && cell(0xc) != 0)
+        throw std::runtime_error("unknown wave " + std::to_string(first & 0xff));
 }
 
 // --- Instance --------------------------------------------------------------------------------
 
-PatchState::PatchState(std::shared_ptr<const SoundPatch> patch)
-    : patch_(std::move(patch)), cells_(patch_->initial_), voices_(patch_->voices_.size()) {}
+PatchState::PatchState(std::shared_ptr<const SoundPatch> patch, uint32_t seed)
+    : patch_(std::move(patch)), cells_(patch_->initial_), voices_(patch_->voices_.size()), random_(seed) {}
 
 float PatchState::real(uint32_t at) const {
     float v = 0;
@@ -250,8 +303,12 @@ void PatchState::set_real(uint32_t at, float v) {
     std::memcpy(&cells_.at(at / 4), &v, sizeof(v));
 }
 
-void PatchState::set(PatchParam param, int value) {
-    cell(patch_->params_ + 4 * static_cast<uint32_t>(param)) = value;
+void PatchState::advance(float dt) {
+    rest_ += dt * 1000;
+    while (rest_ >= kPatchTickMs) {
+        tick(kPatchTickMs);
+        rest_ -= kPatchTickMs;
+    }
 }
 
 void PatchState::tick(float ms) {
@@ -270,6 +327,9 @@ void PatchState::tick(float ms) {
             case SoundPatch::Step::Store:
                 cell(op.at) = value;
                 break;
+            case SoundPatch::Step::ClearFlag:
+                cell(op.at) &= ~0xff;
+                break;
         }
     }
 }
@@ -278,8 +338,20 @@ int32_t PatchState::call(const SoundPatch::Op& op, float ms) {
     using Node = SoundPatch::Node;
     const uint32_t at = op.at;
     switch (op.node) {
+        case Node::Counter:
+            return counter(at);
+        case Node::Random:
+            return random(at);
+        case Node::Trigger:
+            return trigger(at);
+        case Node::Latch:
+            return latch(at);
         case Node::Curve:
             return curve(at);
+        case Node::ProductOfMany:
+            return product_of_many(at);
+        case Node::Sum:
+            return sum(at);
         case Node::Product:
             return to_int(float(double(cell(at + 8)) * cell(at + 4) * real(at)));
         case Node::Difference:
@@ -291,15 +363,94 @@ int32_t PatchState::call(const SoundPatch::Op& op, float ms) {
             const int32_t index = cell(at + 4), count = cell(at) & 0xff;
             return index > 0 && index <= count ? cell(at + 4 + 4 * uint32_t(index)) : 0;
         }
+        case Node::Wave:
+            return wave(at, ms);
         case Node::Ramp:
             return ramp(at, ms);
         case Node::Voice:
             return voice(at);
-        case Node::Ignored:
         case Node::Params:
+            return cell(at + kParamValues);
+        case Node::Ignored:
             break;
     }
     return 0;
+}
+
+// +0 lowest, +4 highest, +8 value, +0xc step (one byte with a sign), +0x10 trigger, +0x14 a value from outside that
+// counts instead if it lies in the range. Goes round at both ends.
+int32_t PatchState::counter(uint32_t at) {
+    const int32_t low = cell(at), high = cell(at + 4), given = cell(at + 0x14);
+    if (given >= low && given <= high) return given;
+    int32_t& value = cell(at + 8);
+    if (cell(at + 0x10) > 0) {
+        value = wrapping_add(value, short_offset(static_cast<uint8_t>(cell(at + 0xc) & 0xff)));
+        if (value > high)
+            value = low;
+        else if (value < low)
+            value = high;
+    }
+    return value;
+}
+
+// +0 lowest, +4 how many values, +8 the last one, +0xc trigger for a new one.
+int32_t PatchState::random(uint32_t at) {
+    int32_t& last = cell(at + 8);
+    const int32_t range = cell(at + 4);
+    if (cell(at + 0xc) != 0 && range > 0) last = wrapping_add(cell(at), random_.below(range));
+    return last;
+}
+
+// 1 once when the input at +0x14 comes into the range +0..+4, armed again in the range +8..+0xc. +0x10 state.
+int32_t PatchState::trigger(uint32_t at) {
+    const int32_t input = cell(at + 0x14);
+    int32_t& fired = cell(at + 0x10);
+    if (input >= cell(at) && input <= cell(at + 4)) {
+        if (fired != 0) return 0;
+        fired = 1;
+        return 1;
+    }
+    if (input >= cell(at + 8) && input <= cell(at + 0xc)) fired = 0;
+    return 0;
+}
+
+// Keeps a value until one of its triggers takes another. +0 offset of the triggers and their count, +4 the value, from
+// +8 on one value per trigger.
+int32_t PatchState::latch(uint32_t at) {
+    const uint32_t first = static_cast<uint32_t>(cell(at));
+    const uint32_t triggers = at + (first & 0xffff), count = first >> 16 & 0xff;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (cell(triggers + 4 * i) == 0) continue;
+        cell(at + 4) = cell(at + 8 + 4 * i);
+        break;
+    }
+    return cell(at + 4);
+}
+
+// +0 count, +4 scale, from +8 on the inputs.
+int32_t PatchState::product_of_many(uint32_t at) const {
+    const uint32_t count = static_cast<uint32_t>(cell(at)) & 0xff;
+    double product = cell(at + 8);
+    for (uint32_t i = 1; i < count; ++i) product *= cell(at + 8 + 4 * i);
+    return to_int(float(product * real(at + 4)));
+}
+
+// +0 count, from +4 on the inputs.
+int32_t PatchState::sum(uint32_t at) const {
+    const uint32_t count = static_cast<uint32_t>(cell(at)) & 0xff;
+    int32_t total = cell(at + 4);
+    for (uint32_t i = 1; i < count; ++i) total = wrapping_add(total, cell(at + 4 + 4 * i));
+    return total;
+}
+
+// +0 kind, +4 phase 0..1, +8 length in ms, +0xc height. Only the square wave is built, half off and half on. The
+// engines wire another kind but leave its length at 0; a bank that plays one is refused (check_node).
+int32_t PatchState::wave(uint32_t at, float ms) {
+    const int32_t length = cell(at + 8);
+    if (length <= 0) return 0;
+    const float phase = real(at + 4) - std::floor(real(at + 4));
+    set_real(at + 4, phase + ms / float(length));
+    return (cell(at) & 0xff) == kSquareWave && phase >= 0.5f ? cell(at + 0xc) : 0;
 }
 
 int32_t PatchState::curve(uint32_t at) const {
@@ -336,8 +487,8 @@ int32_t PatchState::ramp(uint32_t at, float ms) {
     return to_int(next);
 }
 
-// +4 sample list, +0x14 sample, +0x18 plays, +0x24 pitch, +0x30 volume. The list is a count, then per sample 12
-// bytes with the place in the bank in the second word.
+// +4 sample list, +0x14 sample, +0x18 plays, +0x24 pitch, +0x30 volume, +0x3c direction. The list is a count, then per
+// sample 12 bytes with the place in the bank in the second word.
 int32_t PatchState::voice(uint32_t at) {
     const ByteView header(patch_->header_.data(), patch_->header_.size());
     const size_t index =
@@ -349,7 +500,8 @@ int32_t PatchState::voice(uint32_t at) {
     v.on = cell(at + 0x18) == 1;
     v.slot = header.read<int32_t>(size_t(list) + 4 + 12 * size_t(sample) + 4);
     v.pitch = std::clamp(cell(at + 0x24), 0, 0xffff);
-    v.volume = std::clamp(cell(at + 0x30), 0, 0x7fff);
+    v.volume = std::clamp(cell(at + 0x30), 0, kPatchFullVolume);
+    v.azimuth = cell(at + 0x3c) & 0xffff;
     return v.on ? 1 : 0;
 }
 

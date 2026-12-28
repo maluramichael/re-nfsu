@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <utility>
 
 #include "audio/hearing.h"
 
@@ -18,6 +19,10 @@ constexpr float kAngleRange = 19200 / 65536.f * kTurn;              // 0x6ccbf0
 constexpr float kNear = 1, kReach = 65;                             // m, preset 0x6f4c70
 constexpr float kOutside = 11000 / 32767.f;                         // not from the hood camera, 0x535d8c
 constexpr float kLevel = 0.6f;                                      // own value, next to the engines of our mixer
+
+constexpr float kSpeedParam = 1040;  // at full speed, 0x6ccbf4
+constexpr float kAzimuthTurn = 65536;
+constexpr size_t kMostVoices = 6;  // channels Wind1 to Wind6
 
 // Crossing.
 constexpr float kSweepSpeed = 18.8f, kFastestSweep = 70;  // m/s, 0x6b63d4, 0x6b63c8
@@ -54,7 +59,12 @@ float loudness(float meters) {
 
 }  // namespace
 
-WindNoise::WindNoise(const std::vector<SoundSphere>& spheres) {
+WindNoise::WindNoise(const std::vector<SoundSphere>& spheres, std::shared_ptr<const SoundPatch> rules, uint32_t seed) {
+    if (rules) {
+        for (size_t i = 0; i < (std::min)(rules->voice_count(), kMostVoices); ++i)
+            loops_.emplace_back(static_cast<LoopChannel>(static_cast<size_t>(LoopChannel::Wind1) + i));
+        rules_.emplace(std::move(rules), seed);
+    }
     std::copy_if(spheres.begin(), spheres.end(), std::back_inserter(crossings_), [](const SoundSphere& s) {
         return s.kind == SoundSphere::Kind::Intersection && s.radius > kSmallest;
     });
@@ -97,17 +107,33 @@ void WindNoise::update(const RaceSoundInput& in, float dt, std::vector<SoundComm
                                            [&](const SoundSphere& s) { return s.contains(in.position); });
         if (crossing != crossings_.end()) start_sweep(crossing->centre, in);
     }
-    const float volume = kLevel * speed_share(in.speed) * (in.hood ? 1.0f : kOutside);
-    for (Side& side : sides_) {
+    if (rules_) blow(*rules_, in, dt, out);
+}
+
+void WindNoise::blow(PatchState& rules, const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
+    const float share = speed_share(in.speed);
+    const float volume = static_cast<float>(kPatchFullVolume) * share * (in.hood ? 1.0f : kOutside);
+    rules.set(WindParam::Speed, static_cast<int>(kSpeedParam * share));
+    for (const Side& side : sides_) {
         const Vec3 at = sweeping_ ? side.point : beside_car(in, side.sign);
-        side.loop.set(
-            {{Bank::Wind, 1}, volume * loudness(length(at - in.ear)), 1, -std::sin(heard_angle(in.ear, in.look, at))},
-            out);
+        const float turn = -heard_angle(in.ear, in.look, at) / kTurn;  // clockwise
+        rules.set(side.volume, static_cast<int>(volume * loudness(length(at - in.ear))));
+        rules.set(side.azimuth, static_cast<int>((turn - std::floor(turn)) * kAzimuthTurn));
+    }
+    rules.advance(dt);
+    for (size_t i = 0; i < loops_.size(); ++i) {
+        const PatchVoice& v = rules.voices()[i];
+        LoopTone tone;
+        tone.sample = {Bank::Wind, static_cast<uint8_t>(v.slot)};
+        tone.volume = v.on ? kLevel * static_cast<float>(v.volume) / static_cast<float>(kPatchFullVolume) : 0.0f;
+        tone.pitch = static_cast<float>(v.pitch) / static_cast<float>(kPatchPitchUnit);
+        tone.pan = std::sin(static_cast<float>(v.azimuth) / kAzimuthTurn * kTurn);
+        loops_[i].set(tone, out);
     }
 }
 
 void WindNoise::mute(std::vector<SoundCommand>& out) const {
-    for (const Side& side : sides_) side.loop.mute(out);
+    for (const SoundLoop& loop : loops_) loop.mute(out);
 }
 
 }  // namespace nfsu::audio

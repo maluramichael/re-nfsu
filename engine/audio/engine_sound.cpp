@@ -14,8 +14,6 @@ namespace nfsu::audio {
 namespace {
 
 constexpr float kStep = 1.0f / 60.0f;  // the original steps once per frame
-constexpr float kTickMs = 10.0f;       // sound server 0x651edf
-constexpr int kFullVolume = 0x7fff;
 constexpr int kPitchRange = 0x3fff;
 constexpr int kAngles = 1024;
 constexpr float kHalfPi = 1.57079633f;
@@ -279,8 +277,8 @@ void EngineSound::update_volume(int view_angle) {
     float engine = float(info_.engine_volume) * fade((kAngles - angle) / 2) + add;
     if (exhaust > engine) engine += (exhaust - engine) * info_.surge_engine * surge_.value();
     const float push = 1 + push_.value();
-    tone_.engine_volume = std::clamp(whole(engine * push), 0, kFullVolume);
-    tone_.exhaust_volume = std::clamp(whole(exhaust * push), 0, kFullVolume);
+    tone_.engine_volume = std::clamp(whole(engine * push), 0, kPatchFullVolume);
+    tone_.exhaust_volume = std::clamp(whole(exhaust * push), 0, kPatchFullVolume);
 }
 
 // --- Several cars ----------------------------------------------------------------------------
@@ -382,7 +380,7 @@ void EngineSounds::play(Playing& p, float gain, float pan) {
             loop.reset();
             continue;
         }
-        const float volume = gain * kEngineLevel * float(want.volume) / float(kFullVolume);
+        const float volume = gain * kEngineLevel * float(want.volume) / float(kPatchFullVolume);
         if (!loop) {
             const size_t slot = size_t(want.slot);
             if (slot >= p.bank->samples.size() || !p.bank->samples[slot]) continue;
@@ -446,8 +444,8 @@ void EngineSounds::update(const EngineFrame& frame, float dt) {
         return;
     }
     rest_ += dt * 1000.0f;
-    const int ticks = whole(rest_ / kTickMs + 0.001f);
-    rest_ = (std::max)(0.0f, rest_ - float(ticks) * kTickMs);
+    const int ticks = whole(rest_ / kPatchTickMs + 0.001f);
+    rest_ = (std::max)(0.0f, rest_ - float(ticks) * kPatchTickMs);
 
     for (size_t i = 0; i < cars_.size() && i < frame.cars.size(); ++i) {
         Car& car = cars_[i];
@@ -456,7 +454,7 @@ void EngineSounds::update(const EngineFrame& frame, float dt) {
         car.sound.update(state.drive, heard.view_angle, dt);
         set_params(car, heard);
         for (Playing& p : car.banks) {
-            for (int t = 0; t < ticks; ++t) p.state.tick(kTickMs);
+            for (int t = 0; t < ticks; ++t) p.state.tick(kPatchTickMs);
             play(p, 1, heard.pan);
         }
     }
@@ -486,7 +484,7 @@ void EngineSounds::reflect(const EngineFrame& frame, int ticks, float dt) {
     p.state.set(PatchParam::ExhaustLoad, kReflectionLoad);
     p.state.set(PatchParam::ExhaustVolume, whole(static_cast<float>(volume) * fade_in));
     p.state.set(PatchParam::Pitch, std::clamp(player.info.pitch + kReflectionPitch, -kPitchRange, kPitchRange));
-    for (int t = 0; t < ticks; ++t) p.state.tick(kTickMs);
+    for (int t = 0; t < ticks; ++t) p.state.tick(kPatchTickMs);
     play(p, 1, std::sin((2 * frame.tunnel.left_share - 1) * kHalfPi) * kPanWidth);
 }
 

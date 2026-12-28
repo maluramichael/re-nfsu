@@ -7,12 +7,15 @@
 // die Wahl nach Ausbaustufe, die Menütöne und die Verstärkung des Schlupfs stammen aus Speed.exe bzw. den
 // Spieldaten; Lautstärkekurven, Schwellen und die Wahl einzelner Plätze sind eigene Annahmen.
 #include <array>
+#include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "audio/exhaust_pops.h"
 #include "audio/passing_objects.h"
 #include "audio/road_noise.h"
 #include "audio/sound_commands.h"
+#include "audio/sound_patch.h"
 #include "audio/suspension_sounds.h"
 #include "audio/traffic_sounds.h"
 #include "audio/tunnel_rush.h"
@@ -39,10 +42,18 @@ struct RaceSoundCar {
     TurboSoundInfo turbo;
 };
 
+// The programs of the banks that decide how a sound is mixed (load_race_sound_rules in game_sounds.h). A sound without
+// its program stays silent.
+struct RaceSoundRules {
+    std::shared_ptr<const SoundPatch> wind;    // class FX_WIND
+    std::shared_ptr<const SoundPatch> impact;  // class IMPACT_WORLD
+};
+
 class RaceSounds {
 public:
     // spheres: what the car passes on this track, in this direction.
-    explicit RaceSounds(const RaceSoundCar& car = {}, uint32_t seed = 1, const std::vector<SoundSphere>& spheres = {});
+    explicit RaceSounds(const RaceSoundCar& car = {}, uint32_t seed = 1, const std::vector<SoundSphere>& spheres = {},
+                        const RaceSoundRules& rules = {});
     // Befehle dieses Bilds, in der Reihenfolge der Ausführung.
     std::vector<SoundCommand> update(const RaceSoundInput& in, float dt);
 

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 namespace nfsu::audio {
 namespace {
@@ -31,8 +30,8 @@ float skid_level(float slip, float gain, float max) {
     return std::clamp((std::fabs(slip) - kSkidDeadZone) / (full - kSkidDeadZone), 0.0f, 1.0f);
 }
 
-// Plätze: Wandstöße 1..3, Autostöße 4..6 der Liste IMPACT_WORLD (Plätze 1..29). Welche Probe das Modul wann
-// nimmt, ist nicht entschlüsselt (Annahme).
+// Places: hits on a wall 1..3, on a car 4..6 (assumption). They are samples of the class IMPACT_SMOKABLE; which ones
+// the original takes from IMPACT_WORLD (places 30..42) has not been read yet.
 uint8_t impact_slot(float impulse, uint8_t first) {
     return static_cast<uint8_t>(first + (impulse >= kImpactHeavy ? 2 : impulse >= kImpactMedium ? 1 : 0));
 }
@@ -50,23 +49,28 @@ SoundCommand menu_command(MenuSound sound) {
 
 std::vector<SampleRef> race_samples() {
     std::vector<SampleRef> all = {menu_sample(MenuSound::Up), menu_sample(MenuSound::Select)};  // Countdown
-    // Je Bank die höchste benutzte Platznummer: alle Plätze ab 1.
-    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 1},  {Bank::Impact, 13},
-                                         {Bank::Scrape, 1},  {Bank::Nitrous, 3}, {Bank::Road, 12}, {Bank::Turbo, 4},
-                                         {Bank::Exhaust, 5}, {Bank::Street, 13}};
-    for (const auto& [bank, last] : used)
-        for (int slot = 1; slot <= last; ++slot) all.push_back({bank, static_cast<uint8_t>(slot)});
+    struct Range {
+        Bank bank;
+        int first, last;
+    };
+    const Range used[] = {{Bank::Shift, 1, 2},  {Bank::Skid, 1, 2},     {Bank::Wind, 1, 3},
+                          {Bank::Impact, 1, 6}, {Bank::Impact, 30, 42},  // IMPACT_WORLD
+                          {Bank::Scrape, 1, 1}, {Bank::Nitrous, 1, 3},  {Bank::Road, 1, 12},
+                          {Bank::Turbo, 1, 4},  {Bank::Exhaust, 1, 5},  {Bank::Street, 1, 13}};
+    for (const Range& r : used)
+        for (int slot = r.first; slot <= r.last; ++slot) all.push_back({r.bank, static_cast<uint8_t>(slot)});
     return all;
 }
 
-RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres)
+RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres,
+                       const RaceSoundRules& rules)
     : road_(seed),
       turbo_(car.turbo, car.turbo_peak, seed + 1),
       pops_(car.engine_level, seed + 2),
       street_(seed + 3),
-      suspension_(seed + 4),
+      suspension_(rules.impact, seed + 4),
       objects_(spheres, seed + 5),
-      wind_(spheres) {}
+      wind_(spheres, rules.wind, seed + 6) {}
 
 void RaceSounds::loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
                       std::vector<SoundCommand>& out) {

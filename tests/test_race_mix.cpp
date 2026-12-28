@@ -152,7 +152,8 @@ AmbienceTrack one_part() {
 
 void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, double time) {
     for (const SoundCommand& c : commands) {
-        if (c.op == SoundOp::Set && c.channel == LoopChannel::WindLeft) mix.wind_pan.back() = c.pan;
+        if (c.op == SoundOp::Set && c.channel >= LoopChannel::Wind1 && c.channel <= LoopChannel::Wind6)
+            mix.wind_pan.back() = (std::min)(mix.wind_pan.back(), c.pan);
         if (c.op == SoundOp::Set || c.op == SoundOp::Stop) continue;
         mix.played.push_back({time, c.sample});
         if (!sfx.sample(c.sample)) ++mix.missing;
@@ -161,8 +162,9 @@ void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, d
 
 Mix play_script(Mixer& mixer, const std::string& game_dir) {
     Mix mix;
-    SfxPlayer sfx(mixer, race_sound_paths(game_dir, car_sound()));
-    RaceSounds sounds(turbo_car(), 1, street());
+    const BankPaths banks = race_sound_paths(game_dir, car_sound());
+    SfxPlayer sfx(mixer, banks);
+    RaceSounds sounds(turbo_car(), 1, street(), load_race_sound_rules(banks));
     EngineSounds engines(mixer, game_dir, {engine_car()});
     Ambience city(mixer, {std::make_shared<StreamBank>(ambience_stereo_path(game_dir)), nullptr},
                   original_ambience_table(), one_part(), 1);
@@ -208,8 +210,8 @@ constexpr Expected kExpected[] = {
     {"exhaust pop: throttle closed at high engine speed", Bank::Exhaust, 1, 5, 13.2f, 15},
     {"horn: a car comes towards the player", Bank::Street, 6, 7, 16.8f, 17.6f},
     {"rush: a car passes within 5 m", Bank::Street, 1, 3, 17.3f, 17.7f},
-    {"landing: front wheels back on the ground after 0.3 s in the air", Bank::Impact, 13, 13, 7.88f, 7.95f},
-    {"bottoming out: an impulse of the bump stops", Bank::Impact, 1, 3, 8.48f, 8.55f},
+    {"landing: front wheels back on the ground after 0.3 s in the air", Bank::Impact, 42, 42, 7.88f, 7.95f},
+    {"bottoming out: an impulse of the bump stops", Bank::Impact, 30, 32, 8.48f, 8.55f},
     {"lamp post: the car enters its sphere", Bank::Street, 1, 5, 11.2f, 11.45f},
     {"pillar: the car enters its sphere", Bank::Street, 9, 9, 11.2f, 11.45f},
     {"tunnel: the rush on the way in", Bank::Street, 12, 12, 13.48f, 13.55f},

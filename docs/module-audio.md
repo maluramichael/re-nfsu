@@ -5,7 +5,7 @@ Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`, `tes
 ## Was das Modul kann
 
 - Musik, Umgebung, Sonderströme und Sprache aus den Strombänken `SNDSTREAMS/*.ast` und `SpeechStreams/*.ast` lesen und als EA-XA dekodieren, blockweise beim Abspielen (die Musikdatei hat 133 MB und wird nur eingeblendet, nicht geladen).
-- Proben aus den Soundbänken `Sound/**/*.abk` lesen (PCM 16 Bit und EA-XA) mit Schleifenpunkten. Das x86-Codemodul in jeder `.abk` wird nicht ausgeführt. The mixing rules of the engine banks are read from it, see [Engine sound](#engine-sound).
+- Proben aus den Soundbänken `Sound/**/*.abk` lesen (PCM 16 Bit und EA-XA) mit Schleifenpunkten. Das x86-Codemodul in jeder `.abk` wird nicht ausgeführt. The mixing rules of the engines, the wind and the hits are read from it, see [The mixing rules in the bank](#the-mixing-rules-in-the-bank).
 - Eigener Software-Mischer: beliebig viele Stimmen, jede mit eigener Abtastrate, Tonhöhe, Lautstärke und Balance, lineare Interpolation, Ausgabe 16 Bit Stereo.
 - Ausgabe über DirectSound 8: ein Ringpuffer von 500 ms, ein Mischfaden füllt ihn alle 10 ms rund 100 ms vor dem Abspielzeiger. Fällt das Gerät aus, läuft das Spiel stumm weiter (`try_open_audio`).
 - WAV-Schreiber zum Anhören dekodierter Ströme.
@@ -30,7 +30,7 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/device.h` | `AudioDevice(HWND, rate = 44100)`, `mixer()`, `try_open_audio(HWND)` |
 | `audio/game_sounds.h` | Pfade (`music_bank_path`, `speech_bank_path`, `engine_bank_path`, ...), `song_stream_index`, `kFirstMenuSong`, `engine_family_for_car`, `race_sound_paths`, `menu_sound_paths` |
 | `audio/race_sounds.h` | Welcher Ton wann: `RaceSounds::update(RaceSoundInput, dt)` ergibt `SoundCommand`s, `menu_command(MenuSound)`. Ohne Gerät und ohne Dateien |
-| `audio/sound_patch.h` | `SoundPatch::load(path)`: mixing rules of an engine bank; `PatchState(patch)`: `set(param, value)`, `tick(ms)`, `voices()` |
+| `audio/sound_patch.h` | `SoundPatch::load(path, class)`: mixing rules of a bank, by default its first class; `PatchState(patch, seed)`: `set(param, value)`, `tick(ms)`, `advance(seconds)`, `voices()` |
 | `audio/engine_sound.h` | `EngineSound` (one car, no device), `EngineSounds(mixer, game_dir, cars)`: `update(EngineFrame, dt)`; `engine_distance_volume`, `engine_doppler`, `choose_engine_banks` |
 | `audio/sound_commands.h` | What the race sounds take and give: `RaceSoundInput`, `SoundCommand`, `Bank`, `LoopChannel` |
 | `audio/road_noise.h`, `turbo_sound.h`, `exhaust_pops.h`, `traffic_sounds.h` | One class per sound, each `update(in, ..., commands)`; held by `RaceSounds` |
@@ -167,14 +167,14 @@ Folder and file names are UTF-8 inside the engine, so names outside the code pag
 
 Weg eines Tons: `RaceSimulation` -> `app/race_sound_input.cpp` füllt `RaceSoundInput` -> `RaceSounds::update` (Zeitschritt vom Modus) -> `SoundCommand` -> `SfxPlayer` -> `Mixer`. Menü: `FrontEndFlow::take_ui_sounds` -> `GameAudio::menu_sound`.
 
-Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read only for the engine banks so far.
+Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind and the hits of landing and bottoming out.
 
 | Ton | Belegt | Annahme |
 |---|---|---|
 | Menü | FE_COMMON, Probe 0 hoch, 1 runter, 2 links, 3 rechts, 4 Auswahl, 5 zurück, 10 Meldungsfenster (`FEScreenSound_MapEventDefault` 0x4ccd20, `PlayUISoundFX` 0x51c770, Ereignisnamen `FE_SOUND_*` 0x6f8a48); Probe k auf Platz k + 1 (Probenliste) | Lautstärke 0.8; Bildschirme mit eigener Tonzeile (Garage, Karte) klingen wie die übrigen |
 | Reifen | Bänke `SKID_PAV` und `SKIDS_DRIFT`, je Reifenstufe, ab Stufe 2 die "2" (Namenstabelle 0x6f7f88); Verstärkung und Obergrenze des Schlupfs längs 1.81/11, quer 1.21/9, Anlaufzeit 0,15 s (`GenerateSkidNoise` 0x52d010); Beläge 8 und 9 sind Feldweg (Partikel `XETT_DIRTRD_DR` in der Tabelle 0x6ef2f0) | die Driftbänke gehören zum Driftrennen; Platz 1 quer, 2 längs; Totzone 2 m/s; Lautstärke wächst mit der Wurzel; auf Feldweg still |
-| Fahrtwind | Bank `WIND_00` | Platz 1 auf beiden Seiten, siehe [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind) |
-| Stöße | Bank `IMPACT` mit den Klassen `IMPACT_WORLD` und `IMPACT_SMOKABLE` und zwei Probenlisten (1..29, 30..42) | die erste Liste gehört zur Welt; Wand Platz 1..3, Auto 4..6 nach Stärke 6 und 14 t*m/s, Schwelle 2, Pause 0,25 s |
+| Fahrtwind | Bank `WIND_00` | nichts, siehe [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind) |
+| Stöße | Bank `IMPACT` mit den Klassen `IMPACT_WORLD` und `IMPACT_SMOKABLE` und zwei Probenlisten: 1..29 gehört zu `IMPACT_SMOKABLE`, 30..42 zu `IMPACT_WORLD` (Namenstabelle der Bank) | Wand Platz 1..3, Auto 4..6 nach Stärke 6 und 14 t*m/s, Schwelle 2, Pause 0,25 s |
 | Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s |
 | Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0) | Platz 1 Schleife, 3 Zünden, 2 Ende |
 | Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1; Lautstärke 0.4 |
@@ -194,19 +194,32 @@ The module in front of the samples is a list of node calls with copies between t
 | Part of the file | Place |
 |---|---|
 | Size of the module | +0x18 |
-| Descriptor of the module, start of the program | +0x1c, there +0x28 |
+| Number of programs | +0x0a |
+| Descriptor of the first program, the others follow it | +0x1c |
+| In a descriptor: start of the program, template of an instance, its size (both with 0x18 bytes for the sound server in front of the cells, 0x64dc20) | +0x28, +0x2c, +0x30 |
+| Classes: count, then per class the place of its descriptor (+4), the place of its name (behind 4 bytes) and a kind | +0x38 |
 | List of the calls: count, offsets of the operands; the operand is an index into the node table 0x6e9ae8 | +0x30 |
 | List of all cells that hold an address in the module | +0x34 |
-| Template of an instance | found through the list above: every curve node starts with such an address |
+
+A bank can hold one program per class. `IMPACT` has two: first `IMPACT_SMOKABLE` (street props), then `IMPACT_WORLD`. The program is therefore chosen by the name of the class.
+
+Besides node calls and copies there is one more instruction, only in `IMPACT`: it sets the low byte of a cell to 0. The cell is 1 in a fresh instance and is the trigger of a random number. So it is a **start flag**: it holds for the first run of a sound, and the random pitch is drawn once.
 
 | Node | Address | Does |
 |---|---|---|
 | 1 parameters | 0x64c660 | 4/5 engine speed 0..1024, 6/7 load 0..1024, 8/9 volume, 18 pitch (engine/exhaust) |
 | 15 curve | 0x64cdd0 | reads a table with linear steps between its values |
 | 17 select, 25 quotient, 31 difference, 35 product | 0x64cf90, 0x64d120, 0x64db50, 0x64d0b0 | integer arithmetic |
-| 29 ramp | 0x64da70 | moves to its target within 150 ms |
+| 29 ramp | 0x64da70 | moves to its target within a given time (engine 150 ms, wind 200 ms) |
 | 27 voice | 0x64d860 | sample, on or off, pitch (0x1000 = as recorded), volume (0..0x7fff, linear), 0x64d160 and 0x64d1e0 |
-| 0, 4, 10, 13, 28 | 0x64c650, 0x64c690, 0x64cb90, 0x64cc60, 0x64d960 | start, end, does the bank still fit, vibrato: without effect for the engine, not built |
+| 0 released | 0x64c650 | 1 once when the game lets go of the sound (0x64dbb0), else 0. Our sounds are held or cut, so it is always 0 here |
+| 4 end, 13 any of | 0x64c690, 0x64cc60 | end the instance after the release, not built |
+| 6 counter | 0x64ca00 | each trigger moves it by a step, round at both ends of its range |
+| 7 random | 0x64ca50 | each trigger draws a new number from a range, until then the last one stays |
+| 10 window | 0x64cb90 | 1 once when its input comes into a range, armed again in a second range |
+| 12 latch | 0x64cc20 | has a list of triggers with a value for each. The first trigger that is set puts its value in, and it stays until the next one |
+| 21 product, 22 sum | 0x64d070, 0x64d0d0 | of any number of inputs, the product with a scale |
+| 28 wave | 0x64d960 | sine, square, saw or triangle with a length in ms. Only the square wave is built; the engine wires a sine whose height stays 0 |
 
 What comes out of it, the same in all 32 banks:
 
@@ -276,30 +289,54 @@ NFS-6493. Addresses are from Speed.exe 1.4 (US). They sound for the player's car
 
 | Sound | Bank and places | Trigger | Address | Code |
 |---|---|---|---|---|
-| Landing | `IMPACT` 13 | both front wheels are back on the ground after more than 0.1 s with all four in the air. Volume 40 to 100 % by how far the front springs are pressed | 0x526db0, 0x526b50, ramp 0x7058f0 | `suspension_sounds.*` |
-| Bottoming out | `IMPACT` 1 to 3 at random | three or four wheels on the ground and the impulse of the bump stops in this frame is above the lower limit of the surface (row 4 of the surface effects). Full volume at the upper limit | 0x428bde, 0x526c70 | `suspension_sounds.*` |
+| Landing | `IMPACT` 42 | both front wheels are back on the ground after more than 0.1 s with all four in the air. Strength 40 to 100 % by how far the front springs are pressed | 0x526db0, 0x526b50, ramp 0x7058f0 | `suspension_sounds.*` |
+| Bottoming out | `IMPACT` 30 to 32 at random | three or four wheels on the ground and the impulse of the bump stops in this frame is above the lower limit of the surface (row 4 of the surface effects). Full strength at the upper limit | 0x428bde, 0x526c70 | `suspension_sounds.*` |
 | Tunnel, reflection | the player's `EXH` bank a second time | the car is in a zone of type 5 (not on a road above it). Rises within 0.5 s, ends at once outside. Engine speed is the mean of three frames, always under full load, pitch 300 lower. It comes from behind and from the side of the nearer wall | 0x52b2d0, 0x52b500, 0x52b690, 0x52bc50, walls 0x443e00 | `tunnel.*`, `EngineSounds::reflect` |
 | Tunnel, rush along the walls | `ENV_COMMON` 12 on the way in, 13 on the way out | crossing the mouth of a tunnel with mark 1 (zone +0x7c) at 45 mph or more and not sliding (cosine 0.8). Slower or sliding, it fades | 0x52b760, 0x52b8c0, 0x52bb90, 0x52ba50 | `tunnel_rush.*` |
 | Lamp post | `ENV_COMMON` 1 to 5 at random | the car enters the sphere of a lamp post faster than 18 m/s. Louder up to 40 m/s, pitch by speed, the side follows the post | 0x4281e0, 0x526320, 0x534df0, 0x534c50 | `passing_objects.*` |
 | Pillar | `ENV_COMMON` 9 | the same with the sphere of a pillar | 0x535190 | `passing_objects.*` |
-| Wind | `WIND_00` 1, two loops | always: one point left and one right of the car. With speed they come closer (65 to 14 m) and move from ahead to the side. Outside the hood view a third as loud | 0x535710, 0x535c90 | `wind_noise.*` |
+| Wind | `WIND_00` 1 to 3, blended by speed, on two sides | always: one point left and one right of the car. With speed they come closer (65 to 14 m) and move from ahead to the side. Outside the hood view a third as loud | 0x535710, 0x535c90 | `wind_noise.*` |
 | Wind at a crossing | the same loops | the car enters the sphere of a crossing (radius above 14 m) at 18.8 m/s or more: the two points stay behind while the car drives on, then return to it | 0x535e90 | `wind_noise.*` |
 
 The lamp posts, pillars and crossings are places in the track file: chunk 0x36003 inside 0x80036000 of `TRACKB<id>.lzc`, rows of 32 bytes from the next 16 byte border on, kind 0x10007 (`assets/sound_spheres.*`). Track 1001 has 266 lamp posts, 17 pillars and 70 crossings. Two samples of one kind can sound at once, and a post does not sound again until another one took its voice.
+
+### What the banks do with speed and strength
+
+**Wind** (`FX_WIND`). The game hands over volume and direction for each side and the speed as 0 to 1040 (0x535710, scale 0x6ccbf4, limit 0x535c90). The program has six voices, the three samples for each side:
+
+- Three curves over the speed give the volume of the three samples, each follows within 200 ms. Measured from the bank with `audio_wind_samples`:
+
+| Speed | Sounding samples |
+|---|---|
+| 10 m/s | 1 |
+| 20 m/s | 1, with half as much of 2 |
+| 40 m/s | 2, with half as much of 3 |
+| 58 m/s | 3 |
+
+- Another curve raises the pitch with the speed. The left side is a little lower than the right one.
+- Each side swells and fades on its own between half and full volume, with a new random target every 350 ms (nodes 28, 10, 7 and 29). The pitch wavers along a short curve that node 6 steps through.
+- **Node 12 does not choose the samples.** Its only trigger is the release of the sound. While the wind blows it gives 0 and the speed alone counts; after the release it would put in a fixed speed of 1000.
+
+**Hits** (`IMPACT_WORLD`, from 0x5259e0). The game hands over a fixed volume (landing 29500, bottoming out 25000, 0x6f4ed0 and 0x6f4ec8), the index of the sample (12, or 0 to 2) and the strength as 0 to 127. The strength does two things:
+
+- Volume by a curve that rises steeply: 40 % of the strength is already 61 % of the volume.
+- Pitch by a second curve: soft hits sound higher, hard ones lower, by up to a sixth. A random part of 150 up or down (4096 is the recorded pitch) is drawn once at the start.
+
+A bank that cannot be read leaves its sound silent, with a line in the log.
+
+### Notes
 
 Tunnel zones without the mark, such as those of track 1001, only reflect. With two players in split screen there are no tunnel sounds (0x52b2d0).
 
 Assumptions:
 
 - Index k of a class is place k + 1 of its bank, as for the other sounds.
-- The strength of a landing or a hit on the bump stops is used as volume. The original passes it to the module of the bank, which is not read yet.
-- The wind plays place 1 on both sides. The module of `WIND_00` picks among three samples by speed, with a node (12) that is not read yet.
 - Left and right of the reflection: louder towards the nearer wall. Only the angle was read, not the sign.
 - In the original the reflection's volume is taken from one of two fields by camera view; that they are engine (hood view) and exhaust (outside) is likely, not proven.
 - The points of the wind at a crossing move by one millisecond's step per frame in the original. Here this is a fixed share for 60 frames per second.
 - Own values: level of the wind (0.6), of landing and bottoming out (0.7), next to the engines and hits of our mixer.
 
-Tests (`tests/test_place_sounds.cpp`): `audio_landing`, `audio_bottom_out`, `audio_tunnel_place`, `audio_tunnel_rush`, `audio_tunnel_reflection` (real bank, mixed offline), `audio_passing_objects`, `audio_wind_noise`, `audio_places_paused`, `audio_places_on_track`, `audio_places_from_race`. `audio_race_mix` names each of these sounds with its trigger.
+Tests (`tests/test_place_sounds.cpp`): `audio_landing`, `audio_bottom_out`, `audio_tunnel_place`, `audio_tunnel_rush`, `audio_tunnel_reflection` (real bank, mixed offline), `audio_passing_objects`, `audio_wind_noise`, `audio_places_paused`, `audio_places_on_track`, `audio_places_from_race`. `audio_race_mix` names each of these sounds with its trigger. The programs of the banks (`tests/test_sound_modules.cpp`): `audio_patch_nodes`, `audio_patch_flag`, `audio_patch_first_parameter`, `audio_patch_refused` on made-up modules, `audio_wind_samples`, `audio_wind_gusts`, `audio_impact_strength`, `audio_wind_and_impact_damaged` with the player's banks.
 
 ## Ambience
 

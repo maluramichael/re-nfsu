@@ -19,10 +19,13 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/race_simulation.h"
+#include "sound_module.h"
 
 using namespace nfsu;
 using namespace nfsu::audio;
 using nfsu::test::check;
+using nfsu::test::plain_impact;
+using nfsu::test::plain_wind;
 
 namespace {
 
@@ -111,19 +114,19 @@ RaceSoundInput tunnel(float speed, Place place) {
 }  // namespace
 
 NFSU_TEST(audio_landing) {
-    SuspensionSounds sounds(1);
+    SuspensionSounds sounds(plain_impact(), 1);
     std::vector<SoundCommand> c = jump(sounds, 12, wheels(Axles::Both));
-    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot == 13, "0.2 s in the air: it lands");
+    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot == 42, "0.2 s in the air: it lands");
     check(std::fabs(c.at(0).volume - kLanding) < 0.001f, "springs fully pressed: full volume");
     check(played(step(sounds, wheels(Axles::Both))).empty(), "and only once");
     check(jump(sounds, 5, wheels(Axles::Both)).empty(), "less than 0.1 s in the air: nothing");
     check(jump(sounds, 12, wheels(Axles::Rear)).empty(), "rear wheels first: not yet");
     c = played(step(sounds, wheels(Axles::Both, 0)));
-    check(c.size() == 1 && std::fabs(c[0].volume - 0.4f * kLanding) < 0.001f, "soft landing: 40 %");
+    check(c.size() == 1 && std::fabs(c[0].volume - 0.4f * kLanding) < 0.005f, "soft landing: 40 % of the strength");
 }
 
 NFSU_TEST(audio_bottom_out) {
-    SuspensionSounds sounds(1);
+    SuspensionSounds sounds(plain_impact(), 1);
     RaceSoundInput in = driving(30);
     in.bottom_out_from = 1;
     in.bottom_out_full = 2;
@@ -133,9 +136,9 @@ NFSU_TEST(audio_bottom_out) {
     check(played(step(sounds, in)).empty(), "below the limit of the ground: nothing");
     in.bottom_out_total += 1.5f;
     std::vector<SoundCommand> c = played(step(sounds, in));
-    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot >= 1 && c[0].sample.slot <= 3 &&
-              std::fabs(c[0].volume - 0.5f * kBottomOut) < 0.001f,
-          "halfway to the upper limit: half as loud");
+    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot >= 30 && c[0].sample.slot <= 32 &&
+              std::fabs(c[0].volume - 0.5f * kBottomOut) < 0.005f,
+          "halfway to the upper limit: half the strength");
     check(played(step(sounds, in)).empty(), "no new impulse: no new sound");
     in.bottom_out_total += 5;
     in.wheels[0].grounded = in.wheels[1].grounded = false;
@@ -198,7 +201,8 @@ NFSU_TEST(audio_passing_objects) {
 }
 
 NFSU_TEST(audio_wind_noise) {
-    WindNoise wind({{Kind::Intersection, 3, {200, 0, 0}, 22}, {Kind::Intersection, 3, {600, 0, 0}, 12}});
+    WindNoise wind({{Kind::Intersection, 3, {200, 0, 0}, 22}, {Kind::Intersection, 3, {600, 0, 0}, 12}}, plain_wind(),
+                   1);
     std::vector<SoundCommand> c = step(wind, driving(30));
     check(c.size() == 2 && c[0].op == SoundOp::Start && c[0].pan < -0.5f && c[1].pan > 0.5f, "one loop on each side");
     const float slow = c[0].volume, fast = step(wind, driving(55))[0].volume;
@@ -216,9 +220,11 @@ NFSU_TEST(audio_wind_noise) {
     check(!wind.sweeping(), "and catches up with the car");
     drive(wind, {50, 400, 600});
     check(!wind.sweeping(), "a sphere below 14 m is no crossing");
-    WindNoise slower({{Kind::Intersection, 3, {200, 0, 0}, 22}});
+    WindNoise slower({{Kind::Intersection, 3, {200, 0, 0}, 22}}, plain_wind(), 1);
     drive(slower, {18, 0, 200});
     check(!slower.sweeping(), "below 18.8 m/s nothing sweeps");
+    WindNoise silent({}, nullptr, 1);
+    check(step(silent, driving(50)).empty(), "without the program of its bank: silent");
 }
 
 NFSU_TEST(audio_places_paused) {
