@@ -20,7 +20,7 @@ The starting knowledge about formats, names and behaviour comes from the browser
 | System | Command |
 |---|---|
 | Windows | `uv run --no-project python -I tools/build.py` (CMake, Visual Studio 2022, `-A Win32 -T v141_xp`) builds to `.local/bin/nfsu.exe` and `.local/bin/nfsu_test.exe`, then runs the tests |
-| macOS | `sh tools/build-mac.sh [-t] [-a]` (clang, SDL2, OpenGL 4.1, arm64); `-a` installs `NFSU.app` to `/Applications` ([docs/macos.md](docs/macos.md)) |
+| macOS | `sh tools/build-mac.sh [-t] [-a]` (clang, SDL2, OpenGL, arm64); `-a` installs `NFSU.app` to `/Applications` ([docs/macos.md](docs/macos.md)) |
 | Linux | `sh tools/build-linux.sh [-t]` (gcc or clang, SDL2, OpenGL), without a screen under `xvfb-run -a` ([docs/linux.md](docs/linux.md)) |
 | Linux download | `uv run --no-project python -I tools/linux_package.py build`, then `try` (Docker, [docs/linux.md](docs/linux.md#the-download)) |
 | One test | `.local/bin/nfsu_test.exe .local/game [name]` |
