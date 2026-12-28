@@ -170,6 +170,25 @@ bool hull_overlap(const ConvexHull& a, const ConvexHull& b, Vec3 up, HullPush& o
     return true;
 }
 
+Vec3 contact_point(const ConvexHull& a, const ConvexHull& b, Vec3 dir) {
+    Vec3 sum;
+    int count = 0;
+    for (const Vec3& p : a.points)
+        if (b.contains(p, 0)) sum = sum + p, ++count;
+    for (const Vec3& p : b.points)
+        if (a.contains(p, 0)) sum = sum + p, ++count;
+    if (!count) {
+        Vec3 pa = a.points.front(), pb = b.points.front();
+        for (const Vec3& p : a.points)
+            if (dot(p, dir) < dot(pa, dir)) pa = p;
+        for (const Vec3& p : b.points)
+            if (dot(p, dir) > dot(pb, dir)) pb = p;
+        sum = pa + pb;
+        count = 2;
+    }
+    return sum * (1.0f / static_cast<float>(count));
+}
+
 std::vector<Vec3> clip_to_hull(std::vector<Vec3> polygon, const ConvexHull& hull) {
     std::vector<Vec3> next;
     for (const HullPlane& f : hull.faces) {

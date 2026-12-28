@@ -40,6 +40,10 @@ struct HullPush {
 // false if a and b are apart. Otherwise the shortest move of a square to `up` over all separating axes.
 bool hull_overlap(const ConvexHull& a, const ConvexHull& b, Vec3 up, HullPush& out);
 
+// Where two overlapping hulls touch: mean of the vertices inside the other one. Edge against edge: between the two
+// furthest points along dir, the way a has to move.
+Vec3 contact_point(const ConvexHull& a, const ConvexHull& b, Vec3 dir);
+
 // The part of a flat convex polygon that lies inside the hull.
 std::vector<Vec3> clip_to_hull(std::vector<Vec3> polygon, const ConvexHull& hull);
 

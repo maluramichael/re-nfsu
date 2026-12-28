@@ -4,8 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "assets/car_shape.h"
 #include "assets/chunk.h"
+#include "assets/collision_shape.h"
 #include "core/file.h"
 #include "physics/dynamics_tables.h"
 
@@ -283,9 +283,11 @@ std::vector<CarInfo> load_car_infos(const ChunkFile& globalb) {
 void load_car_hull(CarInfo& info, const std::string& data_dir) {
     const std::string path = path_join(path_join(path_join(data_dir, "Cars"), info.name), "GEOMETRY.BIN");
     if (!file_exists(path)) return;
-    const CarShape shape = load_car_shape(ChunkFile::load(path), info.name);
-    if (!shape.points.empty())
+    for (const CollisionShape& shape : load_collision_shapes(ChunkFile::load(path))) {
+        if (shape.name != info.name + "_CV" || shape.points.empty()) continue;  // the name a car takes (0x57f0d0)
         info.hull = std::make_shared<const ConvexHull>(ConvexHull::from_mesh(shape.points, shape.neighbours));
+        return;
+    }
 }
 
 const CarInfo& find_car_info(const std::vector<CarInfo>& cars, std::string_view name) {

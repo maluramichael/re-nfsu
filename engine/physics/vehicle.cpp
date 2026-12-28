@@ -8,6 +8,7 @@
 #include "core/xorshift.h"
 #include "physics/assists.h"
 #include "physics/dynamics_tables.h"
+#include "physics/rigid_body.h"
 #include "physics/surface_table.h"
 
 // Nachbau des PhysicsMover von Speed.exe 1.4. Jede Funktion nennt ihre Originaladresse(n). Konstanten stehen
@@ -15,6 +16,9 @@
 // "vermutet" markiert und in docs/module-dynamics.md aufgelistet.
 
 namespace nfsu {
+
+using namespace rigid;
+
 namespace {
 
 constexpr float kPi = 3.14159265f;
@@ -23,21 +27,10 @@ constexpr float kRadPerSecToRpm = 9.5493f;   // 0x6ccb78
 constexpr float kRpmToRadPerSec = 0.10472f;  // 0x6ccab4
 constexpr float kMph = 2.237f;               // 0x6cc9f0
 constexpr float kRadToDeg = 57.2958f;        // 0x6cc9f4
-constexpr float kGravity = 9.8f;             // 0x7000ac (RigidBody 0x585810), 0x6ccce0 (0x477100)
 
-// RigidBody (0x584cd0, 0x584e30, 0x585410, 0x585810)
-constexpr float kForceClamp = 1200.0f;         // 0x6b5b44: je Kraftbeitrag
-constexpr float kTorqueClamp = 100.0f;         // 0x6b5b48: je Momentbeitrag
-constexpr float kImpulseClamp = 1000.0f;       // 0x6b5b4c
-constexpr float kAngularImpulseClamp = 10.0f;  // 0x6b5b50
-constexpr float kRestSpeed = 4.0f;             // 0x6b5b6c
-constexpr float kRestSpin = 2.0f;              // 0x6b5b70
-constexpr float kRestRise = 0.1f;              // 0x6b5b7c
-constexpr float kRestFall = 10.0f;             // 0x6b5b80
-constexpr float kRestDampLinear = 8.0f;        // 0x6b5b74
-constexpr float kRestDampAngular = 2.0f;       // 0x6b5b78
-constexpr float kMaxSpeed = 200.0f;            // 0x6f0904
-constexpr float kMaxSpin = 250.0f;             // 0x6b5b88
+// RigidBody 0x584cd0, the other values are in physics/rigid_body.h
+constexpr float kForceClamp = 1200.0f;  // 0x6b5b44: je Kraftbeitrag
+constexpr float kTorqueClamp = 100.0f;  // 0x6b5b48: je Momentbeitrag
 
 // PhysicsMover 0x4774a0, 0x477100, 0x4773f0
 constexpr float kBaseGrip = 0.85f;        // 0x6ffdd8
@@ -178,23 +171,6 @@ void add_force_at(Vec3& force, Vec3& torque, Vec3 f, Vec3 r) {
     const float tl = length(t);
     if (tl > kTorqueClamp) t = t * (kTorqueClamp / tl);
     torque = torque + t;
-}
-
-// 3x3-Inverse wie 0x565060 (Adjunkte durch Determinante).
-void invert3(const float m[3][3], float out[3][3]) {
-    const float c00 = m[1][1] * m[2][2] - m[2][1] * m[1][2];
-    const float c01 = m[1][0] * m[2][2] - m[2][0] * m[1][2];
-    const float c02 = m[1][0] * m[2][1] - m[2][0] * m[1][1];
-    const float inv = 1.0f / (m[0][0] * c00 - m[0][1] * c01 + m[0][2] * c02);
-    out[0][0] = c00 * inv;
-    out[0][1] = -(m[0][1] * m[2][2] - m[2][1] * m[0][2]) * inv;
-    out[0][2] = (m[0][1] * m[1][2] - m[1][1] * m[0][2]) * inv;
-    out[1][0] = -c01 * inv;
-    out[1][1] = (m[0][0] * m[2][2] - m[2][0] * m[0][2]) * inv;
-    out[1][2] = -(m[0][0] * m[1][2] - m[1][0] * m[0][2]) * inv;
-    out[2][0] = c02 * inv;
-    out[2][1] = -(m[0][0] * m[2][1] - m[2][0] * m[0][1]) * inv;
-    out[2][2] = (m[0][0] * m[1][1] - m[1][0] * m[0][1]) * inv;
 }
 
 }  // namespace
@@ -1814,28 +1790,9 @@ Mat4 Vehicle::wheel_matrix(int i) const {
 //   Nicht nachgebaut: Sonderfall Reibung 0.1 (0x46c09b), Wiederholung über mehrere Kontaktpunkte, Streifen (nur
 //   gegen Körpertyp 3, 0x46c620).
 namespace {
-constexpr float kRestitution = 0.1f;        // 0x6cc7b8
-constexpr float kCollisionFriction = 0.3f;  // 0x6cc7b4
-constexpr float kMinMass = 1.85f;           // 0x6b727c
-constexpr float kInertiaScale = 0.4f;       // 0x6b7280 (1.0 nach einem Unfall, car+0x38 == 1)
-constexpr float kMinDeltaV = 0.3f;          // 0x70009c
-constexpr float kFullFrictionSpeed = 1.0f;  // 0x7000a8
-constexpr float kNoFrictionSpeed = 1e-5f;   // 0x6ccb7c
-constexpr float kVerticalScale = 0.25f;     // 0x6b7268
-constexpr float kWallThickness = 1.0f;      // 0x6b7270, depth of the body of a wall polygon
-
-// Stoß aus Normalgeschwindigkeit vn (< 0), Tangente t, Nenner und größtem 1/m.
-Vec3 contact_impulse(Vec3 n, float vn, Vec3 t, float denom, float max_inv_mass) {
-    const float j = std::max(-(1.0f + kRestitution) * vn / denom, kMinDeltaV / max_inv_mass);
-    Vec3 impulse = n * j;
-    const float vt = length(t);
-    if (vt > kNoFrictionSpeed) {
-        float jt = kCollisionFriction * j;
-        if (vt < kFullFrictionSpeed) jt = jt / kFullFrictionSpeed * vt;
-        impulse = impulse + t * (-1.0f / vt * jt);
-    }
-    return impulse;
-}
+constexpr float kMinMass = 1.85f;       // 0x6b727c
+constexpr float kInertiaScale = 0.4f;   // 0x6b7280 (1.0 nach einem Unfall, car+0x38 == 1)
+constexpr float kWallThickness = 1.0f;  // 0x6b7270, depth of the body of a wall polygon
 }  // namespace
 
 float Vehicle::collision_inv_mass() const {
@@ -1939,7 +1896,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point) {
     const float vn = dot(vp, n);
     float j = 0;
     if (vn < 0) {
-        Vec3 impulse = contact_impulse(n, vn, vp - n * vn, collision_term(r, n), collision_inv_mass());
+        Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, kCarMaterial);
         impulse.z = std::max(impulse.z * kVerticalScale, 0.0f);
         j = length(impulse);
         BodyContact contact;
@@ -1976,23 +1933,8 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     b.last_collision_time_ = double(b.time_);
     ++a.collision_contacts_;  // [car+0x3c]+0x1c
     ++b.collision_contacts_;
-    Vec3 sum;
-    int count = 0;
-    for (const Vec3& p : a.hull_->points)
-        if (other.contains(p, 0)) sum = sum + p, ++count;
-    for (const Vec3& p : other.points)
-        if (a.hull_->contains(p, 0)) sum = sum + p, ++count;
-    if (!count) {  // edge against edge: between the two furthest points
-        Vec3 pa = a.hull_->points.front(), pb = other.points.front();
-        for (const Vec3& p : a.hull_->points)
-            if (dot(p, push.dir) < dot(pa, push.dir)) pa = p;
-        for (const Vec3& p : other.points)
-            if (dot(p, push.dir) > dot(pb, push.dir)) pb = p;
-        sum = pa + pb;
-        count = 2;
-    }
     Vec3 point;
-    a.to_world(sum * (1.0f / static_cast<float>(count)), point);
+    a.to_world(contact_point(*a.hull_, other, push.dir), point);
     point = point + a.body_.pos;
 
     a.shift_horizontal(n * (push.depth * 0.5f));
@@ -2004,7 +1946,7 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     if (vn < 0) {
         const float denom = a.collision_term(ra, n) + b.collision_term(rb, n);
         const float max_inv = std::max(a.collision_inv_mass(), b.collision_inv_mass());
-        const Vec3 impulse = contact_impulse(n, vn, vrel - n * vn, denom, max_inv);
+        const Vec3 impulse = contact_impulse(n, vrel, {denom, max_inv}, kCarMaterial);
         hit = length(impulse);
         if (impulse_out) *impulse_out = hit;
         BodyContact contact;

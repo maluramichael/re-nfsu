@@ -12,11 +12,11 @@
 
 #include "assets/car_parts.h"
 #include "assets/car_presets.h"
-#include "assets/car_shape.h"
 #include "assets/character_roster.h"
 #include "assets/chunk.h"
 #include "assets/chunk_ids.h"
 #include "assets/collision.h"
+#include "assets/collision_shape.h"
 #include "assets/jdlz.h"
 #include "assets/light_tree.h"
 #include "assets/magazine_cover_data.h"
@@ -71,10 +71,10 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"car types", [](const ChunkFile& f) { load_car_types(f); }},
         {"materials", [](const ChunkFile& f) { load_materials(f); }},
         {"car presets", [](const ChunkFile& f) { load_car_presets(f); }},
-        {"car shape",
+        {"collision shapes",
          [](const ChunkFile& f) {
-             const CarShape shape = load_car_shape(f, "4DR_SEDAN");
-             ConvexHull::from_mesh(shape.points, shape.neighbours);
+             for (const CollisionShape& shape : load_collision_shapes(f))
+                 ConvexHull::from_mesh(shape.points, shape.neighbours);
          }},
         {"characters", [](const ChunkFile& f) { CharacterRoster::load(f); }},
         {"collision", [](const ChunkFile& f) { CollisionData::load(f); }},
