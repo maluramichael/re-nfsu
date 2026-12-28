@@ -24,10 +24,12 @@ It is always the last bit. On 1102 the first car differed after 165 steps (2.75 
 - `engine/game`, `engine/physics` and `engine/autopilot` take angle functions from `engine/core/sim_math.h` (`sim::sin`, `sim::atan2`, ...), never from `std::`. The test `sim_math_used_by_the_simulation` searches the sources for it.
 - Windows keeps `sin`, `cos`, `atan2` and `asin` of its runtime, they already give the correctly rounded float. The own `atan2` must not run there: Direct3D sets the x87 unit to 24 bits, and MSVC computes parts of the double expression on it.
 - Windows is only the same while the x87 unit is at 24 bits, as in the game. Tests that compare races set it with `Fpu24`. With 53 bits the Windows build drives a slightly different race.
+- That setting belongs to one thread, and a new thread starts with 53 bits. Threads that compute a part of the race take the precision of their caller (`engine/core/float_unit.h`), as `engine/autopilot/parallel.h` does. Before that the probe runs of the autopilot rounded differently on Windows: in 120 s on 1006 backwards, 1002 and 1102 backwards it left the drive of macOS after 1002, 4770 and 3066 steps, since then all 7200 steps are the same (NFS-6934).
 
 ## Tests
 
 - `sim_math_same_bits_everywhere`: hash over 300,000 results per function, with 24 and 53 bits. Needs no game data, so the CI runs it.
+- `parallel_probes_precision`: every probe run of the autopilot has the precision of the thread that asked for it. Needs no game data.
 - `race_same_everywhere`: hash over position, speed, direction and times of all cars in every step, on 1102 (both directions, and with traffic) and 1001. A change of the driving physics or the AI changes these numbers: take the new ones from the output, and they have to be the same on both systems.
 - `NFSU_TEST_STATE_TRACE=<folder>` writes every step of these races to text files. Compare the files of two machines to find the first step that differs.
 
