@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <utility>
 
 #include "assets/street_props.h"
 #include "check.h"
@@ -175,6 +176,140 @@ NFSU_TEST_DATA(street_props_post_holds) {
     for (StreetPropClass& c : street.props.classes) c.release_limit = 1000;
     const Drive d = drive_into(game_dir, street, {place, 10, StreetPropsMode::Original, 3});
     check(!d.knocked && d.speed_loss > 5, "the car stops at the post, lost " + std::to_string(d.speed_loss) + " m/s");
+}
+
+namespace {
+
+// How far the corners of a prop are behind the walls and under the road it stands before.
+struct Sunk {
+    float wall = 0, road = 0;
+};
+
+Sunk sunk(const PropBody& body, const TrackCollision& collision) {
+    Sunk out;
+    for (const Vec3& p : body.hull().points) {
+        const Vec3 corner = body.position() + body.axis(0) * p.x + body.axis(1) * p.y + body.axis(2) * p.z;
+        SegmentHit hit;
+        if (collision.sweep(body.position(), corner, polygon_kind::Wall, hit) &&
+            dot(hit.normal, corner - hit.point) < 0)
+            out.wall = std::max(out.wall, -dot(hit.normal, corner - hit.point));
+        if (collision.sweep(body.position(), corner, polygon_kind::Ground, hit))
+            out.road = std::max(out.road, -dot(hit.normal, corner - hit.point));
+    }
+    return out;
+}
+
+}  // namespace
+
+// Every prop of six tracks thrown from its place: it comes to rest with no corner left in the road or in a wall.
+NFSU_TEST_DATA(street_props_whole_hull) {
+    int thrown = 0, resting = 0, lost = 0, stuck = 0;
+    for (const int track : {1001, 1003, 1102, 1105, 1201, 1301}) {
+        const Street street = load_street(game_dir, track);
+        for (size_t i = 0; i < street.props.places.size(); ++i) {
+            const StreetPropPlace& at = street.props.places[i];
+            const StreetPropClass* type = street.props.find_class(at.class_key);
+            if (!type) continue;
+            PropBody body(*type, street.props.find_shape(type->key), at.world, street.collision);
+            const float angle = float(i % 8) * 0.785398f;
+            body.apply_impulse({0, 0, 0.1f}, Vec3{std::cos(angle), std::sin(angle), 0.2f} * (15 * type->mass));
+            for (int s = 0; s < 60 * 20 && !body.lost() && body.state() != PropState::Resting; ++s)
+                body.step(kStep, street.collision);
+            ++thrown;
+            lost += body.lost();
+            if (body.state() != PropState::Resting) continue;
+            ++resting;
+            const Sunk s = sunk(body, street.collision);
+            stuck += s.wall > 0.1f || s.road > 0.1f;
+        }
+    }
+    char text[160];
+    std::snprintf(text, sizeof(text), "%d thrown, %d at rest, %d lost, %d with a corner over 0.1 m in a wall or road",
+                  thrown, resting, lost, stuck);
+    check(thrown > 1000 && resting + lost == thrown && lost * 200 < thrown && stuck * 200 < thrown, text);
+}
+
+namespace {
+
+// A bin that comes loose at once and a second one 4 m further along way, which holds like a post up to second_limit.
+StreetPropData two_bins(const Street& street, Vec3 way, float second_limit) {
+    StreetPropData two = only(street.props, first_place(street.props, "ZCS_GarbageCanA"));
+    for (StreetPropClass& c : two.classes) c.release_limit = 0;
+    const Vec3 gap = way * 4;
+    StreetPropPlace second = two.places[0];
+    second.box_min = second.box_min + gap;
+    second.box_max = second.box_max + gap;
+    second.world.m[3][0] += gap.x;
+    second.world.m[3][1] += gap.y;
+    if (second_limit > 0) {
+        StreetPropClass post = *two.find_class(second.class_key);
+        CollisionShape shape = *two.find_shape(post.key);
+        shape.key = second.class_key = post.key = 1;
+        post.release_limit = second_limit;
+        two.classes.push_back(post);
+        two.shapes.push_back(shape);
+    }
+    two.places.push_back(second);
+    return two;
+}
+
+struct Pushed {
+    int down = 0;
+    float furthest = 0;  // m the first bin came along way
+};
+
+Pushed push_first(const std::string& game_dir, const Street& street, StreetPropData bins, Vec3 way) {
+    StreetProps props(std::move(bins), street.collision, StreetPropsMode::Original);
+    const Vec3 middle = (props.place(0).box_min + props.place(0).box_max) * 0.5f;
+    Vehicle v(car(game_dir), street.collision);
+    v.reset(middle - way * 4, std::atan2(way.y, way.x));
+    VehicleMotion m = v.motion();
+    m.velocity = way * 20.0f;
+    v.set_motion(m);
+    Pushed out;
+    for (int i = 0; i < 60 * 8; ++i) {
+        // the car is gone after the first hit, so that only the first bin can reach the second
+        if (props.knocked_over() == 0) v.step({}, kStep), props.collide(v, kStep);
+        props.step(kStep, {middle});
+        if (const PropBody* first = props.body(0))
+            out.furthest = std::max(out.furthest, dot(first->position() - middle, way));
+    }
+    out.down = props.knocked_over();
+    return out;
+}
+
+}  // namespace
+
+// 0x469580: a loose prop wakes the ones it reaches and pushes them.
+NFSU_TEST_DATA(street_props_hit_each_other) {
+    const Street street = load_street(game_dir, 1001);
+    const StreetPropPlace& at = street.props.places[first_place(street.props, "ZCS_GarbageCanA")];
+    const Vec3 way = free_way(street.collision, (at.box_min + at.box_max) * 0.5f);
+    const Pushed loose = push_first(game_dir, street, two_bins(street, way, 0), way);
+    check(loose.down == 2, "the bin takes the second one with it: " + std::to_string(loose.down) + " knocked over");
+    const Pushed post = push_first(game_dir, street, two_bins(street, way, 1000), way);
+    check(post.down == 1 && post.furthest < loose.furthest * 0.8f,
+          "a post holds and slows the bin: " + std::to_string(post.furthest) + " m instead of " +
+              std::to_string(loose.furthest) + " m");
+}
+
+// 0x597390: 0.01 * v * v against the motion, so the fall ends at sqrt(m * 9.8 / 0.01).
+NFSU_TEST_DATA(street_props_air_drag) {
+    const Street street = load_street(game_dir, 1001);
+    StreetPropClass type = *street.props.find_class(street.props.places[0].class_key);
+    type.mass = 0.02f;
+    Mat4 high = street.props.places[0].world;
+    high.m[3][2] += 300;
+    for (const bool drag : {false, true}) {
+        PropBody body(type, nullptr, high, street.collision);
+        body.set_drag(drag);
+        body.apply_impulse({}, {0, 0, -0.001f});
+        for (int i = 0; i < 60 * 4; ++i) body.step(kStep, street.collision);
+        const float speed = -body.velocity().z, expected = drag ? std::sqrt(0.02f * 9.8f / 0.01f) : 39.2f;
+        check(std::fabs(speed - expected) < 0.05f * expected, std::string(drag ? "with" : "without") +
+                                                                  " drag: " + std::to_string(speed) +
+                                                                  " m/s, expected " + std::to_string(expected));
+    }
 }
 
 NFSU_TEST_DATA(street_props_in_a_race) {

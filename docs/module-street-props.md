@@ -8,6 +8,8 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 | `engine/assets/collision_shape` | collision shapes (`0x80034020`), also used for the cars |
 | `engine/physics/prop_body` | one prop as a rigid body |
 | `engine/physics/vehicle_props.cpp` | car against prop |
+| `engine/physics/prop_contacts.cpp` | prop against the track and against other props |
+| `engine/physics/body_touch` | where and when two moving hulls touched in a step |
 | `engine/game/street_props` | which props are awake, lie or are gone |
 | `engine/scene/city_props.cpp` | draws moved props at their new place |
 | `engine/audio/prop_hit_sounds` | the sound of a hit, by kind of prop |
@@ -29,8 +31,37 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 2. **Holding.** A class with a release limit stands like a post while the impulse, or its turning moment at the foot, stays below the limit (`0x597980`). Above it the prop takes the limit at its foot, comes loose, and the rest of the contact is calculated against the loose body. Most limits are so low that only a rolling car stops there.
 3. **Impulse.** `0x46bae0`, as between two cars. Restitution and friction are the larger value of the two bodies. If the prop leans on a wall, the car gets a quarter of the upward part.
 4. **Flying.** Steps of at most 0.01 s (`0x597420`), gravity 9.8, spin and rest damping as for the car.
-5. **Coming to rest.** Below 2 m/s and 2 rad/s on the ground it loses 5 % of its motion per step, below 0.8 it stops (`0x597fa0`, `0x597ea0`, `0x597b80`).
-6. **Staying down.** In the original a prop that came loose stays where it fell for the rest of the race. The return after 2 s in `0x5977f0` asks for a release time of 0, and `0x597c90` has set it by then. It disappears when its life time is over (burning barrels: 7 s), when it falls out of the world, or when fewer than 10 of the 32 bodies are free and it lies more than 300 m away, or 120 m and 15 s after the hit (`0x595750`). With fewer than 4 free, 20 m are enough.
+5. **Track.** The whole hull meets every polygon it reaches, at most 48 (`0x469810`). A polygon counts as a body: its face and 1 m behind it (`0x46a440`). The push goes along the normal of the polygon.
+6. **Other props.** Every loose prop looks for the bodies its box reaches (`0x420380`, `0x469580`) and wakes sleeping props on the way. A prop with a release limit holds against it as against a car.
+7. **Air drag.** Two models (`0x98c6023c`, `0x8ac70e76`) are held back by 0.01 * v * v (`0x597390`, factor `0x6ef288`).
+8. **Coming to rest.** Below 2 m/s and 2 rad/s, while it touches something, it loses 5 % of its motion per step, below 0.8 it stops (`0x597fa0`, `0x597ea0`, `0x597b80`).
+9. **Staying down.** In the original a prop that came loose stays where it fell for the rest of the race. The return after 2 s in `0x5977f0` asks for a release time of 0, and `0x597c90` has set it by then. It disappears when its life time is over (burning barrels: 7 s), when it falls out of the world, or when fewer than 10 of the 32 bodies are free and it lies more than 300 m away, or 120 m and 15 s after the hit (`0x595750`). With fewer than 4 free, 20 m are enough.
+
+## Numbers
+
+Read from the code and the data section of `Speed.exe` 1.4. In a contact the larger value of the two bodies counts.
+
+| Body | Restitution | Friction | Source |
+|---|---|---|---|
+| Car | 0.1 | 0.3 | `0x466900`, `0x466910` |
+| Polygon without the flags 2 and 8 (road) | 0.1 | 0.6 | `0x46a910`, `0x7000d4` |
+| Polygon with flag 2 or 8 (wall, ceiling) | 0.1 | 0.3 | `0x46a910`, `0x6cc7b4` |
+| Prop | class +0xcc | class +0xe0 | `0x595210`, `0x595220` |
+
+| Reference case | Value |
+|---|---|
+| Fall with drag, 20 kg | ends at sqrt(0.02 * 9.8 / 0.01) = 4.43 m/s, here 4.43 |
+| Fall without drag, 4 s | 39.2 m/s, here 39.17 |
+| A prop counts as "at a wall" | 0.3 s after the last contact (`0x7000d8`) |
+| Largest push out of a polygon per search | 0.15 m (`0x6b724c`) |
+
+All 1240 props of six tracks, thrown at 15 m/s from their places:
+
+| | Centre of mass only (before) | Whole hull |
+|---|---|---|
+| Come to rest within 20 s | 1232 | 1237 |
+| Lie with a corner more than 0.1 m in a wall or road | 482 | 3 |
+| Fall out of the world | 3 | 3 |
 
 ## Sound and splinters
 
@@ -57,15 +88,19 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 ## Different from the original
 
 - The contact with a car is searched after the step, back along the relative motion, not before it (`0x467700`).
-- The ground is one plane under the centre of mass per step. Walls stop the centre of mass, not the whole hull.
-- Props do not hit each other.
-- Missing: the air drag of two models (`0x98c6023c`, `0x8ac70e76`), the second sound of a water drum (`0x532440`, it plays once per drum; which sample is open).
+- The track is tested in every substep of at most 0.01 s and the prop is pushed out afterwards. The original does it once per frame, at the time of impact.
+- A polygon counts from its front, with 0.2 m of tolerance. The original keeps the side of the first contact (`0x46b070`).
+- The flag "touches something" is the one of the last step. In the original it lives on for 0.3 s after the contact.
+- Missing: the second sound of a water drum (`0x532440`, it plays once per drum; which sample is open).
 
 ## Tests
 
 - `street_props_tables_all_tracks`: tables of every track.
 - `street_props_knock_over`: sign, no parking sign, bin and oil barrel at 108 km/h: they fly, come to rest, stay down, or stand again with the option.
 - `street_props_post_holds`: a prop below its limit stops the car.
+- `street_props_whole_hull`: the 1240 props of the table above.
+- `street_props_hit_each_other`: a bin takes a second one with it, a post holds and slows it.
+- `street_props_air_drag`: the two falls of the table above.
 - `street_props_in_a_race`: props fall in a race, never more than 32 awake.
 - `audio_prop_hit_kinds`, `audio_prop_hit_rules`, `audio_prop_hit_voices`, `audio_prop_hit_strength`: the sample for each kind, when a hit is silent, the five voices, the curves of the bank. `audio_race_mix` plays one prop of each kind.
 - `sparks_street_props`: splinters from wood, nothing from the other surfaces.

@@ -51,6 +51,10 @@ private:
         bool gone = false;                      // removed for the rest of the race
     };
     bool wake(size_t i);
+    // Loose props against all others they reach, also sleeping ones (0x469580, called for every loose body by
+    // 0x420380).
+    void collide_props(float dt);
+    void collide_with_others(size_t i, float dt);
     void put_back(Prop& prop);
     void remove(Prop& prop);
     bool may_go(const Prop& prop, const std::vector<Vec3>& viewers) const;

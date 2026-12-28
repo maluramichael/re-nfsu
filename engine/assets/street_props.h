@@ -35,6 +35,9 @@ struct StreetPropPlace {
     uint32_t model = 0;      // +0x08
     Vec3 box_min, box_max;   // +0x10, +0x20 in the world
     Mat4 world;              // +0x30
+
+    // The two models with air drag (0x597420).
+    bool has_drag() const { return model == 0x98c6023cu || model == 0x8ac70e76u; }
 };
 
 // Where the city draws a prop that does not stand as in the file.

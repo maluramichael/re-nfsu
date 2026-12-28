@@ -15,9 +15,8 @@ constexpr float kNoShapeHalfSize = 1.5f;                  // box of a class with
 constexpr float kLiftGap = 0.05f, kLiftFall = 0.2f;       // 0x6ef290: m/s
 constexpr float kSlowSpeed = 2.0f, kSlowDamping = 0.95f;  // 0x597ea0
 constexpr float kStillSpeed = 0.8f, kStillDelay = 0.1f;
-constexpr float kSamePoint = 0.02f;  // own: points this close to the deepest one touch as well
-constexpr float kWallGap = 0.05f;    // own: distance to a wall after the contact
-constexpr float kLostDepth = 5.0f;   // own: this far below the last ground it is out of the world
+constexpr float kDrag = 0.01f, kMaxForce = 1200.0f;  // 0x6ef288, 0x6b5b44
+constexpr float kLostDepth = 5.0f;                   // own: this far below the last ground it is out of the world
 
 float length(Vec3 v) {
     return std::sqrt(dot(v, v));
@@ -29,6 +28,23 @@ Vec3 row(const Mat4& m, int r) {
 
 Vec3 scaled(Vec3 v, Vec3 s) {
     return {v.x * s.x, v.y * s.y, v.z * s.z};
+}
+
+HullLines edges_of(const std::vector<Vec3>& points, const std::vector<std::vector<uint16_t>>& neighbours) {
+    HullLines lines;
+    for (size_t i = 0; i < points.size() && i < neighbours.size(); ++i)
+        for (const uint16_t j : neighbours[i])
+            if (j > i && j < points.size()) lines.emplace_back(points[i], points[j]);
+    return lines;
+}
+
+// Corners as ConvexHull::box numbers them: one bit for each axis.
+HullLines edges_of_box(const std::vector<Vec3>& corners) {
+    HullLines lines;
+    for (size_t i = 0; i < corners.size(); ++i)
+        for (const size_t bit : {size_t{1}, size_t{2}, size_t{4}})
+            if (!(i & bit)) lines.emplace_back(corners[i], corners[i | bit]);
+    return lines;
 }
 
 }  // namespace
@@ -57,14 +73,12 @@ PropBody::PropBody(const StreetPropClass& type, const CollisionShape* shape, con
         points.reserve(shape->points.size());
         for (const Vec3& p : shape->points) points.push_back(scaled(p, scale_) - centre);
         hull_ = ConvexHull::from_mesh(points, shape->neighbours);
-        for (size_t i = 0; i < points.size() && i < shape->neighbours.size(); ++i)
-            for (const uint16_t j : shape->neighbours[i])
-                if (j > i && j < points.size()) edge_lines_.emplace_back(points[i], points[j]);
+        edge_lines_ = edges_of(points, shape->neighbours);
     }
     if (hull_.faces.empty()) {
         const float s = kNoShapeHalfSize;
         hull_ = ConvexHull::box({-s, -s, -s}, {s, s, s});
-        edge_lines_.clear();
+        edge_lines_ = edges_of_box(hull_.points);
     }
 
     float inertia[3][3];
@@ -115,7 +129,7 @@ float PropBody::impulse_term(Vec3 r, Vec3 n) const {
 }
 
 // 0x584f60
-void PropBody::apply_impulse(Vec3 r, Vec3 impulse) {
+void PropBody::push(Vec3 r, Vec3 impulse) {
     const float size = length(impulse);
     if (size > kImpulseClamp) impulse = impulse * (kImpulseClamp / size);
     Vec3 turn = cross(r, impulse);
@@ -124,9 +138,13 @@ void PropBody::apply_impulse(Vec3 r, Vec3 impulse) {
     momentum_ = momentum_ + impulse;
     angular_momentum_ = angular_momentum_ + turn;
     refresh();
+}
+
+void PropBody::apply_impulse(Vec3 r, Vec3 impulse) {
+    push(r, impulse);
+    if (state_ == PropState::Standing) since_release_ = 0;
     state_ = PropState::Loose;
     release_limit_ = 0;
-    since_hit_ = 0;
     at_rest_ = 0;
 }
 
@@ -135,29 +153,24 @@ void PropBody::release(Vec3 impulse) {
 }
 
 void PropBody::step(float dt, const TrackCollision& collision) {
-    since_hit_ += double(dt);
+    for (double* time : {&since_release_, &since_car_, &since_wall_}) *time += double(dt);
     if (state_ == PropState::Resting) at_rest_ += double(dt);
     if (state_ != PropState::Loose) return;
     lift_ = std::max(lift_ - kLiftFall * dt, 0.0f);
 
-    // Own rule: one plane under the centre of mass for the whole step instead of all polygons around the prop.
     if (GroundHit hit; collision.query(position_, hit)) {
-        ground_ = hit;
-        ground_point_ = {position_.x, position_.y, hit.height};
+        last_ground_ = hit.height;
         has_ground_ = true;
-    } else if (!has_ground_) {
-        lost_ = true;
-        return;
     }
-    if (position_.z < ground_point_.z - kLostDepth) {
+    if (!has_ground_ || position_.z < last_ground_ - kLostDepth) {
         lost_ = true;
         return;
     }
 
-    const Vec3 before = position_;
+    find_ground(dt, collision);
     const int count = static_cast<int>(dt / kSubstep) + 1;
     for (int i = 0; i < count && state_ == PropState::Loose; ++i) substep(dt / static_cast<float>(count));
-    touch_wall(before, collision);
+    on_prop_ = false;
 }
 
 // PhysicsSystem::IntegrateStep 0x46aa40 with RigidBody::GetDerivative 0x585410.
@@ -165,7 +178,11 @@ void PropBody::substep(float h) {
     const float spin = length(omega_);
     const float metric = std::max(length(velocity_) / kRestSpeed, spin / kRestSpin);
     const float rest_rate = dyn::kRest(metric) <= rest_ ? -kRestFall : kRestRise;
-    const Vec3 force = Vec3{0, 0, -kGravity * mass_} - momentum_ * (kRestDampLinear * rest_);
+    Vec3 force = Vec3{0, 0, -kGravity * mass_} - momentum_ * (kRestDampLinear * rest_);
+    if (drag_) {
+        const float speed = length(velocity_);
+        force = force - velocity_ * std::min(kDrag * speed, kMaxForce / std::max(speed, 1.0f));
+    }
     const Vec3 torque = angular_momentum_ * -(dyn::kSpinDamp(spin) + kRestDampAngular * rest_);
 
     position_ = position_ + velocity_ * h;
@@ -179,55 +196,22 @@ void PropBody::substep(float h) {
     rest_ = std::max(rest_ + rest_rate * h, 0.0f);
     refresh();
 
-    touch_ground();
+    touch_track(h);
     settle();
 }
 
-void PropBody::touch_ground() {
-    const Vec3 n = ground_.normal;
-    float deepest = 1e9f;
-    for (const Vec3& p : hull_.points) deepest = std::min(deepest, dot(position_ + to_world(p) - ground_point_, n));
-    on_ground_ = deepest < 0;
-    if (!on_ground_) return;
-    Vec3 r;
-    int touching = 0;
-    for (const Vec3& p : hull_.points) {
-        const Vec3 arm = to_world(p);
-        if (dot(position_ + arm - ground_point_, n) < deepest + kSamePoint) r = r + arm, ++touching;
-    }
-    r = r * (1.0f / static_cast<float>(touching));
-    position_ = position_ - n * deepest;
-    const Vec3 v = velocity_at(r);
-    if (dot(v, n) >= 0) return;
-    const Vec3 impulse = contact_impulse(n, v, {impulse_term(r, n), inv_mass_}, material_);
-    momentum_ = momentum_ + impulse;
-    angular_momentum_ = angular_momentum_ + cross(r, impulse);
-    refresh();
-}
-
-// 0x597fa0 and 0x597ea0: a slow prop on the ground loses speed, a very slow one stops (0x597b80).
+// 0x597fa0 and 0x597ea0: a slow prop that touches something loses speed, a very slow one stops (0x597b80).
 void PropBody::settle() {
-    if (!on_ground_) return;
+    if (!on_ground_ && !on_prop_) return;
     const float v = length(velocity_), w = length(omega_);
     if (v > kSlowSpeed || w > kSlowSpeed) return;
     momentum_ = momentum_ * kSlowDamping;
     angular_momentum_ = angular_momentum_ * kSlowDamping;
-    if (v <= kStillSpeed && w <= kStillSpeed && since_hit_ >= double(kStillDelay)) {
+    if (v <= kStillSpeed && w <= kStillSpeed && since_car_ >= double(kStillDelay)) {
         momentum_ = angular_momentum_ = Vec3{};
         state_ = PropState::Resting;
         at_rest_ = 0;
     }
-    refresh();
-}
-
-// Own rule: the centre of mass bounces off walls, the original tests the whole hull.
-void PropBody::touch_wall(Vec3 before, const TrackCollision& collision) {
-    SegmentHit hit;
-    at_wall_ = collision.sweep(before, position_, polygon_kind::Solid, hit);
-    if (!at_wall_) return;
-    position_ = hit.point + hit.normal * kWallGap;
-    if (dot(velocity_, hit.normal) >= 0) return;
-    momentum_ = momentum_ + contact_impulse(hit.normal, velocity_, {inv_mass_, inv_mass_}, material_);
     refresh();
 }
 
