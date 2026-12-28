@@ -23,8 +23,8 @@ using FilterQuad = std::array<FilterVertex, 4>;
 using FilterWeights = std::array<float, 16>;  // four taps, each red, green, blue, alpha
 
 struct FilterPass {
-    FilterWeights weights;
-    FilterQuad quad;
+    FilterWeights weights{};
+    FilterQuad quad{};
     std::optional<render::Viewport> area = std::nullopt;  // the part of the target it fills, empty: all of it
 };
 
