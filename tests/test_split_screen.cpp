@@ -168,12 +168,15 @@ NFSU_TEST_DATA(split_screen_race_draws_both_views) {
     std::filesystem::copy_file(NFSU_APP_EXE, exe);
 #endif
     const std::string shot = folder.file("split.bmp");
-    std::string line = "\"" + exe + "\" -data \"" + game_dir +
-                       "\" -mode race -track 1001 -car PEUGOT -car2 SKYLINE -res 640x480 -autodrive -mute -background"
-                       " -fixed-dt 0.0333 -shot-at 6 -quit 60 -shot \"" +
-                       shot + "\"";
+    const std::string command =
+        "\"" + exe + "\" -data \"" + game_dir +
+        "\" -mode race -track 1001 -car PEUGOT -car2 SKYLINE -res 640x480 -autodrive -mute -background"
+        " -fixed-dt 0.0333 -shot-at 6 -quit 60 -shot \"" +
+        shot + "\"";
 #ifdef _WIN32
-    line = "\"" + line + "\"";  // cmd.exe strips the outer quotes
+    const std::string line = "\"" + command + "\"";  // cmd.exe strips the outer quotes
+#else
+    const std::string& line = command;
 #endif
     const int code = std::system(line.c_str());
     const std::string log = read_text_file(folder.file("nfsu.log")).value_or(std::string());
