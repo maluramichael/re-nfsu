@@ -2,6 +2,7 @@
 menu     | Main menu from the original FrontEnd packages              | -mode menu -shot-at 4
 profile  | Driver profiles with their own save games                  | -mode menu -profiles ../shots/gallery-profiles -shot-at 4
 race     | Circuit race on a wet night street, AI driving the player  | -mode race -track 1003 -autodrive -shot-at 21
+split    | Split screen for two players, each with their own car       | -mode race -track 1001 -car PEUGOT -car2 SKYLINE -autodrive -shot-at 8
 career   | Career race map with the city plan of the chosen event      | -mode menu -career ../shots/gallery-career.txt -keys up,accept,accept -shot-at 6
 briefing | Event briefing with three difficulties                     | -mode menu -career ../shots/gallery-career.txt -keys up,accept,accept,accept -shot-at 7
 drift    | Drift race with points, multiplier and leaderboard         | -mode race -event drift -track 1301 -autodrive -shot-at 20
