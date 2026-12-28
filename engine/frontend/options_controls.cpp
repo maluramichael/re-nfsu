@@ -116,6 +116,7 @@ std::optional<Screen> OptionsScreens::press_controls(MenuKey key, PackagePlayer&
                 else
                     b.action[i].keys = defaults.action[i].keys;
             }
+            if (!joypad_) free_menu_keys(settings().options);  // it can sit on a default key of the car
             break;
         }
         case MenuKey::Delete:

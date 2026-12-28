@@ -54,8 +54,7 @@ ProfileOptions parse_profile_options(const std::string& text, const GameOptions*
     }
     if (first) p.options.bindings = ini->bindings, p.options.menu_key = ini->menu_key;
     if (second) p.options.second_bindings = ini->second_bindings;
-    if (first != second)  // the menu key of one side can be an action of the other
-        for (const int slot : {0, 1}) set_binding_key(p.options, "bind_menu", slot, p.options.menu_key.keys[slot]);
+    if (first != second) free_menu_keys(p.options);  // the menu key of one side can be an action of the other
     p.ini = *ini;
     return p;
 }

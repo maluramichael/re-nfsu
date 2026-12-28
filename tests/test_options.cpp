@@ -74,8 +74,24 @@ void expect_menu_key_refused(FrontEndFlow& flow, const Settings& settings) {
           "the menu key changes nothing");
 }
 
+// The internal menu sits on the default key of the throttle: the defaults do not give that key back to the car.
+void defaults_spare_menu_key(FrontEndFlow& flow, Settings& settings, ControlBindings GameOptions::* table) {
+    const GameOptions before = settings.options;
+    ControlBindings expected = before.*table;
+    const int key = expected[GameAction::Throttle].keys[0];
+    expected[GameAction::Throttle].keys[0] = 0;
+    set_binding_key(settings.options, "bind_menu", 0, key);
+    press(flow, MenuKey::Customize);
+    check(settings.options.*table == expected && text_of(flow, "Throttle_map") == "-",
+          "defaults without the menu key " + key_name(key));
+    check(settings.options.menu_key.keys[0] == key, "the menu keeps " + key_name(key));
+    settings.options = before;
+    press(flow, MenuKey::Customize);
+    check(settings.options.*table == before.*table, "all defaults again with the menu on F10");
+}
+
 // CONTROLLER, third row: the same page with the bindings of player 2.
-void second_player_controls(FrontEndFlow& flow, const Settings& settings) {
+void second_player_controls(FrontEndFlow& flow, Settings& settings) {
     const ControlBindings first = settings.options.bindings;
     check(text_of(flow, "OptionNametext_3") == "Player 2 Controller Setup",
           "third row: " + text_of(flow, "OptionNametext_3"));
@@ -95,6 +111,7 @@ void second_player_controls(FrontEndFlow& flow, const Settings& settings) {
     press(flow, MenuKey::Customize);
     check(settings.options.second_bindings == default_second_bindings() && settings.options.bindings == first,
           "defaults of player 2 only");
+    defaults_spare_menu_key(flow, settings, &GameOptions::second_bindings);
     press(flow, MenuKey::Back);
     press(flow, MenuKey::Up, 2);
     press(flow, MenuKey::Accept);
@@ -320,6 +337,7 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(!flow.capturing() && settings.options.bindings[GameAction::Throttle].keys[0] == 'W', "Escape bricht ab");
     press(flow, MenuKey::Customize);
     check(settings.options.bindings == default_bindings(), "C stellt die Vorgaben her");
+    defaults_spare_menu_key(flow, settings, &GameOptions::bindings);
     // Reiter Joypad.
     press(flow, MenuKey::Up, 3);
     press(flow, MenuKey::Right);

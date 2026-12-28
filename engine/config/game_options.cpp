@@ -163,6 +163,10 @@ bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtu
     return false;
 }
 
+void free_menu_keys(GameOptions& o) {
+    for (const int slot : {0, 1}) set_binding_key(o, "bind_menu", slot, o.menu_key.keys[slot]);
+}
+
 int binding_key(const GameOptions& o, const std::string& key, int slot) {
     if (key == "bind_menu") return o.menu_key.keys[slot != 0 ? 1 : 0];
     for (const BindingKey& b : kBindingKeys)

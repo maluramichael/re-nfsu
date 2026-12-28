@@ -86,6 +86,8 @@ bool is_menu_key(const GameOptions& o, int virtual_key);
 // Key in place slot (0, 1) of a binding key. As ControlBindings::bind_key: the key becomes free elsewhere, for the same
 // player; only the key of the menu cannot be taken away (false). Also false for a key that is no binding.
 bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtual_key);
+// Takes the keys of the menu away from the actions of both players, after a whole table of bindings was replaced.
+void free_menu_keys(GameOptions& o);
 int binding_key(const GameOptions& o, const std::string& key, int slot);  // 0: frei oder kein Belegungsschlüssel
 
 // Wert eines Schlüssels als Text, leer bei unbekanntem Schlüssel.
