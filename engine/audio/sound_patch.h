@@ -47,6 +47,24 @@ enum class ImpactParam : uint8_t {
     Strength = 4,  // 0..127
 };
 
+// Parameters of the tyres of one side (class FX_SKID: SKID_PAV and SKIDS_DRIFT, each also with a 2). The rest are
+// pitches that the game leaves at 0x1000.
+enum class SkidParam : uint8_t {
+    VolumeA = 0,  // 0..0x7fff, of three groups of voices
+    VolumeB = 1,
+    VolumeC = 2,
+    Spin = 3,     // 0..1024
+    Slide = 4,    // 0..1024
+    Brake = 5,    // 0..1023
+    Azimuth = 6,  // 0..0xffff
+    Drift = 7,    // 0 in the banks SKID_PAV, 1 in SKIDS_DRIFT
+    PitchA = 8,   // 0x1000 = as recorded
+    PitchB = 9,
+    PitchC = 10,
+    Angle = 11,  // between the car and its way, 0..180 degrees
+    Speed = 12,  // 0..1000 mph
+};
+
 // What one voice node wants from the mixer.
 struct PatchVoice {
     bool on = false;
@@ -77,8 +95,12 @@ private:
         Params,
         Counter,
         Random,
+        Shuffle,
         Trigger,
+        Timer,
         Latch,
+        AnyOf,
+        Delay,
         Curve,
         Product,
         ProductOfMany,
@@ -88,10 +110,12 @@ private:
         Quotient,
         Wave,
         Ramp,
+        CappedSum,
         Voice,
     };
     // One step: a node call (its state at offset at), a copy between cells or the end of a flag that holds for one run.
-    enum class Step : uint8_t { Call, Load, Add, Store, ClearFlag };
+    // Maximum and Minimum compare with the value of LoadSecond.
+    enum class Step : uint8_t { Call, Load, LoadSecond, Add, Multiply, Maximum, Minimum, Store, ClearFlag };
     struct Op {
         Step step = Step::Call;
         Node node = Node::Ignored;
@@ -103,6 +127,8 @@ private:
     // Cells of a fresh instance: size bytes from start on.
     void read_template(uint32_t start, uint32_t size);
     void check_node(const Op& op) const;
+    void check_shuffle(uint32_t at) const;
+    void check_delay(uint32_t at) const;
 
     std::vector<uint8_t> header_;  // code module with constants and curves
     std::vector<Op> ops_;
@@ -132,10 +158,17 @@ private:
     int32_t call(const SoundPatch::Op& op, float ms);
     int32_t counter(uint32_t at);
     int32_t random(uint32_t at);
+    int32_t shuffle(uint32_t at);
+    // One of the values a shuffle deals, packed as bytes or as words of 16 bits.
+    int32_t card(uint32_t shuffle, uint32_t index) const;
+    void set_card(uint32_t shuffle, uint32_t index, int32_t value);
     int32_t trigger(uint32_t at);
+    int32_t timer(uint32_t at, float ms);
     int32_t latch(uint32_t at);
+    int32_t any_of(uint32_t at) const;
+    int32_t delay(uint32_t at, float ms);
     int32_t product_of_many(uint32_t at) const;
-    int32_t sum(uint32_t at) const;
+    int32_t sum(uint32_t at, uint32_t inputs) const;
     int32_t wave(uint32_t at, float ms);
     int32_t curve(uint32_t at) const;
     int32_t ramp(uint32_t at, float ms);

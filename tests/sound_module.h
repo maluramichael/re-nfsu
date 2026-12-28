@@ -42,6 +42,18 @@ public:
         access(0x8b, from);
         store(to);
     }
+    // The result of the last node times a cell.
+    void multiply(uint32_t cell) {
+        code_.push_back(0x0f);
+        access(0xaf, cell);
+    }
+    enum class Limit : uint8_t { Lesser = 0x7c, Greater = 0x7f };
+    // One of the result of the last node and a cell.
+    void limit(uint32_t cell, Limit which) {
+        code_.insert(code_.end(), {0x8b, 0x8e});  // into the second register
+        word(code_, cell - base_);
+        code_.insert(code_.end(), {0x3b, 0xc1, static_cast<uint8_t>(which), 2, 0x8b, 0xc1});
+    }
     void clear_flag(uint32_t cell) {
         access(0xc6, cell);
         code_.push_back(0);

@@ -149,6 +149,82 @@ NFSU_TEST(audio_patch_nodes) {
     check(levels == std::array<int, 8>{0, 0, 9, 9, 0, 0, 9, 9}, "wave: off and on for half of its length");
 }
 
+NFSU_TEST(audio_patch_waves) {
+    const auto four = [](int kind) {
+        NodeRun wave(28, {kind, 0, 40, 100});
+        std::array<int, 4> levels{};
+        for (int& level : levels) level = wave.tick();
+        return levels;
+    };
+    check(four(0) == std::array<int, 4>{0, 100, 0, 0}, "wave: sine, below 0 there is no volume");
+    check(four(2) == std::array<int, 4>{0, 25, 50, 75}, "wave: saw");
+    check(four(3) == std::array<int, 4>{0, 50, 100, 50}, "wave: triangle");
+}
+
+// Six values of one byte, 10 to 15, and 100 on top of each.
+NFSU_TEST(audio_patch_shuffle) {
+    constexpr int kValues = 6;
+    NodeRun shuffle(8, {0x1000000 | 1 << 16 | 0x18, 100, kValues << 16, 77, 0x0d0c0b0a, 0x0f0e, 0}, {0x18});
+    check(shuffle.tick() == 77, "shuffle: keeps the last value without a trigger");
+    shuffle.set(0, 1);
+    bool complete = true, repeated = false;
+    int last = 0;
+    for (int round = 0; round < 50; ++round) {
+        std::set<int> seen;
+        for (int i = 0; i < kValues; ++i) {
+            const int value = shuffle.tick();
+            repeated = repeated || value == last;
+            last = value;
+            seen.insert(value);
+        }
+        complete = complete && seen.size() == kValues && *seen.begin() == 110 && *seen.rbegin() == 115;
+    }
+    check(complete, "shuffle: every value once per round");
+    check(!repeated, "shuffle: never the same twice in a row");
+}
+
+NFSU_TEST(audio_patch_times) {
+    NodeRun timer(11, {-0x40800000, 0, 0, 20}, {8});  // -1, it does not run
+    check(timer.tick() == 0, "timer: silent before its start");
+    timer.set(0, 1).tick();
+    timer.set(0, 0);
+    const std::array<int, 4> fired{timer.tick(), timer.tick(), timer.tick(), timer.tick()};
+    check(fired == std::array<int, 4>{0, 1, 0, 0}, "timer: once after its time");
+
+    // A ring of four values, the input and the time behind it.
+    NodeRun delay(16, {4 << 16 | 0x1c, 0, 0, 0, 0, 0, 0, 0, 20}, {0x1c});
+    std::array<int, 5> late{};
+    for (size_t i = 0; i < late.size(); ++i) late[i] = delay.set(0, int(i) + 1).tick();
+    check(late == std::array<int, 5>{0, 0, 1, 2, 3}, "delay: the input of 20 ms ago");
+}
+
+NFSU_TEST(audio_patch_any_and_cap) {
+    NodeRun any(13, {2, 0, 0}, {4, 8});
+    check(any.tick() == 0 && any.set(1, 5).tick() == 1, "any of: one input is enough");
+    check(NodeRun(30, {2, 50, 10, 20}).tick() == 30 && NodeRun(30, {2, 25, 10, 20}).tick() == 25,
+          "capped sum: up to its limit");
+}
+
+NFSU_TEST(audio_patch_arithmetic) {
+    const auto result = [](void (*change)(SoundModule&, uint32_t)) {
+        SoundModule m;
+        const uint32_t params = m.params(2);
+        change(m, params + 4);
+        m.store(params + 2 * 4 + 0x30);
+        m.voice({1});
+        PatchState s(m.patch());
+        s.set(0, 30);
+        s.set(1, 7);
+        s.tick(10);
+        return s.voices()[0].volume;
+    };
+    check(result([](SoundModule& m, uint32_t cell) { m.multiply(cell); }) == 210, "instructions: product");
+    check(result([](SoundModule& m, uint32_t cell) { m.limit(cell, SoundModule::Limit::Greater); }) == 30,
+          "instructions: the greater");
+    check(result([](SoundModule& m, uint32_t cell) { m.limit(cell, SoundModule::Limit::Lesser); }) == 7,
+          "instructions: the lesser");
+}
+
 NFSU_TEST(audio_patch_first_parameter) {
     SoundModule m;
     const uint32_t voice = m.params(2) + 2 * 4;
@@ -192,8 +268,25 @@ NFSU_TEST(audio_patch_refused) {
     check(refuses(with_node(9, {0, 0, 0, 0, 0})), "unknown node");
     check(refuses(with_node(22, {200, 0, 0})), "sum of more cells than there are");
     check(refuses(with_node(12, {0x1000c, 0, 0})), "trigger behind the last cell");
-    check(refuses(with_node(28, {0, 0, 40, 9})), "unknown wave");
-    check(!refuses(with_node(28, {0, 0, 0, 0})), "unknown wave without height");
+    check(refuses(with_node(28, {4, 0, 40, 9})), "unknown wave");
+    check(refuses(with_node(8, {0x30010, 0, 4 << 16, 0, 0, 0, 0})), "shuffle of values of three bytes");
+    check(refuses(with_node(8, {0x10010, 0, 200 << 16, 0, 0, 0})), "shuffle of more values than there are");
+    check(refuses(with_node(16, {0x40010, 0, 0, 0, 0, 0})), "delay longer than its ring");
+    check(!refuses(with_node(28, {4, 0, 0, 0})), "unknown wave without height");
+}
+
+// Banks whose programs no sound uses yet.
+NFSU_TEST_DATA(audio_patch_other_banks) {
+    const std::array<const char*, 2> banks[] = {{"IG_GLOBAL/SCRAPE_MB.abk", "SCRAPE_WORLD"},
+                                                {"IG_GLOBAL/ROADNOISE_00_MB.abk", "FX_ROADNOISE"},
+                                                {"TURBO/TURBO_00_MB.abk", "FX_TURBO_01"},
+                                                {"TURBO/TURBO_01_MB.abk", "FX_TURBO_01"},
+                                                {"TURBO/TURBO_02_MB.abk", "FX_TURBO_01"}};
+    for (const auto& [file, sound_class] : banks) {
+        PatchState s(SoundPatch::load(path_join(game_dir, std::string("Sound/") + file), sound_class));
+        s.advance(1);
+        check(!s.voices().empty(), std::string(file) + ": its program runs");
+    }
 }
 
 // Which samples of the wind sound at which speed. The limits come from the three curves of the player's file.
