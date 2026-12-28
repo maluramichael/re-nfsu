@@ -93,7 +93,7 @@ inline float contact_long_accel(float ax, float ay, float yaw, Vec3 attach, Vec3
 float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_count);
 
 class PropBody;
-struct PropTouch;
+struct BodyTouch;
 
 class Vehicle {
 public:
@@ -397,8 +397,7 @@ private:
     void nitrous_update(bool press);
     void nitrous_stop();
     int64_t ticks() const { return int64_t(time_ * 4000.0); }
-    bool touches(const PropBody& prop, float dt, PropTouch& out) const;  // vehicle_props.cpp
-    float hold_at(const PropBody& prop, const PropTouch& touch);
+    float hold_at(const PropBody& prop, const BodyTouch& touch);  // vehicle_props.cpp
     float collision_inv_mass() const;
     float collision_inertia_scale() const;
     float collision_term(Vec3 r, Vec3 n) const;

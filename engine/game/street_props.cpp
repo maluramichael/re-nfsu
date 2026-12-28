@@ -32,6 +32,7 @@ bool StreetProps::wake(size_t i) {
     if (bodies_ >= kMaxBodies) return false;
     prop.body =
         std::make_unique<PropBody>(*prop.type, data_.find_shape(prop.type->key), data_.places[i].world, collision_);
+    prop.body->set_drag(data_.places[i].has_drag());
     ++bodies_;
     return true;
 }
@@ -79,20 +80,44 @@ bool StreetProps::may_go(const Prop& prop, const std::vector<Vec3>& viewers) con
         nearest = std::min(nearest, std::sqrt(dot(d, d)));
     }
     return nearest > (free < kNoneFree ? kFarAwayFull : kFarAway) ||
-           (prop.body->seconds_since_hit() > kOldHit && nearest > kOldHitDistance);
+           (prop.body->seconds_since_release() > kOldHit && nearest > kOldHitDistance);
+}
+
+void StreetProps::collide_with_others(size_t i, float dt) {
+    PropBody& body = *props_[i].body;
+    for (size_t k = 0; k < props_.size(); ++k) {
+        Prop& other = props_[k];
+        if (k == i || !other.type || other.gone) continue;
+        const bool loose = other.body && other.body->state() == PropState::Loose;
+        if (loose && k < i) continue;  // had its turn
+        const bool stands = !other.body || other.body->state() == PropState::Standing;
+        const StreetPropPlace& at = data_.places[k];
+        if (stands) {
+            if (!near_box(body.position(), body.hull().radius, at.box_min, at.box_max) || !wake(k)) continue;
+            other.untouched = 0;
+        }
+        if (body.collide(*other.body, dt) && stands && other.body->state() != PropState::Standing) ++knocked_over_;
+    }
+}
+
+void StreetProps::collide_props(float dt) {
+    for (size_t i = 0; i < props_.size(); ++i)
+        if (props_[i].body && props_[i].body->state() == PropState::Loose) collide_with_others(i, dt);
 }
 
 void StreetProps::step(float dt, const std::vector<Vec3>& viewers) {
+    for (Prop& prop : props_)
+        if (prop.body) prop.body->step(dt, collision_);
+    collide_props(dt);
     for (Prop& prop : props_) {
         if (!prop.body) continue;
-        PropBody& body = *prop.body;
-        body.step(dt, collision_);
+        const PropBody& body = *prop.body;
         prop.untouched += double(dt);
         if (body.state() == PropState::Standing) {
             if (prop.untouched >= kReturnTime) put_back(prop);
         } else if (mode_ == StreetPropsMode::ComeBack) {
             if (body.lost() || body.seconds_at_rest() >= kReturnTime) put_back(prop);
-        } else if (body.lost() || (prop.type->life > 0 && body.seconds_since_hit() > double(prop.type->life)) ||
+        } else if (body.lost() || (prop.type->life > 0 && body.seconds_since_release() > double(prop.type->life)) ||
                    may_go(prop, viewers)) {
             remove(prop);
         }

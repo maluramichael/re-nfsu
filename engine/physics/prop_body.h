@@ -1,10 +1,10 @@
 #pragma once
 // A street prop as a rigid body (smokeable). Speed.exe 1.4: step 0x597420, rest rules 0x597fa0/0x597ea0/0x597b80, hit
 // 0x597980. docs/module-street-props.md.
-#include <utility>
 #include <vector>
 
 #include "assets/street_props.h"
+#include "physics/body_touch.h"
 #include "physics/convex_hull.h"
 #include "physics/rigid_body.h"
 #include "physics/track_collision.h"
@@ -17,10 +17,21 @@ enum class PropState {
     Resting,   // lies still until the next hit
 };
 
+// A track polygon a prop can touch in this step.
+struct PropGround {
+    Vec3 normal;
+    float plane_d = 0;
+    ConvexHull slab;  // the polygon and what is behind it (0x46a440)
+    HullLines posts;  // edges of the slab from the face to the back
+    rigid::ContactMaterial material;
+};
+
 class PropBody {
 public:
-    // shape: nullptr takes the box of the game. world may scale the model.
+    // shape: nullptr takes the box of the game. world may scale the model. ground: raises a prop that stands in it.
     PropBody(const StreetPropClass& type, const CollisionShape* shape, const Mat4& world, const GroundSource& ground);
+    // Air holds it back (0x597390).
+    void set_drag(bool on) { drag_ = on; }
 
     void step(float dt, const TrackCollision& collision);
 
@@ -33,37 +44,48 @@ public:
 
     // Impulse at r from the centre of mass. The prop comes loose.
     void apply_impulse(Vec3 r, Vec3 impulse);
+    // This loose prop against another one that stands, lies or flies. dt: the step both have just moved by. True if
+    // they touched.
+    bool collide(PropBody& other, float dt);
+    // A car touched it: it does not come to rest at once (+0x16c, 0x5980d0).
+    void note_car() { since_car_ = 0; }
     float inv_mass() const { return inv_mass_; }
     float impulse_term(Vec3 r, Vec3 n) const;  // 1/m + n·((I⁻¹(r×n))×r)
     Vec3 velocity_at(Vec3 r) const { return velocity_ + cross(omega_, r); }
     rigid::ContactMaterial material() const { return material_; }
     uint32_t surface() const { return surface_; }  // StreetPropClass::surface
-    bool at_wall() const { return at_wall_; }      // touched a wall in the last step (counter +0x130, 0x465640)
+    // Touched a wall a moment ago (counter +0x130, 0x465640; a contact lives 0.3 s, 0x7000d8).
+    bool at_wall() const { return since_wall_ <= kContactTime; }
 
     Vec3 position() const { return position_; }  // centre of mass
     void set_position(Vec3 p) { position_ = p; }
     Vec3 velocity() const { return velocity_; }
     Vec3 axis(int k) const { return axis_[k]; }
     const ConvexHull& hull() const { return hull_; }  // from the centre of mass, along the axes
-    const std::vector<std::pair<Vec3, Vec3>>& edge_lines() const { return edge_lines_; }
+    const HullLines& edge_lines() const { return edge_lines_; }
 
     Mat4 world_matrix() const;
-    double seconds_since_hit() const { return since_hit_; }
+    double seconds_since_release() const { return since_release_; }  // +0x168
     double seconds_at_rest() const { return at_rest_; }
     bool lost() const { return lost_; }  // fell out of the world
 
 private:
+    static constexpr double kContactTime = 0.3;  // s, 0x7000d8
+
     void raise_out_of(const GroundSource& ground);
     void substep(float h);
     void refresh();  // velocity and spin from the momenta
     Vec3 to_world(Vec3 v) const { return axis_[0] * v.x + axis_[1] * v.y + axis_[2] * v.z; }
     Vec3 spin_from(Vec3 angular_momentum) const;
-    void touch_ground();
-    void touch_wall(Vec3 before, const TrackCollision& collision);
+    void push(Vec3 r, Vec3 impulse);  // without waking it
+    // prop_contacts.cpp
+    void find_ground(float dt, const TrackCollision& collision);
+    void touch_track(float h);
+    void touch_polygon(const PropGround& ground, float h);
     void settle();
 
     ConvexHull hull_;
-    std::vector<std::pair<Vec3, Vec3>> edge_lines_;
+    HullLines edge_lines_;
     Vec3 origin_;  // of the model, from the centre of mass, along the axes
     Vec3 scale_{1, 1, 1};
     float mass_ = 0, inv_mass_ = 0;
@@ -76,10 +98,12 @@ private:
     Vec3 position_, axis_[3], momentum_, angular_momentum_, velocity_, omega_;
     float rest_ = 0;  // RigidBody+0x90
     float lift_ = 0;  // +0x174: stands this much higher than it is drawn
-    GroundHit ground_;
-    Vec3 ground_point_;
-    bool has_ground_ = false, on_ground_ = false, at_wall_ = false, lost_ = false;
-    double since_hit_ = 0, at_rest_ = 0;
+    std::vector<PropGround> near_;
+    float last_ground_ = 0;  // height of the last road below it
+    bool has_ground_ = false, drag_ = false, lost_ = false;
+    bool on_ground_ = false;  // touches the track
+    bool on_prop_ = false;    // touched another prop after the last step
+    double since_release_ = 0, since_car_ = 1e9, since_wall_ = 1e9, at_rest_ = 0;
 };
 
 }  // namespace nfsu
