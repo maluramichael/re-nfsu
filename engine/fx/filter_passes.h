@@ -1,5 +1,6 @@
 #pragma once
-// Full screen passes: a quad over the whole target, four taps into textures and four parameters for the pixel shader.
+// Full screen passes: a quad over the whole target or a part of it, four taps into textures and four parameters for the
+// pixel shader.
 #include <array>
 #include <memory>
 

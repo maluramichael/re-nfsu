@@ -99,6 +99,17 @@ NFSU_TEST(effects_speed_blur_formula) {
     check(near_eq(s.pass1[0], 0.002625f, 1e-5f), "vorwärts: c = 1 im Ansichtsraum");
 }
 
+// Split screen: the point that stays still lies at the moved horizon.
+NFSU_TEST(effects_speed_blur_centre) {
+    SpeedBlurFrame f = evaluate_speed_blur({0, 0, 60}, 60, 0);
+    move_blur_centre(f, 0.5f);
+    for (const std::array<float, 4>& pass : {f.pass1, f.pass2}) {
+        check(near_eq(pass[1] * 0.75f + pass[3] * 0.25f, 0), "no shift a quarter from the top");
+        check(near_eq(pass[0] + pass[2], 0), "sideways it stays in the middle");
+    }
+    check(near_eq(f.pass1[1] - f.pass1[3], 0.00525f), "as strong as before");
+}
+
 // Own stabilisation (SpeedBlur::update), not in the original: bumps, cuts and a jittering dt.
 NFSU_TEST(effects_speed_blur_smoothing) {
     const Mat4 view = Mat4::look_at({0, 0, 1}, {10, 0, 1}, {0, 0, 1});

@@ -39,7 +39,7 @@ Laps, catch up and traffic are set on the race options page, which has no oppone
 
 - The picture of a half screen keeps the horizontal angle of view and is moved down, so the own car stays in it.
 - No rear view mirror, no jump and crash cameras (their slow motion would slow the other player too).
-- No speed blur and no light trails. With the [enhanced look](../enhanced-look.md) also no smooth edges and no glow: those need the scene targets, which cover the whole picture.
+- Speed blur, light trails and the [enhanced look](../enhanced-look.md) work in each half by itself: every view has scene targets of its own size (`engine/fx/post_process.*`), so nothing of one player reaches the other half. The streaks of the blur run towards the horizon, which lies higher in a half picture.
 - No style points, no records and no statistics go into the profile.
 - The race ends when both have finished.
 
@@ -49,4 +49,4 @@ Two real controllers at once, and a race played by two people. The tests drive t
 
 ## Tests
 
-`tests/test_split_screen.cpp`: the menu path, two drivers with catch up, the HUD masks, and the real program drawing both views.
+`tests/test_split_screen.cpp`: the menu path, two drivers with catch up, the HUD masks, and the real program drawing both views. `tests/test_split_post.cpp`: the scene targets of two views against every backend, in both looks.

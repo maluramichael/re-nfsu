@@ -33,8 +33,8 @@ namespace {
 
 constexpr float kSplitShift = 0.5f;  // of half a split view, see city_view_of
 
-void set_viewport(GfxDevice* d3d, const ScreenRect& r) {
-    d3d->set_viewport({int(r.x), int(r.y), int(r.w), int(r.h)});
+render::Viewport viewport_of(const ScreenRect& r) {
+    return {int(r.x), int(r.y), int(r.w), int(r.h)};
 }
 
 // Punkt 0.2 m außerhalb des Autos (Halbmaße 2.2 x 0.95 x 0.7 m) auf der Linie zum Auge.
@@ -60,7 +60,7 @@ void RaceSession::draw() {
         const float half = std::floor(height / 2);
         draw_view(0, {0, 0, width, half});
         draw_view(1, {0, half, width, height - half});
-        set_viewport(d3d, {0, 0, width, height});
+        d3d->set_viewport(viewport_of({0, 0, width, height}));
     } else {
         draw_view(0, {0, 0, width, height});
     }
@@ -160,9 +160,9 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
     draw_environment(own, view, scene);
 
     if (mirror_shown()) draw_mirror(d3d, scene);
-    if (split()) set_viewport(d3d, region);
+    if (split()) d3d->set_viewport(viewport_of(region));
 
-    fx.begin_scene(clear_color());
+    fx.begin_scene(clear_color(), viewport_of(region));
     view.draw_reflected_cars = [&](GfxDevice* d) {
         CarScene mirror;  // only the camera: no environment map on the reflected cars
         mirror.view = scene.view;
@@ -172,7 +172,7 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
         draw_cars(d, mirror, CarPass::Reflection, player);
     };
     view.draw_cars = [&](GfxDevice* d) {
-        fx.after_world();
+        fx.after_world(scene.projection.m[2][1]);
         draw_cars(d, scene, CarPass::World, player);
     };
     view.cast_cars = [&](GfxDevice* d, const CastPlacer& place) { cast_cars(d, scene, place, player); };

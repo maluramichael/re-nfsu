@@ -13,8 +13,8 @@ class Glow {
 public:
     explicit Glow(render::Device& device);
 
-    // Puts scene with its glow into target, which has the same size. Leaves target bound.
-    void compose(render::Texture& scene, render::RenderTarget& target);
+    // Puts scene with its glow into area of target, which has the size of scene. Leaves target bound.
+    void compose(render::Texture& scene, render::RenderTarget& target, const render::Viewport& area);
 
 private:
     void create_levels(const render::Texture& scene);

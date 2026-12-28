@@ -6,6 +6,9 @@
 // Wie im Original ohne Halbpixel-Ausgleich: die Texturkoordinaten laufen 0..1 über die Ecken -1..1.
 #include <array>
 #include <cstdint>
+#include <optional>
+
+#include "render/types.h"
 
 namespace nfsu::fx {
 
@@ -22,6 +25,7 @@ using FilterWeights = std::array<float, 16>;  // four taps, each red, green, blu
 struct FilterPass {
     FilterWeights weights;
     FilterQuad quad;
+    std::optional<render::Viewport> area = std::nullopt;  // the part of the target it fills, empty: all of it
 };
 
 // Grundviereck: alle vier Abgriffe mit uv (0,0), (1,0), (1,1), (0,1) (0x40d6e0, 0x40d370 vor den Versätzen).

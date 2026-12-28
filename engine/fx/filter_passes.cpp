@@ -45,6 +45,7 @@ FilterPasses::FilterPasses(render::Device& device, const render::ShaderCode& pix
 void FilterPasses::run(render::RenderTarget& target, const Sources& sources, const FilterPass& pass,
                        FilterBlend blend) {
     device_.set_render_target(&target);
+    if (pass.area) device_.set_viewport(*pass.area);
     device_.bind_pipeline(pipelines_[static_cast<size_t>(blend)].get());
     params_->update(0, pass.weights.data(), sizeof(pass.weights));
     device_.set_constant_buffer(0, params_.get());

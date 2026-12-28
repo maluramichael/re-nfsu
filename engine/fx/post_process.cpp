@@ -84,19 +84,19 @@ render::Texture* PostProcess::read_streaks() {
     return streak_.color.get();
 }
 
-bool PostProcess::begin_scene_target(uint32_t clear_argb) {
+bool PostProcess::begin_scene_target(uint32_t clear_argb, const render::Viewport& area) {
     render::RenderTarget* back = device_->back_buffer_target();
     if (!back) return false;
-    const int w = back->width(), h = back->height();
-    if (!scene_.target || w != width_ || h != height_) {
+    if (!scene_.target || area.width != width_ || area.height != height_) {
         if (failed_) return false;
-        if (!create_targets(w, h)) {
+        if (!create_targets(area.width, area.height)) {
             failed_ = true;
             log_line("Effekte: Render-Targets nicht anlegbar, zeichne ohne Nachbearbeitung");
             return false;
         }
     }
     back_buffer_ = back;
+    area_ = area;
     device_->set_render_target(scene_target());
     device_->set_viewport({0, 0, width_, height_});
     // 0x40a890 löscht das neue Ziel einmal; im Bild löscht SceneRTSelect 0x40abd0 Farbe und Tiefe.
@@ -167,11 +167,11 @@ void PostProcess::apply_post() {
     render::Texture* scene = read_scene();
     // RenderFrame 0x40a6b6: BlurComposite(1, {Szene}, 0xffffffff, Mischen aus, 2, 2) in den Bildpuffer.
     if (glow_)
-        glow_->compose(*scene, *back_buffer_);
+        glow_->compose(*scene, *back_buffer_, area_);
     else
-        run_pass(back_buffer_, scene, {first_tap(), base_filter_quad()}, FilterBlend::Opaque);
+        run_pass(back_buffer_, scene, {first_tap(), base_filter_quad(), area_}, FilterBlend::Opaque);
     saved.target = back_buffer_;
-    saved.viewport = {0, 0, back_buffer_->width(), back_buffer_->height()};
+    saved.viewport = area_;
     device_->restore_state(saved);
     back_buffer_ = nullptr;
 }

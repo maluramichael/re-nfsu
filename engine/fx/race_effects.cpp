@@ -220,14 +220,17 @@ void RaceEffects::replace_view(Vec3 eye, const Mat4& view) {
     frame_ = blur_.update(eye, view, view_dt_, options_.force_special_camera);
 }
 
-bool RaceEffects::begin_scene(uint32_t clear_argb) {
-    scene_active_ = (options_.motion_blur || options_.light_streaks) && post_.begin_scene_target(clear_argb);
+bool RaceEffects::begin_scene(uint32_t clear_argb, const render::Viewport& area) {
+    scene_active_ = (options_.motion_blur || options_.light_streaks) && post_.begin_scene_target(clear_argb, area);
     if (streaks_on()) post_.fade_light_streaks(view_dt_);
     return scene_active_;
 }
 
-void RaceEffects::after_world() {
-    if (scene_active_ && options_.motion_blur) post_.apply_speed_blur(frame_);
+void RaceEffects::after_world(float horizon) {
+    if (!scene_active_ || !options_.motion_blur) return;
+    SpeedBlurFrame frame = frame_;
+    if (horizon != 0) move_blur_centre(frame, horizon);
+    post_.apply_speed_blur(frame);
 }
 
 void RaceEffects::flare_layer(const std::function<void()>& draw_flares) {

@@ -38,7 +38,8 @@ void EnhancedPicture::end(render::Device& device) {
     if (!samples_.target || device.current_target() != samples_.target.get()) return;
     const render::StateSnapshot saved = device.save_state();
     gfx::resolve(device, *samples_.target, *picture_.target);
-    glow_->compose(*picture_.color, *device.back_buffer_target());
+    render::RenderTarget& back = *device.back_buffer_target();
+    glow_->compose(*picture_.color, back, {0, 0, back.width(), back.height()});
     device.restore_state(saved);
     device.set_render_target(device.back_buffer_target());
 }

@@ -3,9 +3,9 @@
 // eines Bildes wie RenderFrameMain 0x409580 (Spieleransicht):
 //
 //   fx.update(dt, cars, eye, view);          // Weltschritte: Partikel bewegen (0x403a60), Autoeffekte (0x4286a0)
-//   fx.begin_scene(clear);                   // Szene ins Render-Target (0x40a890 / SceneRTSelect 0x40abd0)
+//   fx.begin_scene(clear, area);             // Szene ins Render-Target (0x40a890 / SceneRTSelect 0x40abd0)
 //   ... Welt (City) ...
-//   fx.after_world();                        // Geschwindigkeitsunschärfe 0x40cd40
+//   fx.after_world(horizon);                 // Geschwindigkeitsunschärfe 0x40cd40
 //   ... Autos ...
 //   fx.draw_overlays(view, projection, w);   // Partikel 0x404110, dann Lichtschein 0x56d8d0/0x5447c0
 //   fx.end_scene();                          // Szene -> Bildpuffer (0x40a580)
@@ -90,8 +90,10 @@ public:
     // Sparks of one contact (0x465830), only within 50 m of the camera. Call after update().
     void contact(const BodyContact& c);
 
-    bool begin_scene(uint32_t clear_argb);
-    void after_world();
+    // area: the part of the back buffer this view fills.
+    bool begin_scene(uint32_t clear_argb, const render::Viewport& area);
+    // horizon: how far the projection moves it up, as a share of half the height (m[2][1]).
+    void after_world(float horizon);
     // Draws flares (street lamps of the city, car lights): with light streaks into the trail target, else directly.
     void flare_layer(const std::function<void()>& draw_flares);
     void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width);
