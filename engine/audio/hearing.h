@@ -7,4 +7,14 @@ namespace nfsu::audio {
 // Angle in the plane from the direction look of the camera at ear, in radians, positive to the left.
 float heard_angle(const Vec3& ear, const Vec3& look, const Vec3& from);
 
+// How far a sound carries by the direction it comes from: full volume up to near metres, silent at far.
+struct SoundReach {
+    float near_m = 0, far_m = 0;
+};
+struct SoundReaches {
+    SoundReach front, side, back;
+};
+// 0..1 at a distance in m (0x52e380, curve 0x52e26c). angle: radians from the view direction.
+float distance_volume(const SoundReaches& reaches, float meters, float angle);
+
 }  // namespace nfsu::audio

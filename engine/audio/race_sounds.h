@@ -7,10 +7,12 @@
 // die Wahl nach Ausbaustufe, die Menütöne und die Verstärkung des Schlupfs stammen aus Speed.exe bzw. den
 // Spieldaten; Lautstärkekurven, Schwellen und die Wahl einzelner Plätze sind eigene Annahmen.
 #include <array>
+#include <memory>
 #include <vector>
 
 #include "audio/exhaust_pops.h"
 #include "audio/passing_objects.h"
+#include "audio/prop_hit_sounds.h"
 #include "audio/road_noise.h"
 #include "audio/sound_commands.h"
 #include "audio/suspension_sounds.h"
@@ -41,8 +43,9 @@ struct RaceSoundCar {
 
 class RaceSounds {
 public:
-    // spheres: what the car passes on this track, in this direction.
-    explicit RaceSounds(const RaceSoundCar& car = {}, uint32_t seed = 1, const std::vector<SoundSphere>& spheres = {});
+    // spheres: what the car passes on this track, in this direction. impact: load_impact_patch.
+    explicit RaceSounds(const RaceSoundCar& car = {}, uint32_t seed = 1, const std::vector<SoundSphere>& spheres = {},
+                        std::shared_ptr<const SoundPatch> impact = nullptr);
     // Befehle dieses Bilds, in der Reihenfolge der Ausführung.
     std::vector<SoundCommand> update(const RaceSoundInput& in, float dt);
 
@@ -74,6 +77,7 @@ private:
     PassingObjects objects_;
     WindNoise wind_;
     TunnelRush tunnel_;
+    PropHitSounds props_;
 };
 
 }  // namespace nfsu::audio

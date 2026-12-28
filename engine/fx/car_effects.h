@@ -54,6 +54,7 @@ struct SurfaceEffects {
 constexpr int kSurfaceCount = 29;  // 0x1d, Zeilenlänge der Tabelle 0x734460
 extern const std::array<SurfaceEffects, kSurfaceCount> kSurfaceEffects;
 namespace surface {
+constexpr int kNone = 0;
 constexpr int Road = 1;
 constexpr int SolidWall = 20;
 constexpr int Car = 28;
@@ -100,6 +101,8 @@ public:
     // 0x465830: sparks of one contact. Row 5 fires with the impulse (velocity 0), row 6 with the speed along the
     // surface (the velocity of the faster body). The emitters stand upright at the contact point (0x598260).
     void contact(const BodyContact& c);
+    // Row of kSurfaceEffects that a contact takes.
+    [[nodiscard]] static int contact_surface(const BodyContact& c);
 
     // 0x58db99: glass of a part that breaks. frame: axes of the car at the marker of the part, velocity: of the car.
     void break_glass(const std::string& group, const Mat4& frame, Vec3 velocity, float strength);

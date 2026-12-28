@@ -128,15 +128,16 @@ public:
     // Wall contact: push the car `depth` metres out along normal (horizontal part only) and take away the speed into
     // the wall (Contact::ResolveImpulse 0x46bae0). Without `point` the deepest points of the hull take the impulse.
     // Returns the size of the impulse (0 if the car already moves away).
-    float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr);
+    // prop_surface: of a street prop that holds like a wall.
+    float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr, uint32_t prop_surface = 0);
 
     // Car against car: overlap of the two hulls (hull_overlap), impulse as Contact::ResolveImpulse 0x46bae0 between
     // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move
     // apart), as 0x465830 passes it to the crash camera 0x465d00.
     static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
     // Car against a street prop, dt: the step both have just moved by. The prop comes loose or, below its limit, holds
-    // the car like a post. impulse: size of the impulse. vehicle_props.cpp.
-    bool collide(PropBody& prop, float dt, float* impulse = nullptr);
+    // the car like a post. vehicle_props.cpp.
+    bool collide(PropBody& prop, float dt, PropContact* contact = nullptr);
 
     // A car of another game (vehicle_motion.cpp). The wheels keep their springs, the tank its contents.
     [[nodiscard]] VehicleMotion motion() const;

@@ -12,8 +12,7 @@
 namespace nfsu {
 namespace {
 
-constexpr size_t kKeptContacts = 64;  // nobody takes them in a run without graphics
-constexpr float kMaxLane = 8.0f;      // m, größte Spur der KI quer zur Route (eigener Wert)
+constexpr float kMaxLane = 8.0f;  // m, größte Spur der KI quer zur Route (eigener Wert)
 
 // Outside the career every opponent is tuned to the player (0x4b4380, the fixed ratings 0x6f1dc8..0x6f1dd4 are all -1)
 // and has aggression class 1 (0x4b42b6).

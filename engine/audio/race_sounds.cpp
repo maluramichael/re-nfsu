@@ -61,14 +61,16 @@ std::vector<SampleRef> race_samples() {
     return all;
 }
 
-RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres)
+RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres,
+                       std::shared_ptr<const SoundPatch> impact)
     : road_(seed),
       turbo_(car.turbo, car.turbo_peak, seed + 1),
       pops_(car.engine_level, seed + 2),
       street_(seed + 3),
       suspension_(seed + 4),
       objects_(spheres, seed + 5),
-      wind_(spheres) {}
+      wind_(spheres),
+      props_(std::move(impact), seed + 6) {}
 
 void RaceSounds::loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
                       std::vector<SoundCommand>& out) {
@@ -151,6 +153,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
         objects_.mute(out);
         wind_.mute(out);
         tunnel_.mute(out);
+        props_.mute(out);
         return out;
     }
     if (in.countdown > 0) shot(menu_sample(MenuSound::Up), 0.6f, out);  // Annahme, siehe Doku
@@ -178,6 +181,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     objects_.update(in, dt, out);
     wind_.update(in, dt, out);
     tunnel_.update(in, dt, out);
+    props_.update(in, dt, out);
     return out;
 }
 

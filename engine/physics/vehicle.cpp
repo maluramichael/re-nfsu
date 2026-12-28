@@ -1871,7 +1871,7 @@ bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, Wal
 }
 
 // Wall: push out horizontally, then the impulse against a track polygon (mass 0) at the contact point.
-float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point) {
+float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, uint32_t prop_surface) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return 0;
@@ -1904,6 +1904,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point) {
         contact.velocity = body_.vel;
         contact.impulse = j;
         contact.sliding = length(vp - n * vn);
+        contact.prop_surface = prop_surface;
         contacts_.add(contact);
         apply_collision_impulse(r, impulse);
     }

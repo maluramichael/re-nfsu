@@ -12,6 +12,15 @@
 
 namespace nfsu {
 
+// A car pushes against a prop, for the sound.
+struct PropHit {
+    size_t car = 0;  // whoever calls collide numbers the cars
+    size_t prop = 0;
+    uint32_t smack_type = 0;  // StreetPropClass::smack_type
+    Vec3 point;               // world
+    float speed = 0;          // m/s the hit gives the prop, 0 while it holds
+};
+
 class StreetProps {
 public:
     static constexpr size_t kMaxBodies = 32;    // 0x595bf0
@@ -20,8 +29,8 @@ public:
     // collision has to outlive the object.
     StreetProps(StreetPropData data, const TrackCollision& collision, StreetPropsMode mode);
 
-    // The car against all props near it. Returns the largest impulse.
-    float collide(Vehicle& car, float dt);
+    // The car against all props near it. Returns what it pushed against.
+    std::vector<PropHit> collide(Vehicle& car, float dt);
     // After all cars. viewers: the players, far away props make room for new ones.
     void step(float dt, const std::vector<Vec3>& viewers);
 

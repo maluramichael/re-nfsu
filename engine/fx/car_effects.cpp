@@ -457,9 +457,18 @@ void CarEffects::break_glass(const std::string& group, const Mat4& frame, Vec3 v
     }
 }
 
+// 0x466350 takes the surface of the two with the higher priority (+0x30): a car has 0, a wall 0.1, the surfaces of the
+// street props 0 to 0.5. An unknown one is NONE.
+int CarEffects::contact_surface(const BodyContact& c) {
+    if (c.with_car) return surface::Car;
+    if (c.prop_surface == 0) return surface::SolidWall;
+    for (size_t i = 0; i < kSurfaceEffects.size(); ++i)
+        if (string_hash(kSurfaceEffects[i].name) == c.prop_surface) return static_cast<int>(i);
+    return surface::kNone;
+}
+
 void CarEffects::contact(const BodyContact& c) {
-    // 0x466350 takes the surface of the two with the higher priority (+0x30): a wall 0.1, a car 0.
-    const int s = c.with_car ? surface::Car : surface::SolidWall;
+    const int s = contact_surface(c);
     const Mat4 frame = with_translation(Mat4::identity(), c.point);
     auto fire = [&](int row, float value, Vec3 velocity) {
         const SurfaceEffects::Row& r = kSurfaceEffects[size_t(s)].rows[row];

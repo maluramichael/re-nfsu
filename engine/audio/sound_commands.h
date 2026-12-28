@@ -43,8 +43,13 @@ enum class LoopChannel : uint8_t {
     Lamp2,
     Pillar1,
     Pillar2,
+    PropHit1,
+    PropHit2,
+    PropHit3,
+    PropHit4,
+    PropHit5,
 };
-constexpr int kLoopChannels = 17;
+constexpr int kLoopChannels = 22;
 
 enum class SoundOp : uint8_t {
     Shot,   // play sample once, without a channel
@@ -80,6 +85,15 @@ struct StreetCar {
     bool large = false;  // truck or bus: the low horn
 };
 
+// A car pushes against a street prop.
+struct PropHitSound {
+    int car = 0, prop = 0;    // together the contact: it sounds once
+    uint32_t smack_type = 0;  // StreetPropClass::smack_type
+    Vec3 position;
+    float speed = 0;  // m/s the hit gives the prop, 0 while it holds
+    bool by_player = false;
+};
+
 // Stand eines Bilds. Die Ereignisfelder (countdown, go, Stöße) gelten genau für dieses Bild.
 struct RaceSoundInput {
     float speed = 0;  // m/s
@@ -107,6 +121,7 @@ struct RaceSoundInput {
     Vec3 ear, look{1, 0, 0};  // camera and its direction
     TunnelPlace tunnel;
     std::vector<StreetCar> traffic;  // the same car keeps its place, one out of sight is far away
+    std::vector<PropHitSound> prop_hits;
 };
 
 }  // namespace nfsu::audio

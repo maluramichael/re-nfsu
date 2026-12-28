@@ -35,6 +35,14 @@ struct PropImpulse {
     }
 };
 
+// For the sparks: contact with the speed along the surface and the surface of the prop.
+BodyContact prop_contact(const PropImpulse& before, BodyContact contact, uint32_t surface) {
+    const Vec3 along = before.closing - before.n * dot(before.closing, before.n);
+    contact.sliding = std::sqrt(dot(along, along));
+    contact.prop_surface = surface;
+    return contact;
+}
+
 rigid::ContactMaterial against_car(rigid::ContactMaterial prop) {
     return {std::max(prop.restitution, rigid::kCarMaterial.restitution),
             std::max(prop.friction, rigid::kCarMaterial.friction)};
@@ -102,11 +110,11 @@ float Vehicle::hold_at(const PropBody& prop, const PropTouch& touch) {
         return 0;
     Vec3 side;
     to_world(flat.dir, side);
-    return resolve_contact(side, flat.depth, &touch.r_car);
+    return resolve_contact(side, flat.depth, &touch.r_car, prop.surface());
 }
 
-bool Vehicle::collide(PropBody& prop, float dt, float* impulse_out) {
-    if (impulse_out) *impulse_out = 0;
+bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
+    if (contact_out) *contact_out = {};
     PropTouch touch;
     if (!touches(prop, dt, touch)) return false;
     auto contact = [&] {
@@ -115,19 +123,23 @@ bool Vehicle::collide(PropBody& prop, float dt, float* impulse_out) {
                            against_car(prop.material())};
     };
 
-    float hit = 0;
+    const PropImpulse before = contact();
+    const Vec3 faster =
+        dot(body_.vel, body_.vel) >= dot(prop.velocity(), prop.velocity()) ? body_.vel : prop.velocity();
+    const Vec3 point = body_.pos + touch.r_car;
+    float hit = 0, first = 0;
     if (prop.fixed()) {
-        const Vec3 impulse = contact().with(0, 0);
+        const Vec3 impulse = before.with(0, 0);
         const float value = std::max(length(impulse), length(cross(touch.r_prop, impulse)));
         if (value < prop.release_limit()) {
             if (value > 0) hit = hold_at(prop, touch);
-            if (impulse_out) *impulse_out = hit;
+            if (contact_out) *contact_out = {point, hit, 0};
             return true;
         }
         const Vec3 taken = impulse * (prop.release_limit() / value);
         prop.release(taken * -1.0f);
         apply_collision_impulse(touch.r_car, taken);
-        hit = length(taken);
+        hit = first = length(taken);
     }
     last_collision_time_ = double(time_);  // both bodies count a contact (0x467220)
     ++collision_contacts_;
@@ -139,7 +151,9 @@ bool Vehicle::collide(PropBody& prop, float dt, float* impulse_out) {
         if (prop.at_wall()) impulse.z = std::max(impulse.z * rigid::kVerticalScale, 0.0f);
         apply_collision_impulse(touch.r_car, impulse);
         hit += length(impulse);
+        if (first <= 0) first = hit;
     }
+    if (hit > 0) contacts_.add(prop_contact(before, {point, faster, hit}, prop.surface()));
     // Out of the car: back to the place before the touch and on with the new motion, else straight out.
     if (touch.came_in)
         prop.set_position(prop.position() - touch.motion * touch.free +
@@ -147,7 +161,7 @@ bool Vehicle::collide(PropBody& prop, float dt, float* impulse_out) {
     else
         prop.set_position(prop.position() - touch.n * touch.depth);
     refresh_state();
-    if (impulse_out) *impulse_out = hit;
+    if (contact_out) *contact_out = {point, hit, first * prop.inv_mass()};
     return true;
 }
 

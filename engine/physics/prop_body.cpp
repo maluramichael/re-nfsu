@@ -38,7 +38,8 @@ PropBody::PropBody(const StreetPropClass& type, const CollisionShape* shape, con
     : mass_(type.mass),
       inv_mass_(1 / type.mass),
       material_{type.restitution, type.friction},
-      release_limit_(type.release_limit) {
+      release_limit_(type.release_limit),
+      surface_(type.surface) {
     for (int k = 0; k < 3; ++k) axis_[k] = row(world, k);
     scale_ = {length(axis_[0]), length(axis_[1]), length(axis_[2])};
     axis_[0] = normalize(axis_[0]);

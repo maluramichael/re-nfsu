@@ -41,7 +41,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: moving spectators, street props you can knock over and smaller details. The full list is in [docs/progress.md](docs/progress.md).
+Still missing: moving spectators and smaller details. The full list is in [docs/progress.md](docs/progress.md).
 
 ## Screenshots
 

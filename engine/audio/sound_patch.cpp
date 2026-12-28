@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
+#include <utility>
 
 #include "core/bytes.h"
 #include "core/file.h"
@@ -78,6 +79,7 @@ private:
     uint32_t cell_at(int32_t offset);
     void copy(Step step);
     void add_immediate();
+    void clear();
     void call();
 };
 
@@ -119,6 +121,13 @@ void SoundPatch::ProgramReader::add_immediate() {
     pc += wide ? 6 : 3;
 }
 
+// mov byte [esi + 8 bit], 0
+void SoundPatch::ProgramReader::clear() {
+    if (byte(pc + 1) != 0x46 || byte(pc + 3) != 0) throw std::runtime_error("unknown operand at " + std::to_string(pc));
+    patch.ops_.push_back({Step::Clear, Node::Ignored, cell_at(short_offset(byte(pc + 2)))});
+    pc += 4;
+}
+
 void SoundPatch::ProgramReader::call() {
     // Function numbers (table 0x6e9ae8 of Speed.exe 1.4) and what we make of them.
     struct Kind {
@@ -126,13 +135,15 @@ void SoundPatch::ProgramReader::call() {
         Node node;
     };
     static constexpr Kind kKinds[] = {
-        {0, Node::Ignored},      // 0x64c650 start flag
+        {0, Node::StartFlag},    // 0x64c650
         {1, Node::Params},       // 0x64c660
         {4, Node::Ignored},      // 0x64c690 ends the patch
+        {7, Node::Random},       // 0x64ca50
         {10, Node::Ignored},     // 0x64cb90 family and level still fit
         {13, Node::Ignored},     // 0x64cc60 any of them
         {15, Node::Curve},       // 0x64cdd0
         {17, Node::Select},      // 0x64cf90
+        {22, Node::Sum},         // 0x64d0d0
         {25, Node::Quotient},    // 0x64d120
         {27, Node::Voice},       // 0x64d860
         {28, Node::Ignored},     // 0x64d960 vibrato, the engine leaves its parameters at 0
@@ -165,6 +176,9 @@ bool SoundPatch::ProgramReader::step() {
             return true;
         case 0x89:
             copy(Step::Store);
+            return true;
+        case 0xc6:
+            clear();
             return true;
         case 0x03:
             copy(Step::Add);
@@ -203,7 +217,7 @@ std::shared_ptr<const SoundPatch> SoundPatch::parse(std::vector<uint8_t> file, c
         while (reader.step()) {
         }
         if (patch->params_ == 0 || patch->voices_.empty() || patch->curves_.empty())
-            throw std::runtime_error("no engine patch");
+            throw std::runtime_error("no voice patch");
         patch->read_template(offset_list(d, kPointerList), (std::max)(reader.end, reader.base + kLastNodeSize));
     } catch (const std::exception& e) {
         throw std::runtime_error("Sound patch " + name + ": " + e.what());
@@ -237,8 +251,8 @@ void SoundPatch::read_template(const std::vector<uint32_t>& pointers, uint32_t s
 
 // --- Instance --------------------------------------------------------------------------------
 
-PatchState::PatchState(std::shared_ptr<const SoundPatch> patch)
-    : patch_(std::move(patch)), cells_(patch_->initial_), voices_(patch_->voices_.size()) {}
+PatchState::PatchState(std::shared_ptr<const SoundPatch> patch, uint32_t seed)
+    : patch_(std::move(patch)), cells_(patch_->initial_), voices_(patch_->voices_.size()), random_(seed) {}
 
 float PatchState::real(uint32_t at) const {
     float v = 0;
@@ -250,8 +264,8 @@ void PatchState::set_real(uint32_t at, float v) {
     std::memcpy(&cells_.at(at / 4), &v, sizeof(v));
 }
 
-void PatchState::set(PatchParam param, int value) {
-    cell(patch_->params_ + 4 * static_cast<uint32_t>(param)) = value;
+void PatchState::set_param(uint32_t index, int value) {
+    cell(patch_->params_ + 4 * index) = value;
 }
 
 void PatchState::tick(float ms) {
@@ -269,6 +283,9 @@ void PatchState::tick(float ms) {
                 break;
             case SoundPatch::Step::Store:
                 cell(op.at) = value;
+                break;
+            case SoundPatch::Step::Clear:
+                cell(op.at) &= ~0xff;
                 break;
         }
     }
@@ -295,8 +312,15 @@ int32_t PatchState::call(const SoundPatch::Op& op, float ms) {
             return ramp(at, ms);
         case Node::Voice:
             return voice(at);
-        case Node::Ignored:
+        case Node::StartFlag:
+            return std::exchange(cell(at + 0x10), 0);
+        case Node::Random:
+            return random(at);
+        case Node::Sum:
+            return sum(at);
         case Node::Params:
+            return cell(at + kParamValues);  // the first one
+        case Node::Ignored:
             break;
     }
     return 0;
@@ -334,6 +358,21 @@ int32_t PatchState::ramp(uint32_t at, float ms) {
     if (slope >= 0 ? next > float(target) : next < float(target)) next = float(target);
     set_real(at, next);
     return to_int(next);
+}
+
+// +0 lowest value, +4 how many, +8 the value, +0xc set: draw a new one.
+int32_t PatchState::random(uint32_t at) {
+    const int32_t range = cell(at + 4);
+    if (cell(at + 0xc) != 0 && range > 0) cell(at + 8) = wrapping_add(cell(at), random_.below(range));
+    return cell(at + 8);
+}
+
+// +0 how many (one byte), +4 the values. The first one counts in any case.
+int32_t PatchState::sum(uint32_t at) const {
+    const uint32_t count = static_cast<uint32_t>(cell(at)) & 0xff;
+    int32_t total = cell(at + 4);
+    for (uint32_t i = 1; i < count; ++i) total = wrapping_add(total, cell(at + 4 + 4 * i));
+    return total;
 }
 
 // +4 sample list, +0x14 sample, +0x18 plays, +0x24 pitch, +0x30 volume. The list is a count, then per sample 12

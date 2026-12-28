@@ -3,6 +3,7 @@
 #include "platform/os.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -20,6 +21,7 @@
 #include "audio/wav.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/hash.h"
 
 using namespace nfsu;
 using namespace nfsu::audio;
@@ -75,6 +77,18 @@ void script_places(RaceSoundInput& in, float t) {
     in.tunnel = {t >= 13.5f && t < 15.5f, true, 0.3f};
 }
 
+// One street prop of each sound after the other, every 0.25 s.
+constexpr float kPropsFrom = 14, kPropEvery = 0.25f;
+constexpr std::array<const char*, kPropSounds> kPropKinds{
+    "GARBAGE_BAG",    "TRAFFIC_CONE", "OIL_DRUM",   "SAW_HORSE", "SHOPPING_CART", "ROAD_SIGN_METAL",
+    "ROAD_SIGN_WOOD", "TRASHCAN",     "WATER_DRUM", "WOODBOX",   "METAL_FENCE"};
+void script_props(RaceSoundInput& in, int frame) {
+    for (size_t k = 0; k < kPropKinds.size(); ++k) {
+        if (frame != static_cast<int>(std::lround((kPropsFrom + kPropEvery * static_cast<float>(k)) * 60))) continue;
+        in.prop_hits.push_back({0, static_cast<int>(k), string_hash(kPropKinds[k]), in.position, 15, true});
+    }
+}
+
 std::vector<SoundSphere> street() {
     using Kind = SoundSphere::Kind;
     return {{Kind::LampPost, 3, {0, kStreetY + 8, 0}, 12},
@@ -95,6 +109,7 @@ RaceSoundInput script(int frame) {
     }
     script_driving(in, frame, t);
     script_places(in, t);
+    script_props(in, frame);
     in.throttle = t < 3 || t >= 13 ? 0.0f : 1.0f;
     in.load = in.throttle * 100;
     if (t < 3)
@@ -161,8 +176,9 @@ void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, d
 
 Mix play_script(Mixer& mixer, const std::string& game_dir) {
     Mix mix;
-    SfxPlayer sfx(mixer, race_sound_paths(game_dir, car_sound()));
-    RaceSounds sounds(turbo_car(), 1, street());
+    const BankPaths banks = race_sound_paths(game_dir, car_sound());
+    RaceSounds sounds(turbo_car(), 1, street(), load_impact_patch(banks[static_cast<size_t>(Bank::Impact)]));
+    SfxPlayer sfx(mixer, banks);
     EngineSounds engines(mixer, game_dir, {engine_car()});
     Ambience city(mixer, {std::make_shared<StreamBank>(ambience_stereo_path(game_dir)), nullptr},
                   original_ambience_table(), one_part(), 1);
@@ -214,6 +230,17 @@ constexpr Expected kExpected[] = {
     {"pillar: the car enters its sphere", Bank::Street, 9, 9, 11.2f, 11.45f},
     {"tunnel: the rush on the way in", Bank::Street, 12, 12, 13.48f, 13.55f},
     {"tunnel: the rush on the way out", Bank::Street, 13, 13, 15.48f, 15.55f},
+    {"street prop: the player hits a garbage bag", Bank::Impact, 1, 3, 13.98f, 14.05f},
+    {"street prop: the player hits a traffic cone", Bank::Impact, 4, 6, 14.23f, 14.3f},
+    {"street prop: the player hits an oil drum", Bank::Impact, 7, 8, 14.48f, 14.55f},
+    {"street prop: the player hits a saw horse", Bank::Impact, 9, 11, 14.73f, 14.8f},
+    {"street prop: the player hits a shopping cart", Bank::Impact, 12, 13, 14.98f, 15.05f},
+    {"street prop: the player hits a metal sign", Bank::Impact, 14, 16, 15.23f, 15.3f},
+    {"street prop: the player hits a wooden sign", Bank::Impact, 17, 19, 15.48f, 15.55f},
+    {"street prop: the player hits a trash can", Bank::Impact, 20, 22, 15.73f, 15.8f},
+    {"street prop: the player hits a water drum", Bank::Impact, 23, 25, 15.98f, 16.05f},
+    {"street prop: the player hits a wooden box", Bank::Impact, 26, 28, 16.23f, 16.3f},
+    {"street prop: the player hits a metal fence", Bank::Impact, 29, 29, 16.48f, 16.55f},
 };
 
 // Largest change of the side the left wind comes from.

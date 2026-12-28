@@ -47,9 +47,9 @@ void StreetProps::remove(Prop& prop) {
     prop.gone = true;
 }
 
-float StreetProps::collide(Vehicle& car, float dt) {
-    if (mode_ == StreetPropsMode::Off) return 0;
-    float strongest = 0;
+std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
+    std::vector<PropHit> hits;
+    if (mode_ == StreetPropsMode::Off) return hits;
     const Vec3 centre = car.position();
     const float reach =
         car.info().hull ? car.info().hull->radius : std::sqrt(dot(car.info().dimensions, car.info().dimensions)) * 0.5f;
@@ -62,12 +62,12 @@ float StreetProps::collide(Vehicle& car, float dt) {
             prop.untouched = 0;
         }
         const bool stood = prop.body->state() == PropState::Standing;
-        float impulse = 0;
-        if (!car.collide(*prop.body, dt, &impulse)) continue;
-        strongest = std::max(strongest, impulse);
+        PropContact contact;
+        if (!car.collide(*prop.body, dt, &contact)) continue;
+        if (contact.impulse > 0) hits.push_back({0, i, prop.type->smack_type, contact.point, contact.first_speed});
         if (stood && prop.body->state() != PropState::Standing) ++knocked_over_;
     }
-    return strongest;
+    return hits;
 }
 
 bool StreetProps::may_go(const Prop& prop, const std::vector<Vec3>& viewers) const {

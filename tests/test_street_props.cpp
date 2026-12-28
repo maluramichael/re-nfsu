@@ -186,12 +186,20 @@ NFSU_TEST_DATA(street_props_in_a_race) {
     RaceSimulation sim(game_dir, setup);
     size_t most = 0;
     int first = -1;
+    size_t hits = 0, players = 0, moving = 0;
     for (int i = 0; i < 60 * 120; ++i) {
         sim.update(kStep);
         most = std::max(most, sim.street_props().body_count());
+        for (const PropHit& hit : sim.take_prop_hits()) {
+            ++hits;
+            players += hit.car == 0;
+            moving += hit.speed > 1 && hit.smack_type != 0;
+        }
         if (first < 0 && sim.street_props().knocked_over() > 0) first = i;
     }
     check(sim.street_props().knocked_over() > 0 && most <= StreetProps::kMaxBodies,
           std::to_string(sim.street_props().knocked_over()) + " knocked over in 120 s, the first after " +
               std::to_string(first / 60) + " s, at most " + std::to_string(most) + " awake");
+    check(players > 0 && moving > 0 && moving <= hits,
+          "hits for the sound: " + std::to_string(hits) + ", " + std::to_string(players) + " of the player");
 }

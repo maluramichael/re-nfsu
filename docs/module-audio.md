@@ -270,6 +270,24 @@ Assumptions:
 - The horn uses the reach and Doppler effect of the opponents' engines, the passing sound keeps the direction it started with.
 - Own values: width of the road noise left and right, silence below 0.5 m/s.
 
+## Street props
+
+NFS-6929, `engine/audio/prop_hit_sounds.*`. Addresses are from Speed.exe 1.4 (US). `StreetProps::collide` -> `RaceSimulation::take_prop_hits` -> `fill_sound_input` -> `RaceSounds::update`.
+
+| Rule | Address |
+|---|---|
+| Bank `IMPACT`, class `IMPACT_SMOKABLE`, places 1 to 29. The kind of the prop chooses one to three samples, which take turns, beginning with the second | 0x52f7b0 |
+| Signs of metal, parking meters, small and big metal parts and props without a kind sound the same, and so do signs of wood, market stalls and sandwich boards | 0x52f7b0 |
+| Strength: the speed the first impulse gives the prop, 21 m/s and more is full. A prop that holds gets none and stays silent | 0x531670, 0x595170 |
+| One sound per contact of a car and a prop. It ends after 0.3 s without a push | 0x530240, 0x7000d8 |
+| Hits of the player always sound, others from strength 10 of 127 on, and none while the prop still sounds | 0x5314e0 |
+| Volume 28500 of 32767, five voices: hits of the player first, then the nearest | 0x6f4f24, 0x52fb60 |
+| Distance: full up to 10 m, silent at 60 m ahead and behind; 8 and 35 m at the side | 0x6f4810 |
+
+The curves from strength to volume, pitch and fade-in stand in the bank and are read from there, as for the engines. A weak hit fades in within up to 167 ms and sounds higher, a hard one starts at once. The pitch also varies at random by up to 150 of 4096 either way. The bank needs two more nodes than the engine banks: 7 draws a random number (0x64ca50), 22 adds up (0x64d0d0).
+
+Own values: the level in our mixer (0.7), and one second for how long a prop counts as sounding. The original asks the voice. Nobody has compared it with a recording of the original yet.
+
 ## Springs, tunnels, passing objects, wind
 
 NFS-6493. Addresses are from Speed.exe 1.4 (US). They sound for the player's car only and take the same way as the sounds above. The random numbers come from `audio/sound_random.h` as well.

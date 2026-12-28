@@ -10,6 +10,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/hash.h"
 #include "fx/car_effects.h"
 #include "fx/particle_defs.h"
 #include "fx/particle_system.h"
@@ -72,6 +73,25 @@ NFSU_TEST_DATA(sparks_surface_thresholds) {
     BodyContact car = contact_of(0, 30);
     car.with_car = true;
     check(wall_sparks(defs, car) == 0, "car against car does not scrape sparks (CAR row 6 has no group)");
+}
+
+// A street prop counts with its own surface (0x466350): only wood has particles in the PC version.
+NFSU_TEST_DATA(sparks_street_props) {
+    const auto defs = fx::load_particle_defs(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const auto prop = [](const char* surface, float impulse, float sliding) {
+        BodyContact c = contact_of(impulse, sliding);
+        c.prop_surface = string_hash(surface);
+        return c;
+    };
+    fx::ParticleSystem system;
+    system.set_viewers({Vec3{}});
+    fx::CarEffects effects(defs, system);
+    effects.contact(prop("WOOD", 14, 0));
+    check(system.particle_count() > 0, "wood, impulse 14: splinters");
+    check(wall_sparks(defs, prop("WOOD", 0, 30)) > 0, "wood, sliding 30 m/s: splinters");
+    check(wall_sparks(defs, prop("WOOD", 3, 14)) == 0, "wood, a light touch: nothing");
+    for (const char* surface : {"PLASTIC", "METAL", "METAL_GRATE", "POST", "NO_SUCH_SURFACE"})
+        check(wall_sparks(defs, prop(surface, 30, 40)) == 0, std::string(surface) + ": no particles");
 }
 
 // Full throttle out of the start of 1001, then a gentle steer into the wall: the car scrapes along it, sparks come out

@@ -37,7 +37,8 @@ public:
     float impulse_term(Vec3 r, Vec3 n) const;  // 1/m + n·((I⁻¹(r×n))×r)
     Vec3 velocity_at(Vec3 r) const { return velocity_ + cross(omega_, r); }
     rigid::ContactMaterial material() const { return material_; }
-    bool at_wall() const { return at_wall_; }  // touched a wall in the last step (counter +0x130, 0x465640)
+    uint32_t surface() const { return surface_; }  // StreetPropClass::surface
+    bool at_wall() const { return at_wall_; }      // touched a wall in the last step (counter +0x130, 0x465640)
 
     Vec3 position() const { return position_; }  // centre of mass
     void set_position(Vec3 p) { position_ = p; }
@@ -69,6 +70,7 @@ private:
     float inv_inertia_[3][3] = {};
     rigid::ContactMaterial material_;
     float release_limit_ = 0;
+    uint32_t surface_ = 0;
 
     PropState state_ = PropState::Standing;
     Vec3 position_, axis_[3], momentum_, angular_momentum_, velocity_, omega_;

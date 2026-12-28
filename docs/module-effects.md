@@ -65,7 +65,7 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 Read in the decompile and checked in the disassembly of the own memory image.
 
 - Every body contact of `Contact::ResolveImpulse` 0x46bae0 that is closing calls 0x465830 with the contact point, the whole impulse and the speed along the surface (the relative velocity without its normal part). Within 50 m of a camera (0x4212f0, 0x6b728c) it emits row 6 of the surface table from that sliding speed (wall: 15..50 m/s) with the velocity of the faster body, and row 5 from the impulse size (10..15) with velocity 0. The emitters stand upright at the contact point (0x598260 builds an identity rotation).
-- The surface of the two bodies with the higher priority (+0x30) wins (0x466350): wall 0.1 over car 0. CAR has a group only in row 5 (XECI_CAR), so two cars scrape without sparks.
+- The surface of the two bodies with the higher priority (+0x30) wins (0x466350): wall 0.1 over car 0, a street prop counts with its own surface ([module-street-props.md](module-street-props.md#sound-and-splinters)). CAR has a group only in row 5 (XECI_CAR), so two cars scrape without sparks.
 - Scraping does no damage one can see. Only a totaled car in a drag race shows broken glass (`module-drag.md`, 5a).
 - LIGHTSTREAKS ([0x700e9c], only graphics level 3, 0x409b70): a target of window size is faded by the blend factor 0x8296b4 (red 0.51, green 0.59, blue 0.71), every flare of the player view is drawn into it with the depth of the scene (lamp flares 0x544f30, car lights), then it is added onto the scene (ONE, ONE). A standing lamp therefore settles at about 2 times its red and 3.4 times its blue, the blue-white bloom seen in footage of the PC game. Here: `PostProcess::fade_light_streaks` / `draw_into_streaks` / `add_light_streaks`, at most 60 steps a second (the original steps once per rendered frame).
 - `0x4ae650` and `0x4ae7d0` are not part of the city: they draw the road segments and flares of the menu background (object 0x746dd0, `engine/scene/fe_scene`).
@@ -113,7 +113,6 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 ## Offen
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
-- Sound and sparks of street props a car knocks over ([module-street-props.md](module-street-props.md)).
 - Schäden (Arten 6..9, 14..28), the landing sound.
 - Partikel und Schein in Spiegelungs- und Würfelansichten (Modus 2), Sichtbarkeitsmaske je Ansicht (owner+0x534) und das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
 - Größenprüfung des Autos vor dem Schein (FUN_00545180 < 4 Pixel), Lichtzustand bei Schäden (0x56db4c).

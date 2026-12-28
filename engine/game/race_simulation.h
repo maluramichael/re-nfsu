@@ -145,6 +145,8 @@ public:
     uint32_t take_drift_milestone() { return style_->take_milestone(); }
     float take_player_impact(size_t player = 0) { return std::exchange(player_impact_.at(player), 0.0f); }
     // Contacts of all cars since the last call, for the sparks (0x465830).
+    // Street props that were hit since the last call. Cars: the racers, then the traffic.
+    std::vector<PropHit> take_prop_hits() { return std::exchange(prop_hits_, {}); }
     std::vector<BodyContact> take_body_contacts() { return std::exchange(body_contacts_, {}); }
     // Drag: hits on a racer's body since the last call, for the damage one sees. Empty in every other race.
     std::vector<BodyHit> take_hits(size_t i) {
@@ -189,7 +191,9 @@ private:
     std::array<VehicleControls, kMaxHumans> player_controls_{};
     size_t humans_ = 1;
     std::vector<SphereContact> contacts_;
+    static constexpr size_t kKeptContacts = 64;  // nobody takes them in a run without graphics
     std::vector<BodyContact> body_contacts_;
+    std::vector<PropHit> prop_hits_;
     std::vector<std::vector<BodyHit>> hits_;  // by racer
     std::vector<RaceEvent> events_;
     float accumulator_ = 0;

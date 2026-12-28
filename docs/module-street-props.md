@@ -10,12 +10,14 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 | `engine/physics/vehicle_props.cpp` | car against prop |
 | `engine/game/street_props` | which props are awake, lie or are gone |
 | `engine/scene/city_props.cpp` | draws moved props at their new place |
+| `engine/audio/prop_hit_sounds` | the sound of a hit, by kind of prop |
+| `engine/fx/car_effects` | splinters at the hit, by surface of the prop |
 
 ## Data
 
 `Tracks/TRACKB<id>.lzc`, loader `0x5952a0`. The rows start at the next multiple of 16.
 
-- `0x34026`: classes, 0x100 bytes each. 77 on most city tracks. The fields in use are named with their offsets in `street_props.h`: mass in tonnes, inertia, centre of mass, life time, release limit, restitution, friction.
+- `0x34026`: classes, 0x100 bytes each. 77 on most city tracks. The fields in use are named with their offsets in `street_props.h`: mass in tonnes, inertia, centre of mass, life time, release limit, restitution, friction, surface, kind of sound.
 - `0x34027`: places, 0x70 bytes each: class key, scenery section and index of the placement in it, box, matrix. 4914 places on 31 tracks, 0 to 445 per track.
 - A key can appear twice in the class table, the first row counts (`0x5962e0`).
 - 51 places name a class that is not in the table (21 of them on the city tracks). The game does not draw them (`0x445b00`), and neither do we.
@@ -29,6 +31,14 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 4. **Flying.** Steps of at most 0.01 s (`0x597420`), gravity 9.8, spin and rest damping as for the car.
 5. **Coming to rest.** Below 2 m/s and 2 rad/s on the ground it loses 5 % of its motion per step, below 0.8 it stops (`0x597fa0`, `0x597ea0`, `0x597b80`).
 6. **Staying down.** In the original a prop that came loose stays where it fell for the rest of the race. The return after 2 s in `0x5977f0` asks for a release time of 0, and `0x597c90` has set it by then. It disappears when its life time is over (burning barrels: 7 s), when it falls out of the world, or when fewer than 10 of the 32 bodies are free and it lies more than 300 m away, or 120 m and 15 s after the hit (`0x595750`). With fewer than 4 free, 20 m are enough.
+
+## Sound and splinters
+
+Every push that closes a contact goes through `0x465830`, which starts the sound and the particles.
+
+- **Sound:** the class names one of 17 kinds (`+0xdc`, names at `0x6ef240`), each with one to three samples. Which kind plays what, when a hit is silent and how the strength counts: [module-audio.md, "Street props"](module-audio.md#street-props).
+- **Particles:** the class names its surface (`+0xd4`), a row of the surface table `0x6ef2d0`. It wins over the surface of the car (`0x466350`). Row 5 answers to the impulse, row 6 to the speed along the prop, as for walls.
+- **There are no sparks at a prop.** Wood throws one to three splinters (`XECS_WOOD_WALL`) from 15 m/s along the prop or 4 t*m/s on. Plastic and glass name a group that `GLOBALB.BUN` of the PC version does not have, metal, grates and posts name none.
 
 ## Setting
 
@@ -49,7 +59,7 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - The contact with a car is searched after the step, back along the relative motion, not before it (`0x467700`).
 - The ground is one plane under the centre of mass per step. Walls stop the centre of mass, not the whole hull.
 - Props do not hit each other.
-- Missing: the air drag of two models (`0x98c6023c`, `0x8ac70e76`), the sound for each kind of prop, sparks at the prop.
+- Missing: the air drag of two models (`0x98c6023c`, `0x8ac70e76`), the second sound of a water drum (`0x532440`, it plays once per drum; which sample is open).
 
 ## Tests
 
@@ -57,4 +67,6 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - `street_props_knock_over`: sign, no parking sign, bin and oil barrel at 108 km/h: they fly, come to rest, stay down, or stand again with the option.
 - `street_props_post_holds`: a prop below its limit stops the car.
 - `street_props_in_a_race`: props fall in a race, never more than 32 awake.
+- `audio_prop_hit_kinds`, `audio_prop_hit_rules`, `audio_prop_hit_voices`, `audio_prop_hit_strength`: the sample for each kind, when a hit is silent, the five voices, the curves of the bank. `audio_race_mix` plays one prop of each kind.
+- `sparks_street_props`: splinters from wood, nothing from the other surfaces.
 - `race_same_everywhere`: four races with props and four without. Without props the hashes are the ones from before this module.

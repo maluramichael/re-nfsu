@@ -38,8 +38,7 @@ constexpr float kSurgeShiftTarget = 0.65f;                  // 0x6b6670
 constexpr float kSurgeKnee = 0.7f, kSurgeStepDown = 0.1f;   // 0x6b666c, 0x6b6668
 
 // Opponents: reach in m to the front, sides and back of the listener (0x6f4260), sound at 343 m/s.
-constexpr float kNear = 2;
-constexpr float kReachFront = 150, kReachSide = 120, kReachBack = 100;
+constexpr SoundReaches kOpponentReach{{2, 150}, {2, 120}, {2, 100}};
 constexpr float kSpeedOfSound = 343, kDopplerScale = 1.2f;
 constexpr float kMaxDopplerSpeed = 120;                // own value: a car that is put back on the road jumps
 constexpr int kDetuneStep = 500, kDetuneRange = 2000;  // 0x5234c0
@@ -56,12 +55,6 @@ constexpr float kEngineLevel = 0.3f;
 // Falls from 1 to 0 like a cosine, i out of 512 (table 0x6f7220).
 float fade(int i) {
     return std::cos(float(std::clamp(i, 0, 511)) / 512.0f * kHalfPi);
-}
-
-// Curve of the reach: 0 near, 1 at the end (0x52e26c).
-float reach_volume(float meters, float reach) {
-    const float s = std::clamp((meters - kNear) / (reach - kNear), 0.0f, 1.0f) * kHalfPi;
-    return (1.0f - std::sin(s)) * std::cos(s);
 }
 
 float size(Vec3 v) {
@@ -286,11 +279,7 @@ void EngineSound::update_volume(int view_angle) {
 // --- Several cars ----------------------------------------------------------------------------
 
 float engine_distance_volume(float meters, float angle) {
-    // Between two of the four directions the volumes are mixed linearly.
-    const float quarter = std::clamp(std::fabs(std::remainder(angle, 2 * kPi)) / kHalfPi, 0.0f, 2.0f);
-    const float side = reach_volume(meters, kReachSide);
-    if (quarter <= 1) return reach_volume(meters, kReachFront) * (1 - quarter) + side * quarter;
-    return side * (2 - quarter) + reach_volume(meters, kReachBack) * (quarter - 1);
+    return distance_volume(kOpponentReach, meters, angle);
 }
 
 float engine_doppler(float speed) {

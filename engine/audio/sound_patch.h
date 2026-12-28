@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "audio/sound_random.h"
+
 namespace nfsu::audio {
 
 // Parameters of the engine patches (CAR class: ENG and EXH banks), index in the parameter node.
@@ -23,6 +25,14 @@ enum class PatchParam : uint8_t {
     ExhaustVolume = 9,
     Azimuth = 17,  // 0..0x10000
     Pitch = 18,    // -0x3fff..0x3fff
+};
+
+// Parameters of the patches of IMPACT_MB.abk.
+enum class ImpactParam : uint8_t {
+    Volume = 0,    // 0..0x7fff
+    Pitch = 1,     // kPatchPitchUnit = as recorded
+    Sample = 3,    // index in the sample list of the class
+    Strength = 4,  // 0..127
 };
 
 // What one voice node wants from the mixer.
@@ -46,7 +56,7 @@ public:
 private:
     friend class PatchState;
     enum class Node : uint8_t {
-        Ignored,  // start flag, family gates, end of the patch, vibrato (0 in every bank)
+        Ignored,  // family gates, end of the patch, vibrato (0 in every bank)
         Params,
         Curve,
         Product,
@@ -54,10 +64,13 @@ private:
         Select,
         Quotient,
         Ramp,
+        StartFlag,
+        Random,
+        Sum,
         Voice,
     };
-    // One step: either a node call (its state at offset at) or a copy between cells.
-    enum class Step : uint8_t { Call, Load, Add, Store };
+    // One step: a node call (its state at offset at), a copy between cells, or the lowest byte of a cell set to 0.
+    enum class Step : uint8_t { Call, Load, Add, Store, Clear };
     struct Op {
         Step step = Step::Call;
         Node node = Node::Ignored;
@@ -80,16 +93,21 @@ private:
 // A running instance of a patch.
 class PatchState {
 public:
-    explicit PatchState(std::shared_ptr<const SoundPatch> patch);
+    // seed: of the random nodes.
+    explicit PatchState(std::shared_ptr<const SoundPatch> patch, uint32_t seed = 1);
 
-    void set(PatchParam param, int value);
+    void set(PatchParam param, int value) { set_param(static_cast<uint32_t>(param), value); }
+    void set(ImpactParam param, int value) { set_param(static_cast<uint32_t>(param), value); }
     // Evaluates all nodes once; the ramps move by ms (the sound server of the original ticks every 10 ms, 0x651edf).
     void tick(float ms);
     // In the order of the program.
     const std::vector<PatchVoice>& voices() const { return voices_; }
 
 private:
+    void set_param(uint32_t index, int value);
     int32_t call(const SoundPatch::Op& op, float ms);
+    int32_t random(uint32_t at);
+    int32_t sum(uint32_t at) const;
     int32_t curve(uint32_t at) const;
     int32_t ramp(uint32_t at, float ms);
     int32_t voice(uint32_t at);
@@ -102,6 +120,7 @@ private:
     std::shared_ptr<const SoundPatch> patch_;
     std::vector<int32_t> cells_;
     std::vector<PatchVoice> voices_;
+    SoundRandom random_;
 };
 
 }  // namespace nfsu::audio
