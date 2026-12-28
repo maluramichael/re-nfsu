@@ -17,7 +17,8 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt das
 Testprogramm bei einem Lauf ohne Filter neben sich, re-sacredgold tests/main.cpp) und übernimmt es nur, wenn kein
 Fall übersprungen wurde (ein Lauf ohne Spieldaten zählt nicht). A run older than the last line of verlauf.csv
-is not taken either.
+is not taken either. A case that the program lacks on this system (a test of Direct3D 9 on the Mac), but that the
+source in tests/ still has, keeps its last result; the progress numbers of the last run are then kept too.
   {"failures": 0, "cases": {"name": true, ...}, "skipped": [...], "progress": {"schluessel": [erledigt, gesamt]}}
 
 Aufruf:
@@ -192,6 +193,19 @@ def render(features, results: dict, rows: list[dict]) -> dict[Path, str]:
     return {SVG: svg(rows), MD: "\n".join(md) + "\n", README: text}
 
 
+def still_in_source(names: set[str]) -> set[str]:
+    """The test cases among these names that the source in tests/ still registers, on any system."""
+    # Any macro in capitals, not only TEST_MACROS: games register cases with their own ones (RE_TEST_WINDOWS(name),
+    # RE_TEST_NEEDS(name, why)). Extra hits do no harm, only names that have passed before are asked for. Only at the
+    # start of a line: a case that is commented out must not keep its old result.
+    macro = re.compile(r"^[ \t]*[A-Z][A-Z0-9_]*\(\s*([\w#]+)\s*[,)]", re.M)
+    found = [n for path in (REPO / "tests").rglob("*.cpp")
+             for n in macro.findall(path.read_text(encoding="utf-8", errors="replace"))]
+    # A macro can build the name (replay_##level, used as REPLAY(m01_a)): then the start of the name counts.
+    known = "|".join(n.split("##")[0] + r"\w+" if "##" in n else n for n in found)
+    return {n for n in names if known and re.fullmatch(known, n)}
+
+
 def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
     if not TEST_RESULTS.exists():
         print(f"keine test-results.json: erst {TEST_EXE} ohne Filter mit Spieldaten laufen lassen (oder --run)")
@@ -209,8 +223,12 @@ def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
         return None
     if raw.get("failures", 1):
         print(f"letzter Lauf mit {raw.get('failures')} Fehlern, Stand wird trotzdem übernommen")
-    results = {"cases": sorted(k for k, v in raw.get("cases", {}).items() if v is True),
-               "progress": {k: raw["progress"][k] for k in sorted(raw.get("progress", {}))}}
+    ran, old = raw.get("cases", {}), load_results()
+    elsewhere = still_in_source(set(old.get("cases", [])) - set(ran))
+    # A case that this build lacks for another reason (old program) keeps its result as well, until a run has it.
+    progress = {**(old.get("progress", {}) if elsewhere else {}), **raw.get("progress", {})}
+    results = {"cases": sorted({k for k, v in ran.items() if v is True} | elsewhere),
+               "progress": {k: progress[k] for k in sorted(progress)}}
     m = measure(features, results)
     d, tot = count(m)
     new = {"zeit": datetime.now().astimezone().isoformat(timespec="minutes"),
@@ -225,7 +243,10 @@ def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
 def run_tests() -> None:
     exe = REPO / ".local" / "bin" / TEST_EXE
     env = dict(os.environ, **{BACKGROUND_ENV: "1"})
-    r = subprocess.run([str(exe), str(REPO / ".local" / "game")], cwd=REPO, env=env, capture_output=True, text=True,
+    game = REPO / ".local" / "game"
+    if not game.exists():  # Worktree: Spieldaten des Hauptarbeitsbaums
+        game = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent / ".local" / "game"
+    r = subprocess.run([str(exe), str(game)], cwd=REPO, env=env, capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     print(r.stdout.strip().splitlines()[-2] if r.stdout.strip() else f"{TEST_EXE} ohne Ausgabe")
 
