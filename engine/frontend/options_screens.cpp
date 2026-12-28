@@ -69,6 +69,15 @@ std::u16string text(const LanguageTable& language, uint32_t hash) {
     return s ? *s : std::u16string();
 }
 
+// "Player %d Controller Setup" of the console versions. The French text has no number and would read like the row of
+// player 1, so "Player 2" follows it there.
+std::u16string second_controller_label(const LanguageTable& language) {
+    std::u16string label = text(language, 0xdf35aab4);
+    const size_t number = label.find(u"%d");
+    if (number == std::u16string::npos) return label + u" " + text(language, 0xd87133bd);
+    return label.replace(number, 2, u"2");
+}
+
 std::string numbered(const char* pattern, int n) {
     char buf[40];
     std::snprintf(buf, sizeof(buf), pattern, n);
@@ -361,6 +370,8 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             // Das Original zeigt im Pausemenü nur "Vibration"; die Tastenbelegung dort ist eine Ergänzung.
             r.push_back(row(0xb1ee5266, {}, Kind::Action, Setting::ControllerSetup));  // Controller Setup
             r.push_back(toggle(0xc4de788b, o.vibration, Setting::Vibration));          // Vibration
+            r.push_back(row(0, {}, Kind::Action, Setting::SecondControllerSetup));     // own addition, split screen
+            r.back().label = second_controller_label(language);
             break;
         case OptionsCategory::Display:
             if (race_) {
@@ -510,6 +521,7 @@ void OptionsScreens::change(const Row& row, int step) {
             break;
         case Setting::None:
         case Setting::ControllerSetup:
+        case Setting::SecondControllerSetup:
         case Setting::ConfigureGraphics:
         case Setting::SetupHud:
         case Setting::SaveGame:
@@ -637,7 +649,8 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
         case MenuKey::Accept:
             if (!row.available()) {
                 dialog_ = kFeatureDisabledText;
-            } else if (row.setting == Setting::ControllerSetup) {
+            } else if (row.setting == Setting::ControllerSetup || row.setting == Setting::SecondControllerSetup) {
+                second_player_ = row.setting == Setting::SecondControllerSetup;
                 row_ = 0, column_ = 0, joypad_ = false;
                 return Screen::OptionsControls;
             } else if (row.setting == Setting::SetupHud) {

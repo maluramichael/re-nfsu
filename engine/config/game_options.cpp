@@ -8,20 +8,40 @@ namespace {
 
 #define NFSU_VOLUMES "0|1|2|3|4|5|6|7|8|9|10"
 
-// Belegungsschlüssel in der Reihenfolge des Bildschirms PC_keyboard_config.fng. Die HUD-Taste fehlt dort
-// (das Feld liegt außerhalb des Bilds), deshalb hat sie keinen Schlüssel.
+// The keys of the bindings in the order of the screen PC_keyboard_config.fng. The HUD key is missing there (its field
+// lies outside the picture), so it has none.
 struct BindingKey {
     const char* key;
+    ControlBindings GameOptions::* table;
     GameAction action;
 };
 constexpr BindingKey kBindingKeys[] = {
-    {"bind_steer_left", GameAction::Left},     {"bind_steer_right", GameAction::Right},
-    {"bind_throttle", GameAction::Throttle},   {"bind_brake", GameAction::Brake},
-    {"bind_handbrake", GameAction::Handbrake}, {"bind_nitrous", GameAction::Nitrous},
-    {"bind_shift_up", GameAction::ShiftUp},    {"bind_shift_down", GameAction::ShiftDown},
-    {"bind_look_back", GameAction::LookBack},  {"bind_camera", GameAction::Camera},
-    {"bind_reset", GameAction::Respot},        {"bind_pause", GameAction::Pause},
-    {"bind_clutch", GameAction::Clutch},
+    {"bind_steer_left", &GameOptions::bindings, GameAction::Left},
+    {"bind_steer_right", &GameOptions::bindings, GameAction::Right},
+    {"bind_throttle", &GameOptions::bindings, GameAction::Throttle},
+    {"bind_brake", &GameOptions::bindings, GameAction::Brake},
+    {"bind_handbrake", &GameOptions::bindings, GameAction::Handbrake},
+    {"bind_nitrous", &GameOptions::bindings, GameAction::Nitrous},
+    {"bind_shift_up", &GameOptions::bindings, GameAction::ShiftUp},
+    {"bind_shift_down", &GameOptions::bindings, GameAction::ShiftDown},
+    {"bind_look_back", &GameOptions::bindings, GameAction::LookBack},
+    {"bind_camera", &GameOptions::bindings, GameAction::Camera},
+    {"bind_reset", &GameOptions::bindings, GameAction::Respot},
+    {"bind_pause", &GameOptions::bindings, GameAction::Pause},
+    {"bind_clutch", &GameOptions::bindings, GameAction::Clutch},
+    {"bind2_steer_left", &GameOptions::second_bindings, GameAction::Left},
+    {"bind2_steer_right", &GameOptions::second_bindings, GameAction::Right},
+    {"bind2_throttle", &GameOptions::second_bindings, GameAction::Throttle},
+    {"bind2_brake", &GameOptions::second_bindings, GameAction::Brake},
+    {"bind2_handbrake", &GameOptions::second_bindings, GameAction::Handbrake},
+    {"bind2_nitrous", &GameOptions::second_bindings, GameAction::Nitrous},
+    {"bind2_shift_up", &GameOptions::second_bindings, GameAction::ShiftUp},
+    {"bind2_shift_down", &GameOptions::second_bindings, GameAction::ShiftDown},
+    {"bind2_look_back", &GameOptions::second_bindings, GameAction::LookBack},
+    {"bind2_camera", &GameOptions::second_bindings, GameAction::Camera},
+    {"bind2_reset", &GameOptions::second_bindings, GameAction::Respot},
+    {"bind2_pause", &GameOptions::second_bindings, GameAction::Pause},
+    {"bind2_clutch", &GameOptions::second_bindings, GameAction::Clutch},
 };
 
 constexpr const char* kVolumeKeys[kVolumeCount] = {"volume_master", "volume_speech", "volume_music",
@@ -94,8 +114,26 @@ const std::vector<OptionField>& option_fields() {
         {"bind_pause", "Pause game", ""},
         {"bind_clutch", "Clutch (drag, without shift assist)", ""},
         {"bind_menu", "Internal menu (in game)", ""},
+        {"bind2_steer_left", "Steering (left)", ""},
+        {"bind2_steer_right", "Steering (right)", ""},
+        {"bind2_throttle", "Throttle", ""},
+        {"bind2_brake", "Brake/Reverse", ""},
+        {"bind2_handbrake", "E-brake", ""},
+        {"bind2_nitrous", "Nitrous boost", ""},
+        {"bind2_shift_up", "Shift up", ""},
+        {"bind2_shift_down", "Shift down", ""},
+        {"bind2_look_back", "Look back", ""},
+        {"bind2_camera", "Camera change", ""},
+        {"bind2_reset", "Reset car", ""},
+        {"bind2_pause", "Pause game", ""},
+        {"bind2_clutch", "Clutch (drag, without shift assist)", ""},
     };
     return fields;
+}
+
+bool is_binding_key(const std::string& key) {
+    const OptionField* f = find_option_field(key);
+    return f && !*f->choices;
 }
 
 bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtual_key) {
@@ -103,9 +141,10 @@ bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtu
     // die Menütaste (sonst stünde man ohne Menü da).
     if (key == "bind_menu") {
         if (virtual_key != 0)
-            for (ActionBinding& a : o.bindings.action)
-                for (int& k : a.keys)
-                    if (k == virtual_key) k = 0;
+            for (ControlBindings* table : {&o.bindings, &o.second_bindings})
+                for (ActionBinding& a : table->action)
+                    for (int& k : a.keys)
+                        if (k == virtual_key) k = 0;
         o.menu_key.keys[slot != 0 ? 1 : 0] = virtual_key;
         return true;
     }
@@ -113,7 +152,7 @@ bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtu
         if (key == b.key) {
             if (virtual_key != 0 && (o.menu_key.keys[0] == virtual_key || o.menu_key.keys[1] == virtual_key))
                 return false;
-            o.bindings.bind_key(b.action, slot, virtual_key);
+            (o.*b.table).bind_key(b.action, slot, virtual_key);
             return true;
         }
     return false;
@@ -122,7 +161,7 @@ bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtu
 int binding_key(const GameOptions& o, const std::string& key, int slot) {
     if (key == "bind_menu") return o.menu_key.keys[slot != 0 ? 1 : 0];
     for (const BindingKey& b : kBindingKeys)
-        if (key == b.key) return o.bindings[b.action].keys[slot != 0 ? 1 : 0];
+        if (key == b.key) return (o.*b.table)[b.action].keys[slot != 0 ? 1 : 0];
     return 0;
 }
 
@@ -136,7 +175,7 @@ std::string option_value(const GameOptions& o, const std::string& key) {
     for (size_t i = 0; i < kVolumeCount; ++i)
         if (key == kVolumeKeys[i]) return std::to_string(o.volume[i]);
     for (const BindingKey& b : kBindingKeys)
-        if (key == b.key) return format_binding(o.bindings[b.action]);
+        if (key == b.key) return format_binding((o.*b.table)[b.action]);
     if (key == "bind_menu") return format_binding(o.menu_key);
     if (key == "trax_play") return o.songs.random ? "random" : "sequential";
     if (key == kSongsKey) return format_songs(o.songs);
@@ -158,7 +197,7 @@ bool set_option(GameOptions& o, const std::string& key, const std::string& value
     if (!field) return false;
     if (!*field->choices) {
         for (const BindingKey& b : kBindingKeys)
-            if (key == b.key) return parse_binding(value, o.bindings[b.action]);
+            if (key == b.key) return parse_binding(value, (o.*b.table)[b.action]);
         if (key == "bind_menu") return parse_binding(value, o.menu_key);
         return false;
     }

@@ -364,6 +364,16 @@ NFSU_TEST(launcher_reads_and_keeps_nfsu_ini) {
     s.set("joy_throttle", "None");
     check(s.app.save(), "saved again");
     check(folder.read("nfsu.ini").find("bind_throttle = W, Up, None") != std::string::npos, "joystick removed");
+
+    check(s.app.model.value("bind2_throttle") == "W" && s.app.model.value("joy2_throttle") == "Joy Y-",
+          "player 2 starts with the defaults of the engine");
+    s.set("bind2_throttle", "I");
+    s.set("joy2_throttle", "Joy 8");
+    check(s.app.save(), "saved with keys of player 2");
+    parse_settings(folder.read("nfsu.ini"), read);
+    check(format_binding(read.options.second_bindings[GameAction::Throttle]) == "I, None, Joy 8" &&
+              read.options.bindings[GameAction::Throttle].keys[1] == VK_UP,
+          "the engine reads the keys of player 2, player 1 keeps theirs");
 }
 
 NFSU_TEST(launcher_binds_the_keys_of_the_engine) {
@@ -378,6 +388,13 @@ NFSU_TEST(launcher_binds_the_keys_of_the_engine) {
         }
         check(name == nfsu::key_name(vk) && s.accepts("bind_throttle", name), "key " + std::to_string(vk) + " " + name);
     }
+}
+
+NFSU_TEST(launcher_lets_both_players_share_a_key) {
+    Started s;
+    check(s.app.model.key_conflicts().empty(), "the defaults of the two players are no conflict");
+    s.set("bind2_brake", "W");
+    check(s.app.model.key_conflicts().size() == 1, "two actions of player 2 on one key are");
 }
 
 NFSU_TEST(launcher_theme_is_readable) {

@@ -17,20 +17,14 @@ std::vector<KeyBinding> keyboard_bindings(const ControlBindings& bindings) {
     return out;
 }
 
-std::vector<KeyBinding> second_player_bindings() {
-    using A = GameAction;
-    return {{A::Throttle, 'W'},  {A::Brake, 'S'},    {A::Left, 'A'},    {A::Right, 'D'},
-            {A::Handbrake, 'G'}, {A::Nitrous, 'F'},  {A::ShiftUp, 'E'}, {A::ShiftDown, 'Q'},
-            {A::Camera, 'V'},    {A::LookBack, 'X'}, {A::Respot, 'T'}};
-}
-
-std::vector<KeyBinding> without_keys(std::vector<KeyBinding> bindings, const std::vector<KeyBinding>& taken) {
-    const auto used = [&](const KeyBinding& b) {
-        return std::any_of(taken.begin(), taken.end(),
+std::array<std::vector<KeyBinding>, 2> split_screen_keys(const ControlBindings& first, const ControlBindings& second) {
+    std::array<std::vector<KeyBinding>, 2> keys{keyboard_bindings(first), keyboard_bindings(second)};
+    const auto taken = [&](const KeyBinding& b) {
+        return std::any_of(keys[1].begin(), keys[1].end(),
                            [&](const KeyBinding& t) { return t.virtual_key == b.virtual_key; });
     };
-    bindings.erase(std::remove_if(bindings.begin(), bindings.end(), used), bindings.end());
-    return bindings;
+    keys[0].erase(std::remove_if(keys[0].begin(), keys[0].end(), taken), keys[0].end());
+    return keys;
 }
 
 const std::vector<KeyBinding>& default_keyboard_bindings() {

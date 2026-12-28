@@ -41,8 +41,9 @@ NFSU_TEST(internal_menu_covers_option_fields) {
     for (const char* key : {"integer", "borders", "window", "fullscreen", "skip_intro", "traffic"})
         check(has_entry(key), std::string("Menüzeile für ") + key);
     const Menu menu(internal_menu_entries(), internal_menu_hooks());
-    check(menu.tabs() == std::vector<std::string>({"Interface", "Graphics", "Sound", "Game", "Controls", "Saves"}),
-          "sechs Reiter in dieser Reihenfolge");
+    check(menu.tabs() ==
+              std::vector<std::string>({"Interface", "Graphics", "Sound", "Game", "Controls", "Player 2", "Saves"}),
+          "seven tabs in this order");
     check(internal_menu_label("volume_music") == "Music volume" && internal_menu_label("Sound") == "Sound",
           "Beschriftung englisch wie der Launcher, Reiter für sich");
 }
@@ -133,6 +134,12 @@ NFSU_TEST(internal_menu_navigation_and_keys) {
     check(camera_key != 0 && s.options.menu_key.keys[0] == camera_key &&
               s.options.bindings[GameAction::Camera].keys[0] == 0,
           "die Menütaste nimmt die Taste der Aktion weg");
+
+    go_to_row(menu, "Controls", "bind_menu");
+    menu.nav(Nav::Activate);
+    menu.capture('W');
+    menu.save(settings_store(s));
+    check(s.options.second_bindings[GameAction::Throttle].keys[0] == 0, "and the key of player 2 as well");
 
     menu.nav(Nav::Back);
     check(!menu.is_open(), "Zurück schließt");

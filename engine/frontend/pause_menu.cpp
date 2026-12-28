@@ -44,7 +44,7 @@ RaceOptionEffects changed_options(const GameOptions& a, const GameOptions& b) {
             a.hud_leader_board != b.hud_leader_board || a.hud_lap_info != b.hud_lap_info ||
             a.hud_mirror != b.hud_mirror || a.hud_score != b.hud_score || a.split_time != b.split_time ||
             a.drag_track_line != b.drag_track_line;
-    e.bindings = !(a.bindings == b.bindings);
+    e.bindings = !(a.bindings == b.bindings && a.second_bindings == b.second_bindings);
     return e;
 }
 

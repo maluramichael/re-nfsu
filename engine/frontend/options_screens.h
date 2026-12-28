@@ -105,6 +105,7 @@ private:
         Vibration,
         ShiftAssist,
         ControllerSetup,
+        SecondControllerSetup,
         TrackMap,
         SpeedUnits,
         ConfigureGraphics,
@@ -146,6 +147,7 @@ private:
     void focus_row(PackagePlayer& player, int row);
     void setup_controls(PackagePlayer& player) const;
     void show_controls(PackagePlayer& player);
+    ControlBindings& bindings();  // of the player whose controls are open
     void show_binding(PackagePlayer& player, int row, int column);
     std::string controls_hint() const;
     void select_entry(PackagePlayer& player, int entry);
@@ -165,6 +167,7 @@ private:
     int row_ = 0;       // Zeile der Liste bzw. Aktion der Belegung (-1: Reiter)
     int column_ = 0;    // Belegung: erste oder zweite Taste
     bool joypad_ = false;
+    bool second_player_ = false;  // the controls open are those of player 2 (split screen)
     bool capturing_ = false;
     bool race_ = false, drag_ = false, mirror_row_ = false;
     bool saves_ = false;

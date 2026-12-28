@@ -94,10 +94,33 @@ ControlBindings make_defaults() {
     return b;
 }
 
+ControlBindings make_second_defaults() {
+    ControlBindings b = make_defaults();
+    for (ActionBinding& a : b.action) a.keys = {};
+    const auto set = [&](GameAction a, int key) { b[a].keys[0] = key; };
+    set(GameAction::Throttle, 'W');
+    set(GameAction::Brake, 'S');
+    set(GameAction::Left, 'A');
+    set(GameAction::Right, 'D');
+    set(GameAction::Handbrake, 'G');
+    set(GameAction::Nitrous, 'F');
+    set(GameAction::ShiftUp, 'E');
+    set(GameAction::ShiftDown, 'Q');
+    set(GameAction::Camera, 'V');
+    set(GameAction::LookBack, 'X');
+    set(GameAction::Respot, 'T');
+    return b;
+}
+
 }  // namespace
 
 const ControlBindings& default_bindings() {
     static const ControlBindings defaults = make_defaults();
+    return defaults;
+}
+
+const ControlBindings& default_second_bindings() {
+    static const ControlBindings defaults = make_second_defaults();
     return defaults;
 }
 

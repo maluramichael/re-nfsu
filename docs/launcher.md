@@ -54,6 +54,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | Picture | Look: As in the original, Enhanced | `look` (`-look`), see [enhanced-look.md](enhanced-look.md) |
 | Sound | six volumes, 0 to 10; EA Trax play mode and songs (`module-audio.md`, easier in the game) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire`, `trax_play`, `trax_songs` |
 | Controls | per action two keys and one input of a wheel or gamepad | `bind_*` |
+| Player 2 | the same for player 2 in [split screen](race/split-screen.md#controls); a key may also be bound by player 1 | `bind2_*` |
 | Workshop | Mode, Track, Car, Event, Laps, Opponents | `-mode`, `-track`, `-car`, `-event`, `-laps`, `-opponents` |
 | Workshop | Difficulty, Tuning, Traffic, Reverse, Paint, Rims, Career event | `-difficulty`, `-tune`, `-traffic`, `-reverse`, `-paint`, `-rim`, `-event-id` |
 | Workshop | AI drives, Over-car, Mute, Debug, Show collision walls | `-autodrive`, `-overcar`, `-mute`, `-debug`, `-walls` |

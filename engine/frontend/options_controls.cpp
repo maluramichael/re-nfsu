@@ -20,6 +20,7 @@ constexpr ControlRow kControlRows[] = {
     {"Shift_up", GameAction::ShiftUp},  {"Shift_down", GameAction::ShiftDown}, {"Lookback", GameAction::LookBack},
     {"Cam_change", GameAction::Camera}, {"Reset", GameAction::Respot},         {"Pause", GameAction::Pause},
 };
+constexpr int kSecondSetupRow = 2;  // of the list CONTROLLER (OptionsScreens::rows)
 constexpr int kControlCount = int(sizeof(kControlRows) / sizeof(kControlRows[0]));
 
 void start(PackagePlayer& player, const char* object, const char* script) {
@@ -40,12 +41,17 @@ void OptionsScreens::setup_controls(PackagePlayer& player) const {
     start(player, "Description", "FadeIn");
 }
 
+ControlBindings& OptionsScreens::bindings() {
+    GameOptions& o = settings().options;
+    return second_player_ ? o.second_bindings : o.bindings;
+}
+
 // Key or input of one cell of a row; column 1 is the second key, which only the keyboard has.
 void OptionsScreens::show_binding(PackagePlayer& player, int row, int column) {
     const ControlRow& control = kControlRows[row];
     const int o = find_named(player, std::string(control.name) + (column == 0 ? "_map" : "_map_2"));
     if (o < 0) return;
-    const ActionBinding& a = settings().options.bindings[control.action];
+    const ActionBinding& a = bindings()[control.action];
     const bool here = row == row_ && column == (joypad_ ? 0 : column_);
     std::string value = joypad_ ? joy_name(a.joy) : key_name(a.keys[column]);
     if (value == "None") value = "-";
@@ -70,7 +76,7 @@ void OptionsScreens::show_controls(PackagePlayer& player) {
     if (joypad_)  // eine Spalte: die Überschrift "Secondary" fällt weg
         for (size_t i = 0; i < player.object_count(); ++i)
             if (player.package().objects[i].label_hash == 3110323385u) player.set_visible(int(i), false);
-    set_named_text(player, "Description", controls_hint());
+    set_named_text(player, "Description", (second_player_ ? "Player 2. " : "") + controls_hint());
 }
 
 std::optional<Screen> OptionsScreens::press_controls(MenuKey key, PackagePlayer& player) {
@@ -99,16 +105,17 @@ std::optional<Screen> OptionsScreens::press_controls(MenuKey key, PackagePlayer&
         case MenuKey::Back:
             changes_.save = true;
             category_ = OptionsCategory::Controller;
-            row_ = 0;
+            row_ = second_player_ ? kSecondSetupRow : 0;
             return Screen::OptionsList;
         case MenuKey::Customize: {
             changes_.save = true;
-            ControlBindings& b = settings().options.bindings;
+            ControlBindings& b = bindings();
+            const ControlBindings& defaults = second_player_ ? default_second_bindings() : default_bindings();
             for (size_t i = 0; i < kGameActionCount; ++i) {
                 if (joypad_)
-                    b.action[i].joy = default_bindings().action[i].joy;
+                    b.action[i].joy = defaults.action[i].joy;
                 else
-                    b.action[i].keys = default_bindings().action[i].keys;
+                    b.action[i].keys = defaults.action[i].keys;
             }
             break;
         }
@@ -128,7 +135,7 @@ void OptionsScreens::capture_key(int virtual_key, PackagePlayer& player) {
         return;
     }
     if (joypad_ || row_ < 0 || !is_bindable_key(virtual_key)) return;
-    settings().options.bindings.bind_key(kControlRows[row_].action, column_, virtual_key);
+    bindings().bind_key(kControlRows[row_].action, column_, virtual_key);
     changes_.save = true;
     capturing_ = false;
     show_controls(player);
@@ -136,7 +143,7 @@ void OptionsScreens::capture_key(int virtual_key, PackagePlayer& player) {
 
 void OptionsScreens::capture_joy(const JoyInput& input, PackagePlayer& player) {
     if (!capturing_ || !joypad_ || row_ < 0 || !input) return;
-    settings().options.bindings.bind_joy(kControlRows[row_].action, input);
+    bindings().bind_joy(kControlRows[row_].action, input);
     changes_.save = true;
     capturing_ = false;
     show_controls(player);

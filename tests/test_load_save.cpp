@@ -134,6 +134,11 @@ NFSU_TEST(profile_options_text) {
     ini.bindings.bind_key(GameAction::Brake, 0, 'W');
     back = parse_profile_options(file, &ini);
     check(back.options.bindings == ini.bindings, "controls change as a whole: no key for two actions");
+    p.ini = ini;
+    ini.second_bindings.bind_key(GameAction::Throttle, 0, 'I');
+    back = parse_profile_options(format_profile_options(p), &ini);
+    check(back.options.second_bindings == ini.second_bindings && back.options.bindings == p.options.bindings,
+          "a new key of player 2 leaves the keys of player 1 in the profile alone");
     back = parse_profile_options("volume_music = 99\nnonsense\nini.volume_music = x\n", &ini);
     check(back.options.volume[kMusic] == 1, "invalid lines change nothing");
 }

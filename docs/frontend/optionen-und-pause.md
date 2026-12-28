@@ -24,7 +24,7 @@ Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d46
 | AUDIO (0x4d1f30) | Volume, Speech and Movie, Music, Sound Effects, Car, Tire Volume; Regler 0 bis 1 in Schritten von 0,1 auf zehn Balken, im Abbild alle 0,9 | wirksam = Gesamt mal Regler (0x5a4d13), sofort; je Regler eine Gruppe des Mischers (`docs/module-audio.md`) |
 | CAMERA (0x4d2700) | Favorite Drive Camera: Far, Close, Bumper Cam (Plätze 0x758928); Jump Cameras: Regler 0 bis 255, Schritt 64 | Startansicht und Stufe der Sprungkamera |
 | CAR (0x4d2820) | Transmission: Auto, Manual; Stability Control | Schaltung; Stability Control: `../module-dynamics.md` |
-| CONTROLLER (0x4d2f60) | Controller Setup; Vibration | Tastenbelegung. Vibration an/aus ([module-input.md](../module-input.md)) |
+| CONTROLLER (0x4d2f60) | Controller Setup; Vibration; Player 2 Controller Setup (own addition) | Tastenbelegung. Vibration an/aus ([module-input.md](../module-input.md)) |
 | DISPLAY (0x4d32e0) | Track Map Modes: 3-D (1), 2-D (3), Off (6), rechts herum 3-D, Off, 2-D (0x4d0760); Speedometer Units; Setup Player HUD; Configure Graphics Card; Leader Board | Karte, Tacho und Rangliste. Setup Player HUD: see [below](#setup-player-hud) |
 
 Hinter "Configure Graphics Card" stehen die Anzeigeeinstellungen der Engine auf derselben Liste (Titel "GRAPHICS"): Window Mode, Resolution (die fünf Größen aus `PC_graphics.fng` und 1600x900, 1600x1200, 1920x1080), Integer Scaling, Borders. Das ist eine eigene Aufteilung: das Original wählt dort Detailstufe und Auflösung der Grafikkarte. Fenstermodus und Größe wirken beim Verlassen des Bildschirms.
@@ -50,6 +50,8 @@ Hinter "Configure Graphics Card" stehen die Anzeigeeinstellungen der Engine auf 
 ### Tastenbelegung
 
 `PC_keyboard_config.fng` und `PC_joypad_config.fng`: zwölf Aktionen, Tastatur mit erster und zweiter Taste (Primary, Secondary), Joypad mit einem Eingang. Hoch über die erste Zeile führt zu den Reitern, links und rechts wechselt dort Tastatur und Joypad. Enter wartet auf eine Taste bzw. einen Knopf, das Steuerkreuz oder eine bewegte Achse; Escape oder Rücktaste brechen ab; C stellt die Vorgaben des Reiters her. Eine Taste gehört immer nur einer Aktion. Der Reiter "Wheel" ist ohne Funktion, Lenkräder nutzen die Joypad-Belegung.
+
+"Player 2 Controller Setup" (own addition, third row of CONTROLLER, also in the pause menu) opens the same page with the bindings of player 2 in split screen ([split-screen.md](../race/split-screen.md#controls)).
 
 ### Speichern
 

@@ -1,6 +1,7 @@
 #include "race_mode.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
@@ -331,19 +332,21 @@ bool RaceSession::key_pressed(int vk) {
 }
 
 void RaceSession::add_input_sources() {
-    const ControlBindings& bindings = ctx_.settings.options.bindings;
-    std::vector<KeyBinding> keys = keyboard_bindings(bindings);
+    const GameOptions& o = ctx_.settings.options;
+    const ControlBindings* bindings[2] = {&o.bindings, &o.second_bindings};
     // Split screen: player 2 has the second controller. With only one connected it is theirs, player 1 has the
     // keyboard.
     int pads[2] = {0, -1};
     if (split()) {
-        keys = without_keys(std::move(keys), second_player_bindings());
+        std::array<std::vector<KeyBinding>, 2> keys = split_screen_keys(o.bindings, o.second_bindings);
+        for (size_t p = 0; p < 2; ++p)
+            views_[p].input.add_source(std::make_unique<KeyboardSource>(ctx_.window, std::move(keys[p])));
         const bool two = !ctx_.pad && Joystick(ctx_.window.handle(), 1).connected();
         pads[0] = two ? 0 : -1;
         pads[1] = two ? 1 : 0;
-        views_[1].input.add_source(std::make_unique<KeyboardSource>(ctx_.window, second_player_bindings()));
+    } else {
+        views_[0].input.add_source(std::make_unique<KeyboardSource>(ctx_.window, keyboard_bindings(o.bindings)));
     }
-    views_[0].input.add_source(std::make_unique<KeyboardSource>(ctx_.window, std::move(keys)));
     // Mit Autopilot kommt statt eines echten Geräts sein Gamepad dazu.
     if (ctx_.pad) {
         views_[0].input.add_source(std::make_unique<PadSource>(*ctx_.pad));
@@ -351,7 +354,7 @@ void RaceSession::add_input_sources() {
     }
     for (size_t p = 0; p < players_; ++p)
         if (pads[p] >= 0)
-            views_[p].input.add_source(std::make_unique<JoystickSource>(ctx_.window.handle(), bindings, pads[p]));
+            views_[p].input.add_source(std::make_unique<JoystickSource>(ctx_.window.handle(), *bindings[p], pads[p]));
 }
 
 void RaceSession::observe(autopilot::Scene& scene) const {

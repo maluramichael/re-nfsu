@@ -47,10 +47,8 @@ struct KeyBinding {
 // Die belegten Tasten der Tabelle als Liste. Beide Umschalttasten (DIK 0x36, 0x2a) werden VK_SHIFT, weil Window
 // links und rechts nicht trennt.
 std::vector<KeyBinding> keyboard_bindings(const ControlBindings& bindings);
-// Split screen on one keyboard (own keys, the PC original has no second player): W S A D drive, G handbrake, F nitro,
-// E Q shift, V camera, X look back, T respot. The first player keeps his bindings without these keys.
-std::vector<KeyBinding> second_player_bindings();
-std::vector<KeyBinding> without_keys(std::vector<KeyBinding> bindings, const std::vector<KeyBinding>& taken);
+// Split screen on one keyboard: the keys of player 1 and player 2. A key bound by both belongs to player 2.
+std::array<std::vector<KeyBinding>, 2> split_screen_keys(const ControlBindings& first, const ControlBindings& second);
 // Standardbelegung der Tastatur aus 0x702c98 (config/bindings.h, default_bindings).
 const std::vector<KeyBinding>& default_keyboard_bindings();
 

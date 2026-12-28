@@ -70,6 +70,19 @@ constexpr Spec kSpecs[] = {
     {"bind_pause", "Controls", "Pause game", Kind::Key, nullptr},
     {"bind_clutch", "Controls", "Clutch (drag, without shift assist)", Kind::Key, nullptr},
     {"bind_menu", "Controls", "Internal menu (in game)", Kind::Key, nullptr},
+    {"bind2_steer_left", "Player 2", "Steering (left)", Kind::Key, nullptr},
+    {"bind2_steer_right", "Player 2", "Steering (right)", Kind::Key, nullptr},
+    {"bind2_throttle", "Player 2", "Throttle", Kind::Key, nullptr},
+    {"bind2_brake", "Player 2", "Brake/Reverse", Kind::Key, nullptr},
+    {"bind2_handbrake", "Player 2", "E-brake", Kind::Key, nullptr},
+    {"bind2_nitrous", "Player 2", "Nitrous boost", Kind::Key, nullptr},
+    {"bind2_shift_up", "Player 2", "Shift up", Kind::Key, nullptr},
+    {"bind2_shift_down", "Player 2", "Shift down", Kind::Key, nullptr},
+    {"bind2_look_back", "Player 2", "Look back", Kind::Key, nullptr},
+    {"bind2_camera", "Player 2", "Camera change", Kind::Key, nullptr},
+    {"bind2_reset", "Player 2", "Reset car", Kind::Key, nullptr},
+    {"bind2_pause", "Player 2", "Pause game", Kind::Key, nullptr},
+    {"bind2_clutch", "Player 2", "Clutch (drag, without shift assist)", Kind::Key, nullptr},
     {"save_career", "Saves", "Save career now", Kind::Action, nullptr},
 };
 
@@ -94,10 +107,6 @@ std::unique_ptr<Names> split_names(const char* choices) {
     n->text.push_back(rest);
     for (const std::string& s : n->text) n->pointer.push_back(s.c_str());
     return n;
-}
-
-bool is_binding_key(const std::string& key) {
-    return key.compare(0, 5, "bind_") == 0;
 }
 
 // Zeilen, die die ini als on/off schreibt (nicht als 0/1).

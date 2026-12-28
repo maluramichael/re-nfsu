@@ -1,24 +1,40 @@
 // Split screen for two players: the menu path, two humans in the simulation, their HUDs, and the real program drawing
 // both views.
+#include "platform/os.h"
+
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 #ifndef _WIN32
 #include <filesystem>
 #endif
 
 #include "check.h"
+#include "config/settings.h"
 #include "core/file.h"
 #include "frontend/front_end_flow.h"
+#include "game/player_input.h"
 #include "game/race_simulation.h"
 #include "gfx/device.h"
 #include "hud/hud_model.h"
+#include "platform/window.h"
 #include "temp_folder.h"
 
 namespace nfsu::test {
 namespace {
+
+constexpr bool kHidden = false;  // Window: visible
+enum class Key : bool { Up, Down };
+
+void send(Window& window, int key, Key state) {
+    window.inject_key(key, state == Key::Down);
+}
 
 // Mean difference of two pixel rows of a picture, per colour byte.
 double row_difference(const std::string& bmp, int a, int b) {
@@ -84,10 +100,18 @@ NFSU_TEST_DATA(split_screen_players_drive_their_own_cars) {
     check(sim.humans() == 2 && sim.racer_count() == 2, "two humans and no computer opponents");
     const auto at = [&](size_t k) { return sim.racer(k).vehicle->position(); };
     const auto start0 = at(0), start1 = at(1);
-    VehicleControls full;
-    full.throttle = 1;
-    sim.set_player_controls(VehicleControls{}, 0);
-    sim.set_player_controls(full, 1);
+    // Up is bound to the throttle of both, so it belongs to player 2.
+    ControlBindings second = default_second_bindings();
+    second.bind_key(GameAction::Throttle, 0, VK_UP);
+    std::array<std::vector<KeyBinding>, 2> keys = split_screen_keys(default_bindings(), second);
+    Window window("nfsu test split drive", 320, 240, kHidden);
+    send(window, VK_UP, Key::Down);
+    for (size_t p = 0; p < 2; ++p) {
+        PlayerInput input;
+        input.add_source(std::make_unique<KeyboardSource>(window, std::move(keys[p])));
+        input.update();
+        sim.set_player_controls(input.controls(), p);
+    }
     for (int i = 0; i < 30 * 12; ++i) sim.update(1.0f / 30);
     const double moved0 = std::hypot(at(0).x - start0.x, at(0).y - start0.y);
     const double moved1 = std::hypot(at(1).x - start1.x, at(1).y - start1.y);
@@ -96,6 +120,31 @@ NFSU_TEST_DATA(split_screen_players_drive_their_own_cars) {
     // Catch up (0x429b10): the one behind gets more power, the one ahead stays as it is.
     check(sim.racer(0).vehicle->power_scale() > 1 && sim.racer(1).vehicle->power_scale() == 1,
           "catch up helps the player behind");
+}
+
+// Player 2 gets Up for the throttle, the settings go through the text of nfsu.ini as in a restart, then the keys are
+// pressed in a hidden window.
+NFSU_TEST(split_screen_changed_key_belongs_to_player_two) {
+    Settings changed;
+    check(set_binding_key(changed.options, "bind2_throttle", 0, VK_UP), "a key of player 2 can be changed");
+    Settings s;
+    parse_settings(format_settings(changed), s);
+    check(s.options.second_bindings == changed.options.second_bindings && s.options.bindings == default_bindings(),
+          "saved and loaded, the table of player 1 is untouched");
+
+    std::array<std::vector<KeyBinding>, 2> keys = split_screen_keys(s.options.bindings, s.options.second_bindings);
+    Window window("nfsu test split keys", 320, 240, kHidden);
+    PlayerInput players[2];
+    for (size_t p = 0; p < 2; ++p) players[p].add_source(std::make_unique<KeyboardSource>(window, std::move(keys[p])));
+    const auto throttle = [&](int key) {
+        send(window, key, Key::Down);
+        for (PlayerInput& p : players) p.update();
+        send(window, key, Key::Up);
+        return std::pair(players[0].controls().throttle, players[1].controls().throttle);
+    };
+    check(throttle(VK_UP) == std::pair(0.0f, 1.0f), "Up drives player 2 and no longer player 1");
+    check(throttle('W') == std::pair(0.0f, 0.0f), "W is free");
+    check(throttle(VK_NUMPAD8) == std::pair(1.0f, 0.0f), "player 1 keeps the second key");
 }
 
 NFSU_TEST(split_screen_hud_shows_the_map_to_player_one_only) {

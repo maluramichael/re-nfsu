@@ -1,7 +1,7 @@
 #pragma once
 // Belegungstabelle: Spielaktionen und welche Taste bzw. welcher Joystick-Eingang sie auslöst. Reine Daten ohne
 // Fenster und Grafik; game/player_input wertet sie aus, die Optionen (frontend/options_screens) und der Launcher
-// ändern sie, config/settings speichert sie in nfsu.ini (Schlüssel bind_<aktion>).
+// ändern sie, config/settings speichert sie in nfsu.ini (Schlüssel bind_<aktion>, Spieler 2 bind2_<aktion>).
 // Vorbild: DirectInput-8-Aktionstabelle "NFS Underground Game" (Caliko06 docs/re/hud_input.md, Tabelle 0x702c98):
 // je Aktion zwei Tasten. Die Tastennamen sind eigene englische Namen (Annahme: das Spiel nimmt die von Windows).
 #include <array>
@@ -64,6 +64,9 @@ struct ControlBindings {
 
 // Tastatur aus 0x702c98 (DIK-Codes als Win32-Tastencodes), Joystick: eigene Vorgabe (game/player_input.h).
 const ControlBindings& default_bindings();
+// Player 2 in split screen (own choice, the PC original has no second player): W S A D drive, G handbrake, F nitrous,
+// E Q shift, V camera, X look back, T respot. The controller is laid out like the one of player 1.
+const ControlBindings& default_second_bindings();
 
 // Tasten, die man belegen kann. Nicht dabei: Maustasten, Alt, die Windows-Tasten und die Rücktaste (sie verlässt
 // das Rennen und geht im Menü zurück).

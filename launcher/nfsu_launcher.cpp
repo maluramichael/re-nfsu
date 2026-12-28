@@ -315,26 +315,41 @@ void declare_sound(re::launcher::Model& model) {
         });
 }
 
+// Control of the wheel or gamepad input beside the keys of a binding: "joy_throttle", "joy2_throttle" for player 2.
+std::string joystick_control(const std::string& binding_key) {
+    return "joy" + binding_key.substr(4);
+}
+
 // Each action has two keys (captured) and one input of a wheel or gamepad, all three in one key of nfsu.ini.
-void declare_controls(re::launcher::Model& model) {
-    model.add_page("controls", "Controls");
+void declare_controls(re::launcher::Model& model, const char* page, const std::string& prefix) {
     const std::vector<std::string> names = bindable_key_names();
     std::vector<std::pair<std::string, std::string>> actions;  // key, label
     for (const OptionField& f : option_fields())
-        if (!*f.choices) actions.emplace_back(f.key, f.label);
+        if (is_binding_key(f.key) && std::string(f.key).compare(0, prefix.size(), prefix) == 0)
+            actions.emplace_back(f.key, f.label);
     for (const auto& a : actions) {
-        Control& c = game_key(model.add("controls", Kind::Keys, a.first, a.second)).in_group("Keys");
+        Control& c = game_key(model.add(page, Kind::Keys, a.first, a.second)).in_group("Keys");
         c.separator = kSeparator;
         c.max_keys = 2;
         c.key_names = names;
+        c.key_set = page;
         c.with_default(joined_keys(split_binding(engine_default(a.first))));
     }
     for (const auto& a : actions)
-        model.add("controls", Kind::Choice, "joy_" + a.first.substr(5), a.second)
+        model.add(page, Kind::Choice, joystick_control(a.first), a.second)
             .stored("game", "", a.first)
             .in_group("Wheel and gamepad")
             .with_choices(joystick_choices())
             .with_default(split_binding(engine_default(a.first)).joy);
+}
+
+void declare_controls(re::launcher::Model& model) {
+    model.add_page("controls", "Controls");
+    declare_controls(model, "controls", "bind_");
+    model.add_page("controls2", "Player 2");
+    declare_controls(model, "controls2", "bind2_");
+    model.find("bind2_steer_left")
+        ->with_help("Split screen only. A key that player 1 has too belongs to player 2 there.");
 }
 
 // Start switches. Remembered ones go to launcher.ini, one_time_switches() count for the next start only.
@@ -559,16 +574,16 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     if (ref.ini != "game") return ini.get(ref.section, ref.key);
     std::string value = engine_value(ini.text(), ref.key);
     if (control.kind == Kind::Keys) return joined_keys(split_binding(value));
-    if (ref.key.compare(0, 5, "bind_") == 0) return split_binding(value).joy;
+    if (is_binding_key(ref.key)) return split_binding(value).joy;
     return value;
 }
 
 bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
     const std::string& key = control.ini[0].key;
-    if (ini_id == "game" && key.compare(0, 5, "bind_") == 0) {
+    if (ini_id == "game" && is_binding_key(key)) {
         std::vector<std::string> keys = key_list(model.value(key), kSeparator);
         keys.resize(2, "None");
-        return ini.set("", key, keys[0] + kSeparator + keys[1] + kSeparator + model.value("joy_" + key.substr(5)));
+        return ini.set("", key, keys[0] + kSeparator + keys[1] + kSeparator + model.value(joystick_control(key)));
     }
     // The default folder is not remembered, so the launcher follows a new setup.
     if (control.id == "game_dir" && ansi(control.value) == find_game_folder())

@@ -12,15 +12,24 @@ Without the menu: `nfsu.exe -mode race -car PEUGOT -car2 SKYLINE` (also in the l
 
 ## Controls
 
-| | Player 1 | Player 2 |
+| | Player 1 | Player 2, as delivered |
 |---|---|---|
 | Drive | the bindings from the settings | W, A, S, D |
 | Handbrake, nitrous | as bound | G, F |
 | Shift up, down | as bound | E, Q |
 | Camera, look back, respot | as bound | V, X, T |
+| Pause, clutch | as bound | no key |
 | Game controller | the first one, if two are connected | the second one, or the only one |
 
-Keys of player 2 are taken away from the bindings of player 1. They cannot be changed yet. With one controller, player 1 drives with the keyboard. Escape or the pause key of either player pauses.
+Player 2 has bindings of their own, two keys and one controller input per action. They can be changed in three places:
+
+- in the game under OPTIONS, CONTROLLER, "Player 2 Controller Setup", also in the pause menu. The page is the one of player 1 (`PC_keyboard_config.fng`, `PC_joypad_config.fng`), the row is our own. Its text (`0xdf35aab4`) comes from the game files, where the PC version never shows it.
+- in the launcher on the page "Player 2",
+- in the [internal menu](../module-menu.md) (F10) on the tab "Player 2", the first key only.
+
+They are saved as `bind2_*` in `nfsu.ini` and in the options of the player profile, in the form of `bind_*` of player 1.
+
+A key never serves both: in split screen a key bound by both players belongs to player 2, and player 1 has it in all other races. With one controller, player 1 drives with the keyboard. The controller of player 2 follows the bindings of player 2, not those of player 1. Escape or the pause key of either player pauses.
 
 ## What the original code says
 
@@ -49,4 +58,4 @@ Two real controllers at once, and a race played by two people. The tests drive t
 
 ## Tests
 
-`tests/test_split_screen.cpp`: the menu path, two drivers with catch up, the HUD masks, and the real program drawing both views.
+`tests/test_split_screen.cpp`: the menu path, a changed key of player 2 after saving and loading, two drivers with catch up, the HUD masks, and the real program drawing both views.

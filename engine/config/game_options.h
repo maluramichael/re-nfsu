@@ -56,6 +56,7 @@ struct GameOptions {
     bool hud_mirror = false;
     SongList songs;  // EA GAMES TRAX, keys trax_play and kSongsKey
     ControlBindings bindings = default_bindings();
+    ControlBindings second_bindings = default_second_bindings();  // player 2 in split screen, keys bind2_*
     // Taste des internen Menüs (docs/module-menu.md), kein Teil der Belegung des Originals; Vorgabe F10 (0x79).
     ActionBinding menu_key{{0x79, 0}, {}};
 
@@ -75,9 +76,10 @@ struct OptionField {
 const std::vector<OptionField>& option_fields();
 const OptionField* find_option_field(const std::string& key);
 
-// Taste auf Platz slot (0, 1) eines Belegungsschlüssels (bind_*, auch bind_menu). Wie ControlBindings::bind_key: die
-// Taste wird woanders frei; nur die Menütaste lässt sich nicht wegnehmen (false). false auch bei einem Schlüssel
-// ohne Belegung.
+// bind_* of player 1, bind2_* of player 2 and bind_menu.
+bool is_binding_key(const std::string& key);
+// Key in place slot (0, 1) of a binding key. As ControlBindings::bind_key: the key becomes free elsewhere, for the same
+// player; only the key of the menu cannot be taken away (false). Also false for a key that is no binding.
 bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtual_key);
 int binding_key(const GameOptions& o, const std::string& key, int slot);  // 0: frei oder kein Belegungsschlüssel
 

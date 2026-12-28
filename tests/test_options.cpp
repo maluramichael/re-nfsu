@@ -62,6 +62,33 @@ void expect_disabled(FrontEndFlow& flow, const std::string& name) {
         expect_dialog(flow, kFeatureDisabledText, name);
 }
 
+// CONTROLLER, third row: the same page with the bindings of player 2.
+void second_player_controls(FrontEndFlow& flow, const Settings& settings) {
+    const ControlBindings first = settings.options.bindings;
+    check(text_of(flow, "OptionNametext_3") == "Player 2 Controller Setup",
+          "third row: " + text_of(flow, "OptionNametext_3"));
+    press(flow, MenuKey::Down, 2);
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::OptionsControls && text_of(flow, "Throttle_map") == "W" &&
+              text_of(flow, "Throttle_map_2") == "-" && text_of(flow, "Description").find("Player 2") == 0,
+          "the keys of player 2");
+    press(flow, MenuKey::Down, 2);
+    press(flow, MenuKey::Accept);
+    flow.capture_key('I');
+    check(text_of(flow, "Throttle_map") == "I" &&
+              settings.options.second_bindings[GameAction::Throttle].keys[0] == 'I' &&
+              settings.options.bindings == first && flow.take_option_changes().save,
+          "I is the throttle of player 2, player 1 keeps their keys");
+    press(flow, MenuKey::Customize);
+    check(settings.options.second_bindings == default_second_bindings() && settings.options.bindings == first,
+          "defaults of player 2 only");
+    press(flow, MenuKey::Back);
+    press(flow, MenuKey::Up, 2);
+    press(flow, MenuKey::Accept);
+    check(text_of(flow, "Throttle_map") == "Up", "the first row is still player 1");
+    press(flow, MenuKey::Back);
+}
+
 }  // namespace
 
 NFSU_TEST(options_bindings_in_ini) {
@@ -291,6 +318,7 @@ NFSU_TEST_DATA(options_screens_flow) {
           "Knopf 10 lenkt links");
     press(flow, MenuKey::Back);
     check(flow.screen() == Screen::OptionsList && flow.take_option_changes().save, "zurück zu CONTROLLER");
+    second_player_controls(flow, settings);
     press(flow, MenuKey::Back);
 
     // DISPLAY und Grafik.
