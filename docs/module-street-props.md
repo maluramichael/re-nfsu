@@ -68,6 +68,7 @@ All 1240 props of six tracks, thrown at 15 m/s from their places:
 Every push that closes a contact goes through `0x465830`, which starts the sound and the particles.
 
 - **Sound:** the class names one of 17 kinds (`+0xdc`, names at `0x6ef240`), each with one to three samples. Which kind plays what, when a hit is silent and how the strength counts: [module-audio.md, "Street props"](module-audio.md#street-props).
+- **Water drum:** when it comes loose, a second sound starts next to the hit, once per drum (`0x532440`): place 4 of `ROADNOISE_00`, the same sample as for wheels on surface 14. Coming loose sets the mark +0x4c0 (`0x597920`, called at `0x597aea`, only for classes with a release limit, which every water drum has), the sound sets +0x4c8. 0x597920 also starts the emitters of the class. Their lists are empty in the PC version, so there is no water to be seen.
 - **Particles:** the class names its surface (`+0xd4`), a row of the surface table `0x6ef2d0`. It wins over the surface of the car (`0x466350`). Row 5 answers to the impulse, row 6 to the speed along the prop, as for walls.
 - **There are no sparks at a prop.** Wood throws one to three splinters (`XECS_WOOD_WALL`) from 15 m/s along the prop or 4 t*m/s on. Plastic and glass name a group that `GLOBALB.BUN` of the PC version does not have, metal, grates and posts name none.
 
@@ -91,7 +92,6 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - The track is tested in every substep of at most 0.01 s and the prop is pushed out afterwards. The original does it once per frame, at the time of impact.
 - A polygon counts from its front, with 0.2 m of tolerance. The original keeps the side of the first contact (`0x46b070`).
 - The flag "touches something" is the one of the last step. In the original it lives on for 0.3 s after the contact.
-- Missing: the second sound of a water drum (`0x532440`, it plays once per drum; which sample is open).
 
 ## Tests
 
@@ -102,6 +102,6 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - `street_props_hit_each_other`: a bin takes a second one with it, a post holds and slows it.
 - `street_props_air_drag`: the two falls of the table above.
 - `street_props_in_a_race`: props fall in a race, never more than 32 awake.
-- `audio_prop_hit_kinds`, `audio_prop_hit_rules`, `audio_prop_hit_voices`, `audio_prop_hit_strength`: the sample for each kind, when a hit is silent, the five voices, the curves of the bank. `audio_race_mix` plays one prop of each kind.
+- `audio_prop_hit_kinds`, `audio_prop_hit_rules`, `audio_prop_hit_voices`, `audio_prop_hit_strength`, `audio_prop_hit_water`: the sample for each kind, when a hit is silent, the five voices, the curves of the bank, the water of a drum. `audio_race_mix` plays one prop of each kind.
 - `sparks_street_props`: splinters from wood, nothing from the other surfaces.
 - `race_same_everywhere`: four races with props and four without. Without props the hashes are the ones from before this module.

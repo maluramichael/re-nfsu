@@ -118,6 +118,46 @@ NFSU_TEST(audio_prop_hit_voices) {
     check(c.size() == 1 && c[0].channel == LoopChannel::PropHit5, "the player's hit takes the voice of the farthest");
 }
 
+// 0x532440
+NFSU_TEST(audio_prop_hit_water) {
+    const auto water = [](const std::vector<SoundCommand>& commands) {
+        std::vector<SoundCommand> out;
+        for (const SoundCommand& c : commands)
+            if (c.op == SoundOp::Shot && c.sample.bank == Bank::Road && c.sample.slot == 4) out.push_back(c);
+        return out;
+    };
+    PropHitSounds sounds(nullptr, 1);
+    PropHitSound drum = hit_of("WATER_DRUM", 5);
+    drum.speed = 0;
+    check(frame(sounds, {drum}).empty(), "a drum that holds is silent and keeps its water");
+    silence(sounds, 90);
+    drum.speed = 21;
+    std::vector<SoundCommand> c = frame(sounds, {drum});
+    check(starts(c).size() == 1 && water(c).size() == 1, "the first hit: the drum and its water");
+    silence(sounds, 90);
+    c = frame(sounds, {drum});
+    check(starts(c).size() == 1 && water(c).empty(), "the second hit: only the drum");
+    silence(sounds, 90);
+    drum.prop = 6;
+    drum.car_speed = 30;
+    const std::vector<SoundCommand> fast = water(frame(sounds, {drum}));
+    drum.prop = 7;
+    drum.car_speed = 5;
+    const std::vector<SoundCommand> slow = water(frame(sounds, {drum}));
+    check(fast.size() == 1 && slow.size() == 1, "every drum has water of its own");
+    check(std::fabs(slow[0].volume / fast[0].volume - 16000 / 32767.0f) < 0.001f, "a fast car makes it louder");
+
+    PropHitSounds others(nullptr, 1);
+    size_t wet = 0;
+    int prop = 0;
+    for (const char* kind : {"GARBAGE_BAG", "TRAFFIC_CONE", "OIL_DRUM", "SAW_HORSE", "SHOPPING_CART", "ROAD_SIGN_METAL",
+                             "ROAD_SIGN_WOOD", "TRASHCAN", "WOODBOX", "METAL_FENCE", "NONE"}) {
+        wet += water(frame(others, {hit_of(kind, prop++)})).size();
+        silence(others, 90);
+    }
+    check(wet == 0, "no other prop has it");
+}
+
 // The curves of the bank: a hard hit is louder than a weak one, starts at once and sounds deeper.
 NFSU_TEST_DATA(audio_prop_hit_strength) {
     const auto patch = SoundPatch::load(path_join(game_dir, "Sound/IG_GLOBAL/IMPACT_MB.abk"));

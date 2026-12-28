@@ -4,6 +4,8 @@
 
 namespace nfsu::audio {
 
+constexpr float kMphPerMs = 2.237f;  // 0x6cc9f0, the volume curves of the original count in mph
+
 // Angle in the plane from the direction look of the camera at ear, in radians, positive to the left.
 float heard_angle(const Vec3& ear, const Vec3& look, const Vec3& from);
 

@@ -3,11 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
+#include "audio/hearing.h"
+
 namespace nfsu::audio {
 namespace {
 
 constexpr float kFullVolume = 32767;
-constexpr float kMphPerMs = 2.237f;           // 0x6cc9f0
 constexpr float kHoodShare = 8000 / 32768.f;  // the hood camera hears the road through the car (0x52a890)
 constexpr float kGone = 0.5f;                 // m/s, own value: a car at rest makes no road noise
 
