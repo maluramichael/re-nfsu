@@ -130,7 +130,7 @@ NFSU_TEST(light_trails_fade) {
     enum class Lamp { Off, On };
     auto frame = [&](float dt, Lamp lamp_state) {
         if (!device.begin_frame(0xff000000u)) return 0u;
-        check(post.begin_scene_target(0xff000000u), "scene target");
+        check(post.begin_scene_target(0xff000000u, {0, 0, 64, 64}), "scene target");
         post.fade_light_streaks(dt);
         post.draw_into_streaks([&] {
             if (lamp_state != Lamp::On) return;

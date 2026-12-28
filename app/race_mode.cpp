@@ -159,12 +159,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
     // Effekte: Lichter und Auspuffmarker je Auto. Die Straßenlampen zeichnet City (0x544f30 mit Sektionswahl
     // 0x544e90), deshalb hier kein set_track, sonst lägen sie doppelt im Bild.
-    fx::EffectsOptions effects;
-    // ponytail: the post targets cover the whole picture, so split screen runs without motion blur and light trails,
-    // and the enhanced look without its smooth edges and glow. A target per view would bring them.
-    if (split()) effects.motion_blur = effects.light_streaks = false;
     for (size_t p = 0; p < players_; ++p) {
-        views_[p].fx = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir, effects);
+        views_[p].fx = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir);
         views_[p].fx->load_world_emitters(track_id_);
         for (size_t k = 0; k < sim_->racer_count(); ++k) views_[p].fx->add_car(k, sim_->racer(k).car, car_solids[k]);
     }

@@ -10,7 +10,7 @@ Hinweis zu Adressen: Codeadressen stimmen zwischen Abbild und Dekompilat überei
 |---|---|---|
 | `fx/speed_blur.*` | SpeedBlurPass 0x40cd40, Camera::SetCameraMatrix 0x47d070 | Rechnung der Geschwindigkeitsunschärfe ohne D3D |
 | `fx/filter_quad.*` | 0x40d370, 0x40d090, 0x40d6e0 | Vollbild-Vierecke der Filterdurchgänge (Ecken, uv, Versätze) |
-| `fx/post_process.*` | SceneRTCreate 0x40a890, BlurCreateRTs 0x40cb80, RenderFrame 0x40a580 | Szenen-Render-Target, `begin_scene_target`, `apply_speed_blur`, `apply_post`, `release` |
+| `fx/post_process.*` | SceneRTCreate 0x40a890, BlurCreateRTs 0x40cb80, RenderFrame 0x40a580 | Szenen-Render-Target in der Größe der Ansicht (geteiltes Bild: je Spieler eins), `begin_scene_target`, `apply_speed_blur`, `apply_post`, `release` |
 | `fx/particle_defs.*` | Particle_Load 0x402820 | Partikel-Definitionen (Chunk 0x35021) aus `Global/GLOBALB.BUN` |
 | `fx/world_emitters.*` | 0x402820, 0x402bd0, 0x403a60 | the emitters standing in the city, with their on and off rhythm |
 | `fx/particle_system.*` | 0x402d30, 0x403a60, 0x404110, Pools 0x402720 | Partikelsystem: `emit`, `update`, `build` (Ecken für das Zeichnen) |

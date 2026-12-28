@@ -64,6 +64,16 @@ SpeedBlurFrame evaluate_speed_blur(Vec3 view_velocity, float speed, float specia
     return f;
 }
 
+void move_blur_centre(SpeedBlurFrame& frame, float up) {
+    for (std::array<float, 4>* pass : {&frame.pass1, &frame.pass2}) {
+        float& top = (*pass)[1];
+        float& bottom = (*pass)[3];
+        const float shift = up * (top - bottom) * 0.5f;  // half the difference is the part c of the way ahead
+        top -= shift;
+        bottom -= shift;
+    }
+}
+
 SpeedBlurFrame SpeedBlur::update(Vec3 eye, const Mat4& view, float dt, bool special_camera) {
     // Geschwindigkeit wie Camera::SetCameraMatrix 0x47d070: (Position - vorige) / dt, nach einem Schnitt 0.
     // Smooth in view space: road bumps and camera shake change the eye height and the view rotation every

@@ -63,7 +63,7 @@ void Glow::create_levels(const render::Texture& scene) {
     }
 }
 
-void Glow::compose(render::Texture& scene, render::RenderTarget& target) {
+void Glow::compose(render::Texture& scene, render::RenderTarget& target, const render::Viewport& area) {
     if (scene.width() != width_ || scene.height() != height_) create_levels(scene);
     render::RenderTarget& first = *levels_[0].target;
     bright_.run(first, four(&scene), {parameters(kThreshold, 0), four_taps(first, scene, 1.0f)}, FilterBlend::Opaque);
@@ -78,7 +78,8 @@ void Glow::compose(render::Texture& scene, render::RenderTarget& target) {
         taps_.run(larger, four(source), {average(kWiderLevel), four_taps(larger, *source, 0.5f)}, FilterBlend::Add);
     }
     compose_.run(target, {&scene, levels_[0].color.get(), nullptr, nullptr},
-                 {parameters(kStrength, kNoise), four_taps(target, scene, 0.0f)}, FilterBlend::Opaque);
+                 {parameters(kStrength, kNoise), centred(base_filter_quad(), area.width, area.height), area},
+                 FilterBlend::Opaque);
 }
 
 }  // namespace nfsu::fx

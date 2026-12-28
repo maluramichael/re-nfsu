@@ -59,6 +59,10 @@ struct SpeedBlurFrame {
 // speed = |v| vor der Drehung (die Drehung ändert die Länge nicht), special = n nach Schritt 1.
 SpeedBlurFrame evaluate_speed_blur(Vec3 view_velocity, float speed, float special);
 
+// Moves the point the streaks run towards from the middle of the picture up by this share of half its height. Own rule
+// for split screen, whose projection moves the horizon by as much.
+void move_blur_centre(SpeedBlurFrame& frame, float up);
+
 // Schritt 1: n eine Stufe auf die Marke zu.
 float step_special_ramp(float n, bool special_camera);
 

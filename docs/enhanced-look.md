@@ -24,7 +24,7 @@ Direct3D 9 and OpenGL both have it, with shader model 2 on Direct3D 9. The backe
 - fewer than four samples: edges stay hard.
 - no target with 16 bits per channel: no shadows of the headlights, and what is brighter than white is cut off before it glows.
 
-Not tried yet: Windows XP and macOS.
+Not tried yet: Windows XP.
 
 ## Cost
 

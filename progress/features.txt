@@ -14,7 +14,7 @@ Graphics | Direct3D 9 renderer, device reset keeps textures | render_resize,shad
 Graphics | City streaming, sections and scenery | world_track_stream_1001,world_stream_blocks_1001,world_section_selection_1001,world_scenery_lods
 Graphics | Road reflection, headlights, lamp flares | world_reflection_view_rules,world_headlight_projector,world_lamp_flares_1001
 Graphics | Car rendering with car.efx lighting and paint | car_render_sh_single_light,car_render_material_constants,car_render_skin,car_two_paints
-Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_particle_emission,effects_car_skid_smoke
+Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_speed_blur_centre,effects_particle_emission,effects_car_skid_smoke
 Graphics | Smoke and steam emitters of the city, landing effects | effects_world_emitters,effects_landing,effects_landing_from_a_drop
 # NFS-6705
 Graphics | Smokeable street props: knock over, fly and come back | -
@@ -64,7 +64,7 @@ Race | Free run from the menu, without opponents and without an end | free_run_f
 Race | Traffic | traffic_road_networks_all_tracks,traffic_models_assemble,traffic_start_grid,traffic_recycles_around_player,traffic_stops_or_passes_obstacle,traffic_hit_gets_physics,traffic_level_per_race,traffic_race_sim,traffic_drag_race
 Race | Best time of every track, saved per profile and shown in the track selection | records_rules,records_saved_per_profile,records_in_track_selection,records_after_a_race
 Race | Sparks, light trails and damage-free scrapes | sparks_surface_thresholds,sparks_wall_scrape,light_trails_fade
-Race | Split screen for two players | split_screen_menu_takes_a_car_for_each_player,split_screen_players_drive_their_own_cars,split_screen_hud_shows_the_map_to_player_one_only,split_screen_race_draws_both_views
+Race | Split screen for two players | split_screen_menu_takes_a_car_for_each_player,split_screen_players_drive_their_own_cars,split_screen_hud_shows_the_map_to_player_one_only,split_screen_race_draws_both_views,split_screen_views_have_their_own_targets
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 # NFS-6423
 Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks,menu_mouse_race_options

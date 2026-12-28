@@ -7,13 +7,14 @@
 // Alle Durchgänge über fx/filter.efx (hier shaders/filter.*), CullMode NONE, Z aus.
 //
 // Verwendung (Reihenfolge wie RenderFrameMain 0x409580):
-//   post.begin_scene_target(clear);      // statt in den Bildpuffer
+//   post.begin_scene_target(clear, area); // statt in den Bildpuffer
 //   ... Welt zeichnen ...
 //   post.apply_speed_blur(frame);        // 0x40cd40, nur Welt wird unscharf
 //   ... Autos, Partikel, Lichtschein ...
 //   post.apply_post();                   // 0x40a580: Szene -> Bildpuffer
 // Geht ein Render-Target nicht anzulegen, zeichnet alles wie bisher direkt in den Bildpuffer (enabled() false).
-// begin_scene_target makes the targets anew when the back buffer has another size.
+// area is the part of the back buffer the scene belongs to: all of it, or the half of one player in split screen. The
+// targets have its size, begin_scene_target makes them anew when it changes. Two views need a PostProcess each.
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -39,8 +40,8 @@ public:
     PostProcess& operator=(PostProcess&&) = delete;
 
     // Setzt das Szenenziel (mit der Tiefe des Geräts) und löscht es. Legt die Ziele bei Bedarf an
-    // (Größe = aktueller Bildpuffer). false: kein Szenenziel, es wird direkt in den Bildpuffer gezeichnet.
-    bool begin_scene_target(uint32_t clear_argb);
+    // (Größe = area). false: kein Szenenziel, es wird direkt in den Bildpuffer gezeichnet.
+    bool begin_scene_target(uint32_t clear_argb, const render::Viewport& area);
 
     // SpeedBlurPass 0x40cd40 ab "t >= 1/255": Verkleinern, zwei Streifendurchgänge, Überblenden mit
     // BLENDFACTOR ins Szenenziel. Ohne Szenenziel oder bei frame.active == false nichts.
@@ -50,7 +51,8 @@ public:
     void draw_into_streaks(const std::function<void()>& draw_flares);
     void add_light_streaks();
 
-    // 0x40a580: Szenenziel 1:1 (Gewicht 1, ohne Mischen) in den Bildpuffer, danach wieder dorthin zeichnen.
+    // 0x40a580: Szenenziel 1:1 (Gewicht 1, ohne Mischen) in seinen Teil des Bildpuffers, danach wieder dorthin
+    // zeichnen.
     void apply_post();
 
     bool enabled() const { return static_cast<bool>(scene_.target); }
@@ -84,7 +86,8 @@ private:
     gfx::ColorTarget scene_ms_;
     gfx::ColorTarget streak_ms_;
     render::RenderTarget* back_buffer_ = nullptr;  // gemerkt in begin_scene_target
-    int width_ = 0, height_ = 0;
+    render::Viewport area_;                        // of the back buffer, likewise
+    int width_ = 0, height_ = 0;                   // of the targets
     void fade_trail(uint32_t fade) override;
     bool has_scene_target() const override { return enabled(); }
 
