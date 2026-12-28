@@ -385,9 +385,11 @@ NFSU_TEST_DATA(style_race_sim) {
     std::printf("\n");
     check(sum == sim.style().total() && sim.style().total() > 0, "Summe der Posten ist die Stil-Summe");
 
-    // Auf 1001 streift die KI in jedem Abschnitt eine Wand; auf dem Sprint 1102 fährt sie den ersten sauber.
+    // Alone on the sprint 1102 the AI drives the first section without a hit. Opponents would bump into it.
     RaceSetup other = setup;
     other.track_id = 1102;
+    other.opponent_cars.clear();
+    other.traffic_level = 0;
     RaceSimulation sprint(game_dir, other);
     for (int i = 0; i < 60 * 400 && !sprint.style().finished(); ++i) sprint.update(RaceSimulation::kStep);
     check(sprint.style().finished() && sprint.style().points(style_item::kCleanSection) > 0,

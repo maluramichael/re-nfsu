@@ -355,6 +355,7 @@ NFSU_TEST_DATA(audio_engine_opponents) {
     Mixer mixer(44100);
     EngineSounds engines(mixer, game_dir, cars);
     EngineFrame frame;
+    std::vector<int16_t> heard(2 * 735);  // the mixer drops stopped voices only while it renders
     for (int i = 0; i < 5 * 60; ++i) {
         sim.update(kDt);
         const Vehicle& v = *sim.racer(0).vehicle;
@@ -363,6 +364,7 @@ NFSU_TEST_DATA(audio_engine_opponents) {
         camera.eye = v.position() - v.forward() * 6 + Vec3{0, 0, 2};
         app::fill_engine_frame(frame, sim, camera, EngineView::Outside);
         engines.update(frame, kDt);
+        mixer.render(heard.data(), heard.size() / 2);
     }
     check(mixer.voice_count() > 8 && mixer.voice_count() <= 32,
           "opponents: voices of all cars, " + std::to_string(mixer.voice_count()));
