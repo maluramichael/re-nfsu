@@ -56,7 +56,7 @@ void TraxScreen::show(PackagePlayer& player, const LanguageTable& language, cons
     for (int row = 0; row < kRows; ++row) {
         const SongEntry& e = list.entries[size_t(top_ + row)];
         const SongText text = size_t(e.song) < songs_.size() ? songs_[size_t(e.song)] : SongText{};
-        char number[8];
+        char number[12];  // any int fits, gcc checks it
         std::snprintf(number, sizeof(number), "%02d", top_ + row + 1);
         set_named_text(player, row_name("TrackNumber_DATA_0", row), std::string(number));
         set_named_text(player, row_name("ArtistName_DATA_0", row), text.artist);
