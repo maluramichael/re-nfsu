@@ -1,6 +1,8 @@
 #pragma once
 // What the bodies of cars and street props share: limits and damping of RigidBody (Speed.exe 1.4: 0x584cd0, 0x584e30,
 // 0x585410, 0x585810) and the impulse of a contact (Contact::ResolveImpulse 0x46bae0).
+#include <cmath>
+
 #include "core/math.h"
 
 namespace nfsu::rigid {
@@ -17,6 +19,10 @@ inline constexpr float kRestDampAngular = 2.0f;       // 0x6b5b78
 inline constexpr float kMaxSpeed = 200.0f;            // 0x6f0904
 inline constexpr float kMaxSpin = 250.0f;             // 0x6b5b88
 inline constexpr float kVerticalScale = 0.25f;        // 0x6b7268, upward part on a car from a prop at a wall
+
+inline float length(Vec3 v) {
+    return std::sqrt(dot(v, v));
+}
 
 // The larger value of the two bodies counts (0x46bae0).
 struct ContactMaterial {

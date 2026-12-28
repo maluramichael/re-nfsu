@@ -18,10 +18,6 @@ constexpr float kStillSpeed = 0.8f, kStillDelay = 0.1f;
 constexpr float kDrag = 0.01f, kMaxForce = 1200.0f;  // 0x6ef288, 0x6b5b44
 constexpr float kLostDepth = 100.0f;  // own: ends a fall beside the track, the original has no end for it
 
-float length(Vec3 v) {
-    return std::sqrt(dot(v, v));
-}
-
 Vec3 row(const Mat4& m, int r) {
     return {m.m[r][0], m.m[r][1], m.m[r][2]};
 }

@@ -8,6 +8,9 @@
 #include "physics/vehicle.h"
 
 namespace nfsu {
+
+using rigid::length;
+
 namespace {
 
 // Impulse on the car, zero while the two move apart. The prop counts with prop_term and prop_inv, 0 for a post.
@@ -33,10 +36,6 @@ BodyContact prop_contact(const PropImpulse& before, BodyContact contact, uint32_
 rigid::ContactMaterial against_car(rigid::ContactMaterial prop) {
     return {std::max(prop.restitution, rigid::kCarMaterial.restitution),
             std::max(prop.friction, rigid::kCarMaterial.friction)};
-}
-
-float length(Vec3 v) {
-    return std::sqrt(dot(v, v));
 }
 
 }  // namespace

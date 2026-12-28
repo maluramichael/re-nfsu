@@ -1,0 +1,205 @@
+// Contacts of a car with walls and other cars. Speed.exe 1.4, against street props: vehicle_props.cpp.
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
+
+#include "physics/rigid_body.h"
+#include "physics/vehicle.h"
+
+// Impulse as Contact::ResolveImpulse 0x46bae0 with the values of CarCollisionBody:
+//   restitution max(0.1, 0.1) (vtable+0x6c, 0x466900 -> 0x6cc7b8), j = -(1 + e) vn / sum of the terms of both bodies
+//   1/m + n·((I⁻¹(r×n))×r) (CarCollisionBody 0x46a080: 1/m at most 1/1.85 (0x6b727c), 0x46a0c0: I⁻¹ times 0.4
+//   (0x6b7280); track polygon 0), at least 0.3 / largest 1/m (0x70009c). Friction max(0.3, 0.3) (0x466910 ->
+//   0x6cc7b4) times j against the sliding, in proportion below 1 m/s (0x7000a8), none below 1e-5 (0x6ccb7c).
+//   Against a track polygon the whole impulse counts, the factor 0x6b7268 is for a prop at a wall only
+//   (vehicle_props.cpp, docs/module-dynamics.md).
+//   Not rebuilt: friction 0.1 (0x46c09b), scraping along a track polygon (0x46c620).
+namespace nfsu {
+
+using namespace rigid;
+
+namespace {
+
+constexpr float kMinMass = 1.85f;       // 0x6b727c
+constexpr float kInertiaScale = 0.4f;   // 0x6b7280 (1.0 after a crash, car+0x38 == 1)
+constexpr float kWallThickness = 1.0f;  // 0x6b7270, depth of the body of a wall polygon
+constexpr float kCrashImpulse = 30.0f;  // 0x6b72bc (0x465d00)
+
+}  // namespace
+
+float Vehicle::collision_inv_mass() const {
+    return std::min(body_.inv_mass, 1.0f / kMinMass);
+}
+
+float Vehicle::collision_inertia_scale() const {
+    return reset_state_ == 1 ? 1.0f : kInertiaScale;  // 0x6b7280: 1.0 after an impact (car+0x38 == 1)
+}
+
+float Vehicle::collision_term(Vec3 r, Vec3 n) const {
+    return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * collision_inertia_scale(), r));
+}
+
+// CarCollisionBody::ApplyImpulse 0x46a260: impulse times min(1, (1/1.85) / (1/m)), then RigidBody 0x584f60: impulse
+// limited to 1000, angular impulse r × J limited to 10 and times 0.4 (1.0 after a crash).
+void Vehicle::apply_collision_impulse(Vec3 r, Vec3 impulse) {
+    impulse = impulse * (collision_inv_mass() / body_.inv_mass);
+    const float il = length(impulse);
+    hits_.add({to_body(body_.pos + r - position()), il});
+    if (il > kImpulseClamp) impulse = impulse * (kImpulseClamp / il);
+    Vec3 ang = cross(r, impulse);
+    const float al = length(ang);
+    if (al > kAngularImpulseClamp) ang = ang * (kAngularImpulseClamp / al);
+    body_.momentum = body_.momentum + impulse;
+    body_.ang_momentum = body_.ang_momentum + ang * collision_inertia_scale();
+    body_.vel = body_.momentum * body_.inv_mass;
+    body_.omega = omega_from(body_.ang_momentum);
+}
+
+void Vehicle::shift_horizontal(Vec3 d) {
+    d.z = 0;
+    body_.pos = body_.pos + d;
+    for (Wheel& w : w_) {
+        w.hub = w.hub + d;
+        w.contact = w.contact + d;
+    }
+}
+
+Vec3 Vehicle::to_body(Vec3 w) const {
+    return {dot(w, body_.axis[0]), dot(w, body_.axis[1]), dot(w, body_.axis[2])};
+}
+
+bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, WallContact& out) const {
+    // A wall counts from the front only: the sphere test 0x467390 reports "apart" while the car's centre of mass is
+    // behind the face, so its bodies never get to the distance test. Without this a car hits the far side of a pillar.
+    if (dot(face_normal, body_.pos - corners[0]) <= 0) return false;
+    std::array<Vec3, 4> local{};
+    for (int i = 0; i < count; ++i) local[static_cast<size_t>(i)] = to_body(corners[i] - body_.pos);
+    const Vec3 n = to_body(face_normal);
+    const ConvexHull slab = ConvexHull::slab(local.data(), count, n, kWallThickness);
+    HullPush push;
+    if (!hull_overlap(*hull_, slab, to_body({0, 0, 1}), push)) return false;
+
+    // Where the impulse acts: the points of the car that are furthest in the wall. A wall end or a post may stick
+    // into the side of the car, then those points lie outside the wall and the part of its face inside the car counts.
+    float least = 1e9f;
+    for (const Vec3& p : hull_->points) least = std::min(least, dot(p, push.dir));
+    Vec3 point;
+    int found = 0;
+    for (const Vec3& p : hull_->points)
+        if (dot(p, push.dir) < least + 0.02f) point = point + p, ++found;
+    point = point * (1.0f / static_cast<float>(found));
+    if (!slab.contains(point - n * dot(point - local[0], n), 0.05f)) {
+        const std::vector<Vec3> inside = clip_to_hull({local.begin(), local.begin() + count}, *hull_);
+        if (!inside.empty()) {
+            point = {};
+            for (const Vec3& p : inside) point = point + p;
+            point = point * (1.0f / static_cast<float>(inside.size()));
+        }
+    }
+    out.depth = push.depth;
+    to_world(push.dir, out.normal);
+    to_world(point, out.point);
+    return true;
+}
+
+// Wall: push out horizontally, then the impulse against a track polygon (mass 0) at the contact point.
+float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, uint32_t prop_surface) {
+    Vec3 n = {normal.x, normal.y, 0};
+    const float len = length(n);
+    if (len < 0.1f || depth <= 0) return 0;
+    last_collision_time_ = double(time_);  // CarCollisionBody+0x14c
+    ++collision_contacts_;                 // [car+0x3c]+0x1c (CollisionBodyWitness 0x467220)
+    n = n * (1 / len);
+    shift_horizontal(n * depth);
+    Vec3 r;
+    if (point) {
+        r = *point;
+    } else {
+        const Vec3 dir = to_body(n);
+        float least = 1e9f;
+        for (const Vec3& p : hull_->points) least = std::min(least, dot(p, dir));
+        Vec3 sum;
+        int count = 0;
+        for (const Vec3& p : hull_->points)
+            if (dot(p, dir) < least + 0.05f) sum = sum + p, ++count;
+        to_world(sum * (1.0f / static_cast<float>(count)), r);
+    }
+    const Vec3 vp = body_.vel + cross(body_.omega, r);
+    const float vn = dot(vp, n);
+    float j = 0;
+    if (vn < 0) {
+        const Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, kCarMaterial);
+        j = length(impulse);
+        BodyContact contact;
+        contact.point = body_.pos + r;
+        contact.velocity = body_.vel;
+        contact.impulse = j;
+        contact.sliding = length(vp - n * vn);
+        contact.prop_surface = prop_surface;
+        contacts_.add(contact);
+        apply_collision_impulse(r, impulse);
+    }
+    refresh_state();
+    return j;
+}
+
+// Car against car: the hulls of both (hull_overlap), each moved half the way apart, contact point = mean of the
+// vertices inside the other body. The impulse between two CarCollisionBody is the one above.
+bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
+    if (impulse_out) *impulse_out = 0;
+    const Vec3 apart = b.body_.pos - a.body_.pos;
+    const float reach = a.hull_->radius + b.hull_->radius;
+    if (dot(apart, apart) > reach * reach) return false;
+    // b seen from a's body axes
+    const Vec3 axes[3] = {a.to_body(b.body_.axis[0]), a.to_body(b.body_.axis[1]), a.to_body(b.body_.axis[2])};
+    const ConvexHull other = b.hull_->placed(axes, a.to_body(apart));
+    HullPush push;
+    if (!hull_overlap(*a.hull_, other, a.to_body({0, 0, 1}), push)) return false;
+    Vec3 n;
+    a.to_world(push.dir, n);  // from b to a
+    n.z = 0;
+    n = normalize(n);
+
+    a.last_collision_time_ = double(a.time_);
+    b.last_collision_time_ = double(b.time_);
+    ++a.collision_contacts_;  // [car+0x3c]+0x1c
+    ++b.collision_contacts_;
+    Vec3 point;
+    a.to_world(contact_point(*a.hull_, other, push.dir), point);
+    point = point + a.body_.pos;
+
+    a.shift_horizontal(n * (push.depth * 0.5f));
+    b.shift_horizontal(n * (-push.depth * 0.5f));
+    const Vec3 ra = point - a.body_.pos, rb = point - b.body_.pos;
+    const Vec3 vrel = (a.body_.vel + cross(a.body_.omega, ra)) - (b.body_.vel + cross(b.body_.omega, rb));
+    const float vn = dot(vrel, n);
+    float hit = 0;
+    if (vn < 0) {
+        const float denom = a.collision_term(ra, n) + b.collision_term(rb, n);
+        const float max_inv = std::max(a.collision_inv_mass(), b.collision_inv_mass());
+        const Vec3 impulse = contact_impulse(n, vrel, {denom, max_inv}, kCarMaterial);
+        hit = length(impulse);
+        if (impulse_out) *impulse_out = hit;
+        BodyContact contact;
+        contact.point = point;
+        contact.velocity = length(a.body_.vel) >= length(b.body_.vel) ? a.body_.vel : b.body_.vel;
+        contact.impulse = hit;
+        contact.sliding = length(vrel - n * vn);
+        contact.with_car = true;
+        a.contacts_.add(contact);
+        // 0x46bae0 calls 0x465830 -> 0x465d00 (0x46c3ee) before it applies the impulse (0x46c5d2), so the crashing
+        // hit already turns the cars with the factor of state 1.
+        if (hit >= kCrashImpulse) {
+            if (a.reset_state_ == 0) a.reset_state_ = 1;
+            if (b.reset_state_ == 0) b.reset_state_ = 1;
+        }
+        a.apply_collision_impulse(ra, impulse);
+        b.apply_collision_impulse(rb, impulse * -1.0f);
+    }
+    a.refresh_state();
+    b.refresh_state();
+    return true;
+}
+
+}  // namespace nfsu
