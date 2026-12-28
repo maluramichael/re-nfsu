@@ -1,6 +1,7 @@
 #include "config/game_folder.h"
 
 #include <cstdlib>
+#include <cstring>
 
 #include "core/file.h"
 
@@ -49,11 +50,18 @@ GameFolderCheck check_game_folder(const std::string& dir) {
 std::string read_registry_string(HKEY root, const char* key, const char* value) {
     HKEY k;
     if (RegOpenKeyExA(root, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return "";
-    char buf[MAX_PATH + 1] = {};  // RegQueryValueExA ergänzt keine abschließende 0
-    DWORD size = MAX_PATH, type = 0;
-    const LONG r = RegQueryValueExA(k, value, nullptr, &type, reinterpret_cast<BYTE*>(buf), &size);
+    // First the size: a path fits into MAX_PATH, a command line such as UninstallString may not.
+    DWORD size = 0, type = 0;
+    std::string text;
+    LONG r = RegQueryValueExA(k, value, nullptr, &type, nullptr, &size);
+    if (r == ERROR_SUCCESS && type == REG_SZ) {
+        text.resize(size);
+        r = RegQueryValueExA(k, value, nullptr, &type, reinterpret_cast<BYTE*>(text.data()), &size);
+    }
     RegCloseKey(k);
-    return r == ERROR_SUCCESS && type == REG_SZ ? std::string(buf) : std::string();
+    if (r != ERROR_SUCCESS || type != REG_SZ) return "";
+    text.resize(std::strlen(text.c_str()));  // the stored value may or may not include the closing 0
+    return text;
 }
 #endif
 
