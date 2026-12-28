@@ -16,6 +16,7 @@
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "hit_sound_input.h"
 #include "net_play.h"
 #include "platform/os.h"
 #include "platform/window.h"
@@ -574,11 +575,9 @@ void RaceSession::update(float dt) {
     for (size_t p = 0; p < players_; ++p) views_[p].controls = views_[p].input.controls();
     const float game_dt = step_race(dt);
     update_feedback(game_dt);
-    float car_impact = 0;  // of the first player, for the sound
     for (size_t p = 0; p < players_; ++p) {
         const float impact = sim_->take_player_impact(p);
         if (impact > 0) views_[p].chase->notify_vehicle_impact(impact);  // 0x465d00
-        if (p == 0) car_impact = impact;
     }
     clock_ += game_dt;
     if (!net_race_) log_events();
@@ -609,7 +608,8 @@ void RaceSession::update(float dt) {
     }
     update_damage();
 
-    fill_sound_input(sound_, *sim_, car_impact);
+    fill_sound_input(sound_, *sim_);
+    fill_world_hits(sound_, *sim_, contacts);
     const audio::EngineView view =
         views_[0].chase->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
     fill_engine_frame(engines_, *sim_, views_[0].chase->camera_view(), view);

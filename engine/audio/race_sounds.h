@@ -22,6 +22,7 @@
 #include "audio/tunnel_rush.h"
 #include "audio/turbo_sound.h"
 #include "audio/wind_noise.h"
+#include "audio/world_hit_sounds.h"
 
 namespace nfsu::audio {
 
@@ -69,7 +70,7 @@ private:
               std::vector<SoundCommand>& out);
     void shot(SampleRef sample, float volume, std::vector<SoundCommand>& out) const;
     void tyres(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
-    void collisions(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
+    void scrape(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
 
     std::array<Loop, kLoopChannels> loops_{};
     bool first_ = true;
@@ -78,7 +79,6 @@ private:
     float side_for_ = 0;  // Sekunden Querschlupf am Stück
     float spin_for_ = 0;
     float wall_hold_ = 0;  // Rest, in dem die Wandberührung noch gilt
-    float impact_cooldown_ = 0;
     RoadNoise road_;
     TurboSound turbo_;
     ExhaustPops pops_;
@@ -88,6 +88,7 @@ private:
     WindNoise wind_;
     TunnelRush tunnel_;
     PropHitSounds props_;
+    WorldHitSounds hits_;
 };
 
 }  // namespace nfsu::audio

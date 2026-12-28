@@ -13,10 +13,7 @@ constexpr float kSideGain = 1.21f, kSideMax = 9.0f;
 constexpr float kSkidDelay = 0.15f;
 constexpr float kSkidDeadZone = 2.0f;  // m/s, darunter still (eigener Wert)
 constexpr float kSkidVolume = 0.35f;
-// Stöße (eigene Werte, t*m/s): ab kImpactMin hörbar, ab kImpactMedium und kImpactHeavy die nächste Probe.
-constexpr float kImpactMin = 2.0f, kImpactMedium = 6.0f, kImpactHeavy = 14.0f;
-constexpr float kImpactRepeat = 0.25f;  // s Pause zwischen zwei Stößen
-constexpr float kWallHold = 0.15f;      // s, die eine Berührung nachwirkt (die Kontaktsuche meldet lückenhaft)
+constexpr float kWallHold = 0.15f;  // s, die eine Berührung nachwirkt (die Kontaktsuche meldet lückenhaft)
 
 constexpr float kAudible = 0.01f;
 constexpr float kAttack = 8.0f, kRelease = 6.0f;  // Lautstärkeänderung je Sekunde
@@ -28,14 +25,6 @@ bool loose(int surface) {
 float skid_level(float slip, float gain, float max) {
     const float full = max / gain;
     return std::clamp((std::fabs(slip) - kSkidDeadZone) / (full - kSkidDeadZone), 0.0f, 1.0f);
-}
-
-// Samples of IMPACT_WORLD: the original takes 0..2, 5..8 or 9..11 in turn by the side of the car that was hit
-// (0x531f60, 0x531d10). Here by strength (assumption).
-constexpr uint8_t kWallSlot = kWorldImpactSlot, kCarSlot = kWorldImpactSlot + 5;
-
-uint8_t impact_slot(float impulse, uint8_t first) {
-    return static_cast<uint8_t>(first + (impulse >= kImpactHeavy ? 2 : impulse >= kImpactMedium ? 1 : 0));
 }
 
 }  // namespace
@@ -69,7 +58,8 @@ RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector
       suspension_(rules.world_impact, seed + 4),
       objects_(spheres, seed + 5),
       wind_(spheres, rules.wind, seed + 7),
-      props_(rules.street_props, seed + 6) {}
+      props_(rules.street_props, seed + 6),
+      hits_(rules.world_impact, seed + 8) {}
 
 void RaceSounds::loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
                       std::vector<SoundCommand>& out) {
@@ -114,24 +104,10 @@ void RaceSounds::tyres(const RaceSoundInput& in, float dt, std::vector<SoundComm
     loop(LoopChannel::SkidSpin, {Bank::Skid, 2}, spin_target, 0.95f + 0.1f * spin, dt, out);
 }
 
-void RaceSounds::collisions(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
-    impact_cooldown_ = (std::max)(0.0f, impact_cooldown_ - dt);
-    const bool touching_before = wall_hold_ > 0;
+void RaceSounds::scrape(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
     wall_hold_ = in.wall_contact ? kWallHold : (std::max)(0.0f, wall_hold_ - dt);
-    if (impact_cooldown_ <= 0) {
-        // Beim Schleifen entlang der Wand kommen kleine Stöße in jedem Schritt: nur ein harter zählt dann neu.
-        const bool wall = in.wall_impact >= (touching_before ? kImpactMedium : kImpactMin);
-        const bool car = in.car_impact >= kImpactMin;
-        const float j = (std::max)(wall ? in.wall_impact : 0.0f, car ? in.car_impact : 0.0f);
-        if (wall || car) {
-            const bool from_car = car && in.car_impact >= (wall ? in.wall_impact : 0.0f);
-            shot({Bank::Impact, impact_slot(j, from_car ? kCarSlot : kWallSlot)}, (std::min)(0.65f, 0.25f + j / 40.0f),
-                 out);
-            impact_cooldown_ = kImpactRepeat;
-        }
-    }
-    const float scrape = wall_hold_ > 0 && in.speed > 3.0f ? 0.4f * (std::min)(1.0f, in.speed / 30.0f) : 0.0f;
-    loop(LoopChannel::Scrape, {Bank::Scrape, 1}, scrape, 1.0f, dt, out);
+    const float volume = wall_hold_ > 0 && in.speed > 3.0f ? 0.4f * (std::min)(1.0f, in.speed / 30.0f) : 0.0f;
+    loop(LoopChannel::Scrape, {Bank::Scrape, 1}, volume, 1.0f, dt, out);
 }
 
 std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt) {
@@ -153,6 +129,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
         wind_.mute(out);
         tunnel_.mute(out);
         props_.mute(out);
+        hits_.mute(out);
         return out;
     }
     if (in.countdown > 0) shot(menu_sample(MenuSound::Up), 0.6f, out);  // Annahme, siehe Doku
@@ -170,7 +147,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     loop(LoopChannel::Nitrous, {Bank::Nitrous, 1}, in.nitrous ? 0.4f : 0.0f, 1.0f, dt, out);
 
     tyres(in, dt, out);
-    collisions(in, dt, out);
+    scrape(in, dt, out);
 
     road_.update(in, out);
     turbo_.update(in, dt, out);
@@ -181,6 +158,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     wind_.update(in, dt, out);
     tunnel_.update(in, dt, out);
     props_.update(in, dt, out);
+    hits_.update(in, dt, out);
     return out;
 }
 

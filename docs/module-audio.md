@@ -34,6 +34,7 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/engine_sound.h` | `EngineSound` (one car, no device), `EngineSounds(mixer, game_dir, cars)`: `update(EngineFrame, dt)`; `engine_distance_volume`, `engine_doppler`, `choose_engine_banks` |
 | `audio/sound_commands.h` | What the race sounds take and give: `RaceSoundInput`, `SoundCommand`, `Bank`, `LoopChannel` |
 | `audio/road_noise.h`, `turbo_sound.h`, `exhaust_pops.h`, `traffic_sounds.h` | One class per sound, each `update(in, ..., commands)`; held by `RaceSounds` |
+| `audio/world_hit_sounds.h`, `impact_tone.h`, `hit_voices.h` | `WorldHitSounds::update(in, dt, commands)`: hits on walls and cars; how a hit sounds by the program of its bank; which of a few voices it gets |
 | `audio/ambience.h` | `Ambience(mixer, banks, table, track, seed)`: `update(in, dt)`; `AmbienceTable::parse`, `ambience_track` |
 | `audio/sound_random.h` | `SoundRandom`, `UnheardPicker` (also for the speech) |
 | `audio/sfx_player.h` | `SfxPlayer(mixer, BankPaths)`: führt die Befehle aus, lädt und merkt sich die Proben |
@@ -174,7 +175,7 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 | Menü | FE_COMMON, Probe 0 hoch, 1 runter, 2 links, 3 rechts, 4 Auswahl, 5 zurück, 10 Meldungsfenster (`FEScreenSound_MapEventDefault` 0x4ccd20, `PlayUISoundFX` 0x51c770, Ereignisnamen `FE_SOUND_*` 0x6f8a48); Probe k auf Platz k + 1 (Probenliste) | Lautstärke 0.8; Bildschirme mit eigener Tonzeile (Garage, Karte) klingen wie die übrigen |
 | Reifen | Bänke `SKID_PAV` und `SKIDS_DRIFT`, je Reifenstufe, ab Stufe 2 die "2" (Namenstabelle 0x6f7f88); Verstärkung und Obergrenze des Schlupfs längs 1.81/11, quer 1.21/9, Anlaufzeit 0,15 s (`GenerateSkidNoise` 0x52d010); Beläge 8 und 9 sind Feldweg (Partikel `XETT_DIRTRD_DR` in der Tabelle 0x6ef2f0) | die Driftbänke gehören zum Driftrennen; Platz 1 quer, 2 längs; Totzone 2 m/s; Lautstärke wächst mit der Wurzel; auf Feldweg still |
 | Fahrtwind | Bank `WIND_00` | nichts, siehe [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind) |
-| Stöße | Bank `IMPACT` with two classes: places 1..29 belong to `IMPACT_SMOKABLE`, the street props, 30..42 to `IMPACT_WORLD` (class list of the bank) | wall place 30..32, car 35..37 by strength 6 and 14 t*m/s, threshold 2, pause 0.25 s. The original picks them in turn by the side of the car that was hit (0x531f60, 0x531d10) |
+| Hits on walls and cars | Bank `IMPACT`, class `IMPACT_WORLD`, places 35 to 38 and 39 to 41 | see [Hits on walls and cars](#hits-on-walls-and-cars) |
 | Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s |
 | Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0) | Platz 1 Schleife, 3 Zünden, 2 Ende |
 | Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1; Lautstärke 0.4 |
@@ -355,6 +356,41 @@ Assumptions:
 - Own values: level of the wind (0.6), of landing and bottoming out (0.7), next to the engines and hits of our mixer.
 
 Tests (`tests/test_place_sounds.cpp`): `audio_landing`, `audio_bottom_out`, `audio_tunnel_place`, `audio_tunnel_rush`, `audio_tunnel_reflection` (real bank, mixed offline), `audio_passing_objects`, `audio_wind_noise`, `audio_places_paused`, `audio_places_on_track`, `audio_places_from_race`. `audio_race_mix` names each of these sounds with its trigger. The programs of the banks (`tests/test_sound_modules.cpp`): `audio_patch_nodes`, `audio_patch_flag`, `audio_patch_first_parameter`, `audio_patch_refused` on made-up modules, `audio_wind_samples`, `audio_wind_gusts`, `audio_impact_strength`, `audio_wind_and_impact_damaged` with the player's banks.
+
+### Hits on walls and cars
+
+NFS-6935. Code: `audio/world_hit_sounds`, filled by `app/hit_sound_input` from the contacts the simulation already collects for the sparks. Addresses are from Speed.exe 1.4 (US).
+
+A contact (0x465830) gets one of three classes of sound by the two bodies in it (0x530100): street prop, car against car, everything else (wall). It starts its sound with the first impulse (0x531350).
+
+**The sample depends on the side of the car, not on the strength.** Samples are taken in turn, the counter moves on before it plays.
+
+| Hit | Samples | Places | Volume (0x6f4f08) | Full strength at |
+|---|---|---|---|---|
+| wall, nose or tail | 9 to 11 | 39 to 41 | 32767 | 51 t*m/s |
+| wall, side | 5 to 8 | 35 to 38 | 22000 | 39 t*m/s |
+| car, nose or tail | 9 to 11 | 39 to 41 | 32767 | 36 t*m/s |
+| car, side | 5 to 8 | 35 to 38 | 22500 | 3 t*m/s |
+
+- **Which side, wall** (0x531dd0, sample 0x531f60): the angle between the car's forward direction and the impulse. A cosine above 0.707 is nose or tail.
+- **Which side, car** (0x531ac0, sample 0x531d10): a hit on the side needs two cars that point the same or the opposite way (cosine above 0.707) and a contact that is not in front of or behind both of them (cosine 0.8 from the centre of a car).
+- **Strength** (0x530f80): the impulse divided by the last column, 0 to 1, handed to the program of the bank as 0 to 127. The last column is 3 (0x6b642c, 0x6b644c) times a factor per side (0x6b6450). Volume and pitch follow from the program, see [Hits](#springs-tunnels-passing-objects-wind).
+- **There is no threshold.** A weak hit is only quiet.
+- **Repeats**: a contact sounds once and ends 0.3 s after its last impulse (0x530a50, 0x7000d8). A new contact with a wall is silent while the car still rubs along one with nearly the same direction (cosine above 0.8, 0x531ff0).
+- **Distance**: full up to 10 m, silent at 80 m in front and at 30 m beside and behind (0x6f47a0). Hits of opponents and traffic are heard too.
+- **Voices**: five (0x6f7e94). The player's own hits come first, then the nearest (0x52fb60).
+
+The original also knows hits on the roof (samples 5 to 8) and on the ground (samples 0 to 2, 0x531f60). Our walls push sideways only, so they do not occur here.
+
+Assumptions and own values:
+
+- The simulation does not name the cars of a contact. The nearest ones to its point are taken.
+- The direction at a wall comes from the wall polygon nearest to the point, with the friction of the contact formula.
+- In the original every wall polygon is a body of its own. Here two hits of a car are the same wall when their directions are within the 0.8 above, for nose hits too. The latest hit counts, so a wall that bends stays one wall.
+- The five voices are shared with the street props in the original, here each has five.
+- A sound counts as sounding for 1 s; level 0.7 in our mixer.
+
+Tests (`tests/test_world_hit_sounds.cpp`): `audio_world_hit_contacts`, `audio_world_hit_volume`, `audio_world_hit_voices`, `audio_world_hit_sides`, and with the player's files `audio_world_hit_bank` and `audio_world_hit_from_race`.
 
 ## Ambience
 

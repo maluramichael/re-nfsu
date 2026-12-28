@@ -15,10 +15,6 @@ enum class Bank : uint8_t { Common, Shift, Skid, Wind, Impact, Scrape, Nitrous, 
 constexpr int kBankCount = 11;
 using BankPaths = std::array<std::string, kBankCount>;  // Index = Bank, leer = keine
 
-// Place in Bank::Impact of sample 0 of IMPACT_WORLD: hits on walls, cars and the ground. The 29 places before it belong
-// to IMPACT_SMOKABLE, the street props (sample lists in the module of IMPACT_MB.abk).
-constexpr uint8_t kWorldImpactSlot = 30;
-
 struct SampleRef {
     Bank bank = Bank::Common;
     uint8_t slot = 1;  // Platz in der BNKl-Bank, ab 1
@@ -52,8 +48,13 @@ enum class LoopChannel : uint8_t {
     PropHit3,
     PropHit4,
     PropHit5,
+    WorldHit1,
+    WorldHit2,
+    WorldHit3,
+    WorldHit4,
+    WorldHit5,
 };
-constexpr int kLoopChannels = 26;
+constexpr int kLoopChannels = 31;
 
 enum class SoundOp : uint8_t {
     Shot,   // play sample once, without a channel
@@ -98,15 +99,28 @@ struct PropHitSound {
     bool by_player = false;
 };
 
+// Where a car is hit: its nose or tail, or its side.
+enum class HitPart : uint8_t { End, Side };
+
+// A car pushes against a wall or another car.
+struct WorldHitSound {
+    static constexpr int kWall = -1;
+
+    int car = 0, other = kWall;  // together the contact: it sounds once
+    Vec3 position;
+    Vec3 direction;     // of the impulse, length 1. Only for a wall: tells one from the next
+    float impulse = 0;  // t*m/s
+    HitPart part = HitPart::End;
+    bool by_player = false;
+};
+
 // Stand eines Bilds. Die Ereignisfelder (countdown, go, Stöße) gelten genau für dieses Bild.
 struct RaceSoundInput {
     float speed = 0;  // m/s
     std::array<WheelSound, 4> wheels{};
     bool shifting = false;
     bool nitrous = false;
-    float wall_impact = 0;  // größter Stoß gegen eine Wand (Vehicle::resolve_contact), t*m/s
     bool wall_contact = false;
-    float car_impact = 0;  // größter Stoß gegen ein Auto (Vehicle::collide)
     // Impulses of the bump stops since the start (Vehicle::bottom_out_total), and from which impulse per frame the
     // ground under the car is heard and when it is at its loudest.
     float bottom_out_total = 0;
@@ -126,6 +140,7 @@ struct RaceSoundInput {
     TunnelPlace tunnel;
     std::vector<StreetCar> traffic;  // the same car keeps its place, one out of sight is far away
     std::vector<PropHitSound> prop_hits;
+    std::vector<WorldHitSound> world_hits;
 };
 
 }  // namespace nfsu::audio

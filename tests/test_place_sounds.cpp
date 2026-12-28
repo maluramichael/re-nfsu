@@ -280,7 +280,7 @@ NFSU_TEST_DATA(audio_places_from_race) {
     for (size_t k = 0; k < kFrames; ++k) {
         sim.update(kDt);
         RaceSoundInput in;
-        app::fill_sound_input(in, sim, 0);
+        app::fill_sound_input(in, sim);
         EngineFrame engines;
         app::fill_engine_frame(engines, sim, {}, EngineView::Outside);
         engines.look = sim.racer(0).vehicle->forward();

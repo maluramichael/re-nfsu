@@ -47,6 +47,17 @@ double rms(const std::vector<int16_t>& s, double from, double to) {
     return std::sqrt(sum / double(b - a));
 }
 
+// The player hits a wall (other = kWall) or a car.
+WorldHitSound world_hit(int other, float impulse, HitPart part) {
+    WorldHitSound hit;
+    hit.other = other;
+    hit.direction = {-1, 0, 0};
+    hit.impulse = impulse;
+    hit.part = part;
+    hit.by_player = true;
+    return hit;
+}
+
 // Start line, launch, shifting, nitrous, skid, wall, car.
 void script_driving(RaceSoundInput& in, int frame, float t) {
     in.speed = t < 3 ? 0.0f : (std::min)(70.0f, (t - 3) * 14);
@@ -59,9 +70,9 @@ void script_driving(RaceSoundInput& in, int frame, float t) {
     in.shifting = t >= 5 && t < 5.2f;
     in.nitrous = t >= 6 && t < 7.5f;
     if (t >= 8 && t < 9) in.wheels[0].slip_side = 7;
-    if (frame == 570) in.wall_impact = 18;
+    if (frame == 570) in.world_hits.push_back(world_hit(WorldHitSound::kWall, 18, HitPart::End));
     in.wall_contact = t >= 9.5f && t < 10.5f;
-    if (frame == 660) in.car_impact = 9;
+    if (frame == 630) in.world_hits.push_back(world_hit(1, 2, HitPart::Side));
 }
 
 // A jump, a hit on the bump stops, a street with a lamp post, a pillar and a crossing, a tunnel.
@@ -225,6 +236,8 @@ constexpr Expected kExpected[] = {
     {"exhaust pop: throttle closed at high engine speed", Bank::Exhaust, 1, 5, 13.2f, 15},
     {"horn: a car comes towards the player", Bank::Street, 6, 7, 16.8f, 17.6f},
     {"rush: a car passes within 5 m", Bank::Street, 1, 3, 17.3f, 17.7f},
+    {"wall: the car runs into it with its nose", Bank::Impact, 39, 41, 9.48f, 9.55f},
+    {"car: another one rubs along the side", Bank::Impact, 35, 38, 10.48f, 10.55f},
     {"landing: front wheels back on the ground after 0.3 s in the air", Bank::Impact, 42, 42, 7.88f, 7.95f},
     {"bottoming out: an impulse of the bump stops", Bank::Impact, 30, 32, 8.48f, 8.55f},
     {"lamp post: the car enters its sphere", Bank::Street, 1, 5, 11.2f, 11.45f},

@@ -51,7 +51,7 @@ void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event) {
     if (event.type == RaceEventType::Go) in.go = true;
 }
 
-void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim, float car_impact) {
+void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
     const Vehicle& v = *sim.racer(0).vehicle;
     in.speed = v.speed();
     // Quer rutschen kann nur ein fahrendes Auto; im Stand ist der Schräglaufwinkel ohne Aussage.
@@ -71,10 +71,7 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim, float car_
     fill_bottom_out(in, v);
     in.shifting = v.shifting();
     in.nitrous = v.nitrous_on();
-    const RaceSimulation::WallHit wall = sim.take_player_wall();
-    in.wall_contact = wall.touched;
-    in.wall_impact = wall.impact;
-    in.car_impact = car_impact;
+    in.wall_contact = sim.take_player_wall().touched;
     in.prop_hits.clear();
     for (const PropHit& hit : sim.take_prop_hits())
         in.prop_hits.push_back({static_cast<int>(hit.car), static_cast<int>(hit.prop), hit.smack_type, hit.point,

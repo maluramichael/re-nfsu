@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "../app/hit_sound_input.h"
 #include "../app/race_sound_input.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
@@ -291,30 +292,38 @@ NFSU_TEST(audio_race_events) {
 }
 
 NFSU_TEST(audio_race_collisions) {
-    RaceSounds s;
+    RaceSounds s({}, 1, {}, {nullptr, test::plain_impact(), nullptr});
     run(s, rolling(30), 10);
+    const auto impacts = [](const std::vector<SoundCommand>& c, int first, int last) {
+        return std::count_if(c.begin(), c.end(), [&](const SoundCommand& e) {
+            return e.op == SoundOp::Once && e.sample.bank == Bank::Impact && e.sample.slot >= first &&
+                   e.sample.slot <= last;
+        });
+    };
     RaceSoundInput hit = rolling(30);
     hit.wall_contact = true;
-    hit.wall_impact = 20;
+    WorldHitSound wall;
+    wall.direction = {-1, 0, 0};
+    wall.impulse = 20;
+    hit.world_hits = {wall};
     std::vector<SoundCommand> c = s.update(hit, kDt);
-    check(count(c, SoundOp::Shot, Bank::Impact, 32) == 1 && count(c, SoundOp::Start, Bank::Scrape) == 1,
-          "Wand: harter Stoß und Schleifen");
-    check(count(run(s, hit, 10), SoundOp::Shot, Bank::Impact) == 0, "Wand: kein Dauerfeuer");
+    check(impacts(c, 39, 41) == 1 && count(c, SoundOp::Start, Bank::Scrape) == 1, "wall: a hit and the scraping");
+    c = run(s, hit, 60);
+    check(impacts(c, 1, 42) == 0 && loop_volume(c, LoopChannel::Scrape) > 0.2f,
+          "wall: along it only the scraping, no new hits");
+    check(loop_volume(run(s, rolling(30), 60), LoopChannel::Scrape) == 0.0f, "wall: silent away from it");
 
-    RaceSoundInput grind = rolling(30);
-    grind.wall_contact = true;
-    grind.wall_impact = 3;
-    c = run(s, grind, 60);
-    check(count(c, SoundOp::Shot, Bank::Impact) == 0 && loop_volume(c, LoopChannel::Scrape) > 0.2f,
-          "Wand: Entlangschleifen ohne neue Stöße");
-    check(loop_volume(run(s, rolling(30), 60), LoopChannel::Scrape) == 0.0f, "Wand: weg von der Wand ist Ruhe");
+    RaceSoundInput rub = rolling(30);
+    WorldHitSound car;
+    car.other = 1;
+    car.impulse = 2;
+    car.part = HitPart::Side;
+    rub.world_hits = {car};
+    check(impacts(s.update(rub, kDt), 35, 38) == 1, "car: another one at the side");
 
-    RaceSoundInput light = rolling(30);
-    light.car_impact = 3;
-    check(count(s.update(light, kDt), SoundOp::Shot, Bank::Impact, 35) == 1, "Auto: leichter Stoß");
-    run(s, rolling(30), 30);
-    light.car_impact = 1;
-    check(count(s.update(light, kDt), SoundOp::Shot, Bank::Impact) == 0, "Auto: Berührung unter der Schwelle still");
+    hit.paused = true;
+    c = s.update(hit, kDt);
+    check(impacts(c, 1, 42) == 0 && loop_volume(c, LoopChannel::WorldHit1) == 0.0f, "pause: silent");
 }
 
 NFSU_TEST(audio_menu_sounds) {
@@ -384,7 +393,8 @@ NFSU_TEST_DATA(audio_race_drive) {
     for (; frames < 45 * 60; ++frames) {
         sim.update(kDt);
         for (const RaceEvent& e : sim.take_events()) app::add_sound_event(in, e);
-        app::fill_sound_input(in, sim, sim.take_player_impact());
+        app::fill_sound_input(in, sim);
+        app::fill_world_hits(in, sim, sim.take_body_contacts());
         const Vehicle& car = *sim.racer(0).vehicle;
         camera.target = car.position();
         camera.eye = car.position() - car.forward() * 6 + Vec3{0, 0, 2};
@@ -400,7 +410,7 @@ NFSU_TEST_DATA(audio_race_drive) {
     }
     const int digits = count(all, SoundOp::Shot, Bank::Common, 1), go = count(all, SoundOp::Shot, Bank::Common, 5);
     const int shifts = count(all, SoundOp::Shot, Bank::Shift);
-    const int impacts = count(all, SoundOp::Shot, Bank::Impact);
+    const int impacts = count(all, SoundOp::Once, Bank::Impact);
     check(digits == 3 && go == 1,
           "Rennen: " + std::to_string(digits) + " Countdowntöne, " + std::to_string(go) + " LOS");
     check(shifts >= 2 && shifts < 60, "Rennen: " + std::to_string(shifts) + " Schalttöne in 45 s");
