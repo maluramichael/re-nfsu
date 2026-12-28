@@ -95,7 +95,10 @@ struct WindowContext {
         constexpr std::array<int, 7> kCore33 = {kContextMajorVersion, 3, kContextMinorVersion, 3, kContextProfileMask,
                                                 kContextCoreProfile,  0};
         HGLRC core = create(dc, nullptr, kCore41.data());
-        if (!core) core = create(dc, nullptr, kCore33.data());
+        if (!core) {
+            log_line("OpenGL: 4.1 core context refused, asking for 3.3");
+            core = create(dc, nullptr, kCore33.data());
+        }
         if (!core) return false;
         wgl().make_current(nullptr, nullptr);
         wgl().delete_context(context);

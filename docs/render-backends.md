@@ -11,6 +11,8 @@ The game draws through one interface, `engine/render/device.h`. Behind it sits a
 
 With OpenGL there is no exclusive full screen: the game takes a borderless window instead.
 
+On Windows the game asks for a 4.1 core context and takes 3.3 when the driver refuses, which `nfsu.log` notes. To run this on a newer card, copy `nfsu.exe` or `nfsu_test.exe` into a folder of its own, put the 32 bit `opengl32.dll` and `libgallium_wgl.dll` of [mesa-dist-win](https://github.com/pal1000/mesa-dist-win) beside it (kept out of the repository) and set `GALLIUM_DRIVER=llvmpipe` and `MESA_GL_VERSION_OVERRIDE=3.3`. Without `GALLIUM_DRIVER` Mesa takes its Direct3D 12 driver, which ends the program with exit code 87 unless `dxil.dll` lies there too.
+
 ## What the interface asks for
 
 It asks for what a Direct3D 9 card can do, so the same drawing code runs on XP. Newer features are not part of it.
