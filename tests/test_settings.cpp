@@ -47,6 +47,12 @@ NFSU_TEST(settings_ini) {
     parse_settings("traffic = 2\n", s);
     check(!s.traffic, "ungültiger Wert ändert nichts");
     check(format_settings(s).find("traffic = off") != std::string::npos, "traffic wird geschrieben");
+
+    check(s.street_props == StreetPropsMode::Original, "street props fall as in the original by default");
+    parse_settings("street_props = return\n", s);
+    parse_settings("street_props = maybe\n", s);
+    check(s.street_props == StreetPropsMode::ComeBack, "street_props = return, an unknown value changes nothing");
+    check(format_settings(s).find("street_props = return") != std::string::npos, "street_props is written");
 }
 
 NFSU_TEST(settings_lobby_server) {
@@ -73,6 +79,8 @@ NFSU_TEST(own_music_switch) {
 NFSU_TEST(settings_ini_and_command_line) {
     using nfsu::app::Options;
     check(parse({"-traffic", "3"}).traffic == 3 && parse({}).traffic == -1, "-traffic 0..3, sonst je Rennen");
+    check(parse({"-street-props", "off"}).street_props == StreetPropsMode::Off && !parse({}).street_props,
+          "-street-props");
     bool refused = false;
     try {
         parse({"-traffic", "4"});

@@ -19,9 +19,9 @@ std::string trim(const std::string& s) {
 
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
-           k == "renderer" || k == "look" || k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" ||
-           k == kSongsKey || k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" ||
-           find_option_field(k) != nullptr;
+           k == "renderer" || k == "look" || k == "skip_intro" || k == "traffic" || k == "street_props" ||
+           k == "cheats" || k == "language" || k == kSongsKey || k == kOwnSongsKey || k == kMusicFolderKey ||
+           k == "multi_track" || k == "lobby" || find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {
@@ -66,6 +66,8 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
         s.cheats = value == "1";
     else if (key == "traffic" && (value == "original" || value == "off"))
         s.traffic = value == "original";
+    else if (key == "street_props" && parse_street_props(value))
+        s.street_props = parse_street_props(value).value_or(s.street_props);
     else if (key == "lobby" && is_lobby_setting(value))
         s.lobby = value;
     else if (key == "language" && (value == "auto" || find_language(value)))
@@ -121,11 +123,11 @@ std::string format_settings(const Settings& s, const std::string& previous) {
                   "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
                   "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nrenderer = "
                   "%s\nlook = %s\nskip_intro = %d\n"
-                  "traffic = %s\nmulti_track = %d\ncheats = %d\nlanguage = %s\n",
+                  "traffic = %s\nstreet_props = %s\nmulti_track = %d\ncheats = %d\nlanguage = %s\n",
                   window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
                   d.blur_borders ? "blur" : "black", render::backend_name(d.renderer), render::look_name(d.look),
-                  s.skip_intro ? 1 : 0, s.traffic ? "original" : "off", s.multi_track ? 1 : 0, s.cheats ? 1 : 0,
-                  s.language.c_str());
+                  s.skip_intro ? 1 : 0, s.traffic ? "original" : "off", street_props_name(s.street_props),
+                  s.multi_track ? 1 : 0, s.cheats ? 1 : 0, s.language.c_str());
     std::string out = buf;
     out += "lobby = " + s.lobby + "\n";
     out += std::string(kMusicFolderKey) + " = " + s.music_folder + "\n";

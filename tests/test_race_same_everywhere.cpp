@@ -78,15 +78,21 @@ struct Expected {
     int track;
     bool reverse;
     int traffic;
+    StreetPropsMode props;
     uint32_t cars;
     int resets;
     int style;
 };
 
 void compare(const std::string& game_dir) {
-    for (const Expected& e :
-         {Expected{1102, false, 0, 0xaf238ee1u, 2, 384}, Expected{1102, true, 0, 0x0a3d0f4au, 3, 226},
-          Expected{1102, false, 1, 0x6ca53592u, 3, 355}, Expected{1001, false, 1, 0xc6f5eb93u, 0, 775}}) {
+    for (const Expected& e : {Expected{1102, false, 0, StreetPropsMode::Off, 0xaf238ee1u, 2, 384},
+                              Expected{1102, true, 0, StreetPropsMode::Off, 0x0a3d0f4au, 3, 226},
+                              Expected{1102, false, 1, StreetPropsMode::Off, 0x6ca53592u, 3, 355},
+                              Expected{1001, false, 1, StreetPropsMode::Off, 0xc6f5eb93u, 0, 775},
+                              Expected{1102, false, 0, StreetPropsMode::Original, 0x19c27e3au, 3, 382},
+                              Expected{1102, true, 0, StreetPropsMode::Original, 0x5d1bacbau, 1, 730},
+                              Expected{1102, false, 1, StreetPropsMode::Original, 0x4afdbd2cu, 2, 16},
+                              Expected{1001, false, 1, StreetPropsMode::Original, 0xb9e5102eu, 0, 775}}) {
         RaceSetup setup;
         setup.track_id = e.track;
         setup.reverse = e.reverse;
@@ -94,8 +100,9 @@ void compare(const std::string& game_dir) {
         setup.autodrive = true;
         setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
         setup.traffic_level = e.traffic;
-        const std::string name =
-            std::to_string(e.track) + (e.reverse ? "r" : "") + "-traffic" + std::to_string(e.traffic);
+        setup.street_props = e.props;
+        const std::string name = std::to_string(e.track) + (e.reverse ? "r" : "") + "-traffic" +
+                                 std::to_string(e.traffic) + (e.props == StreetPropsMode::Off ? "" : "-props");
         const RaceHash r = drive(game_dir, setup, name);
         char got[120];
         std::snprintf(got, sizeof(got), ": hash 0x%08x, %d resets, style %d", r.cars, r.resets, r.style);

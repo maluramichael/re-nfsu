@@ -104,6 +104,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     if (opt.traffic >= 0 && !ctx.net)
         setup.traffic_level = race_traffic_level(setup.traffic_level, setup.mode == DriveMode::Drift, opt.traffic);
     setup.traffic_cars = !ctx.net && (opt.traffic >= 0 || ctx.settings.traffic);
+    setup.street_props = opt.street_props.value_or(ctx.settings.street_props);
     // Zufall (Startplätze im Drag 0x4b4610, Verkehr): Prüfläufe starten fest. Der Wert kommt nicht aus der Uhr
     // (core/frame_clock.h ist die einzige Zeitquelle).
     static uint32_t races = 0;

@@ -113,7 +113,7 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 ## Offen
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
-- Smokeables (knockable street props, class table 0x34026 and instances 0x34027 of TRACKB, code 0x595280..0x5977f0) and their emitters.
+- Sound and sparks of street props a car knocks over ([module-street-props.md](module-street-props.md)).
 - Schäden (Arten 6..9, 14..28), the landing sound.
 - Partikel und Schein in Spiegelungs- und Würfelansichten (Modus 2), Sichtbarkeitsmaske je Ansicht (owner+0x534) und das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
 - Größenprüfung des Autos vor dem Schein (FUN_00545180 < 4 Pixel), Lichtzustand bei Schäden (0x56db4c).

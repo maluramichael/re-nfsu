@@ -39,6 +39,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [module-free-run.md](module-free-run.md) | Free run of the quick race, street rules of the traffic |
 | [module-traffic.md](module-traffic.md) | Verkehr: Daten in TRACKB, Verhalten, Treffer |
 | [module-dynamics.md](module-dynamics.md) | Fahrphysik nach dem PhysicsMover, Beläge, Messwerte |
+| [module-street-props.md](module-street-props.md) | Signs, bins and barriers a car can knock over: data, physics, setting |
 | [module-vehicle.md](module-vehicle.md) | Fahrzeugdaten aus GLOBALB, Tastatur, Verfolgerkamera |
 | [module-collision.md](module-collision.md) | Streckenkollision aus TRACKB |
 | [module-camera.md](module-camera.md) | Kameras im Rennen |

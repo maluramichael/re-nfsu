@@ -28,6 +28,10 @@ inline Vec3 normalize(Vec3 v) {
 }
 
 // Zeilenvektor-Konvention wie Direct3D: v' = v * M, Translation in der letzten Zeile.
+struct Box3 {
+    Vec3 lo, hi;
+};
+
 struct Mat4 {
     float m[4][4] = {};
 

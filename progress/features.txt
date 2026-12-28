@@ -16,8 +16,7 @@ Graphics | Road reflection, headlights, lamp flares | world_reflection_view_rule
 Graphics | Car rendering with car.efx lighting and paint | car_render_sh_single_light,car_render_material_constants,car_render_skin,car_two_paints
 Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_speed_blur_centre,effects_particle_emission,effects_car_skid_smoke
 Graphics | Smoke and steam emitters of the city, landing effects | effects_world_emitters,effects_landing,effects_landing_from_a_drop
-# NFS-6705
-Graphics | Smokeable street props: knock over, fly and come back | -
+Graphics | Smokeable street props: knock over, fly and come back | street_props_tables_all_tracks,street_props_knock_over,street_props_post_holds,street_props_in_a_race
 Graphics | Street lamps light the cars | light_tree_query,light_tree_cars_1001
 Graphics | Moving spectators | -
 # NFS-6438

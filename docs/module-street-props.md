@@ -1,0 +1,60 @@
+# Street props
+
+Signs, bins, benches, barriers and gates that a car can knock over. The game calls them smokeables. Read from `Speed.exe` 1.4 (addresses below) and from the notes of Caliko06 (`docs/re/props.md`), written new.
+
+| File | |
+|---|---|
+| `engine/assets/street_props` | class table and places of a track |
+| `engine/assets/collision_shape` | collision shapes (`0x80034020`), also used for the cars |
+| `engine/physics/prop_body` | one prop as a rigid body |
+| `engine/physics/vehicle_props.cpp` | car against prop |
+| `engine/game/street_props` | which props are awake, lie or are gone |
+| `engine/scene/city_props.cpp` | draws moved props at their new place |
+
+## Data
+
+`Tracks/TRACKB<id>.lzc`, loader `0x5952a0`. The rows start at the next multiple of 16.
+
+- `0x34026`: classes, 0x100 bytes each. 77 on most city tracks. The fields in use are named with their offsets in `street_props.h`: mass in tonnes, inertia, centre of mass, life time, release limit, restitution, friction.
+- `0x34027`: places, 0x70 bytes each: class key, scenery section and index of the placement in it, box, matrix. 4914 places on 31 tracks, 0 to 445 per track.
+- A key can appear twice in the class table, the first row counts (`0x5962e0`).
+- 51 places name a class that is not in the table (21 of them on the city tracks). The game does not draw them (`0x445b00`), and neither do we.
+- The emitter lists of the classes are empty in the PC version.
+
+## What happens in a race
+
+1. **Waking.** A prop has no physics until a car reaches its box (`0x469580`). At most 32 are awake (`0x595bf0`). One that was only close to a car and not hit goes back after 2 s.
+2. **Holding.** A class with a release limit stands like a post while the impulse, or its turning moment at the foot, stays below the limit (`0x597980`). Above it the prop takes the limit at its foot, comes loose, and the rest of the contact is calculated against the loose body. Most limits are so low that only a rolling car stops there.
+3. **Impulse.** `0x46bae0`, as between two cars. Restitution and friction are the larger value of the two bodies. If the prop leans on a wall, the car gets a quarter of the upward part.
+4. **Flying.** Steps of at most 0.01 s (`0x597420`), gravity 9.8, spin and rest damping as for the car.
+5. **Coming to rest.** Below 2 m/s and 2 rad/s on the ground it loses 5 % of its motion per step, below 0.8 it stops (`0x597fa0`, `0x597ea0`, `0x597b80`).
+6. **Staying down.** In the original a prop that came loose stays where it fell for the rest of the race. The return after 2 s in `0x5977f0` asks for a release time of 0, and `0x597c90` has set it by then. It disappears when its life time is over (burning barrels: 7 s), when it falls out of the world, or when fewer than 10 of the 32 bodies are free and it lies more than 300 m away, or 120 m and 15 s after the hit (`0x595750`). With fewer than 4 free, 20 m are enough.
+
+## Setting
+
+`street_props` in `nfsu.ini`, `-street-props` on the command line, "Street props" in the launcher and in the F10 menu. It takes effect with the next race.
+
+| Value | |
+|---|---|
+| `original` | default, props stay down |
+| `return` | our own option: a prop stands again 2 s after it came to rest |
+| `off` | cars drive through them, as before |
+
+## The test driver
+
+The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing_line.*`) plans a drive in advance. It steers around the boxes of the props where there is room. When it hits one anyway, it plans the next 600 m again from where the car is. In the seven time trials of the career this costs it up to 3 s against a drive without props. The other drivers do not know the props.
+
+## Different from the original
+
+- The contact with a car is searched after the step, back along the relative motion, not before it (`0x467700`).
+- The ground is one plane under the centre of mass per step. Walls stop the centre of mass, not the whole hull.
+- Props do not hit each other.
+- Missing: the air drag of two models (`0x98c6023c`, `0x8ac70e76`), the sound for each kind of prop, sparks at the prop.
+
+## Tests
+
+- `street_props_tables_all_tracks`: tables of every track.
+- `street_props_knock_over`: sign, no parking sign, bin and oil barrel at 108 km/h: they fly, come to rest, stay down, or stand again with the option.
+- `street_props_post_holds`: a prop below its limit stops the car.
+- `street_props_in_a_race`: props fall in a race, never more than 32 awake.
+- `race_same_everywhere`: four races with props and four without. Without props the hashes are the ones from before this module.

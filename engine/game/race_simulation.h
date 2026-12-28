@@ -29,6 +29,7 @@
 #include "game/racing_line.h"
 #include "game/remote_car.h"
 #include "game/rubber_band.h"
+#include "game/street_props.h"
 #include "game/style_points.h"
 #include "game/traffic.h"
 #include "physics/car_info.h"
@@ -84,6 +85,7 @@ struct RaceSetup {
     // danach (0x44c0e0). traffic_cars = false (nfsu.ini traffic = off) lässt nur die Autos weg.
     int traffic_level = 0;
     bool traffic_cars = true;
+    StreetPropsMode street_props = StreetPropsMode::Original;  // nfsu.ini street_props
     // Race between games (engine/netrace): the other players take the place of opponent_cars and nobody else drives.
     std::vector<RemoteEntry> remotes;
     int start = 0;         // as RemoteEntry::start, for the player of this game
@@ -180,6 +182,7 @@ public:
     // Verkehr (game/traffic.h), nullptr ohne. Er zählt weder für das Rennen noch für die Wertung.
     const Traffic* traffic() const { return traffic_.get(); }
     int traffic_contacts() const { return traffic_contacts_; }
+    const StreetProps& street_props() const { return *props_; }
     // Drift-Wertung, nur im Driftrennen (sonst nullptr). Each human has their own.
     const DriftScoring* drift(size_t player = 0) const { return drift_.at(player).get(); }
     double drift_clock() const { return clock_; }  // Uhr der Wertung, für Probefahrten mit einer Kopie
@@ -282,6 +285,8 @@ private:
     int traffic_level_ = 0;
     std::vector<TrafficRacer> racer_view() const;
     void step_traffic(bool running);
+    std::unique_ptr<StreetProps> props_;  // after collision_: holds a reference
+    void step_props();                    // race_simulation_props.cpp
     // Rücksetzung eines hängenden Autos auf den Routenknoten bei ahead Metern voraus.
     bool reset_ahead(size_t i, VehicleState state, float ahead);
     // Zurücksetzen: KI-Autos auf ihre Linie bei ahead Metern voraus, sonst auf den Routenknoten (0x4314a0).

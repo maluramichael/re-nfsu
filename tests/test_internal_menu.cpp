@@ -38,7 +38,7 @@ void go_to_row(Menu& menu, const char* tab, const char* id) {
 
 NFSU_TEST(internal_menu_covers_option_fields) {
     for (const OptionField& f : option_fields()) check(has_entry(f.key), std::string("Menüzeile für ") + f.key);
-    for (const char* key : {"integer", "borders", "window", "fullscreen", "skip_intro", "traffic"})
+    for (const char* key : {"integer", "borders", "window", "fullscreen", "skip_intro", "traffic", "street_props"})
         check(has_entry(key), std::string("Menüzeile für ") + key);
     const Menu menu(internal_menu_entries(), internal_menu_hooks());
     check(menu.tabs() ==

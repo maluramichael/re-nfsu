@@ -68,11 +68,11 @@ VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, i
 float resolve_wall_contacts(const TrackCollision& collision, Vehicle& car, std::vector<SphereContact>& scratch,
                             int& contacts);
 
-// Prüffahrer für Zeitfahrten (-autodrive): sucht beim ersten Aufruf die ganze Fahrt ab dem Stand des Autos und
-// spielt die Eingaben dann je Physikschritt ab. Strahlsuche mit Kopien des Autos, der echten Fahrphysik und den
-// Wänden: alle 0,2 s jede behaltene Fahrt mit mehreren Fahrweisen (Versatz zur Linie, Anteil am erlaubten Tempo)
-// fortsetzen und die besten behalten. Fahrten in Rücksetzzonen oder im freien Fall scheiden aus. Das Ergebnis zeigt,
-// dass es eine Eingabefolge mit dieser Zeit gibt; es sagt nichts darüber, wie leicht ein Mensch sie trifft.
+// Test driver for time trials (-autodrive): searches the whole drive from where the car stands at the first call and
+// then plays the controls, one per physics step. Beam search with copies of the car, the real vehicle dynamics and the
+// walls: every 0.2 s it continues each kept drive in several ways (offset from the line, share of the allowed pace) and
+// keeps the best. Drives in reset zones or in free fall drop out. After a bump the plan does not know (a street prop)
+// it plans again. The result shows that controls with this time exist, not how easily a person finds them.
 class LineDriver {
 public:
     LineDriver(RacingLine line, const TrackCollision& collision, const std::vector<TrackZone>& zones, bool reverse,
@@ -81,16 +81,27 @@ public:
     // Eingaben für den nächsten Physikschritt (1/60 s). car muss das Auto sein, das sie ausführt.
     VehicleControls drive(const Vehicle& car);
     const RacingLine& line() const { return line_; }
+    // Things at the road the plan steers around, as far as there is room (street props).
+    void avoid(const std::vector<Box3>& obstacles);
 
 private:
-    void plan(const Vehicle& start);
+    bool touches_obstacle(const Vehicle& car, int index) const;
+    // Plans from the line point start_index up to the finish, or only `horizon` metres of it.
+    void plan(const Vehicle& start, int start_index, float horizon);
 
     RacingLine line_;
     const TrackCollision& collision_;
-    std::vector<TrackZone> zones_;  // Rücksetzzonen dieser Richtung
-    float finish_;                  // Strecke der Ziellinie auf der Route
-    std::vector<VehicleControls> plan_;
+    std::vector<TrackZone> zones_;              // Rücksetzzonen dieser Richtung
+    std::vector<std::vector<Box3>> obstacles_;  // by line point, those near it
+    float finish_;                              // Strecke der Ziellinie auf der Route
+    struct PlannedStep {
+        VehicleControls controls;
+        Vec3 position;  // of the car before the step
+        int index = 0;  // its place on the line
+    };
+    std::vector<PlannedStep> plan_;
     size_t at_ = 0;
+    bool to_finish_ = true;  // the plan ends at the finish
 };
 
 }  // namespace nfsu

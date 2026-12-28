@@ -39,6 +39,7 @@ constexpr Spec kSpecs[] = {
     {"trax_play", "Sound", "EA Trax play mode", Kind::Choice, "sequential|random"},
     {"skip_intro", "Game", "Skip intro movies", Kind::Toggle, nullptr},
     {"traffic", "Game", "Traffic", Kind::Choice, "original|off"},
+    {"street_props", "Game", "Street props", Kind::Choice, "original|return|off"},
     {"transmission", "Game", "Transmission", Kind::Choice, "auto|manual"},
     {"stability_control", "Game", "Stability control", Kind::Toggle, nullptr},
     {"shift_assist", "Game", "Shift assist (drag)", Kind::Toggle, nullptr},
@@ -123,6 +124,7 @@ std::string read_value(const Settings& s, const std::string& key) {
     if (key == "borders") return d.blur_borders ? "blur" : "black";
     if (key == "skip_intro") return s.skip_intro ? "1" : "0";
     if (key == "traffic") return s.traffic ? "original" : "off";
+    if (key == "street_props") return street_props_name(s.street_props);
     if (is_binding_key(key)) return key_name(binding_key(s.options, key, 0));
     std::string v = option_value(s.options, key);
     if (is_on_off(key)) return v == "on" ? "1" : "0";
@@ -144,6 +146,8 @@ void write_value(Settings& s, const std::string& key, const std::string& value) 
         s.skip_intro = value == "1";
     } else if (key == "traffic") {
         s.traffic = value != "off";
+    } else if (key == "street_props") {
+        s.street_props = parse_street_props(value).value_or(StreetPropsMode::Original);
     } else if (is_binding_key(key)) {
         set_binding_key(s.options, key, 0, parse_key_name(value));
     } else {

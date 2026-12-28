@@ -96,6 +96,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     const ChunkFile trackb = ChunkFile::load(path_join(data_dir, info_.trackb_path()));
     track_ = load_track_data(trackb);
     collision_ = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
+    props_ = std::make_unique<StreetProps>(load_street_props(trackb), *collision_, setup.street_props);
     RaceConfig config = RaceConfig::for_track(info_, setup.laps, setup.reverse);
     config.knockout = setup.knockout;
     config.free_run = setup.free_run;
@@ -176,6 +177,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                                                route.project(grid[k].position).distance, to + 100.0f,
                                                                measure_line_settings(r.vehicle->info())),
                                              *collision_, track_.zones, setup.reverse, to);
+            r.pilot->avoid(props_->obstacles());
         } else if (!drag_ && computer_drives) {
             AiSettings s;
             // Eigene Regel: Jeder fährt auf der Spur seines Startplatzes (Abstand quer zur Route). Mit festen +1,5 m
@@ -508,6 +510,7 @@ void RaceSimulation::physics_step(bool running) {
                 }
             }
     if (traffic_) step_traffic(running);
+    step_props();
     collect_body_contacts();
     clock_ += step;
     for (size_t p = 0; p < humans_; ++p)

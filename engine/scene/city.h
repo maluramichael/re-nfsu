@@ -9,6 +9,7 @@
 #include "assets/light_tree.h"
 #include "assets/scenery_flares.h"
 #include "assets/scenery_lod.h"
+#include "assets/street_props.h"
 #include "assets/texture_material.h"
 #include "assets/track_stream.h"
 #include "core/math.h"
@@ -110,6 +111,9 @@ public:
     // Leaves target, viewport and state of the device as they were.
     void draw(GfxDevice* device, const TextureCache& textures, const CityView& view);
 
+    // The street props that do not stand as in the file, all others go back to their place. city_props.cpp.
+    void pose_props(const std::vector<StreetPropPose>& poses);
+
     // Grobe Bodenhöhe: Oberkante des flachsten Weltkoordinaten-Stücks (Straße) über p, sonst die
     // Höhe der nächsten Platzierung. Für Kamerastart und Tests, bis die Kollision da ist.
     float height_near(Vec3 p) const;
@@ -152,6 +156,11 @@ private:
         std::vector<Slot> slots;
         std::vector<Placement> placements;
     };
+    struct MovedProp {
+        int16_t section = 0, index = 0;
+        Placement original;
+    };
+    Placement* find_placement(int16_t section, int16_t index);
     struct DrawItem {
         const Model* model;
         const Mat4* world;
@@ -246,6 +255,7 @@ private:
     std::unordered_map<uint32_t, std::unique_ptr<Model>> models_;
     std::unordered_map<const Model*, CachedModel> group_cache_;
     std::unordered_map<int16_t, Section> sections_;
+    std::vector<MovedProp> moved_props_;
     std::vector<int16_t> section_ids_;  // Ladereihenfolge
     MaterialTable materials_;
     TrackStream stream_;

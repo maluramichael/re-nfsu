@@ -393,10 +393,44 @@ LineDriver::LineDriver(RacingLine line, const TrackCollision& collision, const s
             zones_.push_back(z);
 }
 
-void LineDriver::plan(const Vehicle& start) {
+void LineDriver::avoid(const std::vector<Box3>& obstacles) {
+    constexpr float kNear = 25.0f;  // m, more than a line point's distance to the next plus the widest lane
+    obstacles_.assign(line_.points.size(), {});
+    for (size_t i = 0; i < line_.points.size(); ++i) {
+        const Vec3 p = line_.points[i].pos;
+        for (const Box3& box : obstacles) {
+            const float dx = std::max({box.lo.x - p.x, p.x - box.hi.x, 0.0f});
+            const float dy = std::max({box.lo.y - p.y, p.y - box.hi.y, 0.0f});
+            if (dx * dx + dy * dy < kNear * kNear) obstacles_[i].push_back(box);
+        }
+    }
+}
+
+bool LineDriver::touches_obstacle(const Vehicle& car, int index) const {
+    if (obstacles_.empty()) return false;
+    // The car as three discs along its length, a hand's breadth wider than it is.
+    constexpr float kSpare = 0.2f, kHeight = 2.0f;  // m
+    const Vec3 size = car.info().dimensions;
+    const float radius = std::min(size.x, size.y) * 0.5f + kSpare;
+    const float reach = std::max(size.x, size.y) * 0.5f - radius;
+    const Vec3 centre = car.position(), forward = car.forward();
+    for (const Box3& box : obstacles_[size_t(index)]) {
+        if (box.lo.z > centre.z + kHeight || box.hi.z < centre.z - kHeight) continue;
+        for (const float along : {-reach, 0.0f, reach}) {
+            const Vec3 p = centre + forward * along;
+            const float dx = std::max({box.lo.x - p.x, p.x - box.hi.x, 0.0f});
+            const float dy = std::max({box.lo.y - p.y, p.y - box.hi.y, 0.0f});
+            if (dx * dx + dy * dy < radius * radius) return true;
+        }
+    }
+    return false;
+}
+
+void LineDriver::plan(const Vehicle& start, int start_index, float horizon) {
     constexpr float kDt = 1.0f / 60.0f;  // RaceSimulation::kStep
     constexpr int kHold = 12;            // 0,2 s je Entscheidung
     constexpr size_t kBeam = 24;
+    constexpr float kObstaclePenalty = 2.0f;  // m of progress per physics step
     constexpr float kOffsets[] = {0.0f, -2.5f, 2.5f};
     constexpr float kPaces[] = {1.4f, 1.15f, 0.9f, 0.65f};
     constexpr int kPaceCount = int(sizeof(kPaces) / sizeof(float));
@@ -414,11 +448,13 @@ void LineDriver::plan(const Vehicle& start) {
         int parent, action;
     };
     std::vector<Step> history;
-    std::vector<Ride> beam = {{start, 0, 0.0f, -1, 0.0f, 0}};
+    std::vector<Ride> beam = {{start, start_index, 0.0f, -1, 0.0f, 0}};
     std::vector<Ride> next;
     std::vector<SphereContact> scratch;
     const int n = int(line_.points.size());
-    const float goal = finish_ - line_.points.front().distance + 15.0f;
+    const float finish = finish_ - line_.points.front().distance + 15.0f;
+    const float goal = std::min(finish, float(start_index) * kStation + horizon);
+    to_finish_ = goal >= finish;
     int done = -1;
     float best_progress = 0;
     int stalled = 0;
@@ -436,6 +472,7 @@ void LineDriver::plan(const Vehicle& start) {
                     int contacts = 0;
                     const float impact = resolve_wall_contacts(collision_, r.car, scratch, contacts);
                     r.penalty += 0.1f * float(contacts) + 0.5f * impact;
+                    if (touches_obstacle(r.car, r.index)) r.penalty += kObstaclePenalty;
                     dead = r.car.velocity().z < -25.0f && r.car.wheels_on_ground() == 0;
                 }
                 const Vec3 p = r.car.position();
@@ -487,26 +524,42 @@ void LineDriver::plan(const Vehicle& start) {
     for (; step >= 0; step = history[size_t(step)].parent) actions.push_back(history[size_t(step)].action);
     std::reverse(actions.begin(), actions.end());
     // Die Eingaben je Physikschritt noch einmal erzeugen: derselbe Weg wie in der Suche.
+    plan_.clear();
+    at_ = 0;
     Vehicle car = start;
-    int index = 0;
+    int index = start_index;
     for (const int a : actions) {
         const float offset = kOffsets[a / kPaceCount], pace = kPaces[a % kPaceCount];
         for (int k = 0; k < kHold; ++k) {
             index = nearest_line_point(line_, car.position(), index);
             const VehicleControls c = follow_racing_line(line_, car, index, offset, pace);
+            plan_.push_back({c, car.position(), index});
             car.step(c, kDt);
             int contacts = 0;
             resolve_wall_contacts(collision_, car, scratch, contacts);
-            plan_.push_back(c);
         }
         index = nearest_line_point(line_, car.position(), index);
     }
 }
 
 VehicleControls LineDriver::drive(const Vehicle& car) {
-    if (plan_.empty() && at_ == 0) plan(car);
-    if (at_ < plan_.size()) return plan_[at_++];
-    VehicleControls stop;  // Fahrt zu Ende
+    // The plan knows only the walls. A street prop it could not avoid pushes the car off it, from there the drive needs
+    // a new one, piece by piece: planning the whole rest after every bump takes minutes.
+    constexpr float kOffPlan = 0.5f;                    // m
+    constexpr float kWholeWay = 1e9f, kPiece = 600.0f;  // m
+    if (plan_.empty() && at_ == 0) plan(car, 0, kWholeWay);
+    const bool used_up = at_ >= plan_.size();
+    const PlannedStep* now = used_up ? (plan_.empty() ? nullptr : &plan_.back()) : &plan_[at_];
+    if (now) {
+        const Vec3 off = car.position() - now->position;
+        if (used_up ? !to_finish_ : dot(off, off) > kOffPlan * kOffPlan) {
+            plan(car, nearest_line_point(line_, car.position(), now->index), kPiece);
+            // Its last third looks only at the speed there, not at the bend behind it.
+            if (!to_finish_) plan_.resize(plan_.size() * 2 / 3);
+        }
+    }
+    if (at_ < plan_.size()) return plan_[at_++].controls;
+    VehicleControls stop;  // the drive is over
     stop.brake = 1;
     return stop;
 }

@@ -1,5 +1,6 @@
 #pragma once
 // Kommandozeile von nfsu.exe.
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ struct Options {
     int tune = 0;                   // level 0..3 of all paths of the player (UpgradeSpec::all)
     // -traffic 0..3: Verkehrsstufe fest (None, Light, Medium, Heavy), -1 = wie im Original je Rennen (und nfsu.ini)
     int traffic = -1;
+    // -street-props original|return|off, goes before nfsu.ini (street_props)
+    std::optional<StreetPropsMode> street_props;
     bool reverse = false;
     bool autodrive = false;  // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
     bool mute = false;

@@ -233,6 +233,11 @@ void declare_game(re::launcher::Model& model) {
         .with_help("Menus, race texts, speech and movies, as far as the copy has them.")
         .as_switch("-language")
         .passed_when(as_switches);
+    choice("street_props", "Street props",
+           {{"original", "Fall over, as in the original"}, {"return", "Stand again after 2 seconds"}, {"off", "Off"}})
+        .with_help("Signs, bins and barriers a car can knock over. Off: cars drive through them.")
+        .as_switch("-street-props")
+        .passed_when(as_switches);
     declare_driving(model);
     declare_on_screen(model);
 }

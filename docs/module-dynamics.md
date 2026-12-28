@@ -124,7 +124,7 @@ Until 2026-12-27 the walls were tested against two spheres of 1 m radius and car
 | Traffic BUS, 12.5 m long | up to 4.21 m inside the wall | contact |
 | Under the road: walls of the level below (TRACKB1003 bridge, ramp on 1105) | reached, needed an own rule (card 3514) | the GOLF hull starts 0.183 m above the model origin, so never reached |
 
-Reference numbers of the game data (test `collision_car_shapes`): GOLF hull 41 points and 78 triangles, x -2.167..2.073, y -0.885..0.887, z 0.183..1.269 m. Not rebuilt: the hulls of the scenery props (`CS_*`, `ZCS_*`, `ZCV_*` in TRACKB), and the bodies of the other polygons (flag 0 road: bottoming out; flag 8). 0x57f020 can look for a second hull for a widebody kit, but there is none to find: every car's GEOMETRY.BIN holds only the shape `<NAME>_CV` (all 35 checked, CIVIC has it twice), and TRACKB1001 has only `ECLIPSE_CV` besides the props.
+Reference numbers of the game data (test `collision_car_shapes`): GOLF hull 41 points and 78 triangles, x -2.167..2.073, y -0.885..0.887, z 0.183..1.269 m. The hulls of the scenery props (`CS_*`, `ZCS_*` in TRACKB): [module-street-props.md](module-street-props.md). Not rebuilt: the bodies of the other polygons (flag 0 road: bottoming out; flag 8). 0x57f020 can look for a second hull for a widebody kit, but there is none to find: every car's GEOMETRY.BIN holds only the shape `<NAME>_CV` (all 35 checked, CIVIC has it twice), and TRACKB1001 has only `ECLIPSE_CV` besides the props.
 
 ## Beläge (Karte 3524)
 

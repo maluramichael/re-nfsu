@@ -53,6 +53,7 @@ Vec3 in_front_of(const Mat4& car, Vec3 eye) {
 }  // namespace
 
 void RaceSession::draw() {
+    city_->pose_props(sim_->street_props().poses());
     GfxDevice* d3d = ctx_.device.get();
     const float width = float(ctx_.device.width()), height = float(ctx_.device.height());
     if (split()) {

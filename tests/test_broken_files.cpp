@@ -26,6 +26,7 @@
 #include "assets/scenery_lod.h"
 #include "assets/solid.h"
 #include "assets/solid_markers.h"
+#include "assets/street_props.h"
 #include "assets/style_rewards.h"
 #include "assets/texture_flags.h"
 #include "assets/texture_material.h"
@@ -86,6 +87,7 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"scenery lods", [](const ChunkFile& f) { load_scenery_lods(f); }},
         {"solids", [](const ChunkFile& f) { load_solids(f); }},
         {"solid markers", [](const ChunkFile& f) { load_solid_markers(f); }},
+        {"street props", [](const ChunkFile& f) { (void)load_street_props(f); }},
         {"style rewards", [](const ChunkFile& f) { load_style_rewards(f); }},
         {"texture alpha", [](const ChunkFile& f) { load_texture_alpha(f); }},
         {"texture materials", [](const ChunkFile& f) { load_texture_materials(f); }},

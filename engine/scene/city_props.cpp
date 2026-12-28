@@ -1,0 +1,39 @@
+// Street props the race has moved (game/street_props.h) in the picture of the city.
+#include "scene/city.h"
+
+namespace nfsu {
+namespace {
+
+constexpr uint16_t kHidden = 0x10;  // placement flag, scene/world_view.h
+
+}  // namespace
+
+City::Placement* City::find_placement(int16_t section, int16_t index) {
+    const auto it = sections_.find(section);
+    if (it == sections_.end() || index < 0 || static_cast<size_t>(index) >= it->second.placements.size())
+        return nullptr;
+    return &it->second.placements[static_cast<size_t>(index)];
+}
+
+void City::pose_props(const std::vector<StreetPropPose>& poses) {
+    for (const MovedProp& m : moved_props_)
+        if (Placement* p = find_placement(m.section, m.index)) *p = m.original;
+    moved_props_.clear();
+    for (const StreetPropPose& pose : poses) {
+        Placement* p = find_placement(pose.section, pose.placement);
+        if (!p) continue;
+        moved_props_.push_back({pose.section, pose.placement, *p});
+        if (!pose.visible) {
+            p->flags |= kHidden;
+            continue;
+        }
+        p->world = pose.world;
+        p->reflected = reflected_placement_matrix(pose.world);
+        p->position = {pose.world.m[3][0], pose.world.m[3][1], pose.world.m[3][2]};
+        const float r = sections_.at(pose.section).slots[p->slot].radius;
+        p->lo = p->position - Vec3{r, r, r};
+        p->hi = p->position + Vec3{r, r, r};
+    }
+}
+
+}  // namespace nfsu

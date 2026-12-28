@@ -44,6 +44,7 @@ Ride ride(const std::string& game_dir, int track, double seconds) {
     setup.track_id = track;
     setup.laps = 1;
     setup.autodrive = true;
+    setup.street_props = StreetPropsMode::Off;  // the limits below belong to this very drive
     setup.opponent_cars = {"FOCUS"};
     RaceSimulation sim(game_dir, setup);
     const Vehicle& player = *sim.racer(0).vehicle;

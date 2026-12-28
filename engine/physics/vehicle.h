@@ -92,6 +92,9 @@ inline float contact_long_accel(float ax, float ay, float yaw, Vec3 attach, Vec3
 // |Summe| unter 1e-5 die Hälfte.
 float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_count);
 
+class PropBody;
+struct PropTouch;
+
 class Vehicle {
 public:
     static constexpr float kSubstepTarget = 0.0044f;  // 0x6ffe14: n = int(dt / 0.0044) + 1 (0x4774a0)
@@ -131,6 +134,9 @@ public:
     // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move
     // apart), as 0x465830 passes it to the crash camera 0x465d00.
     static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
+    // Car against a street prop, dt: the step both have just moved by. The prop comes loose or, below its limit, holds
+    // the car like a post. impulse: size of the impulse. vehicle_props.cpp.
+    bool collide(PropBody& prop, float dt, float* impulse = nullptr);
 
     // A car of another game (vehicle_motion.cpp). The wheels keep their springs, the tank its contents.
     [[nodiscard]] VehicleMotion motion() const;
@@ -390,6 +396,8 @@ private:
     void nitrous_update(bool press);
     void nitrous_stop();
     int64_t ticks() const { return int64_t(time_ * 4000.0); }
+    bool touches(const PropBody& prop, float dt, PropTouch& out) const;  // vehicle_props.cpp
+    float hold_at(const PropBody& prop, const PropTouch& touch);
     float collision_inv_mass() const;
     float collision_inertia_scale() const;
     float collision_term(Vec3 r, Vec3 n) const;
