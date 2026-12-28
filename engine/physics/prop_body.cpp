@@ -16,7 +16,7 @@ constexpr float kLiftGap = 0.05f, kLiftFall = 0.2f;       // 0x6ef290: m/s
 constexpr float kSlowSpeed = 2.0f, kSlowDamping = 0.95f;  // 0x597ea0
 constexpr float kStillSpeed = 0.8f, kStillDelay = 0.1f;
 constexpr float kDrag = 0.01f, kMaxForce = 1200.0f;  // 0x6ef288, 0x6b5b44
-constexpr float kLostDepth = 5.0f;                   // own: this far below the last ground it is out of the world
+constexpr float kLostDepth = 100.0f;  // own: ends a fall beside the track, the original has no end for it
 
 float length(Vec3 v) {
     return std::sqrt(dot(v, v));
@@ -88,6 +88,7 @@ PropBody::PropBody(const StreetPropClass& type, const CollisionShape* shape, con
     invert3(inertia, inv_inertia_);
 
     raise_out_of(ground);
+    start_height_ = position_.z;
 }
 
 // 0x595bf0: a prop that stands in the road surface is raised and drawn lower by the same amount.
@@ -152,20 +153,25 @@ void PropBody::release(Vec3 impulse) {
     apply_impulse(to_world(origin_), impulse);
 }
 
+// 0x595750: the whole prop is under a road. Where no road is below or above the centre, 0x440a40 returns the height of
+// the centre itself, so a prop over a hole in the collision is not lost.
+bool PropBody::out_of_world(const TrackCollision& collision) const {
+    float road = 0;
+    if (SurfaceHit hit; collision.surface_below(position_, hit))
+        road = hit.height;
+    else if (!collision.ground_height_at(position_.x, position_.y, road))
+        return position_.z < start_height_ - kLostDepth;
+    return position_.z + hull_.radius < road;
+}
+
 void PropBody::step(float dt, const TrackCollision& collision) {
     for (double* time : {&since_release_, &since_car_, &since_wall_}) *time += double(dt);
     if (state_ == PropState::Resting) at_rest_ += double(dt);
     if (state_ != PropState::Loose) return;
     lift_ = std::max(lift_ - kLiftFall * dt, 0.0f);
 
-    if (GroundHit hit; collision.query(position_, hit)) {
-        last_ground_ = hit.height;
-        has_ground_ = true;
-    }
-    if (!has_ground_ || position_.z < last_ground_ - kLostDepth) {
-        lost_ = true;
-        return;
-    }
+    lost_ = out_of_world(collision);
+    if (lost_) return;
 
     find_ground(dt, collision);
     const int count = static_cast<int>(dt / kSubstep) + 1;

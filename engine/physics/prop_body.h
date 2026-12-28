@@ -73,6 +73,7 @@ private:
     static constexpr double kContactTime = 0.3;  // s, 0x7000d8
 
     void raise_out_of(const GroundSource& ground);
+    bool out_of_world(const TrackCollision& collision) const;
     void substep(float h);
     void refresh();  // velocity and spin from the momenta
     Vec3 to_world(Vec3 v) const { return axis_[0] * v.x + axis_[1] * v.y + axis_[2] * v.z; }
@@ -99,8 +100,8 @@ private:
     float rest_ = 0;  // RigidBody+0x90
     float lift_ = 0;  // +0x174: stands this much higher than it is drawn
     std::vector<PropGround> near_;
-    float last_ground_ = 0;  // height of the last road below it
-    bool has_ground_ = false, drag_ = false, lost_ = false;
+    float start_height_ = 0;  // of the centre of mass where it stood
+    bool drag_ = false, lost_ = false;
     bool on_ground_ = false;  // touches the track
     bool on_prop_ = false;    // touched another prop after the last step
     double since_release_ = 0, since_car_ = 1e9, since_wall_ = 1e9, at_rest_ = 0;

@@ -35,7 +35,21 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 6. **Other props.** Every loose prop looks for the bodies its box reaches (`0x420380`, `0x469580`) and wakes sleeping props on the way. A prop with a release limit holds against it as against a car.
 7. **Air drag.** Two models (`0x98c6023c`, `0x8ac70e76`) are held back by 0.01 * v * v (`0x597390`, factor `0x6ef288`).
 8. **Coming to rest.** Below 2 m/s and 2 rad/s, while it touches something, it loses 5 % of its motion per step, below 0.8 it stops (`0x597fa0`, `0x597ea0`, `0x597b80`).
-9. **Staying down.** In the original a prop that came loose stays where it fell for the rest of the race. The return after 2 s in `0x5977f0` asks for a release time of 0, and `0x597c90` has set it by then. It disappears when its life time is over (burning barrels: 7 s), when it falls out of the world, or when fewer than 10 of the 32 bodies are free and it lies more than 300 m away, or 120 m and 15 s after the hit (`0x595750`). With fewer than 4 free, 20 m are enough.
+9. **Staying down.** In the original a prop that came loose stays where it fell for the rest of the race. The return after 2 s in `0x5977f0` asks for a release time of 0, and `0x597c90` has set it by then. It disappears when its life time is over (burning barrels: 7 s), when it falls out of the world (next section), or when fewer than 10 of the 32 bodies are free and it lies more than 300 m away, or 120 m and 15 s after the hit (`0x595750`). With fewer than 4 free, 20 m are enough.
+
+## Out of the world
+
+`0x595750` removes a prop when its centre plus its radius is lower than the road (`0x440a40`; the switch `0x6ef284` is 1 in the file, its other branch goes by speed and never runs). The road is the highest one up to 1 m above the centre, else any road above it. Where there is none at all, `0x440a40` returns the height of the centre itself, so the prop is not lost.
+
+Until NFS-6940 we also gave up a prop at once when there was no road below its centre. Three of the 1240 props below stand over a crack in the collision, where the edges of two neighbouring road polygons do not meet. The original keeps them, now we do too:
+
+| Track | Place | Class | Centre (x, y) | Crack between the polygons | Width there |
+|---|---|---|---|---|---|
+| 1102 | 43 | `ZCS_RWPilonA` | 2329.71, -176.21 | 1846 and 2868 | 0.04 m |
+| 1105 | 162 | `CS_STREETSIGN_B` | 372.08, -1911.56 | 6705 and 6710 | 0.25 m |
+| 1105 | 163 | `CS_STREETSIGN_B` | 374.89, -1911.73 | 6705 and 6710 | 0.14 m |
+
+Nothing falls through such a crack, the hull is wider and touches the polygons on both sides.
 
 ## Numbers
 
@@ -59,9 +73,9 @@ All 1240 props of six tracks, thrown at 15 m/s from their places:
 
 | | Centre of mass only (before) | Whole hull |
 |---|---|---|
-| Come to rest within 20 s | 1232 | 1237 |
+| Come to rest within 20 s | 1232 | 1240 |
 | Lie with a corner more than 0.1 m in a wall or road | 482 | 3 |
-| Fall out of the world | 3 | 3 |
+| Fall out of the world | 3 | 0 |
 
 ## Sound and splinters
 
@@ -91,6 +105,7 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - The contact with a car is searched after the step, back along the relative motion, not before it (`0x467700`).
 - The track is tested in every substep of at most 0.01 s and the prop is pushed out afterwards. The original does it once per frame, at the time of impact.
 - A polygon counts from its front, with 0.2 m of tolerance. The original keeps the side of the first contact (`0x46b070`).
+- A prop that falls where there is no road at all is removed 100 m below its place. The clean-up of the original has no end for it.
 - The flag "touches something" is the one of the last step. In the original it lives on for 0.3 s after the contact.
 
 ## Tests
@@ -99,6 +114,7 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - `street_props_knock_over`: sign, no parking sign, bin and oil barrel at 108 km/h: they fly, come to rest, stay down, or stand again with the option.
 - `street_props_post_holds`: a prop below its limit stops the car.
 - `street_props_whole_hull`: the 1240 props of the table above.
+- `street_props_out_of_the_world`: lost at once under a road, beside the map only after 100 m.
 - `street_props_hit_each_other`: a bin takes a second one with it, a post holds and slows it.
 - `street_props_air_drag`: the two falls of the table above.
 - `street_props_in_a_race`: props fall in a race, never more than 32 awake.

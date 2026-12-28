@@ -226,7 +226,40 @@ NFSU_TEST_DATA(street_props_whole_hull) {
     char text[160];
     std::snprintf(text, sizeof(text), "%d thrown, %d at rest, %d lost, %d with a corner over 0.1 m in a wall or road",
                   thrown, resting, lost, stuck);
-    check(thrown > 1000 && resting + lost == thrown && lost * 200 < thrown && stuck * 200 < thrown, text);
+    check(thrown > 1000 && resting == thrown && lost == 0 && stuck * 200 < thrown, text);
+}
+
+namespace {
+
+// Seconds until a prop that was hit at this place counts as lost, -1 if it does not within the given time.
+float lost_after(const Street& street, Vec3 at, int seconds) {
+    const StreetPropClass& type = *street.props.find_class(street.props.places[0].class_key);
+    Mat4 world = Mat4::identity();
+    world.m[3][0] = at.x;
+    world.m[3][1] = at.y;
+    world.m[3][2] = at.z;
+    PropBody body(type, street.props.find_shape(type.key), world, street.collision);
+    body.apply_impulse({}, {0, 0, -0.001f});
+    for (int i = 0; i < seconds * 60; ++i) {
+        body.step(kStep, street.collision);
+        if (body.lost()) return float(i) * kStep;
+    }
+    return -1;
+}
+
+}  // namespace
+
+// 0x595750: lost is what lies under a road, not what has no road below it.
+NFSU_TEST_DATA(street_props_out_of_the_world) {
+    const Street street = load_street(game_dir, 1001);
+    const Mat4& on_road = street.props.places[0].world;
+    const float under = lost_after(street, {on_road.m[3][0], on_road.m[3][1], on_road.m[3][2] - 10}, 1);
+    check(under == 0, "10 m under the road: lost after " + std::to_string(under) + " s");
+    const Vec3 beside = street.collision.data().bounds_max() + Vec3{500, 500, 0};
+    float road = 0;
+    check(!street.collision.ground_height_at(beside.x, beside.y, road), "no road beside the map");
+    const float fall = lost_after(street, beside, 10);
+    check(fall > 3 && fall < 6, "beside the map: falls 100 m, lost after " + std::to_string(fall) + " s");
 }
 
 namespace {
