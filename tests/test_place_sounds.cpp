@@ -113,7 +113,7 @@ RaceSoundInput tunnel(float speed, Place place) {
 NFSU_TEST(audio_landing) {
     SuspensionSounds sounds(1);
     std::vector<SoundCommand> c = jump(sounds, 12, wheels(Axles::Both));
-    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot == 13, "0.2 s in the air: it lands");
+    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot == 42, "0.2 s in the air: it lands");
     check(std::fabs(c.at(0).volume - kLanding) < 0.001f, "springs fully pressed: full volume");
     check(played(step(sounds, wheels(Axles::Both))).empty(), "and only once");
     check(jump(sounds, 5, wheels(Axles::Both)).empty(), "less than 0.1 s in the air: nothing");
@@ -133,7 +133,7 @@ NFSU_TEST(audio_bottom_out) {
     check(played(step(sounds, in)).empty(), "below the limit of the ground: nothing");
     in.bottom_out_total += 1.5f;
     std::vector<SoundCommand> c = played(step(sounds, in));
-    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot >= 1 && c[0].sample.slot <= 3 &&
+    check(c.size() == 1 && c[0].sample.bank == Bank::Impact && c[0].sample.slot >= 30 && c[0].sample.slot <= 32 &&
               std::fabs(c[0].volume - 0.5f * kBottomOut) < 0.001f,
           "halfway to the upper limit: half as loud");
     check(played(step(sounds, in)).empty(), "no new impulse: no new sound");

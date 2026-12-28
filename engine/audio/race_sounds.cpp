@@ -31,8 +31,10 @@ float skid_level(float slip, float gain, float max) {
     return std::clamp((std::fabs(slip) - kSkidDeadZone) / (full - kSkidDeadZone), 0.0f, 1.0f);
 }
 
-// Plätze: Wandstöße 1..3, Autostöße 4..6 der Liste IMPACT_WORLD (Plätze 1..29). Welche Probe das Modul wann
-// nimmt, ist nicht entschlüsselt (Annahme).
+// Samples of IMPACT_WORLD: the original takes 0..2, 5..8 or 9..11 in turn by the side of the car that was hit
+// (0x531f60, 0x531d10). Here by strength (assumption).
+constexpr uint8_t kWallSlot = kWorldImpactSlot, kCarSlot = kWorldImpactSlot + 5;
+
 uint8_t impact_slot(float impulse, uint8_t first) {
     return static_cast<uint8_t>(first + (impulse >= kImpactHeavy ? 2 : impulse >= kImpactMedium ? 1 : 0));
 }
@@ -51,7 +53,7 @@ SoundCommand menu_command(MenuSound sound) {
 std::vector<SampleRef> race_samples() {
     std::vector<SampleRef> all = {menu_sample(MenuSound::Up), menu_sample(MenuSound::Select)};  // Countdown
     // Je Bank die höchste benutzte Platznummer: alle Plätze ab 1.
-    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 1},  {Bank::Impact, 13},
+    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 1},  {Bank::Impact, 42},
                                          {Bank::Scrape, 1},  {Bank::Nitrous, 3}, {Bank::Road, 12}, {Bank::Turbo, 4},
                                          {Bank::Exhaust, 5}, {Bank::Street, 13}};
     for (const auto& [bank, last] : used)
@@ -122,7 +124,8 @@ void RaceSounds::collisions(const RaceSoundInput& in, float dt, std::vector<Soun
         const float j = (std::max)(wall ? in.wall_impact : 0.0f, car ? in.car_impact : 0.0f);
         if (wall || car) {
             const bool from_car = car && in.car_impact >= (wall ? in.wall_impact : 0.0f);
-            shot({Bank::Impact, impact_slot(j, from_car ? 4 : 1)}, (std::min)(0.65f, 0.25f + j / 40.0f), out);
+            shot({Bank::Impact, impact_slot(j, from_car ? kCarSlot : kWallSlot)}, (std::min)(0.65f, 0.25f + j / 40.0f),
+                 out);
             impact_cooldown_ = kImpactRepeat;
         }
     }

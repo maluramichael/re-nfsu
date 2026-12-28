@@ -5,12 +5,12 @@
 namespace nfsu::audio {
 namespace {
 
-constexpr float kShortestJump = 0.1f;                     // s, 0x6b65e8
-constexpr float kSoftest = 0.4f;                          // ramp 0x7058f0: 0.4..1 stays as it is
-constexpr float kLandingVolume = 29500 / 32767.f;         // 0x6f4ed0
-constexpr float kBottomOutVolume = 25000 / 32767.f;       // 0x6f4ec8
-constexpr float kLevel = 0.7f;                            // own value: next to the hits on a wall in our mixer
-constexpr uint8_t kLandingSlot = 13, kBottomOutSlot = 1;  // index 12 and 0..2 of IMPACT_WORLD
+constexpr float kShortestJump = 0.1f;                // s, 0x6b65e8
+constexpr float kSoftest = 0.4f;                     // ramp 0x7058f0: 0.4..1 stays as it is
+constexpr float kLandingVolume = 29500 / 32767.f;    // 0x6f4ed0
+constexpr float kBottomOutVolume = 25000 / 32767.f;  // 0x6f4ec8
+constexpr float kLevel = 0.7f;                       // own value: next to the hits on a wall in our mixer
+constexpr uint8_t kLandingSlot = kWorldImpactSlot + 12, kBottomOutSlot = kWorldImpactSlot;  // 0x526c45, 0x526c70
 constexpr int kBottomOutSamples = 3;
 constexpr int kWheelsToBottomOut = 3;  // 0x428bde
 

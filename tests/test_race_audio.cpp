@@ -296,7 +296,7 @@ NFSU_TEST(audio_race_collisions) {
     hit.wall_contact = true;
     hit.wall_impact = 20;
     std::vector<SoundCommand> c = s.update(hit, kDt);
-    check(count(c, SoundOp::Shot, Bank::Impact, 3) == 1 && count(c, SoundOp::Start, Bank::Scrape) == 1,
+    check(count(c, SoundOp::Shot, Bank::Impact, 32) == 1 && count(c, SoundOp::Start, Bank::Scrape) == 1,
           "Wand: harter Stoß und Schleifen");
     check(count(run(s, hit, 10), SoundOp::Shot, Bank::Impact) == 0, "Wand: kein Dauerfeuer");
 
@@ -310,7 +310,7 @@ NFSU_TEST(audio_race_collisions) {
 
     RaceSoundInput light = rolling(30);
     light.car_impact = 3;
-    check(count(s.update(light, kDt), SoundOp::Shot, Bank::Impact, 4) == 1, "Auto: leichter Stoß");
+    check(count(s.update(light, kDt), SoundOp::Shot, Bank::Impact, 35) == 1, "Auto: leichter Stoß");
     run(s, rolling(30), 30);
     light.car_impact = 1;
     check(count(s.update(light, kDt), SoundOp::Shot, Bank::Impact) == 0, "Auto: Berührung unter der Schwelle still");

@@ -15,6 +15,10 @@ enum class Bank : uint8_t { Common, Shift, Skid, Wind, Impact, Scrape, Nitrous, 
 constexpr int kBankCount = 11;
 using BankPaths = std::array<std::string, kBankCount>;  // Index = Bank, leer = keine
 
+// Place in Bank::Impact of sample 0 of IMPACT_WORLD: hits on walls, cars and the ground. The 29 places before it belong
+// to IMPACT_SMOKABLE, the street props (sample lists in the module of IMPACT_MB.abk).
+constexpr uint8_t kWorldImpactSlot = 30;
+
 struct SampleRef {
     Bank bank = Bank::Common;
     uint8_t slot = 1;  // Platz in der BNKl-Bank, ab 1
