@@ -31,6 +31,7 @@
 #include "scene/car_model.h"
 #include "scene/chase_camera.h"
 #include "scene/city.h"
+#include "scene/crowd.h"
 #include "scene/rear_view.h"
 #include "scene/traffic_models.h"
 #include "wall_overlay.h"
@@ -97,6 +98,8 @@ private:
     void cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const;
     void draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(GfxDevice* d3d);
+    void load_start_crowd(uint32_t seed);  // race_crowd.cpp
+    void update_crowd();
     void add_input_sources();  // Tastatur und Joystick mit der Belegung aus den Einstellungen
     void pause();
     void resume();
@@ -125,6 +128,7 @@ private:
 
     TextureCache textures_;
     std::unique_ptr<City> city_;
+    std::unique_ptr<Crowd> crowd_;  // null: nobody at the start line
     std::unique_ptr<RaceSimulation> sim_;
     std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_

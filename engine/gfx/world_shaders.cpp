@@ -281,6 +281,16 @@ void WorldShaders::arena_set_eye(uint32_t offset, uint32_t index, Vec3 local_eye
     std::memcpy(placement(Bone, offset, index) + 16, eye, sizeof(eye));
 }
 
+void WorldShaders::arena_set_skin(uint32_t offset, const SkinParams& skin) {
+    BoneParamsData block{};
+    static_assert(sizeof(block.light_poly) == sizeof(skin.light.c), "ten coefficients of four channels");
+    std::memcpy(block.diffuse_min, skin.diffuse_min, sizeof(block.diffuse_min));
+    std::memcpy(block.diffuse_range, skin.diffuse_range, sizeof(block.diffuse_range));
+    std::memcpy(block.light_poly, skin.light.c, sizeof(block.light_poly));
+    for (size_t i = 0; i < SkinParams::kBones; ++i) gfx::upload_mat4_row(block.bones[i], skin.bones[i]->m);
+    std::memcpy(arenas_[Bone].bytes.data() + offset, &block, offsetof(BoneParamsData, at));
+}
+
 void WorldShaders::arena_upload(Program p) {
     Arena& arena = arenas_[size_t(p)];
     if (arena.used == 0) return;

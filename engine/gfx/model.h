@@ -40,7 +40,7 @@ enum class WorldPass { Opaque, Blended };
 //   60 Byte (Zuschauer, Fahnenmädchen; Mesh-Flags 0x4081, Bit 0x01 wählt worldbone.efx über die
 //            Tabelle 0x701440): wie 36 Byte, dazu float3 Gewichte und float3 Knochenindizes
 //            (worldbone.efx VS_INPUT position, normal, color, texcoord, blendweight, blendindices;
-//            Gewichte 1/0/0 oder 0.5/0.5/0 in STREAML1RA). Gezeichnet in Ruhehaltung ohne Knochen.
+//            Gewichte 1/0/0 oder 0.5/0.5/0 in STREAML1RA). Bones: scene/city_figures.cpp.
 // Packed: the geometry sits in the shared buffers of scene/world_pack.h.
 enum class ModelBuffers : uint8_t { Own, Packed };
 
@@ -65,6 +65,7 @@ public:
     void draw_group(GfxDevice* device, const MeshGroup& g) const;
     const std::vector<MeshGroup>& groups() const { return groups_; }
     uint32_t group_texture(const MeshGroup& g) const;
+    uint32_t group_material(const MeshGroup& g) const;  // 0 without one
     bool skinned() const { return stride_ == solid_stride::kSkinned; }
 
     uint32_t mesh_flags() const { return mesh_flags_; }
@@ -81,6 +82,7 @@ private:
     uint32_t stride_ = 0;
     std::vector<MeshGroup> groups_;
     std::vector<uint32_t> texture_hashes_;
+    std::vector<uint32_t> material_hashes_;
 };
 
 // Rechteck in der Welt, dem Auge zugewandt.

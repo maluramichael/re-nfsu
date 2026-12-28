@@ -73,7 +73,7 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - Flag 0x200 über die Scheinwerferpyramide statt über eine eigene Liste von Ansicht 8 (R4).
 - Während das Spiegelziel gezeichnet wird, liest ein spiegelnder Effekt darin statt des Ziels eine leere Textur (schwarz, also wie `world`). Im Spiel wäre das Ziel zugleich Quelle; vorkommen kann es nur bei 0x240/0x260-Platzierungen mit Straßenmesh.
 - The reflection target stays for the whole track. A reset of the Direct3D 9 device is handled inside the backend ([render-backends.md](render-backends.md)).
-- `worldbone`: Knochen in Ruhehaltung (Einheitsmatrizen), Licht als gleichmäßiges Grau 0.5 (Annahme, I). Wer HarmonicCoeff, DiffuseMin und DiffuseRange für die Welt setzt, ist nicht nachgelesen (U).
+- `worldbone`: bones, light and material of the people at the start line, see [module-crowd.md](module-crowd.md).
 
 ## Fehlende Texturen (V)
 
@@ -210,11 +210,10 @@ Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in
 
 ### 8. Vertexformat 60 Byte (V)
 
-146 Solids in STREAML1RA (CROWD_*, FLAG_GIRL_*, FLAG_BOY_*) mit Mesh-Flags 0x4081. Bit 0x01 wählt über die Tabelle 0x701440 Slot 4 = `worldbone.efx` (Mesh_FixupGroups 0x40c890). Dessen VS_INPUT: position, normal, color, texcoord, blendweight, blendindices. In den Daten: 3 x f32 Position, 3 x f32 Normale, D3DCOLOR, 2 x f32 UV, 3 x f32 Gewichte (1/0/0 oder 0.5/0.5/0), 3 x f32 Knochenindizes. Gezeichnet über eine Vertexdeklaration mit den ersten 36 Byte.
+146 Solids in STREAML1RA (CROWD_*, FLAG_GIRL_*, FLAG_BOY_*) mit Mesh-Flags 0x4081. Bit 0x01 wählt über die Tabelle 0x701440 Slot 4 = `worldbone.efx` (Mesh_FixupGroups 0x40c890). Dessen VS_INPUT: position, normal, color, texcoord, blendweight, blendindices. In den Daten: 3 x f32 Position, 3 x f32 Normale, D3DCOLOR, 2 x f32 UV, 3 x f32 Gewichte (1/0/0 oder 0.5/0.5/0), 3 x f32 Knochenindizes. No scenery slot names these models, they stand in the start and end scenes ([module-crowd.md](module-crowd.md)).
 
 ## Offen
 
-- **worldbone-Licht** (U): wer HarmonicCoeff[10], DiffuseMin, DiffuseRange und BlendMatrices der Zuschauer setzt (Kandidaten: Lichter `0x40f7c0`, Lichtbaum `0x80135000`, `CarRender_LitBodyPathA` aus 0x446730 für Meshes mit Byte +0xe & 0x40, das bei 0x4081 nicht gesetzt ist). Animation (EAGL, `0x5a4de0`) fehlt.
 - **Autos in der Spiegelung**: wie `RenderFrame_DrawCars` die Autos für Ansicht 4 klappt, ist nicht nachgelesen; der Test nimmt die Regel von 0x445ec0 (I).
 - **Gruppenquader** (`0x40c910`: Gruppenflag Bit 0 oder Ansichtsflag 0x04, sonst `0x40db20` je Gruppe) ist nicht umgesetzt; jede Gruppe einer sichtbaren Platzierung wird gezeichnet, außer denen ohne Textur (siehe "Fehlende Texturen").
 - **Emitter**, Partikel und Autolicht-Flares (`0x570d00`, `0x570c70`) sind nicht in diesem Paket (see module-effects.md). Light streaks (`0x409b70`): see module-effects.md.

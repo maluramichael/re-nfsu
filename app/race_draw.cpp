@@ -91,6 +91,7 @@ CityView RaceSession::city_view_of(size_t player, const ScreenRect& region) cons
     view.viewport_width = region.w;
     view.flags = player_view_flags(reverse_);
     view.time = float(clock_);
+    if (crowd_) view.figures = &crowd_->figures();
     return view;
 }
 
@@ -113,6 +114,7 @@ void RaceSession::draw_environment(View& own, const CityView& view, CarScene& sc
                 face.forward = view_forward(v);
                 face.viewport_width = float(own.environment->edge());
                 face.headlight_car = nullptr;
+                face.figures = nullptr;
                 face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
                 face.options.headlights = 0;
                 city_->draw(d3d, textures_, face);
