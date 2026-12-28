@@ -12,7 +12,7 @@ namespace {
 constexpr size_t kWindows = 6;
 // In the order of BreakablePart from WindowFront on.
 constexpr std::string_view kKeys[kWindows] = {"WINDOW_FRONT",     "WINDOW_REAR",        "WINDOW_LEFT_FRONT",
-                                     "WINDOW_LEFT_REAR", "WINDOW_RIGHT_FRONT", "WINDOW_RIGHT_REAR"};
+                                              "WINDOW_LEFT_REAR", "WINDOW_RIGHT_FRONT", "WINDOW_RIGHT_REAR"};
 // Second group (entries 0x1ff..0x213 in 0x56a130): the names are not resolved, only the hashes are known.
 constexpr uint32_t kSecondKeys[kWindows] = {0x90e09671, 0x13ee21f2, 0xd689a31b, 0xb8f3415c, 0x2433df4e, 0xf95d432f};
 
