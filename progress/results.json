@@ -230,6 +230,7 @@
   "dynamics_tables",
   "dynamics_torque_boost_flag",
   "dynamics_upgrades",
+  "dynamics_wall_friction_vertical",
   "effects_car_skid_smoke",
   "effects_filter_quads",
   "effects_lamp_flares",
