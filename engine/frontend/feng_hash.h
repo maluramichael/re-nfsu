@@ -14,7 +14,7 @@ constexpr uint32_t feng_hash(std::string_view s) {
     for (char c : s) {
         uint8_t b = static_cast<uint8_t>(c);
         if (b >= 'a' && b <= 'z') b = static_cast<uint8_t>(b - 0x20);
-        h = h * 33u + b;
+        h = static_cast<uint32_t>(uint64_t{h} * 33u + b);  // in 32 bit MSVC 14.1 warns C4307 at compile time
     }
     return h;
 }
