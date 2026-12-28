@@ -41,12 +41,17 @@ struct RoadNode {
     // Richtung, in die auf dieser Seite gefahren wird (0x456e90).
     Vec3 travel(int side) const { return side ? backward : forward; }
     // Spurmitte: Knoten + (ty, -tx) * Versatz (0x456e90).
-    Vec3 lane_point(int side, int lane) const {
-        const Vec3 t = travel(side);
-        const float o = lane_offset[size_t(side * kTrafficLanes + lane)];
-        return {position.x + t.y * o, position.y - t.x * o, position.z};
-    }
+    Vec3 lane_point(int side, int lane) const { return beside(side, lane_offset[size_t(side * kTrafficLanes + lane)]); }
+    // Point of a racing line next to the node (0x5a7a10, 0x442330).
+    Vec3 line_point(int side, int line) const { return beside(side, line_offset[size_t(side * kRacingLines + line)]); }
     float speed(int side, int lane) const { return float(lane_speed[size_t(side * kTrafficLanes + lane)]); }
+
+private:
+    // offset: metres to the right of the direction of travel.
+    Vec3 beside(int side, float offset) const {
+        const Vec3 t = travel(side);
+        return {position.x + t.y * offset, position.y - t.x * offset, position.z};
+    }
 };
 
 struct RoadSection {

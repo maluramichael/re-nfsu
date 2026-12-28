@@ -15,12 +15,6 @@ double lap_part(double percent, double finish_percent) {
     return p;
 }
 
-// Point of the racing line next to the node.
-Vec3 line_point(const RoadNode& n, size_t slot) {
-    const float o = n.line_offset[slot];
-    return {n.position.x + n.forward.y * o, n.position.y - n.forward.x * o, 0.0f};
-}
-
 // Laps per second between two points at from and to (parts of the lap), 0 without a speed or a distance.
 double lap_rate(double from, double to, double metres, double speed) {
     if (speed <= 0 || metres <= 0) return 0;
@@ -43,13 +37,16 @@ LapTimeTable::LapTimeTable(const RoadNetwork& roads, const Race& race, int line)
     const Route& route = race.route();
     const double finish = race.boundaries()[size_t(race.finish_index())];
     const bool reverse = route.reverse();
-    const size_t slot = size_t(std::clamp(line, 0, kRacingLines - 1) + (reverse ? kRacingLines : 0));
+    const int side = reverse ? 1 : 0;
+    line = std::clamp(line, 0, kRacingLines - 1);
+    const size_t slot = size_t(side * kRacingLines + line);
     for (const RoadSection& s : roads.sections) {
         if (!s.racing_line[slot]) continue;
         const size_t n = s.nodes.size();
         for (size_t i = 0; i + 1 < n; ++i) {
             const RoadNode& a = s.nodes[reverse ? n - 1 - i : i];
-            const Vec3 p = line_point(a, slot), q = line_point(s.nodes[reverse ? n - 2 - i : i + 1], slot);
+            const RoadNode& b = s.nodes[reverse ? n - 2 - i : i + 1];
+            const Vec3 p = a.line_point(side, line), q = b.line_point(side, line);
             const double from = lap_part(double(route.project(p).fraction) * 100.0, finish);
             const double to = lap_part(double(route.project(q).fraction) * 100.0, finish);
             const double dx = double(q.x) - p.x, dy = double(q.y) - p.y;

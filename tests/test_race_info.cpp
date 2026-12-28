@@ -1,11 +1,13 @@
 // Race display: split time, leaderboard views, colours of the nitrous bars, milestones of the drift, and the time table
 // behind the gaps. Rules with addresses: docs/module-hud.md.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "assets/chunk.h"
+#include "assets/road_network.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -23,6 +25,14 @@ using nfsu::test::check;
 namespace {
 
 constexpr int32_t kSecond = kTicksPerSecond;
+// Two nodes of 1001 have a line 9 and 11 cm outside the edge in the game file itself.
+constexpr float kEdgeTolerance = 0.12f;  // m
+
+bool inside_road(const RoadNode& n, Vec3 p) {
+    const Vec3 off = p - n.position;
+    const float right = off.x * n.forward.y - off.y * n.forward.x;  // in node order, like the widths
+    return right >= -n.width_left - kEdgeTolerance && right <= n.width_right + kEdgeTolerance;
+}
 
 struct Display {
     std::vector<frontend::FengPackage> packages;
@@ -250,6 +260,24 @@ NFSU_TEST_DATA(hud_drift_milestone) {
     check(d.visible("Comment_DATA"), "there for 2 s");
     d.frame(0.2);
     check(!d.visible("Comment_DATA"), "then gone");
+}
+
+// The offset of a racing line counts across the direction of travel, not across the node order.
+NFSU_TEST_DATA(racing_line_inside_road) {
+    const RoadNetwork roads = load_road_network(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc")));
+    for (int slot = 0; slot < 2 * kRacingLines; ++slot) {
+        const int side = slot / kRacingLines, line = slot % kRacingLines;
+        int nodes = 0, inside = 0;
+        for (const RoadSection& s : roads.sections) {
+            if (!s.racing_line[size_t(slot)]) continue;
+            nodes += int(s.nodes.size());
+            inside += int(std::count_if(s.nodes.begin(), s.nodes.end(),
+                                        [&](const RoadNode& n) { return inside_road(n, n.line_point(side, line)); }));
+        }
+        std::printf("     1001 %s, line %d: %d of %d nodes inside\n", side ? "reverse" : "forward", line, inside,
+                    nodes);
+        check(nodes > 0 && inside == nodes, "the racing line lies inside the road at every node");
+    }
 }
 
 // The gap at the start of the lap, over the finish line and against the time the AI really needs.

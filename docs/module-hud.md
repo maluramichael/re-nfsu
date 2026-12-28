@@ -103,7 +103,7 @@ After the first lap, Best Lap shows the lap time with a minus: there is no lap b
 
 ### Gaps between racers (0x4353e0, `engine/game/lap_time_table`)
 
-The gap is a difference of times, not of metres. When the race is set up, 0x432e80 walks along the racing line of the road network (chunk 0x34121: offset per node at +0x3c, speed at +0x6a, one line per performance class and direction) and fills 256 slots with the time from the finish line to that part of the lap. 0x433340 looks a racer's progress up in it. A part without a node takes the speed of the part before; without any line a lap counts as 180 s (0x6ccd40). If the other racer is in the finish already, its finish time against the race clock is added. Only the display reads the table.
+The gap is a difference of times, not of metres. When the race is set up, 0x432e80 walks along the racing line of the road network (chunk 0x34121: offset per node at +0x3c, speed at +0x6a, one line per performance class and direction; the offset counts to the right of the direction of travel, so in reverse along the node's backward axis, 0x5a7a10, 0x442330) and fills 256 slots with the time from the finish line to that part of the lap. 0x433340 looks a racer's progress up in it. A part without a node takes the speed of the part before; without any line a lap counts as 180 s (0x6ccd40). If the other racer is in the finish already, its finish time against the race clock is added. Only the display reads the table.
 
 ### Leaderboard (HudLeaderboard, constructor 0x4a1f40, update 0x4a2b10)
 
