@@ -2,6 +2,7 @@
 // both views.
 #include "platform/os.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -22,6 +23,7 @@
 #include "game/player_input.h"
 #include "game/race_simulation.h"
 #include "gfx/device.h"
+#include "hud/hud.h"
 #include "hud/hud_model.h"
 #include "platform/window.h"
 #include "temp_folder.h"
@@ -154,6 +156,55 @@ NFSU_TEST(split_screen_hud_shows_the_map_to_player_one_only) {
     bottom.split_player = 2;
     check((hud::compute_hud_mask(state, top).lo & 1) != 0, "player 1 has the track map");
     check((hud::compute_hud_mask(state, bottom).lo & 1) == 0, "player 2 has none");
+}
+
+// The original has one map for both: it lies across the border, the whole track without turning, each player in a
+// colour of their own.
+NFSU_TEST_DATA(split_screen_map_shows_both_players_across_the_border) {
+    hud::HudSettings settings;
+    settings.split_player = 1;
+    check(hud::choose_map_mode(settings) == 7, "the whole track (0x6f03e8)");
+    settings.saved_map_mode = hud::kMapModeOff;
+    check(hud::choose_map_mode(settings) == hud::kMapModeOff, "the map can be switched off");
+    settings.saved_map_mode = 3;
+    settings.drift = true;
+    check(hud::choose_map_mode(settings) == 8, "drift (0x6f03f0)");
+    settings.drift = false;
+    settings.drag = true;
+    check(hud::choose_map_mode(settings) == hud::kMapModeOff, "no map in the drag");
+
+    const std::vector<frontend::FengPackage> packages = hud::load_ingame_packages(game_dir);
+    const frontend::FengPackage* top = frontend::find_package(packages, "2PHudTop.fng");
+    check(top != nullptr, "2PHudTop.fng is there");
+    if (!top) return;
+    const hud::HudScreen screen(*top);
+    const int place = screen.find("track_map_placeholder");
+    const float x = screen.world(place).origin_x + 320, y = screen.world(place).origin_y + 240;
+    const float half_w = screen.data(place).f(frontend::data_offset::Size) / 2;
+    const float half_h = screen.data(place).f(frontend::data_offset::Size + 1) / 2;
+    check(x == 80 && y == 240 && half_w == 67 && half_h == 60, "134 x 120 on the border at the left");
+
+    const hud::TrackMapView view({0, 0, 1000}, 7, x, y, half_w, half_h);
+    hud::HudState state;
+    state.has_start_line = true;
+    state.start_x = 500;
+    state.start_y = -500;
+    state.cars = {{250, -250, 0, true, true, 1}, {750, -750, 0, false, false, 2}};
+    float left = 640, top_edge = 480, right = 0, bottom = 0;
+    for (const hud::MapVertex& v : view.map_polygon(state)) {
+        left = std::min(left, v.x), right = std::max(right, v.x);
+        top_edge = std::min(top_edge, v.y), bottom = std::max(bottom, v.y);
+    }
+    const auto near_to = [](float a, float b) { return std::abs(a - b) < 0.01f; };
+    check(near_to(left, 13) && near_to(right, 147) && near_to(top_edge, 180) && near_to(bottom, 300),
+          "the map fills the placeholder");
+    const std::vector<hud::MapIcon> icons = view.icons(state);
+    check(icons.size() == 3, "start line and both cars");
+    if (icons.size() != 3) return;
+    const auto center_y = [](const hud::MapIcon& icon) { return (icon.poly[0].y + icon.poly[2].y) / 2; };
+    check(std::abs(center_y(icons[1]) - 210) < 0.1f && std::abs(center_y(icons[2]) - 270) < 0.1f,
+          "each car at its place on the track");
+    check(icons[1].bgr[0] == 0xac && icons[2].bgr[2] == 0xff, "player 1 blue, player 2 red");
 }
 
 // The real program, hidden: two views, player 1 above player 2. The border between them is a hard edge in the picture.

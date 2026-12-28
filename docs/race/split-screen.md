@@ -39,7 +39,11 @@ A key never serves both: in split screen a key bound by both players belongs to 
 | Circuit, sprint, drag and drift only, no lap knockout, no free run | `0x4b783f`, `0x4b793f` |
 | Catch up: the player behind gets more engine power, up to 8 % at 600 m | `0x429b10`, curve at `0x77a468` |
 | HUD packages `2PHudTop.fng` and `2PHudBot.fng` | `0x42b370` |
-| Only player 1 has the track map, style points show in drift only | `0x42e620` |
+| Only the HUD of player 1 draws the track map, style points show in drift only | `0x42e620` |
+| The map is one for both players: the whole track without turning (mode 7, drift 8) or off (6). The 3D and 2D maps of the one player HUD are not allowed | `0x42e4f0`, lists at `0x6f03e8` and `0x6f03f0` |
+| Its place lies across the border at the left, 134 x 120 around (80, 240) on the 640 x 480 screen, half in each view | `track_map_placeholder` in `2PHudTop.fng` |
+| Player 1 is a blue dot on it, player 2 a red one | `0x58e810`, colours `0x7313d4` and `0x7313d7` |
+| No map in drag | `0x4b55b0` |
 | The rev counter is a bar that grows with the revs, not a needle | `0x4a1064` |
 
 Laps, catch up and traffic are set on the race options page, which has no opponent skill for two players (`0x4b84a0`). With `-car2` catch up is on.
@@ -58,4 +62,4 @@ Two real controllers at once, and a race played by two people. The tests drive t
 
 ## Tests
 
-`tests/test_split_screen.cpp`: the menu path, a changed key of player 2 after saving and loading, two drivers with catch up, the HUD masks, and the real program drawing both views.
+`tests/test_split_screen.cpp`: the menu path, a changed key of player 2 after saving and loading, two drivers with catch up, the HUD masks, the place and the colours of the track map, and the real program drawing both views.

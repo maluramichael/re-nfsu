@@ -48,6 +48,11 @@ const MapModeRow& map_mode_row(int mode);  // 0..11
 // 0x6f03d4 = {1, 3, 11, 5, 6}, sonst 1. Modus 1 wird 3, wenn 0x701084 == 0 (im Abbild 1).
 int select_map_mode(int saved_mode, bool flag_701084 = true);
 
+constexpr int kMapModeOff = 6;
+// The same with two players: the whole track, flat inside the placeholder (list 0x6f03e8 = {7, 6}, drift 0x6f03f0 =
+// {8, 6}), or no map.
+int select_split_map_mode(int saved_mode, bool drift);
+
 // Kartenrahmen einer Strecke aus der Streckenliste 0x34201 (GLOBALB.BUN, Zeile 0xfc):
 // +0x8c X0, +0x90 Y0, +0x94 Kantenlänge S (Meter), +0x98 Drehung, +0x9a Startwinkel, +0x9c Zielwinkel.
 struct TrackMapBounds {

@@ -545,6 +545,7 @@
   "speech_table",
   "split_screen_changed_key_belongs_to_player_two",
   "split_screen_hud_shows_the_map_to_player_one_only",
+  "split_screen_map_shows_both_players_across_the_border",
   "split_screen_menu_takes_a_car_for_each_player",
   "split_screen_players_drive_their_own_cars",
   "split_screen_race_draws_both_views",

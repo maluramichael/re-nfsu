@@ -12,6 +12,7 @@ namespace nfsu::hud {
 namespace {
 
 constexpr float kPi = 3.14159265358979f;
+constexpr int kProgressMapMode = 11;  // the only mode without start and finish line (0x58e810)
 
 // Werte aus TrackMap::InitModeTable 0x5912b0 (Immediates, Floats aus den Bitmustern).
 // tilt, focal, ox, oy, add_x, add_y, view_x, view_y, zoom, icon, start_w, start_h, rotate, follow, rotate_icons,
@@ -33,13 +34,23 @@ const MapModeRow kRows[12] = {
 };
 
 // Farbbytes B, G, R aus 0x5912b0 (0x7313xx), Alpha bleibt 0x80 aus ePoly::ePoly 0x40be70.
-const uint8_t kFollowedColor[3] = {0x00, 0x40, 0x7a};  // 0x7313e9
-const uint8_t kHumanColor[3] = {0x00, 0x42, 0xff};     // 0x7313dd
-const uint8_t kOpponentColor[3] = {0x00, 0x00, 0x80};  // 0x7313e0
-const uint8_t kStartColor[3] = {0x84, 0xa9, 0xeb};     // 0x7313e6
+constexpr uint8_t kFollowedColor[3] = {0x00, 0x40, 0x7a};      // 0x7313e9
+constexpr uint8_t kHumanColor[3] = {0x00, 0x42, 0xff};         // 0x7313dd
+constexpr uint8_t kOpponentColor[3] = {0x00, 0x00, 0x80};      // 0x7313e0
+constexpr uint8_t kFirstPlayerColor[3] = {0xac, 0x35, 0x00};   // 0x7313d4, two players
+constexpr uint8_t kSecondPlayerColor[3] = {0x4b, 0x55, 0xff};  // 0x7313d7
+constexpr uint8_t kStartColor[3] = {0x84, 0xa9, 0xeb};         // 0x7313e6
 
 uint16_t angle16_from_radians(float r) {
     return uint16_t(ftol(double(r) * 65536.0 / (2.0 * kPi)) & 0xffff);
+}
+
+// 0x58e810. Two players have a colour each, else the followed car stands out.
+const uint8_t* car_color(const HudMapCar& car) {
+    if (car.split_player == 1) return kFirstPlayerColor;
+    if (car.split_player == 2) return kSecondPlayerColor;
+    if (car.followed) return kFollowedColor;
+    return car.human ? kHumanColor : kOpponentColor;
 }
 
 }  // namespace
@@ -55,6 +66,11 @@ int select_map_mode(int saved_mode, bool flag_701084) {
     for (int m : kAllowed)
         if (m == mode) return mode;
     return kAllowed[0];
+}
+
+int select_split_map_mode(int saved_mode, bool drift) {
+    if (saved_mode == kMapModeOff) return kMapModeOff;
+    return drift ? 8 : 7;
 }
 
 bool load_track_map_bounds(const ChunkFile& globalb, int track_id, TrackMapBounds& out) {
@@ -294,7 +310,7 @@ void TrackMapView::icons(const HudState& state, std::vector<MapIcon>& out) const
         if (!icon.poly.empty()) ++used;
     };
     // Halbe Symbolgröße: Größe * 0.5 * 2 * (Zugabe + Halbe) (0x58f640: fVar1 = 2 * (+0x10 + map+0x70)).
-    if (state.has_start_line && row_->rotate_icons) {
+    if (state.has_start_line && row_ != &map_mode_row(kProgressMapMode)) {
         // Startlinie quer zur Fahrtrichtung: +0x28 quer (x), +0x2c längs (y) in 0x58f640; hier quer gelegt.
         add(state.start_x, state.start_y, state.start_heading, row_->start_h * hy, row_->start_w * hx,
             string_hash("START_LINE"), kStartColor);
@@ -308,8 +324,7 @@ void TrackMapView::icons(const HudState& state, std::vector<MapIcon>& out) const
     for (int pass = 0; pass < 2; ++pass)
         for (const HudMapCar& c : state.cars) {
             if (c.human != (pass == 0)) continue;
-            const uint8_t* col = c.followed ? kFollowedColor : (c.human ? kHumanColor : kOpponentColor);
-            add(c.x, c.y, c.heading, row_->icon_size * hx, row_->icon_size * hy, marker, col);
+            add(c.x, c.y, c.heading, row_->icon_size * hx, row_->icon_size * hy, marker, car_color(c));
         }
     out.resize(used);
 }

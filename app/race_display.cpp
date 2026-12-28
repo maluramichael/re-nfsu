@@ -189,7 +189,8 @@ void RaceSession::add_map_info(hud::HudState& s, size_t player) const {
         if (!sim_->car_visible(k)) continue;
         const Vehicle& c = *sim_->racer(k).vehicle;
         const float progress = to > from ? (race.racer(k).percent - from) / (to - from) : 0.0f;
-        s.cars.push_back({c.position().x, c.position().y, c.heading(), k == player, k == player, progress});
+        s.cars.push_back({c.position().x, c.position().y, c.heading(), k == player, k == player,
+                          split() ? int(k) + 1 : 0, progress});
     }
     const ChaseCamera& chase = *views_[player].chase;
     const Vec3 look = chase.look_target() - chase.eye();

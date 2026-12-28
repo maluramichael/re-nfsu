@@ -61,6 +61,11 @@ const frontend::FengPackage& single_race_package(const std::vector<frontend::Fen
     return *p;
 }
 
+int choose_map_mode(const HudSettings& settings) {
+    if (settings.split_player == 0) return select_map_mode(settings.saved_map_mode);
+    return settings.drag ? kMapModeOff : select_split_map_mode(settings.saved_map_mode, settings.drift);
+}
+
 Hud::Hud(GfxDevice* device, const std::string& data_dir, int track_id, const HudSettings& settings,
          const std::string& language)
     : device_(device),
@@ -112,9 +117,9 @@ void Hud::build_map() {
     const WorldTransform w = screen.world(placeholder);
     const frontend::ObjectData d = screen.data(placeholder);
     // map+0x68 = Position x + 320 (0x6cc910), +0x6c = y + 240 (0x6cc91c), +0x70/+0x74 = Size * 0.5.
-    map_ = std::make_unique<TrackMapView>(
-        map_bounds_, select_map_mode(model_->settings().saved_map_mode), w.origin_x + 320.0f, w.origin_y + 240.0f,
-        d.f(frontend::data_offset::Size) * 0.5f, d.f(frontend::data_offset::Size + 1) * 0.5f);
+    map_ = std::make_unique<TrackMapView>(map_bounds_, choose_map_mode(model_->settings()), w.origin_x + 320.0f,
+                                          w.origin_y + 240.0f, d.f(frontend::data_offset::Size) * 0.5f,
+                                          d.f(frontend::data_offset::Size + 1) * 0.5f);
     if (model_->track_line_shown()) map_->set_line(screen.world(screen.find("track_map_line")).origin_x + 320.0f);
 }
 

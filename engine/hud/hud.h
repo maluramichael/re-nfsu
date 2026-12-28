@@ -25,6 +25,9 @@
 
 namespace nfsu::hud {
 
+// The row of the track map for these settings (0x42e4f0). No map with two players in the drag (0x4b55b0).
+int choose_map_mode(const HudSettings& settings);
+
 class Hud {
 public:
     Hud(GfxDevice* device, const std::string& data_dir, int track_id, const HudSettings& settings = {},

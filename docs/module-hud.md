@@ -129,6 +129,7 @@ Compared with recordings of the original (career races 43 to 47 and 51): the vie
 ### Minimap (TrackMap 0x58e540, Draw 0x58e810)
 
 - Modus: TrackMap::SelectMode 0x42e4f0, gespeicherter Wert gegen {1, 3, 11, 5, 6} (0x6f03d4), 1 wird 3 nur bei 0x701084 == 0 (im laufenden Abbild 1): Standard ist Modus 1.
+- Two players: SelectMode allows only 7 (whole track, flat, inside the placeholder) and 6 (off), in drift 8 and 6 (`0x6f03e8`, `0x6f03f0`); the map lies across the border of both views ([race/split-screen.md](race/split-screen.md)). Start and finish line are drawn in every mode but 11 (`0x58e810`).
 - Modustabelle: alle 12 Zeilen aus den Immediates von TrackMap::InitModeTable 0x5912b0 (Modus 1: Kippung 0xd57a, Brennweite 200, Mitte -20 in y, Zugaben 37/75, Ausschnitt 0.564 vorn / 0.284 hinten, Symbol 0.0959, Alpha 0.2, dreht, folgt).
 - Kartenrahmen: Streckenliste 0x34201 +0x8c X0, +0x90 Y0, +0x94 S, +0x98.. Winkel (1001: 731.01, -358.95, 1525). WorldToMap 0x590ad0: u = (x - X0) / S, v = (Y0 - y) / S. Textur `TRACK<id>_MAP` aus `Tracks/TEX<id>TRACK.BIN`.
 - Platz: Mitte = Position des Platzhalters `track_map_placeholder` + (320, 240) (0x6cc910, 0x6cc91c), Halbe = Size * 0.5.
