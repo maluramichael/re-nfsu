@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "audio/hearing.h"
+#include "audio/voice_tone.h"
 
 namespace nfsu::audio {
 namespace {
@@ -20,8 +21,7 @@ constexpr float kNear = 1, kReach = 65;                             // m, preset
 constexpr float kOutside = 11000 / 32767.f;                         // not from the hood camera, 0x535d8c
 
 constexpr float kSpeedParam = 1040;  // at full speed, 0x6ccbf4
-constexpr float kAzimuthTurn = 65536;
-constexpr size_t kMostVoices = 6;  // channels Wind1 to Wind6
+constexpr size_t kMostVoices = 6;    // channels Wind1 to Wind6
 
 // Crossing.
 constexpr float kSweepSpeed = 18.8f, kFastestSweep = 70;  // m/s, 0x6b63d4, 0x6b63c8
@@ -115,19 +115,12 @@ void WindNoise::blow(PatchState& rules, const RaceSoundInput& in, float dt, std:
     rules.set(WindParam::Speed, static_cast<int>(kSpeedParam * share));
     for (const Side& side : sides_) {
         const Vec3 at = sweeping_ ? side.point : beside_car(in, side.sign);
-        const float turn = -heard_angle(in.ear, in.look, at) / kTurn;  // clockwise
         rules.set(side.volume, static_cast<int>(volume * loudness(length(at - in.ear))));
-        rules.set(side.azimuth, static_cast<int>((turn - std::floor(turn)) * kAzimuthTurn));
+        rules.set(side.azimuth, patch_azimuth(heard_angle(in.ear, in.look, at)));
     }
     rules.advance(dt);
     for (size_t i = 0; i < loops_.size(); ++i) {
-        const PatchVoice& v = rules.voices()[i];
-        LoopTone tone;
-        tone.sample = {Bank::Wind, static_cast<uint8_t>(v.slot)};
-        tone.volume = v.on ? static_cast<float>(v.volume) / static_cast<float>(kPatchFullVolume) : 0.0f;
-        tone.pitch = static_cast<float>(v.pitch) / static_cast<float>(kPatchPitchUnit);
-        tone.pan = std::sin(static_cast<float>(v.azimuth) / kAzimuthTurn * kTurn);
-        loops_[i].set(tone, out);
+        loops_[i].set(voice_tone(rules.voices()[i], Bank::Wind), out);
     }
 }
 

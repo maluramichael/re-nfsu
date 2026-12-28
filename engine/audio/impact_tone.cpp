@@ -1,5 +1,7 @@
 #include "audio/impact_tone.h"
 
+#include "audio/voice_tone.h"
+
 namespace nfsu::audio {
 namespace {
 
@@ -14,12 +16,7 @@ LoopTone impact_tone(const std::shared_ptr<const SoundPatch>& world_impact, cons
     state.set(ImpactParam::Sample, hit.sample);
     state.set(ImpactParam::Strength, static_cast<int>(kFullStrength * hit.strength));
     state.tick(kPatchTickMs);  // nothing in this program changes later
-    const PatchVoice& v = state.voices().front();
-    LoopTone tone;
-    tone.sample = {Bank::Impact, static_cast<uint8_t>(v.slot)};
-    tone.volume = v.on ? static_cast<float>(v.volume) / static_cast<float>(kPatchFullVolume) : 0.0f;
-    tone.pitch = static_cast<float>(v.pitch) / static_cast<float>(kPatchPitchUnit);
-    return tone;
+    return voice_tone(state.voices().front(), Bank::Impact);
 }
 
 }  // namespace nfsu::audio
