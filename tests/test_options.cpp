@@ -62,6 +62,18 @@ void expect_disabled(FrontEndFlow& flow, const std::string& name) {
         expect_dialog(flow, kFeatureDisabledText, name);
 }
 
+// The page waits for a key: the one of the internal menu is not taken, the page keeps waiting.
+void expect_menu_key_refused(FrontEndFlow& flow, const Settings& settings) {
+    const GameOptions before = settings.options;
+    flow.take_option_changes();
+    flow.capture_key(before.menu_key.keys[0]);
+    check(before.menu_key.keys[0] != 0 && flow.capturing() && text_of(flow, "Throttle_map") == "...",
+          "the menu key is refused, the page still waits");
+    check(settings.options.bindings == before.bindings && settings.options.second_bindings == before.second_bindings &&
+              settings.options.menu_key == before.menu_key && !flow.take_option_changes().save,
+          "the menu key changes nothing");
+}
+
 // CONTROLLER, third row: the same page with the bindings of player 2.
 void second_player_controls(FrontEndFlow& flow, const Settings& settings) {
     const ControlBindings first = settings.options.bindings;
@@ -74,6 +86,7 @@ void second_player_controls(FrontEndFlow& flow, const Settings& settings) {
           "the keys of player 2");
     press(flow, MenuKey::Down, 2);
     press(flow, MenuKey::Accept);
+    expect_menu_key_refused(flow, settings);
     flow.capture_key('I');
     check(text_of(flow, "Throttle_map") == "I" &&
               settings.options.second_bindings[GameAction::Throttle].keys[0] == 'I' &&
@@ -297,6 +310,7 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(flow.capturing() && text_of(flow, "Throttle_map") == "...", "wartet auf eine Taste");
     flow.capture_key(VK_BACK);
     check(flow.capturing(), "Rücktaste lässt sich nicht belegen");
+    expect_menu_key_refused(flow, settings);
     flow.capture_key('W');
     check(!flow.capturing() && settings.options.bindings[GameAction::Throttle].keys[0] == 'W' &&
               text_of(flow, "Throttle_map") == "W" && flow.take_option_changes().save,

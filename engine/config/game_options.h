@@ -81,6 +81,8 @@ const OptionField* find_option_field(const std::string& key);
 
 // bind_* of player 1, bind2_* of player 2 and bind_menu.
 bool is_binding_key(const std::string& key);
+// The key that opens the internal menu: no action of the game may have it.
+bool is_menu_key(const GameOptions& o, int virtual_key);
 // Key in place slot (0, 1) of a binding key. As ControlBindings::bind_key: the key becomes free elsewhere, for the same
 // player; only the key of the menu cannot be taken away (false). Also false for a key that is no binding.
 bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtual_key);

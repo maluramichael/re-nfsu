@@ -134,6 +134,7 @@ void OptionsScreens::capture_key(int virtual_key, PackagePlayer& player) {
         return;
     }
     if (joypad_ || row_ < 0 || !is_bindable_key(virtual_key)) return;
+    if (is_menu_key(settings().options, virtual_key)) return;  // keeps waiting for another key
     bindings().bind_key(kControlRows[row_].action, column_, virtual_key);
     changes_.save = true;
     capturing_ = false;

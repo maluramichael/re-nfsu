@@ -138,6 +138,10 @@ bool is_binding_key(const std::string& key) {
     return f && !*f->choices;
 }
 
+bool is_menu_key(const GameOptions& o, int virtual_key) {
+    return virtual_key != 0 && (o.menu_key.keys[0] == virtual_key || o.menu_key.keys[1] == virtual_key);
+}
+
 bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtual_key) {
     // Eine Taste tut nie zwei Dinge: Die Menütaste nimmt sie den Aktionen des Spiels weg, eine Aktion darf nicht auf
     // die Menütaste (sonst stünde man ohne Menü da).
@@ -152,8 +156,7 @@ bool set_binding_key(GameOptions& o, const std::string& key, int slot, int virtu
     }
     for (const BindingKey& b : kBindingKeys)
         if (key == b.key) {
-            if (virtual_key != 0 && (o.menu_key.keys[0] == virtual_key || o.menu_key.keys[1] == virtual_key))
-                return false;
+            if (is_menu_key(o, virtual_key)) return false;
             (o.*b.table).bind_key(b.action, slot, virtual_key);
             return true;
         }
