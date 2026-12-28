@@ -10,7 +10,7 @@ spec.loader.exec_module(check)
 
 class Problem(unittest.TestCase):
     def test_refused(self):
-        for path, data in [("a/CARS/RX7/GEOMETRY.BIN", b"x"), ("car.efx", b"x"), ("x.txt", b"MZ\x90"), ("x.md", b"PK\x03\x04"), ("notes", b"a\0b"),
+        for path, data in [("a/CARS/RX7/GEOMETRY.BIN", b"x"), ("car.efx", b"x"), ("tests/data/tone.mp3", b"x"), ("x.txt", b"MZ\x90"), ("x.md", b"PK\x03\x04"), ("notes", b"a\0b"),
                            ("big.png", b"x" * 1_000_001), ("a.cpp", b"int FUN_00401230();"), ("a.h", b"undefined4 x;")]:
             self.assertIsNotNone(check.problem(path, data), path)
 

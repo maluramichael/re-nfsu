@@ -1,8 +1,8 @@
 // The music folder (audio/own_music.h): files, names, rounds of the list, the EA TRAX choice and the texts on screen.
-// tests/data/tone.mp3 is our own: half a second of 440 Hz, without tags.
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -15,11 +15,11 @@
 #include "audio/playlist.h"
 #include "check.h"
 #include "config/settings.h"
-#include "core/file.h"
 #include "frontend/language.h"
 #include "frontend/song_text.h"
 #include "platform/os.h"
 #include "temp_folder.h"
+#include "tone_mp3.h"
 
 namespace nfsu::test {
 namespace {
@@ -27,7 +27,7 @@ namespace {
 using namespace nfsu::audio;
 
 const std::string& tone() {
-    static const std::string bytes = read_text_file(std::string(NFSU_TESTS_DIR) + "/data/tone.mp3").value_or("");
+    static const std::string bytes(std::begin(kToneMp3), std::end(kToneMp3));
     return bytes;
 }
 
