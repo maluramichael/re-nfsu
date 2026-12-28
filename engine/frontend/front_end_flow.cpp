@@ -1204,7 +1204,7 @@ void FrontEndFlow::press(MenuKey key) {
             else if (screen_ == Screen::UgExplained)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::UgChooseCar)
-                break;  // das erste Auto muss gewählt werden
+                break;                                              // das erste Auto muss gewählt werden
             else if (screen_ == Screen::CarSelect && first_car_) {  // back to player 1
                 levels_ = first_car_->levels;
                 first_car_.reset();

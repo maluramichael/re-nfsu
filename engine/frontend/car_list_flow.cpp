@@ -88,4 +88,10 @@ void FrontEndFlow::show_car() {
     show_garage_name();
 }
 
+GarageView FrontEndFlow::car_view() const {
+    return screen_ == Screen::Garage     ? garage_.view()
+           : screen_ == Screen::UgReward ? reward_.view()
+                                         : GarageView::Orbit;
+}
+
 }  // namespace nfsu::frontend

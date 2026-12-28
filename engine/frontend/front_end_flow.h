@@ -158,11 +158,7 @@ public:
     GarageScreens& garage() { return garage_; }
     const GarageScreens& garage() const { return garage_; }
     const RewardScreens& reward() const { return reward_; }
-    GarageView car_view() const {
-        return screen_ == Screen::Garage     ? garage_.view()
-               : screen_ == Screen::UgReward ? reward_.view()
-                                             : GarageView::Orbit;
-    }
+    GarageView car_view() const;
     const std::array<int, 11>& levels() const { return levels_; }
     int tuning_row() const { return tuning_row_; }
 
@@ -254,8 +250,7 @@ private:
     RaceMode mode_ = RaceMode::Circuit;
     std::vector<std::pair<int, RaceMode>> mode_buttons_;  // Objekt Mode_N -> Modus
     std::vector<TrackEntry> track_entries_;
-    // Split screen, not in the PC original (docs/race/split-screen.md).
-    bool split_ = false;
+    bool split_ = false;                  // split screen, not in the PC original (docs/race/split-screen.md)
     int split_button_ = -1;               // Mode_N that opens the split screen page
     std::optional<SecondCar> first_car_;  // player 1's choice while player 2 chooses
     size_t track_index_ = 0;

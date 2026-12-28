@@ -125,7 +125,7 @@ private:
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr
-    RearViewMirror mirror_;  // one player only
+    RearViewMirror mirror_;                          // one player only
     std::array<View, RaceSimulation::kMaxHumans> views_;
     size_t players_ = 1;
     std::unique_ptr<frontend::PauseMenu> pause_;  // ab der ersten Pause, nach views_ (nutzt Sprachtexte der Anzeige)
