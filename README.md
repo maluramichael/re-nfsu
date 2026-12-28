@@ -36,7 +36,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 ## Status
 
 <!-- status:start -->
-**Features: 102 of 105 (97 %).** Data 4/4, Graphics 8/10, Display 5/5, Input 3/3, Interface 18/18, Career 18/18, Race 24/25, Customise 7/7, Game 1/1, Audio 8/8, Extras 6/6. As of 2026-12-28 21:43, details in [docs/progress.md](docs/progress.md).
+**Features: 103 of 105 (98 %).** Data 4/4, Graphics 9/10, Display 5/5, Input 3/3, Interface 18/18, Career 18/18, Race 24/25, Customise 7/7, Game 1/1, Audio 8/8, Extras 6/6. As of 2026-12-28 22:20, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -52,7 +52,7 @@ Still missing: moving spectators, street props you can knock over and smaller de
 <td width="50%"><img src="docs/images/profile.jpg" alt="Driver profiles with their own save games"><br>Driver profiles with their own save games</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/race.jpg" alt="Circuit race on a wet night street, AI driving the player"><br>Circuit race on a wet night street, AI driving the player</td>
+<td width="50%"><img src="docs/images/race.jpg" alt="Circuit race on a wet night street, a road sign flies off"><br>Circuit race on a wet night street, a road sign flies off</td>
 <td width="50%"><img src="docs/images/split.jpg" alt="Split screen for two players, each with their own car"><br>Split screen for two players, each with their own car</td>
 </tr>
 <tr>
