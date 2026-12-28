@@ -52,7 +52,6 @@
   "audio_voice_peak",
   "audio_wav_headers_and_validation",
   "audio_wind_noise",
-  "autopilot_construction_ramp",
   "autopilot_menus",
   "autopilot_snapshot_restore",
   "autopilot_viewing_pace",
