@@ -525,6 +525,21 @@ NFSU_TEST_DATA(dynamics_reset_state) {
     check(w.reset_state() == 0, fmt("nach 0.2 s: Zustand 0 (%d)", w.reset_state()));
 }
 
+NFSU_TEST_DATA(dynamics_wall_friction_vertical) {
+    // No factor on the upward part against a track polygon (0x46c531 to 0x46c5c2): a car that falls along a wall is
+    // held back by the whole friction, 0.3 of the normal part, not a quarter of that.
+    FlatGround ground;
+    Vehicle v(find_car_info(cars(game_dir), "RX7"), ground);
+    v.glide({0, 0, 0}, 0, 10.0f);
+    ground = FlatGround(-10.0f);
+    for (int i = 0; i < 30; ++i) v.step({}, kDt);
+    const Vec3 before = v.velocity();
+    v.resolve_contact({-1, 0, 0}, 0.05f);
+    const Vec3 change = v.velocity() - before;
+    check(before.z < -3 && change.x < -5 && change.z > 0.25f * -change.x,
+          fmt("falling %.2f m/s, velocity change x %.2f z %.2f", before.z, change.x, change.z));
+}
+
 NFSU_TEST_DATA(dynamics_crash_turns_more) {
     // 0x46bae0 sets state 1 (0x46c3ee) before ApplyImpulse (0x46c5d2): the crashing hit itself turns with 1.0, a hit
     // below 30 with 0.4. Both angular impulses run into the limit of 10, so the yaw rates compare the factors alone.
