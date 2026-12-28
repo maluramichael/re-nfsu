@@ -243,7 +243,7 @@ The bars stand for the car on the screen: with the career's parts in the career,
 
 - Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
 - **Sponsormarken** bei den Aufklebern (Sponsorverträge fehlen).
-- **Bremssattelfarbe:** wird gewählt und gespeichert, aber die Bremsen (Slot 16) zeichnet der Nachbau nicht. Das Motorraumteil (Slot 12) folgt dem Tuning nicht.
+- **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).
 - CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
