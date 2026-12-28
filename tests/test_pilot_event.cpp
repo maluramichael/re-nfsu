@@ -1,7 +1,7 @@
 // Messfahrt des Autopilot-Fahrers für einzelne Karriere-Events ohne Grafik und Menüs (docs/durchspielen.md
 // "Messfahrten"). Nur ein Messwerkzeug: Die Events davor gelten als gewonnen, das belegt nichts über den Weg dorthin.
 // Ohne NFSU_PILOT_EVENT tut der Fall nichts.
-//   NFSU_PILOT_EVENT=7,15   Events
+//   NFSU_PILOT_EVENT=7,15   internal event ids: 1..84 and 86..113 (there is no 85), 113 is the finale
 //   NFSU_PILOT_ATTEMPTS=4   höchstens so viele Fahrweisen je Etappe (Vorgabe 1)
 //   NFSU_PILOT_CAR=3,2.2    Über-Auto Leistung,Griff (Vorgabe autopilot_car(mode))
 //   NFSU_PILOT_MODEL=MIATA  the player's car (default GOLF, the one the autopilot buys in a run from the start)
@@ -31,6 +31,10 @@ using namespace nfsu;
 using nfsu::test::check;
 
 namespace {
+
+// Simulated seconds after which a run is given up. The game has no limit: the stock car needs 440 s for the 6 laps of
+// event 96.
+constexpr double kRaceLimit = 1200;
 
 void print_roll(const RollSpot& s) {
     std::printf("       Rolle t %5.1f, %.1f s, %3.0f Grad, %3.0f km/h, (%6.0f, %6.0f, %5.1f)\n", s.start,
@@ -82,7 +86,7 @@ NFSU_TEST_DATA(pilot_event) {
             career.win_event(id, 1);
         }
         if (id != target) {
-            check(false, "Event " + std::to_string(target) + " nicht erreichbar");
+            check(false, "Event " + std::to_string(target) + (career.event(target) ? " not reachable" : " does not exist"));
             continue;
         }
         career.buy_unlocked_upgrades();
@@ -99,7 +103,7 @@ NFSU_TEST_DATA(pilot_event) {
                 float next_trace = 0;
                 RollWatch roll;
                 const test::PilotDrive d = test::drive_with_pilot(
-                    sim, setup.mode == DriveMode::Drag, 420, attempt, [&](const RaceSimulation& s) {
+                    sim, setup.mode == DriveMode::Drag, kRaceLimit, attempt, [&](const RaceSimulation& s) {
                         if (roll.update(*s.racer(0).vehicle, float(s.race().race_time()))) print_roll(roll.spot());
                         if (trace <= 0 || float(s.race().race_time()) < next_trace) return;
                         next_trace += trace;
