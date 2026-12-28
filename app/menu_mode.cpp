@@ -145,11 +145,12 @@ void MenuMode::update(float dt) {
         next.event = race_event_name(r->mode);
         next.car = r->car;
         next.has_levels = true;
-        next.levels = r->levels;
+        next.levels = r->upgrades.level;
+        next.junkman = r->upgrades.junkman;
         next.car_parts = r->parts;
         next.options = r->options;
         if (!r->series.empty()) next = first_series_race(ctx_, next, r->series);
-        if (r->second) next.second = SecondPlayer{r->second->car, r->second->levels, true, r->second->parts};
+        if (r->second) next.second = SecondPlayer{r->second->car, r->second->upgrades, r->second->parts};
         request(next);
     }
 }
@@ -217,7 +218,7 @@ void MenuMode::update_car(float dt) {
         wanted = car_name_, options.parts = car_parts_, options.brake_level = car_brake_level_;
     else
         wanted = "SKYLINE";
-    const bool other = wanted != car_name_;
+    const bool other = wanted != car_name_ || (selecting && flow.car_choice() != car_choice_);
     // Update before the request: the camera has to turn to the departing car first (update_camera, this frame).
     const bool gone = swap_.update(dt, cam_t_ >= cam_duration_);
     if (flow.cover_pose())
@@ -236,6 +237,7 @@ void MenuMode::update_car(float dt) {
 }
 
 void MenuMode::load_car(const std::string& wanted, const CarOptions& options) {
+    car_choice_ = menu_.flow().car_choice();
     if (wanted == car_name_ && options.parts == car_parts_ && options.brake_level == car_brake_level_ && car_) return;
     car_name_ = wanted;
     car_parts_ = options.parts;

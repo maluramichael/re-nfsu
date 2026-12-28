@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <stdexcept>
 
 #include "assets/car_parts.h"
+#include "assets/car_presets.h"
 #include "assets/chunk.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -132,7 +134,11 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     std::vector<TrackInfo> tracks = load_track_table(globalb);
     const std::vector<CarTypeInfo> types = load_car_types(globalb);
     auto ratings = std::make_shared<const CarRatings>(CarRatings::load(globalb));
-    FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), menu_cars(data_dir, types, *ratings));
+    std::vector<StyleReward> rewards = load_style_rewards(globalb);
+    std::vector<MenuCar> cars = menu_cars(data_dir, types, *ratings);
+    std::vector<MenuCar> ready_made = ready_made_cars(cars, load_car_presets(frontb), rewards);
+    std::move(ready_made.begin(), ready_made.end(), std::back_inserter(cars));
+    FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
     if (const GameLanguage* l = find_language(language)) flow.time_style_ = l->time_style;
     flow.decimal_comma_ = language != "English" && language != "Korean";
     flow.roster_ = CharacterRoster::load(frontb);
@@ -140,8 +146,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     std::array<uint32_t, kMagazineSlots> icons{};
     for (int slot = 0; slot < kMagazineSlots; ++slot) icons[size_t(slot)] = magazine_icon_texture(*flow.covers_, slot);
     flow.magazines_.set_icons(icons);
-    flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types,
-                          load_style_rewards(globalb));
+    flow.garage_.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), types, std::move(rewards));
     flow.ratings_ = std::move(ratings);
     flow.garage_.set_ratings(flow.ratings_);
     flow.options_.find_trailers(path_join(data_dir, "Movies"));
@@ -176,12 +181,9 @@ CarPartChoices FrontEndFlow::shown_parts() const {
     if (screen_ == Screen::Garage) return garage_.preview();
     if (screen_ == Screen::UgCover) return cover_.parts;
     if (screen_ == Screen::UgReward) return reward_.preview();
-    if (!c || screen_ == Screen::UgChooseCar) return {};  // a new career starts without parts (0x4c4230)
-    if (shows_car()) {
-        const auto ride = c->garage().rides.find(car());
-        return ride != c->garage().rides.end() ? ride->second : CarPartChoices();
-    }
-    return is_career_screen(screen_) ? c->garage().career : CarPartChoices();
+    if (screen_ == Screen::UgChooseCar) return {};  // a new career starts without parts (0x4c4230)
+    if (shows_car()) return ride_parts();
+    return c && is_career_screen(screen_) ? c->garage().career : CarPartChoices();
 }
 
 void FrontEndFlow::open_garage(const std::string& car, bool career_mode) {
@@ -992,8 +994,8 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::CarSelect:
         case Screen::Tuning:
             if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
-                first_car_ = SecondCar{car(), levels_, shown_parts()};
-                levels_ = {};
+                first_car_ = SecondCar{car(), ride_upgrades(), ride_parts()};
+                first_levels_ = std::exchange(levels_, {});
                 show(Screen::CarSelect);
                 break;
             }
@@ -1060,7 +1062,8 @@ void FrontEndFlow::press(MenuKey key) {
     if (silent || typed || (screen_ == Screen::UgMagazineList && !dialog_ && key != MenuKey::Back)) {
     } else if (arrow && (!dialog_ || question_ != Question::None))
         sounds_.push_back(static_cast<UiSound>(key));
-    else if (key == MenuKey::Accept || (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_))
+    else if (key == MenuKey::Accept || (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_ &&
+                                        car_kind() == MenuCarKind::Customizable))
         sounds_.push_back(UiSound::Select);
     else if (key == MenuKey::Back)
         sounds_.push_back(UiSound::Back);
@@ -1196,7 +1199,7 @@ void FrontEndFlow::press(MenuKey key) {
             else if (screen_ == Screen::UgChooseCar)
                 break;                                              // das erste Auto muss gewählt werden
             else if (screen_ == Screen::CarSelect && first_car_) {  // back to player 1
-                levels_ = first_car_->levels;
+                levels_ = first_levels_;
                 first_car_.reset();
                 show(Screen::CarSelect);
             } else if (screen_ == Screen::CarSelect)
@@ -1213,7 +1216,7 @@ void FrontEndFlow::press(MenuKey key) {
                 show(career_.back(screen_));
             break;
         case MenuKey::Customize:
-            if (screen_ == Screen::CarSelect) show(Screen::Tuning);
+            if (screen_ == Screen::CarSelect && car_kind() == MenuCarKind::Customizable) show(Screen::Tuning);
             if (screen_ == Screen::Garage) {
                 garage_result(garage_.extra());
             }
@@ -1229,7 +1232,9 @@ void FrontEndFlow::press(MenuKey key) {
 
 void FrontEndFlow::setup_bar() {
     bar_ = MenuBar::for_screen(find_package(packages_, kMenubar), *player_);
-    if (bar_ && screen_ == Screen::Garage && !garage_.has_extra()) bar_->hide(BarAction::Extra);
+    // Only the player's own cars can be customized (0x4bcb00, 0x4bd147).
+    const bool fixed_car = screen_ == Screen::CarSelect && car_kind() != MenuCarKind::Customizable;
+    if (bar_ && (fixed_car || (screen_ == Screen::Garage && !garage_.has_extra()))) bar_->hide(BarAction::Extra);
 }
 
 void FrontEndFlow::ask_quit() {

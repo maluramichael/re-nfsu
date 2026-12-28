@@ -188,7 +188,7 @@ NFSU_TEST_DATA(frontend_navigation) {
     check(flow.screen() == FrontEndFlow::Screen::RaceOptions && !flow.take_race_request(), "Enter: Rennoptionen");
     flow.press(MenuKey::Accept);
     const auto r = flow.take_race_request();
-    check(r && r->mode == RaceMode::Circuit && r->track_id == 1005 && r->car == flow.car() && r->levels[2] == 2,
+    check(r && r->mode == RaceMode::Circuit && r->track_id == 1005 && r->car == flow.car() && r->upgrades.level[2] == 2,
           "Enter: RaceRequest Circuit 1005 mit Auto und Motor Stufe 2");
     check(!flow.take_race_request(), "Rennwunsch wird nur einmal geliefert");
 }

@@ -1,5 +1,6 @@
 // Which car and which parts the bars for acceleration, top speed and handling stand for on each screen
 // (performance_bars.h, docs/module-garage.md "Performance bars").
+#include <algorithm>
 #include <string>
 
 #include "frontend/feng_text.h"
@@ -8,6 +9,9 @@
 #include "game/career.h"
 
 namespace nfsu::frontend {
+namespace {
+constexpr int kShownPaths = 9, kShownLevel = 2;  // 0x4bc830
+}  // namespace
 
 UpgradeSpec FrontEndFlow::shown_upgrades() const {
     UpgradeSpec spec;
@@ -18,9 +22,13 @@ UpgradeSpec FrontEndFlow::shown_upgrades() const {
     if (career_car && c) {
         spec.level = c->levels();
         spec.junkman = c->junkman();
-    } else {
-        spec.level = levels_;
+        return spec;
     }
+    spec = ride_upgrades();
+    // An oddity of the original: the list gives every ready-made Celica the parts of the one for online races
+    // (0x4bc830), so the bars of the Mystikal car promise more than it has in the race.
+    if (car_kind() == MenuCarKind::ReadyMade && car() == "CELICA")
+        std::fill_n(spec.level.begin(), kShownPaths, kShownLevel);
     return spec;
 }
 

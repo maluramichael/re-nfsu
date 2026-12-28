@@ -27,8 +27,26 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
   (0x4b061c, 0x4b0fd0, [module-garage.md](../module-garage.md#rufsterne-karte-3524)). The word `INCOMING_TEXT` and the
   factors x1 to x5 above the stars take turns, their scripts do that. Only the bank belongs to the career. Tests:
   `car_select_bar_style_reputation`, `customize_ride_bar_style_reputation`.
-- **Open:** after the sorted cars the quick race list of the original also has the ready-made cars (table 0x75ee10) and the
-  career car (0x4bc4ea), the engine has neither.
+- Ready-made cars and the career car (NFS-6922, `ready_made_cars` in `engine/frontend/menu_car.cpp`, `FrontEndFlow::offers`
+  in `car_list_flow.cpp`): only the car selection has them, CUSTOMIZE RIDE and the first career car do not. Behind the sorted
+  cars 0x4bc170 goes through a table of the profile (0x75ee04, count 0x75eef4 in the US exe, 0x10 lower in the European one)
+  with four values per car: id, hash of the preset, mask of modes, number of the reward.
+  - The table is not data of the exe. 0x4ac220 fills it for a new profile: one car for every style reward of kind 3 (chunk
+    0x34a08 of GLOBALB, ten cars, mask 0xff) in the order of the rewards, whose value is the hash of a preset (chunk 0x30220 of
+    FrontB). Before them come three cars for online races (mask 8) with the presets ONLINE_RX7, ONLINE_NEON and ONLINE_CELICA.
+  - A car for style points is in the list once its reward is reached (byte per reward at 0x758ad8), or with its cheat code
+    (kind 6 of the list at 0x737668, not rebuilt). Locked ones are left out. The order is Nismo Sentra, Vortex Integra, Petey
+    Pablo, Eddie, Melissa, Samantha, Junkman, Rob Zombie, Mystikal, lostprophets, as in footage of the PC version.
+  - The cars for online races go to the front of the list (0x4bc4ab), so CELICA is the first there. They have level 2 on every
+    path (0x4ac1cb).
+  - The preset brings only the look, so the cars for style points race with the engine of the factory (0x4ac0f0, 0x4b26f0).
+    An oddity of the original: the list calls 0x4bc830, which gives the car types 3, 6 and 8 level 2 for the bars. It is meant
+    for the online cars, but the Mystikal car is a Celica too: its bars show more than it has in the race. The engine does the
+    same.
+  - The career car is the last one, while there is a career with a car (0x4bc4ea). It brings its look, its performance parts
+    and its unique parts (0x4ac5a0).
+  - "Customize Car" is gone for all of them (0x4bcb00, 0x4bd147), the key C does nothing.
+  - Tests: `ready_made_cars_rule`, `car_list_ready_made_cars`, `car_list_career_car`, `car_list_other_screens`.
 - Tuning: `MU_PerformanceStats.fng`, Zeilen `Upgrade_1..9` = Motor, Getriebe, Reifen, ECU, Turbo, Bremsen, Gewicht, Fahrwerk,
   Nitro (Pfade 2, 6, 7, 5, 3, 8, 0, 1, 4 in `UpgradeSpec`). Hoch/runter wählt die Zeile ("> "), links/rechts die Stufe 0..3;
   sichtbar bleibt nur das Feld `Upgrade_<Stufe>_<Zeile>` der eingebauten Stufe (0 = S, 4 = U für Junkman, nicht wählbar).

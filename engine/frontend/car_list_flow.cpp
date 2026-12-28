@@ -13,6 +13,7 @@
 
 namespace nfsu::frontend {
 namespace {
+constexpr int kOnlineCarLevel = 2;                              // 0x4ac1cb
 constexpr uint32_t kCostLabel = 0x4f4fcc33;                     // "Cost:" (CarCost 0x4c44c0)
 constexpr uint32_t kStyleLabel = 0x29011436;                    // "Style:" (0x4affab)
 constexpr uint32_t kPlayerLabel[2] = {0xd87133bc, 0xd87133bd};  // "Player 1", "Player 2"
@@ -45,16 +46,86 @@ void FrontEndFlow::show_style() {
     garage_.show_reputation(*background_, shown_parts(), c->prices());
 }
 
+// The car of the career is the last one of cars_ while there is a career with a car.
+void FrontEndFlow::update_career_car() {
+    if (!cars_.empty() && cars_.back().kind == MenuCarKind::Career) cars_.pop_back();
+    const Career* c = career_.career();
+    if (c && c->active())
+        for (const MenuCar& own : cars_)
+            if (own.kind == MenuCarKind::Customizable && own.name == c->car()) {
+                MenuCar car = own;
+                car.kind = MenuCarKind::Career;
+                cars_.push_back(std::move(car));
+                break;
+            }
+    if (car_index_ >= cars_.size()) car_index_ = 0;
+}
+
+// Only the car selection has the ready-made cars and the career car (0x4bc2f1 to 0x4bc5ad): those for style points
+// from their total on (0x4bc34f), those for online races only there.
+bool FrontEndFlow::offers(const MenuCar& car) const {
+    if (car.kind == MenuCarKind::Customizable) return car_open(car);
+    if (screen_ != Screen::CarSelect) return false;
+    switch (car.kind) {
+        case MenuCarKind::ReadyMade: {
+            const Career* c = career_.career();
+            return c && c->style_points() >= car.style_points;
+        }
+        case MenuCarKind::Online:
+            return online_car_;
+        case MenuCarKind::Career:
+        case MenuCarKind::Customizable:
+            break;
+    }
+    return true;
+}
+
+MenuCarKind FrontEndFlow::car_kind() const {
+    return cars_.empty() ? MenuCarKind::Customizable : cars_[car_index_].kind;
+}
+
+CarPartChoices FrontEndFlow::ride_parts() const {
+    if (car_kind() == MenuCarKind::ReadyMade || car_kind() == MenuCarKind::Online) return cars_[car_index_].parts;
+    const Career* c = career_.career();
+    if (!c) return {};
+    if (car_kind() == MenuCarKind::Career) return c->garage().career;
+    const auto ride = c->garage().rides.find(car());
+    return ride != c->garage().rides.end() ? ride->second : CarPartChoices{};
+}
+
+// Ready-made cars race with the engine of the factory, those for online races with level 2 everywhere (0x4ac0f0).
+UpgradeSpec FrontEndFlow::ride_upgrades() const {
+    UpgradeSpec spec;
+    switch (car_kind()) {
+        case MenuCarKind::Customizable:
+            spec.level = levels_;
+            break;
+        case MenuCarKind::ReadyMade:
+            break;
+        case MenuCarKind::Online:
+            spec.level.fill(kOnlineCarLevel);
+            break;
+        case MenuCarKind::Career:
+            if (const Career* c = career_.career()) spec.level = c->levels(), spec.junkman = c->junkman();
+            break;
+    }
+    return spec;
+}
+
 // The lists of the car selection (0x4bc170), of CUSTOMIZE RIDE (0x4c66d0) and of the first career car (0x4c42d0) leave
 // locked cars out. The selection stays on the last car if the list has it.
 void FrontEndFlow::setup_car_list() {
+    update_career_car();
     choosable_.clear();
     const bool buying = screen_ == Screen::UgChooseCar;
     for (size_t i = 0; i < cars_.size(); ++i)
-        if (car_open(cars_[i]) && (!buying || float(cars_[i].price) <= career_.career()->cash()))
-            choosable_.push_back(i);
+        if (offers(cars_[i]) && (!buying || float(cars_[i].price) <= career_.career()->cash())) choosable_.push_back(i);
     if (choosable_.empty())
-        for (size_t i = 0; i < cars_.size(); ++i) choosable_.push_back(i);
+        for (size_t i = 0; i < cars_.size(); ++i)
+            if (cars_[i].kind == MenuCarKind::Customizable) choosable_.push_back(i);
+    // The cars for online races come before all others (0x4bc4ab).
+    std::stable_partition(choosable_.begin(), choosable_.end(),
+                          [&](size_t i) { return cars_[i].kind == MenuCarKind::Online; });
     const bool listed = std::find(choosable_.begin(), choosable_.end(), car_index_) != choosable_.end();
     if (buying || !listed) car_index_ = choosable_.empty() ? 0 : choosable_.front();
     show_car();
@@ -89,6 +160,10 @@ void FrontEndFlow::show_car() {
         show_thumbs(*player_, names, makers);
         player_->set_texture(object("SecondaryCarLogo"), feng_hash("SECONDARY_LOGO_" + car()));
     }
+    // "Customize" of the bar comes and goes with the car.
+    if (screen_ == Screen::CarSelect && bar_ &&
+        bar_->has(BarAction::Extra) != (car_kind() == MenuCarKind::Customizable))
+        setup_bar();
     if (screen_ == Screen::UgChooseCar && !cars_.empty()) {
         // CarCost: Beschriftung "Cost:" und Kaufpreis (0x4c44c0, Format "%s %d" 0x6c7900).
         const std::u16string cost = text_of(kCostLabel) + u" " + widen(std::to_string(cars_[car_index_].price));

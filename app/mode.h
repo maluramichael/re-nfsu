@@ -12,6 +12,7 @@
 #include "game/quick_race.h"
 #include "gfx/color.h"
 #include "options.h"
+#include "physics/car_info.h"
 
 namespace nfsu {
 class CareerRun;
@@ -55,9 +56,8 @@ struct Context {
 // Split screen: what the second player drives.
 struct SecondPlayer {
     std::string car;
-    std::array<int, 11> levels{};  // from the menu's car selection
-    bool has_levels = false;
-    CarPartChoices car_parts{};  // NOLINT(readability-redundant-member-init)
+    std::optional<UpgradeSpec> upgrades{};  // NOLINT(readability-redundant-member-init)  // from the car selection
+    CarPartChoices car_parts{};             // NOLINT(readability-redundant-member-init)
 };
 
 struct ModeRequest {

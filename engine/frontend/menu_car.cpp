@@ -1,13 +1,33 @@
 #include "frontend/menu_car.h"
 
 #include <algorithm>
+#include <optional>
 #include <tuple>
 
 #include "assets/car_parts.h"
+#include "assets/car_presets.h"
+#include "assets/style_rewards.h"
 #include "core/file.h"
+#include "core/hash.h"
 #include "game/car_trade.h"
 
 namespace nfsu::frontend {
+namespace {
+
+// Names of the presets in 0x4ac220. Each goes to the front of the list (0x4bc4ab), so the last one is the first.
+constexpr const char* kOnlinePresets[] = {"ONLINE_CELICA", "ONLINE_NEON", "ONLINE_RX7"};
+
+std::optional<MenuCar> preset_car(const std::vector<MenuCar>& cars, const CarPreset* preset, MenuCarKind kind) {
+    if (!preset) return std::nullopt;
+    const auto base = std::find_if(cars.begin(), cars.end(), [&](const MenuCar& c) { return c.name == preset->car; });
+    if (base == cars.end()) return std::nullopt;
+    MenuCar car = *base;
+    car.kind = kind;
+    car.parts = preset->parts;
+    return car;
+}
+
+}  // namespace
 
 void sort_menu_cars(std::vector<MenuCar>& cars) {
     std::sort(cars.begin(), cars.end(), [](const MenuCar& a, const MenuCar& b) {
@@ -35,6 +55,23 @@ std::vector<MenuCar> menu_cars(const std::string& data_dir, const std::vector<Ca
     }
     sort_menu_cars(cars);
     return cars;
+}
+
+std::vector<MenuCar> ready_made_cars(const std::vector<MenuCar>& cars, const std::vector<CarPreset>& presets,
+                                     const std::vector<StyleReward>& rewards) {
+    std::vector<MenuCar> out;
+    for (const StyleReward& r : rewards) {
+        if (r.kind != StyleRewardKind::SponsorCar) continue;
+        if (std::optional<MenuCar> car = preset_car(cars, find_car_preset(presets, r.value), MenuCarKind::ReadyMade)) {
+            car->style_points = r.threshold;
+            out.push_back(std::move(*car));
+        }
+    }
+    for (const char* name : kOnlinePresets)
+        if (std::optional<MenuCar> car =
+                preset_car(cars, find_car_preset(presets, string_hash(name)), MenuCarKind::Online))
+            out.push_back(std::move(*car));
+    return out;
 }
 
 }  // namespace nfsu::frontend

@@ -49,25 +49,20 @@ public:
     // Mouse, once per frame. A moving pointer selects, a click does what the key for it would do (press).
     // fonts: to measure the texts that are buttons.
     void point(const MenuPointer& pointer, const std::vector<Font>* fonts);
-    // Anzahl der Tasten bisher (Leerlauf der Kamera, scene/fe_scene.h FeIdleOrbit).
-    unsigned presses() const { return presses_; }
+    unsigned presses() const { return presses_; }  // keys so far (scene/fe_scene.h FeIdleOrbit)
     void update(float dt_ms);
 
     Screen screen() const { return screen_; }
     const PackagePlayer& player() const { return *player_; }
-    // Hintergrundpaket unter dem Bildschirm oder nullptr. Das Spiel legt MU_HorizontalBrowserBack.fng unter
-    // Bildschirme mit Merker 1 in der Registry 0x6f94d8 (Caliko06 gameflow.md Abschnitt 4); im Abbild von
-    // Speed.exe hat MU_QuickRaceTrackSelect.fng dort Merker 1, MU_QuickRaceModeSelect.fng Merker 0.
+    // Package below the screen or nullptr (mark 1 in the registry 0x6f94d8, Caliko06 gameflow.md section 4).
     const PackagePlayer* background() const { return background_.get(); }
-    // Zweites Hintergrundpaket darüber (Leiste der Garage) oder nullptr.
+    // Second one above it (the bar of the garage) or nullptr.
     const PackagePlayer* middle() const { return middle_.get(); }
     // Bar with BACK, NEXT and QUIT (menu_bar.h) or nullptr.
     const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
-    // Meldungsfenster über dem Bildschirm oder nullptr. Meldungen (GenericOKDialogMedium.fng, GenericOKDialog.fng)
-    // schließen Annehmen und Zurück; Rückfragen mit zwei Knöpfen (GenericDialog.fng) wählen links und rechts.
+    // Window over the screen or nullptr: a message (Accept and Back close it) or a question (Left and Right choose).
     const PackagePlayer* dialog() const { return dialog_.get(); }
-    // Neues Lied: Einblendung (song_chyron.h) über dem Menü.
-    void show_song(const SongText& song) { chyron_.show(song); }
+    void show_song(const SongText& song) { chyron_.show(song); }  // new song (song_chyron.h)
     const PackagePlayer* chyron() const { return chyron_.player(); }
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
@@ -81,8 +76,7 @@ public:
     const std::vector<QuickRaceStage>& series() const { return series_; }
 
     std::optional<RaceRequest> take_race_request();
-    // Töne seit dem letzten Aufruf, in der Reihenfolge der Tasten.
-    std::vector<UiSound> take_ui_sounds() { return std::exchange(sounds_, {}); }
+    std::vector<UiSound> take_ui_sounds() { return std::exchange(sounds_, {}); }  // since the last call, in order
     // Cues of the original's menu speech since the last call (audio/speech.h), "leave" where the screen changed.
     std::vector<std::string> take_speech_cues() { return std::exchange(speech_, {}); }
 
@@ -98,8 +92,7 @@ public:
     }
     void type_char(char c);
     bool take_quit_request() { return std::exchange(quit_, {}); }
-    // Rückfrage mit zwei Knöpfen offen (GenericDialog.fng).
-    bool asking() const { return question_ != Question::None; }
+    bool asking() const { return question_ != Question::None; }  // a question is open (GenericDialog.fng)
     const ProfileScreens& profile_screens() const { return profiles_; }
     const CareerScreens& career_screens() const { return career_; }
     const CreditsScreen& credits() const { return credits_; }
@@ -137,7 +130,10 @@ public:
     OnlineScreens& online() { return online_; }
     void open_online();                    // after a race between games
     void online_failed(uint32_t message);  // hosting, joining or the room came to an end
-    CarPartChoices ride_parts() const;     // of the chosen car, from CUSTOMIZE RIDE
+    // What the chosen car of the lists drives with: its look and its performance parts.
+    CarPartChoices ride_parts() const;
+    UpgradeSpec ride_upgrades() const;
+    size_t car_choice() const { return car_index_; }  // entry of the lists, two can be the same model
     const LoadSaveScreen& load_save() const { return load_save_; }
     // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
@@ -203,6 +199,9 @@ private:
     void setup_car_list();
     void step_car(int dx);
     bool car_open(const MenuCar& car) const;
+    bool offers(const MenuCar& car) const;
+    void update_career_car();
+    MenuCarKind car_kind() const;
     bool track_locked() const;
     void open_career_dialog();
     void setup_magazine();
@@ -253,6 +252,7 @@ private:
     bool split_ = false;                  // split screen, not in the PC original (docs/race/split-screen.md)
     int split_button_ = -1;               // Mode_N that opens the split screen page
     std::optional<SecondCar> first_car_;  // player 1's choice while player 2 chooses
+    std::array<int, 11> first_levels_{};  // levels_ of player 1 meanwhile
     size_t track_index_ = 0;
     QuickRaceSettings own_quick_race_;
     std::vector<QuickRaceStage> series_;  // tracks chosen so far in the mode with several tracks

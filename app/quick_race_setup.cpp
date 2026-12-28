@@ -30,11 +30,7 @@ RaceSetup quick_race_setup(const Options& opt, const ModeRequest& request, const
     setup.traffic_level = race_traffic_level(kQuickRaceTraffic, setup.mode == DriveMode::Drift, -1);
     if (request.second) {  // split screen
         setup.second_car = request.second->car;
-        if (request.second->has_levels) {
-            UpgradeSpec spec;
-            spec.level = request.second->levels;
-            setup.second_upgrades = spec;
-        }
+        if (request.second->upgrades) setup.second_upgrades = *request.second->upgrades;
     }
     return setup;
 }

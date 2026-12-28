@@ -60,6 +60,7 @@ private:
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<CarModel> car_;
     std::string car_name_;
+    size_t car_choice_ = 0;  // FrontEndFlow::car_choice of the loaded car
     CarPartChoices car_parts_;
     int car_brake_level_ = 0;
     std::vector<fx::CarLightMarker> car_lights_;

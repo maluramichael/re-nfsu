@@ -54,7 +54,7 @@ PLAY ONLINE uses the original packages. The online service of the original had a
 
 | Page | Package | What it does |
 |---|---|---|
-| Menu | `MU_OnlineMenu.fng` | Create Game, Join Game, SELECT CAR, JOIN IP ADDRESS; shows the own reputation |
+| Menu | `MU_OnlineMenu.fng` | Create Game, Join Game, SELECT CAR ([with three more cars](frontend/autowahl.md)), JOIN IP ADDRESS; shows the own reputation |
 | Modes | `MU_OnlineGameModeSelect.fng` | circuit, sprint, drag, drift, lap knockout |
 | Games | `MU_OnlineGameRoom.fng` | hosts of the LAN first, then those of the lobby server: name, mode, connection, players |
 | Room | `MU_Online4PlayerGameDialogueBox.fng` | who is there with reputation, car and latency; the host chooses track and laps and starts |

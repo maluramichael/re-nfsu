@@ -1,6 +1,5 @@
 #pragma once
 // What the menu asks the app for: a race, a sound, a movie.
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -9,6 +8,7 @@
 #include "frontend/track_table.h"
 #include "game/car_customization.h"
 #include "game/quick_race.h"
+#include "physics/car_info.h"
 
 namespace nfsu::frontend {
 
@@ -17,7 +17,7 @@ namespace nfsu::frontend {
 // Split screen: the car of the second player.
 struct SecondCar {
     std::string car;
-    std::array<int, 11> levels{};
+    UpgradeSpec upgrades{};  // NOLINT(readability-redundant-member-init)
     CarPartChoices parts{};  // NOLINT(readability-redundant-member-init)
 };
 
@@ -26,8 +26,8 @@ struct RaceRequest {
     int track_id = 0;
     bool reverse = false;
     std::string car;                     // CarTypeInfo-Name, leer = Vorgabe
-    std::array<int, 11> levels{};        // Leistungsstufe 0..3 je Pfad (UpgradeSpec::level)
-    CarPartChoices parts;                // Optik des Autos aus CUSTOMIZE RIDE
+    UpgradeSpec upgrades;                // performance parts of the car
+    CarPartChoices parts;                // its look
     QuickRaceOptions options;            // laps, skill, traffic and catch-up of the options screen
     std::vector<QuickRaceStage> series;  // several tracks in a row, else empty; track_id is the first
     std::optional<SecondCar> second{};   // split screen; NOLINT(readability-redundant-member-init)

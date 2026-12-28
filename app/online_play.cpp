@@ -174,7 +174,7 @@ NetSetup OnlinePlay::own_setup() const {
     setup.name = net_player_name(ctx_);
     setup.car.car = flow_.car().empty() ? ctx_.options.car : flow_.car();
     setup.car.parts = flow_.ride_parts();
-    setup.car.upgrades.level = flow_.levels();
+    setup.car.upgrades = flow_.ride_upgrades();
     setup.car.reputation = static_cast<uint32_t>(net_reputation(ctx_));
     setup.from_menu = true;
     return setup;
