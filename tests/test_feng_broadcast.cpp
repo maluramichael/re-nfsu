@@ -35,10 +35,10 @@ Script script_named(uint32_t hash, uint32_t length, uint32_t alpha, uint32_t cha
 FengObject fading_part(uint32_t guid) {
     FengObject o;
     o.guid = guid;
-    o.scripts = {script_named(script::Init, 0, 255, script::Hide), script_named(script::Hide, 0, 0),
-                 script_named(script::Appear, 100, 200), script_named(script::Highlight, 0, 255),
+    o.scripts = {script_named(script::Init, 0, 255, script::kHide), script_named(script::kHide, 0, 0),
+                 script_named(script::kAppear, 100, 200), script_named(script::Highlight, 0, 255),
                  script_named(script::Unhighlight, 0, 200)};
-    o.handlers = {{kShowParts, {{0, script::Appear, 0}}},
+    o.handlers = {{kShowParts, {{0, script::kAppear, 0}}},
                   {message::Highlight, {{0, script::Highlight, 0}}},
                   {message::Unhighlight, {{0, script::Unhighlight, 0}}}};
     return o;
@@ -53,7 +53,7 @@ FengPackage fading_page() {
     sender.scripts[0].events = {{kUnknown, 0, 100}, {kShowParts, 0, 300}};
     FengObject bystander;
     bystander.guid = 2;
-    bystander.scripts = {script_named(script::Appear, 100, 77)};
+    bystander.scripts = {script_named(script::kAppear, 100, 77)};
     page.objects = {sender, fading_part(3), bystander, fading_part(4)};
     return page;
 }

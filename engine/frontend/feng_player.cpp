@@ -103,10 +103,10 @@ std::set<uint32_t> broadcast_messages(const FengPackage& package) {
 // The Init script of these objects goes on with "HIDE", and one of the broadcasts starts "APPEAR".
 bool waits_for_appear(const FengObject& o, const std::set<uint32_t>& broadcasts) {
     const Script* init = o.find_script(script::Init);
-    if (!init || init->chain != script::Hide || !o.find_script(script::Appear)) return false;
+    if (!init || init->chain != script::kHide || !o.find_script(script::kAppear)) return false;
     for (const MessageHandler& h : o.handlers)
         for (const Response& r : h.responses)
-            if (r.kind == response::kRunScript && r.param == script::Appear && broadcasts.count(h.message) != 0)
+            if (r.kind == response::kRunScript && r.param == script::kAppear && broadcasts.count(h.message) != 0)
                 return true;
     return false;
 }
@@ -212,7 +212,7 @@ bool PackagePlayer::run_script(int object, uint32_t script_hash) {
     if (object < 0 || size_t(object) >= states_.size()) return false;
     const Script* s = package_->objects[object].find_script(script_hash);
     if (!s) return false;
-    if (script_hash != script::Init && script_hash != script::Hide && script_hash != script::Appear)
+    if (script_hash != script::Init && script_hash != script::kHide && script_hash != script::kAppear)
         fade_ins_[static_cast<size_t>(object)] = {};  // the screen code shows the object itself
     ObjectState& st = states_[object];
     st.script = s;
@@ -245,7 +245,7 @@ void PackagePlayer::update(float dt_ms) {
             apply_tracks(int(i));
             st.script = nullptr;
             if (s->chain != 0) run_script(int(i), s->chain);
-            if (s->hash == script::Appear) end_fade_in(static_cast<int>(i));
+            if (s->hash == script::kAppear) end_fade_in(static_cast<int>(i));
             // When the menu has faded in (message 0x35f8620b), the screen code of the original highlights the current
             // button, for example at 0x4b3304. Until then its own condition refuses the highlight.
             if (int(i) == focus_ && s->hash == script::Init && waits_for_init(package_->objects[i]))

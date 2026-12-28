@@ -33,8 +33,8 @@ constexpr uint32_t kLeft = 0x9120409e, kRight = 0xb5971bf1;
 namespace script {
 constexpr uint32_t Init = 0x001744b3;       // "Init", läuft beim Laden (FEPackage::LoadObjects 0x5013a0 sucht 0x1744b3)
 constexpr uint32_t Highlight = 0x249db7b7;  // feng_hash("HighLight"), 'Sh' in MU_Main_PC.fng
-constexpr uint32_t Unhighlight = 0x7ab5521a;                                // feng_hash("UnHighLight")
-constexpr uint32_t Hide = feng_hash("HIDE"), Appear = feng_hash("APPEAR");  // parts that fade in one after another
+constexpr uint32_t Unhighlight = 0x7ab5521a;                                  // feng_hash("UnHighLight")
+constexpr uint32_t kHide = feng_hash("HIDE"), kAppear = feng_hash("APPEAR");  // parts that fade in one after another
 }  // namespace script
 
 }  // namespace nfsu::frontend
