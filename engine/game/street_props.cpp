@@ -108,7 +108,7 @@ void StreetProps::collide_props(float dt) {
 }
 
 void StreetProps::step(float dt, const std::vector<Vec3>& viewers) {
-    for (Prop& prop : props_)
+    for (const Prop& prop : props_)
         if (prop.body) prop.body->step(dt, collision_);
     collide_props(dt);
     for (Prop& prop : props_) {
