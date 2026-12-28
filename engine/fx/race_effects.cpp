@@ -161,8 +161,8 @@ void RaceEffects::update(float dt, const std::vector<EffectsCar>& cars, Vec3 eye
         car_inputs_[i] = car_input(i, cars[i], eye);
         // What a car summed before it was first seen (again) is no landing.
         const float total = cars[i].vehicle->bottom_out_total();
+        car_inputs_[i].bottom_out = total - landed_[i].value_or(total);
         if (!landed_[i]) landed_[i] = total;
-        car_inputs_[i].bottom_out = total - *landed_[i];
     }
     // Weltschritt 0x420b40: erst System B bewegen (0x421012), dann je Auto die Effekte (0x4210e3).
     step_accumulator_ += dt;
