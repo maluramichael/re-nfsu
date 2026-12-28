@@ -114,6 +114,7 @@ NFSU_TEST(profile_options_text) {
     p.options.speed_in_mph = true;
     p.options.songs.random = !ini.songs.random;
     std::swap(p.options.songs.entries[0], p.options.songs.entries[1]);
+    p.options.own_songs["a.mp3"] = SongMode::Off;
     p.options.bindings.bind_key(GameAction::Throttle, 0, 'W');
     const std::string file = format_profile_options(p);
 
@@ -121,7 +122,7 @@ NFSU_TEST(profile_options_text) {
     for (const OptionField& f : option_fields())
         check(option_value(back.options, f.key) == option_value(p.options, f.key), std::string("round trip ") + f.key);
     check(format_songs(back.options.songs) == format_songs(p.options.songs) &&
-              back.options.songs.random != ini.songs.random,
+              back.options.songs.random != ini.songs.random && back.options.own_songs == p.options.own_songs,
           "the songs of EA Trax belong to the profile too");
     check(parse_profile_options(file, nullptr).options.volume[kMusic] == 7, "hidden run: as saved");
 

@@ -14,11 +14,13 @@
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
 #include "audio/music_player.h"
+#include "audio/own_music.h"
 #include "audio/playlist.h"
 #include "audio/race_sounds.h"
 #include "audio/sfx_player.h"
 #include "audio/speech.h"
 #include "config/game_options.h"
+#include "frontend/song_text.h"
 
 namespace nfsu::audio {
 class AudioDevice;
@@ -61,8 +63,14 @@ public:
     void set_volume(audio::SoundGroup group, float volume);
     float volume(audio::SoundGroup group) const { return volumes_[static_cast<int>(group)]; }
 
-    // EA Trax: Schalter, Reihenfolge und Abspielart (Optionsmenü), auch ohne Tongerät.
-    void set_songs(const SongList& songs) { playlist_.set_list(songs); }
+    // The MP3s of this folder (UTF-8) replace the songs of the game. Empty, missing or without a playable file: the
+    // songs of the game. Before set_songs.
+    void open_music_folder(const std::string& folder);
+    // EA Trax: switches, order and play mode of the songs that play, also without a sound device.
+    void set_songs(const GameOptions& options);
+    // Title and artist of every song, by its number.
+    std::vector<frontend::SongName> song_names() const;
+    frontend::SongName song_name(int song) const;
     void preview_song(int song);
     void end_preview();
 
@@ -94,6 +102,7 @@ private:
     audio::Mixer* mixer_ = nullptr;  // der Mischer von device_ oder offline_, nullptr ohne Ton
     audio::MusicPlaylist playlist_;
     std::shared_ptr<audio::StreamBank> music_bank_;
+    std::unique_ptr<audio::OwnMusic> own_music_;  // nullptr: the songs of the game
     // Sie halten Stimmen oder den Mischer des Geräts: vor ihm abbauen.
     std::unique_ptr<audio::MusicPlayer> music_;
     int announced_song_ = -1;

@@ -3,9 +3,9 @@
 // Ausblenden (Chyron-Bildschirm 0x4d74c0, Zeiten 0x6b6adc und 0x6b6ae0). Die Texte reicht der Aufrufer herein
 // (audio/song_titles.h). Das Album bleibt leer. Ohne Grafik; gezeichnet wird player().
 #include <memory>
-#include <string>
 
 #include "frontend/feng_player.h"
+#include "frontend/song_text.h"
 
 namespace nfsu::frontend {
 
@@ -16,7 +16,7 @@ public:
     explicit SongChyron(const FengPackage* package);
 
     // Neues Lied: die Einblendung beginnt von vorn.
-    void show(const std::string& title, const std::string& artist);
+    void show(const SongText& song);
     void update(float seconds);
     // nullptr, wenn gerade nichts zu zeigen ist.
     const PackagePlayer* player() const { return player_.get(); }

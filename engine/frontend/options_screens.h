@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "config/settings.h"
@@ -87,7 +88,9 @@ public:
     void capture_joy(const JoyInput& input, PackagePlayer& player);
     void cancel_capture(PackagePlayer& player);
 
-    TraxScreen& trax() { return trax_; }
+    // The songs of the EA TRAX screen, by number. Those with a file come from the music folder: the screen then changes
+    // GameOptions::own_songs.
+    void set_songs(std::vector<SongText> songs);
     const TraxScreen& trax() const { return trax_; }
 
     int selected_row() const { return row_; }
@@ -157,6 +160,8 @@ private:
     std::optional<MenuKey> point_controls(const MenuMouse& mouse, PackagePlayer& player);
     std::optional<Screen> press_selector(MenuKey key, PackagePlayer& player);
     std::optional<Screen> press_list(MenuKey key, PackagePlayer& player, const LanguageTable& language);
+    SongList& trax_list();
+    void keep_own_song();
     std::optional<Screen> press_trax(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     std::optional<Screen> press_hud_setup(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     std::optional<Screen> press_controls(MenuKey key, PackagePlayer& player);
@@ -177,6 +182,8 @@ private:
     std::optional<uint32_t> dialog_;
     OptionsChanges changes_;
     TraxScreen trax_;
+    std::vector<std::string> own_files_;  // music folder, empty: the songs of the game
+    SongList own_list_;                   // its songs, built when the screen opens
     HudSetupScreen hud_setup_;
 };
 

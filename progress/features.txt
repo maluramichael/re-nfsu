@@ -107,6 +107,7 @@ Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_soun
 Audio | Tyres, wind, collisions and menu sounds | audio_race_tyres,audio_race_events,audio_race_collisions,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
 Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,speech_player,speech_screen_cues
 Audio | EA Trax: place and order of each song, play mode, saved | audio_playlist,audio_playlist_rounds,audio_playlist_saved,audio_music_player,options_trax_screen,options_trax_order
+Audio | Own MP3s from a folder instead of the songs of the game | own_music_file_names,own_music_folder,own_music_no_songs,own_music_rounds,own_music_switches,own_music_file_gone,own_music_saved,own_music_switch,own_music_texts,options_trax_own_songs
 Audio | Now playing display with track and artist | audio_song_titles,frontend_song_chyron
 Audio | Engine sound from four voices, as in the original | audio_engine_patch_curves,audio_engine_patch_values,audio_engine_patch_damaged,audio_engine_shift,audio_engine_volume,audio_engine_distance,audio_engine_run_up,audio_engine_opponents
 Audio | Road, turbo, exhaust, ambience and other cars' sounds | audio_road_noise,audio_turbo,audio_turbo_pressure,audio_exhaust_pops,audio_traffic_rush,audio_traffic_horn,audio_ambience_table,audio_ambience_changes,audio_ambience_on_track,audio_race_mix

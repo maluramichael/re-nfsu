@@ -5,7 +5,6 @@
 #include <string>
 #include <utility>
 
-#include "audio/song_titles.h"
 #include "autopilot/autopilot.h"
 #include "career_direct.h"
 #include "career_store.h"
@@ -49,10 +48,7 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
         else if (request.career_return)
             menu_.flow().open_underground_menu();
     }
-    std::vector<frontend::SongText> songs;
-    songs.reserve(kSongCount);
-    for (int k = 0; k < kSongCount; ++k) songs.push_back({audio::song_info(k).title, audio::song_info(k).artist});
-    menu_.flow().set_songs(std::move(songs));
+    menu_.set_songs(ctx.audio.song_names());
     if (request.online) menu_.flow().open_online();
     if (request.trailers) menu_.flow().open_trailers();
     if (!request.explainer.empty()) menu_.flow().open_mode_list(request.explainer);
@@ -101,8 +97,7 @@ void MenuMode::press_scripted(float dt) {
 void MenuMode::update(float dt) {
     press_scripted(dt);
     menu_.handle_input(ctx_.window);
-    if (const std::optional<int> song = ctx_.audio.take_new_song())
-        menu_.flow().show_song(audio::song_info(*song).title, audio::song_info(*song).artist);
+    if (const std::optional<int> song = ctx_.audio.take_new_song()) menu_.show_song(ctx_.audio.song_name(*song));
     menu_.update(dt);
     static_assert(int(frontend::UiSound::Up) == int(audio::MenuSound::Up) &&
                       int(frontend::UiSound::Right) == int(audio::MenuSound::Right) &&
@@ -198,7 +193,7 @@ void MenuMode::speak() {
 void MenuMode::update_options() {
     const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
     if (changes.audio) ctx_.audio.set_volumes(ctx_.settings.options);
-    if (changes.songs) ctx_.audio.set_songs(ctx_.settings.options.songs);
+    if (changes.songs) ctx_.audio.set_songs(ctx_.settings.options);
     if (changes.preview) ctx_.audio.preview_song(*changes.preview);
     if (changes.preview_end) ctx_.audio.end_preview();
     if (changes.display) ctx_.display.request(ctx_.settings.display);

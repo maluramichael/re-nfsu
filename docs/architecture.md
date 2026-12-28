@@ -23,7 +23,7 @@ A module only includes modules from the layers below it, or the ones named in it
 | Data | `engine/assets` | Chunk files, JDLZ, textures, solids, scenery, track data, collision data | core |
 | Data | `engine/media` | Movie demuxer, MAD decoder, playback clock | audio (EA XA), core |
 | Data | `engine/net` | Lobby protocol and the adapter to the shared lobby core in anvil; sessions between games (host, player, LAN search). No system headers and no sockets, so tests run without a network | anvil |
-| Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist) | core |
+| Data | `engine/audio` | DirectSound device, mixer, EA XA and stream banks, which sound plays when (race and menu sounds, music playlist, MP3s of the player) | core |
 | Simulation | `engine/physics` | Vehicle dynamics, car data, collision queries | assets, core |
 | Simulation | `engine/game` | Race rules, routes, AI, scoring, career. No graphics | physics, assets, platform, config (bindings), core |
 | Simulation | `engine/netrace` | A race between games: messages, common clock, places by the host; drives a `RaceSimulation` ([module-net.md](module-net.md#the-race)). `engine/game` knows nothing of the network | game, physics, net, core |

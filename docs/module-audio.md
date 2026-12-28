@@ -12,6 +12,7 @@ Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`, `tes
 - Fahrgeräusche (Reifen, Fahrtwind, Stöße, Schleifen an der Wand, Nitro, Schalten), Countdown und Menütöne.
 - Engines of the player and the opponents, eight voices per car as in the original.
 - EA Trax: Liedliste mit Schalter je Lied, wie im Original der Reihe nach.
+- Own MP3s from a folder instead of the songs of the game, see [Music folder](#music-folder).
 - Lautstärkeregler je Gruppe Musik, Effekte, Motor, Filmton, Reifen und ein Gesamtregler.
 
 Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 = Strom 20 und Motorschleife C0U0): DirectSound-Puffer in 3 s mit 3,32 s Ton gefüllt, keine Unterläufe, kein DirectSound-Fehler. Angehört hat es noch niemand, das steht aus. Spektrogramm des dekodierten Menülieds: `audio-menulied19-strom20-spektrogramm.png` (Takt als senkrechte Linien, Obertöne als waagrechte; Rauschen sähe gleichmäßig grau aus).
@@ -36,7 +37,8 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/ambience.h` | `Ambience(mixer, banks, table, track, seed)`: `update(in, dt)`; `AmbienceTable::parse`, `ambience_track` |
 | `audio/sound_random.h` | `SoundRandom`, `UnheardPicker` (also for the speech) |
 | `audio/sfx_player.h` | `SfxPlayer(mixer, BankPaths)`: führt die Befehle aus, lädt und merkt sich die Proben |
-| `audio/playlist.h` | `MusicPlaylist`: `entry`, `mode`, `set_mode`, `move`, `next(context)` |
+| `audio/playlist.h` | `MusicPlaylist`: `set_list`, `mode`, `next(context)`, `previewed` |
+| `audio/own_music.h` | `OwnMusic(folder)`: `songs()` with file, title and artist, `open(song)` gives a `PcmSource`; `song_from_file_name` |
 | `audio/music_player.h` | `MusicPlayer(mixer, playlist, factory)`: `enter(context, volume)`, `preview`, `update`, `stop` |
 | `audio/speech.h` | `SpeechTable::parse`, `SpeechPicker` (cue to stream), `SpeechPlayer(mixer, picker, bank)`: `say`, `update`, `leave_screen`, `stop` |
 | `audio/wav.h` | `write_wav(path, rate, channels, samples, frames)` |
@@ -141,6 +143,21 @@ Read in Speed.exe 1.4 (US); there the list lies at 0x758b58 and the masks at 0x7
 Changing the place plays the next song of the new place, restarting a race keeps the running song. Tests: `audio_playlist`, `audio_playlist_rounds`, `audio_playlist_saved`, `audio_music_player`, `options_trax_screen`, `options_trax_order`.
 
 Assumptions: that RANDOM leads to the random choice above (the branch from the switch to it was not found), one place shared by menu and race, Enter for the play mode. Different from the original: a song already heard in this round can still be listened to. Missing: the album line, the variants of the package for the radio brand.
+
+### Music folder
+
+Ours, the original has nothing like it. `music_folder` in `nfsu.ini`, `-music-folder <folder>` or the field on the Sound page of the launcher names a folder. Its MP3s take the place of the 26 songs in the menu and in races. Empty is the default: the songs of the game.
+
+- **Files:** every `*.mp3` directly in the folder, sorted by name, read once at the start (30 files: 10 to 20 ms on a Mac). What is no MP3 is left out with a line in the log. A folder that is missing or has nothing to play leaves the songs of the game on, also with a line. A file that vanishes later is skipped.
+- **Decoder:** `anvil::mp3` (dr_mp3), decoded while it plays, no codec of the system, the same on Windows XP, macOS and Linux. The file is mapped, not loaded.
+- **Title and artist:** ID3v2, else ID3v1 (Latin-1, UTF-16 or UTF-8). Without a title in the tags `Artist - Title.mp3` is split, with or without a track number in front; any other name is the title.
+- **Order:** always random. Every song plays once before one comes again, and none twice in a row, also not where two rounds meet. A song on All counts for menu and race together. The generator belongs to the playlist, the one of the race is not touched.
+- **EA TRAX screen:** shows the files with title and artist, Off, Menu, Race and All as for the songs of the game, a new file is on All. C, Enter and the arrows for moving do nothing there, the order is random anyway. `own_songs` keeps every switch that is not All by file name (`off Loud.mp3 | race Fast.mp3`, `#`, `;`, `|` and `%` as `%23` and so on), in the profile like `trax_songs`. A file that is gone keeps its entry and has it again when it comes back.
+- **Texts** (`frontend/song_text`): the fonts of the game have ASCII and Latin-1. Other Latin letters lose their accent, curly quotes and long dashes become plain ones, everything else (Cyrillic, Japanese) a `?`. A text that is too wide for its field is cut and ends in `...`. The songs of the game stay as they are.
+
+Folder and file names are UTF-8 inside the engine, so names outside the code page of Windows work from `nfsu.ini`. On the command line Windows only hands over what its code page has. Tests: `own_music_*`, `options_trax_own_songs`.
+
+### Titles
 
 **Titel und Interpret (V, Karte 3524).** `audio/song_titles` hält die ersten zwei Spalten der Liedtabelle 0x6f4d08 (26 Einträge {Titel, Interpret, Album, "IG"/"FE"}, gelesen von 0x51c7b0). Die Titel tragen die Anführungszeichen aus der Exe. Die Sprachdateien nennen die Lieder nur im Abspann, ohne Liednummer und teils anders geschrieben ("Two - Lane Blacktop"). Das Album ist nicht übernommen.
 

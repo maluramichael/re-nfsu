@@ -19,11 +19,11 @@ void SongChyron::run_all(const char* script) {
     for (size_t i = 0; i < player_->object_count(); ++i) player_->run_script(int(i), hash);
 }
 
-void SongChyron::show(const std::string& title, const std::string& artist) {
+void SongChyron::show(const SongText& song) {
     if (!package_) return;
     player_ = std::make_unique<PackagePlayer>(*package_);
-    set_named_text(*player_, "TrackTitle", title);
-    set_named_text(*player_, "ArtistName", artist);
+    set_named_text(*player_, "TrackTitle", song.title);
+    set_named_text(*player_, "ArtistName", song.artist);
     set_named_text(*player_, "AlbumTitle", std::string());
     run_all("Show");
     age_ = 0;

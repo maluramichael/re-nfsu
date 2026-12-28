@@ -49,6 +49,11 @@ struct DirEntry {
 };
 // Einträge von dir, deren Name zum Muster passt ("*" und "?" wie bei FindFirstFile; ohne Muster alle).
 std::vector<DirEntry> list_directory(const std::string& dir, const std::string& pattern = "*");
+// The same for a folder of the player's own files, which can have characters outside the code page of Windows: folder
+// and names in UTF-8. Open them with audio/mapped_file.h (Utf8Path).
+std::vector<DirEntry> list_directory_utf8(const std::string& dir);
+// An argument of the command line in UTF-8 (Windows hands it over in its code page).
+std::string utf8_argument(const std::string& argument);
 // Dateigröße, false wenn es die Datei nicht gibt oder es ein Verzeichnis ist.
 bool file_size(const std::string& path, uint64_t& size);
 // Legt das Verzeichnis an (ein Ebene). true auch, wenn es schon da ist.

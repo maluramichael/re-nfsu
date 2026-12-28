@@ -20,13 +20,39 @@ std::string trim(const std::string& s) {
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
            k == "renderer" || k == "look" || k == "skip_intro" || k == "traffic" || k == "cheats" || k == "language" ||
-           k == kSongsKey || k == "multi_track" || k == "lobby" || find_option_field(k) != nullptr;
+           k == kSongsKey || k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" ||
+           find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {
     std::optional<std::string> text = read_text_file(path);
     found = text.has_value();
     return text.value_or(std::string());
+}
+
+// Window and picture. false: not one of these keys, or not a valid value.
+bool set_display(DisplaySettings& d, const std::string& key, const std::string& value) {
+    const int number = std::atoi(value.c_str());
+    WindowMode m;
+    if (key == "window" && parse_window_mode(value, m))
+        d.mode = m;
+    else if (key == "fullscreen" && parse_window_mode(value, m) && m != WindowMode::Windowed)
+        d.fullscreen = m;
+    else if (key == "width" && number >= 320)
+        d.width = number;
+    else if (key == "height" && number >= 240)
+        d.height = number;
+    else if (key == "integer" && (value == "0" || value == "1"))
+        d.integer_scale = value == "1";
+    else if (key == "borders" && (value == "blur" || value == "black"))
+        d.blur_borders = value == "blur";
+    else if (key == "renderer")
+        d.renderer = render::parse_backend(value).value_or(d.renderer);
+    else if (key == "look")
+        d.look = render::parse_look(value).value_or(d.look);
+    else
+        return false;
+    return true;
 }
 
 // The switches of the game, outside the display. false: another key or a value it does not take.
@@ -75,34 +101,16 @@ bool split_setting_line(std::string line, std::string& key, std::string& value) 
 }
 
 void parse_settings(const std::string& text, Settings& s) {
-    DisplaySettings& d = s.display;
     std::istringstream in(text);
     std::string line, key, value;
     while (std::getline(in, line)) {
         if (!split_setting_line(line, key, value)) continue;
-        const int number = std::atoi(value.c_str());
-        const bool flag = value == "0" || value == "1";
-        WindowMode m;
-        if (set_switch(s, key, value)) continue;
-        if (key == "window" && parse_window_mode(value, m))
-            d.mode = m;
-        else if (key == "fullscreen" && parse_window_mode(value, m) && m != WindowMode::Windowed)
-            d.fullscreen = m;
-        else if (key == "width" && number >= 320)
-            d.width = number;
-        else if (key == "height" && number >= 240)
-            d.height = number;
-        else if (key == "integer" && flag)
-            d.integer_scale = value == "1";
-        else if (key == "borders" && (value == "blur" || value == "black"))
-            d.blur_borders = value == "blur";
-        else if (key == "renderer")
-            d.renderer = render::parse_backend(value).value_or(d.renderer);
-        else if (key == "look")
-            d.look = render::parse_look(value).value_or(d.look);
-        else
-            set_option(s.options, key, value);  // unbekannt oder ungültig: nichts ändert sich
+        if (key == kMusicFolderKey)  // folder names may have a # or ;
+            s.music_folder = trim(line.substr(line.find('=') + 1));
+        else if (!set_switch(s, key, value) && !set_display(s.display, key, value))
+            set_option(s.options, key, value);  // unknown or not valid: nothing changes
     }
+    DisplaySettings& d = s.display;
     if (d.mode != WindowMode::Windowed) d.fullscreen = d.mode;
 }
 
@@ -120,9 +128,11 @@ std::string format_settings(const Settings& s, const std::string& previous) {
                   s.language.c_str());
     std::string out = buf;
     out += "lobby = " + s.lobby + "\n";
+    out += std::string(kMusicFolderKey) + " = " + s.music_folder + "\n";
     for (const OptionField& f : option_fields())
         out += std::string(f.key) + " = " + option_value(s.options, f.key) + "\n";
-    out += std::string(kSongsKey) + " = " + option_value(s.options, kSongsKey) + "\n";
+    for (const char* songs : {kSongsKey, kOwnSongsKey})
+        out += std::string(songs) + " = " + option_value(s.options, songs) + "\n";
     std::istringstream in(previous);
     std::string line, key, value;
     while (std::getline(in, line))

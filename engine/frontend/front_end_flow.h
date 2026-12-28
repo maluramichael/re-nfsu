@@ -68,7 +68,7 @@ public:
     // schließen Annehmen und Zurück; Rückfragen mit zwei Knöpfen (GenericDialog.fng) wählen links und rechts.
     const PackagePlayer* dialog() const { return dialog_.get(); }
     // Neues Lied: Einblendung (song_chyron.h) über dem Menü.
-    void show_song(const std::string& title, const std::string& artist) { chyron_.show(title, artist); }
+    void show_song(const SongText& song) { chyron_.show(song); }
     const PackagePlayer* chyron() const { return chyron_.player(); }
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
@@ -128,7 +128,7 @@ public:
     // OPTIONS (options_screens.h). settings gehört dem Aufrufer.
     void set_settings(Settings* settings) { options_.set_settings(settings); }
     OptionsChanges take_option_changes() { return options_.take_changes(); }
-    void set_songs(std::vector<SongText> songs) { options_.trax().set_songs(std::move(songs)); }
+    void set_songs(std::vector<SongText> songs) { options_.set_songs(std::move(songs)); }
     const OptionsScreens& options() const { return options_; }
     // OPTIONS, TRAILERS: the movie the player chose; the app plays it and comes back with open_trailers().
     std::optional<std::string> take_trailer() { return options_.take_trailer(); }

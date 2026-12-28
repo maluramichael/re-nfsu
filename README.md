@@ -26,6 +26,7 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 
 - **The career from the prologue to the finale**, with race map, briefings, tournaments, prize money, unlocks, magazines and movies.
 - **Every race mode**: circuit, sprint, lap knockout, drag and drift, with traffic and up to three opponents.
+- **Your own music**: a folder with MP3s instead of the songs of the game, with title and artist on the original display ([docs](docs/module-audio.md#music-folder)).
 - **Play together**: [split screen](docs/race/split-screen.md) for two, races over LAN or internet for up to four.
 - **The original feel**: physics, rules and scoring are rebuilt from the original and read values from your copy.
 - **Make it yours**: body kits, rims, paint, vinyls, window tint, neon and performance upgrades.

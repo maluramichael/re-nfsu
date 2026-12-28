@@ -10,6 +10,7 @@
 #include "config/settings.h"
 #include "core/file.h"
 #include "frontend/feng_hash.h"
+#include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
 #include "game/career.h"
 #include "game/player_input.h"
@@ -387,12 +388,15 @@ NFSU_TEST_DATA(options_screens_flow) {
 namespace {
 
 // OPTIONS, EA GAMES TRAX, just opened.
-void open_trax(FrontEndFlow& flow, Settings& settings) {
+void open_trax(FrontEndFlow& flow, Settings& settings, const std::vector<std::string>& own_files = {}) {
     flow.set_settings(&settings);
     std::vector<SongText> texts;
-    texts.reserve(kSongCount);
-    for (int k = 0; k < kSongCount; ++k) texts.push_back({"title " + std::to_string(k), "artist " + std::to_string(k)});
-    flow.set_songs(texts);
+    const size_t count = own_files.empty() ? size_t(kSongCount) : own_files.size();
+    texts.reserve(count);
+    for (size_t k = 0; k < count; ++k)
+        texts.push_back({widen("title " + std::to_string(k)), widen("artist " + std::to_string(k)),
+                         own_files.empty() ? std::string() : own_files[k]});
+    flow.set_songs(std::move(texts));
     flow.update(3000);
     press(flow, MenuKey::Down, 3);
     press(flow, MenuKey::Accept);
@@ -465,6 +469,37 @@ NFSU_TEST_DATA(options_trax_order) {
     check(flow.screen() == FrontEndFlow::Screen::Options && focused(flow) == "EATrax" && changes.save &&
               changes.preview_end,
           "back to OPTIONS, saved, music goes on");
+}
+
+// The songs of a music folder on the same screen: any number of them, switches kept by file name.
+NFSU_TEST_DATA(options_trax_own_songs) {
+    for (const int count : {1, 3, 40}) {
+        FrontEndFlow flow = FrontEndFlow::load(game_dir);
+        Settings settings;
+        settings.options.own_songs["file 0.mp3"] = SongMode::Off;
+        std::vector<std::string> files;
+        files.reserve(size_t(count));
+        for (int k = 0; k < count; ++k) files.push_back("file " + std::to_string(k) + ".mp3");
+        open_trax(flow, settings, files);
+        const std::string name = std::to_string(count) + " songs: ";
+        const std::string off = text_of(flow, "ToggleOnOff_01");
+        press(flow, MenuKey::Left);
+        check(settings.options.own_songs.empty() && text_of(flow, "ToggleOnOff_01") != off, name + "left of Off: All");
+        press(flow, MenuKey::Down, 50);
+        check(flow.options().trax().selected() == count - 1, name + "stops at the last song");
+        press(flow, MenuKey::Right, 2);
+        const std::string last = files.back();
+        check(settings.options.own_songs == OwnSongModes{{last, SongMode::Menu}}, name + "Menu for the last file");
+        check(flow.take_option_changes().save, name + "saved");
+        const int fourth = flow.player().package().find_object(feng_hash("trax_backing_04"));
+        check(flow.player().state(size_t(fourth)).visible == (count >= 4), name + "rows without a song are hidden");
+
+        press(flow, MenuKey::Accept);
+        press(flow, MenuKey::Customize);
+        check(!flow.options().trax().grabbed() && !flow.take_option_changes().songs &&
+                  settings.options.songs == SongList(),
+              name + "no order and no play mode, the choice for the songs of the game stays");
+    }
 }
 
 // Mit Karrieredaten (wie im Spiel) führt CUSTOMIZE RIDE in die Garage, OPTIONS bleibt daneben erreichbar.

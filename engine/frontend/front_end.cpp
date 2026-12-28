@@ -56,6 +56,13 @@ void FrontEnd::handle_input(Window& window) {
     flow_.point(pointer_, &fonts_);
 }
 
+void FrontEnd::set_songs(const std::vector<SongName>& songs) {
+    std::vector<SongText> texts;
+    texts.reserve(songs.size());
+    for (const SongName& song : songs) texts.push_back(song_text(song, fonts_, kTraxFields));
+    flow_.set_songs(std::move(texts));
+}
+
 void FrontEnd::draw_pointer(const MenuPointer& pointer, const ScreenRect& screen) {
     if (pointer.inside) draw_menu_pointer(renderer_, textures_, pointer, screen);
 }

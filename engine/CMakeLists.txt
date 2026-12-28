@@ -71,9 +71,9 @@ target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAK
 if(WIN32)
   # dsound: Tonausgabe (engine/audio/device_dsound.cpp), dsound.lib aus dem Windows SDK 7.1A, XP-tauglich.
   # ws2_32: UDP socket (engine/platform/udp_socket_win32.cpp).
-  target_link_libraries(nfsu_engine PUBLIC dsound dinput8 ws2_32 anvil::core)
+  target_link_libraries(nfsu_engine PUBLIC dsound dinput8 ws2_32 anvil::core anvil::mp3)
 else()
-  target_link_libraries(nfsu_engine PUBLIC anvil::core anvil::sdl)
+  target_link_libraries(nfsu_engine PUBLIC anvil::core anvil::sdl anvil::mp3)
   if(APPLE)
     target_link_libraries(nfsu_engine PUBLIC "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
   endif()

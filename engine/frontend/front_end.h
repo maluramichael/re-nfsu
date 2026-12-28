@@ -43,6 +43,9 @@ public:
     void draw_behind(const ScreenRect& screen);
 
     std::optional<RaceRequest> take_race_request() { return flow_.take_race_request(); }
+    // The songs of the EA TRAX screen (FrontEndFlow::set_songs) and the one that has just started.
+    void set_songs(const std::vector<SongName>& songs);
+    void show_song(const SongName& song) { flow_.show_song(song_text(song, fonts_, kChyronFields)); }
     const MenuPointer& pointer() const { return pointer_; }
     const FrontEndFlow& flow() const { return flow_; }
     FrontEndFlow& flow() { return flow_; }

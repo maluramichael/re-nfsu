@@ -16,6 +16,8 @@
 //   multi_track = 1 | 0                              quick race with several tracks in a row (default 0)
 //   cheats     = 1 | 0                               teleporter for testers in the F10 menu (default 0)
 //   lobby      = <host[:port]> | none               server with the list of games for PLAY ONLINE
+//   music_folder = <folder>                          own MP3s instead of the songs of the game (audio/own_music.h),
+//                                                    empty: off. UTF-8, the whole line counts, also behind a #
 //   language   = auto | English | French | ...        texts, speech and movies (core/language.h), default auto
 // Dazu die Schlüssel des OPTIONS-Menüs (Ton, Spiel, Belegung): config/game_options.h.
 #include <string>
@@ -48,9 +50,12 @@ struct Settings {
     bool multi_track = false;  // seventh mode of the quick race: a series of 3 to 8 races
     bool cheats = false;       // teleporter in the internal menu
     std::string lobby = kDefaultLobby;
+    std::string music_folder;       // UTF-8
     std::string language = "auto";  // of the copy, or one of core/language.h
     GameOptions options;
 };
+
+constexpr const char* kMusicFolderKey = "music_folder";
 
 // "host", "host:port" or "none".
 [[nodiscard]] bool is_lobby_setting(const std::string& value);

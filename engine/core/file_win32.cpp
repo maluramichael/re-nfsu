@@ -10,6 +10,23 @@
 #include "core/file_internal.h"
 
 namespace nfsu {
+namespace {
+
+std::wstring wide(const std::string& s, UINT code_page) {
+    const int n = MultiByteToWideChar(code_page, 0, s.data(), int(s.size()), nullptr, 0);
+    std::wstring out(size_t(n), L'\0');
+    MultiByteToWideChar(code_page, 0, s.data(), int(s.size()), out.data(), n);
+    return out;
+}
+
+std::string utf8(const std::wstring& s) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(size_t(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+}  // namespace
 
 std::string native_path(const std::string& path) {
     return path;
@@ -44,6 +61,25 @@ std::vector<DirEntry> list_directory(const std::string& dir, const std::string& 
     } while (FindNextFileA(h, &fd));
     FindClose(h);
     return out;
+}
+
+std::vector<DirEntry> list_directory_utf8(const std::string& dir) {
+    std::vector<DirEntry> out;
+    WIN32_FIND_DATAW fd;
+    const HANDLE h = FindFirstFileW(wide(path_join(dir, "*"), CP_UTF8).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        const std::string name = utf8(fd.cFileName);
+        if (name == "." || name == "..") continue;
+        out.push_back({name, (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
+                       (uint64_t(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow});
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return out;
+}
+
+std::string utf8_argument(const std::string& argument) {
+    return utf8(wide(argument, CP_ACP));
 }
 
 bool make_directory(const std::string& path) {

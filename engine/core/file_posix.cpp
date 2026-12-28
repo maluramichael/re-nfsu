@@ -190,6 +190,14 @@ std::vector<DirEntry> list_directory(const std::string& dir, const std::string& 
     return out;
 }
 
+std::vector<DirEntry> list_directory_utf8(const std::string& dir) {
+    return list_directory(dir);
+}
+
+std::string utf8_argument(const std::string& argument) {
+    return argument;
+}
+
 bool make_directory(const std::string& path) {
     return ::mkdir(native_path(path).c_str(), 0777) == 0 || errno == EEXIST;
 }

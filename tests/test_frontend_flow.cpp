@@ -197,7 +197,7 @@ NFSU_TEST_DATA(frontend_navigation) {
 NFSU_TEST_DATA(frontend_song_chyron) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     check(!flow.chyron(), "ohne Lied keine Einblendung");
-    flow.show_song(audio::song_info(1).title, audio::song_info(1).artist);
+    flow.show_song({widen(audio::song_info(1).title), widen(audio::song_info(1).artist), {}});
     const PackagePlayer* chyron = flow.chyron();
     check(chyron != nullptr, "Chyron.fng aus GLOBALB.BUN");
     if (!chyron) return;
@@ -223,7 +223,7 @@ NFSU_TEST_DATA(frontend_chyron_screenshot) {
     Window window("nfsu chyron test", 1024, 768);
     Device device(window.handle(), window.width(), window.height());
     FrontEnd menu(device.get(), game_dir);
-    menu.flow().show_song(audio::song_info(1).title, audio::song_info(1).artist);
+    menu.show_song({audio::song_info(1).title, audio::song_info(1).artist, {}});
     for (int i = 0; i < 120; ++i) {
         window.pump_messages();
         menu.update(1.0f / 60);
@@ -234,7 +234,7 @@ NFSU_TEST_DATA(frontend_chyron_screenshot) {
     }
     check(device.save_screenshot(path_join(dir, "frontend_chyron.bmp")), "Bild frontend_chyron.bmp");
     hud::Hud race(device.get(), game_dir, 1001);
-    race.show_song(audio::song_info(0).title, audio::song_info(0).artist);
+    race.show_song({audio::song_info(0).title, audio::song_info(0).artist, {}});
     for (int i = 0; i < 120; ++i) {
         window.pump_messages();
         race.update(hud::HudState{}, 1.0f / 60);

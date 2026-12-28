@@ -57,7 +57,8 @@ struct GameOptions {
     SplitTimeMode split_time = SplitTimeMode::RaceLeader;
     // Display "Rearview Mirror" [0x7588c4]: off in the original until the player switches it on.
     bool hud_mirror = false;
-    SongList songs;  // EA GAMES TRAX, keys trax_play and kSongsKey
+    SongList songs;          // EA GAMES TRAX, keys trax_play and kSongsKey
+    OwnSongModes own_songs;  // the same screen for the songs of the music folder, key kOwnSongsKey
     ControlBindings bindings = default_bindings();
     ControlBindings second_bindings = default_second_bindings();  // player 2 in split screen, keys bind2_*
     // Taste des internen Menüs (docs/module-menu.md), kein Teil der Belegung des Originals; Vorgabe F10 (0x79).
@@ -69,6 +70,8 @@ struct GameOptions {
 
 // Songs in play order with their switch (core/song_list.h). Not an option field: it has no list of choices.
 constexpr const char* kSongsKey = "trax_songs";
+// Switch of each song of the music folder that is not on All, by file name. Not an option field either.
+constexpr const char* kOwnSongsKey = "own_songs";
 
 struct OptionField {
     const char* key;      // Schlüssel in nfsu.ini

@@ -8,7 +8,9 @@ The code is licensed under the Apache License, Version 2.0 (LICENSE). The
 shared engine code (log, test runner, scaling, menu, lobby server core,
 launcher) comes
 from anvil (https://github.com/maluramichael/anvil, Apache-2.0, same author),
-fetched by CMake on a fixed tag.
+fetched by CMake on a fixed tag. Its MP3 decoder is dr_mp3 by David Reid
+(https://github.com/mackron/dr_libs), based on minimp3 by lieff, public domain
+or MIT No Attribution.
 
 File formats, names and much of the game's behaviour were learned from the
 documentation and notes of need-for-speed-underground-browser by Caliko06

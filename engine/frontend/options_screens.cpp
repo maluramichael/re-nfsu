@@ -155,8 +155,9 @@ void OptionsScreens::setup(Screen screen, PackagePlayer& player, const LanguageT
     else if (screen == Screen::OptionsList)
         setup_list(player, language);
     else if (screen == Screen::OptionsTrax) {
-        trax_.open(player, language, settings().options.songs);
-        changes_.preview = settings().options.songs.entries[0].song;
+        if (!own_files_.empty()) own_list_ = own_song_list(own_files_, settings().options.own_songs);
+        trax_.open(player, language, trax_list());
+        changes_.preview = trax_list().entries[0].song;
     } else if (screen == Screen::OptionsHud) {
         hud_setup_.open(player, language, settings().options);
     } else
@@ -172,14 +173,38 @@ std::optional<Screen> OptionsScreens::press(Screen screen, MenuKey key, PackageP
     return press_controls(key, player);
 }
 
+void OptionsScreens::set_songs(std::vector<SongText> songs) {
+    own_files_.clear();
+    for (const SongText& song : songs)
+        if (!song.file.empty()) own_files_.push_back(song.file);
+    trax_.set_songs(std::move(songs));
+}
+
+SongList& OptionsScreens::trax_list() {
+    return own_files_.empty() ? settings().options.songs : own_list_;
+}
+
+// The file of the selected row keeps its switch by name. All is what a new file has, it needs no entry.
+void OptionsScreens::keep_own_song() {
+    const SongEntry& entry = own_list_.entries[size_t(trax_.selected())];
+    const std::string& file = own_files_[size_t(entry.song)];
+    if (entry.mode == SongMode::All)
+        settings().options.own_songs.erase(file);
+    else
+        settings().options.own_songs[file] = entry.mode;
+}
+
 std::optional<Screen> OptionsScreens::press_trax(MenuKey key, PackagePlayer& player, const LanguageTable& language) {
-    SongList& songs = settings().options.songs;
+    SongList& songs = trax_list();
     if (key == MenuKey::Back) {
         changes_.save = changes_.songs = changes_.preview_end = true;
         changes_.preview.reset();
         return Screen::Options;
     }
-    if (trax_.press(key, player, language, songs)) changes_.save = changes_.songs = true;
+    if (trax_.press(key, player, language, songs)) {
+        changes_.save = changes_.songs = true;
+        if (songs.own) keep_own_song();
+    }
     if (key == MenuKey::Up || key == MenuKey::Down) changes_.preview = songs.entries[size_t(trax_.selected())].song;
     return std::nullopt;
 }
@@ -203,7 +228,7 @@ std::optional<MenuKey> OptionsScreens::point(Screen screen, const MenuMouse& mou
     if (screen == Screen::OptionsTrax) {
         bool picked = false;
         const std::optional<MenuKey> key = trax_.point(mouse, player, picked);
-        if (picked) changes_.preview = settings().options.songs.entries[size_t(trax_.selected())].song;
+        if (picked) changes_.preview = trax_list().entries[size_t(trax_.selected())].song;
         return key;
     }
     if (screen == Screen::OptionsHud) return hud_setup_.point(mouse, player);

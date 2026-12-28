@@ -1,10 +1,12 @@
 #include "game_audio.h"
 
 #include <algorithm>
+#include <chrono>
 #include <ctime>
 #include <numeric>
 
 #include "audio/device.h"
+#include "audio/song_titles.h"
 #include "audio/stream_bank.h"
 #include "core/log.h"
 
@@ -65,10 +67,12 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, const std::string
     mixer_->set_master_volume(master_);
     for (int g = 0; g < audio::kSoundGroups; ++g) set_volume(static_cast<audio::SoundGroup>(g), volumes_[g]);
     if (mode.music)
-        music_ = std::make_unique<audio::MusicPlayer>(*mixer_, playlist_, [this](int song) {
-            if (!music_bank_) music_bank_ = std::make_shared<audio::StreamBank>(audio::music_bank_path(data_dir_));
-            return std::make_unique<audio::StreamSource>(music_bank_, audio::song_stream_index(song), false);
-        });
+        music_ = std::make_unique<audio::MusicPlayer>(
+            *mixer_, playlist_, [this](int song) -> std::unique_ptr<audio::PcmSource> {
+                if (own_music_) return own_music_->open(song);
+                if (!music_bank_) music_bank_ = std::make_shared<audio::StreamBank>(audio::music_bank_path(data_dir_));
+                return std::make_unique<audio::StreamSource>(music_bank_, audio::song_stream_index(song), false);
+            });
     else
         log_line("Ton: ohne Musik (-showcase-nomusic)");
     menu_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::menu_sound_paths(data_dir_));
@@ -102,6 +106,38 @@ void GameAudio::set_volumes(const GameOptions& options) {
     set_volume(audio::SoundGroup::Engine, options.slider(VolumeKind::Car));
     set_volume(audio::SoundGroup::Speech, options.slider(VolumeKind::Speech));
     set_volume(audio::SoundGroup::Tire, options.slider(VolumeKind::Tire));
+}
+
+void GameAudio::open_music_folder(const std::string& folder) {
+    if (folder.empty()) return;
+    const auto start = std::chrono::steady_clock::now();
+    auto music = std::make_unique<audio::OwnMusic>(folder);
+    if (music->songs().empty()) {
+        log_line("Music folder %s: no MP3 that can be played, the songs of the game play", folder.c_str());
+        return;
+    }
+    own_music_ = std::move(music);
+    const std::chrono::duration<double, std::milli> spent = std::chrono::steady_clock::now() - start;
+    log_line("Music folder %s: %u songs, read in %.0f ms", folder.c_str(), unsigned(own_music_->songs().size()),
+             spent.count());
+}
+
+void GameAudio::set_songs(const GameOptions& options) {
+    playlist_.set_list(own_music_ ? own_song_list(own_music_->files(), options.own_songs) : options.songs);
+}
+
+frontend::SongName GameAudio::song_name(int song) const {
+    if (!own_music_) return {audio::song_info(song).title, audio::song_info(song).artist, {}};
+    const audio::OwnSong& own = own_music_->songs().at(size_t(song));
+    return {'"' + own.title + '"', own.artist, own.file};  // in quotes like the songs of the game
+}
+
+std::vector<frontend::SongName> GameAudio::song_names() const {
+    const int count = own_music_ ? int(own_music_->songs().size()) : kSongCount;
+    std::vector<frontend::SongName> names;
+    names.reserve(size_t(count));
+    for (int song = 0; song < count; ++song) names.push_back(song_name(song));
+    return names;
 }
 
 void GameAudio::preview_song(int song) {

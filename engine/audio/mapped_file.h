@@ -7,10 +7,16 @@
 
 namespace nfsu::audio {
 
+// A path in UTF-8, for files with names outside the code page of Windows (list_directory_utf8 in core/file.h).
+struct Utf8Path {
+    std::string text;
+};
+
 class MappedFile {
 public:
     // Wirft std::runtime_error mit Pfad und Fehlercode des Systems.
     explicit MappedFile(const std::string& path);
+    explicit MappedFile(const Utf8Path& path);
     ~MappedFile();
     MappedFile(const MappedFile&) = delete;
     MappedFile& operator=(const MappedFile&) = delete;
@@ -21,6 +27,7 @@ public:
 private:
     std::string path_;
 #ifdef _WIN32
+    void map(void* file);
     void* file_ = nullptr;     // HANDLE
     void* mapping_ = nullptr;  // HANDLE
 #endif

@@ -308,6 +308,18 @@ void declare_sound(re::launcher::Model& model) {
         c.whole = true;
         preset(c);
     }
+    Control& music = preset(game_key(model.add("sound", Kind::Path, kMusicFolderKey, "Music folder")));
+    music.path_kind = re::launcher::PathKind::Folder;
+    music.with_help("Own MP3s in random order instead of the songs of the game. Empty: the songs of the game.")
+        .as_switch("-music-folder")
+        .passed_when(as_switches);
+    preset(game_key(model.add("sound", Kind::Text, kOwnSongsKey, "Songs of the music folder")))
+        .with_help(
+            "off, menu or race and the file name, with | between them. Easier in the game: OPTIONS, EA GAMES TRAX.")
+        .with_check([](const re::launcher::Model&, const std::string& value) {
+            OwnSongModes modes;
+            return parse_own_songs(value, modes) ? "" : "Each entry needs off, menu, race or all and a file name.";
+        });
     preset(game_key(model.add("sound", Kind::Choice, "trax_play", "EA Trax play mode"))
                .with_choices({{"sequential", "Sequential"}, {"random", "Random"}}));
     preset(game_key(model.add("sound", Kind::Text, kSongsKey, "EA Trax songs")))

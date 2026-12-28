@@ -49,7 +49,9 @@ public:
     const frontend::FengPackage* package(const std::string& name) const;
     const std::vector<frontend::Font>& fonts() const { return fonts_; }
     // Neues Lied: Einblendung (frontend/song_chyron.h) über der Anzeige.
-    void show_song(const std::string& title, const std::string& artist) { chyron_.show(title, artist); }
+    void show_song(const frontend::SongName& song) {
+        chyron_.show(frontend::song_text(song, fonts_, frontend::kChyronFields));
+    }
     // Anzeigeoptionen im laufenden Rennen übernehmen (Karte, Tacho, Platz, Runden, Rangliste).
     void set_options(const GameOptions& options);
 

@@ -16,6 +16,7 @@ std::vector<std::string> option_keys() {
     std::vector<std::string> keys;
     for (const OptionField& f : option_fields()) keys.emplace_back(f.key);
     keys.emplace_back(kSongsKey);
+    keys.emplace_back(kOwnSongsKey);
     return keys;
 }
 

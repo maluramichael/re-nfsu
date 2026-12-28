@@ -16,7 +16,7 @@ void MusicPlayer::enter(MusicContext context, float volume) {
         return;
     }
     context_ = context;
-    start(playlist_.next(context));
+    play_next();
 }
 
 void MusicPlayer::preview(int song) {
@@ -26,11 +26,11 @@ void MusicPlayer::preview(int song) {
 }
 
 void MusicPlayer::end_preview() {
-    if (previewing_) start(playlist_.next(context_));
+    if (previewing_) play_next();
 }
 
 void MusicPlayer::update() {
-    if (voice_ && voice_->finished()) start(playlist_.next(context_));
+    if (voice_ && voice_->finished()) play_next();
 }
 
 void MusicPlayer::stop() {
@@ -40,18 +40,29 @@ void MusicPlayer::stop() {
     previewing_ = false;
 }
 
-void MusicPlayer::start(int song) {
+void MusicPlayer::play_next() {
+    const size_t tries = playlist_.list().own ? playlist_.list().entries.size() : 1;
+    for (size_t i = 0; i < tries; ++i)
+        if (start(playlist_.next(context_))) return;
+}
+
+bool MusicPlayer::start(int song) {
     stop();
-    if (song < 0 || song >= kSongCount) return;
+    if (song < 0 || size_t(song) >= playlist_.list().entries.size()) return false;
     try {
         std::unique_ptr<PcmSource> source = factory_(song);
-        if (!source) return;
+        if (!source) return false;
         voice_ = mixer_.play(std::move(source), volume_, SoundGroup::Music);
         song_ = song;
-        log_line("Ton: Lied %d (Strom %d), %s", song, song_stream_index(song),
-                 context_ == MusicContext::Menu ? "Menü" : "Rennen");
+        const char* const place = context_ == MusicContext::Menu ? "Menü" : "Rennen";
+        if (playlist_.list().own)
+            log_line("Music: song %d of the music folder, %s", song + 1, place);
+        else
+            log_line("Ton: Lied %d (Strom %d), %s", song, song_stream_index(song), place);
+        return true;
     } catch (const std::exception& e) {
         log_line("Ton: Lied %d: %s", song, e.what());
+        return false;
     }
 }
 

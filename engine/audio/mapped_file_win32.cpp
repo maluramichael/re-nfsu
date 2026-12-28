@@ -14,8 +14,20 @@ namespace {
 }  // namespace
 
 MappedFile::MappedFile(const std::string& path) : path_(path) {
-    HANDLE f = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                           FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+    map(CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+}
+
+MappedFile::MappedFile(const Utf8Path& path) : path_(path.text) {
+    std::wstring wide(path_.size(), L'\0');  // never more units than bytes
+    wide.resize(
+        size_t(MultiByteToWideChar(CP_UTF8, 0, path_.data(), int(path_.size()), wide.data(), int(wide.size()))));
+    map(CreateFileW(wide.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+}
+
+void MappedFile::map(void* f) {
+    const std::string& path = path_;
     if (f == INVALID_HANDLE_VALUE) fail("Datei nicht lesbar", path);
     file_ = f;
     LARGE_INTEGER size = {};

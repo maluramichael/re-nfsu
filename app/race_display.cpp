@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "audio/song_titles.h"
 #include "career_store.h"
 #include "core/hash.h"
 #include "frontend/race_results.h"
@@ -218,7 +217,7 @@ void RaceSession::add_map_info(hud::HudState& s, size_t player) const {
 // Füllt die Eingabe der Rennanzeige aus Fahrzeug, Rennen und Kamera (Felder und Quellen in hud/hud_state.h).
 void RaceSession::update_hud(float dt) {
     if (const std::optional<int> song = ctx_.audio.take_new_song())
-        views_[0].hud->show_song(audio::song_info(*song).title, audio::song_info(*song).artist);
+        views_[0].hud->show_song(ctx_.audio.song_name(*song));
     const Race& race = sim_->race();
     if (race_begin_ == 0 && race.state() != RaceState::Grid && race.state() != RaceState::Countdown)
         race_begin_ = clock_ - race.race_time();

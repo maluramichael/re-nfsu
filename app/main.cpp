@@ -224,7 +224,8 @@ int run(int argc, char** argv) {
     std::unique_ptr<Recorder> recorder;
     if (recording) recorder = std::make_unique<Recorder>(opt.record_path, *audio.mixer());
     audio.set_volumes(settings.options);
-    audio.set_songs(settings.options.songs);
+    audio.open_music_folder(settings.music_folder);
+    audio.set_songs(settings.options);
     restore_snapshot(opt);
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings, language};

@@ -20,6 +20,8 @@ namespace {
 
 }  // namespace
 
+MappedFile::MappedFile(const Utf8Path& path) : MappedFile(path.text) {}
+
 MappedFile::MappedFile(const std::string& path) : path_(path) {
     const int fd = ::open(native_path(path).c_str(), O_RDONLY);
     if (fd < 0) fail("Datei nicht lesbar", path);

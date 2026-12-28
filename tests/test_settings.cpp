@@ -64,6 +64,12 @@ NFSU_TEST(settings_lobby_server) {
           "a hidden run asks no server unless it is told to");
 }
 
+NFSU_TEST(own_music_switch) {
+    check(nfsu::app::effective_settings(parse({"-music-folder", "E:/Music", "-background"}), "").music_folder ==
+              "E:/Music",
+          "-music-folder also in a hidden run");
+}
+
 NFSU_TEST(settings_ini_and_command_line) {
     using nfsu::app::Options;
     check(parse({"-traffic", "3"}).traffic == 3 && parse({}).traffic == -1, "-traffic 0..3, sonst je Rennen");

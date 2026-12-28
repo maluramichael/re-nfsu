@@ -8,7 +8,10 @@
 //   music stays off. Menu and race share the place (+0xf8).
 //   Random: the picker 0x539dd0 draws from the same masks.
 //   A song listened to in the options does not leave its mask; the place goes behind its number (0x53bf0b, 0x53c6e2).
+// The songs of the music folder (SongList::own) are ours: always random, menu and race share the round, and no song
+// comes twice in a row as long as there is another one.
 #include <cstdint>
+#include <vector>
 
 #include "audio/game_sounds.h"
 #include "core/song_list.h"
@@ -29,17 +32,22 @@ public:
     // Next song for the place, -1 if none is switched on.
     int next(MusicContext context);
     // This song is listened to in the options.
-    void previewed(int song) { position_ = (song + 1) % kSongCount; }
+    void previewed(int song);
 
 private:
     static bool plays(SongMode mode, MusicContext context);
     void fill();
     void fill(MusicContext context);
+    std::vector<int>& left(MusicContext context) { return left_[static_cast<int>(context)]; }
     int next_random(MusicContext context);
+    int next_own(MusicContext context);
+    // A random one of the songs still to play, not `except` if there is another.
+    int draw(const std::vector<int>& songs, int except);
 
     SongList list_;
-    uint32_t left_[2] = {};  // songs still to play in this round, bit = song, per MusicContext
+    std::vector<int> left_[2];  // songs still to play in this round, ascending, per MusicContext
     int position_ = 0;
+    int last_ = -1;  // the song heard last
     uint32_t random_;
 };
 

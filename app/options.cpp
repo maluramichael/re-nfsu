@@ -63,6 +63,7 @@ const char* usage() {
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-renderer auto|d3d9|opengl] [-look original|enhanced]\n"
            "          [-skipintro | -intro] [-movie <name>] [-language auto|English|German|...]\n"
+           "          [-music-folder <folder with MP3s>]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
            "          [-overcar <power>[,<grip>]] [-autopilot [-autopilot-from <n>] [-autopilot-to <n>] | -showcase "
            "[-showcase-window x,y,w,h]\n"
@@ -99,6 +100,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
     if (const auto look = render::parse_look(opt.look)) s.display.look = *look;
     if (opt.skip_intro >= 0) s.skip_intro = opt.skip_intro != 0;
     if (!opt.lobby.empty()) s.lobby = opt.lobby;
+    if (!opt.music_folder.empty()) s.music_folder = opt.music_folder;
     if (!opt.language.empty()) s.language = opt.language;
     return s;
 }
@@ -153,7 +155,9 @@ Options parse_options(int argc, char** argv) {
             if (!found && name != "auto")
                 throw std::runtime_error("-language takes auto or a language of the game\n" + std::string(usage()));
             o.language = found ? found->name : "auto";
-        } else if (a == "-mute")
+        } else if (a == "-music-folder")
+            o.music_folder = utf8_argument(value());
+        else if (a == "-mute")
             o.mute = true;
         else if (a == "-background")
             o.background = true;

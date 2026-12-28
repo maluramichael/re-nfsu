@@ -1,6 +1,6 @@
 #pragma once
 // Spielt die EA-Trax-Liste auf dem Mischer ab: ein Lied zu Ende, dann das nächste. Woher die Proben kommen,
-// bestimmt der Aufrufer (App: Musikstrombank, Tests: kurze künstliche Quellen).
+// bestimmt der Aufrufer (App: Musikstrombank oder Musikordner, Tests: kurze künstliche Quellen).
 #include <functional>
 #include <memory>
 
@@ -11,7 +11,8 @@ namespace nfsu::audio {
 
 class MusicPlayer {
 public:
-    // Quelle für Lied 0..25. Darf nullptr liefern oder werfen, dann bleibt die Musik aus.
+    // Source of a song of the list. It may return nullptr or throw: then the music stays off, with the songs of the
+    // music folder the next one plays (a file can vanish while the game runs).
     using Factory = std::function<std::unique_ptr<PcmSource>(int song)>;
 
     // mixer und playlist müssen den Spieler überleben.
@@ -33,7 +34,8 @@ public:
     int song() const { return song_; }  // laufendes Lied, -1 keines
 
 private:
-    void start(int song);
+    void play_next();
+    bool start(int song);
 
     Mixer& mixer_;
     MusicPlaylist& playlist_;

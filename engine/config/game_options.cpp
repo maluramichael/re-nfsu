@@ -188,6 +188,7 @@ std::string option_value(const GameOptions& o, const std::string& key) {
     if (key == "bind_menu") return format_binding(o.menu_key);
     if (key == "trax_play") return o.songs.random ? "random" : "sequential";
     if (key == kSongsKey) return format_songs(o.songs);
+    if (key == kOwnSongsKey) return format_own_songs(o.own_songs);
     if (key == "transmission") return o.manual_transmission ? "manual" : "auto";
     if (key == "speed_units") return o.speed_in_mph ? "mph" : "kmh";
     if (key == "track_map")
@@ -202,6 +203,7 @@ std::string option_value(const GameOptions& o, const std::string& key) {
 
 bool set_option(GameOptions& o, const std::string& key, const std::string& value) {
     if (key == kSongsKey) return parse_songs(value, o.songs);
+    if (key == kOwnSongsKey) return parse_own_songs(value, o.own_songs);
     const OptionField* field = find_option_field(key);
     if (!field) return false;
     if (!*field->choices) {
