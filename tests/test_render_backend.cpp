@@ -571,12 +571,21 @@ NFSU_TEST(render_resize) {
         device.end_frame(false);
         device.resize(320, 200);
         check(device.width() == 320 && device.height() == 200, "new size");
+        std::vector<uint8_t> shot;
+        // A dragged or maximized window only resizes: the size the game draws for and the back buffer have to agree.
+        for (const auto& [width, height] : {std::pair{640, 480}, std::pair{320, 200}}) {
+            device.resize(width, height);
+            check(device.begin_frame(kBlue), "frame after a resize");
+            device.end_frame(false);
+            check(device.width() == width && device.height() == height && device.read_back_buffer(shot) &&
+                      shot.size() == size_t(width) * size_t(height) * 4,
+                  "size and back buffer follow a resize");
+        }
         check(device.set_windowed(300, 180) && device.width() == 300 && device.height() == 180, "window mode");
         check(device.begin_frame(kBlue), "frame after the new size");
         draw();
         device.set_render_target(nullptr);
         check(device.viewport().width == 300 && device.viewport().height == 180, "viewport of the new size");
-        std::vector<uint8_t> shot;
         check(device.read_back_buffer(shot) && shot.size() == size_t(300) * 180 * 4 && shot[0] == 255 && shot[2] == 0,
               "back buffer of the new size");
     });
