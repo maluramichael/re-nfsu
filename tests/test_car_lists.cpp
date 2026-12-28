@@ -1,5 +1,6 @@
 // The lists of cars in the menus: their order, the bar with the arrows, style points and reputation below the car.
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,9 @@ int colour(const PackagePlayer* page, const char* name) {
     if (!shown(page, name)) return -1;
     const ObjectData& d = page->state(size_t(find_named(*page, name))).data;
     return d.i(data_offset::Color + 2) << 16 | d.i(data_offset::Color + 1) << 8 | d.i(data_offset::Color);
+}
+float width(const PackagePlayer* page, const char* name) {
+    return shown(page, name) ? page->state(size_t(find_named(*page, name))).data.f(data_offset::Size) : 0;
 }
 constexpr int kLit = 0xb7bf00, kDark = 0x0080c0;  // DisplayReputation 0x4b0fd0
 
@@ -128,6 +132,15 @@ NFSU_TEST_DATA(car_select_bar_style_reputation) {
     check(flow.car() == "CIVIC" && colour(flow.background(), "rep_star_1") == kLit &&
               colour(flow.background(), "rep_star_5") == kDark,
           "the tuned car has a star");
+    // 32 x 32 picture: the highest star reached with 0.9 times its size, the others with 0.75.
+    float largest = 0;
+    int large = 0;
+    for (const char* n : {"rep_star_1", "rep_star_2", "rep_star_3", "rep_star_4", "rep_star_5"}) {
+        const float w = width(flow.background(), n);
+        largest = std::max(largest, w);
+        large += w > 24.5f;
+    }
+    check(std::fabs(largest - 28.8f) < 0.01f && large == 1, "one star is larger");
 }
 
 NFSU_TEST_DATA(customize_ride_bar_style_reputation) {

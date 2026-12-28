@@ -180,9 +180,9 @@ Die Stil-Summe ist die Summe der ganzzahligen Posten; der Driftposten selbst zä
 | Faktor der Style-Punkte: abgerundete Sterne, mindestens 1 | 0x496f00 **(V)** |
 | Turniere verlangen Sterne des Karriereautos (Event +0x18: 14 und 20 einen, 30, 38 und 48 zwei, 66, 69, 80 und 92 drei, 102 vier). Geprüft beim Annehmen im Briefing, vor den anderen Sperren | 0x4c5f20, 0x4c60ab **(V)** |
 | Meldung 0x710de2c6 bei einem Stern, sonst 0x92ca3bd9 mit der Zahl | 0x4c6186 **(V)** |
-| Shown on every screen over `GarageMain.fng` and in every mode, not only in the career: star i from i stars on, ten fields from 0.15, 0.25, ... towards the next star. `Rep_X1` to `Rep_X5` get the colour of the factor that counts | 0x4b061c, 0x4b0fd0 **(V)** |
+| Shown on every screen over `GarageMain.fng` and in every mode, not only in the career: star i from i stars on, ten fields from 0.15, 0.25, ... towards the next star. `Rep_X1` to `Rep_X5` get the colour of the factor that counts. Stars have 0.75 times the size of their picture, the highest one reached and its factor 0.9 | 0x4b061c, 0x4b0fd0 **(V)** |
 
-Eigene Annahmen: Die Garage zeigt die Wertung mit dem markierten Teil; das Spiel wechselt zwischen eingebaut und Vorschau und vergrößert den obersten Stern. `-event-id` prüft nichts.
+Eigene Annahmen: Die Garage zeigt die Wertung mit dem markierten Teil; das Spiel wechselt zwischen eingebaut und Vorschau. `-event-id` prüft nichts.
 
 Alle verlangten Sterne sind mit den bis dahin freien Teilen erreichbar (Test `reputation_tournament_lock`). Wie im Original gibt es für fehlende Sterne kein Safety Race (0x5a2040 fragt nur die Leistungsteile): Wer kein Geld mehr hat und nur noch gesperrte Turniere offen sieht, hängt.
 

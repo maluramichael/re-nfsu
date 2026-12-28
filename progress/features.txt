@@ -46,7 +46,7 @@ Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_
 # NFS-6426
 Interface | Save and load screen, trailers, settings per profile | profile_options_text,options_per_profile,profile_save_slots,load_save_screen,load_save_screen_loads,load_save_from_underground,trailers_screen
 Interface | Choosing the gauges of the race display, saved per profile | hud_setup_options,hud_setup_screen,hud_setup_in_the_race,hud_setup_mouse
-Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | disclaimer_screen,frontend_font_kerning,frontend_race_map_pulse,frontend_race_map_scroll,frontend_car_row,garage_name_plate,career_shop_and_dialog_screens
+Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | disclaimer_screen,frontend_font_kerning,frontend_race_map_pulse,frontend_race_map_scroll,frontend_car_row,car_list_order,car_select_bar_style_reputation,customize_ride_bar_style_reputation,garage_name_plate,career_shop_and_dialog_screens
 Interface | Menu pages fade in part by part | feng_broadcast_reaches_all_objects,feng_broadcast_keeps_the_highlight,feng_pages_fade_in
 Interface | Movie subtitles, drag and drift explainer movies | movie_subtitle_format,movie_subtitle_line,movie_explainers,menu_mouse_explainer
 Career | Movie before the briefing of events 7, 15 and 92 | movie_order_around_briefing
