@@ -23,7 +23,7 @@ namespace {
 using Screen = FrontEndFlow::Screen;
 
 void press(FrontEndFlow& flow, std::initializer_list<MenuKey> keys) {
-    for (MenuKey k : keys) {
+    for (const MenuKey k : keys) {
         flow.press(k);
         flow.update(16);
     }
