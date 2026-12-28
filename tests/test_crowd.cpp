@@ -74,35 +74,34 @@ NFSU_TEST(crowd_clip_between_two_keys) {
 }
 
 NFSU_TEST(crowd_clip_scalar_packing) {
-    // Packing 21: one moving channel with three keys in blocks of two, one still channel.
+    // Packing 21: one moving channel with five keys in blocks of four, one still channel.
     std::vector<uint8_t> b;
     put<uint16_t>(b, 21);
     put<uint16_t>(b, 0);
     put<uint32_t>(b, 48);  // list of the moving channels
     put<uint32_t>(b, 0);   // no list of times
-    put<uint16_t>(b, 3);   // keys
+    put<uint16_t>(b, 5);   // keys
     put<uint16_t>(b, 1);   // moving
-    put<uint8_t>(b, 1);    // shift
+    put<uint8_t>(b, 2);    // shift
     put<uint8_t>(b, 1);    // still
     put<uint16_t>(b, 0);
     put<float>(b, 10);  // smallest value, range
     put<float>(b, 4);
-    put<uint16_t>(b, 65535);  // the distances start at + range and go on by twice the range
+    put<uint16_t>(b, 65535);  // the steps start at + range and go on by twice the range
     put<uint16_t>(b, 65535);
-    put<uint16_t>(b, 0);  // block 1: key 10, then a distance of 4 + 0
-    put<uint16_t>(b, 0);
+    put<uint16_t>(b, 0);  // block 1: key 10, then three steps of 4 + 0
+    put<uint32_t>(b, 0);
     put<uint16_t>(b, 65535);  // block 2: key 14
     put<uint16_t>(b, 33);     // still channel and its value
+    put<uint16_t>(b, 0);
     put<float>(b, 7);
-    check(b.size() == 44, "the sample is laid out as planned");
-    b.resize(48);
+    check(b.size() == 48, "the sample is laid out as planned");
     put<uint16_t>(b, 32);
 
     std::vector<ClipTrack> tracks;
     check(clip_codec::append_tracks({b.data(), b.size()}, 0, tracks) && tracks.size() == 2, "two channels");
-    check(tracks[0].channel == 32 && tracks[0].key_count() == 3, "the moving channel has every key");
-    check(close_to(tracks[0].keys[0], 10) && close_to(tracks[0].keys[1], 14) && close_to(tracks[0].keys[2], 14),
-          "keys and the distance between them");
+    check(tracks[0].channel == 32 && tracks[0].key_count() == 5, "the moving channel has every key");
+    check(tracks[0].keys == std::vector<float>{10, 14, 18, 22, 14}, "the steps add up until the next block");
     check(tracks[1].channel == 33 && tracks[1].keys == std::vector<float>{7}, "the still channel has one key");
 }
 

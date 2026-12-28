@@ -44,7 +44,7 @@ Skeletons are chunk 0xe34009 in `INGAMEB.BUN` (0x5a4de0), animation banks chunk 
 | 20 (0x62df90) | translations | 16 bits between smallest value and range |
 | 21 (0x62cb50) | single channels | like 20 |
 
-Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bits, the others with 8 bits as distance to it. Channels that stand still follow behind with one value. Between two frames the values are blended in a straight line, rotations are brought back to length 1. The program also knows lists of key times and steps of 4 and 16 bits, no clip of the people has them.
+Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bits, the others with 8 bits as step from the key before. The steps add up (0x63185d, 0x62e257, 0x62cb50). Channels that stand still follow behind with one value. Between two frames the values are blended in a straight line, rotations are brought back to length 1. The program also knows lists of key times and steps of 4 and 16 bits, no clip of the people has them.
 
 **Speed** (0x47b290): 30 frames per second, times the speed of the figure, times 0.5 (0x6cc7dc, set in 0x579750 for a clip with a skeleton). The clips repeat. The original falls back to frame 0 at the end, here the rest is carried over, so a repeat does not depend on the frame rate.
 

@@ -22,19 +22,20 @@ float unit(uint8_t v) {
 }
 
 // Packings 17, 20 and 21 cut the keys into blocks of 1 << shift: one key with 16 bits per component, then the others
-// with 8 bits as distance to it. The rest that fills no block follows in the same way.
+// with 8 bits as step from the key before. The steps add up (0x63185d, 0x62e257, 0x62cb50 for packing 21). The rest
+// that fills no block follows in the same way.
 struct Blocks {
     ByteView bytes;  // from the first block on
     size_t keys = 0;
     size_t shift = 0;
-    size_t row = 0;  // components of all tracks: bytes of a row of distances
+    size_t row = 0;  // components of all tracks: bytes of a row of steps
 
     size_t stride() const { return align_up(((size_t(1) << shift) + 1) * row, 2); }
     size_t in_block(size_t key) const { return key & ((size_t(1) << shift) - 1); }
     uint16_t base(size_t key, size_t component) const {
         return bytes.read<uint16_t>((key >> shift) * stride() + component * 2);
     }
-    uint8_t distance(size_t key, size_t component) const {
+    uint8_t step(size_t key, size_t component) const {
         return bytes.read<uint8_t>((key >> shift) * stride() + (in_block(key) + 1) * row + component);
     }
     size_t size() const {
@@ -76,7 +77,7 @@ ClipTrack rotation_track(uint8_t bone) {
 }
 
 // Packing 17: +4 keys, +6 moving bones, +7 still bones, +0xc list of the moving bones, +0x10 shift, +0x12 per moving
-// bone offset and scale of the distances, then the blocks, the list of the still bones and their keys.
+// bone offset and scale of the steps, then the blocks, the list of the still bones and their keys.
 void append_rotations(ByteView data, size_t at, std::vector<ClipTrack>& tracks) {
     const size_t keys = data.read<uint16_t>(at + 4), moving = data.read<uint8_t>(at + 6),
                  still = data.read<uint8_t>(at + 7);
@@ -90,14 +91,16 @@ void append_rotations(ByteView data, size_t at, std::vector<ClipTrack>& tracks) 
             scale[i] = unit(data.read<uint16_t>(ranges + t * 12 + 6 + i * 2)) * 2;
         }
         ClipTrack track = rotation_track(data.read<uint8_t>(bones + t));
+        Rotation q{};
         for (size_t k = 0; k < keys; ++k) {
             const size_t c = t * 3;
-            Rotation q = unpack_rotation(blocks.base(k, c), blocks.base(k, c + 1), blocks.base(k, c + 2));
-            if (blocks.in_block(k) != 0) {
-                const uint8_t x = blocks.distance(k, c);
+            if (blocks.in_block(k) == 0) {
+                q = unpack_rotation(blocks.base(k, c), blocks.base(k, c + 1), blocks.base(k, c + 2));
+            } else {
+                const uint8_t x = blocks.step(k, c);
                 q = complete(q[0] + float(x >> 1) / 127.0f * scale[0] + offset[0],
-                             q[1] + unit(blocks.distance(k, c + 1)) * scale[1] + offset[1],
-                             q[2] + unit(blocks.distance(k, c + 2)) * scale[2] + offset[2], (x & 1) != 0);
+                             q[1] + unit(blocks.step(k, c + 1)) * scale[1] + offset[1],
+                             q[2] + unit(blocks.step(k, c + 2)) * scale[2] + offset[2], (x & 1) != 0);
             }
             track.keys.insert(track.keys.end(), q.begin(), q.end());
         }
@@ -115,14 +118,14 @@ void append_rotations(ByteView data, size_t at, std::vector<ClipTrack>& tracks) 
     }
 }
 
-// Smallest value and range of one component, offset and scale of the distances in its blocks.
+// Smallest value and range of one component, offset and scale of the steps in its blocks.
 struct ValueRange {
     float low = 0, range = 0, offset = 0, scale = 0;
 
-    float at(const Blocks& blocks, size_t key, size_t component) const {
-        const float value = low + unit(blocks.base(key, component)) * range;
-        if (blocks.in_block(key) == 0) return value;
-        return value + unit(blocks.distance(key, component)) * scale + offset;
+    // The value of a key, from the value of the key before it.
+    float next(float before, const Blocks& blocks, size_t key, size_t component) const {
+        if (blocks.in_block(key) == 0) return low + unit(blocks.base(key, component)) * range;
+        return before + unit(blocks.step(key, component)) * scale + offset;
     }
 };
 
@@ -136,7 +139,7 @@ ValueRange read_value_range(ByteView ranges, size_t width, size_t i) {
 }
 
 // Packings 20 (three components, translations) and 21 (one): +4 list of the moving channels, +0xc keys, +0xe moving,
-// +0x10 shift, +0x11 still, +0x14 per moving track smallest value, range and the two factors of the distances, then
+// +0x10 shift, +0x11 still, +0x14 per moving track smallest value, range and the two factors of the steps, then
 // the blocks, the list of the still channels and their values.
 void append_values(ByteView data, size_t at, uint8_t width, std::vector<ClipTrack>& tracks) {
     if (data.read<uint32_t>(at + 8) != 0) throw std::runtime_error("animation clip with a list of key times");
@@ -150,7 +153,11 @@ void append_values(ByteView data, size_t at, uint8_t width, std::vector<ClipTrac
         ClipTrack track{data.read<uint16_t>(channels + t * 2), width, std::vector<float>(keys * width)};
         for (size_t i = 0; i < width; ++i) {
             const ValueRange range = read_value_range(r, width, i);
-            for (size_t k = 0; k < keys; ++k) track.keys[k * width + i] = range.at(blocks, k, t * width + i);
+            float value = 0;
+            for (size_t k = 0; k < keys; ++k) {
+                value = range.next(value, blocks, k, t * width + i);
+                track.keys[k * width + i] = value;
+            }
         }
         tracks.push_back(std::move(track));
     }
