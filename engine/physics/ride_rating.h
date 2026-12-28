@@ -1,6 +1,7 @@
 #pragma once
 // How strong a car is as one number, and the upgrade levels that bring a car to a given strength. The career tunes its
-// opponents this way (Speed.exe 1.4: rating 0x57f2b0, search 0x57f700 and 0x57f970, called by 0x4b4040).
+// opponents this way (Speed.exe 1.4: rating 0x57f2b0, search 0x57f700 and 0x57f970, called by 0x4b4040),
+// every other race too (0x4b4380).
 #include "physics/car_info.h"
 
 namespace nfsu {

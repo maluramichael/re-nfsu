@@ -1,4 +1,4 @@
-// Career opponents: car rating (physics/ride_rating.h), Block action by aggression class (game/ai_driver.h) and the
+// Opponents: car rating (physics/ride_rating.h), Block action by aggression class (game/ai_driver.h) and the
 // skills of the safety races (Speed.exe 1.4: 0x4b4040, 0x450ec0, 0x5a1b10; docs/race/karriere.md).
 #include <algorithm>
 #include <cmath>
@@ -141,7 +141,7 @@ NFSU_TEST(opponent_block_by_aggression) {
     auto is = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
 
     check(is(lane({}), 3.0f), "class 1 covers the lane of the player behind");
-    check(is(lane({-1}), 0.0f), "without a class nobody blocks (quick race)");
+    check(is(lane({-1}), 0.0f), "without a class nobody blocks");
     Chase c;
     c.wait = 5.0f;
     check(is(lane(c), 0.0f), "not in the first 12 s of the race");
@@ -250,6 +250,53 @@ NFSU_TEST_DATA(career_race_tunes_opponents) {
               "event " + std::to_string(id) +
                   text(": opponent %.0f points, target %.0f, stock %.0f", value, target, stock));
     }
+}
+
+// A quick race has no entries per opponent: all of them follow the player's rating (0x4b4380).
+NFSU_TEST_DATA(quick_race_tunes_opponents) {
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    for (const int level : {0, 2}) {
+        RaceSetup setup;
+        setup.player_car = "SKYLINE";
+        setup.opponent_cars = {"GOLF", "CIVIC", "LANCER"};
+        setup.tune = level;
+        const bool own_laps = true;
+        apply_quick_race_options({}, own_laps, setup);
+        const RaceSimulation sim(game_dir, setup);
+        const Vehicle& me = *sim.racer(0).vehicle;
+        for (size_t k = 1; k < sim.racer_count(); ++k) {
+            const SimRacer& other = sim.racer(k);
+            const UpgradeSpec want =
+                match_player_rating(find_car_info(infos, other.car), UpgradeSpec::all(level), me.performance_measure());
+            check(other.upgrades.level == want.level && other.upgrades.junkman == want.junkman &&
+                      other.vehicle->performance_class() == me.performance_class(),
+                  other.car + text(": %.0f points, player %.0f with level %.0f", other.vehicle->performance_measure(),
+                                   me.performance_measure(), level));
+        }
+    }
+}
+
+// The same race once as it comes from the menu and once with blocking off.
+NFSU_TEST_DATA(quick_race_opponents_block) {
+    auto blocked_steps = [&](const std::vector<int>& aggression) {
+        RaceSetup setup;
+        setup.track_id = 1001;
+        setup.laps = 1;
+        setup.autodrive = true;
+        setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+        setup.opponent_aggression = aggression;
+        RaceSimulation sim(game_dir, setup);
+        int blocked = 0;
+        for (int step = 0; step < 60 * 60; ++step) {
+            sim.update(RaceSimulation::kStep);
+            for (size_t k = 1; k < sim.racer_count(); ++k) blocked += sim.racer(k).ai->blocking();
+        }
+        return blocked;
+    };
+    const int usual = blocked_steps({});
+    check(usual > 0, "opponents cover the lane of a car behind, steps in the first minute: " + std::to_string(usual));
+    check(usual == blocked_steps({1, 1, 1}), "with aggression class 1");
+    check(blocked_steps({-1, -1, -1}) == 0, "and never without a class");
 }
 
 NFSU_TEST_DATA(career_safety_race_skills) {

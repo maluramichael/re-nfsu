@@ -57,17 +57,16 @@ struct RaceSetup {
     // Karriere: Können je Gegner (EventDesc Gegnerzeile +0x10 je Schwierigkeit), sonst ai_skill.
     std::vector<int> opponent_skills;
     // Career: fixed car rating per opponent (EventDesc opponent row +0x16), -1 tunes to the player's rating
-    // (physics/ride_rating.h). Without an entry the opponent drives the player's levels unchanged.
+    // (physics/ride_rating.h). Without an entry -1, as in every race outside the career (0x4b4380).
     std::vector<int> opponent_ratings;
-    std::vector<int> opponent_aggression;  // career: class 0..2 per opponent (+0x18), without an entry none blocks
+    std::vector<int> opponent_aggression;  // career: class 0..2 per opponent (+0x18), without an entry 1 (0x4b42b6)
     // Quick race from the menu: opponents without a skill of their own roll one by the difficulty (0x4b42a1).
     bool roll_skills = false;
     float rubber_strength = 1.0f;  // S des Gummibands ([0x78a404] = EventDesc +0x12c, Schnellrennen 1.0)
     float drift_factor = 1.0f;     // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
-    // Leistungsstufe 0..3 aller Pfade (BuildCarPhysicsInfo 0x575960). Ohne opponent_ratings übernimmt
-    // die KI die Stufen des Spielers.
+    // Level 0..3 of all paths of the player's car (BuildCarPhysicsInfo 0x575960).
     int tune = 0;
-    // Stufen je Pfad aus der Garage; gesetzt ersetzt es tune (für Spieler und KI).
+    // Levels per path from the garage, replace tune when set.
     std::optional<UpgradeSpec> upgrades;
     bool catch_up = true;
     bool knockout = false;  // Lap Knock Out (RaceConfig::knockout)

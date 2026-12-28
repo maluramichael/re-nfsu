@@ -35,7 +35,7 @@ struct AiSettings {
     // Ausweichen vor Hindernissen (Verkehr): eigene Maße in m.
     float half_width = 1.0f;
     float half_length = 2.3f;
-    // Aggression class 0..2 of a career opponent (entrant +0x736), -1: never blocks. See AiDriver::set_rivals.
+    // Aggression class 0..2 of an opponent (entrant +0x736), -1: never blocks. See AiDriver::set_rivals.
     int aggression = -1;
 };
 

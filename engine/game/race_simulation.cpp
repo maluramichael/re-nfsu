@@ -15,6 +15,15 @@ namespace {
 constexpr size_t kKeptContacts = 64;  // nobody takes them in a run without graphics
 constexpr float kMaxLane = 8.0f;      // m, größte Spur der KI quer zur Route (eigener Wert)
 
+// Outside the career every opponent is tuned to the player (0x4b4380, the fixed ratings 0x6f1dc8..0x6f1dd4 are all -1)
+// and has aggression class 1 (0x4b42b6).
+constexpr int kPlayersRating = -1;
+constexpr int kDefaultAggression = 1;
+
+int entry_or(const std::vector<int>& entries, size_t opponent, int otherwise) {
+    return opponent < entries.size() ? entries[opponent] : otherwise;
+}
+
 // Catch up of the split screen (0x429b10, curve 0x77a468): the power factor of the player who is behind, by the gap to
 // the other player in m (negative = behind).
 float catch_up_scale(float gap_m) {
@@ -58,7 +67,7 @@ void apply_quick_race_options(const QuickRaceOptions& options, bool own_laps, Ra
     setup.catch_up = options.catch_up;
     setup.traffic_level = race_traffic_level(options.traffic, setup.mode == DriveMode::Drift, -1);
     setup.opponent_skills.clear();
-    setup.opponent_ratings.clear();  // tuning to a rating and blocking belong to the career
+    setup.opponent_ratings.clear();
     setup.opponent_aggression.clear();
     setup.roll_skills = true;
 }
@@ -139,9 +148,8 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         if (other) spec = other->upgrades;
         if (local && k == 1 && setup.second_upgrades) spec = *setup.second_upgrades;
         // SpawnOpponents 0x4b4040: tune the opponent to the player's rating or to its own fixed one.
-        const bool rated = !human && k - 1 < setup.opponent_ratings.size();
-        const int rating = rated ? setup.opponent_ratings[k - 1] : -1;
-        if (rated)
+        const int rating = human ? kPlayersRating : entry_or(setup.opponent_ratings, k - 1, kPlayersRating);
+        if (!human)
             spec = rating < 0 ? match_player_rating(stock, spec, racers_[0].vehicle->performance_measure(), setup.mode)
                               : match_fixed_rating(stock, rating, spec.level[4], setup.mode);
         r.upgrades = spec;
@@ -152,7 +160,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
         r.vehicle->set_human_driver(human);
-        if (rated && rating < 0) r.vehicle->set_performance_class(racers_[0].vehicle->performance_class());
+        if (!human && rating < 0) r.vehicle->set_performance_class(racers_[0].vehicle->performance_class());
         if (local) r.vehicle->set_stability_control(setup.stability_control);
         r.vehicle->reset(grid[k].position, grid[k].heading);
         // Entwicklerschalter Über-Auto: nur das Spielerauto.
@@ -180,11 +188,10 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             s.recover_time = 2.5f;
             s.stuck_time = 1.0f;
             s.recover_cooldown = 4.0f;
-            const bool blocks = !human && k - 1 < setup.opponent_aggression.size();
-            if (blocks) s.aggression = setup.opponent_aggression[k - 1];
+            if (!human) s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
             r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
             r.ai->set_visibility(ai_wall_sight(*collision_));
-            if (blocks) r.ai->set_rivals(&rivals_, k, ai_road_probe(*collision_));
+            if (!human) r.ai->set_rivals(&rivals_, k, ai_road_probe(*collision_));
         }
         if (other) {
             r.name = other->name;

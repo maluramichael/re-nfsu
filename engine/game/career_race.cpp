@@ -35,7 +35,9 @@ CareerRun quick_race_series(const std::vector<QuickRaceStage>& stages, int diffi
     std::vector<CareerEntrant> entrants = {player};
     for (size_t k = 0; k < opponent_cars.size(); ++k)
         entrants.push_back({100 + int(k), opponent_cars[k], opponent_cars[k], 0});
-    event.opponents.resize(opponent_cars.size());
+    CareerOpponent opponent;
+    opponent.aggression = 1;  // every opponent outside the career (0x4b42b6)
+    event.opponents.assign(opponent_cars.size(), opponent);
     return CareerRun(std::move(event), difficulty, std::move(entrants));
 }
 
