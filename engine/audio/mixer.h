@@ -65,6 +65,12 @@ enum class SoundGroup { Music = 0, Effects = 1, Engine = 2, Speech = 3, Tire = 4
 constexpr int kSoundGroups = 5;
 constexpr float kDefaultGroupVolume = 0.9f;  // 0x4aa21e: mov eax, 0x3f666666
 
+// Level of the whole mix, below the player's volumes: headroom for many sounds at once. The original scales each class
+// of sounds by a level of its race state before it sums, 0x3fe6 of 0x7fff where a state names none (0x536d00,
+// 0x536c20), and cuts the sum off at full scale as Mixer::render does (0x65b3f0). One factor for all sounds, music and
+// movies too, keeps their ratios.
+constexpr float kMixLevel = 0x3fe6 / 32767.0f;
+
 // Volumes above the voice's own one. The mixer applies master to the sum, a voice needs it only for mixed_peak().
 struct MixGain {
     float group = 1.0f;

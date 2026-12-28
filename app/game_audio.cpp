@@ -64,7 +64,7 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, const std::string
         if (!device_) return;
         mixer_ = &device_->mixer();
     }
-    mixer_->set_master_volume(master_);
+    mixer_->set_master_volume(master_ * audio::kMixLevel);
     for (int g = 0; g < audio::kSoundGroups; ++g) set_volume(static_cast<audio::SoundGroup>(g), volumes_[g]);
     if (mode.music)
         music_ = std::make_unique<audio::MusicPlayer>(
@@ -98,9 +98,8 @@ void GameAudio::set_volume(audio::SoundGroup group, float volume) {
 }
 
 void GameAudio::set_volumes(const GameOptions& options) {
-    master_ = options.slider(VolumeKind::Master);  // wirksam = Gesamt mal Kategorie (0x51cb70)
-    if (offline_) master_ *= 0.5f;                 // Aufnahme: der volle Mix übersteuert (Playbook Abschnitt 42)
-    if (mixer_) mixer_->set_master_volume(master_);
+    master_ = options.slider(VolumeKind::Master);  // in effect: master times category (0x51cb70)
+    if (mixer_) mixer_->set_master_volume(master_ * audio::kMixLevel);
     set_volume(audio::SoundGroup::Music, options.slider(VolumeKind::Music));
     set_volume(audio::SoundGroup::Effects, options.slider(VolumeKind::Effects));
     set_volume(audio::SoundGroup::Engine, options.slider(VolumeKind::Car));

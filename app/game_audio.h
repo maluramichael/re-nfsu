@@ -114,7 +114,7 @@ private:
     std::unique_ptr<audio::SpeechPlayer> speech_;
     std::shared_ptr<audio::Voice> movie_;  // speech waits for the film to end
     audio::RaceSounds race_sounds_;
-    float master_ = audio::kDefaultGroupVolume;
+    float master_ = audio::kDefaultGroupVolume;  // the player's, without audio::kMixLevel
     float volumes_[audio::kSoundGroups] = {audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
                                            audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
                                            audio::kDefaultGroupVolume};

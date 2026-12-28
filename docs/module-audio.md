@@ -108,6 +108,21 @@ XP-Tauglichkeit: `dumpbin /imports nfsu_test.exe` zeigt DSOUND.dll nur mit Ordin
 
 Fünf Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`, `Speech`, `Tire`. Vorgabe je 0.9 wie im Original (Konstruktor 0x4aa200). Wirksam ist Stimme mal Gruppe mal Gesamtregler (Original: Gesamt mal Kategorie, 0x51cb70). Die sechs Regler unter OPTIONS, AUDIO (`nfsu.ini` `volume_*`) setzt `GameAudio::set_volumes`; mit Profil stehen sie und die Liedliste in dessen Datei ([spielerprofile.md](frontend/spielerprofile.md#settings-per-profile-nfs-6426)). Der Regler des Originals für die Umgebung fällt in `Effects`, Schaltgeräusche zählen zu `Engine`, die Reifenbänke zu `Tire`, Filmton zu `Speech`.
 
+### Level of the whole mix
+
+NFS-6938. `kMixLevel` (`engine/audio/mixer.h`) is 0.5 (0x3fe6 of 0x7fff) and lies on the sum of all voices, below the player's volumes. `GameAudio` sets it, for the device and for recordings. Addresses are from Speed.exe 1.4 (US).
+
+How the original keeps the sum in range:
+
+- It sorts its sounds into eleven classes. A sound's volume is multiplied by the level of its class before it goes to the sound server (0x536c20, for hits 0x530740). The levels sit in the mixer object at 0x7356ac, one set per player.
+- The levels come from a table of twelve states (0x743ca8, filled by 0x536df0). A race starts in one of three states (0x51f8a0). Tunnel, nitrous, high speed and others switch to a state of their own while they last, the one with the highest priority wins (0x5368b0, 0x536a70).
+- Where a state names no level for a class, 0x3fe6 holds (0x536d00). In the three race states the named levels lie between 5000 and 32767.
+- The sound server adds the voices in float and cuts the sum off at 16 bits (0x65b3f0). It has no limiter. Our mixer does the same.
+
+Taking 0x3fe6 as one factor for everything is our own choice: it keeps the ratios between our sounds. The levels per class and state are not built. Whether the original's music goes through this table too is not known.
+
+Measured with the script of `audio_race_mix` on macOS: 3602 clipped values at factor 1, 98 at 0.75, 6 at 0.67, none at 0.6 and below. The test allows one in 2000.
+
 ## EA Trax
 
 Aus Speed.exe (Adressen der eigenen Exe; Caliko06 `sound.md` Abschnitt 3 nennt um 0x10 verschobene Adressen und hält die beiden Masken vertauscht):

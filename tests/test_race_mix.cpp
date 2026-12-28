@@ -298,6 +298,7 @@ void check_levels(const std::vector<int16_t>& pcm) {
 
 NFSU_TEST_DATA(audio_race_mix) {
     Mixer mixer(kRate);
+    mixer.set_master_volume(kMixLevel);     // as in the game with the master volume all the way up
     for (int g = 0; g < kSoundGroups; ++g)  // as in the game
         mixer.set_group_volume(static_cast<SoundGroup>(g), kDefaultGroupVolume);
     Mix mix = play_script(mixer, game_dir);
@@ -314,5 +315,5 @@ NFSU_TEST_DATA(audio_race_mix) {
     mix.pcm.resize((played + kTail) * 2);
     mixer.render(mix.pcm.data() + played * 2, kTail);
     check(mixer.voice_count() == 0 && rms(mix.pcm, kSeconds + 4, kSeconds + 5) == 0, "Mix: silent after the end");
-    check(mixer.clipped() < mix.pcm.size() / 500, "Mix: " + str(double(mixer.clipped())) + " values clipped");
+    check(mixer.clipped() < mix.pcm.size() / 2000, "Mix: " + str(double(mixer.clipped())) + " values clipped");
 }
