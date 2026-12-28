@@ -29,4 +29,10 @@ float distance_volume(const SoundReaches& reaches, float meters, float angle) {
     return side * (2 - quarter) + reach_volume(meters, reaches.back) * (quarter - 1);
 }
 
+Heard heard_from(const SoundReaches& reaches, const Vec3& ear, const Vec3& look, const Vec3& from) {
+    const Vec3 way = from - ear;
+    const float angle = heard_angle(ear, look, from);
+    return {distance_volume(reaches, std::sqrt(dot(way, way)), angle), -std::sin(angle)};
+}
+
 }  // namespace nfsu::audio

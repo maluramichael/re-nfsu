@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/impact_tone.h"
 #include "audio/sound_commands.h"
 #include "audio/sound_loop.h"
 #include "audio/sound_patch.h"
@@ -23,13 +24,7 @@ public:
     void mute(std::vector<SoundCommand>& out) const;
 
 private:
-    struct Hit {
-        int sample = 0;      // index in the samples of the class
-        int volume = 0;      // 0..0x7fff
-        float strength = 0;  // 0..1
-    };
-
-    void play(HeldShot& shot, const Hit& hit, std::vector<SoundCommand>& out);
+    void play(HeldShot& shot, const ImpactHit& hit, std::vector<SoundCommand>& out);
     void land(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
     void bottom_out(const RaceSoundInput& in, std::vector<SoundCommand>& out);
 

@@ -63,7 +63,7 @@ private:
     };
 
     bool begins(const PropHitSound& hit);
-    Voice* voice_for(const PropHitSound& hit, const Vec3& ear);
+    bool still_sounds(int prop) const;
     void play(Voice& voice, const PropHitSound& hit, const RaceSoundInput& in, std::vector<SoundCommand>& out);
     uint8_t next_slot(PropSound kind);
 

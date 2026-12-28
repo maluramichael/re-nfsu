@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "audio/hearing.h"
+#include "audio/hit_voices.h"
 #include "core/hash.h"
 
 namespace nfsu::audio {
@@ -23,19 +24,6 @@ constexpr std::array<int, kPropSounds> kSamples{3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 1}
 
 int strength_of(const PropHitSound& hit) {
     return static_cast<int>(std::clamp(hit.speed / kFullSpeed, 0.0f, 1.0f) * static_cast<float>(kFullStrength));
-}
-
-float distance_to(const PropHitSound& hit, const Vec3& ear) {
-    const Vec3 way = hit.position - ear;
-    return std::sqrt(dot(way, way));
-}
-
-float heard(const PropHitSound& hit, const RaceSoundInput& in) {
-    return distance_volume(kReach, distance_to(hit, in.ear), heard_angle(in.ear, in.look, hit.position));
-}
-
-float pan_of(const PropHitSound& hit, const RaceSoundInput& in) {
-    return -std::sin(heard_angle(in.ear, in.look, hit.position));
 }
 
 float level_of(const PatchState& state) {
@@ -86,6 +74,11 @@ PropHitSounds::PropHitSounds(std::shared_ptr<const SoundPatch> patch, uint32_t s
       voices_{{Voice(LoopChannel::PropHit1), Voice(LoopChannel::PropHit2), Voice(LoopChannel::PropHit3),
                Voice(LoopChannel::PropHit4), Voice(LoopChannel::PropHit5)}} {}
 
+bool PropHitSounds::still_sounds(int prop) const {
+    return std::any_of(voices_.begin(), voices_.end(),
+                       [&](const Voice& v) { return v.rest > 0 && v.hit.prop == prop; });
+}
+
 bool PropHitSounds::begins(const PropHitSound& hit) {
     for (Contact& c : contacts_) {
         if (c.car != hit.car || c.prop != hit.prop) continue;
@@ -94,22 +87,6 @@ bool PropHitSounds::begins(const PropHitSound& hit) {
     }
     contacts_.push_back({hit.car, hit.prop, kContactGap});
     return true;
-}
-
-// A free voice, or the one that matters least: the player's own hits come first, then the nearest.
-PropHitSounds::Voice* PropHitSounds::voice_for(const PropHitSound& hit, const Vec3& ear) {
-    for (const Voice& v : voices_)
-        if (v.rest > 0 && v.hit.prop == hit.prop) return nullptr;  // this prop still sounds
-    const auto matters_less = [&](const PropHitSound& a, const PropHitSound& b) {
-        if (a.by_player != b.by_player) return b.by_player;
-        return distance_to(a, ear) > distance_to(b, ear);
-    };
-    Voice* least = &voices_[0];
-    for (Voice& v : voices_) {
-        if (v.rest <= 0) return &v;
-        if (matters_less(v.hit, least->hit)) least = &v;
-    }
-    return matters_less(least->hit, hit) ? least : nullptr;
 }
 
 // The original counts on before it plays, so the second sample of a kind is the first one heard (0x52f7b0).
@@ -140,8 +117,9 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
     } else {
         voice.level = static_cast<float>(kVolume * strength) / static_cast<float>(kPatchFullVolume * kFullStrength);
     }
-    tone.volume = (std::max)(kFadeInFrom, kLevel * voice.level * heard(hit, in));
-    tone.pan = pan_of(hit, in);
+    const Heard heard = heard_from(kReach, in.ear, in.look, hit.position);
+    tone.volume = (std::max)(kFadeInFrom, kLevel * voice.level * heard.volume);
+    tone.pan = heard.pan;
     voice.sound.play(tone, out);
 }
 
@@ -152,7 +130,8 @@ void PropHitSounds::update(const RaceSoundInput& in, float dt, std::vector<Sound
             v.state->advance(dt);
             v.level = level_of(*v.state);
         }
-        v.sound.set(kLevel * v.level * heard(v.hit, in), pan_of(v.hit, in), dt, out);
+        const Heard heard = heard_from(kReach, in.ear, in.look, v.hit.position);
+        v.sound.set(kLevel * v.level * heard.volume, heard.pan, dt, out);
     }
     for (Contact& c : contacts_) c.rest -= dt;
     contacts_.erase(std::remove_if(contacts_.begin(), contacts_.end(), [](const Contact& c) { return c.rest <= 0; }),
@@ -161,7 +140,8 @@ void PropHitSounds::update(const RaceSoundInput& in, float dt, std::vector<Sound
         if (!begins(hit)) continue;
         const int strength = strength_of(hit);
         if (strength == 0 || (!hit.by_player && strength < kFaintest)) continue;
-        if (Voice* voice = voice_for(hit, in.ear)) play(*voice, hit, in, out);
+        if (still_sounds(hit.prop)) continue;
+        if (Voice* voice = voice_for_hit(voices_, hit, in.ear)) play(*voice, hit, in, out);
     }
 }
 
