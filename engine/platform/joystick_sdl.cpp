@@ -22,7 +22,7 @@ constexpr Uint32 kRumbleMs = 200;  // renewed every frame, so a hanging game sto
 struct Joystick::Feedback {};  // SDL keeps the state of the motors itself
 
 void Joystick::FeedbackDeleter::operator()(Feedback* f) const {
-    delete f;
+    std::default_delete<Feedback>{}(f);
 }
 
 // Strong motor for impacts, light motor for the road, as on an XInput pad under Windows.

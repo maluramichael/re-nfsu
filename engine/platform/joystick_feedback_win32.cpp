@@ -1,9 +1,11 @@
 // Plays a FeedbackSignal: DirectInput 8 effects on a device with force feedback (as EZWheel of Speed.exe 1.4,
 // 0x41bda0 / 0x419900 / 0x41c070), else the two motors of an XInput pad (an addition, the original leaves those still).
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): dinput.h reads it
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
 
 #include <algorithm>
+#include <memory>
 
 #include "core/log.h"
 #include "platform/joystick.h"
@@ -32,17 +34,18 @@ WORD motor(int strength) {
 }
 
 // One effect on the steering axis. It exists from its first use on. A playing effect changes without starting again,
-// otherwise a wave that changes every frame would never swing; restart is for a pulse that has run out by itself.
+// otherwise a wave that changes every frame would never swing; a pulse that has run out by itself needs stop() first.
 class Effect {
 public:
     Effect() = default;
     Effect(const Effect&) = delete;
     Effect& operator=(const Effect&) = delete;
+    Effect(Effect&&) = delete;
+    Effect& operator=(Effect&&) = delete;
     ~Effect() { drop(); }
 
     template <class T>
-    void play(IDirectInputDevice8A* device, const GUID& type, T specific, DWORD duration = INFINITE,
-              bool restart = false) {
+    void play(IDirectInputDevice8A* device, const GUID& type, T specific, DWORD duration = INFINITE) {
         if (effect_ && type != type_) drop();
         DWORD axis = DIJOFS_X;
         LONG direction = 1;  // as the original
@@ -58,7 +61,7 @@ public:
         e.cbTypeSpecificParams = sizeof(T);
         e.lpvTypeSpecificParams = &specific;
         if (effect_) {
-            effect_->SetParameters(&e, DIEP_TYPESPECIFICPARAMS | (restart || !playing_ ? DIEP_START : 0));
+            effect_->SetParameters(&e, DIEP_TYPESPECIFICPARAMS | (playing_ ? 0 : DIEP_START));
             playing_ = true;
             return;
         }
@@ -117,6 +120,11 @@ struct Joystick::Feedback {
     Vibration motors;
     DWORD user = 0;
 
+    Feedback() = default;
+    Feedback(const Feedback&) = delete;
+    Feedback& operator=(const Feedback&) = delete;
+    Feedback(Feedback&&) = delete;
+    Feedback& operator=(Feedback&&) = delete;
     ~Feedback() {
         Vibration off;
         if (vibrate && (motors.low || motors.high)) vibrate(user, &off);
@@ -147,7 +155,10 @@ struct Joystick::Feedback {
             else
                 shake.stop();
         }
-        if (s.jolt_start) jolt.play(d, GUID_Square, periodic(s.jolt, kJoltPeriod), kJoltLength, true);
+        if (s.jolt_start) {
+            jolt.stop();
+            jolt.play(d, GUID_Square, periodic(s.jolt, kJoltPeriod), kJoltLength);
+        }
     }
 
     // Strong motor for impacts, light motor for the road.
@@ -162,13 +173,13 @@ struct Joystick::Feedback {
 };
 
 void Joystick::FeedbackDeleter::operator()(Feedback* f) const {
-    delete f;
+    std::default_delete<Feedback>{}(f);
 }
 
 // Effects need the device for this program alone, so it takes it only when the first one plays: the key capture of the
 // options opens the same device a second time.
 void Joystick::start_feedback() {
-    feedback_.reset(new Feedback);
+    feedback_.reset(std::make_unique<Feedback>().release());
     feedback_->user = DWORD(index_);  // assumption: the n-th game controller is XInput user n
     auto* d = static_cast<IDirectInputDevice8A*>(device_);
     DIDEVCAPS caps{};

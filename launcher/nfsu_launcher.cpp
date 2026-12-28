@@ -156,6 +156,58 @@ void declare_box(re::launcher::Model& model) {
     });
 }
 
+Control& game_choice(re::launcher::Model& model, const char* key, const char* label, std::vector<Choice> choices) {
+    return preset(game_key(model.add("game", Kind::Choice, key, label)).with_choices(std::move(choices)));
+}
+
+void declare_driving(re::launcher::Model& model) {
+    const auto choice = [&](const char* key, const char* label, std::vector<Choice> choices) -> Control& {
+        return game_choice(model, key, label, std::move(choices));
+    };
+    choice("transmission", "Transmission", {{"auto", "Automatic"}, {"manual", "Manual"}}).in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "stability_control", "Stability control")).with_words("on", "off"))
+        .with_help("Off: the car slides more easily, for power slides.")
+        .in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "shift_assist", "Shift assist (drag)")).with_words("on", "off"))
+        .with_help("Off: gears only go in with the clutch key pressed.")
+        .in_group("Driving");
+    preset(
+        game_key(model.add("game", Kind::Check, "vibration", "Vibration and force feedback")).with_words("on", "off"))
+        .with_help("A pad shakes, a wheel pushes back: rough road, puddles, crashes.")
+        .in_group("Driving");
+    choice("speed_units", "Speedometer units", {{"kmh", "km/h"}, {"mph", "mph"}}).in_group("Driving");
+    choice("drive_camera", "Drive camera", {{"far", "Far"}, {"close", "Close"}, {"bumper", "Bumper"}})
+        .in_group("Driving");
+    choice("jump_camera", "Jump camera", {{"0", "0"}, {"64", "64"}, {"128", "128"}, {"192", "192"}, {"255", "255"}})
+        .in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "drag_cameras", "Drag cameras")).with_words("on", "off"))
+        .with_help("Film cameras on the drag tracks 14th and Vine. In the original they can be chosen but never run.")
+        .in_group("Driving");
+}
+
+void declare_on_screen(re::launcher::Model& model) {
+    game_choice(model, "track_map", "Track map", {{"3d", "3D"}, {"2d", "2D"}, {"off", "Off"}}).in_group("On screen");
+    game_choice(model, "hud_split_time", "HUD split time",
+                {{"leader", "Race leader"},
+                 {"record", "Lap record"},
+                 {"best", "Best lap"},
+                 {"last", "Last lap"},
+                 {"off", "Off"}})
+        .in_group("On screen");
+    preset(game_key(model.add("game", Kind::Check, "drag_track_line", "Track line (drag)")).with_words("on", "off"))
+        .with_help("A line from start to finish with the cars on it. The original draws it beside the screen.")
+        .in_group("On screen");
+    const std::pair<const char*, const char*> hud[] = {{"hud_gauges", "HUD gauges"},
+                                                       {"hud_position", "HUD position"},
+                                                       {"hud_leader_board", "HUD leader board"},
+                                                       {"hud_lap_info", "HUD lap info"},
+                                                       {"hud_score", "HUD score"},
+                                                       {"hud_mirror", "Rearview mirror (bumper camera)"}};
+    for (const auto& h : hud)
+        preset(game_key(model.add("game", Kind::Check, h.first, h.second)).with_words("on", "off"))
+            .in_group("On screen");
+}
+
 void declare_game(re::launcher::Model& model) {
     model.add_page("game", "Game");
     preset(game_key(model.add("game", Kind::Check, "skip_intro", "Skip intro movies")))
@@ -178,45 +230,8 @@ void declare_game(re::launcher::Model& model) {
         .with_help("Menus, race texts, speech and movies, as far as the copy has them.")
         .as_switch("-language")
         .passed_when(as_switches);
-    choice("transmission", "Transmission", {{"auto", "Automatic"}, {"manual", "Manual"}}).in_group("Driving");
-    preset(game_key(model.add("game", Kind::Check, "stability_control", "Stability control")).with_words("on", "off"))
-        .with_help("Off: the car slides more easily, for power slides.")
-        .in_group("Driving");
-    preset(game_key(model.add("game", Kind::Check, "shift_assist", "Shift assist (drag)")).with_words("on", "off"))
-        .with_help("Off: gears only go in with the clutch key pressed.")
-        .in_group("Driving");
-    preset(
-        game_key(model.add("game", Kind::Check, "vibration", "Vibration and force feedback")).with_words("on", "off"))
-        .with_help("A pad shakes, a wheel pushes back: rough road, puddles, crashes.")
-        .in_group("Driving");
-    choice("speed_units", "Speedometer units", {{"kmh", "km/h"}, {"mph", "mph"}}).in_group("Driving");
-    choice("drive_camera", "Drive camera", {{"far", "Far"}, {"close", "Close"}, {"bumper", "Bumper"}})
-        .in_group("Driving");
-    choice("jump_camera", "Jump camera", {{"0", "0"}, {"64", "64"}, {"128", "128"}, {"192", "192"}, {"255", "255"}})
-        .in_group("Driving");
-    preset(game_key(model.add("game", Kind::Check, "drag_cameras", "Drag cameras")).with_words("on", "off"))
-        .with_help("Film cameras on the drag tracks 14th and Vine. In the original they can be chosen but never run.")
-        .in_group("Driving");
-    choice("track_map", "Track map", {{"3d", "3D"}, {"2d", "2D"}, {"off", "Off"}}).in_group("On screen");
-    choice("hud_split_time", "HUD split time",
-           {{"leader", "Race leader"},
-            {"record", "Lap record"},
-            {"best", "Best lap"},
-            {"last", "Last lap"},
-            {"off", "Off"}})
-        .in_group("On screen");
-    preset(game_key(model.add("game", Kind::Check, "drag_track_line", "Track line (drag)")).with_words("on", "off"))
-        .with_help("A line from start to finish with the cars on it. The original draws it beside the screen.")
-        .in_group("On screen");
-    const std::pair<const char*, const char*> hud[] = {{"hud_gauges", "HUD gauges"},
-                                                       {"hud_position", "HUD position"},
-                                                       {"hud_leader_board", "HUD leader board"},
-                                                       {"hud_lap_info", "HUD lap info"},
-                                                       {"hud_score", "HUD score"},
-                                                       {"hud_mirror", "Rearview mirror (bumper camera)"}};
-    for (const auto& h : hud)
-        preset(game_key(model.add("game", Kind::Check, h.first, h.second)).with_words("on", "off"))
-            .in_group("On screen");
+    declare_driving(model);
+    declare_on_screen(model);
 }
 
 void declare_online(re::launcher::Model& model) {
