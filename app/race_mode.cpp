@@ -167,6 +167,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         for (size_t k = 0; k < sim_->racer_count(); ++k) views_[p].fx->add_car(k, sim_->racer(k).car, car_solids[k]);
     }
     load_traffic(d3d);
+    load_start_crowd(setup.seed);
 
     for (size_t p = 0; p < players_; ++p) {
         View& view = views_[p];
@@ -582,6 +583,7 @@ void RaceSession::update(float dt) {
         if (impact > 0) views_[p].chase->notify_vehicle_impact(impact);  // 0x465d00
     }
     clock_ += game_dt;
+    update_crowd();
     if (!net_race_) log_events();
 
     for (size_t p = 0; p < players_; ++p) views_[p].chase->update(camera_target(p), game_dt);

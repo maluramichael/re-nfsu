@@ -28,7 +28,7 @@ void Model::merge_groups(const Solid& solid) {
         if (!groups_.empty()) {
             MeshGroup& prev = groups_.back();
             if (prev.start_index + prev.index_count == g.start_index && group_texture(prev) == group_texture(g) &&
-                prev.material_slot == g.material_slot && prev.flags == g.flags) {
+                prev.material_slot == g.material_slot && prev.flags == g.flags && prev.bones == g.bones) {
                 prev.index_count += g.index_count;
                 continue;
             }
@@ -39,6 +39,10 @@ void Model::merge_groups(const Solid& solid) {
 
 uint32_t Model::group_texture(const MeshGroup& g) const {
     return g.texture_slot < texture_hashes_.size() ? texture_hashes_[g.texture_slot] : 0;
+}
+
+uint32_t Model::group_material(const MeshGroup& g) const {
+    return g.material_slot < material_hashes_.size() ? material_hashes_[g.material_slot] : 0;
 }
 
 }  // namespace nfsu

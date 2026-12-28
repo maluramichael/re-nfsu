@@ -18,7 +18,7 @@ Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_spe
 Graphics | Smoke and steam emitters of the city, landing effects | effects_world_emitters,effects_landing,effects_landing_from_a_drop
 Graphics | Smokeable street props: knock over, fly and come back | street_props_tables_all_tracks,street_props_knock_over,street_props_post_holds,street_props_whole_hull,street_props_hit_each_other,street_props_air_drag,street_props_in_a_race
 Graphics | Street lamps light the cars | light_tree_query,light_tree_cars_1001
-Graphics | Moving spectators | -
+Graphics | Moving spectators | crowd_bones_move,crowd_skeletons,crowd_all_start_scenes,crowd_start_scene_choice
 # NFS-6438
 Graphics | Brake discs, hood and spoiler paint, door lines of body kits | car_brake_mount,car_brake_discs,car_door_line_of_body_kits,car_hood_spoiler_layer_has_no_data
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect

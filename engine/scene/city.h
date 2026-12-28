@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "assets/car_parts.h"
 #include "assets/light_tree.h"
 #include "assets/scenery_flares.h"
 #include "assets/scenery_lod.h"
@@ -17,6 +18,7 @@
 #include "gfx/gfx_device.h"
 #include "gfx/model.h"
 #include "scene/city_detail.h"
+#include "scene/skinned_figure.h"
 #include "scene/world_effects.h"
 #include "scene/world_pack.h"
 #include "scene/world_view.h"
@@ -58,6 +60,8 @@ struct CityView {
     // Set: draws the cars that stand in the headlights into the picture of their shadows (enhanced look). Calls place
     // with the world matrix of each part before it draws the part.
     std::function<void(GfxDevice*, const CastPlacer& place)> cast_cars;
+    // People with bones, in this view and in its reflection on the road (0x592100). Not into the sides of the cube map.
+    const std::vector<SkinnedFigure>* figures = nullptr;
     // Set: draws the lamp flares of the player view through it (RaceEffects::flare_layer, light streaks 0x409b70).
     std::function<void(const std::function<void()>&)> flare_layer;
 };
@@ -72,6 +76,7 @@ struct CityDrawStats {
     size_t culled_mask = 0;  // Ansichtsflags (0x445ec0)
     bool sky = false;
     size_t reflected_placements = 0;    // in der Straßenspiegelung gezeichnet
+    size_t figures = 0;                 // people of CityView::figures in the player view
     size_t headlight_placements = 0;    // im Scheinwerferkegel (Flag 0x200)
     size_t groups_by_effect[7] = {};    // gezeichnete Gruppen je Effektplatz (WorldEffect)
     size_t groups_without_texture = 0;  // nicht gezeichnet, Textur unbekannt (0x40c910), wie oben alle Durchgänge
@@ -161,10 +166,19 @@ private:
         Placement original;
     };
     Placement* find_placement(int16_t section, int16_t index);
+    // A figure of CityView::figures in one view.
+    struct FigureDraw {
+        const SkinnedFigure* figure = nullptr;
+        const Model* model = nullptr;
+        Mat4 world;            // mirrored for the reflection
+        HarmonicCoeffs light;  // in the space of world, like local_eye
+        Vec3 local_eye;
+    };
     struct DrawItem {
-        const Model* model;
-        const Mat4* world;
-        bool in_headlight;
+        const Model* model = nullptr;
+        const Mat4* world = nullptr;
+        bool in_headlight = false;
+        const FigureDraw* figure = nullptr;
     };
     struct DrawCommand {
         const Model* model = nullptr;
@@ -172,6 +186,7 @@ private:
         const MeshGroup* group = nullptr;
         const TextureMaterial* material = nullptr;
         const WorldPack::ModelRange* packed = nullptr;
+        const FigureDraw* figure = nullptr;
         uint32_t texture_hash = 0;
         uint32_t order = 0;     // program, effect and vertex buffer: what costs most to change comes first
         uint32_t sequence = 0;  // keeps the order of equal ones
@@ -234,6 +249,9 @@ private:
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
+    // city_figures.cpp
+    void collect_figures(const CityView& view, bool reflected, const Frustum& frustum);
+    uint32_t figure_params(const FrameState& f, const DrawCommand& command);
     void draw_items(GfxDevice* device, const FrameState& f, const std::vector<DrawItem>& items, WorldPass pass);
     void collect_reflected(const CityView& view, const std::vector<int16_t>& ids, const Frustum& frustum, float focal);
     static void sort_opaque(std::vector<DrawCommand>& commands);
@@ -258,6 +276,7 @@ private:
     std::vector<MovedProp> moved_props_;
     std::vector<int16_t> section_ids_;  // Ladereihenfolge
     MaterialTable materials_;
+    std::vector<CarMaterial> surfaces_;  // of the figures, GLOBALB 0x135200
     TrackStream stream_;
     bool has_track_ = false;
     size_t placement_count_ = 0;
@@ -278,6 +297,7 @@ private:
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
     std::vector<DrawItem> items_, reflected_items_, casting_items_;
+    std::vector<FigureDraw> figures_, reflected_figures_;
     std::vector<DrawCommand> commands_;
     std::vector<Batch> batches_;
     CityDrawStats stats_;

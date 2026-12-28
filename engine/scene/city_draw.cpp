@@ -26,7 +26,7 @@ City::Batch City::make_batch(const FrameState& f, WorldPass pass, size_t begin) 
     for (size_t i = begin; i < commands_.size() && batch.count < WorldShaders::kInstanceChunk; ++i, ++batch.count) {
         const DrawCommand& c = commands_[i];
         if (c.order != first.order || c.model != first.model || c.group != first.group ||
-            c.material != first.material || c.texture_hash != first.texture_hash)
+            c.material != first.material || c.texture_hash != first.texture_hash || c.figure != first.figure)
             break;
     }
     stats_.groups_by_effect[size_t(first.effect)] += batch.count;
@@ -51,6 +51,7 @@ City::Batch City::make_batch(const FrameState& f, WorldPass pass, size_t begin) 
 // share them.
 uint32_t City::batch_params(const FrameState& f, const Batch& batch) {
     const DrawCommand* commands = batch.first;
+    if (commands->figure) return figure_params(f, *commands);
     if (!batches_.empty()) {
         const Batch& last = batches_.back();
         bool same = last.count == batch.count && last.first->program == commands->program && last.uv.u == batch.uv.u &&

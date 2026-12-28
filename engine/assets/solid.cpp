@@ -67,6 +67,8 @@ void read_mesh(const ChunkFile& file, const Chunk& mesh, Solid& s) {
         mg.material_slot = g.read<uint8_t>(0x20);
         mg.start_index = g.read<uint32_t>(0x34);
         mg.flags = g.read<uint32_t>(0x38);
+        if (s.vertex_stride == solid_stride::kSkinned)  // +0x21, BonePalette_Load 0x4102f0
+            for (size_t i = 0; i < mg.bones.size(); ++i) mg.bones[i] = g.read<uint8_t>(0x21 + i);
         if (mg.start_index + mg.index_count > s.indices.size())
             throw std::runtime_error(s.name + ": Gruppe liegt außerhalb der Indexdaten");
         s.groups.push_back(mg);

@@ -95,6 +95,7 @@ City::City(GfxDevice* device, TextureCache& textures, const std::string& data_di
         materials_.add_all(load_texture_materials(f));
     };
     add_textures(globalb);
+    surfaces_ = load_materials(globalb);
     const std::string ingame = path_join(path_join(data_dir, "Global"), "INGAMEB.BUN");
     if (file_exists(ingame)) add_textures(ChunkFile::load(ingame));
     const std::string tex = path_join(tracks, "TEX" + id + "TRACK.BIN");
@@ -331,6 +332,7 @@ void City::collect_reflected(const CityView& view, const std::vector<int16_t>& i
     collect(view, ids, reflection_view_flags((view.flags & 0x04) != 0), true, frustum, nullptr, focal, reflected_items_,
             nullptr, nullptr, nullptr);
     stats_.reflected_placements = reflected_items_.size();
+    collect_figures(view, true, frustum);
 }
 
 // Undurchsichtige Flächen dürfen umsortiert werden; nach Programm, Effekt, Modell, Textur und Welt gruppiert
@@ -375,6 +377,7 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
             command.program = uint8_t(prog);
             command.sequence = uint32_t(commands_.size());
             command.packed = &cached.packed;
+            command.figure = d.figure;
             command.order = uint32_t(prog) << 16 | uint32_t(effect) << 8 | uint32_t(cached.packed.bucket);
             commands_.push_back(command);
         }
@@ -489,6 +492,8 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     collect(view, ids, view.flags, false, frustum, headlight_frustum.get(), focal, items_, &stats_.culled_mask,
             &stats_.culled_lod, &stats_.culled_frustum);
     stats_.placements = items_.size();
+    collect_figures(view, false, frustum);
+    stats_.figures = figures_.size();
     for (const DrawItem& d : items_) stats_.headlight_placements += d.in_headlight ? 1 : 0;
 
     draw_renderer(device, view, f, frustum, ids, b, focal);

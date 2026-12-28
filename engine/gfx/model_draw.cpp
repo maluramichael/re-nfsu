@@ -171,7 +171,10 @@ const bool model_cleanup_registered = (gfx::register_device_cleanup(release_mode
 Model::Model(GfxDevice* device, const Solid& solid) : Model(device, solid, ModelBuffers::Own) {}
 
 Model::Model(GfxDevice* device, const Solid& solid, ModelBuffers buffers)
-    : mesh_flags_(solid.mesh_flags), stride_(solid.vertex_stride), texture_hashes_(solid.texture_hashes) {
+    : mesh_flags_(solid.mesh_flags),
+      stride_(solid.vertex_stride),
+      texture_hashes_(solid.texture_hashes),
+      material_hashes_(solid.material_hashes) {
     if (!supports(solid)) throw std::runtime_error(solid.name + ": Vertexformat nicht unterstützt");
     merge_groups(solid);
     lit_ = stride_ != solid_stride::kWorld;

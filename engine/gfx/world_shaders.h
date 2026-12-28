@@ -7,10 +7,21 @@
 #include <vector>
 
 #include "core/math.h"
+#include "gfx/car_lighting.h"
 #include "gfx/lamp_shadow.h"
 #include "render/device.h"
 
 namespace nfsu {
+
+// One draw call of a figure with bones (worldbone): material, light in the space of the figure and the bones its
+// vertices count.
+struct SkinParams {
+    static constexpr size_t kBones = 16;
+    float diffuse_min[4] = {1, 1, 1, 0.5f};
+    float diffuse_range[4] = {};
+    HarmonicCoeffs light;
+    std::array<const Mat4*, kBones> bones{};
+};
 
 // The programs, their parameter buffers, the 64 x 1 headlight ramp texture and the 320 x 240 reflection target.
 // Pipelines are created on demand from the program, vertex stride and pass state.
@@ -49,6 +60,7 @@ public:
     void arena_set(Program p, uint32_t offset, uint32_t index, const Mat4& clip);
     void arena_set_lamp(Program p, uint32_t offset, uint32_t index, const Mat4& lamp_clip);  // headlight programs
     void arena_set_eye(uint32_t offset, uint32_t index, Vec3 local_eye);                     // program Bone
+    void arena_set_skin(uint32_t offset, const SkinParams& skin);                            // program Bone
     void arena_upload(Program p);
     render::Buffer* arena_buffer(Program p) const { return arenas_[p].buffer.get(); }
     uint32_t arena_block_size(Program p) const { return arenas_[p].block_size; }

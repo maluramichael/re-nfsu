@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/animation_clip.h"
 #include "assets/car_parts.h"
 #include "assets/car_presets.h"
 #include "assets/character_roster.h"
@@ -21,10 +22,12 @@
 #include "assets/jdlz.h"
 #include "assets/light_tree.h"
 #include "assets/magazine_cover_data.h"
+#include "assets/race_scenes.h"
 #include "assets/road_network.h"
 #include "assets/scenery.h"
 #include "assets/scenery_flares.h"
 #include "assets/scenery_lod.h"
+#include "assets/skeleton.h"
 #include "assets/solid.h"
 #include "assets/solid_markers.h"
 #include "assets/street_props.h"
@@ -67,8 +70,30 @@ struct ChunkReader {
     std::function<void(const ChunkFile&)> read;
 };
 
+void play_animation_clips(const ChunkFile& f) {
+    Pose pose(pose_channel::kPerBone * 35);
+    for (const AnimationClip& clip : load_animation_clips(f)) clip.sample(double(clip.frames) / 2, pose);
+}
+
+void run_world_emitters(const ChunkFile& f) {
+    fx::ParticleSystem system;
+    fx::WorldEmitters world(f, {}, system);
+    if (world.emitters().empty()) return;
+    const auto& m = world.emitters().front().transform.m;
+    system.set_viewers({{m[3][0], m[3][1], m[3][2]}});
+    for (int i = 0; i < 30; ++i) {
+        world.update(1.0f / 60);
+        system.update(1.0f / 60);
+    }
+}
+
 const std::vector<ChunkReader>& chunk_readers() {
     static const std::vector<ChunkReader> readers = {
+        {"animation clips", play_animation_clips},
+        {"skeletons", [](const ChunkFile& f) { load_skeletons(f); }},
+        {"race scene", [](const ChunkFile& f) { load_race_scene(f); }},
+        {"race scene lists", [](const ChunkFile& f) { load_race_scene_lists(f); }},
+        {"scene figures", [](const ChunkFile& f) { load_scene_figures(f); }},
         {"car parts", [](const ChunkFile& f) { CarPartDatabase::load(f); }},
         {"car types", [](const ChunkFile& f) { load_car_types(f); }},
         {"materials", [](const ChunkFile& f) { load_materials(f); }},
@@ -104,18 +129,7 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"fonts", [](const ChunkFile& f) { frontend::load_fonts(f); }},
         {"language", [](const ChunkFile& f) { frontend::LanguageTable::load(f); }},
         {"particles", [](const ChunkFile& f) { fx::load_particle_defs(f); }},
-        {"world emitters",
-         [](const ChunkFile& f) {
-             fx::ParticleSystem system;
-             fx::WorldEmitters world(f, {}, system);
-             if (world.emitters().empty()) return;
-             const auto& m = world.emitters().front().transform.m;
-             system.set_viewers({{m[3][0], m[3][1], m[3][2]}});
-             for (int i = 0; i < 30; ++i) {
-                 world.update(1.0f / 60);
-                 system.update(1.0f / 60);
-             }
-         }},
+        {"world emitters", run_world_emitters},
         {"AI tuning", [](const ChunkFile& f) { load_racer_ai_tuning(f); }},
         {"style items", [](const ChunkFile& f) { load_style_items(f); }},
         {"car infos", [](const ChunkFile& f) { load_car_infos(f); }},
@@ -240,12 +254,13 @@ bool throws(const std::function<void()>& run) {
 }
 
 constexpr uint32_t kKnownChunks[] = {
-    0x00030201, 0x00030203, 0x00030210, 0x00030220, 0x00034101, 0x00034102, 0x00034103, 0x00034107, 0x00034121,
-    0x00034122, 0x00034123, 0x00034124, 0x00034130, 0x00034131, 0x00034132, 0x00034133, 0x00034134, 0x00034146,
-    0x00034148, 0x00034149, 0x0003414a, 0x00034151, 0x00034152, 0x00034154, 0x00034201, 0x00034600, 0x00034603,
-    0x00034604, 0x00034605, 0x00034606, 0x00034a01, 0x00034a02, 0x00034a03, 0x00034a08, 0x00039000, 0x00134011,
-    0x00134012, 0x00134013, 0x00134900, 0x00134b01, 0x00134b02, 0x00134b03, 0x33310001, 0x33310002, 0x33310003,
-    0x33310004, 0x33310005, 0x33320001, 0x33320002, 0x80135000,
+    0x00030201, 0x00030203, 0x00030210, 0x00030220, 0x00034101, 0x00034102, 0x00034103, 0x00034107,
+    0x00034121, 0x00034122, 0x00034123, 0x00034124, 0x00034130, 0x00034131, 0x00034132, 0x00034133,
+    0x00034134, 0x00034146, 0x00034148, 0x00034149, 0x0003414a, 0x00034151, 0x00034152, 0x00034154,
+    0x00034201, 0x00034600, 0x00034603, 0x00034604, 0x00034605, 0x00034606, 0x00034a01, 0x00034a02,
+    0x00034a03, 0x00034a08, 0x00039000, 0x00134011, 0x00134012, 0x00134013, 0x00134900, 0x00134b01,
+    0x00134b02, 0x00134b03, 0x33310001, 0x33310002, 0x33310003, 0x33310004, 0x33310005, 0x33320001,
+    0x33320002, 0x80135000, 0x00034035, 0x00034036, 0x0003b300, 0x00e34009, 0x00e34010,
 };
 
 }  // namespace
@@ -304,6 +319,39 @@ NFSU_TEST_DATA(broken_car_and_language_files) {
     read_changed_chunks(path_join(game_dir, "Cars/4DR_SEDAN/GEOMETRY.BIN"), rounds(60));
     read_changed_chunks(path_join(game_dir, "Cars/4DR_SEDAN/TEXTURES.BIN"), rounds(60));
     read_changed_chunks(path_join(game_dir, "Languages/English.bin"), rounds(20));
+}
+
+// The block of start scene 2302 with its clips, and the skeletons, cut out of their large files.
+NFSU_TEST_DATA(broken_animation_files) {
+    const TrackStream stream = load_track_stream(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1001.lzc")), 1001);
+    const auto row =
+        std::find_if(stream.rows.begin(), stream.rows.end(), [](const StreamRow& r) { return r.id == 2302; });
+    check(row != stream.rows.end(), "TRACKB1001 has the block of start scene 2302");
+    const TempFolder folder("nfsu_broken_animation");
+    const auto read_changed = [&](const char* name, const std::function<bool(uint32_t)>& wanted, const Bytes& from) {
+        Bytes parts;
+        const ChunkFile file = ChunkFile::from_bytes(from, name);
+        file.walk([&](const Chunk& c, int) {
+            if (!wanted(c.id)) return;
+            const ByteView data = c.aligned_payload(file.bytes(), 0x10);
+            parts.resize(align_up(parts.size() + 8, 16) - 8);  // zeros are chunks without content
+            Bytes padded(data.begin(), data.end());
+            padded.resize(align_up(padded.size(), 16));
+            const Bytes whole = chunk(c.id, padded);
+            parts.insert(parts.end(), whole.begin(), whole.end());
+        });
+        const std::string path = folder.file(name);
+        write_file(path, parts.data(), parts.size());
+        check(!parts.empty(), std::string(name) + ": found the animation data");
+        read_changed_chunks(path, rounds(300));
+    };
+    read_changed(
+        "clips.bun", [](uint32_t id) { return id == 0xe34010 || id == 0x34035; },
+        read_file_range(path_join(game_dir, "Tracks/STREAML1RA.BUN"), row->offset, row->size));
+    const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
+    read_changed(
+        "skeletons.bun", [](uint32_t id) { return id == 0xe34009 || id == 0x34036; },
+        Bytes(ingameb.bytes().begin(), ingameb.bytes().end()));
 }
 
 NFSU_TEST_DATA(broken_packed_files) {

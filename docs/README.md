@@ -68,6 +68,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | Datei | Inhalt |
 |---|---|
 | [module-world_render.md](module-world_render.md) | Stadt: Shader, nasse Straße, Scheinwerfer, Lampen, Himmel |
+| [module-crowd.md](module-crowd.md) | People at the start line: start scenes, skeletons, clips, light |
 | [module-car_render.md](module-car_render.md) | Auto-Darstellung nach `car.efx` |
 | [module-car_visual.md](module-car_visual.md) | Auto aus der Teile-Datenbank, Texturen, Aufkleber, Lack |
 | [module-effects.md](module-effects.md) | Unschärfe, Partikel, Lichtschein |

@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -18,9 +19,10 @@ inline constexpr uint32_t kSkinned = 60;  // car layout plus float3 weights and 
 struct MeshGroup {
     uint32_t start_index = 0;
     uint32_t index_count = 0;
-    uint8_t texture_slot = 0;      // Index in Solid::texture_hashes
-    uint8_t material_slot = 0xff;  // Index in Solid::material_hashes, 0xff = keins
-    uint32_t flags = 0;            // Bit 0: immer zeichnen (sonst Sichtprüfung)
+    uint8_t texture_slot = 0;         // Index in Solid::texture_hashes
+    uint8_t material_slot = 0xff;     // Index in Solid::material_hashes, 0xff = keins
+    uint32_t flags = 0;               // Bit 0: immer zeichnen (sonst Sichtprüfung)
+    std::array<uint8_t, 16> bones{};  // only 60 byte vertices: their bone indices count in this list
 };
 
 // Ein zeichenbares Modell (Chunk 0x80134010).
