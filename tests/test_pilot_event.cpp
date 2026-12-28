@@ -86,7 +86,8 @@ NFSU_TEST_DATA(pilot_event) {
             career.win_event(id, 1);
         }
         if (id != target) {
-            check(false, "Event " + std::to_string(target) + (career.event(target) ? " not reachable" : " does not exist"));
+            check(false,
+                  "Event " + std::to_string(target) + (career.event(target) ? " not reachable" : " does not exist"));
             continue;
         }
         career.buy_unlocked_upgrades();
