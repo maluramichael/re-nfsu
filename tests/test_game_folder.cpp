@@ -60,13 +60,13 @@ NFSU_TEST(game_folder_required_files) {
     remove_tree(root);
 
     const char* const key = "Software\\re-nfsu-test-registry";
-    const std::string long_value(3 * MAX_PATH, 'x');  // an uninstall command in a deep folder is longer than MAX_PATH
+    constexpr DWORD kLongLength = 3 * MAX_PATH;  // an uninstall command in a deep folder is longer than MAX_PATH
+    const std::string long_value(kLongLength, 'x');
     HKEY k;
     if (RegCreateKeyExA(HKEY_CURRENT_USER, key, 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
         const char value[] = "C:\\Games\\NFS Underground\\";
         RegSetValueExA(k, "Install Dir", 0, REG_SZ, reinterpret_cast<const BYTE*>(value), sizeof(value));
-        RegSetValueExA(k, "Long", 0, REG_SZ, reinterpret_cast<const BYTE*>(long_value.c_str()),
-                       DWORD(long_value.size() + 1));
+        RegSetValueExA(k, "Long", 0, REG_SZ, reinterpret_cast<const BYTE*>(long_value.c_str()), kLongLength + 1);
         RegCloseKey(k);
     }
     check(read_registry_string(HKEY_CURRENT_USER, key, "Install Dir") == "C:\\Games\\NFS Underground\\",
