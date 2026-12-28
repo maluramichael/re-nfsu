@@ -67,8 +67,8 @@ struct TrafficCar {
     int kind = 0;   // Index in Traffic::kinds()
     int paint = 1;  // Lack-id
     TrafficState state = TrafficState::Parked;
-    int spawn_point = -1;  // >= 0: Auto eines Spawnpunkts (KI-Ziel 5)
-    bool at_end = false;   // Spawnpunkt-Auto am Ende seiner Querstraße
+    int spawn_point = -1;        // >= 0: Auto eines Spawnpunkts (KI-Ziel 5)
+    bool past_end_node = false;  // car of a side street behind the end node: may get a new place, drives on until then
     LanePath path;
     float speed = 0;
     float target = 0;       // Zieltempo des letzten Denkschritts
@@ -191,6 +191,7 @@ private:
     static void brake_for(TrafficCar& car, const Ahead& found);
     void yield_at(TrafficCar& car, const JunctionApproach& ahead);
     void drive(size_t i, float dt);
+    bool behind_end_node(const TrafficCar& car) const;
     void roll(TrafficCar& car, float dt);
 
     RoadNetwork network_;

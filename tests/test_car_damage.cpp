@@ -162,7 +162,8 @@ NFSU_TEST_DATA(car_damage_glass) {
     check(shards("CARFX_BREAK_NOTHING", 1.0f) == 0, "an unknown group throws nothing");
 }
 
-// Races found by trying start values: in one the player ends at a wall, in the other in the traffic.
+// The player ends at a wall in one race and in the traffic in the other. Which start value does the latter changes with
+// every traffic rule, so the test looks for one.
 NFSU_TEST_DATA(car_damage_in_a_race) {
     const Fpu24 fpu;
     Crash wall = crash_of(game_dir, 1201, 1);
@@ -172,6 +173,12 @@ NFSU_TEST_DATA(car_damage_in_a_race) {
     check(wall.on.show().size() == 1, "on: a wall breaks what is near the hit");
     check(wall.off.show().empty() && wall.off.shown() == DamageStages{}, "off: the car looks whole");
 
-    const Crash traffic = crash_of(game_dir, 1206, 3);
-    check(traffic.car.status == kDragTotaled && traffic.car.hit_car, "totaled by a car");
+    constexpr uint32_t kSeeds = 20;
+    uint32_t seed = 1;
+    const auto totaled_by_car = [&] {
+        const DragCar car = crash_of(game_dir, 1206, seed).car;
+        return car.status == kDragTotaled && car.hit_car;
+    };
+    while (seed <= kSeeds && !totaled_by_car()) ++seed;
+    check(seed <= kSeeds, "totaled by a car (start value " + std::to_string(seed) + ")");
 }

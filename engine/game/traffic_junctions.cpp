@@ -35,7 +35,7 @@ bool next_segment(LanePath& path, float& walked) {
 // The way of a car starts at the node closest to it (0x44cfd7, 0x5a67d0): from the middle of a segment on that is the
 // next one. Returns the metres from the car to that node and moves path onto its segment.
 float to_closest_node(LanePath& path) {
-    if (path.since_node() <= path.to_next()) return -path.since_node();
+    if (!path.next_is_closest()) return -path.since_node();
     const float ahead = path.to_next();
     float walked = 0;
     next_segment(path, walked);

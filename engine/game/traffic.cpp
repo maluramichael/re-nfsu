@@ -238,7 +238,7 @@ void Traffic::place(TrafficCar& car, const LanePath& path, float speed, int spaw
     car.speed = car.target = speed;
     car.brake_rate = kBrake;
     car.spawn_point = spawn_point;
-    car.at_end = false;
+    car.past_end_node = false;
     car.still_for = 0;
     car.cursor.reset();
     car.route_distance = race_distance(path);
@@ -314,8 +314,8 @@ bool Traffic::needs_move(const TrafficCar& car, const TrafficRacer& player) cons
     const float d = route_.wrap_distance(car.route_distance, player.route_distance);
     const float player_speed = sim::hypot(player.velocity.x, player.velocity.y);
     if (car.spawn_point >= 0) {
-        // Am Ende der Querstraße, sobald kein langsamer Spieler in der Nähe ist; sonst erst weit weg.
-        if (car.at_end && !(player_speed < kSlowPlayer && std::fabs(d) < kSlowPlayerRange)) return true;
+        // Behind the end node as soon as no slow player is near, before it only far away.
+        if (car.past_end_node && !(player_speed < kSlowPlayer && std::fabs(d) < kSlowPlayerRange)) return true;
         return std::fabs(d) >= kPlayerGap;
     }
     const bool same = car.path.side() == race_side();
@@ -530,10 +530,6 @@ void Traffic::think(size_t i, const std::vector<TrafficRacer>& racers) {
     car.target = (std::min)({crest_speed(car.path, car.speed, kCruise), lane_speed(car.path.speed_limit()),
                              lane_speed(ahead.speed_limit())});
     car.brake_rate = kBrake;
-    if (car.at_end) {
-        car.target = 0;
-        return;
-    }
     const Vec3 size = car.vehicle->info().dimensions;
     const std::optional<JunctionApproach> junction = junctions_.approach(car.path, car.speed, size.x * 0.5f);
     if (junction) junctions_.enter(i, *junction, car.speed);
@@ -547,24 +543,28 @@ void Traffic::think(size_t i, const std::vector<TrafficRacer>& racers) {
     if (junction) yield_at(car, *junction);
 }
 
+// 0x5835f0: the node closest to the car lies behind the start node of the other side of its street.
+bool Traffic::behind_end_node(const TrafficCar& car) const {
+    if (car.spawn_point < 0) return false;
+    const LanePath& path = car.path;
+    const bool next = path.next_is_closest();
+    const RoadSection& section = next ? path.next_section() : path.section();
+    const TrafficSpawnPoint& p = network_.spawn_points[size_t(car.spawn_point)];
+    if (section.id != p.section) return false;
+    const int node = next ? path.next_node() : path.node();
+    if (path.side() == 0) return node > (p.node[1] >= 0 ? int(p.node[1]) : int(section.nodes.size()) - 2);
+    return node < (std::max)(1, int(p.node[0]));
+}
+
 void Traffic::drive(size_t i, float dt) {
     TrafficCar& car = cars_[i];
-    if (car.at_end) car.target = 0;
     car.speed = car.speed_after(dt);
     if (car.speed > 0 && !car.path.advance(car.speed * dt, &random_)) {
-        park(car);  // Straßenende
+        park(car);  // the real end of the road (0x5834d1, 0x5832a0)
         return;
     }
-    // Querstraße: am Knoten der Gegenseite ist Schluss (0x5835f0).
-    if (car.spawn_point >= 0 && !car.at_end) {
-        const TrafficSpawnPoint& p = network_.spawn_points[size_t(car.spawn_point)];
-        const RoadSection& section = car.path.section();
-        if (section.id == p.section) {
-            const int last = p.node[1] >= 0 ? p.node[1] : int(section.nodes.size()) - 2;
-            const int first = (std::max)(1, int(p.node[0]));
-            car.at_end = car.path.side() == 0 ? car.path.node() >= last : car.path.node() <= first;
-        }
-    }
+    // The end node only marks the car for a new place, it drives on (0x5834c0).
+    car.past_end_node = car.past_end_node || behind_end_node(car);
     car.wheel_angle += car.speed * dt / kWheelRadius;
     car.route_distance = race_distance(car.path);
     pose(car);

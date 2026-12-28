@@ -182,11 +182,11 @@ Meeting meet(const Env& env, const RoadJunction& j, const int (&side)[2]) {
 }
 
 bool stands(const TrafficCar& c) {
-    return c.state == TrafficState::Driving && !c.at_end && c.speed < 0.3f;
+    return c.state == TrafficState::Driving && c.speed < 0.3f;
 }
 
-// Longest time in seconds a car stood that is neither parked, hit nor at the end of its side street, and how long of it
-// no other car within 60 m moved: then it waits for nobody, that is a jam.
+// Longest time in seconds a car stood that is neither parked nor hit, and how long of it no other car
+// within 60 m moved: then it waits for nobody, that is a jam.
 struct Standstill {
     float longest = 0, jam = 0;
     std::vector<float> now, blocked;
@@ -215,12 +215,25 @@ struct Standstill {
     }
 };
 
-// Takes away the cars that wait at the end of their side street. They stay there as long as a slow player is near
-// (Traffic::needs_move), and the queue behind them can reach back over the junction whatever its rules are.
-void clear_street_ends(Traffic& t) {
-    for (size_t i = 0; i < t.size(); ++i)
-        if (t.car(i).at_end && t.car(i).speed < 0.3f) t.clear_around(t.car(i).vehicle->position(), 0.5f);
-}
+// How many cars passed the end node of their side street, and how many metres the farthest one drove on behind it.
+struct PastStreetEnd {
+    int cars = 0;
+    float farthest = 0;
+
+    void watch(const Traffic& t, std::vector<float>& behind) {
+        behind.resize(t.size());
+        for (size_t i = 0; i < t.size(); ++i) {
+            const TrafficCar& c = t.car(i);
+            if (c.state != TrafficState::Driving || !c.past_end_node) {
+                behind[i] = 0;
+                continue;
+            }
+            cars += behind[i] == 0;
+            behind[i] += (std::max)(c.speed * kDt, 1e-6f);
+            farthest = (std::max)(farthest, behind[i]);
+        }
+    }
+};
 
 }  // namespace
 
@@ -337,7 +350,6 @@ NFSU_TEST_DATA(traffic_long_run_without_jams) {
             player = hovering_at(env, node.route_distance, 0);
             for (int s = 0; s < 60 * 120; ++s) {
                 t->step(kDt, {player}, kRunning);
-                clear_street_ends(*t);
                 standing.look(*t);
             }
         }
@@ -347,6 +359,27 @@ NFSU_TEST_DATA(traffic_long_run_without_jams) {
                       moving.longest, standing.longest, standing.jam);
         check(moving.longest < 15 && standing.jam < 15, id + text);
     });
+}
+
+// The end node of a side street only marks a car for a new place (0x5834c0). With a slow player near it keeps its place
+// and drives on.
+NFSU_TEST_DATA(traffic_drives_past_street_ends) {
+    PastStreetEnd past;
+    each_track_with_junctions(game_dir, [&](const Env& env) {
+        for (const RoadJunction& j : env.network.junctions) {
+            const RoadNode& node = env.network.section(j.section[1])->nodes[size_t(j.node[1])];
+            const TrafficRacer player = hovering_at(env, node.route_distance, 0);
+            const std::unique_ptr<Traffic> t = env.make(3, player);
+            std::vector<float> behind;
+            for (int s = 0; s < 60 * 60; ++s) {
+                t->step(kDt, {player}, kRunning);
+                past.watch(*t, behind);
+            }
+        }
+    });
+    std::printf("     %d cars passed an end node, at most %.0f m further\n", past.cars, past.farthest);
+    check(past.cars > 20, "cars reach the end nodes");
+    check(past.farthest > 30, "they drive on behind them");
 }
 
 // The driver skill of the difficulty (0x59b620) is written to every driver, but no traffic rule of the original reads

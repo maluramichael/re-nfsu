@@ -60,6 +60,8 @@ public:
     int next_node() const { return to_.node; }
     float to_next() const { return length_ - along_; }
     float since_node() const { return along_; }
+    // From the middle of a segment on the next node is the closest one (0x5a67d0).
+    bool next_is_closest() const { return since_node() > to_next(); }
 
 private:
     struct Point {

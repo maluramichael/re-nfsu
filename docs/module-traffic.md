@@ -122,7 +122,7 @@ Alle 0,3 s, reihum, höchstens 22 Autos. Ein Auto braucht einen neuen Platz (V 0
 
 - es geparkt ist, oder
 - es "vorbei" ist (voraus in gleicher Richtung und schneller als der Spieler, hinten in Gegenrichtung oder langsamer) und mindestens 250 m Streckenabstand hat;
-- ein Auto aus einem Spawnpunkt: wenn es am Ende seiner Querstraße ist und kein Spieler unter 20 m/s innerhalb 50 m steht, oder ab 250 m Abstand.
+- ein Auto aus einem Spawnpunkt: wenn es hinter dem Endknoten seiner Querstraße ist ("End of a side street") und kein Spieler unter 20 m/s innerhalb 50 m steht, oder ab 250 m Abstand.
 
 Neuer Platz (D 0x599830): zuerst ein Spawnpunkt (bei Spielertempo unter 20 m/s nur zu 35 %), dann die Route ab 250 m voraus, sonst parken.
 
@@ -146,9 +146,12 @@ Abstand auf der Route (D 0x59b3e0, 0x59b8d0): aus der Dichtezone, in der der Spi
 - **Waiting** (V 0x454490): at most 6 m/s from 30 m before the line on, 0 behind the line.
 - **Release** (V 0x5aaf10, each step from 0x59b6d0): the junction is free when no car of the holding road is closer than 12 m to its line or behind it.
 - Two cars on different roads that are both before their lines are no obstacles to each other (V 0x5aad10).
-- **Own rules (E):** a car whose front is on the other road already drives on when everybody there stands. The original stops it, and on 1107, where two junctions follow each other closely, both roads then waited for each other for minutes. Hit cars and cars at the end of their street hold no junction.
+- **Own rules (E):** a car whose front is on the other road already drives on when everybody there stands. The original stops it, and on 1107, where two junctions follow each other closely, both roads then waited for each other for minutes. Hit cars hold no junction.
 
-A slow player next to a side street can still see a queue: cars at the end of their side street wait there until they are placed again.
+### End of a side street
+
+- **End node:** once the node closest to a car (V 0x44cf30, 0x5a67d0) lies behind the start node of the other side of its street, the car is marked (V 0x5835f0, `+0x4d0` set at 0x5834c0). Without such a node it is the last node but one, against the node order never less than node 1. The mark only allows a new place while no slow player is near (V 0x5988c0, 0x598b60). The car keeps its target speed, obstacles and junctions and drives on, also into the next road.
+- **Real end of the road:** when the way of the car stops and at most one node of it is left (V 0x5a6ce0), the car is taken out (V 0x5834d1, 0x5832a0, mode 0) and always needs a new place (`+0x4d1`). The engine parks it at the last node, up to one node later.
 
 ### Crests
 
@@ -198,7 +201,6 @@ Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.
 
 ## Offen
 
-- Cars from side streets stop at the end node of their street. In the original they only get the mark for a new place there (0x5834c0) and drive on to the real end of the road.
 - Zustand geparkter Autos im Original (`Car_SetMode` 0x426110) und der Aufrufer von 0x583c00.
 - Der Prüffahrer der Zeitfahrten (`-autodrive`) plant im Voraus und sieht keinen Verkehr; mit ihm fährt keiner. Ob die Zeitlimits mit Verkehr zu schaffen sind, ist damit nicht geprüft.
 - Dichter Verkehr ist für die eigenen Gegner schwer: Auf 1202 mit `-traffic 3` und `-autodrive` brauchte das Spielerauto 51,3 s statt 38,6 s und hatte lange Berührungen mit Verkehr (vermutlich schiebt die Kriechregel in stehende Wracks).
@@ -211,6 +213,6 @@ Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.
 |---|---|
 | `tests/test_traffic.cpp` | `traffic_road_networks_all_tracks` (alle 31 TRACKB), `traffic_road_matches_route`, `traffic_models_assemble`, `traffic_data_counts_cars_and_levels` |
 | `tests/test_traffic_drive.cpp` | `traffic_level_rules`, `traffic_level_per_race`, `traffic_lane_path`, `traffic_start_grid`, `traffic_recycles_around_player`, `traffic_stops_or_passes_obstacle`, `traffic_hit_gets_physics`, `traffic_waits_before_start` |
-| `tests/test_traffic_junctions.cpp` | `traffic_junction_right_of_way`, `traffic_brakes_before_crest` (made up roads), `traffic_junctions_all_tracks` (two cars meet at all 49 junctions, from every side), `traffic_long_run_without_jams` (heavy traffic, 5 minutes per track behind a moving player and 2 minutes at each junction), `traffic_node_slopes_match_heights`, `traffic_ignores_difficulty` |
+| `tests/test_traffic_junctions.cpp` | `traffic_junction_right_of_way`, `traffic_brakes_before_crest` (made up roads), `traffic_junctions_all_tracks` (two cars meet at all 49 junctions, from every side), `traffic_long_run_without_jams` (heavy traffic, 5 minutes per track behind a moving player and 2 minutes at each junction), `traffic_drives_past_street_ends` (a slow player at each junction), `traffic_node_slopes_match_heights`, `traffic_ignores_difficulty` |
 | `tests/test_free_run.cpp` | `free_run_traffic`: Straßenregeln auf acht Strecken in beiden Richtungen |
 | `tests/test_traffic_race.cpp` | `traffic_race_sim` (1001 und 1102 mit je drei Startwerten), `traffic_drag_race` (all six drag tracks), `traffic_drag_crossing` (cars from side streets cross the strip) |
