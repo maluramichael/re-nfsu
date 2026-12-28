@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 #include "audio/sound_commands.h"
@@ -40,12 +39,9 @@ struct PropSamples {
 };
 PropSamples prop_samples(PropSound kind);
 
-// The curves from strength to volume and pitch. nullptr without the file.
-std::shared_ptr<const SoundPatch> load_impact_patch(const std::string& path);
-
 class PropHitSounds {
 public:
-    // patch: load_impact_patch. Without it volume follows the strength in a straight line.
+    // patch: of the class IMPACT_SMOKABLE. Without it volume follows the strength in a straight line.
     PropHitSounds(std::shared_ptr<const SoundPatch> patch, uint32_t seed);
     void update(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
     void mute(std::vector<SoundCommand>& out) const;
@@ -57,9 +53,8 @@ private:
         HeldShot sound;
         std::optional<PatchState> state;
         PropHitSound hit;
-        float rest = 0;     // s in which it counts as sounding
-        float unspent = 0;  // ms the curves have not moved by yet
-        float level = 0;    // before the distance, 0..1
+        float rest = 0;   // s in which it counts as sounding
+        float level = 0;  // before the distance, 0..1
     };
     // A car and a prop that touch. Later pushes of the same contact stay silent.
     struct Contact {

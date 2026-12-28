@@ -1,9 +1,11 @@
 #include "audio/game_sounds.h"
 
 #include <algorithm>
+#include <exception>
 #include <stdexcept>
 
 #include "core/file.h"
+#include "core/log.h"
 
 namespace nfsu::audio {
 namespace {
@@ -59,6 +61,18 @@ BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car)
     set(Bank::Street, bank_file(game_dir, "IG_GLOBAL", "ENV_COMMON_MB.abk"));
     set(Bank::Nitrous, bank_file(game_dir, "NOS", car.nitrous_level >= 2 ? "Nitrous_01_MB.abk" : "Nitrous_00_MB.abk"));
     return p;
+}
+
+RaceSoundRules load_race_sound_rules(const BankPaths& paths) {
+    const auto load = [&](Bank bank, const char* sound_class) -> std::shared_ptr<const SoundPatch> {
+        try {
+            return SoundPatch::load(paths[static_cast<size_t>(bank)], sound_class);
+        } catch (const std::exception& e) {
+            log_line("Race sounds: %s", e.what());
+            return nullptr;
+        }
+    };
+    return {load(Bank::Wind, "FX_WIND"), load(Bank::Impact, "IMPACT_WORLD"), load(Bank::Impact, "IMPACT_SMOKABLE")};
 }
 
 std::string music_bank_path(const std::string& game_dir) {

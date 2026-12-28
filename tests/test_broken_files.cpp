@@ -8,6 +8,7 @@
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/car_parts.h"
@@ -316,10 +317,16 @@ NFSU_TEST_DATA(broken_engine_sounds) {
         audio::PatchState state(audio::SoundPatch::parse(b, "broken"));
         for (int i = 0; i < 4; ++i) state.tick(10.0f);
     });
-    read_changed_bytes(path_join(game_dir, "Sound/IG_GLOBAL/IMPACT_MB.abk"), rounds(100), 0x2000, [](const Bytes& b) {
-        audio::PatchState state(audio::SoundPatch::parse(b, "broken"));
-        for (int i = 0; i < 4; ++i) state.tick(10.0f);
-    });
+    const std::pair<const char*, const char*> others[] = {
+        {"WIND_00_MB.abk", "FX_WIND"}, {"IMPACT_MB.abk", "IMPACT_WORLD"}, {"IMPACT_MB.abk", "IMPACT_SMOKABLE"}};
+    for (const auto& [file, sound_class] : others) {
+        const char* const name = sound_class;
+        read_changed_bytes(path_join(path_join(game_dir, "Sound/IG_GLOBAL"), file), rounds(100), 0x2000,
+                           [name](const Bytes& b) {
+                               audio::PatchState state(audio::SoundPatch::parse(b, "broken", name));
+                               for (int i = 0; i < 4; ++i) state.tick(10.0f);
+                           });
+    }
     const TempFolder folder("nfsu_broken_files");
     read_changed_bytes(path, rounds(20), 0x8000, [&](const Bytes& b) {
         const std::string copy = folder.file("bank.abk");

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 namespace nfsu::audio {
 namespace {
@@ -53,7 +52,7 @@ SoundCommand menu_command(MenuSound sound) {
 std::vector<SampleRef> race_samples() {
     std::vector<SampleRef> all = {menu_sample(MenuSound::Up), menu_sample(MenuSound::Select)};  // Countdown
     // Je Bank die höchste benutzte Platznummer: alle Plätze ab 1.
-    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 1},  {Bank::Impact, 42},
+    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 3},  {Bank::Impact, 42},
                                          {Bank::Scrape, 1},  {Bank::Nitrous, 3}, {Bank::Road, 12}, {Bank::Turbo, 4},
                                          {Bank::Exhaust, 5}, {Bank::Street, 13}};
     for (const auto& [bank, last] : used)
@@ -62,15 +61,15 @@ std::vector<SampleRef> race_samples() {
 }
 
 RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres,
-                       std::shared_ptr<const SoundPatch> impact)
+                       const RaceSoundRules& rules)
     : road_(seed),
       turbo_(car.turbo, car.turbo_peak, seed + 1),
       pops_(car.engine_level, seed + 2),
       street_(seed + 3),
-      suspension_(seed + 4),
+      suspension_(rules.world_impact, seed + 4),
       objects_(spheres, seed + 5),
-      wind_(spheres),
-      props_(std::move(impact), seed + 6) {}
+      wind_(spheres, rules.wind, seed + 7),
+      props_(rules.street_props, seed + 6) {}
 
 void RaceSounds::loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
                       std::vector<SoundCommand>& out) {

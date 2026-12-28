@@ -2,11 +2,13 @@
 // The mixing rules of a sound bank: every .abk carries a small x86 program ("patch") that calls one node function of
 // Speed.exe after the other and copies the results from node to node. Here that program is never executed: the few
 // instructions it is made of are read as a wiring list, the constants and curves come from the file of the player,
-// and our own code evaluates the nodes. Format, node numbers and addresses: docs/module-audio.md "Engine sound".
+// and our own code evaluates the nodes. Format, node numbers and addresses: docs/module-audio.md "The mixing rules in
+// the bank".
 #include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "audio/sound_random.h"
@@ -27,50 +29,69 @@ enum class PatchParam : uint8_t {
     Pitch = 18,    // -0x3fff..0x3fff
 };
 
-// Parameters of the patches of IMPACT_MB.abk.
+// Parameters of the wind (class FX_WIND: WIND_00 and WIND_01).
+enum class WindParam : uint8_t {
+    LeftVolume = 1,    // 0..0x7fff
+    LeftAzimuth = 3,   // 0..0xffff, a full turn
+    RightVolume = 4,   // 0..0x7fff
+    RightAzimuth = 5,  // 0..0xffff
+    Speed = 6,         // 0..1040
+};
+
+// Parameters of a hit (classes IMPACT_WORLD and IMPACT_SMOKABLE).
 enum class ImpactParam : uint8_t {
     Volume = 0,    // 0..0x7fff
-    Pitch = 1,     // kPatchPitchUnit = as recorded
-    Sample = 3,    // index in the sample list of the class
+    Pitch = 1,     // 0x1000 = as recorded
+    Azimuth = 2,   // 0..0xffff
+    Sample = 3,    // index in the samples of the class, from 0
     Strength = 4,  // 0..127
 };
 
 // What one voice node wants from the mixer.
 struct PatchVoice {
     bool on = false;
-    int slot = 0;    // place in the bank, from 1
-    int volume = 0;  // 0..0x7fff
-    int pitch = 0;   // 0x1000 = as recorded
+    int slot = 0;     // place in the bank, from 1
+    int volume = 0;   // 0..0x7fff
+    int pitch = 0;    // 0x1000 = as recorded
+    int azimuth = 0;  // 0..0xffff, a full turn
 };
 constexpr int kPatchPitchUnit = 0x1000;
+constexpr int kPatchFullVolume = 0x7fff;
+constexpr float kPatchTickMs = 10;  // step of the sound server of the original, 0x651edf
 
 class SoundPatch {
 public:
-    // Reads module and wiring. Throws std::runtime_error for a program that contains anything else than the known
-    // instructions and nodes.
-    static std::shared_ptr<const SoundPatch> load(const std::string& path);
-    static std::shared_ptr<const SoundPatch> parse(std::vector<uint8_t> file, const std::string& name);
+    // Reads module and wiring. A module can hold several programs, each for a class of sounds; without a class the
+    // first one is taken. Throws std::runtime_error if the class is missing or the program contains anything else than
+    // the known instructions and nodes.
+    static std::shared_ptr<const SoundPatch> load(const std::string& path, std::string_view sound_class = {});
+    static std::shared_ptr<const SoundPatch> parse(std::vector<uint8_t> file, const std::string& name,
+                                                   std::string_view sound_class = {});
 
     size_t voice_count() const { return voices_.size(); }
 
 private:
     friend class PatchState;
     enum class Node : uint8_t {
-        Ignored,  // family gates, end of the patch, vibrato (0 in every bank)
+        Ignored,  // 0 while the sound is held: the game let go of it, end of the patch
         Params,
+        Counter,
+        Random,
+        Trigger,
+        Latch,
         Curve,
         Product,
+        ProductOfMany,
+        Sum,
         Difference,
         Select,
         Quotient,
+        Wave,
         Ramp,
-        StartFlag,
-        Random,
-        Sum,
         Voice,
     };
-    // One step: a node call (its state at offset at), a copy between cells, or the lowest byte of a cell set to 0.
-    enum class Step : uint8_t { Call, Load, Add, Store, Clear };
+    // One step: a node call (its state at offset at), a copy between cells or the end of a flag that holds for one run.
+    enum class Step : uint8_t { Call, Load, Add, Store, ClearFlag };
     struct Op {
         Step step = Step::Call;
         Node node = Node::Ignored;
@@ -79,8 +100,9 @@ private:
 
     struct ProgramReader;
 
-    // pointers: offsets of all cells that hold an address in the module. size: bytes of an instance.
-    void read_template(const std::vector<uint32_t>& pointers, uint32_t size);
+    // Cells of a fresh instance: size bytes from start on.
+    void read_template(uint32_t start, uint32_t size);
+    void check_node(const Op& op) const;
 
     std::vector<uint8_t> header_;  // code module with constants and curves
     std::vector<Op> ops_;
@@ -93,21 +115,28 @@ private:
 // A running instance of a patch.
 class PatchState {
 public:
-    // seed: of the random nodes.
     explicit PatchState(std::shared_ptr<const SoundPatch> patch, uint32_t seed = 1);
 
-    void set(PatchParam param, int value) { set_param(static_cast<uint32_t>(param), value); }
-    void set(ImpactParam param, int value) { set_param(static_cast<uint32_t>(param), value); }
-    // Evaluates all nodes once; the ramps move by ms (the sound server of the original ticks every 10 ms, 0x651edf).
+    template <class Param>
+    void set(Param param, int value) {
+        cell(patch_->params_ + 4 * static_cast<uint32_t>(param)) = value;
+    }
+    // Evaluates all nodes once; ramps and waves move by ms.
     void tick(float ms);
+    // As many ticks of the sound server as fit in dt seconds, the rest is kept.
+    void advance(float dt);
     // In the order of the program.
     const std::vector<PatchVoice>& voices() const { return voices_; }
 
 private:
-    void set_param(uint32_t index, int value);
     int32_t call(const SoundPatch::Op& op, float ms);
+    int32_t counter(uint32_t at);
     int32_t random(uint32_t at);
+    int32_t trigger(uint32_t at);
+    int32_t latch(uint32_t at);
+    int32_t product_of_many(uint32_t at) const;
     int32_t sum(uint32_t at) const;
+    int32_t wave(uint32_t at, float ms);
     int32_t curve(uint32_t at) const;
     int32_t ramp(uint32_t at, float ms);
     int32_t voice(uint32_t at);
@@ -121,6 +150,7 @@ private:
     std::vector<int32_t> cells_;
     std::vector<PatchVoice> voices_;
     SoundRandom random_;
+    float rest_ = 0;  // ms not ticked yet
 };
 
 }  // namespace nfsu::audio

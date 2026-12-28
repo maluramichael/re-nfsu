@@ -2,12 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <exception>
 #include <utility>
 
 #include "audio/hearing.h"
 #include "core/hash.h"
-#include "core/log.h"
 
 namespace nfsu::audio {
 namespace {
@@ -17,9 +15,7 @@ constexpr float kFullSpeed = 21;                             // m/s, 0x6b640c * 
 constexpr int kFullStrength = 127;                           // of the curves in the bank
 constexpr int kFaintest = 10;                                // of kFullStrength, from hits without the player
 constexpr int kVolume = 28500;                               // 0x6f4f24
-constexpr float kFullVolume = 32767;                         //
 constexpr SoundReaches kReach{{10, 60}, {8, 35}, {10, 60}};  // 0x6f4810
-constexpr float kTickMs = 10;                                // of the curves, 0x651edf
 constexpr float kLevel = 0.7f;                               // own value: next to the other hits in our mixer
 constexpr float kSounding = 1;                               // s, own value: the original asks the voice
 constexpr float kFadeInFrom = 0.002f;                        // own value: a weak hit starts at silence
@@ -42,13 +38,8 @@ float pan_of(const PropHitSound& hit, const RaceSoundInput& in) {
     return -std::sin(heard_angle(in.ear, in.look, hit.position));
 }
 
-// Moves the curves on by whole ticks and returns the volume, 0..1. unspent: ms left over from the last call.
-float advance(PatchState& state, float& unspent, float dt) {
-    unspent += dt * 1000;
-    const int ticks = static_cast<int>(unspent / kTickMs);
-    unspent -= static_cast<float>(ticks) * kTickMs;
-    for (int i = 0; i < ticks; ++i) state.tick(kTickMs);
-    return static_cast<float>(state.voices().front().volume) / kFullVolume;
+float level_of(const PatchState& state) {
+    return static_cast<float>(state.voices().front().volume) / static_cast<float>(kPatchFullVolume);
 }
 
 }  // namespace
@@ -87,15 +78,6 @@ PropSamples prop_samples(PropSound kind) {
     for (size_t k = 0; k < static_cast<size_t>(kind); ++k) out.first += kSamples[k];
     out.count = kSamples[static_cast<size_t>(kind)];
     return out;
-}
-
-std::shared_ptr<const SoundPatch> load_impact_patch(const std::string& path) {
-    try {
-        return SoundPatch::load(path);
-    } catch (const std::exception& e) {
-        log_line("Street prop sound: %s", e.what());
-        return nullptr;
-    }
 }
 
 PropHitSounds::PropHitSounds(std::shared_ptr<const SoundPatch> patch, uint32_t seed)
@@ -143,7 +125,6 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
     const int strength = strength_of(hit);
     voice.hit = hit;
     voice.rest = kSounding;
-    voice.unspent = 0;
     voice.state.reset();
     LoopTone tone;
     tone.sample = {Bank::Impact, next_slot(prop_sound(hit.smack_type))};
@@ -152,12 +133,12 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
         voice.state->set(ImpactParam::Volume, kVolume);
         voice.state->set(ImpactParam::Pitch, kPatchPitchUnit);
         voice.state->set(ImpactParam::Strength, strength);
-        voice.state->tick(kTickMs);
+        voice.state->tick(kPatchTickMs);
         const PatchVoice& first = voice.state->voices().front();
-        voice.level = static_cast<float>(first.volume) / kFullVolume;
+        voice.level = level_of(*voice.state);
         tone.pitch = static_cast<float>(first.pitch) / static_cast<float>(kPatchPitchUnit);
     } else {
-        voice.level = static_cast<float>(kVolume * strength) / (kFullVolume * static_cast<float>(kFullStrength));
+        voice.level = static_cast<float>(kVolume * strength) / static_cast<float>(kPatchFullVolume * kFullStrength);
     }
     tone.volume = (std::max)(kFadeInFrom, kLevel * voice.level * heard(hit, in));
     tone.pan = pan_of(hit, in);
@@ -167,7 +148,10 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
 void PropHitSounds::update(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
     for (Voice& v : voices_) {
         v.rest = (std::max)(0.0f, v.rest - dt);
-        if (v.state) v.level = advance(*v.state, v.unspent, dt);
+        if (v.state) {
+            v.state->advance(dt);
+            v.level = level_of(*v.state);
+        }
         v.sound.set(kLevel * v.level * heard(v.hit, in), pan_of(v.hit, in), dt, out);
     }
     for (Contact& c : contacts_) c.rest -= dt;

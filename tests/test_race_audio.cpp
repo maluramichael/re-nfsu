@@ -22,6 +22,7 @@
 #include "core/file.h"
 #include "frontend/front_end_flow.h"
 #include "game/race_simulation.h"
+#include "sound_module.h"
 
 using namespace nfsu;
 using namespace nfsu::audio;
@@ -246,7 +247,7 @@ NFSU_TEST(audio_race_tyres) {
 }
 
 NFSU_TEST(audio_race_events) {
-    RaceSounds s;
+    RaceSounds s({}, 1, {}, {nfsu::test::plain_wind(), nullptr, nullptr});
     RaceSoundInput in = rolling(0);
     in.countdown = 3;
     std::vector<SoundCommand> c = s.update(in, kDt);
@@ -275,17 +276,17 @@ NFSU_TEST(audio_race_events) {
     check(count(c, SoundOp::Shot, Bank::Nitrous, 2) == 1 && loop_volume(c, LoopChannel::Nitrous) == 0.0f,
           "Nitro: Endton, Schleife aus");
 
-    const float slow = loop_volume(run(s, rolling(25), 60), LoopChannel::WindLeft);
-    const float fast = loop_volume(run(s, rolling(65), 60), LoopChannel::WindLeft);
+    const float slow = loop_volume(run(s, rolling(25), 60), LoopChannel::Wind1);
+    const float fast = loop_volume(run(s, rolling(65), 60), LoopChannel::Wind1);
     check(slow > 0 && fast > slow, "Fahrtwind: wächst mit dem Tempo, " + str(slow) + " < " + str(fast));
-    check(loop_volume(run(s, rolling(5), 120), LoopChannel::WindLeft) == 0.0f, "Fahrtwind: im Schritttempo aus");
+    check(loop_volume(run(s, rolling(5), 120), LoopChannel::Wind1) == 0.0f, "Fahrtwind: im Schritttempo aus");
 
     run(s, rolling(40), 60);
     in = rolling(40);
     in.paused = true;
     in.go = true;
     c = s.update(in, kDt);
-    check(count(c, SoundOp::Shot, Bank::Common) == 0 && loop_volume(c, LoopChannel::WindLeft) == 0.0f,
+    check(count(c, SoundOp::Shot, Bank::Common) == 0 && loop_volume(c, LoopChannel::Wind1) == 0.0f,
           "Pause: Schleifen stumm, keine Einzeltöne");
 }
 
@@ -372,7 +373,7 @@ NFSU_TEST_DATA(audio_race_drive) {
     setup.opponent_cars = {"SKYLINE", "SUPRA"};
     RaceSimulation sim(game_dir, setup);
     const std::vector<CarTypeInfo> types = load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
-    RaceSounds sounds(app::player_sound_car(sim, types));
+    RaceSounds sounds(app::player_sound_car(sim, types), 1, {}, load_race_sound_rules(race_sound_paths(game_dir, {})));
     const std::vector<bool> large = app::large_traffic(sim, types);
     CameraView camera;
     EngineFrame engines;

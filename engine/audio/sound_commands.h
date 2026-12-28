@@ -28,8 +28,12 @@ struct SampleRef {
 enum class LoopChannel : uint8_t {
     SkidSide,
     SkidSpin,
-    WindLeft,
-    WindRight,
+    Wind1,  // two sides of three samples, in the order of the bank's program
+    Wind2,
+    Wind3,
+    Wind4,
+    Wind5,
+    Wind6,
     Scrape,
     Nitrous,
     RoadLeft,
@@ -49,7 +53,7 @@ enum class LoopChannel : uint8_t {
     PropHit4,
     PropHit5,
 };
-constexpr int kLoopChannels = 22;
+constexpr int kLoopChannels = 26;
 
 enum class SoundOp : uint8_t {
     Shot,   // play sample once, without a channel

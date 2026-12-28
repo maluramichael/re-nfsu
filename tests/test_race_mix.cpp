@@ -167,7 +167,8 @@ AmbienceTrack one_part() {
 
 void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, double time) {
     for (const SoundCommand& c : commands) {
-        if (c.op == SoundOp::Set && c.channel == LoopChannel::WindLeft) mix.wind_pan.back() = c.pan;
+        if (c.op == SoundOp::Set && c.channel >= LoopChannel::Wind1 && c.channel <= LoopChannel::Wind6)
+            mix.wind_pan.back() = (std::min)(mix.wind_pan.back(), c.pan);
         if (c.op == SoundOp::Set || c.op == SoundOp::Stop) continue;
         mix.played.push_back({time, c.sample});
         if (!sfx.sample(c.sample)) ++mix.missing;
@@ -177,8 +178,8 @@ void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, d
 Mix play_script(Mixer& mixer, const std::string& game_dir) {
     Mix mix;
     const BankPaths banks = race_sound_paths(game_dir, car_sound());
-    RaceSounds sounds(turbo_car(), 1, street(), load_impact_patch(banks[static_cast<size_t>(Bank::Impact)]));
     SfxPlayer sfx(mixer, banks);
+    RaceSounds sounds(turbo_car(), 1, street(), load_race_sound_rules(banks));
     EngineSounds engines(mixer, game_dir, {engine_car()});
     Ambience city(mixer, {std::make_shared<StreamBank>(ambience_stereo_path(game_dir)), nullptr},
                   original_ambience_table(), one_part(), 1);
