@@ -91,14 +91,26 @@ public:
     bool has_handler(int object, uint32_t message) const;
 
 private:
+    // An object that stays hidden until a message to all objects fades it in. A highlight before that is only noted:
+    // its script would show the object too early and "APPEAR" would overwrite its colour.
+    struct FadeIn {
+        bool waiting = false;
+        bool highlighted = false;
+    };
+
+    void find_fade_ins();
+    void end_fade_in(int object);
     void highlight(int object, uint32_t message, uint32_t script_hash);
     void apply_tracks(int object);
     void fire_events(int object, float up_to);
+    void deliver_broadcasts();
 
     const FengPackage* package_;
     std::vector<ObjectState> states_;
     std::vector<bool> disabled_;
+    std::vector<FadeIn> fade_ins_;
     std::vector<Notification> notifications_;
+    std::vector<uint32_t> broadcasts_;  // messages to all objects, wait for the end of update()
     std::optional<IconRow> icon_row_;
     int focus_ = -1;
     int message_depth_ = 0;

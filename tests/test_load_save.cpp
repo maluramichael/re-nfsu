@@ -232,7 +232,7 @@ NFSU_TEST_DATA(load_save_screen) {
               label(&flow.player(), "title") == 0x40e8a107 && focused(flow.player()) == "Save_01" &&
               row(flow, "GameID_08") == "------------" && row(flow, "GameDate_01") == "------------",
           "eight empty rows");
-    flow.update(2500);  // faded in
+    for (int i = 0; i < 125; ++i) flow.update(20);  // the package fades its parts in one after another
     for (const char* name : {"title", "GameID_01", "GameID_02", "GameDate_08"}) {
         const int o = find_named(flow.player(), name);
         check(flow.player().world(o).color[3] > 100, std::string("can be seen: ") + name);

@@ -68,7 +68,7 @@ struct Track {
     std::vector<TrackKey> deltas;
 };
 
-// Ereignis in einem Skript ('EV', je 12 Byte): zur Zeit time Nachricht message an Objekt target_guid.
+// Ereignis in einem Skript ('EV', je 12 Byte): zur Zeit time Nachricht message an Objekt target_guid, 0 = an alle Objekte.
 struct ScriptEvent {
     uint32_t message = 0;
     uint32_t target_guid = 0;

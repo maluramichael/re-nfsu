@@ -63,11 +63,6 @@ void hide_members(PackagePlayer& page, const std::string& group) {
         if (parent >= 0 && objects[i].parent == parent) page.set_visible(static_cast<int>(i), false);
 }
 
-// The packages fade their parts in with events to all objects, which PackagePlayer does not deliver.
-void appear(PackagePlayer& page) {
-    for (size_t i = 0; i < page.object_count(); ++i) page.run_script(static_cast<int>(i), feng_hash("APPEAR"));
-}
-
 void disable_buttons(PackagePlayer& page) {
     for (size_t i = 0; i < page.object_count(); ++i) page.set_enabled(static_cast<int>(i), false);
 }
@@ -209,7 +204,6 @@ OnlineScreens::Outcome OnlineScreens::type(char c, PackagePlayer& page) {
 // ---- race to host
 
 void OnlineScreens::setup_modes(PackagePlayer& page) const {
-    appear(page);
     hide_named(page, "RoomName_Title");
     hide_named(page, "PlayerName_Title");
     for (const char* name :
@@ -251,7 +245,6 @@ OnlineScreens::Outcome OnlineScreens::press_modes(MenuKey key, PackagePlayer& pa
 // ---- list of games
 
 void OnlineScreens::setup_games(PackagePlayer& page) {
-    appear(page);
     disable_buttons(page);  // most texts of a row are buttons of their own
     hide_members(page, "STATS GROUP");
     for (const char* name : {"CHAT TITLE GROUP", "Rep_Title", "CarName_Title", "Disc_Title", "RaceMode_Area_Title_2",

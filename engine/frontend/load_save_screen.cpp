@@ -52,9 +52,6 @@ void LoadSaveScreen::open(bool saving, Screen from) {
 
 void LoadSaveScreen::setup(PackagePlayer& page) {
     entry_.stop();
-    // The package fades its parts in with events sent to all objects (script "CALL" of its first object), which
-    // PackagePlayer does not deliver: start "APPEAR" here, as for the controls page of the options.
-    for (size_t i = 0; i < page.object_count(); ++i) page.run_script(int(i), feng_hash("APPEAR"));
     const int title = find_named(page, "title");
     if (title >= 0) page.set_label(title, saving_ ? kSaveTitle : kLoadTitle);
     for (int i = 0; i < kSaveSlots; ++i) show_row(page, i);

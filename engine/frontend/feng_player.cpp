@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <set>
+#include <utility>
 
 #include "frontend/feng_hash.h"
 
@@ -88,6 +90,27 @@ bool waits_for_init(const FengObject& o) {
     return false;
 }
 
+// Messages that scripts of the package send to all objects.
+std::set<uint32_t> broadcast_messages(const FengPackage& package) {
+    std::set<uint32_t> out;
+    for (const FengObject& o : package.objects)
+        for (const Script& s : o.scripts)
+            for (const ScriptEvent& e : s.events)
+                if (e.target_guid == 0) out.insert(e.message);
+    return out;
+}
+
+// The Init script of these objects goes on with "HIDE", and one of the broadcasts starts "APPEAR".
+bool waits_for_appear(const FengObject& o, const std::set<uint32_t>& broadcasts) {
+    const Script* init = o.find_script(script::Init);
+    if (!init || init->chain != script::Hide || !o.find_script(script::Appear)) return false;
+    for (const MessageHandler& h : o.handlers)
+        for (const Response& r : h.responses)
+            if (r.kind == response::kRunScript && r.param == script::Appear && broadcasts.count(h.message) != 0)
+                return true;
+    return false;
+}
+
 }  // namespace
 
 std::array<uint32_t, 4> evaluate_track(const Track& track, float t) {
@@ -135,8 +158,21 @@ PackagePlayer::PackagePlayer(const FengPackage& package) : package_(&package) {
         // FEngine-Byte 0 == 0, und der PC setzt es im Konstruktor auf 1 (0x4f52a3).
         states_[i].visible = (o.flags & object_flag::Invisible) == 0;
     }
+    find_fade_ins();
     // FEPackage::LoadObjects 0x5013a0 startet nach dem Laden das Skript 0x1744b3 ("Init").
     for (size_t i = 0; i < states_.size(); ++i) run_script(int(i), script::Init);
+}
+
+void PackagePlayer::find_fade_ins() {
+    fade_ins_.resize(package_->objects.size());
+    const std::set<uint32_t> broadcasts = broadcast_messages(*package_);
+    for (size_t i = 0; i < fade_ins_.size(); ++i)
+        fade_ins_[i].waiting = waits_for_appear(package_->objects[i], broadcasts);
+}
+
+void PackagePlayer::end_fade_in(int object) {
+    const FadeIn fade = std::exchange(fade_ins_[static_cast<size_t>(object)], {});
+    if (fade.waiting && fade.highlighted) send(object, message::Highlight);
 }
 
 void PackagePlayer::apply_tracks(int object) {
@@ -156,15 +192,28 @@ void PackagePlayer::fire_events(int object, float up_to) {
         const ScriptEvent& e = script->events[states_[object].next_event];
         if (float(e.time) > up_to) break;
         ++states_[object].next_event;
-        const int target = e.target_guid == 0 ? object : package_->find_guid(e.target_guid);
-        if (target >= 0) send(target, e.message);
+        if (e.target_guid == 0)
+            broadcasts_.push_back(e.message);
+        else
+            send(package_->find_guid(e.target_guid), e.message);
     }
+}
+
+// Target 0 is every object with a handler (Speed.exe 1.4, 0x4f0b00). The original queues the messages of the scripts
+// and delivers them after all objects have moved on (0x4ef2a3), so a started script does not lose the time of this
+// step. What the started scripts send themselves waits for the next update: a loop of messages cannot hang the page.
+void PackagePlayer::deliver_broadcasts() {
+    const std::vector<uint32_t> messages = std::exchange(broadcasts_, {});
+    for (const uint32_t message : messages)
+        for (size_t i = 0; i < states_.size(); ++i) send(static_cast<int>(i), message);
 }
 
 bool PackagePlayer::run_script(int object, uint32_t script_hash) {
     if (object < 0 || size_t(object) >= states_.size()) return false;
     const Script* s = package_->objects[object].find_script(script_hash);
     if (!s) return false;
+    if (script_hash != script::Init && script_hash != script::Hide && script_hash != script::Appear)
+        fade_ins_[static_cast<size_t>(object)] = {};  // the screen code shows the object itself
     ObjectState& st = states_[object];
     st.script = s;
     st.time = 0;
@@ -196,6 +245,7 @@ void PackagePlayer::update(float dt_ms) {
             apply_tracks(int(i));
             st.script = nullptr;
             if (s->chain != 0) run_script(int(i), s->chain);
+            if (s->hash == script::Appear) end_fade_in(static_cast<int>(i));
             // When the menu has faded in (message 0x35f8620b), the screen code of the original highlights the current
             // button, for example at 0x4b3304. Until then its own condition refuses the highlight.
             if (int(i) == focus_ && s->hash == script::Init && waits_for_init(package_->objects[i]))
@@ -206,11 +256,17 @@ void PackagePlayer::update(float dt_ms) {
         fire_events(int(i), t);
         if (states_[i].script == s) apply_tracks(int(i));
     }
+    deliver_broadcasts();
     if (icon_row_) icon_row_->update(*this, dt_ms);
 }
 
 void PackagePlayer::send(int object, uint32_t message) {
     if (object < 0 || size_t(object) >= states_.size() || message_depth_ >= kMaxMessageDepth) return;
+    FadeIn& fade = fade_ins_[static_cast<size_t>(object)];
+    if (fade.waiting && (message == message::Highlight || message == message::Unhighlight)) {
+        fade.highlighted = message == message::Highlight;
+        return;
+    }
     ++message_depth_;
     const FengObject& o = package_->objects[object];
     for (const MessageHandler& h : o.handlers) {
