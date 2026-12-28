@@ -55,8 +55,6 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
     const Vehicle& v = *sim.racer(0).vehicle;
     in.speed = v.speed();
     in.race_time = sim.race().race_time();
-    // Quer rutschen kann nur ein fahrendes Auto; im Stand ist der Schräglaufwinkel ohne Aussage.
-    const bool rolling = v.speed() > 3.0f;
     for (int k = 0; k < 4; ++k) {
         const WheelState& w = v.wheel(k);
         audio::WheelSound& s = in.wheels[static_cast<size_t>(k)];
@@ -64,12 +62,15 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
         s.left = w.left;
         s.front = w.front;
         s.surface = w.surface;
-        s.slip_long = w.slip_speed;
-        s.slip_side = rolling ? v.speed() * std::sin(w.slip_angle) : 0.0f;
+        s.slip_long = w.sliding ? w.slip_speed : 0.0f;
+        s.slip_side = w.sliding ? v.speed() * std::sin(w.slip_angle) : 0.0f;
+        s.grip_use = w.grip_use;
         const float travel = v.info().suspension[w.front ? 0 : 1].max_travel;
         s.compression = travel > 0 ? std::clamp(std::fabs(w.compression) / travel, 0.0f, 1.0f) : 0.0f;
     }
     fill_bottom_out(in, v);
+    const VehicleControls& controls = sim.racer(0).last_controls;
+    in.braking = (std::max)(controls.brake, controls.handbrake);
     in.shifting = v.shifting();
     in.nitrous = v.nitrous_on();
     in.wall_contact = sim.take_player_wall().touched;
@@ -121,11 +122,13 @@ void fill_engine_frame(audio::EngineFrame& frame, const RaceSimulation& sim, con
 }
 
 audio::RaceSoundCar player_sound_car(const RaceSimulation& sim, const std::vector<CarTypeInfo>& types) {
-    constexpr size_t kEnginePath = 2, kTurboPath = 3;  // UpgradeSpec::level
+    constexpr size_t kEnginePath = 2, kTurboPath = 3, kTyrePath = 7;  // UpgradeSpec::level
     const SimRacer& player = sim.racer(0);
     const auto& turbo = player.vehicle->info().engine.turbo;
     audio::RaceSoundCar car;
     car.engine_level = std::clamp(player.upgrades.level[kEnginePath], 0, 3);
+    car.tyre_level = std::clamp(player.upgrades.level[kTyrePath], 0, 3);
+    car.drift = sim.drift() != nullptr;
     car.turbo_peak = *std::max_element(turbo.begin(), turbo.end());
     if (const CarTypeInfo* type = find_type(types, player.car)) {
         car.turbo = type->turbo_sound[static_cast<size_t>(std::clamp(player.upgrades.level[kTurboPath], 0, 3))];

@@ -317,15 +317,17 @@ NFSU_TEST_DATA(broken_engine_sounds) {
         audio::PatchState state(audio::SoundPatch::parse(b, "broken"));
         for (int i = 0; i < 4; ++i) state.tick(10.0f);
     });
-    const std::pair<const char*, const char*> others[] = {
-        {"WIND_00_MB.abk", "FX_WIND"}, {"IMPACT_MB.abk", "IMPACT_WORLD"}, {"IMPACT_MB.abk", "IMPACT_SMOKABLE"}};
+    const std::pair<const char*, const char*> others[] = {{"IG_GLOBAL/WIND_00_MB.abk", "FX_WIND"},
+                                                          {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_WORLD"},
+                                                          {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_SMOKABLE"},
+                                                          {"SKIDS/SKID_PAV_MB.abk", "FX_SKID"},
+                                                          {"SKIDS/SKIDS_DRIFT_MB.abk", "FX_SKID"}};
     for (const auto& [file, sound_class] : others) {
         const char* const name = sound_class;
-        read_changed_bytes(path_join(path_join(game_dir, "Sound/IG_GLOBAL"), file), rounds(100), 0x2000,
-                           [name](const Bytes& b) {
-                               audio::PatchState state(audio::SoundPatch::parse(b, "broken", name));
-                               for (int i = 0; i < 4; ++i) state.tick(10.0f);
-                           });
+        read_changed_bytes(path_join(path_join(game_dir, "Sound"), file), rounds(100), 0x2000, [name](const Bytes& b) {
+            audio::PatchState state(audio::SoundPatch::parse(b, "broken", name));
+            for (int i = 0; i < 4; ++i) state.tick(10.0f);
+        });
     }
     const TempFolder folder("nfsu_broken_files");
     read_changed_bytes(path, rounds(20), 0x8000, [&](const Bytes& b) {

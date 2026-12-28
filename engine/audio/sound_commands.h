@@ -24,8 +24,16 @@ struct SampleRef {
 
 // One voice per channel: a loop, or a sample that is steered while it plays (SoundOp::Once).
 enum class LoopChannel : uint8_t {
-    SkidSide,
-    SkidSpin,
+    Skid1,  // left side, in the order of the bank's program
+    Skid2,
+    Skid3,
+    Skid4,
+    Skid5,
+    Skid6,  // right side
+    Skid7,
+    Skid8,
+    Skid9,
+    Skid10,
     Wind1,  // two sides of three samples, in the order of the bank's program
     Wind2,
     Wind3,
@@ -56,7 +64,7 @@ enum class LoopChannel : uint8_t {
     WorldHit4,
     WorldHit5,
 };
-constexpr int kLoopChannels = 31;
+constexpr int kLoopChannels = 39;
 
 enum class SoundOp : uint8_t {
     Shot,   // play sample once, without a channel
@@ -68,8 +76,8 @@ enum class SoundOp : uint8_t {
 
 struct SoundCommand {
     SoundOp op = SoundOp::Shot;
-    LoopChannel channel = LoopChannel::SkidSide;  // nicht bei Shot
-    SampleRef sample;                             // only Shot, Once and Start
+    LoopChannel channel = LoopChannel::Skid1;  // nicht bei Shot
+    SampleRef sample;                          // only Shot, Once and Start
     float volume = 0;
     float pitch = 1;
     float pan = 0;                                         // -1 left .. 1 right
@@ -81,8 +89,9 @@ struct WheelSound {
     bool left = false;
     bool front = false;
     int surface = 0;        // Belag; 8 und 9 sind Feldweg (Partikel XETT_DIRTRD_DR in der Belagtabelle 0x6ef2f0)
-    float slip_long = 0;    // r * omega - v längs, m/s
-    float slip_side = 0;    // Quergeschwindigkeit am Rad, m/s
+    float slip_long = 0;    // m/s, r * omega - speed along the wheel; both 0 while the tyre does not slide
+    float slip_side = 0;    // m/s, speed across the wheel
+    float grip_use = 0;     // share of the grip in use, 0..1
     float compression = 0;  // of the spring, share of its way, 0..1
 };
 
@@ -136,6 +145,7 @@ struct RaceSoundInput {
     float rpm = 0;                // 0..10000, share of the highest engine speed
     float rpm_share = 0;          // 0 idle .. 1 highest engine speed
     float throttle = 0;           // 0..1
+    float braking = 0;            // 0..1, foot brake or handbrake, whichever is pressed more
     float load = 0;               // 0..100, share of the largest torque
     int gear = 1;                 // as EngineDrive::gear: 1 neutral, 2 first gear
     double race_time = 0;         // s since GO, 0 before

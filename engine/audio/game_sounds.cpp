@@ -72,7 +72,8 @@ RaceSoundRules load_race_sound_rules(const BankPaths& paths) {
             return nullptr;
         }
     };
-    return {load(Bank::Wind, "FX_WIND"), load(Bank::Impact, "IMPACT_WORLD"), load(Bank::Impact, "IMPACT_SMOKABLE")};
+    return {load(Bank::Wind, "FX_WIND"), load(Bank::Impact, "IMPACT_WORLD"), load(Bank::Impact, "IMPACT_SMOKABLE"),
+            load(Bank::Skid, "FX_SKID")};
 }
 
 std::string music_bank_path(const std::string& game_dir) {

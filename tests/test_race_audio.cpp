@@ -214,41 +214,8 @@ NFSU_TEST(audio_music_player) {
     check(player.song() == -1 && started.size() == 6, "Musik: nach stop kein Nachrücken");
 }
 
-NFSU_TEST(audio_race_tyres) {
-    RaceSounds s;
-    std::vector<SoundCommand> c = run(s, rolling(30), 60);
-    check(count(c, SoundOp::Start, Bank::Skid) == 0, "Reifen: ohne Schlupf still");
-
-    RaceSoundInput spin = rolling(10);
-    spin.wheels[2].slip_long = 3.0f;
-    c = run(s, spin, 5);
-    check(count(c, SoundOp::Start, Bank::Skid) == 0, "Reifen: Anlaufzeit 0,15 s");
-    c = run(s, spin, 30);
-    const float light = loop_volume(c, LoopChannel::SkidSpin);
-    check(count(c, SoundOp::Start, Bank::Skid, 2) == 1 && light > 0.05f,
-          "Reifen: Durchdrehen quietscht, " + str(light));
-    spin.wheels[2].slip_long = -8.0f;  // blockiert
-    const float hard = loop_volume(run(s, spin, 30), LoopChannel::SkidSpin);
-    check(hard > light, "Reifen: mehr Schlupf ist lauter, " + str(hard));
-    check(loop_volume(run(s, rolling(10), 60), LoopChannel::SkidSpin) == 0.0f, "Reifen: ohne Schlupf wieder aus");
-
-    RaceSoundInput side = rolling(30);
-    side.wheels[0].slip_side = 6.0f;
-    c = run(s, side, 30);
-    check(count(c, SoundOp::Start, Bank::Skid, 1) == 1 && count(c, SoundOp::Start, Bank::Skid, 2) == 0,
-          "Reifen: Querschlupf auf eigenem Kanal");
-
-    RaceSounds dirt;
-    side.wheels[0].surface = 8;
-    check(count(run(dirt, side, 30), SoundOp::Start, Bank::Skid) == 0, "Reifen: auf Feldweg (Belag 8) kein Quietschen");
-    RaceSounds air;
-    side.wheels[0].surface = 0;
-    side.wheels[0].grounded = false;
-    check(count(run(air, side, 30), SoundOp::Start, Bank::Skid) == 0, "Reifen: in der Luft still");
-}
-
 NFSU_TEST(audio_race_events) {
-    RaceSounds s({}, 1, {}, {nfsu::test::plain_wind(), nullptr, nullptr});
+    RaceSounds s({}, 1, {}, {nfsu::test::plain_wind(), nullptr, nullptr, nullptr});
     RaceSoundInput in = rolling(0);
     in.countdown = 3;
     std::vector<SoundCommand> c = s.update(in, kDt);
@@ -292,7 +259,7 @@ NFSU_TEST(audio_race_events) {
 }
 
 NFSU_TEST(audio_race_collisions) {
-    RaceSounds s({}, 1, {}, {nullptr, test::plain_impact(), nullptr});
+    RaceSounds s({}, 1, {}, {nullptr, test::plain_impact(), nullptr, nullptr});
     run(s, rolling(30), 10);
     const auto impacts = [](const std::vector<SoundCommand>& c, int first, int last) {
         return std::count_if(c.begin(), c.end(), [&](const SoundCommand& e) {
@@ -389,7 +356,7 @@ NFSU_TEST_DATA(audio_race_drive) {
     RaceSoundInput in;
     std::vector<SoundCommand> all;
     int frames = 0, skidding = 0;
-    bool side = false, spin = false;
+    constexpr float kFaint = 0.05f;
     for (; frames < 45 * 60; ++frames) {
         sim.update(kDt);
         for (const RaceEvent& e : sim.take_events()) app::add_sound_event(in, e);
@@ -400,12 +367,12 @@ NFSU_TEST_DATA(audio_race_drive) {
         camera.eye = car.position() - car.forward() * 6 + Vec3{0, 0, 2};
         app::fill_engine_frame(engines, sim, camera, EngineView::Outside);
         app::fill_sound_scene(in, sim, engines, large);
+        bool heard = false;
         for (const SoundCommand& c : sounds.update(in, kDt)) {
-            if (c.op != SoundOp::Shot && c.channel == LoopChannel::SkidSide) side = c.op != SoundOp::Stop;
-            if (c.op != SoundOp::Shot && c.channel == LoopChannel::SkidSpin) spin = c.op != SoundOp::Stop;
+            if (c.sample.bank == Bank::Skid) heard = heard || (c.op != SoundOp::Stop && c.volume > kFaint);
             if (c.op != SoundOp::Set) all.push_back(c);
         }
-        skidding += side || spin;
+        skidding += heard;
         in = {};
     }
     const int digits = count(all, SoundOp::Shot, Bank::Common, 1), go = count(all, SoundOp::Shot, Bank::Common, 5);

@@ -71,7 +71,10 @@ void script_driving(RaceSoundInput& in, int frame, float t) {
     if (t >= 3 && t < 4) in.wheels[2].slip_long = in.wheels[3].slip_long = 7;
     in.shifting = t >= 5 && t < 5.2f;
     in.nitrous = t >= 6 && t < 7.5f;
-    if (t >= 8 && t < 9) in.wheels[0].slip_side = 7;
+    if (t >= 8 && t < 9) {
+        for (WheelSound& w : in.wheels) w.grip_use = 1;
+        in.velocity = Vec3{0.9f, -0.43f, 0} * in.speed;
+    }
     if (frame == 570) in.world_hits.push_back(world_hit(WorldHitSound::kWall, 18, HitPart::End));
     in.wall_contact = t >= 9.5f && t < 10.5f;
     if (frame == 630) in.world_hits.push_back(world_hit(1, 2, HitPart::Side));
@@ -236,6 +239,8 @@ struct Expected {
     float from, to;  // s
 };
 constexpr Expected kExpected[] = {
+    {"tyres: wheelspin on the start", Bank::Skid, 1, 1, 3, 3.5f},
+    {"tyres: the car slides", Bank::Skid, 4, 4, 8.1f, 9},
     {"road noise: wheels roll over asphalt", Bank::Road, 10, 11, 3, 3.5f},
     {"road transition: wheels roll onto a grate", Bank::Road, 1, 1, 12, 12.1f},
     {"road noise: the loop of the grate", Bank::Road, 7, 7, 12, 12.1f},

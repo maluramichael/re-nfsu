@@ -199,7 +199,7 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
     if (music_) music_->enter(audio::MusicContext::Race, kRaceMusic);
     const audio::BankPaths banks = audio::race_sound_paths(data_dir_, car);
     race_ = std::make_unique<audio::SfxPlayer>(*mixer_, banks);
-    for (const audio::SampleRef ref : audio::race_samples()) race_->sample(ref);
+    for (const audio::SampleRef ref : audio::race_samples(car.drift)) race_->sample(ref);
     engines_ = std::make_unique<audio::EngineSounds>(*mixer_, data_dir_, setup.engines);
     const auto seed = static_cast<uint32_t>(std::time(nullptr));
     race_sounds_ = audio::RaceSounds(setup.player, seed, setup.spheres, audio::load_race_sound_rules(banks));

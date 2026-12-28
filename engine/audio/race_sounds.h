@@ -21,6 +21,7 @@
 #include "audio/traffic_sounds.h"
 #include "audio/tunnel_rush.h"
 #include "audio/turbo_sound.h"
+#include "audio/tyre_sounds.h"
 #include "audio/wind_noise.h"
 #include "audio/world_hit_sounds.h"
 
@@ -35,7 +36,7 @@ SoundCommand menu_command(MenuSound sound);
 
 // Alle Proben, die RaceSounds verlangen kann. Die App lädt sie beim Rennstart, damit nicht der erste Stoß mitten
 // im Rennen eine Bank von der Platte holt.
-std::vector<SampleRef> race_samples();
+std::vector<SampleRef> race_samples(bool drift = false);
 
 // What the sounds have to know about the player's car.
 struct RaceSoundCar {
@@ -43,6 +44,8 @@ struct RaceSoundCar {
     float turbo_peak = 0;  // highest value of the turbo curve, 0 = no turbo
     TurboSoundInfo turbo;
     int nitrous_volume = 0x7fff;  // EngineSoundInfo::nitrous_volume
+    int tyre_level = 0;           // tyre upgrade 0..3
+    bool drift = false;           // drift race
 };
 
 // The programs of the banks that decide how a sound is mixed (load_race_sound_rules in game_sounds.h). Without its
@@ -51,6 +54,7 @@ struct RaceSoundRules {
     std::shared_ptr<const SoundPatch> wind;          // class FX_WIND
     std::shared_ptr<const SoundPatch> world_impact;  // class IMPACT_WORLD
     std::shared_ptr<const SoundPatch> street_props;  // class IMPACT_SMOKABLE
+    std::shared_ptr<const SoundPatch> tyres;         // class FX_SKID
 };
 
 class RaceSounds {
@@ -70,7 +74,6 @@ private:
     void loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
               std::vector<SoundCommand>& out);
     void shot(SampleRef sample, float volume, std::vector<SoundCommand>& out) const;
-    void tyres(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
     void scrape(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
 
     std::array<Loop, kLoopChannels> loops_{};
@@ -78,9 +81,8 @@ private:
     bool shifting_ = false;
     bool nitrous_ = false;
     float nitrous_volume_ = 1;
-    float side_for_ = 0;  // Sekunden Querschlupf am Stück
-    float spin_for_ = 0;
     float wall_hold_ = 0;  // Rest, in dem die Wandberührung noch gilt
+    TyreSounds tyres_;
     RoadNoise road_;
     TurboSound turbo_;
     ExhaustPops pops_;

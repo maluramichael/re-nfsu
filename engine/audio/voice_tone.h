@@ -9,7 +9,7 @@ namespace nfsu::audio {
 // (heard_angle in hearing.h).
 int patch_azimuth(float angle);
 
-// level: loudest volume of the bank in our mixer. A voice that is off has the volume 0.
+// A voice that is off has the volume 0.
 LoopTone voice_tone(const PatchVoice& voice, Bank bank);
 
 }  // namespace nfsu::audio

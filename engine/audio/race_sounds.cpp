@@ -6,27 +6,12 @@
 namespace nfsu::audio {
 namespace {
 
-// Reifen: Verstärkung und Obergrenze des Schlupfs aus EAXTires::GenerateSkidNoise 0x52d010 (Tabellen 0x6b64b8
-// längs, 0x6b64e8 quer), Anlaufzeit 0x6b6528. Voll ist der Ton beim Schlupf Obergrenze / Verstärkung.
-constexpr float kSpinGain = 1.81f, kSpinMax = 11.0f;
-constexpr float kSideGain = 1.21f, kSideMax = 9.0f;
-constexpr float kSkidDelay = 0.15f;
-constexpr float kSkidDeadZone = 2.0f;              // m/s, darunter still (eigener Wert)
 constexpr float kShiftVolume = 21000 / 32767.0f;   // 0x6f4ef8
 constexpr float kScrapeVolume = 20000 / 32767.0f;  // 0x6f4f28
 constexpr float kWallHold = 0.15f;  // s, die eine Berührung nachwirkt (die Kontaktsuche meldet lückenhaft)
 
 constexpr float kAudible = 0.01f;
 constexpr float kAttack = 8.0f, kRelease = 6.0f;  // Lautstärkeänderung je Sekunde
-
-bool loose(int surface) {
-    return surface == 8 || surface == 9;
-}
-
-float skid_level(float slip, float gain, float max) {
-    const float full = max / gain;
-    return std::clamp((std::fabs(slip) - kSkidDeadZone) / (full - kSkidDeadZone), 0.0f, 1.0f);
-}
 
 }  // namespace
 
@@ -39,12 +24,13 @@ SoundCommand menu_command(MenuSound sound) {
     return {SoundOp::Shot, LoopChannel{}, menu_sample(sound), 0.8f, 1.0f};
 }
 
-std::vector<SampleRef> race_samples() {
+std::vector<SampleRef> race_samples(bool drift) {
     std::vector<SampleRef> all = {menu_sample(MenuSound::Up), menu_sample(MenuSound::Select)};  // Countdown
     // Je Bank die höchste benutzte Platznummer: alle Plätze ab 1.
-    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 3},  {Bank::Impact, 42},
-                                         {Bank::Scrape, 1},  {Bank::Nitrous, 3}, {Bank::Road, 12}, {Bank::Turbo, 4},
-                                         {Bank::Exhaust, 5}, {Bank::Street, 13}};
+    const std::pair<Bank, int> used[] = {
+        {Bank::Shift, 2},   {Bank::Skid, drift ? 5 : 4}, {Bank::Wind, 3},  {Bank::Impact, 42},
+        {Bank::Scrape, 1},  {Bank::Nitrous, 3},          {Bank::Road, 12}, {Bank::Turbo, 4},
+        {Bank::Exhaust, 5}, {Bank::Street, 13}};
     for (const auto& [bank, last] : used)
         for (int slot = 1; slot <= last; ++slot) all.push_back({bank, static_cast<uint8_t>(slot)});
     return all;
@@ -53,6 +39,7 @@ std::vector<SampleRef> race_samples() {
 RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres,
                        const RaceSoundRules& rules)
     : nitrous_volume_(static_cast<float>(car.nitrous_volume) / static_cast<float>(kPatchFullVolume)),
+      tyres_({car.tyre_level, car.drift}, rules.tyres, seed + 9),
       road_(seed),
       turbo_(car.turbo, car.turbo_peak, seed + 1),
       pops_(car.engine_level, seed + 2),
@@ -89,23 +76,6 @@ void RaceSounds::shot(SampleRef sample, float volume, std::vector<SoundCommand>&
     out.push_back({SoundOp::Shot, LoopChannel{}, sample, std::clamp(volume, 0.0f, 1.0f), 1.0f});
 }
 
-// Bank nach Rennart und Reifenstufe (Namenstabelle 0x6f7f88); Platz 1 fürs Quietschen quer, 2 für durchdrehende
-// und blockierte Räder (Wahl der Plätze ist Annahme).
-void RaceSounds::tyres(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
-    float side = 0, spin = 0;
-    for (const WheelSound& w : in.wheels) {
-        if (!w.grounded || loose(w.surface)) continue;
-        side = (std::max)(side, skid_level(w.slip_side, kSideGain, kSideMax));
-        spin = (std::max)(spin, skid_level(w.slip_long, kSpinGain, kSpinMax));
-    }
-    side_for_ = side > 0 ? side_for_ + dt : 0;
-    spin_for_ = spin > 0 ? spin_for_ + dt : 0;
-    const float side_target = side_for_ >= kSkidDelay ? std::sqrt(side) : 0.0f;
-    const float spin_target = spin_for_ >= kSkidDelay ? std::sqrt(spin) : 0.0f;
-    loop(LoopChannel::SkidSide, {Bank::Skid, 1}, side_target, 0.95f + 0.1f * side, dt, out);
-    loop(LoopChannel::SkidSpin, {Bank::Skid, 2}, spin_target, 0.95f + 0.1f * spin, dt, out);
-}
-
 void RaceSounds::scrape(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
     wall_hold_ = in.wall_contact ? kWallHold : (std::max)(0.0f, wall_hold_ - dt);
     const float volume = wall_hold_ > 0 && in.speed > 3.0f ? kScrapeVolume * (std::min)(1.0f, in.speed / 30.0f) : 0.0f;
@@ -123,6 +93,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
         // Pause: Schleifen verstummen, laufen aber weiter; Flanken warten bis zur Fortsetzung.
         for (int k = 0; k < kLoopChannels; ++k)
             if (loops_[static_cast<size_t>(k)].on) out.push_back({SoundOp::Set, static_cast<LoopChannel>(k), {}, 0, 1});
+        tyres_.mute(out);
         road_.mute(out);
         turbo_.mute(out);
         street_.mute(out);
@@ -148,7 +119,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     nitrous_ = in.nitrous;
     loop(LoopChannel::Nitrous, {Bank::Nitrous, 1}, in.nitrous ? nitrous_volume_ : 0.0f, 1.0f, dt, out);
 
-    tyres(in, dt, out);
+    tyres_.update(in, dt, out);
     scrape(in, dt, out);
 
     road_.update(in, out);

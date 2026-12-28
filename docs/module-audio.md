@@ -5,7 +5,7 @@ Paket "audio". Code unter `engine/audio/`, Tests in `tests/test_audio.cpp`, `tes
 ## Was das Modul kann
 
 - Musik, Umgebung, Sonderströme und Sprache aus den Strombänken `SNDSTREAMS/*.ast` und `SpeechStreams/*.ast` lesen und als EA-XA dekodieren, blockweise beim Abspielen (die Musikdatei hat 133 MB und wird nur eingeblendet, nicht geladen).
-- Proben aus den Soundbänken `Sound/**/*.abk` lesen (PCM 16 Bit und EA-XA) mit Schleifenpunkten. Das x86-Codemodul in jeder `.abk` wird nicht ausgeführt. The mixing rules of the engines, the wind and the hits are read from it, see [The mixing rules in the bank](#the-mixing-rules-in-the-bank).
+- Proben aus den Soundbänken `Sound/**/*.abk` lesen (PCM 16 Bit und EA-XA) mit Schleifenpunkten. Das x86-Codemodul in jeder `.abk` wird nicht ausgeführt. The mixing rules of the engines, the wind, the hits and the tyres are read from it, see [The mixing rules in the bank](#the-mixing-rules-in-the-bank).
 - Eigener Software-Mischer: beliebig viele Stimmen, jede mit eigener Abtastrate, Tonhöhe, Lautstärke und Balance, lineare Interpolation, Ausgabe 16 Bit Stereo.
 - Ausgabe über DirectSound 8: ein Ringpuffer von 500 ms, ein Mischfaden füllt ihn alle 10 ms rund 100 ms vor dem Abspielzeiger. Fällt das Gerät aus, läuft das Spiel stumm weiter (`try_open_audio`).
 - WAV-Schreiber zum Anhören dekodierter Ströme.
@@ -35,6 +35,7 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/sound_patch.h` | `SoundPatch::load(path, class)`: mixing rules of a bank, by default its first class; `PatchState(patch, seed)`: `set(param, value)`, `tick(ms)`, `advance(seconds)`, `voices()` |
 | `audio/engine_sound.h` | `EngineSound` (one car, no device), `EngineSounds(mixer, game_dir, cars)`: `update(EngineFrame, dt)`; `engine_distance_volume`, `engine_doppler`, `choose_engine_banks` |
 | `audio/sound_commands.h` | What the race sounds take and give: `RaceSoundInput`, `SoundCommand`, `Bank`, `LoopChannel` |
+| `audio/tyre_sounds.h`, `voice_tone.h` | `TyreSounds::update(in, dt, commands)`: how strong the tyres of each side slip, mixed by the program of the bank; a voice of a program as a `LoopTone` |
 | `audio/road_noise.h`, `turbo_sound.h`, `exhaust_pops.h`, `traffic_sounds.h` | One class per sound, each `update(in, ..., commands)`; held by `RaceSounds` |
 | `audio/world_hit_sounds.h`, `impact_tone.h`, `hit_voices.h` | `WorldHitSounds::update(in, dt, commands)`: hits on walls and cars; how a hit sounds by the program of its bank; which of a few voices it gets |
 | `audio/ambience.h` | `Ambience(mixer, banks, table, track, seed)`: `update(in, dt)`; `AmbienceTable::parse`, `ambience_track` |
@@ -96,7 +97,7 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | `audio_group_volumes` | Regler je Gruppe und Gesamtregler |
 | `audio_playlist`, `audio_music_player` | Vorgabe, Reihenfolge, Schalter, nächstes Lied, Probehören |
 | `audio_song_titles`, `frontend_song_chyron` | Titel und Interpret je Lied; Einblendung auf Chyron.fng und ihre Dauer |
-| `audio_race_tyres`, `audio_race_events`, `audio_race_collisions` | Befehle der Fahrgeräusche aus künstlichen Eingaben |
+| `audio_tyres_*`, `audio_race_events`, `audio_race_collisions` | Befehle der Fahrgeräusche aus künstlichen Eingaben |
 | `audio_menu_sounds`, `audio_menu_events` | Plätze der Menütöne; welche Taste im Menü welchen Ton verlangt |
 | `audio_race_banks` | alle Bänke je Auto, Stufe und Rennart haben die benutzten Plätze |
 | `audio_race_mix` | 12 s nach Drehbuch offline gemischt: Dauer, Pegel je Abschnitt, Stille danach; schreibt `.local/audio/race_sounds.wav` |
@@ -233,12 +234,12 @@ Folder and file names are UTF-8 inside the engine, so names outside the code pag
 
 Weg eines Tons: `RaceSimulation` -> `app/race_sound_input.cpp` füllt `RaceSoundInput` -> `RaceSounds::update` (Zeitschritt vom Modus) -> `SoundCommand` -> `SfxPlayer` -> `Mixer`. Menü: `FrontEndFlow::take_ui_sounds` -> `GameAudio::menu_sound`.
 
-Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind and the hits.
+Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind, the hits and the tyres.
 
 | Ton | Belegt | Annahme |
 |---|---|---|
 | Menü | FE_COMMON, Probe 0 hoch, 1 runter, 2 links, 3 rechts, 4 Auswahl, 5 zurück, 10 Meldungsfenster (`FEScreenSound_MapEventDefault` 0x4ccd20, `PlayUISoundFX` 0x51c770, Ereignisnamen `FE_SOUND_*` 0x6f8a48); Probe k auf Platz k + 1 (Probenliste) | Lautstärke 0.8; Bildschirme mit eigener Tonzeile (Garage, Karte) klingen wie die übrigen |
-| Reifen | Bänke `SKID_PAV` und `SKIDS_DRIFT`, je Reifenstufe, ab Stufe 2 die "2" (Namenstabelle 0x6f7f88); Verstärkung und Obergrenze des Schlupfs längs 1.81/11, quer 1.21/9, Anlaufzeit 0,15 s (`GenerateSkidNoise` 0x52d010); Beläge 8 und 9 sind Feldweg (Partikel `XETT_DIRTRD_DR` in der Tabelle 0x6ef2f0) | die Driftbänke gehören zum Driftrennen; Platz 1 quer, 2 längs; Totzone 2 m/s; Lautstärke wächst mit der Wurzel; auf Feldweg still |
+| Tyres | Banks `SKID_PAV` and `SKIDS_DRIFT`, class `FX_SKID` | see [Tyres](#tyres) |
 | Fahrtwind | Bank `WIND_00` | nichts, siehe [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind) |
 | Hits on walls and cars | Bank `IMPACT`, class `IMPACT_WORLD`, places 35 to 38 and 39 to 41 | see [Hits on walls and cars](#hits-on-walls-and-cars) |
 | Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s; at most 20000 (0x6f4f28) |
@@ -246,6 +247,31 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 | Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1. Volume 21000 (0x6f4ef8) |
 | Countdown | nichts gefunden: weder die Rennanzeige (0x4a8020) noch der Kamerawechsel (0x47ee50) noch der Rennzustand (0x434b50) rufen einen Ton | Menüton "hoch" für 3, 2, 1 und "Auswahl" für LOS |
 | Motor | see [Engine sound](#engine-sound) | |
+
+## Tyres
+
+NFS-6937. `TyreSounds` (`engine/audio/tyre_sounds.*`), constants of Speed.exe 1.4 (US) from 0x52d010 and the tables 0x6b64b8 to 0x6b65b8.
+
+The bank is `SKID_PAV` in a race and `SKIDS_DRIFT` in a drift race, from tyre level 2 on the one with a "2" (names 0x6f7f88). The class is `FX_SKID`. The left and the right side of the car each have an instance of the program, with one loop per sample.
+
+| What the program gets | From |
+|---|---|
+| Wheelspin 0..1024 | slip along the wheel when it turns too fast, sum of both wheels of the side, mean of five frames |
+| Slide 0..1024 | share of the grip in use above a limit for 0.15 s (drift 0.12 s), times the angle between nose and way and how much of the way goes sideways. The side the car slides to gets the full value, the other one half |
+| Braking 0..1023 | slip across the wheel while the wheel is held, and driving backwards in a slide; only while a brake is pressed by more than 0.15 |
+| Angle in degrees, speed in mph | the car |
+| Volume | distance (0x6f4420: silent at 90 m in front, 80 m beside, 60 m behind). On the loose surfaces 8, 9, 14, 15 and 22 it is 0.35 of it (0x527f1c), once both wheels of the side are on it (0x52ce40) |
+| Direction, drift race yes or no | place of the side, kind of race |
+
+What comes out of it, from the player's files (`audio_tyre_samples`): place 1 sounds for wheelspin, 2 for braking. The slide starts at place 3 and moves to 4 as it gets stronger, in a drift race on to 5. At rest there is no slide sound, up to walking pace it is faint.
+
+A wheel only slips in these numbers while its tyre slides, as in the original, so there is no dead zone. Tyre level 2 and 3 are heard from a lower share of the grip on (0.29 instead of 0.55).
+
+Own value: the two sounds sit 0.8 m left and right of the middle of the car. The brake is taken from the pedal and the handbrake of the player.
+
+The banks `SCRAPE` (class `SCRAPE_WORLD`), `ROADNOISE_00` (`FX_ROADNOISE`, two programs of that name) and `TURBO_*` (`FX_TURBO_01`) can be read as well (`audio_patch_other_banks`), but our sounds do not use their programs yet.
+
+Tests: `audio_tyres_*`, `audio_tyre_samples`, `audio_tyre_pitch` (`tests/test_tyre_sounds.cpp`), the nodes `audio_patch_*` (`tests/test_sound_modules.cpp`), damaged files `broken_engine_sounds`.
 
 ## Engine sound
 
@@ -269,7 +295,7 @@ The module in front of the samples is a list of node calls with copies between t
 
 A bank can hold one program per class. `IMPACT` has two: first `IMPACT_SMOKABLE` (street props), then `IMPACT_WORLD`. The program is therefore chosen by the name of the class.
 
-Besides node calls and copies there is one more instruction, only in `IMPACT`: it sets the low byte of a cell to 0. The cell is 1 in a fresh instance and is the trigger of a random number. So it is a **start flag**: it holds for the first run of a sound, and the random pitch is drawn once.
+Besides node calls and copies the programs of the tyres and the turbo have a few instructions of their own: a product of two cells, and the greater or the lesser of two values. The one jump in them only skips the copy that belongs to this comparison, so the program stays a list. Another instruction, only in `IMPACT`, sets the low byte of a cell to 0. The cell is 1 in a fresh instance and is the trigger of a random number. So it is a **start flag**: it holds for the first run of a sound, and the random pitch is drawn once.
 
 | Node | Address | Does |
 |---|---|---|
@@ -279,13 +305,18 @@ Besides node calls and copies there is one more instruction, only in `IMPACT`: i
 | 29 ramp | 0x64da70 | moves to its target within a given time (engine 150 ms, wind 200 ms) |
 | 27 voice | 0x64d860 | sample, on or off, pitch (0x1000 = as recorded), volume (0..0x7fff, linear), 0x64d160 and 0x64d1e0 |
 | 0 released | 0x64c650 | 1 once when the game lets go of the sound (0x64dbb0), else 0. Our sounds are held or cut, so it is always 0 here |
-| 4 end, 13 any of | 0x64c690, 0x64cc60 | end the instance after the release, not built |
+| 4 end | 0x64c690 | ends the instance after the release, not built |
+| 8 shuffle | 0x64ca80 | each trigger deals the next of a list of values in random order: none comes again before all have come, and never the same one twice in a row |
+| 11 timer | 0x64cbd0 | 1 once, a given time after its start flag was cleared |
+| 13 any of | 0x64cc60 | 1 if one of its inputs is not 0 |
+| 16 delay | 0x64cef0 | gives its input as it was a given time ago, from a ring of past values |
+| 30 capped sum | 0x64db20 | sum of any number of inputs up to a limit |
 | 6 counter | 0x64ca00 | each trigger moves it by a step, round at both ends of its range |
 | 7 random | 0x64ca50 | each trigger draws a new number from a range, until then the last one stays |
 | 10 window | 0x64cb90 | 1 once when its input comes into a range, armed again in a second range |
 | 12 latch | 0x64cc20 | has a list of triggers with a value for each. The first trigger that is set puts its value in, and it stays until the next one |
 | 21 product, 22 sum | 0x64d070, 0x64d0d0 | of any number of inputs, the product with a scale |
-| 28 wave | 0x64d960 | sine, square, saw or triangle with a length in ms. Only the square wave is built; the engine wires a sine whose height stays 0 |
+| 28 wave | 0x64d960 | sine, square, saw or triangle with a length in ms. The engine wires a sine whose height stays 0, the drift banks of the tyres one that is heard |
 
 What comes out of it, the same in all 32 banks:
 
