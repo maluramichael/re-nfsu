@@ -12,6 +12,7 @@
 #include "assets/car_parts.h"
 #include "audio/mixer.h"
 #include "audio/sound_patch.h"
+#include "audio/tunnel.h"
 #include "core/math.h"
 
 namespace nfsu::audio {
@@ -123,6 +124,7 @@ struct EngineFrame {
     Vec3 ear;            // camera
     Vec3 look{1, 0, 0};  // its direction
     EngineView view = EngineView::Outside;
+    TunnelPlace tunnel;  // of the player's car
     bool paused = false;
 };
 
@@ -138,6 +140,8 @@ public:
 
     void update(const EngineFrame& frame, float dt);
     const EngineSound& car(size_t i) const { return cars_.at(i).sound; }
+    // The walls of a tunnel throw the player's exhaust back.
+    bool reflecting() const { return reflection_.on; }
 
 private:
     struct Bank {
@@ -157,6 +161,15 @@ private:
         float distance = -1;         // to the player's car in the last frame
     };
 
+    // The exhaust of the player a second time, from the walls of a tunnel (0x52b500, 0x52bc50).
+    struct Reflection {
+        std::vector<Playing> exhaust;  // one, or none without its bank
+        Glide fade;
+        std::array<float, 3> rpms{};  // the last three frames
+        size_t next = 0;
+        bool on = false;
+    };
+
     // How a car reaches the ear.
     struct Heard {
         float volume = 1;
@@ -170,9 +183,12 @@ private:
     static Heard hear_opponent(Car& car, const EngineCarState& state, const EngineFrame& frame, float dt);
     static void set_params(Car& car, const Heard& heard);
     void play(Playing& p, float gain, float pan);
+    void reflect(const EngineFrame& frame, int ticks, float dt);
+    static void end(Playing& p);
 
     Mixer& mixer_;
     std::vector<Car> cars_;
+    Reflection reflection_;
     float rest_ = 0;  // time until the next tick of the patches
 };
 

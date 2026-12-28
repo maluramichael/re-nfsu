@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "assets/car_parts.h"
+#include "assets/track_data.h"
 #include "audio/engine_sound.h"
 #include "audio/race_sounds.h"
 #include "game/race_simulation.h"
@@ -31,5 +32,10 @@ std::vector<bool> large_traffic(const RaceSimulation& sim, const std::vector<Car
 // The player's engine and place, the camera and the traffic. engines: this frame, from fill_engine_frame.
 void fill_sound_scene(audio::RaceSoundInput& in, const RaceSimulation& sim, const audio::EngineFrame& engines,
                       const std::vector<bool>& large_kinds);
+
+// The tunnel the player's car is in, for both. After fill_engine_frame and fill_sound_scene.
+void fill_tunnel(audio::RaceSoundInput& in, audio::EngineFrame& engines, const std::vector<TrackZone>& zones);
+// The lamp posts, pillars and crossings that sound in this direction of the race.
+std::vector<SoundSphere> sound_spheres(const TrackData& track, SoundSphere::Direction direction);
 
 }  // namespace nfsu::app

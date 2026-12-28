@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "audio/game_sounds.h"
+#include "fx/car_effects.h"
 
 namespace nfsu::app {
 namespace {
@@ -29,6 +31,19 @@ bool has_large_horn(int car_index) {
     }
 }
 
+// What the ground under the first wheel on it makes of the bump stops: row 4 of the surface effects (0x428bde).
+void fill_bottom_out(audio::RaceSoundInput& in, const Vehicle& car) {
+    constexpr size_t kBottomOutRow = 4;
+    in.bottom_out_total = car.bottom_out_total();
+    size_t ground = 0;
+    while (ground < in.wheels.size() && !in.wheels[ground].grounded) ++ground;
+    if (ground == in.wheels.size()) return;
+    const auto surface = static_cast<size_t>(std::clamp(in.wheels[ground].surface, 0, fx::kSurfaceCount - 1));
+    const fx::SurfaceEffects::Row& row = fx::kSurfaceEffects[surface].rows[kBottomOutRow];
+    in.bottom_out_from = row.min;
+    in.bottom_out_full = row.max;
+}
+
 }  // namespace
 
 void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event) {
@@ -50,7 +65,10 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim, float car_
         s.surface = w.surface;
         s.slip_long = w.slip_speed;
         s.slip_side = rolling ? v.speed() * std::sin(w.slip_angle) : 0.0f;
+        const float travel = v.info().suspension[w.front ? 0 : 1].max_travel;
+        s.compression = travel > 0 ? std::clamp(std::fabs(w.compression) / travel, 0.0f, 1.0f) : 0.0f;
     }
+    fill_bottom_out(in, v);
     in.shifting = v.shifting();
     in.nitrous = v.nitrous_on();
     const RaceSimulation::WallHit wall = sim.take_player_wall();
@@ -148,6 +166,19 @@ void fill_sound_scene(audio::RaceSoundInput& in, const RaceSimulation& sim, cons
         else
             in.traffic.push_back({{kFarAway, kFarAway, 0}, {}, large});
     }
+}
+
+void fill_tunnel(audio::RaceSoundInput& in, audio::EngineFrame& engines, const std::vector<TrackZone>& zones) {
+    in.tunnel = audio::find_tunnel(zones, in.position, in.look);
+    engines.tunnel = in.tunnel;
+}
+
+std::vector<SoundSphere> sound_spheres(const TrackData& track, SoundSphere::Direction direction) {
+    const auto bit = static_cast<uint32_t>(direction);
+    std::vector<SoundSphere> out;
+    std::copy_if(track.sound_spheres.begin(), track.sound_spheres.end(), std::back_inserter(out),
+                 [&](const SoundSphere& s) { return (s.directions & bit) != 0; });
+    return out;
 }
 
 }  // namespace nfsu::app

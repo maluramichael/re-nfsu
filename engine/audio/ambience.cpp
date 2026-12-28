@@ -7,13 +7,13 @@
 #include <stdexcept>
 
 #include "audio/engine_sound.h"
+#include "audio/hearing.h"
 
 namespace nfsu::audio {
 namespace {
 
 constexpr int kPartsPerDistrict = 100;
-constexpr int kTunnelZone = 5;  // 0x5383aa
-constexpr int kDragSets = 19;   // from this set on: drag tracks, without single noises (0x53a1cb)
+constexpr int kDragSets = 19;  // from this set on: drag tracks, without single noises (0x53a1cb)
 constexpr float kFullVolume = 32767;
 constexpr float kPi = 3.14159265f;
 
@@ -127,7 +127,7 @@ AmbienceFade ambience_fade(float speed, AmbienceEdge edge) {
 AmbienceTrack ambience_track(int track_id, const TrackStream& stream, const std::vector<TrackZone>& zones) {
     AmbienceTrack out{track_id, stream.boundaries, {}};
     for (const TrackZone& z : zones)
-        if (z.type == kTunnelZone) out.tunnels.push_back(z);
+        if (z.type == ZoneTunnel) out.tunnels.push_back(z);
     return out;
 }
 
@@ -203,8 +203,7 @@ void Ambience::play_backgrounds(float dt) {
 
 void Ambience::play_noise(const RaceSoundInput& in) {
     if (!noise_.voice) return;
-    const Vec3 way = noise_.place - in.ear;
-    const float angle = std::remainder(std::atan2(way.y, way.x) - std::atan2(in.look.y, in.look.x), 2 * kPi);
+    const float angle = heard_angle(in.ear, in.look, noise_.place);
     const float share = static_cast<float>(table_.noise_volumes[static_cast<size_t>(noise_.group)]) / kFullVolume;
     noise_.voice->set_volume(share * engine_distance_volume(distance(noise_.place, in.ear), angle));
     noise_.voice->set_pan(-std::sin(angle));

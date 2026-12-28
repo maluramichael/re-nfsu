@@ -204,6 +204,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     sounds.player = player_sound_car(*sim_, catalog.cars());
     sounds.engines = engine_cars(*sim_, catalog.cars());
     sounds.ambience = audio::ambience_track(track_id_, city_->stream(), sim_->track().zones);
+    using Direction = SoundSphere::Direction;
+    sounds.spheres = sound_spheres(sim_->track(), reverse_ ? Direction::Backwards : Direction::Forwards);
     ctx.audio.start_race(sounds);
     large_traffic_ = large_traffic(*sim_, catalog.cars());
     ctx.window.set_title("nfsu  |  " + sim_->track_info().name);
@@ -612,6 +614,7 @@ void RaceSession::update(float dt) {
         views_[0].chase->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
     fill_engine_frame(engines_, *sim_, views_[0].chase->camera_view(), view);
     fill_sound_scene(sound_, *sim_, engines_, large_traffic_);
+    if (!split()) fill_tunnel(sound_, engines_, sim_->track().zones);  // no tunnel sounds with two players (0x52b2d0)
     ctx_.audio.race_frame(sound_, engines_, game_dt);
     sound_ = {};  // Ereignisfelder gelten nur für ein Bild
 

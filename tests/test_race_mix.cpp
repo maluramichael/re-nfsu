@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -61,6 +62,26 @@ void script_driving(RaceSoundInput& in, int frame, float t) {
     if (frame == 660) in.car_impact = 9;
 }
 
+// A jump, a hit on the bump stops, a street with a lamp post, a pillar and a crossing, a tunnel.
+constexpr float kStreetY = 40;  // m, away from the place where the car stands the rest of the time
+constexpr float kStreetFrom = 11, kStreetTo = 11.8f;
+void script_places(RaceSoundInput& in, float t) {
+    if (t >= 7.6f && t < 7.9f)
+        for (WheelSound& w : in.wheels) w.grounded = false;
+    in.bottom_out_from = 1;
+    in.bottom_out_full = 2;
+    in.bottom_out_total = t >= 8.5f ? 1.8f : 0.0f;
+    if (t >= kStreetFrom && t < kStreetTo) in.position = in.ear = {(t - kStreetFrom) * in.speed - 30, kStreetY, 0};
+    in.tunnel = {t >= 13.5f && t < 15.5f, true, 0.3f};
+}
+
+std::vector<SoundSphere> street() {
+    using Kind = SoundSphere::Kind;
+    return {{Kind::LampPost, 3, {0, kStreetY + 8, 0}, 12},
+            {Kind::Pillar, 3, {0, kStreetY - 8, 0}, 12},
+            {Kind::Intersection, 3, {0, kStreetY, 0}, 22}};
+}
+
 // Engine speed and throttle, closed at high speed from 13 s on; a grate at 12 s; a car that comes towards the player.
 RaceSoundInput script(int frame) {
     const float t = float(frame) * kDt;
@@ -68,9 +89,12 @@ RaceSoundInput script(int frame) {
     for (size_t k = 0; k < in.wheels.size(); ++k) {
         in.wheels[k].grounded = true;
         in.wheels[k].left = k % 2 == 0;
+        in.wheels[k].front = k < 2;
+        in.wheels[k].compression = 0.8f;
         in.wheels[k].surface = t >= 12 && t < 13 ? 11 : 1;
     }
     script_driving(in, frame, t);
+    script_places(in, t);
     in.throttle = t < 3 || t >= 13 ? 0.0f : 1.0f;
     in.load = in.throttle * 100;
     if (t < 3)
@@ -92,6 +116,8 @@ struct Mix {
     std::vector<Played> played;
     int missing = 0;  // samples that are not in their bank
     int city_group = -1;
+    std::vector<float> wind_pan;   // of the left wind, per frame
+    std::vector<bool> reflecting;  // per frame
 };
 
 RaceCarSound car_sound() {
@@ -126,7 +152,8 @@ AmbienceTrack one_part() {
 
 void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, double time) {
     for (const SoundCommand& c : commands) {
-        if (c.op != SoundOp::Shot && c.op != SoundOp::Start) continue;
+        if (c.op == SoundOp::Set && c.channel == LoopChannel::WindLeft) mix.wind_pan.back() = c.pan;
+        if (c.op == SoundOp::Set || c.op == SoundOp::Stop) continue;
         mix.played.push_back({time, c.sample});
         if (!sfx.sample(c.sample)) ++mix.missing;
     }
@@ -135,7 +162,7 @@ void note(Mix& mix, SfxPlayer& sfx, const std::vector<SoundCommand>& commands, d
 Mix play_script(Mixer& mixer, const std::string& game_dir) {
     Mix mix;
     SfxPlayer sfx(mixer, race_sound_paths(game_dir, car_sound()));
-    RaceSounds sounds(turbo_car());
+    RaceSounds sounds(turbo_car(), 1, street());
     EngineSounds engines(mixer, game_dir, {engine_car()});
     Ambience city(mixer, {std::make_shared<StreamBank>(ambience_stereo_path(game_dir)), nullptr},
                   original_ambience_table(), one_part(), 1);
@@ -149,10 +176,13 @@ Mix play_script(Mixer& mixer, const std::string& game_dir) {
         drive.throttle = in.throttle;
         drive.torque = in.load;
         drive.rpm = in.rpm;
+        engine.tunnel = in.tunnel;
         const std::vector<SoundCommand> commands = sounds.update(in, kDt);
+        mix.wind_pan.push_back(0);
         note(mix, sfx, commands, frame / 60.0);
         sfx.execute(commands);
         engines.update(engine, kDt);
+        mix.reflecting.push_back(engines.reflecting());
         city.update(in, kDt);
         mix.pcm.resize(mix.pcm.size() + size_t{2} * kFrame);
         mixer.render(mix.pcm.data() + mix.pcm.size() - size_t{2} * kFrame, kFrame);
@@ -161,7 +191,8 @@ Mix play_script(Mixer& mixer, const std::string& game_dir) {
     return mix;
 }
 
-// Each sound of the road and the traffic, with what sets it off and when that happens.
+// Each sound of the road, the traffic, the car's springs and the places it passes, with what sets it off and when that
+// happens.
 struct Expected {
     const char* name;
     Bank bank;
@@ -177,7 +208,28 @@ constexpr Expected kExpected[] = {
     {"exhaust pop: throttle closed at high engine speed", Bank::Exhaust, 1, 5, 13.2f, 15},
     {"horn: a car comes towards the player", Bank::Street, 6, 7, 16.8f, 17.6f},
     {"rush: a car passes within 5 m", Bank::Street, 1, 3, 17.3f, 17.7f},
+    {"landing: front wheels back on the ground after 0.3 s in the air", Bank::Impact, 13, 13, 7.88f, 7.95f},
+    {"bottoming out: an impulse of the bump stops", Bank::Impact, 1, 3, 8.48f, 8.55f},
+    {"lamp post: the car enters its sphere", Bank::Street, 1, 5, 11.2f, 11.45f},
+    {"pillar: the car enters its sphere", Bank::Street, 9, 9, 11.2f, 11.45f},
+    {"tunnel: the rush on the way in", Bank::Street, 12, 12, 13.48f, 13.55f},
+    {"tunnel: the rush on the way out", Bank::Street, 13, 13, 15.48f, 15.55f},
 };
+
+// Largest change of the side the left wind comes from.
+float wind_moves(const Mix& mix, float from, float to) {
+    const auto first = mix.wind_pan.begin() + static_cast<std::ptrdiff_t>(from * 60);
+    const auto range = std::minmax_element(first, mix.wind_pan.begin() + static_cast<std::ptrdiff_t>(to * 60));
+    return *range.second - *range.first;
+}
+
+// The sounds that start no sample of their own.
+void check_places(const Mix& mix) {
+    check(wind_moves(mix, 10, 10.9f) < 0.001f && wind_moves(mix, 11.2f, 11.7f) > 0.05f,
+          "Mix: wind: at a crossing it stays behind the car, " + str(wind_moves(mix, 11.2f, 11.7f)));
+    const auto on = [&](float t) { return bool(mix.reflecting[static_cast<size_t>(t * 60)]); };
+    check(!on(13.4f) && on(13.6f) && on(15.4f) && !on(15.6f), "Mix: tunnel: the walls reflect the exhaust inside");
+}
 
 void check_triggers(const Mix& mix) {
     for (const Expected& e : kExpected) {
@@ -206,6 +258,7 @@ NFSU_TEST_DATA(audio_race_mix) {
         mixer.set_group_volume(static_cast<SoundGroup>(g), kDefaultGroupVolume);
     Mix mix = play_script(mixer, game_dir);
     check_triggers(mix);
+    check_places(mix);
     check_levels(mix.pcm);
     const size_t played = mix.pcm.size() / 2;
     const std::string dir = path_join(exe_directory(), "../audio");

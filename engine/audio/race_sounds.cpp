@@ -14,9 +14,6 @@ constexpr float kSideGain = 1.21f, kSideMax = 9.0f;
 constexpr float kSkidDelay = 0.15f;
 constexpr float kSkidDeadZone = 2.0f;  // m/s, darunter still (eigener Wert)
 constexpr float kSkidVolume = 0.35f;
-// Fahrtwind: still bis kWindFrom, voll ab kWindFull (eigene Werte).
-constexpr float kWindFrom = 15.0f, kWindFull = 70.0f;
-constexpr float kWindVolume = 0.25f;
 // Stöße (eigene Werte, t*m/s): ab kImpactMin hörbar, ab kImpactMedium und kImpactHeavy die nächste Probe.
 constexpr float kImpactMin = 2.0f, kImpactMedium = 6.0f, kImpactHeavy = 14.0f;
 constexpr float kImpactRepeat = 0.25f;  // s Pause zwischen zwei Stößen
@@ -54,16 +51,22 @@ SoundCommand menu_command(MenuSound sound) {
 std::vector<SampleRef> race_samples() {
     std::vector<SampleRef> all = {menu_sample(MenuSound::Up), menu_sample(MenuSound::Select)};  // Countdown
     // Je Bank die höchste benutzte Platznummer: alle Plätze ab 1.
-    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 1},  {Bank::Impact, 6},
+    const std::pair<Bank, int> used[] = {{Bank::Shift, 2},   {Bank::Skid, 2},    {Bank::Wind, 1},  {Bank::Impact, 13},
                                          {Bank::Scrape, 1},  {Bank::Nitrous, 3}, {Bank::Road, 12}, {Bank::Turbo, 4},
-                                         {Bank::Exhaust, 5}, {Bank::Street, 8}};
+                                         {Bank::Exhaust, 5}, {Bank::Street, 13}};
     for (const auto& [bank, last] : used)
         for (int slot = 1; slot <= last; ++slot) all.push_back({bank, static_cast<uint8_t>(slot)});
     return all;
 }
 
-RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed)
-    : road_(seed), turbo_(car.turbo, car.turbo_peak, seed + 1), pops_(car.engine_level, seed + 2), street_(seed + 3) {}
+RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres)
+    : road_(seed),
+      turbo_(car.turbo, car.turbo_peak, seed + 1),
+      pops_(car.engine_level, seed + 2),
+      street_(seed + 3),
+      suspension_(seed + 4),
+      objects_(spheres, seed + 5),
+      wind_(spheres) {}
 
 void RaceSounds::loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
                       std::vector<SoundCommand>& out) {
@@ -141,6 +144,10 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
         road_.mute(out);
         turbo_.mute(out);
         street_.mute(out);
+        suspension_.mute(out);
+        objects_.mute(out);
+        wind_.mute(out);
+        tunnel_.mute(out);
         return out;
     }
     if (in.countdown > 0) shot(menu_sample(MenuSound::Up), 0.6f, out);  // Annahme, siehe Doku
@@ -160,12 +167,14 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     tyres(in, dt, out);
     collisions(in, dt, out);
 
-    const float wind = std::clamp((in.speed - kWindFrom) / (kWindFull - kWindFrom), 0.0f, 1.0f);
-    loop(LoopChannel::Wind, {Bank::Wind, 1}, kWindVolume * wind, 0.9f + 0.2f * wind, dt, out);
     road_.update(in, out);
     turbo_.update(in, dt, out);
     pops_.update(in, dt, out);
     street_.update(in, dt, out);
+    suspension_.update(in, dt, out);
+    objects_.update(in, dt, out);
+    wind_.update(in, dt, out);
+    tunnel_.update(in, dt, out);
     return out;
 }
 

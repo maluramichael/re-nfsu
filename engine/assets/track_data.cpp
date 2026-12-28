@@ -104,6 +104,11 @@ void read_markers(const ChunkFile& file, const Chunk& c, TrackData& out) {
     }
 }
 
+void read_spheres(const ChunkFile& file, const Chunk& container, TrackData& out) {
+    for (const Chunk& c : file.children(container.payload))
+        if (c.id == kTriggerSpheres) out.sound_spheres = read_sound_spheres(c.aligned_payload(file.bytes(), 16));
+}
+
 void validate(const ChunkFile& file, const TrackData& d) {
     if (d.paths.empty()) throw std::runtime_error(where(file, "keine Route (0x34148)"));
     for (const RoutePath& p : d.paths) {
@@ -170,6 +175,8 @@ TrackData load_track_data(const ChunkFile& trackb) {
             read_route(trackb, c, d);
         else if (c.id == kTrackMarkers)
             read_markers(trackb, c, d);
+        else if (c.id == kTriggerContainer)
+            read_spheres(trackb, c, d);
     }
     validate(trackb, d);
     return d;

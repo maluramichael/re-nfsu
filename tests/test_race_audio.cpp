@@ -275,17 +275,17 @@ NFSU_TEST(audio_race_events) {
     check(count(c, SoundOp::Shot, Bank::Nitrous, 2) == 1 && loop_volume(c, LoopChannel::Nitrous) == 0.0f,
           "Nitro: Endton, Schleife aus");
 
-    const float slow = loop_volume(run(s, rolling(25), 60), LoopChannel::Wind);
-    const float fast = loop_volume(run(s, rolling(65), 60), LoopChannel::Wind);
+    const float slow = loop_volume(run(s, rolling(25), 60), LoopChannel::WindLeft);
+    const float fast = loop_volume(run(s, rolling(65), 60), LoopChannel::WindLeft);
     check(slow > 0 && fast > slow, "Fahrtwind: wächst mit dem Tempo, " + str(slow) + " < " + str(fast));
-    check(loop_volume(run(s, rolling(5), 120), LoopChannel::Wind) == 0.0f, "Fahrtwind: im Schritttempo aus");
+    check(loop_volume(run(s, rolling(5), 120), LoopChannel::WindLeft) == 0.0f, "Fahrtwind: im Schritttempo aus");
 
     run(s, rolling(40), 60);
     in = rolling(40);
     in.paused = true;
     in.go = true;
     c = s.update(in, kDt);
-    check(count(c, SoundOp::Shot, Bank::Common) == 0 && loop_volume(c, LoopChannel::Wind) == 0.0f,
+    check(count(c, SoundOp::Shot, Bank::Common) == 0 && loop_volume(c, LoopChannel::WindLeft) == 0.0f,
           "Pause: Schleifen stumm, keine Einzeltöne");
 }
 
@@ -374,7 +374,7 @@ NFSU_TEST_DATA(audio_race_drive) {
     const std::vector<CarTypeInfo> types = load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     RaceSounds sounds(app::player_sound_car(sim, types));
     const std::vector<bool> large = app::large_traffic(sim, types);
-    const CameraView camera;
+    CameraView camera;
     EngineFrame engines;
     RaceSoundInput in;
     std::vector<SoundCommand> all;
@@ -384,6 +384,9 @@ NFSU_TEST_DATA(audio_race_drive) {
         sim.update(kDt);
         for (const RaceEvent& e : sim.take_events()) app::add_sound_event(in, e);
         app::fill_sound_input(in, sim, sim.take_player_impact());
+        const Vehicle& car = *sim.racer(0).vehicle;
+        camera.target = car.position();
+        camera.eye = car.position() - car.forward() * 6 + Vec3{0, 0, 2};
         app::fill_engine_frame(engines, sim, camera, EngineView::Outside);
         app::fill_sound_scene(in, sim, engines, large);
         for (const SoundCommand& c : sounds.update(in, kDt)) {

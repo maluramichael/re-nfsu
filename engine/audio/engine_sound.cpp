@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "audio/game_sounds.h"
+#include "audio/hearing.h"
 #include "core/log.h"
 
 namespace nfsu::audio {
@@ -43,6 +44,11 @@ constexpr float kSpeedOfSound = 343, kDopplerScale = 1.2f;
 constexpr float kMaxDopplerSpeed = 120;                // own value: a car that is put back on the road jumps
 constexpr int kDetuneStep = 500, kDetuneRange = 2000;  // 0x5234c0
 constexpr float kPanWidth = 0.7f;                      // own value: how far a car at the side leaves the middle
+
+// Reflection in a tunnel (0x52b700, 0x52bc50).
+constexpr float kReflectionFadeMs = 500;
+constexpr int kReflectionPitch = -300;
+constexpr int kReflectionLoad = 1024;  // always under full load
 
 // Own value: our mixer adds up all sounds at their recorded level. As loud as the single loop was before.
 constexpr float kEngineLevel = 0.3f;
@@ -345,13 +351,25 @@ EngineSounds::EngineSounds(Mixer& mixer, const std::string& game_dir, const std:
         }
         cars_.push_back(std::move(car));
     }
+    if (choice.empty()) return;
+    const auto own =
+        loaded.find(exhaust_bank_path(game_dir, std::clamp(choice[0].family, 0, 3), std::clamp(choice[0].level, 0, 3)));
+    if (own != loaded.end() && own->second)
+        reflection_.exhaust.push_back({own->second, PatchState(own->second->patch),
+                                       std::vector<std::shared_ptr<Voice>>(own->second->patch->voice_count())});
 }
 
 EngineSounds::~EngineSounds() {
-    for (const Car& car : cars_)
-        for (const Playing& p : car.banks)
-            for (const std::shared_ptr<Voice>& v : p.loops)
-                if (v) v->stop();
+    for (Car& car : cars_)
+        for (Playing& p : car.banks) end(p);
+    for (Playing& p : reflection_.exhaust) end(p);
+}
+
+void EngineSounds::end(Playing& p) {
+    for (std::shared_ptr<Voice>& v : p.loops) {
+        if (v) v->stop();
+        v.reset();
+    }
 }
 
 void EngineSounds::play(Playing& p, float gain, float pan) {
@@ -398,9 +416,8 @@ EngineSounds::Heard EngineSounds::hear_opponent(Car& car, const EngineCarState& 
     if (car.distance >= 0 && dt > 0) heard.doppler = engine_doppler((apart - car.distance) / dt);
     car.distance = apart;
     // From the view direction, positive to the left.
-    const Vec3 way = state.position - frame.ear;
-    const float angle = std::remainder(std::atan2(way.y, way.x) - std::atan2(frame.look.y, frame.look.x), 2 * kPi);
-    heard.volume = state.audible ? engine_distance_volume(size(way), angle) : 0.0f;
+    const float angle = heard_angle(frame.ear, frame.look, state.position);
+    heard.volume = state.audible ? engine_distance_volume(size(state.position - frame.ear), angle) : 0.0f;
     heard.pan = -std::sin(angle) * kPanWidth;
     return heard;
 }
@@ -425,6 +442,7 @@ void EngineSounds::update(const EngineFrame& frame, float dt) {
     if (frame.paused) {
         for (Car& car : cars_)
             for (Playing& p : car.banks) play(p, 0, 0);
+        for (Playing& p : reflection_.exhaust) play(p, 0, 0);
         return;
     }
     rest_ += dt * 1000.0f;
@@ -442,6 +460,34 @@ void EngineSounds::update(const EngineFrame& frame, float dt) {
             play(p, 1, heard.pan);
         }
     }
+    reflect(frame, ticks, dt);
+}
+
+// Tunnels, 0x52b2d0: the sound comes from behind, between the walls and nearer to the closer one.
+void EngineSounds::reflect(const EngineFrame& frame, int ticks, float dt) {
+    if (cars_.empty() || reflection_.exhaust.empty()) return;
+    const Car& player = cars_.front();
+    const EngineTone& tone = player.sound.tone();
+    Reflection& r = reflection_;
+    r.rpms[r.next] = tone.rpm;
+    r.next = (r.next + 1) % r.rpms.size();
+    Playing& p = r.exhaust.front();
+    if (!frame.tunnel.inside) {
+        if (r.on) end(p);
+        r.on = false;
+        return;
+    }
+    if (!r.on) r.fade.start(0, 1, kReflectionFadeMs);
+    r.on = true;
+    const float fade_in = r.fade.step(dt);
+    const float rpm = (r.rpms[0] + r.rpms[1] + r.rpms[2]) / static_cast<float>(r.rpms.size());
+    const int volume = frame.view == EngineView::Hood ? tone.engine_volume : tone.exhaust_volume;
+    p.state.set(PatchParam::ExhaustRpm, std::clamp(whole(rpm * 0.1024f), 0, 1024));
+    p.state.set(PatchParam::ExhaustLoad, kReflectionLoad);
+    p.state.set(PatchParam::ExhaustVolume, whole(static_cast<float>(volume) * fade_in));
+    p.state.set(PatchParam::Pitch, std::clamp(player.info.pitch + kReflectionPitch, -kPitchRange, kPitchRange));
+    for (int t = 0; t < ticks; ++t) p.state.tick(kTickMs);
+    play(p, 1, std::sin((2 * frame.tunnel.left_share - 1) * kHalfPi) * kPanWidth);
 }
 
 }  // namespace nfsu::audio

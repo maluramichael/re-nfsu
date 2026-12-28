@@ -43,6 +43,7 @@ struct RaceSoundSetup {
     audio::RaceSoundCar player;
     std::vector<audio::EngineCar> engines;  // engine_cars in race_sound_input.h
     audio::AmbienceTrack ambience;
+    std::vector<SoundSphere> spheres;  // sound_spheres in race_sound_input.h
 };
 
 class GameAudio {

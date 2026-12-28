@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "assets/chunk.h"
+#include "assets/sound_spheres.h"
 #include "core/math.h"
 
 namespace nfsu {
@@ -43,6 +44,7 @@ enum ZoneType : int32_t {
     ZoneReset = 2,           // V 0x427ed0: Auto wird zurückgesetzt (z unter z_limit, 0 = immer)
     ZoneResetToTarget = 3,   // V 0x427ed0: Auto wird auf target/direction gesetzt
     ZoneTrafficDensity = 4,  // V 0x59b670, 0x59b6a0: Abstände beim Nachsetzen des Verkehrs
+    ZoneTunnel = 5,          // 0x5383aa, 0x52b2d0: sound of a tunnel
     ZoneStreaming = 10,      // V track.md: Streaming-Grenzen (0x444870)
 };
 
@@ -97,6 +99,7 @@ struct TrackData {
     std::vector<RouteNode> nodes;
     std::vector<TrackZone> zones;
     std::vector<TrackMarker> markers;
+    std::vector<SoundSphere> sound_spheres;
 
     // n-ter Marker mit diesem Namen in Dateireihenfolge (wie TrackMarker_Get 0x43fef0), sonst nullptr.
     const TrackMarker* marker(const std::string& name, int index = 0) const;

@@ -10,10 +10,14 @@
 #include <vector>
 
 #include "audio/exhaust_pops.h"
+#include "audio/passing_objects.h"
 #include "audio/road_noise.h"
 #include "audio/sound_commands.h"
+#include "audio/suspension_sounds.h"
 #include "audio/traffic_sounds.h"
+#include "audio/tunnel_rush.h"
 #include "audio/turbo_sound.h"
+#include "audio/wind_noise.h"
 
 namespace nfsu::audio {
 
@@ -37,7 +41,8 @@ struct RaceSoundCar {
 
 class RaceSounds {
 public:
-    explicit RaceSounds(const RaceSoundCar& car = {}, uint32_t seed = 1);
+    // spheres: what the car passes on this track, in this direction.
+    explicit RaceSounds(const RaceSoundCar& car = {}, uint32_t seed = 1, const std::vector<SoundSphere>& spheres = {});
     // Befehle dieses Bilds, in der Reihenfolge der Ausführung.
     std::vector<SoundCommand> update(const RaceSoundInput& in, float dt);
 
@@ -65,6 +70,10 @@ private:
     TurboSound turbo_;
     ExhaustPops pops_;
     TrafficSounds street_;
+    SuspensionSounds suspension_;
+    PassingObjects objects_;
+    WindNoise wind_;
+    TunnelRush tunnel_;
 };
 
 }  // namespace nfsu::audio

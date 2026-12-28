@@ -173,7 +173,7 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 |---|---|---|
 | Menü | FE_COMMON, Probe 0 hoch, 1 runter, 2 links, 3 rechts, 4 Auswahl, 5 zurück, 10 Meldungsfenster (`FEScreenSound_MapEventDefault` 0x4ccd20, `PlayUISoundFX` 0x51c770, Ereignisnamen `FE_SOUND_*` 0x6f8a48); Probe k auf Platz k + 1 (Probenliste) | Lautstärke 0.8; Bildschirme mit eigener Tonzeile (Garage, Karte) klingen wie die übrigen |
 | Reifen | Bänke `SKID_PAV` und `SKIDS_DRIFT`, je Reifenstufe, ab Stufe 2 die "2" (Namenstabelle 0x6f7f88); Verstärkung und Obergrenze des Schlupfs längs 1.81/11, quer 1.21/9, Anlaufzeit 0,15 s (`GenerateSkidNoise` 0x52d010); Beläge 8 und 9 sind Feldweg (Partikel `XETT_DIRTRD_DR` in der Tabelle 0x6ef2f0) | die Driftbänke gehören zum Driftrennen; Platz 1 quer, 2 längs; Totzone 2 m/s; Lautstärke wächst mit der Wurzel; auf Feldweg still |
-| Fahrtwind | Bank `WIND_00` | Platz 1; ab 15 m/s, voll bei 70 m/s; das Original rechnet Vorbeifahrgeräusche an Objekten (0x535710), die fehlen |
+| Fahrtwind | Bank `WIND_00` | Platz 1 auf beiden Seiten, siehe [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind) |
 | Stöße | Bank `IMPACT` mit den Klassen `IMPACT_WORLD` und `IMPACT_SMOKABLE` und zwei Probenlisten (1..29, 30..42) | die erste Liste gehört zur Welt; Wand Platz 1..3, Auto 4..6 nach Stärke 6 und 14 t*m/s, Schwelle 2, Pause 0,25 s |
 | Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s |
 | Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0) | Platz 1 Schleife, 3 Zünden, 2 Ende |
@@ -270,6 +270,37 @@ Assumptions:
 - The horn uses the reach and Doppler effect of the opponents' engines, the passing sound keeps the direction it started with.
 - Own values: width of the road noise left and right, silence below 0.5 m/s.
 
+## Springs, tunnels, passing objects, wind
+
+NFS-6493. Addresses are from Speed.exe 1.4 (US). They sound for the player's car only and take the same way as the sounds above. The random numbers come from `audio/sound_random.h` as well.
+
+| Sound | Bank and places | Trigger | Address | Code |
+|---|---|---|---|---|
+| Landing | `IMPACT` 13 | both front wheels are back on the ground after more than 0.1 s with all four in the air. Volume 40 to 100 % by how far the front springs are pressed | 0x526db0, 0x526b50, ramp 0x7058f0 | `suspension_sounds.*` |
+| Bottoming out | `IMPACT` 1 to 3 at random | three or four wheels on the ground and the impulse of the bump stops in this frame is above the lower limit of the surface (row 4 of the surface effects). Full volume at the upper limit | 0x428bde, 0x526c70 | `suspension_sounds.*` |
+| Tunnel, reflection | the player's `EXH` bank a second time | the car is in a zone of type 5 (not on a road above it). Rises within 0.5 s, ends at once outside. Engine speed is the mean of three frames, always under full load, pitch 300 lower. It comes from behind and from the side of the nearer wall | 0x52b2d0, 0x52b500, 0x52b690, 0x52bc50, walls 0x443e00 | `tunnel.*`, `EngineSounds::reflect` |
+| Tunnel, rush along the walls | `ENV_COMMON` 12 on the way in, 13 on the way out | crossing the mouth of a tunnel with mark 1 (zone +0x7c) at 45 mph or more and not sliding (cosine 0.8). Slower or sliding, it fades | 0x52b760, 0x52b8c0, 0x52bb90, 0x52ba50 | `tunnel_rush.*` |
+| Lamp post | `ENV_COMMON` 1 to 5 at random | the car enters the sphere of a lamp post faster than 18 m/s. Louder up to 40 m/s, pitch by speed, the side follows the post | 0x4281e0, 0x526320, 0x534df0, 0x534c50 | `passing_objects.*` |
+| Pillar | `ENV_COMMON` 9 | the same with the sphere of a pillar | 0x535190 | `passing_objects.*` |
+| Wind | `WIND_00` 1, two loops | always: one point left and one right of the car. With speed they come closer (65 to 14 m) and move from ahead to the side. Outside the hood view a third as loud | 0x535710, 0x535c90 | `wind_noise.*` |
+| Wind at a crossing | the same loops | the car enters the sphere of a crossing (radius above 14 m) at 18.8 m/s or more: the two points stay behind while the car drives on, then return to it | 0x535e90 | `wind_noise.*` |
+
+The lamp posts, pillars and crossings are places in the track file: chunk 0x36003 inside 0x80036000 of `TRACKB<id>.lzc`, rows of 32 bytes from the next 16 byte border on, kind 0x10007 (`assets/sound_spheres.*`). Track 1001 has 266 lamp posts, 17 pillars and 70 crossings. Two samples of one kind can sound at once, and a post does not sound again until another one took its voice.
+
+Tunnel zones without the mark, such as those of track 1001, only reflect. With two players in split screen there are no tunnel sounds (0x52b2d0).
+
+Assumptions:
+
+- Index k of a class is place k + 1 of its bank, as for the other sounds.
+- The strength of a landing or a hit on the bump stops is used as volume. The original passes it to the module of the bank, which is not read yet.
+- The wind plays place 1 on both sides. The module of `WIND_00` picks among three samples by speed, with a node (12) that is not read yet.
+- Left and right of the reflection: louder towards the nearer wall. Only the angle was read, not the sign.
+- In the original the reflection's volume is taken from one of two fields by camera view; that they are engine (hood view) and exhaust (outside) is likely, not proven.
+- The points of the wind at a crossing move by one millisecond's step per frame in the original. Here this is a fixed share for 60 frames per second.
+- Own values: level of the wind (0.6), of landing and bottoming out (0.7), next to the engines and hits of our mixer.
+
+Tests (`tests/test_place_sounds.cpp`): `audio_landing`, `audio_bottom_out`, `audio_tunnel_place`, `audio_tunnel_rush`, `audio_tunnel_reflection` (real bank, mixed offline), `audio_passing_objects`, `audio_wind_noise`, `audio_places_paused`, `audio_places_on_track`, `audio_places_from_race`. `audio_race_mix` names each of these sounds with its trigger.
+
 ## Ambience
 
 The background of the city: a stereo stream that belongs to the part of the city, and single noises at a place. `audio/ambience.*`, streams from `STRM_AMB_Stereo_MB.ast` and `STRM_AMB_MonoPoint_MB.ast`.
@@ -322,7 +353,7 @@ Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_origin
 ## Offene Punkte
 
 - Angehört hat noch niemand etwas davon; die Annahmen oben sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
-- Nicht gebaut: Aufsetzen und Landen (0x526b50, 0x526c70, 0x526db0), Tunnelhall und Rauschen an Tunnelwänden (0x52b2d0 bis 0x52ba50), Vorbeifahrgeräusche an Objekten (0x535710), eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
+- Nicht gebaut: eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.

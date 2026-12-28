@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/tunnel.h"
 #include "core/math.h"
 
 namespace nfsu::audio {
@@ -19,21 +20,40 @@ struct SampleRef {
     uint8_t slot = 1;  // Platz in der BNKl-Bank, ab 1
 };
 
-// Eine Schleife je Kanal.
-enum class LoopChannel : uint8_t { SkidSide, SkidSpin, Wind, Scrape, Nitrous, RoadLeft, RoadRight, Turbo, Horn };
-constexpr int kLoopChannels = 9;
+// One voice per channel: a loop, or a sample that is steered while it plays (SoundOp::Once).
+enum class LoopChannel : uint8_t {
+    SkidSide,
+    SkidSpin,
+    WindLeft,
+    WindRight,
+    Scrape,
+    Nitrous,
+    RoadLeft,
+    RoadRight,
+    Turbo,
+    Horn,
+    Landing,
+    BottomOut,
+    Tunnel,
+    Lamp1,
+    Lamp2,
+    Pillar1,
+    Pillar2,
+};
+constexpr int kLoopChannels = 17;
 
 enum class SoundOp : uint8_t {
-    Shot,   // sample einmal abspielen
-    Start,  // sample als Schleife auf channel
-    Set,    // Lautstärke und Tonhöhe der Schleife auf channel
-    Stop,   // Schleife auf channel beenden
+    Shot,   // play sample once, without a channel
+    Once,   // play sample once on channel
+    Start,  // sample as a loop on channel
+    Set,    // volume, pitch and side of what plays on channel
+    Stop,   // end what plays on channel
 };
 
 struct SoundCommand {
     SoundOp op = SoundOp::Shot;
     LoopChannel channel = LoopChannel::SkidSide;  // nicht bei Shot
-    SampleRef sample;                             // nur Shot und Start
+    SampleRef sample;                             // only Shot, Once and Start
     float volume = 0;
     float pitch = 1;
     float pan = 0;  // -1 left .. 1 right
@@ -43,9 +63,10 @@ struct WheelSound {
     bool grounded = false;
     bool left = false;
     bool front = false;
-    int surface = 0;      // Belag; 8 und 9 sind Feldweg (Partikel XETT_DIRTRD_DR in der Belagtabelle 0x6ef2f0)
-    float slip_long = 0;  // r * omega - v längs, m/s
-    float slip_side = 0;  // Quergeschwindigkeit am Rad, m/s
+    int surface = 0;        // Belag; 8 und 9 sind Feldweg (Partikel XETT_DIRTRD_DR in der Belagtabelle 0x6ef2f0)
+    float slip_long = 0;    // r * omega - v längs, m/s
+    float slip_side = 0;    // Quergeschwindigkeit am Rad, m/s
+    float compression = 0;  // of the spring, share of its way, 0..1
 };
 
 // A traffic car as the player hears it.
@@ -64,7 +85,11 @@ struct RaceSoundInput {
     float wall_impact = 0;  // größter Stoß gegen eine Wand (Vehicle::resolve_contact), t*m/s
     bool wall_contact = false;
     float car_impact = 0;  // größter Stoß gegen ein Auto (Vehicle::collide)
-    int countdown = 0;     // 3, 2, 1 in dem Bild, in dem die Zahl erscheint
+    // Impulses of the bump stops since the start (Vehicle::bottom_out_total), and from which impulse per frame the
+    // ground under the car is heard and when it is at its loudest.
+    float bottom_out_total = 0;
+    float bottom_out_from = 0, bottom_out_full = 0;
+    int countdown = 0;  // 3, 2, 1 in dem Bild, in dem die Zahl erscheint
     bool go = false;
     bool paused = false;
     // Engine of the player's car.
@@ -75,7 +100,8 @@ struct RaceSoundInput {
     // Where the player is and what drives around them.
     bool hood = false;  // hood camera
     Vec3 position, velocity, forward{1, 0, 0};
-    Vec3 ear, look{1, 0, 0};         // camera and its direction
+    Vec3 ear, look{1, 0, 0};  // camera and its direction
+    TunnelPlace tunnel;
     std::vector<StreetCar> traffic;  // the same car keeps its place, one out of sight is far away
 };
 

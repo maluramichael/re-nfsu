@@ -1,6 +1,7 @@
 #pragma once
-// One looped voice as commands for SfxPlayer: starts when it becomes audible, starts anew when the sample changes and
-// ends at silence. The caller owns the volume curve.
+// Voices of the race sounds that a class steers while they play, as commands.
+// SoundLoop: one looped voice as commands for SfxPlayer: starts when it becomes audible, starts anew when the sample
+// changes and ends at silence. The caller owns the volume curve.
 #include <vector>
 
 #include "audio/sound_commands.h"
@@ -27,6 +28,23 @@ private:
     LoopChannel channel_;
     SampleRef sample_;
     bool on_ = false;
+};
+
+// One sample that is played once and can still be moved and turned down while it sounds. A new one replaces it.
+class HeldShot {
+public:
+    explicit HeldShot(LoopChannel channel) : channel_(channel) {}
+
+    void play(const LoopTone& tone, std::vector<SoundCommand>& out);
+    void set(float volume, float pan, float dt, std::vector<SoundCommand>& out);
+    void hold(float dt, std::vector<SoundCommand>& out) { set(tone_.volume, tone_.pan, dt, out); }
+    // Pause: silent, but the sample runs on.
+    void mute(std::vector<SoundCommand>& out) const;
+
+private:
+    LoopChannel channel_;
+    LoopTone tone_;
+    float rest_ = 0;  // s in which it may still sound
 };
 
 }  // namespace nfsu::audio

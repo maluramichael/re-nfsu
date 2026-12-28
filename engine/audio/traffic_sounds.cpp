@@ -4,12 +4,12 @@
 #include <cmath>
 
 #include "audio/engine_sound.h"
+#include "audio/hearing.h"
 
 namespace nfsu::audio {
 namespace {
 
 constexpr float kFullVolume = 32767;
-constexpr float kPi = 3.14159265f;
 constexpr float kPause = 3;  // s, 0x6cc7ac
 
 // Rush (0x525480).
@@ -39,12 +39,6 @@ float meters(const Vec3& a, const Vec3& b) {
     return std::sqrt(dot(d, d));
 }
 
-// Angle from the view direction, positive to the left.
-float heard_angle(const RaceSoundInput& in, const Vec3& from) {
-    const Vec3 way = from - in.ear;
-    return std::remainder(std::atan2(way.y, way.x) - std::atan2(in.look.y, in.look.x), 2 * kPi);
-}
-
 // The car comes towards the player and has them in front of it.
 bool sees_player(const StreetCar& car, const RaceSoundInput& in) {
     const Vec3 heading = unit(car.velocity);
@@ -65,7 +59,7 @@ void TrafficSounds::rush(size_t i, const RaceSoundInput& in, std::vector<SoundCo
                    {Bank::Street, slot},
                    (kRushVolume + (kRushLoud - kRushVolume) * t) / kFullVolume,
                    kRushPitch + (kRushHigh - kRushPitch) * t,
-                   -std::sin(heard_angle(in, car.position))});
+                   -std::sin(heard_angle(in.ear, in.look, car.position))});
     cars_[i].quiet_until = clock_ + kPause;
 }
 
@@ -90,7 +84,7 @@ void TrafficSounds::sound_horn(const RaceSoundInput& in, float dt, std::vector<S
     LoopTone tone;
     if (horn_for_ > 0 && horn_car_ < in.traffic.size()) {
         const Vec3 at = in.traffic[horn_car_].position;
-        const float distance = meters(at, in.ear), angle = heard_angle(in, at);
+        const float distance = meters(at, in.ear), angle = heard_angle(in.ear, in.look, at);
         tone.sample = {Bank::Street, horn_slot_};
         tone.volume = kHornVolume / kFullVolume * engine_distance_volume(distance, angle) *
                       (std::min)(1.0f, horn_for_ / kHornFade);
