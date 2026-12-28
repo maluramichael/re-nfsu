@@ -155,14 +155,16 @@ void Ambience::enter(CityPart part) {
     noise_.group = found->second.group[k];
     noise_.place = found->second.place[k];
     const int stream = noise_.group * table_.noise_size + noises_.pick(noise_.group, table_.noise_size);
-    noise_.voice = mixer_.play(std::make_unique<StreamSource>(banks_.mono, static_cast<size_t>(stream), false), 0.0f);
+    noise_.voice = mixer_.play(std::make_unique<StreamSource>(banks_.mono, static_cast<size_t>(stream), false), 0.0f,
+                               SoundGroup::Effects, SoundClass::CityNoise);
 }
 
 void Ambience::start(Background& b, int group) {
     const auto g = static_cast<size_t>(group);
     const int first = std::accumulate(table_.sizes.begin(), table_.sizes.begin() + group, 0);
     const int stream = first + streams_.pick(group, table_.sizes[g]);
-    b.voice = mixer_.play(std::make_unique<StreamSource>(banks_.stereo, static_cast<size_t>(stream), false), 0.0f);
+    b.voice = mixer_.play(std::make_unique<StreamSource>(banks_.stereo, static_cast<size_t>(stream), false), 0.0f,
+                          SoundGroup::Effects, SoundClass::City);
     b.group = group;
 }
 

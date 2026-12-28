@@ -18,7 +18,6 @@ constexpr float kFirstAngle = 1280 / 65536.f * kTurn;               // from stra
 constexpr float kAngleRange = 19200 / 65536.f * kTurn;              // 0x6ccbf0
 constexpr float kNear = 1, kReach = 65;                             // m, preset 0x6f4c70
 constexpr float kOutside = 11000 / 32767.f;                         // not from the hood camera, 0x535d8c
-constexpr float kLevel = 0.6f;                                      // own value, next to the engines of our mixer
 
 constexpr float kSpeedParam = 1040;  // at full speed, 0x6ccbf4
 constexpr float kAzimuthTurn = 65536;
@@ -125,7 +124,7 @@ void WindNoise::blow(PatchState& rules, const RaceSoundInput& in, float dt, std:
         const PatchVoice& v = rules.voices()[i];
         LoopTone tone;
         tone.sample = {Bank::Wind, static_cast<uint8_t>(v.slot)};
-        tone.volume = v.on ? kLevel * static_cast<float>(v.volume) / static_cast<float>(kPatchFullVolume) : 0.0f;
+        tone.volume = v.on ? static_cast<float>(v.volume) / static_cast<float>(kPatchFullVolume) : 0.0f;
         tone.pitch = static_cast<float>(v.pitch) / static_cast<float>(kPatchPitchUnit);
         tone.pan = std::sin(static_cast<float>(v.azimuth) / kAzimuthTurn * kTurn);
         loops_[i].set(tone, out);

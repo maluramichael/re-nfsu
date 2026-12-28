@@ -52,7 +52,7 @@ bool MusicPlayer::start(int song) {
     try {
         std::unique_ptr<PcmSource> source = factory_(song);
         if (!source) return false;
-        voice_ = mixer_.play(std::move(source), volume_, SoundGroup::Music);
+        voice_ = mixer_.play(std::move(source), volume_, SoundGroup::Music, SoundClass::Music);
         song_ = song;
         const char* const place = context_ == MusicContext::Menu ? "Menü" : "Rennen";
         if (playlist_.list().own)

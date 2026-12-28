@@ -42,6 +42,7 @@ struct RaceSoundCar {
     int engine_level = 0;  // engine upgrade 0..3
     float turbo_peak = 0;  // highest value of the turbo curve, 0 = no turbo
     TurboSoundInfo turbo;
+    int nitrous_volume = 0x7fff;  // EngineSoundInfo::nitrous_volume
 };
 
 // The programs of the banks that decide how a sound is mixed (load_race_sound_rules in game_sounds.h). Without its
@@ -76,6 +77,7 @@ private:
     bool first_ = true;
     bool shifting_ = false;
     bool nitrous_ = false;
+    float nitrous_volume_ = 1;
     float side_for_ = 0;  // Sekunden Querschlupf am Stück
     float spin_for_ = 0;
     float wall_hold_ = 0;  // Rest, in dem die Wandberührung noch gilt

@@ -12,6 +12,7 @@
 
 #include "audio/lock.h"
 #include "audio/sound_bank.h"
+#include "audio/sound_class.h"
 #include "audio/stream_bank.h"
 
 namespace nfsu::audio {
@@ -65,28 +66,26 @@ enum class SoundGroup { Music = 0, Effects = 1, Engine = 2, Speech = 3, Tire = 4
 constexpr int kSoundGroups = 5;
 constexpr float kDefaultGroupVolume = 0.9f;  // 0x4aa21e: mov eax, 0x3f666666
 
-// Level of the whole mix, below the player's volumes: headroom for many sounds at once. The original scales each class
-// of sounds by a level of its race state before it sums, 0x3fe6 of 0x7fff where a state names none (0x536d00,
-// 0x536c20), and cuts the sum off at full scale as Mixer::render does (0x65b3f0). One factor for all sounds, music and
-// movies too, keeps their ratios.
-constexpr float kMixLevel = 0x3fe6 / 32767.0f;
-
 // Volumes above the voice's own one. The mixer applies master to the sum, a voice needs it only for mixed_peak().
 struct MixGain {
-    float group = 1.0f;
+    float voice = 1.0f;  // of its group and its class
     float master = 1.0f;
 };
 
 // Eine laufende Stimme. Einstellungen dürfen aus jedem Faden gesetzt werden.
 class Voice {
 public:
-    explicit Voice(std::unique_ptr<PcmSource> source, SoundGroup group = SoundGroup::Effects);
+    explicit Voice(std::unique_ptr<PcmSource> source, SoundGroup group = SoundGroup::Effects,
+                   SoundClass sound_class = SoundClass::Unmixed);
 
     SoundGroup group() const { return group_; }
+    SoundClass sound_class() const { return class_; }
 
     void set_volume(float v) { volume_ = v; }  // 0..1 (auch darüber, wird am Ende begrenzt)
-    void set_pan(float p) { pan_ = p; }        // -1 links .. 0 Mitte .. 1 rechts
-    void set_pitch(float p) { pitch_ = p; }    // 1 = Originaltonhöhe, 2 = Oktave höher
+    // -1 left .. 0 middle .. 1 right. A mono sound keeps its power on the way: 0.707 on each side in the middle, as the
+    // two speakers of the original (cosine and sine, 0x653333).
+    void set_pan(float p) { pan_ = p; }
+    void set_pitch(float p) { pitch_ = p; }  // 1 = Originaltonhöhe, 2 = Oktave höher
     void stop() { stop_ = true; }
     bool finished() const { return finished_; }
     // Sekunden der Quelle, die schon in den Mischer gegangen sind (läuft dem Lautsprecher um den Puffer voraus).
@@ -104,6 +103,7 @@ private:
 
     std::unique_ptr<PcmSource> source_;
     SoundGroup group_;
+    SoundClass class_;
     std::vector<int16_t> input_;
     size_t input_len_ = 0;
     size_t input_pos_ = 0;
@@ -131,13 +131,17 @@ public:
 
     // Startet eine Stimme. Der Rückgabewert steuert sie; der Mischer gibt sie frei, wenn sie endet.
     std::shared_ptr<Voice> play(std::unique_ptr<PcmSource> source, float volume = 1.0f,
-                                SoundGroup group = SoundGroup::Effects);
+                                SoundGroup group = SoundGroup::Effects, SoundClass sound_class = SoundClass::Unmixed);
     void stop_all();
     size_t voice_count();
     void set_master_volume(float v) { master_ = v; }
     // Wirkt sofort auf alle Stimmen der Gruppe, auch auf laufende. Anfangs 1 (die App setzt ihre Werte).
     void set_group_volume(SoundGroup g, float v) { groups_[static_cast<int>(g)] = v; }
     float group_volume(SoundGroup g) const { return groups_[static_cast<int>(g)]; }
+    // Level of a class, set by RaceMix during a race, else 1. The original has no limiter behind it either and cuts the
+    // sum off at full scale (0x65b3f0).
+    void set_class_level(SoundClass c, float level) { classes_[static_cast<int>(c)] = level; }
+    void reset_class_levels();
 
     // Mischt `frames` Zeitpunkte 16-Bit-Stereo (verschränkt) nach out.
     void render(int16_t* out, size_t frames);
@@ -148,6 +152,7 @@ private:
     uint32_t rate_;
     std::atomic<float> master_{1.0f};
     std::atomic<float> groups_[kSoundGroups];
+    std::atomic<float> classes_[kSoundClasses];
     CriticalSection lock_;
     std::vector<std::shared_ptr<Voice>> voices_;
     std::vector<float> mix_;

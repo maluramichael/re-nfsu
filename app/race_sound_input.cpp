@@ -126,8 +126,10 @@ audio::RaceSoundCar player_sound_car(const RaceSimulation& sim, const std::vecto
     audio::RaceSoundCar car;
     car.engine_level = std::clamp(player.upgrades.level[kEnginePath], 0, 3);
     car.turbo_peak = *std::max_element(turbo.begin(), turbo.end());
-    if (const CarTypeInfo* type = find_type(types, player.car))
+    if (const CarTypeInfo* type = find_type(types, player.car)) {
         car.turbo = type->turbo_sound[static_cast<size_t>(std::clamp(player.upgrades.level[kTurboPath], 0, 3))];
+        car.nitrous_volume = type->engine_sound[static_cast<size_t>(car.engine_level)].nitrous_volume;
+    }
     return car;
 }
 
@@ -151,6 +153,7 @@ void fill_sound_scene(audio::RaceSoundInput& in, const RaceSimulation& sim, cons
     in.rpm_share = std::clamp((player.rpm() - e.idle_rpm) / (std::max)(1.0f, e.max_rpm - e.idle_rpm), 0.0f, 1.0f);
     in.throttle = drive.throttle;
     in.load = drive.torque;
+    in.gear = drive.gear;
     in.hood = engines.view == audio::EngineView::Hood;
     in.position = player.position();
     in.velocity = player.velocity();

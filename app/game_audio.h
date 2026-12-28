@@ -16,6 +16,7 @@
 #include "audio/music_player.h"
 #include "audio/own_music.h"
 #include "audio/playlist.h"
+#include "audio/race_mix.h"
 #include "audio/race_sounds.h"
 #include "audio/sfx_player.h"
 #include "audio/speech.h"
@@ -43,7 +44,8 @@ struct RaceSoundSetup {
     audio::RaceSoundCar player;
     std::vector<audio::EngineCar> engines;  // engine_cars in race_sound_input.h
     audio::AmbienceTrack ambience;
-    std::vector<SoundSphere> spheres;  // sound_spheres in race_sound_input.h
+    std::vector<SoundSphere> spheres;             // sound_spheres in race_sound_input.h
+    audio::MixState mix = audio::MixState::Road;  // Drift, Drag or Road
 };
 
 class GameAudio {
@@ -114,7 +116,8 @@ private:
     std::unique_ptr<audio::SpeechPlayer> speech_;
     std::shared_ptr<audio::Voice> movie_;  // speech waits for the film to end
     audio::RaceSounds race_sounds_;
-    float master_ = audio::kDefaultGroupVolume;  // the player's, without audio::kMixLevel
+    audio::RaceMix race_mix_;
+    float master_ = audio::kDefaultGroupVolume;  // the player's
     float volumes_[audio::kSoundGroups] = {audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
                                            audio::kDefaultGroupVolume, audio::kDefaultGroupVolume,
                                            audio::kDefaultGroupVolume};

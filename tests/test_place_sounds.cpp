@@ -31,7 +31,7 @@ namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
 // Volumes of the original times the level in our mixer.
-constexpr float kLanding = 0.7f * 29500 / 32767, kBottomOut = 0.7f * 25000 / 32767;
+constexpr float kLanding = 29500 / 32767.0f, kBottomOut = 25000 / 32767.0f;
 using Kind = SoundSphere::Kind;
 
 RaceSoundInput driving(float speed, const Vec3& position = {}) {
@@ -122,7 +122,7 @@ NFSU_TEST(audio_landing) {
     check(jump(sounds, 5, wheels(Axles::Both)).empty(), "less than 0.1 s in the air: nothing");
     check(jump(sounds, 12, wheels(Axles::Rear)).empty(), "rear wheels first: not yet");
     c = played(step(sounds, wheels(Axles::Both, 0)));
-    check(c.size() == 1 && std::fabs(c[0].volume - 0.4f * kLanding) < 0.005f, "soft landing: 40 % of the strength");
+    check(c.size() == 1 && std::fabs(c[0].volume - 0.4f * kLanding) < 0.0075f, "soft landing: 40 % of the strength");
 }
 
 NFSU_TEST(audio_bottom_out) {

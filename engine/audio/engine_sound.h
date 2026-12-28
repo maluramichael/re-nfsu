@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "assets/car_parts.h"
+#include "audio/glide.h"
 #include "audio/mixer.h"
 #include "audio/sound_patch.h"
 #include "audio/tunnel.h"
@@ -32,22 +33,6 @@ struct EngineTone {
     float load = 0;          // 0..100
     int engine_volume = 0;   // 0..0x7fff
     int exhaust_volume = 0;  // 0..0x7fff
-};
-
-// A value that moves over time (Speed.exe 1.4 0x5326f0).
-class Glide {
-public:
-    enum class Shape { Linear, SlowStart, SlowEnd };
-    void start(float from, float to, float ms, Shape shape = Shape::Linear);
-    void aim(float to) { to_ = to; }
-    float step(float dt);
-    float value() const { return value_; }
-    bool done() const { return done_; }
-
-private:
-    float from_ = 0, to_ = 0, seconds_ = 0.01f, time_ = 0, value_ = 0;
-    Shape shape_ = Shape::Linear;
-    bool done_ = true;
 };
 
 class EngineSound {
@@ -182,7 +167,8 @@ private:
     static Heard hear_player(const Car& car, const EngineFrame& frame);
     static Heard hear_opponent(Car& car, const EngineCarState& state, const EngineFrame& frame, float dt);
     static void set_params(Car& car, const Heard& heard);
-    void play(Playing& p, float gain, float pan);
+    void play(Playing& p, SoundClass sound_class, float pan);
+    static void mute(Playing& p);
     void reflect(const EngineFrame& frame, int ticks, float dt);
     static void end(Playing& p);
 

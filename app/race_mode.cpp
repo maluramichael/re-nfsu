@@ -202,6 +202,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     RaceSoundSetup sounds;
     sounds.car = {catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
                   setup.mode == DriveMode::Drift,        parts.level[3]};
+    if (setup.mode == DriveMode::Drift) sounds.mix = audio::MixState::Drift;
+    if (setup.mode == DriveMode::Drag) sounds.mix = audio::MixState::Drag;
     sounds.player = player_sound_car(*sim_, catalog.cars());
     sounds.engines = engine_cars(*sim_, catalog.cars());
     sounds.ambience = audio::ambience_track(track_id_, city_->stream(), sim_->track().zones);

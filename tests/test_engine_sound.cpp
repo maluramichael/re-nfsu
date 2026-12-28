@@ -12,6 +12,7 @@
 #include "audio/engine_sound.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
+#include "audio/race_mix.h"
 #include "audio/sound_patch.h"
 #include "audio/wav.h"
 #include "check.h"
@@ -299,6 +300,7 @@ NFSU_TEST_DATA(audio_engine_run_up) {
     const CarCatalog catalog(game_dir);
     Mixer mixer(44100);
     mixer.set_group_volume(SoundGroup::Engine, kDefaultGroupVolume);
+    RaceMix().apply(mixer);
     std::vector<int16_t> pcm;
     std::vector<float> rpm;
     int top_gear = 0;
@@ -351,7 +353,8 @@ NFSU_TEST_DATA(audio_engine_opponents) {
     RaceSimulation sim(game_dir, setup);
     const CarCatalog catalog(game_dir);
     const std::vector<EngineCar> cars = app::engine_cars(sim, catalog.cars());
-    check(cars.size() == 4 && cars[1].info.engine_volume > 0, "opponents: every car has its record");
+    check(cars.size() == 4 && cars[1].info.engine_volume > 0 && cars[1].info.nitrous_volume > 0,
+          "opponents: every car has its record");
     Mixer mixer(44100);
     EngineSounds engines(mixer, game_dir, cars);
     EngineFrame frame;

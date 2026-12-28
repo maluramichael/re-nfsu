@@ -47,9 +47,6 @@ constexpr float kReflectionFadeMs = 500;
 constexpr int kReflectionPitch = -300;
 constexpr int kReflectionLoad = 1024;  // always under full load
 
-// Own value: our mixer adds up all sounds at their recorded level. As loud as the single loop was before.
-constexpr float kEngineLevel = 0.3f;
-
 // Falls from 1 to 0 like a cosine, i out of 512 (table 0x6f7220).
 float fade(int i) {
     return std::cos(float(std::clamp(i, 0, 511)) / 512.0f * kHalfPi);
@@ -64,30 +61,6 @@ int whole(float v) {
 }
 
 }  // namespace
-
-// --- Glide -----------------------------------------------------------------------------------
-
-void Glide::start(float from, float to, float ms, Shape shape) {
-    from_ = value_ = from;
-    to_ = to;
-    seconds_ = ms > 0 ? ms * 0.001f : 0.01f;
-    time_ = 0;
-    shape_ = shape;
-    done_ = false;
-}
-
-float Glide::step(float dt) {
-    if (done_) return value_;
-    time_ += dt;
-    if (time_ > seconds_) {
-        done_ = true;
-        return value_ = to_;
-    }
-    float t = time_ / seconds_;
-    if (shape_ == Shape::SlowStart) t = t * t;
-    if (shape_ == Shape::SlowEnd) t = 1 - (1 - t) * (1 - t);
-    return value_ = from_ + (to_ - from_) * t;
-}
 
 // --- One car ---------------------------------------------------------------------------------
 
@@ -359,7 +332,13 @@ void EngineSounds::end(Playing& p) {
     }
 }
 
-void EngineSounds::play(Playing& p, float gain, float pan) {
+// Pause: silent, but the loops run on.
+void EngineSounds::mute(Playing& p) {
+    for (const std::shared_ptr<Voice>& loop : p.loops)
+        if (loop) loop->set_volume(0);
+}
+
+void EngineSounds::play(Playing& p, SoundClass sound_class, float pan) {
     const std::vector<PatchVoice>& voices = p.state.voices();
     for (size_t i = 0; i < voices.size(); ++i) {
         const PatchVoice& want = voices[i];
@@ -369,11 +348,12 @@ void EngineSounds::play(Playing& p, float gain, float pan) {
             loop.reset();
             continue;
         }
-        const float volume = gain * kEngineLevel * float(want.volume) / float(kPatchFullVolume);
+        const float volume = float(want.volume) / float(kPatchFullVolume);
         if (!loop) {
             const size_t slot = size_t(want.slot);
             if (slot >= p.bank->samples.size() || !p.bank->samples[slot]) continue;
-            loop = mixer_.play(std::make_unique<SampleSource>(p.bank->samples[slot], true), volume, SoundGroup::Engine);
+            loop = mixer_.play(std::make_unique<SampleSource>(p.bank->samples[slot], true), volume, SoundGroup::Engine,
+                               sound_class);
         }
         loop->set_volume(volume);
         loop->set_pan(pan);
@@ -428,8 +408,8 @@ void EngineSounds::set_params(Car& car, const Heard& heard) {
 void EngineSounds::update(const EngineFrame& frame, float dt) {
     if (frame.paused) {
         for (Car& car : cars_)
-            for (Playing& p : car.banks) play(p, 0, 0);
-        for (Playing& p : reflection_.exhaust) play(p, 0, 0);
+            for (Playing& p : car.banks) mute(p);
+        for (Playing& p : reflection_.exhaust) mute(p);
         return;
     }
     rest_ += dt * 1000.0f;
@@ -444,7 +424,7 @@ void EngineSounds::update(const EngineFrame& frame, float dt) {
         set_params(car, heard);
         for (Playing& p : car.banks) {
             for (int t = 0; t < ticks; ++t) p.state.tick(kPatchTickMs);
-            play(p, 1, heard.pan);
+            play(p, i == 0 ? SoundClass::Engine : SoundClass::Opponents, heard.pan);
         }
     }
     reflect(frame, ticks, dt);
@@ -474,7 +454,7 @@ void EngineSounds::reflect(const EngineFrame& frame, int ticks, float dt) {
     p.state.set(PatchParam::ExhaustVolume, whole(static_cast<float>(volume) * fade_in));
     p.state.set(PatchParam::Pitch, std::clamp(player.info.pitch + kReflectionPitch, -kPitchRange, kPitchRange));
     for (int t = 0; t < ticks; ++t) p.state.tick(kPatchTickMs);
-    play(p, 1, std::sin((2 * frame.tunnel.left_share - 1) * kHalfPi) * kPanWidth);
+    play(p, SoundClass::Engine, std::sin((2 * frame.tunnel.left_share - 1) * kHalfPi) * kPanWidth);
 }
 
 }  // namespace nfsu::audio

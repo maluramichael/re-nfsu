@@ -19,7 +19,6 @@ constexpr int kVolume = 28500;                               // 0x6f4f24
 constexpr SoundReaches kReach{{10, 60}, {8, 35}, {10, 60}};  // 0x6f4810
 constexpr SampleRef kSpill{Bank::Road, 4};                   // FX_ROADNOISE, index 3 (0x53254c)
 constexpr float kSpillVolume = 22000.0f / kPatchFullVolume;  // 0x6f4f2c
-constexpr float kLevel = 0.7f;                               // own value: next to the other hits in our mixer
 constexpr float kSounding = 1;                               // s, own value: the original asks the voice
 constexpr float kFadeInFrom = 0.002f;                        // own value: a weak hit starts at silence
 constexpr std::array<int, kPropSounds> kSamples{3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 1};  // 0x52f7b0
@@ -128,7 +127,7 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
         voice.level = static_cast<float>(kVolume * strength) / static_cast<float>(kPatchFullVolume * kFullStrength);
     }
     const Heard heard = heard_from(kReach, in.ear, in.look, hit.position);
-    tone.volume = (std::max)(kFadeInFrom, kLevel * voice.level * heard.volume);
+    tone.volume = (std::max)(kFadeInFrom, voice.level * heard.volume);
     tone.pan = heard.pan;
     voice.sound.play(tone, out);
     if (prop_sound(hit.smack_type) == PropSound::WaterDrum) spill(hit, heard, out);
@@ -139,8 +138,8 @@ void PropHitSounds::play(Voice& voice, const PropHitSound& hit, const RaceSoundI
 void PropHitSounds::spill(const PropHitSound& hit, const Heard& heard, std::vector<SoundCommand>& out) {
     if (std::find(spilled_.begin(), spilled_.end(), hit.prop) != spilled_.end()) return;
     spilled_.push_back(hit.prop);
-    const float volume = kLevel * kSpillVolume * spill_level(hit.car_speed) * heard.volume;
-    out.push_back({SoundOp::Shot, LoopChannel{}, kSpill, volume, 1.0f, heard.pan});
+    const float volume = kSpillVolume * spill_level(hit.car_speed) * heard.volume;
+    out.push_back({SoundOp::Shot, LoopChannel{}, kSpill, volume, 1.0f, heard.pan, SoundClass::Hits});
 }
 
 void PropHitSounds::update(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
@@ -151,7 +150,7 @@ void PropHitSounds::update(const RaceSoundInput& in, float dt, std::vector<Sound
             v.level = level_of(*v.state);
         }
         const Heard heard = heard_from(kReach, in.ear, in.look, v.hit.position);
-        v.sound.set(kLevel * v.level * heard.volume, heard.pan, dt, out);
+        v.sound.set(v.level * heard.volume, heard.pan, dt, out);
     }
     for (Contact& c : contacts_) c.rest -= dt;
     contacts_.erase(std::remove_if(contacts_.begin(), contacts_.end(), [](const Contact& c) { return c.rest <= 0; }),

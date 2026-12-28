@@ -14,7 +14,7 @@ namespace nfsu::app {
 namespace {
 
 constexpr float kMenuMusic = 0.6f;
-constexpr float kRaceMusic = 0.35f;  // leiser, damit Motor und Reifen durchkommen (eigener Wert)
+constexpr float kRaceMusic = 0.45f;  // own value: quieter, so that engine and tyres come through
 
 // The speech bank of the chosen language. nullptr, with the reason in the log, if it is missing or does not fit
 // the table of the original.
@@ -64,7 +64,7 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, const std::string
         if (!device_) return;
         mixer_ = &device_->mixer();
     }
-    mixer_->set_master_volume(master_ * audio::kMixLevel);
+    mixer_->set_master_volume(master_);
     for (int g = 0; g < audio::kSoundGroups; ++g) set_volume(static_cast<audio::SoundGroup>(g), volumes_[g]);
     if (mode.music)
         music_ = std::make_unique<audio::MusicPlayer>(
@@ -99,7 +99,7 @@ void GameAudio::set_volume(audio::SoundGroup group, float volume) {
 
 void GameAudio::set_volumes(const GameOptions& options) {
     master_ = options.slider(VolumeKind::Master);  // in effect: master times category (0x51cb70)
-    if (mixer_) mixer_->set_master_volume(master_ * audio::kMixLevel);
+    if (mixer_) mixer_->set_master_volume(master_);
     set_volume(audio::SoundGroup::Music, options.slider(VolumeKind::Music));
     set_volume(audio::SoundGroup::Effects, options.slider(VolumeKind::Effects));
     set_volume(audio::SoundGroup::Engine, options.slider(VolumeKind::Car));
@@ -173,6 +173,7 @@ void GameAudio::end_race() {
     engines_.reset();
     race_.reset();
     race_sounds_ = audio::RaceSounds();
+    if (mixer_) mixer_->reset_class_levels();
 }
 
 void GameAudio::play_menu_music() {
@@ -189,6 +190,8 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
     end_race();
     if (!mixer_) return;
     if (speech_) speech_->stop();
+    race_mix_ = audio::RaceMix(setup.mix);
+    race_mix_.apply(*mixer_);
     if (music_) music_->enter(audio::MusicContext::Race, kRaceMusic);
     const audio::BankPaths banks = audio::race_sound_paths(data_dir_, car);
     race_ = std::make_unique<audio::SfxPlayer>(*mixer_, banks);
@@ -209,7 +212,11 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
 }
 
 void GameAudio::race_frame(const audio::RaceSoundInput& in, const audio::EngineFrame& engines, float dt) {
-    if (race_) race_->execute(race_sounds_.update(in, dt));
+    if (race_) {
+        race_mix_.update(in, dt);
+        race_mix_.apply(*mixer_);
+        race_->execute(race_sounds_.update(in, dt));
+    }
     if (engines_) engines_->update(engines, dt);
     if (ambience_) ambience_->update(in, dt);
 }

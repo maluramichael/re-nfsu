@@ -2,9 +2,11 @@
 // What the race sounds take and give: the state of a frame, and commands for SfxPlayer (sfx_player.h).
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "audio/sound_class.h"
 #include "audio/tunnel.h"
 #include "core/math.h"
 
@@ -70,7 +72,8 @@ struct SoundCommand {
     SampleRef sample;                             // only Shot, Once and Start
     float volume = 0;
     float pitch = 1;
-    float pan = 0;  // -1 left .. 1 right
+    float pan = 0;                                         // -1 left .. 1 right
+    std::optional<SoundClass> sound_class = std::nullopt;  // empty: the one of the bank
 };
 
 struct WheelSound {
@@ -134,6 +137,7 @@ struct RaceSoundInput {
     float rpm_share = 0;  // 0 idle .. 1 highest engine speed
     float throttle = 0;   // 0..1
     float load = 0;       // 0..100, share of the largest torque
+    int gear = 1;         // as EngineDrive::gear: 1 neutral, 2 first gear
     // Where the player is and what drives around them.
     bool hood = false;  // hood camera
     Vec3 position, velocity, forward{1, 0, 0};

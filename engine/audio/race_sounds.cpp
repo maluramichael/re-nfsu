@@ -11,8 +11,9 @@ namespace {
 constexpr float kSpinGain = 1.81f, kSpinMax = 11.0f;
 constexpr float kSideGain = 1.21f, kSideMax = 9.0f;
 constexpr float kSkidDelay = 0.15f;
-constexpr float kSkidDeadZone = 2.0f;  // m/s, darunter still (eigener Wert)
-constexpr float kSkidVolume = 0.35f;
+constexpr float kSkidDeadZone = 2.0f;              // m/s, darunter still (eigener Wert)
+constexpr float kShiftVolume = 21000 / 32767.0f;   // 0x6f4ef8
+constexpr float kScrapeVolume = 20000 / 32767.0f;  // 0x6f4f28
 constexpr float kWallHold = 0.15f;  // s, die eine Berührung nachwirkt (die Kontaktsuche meldet lückenhaft)
 
 constexpr float kAudible = 0.01f;
@@ -51,7 +52,8 @@ std::vector<SampleRef> race_samples() {
 
 RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector<SoundSphere>& spheres,
                        const RaceSoundRules& rules)
-    : road_(seed),
+    : nitrous_volume_(static_cast<float>(car.nitrous_volume) / static_cast<float>(kPatchFullVolume)),
+      road_(seed),
       turbo_(car.turbo, car.turbo_peak, seed + 1),
       pops_(car.engine_level, seed + 2),
       street_(seed + 3),
@@ -98,15 +100,15 @@ void RaceSounds::tyres(const RaceSoundInput& in, float dt, std::vector<SoundComm
     }
     side_for_ = side > 0 ? side_for_ + dt : 0;
     spin_for_ = spin > 0 ? spin_for_ + dt : 0;
-    const float side_target = side_for_ >= kSkidDelay ? kSkidVolume * std::sqrt(side) : 0.0f;
-    const float spin_target = spin_for_ >= kSkidDelay ? kSkidVolume * std::sqrt(spin) : 0.0f;
+    const float side_target = side_for_ >= kSkidDelay ? std::sqrt(side) : 0.0f;
+    const float spin_target = spin_for_ >= kSkidDelay ? std::sqrt(spin) : 0.0f;
     loop(LoopChannel::SkidSide, {Bank::Skid, 1}, side_target, 0.95f + 0.1f * side, dt, out);
     loop(LoopChannel::SkidSpin, {Bank::Skid, 2}, spin_target, 0.95f + 0.1f * spin, dt, out);
 }
 
 void RaceSounds::scrape(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
     wall_hold_ = in.wall_contact ? kWallHold : (std::max)(0.0f, wall_hold_ - dt);
-    const float volume = wall_hold_ > 0 && in.speed > 3.0f ? 0.4f * (std::min)(1.0f, in.speed / 30.0f) : 0.0f;
+    const float volume = wall_hold_ > 0 && in.speed > 3.0f ? kScrapeVolume * (std::min)(1.0f, in.speed / 30.0f) : 0.0f;
     loop(LoopChannel::Scrape, {Bank::Scrape, 1}, volume, 1.0f, dt, out);
 }
 
@@ -137,14 +139,14 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
 
     // Schalten: FX_SHIFTING_01 mit Index 1 beim Auskuppeln (PlayDisengageSnd 0x528d70), 0 beim Einkuppeln
     // (PlayEngageSnd 0x528f80); Index k auf Platz k + 1 (Annahme).
-    if (in.shifting != shifting_) shot({Bank::Shift, static_cast<uint8_t>(in.shifting ? 2 : 1)}, 0.4f, out);
+    if (in.shifting != shifting_) shot({Bank::Shift, static_cast<uint8_t>(in.shifting ? 2 : 1)}, kShiftVolume, out);
     shifting_ = in.shifting;
 
     // Nitro: Schleife solange er brennt (EAXTunerCar::UpdateNitrous 0x5278e0 startet und stoppt FX_NITROUS_01),
     // Platz 1 Schleife, 3 beim Zünden, 2 am Ende (Wahl der Einzeltöne ist Annahme).
-    if (in.nitrous != nitrous_) shot({Bank::Nitrous, static_cast<uint8_t>(in.nitrous ? 3 : 2)}, 0.5f, out);
+    if (in.nitrous != nitrous_) shot({Bank::Nitrous, static_cast<uint8_t>(in.nitrous ? 3 : 2)}, nitrous_volume_, out);
     nitrous_ = in.nitrous;
-    loop(LoopChannel::Nitrous, {Bank::Nitrous, 1}, in.nitrous ? 0.4f : 0.0f, 1.0f, dt, out);
+    loop(LoopChannel::Nitrous, {Bank::Nitrous, 1}, in.nitrous ? nitrous_volume_ : 0.0f, 1.0f, dt, out);
 
     tyres(in, dt, out);
     scrape(in, dt, out);

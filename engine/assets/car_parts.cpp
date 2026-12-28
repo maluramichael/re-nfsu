@@ -36,6 +36,7 @@ Vec3 read_vec3(ByteView v, size_t offset) {
 
 EngineSoundInfo read_engine_sound(ByteView r) {
     EngineSoundInfo s;
+    s.nitrous_volume = r.read<int16_t>(0x06);
     s.engine_volume = r.read<int16_t>(0x0a);
     s.exhaust_volume = r.read<int16_t>(0x0c);
     s.up_drop = r.read<int16_t>(0x14);

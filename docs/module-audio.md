@@ -26,7 +26,8 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/mapped_file.h` | `MappedFile` (RAII, nur lesend eingeblendet) |
 | `audio/stream_bank.h` | `StreamBank(path)`: `stream(i)` indiziert nur bis i, `count()` die ganze Datei; `StreamDecoder(data, info)`: `read(out, frames)`, `rewind()` |
 | `audio/sound_bank.h` | `SoundBank::load(path)`, `samples()`, `find_slot()`, `decode(sample)` ergibt `PcmSound` |
-| `audio/mixer.h` | `PcmSource`, `SampleSource(sound, loop)`, `StreamSource(bank, index, loop)`, `Voice` (`set_volume`, `set_pan`, `set_pitch`, `stop`, `finished`), `Mixer` (`play(source, volume, group)`, `stop_all`, `render`, `set_master_volume`, `set_group_volume`) |
+| `audio/mixer.h` | `PcmSource`, `SampleSource(sound, loop)`, `StreamSource(bank, index, loop)`, `Voice` (`set_volume`, `set_pan`, `set_pitch`, `stop`, `finished`), `Mixer` (`play(source, volume, group, class)`, `stop_all`, `render`, `set_master_volume`, `set_group_volume`, `set_class_level`) |
+| `audio/race_mix.h`, `sound_class.h` | `RaceMix(race)`: `update(in, dt)`, `level(class)`, `apply(mixer)`: level of each class of sounds by the state of the race |
 | `audio/device.h` | `AudioDevice(HWND, rate = 44100)`, `mixer()`, `try_open_audio(HWND)` |
 | `audio/game_sounds.h` | Pfade (`music_bank_path`, `speech_bank_path`, `engine_bank_path`, ...), `song_stream_index`, `kFirstMenuSong`, `engine_family_for_car`, `race_sound_paths`, `menu_sound_paths` |
 | `audio/race_sounds.h` | Welcher Ton wann: `RaceSounds::update(RaceSoundInput, dt)` ergibt `SoundCommand`s, `menu_command(MenuSound)`. Ohne Gerät und ohne Dateien |
@@ -110,18 +111,49 @@ Fünf Gruppen (`audio::SoundGroup`): `Music`, `Effects`, `Engine`, `Speech`, `Ti
 
 ### Level of the whole mix
 
-NFS-6938. `kMixLevel` (`engine/audio/mixer.h`) is 0.5 (0x3fe6 of 0x7fff) and lies on the sum of all voices, below the player's volumes. `GameAudio` sets it, for the device and for recordings. Addresses are from Speed.exe 1.4 (US).
+NFS-6938, NFS-6942. There is no factor on the whole mix. Each sound belongs to a class, and each class has a level that follows the state of the race (`RaceMix` in `audio/race_mix.h`). What is heard is voice times group times class times master. Outside a race every class is at full level. Addresses are from Speed.exe 1.4 (US), levels are out of 32767.
 
-How the original keeps the sum in range:
+**States.** The original has a table of twelve (0x743c98, filled by 0x536df0, 0x6c bytes each: priority, two fade times, levels of eleven classes and eight streams). The state with the highest priority holds.
 
-- It sorts its sounds into eleven classes. A sound's volume is multiplied by the level of its class before it goes to the sound server (0x536c20, for hits 0x530740). The levels sit in the mixer object at 0x7356ac, one set per player.
-- The levels come from a table of twelve states (0x743ca8, filled by 0x536df0). A race starts in one of three states (0x51f8a0). Tunnel, nitrous, high speed and others switch to a state of their own while they last, the one with the highest priority wins (0x5368b0, 0x536a70).
-- Where a state names no level for a class, 0x3fe6 holds (0x536d00). In the three race states the named levels lie between 5000 and 32767.
-- The sound server adds the voices in float and cuts the sum off at 16 bits (0x65b3f0). It has no limiter. Our mixer does the same.
+| State | When | Priority | Fade in, out | Address |
+|---|---|---|---|---|
+| 1 drift, 2 drag, 3 any other race | the kind of the race | 1 | 1.5 s, 1.5 s | 0x51f8d1 |
+| 4 tunnel | the player's car is in one | 5 | 0.1 s, 0.3 s | 0x52b752, 0x52b6e9 |
+| 5 nitrous | while it burns | 10 | none, 0.5 s | 0x5279b6, 0x527954 |
+| 10 high speed | fifth gear or higher for more than 6 s, above 150 mph and 6000 of 10000 revs | 11 | 5 s, 0.5 s | 0x52c200 |
 
-Taking 0x3fe6 as one factor for everything is our own choice: it keeps the ratios between our sounds. The levels per class and state are not built. Whether the original's music goes through this table too is not known.
+- A state that begins while a more important one holds is dropped, not kept for later (0x5368b0). High speed asks again in every frame. When a state ends, the most important one left takes over, with the fade-out of the one that ended (0x536a70).
+- Not built: 7 (a mode of the car object, probably jumps and special cameras), 8 (pause, here everything is silent), 9 (speech, turns the music down), 11 (the car stands for more than 3 s, 0x52c33d). State 0 is the menu with its streams at full level, 6 is not used.
 
-Measured with the script of `audio_race_mix` on macOS: 3602 clipped values at factor 1, 98 at 0.75, 6 at 0.67, none at 0.6 and below. The test allows one in 2000.
+**Classes.** The volume is multiplied by the level of the class before it goes to the sound server (0x536c20, for hits 0x530740).
+
+| Class | Sounds | Address |
+|---|---|---|
+| 1 | the player's engine and exhaust, exhaust pops, reflection in a tunnel | 0x529e7b, 0x52738c, 0x52bc50 |
+| 2 | nitrous | 0x527783 |
+| 3 | turbo | 0x528458 |
+| 4 | tyres | 0x527d22 |
+| 5 | shifting | 0x528e2f |
+| 6 | wind | 0x535cfb |
+| 7 | hits on walls, cars and street props, water of the drum, scraping, landing, bottoming out | 0x530740, 0x5310b5, 0x5324da, 0x526f20 |
+| 8 | road noise | 0x52a366 |
+| 9 | traffic, horns, lamp posts, pillars, mouths of tunnels | 0x525162, 0x533b22, 0x52b7f2 |
+| 10 | engines of the opponents; no state names a level that is built here, so 0x3fe6 holds (0x536d00) | 0x5236a2 |
+| streams 1, 2, 3 | music, background of the city, single noises | 0x53cab1, 0x53bc0c, 0x53a78f |
+
+The levels of the ordinary race, a tunnel and nitrous: engine 18000, 22500, 16000; road noise 24500, 20000, 16000; hits 26500, 28500, 20500. The others are in `audio/race_mix.cpp`.
+
+**Panning.** A mono sound keeps its power on the way from one side to the other: 0.707 on both in the middle, 1 at the side (table built at 0x6532e0, read at 0x6533c0). A stereo sound plays at full level on both.
+
+**Sum.** The sound server adds the voices in float and cuts the sum off at 16 bits (0x65b3f0). It has no limiter. Our mixer does the same.
+
+Own values and what is open:
+
+- The volume of the music in a race (0.45) below its level: the volume the original starts a song with was not found. It is as loud next to the engine as before.
+- Menu sounds, countdown and speech have no class here.
+- The original turns city, wind and road noise down further with a factor from the slider of the music (0x5365e0). Not built.
+
+Measured with the script of `audio_race_mix` on macOS: 703 of 2.03 million values clipped. The test allows one in 2000. Tests of the levels (`tests/test_race_mix_levels.cpp`): `audio_mix_levels`, `audio_mix_priorities`, `audio_mix_fades`, `audio_mix_high_speed`, `audio_mix_reaches_voices`, `audio_mono_pan`.
 
 ## EA Trax
 
@@ -191,9 +223,9 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 | Reifen | Bänke `SKID_PAV` und `SKIDS_DRIFT`, je Reifenstufe, ab Stufe 2 die "2" (Namenstabelle 0x6f7f88); Verstärkung und Obergrenze des Schlupfs längs 1.81/11, quer 1.21/9, Anlaufzeit 0,15 s (`GenerateSkidNoise` 0x52d010); Beläge 8 und 9 sind Feldweg (Partikel `XETT_DIRTRD_DR` in der Tabelle 0x6ef2f0) | die Driftbänke gehören zum Driftrennen; Platz 1 quer, 2 längs; Totzone 2 m/s; Lautstärke wächst mit der Wurzel; auf Feldweg still |
 | Fahrtwind | Bank `WIND_00` | nichts, siehe [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind) |
 | Hits on walls and cars | Bank `IMPACT`, class `IMPACT_WORLD`, places 35 to 38 and 39 to 41 | see [Hits on walls and cars](#hits-on-walls-and-cars) |
-| Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s |
-| Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0) | Platz 1 Schleife, 3 Zünden, 2 Ende |
-| Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1; Lautstärke 0.4 |
+| Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s; at most 20000 (0x6f4f28) |
+| Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0); volume from the record of the car (CarTypeInfo+0x9c0, +0x06, 0x52776e) by its engine level (0x527220) | Platz 1 Schleife, 3 Zünden, 2 Ende |
+| Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1. Volume 21000 (0x6f4ef8) |
 | Countdown | nichts gefunden: weder die Rennanzeige (0x4a8020) noch der Kamerawechsel (0x47ee50) noch der Rennzustand (0x434b50) rufen einen Ton | Menüton "hoch" für 3, 2, 1 und "Auswahl" für LOS |
 | Motor | see [Engine sound](#engine-sound) | |
 
@@ -268,7 +300,7 @@ Opponents follow the same rules with these differences: load is 0 or 100, with h
 - Distance and direction of an opponent are taken from the camera, its speed for the Doppler effect from the player's car. Which of the two points the original uses for the distance is not certain.
 - The second engine in memory is the first other family among the opponents, with its highest level.
 - The build-up is also applied to the opponents.
-- Own values: overall level (as loud as the single loop before), width of the panning, limit of the Doppler speed.
+- Own values: width of the panning, limit of the Doppler speed.
 - Nobody has compared it with a recording of the original yet.
 
 Tests (`tests/test_engine_sound.cpp`): `audio_engine_patch_curves` (volume and pitch over engine speed and load in all 32 banks), `audio_engine_patch_values` (curve ends of C0U0, fade-in), `audio_engine_patch_damaged`, `audio_engine_shift`, `audio_engine_volume`, `audio_engine_distance`, `audio_engine_run_up` (24 s through the gears, writes `audio/engine_run_up.wav` next to the test program's folder), `audio_engine_opponents`.
@@ -317,7 +349,7 @@ NFS-6929, `engine/audio/prop_hit_sounds.*`. Addresses are from Speed.exe 1.4 (US
 
 The curves from strength to volume, pitch and fade-in stand in the bank and are read from there, as for the engines. A weak hit fades in within up to 167 ms and sounds higher, a hard one starts at once. The pitch also varies at random by up to 150 of 4096 either way. Its program is described under [The mixing rules in the bank](#the-mixing-rules-in-the-bank).
 
-Own values: the level in our mixer (0.7), and one second for how long a prop counts as sounding. The original asks the voice. Nobody has compared it with a recording of the original yet.
+Own value: one second for how long a prop counts as sounding. The original asks the voice. Nobody has compared it with a recording of the original yet.
 
 ## Springs, tunnels, passing objects, wind
 
@@ -370,7 +402,6 @@ Assumptions:
 - Left and right of the reflection: louder towards the nearer wall. Only the angle was read, not the sign.
 - In the original the reflection's volume is taken from one of two fields by camera view; that they are engine (hood view) and exhaust (outside) is likely, not proven.
 - The points of the wind at a crossing move by one millisecond's step per frame in the original. Here this is a fixed share for 60 frames per second.
-- Own values: level of the wind (0.6), of landing and bottoming out (0.7), next to the engines and hits of our mixer.
 
 Tests (`tests/test_place_sounds.cpp`): `audio_landing`, `audio_bottom_out`, `audio_tunnel_place`, `audio_tunnel_rush`, `audio_tunnel_reflection` (real bank, mixed offline), `audio_passing_objects`, `audio_wind_noise`, `audio_places_paused`, `audio_places_on_track`, `audio_places_from_race`. `audio_race_mix` names each of these sounds with its trigger. The programs of the banks (`tests/test_sound_modules.cpp`): `audio_patch_nodes`, `audio_patch_flag`, `audio_patch_first_parameter`, `audio_patch_refused` on made-up modules, `audio_wind_samples`, `audio_wind_gusts`, `audio_impact_strength`, `audio_wind_and_impact_damaged` with the player's banks.
 
@@ -405,7 +436,7 @@ Assumptions and own values:
 - The direction at a wall comes from the wall polygon nearest to the point, with the friction of the contact formula.
 - In the original every wall polygon is a body of its own. Here two hits of a car are the same wall when their directions are within the 0.8 above, for nose hits too. The latest hit counts, so a wall that bends stays one wall.
 - The five voices are shared with the street props in the original, here each has five.
-- A sound counts as sounding for 1 s; level 0.7 in our mixer.
+- A sound counts as sounding for 1 s.
 
 Tests (`tests/test_world_hit_sounds.cpp`): `audio_world_hit_contacts`, `audio_world_hit_volume`, `audio_world_hit_voices`, `audio_world_hit_sides`, and with the player's files `audio_world_hit_bank` and `audio_world_hit_from_race`.
 

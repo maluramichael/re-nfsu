@@ -16,6 +16,7 @@
 #include "audio/engine_sound.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
+#include "audio/race_mix.h"
 #include "audio/race_sounds.h"
 #include "audio/sfx_player.h"
 #include "audio/wav.h"
@@ -192,6 +193,7 @@ Mix play_script(Mixer& mixer, const std::string& game_dir) {
     Mix mix;
     const BankPaths banks = race_sound_paths(game_dir, car_sound());
     SfxPlayer sfx(mixer, banks);
+    RaceMix levels;
     RaceSounds sounds(turbo_car(), 1, street(), load_race_sound_rules(banks));
     EngineSounds engines(mixer, game_dir, {engine_car()});
     Ambience city(mixer, {std::make_shared<StreamBank>(ambience_stereo_path(game_dir)), nullptr},
@@ -208,6 +210,8 @@ Mix play_script(Mixer& mixer, const std::string& game_dir) {
         drive.rpm = in.rpm;
         engine.tunnel = in.tunnel;
         const std::vector<SoundCommand> commands = sounds.update(in, kDt);
+        levels.update(in, kDt);
+        levels.apply(mixer);
         mix.wind_pan.push_back(0);
         note(mix, sfx, commands, frame / 60.0);
         sfx.execute(commands);
@@ -298,7 +302,6 @@ void check_levels(const std::vector<int16_t>& pcm) {
 
 NFSU_TEST_DATA(audio_race_mix) {
     Mixer mixer(kRate);
-    mixer.set_master_volume(kMixLevel);     // as in the game with the master volume all the way up
     for (int g = 0; g < kSoundGroups; ++g)  // as in the game
         mixer.set_group_volume(static_cast<SoundGroup>(g), kDefaultGroupVolume);
     Mix mix = play_script(mixer, game_dir);

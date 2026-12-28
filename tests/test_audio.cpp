@@ -358,7 +358,8 @@ NFSU_TEST_DATA(audio_engine_loop) {
 NFSU_TEST(audio_voice_peak) {
     auto flat = std::make_shared<PcmSound>();
     flat->rate = 44100;
-    flat->samples.assign(44100, 16384);
+    flat->channels = 2;
+    flat->samples.assign(size_t{2} * 44100, 16384);
     Mixer mixer(44100);
     mixer.set_master_volume(0.5f);
     mixer.set_group_volume(SoundGroup::Speech, 0);
@@ -375,7 +376,8 @@ NFSU_TEST(audio_voice_peak) {
 NFSU_TEST(audio_group_volumes) {
     auto flat = std::make_shared<PcmSound>();
     flat->rate = 44100;
-    flat->samples.assign(44100, 1000);
+    flat->channels = 2;
+    flat->samples.assign(size_t{2} * 44100, 1000);
     Mixer mixer(44100);
     mixer.play(std::make_unique<SampleSource>(flat, true), 1.0f, SoundGroup::Music);
     mixer.play(std::make_unique<SampleSource>(flat, true), 0.5f, SoundGroup::Engine);

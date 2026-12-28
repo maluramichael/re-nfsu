@@ -139,6 +139,7 @@ struct TurboSoundInfo {
 // How the engine of a car sounds, one record of 0x64 bytes per engine level from CarTypeInfo+0x9c0 (Speed.exe 1.4,
 // 0x526420). Speeds are in 1/10000 of the highest engine speed, times in ms. Used by audio/engine_sound.h.
 struct EngineSoundInfo {
+    int nitrous_volume = 0;    // +0x06, 0..0x7fff, by the level of the engine too (0x527220, 0x52776e)
     int engine_volume = 0;     // +0x0a, 0..0x7fff
     int exhaust_volume = 0;    // +0x0c
     int up_drop = 0;           // +0x14 shifting up: the speed falls by this

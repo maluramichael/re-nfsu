@@ -8,7 +8,18 @@
 namespace nfsu::audio {
 namespace {
 constexpr size_t kInputFrames = 1024;  // Eingabeblock je Stimme
+
+struct StereoGain {
+    float left, right;
+};
+
+StereoGain pan_gain(float pan, int channels) {
+    constexpr float kQuarterPi = 0.785398163f;
+    pan = std::clamp(pan, -1.0f, 1.0f);
+    if (channels == 1) return {std::cos((pan + 1) * kQuarterPi), std::sin((pan + 1) * kQuarterPi)};
+    return {pan > 0 ? 1 - pan : 1.0f, pan < 0 ? 1 + pan : 1.0f};
 }
+}  // namespace
 
 // --- SampleSource ----------------------------------------------------------------------------
 
@@ -54,7 +65,8 @@ size_t StreamSource::pull(int16_t* out, size_t frames) {
 
 // --- Voice -----------------------------------------------------------------------------------
 
-Voice::Voice(std::unique_ptr<PcmSource> source, SoundGroup group) : source_(std::move(source)), group_(group) {
+Voice::Voice(std::unique_ptr<PcmSource> source, SoundGroup group, SoundClass sound_class)
+    : source_(std::move(source)), group_(group), class_(sound_class) {
     if (!source_) throw std::invalid_argument("Voice ohne Quelle");
     if (source_->channels() < 1 || source_->channels() > 2)
         throw std::runtime_error("Stimme: nur ein oder zwei Kanäle, Quelle hat " + std::to_string(source_->channels()));
@@ -93,10 +105,10 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, MixGain gain)
         prev_[0] = prev_[1] = 0;  // weicher Einsatz aus der Stille
         primed_ = true;
     }
-    const float volume = volume_ * gain.group;
-    const float pan = std::max(-1.0f, std::min(1.0f, float(pan_)));
-    const float gain_l = volume * (pan > 0 ? 1.0f - pan : 1.0f);
-    const float gain_r = volume * (pan < 0 ? 1.0f + pan : 1.0f);
+    const float volume = volume_ * gain.voice;
+    const StereoGain side = pan_gain(pan_, source_->channels());
+    const float gain_l = volume * side.left;
+    const float gain_r = volume * side.right;
     const double step = double(source_->rate()) * std::max(0.01f, float(pitch_)) / out_rate;
 
     float loudest = peak_ * 32768.0f;
@@ -132,10 +144,16 @@ void Voice::mix_into(float* out, size_t frames, uint32_t out_rate, MixGain gain)
 Mixer::Mixer(uint32_t rate) : rate_(rate) {
     if (rate == 0) throw std::invalid_argument("Mixer: Rate 0");
     for (std::atomic<float>& g : groups_) g = 1.0f;
+    reset_class_levels();
 }
 
-std::shared_ptr<Voice> Mixer::play(std::unique_ptr<PcmSource> source, float volume, SoundGroup group) {
-    auto v = std::make_shared<Voice>(std::move(source), group);
+void Mixer::reset_class_levels() {
+    for (std::atomic<float>& c : classes_) c = 1.0f;
+}
+
+std::shared_ptr<Voice> Mixer::play(std::unique_ptr<PcmSource> source, float volume, SoundGroup group,
+                                   SoundClass sound_class) {
+    auto v = std::make_shared<Voice>(std::move(source), group, sound_class);
     v->set_volume(volume);
     ScopedLock lock(lock_);
     voices_.push_back(v);
@@ -156,7 +174,10 @@ void Mixer::render(int16_t* out, size_t frames) {
     ScopedLock lock(lock_);
     mix_.assign(frames * 2, 0.0f);
     const float master = master_;
-    for (auto& v : voices_) v->mix_into(mix_.data(), frames, rate_, {group_volume(v->group()), master});
+    for (auto& v : voices_) {
+        const float level = classes_[static_cast<int>(v->sound_class())];
+        v->mix_into(mix_.data(), frames, rate_, {group_volume(v->group()) * level, master});
+    }
     voices_.erase(
         std::remove_if(voices_.begin(), voices_.end(), [](const std::shared_ptr<Voice>& v) { return v->finished(); }),
         voices_.end());

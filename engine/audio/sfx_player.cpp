@@ -13,6 +13,33 @@ SoundGroup group_of(Bank bank) {
     return bank == Bank::Shift ? SoundGroup::Engine : SoundGroup::Effects;
 }
 
+SoundClass class_of(Bank bank) {
+    switch (bank) {
+        case Bank::Common:
+            return SoundClass::Unmixed;
+        case Bank::Shift:
+            return SoundClass::Shifting;
+        case Bank::Skid:
+            return SoundClass::Tyres;
+        case Bank::Wind:
+            return SoundClass::Wind;
+        case Bank::Impact:
+        case Bank::Scrape:
+            return SoundClass::Hits;
+        case Bank::Nitrous:
+            return SoundClass::Nitrous;
+        case Bank::Road:
+            return SoundClass::Road;
+        case Bank::Turbo:
+            return SoundClass::Turbo;
+        case Bank::Exhaust:
+            return SoundClass::Engine;
+        case Bank::Street:
+            return SoundClass::Surroundings;
+    }
+    return SoundClass::Unmixed;
+}
+
 }  // namespace
 
 SfxPlayer::SfxPlayer(Mixer& mixer, BankPaths paths) : mixer_(mixer), paths_(std::move(paths)) {}
@@ -49,7 +76,8 @@ void SfxPlayer::execute(const SoundCommand& c) {
             const bool held = looping || c.op == SoundOp::Once;
             if (held && loop) loop->stop();
             std::shared_ptr<Voice> v =
-                mixer_.play(std::make_unique<SampleSource>(sound, looping), c.volume, group_of(c.sample.bank));
+                mixer_.play(std::make_unique<SampleSource>(sound, looping), c.volume, group_of(c.sample.bank),
+                            c.sound_class.value_or(class_of(c.sample.bank)));
             v->set_pitch(c.pitch);
             v->set_pan(c.pan);
             if (held) loop = std::move(v);
