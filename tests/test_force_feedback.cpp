@@ -5,6 +5,7 @@
 #include "frontend/menu_wheel.h"
 #include "game/force_feedback.h"
 #include "game/player_input.h"
+#include "platform/feedback_effects.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -101,4 +102,52 @@ NFSU_TEST(force_feedback_menu_spring) {
     check(opened == 1 && got.spring == 0, "switched off: no signal any more");
     wheel.update(true);
     check(opened == 2 && got.spring == 7000, "switched on again: the device is opened again");
+}
+
+// Which effects a wheel is told to play, and what is left of them on a device that lacks some (no device needed).
+NFSU_TEST(force_feedback_effects) {
+    const FeedbackSignal off;
+    check(is_silent(off), "no signal is silent");
+
+    std::vector<EffectChange> c = effect_changes(off, ForceFeedback::parked());
+    check(c.size() == 1 && c[0].kind == EffectKind::Spring && c[0].level == 7000 && c[0].saturation == 7000,
+          "parked: the spring alone");
+
+    FeedbackSignal drive;
+    drive.damper = -10000;
+    drive.steer = -4000;
+    drive.shake = 2000;
+    drive.shake_period_ms = 90;
+    drive.shake_wave = FeedbackWave::Square;
+    drive.jolt = 6000;
+    drive.jolt_start = true;
+    c = effect_changes(off, drive);
+    check(c.size() == 4 && c[0].kind == EffectKind::Damper && c[1].kind == EffectKind::Constant && c[1].level == -4000,
+          "loose wheel and side force");
+    check(c[2].kind == EffectKind::Square && c[2].period_ms == 90 && c[2].length_ms == 0, "rough road: a lasting wave");
+    check(c[3].slot == FeedbackSlot::Jolt && c[3].level == 6000 && c[3].length_ms == 150 && c[3].period_ms == 75,
+          "jolt: a short pulse");
+
+    FeedbackSignal held = drive;
+    held.jolt_start = false;
+    check(effect_changes(drive, held).empty(), "nothing changes: nothing is sent");
+    c = effect_changes(held, off);
+    check(c.size() == 3 && c[0].level == 0 && c[1].level == 0 && c[2].level == 0, "gone: stopped, the pulse runs out");
+
+    const EffectSupport all{true, true, true, true, true};
+    EffectSupport constant_only, no_sine = all, no_triangle = all;
+    constant_only.constant = true;
+    no_sine.sine = false;
+    no_triangle.triangle = false;
+    const EffectChange square{FeedbackSlot::Shake, EffectKind::Square, 100};
+    const EffectChange triangle{FeedbackSlot::Shake, EffectKind::Triangle, 100};
+    check(fit_effect(square, all)->kind == EffectKind::Sine, "no square wave: sine");
+    check(fit_effect(triangle, all)->kind == EffectKind::Triangle, "triangle stays");
+    check(fit_effect(triangle, no_triangle)->kind == EffectKind::Sine, "no triangle: sine");
+    check(fit_effect(square, no_sine)->kind == EffectKind::Triangle, "no sine: triangle");
+    check(!fit_effect(square, constant_only), "no waves: no shaking");
+    check(!fit_effect({FeedbackSlot::Spring, EffectKind::Spring, 100}, constant_only), "no spring: left out");
+    check(!fit_effect({FeedbackSlot::Damper, EffectKind::Damper, 100}, constant_only), "no damper: left out");
+    check(fit_effect({FeedbackSlot::Steer, EffectKind::Constant, -100}, constant_only)->level == -100,
+          "the side force stays");
 }

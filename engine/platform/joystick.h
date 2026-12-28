@@ -32,8 +32,7 @@ public:
     bool connected() const { return device_ != nullptr; }
     // DI8DEVTYPE des Geräts (0x14 Joystick, 0x15 Pad, 0x16 Lenkrad, wie Slot +0x134), 0 ohne Gerät.
     int device_type() const { return type_; }
-    // Plays the signal until the next call. A device that can neither push nor shake ignores it. SDL: the rumble of a
-    // pad only, no forces on a wheel.
+    // Plays the signal until the next call. A device that can neither push nor shake ignores it.
     void set_feedback(const FeedbackSignal& signal);
 
 private:

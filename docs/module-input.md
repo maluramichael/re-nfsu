@@ -1,6 +1,6 @@
 # Input: vibration and force feedback
 
-Speed.exe 1.4 plays force feedback on DirectInput devices only (its "EZ Wheel" wrapper, 0x418e10). The car of the human player drives it from 0x429620. re-nfsu works out the same effects in `engine/game/force_feedback` (no device needed) and plays them in `engine/platform/joystick*`.
+Speed.exe 1.4 plays force feedback on DirectInput devices only (its "EZ Wheel" wrapper, 0x418e10). The car of the human player drives it from 0x429620. re-nfsu works out the same effects in `engine/game/force_feedback` (no device needed) and plays them in `engine/platform/joystick*` (which effect changes when: `engine/platform/feedback_effects`).
 
 "Vibration" under OPTIONS, Controller (also in the pause menu), the launcher, the F10 menu and `vibration=on|off` in `nfsu.ini` switch it. It is on at first. Hidden runs (background mode) never move a device.
 
@@ -47,7 +47,8 @@ In re-nfsu `MenuWheel` (`engine/frontend/menu_wheel`) keeps the first controller
 
 - **Wheel or pad with DirectInput force feedback (Windows):** the effects above, on the steering axis. The game takes the device exclusively when the first effect plays.
 - **XInput pad (Windows):** the original leaves it still. re-nfsu uses the strong motor for the pulse and the light motor for the surface. The n-th game controller is taken to be XInput user n (assumption).
-- **macOS and Linux (SDL):** the same two motors through `SDL_JoystickRumble`. No forces on a wheel.
+- **Wheel under macOS and Linux (SDL):** a device whose `SDL_Haptic` reports a constant force plays the same effects on the steering axis. It gets what it reports and nothing else: without a spring or damper these are left out. SDL 2 has no square wave, so the pulse and the rough road swing as a sine there.
+- **Pad under macOS and Linux (SDL):** the two motors through `SDL_JoystickRumble`.
 
 ## Not built or not read
 
@@ -58,4 +59,4 @@ In re-nfsu `MenuWheel` (`engine/frontend/menu_wheel`) keeps the first controller
 
 ## Test
 
-`force_feedback_signals` (tests/test_force_feedback.cpp) checks every row of the table without a device, `force_feedback_menu_spring` the wheel in the main menu.
+`force_feedback_signals` (tests/test_force_feedback.cpp) checks every row of the table without a device, `force_feedback_menu_spring` the wheel in the main menu, `force_feedback_effects` the choice of effects for what a device reports.
