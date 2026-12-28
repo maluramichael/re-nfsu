@@ -215,7 +215,6 @@ Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in
 ## Offen
 
 - **worldbone-Licht** (U): wer HarmonicCoeff[10], DiffuseMin, DiffuseRange und BlendMatrices der Zuschauer setzt (Kandidaten: Lichter `0x40f7c0`, Lichtbaum `0x80135000`, `CarRender_LitBodyPathA` aus 0x446730 für Meshes mit Byte +0xe & 0x40, das bei 0x4081 nicht gesetzt ist). Animation (EAGL, `0x5a4de0`) fehlt.
-- **Lichtbaum 0x80135000** (TRACKB, `LightPack_Load 0x540f10` Zweig 0x541026): gelesen wird er nicht. Er gehört vermutlich zum Autolicht (I).
 - **Autos in der Spiegelung**: wie `RenderFrame_DrawCars` die Autos für Ansicht 4 klappt, ist nicht nachgelesen; der Test nimmt die Regel von 0x445ec0 (I).
 - **Gruppenquader** (`0x40c910`: Gruppenflag Bit 0 oder Ansichtsflag 0x04, sonst `0x40db20` je Gruppe) ist nicht umgesetzt; jede Gruppe einer sichtbaren Platzierung wird gezeichnet, außer denen ohne Textur (siehe "Fehlende Texturen").
 - **Emitter**, Partikel und Autolicht-Flares (`0x570d00`, `0x570c70`) sind nicht in diesem Paket (see module-effects.md). Light streaks (`0x409b70`): see module-effects.md.

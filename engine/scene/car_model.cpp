@@ -849,14 +849,9 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
     if (scene.shadow) draw_shadow(device, textures, scene, pose);
 
     // Lichtaufbau einmal je Auto in der Welt (PathB 0x542e40), dann je Teil in dessen Raum (0x542400, 0x542c20).
-    const Vec3 forward = scene.forward();
-    if (!harmonics_valid_ || harmonics_forward_.x != forward.x || harmonics_forward_.y != forward.y ||
-        harmonics_forward_.z != forward.z || harmonics_lighting_ != scene.lighting) {
-        harmonics_world_ = studio_harmonics_world(forward, scene.lighting);
-        harmonics_forward_ = forward;
-        harmonics_lighting_ = scene.lighting;
-        harmonics_valid_ = true;
-    }
+    const Vec3 position{pose.body.m[3][0], pose.body.m[3][1], pose.body.m[3][2]};
+    const HarmonicCoeffs world_light = car_harmonics_world(scene.forward(), scene.lighting, position,
+                                                           scene.lamps ? scene.lamps->query(position) : LightHits{});
     const Vec3 eye = scene.eye();
     params_.resize(pieces_.size());
     for (size_t i = 0; i < pieces_.size(); ++i) {
@@ -865,7 +860,7 @@ void CarModel::draw(GfxDevice* device, const TextureCache& textures, const CarSc
         p.view = scene.view;
         p.projection = scene.projection;
         const Mat4 frame = rigid(p.world);
-        p.rig.harmonic = sh_to_local(harmonics_world_, frame);
+        p.rig.harmonic = sh_to_local(world_light, frame);
         p.rig.local_eye = local_eye_position(frame, eye);
         p.reflections = scene.environment != nullptr;
     }

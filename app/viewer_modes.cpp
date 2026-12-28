@@ -79,6 +79,7 @@ void TrackViewer::draw() {
     scene.projection = view.projection;
     scene.lighting = CarLightingScene::InGame;
     scene.ground = collision_.get();
+    scene.lamps = &city_->light_tree();
     if (!environment_) {
         try {
             environment_ = std::make_unique<CarEnvironment>(d3d);
@@ -109,6 +110,7 @@ void TrackViewer::draw() {
         mirror.view = scene.view;
         mirror.projection = scene.projection;
         mirror.shadow = false;
+        mirror.lamps = scene.lamps;
         car_->draw(d, textures_, mirror, car_pose_at(reflected_placement_matrix(car_world_)));
     };
     view.draw_cars = [&](GfxDevice* d) { car_->draw(d, textures_, scene, pose); };

@@ -20,7 +20,7 @@ struct CarDrawParams {
     Mat4 world;  // Teil -> Welt
     Mat4 view;
     Mat4 projection;
-    CarLightRig rig;           // im Teilraum (build_car_light_rig mit world)
+    CarLightRig rig;           // im Teilraum (sh_to_local, local_eye_position)
     bool reflections = false;  // Cubemap gebunden; sonst Envmap-Terme 0 wie Grafikstufe 0 (0x40fae0)
 };
 

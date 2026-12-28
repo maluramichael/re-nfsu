@@ -245,6 +245,7 @@ void City::build_group_cache(const TextureCache& textures) {
 void City::load_lamps(const ChunkFile& trackb) {
     // Gespiegelte Höhe je Lampe (0x5447c0 beim ersten Zeichnen über GroundQuery__FindSurfaceBelow 0x440a40).
     const TrackCollision collision = TrackCollision::load(trackb);
+    light_tree_ = LightTree::load(trackb);
     for (const LampFlareSection& s : load_lamp_flares(trackb)) {
         LampSection out;
         out.id = s.id;

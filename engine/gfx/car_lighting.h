@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 
+#include "assets/light_tree.h"
 #include "core/math.h"
 
 namespace nfsu {
@@ -81,11 +82,9 @@ struct CarLightRig {
     Vec3 local_eye;           // LocalEyePos.xyz (w = 1)
 };
 
-// Kompletter Lichtaufbau für ein Auto. Weltlichter aus dem Lichtbaum (LightTree_Query 0x5413e0, Laternen der Strecke)
-// fehlen: es zählen nur die sieben Studiolichter.
-CarLightRig build_car_light_rig(const Mat4& car_world, Vec3 camera_eye, Vec3 camera_forward, CarLightingScene scene);
-
-// Nur Schritt 1 (PathB ohne Automatrix): Koeffizienten in Weltkoordinaten.
-HarmonicCoeffs studio_harmonics_world(Vec3 camera_forward, CarLightingScene scene);
+// Coefficients of one car in world coordinates (PathB 0x542e40 without the car matrix): the seven studio lights of the
+// scene, which turn with the camera, and the street lamps that reach car_position (LightTree::query).
+HarmonicCoeffs car_harmonics_world(Vec3 camera_forward, CarLightingScene scene, Vec3 car_position = {},
+                                   const LightHits& lamps = {});
 
 }  // namespace nfsu

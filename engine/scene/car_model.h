@@ -159,6 +159,8 @@ struct CarScene {
     const CarEnvironment* environment = nullptr;
     // Ground under the car for the in-game shadow (TrackCollision; nullptr = flat plane below the car).
     const GroundSource* ground = nullptr;
+    // Street lamps of the track; nullptr = studio lights only (garage).
+    const LightTree* lamps = nullptr;
     bool shadow = true;  // Schatten unter dem Auto (Option [0x700e7c], Render 0x56dc30)
     float time = 0;      // Sekunden, für das pulsierende Neon
 
@@ -208,10 +210,6 @@ private:
     std::array<CarWheelMount, 4> wheel_mounts_{};
     std::vector<std::unique_ptr<CarMesh>> meshes_;
     std::vector<Piece> pieces_;
-    mutable bool harmonics_valid_ = false;
-    mutable Vec3 harmonics_forward_;
-    mutable CarLightingScene harmonics_lighting_ = CarLightingScene::InGame;
-    mutable HarmonicCoeffs harmonics_world_;
     mutable std::vector<CarDrawParams> params_;
 };
 

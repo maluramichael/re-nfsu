@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "assets/light_tree.h"
 #include "assets/scenery_flares.h"
 #include "assets/scenery_lod.h"
 #include "assets/texture_material.h"
@@ -124,6 +125,7 @@ public:
     size_t used_texture_count() const { return used_texture_count_; }  // verschiedene Hashes der Szeneriemodelle
     bool has_track() const { return has_track_; }
     const TrackStream& stream() const { return stream_; }
+    const LightTree& light_tree() const { return light_tree_; }
     const CityDrawStats& last_stats() const { return stats_; }
     size_t lamp_count() const;
     size_t texture_animation_count() const { return animations_.size(); }
@@ -262,6 +264,7 @@ private:
     std::vector<TextureAnimation> animations_;
     std::unordered_map<uint32_t, uint32_t> texture_remap_;  // Texturanimation: Hash -> gezeigter Hash
     std::vector<LampSection> lamp_sections_;
+    LightTree light_tree_;
 
     int last_boundary_ = -1;  // zuletzt gefundenes Polygon zuerst prüfen (0x446fd0 hängt es nach vorn)
     std::vector<DrawItem> items_, reflected_items_, casting_items_;

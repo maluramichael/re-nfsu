@@ -72,7 +72,7 @@ NFSU_TEST(car_render_sh_single_light) {
 
 NFSU_TEST(car_render_sh_rotation) {
     // Drehung in den Autoraum: Auswerten im Autoraum = Auswerten der Weltnormalen.
-    const HarmonicCoeffs world = studio_harmonics_world({0.6f, -0.7f, -0.3f}, CarLightingScene::InGame);
+    const HarmonicCoeffs world = car_harmonics_world({0.6f, -0.7f, -0.3f}, CarLightingScene::InGame);
     Mat4 car = Mat4::identity();
     const float a = 0.8f;
     car.m[0][0] = std::cos(a);
@@ -118,7 +118,7 @@ NFSU_TEST(car_render_light_rig_constants) {
     check(approx(fwd.x, 1, 1e-5f) && approx(left.y, 1, 1e-5f) && approx(up.z, 1, 1e-5f),
           "Lichtrahmen 0x78ea30 (-y, -z, x)");
     // Helligkeitskanal auf 0.8 normiert (0x541fc0 mit [0x6f3e0c]).
-    const HarmonicCoeffs sh = studio_harmonics_world({1, 0, 0}, CarLightingScene::FrontEnd);
+    const HarmonicCoeffs sh = car_harmonics_world({1, 0, 0}, CarLightingScene::FrontEnd);
     float n2 = 0;
     for (int k = 0; k < 10; ++k) n2 += sh.c[k][3] * sh.c[k][3];
     check(approx(std::sqrt(n2), 0.8f, 1e-5f), "Helligkeitskanal: Norm " + fmt(std::sqrt(n2)));

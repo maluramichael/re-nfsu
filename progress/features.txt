@@ -18,8 +18,8 @@ Graphics | Speed blur, particles, smoke | effects_speed_blur_formula,effects_par
 Graphics | Smoke and steam emitters of the city, landing effects | effects_world_emitters,effects_landing,effects_landing_from_a_drop
 # NFS-6705
 Graphics | Smokeable street props: knock over, fly and come back | -
-# NFS-6437
-Graphics | Moving spectators and street light on the cars | -
+Graphics | Street lamps light the cars | light_tree_query,light_tree_cars_1001
+Graphics | Moving spectators | -
 # NFS-6438
 Graphics | Brake discs, hood and spoiler paint, door lines of body kits | -
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect

@@ -27,6 +27,7 @@ constexpr float kInv255 = 1.0f / 255.0f;
 constexpr float kLumR = 0.29f, kLumG = 0.54f, kLumB = 0.17f;
 constexpr float kFalloffScale = 1.0f;
 constexpr float kSaturationLimit = 2.0f;
+constexpr float kLampGain = 1.5f;  // [0x6b6340], colour of a street lamp in 0x542e40
 // 0x541fc0 mit ([0x6f3e04], [0x6f3e08], [0x6f3e0c]) = (1.0, 1, 0.8); rgb nur bei [0x735540] != 0. Im ganzen Code
 // stehen nur Leser (0x54344f, 0x543f97), kein Schreiber mit fester Adresse: als 0 angenommen (vermutet).
 constexpr float kRgbNorm = 1.0f;
@@ -182,39 +183,43 @@ Vec3 local_eye_position(const Mat4& m, Vec3 eye) {
     return normalize(local) * kLocalEyeDistance;
 }
 
-HarmonicCoeffs studio_harmonics_world(Vec3 camera_forward, CarLightingScene scene) {
+HarmonicCoeffs car_harmonics_world(Vec3 camera_forward, CarLightingScene scene, Vec3 car_position,
+                                   const LightHits& lamps) {
     struct Light {
         Vec3 dir;
         float color[4];
     };
-    std::array<Light, 7> lights{};
-    float sum = 0;
     const auto& table = studio_lights(scene);
-    for (size_t i = 0; i < table.size(); ++i) {
-        Light& l = lights[i];
-        l.dir = normalize(light_frame_to_world(studio_light_direction(table[i]), camera_forward));
-        const float v = table[i].intensity * kInv255;
-        l.color[0] = l.color[1] = l.color[2] = v;
-        l.color[3] = kLumG * l.color[1] + kLumR * l.color[0] + kLumB * l.color[2];
-        sum += l.color[3];
+    std::array<Light, 7 + LightHits::kMax> lights{};
+    float sum = 0;
+    size_t count = 0;
+    const auto add = [&](Vec3 dir, float r, float g, float b) {
+        const float luminance = kLumG * g + kLumR * r + kLumB * b;
+        lights[count++] = {dir, {r, g, b, luminance}};
+        sum += luminance;
+    };
+    for (const StudioLight& s : table) {
+        const float v = s.intensity * kInv255;
+        add(normalize(light_frame_to_world(studio_light_direction(s), camera_forward)), v, v, v);
     }
-    // Eintrag 7 (erstes Weltlicht, hier keins) hat Richtung 0 und Farbe 0: trägt nichts bei.
+    // Die Laternen stehen in der Welt, ohne den Kamerarahmen.
+    for (size_t i = 0; i < lamps.count; ++i) {
+        const TrackLight& lamp = *lamps.hits[i].light;
+        const float k = lamps.hits[i].weight * kLampGain * kInv255;
+        const Vec3 to = lamp.position - car_position;
+        const Vec3 dir = to.x != 0 || to.y != 0 || to.z != 0 ? normalize(to) : Vec3{1, 0, 0};
+        add(dir, lamp.color[0] * k, lamp.color[1] * k, lamp.color[2] * k);
+    }
     float scale = 1.0f - sh_light_falloff(sum * kFalloffScale);
     if (sum > kSaturationLimit) scale = kSaturationLimit / sum;
     HarmonicCoeffs sh;
-    for (Light& l : lights) {
+    for (size_t i = 0; i < count; ++i) {
+        Light& l = lights[i];
         for (float& c : l.color) c *= scale;
         sh_add_light_pair(sh, l.color, l.dir);
     }
     sh_normalize(sh, kNormalizeRgb, kRgbNorm, true, kAlphaNorm);
     return sh;
-}
-
-CarLightRig build_car_light_rig(const Mat4& car_world, Vec3 camera_eye, Vec3 camera_forward, CarLightingScene scene) {
-    CarLightRig rig;
-    rig.harmonic = sh_to_local(studio_harmonics_world(camera_forward, scene), car_world);
-    rig.local_eye = local_eye_position(car_world, camera_eye);
-    return rig;
 }
 
 }  // namespace nfsu

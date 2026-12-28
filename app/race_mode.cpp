@@ -651,6 +651,7 @@ void RaceSession::draw() {
     scene.lighting = CarLightingScene::InGame;
     scene.time = float(clock_);
     scene.ground = &sim_->collision();
+    scene.lamps = &city_->light_tree();
 
     if (!environment_) {
         try {
@@ -686,6 +687,7 @@ void RaceSession::draw() {
         mirror.view = scene.view;
         mirror.projection = scene.projection;
         mirror.shadow = false;
+        mirror.lamps = scene.lamps;
         draw_cars(d, mirror, CarPass::Reflection);
     };
     view.draw_cars = [&](GfxDevice* d) {

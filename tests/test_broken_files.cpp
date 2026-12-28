@@ -18,6 +18,7 @@
 #include "assets/chunk_ids.h"
 #include "assets/collision.h"
 #include "assets/jdlz.h"
+#include "assets/light_tree.h"
 #include "assets/magazine_cover_data.h"
 #include "assets/road_network.h"
 #include "assets/scenery.h"
@@ -81,6 +82,7 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"road network", [](const ChunkFile& f) { load_road_network(f); }},
         {"scenery", [](const ChunkFile& f) { load_scenery_sections(f); }},
         {"lamp flares", [](const ChunkFile& f) { load_lamp_flares(f); }},
+        {"light tree", [](const ChunkFile& f) { LightTree::load(f); }},
         {"scenery lods", [](const ChunkFile& f) { load_scenery_lods(f); }},
         {"solids", [](const ChunkFile& f) { load_solids(f); }},
         {"solid markers", [](const ChunkFile& f) { load_solid_markers(f); }},
@@ -240,7 +242,7 @@ constexpr uint32_t kKnownChunks[] = {
     0x00034148, 0x00034149, 0x0003414a, 0x00034151, 0x00034152, 0x00034154, 0x00034201, 0x00034600, 0x00034603,
     0x00034604, 0x00034605, 0x00034606, 0x00034a01, 0x00034a02, 0x00034a03, 0x00034a08, 0x00039000, 0x00134011,
     0x00134012, 0x00134013, 0x00134900, 0x00134b01, 0x00134b02, 0x00134b03, 0x33310001, 0x33310002, 0x33310003,
-    0x33310004, 0x33310005, 0x33320001, 0x33320002,
+    0x33310004, 0x33310005, 0x33320001, 0x33320002, 0x80135000,
 };
 
 }  // namespace

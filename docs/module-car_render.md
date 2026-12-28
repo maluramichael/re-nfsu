@@ -44,11 +44,20 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 | Schatten | 4x4-Gitter über den Hüllquader (Kanten + 0.1), Frontend x 1.115 / y 1.0, Rennen 1.05 / 1.05, UV in Dritteln, Farbe 0x808080, Alpha klemm(oben.z) * (Frontend 0x5c, Rennen 0x72), Höhe Frontend 0.02, Rennen Boden + 0.04, innere vier Punkte + 0.08; Textur `<AUTO>_SHADOWFE` bzw. `_SHADOWIG`; Darstellung wie world.efx (Textur * Farbe * 2). Frontend heißt: lokaler Merker `([0x77a910] == 3)`, gesetzt bei 0x56dcc5, gelesen bei 0x56eb33 | Render 0x56eb0f..0x56efc6, 0x56a130 (Textur), Konstanten 0x6b5d88..0x6b5dcc, 0x6f1ad4, 0x6cca58 |
 | Radmatrix | Skalierung y Breite / 0.184, Verschiebung -Breite * 0.5, Radmatrix mit y = 0, danach Querversatz | Render 0x56f945 ff., FUN_0042a120 |
 
+## Street lamps on the cars
+
+The lamps of a track light the cars. Read in Speed.exe 1.4 through Caliko06's decompilation (`census/ghidra/decomp_0x4a6800_0x54c000.c`, `decomp_0x54c000_0x5f1800.c`); `engine/assets/light_tree.h`, `engine/gfx/car_lighting.cpp`, tests `light_tree_query` and `light_tree_cars_1001`.
+
+- **Data** (chunk 0x80135000 in `TRACKB<id>.lzc`, loaded by 0x540f10): 0x135001 header (version 3 at +8, number of lights at +0x18), 0x135002 boxes (0x10 byte header with the number of boxes at +8, then 0x30 byte per box: centre +0, s16 count +0xe, half size +0x10, ten u16 entries +0x1c), 0x135003 lights of 0x60 byte (type +4, switched on +7, r g b +0xc, position +0x10, radius +0x1c, direction +0x20, inner radius +0x30, name +0x40). All parts start at a multiple of 16.
+- **Tree** (0x5413e0, walk 0x58dc50 and 0x58dca0): box 0 is the root. A box with a positive count holds boxes, else it is a leaf with up to ten lights. The first leaf that holds the car position wins.
+- **One light** (0x5411b0): nothing from the radius on, full up to the inner radius, between them linear in the squared distance.
+- **On the car** (0x542e40): after the seven studio lights, colour * 1.5 ([0x6b6340]) * weight / 255, direction from the car to the lamp in the world (not turned with the camera). The lamps count in the sum that dims all lights.
+- **Game data**: 30 tracks with 74 to 896 lamps (`_StreetlightAtoE_` grey 150, two warmer alley and wood lamps), radius 20 or 30 m, 1099 has none. All lamps are type 2. The four "AmbientSun" lights of type 0 go to a colour the car lighting does not read and are skipped. The spot lights of the code (type 3, a cone) are in no track and are not built.
+
 ## Bewusst anders oder vermutet
 
 - **Drehung der Koeffizienten**: Render baut die Koeffizienten in Weltkoordinaten (PathB ohne Automatrix) und dreht sie mit 0x542400/0x541c90 in den Autoraum. Hier als exakte Drehung des quadratischen Polynoms (Test `car_render_sh_rotation`), nicht als Nachbau von 0x541c90. Für Räder, Auspuff und Kennzeichen je Teil mit dessen Matrix (Zeilen normiert); im Spiel bekommen die Räder je einen eigenen Lichtaufbau (Aufrufe von 0x5437f0 je Rad, Render 0x56f9xx), für die Markerteile ist es nicht gelesen.
 - **RGB-Normierung aus**: 0x541fc0 normiert die Farbkanäle nur bei `[0x735540] != 0`. Im ganzen Code stehen nur Leser (0x54344f, 0x543f97), kein Schreiber mit fester Adresse: als 0 angenommen.
-- **Weltlichter fehlen**: LightTree_Query 0x5413e0 liefert Laternen der Strecke (bis zu 11, Farbe * 1.5 [0x6b6340] * Abfall). Ohne den Lichtbaum der Strecke zählen nur die Studiolichter.
 - **Mischen der Haut**: Masken 1..0x7f mischen mit m / 128 (belegt, 0x5a8d71..0x5a8de2, Faktor [0x6cc7cc]). Mip-Stufen per 2x2-Mittel (das Spiel sperrt nur Stufe 0). Größe der Haut wie die Türlinie (GetTempCarSkinTextures 0x5aa2d0 nicht gelesen). Die vier Zauberfarben (0xbfff00ff, 0xbf0000ff, ...) bekommen danach die Farben der Slots 37..40 (PAINT_ENGINE/SPOILER/BRAKE/EXHAUST), siehe `module-garage.md`.
 - **Blendfaktoren**: BaseSrcBlend/BaseDestBlend setzt 0x410550 aus Registern, deren Werte nicht gelesen sind; hier SRCALPHA / INVSRCALPHA.
 - **Reihenfolge**: erst alle undurchsichtigen, dann alle durchsichtigen Gruppen. Die Warteschlange des Spiels sortiert nach Effekt und Textur.
@@ -64,7 +73,6 @@ Quellen: `fx/car.efx` und `fx/world.efx` aus dem Spielverzeichnis (XOR 0xAA, nur
 - Haube/Spoiler-Ebene der Haut (GetHoodSpoilerHash 0x5a9930). Neon (zweiter Schattendurchgang mit animierter Farbe) steht in `module-garage.md`.
 - Wert h (Höhe über Grund) für Schattengröße und -alpha, Bodenabfrage.
 - Brems- und Felgenkonstanten des Lichtaufbaus je Rad (0x5437f0 mit Radmatrix) Zeile für Zeile.
-- Weltlichter aus dem Lichtbaum der Strecke.
 - Gerät-Reset: `CarEnvironment` liegt in D3DPOOL_DEFAULT und muss vor `IDirect3DDevice9::Reset` freigegeben und danach neu angelegt werden.
 
 ## Bilder
