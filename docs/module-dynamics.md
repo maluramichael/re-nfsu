@@ -114,6 +114,15 @@ The counter +0x130 counts the contacts with a wall: 0x465640 raises it (0x4656ea
 
 No other place shortens the z part of a car against a wall: the friction part has its own factor for walls, 1.0 (0x6b7264, at 0x46c1c0), and `ApplyImpulse` 0x46a260 scales all three parts alike. Until NFS-6930 the rebuild applied the 0.25 to every wall contact of a car.
 
+## Bounce at a wall
+
+0x46c620 (called at 0x46bde0) halves the restitution of a contact (0x6b7254, so 0.05 instead of 0.1) when all of this holds:
+
+- One body is a car, the other a track polygon with |normal z| < 0.1 (0x6cc7b8). A street prop never counts, also not one that holds like a post.
+- |cos| of the angle between the arm from the centre of mass to the contact (normalised, 0x567370) and the forward axis of the car (0x46a220: car+0x90) is below 0.9 (0x6b7250).
+
+So a car that scrapes along a wall or meets it with a corner sticks to it more than one that drives into it head on. Rebuilt in `Vehicle::resolve_contact`, test `dynamics_wall_bounce`.
+
 Seen there and not rebuilt: a car with all four wheels on the ground (car+0x3cc == 4) takes a contact at an arm without its part along the car's up axis car+0xb0 (0x46c3f3 to 0x46c52a, both bodies).
 
 ## Contact search

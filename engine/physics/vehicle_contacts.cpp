@@ -14,17 +14,27 @@
 //   0x6cc7b4) times j against the sliding, in proportion below 1 m/s (0x7000a8), none below 1e-5 (0x6ccb7c).
 //   Against a track polygon the whole impulse counts, the factor 0x6b7268 is for a prop at a wall only
 //   (vehicle_props.cpp, docs/module-dynamics.md).
-//   Not rebuilt: friction 0.1 (0x46c09b), scraping along a track polygon (0x46c620).
+//   Not rebuilt: friction 0.1 (0x46c09b).
 namespace nfsu {
 
 using namespace rigid;
 
 namespace {
 
-constexpr float kMinMass = 1.85f;       // 0x6b727c
-constexpr float kInertiaScale = 0.4f;   // 0x6b7280 (1.0 after a crash, car+0x38 == 1)
-constexpr float kWallThickness = 1.0f;  // 0x6b7270, depth of the body of a wall polygon
-constexpr float kCrashImpulse = 30.0f;  // 0x6b72bc (0x465d00)
+constexpr float kMinMass = 1.85f;        // 0x6b727c
+constexpr float kInertiaScale = 0.4f;    // 0x6b7280 (1.0 after a crash, car+0x38 == 1)
+constexpr float kWallThickness = 1.0f;   // 0x6b7270, depth of the body of a wall polygon
+constexpr float kCrashImpulse = 30.0f;   // 0x6b72bc (0x465d00)
+constexpr float kHeadOnCos = 0.9f;       // 0x6b7250
+constexpr float kGlancingBounce = 0.5f;  // 0x6b7254
+
+// 0x46c620: at an upright wall the car bounces half as much, unless the contact at the arm r lies straight ahead of or
+// behind the centre of mass.
+ContactMaterial wall_material(Vec3 r, Vec3 forward) {
+    ContactMaterial material = kCarMaterial;
+    if (std::fabs(dot(normalize(r), forward)) < kHeadOnCos) material.restitution *= kGlancingBounce;
+    return material;
+}
 
 }  // namespace
 
@@ -98,13 +108,14 @@ bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, Wal
         }
     }
     out.depth = push.depth;
+    out.upright = std::fabs(face_normal.z) < kWallNormalZ;
     to_world(push.dir, out.normal);
     to_world(point, out.point);
     return true;
 }
 
 // Wall: push out horizontally, then the impulse against a track polygon (mass 0) at the contact point.
-float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, uint32_t prop_surface) {
+float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, FixedBody other) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return 0;
@@ -129,14 +140,15 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, uint
     const float vn = dot(vp, n);
     float j = 0;
     if (vn < 0) {
-        const Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, kCarMaterial);
+        const ContactMaterial material = other.upright_wall ? wall_material(r, body_.axis[0]) : kCarMaterial;
+        const Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, material);
         j = length(impulse);
         BodyContact contact;
         contact.point = body_.pos + r;
         contact.velocity = body_.vel;
         contact.impulse = j;
         contact.sliding = length(vp - n * vn);
-        contact.prop_surface = prop_surface;
+        contact.prop_surface = other.prop_surface;
         contacts_.add(contact);
         apply_collision_impulse(r, impulse);
     }

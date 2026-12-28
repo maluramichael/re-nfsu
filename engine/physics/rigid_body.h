@@ -24,6 +24,9 @@ inline float length(Vec3 v) {
     return std::sqrt(dot(v, v));
 }
 
+// A track polygon steeper than this (|normal z|) counts as a wall: 0x466500, 0x46c620, value 0x6cc7b8.
+inline constexpr float kWallNormalZ = 0.1f;
+
 // The larger value of the two bodies counts (0x46bae0).
 struct ContactMaterial {
     float restitution = 0;

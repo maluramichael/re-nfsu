@@ -540,6 +540,25 @@ NFSU_TEST_DATA(dynamics_wall_friction_vertical) {
           fmt("falling %.2f m/s, velocity change x %.2f z %.2f", before.z, change.x, change.z));
 }
 
+NFSU_TEST_DATA(dynamics_wall_bounce) {
+    // 0x46c620: a contact beside the car's axis bounces with 0.05 at an upright wall, one straight ahead with 0.1. The
+    // impulse grows with 1 + bounce, so a face that leans is the measure for both.
+    const FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    const auto lost = [&](Vec3 arm, Vehicle::FixedBody other) {
+        Vehicle v(rx7, ground);
+        v.glide({0, 0, 0}, 0, 5.0f);
+        const float before = v.velocity().x;
+        v.resolve_contact({-1, 0, 0}, 0.01f, &arm, other);
+        return before - v.velocity().x;
+    };
+    const Vec3 ahead{1.9f, 0.5f, 0}, corner{1.4f, 0.9f, 0};
+    const float straight = lost(ahead, Vehicle::upright_wall()) / lost(ahead, {});
+    const float beside = lost(corner, Vehicle::upright_wall()) / lost(corner, {});
+    check(std::fabs(straight - 1.0f) < 1e-4f && std::fabs(beside - 1.05f / 1.1f) < 1e-3f,
+          fmt("impulse against a leaning face: straight ahead %.4f, beside %.4f", straight, beside));
+}
+
 NFSU_TEST_DATA(dynamics_crash_turns_more) {
     // 0x46bae0 sets state 1 (0x46c3ee) before ApplyImpulse (0x46c5d2): the crashing hit itself turns with 1.0, a hit
     // below 30 with 0.4. Both angular impulses run into the limit of 10, so the yaw rates compare the factors alone.

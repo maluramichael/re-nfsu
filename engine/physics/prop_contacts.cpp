@@ -17,7 +17,6 @@ constexpr float kPolygonThickness = 1.0f;               // 0x6b7270
 constexpr size_t kMaxPolygons = 48;                     // 0x469810
 constexpr ContactMaterial kGroundMaterial{0.1f, 0.6f};  // 0x466900, 0x46a910: 0x7000d4 without the flags 2 and 8
 constexpr ContactMaterial kWallMaterial{0.1f, 0.3f};    // 0x46a910: 0x6cc7b4
-constexpr float kWallNormalZ = 0.1f;                    // 0x466500: steeper than this counts as a wall
 constexpr float kMaxPush = 0.15f;                       // 0x6b724c
 constexpr float kStillInFront = 0.2f;  // own: a flat prop on a crest is a little below the plane of the next polygon
 constexpr float kSamePoint = 0.02f;    // own: points this close to the deepest one touch as well
@@ -91,7 +90,7 @@ void PropBody::touch_polygon(const PropGround& ground, float h) {
     if (dent.depth <= 0) return;
 
     on_ground_ = true;
-    if (std::fabs(ground.normal.z) < kWallNormalZ) since_wall_ = 0;
+    if (std::fabs(ground.normal.z) < rigid::kWallNormalZ) since_wall_ = 0;
     const Vec3 r = dent.point - position_, v = velocity_at(r), n = ground.normal;
     position_ = position_ + n * std::min(dent.depth, std::max(kMaxPush, length(v) * h));
     if (dot(v, n) >= 0) return;

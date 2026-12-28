@@ -121,15 +121,21 @@ public:
         Vec3 normal;
         float depth = 0;
         Vec3 point;
+        bool upright = false;  // face steeper than kWallNormalZ
     };
     bool wall_contact(const Vec3* corners, int count, Vec3 face_normal, WallContact& out) const;
     // Radius of the hull around the centre of mass.
     float hull_radius() const { return hull_->radius; }
+    // What the car runs into: a track polygon or a street prop that holds like a wall.
+    struct FixedBody {
+        bool upright_wall = false;  // track polygon steeper than kWallNormalZ
+        uint32_t prop_surface = 0;  // of a street prop
+    };
+    static constexpr FixedBody upright_wall() { return {true, 0}; }
     // Wall contact: push the car `depth` metres out along normal (horizontal part only) and take away the speed into
     // the wall (Contact::ResolveImpulse 0x46bae0). Without `point` the deepest points of the hull take the impulse.
     // Returns the size of the impulse (0 if the car already moves away).
-    // prop_surface: of a street prop that holds like a wall.
-    float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr, uint32_t prop_surface = 0);
+    float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr, FixedBody other = upright_wall());
 
     // Car against car: overlap of the two hulls (hull_overlap), impulse as Contact::ResolveImpulse 0x46bae0 between
     // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move

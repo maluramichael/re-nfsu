@@ -48,7 +48,7 @@ float Vehicle::hold_at(const PropBody& prop, const BodyTouch& touch) {
         return 0;
     Vec3 side;
     to_world(flat.dir, side);
-    return resolve_contact(side, flat.depth, &touch.r_a, prop.surface());
+    return resolve_contact(side, flat.depth, &touch.r_a, {false, prop.surface()});
 }
 
 bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {

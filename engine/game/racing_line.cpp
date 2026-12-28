@@ -335,7 +335,8 @@ float resolve_wall_contacts(const TrackCollision& collision, Vehicle& v, std::ve
             if (v.wall_contact(p.v, p.vertex_count, p.normal, hit) && hit.depth > deepest.depth) deepest = hit;
         }
         if (deepest.depth <= 0) break;
-        impact = (std::max)(impact, v.resolve_contact(deepest.normal, deepest.depth, &deepest.point));
+        impact =
+            (std::max)(impact, v.resolve_contact(deepest.normal, deepest.depth, &deepest.point, {deepest.upright, 0}));
         ++contacts;
     }
     return impact;

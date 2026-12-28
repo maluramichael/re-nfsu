@@ -85,18 +85,21 @@ Ride ride(const std::string& game_dir, int track, double seconds) {
     return out;
 }
 
+// When the car squeezes along a wall, the check of the original (0x4838e0) pushes the eye away as soon as the edge of
+// the wall comes near. On 1001 that happens at about 10 m/s, 70 s into the race.
+void check_calm(const Ride& r) {
+    check(r.jerk_no_wall < 0.05f, "the way of the eye itself is smooth");
+    check(r.jerk < 0.25f, "a wall moves the eye by less than 25 cm per frame");
+}
+
 }  // namespace
 
 NFSU_TEST_DATA(camera_race_sim_1001) {
     const Ride r = ride(game_dir, 1001, 150.0);
-    check(r.jerk < 0.05f && r.jerk_no_wall < 0.05f, "the eye never jerks by 5 cm against the car");
+    check_calm(r);
     check(r.jumps == 0, "no jump camera: the only jump is where the original leaves it out (0x42c4b0)");
 }
 
 NFSU_TEST_DATA(camera_race_sim_1007) {
-    // Here the car squeezes along a wall at 10 m/s, and the check of the original (0x4838e0) pushes the eye away as
-    // soon as the edge of the wall comes near.
-    const Ride r = ride(game_dir, 1007, 80.0);
-    check(r.jerk_no_wall < 0.05f, "the way of the eye itself is smooth");
-    check(r.jerk < 0.25f, "a wall moves the eye by less than 25 cm per frame");
+    check_calm(ride(game_dir, 1007, 80.0));
 }
