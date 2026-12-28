@@ -284,7 +284,7 @@ void declare_picture(re::launcher::Model& model) {
         .passed_when(as_switches);
     preset(game_key(model.add("picture", Kind::Choice, "renderer", "Renderer"))
                .with_choices({{"auto", "Automatic"}, {"d3d9", "Direct3D 9"}, {"opengl", "OpenGL"}}))
-        .with_help("Automatic is Direct3D 9. OpenGL needs a graphics card with version 4.1.")
+        .with_help("Automatic is Direct3D 9. OpenGL needs a graphics card with version 3.3 or newer.")
         .as_switch("-renderer")
         .passed_when(as_switches);
     preset(game_key(model.add("picture", Kind::Choice, "look", "Look"))

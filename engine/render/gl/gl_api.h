@@ -1,5 +1,5 @@
 #pragma once
-// Minimal OpenGL 4.1 Core function table and constants used by the shared backend. Deliberately
+// Minimal OpenGL 3.3 Core function table and constants used by the shared backend. Deliberately
 // independent of system GL headers so the engine does not depend on a system GL header.
 #include <cstddef>
 #include <cstdint>

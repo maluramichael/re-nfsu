@@ -19,7 +19,7 @@ A tag `v*` builds the Windows setup and the Linux archive on GitHub and publishe
 
 ## macOS
 
-The engine builds natively on Apple Silicon (clang, SDL2, OpenGL 4.1, no Wine or other compatibility layer). There is no download yet, you build it yourself:
+The engine builds natively on Apple Silicon (clang, SDL2, OpenGL 3.3 minimum, no Wine or other compatibility layer). There is no download yet, you build it yourself:
 
 ```
 brew install cmake sdl2
@@ -41,7 +41,7 @@ The engine builds natively on Linux (gcc or clang, SDL2, OpenGL). Build it yours
 | Folder | What is in it |
 |---|---|
 | `engine/core`, `engine/assets` | bytes, files, maths; chunk files, JDLZ, textures, models, track data |
-| `engine/render`, `shaders/` | Renderer interface with a Direct3D 9 backend (Windows) and an OpenGL 4.1 backend (macOS and Linux): [render-backends.md](render-backends.md) |
+| `engine/render`, `shaders/` | Renderer interface with a Direct3D 9 backend (Windows) and an OpenGL 3.3 backend (macOS and Linux): [render-backends.md](render-backends.md) |
 | `engine/gfx` | shaders, materials, car lighting, sprites |
 | `engine/scene`, `engine/fx`, `engine/hud` | city, cars, cameras; blur, particles, flares; race HUD |
 | `engine/physics`, `engine/game` | vehicle dynamics; race rules, AI, career |

@@ -27,9 +27,10 @@ void init_video_once() {
 }
 
 void set_gl_attributes() {
-    // OpenGL 4.1 Core: die höchste Fassung, die macOS (auch auf Apple Silicon) anbietet.
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+    // OpenGL 3.3 Core: the minimum the renderer needs. macOS chooses the highest core version its driver has for a
+    // core profile (4.1 on current Macs), and SDL checks the returned version against this request.
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);

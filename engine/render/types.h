@@ -1,5 +1,5 @@
 #pragma once
-// Value types of the renderer that every backend shares (Direct3D 9 with shader model 2, OpenGL 4.1 Core).
+// Value types of the renderer that every backend shares (Direct3D 9 with shader model 2, OpenGL 3.3 Core).
 #include <cstdint>
 #include <vector>
 

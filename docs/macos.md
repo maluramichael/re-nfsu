@@ -37,13 +37,13 @@ Spielordner: Kopie der eigenen Installation (Ordner mit `GameData/`), außerhalb
 | Fehlerfenster | `platform/error_box_win32.cpp` | `platform/error_box_sdl.cpp` |
 | Videoaufnahme | `re::VideoRecorder` aus anvil (CreateProcess) | `re::VideoRecorder` aus anvil (popen, ffmpeg per Pipe) |
 | Text of the internal menu and the autopilot display | `platform/text_bitmap_win32.cpp` (GDI) | `platform/text_bitmap_mac.cpp` (Core Text) |
-| Grafik | Direct3D 9 (`engine/render/d3d9`) | OpenGL 4.1 (`engine/render/gl`) |
+| Grafik | Direct3D 9 (`engine/render/d3d9`) | OpenGL 3.3 Core (`engine/render/gl`) |
 
 Gemeinsamer Code kennt nur `platform/os.h`, `platform/window.h`, `core/file.h` und die Renderer-Schnittstelle (`engine/render/device.h`).
 
 ## Graphics
 
-macOS draws with the OpenGL 4.1 backend. How the renderer is built and which rules a backend keeps: [render-backends.md](render-backends.md).
+macOS draws with the OpenGL backend. The renderer requires OpenGL 3.3 Core; macOS returns the highest core version the driver has (4.1 on current Macs). How the renderer is built and which rules a backend keeps: [render-backends.md](render-backends.md).
 
 ### Measured frame times
 

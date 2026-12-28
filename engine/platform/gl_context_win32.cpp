@@ -82,7 +82,8 @@ struct WindowContext {
         return index != 0 && SetPixelFormat(dc, index, &format) != FALSE;
     }
 
-    // The function that makes a 4.1 core context comes from the driver, which answers only inside a context.
+    // The function that makes a core context comes from the driver, which answers only inside a context. Ask for 4.1
+    // first and fall back to 3.3, the minimum the renderer needs.
     bool create_core() {
         context = wgl().create_context(dc);
         if (!context || !wgl().make_current(dc, context)) return false;
@@ -91,7 +92,10 @@ struct WindowContext {
         if (!create) return false;
         constexpr std::array<int, 7> kCore41 = {kContextMajorVersion, 4, kContextMinorVersion, 1, kContextProfileMask,
                                                 kContextCoreProfile,  0};
+        constexpr std::array<int, 7> kCore33 = {kContextMajorVersion, 3, kContextMinorVersion, 3, kContextProfileMask,
+                                                kContextCoreProfile,  0};
         HGLRC core = create(dc, nullptr, kCore41.data());
+        if (!core) core = create(dc, nullptr, kCore33.data());
         if (!core) return false;
         wgl().make_current(nullptr, nullptr);
         wgl().delete_context(context);
@@ -138,7 +142,7 @@ void* gl_create_context(void* window_handle) {
     if (!window || !wgl().open()) return nullptr;
     auto made = std::make_unique<WindowContext>(window);
     if (!made->dc || !made->choose_pixel_format() || !made->create_core()) {
-        log_line("OpenGL: no 4.1 core context (error %lu)", GetLastError());
+        log_line("OpenGL: no 3.3 core context (error %lu)", GetLastError());
         return nullptr;
     }
     using SwapInterval = BOOL(WINAPI*)(int);

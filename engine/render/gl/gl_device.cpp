@@ -1602,7 +1602,7 @@ std::unique_ptr<Device> create_device(const DeviceDesc& desc) {
             return std::make_unique<GlDevice>(std::move(context), std::move(state), desc);
         }
     }
-    if (!desc.allow_null) throw NoDeviceError("Kein OpenGL-4.1-Core-Kontext verfuegbar");
+    if (!desc.allow_null) throw NoDeviceError("Kein OpenGL-3.3-Core-Kontext verfuegbar");
     log_line("Grafik: kein OpenGL-Kontext, Gerät ohne Rastern");
     return std::make_unique<NullDevice>(desc);
 }

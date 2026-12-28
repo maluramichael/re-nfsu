@@ -1,6 +1,6 @@
 #pragma once
 // The renderer as the game sees it. The game owns no graphics API objects, only these interfaces. Backends: Direct3D 9
-// in engine/render/d3d9/ (Windows, also XP), OpenGL 4.1 Core in engine/render/gl/. tests/test_render_backend.cpp
+// in engine/render/d3d9/ (Windows, also XP), OpenGL 3.3 Core in engine/render/gl/. tests/test_render_backend.cpp
 // checks what a backend has to keep to.
 #include <cstdint>
 #include <memory>

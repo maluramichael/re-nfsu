@@ -4,7 +4,7 @@
 
 - Windows XP SP3 or newer, including 64-bit Windows 10 and 11.
 - A Direct3D 9 graphics card with Shader Model 2.0.
-- Or Linux: a 64-bit PC with glibc 2.28 or newer (Debian 10, Ubuntu 20.04, SteamOS 3 or later) and OpenGL 4.1.
+- Or Linux: a 64-bit PC with glibc 2.28 or newer (Debian 10, Ubuntu 20.04, SteamOS 3 or later) and OpenGL 3.3 or newer.
 - Your own installed copy of Need for Speed Underground.
 
 No compiler is needed. The engine reads the data files of the installation (`Cars`, `Tracks`, `FrontEnd`, `Global`, `Sound`, `fx`, ...) and draws and simulates the game itself. No code from the original executable runs, there are no hooks and no original DLLs.

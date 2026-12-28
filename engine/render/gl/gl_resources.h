@@ -1,5 +1,5 @@
 #pragma once
-// GL resource implementations of the backend-neutral renderer interfaces for OpenGL 4.1 Core.
+// GL resource implementations of the backend-neutral renderer interfaces for OpenGL 3.3 Core.
 // DXT/S3TC format handling is isolated in gl_format.cpp.
 #include <memory>
 #include <string>

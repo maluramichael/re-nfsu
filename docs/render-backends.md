@@ -5,9 +5,9 @@ The game draws through one interface, `engine/render/device.h`. Behind it sits a
 | Backend | Folder | Used on | Why |
 |---|---|---|---|
 | Direct3D 9, shader model 2 | `engine/render/d3d9` | Windows, XP included | The original draws with Direct3D 9. It is the only API with drivers for XP on every card of that time. |
-| OpenGL 4.1 Core | `engine/render/gl` | macOS, Linux, by choice Windows | 4.1 is the last version Apple ships. |
+| OpenGL 3.3 Core | `engine/render/gl` | macOS, Linux, by choice Windows | 3.3 is the minimum the renderer needs. macOS returns the highest core version its driver has (4.1 on current Macs). |
 
-`renderer = auto | d3d9 | opengl` in `nfsu.ini`, `-renderer` or "Renderer" in the launcher choose at start. `auto` is Direct3D 9 on Windows and OpenGL everywhere else. One Windows program holds both. It loads `d3d9.dll` and `opengl32.dll` only when it uses them, so it starts on Windows XP without OpenGL 4.1. A renderer that cannot start gives way to `auto`, and `nfsu.log` says why. The line `Renderer:` there names the one that draws.
+`renderer = auto | d3d9 | opengl` in `nfsu.ini`, `-renderer` or "Renderer" in the launcher choose at start. `auto` is Direct3D 9 on Windows and OpenGL everywhere else. One Windows program holds both. It loads `d3d9.dll` and `opengl32.dll` only when it uses them, so it starts on Windows XP without OpenGL 3.3. A renderer that cannot start gives way to `auto`, and `nfsu.log` says why. The line `Renderer:` there names the one that draws.
 
 With OpenGL there is no exclusive full screen: the game takes a borderless window instead.
 

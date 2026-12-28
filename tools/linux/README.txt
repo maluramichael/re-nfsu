@@ -13,8 +13,8 @@ Without the launcher:  ./nfsu -data ~/Games/nfsu
 
 Needed: a 64-bit system with glibc 2.28 or newer (Debian 10, Ubuntu 20.04,
 Fedora 29, SteamOS 3 or later), X11 or Wayland and a graphics driver with
-OpenGL 4.1. SDL2 is built into the programs. The button that opens a folder
-dialog uses zenity or kdialog; without them type or paste the path.
+OpenGL 3.3 or newer. SDL2 is built into the programs. The button that opens a
+folder dialog uses zenity or kdialog; without them type or paste the path.
 
 An update: unpack the new archive over the old folder. Your settings and save
 games stay.
