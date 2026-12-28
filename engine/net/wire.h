@@ -4,6 +4,7 @@
 // Ohne Windows-Header, damit auch der Lobby-Server unter Linux es baut.
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,9 +21,9 @@ public:
     void text(const std::string& s) {
         const size_t n = s.size() < 255 ? s.size() : 255;
         u8(uint8_t(n));
-        bytes_.insert(bytes_.end(), s.begin(), s.begin() + std::ptrdiff_t(n));
+        append(reinterpret_cast<const uint8_t*>(s.data()), n);
     }
-    void bytes(const std::vector<uint8_t>& data) { bytes_.insert(bytes_.end(), data.begin(), data.end()); }
+    void bytes(const std::vector<uint8_t>& data) { append(data.data(), data.size()); }
     // Auf mindestens n Byte mit Nullen auffüllen.
     void pad_to(size_t n) {
         if (bytes_.size() < n) bytes_.resize(n, 0);
@@ -31,6 +32,12 @@ public:
     size_t size() const { return bytes_.size(); }
 
 private:
+    void append(const uint8_t* data, size_t count) {
+        if (count == 0) return;
+        const size_t offset = bytes_.size();
+        bytes_.resize(offset + count);
+        std::memcpy(bytes_.data() + offset, data, count);
+    }
     void put(uint64_t v, int count) {
         for (int i = 0; i < count; ++i) bytes_.push_back(uint8_t(v >> (8 * i)));
     }
