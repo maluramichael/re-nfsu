@@ -251,8 +251,9 @@ class Run(unittest.TestCase):
 
 
 class Tests(unittest.TestCase):
+    # The two network cases only pass while the other one runs too.
     PROGRAM = """#!{python}
-import sys
+import pathlib, sys, time
 CASES = dict(good=0, bad=1, crash=9, net_a=0, net_b=0)
 if sys.argv[1] == "--list":
     print("\\n".join(CASES))
@@ -261,6 +262,14 @@ name = sys.argv[2][1:]
 print("==", name)
 if name == "bad":
     print("FAIL two is three")
+if name in ("net_a", "net_b"):
+    folder = pathlib.Path(sys.argv[1])
+    (folder / name).touch()
+    end = time.monotonic() + 20
+    while not all((folder / n).exists() for n in ("net_a", "net_b")):
+        if time.monotonic() > end:
+            raise SystemExit("the other network case does not run")
+        time.sleep(0.01)
 if name != "crash":
     print("     Fortschritt", name + ": 1 von 2")
     print("BESTANDEN" if name != "bad" else "FEHLGESCHLAGEN", f"({{CASES[name]}} Fehler, 0 übersprungen)", flush=True)
@@ -279,12 +288,9 @@ raise SystemExit(CASES[name])
             case = runner.read_case("a", code, output)
             self.assertEqual((case["failures"], case["skipped"]), (failures, skipped), output)
 
-    def test_order_and_network_cases(self):
+    def test_order(self):
         self.assertEqual(runner.longest_first(["new", "short", "career_all_stages_drive_1", "long"], {"short": 1, "long": 9}),
                          ["career_all_stages_drive_1", "long", "short", "new"])
-        for name, network in (("net_lan_search", True), ("lobby_pages", True), ("online_play_lan", True), ("lan_x", True),
-                              ("find_lan_games", True), ("plan_route", False), ("magnet_a", False)):
-            self.assertEqual(bool(runner.NETWORK.match(name)), network, name)
 
     @unittest.skipIf(machine.WINDOWS, "the stand-in for the test program is a script")
     def test_a_failed_case_ends_the_run_with_1_and_shows_its_output(self):

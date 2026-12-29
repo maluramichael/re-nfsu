@@ -44,10 +44,10 @@ uv run --no-project python -I tools/test.py -j 4 race_   # only the cases with r
 uv run --no-project python -I tools/test.py =race_same_everywhere
 ```
 
-`tools/test.py` starts every case as a process of its own, hidden and silent. All cases with game data (more than 800) take about two and a half minutes with 5 processes on a Mac with 18 cores, and about two and a half minutes with 16 processes on a Windows PC with 32 threads, longer when it is busy (18 minutes in one process there). `tools/build.py` and the `-t` of the build scripts for macOS and Linux use it too.
+`tools/test.py` starts every case as a process of its own, hidden and silent. All cases with game data (more than 800) take about two minutes with 9 processes on a Mac with 18 cores, and about two and a half minutes with 16 processes on a Windows PC with 32 threads, longer when it is busy (18 minutes in one process there). `tools/build.py` and the `-t` of the build scripts for macOS and Linux use it too.
 
 - Every worker has a copy of the test program in `.local/shard-<n>/`, because the program puts its temp folder beside itself. So start only one run per work tree.
-- The cases `net_*`, `online_*`, `lobby*` and `*lan_*` may share network ports, they run one after another.
+- Network cases run beside the others. Most of them use no real socket. A new one that does takes port 0, and one that starts a hidden game as host passes `-net-port` with `free_port()` (`tests/free_port.h`), never a fixed number.
 - The longest cases start first, `.local/test-times.json` remembers how long each took.
 - `NFSU_TEST_MEM_MB` (default 4096) and `NFSU_TEST_TIMEOUT_S` (default 1800) hold for each process.
 - A failed case shows its output, and the run ends with exit code 1. A case without a verdict (crash, time limit) counts as failed.

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "check.h"
+#include "free_port.h"
 #include "hidden_game.h"
 
 namespace nfsu::test {
@@ -19,7 +20,7 @@ namespace fs = std::filesystem;
 
 NFSU_TEST_DATA(net_race_two_programs) {
     const fs::path folder = fs::temp_directory_path() / ("nfsu_net_race_" + std::to_string(getpid()));
-    const std::string port = std::to_string(20000 + getpid() % 20000);
+    const std::string port = std::to_string(free_port());
     const std::string quit = std::to_string(kLongestWait.count());
     const std::vector<std::string> common = {"-data", game_dir,    "-background", "-mute", "-autodrive", "-quit",
                                              quit,    "-net-line", "100,2",       "-res",  "640x480"};

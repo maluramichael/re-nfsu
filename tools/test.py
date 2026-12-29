@@ -33,7 +33,6 @@ TIMES = REPO / ".local/test-times.json"
 # Longest first, as long as TIMES does not know them.
 SLOWEST = ("online_play_lobby_race", "net_race_two_programs", "race_ai_finish_all_tracks",
            *(f"career_all_stages_drive_{part}" for part in range(1, 6)))
-NETWORK = re.compile(r"net_|online_|lobby|(.*_)?lan_")  # may share network ports: one after another
 TIMEOUT_S = 1800  # what the test program takes without NFSU_TEST_TIMEOUT_S
 GRACE_S = 60  # the test program ends itself, this is for one that cannot even do that
 VERDICT = re.compile(r"^(?:BESTANDEN|FEHLGESCHLAGEN) \((\d+) Fehler, (\d+) ", re.M)
@@ -78,8 +77,7 @@ def copy_programs(source: Path, worker: Path) -> None:
 class Runner:
     def __init__(self, exe: Path, game: Path, names: list[str], times: dict[str, float], show_all: bool):
         self.exe, self.game, self.times, self.show_all = exe, game, times, show_all
-        self.network = longest_first([n for n in names if NETWORK.match(n)], times)
-        self.others = longest_first([n for n in names if not NETWORK.match(n)], times)
+        self.waiting = longest_first(names, times)
         self.total = len(names)
         self.done: dict[str, dict] = {}
         self.running: set[subprocess.Popen] = set()
@@ -94,9 +92,7 @@ class Runner:
         workers = [REPO / f".local/shard-{n}" for n in range(jobs)]
         for worker in workers:
             copy_programs(self.exe.parent, worker)
-        # Only the first worker takes the network cases, so no two of them run at once.
-        queues = [[self.network, self.others]] + [[self.others]] * (jobs - 1)
-        threads = [threading.Thread(target=self.work, args=pair, daemon=True) for pair in zip(workers, queues)]
+        threads = [threading.Thread(target=self.work, args=(worker,), daemon=True) for worker in workers]
         try:
             for thread in threads:
                 thread.start()
@@ -122,19 +118,18 @@ class Runner:
         except ProcessLookupError:
             pass
 
-    def work(self, worker: Path, queues: list[list[str]]) -> None:
-        for queue in queues:
-            while name := self.take(queue):
-                begin = time.monotonic()
-                try:
-                    case = read_case(name, *self.run_case(name, worker))
-                except Exception as error:  # a worker that dies must not lose its case
-                    case = read_case(name, 1, f"{type(error).__name__}: {error}")
-                self.finish(name, case, time.monotonic() - begin)
+    def work(self, worker: Path) -> None:
+        while name := self.take():
+            begin = time.monotonic()
+            try:
+                case = read_case(name, *self.run_case(name, worker))
+            except Exception as error:  # a worker that dies must not lose its case
+                case = read_case(name, 1, f"{type(error).__name__}: {error}")
+            self.finish(name, case, time.monotonic() - begin)
 
-    def take(self, queue: list[str]) -> str | None:
+    def take(self) -> str | None:
         with self.lock:
-            return queue.pop(0) if queue and not self.stopped else None
+            return self.waiting.pop(0) if self.waiting and not self.stopped else None
 
     def run_case(self, name: str, worker: Path) -> tuple[int, str]:
         flags = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if WINDOWS else {"start_new_session": True}

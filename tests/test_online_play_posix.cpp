@@ -5,6 +5,7 @@
 #include <string>
 
 #include "check.h"
+#include "free_port.h"
 #include "hidden_game.h"
 #include "net/lobby.h"
 #include "platform/udp_socket.h"
@@ -70,7 +71,7 @@ std::vector<std::string> operator+(std::vector<std::string> a, const std::vector
 NFSU_TEST_DATA(online_play_lobby_race) {
     const Folder folder("nfsu_online_play");
     LocalLobby lobby;
-    const std::string port = std::to_string(20000 + getpid() % 20000);
+    const std::string port = std::to_string(free_port());
     // A drag race: Create Game, third mode, the second track (the train of the first one can total a car), down to
     // Start Game. The first tries come too early and say so.
     const std::string create = std::string(kOnline) + "accept,down,down,accept,right,down," + times(60, "accept");
@@ -106,7 +107,7 @@ NFSU_TEST_DATA(online_play_lobby_race) {
 
 NFSU_TEST_DATA(online_play_lan) {
     const Folder folder("nfsu_online_lan");
-    const std::string port = std::to_string(20001 + getpid() % 20000);
+    const std::string port = std::to_string(free_port());
     // Hidden runs look for games on this computer only, at the port of -net-port.
     const std::vector<std::string> line = {"-lobby", "none", "-net-port", port};
     const HiddenGame a(folder.path / "host",
