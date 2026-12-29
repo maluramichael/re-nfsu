@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "autopilot/parallel.h"
@@ -54,6 +55,7 @@ float DragPlanner::probe(const Plan& plan) const {
     Vehicle car = *sim_.racer(0).vehicle;
     DragRace drag = sim_.drag()->with_player(car);
     const Route& route = sim_.race().route();
+    std::optional<Train> train = sim_.train() ? std::optional(*sim_.train()) : std::nullopt;
     std::vector<SphereContact> scratch;
     int contacts = 0;
     float penalty = 0, travelled = 0;
@@ -65,6 +67,11 @@ float DragPlanner::probe(const Plan& plan) const {
         in.steer = float(-key);  // Lenktaste rechts (negativ) wählt die Spur mit größerer Querablage
         car.step(drag.controls(0, in, true, false, kStep), kStep);
         drag.impact(0, resolve_wall_contacts(sim_.collision(), car, scratch, contacts), CrashInto::Wall);
+        if (train) {
+            train->watch(car);
+            train->step(double(kStep));
+            drag.impact(0, train->collide(car), CrashInto::Train);
+        }
         drag.after_step(0, true);
         if (drag.car(0).status != 0) return travelled - 2000.0f;
         if (i % 3 != 2) continue;

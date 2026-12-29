@@ -49,7 +49,8 @@ struct DragCar {
     float launch_gas = 0.3f;
     float change_wait = 0;
     float nitro_wait = 0;
-    bool blocked = false;  // Gegner: keine Lücke voraus, er bremst
+    bool blocked = false;   // Gegner: keine Lücke voraus, er bremst
+    bool stopping = false;  // opponent: waits for the train
 };
 
 // What the statistics show of a car that drives in another game.
@@ -75,7 +76,7 @@ public:
     VehicleControls controls(size_t i, const VehicleControls& player, bool running, bool done, float dt);
     // Nach dem Physikschritt: Schaltzähler, Höchsttempo, Motorschaden.
     void after_step(size_t i, bool racing);
-    // A hit on car i: totaled from 35 on, by a train from 15 on (0x465d00). The simulation has no trains yet.
+    // A hit on car i: totaled from 35 on, by a train from 15 on (0x465d00).
     void impact(size_t i, float impulse, CrashInto into);
 
     const DragCar& car(size_t i) const { return cars_.at(i); }

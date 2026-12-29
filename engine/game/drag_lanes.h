@@ -24,11 +24,15 @@ public:
     std::vector<float> at(float distance) const;
     // Die Spur, die lateral am nächsten liegt; ohne Spurdaten an dieser Stelle bleibt lateral.
     float nearest(float distance, float lateral) const;
+    // Number of the lane next to lateral among those of one side of the road, 0 to 5 from the middle outwards
+    // (GetNearestTrafficLane 0x456e90). -1: no lanes here.
+    int number(float distance, float lateral, bool backwards) const;
     size_t point_count() const { return points_.size(); }
 
 private:
     struct Point {
         float distance, lateral;
+        int side, number;
     };
     std::vector<Point> points_;  // nach distance sortiert
 };

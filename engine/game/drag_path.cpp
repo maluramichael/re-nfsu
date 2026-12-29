@@ -39,7 +39,9 @@ constexpr float kUnreached = 1e9f;
 
 constexpr float kTrafficGap = 1.5f, kTrafficMargin = 0.4f;  // m kept free along and across
 constexpr float kDoubt = 2.0f;                              // m around it that count as near: the forecast may be off
-constexpr float kTouching = 10.0f;  // m: a rival touched nearer than this is no reason to brake any more
+constexpr float kTouching = 10.0f;      // m: a rival touched nearer than this is no reason to brake any more
+constexpr float kTrainLaneCost = 2.0f;  // for each row in a lane that the train closes further on
+constexpr float kStartAgain = 15.0f;    // m/s
 constexpr float kRivalGap = 0.5f, kRivalMargin = 0.2f;
 constexpr float kOtherLevel = 5.0f;  // m of height: another road above or below
 
@@ -151,20 +153,38 @@ void DragPath::add_traffic(Field& field, const LaneUser& me, const std::vector<O
         if (std::fabs(forecast.at[0].height - me.height) > kOtherLevel) continue;
         for (size_t row = 0; row < rows; ++row) {
             const float ahead = float(row) * kRow;
-            const RoadObstacle o = forecast.after(me.arrival(ahead));
+            // Who waits before the train starts again as soon as it is gone.
+            const float t = forecast.train ? ahead / (std::max)(me.speed, kStartAgain) : me.arrival(ahead);
+            const RoadObstacle o = forecast.after(t);
             const float along =
                 std::fabs(o.distance - me.distance - ahead) - (me.half_length + o.half_length + kTrafficGap);
-            if (along > kDoubt) continue;
-            const float reach = o.half_width + kCarRadius + kTrafficMargin;
-            for (int cell = 0; cell < kCells; ++cell) {
-                const float gap = std::fabs(lateral_of(cell) - o.lateral) - reach;
-                Cell& c = field[at(row, cell)];
-                if (gap < 0 && along < 0)
-                    c.hit = true, c.cost += kHitCost;
-                else if (gap < kDoubt)
-                    c.cost += kTrafficNearCost;
-            }
+            if (along <= kDoubt) add_obstacle(field, row, along, o, forecast.train);
         }
+    }
+}
+
+// A lane the train will close is worse from here on: a car that leaves it early has something in hand.
+void DragPath::add_train_lanes(Field& field) {
+    for (int cell = 0; cell < kCells; ++cell) {
+        bool closed = false;
+        for (size_t row = field.size() / size_t(kCells); row-- > 0;) {
+            Cell& c = field[at(row, cell)];
+            closed = closed || c.train;
+            if (closed) c.cost += kTrainLaneCost;
+        }
+    }
+}
+
+// along: m of road between the car in this row and the obstacle, negative side by side.
+void DragPath::add_obstacle(Field& field, size_t row, float along, const RoadObstacle& o, bool train) {
+    const float reach = o.half_width + kCarRadius + kTrafficMargin;
+    for (int cell = 0; cell < kCells; ++cell) {
+        const float gap = std::fabs(lateral_of(cell) - o.lateral) - reach;
+        Cell& c = field[at(row, cell)];
+        if (gap < 0 && along < 0)
+            c.hit = true, c.train = c.train || train, c.cost += kHitCost;
+        else if (gap < kDoubt)
+            c.cost += kTrafficNearCost;
     }
 }
 
@@ -234,6 +254,7 @@ DragWay DragPath::plan(const LaneUser& me, float look, const std::vector<LaneUse
     const size_t moves = size_t(sight / kMove);
     Field field = field_ahead(me, moves * size_t(kMoveRows) + 1);
     if (traffic) add_traffic(field, me, *traffic);
+    add_train_lanes(field);
     add_rivals(field, me, rivals);
 
     const std::vector<float> laterals = cheapest_way(field, me, moves);
@@ -244,12 +265,12 @@ DragWay DragPath::plan(const LaneUser& me, float look, const std::vector<LaneUse
     };
     DragWay way;
     way.lane = lateral_at(look);
-    way.free = sight;
-    for (size_t row = 1; row < moves * size_t(kMoveRows); ++row)
-        if (field[at(row, cell_of(lateral_at(float(row) * kRow)))].hit) {
-            way.free = float(row - 1) * kRow;
-            break;
-        }
+    way.free = way.train = sight;
+    for (size_t row = moves * size_t(kMoveRows); row-- > 1;) {
+        const Cell& c = field[at(row, cell_of(lateral_at(float(row) * kRow)))];
+        if (c.hit) way.free = float(row - 1) * kRow;
+        if (c.train) way.train = float(row - 1) * kRow;
+    }
     return way;
 }
 

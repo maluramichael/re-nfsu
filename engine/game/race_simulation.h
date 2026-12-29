@@ -13,6 +13,7 @@
 // (Vehicle::collide) and the traffic (game/traffic.h).
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,6 +32,7 @@
 #include "game/street_props.h"
 #include "game/style_points.h"
 #include "game/traffic.h"
+#include "game/train.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
@@ -125,6 +127,8 @@ public:
     // Größter Stoß eines Autos gegen den Spieler (Teilnehmer 0) seit dem letzten Abruf, für die Crashkamera.
     // Verkehr (game/traffic.h), nullptr ohne. Er zählt weder für das Rennen noch für die Wertung.
     const Traffic* traffic() const { return traffic_.get(); }
+    // The train of a drag track (game/train.h), nullptr without.
+    const Train* train() const { return train_ ? &*train_ : nullptr; }
     int traffic_contacts() const { return traffic_contacts_; }
     const StreetProps& street_props() const { return *props_; }
     // Drift-Wertung, nur im Driftrennen (sonst nullptr). Each human has their own.
@@ -221,6 +225,8 @@ private:
     int traffic_level_ = 0;
     std::vector<TrafficRacer> racer_view() const;
     void step_traffic(bool running);
+    std::optional<Train> train_;  // race_simulation_train.cpp, after race_: holds a reference to the route
+    void step_train(bool running);
     std::unique_ptr<StreetProps> props_;  // after collision_: holds a reference
     void step_props();                    // race_simulation_props.cpp
     // Rücksetzung eines hängenden Autos auf den Routenknoten bei ahead Metern voraus.
