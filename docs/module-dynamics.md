@@ -256,11 +256,18 @@ Measured on macOS as above, 32 races each, only the three opponents count:
 
 | Field | Time before | after | Resets before | after |
 |---|---|---|---|---|
-| RX7 against FOCUS, CIVIC, ECLIPSE | 135.7 s | 135.5 s | 3 | 0 |
-| all stock GOLF | 135.6 s | 135.8 s | 3 | 1 |
-| all stock MIATA | 136.3 s | 136.0 s | 1 | 0 |
+| RX7 against FOCUS, CIVIC, ECLIPSE | 135.7 s | 135.8 s | 2 | 0 |
+| all stock GOLF | 136.0 s | 136.0 s | 5 | 1 |
+| all stock MIATA | 136.3 s | 136.3 s | 2 | 2 |
+| all stock CIVIC | 137.7 s | 137.6 s | 0 | 1 |
+| all stock FOCUS | 136.2 s | 136.5 s | 0 | 1 |
+| all stock ECLIPSE | 135.5 s | 135.2 s | 0 | 3 |
+| all stock RX7 | 136.4 s | 136.2 s | 6 | 3 |
+| all stock NEON | 135.8 s | 135.9 s | 2 | 0 |
+| all stock SUPRA | 135.2 s | 135.6 s | 2 | 3 |
+| together | | | 19 | 14 |
 
-A few resets more or less are chance, the races change with every detail. On 1104 backwards the opponents touch the wall at the branch from road 3 to road 29, with and without the actions.
+The races change with every detail, so a few resets more or less in one field are chance. The sum says only that the actions do not make it worse.
 
 Tests: `tests/test_opponent_actions.cpp`.
 
