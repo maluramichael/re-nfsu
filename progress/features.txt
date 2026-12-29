@@ -76,6 +76,7 @@ Race | Wall and car contact search as in the original | collision_hull_overlap,c
 Race | Simpler physics of opponents and hit traffic, as in the original | -
 Race | Drag crossing traffic, drag cameras and track line | traffic_drag_crossing,drag_ai_race,drag_way_around_obstacles,drag_camera_keys_of_tracks,drag_camera_by_distance,drag_camera_places,pause_menu_drag_cameras,drag_track_line,drag_track_line_cars
 Race | Freight train across 14th and Vine Construction | train_parts_and_way,train_hits_player,train_waits_for_player,train_pushes_car_outside_drag,train_opponents_wait,train_sound
+Race | Plane that takes off at Terminal | plane_data,plane_flies_once,plane_stands_without_trigger
 Race | Traffic junctions, braking curve and driver skill | traffic_junction_right_of_way,traffic_junctions_all_tracks,traffic_long_run_without_jams,traffic_brakes_before_crest,traffic_node_slopes_match_heights,traffic_ignores_difficulty
 Race | Jump camera and camera noise as in the original | jump_shot_places,jump_shot_changes_side_when_line_leaves_road,jump_shot_picture,road_preview_follows_the_race,camera_jump_sight,camera_jump_flights,jump_camera_blocked_places,camera_noise_strength_by_speed,camera_noise_moves_the_picture,camera_noise_only_in_drag
 Race | Style points with in-race display, summary and vinyl unlocks | style_continuous_and_single_items,style_sections_laps_and_collisions,style_near_miss_and_traffic,style_air_spin_draft_shortcut_purge,style_finish_and_modes,style_drift_extras,style_booking_and_save,style_table_from_game_data,style_race_sim,style_screens
@@ -118,6 +119,7 @@ Audio | Engine sound from four voices, as in the original | audio_engine_patch_c
 Audio | Road, turbo, exhaust, ambience and other cars' sounds | audio_road_noise,audio_road_noise_surface,audio_road_noise_levels,audio_road_release,audio_road_samples,audio_road_dirt,audio_turbo,audio_turbo_place,audio_turbo_pressure,audio_turbo_samples,audio_turbo_blow_offs,audio_exhaust_pops,audio_traffic_rush,audio_traffic_horn,audio_ambience_table,audio_ambience_changes,audio_ambience_on_track,audio_race_mix
 Audio | Landing, bottoming out, tunnels, passing objects and wind | audio_landing,audio_bottom_out,audio_tunnel_place,audio_tunnel_rush,audio_tunnel_reflection,audio_passing_objects,audio_wind_noise,audio_places_paused,audio_places_on_track,audio_places_from_race,audio_race_mix
 Audio | Blown engine and totaled car in a drag race | special_streams_once_per_race,special_streams_two_voices,special_streams_two_players,special_streams_engine_in_a_race,special_streams_crash_in_a_race
+Audio | Plane at Terminal | plane_sound_in_a_race,plane_sound_once_in_reach,plane_sound_volume
 Extras | Installer | installer_silent_install_and_uninstall
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_reads_and_keeps_nfsu_ini
 Extras | Connection between games: join, leave, lost partner, LAN search | net_addresses,net_join_and_leave,net_refusals,net_bad_line,net_sequence_wraps,net_lost_partner,net_broken_packets,net_forged_and_flooding,net_lan_search,net_two_processes
