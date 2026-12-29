@@ -28,6 +28,9 @@ constexpr float kHeadOnCos = 0.9f;       // 0x6b7250
 constexpr float kGlancingBounce = 0.5f;  // 0x6b7254
 constexpr float kUprightZ = 0.7f;        // 0x6cca04
 constexpr float kSlideFriction = 0.1f;   // set at 0x46c09b
+constexpr float kBrakeSpeed = 30.0f;     // 0x6ccac0, m/s
+constexpr float kBrakeImpulse = 0.4f;    // 0x6b7258
+constexpr float kArmSpeed = 1.75f;       // 0x6b7260
 
 // 0x46c620: at an upright wall the car bounces half as much, unless the contact at the arm r lies straight ahead of or
 // behind the centre of mass.
@@ -56,6 +59,22 @@ float Vehicle::collision_term(Vec3 r, Vec3 n) const {
 rigid::ContactMaterial Vehicle::against_fixed(rigid::ContactMaterial material) const {
     if (body_.axis[2].z > kUprightZ) material.friction = kSlideFriction;
     return material;
+}
+
+// 0x46c223 to 0x46c3d9: above 30 m/s something that does not give way also brakes an upright car with 0.4 against its
+// motion (x and y only), and the arm gets the shorter the faster the car is, so a wall hardly turns it at high speed.
+// The damage gets the short arm too (0x46a31e).
+// 0x46c26c has a softer brake up to 16 m/s, which the limit of 30 makes unreachable.
+void Vehicle::apply_fixed_impulse(Vec3 r, Vec3 impulse) {
+    const float speed = length(body_.vel);
+    if (body_.axis[2].z <= kUprightZ || speed <= kBrakeSpeed) {
+        apply_collision_impulse(r, impulse);
+        return;
+    }
+    const float size = length(impulse);
+    const float brake = -1.0f / speed * kBrakeImpulse;
+    const Vec3 braked = impulse + Vec3{body_.vel.x * brake, body_.vel.y * brake, 0};
+    apply_collision_impulse(r * (size / (speed / kArmSpeed + size)), braked);
 }
 
 // CarCollisionBody::ApplyImpulse 0x46a260: impulse times min(1, (1/1.85) / (1/m)), then RigidBody 0x584f60: impulse
@@ -167,7 +186,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
         contact.sliding = length(vp - n * vn);
         contact.prop_surface = other.prop_surface;
         contacts_.add(contact);
-        apply_collision_impulse(r, impulse);
+        apply_fixed_impulse(r, impulse);
     }
     refresh_state();
     return j;

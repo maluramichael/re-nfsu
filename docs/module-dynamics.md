@@ -132,6 +132,12 @@ A contact counts as one with a fixed body when one side has 1/m = 0 (vtable+0x58
 
 **Friction:** 0.1 (written at 0x46c09b) in place of the larger value of the two bodies. A car on its side keeps the 0.3. Rebuilt in `Vehicle::against_fixed`, test `wall_slide_friction`. The sound of a hit takes the direction of its impulse from the same value.
 
+**Brake:** above 30 m/s (0x6ccac0, whole speed of the car) an impulse of 0.4 (0x6b7258) against the motion of the car is added to the one on the car, x and y only (0x46c223 to 0x46c301). It slows a car of up to 1.85 t by 0.22 m/s per contact. The sign is easy to misread: 0x6cc8a8, which 0x46c28d divides by the speed, is -1.0, so the impulse points backwards. The code also has a softer value, 0.025 (0x6b725c) times the speed, for up to 16 m/s. The limit of 30 m/s makes it unreachable.
+
+**Arm:** in the same case the arm of the car is multiplied by |J| / (|J| + speed / 1.75) (0x6b7260, 0x46c31e to 0x46c34a), with |J| the impulse before the brake. The condition before it, |J| + speed above 1, always holds above 30 m/s. A light touch at 40 m/s keeps only a few percent of its arm: at high speed a wall slows a car but hardly turns it. The damage gets the short arm as the place of the hit (0x46a31e).
+
+Rebuilt in `Vehicle::apply_fixed_impulse`, tests `wall_slide_brake` and `wall_slide_turns_less`. The original also treats a car without a rigid body as fixed (0x46a080). Here every car has one.
+
 ## Arm of a crash
 
 A car with all four wheels on the ground (car+0x3cc == 4) takes the impulse of a crash at an arm without its part along the car's up axis car+0xb0 (0x46c3f3 to 0x46c52a, each of the two bodies by itself). It turns, but the hit does not tip it over. The impulse itself is computed with the full arm.
