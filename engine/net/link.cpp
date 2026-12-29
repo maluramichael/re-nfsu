@@ -57,6 +57,11 @@ void Link::send_due(DatagramTransport& transport, double now) {
     sent_since_check_ = false;
 }
 
+Datagram Link::sign_of_life() const {
+    const GameHeader header{kGameProtocolVersion, GameMsg::KeepAlive, identity_.player, identity_.token};
+    return {identity_.remote, encode_link_packet(header, {0, last_accepted_}, {})};
+}
+
 void Link::received(const LinkHeader& link, double now) {
     last_received_ = now;
     ++received_;

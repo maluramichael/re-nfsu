@@ -47,6 +47,9 @@ public:
     // New and repeated messages, confirmations and signs of life.
     void send_due(DatagramTransport& transport, double now);
 
+    // The packet send_due sends when there is nothing else, for LoadKeepAlive.
+    Datagram sign_of_life() const;
+
     // Counts a packet of the other side.
     void received(const LinkHeader& link, double now);
     // Takes a reliable message and returns those that are next in order now, none if one before it is still missing.

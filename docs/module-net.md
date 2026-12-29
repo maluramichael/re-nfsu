@@ -158,6 +158,7 @@ The state packet has the times for the clock and, while the race runs, the car. 
 
 - **States** (positions) are sent once and never repeated. They are numbered per player, only the newest counts. How the other cars move between two states: [The other cars](#the-other-cars).
 - **Messages** (joined, left, finish) arrive exactly once and in order. Each has a number, every packet carries the newest number received without a gap, and what is not confirmed goes out again after 0.2 s. A message that arrives too early waits for the missing one.
+- **Loading:** a race load holds up the game, on a slow disk for more than the 20 s after which a partner counts as lost. Meanwhile a thread sends a sign of life to every partner once a second (`LoadKeepAlive`), and nothing else: messages wait until the load is over. A game that crashes while it loads is still noticed after 20 s. `NFSU_TEST_LOAD_SECONDS=25` makes every race load that much longer, for tests (no switch).
 - **Queue full** (256 unconfirmed messages): the connection ends with the reason "too slow".
 - **Leaving** is sent three times and not confirmed. If all three are lost, the timeout notices.
 
@@ -240,7 +241,7 @@ report format: 1
 
 ## Use
 
-`GameHost` or `GameClient` (`engine/net/session.h`) get a `UdpSocket` (`engine/platform/udp_socket.h`) and are asked once per frame: `update(now)` reads, sends what is due and returns the events (connected, joined, left, message, state, ended). They have no thread, no clock and no socket of their own, so tests run in memory.
+`GameHost` or `GameClient` (`engine/net/session.h`) get a `UdpSocket` (`engine/platform/udp_socket.h`) and are asked once per frame: `update(now)` reads, sends what is due and returns the events (connected, joined, left, message, state, ended). They have no thread, no clock and no socket of their own, so tests run in memory. Who cannot call `update` for a while holds a `LoadKeepAlive` (`engine/net/load_keep_alive.h`) with their `signs_of_life()`.
 
 ## Files
 
@@ -249,6 +250,7 @@ report format: 1
 | Packets between games | `engine/net/game_protocol.*` |
 | Numbers, repeats, timeouts of one connection | `engine/net/link.*` |
 | Session of host and player | `engine/net/session.h`, `game_host.cpp`, `game_client.cpp` |
+| Signs of life while a race loads | `engine/net/load_keep_alive.*` |
 | Hosts on the LAN | `engine/net/lan_search.*` |
 | UDP socket (Winsock 2 on XP, BSD sockets) | `engine/platform/udp_socket*` |
 | Messages of the race and their checks | `engine/netrace/race_messages.*`, `field_codec.h` |
@@ -263,5 +265,5 @@ report format: 1
 | Bad line on purpose | `engine/netrace/bad_line.h` |
 | Match report: what the host collects | `engine/netrace/match_log.*`, `tests/test_match_report.cpp` |
 | Tests of the connection, one with a second process | `tests/test_game_session.cpp`, `tests/net_peer/` |
-| Tests of the race, one with the whole program twice | `tests/test_race_messages.cpp`, `tests/test_net_race.cpp`, `tests/test_net_race_posix.cpp` |
+| Tests of the race, one with the whole program twice | `tests/test_race_messages.cpp`, `tests/test_net_race.cpp`, `tests/test_net_race_posix.cpp`, `tests/test_online_slow_load_posix.cpp` |
 | Tests of the menu, one with two whole programs and a lobby server in the test | `tests/test_online_menu.cpp`, `tests/test_lobby_client.cpp`, `tests/test_online_reputation.cpp`, `tests/test_online_play_posix.cpp` |

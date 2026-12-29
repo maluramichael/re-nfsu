@@ -51,6 +51,22 @@
 
 namespace nfsu::app {
 
+namespace {
+
+// NFSU_TEST_LOAD_SECONDS (only for tests, no switch): a race takes that much longer to load, like on a slow disk.
+void wait_like_slow_disk() {
+    if (const char* const seconds = std::getenv("NFSU_TEST_LOAD_SECONDS"))
+        std::this_thread::sleep_for(std::chrono::seconds(std::atoi(seconds)));
+}
+
+std::unique_ptr<Mode> load_race(Context& ctx, const ModeRequest& race) {
+    const auto keep_alive = ctx.net ? ctx.net->keep_alive_while_loading() : nullptr;
+    wait_like_slow_disk();
+    return std::make_unique<RaceSession>(ctx, race);
+}
+
+}  // namespace
+
 std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
     const std::string track = r.track.empty() ? ctx.options.track : r.track;
     log_line("Modus %s%s%s", r.mode.c_str(), r.mode == "race" || r.mode == "track" ? ", Strecke " : "",
@@ -73,7 +89,7 @@ std::unique_ptr<Mode> make_mode(Context& ctx, const ModeRequest& r) {
         if (race.event.empty()) race.event = ctx.options.event;
         if (race.car.empty()) race.car = ctx.options.car;
         if (!race.from_menu && !race.career && !ctx.options.car2.empty()) race.second = SecondPlayer{ctx.options.car2};
-        return std::make_unique<RaceSession>(ctx, race);
+        return load_race(ctx, race);
     }
     if (r.mode == "track") return std::make_unique<TrackViewer>(ctx, track);
     if (r.mode == "car") return std::make_unique<CarViewer>(ctx);

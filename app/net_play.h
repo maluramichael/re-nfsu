@@ -8,6 +8,7 @@
 #include <string>
 
 #include "mode.h"
+#include "net/load_keep_alive.h"
 #include "net_line.h"
 #include "netrace/match_log.h"
 #include "netrace/net_race.h"
@@ -53,8 +54,10 @@ public:
     // Says goodbye. A host waits a moment for players who do not have the result yet.
     ~NetPlay();
 
-    // Every frame, whatever the game does. now: real seconds, also while loading.
+    // Every frame, whatever the game does. now: real seconds.
     void update(double now);
+    // While it exists, the others hear from this game without update(). For the time a race loads.
+    [[nodiscard]] std::unique_ptr<net::LoadKeepAlive> keep_alive_while_loading();
     netrace::NetGame& game() { return game_; }
     const netrace::NetGame& game() const { return game_; }
     const std::string& own_name() const { return setup_.name; }

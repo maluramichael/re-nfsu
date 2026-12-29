@@ -53,6 +53,7 @@ public:
     void set_open(bool open) { info_.open = open; }
     const HostInfo& info() const { return info_; }  // players counts everyone in the game
     Traffic traffic() const;                        // of the players who are still there
+    std::vector<Datagram> signs_of_life() const;    // one for every player, for LoadKeepAlive
 
     // Once per frame: reads what has arrived, sends what is due. now in seconds, never goes back.
     std::vector<SessionEvent> update(double now);
@@ -110,6 +111,7 @@ public:
         return link_ ? Status::Connected : Status::Joining;
     }
     Traffic traffic() const;
+    std::vector<Datagram> signs_of_life() const;  // the one for the host while connected, for LoadKeepAlive
     std::vector<SessionEvent> update(double now);
     // To everyone, only while connected. Throws std::length_error above kMaxPayloadBytes.
     void send_message(const std::vector<uint8_t>& data);

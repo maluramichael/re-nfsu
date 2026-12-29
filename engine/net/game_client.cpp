@@ -130,6 +130,11 @@ Traffic GameClient::traffic() const {
     return total;
 }
 
+std::vector<Datagram> GameClient::signs_of_life() const {
+    if (!link_) return {};
+    return {link_->sign_of_life()};
+}
+
 void GameClient::send_message(const std::vector<uint8_t>& data) {
     if (data.size() > kMaxPayloadBytes) throw std::length_error("GameClient: message too long");
     if (!link_) return;

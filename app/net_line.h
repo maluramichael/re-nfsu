@@ -20,6 +20,8 @@ public:
         bad_.update(now);
     }
     net::DatagramTransport& transport() { return lobby_; }
+    // Without the bad line, which only sends in update(): for the time in which nobody calls that.
+    net::DatagramTransport& direct() { return socket_; }
     netrace::LobbyClient& lobby() { return lobby_; }
     uint16_t port() const { return socket_.port(); }
 

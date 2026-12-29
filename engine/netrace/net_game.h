@@ -56,6 +56,8 @@ public:
     std::optional<double> round_trip_ms(size_t i) const;
     // State and other packets of our connections since the start.
     net::Traffic traffic() const;
+    // What keeps our connections alive while nobody calls update(), for net::LoadKeepAlive.
+    std::vector<net::Datagram> signs_of_life() const;
     // Player: why the connection is over. Never set for the host.
     std::optional<net::EndReason> ended() const { return ended_; }
     // Host: the connection to a player of the announced race was lost, he did not leave.

@@ -185,6 +185,13 @@ Traffic GameHost::traffic() const {
     return total;
 }
 
+std::vector<Datagram> GameHost::signs_of_life() const {
+    std::vector<Datagram> packets;
+    for (const Player& p : players_)
+        if (p.confirmed && !p.ended) packets.push_back(p.link.sign_of_life());
+    return packets;
+}
+
 void GameHost::send_message(const std::vector<uint8_t>& data) {
     if (data.size() > kMaxPayloadBytes) throw std::length_error("GameHost: message too long");
     queue_for_others(kHostPlayer, {RosterMessage::Kind::Data, kHostPlayer, "", EndReason::Left, data});

@@ -13,6 +13,7 @@
 #include "check.h"
 #include "fake_network.h"
 #include "net/lan_search.h"
+#include "net/load_keep_alive.h"
 #include "net/session.h"
 #include "platform/udp_socket.h"
 
@@ -412,6 +413,43 @@ NFSU_TEST(net_lan_search) {
     party.network.put({0xc6336433, 8}, {0xc6336432, 7}, encode_offer(1, host_info()));
     check(search.update(party.network.now).size() == 1, "an answer to a question nobody asked is dropped");
     check(search.update(party.network.now + 10).empty(), "a host that is gone leaves the list");
+}
+
+// One side loads for longer than the timeout and does not call update(). The other one does all the time.
+NFSU_TEST(net_long_load) {
+    LinkTiming timing;
+    timing.timeout = 1;  // so that the test does not wait 20 seconds
+    timing.keep_alive = 0.1;
+    constexpr double kLoad = 2.5;
+    UdpSocket host_socket({0x7f000001, 0}), guest_socket({0x7f000001, 0});
+    GameHost host(host_socket, host_info(), "Boss", timing);
+    GameClient guest(guest_socket, {0x7f000001, host_socket.port()}, {kGameVersion, "Guest"}, timing);
+    const auto run = [](double seconds, const auto& update) {
+        for (const double end = real_seconds() + seconds; real_seconds() < end;) {
+            update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    };
+    const auto update_host = [&] { host.update(real_seconds()); };
+    const auto update_guest = [&] { guest.update(real_seconds()); };
+    const auto connected = [&] { return host.info().players == 2 && guest.status() == GameClient::Status::Connected; };
+    const auto update_both = [&] { update_host(), update_guest(); };
+    run(0.5, update_both);
+    check(connected(), "the guest joins");
+    {
+        const LoadKeepAlive alive(guest_socket, guest.signs_of_life(), timing.keep_alive);
+        run(kLoad, update_host);
+    }
+    run(0.2, update_both);
+    check(connected(), "the host keeps a guest who loads");
+    {
+        const LoadKeepAlive alive(host_socket, host.signs_of_life(), timing.keep_alive);
+        run(kLoad, update_guest);
+    }
+    run(0.2, update_both);
+    check(connected(), "and the guest a host who loads");
+    run(kLoad, update_host);
+    check(host.info().players == 1, "without a sign of life the guest is gone");
 }
 
 NFSU_TEST(net_two_processes) {

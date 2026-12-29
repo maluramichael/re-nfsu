@@ -163,6 +163,10 @@ void NetPlay::update(double now) {
     line_->update(now);
 }
 
+std::unique_ptr<net::LoadKeepAlive> NetPlay::keep_alive_while_loading() {
+    return std::make_unique<net::LoadKeepAlive>(line_->direct(), game_.signs_of_life(), net::LinkTiming().keep_alive);
+}
+
 void NetPlay::announce_when_full() {
     if (setup_.start_with > 0 && static_cast<int>(game_.player_count()) >= setup_.start_with) start();
 }

@@ -62,6 +62,11 @@ net::Traffic NetGame::traffic() const {
     return client_ ? client_->traffic() : net::Traffic{};
 }
 
+std::vector<net::Datagram> NetGame::signs_of_life() const {
+    if (host_) return host_->signs_of_life();
+    return client_ ? client_->signs_of_life() : std::vector<net::Datagram>{};
+}
+
 void NetGame::handle(const net::SessionEvent& event) {
     using Kind = net::SessionEvent::Kind;
     switch (event.kind) {
