@@ -21,8 +21,10 @@
 #include "platform/window.h"
 #include "scene/city.h"
 #include "scene/world_view.h"
+#include "wait_for_frame.h"
 
 using namespace nfsu;
+using nfsu::test::begin_frame_when_ready;
 using nfsu::test::check;
 
 namespace {
@@ -75,6 +77,8 @@ Survey survey(Window& window, Device& device, City& city, const TextureCache& te
         for (int yaw = 0; yaw < 360; yaw += 90) {
             const float a = float(yaw) * 3.14159265f / 180.0f;
             const Vec3 target = eye + Vec3{std::cos(a), std::sin(a), 0};
+            window.pump_messages();
+            begin_frame_when_ready(window, device, City::clear_color());  // first: a lost device has no size
             CityView view;
             view.eye = eye;
             view.forward = normalize(target - eye);
@@ -83,8 +87,6 @@ Survey survey(Window& window, Device& device, City& city, const TextureCache& te
             view.viewport_width = 1024.0f;  // Detailstufen wie im Standardfenster
             view.flags = player_view_flags(false);
 
-            window.pump_messages();
-            if (!device.begin_frame(City::clear_color())) return out;
             city.draw(d3d, textures, view);
             device.end_frame(false);  // ohne Present: gebraucht werden nur die Zähler
 

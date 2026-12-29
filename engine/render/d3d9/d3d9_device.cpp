@@ -7,6 +7,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/file.h"
@@ -95,7 +96,10 @@ public:
     // ---- frame ----
 
     bool begin_frame(uint32_t clear_argb) override {
-        if (!restore()) return false;
+        const HRESULT hr = restore();
+        if (hr != std::exchange(restored_, hr))
+            log_line("Direct3D 9: frames %s, HRESULT %ld", FAILED(hr) ? "refused" : "again", long(hr));
+        if (FAILED(hr)) return false;
         set_render_target(back_target_.get());
         set_scissor_enabled(false);
         clear(ClearPlanes::ColorDepth, clear_argb, 1.0, 0);
@@ -543,11 +547,12 @@ private:
         return anisotropic ? DWORD(D3DTEXF_ANISOTROPIC) : d3d_filter(s.min_filter);
     }
 
-    bool restore() {
+    // Brings a lost device back if it can be had. An error: not yet.
+    HRESULT restore() {
         const HRESULT state = d_->TestCooperativeLevel();
-        if (state == D3D_OK) return !reset_failed_ || SUCCEEDED(reset());
-        if (state == D3DERR_DEVICELOST) return false;
-        if (state == D3DERR_DEVICENOTRESET) return SUCCEEDED(reset());
+        if (state == D3D_OK) return reset_failed_ ? reset() : D3D_OK;
+        if (state == D3DERR_DEVICELOST) return state;
+        if (state == D3DERR_DEVICENOTRESET) return reset();
         throw std::runtime_error("D3D9-Gerät unbrauchbar, HRESULT " + std::to_string(state));
     }
 
@@ -754,6 +759,7 @@ private:
     D3DPRESENT_PARAMETERS params_ = {};
     bool exclusive_ = false;
     bool reset_failed_ = false;
+    HRESULT restored_ = D3D_OK;  // what restore() said last, to log only a change
 
     // What the game has asked for.
     std::unique_ptr<D3d9RenderTarget> back_target_;
