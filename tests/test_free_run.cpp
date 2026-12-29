@@ -70,7 +70,8 @@ void check_traffic(const std::string& game_dir, int track, bool reverse) {
     m.last.resize(traffic.size());
     for (size_t i = 0; i < traffic.size(); ++i) m.last[i] = traffic.car(i).vehicle->position();
     int before = 0;
-    for (int s = 0; s < 60 * 90; ++s) {
+    // Two minutes: on 1007 the first car only comes after more than a minute.
+    for (int s = 0; s < 60 * 120; ++s) {
         sim.update(RaceSimulation::kStep);
         sim.take_events();
         count_step(sim, reverse, s % 60 == 0, m);

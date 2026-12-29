@@ -1,5 +1,6 @@
 // Whole races between games in memory: every game has its own simulation and its own clock, and what they tell each
 // other goes over a line with 100 ms delay and 2 % loss (engine/netrace).
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -57,16 +58,17 @@ struct Game {
         if (slider) slide();
         if (race) race->update();
     }
-    // Follows the route and pulls the handbrake in bends, for drift points.
+    // Follows the route and turns too hard into bends with handbrake and throttle: long slides, so that the points do
+    // not hang on a single lucky one.
     void slide() const {
         const VehicleState car = simulation->state_of(0);
         const DriveControls d =
             slider->update(car, static_cast<float>(kFrame), simulation->race().state() == RaceState::Running);
         VehicleControls c;
-        c.throttle = d.throttle;
-        c.brake = d.brake;
-        c.steer = d.steer;
-        c.handbrake = car.speed() > 12 && std::fabs(d.steer) > 0.3f ? 1.0f : 0.0f;
+        const bool sliding = car.speed() > 12 && std::fabs(d.steer) > 0.3f;
+        c.throttle = sliding ? 1.0f : d.throttle;
+        c.steer = std::clamp(d.steer * 2.0f, -1.0f, 1.0f);
+        c.handbrake = sliding ? 1.0f : 0.0f;
         simulation->set_player_controls(c);
     }
 
