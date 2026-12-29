@@ -104,6 +104,14 @@ void run_world_emitters(const ChunkFile& f) {
     }
 }
 
+void load_whole_train(const ChunkFile& f) {
+    if (has_train(f)) (void)load_train(f, f);
+}
+
+void load_whole_plane(const ChunkFile& f) {
+    if (const auto plane = find_plane(f)) (void)load_plane(f, *plane, f);
+}
+
 const std::vector<ChunkReader>& chunk_readers() {
     static const std::vector<ChunkReader> readers = {
         {"animation clips", play_animation_clips},
@@ -121,14 +129,8 @@ const std::vector<ChunkReader>& chunk_readers() {
              for (const CollisionShape& shape : load_collision_shapes(f))
                  ConvexHull::from_mesh(shape.points, shape.neighbours);
          }},
-        {"train",
-         [](const ChunkFile& f) {
-             if (has_train(f)) (void)load_train(f, f);
-         }},
-        {"plane",
-         [](const ChunkFile& f) {
-             if (const auto plane = find_plane(f)) (void)load_plane(f, *plane, f);
-         }},
+        {"train", load_whole_train},
+        {"plane", load_whole_plane},
         {"characters", [](const ChunkFile& f) { CharacterRoster::load(f); }},
         {"collision", [](const ChunkFile& f) { CollisionData::load(f); }},
         {"magazine covers", [](const ChunkFile& f) { load_magazine_cover_data(f); }},
