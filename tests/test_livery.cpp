@@ -639,7 +639,7 @@ NFSU_TEST_DATA(garage_decal_page_opens_white) {
     press(flow, {MenuKey::Accept, MenuKey::Accept});
     check(black != white && installed() == black, "black decal installed");
 
-    press(flow, {MenuKey::Back, MenuKey::Accept});
+    press(flow, {MenuKey::Accept});  // a yes left the page (NFS-6997)
     check(on_car() == white && decal_caption(flow) == "black", "opens on the same brand, in white");
     check(installed() == black, "the installed decal stays black");
     press(flow, {MenuKey::Back});
@@ -648,7 +648,7 @@ NFSU_TEST_DATA(garage_decal_page_opens_white) {
     // Removing it does not change the brand the page opens on.
     press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Left, MenuKey::Accept, MenuKey::Accept});
     check(installed() == 0, "decal removed");
-    press(flow, {MenuKey::Back, MenuKey::Accept});
+    press(flow, {MenuKey::Accept});
     check(on_car() == white, "still the brand chosen last");
 }
 
