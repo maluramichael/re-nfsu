@@ -381,6 +381,8 @@
   "garage_all_parts_assemble",
   "garage_buy_and_install",
   "garage_customize_ride",
+  "garage_decal_colour_per_brand",
+  "garage_decal_page_opens_white",
   "garage_decal_screens",
   "garage_icons",
   "garage_livery_icons",
