@@ -26,9 +26,9 @@ constexpr std::array<TrackBonus, 19> kTrackBonuses = {{
 }};
 
 double track_bonus(int track) {
-    const auto it =
-        std::find_if(kTrackBonuses.begin(), kTrackBonuses.end(), [&](const TrackBonus& b) { return b.track == track; });
-    return it == kTrackBonuses.end() ? 0.0 : it->bonus;
+    for (const TrackBonus& b : kTrackBonuses)
+        if (b.track == track) return b.bonus;
+    return 0.0;
 }
 
 double lap_factor(int laps) {
