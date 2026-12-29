@@ -17,8 +17,9 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt das
 Testprogramm bei einem Lauf ohne Filter neben sich, re-sacredgold tests/main.cpp) und übernimmt es nur, wenn kein
 Fall übersprungen wurde (ein Lauf ohne Spieldaten zählt nicht). A run older than the last line of verlauf.csv
-is not taken either. A case that the program lacks on this system (a test of Direct3D 9 on the Mac), but that the
-source in tests/ still has, keeps its last result; the progress numbers of the last run are then kept too.
+is not taken either, nor one whose cases do not match tests/ (a build from before a rebase). A case that the program
+lacks on this system (a test of Direct3D 9 on the Mac), but that the source in tests/ still has, keeps its last
+result; the progress numbers of the last run are then kept too.
   {"failures": 0, "cases": {"name": true, ...}, "skipped": [...], "progress": {"schluessel": [erledigt, gesamt]}}
 
 Aufruf:
@@ -206,6 +207,39 @@ def still_in_source(names: set[str]) -> set[str]:
     return {n for n in names if known and re.fullmatch(known, n)}
 
 
+def required_cases() -> set[str]:
+    """The test cases that the test program has on every system: neither inside an #if nor in a file that
+    tests/CMakeLists.txt leaves out on some system."""
+    left_out = [r.replace("\\\\", "\\")
+                for r in re.findall(r'EXCLUDE REGEX "([^"]+)"', read_text(REPO / "tests" / "CMakeLists.txt"))]
+    # An #if, its end, or a case.
+    mark = re.compile(rf"^[ \t]*(?:#[ \t]*(if|endif)|(?:{'|'.join(TEST_MACROS)})\(\s*(\w+)\s*\))", re.M)
+    names = set()
+    for path in (REPO / "tests").rglob("*.cpp"):
+        if any(re.search(r, path.as_posix()) for r in left_out):
+            continue
+        # Without the macro definitions, a case in one of them has a placeholder for its name.
+        text = re.sub(r"^[ \t]*#[ \t]*define\b(?:.*\\\n)*.*", "",
+                      path.read_text(encoding="utf-8", errors="replace"), flags=re.M)
+        depth = 0
+        for m in mark.finditer(text):
+            if m[1]:
+                depth += 1 if m[1] == "if" else -1
+            elif depth == 0:
+                names.add(m[2])
+    return names
+
+
+def mismatch(ran: set[str]) -> str:
+    """Why a run with these cases is not one of the current source, empty if it is."""
+    # The age check in record() misses a build from before a rebase that ran after the last recorded state.
+    for names, what in ((ran - still_in_source(ran), "has {} cases that tests/ no longer has"),
+                        (required_cases() - ran, "lacks {} cases of tests/")):
+        if names:
+            return f"{what.format(len(names))} ({', '.join(sorted(names)[:3])})"
+    return ""
+
+
 def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
     if not TEST_RESULTS.exists():
         print(f"keine test-results.json: erst {TEST_EXE} ohne Filter mit Spieldaten laufen lassen (oder --run)")
@@ -221,11 +255,14 @@ def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
     if raw.get("skipped"):
         print(f"letzter Lauf ohne Spieldaten ({len(raw['skipped'])} Fälle übersprungen), nicht übernommen")
         return None
+    ran = raw.get("cases", {})
+    if why := mismatch(set(ran)):
+        print(f"test-results.json {why}, not taken: build and run the tests again (or --run)")
+        return None
     if raw.get("failures", 1):
         print(f"letzter Lauf mit {raw.get('failures')} Fehlern, Stand wird trotzdem übernommen")
-    ran, old = raw.get("cases", {}), load_results()
+    old = load_results()
     elsewhere = still_in_source(set(old.get("cases", [])) - set(ran))
-    # A case that this build lacks for another reason (old program) keeps its result as well, until a run has it.
     progress = {**(old.get("progress", {}) if elsewhere else {}), **raw.get("progress", {})}
     results = {"cases": sorted({k for k, v in ran.items() if v is True} | elsewhere),
                "progress": {k: progress[k] for k in sorted(progress)}}

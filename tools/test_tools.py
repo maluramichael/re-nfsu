@@ -1,6 +1,7 @@
-"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, gallery_saves, linux_package, machine, sauber and shots"""
+"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, gallery_saves, linux_package, machine, progress, sauber and shots"""
 import contextlib
 import io
+import json
 import re
 import subprocess
 import sys
@@ -21,6 +22,7 @@ import compare_renderers
 import gallery_saves
 import linux_package
 import machine
+import progress
 import sauber
 import shots
 
@@ -146,6 +148,28 @@ class Gallery(unittest.TestCase):
                 gallery_saves.write(name, Path(folder))
             self.assertEqual(changed.read_bytes(), before)
             self.assertFalse(extra.exists())
+
+
+class Progress(unittest.TestCase):
+    def record(self, cases):
+        with tempfile.TemporaryDirectory() as folder:
+            results = Path(folder, "test-results.json")
+            results.write_text(json.dumps({"failures": 0, "cases": dict.fromkeys(cases, True), "skipped": []}))
+            with mock.patch.object(progress, "TEST_RESULTS", results), contextlib.redirect_stdout(io.StringIO()) as out:
+                return progress.record([], []), out.getvalue()
+
+    def test_a_run_from_before_a_rebase_is_not_taken(self):
+        required = progress.required_cases()
+        self.assertNotIn("display_borders", required)  # test_display.cpp is left out off Windows
+        got, _ = self.record(required)
+        self.assertLessEqual(required, set(got[0]["cases"]))
+        got, reason = self.record(required | {"case_removed_since"})
+        self.assertIsNone(got)
+        self.assertIn("has 1 cases that tests/ no longer has (case_removed_since)", reason)
+        missing = min(required)
+        got, reason = self.record(required - {missing})
+        self.assertIsNone(got)
+        self.assertIn(f"lacks 1 cases of tests/ ({missing})", reason)
 
 
 class LinuxPackage(unittest.TestCase):
