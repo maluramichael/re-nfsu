@@ -48,6 +48,7 @@ struct Options {
     std::string borders;                // -borders blur|black
     std::string renderer;               // -renderer auto|d3d9|opengl
     std::string look;                   // -look original|enhanced
+    std::string gamma;                  // -gamma original|console
     std::string music_folder;           // -music-folder <folder>, UTF-8, empty = from nfsu.ini
     std::string language;               // -language auto|English|German|..., empty = from nfsu.ini
     int skip_intro = -1;                // -skipintro (1) / -intro (0): Intro-Filme; -1 = aus nfsu.ini, sonst Vorgabe an

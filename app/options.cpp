@@ -62,7 +62,7 @@ const char* usage() {
            "accept,wait,mouse:X:Y,click:X:Y]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
-           "          [-renderer auto|d3d9|opengl] [-look original|enhanced]\n"
+           "          [-renderer auto|d3d9|opengl] [-look original|enhanced] [-gamma original|console]\n"
            "          [-skipintro | -intro] [-movie <name>] [-language auto|English|German|...]\n"
            "          [-music-folder <folder with MP3s>]\n"
            "          [-career <savegame.txt> | -profiles <folder>] [-speed <factor>] [-turbo] [-event-id <n>]\n"
@@ -99,6 +99,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
     if (!opt.borders.empty()) s.display.blur_borders = opt.borders == "blur";
     if (const auto renderer = render::parse_backend(opt.renderer)) s.display.renderer = *renderer;
     if (const auto look = render::parse_look(opt.look)) s.display.look = *look;
+    if (const auto gamma = render::parse_gamma(opt.gamma)) s.display.gamma = *gamma;
     if (opt.skip_intro >= 0) s.skip_intro = opt.skip_intro != 0;
     if (!opt.lobby.empty()) s.lobby = opt.lobby;
     if (!opt.music_folder.empty()) s.music_folder = opt.music_folder;
@@ -242,6 +243,8 @@ Options parse_options(int argc, char** argv) {
             o.renderer = value();
         else if (a == "-look")
             o.look = value();
+        else if (a == "-gamma")
+            o.gamma = value();
         else if (a == "-skipintro")
             o.skip_intro = 1;
         else if (a == "-intro")
@@ -294,6 +297,8 @@ Options parse_options(int argc, char** argv) {
         throw std::runtime_error("-renderer takes auto, d3d9 or opengl\n" + std::string(usage()));
     if (!o.look.empty() && !render::parse_look(o.look))
         throw std::runtime_error("-look takes original or enhanced\n" + std::string(usage()));
+    if (!o.gamma.empty() && !render::parse_gamma(o.gamma))
+        throw std::runtime_error("-gamma takes original or console\n" + std::string(usage()));
     if (o.event_id < -1 || o.event_id > 255)
         throw std::runtime_error("-event-id takes 0..255\n" + std::string(usage()));
     if (!o.profile_dir.empty() && !o.career_file.empty())

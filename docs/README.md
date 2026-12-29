@@ -19,6 +19,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [macos.md](macos.md) | Nativer macOS-Build: Plattformschicht, Grenzen |
 | [render-backends.md](render-backends.md) | The renderer: interface, Direct3D 9 and OpenGL backend, how to add one |
 | [enhanced-look.md](enhanced-look.md) | The optional better looking picture: what it changes, what it costs |
+| [console-gamma.md](console-gamma.md) | The optional darker picture of the Xbox 360: curve, source, checks |
 | [linux.md](linux.md) | Nativer Linux-Build: Bauskript, Voraussetzungen, offene Punkte (englisch) |
 
 ## Rennen, Fahren, Karriere

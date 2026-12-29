@@ -304,6 +304,11 @@ void declare_picture(re::launcher::Model& model) {
         .with_help("Enhanced: smooth edges, sharper roads and reflections. For newer graphics cards.")
         .as_switch("-look")
         .passed_when(as_switches);
+    preset(game_key(model.add("picture", Kind::Choice, "gamma", "Gamma"))
+               .with_choices({{"original", "Original"}, {"console", "Console"}}))
+        .with_help("Console: darker shadows, as the Xbox 360 shows its picture.")
+        .as_switch("-gamma")
+        .passed_when(as_switches);
 }
 
 void declare_sound(re::launcher::Model& model) {

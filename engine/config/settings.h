@@ -11,6 +11,7 @@
 //   borders    = blur | black                        Ränder um das Menü
 //   renderer   = auto | d3d9 | opengl                what draws (default auto: d3d9 on Windows, else opengl)
 //   look       = original | enhanced                 the picture of the original or a richer one (default original)
+//   gamma      = original | console                 colours as drawn or as the Xbox 360 shows them (default original)
 //   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
 //   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
 //   street_props = original | return | off          signs and bins a car can knock over (config/street_props_mode.h)
@@ -29,6 +30,7 @@
 #include "core/language.h"
 #include "gfx/viewport.h"
 #include "render/backend.h"
+#include "render/gamma.h"
 #include "render/look.h"
 
 namespace nfsu {
@@ -41,6 +43,7 @@ struct DisplaySettings {
     bool blur_borders = true;
     render::Backend renderer = render::Backend::Auto;
     render::Look look = render::Look::Original;
+    render::Gamma gamma = render::Gamma::Original;
 };
 
 constexpr const char* kDefaultLobby = "games.devnetik.de:26191";
