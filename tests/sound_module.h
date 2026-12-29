@@ -54,6 +54,8 @@ public:
         word(code_, cell - base_);
         code_.insert(code_.end(), {0x3b, 0xc1, static_cast<uint8_t>(which), 2, 0x8b, 0xc1});
     }
+    // Gives the module a bank: how long the sample at each place from 1 on is, 0 for a place without one.
+    void lengths(std::vector<double> seconds) { seconds_ = std::move(seconds); }
     void clear_flag(uint32_t cell) {
         access(0xc6, cell);
         code_.push_back(0);
@@ -74,6 +76,7 @@ private:
     static void put(std::vector<uint8_t>& out, size_t at, size_t v) {
         for (size_t i = 0; i < 4; ++i) out.at(at + i) = static_cast<uint8_t>(v >> (8 * i));
     }
+    void add_bank(std::vector<uint8_t>& f) const;
     void base(uint32_t at) {  // add esi, difference
         code_.insert(code_.end(), {0x81, 0xc6});
         word(code_, at - base_);
@@ -88,6 +91,7 @@ private:
     std::vector<uint8_t> code_;
     std::vector<size_t> calls_;
     std::vector<List> lists_;
+    std::vector<double> seconds_;
     uint32_t base_ = 0;
 };
 
@@ -123,7 +127,29 @@ inline std::vector<uint8_t> SoundModule::file(const std::string& sound_class) co
     word(f, 0);  // number of the class
     f.insert(f.end(), sound_class.begin(), sound_class.end());
     f.push_back(0);
+    if (!seconds_.empty()) add_bank(f);
     return f;
+}
+
+// Only the headers of the samples, there is nothing to hear (layout: audio/sound_bank.h, audio/pt_header.h).
+inline void SoundModule::add_bank(std::vector<uint8_t>& f) const {
+    constexpr size_t kTable = 0x14;
+    constexpr double kRate = 22050;  // of a header that names none
+    const size_t places = seconds_.size() + 1;
+    std::vector<uint8_t> bank = {'B', 'N', 'K', 'l', 5, 0, static_cast<uint8_t>(places), 0};
+    bank.resize(kTable + 4 * places);
+    for (size_t place = 1; place < places; ++place) {
+        const auto count = static_cast<uint32_t>(seconds_[place - 1] * kRate);
+        if (count == 0) continue;
+        const size_t entry = kTable + 4 * place;
+        put(bank, entry, bank.size() - entry);
+        bank.insert(bank.end(), {'P', 'T', 0, 0, 0x85, 4});
+        for (int shift = 24; shift >= 0; shift -= 8) bank.push_back(static_cast<uint8_t>(count >> shift));
+        bank.insert(bank.end(), {0x88, 1, 0, 0xff});
+    }
+    put(f, 0x20, f.size());
+    put(f, 0x24, bank.size());
+    f.insert(f.end(), bank.begin(), bank.end());
 }
 
 // Like the original one, but with one sample that sounds as loud as the wind blows: a voice for each side.

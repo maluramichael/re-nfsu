@@ -43,7 +43,11 @@ struct RaceCarSound {
     int tyre_level = 0;     // Pfad 7
     bool drift = false;     // Driftrennen: eigene Reifenbänke
     int turbo_level = 0;    // Pfad 3
+    int turbo_brand = 0;    // brand of the turbo, NN of the language text BRAND_NN; 0 = none bought
 };
+// The brand the shop offers first for every turbo level (FrontB chunk 0x34a0a, path 3). Our shop has no page for the
+// brands yet, so every bought turbo is this one.
+constexpr int kFirstTurboBrand = 22;
 // Bänke eines Rennens nach der Namenstabelle 0x6f7f60 (Schalten SML, MED, MED, LRG je Motorstufe; Reifen
 // SKID_PAV bzw. SKIDS_DRIFT, ab Stufe 2 die "2"; Nitro 00 bis Stufe 1, sonst 01). Der Fahrtwind nimmt WIND_00
 // (wann das Spiel WIND_01 lädt, ist offen).

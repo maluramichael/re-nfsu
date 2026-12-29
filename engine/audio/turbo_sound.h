@@ -76,10 +76,10 @@ private:
     float spooled_ = 0;             // 0..info_.full
     std::array<float, 3> drops_{};  // fall of the pressure in the last three frames
     size_t drop_next_ = 0;
-    float blow_off_for_ = 0;
-    bool full_ = false;   // at its limit: after a second the whistle gets quieter
-    float full_for_ = 0;  // seconds
-    float rest_ = 0;      // time not yet stepped
+    std::optional<PatchState> blow_off_;  // sounds in state BlowOff
+    bool full_ = false;                   // at its limit: after a second the whistle gets quieter
+    float full_for_ = 0;                  // seconds
+    float rest_ = 0;                      // time not yet stepped
 };
 
 }  // namespace nfsu::audio

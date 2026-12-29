@@ -28,7 +28,6 @@ constexpr float kBlowOffDrop = 0.2f;                              // 0x6cc960
 constexpr float kHardBlowOff = 0.75f;                             // 0x6cca08
 constexpr float kFullHold = 1, kSettleSeconds = 2;                // 0x5289cd
 constexpr float kSettleAngle = 0.6f * 1.57079633f;                // 0x6b65d4, cosine table 0x6f7220
-constexpr float kBlowOffSeconds = 1.0f;                           // own value, the original waits for the sample
 constexpr int kWhistleKind = 0, kBlowOffKind = 1, kHardKind = 2;  // the program picks one of the hard samples
 constexpr float kFullPressure = 1024;                             // 0x6cc8e0
 constexpr int kBlowOffPressure = 0xfff;                           // 0x528c07
@@ -130,8 +129,8 @@ void TurboSound::step(const RaceSoundInput& in, std::vector<SoundCommand>& out) 
             blow_off(in, out);
             break;
         case State::BlowOff:
-            blow_off_for_ -= kStep;
-            if (blow_off_for_ <= 0) state_ = State::Off;
+            if (blow_off_) blow_off_->advance(kStep);
+            if (!blow_off_ || blow_off_->ended() || !blow_off_->voices().front().on) state_ = State::Off;  // 0x528610
             break;
     }
 }
@@ -148,14 +147,14 @@ void TurboSound::spool(float rpm) {
 void TurboSound::blow_off(const RaceSoundInput& in, std::vector<SoundCommand>& out) {
     const float share = spooled_ / info_.full;
     // A wide seed: the first number after a small one is always even or always odd, and it chooses the sample.
-    PatchState rules(rules_, static_cast<uint32_t>(random_.below((std::numeric_limits<int>::max)())));
+    PatchState& rules =
+        blow_off_.emplace(rules_, static_cast<uint32_t>(random_.below((std::numeric_limits<int>::max)())));
     rules.set(TurboParam::Kind, share > kHardBlowOff ? kHardKind : kBlowOffKind);
     tell(rules, in, share * static_cast<float>(info_.blow_off_volume), kBlowOffPressure);
     rules.tick(kPatchTickMs);
     const LoopTone tone = voice_tone(rules.voices().front(), Bank::Turbo);
     if (tone.volume > 0) out.push_back({SoundOp::Shot, LoopChannel{}, tone.sample, tone.volume, tone.pitch, tone.pan});
     state_ = State::BlowOff;
-    blow_off_for_ = kBlowOffSeconds;
     spooled_ = 0;
     full_ = false;
 }

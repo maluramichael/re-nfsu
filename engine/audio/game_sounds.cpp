@@ -30,6 +30,22 @@ std::string bank_file(const std::string& game_dir, const char* folder, const std
     return path_join(path_join(path_join(game_dir, "Sound"), folder), file);
 }
 
+// Variant of the turbo bank per brand. The shop notes 0 to 4 for the brand when it is bought (0x50bce3), the race takes
+// at most 3 (0x51e2f3) as the row of the name table 0x6f8090: plain, A, B, C. No brand and any other one: plain.
+const char* turbo_variant(int brand) {
+    switch (brand) {
+        case 20:
+            return "A";
+        case 22:
+            return "B";
+        case 46:
+        case 50:
+            return "C";
+        default:
+            return "";
+    }
+}
+
 }  // namespace
 
 BankPaths menu_sound_paths(const std::string& game_dir) {
@@ -53,9 +69,10 @@ BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car)
     set(Bank::Impact, bank_file(game_dir, "IG_GLOBAL", "IMPACT_MB.abk"));
     set(Bank::Scrape, bank_file(game_dir, "IG_GLOBAL", "SCRAPE_MB.abk"));
     set(Bank::Road, bank_file(game_dir, "IG_GLOBAL", "ROADNOISE_00_MB.abk"));
-    // Name table 0x6f8090. The variants A to D of each bank (0x6f80a4 and on) are left out: what chooses them is open.
-    const char* const turbo[4] = {"TURBO_00_MB.abk", "TURBO_00_MB.abk", "TURBO_01_MB.abk", "TURBO_02_MB.abk"};
-    set(Bank::Turbo, bank_file(game_dir, "TURBO", turbo[std::clamp(car.turbo_level, 0, 3)]));
+    const char* const turbo[4] = {"TURBO_00", "TURBO_00", "TURBO_01", "TURBO_02"};
+    set(Bank::Turbo,
+        bank_file(game_dir, "TURBO",
+                  std::string(turbo[std::clamp(car.turbo_level, 0, 3)]) + turbo_variant(car.turbo_brand) + "_MB.abk"));
     set(Bank::Exhaust,
         path_join(car_dir(game_dir, family, engine), engine >= 2 ? "Sparkchatter_01.abk" : "Sparkchatter_00.abk"));
     set(Bank::Street, bank_file(game_dir, "IG_GLOBAL", "ENV_COMMON_MB.abk"));

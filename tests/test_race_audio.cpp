@@ -334,7 +334,8 @@ NFSU_TEST_DATA(audio_race_banks) {
     for (int car = 0; car < 20; car += 4) {
         for (int level = 0; level < 4; ++level) {
             for (const bool drift : {false, true}) {
-                SfxPlayer sfx(mixer, race_sound_paths(game_dir, {car, level, level, level, drift}));
+                SfxPlayer sfx(mixer,
+                              race_sound_paths(game_dir, {car, level, level, level, drift, level, kFirstTurboBrand}));
                 for (const SampleRef ref : wanted) {
                     ++asked;
                     if (!sfx.sample(ref)) ++missing;

@@ -361,7 +361,7 @@ NFS-6433. Addresses are from Speed.exe 1.4 (US). All of it goes the same way as 
 |---|---|---|---|---|
 | Road noise | `ROADNOISE_00`, 5 to 12 loops, 13 to 16 stones on dirt | a wheel of that side is on the ground; the surface picks the loop, left and right apart, see [Road noise](#road-noise) | 0x52a890, 0x52cea0 | `road_noise.*` |
 | Road transition | `ROADNOISE_00`, 1 and 2 onto and off surface 11 or 16, 3 and 4 onto surface 14 | the surface under a side changes while one of its wheels is on the ground. Leaving 11 or 16 comes before what lies ahead | 0x52adf0, 0x52cf20, 0x52a9c8 | `road_noise.*` |
-| Turbo whistle | `TURBO_00` to `_02` by turbo level, 1 loop | boost pressure, only with a turbo curve above 0. One second at its limit, then it falls to 59 % within two | 0x46ccc0 (pressure), 0x528830, names 0x6f8090 | `turbo_sound.*` |
+| Turbo whistle | `TURBO_00` to `_02` by turbo level, plain or variant A to C by its brand, 1 loop | boost pressure, only with a turbo curve above 0. One second at its limit, then it falls to 59 % within two | 0x46ccc0 (pressure), 0x528830, names 0x6f8090 | `turbo_sound.*` |
 | Blow-off | 2, above 75 % pressure 3 or 4 | the pressure falls by more than 0.2 per frame, mean of three frames | 0x528b60, 0x528470 | `turbo_sound.*` |
 | Exhaust pops | `Sparkchatter_00` for engine level 0 and 1, `_01` above, 1 to 5 in turn | throttle below 30 % and engine speed above 2000 of 10000: first after 0.25 to 1.7 s, then every 0.05 to 1.5 s, shorter at low speed. Silent below 3000 | 0x527480 | `exhaust_pops.*` |
 | Passing traffic | `ENV_COMMON`, 1 to 3 at random | a traffic car within 5 m and more than 25 m/s between the two, once in 3 s per car | 0x525480 | `traffic_sounds.*` |
@@ -382,12 +382,25 @@ The record is `TurboSoundInfo` (CarTypeInfo +0x9c0 + turbo level * 0x64), +0x10 
 
 What comes out of it, the same in all three banks (`audio_turbo_samples`): place 1 whistles, louder with the pressure and the engine speed and higher with both. Place 2 is the blow-off, 3 or 4 the hard one: the program draws one of the two when it starts. The pitch of a blow-off rises with the engine speed. All of them are quieter when the front of the car faces the camera.
 
+**Variant of the turbo bank** (NFS-6957). The brand of the turbo picks it. The shop offers five brands for each turbo level (FrontB chunk 0x34a0a, records of 16 bytes: path, level, number, count of brands, brands). Buying one writes a number into the car (0x50bce3 in the career, 0x50be93 outside of it; the byte is +0x0c of the saved car and +0x425 of RideInfo). The race limits it to 0 to 3 (0x51e2f3) and takes it as the row of the name table 0x6f8090, the turbo level is the column (0x521de9).
+
+| Brand (text `BRAND_NN`) | Number | Bank of level 1 |
+|---|---|---|
+| none, 6 | -1, 0 | `TURBO_00` |
+| 20 | 1 | `TURBO_00A` |
+| 22 | 2 | `TURBO_00B` |
+| 46 | 3 | `TURBO_00C` |
+| 50 | 4 | `TURBO_00C` |
+
+The banks with a D lie in the game folder, but the table has no name for them: they are never played.
+
+**End of a blow-off** (NFS-6957). The next one can only come when the sample has ended (0x528bc1, 0x528610) and the engine pulls again. The program sets the pitch when the sample starts and leaves it, so it sounds for its recorded length divided by that pitch.
+
 **Headlight flash** (0x44c2e0, 0x429100, 0x429190): the original works out the times of a flash, but nothing of it can be seen or heard in 1.4. Its result, car+0x855, is read only by `Car::LightsOnForDraw` 0x5693b0 for the flares (0x56d8d0). Traffic returns 1 there without looking at it, and for racers the light is already at 1.0, where it is cut off. The horn of this path seems to go to an empty function (the call goes through the driver's table, which was not read). So there is nothing to build.
 
 Assumptions:
 
-- The blow-off lasts one second before the whistle may start again; the original waits for the end of the sample.
-- The turbo banks have variants A to D (0x6f80a4 and on). What picks them is open, the plain one is used.
+- Our shop has no page for the brands yet. Every bought turbo is of the brand that stands first on that page in the original, 22, so it plays variant B.
 - The horn uses the reach and Doppler effect of the opponents' engines, the passing sound keeps the direction it started with.
 
 ### Road noise

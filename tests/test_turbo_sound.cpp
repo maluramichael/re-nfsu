@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "audio/game_sounds.h"
+#include "audio/sound_bank.h"
 #include "audio/sound_patch.h"
 #include "audio/turbo_sound.h"
 #include "check.h"
@@ -19,7 +21,8 @@ using nfsu::test::check;
 namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
-constexpr const char* kBanks[] = {"TURBO_00", "TURBO_01", "TURBO_02"};
+constexpr const char* kBanks[] = {"TURBO_00",  "TURBO_01",  "TURBO_02",  "TURBO_00A", "TURBO_01A", "TURBO_02A",
+                                  "TURBO_00B", "TURBO_01B", "TURBO_02B", "TURBO_00C", "TURBO_01C", "TURBO_02C"};
 constexpr TurboSetup kSetup{{20000, 30000, 40}, 0.1f, {}};
 
 RaceSoundInput driving(float rpm, float throttle) {
@@ -49,8 +52,8 @@ float loudest(const std::vector<SoundCommand>& all) {
     return v;
 }
 
-// One sample per kind, as loud as the program is told.
-std::shared_ptr<const SoundPatch> plain_turbo() {
+// One sample per kind, as loud as the program is told. The hard blow-off lasts so many seconds, the other one 1 s.
+std::shared_ptr<const SoundPatch> plain_turbo(double hard_seconds = 1) {
     nfsu::test::SoundModule m;
     const uint32_t params = m.params(6);
     const uint32_t voice = params + 6 * 4;
@@ -58,6 +61,7 @@ std::shared_ptr<const SoundPatch> plain_turbo() {
     m.wire(params + 4 * static_cast<uint32_t>(TurboParam::Volume), voice + 0x30);
     m.wire(params + 4 * static_cast<uint32_t>(TurboParam::Azimuth), voice + 0x3c);
     m.voice({1, 2, 3});
+    m.lengths({0, 1, hard_seconds});
     return m.patch();
 }
 
@@ -83,6 +87,34 @@ std::shared_ptr<const SoundPatch> load(const std::string& game_dir, const std::s
     return SoundPatch::load(path_join(game_dir, "Sound/TURBO/" + bank + "_MB.abk"), "FX_TURBO_01");
 }
 
+constexpr double kLift = 0.8;  // s from one lift of the throttle to the next
+
+struct BlowOffs {
+    SoundCommand first;
+    double gap = 0;  // s to the second one
+};
+
+// Of a driver who opens and closes the throttle all the time.
+BlowOffs two_blow_offs(TurboSound& turbo) {
+    constexpr int kOpen = 12, kPeriod = 48;  // frames
+    run(turbo, driving(7000, 1), 2);
+    BlowOffs out;
+    int first = -1;
+    for (int frame = 0; frame < 10 * 60; ++frame) {
+        std::vector<SoundCommand> c;
+        turbo.update(driving(7000, frame % kPeriod >= kPeriod - kOpen ? 1.0f : 0.0f), kDt, c);
+        const auto shot = std::find_if(c.begin(), c.end(), [](const SoundCommand& s) { return s.op == SoundOp::Shot; });
+        if (shot == c.end()) continue;
+        if (first >= 0) {
+            out.gap = (frame - first) * double{kDt};
+            return out;
+        }
+        first = frame;
+        out.first = *shot;
+    }
+    return out;
+}
+
 }  // namespace
 
 NFSU_TEST(audio_turbo) {
@@ -106,6 +138,30 @@ NFSU_TEST(audio_turbo) {
           "throttle closed at full pressure: one hard blow-off");
     check(count(c, SoundOp::Stop, 1, 1) == count(c, SoundOp::Start, 1, 1) + 1, "and the whistle ends");
     check(count(run(turbo, driving(7000, 0), 3), SoundOp::Shot, 2, 4) == 0, "and no second one");
+}
+
+// The next blow-off waits for the sample of the last one and comes with the first throttle lift after it.
+NFSU_TEST(audio_turbo_blow_off_ends) {
+    for (const double seconds : {0.5, 1.9, 3.0}) {
+        TurboSound turbo(kSetup, plain_turbo(seconds), 1);
+        const double gap = two_blow_offs(turbo).gap;
+        check(gap >= seconds && gap < seconds + kLift + 0.1,
+              "turbo: sample of " + std::to_string(seconds) + " s, next blow-off after " + std::to_string(gap) + " s");
+    }
+}
+
+NFSU_TEST(audio_turbo_variants) {
+    const auto bank = [](int level, int brand) {
+        RaceCarSound car;
+        car.turbo_level = level;
+        car.turbo_brand = brand;
+        const std::string path = race_sound_paths("game", car)[static_cast<size_t>(Bank::Turbo)];
+        return path.substr(path.find("TURBO_"));
+    };
+    check(bank(0, 0) == "TURBO_00_MB.abk" && bank(3, 0) == "TURBO_02_MB.abk", "turbo: no brand, plain bank");
+    check(bank(1, 6) == "TURBO_00_MB.abk" && bank(1, 20) == "TURBO_00A_MB.abk" && bank(2, 22) == "TURBO_01B_MB.abk" &&
+              bank(3, 46) == "TURBO_02C_MB.abk" && bank(3, 50) == "TURBO_02C_MB.abk",
+          "turbo: the brand picks the variant");
 }
 
 NFSU_TEST(audio_turbo_place) {
@@ -184,4 +240,28 @@ NFSU_TEST_DATA(audio_turbo_blow_offs) {
     }
     check(third + fourth == 40 && third >= 8 && fourth >= 8,
           "turbo: hard blow-offs " + std::to_string(third) + " and " + std::to_string(fourth));
+}
+
+// The same with the samples of the player's banks, from less than half a second to almost two.
+NFSU_TEST_DATA(audio_turbo_blow_off_lengths) {
+    double shortest = 10, longest = 0;
+    for (const std::string name : kBanks) {
+        const SoundBank bank = SoundBank::load(path_join(game_dir, "Sound/TURBO/" + name + "_MB.abk"));
+        for (uint32_t seed = 1; seed <= 6; ++seed) {
+            TurboSound turbo(kSetup, load(game_dir, name), seed);
+            const BlowOffs heard = two_blow_offs(turbo);
+            const BankSample* sample = bank.find_slot(heard.first.sample.slot);
+            check(sample && heard.gap > 0, name + ": blows off twice");
+            if (!sample) continue;
+            const double length =
+                static_cast<double>(sample->header.sample_count) / sample->header.rate / double{heard.first.pitch};
+            shortest = (std::min)(shortest, length);
+            longest = (std::max)(longest, length);
+            check(heard.gap >= length && heard.gap < length + kLift + 0.1,
+                  name + ": sample of " + std::to_string(length) + " s, next blow-off after " +
+                      std::to_string(heard.gap) + " s");
+        }
+    }
+    check(shortest < 0.6 && longest > 1.3,
+          "turbo: samples of " + std::to_string(shortest) + " to " + std::to_string(longest) + " s");
 }

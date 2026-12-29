@@ -204,8 +204,13 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     add_input_sources();
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
     RaceSoundSetup sounds;
-    sounds.car = {catalog.car(sim_->racer(0).car).index, parts.level[2], parts.level[4], parts.level[7],
-                  setup.mode == DriveMode::Drift,        parts.level[3]};
+    sounds.car = {catalog.car(sim_->racer(0).car).index,
+                  parts.level[2],
+                  parts.level[4],
+                  parts.level[7],
+                  setup.mode == DriveMode::Drift,
+                  parts.level[3],
+                  parts.level[3] > 0 ? audio::kFirstTurboBrand : 0};
     if (setup.mode == DriveMode::Drift) sounds.mix = audio::MixState::Drift;
     if (setup.mode == DriveMode::Drag) sounds.mix = audio::MixState::Drag;
     sounds.player = player_sound_car(*sim_, catalog.cars());
