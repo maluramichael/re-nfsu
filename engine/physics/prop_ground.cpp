@@ -94,13 +94,13 @@ PropBody::Pose PropBody::pose_before(float back) const {
 
 // 0x471de0: the search starts from the corners that were closest last time. If they are still within 3.2 cm, it takes
 // the two for overlapping without a further look. So most props touch the road a little before they reach it.
-HullGap PropBody::gap_to(PropGround& ground, bool as_body, const Pose& pose) const {
+HullGap PropBody::gap_to(PropGround& ground, PolygonForm form, const Pose& pose) const {
     const auto own = [&](size_t k) {
         const Vec3 p = hull_.points[k];
         return pose.axis[0] * p.x + pose.axis[1] * p.y + pose.axis[2] * p.z;
     };
     std::vector<Vec3> prop, track;  // from the centre of mass
-    if (ground.as_body == as_body && !ground.corners_prop.empty()) {
+    if (ground.form == form && !ground.corners_prop.empty()) {
         for (const size_t k : ground.corners_prop) prop.push_back(own(k));
         for (const size_t k : ground.corners_track) track.push_back(ground.corners[k] - pose.position);
         HullGap last = hull_gap(prop, track);
@@ -113,11 +113,11 @@ HullGap PropBody::gap_to(PropGround& ground, bool as_body, const Pose& pose) con
         prop.clear();
         track.clear();
     }
-    const size_t corners = as_body ? ground.corners.size() : ground.corners.size() / 2;
+    const size_t corners = form == PolygonForm::Body ? ground.corners.size() : ground.corners.size() / 2;
     for (size_t k = 0; k < hull_.points.size(); ++k) prop.push_back(own(k));
     for (size_t k = 0; k < corners; ++k) track.push_back(ground.corners[k] - pose.position);
     HullGap gap = hull_gap(prop, track);
-    ground.as_body = as_body;
+    ground.form = form;
     ground.corners_prop = gap.corners_a;
     ground.corners_track = gap.corners_b;
     return gap;
@@ -134,7 +134,9 @@ bool PropBody::overlaps(PropGround& ground) const {
     }
     const bool as_body = ground.contact_age > kBodyAfter || height_over(ground, position_) > -kPolygonThickness * 0.5f;
     if (lowest > kSearchFrom || highest < -kPolygonThickness - kSearchFrom) return false;
-    return gap_to(ground, as_body, {position_, {axis_[0], axis_[1], axis_[2]}, velocity_}).distance <= kInside;
+    return gap_to(ground, as_body ? PolygonForm::Body : PolygonForm::Thin,
+                  {position_, {axis_[0], axis_[1], axis_[2]}, velocity_})
+               .distance <= kInside;
 }
 
 // 0x46b260: along the normal in growing steps until the two are apart.
@@ -147,7 +149,7 @@ Vec3 PropBody::way_out(PropGround& ground, const Pose& pose, HullGap& gap) const
         push.z = std::clamp(push.z, -kMaxLift, kMaxLift);
         Pose moved = pose;
         moved.position = pose.position + push;
-        gap = gap_to(ground, true, moved);
+        gap = gap_to(ground, PolygonForm::Body, moved);
         if (gap.distance > kInside) return push;
     }
     return {};
@@ -162,7 +164,7 @@ PropBody::GroundTouch PropBody::touch_of(PropGround& ground) const {
     for (int i = 0; i < kTimeHalvings; ++i) {
         touch.back = (apart - inside) * 0.5f + inside;
         pose = pose_before(touch.back);
-        gap = gap_to(ground, true, pose);
+        gap = gap_to(ground, PolygonForm::Body, pose);
         if (gap.distance > kInside && gap.distance <= kTouching) break;
         (gap.distance <= kInside ? inside : apart) = touch.back;
     }

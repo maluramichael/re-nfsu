@@ -18,6 +18,9 @@ enum class PropState {
     Resting,   // lies still until the next hit
 };
 
+// 0x467ca0: a polygon counts as the front of a body 1 m deep or as thin.
+enum class PolygonForm { Thin, Body };
+
 // A track polygon near a prop. The original keeps such a pair for as long as the two boxes overlap (0x420380).
 struct PropGround {
     uint32_t polygon = 0;
@@ -29,9 +32,9 @@ struct PropGround {
     float side = 0;            // -1: it holds the prop from behind. 0 until the first contact (+0x274)
     double contact_age = -1;   // s, below 0 without a contact
     double since_impulse = 0;  // s
-    // Where the last search found the two closest, as indices, and whether it took the polygon as a body.
+    // Where the last search found the two closest, as indices, and as what it took the polygon.
     std::vector<size_t> corners_prop, corners_track;
-    bool as_body = false;
+    PolygonForm form = PolygonForm::Thin;
 };
 
 class PropBody {
@@ -104,7 +107,7 @@ private:
     void meet_ground();
     void take_contact(PropGround& ground, const GroundTouch& touch);
     Pose pose_before(float back) const;
-    HullGap gap_to(PropGround& ground, bool as_body, const Pose& pose) const;
+    HullGap gap_to(PropGround& ground, PolygonForm form, const Pose& pose) const;
     bool overlaps(PropGround& ground) const;
     Vec3 way_out(PropGround& ground, const Pose& pose, HullGap& gap) const;
     GroundTouch touch_of(PropGround& ground) const;
