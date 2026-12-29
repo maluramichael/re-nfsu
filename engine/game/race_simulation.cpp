@@ -46,6 +46,7 @@ VehicleControls to_vehicle(const DriveControls& d) {
     VehicleControls v;
     v.steer = std::clamp(d.steer, -1.0f, 1.0f);
     v.wheel_angle = d.wheel_angle;
+    v.reverse_gear = d.reverse_gear;
     if (d.reverse) {
         v.brake = d.throttle;
     } else {
@@ -458,6 +459,8 @@ void RaceSimulation::update_rivals() {
         r.wheels_on_ground = v.wheels_on_ground();
         r.upright = v.up().z;
         if (i < before.size()) r.touches = before[i].touches;
+        r.front_touch = static_cast<float>(racers_[i].front_touch.seconds());
+        r.rear_touch = static_cast<float>(racers_[i].rear_touch.seconds());
         r.accel = i < before.size() ? (r.along - before[i].along) / float(step_) : 0.0f;
         r.half_length = v.info().dimensions.x * 0.5f;
         r.half_width = v.info().dimensions.y * 0.5f;
@@ -580,6 +583,11 @@ void RaceSimulation::physics_step(bool running) {
     if (plane_) step_plane(*plane_);
     step_props();
     collect_body_contacts();
+    for (SimRacer& r : racers_) {
+        const EndTouches touched = r.vehicle->take_end_touches();
+        r.front_touch.update(touched.front, step_);
+        r.rear_touch.update(touched.rear, step_);
+    }
     clock_ += step;
     for (size_t p = 0; p < humans_; ++p)
         if (drift_[p]) update_drift(p);
@@ -663,6 +671,7 @@ void RaceSimulation::handle_events() {
                 r.last_reset = e.pose.position;
             }
             if (r.ai) r.ai->notify_reset();
+            r.front_touch = r.rear_touch = {};
             r.stuck_for = 0;
             r.anchor = e.pose.position;
         }
@@ -706,8 +715,8 @@ void RaceSimulation::update(float dt, double time_scale) {
             r.no_progress_for = 0;
             continue;
         }
-        // Eigene Regel: kommt ein KI-Auto kNoProgressTime Sekunden lang auf der Route nicht kNoProgressDistance
-        // weiter (zum Beispiel hin und her in einer Ecke), wird es wie beim Stillstand voraus zurückgesetzt.
+        // Own rule: a computer's car that gains less than kNoProgressDistance on the route in kNoProgressTime (for
+        // example back and forth in a corner) is put back ahead, like one that stands.
         const float progress_m = race_->racer(i).progress * race_->route().length();
         if (progress_m > r.best_progress * race_->route().length() + kNoProgressDistance) {
             r.best_progress = race_->racer(i).progress;
@@ -720,14 +729,14 @@ void RaceSimulation::update(float dt, double time_scale) {
             r.no_progress_for = 0;
             r.best_progress = race_->racer(i).progress;
         }
-        // Eigene Regel: kommt ein KI-Auto kStuckReset Sekunden lang nicht kStuckDistance weit, wird es zurückgesetzt,
-        // und zwar auf den Routenknoten kurz voraus. Der nächste Knoten (0x4314a0) läge oft genau an der Stelle,
-        // an der es hängt (Mittelstreifen, Hausecke).
+        // Own rule: a computer's car that does not get kStuckDistance away in kStuckReset is put on the node of the
+        // route a little ahead. The closest node (0x4314a0) is often just where it hangs (median, corner of a house).
+        // An opponent on the road network gets itself free (GetUnstuck), for it only kNoProgressTime counts.
         const Vec3 moved = states[i].position - r.anchor;
         if (dot(moved, moved) > kStuckDistance * kStuckDistance) {
             r.anchor = states[i].position;
             r.stuck_for = 0;
-        } else {
+        } else if (!r.ai || !r.ai->acts()) {
             r.stuck_for += dt;
         }
         if (r.ai && r.ai->wants_reset() && reset_racer(i, states[i], 0.0f)) continue;

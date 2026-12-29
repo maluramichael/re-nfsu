@@ -299,6 +299,22 @@ NFSU_TEST_DATA(vehicle_low_speed) {
         check(v.gear() == -1 && v.forward_speed() < -1,
               fmt("Rückwärtsgang: Gang %.0f, v %.2f m/s", v.gear(), v.forward_speed()));
     }
+    {
+        // A driver that shifts by itself: the reverse gear stays in with little throttle, and the brake brakes.
+        Vehicle v(rx7, ground);
+        VehicleControls c;
+        c.reverse_gear = true;
+        c.throttle = 1;
+        for (int i = 0; i < 180; ++i) v.step(c, kDt);
+        const float fast = v.forward_speed();
+        c.throttle = 0.05f;
+        for (int i = 0; i < 6; ++i) v.step(c, kDt);
+        check(fast < -1 && v.gear() == -1, fmt("reverse gear: %.2f m/s, gear %.0f", fast, v.gear()));
+        c.throttle = 0;
+        c.brake = 1;
+        for (int i = 0; i < 120; ++i) v.step(c, kDt);
+        check(std::fabs(v.forward_speed()) < 0.3f, fmt("the brake stops it: %.2f m/s", v.forward_speed(), 0));
+    }
 }
 
 NFSU_TEST_DATA(vehicle_handbrake) {

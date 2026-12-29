@@ -4,16 +4,17 @@
 //
 // An opponent also drives on the racing lines of the road network and steers like the original (follow_roads). The
 // player's car with -autodrive and the autopilot keep a line and a steering of their own. Among other racers an
-// opponent chooses between the actions of the original (game/opponent_actions.h). Of GetUnstuck only single values are
-// taken over (Caliko06 docs/re/ai_stuck.md):
+// opponent chooses between the actions of the original (game/opponent_actions.h), and one of them is backing out. All
+// other drivers back out by an own rule with single values of the original (Caliko06 docs/re/ai_stuck.md):
 //   - backing out for 1.3 s, then not again for 6 s (ai_stuck.md: 0x462ae0, 0x462aa0)
-//   - more than 20 m beside the line counts as lost (ai_stuck.md: 0x6b7690 = 20.0), here: a reset
-// Interface: VehicleState in, DriveControls out (game/vehicle_state.h). No vehicle model.
+// More than 20 m beside the line counts as lost (ai_stuck.md: 0x6b7690 = 20.0) and asks for a reset, an own rule for
+// all. Interface: VehicleState in, DriveControls out (game/vehicle_state.h). No vehicle model.
 #include <functional>
 #include <optional>
 #include <vector>
 
 #include "assets/track_data.h"
+#include "game/drive_direction.h"
 #include "game/opponent_actions.h"
 #include "game/opponent_pace.h"
 #include "game/opponent_path.h"
@@ -60,7 +61,7 @@ public:
     // Zum Anzeigen und Prüfen.
     Vec3 target_point() const { return target_; }
     float target_speed() const { return target_speed_; }
-    bool recovering() const { return recover_left_ > 0; }
+    bool recovering() const { return recover_left_ > 0 || unstucks(); }
     // Seit lost_time mehr als lost_distance neben Route und eigener Linie: der Integrator sollte
     // Race::request_reset aufrufen (das Rennen sperrt Wiederholungen 2 s lang).
     // Also when it lay on its side for 5 s (OpponentActions::wants_reset).
@@ -113,6 +114,8 @@ public:
     void set_pace_scale(float scale) {
         if (pace_) pace_->set_scale(scale);
     }
+    // Drives by the actions of the original, and backs out by them.
+    [[nodiscard]] bool acts() const { return actions_ && rivals_ && on_roads(); }
     [[nodiscard]] OpponentAction action() const { return actions_ ? actions_->action() : OpponentAction::Drive; }
     // m to the right of the racing line it follows. The closest road node is no measure: at a junction it is often one
     // of another road.
@@ -135,7 +138,8 @@ private:
     void update_lost(const RouteSample& here, float dt);
     void steer_on_roads(DriveControls& c, const VehicleState& car, const RouteSample& here, float dt);
     void steer_on_own_line(DriveControls& c, const VehicleState& car, const RouteSample& here);
-    // Backs out of a corner where the car is stuck.
+    void press_pedals(DriveControls& c, const VehicleState& car, OpponentPace& pace, float dt);
+    // Own rule for a driver without actions: backs out of a corner where the car is stuck.
     void back_out(DriveControls& c, float speed, float dt, bool race_running);
     void build_avoidance(const TrackData& track);
     Vec3 line_point(float distance) const;  // Punkt der eigenen Linie (eben)
@@ -151,7 +155,9 @@ private:
     Obstruction obstruction(const VehicleState& car, const RouteSample& here, float speed, float extra) const;
     // Straße ohne Wand auf der Lage extra bis reach m voraus.
     bool open_road(const VehicleState& car, const RouteSample& here, float extra, float reach) const;
-    [[nodiscard]] bool acts() const { return actions_ && rivals_ && on_roads(); }
+    [[nodiscard]] bool unstucks() const { return action() == OpponentAction::GetUnstuck; }
+    [[nodiscard]] OpponentBody own_body(const VehicleState& car, const OpponentPath& path, float speed) const;
+    [[nodiscard]] static Facing facing(const VehicleState& car, const OpponentPath& path);
     [[nodiscard]] std::vector<Neighbour> neighbours(const RouteSample& here, float speed) const;
     void add_traffic(std::vector<Neighbour>& out, const RouteSample& here, float speed) const;
     // Way for this step from the actions, returns the speed limit.
@@ -163,6 +169,8 @@ private:
 
     std::optional<OpponentPace> pace_;
     std::optional<OpponentPath> path_;
+    DriveDirection direction_;
+    bool rolls_back_ = false;  // the steering is mirrored
     std::optional<OpponentSteering> steering_;
     std::optional<OpponentActions> actions_;
     const std::vector<RoadObstacle>* obstacles_ = nullptr;

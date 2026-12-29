@@ -9,6 +9,14 @@
 
 namespace nfsu {
 
+// Where the opponent points, as cosines: 1 is straight at it, 0 across.
+struct Facing {
+    float target = 1;  // the point it steers at, from the direction it moves in (0x4556d0)
+    float line = 1;    // the racing line at the next node (0x451cb0)
+    float road = 1;    // along the road
+    float across = 0;  // to the right across the road
+};
+
 // The opponent itself. Lateral values are m to the right of its racing line.
 struct OpponentBody {
     float speed = 0;  // m/s along the road
@@ -19,7 +27,13 @@ struct OpponentBody {
     float side_speed = 0;   // m/s to the right across the road
     float braking = 10.0f;  // m/s² with all the grip of the tyres
     int wheels_on_ground = 4;
-    float upright = 1.0f;  // z of the axis through the roof: 1 on level ground, 0 on the side
+    float upright = 1.0f;     // z of the axis through the roof: 1 on level ground, 0 on the side
+    float forward_speed = 0;  // m/s along its heading, negative backwards
+    float along = 0;          // m/s along the road, negative the wrong way
+    float outside = -1.0f;    // m beyond the edge of the road
+    float front_touch = 0;    // s that something has been touching its front (TouchTimer)
+    float rear_touch = 0;
+    Facing facing;
 };
 
 // Another car (record of the neighbour list, 0x57a910).

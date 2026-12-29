@@ -534,6 +534,12 @@ void Vehicle::pedals(const VehicleControls& c) {
     // Handbremse > 0.6 (0x6cca0c). Außerhalb des Drifts schreibt niemand den Wert, er bleibt 0 (Konstruktor 0x46d4a1).
     // Driftrennen fährt man allein, deshalb reicht die Rennart.
     drivetrain_.hold_open = mode_ == DriveMode::Drift && handbrake_ > kClutchHoldHandbrake;
+    if (c.reverse_gear) {
+        brake_ = brake_in;
+        throttle_ = gas;
+        gear_request_ = 0;
+        return;
+    }
     if (brake_in > kReverseLatchBrake)
         reverse_latch_ = true;
     else if (v > kReverseLatchSpeed)

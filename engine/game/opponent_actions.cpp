@@ -19,6 +19,7 @@ constexpr int kAvoidRank = 300;
 constexpr int kHitRank = 400;
 constexpr int kCrossRank = 400;
 constexpr int kAccidentRank = 500;
+constexpr int kUnstuckRank = 500;
 constexpr std::array<int, 3> kBlockRank{200, 200, 400};  // by aggression class (0x77a330)
 
 // Block (0x450ec0, 0x451230)
@@ -64,6 +65,10 @@ constexpr float kDraftSlower = 20.0f;  // (0x6b7620)
 // Accident (0x452630, 0x4526d0, 0x452710)
 constexpr float kTilted = 0.707f;         // z of the axis through the roof, 45 degrees (0x6b76b0)
 constexpr double kAccidentSeconds = 5.0;  // 0x6b76b4
+
+// GetUnstuck (0x451b00, 0x452070)
+constexpr double kUnstuckAgain = 6.0;  // s from one start to the next (0x6b7358, 0x462aa0)
+constexpr double kUnstuckMost = 5.0;   // s (0x6b75c0)
 
 bool lies(const OpponentBody& own) {
     return own.wheels_on_ground < 2 && own.upright <= kTilted;
@@ -116,6 +121,8 @@ int OpponentActions::rank() const {
             return kCrossRank;
         case OpponentAction::Accident:
             return kAccidentRank;
+        case OpponentAction::GetUnstuck:
+            return kUnstuckRank;
         case OpponentAction::Block:
             return block_rank();
     }
@@ -285,6 +292,20 @@ bool OpponentActions::react(const ActionInput& in) {
     return true;
 }
 
+// 0x451b00. Asked before all others, and it also takes the place of Accident.
+bool OpponentActions::start_unstuck(const ActionInput& in) {
+    if (action_ == OpponentAction::GetUnstuck || rank() > kUnstuckRank) return false;
+    if (unstuck_at_ && in.race_seconds - *unstuck_at_ <= kUnstuckAgain) return false;
+    if (!is_stuck(in)) return false;
+    start(OpponentAction::GetUnstuck, 0);
+    unstuck_at_ = in.race_seconds;
+    reverse_seconds_ = rest_.reverse_seconds(in.own);
+    lane_ = {};  // 0x44c250
+    claimed_.reset();
+    gave_up_ = false;
+    return true;
+}
+
 void OpponentActions::end_action(const ActionInput& in) {
     switch (action_) {
         case OpponentAction::Avoid:
@@ -309,6 +330,10 @@ void OpponentActions::end_action(const ActionInput& in) {
             gave_up_ = clock_ >= kAccidentSeconds;
             if (stands_again(in.own)) start(OpponentAction::Drive, 0), gave_up_ = false;
             break;
+        case OpponentAction::GetUnstuck:
+            if (clock_ >= kUnstuckMost || (clock_ >= reverse_seconds_ && (is_free(in) || cannot_back_out(in))))
+                start(OpponentAction::Drive, 0);
+            break;
         case OpponentAction::Drive:
         case OpponentAction::Draft:
             break;
@@ -317,7 +342,7 @@ void OpponentActions::end_action(const ActionInput& in) {
 
 void OpponentActions::choose(const ActionInput& in) {
     end_action(in);
-    if (react(in)) return;
+    if (start_unstuck(in) || react(in)) return;
     if (action_ != OpponentAction::Avoid && rank() <= kAvoidRank && start_avoid(in)) return;
     if (kAccidentRank > rank() && lies(in.own))
         start(OpponentAction::Accident, 0);
@@ -435,6 +460,7 @@ OpponentActions::Order OpponentActions::draft(const ActionInput& in) {
 OpponentActions::Order OpponentActions::update(const ActionInput& in) {
     const OpponentAction before = action_;
     clock_ += in.dt;
+    rest_.update(in);
     choose(in);
     Order order;
     switch (action_) {
@@ -452,6 +478,9 @@ OpponentActions::Order OpponentActions::update(const ActionInput& in) {
             order.speed = 0.0f;
             lane_ = {};
             break;
+        case OpponentAction::GetUnstuck:  // the path leads back to the line by itself
+            order.speed = kReverseSpeed;
+            return order;
         case OpponentAction::Draft:
             order = draft(in);
             lane_ = {};

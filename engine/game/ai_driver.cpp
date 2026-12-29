@@ -42,6 +42,7 @@ constexpr float kCreepSpeed = 3.0f;    // m/s: an stehenden Hindernissen vorbeis
 
 constexpr float kSlipCutAfter = 10.0f;  // s after the start (0x6cca94, 0x460100)
 
+constexpr float kRolling = 1.0f;         // m/s: slower than this the heading counts as direction (0x6cc7bc)
 constexpr float kSameLevel = 5.0f;       // m of height to a car on the same road
 constexpr float kTrafficView = 50.0f;    // m, at least so far an opponent sees the traffic (0x700680)
 constexpr float kTrafficSeconds = 3.0f;  // or so long until it is there (0x462390)
@@ -372,22 +373,51 @@ void AiDriver::add_traffic(std::vector<Neighbour>& out, const RouteSample& here,
     }
 }
 
+Facing AiDriver::facing(const VehicleState& car, const OpponentPath& path) {
+    const auto flat = [](Vec3 v) { return normalize({v.x, v.y, 0.0f}); };
+    const Vec3 heading = flat(car.forward), road = flat(path.road_direction());
+    const Vec3 moving = car.speed() < kRolling ? heading : flat(car.velocity);
+    Facing f;
+    f.target = dot(moving, flat(path.ahead(car.position, opponent_look_ahead(car.speed())) - car.position));
+    f.line = dot(heading, flat(path.line_ahead() - car.position));
+    f.road = dot(heading, road);
+    f.across = dot(heading, lateral_axis(road));
+    return f;
+}
+
+OpponentBody AiDriver::own_body(const VehicleState& car, const OpponentPath& path, float speed) const {
+    const RoadRacer& me = (*rivals_)[self_];
+    const RoadBeside place = path.beside_line(car.position);
+    OpponentBody own;
+    own.speed = speed;
+    own.accel = me.accel;
+    own.lateral = place.lateral;
+    own.half_width = me.half_width;
+    own.half_length = me.half_length;
+    own.side_speed = me.across;
+    own.braking = me.braking;
+    own.wheels_on_ground = me.wheels_on_ground;
+    own.upright = me.upright;
+    own.forward_speed = car.forward_speed();
+    own.along = me.along;
+    own.outside = place.outside();
+    own.front_touch = me.front_touch;
+    own.rear_touch = me.rear_touch;
+    own.facing = facing(car, path);
+    return own;
+}
+
 float AiDriver::act(const VehicleState& car, const RouteSample& here, float speed, float dt) {
     if (!actions_ || !path_) return OpponentActions::kNoLimit;
     const std::vector<Neighbour> others = neighbours(here, speed);
     const std::vector<PathNode> nodes = path_->nodes(car.position);
-    const RoadRacer& me = (*rivals_)[self_];
-    ActionInput in{race_clock_, dt, {}, others, nodes};
-    in.own = {speed,
-              me.accel,
-              path_->beside_line(car.position).lateral,
-              me.half_width,
-              me.half_length,
-              me.across,
-              me.braking,
-              me.wheels_on_ground,
-              me.upright};
-    const OpponentActions::Order order = actions_->update(in);
+    const bool backed_out = unstucks();
+    const OpponentActions::Order order =
+        actions_->update({race_clock_, dt, own_body(car, *path_, speed), others, nodes});
+    if (backed_out && !unstucks()) {  // 0x452190
+        if (steering_) steering_->release();
+        if (pace_) pace_->pedals().release();
+    }
     if (!order.offsets.empty()) path_->set_offsets(order.offsets);
     wants_nitrous_ = order.nitrous;
     ordered_speed_ = order.speed;
@@ -463,6 +493,24 @@ float AiDriver::corner_speed(float distance, float speed) const {
     return allowed;
 }
 
+void AiDriver::press_pedals(DriveControls& c, const VehicleState& car, OpponentPace& pace, float dt) {
+    const float speed = car.forward_speed();
+    const DriveDirection::Phase phase = direction_.update(target_speed_, speed);
+    rolls_back_ = phase.mirror_steering;
+    if (phase.brake) {
+        pace.pedals().release();
+        c.reverse_gear = speed < 0;
+        c.brake = DriveDirection::kBrake;
+        return;
+    }
+    const float sign = phase.reverse_gear ? -1.0f : 1.0f;
+    const float pedal = pace.pedals().update(
+        {sign * target_speed_, sign * speed, slip_for_pedals(car.wheel_slip, speed), race_clock_ > kSlipCutAfter}, dt);
+    c.reverse_gear = phase.reverse_gear;
+    c.throttle = std::max(0.0f, pedal);
+    c.brake = std::max(0.0f, -pedal);
+}
+
 void AiDriver::set_pedals(DriveControls& c, const VehicleState& car, float dt, bool race_running) {
     const float speed = car.forward_speed();
     if (!race_running) {
@@ -471,10 +519,7 @@ void AiDriver::set_pedals(DriveControls& c, const VehicleState& car, float dt, b
         return;
     }
     if (pace_) {
-        const float pedal = pace_->pedals().update(
-            {target_speed_, speed, slip_for_pedals(car.wheel_slip, speed), race_clock_ > kSlipCutAfter}, dt);
-        c.throttle = std::max(0.0f, pedal);
-        c.brake = std::max(0.0f, -pedal);
+        press_pedals(c, car, *pace_, dt);
         return;
     }
     const float diff = target_speed_ - speed;
@@ -503,7 +548,7 @@ void AiDriver::steer_on_roads(DriveControls& c, const VehicleState& car, const R
     if (!path_ || !steering_) return;
     const float reach = opponent_look_ahead(car.forward_speed());
     target_ = path_->ahead(car.position, reach) + lateral_axis(here.tangent) * evade_;
-    const float angle = steering_->update(car, target_, dt);
+    const float angle = steering_->update(car, target_, rolls_back_ ? -1.0f : 1.0f, dt);
     c.wheel_angle = angle;
     c.steer = clamp(angle / kFullLock, -1.0f, 1.0f);
 }
@@ -565,6 +610,7 @@ void AiDriver::back_out(DriveControls& c, float speed, float dt, bool race_runni
 DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_running) {
     const RouteSample here = cursor_.update(route_, car.position);
     if (race_running) race_clock_ += dt;
+    if (path_ && unstucks()) path_->clear();  // it looks for a new way in every frame (0x452070)
     if (path_ && race_running) path_->update({car.position, car.velocity, race_clock_});
     update_lost(here, dt);
     const float speed = car.forward_speed();
@@ -583,7 +629,7 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
         steer_on_roads(c, car, here, dt);
     else
         steer_on_own_line(c, car, here);
-    back_out(c, speed, dt, race_running);
+    if (!acts()) back_out(c, speed, dt, race_running);
     return c;
 }
 

@@ -162,6 +162,7 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6979), rebuilt in `game/road_wa
 - A new path starts beside the line where the car is, or on the line if the car is less than 2 m away (0x6b74e4). From node to node it comes 1 m closer to the line (0x700638).
 - That own offset stops half a car before the edge of the road. Above 26.8 m/s there is 0.25 m more room, above 29.5 m/s 0.5 m, not in the first 5 s (0x45c550).
 - Points the car has passed are dropped (0x459710).
+- A new point is left out when it is less than 1 m from the last one, or less than 20 m and backwards from it (0x4594d0, 0x6b7518, 0x6b751c). That happens at a branch, where the new road may start beside or behind the old one.
 
 **Steering** (0x45fb30, 0x45e970)
 
@@ -176,7 +177,7 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6979), rebuilt in `game/road_wa
 - Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep their own line and steering, alone on the track they drive bit for bit as before.
 - Where the road network gives no way on, the opponent uses the line of `AiDriver` again. A car that is reset is still put on that line.
 - Own rule: evading traffic shifts the point ahead sideways. Passing, blocking and drafting shift the path, see the next section. The rule that takes the foot off the throttle at full lock does not apply on the road network.
-- Not rebuilt: spacing the points evenly (0x459980), dropping points closer than 1 m to the last one, and full lock for 0.2 s after a hard hit against a wall.
+- Not rebuilt: spacing the points evenly (0x459980) and full lock for 0.2 s after a hard hit against a wall.
 - A byte in the link (+0xf, read at 0x4628b2) closes a branch. It is 0 in every link of the 16 race tracks and of the 14 drift and drag tracks, so our reader leaves it out (NFS-7020).
 
 Measured before and after as above, on macOS. Only the three opponents count, so the numbers do not compare with the table above, which was measured in another way:
@@ -189,16 +190,16 @@ Measured before and after as above, on macOS. Only the three opponents count, so
 
 Both sides were measured before the new landing of street props (NFS-6993). With it the opponents take 135.7, 135.6 and 136.3 s, with 3, 3 and 1 resets.
 
-Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `opponent_branches_of_the_skill`, `opponent_steering_controller`, `opponent_path_in_a_race`.
+Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `opponent_path_never_leads_back`, `opponent_branches_of_the_skill`, `opponent_steering_controller`, `opponent_path_in_a_race`.
 
 ## Actions of the opponents
 
-Read in the machine code of `Speed.exe` 1.4 (NFS-7020, Avoid in NFS-7035, the reactions in NFS-7088), rebuilt in `game/opponent_actions.h` with the ways past a car in `game/opponent_ways.h` and the reactions to crossing traffic, hits and accidents in `game/opponent_reactions.h`. Caliko06's `docs/re/race_ai.md` describes Pass, Block and Draft, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
+Read in the machine code of `Speed.exe` 1.4 (NFS-7020, Avoid in NFS-7035, the reactions in NFS-7088, GetUnstuck in NFS-7149), rebuilt in `game/opponent_actions.h` with the ways past a car in `game/opponent_ways.h` and the reactions to crossing traffic, hits and accidents in `game/opponent_reactions.h`, backing out in `game/opponent_unstuck.h`. Caliko06's `docs/re/race_ai.md` describes Pass, Block and Draft, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
 
 | Action | Rank | Rebuilt |
 |---|---|---|
 | PickRouteToAvoidAnimation (0x454930) | 600 | no: the train, see below |
-| GetUnstuck (0x451b00) | 500 | backing out only, in `AiDriver` |
+| GetUnstuck (0x451b00) | 500 | yes |
 | Accident (0x452630) | 500 | yes |
 | IJustGotHit (0x44ed70), AvoidCross (0x452b40) | 400 | yes |
 | Avoid (0x44f8a0) | 300 | yes |
@@ -287,6 +288,23 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - The driver stops on the line. After 5 s (0x6b76b4) it asks to be put back on the road, by the same flag as a reset zone (0x427f53, 0x4314a0).
 - It ends then, or when all four wheels are down and the car is upright.
 
+**GetUnstuck** (0x451b00, 0x4519f0, 0x452070, 0x451dc0, 0x451f10)
+
+- It is asked before all others and replaces everything up to rank 500 except itself, so also Accident. It needs a road under the path, 12 s of race (0x435ca0, 0x700a9c) and more than 6 s since its last start (0x462aa0, 0x6b7358).
+- One of three reasons is enough:
+  - The car is 20 m or more beyond the edge of the road (0x6b7690).
+  - It is about to leave the road (0x44e9c0) at 25 m/s or less (0x6b7688), and the point it steers at is more than 60 degrees off the direction it moves in (0x4556d0, 0x6b75f4). About to leave means: off the road within 1 s (0x6b75f0), or already beside it and going further out. At 1 m/s or less the point 2 m ahead of the nose counts instead.
+  - Something has been touching its front for 0.4 s (0x6b7680) while it drives 5 m/s or less (0x6b7684). It may be a wall, another car, traffic or a prop.
+- The list of contacts (0x779be0) keeps the time of the first touch of each body and forgets it after 0.3 s without one (0x7000d8). A contact within 95 % of the width belongs to the front or the rear, one further out to the side (0x44ecd0, 0x6b75fc). Ahead is the direction of movement, or the heading below 1 m/s (0x464f20).
+- The driver wants 15 m/s backwards (0x6b7674). The other value, 6 m/s (0x6b7678), is for every driver that is not an opponent, that is the traffic. In every frame it lays a new way from where the car is back to the racing line, 1 m to the side per node.
+- The controller (0x45f790) changes direction like this: faster than 7 m/s the wrong way (0x6b7490 + 0x6ccc00) it brakes with 0.9 until 2 m/s are left. Then it takes the reverse gear and works the throttle as it does forwards, with both speeds taken as positive. While the car rolls backwards the wheels turn to the other side. After the action the same holds for the way back to driving forwards.
+- It lasts at least 1.3 s (0x462ae0, 0x6b7350). It is 1.6 s (0x6b7354) for a car beside the road (0x44acb0) that has moved less than 0.2 m/s along the road (0x6b7340) on average over five samples 1.5 s apart (driver +0x4dc, 0x462430, 0x6b7344).
+- After that it ends when nothing touches the front any more in the sense above, and the car points at the racing line at the next node, by 26 degrees or better (0x451dc0, 0x451cb0, 0x6b767c).
+- It also ends then when something has been touching the rear for 0.4 s at 5 m/s or less, or when the car backs off the road and stands more than 70 degrees across it (0x451f10, 0x6b75f8). After 5 s it ends in any case (0x454c50, 0x6b75c0).
+- At the end the steering and the pedals start afresh (0x452190, 0x45e650).
+
+**The third value for the pedals** (action +0x1ec) has no effect. IJustGotHit, AvoidCross, Accident and GetUnstuck set it to 0 or 2, and 0x44c550 hands it to the controller with the wished speed (0x45e180), which keeps it at +0x208. After that only the code that saves and loads the state of the controller (0x45e205) touches it. No other instruction of the driver reads it, so there is nothing to rebuild. The second value goes to +0x204, a time that is only counted down (0x45f6f9).
+
 **PickRouteToAvoidAnimation** (0x454930, update 0x454c90), not rebuilt
 
 - It starts when a link on the path is closed by an animation, that is the train (link kind 9, 0x454a20). Such links do not occur on the 16 race tracks. Only the drag track 1201 has the train, and our drag drivers have a planner of their own.
@@ -295,7 +313,6 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 
 | Update | What it does |
 |---|---|
-| 0x452070 | GetUnstuck: backwards with 6 m/s (0x6b7678), or 15 m/s (0x6b7674) |
 | 0x454490 | ObeyTrafficIntersections (vtable 0x6c92ac), only for traffic: gives way at a junction (0x5aaca0) |
 | 0x4515c0 | PullOver (vtable 0x6c925c), about 15 m/s (0x6b7658) or braking. The selector of the opponents never asks for it |
 
@@ -307,10 +324,11 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - Own rule: a car that is already further to the side than it needs stays there. In the original the way then moves out a little more in every frame, up to the edge of the road, and ours hit the wall where the road got narrower.
 - Guess: traffic that counts 1.3 times as large grows in length and in width.
 - The 30 m/s² are only compared with what the way adds to the bends of the line.
-- A hit is a contact between two cars in the last step of the driving physics. A driver on its side for 5 s is put back like one that lost the road; the own rule for a car that does not move stays beside it.
+- A hit is a contact between two cars in the last step of the driving physics. A driver on its side for 5 s is put back like one that lost the road; the own rule for a car that makes no progress stays beside it.
 - When the crossing car is gone but its street still lies ahead, the driver follows the line without a limit, as in the original.
 - Crossing traffic is rare in our street races: with the highest traffic, in 4 of 288 races an opponent had to react to it.
-- Not rebuilt: a third value of IJustGotHit, AvoidCross and Accident for the pedals (action +0x1ec, 0 or 2). What it does is unknown.
+- Own simplification: there is one timer for each end of the car instead of one for each body that touches it (`game/touch_timer.h`). A touch goes on when another body takes over.
+- An opponent without a road under its path and the player's car with `-autodrive` keep the own rule for backing out in `AiDriver::back_out`.
 - Not rebuilt: the larger box of a reversing car (0x6b7548), the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
 
 Measured on macOS as above, 32 races each, only the three opponents count:
@@ -337,7 +355,19 @@ The races change with every detail, so a few resets more or less in one field ar
 
 With the highest traffic it is 27 resets both before and after the reactions. So they make no measurable difference to the number of resets.
 
-Tests: `tests/test_opponent_actions.cpp`, `tests/test_opponent_reactions.cpp`.
+Backing out by GetUnstuck, the same 1440 races (nine fields, seed as above, 2, 3, 4, 5), only the three opponents count:
+
+| | seed as above | 2 | 3 | 4 | 5 | together | Races an opponent or the player's car does not finish |
+|---|---|---|---|---|---|---|---|
+| own rule for backing out, reset after 8 s | 11 | 15 | 17 | 14 | 13 | 70 | 0 |
+| GetUnstuck, no reset after 8 s for the opponents | 10 | 15 | 18 | 16 | 7 | 66 | 0 |
+
+- The mean times are the same within 0.2 s per field. The difference of the resets is chance.
+- An opponent hangs for longer than 8 s now and then: a car that hits a wall right after the start may only back out after 12 s of race, and then not again for 6 s. The own reset after 8 s of standing (`RaceSimulation::kStuckReset`) cut into that, and without it nothing got worse. So it holds only for the other cars of the computer: the player's car with `-autodrive`, drag, and an opponent without a road under its path.
+- The own reset after 15 s without progress on the route (`kNoProgressTime`) stays for all. With neither of the two, 28 of 864 races (seeds as above, 2, 3) were not finished, 26 of them because of the player's car and 2 because of an opponent.
+- The points that lead backwards at a branch (0x4594d0, "The points" above) matter here. As long as they were kept, the point ahead lay behind the car for a moment, and GetUnstuck started in the middle of the drive.
+
+Tests: `tests/test_opponent_actions.cpp`, `tests/test_opponent_reactions.cpp`, `tests/test_opponent_unstuck.cpp`.
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 

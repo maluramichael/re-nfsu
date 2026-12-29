@@ -30,9 +30,10 @@ struct VehicleState {
 // gesehen). Absichtlich nicht "links/rechts", weil die Händigkeit der Darstellung in dieser Engine noch offen ist.
 struct DriveControls {
     float steer = 0;
-    float throttle = 0;    // 0..1
-    float brake = 0;       // 0..1
-    bool reverse = false;  // throttle treibt rückwärts
+    float throttle = 0;         // 0..1
+    float brake = 0;            // 0..1
+    bool reverse = false;       // the throttle drives backwards, by way of the player's brake pedal
+    bool reverse_gear = false;  // the same with the gear itself: the brake still brakes
     // Angle of the front wheels in rad, positive as steer: a driver that sets it steers the wheels itself.
     std::optional<float> wheel_angle;
 };

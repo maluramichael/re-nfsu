@@ -18,6 +18,8 @@ struct VehicleControls {
     float handbrake = 0;  // 0..1
     int shift = 0;        // +1 hoch, -1 runter: einmalige Anforderung je Tastendruck (nur ohne Automatik)
     bool automatic = true;
+    // A driver that shifts by itself holds the reverse gear: throttle and brake stay what they are (AI, 0x45f909).
+    bool reverse_gear = false;
     float clutch = 0;  // clutch pedal 0..1, 1 = pressed; only without the shift assist
     bool shift_assist =
         true;              // off (drag, manual gears): the driver works the clutch, RealDriver+0x284 = 3 instead of 1

@@ -32,6 +32,7 @@
 #include "game/rubber_band.h"
 #include "game/street_props.h"
 #include "game/style_points.h"
+#include "game/touch_timer.h"
 #include "game/traffic.h"
 #include "game/train.h"
 #include "physics/car_info.h"
@@ -58,18 +59,20 @@ struct SimRacer {
     float nitro_wait = 0;               // Zeit seit dem letzten Nitroschuss der KI
     float best_progress = 0;            // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
     float no_progress_for = 0;          // Sekunden ohne kNoProgressDistance Gewinn
-    float knocked_for = 0;              // Sekunden seit dem Ausscheiden (Lap Knock Out, nur Gegner)
-    Vec3 last_reset;                    // Stelle der letzten Rücksetzung
-    int same_reset = 0;                 // so oft hintereinander an derselben Stelle (nur mit Verkehr gezählt)
+    TouchTimer front_touch, rear_touch;
+    float knocked_for = 0;  // Sekunden seit dem Ausscheiden (Lap Knock Out, nur Gegner)
+    Vec3 last_reset;        // Stelle der letzten Rücksetzung
+    int same_reset = 0;     // so oft hintereinander an derselben Stelle (nur mit Verkehr gezählt)
 };
 
 class RaceSimulation {
 public:
     static constexpr float kStep = 1.0f / 60.0f;  // fester Physikschritt (Vehicle teilt intern weiter)
-    // Eigene Regel: Steht ein Auto im laufenden Rennen so lange, wird es auf die Route zurückgesetzt.
+    // Own rule: a computer's car that stands so long in the race is put back on the route (not the opponents of a
+    // street race, docs/module-dynamics.md "Actions of the opponents").
     static constexpr float kStuckReset = 8.0f;
     static constexpr float kStuckDistance = 10.0f;
-    // Eigene Regeln: Fortschritt auf der Route und freier Fall (siehe update).
+    // Own rules: progress on the route and free fall (see update).
     static constexpr float kNoProgressTime = 15.0f;
     static constexpr float kNoProgressDistance = 20.0f;
     static constexpr float kFallSpeed = 25.0f;

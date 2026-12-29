@@ -74,7 +74,7 @@ float OpponentSteering::limit_rate(float wanted, float speed, float dt) const {
     return angle_ + std::clamp(wanted - angle_, -step, step);
 }
 
-float OpponentSteering::update(const VehicleState& car, Vec3 target, float dt) {
+float OpponentSteering::update(const VehicleState& car, Vec3 target, float sign, float dt) {
     const float speed = car.speed();
     const Vec3 way = target - car.position;
     const float to_heading = turn(car.forward, way);
@@ -94,7 +94,7 @@ float OpponentSteering::update(const VehicleState& car, Vec3 target, float dt) {
     const float wanted = at_speed(kProportional, speed) * (1.0f + (kProportionalSlowest - 1.0f) * slow) * error +
                          at_speed(kDerivative, speed) * (1.0f + (kDerivativeSlowest - 1.0f) * slow) * slope +
                          at_speed(kIntegral, speed) * kIntegralAll * integral;
-    angle_ = limit_rate(std::clamp(wanted, -kMostAngle, kMostAngle), speed, dt);
+    angle_ = limit_rate(sign * std::clamp(wanted, -kMostAngle, kMostAngle), speed, dt);
     return angle_;
 }
 

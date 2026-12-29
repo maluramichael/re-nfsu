@@ -157,6 +157,19 @@ bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, Wal
 
 // Wall, prop or train: push out horizontally, then the impulse against something that does not give way (mass 0) at the
 // contact point.
+// 0x44ecd0 with the axes of 0x464f20: ahead is where the car moves to, or where it points when it hardly moves. At the
+// outer edges a touch counts for the side.
+void Vehicle::note_end_touch(Vec3 r) {
+    constexpr float kHardlyMoves = 1.0f;  // m/s (0x6cc7bc)
+    constexpr float kEndShare = 0.95f;    // of the width (0x6b75fc)
+    Vec3 ahead = body_.axis[0];
+    if (length(body_.vel) > kHardlyMoves) ahead = body_.vel * (dot(body_.vel, ahead) < 0 ? -1.0f : 1.0f);
+    ahead = normalize({ahead.x, ahead.y, 0});
+    const float aside = std::fabs(r.x * ahead.y - r.y * ahead.x);
+    if (aside > kEndShare * info_.dimensions.y * 0.5f) return;
+    (dot(r, ahead) > 0 ? end_touches_.front : end_touches_.rear) = true;
+}
+
 float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, FixedBody other) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
@@ -178,6 +191,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
             if (dot(p, dir) < least + 0.05f) sum = sum + p, ++count;
         to_world(sum * (1.0f / static_cast<float>(count)), r);
     }
+    note_end_touch(r);
     const Vec3 vp = body_.vel + cross(body_.omega, r) - other.velocity;
     const float vn = dot(vp, n);
     float j = 0;
@@ -251,6 +265,8 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     a.shift_horizontal(n * (push.depth * 0.5f));
     b.shift_horizontal(n * (-push.depth * 0.5f));
     const Vec3 ra = point - a.body_.pos, rb = point - b.body_.pos;
+    a.note_end_touch(ra);
+    b.note_end_touch(rb);
     const Vec3 vrel = (a.body_.vel + cross(a.body_.omega, ra)) - (b.body_.vel + cross(b.body_.omega, rb));
     const float vn = dot(vrel, n);
     float hit = 0;

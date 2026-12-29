@@ -8,11 +8,12 @@
 #include <optional>
 #include <vector>
 
+#include "game/opponent_unstuck.h"
 #include "game/opponent_ways.h"
 
 namespace nfsu {
 
-enum class OpponentAction { Drive, Draft, Pass, Block, Avoid, JustGotHit, AvoidCross, Accident };
+enum class OpponentAction { Drive, Draft, Pass, Block, Avoid, JustGotHit, AvoidCross, Accident, GetUnstuck };
 
 class OpponentActions {
 public:
@@ -28,7 +29,7 @@ public:
     struct Order {
         std::vector<float> offsets;  // for each node, empty: the path stays as it is
         float speed_limit = kNoLimit;
-        std::optional<float> speed;  // m/s, instead of the speed of the road
+        std::optional<float> speed;  // m/s, instead of the speed of the road, negative: backwards
         bool nitrous = false;        // wants a shot now
     };
     Order update(const ActionInput& in);
@@ -47,6 +48,7 @@ private:
     void end_action(const ActionInput& in);
     bool react(const ActionInput& in);  // starts JustGotHit or AvoidCross
     [[nodiscard]] std::optional<Contact> contact_ahead(const ActionInput& in) const;
+    bool start_unstuck(const ActionInput& in);
     // Meets the crossing car again. False: the side street is passed.
     bool follow_crossing(const ActionInput& in);
     [[nodiscard]] const Neighbour* target(const ActionInput& in) const;
@@ -78,6 +80,9 @@ private:
     float street_end_ = 0;      // AvoidCross: m ahead to the far edge of the side street
     int meet_step_ = 0;         // AvoidCross: of the plan, when the two would meet
     bool gave_up_ = false;
+    LongRest rest_;
+    double reverse_seconds_ = 0;        // GetUnstuck: at least
+    std::optional<double> unstuck_at_;  // race time of its last start
     Lane lane_;
     std::optional<size_t> claimed_;
     std::optional<size_t> overlooked_;  // the car it did not notice

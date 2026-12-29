@@ -48,7 +48,11 @@ const Neighbour* find_hitter(const ActionInput& in) {
 }
 
 bool leaves_road(const ActionInput& in) {
-    if (in.nodes.empty() || in.own.speed <= kRolling) return false;
+    return in.own.speed > kRolling && drifts_off(in);
+}
+
+bool drifts_off(const ActionInput& in) {
+    if (in.nodes.empty()) return false;
     const PathNode& here = in.nodes.front();
     const float right = here.right - in.own.lateral, left = in.own.lateral - here.left;
     const float drift = in.own.side_speed;

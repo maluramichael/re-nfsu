@@ -84,6 +84,10 @@ public:
     [[nodiscard]] bool valid() const { return steps_.size() >= 2; }
     // The place so many metres along the path from the car (0x4590a0).
     [[nodiscard]] Vec3 ahead(Vec3 car, float distance) const;
+    // The racing line at the next node, without the way of an action.
+    [[nodiscard]] Vec3 line_ahead() const;
+    // Direction of the road beside the car.
+    [[nodiscard]] Vec3 road_direction() const;
     // Lateral position on the route (RouteSample::lateral) where the path passes this distance.
     [[nodiscard]] float lateral_at(float route_distance) const;
 
@@ -108,6 +112,7 @@ private:
     [[nodiscard]] bool left_road(Vec3 position) const;
     [[nodiscard]] bool on_section(const RoadSection* section) const;
     void restart(const Motion& car);
+    [[nodiscard]] bool leads_on(const Step& next, Vec3 car) const;
     void extend(const Motion& car);
     void place_point(Step& step) const;
     [[nodiscard]] const Step* step_beside(Vec3 position) const;

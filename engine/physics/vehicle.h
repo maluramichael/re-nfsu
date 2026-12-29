@@ -18,6 +18,7 @@
 // Einheiten wie im Spiel: Masse t, Kraft kN, Moment kN*m, dann ist kN/t = m/s².
 #include <array>
 #include <cstdint>
+#include <utility>
 
 #include "core/math.h"
 #include "physics/body_contact.h"
@@ -128,6 +129,8 @@ public:
         contacts_.count = 0;
         return c;
     }
+    // Ends that touched a wall, a car, a prop or the train since the last call, also without an impulse.
+    EndTouches take_end_touches() { return std::exchange(end_touches_, {}); }
     // Impulses on this car since the last call, for the damage one sees (scene/car_damage).
     BodyHits take_hits() {
         const BodyHits h = hits_;
@@ -389,6 +392,7 @@ private:
     float collision_term(Vec3 r, Vec3 n) const;
     Vec3 apply_fixed_impulse(Vec3 r, Vec3 impulse);  // returns the arm it used
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
+    void note_end_touch(Vec3 r);  // r: from the centre of mass, world axes
     Vec3 crash_arm(Vec3 r) const;
     void shift_horizontal(Vec3 d);
     Vec3 to_body(Vec3 world) const;  // a direction in world axes seen in body axes
@@ -428,6 +432,7 @@ private:
     int wheels_on_ground_ = 0;
     BodyContacts contacts_;
     BodyHits hits_;
+    EndTouches end_touches_;
     float bottom_out_total_ = 0;  // only read by the effects, never by the physics
     float forward_speed_ = 0;
     PerformanceMeasure measure_;

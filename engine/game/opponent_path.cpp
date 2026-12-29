@@ -15,6 +15,9 @@ constexpr float kPathSeconds = 2.0f;   // 0x7006ec
 constexpr float kPathMinimum = 50.0f;  // m (0x700680)
 constexpr size_t kFewestPoints = 10;   // 0x5a59ae
 constexpr size_t kMostPoints = 20;     // 0x4594d0
+constexpr int kMostNodes = 40;         // looked at for one path (0x5a59b8)
+constexpr float kSamePoint = 1.0f;     // m (0x6b7518)
+constexpr float kStepBack = 20.0f;     // m: a point this close must not lie backwards (0x6b751c)
 
 constexpr size_t kTrail = 8;         // own: nodes kept behind the car, more than the 50 m of the Block action
 constexpr float kNodeReach = 30.0f;  // m, own: a car further from every node of the path is not beside it
@@ -182,6 +185,17 @@ void OpponentPath::restart(const Motion& car) {
     passed_ = first;
 }
 
+// 0x4594d0: after a branch the new road may start beside or behind the last point.
+bool OpponentPath::leads_on(const Step& next, Vec3 car) const {
+    if (steps_.empty()) return true;
+    const Vec3 last = steps_.back().point;
+    const Vec3 way = next.point - last;
+    const float distance = flat_length(way);
+    if (distance < kSamePoint) return false;
+    const Vec3 before = steps_.size() > 1 ? steps_[steps_.size() - 2].point : car;
+    return distance >= kStepBack || flat_dot(way, last - before) >= 0;
+}
+
 // 0x5a58d0 and 0x45c370: the next node, after a branch the old line runs into the new one, and the car comes back to
 // the line.
 void OpponentPath::extend(const Motion& car) {
@@ -189,8 +203,8 @@ void OpponentPath::extend(const Motion& car) {
     const float speed = flat_length(car.velocity);
     const float reach = std::max(kPathSeconds * speed, kPathMinimum);
     const auto take = [&](size_t index, const RoadLink& link) { return branches_.take(index, link, race_seconds_); };
-    while (steps_.size() < kMostPoints) {
-        const Step& last = steps_.empty() ? *passed_ : steps_.back();
+    Step last = steps_.empty() ? *passed_ : steps_.back();
+    for (int looked_at = 0; looked_at < kMostNodes && steps_.size() < kMostPoints; ++looked_at) {
         if (steps_.size() >= kFewestPoints && flat_length(last.point - car.position) > reach) return;
         const std::optional<RoadPlace> place = next_road_place(roads_, last.place, side_, take);
         if (!place) return;
@@ -205,7 +219,8 @@ void OpponentPath::extend(const Motion& car) {
         }
         next.offset = clamp_to_road(next, toward(last.offset, 0.0f, kBackPerNode), edge_margin(speed));
         place_point(next);
-        steps_.push_back(next);
+        if (leads_on(next, car.position)) steps_.push_back(next);
+        last = next;
     }
 }
 
@@ -240,6 +255,17 @@ Vec3 OpponentPath::ahead(Vec3 car, float distance) const {
         from = steps_[i].point;
     }
     return from;
+}
+
+Vec3 OpponentPath::line_ahead() const {
+    if (steps_.empty()) return {};
+    const RoadNode& n = steps_.front().place.at();
+    return n.position + lateral_axis(n.travel(side_)) * line_offset(steps_.front().place);
+}
+
+Vec3 OpponentPath::road_direction() const {
+    if (!passed_) return {};
+    return passed_->place.at().travel(side_);
 }
 
 float OpponentPath::lateral_at(float route_distance) const {

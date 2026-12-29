@@ -134,6 +134,24 @@ NFSU_TEST(opponent_path_over_a_branch) {
     check(!end.valid(), "no way at a dead end");
 }
 
+NFSU_TEST(opponent_path_never_leads_back) {
+    const TrackData track = straight();
+    const Route route(track, kReverse);
+    RoadNetwork roads = fork(BranchKind::Follow);
+    for (RoadNode& n : roads.sections[1].nodes) n.position.x -= 18;  // the new road starts 8 m behind the branch
+    OpponentPath path(roads, route, kCar, BranchChooser(0, 1));
+    const Vec3 car{61, -3, 0};
+    path.update({car, {40, 0, 0}, kLate});
+    float x = car.x;
+    bool forward = true;
+    for (int d = 1; d < 80; ++d) {
+        const float next = path.ahead(car, float(d)).x;
+        forward = forward && next > x;
+        x = next;
+    }
+    check(forward, "a point less than 20 m behind the last one is left out");
+}
+
 NFSU_TEST(opponent_branches_of_the_skill) {
     check(taken(BranchKind::Follow, 0, 0) == 1000, "kind 2 always");
     check(taken(BranchKind::Never, 1, kLate) + taken(BranchKind::Closed, 1, kLate) +
@@ -162,10 +180,10 @@ NFSU_TEST(opponent_steering_controller) {
 
     VehicleState car;
     car.velocity = {40, 0, 0};
-    const auto settled = [&](int car_class, Vec3 target) {
+    const auto settled = [&](int car_class, Vec3 target, float sign = 1) {
         OpponentSteering s(car_class);
         float angle = 0;
-        for (int i = 0; i < 60; ++i) angle = s.update(car, target, kStep);
+        for (int i = 0; i < 60; ++i) angle = s.update(car, target, sign, kStep);
         return angle;
     };
     // 0.1 rad to the left at 40 m/s: gain 0.13975 for the error, 3 * 0.27275 for the integral of five frames / 30.
@@ -173,11 +191,12 @@ NFSU_TEST(opponent_steering_controller) {
     check(std::fabs(settled(0, target) - 0.1f * (0.13975f + 3 * 0.27275f * 5 / 30)) < 0.0002f, "steady error, class 0");
     check(std::fabs(settled(3, target) - 0.1f * (1.2f * 0.13975f + 3 * 0.27275f * 5 / 30)) < 0.0002f, "class 3");
     check(same(settled(0, {100, 0, 0}), 0) && settled(0, {target.x, -target.y, 0}) < 0, "straight on, right");
+    check(same(settled(0, target, -1), -settled(0, target)), "mirrored for a car that rolls backwards");
 
     OpponentSteering s(0);
     car.velocity = {80, 0, 0};
     // At 80 m/s the rate is 0.205 * 4 parts of 45 degrees per second.
-    check(std::fabs(s.update(car, {0, 100, 0}, kStep) - 0.205f * 4 * 0.7853982f * kStep) < 0.0001f, "limited rate");
+    check(std::fabs(s.update(car, {0, 100, 0}, 1, kStep) - 0.205f * 4 * 0.7853982f * kStep) < 0.0001f, "limited rate");
 }
 
 // Track 1001 with the lines of the file: the opponents drive close to the line of their class.

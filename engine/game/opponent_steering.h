@@ -15,8 +15,9 @@ public:
     // car_class: performance class 0 to 3.
     explicit OpponentSteering(int car_class) : car_class_(car_class) {}
 
-    // One frame, returns the angle of the front wheels in rad, positive to the left.
-    float update(const VehicleState& car, Vec3 target, float dt);
+    // One frame, returns the angle of the front wheels in rad, positive to the left. sign: -1 for a car that rolls
+    // backwards.
+    float update(const VehicleState& car, Vec3 target, float sign, float dt);
     void release();
 
 private:

@@ -65,6 +65,7 @@ bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
         prop.hull(), {prop.axis(0), prop.axis(1), prop.axis(2)}, prop.position(), prop.velocity(), prop.edge_lines()};
     if (!find_touch(self, other, dt, touch)) return false;
     prop.note_car();
+    note_end_touch(touch.r_a);
     // The velocities from before the hit also count for what is left when a prop breaks off
     // (PropBody::hold_or_release).
     const Vec3 car_velocity = body_.vel, car_spin = body_.omega, prop_velocity = prop.velocity_at(touch.r_b);

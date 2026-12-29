@@ -31,6 +31,12 @@ struct BodyHit {
     float impulse = 0;  // after the limit for light cars
 };
 
+// Which ends of a car something touched.
+struct EndTouches {
+    bool front = false;
+    bool rear = false;
+};
+
 // What touched one car since the last take. ponytail: four are kept per step, a car has at most two wall spheres
 // and seldom more than two partners at once.
 template <typename T>

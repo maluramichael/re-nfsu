@@ -71,6 +71,8 @@ struct RoadRacer {
     int wheels_on_ground = 4;
     float upright = 1.0f;              // z of the axis through the roof
     std::vector<std::size_t> touches;  // racers it collided with in the last step
+    float front_touch = 0;             // s that something has been touching its front (TouchTimer)
+    float rear_touch = 0;
     bool human = false;
     bool in_race = true;  // false: knocked out, nobody sees it any more
 };

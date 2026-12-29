@@ -212,3 +212,29 @@ NFSU_TEST_DATA(vehicle_resolve_contact) {
     check(std::fabs(v.position().x - (x - 0.2f)) < 1e-4f, "resolve_contact schiebt um die Tiefe heraus");
     check(vx > 5 && v.velocity().x < 0 && v.velocity().x > -0.3f * vx, "resolve_contact nimmt Fahrt in die Wand weg");
 }
+
+// Which end a contact belongs to (0x44ecd0): ahead is the way the car moves, or where it points while it stands.
+NFSU_TEST_DATA(vehicle_end_touches) {
+    FlatGround flat(0);
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const CarInfo& info = find_car_info(infos, "RX7");
+    const float half = info.dimensions.y * 0.5f;
+    const auto touch = [&](Vec3 at, float speed = 0) {
+        Vehicle v(info, flat);
+        v.reset({0, 0, 0}, 0, speed);
+        v.resolve_contact({at.x > 0 ? -1.0f : 1.0f, 0, 0}, 0.01f, &at);
+        const EndTouches t = v.take_end_touches();
+        const EndTouches again = v.take_end_touches();
+        check(!again.front && !again.rear, "a touch is taken once");
+        return std::string(t.front ? "front" : "") + (t.rear ? "rear" : "");
+    };
+    check(touch({2, 0, 0}) == "front" && touch({-2, 0, 0}) == "rear", "both ends");
+    check(touch({2, half * 0.94f, 0}) == "front" && touch({2, half * 0.96f, 0}).empty(), "95 % of the width");
+    check(touch({2, 0, 0}, 10) == "front", "also while it drives");
+
+    Vehicle a(info, flat), b(info, flat);
+    a.reset({0, 0, 0}, 0);
+    b.reset({info.dimensions.x - 0.1f, 0, 0}, 0);
+    check(Vehicle::collide(a, b), "two cars touch");
+    check(a.take_end_touches().front && b.take_end_touches().rear, "each of them notes its own end");
+}
