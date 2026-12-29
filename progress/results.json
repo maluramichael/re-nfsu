@@ -260,6 +260,7 @@
   "display_borders",
   "display_mouse_capture_decision",
   "display_scale_table",
+  "display_short_presses_are_not_lost",
   "display_taskbar_click",
   "display_window_modes",
   "drag_ai_race",
