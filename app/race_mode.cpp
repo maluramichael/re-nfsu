@@ -9,8 +9,8 @@
 #include "autopilot/autopilot.h"
 #include "career_store.h"
 #include "config/settings.h"
-#include "core/file.h"
 #include "core/background.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "display.h"
 #include "game/career_race.h"
@@ -270,8 +270,7 @@ void RaceSession::draw_traffic(GfxDevice* d3d, const CarScene& scene, bool refle
 // The lamps sit inside the player's own car, so it casts nothing.
 void RaceSession::cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const {
     for (size_t k = 0; k < models_.size(); ++k)
-        if (k != player && sim_->car_visible(k))
-            models_[k]->draw_shape(d3d, shown_pose(k), place);
+        if (k != player && sim_->car_visible(k)) models_[k]->draw_shape(d3d, shown_pose(k), place);
     for (const TrafficInstance& t : visible_traffic(scene))
         if (t.model) t.model->draw_shape(d3d, t.pose, place);
 }
@@ -684,6 +683,7 @@ void RaceSession::update_status(float dt) {
         log_timer_ = 5.0f;
         log_line("Stand %s: Bildzeit %.1f ms über %d Bilder", frontend::format_result_time(race.race_time()).c_str(),
                  frames_ ? 1000.0f * frame_seconds_ / float(frames_) : 0.0f, frames_);
+        log_line("Race: state %08x", sim_->state_hash());
         frames_ = 0;
         frame_seconds_ = 0;
         for (size_t i = 0; i < sim_->racer_count(); ++i) {

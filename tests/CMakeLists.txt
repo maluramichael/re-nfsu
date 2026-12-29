@@ -13,7 +13,7 @@ else()
 endif()
 add_executable(nfsu_test ${NFSU_TEST_SOURCES})
 target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
-# test_movie_flow_posix.cpp and test_teleport_keys.cpp start the real program.
+# test_movie_flow_posix.cpp, test_start_scene_posix.cpp and test_teleport_keys.cpp start the real program.
 add_dependencies(nfsu_test nfsu)
 target_compile_definitions(nfsu_test PRIVATE NFSU_APP_EXE="$<TARGET_FILE:nfsu>")
 # The second process of test_game_session.cpp.

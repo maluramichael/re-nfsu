@@ -20,8 +20,8 @@ std::string trim(const std::string& s) {
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
            k == "renderer" || k == "look" || k == "skip_intro" || k == "traffic" || k == "street_props" ||
-           k == "start_scene" ||           k == "cheats" || k == "language" || k == kSongsKey || k == kOwnSongsKey || k == kMusicFolderKey ||
-           k == "multi_track" || k == "lobby" || find_option_field(k) != nullptr;
+           k == "start_scene" || k == "cheats" || k == "language" || k == kSongsKey || k == kOwnSongsKey ||
+           k == kMusicFolderKey || k == "multi_track" || k == "lobby" || find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {

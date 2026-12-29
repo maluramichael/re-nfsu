@@ -6,6 +6,7 @@
 #include <cstring>
 #include <functional>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -56,6 +57,7 @@
 #include "physics/car_info.h"
 #include "physics/convex_hull.h"
 #include "scene/camera_shake.h"
+#include "scene/start_scene.h"
 #include "temp_folder.h"
 
 using namespace nfsu;
@@ -73,6 +75,18 @@ struct ChunkReader {
 void play_animation_clips(const ChunkFile& f) {
     Pose pose(pose_channel::kPerBone * 35);
     for (const AnimationClip& clip : load_animation_clips(f)) clip.sample(double(clip.frames) / 2, pose);
+}
+
+void play_start_scene(const ChunkFile& f) {
+    const std::optional<RaceScene> head = load_race_scene(f);
+    if (!head) return;
+    Skeleton root;
+    root.name_hash = string_hash("ROOT");
+    root.parents = {-1, 0};
+    root.rest.assign(pose_channel::kPerBone * 2, 0.0f);
+    const FlatGround ground(0);
+    const auto scene = StartScene::create({*head, {}, {root}, load_animation_clips(f)}, Mat4::identity(), ground);
+    for (int i = 0; scene && i < 30; ++i) scene->update(0.25);
 }
 
 void run_world_emitters(const ChunkFile& f) {
@@ -93,6 +107,7 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"skeletons", [](const ChunkFile& f) { load_skeletons(f); }},
         {"race scene", [](const ChunkFile& f) { load_race_scene(f); }},
         {"race scene lists", [](const ChunkFile& f) { load_race_scene_lists(f); }},
+        {"start scene", play_start_scene},
         {"scene figures", [](const ChunkFile& f) { load_scene_figures(f); }},
         {"car parts", [](const ChunkFile& f) { CarPartDatabase::load(f); }},
         {"car types", [](const ChunkFile& f) { load_car_types(f); }},

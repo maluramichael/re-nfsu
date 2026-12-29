@@ -1,6 +1,7 @@
 #pragma once
-// Clips of the people, cars and cameras of a scene (crowd_male_standtalk_s, ZPM_Car1_t): animation banks, chunk 0xe34010 in Tracks/STREAM*.BUN,
-// loaded by AnimBank_DynamicLoad 0x47af20 (Speed.exe 1.4). The packed keys are described in docs/module-crowd.md.
+// Clips of the people, cars and cameras of a scene (crowd_male_standtalk_s, ZPM_Car1_t): animation banks, chunk
+// 0xe34010 in Tracks/STREAM*.BUN, loaded by AnimBank_DynamicLoad 0x47af20 (Speed.exe 1.4). The packed keys are
+// described in docs/module-crowd.md.
 #include <cstdint>
 #include <string>
 #include <vector>

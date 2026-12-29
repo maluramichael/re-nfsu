@@ -1,6 +1,7 @@
 #include "game/race_simulation.h"
 
 #include <algorithm>
+#include <cstring>
 #include <stdexcept>
 
 #include "assets/chunk.h"
@@ -321,6 +322,21 @@ VehicleState RaceSimulation::state_of(size_t i) const {
     s.forward = v.forward();
     s.velocity = v.velocity();
     return s;
+}
+
+uint32_t RaceSimulation::state_hash() const {
+    uint32_t hash = 2166136261u;  // FNV-1a
+    const auto add = [&](float f) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &f, sizeof(bits));
+        for (int shift = 0; shift < 32; shift += 8) hash = (hash ^ ((bits >> shift) & 0xffu)) * 16777619u;
+    };
+    add(float(race_->race_time()));
+    for (size_t i = 0; i < racers_.size(); ++i) {
+        const VehicleState s = state_of(i);
+        for (const Vec3& v : {s.position, s.velocity, s.forward}) add(v.x), add(v.y), add(v.z);
+    }
+    return hash;
 }
 
 void RaceSimulation::set_player_controls(const VehicleControls& c, size_t player) {

@@ -114,6 +114,8 @@ public:
         for (size_t p = 0; p < humans_; ++p) racers_.at(p).vehicle->set_stability_control(on);
     }
     VehicleState state_of(size_t i) const;
+    // Over the bits of the race time and of every car: two runs with the same hash drove the same race so far.
+    uint32_t state_hash() const;
     // false: ausgeschiedener Gegner, in diesem Bild nicht zeichnen (blinkt, danach weg).
     bool car_visible(size_t i) const;
     int wall_contacts() const { return wall_contacts_; }

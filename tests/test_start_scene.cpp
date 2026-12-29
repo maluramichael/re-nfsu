@@ -185,3 +185,27 @@ NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {
         }
     }
 }
+
+// The scene only reads the race. The whole program: start_scene_same_race_in_the_program.
+NFSU_TEST_DATA(start_scene_leaves_the_race_alone) {
+    const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
+    uint32_t hashes[2] = {};
+    for (const bool with_scene : {false, true}) {
+        RaceSetup setup;
+        setup.track_id = 1102;
+        setup.autodrive = true;
+        setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+        RaceSimulation sim(game_dir, setup);
+        if (with_scene) {
+            const TrackFiles track = open_track(game_dir, sim.track_info());
+            const TrackMarker* line = sim.track().marker(marker_name::ForwardStartLine);
+            const auto scene =
+                StartScene::create(load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, 2302),
+                                   start_scene_place(line->position, line->heading()), sim.collision());
+            while (!scene->over()) scene->update(1.0 / 60);
+        }
+        for (int i = 0; i < 60 * 30; ++i) sim.update(RaceSimulation::kStep);
+        hashes[with_scene] = sim.state_hash();
+    }
+    check(hashes[0] == hashes[1], "the same race after 30 s, with and without the scene");
+}

@@ -1,8 +1,6 @@
 // Movie sound in the real game flow: starts the real program hidden with the intro on and reads from its log how much
 // sound reached the mixer. The decoder tests (test_movie.cpp) stay green when the game never starts the sound.
 // macOS only: hidden runs mix there without an output device, DirectSound on Windows would be audible.
-#include <signal.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include <chrono>
@@ -11,44 +9,14 @@
 #include <fstream>
 #include <iterator>
 #include <string>
-#include <thread>
-#include <vector>
 
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
 #include "game/career.h"
+#include "run_program_posix.h"
 
 namespace nfsu::test {
-namespace {
-
-// Runs the program and ends it after the limit. true: it ended by itself with exit code 0.
-bool run_limited(std::vector<std::string> args, std::chrono::seconds limit) {
-    std::vector<char*> argv;
-    argv.reserve(args.size() + 1);
-    for (std::string& a : args) argv.push_back(a.data());
-    argv.push_back(nullptr);
-    const pid_t pid = fork();
-    if (pid < 0) return false;
-    if (pid == 0) {
-        execv(argv[0], argv.data());
-        _exit(127);
-    }
-    const auto end = std::chrono::steady_clock::now() + limit;
-    int status = 0;
-    while (waitpid(pid, &status, WNOHANG) == 0) {
-        if (std::chrono::steady_clock::now() > end) {
-            kill(pid, SIGKILL);
-            waitpid(pid, &status, 0);
-            return false;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
-    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
-}
-
-}  // namespace
-
 NFSU_TEST_DATA(movie_sound_in_real_game_flow) {
     namespace fs = std::filesystem;
     // Own copy in an own folder: the program writes its log next to itself, and other runs must not mix in.

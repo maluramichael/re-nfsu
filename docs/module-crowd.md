@@ -1,6 +1,6 @@
-# People at the start line
+# Start scenes: people, camera and cars
 
-Every race starts in front of a crowd, with a flag girl or flag boy on the line. This page says where the original keeps these people and what of it is built. Addresses are those of `Speed.exe` 1.4. Facts were read in the disassembly and in Caliko06's decompilation (`census/ghidra/decomp_*.c`, read only) and checked against the game files; what is a guess says so.
+Every race starts in front of a crowd, with a flag girl or flag boy on the line. Before the countdown a camera moves around the line while the cars roll to their places. This page says where the original keeps these scenes and what of them is built. Addresses are those of `Speed.exe` 1.4. Facts were read in the disassembly and in Caliko06's decompilation (`census/ghidra/decomp_*.c`, read only) and checked against the game files; what is a guess says so.
 
 | File | |
 |---|---|
@@ -9,23 +9,43 @@ Every race starts in front of a crowd, with a flag girl or flag boy on the line.
 | `engine/assets/animation_clip.*`, `clip_codecs.*` | animation banks and the packings of their keys |
 | `engine/assets/race_scenes.*` | start scenes: lists, times, figures |
 | `engine/scene/crowd.*` | picks a scene, moves its people |
+| `engine/scene/start_scene.*` | camera and cars before the countdown |
 | `engine/scene/city_figures.cpp` | light and drawing, called from `City::draw` |
-| `app/race_crowd.cpp` | puts the crowd into a race |
+| `app/race_crowd.cpp`, `app/race_start_scene.cpp` | put crowd and scene into a race |
 
-Tests: `tests/test_crowd.cpp`, and `broken_animation_files` in `tests/test_broken_files.cpp`.
+Tests: `tests/test_crowd.cpp`, `tests/test_start_scene.cpp`, `tests/test_start_scene_posix.cpp`, and `broken_animation_files` in `tests/test_broken_files.cpp`.
 
 ## Start scenes
 
 The people are no scenery: no slot of a city section names a `CROWD_*` or `FLAG_*` model. They belong to the scenes that play at the start and the end of a race. Each scene is block 23xx of `STREAM<region>.BUN` (models, textures, clips, camera) plus its figures in `TRACKB<id>.lzc`.
 
-- **Head**, chunk 0x34035 in the block (loader 0x47b890): +4 id, +0x60 0 = start, 1 = end, +0x64 length in frames of 1/30 s, +0x68 frame in which the race is on, +0x6c frame in which the countdown starts, +0x7c name ("Guiding Cars").
+- **Head**, chunk 0x34035 in the block (loader 0x47b890): +4 id, +8 number of camera cuts (at most 5), +0x20, +0x34 and +0x48 per cut the hash of its clips for translation, rotation and lens, +0x60 0 = start, 1 = end, +0x64 length in frames of 1/30 s, +0x68 frame in which the race is on, +0x6c frame in which the countdown starts, +0x7c name ("Guiding Cars").
 - **Lists**, chunk 0x34036 in `INGAMEB.BUN`: twelve lengths, twelve pointers, then the ids.
 - **Choice** 0x47bb10: a random scene of one list. The list depends on the number of cars and the player's place on the grid (`start_scene_list`), a player alone gets list 9, lists 10 and 11 are won and lost endings. Split screen takes a scene that is in the lists of both players. Special cases for online games and for drag races in split screen are not read; they use the same lists here.
 - **Figures**, chunk 0x3b300 (loader 0x5787e0), 0xa0 bytes each: +0xc scene, +0x10 matrix, +0x50 model (three detail levels, always the same), +0x5c model for the reflection on the road or 0, +0x8c clip, +0x90 skeleton, +0x94 speed (0 = 1). The names are `string_hash` values.
 - **Place** (0x47cac0, 0x47cb50): the origin is the marker `ForwardStartLine` or `BackwardStartLine`, put on the ground. Its angle lies a quarter turn right of the driving direction, so y of the scene points ahead.
 - **Life**: launched with the scene (0x578880), removed when its frames are over (0x47f150), about eight seconds after the countdown started.
 
-This engine has no start camera and begins with the countdown. The crowd therefore starts in the frame of +0x6c. That fits: the flag girl drops her arms when the race starts. The choice uses the seed of the race but no random number of the simulation, so races stay the same bit for bit.
+The crowd plays from frame 0 when the scene is shown, otherwise from the frame of +0x6c. The flag girl drops her arms when the race starts. The choice uses the seed of the race but no random number of the simulation, so races stay the same bit for bit.
+
+## Camera and cars
+
+Both hang on bone 1 of the skeleton `ROOT`. Its matrix times the place of the scene gives the matrix in the world.
+
+- **Camera** (mover type 0x16: constructor 0x48e210, picture 0x48e490, next cut 0x48e7b0, list 0x47c020): the cuts play one after the other at 30 frames per second and end with the countdown (+0x6c). Eye = row 3, view against row 2, up = row 1. The height of the eye counts from the ground below the camera. The original goes 0.03 (0x6b6f78) of the way to the new ground height per picture. Here it is 0.03 per 1/60 s, so that the picture does not depend on the frame rate; the 60 are a guess.
+- **Lens**: the x scale of bone 1 is a focal length in mm. The horizontal field is 2 * atan(36.01 / (2 * f)) (0x6b6f74), for f above 1.
+- **Cars** (loaded 0x47c310, per picture 0x47c580): `ZPM_Car1` to `ZPM_Car4`, the number is the place on the grid (0x47c160). They play at 15 frames per second. The car stands on the ground with the heading of row 0. The front wheels point where the car heads one second later (0x6b7054), the wheels turn with the way.
+- **End** (0x47c9e0): the cars go to their places on the grid, the chase camera comes with a cut. The clips end up to 1.2 m beside the grid (test `start_scene_cars_reach_the_grid`), so the cars jump by that much, as in the original.
+- **Skip** (0x4959b2, message `PAD_START`): the countdown starts at once, the people jump to its frame (0x47f310). Here Enter, Space and the pause key or button skip.
+- The car the camera is in is not drawn (0x472950). The race display is hidden (0x42e620). In split screen there is one picture for both players.
+
+Scene 2338 ("DDay start") has no part before the countdown.
+
+While the scene runs, the simulation stands still and stand-ins of the cars drive. The race after it is therefore the same bit for bit, with the scene, without it and when it is skipped (test `start_scene_same_race_in_the_program`).
+
+`start_scene` in `nfsu.ini`, `-start-scene on|off`, "Start scene" in the launcher and in the F10 menu. Without `-start-scene on` it does not play in races between games, with `-autodrive` or `-autopilot`, and in hidden or repeatable runs (`-shot`, `-quit`, `-fixed-dt`). A race between games never shows it.
+
+Own rules: Escape pauses at once. The original remembers the pause and opens it when the countdown starts.
 
 ## Skeletons and clips
 
@@ -35,16 +55,17 @@ Skeletons are chunk 0xe34009 in `INGAMEB.BUN` (0x5a4de0), animation banks chunk 
 
 **Pose**: twelve floats per bone (`pose_channel`). 0x628b30 turns it into matrices, row vectors, child times parent. 0x47b3d0 multiplies the inverse of the rest pose in front. The program has these inverses as tables (0x6fc5f8 to 0x6ff4f8). They equal the inverse of the rest pose in the file (difference below 0.001), so they are computed here instead of copied. Two exceptions: the neck of Bip01 (0.2 in the rotation, 0.3 m) and the feet of Bip02 (0.14, 0.02 m). No fault is visible from this.
 
-**Bank**: +4 number of clips, +0xc list of clips, +0x10 list of names. The clips of the people are combinations (type 15: +8 parts, +0xa frames, +0xc parts), whose parts all write into one pose, in metres. A key belongs to each frame. Types (factory 0x627b90):
+**Bank**: +4 number of clips, +0xc list of clips, +0x10 list of names. The clips of the scenes are combinations (type 15: +8 parts, +0xa frames, +0xc parts), whose parts all write into one pose, in metres. A key belongs to each frame. Types (factory 0x627b90):
 
 | Type | What | Keys |
 |---|---|---|
-| 11 (0x629f40) | rotations of the flag girls and boys | first value, then steps of 8 bits: smallest step + unit * step |
+| 10 | single channels of the cars | like 11 |
+| 11 (0x629f40) | rotations of the flag girls and boys (8 bits), cameras (8 bits) and cars (16 bits) | first value, then steps of 8 or 16 bits: smallest step + unit * step |
 | 17 (0x6315f0) | rotations of the crowd | x, y, z with 16 bits, w follows from them, its sign is the lowest bit of x |
-| 20 (0x62df90) | translations | 16 bits between smallest value and range |
-| 21 (0x62cb50) | single channels | like 20 |
+| 20 (0x62df90) | translations of people and cameras | 16 bits between smallest value and range |
+| 21 (0x62cb50) | single channels, among them the lens | like 20 |
 
-Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bits, the others with 8 bits as step from the key before. The steps add up (0x63185d, 0x62e257, 0x62cb50). Channels that stand still follow behind with one value. Between two frames the values are blended in a straight line, rotations are brought back to length 1. The program also knows lists of key times and steps of 4 and 16 bits, no clip of the people has them.
+Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bits, the others with 8 bits as step from the key before. The steps add up (0x63185d, 0x62e257, 0x62cb50). Channels that stand still follow behind with one value. Between two frames the values are blended in a straight line, rotations are brought back to length 1. The program also knows lists of key times and steps of 4 bits, no clip of the scenes has them.
 
 **Speed** (0x47b290): 30 frames per second, times the speed of the figure, times 0.5 (0x6cc7dc, set in 0x579750 for a clip with a skeleton). The clips repeat. The original falls back to frame 0 at the end, here the rest is carried over, so a repeat does not depend on the frame rate.
 
@@ -57,6 +78,7 @@ Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bi
 
 ## Open
 
-- The camera of the start scene and the way the cars roll to the line.
+- The length of the countdown. In the original it is (+0x68 - +0x6c) / 30 s, so 2.4 to 4.2 s depending on the scene, a third per digit (0x47ef00). Here every digit takes 0.9 s, because races would change with it.
+- The computer's cars rev their engines in the scene (0x524240, tables at 0x6f81d8). Here they idle.
 - The scenes at the end of a race (lists 10 and 11, origin at the finish line, turned by half a turn).
 - Whether the original adds the height of the ground for each figure: the flag +0x71 of 0x579c00 is 0 in the constructor, so the height of the line counts for all.

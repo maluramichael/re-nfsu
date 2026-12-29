@@ -147,8 +147,8 @@ private:
         std::unique_ptr<Vehicle> vehicle;
         const StartScene::Car* moved = nullptr;  // null: stays on its place
     };
-    std::unique_ptr<StartScene> start_scene_;  // only until the countdown
-    std::vector<SceneCar> scene_cars_;         // per racer while start_scene_ runs, else empty
+    std::unique_ptr<StartScene> start_scene_;        // only until the countdown
+    std::vector<SceneCar> scene_cars_;               // per racer while start_scene_ runs, else empty
     std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
     std::vector<CarDamage> damage_;                  // the same order, only in a drag race

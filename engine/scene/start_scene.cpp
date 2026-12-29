@@ -60,8 +60,8 @@ std::unique_ptr<StartScene> StartScene::create(const Crowd::Parts& parts, const 
     std::unique_ptr<StartScene> scene(new StartScene(*root, place, ground));
     scene->length_ = parts.scene.countdown_frame / kCameraFramesPerSecond;
     for (const CameraCut& cut : parts.scene.cuts)
-        scene->cuts_.push_back({{camera_clip(parts, cut.translation), camera_clip(parts, cut.rotation)},
-                                camera_clip(parts, cut.lens)});
+        scene->cuts_.push_back(
+            {{camera_clip(parts, cut.translation), camera_clip(parts, cut.rotation)}, camera_clip(parts, cut.lens)});
     for (size_t i = 0; i < kMostCars; ++i) {
         const std::string name = "ZPM_Car" + std::to_string(i + 1);
         const AnimationClip* translation = find_clip(parts.clips, string_hash(name + "_t"));
@@ -116,8 +116,7 @@ void StartScene::place_camera(double dt) {
 
     cut.lens.sample(frame, pose_);
     const float focal_length = pose_[kMovedBone * pose_channel::kPerBone + pose_channel::kScale];
-    if (focal_length > kShortestLens)
-        camera_.fov = uint16_t(2 * camera::atan2_16(2 * focal_length, kFilmWidth));
+    if (focal_length > kShortestLens) camera_.fov = uint16_t(2 * camera::atan2_16(2 * focal_length, kFilmWidth));
 }
 
 void StartScene::place_car(RollingCar& car) {

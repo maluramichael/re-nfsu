@@ -19,7 +19,7 @@ public:
     static constexpr size_t kMostCars = 4;
 
     struct Car {
-        Vec3 position;     // on the plane of the start line, the caller puts the car on the ground
+        Vec3 position;  // on the plane of the start line, the caller puts the car on the ground
         float heading = 0;
         float steer = 0;   // of the front wheels, rad
         float rolled = 0;  // metres since the scene began, backwards is negative
@@ -27,8 +27,7 @@ public:
 
     // Null if the scene has no part before the countdown (2338, "DDay start"). Throws if a camera clip is missing.
     // ground has to outlive the scene.
-    static std::unique_ptr<StartScene> create(const Crowd::Parts& parts, const Mat4& place,
-                                              const GroundSource& ground);
+    static std::unique_ptr<StartScene> create(const Crowd::Parts& parts, const Mat4& place, const GroundSource& ground);
 
     void update(double dt);
 
