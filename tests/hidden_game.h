@@ -4,13 +4,22 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
 namespace nfsu::test {
+
+// A busy machine makes the games slow, but not silent. So a wait has no tight limit of its own: it ends when a game
+// writes nothing at all any more. kLongestWait is the backstop, also for -quit of the games.
+constexpr std::chrono::seconds kQuietLimit{60};
+constexpr std::chrono::seconds kLongestWait{600};
 
 // The program in a folder of its own, because it writes its log next to itself. Ends it in the destructor.
 class HiddenGame {
@@ -46,6 +55,13 @@ public:
         return {};
     }
 
+    std::uintmax_t log_size() const {
+        std::error_code missing;
+        const std::uintmax_t size = std::filesystem::file_size(folder_ / "nfsu.log", missing);
+        return missing ? 0 : size;
+    }
+    std::string name() const { return folder_.filename().string(); }
+
 private:
     void start(const std::vector<char*>& argv) {
         pid_ = fork();
@@ -57,5 +73,36 @@ private:
     std::filesystem::path folder_;
     pid_t pid_ = -1;
 };
+
+// Waits until the log of every game has the text, followed by something. `meanwhile` runs between the looks.
+inline bool wait_for_logs(const std::vector<const HiddenGame*>& games, const std::string& text,
+                          const std::function<void()>& meanwhile = {}) {
+    using Clock = std::chrono::steady_clock;
+    struct Grown {
+        std::uintmax_t size = 0;
+        Clock::time_point at;
+    };
+    const Clock::time_point start = Clock::now();
+    std::vector<Grown> grown(games.size(), Grown{0, start});
+    while (Clock::now() - start < kLongestWait) {
+        if (meanwhile) meanwhile();
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        bool all = true;
+        for (size_t i = 0; i < games.size(); ++i) {
+            if (!games[i]->logged(text).empty()) continue;
+            all = false;
+            if (const std::uintmax_t size = games[i]->log_size(); size != grown[i].size) {
+                grown[i] = {size, Clock::now()};
+            } else if (Clock::now() - grown[i].at > kQuietLimit) {
+                std::printf("     %s: nothing new in the log for %d s, still waiting for \"%s\"\n",
+                            games[i]->name().c_str(), int(kQuietLimit.count()), text.c_str());
+                return false;
+            }
+        }
+        if (all) return true;
+    }
+    std::printf("     no \"%s\" after %d s\n", text.c_str(), int(kLongestWait.count()));
+    return false;
+}
 
 }  // namespace nfsu::test

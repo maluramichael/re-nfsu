@@ -3,7 +3,6 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
-#include <thread>
 
 #include "check.h"
 #include "hidden_game.h"
@@ -56,8 +55,9 @@ struct Folder {
 };
 
 std::vector<std::string> arguments(const std::string& game_dir, const std::string& name, const std::string& keys) {
-    return {"-data", game_dir, "-mode",     "menu", "-background", "-mute", "-res",      "640x480",
-            "-quit", "150",    "-net-name", name,   "-keys",       keys,    "-autodrive"};
+    return {"-data",     game_dir, "-mode",   "menu",  "-background",
+            "-mute",     "-res",   "640x480", "-quit", std::to_string(kLongestWait.count()),
+            "-net-name", name,     "-keys",   keys,    "-autodrive"};
 }
 
 std::vector<std::string> operator+(std::vector<std::string> a, const std::vector<std::string>& b) {
@@ -73,7 +73,8 @@ NFSU_TEST_DATA(online_play_lobby_race) {
     const std::string port = std::to_string(20000 + getpid() % 20000);
     // A drag race: Create Game, third mode, down to Start Game. The first tries come too early and say so.
     const std::string create = std::string(kOnline) + "accept,down,down,accept,down," + times(60, "accept");
-    const std::string join = std::string(kOnline) + "down,accept," + times(12, "wait") + "accept";
+    // The player starts once the host has its game, and only gives the list a moment.
+    const std::string join = std::string(kOnline) + "down,accept,wait,accept";
     const auto career = [&](const char* name) { return (folder.path / name).string(); };
     fs::create_directories(folder.path);
     std::string first, second, first_points, second_points;
@@ -81,18 +82,16 @@ NFSU_TEST_DATA(online_play_lobby_race) {
         const HiddenGame a(folder.path / "host", arguments(game_dir, "Boss", create) +
                                                      std::vector<std::string>{"-lobby", lobby.address(), "-net-port",
                                                                               port, "-career", career("a.txt")});
+        const auto serve = [&] { lobby.update(); };
+        check(wait_for_logs({&a}, "Net race: host", serve), "the host has opened its game");
         const HiddenGame b(folder.path / "player",
                            arguments(game_dir, "Guest", join) +
                                std::vector<std::string>{"-lobby", lobby.address(), "-career", career("b.txt")});
-        const auto end = Clock::now() + std::chrono::seconds(140);
-        while ((first_points.empty() || second_points.empty()) && Clock::now() < end) {
-            lobby.update();
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
-            first = a.logged("Net race: result: ");
-            second = b.logged("Net race: result: ");
-            first_points = a.logged("Online reputation: ");
-            second_points = b.logged("Online reputation: ");
-        }
+        wait_for_logs({&a, &b}, "Online reputation: ", serve);
+        first = a.logged("Net race: result: ");
+        second = b.logged("Net race: result: ");
+        first_points = a.logged("Online reputation: ");
+        second_points = b.logged("Online reputation: ");
     }
     std::printf("     host:   %s; %s\n     player: %s; %s\n", first.c_str(), first_points.c_str(), second.c_str(),
                 second_points.c_str());
@@ -111,14 +110,10 @@ NFSU_TEST_DATA(online_play_lan) {
     const std::vector<std::string> line = {"-lobby", "none", "-net-port", port};
     const HiddenGame a(folder.path / "host",
                        arguments(game_dir, "Boss", std::string(kOnline) + "accept,accept") + line);
-    const HiddenGame b(
-        folder.path / "player",
-        arguments(game_dir, "Guest", std::string(kOnline) + "down,accept," + times(8, "wait") + "accept") + line);
-    const auto end = Clock::now() + std::chrono::seconds(60);
-    const std::string both = "Net race: 2 player";
-    while ((a.logged(both).empty() || b.logged(both).empty()) && Clock::now() < end)
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    check(!a.logged(both).empty() && !b.logged(both).empty(), "both see each other in the room");
+    check(wait_for_logs({&a}, "Net race: host"), "the host has opened its game");
+    const HiddenGame b(folder.path / "player",
+                       arguments(game_dir, "Guest", std::string(kOnline) + "down,accept,wait,accept") + line);
+    check(wait_for_logs({&a, &b}, "Net race: 2 player"), "both see each other in the room");
 }
 
 }  // namespace nfsu::test
