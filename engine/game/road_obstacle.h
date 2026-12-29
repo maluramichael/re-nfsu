@@ -74,7 +74,8 @@ struct RoadRacer {
     float front_touch = 0;             // s that something has been touching its front (TouchTimer)
     float rear_touch = 0;
     bool human = false;
-    bool in_race = true;  // false: knocked out, nobody sees it any more
+    bool backing = false;  // an opponent that backs out of a jam or an accident
+    bool in_race = true;   // false: knocked out, nobody sees it any more
 };
 
 }  // namespace nfsu

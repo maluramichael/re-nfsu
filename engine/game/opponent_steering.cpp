@@ -29,6 +29,7 @@ constexpr float kIntegralAll = 3.0f;
 constexpr float kMostIntegral = 0.1047198f;  // rad, 6 degrees (0x77a494, set at 0x689ff0)
 constexpr float kMostSlope = 1.0f;           // rad/s (0x6b73ac)
 constexpr float kMostAngle = 0.7853982f;     // rad, 45 degrees (0x6ccd70)
+constexpr float kWallHitGain = 100.0f;       // full lock for almost any error (0x6ccd64)
 
 // Up to 10 m/s only the heading counts, from 20 m/s on the direction of movement is the second error (0x7060c0).
 constexpr float kMovementFrom = 10.0f, kMovementFull = 20.0f;
@@ -91,9 +92,10 @@ float OpponentSteering::update(const VehicleState& car, Vec3 target, float sign,
     const float slope = std::clamp(heading * heading_.slope() + movement * movement_.slope(), -kMostSlope, kMostSlope);
 
     const float slow = std::clamp(float(car_class_) / kSlowestClass, 0.0f, 1.0f);
-    const float wanted = at_speed(kProportional, speed) * (1.0f + (kProportionalSlowest - 1.0f) * slow) * error +
-                         at_speed(kDerivative, speed) * (1.0f + (kDerivativeSlowest - 1.0f) * slow) * slope +
-                         at_speed(kIntegral, speed) * kIntegralAll * integral;
+    float wanted = at_speed(kProportional, speed) * (1.0f + (kProportionalSlowest - 1.0f) * slow) * error +
+                   at_speed(kDerivative, speed) * (1.0f + (kDerivativeSlowest - 1.0f) * slow) * slope +
+                   at_speed(kIntegral, speed) * kIntegralAll * integral;
+    if (car.just_hit_wall) wanted = kWallHitGain * error;  // 0x45f200
     angle_ = limit_rate(sign * std::clamp(wanted, -kMostAngle, kMostAngle), speed, dt);
     return angle_;
 }

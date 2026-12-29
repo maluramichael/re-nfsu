@@ -17,6 +17,7 @@ struct VehicleState {
     Vec3 velocity;             // m/s
     // Rim speed minus speed of the car along each wheel, m/s (WheelState::slip_speed). Only opponents look at it.
     std::array<float, 4> wheel_slip{};
+    bool just_hit_wall = false;  // Vehicle::just_hit_wall. Only opponents look at it.
 
     float speed() const { return std::sqrt(dot(velocity, velocity)); }
     // Geschwindigkeit entlang forward, negativ beim Rückwärtsfahren.

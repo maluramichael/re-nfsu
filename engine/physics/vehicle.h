@@ -154,6 +154,9 @@ public:
     Vec3 up() const { return body_.axis[2]; }
     bool grounded() const { return wheels_on_ground_ > 0; }
     int wheels_on_ground() const { return wheels_on_ground_; }  // CarState+0x38c
+    // Just hit a wall hard with a front wheel on the ground and the full physics: what a computer driver answers with
+    // full lock (0x45f200).
+    [[nodiscard]] bool just_hit_wall() const;
     int reset_state() const { return reset_state_; }            // car+0x38: 0 normal, 1 impact, 2 contact
 
     int gear() const { return drivetrain_.gear - 1; }  // -1 R, 0 N, 1..n (intern 0 R, 1 N, 2.. wie 0x46d9f0)
@@ -422,6 +425,7 @@ private:
     Steering steering_;
     static constexpr double kNeverHit = -1.0e9;
     double last_collision_time_ = kNeverHit;  // [[car+0x3c]+0x14c], time of the last body contact
+    WallHit wall_hit_;
     bool human_driver_ = false;
     bool stability_control_ = true;
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang

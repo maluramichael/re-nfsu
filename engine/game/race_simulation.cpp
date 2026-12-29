@@ -334,6 +334,7 @@ VehicleState RaceSimulation::state_of(size_t i) const {
     s.forward = v.forward();
     s.velocity = v.velocity();
     for (int w = 0; w < 4; ++w) s.wheel_slip[size_t(w)] = v.wheel(w).slip_speed;
+    s.just_hit_wall = v.just_hit_wall();
     return s;
 }
 
@@ -443,6 +444,16 @@ float full_braking(const CarInfo& car, float speed) {
 
 }  // namespace
 
+bool RaceSimulation::backs_out(size_t i) const {
+    constexpr float kBackingSpeed = 2.0f;  // m/s (0x6ccc00)
+    const AiDriver* ai = racers_[i].ai.get();
+    if (!ai || human(i)) return false;
+    const OpponentAction action = ai->action();
+    const Vehicle& v = *racers_[i].vehicle;
+    return (action == OpponentAction::GetUnstuck || action == OpponentAction::Accident) && v.speed() >= kBackingSpeed &&
+           dot(v.velocity(), v.forward()) < 0;
+}
+
 // What the opponents see of each other and of the player (AiDriver::set_rivals), one entry per racer.
 void RaceSimulation::update_rivals() {
     const std::vector<RoadRacer> before = std::exchange(rivals_, std::vector<RoadRacer>(racers_.size()));
@@ -466,6 +477,7 @@ void RaceSimulation::update_rivals() {
         r.half_width = v.info().dimensions.y * 0.5f;
         r.position = v.position();
         r.human = human(i);
+        r.backing = backs_out(i);
     }
 }
 

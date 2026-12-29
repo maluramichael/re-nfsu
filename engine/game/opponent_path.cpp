@@ -45,6 +45,27 @@ float toward(float from, float to, float step) {
     return from + std::clamp(to - from, -step, step);
 }
 
+// 0x459980: the same number of points at equal distances along the old line, the ends stay where they are.
+std::vector<Vec3> evenly_spaced(const std::vector<Vec3>& points) {
+    if (points.size() < 3) return points;
+    std::vector<float> at{0.0f};
+    for (size_t i = 1; i < points.size(); ++i) {
+        const Vec3 way = points[i] - points[i - 1];
+        at.push_back(at.back() + std::sqrt(dot(way, way)));
+    }
+    std::vector<Vec3> out{points.front()};
+    size_t next = 1;
+    for (size_t i = 1; i + 1 < points.size(); ++i) {
+        const float wanted = at.back() * float(i) / float(points.size() - 1);
+        while (next + 1 < points.size() && at[next] < wanted) ++next;
+        const float length = at[next] - at[next - 1];
+        const float share = length > 0 ? (wanted - at[next - 1]) / length : 0.0f;
+        out.push_back(points[next - 1] + (points[next] - points[next - 1]) * share);
+    }
+    out.push_back(points.back());
+    return out;
+}
+
 }  // namespace
 
 bool BranchChooser::take(size_t index, const RoadLink& link, double race_seconds) {
@@ -245,14 +266,18 @@ void OpponentPath::update(const Motion& car) {
 }
 
 Vec3 OpponentPath::ahead(Vec3 car, float distance) const {
+    std::vector<Vec3> points;
+    points.reserve(steps_.size());
+    for (const Step& s : steps_) points.push_back(s.point);
+    points = evenly_spaced(points);  // the driver steers on its own copy of the path
     Vec3 from = car;
     float left = distance;
-    for (size_t i = 0; i < steps_.size(); ++i) {
-        const Vec3 way = steps_[i].point - from;
+    for (size_t i = 0; i < points.size(); ++i) {
+        const Vec3 way = points[i] - from;
         const float length = flat_length(way);
-        if (length > 0 && (length >= left || i + 1 == steps_.size())) return from + way * (left / length);
+        if (length > 0 && (length >= left || i + 1 == points.size())) return from + way * (left / length);
         left -= length;
-        from = steps_[i].point;
+        from = points[i];
     }
     return from;
 }

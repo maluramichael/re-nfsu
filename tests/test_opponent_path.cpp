@@ -6,12 +6,16 @@
 #include <string>
 #include <vector>
 
+#include "assets/chunk.h"
 #include "assets/road_network.h"
+#include "core/file.h"
 #include "check.h"
 #include "fpu24.h"
 #include "game/opponent_path.h"
 #include "game/opponent_steering.h"
 #include "game/race_simulation.h"
+#include "physics/car_info.h"
+#include "physics/vehicle.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -94,6 +98,8 @@ int taken(BranchKind kind, float chance, double seconds) {
     return yes;
 }
 
+constexpr bool kInGear = true;
+
 }  // namespace
 
 NFSU_TEST(opponent_path_points_of_the_line) {
@@ -114,6 +120,21 @@ NFSU_TEST(opponent_path_points_of_the_line) {
     OpponentPath outside(roads, route, kCar, BranchChooser(0, 1));
     outside.update({{1, 9, 0}, {20, 0, 0}, 0});
     check(same(outside.lateral_at(10), -6), "never closer to the edge than half a car");
+}
+
+NFSU_TEST(opponent_path_points_are_even) {
+    const TrackData track = straight();
+    const Route route(track, kReverse);
+    RoadNetwork roads = fork(BranchKind::Never);
+    RoadNode& bend = roads.sections[0].nodes[3];
+    bend.position.x = 34;  // 14 m from the node before, 6 m to the one after
+    bend.line_offset[kLine] = 7;
+    OpponentPath path(roads, route, kCar, BranchChooser(0, 1));
+    const Vec3 car{1, -3, 0};
+    path.update({car, {20, 0, 0}, 0});
+    float lowest = 0;
+    for (int i = 10; i < 600; ++i) lowest = std::min(lowest, path.ahead(car, 0.1f * float(i)).y);
+    check(lowest > -6.5f && lowest < -4.0f, "0x459980: the points at equal distances cut the bend at y = -7");
 }
 
 NFSU_TEST(opponent_path_over_a_branch) {
@@ -192,6 +213,9 @@ NFSU_TEST(opponent_steering_controller) {
     check(std::fabs(settled(3, target) - 0.1f * (1.2f * 0.13975f + 3 * 0.27275f * 5 / 30)) < 0.0002f, "class 3");
     check(same(settled(0, {100, 0, 0}), 0) && settled(0, {target.x, -target.y, 0}) < 0, "straight on, right");
     check(same(settled(0, target, -1), -settled(0, target)), "mirrored for a car that rolls backwards");
+    car.just_hit_wall = true;
+    check(same(settled(0, target), 0.7853982f) && same(settled(0, {100, 0, 0}), 0), "0x45f200: full lock off a wall");
+    car.just_hit_wall = false;
 
     OpponentSteering s(0);
     car.velocity = {80, 0, 0};
@@ -229,4 +253,42 @@ NFSU_TEST_DATA(opponent_path_in_a_race) {
     std::snprintf(text, sizeof(text), "%.2f m beside the line on average, %d of %d more than 5 m", sum / checked, off,
                   checked);
     check(checked > 100 && sum / checked < 1.5 && off * 20 < checked, text);
+}
+
+NFSU_TEST_DATA(opponent_wall_hit) {
+    // What a computer driver answers with full lock (0x45f200): a wall hit not older than 0.2 s whose impulses add up to
+    // more than 10, until 0.3 s without one. Only with the full physics.
+    const FlatGround ground;
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const CarInfo& rx7 = find_car_info(infos, "RX7");
+    const auto hit = [](Vehicle& v, float speed) {
+        v.glide({0, 0, 0}, 0, speed, kInGear);
+        v.step({}, 1.0f / 60.0f);
+        return v.resolve_contact({-1, 0, 0}, 0.01f);
+    };
+    Vehicle v(rx7, ground);
+    const float soft = hit(v, 3.0f);
+    check(soft > 0 && soft < 10 && !v.just_hit_wall(), "soft hit, impulse " + std::to_string(soft));
+    const float hard = hit(v, 20.0f);
+    check(hard > 10 && v.just_hit_wall(), "hard hit, impulse " + std::to_string(hard));
+    for (int i = 0; i < 11; ++i) v.step({}, 1.0f / 60.0f);
+    check(v.just_hit_wall(), "still after 0.18 s");
+    for (int i = 0; i < 3; ++i) v.step({}, 1.0f / 60.0f);
+    check(!v.just_hit_wall(), "over after 0.23 s");
+
+    Vehicle twice(rx7, ground);
+    twice.glide({0, 0, 0}, 0, 4.0f, kInGear);
+    twice.step({}, 1.0f / 60.0f);
+    const float first = twice.resolve_contact({-1, 0, 0}, 0.01f);
+    const bool once = twice.just_hit_wall();
+    VehicleMotion again = twice.motion();
+    again.velocity = {4.0f, 0, 0};
+    twice.set_motion(again);
+    const float second = twice.resolve_contact({-1, 0, 0}, 0.01f);
+    check(!once && first + second > 10 && twice.just_hit_wall(), std::to_string(first) + " and " + std::to_string(second) + " add up");
+
+    Vehicle simple(rx7, ground);
+    hit(simple, 20.0f);
+    simple.set_mover(Mover::Mellow);
+    check(!simple.just_hit_wall(), "the simple physics knows no full lock");
 }

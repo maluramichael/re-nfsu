@@ -166,18 +166,21 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6979), rebuilt in `game/road_wa
 
 **Steering** (0x45fb30, 0x45e970)
 
+- The driver steers on its own copy of the path. It has the same number of points, set at equal distances along the old line (0x459980, called by 0x45faf0). So its chords cut where the nodes are uneven. Fewer than three points stay as they are.
 - The driver aims at a point on the path, measured from the car: 7.2 m ahead at a stand, 22.5 m at 53 m/s and 50.3 m at 160 m/s (0x70049c, times 0.9).
 - There are two errors: the angle from the direction the car points in, and the one from the direction it moves in. The second one counts from 10 m/s on, fully from 20 m/s (0x7060c0). The first has a share of 0.3 as long as the two are less than 10 degrees apart, and all of it from 30 degrees on (0x7060a8). So a sliding car is steered by where it points.
 - The error, its mean and its slope over five frames give the angle of the wheels. The gains depend on the speed (0x7003fc, 0x700424, 0x700474), the ones for the error and the slope also on the class (up to 1.2 and 2 times for class 3). At most 45 degrees.
 - The angle changes by a limited step per frame, less at speed, and twice as fast back towards the middle (0x7005f8).
 - The result is the angle of the wheels itself (0x4603d0). The limits for the player's steering do not apply.
+- Right after a hard hit against a wall the angle is 100 times the error instead, so full lock towards the point (0x45f200 to 0x45f2af). It needs all of this: the full physics (car+0x28 = 1, so an opponent only in the 5 s after the player hit it), a front wheel on the ground, a track polygon with |normal z| below 0.1, a last impulse less than 0.2 s ago (0x6b7494) and more than 10 t m/s of impulses in that contact (0x6b7498). The impulses of a contact add up (0x465830) until none came for 0.3 s (0x420aa5).
 
 **In the engine**
 
 - Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep their own line and steering, alone on the track they drive bit for bit as before.
 - Where the road network gives no way on, the opponent uses the line of `AiDriver` again. A car that is reset is still put on that line.
 - Own rule: evading traffic shifts the point ahead sideways. Passing, blocking and drafting shift the path, see the next section. The rule that takes the foot off the throttle at full lock does not apply on the road network.
-- Not rebuilt: spacing the points evenly (0x459980) and full lock for 0.2 s after a hard hit against a wall.
+- Own simplification: one sum of impulses for all walls of a car, the original has one for each polygon.
+- Not rebuilt: with both front wheels in the air the original turns the wheels the way the car moves, at most 5 degrees (0x45f2b4).
 - A byte in the link (+0xf, read at 0x4628b2) closes a branch. It is 0 in every link of the 16 race tracks and of the 14 drift and drag tracks, so our reader leaves it out (NFS-7020).
 
 Measured before and after as above, on macOS. Only the three opponents count, so the numbers do not compare with the table above, which was measured in another way:
@@ -190,7 +193,7 @@ Measured before and after as above, on macOS. Only the three opponents count, so
 
 Both sides were measured before the new landing of street props (NFS-6993). With it the opponents take 135.7, 135.6 and 136.3 s, with 3, 3 and 1 resets.
 
-Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `opponent_path_never_leads_back`, `opponent_branches_of_the_skill`, `opponent_steering_controller`, `opponent_path_in_a_race`.
+Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `opponent_path_never_leads_back`, `opponent_branches_of_the_skill`, `opponent_steering_controller`, `opponent_path_in_a_race`, `opponent_path_points_are_even`, `opponent_wall_hit`.
 
 ## Actions of the opponents
 
@@ -229,6 +232,7 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - It is asked before all others and replaces everything up to rank 300 except itself. So class 2 does not stop blocking for it.
 - It counts every car in the list of neighbours: racers, the player, traffic, also oncoming. The list (0x57a910) reaches as far as the car gets in 3 s, at least 50 m (0x462390).
 - It starts when the way the driver follows now touches another car within 2 s (0x457590, 0x7006ec). Both cars are boxes on their ways, traffic counts 1.3 times as large (0x6b7554). The earliest contact is the threat.
+- An opponent that backs at 2 m/s or more in GetUnstuck or Accident counts 1.3 times as large as well (0x6b7548, 0x4579a6 to 0x457add), and its way goes straight on along its movement (0x456ce0). The original does the same for the searching car itself; that has no effect, because neither action searches for contacts.
 - It also starts while the driver is still in the lane beside a car that is not behind it yet, when (gap / difference of the speeds + 0.3 s) is at most 4 s (0x6cc7b4, 0x6b760c, 0x7006ec). The difference is the other speed minus the own one, so a slower car ahead gives a negative time and always counts. At the same speed the other car has to be closer than 10 m (0x6cca94).
 - Then the driver has to notice it: a random number in every frame against field +0xc of the skill record (0x77a004). If it does not, that car is ignored for 1 s (0x462740, 0x6b734c).
 - The planner (0x45b150) keeps the way of now if that is clear, then tries the line. After that it tries the left and the right of every car ahead, the farthest first. If both sides of an oncoming car are taken, it tries the open side with 4 m more room (0x6b74f8).
@@ -329,7 +333,7 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - Crossing traffic is rare in our street races: with the highest traffic, in 4 of 288 races an opponent had to react to it.
 - Own simplification: there is one timer for each end of the car instead of one for each body that touches it (`game/touch_timer.h`). A touch goes on when another body takes over.
 - An opponent without a road under its path and the player's car with `-autodrive` keep the own rule for backing out in `AiDriver::back_out`.
-- Not rebuilt: the larger box of a reversing car (0x6b7548), the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
+- Not rebuilt: the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
 
 Measured on macOS as above, 32 races each, only the three opponents count:
 

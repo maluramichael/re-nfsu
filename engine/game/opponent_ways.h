@@ -47,7 +47,8 @@ struct Neighbour {
     float half_length = 2.3f;
     bool human = false;
     bool traffic = false;
-    float side_speed = 0;      // m/s to the right across the road, only of traffic
+    bool backing = false;      // an opponent that backs out: it counts as larger (0x4579a6)
+    float side_speed = 0;      // m/s to the right across the road, only of traffic and of a backing car
     bool other_level = false;  // on a bridge above or a road below
     bool touches = false;      // a racer that hit the opponent in the last step
     // Only of traffic out of a side street: m ahead to the far edge of that street.

@@ -159,6 +159,12 @@ bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, Wal
 // contact point.
 // 0x44ecd0 with the axes of 0x464f20: ahead is where the car moves to, or where it points when it hardly moves. At the
 // outer edges a touch counts for the side.
+bool Vehicle::just_hit_wall() const {
+    const bool front_down =
+        std::any_of(w_.begin(), w_.end(), [](const Wheel& w) { return w.axle == 0 && w.in_contact; });
+    return mover_ == Mover::Full && front_down && wall_hit_.hard(ticks());
+}
+
 void Vehicle::note_end_touch(Vec3 r) {
     constexpr float kHardlyMoves = 1.0f;  // m/s (0x6cc7bc)
     constexpr float kEndShare = 0.95f;    // of the width (0x6b75fc)
@@ -208,6 +214,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
         contact.prop_surface = other.prop_surface;
         contact.with_car = other.train;
         contacts_.add(contact);
+        if (other.upright_wall) wall_hit_.add(j, ticks());
         // 0x4663d0: a train crashes a car from the same impulse on as another car, in every kind of race.
         if (other.train && j >= kCrashImpulse && reset_state_ == 0) {
             reset_state_ = 1;

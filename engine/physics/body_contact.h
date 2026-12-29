@@ -31,6 +31,27 @@ struct BodyHit {
     float impulse = 0;  // after the limit for light cars
 };
 
+// The contact of a car with a wall as the original keeps it, in ticks of 1/4000 s: the impulses add up (0x465830) until
+// none came for 0.3 s (0x420aa5). Own simplification: one for all walls, the original has one for each polygon.
+class WallHit {
+public:
+    void add(float impulse, int64_t now) {
+        if (now - last_ >= kGap) sum_ = 0;
+        sum_ += impulse;
+        last_ = now;
+    }
+    // 0x45f264 to 0x45f295: the last impulse is new, and all of them together are a hard hit.
+    [[nodiscard]] bool hard(int64_t now) const { return sum_ > kHard && now - last_ < kNew; }
+
+private:
+    static constexpr int64_t kGap = 1200;  // 0.3 s (0x7000d8)
+    static constexpr int64_t kNew = 800;   // 0.2 s (0x6b7494)
+    static constexpr float kHard = 10.0f;  // t m/s (0x6b7498)
+
+    float sum_ = 0;
+    int64_t last_ = 0;
+};
+
 // Which ends of a car something touched.
 struct EndTouches {
     bool front = false;

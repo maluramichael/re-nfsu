@@ -466,6 +466,7 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
     collision_contacts_ = 0;
     reset_timer_ = 0;
     last_collision_time_ = kNeverHit;
+    wall_hit_ = {};
     boost_start_ = 0;  // die Motorhitze bleibt über ein Zurücksetzen erhalten (im Spiel offen)
     heat_.clock = time_;
     pulse_ = LaunchPulse{};

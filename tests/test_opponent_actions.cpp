@@ -227,6 +227,19 @@ NFSU_TEST(opponent_pass_ends) {
     check(s.actions.action() == OpponentAction::Drive, "after 5 s");
 }
 
+NFSU_TEST(opponent_box_of_a_backing_car) {
+    // 0x4579a6: the opponent that backs out counts 1.3 times as large. The two boxes are 2 m wide together, 2.3 m grown.
+    Scene s;
+    s.others = {car_at(20, -5, 2.15f)};
+    const std::vector<float> line(s.nodes.size(), 0.0f);
+    const auto contact = [&] {
+        return first_contact({kLate, kStep, s.own, s.others, s.nodes}, line, std::nullopt).has_value();
+    };
+    check(!contact(), "2.15 m beside the way: past it");
+    s.others[0].backing = true;
+    check(contact(), "backing: it reaches into the way");
+}
+
 NFSU_TEST(opponent_avoid_starts) {
     const auto avoids = [](const Neighbour& other, float attention = 1.0f) {
         Scene s;

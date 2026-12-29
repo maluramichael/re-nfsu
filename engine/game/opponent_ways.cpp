@@ -28,7 +28,7 @@ constexpr int kSameStep = 1;             // contacts this close count as at the 
 constexpr float kWider = 4.0f;           // m further out round an oncoming car (0x6b74f8)
 constexpr float kReachSeconds = 3.0f;    // cars so far ahead count (0x462390, 0x7006f0)
 constexpr float kReachMinimum = 50.0f;   // m (0x700680)
-constexpr float kTrafficGrown = 1.3f;    // traffic counts as so much larger (0x6b7554)
+constexpr float kGrown = 1.3f;           // traffic and a backing car count as so much larger (0x6b7554, 0x6b7548)
 constexpr float kNearHuman = 0.5f;       // m: the player is out of the way this much earlier (0x6b7560)
 
 float toward(float from, float to, float step) {
@@ -153,7 +153,7 @@ std::optional<Contact> first_contact(const ActionInput& in, const std::vector<fl
     int until = kPlanSteps + 1;
     for (const Neighbour& n : in.others) {
         if (!in_the_way(in.own, n) || n.id == claimed) continue;
-        const float grown = n.traffic ? kTrafficGrown : 1.0f;
+        const float grown = n.traffic || n.backing ? kGrown : 1.0f;
         const float length = in.own.half_length + n.half_length * grown;
         const float width = in.own.half_width + n.half_width * grown;
         for (int i = 0; i < until; ++i) {

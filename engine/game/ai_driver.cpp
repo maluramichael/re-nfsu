@@ -344,6 +344,11 @@ std::vector<Neighbour> AiDriver::neighbours(const RouteSample& here, float speed
         n.half_width = r.half_width;
         n.half_length = r.half_length;
         n.human = r.human;
+        if (r.backing) {  // its way goes straight on along its movement (0x456ce0)
+            n.backing = true;
+            n.side_speed = r.across;
+            n.accel = 0;
+        }
         n.other_level = std::fabs(r.position.z - height) > kSameLevel;
         n.touches = std::find(touches.begin(), touches.end(), i) != touches.end();
         out.push_back(n);
