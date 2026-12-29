@@ -353,6 +353,21 @@ Opponents follow the same rules with these differences: load is 0 or 100, with h
 
 Tests (`tests/test_engine_sound.cpp`): `audio_engine_patch_curves` (volume and pitch over engine speed and load in all 32 banks), `audio_engine_patch_values` (curve ends of C0U0, fade-in), `audio_engine_patch_damaged`, `audio_engine_shift`, `audio_engine_volume`, `audio_engine_distance`, `audio_engine_run_up` (24 s through the gears, writes `audio/engine_run_up.wav` next to the test program's folder), `audio_engine_opponents`.
 
+## Revs before the start
+
+NFS-6964. `StartRevs` (`engine/audio/start_revs.*`), one per computer car, laid over the engine state in `RaceSession::rev_engines`. Only the sound changes, the cars and the simulation idle on. Races between games have none.
+
+What the original does (Speed.exe 1.4 US, 0x524240, only in the class of the computer's cars):
+
+- It runs in the start scene and in the countdown. Engine speed and load follow one of two recorded swells, drawn at random each time.
+- A swell lasts 4 or 6 s and has two or three blips. The needle goes from idle almost to the limit in well under a second, falls about half as fast or slower, is caught between a third and two thirds, rises again and in the end falls to idle. The load is near full while it rises and about a quarter while it falls.
+- Between two swells the car idles for 0.5 to 1.8 s, later in the wait down to a third of that.
+- One second before GO speed and load are led back to those of the car, by 300 of 10000 and 10 of 100 per frame.
+
+Here the swells are not copied. Each is drawn anew: two or three blips, one of them to the top, the heights and the valleys at random within the limits in `start_revs.cpp`. Own rule: the first swell begins after a random part of a pause, in the original all cars begin in the same frame. The 60 frames per second behind the last step are a guess.
+
+Tests: `audio_start_revs`, `audio_start_revs_heard` (`tests/test_start_revs.cpp`).
+
 ## Road, turbo, exhaust, traffic
 
 NFS-6433. Addresses are from Speed.exe 1.4 (US). All of it goes the same way as the driving sounds: `fill_sound_scene` in `app/race_sound_input.cpp` -> `RaceSounds::update` -> `SfxPlayer`. The random numbers are the sounds' own (`audio/sound_random.h`), a race runs bit for bit the same with and without them.

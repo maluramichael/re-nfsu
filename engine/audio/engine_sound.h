@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,11 +21,12 @@ namespace nfsu::audio {
 
 // State of the car in this frame.
 struct EngineDrive {
-    float rpm = 0;       // 0..10000, share of the highest engine speed
-    float torque = 0;    // 0..100, share of the largest torque
-    float throttle = 0;  // 0..1
-    int gear = 1;        // 0 reverse, 1 neutral, 2 first gear ...
-    float ratio = 1;     // of the gear, without sign
+    float rpm = 0;                             // 0..10000, share of the highest engine speed
+    float torque = 0;                          // 0..100, share of the largest torque
+    float throttle = 0;                        // 0..1
+    int gear = 1;                              // 0 reverse, 1 neutral, 2 first gear ...
+    float ratio = 1;                           // of the gear, without sign
+    std::optional<float> load = std::nullopt;  // 0..100, given instead of taken from the throttle (start_revs.h)
 };
 
 // What goes into the patches.

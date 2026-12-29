@@ -64,6 +64,19 @@ void RaceSession::end_start_scene() {
     update_hud(0);
 }
 
+// 0x524240: through the scene and the countdown, whether the scene plays or not.
+void RaceSession::rev_engines(float dt) {
+    if (start_revs_.empty()) return;
+    constexpr float kDigits = 3;
+    float until_go = kDigits * sim_->race().config().countdown_step;
+    until_go += float(start_scene_ ? start_scene_->length() - start_scene_->seconds() : countdown_begin_ - clock_);
+    for (size_t i = 0; i < start_revs_.size(); ++i) {
+        audio::EngineDrive& drive = engines_.cars[players_ + i].drive;
+        drive = start_revs_[i].update(drive, until_go, dt);
+    }
+    if (until_go <= 0) start_revs_.clear();
+}
+
 const Vehicle& RaceSession::shown_vehicle(size_t racer) const {
     return scene_cars_.empty() ? *sim_->racer(racer).vehicle : *scene_cars_[racer].vehicle;
 }

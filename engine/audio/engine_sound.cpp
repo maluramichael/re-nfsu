@@ -179,6 +179,11 @@ void EngineSound::advance_shift(const EngineDrive& in) {
 
 // Normally the mean of ten frames, during a shift the glide (0x527080, opponents 0x523b30).
 void EngineSound::update_load(const EngineDrive& in) {
+    if (in.load) {
+        tone_.load = *in.load;
+        fill_load(tone_.load);
+        return;
+    }
     if (shift_ == Shift::None || shift_ == Shift::DownJoin) {
         const float now = opponent_ ? (on_throttle_ ? 100.0f : 0.0f) : std::clamp(in.throttle, 0.0f, 1.0f) * 100.0f;
         loads_[load_next_] = now;

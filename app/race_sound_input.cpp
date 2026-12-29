@@ -105,6 +105,7 @@ void fill_engine_frame(audio::EngineFrame& frame, const RaceSimulation& sim, con
         const auto& ratios = v.info().transmission.ratios;
         audio::EngineCarState& car = frame.cars[i];
         const float most = *std::max_element(e.torque.begin(), e.torque.end());
+        car.drive = {};
         car.drive.rpm = std::clamp(v.rpm() / (std::max)(1.0f, e.max_rpm), 0.0f, 1.0f) * 10000.0f;
         car.drive.torque = most > 0 ? std::clamp(v.engine_output() / most, 0.0f, 1.0f) * 100.0f : 0.0f;
         car.drive.throttle = std::clamp(r.last_controls.throttle, 0.0f, 1.0f);

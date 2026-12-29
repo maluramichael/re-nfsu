@@ -16,6 +16,7 @@
 
 #include "audio/engine_sound.h"
 #include "audio/race_sounds.h"
+#include "audio/start_revs.h"
 #include "frontend/menu_input.h"
 #include "frontend/pause_menu.h"
 #include "fx/race_effects.h"
@@ -113,7 +114,8 @@ private:
     bool split_picture() const { return split() && !start_scene_; }
     void collect_fx_cars();
     void play_sounds(const std::vector<BodyContact>& contacts, float dt);
-    void add_input_sources();  // Tastatur und Joystick mit der Belegung aus den Einstellungen
+    void rev_engines(float dt);  // of the computer's cars until GO, race_start_scene.cpp
+    void add_input_sources();    // Tastatur und Joystick mit der Belegung aus den Einstellungen
     void pause();
     void resume();
     void update_pause(float dt);
@@ -149,6 +151,7 @@ private:
     };
     std::unique_ptr<StartScene> start_scene_;        // only until the countdown
     std::vector<SceneCar> scene_cars_;               // per racer while start_scene_ runs, else empty
+    std::vector<audio::StartRevs> start_revs_;       // until GO, for the racers after the players
     std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
     std::vector<CarDamage> damage_;                  // the same order, only in a drag race

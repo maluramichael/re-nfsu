@@ -201,6 +201,10 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     else if (!start_scene_)
         countdown_begin_ = clock_;  // RaceSimulation starts the countdown in its constructor
 
+    constexpr uint32_t kSeedStep = 0x9e3779b9;  // far apart, neighbouring seeds begin alike
+    for (size_t k = players_; !ctx.net && k < sim_->racer_count(); ++k)
+        start_revs_.emplace_back(setup.seed + uint32_t(k) * kSeedStep);
+
     add_input_sources();
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
     RaceSoundSetup sounds;
@@ -661,6 +665,7 @@ void RaceSession::play_sounds(const std::vector<BodyContact>& contacts, float dt
         engines_.cars[k].position = shown_vehicle(k).position();
         engines_.cars[k].forward = shown_vehicle(k).forward();
     }
+    rev_engines(dt);
     fill_sound_scene(sound_, *sim_, engines_, large_traffic_);
     if (!split()) fill_tunnel(sound_, engines_, sim_->track().zones);  // no tunnel sounds with two players (0x52b2d0)
     sound_.special_camera = views_[0].chase->special_mode() != 0;
