@@ -100,6 +100,69 @@ std::set<std::string> drivable_cars(const std::string& game_dir) {
     return out;
 }
 
+// One combination of track, direction and race type that the career asks for, and the first stage that has it.
+struct StageKind {
+    const CareerEvent* event;
+    int stage;
+    std::string name;
+};
+
+// Sorted by race type first: mode 4 takes 10 to 20 times as long as the others, so every n-th kind spreads it evenly.
+// The kinds point into data.
+std::vector<StageKind> stage_kinds(const CareerData& data) {
+    std::map<std::tuple<int, int, int>, StageKind> kinds;
+    for (const CareerEvent& e : data.events)
+        for (size_t s = 0; s < e.stages.size(); ++s) {
+            const int track = int(e.stages[s].track), reverse = int(e.stages[s].reverse), mode = int(e.mode);
+            const std::string name = std::to_string(track) + (reverse ? "r" : "") + "/mode " + std::to_string(mode) +
+                                     " (event " + std::to_string(e.id) + ")";
+            kinds.emplace(std::make_tuple(mode, track, reverse), StageKind{&e, int(s), name});
+        }
+    std::vector<StageKind> out;
+    for (const auto& [key, kind] : kinds) out.push_back(kind);
+    return out;
+}
+
+// Drives the first 15 s of the stage: the race loads, the race AI gets the player's car off the start and there is a
+// result row for every entrant.
+bool stage_drives_off(const std::string& game_dir, const CareerData& data, const StageKind& kind) {
+    CareerRun run(*kind.event, 1, career_entrants(*kind.event, data.start_car, data.presets));
+    for (int s = 0; s < kind.stage; ++s) {
+        run.record_stage(rows_with_player_at(run, 1));
+        run.advance();
+    }
+    RaceSetup setup = career_race_setup(run, {});
+    setup.autodrive = true;
+    RaceSimulation sim(game_dir, setup);
+    const float start = sim.race().racer(0).progress;
+    for (int i = 0; i < 60 * 15; ++i) sim.update(RaceSimulation::kStep);
+    return sim.race().racer(0).progress > start && career_stage_rows(sim, run).size() == run.entrants().size();
+}
+
+// One case for all kinds would set the length of the whole parallel run (tools/test.py), so
+// career_all_stages_drive_1 to _5 take every fifth kind each. Driving to the finish takes too long for the tests, the
+// autopilot does that (tools/autopilot.py).
+constexpr size_t kStageParts = 5;
+
+void drive_stage_kinds(const std::string& game_dir, size_t part) {
+    const Fpu24 fpu;
+    const CareerData data = load_data(game_dir);
+    const std::vector<StageKind> kinds = stage_kinds(data);
+    int driven = 0;
+    std::string broken;
+    for (size_t i = part - 1; i < kinds.size(); i += kStageParts) {
+        try {
+            if (!stage_drives_off(game_dir, data, kinds[i])) broken += " " + kinds[i].name;
+            ++driven;
+        } catch (const std::exception& ex) {
+            broken += " " + kinds[i].name + ": " + ex.what();
+        }
+    }
+    check(broken.empty(), "part " + std::to_string(part) + " of " + std::to_string(kStageParts) + ": " +
+                              std::to_string(driven) + " of " + std::to_string(kinds.size()) +
+                              " kinds of stage load and drive off" + broken);
+}
+
 }  // namespace
 
 NFSU_TEST_DATA(career_playthrough) {
@@ -168,43 +231,20 @@ NFSU_TEST_DATA(career_playthrough_with_losses) {
           "verlorenes Junkman-Event: 7 wieder offen, 8 wartet");
 }
 
-// Jede Kombination aus Strecke, Richtung und Rennart, die die Karriere verlangt, einmal anfahren: Das Rennen lädt,
-// die Renn-KI bringt das Spielerauto vom Start weg, die Ergebniszeilen sind vollständig. Bis ins Ziel fährt der
-// Autopilot (tools/autopilot.py), für alle Kombinationen dauert das zu lange für die Tests.
-NFSU_TEST_DATA(career_all_stages_drive) {
-    const Fpu24 fpu;
-    const CareerData data = load_data(game_dir);
-    std::map<std::tuple<int, int, int>, std::pair<const CareerEvent*, int>> combos;
-    for (const CareerEvent& e : data.events)
-        for (size_t s = 0; s < e.stages.size(); ++s)
-            combos.emplace(std::make_tuple(int(e.stages[s].track), int(e.stages[s].reverse), int(e.mode)),
-                           std::make_pair(&e, int(s)));
-    int driven = 0;
-    std::string broken;
-    for (const auto& [key, at] : combos) {
-        const auto& [track, reverse, mode] = key;
-        const std::string name = std::to_string(track) + (reverse ? "r" : "") + "/Art " + std::to_string(mode) +
-                                 " (Event " + std::to_string(at.first->id) + ")";
-        try {
-            CareerRun run(*at.first, 1, career_entrants(*at.first, data.start_car, data.presets));
-            for (int s = 0; s < at.second; ++s) {
-                run.record_stage(rows_with_player_at(run, 1));
-                run.advance();
-            }
-            RaceSetup setup = career_race_setup(run, {});
-            setup.autodrive = true;
-            RaceSimulation sim(game_dir, setup);
-            const float start = sim.race().racer(0).progress;
-            for (int i = 0; i < 60 * 15; ++i) sim.update(RaceSimulation::kStep);
-            const std::vector<StageRow> rows = career_stage_rows(sim, run);
-            if (sim.race().racer(0).progress <= start || rows.size() != run.entrants().size()) broken += " " + name;
-            ++driven;
-        } catch (const std::exception& ex) {
-            broken += " " + name + ": " + ex.what();
-        }
-    }
-    check(broken.empty(), std::to_string(driven) + " von " + std::to_string(combos.size()) +
-                              " Etappenarten laden und fahren an" + broken);
+NFSU_TEST_DATA(career_all_stages_drive_1) {
+    drive_stage_kinds(game_dir, 1);
+}
+NFSU_TEST_DATA(career_all_stages_drive_2) {
+    drive_stage_kinds(game_dir, 2);
+}
+NFSU_TEST_DATA(career_all_stages_drive_3) {
+    drive_stage_kinds(game_dir, 3);
+}
+NFSU_TEST_DATA(career_all_stages_drive_4) {
+    drive_stage_kinds(game_dir, 4);
+}
+NFSU_TEST_DATA(career_all_stages_drive_5) {
+    drive_stage_kinds(game_dir, 5);
 }
 
 // Reihenfolge und Käufe von Career::next_event.

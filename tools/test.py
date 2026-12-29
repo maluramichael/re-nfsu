@@ -31,7 +31,8 @@ EXE = REPO / {"win32": ".local/bin/nfsu_test.exe", "darwin": ".local/build-mac/t
 RESULTS = REPO / ".local/bin/test-results.json"
 TIMES = REPO / ".local/test-times.json"
 # Longest first, as long as TIMES does not know them.
-SLOWEST = ("career_all_stages_drive", "online_play_lobby_race", "net_race_two_programs", "race_ai_finish_all_tracks")
+SLOWEST = ("online_play_lobby_race", "net_race_two_programs", "race_ai_finish_all_tracks",
+           *(f"career_all_stages_drive_{part}" for part in range(1, 6)))
 NETWORK = re.compile(r"net_|online_|lobby|(.*_)?lan_")  # may share network ports: one after another
 TIMEOUT_S = 1800  # what the test program takes without NFSU_TEST_TIMEOUT_S
 GRACE_S = 60  # the test program ends itself, this is for one that cannot even do that
