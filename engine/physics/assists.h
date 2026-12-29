@@ -16,8 +16,9 @@ struct SteerAssistFrame {
     int wheels_on_ground = 0;
 };
 
-// 0x42a860, every race car with the wheel turned, 1 to 30 m/s, at least three wheels on the ground: damps rotation
-// above 0.4 rad/s and turns the car so that the steered wheels point where it travels.
+// 0x42a860, at 1 to 30 m/s with at least three wheels on the ground and an angle from the driver: damps rotation
+// above 0.4 rad/s and turns the car so that the direction at that angle points where it travels. Who gets it:
+// Vehicle::steer_assist.
 Vec3 steer_assist_torque(const SteerAssistFrame& f);
 
 struct FrontDriveFrame {

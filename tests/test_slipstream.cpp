@@ -95,7 +95,7 @@ NFSU_TEST_DATA(slipstream_in_the_race) {
     RaceSimulation sim(game_dir, setup);
     std::vector<int> steps(sim.racer_count(), 0);
     int wrong = 0;
-    for (int step = 0; step < 60 * 40; ++step) {
+    for (int step = 0; step < 60 * 60; ++step) {
         std::vector<SlipstreamSource> before;
         before.reserve(sim.racer_count());
         for (size_t i = 0; i < sim.racer_count(); ++i)
