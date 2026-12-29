@@ -58,6 +58,12 @@ if [ -f tools/check.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
+    # Seconds, no build: the tests of the check scripts themselves, else a change of check.py breaks them unseen.
+    for test in tools/test_tools.py tools/test_check.py; do
+      if [ -f $test ]; then
+        uv run --no-project python -I $test < /dev/null >&2 || { echo "pre-push: $test failed" >&2; exit 1; }
+      fi
+    done
     if [ $windows = 1 ]; then
       steps=format,tidy
       # The hook comes from the main work tree: a branch from before NFS-6925 has no step xp yet.

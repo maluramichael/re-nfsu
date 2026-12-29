@@ -219,7 +219,7 @@ class Recomp(unittest.TestCase):
 
 class Check(unittest.TestCase):
     def test_steps(self):
-        self.assertEqual(check.options([]).steps, ["format", "tidy", "asan", "linux"])
+        self.assertEqual(check.options([]).steps, ["format", "tidy", "xp", "asan", "linux"])
         self.assertEqual(check.options(["--full"]).steps, ["format", "tidy", "asan", "leak", "linux"])
         self.assertEqual(check.options(["--only", "format,tidy"]).steps, ["format", "tidy"])
         self.assertEqual(check.options(["--fix"]).steps, ["format"])
