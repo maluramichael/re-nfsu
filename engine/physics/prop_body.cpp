@@ -26,11 +26,6 @@ Vec3 scaled(Vec3 v, Vec3 s) {
     return {v.x * s.x, v.y * s.y, v.z * s.z};
 }
 
-Vec3 transform(const float (&m)[3][3], Vec3 v) {
-    return {m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z, m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
-            m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z};
-}
-
 HullLines edges_of(const std::vector<Vec3>& points, const std::vector<std::vector<uint16_t>>& neighbours) {
     HullLines lines;
     for (size_t i = 0; i < points.size() && i < neighbours.size(); ++i)

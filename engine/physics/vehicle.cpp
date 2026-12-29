@@ -902,15 +902,15 @@ void Vehicle::to_world(Vec3 l, Vec3& out) const {
     out = body_.axis[0] * l.x + body_.axis[1] * l.y + body_.axis[2] * l.z;
 }
 
-// omega = R * I^-1 * R^T * L (0x585810), mit der Bodeninversen body+0x190 bei body+0x138.
+const Matrix3& Vehicle::inv_inertia() const {
+    if (body_.use_ground_inertia) return body_.inv_inertia_ground;  // no ?:, MSVC turns the arrays into pointers there
+    return body_.inv_inertia;
+}
+
+// omega = R * I^-1 * R^T * L (0x585810), with the inverse for the ground body+0x190 when body+0x138 is set.
 Vec3 Vehicle::omega_from(Vec3 l) const {
-    const float(*inv)[3] = body_.use_ground_inertia ? body_.inv_inertia_ground : body_.inv_inertia;
-    const float local[3] = {dot(l, body_.axis[0]), dot(l, body_.axis[1]), dot(l, body_.axis[2])};
     Vec3 out;
-    for (int r = 0; r < 3; ++r) {
-        const float wl = inv[r][0] * local[0] + inv[r][1] * local[1] + inv[r][2] * local[2];
-        out = out + body_.axis[r] * wl;
-    }
+    to_world(rigid::transform(inv_inertia(), to_body(l)), out);
     return out;
 }
 

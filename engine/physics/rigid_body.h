@@ -46,6 +46,13 @@ struct ContactMass {
 // Impulse along the normal n and against the sliding, for bodies that close in with `closing` (dot(closing, n) < 0).
 Vec3 contact_impulse(Vec3 n, Vec3 closing, ContactMass mass, ContactMaterial material);
 
+using Matrix3 = float[3][3];
+
+inline Vec3 transform(const Matrix3& m, Vec3 v) {
+    return {m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z, m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
+            m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z};
+}
+
 // Inverse as 0x565060 (adjugate by determinant).
 void invert3(const float m[3][3], float out[3][3]);
 
