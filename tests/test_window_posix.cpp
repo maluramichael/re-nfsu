@@ -21,13 +21,17 @@ SDL_Window* sdl_of(const Window& w) {
 
 constexpr bool kVisible = false;
 
-void press_key(const Window& w, SDL_Keycode key, Uint16 mod) {
+void push_key(const Window& w, SDL_EventType type, SDL_Keycode key, Uint16 mod) {
     SDL_Event e = {};
-    e.type = SDL_KEYDOWN;
+    e.type = type;
     e.key.windowID = SDL_GetWindowID(sdl_of(w));
     e.key.keysym.sym = key;
     e.key.keysym.mod = mod;
     SDL_PushEvent(&e);
+}
+
+void press_key(const Window& w, SDL_Keycode key, Uint16 mod) {
+    push_key(w, SDL_KEYDOWN, key, mod);
 }
 
 void push_window_event(const Window& w, SDL_WindowEventID id) {
@@ -103,6 +107,26 @@ NFSU_TEST(window_focus_loss_lets_go_of_the_keys) {
     w.pump_messages();
     check(w.take_fullscreen_toggle() && !w.key_down(VK_RETURN), "Cmd+Enter switches the mode and is no Enter");
     check(!w.take_fullscreen_toggle(), "once");
+}
+
+// A slow frame finds several presses waiting. Each has to be seen down and up by whoever looks once per frame.
+NFSU_TEST(window_short_presses_are_not_lost) {
+    set_background_mode();
+    Window w("nfsu test presses", 640, 480, kVisible);
+    w.pump_messages();
+    constexpr int kPresses = 3;
+    for (int i = 0; i < kPresses; ++i) {
+        press_key(w, SDLK_DOWN, KMOD_NONE);
+        push_key(w, SDL_KEYUP, SDLK_DOWN, KMOD_NONE);
+    }
+    for (int i = 0; i < kPresses; ++i) {
+        w.pump_messages();
+        check(w.key_down(VK_DOWN), "press " + std::to_string(i + 1) + " is seen down");
+        w.pump_messages();
+        check(!w.key_down(VK_DOWN), "press " + std::to_string(i + 1) + " is seen up");
+    }
+    w.pump_messages();
+    check(!w.key_down(VK_DOWN), "no further press");
 }
 
 NFSU_TEST(window_hidden_runs_ignore_the_mouse) {

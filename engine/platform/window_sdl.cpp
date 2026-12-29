@@ -107,8 +107,16 @@ void Window::set_title(const std::string& title) {
 }
 
 bool Window::pump_messages() {
+    changed_keys_.reset();
+    SDL_PumpEvents();
     SDL_Event e;
-    while (SDL_PollEvent(&e)) handle_event(&e);
+    while (SDL_PeepEvents(&e, 1, SDL_PEEKEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT) > 0) {
+        const bool change = e.type == SDL_KEYUP || (e.type == SDL_KEYDOWN && !e.key.repeat);
+        const int vk = change ? re::sdl::vk_from_key(e.key.keysym.sym) : 0;
+        if (vk > 0 && vk < 256 && must_wait(vk, e.type == SDL_KEYDOWN)) break;
+        if (SDL_PeepEvents(&e, 1, SDL_GETEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT) <= 0) break;
+        handle_event(&e);
+    }
     update_capture();
     return !closed_;
 }
@@ -123,25 +131,6 @@ bool Window::take_fullscreen_toggle() {
     const bool r = toggle_requested_;
     toggle_requested_ = false;
     return r;
-}
-
-void Window::release_key(int vk) {
-    // Nur was dieses Fenster auch als gedrückt gesehen hat (nicht die Eingabetaste von Alt+Enter).
-    if (keys_[vk] && !stale_[vk]) released_[vk] = true;
-    keys_[vk] = stale_[vk] = false;
-}
-
-bool Window::take_release(int virtual_key) {
-    const bool r = released_[virtual_key & 0xff];
-    released_[virtual_key & 0xff] = false;
-    return r;
-}
-
-void Window::forget_releases() {
-    for (int i = 0; i < 256; ++i) {
-        released_[i] = false;
-        stale_[i] = keys_[i];
-    }
 }
 
 void Window::set_own_pointer(bool on) {

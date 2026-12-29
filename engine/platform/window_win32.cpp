@@ -82,8 +82,15 @@ Window::~Window() {
 }
 
 bool Window::pump_messages() {
+    constexpr LPARAM kRepeated = 1 << 30;  // auto-repeat of a held key
+    changed_keys_.reset();
     MSG msg;
-    while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
+    while (PeekMessageA(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
+        const bool down = msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN;
+        const bool up = msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP;
+        const bool change = up || (down && !(msg.lParam & kRepeated));
+        if (change && must_wait(int(msg.wParam & 0xff), down)) break;
+        if (!PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) break;
         if (msg.message == WM_QUIT) closed_ = true;
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
@@ -249,25 +256,6 @@ void Window::show_tile(int x, int y, int w, int h) {
         width_ = cr.right;
         height_ = cr.bottom;
         resized_ = true;
-    }
-}
-
-void Window::release_key(int vk) {
-    // Nur was dieses Fenster auch als gedrückt gesehen hat (nicht die Eingabetaste von Alt+Enter).
-    if (keys_[vk] && !stale_[vk]) released_[vk] = true;
-    keys_[vk] = stale_[vk] = false;
-}
-
-bool Window::take_release(int virtual_key) {
-    const bool r = released_[virtual_key & 0xff];
-    released_[virtual_key & 0xff] = false;
-    return r;
-}
-
-void Window::forget_releases() {
-    for (int i = 0; i < 256; ++i) {
-        released_[i] = false;
-        stale_[i] = keys_[i];
     }
 }
 
