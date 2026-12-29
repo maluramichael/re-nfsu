@@ -29,6 +29,8 @@
 
 namespace nfsu {
 
+class Train;
+
 // Ein Fahrzeugtyp, der als Verkehr fahren kann.
 struct TrafficKind {
     std::string car;
@@ -81,6 +83,8 @@ struct TrafficCar {
     MoverChoice mover;   // Hit: which physics it drives with
     RouteCursor cursor;  // Projektion auf die Route für die Gegner
 
+    // From now on it drives with its physics.
+    void struck();
     // Speed dt seconds on: towards the target speed at the car's own rates.
     float speed_after(float dt) const;
 };
@@ -112,6 +116,9 @@ public:
     // Rennauto gegen den Verkehr (Vehicle::collide). Getroffene Autos fahren danach mit Fahrphysik. impulse: größter
     // Stoßbetrag.
     bool collide(Vehicle& racer, HitBy by, float* impulse = nullptr);
+    // The cars against the train. They do not see it: no entry in their list of neighbours (0x57a910), and nobody asks
+    // the closed link for them (docs/module-train.md, "Traffic cars"). Largest impulse, 0 without contact.
+    float collide(const Train& train);
     // Eigene Regel: Wird ein Rennauto zurückgesetzt, verschwinden Verkehrsautos um die Stelle.
     void clear_around(Vec3 p, float radius);
     // Hindernisse für die Gegner, out wird ersetzt.

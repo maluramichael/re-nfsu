@@ -5,6 +5,7 @@
 
 #include "core/sim_math.h"
 #include "game/racing_line.h"  // resolve_wall_contacts
+#include "game/train.h"
 
 namespace nfsu {
 namespace {
@@ -630,12 +631,26 @@ void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool runni
                 flat_distance(cars_[i].vehicle->position(), other.vehicle->position()) > 7.0f ||
                 std::fabs(cars_[i].vehicle->position().z - other.vehicle->position().z) > 4.0f)
                 continue;
-            if (Vehicle::collide(*cars_[i].vehicle, *other.vehicle)) {
-                other.state = TrafficState::Hit;
-                other.still_for = 0;
-            }
+            if (Vehicle::collide(*cars_[i].vehicle, *other.vehicle)) other.struck();
         }
     }
+}
+
+void TrafficCar::struck() {
+    state = TrafficState::Hit;
+    still_for = 0;
+}
+
+float Traffic::collide(const Train& train) {
+    float most = 0;
+    for (TrafficCar& car : cars_) {
+        if (car.state == TrafficState::Parked) continue;
+        const float impulse = train.collide(*car.vehicle);
+        if (impulse <= 0) continue;
+        car.struck();
+        most = (std::max)(most, impulse);
+    }
+    return most;
 }
 
 bool Traffic::collide(Vehicle& racer, HitBy by, float* impulse) {
@@ -651,8 +666,7 @@ bool Traffic::collide(Vehicle& racer, HitBy by, float* impulse) {
         touched = true;
         if (impulse) *impulse = (std::max)(*impulse, j);
         if (car.state != TrafficState::Hit) ++hits_;
-        car.state = TrafficState::Hit;
-        car.still_for = 0;
+        car.struck();
         if (by == HitBy::Player) car.mover.full_for_a_while();
     }
     return touched;

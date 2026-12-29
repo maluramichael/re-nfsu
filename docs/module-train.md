@@ -53,7 +53,7 @@ The engine needs about one and a half seconds from its first frame to the edge o
 
 ## Opponents
 
-In the original two links of the road network (chunk 0x34122, kind 9) name `TrainEngine` at +0x10 and the frames 45 and 56 at +0x18 and +0x1c. 0x454a20 closes such a link for a driver who would arrive between the moment the engine is in frame 45 and the moment the last car of the train is in frame 56, so for the whole train, plus the time still to wait. It does not save them for certain: in the recording all three opponents end as "Totaled".
+In the original two links of the road network (chunk 0x34122) name `TrainEngine` at +0x10 and the frames 45 and 56 at +0x18 and +0x1c: the lane change from section 9 to 11 at node 14, of kind 9, and the way back, of kind 2. 0x454a20 closes a link of kind 9 for a driver who would arrive between the moment the engine is in frame 45 and the moment the last car of the train is in frame 56, so for the whole train, plus the time still to wait. It does not save them for certain: in the recording all three opponents end as "Totaled".
 
 Ours have rules of their own (`game/drag_path`, `DragRace::best_way`):
 
@@ -62,6 +62,18 @@ Ours have rules of their own (`game/drag_path`, `DragRace::best_way`):
 - Who still meets the train on the best way stops before it and starts again when the road is free. Who is too near to stop stays on the gas.
 
 The train is announced only about 95 m before the crossing. A stock Golf needs 115 m to stop from 50 m/s, so slow cars with weak brakes can still be hit: 48 of 360 in 126 races with stock cars, more often with two cars (31 of 144) than with four (17 of 216). The autopilot takes a copy of the train along on its test drives (`autopilot/drag_planner`).
+
+## Traffic cars
+
+A traffic car of the original does not know the train. It neither stops nor turns off, it is hit:
+
+- **Links:** 0x454a20 has two callers, and both belong to racing drivers: the filter for links at 0x462840 and the goal 0x13 (0x454c90), which only the strategies of the racers create (0x44d8b0, 0x44dd30). The strategies of the traffic are 0x44e020 and 0x44e140, chosen at 0x583235. The filter of the traffic is 0x583bb0. It reads the rule at +0xc instead of the kind at +0xb, and both links of the train have rule 7 there: never follow.
+- **Obstacles:** a traffic car brakes for what stands in its list of neighbours (built by 0x57a910, asked by 0x453920). An object of the scene gets into it only if its record in chunk 0x3b300 has a value at +0x74 (0x57825b). That is 0 for all six parts of the train.
+- **Contact:** the crash state counts for every car that meets a body of type 4 (0x465d00, 0x4663d0), so for traffic too.
+
+Ours: `Traffic::collide(const Train&)`. A car that touches a part gets its physics, as after a hit by a racer.
+
+It hardly ever comes to that. No node of the sections 9 to 13, the roads over the rails, allows traffic (+0x84), and the lanes of the traffic (sections 20 to 25) end 280 m before them. In 36 races (both directions, traffic 1 to 3, six seeds each) no traffic car came nearer to the running train than 119 m. The test `train_hits_traffic` puts the cars on the road over the rails itself.
 
 ## Contact
 
@@ -75,7 +87,3 @@ The contact is worked out like one with a body that does not give way, with the 
 - It starts when the listener is within 100 m of the engine (0x6f4500) and is then heard from the engine with the reach 0x6f46c0: full up to 80 m and silent at 300 m in front, 80 to 200 m beside, 20 to 100 m behind.
 - **Volume of the group**: full. The bank is loaded with nine groups of three streams (0x51eb3f), their sizes at 0x6f6b48 and their volumes at 0x6f6fa8. Groups 0, 1 and 3 have 32767, the others 23169. 0x539b70 takes the volume when the stream starts, 0x539ac0 multiplies it with the distance in every step.
 - **Mixer class**: stream 4, a class of its own for this bank (0x53d7b0). In a drag race it is at full level, 31500 of 32767 under nitrous and 32500 at high speed or standing. The slider of the music does not act on it. See [module-audio.md](module-audio.md#level-of-the-whole-mix).
-
-## Open
-
-- Traffic cars do not see the train and drive through it in ours. What they do in the original is not known.
