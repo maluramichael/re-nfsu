@@ -158,6 +158,20 @@ std::vector<float> RoadPlanner::probe_all(const std::vector<Plan>& plans) const 
     return scores;
 }
 
+std::vector<RoadPlanner::Plan> RoadPlanner::choices(bool stuck) const {
+    std::vector<Plan> plans = {plan_.reverse != 0 ? Plan{} : plan_};
+    for (const float offset : {0.0f, -2.5f, 2.5f, -5.0f, 5.0f})
+        for (const float pace : {1.0f, 1.25f, 1.55f, 0.75f}) plans.push_back({offset, pace, 0});
+    // Zeitfahrt (allein auf der Strecke): jede Sekunde zählt, feinere Auswahl. Rennen brauchen sie nicht.
+    if (sim_.racer_count() == 1)
+        for (const float offset : {-1.25f, 1.25f, -3.75f, 3.75f, -7.0f, 7.0f, 0.0f})
+            for (const float pace : {0.9f, 1.1f, 1.4f, 2.0f}) plans.push_back({offset, pace, 0});
+    plans.push_back({0, 0.45f, 0});
+    if (stuck)
+        for (const int steer : {-1, 1, 2}) plans.push_back({0, 1, steer});
+    return plans;
+}
+
 // A reset can put the car right in front of a reset zone and facing it (1004 in reverse at (1615, 229)). Every way
 // forward ends in the zone then, only backing off leads out.
 void RoadPlanner::try_backing_off(std::vector<Plan>& plans, std::vector<float>& scores) const {
@@ -178,17 +192,8 @@ VehicleControls RoadPlanner::drive(float dt) {
     hold_ -= dt;
     if (hold_ <= 0) {
         hold_ = kReplan - 0.001f;
-        std::vector<Plan> plans = {plan_.reverse != 0 ? Plan{} : plan_};
-        for (const float offset : {0.0f, -2.5f, 2.5f, -5.0f, 5.0f})
-            for (const float pace : {1.0f, 1.25f, 1.55f, 0.75f}) plans.push_back({offset, pace, 0});
-        // Zeitfahrt (allein auf der Strecke): jede Sekunde zählt, feinere Auswahl. Rennen brauchen sie nicht.
-        if (sim_.racer_count() == 1)
-            for (const float offset : {-1.25f, 1.25f, -3.75f, 3.75f, -7.0f, 7.0f, 0.0f})
-                for (const float pace : {0.9f, 1.1f, 1.4f, 2.0f}) plans.push_back({offset, pace, 0});
-        plans.push_back({0, 0.45f, 0});
         const bool stuck = slow_for_ > 0.5f || car.forward_speed() < -1.0f;
-        if (stuck)
-            for (const int steer : {-1, 1, 2}) plans.push_back({0, 1, steer});
+        std::vector<Plan> plans = choices(stuck);
         std::vector<float> scores = probe_all(plans);
         if (!stuck && car.forward_speed() < kReverseBelow) try_backing_off(plans, scores);
         // Die bisherige Wahl steht vorn und hat einen kleinen Vorsprung: sonst pendelt der Fahrer zwischen gleich

@@ -30,6 +30,8 @@ private:
     VehicleControls controls(const Vehicle& car, int index, const Plan& plan) const;
     // Wert einer Probefahrt: gefahrene Meter und Tempo am Ende, abzüglich Wänden, Hindernissen und Abkommen.
     float probe(Vehicle car, int index, const Plan& plan) const;
+    // The plans to compare: the current one first, backwards only for a car that is stuck.
+    std::vector<Plan> choices(bool stuck) const;
     // The value of every plan from where the car is now.
     std::vector<float> probe_all(const std::vector<Plan>& plans) const;
     // Adds ways backwards to plans and scores when every plan so far ends in a reset zone.

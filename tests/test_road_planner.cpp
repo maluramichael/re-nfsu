@@ -26,7 +26,7 @@ constexpr float kAway = 50.0f;     // m along the route from the node: the place
 
 // Seconds the driver needs from the node until he is kAway from it, rolling at `speed` m/s when he starts there. -1 if
 // he does not get away.
-float seconds_to_leave(const std::string& game_dir, float speed) {
+double seconds_to_leave(const std::string& game_dir, float speed) {
     RaceSetup setup;
     setup.track_id = 1004;
     setup.reverse = true;
@@ -37,7 +37,8 @@ float seconds_to_leave(const std::string& game_dir, float speed) {
     RaceSimulation sim(game_dir, setup);
     enum class Step { Driving, InZone, OnNode, Away } step = Step::Driving;
     double since = 0;
-    float from = 0, needed = -1;
+    float from = 0;
+    double needed = -1;
     constexpr double kLimit = 60;  // s, he passes the place after about 30 s
     test::drive_with_pilot(sim, false, kLimit, 0, [&](const RaceSimulation& s) {
         Vehicle& car = *s.racer(0).vehicle;
@@ -52,7 +53,7 @@ float seconds_to_leave(const std::string& game_dir, float speed) {
             from = along;
             step = Step::OnNode;
         } else if (step == Step::OnNode && along - from > kAway) {
-            needed = float(s.race().race_time() - since);
+            needed = s.race().race_time() - since;
             step = Step::Away;
         }
     });
@@ -65,10 +66,10 @@ float seconds_to_leave(const std::string& game_dir, float speed) {
 NFSU_TEST_DATA(road_planner_leaves_reset_node_1004) {
     const Fpu24 fpu;
     for (const float speed : {0.0f, 4.0f, 8.0f}) {
-        const float needed = seconds_to_leave(game_dir, speed);
+        const double needed = seconds_to_leave(game_dir, speed);
         char text[96];
         std::snprintf(text, sizeof text, "from %.0f m/s away from the node after %.1f s", speed, needed);
         std::printf("     %s\n", text);
-        check(needed >= 0 && needed < 10.0f, text);
+        check(needed >= 0 && needed < 10.0, text);
     }
 }
