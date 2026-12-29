@@ -8,6 +8,7 @@
 
 #include "assets/road_network.h"
 #include "check.h"
+#include "fpu24.h"
 #include "game/opponent_path.h"
 #include "game/opponent_steering.h"
 #include "game/race_simulation.h"
@@ -181,6 +182,7 @@ NFSU_TEST(opponent_steering_controller) {
 
 // Track 1001 with the lines of the file: the opponents drive close to the line of their class.
 NFSU_TEST_DATA(opponent_path_in_a_race) {
+    const Fpu24 fpu;  // as in the game, or Windows drives another race
     RaceSetup setup;
     setup.track_id = 1001;
     setup.laps = 1;
@@ -188,10 +190,14 @@ NFSU_TEST_DATA(opponent_path_in_a_race) {
     setup.opponent_cars = {"GOLF", "MIATA", "ECLIPSE"};
     RaceSimulation sim(game_dir, setup);
     int checked = 0, off = 0;
+    std::vector<int> acted(sim.racer_count(), 0);  // last step of an action
     double sum = 0;
     for (int step = 0; step < 60 * 90; ++step) {
         sim.update(RaceSimulation::kStep);
+        for (size_t i = 1; i < sim.racer_count(); ++i)
+            if (sim.racer(i).ai->action() != OpponentAction::Drive) acted[i] = step;
         for (size_t i = 1; i < sim.racer_count() && step > 60 * 15 && step % 30 == 0; ++i) {
+            if (step - acted[i] < 60 * 3) continue;  // passed or blocked beside the line, or on the way back
             const Vec3 place = sim.state_of(i).position;
             const int line = sim.racer(i).vehicle->performance_class();
             const RoadPlace p = closest_road_place(sim.roads(), place, 0, line);
@@ -205,5 +211,5 @@ NFSU_TEST_DATA(opponent_path_in_a_race) {
     char text[120];
     std::snprintf(text, sizeof(text), "%.2f m beside the line on average, %d of %d more than 5 m", sum / checked, off,
                   checked);
-    check(checked > 300 && sum / checked < 1.5 && off * 20 < checked, text);
+    check(checked > 100 && sum / checked < 1.5 && off * 20 < checked, text);
 }

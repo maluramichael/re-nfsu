@@ -42,16 +42,8 @@ constexpr float kCreepSpeed = 3.0f;    // m/s: an stehenden Hindernissen vorbeis
 
 constexpr float kSlipCutAfter = 10.0f;  // s after the start (0x6cca94, 0x460100)
 
-// Block action (finder 0x450ec0).
-constexpr float kBlockAfter = 12.0f;         // s after the start (0x700a9c, 0x435ca0)
-constexpr float kBlockMinSpeed = 10.0f;      // m/s of the car behind (0x6b7648)
-constexpr float kBlockReach = 50.0f;         // m (0x6b7644)
-constexpr float kBlockLosing = 5.0f;         // m/s: a car that falls back this fast is let go (0x6b7640)
-constexpr float kBlockNearHuman = 35.0f;     // m: the player is blocked here without closing in (0x6b763c)
-constexpr float kBlockSecondsHuman = 30.0f;  // s until it would be alongside (0x6b7634)
-constexpr float kBlockSecondsRival = 2.0f;   // (0x6b7638)
-constexpr float kBlockNodeSpacing = 9.5f;    // m: the line moves 1 m to the side per road node (0x7061e8, 0x45c640),
-                                             // mean distance of the nodes in chunk 0x34121, measured on six tracks
+constexpr float kStillEvading = 0.05f;  // m
+constexpr float kSameLevel = 5.0f;      // m of height to a car on the same road
 constexpr float kEvadeSteps[] = {0.0f, 2.5f, -2.5f, 4.0f, -4.0f, 6.0f, -6.0f, 8.0f, -8.0f};
 
 }  // namespace
@@ -285,6 +277,7 @@ void AiDriver::notify_reset() {
     evade_goal_ = 0;
     if (pace_) pace_->pedals().release();
     if (path_) path_->clear();
+    if (actions_) actions_->reset();
     if (steering_) steering_->release();
 }
 
@@ -326,57 +319,58 @@ bool AiDriver::open_road(const VehicleState& car, const RouteSample& here, float
     return true;
 }
 
-// Block finder 0x450ec0. Only the nearest racer behind counts, and only from 10 m/s on. The gap is negative and has
-// both half lengths on top, as in the original.
-const RoadRacer* AiDriver::chaser(const VehicleState& car, const RouteSample& here, float speed) const {
-    if (settings_.aggression < 0 || !rivals_ || race_clock_ <= kBlockAfter) return nullptr;
-    const RoadRacer* follower = nullptr;
-    float behind = -1e9f;
+// The other racers as the actions of the original see them.
+std::vector<Neighbour> AiDriver::neighbours(const RouteSample& here) const {
+    std::vector<Neighbour> out;
+    if (!rivals_ || !path_) return out;
+    const float height = (*rivals_)[self_].position.z;
     for (size_t i = 0; i < rivals_->size(); ++i) {
         const RoadRacer& r = (*rivals_)[i];
-        if (i == self_ || r.speed < kBlockMinSpeed || std::fabs(r.height - car.position.z) > 5.0f) continue;
-        const float d = route_.wrap_distance(r.distance, here.distance);
-        if (d < 0 && d > behind) behind = d, follower = &r;
+        if (i == self_ || !r.in_race) continue;
+        Neighbour n;
+        n.id = i;
+        n.gap = route_.wrap_distance(r.distance, here.distance);
+        n.speed = r.along;
+        n.accel = r.accel;
+        n.place = path_->beside_line(r.position);
+        n.half_width = r.half_width;
+        n.half_length = r.half_length;
+        n.human = r.human;
+        n.other_level = std::fabs(r.position.z - height) > kSameLevel;
+        out.push_back(n);
     }
-    if (!follower) return nullptr;
-    const float gap = behind - follower->half_length - settings_.half_length;
-    const float closing = follower->along - speed;
-    if (gap <= -kBlockReach || closing <= -kBlockLosing) return nullptr;
-    const bool soon = closing > 0.001f && -gap / closing <= (follower->human ? kBlockSecondsHuman : kBlockSecondsRival);
-    return soon || (follower->human && gap > -kBlockNearHuman) ? follower : nullptr;
+    return out;
 }
 
-void AiDriver::move_lane(float goal, float step) {
-    evade_goal_ = goal;
-    evade_ += std::clamp(goal - evade_, -step, step);
+// Pass, Block and Draft shift the path. Returns the speed limit and whether the way round obstacles has to wait.
+AiDriver::ActionResult AiDriver::act(const VehicleState& car, const RouteSample& here, float speed, float dt) {
+    if (!actions_ || !rivals_ || !path_ || !path_->valid()) return {};
+    const std::vector<Neighbour> others = neighbours(here);
+    const std::vector<PathNode> nodes = path_->nodes(car.position);
+    const RoadRacer& me = (*rivals_)[self_];
+    ActionInput in{race_clock_, dt, {}, others, nodes};
+    in.own = {speed, me.accel, path_->beside_line(car.position).lateral, me.half_width, me.half_length};
+    in.avoiding = evade_goal_ != 0 || std::fabs(evade_) > kStillEvading;
+    const OpponentActions::Order order = actions_->update(in);
+    if (!order.offsets.empty()) path_->set_offsets(order.offsets);
+    if (actions_->action() == OpponentAction::Drive) return {};
+    if (!actions_->gives_way_to_avoid()) return {order.speed_limit, true};
+    if (obstacles_ && obstruction(car, here, speed, evade_).found) {
+        path_->set_offsets(actions_->stop(in));
+        return {};
+    }
+    return {order.speed_limit, false};
 }
 
-// The original picks one action by rank (0x44d8b0): Avoid has 300, Block the value of the aggression class.
 float AiDriver::choose_lane(const VehicleState& car, const RouteSample& here, float speed, float dt) {
-    const float block_step = speed / kBlockNodeSpacing * dt;
-    const RoadRacer* behind = chaser(car, here, speed);
-    if (behind) {
-        // Onto the lane of the other car (0x451230 hands its lateral position to 0x45c370), measured against the own
-        // line. 0x45c640 stops at the edge of the road, here at the last share that is free.
-        const float full = behind->lateral - line_lateral(behind->distance);
-        float goal = 0;
-        for (const float share : {1.0f, 0.75f, 0.5f, 0.25f})
-            if (open_road(car, here, full * share, std::max(16.0f, speed))) {
-                goal = full * share;
-                break;
-            }
-        const bool stubborn = settings_.aggression == 2;
-        if (stubborn || !obstacles_ ||
-            (!obstruction(car, here, speed, evade_).found && !obstruction(car, here, speed, goal).found)) {
-            blocking_ = true;
-            move_lane(goal, block_step);
-            return settings_.max_speed;
-        }
+    const ActionResult acting = act(car, here, speed, dt);
+    if (acting.stubborn) {  // ranks above Avoid
+        evade_goal_ = 0;
+        evade_ += std::clamp(-evade_, -kEvadeRate * dt, kEvadeRate * dt);
+        return std::min(settings_.max_speed, acting.speed_limit);
     }
-    blocking_ = false;
-    if (obstacles_) return avoid_obstacles(car, here, speed, dt);
-    move_lane(0.0f, block_step);
-    return settings_.max_speed;
+    const float cap = obstacles_ ? avoid_obstacles(car, here, speed, dt) : settings_.max_speed;
+    return std::min(cap, acting.speed_limit);
 }
 
 // Eigene Regel: Hindernisse, denen sich das Auto nähert und die seine Linie schneiden. Die erste seitliche Lage ohne
@@ -545,8 +539,7 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     update_lost(here, dt);
     const float speed = car.forward_speed();
     float cap = settings_.max_speed;
-    if (race_running && (obstacles_ || settings_.aggression >= 0))
-        cap = choose_lane(car, here, std::max(0.0f, speed), dt);
+    if (race_running && (obstacles_ || actions_)) cap = choose_lane(car, here, std::max(0.0f, speed), dt);
 
     target_speed_ = 0.0f;
     if (race_running)

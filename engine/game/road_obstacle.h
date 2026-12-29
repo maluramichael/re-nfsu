@@ -55,12 +55,13 @@ struct ObstacleForecast {
 // A racer as the others see it on the race route (AiDriver::set_rivals).
 struct RoadRacer {
     float distance = 0;  // along the route in race direction
-    float lateral = 0;   // across the route along lateral_axis
     float along = 0;     // speed along the route, m/s
-    float speed = 0;     // total speed, m/s
+    float accel = 0;     // m/s² along the route
     float half_length = 2.3f;
-    float height = 0;
+    float half_width = 1.0f;
+    Vec3 position;
     bool human = false;
+    bool in_race = true;  // false: knocked out, nobody sees it any more
 };
 
 }  // namespace nfsu

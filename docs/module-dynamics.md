@@ -175,9 +175,9 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6979), rebuilt in `game/road_wa
 
 - Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep their own line and steering, alone on the track they drive bit for bit as before.
 - Where the road network gives no way on, the opponent uses the line of `AiDriver` again. A car that is reset is still put on that line.
-- Own rules: evading traffic and blocking shift the point ahead sideways, instead of the actions of the original (Pass, Block, Draft), which shift the path. The rule that takes the foot off the throttle at full lock does not apply on the road network.
+- Own rule: evading traffic shifts the point ahead sideways. Passing, blocking and drafting shift the path, see the next section. The rule that takes the foot off the throttle at full lock does not apply on the road network.
 - Not rebuilt: spacing the points evenly (0x459980), dropping points closer than 1 m to the last one, and full lock for 0.2 s after a hard hit against a wall.
-- Not checked: a byte in the link (+0xf) closes a branch. Our reader does not read it, so we do not know if a file sets it.
+- A byte in the link (+0xf, read at 0x4628b2) closes a branch. It is 0 in every link of the 16 race tracks and of the 14 drift and drag tracks, so our reader leaves it out (NFS-7020).
 
 Measured before and after as above, on macOS. Only the three opponents count, so the numbers do not compare with the table above, which was measured in another way:
 
@@ -190,6 +190,79 @@ Measured before and after as above, on macOS. Only the three opponents count, so
 Both sides were measured before the new landing of street props (NFS-6993). With it the opponents take 135.7, 135.6 and 136.3 s, with 3, 3 and 1 resets.
 
 Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `opponent_branches_of_the_skill`, `opponent_steering_controller`, `opponent_path_in_a_race`.
+
+## Actions of the opponents
+
+Read in the machine code of `Speed.exe` 1.4 (NFS-7020), rebuilt in `game/opponent_actions.h`. Caliko06's `docs/re/race_ai.md` describes the same three actions, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
+
+| Action | Rank | Rebuilt |
+|---|---|---|
+| unnamed (0x454930), at crossings | 600 | no |
+| GetUnstuck (0x451b00), Accident (0x452630) | 500 | backing out only, in `AiDriver` |
+| IJustGotHit (0x44ed70), AvoidCross (0x452b40) | 400 | no |
+| Avoid (0x44f8a0) | 300 | own rule for traffic, in `AiDriver` |
+| Block (0x450ec0) | 200, class 2: 400 | yes |
+| Pass (0x450730) | 200 | yes |
+| Draft (0x450480) | 100 | yes |
+| JustDrive | 0 | yes, the line as above |
+
+All of them hand the path builder (0x45c370) an offset from the racing line. The path starts where the car is, or on the line if the car is less than 2 m away, and moves 1 m to the side from node to node.
+
+**Pass** (0x450730, 0x450bb0, 0x4508f0)
+
+- From 5 s after the start (0x6cc954). Of the cars ahead the farthest one that fits is taken.
+- It fits when the gap is less than 3 s x (its speed minus the own speed + 1.5 s x the difference of the accelerations) (0x4569b0, 0x7006f0). The speeds have this sign in the original (0x57b109). So a faster car alone does not start a pass: it takes a better exit out of a corner, or a car ahead that brakes. A car that is simply slower is a matter of Avoid.
+- The planner (0x45bae0) then has to find a way without a contact in the next 2 s (0x7006ec). It tries the way of now, the line (only if one of the two drives more than 20 m/s, 0x700674), the side the other car leaves open, and the other side. A way that asks for more than 30 m/s² sideways does not count (0x6b7530).
+- If the car ahead is faster than 20 m/s, the pass only starts on the line or on the open side (0x450b40).
+- The open side (0x45c0d0): both, if the cars are less than 2 m apart sideways and more than 5 m behind each other. Otherwise the side the driver is already on. It changes when there is less than both half widths + 5 m to the edge.
+- The way beside a car (0x45c760, 0x45cea0) keeps 2 m of room, 1.5 m to the player, 5 m to a car slower than 5 m/s. The distance the two already have sideways comes on top when it is larger (0x45cea0). It gets there two nodes before the other car and stays 1 m off the edge.
+- The planner runs again in every frame. When it finds nothing, or when the other car is no longer ahead, the driver goes back to the line.
+- It ends after 5 s (0x6b75ac), or after 3 s when the other car is more than 10 m behind, measured between the bumpers (0x6b7630, 0x6b762c). The start may renew it for another car.
+
+**Block** (0x450ec0, 0x451190, 0x451230)
+
+- When it starts and which car counts: [race/karriere.md](race/karriere.md), "Aggression class". A car beside the road is not blocked.
+- The goal is the lateral position of the car behind, measured from the own line. 1 m stays free to the edge (0x7061e8). The speed does not change.
+- It is checked in every frame and ends with its reason.
+- Table 0x77a330 holds a rank and a flag for each class. The flag lets the car move to the side and takes both half lengths into the gap. The file (chunk 0x34b00) sets it for all three classes.
+
+**Draft** (0x450480)
+
+- It gives no advantage, the driver falls back: when the nearest car ahead overlaps sideways and is less than 6 m away between the centres (0x6b7628), the wished speed is its speed minus (20 - gap) m/s (0x6b7620).
+- The only ways into it are a pass whose car has left the race, and GetUnstuck without a road (0x44bbd0). It has no time limit and ends with any action of a higher rank. In our races it needs a Lap Knock Out.
+- The slipstream has nothing to do with it, it belongs to the driving physics of every car.
+
+**Actions with a speed of their own**, read but not rebuilt. What they are for is partly a guess:
+
+| Update | What it does |
+|---|---|
+| 0x452070 | GetUnstuck: backwards with 6 m/s (0x6b7678), or 15 m/s (0x6b7674) |
+| 0x452710 | stops on the line, after 5 s (0x6b76b4) it reports that. Probably Accident |
+| 0x452d20 | probably AvoidCross: twice the cruising speed when it gets through before the other car, otherwise slower, at least 20 m/s |
+| 0x454490 | gives way at a junction (0x5aaca0): slow or standing |
+| 0x4515c0 | rank 600, about 15 m/s (0x6b7658) or braking. Purpose unknown |
+
+**In the engine**
+
+- Only opponents in street races act like this. The player's car with `-autodrive` and the autopilot do not.
+- The ways are worked out along the road: distance ahead, and offset from the line. Another car is taken to keep its distance from the line and its acceleration for 2 s. The original uses its planned way.
+- Guess: beside any other car the way stays parallel for those 2 s. The original does that only beside the player and traffic (0x45cb00).
+- Own rule: a car that is already further to the side than it needs stays there. In the original the way then moves out a little more in every frame, up to the edge of the road, and ours hit the wall where the road got narrower.
+- The 30 m/s² are only compared with what the way adds to the bends of the line.
+- Not rebuilt: passing traffic (the own rule for Avoid still shifts the point ahead sideways), the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860), nitrous during a pass (0x44f6c0) and the wide way round oncoming cars.
+- Avoid is what overtakes a slower car in the original. Between racers it is still missing.
+
+Measured on macOS as above, 32 races each, only the three opponents count:
+
+| Field | Time before | after | Resets before | after |
+|---|---|---|---|---|
+| RX7 against FOCUS, CIVIC, ECLIPSE | 135.7 s | 135.5 s | 3 | 0 |
+| all stock GOLF | 135.6 s | 135.8 s | 3 | 1 |
+| all stock MIATA | 136.3 s | 136.0 s | 1 | 0 |
+
+A few resets more or less are chance, the races change with every detail. On 1104 backwards the opponents touch the wall at the branch from road 3 to road 29, with and without the actions.
+
+Tests: `tests/test_opponent_actions.cpp`.
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 

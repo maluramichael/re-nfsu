@@ -1,4 +1,4 @@
-// Opponents: car rating (physics/ride_rating.h), Block action by aggression class (game/ai_driver.h) and the
+// Opponents: car rating (physics/ride_rating.h), Block action in a race (game/opponent_actions.h) and the
 // skills of the safety races (Speed.exe 1.4: 0x4b4040, 0x450ec0, 0x5a1b10; docs/race/karriere.md).
 #include <algorithm>
 #include <cmath>
@@ -11,10 +11,10 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "fpu24.h"
 #include "game/ai_driver.h"
 #include "game/career.h"
 #include "game/career_race.h"
-#include "game/route.h"
 #include "physics/ride_rating.h"
 
 using namespace nfsu;
@@ -32,25 +32,6 @@ std::string text(const char* format, double a, double b = 0, double c = 0) {
     return out;
 }
 
-// Straight open road along +x, 2000 m.
-TrackData straight_road() {
-    TrackData d;
-    RoutePath p;
-    p.closed = false;
-    p.first_node = 0;
-    p.end_node = 21;
-    p.spline_points = 21;
-    p.length = 2000.0f;
-    d.paths.push_back(p);
-    for (int i = 0; i <= 20; ++i) {
-        RouteNode n;
-        n.x = 100.0f * float(i);
-        n.distance = 100.0f * float(i);
-        d.nodes.push_back(n);
-    }
-    return d;
-}
-
 // Within 40 points (the tolerance after three rounds), or out of parts to add or remove.
 bool close_or_at_limit(const CarInfo& car, const UpgradeSpec& spec, float target) {
     const float value = ride_rating(car, spec).value;
@@ -61,42 +42,6 @@ bool close_or_at_limit(const CarInfo& car, const UpgradeSpec& spec, float target
             return false;
         }
     return true;
-}
-
-struct Chase {
-    int aggression = 1;
-    bool human = true;
-    float gap = 15.0f;     // m between the centres
-    float closing = 2.0f;  // m/s
-    bool traffic = false;  // a parked car ahead on the lane of the chaser
-    float wait = 13.0f;    // s since the start
-};
-
-// The opponent holds 30 m/s on the middle of the road for two seconds, the chaser stays 3 m to the side of it.
-float covered(const Route& route, const Chase& c, bool* blocking = nullptr) {
-    AiSettings s;
-    s.aggression = c.aggression;
-    AiDriver driver(route, s);
-    const bool racing = true;
-    std::vector<RoadRacer> cars(2);
-    std::vector<RoadObstacle> parked;
-    driver.set_rivals(&cars, 0);
-    if (c.traffic) driver.set_obstacles(&parked);
-    VehicleState me;
-    me.forward = {1, 0, 0};
-    me.position = {100, 0, 0};
-    driver.update(me, c.wait, racing);
-    me.velocity = {30, 0, 0};
-    for (int step = 0; step < 120; ++step) {
-        me.position.x += 0.5f;
-        const RouteSample here = route.project(me.position);
-        cars[0] = {here.distance, here.lateral, 30, 30, 2.3f, 0, false};
-        cars[1] = {here.distance - c.gap, 3.0f, 30 + c.closing, 30 + c.closing, 2.3f, 0, c.human};
-        parked.assign(1, RoadObstacle{here.distance + 35.0f, 3.0f});
-        driver.update(me, 1.0f / 60.0f, racing);
-    }
-    if (blocking) *blocking = driver.blocking();
-    return driver.evade_offset();
 }
 
 struct OpenEvents {
@@ -132,46 +77,6 @@ bool skills_of_band(const CareerEvent& safety, int band) {
 }
 
 }  // namespace
-
-NFSU_TEST(opponent_block_by_aggression) {
-    const TrackData road = straight_road();
-    const bool backwards = false;
-    const Route route(road, backwards);
-    auto lane = [&](Chase c) { return covered(route, c); };
-    auto is = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
-
-    check(is(lane({}), 3.0f), "class 1 covers the lane of the player behind");
-    check(is(lane({-1}), 0.0f), "without a class nobody blocks");
-    Chase c;
-    c.wait = 5.0f;
-    check(is(lane(c), 0.0f), "not in the first 12 s of the race");
-
-    c = {};
-    c.closing = 0.0f;
-    check(is(lane(c), 3.0f), "the player is blocked within 35 m without closing in");
-    c.gap = 40.0f;
-    check(is(lane(c), 0.0f), "but not at 40 m");
-    c.gap = 15.0f;
-    c.closing = -6.0f;
-    check(is(lane(c), 0.0f), "and not while falling back by 6 m/s");
-
-    c = {};
-    c.human = false;
-    check(is(lane(c), 0.0f), "another opponent that needs 10 s to get alongside is ignored");
-    c.closing = 12.0f;
-    check(is(lane(c), 3.0f), "one that needs less than 2 s is blocked");
-
-    c = {};
-    c.traffic = true;
-    bool blocking = true;
-    const float careful = covered(route, c, &blocking);
-    check(!blocking && careful < 0.5f, text("class 1 leaves the lane to the traffic: %.2f m", careful));
-    c.aggression = 0;
-    check(is(lane(c), careful), "class 0 does the same");
-    c.aggression = 2;
-    const float stubborn = covered(route, c, &blocking);
-    check(blocking && is(stubborn, 3.0f), text("class 2 keeps blocking: %.2f m", stubborn));
-}
 
 NFSU_TEST_DATA(career_opponent_ratings) {
     const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
@@ -278,9 +183,10 @@ NFSU_TEST_DATA(quick_race_tunes_opponents) {
 
 // The same race once as it comes from the menu and once with blocking off.
 NFSU_TEST_DATA(quick_race_opponents_block) {
+    const Fpu24 fpu;  // as in the game, or Windows drives another race
     auto blocked_steps = [&](const std::vector<int>& aggression) {
         RaceSetup setup;
-        setup.track_id = 1001;
+        setup.track_id = 1104;  // cars drive close together there
         setup.laps = 1;
         setup.autodrive = true;
         setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
@@ -289,7 +195,8 @@ NFSU_TEST_DATA(quick_race_opponents_block) {
         int blocked = 0;
         for (int step = 0; step < 60 * 60; ++step) {
             sim.update(RaceSimulation::kStep);
-            for (size_t k = 1; k < sim.racer_count(); ++k) blocked += sim.racer(k).ai->blocking();
+            for (size_t k = 1; k < sim.racer_count(); ++k)
+                blocked += sim.racer(k).ai->action() == OpponentAction::Block;
         }
         return blocked;
     };

@@ -80,6 +80,7 @@ struct RoadLink {
     uint8_t racer_kind = 0;    // +0xb, 3 = Sackgasse
     uint8_t traffic_rule = 0;  // +0xc: 2 folgen, 4 zur Hälfte folgen, sonst ignorieren (0x583bb0)
     uint8_t side = 0;          // +0xd: gilt in dieser Fahrtrichtung (0x458bd0)
+    // +0xf closes the branch (0x4628b2). 0 in every file, so it is not read.
 };
 
 // Spawnpunkt (0x108 Byte). Die Felder "[Stufe * 2 + Richtung]" haben acht Werte.

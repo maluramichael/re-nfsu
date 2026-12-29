@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <stdexcept>
+#include <utility>
 
 #include "assets/chunk.h"
 #include "core/file.h"
@@ -181,7 +182,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             if (!human) s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
             r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
             r.ai->set_visibility(ai_wall_sight(*collision_));
-            if (!human) r.ai->set_rivals(&rivals_, k, ai_road_probe(*collision_));
+            if (!human) r.ai->set_rivals(&rivals_, k);
         }
         if (other) {
             r.name = other->name;
@@ -427,13 +428,20 @@ void RaceSimulation::update_slipstream() {
 
 // What the opponents see of each other and of the player (AiDriver::set_rivals), one entry per racer.
 void RaceSimulation::update_rivals() {
-    rivals_.assign(racers_.size(), {});  // speed 0: a car that is out blocks nobody and is not blocked
+    const std::vector<RoadRacer> before = std::exchange(rivals_, std::vector<RoadRacer>(racers_.size()));
     for (size_t i = 0; i < racers_.size(); ++i) {
-        if (out_of_race(i)) continue;
+        RoadRacer& r = rivals_[i];
+        r.in_race = !out_of_race(i);
+        if (!r.in_race) continue;
         const Vehicle& v = *racers_[i].vehicle;
         const RouteSample& s = race_->racer(i).sample;
-        rivals_[i] = {s.distance,     s.lateral, dot(v.velocity(), s.tangent), v.speed(), v.info().dimensions.x * 0.5f,
-                      v.position().z, human(i)};
+        r.distance = s.distance;
+        r.along = dot(v.velocity(), s.tangent);
+        r.accel = i < before.size() ? (r.along - before[i].along) / float(step_) : 0.0f;
+        r.half_length = v.info().dimensions.x * 0.5f;
+        r.half_width = v.info().dimensions.y * 0.5f;
+        r.position = v.position();
+        r.human = human(i);
     }
 }
 

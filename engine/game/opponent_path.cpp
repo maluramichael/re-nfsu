@@ -16,6 +16,9 @@ constexpr float kPathMinimum = 50.0f;  // m (0x700680)
 constexpr size_t kFewestPoints = 10;   // 0x5a59ae
 constexpr size_t kMostPoints = 20;     // 0x4594d0
 
+constexpr size_t kTrail = 8;         // own: nodes kept behind the car, more than the 50 m of the Block action
+constexpr float kNodeReach = 30.0f;  // m, own: a car further from every node of the path is not beside it
+
 constexpr float kOnTheLine = 2.0f;    // m: a car this close starts on the line (0x6b74e4)
 constexpr float kBackPerNode = 1.0f;  // m from node to node back to the line (0x700638)
 constexpr float kCarryFade = 0.04f;   // per metre (0x6b592c)
@@ -64,6 +67,7 @@ OpponentPath::OpponentPath(const RoadNetwork& roads, const Route& route, Opponen
 
 void OpponentPath::clear() {
     steps_.clear();
+    trail_.clear();
     passed_.reset();
 }
 
@@ -76,14 +80,68 @@ float OpponentPath::edge_margin(float speed) const {
     return speed <= kFaster ? kMarginFast : kMarginFaster;
 }
 
-// 0x45c640: the car stays on the road, but the line itself is always allowed.
-float OpponentPath::clamp_to_road(const Step& step, float offset, float margin) const {
-    const RoadNode& n = step.place.at();
-    const float line = line_offset(step.place) + step.carry;
-    const float left = -(side_ == 0 ? n.width_left : n.width_right) - line;
-    const float right = (side_ == 0 ? n.width_right : n.width_left) - line;
-    const float room = car_.half_width + margin;
+float PathNode::keep_on_road(float offset, float room) const {
     return std::clamp(offset, std::min(left + room, 0.0f), std::max(right - room, 0.0f));
+}
+
+// line: m to the right of the node.
+PathNode OpponentPath::edges(const RoadPlace& place, float line) const {
+    const RoadNode& n = place.at();
+    PathNode out;
+    out.left = -(side_ == 0 ? n.width_left : n.width_right) - line;
+    out.right = (side_ == 0 ? n.width_right : n.width_left) - line;
+    return out;
+}
+
+float OpponentPath::clamp_to_road(const Step& step, float offset, float margin) const {
+    return edges(step.place, line_offset(step.place) + step.carry).keep_on_road(offset, car_.half_width + margin);
+}
+
+std::vector<PathNode> OpponentPath::nodes(Vec3 car) const {
+    std::vector<PathNode> out;
+    out.reserve(steps_.size());
+    float distance = 0;
+    Vec3 from = car;
+    for (const Step& s : steps_) {
+        const Vec3 way = s.place.at().position - from;
+        // The car is beside the first node, so only the part along the road counts.
+        distance += out.empty() ? std::max(0.0f, flat_dot(way, s.place.at().travel(side_))) : flat_length(way);
+        out.push_back(edges(s.place, line_offset(s.place) + s.carry));
+        out.back().distance = distance;
+        from = s.place.at().position;
+    }
+    return out;
+}
+
+void OpponentPath::set_offsets(const std::vector<float>& offsets) {
+    for (size_t i = 0; i < std::min(steps_.size(), offsets.size()); ++i) {
+        steps_[i].offset = offsets[i];
+        place_point(steps_[i]);
+    }
+}
+
+const OpponentPath::Step* OpponentPath::step_beside(Vec3 position) const {
+    const Step* best = nullptr;
+    float best_distance = kNodeReach;
+    const auto look = [&](const Step& s) {
+        const Vec3 way = position - s.place.at().position;
+        const float distance = std::sqrt(dot(way, way));
+        if (distance < best_distance) best = &s, best_distance = distance;
+    };
+    std::for_each(trail_.begin(), trail_.end(), look);
+    if (passed_) look(*passed_);
+    std::for_each(steps_.begin(), steps_.end(), look);
+    return best;
+}
+
+RoadBeside OpponentPath::beside_line(Vec3 position) const {
+    const Step* step = step_beside(position);
+    const RoadPlace place = step ? step->place : closest_road_place(roads_, position, side_, car_.line);
+    if (!place.section) return {};
+    const RoadNode& n = place.at();
+    const float line = line_offset(place) + (step ? step->carry : 0.0f);
+    const PathNode road = edges(place, line);
+    return {dot(position - n.position, lateral_axis(n.travel(side_))) - line, road.left, road.right};
 }
 
 void OpponentPath::place_point(Step& step) const {
@@ -160,6 +218,8 @@ void OpponentPath::update(const Motion& car) {
         return flat_dot(s.point - car.position, way) <= 0;
     };
     while (!steps_.empty() && behind(steps_.front())) {
+        if (passed_) trail_.push_back(*passed_);
+        if (trail_.size() > kTrail) trail_.pop_front();
         passed_ = steps_.front();
         steps_.pop_front();
     }

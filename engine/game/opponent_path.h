@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <vector>
 
 #include "assets/road_network.h"
 #include "core/math.h"
@@ -42,6 +43,26 @@ struct OpponentCar {
     float half_width = 1.0f;
 };
 
+// A node of the path as the actions of the driver see it. left and right: the edges of the road, m from the line.
+struct PathNode {
+    float distance = 0;  // m from the car
+    float left = 0;
+    float right = 0;
+
+    // 0x45c640: so much room to the edge, but the line itself is always allowed.
+    [[nodiscard]] float keep_on_road(float offset, float room) const;
+};
+
+// Where a car is on the road beside the racing line, m to the right of the line.
+struct RoadBeside {
+    float lateral = 0;
+    float left = 0;  // edges of the road
+    float right = 0;
+
+    // m beyond the edge, negative on the road.
+    [[nodiscard]] float outside() const { return lateral > 0 ? lateral - right : left - lateral; }
+};
+
 class OpponentPath {
 public:
     // roads and route have to outlive the path.
@@ -63,6 +84,12 @@ public:
     // Lateral position on the route (RouteSample::lateral) where the path passes this distance.
     [[nodiscard]] float lateral_at(float route_distance) const;
 
+    // The points in front of the car, and the wish of an action for how far beside the line each of them lies.
+    [[nodiscard]] std::vector<PathNode> nodes(Vec3 car) const;
+    void set_offsets(const std::vector<float>& offsets);
+    // Measured from the line of the path, like the offsets: after a branch it still runs into the new one.
+    [[nodiscard]] RoadBeside beside_line(Vec3 position) const;
+
 private:
     struct Step {
         RoadPlace place;
@@ -73,12 +100,14 @@ private:
     };
     [[nodiscard]] float line_offset(const RoadPlace& place) const;
     [[nodiscard]] float edge_margin(float speed) const;
+    [[nodiscard]] PathNode edges(const RoadPlace& place, float line) const;
     [[nodiscard]] float clamp_to_road(const Step& step, float offset, float margin) const;
     [[nodiscard]] bool left_road(Vec3 position) const;
     [[nodiscard]] bool on_section(const RoadSection* section) const;
     void restart(const Motion& car);
     void extend(const Motion& car);
     void place_point(Step& step) const;
+    [[nodiscard]] const Step* step_beside(Vec3 position) const;
 
     const RoadNetwork& roads_;
     const Route& route_;
@@ -87,6 +116,7 @@ private:
     BranchChooser branches_;
     std::optional<Step> passed_;  // the last one behind the car
     std::deque<Step> steps_;      // in front of it
+    std::deque<Step> trail_;      // before passed_, for the cars that follow
     double race_seconds_ = 0;
 };
 
