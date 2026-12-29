@@ -94,7 +94,42 @@ The original has two vehicle physics. The rest of this document describes the fu
 | RX7 | 4.9 / 4.9 s | 11.0 / 12.0 s | 76 / 72 m/s | 57 / 19 m | 23 / 48 m/s2 |
 | Skyline | 4.6 / 2.6 s | 10.3 / 6.1 s | 84 / 109 m/s | 52 / 15 m | 22 / 49 m/s2 |
 
-The race times of the opponents hardly change (mean of 32 races with three opponents each: 169.8 s before, 168.7 s after), because the AI driver plans with its own limits for corners and brakes. Whether those limits are the ones of the original is a question of its own.
+The race times of the opponents hardly changed with it (mean of 32 races with three opponents each: 169.8 s before, 168.7 s after), because the AI driver still planned with its own limits for corners and brakes. The next section replaces them.
+
+## Corner and brake limits of the opponents
+
+Read in the machine code of `Speed.exe` 1.4 (NFS-6975), rebuilt in `game/opponent_pace.h`. **The original has no such limits.** An opponent works out neither the curvature ahead nor a braking distance. The files of the track say how fast to drive, and the brake follows a simple controller.
+
+**Target speed** (0x44c550)
+
+- Every node of the road network (chunk 0x34121) has a speed in m/s for each of its five racing lines and both directions (node +0x6a, one byte). A corner has low values, and the nodes before it already go down. A byte of 0 counts as 30 m/s (0x6ccac0).
+- The performance class of the car picks the line (0x44baf0), 0 is the fastest.
+- Target = speed of the node, times the speed factor of the skill (table RacerAITuning in GLOBALB, record +0x14: 0.95 for skill 0, 1 from skill 5), times the raw value of the rubber band (ctx+0x4b8). Unlike the engine, which only ever gets more power, the target also goes down when the opponent leads.
+- The node is not always the closest one (0x44cf30). Every 5 s (table [520]) the driver draws a shift from -(b + 1) to b nodes, with b from the skill (record +0x50: 8 for skill 0, 4 from skill 5). So a weak driver brakes too early or too late more often. The ends of a road section hold the shift.
+- The strategy of a racer may set a limit on top. The one of an ordinary race sets none (0x6cc98c = 1e9).
+
+**Pedals** (0x45fc90)
+
+- The difference between target and speed goes through a PID controller: 0.1 for the difference, 0.02 for its mean and 0.02 for its slope, both over the last four frames. The result is added to the pedal of the frame before, throttle above 0 and brake below. The step per frame is limited, 1 at a stand down to 0.2 from about 53 m/s (0x70617c).
+- The brake is only used from 2 m/s too much on (0x6b74a8). Below that the car rolls.
+- With a target below 5 m/s there are only full pedals or none, with one below 2 m/s it stops.
+
+**In the engine**
+
+- Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep the limits of `AiDriver` and their own planning.
+- Not rebuilt: the slip of the tyres takes a part of the pedal away once the race is 10 s old (0x460100), a few special actions with a target of their own (0x4515c0, 0x452070, 0x452710, 0x452d20, 0x454490), and the racing lines themselves. Our opponents still steer along their own line, which is up to some 15 m beside the line of the original.
+- Own rules: only nodes less than 100 m along the route from the car count, the limits because of traffic stay, and an opponent whose steering is at its stop takes the foot off the throttle.
+- Guess: the first shift is drawn at the start of the race.
+
+Measured before and after, all 32 circuit and sprint races, one player car with `-autodrive` against three opponents (seconds are the mean time of the opponents, resets are added up over 96 cars):
+
+| Field | Time before | after | Resets before | after |
+|---|---|---|---|---|
+| RX7 against FOCUS, CIVIC, ECLIPSE | 157.4 s | 137.9 s | 15 | 10 |
+| all stock GOLF | 179.7 s | 159.8 s | 20 | 11 |
+| all stock MIATA | 174.1 s | 155.0 s | 20 | 11 |
+
+Tests: `opponent_pace_speed_of_node`, `opponent_pace_skill_and_rubber_band`, `opponent_pace_pedals`, `opponent_pace_in_a_race`.
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 

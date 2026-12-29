@@ -16,6 +16,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace nfsu {
 
@@ -28,7 +29,16 @@ struct RacerAiTuning {
     // Satz je Können (0x779ff8 + 0x54 * Können), Feld +0x34: Wartezeit zwischen zwei Nitroschüssen der KI in s
     // (0x462b30 laut Caliko06 race_ai.md). Daten: 35 bei Können 0, 30 bei Können 9; race_ai.md nennt 35 bis 17 und
     // vermischt damit +0x34 mit +0x38 (rivals.md: 35/30 und 17/15). Bedeutung als Nitro-Wartezeit vermutet.
-    float nitro_wait(int skill) const { return v[224 + size_t(skill < 0 ? 0 : skill > 9 ? 9 : skill) * 21 + 13]; }
+    float nitro_wait(int skill) const { return v[record(skill) + 13]; }
+    // Share of the speed of the road an opponent drives, field +0x14 (0x77a00c, read in 0x44c550).
+    float speed_factor(int skill) const { return v[record(skill) + 5]; }
+    // So many nodes ahead or behind its own an opponent may read the speed, byte +0x50 (0x77a048).
+    int node_reach(int skill) const {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &v[record(skill) + 20], sizeof(bits));
+        return int(bits & 0xffu);
+    }
+    float node_interval() const { return v[520]; }  // 0x77a498: seconds until it picks another node
     // Skill 0..9 of an opponent without one of its own (0x4b4590): roll 0..1 against the distribution of the
     // difficulty 0..2 (0x77a400 + 0x28 * difficulty).
     int rolled_skill(int difficulty, float roll) const {
@@ -37,6 +47,9 @@ struct RacerAiTuning {
             if (roll <= v[first + i]) return int(i);
         return 9;
     }
+
+private:
+    static size_t record(int skill) { return 224 + size_t(skill < 0 ? 0 : skill > 9 ? 9 : skill) * 21; }
 };
 
 // Next roll 0..1 of a race, s is the state.

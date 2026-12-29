@@ -279,6 +279,7 @@ void AiDriver::notify_reset() {
     lost_for_ = 0;
     evade_ = 0;
     evade_goal_ = 0;
+    if (pace_) pace_->pedals().release();
 }
 
 AiDriver::Obstruction AiDriver::obstruction(const VehicleState& car, const RouteSample& here, float speed,
@@ -432,6 +433,23 @@ float AiDriver::corner_speed(float distance, float speed) const {
     return allowed;
 }
 
+void AiDriver::set_pedals(DriveControls& c, float speed, float dt, bool race_running) {
+    if (!race_running) {
+        c.brake = 1.0f;
+        if (pace_) pace_->pedals().release();
+        return;
+    }
+    if (pace_) {
+        const float pedal = pace_->pedals().update(target_speed_, speed, dt);
+        c.throttle = std::max(0.0f, pedal);
+        c.brake = std::max(0.0f, -pedal);
+        return;
+    }
+    const float diff = target_speed_ - speed;
+    c.throttle = clamp(diff * 0.5f, 0.0f, 1.0f);
+    c.brake = diff < -0.5f ? clamp(-diff * 0.3f, 0.0f, 1.0f) : 0.0f;
+}
+
 DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_running) {
     const RouteSample here = cursor_.update(route_, car.position);
     // Verloren: weit neben der Route und neben der eigenen Linie (Spur plus Ausweichen), und das eine Weile lang.
@@ -472,11 +490,11 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     DriveControls c;
     c.steer = clamp(error / settings_.full_steer_angle, -1.0f, 1.0f);
 
-    target_speed_ = race_running ? std::min(cap, corner_speed(here.distance, std::fabs(speed))) : 0.0f;
-    const float diff = target_speed_ - speed;
-    c.throttle = clamp(diff * 0.5f, 0.0f, 1.0f);
-    c.brake = diff < -0.5f ? clamp(-diff * 0.3f, 0.0f, 1.0f) : 0.0f;
-    if (!race_running) c.brake = 1.0f;
+    target_speed_ = 0.0f;
+    if (race_running)
+        target_speed_ = std::min(cap, pace_ ? pace_->target_speed(car.position, here.distance, dt)
+                                            : corner_speed(here.distance, std::fabs(speed)));
+    set_pedals(c, speed, dt, race_running);
     // Eigene Regel (Karte 3514): Reicht der volle Einschlag nicht, vom Gas. Die Fahrphysik gibt mit Gas weniger
     // Lenkwinkel frei (0x460a80, Pedalanteil in Vehicle::steering); mit Vollgas bei vollem Einschlag schob das
     // Spielerauto (RX7) auf allen Strecken über die Linie hinaus und kam auf 48 der 73 Rücksetzungen (FPU 53 Bit).
@@ -491,6 +509,7 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
         c.throttle = 0.6f;
         c.brake = 0;
         c.steer = recover_steer_;
+        if (pace_) pace_->pedals().release();
         return c;
     }
     if (race_running && std::fabs(speed) < settings_.stuck_speed && c.throttle > 0.5f)

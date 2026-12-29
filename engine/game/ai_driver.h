@@ -1,16 +1,18 @@
 #pragma once
-// Einfacher KI-Fahrer: folgt der Rennroute mit Vorausschaupunkt, wählt die Geschwindigkeit nach der
-// Krümmung voraus und befreit sich rückwärts, wenn er feststeckt.
+// Simple AI driver: steers at a point ahead on its line and frees itself backwards when it is stuck. The player's car
+// with -autodrive chooses its speed by the curvature ahead, an opponent by the original's rule (set_pace).
 //
-// Das ist bewusst nicht die KI von Speed.exe. Die fährt auf dem Straßennetz (0x34121/22, Caliko06
-// docs/re/race_ai.md, traffic.md) mit Aktionen wie Pass, Block, Draft. Übernommen sind nur einzelne Werte:
-//   - Festgefahren-Befreiung rückwärts 1,3 s, danach 6 s Sperre (ai_stuck.md: Dauer 0x462ae0, Sperre 0x462aa0)
-//   - mehr als 20 m neben der Linie gilt als verloren (ai_stuck.md: 0x6b7690 = 20.0), hier: Zurücksetzen
-// Schnittstelle: VehicleState rein, DriveControls raus (game/vehicle_state.h). Kein Fahrzeugmodell.
+// The steering is not the one of Speed.exe, which drives on the road network (0x34121/22, Caliko06
+// docs/re/race_ai.md, traffic.md) with actions such as Pass, Block and Draft. Only single values are taken over:
+//   - backing out for 1.3 s, then not again for 6 s (ai_stuck.md: 0x462ae0, 0x462aa0)
+//   - more than 20 m beside the line counts as lost (ai_stuck.md: 0x6b7690 = 20.0), here: a reset
+// Interface: VehicleState in, DriveControls out (game/vehicle_state.h). No vehicle model.
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "assets/track_data.h"
+#include "game/opponent_pace.h"
 #include "game/racing_line.h"
 #include "game/road_obstacle.h"
 #include "game/route.h"
@@ -95,6 +97,12 @@ public:
         drivable_ = std::move(drivable);
         self_ = self;
     }
+    // Optional: target speed and pedals of the original's opponents instead of the own corner limit.
+    void set_pace(const OpponentPace& pace) { pace_.emplace(pace); }
+    // Raw value of the rubber band, only with set_pace.
+    void set_pace_scale(float scale) {
+        if (pace_) pace_->set_scale(scale);
+    }
     bool blocking() const { return blocking_; }
     float evade_offset() const { return evade_; }  // zusätzliche Querablage wegen eines Hindernisses
 
@@ -105,6 +113,8 @@ public:
 
 private:
     float corner_speed(float distance, float speed) const;
+    // Throttle and brake for target_speed_.
+    void set_pedals(DriveControls& c, float speed, float dt, bool race_running);
     void build_avoidance(const TrackData& track);
     Vec3 line_point(float distance) const;  // Punkt der eigenen Linie (eben)
     int entry(float distance) const;        // Eintrag der Ausweichtabelle zu dieser Strecke
@@ -127,6 +137,7 @@ private:
     // Neue Ausweichlage und Höchsttempo wegen der Hindernisse.
     float avoid_obstacles(const VehicleState& car, const RouteSample& here, float speed, float dt);
 
+    std::optional<OpponentPace> pace_;
     const std::vector<RoadObstacle>* obstacles_ = nullptr;
     std::function<bool(Vec3)> drivable_;
     const std::vector<RoadRacer>* rivals_ = nullptr;

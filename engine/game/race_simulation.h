@@ -50,6 +50,7 @@ struct SimRacer {
     UpgradeSpec upgrades;               // levels the car drives with
     Vec3 anchor;                        // Ort, an dem diese Zeit begann
     VehicleControls last_controls;      // Eingaben des letzten Physikschritts (Bremslicht, Effekte)
+    std::unique_ptr<RoadPace> pace;     // speeds of the road for its car, only an opponent on the street
     float rubber_timer = 0;             // Zeit seit der letzten Gummiband-Rechnung (ctx+0x420)
     float nitro_wait = 0;               // Zeit seit dem letzten Nitroschuss der KI
     float best_progress = 0;            // bester Fortschritt (Runde + Anteil) für die Fortschrittsregel
@@ -229,6 +230,7 @@ private:
     bool reset_racer(size_t i, const VehicleState& state, float ahead);
     // Gemeinsame fahrbare Linie der KI (game/racing_line.h), jedes KI-Auto fährt parallel dazu.
     void build_ai_line(const std::vector<StartPose>& grid);
+    void set_opponent_pace(uint32_t seed);
     RacerAiTuning ai_tuning_;
     float rubber_strength_ = 1.0f;
     bool catch_up_ = true;
