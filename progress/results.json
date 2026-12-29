@@ -235,6 +235,7 @@
   "collision_trackb1001",
   "collision_wall_heights",
   "collision_walls_and_sweep",
+  "contact_impulse_inertia_not_turned",
   "crowd_all_end_scenes",
   "crowd_all_start_scenes",
   "crowd_bones_move",
