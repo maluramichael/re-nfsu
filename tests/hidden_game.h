@@ -47,12 +47,19 @@ public:
         std::filesystem::remove_all(folder_, ignored);
     }
 
-    // What follows the text in the first line of the log that has it.
-    std::string logged(const std::string& text) const {
+    // What follows the text in every line of the log that has it, in order.
+    std::vector<std::string> all_logged(const std::string& text) const {
+        std::vector<std::string> found;
         std::ifstream log(folder_ / "nfsu.log");
         for (std::string line; std::getline(log, line);)
-            if (const size_t at = line.find(text); at != std::string::npos) return line.substr(at + text.size());
-        return {};
+            if (const size_t at = line.find(text); at != std::string::npos)
+                found.push_back(line.substr(at + text.size()));
+        return found;
+    }
+    // The same for the first of these lines.
+    std::string logged(const std::string& text) const {
+        const std::vector<std::string> found = all_logged(text);
+        return found.empty() ? std::string() : found.front();
     }
 
     std::uintmax_t log_size() const {
@@ -74,9 +81,10 @@ private:
     pid_t pid_ = -1;
 };
 
-// Waits until the log of every game has the text, followed by something. `meanwhile` runs between the looks.
+// Waits until the log of every game has `times` lines with the text, the last one followed by something. `meanwhile`
+// runs between the looks.
 inline bool wait_for_logs(const std::vector<const HiddenGame*>& games, const std::string& text,
-                          const std::function<void()>& meanwhile = {}) {
+                          const std::function<void()>& meanwhile = {}, size_t times = 1) {
     using Clock = std::chrono::steady_clock;
     struct Grown {
         std::uintmax_t size = 0;
@@ -89,7 +97,8 @@ inline bool wait_for_logs(const std::vector<const HiddenGame*>& games, const std
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         bool all = true;
         for (size_t i = 0; i < games.size(); ++i) {
-            if (!games[i]->logged(text).empty()) continue;
+            const std::vector<std::string> found = games[i]->all_logged(text);
+            if (found.size() >= times && !found[times - 1].empty()) continue;
             all = false;
             if (const std::uintmax_t size = games[i]->log_size(); size != grown[i].size) {
                 grown[i] = {size, Clock::now()};
