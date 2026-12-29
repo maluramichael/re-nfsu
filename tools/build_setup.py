@@ -35,7 +35,8 @@ def main() -> None:
     empty.mkdir(parents=True, exist_ok=True)
     run(test, empty, failure="nfsu_test without game data failed")
     if o.full:
-        run(test, machine.game_folder(), failure="nfsu_test with game data failed")
+        run(sys.executable, "-I", REPO / "tools/test.py", "--game", machine.game_folder(),
+            failure="tests with game data failed")
     print(f"setup {o.version or '(version from the CMake cache)'}: {setup}")
     print(f"SHA256 {hashlib.sha256(setup.read_bytes()).hexdigest()}")
 

@@ -14,8 +14,8 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
   - docs/progress.md         Tabelle je Bereich
   - README.md                Block zwischen <!-- status:start --> und <!-- status:end -->
 
-Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt das
-Testprogramm bei einem Lauf ohne Filter neben sich, re-sacredgold tests/main.cpp) und übernimmt es nur, wenn kein
+Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt
+tools/test.py bei einem Lauf ohne Filter, auf Windows auch das Testprogramm selbst) und übernimmt es nur, wenn kein
 Fall übersprungen wurde (ein Lauf ohne Spieldaten zählt nicht). A run older than the last line of verlauf.csv
 is not taken either, nor one whose cases do not match tests/ (a build from before a rebase). A case that the program
 lacks on this system (a test of Direct3D 9 on the Mac), but that the source in tests/ still has, keeps its last
@@ -25,7 +25,7 @@ result; the progress numbers of the last run are then kept too.
 Aufruf:
   uv run --no-project python -I tools/progress.py            Ausgaben aus den Eingaben neu schreiben
   uv run --no-project python -I tools/progress.py --record   letzten vollen Testlauf übernehmen, dann schreiben
-  uv run --no-project python -I tools/progress.py --run      Testprogramm im Hintergrundmodus, dann --record
+  uv run --no-project python -I tools/progress.py --run      tools/test.py, dann --record
   uv run --no-project python -I tools/progress.py --check    nichts schreiben, Exit 1, wenn Ausgaben veraltet sind
   uv run --no-project python -I tools/progress.py --backfill frühere Stände aus der Git-History rekonstruieren
 Auf GitHub (ohne uv): python -I tools/progress.py --check
@@ -37,7 +37,6 @@ import argparse
 import csv
 import io
 import json
-import os
 import re
 import subprocess
 import sys
@@ -45,8 +44,6 @@ from datetime import datetime
 from pathlib import Path
 
 # Projekt
-TEST_EXE = "nfsu_test.exe"  # liegt in .local/bin
-BACKGROUND_ENV = "NFSU_BACKGROUND"  # Hintergrundmodus für --run (HANDBUCH.md Abschnitt 18)
 TEST_MACROS = ("NFSU_TEST", "NFSU_TEST_DATA")  # Makros, mit denen Testfälle registriert werden (für --backfill)
 # Optionale zweite Kurve aus "progress": (Schlüssel, Gesamtzahl, Beschriftung) oder None.
 # re-sacredgold: ("script_host", 2203278, "script records with an effect").
@@ -242,7 +239,7 @@ def mismatch(ran: set[str]) -> str:
 
 def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
     if not TEST_RESULTS.exists():
-        print(f"keine test-results.json: erst {TEST_EXE} ohne Filter mit Spieldaten laufen lassen (oder --run)")
+        print("keine test-results.json: erst tools/test.py ohne Filter mit Spieldaten laufen lassen (oder --run)")
         return None
     # A run from before the last recorded state is a leftover of an older build, for example .local/bin of a checkout
     # that has not been built for days. Taking it would replace newer results with older ones, and the pre-push hook
@@ -278,14 +275,7 @@ def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
 
 
 def run_tests() -> None:
-    exe = REPO / ".local" / "bin" / TEST_EXE
-    env = dict(os.environ, **{BACKGROUND_ENV: "1"})
-    game = REPO / ".local" / "game"
-    if not game.exists():  # Worktree: Spieldaten des Hauptarbeitsbaums
-        game = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent / ".local" / "game"
-    r = subprocess.run([str(exe), str(game)], cwd=REPO, env=env, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
-    print(r.stdout.strip().splitlines()[-2] if r.stdout.strip() else f"{TEST_EXE} ohne Ausgabe")
+    subprocess.run([sys.executable, "-I", str(REPO / "tools" / "test.py")], cwd=REPO)
 
 
 def backfill(features) -> list[dict]:

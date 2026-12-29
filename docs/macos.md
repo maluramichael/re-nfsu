@@ -6,7 +6,7 @@ Stand 15.12.2026. Die Engine baut auf macOS nativ mit clang (Apple Silicon, arm6
 
 ```
 brew install cmake sdl2
-sh tools/build-mac.sh -t        # baut nach .local/build-mac und lässt nfsu_test laufen
+sh tools/build-mac.sh -t        # baut nach .local/build-mac und lässt tools/test.py laufen (braucht uv)
 .local/build-mac/app/nfsu -data ~/Games/nfsu
 ```
 

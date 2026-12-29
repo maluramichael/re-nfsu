@@ -13,7 +13,7 @@ Building is done on Windows 10 or 11, it does not work on Windows XP itself. You
 uv run --no-project python -I tools/build.py     # configures Win32 / v141_xp, builds, runs the tests against .local/game
 ```
 
-The exes land in `.local/bin`: `nfsu.exe`, the launcher, the setup and `nfsu_test.exe`. Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files; `nfsu_test.exe .local/game <name>` runs one case. `uv run --no-project python -I tools/validate.py` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
+The exes land in `.local/bin`: `nfsu.exe`, the launcher, the setup and `nfsu_test.exe`. Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files; `nfsu_test.exe .local/game <name>` runs one case, `tools/test.py` runs all of them in parallel ([Tests](#tests)). `uv run --no-project python -I tools/validate.py` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
 
 A tag `v*` builds the Windows setup and the Linux archive on GitHub and publishes a release with both.
 
@@ -35,6 +35,23 @@ The engine builds natively on Linux (gcc or clang, SDL2, OpenGL). Build it yours
 ## Checks
 
 `uv run --no-project python -I tools/check.py` checks format, lint and the tests under AddressSanitizer, with `--full` also for leaks; on macOS and Linux `sh tools/check.sh`. `uv run --no-project python -I tools/check_files.py` refuses game files and decompiled code.
+
+## Tests
+
+```
+uv run --no-project python -I tools/test.py              # all cases, half the cores
+uv run --no-project python -I tools/test.py -j 4 race_   # only the cases with race_ in their name, 4 processes
+uv run --no-project python -I tools/test.py =race_same_everywhere
+```
+
+`tools/test.py` starts every case as a process of its own, hidden and silent. All 802 cases with game data take about two and a half minutes with 5 processes on a Mac with 18 cores. `tools/build.py` and the `-t` of the build scripts for macOS and Linux use it too.
+
+- Every worker has a copy of the test program in `.local/shard-<n>/`, because the program puts its temp folder beside itself. So start only one run per work tree.
+- The cases `net_*`, `online_*`, `lobby*` and `*lan_*` may share network ports, they run one after another.
+- The longest cases start first, `.local/test-times.json` remembers how long each took.
+- `NFSU_TEST_MEM_MB` (default 4096) and `NFSU_TEST_TIMEOUT_S` (default 1800) hold for each process.
+- A failed case shows its output, and the run ends with exit code 1. A case without a verdict (crash, time limit) counts as failed.
+- A run without a filter writes `.local/bin/test-results.json`, on every system, for `tools/progress.py --record`.
 
 ## Layout
 

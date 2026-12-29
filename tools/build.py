@@ -56,8 +56,7 @@ def main(argv: list[str] | None = None) -> None:
         shutil.copy2(build / exe, bin_)
     print(f"built to {bin_}: {', '.join(Path(exe).name for exe in BUILT)}")
     if not o.no_test:
-        os.environ["NFSU_BACKGROUND"] = "1"  # test windows behind all others, no focus (engine/core/background.h)
-        run(bin_ / "nfsu_test.exe", game, failure="nfsu_test failed")
+        run(sys.executable, "-I", REPO / "tools/test.py", "--game", game, failure="tests failed")
 
 
 if __name__ == "__main__":

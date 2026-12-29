@@ -1,6 +1,6 @@
 #!/bin/sh
 # Baut re-nfsu nativ auf macOS (Apple Silicon) mit clang und SDL2 (docs/macos.md).
-#   tools/build-mac.sh [-t] [-a]     builds to .local/build-mac, result .local/build-mac/app/nfsu; -t runs nfsu_test
+#   tools/build-mac.sh [-t] [-a]     builds to .local/build-mac, result .local/build-mac/app/nfsu; -t runs tools/test.py
 #                                    afterwards, -a packs NFSU.app and installs it to /Applications (make-app-mac.sh)
 # Spieldaten: Ordner aus der Umgebungsvariable NFSU_GAME_DIR, sonst ~/Games/nfsu.
 # anvil (gemeinsamer Code) kommt per FetchContent auf dem Tag aus CMakeLists.txt; ANVIL_DIR=<pfad> nimmt stattdessen einen
@@ -19,6 +19,5 @@ for opt in "$@"; do
     continue
   fi
   game=${NFSU_GAME_DIR:-$HOME/Games/nfsu}
-  # Kein Ton, Speichergrenze für Testläufe: Tests laufen ohne Fenster im Vordergrund.
-  SDL_AUDIODRIVER=dummy NFSU_BACKGROUND=1 NFSU_TEST_MEM_MB=${NFSU_TEST_MEM_MB:-4096} "$build/tests/nfsu_test" "$game"
+  uv run --no-project python -I "$root/tools/test.py" --game "$game"
 done
