@@ -52,7 +52,6 @@ constexpr const char* kCoverBack = "DummyMagazineBack.fng";  // hinter dem Auto 
 constexpr const char* kUgExplained = "MU_UG_Explained.fng";
 constexpr const char* kChooseCar = "MU_UG_ChooseCareerCar.fng";
 constexpr const char* kLoadSave = "PC_LoadSave.fng";
-constexpr const char* kMenubar = "PC_menubar.fng";
 // Die Fenster des Originals für Rückfragen und Meldungen, aus Global/GLOBALB.BUN.
 constexpr const char* kQuestion = "GenericDialog.fng";
 constexpr const char* kNotice = "GenericOKDialog.fng";
@@ -213,6 +212,7 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
             break;
         case GarageScreens::Result::Stay: {
             garage_.show(*player_, middle_.get(), background_.get(), language_);
+            update_bar();
             const std::optional<GarageScreens::Dialog> d = garage_.take_dialog();
             if (d && d->first) {
                 open_question(Question::Garage, text_of(d->message));
@@ -351,7 +351,7 @@ void FrontEndFlow::show(Screen screen) {
         open_career_dialog();
     } else
         setup_garage_back(), show_tuning();
-    setup_bar();
+    update_bar();
     cue_speech(name);
     // Wartet ein Magazin, kommt es vor dem Knotenpunkt (0x4ab640); eine Meldung (Finale) hat Vorrang.
     if (screen == Screen::UgMenu && !dialog_ && career_.career()) {
@@ -1251,13 +1251,6 @@ void FrontEndFlow::press(MenuKey key) {
         case MenuKey::Quit:
             break;  // Delete: only on the profile page, Quit: above
     }
-}
-
-void FrontEndFlow::setup_bar() {
-    bar_ = MenuBar::for_screen(find_package(packages_, kMenubar), *player_);
-    // Only the player's own cars can be customized (0x4bcb00, 0x4bd147).
-    const bool fixed_car = screen_ == Screen::CarSelect && car_kind() != MenuCarKind::Customizable;
-    if (bar_ && (fixed_car || (screen_ == Screen::Garage && !garage_.has_extra()))) bar_->hide(BarAction::Extra);
 }
 
 void FrontEndFlow::ask_quit() {

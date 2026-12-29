@@ -74,6 +74,22 @@ std::u16string text_of(const PackagePlayer& p, const char* name) {
     return o >= 0 && p.state(size_t(o)).has_text ? p.state(size_t(o)).text : std::u16string();
 }
 
+bool shown(const PackagePlayer& p, const char* name) {
+    const int o = find_named(p, name);
+    return o >= 0 && p.state(size_t(o)).visible;
+}
+
+// Colour that the bar offers on the page of the decal brands, not the one on the car; "twice" when the page writes its
+// own text over it.
+std::string decal_caption(const FrontEndFlow& flow) {
+    if (!flow.bar()) return "no bar";
+    if (shown(flow.player(), "DecalColorText")) return "twice";
+    const bool white = shown(*flow.bar(), "DecalColor_text_01"), black = shown(*flow.bar(), "DecalColor_text_02");
+    if (white && black) return "both";
+    if (shown(*flow.bar(), "DecalColor_hotkey") != (white || black)) return "key and text differ";
+    return white ? "white" : black ? "black" : "none";
+}
+
 void collect_thumbs(const PackagePlayer& p, std::set<uint32_t>& out) {
     uint32_t thumb = feng_hash("thumb");  // ohne const: sonst meldet v141 den Überlauf der Hashrechnung (C4307)
     for (size_t i = 0; i < p.object_count(); ++i)
@@ -507,10 +523,15 @@ NFSU_TEST_DATA(garage_decal_screens) {
     check(package() == "MU_GarageDecals_Zone.fng", "gesperrte Zone bleibt zu");
     press(flow, {MenuKey::Left, MenuKey::Left, MenuKey::Accept});  // Frontscheibe
     check(package() == "MU_GarageDecals_Brand.fng", "Scheibe: gleich die Marke");
-    press(flow, {MenuKey::Right});
-    check(text_of(flow.player(), "DecalColorText") == u"White Decal", "Weiß zuerst");
+    check(decal_caption(flow) == "none", "Remove Decal has no colour");
+    press(flow, {MenuKey::Customize, MenuKey::Right});
+    check(decal_caption(flow) == "black", "white on the car, the key does nothing on Remove Decal");
     press(flow, {MenuKey::Customize});
-    check(text_of(flow.player(), "DecalColorText") == u"Black Decal", "C wechselt auf Schwarz");
+    check(decal_caption(flow) == "white", "C puts black on the car");
+    press(flow, {MenuKey::Left});
+    check(decal_caption(flow) == "none", "back on Remove Decal: no colour");
+    press(flow, {MenuKey::Right});
+    check(decal_caption(flow) == "white", "the colour stays");
     const uint32_t shown = part_choice(flow.shown_parts(), 67);
     check(shown != 0 && c.garage().career.empty(), "Vorschau am 3D-Auto");
     flow.take_save_request();

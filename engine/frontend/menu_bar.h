@@ -14,6 +14,8 @@ namespace nfsu::frontend {
 // What a click on the bar means (0x4e7320). Extra is the third key of a screen: customize, defaults, decal colour.
 enum class BarAction { Back, Next, Quit, Extra, DeleteProfile };
 
+enum class DecalColour { White, Black };
+
 class MenuBar {
 public:
     // nullptr when the screen has no bar. Hides the console help of the screen below it (0x4f7f60).
@@ -26,6 +28,9 @@ public:
     bool has(BarAction action) const;
     // Entry of an action that does nothing here.
     void hide(BarAction action);
+    // Caption of the key that changes the decal colour, if the screen has that entry (0x4e68b5, 0x4e6950). It names the
+    // colour the key changes to, not the one on the car (0x512690).
+    void offer_decal_colour(DecalColour colour);
     // Lights the entry under the pointer; returns it.
     std::optional<BarAction> point(const MenuMouse& mouse);
 

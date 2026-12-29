@@ -165,10 +165,7 @@ void FrontEndFlow::show_car() {
         show_thumbs(*player_, names, makers);
         player_->set_texture(object("SecondaryCarLogo"), feng_hash("SECONDARY_LOGO_" + car()));
     }
-    // "Customize" of the bar comes and goes with the car.
-    if (screen_ == Screen::CarSelect && bar_ &&
-        bar_->has(BarAction::Extra) != (car_kind() == MenuCarKind::Customizable))
-        setup_bar();
+    if (screen_ == Screen::CarSelect && bar_) update_bar();
     if (screen_ == Screen::UgChooseCar && !cars_.empty()) {
         // CarCost: Beschriftung "Cost:" und Kaufpreis (0x4c44c0, Format "%s %d" 0x6c7900).
         const std::u16string cost = text_of(kCostLabel) + u" " + widen(std::to_string(cars_[car_index_].price));

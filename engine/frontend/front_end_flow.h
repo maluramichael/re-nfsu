@@ -160,7 +160,7 @@ public:
 
 private:
     void show(Screen screen);
-    void setup_bar();
+    void update_bar();
     void press_bar(BarAction action);
     void point_dialog(const MenuMouse& mouse);
     std::optional<MenuKey> point_screen(const MenuMouse& mouse);

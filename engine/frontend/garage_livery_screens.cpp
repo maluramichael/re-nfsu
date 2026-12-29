@@ -16,9 +16,8 @@ constexpr uint32_t kReplace = 0x62ac06db, kRemove = 0x7758f62d;
 constexpr uint32_t kRemoveHood = 0x8c5249b2;   // "Hood decals can only be applied to stock hoods."
 constexpr uint32_t kClearZone = 0x571dddc6;    // "... conflicts with a previously applied layout."
 constexpr uint32_t kRemoveDecal = 0x7a45b5c5;  // "Remove Decal"
-constexpr uint32_t kWhiteDecal = 0xa39f11f8, kBlackDecal = 0x3cc939b4;
-constexpr uint32_t kLayout1 = 0x8c1ed0ae;  // "Layout 1", "Layout 2" danach
-constexpr uint32_t kPlace1 = 0x6bc2ecf0;   // "Slot 1", bis "Slot 8" fortlaufend
+constexpr uint32_t kLayout1 = 0x8c1ed0ae;      // "Layout 1", "Layout 2" danach
+constexpr uint32_t kPlace1 = 0x6bc2ecf0;       // "Slot 1", bis "Slot 8" fortlaufend
 
 // Arten und Gruppen: Sprachtext und Symbol (0x4e40d0, 0x4e4c40).
 struct VinylText {
@@ -365,10 +364,8 @@ void GarageScreens::show_decals(PackagePlayer& page, const LanguageTable& langua
         heading = *s;
     }
     set_named_text(page, "GarageDecalsHeading", heading);
-    show_named(page, "DecalColorText", decal != nullptr);
-    if (const std::u16string* s = language.find(p.black ? kBlackDecal : kWhiteDecal))
-        set_named_text(page, "DecalColorText", *s);
-    for (const char* n : {"PartsPriceGroup", "PartsPrice"}) show_named(page, n, false);
+    // "DecalColorText" is the console hint: 0x512690 hides it, the bar has the caption (MenuBar::offer_decal_colour).
+    for (const char* n : {"DecalColorText", "PartsPriceGroup", "PartsPrice"}) show_named(page, n, false);
 }
 
 }  // namespace nfsu::frontend

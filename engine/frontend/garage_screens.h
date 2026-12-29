@@ -17,6 +17,7 @@
 #include "assets/style_rewards.h"
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
+#include "frontend/menu_bar.h"
 #include "frontend/menu_mouse.h"
 #include "game/car_trade.h"
 #include "game/livery_shop.h"
@@ -74,6 +75,10 @@ public:
     Click point(const MenuMouse& mouse, const PackagePlayer& page);
     // The key "C" does something on this page.
     bool has_extra() const;
+    // The colour that the key "C" changes to on the page of the decal brands.
+    DecalColour other_decal_colour() const {
+        return !pages_.empty() && pages_.back().black ? DecalColour::White : DecalColour::Black;
+    }
     // Taste "C": Farbgruppe wechseln, Vinyl färben, Aufkleber schwarz oder weiß, in CUSTOMIZE RIDE am Knoten
     // "Change to stock".
     Result extra();

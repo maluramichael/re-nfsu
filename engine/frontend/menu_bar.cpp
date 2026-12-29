@@ -1,6 +1,7 @@
 #include "frontend/menu_bar.h"
 
 #include <string>
+#include <string_view>
 
 #include "frontend/feng_text.h"
 
@@ -14,6 +15,7 @@ struct Entry {
     const char* text;    // lights up
     BarAction action;
 };
+constexpr const char* kDecalColourPrefix = "decalcolor_";
 constexpr Entry kEntries[] = {
     {"back_tag", "Back_", "Back_button", "Back_text", BarAction::Back},
     {"next_tag", "Next_", "Next_button", "Next_text", BarAction::Next},
@@ -21,7 +23,7 @@ constexpr Entry kEntries[] = {
     {"changecolor_tag", "changecolor_", "Changecolor_button", "ChangeColor_text", BarAction::Next},
     {"customize_tag", "customize_", "MultiButton", "Customize_text", BarAction::Extra},
     {"defaultcontsettings_tag", "default_", "MultiButton", "Default_text", BarAction::Extra},
-    {"DecalColor_tag", "decalcolor_", "MultiButton", "DecalColor_text_01", BarAction::Extra},
+    {"DecalColor_tag", kDecalColourPrefix, "MultiButton", "DecalColor_text_01", BarAction::Extra},
     {"stock_tag", "stock_", "MultiButton", "Stock_text", BarAction::Extra},
     {"DeleteProfile_tag", "deleteprofile_", "MultiButton", "DeleteProfile_text", BarAction::DeleteProfile},
 };
@@ -84,6 +86,14 @@ void MenuBar::hide(BarAction action) {
             if (o.parent < 0 && lower(o.name).rfind(lower(kEntries[e].prefix), 0) == 0)
                 player_.set_visible(int(i), false);
         }
+    }
+}
+
+void MenuBar::offer_decal_colour(DecalColour colour) {
+    for (int e = 0; e < kEntryCount; ++e) {
+        if (!(shown_ & (1u << e)) || std::string_view(kEntries[e].prefix) != kDecalColourPrefix) continue;
+        show_named(player_, "DecalColor_text_01", colour == DecalColour::White);
+        show_named(player_, "DecalColor_text_02", colour == DecalColour::Black);
     }
 }
 

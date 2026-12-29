@@ -299,7 +299,9 @@ bool GarageScreens::has_extra() const {
     if (!shop_ || pages_.empty()) return false;
     const Page& p = pages_.back();
     if (p.kind == Kind::Hub) return !shop_->career_mode();
-    return p.kind == Kind::DecalBrands || p.kind == Kind::VinylLayers || (p.kind == Kind::Paint && p.vinyl_layer < 0);
+    // "Remove Decal" has no colour (0x512690, 0x512900).
+    if (p.kind == Kind::DecalBrands) return decal_at(p.index) != nullptr;
+    return p.kind == Kind::VinylLayers || (p.kind == Kind::Paint && p.vinyl_layer < 0);
 }
 
 // Lists: arrows and the selected picture, as everywhere (0x4f7d30).
@@ -343,7 +345,7 @@ GarageScreens::Result GarageScreens::extra() {
     if (p.kind == Kind::Paint && p.vinyl_layer < 0) {
         step_finish(1);
     } else if (p.kind == Kind::DecalBrands) {
-        p.black = !p.black;
+        if (has_extra()) p.black = !p.black;
     } else if (p.kind == Kind::VinylLayers) {
         const CarPart* vinyl = livery().layer_vinyl(int(p.index));
         if (!vinyl || vinyl_remap_colours(*vinyl) == 0) return Result::Stay;
