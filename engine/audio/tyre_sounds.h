@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "audio/car_side.h"
 #include "audio/sound_commands.h"
 #include "audio/sound_loop.h"
 #include "audio/sound_patch.h"
@@ -61,13 +62,12 @@ private:
         std::vector<SoundLoop> loops;  // one per voice of the program
     };
     struct Way;
-    struct Wheels;
 
     void step(const RaceSoundInput& in);
     // How far the tyres are beyond their limit, 0..1024.
-    int skid(Side& side, const Wheels& wheels, float speed) const;
+    int skid(Side& side, const SideWheels& wheels, float speed) const;
     void slide(Side& side, const Way& way) const;
-    void brake(Side& side, const Way& way, const Wheels& wheels, bool braking) const;
+    void brake(Side& side, const Way& way, const SideWheels& wheels, bool braking) const;
     static void sound(Side& side, const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
 
     std::array<Side, 2> sides_;
