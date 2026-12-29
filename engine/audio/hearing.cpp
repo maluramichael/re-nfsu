@@ -35,4 +35,15 @@ Heard heard_from(const SoundReaches& reaches, const Vec3& ear, const Vec3& look,
     return {distance_volume(reaches, std::sqrt(dot(way, way)), angle), -std::sin(angle)};
 }
 
+int engine_side(const EngineSideRule& rule, const CarView& view) {
+    if (view.hood) return std::clamp(rule.hood, 0, kFullEngineSide);
+    // How far the camera has turned from behind the car to its front (0x52e8c0).
+    const Vec3 way = view.position - view.ear;
+    const float lengths = std::hypot(way.x, way.y) * std::hypot(view.forward.x, view.forward.y);
+    const float cosine = lengths > 0.01f ? (way.x * view.forward.x + way.y * view.forward.y) / lengths : 1.0f;
+    const float turn = std::acos(std::clamp(cosine, -1.0f, 1.0f));
+    return std::clamp(rule.behind + static_cast<int>(turn / kPi * static_cast<float>(kFullEngineSide)), 0,
+                      kFullEngineSide);
+}
+
 }  // namespace nfsu::audio

@@ -215,7 +215,9 @@ NFSU_TEST(audio_music_player) {
 }
 
 NFSU_TEST(audio_race_events) {
-    RaceSounds s({}, 1, {}, {nfsu::test::plain_wind(), nullptr, nullptr, nullptr, nullptr});
+    RaceSoundRules rules;
+    rules.wind = nfsu::test::plain_wind();
+    RaceSounds s({}, 1, {}, rules);
     RaceSoundInput in = rolling(0);
     in.countdown = 3;
     std::vector<SoundCommand> c = s.update(in, kDt);
@@ -259,7 +261,10 @@ NFSU_TEST(audio_race_events) {
 }
 
 NFSU_TEST(audio_race_collisions) {
-    RaceSounds s({}, 1, {}, {nullptr, test::plain_impact(), nullptr, nullptr, test::plain_scrape()});
+    RaceSoundRules rules;
+    rules.world_impact = test::plain_impact();
+    rules.scrape = test::plain_scrape();
+    RaceSounds s({}, 1, {}, rules);
     run(s, rolling(30), 10);
     const auto impacts = [](const std::vector<SoundCommand>& c, int first, int last) {
         return std::count_if(c.begin(), c.end(), [&](const SoundCommand& e) {

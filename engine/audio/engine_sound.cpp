@@ -15,9 +15,7 @@ namespace {
 
 constexpr float kStep = 1.0f / 60.0f;  // the original steps once per frame
 constexpr int kPitchRange = 0x3fff;
-constexpr int kAngles = 1024;
 constexpr float kHalfPi = 1.57079633f;
-constexpr float kPi = 3.14159265f;
 
 // Shifting (0x5292b0, 0x5293e0, 0x529530).
 constexpr float kShiftMinRpm = 3000;  // 0x6b65d0
@@ -237,10 +235,10 @@ void EngineSound::update_surge(const EngineDrive& in) {
 
 // 0x529cd0, opponents 0x5235a0.
 void EngineSound::update_volume(int view_angle) {
-    const int angle = std::clamp(view_angle, 0, kAngles);
+    const int angle = std::clamp(view_angle, 0, kFullEngineSide);
     const float add = surge_.value() * info_.surge_volume;
     const float exhaust = float(info_.exhaust_volume) * fade(angle / 2) + add;
-    float engine = float(info_.engine_volume) * fade((kAngles - angle) / 2) + add;
+    float engine = float(info_.engine_volume) * fade((kFullEngineSide - angle) / 2) + add;
     if (exhaust > engine) engine += (exhaust - engine) * info_.surge_engine * surge_.value();
     const float push = 1 + push_.value();
     tone_.engine_volume = std::clamp(whole(engine * push), 0, kPatchFullVolume);
@@ -363,15 +361,9 @@ void EngineSounds::play(Playing& p, SoundClass sound_class, float pan) {
 
 EngineSounds::Heard EngineSounds::hear_player(const Car& car, const EngineFrame& frame) {
     Heard heard;
-    heard.view_angle = car.info.hood_view_angle;
-    if (frame.view == EngineView::Hood) return heard;
-    // How far the camera has turned from behind the car to its front (0x52e8c0, 0x52c140).
-    const Vec3 forward = frame.cars[0].forward;
-    const Vec3 way = frame.cars[0].position - frame.ear;
-    const float lengths = std::hypot(way.x, way.y) * std::hypot(forward.x, forward.y);
-    const float cosine = lengths > 0.01f ? (way.x * forward.x + way.y * forward.y) / lengths : 1.0f;
-    const float turn = std::acos(std::clamp(cosine, -1.0f, 1.0f));
-    heard.view_angle = car.info.view_angle + whole(turn / kPi * float(kAngles));
+    heard.view_angle =
+        engine_side({car.info.view_angle, car.info.hood_view_angle},
+                    {frame.view == EngineView::Hood, frame.ear, frame.cars[0].position, frame.cars[0].forward});
     return heard;
 }
 

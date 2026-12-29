@@ -1,13 +1,19 @@
 #pragma once
 // The turbocharger of the player's car: its boost pressure and the two sounds made from it, the whistle while it
-// spools up and the blow-off when the throttle closes. Speed.exe 1.4 0x46ccc0 (pressure), 0x528830 (whistle), 0x528b60
-// and 0x528470 (blow-off); docs/module-audio.md.
+// spools up and the blow-off when the throttle closes. The program in the bank (class FX_TURBO_01, sound_patch.h) makes
+// sample, volume and pitch of them. Speed.exe 1.4 0x46ccc0 (pressure), 0x528830 (whistle), 0x528b60 and 0x528470
+// (blow-off); docs/module-audio.md.
 #include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <vector>
 
 #include "assets/car_parts.h"
+#include "audio/hearing.h"
 #include "audio/sound_commands.h"
 #include "audio/sound_loop.h"
+#include "audio/sound_patch.h"
 #include "audio/sound_random.h"
 
 namespace nfsu::audio {
@@ -36,9 +42,16 @@ private:
     float extreme_ = 0;  // last turning point of the swinging pressure, 0 = none yet
 };
 
+struct TurboSetup {
+    TurboSoundInfo info;
+    float peak = 0;  // highest value of the turbo curve of the engine, 0 = no turbo
+    EngineSideRule side;
+};
+
 class TurboSound {
 public:
-    TurboSound(const TurboSoundInfo& info, float peak, uint32_t seed);
+    // rules: the program of the bank (class FX_TURBO_01), silent without it.
+    TurboSound(const TurboSetup& setup, std::shared_ptr<const SoundPatch> rules, uint32_t seed);
     void update(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
     void mute(std::vector<SoundCommand>& out) const { whistle_.mute(out); }
 
@@ -46,11 +59,16 @@ private:
     enum class State { Off, Spooling, BlowOff };
     void step(const RaceSoundInput& in, std::vector<SoundCommand>& out);
     void spool(float rpm);
-    void blow_off(std::vector<SoundCommand>& out);
+    void blow_off(const RaceSoundInput& in, std::vector<SoundCommand>& out);
+    // Tells a program everything but the kind. volume: 0..0x7fff at the car, pressure: 1024 = full.
+    void tell(PatchState& rules, const RaceSoundInput& in, float volume, int pressure) const;
+    float whistle_volume() const;
     float drop() const { return (drops_[0] + drops_[1] + drops_[2]) / 3; }
 
     TurboSoundInfo info_;
-    bool fitted_;
+    EngineSideRule side_;
+    std::shared_ptr<const SoundPatch> rules_;
+    std::optional<PatchState> whistle_rules_;  // empty without a turbo or without the program
     TurboBoost boost_;
     SoundRandom random_;
     SoundLoop whistle_{LoopChannel::Turbo};

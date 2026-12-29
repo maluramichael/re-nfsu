@@ -39,7 +39,7 @@ RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector
     : nitrous_volume_(static_cast<float>(car.nitrous_volume) / static_cast<float>(kPatchFullVolume)),
       tyres_({car.tyre_level, car.drift}, rules.tyres, seed + 9),
       road_(seed),
-      turbo_(car.turbo, car.turbo_peak, seed + 1),
+      turbo_(car.turbo, rules.turbo, seed + 1),
       pops_(car.engine_level, seed + 2),
       street_(seed + 3),
       suspension_(rules.world_impact, seed + 4),

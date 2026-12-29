@@ -166,8 +166,8 @@ RaceCarSound car_sound() {
 
 RaceSoundCar turbo_car() {
     RaceSoundCar car;
-    car.turbo_peak = 0.1f;
-    car.turbo = {20000, 28000, 40};
+    car.turbo.info = {20000, 28000, 40};
+    car.turbo.peak = 0.1f;
     return car;
 }
 

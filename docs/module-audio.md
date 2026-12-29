@@ -234,7 +234,7 @@ Folder and file names are UTF-8 inside the engine, so names outside the code pag
 
 Weg eines Tons: `RaceSimulation` -> `app/race_sound_input.cpp` füllt `RaceSoundInput` -> `RaceSounds::update` (Zeitschritt vom Modus) -> `SoundCommand` -> `SfxPlayer` -> `Mixer`. Menü: `FrontEndFlow::take_ui_sounds` -> `GameAudio::menu_sound`.
 
-Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind, the hits, the tyres and the scraping.
+Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind, the hits, the tyres, the scraping and the turbo.
 
 | Ton | Belegt | Annahme |
 |---|---|---|
@@ -269,7 +269,7 @@ A wheel only slips in these numbers while its tyre slides, as in the original, s
 
 Own value: the two sounds sit 0.8 m left and right of the middle of the car. The brake is taken from the pedal and the handbrake of the player.
 
-The banks `ROADNOISE_00` (`FX_ROADNOISE`, two programs of that name) and `TURBO_*` (`FX_TURBO_01`) can be read as well (`audio_patch_other_banks`), but our sounds do not use their programs yet.
+The bank `ROADNOISE_00` (`FX_ROADNOISE`, two programs of that name) can be read as well (`audio_patch_other_banks`), but our sounds do not use its programs yet.
 
 Tests: `audio_tyres_*`, `audio_tyre_samples`, `audio_tyre_pitch` (`tests/test_tyre_sounds.cpp`), the nodes `audio_patch_*` (`tests/test_sound_modules.cpp`), damaged files `broken_engine_sounds`.
 
@@ -368,7 +368,20 @@ NFS-6433. Addresses are from Speed.exe 1.4 (US). All of it goes the same way as 
 | Passing traffic | `ENV_COMMON`, 1 to 3 at random | a traffic car within 5 m and more than 25 m/s between the two, once in 3 s per car | 0x525480 | `traffic_sounds.*` |
 | Horn | `ENV_COMMON`, 6 or 7, trucks and buses 8 | player faster than 25 m/s, an oncoming car within 30 m that has the player ahead of it: chance 30 %, certain after 5 s without a horn. 1.2 to 4 s long | 0x5251e0, 0x524bb0, 0x524f30, 0x524940 | `traffic_sounds.*` |
 
-Volumes of whistle and blow-off are in the car's record (`TurboSoundInfo`, CarTypeInfo +0x9c0 + turbo level * 0x64: +0x00, +0x02, +0x10).
+**Turbo** (NFS-6943). Sample, volume and pitch of whistle and blow-off come from the program in the bank, class `FX_TURBO_01` (0x6f81b0), started by 0x525aa0. What it is told:
+
+| Parameter | Whistle | Blow-off |
+|---|---|---|
+| 0 kind | 0 | 1; above 75 % pressure 2 or 3, which mean the same to the program (0x52853d) |
+| 1 volume 0..0x7fff | share of the pressure times the record at +0x00, after a second at the limit less along a cosine (0x528a18) | share of the pressure times the record at +0x02 (0x5284f5) |
+| 2 pressure | share times 1024 (0x528ad2) | always 0xfff (0x528c07) |
+| 3 direction | the car, seen from the camera (car +0x6c) | the same |
+| 4 engine side 0..1024 | the angle between camera and car as for the engine (car +0x2ac, 0x52c140), `engine_side` in `audio/hearing.h` | the same |
+| 5 engine speed 0..10000 | car +0x1f1c | the same |
+
+The record is `TurboSoundInfo` (CarTypeInfo +0x9c0 + turbo level * 0x64), +0x10 is the pressure at which the whistle is at its loudest. Both volumes also fall with the distance to the camera (0x5283f0, preset 0x6f42d0): full up to 1 m, silent at 25 m ahead and behind and at 15 m beside. The whistle is told anew all the time, a blow-off once when it starts.
+
+What comes out of it, the same in all three banks (`audio_turbo_samples`): place 1 whistles, louder with the pressure and the engine speed and higher with both. Place 2 is the blow-off, 3 or 4 the hard one: the program draws one of the two when it starts. The pitch of a blow-off rises with the engine speed. All of them are quieter when the front of the car faces the camera.
 
 **Headlight flash** (0x44c2e0, 0x429100, 0x429190): the original works out the times of a flash, but nothing of it can be seen or heard in 1.4. Its result, car+0x855, is read only by `Car::LightsOnForDraw` 0x5693b0 for the flares (0x56d8d0). Traffic returns 1 there without looking at it, and for racers the light is already at 1.0, where it is cut off. The horn of this path seems to go to an empty function (the call goes through the driver's table, which was not read). So there is nothing to build.
 
@@ -548,7 +561,7 @@ noise <district> <part> <4 groups>  <4 places x y z in m>
 
 Assumptions: the reach of the single noises is the one of the opponents' engines; the fades follow a quarter of a circle; the old background keeps its level until its time is over.
 
-Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cpp`): `audio_road_noise`, `audio_turbo`, `audio_turbo_pressure`, `audio_exhaust_pops`, `audio_traffic_rush`, `audio_traffic_horn`, `audio_ambience_table`, `audio_ambience_changes` (real banks, mixed offline), `audio_ambience_on_track` (parts along tracks 1001 and 1104). `audio_race_mix` names each of these sounds with its trigger and writes them all to `race_sounds.wav`.
+Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cpp`): `audio_road_noise`, `audio_exhaust_pops`, `audio_traffic_rush`, `audio_traffic_horn`, `audio_ambience_table`, `audio_ambience_changes` (real banks, mixed offline), `audio_ambience_on_track` (parts along tracks 1001 and 1104). `audio_race_mix` names each of these sounds with its trigger and writes them all to `race_sounds.wav`. The turbo has `tests/test_turbo_sound.cpp`: `audio_turbo*`, `audio_engine_side`.
 
 ## Speech
 

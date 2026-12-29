@@ -368,7 +368,8 @@ NFSU_TEST_DATA(broken_engine_sounds) {
     const std::pair<const char*, const char*> others[] = {
         {"IG_GLOBAL/WIND_00_MB.abk", "FX_WIND"},        {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_WORLD"},
         {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_SMOKABLE"}, {"SKIDS/SKID_PAV_MB.abk", "FX_SKID"},
-        {"SKIDS/SKIDS_DRIFT_MB.abk", "FX_SKID"},        {"IG_GLOBAL/SCRAPE_MB.abk", "SCRAPE_WORLD"}};
+        {"SKIDS/SKIDS_DRIFT_MB.abk", "FX_SKID"},        {"IG_GLOBAL/SCRAPE_MB.abk", "SCRAPE_WORLD"},
+        {"TURBO/TURBO_00_MB.abk", "FX_TURBO_01"}};
     for (const auto& [file, sound_class] : others) {
         const char* const name = sound_class;
         read_changed_bytes(path_join(path_join(game_dir, "Sound"), file), rounds(100), 0x2000, [name](const Bytes& b) {

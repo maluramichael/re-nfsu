@@ -128,10 +128,12 @@ audio::RaceSoundCar player_sound_car(const RaceSimulation& sim, const std::vecto
     car.engine_level = std::clamp(player.upgrades.level[kEnginePath], 0, 3);
     car.tyre_level = std::clamp(player.upgrades.level[kTyrePath], 0, 3);
     car.drift = sim.drift() != nullptr;
-    car.turbo_peak = *std::max_element(turbo.begin(), turbo.end());
+    car.turbo.peak = *std::max_element(turbo.begin(), turbo.end());
     if (const CarTypeInfo* type = find_type(types, player.car)) {
-        car.turbo = type->turbo_sound[static_cast<size_t>(std::clamp(player.upgrades.level[kTurboPath], 0, 3))];
-        car.nitrous_volume = type->engine_sound[static_cast<size_t>(car.engine_level)].nitrous_volume;
+        const EngineSoundInfo& engine = type->engine_sound[static_cast<size_t>(car.engine_level)];
+        car.turbo.info = type->turbo_sound[static_cast<size_t>(std::clamp(player.upgrades.level[kTurboPath], 0, 3))];
+        car.turbo.side = {engine.view_angle, engine.hood_view_angle};
+        car.nitrous_volume = engine.nitrous_volume;
     }
     return car;
 }

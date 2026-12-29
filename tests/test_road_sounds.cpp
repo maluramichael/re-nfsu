@@ -1,4 +1,4 @@
-// Road, turbo, exhaust, traffic and city: which sound plays when. Logic without a device, the ambience offline on the
+// Road, exhaust, traffic and city: which sound plays when. Logic without a device, the ambience offline on the
 // mixer. The mix of all of them is audio_race_mix in test_race_audio.cpp.
 #include <algorithm>
 #include <cmath>
@@ -109,41 +109,6 @@ NFSU_TEST(audio_road_noise) {
     check(loudest(roll(road, on_road(0, 1, 1))) == 0, "at rest: silent");
     check(road_noise_level(26.8f) > road_noise_level(10) && road_noise_level(80) < road_noise_level(44.7f),
           "loudest near 100 mph");
-}
-
-NFSU_TEST(audio_turbo) {
-    const TurboSoundInfo info{20000, 30000, 40};
-    TurboSound none(info, 0, 1);
-    check(run(none, driving(7000, 1), 2).empty(), "without a turbo: nothing");
-
-    TurboSound turbo(info, 0.1f, 1);
-    std::vector<SoundCommand> c = run(turbo, driving(7000, 1), 2);
-    check(count(c, SoundOp::Start, 1, 1) == 1 && count(c, SoundOp::Shot, 2, 4) == 0, "throttle: the whistle starts");
-    check(std::fabs(loudest(c) - 20000 / 32767.f) < 0.01f, "at full pressure as loud as the record says");
-    check(c.front().volume < 0.2f, "and it rises");
-    c = run(turbo, driving(7000, 1), 3);
-    check(c.back().volume < 0.7f * loudest(c) + 0.2f && c.back().volume < 0.65f * 20000 / 32767.f,
-          "after a while at the limit it gets quieter");
-    c = run(turbo, driving(7000, 0), 1);
-    check(count(c, SoundOp::Shot, 3, 4) == 1 && count(c, SoundOp::Shot, 2, 2) == 0,
-          "throttle closed at full pressure: one hard blow-off");
-    check(count(c, SoundOp::Stop, 1, 1) == count(c, SoundOp::Start, 1, 1) + 1, "and the whistle ends");
-    check(count(run(turbo, driving(7000, 0), 3), SoundOp::Shot, 2, 4) == 0, "and no second one");
-}
-
-NFSU_TEST(audio_turbo_pressure) {
-    TurboBoost boost(0.1f);
-    boost.update(0, 1, kDt);
-    check(std::fabs(boost.value() + 0.25f * TurboBoost::kFullValue) < 1e-4f, "idle: a quarter below zero");
-    for (int k = 0; k < 120; ++k) boost.update(1, 0.8f, kDt);
-    check(std::fabs(boost.value() - TurboBoost::kFullValue) < 1e-4f, "full pressure");
-    float lowest = 0;
-    for (int k = 0; k < 60; ++k) {
-        boost.update(0, 0.8f, kDt);
-        lowest = (std::min)(lowest, boost.value());
-    }
-    check(lowest >= -0.5f * TurboBoost::kFullValue - 1e-4f, "the swing stays in its bounds");
-    check(boost.value() < 0, "released");
 }
 
 NFSU_TEST(audio_exhaust_pops) {

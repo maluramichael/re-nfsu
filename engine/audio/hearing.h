@@ -26,4 +26,17 @@ struct Heard {
 };
 Heard heard_from(const SoundReaches& reaches, const Vec3& ear, const Vec3& look, const Vec3& from);
 
+// Which side of the player's car faces the listener, 0 the exhaust .. kFullEngineSide the engine (0x52c140).
+constexpr int kFullEngineSide = 1024;
+// From the record of the car (EngineSoundInfo): what it is behind the car and from the hood camera.
+struct EngineSideRule {
+    int behind = 0;
+    int hood = 0;
+};
+struct CarView {
+    bool hood = false;  // hood camera
+    Vec3 ear, position, forward;
+};
+int engine_side(const EngineSideRule& rule, const CarView& view);
+
 }  // namespace nfsu::audio

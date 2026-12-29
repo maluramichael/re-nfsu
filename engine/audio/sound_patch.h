@@ -65,6 +65,16 @@ enum class SkidParam : uint8_t {
     Speed = 12,  // 0..1000 mph
 };
 
+// Parameters of the turbo (class FX_TURBO_01: the banks TURBO_*), 0x525aa0.
+enum class TurboParam : uint8_t {
+    Kind = 0,        // 0 whistle, 1 blow-off, from 2 on a hard one
+    Volume = 1,      // 0..0x7fff
+    Pressure = 2,    // 0..0x2000, 1024 = full
+    Azimuth = 3,     // 0..0xffff
+    EngineSide = 4,  // 0..1024, see engine_side in hearing.h
+    EngineRpm = 5,   // 0..10000
+};
+
 // What one voice node wants from the mixer.
 struct PatchVoice {
     bool on = false;

@@ -42,8 +42,7 @@ std::vector<SampleRef> race_samples(bool drift = false);
 // What the sounds have to know about the player's car.
 struct RaceSoundCar {
     int engine_level = 0;  // engine upgrade 0..3
-    float turbo_peak = 0;  // highest value of the turbo curve, 0 = no turbo
-    TurboSoundInfo turbo;
+    TurboSetup turbo;
     int nitrous_volume = 0x7fff;  // EngineSoundInfo::nitrous_volume
     int tyre_level = 0;           // tyre upgrade 0..3
     bool drift = false;           // drift race
@@ -57,6 +56,7 @@ struct RaceSoundRules {
     std::shared_ptr<const SoundPatch> street_props;  // class IMPACT_SMOKABLE
     std::shared_ptr<const SoundPatch> tyres;         // class FX_SKID
     std::shared_ptr<const SoundPatch> scrape;        // class SCRAPE_WORLD
+    std::shared_ptr<const SoundPatch> turbo;         // class FX_TURBO_01
 };
 
 class RaceSounds {
