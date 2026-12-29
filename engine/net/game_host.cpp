@@ -178,6 +178,13 @@ void GameHost::send_state_to_others(uint8_t from, uint16_t sequence, const std::
         if (p.confirmed && !p.ended && p.number != from) p.link.send_state(transport_, from, sequence, data);
 }
 
+Traffic GameHost::traffic() const {
+    Traffic total;
+    for (const Player& p : players_) p.link.add_to(total);
+    total.lost = newest_.lost();
+    return total;
+}
+
 void GameHost::send_message(const std::vector<uint8_t>& data) {
     if (data.size() > kMaxPayloadBytes) throw std::length_error("GameHost: message too long");
     queue_for_others(kHostPlayer, {RosterMessage::Kind::Data, kHostPlayer, "", EndReason::Left, data});

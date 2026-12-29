@@ -20,7 +20,11 @@ constexpr uint32_t kHostRateKey = 0;  // the limiter counts one sender only
 bool NewestState::accept(uint8_t player, uint16_t sequence) {
     std::optional<uint16_t>& newest = newest_[player];
     // The number starts again at 0 after 65535, so the shorter way round decides.
-    if (newest && int16_t(uint16_t(sequence - *newest)) <= 0) return false;
+    if (newest) {
+        const auto step = int16_t(uint16_t(sequence - *newest));
+        if (step <= 0) return false;
+        lost_ += uint64_t(step) - 1;
+    }
     newest = sequence;
     return true;
 }
@@ -117,6 +121,13 @@ void GameClient::receive_roster(uint8_t self, const RosterMessage& message) {
             events_.push_back({SessionEvent::Kind::PlayerLeft, message.player, message.reason, "", {}});
             return;
     }
+}
+
+Traffic GameClient::traffic() const {
+    Traffic total;
+    if (link_) link_->add_to(total);
+    total.lost = newest_.lost();
+    return total;
 }
 
 void GameClient::send_message(const std::vector<uint8_t>& data) {

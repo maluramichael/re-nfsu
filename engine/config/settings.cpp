@@ -22,7 +22,7 @@ bool is_known_key(const std::string& k) {
            k == "renderer" || k == "look" || k == "gamma" || k == "skip_intro" || k == "traffic" ||
            k == "street_props" || k == "start_scene" || k == "cheats" || k == "language" || k == kSongsKey ||
            k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" ||
-           find_option_field(k) != nullptr;
+           k == re::perf::kLevelKey || k == re::perf::kCornerKey || find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {
@@ -71,6 +71,10 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
         s.cheats = value == "1";
     else if (key == "traffic" && (value == "original" || value == "off"))
         s.traffic = value == "original";
+    else if (key == re::perf::kLevelKey)
+        s.performance_display = re::perf::level_from(value);
+    else if (key == re::perf::kCornerKey)
+        s.performance_corner = re::perf::corner_from(value);
     else if (key == "street_props" && parse_street_props(value))
         s.street_props = parse_street_props(value).value_or(s.street_props);
     else if (key == "lobby" && is_lobby_setting(value))
@@ -136,6 +140,8 @@ std::string format_settings(const Settings& s, const std::string& previous) {
                   s.language.c_str());
     std::string out = buf;
     out += "lobby = " + s.lobby + "\n";
+    out += std::string(re::perf::kLevelKey) + " = " + re::perf::kLevelNames[int(s.performance_display)] + "\n";
+    out += std::string(re::perf::kCornerKey) + " = " + re::perf::kCornerNames[int(s.performance_corner)] + "\n";
     out += std::string(kMusicFolderKey) + " = " + s.music_folder + "\n";
     for (const OptionField& f : option_fields())
         out += std::string(f.key) + " = " + option_value(s.options, f.key) + "\n";

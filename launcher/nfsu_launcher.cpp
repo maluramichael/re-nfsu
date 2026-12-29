@@ -8,6 +8,7 @@
 #include "config/settings.h"
 #include "core/language.h"
 #include "nfsu_version.h"
+#include "re/launcher/performance.h"
 #include "validation/inventory.h"
 
 extern const unsigned char nfsu_title[], nfsu_lettering[], nfsu_spine[], nfsu_icon[];
@@ -310,6 +311,7 @@ void declare_picture(re::launcher::Model& model) {
         .with_help("Console: darker shadows, as the Xbox 360 shows its picture.")
         .as_switch("-gamma")
         .passed_when(as_switches);
+    re::launcher::add_performance_display(model, "picture", "game", "");
 }
 
 void declare_sound(re::launcher::Model& model) {

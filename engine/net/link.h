@@ -22,6 +22,12 @@ struct LinkTiming {
     double resend = 0.2;    // an unconfirmed message goes out again, our value
 };
 
+// Totals of one or more links since they exist.
+struct Traffic {
+    uint64_t sent = 0, received = 0;
+    uint64_t lost = 0;  // states that never came: gaps in their numbers (NewestState)
+};
+
 class Link {
 public:
     struct Identity {
@@ -35,6 +41,7 @@ public:
 
     // false: too many messages wait for a confirmation, the connection is of no use any more.
     [[nodiscard]] bool queue(const RosterMessage& message);
+    void add_to(Traffic& total) const { total.sent += sent_, total.received += received_; }
     void send_state(DatagramTransport& transport, uint8_t player, uint16_t sequence, const std::vector<uint8_t>& data);
     void send_leave(DatagramTransport& transport, EndReason reason);
     // New and repeated messages, confirmations and signs of life.
@@ -67,6 +74,7 @@ private:
     bool sent_since_check_ = false;
     double last_sent_;
     double last_received_;
+    uint64_t sent_ = 0, received_ = 0;
 };
 
 }  // namespace nfsu::net

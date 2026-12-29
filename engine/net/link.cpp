@@ -27,6 +27,7 @@ void Link::send(DatagramTransport& transport, const GameHeader& header, uint16_t
     transport.send(identity_.remote, encode_link_packet(header, {sequence, last_accepted_}, body));
     confirmation_due_ = false;
     sent_since_check_ = true;
+    ++sent_;
 }
 
 void Link::send_own(DatagramTransport& transport, GameMsg type, uint16_t sequence, const std::vector<uint8_t>& body) {
@@ -58,6 +59,7 @@ void Link::send_due(DatagramTransport& transport, double now) {
 
 void Link::received(const LinkHeader& link, double now) {
     last_received_ = now;
+    ++received_;
     // Only a number that is really waiting counts, so a wrong one confirms nothing.
     size_t confirmed = 0;
     for (size_t i = 0; i < pending_.size() && pending_[i].sent_at; ++i)

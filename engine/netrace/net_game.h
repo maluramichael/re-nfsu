@@ -51,6 +51,11 @@ public:
     std::optional<uint8_t> self() const { return self_; }
     const std::array<std::optional<NetPlayer>, net::kMaxPlayers>& players() const { return players_; }
     size_t player_count() const;
+    // There and back to player i, empty: not measured, silent for 3 s, or no connection of ours (a player only has
+    // the one to the host, the host one to each player).
+    std::optional<double> round_trip_ms(size_t i) const;
+    // State and other packets of our connections since the start.
+    net::Traffic traffic() const;
     // Player: why the connection is over. Never set for the host.
     std::optional<net::EndReason> ended() const { return ended_; }
 

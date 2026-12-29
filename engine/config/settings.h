@@ -12,6 +12,8 @@
 //   renderer   = auto | d3d9 | opengl                what draws (default auto: d3d9 on Windows, else opengl)
 //   look       = original | enhanced                 the picture of the original or a richer one (default original)
 //   gamma      = original | console                 colours as drawn or as the Xbox 360 shows them (default original)
+//   performance_display = off | small | detailed     frames per second and latency, Ctrl+F11 in the game
+//   performance_corner  = top_left | top_right | bottom_left | bottom_right   (default top_right)
 //   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
 //   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
 //   street_props = original | return | off          signs and bins a car can knock over (config/street_props_mode.h)
@@ -29,6 +31,7 @@
 #include "config/street_props_mode.h"
 #include "core/language.h"
 #include "gfx/viewport.h"
+#include "re/perf.h"
 #include "render/backend.h"
 #include "render/gamma.h"
 #include "render/look.h"
@@ -57,6 +60,8 @@ struct Settings {
     bool start_scene = true;   // the scene before the countdown
     bool multi_track = false;  // seventh mode of the quick race: a series of 3 to 8 races
     bool cheats = false;       // teleporter in the internal menu
+    re::perf::Level performance_display = re::perf::kDefaultLevel;
+    re::perf::Corner performance_corner = re::perf::kDefaultCorner;
     std::string lobby = kDefaultLobby;
     std::string music_folder;       // UTF-8
     std::string language = "auto";  // of the copy, or one of core/language.h

@@ -55,6 +55,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | Picture | Renderer: Automatic, Direct3D 9, OpenGL | `renderer` (`-renderer`), see [render-backends.md](render-backends.md) |
 | Picture | Look: As in the original, Enhanced | `look` (`-look`), see [enhanced-look.md](enhanced-look.md) |
 | Picture | Gamma: Original, Console | `gamma` (`-gamma`), see [console-gamma.md](console-gamma.md) |
+| Picture | Performance display: Off, Small, Detailed, and its corner | `performance_display`, `performance_corner`, see [module-menu.md](module-menu.md#performance-display) |
 | Sound | six volumes, 0 to 10; own MP3s instead of the songs of the game ([module-audio.md](module-audio.md#music-folder)); EA Trax play mode and songs (easier in the game) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire`, `music_folder` (`-music-folder`), `own_songs`, `trax_play`, `trax_songs` |
 | Controls | per action two keys and one input of a wheel or gamepad | `bind_*` |
 | Player 2 | the same for player 2 in [split screen](race/split-screen.md#controls); a key may also be bound by player 1 | `bind2_*` |

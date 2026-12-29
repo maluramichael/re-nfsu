@@ -40,6 +40,7 @@
 #include "movie_mode.h"
 #include "net_play.h"
 #include "options.h"
+#include "perf_overlay.h"
 #include "platform/error_box.h"
 #include "platform/os.h"
 #include "platform/window.h"
@@ -252,6 +253,9 @@ int run(int argc, char** argv) {
                                menu_test || (!opt.background && !nfsu::background_mode() && !opt.autopilot &&
                                              !opt.showcase && !opt.turbo && opt.shot_path.empty()));
     if (menu_open_now) internal_menu.open();
+    PerfOverlay perf(ctx, ini,
+                     !opt.background && !nfsu::background_mode() && !opt.autopilot && !opt.showcase && !opt.turbo &&
+                         !recording && opt.shot_path.empty());
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
     std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 
@@ -316,6 +320,7 @@ int run(int argc, char** argv) {
         const bool menu_open = internal_menu.frame(dt);  // offen: das Spiel steht
         if (menu_open) steps = 0;
         std::optional<ModeRequest> next = internal_menu.take_jump();  // Teleporter
+        perf.update(menu_open);
         for (int i = 0; i < steps && !next; ++i) {
             if (pilot) pilot->frame(ctx, *mode, step);
             mode->update(step);
@@ -359,8 +364,10 @@ int run(int argc, char** argv) {
         internal_menu.draw(device.get(), device.width(), device.height());
         if (pilot && (opt.showcase || recorder)) pilot->draw(device.get(), device.width(), device.height());
         if (settings.display.gamma == render::Gamma::Console) console_gamma.apply(*device.get());
+        perf.draw(*device.get());  // after everything, the gamma too: it is no part of the picture of the game
         const auto draw_end = std::chrono::steady_clock::now();
         device.end_frame(!recorder);
+        perf.presented();
         if (profile_frames) {
             profile_ms.push_back(std::chrono::duration<float, std::milli>(draw_end - frame_start).count());
             // Present apart from drawing: on Windows it waits for the screen (VSync).

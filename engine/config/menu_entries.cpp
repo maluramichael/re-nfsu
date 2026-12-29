@@ -28,6 +28,9 @@ struct Spec {
 constexpr Spec kSpecs[] = {
     {"integer", "Interface", "Whole-number interface scaling", Kind::Toggle, nullptr},
     {"borders", "Interface", "Borders around menu", Kind::Choice, "blur|black"},
+    {"performance_display", "Interface", "Performance display", Kind::Choice, "off|small|detailed"},
+    {"performance_corner", "Interface", "Corner of the display", Kind::Choice,
+     "top_left|top_right|bottom_left|bottom_right"},
     {"window", "Graphics", "Window mode", Kind::Choice, "windowed|borderless|exclusive"},
     {"fullscreen", "Graphics", "Alt+Enter switches to", Kind::Choice, "borderless|exclusive"},
     {"volume_master", "Sound", "Volume", Kind::Number, "0|10"},
@@ -124,6 +127,8 @@ std::string read_value(const Settings& s, const std::string& key) {
     if (key == "integer") return d.integer_scale ? "1" : "0";
     if (key == "borders") return d.blur_borders ? "blur" : "black";
     if (key == "skip_intro") return s.skip_intro ? "1" : "0";
+    if (key == re::perf::kLevelKey) return re::perf::kLevelNames[int(s.performance_display)];
+    if (key == re::perf::kCornerKey) return re::perf::kCornerNames[int(s.performance_corner)];
     if (key == "traffic") return s.traffic ? "original" : "off";
     if (key == "street_props") return street_props_name(s.street_props);
     if (key == "start_scene") return s.start_scene ? "1" : "0";
@@ -146,6 +151,10 @@ void write_value(Settings& s, const std::string& key, const std::string& value) 
         d.blur_borders = value != "black";
     } else if (key == "skip_intro") {
         s.skip_intro = value == "1";
+    } else if (key == re::perf::kLevelKey) {
+        s.performance_display = re::perf::level_from(value);
+    } else if (key == re::perf::kCornerKey) {
+        s.performance_corner = re::perf::corner_from(value);
     } else if (key == "traffic") {
         s.traffic = value != "off";
     } else if (key == "street_props") {

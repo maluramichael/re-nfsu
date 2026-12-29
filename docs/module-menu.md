@@ -14,7 +14,7 @@ Nach Playbook Abschnitt 37: ein Menü im laufenden Spiel, in dem man Einstellung
 
 | Reiter | Zeilen | Schlüssel in `nfsu.ini` |
 |---|---|---|
-| Interface | Ganzzahl-Skalierung, Ränder | `integer`, `borders` |
+| Interface | Ganzzahl-Skalierung, Ränder, performance display and its corner | `integer`, `borders`, `performance_display`, `performance_corner` |
 | Graphics | Fenstermodus, Ziel von Alt+Enter | `window`, `fullscreen` |
 | Sound | sechs Lautstärken | `volume_*` |
 | Game | Intro überspringen, Verkehr, street props, Getriebe, Stability Control, Shift Assist, Einheiten, Streckenkarte, Kamera, Sprungkamera, drag cameras, track line, damage in a drag race, vier HUD-Anzeigen | `skip_intro`, `traffic`, `street_props`, `transmission`, `stability_control`, `shift_assist`, `speed_units`, `track_map`, `drive_camera`, `jump_camera`, `drag_cameras`, `drag_track_line`, `drag_damage`, `hud_*` |
@@ -40,6 +40,14 @@ Without a career, or before the first car is chosen, "As carried" and "Everythin
 ## Speichern
 
 Beim Schließen gehen die Werte in die laufenden Einstellungen (Lautstärke wirkt sofort, Fenstermodus über `Display::request`) und die **geänderten** Zeilen in `nfsu.ini`; unveränderte werden nicht geschrieben, damit Schalter der Kommandozeile (`-res`, `-skipintro`) nicht dauerhaft werden. Unbekannte Schlüssel der Datei bleiben. Eine Aktion auf eine Taste, die schon die Menütaste ist, wird abgelehnt (sonst stünde man ohne Menü da); die Menütaste nimmt die Taste dagegen einer Aktion des Spiels weg.
+
+## Performance display
+
+Frames per second, frame time and, in a network game, latency, drawn on top of the finished frame (`app/perf_overlay.cpp`, the part of all rebuilds is `re/perf.h` of [anvil](https://github.com/maluramichael/anvil)). Off by default. **Ctrl+F11** goes off, small, detailed, also without the F10 menu; the choice is written to `nfsu.ini`.
+
+- `performance_display = off | small | detailed`, `performance_corner = top_left | top_right | bottom_left | bottom_right`.
+- Network game: the host shows each player, a player shows the host, there and back in ms (`NetGame::round_trip_ms`; unknown after 3 s without a state). Detailed also shows packets per second out and in, and the states that never came (gaps in their numbers).
+- Hidden runs, `-shot`, `-autopilot`, `-showcase`, `-turbo` and recordings never show it. For checking it there: `NFSU_PERF_TEST=detailed` (no switch).
 
 ## Wann es nie öffnet
 

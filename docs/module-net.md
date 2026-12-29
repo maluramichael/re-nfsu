@@ -156,6 +156,8 @@ The state packet has the times for the clock and, while the race runs, the car. 
 
 Tested in memory with 20 % loss, 50 to 130 ms delay, swapped and doubled packets (`net_bad_line`).
 
+The latency a player reports in its states is the best one until the start signal (it decides how long the start waits) and the newest one during the race, for the [performance display](module-menu.md#performance-display).
+
 ## Protocol between games
 
 `engine/net/game_protocol.h`. One UDP datagram per packet, at most 1200 bytes, little-endian. Header (16 bytes): `NFGP`, u16 version (1), u8 type, u8 player, u64 token.

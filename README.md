@@ -31,6 +31,7 @@ Bring your own copy of the game, the engine does the rest.
 - **Every race mode**: circuit, sprint, lap knockout, drag and drift, with traffic and up to three opponents.
 - **Your own music**: a folder with MP3s instead of the songs of the game, with title and artist on the original display ([docs](docs/module-audio.md#music-folder)).
 - **Play together**: [split screen](docs/race/split-screen.md) for two, races over LAN or internet for up to four.
+- **Performance display**: Ctrl+F11 shows frames per second and, in a network race, the latency to each player. Off by default.
 - **The original feel**: physics, rules and scoring are rebuilt from the original and read values from your copy.
 - **Make it yours**: body kits, rims, paint, vinyls, window tint, neon and performance upgrades.
 - **Modern screens and controls**: any resolution, window or fullscreen, keyboard, wheel or gamepad, every key can be changed.

@@ -10,6 +10,7 @@ namespace {
 // Speed.exe 1.4, 0x5469aa: from the last player who is ready to the start signal, plus four times the longest latency.
 constexpr double kStartPause = 2.0 + 0.25;  // s, 0x6ccc00 and 0x6cc90c
 constexpr uint32_t kStartPerLatency = 4;    // 0x6cce00
+constexpr double kSilent = 3.0;             // s without a state, then the latency counts as unknown
 
 }  // namespace
 
@@ -45,6 +46,20 @@ void NetGame::update(double now) {
 size_t NetGame::player_count() const {
     return static_cast<size_t>(std::count_if(players_.begin(), players_.end(),
                                              [](const std::optional<NetPlayer>& p) { return p && !p->gone; }));
+}
+
+std::optional<double> NetGame::round_trip_ms(size_t i) const {
+    const bool linked = host_ ? i != net::kHostPlayer : i == net::kHostPlayer;
+    const std::optional<NetPlayer>& p = players_.at(i);
+    if (!linked || !p || p->gone || to_seconds(ticks() - last_received_.at(i)) > kSilent) return std::nullopt;
+    const uint32_t one_way = host_ ? p->latency : clock_.newest_latency();
+    if (one_way == 0) return std::nullopt;
+    return to_seconds(one_way) * 2000;
+}
+
+net::Traffic NetGame::traffic() const {
+    if (host_) return host_->traffic();
+    return client_ ? client_->traffic() : net::Traffic{};
 }
 
 void NetGame::handle(const net::SessionEvent& event) {
@@ -130,6 +145,7 @@ void NetGame::from_host(const Message& message) {
         plan_ = *plan;
     } else if (const auto* start = std::get_if<StartSignal>(&message)) {
         if (!start_) start_ = start->at;
+        clock_.freeze();
     } else if (const auto* table = std::get_if<RaceTable>(&message)) {
         events_.push_back({net::kHostPlayer, *table});
         if (table->complete) send(TableSeen{});
@@ -142,8 +158,7 @@ void NetGame::handle_state(uint8_t player, const StatePacket& state) {
     p->latency = state.latency;
     last_sent_.at(player) = state.sent;
     last_received_.at(player) = ticks();
-    // Once the start is fixed the clock must not move any more: every car would jump.
-    if (client_ && self_ && player == net::kHostPlayer && !start_) clock_.answer(state, state.echo.at(*self_), ticks());
+    if (client_ && self_ && player == net::kHostPlayer) clock_.answer(state, state.echo.at(*self_), ticks());
     if (state.car && plan_) events_.push_back({player, *state.car});
 }
 
@@ -155,7 +170,8 @@ void NetGame::send_state() {
         for (size_t i = 0; i < packet.echo.size(); ++i)
             if (last_sent_[i] != 0) packet.echo[i] = {last_sent_[i], ticks() - last_received_[i]};
     } else {
-        packet.latency = clock_.latency();
+        // Until the start the best one (it decides how long the start waits), then the newest, for the display.
+        packet.latency = start_ ? clock_.newest_latency() : clock_.latency();
     }
     packet.car = car_;
     const std::vector<uint8_t> data = encode_state(packet);

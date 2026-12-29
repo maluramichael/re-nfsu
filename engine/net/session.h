@@ -36,9 +36,11 @@ class NewestState {
 public:
     [[nodiscard]] bool accept(uint8_t player, uint16_t sequence);
     void forget(uint8_t player) { newest_[player].reset(); }
+    uint64_t lost() const { return lost_; }
 
 private:
     std::array<std::optional<uint16_t>, kMaxPlayers> newest_;
+    uint64_t lost_ = 0;
 };
 
 class GameHost {
@@ -50,6 +52,7 @@ public:
     // Closed while a race runs: nobody else can join.
     void set_open(bool open) { info_.open = open; }
     const HostInfo& info() const { return info_; }  // players counts everyone in the game
+    Traffic traffic() const;                        // of the players who are still there
 
     // Once per frame: reads what has arrived, sends what is due. now in seconds, never goes back.
     std::vector<SessionEvent> update(double now);
@@ -106,6 +109,7 @@ public:
         if (ended_) return Status::Ended;
         return link_ ? Status::Connected : Status::Joining;
     }
+    Traffic traffic() const;
     std::vector<SessionEvent> update(double now);
     // To everyone, only while connected. Throws std::length_error above kMaxPayloadBytes.
     void send_message(const std::vector<uint8_t>& data);

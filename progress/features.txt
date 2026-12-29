@@ -125,6 +125,7 @@ Audio | Plane at Terminal | plane_sound_in_a_race,plane_sound_once_in_reach,plan
 Extras | Installer | installer_silent_install_and_uninstall
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_reads_and_keeps_nfsu_ini
 Extras | Connection between games: join, leave, lost partner, LAN search | net_addresses,net_join_and_leave,net_refusals,net_bad_line,net_sequence_wraps,net_lost_partner,net_broken_packets,net_forged_and_flooding,net_lan_search,net_two_processes
+Extras | Performance display: frames per second and latency to each player (Ctrl+F11) | net_latency_of_a_slow_line
 Extras | Race between games: common start, other cars, places, leaving | net_race_messages,net_race_broken_messages,net_race_clock,net_race_referee,net_race_referee_knockout,net_race_circuit,net_race_sprint,net_race_knockout,net_race_drag,net_race_drift,net_race_player_leaves,net_race_host_leaves
 Extras | Menu for LAN and online play | settings_lobby_server,online_menu_host,online_menu_join,online_menu_address,menu_mouse_online,online_play_lobby_race,online_play_lan,lobby_client_list_and_join,lobby_client_many_pages,lobby_client_silent_server,lobby_client_forged_packets
 Extras | Online reputation and its magazines | online_reputation_rule,online_reputation_magazines
