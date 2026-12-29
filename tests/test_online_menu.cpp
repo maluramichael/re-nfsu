@@ -56,7 +56,7 @@ OnlineRequest only_request(FrontEndFlow& flow, Kind kind, const std::string& wha
 
 std::vector<Font> menu_fonts(const std::string& game_dir, const std::string& language) {
     std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/" + language + ".bin")));
-    for (Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
+    for (const Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
     return fonts;
 }
 
