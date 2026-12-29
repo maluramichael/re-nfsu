@@ -18,6 +18,9 @@ void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event);
 // State of the player's car after sim.update(). Takes the hits on street props.
 void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim);
 
+// Whether the plane beside the road has a sound in this race: track 1004, not in drag and drift races (0x534730).
+bool plane_heard(const RaceSimulation& sim);
+
 // The racers for audio::EngineSounds: engine family, level and sound record, [0] is the player.
 std::vector<audio::EngineCar> engine_cars(const RaceSimulation& sim, const std::vector<CarTypeInfo>& types);
 // What their engines do in this frame, heard from the camera.

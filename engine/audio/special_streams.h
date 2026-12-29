@@ -1,6 +1,6 @@
 #pragma once
 // The recordings of STRM_SpecialStream_MB: the player's engine blows up or their car is totaled in a drag race, and the
-// freight train of track 1201. Speed.exe 1.4: when 0x5381b0, which voice 0x538090. docs/module-audio.md, "Special
+// freight train of track 1201 and the plane of 1004. Speed.exe 1.4: when 0x5381b0, which voice 0x538090. docs/module-audio.md, "Special
 // streams".
 #include <array>
 #include <cstddef>
@@ -15,7 +15,7 @@
 namespace nfsu::audio {
 
 // The groups of the bank that are played here, by their number in it.
-enum class SpecialGroup : uint8_t { EngineBlown = 0, Totaled = 1, Train = 3 };
+enum class SpecialGroup : uint8_t { EngineBlown = 0, Totaled = 1, Train = 3, Plane = 4 };
 
 // One race.
 class SpecialStreams {
@@ -40,7 +40,9 @@ public:
 
 private:
     void start_train(const RaceSoundInput& in);
+    void start_plane(const RaceSoundInput& in);
     void start_wrecks(const RaceSoundInput& in);
+    bool plays(SpecialGroup group) const;
     void play(SpecialGroup group);
     void steer(const RaceSoundInput& in);
 
@@ -49,6 +51,7 @@ private:
     UnheardPicker picker_;
     Voices voices_;
     bool train_played_ = false;
+    bool plane_played_ = false;  // since it came into reach
     std::array<DragWreck, kSoundPlayers> played_{};
 };
 

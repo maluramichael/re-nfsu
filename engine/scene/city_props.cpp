@@ -1,10 +1,10 @@
-// What moves in the picture of the city: street props the race has moved (game/street_props.h) and the train.
+// What moves in the picture of the city: street props the race has moved (game/street_props.h), the train and the
+// plane.
 #include "scene/city.h"
 
 namespace nfsu {
 namespace {
 
-constexpr float kMovingReach = 9;   // m from the middle of a part of the train to its corners, own value
 constexpr uint16_t kHidden = 0x10;  // placement flag, scene/world_view.h
 
 }  // namespace
@@ -44,7 +44,7 @@ void City::collect_moving(const CityView& view, const Frustum& frustum, const Fr
         const auto model = models_.find(moving.model);
         if (model == models_.end()) continue;
         const Vec3 middle{moving.world.m[3][0], moving.world.m[3][1], moving.world.m[3][2]};
-        const Vec3 reach{kMovingReach, kMovingReach, kMovingReach};
+        const Vec3 reach{moving.reach, moving.reach, moving.reach};
         if (!frustum.intersects(middle - reach, middle + reach)) continue;
         const bool lit = headlight && headlight->intersects(middle - reach, middle + reach);
         out.push_back({model->second.get(), &moving.world, lit});

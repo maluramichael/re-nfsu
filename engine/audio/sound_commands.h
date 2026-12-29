@@ -189,6 +189,7 @@ struct RaceSoundInput {
     std::vector<PropHitSound> prop_hits;
     std::vector<WorldHitSound> world_hits;
     std::optional<Vec3> train;  // the engine of the train, once it has started
+    std::optional<Vec3> plane;  // the plane, also while it stands still. Empty where it is never heard
     std::array<DragWreck, kSoundPlayers> wrecks{};
 };
 

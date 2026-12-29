@@ -14,10 +14,11 @@ namespace nfsu {
 
 using CastPlacer = std::function<void(const Mat4& world)>;
 
-// A model of the city that is not fixed to a place, such as the train.
+// A model of the city that is not fixed to a place: the train and the plane.
 struct MovingModel {
     uint32_t model = 0;  // hash of the solid, from the blocks of the city
     Mat4 world;
+    float reach = 0;  // m from its middle to its corners
 };
 
 // Eine Ansicht auf die Stadt.
@@ -52,7 +53,7 @@ struct CityView {
     std::function<void(GfxDevice*, const CastPlacer& place)> cast_cars;
     // People with bones, in this view and in its reflection on the road (0x592100). Not into the sides of the cube map.
     const std::vector<SkinnedFigure>* figures = nullptr;
-    // Not in the reflection on the road: the train has no model for it (+0x5c of its object is 0).
+    // Not in the reflection on the road: train and plane have no model for it (+0x5c of the object is 0).
     const std::vector<MovingModel>* moving_models = nullptr;
     // Set: draws the lamp flares of the player view through it (RaceEffects::flare_layer, light streaks 0x409b70).
     std::function<void(const std::function<void()>&)> flare_layer;

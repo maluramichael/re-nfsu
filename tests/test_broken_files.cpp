@@ -24,6 +24,7 @@
 #include "assets/light_tree.h"
 #include "assets/magazine_cover_data.h"
 #include "assets/part_packages.h"
+#include "assets/plane.h"
 #include "assets/race_scenes.h"
 #include "assets/road_network.h"
 #include "assets/scenery.h"
@@ -123,6 +124,10 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"train",
          [](const ChunkFile& f) {
              if (has_train(f)) (void)load_train(f, f);
+         }},
+        {"plane",
+         [](const ChunkFile& f) {
+             if (const auto plane = find_plane(f)) (void)load_plane(f, *plane, f);
          }},
         {"characters", [](const ChunkFile& f) { CharacterRoster::load(f); }},
         {"collision", [](const ChunkFile& f) { CollisionData::load(f); }},

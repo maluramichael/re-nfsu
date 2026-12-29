@@ -20,7 +20,7 @@ enum class SoundClass : uint8_t {
     Music,           // stream 1
     City,            // stream 2: background of the part of the city
     CityNoise,       // stream 3: single noises at a place
-    SpecialStreams,  // stream 4: a blown engine, a totaled car, the train
+    SpecialStreams,  // stream 4: a blown engine, a totaled car, the train, the plane
     // The same levels as Hits, Road and Surroundings, but the slider of the music acts on them in another way.
     Impacts,    // 7: a wall, a car or a street prop is hit
     RoadEdges,  // 8: the wheels roll onto or off a rough surface
