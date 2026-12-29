@@ -762,6 +762,7 @@
   "train_parts_and_way",
   "train_pushes_car_outside_drag",
   "train_sound",
+  "train_sound_volume",
   "train_waits_for_player",
   "validate_scenario_drag_1301",
   "validate_scenario_race_start_1001",
