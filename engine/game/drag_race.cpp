@@ -102,7 +102,11 @@ void DragRace::add(Vehicle& v, bool ai, int skill) {
         // Eigene Regel: an der Linie halten die Gegner die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte.
         c.launch_rpm = row[11] + next_unit(rng_) * (row[12] - row[11]);
     }
-    if (!path_) path_ = std::make_shared<DragPath>(route_, walls_, lanes_, v.position());
+    if (!path_) {
+        const auto path = std::make_shared<DragPath>(route_, walls_, lanes_, v.position());
+        path->add_props(route_, props_);
+        path_ = path;
+    }
     cars_.push_back(c);
     vehicles_.push_back(&v);
 }

@@ -40,13 +40,17 @@ public:
     // from: a place on the road at the start, everything ahead of it gets a grid.
     DragPath(const Route& route, const TrackCollision& walls, const DragLanes& lanes, Vec3 from);
 
+    // Boxes of street props: the way goes around them where it can. route: the one of the constructor.
+    void add_props(const Route& route, const std::vector<Box3>& boxes);
+
     // look: metres ahead at which the lane of the way is taken. traffic may be nullptr.
     DragWay plan(const LaneUser& me, float look, const std::vector<LaneUser>& rivals,
                  const std::vector<ObstacleForecast>* traffic) const;
 
 private:
     struct Cell {
-        float cost = 0;  // of driving over this place
+        float cost = 0;    // of driving over this place
+        float height = 0;  // z of the road
         bool hit = false;
         bool train = false;  // hit by the train
     };
@@ -57,6 +61,7 @@ private:
     void add_walls(size_t row, const RouteSample& middle, const TrackCollision& walls, Heights& height);
     void add_lanes(size_t row, const std::vector<float>& lanes);
     void add_wall_margin();
+    void add_prop(const Route& route, const Box3& box);
     Field field_ahead(const LaneUser& me, size_t rows) const;
     static void add_traffic(Field& field, const LaneUser& me, const std::vector<ObstacleForecast>& traffic);
     static void add_train_lanes(Field& field);

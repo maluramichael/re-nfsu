@@ -32,6 +32,7 @@ constexpr float kHitCost = 1000.0f;
 constexpr float kNearCost = 6.0f;         // beside a wall
 constexpr float kTrafficNearCost = 2.0f;  // beside a traffic car
 constexpr float kRivalCost = 8.0f;        // for each row side by side: bodywork contact, no crash
+constexpr float kPropCost = 20.0f;        // for each row through a street prop: no crash, but it costs speed
 constexpr float kLaneCost = 1.0f;         // per m beside the next lane, so the cars keep to the lanes
 constexpr float kSlopeCost = 0.6f;        // per place sideways
 constexpr float kTurnCost = 1.0f;         // for each change of the slope
@@ -95,6 +96,10 @@ DragPath::DragPath(const Route& route, const TrackCollision& walls, const DragLa
     add_wall_margin();
 }
 
+void DragPath::add_props(const Route& route, const std::vector<Box3>& boxes) {
+    for (const Box3& box : boxes) add_prop(route, box);
+}
+
 // height: of the row before, each column on its own. On 1214 the outer lanes climb a ramp beside the middle of the
 // road.
 void DragPath::add_walls(size_t row, const RouteSample& middle, const TrackCollision& walls, Heights& height) {
@@ -111,6 +116,7 @@ void DragPath::add_walls(size_t row, const RouteSample& middle, const TrackColli
         const bool road = walls.surface_at(p.x, p.y, reach + kStepUp, ground);
         if (road) z = ground.height;
         const Vec3 sphere{p.x, p.y, z + kSphereHeight};
+        field_[at(row, cell)].height = z;
         field_[at(row, cell)].hit =
             !road || walls.sphere_contacts(sphere, kCarRadius, polygon_kind::Wall, contacts) != 0;
     }
@@ -132,6 +138,25 @@ void DragPath::add_wall_margin() {
             const bool near =
                 (cell > 0 && plain[at(row, cell - 1)].hit) || (cell + 1 < kCells && plain[at(row, cell + 1)].hit);
             if (near && !plain[at(row, cell)].hit) field_[at(row, cell)].cost += kNearCost;
+        }
+}
+
+// A prop that was knocked away stays in the grid: it may lie there.
+void DragPath::add_prop(const Route& route, const Box3& box) {
+    const Vec3 middle = (box.lo + box.hi) * 0.5f, half = (box.hi - box.lo) * 0.5f;
+    const RouteSample s = route.project(middle);
+    if (s.off_route > kSide) return;
+    const Vec3 across = lateral_axis(s.tangent);
+    const float deep = std::fabs(s.tangent.x) * half.x + std::fabs(s.tangent.y) * half.y + kCarRadius;
+    const float wide = std::fabs(across.x) * half.x + std::fabs(across.y) * half.y + kCarRadius;
+    const auto rows = static_cast<ptrdiff_t>(field_.size() / size_t(kCells));
+    const auto first = static_cast<ptrdiff_t>(std::ceil((s.distance - deep - start_) / kRow));
+    const auto last = static_cast<ptrdiff_t>(std::floor((s.distance + deep - start_) / kRow));
+    for (ptrdiff_t row = (std::max<ptrdiff_t>)(first, 0); row <= last && row < rows; ++row)
+        for (int cell = 0; cell < kCells; ++cell) {
+            Cell& c = field_[at(size_t(row), cell)];
+            const bool here = std::fabs(c.height - box.lo.z) < kOtherLevel;  // not on a bridge above
+            if (!c.hit && here && std::fabs(lateral_of(cell) - s.lateral) < wide) c.cost += kPropCost;
         }
 }
 

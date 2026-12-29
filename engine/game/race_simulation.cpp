@@ -108,6 +108,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         d.career = setup.career;
         d.seed = setup.seed;
         drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d);
+        drag_->set_props(props_->obstacles());
     }
     const std::vector<StartPose> marks = race_->grid(dragging ? kDragPlaces : int(cars.size()));
     std::vector<StartPose> grid;
