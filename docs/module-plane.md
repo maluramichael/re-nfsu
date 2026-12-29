@@ -45,6 +45,6 @@ Group 4 of `STRM_SpecialStream_MB.ast`, three times the same recording of 14 s, 
 
 ## Compared with the original
 
-A [recording of the original](https://www.youtube.com/watch?v=lSx5rpklIxM) shows the plane in the first lap, small above the trees ahead, just after the foot bridge behind the terminal. Ours is there too. The sound has not been compared with a recording.
+A [recording of the original](https://www.youtube.com/watch?v=lSx5rpklIxM) shows the plane in the first lap, small above the trees, just after the foot bridge behind the terminal. In ours it is in the same place when a car ahead of the player starts it. Without cars ahead the player starts it, and it passes large over the road. The sound has not been compared with a recording.
 
 Tests (`tests/test_plane.cpp`): `plane_data`, `plane_flies_once`, `plane_stands_without_trigger`, `plane_sound_in_a_race`, `plane_sound_once_in_reach`, `plane_sound_volume`.
