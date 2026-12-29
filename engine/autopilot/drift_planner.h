@@ -34,7 +34,8 @@ private:
         float handbrake;
     };
     float evaluate(Vehicle car, const Plan& first) const;
-    VehicleControls follow(const Vehicle& car) const;  // zurück zur Linie, für das Ende jeder Probefahrt
+    // Back to the line, for the end of every probe run. distance: place of the car on the route.
+    VehicleControls follow(const Vehicle& car, float distance) const;
 
     const Route& route_;
     const TrackCollision& collision_;
