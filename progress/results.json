@@ -858,6 +858,7 @@
   "wall_slide_turns_less",
   "window_focus_loss_lets_go_of_the_keys",
   "window_hidden_runs_ignore_the_mouse",
+  "window_short_presses_are_not_lost",
   "window_size_changes_arrive",
   "window_sizes_are_real_pixels",
   "world_effect_slots",
