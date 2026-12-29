@@ -123,17 +123,42 @@ NFSU_TEST(opponent_pace_skill_and_rubber_band) {
 NFSU_TEST(opponent_pace_pedals) {
     PedalControl p;
     float pedal = 0;
-    for (int i = 0; i < 60; ++i) pedal = p.update(40, 30, kStep);
+    for (int i = 0; i < 60; ++i) pedal = p.update({40, 30}, kStep);
     check(same(pedal, 1), "10 m/s too slow: full throttle");
-    for (int i = 0; i < 60; ++i) pedal = p.update(40, 41.9f, kStep);
+    for (int i = 0; i < 60; ++i) pedal = p.update({40, 41.9f}, kStep);
     check(same(pedal, 0), "less than 2 m/s too fast: it rolls and does not brake");
-    pedal = p.update(40, 45, kStep);
+    pedal = p.update({40, 45}, kStep);
     check(pedal < 0 && pedal > -1, "more than that: the brake comes, not at once in full");
-    for (int i = 0; i < 60; ++i) pedal = p.update(40, 45, kStep);
+    for (int i = 0; i < 60; ++i) pedal = p.update({40, 45}, kStep);
     check(same(pedal, -1), "and grows with every frame");
-    check(same(p.update(4, 1, kStep), 1) && same(p.update(4, 4.5f, kStep), 0) && same(p.update(4, 6, kStep), -1),
+    check(same(p.update({4, 1}, kStep), 1) && same(p.update({4, 4.5f}, kStep), 0) && same(p.update({4, 6}, kStep), -1),
           "below 5 m/s full pedals or none");
-    check(same(p.update(1, 0, kStep), -1), "below 2 m/s it stops");
+    check(same(p.update({1, 0}, kStep), -1), "below 2 m/s it stops");
+}
+
+// Cut of the pedal by the slip of the tyres (0x45e7b0, 0x460100).
+NFSU_TEST(opponent_pace_slip_cuts_the_pedal) {
+    check(same(slip_for_pedals({5, 4, -3, 6}, 20), 11), "only wheels with more than 4 m/s count");
+    check(same(slip_for_pedals({5, 0, 0, 0}, -1), -5), "the other way round when it rolls backwards");
+
+    // One frame after a long time with the same slip: no slope, the integral is slip * 4 frames / 30.
+    const auto held = [](PedalInput in) {
+        PedalControl p;
+        float pedal = 0;
+        for (int i = 0; i < 60; ++i) pedal = p.update(in, kStep);
+        return pedal;
+    };
+    const auto cut = [&](float target, float slip) {
+        PedalInput in{target, 30, slip};
+        in.cut_by_slip = true;
+        return held(in);
+    };
+    constexpr float kIntegral = 0.02f * 4 / 30;
+    check(same(held({50, 30, 4.5f}), 1), "in the first 10 s nothing is cut");
+    check(same(cut(50, 4.5f), 1 - 4.5f * (0.2f + kIntegral)), "a spinning wheel takes a part of the throttle");
+    check(same(cut(50, 12), 0), "two of them all of it");
+    check(same(cut(50, -20), 1), "a locked wheel leaves the throttle alone");
+    check(same(cut(10, -20), -(1 - 20 * (0.02f + kIntegral))), "and takes a part of the brake");
 }
 
 // Track 1001 with the speeds of the file: every opponent wants the speed of a node within its reach.

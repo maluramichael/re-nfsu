@@ -46,6 +46,8 @@ class Steering {
 public:
     // One frame; ratio = phys+0x270.
     void update(const SteeringFrame& f, float ratio);
+    // The driver sets the angle of the wheels itself (0x4603d0).
+    void hold(float degrees);
     float degrees() const { return degrees_; }  // steering angle (Driver+0x70)
 
 private:

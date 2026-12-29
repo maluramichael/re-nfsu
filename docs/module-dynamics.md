@@ -113,15 +113,16 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6975), rebuilt in `game/opponen
 - The difference between target and speed goes through a PID controller: 0.1 for the difference, 0.02 for its mean and 0.02 for its slope, both over the last four frames. The result is added to the pedal of the frame before, throttle above 0 and brake below. The step per frame is limited, 1 at a stand down to 0.2 from about 53 m/s (0x70617c).
 - The brake is only used from 2 m/s too much on (0x6b74a8). Below that the car rolls.
 - With a target below 5 m/s there are only full pedals or none, with one below 2 m/s it stops.
+- Once the race is 10 s old (0x6cca94), slipping tyres take a part of the pedal away (0x460100, 0x45e7b0). The slip is the speed of the rim minus the speed of the car, added up over the wheels with more than 4 m/s. A second controller over four frames gives the most the pedal may be pressed: 1 minus 0.2 for the slip, 0.02 for its mean and 0.005 for its slope on the throttle, and 0.02, 0.02 and 0.005 for locked wheels on the brake. The next frame goes on from the shortened pedal.
 
 **In the engine**
 
 - Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep the limits of `AiDriver` and their own planning.
-- Not rebuilt: the slip of the tyres takes a part of the pedal away once the race is 10 s old (0x460100), a few special actions with a target of their own (0x4515c0, 0x452070, 0x452710, 0x452d20, 0x454490), and the racing lines themselves. Our opponents still steer along their own line, which is up to some 15 m beside the line of the original.
-- Own rules: only nodes less than 100 m along the route from the car count, the limits because of traffic stay, and an opponent whose steering is at its stop takes the foot off the throttle.
-- Guess: the first shift is drawn at the start of the race.
+- Not rebuilt: a few special actions with a target of their own (0x4515c0, 0x452070, 0x452710, 0x452d20, 0x454490). The racing lines are in the next section.
+- Own rules: only nodes less than 100 m along the route from the car count, and the limits because of traffic stay.
+- Guesses: the first shift is drawn at the start of the race. The original also leaves the cut by slip out for one type of car (3) and for a flag of the racer that we take for "has finished"; neither is rebuilt.
 
-Measured before and after, all 32 circuit and sprint races, one player car with `-autodrive` against three opponents (seconds are the mean time of the opponents, resets are added up over 96 cars):
+Measured before and after NFS-6975, all 32 circuit and sprint races, one player car with `-autodrive` against three opponents (seconds are the mean time of the opponents, resets are added up over 96 cars):
 
 | Field | Time before | after | Resets before | after |
 |---|---|---|---|---|
@@ -129,7 +130,63 @@ Measured before and after, all 32 circuit and sprint races, one player car with 
 | all stock GOLF | 179.7 s | 159.8 s | 20 | 11 |
 | all stock MIATA | 174.1 s | 155.0 s | 20 | 11 |
 
-Tests: `opponent_pace_speed_of_node`, `opponent_pace_skill_and_rubber_band`, `opponent_pace_pedals`, `opponent_pace_in_a_race`.
+Tests: `opponent_pace_speed_of_node`, `opponent_pace_skill_and_rubber_band`, `opponent_pace_pedals`, `opponent_pace_slip_cuts_the_pedal`, `opponent_pace_in_a_race`.
+
+## Racing lines of the opponents
+
+Read in the machine code of `Speed.exe` 1.4 (NFS-6979), rebuilt in `game/road_walk.h`, `game/opponent_path.h` and `game/opponent_steering.h`. An opponent does not look for a line. The files of the track hold five of them, and the driver steers at a point some way ahead on its own.
+
+**Which way** (0x44cf30, 0x5a53c0, 0x458bd0)
+
+- The performance class of the car picks the line, as for the speed above.
+- The driver keeps its node and walks from node to node: at least 10 nodes, and as far as the car gets in 2 s, but at least 50 m. It looks for the closest node anew when the car is beside the road by more than half its width and another road is closer.
+- At a branch of the road the kind in the link decides (0x462840):
+
+| Kind | Taken |
+|---|---|
+| 0, short cut | by the chance of the skill (table RacerAITuning, record +4): from 0 for skill 0 to 0.9 for skill 9 |
+| 1, detour | by the chance in record +0, which is 0 for every skill |
+| 2, the way goes on here | always |
+| 3 | the road ends |
+| 4 | half of the time |
+| 5, 7 | never |
+
+- Kinds 0, 1 and 4 are never taken in the first 12 s of the race (0x700a9c). A decision is drawn once and remembered until eight others came.
+- Kinds 8 (other types of car) and 9 (crossing of the train, 0x454a20) do not occur on the 16 race tracks.
+
+**The points** (0x45ae10, 0x45c370, 0x45c640)
+
+- Every node gives one point: node, plus the offset of the line, plus what is left of the old line after a branch, plus the offset of the car's own way.
+- After a branch the new line starts where the old one was and comes to its own place by 0.04 m per metre (0x5a5f80, 0x6b592c).
+- A new path starts beside the line where the car is, or on the line if the car is less than 2 m away (0x6b74e4). From node to node it comes 1 m closer to the line (0x700638).
+- That own offset stops half a car before the edge of the road. Above 26.8 m/s there is 0.25 m more room, above 29.5 m/s 0.5 m, not in the first 5 s (0x45c550).
+- Points the car has passed are dropped (0x459710).
+
+**Steering** (0x45fb30, 0x45e970)
+
+- The driver aims at a point on the path, measured from the car: 7.2 m ahead at a stand, 22.5 m at 53 m/s and 50.3 m at 160 m/s (0x70049c, times 0.9).
+- There are two errors: the angle from the direction the car points in, and the one from the direction it moves in. The second one counts from 10 m/s on, fully from 20 m/s (0x7060c0). The first has a share of 0.3 as long as the two are less than 10 degrees apart, and all of it from 30 degrees on (0x7060a8). So a sliding car is steered by where it points.
+- The error, its mean and its slope over five frames give the angle of the wheels. The gains depend on the speed (0x7003fc, 0x700424, 0x700474), the ones for the error and the slope also on the class (up to 1.2 and 2 times for class 3). At most 45 degrees.
+- The angle changes by a limited step per frame, less at speed, and twice as fast back towards the middle (0x7005f8).
+- The result is the angle of the wheels itself (0x4603d0). The limits for the player's steering do not apply.
+
+**In the engine**
+
+- Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep their own line and steering, alone on the track they drive bit for bit as before.
+- Where the road network gives no way on, the opponent uses the line of `AiDriver` again. A car that is reset is still put on that line.
+- Own rules: evading traffic and blocking shift the point ahead sideways, instead of the actions of the original (Pass, Block, Draft), which shift the path. The rule that takes the foot off the throttle at full lock does not apply on the road network.
+- Not rebuilt: spacing the points evenly (0x459980), dropping points closer than 1 m to the last one, and full lock for 0.2 s after a hard hit against a wall.
+- Not checked: a byte in the link (+0xf) closes a branch. Our reader does not read it, so we do not know if a file sets it.
+
+Measured before and after as above, on macOS. Only the three opponents count, so the numbers do not compare with the table above, which was measured in another way:
+
+| Field | Time before | after | Resets before | after |
+|---|---|---|---|---|
+| RX7 against FOCUS, CIVIC, ECLIPSE | 138.0 s | 135.6 s | 12 | 3 |
+| all stock GOLF | 138.9 s | 136.0 s | 9 | 1 |
+| all stock MIATA | 140.1 s | 136.5 s | 15 | 6 |
+
+Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `opponent_branches_of_the_skill`, `opponent_steering_controller`, `opponent_path_in_a_race`.
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 

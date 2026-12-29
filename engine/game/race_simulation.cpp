@@ -44,6 +44,7 @@ float catch_up_scale(float gap_m) {
 VehicleControls to_vehicle(const DriveControls& d) {
     VehicleControls v;
     v.steer = std::clamp(d.steer, -1.0f, 1.0f);
+    v.wheel_angle = d.wheel_angle;
     if (d.reverse) {
         v.brake = d.throttle;
     } else {
@@ -52,6 +53,11 @@ VehicleControls to_vehicle(const DriveControls& d) {
     }
     v.automatic = true;
     return v;
+}
+
+// Every opponent draws its branches apart from the nodes it looks at (OpponentPace).
+uint32_t branch_seed(uint32_t seed, size_t racer) {
+    return (seed + uint32_t(racer)) * 2654435761u + 1u;
 }
 
 std::vector<std::string> remote_names(const RaceSetup& setup) {
@@ -230,7 +236,11 @@ void RaceSimulation::set_opponent_pace(uint32_t seed) {
     for (size_t k = humans_; k < racers_.size(); ++k) {
         SimRacer& r = racers_[k];
         if (!r.ai) continue;
-        r.pace = std::make_unique<RoadPace>(roads_, race_->route(), r.vehicle->performance_class());
+        const int car_class = r.vehicle->performance_class();
+        r.pace = std::make_unique<RoadPace>(roads_, race_->route(), car_class);
+        const OpponentCar car{car_class, r.vehicle->info().dimensions.y * 0.5f};
+        const BranchChooser branches(ai_tuning_.shortcut_chance(r.skill), branch_seed(seed, k));
+        r.ai->follow_roads(OpponentPath(roads_, race_->route(), car, branches), car_class);
         r.ai->set_pace(OpponentPace(*r.pace, ai_tuning_, r.skill, seed + uint32_t(k)));
     }
 }
@@ -317,6 +327,7 @@ VehicleState RaceSimulation::state_of(size_t i) const {
     s.position = v.position();
     s.forward = v.forward();
     s.velocity = v.velocity();
+    for (int w = 0; w < 4; ++w) s.wheel_slip[size_t(w)] = v.wheel(w).slip_speed;
     return s;
 }
 

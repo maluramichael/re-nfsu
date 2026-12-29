@@ -16,12 +16,18 @@ constexpr float kNearRoute = 100.0f;  // m along the route, own value: nodes fur
 constexpr float kProportional = 0.1f;
 constexpr float kIntegral = 0.02f;
 constexpr float kDerivative = 0.02f;
-constexpr float kIntegralFrames = 30.0f;  // controller +0x78
-constexpr float kMostSlope = 2.0f;        // 0x700524
-constexpr float kBrakeAbove = 2.0f;       // m/s too fast before the brake is touched at all (0x6b74a8)
-constexpr float kCrawl = 5.0f;            // m/s: below it full pedals or none (0x6b74a4)
-constexpr float kCrawlBand = 1.0f;        // m/s
-constexpr float kStandStill = 2.0f;       // m/s: a wanted speed below it means stop (0x6ccc00)
+constexpr float kMostSlope = 2.0f;   // 0x700524
+constexpr float kBrakeAbove = 2.0f;  // m/s too fast before the brake is touched at all (0x6b74a8)
+constexpr float kCrawl = 5.0f;       // m/s: below it full pedals or none (0x6b74a4)
+constexpr float kCrawlBand = 1.0f;   // m/s
+constexpr float kStandStill = 2.0f;  // m/s: a wanted speed below it means stop (0x6ccc00)
+
+// Cut by the slip of the tyres (0x6b7468, 0x6b746c to 0x6b7480), per m/s, m and m/s2.
+constexpr float kFreeSlip = 4.0f;  // m/s
+constexpr float kSlipProportional = 0.2f;
+constexpr float kSlipIntegral = 0.02f;
+constexpr float kSlipDerivative = 0.005f;
+constexpr float kSlipBrakeProportional = 0.02f;
 
 // Most change of the pedal in one frame over the speed 0 to 160 m/s (0x70617c with the values at 0x7004f4).
 constexpr float kRateSpeed = 160.0f;
@@ -68,31 +74,41 @@ float RoadPace::speed(Vec3 car, float distance, int shift) const {
     return nodes_[size_t(std::clamp(at, int(closest->first), int(closest->last)))].speed;
 }
 
-// The original keeps running sums, here they are added up anew: the same but for the rounding.
-float PedalControl::correction(float error, float dt) {
-    const float slope = count_ && dt > 0 ? (error - samples_[0].error) / dt : 0.0f;
-    std::move_backward(samples_, samples_ + kWindow - 1, samples_ + kWindow);
-    samples_[0] = {error, slope, dt};
-    count_ = std::min(count_ + 1, kWindow);
-    float area = 0, time = 0, slopes = 0;
-    for (size_t i = 0; i < count_; ++i) {
-        area += samples_[i].error * samples_[i].dt;
-        time += samples_[i].dt;
-        slopes += samples_[i].slope;
-    }
-    const float integral = time > 0 ? area * float(count_) / (time * kIntegralFrames) : 0.0f;
-    const float derivative = std::clamp(slopes / float(count_), -kMostSlope, kMostSlope);
-    return kProportional * error + kIntegral * integral + kDerivative * derivative;
+float PedalControl::correction() const {
+    const float slope = std::clamp(error_.slope(), -kMostSlope, kMostSlope);
+    return kProportional * error_.error() + kIntegral * error_.integral() + kDerivative * slope;
 }
 
-float PedalControl::update(float target, float speed, float dt) {
-    const float error = target - speed;
-    if (target < kStandStill) return pedal_ = -1.0f;
-    if (target < kCrawl) return pedal_ = std::fabs(error) < kCrawlBand ? 0.0f : std::copysign(1.0f, error);
-    const float rate = pedal_rate(speed);
-    const float change = std::clamp(correction(error, dt), -rate, rate);
+float slip_for_pedals(const std::array<float, 4>& wheel_slip, float forward_speed) {
+    float sum = 0;
+    for (const float slip : wheel_slip)
+        if (std::fabs(slip) > kFreeSlip) sum += slip;
+    return forward_speed < 0 ? -sum : sum;
+}
+
+// 0x45fc90 from 0x45fe9a on: the most the pedal may be pressed, a turning wheel takes from the throttle and a locked
+// one from the brake.
+float PedalControl::slip_limit() const {
+    const float proportional = pedal_ < 0 ? kSlipBrakeProportional : kSlipProportional;
+    const float parts =
+        proportional * slip_.error() + kSlipIntegral * slip_.integral() + kSlipDerivative * slip_.slope();
+    return std::max(1.0f - (pedal_ < 0 ? -parts : parts), 0.0f);
+}
+
+float PedalControl::update(const PedalInput& in, float dt) {
+    slip_.add(in.slip, dt);
+    const float error = in.target - in.speed;
+    if (in.target < kStandStill) return pedal_ = -1.0f;
+    if (in.target < kCrawl) return pedal_ = std::fabs(error) < kCrawlBand ? 0.0f : std::copysign(1.0f, error);
+    error_.add(error, dt);
+    const float rate = pedal_rate(in.speed);
+    const float change = std::clamp(correction(), -rate, rate);
     const bool may_brake = -error >= kBrakeAbove;
     pedal_ = std::clamp(pedal_ + change, may_brake ? -1.0f : 0.0f, may_brake ? 0.0f : 1.0f);
+    if (in.cut_by_slip) {
+        const float most = slip_limit();
+        pedal_ = std::clamp(pedal_, -most, most);
+    }
     return pedal_;
 }
 

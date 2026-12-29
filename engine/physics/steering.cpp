@@ -95,8 +95,12 @@ void Steering::update(const SteeringFrame& f, float ratio) {
     const float step = rate * f.dt;
     float next = std::max(std::min(target, degrees_ + step), degrees_ - step);
     if (std::fabs(next) < kSteerDeadDeg) next = 0;
-    // Driver+0x70 is a short (65536 = 360 degrees).
-    const int units = static_cast<int>(next * 65536.0f) / 360;
+    hold(next);
+}
+
+// Driver+0x70 is a short (65536 = 360 degrees).
+void Steering::hold(float degrees) {
+    const int units = static_cast<int>(degrees * 65536.0f) / 360;
     degrees_ = static_cast<float>(static_cast<int16_t>(units)) * (360.0f / 65536.0f);
 }
 

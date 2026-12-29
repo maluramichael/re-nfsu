@@ -1,0 +1,199 @@
+#include "game/opponent_path.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "core/xorshift.h"
+
+namespace nfsu {
+namespace {
+
+constexpr double kFirstShortcut = 12.0;  // s after the start (0x700a9c, 0x435ca0)
+constexpr float kHalf = 0.5f;            // 0x6cc7dc
+
+constexpr float kPathSeconds = 2.0f;   // 0x7006ec
+constexpr float kPathMinimum = 50.0f;  // m (0x700680)
+constexpr size_t kFewestPoints = 10;   // 0x5a59ae
+constexpr size_t kMostPoints = 20;     // 0x4594d0
+
+constexpr float kOnTheLine = 2.0f;    // m: a car this close starts on the line (0x6b74e4)
+constexpr float kBackPerNode = 1.0f;  // m from node to node back to the line (0x700638)
+constexpr float kCarryFade = 0.04f;   // per metre (0x6b592c)
+
+// Room to the edge of the road beside the car (0x45c550).
+constexpr float kFast = 26.8216f;          // m/s, 60 mph (0x6ccc24)
+constexpr float kFaster = 1.1f * kFast;    // 0x6b74d8
+constexpr float kMarginFast = 0.25f;       // m (0x6b74e0)
+constexpr float kMarginFaster = 0.5f;      // m (0x6b74dc)
+constexpr double kMarginAfterStart = 5.0;  // s (0x6cc954)
+
+float flat_dot(Vec3 a, Vec3 b) {
+    return a.x * b.x + a.y * b.y;
+}
+
+float flat_length(Vec3 d) {
+    return std::sqrt(flat_dot(d, d));
+}
+
+float toward(float from, float to, float step) {
+    return from + std::clamp(to - from, -step, step);
+}
+
+}  // namespace
+
+bool BranchChooser::take(size_t index, const RoadLink& link, double race_seconds) {
+    for (const std::optional<Decision>& d : known_)
+        if (d && d->link == index) return d->take;
+    const bool yes = decide(BranchKind(link.racer_kind), race_seconds);
+    known_[oldest_] = {index, yes};
+    oldest_ = (oldest_ + 1) % known_.size();
+    return yes;
+}
+
+bool BranchChooser::decide(BranchKind kind, double race_seconds) {
+    if (kind == BranchKind::Follow) return true;
+    if (kind != BranchKind::Shortcut && kind != BranchKind::Half) return false;
+    if (race_seconds <= kFirstShortcut) return false;
+    return next_random(random_) < (kind == BranchKind::Half ? kHalf : shortcuts_);
+}
+
+OpponentPath::OpponentPath(const RoadNetwork& roads, const Route& route, OpponentCar car, const BranchChooser& branches)
+    : roads_(roads), route_(route), side_(route.reverse() ? 1 : 0), car_(car), branches_(branches) {
+    car_.line = std::clamp(car_.line, 0, kRacingLines - 1);
+}
+
+void OpponentPath::clear() {
+    steps_.clear();
+    passed_.reset();
+}
+
+float OpponentPath::line_offset(const RoadPlace& place) const {
+    return place.at().line_offset[size_t(side_ * kRacingLines + car_.line)];
+}
+
+float OpponentPath::edge_margin(float speed) const {
+    if (race_seconds_ < kMarginAfterStart || speed <= kFast) return 0.0f;
+    return speed <= kFaster ? kMarginFast : kMarginFaster;
+}
+
+// 0x45c640: the car stays on the road, but the line itself is always allowed.
+float OpponentPath::clamp_to_road(const Step& step, float offset, float margin) const {
+    const RoadNode& n = step.place.at();
+    const float line = line_offset(step.place) + step.carry;
+    const float left = -(side_ == 0 ? n.width_left : n.width_right) - line;
+    const float right = (side_ == 0 ? n.width_right : n.width_left) - line;
+    const float room = car_.half_width + margin;
+    return std::clamp(offset, std::min(left + room, 0.0f), std::max(right - room, 0.0f));
+}
+
+void OpponentPath::place_point(Step& step) const {
+    const RoadNode& n = step.place.at();
+    const float lateral = line_offset(step.place) + step.carry + step.offset;
+    step.point = n.position + lateral_axis(n.travel(side_)) * lateral;
+    step.point.z += (side_ == 0 ? n.cross_slope : -n.cross_slope) * lateral;
+    step.route = route_.project(step.point);
+}
+
+bool OpponentPath::on_section(const RoadSection* section) const {
+    if (passed_ && passed_->place.section == section) return true;
+    return std::any_of(steps_.begin(), steps_.end(), [&](const Step& s) { return s.place.section == section; });
+}
+
+// Beside the road by more than half the car, and another road is closer (0x44cf30).
+bool OpponentPath::left_road(Vec3 position) const {
+    if (!passed_) return false;
+    const RoadNode& n = passed_->place.at();
+    const float lateral = dot(position - n.position, lateral_axis(n.travel(side_)));
+    const float left = side_ == 0 ? n.width_left : n.width_right, right = side_ == 0 ? n.width_right : n.width_left;
+    if (std::max(-lateral - left, lateral - right) <= car_.half_width) return false;
+    const RoadPlace closest = closest_road_place(roads_, position, side_, car_.line);
+    return closest.section && !on_section(closest.section);
+}
+
+void OpponentPath::restart(const Motion& car) {
+    clear();
+    Step first;
+    first.place = closest_road_place(roads_, car.position, side_, car_.line);
+    if (!first.place.section) return;
+    const RoadNode& n = first.place.at();
+    const float off = dot(car.position - n.position, lateral_axis(n.travel(side_))) - line_offset(first.place);
+    first.offset = clamp_to_road(first, std::fabs(off) < kOnTheLine ? 0.0f : off, 0.0f);
+    place_point(first);
+    passed_ = first;
+}
+
+// 0x5a58d0 and 0x45c370: the next node, after a branch the old line runs into the new one, and the car comes back to
+// the line.
+void OpponentPath::extend(const Motion& car) {
+    if (!passed_) return;
+    const float speed = flat_length(car.velocity);
+    const float reach = std::max(kPathSeconds * speed, kPathMinimum);
+    const auto take = [&](size_t index, const RoadLink& link) { return branches_.take(index, link, race_seconds_); };
+    while (steps_.size() < kMostPoints) {
+        const Step& last = steps_.empty() ? *passed_ : steps_.back();
+        if (steps_.size() >= kFewestPoints && flat_length(last.point - car.position) > reach) return;
+        const std::optional<RoadPlace> place = next_road_place(roads_, last.place, side_, take);
+        if (!place) return;
+        Step next;
+        next.place = *place;
+        const RoadNode &from = last.place.at(), &to = place->at();
+        if (place->over_branch) {
+            const Vec3 old = from.position + lateral_axis(from.travel(side_)) * (line_offset(last.place) + last.carry);
+            next.carry = dot(old - to.position, lateral_axis(to.travel(side_))) - line_offset(*place);
+        } else {
+            next.carry = toward(last.carry, 0.0f, kCarryFade * flat_length(to.position - from.position));
+        }
+        next.offset = clamp_to_road(next, toward(last.offset, 0.0f, kBackPerNode), edge_margin(speed));
+        place_point(next);
+        steps_.push_back(next);
+    }
+}
+
+void OpponentPath::update(const Motion& car) {
+    race_seconds_ = car.race_seconds;
+    if (!passed_ || left_road(car.position)) restart(car);
+    extend(car);
+    // 0x459710: the first point the car still drives towards.
+    const bool rolls = flat_length(car.velocity) > 1.0f;
+    const auto behind = [&](const Step& s) {
+        const Vec3 way = rolls ? car.velocity : s.place.at().travel(side_);
+        return flat_dot(s.point - car.position, way) <= 0;
+    };
+    while (!steps_.empty() && behind(steps_.front())) {
+        passed_ = steps_.front();
+        steps_.pop_front();
+    }
+    if (steps_.empty()) restart(car);
+    extend(car);
+}
+
+Vec3 OpponentPath::ahead(Vec3 car, float distance) const {
+    Vec3 from = car;
+    float left = distance;
+    for (size_t i = 0; i < steps_.size(); ++i) {
+        const Vec3 way = steps_[i].point - from;
+        const float length = flat_length(way);
+        if (length > 0 && (length >= left || i + 1 == steps_.size())) return from + way * (left / length);
+        left -= length;
+        from = steps_[i].point;
+    }
+    return from;
+}
+
+float OpponentPath::lateral_at(float route_distance) const {
+    if (steps_.empty()) return passed_ ? passed_->route.lateral : 0.0f;
+    const Step* before = passed_ ? &*passed_ : &steps_.front();
+    for (const Step& s : steps_) {
+        const float to = route_.wrap_distance(s.route.distance, route_distance);
+        if (to < 0) {
+            before = &s;
+            continue;
+        }
+        const float from = route_.wrap_distance(route_distance, before->route.distance);
+        if (from <= 0 || from + to <= 0) return s.route.lateral;
+        return before->route.lateral + (s.route.lateral - before->route.lateral) * from / (from + to);
+    }
+    return steps_.back().route.lateral;
+}
+
+}  // namespace nfsu

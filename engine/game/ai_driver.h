@@ -2,8 +2,9 @@
 // Simple AI driver: steers at a point ahead on its line and frees itself backwards when it is stuck. The player's car
 // with -autodrive chooses its speed by the curvature ahead, an opponent by the original's rule (set_pace).
 //
-// The steering is not the one of Speed.exe, which drives on the road network (0x34121/22, Caliko06
-// docs/re/race_ai.md, traffic.md) with actions such as Pass, Block and Draft. Only single values are taken over:
+// An opponent also drives on the racing lines of the road network and steers like the original (follow_roads). The
+// player's car with -autodrive and the autopilot keep a line and a steering of their own. The original chooses between
+// actions such as Pass, Block and Draft (Caliko06 docs/re/race_ai.md), here only single values are taken over:
 //   - backing out for 1.3 s, then not again for 6 s (ai_stuck.md: 0x462ae0, 0x462aa0)
 //   - more than 20 m beside the line counts as lost (ai_stuck.md: 0x6b7690 = 20.0), here: a reset
 // Interface: VehicleState in, DriveControls out (game/vehicle_state.h). No vehicle model.
@@ -13,6 +14,8 @@
 
 #include "assets/track_data.h"
 #include "game/opponent_pace.h"
+#include "game/opponent_path.h"
+#include "game/opponent_steering.h"
 #include "game/racing_line.h"
 #include "game/road_obstacle.h"
 #include "game/route.h"
@@ -99,6 +102,11 @@ public:
     }
     // Optional: target speed and pedals of the original's opponents instead of the own corner limit.
     void set_pace(const OpponentPace& pace) { pace_.emplace(pace); }
+    // Optional: racing line and steering of the original's opponents. Where the roads end the own line goes on.
+    void follow_roads(OpponentPath path, int car_class) {
+        path_.emplace(std::move(path));
+        steering_.emplace(car_class);
+    }
     // Raw value of the rubber band, only with set_pace.
     void set_pace_scale(float scale) {
         if (pace_) pace_->set_scale(scale);
@@ -114,7 +122,15 @@ public:
 private:
     float corner_speed(float distance, float speed) const;
     // Throttle and brake for target_speed_.
-    void set_pedals(DriveControls& c, float speed, float dt, bool race_running);
+    void set_pedals(DriveControls& c, const VehicleState& car, float dt, bool race_running);
+    [[nodiscard]] bool on_roads() const { return path_ && path_->valid(); }
+    // Where the line of this driver lies on the route, without evading.
+    float line_lateral(float distance) const;
+    void update_lost(const RouteSample& here, float dt);
+    void steer_on_roads(DriveControls& c, const VehicleState& car, const RouteSample& here, float dt);
+    void steer_on_own_line(DriveControls& c, const VehicleState& car, const RouteSample& here);
+    // Backs out of a corner where the car is stuck.
+    void back_out(DriveControls& c, float speed, float dt, bool race_running);
     void build_avoidance(const TrackData& track);
     Vec3 line_point(float distance) const;  // Punkt der eigenen Linie (eben)
     int entry(float distance) const;        // Eintrag der Ausweichtabelle zu dieser Strecke
@@ -138,14 +154,16 @@ private:
     float avoid_obstacles(const VehicleState& car, const RouteSample& here, float speed, float dt);
 
     std::optional<OpponentPace> pace_;
+    std::optional<OpponentPath> path_;
+    std::optional<OpponentSteering> steering_;
     const std::vector<RoadObstacle>* obstacles_ = nullptr;
     std::function<bool(Vec3)> drivable_;
     const std::vector<RoadRacer>* rivals_ = nullptr;
     size_t self_ = 0;
     bool blocking_ = false;
-    float race_clock_ = 0;  // s since the start
-    float evade_ = 0;       // aktuelle Querablage
-    float evade_goal_ = 0;  // gewählte Ausweichlage
+    double race_clock_ = 0;  // s since the start
+    float evade_ = 0;        // aktuelle Querablage
+    float evade_goal_ = 0;   // gewählte Ausweichlage
     const Route& route_;
     AiSettings settings_;
     Visibility visible_;

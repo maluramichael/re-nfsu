@@ -2,11 +2,13 @@
 // How fast an opponent wants to drive, as in Speed.exe 1.4 (0x44c550). The original works out neither a curvature nor
 // a braking distance: every node of the road network holds a speed for each racing line, and the slowing down before a
 // corner is already in these speeds. docs/module-dynamics.md, "Corner and brake limits of the opponents".
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "assets/road_network.h"
+#include "game/error_window.h"
 #include "game/route.h"
 #include "game/rubber_band.h"
 
@@ -37,23 +39,30 @@ private:
     std::vector<Node> nodes_;
 };
 
+struct PedalInput {
+    float target = 0;  // m/s
+    float speed = 0;
+    float slip = 0;            // of all tyres (slip_for_pedals)
+    bool cut_by_slip = false;  // the race is 10 s old
+};
+
+// Slip of the tyres as the driver counts it (0x45e7b0): the sum of the wheels with more than 4 m/s.
+float slip_for_pedals(const std::array<float, 4>& wheel_slip, float forward_speed);
+
 // Throttle and brake for a wanted speed: the controller of the original's drivers (0x45fc90). Its output is added to
 // the pedal of the frame before, throttle above 0 and brake below.
 class PedalControl {
 public:
     // One frame, returns the pedal -1..1.
-    float update(float target, float speed, float dt);
+    float update(const PedalInput& in, float dt);
     void release() { *this = {}; }
 
 private:
     static constexpr size_t kWindow = 4;  // frames (0x70051c, 0x700520)
-    struct Sample {
-        float error = 0, slope = 0, dt = 0;
-    };
-    float correction(float error, float dt);
+    float correction() const;
+    float slip_limit() const;
 
-    Sample samples_[kWindow];
-    size_t count_ = 0;
+    ErrorWindow<kWindow> error_, slip_;
     float pedal_ = 0;
 };
 

@@ -1,6 +1,8 @@
 #pragma once
 // What goes into a car (VehicleControls), what it can do (PerformanceMeasure) and what a wheel shows after a step
 // (WheelState), for physics/vehicle.h.
+#include <optional>
+
 #include "core/math.h"
 
 namespace nfsu {
@@ -8,9 +10,11 @@ namespace nfsu {
 // Eingaben eines Fahrers als Pedale und Lenkung (RealDriver +0x294 Gas, +0x29c Bremse, +0x2ac Handbremse,
 // +0x28c Lenkung). Die Pedallogik 0x461a60 macht daraus Gas, Bremse und Rückwärtswunsch.
 struct VehicleControls {
-    float throttle = 0;   // 0..1
-    float brake = 0;      // 0..1; im Stand wird sie zum Rückwärtsgas (0x461a60)
-    float steer = 0;      // -1..1, positiv = links
+    float throttle = 0;  // 0..1
+    float brake = 0;     // 0..1; im Stand wird sie zum Rückwärtsgas (0x461a60)
+    float steer = 0;     // -1..1, positiv = links
+    // rad, positive = left: the wheels take this angle at once, steer and its limits do not count (AI, 0x4603d0).
+    std::optional<float> wheel_angle;
     float handbrake = 0;  // 0..1
     int shift = 0;        // +1 hoch, -1 runter: einmalige Anforderung je Tastendruck (nur ohne Automatik)
     bool automatic = true;

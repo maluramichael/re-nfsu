@@ -30,6 +30,8 @@ constexpr float kLineLane = 8.0f;          // m größter Abstand der eigenen Li
 constexpr float kLaneSpread = 20.0f;       // m: so früh vor einer Enge rückt das Auto an die gemeinsame Linie heran
 constexpr float kAvoidSpread = 24.0f;      // m: so früh vor und so lange nach einer Zone wird schon verschoben
 
+constexpr float kFullLock = 0.7853982f;  // rad, 45 degrees: the most the wheels turn
+
 // Ausweichen vor Hindernissen (eigene Werte).
 constexpr float kEvadeSight = 40.0f;   // m, mindestens so weit voraus
 constexpr float kEvadeSeconds = 2.5f;  // so lange vor der Begegnung wird ausgewichen
@@ -37,6 +39,8 @@ constexpr float kEvadeMargin = 0.6f;   // m Luft neben dem Hindernis
 constexpr float kEvadeRate = 10.0f;    // m/s, so schnell wandert die Ziellage
 constexpr float kEvadeProbe = 8.0f;    // m zwischen den Prüfpunkten der Ausweichlage
 constexpr float kCreepSpeed = 3.0f;    // m/s: an stehenden Hindernissen vorbeischieben statt ewig zu warten
+
+constexpr float kSlipCutAfter = 10.0f;  // s after the start (0x6cca94, 0x460100)
 
 // Block action (finder 0x450ec0).
 constexpr float kBlockAfter = 12.0f;         // s after the start (0x700a9c, 0x435ca0)
@@ -280,6 +284,8 @@ void AiDriver::notify_reset() {
     evade_ = 0;
     evade_goal_ = 0;
     if (pace_) pace_->pedals().release();
+    if (path_) path_->clear();
+    if (steering_) steering_->release();
 }
 
 AiDriver::Obstruction AiDriver::obstruction(const VehicleState& car, const RouteSample& here, float speed,
@@ -296,7 +302,7 @@ AiDriver::Obstruction AiDriver::obstruction(const VehicleState& car, const Route
         // Querlage bei der Begegnung (Querverkehr und Spurwechsel).
         const float until = closing > 1.0f ? std::min(3.0f, std::max(0.0f, distance - length) / closing) : 0.0f;
         const float there = o.lateral + o.lateral_speed * until;
-        const float mine = settings_.lane_offset + avoid_offset(o.distance) + extra;
+        const float mine = line_lateral(o.distance) + extra;
         const float room = o.half_width + settings_.half_width + kEvadeMargin;
         const bool in_line = std::fabs(there - mine) < room;
         // Kurz davor zählt auch, wo das Auto wirklich ist.
@@ -313,7 +319,7 @@ bool AiDriver::open_road(const VehicleState& car, const RouteSample& here, float
     // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): Abtastweite, die Rundung spielt keine Rolle
     for (float x = kEvadeProbe; x <= reach; x += kEvadeProbe) {
         const float d = here.distance + x;
-        Vec3 p = route_.smooth_at(d, settings_.lane_offset + avoid_offset(d) + extra).point;
+        Vec3 p = route_.smooth_at(d, line_lateral(d) + extra).point;
         p.z = car.position.z;
         if (!drivable_(p)) return false;
     }
@@ -352,7 +358,7 @@ float AiDriver::choose_lane(const VehicleState& car, const RouteSample& here, fl
     if (behind) {
         // Onto the lane of the other car (0x451230 hands its lateral position to 0x45c370), measured against the own
         // line. 0x45c640 stops at the edge of the road, here at the last share that is free.
-        const float full = behind->lateral - settings_.lane_offset - avoid_offset(behind->distance);
+        const float full = behind->lateral - line_lateral(behind->distance);
         float goal = 0;
         for (const float share : {1.0f, 0.75f, 0.5f, 0.25f})
             if (open_road(car, here, full * share, std::max(16.0f, speed))) {
@@ -433,14 +439,16 @@ float AiDriver::corner_speed(float distance, float speed) const {
     return allowed;
 }
 
-void AiDriver::set_pedals(DriveControls& c, float speed, float dt, bool race_running) {
+void AiDriver::set_pedals(DriveControls& c, const VehicleState& car, float dt, bool race_running) {
+    const float speed = car.forward_speed();
     if (!race_running) {
         c.brake = 1.0f;
         if (pace_) pace_->pedals().release();
         return;
     }
     if (pace_) {
-        const float pedal = pace_->pedals().update(target_speed_, speed, dt);
+        const float pedal = pace_->pedals().update(
+            {target_speed_, speed, slip_for_pedals(car.wheel_slip, speed), race_clock_ > kSlipCutAfter}, dt);
         c.throttle = std::max(0.0f, pedal);
         c.brake = std::max(0.0f, -pedal);
         return;
@@ -450,20 +458,35 @@ void AiDriver::set_pedals(DriveControls& c, float speed, float dt, bool race_run
     c.brake = diff < -0.5f ? clamp(-diff * 0.3f, 0.0f, 1.0f) : 0.0f;
 }
 
-DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_running) {
-    const RouteSample here = cursor_.update(route_, car.position);
-    // Verloren: weit neben der Route und neben der eigenen Linie (Spur plus Ausweichen), und das eine Weile lang.
-    // Nur die eigene Linie zu messen, würde direkt nach einem Reset auf einen Routenknoten in einer
-    // Ausweichstrecke sofort wieder auslösen.
-    const float from_line = std::fabs(here.lateral - settings_.lane_offset - avoid_offset(here.distance) - evade_);
+float AiDriver::line_lateral(float distance) const {
+    if (path_ && path_->valid()) return path_->lateral_at(distance);
+    return settings_.lane_offset + avoid_offset(distance);
+}
+
+// Verloren: weit neben der Route und neben der eigenen Linie (Spur plus Ausweichen), und das eine Weile lang.
+// Nur die eigene Linie zu messen, würde direkt nach einem Reset auf einen Routenknoten in einer
+// Ausweichstrecke sofort wieder auslösen.
+void AiDriver::update_lost(const RouteSample& here, float dt) {
+    const float from_line = std::fabs(here.lateral - line_lateral(here.distance) - evade_);
     if (std::min(from_line, here.off_route) > settings_.lost_distance)
         lost_for_ += dt;
     else
         lost_for_ = 0;
     lost_ = lost_for_ >= settings_.lost_time;
-    const float speed = car.forward_speed();
+}
 
+void AiDriver::steer_on_roads(DriveControls& c, const VehicleState& car, const RouteSample& here, float dt) {
+    if (!path_ || !steering_) return;
+    const float reach = opponent_look_ahead(car.forward_speed());
+    target_ = path_->ahead(car.position, reach) + lateral_axis(here.tangent) * evade_;
+    const float angle = steering_->update(car, target_, dt);
+    c.wheel_angle = angle;
+    c.steer = clamp(angle / kFullLock, -1.0f, 1.0f);
+}
+
+void AiDriver::steer_on_own_line(DriveControls& c, const VehicleState& car, const RouteSample& here) {
     // Lenken: Vorausschaupunkt auf der eigenen Spur.
+    const float speed = car.forward_speed();
     const float lookahead = settings_.lookahead_min + std::fabs(speed) * settings_.lookahead_time;
     // Ausweichen gilt für die ganze Strecke bis zum Zielpunkt, sonst schneidet das Auto die Zonenecke auf dem Weg
     // dorthin.
@@ -478,39 +501,30 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
             if (std::fabs(o) > std::fabs(shift)) shift = o;
         }
     }
-    float cap = settings_.max_speed;
-    if (race_running) race_clock_ += dt;
-    if (race_running && (obstacles_ || settings_.aggression >= 0))
-        cap = choose_lane(car, here, std::max(0.0f, speed), dt);
     target_ = visible_target(car, here.distance, settings_.lane_offset + shift + evade_, lookahead);
     const Vec3 fwd = normalize({car.forward.x, car.forward.y, 0.0f});
     const Vec3 to = {target_.x - car.position.x, target_.y - car.position.y, 0.0f};
     const float error = sim::atan2(fwd.x * to.y - fwd.y * to.x, dot(fwd, to));  // > 0: Ziel gegen den Uhrzeigersinn
-
-    DriveControls c;
     c.steer = clamp(error / settings_.full_steer_angle, -1.0f, 1.0f);
-
-    target_speed_ = 0.0f;
-    if (race_running)
-        target_speed_ = std::min(cap, pace_ ? pace_->target_speed(car.position, here.distance, dt)
-                                            : corner_speed(here.distance, std::fabs(speed)));
-    set_pedals(c, speed, dt, race_running);
     // Eigene Regel (Karte 3514): Reicht der volle Einschlag nicht, vom Gas. Die Fahrphysik gibt mit Gas weniger
     // Lenkwinkel frei (0x460a80, Pedalanteil in Vehicle::steering); mit Vollgas bei vollem Einschlag schob das
     // Spielerauto (RX7) auf allen Strecken über die Linie hinaus und kam auf 48 der 73 Rücksetzungen (FPU 53 Bit).
     if (line_built_ && std::fabs(error) > settings_.full_steer_angle && speed > 10.0f) c.throttle = 0.0f;
+}
 
-    // Festgefahren: kaum Fahrt trotz Gas. Dann kurz rückwärts mit Gegenlenkung (ai_stuck.md: Rückwärts, keine
-    // Rücksetzung).
+// Festgefahren: kaum Fahrt trotz Gas. Dann kurz rückwärts mit Gegenlenkung (ai_stuck.md: Rückwärts, keine
+// Rücksetzung).
+void AiDriver::back_out(DriveControls& c, float speed, float dt, bool race_running) {
     cooldown_left_ = std::max(0.0f, cooldown_left_ - dt);
     if (recover_left_ > 0) {
         recover_left_ -= dt;
+        c = {};
         c.reverse = true;
         c.throttle = 0.6f;
-        c.brake = 0;
         c.steer = recover_steer_;
         if (pace_) pace_->pedals().release();
-        return c;
+        if (steering_) steering_->release();
+        return;
     }
     if (race_running && std::fabs(speed) < settings_.stuck_speed && c.throttle > 0.5f)
         stuck_for_ += dt;
@@ -522,6 +536,29 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
         recover_steer_ = -c.steer;  // rückwärts dreht dieselbe Lenkung den Kurs andersherum
         stuck_for_ = 0;
     }
+}
+
+DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_running) {
+    const RouteSample here = cursor_.update(route_, car.position);
+    if (race_running) race_clock_ += dt;
+    if (path_ && race_running) path_->update({car.position, car.velocity, race_clock_});
+    update_lost(here, dt);
+    const float speed = car.forward_speed();
+    float cap = settings_.max_speed;
+    if (race_running && (obstacles_ || settings_.aggression >= 0))
+        cap = choose_lane(car, here, std::max(0.0f, speed), dt);
+
+    target_speed_ = 0.0f;
+    if (race_running)
+        target_speed_ = std::min(cap, pace_ ? pace_->target_speed(car.position, here.distance, dt)
+                                            : corner_speed(here.distance, std::fabs(speed)));
+    DriveControls c;
+    set_pedals(c, car, dt, race_running);
+    if (on_roads())
+        steer_on_roads(c, car, here, dt);
+    else
+        steer_on_own_line(c, car, here);
+    back_out(c, speed, dt, race_running);
     return c;
 }
 

@@ -1644,6 +1644,7 @@ void Vehicle::auto_gearbox(int request) {
 
 // Steering (physics/steering.h) with the driver's inputs.
 void Vehicle::steering(const VehicleControls& c, float dt) {
+    if (c.wheel_angle) return steering_.hold(*c.wheel_angle / kDegToRad);
     SteeringFrame f;
     f.input = c.steer;
     f.forward_speed = forward_speed_;

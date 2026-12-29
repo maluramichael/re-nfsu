@@ -1,7 +1,9 @@
 #pragma once
 // Schmale Schnittstelle zwischen Rennablauf/KI und dem Fahrzeug. Das Paket "race" kennt kein Fahrzeugmodell:
 // Der Integrator liest diese Werte aus dem Fahrzeug und gibt DriveControls an es weiter.
+#include <array>
 #include <cmath>
+#include <optional>
 
 #include "core/math.h"
 #include "core/sim_math.h"
@@ -13,6 +15,8 @@ struct VehicleState {
     Vec3 position;
     Vec3 forward = {1, 0, 0};  // Blickrichtung der Karosserie (muss nicht normiert sein)
     Vec3 velocity;             // m/s
+    // Rim speed minus speed of the car along each wheel, m/s (WheelState::slip_speed). Only opponents look at it.
+    std::array<float, 4> wheel_slip{};
 
     float speed() const { return std::sqrt(dot(velocity, velocity)); }
     // Geschwindigkeit entlang forward, negativ beim Rückwärtsfahren.
@@ -29,6 +33,8 @@ struct DriveControls {
     float throttle = 0;    // 0..1
     float brake = 0;       // 0..1
     bool reverse = false;  // throttle treibt rückwärts
+    // Angle of the front wheels in rad, positive as steer: a driver that sets it steers the wheels itself.
+    std::optional<float> wheel_angle;
 };
 
 }  // namespace nfsu
