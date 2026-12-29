@@ -21,6 +21,7 @@
 #include "audio/race_sounds.h"
 #include "audio/sfx_player.h"
 #include "audio/speech.h"
+#include "audio/train_sound.h"
 #include "config/game_options.h"
 #include "frontend/song_text.h"
 
@@ -45,6 +46,7 @@ struct RaceSoundSetup {
     audio::RaceSoundCar player;
     std::vector<audio::EngineCar> engines;  // engine_cars in race_sound_input.h
     audio::AmbienceTrack ambience;
+    bool train = false;                           // one crosses the track
     std::vector<SoundSphere> spheres;             // sound_spheres in race_sound_input.h
     audio::MixState mix = audio::MixState::Road;  // Drift, Drag or Road
 };
@@ -114,6 +116,7 @@ private:
     std::unique_ptr<audio::SfxPlayer> race_;
     std::unique_ptr<audio::EngineSounds> engines_;
     std::unique_ptr<audio::Ambience> ambience_;
+    std::unique_ptr<audio::TrainSound> train_;  // null: no train on this track
     std::unique_ptr<audio::SpeechPlayer> speech_;
     std::shared_ptr<audio::Voice> movie_;  // speech waits for the film to end
     audio::RaceSounds race_sounds_;

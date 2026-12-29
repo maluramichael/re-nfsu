@@ -224,6 +224,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     if (setup.mode == DriveMode::Drag) sounds.mix = audio::MixState::Drag;
     sounds.player = player_sound_car(*sim_, catalog.cars());
     sounds.engines = engine_cars(*sim_, catalog.cars());
+    sounds.train = sim_->train() != nullptr;
     sounds.ambience = audio::ambience_track(track_id_, city_->stream(), sim_->track().zones);
     using Direction = SoundSphere::Direction;
     sounds.spheres = sound_spheres(sim_->track(), reverse_ ? Direction::Backwards : Direction::Forwards);

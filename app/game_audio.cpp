@@ -36,14 +36,16 @@ std::unique_ptr<audio::SpeechPlayer> open_speech(audio::Mixer& mixer, const std:
     }
 }
 
-// The two banks of the city. One that is missing leaves its sounds out, with the reason in the log.
-std::shared_ptr<audio::StreamBank> open_ambience(const std::string& path, size_t streams) {
+constexpr size_t kSpecialStreams = 33;  // STRM_SpecialStream_MB
+
+// A bank of streams. One that is missing leaves its sounds out, with the reason in the log.
+std::shared_ptr<audio::StreamBank> open_streams(const std::string& path, size_t streams) {
     try {
         auto bank = std::make_shared<audio::StreamBank>(path);
         bank->stream(streams - 1);  // throws when the bank is shorter than the table expects
         return bank;
     } catch (const std::exception& e) {
-        log_line("Ambience: off, %s", e.what());
+        log_line("Streams of the city: off, %s", e.what());
         return nullptr;
     }
 }
@@ -84,6 +86,7 @@ GameAudio::~GameAudio() {
     // Stimmen vor dem Gerät freigeben; das Gerät hält den Mischfaden.
     if (mixer_) mixer_->stop_all();
     ambience_.reset();
+    train_.reset();
     engines_.reset();
     race_.reset();
     menu_.reset();
@@ -173,6 +176,7 @@ std::optional<int> GameAudio::take_new_song() {
 
 void GameAudio::end_race() {
     ambience_.reset();
+    train_.reset();
     engines_.reset();
     race_.reset();
     race_sounds_ = audio::RaceSounds();
@@ -208,9 +212,12 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
     const size_t mono = table.noise_volumes.size() * static_cast<size_t>(table.noise_size);
     ambience_ = std::make_unique<audio::Ambience>(
         *mixer_,
-        audio::AmbienceBanks{open_ambience(audio::ambience_stereo_path(data_dir_), stereo),
-                             open_ambience(audio::ambience_mono_path(data_dir_), mono)},
+        audio::AmbienceBanks{open_streams(audio::ambience_stereo_path(data_dir_), stereo),
+                             open_streams(audio::ambience_mono_path(data_dir_), mono)},
         table, setup.ambience, seed);
+    if (setup.train)
+        train_ = std::make_unique<audio::TrainSound>(
+            *mixer_, open_streams(audio::special_stream_path(data_dir_), kSpecialStreams));
     log_line("Ton: Auto %d, Motor %d, Reifen %d, Nitro %d%s", car.car_index, car.engine_level, car.tyre_level,
              car.nitrous_level, car.drift ? ", Drift" : "");
 }
@@ -225,6 +232,7 @@ void GameAudio::race_frame(const audio::RaceSoundInput& in, const audio::EngineF
     }
     if (engines_) engines_->update(engines, dt);
     if (ambience_) ambience_->update(in, dt);
+    if (train_) train_->update(in);
 }
 
 std::shared_ptr<audio::Voice> GameAudio::play_movie(std::shared_ptr<const audio::PcmSound> sound) {
