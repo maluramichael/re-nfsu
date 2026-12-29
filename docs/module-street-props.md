@@ -98,7 +98,9 @@ Every push that closes a contact goes through `0x465830`, which starts the sound
 
 ## The test driver
 
-The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing_line.*`) plans a drive in advance. It steers around the boxes of the props where there is room. When it hits one anyway, it plans the next 600 m again from where the car is. In the seven time trials of the career this costs it up to 3 s against a drive without props. The other drivers do not know the props.
+The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing_line.*`) plans a drive in advance. It steers around the boxes of the props where there is room. When it hits one anyway, it plans the next 600 m again from where the car is. In the seven time trials of the career this costs it up to 3 s against a drive without props.
+
+The computer drivers of a drag race (`engine/game/drag_path.*`, our own rule) have the boxes of the props in their grid and steer around them where it costs less than driving through. A prop that was knocked away stays in the grid. Before this the player's car with `-autodrive` crossed the construction site on 1201 diagonally, lost speed in the cones and was hit by the train in 4 of 60 races, now in 1. The road race drivers and the drag planner of `-autopilot` do not look ahead for props; with the autopilot the train hit none of the 60 races.
 
 ## Different from the original
 

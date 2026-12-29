@@ -153,13 +153,15 @@ NFSU_TEST_DATA(train_pushes_car_outside_drag) {
 
 NFSU_TEST_DATA(train_opponents_wait) {
     const Fpu24 fpu;
-    // Without the train as an obstacle all four cars run into it with each of these seeds.
-    for (const uint32_t seed : {1u, 2u, 4u}) {
+    // Without the train as an obstacle all four cars run into it with seeds 1, 2 and 4. With seed 12 the player's car
+    // came too late through the cones of the construction site while its driver did not know the props (NFS-6994).
+    for (const uint32_t seed : {1u, 2u, 4u, 12u}) {
         RaceSetup setup = train_setup();
         setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
         setup.autodrive = true;
         setup.seed = seed;
         setup.difficulty = int(seed - 1) % 3;
+        setup.street_props = StreetPropsMode::Original;
         RaceSimulation sim(game_dir, setup);
         for (int i = 0; i < 60 * 90 && sim.race().state() != RaceState::Finished; ++i) sim.update(kDt);
         int home = 0;

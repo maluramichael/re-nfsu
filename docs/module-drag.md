@@ -275,7 +275,8 @@ have the same nine keys, the other tracks an empty chunk.
   ist, entscheidet ein Strahltest gegen die Wände statt der Verbotstabelle 0x6ee1e8 (Strecken 1206, 1214).
 - **Opponents** search a way ahead over all lanes: walls, traffic where it will be when they get there, and rivals. A
   change of lane has a cost, and a rival beside them counts as staying in the lane, so nobody pushes. Without a gap they
-  brake.
+  brake. Street props are a cost in the same grid: no crash, but the drivers go around them where that is cheaper
+  ([module-street-props.md](module-street-props.md#the-test-driver)).
 - **Gegner** halten an der Linie die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte. Unter 8 m/s geben sie Vollgas (mit
   0.93 und Kupplungsfaktor 0.4 würgen GOLF und CIVIC ab). Im höchsten Gang bleiben sie knapp unter der Redline, sonst
   gehen auf der Meile die Motoren kaputt. Hängende Gegner werden wie im Straßenrennen zurückgesetzt.
