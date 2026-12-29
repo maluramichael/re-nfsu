@@ -192,6 +192,7 @@ NFSU_TEST_DATA(garage_icons) {
             press(flow, {MenuKey::Right});
             flow.update(600);  // the row scrolls there in half a second
         }
+        for (int i = 0; i < count; ++i) press(flow, {MenuKey::Left});  // the list does not go round
     };
     walk(3);                         // Knoten
     press(flow, {MenuKey::Accept});  // Visual

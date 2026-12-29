@@ -429,6 +429,13 @@ NFSU_TEST_DATA(garage_paint_screens) {
     if (!item) return;
     const uint32_t colour = item->choice;
     check(part_choice(flow.shown_parts(), 30) == colour && c.garage().career.empty(), "Vorschau am 3D-Auto");
+    const size_t at = flow.garage().index();
+    for (int i = 0; i < 12; ++i) press(flow, {MenuKey::Left});
+    press(flow, {MenuKey::Up});
+    check(flow.garage().index() == 0, "the table stops at its first field (0x4dc280)");
+    for (int i = 0; i < 12; ++i) press(flow, {MenuKey::Right});
+    check(flow.garage().index() == 9, "a row ends at its tenth field, no way round into the next");
+    for (size_t i = at; i < 9; ++i) press(flow, {MenuKey::Left});
     flow.take_save_request();
     press(flow, {MenuKey::Accept});
     check(flow.dialog() != nullptr, "Rückfrage Apply this Paint?");
@@ -496,6 +503,12 @@ NFSU_TEST_DATA(garage_vinyl_screens) {
     press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Accept, MenuKey::Accept});
     check(package() == "MU_GarageVinylLayerV2.fng" && part_choice(c.garage().career, 54) != first, "neue Farbe");
 
+    press(flow, {MenuKey::Left});
+    check(flow.garage().index() == 0, "Left on the first layer changes nothing (0x4e352f)");
+    for (int i = 0; i < 5; ++i) press(flow, {MenuKey::Right});
+    check(flow.garage().index() == 3, "Right on the last layer changes nothing (0x4e36a0)");
+    for (int i = 0; i < 3; ++i) press(flow, {MenuKey::Left});
+
     // Ebene tauschen, ersetzen oder entfernen.
     press(flow, {MenuKey::Down});
     check(part_choice(c.garage().career, 33) == vinyl && part_choice(c.garage().career, 34) == 0,
@@ -539,10 +552,27 @@ NFSU_TEST_DATA(garage_decal_screens) {
     check(part_choice(c.garage().career, 67) == shown && part_choice(c.garage().career, 20) != 0 &&
               flow.take_save_request(),
           "Aufkleber mit Zonenteil eingebaut und gespeichert");
+    check(package() == "MU_GarageDecals_Zone.fng", "after fitting, the page before the brands is open (0x512900)");
+
+    // The ends of the brand list (0x5125f0), then "Remove Decal".
+    press(flow, {MenuKey::Accept});
+    auto run = [&](MenuKey key) {
+        for (int i = 0; i < 80; ++i) press(flow, {key});
+        return flow.garage().index();
+    };
+    const size_t last = run(MenuKey::Right);
+    press(flow, {MenuKey::Right});
+    check(last > 0 && flow.garage().index() == last, "Right on the last brand changes nothing");
+    run(MenuKey::Left);
+    press(flow, {MenuKey::Left});
+    check(flow.garage().index() == 0, "Left on Remove Decal changes nothing");
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    check(part_choice(c.garage().career, 67) == 0 && package() == "MU_GarageDecals_Zone.fng",
+          "after removing, the decal is gone and the zones are open");
 
     // Seitenteil: Layout, Platz, Marke.
     unlock(c, 1, 2);
-    press(flow, {MenuKey::Back, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Accept});
+    press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Accept});
     check(package() == "MU_GarageDecals_Size.fng", "Seitenteil: Layout");
     press(flow, {MenuKey::Right, MenuKey::Accept});
     check(package() == "MU_GarageDecals_Slot.fng", "Layout 2: Platz");
@@ -550,7 +580,8 @@ NFSU_TEST_DATA(garage_decal_screens) {
     check(part_choice(c.garage().career, 100) != 0 && part_choice(c.garage().career, 24) != 0,
           "linkes Seitenteil, Platz 2");
     // Anderes Layout fragt und leert die Zone.
-    press(flow, {MenuKey::Back, MenuKey::Back, MenuKey::Left, MenuKey::Accept});
+    check(package() == "MU_GarageDecals_Slot.fng", "a door or panel goes back to its places");
+    press(flow, {MenuKey::Back, MenuKey::Left, MenuKey::Accept});
     check(flow.dialog() != nullptr, "anderes Layout: Rückfrage");
     press(flow, {MenuKey::Accept});
     check(part_choice(c.garage().career, 100) == 0 && package() == "MU_GarageDecals_Brand.fng",
@@ -575,6 +606,7 @@ NFSU_TEST_DATA(garage_livery_icons) {
             press(flow, {MenuKey::Right});
             flow.update(600);  // the row scrolls there in half a second
         }
+        for (int i = 0; i < count; ++i) press(flow, {MenuKey::Left});  // the list does not go round
     };
     walk(6);                                                        // Lackmenü
     press(flow, {MenuKey::Back, MenuKey::Right, MenuKey::Accept});  // Zonen
