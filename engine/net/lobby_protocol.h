@@ -53,7 +53,7 @@ struct SessionInfo {
     std::string name;
     // The race has begun: the server shows the game in /hosts, but not to players.
     bool running = false;
-    std::string version{};  // as text, empty: a host that sends none
+    std::string version{};  // as text, empty: a host that sends none; NOLINT(readability-redundant-member-init)
 };
 
 struct RegisteredMsg {
@@ -75,7 +75,7 @@ struct ListingEntry {
     uint32_t game_version = 0;
     uint16_t age_seconds = 0;
     std::string name;
-    std::string version{};
+    std::string version{};  // NOLINT(readability-redundant-member-init)
 };
 
 struct ListingMsg {

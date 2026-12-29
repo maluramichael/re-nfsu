@@ -66,7 +66,7 @@ struct HostInfo {
     uint8_t mode = 0;  // game::RaceMode as a number
     bool open = true;  // takes players now
     uint32_t game_version = 0;
-    std::string version{};  // as text, empty: a host that sends none
+    std::string version{};  // as text, empty: a host that sends none; NOLINT(readability-redundant-member-init)
 };
 
 struct JoinRequest {

@@ -372,7 +372,8 @@ NFSU_TEST(net_version_text_old_and_new) {
     Party party;
     HostInfo info = host_info();
     info.version = "0.7.0";
-    std::vector<uint8_t> old_offer = encode_offer(3, info, false);
+    constexpr bool kOldQuestion = false;  // a Discover that does not ask for the version
+    std::vector<uint8_t> old_offer = encode_offer(3, info, kOldQuestion);
     ByteReader old(old_offer.data() + kGameHeaderBytes, old_offer.size() - kGameHeaderBytes);
     const std::optional<HostInfo> from_old = read_host_info(old);
     check(from_old && from_old->version.empty() && from_old->name == info.name, "a host without the text is read");
@@ -395,7 +396,7 @@ NFSU_TEST(net_version_text_old_and_new) {
     host.update(party.network.now);
     party.network.now += 0.1;
     const std::optional<Datagram> answer = asker.receive();
-    check(answer && answer->data == encode_offer(3, host.info(), false), "an old game gets the old answer");
+    check(answer && answer->data == encode_offer(3, host.info(), kOldQuestion), "an old game gets the old answer");
 }
 
 NFSU_TEST(net_lan_search) {

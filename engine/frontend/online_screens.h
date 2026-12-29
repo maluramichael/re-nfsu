@@ -32,7 +32,7 @@ struct OnlineGame {
     int players = 1, max_players = 4;
     bool lan = false;
     // Set if the host runs another version, so nobody can join: its version as text, empty if it sends none.
-    std::optional<std::string> other_version{};
+    std::optional<std::string> other_version{};  // NOLINT(readability-redundant-member-init)
 };
 
 struct OnlinePlayer {
@@ -68,7 +68,7 @@ public:
     struct Outcome {
         std::optional<Screen> next;
         uint32_t message = 0;     // language label for a window
-        std::u16string notice{};  // or a window with this text
+        std::u16string notice{};  // or a window with this text; NOLINT(readability-redundant-member-init)
     };
 
     static const char* package(Screen screen);
