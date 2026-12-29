@@ -164,9 +164,8 @@ GarageScreens::Click GarageScreens::point_paint(const MenuMouse& mouse, const Pa
 // One field further in the table, over one empty field at most, else the frame stays (0x4dc280).
 void GarageScreens::move_colour(int dx, int dy) {
     const auto on_field = colour_fields();
-    const auto now = std::find(on_field.begin() + 1, on_field.end(), selected());
-    if (now == on_field.end()) return;
-    const int at = int(now - on_field.begin()) - 1;
+    const int at = int(std::find(on_field.begin() + 1, on_field.end(), selected()) - on_field.begin()) - 1;
+    if (at == kColourFields) return;
     int row = at / kColourColumns, column = at % kColourColumns;
     for (int step = 0; step < 2; ++step) {
         row += dy;
