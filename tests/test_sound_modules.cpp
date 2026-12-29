@@ -275,13 +275,6 @@ NFSU_TEST(audio_patch_refused) {
     check(!refuses(with_node(28, {4, 0, 0, 0})), "unknown wave without height");
 }
 
-// Its programs are not used by a sound yet.
-NFSU_TEST_DATA(audio_patch_other_banks) {
-    PatchState s(SoundPatch::load(bank_path(game_dir, "ROADNOISE_00_MB.abk"), "FX_ROADNOISE"));
-    s.advance(1);
-    check(!s.voices().empty(), "ROADNOISE_00: its program runs");
-}
-
 // Which samples of the wind sound at which speed. The limits come from the three curves of the player's file.
 NFSU_TEST_DATA(audio_wind_samples) {
     const auto patch = SoundPatch::load(bank_path(game_dir, "WIND_00_MB.abk"), "FX_WIND");

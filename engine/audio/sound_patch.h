@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -75,13 +76,24 @@ enum class TurboParam : uint8_t {
     EngineRpm = 5,   // 0..10000
 };
 
+// Parameters of the road under one side (class FX_ROADNOISE: ROADNOISE_00).
+enum class RoadParam : uint8_t {
+    Sample = 0,   // index in the samples of the program, 0..15
+    Volume = 1,   // 0..0x7fff
+    Pitch = 2,    // 0..0x1fff, 0x1000 = as recorded
+    Azimuth = 3,  // 0..0xffff
+    Mode = 4,     // 0 a loop, 1 a single sound
+    Dirt = 5,     // 1 on a dirt road
+};
+
 // What one voice node wants from the mixer.
 struct PatchVoice {
     bool on = false;
-    int slot = 0;     // place in the bank, from 1
-    int volume = 0;   // 0..0x7fff
-    int pitch = 0;    // 0x1000 = as recorded
-    int azimuth = 0;  // 0..0xffff, a full turn
+    bool once = false;  // its sample has no loop: the voice goes off at the end of it
+    int slot = 0;       // place in the bank, from 1
+    int volume = 0;     // 0..0x7fff
+    int pitch = 0;      // 0x1000 = as recorded
+    int azimuth = 0;    // 0..0xffff, a full turn
 };
 constexpr int kPatchPitchUnit = 0x1000;
 constexpr int kPatchFullVolume = 0x7fff;
@@ -90,18 +102,21 @@ constexpr float kPatchTickMs = 10;  // step of the sound server of the original,
 class SoundPatch {
 public:
     // Reads module and wiring. A module can hold several programs, each for a class of sounds; without a class the
-    // first one is taken. Throws std::runtime_error if the class is missing or the program contains anything else than
-    // the known instructions and nodes.
-    static std::shared_ptr<const SoundPatch> load(const std::string& path, std::string_view sound_class = {});
+    // first one is taken. Several programs can listen to the same class: nth counts them from 0. Throws
+    // std::runtime_error if there is no such program or it contains anything else than the known instructions and
+    // nodes.
+    static std::shared_ptr<const SoundPatch> load(const std::string& path, std::string_view sound_class = {},
+                                                  size_t nth = 0);
     static std::shared_ptr<const SoundPatch> parse(std::vector<uint8_t> file, const std::string& name,
-                                                   std::string_view sound_class = {});
+                                                   std::string_view sound_class = {}, size_t nth = 0);
 
     size_t voice_count() const { return voices_.size(); }
 
 private:
     friend class PatchState;
     enum class Node : uint8_t {
-        Ignored,  // 0 while the sound is held: the game let go of it, end of the patch
+        Released,
+        End,
         Params,
         Counter,
         Random,
@@ -128,7 +143,7 @@ private:
     enum class Step : uint8_t { Call, Load, LoadSecond, Add, Multiply, Maximum, Minimum, Store, ClearFlag };
     struct Op {
         Step step = Step::Call;
-        Node node = Node::Ignored;
+        Node node = Node::Params;  // only for a call
         uint32_t at = 0;
     };
 
@@ -142,10 +157,12 @@ private:
 
     std::vector<uint8_t> header_;  // code module with constants and curves
     std::vector<Op> ops_;
-    std::vector<int32_t> initial_;  // cells of a fresh instance, one per 4 bytes
-    std::vector<uint32_t> curves_;  // offset of every curve node
-    std::vector<uint32_t> voices_;  // offset of every voice node
-    uint32_t params_ = 0;           // offset of the parameter values
+    std::vector<int32_t> initial_;      // cells of a fresh instance, one per 4 bytes
+    std::vector<uint32_t> curves_;      // offset of every curve node
+    std::vector<uint32_t> voices_;      // offset of every voice node
+    std::vector<float> lengths_;        // ms of the sample at each place that has no loop, else 0
+    std::optional<uint32_t> released_;  // offset of the node that hears of the release
+    uint32_t params_ = 0;               // offset of the parameter values
 };
 
 // A running instance of a patch.
@@ -163,8 +180,20 @@ public:
     void advance(float dt);
     // In the order of the program.
     const std::vector<PatchVoice>& voices() const { return voices_; }
+    // The game lets go of the sound: the program fades it out and ends, or ends when its samples are over.
+    void release();
+    // The program is over: the original drops the sound then, here its owner has to. The engine banks say so whenever
+    // the parameters Family and Level are not theirs.
+    bool ended() const { return ended_; }
 
 private:
+    // What a voice node remembers of its sample.
+    struct Playback {
+        bool over = false;  // played to its end, only off arms it again
+        bool sounding = false;
+        double at_ms = 0;
+    };
+
     int32_t call(const SoundPatch::Op& op, float ms);
     int32_t counter(uint32_t at);
     int32_t random(uint32_t at);
@@ -182,7 +211,8 @@ private:
     int32_t wave(uint32_t at, float ms);
     int32_t curve(uint32_t at) const;
     int32_t ramp(uint32_t at, float ms);
-    int32_t voice(uint32_t at);
+    int32_t voice(uint32_t at, float ms);
+    void choose_sample(uint32_t at, PatchVoice& v) const;
     // Checked: where a node lies comes from the file.
     int32_t& cell(uint32_t at) { return cells_.at(at / 4); }
     int32_t cell(uint32_t at) const { return cells_.at(at / 4); }
@@ -192,6 +222,8 @@ private:
     std::shared_ptr<const SoundPatch> patch_;
     std::vector<int32_t> cells_;
     std::vector<PatchVoice> voices_;
+    std::vector<Playback> playbacks_;  // as voices_
+    bool ended_ = false;
     SoundRandom random_;
     float rest_ = 0;  // ms not ticked yet
 };

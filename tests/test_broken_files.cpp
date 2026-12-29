@@ -365,15 +365,23 @@ NFSU_TEST_DATA(broken_engine_sounds) {
         audio::PatchState state(audio::SoundPatch::parse(b, "broken"));
         for (int i = 0; i < 4; ++i) state.tick(10.0f);
     });
-    const std::pair<const char*, const char*> others[] = {
-        {"IG_GLOBAL/WIND_00_MB.abk", "FX_WIND"},        {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_WORLD"},
-        {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_SMOKABLE"}, {"SKIDS/SKID_PAV_MB.abk", "FX_SKID"},
-        {"SKIDS/SKIDS_DRIFT_MB.abk", "FX_SKID"},        {"IG_GLOBAL/SCRAPE_MB.abk", "SCRAPE_WORLD"},
-        {"TURBO/TURBO_00_MB.abk", "FX_TURBO_01"}};
-    for (const auto& [file, sound_class] : others) {
-        const char* const name = sound_class;
-        read_changed_bytes(path_join(path_join(game_dir, "Sound"), file), rounds(100), 0x2000, [name](const Bytes& b) {
-            audio::PatchState state(audio::SoundPatch::parse(b, "broken", name));
+    struct Program {
+        const char* file = nullptr;
+        const char* sound_class = nullptr;
+        size_t nth = 0;
+    };
+    const Program others[] = {{"IG_GLOBAL/WIND_00_MB.abk", "FX_WIND"},
+                              {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_WORLD"},
+                              {"IG_GLOBAL/IMPACT_MB.abk", "IMPACT_SMOKABLE"},
+                              {"SKIDS/SKID_PAV_MB.abk", "FX_SKID"},
+                              {"SKIDS/SKIDS_DRIFT_MB.abk", "FX_SKID"},
+                              {"IG_GLOBAL/SCRAPE_MB.abk", "SCRAPE_WORLD"},
+                              {"TURBO/TURBO_00_MB.abk", "FX_TURBO_01"},
+                              {"IG_GLOBAL/ROADNOISE_00_MB.abk", "FX_ROADNOISE", 0},
+                              {"IG_GLOBAL/ROADNOISE_00_MB.abk", "FX_ROADNOISE", 1}};
+    for (const Program& p : others) {
+        read_changed_bytes(path_join(path_join(game_dir, "Sound"), p.file), rounds(100), 0x2000, [&](const Bytes& b) {
+            audio::PatchState state(audio::SoundPatch::parse(b, "broken", p.sound_class, p.nth));
             for (int i = 0; i < 4; ++i) state.tick(10.0f);
         });
     }

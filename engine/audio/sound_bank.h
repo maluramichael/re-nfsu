@@ -34,6 +34,9 @@ struct BankSample {
     SoundHeader header;
 };
 
+// The samples in the bank of an .abk file, empty if it has none. Throws std::runtime_error.
+std::vector<BankSample> read_bank_samples(ByteView file);
+
 class SoundBank {
 public:
     // Liest die ganze Datei. Wirft std::runtime_error bei falschem Aufbau.

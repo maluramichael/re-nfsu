@@ -1,12 +1,46 @@
 #include "audio/sound_bank.h"
 
 #include <cstring>
+#include <optional>
 #include <stdexcept>
 
 #include "audio/ea_xa.h"
 #include "core/file.h"
 
 namespace nfsu::audio {
+
+namespace {
+
+// Pure code modules such as STRMBANK have none.
+std::optional<ByteView> find_bank(ByteView file) {
+    const uint32_t offset = file.read<uint32_t>(0x20);
+    if (offset == 0) return std::nullopt;
+    const ByteView bank = file.sub(offset, file.read<uint32_t>(0x24));
+    if (bank.size < 0x10 || std::memcmp(bank.data, "BNKl", 4) != 0) throw std::runtime_error("no BNKl at +0x20");
+    return bank;
+}
+
+}  // namespace
+
+std::vector<BankSample> read_bank_samples(ByteView file) {
+    const std::optional<ByteView> bank = find_bank(file);
+    if (!bank) return {};
+    // The table of places begins at +0x14 (+0x10 is zero in all banks). Caliko06 reads from +0x10 and so loses the last
+    // sample of every bank (measured: in all 94 banks one more "PT" header follows the end). With +0x14 the places
+    // count like the sample list in the patch module (FE_COMMON_MB: 1..12).
+    std::vector<BankSample> samples;
+    const uint16_t slots = bank->read<uint16_t>(6);
+    for (uint32_t k = 0; k < slots; ++k) {
+        const size_t p = 0x14 + 4 * size_t(k);
+        const uint32_t rel = bank->read<uint32_t>(p);
+        if (rel == 0) continue;
+        const BankSample s{k, parse_pt_header(*bank, p + rel)};
+        if (!s.header.has_data_offset || s.header.data_offset >= bank->size)
+            throw std::runtime_error("BNKl place " + std::to_string(k) + ": start of the data (tag 0x88) out of range");
+        samples.push_back(s);
+    }
+    return samples;
+}
 
 SoundBank SoundBank::load(const std::string& path) {
     SoundBank b;
@@ -17,31 +51,15 @@ SoundBank SoundBank::load(const std::string& path) {
     b.module_id_ = d.read<uint32_t>(0x10);
     if (d.read<uint32_t>(0x14) != d.size)
         throw std::runtime_error("ABKC: Dateigröße im Kopf (+0x14) passt nicht: " + path);
-    b.bank_offset_ = d.read<uint32_t>(0x20);
-    b.bank_size_ = d.read<uint32_t>(0x24);
-    if (b.bank_offset_ == 0) {  // reine Codemodule (z. B. STRMBANK) haben keine Bank
-        b.bank_size_ = 0;
-        return b;
+    if (const std::optional<ByteView> bank = find_bank(d)) {
+        b.bank_offset_ = static_cast<size_t>(bank->data - d.data);
+        b.bank_size_ = bank->size;
+        b.bank_version_ = bank->read<uint16_t>(4);
     }
-    const ByteView bank = d.sub(b.bank_offset_, b.bank_size_);
-    if (bank.size < 0x10 || std::memcmp(bank.data, "BNKl", 4) != 0)
-        throw std::runtime_error("ABKC: kein BNKl bei +0x20: " + path);
-    b.bank_version_ = bank.read<uint16_t>(4);
-    const uint16_t slots = bank.read<uint16_t>(6);
-    // Die Platztabelle beginnt bei +0x14 (+0x10 ist in allen Bänken null). Caliko06 liest ab +0x10 und verliert so
-    // in jeder Bank die letzte Probe (gemessen: in allen 94 Bänken folgt hinter dem Ende noch ein "PT"-Kopf). Mit
-    // +0x14 zählen die Plätze wie die Probenliste im Patch-Modul (FE_COMMON_MB: 1..12).
-    for (uint32_t k = 0; k < slots; ++k) {
-        const size_t p = 0x14 + 4 * size_t(k);
-        const uint32_t rel = bank.read<uint32_t>(p);
-        if (rel == 0) continue;
-        BankSample s;
-        s.slot = k;
-        s.header = parse_pt_header(bank, p + rel);
-        if (!s.header.has_data_offset || s.header.data_offset >= bank.size)
-            throw std::runtime_error("BNKl Platz " + std::to_string(k) +
-                                     ": Datenbeginn (Tag 0x88) fehlt oder liegt außerhalb: " + path);
-        b.samples_.push_back(s);
+    try {
+        b.samples_ = read_bank_samples(d);
+    } catch (const std::exception& e) {
+        throw std::runtime_error(path + ": " + e.what());
     }
     return b;
 }
