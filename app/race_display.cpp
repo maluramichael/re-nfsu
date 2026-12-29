@@ -135,8 +135,9 @@ void RaceSession::add_drift_info(hud::HudState& s, const DriftScoring& d, size_t
     s.drift_threshold = d.next_threshold();
     s.drift_current = int(d.current());
     s.drift_total = int(d.total());
-    s.drift_banked = d.banked();
-    s.drift_dropped = d.dropped();
+    s.drift_valid = d.valid();
+    s.drift_bonus = d.bonus() != 1;
+    s.drift_broken = d.broken();
     s.drift_losing = d.losing_multiplier();
     s.drift_too_slow = d.too_slow_to_gain();
     // DriftGauge 0x4a7b00: |Schräglauf| in Grad, 0 bei Rückwärtsfahrt, höchstens 90.

@@ -86,13 +86,15 @@ struct HudState {
     float start_x = 0, start_y = 0;
     float start_heading = 0;  // Fahrtrichtung an der Startlinie, atan2(y, x)
     // --- Drift (HudSpeedTrapDrift 0x4a6f10/0x4a7660, Rangliste 0x4a3420) ---
-    bool drift = false;           // Driftrennen: HUD_Drift.fng, Maskenbit 0x80000000
-    int drift_multiplier = 1;     // DriftManager+0x18
-    int drift_threshold = 0;      // +0x1c, 0 bei x5
-    int drift_current = 0;        // laufende Driftpunkte
-    int drift_total = 0;          // gutgeschriebene Driftpunkte
-    bool drift_banked = false;    // Bild der Gutschrift
-    bool drift_dropped = false;   // Bild des Verfalls
+    bool drift = false;        // Driftrennen: HUD_Drift.fng, Maskenbit 0x80000000
+    int drift_multiplier = 1;  // DriftManager+0x18
+    int drift_threshold = 0;   // +0x1c, 0 bei x5
+    // Levels and counts, no events: a frame can hold several simulation steps, or none.
+    int drift_current = 0;        // points of the running drift
+    bool drift_valid = false;     // the running drift counts (item state 0)
+    bool drift_bonus = false;     // on the bonus surface (DriftManager+0x14 is not 1)
+    int drift_total = 0;          // points credited so far
+    int drift_broken = 0;         // drifts lost so far (DriftScoring::broken)
     bool drift_losing = false;    // +0x12 LosingMult
     bool drift_too_slow = false;  // +0x13 TooSlowToGain
     float drift_angle = 0;        // |Schräglauf| in Grad, höchstens 90 (0x4a7b00)

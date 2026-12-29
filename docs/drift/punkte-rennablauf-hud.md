@@ -192,9 +192,8 @@ Regeln (V Maschinencode 0x4a7660, Ghidra für 0x4a83c0/0x4a87b0):
   höchstens 90.
 - Schwellenanzeige: aktuelle Punkte c = (int) item0.current, N = +0x1c. c >= N: gelb 0xffffff00. c < N: Blinken gelb /
   0xff962020, Takt `c <= 0 ? 0.5 : min(0.5, N / c * 0.05)` s (HUD+0xb4 = 0.05).
-- Bonusbelag: bei +0x14 == 1 Farbe 0xffffff00, sonst 0xffff8020 auf `[[Player+0x95c]+0x50]+0x50` (U welches Objekt).
-- Laufende Drift: "%d" der laufenden Punkte (Posten 0 ohne "xStufe"), Farbe der Stilanzeige, rot 0xff800000 bei Verfall oder
-  negativ; verfallene Zahl bleibt 1.0 s (0x6b6b78) stehen.
+- Running drift: "%d" of the points (item 0 without "x level"), yellow, orange on the bonus surface, red when lost:
+  [module-hud.md](../module-hud.md#drift-points-0x4a7660-0x4a83c0-0x4a85e0-0x4a87b0).
 - Rangliste: 0x4a3420 -> 0x4a3440 kopiert bis zu 4 Sätze (id, Punkte, lokal, Name, Automodell-Hash) in die HudLeaderboard,
   nur wenn HudManager+8 Bit 0x800000.
 - Stil-Summe (HudStylePoints +0x44 = Player+0x9dc) zeigt die Zusatzposten. U ob `HUD_Drift.fng` sie sichtbar schaltet.

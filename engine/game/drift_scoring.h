@@ -68,10 +68,11 @@ public:
     float current() const { return item_.current; }      // laufende Driftpunkte
     float total() const { return item_.total; }          // gutgeschriebene Driftpunkte (Rangliste)
     bool valid() const { return item_.state == kValid; }
-    bool banked() const { return item_.state == kBanked; }    // Bild der Gutschrift
-    bool dropped() const { return item_.state == kDropped; }  // Bild des Verfalls
-    float best() const { return best_; }                      // beste Einzeldrift (+0x30)
-    float reset_countdown() const { return countdown_; }      // +0x28, -1 ohne
+    bool dropped() const { return item_.state == kDropped; }  // for one step only
+    // Drifts lost in a contact or at the finish so far. A drift that ends too early to count is none of them.
+    int broken() const { return broken_; }
+    float best() const { return best_; }                  // beste Einzeldrift (+0x30)
+    float reset_countdown() const { return countdown_; }  // +0x28, -1 ohne
     bool take_reset_request();
     // Für die Zusatzposten der Style-Punkte, Stand des letzten update.
     bool gaining() const { return gaining_; }  // die Drift bekam Punkte
@@ -107,6 +108,7 @@ private:
     void update_leaderboard(const DriftFrame& f);
     void update_item(const DriftFrame& f);
     float item_step(float dt);
+    void break_item();
 
     StyleItemDesc desc_;
     int k_ = 3;
@@ -126,6 +128,7 @@ private:
     float hit_ = 0;
     bool hit_wall_ = false;
     Item item_;
+    int broken_ = 0;
     float best_ = 0;
     float opponent_scale_ = 1;  // E * P
     std::vector<Opponent> opponents_;

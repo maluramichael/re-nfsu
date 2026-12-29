@@ -1,6 +1,7 @@
 // The parts of the race display that compare the racers: split time, leaderboard with its three views, milestones of
 // the drift. Rules and addresses (Speed.exe 1.4): docs/module-hud.md.
 #include <algorithm>
+#include <string>
 
 #include "hud/hud_formulas.h"
 #include "hud/hud_model.h"
@@ -12,6 +13,10 @@ constexpr int32_t kSplitShown = 3 * kTicksPerSecond;      // 0x6cc7ac
 constexpr int32_t kBoardMain = 10 * kTicksPerSecond;      // 0x6cca94
 constexpr int32_t kBoardOther = 2 * kTicksPerSecond;      // 0x6ccc00, names and cars
 constexpr int32_t kMilestoneShown = 2 * kTicksPerSecond;  // 0x6ccc00
+constexpr float kLostDriftShown = 1.0f;                   // s, 0x6b6b78
+constexpr uint32_t kRunningDrift = 0xffffff00;            // 0x4a7727
+constexpr uint32_t kBonusDrift = 0xffff8020;              // 0x4a7715
+constexpr uint32_t kLostDrift = 0xff800000;               // 0x4a88ab
 
 // Value of the split time, 0 = nothing to show.
 int32_t split_value(const HudState& s, SplitTimeMode mode, bool lap_done) {
@@ -119,6 +124,33 @@ void HudModel::update_milestone(const HudState& s) {
         milestone_shown_ = false;
     }
     screen_.set_visible(drift_comment_, milestone_shown_);
+}
+
+// "Total" (end of 0x4a7660) and the running drift (0x4a83c0, 0x4a85e0, 0x4a87b0). A drift shows once it counts, yellow
+// or orange on the bonus surface (0x4a7703). A lost one keeps its last number in red for 1 s (0x6b6b78).
+void HudModel::update_drift_points(const HudState& s, float dt) {
+    if (s.drift_total != drift_total_shown_) {
+        drift_total_shown_ = s.drift_total;
+        screen_.set_text(drift_total_, std::to_string(s.drift_total));
+        screen_.run_script(drift_total_, "Highlight");
+        screen_.run_script(drift_total_title_, "Highlight");
+    }
+    drift_red_for_ -= dt;
+    if (s.drift_broken > drift_broken_shown_) {
+        drift_red_for_ = kLostDriftShown;
+        milestone_shown_ = false;  // 0x4a86a1
+        screen_.set_visible(drift_comment_, milestone_shown_);
+    }
+    drift_broken_shown_ = s.drift_broken;
+    if (s.drift_valid) {
+        drift_red_for_ = 0;
+        screen_.set_text(drift_points_, std::to_string(s.drift_current));
+    }
+    const uint32_t color = drift_red_for_ > 0 ? kLostDrift : s.drift_bonus ? kBonusDrift : kRunningDrift;
+    for (const int o : {drift_points_, drift_title_}) {
+        screen_.set_color(o, color);
+        screen_.set_visible(o, s.drift_valid || drift_red_for_ > 0);
+    }
 }
 
 }  // namespace nfsu::hud

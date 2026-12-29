@@ -69,7 +69,7 @@ Race | Split screen for two players | split_screen_menu_takes_a_car_for_each_pla
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 # NFS-6423
 Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks,menu_mouse_race_options
-Race | Split times, leaderboard views, nitrous colours, drift milestones | hud_split_time,hud_split_time_of_laps,hud_leaderboard_order,hud_leaderboard_views,hud_nitrous_colors,hud_drift_milestone,lap_time_table
+Race | Split times, leaderboard views, nitrous colours, drift points and milestones | hud_split_time,hud_split_time_of_laps,hud_leaderboard_order,hud_leaderboard_views,hud_nitrous_colors,hud_drift_milestone,hud_drift_points,hud_drift_colours,lap_time_table
 # NFS-6416
 Race | Wall and car contact search as in the original | collision_hull_overlap,collision_car_shapes
 # NFS-6448

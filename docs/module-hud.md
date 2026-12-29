@@ -120,6 +120,21 @@ Outside drift the player's own row shows the name in every view. Ahead is negati
 
 Six bars share the capacity, `NOS_bar_6_6` empties last. A full bar has the colour from the package, the one being used gets the alpha 192 (0x6ccc04) times what is left of it, an empty one alpha 0. What is left comes from 0x449f80, so it already falls while the nitrous burns.
 
+### Drift points (0x4a7660, 0x4a83c0, 0x4a85e0, 0x4a87b0)
+
+`SP_Drift_Point` and `SP_Drift_Title` show the running drift and always have the same colour:
+
+| Case | Colour | Source |
+|---|---|---|
+| running | yellow 0xffffff00 | 0x4a7727, when DriftManager+0x14 is 1 |
+| on the bonus surface | orange 0xffff8020 | 0x4a7715, when it is not 1 |
+| lost | red 0xff800000 | 0x4a88ab |
+
+- `HudSpeedTrapDrift` writes yellow or orange into HudStylePoints+0x50 (HudManager+0x50, built at 0x4a918b) in every frame, 0x4a87b0 uses it for the item 0xa46aaea8 only. The other style messages keep the colour of the package (+0x4c, 0x4a8345).
+- A drift shows only while its item is in state 0, 3 or 4 (0x436993). So the points appear when the drift counts, after 0.1 s and 50 points, not from the first moment.
+- A drift lost in a contact or at the finish keeps its last number for 1 s (0x6b6b78) and hides the milestone (0x4a86a1). A new drift that counts replaces it at once. A drift that ends before it counts goes back to "ready" in the same step (0x4360d0), so nothing turns red.
+- "Total" (`SP_DRIFT_TOTAL`) is written in the frame of the credit (0x4a78db). In the original a frame is one step of the scoring. Here a frame can hold several steps, so the display compares the total and the number of lost drifts with what it showed last. The points disappear in the step of the credit, the original shows them for one frame more.
+
 ### Drift milestones (0x43ef30, 0x4a7920, 0x4a7aa0)
 
 When the running drift passes the points of items 4 to 10, `Comment_DATA` shows the name of the item for 2 s (0x6ccc00), every time, also when the item itself no longer gives style points.

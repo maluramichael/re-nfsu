@@ -12,8 +12,10 @@
 #include "core/file.h"
 #include "core/hash.h"
 #include "frontend/feng_hash.h"
+#include "game/drift_scoring.h"
 #include "game/lap_time_table.h"
 #include "game/race_simulation.h"
+#include "game/rubber_band.h"
 #include "hud/hud.h"
 #include "hud/hud_formulas.h"
 #include "hud/hud_model.h"
@@ -74,6 +76,47 @@ HudSettings split_mode(SplitTimeMode mode) {
     s.split_time = mode;
     return s;
 }
+
+HudSettings drift_mode() {
+    HudSettings s;
+    s.drift = true;
+    return s;
+}
+
+// A drift display fed by the real scoring, several simulation steps of 1/60 s per frame.
+struct DriftRun {
+    Display display;
+    DriftScoring scoring;
+    DriftFrame step;
+
+    DriftRun(const std::string& game_dir, const ChunkFile& globalb)
+        : display(game_dir, drift_mode()),
+          scoring(load_style_item(globalb, 0), load_racer_ai_tuning(globalb), 0, 400, 1, {}, 0, {"A", "B", "C"}, 1) {
+        step.dt = 1.0f / 60;
+        step.now = 1;
+        step.speed = step.forward_speed = 20;
+        step.yaw_rate = 0.5f;
+    }
+    // slip in rad: 0.4 drifts, 0 ends the drift.
+    void frame(int steps, float slip, float impact = 0) {
+        for (int i = 0; i < steps; ++i) {
+            step.now += 1.0 / 60;
+            step.progress += 0.0005f;
+            step.slip = slip;
+            step.impact = i == 0 ? impact : 0;
+            scoring.update(step);
+        }
+        HudState& s = display.state;
+        s.drift_threshold = scoring.next_threshold();
+        s.drift_current = int(scoring.current());
+        s.drift_valid = scoring.valid();
+        s.drift_bonus = scoring.bonus() != 1;
+        s.drift_total = int(scoring.total());
+        s.drift_broken = scoring.broken();
+        display.frame(steps / 60.0);
+    }
+    uint32_t color(const char* name) const { return display.model.screen().color(display.find(name)); }
+};
 
 HudState::BoardRow row(const char* name, int32_t gap, uint32_t car) {
     HudState::BoardRow r;
@@ -260,6 +303,58 @@ NFSU_TEST_DATA(hud_drift_milestone) {
     check(d.visible("Comment_DATA"), "there for 2 s");
     d.frame(0.2);
     check(!d.visible("Comment_DATA"), "then gone");
+}
+
+// Credit and loss of a drift last one simulation step each: neither may get lost when a frame holds more of them.
+NFSU_TEST_DATA(hud_drift_points) {
+    const ChunkFile globalb = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
+    // The step of the credit falls on another place in the frame with every length of the drift.
+    for (const int steps : {1, 2, 3}) {
+        for (int length = 60; length < 60 + steps; ++length) {
+            DriftRun d(game_dir, globalb);
+            d.frame(length, 0.4f);
+            for (int i = 0; i < 30; i += steps) d.frame(steps, 0);
+            const std::string at = std::to_string(steps) + " steps per frame, drift of " + std::to_string(length);
+            check(d.scoring.total() > 0 && d.display.text("SP_DRIFT_TOTAL") == std::to_string(int(d.scoring.total())),
+                  at + ": Total " + d.display.text("SP_DRIFT_TOTAL"));
+            check(!d.display.visible("SP_Drift_Point"), at + ": the running points are gone");
+
+            d.frame(length, 0.4f);
+            const std::string last = d.display.text("SP_Drift_Point");
+            d.frame(steps, 0.4f, 10);
+            check(d.display.visible("SP_Drift_Point") && d.color("SP_Drift_Point") == 0xff800000 &&
+                      d.color("SP_Drift_Title") == 0xff800000 && d.display.text("SP_Drift_Point") == last,
+                  at + ": lost in a contact, the last number in red");
+        }
+    }
+}
+
+NFSU_TEST_DATA(hud_drift_colours) {
+    const ChunkFile globalb = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
+    DriftRun d(game_dir, globalb);
+    d.frame(3, 0.4f);
+    check(d.scoring.current() > 0 && !d.display.visible("SP_Drift_Point"), "too short to count yet: no points");
+    d.frame(20, 0);
+    check(d.scoring.broken() == 0 && !d.display.visible("SP_Drift_Point"), "ended too early: nothing in red");
+    d.frame(60, 0.4f);
+    check(d.display.visible("SP_Drift_Point") && d.color("SP_Drift_Point") == 0xffffff00 &&
+              d.color("SP_Drift_Title") == 0xffffff00,
+          "running: yellow (0x4a7727)");
+    d.step.bonus_wheels = 2;
+    d.frame(1, 0.4f);
+    check(d.color("SP_Drift_Point") == 0xffff8020 && d.color("SP_Drift_Title") == 0xffff8020,
+          "bonus surface: orange (0x4a7715)");
+    d.step.bonus_wheels = 0;
+    d.display.state.drift_milestone = 0x1d1073f0;
+    d.frame(1, 0.4f);
+    d.display.state.drift_milestone = 0;
+    check(d.color("SP_Drift_Point") == 0xffffff00 && d.display.visible("Comment_DATA"), "back on the road: yellow");
+    d.frame(1, 0.4f, 10);
+    check(!d.display.visible("Comment_DATA"), "lost: the milestone goes too (0x4a86a1)");
+    d.frame(57, 0);
+    check(d.display.visible("SP_Drift_Point"), "red for 1 s");
+    d.frame(6, 0);
+    check(!d.display.visible("SP_Drift_Point"), "then gone");
 }
 
 // The offset of a racing line counts across the direction of travel, not across the node order.

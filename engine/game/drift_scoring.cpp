@@ -99,7 +99,7 @@ void DriftScoring::update(const DriftFrame& f) {
         if (item_.state == kValid)
             item_.total += item_.current, item_.state = kBanked;
         else if (item_.state == kRunning)
-            item_.current = item_.acc = 0, item_.state = kDropped;
+            break_item();
         update_leaderboard(f);  // after the credit: it counts for the place
         return;
     }
@@ -114,8 +114,10 @@ void DriftScoring::update(const DriftFrame& f) {
         if (c > kCollisionMin) hit_ = c, hit_wall_ = collision_lock_;
         m = 1;
         // FinishItem 0x436b40: laufende oder gültige Drift verfällt.
-        if (item_.state == kValid || item_.state == kRunning)
-            item_.current = item_.acc = 0, item_.state = kDropped, item_.hold = true;
+        if (item_.state == kValid || item_.state == kRunning) {
+            break_item();
+            item_.hold = true;
+        }
     } else if (i > 0) {
         item_.level = m;
         gaining_ = true;
@@ -129,6 +131,13 @@ void DriftScoring::update(const DriftFrame& f) {
     update_leaderboard(f);
     mult_ = m;
     update_item(f);
+}
+
+// Finish 0x436460 with the display flag +0x34, the only kind of end that the race display shows in red.
+void DriftScoring::break_item() {
+    item_.current = item_.acc = 0;
+    item_.state = kDropped;
+    ++broken_;
 }
 
 // UpdateReverse 0x43ede0: nach 1 s rückwärts oder falsch läuft ein Countdown, nach 4 s Rücksetzen auf die Route.

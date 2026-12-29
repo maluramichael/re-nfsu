@@ -200,6 +200,7 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
     drift_comment_ = reg(drift_, "Comment_DATA");
     drift_points_ = reg(drift_, "SP_Drift_Point");
     drift_title_ = reg(drift_, "SP_Drift_Title");
+    screen_.set_text(drift_points_, "0");
 
     // Eigene Abweichung im Drag: auch dort erst alles unsichtbar (das Spiel lässt es), weil nicht jedes Widget des
     // Drag-Pakets nachgebaut ist.
@@ -406,25 +407,7 @@ void HudModel::update_drift(const HudState& s, float dt) {
     } else {
         screen_.set_visible(drift_slow_, false);
     }
-    // Gesamtsumme nur im Bild der Gutschrift, mit Highlight.
-    if (s.drift_banked) {
-        screen_.set_text(drift_total_, fmt("%d", s.drift_total));
-        screen_.run_script(drift_total_, "Highlight");
-        screen_.run_script(drift_total_title_, "Highlight");
-    }
-    // Laufende Drift (HudStylePoints 0x4a83c0): Zahl ohne Stufe, rot bei Verfall und noch 1 s stehen (0x6b6b78).
-    // Sichtbarkeit und Farbe außerhalb dieser Fälle vermutet.
-    if (s.drift_dropped) drift_red_for_ = 1.0f;
-    if (drift_red_for_ > 0) {
-        drift_red_for_ -= dt;
-        screen_.set_color(drift_points_, 0xff800000);
-    } else if (c > 0) {
-        screen_.set_color(drift_points_, 0xffffffff);
-        screen_.set_text(drift_points_, fmt("%d", c));
-    }
-    const bool show = c > 0 || drift_red_for_ > 0;
-    screen_.set_visible(drift_points_, show);
-    screen_.set_visible(drift_title_, show);
+    update_drift_points(s, dt);
 }
 
 void HudModel::update_nos(const HudState& s) {

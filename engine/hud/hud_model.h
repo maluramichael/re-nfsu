@@ -98,6 +98,7 @@ private:
     void advance_board_view(int32_t now);
     void show_board_value(int object, const HudState::BoardRow& r, const HudState& s);
     void update_milestone(const HudState& s);  // 0x4a7920, 0x4a7aa0
+    void update_drift_points(const HudState& s, float dt);
     void update_laps(const HudState& s);
     void update_wrong_way(const HudState& s);
     void update_race_over(const HudState& s);
@@ -179,7 +180,9 @@ private:
     int drift_mult_shown_ = 1;
     bool milestone_shown_ = false;  // +0xad
     int32_t milestone_since_ = 0;   // +0xb0
-    float drift_blink_ = 0, drift_red_for_ = 0;
+    float drift_blink_ = 0;
+    float drift_red_for_ = 0;  // s left of a lost drift in red
+    int drift_total_shown_ = 0, drift_broken_shown_ = 0;
     bool drift_blink_on_ = true;
     // Drag (Widget heat_)
     int shift_back_ = -1, shift_message_ = -1, overheat_icon_ = -1;
