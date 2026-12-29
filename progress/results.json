@@ -911,6 +911,7 @@
   "viewport_ui_rect",
   "viewport_window_size",
   "visual_magazine_levels",
+  "wait_for_frame_device_comes_back",
   "wall_slide_brake",
   "wall_slide_friction",
   "wall_slide_turns_less",
