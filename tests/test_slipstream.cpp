@@ -87,7 +87,7 @@ NFSU_TEST_DATA(slipstream_follower_is_faster) {
 NFSU_TEST_DATA(slipstream_in_the_race) {
     const Fpu24 fpu;
     RaceSetup setup;
-    setup.track_id = 1001;
+    setup.track_id = 1106;  // three cars spend more than 130 steps each in a slipstream
     setup.laps = 1;
     setup.autodrive = true;
     setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};

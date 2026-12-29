@@ -379,7 +379,6 @@ private:
     void launch_pulse(float dt);
     void drift_yaw_damping();
     void front_drive_assist();
-    void steer_assist();
     void level_boosted();
     void drag_pitch();
     bool drag_nitro_kick() const;

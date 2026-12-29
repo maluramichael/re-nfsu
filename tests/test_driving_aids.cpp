@@ -112,7 +112,34 @@ float lowest_nose_on_slope(Vehicle& v, const TrackCollision& collision, float be
 
 }  // namespace
 
-// NFS-7120: the steering aid 0x42a860 turned a car that backs up onto its nose.
+// NFS-7200: the torque 0x42a860 never acts in the original, so an opponent's car turns like the player's.
+NFSU_TEST_DATA(opponent_car_turns_like_the_players) {
+    const Fpu24 fpu;
+    const FlatGround ground;
+    for (const char* name : kCars) {
+        const CarInfo info = car(game_dir, name);
+        const auto bend = [&](bool player) {
+            Vehicle v(info, ground);
+            v.set_human_driver(player);
+            v.reset({0, 0, 0}, 0);
+            VehicleControls c;
+            c.throttle = 0.6f;
+            for (int i = 0; i < 360; ++i) {
+                c.steer = i < 120 ? 0.0f : 0.4f;
+                v.step(c, kDt);
+            }
+            return v;
+        };
+        const Vehicle player = bend(true), opponent = bend(false);
+        const Vec3 apart = player.position() - opponent.position();
+        const float turned = std::fabs(player.heading());
+        check(turned > 0.2f && dot(apart, apart) == 0 && player.heading() == opponent.heading(),
+              std::string(name) + ": heading of the player " + std::to_string(player.heading()) + ", of the opponent " +
+                  std::to_string(opponent.heading()));
+    }
+}
+
+// NFS-7120: the torque 0x42a860, fed with the wheel angle, turned a car that backs up onto its nose.
 NFSU_TEST_DATA(reversing_with_the_wheel_turned_keeps_the_car_down) {
     const Fpu24 fpu;
     const FlatGround flat;

@@ -296,7 +296,6 @@ void Vehicle::Mellow::add_forces() const {
     car.aero_forces();
     if (car.reset_state_ != 1 && car.wheels_on_ground_ < 2)  // 0x474dd0
         b.torque = b.torque - b.omega * (kLooseSpin(length(b.omega)) * b.mass);
-    car.steer_assist();
 }
 
 // 0x475d00 for one wheel: force against the slip of the wheel, in proportion to slip and load. fx and fy are kept in

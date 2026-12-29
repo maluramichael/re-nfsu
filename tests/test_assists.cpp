@@ -1,5 +1,5 @@
-// Driving aids 0x42a860 and 0x479c30 against the original routines of Speed.exe 1.4, run in an emulator with the same
-// inputs. Expected values are the torques in kN*m.
+// Driving aid 0x479c30 against the original routine of Speed.exe 1.4, run in an emulator with the same inputs.
+// Expected values are the torques in kN*m.
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -29,37 +29,7 @@ void expect(const char* name, Vec3 got, Vec3 want) {
     check(std::sqrt(dot(d, d)) < 0.02f, line);
 }
 
-SteerAssistFrame frame(std::array<float, 3> angles, Vec3 velocity, Vec3 omega, float steer_deg) {
-    SteerAssistFrame f;
-    f.axis = axes(angles[0], angles[1], angles[2]);
-    f.velocity = velocity;
-    f.omega = omega;
-    f.mass = 1.3f;
-    // A short as in the game: 65536 = 360 degrees.
-    f.steer = float(static_cast<short>(int(steer_deg * 65536.0f / 360.0f))) * (6.2831853f / 65536.0f);
-    f.wheels_on_ground = 4;
-    return f;
-}
-
 }  // namespace
-
-NFSU_TEST(steer_assist_like_original) {
-    expect("straight, 20 degrees left", steer_assist_torque(frame({0, 0, 0}, {15, 0, 0}, {}, 20)), {0, 0, -3.91809f});
-    expect("angled and turning",
-           steer_assist_torque(frame({0.3f, 0.02f, -0.03f}, {20, 3, 0.1f}, {0.1f, -0.2f, 0.9f}, -15)),
-           {-0.87184f, 1.81312f, -7.30394f});
-    SteerAssistFrame heavy = frame({1.2f, 0, 0}, {5, 14, 0}, {0, 0, 2.5f}, 8);
-    heavy.mass = 1.45f;
-    heavy.wheels_on_ground = 3;
-    expect("fast spin", steer_assist_torque(heavy), {0, 0, -72.95279f});
-    SteerAssistFrame back = frame({-2, 0, 0}, {-10, -20, 0}, {0.3f, 0.3f, 0.3f}, 30);
-    back.mass = 1.2f;
-    expect("sideways", steer_assist_torque(back), {-0.53827f, -0.53827f, -9.63967f});
-    expect("above 30 m/s", steer_assist_torque(frame({0, 0, 0}, {31, 0, 0}, {0, 0, 1}, 10)), {});
-    SteerAssistFrame two = frame({0, 0, 0}, {15, 0, 0}, {0, 0, 1}, 10);
-    two.wheels_on_ground = 2;
-    expect("two wheels", steer_assist_torque(two), {});
-}
 
 NFSU_TEST(front_drive_torque_like_original) {
     // Force along the car from wheel force and steering angle as in 0x587de0.

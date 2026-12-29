@@ -1313,7 +1313,6 @@ void Vehicle::post_step() {
         const float k = -dyn::kAirSpin(length(body_.omega)) * body_.mass;
         body_.torque = body_.torque + body_.omega * k;
     }
-    steer_assist();
     if (boost_grip_ > 1) level_boosted();
     if (mode_ == DriveMode::Drag && wheels_on_ground_ >= 4) drag_pitch();
     if (mode_ == DriveMode::Drift) drift_yaw_damping();
@@ -1331,23 +1330,6 @@ void Vehicle::front_drive_assist() {
     f.rear_drive_split = info_.transmission.rear_drive_split;
     f.wheels_on_ground = wheels_on_ground_;
     body_.torque = body_.torque + front_drive_torque(f);
-}
-
-// 0x42a860 (physics/assists.h), axes and speed as at the start of the frame, in every mode. The original takes the
-// angle from the driver (vtable+0x80), not from the wheel: the player's driver (0x6c8ad0) returns 0 there
-// (0x425050), so the player never gets this torque. The computer driver (0x460150) returns 0 too outside one
-// manoeuvre; opponents keep it here because their driving leans on it, but never backwards: there the torque is some
-// 50 times as large and throws the car onto its nose.
-void Vehicle::steer_assist() {
-    if (human_driver_ || forward_speed_ < 0) return;
-    SteerAssistFrame f;
-    f.omega = body_.omega;
-    f.axis = {frame_axis_[0], frame_axis_[1], frame_axis_[2]};
-    f.velocity = frame_velocity_;
-    f.mass = body_.mass;
-    f.steer = steering_.degrees() * kDegToRad;
-    f.wheels_on_ground = wheels_on_ground_;
-    body_.torque = body_.torque + steer_assist_torque(f);
 }
 
 // Über-Auto (set_boost), nicht aus Speed.exe: aufrichten (#3994). Im Spiel dreht ein Auto nach Wandstoß oder Kante in

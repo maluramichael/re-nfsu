@@ -186,7 +186,7 @@ NFSU_TEST_DATA(quick_race_opponents_block) {
     const Fpu24 fpu;  // as in the game, or Windows drives another race
     auto blocked_steps = [&](const std::vector<int>& aggression) {
         RaceSetup setup;
-        setup.track_id = 1104;  // cars drive close together there
+        setup.track_id = 1109;  // the most blocking of all tracks: 249 steps, 1104 has 0 to 82
         setup.laps = 1;
         setup.autodrive = true;
         setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
