@@ -16,7 +16,7 @@ constexpr float kLeadPerLane = 0.25f;                     // of the difference, 
 constexpr float kNoLead = -1;                             // beside every lane (0x42846c)
 constexpr float kLastMetres = 50;                         // 0x6b7bc0
 constexpr float kSteady = 0.001f;                         // m/s², below it the speed counts as constant (0x6cc8bc)
-constexpr float kNever = 99999;                           // s, a car that stands (0x6cc798)
+constexpr double kNever = 99999;                          // s, a car that stands (0x6cc798)
 // A part stands across the road at an angle. As one box along the route it would close far more road than it covers.
 constexpr size_t kPieces = 5;
 constexpr float kOffRoute = 60;  // m, further away a part is no obstacle (own value)
@@ -36,13 +36,13 @@ Vec3 size_of(const CollisionShape& shape) {
 }
 
 // 0x4570d0: seconds until the car has driven so far. Negative behind the place.
-float time_to(float metres, const Vehicle& car) {
+double time_to(float metres, const Vehicle& car) {
     const float speed = car.speed(), acceleration = car.forward_acceleration();
     if (std::fabs(acceleration) > kSteady) {
         const float square = speed * speed + 2 * acceleration * metres;
-        return (std::sqrt((std::max)(square, 0.0f)) - speed) / acceleration;
+        return double((std::sqrt((std::max)(square, 0.0f)) - speed) / acceleration);
     }
-    return speed > kSteady ? metres / speed : kNever;
+    return speed > kSteady ? double(metres / speed) : kNever;
 }
 
 }  // namespace
@@ -85,11 +85,11 @@ void Train::watch(const Vehicle& car) {
     if (!near) return;
     const RouteSample here = track_->route.project(car.position());
     const float metres = track_->route.wrap_distance(track_->crossing, here.distance);
-    const float time = time_to(metres, car);
+    const double time = time_to(metres, car);
     if (time < 0) return;
     const float before = lead(here);
-    wait_ = time - before;
-    started_ = time <= before || metres < kLastMetres;
+    wait_ = float(time) - before;
+    started_ = time <= double(before) || metres < kLastMetres;
 }
 
 void Train::step(double dt) {

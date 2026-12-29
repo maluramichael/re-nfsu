@@ -89,7 +89,7 @@ NFSU_TEST_DATA(train_parts_and_way) {
     check(train.way.frames == 100 && std::fabs(train.frames_per_second - 9.6) < 0.01, "100 frames, 9.6 per second");
     // Read with the steps of a block taken from its start, the train would jerk forwards every eight frames.
     float slowest = 1e9f, fastest = 0;
-    for (double frame = 1; frame < 98; ++frame) {
+    for (int frame = 1; frame < 98; ++frame) {
         const Mat4 a = train.place(frame), b = train.place(frame + 1);
         const float way = std::hypot(b.m[3][0] - a.m[3][0], b.m[3][1] - a.m[3][1]);
         slowest = (std::min)(slowest, way * 9.6f), fastest = (std::max)(fastest, way * 9.6f);
