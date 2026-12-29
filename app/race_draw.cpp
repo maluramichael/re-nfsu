@@ -12,7 +12,7 @@ namespace nfsu::app {
 
 void RaceSession::draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass, size_t player) const {
     const bool reflected = pass == CarPass::Reflection;
-    const bool without_own = pass == CarPass::Mirror || (!start_scene_ && views_[player].chase->inside_car());
+    const bool without_own = pass == CarPass::Mirror || (!scene_ && views_[player].chase->inside_car());
     for (size_t k = 0; k < models_.size(); ++k) {
         if ((without_own && k == player) || !sim_->car_visible(k) || hides_camera(k)) continue;
         CarPose pose = shown_pose(k);
@@ -67,7 +67,7 @@ void RaceSession::draw() {
     }
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     if (mirror_shown()) mirror_.composite(d3d, ui);  // 0x409eff, before the HUD package
-    if (!start_scene_ && !(paused_ && pause_->hides_hud()))
+    if (!scene_ && !(paused_ && pause_->hides_hud()))
         for (size_t p = 0; p < players_; ++p) views_[p].hud->draw(ui);
     if (paused_) {
         views_[0].hud->draw_package(pause_->player(), ui);
@@ -80,7 +80,7 @@ void RaceSession::draw() {
 }
 
 CityView RaceSession::city_view_of(size_t player, const ScreenRect& region) const {
-    const CameraView& camera = start_scene_ ? start_scene_->camera() : views_[player].chase->camera_view();
+    const CameraView& camera = scene_ ? scene_->camera() : views_[player].chase->camera_view();
     CityView view;
     view.eye = camera.eye;
     view.view = camera.view;

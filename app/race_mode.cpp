@@ -198,7 +198,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     }
     if (ctx.net)
         start_net_race();
-    else if (!start_scene_)
+    else if (!scene_)
         countdown_begin_ = clock_;  // RaceSimulation starts the countdown in its constructor
 
     constexpr uint32_t kSeedStep = 0x9e3779b9;  // far apart, neighbouring seeds begin alike
@@ -504,7 +504,7 @@ void RaceSession::press_scripted(float dt) {
     key_timer_ -= dt;
     if (key_timer_ > 0) return;
     const std::string k = ctx_.menu_keys.front();
-    const bool skip = start_scene_ && !paused_ && k == "accept";
+    const bool skip = scene_ && !paused_ && k == "accept";
     if (!paused_ && !skip && k != "pause") return;
     key_timer_ = kScriptKeyPause;
     ctx_.menu_keys.erase(ctx_.menu_keys.begin());
@@ -570,7 +570,7 @@ void RaceSession::update(float dt) {
     }
     // Escape always pauses, also when the pause is bound to another key. In the start scene the pause key skips, as
     // Start on the pad does in the original.
-    if (key_pressed(VK_ESCAPE) || (pause_key && !start_scene_)) {
+    if (key_pressed(VK_ESCAPE) || (pause_key && !scene_)) {
         pause();
         update_feedback(dt);
         update_hud(dt);
@@ -578,11 +578,11 @@ void RaceSession::update(float dt) {
     }
     press_scripted(dt);
     if (paused_) return;
-    if (start_scene_) {
+    if (scene_) {
         const bool enter = key_pressed(VK_RETURN), space = key_pressed(VK_SPACE);
         if (enter || space || pause_key) end_start_scene();
     }
-    if (start_scene_) {
+    if (scene_) {
         update_start_scene(dt);
         return;
     }
@@ -659,8 +659,8 @@ void RaceSession::play_sounds(const std::vector<BodyContact>& contacts, float dt
     fill_sound_input(sound_, *sim_);
     fill_world_hits(sound_, *sim_, contacts);
     const audio::EngineView view =
-        !start_scene_ && views_[0].chase->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
-    fill_engine_frame(engines_, *sim_, start_scene_ ? start_scene_->camera() : views_[0].chase->camera_view(), view);
+        !scene_ && views_[0].chase->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
+    fill_engine_frame(engines_, *sim_, scene_ ? scene_->camera() : views_[0].chase->camera_view(), view);
     for (size_t k = 0; k < scene_cars_.size(); ++k) {
         engines_.cars[k].position = shown_vehicle(k).position();
         engines_.cars[k].forward = shown_vehicle(k).forward();

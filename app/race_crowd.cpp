@@ -58,8 +58,8 @@ void RaceSession::load_start_crowd(uint32_t seed, bool with_scene) {
 
 void RaceSession::update_crowd() {
     if (!crowd_) return;
-    if (start_scene_)
-        crowd_->update(start_scene_->seconds() - start_scene_->length());
+    if (scene_)
+        crowd_->update(scene_->seconds() - scene_->length());
     else
         crowd_->update(countdown_begin_ > 0 ? clock_ - countdown_begin_ : 0);
 }

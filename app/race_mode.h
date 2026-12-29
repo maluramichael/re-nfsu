@@ -34,7 +34,7 @@
 #include "scene/city.h"
 #include "scene/crowd.h"
 #include "scene/rear_view.h"
-#include "scene/start_scene.h"
+#include "scene/scene_playback.h"
 #include "scene/traffic_models.h"
 #include "wall_overlay.h"
 
@@ -111,7 +111,7 @@ private:
     const Vehicle& shown_vehicle(size_t racer) const;
     CarPose shown_pose(size_t racer) const;
     bool hides_camera(size_t racer) const;  // the camera of the scene is inside this car
-    bool split_picture() const { return split() && !start_scene_; }
+    bool split_picture() const { return split() && !scene_; }
     void collect_fx_cars();
     void play_sounds(const std::vector<BodyContact>& contacts, float dt);
     void rev_engines(float dt);  // of the computer's cars until GO, race_start_scene.cpp
@@ -147,10 +147,10 @@ private:
     std::unique_ptr<RaceSimulation> sim_;
     struct SceneCar {
         std::unique_ptr<Vehicle> vehicle;
-        const StartScene::Car* moved = nullptr;  // null: stays on its place
+        const ScenePlayback::Car* moved = nullptr;  // null: stays on its place
     };
-    std::unique_ptr<StartScene> start_scene_;        // only until the countdown
-    std::vector<SceneCar> scene_cars_;               // per racer while start_scene_ runs, else empty
+    std::unique_ptr<ScenePlayback> scene_;           // only until the countdown
+    std::vector<SceneCar> scene_cars_;               // per racer while scene_ runs, else empty
     std::vector<audio::StartRevs> start_revs_;       // until GO, for the racers after the players
     std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_

@@ -1,4 +1,4 @@
-// -mode race, the scene before the countdown (scene/start_scene.h): the original shows it in race state 3 (0x423280)
+// -mode race, the scene before the countdown (scene/scene_playback.h): the original shows it in race state 3 (0x423280)
 // and starts the countdown at its end or with the skip key (0x434b50). At the end the cars go to the grid (0x47c9e0).
 #include <cmath>
 
@@ -10,16 +10,16 @@ namespace nfsu::app {
 
 void RaceSession::begin_start_scene(const Crowd::Parts& parts, const Mat4& place, const std::vector<int>& positions) {
     try {
-        start_scene_ = StartScene::create(parts, place, sim_->collision());
+        scene_ = ScenePlayback::create(parts, place, sim_->collision());
     } catch (const std::exception& e) {
         log_line("Race: no start scene (%s)", e.what());
     }
-    if (!start_scene_) return;
+    if (!scene_) return;
     for (size_t k = 0; k < sim_->racer_count(); ++k)
         scene_cars_.push_back({std::make_unique<Vehicle>(sim_->racer(k).vehicle->info(), sim_->collision()),
-                               start_scene_->car(size_t(positions[k] - 1))});
+                               scene_->car(size_t(positions[k] - 1))});
     place_scene_cars();
-    log_line("Race: start scene runs %.1f s before the countdown", start_scene_->length());
+    log_line("Race: start scene runs %.1f s before the countdown", scene_->length());
 }
 
 void RaceSession::place_scene_cars() {
@@ -34,10 +34,10 @@ void RaceSession::place_scene_cars() {
 }
 
 void RaceSession::update_start_scene(float dt) {
-    const size_t shot = start_scene_->shot();
-    start_scene_->update(dt);
+    const size_t shot = scene_->shot();
+    scene_->update(dt);
     clock_ += dt;
-    if (start_scene_->over()) {
+    if (scene_->over()) {
         end_start_scene();
         return;
     }
@@ -45,14 +45,14 @@ void RaceSession::update_start_scene(float dt) {
     update_crowd();
     collect_fx_cars();
     fx::RaceEffects& fx = *views_[0].fx;
-    if (start_scene_->shot() != shot) fx.camera_cut();
-    fx.update(dt, fx_cars_, start_scene_->camera().eye, start_scene_->camera().view);
+    if (scene_->shot() != shot) fx.camera_cut();
+    fx.update(dt, fx_cars_, scene_->camera().eye, scene_->camera().view);
     play_sounds({}, dt);
 }
 
 void RaceSession::end_start_scene() {
-    log_line("Race: start scene ends after %.1f s", start_scene_->seconds());
-    start_scene_.reset();
+    log_line("Race: start scene ends after %.1f s", scene_->seconds());
+    scene_.reset();
     scene_cars_.clear();
     countdown_begin_ = clock_;
     collect_fx_cars();
@@ -69,7 +69,7 @@ void RaceSession::rev_engines(float dt) {
     if (start_revs_.empty()) return;
     constexpr float kDigits = 3;
     float until_go = kDigits * sim_->race().config().countdown_step;
-    until_go += float(start_scene_ ? start_scene_->length() - start_scene_->seconds() : countdown_begin_ - clock_);
+    until_go += float(scene_ ? scene_->length() - scene_->seconds() : countdown_begin_ - clock_);
     for (size_t i = 0; i < start_revs_.size(); ++i) {
         audio::EngineDrive& drive = engines_.cars[players_ + i].drive;
         drive = start_revs_[i].update(drive, until_go, dt);
@@ -85,7 +85,7 @@ CarPose RaceSession::shown_pose(size_t racer) const {
     const Vehicle& vehicle = shown_vehicle(racer);
     CarPose pose = car_pose_of(vehicle);
     if (scene_cars_.empty() || !scene_cars_[racer].moved) return pose;
-    const StartScene::Car& moved = *scene_cars_[racer].moved;
+    const ScenePlayback::Car& moved = *scene_cars_[racer].moved;
     for (size_t i = 0; i < pose.wheels.size(); ++i) {
         const bool front = i < 2;
         if (front) pose.wheels[i].steer = moved.steer;
@@ -96,10 +96,10 @@ CarPose RaceSession::shown_pose(size_t racer) const {
 
 // 0x472950 leaves out the car the camera is in.
 bool RaceSession::hides_camera(size_t racer) const {
-    if (!start_scene_) return false;
+    if (!scene_) return false;
     constexpr float kHalfLength = 2.2f, kHalfWidth = 0.95f, kHalfHeight = 0.7f;  // m, a usual car
     const Vehicle& car = shown_vehicle(racer);
-    const Vec3 to_eye = start_scene_->camera().eye - car.position();
+    const Vec3 to_eye = scene_->camera().eye - car.position();
     return std::fabs(dot(to_eye, car.forward())) < kHalfLength && std::fabs(dot(to_eye, car.left())) < kHalfWidth &&
            std::fabs(dot(to_eye, car.up())) < kHalfHeight;
 }

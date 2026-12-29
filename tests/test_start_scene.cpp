@@ -1,4 +1,4 @@
-// The scene before the countdown (scene/start_scene.h): packing of its clips, camera and cars of every scene.
+// The scene before the countdown (scene/scene_playback.h): packing of its clips, camera and cars of every scene.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,7 +14,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/race_simulation.h"
-#include "scene/start_scene.h"
+#include "scene/scene_playback.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -41,7 +41,7 @@ std::set<int> all_start_scenes(const ChunkFile& ingameb) {
 // The most cars a race can have in which this scene is shown.
 size_t most_cars(const RaceSceneLists& lists, int scene) {
     size_t most = 0;
-    for (size_t racers = 1; racers <= StartScene::kMostCars; ++racers)
+    for (size_t racers = 1; racers <= ScenePlayback::kMostCars; ++racers)
         for (int position = 1; position <= int(racers); ++position) {
             const std::vector<int>& list = lists.lists[start_scene_list(racers, position)];
             if (std::find(list.begin(), list.end(), scene) != list.end()) most = racers;
@@ -68,7 +68,7 @@ struct CameraPath {
     bool finite = true;
 };
 
-CameraPath play_camera(StartScene& scene) {
+CameraPath play_camera(ScenePlayback& scene) {
     CameraPath path;
     Vec3 before = scene.camera().eye;
     while (!scene.over()) {
@@ -86,15 +86,15 @@ CameraPath play_camera(StartScene& scene) {
 }
 
 // Plays the scene to its end.
-void check_cars_end_on(const std::vector<StartPose>& grid, StartScene& scene, size_t cars, const std::string& name) {
+void check_cars_end_on(const std::vector<StartPose>& grid, ScenePlayback& scene, size_t cars, const std::string& name) {
     // The clips end up to 1.2 m beside the grid of the track; the race then shows the cars on their places (0x47c9e0).
     constexpr float kMostBeside = 1.25f, kMostTurned = 0.05f;
-    std::array<Vec3, StartScene::kMostCars> first{};
+    std::array<Vec3, ScenePlayback::kMostCars> first{};
     for (size_t i = 0; i < first.size(); ++i)
         if (scene.car(i)) first[i] = scene.car(i)->position;
     scene.update(scene.length());
     for (size_t i = 0; i < cars; ++i) {
-        const StartScene::Car* car = scene.car(i);
+        const ScenePlayback::Car* car = scene.car(i);
         check(car != nullptr, name + " moves car " + std::to_string(i + 1));
         if (!car) continue;
         const Vec3 place{grid[i].position.x, grid[i].position.y, car->position.z};
@@ -152,7 +152,7 @@ NFSU_TEST_DATA(start_scene_all_cameras) {
         const TrackFiles track = open_track(game_dir, info);
         for (const int id : scenes) {
             const Crowd::Parts parts = load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, id);
-            const auto scene = StartScene::create(parts, Mat4::identity(), ground);
+            const auto scene = ScenePlayback::create(parts, Mat4::identity(), ground);
             const std::string name = info.region + " scene " + std::to_string(id);
             check((scene != nullptr) == (parts.scene.countdown_frame > 0), name + ": has a camera");
             if (!scene) continue;
@@ -187,7 +187,7 @@ NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {
         for (const int id : all_start_scenes(ingameb)) {
             const Crowd::Parts parts = load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, id);
             const auto scene =
-                StartScene::create(parts, start_scene_place(line->position, line->heading()), sim.collision());
+                ScenePlayback::create(parts, start_scene_place(line->position, line->heading()), sim.collision());
             if (!scene) continue;
             check_cars_end_on(grid, *scene, most_cars(lists, id), (reverse ? "backwards " : "") + std::to_string(id));
         }
@@ -210,8 +210,8 @@ NFSU_TEST_DATA(start_scene_leaves_the_race_alone) {
             check(line != nullptr, "the track has a start line");
             if (!line) return;
             const auto scene =
-                StartScene::create(load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, 2302),
-                                   start_scene_place(line->position, line->heading()), sim.collision());
+                ScenePlayback::create(load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, 2302),
+                                      start_scene_place(line->position, line->heading()), sim.collision());
             while (!scene->over()) scene->update(1.0 / 60);
         }
         for (int i = 0; i < 60 * 30; ++i) sim.update(RaceSimulation::kStep);

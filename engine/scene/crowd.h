@@ -1,7 +1,7 @@
 #pragma once
 // The people at the start line: crowd, flag girls and flag boys of one start scene. The original launches them with the
 // scene (0x578880) and takes them away when it is over (0x47f150, Speed.exe 1.4). Camera and cars of the scene:
-// scene/start_scene.h. docs/module-crowd.md.
+// scene/scene_playback.h. docs/module-crowd.md.
 #include <cstdint>
 #include <optional>
 #include <string>

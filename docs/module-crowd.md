@@ -9,7 +9,7 @@ Every race starts in front of a crowd, with a flag girl or flag boy on the line.
 | `engine/assets/animation_clip.*`, `clip_codecs.*` | animation banks and the packings of their keys |
 | `engine/assets/race_scenes.*` | start scenes: lists, times, figures |
 | `engine/scene/crowd.*` | picks a scene, moves its people |
-| `engine/scene/start_scene.*` | camera and cars before the countdown |
+| `engine/scene/scene_playback.*` | camera and cars before the countdown |
 | `engine/scene/city_figures.cpp` | light and drawing, called from `City::draw` |
 | `app/race_crowd.cpp`, `app/race_start_scene.cpp` | put crowd and scene into a race |
 

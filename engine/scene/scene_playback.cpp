@@ -1,4 +1,4 @@
-#include "scene/start_scene.h"
+#include "scene/scene_playback.h"
 
 #include <algorithm>
 #include <cmath>
@@ -46,18 +46,18 @@ float turn_between(float from, float to) {
 
 }  // namespace
 
-StartScene::StartScene(Skeleton root, const Mat4& place, const GroundSource& ground)
+ScenePlayback::ScenePlayback(Skeleton root, const Mat4& place, const GroundSource& ground)
     : root_(std::move(root)), place_(place), ground_(ground) {}
 
-std::unique_ptr<StartScene> StartScene::create(const Crowd::Parts& parts, const Mat4& place,
-                                               const GroundSource& ground) {
+std::unique_ptr<ScenePlayback> ScenePlayback::create(const Crowd::Parts& parts, const Mat4& place,
+                                                     const GroundSource& ground) {
     if (parts.scene.countdown_frame <= 0 || parts.scene.cuts.empty()) return nullptr;
     const auto root = std::find_if(parts.skeletons.begin(), parts.skeletons.end(),
                                    [](const Skeleton& s) { return s.name_hash == string_hash("ROOT"); });
     if (root == parts.skeletons.end() || root->bone_count() <= kMovedBone)
         throw std::runtime_error("no skeleton for the camera of the start scene");
 
-    std::unique_ptr<StartScene> scene(new StartScene(*root, place, ground));
+    std::unique_ptr<ScenePlayback> scene(new ScenePlayback(*root, place, ground));
     scene->length_ = parts.scene.countdown_frame / kCameraFramesPerSecond;
     for (const CameraCut& cut : parts.scene.cuts)
         scene->cuts_.push_back(
@@ -79,25 +79,25 @@ std::unique_ptr<StartScene> StartScene::create(const Crowd::Parts& parts, const 
     return scene;
 }
 
-const StartScene::Car* StartScene::car(size_t place) const {
+const ScenePlayback::Car* ScenePlayback::car(size_t place) const {
     return place < cars_.size() && cars_[place] ? &cars_[place]->now : nullptr;
 }
 
-void StartScene::update(double dt) {
+void ScenePlayback::update(double dt) {
     seconds_ = std::min(seconds_ + dt, length_);
     place_camera(dt);
     for (const std::unique_ptr<RollingCar>& car : cars_)
         if (car) place_car(*car);
 }
 
-Mat4 StartScene::frame_at(const Track& track, double frame) {
+Mat4 ScenePlayback::frame_at(const Track& track, double frame) {
     pose_ = root_.rest;
     track.translation.sample(frame, pose_);
     track.rotation.sample(frame, pose_);
     return bone_frames(root_, pose_)[kMovedBone] * place_;
 }
 
-void StartScene::place_camera(double dt) {
+void ScenePlayback::place_camera(double dt) {
     double frame = seconds_ * kCameraFramesPerSecond;
     shot_ = 0;
     for (; shot_ + 1 < cuts_.size() && frame >= double(cuts_[shot_].track.translation.frames); ++shot_)
@@ -119,7 +119,7 @@ void StartScene::place_camera(double dt) {
     if (focal_length > kShortestLens) camera_.fov = uint16_t(2 * camera::atan2_16(2 * focal_length, kFilmWidth));
 }
 
-void StartScene::place_car(RollingCar& car) {
+void ScenePlayback::place_car(RollingCar& car) {
     const Mat4 m = frame_at(car.track, seconds_ * kCarFramesPerSecond);
     const Vec3 before = car.now.position;
     car.now.position = row(m, 3);

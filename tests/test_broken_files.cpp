@@ -57,7 +57,7 @@
 #include "physics/car_info.h"
 #include "physics/convex_hull.h"
 #include "scene/camera_shake.h"
-#include "scene/start_scene.h"
+#include "scene/scene_playback.h"
 #include "temp_folder.h"
 
 using namespace nfsu;
@@ -85,7 +85,7 @@ void play_start_scene(const ChunkFile& f) {
     root.parents = {-1, 0};
     root.rest.assign(pose_channel::kPerBone * 2, 0.0f);
     const FlatGround ground(0);
-    const auto scene = StartScene::create({*head, {}, {root}, load_animation_clips(f)}, Mat4::identity(), ground);
+    const auto scene = ScenePlayback::create({*head, {}, {root}, load_animation_clips(f)}, Mat4::identity(), ground);
     for (int i = 0; scene && i < 30; ++i) scene->update(0.25);
 }
 

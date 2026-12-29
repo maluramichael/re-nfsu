@@ -14,7 +14,7 @@
 
 namespace nfsu {
 
-class StartScene {
+class ScenePlayback {
 public:
     static constexpr size_t kMostCars = 4;
 
@@ -27,7 +27,8 @@ public:
 
     // Null if the scene has no part before the countdown (2338, "DDay start"). Throws if a camera clip is missing.
     // ground has to outlive the scene.
-    static std::unique_ptr<StartScene> create(const Crowd::Parts& parts, const Mat4& place, const GroundSource& ground);
+    static std::unique_ptr<ScenePlayback> create(const Crowd::Parts& parts, const Mat4& place,
+                                                 const GroundSource& ground);
 
     void update(double dt);
 
@@ -52,7 +53,7 @@ private:
         Car now;
     };
 
-    StartScene(Skeleton root, const Mat4& place, const GroundSource& ground);
+    ScenePlayback(Skeleton root, const Mat4& place, const GroundSource& ground);
     Mat4 frame_at(const Track& track, double frame);  // of the moved bone in the world, leaves its pose in pose_
     void place_camera(double dt);
     void place_car(RollingCar& car);
