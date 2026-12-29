@@ -14,7 +14,8 @@
 namespace nfsu {
 namespace {
 
-constexpr float kMaxLane = 8.0f;  // m, größte Spur der KI quer zur Route (eigener Wert)
+constexpr float kNoSpeedLimit = 1e9f;  // as the strategy of the racers in the original (0x6cc98c)
+constexpr float kMaxLane = 8.0f;       // m, größte Spur der KI quer zur Route (eigener Wert)
 
 // Outside the career every opponent is tuned to the player (0x4b4380, the fixed ratings 0x6f1dc8..0x6f1dd4 are all -1)
 // and has aggression class 1 (0x4b42b6).
@@ -169,6 +170,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             s.recover_time = 2.5f;
             s.stuck_time = 1.0f;
             s.recover_cooldown = 4.0f;
+            if (!human) s.max_speed = kNoSpeedLimit;
             if (!human) s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
             r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
             r.ai->set_visibility(ai_wall_sight(*collision_));
@@ -183,6 +185,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     build_ai_line(grid);
     roads_ = load_road_network(trackb);
     race_->set_roads(&roads_);
+    set_opponent_pace(setup.seed);
     lap_times_ = LapTimeTable(roads_, *race_, racers_[0].vehicle->performance_class());
     for (size_t p = 0; setup.mode == DriveMode::Drift && p < humans_; ++p) {
         const Vehicle& me = *racers_[p].vehicle;
@@ -218,6 +221,16 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     if (drag_ && (traffic_ || train_)) drag_->set_traffic(&forecasts_);
     setup_style(globalb, setup);
     race_->start();
+}
+
+// The player's car with -autodrive keeps the own corner limit of AiDriver.
+void RaceSimulation::set_opponent_pace(uint32_t seed) {
+    for (size_t k = humans_; k < racers_.size(); ++k) {
+        SimRacer& r = racers_[k];
+        if (!r.ai) continue;
+        r.pace = std::make_unique<RoadPace>(roads_, race_->route(), r.vehicle->performance_class());
+        r.ai->set_pace(OpponentPace(*r.pace, ai_tuning_, r.skill, seed + uint32_t(k)));
+    }
 }
 
 // Eigene Regel (Karten 3514, 3522): eine fahrbare Linie für alle KI-Autos des Rennens ab dem hintersten Startplatz
@@ -343,9 +356,9 @@ float RaceSimulation::resolve_walls(Vehicle& v) {
     return resolve_wall_contacts(*collision_, v, contacts_, wall_contacts_);
 }
 
-// RacerAI::UpdateRubberBand 0x44bd10 je KI-Auto alle 0.3 s (Tabelle [521]), Ziel ist der Spieler (Teilnehmer 0).
-// car+0x404 = max(Skala, 1) (0x44bff5); der Rohwert (ctx+0x4b8, Wunschtempo der Original-KI) hat bei der eigenen
-// Routen-KI keinen Empfänger.
+// RacerAI::UpdateRubberBand 0x44bd10, every 0.3 s for each opponent (table [521]), measured against the player
+// (racer 0). The engine gets car+0x404 = max(scale, 1) (0x44bff5), the target speed the raw value (ctx+0x4b8,
+// 0x44c550).
 void RaceSimulation::update_rubber_band(size_t i) {
     SimRacer& r = racers_[i];
     r.rubber_timer += static_cast<float>(step_);
@@ -366,7 +379,9 @@ void RaceSimulation::update_rubber_band(size_t i) {
     in.laps = race_->config().laps;
     in.open_route = race_->config().open;
     in.traffic_level = traffic_level_;
-    r.vehicle->set_power_scale((std::max)(rubber_band_scale(ai_tuning_, in), 1.0f));
+    const float scale = rubber_band_scale(ai_tuning_, in);
+    r.vehicle->set_power_scale((std::max)(scale, 1.0f));
+    if (r.ai) r.ai->set_pace_scale(scale);
 }
 
 // 0x429b10: only with two players, per frame, never for the computer.
