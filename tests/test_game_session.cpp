@@ -109,12 +109,15 @@ double real_seconds() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// Runs the host with the real clock until the event comes. false after ten seconds.
-bool wait_for(GameHost& host, Kind kind, SessionEvent* found) {
+// Runs the host with the real clock until the event comes. false after ten seconds. Other events stay in inbox for a
+// later call: a slow run gets a state and the answer from the same update.
+bool wait_for(GameHost& host, std::vector<SessionEvent>& inbox, Kind kind, SessionEvent* found) {
     for (const double end = real_seconds() + 10; real_seconds() < end;) {
-        for (SessionEvent& e : host.update(real_seconds())) {
-            if (e.kind != kind) continue;
-            *found = std::move(e);
+        for (SessionEvent& e : host.update(real_seconds())) inbox.push_back(std::move(e));
+        const auto it = std::find_if(inbox.begin(), inbox.end(), [&](const SessionEvent& e) { return e.kind == kind; });
+        if (it != inbox.end()) {
+            *found = std::move(*it);
+            inbox.erase(it);
             return true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -390,15 +393,17 @@ NFSU_TEST(net_two_processes) {
         FILE* const pipe = open_pipe(std::string("\"") + NFSU_NET_PEER_EXE + "\" " + std::to_string(socket.port()));
         check(pipe != nullptr, "the second process starts");
         if (!pipe) return;
+        std::vector<SessionEvent> inbox;  // of this peer only
         SessionEvent event;
-        const bool joined = wait_for(host, Kind::PlayerJoined, &event);
+        const bool joined = wait_for(host, inbox, Kind::PlayerJoined, &event);
         check(joined && event.name == "Peer", "it joins");
         host.send_message(bytes("ping"));
-        check(wait_for(host, Kind::State, &event) && event.data == std::vector<uint8_t>{42}, "its state arrives");
-        check(wait_for(host, Kind::Message, &event) && event.data == bytes("answer to ping"), "it answers");
+        check(wait_for(host, inbox, Kind::State, &event) && event.data == std::vector<uint8_t>{42},
+              "its state arrives");
+        check(wait_for(host, inbox, Kind::Message, &event) && event.data == bytes("answer to ping"), "it answers");
         host.send_message(bytes(farewell));
         const EndReason wanted = farewell == "leave" ? EndReason::Left : EndReason::TimedOut;
-        check(wait_for(host, Kind::PlayerLeft, &event) && event.reason == wanted,
+        check(wait_for(host, inbox, Kind::PlayerLeft, &event) && event.reason == wanted,
               farewell == "leave" ? "it leaves" : "it vanishes, the host notices");
         check(close_pipe(pipe) == 0, "the second process ended well");
     }
