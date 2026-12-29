@@ -1,5 +1,6 @@
 // The scene before the countdown (scene/start_scene.h): packing of its clips, camera and cars of every scene.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -160,6 +161,7 @@ NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {
         const TrackMarker* line =
             sim.track().marker(reverse ? marker_name::BackwardStartLine : marker_name::ForwardStartLine);
         check(line != nullptr, "the track has a start line");
+        if (!line) return;
         const TrackFiles track = open_track(game_dir, sim.track_info());
         const std::vector<StartPose> grid = sim.race().grid(4);
         for (const int id : all_start_scenes(ingameb)) {
@@ -167,8 +169,9 @@ NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {
             const auto scene =
                 StartScene::create(parts, start_scene_place(line->position, line->heading()), sim.collision());
             if (!scene) continue;
-            std::vector<Vec3> first;
-            for (size_t i = 0; i < 4; ++i) first.push_back(scene->car(i) ? scene->car(i)->position : Vec3{});
+            std::array<Vec3, StartScene::kMostCars> first{};
+            for (size_t i = 0; i < first.size(); ++i)
+                if (scene->car(i)) first[i] = scene->car(i)->position;
             scene->update(scene->length());
             for (size_t i = 0; i < most_cars(lists, id); ++i) {
                 const StartScene::Car* car = scene->car(i);
@@ -199,6 +202,8 @@ NFSU_TEST_DATA(start_scene_leaves_the_race_alone) {
         if (with_scene) {
             const TrackFiles track = open_track(game_dir, sim.track_info());
             const TrackMarker* line = sim.track().marker(marker_name::ForwardStartLine);
+            check(line != nullptr, "the track has a start line");
+            if (!line) return;
             const auto scene =
                 StartScene::create(load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, 2302),
                                    start_scene_place(line->position, line->heading()), sim.collision());
