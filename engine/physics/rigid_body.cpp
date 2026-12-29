@@ -12,6 +12,12 @@ constexpr float kNoFrictionSpeed = 1e-5f;   // 0x6ccb7c
 
 }  // namespace
 
+void make_square(Vec3 (&axis)[3]) {
+    axis[0] = normalize(axis[0]);
+    axis[2] = normalize(cross(axis[0], axis[1]));
+    axis[1] = cross(axis[2], axis[0]);
+}
+
 float normal_impulse(Vec3 n, Vec3 closing, ContactMass mass, ContactMaterial material) {
     return std::max(-(1.0f + material.restitution) * dot(closing, n) / mass.terms, kMinDeltaV / mass.max_inv_mass);
 }
