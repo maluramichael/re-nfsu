@@ -160,6 +160,7 @@ NFSU_TEST_DATA(race_ai_finish_all_tracks) {
         if (const char* level = std::getenv("NFSU_TEST_AI_TRAFFIC")) setup.traffic_level = std::atoi(level);
         if (const char* seed = std::getenv("NFSU_TEST_AI_SEED")) setup.seed = uint32_t(std::atoi(seed));
         if (const char* car = std::getenv("NFSU_TEST_AI_CAR")) setup.player_car = car;  // anderes Spielerauto
+        if (const char* car = std::getenv("NFSU_TEST_AI_FIELD")) setup.opponent_cars = {car, car, car};
         const Outcome o = drive(game_dir, setup, c.name());
         judge(c.name(), o, int(o.finish.size()));
     }
