@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -76,9 +77,7 @@ public:
     // The key "C" does something on this page.
     bool has_extra() const;
     // The colour that the key "C" changes to on the page of the decal brands.
-    DecalColour other_decal_colour() const {
-        return !pages_.empty() && pages_.back().black ? DecalColour::White : DecalColour::Black;
-    }
+    DecalColour other_decal_colour() const;
     // Taste "C": Farbgruppe wechseln, Vinyl färben, Aufkleber schwarz oder weiß, in CUSTOMIZE RIDE am Knoten
     // "Change to stock".
     Result extra();
@@ -144,7 +143,7 @@ private:
         // Aufkleber
         DecalZone zone = DecalZone::Windshield;
         int layout = 0, place = 0;
-        bool black = false;
+        std::set<uint32_t> black_brands;  // switched to black while the page is open (0x512900)
     };
     // Eintrag einer Auswahlseite.
     struct Entry {
@@ -204,7 +203,8 @@ private:
     Click point_paint(const MenuMouse& mouse, const PackagePlayer& page);
     CarPartChoices livery_preview() const;
     const std::vector<DecalBrand>& brands() const;
-    const CarPart* decal_at(size_t index) const;  // nullptr = "Remove Decal"
+    const CarPart* decal_at(size_t index) const;     // nullptr = "Remove Decal"
+    const DecalBrand* brand_at(size_t index) const;  // nullptr = "Remove Decal"
     void select_brand(Page& page) const;
 
     // Trading the career car
@@ -233,6 +233,7 @@ private:
     mutable std::vector<ShopItem> items_;
     mutable bool items_valid_ = false;
     mutable std::vector<DecalBrand> brands_;
+    uint32_t last_decal_brand_ = 0;  // 0x735754
     std::optional<Dialog> dialog_;
     Ask asking_ = Ask::None;
     Page asked_;  // Seite, die nach "ja" geöffnet wird

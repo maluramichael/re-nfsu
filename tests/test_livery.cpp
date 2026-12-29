@@ -591,6 +591,67 @@ NFSU_TEST_DATA(garage_decal_screens) {
           "Zone geleert, ein Platz: gleich die Marke");
 }
 
+// The colour belongs to the brand, not to the page (flag at +0xc of its entry, Speed.exe 1.4, 0x512900).
+NFSU_TEST_DATA(garage_decal_colour_per_brand) {
+    Data d = load(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&d.career);
+    flow.update(3000);
+    open_visual(flow, 4);
+    press(flow, {MenuKey::Accept});  // windscreen
+    check(std::string(flow.garage().package()) == "MU_GarageDecals_Brand.fng", "brands of the windscreen");
+    auto on_car = [&]() { return part_choice(flow.shown_parts(), 67); };
+
+    press(flow, {MenuKey::Right});
+    const uint32_t first_white = on_car();
+    press(flow, {MenuKey::Customize});
+    const uint32_t first_black = on_car();
+    check(first_white != 0 && first_black != 0 && first_white != first_black, "C changes the decal on the car");
+
+    press(flow, {MenuKey::Right});
+    const uint32_t second_white = on_car();
+    check(decal_caption(flow) == "black", "the next brand is still white");
+    press(flow, {MenuKey::Customize, MenuKey::Customize});
+    check(on_car() == second_white && decal_caption(flow) == "black", "C twice: white again");
+
+    press(flow, {MenuKey::Left});
+    check(on_car() == first_black && decal_caption(flow) == "white", "the first brand is black again");
+    press(flow, {MenuKey::Left});
+    check(decal_caption(flow) == "none", "Remove Decal has no colour");
+}
+
+// Speed.exe 1.4: the page opens on the brand last chosen with Accept (0x735754, read at 0x5122f1, written at 0x5129f8)
+// and always with white (0x511bf0), also when its black decal is on the car.
+NFSU_TEST_DATA(garage_decal_page_opens_white) {
+    Data d = load(game_dir);
+    Career& c = d.career;
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    open_visual(flow, 4);
+    auto on_car = [&]() { return part_choice(flow.shown_parts(), 67); };
+    auto installed = [&]() { return part_choice(c.garage().career, 67); };
+
+    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right});
+    const uint32_t white = on_car();
+    press(flow, {MenuKey::Customize});
+    const uint32_t black = on_car();
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    check(black != white && installed() == black, "black decal installed");
+
+    press(flow, {MenuKey::Back, MenuKey::Accept});
+    check(on_car() == white && decal_caption(flow) == "black", "opens on the same brand, in white");
+    check(installed() == black, "the installed decal stays black");
+    press(flow, {MenuKey::Back});
+    check(on_car() == black, "leaving the page shows the installed decal");
+
+    // Removing it does not change the brand the page opens on.
+    press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Left, MenuKey::Accept, MenuKey::Accept});
+    check(installed() == 0, "decal removed");
+    press(flow, {MenuKey::Back, MenuKey::Accept});
+    check(on_car() == white, "still the brand chosen last");
+}
+
 // Alle Symbole der neuen Seiten gibt es in FrontB.lzc.
 NFSU_TEST_DATA(garage_livery_icons) {
     Data d = load(game_dir);

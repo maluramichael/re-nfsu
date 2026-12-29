@@ -346,7 +346,8 @@ GarageScreens::Result GarageScreens::extra() {
     if (p.kind == Kind::Paint && p.vinyl_layer < 0) {
         step_finish(1);
     } else if (p.kind == Kind::DecalBrands) {
-        if (has_extra()) p.black = !p.black;
+        const DecalBrand* b = brand_at(p.index);
+        if (b && p.black_brands.erase(b->brand) == 0) p.black_brands.insert(b->brand);
     } else if (p.kind == Kind::VinylLayers) {
         const CarPart* vinyl = livery().layer_vinyl(int(p.index));
         if (!vinyl || vinyl_remap_colours(*vinyl) == 0) return Result::Stay;
