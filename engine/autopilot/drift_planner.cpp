@@ -32,12 +32,12 @@ DriftPlanner::DriftPlanner(const Route& route, const TrackCollision& collision, 
                            const RaceSimulation& sim, bool score)
     : route_(route), collision_(collision), line_(line), max_speed_(max_speed), sim_(sim), score_(score) {}
 
-VehicleControls DriftPlanner::follow(const Vehicle& car) const {
+VehicleControls DriftPlanner::follow(const Vehicle& car, float distance) const {
     const Vec3 p = car.position();
     const float speed = car.speed();
     Vec3 target;
     float heading = 0;
-    line_.line_pose(route_.project(p).distance + 9.0f + speed * 0.45f, target, heading);
+    line_.line_pose(distance + 9.0f + speed * 0.45f, target, heading);
     // Auf die Fahrtrichtung regeln, nicht auf die Blickrichtung: im Drift zeigt das Auto absichtlich daneben.
     const Vec3 v = car.velocity();
     const float course = speed > 3.0f ? sim::atan2(v.y, v.x) : car.heading();
@@ -52,13 +52,16 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
     std::vector<SphereContact> scratch;
     int contacts = 0;
     float score = 0;
-    float distance = route_.project(car.position()).distance;
     VehicleControls c;
     // Kopie der Wertung: sie läuft mit der Probefahrt weiter, das Original bleibt.
     DriftScoring points = *sim_.drift();
     const float banked = points.total();
     const float pending = points.current();
     const RacerStatus& me = sim_.race().racer(0);
+    // From the place the race knows: tracks 1306 and 1308 cross over themselves, a global search finds the other level.
+    RouteSample here = me.sample;
+    RouteCursor cursor(here, car.position());
+    float distance = here.distance;
     DriftFrame f;
     f.dt = kProbeStep;
     f.now = sim_.drift_clock();
@@ -73,16 +76,16 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
             c.brake = first.brake;
             c.handbrake = first.handbrake;
         } else if (i >= kHoldSteps && (i - kHoldSteps) % 6 == 0) {
-            c = follow(car);
+            c = follow(car, here.distance);
         }
         car.step(c, kProbeStep);
         const float hit = resolve_wall_contacts(collision_, car, scratch, contacts);
+        here = cursor.update(route_, car.position());
         const float slip = std::fabs(car.slip_angle());
         const float speed = car.speed();
         if (score_) {
-            const float at = route_.project(car.position()).distance;
-            f.progress += route_.wrap_distance(at, last) / route_.length();
-            last = at;
+            f.progress += route_.wrap_distance(here.distance, last) / route_.length();
+            last = here.distance;
             f.now += kProbeStep;
             f.speed = speed;
             f.forward_speed = car.forward_speed();
@@ -103,12 +106,11 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
         if (slip > kSpinSlip && speed > 3.0f) score -= 3.0f * kProbeStep;
         if (!car.grounded()) score -= 2.0f * kProbeStep;
         if (i % 12 == 11 || i + 1 == kHoldSteps + kFollowSteps) {
-            const RouteSample s = route_.project(car.position());
-            score += std::clamp(route_.wrap_distance(s.distance, distance), -20.0f, 20.0f) * 0.12f;
-            distance = s.distance;
+            score += std::clamp(route_.wrap_distance(here.distance, distance), -20.0f, 20.0f) * 0.12f;
+            distance = here.distance;
             Vec3 line;
             float heading = 0;
-            line_.line_pose(s.distance, line, heading);
+            line_.line_pose(distance, line, heading);
             const float off = sim::hypot(car.position().x - line.x, car.position().y - line.y);
             score -= (std::max)(0.0f, off - kLineRoom) * 0.35f;
         }
@@ -116,9 +118,8 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
     // Gutgeschriebenes ganz, die laufende Drift zum Teil (sie kann noch verfallen).
     if (score_) score += (points.total() - banked + 0.6f * (points.current() - pending)) * kPointWeight;
     // Ende der Probefahrt: nicht quer oder rückwärts zur Strecke stehen.
-    const RouteSample s = route_.project(car.position());
     const Vec3 v = car.velocity();
-    score += (v.x * s.tangent.x + v.y * s.tangent.y) * 0.08f;
+    score += (v.x * here.tangent.x + v.y * here.tangent.y) * 0.08f;
     return score;
 }
 
@@ -128,7 +129,8 @@ VehicleControls DriftPlanner::drive(const Vehicle& car, float dt) {
     hold_ = kReplan - 0.001f;
     const float speed = car.speed();
     // Fast im Stand bewertet die Probefahrt alles gleich schlecht und bliebe bei Gas mit Handbremse stehen.
-    if (speed < kMinPlanSpeed) return current_ = follow(car);
+    const VehicleControls f = follow(car, sim_.race().racer(0).sample.distance);
+    if (speed < kMinPlanSpeed) return current_ = f;
     Plan best{0, 1, 0, 0};
     float best_score = -1e30f;
     for (const float steer : {-1.0f, -0.5f, 0.0f, 0.5f, 1.0f}) {
@@ -141,7 +143,6 @@ VehicleControls DriftPlanner::drive(const Vehicle& car, float dt) {
         }
     }
     // Das Folgen der Linie als weitere Möglichkeit: auf der Geraden ruhiger als jede feste Eingabe.
-    const VehicleControls f = follow(car);
     const Plan along{f.steer, f.throttle, 0, 0};
     if (evaluate(car, along) > best_score) best = along;
     current_ = VehicleControls{};

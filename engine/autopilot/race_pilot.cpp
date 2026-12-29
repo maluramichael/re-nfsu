@@ -14,14 +14,14 @@ constexpr float kRescueAfter = 3.0f;      // Drift: s ohne Fortschritt, dann fä
 constexpr float kRescueDistance = 40.0f;  // Drift: m, die er weiterbringt, dann wieder driften
 constexpr float kRespotPause = 3.0f;      // s zwischen zwei Mal Zurücksetzen (das Rennen sperrt 2 s)
 // Drift per attempt: the speed (m/s) above which the driver lifts off, and whether the probe runs are judged by the
-// game's drift scoring or by the planner's own estimate. The first entry wins events 3, 13, 44, 65 and 86 on its
-// first attempt (NFS-6391), the others are the retries.
+// game's drift scoring or by the planner's own estimate. The first two win all 18 drift events, each on its own, and
+// the first one hardly touches a wall (NFS-6950). The others are the retries.
 struct DriftTry {
     float speed;
     bool game_score;
 };
-constexpr DriftTry kDriftTries[] = {{42.0f, true},  {36.0f, false}, {30.0f, false}, {24.0f, true},
-                                    {20.0f, false}, {27.0f, true},  {33.0f, false}};
+constexpr DriftTry kDriftTries[] = {{36.0f, false}, {33.0f, false}, {42.0f, true}, {30.0f, false},
+                                    {24.0f, true},  {20.0f, false}, {27.0f, true}};
 
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
@@ -79,6 +79,8 @@ RacePilot::RacePilot(const RaceSimulation& sim, int attempt) : sim_(sim) {
                        ai_ground_probe(sim.collision()));
     const DriftTry& way = kDriftTries[size_t(attempt) % std::size(kDriftTries)];
     drift_ = std::make_unique<DriftPlanner>(route, sim.collision(), *line_, way.speed, sim, way.game_score);
+    // Built at the start: from a stuck car its line can begin on the wrong level of a track that crosses itself (1308).
+    rescue_ = std::make_unique<RoadPlanner>(sim, 0);
 }
 
 bool RacePilot::wants_respot(float dt) {
@@ -105,8 +107,10 @@ ActionState RacePilot::drive(float dt) {
     const Vec3 moved = p - last_position_;
     if (has_position_ && dot(moved, moved) > 225.0f + car.speed() * car.speed() * dt * dt * 4.0f) {
         if (road_) road_->reset();
-        if (rescue_) rescue_->reset();
-        if (drift_) drift_->reset();
+        if (drift_) {
+            drift_->reset();
+            rescue_->reset();
+        }
         // Von der neuen Stelle aus messen, sie liegt meist hinter der alten.
         best_distance_ = me.progress * sim_.race().route().length();
         stalled_for_ = 0;
@@ -141,7 +145,6 @@ ActionState RacePilot::drive_drift(float dt) {
     if (!rescuing_ && stalled_for_ > kRescueAfter) {
         rescuing_ = true;
         rescue_until_ = best_distance_ + kRescueDistance;
-        if (!rescue_) rescue_ = std::make_unique<RoadPlanner>(sim_, 0);
         rescue_->reset();
     }
     if (rescuing_ && driven > rescue_until_) {

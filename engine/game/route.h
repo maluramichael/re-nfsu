@@ -92,6 +92,11 @@ private:
 // global erst, wenn der Punkt mehr als 128 m (0x6cc7c4) gesprungen ist oder noch keiner bekannt ist.
 class RouteCursor {
 public:
+    RouteCursor() = default;
+    // Goes on from a known projection of position p. Where the route crosses above or below itself a global search
+    // would take the wrong level.
+    RouteCursor(const RouteSample& known, Vec3 p) : segment_(known.segment), last_(p) {}
+
     RouteSample update(const Route& route, Vec3 p);
     void reset() { segment_ = -1; }
 
