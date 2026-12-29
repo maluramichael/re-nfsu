@@ -53,29 +53,30 @@ Still missing: smaller details. The full list is in [docs/progress.md](docs/prog
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/race.jpg" alt="Circuit race on a wet night street, a road sign flies off"><br>Circuit race on a wet night street, a road sign flies off</td>
+<td width="50%"><img src="docs/images/start.jpg" alt="Start scene: the cars roll to the line before the countdown"><br>Start scene: the cars roll to the line before the countdown</td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/split.jpg" alt="Split screen for two players, each with their own car"><br>Split screen for two players, each with their own car</td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/images/career.jpg" alt="Career race map with the city plan of the chosen event"><br>Career race map with the city plan of the chosen event</td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/briefing.jpg" alt="Event briefing with three difficulties"><br>Event briefing with three difficulties</td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/images/drift.jpg" alt="Drift race with points, multiplier and leaderboard"><br>Drift race with points, multiplier and leaderboard</td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/drag.jpg" alt="Drag race with manual shifting, shift light and engine heat"><br>Drag race with manual shifting, shift light and engine heat</td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/images/sprint.jpg" alt="Sprint through downtown with nitrous and reflections"><br>Sprint through downtown with nitrous and reflections</td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/cars.jpg" alt="Car selection with the car in 3D"><br>Car selection with the car in 3D</td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/images/tracks.jpg" alt="Track selection with map, length and best time"><br>Track selection with map, length and best time</td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/options.jpg" alt="Race options of the quick race, kept per profile"><br>Race options of the quick race, kept per profile</td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/images/tuning.jpg" alt="Performance upgrades per path"><br>Performance upgrades per path</td>
-<td width="50%"><img src="docs/images/magazines.jpg" alt="Magazine covers earned in career mode"><br>Magazine covers earned in career mode</td>
 </tr>
 <tr>
+<td width="50%"><img src="docs/images/magazines.jpg" alt="Magazine covers earned in career mode"><br>Magazine covers earned in career mode</td>
 <td width="50%"><img src="docs/images/cover.jpg" alt="A magazine front page with the car you drove back then"><br>A magazine front page with the car you drove back then</td>
 </tr>
 </table>
