@@ -398,6 +398,7 @@ private:
     void update_reset_state();
     void body_switches();  // damping, ground inertia and aero switches of the frame
     void to_world(Vec3 local, Vec3& out) const;
+    const rigid::Matrix3& inv_inertia() const;  // in model axes, the one that counts now (+0x138)
     Vec3 omega_from(Vec3 l) const;
 
     Mover mover_ = Mover::Full;
