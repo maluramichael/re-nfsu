@@ -43,6 +43,17 @@ Das Spiel spiegelt nicht mit einer gespiegelten Kamera, sondern zeichnet vorgesp
 - Die Spiegelstärke malen die Künstler: Vertexalpha mal Texturalpha (Runde 1, Befund 1).
 - Wie das Spiel die Autos in Ansicht 4 klappt, ist nicht nachgelesen (I). `CityView::draw_reflected_cars` ruft der Aufrufer, der Test zeichnet das Auto mit `reflected_placement_matrix` (gleiche Regel wie 0x445ec0).
 
+#### The puddle on track 1005 (NFS-7119)
+
+At the foot of the slope into the canal (about -62..-14, 49..97, 29..31) the road mesh `TRSCDE_ROADA_CHOP3` has a group of its own with the texture `RDD_VIADUCTWATER`: 64 x 64, DXT1, opaque and nearly black, vertex alpha 91 to 202. All other road textures there have an alpha channel that says how wet a spot is. This one mirrors everywhere, so it looks unlike the road around it, and all of it belongs to the original:
+
+- The hard edge is the edge of that group.
+- The black part is where only the sky would be mirrored. The sky is not in view 4, and the target is cleared to black.
+- The wall that seems to go on below the ground is its mirrored model `TRSCDE_VIADUCTWALL_Z` (detail level 4).
+- The coarse steps are the 320 x 240 target, read with a linear filter. One of its pixels covers 12 x 9 pixels at 3840 x 2160. The enhanced look has 1280 x 960 ([enhanced-look.md](enhanced-look.md)).
+
+Recordings of the original on PC show the same puddle with the bridge, the black part and the red kerb: [FJqmpKciax4 at 0:43](https://www.youtube.com/watch?v=FJqmpKciax4&t=43s), [Nyare6j9-yA at 1:29](https://www.youtube.com/watch?v=Nyare6j9-yA&t=89s). Where nothing is mirrored at all it is plain black, as in [dNIJYesjywc at 1:17](https://www.youtube.com/watch?v=dNIJYesjywc&t=77s). Direct3D 9 and OpenGL draw it alike (at most 0.04 % of the pixels differ, Windows). Test: `road_puddle_1005`.
+
 ### R4. Scheinwerfer des Spielerautos (V)
 
 - Ansicht 8 (`0x740760`, Kamera `0x78ccd0`) baut `0x40a140` im Rennen aus dem Spielerauto: Auge = Position + 0.0 * vorn (`0x6b7c98`) + 0.75 * oben (`0x6b7c9c`), Richtung = normalize(vorn - (0, 0, 0.1)) (`0x6b7ca8`, 5,71 Grad nach unten), Blick über `0x40b780` (T(-Auge) * R, R-Spalten s = f x oben, u = f x s, f; Reihenfolge der Multiplikation belegt bei `0x40b8ed`). nah 1.0 (`0x6b7c94`), fern 100 (`0x702c90`), Öffnung `ftol(2.5 * 10430.378)` = 26075 Einheiten (`0x6b7cac`, `0x6cca4c`).
