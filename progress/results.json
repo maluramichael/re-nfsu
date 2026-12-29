@@ -524,6 +524,7 @@
   "net_forged_and_flooding",
   "net_join_and_leave",
   "net_lan_search",
+  "net_latency_of_a_slow_line",
   "net_lost_partner",
   "net_race_broken_messages",
   "net_race_circuit",
