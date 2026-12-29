@@ -58,18 +58,26 @@ bool set_display(DisplaySettings& d, const std::string& key, const std::string& 
     return true;
 }
 
+// The switches that are 0 or 1. false: another key or another value.
+bool set_flag(Settings& s, const std::string& key, const std::string& value) {
+    const std::pair<const char*, bool Settings::*> flags[] = {{"skip_intro", &Settings::skip_intro},
+                                                              {"start_scene", &Settings::start_scene},
+                                                              {"multi_track", &Settings::multi_track},
+                                                              {"cheats", &Settings::cheats},
+                                                              {"match_report", &Settings::match_report}};
+    if (value != "0" && value != "1") return false;
+    for (const auto& [name, member] : flags)
+        if (key == name) {
+            s.*member = value == "1";
+            return true;
+        }
+    return false;
+}
+
 // The switches of the game, outside the display. false: another key or a value it does not take.
 bool set_switch(Settings& s, const std::string& key, const std::string& value) {
-    const bool flag = value == "0" || value == "1";
-    if (key == "skip_intro" && flag)
-        s.skip_intro = value == "1";
-    else if (key == "start_scene" && flag)
-        s.start_scene = value == "1";
-    else if (key == "multi_track" && flag)
-        s.multi_track = value == "1";
-    else if (key == "cheats" && flag)
-        s.cheats = value == "1";
-    else if (key == "traffic" && (value == "original" || value == "off"))
+    if (set_flag(s, key, value)) return true;
+    if (key == "traffic" && (value == "original" || value == "off"))
         s.traffic = value == "original";
     else if (key == re::perf::kLevelKey)
         s.performance_display = re::perf::level_from(value);
@@ -79,8 +87,6 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
         s.street_props = parse_street_props(value).value_or(s.street_props);
     else if (key == "lobby" && is_lobby_setting(value))
         s.lobby = value;
-    else if (key == "match_report" && flag)
-        s.match_report = value == "1";
     else if (key == "language" && (value == "auto" || find_language(value)))
         s.language = value == "auto" ? "auto" : find_language(value)->name;
     else

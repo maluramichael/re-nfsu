@@ -18,7 +18,6 @@ using re::match::Ending;
 
 constexpr double kFrame = 1.0 / 60;
 constexpr bool kFinal = true, kNoResult = false;  // whether the result of the race is final
-const net::NetAddress kHost{0xc6336401u, 3658};
 
 netrace::CarDescription car() {
     netrace::CarDescription car;
@@ -33,7 +32,7 @@ struct Race {
         netrace::HostSettings settings;
         settings.player_name = "Boss";
         host = std::make_unique<NetGame>(host_socket, settings, car());
-        player = std::make_unique<NetGame>(player_socket, kHost, net::JoinRequest{0, "Guest"}, car());
+        player = std::make_unique<NetGame>(player_socket, kHostAddress, net::JoinRequest{0, "Guest"}, car());
         run(5);
         plan.track = 1001;
         host->announce(plan);
@@ -51,7 +50,7 @@ struct Race {
     }
 
     FakeNetwork network;
-    FakeSocket host_socket{network, kHost};
+    FakeSocket host_socket{network, kHostAddress};
     FakeSocket player_socket{network, {0xc6336402u, 40000}};
     std::unique_ptr<NetGame> host, player;
     MatchLog log;
