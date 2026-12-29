@@ -232,6 +232,7 @@ public:
     int width() const override { return width_; }
     int height() const override { return height_; }
     Texture* color_texture() const override { return color_; }
+    bool complete() const override { return complete_; }
     GLuint fbo() const { return fbo_; }
 
 private:
@@ -245,6 +246,7 @@ private:
     GLuint fbo_ = 0;
     int width_ = 0, height_ = 0;
     GlTexture* color_ = nullptr;
+    bool complete_ = false;
 };
 
 class GlQuery final : public Query {

@@ -449,7 +449,8 @@ void GlRenderTarget::create_attachments(const ColorAttachment& color, const GlTe
                                   depth->target(), depth->id(), 0);
     }
     const GLenum status = gl.glCheckFramebufferStatus(GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) log_line("GL: Framebuffer unvollstaendig (0x%x)", status);
+    complete_ = status == GL_FRAMEBUFFER_COMPLETE;
+    if (!complete_) log_line("GL: framebuffer incomplete (0x%x)", status);
     gl_state()->bind_draw_fbo(prev_draw);
     gl_state()->bind_read_fbo(prev_read);
     gl_state()->check("RenderTarget");

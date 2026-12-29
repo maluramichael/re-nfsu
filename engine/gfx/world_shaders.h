@@ -9,6 +9,7 @@
 #include "core/math.h"
 #include "gfx/car_lighting.h"
 #include "gfx/lamp_shadow.h"
+#include "gfx/offscreen_picture.h"
 #include "render/device.h"
 
 namespace nfsu {
@@ -23,14 +24,13 @@ struct SkinParams {
     std::array<const Mat4*, kBones> bones{};
 };
 
-// The programs, their parameter buffers, the 64 x 1 headlight ramp texture and the 320 x 240 reflection target.
+// The programs, their parameter buffers, the 64 x 1 headlight ramp texture and the target of the road reflection.
 // Pipelines are created on demand from the program, vertex stride and pass state.
 class WorldShaders {
 public:
     WorldShaders(render::Device* device, const std::array<uint32_t, 64>& ramp_texels);
 
     enum Program { World, Reflect, Headlight, HeadlightReflect, Bone, LampDepth, ProgramCount };
-    static constexpr int kReflectionWidth = 0x140, kReflectionHeight = 0xf0;  // of the original look
     // Up to this many placements share one parameter block and one instanced draw call (32 measured no faster). Keep
     // the array sizes in shaders/gl/world*.glsl in sync with this value.
     static constexpr uint32_t kInstanceChunk = 8;
@@ -68,15 +68,13 @@ public:
 
     const LampShadow* lamp_shadow() const { return lamp_shadow_.get(); }  // null: headlights without shadows
 
+    // Follows the size of the screen. Call it before Device::save_state (gfx/offscreen_picture.h).
     bool ensure_reflection_target(render::Device* device);
-    render::Texture* reflection_texture() const { return reflection_.get(); }
-    render::RenderTarget* reflection_target() const {
-        return reflection_target_.get();
-    }  // binding it sets the viewport
+    render::Texture* reflection_texture() const { return reflection_.texture(); }
+    render::RenderTarget* reflection_target() const { return reflection_.target(); }
 
 private:
     void make_headlight_programs();
-    void release_reflection_target();
     float* placement(Program p, uint32_t offset, uint32_t index);
 
     render::Device* device_ = nullptr;
@@ -94,11 +92,8 @@ private:
     std::array<Arena, ProgramCount> arenas_;
     std::unique_ptr<render::Texture> ramp_;
     std::unique_ptr<LampShadow> lamp_shadow_;
-    std::unique_ptr<render::Texture> reflection_;
-    std::unique_ptr<render::Texture> reflection_depth_;
-    std::unique_ptr<render::RenderTarget> reflection_target_;
+    gfx::OffscreenPicture reflection_;
     render::VertexLayout layout_world_, layout_car_, layout_skinned_;
     std::unordered_map<uint64_t, std::unique_ptr<render::Pipeline>> pipelines_;
-    bool reflection_failed_ = false;
 };
 }  // namespace nfsu

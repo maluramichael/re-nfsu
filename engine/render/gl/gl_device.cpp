@@ -182,7 +182,8 @@ public:
           width_(desc.width),
           height_(desc.height),
           serial_(next_device_serial()),
-          look_(desc.look) {
+          look_(desc.look),
+          reflections_(desc.reflections) {
         const GlApi& gl = state_->api();
         const char* version = reinterpret_cast<const char*>(gl.glGetString(GL_VERSION));
         const char* renderer = reinterpret_cast<const char*>(gl.glGetString(GL_RENDERER));
@@ -297,6 +298,7 @@ public:
     uint64_t serial() const override { return serial_; }
     Backend backend() const override { return Backend::OpenGl; }
     Look look() const override { return look_; }
+    Reflections reflections() const override { return reflections_; }
     uint32_t max_samples(Format) const override { return max_samples_; }
 
     bool read_back_buffer(std::vector<uint8_t>& bgra) override {
@@ -1336,6 +1338,7 @@ private:
 
     uint64_t serial_ = 0;
     Look look_ = Look::Original;
+    Reflections reflections_ = Reflections::Screen;
     uint32_t max_samples_ = 1;
     bool partial_alpha_ = false;  // GL_SAMPLE_ALPHA_TO_COVERAGE is on
     GLint max_anisotropy_ = 1;
@@ -1472,6 +1475,7 @@ public:
           width_(desc.width),
           height_(desc.height),
           look_(desc.look),
+          reflections_(desc.reflections),
           back_color_(std::make_unique<NullTexture>(back_buffer_desc(width_, height_))),
           back_target_(
               std::make_unique<NullRenderTarget>(std::max(1, width_), std::max(1, height_), back_color_.get())),
@@ -1487,6 +1491,7 @@ public:
     uint64_t serial() const override { return serial_; }
     Backend backend() const override { return Backend::OpenGl; }
     Look look() const override { return look_; }
+    Reflections reflections() const override { return reflections_; }
     uint32_t max_samples(Format) const override { return 1; }
     bool read_back_buffer(std::vector<uint8_t>&) override { return false; }
     bool save_screenshot(const std::string&) override { return false; }
@@ -1580,6 +1585,7 @@ private:
     uint64_t serial_ = 0;
     int width_, height_;
     Look look_;
+    Reflections reflections_;
     Viewport viewport_;
     std::unique_ptr<NullTexture> back_color_;
     std::unique_ptr<NullRenderTarget> back_target_;

@@ -6,7 +6,6 @@
 #include <stdexcept>
 
 #include "assets/solid.h"
-#include "core/log.h"
 #include "gfx/draw_helpers.h"
 #include "platform/os.h"
 #include "shaders/lampdepth_ps.h"
@@ -308,32 +307,9 @@ void WorldShaders::arena_upload(Program p) {
 }
 
 bool WorldShaders::ensure_reflection_target(render::Device* device) {
-    if (reflection_) return true;
-    if (reflection_failed_) return false;
-    const int scale = render::picture_scale(device->look());
-    const int width = kReflectionWidth * scale, height = kReflectionHeight * scale;
-    reflection_ = device->create_texture(render::target_desc(width, height, render::Format::BGRA8));
-    reflection_depth_ = device->create_texture(render::target_desc(width, height, render::Format::Depth24Stencil8));
-    if (!reflection_ || !reflection_depth_) {
-        log_line("Straßenspiegelung: Ziel %d x %d nicht anlegbar, zeichne ohne", width, height);
-        release_reflection_target();
-        reflection_failed_ = true;
-        return false;
-    }
-    reflection_target_ = device->create_render_target(reflection_.get(), 0, reflection_depth_.get());
-    if (!reflection_target_) {
-        log_line("Straßenspiegelung: Ziel %d x %d nicht anlegbar, zeichne ohne", width, height);
-        release_reflection_target();
-        reflection_failed_ = true;
-        return false;
-    }
-    return true;
-}
-
-void WorldShaders::release_reflection_target() {
-    reflection_target_.reset();
-    reflection_depth_.reset();
-    reflection_.reset();
+    const render::PictureSize screen = {device->width(), device->height()};
+    return reflection_.ensure(*device, render::road_reflection_size(device->look(), device->reflections(), screen),
+                              render::look_size(render::kRoadReflectionSize, device->look()), "Road reflection");
 }
 
 }  // namespace nfsu

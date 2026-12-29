@@ -266,14 +266,15 @@ NFSU_TEST(launcher_passes_display_and_intro_on_request) {
     s.set("borders", "black");
     s.set("renderer", "opengl");
     s.set("look", "enhanced");
+    s.set("reflections", "original");
     s.set("gamma", "console");
     s.set("skip_intro", "0");
     check(s.command_line() == "-data D:\\x", "kept in nfsu.ini: " + s.command_line());
     s.set("display_as_switches", "1");
     const nfsu::app::Options d = parse_command_line(s.command_line());
     check(d.window == "borderless" && d.res_width == 1600 && d.res_height == 900 && d.integer_scale == 0 &&
-              d.borders == "black" && d.renderer == "opengl" && d.look == "enhanced" && d.gamma == "console" &&
-              d.skip_intro == 0 && d.traffic == -1,
+              d.borders == "black" && d.renderer == "opengl" && d.look == "enhanced" && d.reflections == "original" &&
+              d.gamma == "console" && d.skip_intro == 0 && d.traffic == -1,
           "picture and intro as switches: " + s.command_line());
     s.set("skip_intro", "1");
     s.set("size", "0x0");

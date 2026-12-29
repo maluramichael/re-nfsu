@@ -48,7 +48,7 @@ Mean mean_of(const std::vector<uint8_t>& bgra, const Area& area) {
 }
 
 // Looks down the slope from about where the chase camera is.
-CityView view_down_the_slope() {
+CityView view_down_the_slope(int width, int height) {
     constexpr float kDegree = 3.14159265f / 180.0f;
     FreeCamera camera;
     camera.position = {-17.0f, 82.0f, 32.8f};
@@ -58,35 +58,46 @@ CityView view_down_the_slope() {
     view.eye = camera.position;
     view.forward = camera.forward();
     view.view = camera.view();
-    view.projection = game_projection(CameraView{}.fov, float(kWidth), float(kHeight), 0.5f, 3000.0f);
-    view.viewport_width = float(kWidth);
+    view.projection = game_projection(CameraView{}.fov, float(width), float(height), 0.5f, 3000.0f);
+    view.viewport_width = float(width);
     view.flags = player_view_flags(false);
     return view;
 }
 
-}  // namespace
+// The city on a device of its own, drawn at the size the device has.
+struct Slope {
+    Window window;
+    Device device;
+    TextureCache textures{device.get()};
+    City city;
 
-NFSU_TEST_DATA(road_puddle_1005) {
-    set_background_mode();
-    Window window("nfsu road_puddle", kWidth, kHeight);
-    Device device(window.handle(), window.width(), window.height());
-    TextureCache textures(device.get());
-    City city(device.get(), textures, game_dir, 1005);
+    Slope(const std::string& game, int width, int height, const DeviceOptions& options = {})
+        : window("nfsu road_puddle", width, height),
+          device(window.handle(), window.width(), window.height(), options),
+          city(device.get(), textures, game, 1005) {}
 
-    const auto picture = [&](int road_reflection) {
-        CityView view = view_down_the_slope();
+    std::vector<uint8_t> picture(int road_reflection) {
+        CityView view = view_down_the_slope(device.width(), device.height());
         view.options.road_reflection = road_reflection;
         std::vector<uint8_t> bgra;
         window.pump_messages();
         if (!device.begin_frame(City::clear_color())) return bgra;
         city.draw(device.get(), textures, view);
         device.end_frame();
-        if (!device.get()->read_back_buffer(bgra) || bgra.size() != size_t(kWidth) * kHeight * 4) bgra.clear();
+        if (!device.read_back_buffer(bgra) || bgra.size() != size_t(device.width()) * size_t(device.height()) * 4)
+            bgra.clear();
         return bgra;
-    };
-    const std::vector<uint8_t> dry = picture(0), wet = picture(2);
+    }
+};
+
+}  // namespace
+
+NFSU_TEST_DATA(road_puddle_1005) {
+    set_background_mode();
+    Slope slope(game_dir, kWidth, kHeight);
+    const std::vector<uint8_t> dry = slope.picture(0), wet = slope.picture(2);
     const char* dir = std::getenv("NFSU_SHOT_DIR");
-    if (dir && *dir) device.save_screenshot(path_join(dir, "road_puddle.bmp"));
+    if (dir && *dir) slope.device.save_screenshot(path_join(dir, "road_puddle.bmp"));
     check(!dry.empty() && !wet.empty(), "picture read back");
     if (dry.empty() || wet.empty()) return;
 
@@ -98,4 +109,34 @@ NFSU_TEST_DATA(road_puddle_1005) {
     check(sky < 12, "the sky is not mirrored, that part stays black: " + text(sky));
     check(kerb.red > 1.5f * kerb.green && kerb.red > 40,
           "the red kerb shows in it: " + text(kerb.red) + " red, " + text(kerb.green) + " green");
+}
+
+// A new size of the window makes the picture of the reflection again: afterwards everything looks as if the window had
+// always been that large.
+NFSU_TEST_DATA(road_reflection_after_a_new_size) {
+    set_background_mode();
+    constexpr int kLargeWidth = 2 * kWidth, kLargeHeight = 2 * kHeight;
+#ifdef _WIN32
+    const std::vector<render::Backend> backends = {render::Backend::Direct3D9, render::Backend::OpenGl};
+#else
+    const std::vector<render::Backend> backends = {render::Backend::OpenGl};
+#endif
+    for (const render::Backend backend : backends) {
+        DeviceOptions options;
+        options.backend = backend;
+        Slope resized(game_dir, kWidth, kHeight, options);
+        const std::vector<uint8_t> small = resized.picture(2);
+        resized.device.resize(kLargeWidth, kLargeHeight);
+        const std::vector<uint8_t> grown = resized.picture(2);
+        resized.device.resize(kWidth, kHeight);
+        check(!small.empty() && resized.picture(2) == small, "back at the old size: the same picture");
+
+        resized.device.resize(kLargeWidth, kLargeHeight);
+        check(!grown.empty() && resized.picture(2) == grown, "large again: the same picture");
+        const std::vector<uint8_t> fresh = Slope(game_dir, kLargeWidth, kLargeHeight, options).picture(2);
+        check(fresh == grown, "a window that was large from the start shows the same");
+        options.reflections = render::Reflections::Original;
+        check(Slope(game_dir, kLargeWidth, kLargeHeight, options).picture(2) != grown,
+              "the original size of the reflection looks different");
+    }
 }
