@@ -81,6 +81,7 @@ std::vector<uint8_t> encode_register(uint32_t nonce, const SessionInfo& info) {
     w.u8(info.mode);
     w.u32(info.game_version);
     w.text(info.name);
+    if (info.running) w.u8(1);  // appended, so the waiting room is the packet of 0.6.0
     return w.take();
 }
 
@@ -91,6 +92,7 @@ bool decode_register(ByteReader& reader, SessionInfo* info) {
     info->mode = reader.u8();
     info->game_version = reader.u32();
     info->name = reader.text();
+    info->running = reader.ok() && reader.remaining() > 0 && reader.u8() != 0;
     return reader.ok();
 }
 
@@ -100,6 +102,7 @@ std::vector<uint8_t> encode_registered(uint32_t nonce, const RegisteredMsg& msg)
     w.u16(msg.refresh_seconds);
     w.u32(msg.seen_ip);
     w.u16(msg.seen_port);
+    if (msg.hides_running) w.u8(1);  // appended, 0.6.0 does not read so far
     return w.take();
 }
 
@@ -108,6 +111,7 @@ bool decode_registered(ByteReader& reader, RegisteredMsg* msg) {
     msg->refresh_seconds = reader.u16();
     msg->seen_ip = reader.u32();
     msg->seen_port = reader.u16();
+    msg->hides_running = reader.ok() && reader.remaining() > 0 && reader.u8() != 0;
     return reader.ok();
 }
 

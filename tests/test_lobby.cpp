@@ -270,6 +270,38 @@ NFSU_TEST(lobby_describes_hosts_without_addresses) {
     check(find("mode") && find("mode")->number == 3 && find("players") && find("players")->number == 2 &&
               find("max_players") && find("max_players")->number == 6,
           "Rennart und Spielerzahl als Zahl");
-    check(fields.size() == 4 && !find("ip") && !find("port") && !find("key"),
+    check(find("running") && find("running")->number == 0, "waiting");
+    check(fields.size() == 5 && !find("ip") && !find("port") && !find("key"),
           "keine Adresse, kein Port und kein Schlüssel in /hosts");
+}
+
+// The packets of 0.6.0, byte for byte: an old host at this server, and the waiting room of a new host at an old one.
+NFSU_TEST(lobby_packets_of_0_6_0) {
+    const std::vector<uint8_t> old_register = {'N', 'F', 'L', 'B', 1, 0,   1,   0,   9,  0, 0, 0,  // header
+                                               1,   0,   0,   0,   0, 0,   0,   0,                 // key
+                                               1,   4,   2,                                 // players, maximum, mode
+                                               7,   0,   0,   0,   4, 'B', 'o', 's', 's'};  // game version, name
+    check(encode_register(9, make_info(1, "Boss")) == old_register, "the waiting room is the old packet");
+
+    Lobby lobby;
+    const NetAddress host{kHostIp, 26190};
+    check(lobby.send(host, old_register).size() == 1 && lobby.registry.sessions().size() == 1 &&
+              !lobby.registry.sessions()[0].info.running,
+          "an old host is listed as waiting");
+    check(list_page(lobby, 0).entries.size() == 1, "players see it");
+
+    SessionInfo running = make_info(1, "Boss");
+    running.running = true;
+    const std::vector<uint8_t> packet = encode_register(10, running);
+    check(packet.size() == old_register.size() + 1 && packet.back() == 1, "a running race is one byte more");
+    lobby.send(host, packet);
+    check(lobby.registry.sessions().size() == 1 && list_page(lobby, 0).entries.empty(), "and no player sees it");
+
+    // Registered of 0.6.0 ends after the port: read as a server that would list running games.
+    RegisteredMsg msg;
+    msg.hides_running = true;
+    const std::vector<uint8_t> answer = encode_registered(1, RegisteredMsg());
+    check(answer.size() == kLobbyHeaderSize + 12, "Registered of 0.6.0");
+    ByteReader body(answer.data() + kLobbyHeaderSize, answer.size() - kLobbyHeaderSize);
+    check(decode_registered(body, &msg) && !msg.hides_running, "without the flag");
 }

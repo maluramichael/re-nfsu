@@ -39,6 +39,7 @@ public:
     std::optional<JoinAnswer> take_join_answer();
 
     // Host: shows the game in the list until withdraw(). Call it again when something has changed.
+    // A running game is withdrawn instead, if the server would list it to players.
     void offer(net::SessionInfo game);
     void withdraw();
     bool listed() const { return listed_id_.has_value(); }
@@ -92,6 +93,7 @@ private:
     std::optional<net::SessionInfo> game_;
     std::optional<Question> report_question_;
     std::optional<uint32_t> listed_id_;
+    bool server_hides_running_ = false;
     double next_report_ = 0;
     std::vector<Introduced> introduced_;
 };

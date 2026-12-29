@@ -83,6 +83,7 @@ private:
     netrace::RaceTable table_;
     size_t players_logged_ = 0;
     size_t players_in_lobby_ = 0;  // as the server knows it, 0: not shown
+    bool running_in_lobby_ = false;
 };
 
 // Shows nothing but the title of the window, until the host announces the race.

@@ -160,3 +160,62 @@ NFSU_TEST(lobby_client_forged_packets) {
     w.run(0.2);
     check(w.player.passed.size() == 1 && w.player.passed[0].data == game_packet, "game packets go on to the session");
 }
+
+NFSU_TEST(lobby_client_running_race) {
+    World w;
+    net::SessionInfo game = some_game("Boss");
+    w.host.lobby.offer(game);
+    w.player.lobby.browse(true);
+    w.run(2);
+    const auto hosts = [&] { return w.registry.sessions().size(); };
+    check(w.player.lobby.games().size() == 1 && hosts() == 1 && !w.registry.sessions()[0].info.running,
+          "the waiting room is listed");
+
+    game.running = true;
+    game.players = 2;
+    w.host.lobby.offer(game);
+    w.run(5);
+    check(hosts() == 1 && w.registry.sessions()[0].info.running && w.registry.sessions()[0].info.players == 2,
+          "the server knows that the race runs, and how many drive");
+    check(w.player.lobby.games().empty(), "players do not see it");
+    w.run(60);
+    check(hosts() == 1, "the host stays registered during a long race");
+    w.host.lobby.withdraw();
+    w.run(1);
+    check(hosts() == 0, "gone after the end");
+
+    w.host.lobby.offer(game);
+    w.run(2);
+    check(hosts() == 1, "a second race");
+    for (int i = 0; i < 40; ++i) w.network.now += 1, w.registry.expire(w.network.now);
+    check(hosts() == 0, "gone after a lost host");
+}
+
+// A server up to 0.6.0 answers Registered without the flag and would list a running game as open.
+NFSU_TEST(lobby_client_old_server) {
+    World w;
+    net::SessionInfo game = some_game("Boss");
+    w.host.lobby.offer(game);
+    w.host.update(0);
+    std::optional<net::Datagram> request = w.server.receive();
+    check(request.has_value(), "the host registers");
+    if (!request) return;
+    net::ByteReader reader(request->data.data(), request->data.size());
+    net::LobbyHeader header;
+    check(net::read_lobby_header(reader, &header), "with a readable request");
+    net::RegisteredMsg old_answer;
+    old_answer.id = 1;
+    w.server.send(kHostAddress, net::encode_registered(header.nonce, old_answer));
+    w.host.update(0.1);
+    check(w.host.lobby.listed(), "the old server lists the waiting room");
+    while (w.server.receive()) {
+    }
+    game.running = true;
+    w.host.lobby.offer(game);
+    w.host.update(0.2);
+    request = w.server.receive();
+    check(request && net::LobbyMsg(request->data[6]) == net::LobbyMsg::Unregister && !w.host.lobby.listed(),
+          "at the start the host leaves the old server");
+    w.host.update(30);
+    check(!w.server.receive(), "and stays away");
+}

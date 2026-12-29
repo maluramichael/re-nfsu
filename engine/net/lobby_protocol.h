@@ -50,6 +50,8 @@ struct SessionInfo {
     uint8_t mode = 0;  // Rennart (game::RaceMode als Zahl)
     uint32_t game_version = 0;
     std::string name;
+    // The race has begun: the server shows the game in /hosts, but not to players.
+    bool running = false;
 };
 
 struct RegisteredMsg {
@@ -57,6 +59,8 @@ struct RegisteredMsg {
     uint16_t refresh_seconds = 10;
     uint32_t seen_ip = 0;  // Adresse des Hosts, wie der Server sie sieht (hinter NAT die öffentliche)
     uint16_t seen_port = 0;
+    // The server keeps running games from players. Servers up to 0.6.0 would list them as open.
+    bool hides_running = false;
 };
 
 struct ListingEntry {

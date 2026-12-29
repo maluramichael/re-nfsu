@@ -235,8 +235,8 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 
 | Type | Message | Direction | Content |
 |---|---|---|---|
-| 1 | Register | host to server | u64 key (random per session), u8 players, u8 maximum, u8 race mode, u32 game version, name (length byte) |
-| 2 | Registered | server to host | u32 id, u16 interval in seconds, u32 and u16: address as the server sees it |
+| 1 | Register | host to server | u64 key (random per session), u8 players, u8 maximum, u8 race mode, u32 game version, name (length byte), during a race one more byte 1 |
+| 2 | Registered | server to host | u32 id, u16 interval in seconds, u32 and u16: address as the server sees it, one byte 1 if the server hides running races |
 | 3 | Unregister | host to server | u64 key |
 | 4 | List | player to server | u16 page, padded to 128 bytes |
 | 5 | Listing | server to player | u16 page, pages, total, u8 count, per entry id, address, players, race mode, game version, age, name |
@@ -246,6 +246,8 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 | 9 | Refused | server to sender | u8 reason (full, too many per address, version, refused) |
 
 A host registers again every interval (10 s). After 30 s without a sign of life the session leaves the list. Only who knows the key and comes from the same IP may change or remove a session. A page has at most 8 entries.
+
+**Running races:** the host stays registered from the waiting room until the result is final or it leaves, with the current number of players. A running race is in `/hosts` (`"running":1`) but in no Listing, so nobody can join it; `total` of the Listing still counts it. Both additions are appended bytes, so the version stays 1. A host of 0.6.0 sends no byte and counts as waiting. A server of 0.6.0 sends none either: then the host unregisters at the start, as 0.6.0 did.
 
 ## Protection of the lobby
 
@@ -275,7 +277,7 @@ Environment variables or command line (the command line wins, `nfsu-lobby -help`
 - Image after the template of the game master server (playbook section 40): Alpine (musl) builds static and stripped, the runtime image is the empty base image `game-master-base:1` (`ARG BASE`; without that image `--build-arg BASE=scratch`) plus exactly one file. User 65534; the server's `compose.yaml` limits file system, rights, memory (64 MB), CPU and processes.
 - The service `nfsu-lobby` (UDP 26191) is in the shared `compose.yaml` of the game master server (repo `re/game-master-server`, there `games/re-nfsu/game.env` and `deploy.sh`). This repo only delivers source and Dockerfile, the server builds the image itself.
 - Without Docker on Linux: `make -C lobby_server`, then `./lobby_server/nfsu-lobby`.
-- HTTP port (optional): `NFSU_LOBBY_HTTP=8080` (or `-http [ip:]port`) opens a small TCP port for the server's Compose network only, not to be published: `GET /health` (JSON), `GET /metrics` (Prometheus text, names `gm_lobby_*`), `GET /hosts` (the list without addresses). `LobbyProtocol::describe` (`engine/net/lobby.cpp`) decides which fields a host shows in `/hosts`: name, race mode, players, maximum; never address, port or key (test `lobby_describes_hosts_without_addresses`).
+- HTTP port (optional): `NFSU_LOBBY_HTTP=8080` (or `-http [ip:]port`) opens a small TCP port for the server's Compose network only, not to be published: `GET /health` (JSON), `GET /metrics` (Prometheus text, names `gm_lobby_*`), `GET /hosts` (the list without addresses). `LobbyProtocol::describe` (`engine/net/lobby.cpp`) decides which fields a host shows in `/hosts`: name, race mode, players, maximum, running; never address, port or key (test `lobby_describes_hosts_without_addresses`).
 - Check a running server: `uv run --no-project python -I lobby_server/probe.py <host> [port]` (registers a session, reads the list, asks for an introduction, unregisters).
 
 No credentials in the repository.

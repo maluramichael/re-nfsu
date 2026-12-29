@@ -33,7 +33,10 @@ public:
         std::vector<net::Datagram> out;
         while (const std::optional<net::Datagram> packet = socket_.receive()) registry_.handle(*packet, now, &out);
         for (const net::Datagram& answer : out) socket_.send(answer.addr, answer.data);
+        for (const net::LobbySession& s : registry_.sessions()) (s.info.running ? saw_running : saw_waiting) = true;
     }
+    bool empty() const { return registry_.sessions().empty(); }
+    bool saw_waiting = false, saw_running = false;
 
 private:
     UdpSocket socket_{{0x7f000001, 0}};
@@ -94,6 +97,10 @@ NFSU_TEST_DATA(online_play_lobby_race) {
         second = b.logged("Net race: result: ");
         first_points = a.logged("Online reputation: ");
         second_points = b.logged("Online reputation: ");
+        check(lobby.saw_waiting && lobby.saw_running, "the lobby has seen the waiting room and the running race");
+        // Both programs still run: the host withdraws with the result, not only when it quits.
+        for (const auto end = Clock::now() + std::chrono::seconds(5); !lobby.empty() && Clock::now() < end;) serve();
+        check(lobby.empty(), "the game is gone when the race is over");
     }
     std::printf("     host:   %s; %s\n     player: %s; %s\n", first.c_str(), first_points.c_str(), second.c_str(),
                 second_points.c_str());

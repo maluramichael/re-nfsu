@@ -170,10 +170,12 @@ void NetPlay::change_plan(const netrace::RacePlan& plan) {
 
 void NetPlay::show_in_lobby() {
     if (!setup_.lobby) return;
-    const size_t players = game_.plan() ? 0 : game_.player_count();
-    if (players == players_in_lobby_) return;
+    const bool running = game_.plan().has_value();
+    const size_t players = table_.complete ? 0 : game_.player_count();
+    if (players == players_in_lobby_ && running == running_in_lobby_) return;
     players_in_lobby_ = players;
-    if (players == 0) {  // the race has begun
+    running_in_lobby_ = running;
+    if (players == 0) {  // the race is over
         line_->lobby().withdraw();
         return;
     }
@@ -183,6 +185,7 @@ void NetPlay::show_in_lobby() {
     info.mode = setup_.mode;
     info.game_version = net_game_version();
     info.name = setup_.name;
+    info.running = running;
     line_->lobby().offer(info);
 }
 

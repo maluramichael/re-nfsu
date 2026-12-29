@@ -44,6 +44,7 @@ std::vector<uint8_t> LobbyProtocol::registered(uint32_t nonce, uint32_t id, uint
     m.refresh_seconds = refresh;
     m.seen_ip = seen.ip;
     m.seen_port = seen.port;
+    m.hides_running = true;
     return encode_registered(nonce, m);
 }
 
@@ -68,8 +69,11 @@ std::vector<uint8_t> LobbyProtocol::listing(uint32_t nonce, uint16_t page, uint1
     msg.page = page;
     msg.pages = pages;
     msg.total = total;
+    // ponytail: total and pages still count running games, no client reads total. A filter in anvil's Registry if one
+    // does.
     for (const auto& l : entries) {
         const LobbySession& s = *l.session;
+        if (s.info.running) continue;
         ListingEntry e;
         e.id = s.id;
         e.ip = s.host.ip;
@@ -108,6 +112,7 @@ void LobbyProtocol::describe(const Info& info, std::vector<re::lobby::HostField>
     out->push_back(re::lobby::HostField::Number("mode", info.mode));
     out->push_back(re::lobby::HostField::Number("players", info.players));
     out->push_back(re::lobby::HostField::Number("max_players", info.max_players));
+    out->push_back(re::lobby::HostField::Number("running", info.running ? 1 : 0));
 }
 
 bool LobbyProtocol::health_reply(const uint8_t* data, size_t n, uint32_t nonce) {

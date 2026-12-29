@@ -52,8 +52,10 @@ std::optional<LobbyClient::JoinAnswer> LobbyClient::take_join_answer() {
 }
 
 void LobbyClient::offer(net::SessionInfo game) {
+    if (game.running && !server_hides_running_) return withdraw();
     game.key = game_ ? game_->key : net::random_token();
     game_ = std::move(game);
+    report_question_.reset();  // the answer to the old state would put the new one off
     next_report_ = 0;
 }
 
@@ -145,6 +147,7 @@ void LobbyClient::handle(const net::Datagram& packet) {
             answered();
             report_question_.reset();
             listed_id_ = msg.id;
+            server_hides_running_ = msg.hides_running;
             next_report_ = now_ + std::clamp(double(msg.refresh_seconds), kMinRefresh, kMaxRefresh);
             break;
         }
