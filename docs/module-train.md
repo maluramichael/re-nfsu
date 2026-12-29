@@ -61,7 +61,7 @@ Ours have rules of their own (`game/drag_path`, `DragRace::best_way`):
 - A lane the train will close costs more from here on, so a car leaves it early.
 - Who still meets the train on the best way stops before it and starts again when the road is free. Who is too near to stop stays on the gas.
 
-With 33 grids of different cars, one car of 132 was hit. The autopilot takes a copy of the train along on its test drives (`autopilot/drag_planner`).
+The train is announced only about 95 m before the crossing. A stock Golf needs 115 m to stop from 50 m/s, so slow cars with weak brakes can still be hit: 48 of 360 in 126 races with stock cars, more often with two cars (31 of 144) than with four (17 of 216). The autopilot takes a copy of the train along on its test drives (`autopilot/drag_planner`).
 
 ## Contact
 

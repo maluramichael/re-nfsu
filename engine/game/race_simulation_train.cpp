@@ -5,12 +5,12 @@
 
 namespace nfsu {
 
-void RaceSimulation::step_train(bool running) {
-    for (size_t p = 0; running && p < humans_; ++p) train_->watch(*racers_[p].vehicle);
-    train_->step(step_);
+void RaceSimulation::step_train(Train& train, bool running) {
+    for (size_t p = 0; running && p < humans_; ++p) train.watch(*racers_[p].vehicle);
+    train.step(step_);
     for (size_t i = 0; i < racers_.size(); ++i) {
         if (out_of_race(i)) continue;
-        const float hit = train_->collide(*racers_[i].vehicle);
+        const float hit = train.collide(*racers_[i].vehicle);
         if (hit <= 0) continue;
         if (drag_ && running && can_crash(i)) drag_->impact(i, hit, CrashInto::Train);
         if (!human(i)) continue;

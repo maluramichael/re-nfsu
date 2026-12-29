@@ -514,7 +514,7 @@ void RaceSimulation::physics_step(bool running) {
                 }
             }
     if (traffic_) step_traffic(running);
-    if (train_) step_train(running);
+    if (train_) step_train(*train_, running);
     step_props();
     collect_body_contacts();
     clock_ += step;

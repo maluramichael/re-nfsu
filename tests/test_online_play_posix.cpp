@@ -71,8 +71,9 @@ NFSU_TEST_DATA(online_play_lobby_race) {
     const Folder folder("nfsu_online_play");
     LocalLobby lobby;
     const std::string port = std::to_string(20000 + getpid() % 20000);
-    // A drag race: Create Game, third mode, down to Start Game. The first tries come too early and say so.
-    const std::string create = std::string(kOnline) + "accept,down,down,accept,down," + times(60, "accept");
+    // A drag race: Create Game, third mode, the second track (the train of the first one can total a car), down to
+    // Start Game. The first tries come too early and say so.
+    const std::string create = std::string(kOnline) + "accept,down,down,accept,right,down," + times(60, "accept");
     // The player starts once the host has its game, and only gives the list a moment.
     const std::string join = std::string(kOnline) + "down,accept,wait,accept";
     const auto career = [&](const char* name) { return (folder.path / name).string(); };

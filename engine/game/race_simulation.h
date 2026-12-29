@@ -226,7 +226,7 @@ private:
     std::vector<TrafficRacer> racer_view() const;
     void step_traffic(bool running);
     std::optional<Train> train_;  // race_simulation_train.cpp, after race_: holds a reference to the route
-    void step_train(bool running);
+    void step_train(Train& train, bool running);
     std::unique_ptr<StreetProps> props_;  // after collision_: holds a reference
     void step_props();                    // race_simulation_props.cpp
     // Rücksetzung eines hängenden Autos auf den Routenknoten bei ahead Metern voraus.

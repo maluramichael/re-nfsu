@@ -25,7 +25,7 @@ NFSU_TEST_DATA(net_race_two_programs) {
                                              quit,    "-net-line", "100,2",       "-res",  "640x480"};
     std::vector<std::string> host = common, player = common;
     host.insert(host.end(), {"-net-host", "2", "-net-port", port, "-net-name", "Boss", "-event", "drag", "-track",
-                             "1201", "-car", "RX7", "-tune", "1"});
+                             "1202", "-car", "RX7", "-tune", "1"});
     player.insert(player.end(), {"-net-join", "127.0.0.1:" + port, "-net-name", "Guest", "-car", "CIVIC"});
     std::string first, second;
     {
