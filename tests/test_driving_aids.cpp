@@ -12,6 +12,7 @@
 #include "game/race_simulation.h"
 #include "physics/car_info.h"
 #include "physics/ground.h"
+#include "physics/track_collision.h"
 #include "physics/vehicle.h"
 
 using namespace nfsu;
@@ -51,14 +52,15 @@ Vehicle rolling(const CarInfo& info, const GroundSource& ground, float speed, St
     return v;
 }
 
-// Largest slide angle in a bend at 35 m/s, with full throttle or with a short pull at the handbrake.
+// Largest slide angle in a bend at 35 m/s, with full throttle or with a short pull at the handbrake. The pull is
+// looked at for one second: after that the car turns all the way round and the two settings tell nothing apart.
 float slide_in_bend(Vehicle v, Handbrake lever) {
     const bool handbrake = lever == Handbrake::Pulled;
     VehicleControls c;
     c.steer = 1;
     c.throttle = handbrake ? 0.0f : 1.0f;
     float largest = 0;
-    for (int i = 0; i < 150; ++i) {
+    for (int i = 0; i < (handbrake ? 60 : 150); ++i) {
         c.handbrake = handbrake && i >= 20 && i < 40 ? 1.0f : 0.0f;
         v.step(c, kDt);
         largest = std::fmax(largest, std::fabs(v.slip_angle()));
@@ -83,7 +85,61 @@ Vehicle drag_car(const CarInfo& info, const GroundSource& ground, VehicleControl
     return v;
 }
 
+float pitch_degrees(const Vehicle& v) {
+    return std::asin(v.forward().z) * 57.29578f;
+}
+
+// Lowest nose angle while the car backs up the slope of track 1005, steering to stay beside its middle.
+float lowest_nose_on_slope(Vehicle& v, const TrackCollision& collision, float beside) {
+    const Vec3 bottom = {-25, 46, 28.9f}, top = {-3, 99, 35.6f};
+    const Vec3 dir = normalize({top.x - bottom.x, top.y - bottom.y, 0});
+    const Vec3 start = bottom + Vec3{-dir.y, dir.x, 0} * beside;
+    float z = start.z;
+    collision.ground_height_at(start.x, start.y, z);
+    v.reset({start.x, start.y, z}, std::atan2(-dir.y, -dir.x));
+    float lowest = 0;
+    for (int i = 0; i < 1800 && dot(v.position() - bottom, dir) < 55; ++i) {
+        const float along = dot(v.position() - bottom, dir);
+        const Vec3 to = bottom + Vec3{-dir.y, dir.x, 0} * beside + dir * (along + 8) - v.position();
+        VehicleControls c;
+        c.brake = v.speed() < 2.2f ? 1.0f : 0.0f;  // the key tapped, as a player does at walking pace
+        c.steer = std::fmax(-1.0f, std::fmin(1.0f, dot(to, v.left()) / std::sqrt(to.x * to.x + to.y * to.y) * 3));
+        v.step(c, kDt);
+        lowest = std::fmin(lowest, pitch_degrees(v));
+    }
+    return lowest;
+}
+
 }  // namespace
+
+// NFS-7120: the steering aid 0x42a860 turned a car that backs up onto its nose.
+NFSU_TEST_DATA(reversing_with_the_wheel_turned_keeps_the_car_down) {
+    const Fpu24 fpu;
+    const FlatGround flat;
+    const TrackCollision slope = TrackCollision::load(ChunkFile::load(path_join(game_dir, "Tracks/TRACKB1005.lzc")));
+    for (const bool player : {true, false}) {
+        for (const char* name : kCars) {
+            const std::string who = std::string(name) + (player ? ", player: " : ", opponent: ");
+            Vehicle v(car(game_dir, name), flat);
+            v.set_human_driver(player);
+            v.reset({0, 0, 0}, 0);
+            float lowest = 0;
+            for (int i = 0; i < 600; ++i) {
+                VehicleControls c;
+                c.brake = 1;
+                c.steer = i < 90 ? 0.0f : 0.5f;
+                v.step(c, kDt);
+                lowest = std::fmin(lowest, pitch_degrees(v));
+            }
+            check(lowest > -6, who + "flat ground, lowest nose " + std::to_string(lowest) + " degrees");
+            Vehicle up(car(game_dir, name), slope);
+            up.set_human_driver(player);
+            const float nose = lowest_nose_on_slope(up, slope, 4);
+            // The road itself points the nose down by up to 12 degrees.
+            check(nose > -18, who + "slope of track 1005, lowest nose " + std::to_string(nose) + " degrees");
+        }
+    }
+}
 
 NFSU_TEST_DATA(stability_control_off_drives_freer) {
     const FlatGround ground;

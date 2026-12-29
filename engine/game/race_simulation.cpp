@@ -148,13 +148,13 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         const bool rebuild = tuned || setup.mode == DriveMode::Drift;
         r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
         r.vehicle->set_mode(setup.mode, setup.difficulty);
-        r.vehicle->set_human_driver(human);
+        const bool computer_drives = !human || (local && setup.autodrive);
+        r.vehicle->set_human_driver(!computer_drives);
         if (!human && rating < 0) r.vehicle->set_performance_class(racers_[0].vehicle->performance_class());
         if (local) r.vehicle->set_stability_control(setup.stability_control);
         r.vehicle->reset(grid[k].position, grid[k].heading);
         // Entwicklerschalter Über-Auto: nur das Spielerauto.
         if (k == 0) r.vehicle->set_boost(setup.over_car.power, setup.over_car.grip);
-        const bool computer_drives = !human || (local && setup.autodrive);
         if (drag_) drag_->add(*r.vehicle, computer_drives, r.skill);  // statt AiDriver
         const bool line_pilot = k == 0 && setup.autodrive && setup.time_trial && info_.open;
         if (line_pilot) {
