@@ -14,6 +14,8 @@
 
 namespace nfsu {
 
+constexpr int kDragPlaces = 4;
+
 struct RaceSetup {
     int track_id = 1001;
     int laps = 2;
@@ -64,9 +66,16 @@ struct RaceSetup {
     StreetPropsMode street_props = StreetPropsMode::Original;  // nfsu.ini street_props
     // Race between games (engine/netrace): the other players take the place of opponent_cars and nobody else drives.
     std::vector<RemoteEntry> remotes;
-    int start = 0;          // as RemoteEntry::start, for the player of this game
-    double time_limit = 0;  // Zeitfahrt: Limit in s (EventDesc +0x1c), für den Zeitbonus der Style-Punkte
+    int start = 0;                        // as RemoteEntry::start, for the player of this game
+    std::optional<float> countdown_step;  // s per digit, from the start scene; unset: as in RaceConfig
+    double time_limit = 0;                // Zeitfahrt: Limit in s (EventDesc +0x1c), für den Zeitbonus der Style-Punkte
 };
+
+// The cars on the track by racer, those of the players at this screen first.
+std::vector<std::string> race_cars(const RaceSetup& setup);
+
+// By racer the place on the grid, 0 = first. Drag races always have four places, whatever the number of cars.
+std::vector<int> grid_slots(const RaceSetup& setup, int racers);
 
 // What the options screen says (0x4b49e0 to 0x4b59b0). Laps count in circuit and drift, the other modes and the stages
 // of a series have their own.

@@ -1,28 +1,7 @@
 // The part of the RaceSimulation for races between games: cars that drive in another game (game/remote_car.h).
-#include <algorithm>
-
 #include "game/race_simulation.h"
 
 namespace nfsu {
-
-// Every game has its own player as racer 0, so the grid goes by the number of the player. In drag races the numbers
-// are dealt to the four places like the cars of a race without a net (0x4b4610), with the seed of the host.
-std::vector<StartPose> RaceSimulation::grid_between_games(const std::vector<StartPose>& marks, const RaceSetup& setup) {
-    std::vector<int> starts = {setup.start};
-    for (const RemoteEntry& e : setup.remotes) starts.push_back(e.start);
-    std::vector<int> places(starts.size());
-    for (size_t i = 0; i < places.size(); ++i)  // gaps in the numbers do not count
-        places[i] =
-            static_cast<int>(std::count_if(starts.begin(), starts.end(), [&](int other) { return other < starts[i]; }));
-    if (setup.mode == DriveMode::Drag) {
-        const std::vector<int> slots = DragRace::grid_slots(static_cast<int>(starts.size()), false, setup.seed);
-        for (int& p : places) p = slots[static_cast<size_t>(p)];
-    }
-    std::vector<StartPose> grid;
-    grid.reserve(places.size());
-    for (const int p : places) grid.push_back(marks.at(static_cast<size_t>(p)));
-    return grid;
-}
 
 RemoteState RaceSimulation::own_state() const {
     const SimRacer& me = racers_[0];

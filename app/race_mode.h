@@ -11,6 +11,7 @@
 // Bildreihenfolge wie RenderFrame 0x40a580 / RenderFrameMain 0x409580, siehe draw().
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -100,12 +101,14 @@ private:
     void cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const;
     void draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(GfxDevice* d3d);
-    // The people at the start and the finish line, race_crowd.cpp.
-    void load_start_crowd(bool with_scene);
+    // The people at the start and the finish line, race_crowd.cpp. Those at the start are loaded before the
+    // simulation: their scene says how long the countdown is.
+    std::optional<Crowd::Parts> load_start_people(const RaceSetup& setup) const;
+    void place_start_crowd(Crowd::Parts people, const RaceSetup& setup, bool with_scene);
     void update_crowd();
     std::optional<TrackMarker> line_on_ground(const char* name) const;
     std::string ingameb_path() const;
-    Crowd::Parts read_scene(const ChunkFile& ingameb, int scene) const;
+    Crowd::Parts read_scene(const TrackInfo& track, const ChunkFile& ingameb, int scene) const;
     // The scene before the countdown, race_start_scene.cpp. While it runs the simulation stands still and stand-ins
     // of the cars drive, so the race after it is the same with and without the scene.
     void begin_start_scene(const Crowd::Parts& parts, const Mat4& place, const std::vector<int>& positions);

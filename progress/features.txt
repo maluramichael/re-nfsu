@@ -20,6 +20,7 @@ Graphics | Smokeable street props: knock over, fly and come back | street_props_
 Graphics | Street lamps light the cars | light_tree_query,light_tree_cars_1001
 Graphics | Moving spectators | crowd_bones_move,crowd_skeletons,crowd_all_start_scenes,crowd_start_scene_choice
 Graphics | Start scene: camera and rolling cars | start_scene_clip_packing,start_scene_all_cameras,start_scene_cars_reach_the_grid,start_scene_leaves_the_race_alone
+Race | Countdown as long as the start scene says | start_scene_countdown_step,start_scene_countdown_of_the_files,start_scene_countdown_of_the_race,start_scene_places_known_before_the_race
 # NFS-6438
 Graphics | Brake discs, hood and spoiler paint, door lines of body kits | car_brake_mount,car_brake_discs,car_door_line_of_body_kits,car_hood_spoiler_layer_has_no_data
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect

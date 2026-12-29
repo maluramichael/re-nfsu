@@ -38,7 +38,7 @@ void RaceSession::begin_end_scene() {
             load_race_scene_lists(ingameb), {track_id_, sim_->racer_count(), players_, me.finish_place}, seed_);
         if (!id) return;
         const Mat4 place = end_scene_place(line->position, line->heading());
-        Crowd::Parts parts = read_scene(ingameb, *id);
+        Crowd::Parts parts = read_scene(sim_->track_info(), ingameb, *id);
         scene_ = ScenePlayback::create(parts, place, sim_->collision());
         if (!scene_) return;
         crowd_ = std::make_unique<Crowd>(std::move(parts), place);

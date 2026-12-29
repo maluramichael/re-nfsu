@@ -173,9 +173,7 @@ private:
         return i != 0 && (race_->racer(i).knocked_out || race_->racer(i).retired == kDisconnected);
     }
     bool can_crash(size_t i) const { return !race_->racer(i).finished && !racers_[i].remote; }
-    static std::vector<StartPose> grid_between_games(const std::vector<StartPose>& marks,
-                                                     const RaceSetup& setup);  // by racer
-    bool human(size_t i) const { return i < humans_; }                         // at this screen
+    bool human(size_t i) const { return i < humans_; }  // at this screen
 
     TrackInfo info_;
     TrackData track_;

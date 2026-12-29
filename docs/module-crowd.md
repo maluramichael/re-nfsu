@@ -28,6 +28,8 @@ The people are no scenery: no slot of a city section names a `CROWD_*` or `FLAG_
 
 The crowd plays from frame 0 when the scene is shown, otherwise from the frame of +0x6c. The flag girl drops her arms when the race starts. The choice uses the seed of the race but no random number of the simulation, so races stay the same bit for bit.
 
+**Countdown** (0x47ef00): it lasts (+0x68 - +0x6c) / 30 s, a third per digit. That is 1.7 s (2331 and 2332, alone on the grid) to 5.1 s (2305). Scene 2338, whose countdown starts with frame 0, gives 2.5 s. Races between games, with `-autodrive` or `-autopilot`, and hidden or repeatable runs take 0.9 s per digit, so they stay the same. In hidden runs `-start-scene on` brings the length of the scene. The scene is therefore chosen before the simulation is set up (`RaceSetup::countdown_step`).
+
 ## Camera and cars
 
 Both hang on bone 1 of the skeleton `ROOT`. Its matrix times the place of the scene gives the matrix in the world.
@@ -101,7 +103,6 @@ Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bi
 
 ## Open
 
-- The length of the countdown. In the original it is (+0x68 - +0x6c) / 30 s, so 2.4 to 4.2 s depending on the scene, a third per digit (0x47ef00). Here every digit takes 0.9 s, because races would change with it.
 - A player alone gets scene 2322 instead of 2326 after the race if the word at 0x777cd0 is 1 (0x47bf1c). What it means is not known, here it is always 2326.
 - After the race the engines are silent, the original was not checked for it.
 - Whether the original adds the height of the ground for each figure: the flag +0x71 of 0x579c00 is 0 in the constructor, so the height of the line counts for all.

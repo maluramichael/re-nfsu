@@ -23,8 +23,13 @@ struct RaceScene {
     int id = 0;
     bool after_race = false;      // +0x60: plays at the finish line until the player leaves
     int frames = 0;               // +0x64, 0 after a race
+    int race_frame = 0;           // +0x68: the race is on
     int countdown_frame = 0;      // +0x6c: the countdown starts here, 0 after a race
     std::vector<CameraCut> cuts;  // one after the other, together up to the countdown
+
+    // Seconds per digit of the countdown, a third of the way to race_frame (0x47ef00). Nothing if the head has no
+    // such time, as the scenes at the end of a race.
+    std::optional<float> countdown_step() const;
 };
 
 // Nothing if the block holds no scene.

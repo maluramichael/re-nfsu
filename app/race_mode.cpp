@@ -114,6 +114,11 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     if (!ctx.net) setup.seed = repeatable ? uint32_t(track_id_) : GetCurrentProcessId() * 31u + ++races;
     if (setup.mode == DriveMode::Drag)
         for (View& v : views_) v.input.set_automatic(false);  // im Drag immer Handschaltung (0x4b56ac)
+    std::optional<Crowd::Parts> people = load_start_people(setup);
+    // Computer drivers, races between games and hidden or repeatable runs begin with a countdown of fixed length.
+    const bool watched = !ctx.net && !computer_drives_ && !repeatable && !background_mode();
+    const bool scene_asked = !ctx.net && !computer_drives_ && opt.start_scene.value_or(false);
+    if (people && (watched || scene_asked)) setup.countdown_step = people->scene.countdown_step();
     sim_ = std::make_unique<RaceSimulation>(opt.data_dir, setup);
     players_ = sim_->humans();
     log_line("Rennen: Art %s, Schwierigkeit %d, Verkehrsstufe %d (%u Autos)", event_.c_str(), setup.difficulty,
@@ -168,10 +173,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         for (size_t k = 0; k < sim_->racer_count(); ++k) views_[p].fx->add_car(k, sim_->racer(k).car, car_solids[k]);
     }
     load_traffic(d3d);
-    // Computer drivers, races between games and hidden or repeatable runs begin with the countdown.
-    const bool watched = !computer_drives_ && !repeatable && !background_mode();
     seed_ = setup.seed;
-    load_start_crowd(!ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched));
+    const bool with_scene = !ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched);
+    if (people) place_start_crowd(std::move(*people), setup, with_scene);
 
     for (size_t p = 0; p < players_; ++p) {
         View& view = views_[p];

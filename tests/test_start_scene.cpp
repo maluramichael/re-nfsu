@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -31,6 +32,10 @@ void put(std::vector<uint8_t>& bytes, T value) {
 
 float distance(Vec3 a, Vec3 b) {
     return std::sqrt(dot(a - b, a - b));
+}
+
+bool near_to(std::optional<float> value, float expected) {
+    return value && std::fabs(*value - expected) < 0.0001f;
 }
 
 std::set<int> all_start_scenes(const ChunkFile& ingameb) {
@@ -139,6 +144,80 @@ NFSU_TEST(start_scene_clip_packing) {
         thrown = true;
     }
     check(thrown, "a clip that is cut off is refused");
+}
+
+NFSU_TEST(start_scene_countdown_step) {
+    RaceScene scene;
+    check(!scene.countdown_step(), "a scene at the end of a race has no countdown");
+    scene.frames = 215;
+    scene.race_frame = 75;
+    check(near_to(scene.countdown_step(), 75 / 90.0f), "a countdown from the first frame on, as in scene 2338");
+    scene.race_frame = 216;
+    check(!scene.countdown_step(), "a race that starts after the end of its scene");
+    scene.race_frame = 75;
+    scene.countdown_frame = 75;
+    check(!scene.countdown_step(), "a countdown without length");
+}
+
+// The heads of the files, in every region.
+NFSU_TEST_DATA(start_scene_countdown_of_the_files) {
+    const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
+    const std::map<int, int> known = {{2301, 328 - 202}, {2302, 285 - 195}, {2335, 208 - 137}};  // frames
+    std::set<std::string> regions;
+    for (const TrackInfo& info : load_track_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")))) {
+        if (!file_exists(path_join(game_dir, "Tracks/TRACKB" + std::to_string(info.id) + ".lzc")) ||
+            !file_exists(region_stream_path(game_dir, info)) || !regions.insert(info.region).second)
+            continue;
+        const TrackFiles track = open_track(game_dir, info);
+        for (const int id : all_start_scenes(ingameb)) {
+            const RaceScene scene = load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, id).scene;
+            const std::optional<float> step = scene.countdown_step();
+            const float length = 3 * step.value_or(0);
+            char got[80];
+            std::snprintf(got, sizeof(got), " scene %d: countdown of %.2f s", id, length);
+            // 1.7 s alone on the grid (2331, 2332), 5.1 s in 2305.
+            check(length > 1.6f && length < 5.2f, info.region + got);
+            const auto frames = known.find(id);
+            if (frames != known.end()) check(near_to(step, float(frames->second) / 90), info.region + got);
+        }
+    }
+    check(!regions.empty(), "at least one region");
+}
+
+NFSU_TEST_DATA(start_scene_countdown_of_the_race) {
+    for (const std::optional<float> step : {std::optional<float>(), std::optional<float>(1.4f)}) {
+        RaceSetup setup;
+        setup.track_id = 1102;
+        setup.countdown_step = step;
+        RaceSimulation sim(game_dir, setup);
+        double seconds = 0;
+        while (sim.race().state() == RaceState::Countdown && seconds < 10) {
+            sim.update(RaceSimulation::kStep);
+            seconds += RaceSimulation::kStep;
+        }
+        const double expected = 3 * double(step.value_or(0.9f));
+        check(std::fabs(seconds - expected) < 0.05, "GO after " + std::to_string(seconds) + " s");
+    }
+}
+
+// The scene is chosen before the cars exist. In a drag race the four places are dealt to the cars.
+NFSU_TEST_DATA(start_scene_places_known_before_the_race) {
+    for (const uint32_t seed : {1u, 2u, 3u, 4u, 5u}) {
+        RaceSetup setup;
+        setup.track_id = 1201;
+        setup.mode = DriveMode::Drag;
+        setup.seed = seed;
+        setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE", "GOLF"};
+        const RaceSimulation sim(game_dir, setup);
+        check(race_cars(setup).size() == 4 && sim.racer_count() == 4, "four cars at most");
+        const std::vector<StartPose> grid = sim.race().grid(4);
+        const std::vector<int> slots = grid_slots(setup, 4);
+        for (size_t i = 0; i < slots.size(); ++i) {
+            const Vec3 car = sim.racer(i).vehicle->position(), place = grid[size_t(slots[i])].position;
+            check(std::hypot(car.x - place.x, car.y - place.y) < 0.1f,
+                  "seed " + std::to_string(seed) + ": car " + std::to_string(i) + " on its place");
+        }
+    }
 }
 
 NFSU_TEST_DATA(start_scene_all_cameras) {

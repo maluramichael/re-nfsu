@@ -3,6 +3,7 @@
 
 #include "assets/race_scenes.h"
 #include "assets/track_data.h"
+#include "assets/track_stream.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "race_mode.h"
@@ -11,12 +12,12 @@
 namespace nfsu::app {
 namespace {
 
-// 1 = first place of the grid.
-int grid_position(const std::vector<StartPose>& grid, Vec3 car) {
-    const auto distance = [&](const StartPose& p) { return dot(p.position - car, p.position - car); };
-    const auto nearest = std::min_element(
-        grid.begin(), grid.end(), [&](const StartPose& a, const StartPose& b) { return distance(a) < distance(b); });
-    return int(nearest - grid.begin()) + 1;
+// By racer, 1 = first place of the grid. Two or three cars of a drag race stand on some of its four places; those
+// beyond the number of cars count as the last one (a guess).
+std::vector<int> start_positions(const RaceSetup& setup, int racers) {
+    std::vector<int> positions = grid_slots(setup, racers);
+    for (int& p : positions) p = (std::min)(p + 1, racers);
+    return positions;
 }
 
 }  // namespace
@@ -35,39 +36,45 @@ std::string RaceSession::ingameb_path() const {
     return path_join(path_join(ctx_.options.data_dir, "Global"), "INGAMEB.BUN");
 }
 
-Crowd::Parts RaceSession::read_scene(const ChunkFile& ingameb, int scene) const {
+Crowd::Parts RaceSession::read_scene(const TrackInfo& track, const ChunkFile& ingameb, int scene) const {
     const std::string& data = ctx_.options.data_dir;
-    const ChunkFile trackb =
-        ChunkFile::load(path_join(path_join(data, "Tracks"), "TRACKB" + std::to_string(track_id_) + ".lzc"));
-    return load_crowd({region_stream_path(data, sim_->track_info()), city_->stream(), trackb, ingameb}, scene);
+    const ChunkFile trackb = ChunkFile::load(path_join(data, track.trackb_path()));
+    const TrackStream stream = load_track_stream(trackb, track.id);
+    return load_crowd({region_stream_path(data, track), stream, trackb, ingameb}, scene);
 }
 
-void RaceSession::load_start_crowd(bool with_scene) {
+std::optional<Crowd::Parts> RaceSession::load_start_people(const RaceSetup& setup) const {
+    try {
+        const ChunkFile ingameb = ChunkFile::load(ingameb_path());
+        const size_t racers = race_cars(setup).size();
+        std::vector<int> humans = start_positions(setup, int(racers));
+        humans.resize(setup.second_car.empty() ? 1 : 2);
+        const std::optional<int> scene = choose_start_scene(load_race_scene_lists(ingameb), racers, humans, setup.seed);
+        if (!scene) return std::nullopt;
+
+        const std::vector<TrackInfo> tracks =
+            load_track_infos(ChunkFile::load(path_join(path_join(ctx_.options.data_dir, "Global"), "GLOBALB.BUN")));
+        const TrackInfo* track = find_track(tracks, setup.track_id);
+        if (!track) return std::nullopt;  // RaceSimulation reports it
+        return read_scene(*track, ingameb, *scene);
+    } catch (const std::exception& e) {
+        log_line("Race: no people at the start line (%s)", e.what());
+        return std::nullopt;
+    }
+}
+
+void RaceSession::place_start_crowd(Crowd::Parts people, const RaceSetup& setup, bool with_scene) {
     const std::optional<TrackMarker> line =
         line_on_ground(reverse_ ? marker_name::BackwardStartLine : marker_name::ForwardStartLine);
     if (!line) return;
-    try {
-        const ChunkFile ingameb = ChunkFile::load(ingameb_path());
-        const std::vector<StartPose> grid = sim_->race().grid(int(sim_->racer_count()));
-        std::vector<int> positions;
-        positions.reserve(sim_->racer_count());
-        for (size_t k = 0; k < sim_->racer_count(); ++k)
-            positions.push_back(grid_position(grid, sim_->racer(k).vehicle->position()));
-        const std::vector<int> humans(positions.begin(), positions.begin() + std::ptrdiff_t(players_));
-        const std::optional<int> scene =
-            choose_start_scene(load_race_scene_lists(ingameb), sim_->racer_count(), humans, seed_);
-        if (!scene) return;
-
-        const Mat4 place = start_scene_place(line->position, line->heading());
-        Crowd::Parts parts = read_scene(ingameb, *scene);
-        if (with_scene) begin_start_scene(parts, place, positions);
-        crowd_ = std::make_unique<Crowd>(std::move(parts), place);
-        update_crowd();
-        log_line("Race: start scene %d with %u people, %u without clip or skeleton", *scene,
-                 unsigned(crowd_->figures().size()), unsigned(crowd_->missing()));
-    } catch (const std::exception& e) {
-        log_line("Race: no people at the start line (%s)", e.what());
-    }
+    const Mat4 place = start_scene_place(line->position, line->heading());
+    if (with_scene) begin_start_scene(people, place, start_positions(setup, int(sim_->racer_count())));
+    const int scene = people.scene.id;
+    crowd_ = std::make_unique<Crowd>(std::move(people), place);
+    update_crowd();
+    log_line("Race: start scene %d with %u people, %u without clip or skeleton, %.2f s per digit", scene,
+             unsigned(crowd_->figures().size()), unsigned(crowd_->missing()),
+             double(sim_->race().config().countdown_step));
 }
 
 void RaceSession::update_crowd() {

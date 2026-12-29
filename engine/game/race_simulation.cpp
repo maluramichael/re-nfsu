@@ -62,17 +62,6 @@ std::vector<std::string> remote_names(const RaceSetup& setup) {
 
 }  // namespace
 
-void apply_quick_race_options(const QuickRaceOptions& options, bool own_laps, RaceSetup& setup) {
-    if (own_laps) setup.laps = options.laps;
-    setup.difficulty = options.skill;
-    setup.catch_up = options.catch_up;
-    setup.traffic_level = race_traffic_level(options.traffic, setup.mode == DriveMode::Drift, -1);
-    setup.opponent_skills.clear();
-    setup.opponent_ratings.clear();
-    setup.opponent_aggression.clear();
-    setup.roll_skills = true;
-}
-
 RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& setup) {
     const ChunkFile globalb = ChunkFile::load(path_join(path_join(data_dir, "Global"), "GLOBALB.BUN"));
     const std::vector<TrackInfo> tracks = load_track_infos(globalb);
@@ -106,16 +95,10 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     humans_ = split ? 2 : 1;
     config.knockout = setup.knockout && !split;
     config.free_run = setup.free_run && !split;
+    if (setup.countdown_step) config.countdown_step = *setup.countdown_step;
     race_ = std::make_unique<Race>(track_, config, collision_.get());
 
-    std::vector<std::string> cars = {setup.player_car};
-    // Im Drift keine Gegner auf der Strecke (EventDesc +0x128 im Drift 0, rivals.md); sie punkten nur in der Wertung.
-    if (config.between_games)
-        for (const RemoteEntry& e : setup.remotes) cars.push_back(e.car);
-    else if (split)
-        cars.push_back(setup.second_car);
-    else if (setup.mode != DriveMode::Drift && !setup.free_run)
-        cars.insert(cars.end(), setup.opponent_cars.begin(), setup.opponent_cars.end());
+    const std::vector<std::string> cars = race_cars(setup);
     // Drag: vier Startplätze, Spieler und Gegner werden darauf verteilt (game/drag_race).
     const bool dragging = setup.mode == DriveMode::Drag;
     if (dragging) {
@@ -123,17 +106,12 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         d.difficulty = setup.difficulty;
         d.career = setup.career;
         d.seed = setup.seed;
-        if (cars.size() > 4) cars.resize(4);
         drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d);
     }
-    std::vector<StartPose> grid = race_->grid(dragging ? 4 : int(cars.size()));
-    if (config.between_games) {
-        grid = grid_between_games(grid, setup);
-    } else if (dragging) {
-        const std::vector<StartPose> marks = grid;
-        const std::vector<int> slots = DragRace::grid_slots(int(cars.size()), setup.career, setup.seed);
-        for (size_t k = 0; k < cars.size(); ++k) grid[k] = marks[size_t(slots[k])];
-    }
+    const std::vector<StartPose> marks = race_->grid(dragging ? kDragPlaces : int(cars.size()));
+    std::vector<StartPose> grid;
+    grid.reserve(cars.size());
+    for (const int slot : grid_slots(setup, int(cars.size()))) grid.push_back(marks.at(size_t(slot)));
     uint32_t skill_seed = setup.seed;
     for (size_t k = 0; k < cars.size(); ++k) {
         const RemoteEntry* other = config.between_games && k > 0 ? &setup.remotes[k - 1] : nullptr;

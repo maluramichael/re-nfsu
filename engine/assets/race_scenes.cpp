@@ -23,6 +23,12 @@ SceneFigure read_figure(ByteView r) {
 
 }  // namespace
 
+std::optional<float> RaceScene::countdown_step() const {
+    if (countdown_frame < 0 || race_frame <= countdown_frame || race_frame > frames) return std::nullopt;
+    constexpr float kFramesPerSecond = 30, kDigits = 3;
+    return float(race_frame - countdown_frame) / kFramesPerSecond / kDigits;
+}
+
 std::optional<RaceScene> load_race_scene(const ChunkFile& block) {
     std::optional<RaceScene> out;
     block.walk([&](const Chunk& c, int) {
@@ -33,6 +39,7 @@ std::optional<RaceScene> load_race_scene(const ChunkFile& block) {
         out->id = head.read<int32_t>(4);
         out->after_race = head.read<int32_t>(0x60) == 1;
         out->frames = head.read<int32_t>(0x64);
+        out->race_frame = head.read<int32_t>(0x68);
         out->countdown_frame = head.read<int32_t>(0x6c);
         const size_t cuts = head.read<uint32_t>(8);
         if (cuts > kMostCuts) throw std::runtime_error(block.name() + ": race scene with too many cameras");
