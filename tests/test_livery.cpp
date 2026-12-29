@@ -97,6 +97,24 @@ void collect_thumbs(const PackagePlayer& p, std::set<uint32_t>& out) {
             out.insert(p.state(i).texture_hash);
 }
 
+// From the zones with a decal on the windshield: the ends of the brand list (0x5125f0), then "Remove Decal".
+void check_brand_ends_and_removal(FrontEndFlow& flow, Career& c) {
+    press(flow, {MenuKey::Accept});
+    const auto run = [&](MenuKey key) {
+        for (int i = 0; i < 80; ++i) press(flow, {key});
+        return flow.garage().index();
+    };
+    const size_t last = run(MenuKey::Right);
+    press(flow, {MenuKey::Right});
+    check(last > 0 && flow.garage().index() == last, "Right on the last brand changes nothing");
+    run(MenuKey::Left);
+    press(flow, {MenuKey::Left});
+    check(flow.garage().index() == 0, "Left on Remove Decal changes nothing");
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    check(part_choice(c.garage().career, 67) == 0 && std::string(flow.garage().package()) == "MU_GarageDecals_Zone.fng",
+          "after removing, the decal is gone and the zones are open");
+}
+
 }  // namespace
 
 NFSU_TEST(livery_save_lines) {
@@ -553,22 +571,7 @@ NFSU_TEST_DATA(garage_decal_screens) {
               flow.take_save_request(),
           "Aufkleber mit Zonenteil eingebaut und gespeichert");
     check(package() == "MU_GarageDecals_Zone.fng", "after fitting, the page before the brands is open (0x512900)");
-
-    // The ends of the brand list (0x5125f0), then "Remove Decal".
-    press(flow, {MenuKey::Accept});
-    auto run = [&](MenuKey key) {
-        for (int i = 0; i < 80; ++i) press(flow, {key});
-        return flow.garage().index();
-    };
-    const size_t last = run(MenuKey::Right);
-    press(flow, {MenuKey::Right});
-    check(last > 0 && flow.garage().index() == last, "Right on the last brand changes nothing");
-    run(MenuKey::Left);
-    press(flow, {MenuKey::Left});
-    check(flow.garage().index() == 0, "Left on Remove Decal changes nothing");
-    press(flow, {MenuKey::Accept, MenuKey::Accept});
-    check(part_choice(c.garage().career, 67) == 0 && package() == "MU_GarageDecals_Zone.fng",
-          "after removing, the decal is gone and the zones are open");
+    check_brand_ends_and_removal(flow, c);
 
     // Seitenteil: Layout, Platz, Marke.
     unlock(c, 1, 2);
