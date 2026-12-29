@@ -38,9 +38,9 @@ public:
     PropState state() const { return state_; }
     // Holds like a post: standing, and only an impulse of this size breaks it off.
     bool fixed() const { return state_ == PropState::Standing && release_limit_ > 0; }
-    float release_limit() const { return release_limit_; }
-    // Breaks off with the part of the impulse it takes, at its foot (0x597980).
-    void release(Vec3 impulse);
+    // A hit on this fixed prop at r from the centre of mass, normal: the impulse on the prop without friction. Below
+    // the limit it holds and returns 1. Else it breaks off and returns the share of the impulse that it took.
+    [[nodiscard]] float hold_or_release(Vec3 r, Vec3 normal);
 
     // Impulse at r from the centre of mass. The prop comes loose.
     void apply_impulse(Vec3 r, Vec3 impulse);

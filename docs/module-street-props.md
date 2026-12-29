@@ -28,7 +28,7 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 ## What happens in a race
 
 1. **Waking.** A prop has no physics until a car reaches its box (`0x469580`). At most 32 are awake (`0x595bf0`). One that was only close to a car and not hit goes back after 2 s.
-2. **Holding.** A class with a release limit stands like a post while the impulse, or its turning moment at the foot, stays below the limit (`0x597980`). Above it the prop takes the limit at its foot, comes loose, and the rest of the contact is calculated against the loose body. Most limits are so low that only a rolling car stops there.
+2. **Holding.** A class with a release limit stands like a post while the part of the impulse along the normal, or the turning moment of that part, stays below the limit (`0x597980`). Friction does not count, it is added afterwards (`0x46bfe2`). Above the limit the prop takes limit / value of the normal part at its foot and comes loose, the other body gets the same share of normal part and friction, and the rest of the contact is calculated against the loose body. Most limits are so low that only a rolling car stops there.
 3. **Impulse.** `0x46bae0`, as between two cars. Restitution and friction are the larger value of the two bodies. While the prop still stands, an upright car has friction 0.1 instead (module-dynamics.md, "Sliding along something that does not give way"). If the prop leans on a wall, the car gets a quarter of the upward part.
 4. **Flying.** Steps of at most 0.01 s (`0x597420`), gravity 9.8, spin and rest damping as for the car.
 5. **Track.** The whole hull meets every polygon it reaches, at most 48 (`0x469810`). A polygon counts as a body: its face and 1 m behind it (`0x46a440`). The push goes along the normal of the polygon.
@@ -113,6 +113,7 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - `street_props_tables_all_tracks`: tables of every track.
 - `street_props_knock_over`: sign, no parking sign, bin and oil barrel at 108 km/h: they fly, come to rest, stay down, or stand again with the option.
 - `street_props_post_holds`: a prop below its limit stops the car.
+- `street_props_friction_breaks_nothing`: a car and a loose bin break the same limit straight on and sliding along at 20 m/s.
 - `street_props_whole_hull`: the 1240 props of the table above.
 - `street_props_out_of_the_world`: lost at once under a road, beside the map only after 100 m.
 - `street_props_hit_each_other`: a bin takes a second one with it, a post holds and slows it.

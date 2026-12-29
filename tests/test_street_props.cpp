@@ -11,6 +11,7 @@
 #include "core/file.h"
 #include "game/race_simulation.h"
 #include "game/street_props.h"
+#include "physics/body_touch.h"
 #include "physics/car_info.h"
 #include "physics/convex_hull.h"
 
@@ -176,6 +177,98 @@ NFSU_TEST_DATA(street_props_post_holds) {
     for (StreetPropClass& c : street.props.classes) c.release_limit = 1000;
     const Drive d = drive_into(game_dir, street, {place, 10, StreetPropsMode::Original, 3});
     check(!d.knocked && d.speed_loss > 5, "the car stops at the post, lost " + std::to_string(d.speed_loss) + " m/s");
+}
+
+namespace {
+
+// A car or a prop that touches a standing bin, at 5 m/s along the normal and with some speed along the surface.
+struct SlidingHit {
+    const Street& street;
+    StreetPropClass bin;
+    Mat4 place;
+
+    PropBody standing(float release_limit) const {
+        StreetPropClass type = bin;
+        type.release_limit = release_limit;
+        return {type, street.props.find_shape(bin.key), place, street.collision};
+    }
+
+    static Vec3 velocity(Vec3 normal, float sliding) {
+        return normal * -5.0f + normalize(cross({0, 0, 1}, normal)) * sliding;
+    }
+
+    // dt = 0: the point of the contact does not depend on the speed.
+    bool car_breaks_it(const CarInfo& info, float sliding, float release_limit) const {
+        PropBody prop = standing(release_limit);
+        Vehicle v(info, street.collision);
+        v.reset(prop.position(), 0);
+        VehicleMotion m = v.motion();
+        m.position = prop.position() - Vec3{info.hull->radius + prop.hull().radius + 1, 0, 0};
+        const Vec3 axes[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+        const ConvexHull hull = info.hull->placed(axes, info.cg_offset * -1.0f);  // from the centre of mass
+        BodyTouch touch;
+        const HullLines corners_only;
+        TouchBody self{hull, {m.forward, m.left, cross(m.forward, m.left)}, m.position, {}, corners_only};
+        while (!find_touch(self, body_of(prop), 0, touch)) {
+            if (self.position.x > prop.position().x) throw std::runtime_error("the car does not reach the bin");
+            self.position.x += 0.02f;
+        }
+        m.position = self.position;
+        m.velocity = velocity(touch.n, sliding);
+        v.set_motion(m);
+        check_touched(v.collide(prop, 0));
+        return !prop.fixed();
+    }
+
+    bool prop_breaks_it(float sliding, float release_limit) const {
+        PropBody prop = standing(release_limit), loose = standing(0);
+        loose.set_position(prop.position() + Vec3{0.1f, 0, 0});
+        BodyTouch touch;
+        check_touched(find_touch(body_of(loose), body_of(prop), 0, touch));
+        loose.apply_impulse({}, velocity(touch.n, sliding) * bin.mass);
+        check_touched(loose.collide(prop, 0));
+        return !prop.fixed();
+    }
+
+private:
+    static TouchBody body_of(const PropBody& p) {
+        return {p.hull(), {p.axis(0), p.axis(1), p.axis(2)}, p.position(), p.velocity(), p.edge_lines()};
+    }
+    static void check_touched(bool touched) {
+        if (!touched) throw std::runtime_error("no contact with the bin");
+    }
+};
+
+// The largest limit that a hit still breaks.
+template <class Breaks>
+float strength(Breaks breaks) {
+    float low = 1e-4f, high = 1000;
+    for (int i = 0; i < 40; ++i) {
+        const float middle = (low + high) * 0.5f;
+        (breaks(middle) ? low : high) = middle;
+    }
+    return low;
+}
+
+}  // namespace
+
+// 0x46bea5 to 0x46beed: a prop is asked with the normal part of the impulse, friction comes after that (0x46bfe2).
+NFSU_TEST_DATA(street_props_friction_breaks_nothing) {
+    const Street street = load_street(game_dir, 1001);
+    const StreetPropPlace& at = street.props.places[first_place(street.props, "ZCS_GarbageCanA")];
+    const SlidingHit hit{street, *street.props.find_class(at.class_key), at.world};
+    const CarInfo& info = car(game_dir);
+    const auto by_car = [&](float sliding, float limit) { return hit.car_breaks_it(info, sliding, limit); };
+    const auto by_prop = [&](float sliding, float limit) { return hit.prop_breaks_it(sliding, limit); };
+    const auto compare = [](const std::string& who, const auto& breaks) {
+        const float straight = strength([&](float limit) { return breaks(0.0f, limit); });
+        const float sliding = strength([&](float limit) { return breaks(20.0f, limit); });
+        check(straight > 0.01f && !breaks(20.0f, straight * 1.001f) && breaks(20.0f, straight * 0.999f),
+              who + ": breaks a limit of " + std::to_string(straight) + " straight on, " + std::to_string(sliding) +
+                  " when it slides along at 20 m/s");
+    };
+    compare("car", by_car);
+    compare("loose bin", by_prop);
 }
 
 namespace {

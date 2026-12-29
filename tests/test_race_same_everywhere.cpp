@@ -89,10 +89,10 @@ void compare(const std::string& game_dir) {
                               Expected{1102, true, 0, StreetPropsMode::Off, 0xeecfd0c9u, 2, 725},
                               Expected{1102, false, 1, StreetPropsMode::Off, 0x204dd886u, 2, 250},
                               Expected{1001, false, 1, StreetPropsMode::Off, 0x2cffea5fu, 1, 672},
-                              Expected{1102, false, 0, StreetPropsMode::Original, 0xee022b93u, 2, 250},
-                              Expected{1102, true, 0, StreetPropsMode::Original, 0x726e7ec7u, 1, 200},
-                              Expected{1102, false, 1, StreetPropsMode::Original, 0x2050cc04u, 2, 250},
-                              Expected{1001, false, 1, StreetPropsMode::Original, 0x9205f803u, 0, 938}}) {
+                              Expected{1102, false, 0, StreetPropsMode::Original, 0xd92869bbu, 2, 250},
+                              Expected{1102, true, 0, StreetPropsMode::Original, 0x10c35507u, 0, 700},
+                              Expected{1102, false, 1, StreetPropsMode::Original, 0x85a4dc79u, 2, 250},
+                              Expected{1001, false, 1, StreetPropsMode::Original, 0x68eabf3bu, 0, 808}}) {
         RaceSetup setup;
         setup.track_id = e.track;
         setup.reverse = e.reverse;

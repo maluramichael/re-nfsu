@@ -12,10 +12,13 @@ constexpr float kNoFrictionSpeed = 1e-5f;   // 0x6ccb7c
 
 }  // namespace
 
+float normal_impulse(Vec3 n, Vec3 closing, ContactMass mass, ContactMaterial material) {
+    return std::max(-(1.0f + material.restitution) * dot(closing, n) / mass.terms, kMinDeltaV / mass.max_inv_mass);
+}
+
 Vec3 contact_impulse(Vec3 n, Vec3 closing, ContactMass mass, ContactMaterial material) {
-    const float vn = dot(closing, n);
-    const Vec3 t = closing - n * vn;
-    const float j = std::max(-(1.0f + material.restitution) * vn / mass.terms, kMinDeltaV / mass.max_inv_mass);
+    const Vec3 t = closing - n * dot(closing, n);
+    const float j = normal_impulse(n, closing, mass, material);
     Vec3 impulse = n * j;
     const float vt = std::sqrt(dot(t, t));
     if (vt > kNoFrictionSpeed) {

@@ -40,6 +40,9 @@ struct ContactMass {
     float max_inv_mass = 0;  // the largest 1/m
 };
 
+// Size of the impulse along the normal n without friction, for bodies that close in with `closing`.
+[[nodiscard]] float normal_impulse(Vec3 n, Vec3 closing, ContactMass mass, ContactMaterial material);
+
 // Impulse along the normal n and against the sliding, for bodies that close in with `closing` (dot(closing, n) < 0).
 Vec3 contact_impulse(Vec3 n, Vec3 closing, ContactMass mass, ContactMaterial material);
 

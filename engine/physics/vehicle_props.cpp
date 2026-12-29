@@ -19,9 +19,14 @@ struct PropImpulse {
     float car_term = 0, car_inv = 0;
     rigid::ContactMaterial material;
 
+    bool apart() const { return dot(closing, n) >= 0; }
     Vec3 with(float prop_term, float prop_inv) const {
-        if (dot(closing, n) >= 0) return {};
+        if (apart()) return {};
         return rigid::contact_impulse(n, closing, {car_term + prop_term, std::max(car_inv, prop_inv)}, material);
+    }
+    // Against a post, without friction.
+    Vec3 normal_part() const {
+        return apart() ? Vec3{} : n * rigid::normal_impulse(n, closing, {car_term, car_inv}, material);
     }
 };
 
@@ -73,15 +78,13 @@ bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
     const Vec3 point = body_.pos + touch.r_a;
     float hit = 0, first = 0;
     if (prop.fixed()) {
-        const Vec3 impulse = before.with(0, 0);
-        const float value = std::max(length(impulse), length(cross(touch.r_b, impulse)));
-        if (value < prop.release_limit()) {
-            if (value > 0) hit = hold_at(prop, touch);
+        const float share = prop.hold_or_release(touch.r_b, before.normal_part() * -1.0f);
+        if (prop.fixed()) {
+            if (!before.apart()) hit = hold_at(prop, touch);
             if (contact_out) *contact_out = {point, hit, 0};
             return true;
         }
-        const Vec3 taken = impulse * (prop.release_limit() / value);
-        prop.release(taken * -1.0f);
+        const Vec3 taken = before.with(0, 0) * share;
         apply_fixed_impulse(touch.r_a, taken);
         hit = first = length(taken);
     }

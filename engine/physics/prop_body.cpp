@@ -145,8 +145,13 @@ void PropBody::apply_impulse(Vec3 r, Vec3 impulse) {
     at_rest_ = 0;
 }
 
-void PropBody::release(Vec3 impulse) {
-    apply_impulse(to_world(origin_), impulse);
+// 0x597980. The share acts at the foot of the prop.
+float PropBody::hold_or_release(Vec3 r, Vec3 normal) {
+    const float value = std::max(length(normal), length(cross(r, normal)));
+    if (value < release_limit_) return 1;
+    const float share = release_limit_ / value;
+    apply_impulse(to_world(origin_), normal * share);
+    return share;
 }
 
 // 0x595750: the whole prop is under a road. Where no road is below or above the centre, 0x440a40 returns the height of

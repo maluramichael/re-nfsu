@@ -106,27 +106,20 @@ bool PropBody::collide(PropBody& other, float dt) {
     const Vec3 before = velocity_, other_before = other.velocity_;
     on_prop_ = other.on_prop_ = true;
 
-    auto impulse = [&](float other_term, float other_inv) {
-        const Vec3 closing = velocity_at(touch.r_a) - other.velocity_at(touch.r_b);
-        if (dot(closing, touch.n) >= 0) return Vec3{};
-        return rigid::contact_impulse(touch.n, closing,
-                                      {impulse_term(touch.r_a, touch.n) + other_term, std::max(inv_mass_, other_inv)},
-                                      larger(material_, other.material_));
-    };
-    if (other.fixed()) {
-        const Vec3 full = impulse(0, 0);
-        const float value = std::max(length(full), length(cross(touch.r_b, full)));
-        const bool holds = value < other.release_limit_;
-        const Vec3 taken = holds ? full : full * (other.release_limit_ / value);
-        if (dot(taken, taken) > 0) apply_impulse(touch.r_a, taken);
-        if (!holds) other.release(taken * -1.0f);
+    const rigid::ContactMaterial material = larger(material_, other.material_);
+    auto closing = [&] { return velocity_at(touch.r_a) - other.velocity_at(touch.r_b); };
+    if (const Vec3 v = closing(); other.fixed() && dot(v, touch.n) < 0) {
+        const rigid::ContactMass mass{impulse_term(touch.r_a, touch.n), inv_mass_};
+        const float share =
+            other.hold_or_release(touch.r_b, touch.n * -rigid::normal_impulse(touch.n, v, mass, material));
+        apply_impulse(touch.r_a, rigid::contact_impulse(touch.n, v, mass, material) * share);
     }
-    if (!other.fixed()) {
-        const Vec3 rest = impulse(other.impulse_term(touch.r_b, touch.n), other.inv_mass_);
-        if (dot(rest, rest) > 0) {
-            apply_impulse(touch.r_a, rest);
-            other.apply_impulse(touch.r_b, rest * -1.0f);
-        }
+    if (const Vec3 v = closing(); !other.fixed() && dot(v, touch.n) < 0) {
+        const rigid::ContactMass mass{impulse_term(touch.r_a, touch.n) + other.impulse_term(touch.r_b, touch.n),
+                                      std::max(inv_mass_, other.inv_mass_)};
+        const Vec3 rest = rigid::contact_impulse(touch.n, v, mass, material);
+        apply_impulse(touch.r_a, rest);
+        other.apply_impulse(touch.r_b, rest * -1.0f);
     }
 
     // Apart again: back to the moment before the touch and on with the new motion, else straight out.
