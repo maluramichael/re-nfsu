@@ -18,6 +18,7 @@ RoadObstacle on_route(const RouteSample& s, const MovingBox& box) {
     o.half_length = along * hl + sideways * hw;
     o.half_width = sideways * hl + along * hw;
     o.height = position.z;
+    o.position = position;
     return o;
 }
 

@@ -19,6 +19,8 @@ struct RoadObstacle {
     float half_length = 2.3f;
     float half_width = 1.0f;
     float height = 0;  // z, gegen Brücken und Unterführungen
+    Vec3 position;
+    std::size_t id = 0;  // of the traffic car, the same in every step
 };
 
 struct MovingBox {

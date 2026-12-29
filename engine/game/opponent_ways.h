@@ -2,6 +2,7 @@
 // Ways of an opponent past another car, as offsets from its racing line for the nodes ahead, and whether it can drive
 // them (Speed.exe 1.4, 0x45c0d0 to 0x45cea0). The actions (game/opponent_actions.h) choose between them.
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include "game/opponent_path.h"
@@ -17,7 +18,7 @@ struct OpponentBody {
     float half_length = 2.3f;
 };
 
-// Another racer (record of the neighbour list, 0x57a910).
+// Another car (record of the neighbour list, 0x57a910).
 struct Neighbour {
     size_t id = 0;
     float gap = 0;  // m along the road between the centres, ahead is positive
@@ -27,6 +28,8 @@ struct Neighbour {
     float half_width = 1.0f;
     float half_length = 2.3f;
     bool human = false;
+    bool traffic = false;
+    float side_speed = 0;      // m/s to the right across the road, only of traffic
     bool other_level = false;  // on a bridge above or a road below
 };
 
@@ -36,8 +39,17 @@ struct ActionInput {
     OpponentBody own;
     const std::vector<Neighbour>& others;
     const std::vector<PathNode>& nodes;
-    bool avoiding = false;  // the action Avoid is at work, rank 300
 };
+
+// Where a driver wants to be: on its line or on one side of a car. It outlasts the action that chose it (driver
+// +0x398).
+enum class LaneSide { Line, Left, Right };
+struct Lane {
+    LaneSide side = LaneSide::Line;
+    size_t car = 0;     // the one it goes past
+    bool wide = false;  // 4 m further out, round an oncoming car
+};
+[[nodiscard]] bool same_lane(const Lane& a, const Lane& b);
 
 // Which sides of a car are the natural ones to pass it (0x45c0d0).
 struct Sides {
@@ -46,14 +58,45 @@ struct Sides {
 };
 [[nodiscard]] Sides natural_sides(const OpponentBody& own, const Neighbour& n);
 // 0x45b9f0: at low speed a side needs room for both cars.
-[[nodiscard]] bool side_fits(const OpponentBody& own, const Neighbour& n, bool left);
+[[nodiscard]] bool side_fits(const OpponentBody& own, const Neighbour& n, LaneSide side);
 
 // 0x45c370: from node to node 1 m closer to the goal, margin: m kept free to the edge.
 [[nodiscard]] std::vector<float> drift_to(const ActionInput& in, float goal, float margin);
-[[nodiscard]] std::vector<float> beside_way(const ActionInput& in, const Neighbour& n, bool left);
+// The same towards the closer edge of the road, as far as it goes (0x45c370, modes 3 and 4).
+[[nodiscard]] std::vector<float> drift_to_edge(const ActionInput& in);
 
-[[nodiscard]] bool drivable(const ActionInput& in, const std::vector<float>& offsets);
-[[nodiscard]] bool free_of_contact(const ActionInput& in, const std::vector<float>& offsets);
+struct Contact {
+    size_t car = 0;
+    int step = 0;  // of the plan, 0.1 s each
+};
+// The first car that is hit within 2 s on this way. claimed: this one is left out.
+[[nodiscard]] std::optional<Contact> first_contact(const ActionInput& in, const std::vector<float>& offsets,
+                                                   std::optional<size_t> claimed);
+
+// A lane as a way from where the car is now.
+struct PlannedWay {
+    Lane lane;
+    std::vector<float> offsets;
+    bool natural = false;   // the open side, with all the room it wants
+    bool drivable = false;  // false: too sharp a swerve, or the car stands beside the road
+    std::optional<Contact> contact;
+
+    [[nodiscard]] bool clear() const { return drivable && !contact; }
+    // The driver trusts the open side of a car and does not look at that car any more (driver +0x3e8).
+    [[nodiscard]] std::optional<size_t> claimed() const;
+};
+// Natural: on the side its car leaves open.
+enum class LaneKind { Plain, Natural };
+[[nodiscard]] LaneKind kind_of(const ActionInput& in, const Lane& lane);
+[[nodiscard]] PlannedWay try_lane(const ActionInput& in, const Lane& lane, LaneKind kind);
+
+// 0x45b150: the lane of now, the line, then both sides of every car ahead. Without a clear one it says which car it
+// would hit.
+[[nodiscard]] PlannedWay plan_round(const ActionInput& in, const Lane& now);
+
+[[nodiscard]] const Neighbour* find_neighbour(const ActionInput& in, size_t id);
+// 0x456780: is the car beside or ahead?
+[[nodiscard]] bool in_the_way(const OpponentBody& own, const Neighbour& n);
 
 // Half of both cars together.
 [[nodiscard]] float bumpers(const OpponentBody& own, const Neighbour& n);

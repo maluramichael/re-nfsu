@@ -1,8 +1,9 @@
 #pragma once
-// What an opponent does about the other racers: Pass, Block and Draft of Speed.exe 1.4 (selector 0x44d8b0). Every
+// What an opponent does about the other cars: Avoid, Pass, Block and Draft of Speed.exe 1.4 (selector 0x44d8b0). Every
 // action wishes offsets from the racing line for the nodes ahead, the path (game/opponent_path.h) turns them into
 // points. docs/module-dynamics.md, "Actions of the opponents".
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <vector>
@@ -11,54 +12,62 @@
 
 namespace nfsu {
 
-enum class OpponentAction { Drive, Draft, Pass, Block };
+enum class OpponentAction { Drive, Draft, Pass, Block, Avoid };
 
 class OpponentActions {
 public:
     static constexpr float kNoLimit = std::numeric_limits<float>::max();
 
-    // aggression: class 0..2 (entrant +0x736), it sets the rank of Block. Below 0: never blocks.
-    explicit OpponentActions(int aggression) : aggression_(aggression) {}
+    struct Character {
+        int aggression = -1;     // class 0..2 (entrant +0x736), it sets the rank of Block. Below 0: never blocks.
+        float attention = 1.0f;  // chance to notice a car it could avoid or pass
+        uint32_t seed = 1;
+    };
+    explicit OpponentActions(const Character& who) : who_(who), random_(who.seed) {}
 
     struct Order {
         std::vector<float> offsets;  // for each node, empty: the path stays as it is
         float speed_limit = kNoLimit;
+        bool nitrous = false;  // wants a shot now
     };
     Order update(const ActionInput& in);
-    // Gives up what it does, returns the offsets of the way back to the line.
-    std::vector<float> stop(const ActionInput& in);
     void reset();
 
     [[nodiscard]] OpponentAction action() const { return action_; }
-    // Avoid takes over from every action with a lower rank.
-    [[nodiscard]] bool gives_way_to_avoid() const;
 
 private:
-    enum class Way { Line, Left, Right };  // left or right of the target
-    struct Plan {
-        Way way = Way::Line;
-        bool natural = false;  // the side the target leaves open
-        std::vector<float> offsets;
-    };
     [[nodiscard]] int block_rank() const;
     [[nodiscard]] int rank() const;
     void start(OpponentAction action, size_t target);
     void choose(const ActionInput& in);
     [[nodiscard]] const Neighbour* target(const ActionInput& in) const;
     [[nodiscard]] const Neighbour* find_block(const ActionInput& in) const;
+    // The car that Avoid has to look after: the first one on the way of now, or the one it is already going past.
+    [[nodiscard]] std::optional<size_t> find_avoid(const ActionInput& in) const;
+    bool start_avoid(const ActionInput& in);
+    [[nodiscard]] bool notices(const ActionInput& in, size_t car);
+    std::vector<float> take(const ActionInput& in, PlannedWay way);
     // Starts or renews the pass of the first car ahead that can be passed, farthest first.
     bool find_pass(const ActionInput& in);
     void end_pass(const ActionInput& in);
-    [[nodiscard]] std::optional<Plan> plan(const ActionInput& in, const Neighbour& passed) const;
+    [[nodiscard]] std::optional<PlannedWay> plan(const ActionInput& in, const Neighbour& passed) const;
     Order pass(const ActionInput& in);
-    Order block(const ActionInput& in) const;
+    Order block(const ActionInput& in);
+    Order avoid(const ActionInput& in);
+    PlannedWay go_round(const ActionInput& in, const Neighbour* threat);
+    std::vector<float> keep_lane(const ActionInput& in);
     static Order draft(const ActionInput& in);
 
-    int aggression_;
+    Character who_;
+    uint32_t random_;
     OpponentAction action_ = OpponentAction::Drive;
     size_t target_ = 0;
-    double clock_ = 0;  // s since the action started
-    Way way_ = Way::Line;
+    double clock_ = 0;          // s since the action started
+    double avoid_seconds_ = 0;  // how long this Avoid lasts
+    Lane lane_;
+    std::optional<size_t> claimed_;
+    std::optional<size_t> overlooked_;  // the car it did not notice
+    double overlooked_at_ = 0;          // race time
 };
 
 }  // namespace nfsu

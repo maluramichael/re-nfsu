@@ -41,6 +41,8 @@ struct RacerAiTuning {
     // Chance to take a branch of the kind Shortcut, field +4 (0x779fec, read in 0x462840). Field +0 is the one for the
     // kind Detour, 0 for every skill.
     float shortcut_chance(int skill) const { return v[record(skill) + 1]; }
+    // Chance to notice a car that it could avoid or pass, field +0xc (0x77a004, read in 0x462740).
+    float attention(int skill) const { return v[record(skill) + 3]; }
     float node_interval() const { return v[520]; }  // 0x77a498: seconds until it picks another node
     // Skill 0..9 of an opponent without one of its own (0x4b4590): roll 0..1 against the distribution of the
     // difficulty 0..2 (0x77a400 + 0x28 * difficulty).

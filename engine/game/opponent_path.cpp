@@ -80,8 +80,8 @@ float OpponentPath::edge_margin(float speed) const {
     return speed <= kFaster ? kMarginFast : kMarginFaster;
 }
 
-float PathNode::keep_on_road(float offset, float room) const {
-    return std::clamp(offset, std::min(left + room, 0.0f), std::max(right - room, 0.0f));
+float PathNode::keep_on_road(float wish, float room) const {
+    return std::clamp(wish, std::min(left + room, 0.0f), std::max(right - room, 0.0f));
 }
 
 // line: m to the right of the node.
@@ -90,6 +90,7 @@ PathNode OpponentPath::edges(const RoadPlace& place, float line) const {
     PathNode out;
     out.left = -(side_ == 0 ? n.width_left : n.width_right) - line;
     out.right = (side_ == 0 ? n.width_right : n.width_left) - line;
+    out.line = line;
     return out;
 }
 
@@ -108,6 +109,7 @@ std::vector<PathNode> OpponentPath::nodes(Vec3 car) const {
         distance += out.empty() ? std::max(0.0f, flat_dot(way, s.place.at().travel(side_))) : flat_length(way);
         out.push_back(edges(s.place, line_offset(s.place) + s.carry));
         out.back().distance = distance;
+        out.back().offset = s.offset;
         from = s.place.at().position;
     }
     return out;
@@ -141,7 +143,7 @@ RoadBeside OpponentPath::beside_line(Vec3 position) const {
     const RoadNode& n = place.at();
     const float line = line_offset(place) + (step ? step->carry : 0.0f);
     const PathNode road = edges(place, line);
-    return {dot(position - n.position, lateral_axis(n.travel(side_))) - line, road.left, road.right};
+    return {dot(position - n.position, lateral_axis(n.travel(side_))) - line, road.left, road.right, line};
 }
 
 void OpponentPath::place_point(Step& step) const {

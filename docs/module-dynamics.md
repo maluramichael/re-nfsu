@@ -193,31 +193,50 @@ Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `oppon
 
 ## Actions of the opponents
 
-Read in the machine code of `Speed.exe` 1.4 (NFS-7020), rebuilt in `game/opponent_actions.h`. Caliko06's `docs/re/race_ai.md` describes the same three actions, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
+Read in the machine code of `Speed.exe` 1.4 (NFS-7020, Avoid in NFS-7035), rebuilt in `game/opponent_actions.h` with the ways past a car in `game/opponent_ways.h`. Caliko06's `docs/re/race_ai.md` describes Pass, Block and Draft, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
 
 | Action | Rank | Rebuilt |
 |---|---|---|
 | unnamed (0x454930), at crossings | 600 | no |
 | GetUnstuck (0x451b00), Accident (0x452630) | 500 | backing out only, in `AiDriver` |
 | IJustGotHit (0x44ed70), AvoidCross (0x452b40) | 400 | no |
-| Avoid (0x44f8a0) | 300 | own rule for traffic, in `AiDriver` |
+| Avoid (0x44f8a0) | 300 | yes |
 | Block (0x450ec0) | 200, class 2: 400 | yes |
 | Pass (0x450730) | 200 | yes |
 | Draft (0x450480) | 100 | yes |
-| JustDrive | 0 | yes, the line as above |
+| JustDrive (0x4501c0) | 0 | yes: the line as above, or the lane beside a car until the line is free |
 
 All of them hand the path builder (0x45c370) an offset from the racing line. The path starts where the car is, or on the line if the car is less than 2 m away, and moves 1 m to the side from node to node.
 
 **Pass** (0x450730, 0x450bb0, 0x4508f0)
 
 - From 5 s after the start (0x6cc954). Of the cars ahead the farthest one that fits is taken.
-- It fits when the gap is less than 3 s x (its speed minus the own speed + 1.5 s x the difference of the accelerations) (0x4569b0, 0x7006f0). The speeds have this sign in the original (0x57b109). So a faster car alone does not start a pass: it takes a better exit out of a corner, or a car ahead that brakes. A car that is simply slower is a matter of Avoid.
+- It fits when the gap is less than 3 s x (its speed minus the own speed + 1.5 s x the difference of the accelerations) (0x4569b0, 0x7006f0). The speeds have this sign in the original (0x57b109). So a faster car alone does not start a pass: it takes a better exit out of a corner, or a car ahead that brakes. A car that is simply slower is a matter of Avoid. It may be a racer, the player or traffic.
+- The driver has to notice the car, as for Avoid (0x462740).
 - The planner (0x45bae0) then has to find a way without a contact in the next 2 s (0x7006ec). It tries the way of now, the line (only if one of the two drives more than 20 m/s, 0x700674), the side the other car leaves open, and the other side. A way that asks for more than 30 m/s² sideways does not count (0x6b7530).
 - If the car ahead is faster than 20 m/s, the pass only starts on the line or on the open side (0x450b40).
 - The open side (0x45c0d0): both, if the cars are less than 2 m apart sideways and more than 5 m behind each other. Otherwise the side the driver is already on. It changes when there is less than both half widths + 5 m to the edge.
 - The way beside a car (0x45c760, 0x45cea0) keeps 2 m of room, 1.5 m to the player, 5 m to a car slower than 5 m/s. The distance the two already have sideways comes on top when it is larger (0x45cea0). It gets there two nodes before the other car and stays 1 m off the edge.
 - The planner runs again in every frame. When it finds nothing, or when the other car is no longer ahead, the driver goes back to the line.
 - It ends after 5 s (0x6b75ac), or after 3 s when the other car is more than 10 m behind, measured between the bumpers (0x6b7630, 0x6b762c). The start may renew it for another car.
+
+- While the other car is ahead and the speeds differ by at most 5 m/s (0x6cc954), an opponent asks for nitrous in every frame (0x44f6c0). It fires when none is running and the waiting time of its skill is over (0x462b30, field +0x34). Four wheels on the ground and the second gear, which 0x44cac0 wants everywhere else, do not matter here.
+
+**Avoid** (0x44f8a0, 0x44faf0, 0x44fb30)
+
+- It is asked before all others and replaces everything up to rank 300 except itself. So class 2 does not stop blocking for it.
+- It counts every car in the list of neighbours: racers, the player, traffic, also oncoming. The list (0x57a910) reaches as far as the car gets in 3 s, at least 50 m (0x462390).
+- It starts when the way the driver follows now touches another car within 2 s (0x457590, 0x7006ec). Both cars are boxes on their ways, traffic counts 1.3 times as large (0x6b7554). The earliest contact is the threat.
+- It also starts while the driver is still in the lane beside a car that is not behind it yet, when (gap / difference of the speeds + 0.3 s) is at most 4 s (0x6cc7b4, 0x6b760c, 0x7006ec). The difference is the other speed minus the own one, so a slower car ahead gives a negative time and always counts. At the same speed the other car has to be closer than 10 m (0x6cca94).
+- Then the driver has to notice it: a random number in every frame against field +0xc of the skill record (0x77a004). If it does not, that car is ignored for 1 s (0x462740, 0x6b734c).
+- The planner (0x45b150) keeps the way of now if that is clear, then tries the line. After that it tries the left and the right of every car ahead, the farthest first. If both sides of an oncoming car are taken, it tries the open side with 4 m more room (0x6b74f8).
+- The best way is the one with the highest average speed. The open side of a car counts 1.2 times (0x6b74bc), unless the edge of the road cuts it off. Between equal ones the later wins, so the side of the closest car. On such an open side the driver no longer looks at that car itself.
+- When nothing is clear it takes the open side of the car it would hit, unless the way of now hits something later than that (0.1 s of tolerance, 0x6cc7b8).
+- It plans again in every frame. In the first 12 s of the race it does that only when the player is the threat, for others it keeps its way and brakes (0x435ca0, 0x700a9c).
+- Without a clear way it falls back when the threat is ahead and less than 1 m beside it, between the sides of both cars: 0.1 m/s slower than the threat (0x44e850, 0x6b7618). For traffic it never brakes below 20 m/s (0x6b7610).
+- Up to 20 m/s of its own it squeezes along the closer edge of the road instead (0x45c640). Below 10 m/s it goes round a car slower than 5 m/s without braking.
+- It ends after 3 s when it started with a clear way, otherwise after 2 s. The original hands the flag "clear" over as if it was a time (0x44f750). There is no early end.
+- The lane beside the car outlasts the action. JustDrive goes back to the line after 3 s (0x6b7624), if the line is clear.
 
 **Block** (0x450ec0, 0x451190, 0x451230)
 
@@ -244,28 +263,28 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 
 **In the engine**
 
-- Only opponents in street races act like this. The player's car with `-autodrive` and the autopilot do not.
-- The ways are worked out along the road: distance ahead, and offset from the line. Another car is taken to keep its distance from the line and its acceleration for 2 s. The original uses its planned way.
+- Only opponents in street races act like this. The player's car with `-autodrive` and the autopilot do not: they evade traffic by the own rule in `AiDriver::avoid_obstacles`, as does an opponent without a road under its path.
+- The ways are worked out along the road: distance ahead, and offset from the line. Another racer is taken to keep its distance from the line and its acceleration for 2 s, traffic its lane on the road, its speed and its speed across the road. The original uses their planned ways.
 - Guess: beside any other car the way stays parallel for those 2 s. The original does that only beside the player and traffic (0x45cb00).
 - Own rule: a car that is already further to the side than it needs stays there. In the original the way then moves out a little more in every frame, up to the edge of the road, and ours hit the wall where the road got narrower.
+- Guess: traffic that counts 1.3 times as large grows in length and in width.
 - The 30 m/s² are only compared with what the way adds to the bends of the line.
-- Not rebuilt: passing traffic (the own rule for Avoid still shifts the point ahead sideways), the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860), nitrous during a pass (0x44f6c0) and the wide way round oncoming cars.
-- Avoid is what overtakes a slower car in the original. Between racers it is still missing.
+- Not rebuilt: the larger box of a reversing car (0x6b7548), the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
 
 Measured on macOS as above, 32 races each, only the three opponents count:
 
-| Field | Time before | after | Resets before | after |
-|---|---|---|---|---|
-| RX7 against FOCUS, CIVIC, ECLIPSE | 135.7 s | 135.8 s | 2 | 0 |
-| all stock GOLF | 136.0 s | 136.0 s | 5 | 1 |
-| all stock MIATA | 136.3 s | 136.3 s | 2 | 2 |
-| all stock CIVIC | 137.7 s | 137.6 s | 0 | 1 |
-| all stock FOCUS | 136.2 s | 136.5 s | 0 | 1 |
-| all stock ECLIPSE | 135.5 s | 135.2 s | 0 | 3 |
-| all stock RX7 | 136.4 s | 136.2 s | 6 | 3 |
-| all stock NEON | 135.8 s | 135.9 s | 2 | 0 |
-| all stock SUPRA | 135.2 s | 135.6 s | 2 | 3 |
-| together | | | 19 | 14 |
+| Field | Time without actions | Pass, Block, Draft | with Avoid | Resets without actions | Pass, Block, Draft | with Avoid |
+|---|---|---|---|---|---|---|
+| RX7 against FOCUS, CIVIC, ECLIPSE | 135.7 s | 135.8 s | 135.7 s | 2 | 0 | 2 |
+| all stock GOLF | 136.0 s | 136.0 s | 136.0 s | 5 | 1 | 0 |
+| all stock MIATA | 136.3 s | 136.3 s | 136.0 s | 2 | 2 | 0 |
+| all stock CIVIC | 137.7 s | 137.6 s | 136.3 s | 0 | 1 | 1 |
+| all stock FOCUS | 136.2 s | 136.5 s | 136.1 s | 0 | 1 | 0 |
+| all stock ECLIPSE | 135.5 s | 135.2 s | 134.7 s | 0 | 3 | 0 |
+| all stock RX7 | 136.4 s | 136.2 s | 136.1 s | 6 | 3 | 1 |
+| all stock NEON | 135.8 s | 135.9 s | 135.6 s | 2 | 0 | 0 |
+| all stock SUPRA | 135.2 s | 135.6 s | 135.6 s | 2 | 3 | 2 |
+| together | | | | 19 | 14 | 6 |
 
 The races change with every detail, so a few resets more or less in one field are chance. The sum says only that the actions do not make it worse.
 

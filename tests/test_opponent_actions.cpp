@@ -1,8 +1,10 @@
-// Pass, Block and Draft of the opponents (game/opponent_actions.h) against the rules of Speed.exe 1.4 (0x44d8b0,
-// 0x450730, 0x450ec0, 0x450480), docs/module-dynamics.md "Actions of the opponents".
+// Avoid, Pass, Block and Draft of the opponents (game/opponent_actions.h) against the rules of Speed.exe 1.4 (0x44d8b0,
+// 0x44f8a0, 0x450730, 0x450ec0, 0x450480), docs/module-dynamics.md "Actions of the opponents".
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -30,7 +32,7 @@ bool same(float a, float b) {
 // Twenty nodes, 10 m apart, on a straight road.
 std::vector<PathNode> straight_nodes() {
     std::vector<PathNode> out;
-    for (int i = 1; i <= 20; ++i) out.push_back({10.0f * float(i), -kEdge, kEdge});
+    for (int i = 1; i <= 20; ++i) out.push_back({10.0f * float(i), -kEdge, kEdge, 0, 0});
     return out;
 }
 
@@ -39,16 +41,18 @@ Neighbour car_at(float gap, float speed, float lateral) {
     n.id = 1;
     n.gap = gap;
     n.speed = speed;
-    n.place = {lateral, -kEdge, kEdge};
+    n.place = {lateral, -kEdge, kEdge, 0};
     return n;
 }
 
 // One opponent at 30 m/s on its line and the cars around it.
 struct Scene {
-    explicit Scene(int aggression = 1) : actions(aggression) { own.speed = 30; }
+    explicit Scene(int aggression = 1) : actions({aggression}) { own.speed = 30; }
 
     OpponentActions::Order step(float dt = kStep) {
-        return actions.update({seconds, dt, own, others, nodes, avoiding});
+        const OpponentActions::Order order = actions.update({seconds, dt, own, others, nodes});
+        for (size_t i = 0; i < order.offsets.size(); ++i) nodes[i].offset = order.offsets[i];
+        return order;
     }
     OpponentAction after_step() {
         step();
@@ -60,7 +64,6 @@ struct Scene {
     std::vector<Neighbour> others;
     std::vector<PathNode> nodes = straight_nodes();
     double seconds = kLate;
-    bool avoiding = false;
 };
 
 // Does an opponent of this class block the car behind?
@@ -71,11 +74,12 @@ bool blocks(const Neighbour& behind, int aggression = 1, double seconds = kLate)
     return s.after_step() == OpponentAction::Block;
 }
 
-// At 22 m/s, the car 20 m ahead brakes with 8 m/s² from 20 m/s: contact within 2 s on the same lane.
+// At 22 m/s, the car 29 m ahead brakes with 8 m/s² from 20 m/s: within reach of Pass, but no contact in the next 2 s,
+// or Avoid would take over.
 Scene braking_car_ahead(float lateral) {
     Scene s;
     s.own.speed = 22;
-    s.others = {car_at(20, 20, lateral)};
+    s.others = {car_at(29, 20, lateral)};
     s.others[0].accel = -8;
     return s;
 }
@@ -121,8 +125,8 @@ struct Blocked {
     OpponentAction action = OpponentAction::Drive;
     float target = 0;  // m to the side of the line, towards the player
 };
-enum class Lane { Free, Parked };
-Blocked block_towards_player(int aggression, Lane lane) {
+enum class Verge { Free, Parked };
+Blocked block_towards_player(int aggression, Verge verge) {
     const TrackData track = long_route();
     const bool backwards = false;
     const Route route(track, backwards);
@@ -134,7 +138,7 @@ Blocked block_towards_player(int aggression, Lane lane) {
     std::vector<RoadRacer> cars(2);
     std::vector<RoadObstacle> obstacles;
     driver.set_rivals(&cars, 0);
-    if (lane == Lane::Parked) driver.set_obstacles(&obstacles);
+    if (verge == Verge::Parked) driver.set_obstacles(&obstacles);
     VehicleState me;
     me.forward = {1, 0, 0};
     me.position = {100, 0, 0};
@@ -150,7 +154,11 @@ Blocked block_towards_player(int aggression, Lane lane) {
             cars[1].along = 32;
             cars[1].position = me.position + Vec3{-15, 0, 0} + side * 3.0f;
             cars[1].human = true;
-            obstacles.assign(1, RoadObstacle{me.position.x + 35.0f, 3.0f});
+            RoadObstacle parked;
+            parked.distance = me.position.x + 35.0f;
+            parked.lateral = 3.0f;
+            parked.position = me.position + Vec3{35.0f, 0, 0} + side * 3.0f;
+            obstacles.assign(1, parked);
             driver.update(me, kStep, race_running);
             me.position.x += 0.5f;
         }
@@ -205,20 +213,24 @@ NFSU_TEST(opponent_block_offset) {
 }
 
 NFSU_TEST(opponent_actions_by_rank) {
+    // A car behind to block and a slower one ahead at the same time.
     for (const int aggression : {0, 1, 2}) {
         Scene s(aggression);
         s.others = {car_at(-15, 42, 3)};
-        s.avoiding = true;
+        s.step();
+        s.others.push_back(car_at(18, 20, 2));
+        s.others[1].id = 2;
         check((s.after_step() == OpponentAction::Block) == (aggression == 2),
               "class " + std::to_string(aggression) + ": Avoid ranks above Block only for classes 0 and 1");
     }
-    Scene s = braking_car_ahead(0);
+    Scene s = braking_car_ahead(5);
     check(s.after_step() == OpponentAction::Pass, "passing");
     s.others.push_back(car_at(-15, 42, 3));
     s.others[1].id = 2;
     check(s.after_step() == OpponentAction::Pass, "the same rank does not replace it");
-    s.avoiding = true;
-    check(s.after_step() == OpponentAction::Drive, "Avoid does");
+    s.others.push_back(car_at(15, 15, 0));
+    s.others[2].id = 3;
+    check(s.after_step() == OpponentAction::Avoid, "Avoid does");
 }
 
 NFSU_TEST(opponent_pass_starts) {
@@ -237,12 +249,18 @@ NFSU_TEST(opponent_pass_starts) {
 }
 
 NFSU_TEST(opponent_pass_side_and_offset) {
-    // Contact within 2 s on the line, so the way leads past the car.
-    Scene s = braking_car_ahead(1);
+    // Below 20 m/s it looks for a side at once, above it stays on the line as long as that is free.
+    const auto slow = [](float lateral) {
+        Scene s = braking_car_ahead(lateral);
+        s.own.speed = 15;
+        s.others[0].speed = 13;
+        return s;
+    };
+    Scene s = slow(1.25f);
     const std::vector<float> left = s.step().offsets;
-    // Both half widths and 2 m left of a car that is 1 m to the right.
-    check(!left.empty() && same(*std::min_element(left.begin(), left.end()), -3), "past it on the left");
-    s = braking_car_ahead(-0.5f);
+    // Both half widths and 2 m left of a car that is 1.25 m to the right.
+    check(!left.empty() && same(*std::min_element(left.begin(), left.end()), -2.75f), "past it on the left");
+    s = slow(-0.5f);
     s.own.lateral = 1.75f;
     const std::vector<float> right = s.step().offsets;
     check(!right.empty() && same(*std::max_element(right.begin(), right.end()), 3.5f), "past it on the right");
@@ -250,15 +268,22 @@ NFSU_TEST(opponent_pass_side_and_offset) {
     s.step();
     const std::vector<float> stays = s.step().offsets;
     check(*std::max_element(stays.begin(), stays.end()) <= 5, "with room enough it does not move further out");
-    s = braking_car_ahead(0);
-    s.own.speed = 30;
-    check(s.after_step() == OpponentAction::Drive, "no pass when the car cannot swerve that fast");
 
-    s = braking_car_ahead(5);
+    s = braking_car_ahead(0);
     const std::vector<float> line = s.step().offsets;
     check(s.actions.action() == OpponentAction::Pass &&
               std::all_of(line.begin(), line.end(), [](float o) { return o == 0; }),
           "a fast car stays on its line when that is free");
+}
+
+NFSU_TEST(opponent_pass_nitrous) {
+    Scene s = braking_car_ahead(0);
+    check(s.step().nitrous, "a shot of nitrous to pass");
+    s.others[0].speed = 16;
+    s.others[0].gap = 45;
+    check(!s.step().nitrous && s.actions.action() == OpponentAction::Pass, "not at 6 m/s of difference");
+    s.others[0] = car_at(-6, 20, 3);
+    check(!s.step().nitrous, "nor when it is past");
 }
 
 NFSU_TEST(opponent_pass_ends) {
@@ -284,14 +309,117 @@ NFSU_TEST(opponent_pass_ends) {
     check(s.actions.action() == OpponentAction::Drive, "after 5 s");
 }
 
+NFSU_TEST(opponent_avoid_starts) {
+    const auto avoids = [](const Neighbour& other, float attention = 1.0f) {
+        Scene s;
+        s.actions = OpponentActions({1, attention});
+        s.others = {other};
+        return s.after_step() == OpponentAction::Avoid;
+    };
+    check(avoids(car_at(18, 20, 0)), "a slower car on the way: contact in 1.3 s");
+    check(!avoids(car_at(30, 20, 0)), "not yet at 2.5 s");
+    check(!avoids(car_at(18, 20, 5)), "nor for one beside the way");
+    check(!avoids(car_at(18, 31, 0)), "nor for a faster one");
+    Neighbour traffic = car_at(90, -20, 0);
+    check(avoids(traffic), "oncoming, contact in 1.7 s");
+    traffic = car_at(18, 20, 2.2f);
+    check(!avoids(traffic), "20 cm beside a racer");
+    traffic.traffic = true;
+    check(avoids(traffic), "but traffic counts as 1.3 times as wide");
+    traffic = car_at(40, 0, 8);
+    traffic.traffic = true;
+    traffic.side_speed = -7;
+    check(avoids(traffic), "traffic from the side");
+    traffic.other_level = true;
+    check(!avoids(traffic), "not on a bridge");
+    check(!avoids(car_at(18, 20, 0), 0.0f), "a driver without attention sees nothing");
+}
+
+NFSU_TEST(opponent_avoid_side_and_offset) {
+    const auto farthest = [](Scene s) {
+        s.step();
+        const std::vector<float> way = s.step().offsets;
+        const auto [left, right] = std::minmax_element(way.begin(), way.end());
+        return -*left > *right ? *left : *right;
+    };
+    Scene s;
+    s.others = {car_at(18, 20, 1)};
+    check(same(farthest(s), 5), "both half widths and 2 m beside it, on the right when both sides are open");
+    s.others = {car_at(18, 20, 1.5f)};
+    check(same(farthest(s), -2.5f), "on the left when there is no room on the right");
+    s.others = {car_at(18, 20, -1)};
+    check(same(farthest(s), 3), "the same offset on the right");
+    s.others = {car_at(18, 20, 0.5f)};
+    s.others[0].human = true;
+    check(same(farthest(s), 4), "1.5 m beside the player");
+    s.others = {car_at(18, 20, 0), car_at(20, 20, 4)};
+    s.others[1].id = 2;
+    check(farthest(s) < 0, "the other side when somebody drives on the first one");
+}
+
+NFSU_TEST(opponent_avoid_brakes) {
+    Scene s;
+    for (PathNode& n : s.nodes) n.left = -1.5f, n.right = 1.5f;
+    s.others = {car_at(18, 25, 0)};
+    s.others[0].place = {0, -1.5f, 1.5f, 0};
+    s.own.speed = 40;
+    check(same(s.step().speed_limit, 24.9f), "no room: 0.1 m/s slower than the car ahead");
+    s.others[0].speed = 5;
+    s.others[0].traffic = true;
+    check(same(s.step().speed_limit, 20), "for traffic never below 20 m/s");
+    s.own.speed = 15;
+    const OpponentActions::Order order = s.step();
+    check(order.speed_limit == OpponentActions::kNoLimit && std::fabs(order.offsets.back()) > 0.4f,
+          "up to 20 m/s it squeezes along the edge");
+
+    // A standing car on a wide road wants 7 m: too sharp a swerve in 0.4 s.
+    s = Scene();
+    for (PathNode& n : s.nodes) n.left = -20, n.right = 20;
+    s.own.speed = 25;
+    s.others = {car_at(30, 0, 0)};
+    s.others[0].place = {0, -20, 20, 0};
+    check(s.step().speed_limit == 0, "no way that sharp, it stops");
+
+    // The second car closes the side it goes past the first one.
+    for (const double seconds : {8.0, 13.0}) {
+        s = Scene();
+        s.seconds = seconds;
+        s.others = {car_at(18, 20, 1)};
+        s.step();
+        s.others.push_back(car_at(18, 20, 5));
+        s.others[1].id = 2;
+        const bool changes = s.step().offsets[1] < 0;
+        check(changes == (seconds > 12), "in the first 12 s it keeps to the side it took, later it looks again");
+    }
+}
+
+NFSU_TEST(opponent_avoid_ends) {
+    Scene s;
+    s.others = {car_at(18, 20, 1)};
+    s.step();
+    s.others[0].gap = -10;
+    s.step(2.9f);
+    check(s.actions.action() == OpponentAction::Avoid, "it started with a clear way and lasts 3 s");
+    s.step(0.2f);
+    check(s.actions.action() == OpponentAction::Drive, "then it is over");
+    check(s.step(0.1f).offsets.back() == 0, "and leads back to the line");
+
+    s = Scene();
+    s.others = {car_at(18, 20, 1)};
+    s.step();
+    s.others[0].gap = 8;
+    s.step(3.1f);
+    check(s.actions.action() == OpponentAction::Avoid, "it goes on while the car is still beside or ahead");
+}
+
 NFSU_TEST(opponent_draft) {
     Scene s = braking_car_ahead(0);
     s.step();
-    Neighbour lead = car_at(5, 20, 0.5f);
+    Neighbour lead = car_at(5, 22, 0.5f);
     lead.id = 7;
     s.others = {lead};
     OpponentActions::Order order = s.step();
-    check(s.actions.action() == OpponentAction::Draft && same(order.speed_limit, 20 - 15),
+    check(s.actions.action() == OpponentAction::Draft && same(order.speed_limit, 22 - 15),
           "the passed car is out of the race: 20 m/s minus the gap slower than the next one");
     check(!order.offsets.empty() && order.offsets.back() == 0, "back on the line");
     s.others[0].gap = 6;
@@ -307,15 +435,60 @@ NFSU_TEST(opponent_draft) {
 }
 
 NFSU_TEST(opponent_block_and_traffic) {
-    const Blocked free = block_towards_player(1, Lane::Free);
+    const Blocked free = block_towards_player(1, Verge::Free);
     check(free.action == OpponentAction::Block && free.target > 0.9f, "the driver steers at the lane of the player");
     for (const int aggression : {0, 1})
-        check(block_towards_player(aggression, Lane::Parked).action == OpponentAction::Drive,
-              "class " + std::to_string(aggression) + " leaves the lane to the traffic");
-    check(block_towards_player(2, Lane::Parked).action == OpponentAction::Block, "class 2 keeps blocking");
+        check(block_towards_player(aggression, Verge::Parked).action == OpponentAction::Avoid,
+              "class " + std::to_string(aggression) + " goes round the traffic");
+    check(block_towards_player(2, Verge::Parked).action == OpponentAction::Block, "class 2 keeps blocking");
 }
 
-// The three opponents of a race pass and block.
+// The racers that get past another one while they avoid: slower and close ahead when Avoid starts, behind when it ends,
+// and nobody was put back on the road in between.
+class Overtakes {
+public:
+    explicit Overtakes(const RaceSimulation& sim) : sim_(sim), slower_(sim.racer_count()) {}
+
+    void step() {
+        for (size_t i = sim_.humans(); i < sim_.racer_count(); ++i) {
+            const bool avoids = sim_.racer(i).ai->action() == OpponentAction::Avoid;
+            if (avoids && !avoided_.count(i)) slower_[i] = slower_ahead(i);
+            if (!avoids && avoided_.count(i))
+                count_ += int(std::count_if(slower_[i].begin(), slower_[i].end(),
+                                            [&](size_t other) { return ahead(other, i) < 0; }));
+            if (avoids)
+                avoided_.insert(i);
+            else
+                avoided_.erase(i);
+        }
+    }
+    void put_back(size_t racer) {
+        for (std::vector<size_t>& cars : slower_) cars.erase(std::remove(cars.begin(), cars.end(), racer), cars.end());
+        slower_[racer].clear();
+    }
+    [[nodiscard]] int count() const { return count_; }
+
+private:
+    [[nodiscard]] float ahead(size_t other, size_t i) const {  // m
+        const float laps = sim_.race().racer(other).progress - sim_.race().racer(i).progress;
+        return laps * sim_.race().route().length();
+    }
+    [[nodiscard]] std::vector<size_t> slower_ahead(size_t i) const {
+        std::vector<size_t> out;
+        for (size_t other = 0; other < sim_.racer_count(); ++other) {
+            const float gap = other == i ? 0.0f : ahead(other, i);
+            if (gap > 0 && gap < 60 && sim_.state_of(other).speed() < sim_.state_of(i).speed()) out.push_back(other);
+        }
+        return out;
+    }
+
+    const RaceSimulation& sim_;
+    std::vector<std::vector<size_t>> slower_;  // by racer
+    std::set<size_t> avoided_;
+    int count_ = 0;
+};
+
+// The three opponents of a race pass and block, and overtake slower racers.
 NFSU_TEST_DATA(opponent_actions_in_a_race) {
     const Fpu24 fpu;  // as in the game, or Windows drives another race
     RaceSetup setup;
@@ -324,19 +497,27 @@ NFSU_TEST_DATA(opponent_actions_in_a_race) {
     setup.autodrive = true;
     setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
     RaceSimulation sim(game_dir, setup);
-    int steps[4] = {}, passes = 0;
+    std::map<OpponentAction, int> steps, starts;
     std::vector<OpponentAction> before(sim.racer_count(), OpponentAction::Drive);
+    Overtakes overtakes(sim);
     for (int step = 0; step < 60 * 90; ++step) {
         sim.update(RaceSimulation::kStep);
+        for (const RaceEvent& e : sim.take_events())
+            if (e.type == RaceEventType::Reset) overtakes.put_back(size_t(e.racer));
+        overtakes.step();
         for (size_t i = 1; i < sim.racer_count(); ++i) {
             const OpponentAction now = sim.racer(i).ai->action();
-            ++steps[size_t(now)];
-            passes += now == OpponentAction::Pass && before[i] != now;
+            ++steps[now];
+            starts[now] += before[i] != now;
             before[i] = now;
         }
     }
-    char text[160];
-    std::snprintf(text, sizeof(text), "steps driving %d, drafting %d, passing %d (%d times), blocking %d", steps[0],
-                  steps[1], steps[2], passes, steps[3]);
-    check(passes > 0 && steps[3] > 0 && steps[0] > 0, text);
+    char text[200];
+    std::snprintf(text, sizeof(text), "%d passes, %d times avoiding, blocking for %d steps, driving for %d",
+                  starts[OpponentAction::Pass], starts[OpponentAction::Avoid], steps[OpponentAction::Block],
+                  steps[OpponentAction::Drive]);
+    check(starts[OpponentAction::Pass] > 0 && starts[OpponentAction::Avoid] > 0 && steps[OpponentAction::Block] > 0 &&
+              steps[OpponentAction::Drive] > 0,
+          text);
+    check(overtakes.count() > 0, std::to_string(overtakes.count()) + " slower racers overtaken while avoiding");
 }

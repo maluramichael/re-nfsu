@@ -198,11 +198,9 @@ NFSU_TEST_DATA(opponent_path_in_a_race) {
             if (sim.racer(i).ai->action() != OpponentAction::Drive) acted[i] = step;
         for (size_t i = 1; i < sim.racer_count() && step > 60 * 15 && step % 30 == 0; ++i) {
             if (step - acted[i] < 60 * 3) continue;  // passed or blocked beside the line, or on the way back
-            const Vec3 place = sim.state_of(i).position;
-            const int line = sim.racer(i).vehicle->performance_class();
-            const RoadPlace p = closest_road_place(sim.roads(), place, 0, line);
-            const Vec3 d = place - p.at().line_point(0, line);
-            const float beside = std::fabs(dot(d, lateral_axis(p.at().travel(0))));
+            const std::optional<float> lateral = sim.racer(i).ai->beside_line(sim.state_of(i).position);
+            if (!lateral) continue;
+            const float beside = std::fabs(*lateral);
             sum += double(beside);
             off += beside > 5.0f;
             ++checked;

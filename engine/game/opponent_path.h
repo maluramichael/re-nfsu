@@ -48,9 +48,11 @@ struct PathNode {
     float distance = 0;  // m from the car
     float left = 0;
     float right = 0;
+    float line = 0;    // the line itself, m to the right of the node
+    float offset = 0;  // of the way the car follows now
 
     // 0x45c640: so much room to the edge, but the line itself is always allowed.
-    [[nodiscard]] float keep_on_road(float offset, float room) const;
+    [[nodiscard]] float keep_on_road(float wish, float room) const;
 };
 
 // Where a car is on the road beside the racing line, m to the right of the line.
@@ -58,6 +60,7 @@ struct RoadBeside {
     float lateral = 0;
     float left = 0;  // edges of the road
     float right = 0;
+    float line = 0;  // m the line is to the right of the node
 
     // m beyond the edge, negative on the road.
     [[nodiscard]] float outside() const { return lateral > 0 ? lateral - right : left - lateral; }

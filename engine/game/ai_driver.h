@@ -4,8 +4,8 @@
 //
 // An opponent also drives on the racing lines of the road network and steers like the original (follow_roads). The
 // player's car with -autodrive and the autopilot keep a line and a steering of their own. Among other racers an
-// opponent chooses between the actions Pass, Block and Draft of the original (game/opponent_actions.h). Of the other
-// actions only single values are taken over (Caliko06 docs/re/ai_stuck.md):
+// opponent chooses between the actions Avoid, Pass, Block and Draft of the original (game/opponent_actions.h). Of the
+// other actions only single values are taken over (Caliko06 docs/re/ai_stuck.md):
 //   - backing out for 1.3 s, then not again for 6 s (ai_stuck.md: 0x462ae0, 0x462aa0)
 //   - more than 20 m beside the line counts as lost (ai_stuck.md: 0x6b7690 = 20.0), here: a reset
 // Interface: VehicleState in, DriveControls out (game/vehicle_state.h). No vehicle model.
@@ -44,6 +44,8 @@ struct AiSettings {
     float half_length = 2.3f;
     // Aggression class 0..2 of an opponent (entrant +0x736), -1: never blocks. See OpponentActions.
     int aggression = -1;
+    float attention = 1.0f;  // chance to notice a car ahead (0x462740)
+    uint32_t seed = 1;       // for that chance
 };
 
 class AiDriver {
@@ -93,7 +95,7 @@ public:
         drivable_ = std::move(drivable);
     }
     // Optional: the racers of the race, current before every update, self is the own entry. Together with follow_roads
-    // the driver passes and blocks them (game/opponent_actions.h).
+    // the driver goes round, passes and blocks them and the traffic of set_obstacles (game/opponent_actions.h).
     void set_rivals(const std::vector<RoadRacer>* rivals, size_t self) {
         rivals_ = rivals;
         self_ = self;
@@ -104,13 +106,17 @@ public:
     void follow_roads(OpponentPath path, int car_class) {
         path_.emplace(std::move(path));
         steering_.emplace(car_class);
-        actions_.emplace(settings_.aggression);
+        actions_.emplace(OpponentActions::Character{settings_.aggression, settings_.attention, settings_.seed});
     }
     // Raw value of the rubber band, only with set_pace.
     void set_pace_scale(float scale) {
         if (pace_) pace_->set_scale(scale);
     }
     [[nodiscard]] OpponentAction action() const { return actions_ ? actions_->action() : OpponentAction::Drive; }
+    // m to the right of the racing line it follows. The closest road node is no measure: at a junction it is often one
+    // of another road.
+    [[nodiscard]] std::optional<float> beside_line(Vec3 position) const;
+    [[nodiscard]] bool wants_nitrous() const { return wants_nitrous_; }  // a shot to pass someone
     float evade_offset() const { return evade_; }  // zusätzliche Querablage wegen eines Hindernisses
 
     const AiSettings& settings() const { return settings_; }
@@ -144,13 +150,12 @@ private:
     Obstruction obstruction(const VehicleState& car, const RouteSample& here, float speed, float extra) const;
     // Straße ohne Wand auf der Lage extra bis reach m voraus.
     bool open_road(const VehicleState& car, const RouteSample& here, float extra, float reach) const;
-    struct ActionResult {
-        float speed_limit = OpponentActions::kNoLimit;
-        bool stubborn = false;  // no evading now
-    };
-    [[nodiscard]] std::vector<Neighbour> neighbours(const RouteSample& here) const;
-    ActionResult act(const VehicleState& car, const RouteSample& here, float speed, float dt);
-    // Way for this step from the actions and from evading, returns the speed limit.
+    [[nodiscard]] bool acts() const { return actions_ && rivals_ && on_roads(); }
+    [[nodiscard]] std::vector<Neighbour> neighbours(const RouteSample& here, float speed) const;
+    void add_traffic(std::vector<Neighbour>& out, const RouteSample& here, float speed) const;
+    // Way for this step from the actions, returns the speed limit.
+    float act(const VehicleState& car, const RouteSample& here, float speed, float dt);
+    // The same, without roads from evading.
     float choose_lane(const VehicleState& car, const RouteSample& here, float speed, float dt);
     // Neue Ausweichlage und Höchsttempo wegen der Hindernisse.
     float avoid_obstacles(const VehicleState& car, const RouteSample& here, float speed, float dt);
@@ -163,6 +168,7 @@ private:
     std::function<bool(Vec3)> drivable_;
     const std::vector<RoadRacer>* rivals_ = nullptr;
     size_t self_ = 0;
+    bool wants_nitrous_ = false;
     double race_clock_ = 0;  // s since the start
     float evade_ = 0;        // aktuelle Querablage
     float evade_goal_ = 0;   // gewählte Ausweichlage

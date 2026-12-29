@@ -22,12 +22,14 @@ float TrafficCar::speed_after(float dt) const {
 
 void Traffic::obstacles(std::vector<RoadObstacle>& out) {
     out.clear();
-    for (TrafficCar& car : cars_) {
+    for (size_t i = 0; i < cars_.size(); ++i) {
+        TrafficCar& car = cars_[i];
         if (car.state == TrafficState::Parked) continue;
         const Vehicle& v = *car.vehicle;
         const RouteSample s = car.cursor.update(route_, v.position());
         if (s.off_route > kOffRoute) continue;
         out.push_back(on_route(s, box_of(v)));
+        out.back().id = i;
     }
 }
 

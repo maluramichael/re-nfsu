@@ -179,7 +179,11 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             s.stuck_time = 1.0f;
             s.recover_cooldown = 4.0f;
             if (!human) s.max_speed = kNoSpeedLimit;
-            if (!human) s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
+            if (!human) {
+                s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
+                s.attention = ai_tuning_.attention(r.skill);
+                s.seed = branch_seed(setup.seed, k + grid.size());
+            }
             r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
             r.ai->set_visibility(ai_wall_sight(*collision_));
             if (!human) r.ai->set_rivals(&rivals_, k);
@@ -506,13 +510,15 @@ void RaceSimulation::physics_step(bool running) {
         }
         r.last_controls = c;
         if (running && r.ai && !human(i)) update_rubber_band(i);
-        // Nitro der KI (0x44cac0 mit Wartezeit 0x462b30): alle vier Räder am Boden (+0x3cc == 4), mindestens Gang 2
-        // ([0x700784] im Straßenrennen), Wartezeit des Könnens abgelaufen. Nicht nachgebaut: die Wandprüfung je
-        // Kontakt (0x466500), 0x44cb90 und 0x44cca0 (Inhalt offen) und die Freigabe auf der letzten Geraden.
+        // Nitrous of the AI (0x44cac0 with the waiting time 0x462b30): all four wheels on the ground (+0x3cc == 4), at
+        // least second gear ([0x700784] on the street), the waiting time of the skill is over. Not rebuilt: the look
+        // for a wall per contact (0x466500), 0x44cb90 and 0x44cca0 (not read) and the release on the last straight.
+        // While it passes somebody only the waiting time counts (0x44f6c0).
         if (running && r.ai) {
             r.nitro_wait += step;
             const Vehicle& v = *r.vehicle;
-            if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
+            const bool ready = v.wheels_on_ground() == 4 && v.gear() >= 2;
+            if (v.nitrous_left() > 0 && !v.nitrous_on() && (ready || r.ai->wants_nitrous()) &&
                 r.nitro_wait >= ai_tuning_.nitro_wait(r.skill)) {
                 c.nitrous = true;
                 r.nitro_wait = 0;

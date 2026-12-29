@@ -42,8 +42,9 @@ constexpr float kCreepSpeed = 3.0f;    // m/s: an stehenden Hindernissen vorbeis
 
 constexpr float kSlipCutAfter = 10.0f;  // s after the start (0x6cca94, 0x460100)
 
-constexpr float kStillEvading = 0.05f;  // m
-constexpr float kSameLevel = 5.0f;      // m of height to a car on the same road
+constexpr float kSameLevel = 5.0f;       // m of height to a car on the same road
+constexpr float kTrafficView = 50.0f;    // m, at least so far an opponent sees the traffic (0x700680)
+constexpr float kTrafficSeconds = 3.0f;  // or so long until it is there (0x462390)
 constexpr float kEvadeSteps[] = {0.0f, 2.5f, -2.5f, 4.0f, -4.0f, 6.0f, -6.0f, 8.0f, -8.0f};
 
 }  // namespace
@@ -319,8 +320,13 @@ bool AiDriver::open_road(const VehicleState& car, const RouteSample& here, float
     return true;
 }
 
-// The other racers as the actions of the original see them.
-std::vector<Neighbour> AiDriver::neighbours(const RouteSample& here) const {
+std::optional<float> AiDriver::beside_line(Vec3 position) const {
+    if (!path_ || !path_->valid()) return std::nullopt;
+    return path_->beside_line(position).lateral;
+}
+
+// The other cars as the actions of the original see them.
+std::vector<Neighbour> AiDriver::neighbours(const RouteSample& here, float speed) const {
     std::vector<Neighbour> out;
     if (!rivals_ || !path_) return out;
     const float height = (*rivals_)[self_].position.z;
@@ -339,38 +345,49 @@ std::vector<Neighbour> AiDriver::neighbours(const RouteSample& here) const {
         n.other_level = std::fabs(r.position.z - height) > kSameLevel;
         out.push_back(n);
     }
+    add_traffic(out, here, speed);
     return out;
 }
 
-// Pass, Block and Draft shift the path. Returns the speed limit and whether the way round obstacles has to wait.
-AiDriver::ActionResult AiDriver::act(const VehicleState& car, const RouteSample& here, float speed, float dt) {
-    if (!actions_ || !rivals_ || !path_ || !path_->valid()) return {};
-    const std::vector<Neighbour> others = neighbours(here);
+void AiDriver::add_traffic(std::vector<Neighbour>& out, const RouteSample& here, float speed) const {
+    if (!obstacles_ || !path_) return;
+    const float height = (*rivals_)[self_].position.z;
+    const float reach = std::max(kTrafficView, kTrafficSeconds * speed);
+    for (const RoadObstacle& o : *obstacles_) {
+        const float gap = route_.wrap_distance(o.distance, here.distance);
+        if (std::fabs(o.height - height) > kSameLevel || gap < -kTrafficView || gap > reach) continue;
+        Neighbour n;
+        n.id = rivals_->size() + o.id;
+        n.gap = gap;
+        n.speed = o.speed;
+        n.side_speed = o.lateral_speed;
+        n.place = path_->beside_line(o.position);
+        n.half_width = o.half_width;
+        n.half_length = o.half_length;
+        n.traffic = true;
+        out.push_back(n);
+    }
+}
+
+float AiDriver::act(const VehicleState& car, const RouteSample& here, float speed, float dt) {
+    if (!actions_ || !path_) return OpponentActions::kNoLimit;
+    const std::vector<Neighbour> others = neighbours(here, speed);
     const std::vector<PathNode> nodes = path_->nodes(car.position);
     const RoadRacer& me = (*rivals_)[self_];
     ActionInput in{race_clock_, dt, {}, others, nodes};
     in.own = {speed, me.accel, path_->beside_line(car.position).lateral, me.half_width, me.half_length};
-    in.avoiding = evade_goal_ != 0 || std::fabs(evade_) > kStillEvading;
     const OpponentActions::Order order = actions_->update(in);
     if (!order.offsets.empty()) path_->set_offsets(order.offsets);
-    if (actions_->action() == OpponentAction::Drive) return {};
-    if (!actions_->gives_way_to_avoid()) return {order.speed_limit, true};
-    if (obstacles_ && obstruction(car, here, speed, evade_).found) {
-        path_->set_offsets(actions_->stop(in));
-        return {};
-    }
-    return {order.speed_limit, false};
+    wants_nitrous_ = order.nitrous;
+    return order.speed_limit;
 }
 
 float AiDriver::choose_lane(const VehicleState& car, const RouteSample& here, float speed, float dt) {
-    const ActionResult acting = act(car, here, speed, dt);
-    if (acting.stubborn) {  // ranks above Avoid
-        evade_goal_ = 0;
-        evade_ += std::clamp(-evade_, -kEvadeRate * dt, kEvadeRate * dt);
-        return std::min(settings_.max_speed, acting.speed_limit);
-    }
-    const float cap = obstacles_ ? avoid_obstacles(car, here, speed, dt) : settings_.max_speed;
-    return std::min(cap, acting.speed_limit);
+    wants_nitrous_ = false;
+    if (!acts()) return obstacles_ ? avoid_obstacles(car, here, speed, dt) : settings_.max_speed;
+    evade_goal_ = 0;
+    evade_ += std::clamp(-evade_, -kEvadeRate * dt, kEvadeRate * dt);
+    return std::min(settings_.max_speed, act(car, here, speed, dt));
 }
 
 // Eigene Regel: Hindernisse, denen sich das Auto nähert und die seine Linie schneiden. Die erste seitliche Lage ohne
