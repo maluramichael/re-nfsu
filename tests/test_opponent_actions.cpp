@@ -228,7 +228,8 @@ NFSU_TEST(opponent_pass_ends) {
 }
 
 NFSU_TEST(opponent_box_of_a_backing_car) {
-    // 0x4579a6: the opponent that backs out counts 1.3 times as large. The two boxes are 2 m wide together, 2.3 m grown.
+    // 0x4579a6: the opponent that backs out counts 1.3 times as large. The two boxes are 2 m wide together, 2.3 m
+    // grown.
     Scene s;
     s.others = {car_at(20, -5, 2.15f)};
     const std::vector<float> line(s.nodes.size(), 0.0f);

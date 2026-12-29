@@ -157,7 +157,7 @@ public:
     // Just hit a wall hard with a front wheel on the ground and the full physics: what a computer driver answers with
     // full lock (0x45f200).
     [[nodiscard]] bool just_hit_wall() const;
-    int reset_state() const { return reset_state_; }            // car+0x38: 0 normal, 1 impact, 2 contact
+    int reset_state() const { return reset_state_; }  // car+0x38: 0 normal, 1 impact, 2 contact
 
     int gear() const { return drivetrain_.gear - 1; }  // -1 R, 0 N, 1..n (intern 0 R, 1 N, 2.. wie 0x46d9f0)
     bool shifting() const { return drivetrain_.target != drivetrain_.gear || drivetrain_.state != 3; }
@@ -387,7 +387,7 @@ private:
     bool drag_nitro_kick() const;
     void nitrous_update(bool press);
     void nitrous_stop();
-    int64_t ticks() const { return int64_t(time_ * 4000.0f); }  // float: the same on every system
+    int64_t ticks() const { return int64_t(time_ * 4000.0f); }    // float: the same on every system
     float hold_at(const PropBody& prop, const BodyTouch& touch);  // vehicle_props.cpp
     float collision_inv_mass() const;
     float collision_inertia_scale() const;

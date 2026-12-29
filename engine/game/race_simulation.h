@@ -174,7 +174,7 @@ private:
     void update_slipstream();
     void update_rivals();
     [[nodiscard]] bool backs_out(size_t i) const;  // an opponent out of a jam or an accident
-    float resolve_walls(Vehicle& v);  // größter Wandstoß
+    float resolve_walls(Vehicle& v);               // größter Wandstoß
     void collect_body_contacts();
     void collect_hits();
     void update_drift(size_t player);

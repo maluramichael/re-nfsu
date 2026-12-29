@@ -8,8 +8,8 @@
 
 #include "assets/chunk.h"
 #include "assets/road_network.h"
-#include "core/file.h"
 #include "check.h"
+#include "core/file.h"
 #include "fpu24.h"
 #include "game/opponent_path.h"
 #include "game/opponent_steering.h"
@@ -256,8 +256,8 @@ NFSU_TEST_DATA(opponent_path_in_a_race) {
 }
 
 NFSU_TEST_DATA(opponent_wall_hit) {
-    // What a computer driver answers with full lock (0x45f200): a wall hit not older than 0.2 s whose impulses add up to
-    // more than 10, until 0.3 s without one. Only with the full physics.
+    // What a computer driver answers with full lock (0x45f200): a wall hit not older than 0.2 s whose impulses add up
+    // to more than 10, until 0.3 s without one. Only with the full physics.
     const FlatGround ground;
     const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     const CarInfo& rx7 = find_car_info(infos, "RX7");
@@ -285,7 +285,8 @@ NFSU_TEST_DATA(opponent_wall_hit) {
     again.velocity = {4.0f, 0, 0};
     twice.set_motion(again);
     const float second = twice.resolve_contact({-1, 0, 0}, 0.01f);
-    check(!once && first + second > 10 && twice.just_hit_wall(), std::to_string(first) + " and " + std::to_string(second) + " add up");
+    check(!once && first + second > 10 && twice.just_hit_wall(),
+          std::to_string(first) + " and " + std::to_string(second) + " add up");
 
     Vehicle simple(rx7, ground);
     hit(simple, 20.0f);
