@@ -4,7 +4,7 @@
     uv run --no-project python -I tools/check.py --full          also leaks and the tests with game data, if there is any, but not xp (CI)
     uv run --no-project python -I tools/check.py --fix           formats all files
     uv run --no-project python -I tools/check.py --only format,tidy [--all]   single steps; --all: lint over all files
-    --base <ref>   what "changed" is compared with (default: the last pushed state of the branch, else origin/master)
+    --base <ref>   what "changed" is compared with (default: origin/master, else the last pushed state of the branch)
 
 Step xp compiles with v141_xp like tools/build.py, because that compiler reports warnings (errors here) that v143 and
 clang do not know. It runs beside the other steps. CI leaves it out of --full: build.yml makes the release build anyway.
@@ -147,7 +147,8 @@ class Check:
 
     def changed(self) -> list[str]:
         """Sources changed since the base; all of them without a base."""
-        bases = (git("merge-base", "HEAD", ref) for ref in ([self.o.base] if self.o.base else ["@{push}", "origin/master"]))
+        # origin/master first: @{push} is the card's branch, after a rebase far behind.
+        bases = (git("merge-base", "HEAD", ref) for ref in ([self.o.base] if self.o.base else ["origin/master", "@{push}"]))
         base = next(filter(None, bases), "")
         if not base:
             print("no base to compare with, checking all files")
