@@ -1,5 +1,5 @@
 #pragma once
-// The whole program, hidden, for tests with several of them. Not on Windows.
+// The whole program, hidden, for tests that wait for lines of its log. Not on Windows.
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
