@@ -1,3 +1,10 @@
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** Probably the whole career, from the prologue to the finale. We have driven some of it by hand, but nowhere near all of it.
+>
+> **Testers and helpers wanted.** Do you remember how Need for Speed Underground felt? Drive a race next to the original and tell us what is off: the steering, the speeds, drift points, the opponents, or anything in your copy that looks or sounds different. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-nfsu/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-nfsu).
+
 re-nfsu is a from-scratch engine for Need for Speed Underground (PC, 2003). You need your own copy of the game.
 
 ## New since 0.5.0
@@ -43,3 +50,5 @@ Thanks to shooter0106 and Viktor Sukhov for the OpenGL renderer, the Linux build
 ## Not there yet
 
 Moving spectators and street props you can knock over. Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.
+
+Need for Speed Underground is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
