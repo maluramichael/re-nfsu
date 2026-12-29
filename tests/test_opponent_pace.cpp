@@ -186,7 +186,8 @@ NFSU_TEST_DATA(opponent_pace_in_a_race) {
         for (size_t i = 1; i < sim.racer_count() && step % 30 == 0; ++i) {
             const SimRacer& r = sim.racer(i);
             const float target = r.ai->target_speed();
-            if (target <= 0) continue;  // countdown
+            if (target <= 0) continue;                                   // countdown
+            if (r.ai->action() == OpponentAction::JustGotHit) continue;  // has a speed of its own
             const RoadPace pace(roads, sim.race().route(), r.vehicle->performance_class());
             const int reach = tuning.node_reach(r.skill) + 1;
             bool found = false;

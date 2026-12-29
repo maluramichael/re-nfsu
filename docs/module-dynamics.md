@@ -119,7 +119,7 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6975), rebuilt in `game/opponen
 **In the engine**
 
 - Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep the limits of `AiDriver` and their own planning.
-- Not rebuilt: a few special actions with a target of their own (0x4515c0, 0x452070, 0x452710, 0x452d20, 0x454490). The racing lines are in the next section.
+- Some actions set a target of their own instead ("Actions of the opponents"). The racing lines are in the next section.
 - Own rules: only nodes less than 100 m along the route from the car count, and the limits because of traffic stay.
 - Guesses: the first shift is drawn at the start of the race. The original also leaves the cut by slip out for one type of car (3) and for a flag of the racer that we take for "has finished"; neither is rebuilt.
 
@@ -193,13 +193,14 @@ Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `oppon
 
 ## Actions of the opponents
 
-Read in the machine code of `Speed.exe` 1.4 (NFS-7020, Avoid in NFS-7035), rebuilt in `game/opponent_actions.h` with the ways past a car in `game/opponent_ways.h`. Caliko06's `docs/re/race_ai.md` describes Pass, Block and Draft, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
+Read in the machine code of `Speed.exe` 1.4 (NFS-7020, Avoid in NFS-7035, the reactions in NFS-7088), rebuilt in `game/opponent_actions.h` with the ways past a car in `game/opponent_ways.h` and the reactions to crossing traffic, hits and accidents in `game/opponent_reactions.h`. Caliko06's `docs/re/race_ai.md` describes Pass, Block and Draft, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
 
 | Action | Rank | Rebuilt |
 |---|---|---|
-| unnamed (0x454930), at crossings | 600 | no |
-| GetUnstuck (0x451b00), Accident (0x452630) | 500 | backing out only, in `AiDriver` |
-| IJustGotHit (0x44ed70), AvoidCross (0x452b40) | 400 | no |
+| PickRouteToAvoidAnimation (0x454930) | 600 | no: the train, see below |
+| GetUnstuck (0x451b00) | 500 | backing out only, in `AiDriver` |
+| Accident (0x452630) | 500 | yes |
+| IJustGotHit (0x44ed70), AvoidCross (0x452b40) | 400 | yes |
 | Avoid (0x44f8a0) | 300 | yes |
 | Block (0x450ec0) | 200, class 2: 400 | yes |
 | Pass (0x450730) | 200 | yes |
@@ -251,15 +252,52 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - The only ways into it are a pass whose car has left the race, and GetUnstuck without a road (0x44bbd0). It has no time limit and ends with any action of a higher rank. In our races it needs a Lap Knock Out.
 - The slipstream has nothing to do with it, it belongs to the driving physics of every car.
 
-**Actions with a speed of their own**, read but not rebuilt. What they are for is partly a guess:
+**IJustGotHit** (0x44ed70, 0x452270, 0x4522a0)
+
+- It starts when another racer touches the car, however lightly. Traffic does not count. The driver need not notice it.
+- With several at once the player counts first. Otherwise a car ahead replaces one behind, and one with a smaller gap replaces one with a larger. The gap has its sign, so of two cars behind the farther one wins.
+- It ends in the first frame without such a contact.
+- The way leads into the lane beside the other car, on the side away from it (0x45ae10). Nothing checks whether that lane is free.
+- The speed, always at least 20 m/s (0x6b76ac):
+
+| Case | Speed |
+|---|---|
+| the other one is ahead, and the car is off the road within 1 s or already beside it and going out (0x44e9c0, 0x6b75f0) | what 0.2 s of full braking leave (0x44e950, 0x6b769c) |
+| player ahead by more than both half lengths less 2.8 m (0x6b76a8) | 6 m/s slower than the player (0x6b76a0) |
+| player side by side | speed of the road |
+| opponent ahead | 0.1 m/s slower than it (0x6b76a4) |
+| the other one behind | no limit (1000 m/s, 0x6cc844) |
+
+- Full braking is the grip of the tyres on the weight and on half of the downforce (0x44e950).
+- The lane outlasts the action, as with Avoid.
+
+**AvoidCross** (0x452b40, 0x452bf0, 0x452d20)
+
+- It starts when the first contact on the way of now, within 2 s, is a traffic car that came from a spawn point (chunk 0x34124). All other traffic is a matter of Avoid. The driver need not notice it.
+- It remembers the side street, not only the car. It ends when the car has passed the middle node of that street by more than the wider half of the street and half its own length (0x5ab160, 0x5ab1b0). Until then it goes on, also without a contact, and takes over any new one.
+- The planner (0x45d250) looks for a way without a contact for 2 s: the lane of now, or the line if the driver is beside a car, then the line, then lanes 4, 8, 12 m beside the line (0x6b7514) as far as the road goes. At each distance the side the crossing car comes from is first, so it passes behind it.
+- With a clear way there is no limit on the speed.
+- Without one it keeps its lane. If the gap to the other centre is at most 3 m when they meet (0x6b76c8), it wants to be through first: no limit, and nitrous (0x44f6c0). The original adds half of the own acceleration to the difference of the speeds, although that is the other speed minus the own one. So a car that accelerates is less likely to try.
+- Otherwise it slows down to a share of its own speed by the time to the contact: 0 at 0 s, 0.9 at 0.67 s, 0.999 at 2 s, straight in between (0x6b76c4, 0x6b76cc, 0x6b76d0), at least 20 m/s (0x6b7610).
+- At the end the lane goes back to the line at once (0x453060).
+
+**Accident** (0x452630, 0x4526d0, 0x452710)
+
+- It starts with fewer than two wheels on the ground and the car leaning by more than 45 degrees (0x6b76b0).
+- The driver stops on the line. After 5 s (0x6b76b4) it asks to be put back on the road, by the same flag as a reset zone (0x427f53, 0x4314a0).
+- It ends then, or when all four wheels are down and the car is upright.
+
+**PickRouteToAvoidAnimation** (0x454930, update 0x454c90), not rebuilt
+
+- It starts when a link on the path is closed by an animation, that is the train (link kind 9, 0x454a20). Such links do not occur on the 16 race tracks. Only the drag track 1201 has the train, and our drag drivers have a planner of their own.
+
+**Other actions with a speed of their own**, not rebuilt:
 
 | Update | What it does |
 |---|---|
 | 0x452070 | GetUnstuck: backwards with 6 m/s (0x6b7678), or 15 m/s (0x6b7674) |
-| 0x452710 | stops on the line, after 5 s (0x6b76b4) it reports that. Probably Accident |
-| 0x452d20 | probably AvoidCross: twice the cruising speed when it gets through before the other car, otherwise slower, at least 20 m/s |
-| 0x454490 | gives way at a junction (0x5aaca0): slow or standing |
-| 0x4515c0 | rank 600, about 15 m/s (0x6b7658) or braking. Purpose unknown |
+| 0x454490 | ObeyTrafficIntersections (vtable 0x6c92ac), only for traffic: gives way at a junction (0x5aaca0) |
+| 0x4515c0 | PullOver (vtable 0x6c925c), about 15 m/s (0x6b7658) or braking. The selector of the opponents never asks for it |
 
 **In the engine**
 
@@ -269,26 +307,37 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - Own rule: a car that is already further to the side than it needs stays there. In the original the way then moves out a little more in every frame, up to the edge of the road, and ours hit the wall where the road got narrower.
 - Guess: traffic that counts 1.3 times as large grows in length and in width.
 - The 30 m/s² are only compared with what the way adds to the bends of the line.
+- A hit is a contact between two cars in the last step of the driving physics. A driver on its side for 5 s is put back like one that lost the road; the own rule for a car that does not move stays beside it.
+- When the crossing car is gone but its street still lies ahead, the driver follows the line without a limit, as in the original.
+- Crossing traffic is rare in our street races: with the highest traffic, in 4 of 288 races an opponent had to react to it.
+- Not rebuilt: a third value of IJustGotHit, AvoidCross and Accident for the pedals (action +0x1ec, 0 or 2). What it does is unknown.
 - Not rebuilt: the larger box of a reversing car (0x6b7548), the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
 
 Measured on macOS as above, 32 races each, only the three opponents count:
 
-| Field | Time without actions | Pass, Block, Draft | with Avoid | Resets without actions | Pass, Block, Draft | with Avoid |
+| Field | Time without actions | Pass, Block, Draft | with Avoid | with reactions | Resets without actions | Pass, Block, Draft | with Avoid | with reactions |
+|---|---|---|---|---|---|---|---|---|
+| RX7 against FOCUS, CIVIC, ECLIPSE | 135.7 s | 135.8 s | 135.7 s | 135.4 s | 2 | 0 | 2 | 2 |
+| all stock GOLF | 136.0 s | 136.0 s | 136.0 s | 136.1 s | 5 | 1 | 0 | 0 |
+| all stock MIATA | 136.3 s | 136.3 s | 136.0 s | 136.7 s | 2 | 2 | 0 | 5 |
+| all stock CIVIC | 137.7 s | 137.6 s | 136.3 s | 135.8 s | 0 | 1 | 1 | 1 |
+| all stock FOCUS | 136.2 s | 136.5 s | 136.1 s | 136.0 s | 0 | 1 | 0 | 1 |
+| all stock ECLIPSE | 135.5 s | 135.2 s | 134.7 s | 134.8 s | 0 | 3 | 0 | 0 |
+| all stock RX7 | 136.4 s | 136.2 s | 136.1 s | 135.8 s | 6 | 3 | 1 | 0 |
+| all stock NEON | 135.8 s | 135.9 s | 135.6 s | 136.0 s | 2 | 0 | 0 | 1 |
+| all stock SUPRA | 135.2 s | 135.6 s | 135.6 s | 135.6 s | 2 | 3 | 2 | 1 |
+| together | | | | | 19 | 14 | 6 | 11 |
+
+The races change with every detail, so a few resets more or less in one field are chance. The seed of the race alone moves the sum more than the reactions do:
+
+| Sum of the nine fields | seed as above | 2 | 3 | 4 | 5 | together (1440 races) |
 |---|---|---|---|---|---|---|
-| RX7 against FOCUS, CIVIC, ECLIPSE | 135.7 s | 135.8 s | 135.7 s | 2 | 0 | 2 |
-| all stock GOLF | 136.0 s | 136.0 s | 136.0 s | 5 | 1 | 0 |
-| all stock MIATA | 136.3 s | 136.3 s | 136.0 s | 2 | 2 | 0 |
-| all stock CIVIC | 137.7 s | 137.6 s | 136.3 s | 0 | 1 | 1 |
-| all stock FOCUS | 136.2 s | 136.5 s | 136.1 s | 0 | 1 | 0 |
-| all stock ECLIPSE | 135.5 s | 135.2 s | 134.7 s | 0 | 3 | 0 |
-| all stock RX7 | 136.4 s | 136.2 s | 136.1 s | 6 | 3 | 1 |
-| all stock NEON | 135.8 s | 135.9 s | 135.6 s | 2 | 0 | 0 |
-| all stock SUPRA | 135.2 s | 135.6 s | 135.6 s | 2 | 3 | 2 |
-| together | | | | 19 | 14 | 6 |
+| with Avoid | 6 | 19 | 16 | 13 | 12 | 66 |
+| with reactions | 11 | 15 | 17 | 14 | 13 | 70 |
 
-The races change with every detail, so a few resets more or less in one field are chance. The sum says only that the actions do not make it worse.
+With the highest traffic it is 27 resets both before and after the reactions. So they make no measurable difference to the number of resets.
 
-Tests: `tests/test_opponent_actions.cpp`.
+Tests: `tests/test_opponent_actions.cpp`, `tests/test_opponent_reactions.cpp`.
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
 

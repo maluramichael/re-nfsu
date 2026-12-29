@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <optional>
+#include <vector>
 
 #include "core/math.h"
 #include "game/route.h"
@@ -21,6 +23,8 @@ struct RoadObstacle {
     float height = 0;  // z, gegen Brücken und Unterführungen
     Vec3 position;
     std::size_t id = 0;  // of the traffic car, the same in every step
+    // Far edge of the side street it came from, m along the route. Traffic that drives along the race road has none.
+    std::optional<float> side_street_end;
 };
 
 struct MovingBox {
@@ -62,6 +66,11 @@ struct RoadRacer {
     float half_length = 2.3f;
     float half_width = 1.0f;
     Vec3 position;
+    float across = 0;       // m/s to the right across the route
+    float braking = 10.0f;  // m/s² with all the grip of the tyres at this speed
+    int wheels_on_ground = 4;
+    float upright = 1.0f;              // z of the axis through the roof
+    std::vector<std::size_t> touches;  // racers it collided with in the last step
     bool human = false;
     bool in_race = true;  // false: knocked out, nobody sees it any more
 };

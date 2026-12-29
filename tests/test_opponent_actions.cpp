@@ -8,63 +8,17 @@
 #include <string>
 #include <vector>
 
-#include "assets/road_network.h"
 #include "check.h"
 #include "fpu24.h"
 #include "game/ai_driver.h"
 #include "game/opponent_actions.h"
 #include "game/race_simulation.h"
-#include "game/route.h"
+#include "opponent_scene.h"
 
 using namespace nfsu;
-using nfsu::test::check;
+using namespace nfsu::test;
 
 namespace {
-
-constexpr float kStep = 1.0f / 60.0f;
-constexpr float kEdge = 8.0f;  // m from the line to each edge of the road
-constexpr double kLate = 60.0;
-
-bool same(float a, float b) {
-    return std::fabs(a - b) < 0.001f;
-}
-
-// Twenty nodes, 10 m apart, on a straight road.
-std::vector<PathNode> straight_nodes() {
-    std::vector<PathNode> out;
-    for (int i = 1; i <= 20; ++i) out.push_back({10.0f * float(i), -kEdge, kEdge, 0, 0});
-    return out;
-}
-
-Neighbour car_at(float gap, float speed, float lateral) {
-    Neighbour n;
-    n.id = 1;
-    n.gap = gap;
-    n.speed = speed;
-    n.place = {lateral, -kEdge, kEdge, 0};
-    return n;
-}
-
-// One opponent at 30 m/s on its line and the cars around it.
-struct Scene {
-    explicit Scene(int aggression = 1) : actions({aggression}) { own.speed = 30; }
-
-    OpponentActions::Order step(float dt = kStep) {
-        const OpponentActions::Order order = actions.update({seconds, dt, own, others, nodes});
-        for (size_t i = 0; i < order.offsets.size(); ++i) nodes[i].offset = order.offsets[i];
-        return order;
-    }
-    OpponentAction after_step() {
-        step();
-        return actions.action();
-    }
-
-    OpponentActions actions;
-    OpponentBody own;
-    std::vector<Neighbour> others;
-    std::vector<PathNode> nodes = straight_nodes();
-    double seconds = kLate;
-};
 
 // Does an opponent of this class block the car behind?
 bool blocks(const Neighbour& behind, int aggression = 1, double seconds = kLate) {
@@ -82,42 +36,6 @@ Scene braking_car_ahead(float lateral) {
     s.others = {car_at(29, 20, lateral)};
     s.others[0].accel = -8;
     return s;
-}
-
-// Open road along +x, 2000 m, as a route and as a road network with the racing line on the nodes.
-TrackData long_route() {
-    TrackData d;
-    RoutePath p;
-    p.closed = false;
-    p.end_node = 21;
-    p.spline_points = 21;
-    p.length = 2000.0f;
-    d.paths.push_back(p);
-    for (int i = 0; i <= 20; ++i) {
-        RouteNode n;
-        n.x = 100.0f * float(i);
-        n.distance = n.x;
-        d.nodes.push_back(n);
-    }
-    return d;
-}
-
-RoadNetwork long_road() {
-    RoadSection s;
-    s.racing_line[0] = true;
-    for (int i = 0; i <= 200; ++i) {
-        RoadNode n;
-        n.position = {10.0f * float(i), 0, 0};
-        n.forward = {1, 0, 0};
-        n.backward = {-1, 0, 0};
-        n.width_left = n.width_right = kEdge;
-        n.route_distance = n.position.x;
-        s.nodes.push_back(n);
-    }
-    RoadNetwork net;
-    net.sections = {s};
-    net.section_index[0] = 0;
-    return net;
 }
 
 // The player drives 15 m behind and 3 m beside the opponent, a parked car stands 35 m ahead on the player's lane.

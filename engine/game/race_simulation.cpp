@@ -430,6 +430,18 @@ void RaceSimulation::update_slipstream() {
     for (size_t n = 0; n < racers.size(); ++n) racers_[racers[n]].vehicle->set_slipstream(slipstream(n, sources));
 }
 
+namespace {
+
+// 0x44e950: the grip of both axles on the weight and half of the downforce, m/s².
+float full_braking(const CarInfo& car, float speed) {
+    constexpr float kGravity = 9.8f;  // 0x7000ac
+    const float downforce = 0.5f * (car.aero[0] + car.aero[1]) * std::fabs(speed);
+    const float grip = 0.5f * (car.front_tire.static_friction + car.rear_tire.static_friction);
+    return grip * (kGravity * car.mass + downforce) / car.mass;
+}
+
+}  // namespace
+
 // What the opponents see of each other and of the player (AiDriver::set_rivals), one entry per racer.
 void RaceSimulation::update_rivals() {
     const std::vector<RoadRacer> before = std::exchange(rivals_, std::vector<RoadRacer>(racers_.size()));
@@ -441,6 +453,11 @@ void RaceSimulation::update_rivals() {
         const RouteSample& s = race_->racer(i).sample;
         r.distance = s.distance;
         r.along = dot(v.velocity(), s.tangent);
+        r.across = dot(v.velocity(), lateral_axis(s.tangent));
+        r.braking = full_braking(v.info(), v.speed());
+        r.wheels_on_ground = v.wheels_on_ground();
+        r.upright = v.up().z;
+        if (i < before.size()) r.touches = before[i].touches;
         r.accel = i < before.size() ? (r.along - before[i].along) / float(step_) : 0.0f;
         r.half_length = v.info().dimensions.x * 0.5f;
         r.half_width = v.info().dimensions.y * 0.5f;
@@ -536,12 +553,15 @@ void RaceSimulation::physics_step(bool running) {
         }
     }
     // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.
+    for (RoadRacer& r : rivals_) r.touches.clear();
     for (size_t i = 0; i < racers_.size(); ++i)
         for (size_t k = i + 1; k < racers_.size(); ++k)
             // Ausgeschiedene Gegner stoßen nicht mehr an (vermutet, sie sind nur noch ein blinkendes Bild).
             if (float j = 0;
                 !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
                 ++car_contacts_;
+                rivals_[i].touches.push_back(k);
+                rivals_[k].touches.push_back(i);
                 if (drag_ && running) {
                     if (can_crash(i)) drag_->impact(i, j, CrashInto::Car);
                     if (can_crash(k)) drag_->impact(k, j, CrashInto::Car);

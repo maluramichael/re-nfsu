@@ -330,6 +330,7 @@ std::vector<Neighbour> AiDriver::neighbours(const RouteSample& here, float speed
     std::vector<Neighbour> out;
     if (!rivals_ || !path_) return out;
     const float height = (*rivals_)[self_].position.z;
+    const std::vector<size_t>& touches = (*rivals_)[self_].touches;
     for (size_t i = 0; i < rivals_->size(); ++i) {
         const RoadRacer& r = (*rivals_)[i];
         if (i == self_ || !r.in_race) continue;
@@ -343,6 +344,7 @@ std::vector<Neighbour> AiDriver::neighbours(const RouteSample& here, float speed
         n.half_length = r.half_length;
         n.human = r.human;
         n.other_level = std::fabs(r.position.z - height) > kSameLevel;
+        n.touches = std::find(touches.begin(), touches.end(), i) != touches.end();
         out.push_back(n);
     }
     add_traffic(out, here, speed);
@@ -365,6 +367,7 @@ void AiDriver::add_traffic(std::vector<Neighbour>& out, const RouteSample& here,
         n.half_width = o.half_width;
         n.half_length = o.half_length;
         n.traffic = true;
+        if (o.side_street_end) n.side_street_end = route_.wrap_distance(*o.side_street_end, here.distance);
         out.push_back(n);
     }
 }
@@ -375,15 +378,25 @@ float AiDriver::act(const VehicleState& car, const RouteSample& here, float spee
     const std::vector<PathNode> nodes = path_->nodes(car.position);
     const RoadRacer& me = (*rivals_)[self_];
     ActionInput in{race_clock_, dt, {}, others, nodes};
-    in.own = {speed, me.accel, path_->beside_line(car.position).lateral, me.half_width, me.half_length};
+    in.own = {speed,
+              me.accel,
+              path_->beside_line(car.position).lateral,
+              me.half_width,
+              me.half_length,
+              me.across,
+              me.braking,
+              me.wheels_on_ground,
+              me.upright};
     const OpponentActions::Order order = actions_->update(in);
     if (!order.offsets.empty()) path_->set_offsets(order.offsets);
     wants_nitrous_ = order.nitrous;
+    ordered_speed_ = order.speed;
     return order.speed_limit;
 }
 
 float AiDriver::choose_lane(const VehicleState& car, const RouteSample& here, float speed, float dt) {
     wants_nitrous_ = false;
+    ordered_speed_.reset();
     if (!acts()) return obstacles_ ? avoid_obstacles(car, here, speed, dt) : settings_.max_speed;
     evade_goal_ = 0;
     evade_ += std::clamp(-evade_, -kEvadeRate * dt, kEvadeRate * dt);
@@ -559,9 +572,11 @@ DriveControls AiDriver::update(const VehicleState& car, float dt, bool race_runn
     if (race_running && (obstacles_ || actions_)) cap = choose_lane(car, here, std::max(0.0f, speed), dt);
 
     target_speed_ = 0.0f;
-    if (race_running)
-        target_speed_ = std::min(cap, pace_ ? pace_->target_speed(car.position, here.distance, dt)
-                                            : corner_speed(here.distance, std::fabs(speed)));
+    if (race_running) {
+        const float road = pace_ ? pace_->target_speed(car.position, here.distance, dt)
+                                 : corner_speed(here.distance, std::fabs(speed));
+        target_speed_ = std::min(cap, ordered_speed_.value_or(road));
+    }
     DriveControls c;
     set_pedals(c, car, dt, race_running);
     if (on_roads())

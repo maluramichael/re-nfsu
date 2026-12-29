@@ -162,7 +162,8 @@ private:
 
     float race_distance(const LanePath& path) const;
     float section_distance(const RoadSection& s) const;
-    float ahead_of(float d) const;  // d in [0, L) auf Rundkursen, sonst unverändert
+    float side_street_end(const TrafficCar& car) const;  // m along the route, only of a car of a spawn point
+    float ahead_of(float d) const;                       // d in [0, L) auf Rundkursen, sonst unverändert
     int pick_lane(const RoadSection& s, int side, int player_lane);
     struct RoadSpot {  // indices into network_.sections and its nodes, section -1 = none
         int section = -1;

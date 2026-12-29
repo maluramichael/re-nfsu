@@ -19,20 +19,17 @@ constexpr float kClearHuman = 1.5f;      // m (0x6b7508)
 constexpr float kClearStanding = 5.0f;   // m (0x6b750c)
 constexpr float kStanding = 5.0f;        // m/s (0x6b74fc)
 constexpr float kEdgeMargin = 1.0f;      // m (0x700638)
-constexpr float kPlanSeconds = 2.0f;     // (0x7006ec)
 constexpr float kSidewaysLimit = 30.0f;  // m/s² (0x6b7530)
-constexpr int kPlanSteps = 20;           // own: samples of the two seconds
-constexpr float kPlanStep = kPlanSeconds / float(kPlanSteps);
-constexpr float kLeastSegment = 0.4f;   // s between two points of the check for bends (0x6b7528)
-constexpr float kFirstSwerve = 0.5f;    // s for the turn into the way (0x6b752c)
-constexpr float kNaturalBonus = 1.2f;   // 0x6b74bc
-constexpr float kSameScore = 0.1f;      // 0x6cc7b8
-constexpr int kSameStep = 1;            // contacts this close count as at the same time (0.1 s, 0x6cc7b8)
-constexpr float kWider = 4.0f;          // m further out round an oncoming car (0x6b74f8)
-constexpr float kReachSeconds = 3.0f;   // cars so far ahead count (0x462390, 0x7006f0)
-constexpr float kReachMinimum = 50.0f;  // m (0x700680)
-constexpr float kTrafficGrown = 1.3f;   // traffic counts as so much larger (0x6b7554)
-constexpr float kNearHuman = 0.5f;      // m: the player is out of the way this much earlier (0x6b7560)
+constexpr float kLeastSegment = 0.4f;    // s between two points of the check for bends (0x6b7528)
+constexpr float kFirstSwerve = 0.5f;     // s for the turn into the way (0x6b752c)
+constexpr float kNaturalBonus = 1.2f;    // 0x6b74bc
+constexpr float kSameScore = 0.1f;       // 0x6cc7b8
+constexpr int kSameStep = 1;             // contacts this close count as at the same time (0.1 s, 0x6cc7b8)
+constexpr float kWider = 4.0f;           // m further out round an oncoming car (0x6b74f8)
+constexpr float kReachSeconds = 3.0f;    // cars so far ahead count (0x462390, 0x7006f0)
+constexpr float kReachMinimum = 50.0f;   // m (0x700680)
+constexpr float kTrafficGrown = 1.3f;    // traffic counts as so much larger (0x6b7554)
+constexpr float kNearHuman = 0.5f;       // m: the player is out of the way this much earlier (0x6b7560)
 
 float toward(float from, float to, float step) {
     return from + std::clamp(to - from, -step, step);
@@ -251,7 +248,7 @@ const Neighbour* find_neighbour(const ActionInput& in, size_t id) {
 }
 
 bool same_lane(const Lane& a, const Lane& b) {
-    return a.side == b.side && (a.side == LaneSide::Line || a.car == b.car);
+    return a.side == b.side && (a.side == LaneSide::Line ? a.offset == b.offset : a.car == b.car);
 }
 
 std::optional<size_t> PlannedWay::claimed() const {
@@ -270,7 +267,7 @@ PlannedWay try_lane(const ActionInput& in, const Lane& lane, LaneKind kind) {
     PlannedWay way;
     way.lane = lane;
     if (lane.side == LaneSide::Line) {
-        way.offsets = drift_to(in, 0.0f, 0.0f);
+        way.offsets = drift_to(in, lane.offset, 0.0f);
     } else if (const Neighbour* n = find_neighbour(in, lane.car)) {
         SideWay side = beside_way(in, *n, lane);
         way.offsets = std::move(side.offsets);

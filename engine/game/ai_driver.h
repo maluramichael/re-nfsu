@@ -4,8 +4,8 @@
 //
 // An opponent also drives on the racing lines of the road network and steers like the original (follow_roads). The
 // player's car with -autodrive and the autopilot keep a line and a steering of their own. Among other racers an
-// opponent chooses between the actions Avoid, Pass, Block and Draft of the original (game/opponent_actions.h). Of the
-// other actions only single values are taken over (Caliko06 docs/re/ai_stuck.md):
+// opponent chooses between the actions of the original (game/opponent_actions.h). Of GetUnstuck only single values are
+// taken over (Caliko06 docs/re/ai_stuck.md):
 //   - backing out for 1.3 s, then not again for 6 s (ai_stuck.md: 0x462ae0, 0x462aa0)
 //   - more than 20 m beside the line counts as lost (ai_stuck.md: 0x6b7690 = 20.0), here: a reset
 // Interface: VehicleState in, DriveControls out (game/vehicle_state.h). No vehicle model.
@@ -63,7 +63,8 @@ public:
     bool recovering() const { return recover_left_ > 0; }
     // Seit lost_time mehr als lost_distance neben Route und eigener Linie: der Integrator sollte
     // Race::request_reset aufrufen (das Rennen sperrt Wiederholungen 2 s lang).
-    bool wants_reset() const { return lost_; }
+    // Also when it lay on its side for 5 s (OpponentActions::wants_reset).
+    bool wants_reset() const { return lost_ || (actions_ && actions_->wants_reset()); }
     // Nach einem Reset aufrufen, damit Cursor und Festgefahren-Zeit neu beginnen.
     void notify_reset();
 
@@ -169,9 +170,10 @@ private:
     const std::vector<RoadRacer>* rivals_ = nullptr;
     size_t self_ = 0;
     bool wants_nitrous_ = false;
-    double race_clock_ = 0;  // s since the start
-    float evade_ = 0;        // aktuelle Querablage
-    float evade_goal_ = 0;   // gewählte Ausweichlage
+    std::optional<float> ordered_speed_;  // of an action, instead of the speed of the road
+    double race_clock_ = 0;               // s since the start
+    float evade_ = 0;                     // aktuelle Querablage
+    float evade_goal_ = 0;                // gewählte Ausweichlage
     const Route& route_;
     AiSettings settings_;
     Visibility visible_;

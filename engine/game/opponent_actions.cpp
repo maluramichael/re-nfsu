@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 
+#include "game/opponent_reactions.h"
 #include "game/rubber_band.h"
 
 namespace nfsu {
@@ -15,6 +16,9 @@ constexpr int kDriveRank = 0;
 constexpr int kDraftRank = 100;
 constexpr int kPassRank = 200;
 constexpr int kAvoidRank = 300;
+constexpr int kHitRank = 400;
+constexpr int kCrossRank = 400;
+constexpr int kAccidentRank = 500;
 constexpr std::array<int, 3> kBlockRank{200, 200, 400};  // by aggression class (0x77a330)
 
 // Block (0x450ec0, 0x451230)
@@ -57,6 +61,18 @@ constexpr double kBackToLine = 3.0;  // s on the lane beside a car before it loo
 constexpr float kDraftGap = 6.0f;      // m between the centres (0x6b7628)
 constexpr float kDraftSlower = 20.0f;  // (0x6b7620)
 
+// Accident (0x452630, 0x4526d0, 0x452710)
+constexpr float kTilted = 0.707f;         // z of the axis through the roof, 45 degrees (0x6b76b0)
+constexpr double kAccidentSeconds = 5.0;  // 0x6b76b4
+
+bool lies(const OpponentBody& own) {
+    return own.wheels_on_ground < 2 && own.upright <= kTilted;
+}
+
+bool stands_again(const OpponentBody& own) {
+    return own.wheels_on_ground == 4 && own.upright > kTilted;
+}
+
 // 0x4569b0. As in the original the speed is the one of the other car minus the own one, so it takes a stronger
 // acceleration to come within reach: out of a corner, or when the car ahead brakes.
 bool within_reach(const OpponentBody& own, const Neighbour& n) {
@@ -94,6 +110,12 @@ int OpponentActions::rank() const {
             return kPassRank;
         case OpponentAction::Avoid:
             return kAvoidRank;
+        case OpponentAction::JustGotHit:
+            return kHitRank;
+        case OpponentAction::AvoidCross:
+            return kCrossRank;
+        case OpponentAction::Accident:
+            return kAccidentRank;
         case OpponentAction::Block:
             return block_rank();
     }
@@ -105,9 +127,11 @@ void OpponentActions::reset() {
     lane_ = {};
     claimed_.reset();
     overlooked_.reset();
+    gave_up_ = false;
 }
 
 void OpponentActions::start(OpponentAction action, size_t target) {
+    if (action_ == OpponentAction::AvoidCross) lane_ = {};  // 0x453060
     action_ = action;
     target_ = target;
     clock_ = 0;
@@ -204,12 +228,16 @@ void OpponentActions::end_pass(const ActionInput& in) {
     if (clock_ >= kPassSeconds || (clock_ >= kPassMinimum && behind)) start(OpponentAction::Drive, 0);
 }
 
-// 0x44f8a0
-std::optional<size_t> OpponentActions::find_avoid(const ActionInput& in) const {
+std::optional<Contact> OpponentActions::contact_ahead(const ActionInput& in) const {
     std::vector<float> way;
     way.reserve(in.nodes.size());
     for (const PathNode& n : in.nodes) way.push_back(n.offset);
-    if (const std::optional<Contact> hit = first_contact(in, way, claimed_)) return hit->car;
+    return first_contact(in, way, claimed_);
+}
+
+// 0x44f8a0
+std::optional<size_t> OpponentActions::find_avoid(const ActionInput& in) const {
+    if (const std::optional<Contact> hit = contact_ahead(in)) return hit->car;
     const Neighbour* beside = lane_.side == LaneSide::Line ? nullptr : find_neighbour(in, lane_.car);
     if (!beside || !in_the_way(in.own, *beside)) return std::nullopt;
     // As in the original the speed is the one of the other car minus the own one: a slower car ahead always counts.
@@ -230,20 +258,107 @@ bool OpponentActions::start_avoid(const ActionInput& in) {
     return true;
 }
 
-void OpponentActions::choose(const ActionInput& in) {
-    if (action_ == OpponentAction::Avoid && clock_ > avoid_seconds_) start(OpponentAction::Drive, 0);
-    if (action_ == OpponentAction::Block && !find_block(in)) start(OpponentAction::Drive, 0);
-    if (action_ == OpponentAction::Pass) {
-        if (target(in))
-            end_pass(in);
-        else
-            start(OpponentAction::Draft, 0);  // the only way into it (0x450bb0, 0x44bbd0)
+// 0x452bf0. The street counts, not the car: that may be gone or come out of another street by now.
+bool OpponentActions::follow_crossing(const ActionInput& in) {
+    street_end_ -= in.own.speed * in.dt;
+    if (street_end_ < -in.own.half_length) return false;
+    if (const std::optional<Contact> hit = contact_ahead(in)) target_ = hit->car, meet_step_ = hit->step;
+    return true;
+}
+
+// 0x44ed70, 0x452b40. Neither asks whether the driver notices the car.
+bool OpponentActions::react(const ActionInput& in) {
+    if (rank() < kHitRank) {
+        if (const Neighbour* hitter = find_hitter(in)) {
+            start(OpponentAction::JustGotHit, hitter->id);
+            return true;
+        }
     }
+    if (rank() >= kCrossRank) return false;
+    const std::optional<Contact> hit = contact_ahead(in);
+    if (!hit) return false;
+    const Neighbour* crossing = find_neighbour(in, hit->car);
+    if (!crossing || !crossing->side_street_end) return false;
+    start(OpponentAction::AvoidCross, hit->car);
+    street_end_ = *crossing->side_street_end;
+    meet_step_ = hit->step;
+    return true;
+}
+
+void OpponentActions::end_action(const ActionInput& in) {
+    switch (action_) {
+        case OpponentAction::Avoid:
+            if (clock_ > avoid_seconds_) start(OpponentAction::Drive, 0);
+            break;
+        case OpponentAction::Block:
+            if (!find_block(in)) start(OpponentAction::Drive, 0);
+            break;
+        case OpponentAction::Pass:
+            if (target(in))
+                end_pass(in);
+            else
+                start(OpponentAction::Draft, 0);  // the only way into it (0x450bb0, 0x44bbd0)
+            break;
+        case OpponentAction::JustGotHit:
+            if (!find_hitter(in)) start(OpponentAction::Drive, 0);  // 0x452270
+            break;
+        case OpponentAction::AvoidCross:
+            if (!follow_crossing(in)) start(OpponentAction::Drive, 0);
+            break;
+        case OpponentAction::Accident:
+            gave_up_ = clock_ >= kAccidentSeconds;
+            if (stands_again(in.own)) start(OpponentAction::Drive, 0), gave_up_ = false;
+            break;
+        case OpponentAction::Drive:
+        case OpponentAction::Draft:
+            break;
+    }
+}
+
+void OpponentActions::choose(const ActionInput& in) {
+    end_action(in);
+    if (react(in)) return;
     if (action_ != OpponentAction::Avoid && rank() <= kAvoidRank && start_avoid(in)) return;
-    if (block_rank() > rank() && find_block(in))
+    if (kAccidentRank > rank() && lies(in.own))
+        start(OpponentAction::Accident, 0);
+    else if (block_rank() > rank() && find_block(in))
         start(OpponentAction::Block, 0);
     else if (kPassRank > rank())
         find_pass(in);
+}
+
+// 0x4522a0: away from the car that touches it.
+OpponentActions::Order OpponentActions::after_hit(const ActionInput& in) {
+    const Neighbour* hitter = target(in);
+    Order order;
+    if (!hitter) {
+        order.offsets = take(in, plan_round(in, lane_));
+        return order;
+    }
+    const Lane away{hitter->place.lateral > in.own.lateral ? LaneSide::Left : LaneSide::Right, hitter->id};
+    PlannedWay way = try_lane(in, away, kind_of(in, away));
+    order.offsets = take(in, way.offsets.empty() ? try_lane(in, {}, LaneKind::Plain) : std::move(way));
+    order.speed = speed_after_hit(in, *hitter);
+    return order;
+}
+
+// 0x452d20: behind the crossing car, in front of it, or slower.
+OpponentActions::Order OpponentActions::at_crossing(const ActionInput& in) {
+    const Neighbour* crossing = target(in);
+    Order order;
+    order.speed = kFlatOut;
+    if (!crossing) {
+        order.offsets = take(in, try_lane(in, {}, LaneKind::Plain));
+        return order;
+    }
+    PlannedWay way = way_round_crossing(in, lane_, *crossing);
+    if (!way.clear()) {
+        const CrossingSpeed through = speed_at_crossing(in, *crossing, meet_step_);
+        order.speed = through.speed;
+        order.nitrous = through.nitrous;
+    }
+    order.offsets = take(in, std::move(way));
+    return order;
 }
 
 // 0x44fb30, the choice of the way.
@@ -276,7 +391,9 @@ OpponentActions::Order OpponentActions::block(const ActionInput& in) {
     const Neighbour* follower = find_block(in);
     lane_ = {};
     claimed_.reset();
-    return {drift_to(in, follower ? follower->place.lateral : 0.0f, kBlockMargin)};
+    Order order;
+    order.offsets = drift_to(in, follower ? follower->place.lateral : 0.0f, kBlockMargin);
+    return order;
 }
 
 // 0x450bb0: the planner looks again in every frame, past the target it goes back to the line.
@@ -327,6 +444,14 @@ OpponentActions::Order OpponentActions::update(const ActionInput& in) {
             return pass(in);
         case OpponentAction::Avoid:
             return avoid(in);
+        case OpponentAction::JustGotHit:
+            return after_hit(in);
+        case OpponentAction::AvoidCross:
+            return at_crossing(in);
+        case OpponentAction::Accident:  // stops on the line (0x452710)
+            order.speed = 0.0f;
+            lane_ = {};
+            break;
         case OpponentAction::Draft:
             order = draft(in);
             lane_ = {};

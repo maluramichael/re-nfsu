@@ -16,6 +16,10 @@ struct OpponentBody {
     float lateral = 0;
     float half_width = 1.0f;
     float half_length = 2.3f;
+    float side_speed = 0;   // m/s to the right across the road
+    float braking = 10.0f;  // m/s² with all the grip of the tyres
+    int wheels_on_ground = 4;
+    float upright = 1.0f;  // z of the axis through the roof: 1 on level ground, 0 on the side
 };
 
 // Another car (record of the neighbour list, 0x57a910).
@@ -31,6 +35,9 @@ struct Neighbour {
     bool traffic = false;
     float side_speed = 0;      // m/s to the right across the road, only of traffic
     bool other_level = false;  // on a bridge above or a road below
+    bool touches = false;      // a racer that hit the opponent in the last step
+    // Only of traffic out of a side street: m ahead to the far edge of that street.
+    std::optional<float> side_street_end;
 };
 
 struct ActionInput {
@@ -48,6 +55,7 @@ struct Lane {
     LaneSide side = LaneSide::Line;
     size_t car = 0;     // the one it goes past
     bool wide = false;  // 4 m further out, round an oncoming car
+    float offset = 0;   // m to the right of the line, only with LaneSide::Line
 };
 [[nodiscard]] bool same_lane(const Lane& a, const Lane& b);
 
@@ -65,9 +73,12 @@ struct Sides {
 // The same towards the closer edge of the road, as far as it goes (0x45c370, modes 3 and 4).
 [[nodiscard]] std::vector<float> drift_to_edge(const ActionInput& in);
 
+inline constexpr float kPlanSeconds = 2.0f;  // (0x7006ec)
+inline constexpr int kPlanSteps = 20;        // own: samples of the two seconds
+inline constexpr float kPlanStep = kPlanSeconds / float(kPlanSteps);
 struct Contact {
     size_t car = 0;
-    int step = 0;  // of the plan, 0.1 s each
+    int step = 0;  // of the plan, kPlanStep each
 };
 // The first car that is hit within 2 s on this way. claimed: this one is left out.
 [[nodiscard]] std::optional<Contact> first_contact(const ActionInput& in, const std::vector<float>& offsets,
