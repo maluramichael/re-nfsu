@@ -397,6 +397,10 @@ void PackagePlayer::set_texture(int object, uint32_t texture_hash) {
     if (object >= 0 && size_t(object) < states_.size()) states_[object].texture_hash = texture_hash;
 }
 
+void PackagePlayer::fit_text(int object, float width) {
+    if (object >= 0 && size_t(object) < states_.size()) states_[object].fit_width = width;
+}
+
 void PackagePlayer::set_color(int object, int red, int green, int blue) {
     if (object < 0 || size_t(object) >= states_.size()) return;
     ObjectState& s = states_[object];

@@ -39,6 +39,8 @@ constexpr std::array<int, 3> kRed = {255, 48, 48};  // our own
 constexpr std::array<const char*, 5> kRowTexts = {"PlayersName_DATA", "Generic_DATA", "DISC_DATA",
                                                   "NumberOfPlayers_DATA", "Rep_DATA"};
 constexpr int kModeSlots = 10, kGameSlots = 6, kPlayerSlots = 4, kPingIcons = 6;
+// The mode stands in a column of the original that we fill ourselves: up to here before CONNECTION begins (font units).
+constexpr float kModeWidth = 130;
 
 // MU_Online4PlayerGameDialogueBox.fng: two settings and two buttons.
 constexpr std::array<const char*, 4> kRoomRows = {"TrackNameTitle", "LapsTitle", "JoinGameTitle", "CancelGameTitle"};
@@ -295,7 +297,9 @@ void OnlineScreens::show_games(PackagePlayer& page) {
         const OnlineGame& game = games[i];
         set_named_text(page, "Rep_DATA" + number, version_text(game.other_version.value_or(view_.version)));
         set_named_text(page, "PlayersName_DATA" + number, game.name);
-        page.set_label(find_named(page, "Generic_DATA" + number), mode_label(game.mode));
+        const int mode = find_named(page, "Generic_DATA" + number);
+        page.set_label(mode, mode_label(game.mode));
+        page.fit_text(mode, kModeWidth);
         set_named_text(page, "DISC_DATA" + number, std::string(game.lan ? "LAN" : "Internet"));
         set_named_text(page, "NumberOfPlayers_DATA" + number,
                        std::to_string(game.players) + "/" + std::to_string(game.max_players));

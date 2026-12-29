@@ -21,6 +21,7 @@ struct ObjectState {
     std::u16string text;
     uint32_t label_hash = 0;    // Sprachtext, 0 = keiner
     uint32_t texture_hash = 0;  // Bild vom Code statt der Paketressource (0 = Ressource), wie FEImage-Texturwechsel
+    float fit_width = 0;        // from code: a wider line of text is squeezed to this (font units), 0 = as it is
 };
 
 // Nachricht, die ein Objekt per Antwortart 2 an den Bildschirmcode weiterreicht
@@ -78,6 +79,8 @@ public:
     void set_label(int object, uint32_t label_hash);
     void set_text(int object, const std::u16string& text);
     void set_texture(int object, uint32_t texture_hash);
+    // Keeps a text inside a column of ours: see ObjectState::fit_width.
+    void fit_text(int object, float width);
     // Farbe vom Code (Farbfelder der Lackwahl); Alpha bleibt. Hält wie place das laufende Skript an.
     void set_color(int object, int red, int green, int blue);
     // Lage, Größe und Alpha vom Code (Listenfelder). Hält das laufende Skript an, sonst schriebe es zurück.

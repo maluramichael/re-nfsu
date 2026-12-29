@@ -1,9 +1,14 @@
 // PLAY ONLINE without a network (engine/frontend/online_screens.h): pages, keys and what the menu asks the app for.
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "assets/chunk.h"
 #include "check.h"
+#include "core/file.h"
+#include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
+#include "frontend/font.h"
 #include "frontend/front_end_flow.h"
 
 using namespace nfsu;
@@ -29,8 +34,8 @@ std::string shown(const FrontEndFlow& flow, const std::string& name) {
     return label ? to_utf8(*label) : "(none)";
 }
 
-FrontEndFlow online_menu(const std::string& game_dir) {
-    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+FrontEndFlow online_menu(const std::string& game_dir, const std::string& language = "English") {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir, language);
     flow.update(3000);
     press(flow, MenuKey::Down, 4);
     press(flow, MenuKey::Accept);
@@ -49,7 +54,83 @@ OnlineRequest only_request(FrontEndFlow& flow, Kind kind, const std::string& wha
     return requests.empty() ? OnlineRequest{} : requests.front();
 }
 
+std::vector<Font> menu_fonts(const std::string& game_dir, const std::string& language) {
+    std::vector<Font> fonts = load_fonts(ChunkFile::load(path_join(game_dir, "Languages/" + language + ".bin")));
+    for (Font& f : load_fonts(ChunkFile::load(path_join(game_dir, "Global/GLOBALA.BUN")))) fonts.push_back(f);
+    return fonts;
+}
+
+struct Span {
+    float left = 0, right = 0;  // on the 640 wide menu screen, 0 is the middle
+};
+
+std::optional<Span> text_span(const FrontEndFlow& flow, const PackagePlayer& page, int object,
+                              const std::vector<Font>& fonts) {
+    const std::optional<TextBox> box = text_box(page, object, &fonts, &flow.language());
+    if (!box) return std::nullopt;
+    const WorldTransform w = page.world(object);
+    return Span{w.origin_x + box->x0 * w.axis_x[0], w.origin_x + box->x1 * w.axis_x[0]};
+}
+
+// Every text of the open window stays on the screen.
+void check_window_fits(const FrontEndFlow& flow, const std::vector<Font>& fonts, const std::string& what) {
+    check(flow.dialog() != nullptr, what + ": a window");
+    if (!flow.dialog()) return;
+    const PackagePlayer& dialog = *flow.dialog();
+    for (size_t i = 0; i < dialog.object_count(); ++i) {
+        if (dialog.package().objects[i].type != ObjectType::String || !dialog.state(i).visible) continue;
+        if (dialog.world(static_cast<int>(i)).origin_y > 240) continue;  // parked below the screen by the package
+        if (const std::optional<Span> span = text_span(flow, dialog, static_cast<int>(i), fonts))
+            check(span->left >= -320 && span->right <= 320,
+                  what + ": " + dialog.package().objects[i].name + " from " + std::to_string(span->left) + " to " +
+                      std::to_string(span->right));
+    }
+}
+
 }  // namespace
+
+NFSU_TEST_DATA(online_menu_window_text) {
+    for (const std::string language : {"English", "German"}) {
+        const std::vector<Font> fonts = menu_fonts(game_dir, language);
+        // No connection, full, started, host gone, lost, invalid.
+        for (const uint32_t message :
+             {0xca9231e9u, 0x2fb9e887u, 0xbfde26ecu, 0xd23a8f2bu, 0x172d3929u, 0xf89631ddu}) {
+            FrontEndFlow flow = online_menu(game_dir, language);
+            flow.online_failed(message);
+            flow.update(3000);
+            check_window_fits(flow, fonts, language + " " + std::to_string(message));
+            press(flow, MenuKey::Accept);
+            check(!flow.dialog(), "OK closes the window");
+        }
+    }
+}
+
+// The column of the mode ends before that of the connection, in every language of the game.
+NFSU_TEST_DATA(online_menu_mode_column) {
+    for (const std::string language : {"English", "French", "German", "Italian", "Spanish", "Swedish", "Dutch"}) {
+        if (!file_exists(path_join(game_dir, "Languages/" + language + ".bin"))) continue;
+        const std::vector<Font> fonts = menu_fonts(game_dir, language);
+        FrontEndFlow flow = online_menu(game_dir, language);
+        press(flow, MenuKey::Down);
+        press(flow, MenuKey::Accept);
+        OnlineView view;
+        uint64_t key = 0;
+        for (const RaceMode mode : {RaceMode::Circuit, RaceMode::Sprint, RaceMode::Drag, RaceMode::Drift,
+                                    RaceMode::LapKnockout})
+            view.games.push_back({++key, "Host", mode, 1, 4, false});
+        show(flow, view);
+        flow.update(3000);
+        for (int row = 1; row <= 5; ++row) {
+            const std::string number = "_0" + std::to_string(row);
+            const auto span = [&](const char* name) {
+                return text_span(flow, flow.player(), find_named(flow.player(), name + number), fonts);
+            };
+            const std::optional<Span> mode = span("Generic_DATA"), connection = span("DISC_DATA");
+            check(mode && connection && mode->right < connection->left,
+                  language + " " + shown(flow, "Generic_DATA" + number) + " ends before the connection");
+        }
+    }
+}
 
 NFSU_TEST_DATA(online_menu_host) {
     FrontEndFlow flow = online_menu(game_dir);
@@ -150,7 +231,10 @@ NFSU_TEST_DATA(online_menu_other_version) {
     check(flow.screen() == Screen::OnlineGames && flow.dialog() && flow.online().take_requests().empty(),
           "it cannot be joined");
     const PackagePlayer& dialog = *flow.dialog();
-    const std::string text = to_utf8(dialog.state(static_cast<size_t>(find_named(dialog, "message_blurb"))).text);
+    const int blurb = find_named(dialog, "GenericString_01_DATA");
+    check(blurb >= 0, "the window of the original for online messages");
+    if (blurb < 0) return;
+    const std::string text = to_utf8(dialog.state(static_cast<size_t>(blurb)).text);
     check(text.find("0.6.0") != std::string::npos && text.find("dev-1234567") != std::string::npos,
           "the window names both versions");
 }

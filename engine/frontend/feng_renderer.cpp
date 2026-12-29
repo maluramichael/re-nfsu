@@ -175,6 +175,11 @@ float text_top(const FengObject& o, float height) {
     return (o.justification & 4) ? -0.5f * height : (o.justification & 8) ? -height : 0.0f;
 }
 
+// How far a line has to be squeezed to keep inside ObjectState::fit_width.
+float squeeze(const ObjectState& state, float width) {
+    return state.fit_width > 0 && width > state.fit_width ? state.fit_width / width : 1.0f;
+}
+
 // Texts of the console versions that the PC version never draws (label hashes at 0x4f274a): Help, Accept,
 // Customize Car, Customize Mode, two without a text, Keyboard, Back, Color Vinyl, SELECT, Exit, View Magazine.
 bool console_only(uint32_t label) {
@@ -203,7 +208,8 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
     const Color color = to_d3d(w.color);
     const Mapper m(w, screen);
     for (const std::u16string& line : lines) {
-        const float left = line_left(o, font->line_width(line));
+        const float width = font->line_width(line);
+        const float left = line_left(o, width), kx = sx * squeeze(st, width);
         for (const auto& [g, at] : font->place(line)) {
             if (g->width > 0 && g->height > 0) {
                 // FUN_004f4790: Viereck ab (x + Versatz x, y + Versatz y), Breite mindestens 4 (Speed.exe
@@ -214,10 +220,10 @@ void string_quads(const PackagePlayer& player, int i, const WorldTransform& w, c
                 const float u0 = uv.u0, v0 = uv.v0, u1 = uv.u1, v1 = uv.v1;
                 Quad q;
                 q.texture = tex;
-                m.put(q.v[0], x0 * sx, y0 * sy, color, u0, v0);
-                m.put(q.v[1], x1 * sx, y0 * sy, color, u1, v0);
-                m.put(q.v[2], x1 * sx, y1 * sy, color, u1, v1);
-                m.put(q.v[3], x0 * sx, y1 * sy, color, u0, v1);
+                m.put(q.v[0], x0 * kx, y0 * sy, color, u0, v0);
+                m.put(q.v[1], x1 * kx, y0 * sy, color, u1, v0);
+                m.put(q.v[2], x1 * kx, y1 * sy, color, u1, v1);
+                m.put(q.v[3], x0 * kx, y1 * sy, color, u0, v1);
                 out.push_back(q);
             }
         }
@@ -245,7 +251,8 @@ std::optional<TextBox> text_box(const PackagePlayer& player, int object, const s
     for (const std::u16string& line : lines) width = std::max(width, font->line_width(line));
     if (width <= 0) return std::nullopt;
     const float height = text_height(o, *font, lines.size());
-    const float sx = d.f(data_offset::Size), sy = d.f(data_offset::Size + 1);
+    const float sx = d.f(data_offset::Size) * squeeze(player.state(size_t(object)), width);
+    const float sy = d.f(data_offset::Size + 1);
     const float x = line_left(o, width), y = text_top(o, height);
     return TextBox{x * sx, y * sy, (x + width) * sx, (y + height) * sy};
 }

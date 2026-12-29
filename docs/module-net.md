@@ -62,11 +62,12 @@ PLAY ONLINE uses the original packages. The online service of the original had a
 - **Create Game** opens the port 3658 (or `-net-port`), answers on the LAN and registers at the lobby server, later if the name of the server is still being looked up. A start needs a second player.
 - **Join Game** asks the LAN and the lobby server at the same time. A game that both know is shown once, as LAN. Games of another version are listed too, in red, with their version in the column VERSION ("other version" for a host that sends no text); choosing one opens a window that names both versions, nothing is sent to the host. The own version stands at the bottom of the page and behind the mode in the room. If the server does not answer, the page says so with the text of the original, and the LAN still works.
 - **JOIN IP ADDRESS** takes `a.b.c.d` or `a.b.c.d:port`, typed in the row.
+- **Windows** (no connection, full, already started, host gone, the version note) are `MU_Online_OK_Dialog.fng`, as in the original (Speed.exe 1.4, 0x4ee3a0, the text object is filled at 0x4ee4f0). The package gives the text a maximum width, so long texts wrap.
 - After the race the menu comes back.
 
 **The lobby server is a setting:** `lobby = <host>[:port]` in `nfsu.ini`, `-lobby` on the command line, "Lobby server" in the launcher. `none` asks no server. Hidden runs ask none unless `-lobby` is given, and look for LAN games on this computer only.
 
-Assumptions: every track is open online, the limits of the latency bars are ours, "MODE" as the title of a column and "JOIN IP ADDRESS" are our texts, and which script lights which row is read from the names in the packages.
+Assumptions: every track is open online, the limits of the latency bars are ours, "MODE" as the title of a column and "JOIN IP ADDRESS" are our texts, a mode name wider than our column is squeezed, and which script lights which row is read from the names in the packages.
 
 ## Online reputation
 
