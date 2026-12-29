@@ -708,6 +708,8 @@
   "steering_collision_stamp",
   "steering_like_original",
   "street_props_air_drag",
+  "street_props_arm_from_the_foot",
+  "street_props_arm_not_turned",
   "street_props_friction_breaks_nothing",
   "street_props_hit_each_other",
   "street_props_in_a_race",
