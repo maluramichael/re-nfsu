@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "assets/train.h"
+#include "audio/game_sounds.h"
+#include "audio/train_sound.h"
 #include "check.h"
 #include "core/file.h"
 #include "fpu24.h"
@@ -161,4 +163,23 @@ NFSU_TEST_DATA(train_opponents_wait) {
         check(sim.train()->started() && home == 4,
               "seed " + std::to_string(seed) + ": " + std::to_string(home) + " of 4 home");
     }
+}
+
+NFSU_TEST_DATA(train_sound) {
+    using namespace nfsu::audio;
+    const auto streams = std::make_shared<StreamBank>(special_stream_path(game_dir));
+    Mixer mixer;
+    TrainSound sound(mixer, streams);
+    RaceSoundInput in;
+    sound.update(in);
+    check(!sound.started(), "silent before the train starts");
+    in.train = Vec3{150, 0, 0};
+    sound.update(in);
+    check(!sound.started(), "150 m away it is not started yet");
+    in.train = Vec3{90, 0, 0};
+    sound.update(in);
+    check(sound.started() && mixer.voice_count() == 1, "within 100 m it plays");
+    in.train = Vec3{250, 0, 0};
+    sound.update(in);
+    check(mixer.voice_count() == 1, "and goes on when the train drives away");
 }

@@ -172,6 +172,7 @@ struct RaceSoundInput {
     std::vector<StreetCar> traffic;  // the same car keeps its place, one out of sight is far away
     std::vector<PropHitSound> prop_hits;
     std::vector<WorldHitSound> world_hits;
+    std::optional<Vec3> train;  // the engine of the train, once it has started
 };
 
 }  // namespace nfsu::audio
