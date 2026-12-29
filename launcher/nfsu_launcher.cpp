@@ -238,6 +238,10 @@ void declare_game(re::launcher::Model& model) {
         .with_help("Signs, bins and barriers a car can knock over. Off: cars drive through them.")
         .as_switch("-street-props")
         .passed_when(as_switches);
+    preset(game_key(model.add("game", Kind::Check, "start_scene", "Start scene")))
+        .with_help("The camera ride before the countdown, while the cars roll to the line. Enter skips it.")
+        .as_flag({"-start-scene", "on"}, {"-start-scene", "off"})
+        .passed_when(as_switches);
     declare_driving(model);
     declare_on_screen(model);
 }

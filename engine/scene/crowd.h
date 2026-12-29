@@ -1,7 +1,7 @@
 #pragma once
 // The people at the start line: crowd, flag girls and flag boys of one start scene. The original launches them with the
-// scene (0x578880) and takes them away when it is over (0x47f150, Speed.exe 1.4). The camera and the cars of the scene
-// are not built yet, so the crowd plays from the frame in which the countdown starts. docs/module-crowd.md.
+// scene (0x578880) and takes them away when it is over (0x47f150, Speed.exe 1.4). Camera and cars of the scene:
+// scene/start_scene.h. docs/module-crowd.md.
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -38,7 +38,7 @@ public:
 
     Crowd(Parts parts, const Mat4& place);
 
-    // seconds since the countdown started. Moves everybody, without steps in between.
+    // seconds since the countdown started, negative in the scene before it. Moves everybody, without steps in between.
     void update(double seconds);
 
     // Empty when the scene is over.

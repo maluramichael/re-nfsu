@@ -1,0 +1,94 @@
+// -mode race, the scene before the countdown (scene/start_scene.h): the original shows it in race state 3 (0x423280)
+// and starts the countdown at its end or with the skip key (0x434b50). At the end the cars go to the grid (0x47c9e0).
+#include <cmath>
+
+#include "core/log.h"
+#include "race_mode.h"
+#include "scene_util.h"
+
+namespace nfsu::app {
+
+void RaceSession::begin_start_scene(const Crowd::Parts& parts, const Mat4& place, const std::vector<int>& positions) {
+    try {
+        start_scene_ = StartScene::create(parts, place, sim_->collision());
+    } catch (const std::exception& e) {
+        log_line("Race: no start scene (%s)", e.what());
+    }
+    if (!start_scene_) return;
+    for (size_t k = 0; k < sim_->racer_count(); ++k)
+        scene_cars_.push_back({std::make_unique<Vehicle>(sim_->racer(k).vehicle->info(), sim_->collision()),
+                               start_scene_->car(size_t(positions[k] - 1))});
+    place_scene_cars();
+    log_line("Race: start scene runs %.1f s before the countdown", start_scene_->length());
+}
+
+void RaceSession::place_scene_cars() {
+    for (size_t k = 0; k < scene_cars_.size(); ++k) {
+        const SceneCar& car = scene_cars_[k];
+        const Vehicle& on_grid = *sim_->racer(k).vehicle;
+        if (car.moved)
+            car.vehicle->reset(car.moved->position, car.moved->heading);
+        else
+            car.vehicle->set_pose(on_grid.position(), on_grid.forward(), on_grid.left());
+    }
+}
+
+void RaceSession::update_start_scene(float dt) {
+    const size_t shot = start_scene_->shot();
+    start_scene_->update(dt);
+    clock_ += dt;
+    if (start_scene_->over()) {
+        end_start_scene();
+        return;
+    }
+    place_scene_cars();
+    update_crowd();
+    collect_fx_cars();
+    fx::RaceEffects& fx = *views_[0].fx;
+    if (start_scene_->shot() != shot) fx.camera_cut();
+    fx.update(dt, fx_cars_, start_scene_->camera().eye, start_scene_->camera().view);
+    play_sounds({}, dt);
+}
+
+void RaceSession::end_start_scene() {
+    log_line("Race: start scene ends after %.1f s", start_scene_->seconds());
+    start_scene_.reset();
+    scene_cars_.clear();
+    countdown_begin_ = clock_;
+    collect_fx_cars();
+    for (size_t p = 0; p < players_; ++p) {
+        views_[p].fx->camera_cut();
+        views_[p].fx->update(0, fx_cars_, views_[p].chase->eye(), views_[p].chase->view());  // forgets the stand-ins
+    }
+    update_crowd();
+    update_hud(0);
+}
+
+const Vehicle& RaceSession::shown_vehicle(size_t racer) const {
+    return scene_cars_.empty() ? *sim_->racer(racer).vehicle : *scene_cars_[racer].vehicle;
+}
+
+CarPose RaceSession::shown_pose(size_t racer) const {
+    const Vehicle& vehicle = shown_vehicle(racer);
+    CarPose pose = car_pose_of(vehicle);
+    if (scene_cars_.empty() || !scene_cars_[racer].moved) return pose;
+    const StartScene::Car& moved = *scene_cars_[racer].moved;
+    for (size_t i = 0; i < pose.wheels.size(); ++i) {
+        const bool front = i < 2;
+        if (front) pose.wheels[i].steer = moved.steer;
+        pose.wheels[i].spin = moved.rolled / vehicle.info().wheels[i].radius;
+    }
+    return pose;
+}
+
+// 0x472950 leaves out the car the camera is in.
+bool RaceSession::hides_camera(size_t racer) const {
+    if (!start_scene_) return false;
+    constexpr float kHalfLength = 2.2f, kHalfWidth = 0.95f, kHalfHeight = 0.7f;  // m, a usual car
+    const Vehicle& car = shown_vehicle(racer);
+    const Vec3 to_eye = start_scene_->camera().eye - car.position();
+    return std::fabs(dot(to_eye, car.forward())) < kHalfLength && std::fabs(dot(to_eye, car.left())) < kHalfWidth &&
+           std::fabs(dot(to_eye, car.up())) < kHalfHeight;
+}
+
+}  // namespace nfsu::app

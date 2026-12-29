@@ -52,6 +52,9 @@ NFSU_TEST(settings_ini) {
     parse_settings("street_props = return\n", s);
     parse_settings("street_props = maybe\n", s);
     check(s.street_props == StreetPropsMode::ComeBack, "street_props = return, an unknown value changes nothing");
+    check(s.start_scene, "the start scene is on by default");
+    parse_settings("start_scene = 0\n", s);
+    check(!s.start_scene && format_settings(s).find("start_scene = 0") != std::string::npos, "start_scene = 0");
     check(format_settings(s).find("street_props = return") != std::string::npos, "street_props is written");
 }
 
@@ -79,6 +82,9 @@ NFSU_TEST(own_music_switch) {
 NFSU_TEST(settings_ini_and_command_line) {
     using nfsu::app::Options;
     check(parse({"-traffic", "3"}).traffic == 3 && parse({}).traffic == -1, "-traffic 0..3, sonst je Rennen");
+    check(parse({"-start-scene", "on"}).start_scene == true && parse({"-start-scene", "off"}).start_scene == false &&
+              !parse({}).start_scene,
+          "-start-scene");
     check(parse({"-street-props", "off"}).street_props == StreetPropsMode::Off && !parse({}).street_props,
           "-street-props");
     bool refused = false;

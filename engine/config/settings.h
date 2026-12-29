@@ -14,6 +14,7 @@
 //   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
 //   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
 //   street_props = original | return | off          signs and bins a car can knock over (config/street_props_mode.h)
+//   start_scene = 1 | 0                              camera and rolling cars before the countdown (default 1)
 //   multi_track = 1 | 0                              quick race with several tracks in a row (default 0)
 //   cheats     = 1 | 0                               teleporter for testers in the F10 menu (default 0)
 //   lobby      = <host[:port]> | none               server with the list of games for PLAY ONLINE
@@ -50,6 +51,7 @@ struct Settings {
     bool skip_intro = true;
     bool traffic = true;  // traffic = original
     StreetPropsMode street_props = StreetPropsMode::Original;
+    bool start_scene = true;   // the scene before the countdown
     bool multi_track = false;  // seventh mode of the quick race: a series of 3 to 8 races
     bool cheats = false;       // teleporter in the internal menu
     std::string lobby = kDefaultLobby;

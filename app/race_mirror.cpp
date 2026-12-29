@@ -8,7 +8,7 @@
 namespace nfsu::app {
 
 bool RaceSession::mirror_shown() const {
-    if (split()) return false;
+    if (split() || start_scene_) return false;
     RearViewState s;
     s.option = ctx_.settings.options.hud_mirror;
     s.pov = views_[0].chase->pov();

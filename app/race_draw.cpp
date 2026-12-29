@@ -12,10 +12,10 @@ namespace nfsu::app {
 
 void RaceSession::draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass, size_t player) const {
     const bool reflected = pass == CarPass::Reflection;
-    const bool without_own = pass == CarPass::Mirror || views_[player].chase->inside_car();
+    const bool without_own = pass == CarPass::Mirror || (!start_scene_ && views_[player].chase->inside_car());
     for (size_t k = 0; k < models_.size(); ++k) {
-        if ((without_own && k == player) || !sim_->car_visible(k)) continue;
-        CarPose pose = car_pose_of(*sim_->racer(k).vehicle);
+        if ((without_own && k == player) || !sim_->car_visible(k) || hides_camera(k)) continue;
+        CarPose pose = shown_pose(k);
         if (reflected) pose.body = reflected_placement_matrix(pose.body);
         models_[k]->draw(d3d, textures_, scene, pose);
     }
@@ -56,7 +56,7 @@ void RaceSession::draw() {
     city_->pose_props(sim_->street_props().poses());
     GfxDevice* d3d = ctx_.device.get();
     const float width = float(ctx_.device.width()), height = float(ctx_.device.height());
-    if (split()) {
+    if (split_picture()) {
         // Player 1 above, player 2 below.
         const float half = std::floor(height / 2);
         draw_view(0, {0, 0, width, half});
@@ -67,7 +67,7 @@ void RaceSession::draw() {
     }
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     if (mirror_shown()) mirror_.composite(d3d, ui);  // 0x409eff, before the HUD package
-    if (!(paused_ && pause_->hides_hud()))
+    if (!start_scene_ && !(paused_ && pause_->hides_hud()))
         for (size_t p = 0; p < players_; ++p) views_[p].hud->draw(ui);
     if (paused_) {
         views_[0].hud->draw_package(pause_->player(), ui);
@@ -80,15 +80,15 @@ void RaceSession::draw() {
 }
 
 CityView RaceSession::city_view_of(size_t player, const ScreenRect& region) const {
-    const ChaseCamera& chase = *views_[player].chase;
+    const CameraView& camera = start_scene_ ? start_scene_->camera() : views_[player].chase->camera_view();
     CityView view;
-    view.eye = chase.eye();
-    view.view = chase.view();
+    view.eye = camera.eye;
+    view.view = camera.view;
     view.forward = view_forward(view.view);
-    view.projection = chase.projection(region.w, region.h);  // BuildProjection 0x40dd00
+    view.projection = game_projection(camera.fov, region.w, region.h, camera.near_plane, camera.far_plane);
     // A half height picture keeps the horizontal angle and so loses the top and the bottom, the own car with it. Own
     // rule: the cut moves down (less sky, the car in the picture), the scale stays.
-    if (split()) view.projection.m[2][1] = kSplitShift;
+    if (split_picture()) view.projection.m[2][1] = kSplitShift;
     view.viewport_width = region.w;
     view.flags = player_view_flags(reverse_);
     view.time = clock_;
@@ -145,11 +145,10 @@ bool RaceSession::drop_hidden_camera(View& own, const CityView& view, const Mat4
 void RaceSession::draw_view(size_t player, const ScreenRect& region) {
     GfxDevice* d3d = ctx_.device.get();
     View& own = views_[player];
-    const ChaseCamera& chase = *own.chase;
     fx::RaceEffects& fx = *own.fx;
 
     CityView view = city_view_of(player, region);
-    const Mat4 car = sim_->racer(player).vehicle->world_matrix();
+    const Mat4 car = shown_vehicle(player).world_matrix();
     view.headlight_car = &car;
 
     CarScene scene;
@@ -163,7 +162,7 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
     draw_environment(own, view, scene);
 
     if (mirror_shown()) draw_mirror(d3d, scene);
-    if (split()) d3d->set_viewport(viewport_of(region));
+    if (split_picture()) d3d->set_viewport(viewport_of(region));
 
     fx.begin_scene(clear_color(), viewport_of(region));
     view.draw_reflected_cars = [&](GfxDevice* d) {
@@ -188,7 +187,7 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
     fx.draw_overlays(view.view, view.projection, region.w);
     fx.end_scene();
 
-    if (walls_) walls_->draw(d3d, {view.view, view.projection, chase.eye(), 120.0f});
+    if (walls_) walls_->draw(d3d, {view.view, view.projection, view.eye, 120.0f});
 }
 
 }  // namespace nfsu::app

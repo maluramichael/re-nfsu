@@ -57,7 +57,7 @@ const char* usage() {
            "          [-paint GLOSS_L1_COLOR03] [-rim BBS_STYLE01_17_23] [-laps 2] [-tune 0..3] [-opponents 3] "
            "[-reverse]\n"
            "          [-event circuit|sprint|knockout|freerun|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
-           "          [-street-props original|return|off]\n"
+           "          [-street-props original|return|off] [-start-scene on|off]\n"
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys "
            "accept,wait,mouse:X:Y,click:X:Y]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
@@ -149,6 +149,11 @@ Options parse_options(int argc, char** argv) {
             o.street_props = parse_street_props(value());
             if (!o.street_props)
                 throw std::runtime_error("-street-props takes original, return or off\n" + std::string(usage()));
+        } else if (a == "-start-scene") {
+            const std::string scene = value();
+            if (scene != "on" && scene != "off")
+                throw std::runtime_error("-start-scene takes on or off\n" + std::string(usage()));
+            o.start_scene = scene == "on";
         } else if (a == "-traffic") {
             const std::string level = value();
             if (level.size() != 1 || level[0] < '0' || level[0] > '3')

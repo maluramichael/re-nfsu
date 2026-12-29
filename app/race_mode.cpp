@@ -10,6 +10,7 @@
 #include "career_store.h"
 #include "config/settings.h"
 #include "core/file.h"
+#include "core/background.h"
 #include "core/log.h"
 #include "display.h"
 #include "game/career_race.h"
@@ -167,7 +168,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         for (size_t k = 0; k < sim_->racer_count(); ++k) views_[p].fx->add_car(k, sim_->racer(k).car, car_solids[k]);
     }
     load_traffic(d3d);
-    load_start_crowd(setup.seed);
+    // Computer drivers, races between games and hidden or repeatable runs begin with the countdown.
+    const bool watched = !computer_drives_ && !repeatable && !background_mode();
+    load_start_crowd(setup.seed, !ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched));
 
     for (size_t p = 0; p < players_; ++p) {
         View& view = views_[p];
@@ -195,8 +198,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     }
     if (ctx.net)
         start_net_race();
-    else
-        countdown_begin_ = clock_;  // RaceSimulation startet den Countdown im Konstruktor
+    else if (!start_scene_)
+        countdown_begin_ = clock_;  // RaceSimulation starts the countdown in its constructor
 
     add_input_sources();
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
@@ -268,7 +271,7 @@ void RaceSession::draw_traffic(GfxDevice* d3d, const CarScene& scene, bool refle
 void RaceSession::cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const {
     for (size_t k = 0; k < models_.size(); ++k)
         if (k != player && sim_->car_visible(k))
-            models_[k]->draw_shape(d3d, car_pose_of(*sim_->racer(k).vehicle), place);
+            models_[k]->draw_shape(d3d, shown_pose(k), place);
     for (const TrafficInstance& t : visible_traffic(scene))
         if (t.model) t.model->draw_shape(d3d, t.pose, place);
 }
@@ -486,18 +489,22 @@ void RaceSession::apply_options(const frontend::RaceOptionEffects& changed) {
     }
 }
 
-// -keys im Rennen: "pause" hält an (wie Escape), die übrigen Menütasten gehen ins Pausemenü.
+// -keys in the race: "pause" pauses (like Escape), "accept" skips the start scene, the other menu keys go to the
+// pause menu.
 void RaceSession::press_scripted(float dt) {
     if (ctx_.menu_keys.empty()) return;
     key_timer_ -= dt;
     if (key_timer_ > 0) return;
     const std::string k = ctx_.menu_keys.front();
-    if (!paused_ && k != "pause") return;
+    const bool skip = start_scene_ && !paused_ && k == "accept";
+    if (!paused_ && !skip && k != "pause") return;
     key_timer_ = kScriptKeyPause;
     ctx_.menu_keys.erase(ctx_.menu_keys.begin());
     log_line("Rennen: Eingabe %s", k.c_str());
     frontend::MenuKey key;
-    if (k == "pause") {
+    if (skip) {
+        end_start_scene();
+    } else if (k == "pause") {
         if (paused_)
             pause_->escape();
         else
@@ -553,8 +560,9 @@ void RaceSession::update(float dt) {
         views_[p].input.update();
         pause_key = pause_key || views_[p].input.pressed(GameAction::Pause);
     }
-    // Escape pausiert immer, auch wenn die Pause anders belegt ist.
-    if (key_pressed(VK_ESCAPE) || pause_key) {
+    // Escape always pauses, also when the pause is bound to another key. In the start scene the pause key skips, as
+    // Start on the pad does in the original.
+    if (key_pressed(VK_ESCAPE) || (pause_key && !start_scene_)) {
         pause();
         update_feedback(dt);
         update_hud(dt);
@@ -562,6 +570,14 @@ void RaceSession::update(float dt) {
     }
     press_scripted(dt);
     if (paused_) return;
+    if (start_scene_) {
+        const bool enter = key_pressed(VK_RETURN), space = key_pressed(VK_SPACE);
+        if (enter || space || pause_key) end_start_scene();
+    }
+    if (start_scene_) {
+        update_start_scene(dt);
+        return;
+    }
     for (size_t p = 0; p < players_; ++p) {
         const View& view = views_[p];
         if (view.input.pressed(GameAction::Camera)) view.chase->cycle_pov();
@@ -588,10 +604,34 @@ void RaceSession::update(float dt) {
 
     for (size_t p = 0; p < players_; ++p) views_[p].chase->update(camera_target(p), game_dt);
 
+    collect_fx_cars();
+    const std::vector<BodyContact> contacts = sim_->take_body_contacts();
+    for (size_t p = 0; p < players_; ++p) {
+        views_[p].fx->update(game_dt, fx_cars_, views_[p].chase->eye(), views_[p].chase->view());
+        for (const BodyContact& c : contacts) views_[p].fx->contact(c);
+    }
+    update_damage();
+
+    play_sounds(contacts, game_dt);
+
+    // Split screen waits for both players.
+    const bool over = sim_->race().state() == RaceState::Finished || (!split() && sim_->race().racer(0).finished);
+    if (over) {
+        finished_for_ += dt;
+        if (finished_for_ > kFinishLinger) {
+            post_ = std::make_unique<PostRace>(ctx_, *views_[0].hud, *sim_, request_);
+            ctx_.window.take_mouse();
+        }
+    }
+    update_hud(dt);
+    update_status(dt);
+}
+
+void RaceSession::collect_fx_cars() {
     fx_cars_.clear();
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         fx::EffectsCar c;
-        c.vehicle = sim_->car_visible(k) ? sim_->racer(k).vehicle.get() : nullptr;  // ausgeschieden: keine Effekte
+        c.vehicle = sim_->car_visible(k) ? &shown_vehicle(k) : nullptr;  // knocked out: no effects
         c.human = k < players_;
         c.brake = sim_->racer(k).last_controls.brake;
         fx_cars_.push_back(c);
@@ -605,35 +645,23 @@ void RaceSession::update(float dt) {
             c.traffic = true;
             fx_cars_.push_back(c);
         }
-    const std::vector<BodyContact> contacts = sim_->take_body_contacts();
-    for (size_t p = 0; p < players_; ++p) {
-        views_[p].fx->update(game_dt, fx_cars_, views_[p].chase->eye(), views_[p].chase->view());
-        for (const BodyContact& c : contacts) views_[p].fx->contact(c);
-    }
-    update_damage();
+}
 
+void RaceSession::play_sounds(const std::vector<BodyContact>& contacts, float dt) {
     fill_sound_input(sound_, *sim_);
     fill_world_hits(sound_, *sim_, contacts);
     const audio::EngineView view =
-        views_[0].chase->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
-    fill_engine_frame(engines_, *sim_, views_[0].chase->camera_view(), view);
+        !start_scene_ && views_[0].chase->pov() == kPovHood ? audio::EngineView::Hood : audio::EngineView::Outside;
+    fill_engine_frame(engines_, *sim_, start_scene_ ? start_scene_->camera() : views_[0].chase->camera_view(), view);
+    for (size_t k = 0; k < scene_cars_.size(); ++k) {
+        engines_.cars[k].position = shown_vehicle(k).position();
+        engines_.cars[k].forward = shown_vehicle(k).forward();
+    }
     fill_sound_scene(sound_, *sim_, engines_, large_traffic_);
     if (!split()) fill_tunnel(sound_, engines_, sim_->track().zones);  // no tunnel sounds with two players (0x52b2d0)
     sound_.special_camera = views_[0].chase->special_mode() != 0;
-    ctx_.audio.race_frame(sound_, engines_, game_dt);
-    sound_ = {};  // Ereignisfelder gelten nur für ein Bild
-
-    // Split screen waits for both players.
-    const bool over = sim_->race().state() == RaceState::Finished || (!split() && sim_->race().racer(0).finished);
-    if (over) {
-        finished_for_ += dt;
-        if (finished_for_ > kFinishLinger) {
-            post_ = std::make_unique<PostRace>(ctx_, *views_[0].hud, *sim_, request_);
-            ctx_.window.take_mouse();
-        }
-    }
-    update_hud(dt);
-    update_status(dt);
+    ctx_.audio.race_frame(sound_, engines_, dt);
+    sound_ = {};  // the events count for one frame only
 }
 
 // One frame of the race with the input of the player. Returns its length in game time.

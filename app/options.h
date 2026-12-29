@@ -25,6 +25,8 @@ struct Options {
     int traffic = -1;
     // -street-props original|return|off, goes before nfsu.ini (street_props)
     std::optional<StreetPropsMode> street_props;
+    // -start-scene on|off, goes before nfsu.ini (start_scene). On also plays it in hidden runs and with -autodrive.
+    std::optional<bool> start_scene;
     bool reverse = false;
     bool autodrive = false;  // Spielerauto fährt die KI (Läufe ohne Tastatur, Prüfung von Runden und Ziel)
     bool mute = false;
