@@ -279,12 +279,13 @@ void GarageScreens::move(int dx, int dy) {
     const size_t n = count();
     if (n == 0) return;
     Page& p = pages_.back();
-    if (p.kind == Kind::Paint && dy != 0) {
-        const long to = long(p.index) + dy * 10;
-        p.index = size_t(std::clamp(to, 0L, long(n) - 1));
+    if (p.kind == Kind::Paint) {
+        move_colour(dx, dy);
         return;
     }
-    p.index = (p.index + n + size_t(dx + dy < 0 ? -1 : 1)) % n;
+    // The lists of the garage stop at both ends (0x506e10, 0x5125f0 and the like of every screen).
+    const long to = long(p.index) + (dx + dy < 0 ? -1 : 1);
+    p.index = size_t(std::clamp(to, 0L, long(n) - 1));
 }
 
 void GarageScreens::step_finish(int step) {
@@ -511,7 +512,7 @@ GarageScreens::Result GarageScreens::answer(bool yes) {
             log_line("Garage: %s Aufkleber %s, Zone %d Platz %d", car().c_str(),
                      decal ? decal->name.c_str() : "entfernt", int(p.zone), p.place + 1);
             changed();
-            break;
+            return back();  // the original leaves the page (0x512900, then 0x507020 as for the Back key)
         }
         case Ask::ReplaceVinyl:
         case Ask::None:

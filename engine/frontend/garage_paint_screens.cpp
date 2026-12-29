@@ -32,6 +32,8 @@ uint32_t group_text(uint32_t brand) {
     return 0xd63e2bb0;  // "Gloss Paint"
 }
 
+constexpr int kColourColumns = 10;
+
 // Reihenfolge und Zeilen der Farbwahl: Stufe 1 hat eine Zehnerreihe, Stufe 2 zwei, Stufe 3 drei.
 int first_field(int level) {
     return level <= 1 ? 1 : level == 2 ? 11 : 31;
@@ -157,6 +159,24 @@ GarageScreens::Click GarageScreens::point_paint(const MenuMouse& mouse, const Pa
         break;
     }
     return c;
+}
+
+// One field further in the table, over one empty field at most, else the frame stays (0x4dc280).
+void GarageScreens::move_colour(int dx, int dy) {
+    const auto on_field = colour_fields();
+    const auto now = std::find(on_field.begin() + 1, on_field.end(), selected());
+    if (now == on_field.end()) return;
+    const int at = int(now - on_field.begin()) - 1;
+    int row = at / kColourColumns, column = at % kColourColumns;
+    for (int step = 0; step < 2; ++step) {
+        row += dy;
+        column += dx;
+        if (row < 0 || row >= kColourFields / kColourColumns || column < 0 || column >= kColourColumns) return;
+        if (const ShopItem* item = on_field[size_t(row * kColourColumns + column + 1)]) {
+            pages_.back().index = size_t(item - items().data());
+            return;
+        }
+    }
 }
 
 // The colour on each field of the table, nullptr for the free ones.

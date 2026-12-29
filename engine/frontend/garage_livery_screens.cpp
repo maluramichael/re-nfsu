@@ -250,7 +250,8 @@ GarageScreens::Result GarageScreens::open_layout(const Page& page) {
 void GarageScreens::livery_move(int dx, int dy) {
     Page& p = pages_.back();
     if (dx != 0) {
-        p.index = (p.index + kVinylMenuLayers + size_t(dx < 0 ? -1 : 1)) % kVinylMenuLayers;
+        // Stops at the first and the last layer (0x4e352f, 0x4e36a0), only the exchange goes round (0x4e3750).
+        p.index = size_t(std::clamp(int(p.index) + (dx < 0 ? -1 : 1), 0, int(kVinylMenuLayers) - 1));
         return;
     }
     // Auf und Ab schieben die Ebene (im Spiel zwei Controllertasten).

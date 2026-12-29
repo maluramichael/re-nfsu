@@ -301,3 +301,16 @@ The rebuild keeps the hashes in `Garage::brands` and in the optional line `brand
 - CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
 - "Presets", der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
 - Die Straße bremst in Felgen- und Farbwahl nicht auf 1 km/h ab.
+
+## Ends of the lists, and the way back
+
+NFS-6997, read in the disassembly of Speed.exe 1.4, not watched in the running original.
+
+| Rule | Source |
+|---|---|
+| After "yes" to fitting or removing a decal the page is left, one step back as with the Back key: to the zones for a window, to the places or the layout for the rest | 0x512900 sets +0x92 (messages 0x5583d1ce and 0x7a45b5c5), the next frame calls 0x507020 |
+| The brand list stops at "Remove Decal" and at the last brand | 0x5125f0 |
+| Every other list of the garage stops at both ends as well: hub, visual, body, rim brands, parts, paint menu, decal zones, layouts and places | 0x505130, 0x505cd0, 0x506e10, 0x50dc60, 0x5083c0, 0x50c430, 0x50fee0, 0x510860, 0x511810 and the copies of the other screens |
+| Vinyl type, group and list stop at both ends | 0x4e2310 |
+| The four vinyl layers stop at the first and the last one. Exchanging two layers goes round from one end to the other | 0x4e352f, 0x4e36a0, 0x4e3750 |
+| In the colour table a step goes one field further, over one empty field at most, else the frame stays. A row does not run on into the next one | 0x4dc280 |

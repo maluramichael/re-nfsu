@@ -200,6 +200,7 @@ private:
     void step_finish(int step);
     static constexpr int kColourFields = 60;  // ColorElement_1..60 in PC_ColorPicker
     std::array<const ShopItem*, kColourFields + 1> colour_fields() const;
+    void move_colour(int dx, int dy);
     Click point_paint(const MenuMouse& mouse, const PackagePlayer& page);
     CarPartChoices livery_preview() const;
     const std::vector<DecalBrand>& brands() const;

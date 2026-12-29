@@ -41,6 +41,11 @@ int installed_level(const Career& career, const CarPartDatabase& parts, uint8_t 
     return 0;
 }
 
+// The lists of the garage stop at both ends: the key that leads from the entry to the wanted one.
+MenuKey towards(size_t index, size_t want) {
+    return index == want ? MenuKey::Accept : index < want ? MenuKey::Right : MenuKey::Left;
+}
+
 // Führt die Teile-Datenbank für dieses Auto ein Teil der Kategorie in der Stufe?
 bool offered(const CarPartDatabase& parts, const std::string& car, PartCategory category, int level) {
     const uint8_t slot = category_slot(category);
@@ -196,7 +201,7 @@ MenuStep MenuPilot::trade(const frontend::FrontEndFlow& menu, const Career& care
     auto is = [&](const char* name) { return std::strcmp(garage.package(), name) == 0; };
     if (is("MU_Garage.fng")) {
         scrolled_ = 0;
-        return {garage.index() == kGarageTradeIn ? MenuKey::Accept : MenuKey::Right};
+        return {towards(garage.index(), kGarageTradeIn)};
     }
     if (is("MU_PerformanceStats.fng")) return {MenuKey::Accept};
     if (is("MU_UG_TradeCarConfirm.fng")) {
@@ -221,7 +226,7 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
     const char* page = garage.package();
     auto is = [&](const char* name) { return std::strcmp(page, name) == 0; };
     // Auf der Seite zum Eintrag want und annehmen.
-    auto choose = [&](size_t want) -> MenuStep { return {garage.index() == want ? MenuKey::Accept : MenuKey::Right}; };
+    auto choose = [&](size_t want) -> MenuStep { return {towards(garage.index(), want)}; };
     const bool performance = missing_upgrade(career).has_value();
     const std::optional<Styling> style =
         performance ? std::nullopt : wanted_styling(career, garage.part_database().get());
@@ -230,7 +235,10 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
         return car.empty() ? MenuStep{MenuKey::Back} : trade(menu, career, car);
     }
     // Knoten der Garage: VISUAL, PERFORMANCE.
-    if (is("MU_Garage.fng")) return choose(performance ? 1 : 0);
+    if (is("MU_Garage.fng")) {
+        scrolled_ = 0;
+        return choose(performance ? 1 : 0);
+    }
     if (!style) return {MenuKey::Back};
     int body = -1, accessory = -1;
     for (int i = 0; i < 6; ++i)
@@ -250,6 +258,8 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
             scrolled_ = 0;
             return {MenuKey::Accept};
         }
+        // The list opens on the installed part and stops at its ends: back to the first one, then through.
+        if (scrolled_ == 0 && garage.index() > 0) return {MenuKey::Left};
         ++scrolled_;
         if (rims && scrolled_ > kRimScroll) {
             // Diese Marke hat die Stufe nicht in der Größe des Autos.

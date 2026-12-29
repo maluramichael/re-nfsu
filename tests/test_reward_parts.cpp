@@ -222,7 +222,12 @@ NFSU_TEST_DATA(reward_samantha_screen) {
 NFSU_TEST_DATA(reward_wide_body) {
     Rewards r(game_dir);
     r.flow.open_career_garage();
-    press(r.flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Left});
+    press(r.flow, {MenuKey::Accept, MenuKey::Accept});
+    // The list stops at its last entry.
+    const auto to_last = [&] {
+        for (int i = 0; i < 8; ++i) press(r.flow, {MenuKey::Right});
+    };
+    to_last();
     check(r.flow.garage().index() == 5, "no entry for wide bodies without one");
 
     win(r.career, 111);
@@ -245,12 +250,15 @@ NFSU_TEST_DATA(reward_wide_body) {
     check(!r.flow.garage().selected() && shown(r.flow.player(), "LockedIcon") && sounds.size() == 1 &&
               sounds[0] == UiSound::Refused,
           "bumpers are locked under a wide body");
-    press(r.flow, {MenuKey::Left, MenuKey::Accept});
+    to_last();
+    press(r.flow, {MenuKey::Accept});
     const ShopItem* kit = r.flow.garage().selected();
     check(kit && kit->level == 4, "the seventh entry lists it, on the installed one");
     press(r.flow, {MenuKey::Left, MenuKey::Accept});
     check(part_choice(r.career.garage().career, slot) == 0, "the first entry takes it off");
-    press(r.flow, {MenuKey::Back, MenuKey::Right, MenuKey::Accept});
+    press(r.flow, {MenuKey::Back});
+    for (int i = 0; i < 8; ++i) press(r.flow, {MenuKey::Left});
+    press(r.flow, {MenuKey::Accept});
     check(r.flow.garage().selected() != nullptr, "bumpers are open again");
 }
 
