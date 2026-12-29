@@ -78,7 +78,7 @@ RoadNetwork fork(BranchKind kind) {
     return net;
 }
 
-const OpponentCar kCar{kLine, 1.0f};
+constexpr OpponentCar kCar{kLine, 1.0f};
 
 RoadLink link_of(BranchKind kind) {
     RoadLink l;
