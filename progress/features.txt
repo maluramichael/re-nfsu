@@ -51,7 +51,7 @@ Interface | Menu details: disclaimer screen, kerning, race map icons, locked car
 Interface | Menu pages fade in part by part | feng_broadcast_reaches_all_objects,feng_broadcast_keeps_the_highlight,feng_pages_fade_in
 Interface | Movie subtitles, drag and drift explainer movies | movie_subtitle_format,movie_subtitle_line,movie_explainers,menu_mouse_explainer
 Career | Movie before the briefing of events 7, 15 and 92 | movie_order_around_briefing
-Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics
+Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics,rigid_body_square_axes
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
 Race | Chase camera | camera_chase_steady_state,camera_chase_crash_and_air,camera_wall_push_is_smooth,chase_camera_follow
 Race | Circuit, sprint, knockout and lap counting | race_laps_closed_1001,race_sprint_synthetic,race_ranking_1001,race_sim_1001_circuit,race_sim_1102_sprint
