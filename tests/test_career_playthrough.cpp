@@ -119,6 +119,7 @@ std::vector<StageKind> stage_kinds(const CareerData& data) {
             kinds.emplace(std::make_tuple(mode, track, reverse), StageKind{&e, int(s), name});
         }
     std::vector<StageKind> out;
+    out.reserve(kinds.size());
     for (const auto& [key, kind] : kinds) out.push_back(kind);
     return out;
 }
