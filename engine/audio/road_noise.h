@@ -43,22 +43,27 @@ private:
         std::vector<SoundLoop> voices;
     };
     struct Side {
+        Side(bool is_left, LoopChannel channel) : left(is_left), edge(channel) {}
+
         bool left = false;
         int surface = -1;  // the last one both wheels agreed on
         int index = -1;    // loop of that surface
-        std::array<Roll, 2> rolls;
-        size_t current = 0;  // the other one fades out
+        // The current loop and two that fade out: a surface can change twice within the fade of 150 ms.
+        std::array<Roll, 3> rolls;
+        size_t current = 0;
+        HeldShot edge;       // the last transition, turned down with the distance to the camera
+        LoopTone edge_tone;  // as it began
     };
 
     void change_surface(Side& side, int surface);
     int transition(int from, int to);
-    void edge(int index, const RaceSoundInput& in, int azimuth, std::vector<SoundCommand>& out) const;
+    void start_edge(Side& side, int index, float speed, int azimuth, std::vector<SoundCommand>& out) const;
     static void steer(Side& side, const SideWheels& wheels, const RaceSoundInput& in, int azimuth);
     static void play(Roll& roll, float dt, std::vector<SoundCommand>& out);
 
     RoadRules rules_;
     SoundRandom random_;
-    std::array<Side, 2> sides_;
+    std::array<Side, 2> sides_{Side{true, LoopChannel::RoadEdge1}, Side{false, LoopChannel::RoadEdge2}};
 };
 
 }  // namespace nfsu::audio

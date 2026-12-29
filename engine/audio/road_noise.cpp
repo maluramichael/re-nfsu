@@ -22,6 +22,8 @@ constexpr int kPaved = 5, kPavedOther = 6;  // the second side to come onto the 
 // Transitions: index k is place k + 1 of the bank (0x52cf20, 0x52ae60).
 constexpr int kOntoGrate = 0, kOffGrate = 1, kOntoRough = 2;
 constexpr float kGrateVolume = 12000, kRoughVolume = 24500;
+// How far a running transition is heard. The loops do not get quieter with the distance.
+constexpr SoundReaches kEdgeReaches{{20, 90}, {20, 80}, {20, 60}};  // m, 0x6f4490
 
 struct CurvePoint {
     float mph, value;
@@ -94,7 +96,6 @@ float road_noise_level(float speed) {
 
 RoadNoise::RoadNoise(RoadRules rules, uint32_t seed) : rules_(std::move(rules)), random_(seed) {
     int channel = static_cast<int>(LoopChannel::Road1);
-    sides_[0].left = true;
     for (Side& side : sides_)
         for (Roll& roll : side.rolls)
             for (size_t k = 0; k < kVoices; ++k) roll.voices.emplace_back(static_cast<LoopChannel>(channel++));
@@ -107,10 +108,10 @@ int RoadNoise::transition(int from, int to) {
     return to == 14 ? kOntoRough + random_.below(2) : -1;
 }
 
-// A transition. The original goes on to follow the distance while it sounds, which stays the same for the own car.
-void RoadNoise::edge(int index, const RaceSoundInput& in, int azimuth, std::vector<SoundCommand>& out) const {
+// A transition. It keeps the pitch and direction it began with (0x52a890 only sets its volume anew).
+void RoadNoise::start_edge(Side& side, int index, float speed, int azimuth, std::vector<SoundCommand>& out) const {
     if (!rules_.single) return;
-    const float mph = in.speed * kMphPerMs;
+    const float mph = speed * kMphPerMs;
     const float volume = index >= kOntoRough ? kRoughVolume : kGrateVolume;
     PatchState state(rules_.single);
     state.set(RoadParam::Sample, index);
@@ -119,9 +120,9 @@ void RoadNoise::edge(int index, const RaceSoundInput& in, int azimuth, std::vect
     state.set(RoadParam::Azimuth, azimuth);
     state.set(RoadParam::Mode, 1);
     state.tick(kPatchTickMs);  // nothing in this program changes later
-    const LoopTone tone = voice_tone(state.voices().front(), Bank::Road);
-    out.push_back(
-        {SoundOp::Shot, LoopChannel{}, tone.sample, tone.volume, tone.pitch, tone.pan, SoundClass::RoadEdges});
+    side.edge_tone = voice_tone(state.voices().front(), Bank::Road);
+    side.edge_tone.sound_class = SoundClass::RoadEdges;
+    side.edge.play(side.edge_tone, out);
 }
 
 // The loop so far fades out, the one of the new surface begins.
@@ -133,7 +134,7 @@ void RoadNoise::change_surface(Side& side, int surface) {
 
     std::optional<PatchState>& so_far = side.rolls[side.current].state;
     if (so_far) so_far->release();
-    side.current = 1 - side.current;
+    side.current = (side.current + 1) % side.rolls.size();  // the oldest one makes room
     std::optional<PatchState>& state = side.rolls[side.current].state;
     state.reset();
     if (side.index < 0 || !rules_.loops) return;
@@ -176,18 +177,22 @@ void RoadNoise::update(const RaceSoundInput& in, float dt, std::vector<SoundComm
         const int before = side.surface, surface = wheels.surface_after(before);
         if (surface != before) {
             const int shot = transition(before, surface);
-            if (shot >= 0 && wheels.grounded) edge(shot, in, azimuth, out);
+            if (shot >= 0 && wheels.grounded) start_edge(side, shot, in.speed, azimuth, out);
             change_surface(side, surface);
         }
+        const float heard = heard_from(kEdgeReaches, in.ear, in.look, side_place(in, side.left)).volume;
+        side.edge.set(side.edge_tone.volume * heard, side.edge_tone.pan, dt, out);
         steer(side, wheels, in, azimuth);
         for (Roll& roll : side.rolls) play(roll, dt, out);
     }
 }
 
 void RoadNoise::mute(std::vector<SoundCommand>& out) const {
-    for (const Side& side : sides_)
+    for (const Side& side : sides_) {
         for (const Roll& roll : side.rolls)
             for (const SoundLoop& voice : roll.voices) voice.mute(out);
+        side.edge.mute(out);
+    }
 }
 
 }  // namespace nfsu::audio

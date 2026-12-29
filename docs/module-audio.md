@@ -443,12 +443,15 @@ Both programs of `ROADNOISE_00` get every call. The first one plays single sound
 | | times 1 + 0.01 per m/s of slip, at most 1.2, times 1 + 0.15 * mean share of the grip in use, at most 6000 | 0x6b64a0 to 0x6b64ac, 0x6ccbfc |
 | Volume of a transition | 12000 for places 1 and 2, 24500 for 3 and 4, times 20000 / 32768 up to 12 mph, rising to full at 60 | 0x52ae60, 0x70589c |
 | Pitch of a transition | 3600 up to 12 mph, 4400 from 60 on | 0x7058b8 |
+| Distance of a running transition | full up to 20 m, silent from 90 m ahead, 80 m to the sides, 60 m behind, from the camera to the point beside the car | 0x6f4490 |
+
+A transition sounds to the end of its sample. While it does, only its volume changes with that distance, pitch and direction stay as they began (0x52a890). A side holds one transition, a new one replaces it. The loops do not get quieter with the distance.
 
 What the second program does with it (`audio_road_samples`, `audio_road_dirt`): a loop fades in and out within 150 ms. The direction shifts its pitch a little, so that the same loop left and right does not sound like one. On dirt two more voices take turns with stones: a random one of places 13 to 16, a little higher or lower each time, and the next one begins before the last one is over. Surface 9 has no loop (0x52cea0), so only surface 8 has stones.
 
 If both sides are on the same asphalt, the second one to come onto it takes place 11 instead of 10.
 
-Assumptions: the transitions keep volume and direction from their start, where the original goes on to follow the distance to the car. A side that changes its surface twice within 150 ms cuts the older loop.
+A side can change its surface twice within the fade of 150 ms, so it keeps up to two loops that fade out beside the current one. On the courses driven by the autopilot (one race each) this happened 0 to 16 times, most on course 1002, never more than two at once.
 
 Tests (`tests/test_road_noise.cpp`): `audio_road_*`, damaged files `broken_engine_sounds`.
 
