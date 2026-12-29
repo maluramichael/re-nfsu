@@ -125,6 +125,21 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Walls | contact search below; pushed out after the step instead of stopping at the time of impact | `GroundHit::is_wall` only counts as "no ground" |
 | Handschaltung | Gangwunsch = aktueller Zielgang ± 1 über RealDriver+0x1d4 | Tastenhandler 0x461e10 ff. nicht gelesen |
 
+## Size of an impulse: the inertia stays in model axes
+
+An oddity of the original. The size of an impulse is the closing speed divided by the sum of 1/m + n·((I⁻¹(r×n))×r) of both bodies. `0x46ba50` calculates this term from an arm r and a normal n in world axes, but the inverse inertia I⁻¹ comes in model axes. For a car `0x46a0c0` takes it from the rigid body (+0x150, or +0x190 when +0x138 is set) and only scales it by 0.4 (1.0 after a crash). So the same hit is stronger or weaker depending on which way the car points.
+
+It holds for every contact. Walls, cars and street props all go through `0x592fd0`, `0x46b790` and `0x46bae0`, which calls `0x46ba50` for each of the two bodies without asking for their type (`0x46be36`, `0x46be5c`). The matrix comes from slot +0x5c of the vtable: car `0x46a0c0`, street prop `0x5951a0`, track polygon `0x466780` (all zero).
+
+| RX7 at 20 m/s straight into something fixed, contact 1.8 m in front of and 0.6 m above its centre of mass | Original | re-nfsu |
+|---|---|---|
+| Car points along x | 35.95 | 35.95 |
+| Car points along y | 25.89 | 25.88 |
+
+The values of the original come from its machine code (`0x46bae0`) run in a CPU emulator. Until NFS-6992 the rebuild turned the inertia with the car and gave the same impulse for both.
+
+Only the size is affected. The spin that follows from the impulse uses the turned inertia (`0x585810`). Rebuilt in `Vehicle::collision_term`, test `contact_impulse_inertia_not_turned`. For street props: [module-street-props.md](module-street-props.md).
+
 ## Vertical part of an impulse
 
 `Contact::ResolveImpulse` 0x46bae0 has one factor on the upward part (z) of an impulse, 0.25 (0x6b7268, its only two readers are 0x46c572 and 0x46c5a1). The byte +0x15 of a body is its type: 0 car (vtable 0x6c8798), 1 street prop (0x6b8b18), 3 track polygon (0x6c8720).

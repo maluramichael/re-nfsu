@@ -50,8 +50,12 @@ float Vehicle::collision_inertia_scale() const {
     return reset_state_ == 1 ? 1.0f : kInertiaScale;  // 0x6b7280: 1.0 after an impact (car+0x38 == 1)
 }
 
+// Oddity of the original (0x46ba50 with the matrix of 0x46a0c0): the inverse inertia stays in model axes while r and n
+// are in the world, so the same hit is stronger or weaker depending on which way the car points. This holds for walls,
+// cars and street props alike. The spin that follows from the impulse is right (0x585810, omega_from).
 float Vehicle::collision_term(Vec3 r, Vec3 n) const {
-    return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * collision_inertia_scale(), r));
+    const Vec3 turn = rigid::transform(inv_inertia(), cross(r, n)) * collision_inertia_scale();
+    return collision_inv_mass() + dot(n, cross(turn, r));
 }
 
 // 0x46c00c to 0x46c09b: a car that is not tipped over slides along everything that does not give way (1/m = 0: track
