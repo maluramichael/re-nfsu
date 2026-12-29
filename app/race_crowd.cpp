@@ -1,4 +1,4 @@
-// -mode race, the people at the start line (scene/crowd.h).
+// -mode race, the people at the start and the finish line (scene/crowd.h).
 #include <algorithm>
 
 #include "assets/race_scenes.h"
@@ -21,13 +21,33 @@ int grid_position(const std::vector<StartPose>& grid, Vec3 car) {
 
 }  // namespace
 
-void RaceSession::load_start_crowd(uint32_t seed, bool with_scene) {
+// The marker of the start or finish line with its origin on the ground.
+std::optional<TrackMarker> RaceSession::line_on_ground(const char* name) const {
+    const TrackMarker* marker = sim_->track().marker(name);
+    if (!marker) return std::nullopt;
+    TrackMarker line = *marker;
+    SurfaceHit ground;
+    if (sim_->collision().surface_below(line.position, ground)) line.position.z = ground.height;
+    return line;
+}
+
+std::string RaceSession::ingameb_path() const {
+    return path_join(path_join(ctx_.options.data_dir, "Global"), "INGAMEB.BUN");
+}
+
+Crowd::Parts RaceSession::read_scene(const ChunkFile& ingameb, int scene) const {
     const std::string& data = ctx_.options.data_dir;
-    const TrackMarker* line =
-        sim_->track().marker(reverse_ ? marker_name::BackwardStartLine : marker_name::ForwardStartLine);
+    const ChunkFile trackb =
+        ChunkFile::load(path_join(path_join(data, "Tracks"), "TRACKB" + std::to_string(track_id_) + ".lzc"));
+    return load_crowd({region_stream_path(data, sim_->track_info()), city_->stream(), trackb, ingameb}, scene);
+}
+
+void RaceSession::load_start_crowd(bool with_scene) {
+    const std::optional<TrackMarker> line =
+        line_on_ground(reverse_ ? marker_name::BackwardStartLine : marker_name::ForwardStartLine);
     if (!line) return;
     try {
-        const ChunkFile ingameb = ChunkFile::load(path_join(path_join(data, "Global"), "INGAMEB.BUN"));
+        const ChunkFile ingameb = ChunkFile::load(ingameb_path());
         const std::vector<StartPose> grid = sim_->race().grid(int(sim_->racer_count()));
         std::vector<int> positions;
         positions.reserve(sim_->racer_count());
@@ -35,17 +55,11 @@ void RaceSession::load_start_crowd(uint32_t seed, bool with_scene) {
             positions.push_back(grid_position(grid, sim_->racer(k).vehicle->position()));
         const std::vector<int> humans(positions.begin(), positions.begin() + std::ptrdiff_t(players_));
         const std::optional<int> scene =
-            choose_start_scene(load_race_scene_lists(ingameb), sim_->racer_count(), humans, seed);
+            choose_start_scene(load_race_scene_lists(ingameb), sim_->racer_count(), humans, seed_);
         if (!scene) return;
 
-        const ChunkFile trackb =
-            ChunkFile::load(path_join(path_join(data, "Tracks"), "TRACKB" + std::to_string(track_id_) + ".lzc"));
-        Vec3 origin = line->position;
-        SurfaceHit ground;
-        if (sim_->collision().surface_below(origin, ground)) origin.z = ground.height;
-        const Mat4 place = start_scene_place(origin, line->heading());
-        Crowd::Parts parts =
-            load_crowd({region_stream_path(data, sim_->track_info()), city_->stream(), trackb, ingameb}, *scene);
+        const Mat4 place = start_scene_place(line->position, line->heading());
+        Crowd::Parts parts = read_scene(ingameb, *scene);
         if (with_scene) begin_start_scene(parts, place, positions);
         crowd_ = std::make_unique<Crowd>(std::move(parts), place);
         update_crowd();
@@ -58,7 +72,9 @@ void RaceSession::load_start_crowd(uint32_t seed, bool with_scene) {
 
 void RaceSession::update_crowd() {
     if (!crowd_) return;
-    if (scene_)
+    if (post_)
+        crowd_->update(scene_->seconds());
+    else if (scene_)
         crowd_->update(scene_->seconds() - scene_->length());
     else
         crowd_->update(countdown_begin_ > 0 ? clock_ - countdown_begin_ : 0);

@@ -1,6 +1,8 @@
 #pragma once
-// The scene before the countdown: a camera moves around the start line while the cars roll to their places on the grid.
-// Speed.exe 1.4: camera 0x48e210, 0x48e490, 0x48e7b0, cars 0x47c310, 0x47c580. docs/module-crowd.md, "Camera and cars".
+// Camera and cars of the scene before the countdown and of the one after the race. Before it a camera moves around the
+// start line while the cars roll to their places on the grid, after it they gather at the finish line.
+// Speed.exe 1.4: camera 0x48e210, 0x48e490, 0x48e7b0, cars 0x47c310, 0x47c580, scene after the race 0x47f680, 0x47f8c0.
+// docs/module-crowd.md, "Camera and cars".
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -25,7 +27,7 @@ public:
         float rolled = 0;  // metres since the scene began, backwards is negative
     };
 
-    // Null if the scene has no part before the countdown (2338, "DDay start"). Throws if a camera clip is missing.
+    // Null if a start scene has no part before the countdown (2338, "DDay start"). Throws if a camera clip is missing.
     // ground has to outlive the scene.
     static std::unique_ptr<ScenePlayback> create(const Crowd::Parts& parts, const Mat4& place,
                                                  const GroundSource& ground);
@@ -33,11 +35,12 @@ public:
     void update(double dt);
 
     double seconds() const { return seconds_; }
-    double length() const { return length_; }  // until the countdown
+    double length() const { return length_; }  // until the countdown, infinite after a race
     bool over() const { return seconds_ >= length_; }
     const CameraView& camera() const { return camera_; }
     size_t shot() const { return shot_; }  // which cut of the camera runs
-    // place: 0 = first place of the grid. Null if the scene moves no car there.
+    // place: 0 = first place of the grid, after a race the first car of the scene. Null if the scene moves no car
+    // there.
     const Car* car(size_t place) const;
 
 private:

@@ -170,7 +170,8 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     load_traffic(d3d);
     // Computer drivers, races between games and hidden or repeatable runs begin with the countdown.
     const bool watched = !computer_drives_ && !repeatable && !background_mode();
-    load_start_crowd(setup.seed, !ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched));
+    seed_ = setup.seed;
+    load_start_crowd(!ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched));
 
     for (size_t p = 0; p < players_; ++p) {
         View& view = views_[p];
@@ -249,7 +250,7 @@ void RaceSession::load_traffic(GfxDevice* d3d) {
 
 std::vector<TrafficInstance> RaceSession::visible_traffic(const CarScene& scene) const {
     const Traffic* traffic = sim_->traffic();
-    if (!traffic || !traffic_models_) return {};
+    if (!traffic || !traffic_models_ || scene_) return {};  // 0x59b710: no traffic in the scenes
     const Vec3 eye = scene.eye(), forward = scene.forward();
     std::vector<TrafficInstance> cars;
     for (size_t i = 0; i < traffic->size(); ++i) {
@@ -279,7 +280,7 @@ void RaceSession::draw_traffic(GfxDevice* d3d, const CarScene& scene, bool refle
 // The lamps sit inside the player's own car, so it casts nothing.
 void RaceSession::cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const {
     for (size_t k = 0; k < models_.size(); ++k)
-        if (k != player && sim_->car_visible(k)) models_[k]->draw_shape(d3d, shown_pose(k), place);
+        if (k != player && car_shown(k)) models_[k]->draw_shape(d3d, shown_pose(k), place);
     for (const TrafficInstance& t : visible_traffic(scene))
         if (t.model) t.model->draw_shape(d3d, t.pose, place);
 }
@@ -553,6 +554,7 @@ void RaceSession::update(float dt) {
             update_pause(dt);
         else
             update_results(dt);
+        if (post_ && scene_) play_scene(dt);
         if (net_race_) clock_ += update_net_race({}, dt);
         audio::RaceSoundInput silent;
         silent.paused = true;  // Fahrgeräusche schweigen, die Musik läuft weiter
@@ -629,6 +631,7 @@ void RaceSession::update(float dt) {
         if (finished_for_ > kFinishLinger) {
             post_ = std::make_unique<PostRace>(ctx_, *views_[0].hud, *sim_, request_);
             ctx_.window.take_mouse();
+            begin_end_scene();
         }
     }
     update_hud(dt);
@@ -639,7 +642,7 @@ void RaceSession::collect_fx_cars() {
     fx_cars_.clear();
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         fx::EffectsCar c;
-        c.vehicle = sim_->car_visible(k) ? &shown_vehicle(k) : nullptr;  // knocked out: no effects
+        c.vehicle = car_shown(k) ? &shown_vehicle(k) : nullptr;  // knocked out: no effects
         c.human = k < players_;
         c.brake = sim_->racer(k).last_controls.brake;
         fx_cars_.push_back(c);
@@ -648,7 +651,7 @@ void RaceSession::collect_fx_cars() {
         for (size_t i = 0; i < traffic->size(); ++i) {
             const TrafficCar& t = traffic->car(i);
             fx::EffectsCar c;
-            c.vehicle = traffic->visible(i) ? t.vehicle.get() : nullptr;
+            c.vehicle = traffic->visible(i) && !scene_ ? t.vehicle.get() : nullptr;
             c.brake = t.state == TrafficState::Hit || t.target < t.speed - 0.5f ? 1.0f : 0.0f;
             c.traffic = true;
             fx_cars_.push_back(c);

@@ -1,4 +1,5 @@
-// The scene before the countdown (scene/scene_playback.h): packing of its clips, camera and cars of every scene.
+// The scenes before the countdown and after the race (scene/scene_playback.h): packing of their clips, camera and cars
+// of every scene.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,6 +15,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/race_simulation.h"
+#include "race_scene_ids.h"
 #include "scene/scene_playback.h"
 
 using namespace nfsu;
@@ -167,6 +169,30 @@ NFSU_TEST_DATA(start_scene_all_cameras) {
         }
     }
     check(played > 20, std::to_string(played) + " scenes with a camera");
+}
+
+NFSU_TEST_DATA(end_scene_all_cameras) {
+    const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
+    const std::vector<TrackInfo> infos = load_track_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const auto info = std::find_if(infos.begin(), infos.end(), [](const TrackInfo& t) { return t.id == 1001; });
+    const TrackFiles track = open_track(game_dir, *info);
+    const FlatGround ground(0);
+    for (const int id : test::all_end_scenes(load_race_scene_lists(ingameb))) {
+        const Crowd::Parts parts = load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, id);
+        const auto scene = ScenePlayback::create(parts, Mat4::identity(), ground);
+        const std::string name = "end scene " + std::to_string(id);
+        check(scene != nullptr, name + " has a camera");
+        if (!scene) continue;
+        const Vec3 begin = scene->camera().eye;
+        scene->update(5);
+        check(distance(scene->camera().eye, begin) > 0.3f, name + ": the camera moves");
+        scene->update(60);
+        const Vec3 rest = scene->camera().eye;
+        check(std::isfinite(dot(rest, rest)) && rest.z > 0, name + ": the camera is above the ground");
+        scene->update(1);
+        check(distance(scene->camera().eye, rest) < 0.001f && !scene->over(), name + ": stands still and has no end");
+        check(scene->car(0) != nullptr, name + " has a place for the player");
+    }
 }
 
 NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {

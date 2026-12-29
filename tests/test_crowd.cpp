@@ -1,5 +1,5 @@
-// The people at the start line: skeletons and clips (assets/skeleton.h, assets/animation_clip.h), the start scenes
-// (assets/race_scenes.h) and the crowd made of them (scene/crowd.h).
+// The people at the start and the finish line: skeletons and clips (assets/skeleton.h, assets/animation_clip.h), the
+// scenes (assets/race_scenes.h) and the crowd made of them (scene/crowd.h).
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -11,6 +11,7 @@
 #include "assets/track_data.h"
 #include "check.h"
 #include "core/file.h"
+#include "race_scene_ids.h"
 #include "scene/crowd.h"
 
 using namespace nfsu;
@@ -54,6 +55,36 @@ std::vector<TrackInfo> track_infos(const std::string& game_dir) {
 TrackFiles open_track_1001(const std::string& game_dir) {
     const std::vector<TrackInfo> infos = track_infos(game_dir);
     return open_track(game_dir, *std::find_if(infos.begin(), infos.end(), [](const auto& t) { return t.id == 1001; }));
+}
+
+enum class When { BeforeRace, AfterRace };
+
+// Every scene of every region: all people have their clip and skeleton, and nobody is torn apart.
+void check_scenes_of_all_regions(const std::string& game_dir, const ChunkFile& ingameb, const std::set<int>& scenes,
+                                 When when) {
+    const bool after_race = when == When::AfterRace;
+    std::set<std::string> regions;
+    for (const TrackInfo& info : track_infos(game_dir)) {
+        if (!file_exists(path_join(game_dir, "Tracks/TRACKB" + std::to_string(info.id) + ".lzc"))) continue;
+        if (!file_exists(region_stream_path(game_dir, info))) continue;
+        if (!regions.insert(info.region).second) continue;
+        const TrackFiles track = open_track(game_dir, info);
+        for (const int scene : scenes) {
+            const std::string name = info.region + " scene " + std::to_string(scene);
+            Crowd::Parts parts =
+                load_crowd({region_stream_path(game_dir, info), track.stream, track.trackb, ingameb}, scene);
+            check(parts.scene.after_race == after_race, name + ": plays on the right side of the race");
+            Crowd crowd(std::move(parts), Mat4::identity());
+            check(!crowd.figures().empty() && crowd.missing() == 0, name + ": everybody has a clip and a skeleton");
+            crowd.update(0.7);
+            const auto upright = [](const SkinnedFigure& f) { return f.center.z > 0.2f && f.center.z < 1.3f; };
+            check(std::all_of(crowd.figures().begin(), crowd.figures().end(), upright),
+                  name + ": every hip is above the ground");
+            crowd.update(120);
+            check(crowd.figures().empty() != after_race, name + ": only after the race the people stay");
+        }
+    }
+    check(!regions.empty(), "at least one region");
 }
 
 }  // namespace
@@ -119,12 +150,35 @@ NFSU_TEST(crowd_start_scene_choice) {
     check(!choose_start_scene(lists, 2, {1}, 5), "no scene without a list");
 }
 
+NFSU_TEST(crowd_end_scene_choice) {
+    RaceSceneLists lists;
+    lists.lists[kWonScenes] = {2320, 2324};
+    lists.lists[kLostScenes] = {2321, 2325};
+    const auto seen = [&](const RaceEnd& end) {
+        std::set<int> scenes;
+        for (uint32_t seed = 0; seed < 50; ++seed) scenes.insert(*choose_end_scene(lists, end, seed));
+        return scenes;
+    };
+    check(seen({1001, 4, 1, 1}) == std::set<int>{2320, 2324}, "won: every scene of list 10");
+    check(seen({1001, 4, 1, 2}) == std::set<int>{2321, 2325}, "lost: every scene of list 11");
+    check(seen({1301, 1, 1, 1}) == std::set<int>{2326}, "alone on the track");
+    check(seen({1001, 2, 2, 2}) == std::set<int>{2322}, "split screen");
+    check(seen({1104, 4, 1, 1}) == std::set<int>{2322} && seen({1104, 4, 1, 4}) == std::set<int>{2323},
+          "track 1104 has scenes of its own");
+    check(!choose_end_scene({}, {1001, 4, 1, 1}, 5), "no scene without a list");
+}
+
 NFSU_TEST(crowd_place_at_the_start_line) {
     // The marker lies a quarter turn right of the driving direction. Here the race goes along + x.
     const Mat4 m = start_scene_place({10, 20, 3}, -1.5707963f);
     const Vec3 ahead = {m.m[1][0], m.m[1][1], m.m[1][2]};
     check(close_to(ahead.x, 1) && close_to(ahead.y, 0), "y of the scene is the driving direction");
     check(close_to(m.m[3][0], 10) && close_to(m.m[3][1], 20) && close_to(m.m[3][2], 3), "the scene starts at the line");
+
+    const Mat4 end = end_scene_place({10, 20, 3}, -1.5707963f);
+    check(close_to(end.m[1][0], -1) && close_to(end.m[1][1], 0),
+          "after the race y points against the driving direction");
+    check(close_to(end.m[3][0], 10) && close_to(end.m[3][1], 20) && close_to(end.m[3][2], 3), "at the finish line");
 }
 
 NFSU_TEST_DATA(crowd_skeletons) {
@@ -160,30 +214,18 @@ NFSU_TEST_DATA(crowd_bones_move) {
     check(crowd.figures().empty(), "after the scene nobody stands there");
 }
 
-// Every start scene of every region: all have their clip and skeleton, and nobody is torn apart.
 NFSU_TEST_DATA(crowd_all_start_scenes) {
     const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
     const RaceSceneLists lists = load_race_scene_lists(ingameb);
     std::set<int> scenes;
-    for (size_t i = 0; i < 10; ++i) scenes.insert(lists.lists[i].begin(), lists.lists[i].end());
+    for (size_t i = 0; i < kWonScenes; ++i) scenes.insert(lists.lists[i].begin(), lists.lists[i].end());
     check(scenes.size() > 20, std::to_string(scenes.size()) + " start scenes");
+    check_scenes_of_all_regions(game_dir, ingameb, scenes, When::BeforeRace);
+}
 
-    std::set<std::string> regions;
-    for (const TrackInfo& info : track_infos(game_dir)) {
-        if (!file_exists(path_join(game_dir, "Tracks/TRACKB" + std::to_string(info.id) + ".lzc"))) continue;
-        if (!file_exists(path_join(game_dir, "Tracks/STREAM" + info.region + ".BUN"))) continue;
-        if (!regions.insert(info.region).second) continue;
-        const TrackFiles track = open_track(game_dir, info);
-        for (const int scene : scenes) {
-            const std::string name = info.region + " scene " + std::to_string(scene);
-            Crowd crowd(load_crowd({region_stream_path(game_dir, info), track.stream, track.trackb, ingameb}, scene),
-                        Mat4::identity());
-            check(!crowd.figures().empty() && crowd.missing() == 0, name + ": everybody has a clip and a skeleton");
-            crowd.update(0.7);
-            const auto upright = [](const SkinnedFigure& f) { return f.center.z > 0.2f && f.center.z < 1.3f; };
-            check(std::all_of(crowd.figures().begin(), crowd.figures().end(), upright),
-                  name + ": every hip is above the ground");
-        }
-    }
-    check(!regions.empty(), "at least one region");
+NFSU_TEST_DATA(crowd_all_end_scenes) {
+    const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
+    const std::set<int> scenes = test::all_end_scenes(load_race_scene_lists(ingameb));
+    check(scenes.size() == 7, std::to_string(scenes.size()) + " end scenes (expected 7)");
+    check_scenes_of_all_regions(game_dir, ingameb, scenes, When::AfterRace);
 }

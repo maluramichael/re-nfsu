@@ -8,6 +8,7 @@
 #include "assets/track_data.h"
 #include "core/file.h"
 #include "core/xorshift.h"
+#include "scene/camera_math.h"
 
 namespace nfsu {
 namespace {
@@ -15,6 +16,15 @@ namespace {
 constexpr double kFramesPerSecond = 30;  // 0x6ffdbc
 constexpr double kFigureSpeed = 0.5;     // 0x6cc7dc, in 0x579750 for a clip that comes with a skeleton
 constexpr size_t kHipBone = 1;           // "Pelvis", 0x591e40 moves box and light of a figure along with it
+
+// Scenes that do not come from a list, set at 0x68a7b0 to 0x68a7f0.
+constexpr int kEndSceneAlone = 2326, kEndSceneSplitScreen = 2322;
+constexpr int kTrackWithFixedEnd = 1104, kFixedWonScene = 2322, kFixedLostScene = 2323;
+
+int random_scene(const std::vector<int>& scenes, uint32_t seed) {
+    xorshift_next(seed);  // the first value would be the seed itself
+    return scenes[xorshift_next(seed) % scenes.size()];
+}
 
 template <typename T>
 const T* find_by_hash(const std::vector<T>& things, uint32_t hash) {
@@ -35,8 +45,17 @@ std::optional<int> choose_start_scene(const RaceSceneLists& lists, size_t racers
         if (!both.empty()) fitting = std::move(both);
     }
     if (fitting.empty()) return std::nullopt;
-    xorshift_next(seed);  // the first value would be the seed itself
-    return fitting[xorshift_next(seed) % fitting.size()];
+    return random_scene(fitting, seed);
+}
+
+std::optional<int> choose_end_scene(const RaceSceneLists& lists, const RaceEnd& end, uint32_t seed) {
+    const bool won = end.place == 1;
+    if (end.humans > 1) return kEndSceneSplitScreen;
+    if (end.racers == 1) return kEndSceneAlone;
+    if (end.track_id == kTrackWithFixedEnd) return won ? kFixedWonScene : kFixedLostScene;
+    const std::vector<int>& scenes = lists.lists[won ? kWonScenes : kLostScenes];
+    if (scenes.empty()) return std::nullopt;
+    return random_scene(scenes, seed);
 }
 
 Mat4 start_scene_place(Vec3 start_line, float angle) {
@@ -48,6 +67,10 @@ Mat4 start_scene_place(Vec3 start_line, float angle) {
     m.m[3][1] = start_line.y;
     m.m[3][2] = start_line.z;
     return m;
+}
+
+Mat4 end_scene_place(Vec3 finish_line, float angle) {
+    return start_scene_place(finish_line, angle + camera::kPi);
 }
 
 Crowd::Crowd(Parts parts, const Mat4& place)
@@ -67,7 +90,7 @@ Crowd::Crowd(Parts parts, const Mat4& place)
 
 void Crowd::update(double seconds) {
     const double scene_seconds = scene_.countdown_frame / kFramesPerSecond + seconds;
-    if (scene_seconds * kFramesPerSecond >= scene_.frames) {
+    if (!scene_.after_race && scene_seconds * kFramesPerSecond >= scene_.frames) {
         figures_.clear();
         members_.clear();
         return;
@@ -94,14 +117,13 @@ Crowd::Parts load_crowd(const CrowdFiles& files, int scene) {
     const auto row =
         std::find_if(rows.begin(), rows.end(), [&](const StreamRow& r) { return r.id == scene && r.file_index == 1; });
     if (row == rows.end())
-        throw std::runtime_error(files.trackb.name() + ": no block for start scene " + std::to_string(scene));
+        throw std::runtime_error(files.trackb.name() + ": no block for scene " + std::to_string(scene));
     const ChunkFile block =
         ChunkFile::from_bytes(read_file_range(files.region_stream, row->offset, row->size), row->name);
 
     Crowd::Parts parts;
     const std::optional<RaceScene> head = load_race_scene(block);
-    if (!head)
-        throw std::runtime_error(files.region_stream + ": start scene " + std::to_string(scene) + " without a head");
+    if (!head) throw std::runtime_error(files.region_stream + ": scene " + std::to_string(scene) + " without a head");
     parts.scene = *head;
     for (const SceneFigure& f : load_scene_figures(files.trackb))
         if (f.scene == scene) parts.figures.push_back(f);

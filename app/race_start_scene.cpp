@@ -15,11 +15,18 @@ void RaceSession::begin_start_scene(const Crowd::Parts& parts, const Mat4& place
         log_line("Race: no start scene (%s)", e.what());
     }
     if (!scene_) return;
-    for (size_t k = 0; k < sim_->racer_count(); ++k)
-        scene_cars_.push_back({std::make_unique<Vehicle>(sim_->racer(k).vehicle->info(), sim_->collision()),
-                               scene_->car(size_t(positions[k] - 1))});
-    place_scene_cars();
+    std::vector<size_t> places;
+    places.reserve(positions.size());
+    for (const int position : positions) places.push_back(size_t(position - 1));
+    add_scene_cars(places);
     log_line("Race: start scene runs %.1f s before the countdown", scene_->length());
+}
+
+void RaceSession::add_scene_cars(const std::vector<size_t>& places) {
+    for (size_t k = 0; k < sim_->racer_count(); ++k)
+        scene_cars_.push_back(
+            {std::make_unique<Vehicle>(sim_->racer(k).vehicle->info(), sim_->collision()), scene_->car(places[k])});
+    place_scene_cars();
 }
 
 void RaceSession::place_scene_cars() {
@@ -33,21 +40,26 @@ void RaceSession::place_scene_cars() {
     }
 }
 
-void RaceSession::update_start_scene(float dt) {
+// One frame of the scene before or after the race.
+void RaceSession::play_scene(float dt) {
     const size_t shot = scene_->shot();
     scene_->update(dt);
     clock_ += dt;
-    if (scene_->over()) {
-        end_start_scene();
-        return;
-    }
+    if (scene_->over()) return;
     place_scene_cars();
     update_crowd();
     collect_fx_cars();
     fx::RaceEffects& fx = *views_[0].fx;
     if (scene_->shot() != shot) fx.camera_cut();
     fx.update(dt, fx_cars_, scene_->camera().eye, scene_->camera().view);
-    play_sounds({}, dt);
+}
+
+void RaceSession::update_start_scene(float dt) {
+    play_scene(dt);
+    if (scene_->over())
+        end_start_scene();
+    else
+        play_sounds({}, dt);
 }
 
 void RaceSession::end_start_scene() {
@@ -79,6 +91,11 @@ void RaceSession::rev_engines(float dt) {
 
 const Vehicle& RaceSession::shown_vehicle(size_t racer) const {
     return scene_cars_.empty() ? *sim_->racer(racer).vehicle : *scene_cars_[racer].vehicle;
+}
+
+// A car that is out of the race comes back for the scene after it.
+bool RaceSession::car_shown(size_t racer) const {
+    return sim_->car_visible(racer) || (!scene_cars_.empty() && scene_cars_[racer].moved);
 }
 
 CarPose RaceSession::shown_pose(size_t racer) const {

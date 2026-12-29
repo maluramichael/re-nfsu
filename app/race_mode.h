@@ -100,14 +100,24 @@ private:
     void cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const;
     void draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(GfxDevice* d3d);
-    void load_start_crowd(uint32_t seed, bool with_scene);  // race_crowd.cpp
+    // The people at the start and the finish line, race_crowd.cpp.
+    void load_start_crowd(bool with_scene);
     void update_crowd();
+    std::optional<TrackMarker> line_on_ground(const char* name) const;
+    std::string ingameb_path() const;
+    Crowd::Parts read_scene(const ChunkFile& ingameb, int scene) const;
     // The scene before the countdown, race_start_scene.cpp. While it runs the simulation stands still and stand-ins
     // of the cars drive, so the race after it is the same with and without the scene.
     void begin_start_scene(const Crowd::Parts& parts, const Mat4& place, const std::vector<int>& positions);
     void update_start_scene(float dt);
+    void play_scene(float dt);
+    void add_scene_cars(const std::vector<size_t>& places);  // per racer: 0 = first car of the scene
     void place_scene_cars();
     void end_start_scene();
+    // The scene at the finish line behind the pages after the race, race_end_scene.cpp.
+    void begin_end_scene();
+    std::vector<size_t> end_scene_places() const;
+    bool car_shown(size_t racer) const;
     const Vehicle& shown_vehicle(size_t racer) const;
     CarPose shown_pose(size_t racer) const;
     bool hides_camera(size_t racer) const;  // the camera of the scene is inside this car
@@ -130,6 +140,7 @@ private:
     Context& ctx_;
     int track_id_ = 0;
     bool reverse_ = false;
+    uint32_t seed_ = 0;  // of the race, chooses the scenes before and after it too
     bool from_menu_ = false;
     std::string event_;
     ModeRequest request_;  // für Restart
@@ -143,13 +154,13 @@ private:
 
     TextureCache textures_;
     std::unique_ptr<City> city_;
-    std::unique_ptr<Crowd> crowd_;  // null: nobody at the start line
+    std::unique_ptr<Crowd> crowd_;  // null: nobody at the start or finish line
     std::unique_ptr<RaceSimulation> sim_;
     struct SceneCar {
         std::unique_ptr<Vehicle> vehicle;
         const ScenePlayback::Car* moved = nullptr;  // null: stays on its place
     };
-    std::unique_ptr<ScenePlayback> scene_;           // only until the countdown
+    std::unique_ptr<ScenePlayback> scene_;           // until the countdown and, with post_, after the race
     std::vector<SceneCar> scene_cars_;               // per racer while scene_ runs, else empty
     std::vector<audio::StartRevs> start_revs_;       // until GO, for the racers after the players
     std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_

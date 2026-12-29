@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -29,7 +30,7 @@ const AnimationClip* find_clip(const std::vector<AnimationClip>& clips, uint32_t
 
 const AnimationClip& camera_clip(const Crowd::Parts& parts, uint32_t hash) {
     if (const AnimationClip* clip = find_clip(parts.clips, hash)) return *clip;
-    throw std::runtime_error("start scene " + std::to_string(parts.scene.id) + " without its camera clip");
+    throw std::runtime_error("scene " + std::to_string(parts.scene.id) + " without its camera clip");
 }
 
 Vec3 row(const Mat4& m, int i) {
@@ -51,15 +52,19 @@ ScenePlayback::ScenePlayback(Skeleton root, const Mat4& place, const GroundSourc
 
 std::unique_ptr<ScenePlayback> ScenePlayback::create(const Crowd::Parts& parts, const Mat4& place,
                                                      const GroundSource& ground) {
-    if (parts.scene.countdown_frame <= 0 || parts.scene.cuts.empty()) return nullptr;
+    const RaceScene& head = parts.scene;
+    if (head.cuts.empty() || (!head.after_race && head.countdown_frame <= 0)) return nullptr;
     const auto root = std::find_if(parts.skeletons.begin(), parts.skeletons.end(),
                                    [](const Skeleton& s) { return s.name_hash == string_hash("ROOT"); });
     if (root == parts.skeletons.end() || root->bone_count() <= kMovedBone)
-        throw std::runtime_error("no skeleton for the camera of the start scene");
+        throw std::runtime_error("no skeleton for the camera of the scene");
 
     std::unique_ptr<ScenePlayback> scene(new ScenePlayback(*root, place, ground));
-    scene->length_ = parts.scene.countdown_frame / kCameraFramesPerSecond;
-    for (const CameraCut& cut : parts.scene.cuts)
+    // After a race 0x47f8c0 goes back to frame +0x78 at the end of the cuts. In all scenes the camera has come to rest
+    // by then, so here it stays on its last picture.
+    scene->length_ =
+        head.after_race ? std::numeric_limits<double>::infinity() : head.countdown_frame / kCameraFramesPerSecond;
+    for (const CameraCut& cut : head.cuts)
         scene->cuts_.push_back(
             {{camera_clip(parts, cut.translation), camera_clip(parts, cut.rotation)}, camera_clip(parts, cut.lens)});
     for (size_t i = 0; i < kMostCars; ++i) {

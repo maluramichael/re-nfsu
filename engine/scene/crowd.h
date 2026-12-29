@@ -1,5 +1,5 @@
 #pragma once
-// The people at the start line: crowd, flag girls and flag boys of one start scene. The original launches them with the
+// The people of the scene before or after a race: crowd, flag girls and flag boys. The original launches them with the
 // scene (0x578880) and takes them away when it is over (0x47f150, Speed.exe 1.4). Camera and cars of the scene:
 // scene/scene_playback.h. docs/module-crowd.md.
 #include <cstdint>
@@ -22,9 +22,21 @@ struct TrackInfo;
 std::optional<int> choose_start_scene(const RaceSceneLists& lists, size_t racers, const std::vector<int>& positions,
                                       uint32_t seed);
 
+// What the choice of the scene after a race depends on.
+struct RaceEnd {
+    int track_id = 0;
+    size_t racers = 1;
+    size_t humans = 1;
+    int place = 0;  // of the first player, 1 = won
+};
+// Which scene plays after the race: a random one of the list for won or lost, some races have a fixed one (0x47bed0).
+std::optional<int> choose_end_scene(const RaceSceneLists& lists, const RaceEnd& end, uint32_t seed);
+
 // The matrix from the scene to the world. angle is that of the start line marker, a quarter turn right of the driving
 // direction (0x47cac0, 0x47cb50).
 Mat4 start_scene_place(Vec3 start_line, float angle);
+// The same after the race. There the scene is turned by half a turn.
+Mat4 end_scene_place(Vec3 finish_line, float angle);
 
 class Crowd {
 public:
@@ -38,10 +50,11 @@ public:
 
     Crowd(Parts parts, const Mat4& place);
 
-    // seconds since the countdown started, negative in the scene before it. Moves everybody, without steps in between.
+    // seconds since the countdown started, negative in the scene before it. After a race: since the scene began.
+    // Moves everybody, without steps in between.
     void update(double seconds);
 
-    // Empty when the scene is over.
+    // Empty when the scene is over. One after a race has no end.
     const std::vector<SkinnedFigure>& figures() const { return figures_; }
     // Figures of the scene whose clip or skeleton the files do not have.
     size_t missing() const { return missing_; }
@@ -65,7 +78,7 @@ private:
 // Tracks/STREAM<region>.BUN, which holds the blocks of the scenes.
 std::string region_stream_path(const std::string& data_dir, const TrackInfo& track);
 
-// Where the parts of a start scene lie. Only for the call, owns nothing.
+// Where the parts of a scene lie. Only for the call, owns nothing.
 struct CrowdFiles {
     std::string region_stream;
     const TrackStream& stream;
@@ -73,7 +86,7 @@ struct CrowdFiles {
     const ChunkFile& ingameb;
 };
 
-// Reads one start scene of a track.
+// Reads one scene of a track.
 Crowd::Parts load_crowd(const CrowdFiles& files, int scene);
 
 }  // namespace nfsu

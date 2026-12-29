@@ -29,7 +29,11 @@ std::optional<RaceScene> load_race_scene(const ChunkFile& block) {
         if (c.id != kSceneChunk) return;
         const ByteView head = c.payload;
         if (head.size < kSceneHeadSize) throw std::runtime_error(block.name() + ": head of a race scene too short");
-        out = RaceScene{head.read<int32_t>(4), head.read<int32_t>(0x64), head.read<int32_t>(0x6c), {}};
+        out = RaceScene();
+        out->id = head.read<int32_t>(4);
+        out->after_race = head.read<int32_t>(0x60) == 1;
+        out->frames = head.read<int32_t>(0x64);
+        out->countdown_frame = head.read<int32_t>(0x6c);
         const size_t cuts = head.read<uint32_t>(8);
         if (cuts > kMostCuts) throw std::runtime_error(block.name() + ": race scene with too many cameras");
         for (size_t i = 0; i < cuts * 4; i += 4)

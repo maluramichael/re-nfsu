@@ -14,7 +14,7 @@ void RaceSession::draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass,
     const bool reflected = pass == CarPass::Reflection;
     const bool without_own = pass == CarPass::Mirror || (!scene_ && views_[player].chase->inside_car());
     for (size_t k = 0; k < models_.size(); ++k) {
-        if ((without_own && k == player) || !sim_->car_visible(k) || hides_camera(k)) continue;
+        if ((without_own && k == player) || !car_shown(k) || hides_camera(k)) continue;
         CarPose pose = shown_pose(k);
         if (reflected) pose.body = reflected_placement_matrix(pose.body);
         models_[k]->draw(d3d, textures_, scene, pose);
@@ -67,7 +67,7 @@ void RaceSession::draw() {
     }
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     if (mirror_shown()) mirror_.composite(d3d, ui);  // 0x409eff, before the HUD package
-    if (!scene_ && !(paused_ && pause_->hides_hud()))
+    if ((!scene_ || post_) && !(paused_ && pause_->hides_hud()))
         for (size_t p = 0; p < players_; ++p) views_[p].hud->draw(ui);
     if (paused_) {
         views_[0].hud->draw_package(pause_->player(), ui);

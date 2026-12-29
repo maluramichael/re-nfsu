@@ -1,27 +1,27 @@
-# Start scenes: people, camera and cars
+# Scenes before and after a race: people, camera and cars
 
-Every race starts in front of a crowd, with a flag girl or flag boy on the line. Before the countdown a camera moves around the line while the cars roll to their places. This page says where the original keeps these scenes and what of them is built. Addresses are those of `Speed.exe` 1.4. Facts were read in the disassembly and in Caliko06's decompilation (`census/ghidra/decomp_*.c`, read only) and checked against the game files; what is a guess says so.
+Every race starts in front of a crowd, with a flag girl or flag boy on the line. Before the countdown a camera moves around the line while the cars roll to their places. After the race the cars and the people stand at the finish line, behind the pages with the result. This page says where the original keeps these scenes and what of them is built. Addresses are those of `Speed.exe` 1.4. Facts were read in the disassembly and in Caliko06's decompilation (`census/ghidra/decomp_*.c`, read only) and checked against the game files; what is a guess says so.
 
 | File | |
 |---|---|
 | `engine/assets/eagl_object.*` | EA's animation objects (ELF): `.data` and symbols |
 | `engine/assets/skeleton.*` | skeletons, bone matrices of a pose |
 | `engine/assets/animation_clip.*`, `clip_codecs.*` | animation banks and the packings of their keys |
-| `engine/assets/race_scenes.*` | start scenes: lists, times, figures |
+| `engine/assets/race_scenes.*` | scenes: lists, times, figures |
 | `engine/scene/crowd.*` | picks a scene, moves its people |
-| `engine/scene/scene_playback.*` | camera and cars before the countdown |
+| `engine/scene/scene_playback.*` | camera and cars of a scene |
 | `engine/scene/city_figures.cpp` | light and drawing, called from `City::draw` |
-| `app/race_crowd.cpp`, `app/race_start_scene.cpp` | put crowd and scene into a race |
+| `app/race_crowd.cpp`, `app/race_start_scene.cpp`, `app/race_end_scene.cpp` | put crowd and scenes into a race |
 
 Tests: `tests/test_crowd.cpp`, `tests/test_start_scene.cpp`, `tests/test_start_scene_posix.cpp`, and `broken_animation_files` in `tests/test_broken_files.cpp`.
 
-## Start scenes
+## The scenes
 
 The people are no scenery: no slot of a city section names a `CROWD_*` or `FLAG_*` model. They belong to the scenes that play at the start and the end of a race. Each scene is block 23xx of `STREAM<region>.BUN` (models, textures, clips, camera) plus its figures in `TRACKB<id>.lzc`.
 
-- **Head**, chunk 0x34035 in the block (loader 0x47b890): +4 id, +8 number of camera cuts (at most 5), +0x20, +0x34 and +0x48 per cut the hash of its clips for translation, rotation and lens, +0x60 0 = start, 1 = end, +0x64 length in frames of 1/30 s, +0x68 frame in which the race is on, +0x6c frame in which the countdown starts, +0x7c name ("Guiding Cars").
+- **Head**, chunk 0x34035 in the block (loader 0x47b890): +4 id, +8 number of camera cuts (at most 5), +0x20, +0x34 and +0x48 per cut the hash of its clips for translation, rotation and lens, +0x60 0 = start, 1 = end, +0x64 length in frames of 1/30 s, +0x68 frame in which the race is on, +0x6c frame in which the countdown starts, +0x78 frame in which the camera goes on when its cuts are over (after a race), +0x7c name ("Guiding Cars").
 - **Lists**, chunk 0x34036 in `INGAMEB.BUN`: twelve lengths, twelve pointers, then the ids.
-- **Choice** 0x47bb10: a random scene of one list. The list depends on the number of cars and the player's place on the grid (`start_scene_list`), a player alone gets list 9, lists 10 and 11 are won and lost endings. Split screen takes a scene that is in the lists of both players. Special cases for online games and for drag races in split screen are not read; they use the same lists here.
+- **Choice** 0x47bb10: a random scene of one list. The list depends on the number of cars and the player's place on the grid (`start_scene_list`), a player alone gets list 9. Lists 10 and 11 are for the end of a race. Split screen takes a scene that is in the lists of both players. Special cases for online games and for drag races in split screen are not read; they use the same lists here.
 - **Figures**, chunk 0x3b300 (loader 0x5787e0), 0xa0 bytes each: +0xc scene, +0x10 matrix, +0x50 model (three detail levels, always the same), +0x5c model for the reflection on the road or 0, +0x8c clip, +0x90 skeleton, +0x94 speed (0 = 1). The names are `string_hash` values.
 - **Place** (0x47cac0, 0x47cb50): the origin is the marker `ForwardStartLine` or `BackwardStartLine`, put on the ground. Its angle lies a quarter turn right of the driving direction, so y of the scene points ahead.
 - **Life**: launched with the scene (0x578880), removed when its frames are over (0x47f150), about eight seconds after the countdown started.
@@ -47,6 +47,28 @@ While the scene runs, the simulation stands still and stand-ins of the cars driv
 `start_scene` in `nfsu.ini`, `-start-scene on|off`, "Start scene" in the launcher and in the F10 menu. Without `-start-scene on` it does not play in races between games, with `-autodrive` or `-autopilot`, and in hidden or repeatable runs (`-shot`, `-quit`, `-fixed-dt`). A race between games never shows it.
 
 Own rules: Escape pauses at once. The original remembers the pause and opens it when the countdown starts.
+
+## After the race
+
+Race state 8 of the original (entered in 0x423f20, handler 0x424160) shows a scene behind the pages after the race. The scene object is 0x47f680, its picture 0x47f8c0. It stays until the player leaves.
+
+- **Choice** (0x47bed0): a random scene of list 10 if the player came in first (+0xc of the race status is 1), otherwise of list 11. Some races have a fixed scene (set at 0x68a7b0 to 0x68a7f0):
+
+| Race | Scene |
+|---|---|
+| split screen | 2322 |
+| one car on the track, so every drift race | 2326 |
+| track 1104 | 2322 won, 2323 lost |
+
+- **Place**: a circuit uses the marker of its start line, an open route `ForwardFinishLine` or `BackwardFinishLine` (0x47cac0). The scene is turned by half a turn (0x47cb50), so its y points against the driving direction.
+- **Cars** (0x47c160): `ZPM_Car1` to `ZPM_Car4` go to the cars in the order of the result. A single player always gets `ZPM_Car1`, the cars that were faster move down by one. Afterwards a car stays where its clip ends. A car without a clip for place and heading stays where it was when the race ended (0x47c310): in 2325 and 2326 everybody but the player, in 2320 and 2321 one car. Cars that were knocked out are there as well (guess, the original was not checked for it).
+- **Camera**: one cut. At its end the original goes on from frame +0x78. In 2321 and 2323 that is frame 249 of 551, in the others the last one. From there on the camera moves less than 2 mm, so here it stays on the last picture.
+- **People**: they play from frame 0 and have no end.
+- **Traffic** is hidden in the scenes before and after a race (0x59b710).
+
+The simulation stands still behind the pages and stand-ins of the cars take part, so the race is not touched. A race between games shows no such scene, because the others may still be driving (own rule).
+
+Tests: `crowd_all_end_scenes`, `crowd_end_scene_choice`, `end_scene_all_cameras`.
 
 ## Skeletons and clips
 
@@ -80,5 +102,6 @@ Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bi
 ## Open
 
 - The length of the countdown. In the original it is (+0x68 - +0x6c) / 30 s, so 2.4 to 4.2 s depending on the scene, a third per digit (0x47ef00). Here every digit takes 0.9 s, because races would change with it.
-- The scenes at the end of a race (lists 10 and 11, origin at the finish line, turned by half a turn).
+- A player alone gets scene 2322 instead of 2326 after the race if the word at 0x777cd0 is 1 (0x47bf1c). What it means is not known, here it is always 2326.
+- After the race the engines are silent, the original was not checked for it.
 - Whether the original adds the height of the ground for each figure: the flag +0x71 of 0x579c00 is 0 in the constructor, so the height of the line counts for all.
