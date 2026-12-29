@@ -15,6 +15,10 @@ std::string blank_padded(int v) {
 
 }  // namespace
 
+int32_t race_ticks(double seconds) {
+    return static_cast<int32_t>(seconds * kTicksPerSecond);
+}
+
 std::string format_race_time(int32_t ticks, uint32_t flags, TimeStyle style) {
     if (ticks == kUnsetTicks) ticks = 0;
     if (ticks < 0) {

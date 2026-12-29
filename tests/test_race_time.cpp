@@ -66,3 +66,11 @@ NFSU_TEST(race_time_styles) {
     for (const char* l : {"German", "Spanish", "Swedish"}) check(style(l) == TimeStyle::Colons, l);
     for (const char* l : {"French", "Italian"}) check(style(l) == TimeStyle::Quotes, l);
 }
+
+// The same time on the race display and on the pages after the race: ticks and hundredths are cut off, never rounded.
+NFSU_TEST(race_time_from_seconds) {
+    check(race_ticks(75.5) == 75 * kSecond + 2000, "75.5 s");
+    check(race_ticks(89.88999) == 89 * kSecond + 3559, "part of a tick");
+    expect(race_ticks(89.8899), 0, TimeStyle::Colons, " 1:29:88");
+    expect(race_ticks(59.9999), 0, TimeStyle::Points, "   59.99");
+}

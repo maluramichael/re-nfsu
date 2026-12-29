@@ -12,6 +12,7 @@
 #include "config/settings.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "core/language.h"
 #include "fpu24.h"
 #include "frontend/feng_hash.h"
 #include "frontend/menu_input.h"
@@ -571,6 +572,35 @@ NFSU_TEST_DATA(simulation_slow_motion) {
     check(standing == 0, "Bilder ohne Bewegung in der Zeitlupe: " + std::to_string(standing) + " von 60");
 }
 
+namespace {
+
+// The pages write every time as the original does in this language: 0x49a2d3 and 0x49a327 in the table of places,
+// 0x49d544 and 0x49d6d9 in the drag statistics.
+void check_result_times(const RaceSimulation& sim, const LanguageTable& language, TimeStyle style) {
+    const ResultTexts texts{language, style};
+    const std::vector<ResultRow> rows = race_result_rows(sim, nullptr, texts);
+    int32_t winner = 0;
+    for (size_t k = 0; k < sim.racer_count(); ++k)
+        if (sim.race().racer(k).position == 1) winner = race_ticks(sim.race().racer(k).finish_time);
+    for (size_t k = 0; k < sim.racer_count(); ++k) {
+        const RacerStatus& s = sim.race().racer(k);
+        if (!s.finished || s.retired) continue;
+        const int32_t time = race_ticks(s.finish_time);
+        const ResultRow& row = rows[size_t(s.position - 1)];
+        const DragStats stats = race_drag_stats(sim, nullptr, k, texts);
+        check(row.time == format_race_time(time, 0, style), "time on the results: " + row.time);
+        check(stats.time == format_race_time(time, kTimeZeros, style), "time in the statistics: " + stats.time);
+        if (s.position == 1) {
+            check(stats.behind == to_utf8(*language.find(0x61c9b7a2)), "nobody ahead: " + stats.behind);
+            continue;
+        }
+        const std::string gap = format_race_time(time - winner, kTimePlus, style);
+        check(row.lead == gap && stats.behind == gap, "gap: " + row.lead + ", " + stats.behind);
+    }
+}
+
+}  // namespace
+
 NFSU_TEST_DATA(results_quick_race) {
     const Fpu24 fpu;
     const LanguageTable language = english(game_dir);
@@ -586,7 +616,7 @@ NFSU_TEST_DATA(results_quick_race) {
         sim.update(1.0f / 60.0f);
         sim.take_events();
     }
-    const std::vector<ResultRow> rows = race_result_rows(sim, nullptr, language);
+    const std::vector<ResultRow> rows = race_result_rows(sim, nullptr, {language});
     check(rows.size() == sim.racer_count(), "eine Zeile je Fahrer");
     int players = 0;
     for (const ResultRow& r : rows) players += r.name == "Player";
@@ -598,28 +628,35 @@ NFSU_TEST_DATA(results_quick_race) {
         check(row.car == sim.racer(k).car, "Zeilen nach Platz");
         if (s.position == 1) {
             ++winners;
-            check(s.finished && row.time == format_result_time(s.finish_time) && row.lead.empty(),
+            check(s.finished && row.time == format_race_time(race_ticks(s.finish_time), 0, TimeStyle::Points) &&
+                      row.lead.empty(),
                   "Sieger mit Zeit, ohne Abstand: " + row.time);
         } else if (s.finished && !s.retired) {
             check(row.lead.compare(0, 1, "+") == 0, "Abstand zum Ersten: " + row.lead);
         }
     }
     check(winners == 1, "ein Sieger");
+    for (const char* name : {"English", "German", "French"}) {
+        const LanguageTable texts =
+            LanguageTable::load(ChunkFile::load(path_join(game_dir, std::string("Languages/") + name + ".bin")));
+        check_result_times(sim, texts, find_language(name)->time_style);
+    }
     check(format_result_time(75.5) == "1:15.50", "Zeitformat");
+    const ResultTexts alex{language, TimeStyle::Points, "Alex"};
     int named = 0;
-    for (const ResultRow& r : race_result_rows(sim, nullptr, language, "Alex")) named += r.name == "Alex";
-    check(named == 1 && race_drag_stats(sim, nullptr, 0, "Alex").name == "Alex" &&
-              race_drag_stats(sim, nullptr, 1, "Alex").name != "Alex",
+    for (const ResultRow& r : race_result_rows(sim, nullptr, alex)) named += r.name == "Alex";
+    check(named == 1 && race_drag_stats(sim, nullptr, 0, alex).name == "Alex" &&
+              race_drag_stats(sim, nullptr, 1, alex).name != "Alex",
           "der Profilname steht in Ergebnis und Statistik");
     Screens profiled(game_dir);
-    ResultsFlow mine(profiled.show(), language, sim, nullptr, "Alex");
+    ResultsFlow mine(profiled.show(), sim, nullptr, alex);
     bool listed = false;
     for (int i = 1; i <= 4; ++i) listed = listed || text_of(*profiled.player, "Name" + std::to_string(i)) == "Alex";
     check(listed, "und auf der Ergebnisseite");
 
     // Ergebnis, Schaltstatistik (links und rechts durch die Fahrer), dann ins Menü.
     Screens screens(game_dir);
-    ResultsFlow flow(screens.show(), language, sim, nullptr);
+    ResultsFlow flow(screens.show(), sim, nullptr, {language});
     check(flow.page() == ResultsFlow::Page::Results && text_of(*screens.player, "Name1") == rows[0].name &&
               text_of(*screens.player, "Time1") == rows[0].time,
           "Ergebnisseite gefüllt");
@@ -638,7 +675,7 @@ NFSU_TEST_DATA(results_quick_race) {
     check(exit && *exit == ResultsExit::Menu, "Schnellrennen: zurück ins Menü");
 
     // Prüfläufe: die Seiten laufen allein weiter.
-    ResultsFlow alone(screens.show(), language, sim, nullptr);
+    ResultsFlow alone(screens.show(), sim, nullptr, {language});
     alone.set_auto_advance(2.0f);
     check(!alone.update({}, 1.5f) && alone.page() == ResultsFlow::Page::Results, "noch nicht");
     check(!alone.update({}, 1.0f) && alone.page() == ResultsFlow::Page::DragStats, "nach 2 s weiter");
@@ -657,7 +694,7 @@ NFSU_TEST_DATA(results_tournament_pages) {
 
     CareerRun run = tournament();
     run.record_stage(player_first());
-    ResultsFlow flow(screens.show(), language, sim, &run);
+    ResultsFlow flow(screens.show(), sim, &run, {language});
     check(text_of(*screens.player, "Name1") == "Player", "Etappenwertung nach Platz");
     check(!flow.update(accept(), 0.1f) && flow.page() == ResultsFlow::Page::Standings, "dann die Gesamtwertung");
     check(!flow.update(accept(), 0.1f) && flow.page() == ResultsFlow::Page::Menu, "dann das Menü");
@@ -666,7 +703,7 @@ NFSU_TEST_DATA(results_tournament_pages) {
           "Next Race: nächste Etappe");
 
     run.record_stage(player_first());
-    ResultsFlow last(screens.show(), language, sim, &run);
+    ResultsFlow last(screens.show(), sim, &run, {language});
     last.update(accept(), 0.1f);
     last.update(accept(), 0.1f);
     exit = last.update(accept(), 0.1f);  // Fokus auf Button1 = Continue
@@ -699,7 +736,7 @@ NFSU_TEST_DATA(menu_mouse_results) {
     Screens screens(game_dir);
     CareerRun run = tournament();
     run.record_stage(player_first());
-    ResultsFlow flow(screens.show(), language, sim, &run);
+    ResultsFlow flow(screens.show(), sim, &run, {language});
     flow.set_bar(find_package(packages, "PC_menubar.fng"), find_package(packages, "GenericDialog.fng"));
 
     const auto click = [&](const PackagePlayer* on, const std::string& name) {
@@ -723,7 +760,7 @@ NFSU_TEST_DATA(menu_mouse_results) {
     std::optional<ResultsExit> exit = click(screens.player.get(), next);
     check(exit && *exit == ResultsExit::RunStage, "a click on Next Race drives the next stage");
 
-    ResultsFlow last(screens.show(), language, sim, &run);
+    ResultsFlow last(screens.show(), sim, &run, {language});
     last.set_bar(find_package(packages, "PC_menubar.fng"), find_package(packages, "GenericDialog.fng"));
     last.point(pressed_at(-251, 226), &fonts);
     MenuPointer over_ok = pressed_at(-115, 33);

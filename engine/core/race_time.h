@@ -16,6 +16,9 @@ enum class TimeStyle {
     Quotes,  // 1'29"88
 };
 
+// Whole ticks of a time in seconds, the rest is cut off.
+[[nodiscard]] int32_t race_ticks(double seconds);
+
 constexpr uint32_t kTimeMinus = 1;
 constexpr uint32_t kTimePlus = 2;
 constexpr uint32_t kTimeZeros = 4;  // "0:05.00" instead of "5.00"

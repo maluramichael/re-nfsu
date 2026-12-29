@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/race_time.h"
 #include "frontend/menu_bar.h"
 #include "frontend/menu_mouse.h"
 #include "frontend/post_race_screens.h"
@@ -19,18 +20,22 @@ namespace nfsu::frontend {
 // Split screen: "Player 1" or "Player 2" in the language of the game, player counts from 0.
 std::string split_player_name(const LanguageTable& language, size_t player);
 
-// "m:ss.hh"
+// "m:ss.hh" for the log. The pages write their times with format_race_time (core/race_time.h).
 std::string format_result_time(double seconds);
 
+// What the pages need of the player's language and profile.
+struct ResultTexts {
+    const LanguageTable& language;  // belongs to the caller
+    TimeStyle time_style = TimeStyle::Points;
+    std::string player = "Player";  // name of the driver, from the loaded profile
+};
+
 // Ergebnis ohne Punktwertung: je Platz Name, Auto, Zeit, Abstand zum Ersten und beste Runde; beim Driften die Punkte
-// der Rangliste statt der Zeit. run: laufendes Karriere-Event (Namen und Autos der Gegner) oder nullptr. player:
-// Fahrername des Spielers (das geladene Profil).
-std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const LanguageTable& language,
-                                        const std::string& player = "Player");
+// der Rangliste statt der Zeit. run: laufendes Karriere-Event (Namen und Autos der Gegner) oder nullptr.
+std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const ResultTexts& texts);
 
 // Schaltstatistik eines Fahrers im Dragrennen (Reihenfolge des Rennens, 0 = Spieler).
-DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer,
-                          const std::string& player = "Player");
+DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer, const ResultTexts& texts);
 
 // Abrechnung der Style-Punkte für die Seiten: before sind die Punkte im Profil, rewards die Tabelle aus GLOBALB.
 // reputation: Sternwertung des Autos als Faktor (game/style_points.h).
@@ -55,10 +60,9 @@ public:
     // Zeigt ein Paket aus INGAMEB.BUN (hud::Hud::show_screen).
     using ShowScreen = std::function<PackagePlayer*(const std::string& package)>;
 
-    // sim, language und run gehören dem Aufrufer; die Etappe muss in run schon eingetragen sein. Zeigt die erste
+    // sim, texts.language und run gehören dem Aufrufer; die Etappe muss in run schon eingetragen sein. Zeigt die erste
     // Seite.
-    ResultsFlow(ShowScreen show, const LanguageTable& language, const RaceSimulation& sim, CareerRun* run,
-                std::string player = "Player");
+    ResultsFlow(ShowScreen show, const RaceSimulation& sim, CareerRun* run, ResultTexts texts);
 
     // Prüfläufe: nach so vielen Sekunden je Seite allein weiter, 0 = nur mit Taste.
     void set_auto_advance(float seconds) { auto_advance_ = seconds; }
@@ -105,10 +109,9 @@ private:
     std::optional<ResultsExit> choose(PostRaceAction action);
 
     ShowScreen show_;
-    const LanguageTable& language_;
     const RaceSimulation& sim_;
     CareerRun* run_ = nullptr;  // nullptr: Schnellrennen
-    std::string player_;
+    ResultTexts texts_;
     PackagePlayer* screen_ = nullptr;
     const FengPackage* bar_package_ = nullptr;
     const FengPackage* question_package_ = nullptr;

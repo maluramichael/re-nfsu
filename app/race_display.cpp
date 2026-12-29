@@ -24,10 +24,6 @@ uint32_t car_label(const std::string& car, const frontend::LanguageTable& langua
     return 0;
 }
 
-int32_t ticks(double seconds) {
-    return int32_t(seconds * kTicksPerSecond);
-}
-
 }  // namespace
 
 // One line of the leaderboard: names as on the results page (career opponents have one, others the car).
@@ -55,7 +51,7 @@ void RaceSession::add_race_info(hud::HudState& s, size_t player) {
     const RacerStatus& me = race.racer(player);
     s.checkpoint = (std::max)(0, me.max_checkpoint);
     s.laps_timed = int(me.lap_times.size());
-    if (s.laps_timed >= 2) s.previous_lap_ticks = ticks(me.lap_times[size_t(s.laps_timed) - 2]);
+    if (s.laps_timed >= 2) s.previous_lap_ticks = race_ticks(me.lap_times[size_t(s.laps_timed) - 2]);
     if (!split()) s.drift_milestone = sim_->take_drift_milestone();
     const std::vector<int> order = race.standings();
     const auto gap = [&](const RacerStatus& a, const RacerStatus& b) {
@@ -109,18 +105,18 @@ void RaceSession::add_lap_info(hud::HudState& s, size_t player) const {
     s.laps_total = race.lap_target();
     s.free_run = race.config().free_run;
     s.open_route = race.config().open;
-    s.clock_ticks = ticks(clock_);
-    s.race_ticks = ticks(race.race_time());
-    if (race_begin_ > 0) s.lap_start_ticks = ticks(race_begin_ + me.lap_start_time);
-    if (sim_->time_limit() > 0) s.time_limit_ticks = ticks(sim_->time_limit());
-    s.best_lap_ticks = me.best_lap > 0 ? ticks(me.best_lap) : kUnsetTicks;
-    s.last_lap_ticks = me.lap_times.empty() ? hud::kNoTime : ticks(me.lap_times.back());
+    s.clock_ticks = race_ticks(clock_);
+    s.race_ticks = race_ticks(race.race_time());
+    if (race_begin_ > 0) s.lap_start_ticks = race_ticks(race_begin_ + me.lap_start_time);
+    if (sim_->time_limit() > 0) s.time_limit_ticks = race_ticks(sim_->time_limit());
+    s.best_lap_ticks = me.best_lap > 0 ? race_ticks(me.best_lap) : kUnsetTicks;
+    s.last_lap_ticks = me.lap_times.empty() ? hud::kNoTime : race_ticks(me.lap_times.back());
     s.position = me.position;
     s.racers = int(race.racer_count());
     // Rennen +0x24 minus ausgeschiedene Fahrer (Zustand 3).
     for (size_t k = 0; k < race.racer_count(); ++k) s.racers -= race.racer(k).knocked_out ? 1 : 0;
-    s.countdown_begin = countdown_begin_ > 0 ? ticks(countdown_begin_) : hud::kNoTime;
-    s.race_begin = race_begin_ > 0 ? ticks(race_begin_) : hud::kNoTime;
+    s.countdown_begin = countdown_begin_ > 0 ? race_ticks(countdown_begin_) : hud::kNoTime;
+    s.race_begin = race_begin_ > 0 ? race_ticks(race_begin_) : hud::kNoTime;
     s.countdown_step = race.config().countdown_step;
     s.wrong_way = me.wrong_way;
     s.race_over = me.finished;

@@ -125,9 +125,9 @@ PostRace::PostRace(Context& ctx, hud::Hud& hud, const RaceSimulation& sim, const
     : ctx_(ctx), request_(request), laps_(sim.race().lap_target()) {
     CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : request.series.get();
     if (run) record_run_stage(*run, sim);
-    flow_ =
-        std::make_unique<frontend::ResultsFlow>([&hud](const std::string& package) { return hud.show_screen(package); },
-                                                hud.language(), sim, run, player_name(ctx));
+    flow_ = std::make_unique<frontend::ResultsFlow>(
+        [&hud](const std::string& package) { return hud.show_screen(package); }, sim, run,
+        frontend::ResultTexts{hud.language(), ctx.language.time_style, player_name(ctx)});
     flow_->set_bar(hud.package("PC_menubar.fng"), hud.package("GenericDialog.fng"));
     show_reputation();
     // -event-id ohne Tastatur: die Seiten laufen allein weiter.

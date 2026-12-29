@@ -71,6 +71,8 @@ Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
   | German (2), Spanish (4), Swedish (6) | `1:29:88` | `1h:02:05` |
   | French (1), Italian (3) | `1'29"88` | `1h:02'05"` |
 
+  The pages after a race use the same formatter: winner and best lap without a flag (0x49a2d3, 0x49a174), the gap with flag 2 (0x49a327), the finish time of the drag statistics with flag 4 (0x49d544) and its gap with flag 2 (0x49d6d9). Without a time they show the text 0x61c9b7a2.
+
   PC footage of an English race shows the points and the empty best lap `0:00.00`; the other languages are read in the code only.
 - A sign takes the blank in front. From 10 minutes (or 10 hours) on there is none, then the text moves right by one and loses its last digit: `+12:34.5` (0x586171, 0x586291).
 

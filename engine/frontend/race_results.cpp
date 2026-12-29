@@ -13,10 +13,21 @@ namespace nfsu::frontend {
 namespace {
 
 constexpr uint32_t kDisconnectedLabel = 0xa7db717f;  // "Disconnected", 0x49d5b0
+constexpr uint32_t kNoTimeLabel = 0x61c9b7a2;        // "--:--.--", 0x49a347 and 0x49d714
 
 uint32_t retired_label(int reason) {
     if (reason == kDisconnected) return kDisconnectedLabel;
     return reason == kDragBlownEngine ? kBlownEngineLabel : kTotaledLabel;
+}
+
+std::string no_time_text(const LanguageTable& language) {
+    const std::u16string* text = language.find(kNoTimeLabel);
+    return text ? to_utf8(*text) : "--:--.--";
+}
+
+// Time behind the winner. The original subtracts whole ticks (0x49a2fa, 0x49d6c9).
+std::string gap_text(double time, double winner, TimeStyle style) {
+    return format_race_time(race_ticks(time) - race_ticks(winner), kTimePlus, style);
 }
 
 std::string retired_text(int reason, const LanguageTable& language) {
@@ -82,8 +93,9 @@ std::vector<ResultRow> split_drift_rows(const RaceSimulation& sim, const Languag
 
 }  // namespace
 
-std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const LanguageTable& language,
-                                        const std::string& player) {
+std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const ResultTexts& texts) {
+    const LanguageTable& language = texts.language;
+    const std::string& player = texts.player;
     auto name_of = [&](int id, const std::string& fallback) {
         const CareerEntrant* e = run ? run->entrant(id) : nullptr;
         return e ? e->name : fallback;
@@ -120,21 +132,22 @@ std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerR
         ResultRow r;
         r.name = split ? split_player_name(language, k) : k == 0 ? player : name_of(id, racer_name(sim.racer(k)));
         r.car = sim.racer(k).car;
-        r.time = s.finished ? format_result_time(s.finish_time) : "--:--.--";
+        r.time = s.finished ? format_race_time(race_ticks(s.finish_time), 0, texts.time_style)  // 0x49a2d3
+                            : no_time_text(language);
         if (s.finished && !s.knocked_out && !s.retired && place > 0 && winner > 0)
-            r.lead = "+" + format_result_time(s.finish_time - winner);
+            r.lead = gap_text(s.finish_time, winner, texts.time_style);  // 0x49a327
         if (s.knocked_out) {  // 0x49d5b0, Zustand 3: "Knocked Out" statt der Zeit
             const std::u16string* text = language.find(0x5d82dba2);
             r.time = text ? to_utf8(*text) : "Knocked Out";
         }
-        if (s.retired) r.time = retired_text(s.retired, language);  // Grund statt Zeit
-        if (s.best_lap > 0) r.best = format_result_time(s.best_lap);
+        if (s.retired) r.time = retired_text(s.retired, language);                                   // Grund statt Zeit
+        if (s.best_lap > 0) r.best = format_race_time(race_ticks(s.best_lap), 0, texts.time_style);  // 0x49a174
         rows.push_back(std::move(r));
     }
     return rows;
 }
 
-DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer, const std::string& player) {
+DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer, const ResultTexts& texts) {
     const Race& race = sim.race();
     const RacerStatus& r = race.racer(racer);
     const DragCar& c = sim.drag()->car(racer);
@@ -144,12 +157,14 @@ DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_
         if (race.racer(k).finish_place == 1 && !race.racer(k).retired) winner = race.racer(k).finish_time;
 
     DragStats s;
-    s.name = racer == 0 ? player : entrant ? entrant->name : racer_name(sim.racer(racer));
+    s.name = racer == 0 ? texts.player : entrant ? entrant->name : racer_name(sim.racer(racer));
     const bool home = r.finished && !r.retired;
     s.place = r.finished ? r.finish_place : 0;
     if (r.retired) s.retired_label = retired_label(r.retired);
-    s.time = home ? format_result_time(r.finish_time) : "--:--.--";
-    s.behind = home && winner > 0 && r.finish_place > 1 ? "+" + format_result_time(r.finish_time - winner) : "--";
+    const std::string no_time = no_time_text(texts.language);
+    s.time = home ? format_race_time(race_ticks(r.finish_time), kTimeZeros, texts.time_style) : no_time;     // 0x49d544
+    s.behind = home && winner > 0 && r.finish_place > 1 ? gap_text(r.finish_time, winner, texts.time_style)  // 0x49d6d9
+                                                        : no_time;
     s.top_speed_kmh = int(c.top_speed * 3.6f);
     s.perfect = c.perfect;
     s.shifts = c.shifts;
@@ -170,9 +185,8 @@ StyleResult style_result(const StylePoints& style, int before, const std::vector
     return out;
 }
 
-ResultsFlow::ResultsFlow(ShowScreen show, const LanguageTable& language, const RaceSimulation& sim, CareerRun* run,
-                         std::string player)
-    : show_(std::move(show)), language_(language), sim_(sim), run_(run), player_(std::move(player)) {
+ResultsFlow::ResultsFlow(ShowScreen show, const RaceSimulation& sim, CareerRun* run, ResultTexts texts)
+    : show_(std::move(show)), sim_(sim), run_(run), texts_(std::move(texts)) {
     show_results();
 }
 
@@ -186,24 +200,23 @@ void ResultsFlow::show_results() {
 
 void ResultsFlow::refresh() {
     if (page_ == Page::Results) fill_results();
-    if (page_ == Page::DragStats) fill_drag_stats(*screen_, race_drag_stats(sim_, run_, stats_racer_, player_));
+    if (page_ == Page::DragStats) fill_drag_stats(*screen_, race_drag_stats(sim_, run_, stats_racer_, texts_));
     if (reputation_ && (page_ == Page::Reputation || (page_ == Page::DragStats && stats_racer_ == 0)))
         fill_reputation(*screen_, *reputation_);
 }
 
 void ResultsFlow::fill_results() {
     const bool tournament = run_ && run_->is_tournament();
-    fill_post_race_results(
-        *screen_, tournament ? tournament_rows(*run_, false) : race_result_rows(sim_, run_, language_, player_),
-        language_);
+    fill_post_race_results(*screen_, tournament ? tournament_rows(*run_, false) : race_result_rows(sim_, run_, texts_),
+                           texts_.language);
 }
 
 void ResultsFlow::show_drag_stats(size_t racer) {
     page_ = Page::DragStats;
     shown_for_ = 0;
     stats_racer_ = racer;
-    DragStats s = race_drag_stats(sim_, run_, racer, player_);
-    if (sim_.humans() > 1) s.name = split_player_name(language_, racer);
+    DragStats s = race_drag_stats(sim_, run_, racer, texts_);
+    if (sim_.humans() > 1) s.name = split_player_name(texts_.language, racer);
     open_screen("PostRaceStats.fng");
     fill_drag_stats(*screen_, s);
     if (reputation_ && racer == 0) fill_reputation(*screen_, *reputation_);
@@ -218,7 +231,7 @@ void ResultsFlow::show_reputation() {
     shown_for_ = 0;
     open_screen("PostRaceStats.fng");
     DragStats own;
-    own.name = player_;
+    own.name = texts_.player;
     own.place = sim_.race().racer(0).position;
     fill_drag_stats(*screen_, own);
     for (int row = 1; row <= 5; ++row)
@@ -232,7 +245,7 @@ void ResultsFlow::show_standings() {
     page_ = Page::Standings;
     shown_for_ = 0;
     open_screen("PostRaceResults.fng");
-    fill_post_race_results(*screen_, tournament_rows(*run_, true), language_);
+    fill_post_race_results(*screen_, tournament_rows(*run_, true), texts_.language);
     log_line("Karriere: Gesamtwertung nach Etappe %d von %d", run_->stage_index() + 1, run_->stage_count());
 }
 
@@ -255,7 +268,7 @@ void ResultsFlow::show_style() {
     style_shown_ = 0;
     style_clock_ = 0;
     open_screen("StyleAnimator.fng");
-    fill_style_animator(*screen_, style_, style_shown_, player_);
+    fill_style_animator(*screen_, style_, style_shown_, texts_.player);
     log_line("Rennen: Style-Punkte %d x %d, %u Posten", style_.sum(), style_.multiplier, unsigned(style_.rows.size()));
 }
 
@@ -264,7 +277,7 @@ void ResultsFlow::show_reward(size_t index) {
     shown_for_ = 0;
     reward_ = index;
     open_screen("RewardPopup.fng");
-    fill_reward_popup(*screen_, style_.unlocked[index], language_);
+    fill_reward_popup(*screen_, style_.unlocked[index], texts_.language);
     log_line("Rennen: Style-Belohnung %u von %u", unsigned(index + 1), unsigned(style_.unlocked.size()));
 }
 
@@ -318,7 +331,7 @@ std::optional<ResultsExit> ResultsFlow::answer(const ResultsKeys& keys) {
 ResultsKeys ResultsFlow::point(const MenuPointer& pointer, const std::vector<Font>* fonts) {
     ResultsKeys keys;
     if (!screen_ || (!pointer.moved && !pointer.clicked)) return keys;
-    const MenuMouse mouse(pointer, fonts, &language_);
+    const MenuMouse mouse(pointer, fonts, &texts_.language);
     if (bar_ && !question_) {
         if (const std::optional<BarAction> action = bar_->point(mouse)) {
             if (!pointer.clicked) return keys;
@@ -359,7 +372,7 @@ std::optional<ResultsExit> ResultsFlow::update(const ResultsKeys& keys, float dt
             if (next != style_shown_) {
                 style_shown_ = next;
                 shown_for_ = 0;
-                fill_style_animator(*screen_, style_, style_shown_, player_);
+                fill_style_animator(*screen_, style_, style_shown_, texts_.player);
             }
             return std::nullopt;
         }

@@ -447,7 +447,7 @@ NFSU_TEST_DATA(style_screens) {
     check(style.sum() == 5200 && std::fabs(frontend::style_bar_ratio(style, 2500) - 0.5f) < 1e-4f &&
               frontend::style_bar_ratio(style, 30000) == 1.0f,
           "Balken: Punktestand durch die nächste Schwelle");
-    frontend::ResultsFlow flow(show, language, sim, nullptr);
+    frontend::ResultsFlow flow(show, sim, nullptr, {language});
     flow.set_style(style);
     frontend::ResultsKeys accept;
     accept.accept = true;
