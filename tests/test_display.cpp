@@ -137,6 +137,26 @@ NFSU_TEST(display_alt_enter_and_keys) {
     check(!w.key_down('C') && !w.key_down(VK_MENU), "Fokusverlust (Alt-Tab) löscht alle Tasten, auch Alt");
 }
 
+// A slow frame finds several presses waiting. Each has to be seen down and up by whoever looks once per frame.
+NFSU_TEST(display_short_presses_are_not_lost) {
+    set_background_mode();
+    Window w("nfsu test presses", 320, 240, false);
+    pump(w);
+    constexpr int kPresses = 3;
+    for (int i = 0; i < kPresses; ++i) {
+        PostMessageA(w.handle(), WM_SYSKEYDOWN, VK_F10, 1);
+        PostMessageA(w.handle(), WM_SYSKEYUP, VK_F10, LPARAM(0xC0000001u));
+    }
+    for (int i = 0; i < kPresses; ++i) {
+        w.pump_messages();
+        check(w.key_down(VK_F10), "press " + std::to_string(i + 1) + " is seen down");
+        w.pump_messages();
+        check(!w.key_down(VK_F10), "press " + std::to_string(i + 1) + " is seen up");
+    }
+    w.pump_messages();
+    check(!w.key_down(VK_F10), "no further press");
+}
+
 // 5. Mausfang als Entscheidung (im Test nie ClipCursor).
 NFSU_TEST(display_mouse_capture_decision) {
     const bool want = true, bg = false, fg = true, min = false, move = false;

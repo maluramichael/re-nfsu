@@ -1,4 +1,5 @@
 #pragma once
+#include <bitset>
 #include <string>
 
 #include "platform/os.h"
@@ -25,7 +26,8 @@ public:
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
 
-    // Arbeitet alle anstehenden Nachrichten ab. false, sobald das Fenster geschlossen wurde.
+    // Handles the waiting messages, false once the window is closed. A key changes at most once per call: whoever reads
+    // key_down once per frame sees every press, however long the frame took. A second change waits for the next call.
     bool pump_messages();
 
     // Win32: HWND. SDL: SDL_Window*.
@@ -139,6 +141,8 @@ private:
     bool released_[256] = {};  // losgelassen und noch nicht abgeholt
     bool stale_[256] = {};     // beim letzten forget_releases schon gedrückt
     void release_key(int virtual_key);
+    std::bitset<256> changed_keys_;  // since the start of this pump_messages
+    bool must_wait(int virtual_key, bool down);
     MouseState mouse_;
     bool ignore_mouse_ = false;
     bool own_pointer_ = false;
