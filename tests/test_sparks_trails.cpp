@@ -95,7 +95,7 @@ NFSU_TEST_DATA(sparks_street_props) {
 }
 
 // Full throttle out of the start of 1001, then a gentle steer into the wall: the car scrapes along it, sparks come out
-// of the contacts, the wall sound is flagged, and the car is as able to drive as before.
+// of the contacts, and the car is as able to drive as before.
 NFSU_TEST_DATA(sparks_wall_scrape) {
     const auto defs = fx::load_particle_defs(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     RaceSetup setup;
@@ -106,7 +106,6 @@ NFSU_TEST_DATA(sparks_wall_scrape) {
     fx::ParticleSystem system;
     fx::CarEffects effects(defs, system);
     size_t contacts = 0, scraping = 0, most_sparks = 0;
-    bool heard = false;
     float fastest_scrape = 0;
     const float dt = RaceSimulation::kStep;
     float racing = 0;
@@ -117,7 +116,6 @@ NFSU_TEST_DATA(sparks_wall_scrape) {
         sim.set_player_controls(c);
         sim.update(dt);
         if (sim.race().state() == RaceState::Running) racing += dt;
-        heard = heard || sim.take_player_wall().touched;
         system.update(dt);
         for (const BodyContact& hit : sim.take_body_contacts()) {
             ++contacts;
@@ -134,7 +132,6 @@ NFSU_TEST_DATA(sparks_wall_scrape) {
     check(contacts > 0, "the car touched the wall");
     check(scraping > 0, "it scraped along the wall faster than 15 m/s");
     check(most_sparks > 0, "particles of XECS_SOLID_WALL");
-    check(heard, "wall contact reported to the sound");
     // No damage model: after the scrape the car still has all wheels and drives.
     check(sim.racer(0).vehicle->wheels_on_ground() == 4 && sim.racer(0).vehicle->speed() > 5.0f,
           "after the scrape the car keeps driving");

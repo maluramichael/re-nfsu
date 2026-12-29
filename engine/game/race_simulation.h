@@ -152,16 +152,6 @@ public:
     std::vector<BodyHit> take_hits(size_t i) {
         return i < hits_.size() ? std::exchange(hits_[i], {}) : std::vector<BodyHit>();
     }
-    // Wandberührung des Spielers seit dem letzten Abruf (für den Ton): ob berührt, und der größte Stoß.
-    struct WallHit {
-        bool touched = false;
-        float impact = 0;
-    };
-    WallHit take_player_wall() {
-        const WallHit hit = player_wall_;
-        player_wall_ = {};
-        return hit;
-    }
 
 private:
     void physics_step(bool running);
@@ -201,7 +191,6 @@ private:
     int wall_contacts_ = 0;
     int car_contacts_ = 0;
     std::array<float, kMaxHumans> player_impact_{};
-    WallHit player_wall_;
     std::array<float, kMaxHumans> step_impact_{};  // Stoß des Spielers im laufenden Schritt (Drift-Wertung)
     std::array<bool, kMaxHumans> step_wall_{};
     double clock_ = 1;  // Uhr der Drift-Wertung in s

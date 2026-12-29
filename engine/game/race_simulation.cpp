@@ -476,13 +476,8 @@ void RaceSimulation::physics_step(bool running) {
         }
         r.vehicle->step(c, step);
         if (i == 0 && running) player_meters_ += state_of(0).speed() * step;
-        const int walls_before = wall_contacts_;
         const float wall = resolve_walls(*r.vehicle);
         if (human(i) && wall > step_impact_[i]) step_impact_[i] = wall, step_wall_[i] = true;
-        if (i == 0 && wall_contacts_ > walls_before) {
-            player_wall_.touched = true;
-            player_wall_.impact = (std::max)(player_wall_.impact, wall);
-        }
         if (drag_) {
             const bool racing = running && can_crash(i);
             if (racing) drag_->impact(i, wall, CrashInto::Wall);

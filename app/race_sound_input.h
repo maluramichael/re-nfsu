@@ -15,7 +15,7 @@ namespace nfsu::app {
 // Countdown und LOS aus den Ereignissen der Simulation.
 void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event);
 
-// State of the player's car after sim.update(). Takes the wall contact (take_player_wall) and the hits on street props.
+// State of the player's car after sim.update(). Takes the hits on street props.
 void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim);
 
 // The racers for audio::EngineSounds: engine family, level and sound record, [0] is the player.
