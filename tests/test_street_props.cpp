@@ -302,8 +302,8 @@ NFSU_TEST_DATA(street_props_arm_from_the_foot) {
     const Street street = load_street(game_dir, 1001);
     const StreetPropClass sign = class_named(game_dir, "CS_STREETSIGN_B");
     for (const float height : {2.0f, 3.0f}) {
-        const float limit = limit_broken(sign, Mat4::identity(), street.collision,
-                                         Vec3{0, 0, height} - sign.centre_of_mass);
+        const float limit =
+            limit_broken(sign, Mat4::identity(), street.collision, Vec3{0, 0, height} - sign.centre_of_mass);
         check(std::fabs(limit - height) < 0.001f,
               "hit " + std::to_string(height) + " m above the foot breaks a limit of " + std::to_string(limit));
     }
