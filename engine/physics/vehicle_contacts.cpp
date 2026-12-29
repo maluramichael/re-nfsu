@@ -65,16 +65,18 @@ rigid::ContactMaterial Vehicle::against_fixed(rigid::ContactMaterial material) c
 // motion (x and y only), and the arm gets the shorter the faster the car is, so a wall hardly turns it at high speed.
 // The damage gets the short arm too (0x46a31e).
 // 0x46c26c has a softer brake up to 16 m/s, which the limit of 30 makes unreachable.
-void Vehicle::apply_fixed_impulse(Vec3 r, Vec3 impulse) {
+Vec3 Vehicle::apply_fixed_impulse(Vec3 r, Vec3 impulse) {
     const float speed = length(body_.vel);
     if (body_.axis[2].z <= kUprightZ || speed <= kBrakeSpeed) {
         apply_collision_impulse(r, impulse);
-        return;
+        return r;
     }
     const float size = length(impulse);
     const float brake = -1.0f / speed * kBrakeImpulse;
     const Vec3 braked = impulse + Vec3{body_.vel.x * brake, body_.vel.y * brake, 0};
-    apply_collision_impulse(r * (size / (speed / kArmSpeed + size)), braked);
+    const Vec3 arm = r * (size / (speed / kArmSpeed + size));
+    apply_collision_impulse(arm, braked);
+    return arm;
 }
 
 // CarCollisionBody::ApplyImpulse 0x46a260: impulse times min(1, (1/1.85) / (1/m)), then RigidBody 0x584f60: impulse

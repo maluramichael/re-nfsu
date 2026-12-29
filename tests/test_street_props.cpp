@@ -160,8 +160,7 @@ NFSU_TEST_DATA(street_props_knock_over) {
         char text[160];
         std::snprintf(text, sizeof(text), "%s: moved %.1f m, up to %.1f m, rest after %.1f s, car lost %.2f m/s", name,
                       d.moved, d.highest, d.rest_after, d.speed_loss);
-        // A sign hit near its foot gets its whole release limit as impulse: 0.2 on 5 kg, 40 m/s, about 50 m high.
-        check(d.knocked && d.resting && !d.stands_again && d.moved > 5 && d.highest > 0.1f && d.highest < 60 &&
+        check(d.knocked && d.resting && !d.stands_again && d.moved > 5 && d.highest > 0.1f && d.highest < 8 &&
                   d.speed_loss < 12,
               text);
         const Drive back = drive_into(game_dir, street, {place, 30, StreetPropsMode::ComeBack, 14});
@@ -307,6 +306,38 @@ NFSU_TEST_DATA(street_props_arm_from_the_foot) {
         check(std::fabs(limit - height) < 0.001f,
               "hit " + std::to_string(height) + " m above the foot breaks a limit of " + std::to_string(limit));
     }
+}
+
+// 0x597a89: the foot takes as much as the hit gives, so a prop that breaks off turns but does not fly away by that
+// part.
+NFSU_TEST_DATA(street_props_foot_pushes_back) {
+    const Street street = load_street(game_dir, 1001);
+    const StreetPropClass sign = class_named(game_dir, "CS_STREETSIGN_B");
+    PropBody prop(sign, nullptr, Mat4::identity(), street.collision);
+    const Vec3 r{0, 0, -1.7f}, hit{10, 0, 0};
+    const float share = prop.hold_or_release(r, hit);
+    prop.apply_impulse(r, hit * share);
+    const float spin =
+        sign.release_limit / hit.x * dot(cross(r + sign.centre_of_mass, hit), {0, 1, 0}) / sign.inertia[1][1];
+    const Vec3 v = prop.velocity();
+    check(std::fabs(share - sign.release_limit / hit.x) < 1e-6f && dot(v, v) < 1e-6f &&
+              std::fabs(prop.spin().y / spin - 1) < 0.001f,
+          "speed " + std::to_string(std::sqrt(dot(v, v))) + " m/s, spin " + std::to_string(prop.spin().y) +
+              ", expected " + std::to_string(spin));
+}
+
+// 0x46ba50: the inertia in the size of an impulse is not turned with the prop.
+NFSU_TEST_DATA(street_props_impulse_inertia_not_turned) {
+    const Street street = load_street(game_dir, 1001);
+    const StreetPropClass gate = class_named(game_dir, "ZCS_ParkgateA");
+    Mat4 quarter = Mat4::identity();
+    quarter.m[0][0] = 0, quarter.m[0][1] = 1, quarter.m[1][0] = -1, quarter.m[1][1] = 0;
+    const auto term = [&](const Mat4& world, Vec3 n) {
+        return PropBody(gate, nullptr, world, street.collision).impulse_term({0, 0, 1}, n);
+    };
+    const float straight = term(Mat4::identity(), {1, 0, 0}), turned = term(quarter, {1, 0, 0});
+    check(std::fabs(turned - straight) < 1e-3f && std::fabs(term(quarter, {0, 1, 0}) - straight) > 0.1f,
+          "along x " + std::to_string(straight) + ", after a quarter turn " + std::to_string(turned));
 }
 
 // The oddity of the original: the centre of mass of the class is not turned with the prop (0x5979bd).

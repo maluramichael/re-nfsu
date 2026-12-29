@@ -94,7 +94,9 @@ void PropBody::touch_polygon(const PropGround& ground, float h) {
     const Vec3 r = dent.point - position_, v = velocity_at(r), n = ground.normal;
     position_ = position_ + n * std::min(dent.depth, std::max(kMaxPush, length(v) * h));
     if (dot(v, n) >= 0) return;
-    push(r, rigid::contact_impulse(n, v, {impulse_term(r, n), inv_mass_}, larger(material_, ground.material)));
+    // With the turned inertia, unlike impulse_term: several contacts a frame would keep a lying sign rattling for 40 s.
+    const float term = inv_mass_ + dot(n, cross(spin_from(cross(r, n)), r));
+    push(r, rigid::contact_impulse(n, v, {term, inv_mass_}, larger(material_, ground.material)));
 }
 
 bool PropBody::collide(PropBody& other, float dt) {
@@ -107,14 +109,17 @@ bool PropBody::collide(PropBody& other, float dt) {
     on_prop_ = other.on_prop_ = true;
 
     const rigid::ContactMaterial material = larger(material_, other.material_);
-    auto closing = [&] { return velocity_at(touch.r_a) - other.velocity_at(touch.r_b); };
-    if (const Vec3 v = closing(); other.fixed() && dot(v, touch.n) < 0) {
+    const Vec3 v = velocity_at(touch.r_a) - other.velocity_at(touch.r_b);  // for both parts, see hold_or_release
+    const bool closing = dot(v, touch.n) < 0;
+    if (closing && other.fixed()) {
         const rigid::ContactMass mass{impulse_term(touch.r_a, touch.n), inv_mass_};
         const float share =
             other.hold_or_release(touch.r_b, touch.n * -rigid::normal_impulse(touch.n, v, mass, material));
-        apply_impulse(touch.r_a, rigid::contact_impulse(touch.n, v, mass, material) * share);
+        const Vec3 taken = rigid::contact_impulse(touch.n, v, mass, material) * share;
+        apply_impulse(touch.r_a, taken);
+        if (!other.fixed()) other.apply_impulse(touch.r_b, taken * -1.0f);
     }
-    if (const Vec3 v = closing(); !other.fixed() && dot(v, touch.n) < 0) {
+    if (closing && !other.fixed()) {
         const rigid::ContactMass mass{impulse_term(touch.r_a, touch.n) + other.impulse_term(touch.r_b, touch.n),
                                       std::max(inv_mass_, other.inv_mass_)};
         const Vec3 rest = rigid::contact_impulse(touch.n, v, mass, material);

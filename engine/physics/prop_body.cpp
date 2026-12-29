@@ -26,6 +26,11 @@ Vec3 scaled(Vec3 v, Vec3 s) {
     return {v.x * s.x, v.y * s.y, v.z * s.z};
 }
 
+Vec3 transform(const float (&m)[3][3], Vec3 v) {
+    return {m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z, m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
+            m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z};
+}
+
 HullLines edges_of(const std::vector<Vec3>& points, const std::vector<std::vector<uint16_t>>& neighbours) {
     HullLines lines;
     for (size_t i = 0; i < points.size() && i < neighbours.size(); ++i)
@@ -100,13 +105,8 @@ void PropBody::raise_out_of(const GroundSource& ground) {
 }
 
 Vec3 PropBody::spin_from(Vec3 angular_momentum) const {
-    const float local[3] = {dot(angular_momentum, axis_[0]), dot(angular_momentum, axis_[1]),
-                            dot(angular_momentum, axis_[2])};
-    Vec3 out;
-    for (int r = 0; r < 3; ++r)
-        out = out + axis_[r] *
-                        (inv_inertia_[r][0] * local[0] + inv_inertia_[r][1] * local[1] + inv_inertia_[r][2] * local[2]);
-    return out;
+    return to_world(transform(inv_inertia_, {dot(angular_momentum, axis_[0]), dot(angular_momentum, axis_[1]),
+                                             dot(angular_momentum, axis_[2])}));
 }
 
 // RigidBody::UpdateDerivedState 0x585810.
@@ -122,8 +122,10 @@ void PropBody::refresh() {
     if (w > kMaxSpin) omega_ = omega_ * (kMaxSpin / w);
 }
 
+// Oddity of the original (0x46ba50 with the matrix of 0x5951a0): the inverse inertia stays in model axes while r and n
+// are in the world. The spin that follows from the impulse is right (0x585810).
 float PropBody::impulse_term(Vec3 r, Vec3 n) const {
-    return inv_mass_ + dot(n, cross(spin_from(cross(r, n)), r));
+    return inv_mass_ + dot(n, cross(transform(inv_inertia_, cross(r, n)), r));
 }
 
 // 0x584f60
@@ -146,14 +148,15 @@ void PropBody::apply_impulse(Vec3 r, Vec3 impulse) {
     at_rest_ = 0;
 }
 
-// 0x597980. Oddity of the original: the arm is r plus the centre of mass of the class, which stays in model axes
-// (0x5979bd), and the share acts at minus the same vector (0x597aa3). For an upright sign that is its foot, for a
-// turned gate a point up to 3.7 m beside it.
+// 0x597980. The foot holds against the hit until it breaks: the share acts at the foot against the impulse (0x597a89).
+// The caller applies the same share at the point of the hit, so the two turn the prop but do not move it.
+// Oddity of the original: the arm is r plus the centre of mass of the class, which stays in model axes (0x5979bd), and
+// the foot is minus the same vector (0x597aa3). For a turned gate that is a point up to 3.7 m beside it.
 float PropBody::hold_or_release(Vec3 r, Vec3 normal) {
     const float value = std::max(length(normal), length(cross(r + class_centre_, normal)));
     if (value < release_limit_) return 1;
     const float share = release_limit_ / value;
-    apply_impulse(class_centre_ * -1.0f, normal * share);
+    apply_impulse(class_centre_ * -1.0f, normal * -share);
     return share;
 }
 

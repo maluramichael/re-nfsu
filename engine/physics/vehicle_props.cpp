@@ -65,17 +65,21 @@ bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
         prop.hull(), {prop.axis(0), prop.axis(1), prop.axis(2)}, prop.position(), prop.velocity(), prop.edge_lines()};
     if (!find_touch(self, other, dt, touch)) return false;
     prop.note_car();
-    auto contact = [&] {
-        const Vec3 v = body_.vel + cross(body_.omega, touch.r_a) - prop.velocity_at(touch.r_b);
-        return PropImpulse{touch.n, v, collision_term(touch.r_a, touch.n), collision_inv_mass(),
+    // The velocities from before the hit also count for what is left when a prop breaks off
+    // (PropBody::hold_or_release).
+    const Vec3 car_velocity = body_.vel, car_spin = body_.omega, prop_velocity = prop.velocity_at(touch.r_b);
+    auto contact_at = [&](Vec3 r_a) {
+        const Vec3 v = car_velocity + cross(car_spin, r_a) - prop_velocity;
+        return PropImpulse{touch.n, v, collision_term(r_a, touch.n), collision_inv_mass(),
                            against_car(prop.material())};
     };
 
-    PropImpulse before = contact();
+    PropImpulse before = contact_at(touch.r_a);
     if (prop.fixed()) before.material = against_fixed(before.material);
     const Vec3 faster =
         dot(body_.vel, body_.vel) >= dot(prop.velocity(), prop.velocity()) ? body_.vel : prop.velocity();
     const Vec3 point = body_.pos + touch.r_a;
+    Vec3 arm = touch.r_a;
     float hit = 0, first = 0;
     if (prop.fixed()) {
         const float share = prop.hold_or_release(touch.r_b, before.normal_part() * -1.0f);
@@ -85,18 +89,19 @@ bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
             return true;
         }
         const Vec3 taken = before.with(0, 0) * share;
-        apply_fixed_impulse(touch.r_a, taken);
+        prop.apply_impulse(touch.r_b, taken * -1.0f);
+        arm = apply_fixed_impulse(touch.r_a, taken);  // 0x46c330 shortens it for the rest as well
         hit = first = length(taken);
     }
     last_collision_time_ = double(time_);  // both bodies count a contact (0x467220)
     ++collision_contacts_;
 
-    Vec3 impulse = contact().with(prop.impulse_term(touch.r_b, touch.n), prop.inv_mass());
+    Vec3 impulse = contact_at(arm).with(prop.impulse_term(touch.r_b, touch.n), prop.inv_mass());
     if (dot(impulse, impulse) > 0) {
         prop.apply_impulse(touch.r_b, impulse * -1.0f);
         // A prop against a wall lifts the car less and never presses it down (0x46c543 to 0x46c5c2).
         if (prop.at_wall()) impulse.z = std::max(impulse.z * rigid::kVerticalScale, 0.0f);
-        apply_collision_impulse(touch.r_a, impulse);
+        apply_collision_impulse(arm, impulse);
         hit += length(impulse);
         if (first <= 0) first = hit;
     }

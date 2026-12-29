@@ -28,8 +28,8 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 ## What happens in a race
 
 1. **Waking.** A prop has no physics until a car reaches its box (`0x469580`). At most 32 are awake (`0x595bf0`). One that was only close to a car and not hit goes back after 2 s.
-2. **Holding.** A class with a release limit stands like a post while the part of the impulse along the normal, or the turning moment of that part, stays below the limit (`0x597980`). Friction does not count, it is added afterwards (`0x46bfe2`). Above the limit the prop takes limit / value of the normal part and comes loose, the other body gets the same share of normal part and friction, and the rest of the contact is calculated against the loose body. Most limits are so low that only a rolling car stops there. The turning moment is not taken about the centre of mass: the arm is the contact from the centre of mass plus the centre of mass of the class (`+0xb0`), which stays in model axes (`0x5979bd`), and the prop takes its share at minus that vector (`0x597aa3`). For an upright sign this is its foot, so a hit high up breaks it more easily. For a turned gate it can be 3.7 m beside the foot (`ZCS_ParkgateA`, `ZCS_GateKnockA`). This oddity of the original is kept.
-3. **Impulse.** `0x46bae0`, as between two cars. Restitution and friction are the larger value of the two bodies. While the prop still stands, an upright car has friction 0.1 instead (module-dynamics.md, "Sliding along something that does not give way"). If the prop leans on a wall, the car gets a quarter of the upward part.
+2. **Holding.** A class with a release limit stands like a post while the part of the impulse along the normal, or the turning moment of that part, stays below the limit (`0x597980`). Friction does not count, it is added afterwards (`0x46bfe2`). Above the limit the prop comes loose. Both bodies get the share limit / value of normal part and friction, and the foot of the prop pushes back with the same share of the normal part (`0x597a89`), so this part turns the prop but hardly moves it. The rest of the contact is calculated against the loose body, with the velocities from before the hit: they only change after the last pass (`0x46b5e0`). Most limits are so low that only a rolling car stops there. The turning moment is not taken about the centre of mass: the arm is the contact from the centre of mass plus the centre of mass of the class (`+0xb0`), which stays in model axes (`0x5979bd`), and the foot is minus that vector (`0x597aa3`). For an upright sign this is its foot, so a hit high up breaks it more easily. For a turned gate it can be 3.7 m beside the foot (`ZCS_ParkgateA`, `ZCS_GateKnockA`). This oddity of the original is kept.
+3. **Impulse.** `0x46bae0`, as between two cars. For its size the inertia of the prop stays in model axes while arm and normal are in the world (`0x46ba50`), another oddity that is kept. Restitution and friction are the larger value of the two bodies. While the prop still stands, an upright car has friction 0.1 instead (module-dynamics.md, "Sliding along something that does not give way"). If the prop leans on a wall, the car gets a quarter of the upward part.
 4. **Flying.** Steps of at most 0.01 s (`0x597420`), gravity 9.8, spin and rest damping as for the car.
 5. **Track.** The whole hull meets every polygon it reaches, at most 48 (`0x469810`). A polygon counts as a body: its face and 1 m behind it (`0x46a440`). The push goes along the normal of the polygon.
 6. **Other props.** Every loose prop looks for the bodies its box reaches (`0x420380`, `0x469580`) and wakes sleeping props on the way. A prop with a release limit holds against it as against a car.
@@ -77,6 +77,24 @@ All 1240 props of six tracks, thrown at 15 m/s from their places:
 | Lie with a corner more than 0.1 m in a wall or road | 482 | 3 |
 | Fall out of the world | 3 | 0 |
 
+## Checked against the original: a sign at 108 km/h
+
+`CS_STREETSIGN_B` (5 kg, limit 0.2) hit by an RX7 at 29.6 m/s, 0.2 m above its foot. The machine code of `Speed.exe` 1.4 ran in a CPU emulator (Unicorn): contact `0x46bae0` with the bodies of the original, flight `0x46aa40`. It got the point, normal and velocities of each contact from our engine. The search for the contact and the road were not part of it, and neither was a run of the whole game.
+
+| After the | Original, sign (m/s) | Here |
+|---|---|---|
+| first contact, the sign breaks off | 10.41, -5.03, 4.89 | 10.41, -4.99, 4.94 |
+| second contact, one frame later | 12.35, -4.87, 4.97 | 12.35, -4.87, 4.97 |
+
+| Flight | Original | Here | Here before NFS-6990 |
+|---|---|---|---|
+| Centre of mass rises by | 1.3 m | 1.3 m | |
+| Distance until it is back at its first height | 13.6 m | 12.9 m | |
+| Highest point of the foot, which swings up | | 5.3 m | 45 m |
+| Distance from the place where it lies in the end | | 19 m | 176 m |
+
+Before, the foot pushed with the hit instead of against it, and the sign left with 40 m/s.
+
 ## Sound and splinters
 
 Every push that closes a contact goes through `0x465830`, which starts the sound and the particles.
@@ -105,6 +123,7 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - The contact with a car is searched after the step, back along the relative motion, not before it (`0x467700`).
 - The track is tested in every substep of at most 0.01 s and the prop is pushed out afterwards. The original does it once per frame, at the time of impact.
 - A polygon counts from its front, with 0.2 m of tolerance. The original keeps the side of the first contact (`0x46b070`).
+- Against the track the inertia turns with the prop, unlike in `0x46ba50`. With several contacts per frame the oddity keeps 9 to 31 of the 1240 props below rattling for more than 20 s.
 - A prop that falls where there is no road at all is removed 100 m below its place. The clean-up of the original has no end for it.
 - The flag "touches something" is the one of the last step. In the original it lives on for 0.3 s after the contact.
 
@@ -114,6 +133,8 @@ The driver of the time trials (`-autodrive`, `LineDriver` in `engine/game/racing
 - `street_props_knock_over`: sign, no parking sign, bin and oil barrel at 108 km/h: they fly, come to rest, stay down, or stand again with the option.
 - `street_props_post_holds`: a prop below its limit stops the car.
 - `street_props_arm_from_the_foot`, `street_props_arm_not_turned`: the arm of the release limit, on a sign at two heights and on a turned gate.
+- `street_props_foot_pushes_back`: the part that breaks a sign off turns it and does not move it.
+- `street_props_impulse_inertia_not_turned`: the oddity of `0x46ba50`, on a turned gate.
 - `street_props_friction_breaks_nothing`: a car and a loose bin break the same limit straight on and sliding along at 20 m/s.
 - `street_props_whole_hull`: the 1240 props of the table above.
 - `street_props_out_of_the_world`: lost at once under a road, beside the map only after 100 m.

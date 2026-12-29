@@ -387,7 +387,7 @@ private:
     float collision_inv_mass() const;
     float collision_inertia_scale() const;
     float collision_term(Vec3 r, Vec3 n) const;
-    void apply_fixed_impulse(Vec3 r, Vec3 impulse);
+    Vec3 apply_fixed_impulse(Vec3 r, Vec3 impulse);  // returns the arm it used
     void apply_collision_impulse(Vec3 r, Vec3 impulse);
     Vec3 crash_arm(Vec3 r) const;
     void shift_horizontal(Vec3 d);

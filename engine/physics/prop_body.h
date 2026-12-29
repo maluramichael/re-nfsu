@@ -39,8 +39,9 @@ public:
     // Holds like a post: standing, and only an impulse of this size breaks it off.
     bool fixed() const { return state_ == PropState::Standing && release_limit_ > 0; }
     // A hit on this fixed prop at r from the centre of mass, normal: the impulse on the prop without friction. Below
-    // the limit it holds and returns 1. Else it breaks off and returns the share of the impulse that it took.
-    // The arm is r + class_centre_, see the oddity in the .cpp.
+    // the limit it holds and returns 1. Else it breaks off, its foot pushes back once more, and it returns the share of
+    // the impulse with friction that the caller applies to both bodies. The rest of the contact follows with the
+    // velocities from before the hit: 0x46bae0 reads them anew, but they only change after its last pass (0x46b5e0).
     [[nodiscard]] float hold_or_release(Vec3 r, Vec3 normal);
 
     // Impulse at r from the centre of mass. The prop comes loose.
@@ -51,7 +52,7 @@ public:
     // A car touched it: it does not come to rest at once (+0x16c, 0x5980d0).
     void note_car() { since_car_ = 0; }
     float inv_mass() const { return inv_mass_; }
-    float impulse_term(Vec3 r, Vec3 n) const;  // 1/m + n·((I⁻¹(r×n))×r)
+    float impulse_term(Vec3 r, Vec3 n) const;  // 1/m + n·((I⁻¹(r×n))×r) between bodies, see the .cpp
     Vec3 velocity_at(Vec3 r) const { return velocity_ + cross(omega_, r); }
     rigid::ContactMaterial material() const { return material_; }
     uint32_t surface() const { return surface_; }  // StreetPropClass::surface
@@ -61,6 +62,7 @@ public:
     Vec3 position() const { return position_; }  // centre of mass
     void set_position(Vec3 p) { position_ = p; }
     Vec3 velocity() const { return velocity_; }
+    Vec3 spin() const { return omega_; }
     Vec3 axis(int k) const { return axis_[k]; }
     const ConvexHull& hull() const { return hull_; }  // from the centre of mass, along the axes
     const HullLines& edge_lines() const { return edge_lines_; }
