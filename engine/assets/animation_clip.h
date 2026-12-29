@@ -1,5 +1,5 @@
 #pragma once
-// Clips of the people (crowd_male_standtalk_s, flag_girl_...): animation banks, chunk 0xe34010 in Tracks/STREAM*.BUN,
+// Clips of the people, cars and cameras of a scene (crowd_male_standtalk_s, ZPM_Car1_t): animation banks, chunk 0xe34010 in Tracks/STREAM*.BUN,
 // loaded by AnimBank_DynamicLoad 0x47af20 (Speed.exe 1.4). The packed keys are described in docs/module-crowd.md.
 #include <cstdint>
 #include <string>
@@ -30,8 +30,8 @@ struct AnimationClip {
     void sample(double frame, Pose& pose) const;
 };
 
-// The clips that move a whole figure: combinations (type 15) of the packings 11, 17, 20 and 21, all that the crowd and
-// the flag girls and boys need. Clips with other parts (cars, cameras) are left out. Throws on broken data.
+// Every combination (type 15) of the packings 10, 11, 17, 20 and 21, all that the start scenes use. Clips with other
+// parts are left out. Throws on broken data.
 std::vector<AnimationClip> load_animation_clips(const ChunkFile& file);
 
 }  // namespace nfsu

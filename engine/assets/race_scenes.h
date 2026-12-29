@@ -11,11 +11,19 @@
 
 namespace nfsu {
 
+// One camera shot of a scene: string_hash of the clips that move it. The lens clip holds the focal length.
+struct CameraCut {
+    uint32_t translation = 0;
+    uint32_t rotation = 0;
+    uint32_t lens = 0;
+};
+
 // Head of a scene, chunk 0x34035 in its block of STREAM<region>.BUN. The times are frames of 1/30 s.
 struct RaceScene {
     int id = 0;
     int frames = 0;           // +0x64
     int countdown_frame = 0;  // +0x6c: the countdown starts here
+    std::vector<CameraCut> cuts;  // one after the other, together up to the countdown
 };
 
 // Nothing if the block holds no scene.

@@ -11,7 +11,7 @@ struct ClipTrack;
 
 namespace clip_codec {
 
-// Unpacks the part at this offset of a bank and appends its tracks. False: a packing the figures do not use.
+// Unpacks the part at this offset of a bank and appends its tracks. False: a packing no scene uses.
 [[nodiscard]] bool append_tracks(ByteView data, size_t at, std::vector<ClipTrack>& tracks);
 
 }  // namespace clip_codec

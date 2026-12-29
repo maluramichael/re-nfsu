@@ -1,0 +1,187 @@
+// The scene before the countdown (scene/start_scene.h): packing of its clips, camera and cars of every scene.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "assets/clip_codecs.h"
+#include "assets/track_data.h"
+#include "check.h"
+#include "core/file.h"
+#include "game/race_simulation.h"
+#include "scene/start_scene.h"
+
+using namespace nfsu;
+using nfsu::test::check;
+
+namespace {
+
+template <typename T>
+void put(std::vector<uint8_t>& bytes, T value) {
+    const auto* p = reinterpret_cast<const uint8_t*>(&value);
+    bytes.insert(bytes.end(), p, p + sizeof(T));
+}
+
+float distance(Vec3 a, Vec3 b) {
+    return std::sqrt(dot(a - b, a - b));
+}
+
+std::set<int> all_start_scenes(const ChunkFile& ingameb) {
+    const RaceSceneLists lists = load_race_scene_lists(ingameb);
+    std::set<int> scenes;
+    for (size_t i = 0; i < 10; ++i) scenes.insert(lists.lists[i].begin(), lists.lists[i].end());
+    return scenes;
+}
+
+// The most cars a race can have in which this scene is shown.
+size_t most_cars(const RaceSceneLists& lists, int scene) {
+    size_t most = 0;
+    for (size_t racers = 1; racers <= StartScene::kMostCars; ++racers)
+        for (int position = 1; position <= int(racers); ++position) {
+            const std::vector<int>& list = lists.lists[start_scene_list(racers, position)];
+            if (std::find(list.begin(), list.end(), scene) != list.end()) most = racers;
+        }
+    return most;
+}
+
+struct TrackFiles {
+    std::string region_stream;
+    ChunkFile trackb;
+    TrackStream stream;
+};
+
+TrackFiles open_track(const std::string& game_dir, const TrackInfo& info) {
+    ChunkFile trackb = ChunkFile::load(path_join(game_dir, "Tracks/TRACKB" + std::to_string(info.id) + ".lzc"));
+    TrackStream stream = load_track_stream(trackb, info.id);
+    return {region_stream_path(game_dir, info), std::move(trackb), std::move(stream)};
+}
+
+// What the camera did in one scene, in steps of 1/30 s.
+struct CameraPath {
+    float length = 0, lowest = 1e9f, highest = -1e9f;
+    int narrowest = 65536, widest = 0;
+    bool finite = true;
+};
+
+CameraPath play_camera(StartScene& scene) {
+    CameraPath path;
+    Vec3 before = scene.camera().eye;
+    while (!scene.over()) {
+        scene.update(1.0 / 30);
+        const CameraView& c = scene.camera();
+        path.length += distance(c.eye, before);
+        path.lowest = std::min(path.lowest, c.eye.z);
+        path.highest = std::max(path.highest, c.eye.z);
+        path.narrowest = std::min(path.narrowest, int(c.fov));
+        path.widest = std::max(path.widest, int(c.fov));
+        path.finite = path.finite && std::isfinite(dot(c.eye, c.target)) && distance(c.eye, c.target) > 0.99f;
+        before = c.eye;
+    }
+    return path;
+}
+
+}  // namespace
+
+NFSU_TEST(start_scene_clip_packing) {
+    // Packing 10 with steps of 16 bits: two channels, three frames.
+    std::vector<uint8_t> b;
+    put<uint16_t>(b, 10);
+    put<uint16_t>(b, 0);
+    put<uint32_t>(b, 16);  // the keys
+    put<uint16_t>(b, 3);   // frames
+    put<uint16_t>(b, 20);  // channels
+    put<uint16_t>(b, 21);
+    put<uint16_t>(b, 0);
+    put<uint16_t>(b, 2);  // floats
+    put<uint8_t>(b, 16);  // bits
+    put<uint8_t>(b, 0);
+    for (const float f : {-1.0f, 0.5f, 10.0f, 0.0f, 0.25f, -2.0f}) put<float>(b, f);  // smallest step, unit, first
+    for (const int step : {4, 0, 1000, 8}) put(b, uint16_t(step));
+
+    std::vector<ClipTrack> tracks;
+    check(clip_codec::append_tracks({b.data(), b.size()}, 0, tracks) && tracks.size() == 2, "two channels");
+    check(tracks[0].channel == 20 && tracks[0].keys == std::vector<float>{10, 11, 510}, "steps of 16 bits add up");
+    check(tracks[1].channel == 21 && tracks[1].keys == std::vector<float>{-2, -2, 0}, "each channel has its own steps");
+    b.pop_back();
+    bool thrown = false;
+    try {
+        (void)clip_codec::append_tracks({b.data(), b.size()}, 0, tracks);
+    } catch (const std::exception&) {
+        thrown = true;
+    }
+    check(thrown, "a clip that is cut off is refused");
+}
+
+NFSU_TEST_DATA(start_scene_all_cameras) {
+    const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
+    const std::set<int> scenes = all_start_scenes(ingameb);
+    const FlatGround ground(0);
+    std::set<std::string> regions;
+    int played = 0;
+    for (const TrackInfo& info : load_track_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")))) {
+        if (!file_exists(path_join(game_dir, "Tracks/TRACKB" + std::to_string(info.id) + ".lzc")) ||
+            !file_exists(region_stream_path(game_dir, info)) || !regions.insert(info.region).second)
+            continue;
+        const TrackFiles track = open_track(game_dir, info);
+        for (const int id : scenes) {
+            const Crowd::Parts parts = load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, id);
+            const auto scene = StartScene::create(parts, Mat4::identity(), ground);
+            const std::string name = info.region + " scene " + std::to_string(id);
+            check((scene != nullptr) == (parts.scene.countdown_frame > 0), name + ": has a camera");
+            if (!scene) continue;
+            ++played;
+            const CameraPath path = play_camera(*scene);
+            char got[160];
+            std::snprintf(got, sizeof(got), ": %.1f s, camera moves %.1f m, height %.2f to %.2f, field %d to %d",
+                          scene->length(), path.length, path.lowest, path.highest, path.narrowest, path.widest);
+            check(path.finite && path.length > 1 && path.lowest > 0 && path.highest < 30 && path.narrowest > 0x800 &&
+                      path.widest < 0x6000,
+                  name + got);
+        }
+    }
+    check(played > 20, std::to_string(played) + " scenes with a camera");
+}
+
+NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {
+    // The clips end up to 1.2 m beside the grid of the track; the race then shows the cars on their places (0x47c9e0).
+    constexpr float kMostBeside = 1.25f;
+    const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
+    const RaceSceneLists lists = load_race_scene_lists(ingameb);
+    for (const bool reverse : {false, true}) {
+        RaceSetup setup;
+        setup.track_id = 1001;
+        setup.reverse = reverse;
+        setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+        const RaceSimulation sim(game_dir, setup);
+        const TrackMarker* line =
+            sim.track().marker(reverse ? marker_name::BackwardStartLine : marker_name::ForwardStartLine);
+        check(line != nullptr, "the track has a start line");
+        const TrackFiles track = open_track(game_dir, sim.track_info());
+        const std::vector<StartPose> grid = sim.race().grid(4);
+        for (const int id : all_start_scenes(ingameb)) {
+            const Crowd::Parts parts = load_crowd({track.region_stream, track.stream, track.trackb, ingameb}, id);
+            const auto scene =
+                StartScene::create(parts, start_scene_place(line->position, line->heading()), sim.collision());
+            if (!scene) continue;
+            std::vector<Vec3> first;
+            for (size_t i = 0; i < 4; ++i) first.push_back(scene->car(i) ? scene->car(i)->position : Vec3{});
+            scene->update(scene->length());
+            for (size_t i = 0; i < most_cars(lists, id); ++i) {
+                const StartScene::Car* car = scene->car(i);
+                check(car != nullptr, std::to_string(id) + " moves car " + std::to_string(i + 1));
+                if (!car) continue;
+                const Vec3 off{car->position.x - grid[i].position.x, car->position.y - grid[i].position.y, 0};
+                const float turn = std::remainder(car->heading - grid[i].heading, 6.2831853f);
+                char got[160];
+                std::snprintf(got, sizeof(got), "%s%d car %zu rolls %.1f m, ends %.2f m and %.3f rad beside its place",
+                              reverse ? "backwards " : "", id, i + 1, distance(first[i], car->position),
+                              std::sqrt(dot(off, off)), turn);
+                check(std::sqrt(dot(off, off)) < kMostBeside && std::fabs(turn) < 0.05f, got);
+            }
+        }
+    }
+}

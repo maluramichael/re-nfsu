@@ -6,7 +6,7 @@ namespace nfsu {
 namespace {
 
 constexpr uint32_t kSceneChunk = 0x34035, kListsChunk = 0x34036, kObjectsChunk = 0x3b300;
-constexpr size_t kSceneHeadSize = 0x7c, kObjectSize = 0xa0;
+constexpr size_t kSceneHeadSize = 0x7c, kMostCuts = 5, kObjectSize = 0xa0;
 
 SceneFigure read_figure(ByteView r) {
     SceneFigure f;
@@ -29,7 +29,12 @@ std::optional<RaceScene> load_race_scene(const ChunkFile& block) {
         if (c.id != kSceneChunk) return;
         const ByteView head = c.payload;
         if (head.size < kSceneHeadSize) throw std::runtime_error(block.name() + ": head of a race scene too short");
-        out = RaceScene{head.read<int32_t>(4), head.read<int32_t>(0x64), head.read<int32_t>(0x6c)};
+        out = RaceScene{head.read<int32_t>(4), head.read<int32_t>(0x64), head.read<int32_t>(0x6c), {}};
+        const size_t cuts = head.read<uint32_t>(8);
+        if (cuts > kMostCuts) throw std::runtime_error(block.name() + ": race scene with too many cameras");
+        for (size_t i = 0; i < cuts * 4; i += 4)
+            out->cuts.push_back(
+                {head.read<uint32_t>(0x20 + i), head.read<uint32_t>(0x34 + i), head.read<uint32_t>(0x48 + i)});
     });
     return out;
 }

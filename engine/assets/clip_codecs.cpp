@@ -9,6 +9,7 @@
 namespace nfsu::clip_codec {
 namespace {
 
+constexpr uint16_t kDeltaScalars = 10;
 constexpr uint16_t kDeltaRotations = 11;  // 0x629f40
 constexpr uint16_t kRotations = 17;       // 0x6315f0
 constexpr uint16_t kVectors = 20;         // 0x62df90
@@ -170,24 +171,27 @@ void append_values(ByteView data, size_t at, uint8_t width, std::vector<ClipTrac
     }
 }
 
-// Packing 11: +4 the keys, +8 frames, +0xa first channel of each rotation. The keys: number of floats, bits, per float
-// smallest step, unit of the step and first value, then a row of steps for each further frame.
-bool append_delta_rotations(ByteView data, size_t at, std::vector<ClipTrack>& tracks) {
+// Packings 10 (single channels) and 11 (rotations): +4 the keys, +8 frames, +0xa first channel of each track. The keys:
+// number of floats, bits, per float smallest step, unit of the step and first value, then a row of steps for each
+// further frame.
+bool append_deltas(ByteView data, size_t at, uint8_t width, std::vector<ClipTrack>& tracks) {
     const size_t packed = data.read<uint32_t>(at + 4), frames = data.read<uint16_t>(at + 8);
-    const size_t floats = data.read<uint16_t>(packed);
-    if (data.read<uint8_t>(packed + 2) != 8) return false;  // 4 and 16 exist in the program, not in these clips
+    const size_t floats = data.read<uint16_t>(packed), bits = data.read<uint8_t>(packed + 2);
+    if (bits != 8 && bits != 16) return false;  // 4 exists in the program, not in these clips
     if (frames == 0) throw std::runtime_error("animation clip without frames");
-    const ByteView steps = data.sub(packed + 4 + floats * 12, (frames - 1) * floats);
-    for (size_t t = 0; t < floats / 4; ++t) {
-        ClipTrack track{data.read<uint16_t>(at + 0x0a + t * 2), 4, std::vector<float>(frames * 4)};
-        for (size_t i = 0; i < 4; ++i) {
-            const size_t range = packed + 4 + (t * 4 + i) * 12;
+    const size_t step_size = bits / 8;
+    const ByteView steps = data.sub(packed + 4 + floats * 12, (frames - 1) * floats * step_size);
+    const auto step = [&](size_t i) { return bits == 8 ? steps.read<uint8_t>(i) : steps.read<uint16_t>(i * 2); };
+    for (size_t t = 0; t < floats / width; ++t) {
+        ClipTrack track{data.read<uint16_t>(at + 0x0a + t * 2), width, std::vector<float>(frames * width)};
+        for (size_t i = 0; i < width; ++i) {
+            const size_t range = packed + 4 + (t * width + i) * 12;
             const float low = data.read<float>(range), size = data.read<float>(range + 4);
             float value = data.read<float>(range + 8);
             track.keys[i] = value;
             for (size_t k = 1; k < frames; ++k) {
-                value += low + size * float(steps.read<uint8_t>((k - 1) * floats + t * 4 + i));
-                track.keys[k * 4 + i] = value;
+                value += low + size * float(step((k - 1) * floats + t * width + i));
+                track.keys[k * width + i] = value;
             }
         }
         tracks.push_back(std::move(track));
@@ -199,8 +203,10 @@ bool append_delta_rotations(ByteView data, size_t at, std::vector<ClipTrack>& tr
 
 bool append_tracks(ByteView data, size_t at, std::vector<ClipTrack>& tracks) {
     switch (data.read<uint16_t>(at)) {
+        case kDeltaScalars:
+            return append_deltas(data, at, 1, tracks);
         case kDeltaRotations:
-            return append_delta_rotations(data, at, tracks);
+            return append_deltas(data, at, 4, tracks);
         case kRotations:
             append_rotations(data, at, tracks);
             return true;
