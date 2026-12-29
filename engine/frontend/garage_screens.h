@@ -233,7 +233,7 @@ private:
     mutable std::vector<ShopItem> items_;
     mutable bool items_valid_ = false;
     mutable std::vector<DecalBrand> brands_;
-    uint32_t last_decal_brand_ = 0;  // 0x735754
+    uint32_t last_decal_brand_ = 0;  // 0x73574c
     std::optional<Dialog> dialog_;
     Ask asking_ = Ask::None;
     Page asked_;  // Seite, die nach "ja" geöffnet wird

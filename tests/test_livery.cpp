@@ -620,7 +620,7 @@ NFSU_TEST_DATA(garage_decal_colour_per_brand) {
     check(decal_caption(flow) == "none", "Remove Decal has no colour");
 }
 
-// Speed.exe 1.4: the page opens on the brand last chosen with Accept (0x735754, read at 0x5122f1, written at 0x5129f8)
+// Speed.exe 1.4: the page opens on the brand last chosen with Accept (0x73574c, read at 0x5122f1, written at 0x5129f8)
 // and always with white (0x511bf0), also when its black decal is on the car.
 NFSU_TEST_DATA(garage_decal_page_opens_white) {
     Data d = load(game_dir);
