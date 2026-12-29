@@ -410,7 +410,7 @@ private:
 NFSU_TEST_DATA(opponent_actions_in_a_race) {
     const Fpu24 fpu;  // as in the game, or Windows drives another race
     RaceSetup setup;
-    setup.track_id = 1104;
+    setup.track_id = 1004;
     setup.laps = 1;
     setup.autodrive = true;
     setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
