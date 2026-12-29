@@ -1,5 +1,6 @@
-"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, gallery_saves, linux_package, machine, progress, sauber and shots"""
+"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, gallery_saves, linux_package, machine, progress, sauber, shots and test"""
 import contextlib
+import importlib.util
 import io
 import json
 import re
@@ -25,6 +26,11 @@ import machine
 import progress
 import sauber
 import shots
+
+# Not "import test": the standard library has a package of that name.
+spec = importlib.util.spec_from_file_location("runner", TOOLS / "test.py")
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
 
 RECOMP = b'{"game": "g", "system": "s", "type": "port", "status": "playable"%s}'
 SLOT = f"import sys; sys.path.insert(0, {str(TOOLS)!r}); import machine, time\nwith machine.build_slot(): "
@@ -242,6 +248,65 @@ class Run(unittest.TestCase):
         machine.run(sys.executable, "-c", "")
         with self.assertRaisesRegex(SystemExit, "exit 3"):
             machine.run(sys.executable, "-c", "raise SystemExit(3)")
+
+
+class Tests(unittest.TestCase):
+    PROGRAM = """#!{python}
+import sys
+CASES = dict(good=0, bad=1, crash=9, net_a=0, net_b=0)
+if sys.argv[1] == "--list":
+    print("\\n".join(CASES))
+    raise SystemExit
+name = sys.argv[2][1:]
+print("==", name)
+if name == "bad":
+    print("FAIL two is three")
+if name != "crash":
+    print("     Fortschritt", name + ": 1 von 2")
+    print("BESTANDEN" if name != "bad" else "FEHLGESCHLAGEN", f"({{CASES[name]}} Fehler, 0 übersprungen)", flush=True)
+raise SystemExit(CASES[name])
+"""
+
+    def test_what_a_case_said(self):
+        end = "BESTANDEN (0 Fehler, %d übersprungen)\n"
+        for output, code, failures, skipped in (
+                ("== a\n" + end % 0, 0, 0, False),
+                ("== a (übersprungen, braucht Spieldaten)\n" + end % 1, 0, 0, True),
+                ("== a\n     a skipped, no graphics device (x)\n" + end % 0, 0, 0, True),
+                ("== a\nFAIL x\nFAIL y\nFEHLGESCHLAGEN (2 Fehler, 0 übersprungen)\n", 1, 2, False),
+                ("== a\n" + end % 0, 139, 1, False),  # crashed while it ended
+                ("== a\n", 0, 1, False)):  # no verdict
+            case = runner.read_case("a", code, output)
+            self.assertEqual((case["failures"], case["skipped"]), (failures, skipped), output)
+
+    def test_order_and_network_cases(self):
+        self.assertEqual(runner.longest_first(["new", "short", "career_all_stages_drive", "long"], {"short": 1, "long": 9}),
+                         ["career_all_stages_drive", "long", "short", "new"])
+        for name, network in (("net_lan_search", True), ("lobby_pages", True), ("online_play_lan", True), ("lan_x", True),
+                              ("find_lan_games", True), ("plan_route", False), ("magnet_a", False)):
+            self.assertEqual(bool(runner.NETWORK.match(name)), network, name)
+
+    @unittest.skipIf(machine.WINDOWS, "the stand-in for the test program is a script")
+    def test_a_failed_case_ends_the_run_with_1_and_shows_its_output(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            exe = repo / "build/nfsu_test"
+            exe.parent.mkdir()
+            exe.write_text(self.PROGRAM.format(python=sys.executable), encoding="utf-8")
+            exe.chmod(0o755)
+            results = repo / "bin/test-results.json"
+            with mock.patch.multiple(runner, REPO=repo, RESULTS=results, TIMES=repo / "times.json"), \
+                    mock.patch("os.nice"), contextlib.redirect_stdout(io.StringIO()) as out:
+                (repo / ".local").mkdir()
+                code = runner.main(["--exe", str(exe), "--game", folder, "-j", "2"])
+                self.assertEqual(runner.main(["=good", "--exe", str(exe), "--game", folder]), 0)
+            self.assertEqual(code, 1)
+            self.assertIn("FAIL two is three", out.getvalue())
+            self.assertIn("FAIL crash: exit code 9", out.getvalue())
+            got = json.loads(results.read_text(encoding="utf-8"))
+            self.assertEqual(list(got["cases"].items()),
+                             [("good", True), ("bad", False), ("crash", False), ("net_a", True), ("net_b", True)])
+            self.assertEqual((got["failures"], got["skipped"], got["progress"]["good"]), (2, [], [1, 2]))
 
 
 @unittest.skipUnless(machine.WINDOWS, "the slots are Windows mutexes")

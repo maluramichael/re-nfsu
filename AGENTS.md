@@ -23,13 +23,14 @@ The starting knowledge about formats, names and behaviour comes from the browser
 | macOS | `sh tools/build-mac.sh [-t] [-a]` (clang, SDL2, OpenGL, arm64); `-a` installs `NFSU.app` to `/Applications` ([docs/macos.md](docs/macos.md)) |
 | Linux | `sh tools/build-linux.sh [-t]` (gcc or clang, SDL2, OpenGL), without a screen under `xvfb-run -a` ([docs/linux.md](docs/linux.md)) |
 | Linux download | `uv run --no-project python -I tools/linux_package.py build`, then `try` (Docker, [docs/linux.md](docs/linux.md#the-download)) |
+| All tests | `uv run --no-project python -I tools/test.py [-j N] [name]`, each case in a process of its own, half the cores ([docs/building.md](docs/building.md#tests)) |
 | One test | `.local/bin/nfsu_test.exe .local/game [name]` |
 | Before a pull request | `uv run --no-project python -I tools/check.py` (macOS and Linux: `sh tools/check.sh`) and `uv run --no-project python -I tools/check_files.py` |
 
 - Before it compiles, `tools/check_names.py` refuses two types with the same name in `engine/`, and names of Direct3D or OpenGL outside the backends of the renderer ([docs/render-backends.md](docs/render-backends.md)).
 - The test program puts itself into a job object with 4 GB per process (`NFSU_TEST_MEM_MB`, 0 turns it off). Unattended agent runs take at most 1 GB (`NFSU_TEST_MEM_MB=1024`).
 - Game data lie in `.local/game/`, a copy of your user's installation. Work trees use the one of the main work tree (`git rev-parse --git-common-dir`).
-- Tests that need game data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data drives whole races and careers and takes long (`career_all_stages_drive` alone about 6 minutes on Windows); run the tests of your module first.
+- Tests that need game data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data drives whole races and careers: about 3 minutes with `tools/test.py` on a Mac, in one process about half an hour on Windows. Run the tests of your module first, one run per work tree at a time.
 - Tests and starts run in the background and without sound: `NFSU_BACKGROUND=1`, on macOS also `SDL_AUDIODRIVER=dummy` and `-background -mute`.
 
 See a change without opening a window (needs game data):
