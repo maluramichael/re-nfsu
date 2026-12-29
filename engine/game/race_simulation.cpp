@@ -215,6 +215,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));
     }
     train_ = load_train_of_track(data_dir, trackb, race_->route());
+    plane_ = load_plane_of_track(data_dir, trackb);
     if (drag_ && (traffic_ || train_)) drag_->set_traffic(&forecasts_);
     setup_style(globalb, setup);
     race_->start();
@@ -515,6 +516,7 @@ void RaceSimulation::physics_step(bool running) {
             }
     if (traffic_) step_traffic(running);
     if (train_) step_train(*train_, running);
+    if (plane_) step_plane(*plane_);
     step_props();
     collect_body_contacts();
     clock_ += step;

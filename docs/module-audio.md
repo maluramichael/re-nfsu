@@ -636,26 +636,20 @@ Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cp
 | 0 | 0 to 2, three recordings of 3 to 4 s | the engine of a player blows up (`Engine+0x94`) and the car is not totaled: 0x538281, second player 0x5382cb | full | yes |
 | 1 | 3 to 5, three recordings of 2 to 3 s | a player's car is totaled (byte +0x874 of the racer, set at 0x465e28): 0x5382f6, second player 0x538336 | full | yes |
 | 3 | 9 to 11, three times the same, 18 s | the train of 1201 is near: 0x538242, see [module-train.md](module-train.md#sound) | full | yes |
-| 4 | 12 to 14, three times the same, 14 s | the plane of 1004 is in reach: 0x5381ca | 23169 of 32767 | no |
+| 4 | 12 to 14, three times the same, 14 s | the plane of 1004 is in reach: 0x5381ca, see [module-plane.md](module-plane.md#sound) | 23169 of 32767 | yes |
 | 2, 5 to 8 | 6 to 8, 15 to 26 | never, all six calls of 0x538170 are named above | 23169 of 32767 | no |
 
-- **Once per race** each, for groups 0 and 1 once per player. Only while the race is on (state 4, 0x538235) and only on the six drag tracks 1201, 1202, 1206, 1207, 1210 and 1214 (switch at 0x5383e5). The opponents are not heard.
+- **Once per race** each, for groups 0 and 1 once per player. The plane is the exception, it starts again when it comes back into reach.
+- **When**: groups 0, 1 and 3 only while the race is on (state 4, 0x538235) and only on the six drag tracks 1201, 1202, 1206, 1207, 1210 and 1214 (switch at 0x5383e5). The opponents are not heard.
 - **A crash** ruins the engine too (heat 1.5, 0x465d00). Then only group 1 plays. A car with a blown engine rolls on while the others race and can still be totaled, then both are heard.
 - **Which stream**: at random, none twice until all of the group were heard (0x5396a0, the way 1 of 0x5392d1).
 - **Place**: only groups 3 and 4 have one (0x53d49b). A blown engine and a crash are heard in the middle, at full volume.
 - **Two voices** (0x538090). A third recording takes the voice of the group with the higher number, the first voice if both are the same: a crash cuts off the train. The code would first take a voice that has played for 5 s (0x6cc8b8), but no place was found that counts this time (+0x78 of the voice is only ever set to 0), so ours leaves that out.
 - **Level**: stream 4 of the mixer, [Level of the whole mix](#level-of-the-whole-mix). Silent in the pause.
 
-**Group 4 is a plane.** On track 1004 0x533140 gives the object `XO_PlaneA_1b_01` a sound of the class `PlaneSOB` (0x534730).
-
-- The object is in chunk 0x3b300 of the track, its flight in the clips `XO_PlaneA_1b_01_t` and `_q` of `Global/InGameB.lzc`. A sphere of kind 0x10009 in chunk 0x36003 starts it (0x4281e0). 1004 has one at (2320, 153, 58) with a radius of 65 m.
-- The recording plays from the plane when it comes into reach: full up to 80 m, silent at 200 m, the same in all directions (0x6f4730). It starts again only after both voices are free of it (0x5381fd).
-- Only in part 4 or 0x12 of the city (0x5381b6), and not in drag races, drift races or the third kind of 0x78a346 (0x51dec0).
-- **Not built**: ours has no plane yet, so there is no place to hear it from.
-
 Nobody has compared the sounds with a recording of the original yet.
 
-Tests (`tests/test_special_streams.cpp`): `special_streams_once_per_race`, `special_streams_two_voices`, `special_streams_two_players`, `special_streams_engine_in_a_race`, `special_streams_crash_in_a_race`. The train: `train_sound`, `train_sound_volume`.
+Tests (`tests/test_special_streams.cpp`): `special_streams_once_per_race`, `special_streams_two_voices`, `special_streams_two_players`, `special_streams_engine_in_a_race`, `special_streams_crash_in_a_race`. The train: `train_sound`, `train_sound_volume`. The plane: `plane_sound_in_a_race`, `plane_sound_once_in_reach`, `plane_sound_volume`.
 
 ## Speech
 

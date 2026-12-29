@@ -1,5 +1,6 @@
 #include "audio/special_streams.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "audio/hearing.h"
@@ -9,8 +10,19 @@ namespace {
 
 constexpr float kTrainStartsWithin = 100;                             // m from the listener, 0x6f4500
 constexpr SoundReaches kTrainReach{{80, 300}, {80, 200}, {20, 100}};  // m, 0x6f46c0
-// Streams of a group (0x6f6b48). The volume of the groups played here is full (0x6f6fa8, taken by 0x539b70).
-constexpr int kGroupSize = 3;
+constexpr float kPlaneStartsWithin = 150;                             // m from the listener, 0x6f4788
+constexpr SoundReaches kPlaneReach{{80, 200}, {80, 200}, {80, 200}};  // m, 0x6f4768
+constexpr int kGroupSize = 3;                                         // streams, 0x6f6b48
+
+// 0x6f6fa8, taken by 0x539b70.
+float group_volume(SpecialGroup group) {
+    return group == SpecialGroup::Plane ? 23169.0f / 32767.0f : 1.0f;
+}
+
+bool within(float metres, const Vec3& from, const Vec3& ear) {
+    const Vec3 way = from - ear;
+    return dot(way, way) <= metres * metres;
+}
 
 }  // namespace
 
@@ -28,17 +40,30 @@ void SpecialStreams::update(const RaceSoundInput& in) {
         if (playing && playing->voice->finished()) playing.reset();
     if (!in.paused) {
         start_train(in);
+        start_plane(in);
         start_wrecks(in);
     }
     steer(in);
 }
 
 void SpecialStreams::start_train(const RaceSoundInput& in) {
-    if (train_played_ || !in.train) return;
-    const Vec3 way = *in.train - in.ear;
-    if (dot(way, way) > kTrainStartsWithin * kTrainStartsWithin) return;
+    if (train_played_ || !in.train || !within(kTrainStartsWithin, *in.train, in.ear)) return;
     train_played_ = true;
     play(SpecialGroup::Train);
+}
+
+// 0x5381ca to 0x538223: once while the plane is in reach, again after it was out of reach and the recording has ended.
+void SpecialStreams::start_plane(const RaceSoundInput& in) {
+    if (in.plane && within(kPlaneStartsWithin, *in.plane, in.ear)) {
+        if (!plane_played_) play(SpecialGroup::Plane);
+        plane_played_ = true;
+    } else if (!plays(SpecialGroup::Plane)) {
+        plane_played_ = false;
+    }
+}
+
+bool SpecialStreams::plays(SpecialGroup group) const {
+    return std::any_of(voices_.begin(), voices_.end(), [&](const auto& v) { return v && v->group == group; });
 }
 
 // 0x538281 to 0x538352: the engines of both players, then their crashes. A crash ruins the engine too, only the crash
@@ -70,14 +95,16 @@ void SpecialStreams::play(SpecialGroup group) {
                                 SoundClass::SpecialStreams)};
 }
 
-// Only the train has a place in the world (0x53d49b), the others are heard in the middle at full volume.
+// Only the train and the plane have a place in the world (0x53d49b), the others are heard in the middle at full volume.
 void SpecialStreams::steer(const RaceSoundInput& in) {
     for (const auto& playing : voices_) {
         if (!playing) continue;
         Heard heard{1, 0};
         if (playing->group == SpecialGroup::Train && in.train)
             heard = heard_from(kTrainReach, in.ear, in.look, *in.train);
-        playing->voice->set_volume(in.paused ? 0 : heard.volume);
+        if (playing->group == SpecialGroup::Plane && in.plane)
+            heard = heard_from(kPlaneReach, in.ear, in.look, *in.plane);
+        playing->voice->set_volume(in.paused ? 0 : heard.volume * group_volume(playing->group));
         playing->voice->set_pan(heard.pan);
     }
 }

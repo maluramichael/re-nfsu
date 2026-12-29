@@ -46,7 +46,7 @@ struct RaceSoundSetup {
     audio::RaceSoundCar player;
     std::vector<audio::EngineCar> engines;  // engine_cars in race_sound_input.h
     audio::AmbienceTrack ambience;
-    bool special_streams = false;                 // a drag race or a track with the train
+    bool special_streams = false;                 // a drag race or a track with the train or the plane
     std::vector<SoundSphere> spheres;             // sound_spheres in race_sound_input.h
     audio::MixState mix = audio::MixState::Road;  // Drift, Drag or Road
 };

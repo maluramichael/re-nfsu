@@ -44,6 +44,10 @@ void fill_bottom_out(audio::RaceSoundInput& in, const Vehicle& car) {
     in.bottom_out_full = row.max;
 }
 
+Vec3 place_of(const Mat4& frame) {
+    return {frame.m[3][0], frame.m[3][1], frame.m[3][2]};
+}
+
 void fill_wrecks(audio::RaceSoundInput& in, const RaceSimulation& sim) {
     in.wrecks = {};
     if (!sim.drag()) return;
@@ -56,6 +60,10 @@ void fill_wrecks(audio::RaceSoundInput& in, const RaceSimulation& sim) {
 void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event) {
     if (event.type == RaceEventType::Countdown) in.countdown = event.value;
     if (event.type == RaceEventType::Go) in.go = true;
+}
+
+bool plane_heard(const RaceSimulation& sim) {
+    return sim.plane() && sim.plane()->can_start() && !sim.drag() && !sim.drift();
 }
 
 void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
@@ -82,9 +90,10 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
     in.nitrous = v.nitrous_on();
     in.train.reset();
     if (const Train* train = sim.train(); train && train->started()) {
-        const Mat4& engine = train->parts().front().frame;
-        in.train = Vec3{engine.m[3][0], engine.m[3][1], engine.m[3][2]};
+        in.train = place_of(train->parts().front().frame);
     }
+    in.plane.reset();
+    if (plane_heard(sim)) in.plane = place_of(sim.plane()->frame());
     fill_wrecks(in, sim);
     in.prop_hits.clear();
     for (const PropHit& hit : sim.take_prop_hits())

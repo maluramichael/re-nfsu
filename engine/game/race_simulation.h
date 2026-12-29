@@ -24,6 +24,7 @@
 #include "game/drift_scoring.h"
 #include "game/lap_time_table.h"
 #include "game/mover_choice.h"
+#include "game/plane.h"
 #include "game/race.h"
 #include "game/race_setup.h"
 #include "game/racing_line.h"
@@ -129,6 +130,8 @@ public:
     const Traffic* traffic() const { return traffic_.get(); }
     // The train of a drag track (game/train.h), nullptr without.
     const Train* train() const { return train_ ? &*train_ : nullptr; }
+    // The plane beside the road (game/plane.h), nullptr without.
+    const Plane* plane() const { return plane_ ? &*plane_ : nullptr; }
     int traffic_contacts() const { return traffic_contacts_; }
     const StreetProps& street_props() const { return *props_; }
     // Drift-Wertung, nur im Driftrennen (sonst nullptr). Each human has their own.
@@ -231,6 +234,8 @@ private:
     void step_traffic(bool running);
     std::optional<Train> train_;  // race_simulation_train.cpp, after race_: holds a reference to the route
     void step_train(Train& train, bool running);
+    std::optional<Plane> plane_;  // race_simulation_plane.cpp
+    void step_plane(Plane& plane);
     std::unique_ptr<StreetProps> props_;  // after collision_: holds a reference
     void step_props();                    // race_simulation_props.cpp
     // Rücksetzung eines hängenden Autos auf den Routenknoten bei ahead Metern voraus.

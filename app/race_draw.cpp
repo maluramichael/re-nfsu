@@ -31,6 +31,8 @@ void RaceSession::draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass,
 //   5. Szene in den Bildpuffer (0x40a6b6), danach Rennanzeige (Hud::RenderPass 0x409cd0)
 namespace {
 
+// From the middle of a model to its corners, rounded up from the model files.
+constexpr float kTrainPartReach = 9, kPlaneReach = 26;  // m
 constexpr float kSplitShift = 0.5f;  // of half a split view, see city_view_of
 
 render::Viewport viewport_of(const ScreenRect& r) {
@@ -56,7 +58,9 @@ void RaceSession::draw() {
     city_->pose_props(sim_->street_props().poses());
     moving_models_.clear();
     if (const Train* train = sim_->train())
-        for (const Train::Part& part : train->parts()) moving_models_.push_back({part.model, part.frame});
+        for (const Train::Part& part : train->parts())
+            moving_models_.push_back({part.model, part.frame, kTrainPartReach});
+    if (const Plane* plane = sim_->plane()) moving_models_.push_back({plane->model(), plane->frame(), kPlaneReach});
     GfxDevice* d3d = ctx_.device.get();
     const float width = float(ctx_.device.width()), height = float(ctx_.device.height());
     if (split_picture()) {
