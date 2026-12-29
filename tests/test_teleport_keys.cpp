@@ -3,6 +3,7 @@
 // a race, and the player's save stays as it was.
 #include "platform/os.h"
 
+#include <chrono>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -12,16 +13,14 @@
 #include "game/career.h"
 #include "gfx/device.h"
 #include "temp_folder.h"
+#include "wait_limits.h"
 
 namespace nfsu::test {
 namespace {
 
-constexpr DWORD kKeyMs = 150;     // a key has to be down for at least one frame of the game
-constexpr DWORD kStepMs = 100;    // poll of the log
-constexpr DWORD kWaitMs = 90000;  // loading a race
+constexpr DWORD kStepMs = 100;   // poll of the log
+constexpr DWORD kHoldMs = 2000;  // a key that is held, not pressed
 enum class Cheats { Off, On };
-
-constexpr DWORD kSettleMs = 2000;  // the first frame after loading takes long, a key sent before it is lost
 
 class Game {
 public:
@@ -54,13 +53,19 @@ public:
 
     // Waits for text in the log, behind what an earlier call has already matched.
     bool wait(const std::string& text) {
-        for (DWORD waited = 0; waited < kWaitMs; waited += kStepMs) {
-            const size_t at = log().find(text, seen_);
+        using Clock = std::chrono::steady_clock;
+        const Clock::time_point start = Clock::now();
+        Clock::time_point grown = start;
+        size_t size = 0;
+        while (Clock::now() - start < kLongestWait && Clock::now() - grown < kQuietLimit) {
+            const std::string now = log();
+            const size_t at = now.find(text, seen_);
             if (at != std::string::npos) {
                 seen_ = at + text.size();
                 return true;
             }
             if (!running()) return false;
+            if (now.size() != size) size = now.size(), grown = Clock::now();
             Sleep(kStepMs);
         }
         return false;
@@ -68,6 +73,7 @@ public:
 
     void down(int vk) const { send(vk == VK_F10 ? WM_SYSKEYDOWN : WM_KEYDOWN, vk); }
     void up(int vk) const { send(vk == VK_F10 ? WM_SYSKEYUP : WM_KEYUP, vk); }
+    // Down and up at once: the window shows the game every press for a frame, also when it is slow.
     void press(int vk, int times = 1) const {
         for (int i = 0; i < times; ++i) down(vk), up(vk);
     }
@@ -92,7 +98,6 @@ private:
         EnumWindows(match, reinterpret_cast<LPARAM>(&search));
         const bool release = message == WM_KEYUP || message == WM_SYSKEYUP;
         if (search.window) PostMessageA(search.window, message, WPARAM(vk), release ? LPARAM(0xC0000001u) : LPARAM(1));
-        Sleep(kKeyMs);
     }
 
     std::string log_;
@@ -111,7 +116,6 @@ void need(Game& game, const std::string& text, const std::string& what) {
 void need_race(Game& game, const std::string& jump, const std::string& what) {
     need(game, jump, what);
     need(game, "Rennen: Countdown", what);  // the race is drawn and takes keys
-    Sleep(kSettleMs);
 }
 
 // The main menu, then F10 and one tab to the left: the last tab of the menu.
@@ -120,7 +124,6 @@ void open_last_tab(Game& game) {
     if (!there && game.log().find("CreateDevice fehlgeschlagen") != std::string::npos)
         throw NoDeviceError("nfsu got no device");
     check(there, "the main menu is there");
-    Sleep(kSettleMs);
     game.press(VK_F10);
     need(game, "Menu: Interface / ", "F10 as a system key opens the menu");
     game.press(VK_PRIOR);
@@ -149,12 +152,12 @@ void jump_around(Game& game) {
     // The menu key that closes the menu does nothing below, also while it is held.
     game.press(VK_F10);
     game.down(VK_F10);
-    Sleep(kSettleMs);
+    Sleep(kHoldMs);
     game.up(VK_F10);
-    check(game.running() && game.log().find("Rennen: Pause") == std::string::npos, "closing does not pause the race");
     game.press(VK_F10);
     game.press(VK_DOWN, 3);
     need(game, "Menu: Teleporter / Start on the track", "the menu is still on its row");
+    check(game.log().find("Rennen: Pause") == std::string::npos, "closing does not pause the race");
     game.press(VK_RETURN);
     need_race(game, "Teleporter: track", "jump from a career race onto a track");
     game.press(VK_BACK);  // leave the race
@@ -170,8 +173,8 @@ NFSU_TEST_DATA(teleport_keys_in_the_program) {
     Career career(load_career_events(frontb), load_upgrade_prices(frontb));
     career.new_game("GOLF", 1, 1000);
     folder.write("career.txt", career.save());
-    const std::string arguments =
-        "-data \"" + game_dir + "\" -career \"" + folder.file("career.txt") + "\" -background -mute -quit 600";
+    const std::string arguments = "-data \"" + game_dir + "\" -career \"" + folder.file("career.txt") +
+                                  "\" -background -mute -quit " + std::to_string(kLongestWait.count());
     {
         Game game(folder, arguments, Cheats::Off);
         open_last_tab(game);
