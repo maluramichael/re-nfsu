@@ -47,7 +47,7 @@ Stand 07.12.2026. Für die nächste Session: zuerst `AGENTS.md` und `docs/xp-bui
 - Drift-Wertung (DriftManager 0x43e310) mit Rangliste, HUD_Drift.fng, Belag 3 als Bonus (`module-drift.md`).
 - Belag je Rad mit Reibwerten 0x6ef2f0; Autowahl mit 3D-Auto und Tuning der neun Leistungspfade im Menü.
 - Track-Modus mit Spielprojektion 0x40dd00, Teststrecke 1099 lädt, DirectInput 8 für Lenkrad und Pad.
-- README mit Bildern (`docs/screenshots/`, Freigabe 02.12.2026), GitHub-Fassung nach jedem großen Punkt erneuert.
+- README mit Bildern (Freigabe 02.12.2026), GitHub-Fassung nach jedem großen Punkt erneuert.
 - Geprüft: Die Straßenphysik ist seit 30.11. unverändert (A/B-Messung an drei Ständen). Das beobachtete "zu schnelle" Auto war ein Testlauf mit `-fixed-dt 0.05` und Autopilot.
 
 ## Arbeitsliste bis "Karte fertig" (Reihenfolge, Zeitrahmen je Punkt)

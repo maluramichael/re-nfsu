@@ -39,7 +39,7 @@ Both hang on bone 1 of the skeleton `ROOT`. Its matrix times the place of the sc
 - **Cars** (loaded 0x47c310, per picture 0x47c580): `ZPM_Car1` to `ZPM_Car4`, the number is the place on the grid (0x47c160). They play at 15 frames per second. The car stands on the ground with the heading of row 0. The front wheels point where the car heads one second later (0x6b7054), the wheels turn with the way.
 - **End** (0x47c9e0): the cars go to their places on the grid, the chase camera comes with a cut. The clips end up to 1.2 m beside the grid (test `start_scene_cars_reach_the_grid`), so the cars jump by that much, as in the original.
 - **Skip** (0x4959b2, message `PAD_START`): the countdown starts at once, the people jump to its frame (0x47f310). Here Enter, Space and the pause key or button skip.
-- **Engines**: the computer's cars rev up until shortly before GO ([module-audio.md](module-audio.md#revs-before-the-start)).
+- **Engines**: the computer's cars rev up until shortly before GO ([module-audio.md](module-audio/driving.md#revs-before-the-start)).
 - The car the camera is in is not drawn (0x472950). The race display is hidden (0x42e620). In split screen there is one picture for both players.
 
 Scene 2338 ("DDay start") has no part before the countdown.

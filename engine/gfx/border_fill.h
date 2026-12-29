@@ -1,7 +1,8 @@
 #pragma once
 // Ränder um die 4:3-Oberfläche (Menü), wo sie den Bildpuffer nicht füllt: unscharf (abgedunkelte, unscharfe Kopie
-// des Bildes) oder schwarz. Eigene Festlegung wie re-sacredgold (docs/module-ui.md dort, "Ränder breiter oder hoher
-// Schirme"): das 4:3-Bild verkleinert, linear gefiltert über den ganzen Schirm gestreckt und abgedunkelt.
+// des Bildes) oder schwarz. Eigene Festlegung wie re-sacredgold (dort re-sacredgold/docs/module-ui.md,
+// "Ränder breiter oder hoher Schirme"): das 4:3-Bild verkleinert, linear gefiltert über den ganzen Schirm
+// gestreckt und abgedunkelt.
 #include <memory>
 
 #include "gfx/gfx_device.h"

@@ -86,7 +86,7 @@ nfsu.exe [-data <spielverzeichnis>] [-mode menu|race|track|car] [-track 1001] [-
 
 `-net-host 2` waits for one more player and then starts the race of `-track`, `-event`, `-laps`, `-reverse` and `-difficulty`; `-net-join <address>` takes part in it with the car of `-car`, `-paint`, `-rim` and `-tune` ([module-net.md](module-net.md#the-race)). While waiting, only the title of the window says what is going on. `-net-line 100,2` makes the own line worse on purpose: 100 ms for one way, 2 % of the packets lost. `-lobby` names the lobby server for PLAY ONLINE, `none` asks no server; it wins over `lobby` in `nfsu.ini`.
 
-`-music-folder <folder>` plays the MP3s of that folder in random order instead of the songs of the game, in the menu and in races ([module-audio.md](module-audio.md#music-folder)). In `nfsu.ini` it is `music_folder`, and `own_songs` keeps where each of them plays. `-showcase-nomusic` stays without music.
+`-music-folder <folder>` plays the MP3s of that folder in random order instead of the songs of the game, in the menu and in races ([module-audio.md](module-audio/music.md#music-folder)). In `nfsu.ini` it is `music_folder`, and `own_songs` keeps where each of them plays. `-showcase-nomusic` stays without music.
 
 `-start-scene on|off` goes before `start_scene` in `nfsu.ini`: the camera ride before the countdown ([module-crowd.md](module-crowd.md#camera-and-cars)). `on` also plays it in hidden runs and with `-autodrive`.
 

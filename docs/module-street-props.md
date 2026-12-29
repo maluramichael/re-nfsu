@@ -128,7 +128,7 @@ After that the two drift apart: the original touches the road once more in frame
 
 Every push that closes a contact goes through `0x465830`, which starts the sound and the particles.
 
-- **Sound:** the class names one of 17 kinds (`+0xdc`, names at `0x6ef240`), each with one to three samples. Which kind plays what, when a hit is silent and how the strength counts: [module-audio.md, "Street props"](module-audio.md#street-props).
+- **Sound:** the class names one of 17 kinds (`+0xdc`, names at `0x6ef240`), each with one to three samples. Which kind plays what, when a hit is silent and how the strength counts: [module-audio.md, "Street props"](module-audio/impacts-and-wind.md#street-props).
 - **Water drum:** when it comes loose, a second sound starts next to the hit, once per drum (`0x532440`): place 4 of `ROADNOISE_00`, the same sample as for wheels on surface 14. Coming loose sets the mark +0x4c0 (`0x597920`, called at `0x597aea`, only for classes with a release limit, which every water drum has), the sound sets +0x4c8. 0x597920 also starts the emitters of the class. Their lists are empty in the PC version, so there is no water to be seen.
 - **Particles:** the class names its surface (`+0xd4`), a row of the surface table `0x6ef2d0`. It wins over the surface of the car (`0x466350`). Row 5 answers to the impulse, row 6 to the speed along the prop, as for walls.
 - **There are no sparks at a prop.** Wood throws one to three splinters (`XECS_WOOD_WALL`) from 15 m/s along the prop or 4 t*m/s on. Plastic and glass name a group that `GLOBALB.BUN` of the PC version does not have, metal, grates and posts name none.

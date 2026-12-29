@@ -197,7 +197,7 @@ Hintergrundläufe lesen die ini nicht, dort gilt die Vorgabe. Im Schnellrennen a
 
 ## Horn, passing sound, headlight flash
 
-Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.*`, see [module-audio.md](module-audio.md#road-turbo-exhaust-traffic). The headlight flash (0x44c2e0) has no visible effect in Speed.exe 1.4, the reason stands there too.
+Horn (0x5251e0) and passing sound (0x525480) are built in `audio/traffic_sounds.*`, see [module-audio.md](module-audio/driving.md#road-turbo-exhaust-traffic). The headlight flash (0x44c2e0) has no visible effect in Speed.exe 1.4, the reason stands there too.
 
 ## Offen
 

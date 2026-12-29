@@ -24,7 +24,7 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
   0x50fe8c15 hides `UpgradeLevelIcon`. The screen for the first career car loads no bar.
 - Style points and reputation (NFS-6492): `GarageMain.fng` shows them on every screen and in every mode. `Style_P1` gets
   the text 0x29011436 and the style points of the profile (0x4aff90), stars and fields the reputation of the car shown
-  (0x4b061c, 0x4b0fd0, [module-garage.md](../module-garage.md#rufsterne-karte-3524)). The word `INCOMING_TEXT` and the
+  (0x4b061c, 0x4b0fd0, [module-garage.md](../module-garage/style-and-reputation.md#rufsterne-karte-3524)). The word `INCOMING_TEXT` and the
   factors x1 to x5 above the stars take turns, their scripts do that. Only the bank belongs to the career. Tests:
   `car_select_bar_style_reputation`, `customize_ride_bar_style_reputation`.
 - Ready-made cars and the career car (NFS-6922, `ready_made_cars` in `engine/frontend/menu_car.cpp`, `FrontEndFlow::offers`
