@@ -149,7 +149,8 @@ bool Vehicle::wall_contact(const Vec3* corners, int count, Vec3 face_normal, Wal
     return true;
 }
 
-// Wall: push out horizontally, then the impulse against a track polygon (mass 0) at the contact point.
+// Wall, prop or train: push out horizontally, then the impulse against something that does not give way (mass 0) at the
+// contact point.
 float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, FixedBody other) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
@@ -171,7 +172,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
             if (dot(p, dir) < least + 0.05f) sum = sum + p, ++count;
         to_world(sum * (1.0f / static_cast<float>(count)), r);
     }
-    const Vec3 vp = body_.vel + cross(body_.omega, r);
+    const Vec3 vp = body_.vel + cross(body_.omega, r) - other.velocity;
     const float vn = dot(vp, n);
     float j = 0;
     if (vn < 0) {
@@ -185,11 +186,35 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
         contact.impulse = j;
         contact.sliding = length(vp - n * vn);
         contact.prop_surface = other.prop_surface;
+        contact.with_car = other.train;
         contacts_.add(contact);
+        // 0x4663d0: a train crashes a car from the same impulse on as another car, in every kind of race.
+        if (other.train && j >= kCrashImpulse && reset_state_ == 0) {
+            reset_state_ = 1;
+            r = crash_arm(r);
+        }
         apply_fixed_impulse(r, impulse);
     }
     refresh_state();
     return j;
+}
+
+float Vehicle::collide_with_train(const ConvexHull& hull, const Mat4& frame, Vec3 velocity) {
+    const auto row = [&](int i) { return Vec3{frame.m[i][0], frame.m[i][1], frame.m[i][2]}; };
+    const Vec3 apart = row(3) - body_.pos;
+    const float reach = hull_->radius + hull.radius;
+    if (dot(apart, apart) > reach * reach) return 0;
+    const Vec3 axes[3] = {to_body(row(0)), to_body(row(1)), to_body(row(2))};
+    const ConvexHull other = hull.placed(axes, to_body(apart));
+    HullPush push;
+    if (!hull_overlap(*hull_, other, to_body({0, 0, 1}), push)) return 0;
+    Vec3 away, point;
+    to_world(push.dir, away);
+    to_world(contact_point(*hull_, other, push.dir), point);
+    FixedBody train;
+    train.train = true;
+    train.velocity = velocity;
+    return resolve_contact(away, push.depth, &point, train);
 }
 
 // Car against car: the hulls of both (hull_overlap), each moved half the way apart, contact point = mean of the

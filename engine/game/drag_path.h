@@ -30,7 +30,9 @@ struct LaneUser {
 struct DragWay {
     float lane = 0;      // where to steer to, across the route
     float free = 0;      // metres to the first place where this way hits a wall or traffic, at most the sight
+    float train = 0;     // metres to the first place where this way meets the train, at most the sight
     bool brake = false;  // there is no way through at full speed
+    bool stop = false;   // the train is so near that the car has to stop now (DragRace::best_way)
 };
 
 class DragPath {
@@ -46,6 +48,7 @@ private:
     struct Cell {
         float cost = 0;  // of driving over this place
         bool hit = false;
+        bool train = false;  // hit by the train
     };
     using Field = std::vector<Cell>;  // rows along, kCells places across each
 
@@ -56,6 +59,8 @@ private:
     void add_wall_margin();
     Field field_ahead(const LaneUser& me, size_t rows) const;
     static void add_traffic(Field& field, const LaneUser& me, const std::vector<ObstacleForecast>& traffic);
+    static void add_train_lanes(Field& field);
+    static void add_obstacle(Field& field, size_t row, float along, const RoadObstacle& o, bool train);
     static void add_rivals(Field& field, const LaneUser& me, const std::vector<LaneUser>& rivals);
 
     // Places the cheapest way passes, in metres across, one per move of the search.

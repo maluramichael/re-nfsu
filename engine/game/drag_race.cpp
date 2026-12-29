@@ -27,7 +27,11 @@ constexpr float kSteerQuiet = 0.03f, kSteerBase = 0.2f;
 constexpr float kKeyThreshold = 0.5f;    // Lenkeingabe, ab der sie als Spurtaste gilt
 constexpr float kLaneHalf = 1.8f;        // m: gleiche Spur
 constexpr float kDecideEvery = 0.1f;     // s zwischen zwei Spurentscheidungen
+constexpr float kStanding = 0.5f;        // m/s, below it the brake would go into reverse
 constexpr float kBraking = 9.0f;         // m/s², what the opponents count on when they brake
+constexpr float kStopping = 12.0f;       // m/s², a hard stop before the train, measured 15 to 19
+constexpr float kHardestStop = 16.0f;    // m/s²
+constexpr float kStopMargin = 12.0f;     // m
 constexpr float kBrakeSeconds = 1.2f;    // ohne so viel freie Fahrt wird gebremst
 constexpr float kTopGearMargin = 50.0f;  // U/min unter der Redline im höchsten Gang
 constexpr float kLaunchSpeed = 8.0f;     // m/s, darunter Vollgas
@@ -175,6 +179,12 @@ DragWay DragRace::best_way(size_t i) const {
     LaneUser me = lane_user(i);
     const float look = look_ahead(me.speed);
     DragWay way = path_->plan(me, look, rivals, traffic_);
+    const float square = me.speed * me.speed;
+    if (way.train < square / (2 * kStopping) + kStopMargin) {
+        // Too near to stop: only at full speed there is a chance to get past in front of it.
+        way.stop = cars_[i].stopping || way.train > square / (2 * kHardestStop);
+        return way;
+    }
     if (way.free >= me.speed * kBrakeSeconds) return way;
     // No way through at this speed: look for one while braking, a car that crosses is then gone in time.
     me.braking = kBraking;
@@ -198,7 +208,7 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
         choose_lane(i, may ? key : 0, here.distance, here.lateral, look);
     } else {
         // While it races, an opponent may also stay between two lanes.
-        if (!running || done || v.speed() < kLaneKeyMinSpeed) {
+        if (!running || done || (v.speed() < kLaneKeyMinSpeed && !c.stopping)) {
             choose_lane(i, 0, here.distance, here.lateral, look);
         } else {
             c.change_wait -= dt;
@@ -206,6 +216,7 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
                 const DragWay way = best_way(i);
                 c.lane = way.lane;
                 c.blocked = way.brake;
+                c.stopping = way.stop;
                 c.change_wait = kDecideEvery;
             }
         }
@@ -224,10 +235,12 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
             if (v.gear() >= v.info().transmission.gear_count && v.rpm() >= v.info().engine.redline_rpm - kTopGearMargin)
                 out.throttle = 0, v.stop_nitrous();
             if (c.blocked && v.forward_speed() > 15.0f) out.throttle = 0, out.brake = 1;  // eigene Regel: keine Lücke
+            if (c.stopping) out.throttle = 0, out.brake = v.forward_speed() > kStanding ? 1.0f : 0.0f, v.stop_nitrous();
             c.nitro_wait += dt;
             // Wie im Straßenrennen (race_simulation), im ersten Gang noch nicht.
             if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
-                v.engine_heat() < kAiHeatLift && !c.blocked && c.nitro_wait >= tuning_.nitro_wait(c.skill)) {
+                v.engine_heat() < kAiHeatLift && !c.blocked && !c.stopping &&
+                c.nitro_wait >= tuning_.nitro_wait(c.skill)) {
                 out.nitrous = true;
                 c.nitro_wait = 0;
             }

@@ -232,10 +232,11 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             std::make_unique<Traffic>(roads_, track_.zones, info_, race_->route(), *collision_,
                                       traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
         // Die eigenen Gegner weichen ihm aus (Straße: Boden nahe der Autohöhe, keine Wand).
-        if (drag_) drag_->set_traffic(&forecasts_);
         for (const SimRacer& r : racers_)
             if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));
     }
+    train_ = load_train_of_track(data_dir, trackb, race_->route());
+    if (drag_ && (traffic_ || train_)) drag_->set_traffic(&forecasts_);
     setup_style(globalb, setup);
     race_->start();
 }
@@ -444,7 +445,9 @@ void RaceSimulation::physics_step(bool running) {
     update_slipstream();
     update_catch_up();
     if (traffic_) traffic_->obstacles(obstacles_);
+    forecasts_.clear();
     if (traffic_ && drag_) traffic_->forecast(forecasts_);
+    if (train_ && drag_) train_->forecast(forecasts_);
     update_rivals();
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
@@ -532,6 +535,7 @@ void RaceSimulation::physics_step(bool running) {
                 }
             }
     if (traffic_) step_traffic(running);
+    if (train_) step_train(running);
     step_props();
     collect_body_contacts();
     clock_ += step;

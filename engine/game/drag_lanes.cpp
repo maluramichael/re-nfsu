@@ -39,7 +39,7 @@ DragLanes::DragLanes(const ChunkFile& trackb, const Route& route) {
                         const RouteSample s = route.project({pos.x + dy * off, pos.y - dx * off, pos.z});
                         if (std::fabs(dx * s.tangent.x + dy * s.tangent.y) < kParallel) continue;
                         if (std::fabs(s.lateral) > kCorridor) continue;
-                        points_.push_back({s.distance, s.lateral});
+                        points_.push_back({s.distance, s.lateral, side, lane});
                     }
                 }
             }
@@ -71,6 +71,17 @@ float DragLanes::nearest(float distance, float lateral) const {
     float best = lateral, gap = 1e9f;
     for (float l : at(distance))
         if (std::fabs(l - lateral) < gap) gap = std::fabs(l - lateral), best = l;
+    return best;
+}
+
+int DragLanes::number(float distance, float lateral, bool backwards) const {
+    int best = -1;
+    float gap = 1e9f;
+    for (const Point& p : points_) {
+        if (std::fabs(p.distance - distance) > kWindow || p.side != int(backwards)) continue;
+        const float away = std::fabs(p.lateral - lateral);
+        if (away < gap) gap = away, best = p.number;
+    }
     return best;
 }
 

@@ -93,6 +93,8 @@ public:
     struct FixedBody {
         bool upright_wall = false;  // track polygon steeper than kWallNormalZ
         uint32_t prop_surface = 0;  // of a street prop
+        bool train = false;         // counts as a vehicle, but nothing stops it
+        Vec3 velocity = {};         // of the train
     };
     static constexpr FixedBody upright_wall() { return {true, 0}; }
     // Bounce and friction of the car against a FixedBody, `material` holds the larger values of both.
@@ -106,6 +108,9 @@ public:
     // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move
     // apart), as 0x465830 passes it to the crash camera 0x465d00.
     static bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
+    // Car against a part of the train, a body on rails (vehicle_contacts.cpp). frame: its place in the world, the
+    // rows are the axes of the hull and its origin. Returns the size of the impulse, 0 without contact.
+    float collide_with_train(const ConvexHull& hull, const Mat4& frame, Vec3 velocity);
     // Car against a street prop, dt: the step both have just moved by. The prop comes loose or, below its limit, holds
     // the car like a post. vehicle_props.cpp.
     bool collide(PropBody& prop, float dt, PropContact* contact = nullptr);
@@ -135,9 +140,10 @@ public:
     Vec3 velocity() const { return body_.vel; }
     Vec3 angular_velocity() const { return body_.omega; }
     float yaw_rate() const { return body_.omega.z; }
-    float speed() const;          // |v| in m/s (CarState+0x394)
-    float forward_speed() const;  // v entlang der Fahrzeugachse (CarState+0x390)
-    float slip_angle() const;     // Blickrichtung minus Fahrtrichtung, rad (CarState::GetSlipAngle 0x464ed0)
+    float speed() const;                                           // |v| in m/s (CarState+0x394)
+    float forward_speed() const;                                   // v entlang der Fahrzeugachse (CarState+0x390)
+    float forward_acceleration() const { return forward_accel_; }  // m/s², 0x429cc0
+    float slip_angle() const;  // Blickrichtung minus Fahrtrichtung, rad (CarState::GetSlipAngle 0x464ed0)
     Vec3 forward() const { return body_.axis[0]; }
     Vec3 left() const { return body_.axis[1]; }
     Vec3 up() const { return body_.axis[2]; }

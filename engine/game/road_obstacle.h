@@ -6,6 +6,9 @@
 #include <array>
 #include <cstddef>
 
+#include "core/math.h"
+#include "game/route.h"
+
 namespace nfsu {
 
 struct RoadObstacle {
@@ -18,12 +21,20 @@ struct RoadObstacle {
     float height = 0;  // z, gegen Brücken und Unterführungen
 };
 
+struct MovingBox {
+    Vec3 position, forward, velocity, size;  // size: length, width, height
+};
+
+// The box as seen from the place s of the route it stands at.
+[[nodiscard]] RoadObstacle on_route(const RouteSample& s, const MovingBox& box);
+
 // The same obstacle now and in the next seconds, on its lane (Traffic::forecast). The road shifts sideways against the
 // race route, so distance and lateral must not simply be carried on with the speed of now.
 struct ObstacleForecast {
     static constexpr float kEvery = 0.5f;  // s between two entries
     static constexpr int kCount = 9;
     std::array<RoadObstacle, kCount> at;
+    bool train = false;  // no room beside it: who meets it has to stop before it
 
     // Place and size t seconds from now, between two entries by their share. After the last entry it stays there.
     RoadObstacle after(float t) const {
