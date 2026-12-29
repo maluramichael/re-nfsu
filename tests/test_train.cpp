@@ -90,7 +90,8 @@ NFSU_TEST_DATA(train_parts_and_way) {
     check(!has_train(track_file(game_dir, 1202)), "none on 1202");
 
     const TrainData train = load_train(track_file(game_dir, kTrainTrack), ingameb);
-    check(train.way.clip.frames == 100 && std::fabs(train.way.frames_per_second - 9.6) < 0.01, "100 frames, 9.6 per second");
+    check(train.way.clip.frames == 100 && std::fabs(train.way.frames_per_second - 9.6) < 0.01,
+          "100 frames, 9.6 per second");
     // Read with the steps of a block taken from its start, the train would jerk forwards every eight frames.
     float slowest = 1e9f, fastest = 0;
     for (int frame = 1; frame < 98; ++frame) {

@@ -46,7 +46,7 @@ float apart(const Vec3& a, const Vec3& b) {
     return std::sqrt(dot(a - b, a - b));
 }
 
-void run(RaceSimulation& sim, float seconds) {
+void run(RaceSimulation& sim, double seconds) {
     for (int i = 0; i < int(std::lround(seconds / kDt)); ++i) sim.update(kDt);
 }
 
@@ -73,7 +73,7 @@ struct Listener {
             if (now->group == audio::SpecialGroup::Plane) ++planes;
         }
     }
-    void play_out(float seconds) {
+    void play_out(double seconds) {
         std::vector<int16_t> out(size_t(44100 * seconds) * 2);
         mixer.render(out.data(), out.size() / 2);
     }
@@ -138,7 +138,7 @@ NFSU_TEST_DATA(plane_sound_in_a_race) {
     RaceSimulation sim(game_dir, setup_of(kPlaneTrack));
     Listener listener(game_dir);
     audio::RaceSoundInput in;
-    const auto listen = [&](float seconds) {
+    const auto listen = [&](double seconds) {
         for (int i = 0; i < int(std::lround(seconds / kDt)); ++i) {
             sim.update(kDt);
             app::fill_sound_input(in, sim);

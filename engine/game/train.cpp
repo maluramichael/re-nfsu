@@ -77,9 +77,8 @@ float Train::lead(const RouteSample& car) const {
 
 void Train::watch(const Vehicle& car) {
     if (started_) return;
-    const bool near = std::any_of(track_->data.triggers.begin(), track_->data.triggers.end(), [&](const auto& t) {
-        return t.holds(car.position(), track_->route.reverse());
-    });
+    const bool near = std::any_of(track_->data.triggers.begin(), track_->data.triggers.end(),
+                                  [&](const auto& t) { return t.holds(car.position(), track_->route.reverse()); });
     if (!near) return;
     const RouteSample here = track_->route.project(car.position());
     const float metres = track_->route.wrap_distance(track_->crossing, here.distance);
