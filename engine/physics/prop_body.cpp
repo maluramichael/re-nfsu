@@ -51,6 +51,7 @@ PropBody::PropBody(const StreetPropClass& type, const CollisionShape* shape, con
       inv_mass_(1 / type.mass),
       material_{type.restitution, type.friction},
       release_limit_(type.release_limit),
+      class_centre_(type.centre_of_mass),
       surface_(type.surface) {
     for (int k = 0; k < 3; ++k) axis_[k] = row(world, k);
     scale_ = {length(axis_[0]), length(axis_[1]), length(axis_[2])};
@@ -145,12 +146,14 @@ void PropBody::apply_impulse(Vec3 r, Vec3 impulse) {
     at_rest_ = 0;
 }
 
-// 0x597980. The share acts at the foot of the prop.
+// 0x597980. Oddity of the original: the arm is r plus the centre of mass of the class, which stays in model axes
+// (0x5979bd), and the share acts at minus the same vector (0x597aa3). For an upright sign that is its foot, for a
+// turned gate a point up to 3.7 m beside it.
 float PropBody::hold_or_release(Vec3 r, Vec3 normal) {
-    const float value = std::max(length(normal), length(cross(r, normal)));
+    const float value = std::max(length(normal), length(cross(r + class_centre_, normal)));
     if (value < release_limit_) return 1;
     const float share = release_limit_ / value;
-    apply_impulse(to_world(origin_), normal * share);
+    apply_impulse(class_centre_ * -1.0f, normal * share);
     return share;
 }
 

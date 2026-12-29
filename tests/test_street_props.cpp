@@ -160,7 +160,8 @@ NFSU_TEST_DATA(street_props_knock_over) {
         char text[160];
         std::snprintf(text, sizeof(text), "%s: moved %.1f m, up to %.1f m, rest after %.1f s, car lost %.2f m/s", name,
                       d.moved, d.highest, d.rest_after, d.speed_loss);
-        check(d.knocked && d.resting && !d.stands_again && d.moved > 5 && d.highest > 0.1f && d.highest < 20 &&
+        // A sign hit near its foot gets its whole release limit as impulse: 0.2 on 5 kg, 40 m/s, about 50 m high.
+        check(d.knocked && d.resting && !d.stands_again && d.moved > 5 && d.highest > 0.1f && d.highest < 60 &&
                   d.speed_loss < 12,
               text);
         const Drive back = drive_into(game_dir, street, {place, 30, StreetPropsMode::ComeBack, 14});
@@ -269,6 +270,58 @@ NFSU_TEST_DATA(street_props_friction_breaks_nothing) {
     };
     compare("car", by_car);
     compare("loose bin", by_prop);
+}
+
+namespace {
+
+// The class of this name from the first track that has it.
+StreetPropClass class_named(const std::string& game_dir, const std::string& name) {
+    for (const auto& e : std::filesystem::directory_iterator(path_join(game_dir, "Tracks"))) {
+        if (e.path().filename().string().rfind("TRACKB", 0) != 0) continue;
+        const StreetPropData data = load_street_props(ChunkFile::load(e.path().string()));
+        for (const StreetPropClass& c : data.classes)
+            if (c.name == name) return c;
+    }
+    throw std::runtime_error("no " + name);
+}
+
+// The largest limit that a normal impulse of 1 along x breaks at r from the centre of mass of this standing prop.
+float limit_broken(StreetPropClass type, const Mat4& world, const TrackCollision& collision, Vec3 r) {
+    return strength([&](float limit) {
+        type.release_limit = limit;
+        PropBody prop(type, nullptr, world, collision);
+        static_cast<void>(prop.hold_or_release(r, {1, 0, 0}));
+        return !prop.fixed();
+    });
+}
+
+}  // namespace
+
+// 0x597980: the arm is r plus the centre of mass of the class, so of an upright sign it starts at the foot.
+NFSU_TEST_DATA(street_props_arm_from_the_foot) {
+    const Street street = load_street(game_dir, 1001);
+    const StreetPropClass sign = class_named(game_dir, "CS_STREETSIGN_B");
+    for (const float height : {2.0f, 3.0f}) {
+        const float limit = limit_broken(sign, Mat4::identity(), street.collision,
+                                         Vec3{0, 0, height} - sign.centre_of_mass);
+        check(std::fabs(limit - height) < 0.001f,
+              "hit " + std::to_string(height) + " m above the foot breaks a limit of " + std::to_string(limit));
+    }
+}
+
+// The oddity of the original: the centre of mass of the class is not turned with the prop (0x5979bd).
+NFSU_TEST_DATA(street_props_arm_not_turned) {
+    const Street street = load_street(game_dir, 1001);
+    const StreetPropClass gate = class_named(game_dir, "ZCS_ParkgateA");
+    Mat4 quarter = Mat4::identity();  // a quarter turn about the vertical
+    quarter.m[0][0] = 0, quarter.m[0][1] = 1, quarter.m[1][0] = -1, quarter.m[1][1] = 0;
+    const Vec3 c = gate.centre_of_mass;
+    const float unturned = std::max(1.0f, std::hypot(c.y, c.z));
+    const float turned = std::max(1.0f, std::hypot(c.x, c.z));
+    const float limit = limit_broken(gate, quarter, street.collision, {});
+    check(std::fabs(unturned - turned) > 0.1f && std::fabs(limit - unturned) < 0.001f,
+          "breaks a limit of " + std::to_string(limit) + ", unturned " + std::to_string(unturned) + ", turned " +
+              std::to_string(turned));
 }
 
 namespace {

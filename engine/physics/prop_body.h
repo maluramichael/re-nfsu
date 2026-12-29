@@ -40,6 +40,7 @@ public:
     bool fixed() const { return state_ == PropState::Standing && release_limit_ > 0; }
     // A hit on this fixed prop at r from the centre of mass, normal: the impulse on the prop without friction. Below
     // the limit it holds and returns 1. Else it breaks off and returns the share of the impulse that it took.
+    // The arm is r + class_centre_, see the oddity in the .cpp.
     [[nodiscard]] float hold_or_release(Vec3 r, Vec3 normal);
 
     // Impulse at r from the centre of mass. The prop comes loose.
@@ -93,6 +94,7 @@ private:
     float inv_inertia_[3][3] = {};
     rigid::ContactMaterial material_;
     float release_limit_ = 0;
+    Vec3 class_centre_;  // StreetPropClass::centre_of_mass as in the file: model axes, not scaled
     uint32_t surface_ = 0;
 
     PropState state_ = PropState::Standing;
