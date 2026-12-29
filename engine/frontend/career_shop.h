@@ -5,6 +5,8 @@
 // Marken (brand_page.h) und danach zur Rückfrage.
 // Regeln und Preise aus game/career.h (0x5a1550, 0x5a25a0, 0x34a01).
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <string>
 
 #include "frontend/feng_player.h"
@@ -24,8 +26,10 @@ public:
     void move_level(int step);  // Stufe 0..3 ansehen
     void look_at(int row, int level);
     int row() const { return row_; }
-    // The brand page comes for a level that can be bought and for a bought one that is not installed (0x50b330).
-    bool wants_brand() const;
+    bool locked() const;
+    // Why the level looked at cannot be fitted or bought: language text of the message (0x50b2d0). The original says
+    // nothing about a locked one.
+    std::optional<uint32_t> refusal() const;
     bool owned() const;  // the level looked at is paid for
     // Gewählte Stufe kaufen oder einbauen; true, wenn sich die Karriere geändert hat.
     bool accept(int brand = 0);
@@ -35,15 +39,13 @@ public:
     int level() const { return level_; }
 
 private:
-    // What the header says about the chosen level: the result of the last Accept, else locked, installed, owned or the
-    // price.
+    // What the header says about the chosen level: locked, installed, owned or the price.
     std::u16string level_state() const;
 
     Career* career_ = nullptr;
     int row_ = 0;
     int level_ = 0;
     std::array<std::u16string, 9> labels_{};   // Pfadnamen aus dem Paket (Upgrade_N)
-    std::u16string note_;                      // Ergebnis des letzten Annehmens
     std::u16string installed_, stock_, bank_;  // from the language table of the game
 };
 

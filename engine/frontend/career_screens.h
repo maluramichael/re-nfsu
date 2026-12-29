@@ -70,7 +70,8 @@ public:
     void pick_event(uint32_t event);  // cursor of the map and briefing on this event
     const CareerShop& shop() const { return shop_; }
     const BrandPage& brands() const { return brands_; }
-    // Text of the question after Accept on a brand (GenericDialog.fng), then take_part() is the Yes.
+    // Text of the question after Accept on a brand or on stock (GenericDialog.fng), then take_part() is the Yes. After
+    // it the shop comes back with the same row and level.
     std::optional<uint32_t> take_question();
     void take_part();  // buys or installs the part of the shop with the chosen brand
     void look_at_part(int row, int level) { shop_.look_at(row, level); }
@@ -94,7 +95,7 @@ private:
     CareerShop shop_;
     std::vector<PartPackage> packages_;
     BrandPage brands_;
-    bool choosing_brand_ = false;  // the shop comes back with the same row and level
+    bool keep_choice_ = false;  // the shop comes back with the same row and level
     std::optional<uint32_t> question_;
     bool shop_changed_ = false;
     bool save_requested_ = false;

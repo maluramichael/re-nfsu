@@ -111,6 +111,7 @@ std::optional<Upgrade> missing_upgrade(const Career& career) {
     for (int level = 1; level <= kUpgradeLevels; ++level)
         for (const int path : frontend::kTuningPath)
             if (career.upgrade_unlocked(path, level) && !career.upgrade_bought(path, level) &&
+                career.upgrade_bought(path, level - 1) &&  // the shop wants it installed first
                 career.cash() >= float(career.upgrade_price(path, level)))
                 return Upgrade{path, level};
     return std::nullopt;
@@ -173,7 +174,10 @@ MenuStep MenuPilot::shop(const frontend::FrontEndFlow& menu, const Career& caree
     if (!wanted) return {MenuKey::Back};
     const frontend::CareerShop& shop = menu.career_screens().shop();
     if (shop.path() != wanted->path) return {MenuKey::Down};
-    if (shop.level() != wanted->level) return {shop.level() < wanted->level ? MenuKey::Right : MenuKey::Left};
+    // An owned level below the wanted one that was taken off goes back in first.
+    const int installed = career.levels()[size_t(wanted->path)];
+    const int level = installed + 1 < wanted->level ? wanted->level - 1 : wanted->level;
+    if (shop.level() != level) return {shop.level() < level ? MenuKey::Right : MenuKey::Left};
     return {MenuKey::Accept};
 }
 

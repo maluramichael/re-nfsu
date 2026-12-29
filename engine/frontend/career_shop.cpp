@@ -9,6 +9,12 @@
 #include "game/career.h"
 
 namespace nfsu::frontend {
+namespace {
+constexpr uint32_t kAlreadyInstalled = 0x368294c0;  // "That part is already installed."
+constexpr uint32_t kNoMoney = 0x2c0344a3;           // "Your bankroll is too low to buy this part"
+constexpr uint32_t kNeedsLevel1 = 0xe82e5ffb;       // "You must install level 1 upgrade before ..."
+constexpr uint32_t kNeedsLevel2 = 0xe82e5ffc;       // the same for level 2 before level 3
+}  // namespace
 
 int CareerShop::path() const {
     return kTuningPath[row_];
@@ -18,8 +24,7 @@ void CareerShop::open(Career& career, PackagePlayer& player, PackagePlayer* gara
     career_ = &career;
     row_ = 0;
     level_ = career.levels()[size_t(path())];
-    note_.clear();
-    // The words the table of the game has; LOCKED, OWNED and the other notes of this shop are our own and stay English.
+    // The words the table of the game has; LOCKED and OWNED are our own and stay English.
     installed_ = language_text(language, 0xed56be1f, u"INSTALLED");
     stock_ = language_text(language, 0x03b83203, u"STOCK");
     bank_ = bank_format(language);
@@ -35,26 +40,36 @@ void CareerShop::move_row(int step) {
     if (!career_ || step == 0) return;
     row_ = (row_ + 9 + (step < 0 ? -1 : 1)) % 9;
     level_ = career_->levels()[size_t(path())];
-    note_.clear();
 }
 
 void CareerShop::move_level(int step) {
-    if (step == 0) return;  // nur neu zeichnen, die Meldung bleibt
     level_ = std::clamp(level_ + step, 0, kUpgradeLevels);
-    note_.clear();
 }
 
 void CareerShop::look_at(int row, int level) {
     if (!career_) return;
     row_ = std::clamp(row, 0, 8);
     level_ = std::clamp(level, 0, kUpgradeLevels);
-    note_.clear();
 }
 
-bool CareerShop::wants_brand() const {
-    if (!career_ || level_ == 0 || level_ == career_->levels()[size_t(path())]) return false;
-    const Purchase r = career_->check_upgrade(path(), level_);
-    return r == Purchase::Bought || r == Purchase::Installed;
+bool CareerShop::locked() const {
+    return !career_ || !career_->upgrade_unlocked(path(), level_);
+}
+
+std::optional<uint32_t> CareerShop::refusal() const {
+    if (locked()) return std::nullopt;
+    if (level_ == career_->levels()[size_t(path())]) return kAlreadyInstalled;
+    switch (career_->check_upgrade(path(), level_)) {
+        case Purchase::NoMoney:
+            return kNoMoney;
+        case Purchase::LevelMissing:
+            return level_ == 3 ? kNeedsLevel2 : kNeedsLevel1;
+        case Purchase::Bought:
+        case Purchase::Installed:
+        case Purchase::Locked:
+            break;
+    }
+    return std::nullopt;
 }
 
 bool CareerShop::owned() const {
@@ -65,21 +80,15 @@ bool CareerShop::accept(int brand) {
     if (!career_) return false;
     const int before = career_->levels()[size_t(path())];
     const Purchase r = career_->buy_upgrade(path(), level_, brand);
-    note_ = r == Purchase::Bought      ? u"BOUGHT"
-            : r == Purchase::Installed ? installed_.c_str()
-            : r == Purchase::Locked    ? u"LOCKED"
-                                       : u"NO CASH";
-    log_line("Frontend: Teil Pfad %d Stufe %d: %s, Bargeld %.0f", path(), level_,
-             r == Purchase::Bought      ? "gekauft"
-             : r == Purchase::Installed ? "eingebaut"
-             : r == Purchase::Locked    ? "gesperrt"
-                                        : "zu teuer",
+    log_line("Frontend: part path %d level %d: %s, cash %.0f", path(), level_,
+             r == Purchase::Bought      ? "bought"
+             : r == Purchase::Installed ? "installed"
+                                        : "refused",
              career_->cash());
     return r == Purchase::Bought || (r == Purchase::Installed && before != level_);
 }
 
 std::u16string CareerShop::level_state() const {
-    if (!note_.empty()) return note_;
     const int p = path();
     if (!career_->upgrade_unlocked(p, level_)) return u"LOCKED";
     if (level_ == career_->levels()[size_t(p)]) return installed_;

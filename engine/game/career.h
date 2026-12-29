@@ -42,7 +42,7 @@ constexpr int kCareerStartCar = 2;
 // Pfad -> Kategorie der Preisliste und der Belohnungen (0x5a0350), -1 für andere Pfade.
 int upgrade_category(int path);
 
-enum class Purchase { Bought, Installed, Locked, NoMoney };
+enum class Purchase { Bought, Installed, Locked, NoMoney, LevelMissing };
 // Sperre im Briefing (0x4c60a1..0x4c6175), in dieser Reihenfolge geprüft: Stars = dem Karriereauto fehlen Rufsterne,
 // Safety = erst ein Safety Race fahren, Upgrades = Turnier erst mit allen freien Leistungsteilen.
 enum class EntryLock { None, Stars, SafetyRace, Upgrades };
@@ -96,7 +96,8 @@ public:
     bool upgrade_unlocked(int path, int level) const;
     bool upgrade_bought(int path, int level) const;
     int upgrade_price(int path, int level) const;
-    // What buy_upgrade would answer, without buying.
+    // What buy_upgrade would answer, without buying. A new level needs the one below it installed, owned is not enough
+    // (0x50aac0). Without the money it says NoMoney first, as the original does (0x50b2d0).
     Purchase check_upgrade(int path, int level) const;
     // Kaufen und einbauen; eine schon gekaufte Stufe wird nur eingebaut (0x5a25a0, 0x5047d0). brand: what the brand
     // page was on, 0 = nobody chose. Fitting a bought level again goes over that page too and takes its brand

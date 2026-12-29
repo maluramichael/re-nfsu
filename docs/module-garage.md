@@ -250,13 +250,27 @@ NFS-6962. `MU_GaragePerformanceBrand.fng` comes between the level and the purcha
 | List | ends at both sides, the arrow there is missing | recording of the PC version |
 | Accept | "Buy this part?" for a new part, "Install this part now?" for an owned one, the cursor is on OK | 0x50bb70, 0x50bbc0, recording |
 | Owned level that is not installed | goes over the page again, costs nothing, the brand is written anew | 0x50b2d0, 0x50ab00 |
-| Installed level, locked, too expensive | no page, only a message | 0x50b2d0 |
-| Stock | installed without a brand, the brand of the last turbo stays | 0x50b2d0 |
+| Installed level, too expensive, level below missing | no page, only a message, see below | 0x50b2d0 |
+| Stock | "Install this part now?", then installed without a brand, the brand of the last turbo stays | 0x50b2d0 |
 | Outside the career | the same page, only the question whether to install, the brand counts as well | 0x50be82 |
 
 Only the turbo's brand has an effect, on its sound ([module-audio.md](module-audio.md)). There is one per car, not one per level. The save keeps it in the optional line `turbobrand`.
 
-Different from the original: the quick race and CUSTOMIZE RIDE have no such page, their levels are set in the overview. A purchase does not unlock the decals of its brands (0x760158, 0x51beb0). A level can be bought without the one below it (0x50aac0). Stock is installed without a question.
+Different from the original: the quick race and CUSTOMIZE RIDE have no such page, their levels are set in the overview. A purchase does not unlock the decals of its brands (0x760158, 0x51beb0).
+
+## Order of the levels
+
+NFS-6980. A new level can be bought only if the level below it is installed. Owned is not enough: with level 1 taken off, level 2 waits until it is fitted again (0x50aac0). An owned level can always be fitted (0x50ab00). Accept on a level checks in this order (0x50b2d0), the messages open in `GenericOKDialog.fng`:
+
+| Case | Answer |
+|---|---|
+| Level is locked | nothing happens |
+| Installed already | "That part is already installed." |
+| Bank below the price | "Your bankroll is too low to buy this part" |
+| Level 2 without level 1 | "You must install level 1 upgrade before installing level 2 upgrade." |
+| Level 3 without level 2 | the same with level 2 and 3 |
+
+Our shop sold levels in any order before. A save from that time keeps its parts, and a level missing below the installed one can be bought at once. The original never gets into that state. The words LOCKED and OWNED in the header are our own.
 
 ## Nicht nachgebaut
 

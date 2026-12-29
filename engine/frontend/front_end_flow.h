@@ -214,6 +214,7 @@ private:
     void open_cover(int slot);
     void setup_cover();
     void open_dialog(uint32_t message, bool question = false);
+    void open_notice(uint32_t message, uint32_t button_label);  // one button (GenericOKDialog.fng)
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
     enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series, PerformancePart };
     void open_question(Question question, const std::u16string& text);

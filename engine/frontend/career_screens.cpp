@@ -143,8 +143,8 @@ void CareerScreens::setup(Screen screen, PackagePlayer& player, PackagePlayer* g
     } else if (screen == Screen::UgBriefing) {
         setup_briefing(player, language);
     } else if (screen == Screen::UgShop && career_) {
-        if (choosing_brand_) {
-            choosing_brand_ = false;
+        if (keep_choice_) {
+            keep_choice_ = false;
             shop_.show(player, garage);
             return;
         }
@@ -283,9 +283,17 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
     return std::nullopt;
 }
 
+// The order of the checks is that of the tuner page (0x50b2d0).
 std::optional<Screen> CareerScreens::accept_part() {
-    if (shop_.wants_brand() && !packages_for(packages_, shop_.path(), shop_.level()).empty()) {
-        choosing_brand_ = true;
+    if (shop_.locked()) return std::nullopt;
+    dialog_ = shop_.refusal();
+    if (dialog_) return std::nullopt;
+    if (shop_.level() == 0) {
+        question_ = question_text::kInstallPart;
+        return std::nullopt;
+    }
+    if (!packages_for(packages_, shop_.path(), shop_.level()).empty()) {
+        keep_choice_ = true;
         return Screen::UgBrand;
     }
     if (shop_.accept()) shop_changed_ = true;
@@ -297,6 +305,7 @@ std::optional<uint32_t> CareerScreens::take_question() {
 }
 
 void CareerScreens::take_part() {
+    keep_choice_ = true;
     if (shop_.accept(brands_.brand())) shop_changed_ = true;
 }
 

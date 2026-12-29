@@ -201,13 +201,15 @@ int Career::part_price(int category, int level) const {
 Purchase Career::check_upgrade(int path, int level) const {
     if (!upgrade_unlocked(path, level)) return Purchase::Locked;
     if (upgrade_bought(path, level)) return Purchase::Installed;
-    // CanPlayerPurchase 0x50ab90: Bargeld >= Preis
-    return cash_ < float(upgrade_price(path, level)) ? Purchase::NoMoney : Purchase::Bought;
+    // CanPlayerPurchase 0x50ab90: cash >= price
+    if (cash_ < float(upgrade_price(path, level))) return Purchase::NoMoney;
+    // A level missing below the installed one comes only from a save of before NFS-6980. It can still be bought.
+    return level > levels_[size_t(path)] + 1 ? Purchase::LevelMissing : Purchase::Bought;
 }
 
 Purchase Career::buy_upgrade(int path, int level, int brand) {
     const Purchase result = check_upgrade(path, level);
-    if (result == Purchase::Locked || result == Purchase::NoMoney) return result;
+    if (result != Purchase::Bought && result != Purchase::Installed) return result;
     if (result == Purchase::Bought) {
         const float price = float(upgrade_price(path, level));
         cash_ -= price;
@@ -281,8 +283,12 @@ int Career::buy_unlocked_upgrades() {
     int bought = 0;
     for (int path = 0; path < kUpgradePaths; ++path)
         for (int level = 1; level <= kUpgradeLevels; ++level)
-            if (upgrade_unlocked(path, level) && !upgrade_bought(path, level))
+            if (upgrade_unlocked(path, level) && !upgrade_bought(path, level)) {
+                // An owned level below it that was taken off goes back in first.
+                if (check_upgrade(path, level) == Purchase::LevelMissing && upgrade_bought(path, level - 1))
+                    buy_upgrade(path, level - 1);
                 bought += buy_upgrade(path, level) == Purchase::Bought;
+            }
     return bought;
 }
 

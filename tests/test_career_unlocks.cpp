@@ -226,7 +226,7 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     check(flow.screen() == Screen::UgBrand && c.levels()[2] == 0, "the brands come first");
     flow.press(MenuKey::Accept);
     flow.press(MenuKey::Accept);  // OK to "Buy this part?"
-    check(c.levels()[2] == 1 && c.cash() > 0 && text("PerfStatsTitle").find(u"BOUGHT") != std::u16string::npos,
+    check(c.levels()[2] == 1 && c.cash() > 0 && text("PerfStatsTitle").find(u"INSTALLED") != std::u16string::npos,
           "gekauft und eingebaut");
     flow.press(MenuKey::Back);
     check(flow.screen() == Screen::Garage && flow.take_save_request(), "zurück: gespeichert");

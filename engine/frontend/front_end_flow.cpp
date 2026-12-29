@@ -380,18 +380,20 @@ std::u16string FrontEndFlow::text_of(uint32_t label) const {
     return s ? *s : std::u16string();
 }
 
+void FrontEndFlow::open_notice(uint32_t message, uint32_t button_label) {
+    const FengPackage* p = find_package(packages_, kNotice);
+    if (!p) return;
+    dialog_ = std::make_unique<PackagePlayer>(*p);
+    sounds_.push_back(UiSound::Dialog);
+    dialog_->set_label(find_named(*dialog_, "message_blurb"), message);
+    const int button = find_named(*dialog_, "button1");
+    dialog_->set_label(button, button_label);
+    dialog_->set_focus(button);
+}
+
 // Antwort der Profilseite: Meldung zeigen oder mit dem neuen Profil ins Hauptmenü.
 void FrontEndFlow::profile_result(const ProfileScreens::Outcome& outcome) {
-    if (outcome.message) {
-        const FengPackage* p = find_package(packages_, kNotice);
-        if (!p) return;
-        dialog_ = std::make_unique<PackagePlayer>(*p);
-        sounds_.push_back(UiSound::Dialog);
-        dialog_->set_label(find_named(*dialog_, "message_blurb"), outcome.message);
-        const int button = find_named(*dialog_, "button1");
-        dialog_->set_label(button, kContinueLabel);
-        dialog_->set_focus(button);
-    }
+    if (outcome.message) open_notice(outcome.message, kContinueLabel);
     if (!outcome.chosen) return;
     reset_career_state();
     if (const GameOptions* o = profiles_.options()) options_.set_options(*o);
@@ -996,11 +998,12 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             } else if (const auto next = career_.accept(screen_, object_hash)) {
                 show(*next);
                 if (screen_ == Screen::UgBriefing) movie_before_the_briefing();
-            } else if (screen_ == Screen::UgShop) {
-                career_.move(screen_, 0, 0, *player_, background_.get(), language_);
             } else if (const auto question = career_.take_question()) {
                 open_question(Question::PerformancePart, text_of(*question));
                 if (dialog_) dialog_->set_focus(find_named(*dialog_, "button1"));  // recording of the original
+            } else if (screen_ == Screen::UgShop) {
+                career_.move(screen_, 0, 0, *player_, background_.get(), language_);
+                if (const auto refusal = career_.take_dialog()) open_notice(*refusal, kOkLabel);
             } else
                 open_career_dialog();
             break;

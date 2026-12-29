@@ -142,8 +142,9 @@ NFSU_TEST_DATA(brand_page) {
 
     // Installed: nothing to choose. Taken off and fitted again: brands again, for free.
     press(flow, {MenuKey::Accept});
-    check(flow.screen() == Screen::UgShop && c.turbo_brand() == 20, "installed already");
-    press(flow, {MenuKey::Left, MenuKey::Accept, MenuKey::Right, MenuKey::Accept});
+    check(flow.screen() == Screen::UgShop && flow.dialog() && c.turbo_brand() == 20, "installed already");
+    press(flow, {MenuKey::Accept});  // closes the message
+    press(flow, {MenuKey::Left, MenuKey::Accept, MenuKey::Accept, MenuKey::Right, MenuKey::Accept});
     check(flow.screen() == Screen::UgBrand && c.levels()[kTurboPath] == 0, "an owned level shows the brands too");
     press(flow, {MenuKey::Accept});
     check(flow.dialog() && text(*flow.dialog(), flow.language(), "message_blurb") == "Install this part now?",
