@@ -200,16 +200,19 @@ bool uninstall(const Layout& layout, std::wstring& error) {
 
 void remove_own_copy(const Layout& layout) {
     if (!running_from_copy(layout)) return;
-    // Ein laufendes Programm kann sich nicht selbst löschen: cmd wartet kurz, löscht die Kopie und den Ordner
-    // (rd ohne /s scheitert, wenn noch ini oder Spielstand drin sind, und lässt ihn dann stehen).
-    const std::wstring command = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + setup_copy(layout) +
-                                 L"\" & rd \"" + layout.install_dir + L"\"";
+    // A running program cannot delete itself, so a cmd does it after the end. It tries again about once a
+    // second for a minute: on a busy machine the process can still run at the first try. rd without /s keeps
+    // the folder when settings or saves are in it.
+    const std::wstring copy = L"\"" + setup_copy(layout) + L"\"";
+    const std::wstring command = L"cmd.exe /c (for /l %i in (1,1,60) do @if exist " + copy +
+                                 L" (ping -n 2 127.0.0.1 >nul & del /f /q " + copy + L")) & rd \"" +
+                                 layout.install_dir + L"\"";
     std::vector<wchar_t> line(command.begin(), command.end());
     line.push_back(0);
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
-    // Arbeitsverzeichnis außerhalb des Ordners, sonst hält cmd ihn fest.
+    // Working directory outside the folder, else cmd holds it open.
     wchar_t system[MAX_PATH] = {};
     GetSystemDirectoryW(system, MAX_PATH);
     if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, system, &si, &pi)) {

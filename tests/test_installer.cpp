@@ -104,7 +104,8 @@ void uninstall_by_entry(const Places& at) {
     const std::string quiet = entry("QuietUninstallString");
     check(!quiet.empty() && run(quiet) == 0, "installer: QuietUninstallString runs");
     const std::string copy = path_join(at.app, "re-nfsu-setup.exe");
-    for (int i = 0; i < 100 && exists(copy); ++i) Sleep(100);  // a cmd deletes it about 2 s after the end
+    // A cmd deletes it after the end, about 1 s later when idle and up to a minute on a busy machine.
+    for (int i = 0; i < 700 && exists(copy); ++i) Sleep(100);
     for (const std::string& name : kPrograms) check(!exists(path_join(at.app, name)), "installer: removed " + name);
     check(exists(path_join(at.app, "nfsu.ini")), "installer: settings of the player stay");
 }
