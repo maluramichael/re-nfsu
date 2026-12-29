@@ -74,7 +74,7 @@ The goal: as close to the original as we can get, with cool extras you can switc
 <td width="50%"><img src="docs/images/profile.jpg" alt="Driver profiles with their own save games"><br>Driver profiles with their own save games</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/race.jpg" alt="Circuit race on a wet night street, a road sign flies off"><br>Circuit race on a wet night street, a road sign flies off</td>
+<td width="50%"><img src="docs/images/race.jpg" alt="Circuit race on a wet night street"><br>Circuit race on a wet night street</td>
 <td width="50%"><img src="docs/images/start.jpg" alt="Start scene: the cars roll to the line before the countdown"><br>Start scene: the cars roll to the line before the countdown</td>
 </tr>
 <tr>
