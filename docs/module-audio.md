@@ -627,6 +627,26 @@ Assumptions: the reach of the single noises is the one of the opponents' engines
 
 Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cpp`): `audio_exhaust_pops`, `audio_traffic_rush`, `audio_traffic_horn`, `audio_ambience_table`, `audio_ambience_changes` (real banks, mixed offline), `audio_ambience_on_track` (parts along tracks 1001 and 1104). `audio_race_mix` names each of these sounds with its trigger and writes them all to `race_sounds.wav`. The turbo has `tests/test_turbo_sound.cpp`: `audio_turbo*`, `audio_engine_side`.
 
+## Reverb (EAX 1.0)
+
+`Speed.exe` 1.4 contains the EAX 1.0 property sets, but the game never switches them on, not even on a sound card with EAX. It has no reverb, so this engine has none either (issue #19). In a tunnel the echo you hear is the second exhaust voice, see [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind). The code belongs to EA's sound library, which the game uses with this part turned off.
+
+What is in the library:
+
+- 0x654210 sets EAX up: a hardware 3D buffer (11025 Hz, mono), its property set, and a check that the listener set (id at 0x6aab58) can be read and written. Only then is the flag 0x714075 set.
+- 0x653a20 sets the listener: environment (property 1), volume (2), decay time (3), damping (4). Reverb type 0 means off, with volume 0.
+- 0x656f90 sets the reverb mix of one buffer (property 1 of the set at 0x6aab48) to the level from the sound bank divided by 32767, only with the flag set.
+
+Why it is never reached:
+
+- 0x654340 calls the setup only if the library's flag 0x713ff3 is set. 0x651c60 sets it only if an output in its list has bit 0x10.
+- 0x64e800 builds that list. With a hardware 3D voice count (0x713cc4) below 1 it holds only 0x24, without the bit. With 1 or more it holds 0x31, 0x32 and 0x24.
+- Only 0x64e780 with parameter 3 writes the count. The game calls 0x64e780 twice (0x532b33, 0x532c5b), both times with parameter 0, so the count stays 0.
+- The function that picks a reverb type (0x654f00) has one caller, 0x64f839 in the shutdown of the sound system (0x64f820), and it passes type 0. The game never picks a room, for a tunnel or anything else.
+- The same missing bit keeps off the two buffers the software mixer would allocate for an effect (0x654b50, flag 0x713ff4; that they are for reverb is an assumption).
+
+Found by reading the code and by searching the whole program for every call of and pointer to these addresses. Not measured on a running original: Windows since Vista has no hardware EAX.
+
 ## Special streams
 
 `STRM_SpecialStream_MB.ast` has 33 streams. Speed.exe loads it for a race with nine groups of three (0x51eb3f, sizes 0x6f6b48, volumes 0x6f6fa8), and 0x538170 starts one stream of a group. 0x5381b0 decides when. `audio/special_streams.*`.
