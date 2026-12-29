@@ -81,9 +81,9 @@ void check_window_fits(const FrontEndFlow& flow, const std::vector<Font>& fonts,
         if (dialog.package().objects[i].type != ObjectType::String || !dialog.state(i).visible) continue;
         if (dialog.world(static_cast<int>(i)).origin_y > 240) continue;  // parked below the screen by the package
         if (const std::optional<Span> span = text_span(flow, dialog, static_cast<int>(i), fonts))
-            check(span->left >= -320 && span->right <= 320,
-                  what + ": " + dialog.package().objects[i].name + " from " + std::to_string(span->left) + " to " +
-                      std::to_string(span->right));
+            check(span->left >= -320 && span->right <= 320, what + ": " + dialog.package().objects[i].name + " from " +
+                                                                std::to_string(span->left) + " to " +
+                                                                std::to_string(span->right));
     }
 }
 
@@ -93,8 +93,7 @@ NFSU_TEST_DATA(online_menu_window_text) {
     for (const std::string language : {"English", "German"}) {
         const std::vector<Font> fonts = menu_fonts(game_dir, language);
         // No connection, full, started, host gone, lost, invalid.
-        for (const uint32_t message :
-             {0xca9231e9u, 0x2fb9e887u, 0xbfde26ecu, 0xd23a8f2bu, 0x172d3929u, 0xf89631ddu}) {
+        for (const uint32_t message : {0xca9231e9u, 0x2fb9e887u, 0xbfde26ecu, 0xd23a8f2bu, 0x172d3929u, 0xf89631ddu}) {
             FrontEndFlow flow = online_menu(game_dir, language);
             flow.online_failed(message);
             flow.update(3000);
@@ -115,8 +114,8 @@ NFSU_TEST_DATA(online_menu_mode_column) {
         press(flow, MenuKey::Accept);
         OnlineView view;
         uint64_t key = 0;
-        for (const RaceMode mode : {RaceMode::Circuit, RaceMode::Sprint, RaceMode::Drag, RaceMode::Drift,
-                                    RaceMode::LapKnockout})
+        for (const RaceMode mode :
+             {RaceMode::Circuit, RaceMode::Sprint, RaceMode::Drag, RaceMode::Drift, RaceMode::LapKnockout})
             view.games.push_back({++key, "Host", mode, 1, 4, false});
         show(flow, view);
         flow.update(3000);
