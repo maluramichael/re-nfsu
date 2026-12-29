@@ -70,6 +70,8 @@ public:
     // den Spieler mit einem zufälligen Teilnehmer, die Karriere stellt ihn auf Platz 1, 0x4b6300).
     static std::vector<int> grid_slots(int racers, bool career, uint32_t seed);
 
+    // Boxes of the street props (StreetProps::obstacles) the opponents steer around. Before the first add.
+    void set_props(std::vector<Box3> props) { props_ = std::move(props); }
     // Teilnehmer in der Reihenfolge des Rennens, nach Vehicle::reset auf dem Startplatz. v muss weiterleben.
     void add(Vehicle& v, bool ai, int skill);
     // Eingaben für den nächsten Physikschritt. player gilt nur ohne ai: Gas, Bremse, Handbremse, Nitro, Schalten, und
@@ -112,6 +114,7 @@ private:
     const TrackCollision& walls_;
     DragLanes lanes_;
     std::shared_ptr<const DragPath> path_;  // shared by the copies of with_player
+    std::vector<Box3> props_;
     RacerAiTuning tuning_;
     DragSettings settings_;
     std::vector<DragCar> cars_;

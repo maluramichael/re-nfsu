@@ -154,14 +154,16 @@ NFSU_TEST_DATA(train_pushes_car_outside_drag) {
 
 NFSU_TEST_DATA(train_opponents_wait) {
     const Fpu24 fpu;
-    // Without the train as an obstacle at most one car gets past it with each of these seeds.
+    // Without the train as an obstacle it takes out one to three cars with each of these seeds. With seed 2 it took out
+    // the player's car, late from the barriers of the construction site, while its driver did not know the props
+    // (NFS-6994).
     for (const uint32_t seed : {1u, 2u, 4u}) {
         RaceSetup setup = train_setup();
         setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
         setup.autodrive = true;
-        setup.street_props = StreetPropsMode::Off;  // barriers that slow a car down just before the crossing
         setup.seed = seed;
         setup.difficulty = int(seed - 1) % 3;
+        setup.street_props = StreetPropsMode::Original;
         RaceSimulation sim(game_dir, setup);
         for (int i = 0; i < 60 * 90 && sim.race().state() != RaceState::Finished; ++i) sim.update(kDt);
         int home = 0;
