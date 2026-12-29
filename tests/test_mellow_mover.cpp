@@ -1,6 +1,7 @@
 // The simple physics of opponents and hit traffic (physics/vehicle_mellow.cpp) against the original, and the rules for
 // when a car drives with it (game/mover_choice.h). The expected positions come from the original routines
 // (Speed.exe 1.4, constructor 0x4740d0, frame 0x474a90), run in an emulator with the same car data and inputs.
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -209,17 +210,26 @@ NFSU_TEST_DATA(mover_in_races) {
     setup.autodrive = true;
     setup.opponent_cars = {"CIVIC"};
     RaceSimulation street(game_dir, setup);
-    float full_after_start = 0;
+    float quiet = 0;  // s since the start or the last time the two cars touched
+    float first_mellow = 0, longest_full = 0;
+    int contacts = 0;
     bool player_full = true;
     for (int i = 0; i < 60 * 30; ++i) {
         street.update(RaceSimulation::kStep);
         player_full = player_full && street.racer(0).vehicle->mover() == Mover::Full;
-        if (street.race().state() != RaceState::Countdown && street.racer(1).vehicle->mover() == Mover::Full)
-            full_after_start += RaceSimulation::kStep;
+        const bool touched = street.car_contacts() != contacts;
+        contacts = street.car_contacts();
+        quiet = touched || street.race().state() == RaceState::Countdown ? 0 : quiet + RaceSimulation::kStep;
+        if (street.racer(1).vehicle->mover() == Mover::Full)
+            longest_full = std::max(longest_full, quiet);
+        else if (first_mellow == 0)
+            first_mellow = quiet;
     }
     check(player_full, "the player keeps the full physics");
-    check(street.racer(1).vehicle->mover() == Mover::Mellow && full_after_start > 4.9f && full_after_start < 15.0f,
-          "the opponent has the full physics for " + std::to_string(full_after_start) + " s after the start");
+    // One second more for each time it is in the air at the end.
+    check(first_mellow > 4.9f && longest_full > 4.9f && longest_full < 8.0f,
+          "the opponent has the full physics for up to " + std::to_string(longest_full) +
+              " s after the start or a hit (" + std::to_string(contacts) + " contacts)");
 
     setup.track_id = 1201;
     setup.mode = DriveMode::Drag;
