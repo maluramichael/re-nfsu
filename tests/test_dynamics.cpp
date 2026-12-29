@@ -672,7 +672,8 @@ NFSU_TEST_DATA(dynamics_drift_clutch_hold) {
         for (int i = 0; i < 180; ++i) v.step(c, kDt);
         rpm_before[m] = v.rpm();
         c.handbrake = 1;
-        for (int i = 0; i < 15; ++i) {
+        // Half a second: the limiter swings, and one look per frame can miss the top of a single swing.
+        for (int i = 0; i < 30; ++i) {
             v.step(c, kDt);
             rpm[m] = std::fmax(rpm[m], v.rpm());
         }

@@ -105,6 +105,7 @@ constexpr float kNeutralBrake = 0.85f;    // 0x6b723c
 constexpr float kFreeEngineBrake = 0.4f;  // 0x6cca20, without stability control
 
 // DriveTrain 0x46db60, 0x46dfa0, 0x46e020, 0x46e270, 0x46e360, 0x46e440, 0x46e540, 0x46e580, 0x46e5b0
+constexpr float kResetRpm = 1000.0f;                         // 0x464dad (car state +0x3a0)
 constexpr float kClutchRate[4] = {-3.0f, 0.0f, 1.5f, 0.0f};  // 0x700034 je Zustand
 constexpr float kClutchSlipClamp = 300.0f;                   // 0x6fff28
 constexpr float kClutchFlipRpm = 2000.0f;                    // 0x6ccaa4
@@ -409,7 +410,7 @@ void Vehicle::rate_shift(float rpm) {
 }
 
 // Setzt das Auto auf den Boden. Entspricht ChildBody::SetPlacement 0x584b80 und PhysicsMover::InitWheelParams
-// 0x4782c0 mit ruhendem CarState (Federn bei 0, Räder stehen, Motor im Leerlauf, 1. Gang).
+// 0x4782c0 mit ruhendem CarState (Federn bei 0, Räder stehen, Leerlauf bei geschlossener Kupplung).
 void Vehicle::reset(Vec3 position, float heading) {
     const float c = sim::cos(heading), s = sim::sin(heading);
     body_.axis[0] = {c, s, 0};
@@ -440,14 +441,13 @@ void Vehicle::reset(Vec3 position, float heading) {
     }
     mover_ = Mover::Full;
     engine_ = Engine{};
-    engine_.omega = info_.engine.idle_rpm * kRpmToRadPerSec;
-    // Leerlauf (+0x38 = +0x3c = 1) und Kupplung 0 (+0x14) wie DriveTrain::DriveTrain 0x46d390. Der Konstruktor setzt
-    // den Zustand +0x44 auf 2 (schließt); hier 1 (offen), weil der Stand beim GO nach dem Countdown im Spiel
-    // unbekannt ist und 2 mit dem eigenen Countdown (Handbremse) schlechtere Starts gibt (SKYLINE 0-60 mph 4.65 statt
-    // 4.38 s, Rennen 1102 mit 51 Rücksetzungen, Messung 02.12.2026). Die Automatik 0x46e5b0 legt den 1. Gang ein.
-    drivetrain_.clutch = 0;
+    // 0x4782c0 takes gear and engine speed from the car state cleared in 0x464c80 (neutral, 1000 rpm) and closes the
+    // clutch. That replaces the open clutch of the constructor 0x46d390. Until GO the start line only asks for neutral
+    // (0x4616b4), so the clutch stays closed and opens for first gear after GO.
+    engine_.omega = kResetRpm * kRpmToRadPerSec;
     drivetrain_.gear = drivetrain_.target = 1;
-    drivetrain_.state = 1;
+    drivetrain_.state = 3;
+    drivetrain_.clutch = 1;
     drivetrain_.pending = 0;
     drivetrain_.last_slip_rpm = 0;
     drivetrain_.launch = 0;

@@ -118,7 +118,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Countdown für KI und Prüffahrer | Handbremse 1, kein Gas (eigene Regel in `RaceSimulation`) | ob die KI im Original vor dem Start Gas gibt, ist nicht gelesen |
 | Bremsschalter car+0x3c→+0x1c | 0 (Bremsmoment ·0.15 bei Rückwärtsschlupf aktiv) | Wert unbekannt |
 | 0x47ac00 vor den Anschlagstößen | liefert 0 | nicht gelesen |
-| Startzustand | Leerlauf, Kupplung offen; Motor im Leerlauf | CarState+0x398/+0x3a0 vor dem ersten Bild unbekannt |
+| State after a reset | neutral, clutch closed (state 3), engine at 1000 rpm; the start line keeps neutral until GO, only then the clutch opens for first gear | 0x464c80, 0x4782c0, 0x4616b4 |
 | Zufall 0x46d760 | eigener Zustand je Auto aus dem Namen | Original global; so sind Läufe wiederholbar |
 | Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
 | Contacts for stamp and reset state | one count per wall or car contact and step (`resolve_contact`, `collide`) | the original counts pairs of its GJK collision system (0x467220, 0x4672a0) |
@@ -247,8 +247,8 @@ Two more places read the value: the DriveCameraMover (0x489c03), which the shipp
 | RX7, SKYLINE, GOLF in Ruhe | Summe der Radlasten = m·g auf 0.1 %, Einfederung < 0.5 mm |
 | RX7 Rechtskreis 15 m/s, Lenkung −0.25 | Querbeschleunigung 13.6 m/s², Wanken 1.80°, Federrechnung (k + 2·Stabi)·T²/2 ergibt 1.76° |
 | RX7 Anfahren / Bremsen | Nase +0.013 / −0.022 (Nicken), Vorderfeder beim Bremsen 24 mm eingefedert |
-| SKYLINE 0-60 mph | 4.58 s (vor Karte 3474 4.38 s), Schaltpunkt 1→2 7900 U/min wie accel.md |
-| RX7 0-100 km/h, Bremsweg 100-0 | 5.13 s, 27.3 m (aus 100 km/h gleitend, `dynamics_benchmark`) |
+| SKYLINE 0-60 mph | 4.67 s (vor Karte 3474 4.38 s), Schaltpunkt 1→2 7900 U/min wie accel.md |
+| RX7 0-100 km/h, Bremsweg 100-0 | 5.22 s, 27.3 m (aus 100 km/h gleitend, `dynamics_benchmark`) |
 | Kennzahlen (`dynamics_benchmark`, FPU 24 Bit) | siehe unten |
 | Rückwärts mit Bremse aus dem Stand | Gang R, −5.6 m/s nach 2 s |
 | Determinismus | zwei Läufe bitgleich (Position, Wanken, Raddrehwinkel) |
@@ -288,10 +288,12 @@ With 0x462f90 switched off the original tips to −43.3° as well. Coasting and 
 
 | Car | 0-60 mph | 0-100 km/h | Top speed | Braking 100-0 | Lateral at 35 m/s | Braking 35 to 17.5 m/s |
 |---|---|---|---|---|---|---|
-| SKYLINE stock | 4.58 s | 4.80 s | 315.1 km/h | 22.8 m | 23.95 m/s² | 19.09 m/s² |
-| SKYLINE with the parts of accel.md | 3.80 s | 3.97 s | 329.3 km/h | 14.2 m | 35.00 m/s² | 31.82 m/s² |
-| MIATA stock | 8.50 s | 9.17 s | 232.3 km/h | 27.8 m | 23.83 m/s² | 15.44 m/s² |
-| RX7 stock | 4.92 s | 5.13 s | 277.9 km/h | 27.3 m | 24.85 m/s² | 15.67 m/s² |
+| SKYLINE stock | 4.67 s | 4.88 s | 315.1 km/h | 22.8 m | 23.62 m/s² | 19.09 m/s² |
+| SKYLINE with the parts of accel.md | 3.83 s | 4.02 s | 329.3 km/h | 14.2 m | 34.49 m/s² | 31.82 m/s² |
+| MIATA stock | 8.67 s | 9.32 s | 232.3 km/h | 27.8 m | 20.79 m/s² | 15.44 m/s² |
+| RX7 stock | 5.00 s | 5.22 s | 277.9 km/h | 27.3 m | 21.21 m/s² | 15.67 m/s² |
+
+Measured again with the closed clutch after a reset (NFS-6972). A start takes 0.03 to 0.17 s longer than with the open clutch before: after GO the clutch opens at three times its rate before first gear goes in, as in 0x46dd8a. `gearbox_start_from_grid` prints the starts after a countdown.
 
 Belegbilder: `runde2-dynamics-*.png` (Rundkurs 1001, RX7 mit Autodrive: Wanken in der Kurve, Gieren).
 
