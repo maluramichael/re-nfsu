@@ -41,7 +41,7 @@ The video is a [playthrough of the PC original](https://www.youtube.com/watch?v=
 | Time trial | career | [29:00](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=1740s) |
 | The finale | end of the career | [6:58:40](https://www.youtube.com/watch?v=F9jB3mtl6hc&t=25120s) |
 
-The [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) has the career from the prologue to the finale, quick races in all these modes, split screen and online play. Street props you can knock over are still missing. The full list: [progress.md](progress.md).
+The [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) is brand new and barely tested. You can probably play the whole career, from the prologue to the finale: we have driven some of it by hand, but nowhere near all of it. It also has quick races in all these modes, split screen and online play. Street props you can knock over are still missing. The full list: [progress.md](progress.md).
 
 ## What to look at
 

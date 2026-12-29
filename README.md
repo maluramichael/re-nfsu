@@ -18,6 +18,13 @@ Bring your own copy of the game, the engine does the rest.
 
 </div>
 
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** Probably the whole career, from the prologue to the finale. We have driven some of it by hand, but nowhere near all of it.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-nfsu).
+
 ## Testers wanted
 
 Do you remember how Need for Speed Underground felt? Drive a race next to the original and tell us what is off: the steering, the speeds, drift points, the opponents, or anything in your copy that looks or sounds different. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
@@ -40,6 +47,8 @@ Do you remember how Need for Speed Underground felt? Drive a race next to the or
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
+
+The numbers count features with a passing test, not how close the game feels to the original.
 
 Still missing: smaller details. The full list is in [docs/progress.md](docs/progress.md).
 
@@ -121,7 +130,7 @@ The Windows version is made for Windows XP SP3 and later and tested on Windows 1
 
 ## Contributors
 
-Driving a race and writing down what is off counts as much as code. Everyone who helps gets a place here.
+Everyone who helps, with testing or code, gets a place here.
 
 AI tools are welcome, for code, texts and research. The same rules hold as without them: you have run it, you can explain it, and the code is written for this engine, not pasted from a decompiler. How to send changes: [CONTRIBUTING.md](CONTRIBUTING.md).
 
