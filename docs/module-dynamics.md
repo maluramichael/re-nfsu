@@ -123,6 +123,15 @@ No other place shortens the z part of a car against a wall: the friction part ha
 
 So a car that scrapes along a wall or meets it with a corner sticks to it more than one that drives into it head on. Rebuilt in `Vehicle::resolve_contact`, test `dynamics_wall_bounce`.
 
+## Sliding along something that does not give way
+
+A contact counts as one with a fixed body when one side has 1/m = 0 (vtable+0x58) and the other is a car (type 0) whose friction is 0.3 and whose up axis has a z part above 0.7 (0x6cca04; 0x46c00c to 0x46c098, car+0xb8). Two bodies have 1/m = 0:
+
+- a track polygon, always
+- a street prop as long as it still stands (prop+0x15c is not 0, 0x595170). Once it has come loose it has its mass and the normal contact.
+
+**Friction:** 0.1 (written at 0x46c09b) in place of the larger value of the two bodies. A car on its side keeps the 0.3. Rebuilt in `Vehicle::against_fixed`, test `wall_slide_friction`. The sound of a hit takes the direction of its impulse from the same value.
+
 ## Arm of a crash
 
 A car with all four wheels on the ground (car+0x3cc == 4) takes the impulse of a crash at an arm without its part along the car's up axis car+0xb0 (0x46c3f3 to 0x46c52a, each of the two bodies by itself). It turns, but the hit does not tip it over. The impulse itself is computed with the full arm.
@@ -197,7 +206,7 @@ Two more places read the value and are not built: the DriveCameraMover (0x489c03
 - Nitro: Tank, Zünden, Stop und Motorzuschlag (Tabelle 0x6fff34) nachgebaut (`Vehicle::nitrous_update`, Test `dynamics_nitrous`). Aus dem Code gelesen brennt ein Druck den ganzen Rest nach Abzug eines Schusses; ob das Spiel sich so anfühlt, ist ungeprüft. 0x479e20 ist kein Nitro, sondern eine verschleierte Tempoprüfung (XOR-Werte gegen die theoretische Höchstgeschwindigkeit). Offen: Flammen.
 - Driving aid 0x42a860: the gate car+0x1c is the racer's race record (`RacingCar`, constructor 0x4333c0; +0x14 is the race progress). 0x434a80 creates one for every player and AI opponent each time a race is set up (call at 0x422047, whatever the mode), traffic has none. So the aid runs in drift too.
 - Motorwackeln 0x46ccc0 (Engine+0xa4..+0xbc, Verbraucher unbekannt).
-- Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, Anwendung 0x46a260/0x584f60; senkrechter Anteil: "Vertical part of an impulse"). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Kontaktsuche: Abschnitt "Contact search". Offen: Wiederholung über mehrere Punkte, Sonderfall Reibung 0.1. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über die Hüllen beider Autos (`hull_overlap`), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
+- Wandreaktion: Der Stoß folgt jetzt Contact::ResolveImpulse 0x46bae0 mit den Stoßwerten von CarCollisionBody (Stoßzahl 0.1, Reibung 0.3, an festen Körpern 0.1: "Sliding along something that does not give way", Stoßmasse mindestens 1.85 t, Trägheit mal 0.4, Mindest-Δv 0.3 m/s, Anwendung 0x46a260/0x584f60; senkrechter Anteil: "Vertical part of an impulse"). 0x440e00 ruft nur die Kamera-Spline 0x493fbe auf (Querverweise im Abbild), Autos gehen über das Körpersystem 0x4655f0..0x46a930. Kontaktsuche: Abschnitt "Contact search". Offen: Wiederholung über mehrere Punkte. Auto gegen Auto: derselbe Stoß zwischen zwei CarCollisionBody (`Vehicle::collide`), Kontakt über die Hüllen beider Autos (`hull_overlap`), aufgerufen nach allen Schritten in `RaceSimulation::physics_step`. Der Stoßbetrag mit dem Spieler geht über `RaceSimulation::take_player_impact` an die Crashkamera (0x465d00: ab 30 verunfallt, ab 35 Sonderkamera 6). Der Unfallzustand wirkt nur in der Kamera; die Trägheit beim Stoß bleibt mal 0.4 (im Spiel 1.0 nach einem Unfall, car+0x38).
 - Höchstgeschwindigkeitsbremse body+0x1e4 (phys+0x290, bei Serienautos 0).
 - Upgrades: `upgraded(stock, UpgradeSpec)` baut BuildCarPhysicsInfo 0x575960 nach (alle elf Pfade und Junkman-Teile, Test `dynamics_upgrades` gegen die GOLF-Werte aus tuning.md). Danach wie 0x57f2b0 die Driftmischung (siehe oben) und der Abtriebszuschlag (Satz+0x7d0 + Satz+0x800) mal (Gewicht + Fahrwerk + Reifen) / 9. Gummiband: `Vehicle::set_power_scale` (car+0x404 über 0x479160) wirkt auf Motormoment und Gleit-/Haftgrenze; der Sonderfall mal 0.4 (car+0x86c) und die Bremse body+0x1e8 (bei Serie 0) fehlen.
 

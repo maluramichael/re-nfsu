@@ -14,7 +14,6 @@
 //   0x6cc7b4) times j against the sliding, in proportion below 1 m/s (0x7000a8), none below 1e-5 (0x6ccb7c).
 //   Against a track polygon the whole impulse counts, the factor 0x6b7268 is for a prop at a wall only
 //   (vehicle_props.cpp, docs/module-dynamics.md).
-//   Not rebuilt: friction 0.1 (0x46c09b).
 namespace nfsu {
 
 using namespace rigid;
@@ -27,6 +26,8 @@ constexpr float kWallThickness = 1.0f;   // 0x6b7270, depth of the body of a wal
 constexpr float kCrashImpulse = 30.0f;   // 0x6b72bc (0x465d00)
 constexpr float kHeadOnCos = 0.9f;       // 0x6b7250
 constexpr float kGlancingBounce = 0.5f;  // 0x6b7254
+constexpr float kUprightZ = 0.7f;        // 0x6cca04
+constexpr float kSlideFriction = 0.1f;   // set at 0x46c09b
 
 // 0x46c620: at an upright wall the car bounces half as much, unless the contact at the arm r lies straight ahead of or
 // behind the centre of mass.
@@ -48,6 +49,13 @@ float Vehicle::collision_inertia_scale() const {
 
 float Vehicle::collision_term(Vec3 r, Vec3 n) const {
     return collision_inv_mass() + dot(n, cross(omega_from(cross(r, n)) * collision_inertia_scale(), r));
+}
+
+// 0x46c00c to 0x46c09b: a car that is not tipped over slides along everything that does not give way (1/m = 0: track
+// polygons and street props that still stand). The value replaces the larger friction of both bodies.
+rigid::ContactMaterial Vehicle::against_fixed(rigid::ContactMaterial material) const {
+    if (body_.axis[2].z > kUprightZ) material.friction = kSlideFriction;
+    return material;
 }
 
 // CarCollisionBody::ApplyImpulse 0x46a260: impulse times min(1, (1/1.85) / (1/m)), then RigidBody 0x584f60: impulse
@@ -149,7 +157,8 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
     float j = 0;
     if (vn < 0) {
         const ContactMaterial material = other.upright_wall ? wall_material(r, body_.axis[0]) : kCarMaterial;
-        const Vec3 impulse = contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, material);
+        const Vec3 impulse =
+            contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, against_fixed(material));
         j = length(impulse);
         BodyContact contact;
         contact.point = body_.pos + r;

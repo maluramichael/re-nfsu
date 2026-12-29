@@ -25,6 +25,7 @@
 #include "physics/convex_hull.h"
 #include "physics/drag_shift.h"
 #include "physics/ground.h"
+#include "physics/rigid_body.h"
 #include "physics/steering.h"
 #include "physics/vehicle_motion.h"
 
@@ -132,6 +133,8 @@ public:
         uint32_t prop_surface = 0;  // of a street prop
     };
     static constexpr FixedBody upright_wall() { return {true, 0}; }
+    // Bounce and friction of the car against a FixedBody, `material` holds the larger values of both.
+    [[nodiscard]] rigid::ContactMaterial against_fixed(rigid::ContactMaterial material) const;
     // Wall contact: push the car `depth` metres out along normal (horizontal part only) and take away the speed into
     // the wall (Contact::ResolveImpulse 0x46bae0). Without `point` the deepest points of the hull take the impulse.
     // Returns the size of the impulse (0 if the car already moves away).

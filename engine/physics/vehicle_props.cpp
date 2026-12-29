@@ -66,7 +66,8 @@ bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
                            against_car(prop.material())};
     };
 
-    const PropImpulse before = contact();
+    PropImpulse before = contact();
+    if (prop.fixed()) before.material = against_fixed(before.material);
     const Vec3 faster =
         dot(body_.vel, body_.vel) >= dot(prop.velocity(), prop.velocity()) ? body_.vel : prop.velocity();
     const Vec3 point = body_.pos + touch.r_a;

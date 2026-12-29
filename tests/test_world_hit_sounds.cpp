@@ -168,7 +168,7 @@ NFSU_TEST_DATA(audio_world_hit_bank) {
     }
 }
 
-// The bridge: full throttle out of the start of 1001, then a gentle steer into the wall.
+// The bridge: full throttle out of the start of 1001, then a steer into the wall.
 NFSU_TEST_DATA(audio_world_hit_from_race) {
     RaceSetup setup;
     setup.track_id = 1001;
@@ -179,7 +179,7 @@ NFSU_TEST_DATA(audio_world_hit_from_race) {
     for (int step = 0; step < 60 * 30 && racing < 9.0f; ++step) {
         VehicleControls c;
         c.throttle = 1;
-        c.steer = racing > 3.0f ? 0.2f : 0.0f;
+        c.steer = racing > 3.0f ? 0.4f : 0.0f;
         sim.set_player_controls(c);
         sim.update(kDt);
         if (sim.race().state() == RaceState::Running) racing += kDt;

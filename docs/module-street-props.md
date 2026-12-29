@@ -29,7 +29,7 @@ Signs, bins, benches, barriers and gates that a car can knock over. The game cal
 
 1. **Waking.** A prop has no physics until a car reaches its box (`0x469580`). At most 32 are awake (`0x595bf0`). One that was only close to a car and not hit goes back after 2 s.
 2. **Holding.** A class with a release limit stands like a post while the impulse, or its turning moment at the foot, stays below the limit (`0x597980`). Above it the prop takes the limit at its foot, comes loose, and the rest of the contact is calculated against the loose body. Most limits are so low that only a rolling car stops there.
-3. **Impulse.** `0x46bae0`, as between two cars. Restitution and friction are the larger value of the two bodies. If the prop leans on a wall, the car gets a quarter of the upward part.
+3. **Impulse.** `0x46bae0`, as between two cars. Restitution and friction are the larger value of the two bodies. While the prop still stands, an upright car has friction 0.1 instead (module-dynamics.md, "Sliding along something that does not give way"). If the prop leans on a wall, the car gets a quarter of the upward part.
 4. **Flying.** Steps of at most 0.01 s (`0x597420`), gravity 9.8, spin and rest damping as for the car.
 5. **Track.** The whole hull meets every polygon it reaches, at most 48 (`0x469810`). A polygon counts as a body: its face and 1 m behind it (`0x46a440`). The push goes along the normal of the polygon.
 6. **Other props.** Every loose prop looks for the bodies its box reaches (`0x420380`, `0x469580`) and wakes sleeping props on the way. A prop with a release limit holds against it as against a car.

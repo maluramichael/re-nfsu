@@ -45,7 +45,7 @@ size_t nearest_car(const std::vector<const Vehicle*>& cars, Vec3 point, size_t e
 }
 
 // Direction of the impulse from the wall at the contact, friction included. Without a wall there: against the motion.
-Vec3 wall_impulse(const TrackCollision& collision, const BodyContact& contact) {
+Vec3 wall_impulse(const TrackCollision& collision, const BodyContact& contact, const Vehicle& car) {
     std::vector<SphereContact> walls;
     collision.sphere_contacts(contact.point, kWallSearch, polygon_kind::Wall, walls);
     const SphereContact* nearest = nullptr;
@@ -55,7 +55,7 @@ Vec3 wall_impulse(const TrackCollision& collision, const BodyContact& contact) {
     Vec3 normal = collision.data().polygons()[nearest->polygon].normal;
     normal = normalize({normal.x, normal.y, 0});
     if (dot(normal, contact.velocity) > 0) normal = normal * -1.0f;
-    return normalize(rigid::contact_impulse(normal, contact.velocity, {1, 1}, rigid::kCarMaterial));
+    return normalize(rigid::contact_impulse(normal, contact.velocity, {1, 1}, car.against_fixed(rigid::kCarMaterial)));
 }
 
 HeadedCar pose_of(const Vehicle& car) {
@@ -91,7 +91,7 @@ void fill_world_hits(audio::RaceSoundInput& in, const RaceSimulation& sim, const
             hit.other = static_cast<int>(other);
             hit.part = part_hit(pose_of(*cars[car]), pose_of(*cars[other]), contact.point);
         } else {
-            hit.direction = wall_impulse(sim.collision(), contact);
+            hit.direction = wall_impulse(sim.collision(), contact, *cars[car]);
             const bool head_on = std::fabs(dot(cars[car]->forward(), hit.direction)) > kHeadOn;  // 0x531dd0
             hit.part = head_on ? audio::HitPart::End : audio::HitPart::Side;
         }

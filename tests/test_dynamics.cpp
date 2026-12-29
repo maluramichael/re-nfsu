@@ -527,7 +527,7 @@ NFSU_TEST_DATA(dynamics_reset_state) {
 
 NFSU_TEST_DATA(dynamics_wall_friction_vertical) {
     // No factor on the upward part against a track polygon (0x46c531 to 0x46c5c2): a car that falls along a wall is
-    // held back by the whole friction, 0.3 of the normal part, not a quarter of that.
+    // held back by the whole friction, 0.1 of the normal part, not a quarter of that.
     FlatGround ground;
     Vehicle v(find_car_info(cars(game_dir), "RX7"), ground);
     v.glide({0, 0, 0}, 0, 10.0f);
@@ -536,7 +536,7 @@ NFSU_TEST_DATA(dynamics_wall_friction_vertical) {
     const Vec3 before = v.velocity();
     v.resolve_contact({-1, 0, 0}, 0.05f);
     const Vec3 change = v.velocity() - before;
-    check(before.z < -3 && change.x < -5 && change.z > 0.25f * -change.x,
+    check(before.z < -3 && change.x < -5 && change.z > 0.08f * -change.x,
           fmt("falling %.2f m/s, velocity change x %.2f z %.2f", before.z, change.x, change.z));
 }
 
