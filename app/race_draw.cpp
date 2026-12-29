@@ -54,6 +54,9 @@ Vec3 in_front_of(const Mat4& car, Vec3 eye) {
 
 void RaceSession::draw() {
     city_->pose_props(sim_->street_props().poses());
+    moving_models_.clear();
+    if (const Train* train = sim_->train())
+        for (const Train::Part& part : train->parts()) moving_models_.push_back({part.model, part.frame});
     GfxDevice* d3d = ctx_.device.get();
     const float width = float(ctx_.device.width()), height = float(ctx_.device.height());
     if (split_picture()) {
@@ -93,6 +96,7 @@ CityView RaceSession::city_view_of(size_t player, const ScreenRect& region) cons
     view.flags = player_view_flags(reverse_);
     view.time = clock_;
     if (crowd_) view.figures = &crowd_->figures();
+    view.moving_models = &moving_models_;
     return view;
 }
 

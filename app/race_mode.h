@@ -157,7 +157,8 @@ private:
 
     TextureCache textures_;
     std::unique_ptr<City> city_;
-    std::unique_ptr<Crowd> crowd_;  // null: nobody at the start or finish line
+    std::unique_ptr<Crowd> crowd_;            // null: nobody at the start or finish line
+    std::vector<MovingModel> moving_models_;  // of this picture
     std::unique_ptr<RaceSimulation> sim_;
     struct SceneCar {
         std::unique_ptr<Vehicle> vehicle;

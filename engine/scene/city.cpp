@@ -491,6 +491,7 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
     items_.clear();
     collect(view, ids, view.flags, false, frustum, headlight_frustum.get(), focal, items_, &stats_.culled_mask,
             &stats_.culled_lod, &stats_.culled_frustum);
+    collect_moving(view, frustum, headlight_frustum.get(), items_);
     stats_.placements = items_.size();
     collect_figures(view, false, frustum);
     stats_.figures = figures_.size();
