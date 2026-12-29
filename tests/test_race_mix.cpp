@@ -76,7 +76,10 @@ void script_driving(RaceSoundInput& in, int frame, float t) {
         in.velocity = Vec3{0.9f, -0.43f, 0} * in.speed;
     }
     if (frame == 570) in.world_hits.push_back(world_hit(WorldHitSound::kWall, 18, HitPart::End));
-    in.wall_contact = t >= 9.5f && t < 10.5f;
+    if (frame > 570 && t < 10.5f) {
+        in.world_hits.push_back(world_hit(WorldHitSound::kWall, 1, HitPart::Side));
+        in.world_hits.back().sliding = 30;
+    }
     if (frame == 630) in.world_hits.push_back(world_hit(1, 2, HitPart::Side));
 }
 
@@ -250,6 +253,7 @@ constexpr Expected kExpected[] = {
     {"horn: a car comes towards the player", Bank::Street, 6, 7, 16.8f, 17.6f},
     {"rush: a car passes within 5 m", Bank::Street, 1, 3, 17.3f, 17.7f},
     {"wall: the car runs into it with its nose", Bank::Impact, 39, 41, 9.48f, 9.55f},
+    {"wall: the car scrapes along it", Bank::Scrape, 1, 1, 9.48f, 9.7f},
     {"car: another one rubs along the side", Bank::Impact, 35, 38, 10.48f, 10.55f},
     {"landing: front wheels back on the ground after 0.3 s in the air", Bank::Impact, 42, 42, 7.88f, 7.95f},
     {"bottoming out: an impulse of the bump stops", Bank::Impact, 30, 32, 8.48f, 8.55f},

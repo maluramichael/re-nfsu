@@ -103,7 +103,7 @@ Customise | Vinyls and decals | livery_vinyl_rules,livery_hidden_uniques,livery_
 Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,garage_all_parts_assemble,garage_icons
 Game | Save and load | career_rules_and_save
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
-Audio | Tyres, wind, collisions and menu sounds | audio_tyres_wheelspin,audio_tyres_slide,audio_tyres_brake,audio_tyres_sides,audio_tyre_samples,audio_tyre_pitch,audio_race_events,audio_race_collisions,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
+Audio | Tyres, wind, collisions and menu sounds | audio_tyres_wheelspin,audio_tyres_slide,audio_tyres_brake,audio_tyres_sides,audio_tyre_samples,audio_tyre_pitch,audio_race_events,audio_race_collisions,audio_scrape_contacts,audio_scrape_strength,audio_scrape_samples,audio_scrape_from_race,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
 Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,speech_player,speech_screen_cues
 Audio | EA Trax: place and order of each song, play mode, saved | audio_playlist,audio_playlist_rounds,audio_playlist_saved,audio_music_player,options_trax_screen,options_trax_order
 Audio | Own MP3s from a folder instead of the songs of the game | own_music_file_names,own_music_folder,own_music_no_songs,own_music_rounds,own_music_switches,own_music_file_gone,own_music_saved,own_music_switch,own_music_texts,options_trax_own_songs

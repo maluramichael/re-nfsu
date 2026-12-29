@@ -234,7 +234,7 @@ Folder and file names are UTF-8 inside the engine, so names outside the code pag
 
 Weg eines Tons: `RaceSimulation` -> `app/race_sound_input.cpp` füllt `RaceSoundInput` -> `RaceSounds::update` (Zeitschritt vom Modus) -> `SoundCommand` -> `SfxPlayer` -> `Mixer`. Menü: `FrontEndFlow::take_ui_sounds` -> `GameAudio::menu_sound`.
 
-Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind, the hits and the tyres.
+Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind, the hits, the tyres and the scraping.
 
 | Ton | Belegt | Annahme |
 |---|---|---|
@@ -242,7 +242,7 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 | Tyres | Banks `SKID_PAV` and `SKIDS_DRIFT`, class `FX_SKID` | see [Tyres](#tyres) |
 | Fahrtwind | Bank `WIND_00` | nichts, siehe [Springs, tunnels, passing objects, wind](#springs-tunnels-passing-objects-wind) |
 | Hits on walls and cars | Bank `IMPACT`, class `IMPACT_WORLD`, places 35 to 38 and 39 to 41 | see [Hits on walls and cars](#hits-on-walls-and-cars) |
-| Schleifen an der Wand | Bank `SCRAPE`, eine Schleife | Lautstärke nach Tempo, ab 3 m/s; at most 20000 (0x6f4f28) |
+| Scraping along a wall | Bank `SCRAPE`, class `SCRAPE_WORLD`, place 1 | see [Scraping along walls](#scraping-along-walls) |
 | Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0); volume from the record of the car (CarTypeInfo+0x9c0, +0x06, 0x52776e) by its engine level (0x527220) | Platz 1 Schleife, 3 Zünden, 2 Ende |
 | Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1. Volume 21000 (0x6f4ef8) |
 | Countdown | nichts gefunden: weder die Rennanzeige (0x4a8020) noch der Kamerawechsel (0x47ee50) noch der Rennzustand (0x434b50) rufen einen Ton | Menüton "hoch" für 3, 2, 1 und "Auswahl" für LOS |
@@ -269,7 +269,7 @@ A wheel only slips in these numbers while its tyre slides, as in the original, s
 
 Own value: the two sounds sit 0.8 m left and right of the middle of the car. The brake is taken from the pedal and the handbrake of the player.
 
-The banks `SCRAPE` (class `SCRAPE_WORLD`), `ROADNOISE_00` (`FX_ROADNOISE`, two programs of that name) and `TURBO_*` (`FX_TURBO_01`) can be read as well (`audio_patch_other_banks`), but our sounds do not use their programs yet.
+The banks `ROADNOISE_00` (`FX_ROADNOISE`, two programs of that name) and `TURBO_*` (`FX_TURBO_01`) can be read as well (`audio_patch_other_banks`), but our sounds do not use their programs yet.
 
 Tests: `audio_tyres_*`, `audio_tyre_samples`, `audio_tyre_pitch` (`tests/test_tyre_sounds.cpp`), the nodes `audio_patch_*` (`tests/test_sound_modules.cpp`), damaged files `broken_engine_sounds`.
 
@@ -488,6 +488,43 @@ Assumptions and own values:
 - A sound counts as sounding for 1 s.
 
 Tests (`tests/test_world_hit_sounds.cpp`): `audio_world_hit_contacts`, `audio_world_hit_volume`, `audio_world_hit_voices`, `audio_world_hit_sides`, and with the player's files `audio_world_hit_bank` and `audio_world_hit_from_race`.
+
+### Scraping along walls
+
+NFS-6945. Code: `audio/scrape_sounds`, from the same contacts as the hits (`app/hit_sound_input`). Addresses are from Speed.exe 1.4 (US).
+
+**Only walls scrape, and all of them sound the same.** The bank `SCRAPE_MB` holds one sample, and the game always asks for index 0. The kind of the contact (0x52f6f0) decides:
+
+| Contact | Scraping |
+|---|---|
+| wall, ground | index 0, place 1 (0x531470) |
+| car against car | none: the function that starts the sound (0x531080) returns at once |
+| street prop | none: its test whether it may scrape (0x5314d0) always says no. A class for it exists (0x6f8188), but no caller gets there and the bank does not have it |
+
+The surface plays no part. 0x52f650 only notes who takes part (player, prop, ground, two cars, any car).
+
+What the program gets (starter 0x52f380, each frame 0x530e80 and 0x530d80):
+
+| Parameter | Value |
+|---|---|
+| 0 volume | 20000 of 32767 (0x6f4f28) times the distance, the same reach as for hits (0x6f47a0) |
+| 1 pitch | 0x1000 all the time (0x531121), the program does not use it |
+| 2 direction | the one at the start. The game keeps a mean over the last frames as well, but never reads it |
+| 3 sample | 0 |
+| 4 strength | 0 to 127 for 0 to 40 m/s (0x6b6430 to 0x6b643c). It is the speed of the contact along the surface (contact +0x40), the one the sparks take, not an energy (0x531030) |
+
+- The program makes volume and pitch of the strength: louder and higher with the speed, both waver a little.
+- **Start and end**: it starts with the first push, there is no lowest speed. It ends 0.3 s after the last push (0x530a50, 0x7000d8) and fades within 0.133 s (0x5307e0).
+- Opponents and traffic scrape too.
+
+Assumptions and own values:
+
+- In the original every wall polygon is a body with a sound of its own, so two can overlap for a moment where one ends. Here a wall that goes on is one sound, by the same rule as for the hits (`audio/world_contact`).
+- The original has no limit for the number of these sounds, here there are five.
+- Scraping with the roof or the floor on the ground is missing: the simulation reports walls only.
+- Nobody has compared it with a recording of the original yet.
+
+Tests (`tests/test_scrape_sounds.cpp`): `audio_scrape_contacts`, `audio_scrape_strength`, and with the player's files `audio_scrape_samples` and `audio_scrape_from_race`. Damaged files: `broken_engine_sounds`.
 
 ## Ambience
 

@@ -215,7 +215,7 @@ NFSU_TEST(audio_music_player) {
 }
 
 NFSU_TEST(audio_race_events) {
-    RaceSounds s({}, 1, {}, {nfsu::test::plain_wind(), nullptr, nullptr, nullptr});
+    RaceSounds s({}, 1, {}, {nfsu::test::plain_wind(), nullptr, nullptr, nullptr, nullptr});
     RaceSoundInput in = rolling(0);
     in.countdown = 3;
     std::vector<SoundCommand> c = s.update(in, kDt);
@@ -259,7 +259,7 @@ NFSU_TEST(audio_race_events) {
 }
 
 NFSU_TEST(audio_race_collisions) {
-    RaceSounds s({}, 1, {}, {nullptr, test::plain_impact(), nullptr, nullptr});
+    RaceSounds s({}, 1, {}, {nullptr, test::plain_impact(), nullptr, nullptr, test::plain_scrape()});
     run(s, rolling(30), 10);
     const auto impacts = [](const std::vector<SoundCommand>& c, int first, int last) {
         return std::count_if(c.begin(), c.end(), [&](const SoundCommand& e) {
@@ -268,17 +268,17 @@ NFSU_TEST(audio_race_collisions) {
         });
     };
     RaceSoundInput hit = rolling(30);
-    hit.wall_contact = true;
     WorldHitSound wall;
     wall.direction = {-1, 0, 0};
     wall.impulse = 20;
+    wall.sliding = 30;
     hit.world_hits = {wall};
     std::vector<SoundCommand> c = s.update(hit, kDt);
     check(impacts(c, 39, 41) == 1 && count(c, SoundOp::Start, Bank::Scrape) == 1, "wall: a hit and the scraping");
     c = run(s, hit, 60);
-    check(impacts(c, 1, 42) == 0 && loop_volume(c, LoopChannel::Scrape) > 0.2f,
+    check(impacts(c, 1, 42) == 0 && loop_volume(c, LoopChannel::Scrape1) > 0.2f,
           "wall: along it only the scraping, no new hits");
-    check(loop_volume(run(s, rolling(30), 60), LoopChannel::Scrape) == 0.0f, "wall: silent away from it");
+    check(loop_volume(run(s, rolling(30), 60), LoopChannel::Scrape1) == 0.0f, "wall: silent away from it");
 
     RaceSoundInput rub = rolling(30);
     WorldHitSound car;

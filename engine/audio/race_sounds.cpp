@@ -6,9 +6,7 @@
 namespace nfsu::audio {
 namespace {
 
-constexpr float kShiftVolume = 21000 / 32767.0f;   // 0x6f4ef8
-constexpr float kScrapeVolume = 20000 / 32767.0f;  // 0x6f4f28
-constexpr float kWallHold = 0.15f;  // s, die eine Berührung nachwirkt (die Kontaktsuche meldet lückenhaft)
+constexpr float kShiftVolume = 21000 / 32767.0f;  // 0x6f4ef8
 
 constexpr float kAudible = 0.01f;
 constexpr float kAttack = 8.0f, kRelease = 6.0f;  // Lautstärkeänderung je Sekunde
@@ -48,7 +46,8 @@ RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector
       objects_(spheres, seed + 5),
       wind_(spheres, rules.wind, seed + 7),
       props_(rules.street_props, seed + 6),
-      hits_(rules.world_impact, seed + 8) {}
+      hits_(rules.world_impact, seed + 8),
+      scrape_(rules.scrape, seed + 11) {}
 
 void RaceSounds::loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
                       std::vector<SoundCommand>& out) {
@@ -76,12 +75,6 @@ void RaceSounds::shot(SampleRef sample, float volume, std::vector<SoundCommand>&
     out.push_back({SoundOp::Shot, LoopChannel{}, sample, std::clamp(volume, 0.0f, 1.0f), 1.0f});
 }
 
-void RaceSounds::scrape(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out) {
-    wall_hold_ = in.wall_contact ? kWallHold : (std::max)(0.0f, wall_hold_ - dt);
-    const float volume = wall_hold_ > 0 && in.speed > 3.0f ? kScrapeVolume * (std::min)(1.0f, in.speed / 30.0f) : 0.0f;
-    loop(LoopChannel::Scrape, {Bank::Scrape, 1}, volume, 1.0f, dt, out);
-}
-
 std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt) {
     std::vector<SoundCommand> out;
     if (first_) {
@@ -103,6 +96,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
         tunnel_.mute(out);
         props_.mute(out);
         hits_.mute(out);
+        scrape_.mute(out);
         return out;
     }
     if (in.countdown > 0) shot(menu_sample(MenuSound::Up), 0.6f, out);  // Annahme, siehe Doku
@@ -120,8 +114,6 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     loop(LoopChannel::Nitrous, {Bank::Nitrous, 1}, in.nitrous ? nitrous_volume_ : 0.0f, 1.0f, dt, out);
 
     tyres_.update(in, dt, out);
-    scrape(in, dt, out);
-
     road_.update(in, out);
     turbo_.update(in, dt, out);
     pops_.update(in, dt, out);
@@ -132,6 +124,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     tunnel_.update(in, dt, out);
     props_.update(in, dt, out);
     hits_.update(in, dt, out);
+    scrape_.update(in, dt, out);
     return out;
 }
 

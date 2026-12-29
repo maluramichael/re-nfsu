@@ -40,7 +40,11 @@ enum class LoopChannel : uint8_t {
     Wind4,
     Wind5,
     Wind6,
-    Scrape,
+    Scrape1,
+    Scrape2,
+    Scrape3,
+    Scrape4,
+    Scrape5,
     Nitrous,
     RoadLeft,
     RoadRight,
@@ -64,7 +68,7 @@ enum class LoopChannel : uint8_t {
     WorldHit4,
     WorldHit5,
 };
-constexpr int kLoopChannels = 39;
+constexpr int kLoopChannels = 43;
 
 enum class SoundOp : uint8_t {
     Shot,   // play sample once, without a channel
@@ -123,6 +127,7 @@ struct WorldHitSound {
     Vec3 position;
     Vec3 direction;     // of the impulse, length 1. Only for a wall: tells one from the next
     float impulse = 0;  // t*m/s
+    float sliding = 0;  // m/s along the surface
     HitPart part = HitPart::End;
     bool by_player = false;
 };
@@ -133,7 +138,6 @@ struct RaceSoundInput {
     std::array<WheelSound, 4> wheels{};
     bool shifting = false;
     bool nitrous = false;
-    bool wall_contact = false;
     // Impulses of the bump stops since the start (Vehicle::bottom_out_total), and from which impulse per frame the
     // ground under the car is heard and when it is at its loudest.
     float bottom_out_total = 0;

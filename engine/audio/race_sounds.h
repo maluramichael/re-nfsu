@@ -15,6 +15,7 @@
 #include "audio/passing_objects.h"
 #include "audio/prop_hit_sounds.h"
 #include "audio/road_noise.h"
+#include "audio/scrape_sounds.h"
 #include "audio/sound_commands.h"
 #include "audio/sound_patch.h"
 #include "audio/suspension_sounds.h"
@@ -55,6 +56,7 @@ struct RaceSoundRules {
     std::shared_ptr<const SoundPatch> world_impact;  // class IMPACT_WORLD
     std::shared_ptr<const SoundPatch> street_props;  // class IMPACT_SMOKABLE
     std::shared_ptr<const SoundPatch> tyres;         // class FX_SKID
+    std::shared_ptr<const SoundPatch> scrape;        // class SCRAPE_WORLD
 };
 
 class RaceSounds {
@@ -74,14 +76,12 @@ private:
     void loop(LoopChannel channel, SampleRef sample, float target, float pitch, float dt,
               std::vector<SoundCommand>& out);
     void shot(SampleRef sample, float volume, std::vector<SoundCommand>& out) const;
-    void scrape(const RaceSoundInput& in, float dt, std::vector<SoundCommand>& out);
 
     std::array<Loop, kLoopChannels> loops_{};
     bool first_ = true;
     bool shifting_ = false;
     bool nitrous_ = false;
     float nitrous_volume_ = 1;
-    float wall_hold_ = 0;  // Rest, in dem die Wandberührung noch gilt
     TyreSounds tyres_;
     RoadNoise road_;
     TurboSound turbo_;
@@ -93,6 +93,7 @@ private:
     TunnelRush tunnel_;
     PropHitSounds props_;
     WorldHitSounds hits_;
+    ScrapeSounds scrape_;
 };
 
 }  // namespace nfsu::audio

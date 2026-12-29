@@ -73,7 +73,6 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
     in.braking = (std::max)(controls.brake, controls.handbrake);
     in.shifting = v.shifting();
     in.nitrous = v.nitrous_on();
-    in.wall_contact = sim.take_player_wall().touched;
     in.prop_hits.clear();
     for (const PropHit& hit : sim.take_prop_hits())
         in.prop_hits.push_back({static_cast<int>(hit.car), static_cast<int>(hit.prop), hit.smack_type, hit.point,

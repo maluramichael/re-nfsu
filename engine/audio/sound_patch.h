@@ -38,7 +38,7 @@ enum class WindParam : uint8_t {
     Speed = 6,         // 0..1040
 };
 
-// Parameters of a hit (classes IMPACT_WORLD and IMPACT_SMOKABLE).
+// Parameters of a hit (classes IMPACT_WORLD and IMPACT_SMOKABLE) and of the scraping (SCRAPE_WORLD).
 enum class ImpactParam : uint8_t {
     Volume = 0,    // 0..0x7fff
     Pitch = 1,     // 0x1000 = as recorded

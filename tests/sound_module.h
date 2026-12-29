@@ -157,4 +157,18 @@ inline std::shared_ptr<const audio::SoundPatch> plain_impact() {
     return m.patch();
 }
 
+// The sample at place 1, the volume in proportion to the strength.
+inline std::shared_ptr<const audio::SoundPatch> plain_scrape() {
+    SoundModule m;
+    const uint32_t params = m.params(5);
+    const uint32_t product = params + 5 * 4, voice = product + 3 * 4;
+    m.wire(params, product + 4);
+    m.wire(params + 4 * 4, product + 8);
+    m.wire(params + 2 * 4, voice + 0x3c);
+    m.node(35, {0x3c010204, 0, 0});  // 1 / 127
+    m.store(voice + 0x30);
+    m.voice({1});
+    return m.patch();
+}
+
 }  // namespace nfsu::test

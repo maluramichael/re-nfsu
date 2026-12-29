@@ -1,20 +1,17 @@
 #include "audio/world_hit_sounds.h"
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 #include "audio/hearing.h"
 #include "audio/hit_voices.h"
 #include "audio/impact_tone.h"
+#include "audio/world_contact.h"
 
 namespace nfsu::audio {
 namespace {
 
-constexpr float kContactGap = 0.3f;                           // s, 0x7000d8
-constexpr float kSameWall = 0.8f;                             // cosine between two impulses, 0x6cc95c
-constexpr SoundReaches kReach{{10, 80}, {10, 30}, {10, 30}};  // 0x6f47a0
-constexpr float kSounding = 1;                                // s, own value: the original asks the voice
+constexpr float kSounding = 1;  // s, own value: the original asks the voice
 
 struct HitKind {
     int first_sample, samples;  // in turn
@@ -27,12 +24,6 @@ constexpr std::array<HitKind, 4> kHitKinds{kWallEnd, kWallSide, kCarEnd, kCarSid
 
 size_t kind_of(const WorldHitSound& hit) {
     return (hit.other == WorldHitSound::kWall ? 0 : 2) + (hit.part == HitPart::Side ? 1 : 0);
-}
-
-bool same_contact(const WorldHitSound& a, const WorldHitSound& b) {
-    if (a.other == WorldHitSound::kWall && b.other == WorldHitSound::kWall)
-        return a.car == b.car && std::fabs(dot(a.direction, b.direction)) > kSameWall;
-    return std::minmax(a.car, a.other) == std::minmax(b.car, b.other);
 }
 
 }  // namespace
@@ -61,7 +52,7 @@ void WorldHitSounds::play(Voice& voice, const WorldHitSound& hit, const RaceSoun
     const float strength = std::clamp(hit.impulse / kind.full_impulse, 0.0f, 1.0f);
     LoopTone tone = impact_tone(rules_, {kind.first_sample + turn_[k], kind.volume, strength},
                                 static_cast<uint32_t>(random_.below(INT32_MAX)));
-    const Heard heard = heard_from(kReach, in.ear, in.look, hit.position);
+    const Heard heard = heard_from(kContactReach, in.ear, in.look, hit.position);
     voice.hit = hit;
     voice.rest = kSounding;
     voice.level = tone.volume;
@@ -75,7 +66,7 @@ void WorldHitSounds::update(const RaceSoundInput& in, float dt, std::vector<Soun
     if (!rules_) return;
     for (Voice& v : voices_) {
         v.rest = (std::max)(0.0f, v.rest - dt);
-        const Heard heard = heard_from(kReach, in.ear, in.look, v.hit.position);
+        const Heard heard = heard_from(kContactReach, in.ear, in.look, v.hit.position);
         v.sound.set(v.level * heard.volume, heard.pan, dt, out);
     }
     for (Contact& c : contacts_) c.rest -= dt;

@@ -86,6 +86,7 @@ void fill_world_hits(audio::RaceSoundInput& in, const RaceSimulation& sim, const
         hit.car = static_cast<int>(car);
         hit.position = contact.point;
         hit.impulse = contact.impulse;
+        hit.sliding = contact.sliding;
         hit.by_player = car < sim.humans() || (contact.with_car && other < sim.humans());
         if (contact.with_car) {
             hit.other = static_cast<int>(other);

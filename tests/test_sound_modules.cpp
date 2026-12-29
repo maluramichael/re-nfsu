@@ -277,8 +277,7 @@ NFSU_TEST(audio_patch_refused) {
 
 // Banks whose programs no sound uses yet.
 NFSU_TEST_DATA(audio_patch_other_banks) {
-    const std::array<const char*, 2> banks[] = {{"IG_GLOBAL/SCRAPE_MB.abk", "SCRAPE_WORLD"},
-                                                {"IG_GLOBAL/ROADNOISE_00_MB.abk", "FX_ROADNOISE"},
+    const std::array<const char*, 2> banks[] = {{"IG_GLOBAL/ROADNOISE_00_MB.abk", "FX_ROADNOISE"},
                                                 {"TURBO/TURBO_00_MB.abk", "FX_TURBO_01"},
                                                 {"TURBO/TURBO_01_MB.abk", "FX_TURBO_01"},
                                                 {"TURBO/TURBO_02_MB.abk", "FX_TURBO_01"}};
