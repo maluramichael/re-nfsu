@@ -413,7 +413,7 @@ NFSU_TEST_DATA(race_reset_pose_1001) {
     const Route& route = race.route();
     VehicleState lost = state_at(route, 2000.0f, 0);
     lost.position = lost.position + lateral_axis(route.at(2000.0f).tangent) * 40.0f;
-    const StartPose p = race.reset_pose(lost);
+    const StartPose p = race.reset_pose({lost.position, 2000.0f});
     const RouteSample s = route.project(p.position);
     check(s.off_route < 0.01f && p.position.z == 12.0f &&
               angle_diff(p.heading, std::atan2(s.tangent.y, s.tangent.x)) < 0.6f,

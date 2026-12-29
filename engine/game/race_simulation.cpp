@@ -202,6 +202,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     }
     build_ai_line(grid);
     roads_ = load_road_network(trackb);
+    race_->set_roads(&roads_);
     lap_times_ = LapTimeTable(roads_, *race_, racers_[0].vehicle->performance_class());
     for (size_t p = 0; setup.mode == DriveMode::Drift && p < humans_; ++p) {
         const Vehicle& me = *racers_[p].vehicle;
@@ -263,12 +264,10 @@ void RaceSimulation::build_ai_line(const std::vector<StartPose>& grid) {
 bool RaceSimulation::reset_racer(size_t i, const VehicleState& state, float ahead) {
     const AiDriver* ai = racers_[i].ai.get();
     if (!ai || !ai->has_line()) {
-        VehicleState s = state;
-        if (ahead != 0) {
-            const Vec3 p = race_->route().smooth_at(race_->racer(i).sample.distance + ahead).point;
-            s.position = {p.x, p.y, state.position.z};
-        }
-        return race_->request_reset(int(i), s);
+        if (ahead == 0) return race_->request_reset(int(i), state);
+        const RouteSample to = race_->route().smooth_at(race_->racer(i).sample.distance + ahead);
+        const Vec3 p = {to.point.x, to.point.y, state.position.z};
+        return race_->request_reset_to(int(i), race_->reset_pose({p, to.distance}));
     }
     StartPose pose;
     ai->line_pose(race_->racer(i).sample.distance + ahead, pose.position, pose.heading);

@@ -40,7 +40,9 @@ Markierung wie in den Caliko06-Notizen: **V** = im Code von Speed.exe gelesen (A
 | Countdown | 3, 2, 1 je 0,9 s (1,0 s bei `[0x78a368]`), dann GO | V 0x434d10, 0x6b79e0 = 0.9, 0x6cc7ac = 3 |
 | Startaufstellung | Marker mit Ordnungszahl 0..n-1; fehlt einer: Reihen bei 100 + 17 * (k / 2) m, seitlich +3 / -3 entlang (ty, -tx); Bodenabfrage ersetzt z | V 0x422580, 0x443c90, 0x6b7c34/2c/30 |
 | Falschfahrt | Zonen 0..3 zuerst; Kurs mehr als 110 Grad neben der Routenrichtung (10 Grad Zuschlag, solange schon falsch); über 10 mph muss auch die Bewegungsrichtung abweichen, darunter bleibt der Zustand | V 0x430e00, 0x6b7b08 = 110, 0x6b7b10 = 10, 0x6cc9f0 = 2.237, 0x6b7b14 = 10; Zustand des letzten Bildes kommt aus player+0x4ac (V 0x430737) |
-| Zurücksetzen | nächster Routenknoten, unter dem der Boden ab z = 99999 getroffen wird, Richtung = Route am Auto | V 0x4314a0 (Zweig ohne Straßennetz), 0x47c34f8d |
+| Reset with a road network | the node of the road the driver follows: middle of the road, height of the node (no look at the ground), direction of the race at the node; so the car stays on its level where a track runs over itself | V 0x4314a0, 0x427f70, 0x4422b0; the driver's node (driver+0x3d8) 0x44abc0, 0x44ac10, followed in 0x44cf30, looked up anew in 0x44adc0 |
+| Reset without a road network | nearest node of the route (x and y) with ground below z = 99999, direction = route at the car | V 0x4314a0, 0x47c34f8d |
+| Speed after a reset | speed along the route before it, 0 to 8 m/s (0x700d58); not rebuilt, the car stands here | V 0x4314e7..0x431551 |
 
 ## Lap Knock Out
 
@@ -80,7 +82,8 @@ Offen nach Karte 3508 (erledigt mit den Karten 3514 und 3522, `race/ki-rennen.md
 
 - Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom mit der Basis von 0x59c850, nach Bogenlänge aufgeteilt, I).
 - `RouteCursor` sucht wie 0x443a10 nur in der Nachbarschaft, fällt aber zusätzlich auf die globale Suche zurück, wenn der Treffer am Fensterrand liegt (das Spiel geht je Bild höchstens einen Knoten weiter).
-- `reset_pose` überspringt Knoten in Rücksetzzonen (sonst folgt im Modell ohne Kollision sofort der nächste Reset).
+- `reset_pose` skips nodes in reset zones (otherwise the next reset follows at once) and nodes without road within 1 m.
+- The original keeps the node of the driver from frame to frame. `road_reset_node` (`engine/game/road_reset.cpp`) looks it up at the reset: the closest node in space within 100 m along the route of the place where the car is counted, else the closest of all (NFS-6953, tests `road_reset_keeps_level_1308`, `road_reset_keeps_level_drift_tracks`). After such a reset the `RouteCursor` goes on from where it was; a global search in x and y could take the other level.
 - KI-Autos in `RaceSimulation` werden auf ihre eigene fahrbare Linie zurückgesetzt, nicht auf einen Routenknoten (`race/ki-rennen.md`). Das entspricht dem Zweig von 0x4314a0 mit Pfad (0x427f70), nur ist der Pfad hier die eigene Linie statt des Straßennetzes.
 - Nach einem Reset ist der Teilnehmer 2 s gegen weitere Resets gesperrt, aus Zonen wie über `request_reset` (I aus 0x6b7b5c = 2.0, das 0x4314a0 in car+0x888 schreibt). `request_reset` meldet dann `false`.
 - A car that falls through the world goes back to the route (own rule, `RaceSimulation::fell_out`): it falls faster than 25 m/s, no wheel touches the ground and no road lies within 10 m below it. Without the look at the road, every jump that lands faster than 25 m/s was stopped dead just before it landed, for example behind the crest of 1206 above about 240 km/h (NFS-6405, test `drag_jump_is_no_fall`).

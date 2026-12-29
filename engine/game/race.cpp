@@ -28,6 +28,8 @@ constexpr float kWrongWayHysteresis = 10.0f;  // 0x6b7b10, Grad, solange schon f
 constexpr float kMphPerMs = 2.237f;           // 0x6cc9f0
 constexpr float kWrongWayMinMph = 10.0f;      // 0x6b7b14
 constexpr float kResetProbeZ = 99999.1f;      // 0x4314a0: Bodenabfrage ab 0x47c34f8d
+constexpr float kNodeAboveRoad = 1.0f;        // m, own value: nodes lie on the road within 1 cm, else over a gap
+constexpr float kNoRoad = -99999.0f;          // m, height where no road is
 constexpr double kResetHold = 2.0;            // 0x6b7b5c: nach einem Reset (car+0x888), I: Sperrzeit
 
 float deg(float d) {
@@ -368,11 +370,12 @@ bool Race::test_wrong_way(int i, const VehicleState& s) {
                     pose.position = {zone->target_x, zone->target_y,
                                      ground_z(zone->target_x, zone->target_y, kResetProbeZ, s.position.z)};
                     pose.heading = sim::atan2(zone->dir_y, zone->dir_x);
+                    cursors_[i].reset();
                 } else {
-                    pose = reset_pose(s);  // Typ 2 setzt car+0x87c, das Zurücksetzen folgt 0x4314a0 (I)
+                    // Type 2 sets car+0x87c, the reset itself is 0x4314a0 (I).
+                    pose = reset_pose({s.position, r.sample.distance});
                 }
                 last_reset_[i] = clock_;
-                cursors_[i].reset();
                 emit(RaceEventType::Reset, i, zone->type, race_time_, pose);
             }
             return false;
@@ -445,22 +448,34 @@ void Race::set_outcome(size_t racer, const RaceOutcome& outcome) {
     }
 }
 
-StartPose Race::reset_pose(const VehicleState& state) const {
-    // 0x4314a0 (Zweig ohne Straßennetz): nächster Routenknoten, unter dem der Boden ab z = 99999 getroffen wird;
-    // Richtung ist die Routenrichtung am Auto (car+0x818/0x81c).
-    const RouteSample here = route_.project(state.position);
+// 0x4314a0. With a road network onto the node of the road (road_reset.h), else onto the nearest node of the route with
+// ground below it, looked for from z = 99999.
+StartPose Race::reset_pose(const RoutePlace& car) const {
+    if (roads_) {
+        const RoadNode* node = road_reset_node(*roads_, route_, car, [this](const RoadNode& n) {
+            return !in_reset_zone(n.position) && std::fabs(road_height(n.position) - n.position.z) <= kNodeAboveRoad;
+        });
+        if (node) {
+            const Vec3 travel = node->travel(route_.reverse() ? 1 : 0);
+            const Vec3 p = node->position;
+            return {{p.x, p.y, road_height(p)}, sim::atan2(travel.y, travel.x)};
+        }
+    }
+    return reset_pose_on_route(car);
+}
+
+StartPose Race::reset_pose_on_route(const RoutePlace& car) const {
+    const Vec3 tangent = route_.at(car.distance).tangent;  // car+0x818/0x81c
     StartPose pose;
-    pose.heading = sim::atan2(here.tangent.y, here.tangent.x);
+    pose.position = car.position;  // no node with ground: where it is
+    pose.heading = sim::atan2(tangent.y, tangent.x);
     float best = -1;
     for (size_t n = 0; n < route_.node_count(); ++n) {
         const Vec3 p = route_.node_position(n);
-        const float dx = p.x - state.position.x, dy = p.y - state.position.y;
+        const float dx = p.x - car.position.x, dy = p.y - car.position.y;
         const float d = std::sqrt(dx * dx + dy * dy);
-        if (best >= 0 && d >= best) continue;
-        // Eigene Ergänzung: keine Knoten in Rücksetzzonen, sonst folgt sofort der nächste Reset (einige Routen
-        // führen ohne Kollision durch solche Zonen, etwa TRACKB1102 Knoten 12 in Zone 10).
-        if (config_.zone_resets && find_zone(ZoneReset, ZoneResetToTarget, p.x, p.y)) continue;
-        float z = state.position.z;  // ohne Bodenquelle bleibt die Höhe des Autos
+        if ((best >= 0 && d >= best) || in_reset_zone(p)) continue;
+        float z = car.position.z;  // ohne Bodenquelle bleibt die Höhe des Autos
         if (ground_) {
             GroundHit hit;
             if (!ground_->query({p.x, p.y, kResetProbeZ}, hit)) continue;
@@ -469,20 +484,31 @@ StartPose Race::reset_pose(const VehicleState& state) const {
         best = d;
         pose.position = {p.x, p.y, z};
     }
-    if (best < 0) pose.position = state.position;  // kein Knoten mit Boden: an Ort und Stelle
     return pose;
 }
 
+// Eigene Ergänzung: keine Knoten in Rücksetzzonen, sonst folgt sofort der nächste Reset (einige Routen
+// führen ohne Kollision durch solche Zonen, etwa TRACKB1102 Knoten 12 in Zone 10).
+bool Race::in_reset_zone(Vec3 p) const {
+    return config_.zone_resets && find_zone(ZoneReset, ZoneResetToTarget, p.x, p.y) != nullptr;
+}
+
+// Height of the road at a node of the road network, on the level of the node.
+float Race::road_height(Vec3 node) const {
+    if (!ground_) return node.z;
+    GroundHit hit;
+    return ground_->query(node + Vec3{0, 0, kNodeAboveRoad}, hit) ? hit.height : kNoRoad;
+}
+
 bool Race::request_reset(int racer, const VehicleState& state) {
-    // Gleiche Sperre wie bei Zonen-Resets, damit ein noch nicht umgesetztes Auto nicht mehrfach zurückgesetzt wird.
-    if (clock_ - last_reset_.at(size_t(racer)) < kResetHold) return false;
-    return request_reset_to(racer, reset_pose(state));
+    const size_t i = size_t(racer);
+    const RouteSample here = has_sample_.at(i) ? racers_[i].sample : route_.project(state.position);
+    return request_reset_to(racer, reset_pose({state.position, here.distance}));
 }
 
 bool Race::request_reset_to(int racer, const StartPose& pose) {
     if (clock_ - last_reset_.at(size_t(racer)) < kResetHold) return false;
     last_reset_[size_t(racer)] = clock_;
-    cursors_[size_t(racer)].reset();
     emit(RaceEventType::Reset, racer, 0, race_time_, pose);
     return true;
 }

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "assets/track_data.h"
+#include "game/road_reset.h"
 #include "game/route.h"
 #include "game/vehicle_state.h"
 #include "physics/ground.h"
@@ -126,6 +127,9 @@ public:
     Race(const Race&) = delete;
     Race& operator=(const Race&) = delete;
 
+    // The road network for resets; it has to outlive the race. Without one they go to the nodes of the route.
+    void set_roads(const RoadNetwork* roads) { roads_ = roads; }
+
     const Route& route() const { return route_; }
     const RaceConfig& config() const { return config_; }
     int lap_target() const { return lap_target_; }  // 0 = free run, no end
@@ -170,8 +174,8 @@ public:
     // Dasselbe mit vorgegebener Pose: 0x4314a0 setzt ein Auto mit Pfad über 0x427f70 auf seinen Pfad (Caliko06
     // docs/re/reset_causes.md, "Which function the player's reset runs"). Die KI nimmt ihre eigene Linie.
     bool request_reset_to(int racer, const StartPose& pose);
-    // Pose wie Player__ResetToRoute 0x4314a0: nächster Routenknoten mit Boden, Richtung der Route.
-    StartPose reset_pose(const VehicleState& state) const;
+    // Player__ResetToRoute 0x4314a0: the node of the road on the level of the car, in the direction of the race.
+    StartPose reset_pose(const RoutePlace& car) const;
 
 private:
     int add_boundary(const char* marker, float default_percent, int ordinal);
@@ -184,6 +188,9 @@ private:
     void finish(int i, int place, RaceEventType type);
     bool test_wrong_way(int i, const VehicleState& s);
     const TrackZone* find_zone(int first_type, int last_type, float x, float y) const;
+    StartPose reset_pose_on_route(const RoutePlace& car) const;  // 0x4314a0 without a road network
+    bool in_reset_zone(Vec3 p) const;
+    float road_height(Vec3 node) const;
     void rank();
     // Bodenhöhe unter (x, y), gefragt ab probe_z; ohne Bodenquelle oder Treffer: fallback.
     float ground_z(float x, float y, float probe_z, float fallback) const;
@@ -192,6 +199,7 @@ private:
     TrackData track_;  // eigene Kopie (Marker, Zonen), damit das Rennen nicht an fremder Lebensdauer hängt
     RaceConfig config_;
     const GroundSource* ground_;
+    const RoadNetwork* roads_ = nullptr;
     Route route_;
     int lap_target_ = 1;
 
