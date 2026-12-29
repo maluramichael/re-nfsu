@@ -686,6 +686,7 @@
   "race_sprint_synthetic",
   "race_start_all_tracks",
   "race_start_trace",
+  "race_time_from_seconds",
   "race_time_signs",
   "race_time_styles",
   "race_time_text",
