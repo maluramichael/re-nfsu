@@ -147,7 +147,7 @@ NFS-6938, NFS-6942, NFS-6947. There is no factor on the whole mix. Each sound be
 | 8 | road noise, the edge of a rough surface (`RoadEdges`) | 0x52a366, 0x52aee4 |
 | 9 | rush of traffic, lamp posts, pillars (`Passing`), horns, mouths of tunnels | 0x525162, 0x533b22, 0x52b7f2 |
 | 10 | engines of the opponents; no state names a level that is built here, so 0x3fe6 holds (0x536d00) | 0x5236a2 |
-| streams 1, 2, 3 | music, background of the city, single noises | 0x53cab1, 0x53bc0c, 0x53a78f |
+| streams 1, 2, 3, 4 | music, background of the city, single noises, special streams (the train) | 0x53cab1, 0x53bc0c, 0x53a78f, 0x53d7b0 |
 
 The levels of the ordinary race, a tunnel and nitrous: engine 18000, 22500, 16000; road noise 24500, 20000, 16000; hits 26500, 28500, 20500. The others are in `audio/race_mix.cpp`.
 
@@ -159,7 +159,7 @@ The levels of the ordinary race, a tunnel and nitrous: engine 18000, 22500, 1600
 | first sound of a hit, rush of traffic, lamp posts, pillars | (22000 + 10767 * s) / 32767 | 0.67, 0.97, 1 | 0x53138e, 0x52558c, 0x534ce5 |
 
 - So in an ordinary race with the default settings wind, road and city are hardly heard under the music. In drift and drag s counts as 0: they are at full level, whatever the slider says.
-- Scraping, landing, the water of the drum, horns, mouths of tunnels and the edge of a rough surface do not follow the slider.
+- Scraping, landing, the water of the drum, horns, mouths of tunnels, the edge of a rough surface and the train do not follow the slider.
 - The original reads the sine from a table of 512 steps (0x6f7a1c), here it is calculated. The difference is below 0.004.
 - Own rule: a run without music (`-showcase-nomusic`) counts as slider 0, there is nothing to make room for.
 

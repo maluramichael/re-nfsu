@@ -73,9 +73,9 @@ The contact is worked out like one with a body that does not give way, with the 
 
 - 0x538235 starts it once per race, on track 1201 only: group 3 of `SNDSTREAMS/STRM_SpecialStream_MB.ast`. The streams 9 to 11 are three times the same recording, 18 seconds that rise and fade.
 - It starts when the listener is within 100 m of the engine (0x6f4500) and is then heard from the engine with the reach 0x6f46c0: full up to 80 m and silent at 300 m in front, 80 to 200 m beside, 20 to 100 m behind.
-- The mixer class is that of the single noises of the city (stream 3).
+- **Volume of the group**: full. The bank is loaded with nine groups of three streams (0x51eb3f), their sizes at 0x6f6b48 and their volumes at 0x6f6fa8. Groups 0, 1 and 3 have 32767, the others 23169. 0x539b70 takes the volume when the stream starts, 0x539ac0 multiplies it with the distance in every step.
+- **Mixer class**: stream 4, a class of its own for this bank (0x53d7b0). In a drag race it is at full level, 31500 of 32767 under nitrous and 32500 at high speed or standing. The slider of the music does not act on it. See [module-audio.md](module-audio.md#level-of-the-whole-mix).
 
 ## Open
 
-- The volume of the group (list at 0x6f6b7c) is not decoded, ours plays at full volume.
 - Traffic cars do not see the train and drive through it in ours. What they do in the original is not known.

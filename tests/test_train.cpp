@@ -1,12 +1,16 @@
 // The train on 14th and Vine Construction (assets/train.h, game/train.h).
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "assets/train.h"
 #include "audio/game_sounds.h"
+#include "audio/race_mix.h"
 #include "audio/train_sound.h"
 #include "check.h"
 #include "core/file.h"
@@ -182,4 +186,34 @@ NFSU_TEST_DATA(train_sound) {
     in.train = Vec3{250, 0, 0};
     sound.update(in);
     check(mixer.voice_count() == 1, "and goes on when the train drives away");
+}
+
+NFSU_TEST_DATA(train_sound_volume) {
+    using namespace nfsu::audio;
+    const auto streams = std::make_shared<StreamBank>(special_stream_path(game_dir));
+    Mixer mixer;
+    RaceMix(MixState::Drag).apply(mixer);
+    TrainSound sound(mixer, streams);
+    RaceSoundInput in;
+    in.look = {1, 0, 0};
+    in.train = Vec3{90, 0, 0};
+    sound.update(in);
+    // Half way between full at 80 m and silent at 300 m: (1 - sin 45) * cos 45 (0x52e26c). The group (0x6f6fa8) and
+    // the class in a drag race (0x743db8) are at full level.
+    in.train = Vec3{190, 0, 0};
+    sound.update(in);
+    constexpr float kHalfWay = 0.20711f;
+    Mixer expected;
+    expected.play(std::make_unique<StreamSource>(streams, 9, false), kHalfWay);
+    constexpr size_t kFrames = 44100 * 5;
+    std::vector<int16_t> heard(kFrames * 2), wanted(kFrames * 2);
+    mixer.render(heard.data(), kFrames);
+    expected.render(wanted.data(), kFrames);
+    int loudest = 0, most_apart = 0;
+    for (size_t i = 0; i < heard.size(); ++i) {
+        loudest = (std::max)(loudest, std::abs(int{wanted[i]}));
+        most_apart = (std::max)(most_apart, std::abs(heard[i] - wanted[i]));
+    }
+    check(loudest > 500 && most_apart <= 2, "190 m ahead: 0.207 of the recording, loudest " + std::to_string(loudest) +
+                                                ", apart " + std::to_string(most_apart));
 }
