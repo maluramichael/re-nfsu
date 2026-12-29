@@ -15,6 +15,7 @@ enum class Screen {
     UgMap,
     UgBriefing,
     UgShop,
+    UgBrand,         // brand of the performance part chosen in UgShop (brand_page.h)
     UgRank,          // Underground Rankings (rank_screen.h)
     UgStats,         // STATISTICS (stats_screen.h), vom Hauptmenü und vom Knotenpunkt
     UgExplained,     // Willkommenstext vor einer neuen Karriere (MU_UG_Explained)
@@ -43,16 +44,22 @@ enum class Screen {
 // Name für Logzeilen.
 inline const char* screen_name(Screen s) {
     static const char* const kNames[] = {
-        "MainMenu",       "ModeSelect",  "TrackSelect", "CarSelect",   "Tuning",          "UgMenu",      "UgMap",
-        "UgBriefing",     "UgShop",      "UgRank",      "UgStats",     "UgExplained",     "UgChooseCar", "UgMagazine",
-        "UgMagazineList", "UgCover",     "Options",     "OptionsList", "OptionsControls", "OptionsTrax", "OptionsHud",
-        "RideSelect",     "Garage",      "Profile",     "Credits",     "UgReward",        "LoadSave",    "RaceOptions",
-        "OnlineMenu",     "OnlineModes", "OnlineGames", "OnlineRoom"};
+        "MainMenu",    "ModeSelect",     "TrackSelect", "CarSelect",   "Tuning",      "UgMenu",          "UgMap",
+        "UgBriefing",  "UgShop",         "UgBrand",     "UgRank",      "UgStats",     "UgExplained",     "UgChooseCar",
+        "UgMagazine",  "UgMagazineList", "UgCover",     "Options",     "OptionsList", "OptionsControls", "OptionsTrax",
+        "OptionsHud",  "RideSelect",     "Garage",      "Profile",     "Credits",     "UgReward",        "LoadSave",
+        "RaceOptions", "OnlineMenu",     "OnlineModes", "OnlineGames", "OnlineRoom"};
     return kNames[static_cast<int>(s)];
 }
 
 inline bool is_career_screen(Screen s) {
-    return s == Screen::UgMenu || s == Screen::UgMap || s == Screen::UgBriefing || s == Screen::UgShop;
+    return s == Screen::UgMenu || s == Screen::UgMap || s == Screen::UgBriefing || s == Screen::UgShop ||
+           s == Screen::UgBrand;
+}
+
+// The two pages of the performance shop.
+inline bool is_performance_shop(Screen s) {
+    return s == Screen::UgShop || s == Screen::UgBrand;
 }
 
 inline bool is_online_screen(Screen s) {

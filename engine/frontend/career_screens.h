@@ -4,7 +4,11 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "assets/part_packages.h"
+#include "frontend/brand_page.h"
 #include "frontend/career_shop.h"
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
@@ -26,6 +30,9 @@ class CareerScreens {
 public:
     void set_career(Career* career) { career_ = career; }
     Career* career() const { return career_; }
+    // The brands of the performance shop. Without them a part is bought at once, there is no page to show.
+    void set_part_packages(std::vector<PartPackage> packages) { packages_ = std::move(packages); }
+    const std::vector<PartPackage>& part_packages() const { return packages_; }
 
     // GO UNDERGROUND (Screen_MU_Main_PC 0x4b3240, Pfad 0x4b3513..0x4b35c4): Zielbildschirm, nullopt ohne Karriere.
     // Ohne gewonnenes Event 0 im Profil kommt erst der Willkommenstext (UgExplained); sein Accept ruft begin_prolog().
@@ -62,6 +69,10 @@ public:
     uint32_t map_event() const;       // gewähltes Event der Karte, 0 = keins
     void pick_event(uint32_t event);  // cursor of the map and briefing on this event
     const CareerShop& shop() const { return shop_; }
+    const BrandPage& brands() const { return brands_; }
+    // Text of the question after Accept on a brand (GenericDialog.fng), then take_part() is the Yes.
+    std::optional<uint32_t> take_question();
+    void take_part();  // buys or installs the part of the shop with the chosen brand
     void look_at_part(int row, int level) { shop_.look_at(row, level); }
     std::optional<CareerStart> take_start();
     bool take_save_request();  // SAVE im Knotenpunkt, neue Karriere
@@ -78,7 +89,13 @@ private:
     bool skip_prolog_ = false;
     std::optional<uint32_t> dialog_;
     int dialog_count_ = 0;
+    std::optional<Screen> accept_part();
+
     CareerShop shop_;
+    std::vector<PartPackage> packages_;
+    BrandPage brands_;
+    bool choosing_brand_ = false;  // the shop comes back with the same row and level
+    std::optional<uint32_t> question_;
     bool shop_changed_ = false;
     bool save_requested_ = false;
     bool finale_told_ = false;  // die Meldung kommt einmal, nicht nach jedem Zurück aus der Rangliste

@@ -34,6 +34,7 @@ enum class EventStatus : uint8_t { Locked = 0, Open = 1, Won = 2, Started = 3, U
 // Pfade der Leistungsteile in der Reihenfolge von UpgradeSpec: 0 Gewicht, 1 Fahrwerk, 2 Motor, 3 Turbo, 4 Nitro,
 // 5 ECU, 6 Getriebe, 7 Reifen, 8 Bremsen (9, 10 sind Optikteile und zählen hier nicht, 0x5a1fa0 überspringt sie).
 constexpr int kUpgradePaths = 9;
+constexpr int kTurboPath = 3;
 constexpr int kBrakePath = 8;
 constexpr int kUpgradeLevels = 3;
 // Startauto einer neuen Karriere: CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2)).
@@ -95,8 +96,15 @@ public:
     bool upgrade_unlocked(int path, int level) const;
     bool upgrade_bought(int path, int level) const;
     int upgrade_price(int path, int level) const;
-    // Kaufen und einbauen; eine schon gekaufte Stufe wird nur eingebaut (0x5a25a0, 0x5047d0).
-    Purchase buy_upgrade(int path, int level);
+    // What buy_upgrade would answer, without buying.
+    Purchase check_upgrade(int path, int level) const;
+    // Kaufen und einbauen; eine schon gekaufte Stufe wird nur eingebaut (0x5a25a0, 0x5047d0). brand: what the brand
+    // page was on, 0 = nobody chose. Fitting a bought level again goes over that page too and takes its brand
+    // (0x50b3cc).
+    Purchase buy_upgrade(int path, int level, int brand = 0);
+    // Brand of the turbo that was fitted last (NN of the language text BRAND_NN), for its sound only. 0 = none chosen:
+    // no turbo yet, or a save from before NFS-6962. Taking the turbo off keeps it, as in the original (0x50b4d8).
+    int turbo_brand() const { return turbo_brand_; }
     // Eingebaute Stufen für UpgradeSpec::level.
     const std::array<int, 11>& levels() const { return levels_; }
     bool all_unlocked_upgrades_bought() const;  // 0x5a1fa0
@@ -215,6 +223,7 @@ private:
     std::array<uint8_t, kUpgradePaths> bought_{};  // Bit l-1: Stufe l gekauft
     std::array<int, 11> levels_{};
     std::array<bool, 11> junkman_{};
+    int turbo_brand_ = 0;
     bool garage_movie_seen_ = false;
     uint32_t pending_reward_ = 0;
     uint8_t status_[256] = {};

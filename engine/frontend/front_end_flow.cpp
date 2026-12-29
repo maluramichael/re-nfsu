@@ -32,6 +32,7 @@ constexpr const char* kBrowserBack = "MU_HorizontalBrowserBack.fng";
 constexpr const char* kRaceOptions = "MU_QuickRaceOptions_PC.fng";
 constexpr const char* kCarSelect = "MU_QuickRaceCarSelect.fng";
 constexpr const char* kTuning = "MU_PerformanceStats.fng";
+constexpr const char* kPartBrand = "MU_GaragePerformanceBrand.fng";
 constexpr const char* kGarageMain = "GarageMain.fng";
 constexpr const char* kUgMenu = "MU_UG_UndergroundMenu.fng";
 constexpr const char* kUgMap = "MU_UG_MapScreen.fng";
@@ -142,6 +143,7 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     if (const GameLanguage* l = find_language(language)) flow.time_style_ = l->time_style;
     flow.decimal_comma_ = language != "English" && language != "Korean";
     flow.roster_ = CharacterRoster::load(frontb);
+    flow.career_.set_part_packages(load_part_packages(frontb));
     flow.covers_ = std::make_shared<const MagazineCoverData>(load_magazine_cover_data(globalb));
     std::array<uint32_t, kMagazineSlots> icons{};
     for (int slot = 0; slot < kMagazineSlots; ++slot) icons[size_t(slot)] = magazine_icon_texture(*flow.covers_, slot);
@@ -239,6 +241,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgMap          ? kUgMap
                        : screen == Screen::UgBriefing     ? kUgBriefing
                        : screen == Screen::UgShop         ? kTuning
+                       : screen == Screen::UgBrand        ? kPartBrand
                        : screen == Screen::UgRank         ? kUgRank
                        : screen == Screen::UgStats        ? kUgStats
                        : screen == Screen::UgExplained    ? kUgExplained
@@ -336,8 +339,14 @@ void FrontEndFlow::show(Screen screen) {
         }
         reward_.setup(*player_, language_);
     } else if (is_career_screen(screen)) {
-        if (screen == Screen::UgShop) setup_garage_back();
+        if (is_performance_shop(screen)) setup_garage_back();
+        if (screen == Screen::UgBrand) {
+            if (const FengPackage* bar = find_package(packages_, kBrowserBack))
+                middle_ = std::make_unique<PackagePlayer>(*bar);
+            garage_.show_frame(middle_.get(), background_.get(), language_);
+        }
         career_.setup(screen, *player_, background_.get(), language_);
+        if (screen == Screen::UgBrand && middle_) career_.brands().show_arrows(*middle_);
         show_map_track();
         open_career_dialog();
     } else
@@ -393,8 +402,10 @@ void FrontEndFlow::profile_result(const ProfileScreens::Outcome& outcome) {
 void FrontEndFlow::reset_career_state() {
     Career* career = career_.career();
     const bool skip_prolog = career_.skip_prolog();  // Entwicklerschalter, nicht je Profil
+    std::vector<PartPackage> packages = career_.part_packages();
     career_ = CareerScreens();
     career_.set_career(career);
+    career_.set_part_packages(std::move(packages));
     career_.set_skip_prolog(skip_prolog);
     garage_.close();
     request_.reset();
@@ -505,6 +516,10 @@ void FrontEndFlow::press_dialog(MenuKey key) {
             break;
         case Question::Quit:
             quit_ = true;
+            break;
+        case Question::PerformancePart:
+            career_.take_part();
+            show(Screen::UgShop);
             break;
         case Question::Reward:
             take_reward();
@@ -959,6 +974,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgMap:
         case Screen::UgBriefing:
         case Screen::UgShop:
+        case Screen::UgBrand:
             if (screen_ == Screen::UgMenu && object_hash == feng_hash("UGRanking")) {
                 show(Screen::UgRank);
             } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("Magazines")) {
@@ -980,9 +996,12 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             } else if (const auto next = career_.accept(screen_, object_hash)) {
                 show(*next);
                 if (screen_ == Screen::UgBriefing) movie_before_the_briefing();
-            } else if (screen_ == Screen::UgShop)
+            } else if (screen_ == Screen::UgShop) {
                 career_.move(screen_, 0, 0, *player_, background_.get(), language_);
-            else
+            } else if (const auto question = career_.take_question()) {
+                open_question(Question::PerformancePart, text_of(*question));
+                if (dialog_) dialog_->set_focus(find_named(*dialog_, "button1"));  // recording of the original
+            } else
                 open_career_dialog();
             break;
         case Screen::RideSelect:
@@ -994,7 +1013,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::CarSelect:
         case Screen::Tuning:
             if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
-                first_car_ = SecondCar{car(), ride_upgrades(), ride_parts()};
+                first_car_ = SecondCar{car(), ride_upgrades(), ride_parts(), ride_turbo_brand()};
                 first_levels_ = std::exchange(levels_, {});
                 show(Screen::CarSelect);
                 break;
@@ -1117,8 +1136,9 @@ void FrontEndFlow::press(MenuKey key) {
                 if (dx != 0) rank_.move(dx, *player_);
             } else if (screen_ == Screen::UgStats) {
                 if (dx != 0) stats_.move(dx, *player_);
-            } else if (screen_ == Screen::UgMap || screen_ == Screen::UgShop) {
+            } else if (screen_ == Screen::UgMap || is_performance_shop(screen_)) {
                 career_.move(screen_, dx, dy, *player_, background_.get(), language_);
+                if (screen_ == Screen::UgBrand && middle_) career_.brands().show_arrows(*middle_);
                 show_map_track();
                 if (screen_ == Screen::UgShop) cue_speech(kTuning);
             } else if (screen_ == Screen::TrackSelect) {
@@ -1153,7 +1173,7 @@ void FrontEndFlow::press(MenuKey key) {
             // Bildschirmcode reagiert auf die Taste selbst (wie Screen_MU_QuickRaceModeSelect 0x4b7a94).
             if (!handled && screen_ == before) {
                 if (screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::UgMap ||
-                    screen_ == Screen::UgShop || screen_ == Screen::RideSelect || screen_ == Screen::Garage ||
+                    is_performance_shop(screen_) || screen_ == Screen::RideSelect || screen_ == Screen::Garage ||
                     screen_ == Screen::UgChooseCar || screen_ == Screen::UgMagazine)
                     on_accept(0);
                 else if (focus >= 0)
@@ -1358,6 +1378,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::RideSelect:
         case Screen::UgChooseCar:
         case Screen::UgMap:
+        case Screen::UgBrand:
         case Screen::UgRank:
         case Screen::UgStats:
             if (!mouse.clicked()) return std::nullopt;

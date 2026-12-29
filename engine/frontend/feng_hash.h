@@ -37,4 +37,9 @@ constexpr uint32_t Unhighlight = 0x7ab5521a;                                  //
 constexpr uint32_t kHide = feng_hash("HIDE"), kAppear = feng_hash("APPEAR");  // parts that fade in one after another
 }  // namespace script
 
+// Language texts that several pages ask with.
+namespace question_text {
+constexpr uint32_t kInstallPart = 0x76d94941;  // "Install this part now?"
+}  // namespace question_text
+
 }  // namespace nfsu::frontend

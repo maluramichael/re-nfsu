@@ -60,6 +60,7 @@ void Career::begin_prolog(int difficulty) {
     bought_ = {};
     levels_ = {};
     junkman_ = {};
+    turbo_brand_ = 0;
     garage_movie_seen_ = false;
     pending_reward_ = 0;
     garage_.new_career();
@@ -197,19 +198,25 @@ int Career::part_price(int category, int level) const {
     return 0;
 }
 
-Purchase Career::buy_upgrade(int path, int level) {
+Purchase Career::check_upgrade(int path, int level) const {
     if (!upgrade_unlocked(path, level)) return Purchase::Locked;
-    if (upgrade_bought(path, level)) {
-        levels_[size_t(path)] = level;
-        return Purchase::Installed;
+    if (upgrade_bought(path, level)) return Purchase::Installed;
+    // CanPlayerPurchase 0x50ab90: Bargeld >= Preis
+    return cash_ < float(upgrade_price(path, level)) ? Purchase::NoMoney : Purchase::Bought;
+}
+
+Purchase Career::buy_upgrade(int path, int level, int brand) {
+    const Purchase result = check_upgrade(path, level);
+    if (result == Purchase::Locked || result == Purchase::NoMoney) return result;
+    if (result == Purchase::Bought) {
+        const float price = float(upgrade_price(path, level));
+        cash_ -= price;
+        spent_ += price;
+        bought_[size_t(path)] = uint8_t(bought_[size_t(path)] | (1 << (level - 1)));
     }
-    const int price = upgrade_price(path, level);
-    if (cash_ < float(price)) return Purchase::NoMoney;  // CanPlayerPurchase 0x50ab90: Bargeld >= Preis
-    cash_ -= float(price);
-    spent_ += float(price);
-    bought_[size_t(path)] = uint8_t(bought_[size_t(path)] | (1 << (level - 1)));
     levels_[size_t(path)] = level;
-    return Purchase::Bought;
+    if (path == kTurboPath && level > 0 && (brand != 0 || result == Purchase::Bought)) turbo_brand_ = brand;
+    return result;
 }
 
 bool Career::all_unlocked_upgrades_bought() const {
@@ -375,6 +382,7 @@ std::string Career::save() const {
         for (const bool j : junkman_) body << (j ? '1' : '0');
         body << "\n";
     }
+    if (turbo_brand_) body << "turbobrand " << turbo_brand_ << "\n";  // missing in saves before NFS-6962
     if (garage_movie_seen_) body << "garagemovie 1\n";
     if (pending_reward_) body << "reward " << pending_reward_ << "\n";
     if (style_points_) body << "style " << style_points_ << "\n";
@@ -410,6 +418,7 @@ bool Career::load(const std::string& text) {
     int online_reputation = kLowestReputation;  // missing in saves before NFS-6442
     std::string junkman;
     int garage_movie = 0;
+    int turbo_brand = 0;  // missing in saves before NFS-6962
     uint32_t pending_reward = 0;
     Garage garage;
     RaceStats stats;  // fehlt in Ständen vor Karte 3367
@@ -442,6 +451,8 @@ bool Career::load(const std::string& text) {
             in >> levels;
         else if (key == "junkman")
             in >> junkman;
+        else if (key == "turbobrand")
+            in >> turbo_brand;
         else if (key == "garagemovie")
             in >> garage_movie;
         else if (key == "reward")
@@ -492,6 +503,7 @@ bool Career::load(const std::string& text) {
     for (size_t i = 0; i < levels.size(); ++i) levels_[i] = levels[i] - '0';
     junkman_ = {};
     for (size_t i = 0; i < junkman.size(); ++i) junkman_[i] = junkman[i] == '1';
+    turbo_brand_ = turbo_brand;
     garage_movie_seen_ = garage_movie != 0;
     pending_reward_ = pending_reward;
     cash_ = cash;

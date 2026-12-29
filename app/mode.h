@@ -70,6 +70,7 @@ struct ModeRequest {
     bool has_levels = false;  // Leistungsstufen aus dem Tuning (sonst -tune)
     std::array<int, 11> levels{};
     std::array<bool, 11> junkman{};  // unique performance parts (Career::junkman)
+    int turbo_brand = 0;             // Career::turbo_brand, 0 = none chosen
     CarPartChoices car_parts{};      // Optikteile des Spielerautos (game/car_customization.h)
     // Quick race from the menu: what the options screen says instead of -laps and -difficulty.
     std::optional<QuickRaceOptions> options{};  // NOLINT(readability-redundant-member-init)

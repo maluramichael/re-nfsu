@@ -215,6 +215,7 @@ void FrontEndFlow::start_quick_race() {
     r.upgrades = ride_upgrades();
     r.options = quick_race().of(mode_);
     r.parts = ride_parts();
+    r.turbo_brand = ride_turbo_brand();
     if (mode_ == RaceMode::SeveralTracks && !series_.empty()) {
         r.series = series_;
         r.track_id = series_.front().track;
@@ -224,10 +225,11 @@ void FrontEndFlow::start_quick_race() {
              int(mode_), r.track_id, r.reverse ? " rückwärts" : "", r.car.c_str(), r.options.laps, r.options.skill,
              r.options.traffic, int(r.options.catch_up));
     if (first_car_) {  // split screen: car() is that of player 2
-        r.second = SecondCar{r.car, r.upgrades, r.parts};
+        r.second = SecondCar{r.car, r.upgrades, r.parts, r.turbo_brand};
         r.car = first_car_->car;
         r.upgrades = first_car_->upgrades;
         r.parts = first_car_->parts;
+        r.turbo_brand = first_car_->turbo_brand;
         log_line("Frontend: split screen, cars %s and %s", r.car.c_str(), r.second->car.c_str());
     }
     save_ = true;

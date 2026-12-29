@@ -112,6 +112,11 @@ UpgradeSpec FrontEndFlow::ride_upgrades() const {
     return spec;
 }
 
+int FrontEndFlow::ride_turbo_brand() const {
+    const Career* c = car_kind() == MenuCarKind::Career ? career_.career() : nullptr;
+    return c ? c->turbo_brand() : 0;
+}
+
 // The lists of the car selection (0x4bc170), of CUSTOMIZE RIDE (0x4c66d0) and of the first career car (0x4c42d0) leave
 // locked cars out. The selection stays on the last car if the list has it.
 void FrontEndFlow::setup_car_list() {

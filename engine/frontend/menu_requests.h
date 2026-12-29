@@ -19,6 +19,7 @@ struct SecondCar {
     std::string car;
     UpgradeSpec upgrades{};  // NOLINT(readability-redundant-member-init)
     CarPartChoices parts{};  // NOLINT(readability-redundant-member-init)
+    int turbo_brand = 0;     // Career::turbo_brand, for its sound
 };
 
 struct RaceRequest {
@@ -28,6 +29,7 @@ struct RaceRequest {
     std::string car;                     // CarTypeInfo-Name, leer = Vorgabe
     UpgradeSpec upgrades;                // performance parts of the car
     CarPartChoices parts;                // its look
+    int turbo_brand = 0;                 // Career::turbo_brand, for its sound
     QuickRaceOptions options;            // laps, skill, traffic and catch-up of the options screen
     std::vector<QuickRaceStage> series;  // several tracks in a row, else empty; track_id is the first
     std::optional<SecondCar> second{};   // split screen; NOLINT(readability-redundant-member-init)

@@ -223,6 +223,9 @@ NFSU_TEST_DATA(career_shop_and_dialog_screens) {
     flow.press(MenuKey::Right);
     check(text("PerfStatsTitle").find(u"$$500") != std::u16string::npos, "nach Event 6: Preis 500");
     flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::UgBrand && c.levels()[2] == 0, "the brands come first");
+    flow.press(MenuKey::Accept);
+    flow.press(MenuKey::Accept);  // OK to "Buy this part?"
     check(c.levels()[2] == 1 && c.cash() > 0 && text("PerfStatsTitle").find(u"BOUGHT") != std::u16string::npos,
           "gekauft und eingebaut");
     flow.press(MenuKey::Back);

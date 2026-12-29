@@ -51,10 +51,20 @@ void CareerShop::look_at(int row, int level) {
     note_.clear();
 }
 
-bool CareerShop::accept() {
+bool CareerShop::wants_brand() const {
+    if (!career_ || level_ == 0 || level_ == career_->levels()[size_t(path())]) return false;
+    const Purchase r = career_->check_upgrade(path(), level_);
+    return r == Purchase::Bought || r == Purchase::Installed;
+}
+
+bool CareerShop::owned() const {
+    return career_ && career_->upgrade_bought(path(), level_);
+}
+
+bool CareerShop::accept(int brand) {
     if (!career_) return false;
     const int before = career_->levels()[size_t(path())];
-    const Purchase r = career_->buy_upgrade(path(), level_);
+    const Purchase r = career_->buy_upgrade(path(), level_, brand);
     note_ = r == Purchase::Bought      ? u"BOUGHT"
             : r == Purchase::Installed ? installed_.c_str()
             : r == Purchase::Locked    ? u"LOCKED"

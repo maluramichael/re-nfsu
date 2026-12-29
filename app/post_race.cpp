@@ -68,6 +68,7 @@ ModeRequest career_race_request(const CareerStore& store) {
     next.career = true;
     next.levels = store.career->levels();  // eingebaute Leistungsteile
     next.junkman = store.career->junkman();
+    next.turbo_brand = store.career->turbo_brand();
     if (const CarPreset* forced = find_car_preset(store.presets, run.entrants().front().preset))
         next.car_parts = forced->parts;  // Prolog: Auto und Anbauteile des Presets
     else if (next.car == store.career->car())

@@ -18,6 +18,7 @@ constexpr uint32_t kNeedOneStar = 0x710de2c6;
 constexpr uint32_t kNeedStars = 0x92ca3bd9;
 constexpr uint32_t kNeedSafetyRace = 0x9837c6f6;
 constexpr uint32_t kNeedUpgrades = 0xc00999e5;
+constexpr uint32_t kBuyPart = 0x39223856;  // "Buy this part?"
 // "Congratulations, you have completed Underground Mode! ..." nach dem Finale (Knotenpunkt 0x4eabc0).
 constexpr uint32_t kCareerDone = 0xb0e803e8;
 
@@ -142,8 +143,16 @@ void CareerScreens::setup(Screen screen, PackagePlayer& player, PackagePlayer* g
     } else if (screen == Screen::UgBriefing) {
         setup_briefing(player, language);
     } else if (screen == Screen::UgShop && career_) {
+        if (choosing_brand_) {
+            choosing_brand_ = false;
+            shop_.show(player, garage);
+            return;
+        }
         shop_changed_ = false;
         shop_.open(*career_, player, garage, language);
+    } else if (screen == Screen::UgBrand && career_) {
+        brands_.open(packages_for(packages_, shop_.path(), shop_.level()));
+        brands_.show(player, language);
     }
 }
 
@@ -264,7 +273,9 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
             break;
         }
         case Screen::UgShop:
-            if (shop_.accept()) shop_changed_ = true;
+            return accept_part();
+        case Screen::UgBrand:
+            question_ = shop_.owned() ? question_text::kInstallPart : kBuyPart;  // 0x50bb70, 0x50bbc0
             break;
         default:
             break;
@@ -272,7 +283,25 @@ std::optional<Screen> CareerScreens::accept(Screen screen, uint32_t object_hash)
     return std::nullopt;
 }
 
+std::optional<Screen> CareerScreens::accept_part() {
+    if (shop_.wants_brand() && !packages_for(packages_, shop_.path(), shop_.level()).empty()) {
+        choosing_brand_ = true;
+        return Screen::UgBrand;
+    }
+    if (shop_.accept()) shop_changed_ = true;
+    return std::nullopt;
+}
+
+std::optional<uint32_t> CareerScreens::take_question() {
+    return std::exchange(question_, std::nullopt);
+}
+
+void CareerScreens::take_part() {
+    if (shop_.accept(brands_.brand())) shop_changed_ = true;
+}
+
 Screen CareerScreens::back(Screen screen) {
+    if (screen == Screen::UgBrand) return Screen::UgShop;
     if (screen == Screen::UgShop) {
         // Die Garage speichert beim Verlassen, wenn sich etwas geändert hat (0x4c9570, 0x4c96f0).
         if (shop_changed_) save_requested_ = true;
@@ -289,6 +318,11 @@ bool CareerScreens::move(Screen screen, int dx, int dy, PackagePlayer& player, P
         else
             shop_.move_level(dx);
         shop_.show(player, garage);
+        return true;
+    }
+    if (screen == Screen::UgBrand) {
+        brands_.move(dx + dy);
+        brands_.show(player, language);
         return true;
     }
     if (screen != Screen::UgMap) return false;

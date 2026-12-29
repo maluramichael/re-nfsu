@@ -23,6 +23,7 @@
 #include "assets/jdlz.h"
 #include "assets/light_tree.h"
 #include "assets/magazine_cover_data.h"
+#include "assets/part_packages.h"
 #include "assets/race_scenes.h"
 #include "assets/road_network.h"
 #include "assets/scenery.h"
@@ -144,6 +145,7 @@ const std::vector<ChunkReader>& chunk_readers() {
         {"track infos", [](const ChunkFile& f) { load_track_infos(f); }},
         {"career events", [](const ChunkFile& f) { load_career_events(f); }},
         {"upgrade prices", [](const ChunkFile& f) { load_upgrade_prices(f); }},
+        {"part packages", [](const ChunkFile& f) { load_part_packages(f); }},
         {"track stream", [](const ChunkFile& f) { load_track_stream(f, 1201); }},
         {"menu packages", [](const ChunkFile& f) { frontend::load_feng_packages(f); }},
         {"fonts", [](const ChunkFile& f) { frontend::load_fonts(f); }},

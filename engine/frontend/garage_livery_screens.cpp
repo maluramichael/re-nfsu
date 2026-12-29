@@ -17,7 +17,6 @@ constexpr uint32_t kReplace = 0x62ac06db, kRemove = 0x7758f62d;
 constexpr uint32_t kRemoveHood = 0x8c5249b2;   // "Hood decals can only be applied to stock hoods."
 constexpr uint32_t kClearZone = 0x571dddc6;    // "... conflicts with a previously applied layout."
 constexpr uint32_t kRemoveDecal = 0x7a45b5c5;  // "Remove Decal"
-constexpr uint32_t kInstallPart = 0x76d94941;  // "Install this part now?"
 constexpr uint32_t kWhiteDecal = 0xa39f11f8, kBlackDecal = 0x3cc939b4;
 constexpr uint32_t kLayout1 = 0x8c1ed0ae;  // "Layout 1", "Layout 2" danach
 constexpr uint32_t kPlace1 = 0x6bc2ecf0;   // "Slot 1", bis "Slot 8" fortlaufend
@@ -285,7 +284,7 @@ GarageScreens::Result GarageScreens::accept_vinyl() {
     if (shop_->is_installed(*item))
         notice(kInstalled);
     else
-        ask(Ask::InstallVinyl, Dialog{kInstallPart, true});
+        ask(Ask::InstallVinyl, Dialog{question_text::kInstallPart, true});
     return Result::Stay;
 }
 
@@ -296,7 +295,7 @@ GarageScreens::Result GarageScreens::accept_decal() {
     if (decal && decal->part_hash == there)
         notice(kInstalled);
     else if (decal || there)
-        ask(Ask::Decal, Dialog{decal ? kInstallPart : kRemoveDecal, true});
+        ask(Ask::Decal, Dialog{decal ? question_text::kInstallPart : kRemoveDecal, true});
     return Result::Stay;
 }
 

@@ -17,7 +17,7 @@ UpgradeSpec FrontEndFlow::shown_upgrades() const {
     UpgradeSpec spec;
     if (screen_ == Screen::UgChooseCar) return spec;  // a new career starts without parts
     const Career* c = career_.career();
-    const bool career_car = screen_ == Screen::UgShop || screen_ == Screen::UgReward ||
+    const bool career_car = is_performance_shop(screen_) || screen_ == Screen::UgReward ||
                             (screen_ == Screen::Garage && garage_.career_mode());
     if (career_car && c) {
         spec.level = c->levels();
@@ -34,7 +34,7 @@ UpgradeSpec FrontEndFlow::shown_upgrades() const {
 
 int FrontEndFlow::shown_brake_level() const {
     // The shop previews the brake disc of the level looked at (PreviewPhysicsUpgrade 0x5046d0).
-    if (screen_ == Screen::UgShop && career_.shop().path() == kBrakePath) return career_.shop().level();
+    if (is_performance_shop(screen_) && career_.shop().path() == kBrakePath) return career_.shop().level();
     return shown_upgrades().level[size_t(kBrakePath)];
 }
 
@@ -46,14 +46,15 @@ void FrontEndFlow::show_performance() {
 
     const UpgradeSpec installed = shown_upgrades();
     const CarPerformance now = ratings_->performance(name, installed);
-    if (screen_ == Screen::UgShop) {
-        // Our shop is one page for the two of the original: the bars of the garage show the car as it is, their
-        // markers and the fields at the top the level looked at.
+    if (is_performance_shop(screen_)) {
+        // Our list of the paths is one page for two of the original: the bars of the garage show the car as it is,
+        // their markers and the fields at the top the level looked at. The brand page has the bars with the markers.
         UpgradeSpec looked_at = installed;
         looked_at.level[size_t(career_.shop().path())] = career_.shop().level();
         const CarPerformance preview = ratings_->performance(name, looked_at);
         show_garage_bars(*background_, now, &preview);
-        show_stat_fields(*player_, preview);
+        show_named(*background_, "Stats", !stats_page);  // message 0x2401cd38
+        if (stats_page) show_stat_fields(*player_, preview);
         return;
     }
     show_garage_bars(*background_, now);

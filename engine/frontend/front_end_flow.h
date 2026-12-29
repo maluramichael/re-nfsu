@@ -133,6 +133,7 @@ public:
     // What the chosen car of the lists drives with: its look and its performance parts.
     CarPartChoices ride_parts() const;
     UpgradeSpec ride_upgrades() const;
+    int ride_turbo_brand() const;                     // Career::turbo_brand for the career car, else 0
     size_t car_choice() const { return car_index_; }  // entry of the lists, two can be the same model
     const LoadSaveScreen& load_save() const { return load_save_; }
     // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
@@ -214,7 +215,7 @@ private:
     void setup_cover();
     void open_dialog(uint32_t message, bool question = false);
     // Rückfrage mit OK und Cancel (GenericDialog.fng), Fokus auf Cancel wie im Original.
-    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series };
+    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series, PerformancePart };
     void open_question(Question question, const std::u16string& text);
     void press_dialog(MenuKey key);
     void press_profile(MenuKey key);
@@ -290,8 +291,7 @@ private:
     bool finale_dialog_ = false;  // das offene Fenster ist die Meldung nach dem Finale: danach die Rangliste
     Question question_ = Question::None;
     std::string question_profile_;  // Name der Löschfrage
-    bool quit_ = false;
-    bool save_ = false;
+    bool quit_ = false, save_ = false;
     bool garage_career_ = false;    // Garage aus der Karriere (sonst CUSTOMIZE RIDE)
     std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;

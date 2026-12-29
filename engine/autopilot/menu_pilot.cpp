@@ -264,9 +264,11 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
     if (const frontend::PackagePlayer* dialog = menu.dialog()) {
         if (menu.asking()) {
             if (menu.screen() == Screen::UgReward) return {MenuKey::Accept};  // the first part, the focus is on OK
+            const bool ok = dialog->focus() == frontend::find_named(*dialog, "button1");
+            if (menu.screen() == Screen::UgBrand) return {ok ? MenuKey::Accept : MenuKey::Left};
             if (reload_ != Reload::LogOut) return {MenuKey::Back};
             // "Warning! This will log you out": OK ist button1, der Fokus steht auf Cancel.
-            if (dialog->focus() != frontend::find_named(*dialog, "button1")) return {MenuKey::Left};
+            if (!ok) return {MenuKey::Left};
             reload_ = Reload::Load;
             return {MenuKey::Accept};
         }
@@ -310,6 +312,8 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
             return garage(menu, career);
         case Screen::UgShop:
             return shop(menu, career);
+        case Screen::UgBrand:
+            return {MenuKey::Accept};  // the first one
         case Screen::UgMap: {
             const uint32_t target = pick_event(career);
             if (!target) {

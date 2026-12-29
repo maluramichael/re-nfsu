@@ -219,7 +219,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
                   parts.level[7],
                   setup.mode == DriveMode::Drift,
                   parts.level[3],
-                  parts.level[3] > 0 ? audio::kFirstTurboBrand : 0};
+                  audio::fitted_turbo_brand(parts.level[3], request.turbo_brand)};
     if (setup.mode == DriveMode::Drift) sounds.mix = audio::MixState::Drift;
     if (setup.mode == DriveMode::Drag) sounds.mix = audio::MixState::Drag;
     sounds.player = player_sound_car(*sim_, catalog.cars());

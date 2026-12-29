@@ -397,7 +397,7 @@ The record is `TurboSoundInfo` (CarTypeInfo +0x9c0 + turbo level * 0x64), +0x10 
 
 What comes out of it, the same in all three banks (`audio_turbo_samples`): place 1 whistles, louder with the pressure and the engine speed and higher with both. Place 2 is the blow-off, 3 or 4 the hard one: the program draws one of the two when it starts. The pitch of a blow-off rises with the engine speed. All of them are quieter when the front of the car faces the camera.
 
-**Variant of the turbo bank** (NFS-6957). The brand of the turbo picks it. The shop offers five brands for each turbo level (FrontB chunk 0x34a0a, records of 16 bytes: path, level, number, count of brands, brands). Buying one writes a number into the car (0x50bce3 in the career, 0x50be93 outside of it; the byte is +0x0c of the saved car and +0x425 of RideInfo). The race limits it to 0 to 3 (0x51e2f3) and takes it as the row of the name table 0x6f8090, the turbo level is the column (0x521de9).
+**Variant of the turbo bank** (NFS-6957). The brand of the turbo picks it. The shop offers five brands for each turbo level (FrontB chunk 0x34a0a, records of 16 bytes: path, level, number, count of brands, brands). Buying one writes a number into the car (0x50bce3 in the career, 0x50be93 outside of it; the byte is +0x0c of the saved car and +0x425 of RideInfo). The race limits it to 0 to 3 (0x51e2f3) and takes it as the row of the name table 0x6f8090, the turbo level is the column (0x521de9). In re-nfsu the brand is chosen on the page of the shop ([module-garage.md](module-garage.md#brands-of-a-performance-part)), `Career::turbo_brand` keeps it.
 
 | Brand (text `BRAND_NN`) | Number | Bank of level 1 |
 |---|---|---|
@@ -415,7 +415,7 @@ The banks with a D lie in the game folder, but the table has no name for them: t
 
 Assumptions:
 
-- Our shop has no page for the brands yet. Every bought turbo is of the brand that stands first on that page in the original, 22, so it plays variant B.
+- A turbo nobody chose a brand for counts as the brand that stands first on the page, 22, so it plays variant B. That is a turbo from a save before NFS-6962, one of the levels of the quick race, and one of `-tune`. The original leaves such a car at -1, the plain bank.
 - The horn uses the reach and Doppler effect of the opponents' engines, the passing sound keeps the direction it started with.
 
 ### Road noise

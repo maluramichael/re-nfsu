@@ -147,6 +147,7 @@ void MenuMode::update(float dt) {
         next.has_levels = true;
         next.levels = r->upgrades.level;
         next.junkman = r->upgrades.junkman;
+        next.turbo_brand = r->turbo_brand;
         next.car_parts = r->parts;
         next.options = r->options;
         if (!r->series.empty()) next = first_series_race(ctx_, next, r->series);

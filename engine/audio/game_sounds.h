@@ -45,9 +45,14 @@ struct RaceCarSound {
     int turbo_level = 0;    // Pfad 3
     int turbo_brand = 0;    // brand of the turbo, NN of the language text BRAND_NN; 0 = none bought
 };
-// The brand the shop offers first for every turbo level (FrontB chunk 0x34a0a, path 3). Our shop has no page for the
-// brands yet, so every bought turbo is this one.
+// The brand the shop offers first for every turbo level (FrontB chunk 0x34a0a, path 3). It stands for a turbo nobody
+// chose a brand for: saves from before the brand page, the levels of the quick race and of -tune.
 constexpr int kFirstTurboBrand = 22;
+// RaceCarSound::turbo_brand of a car: chosen is Career::turbo_brand, 0 = none chosen.
+constexpr int fitted_turbo_brand(int turbo_level, int chosen) {
+    if (turbo_level <= 0) return 0;
+    return chosen != 0 ? chosen : kFirstTurboBrand;
+}
 // Bänke eines Rennens nach der Namenstabelle 0x6f7f60 (Schalten SML, MED, MED, LRG je Motorstufe; Reifen
 // SKID_PAV bzw. SKIDS_DRIFT, ab Stufe 2 die "2"; Nitro 00 bis Stufe 1, sonst 01). Der Fahrtwind nimmt WIND_00
 // (wann das Spiel WIND_01 lädt, ist offen).

@@ -25,7 +25,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 
 | Seite | Paket | Einträge |
 |---|---|---|
-| Knoten | `MU_Garage.fng` | Visual, Performance (nur Karriere, führt auf die bisherige Übersicht der Leistungsteile), Trade In (nur Karriere, "Trading the career car") |
+| Knoten | `MU_Garage.fng` | Visual, Performance (nur Karriere, führt auf die Übersicht der Leistungsteile, von dort zu den [Marken](#brands-of-a-performance-part)), Trade In (nur Karriere, "Trading the career car") |
 | Visual | `MU_GaragePartsChooseVisual.fng` | Body, Rims, Accessories, Paint, Decals, Vinyl |
 | Karosserie | `MU_GaragePartsCategoryVisual.fng` | Frontstoßstange, Heckstoßstange, Schweller, Spoiler, Haube, Dachhutze |
 | Zubehör | `MU_GarageAccessoriesCategory.fng` | Neon, Scheinwerfer, Rückleuchten, Endrohr, Scheibentönung |
@@ -238,6 +238,25 @@ Acceleration, top speed and handling as in Speed.exe 1.4, each from 0.03 to 1 (`
 | Bars on `GarageMain.fng` | the left end stays, the length follows the value. The markers show only in the performance shop | 0x4aeee0, 0x4aef50 |
 
 The bars stand for the car on the screen: with the career's parts in the career, with those of the quick race in the car selection and CUSTOMIZE RIDE, without parts when choosing the first career car. While `MU_PerformanceStats.fng` is open the group `Stats` of the garage is hidden (0x2401cd38). Our performance shop is one page instead of several and keeps it, because the cash stands there: its garage bars show the car as it is, the markers and the fields at the top the level looked at **(A)**.
+
+## Brands of a performance part
+
+NFS-6962. `MU_GaragePerformanceBrand.fng` comes between the level and the purchase, for every path. `engine/assets/part_packages.*` reads the packages, `engine/frontend/brand_page.*` shows them.
+
+| | Original | Source (Speed.exe 1.4) |
+|---|---|---|
+| Packages | FrontB chunk 0x34a0a, 16 bytes each: path, level, number, count of brands, brands. Order of the file, the first one is selected | 0x5a02c0, 0x5a0220 |
+| Texts | "Brand Package" with the number, below it the brands, one per line | 0x50b9e0 |
+| List | ends at both sides, the arrow there is missing | recording of the PC version |
+| Accept | "Buy this part?" for a new part, "Install this part now?" for an owned one, the cursor is on OK | 0x50bb70, 0x50bbc0, recording |
+| Owned level that is not installed | goes over the page again, costs nothing, the brand is written anew | 0x50b2d0, 0x50ab00 |
+| Installed level, locked, too expensive | no page, only a message | 0x50b2d0 |
+| Stock | installed without a brand, the brand of the last turbo stays | 0x50b2d0 |
+| Outside the career | the same page, only the question whether to install, the brand counts as well | 0x50be82 |
+
+Only the turbo's brand has an effect, on its sound ([module-audio.md](module-audio.md)). There is one per car, not one per level. The save keeps it in the optional line `turbobrand`.
+
+Different from the original: the quick race and CUSTOMIZE RIDE have no such page, their levels are set in the overview. A purchase does not unlock the decals of its brands (0x760158, 0x51beb0). A level can be bought without the one below it (0x50aac0). Stock is installed without a question.
 
 ## Nicht nachgebaut
 
