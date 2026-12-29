@@ -51,6 +51,8 @@ Measured on Windows 11 with an RTX 3090 and OpenGL, track 1003 at 1920 x 1080, h
 | Drawing (processor) | 2.0 ms | 2.8 ms |
 | Waiting for the graphics card | 2.7 ms | 3.4 ms |
 
+The larger reflections alone cost nothing that could be measured on the same card in the original look: the puddle on track 1005 at 3840 x 2130 takes 3.7 to 3.9 ms per frame with OpenGL and 2.1 ms with Direct3D 9 (there without waiting for the card), with 320 x 240 as with half the screen. A picture of track 1001 with the mirror at 3840 x 2160 stays at about 1.0 ms with OpenGL and 1.3 ms with Direct3D 9. A weak graphics card was not tried.
+
 ## Checks
 
 - `render_multisampling` and `render_headlight_shadow` run against every backend and need no game data.

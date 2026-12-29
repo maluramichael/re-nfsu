@@ -47,6 +47,13 @@ Mean mean_of(const std::vector<uint8_t>& bgra, const Area& area) {
     return {sum.red / count, sum.green / count, sum.blue / count};
 }
 
+size_t different_pixels(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
+    if (a.size() != b.size()) return std::max(a.size(), b.size()) / 4;
+    size_t count = 0;
+    for (size_t i = 0; i < a.size(); i += 4) count += !std::equal(&a[i], &a[i] + 4, &b[i]);
+    return count;
+}
+
 // Looks down the slope from about where the chase camera is.
 CityView view_down_the_slope(int width, int height) {
     constexpr float kDegree = 3.14159265f / 180.0f;
@@ -133,10 +140,15 @@ NFSU_TEST_DATA(road_reflection_after_a_new_size) {
 
         resized.device.resize(kLargeWidth, kLargeHeight);
         check(!grown.empty() && resized.picture(2) == grown, "large again: the same picture");
-        const std::vector<uint8_t> fresh = Slope(game_dir, kLargeWidth, kLargeHeight, options).picture(2);
-        check(fresh == grown, "a window that was large from the start shows the same");
+        // City::sort_opaque goes by the addresses of the models, so a pixel or two between surfaces at the same depth
+        // differ from one loaded city to the next.
+        constexpr size_t kFromDrawOrder = 16;
+        const size_t fresh = different_pixels(Slope(game_dir, kLargeWidth, kLargeHeight, options).picture(2), grown);
+        check(fresh <= kFromDrawOrder,
+              "a window that was large from the start shows the same: " + std::to_string(fresh) + " pixels differ");
         options.reflections = render::Reflections::Original;
-        check(Slope(game_dir, kLargeWidth, kLargeHeight, options).picture(2) != grown,
-              "the original size of the reflection looks different");
+        const size_t coarse = different_pixels(Slope(game_dir, kLargeWidth, kLargeHeight, options).picture(2), grown);
+        check(coarse > 100 * kFromDrawOrder,
+              "the original size of the reflection looks different: " + std::to_string(coarse) + " pixels differ");
     }
 }
