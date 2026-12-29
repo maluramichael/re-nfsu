@@ -93,7 +93,7 @@ All 1240 props of six tracks, thrown at 15 m/s from their places:
 | Highest point of the foot, which swings up | | 5.3 m | 45 m |
 | Distance from the place where it lies in the end | | 19 m | 176 m |
 
-Before, the foot pushed with the hit instead of against it, and the sign left with 40 m/s.
+Before, the foot pushed with the hit instead of against it, and the sign left with 40 m/s. The barriers of the drag strip 1201 (`ZCS_RoadBarrierB`, 60 kg, never fixed), hit at 50 m/s, agree to about 1 percent in three contacts, for the motion of the barrier and the speed of the car. The small spin of the car differs by up to 0.02 rad/s.
 
 ## Sound and splinters
 
