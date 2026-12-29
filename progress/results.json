@@ -762,6 +762,7 @@
   "traffic_waits_before_start",
   "trailers_screen",
   "train_hits_player",
+  "train_hits_traffic",
   "train_opponents_wait",
   "train_parts_and_way",
   "train_pushes_car_outside_drag",
