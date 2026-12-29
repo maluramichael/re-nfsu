@@ -626,6 +626,8 @@
   "reward_save_lines",
   "reward_wide_body",
   "road_preview_follows_the_race",
+  "road_reset_keeps_level_1308",
+  "road_reset_keeps_level_drift_tracks",
   "route_cursor_keeps_its_level",
   "route_smooth_follows_distance",
   "rubber_band_tuning",
